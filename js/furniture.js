@@ -24,6 +24,7 @@
   // apron is how far the paving runs on from the lot line to the kerb, and s is where along the
   // frontage road the driveway meets it.
   F.dress = function (b) {
+    if (b.designId) return null; // a custom design is laid out by hand: no driveway or front walk is added
     const c = cache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
     const value = dress(b);

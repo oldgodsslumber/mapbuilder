@@ -216,7 +216,7 @@
     });
     out.surfaces = U.clone(w.surfaces || []).map((s) => {
       const st = MB.surfaces.type(s);
-      return Object.assign(s, { kind: st.id, resolved: { kind: st.id, name: st.name, group: st.group, pattern: st.pat, color: st.color, raisedAboveWater: st.raised || 0, patternAngleDeg: Math.round((MB.surfaces.angle(s) * 180) / Math.PI) } });
+      return Object.assign(s, { kind: st.id, resolved: { kind: st.id, name: st.name, group: st.group, pattern: st.pat, color: st.color, raisedAboveWater: st.raised || 0, patternAngleDeg: Math.round((MB.surfaces.angle(s) * 180) / Math.PI), parking: st.parking ? (() => { const pk = MB.surfaces.parking(s); return { spaces: pk.count, stallAngleDeg: s.stallAngle || 90, stalls: pk.spaces, lines: pk.lines }; })() : undefined } });
     });
     out.fences = U.clone(w.fences || []).map((f) => {
       const ft = MB.fences.type(f);

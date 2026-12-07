@@ -1492,7 +1492,7 @@
     const Sf = MB.surfaces, list = Sf ? D.list('surfaces') : [];
     if (!list.length) return;
     const tS = performance.now();
-    const pos = [], colr = [], sp = [], solid = new Geo();
+    const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);
     const has = Tn.exists(), m = has ? Tn.meta() : null, cell = has ? m.sampleMeters * Tn.MESH_STEP : 0;
     const cells = has ? Math.floor((Tn.N - 1) / Tn.MESH_STEP) : 0;
     const waters = D.list('water');
@@ -1560,6 +1560,17 @@
           }
         }
       }
+      if (t.parking) {
+        // stall lines: thin strips laid just over the paving, bent once to follow the ground
+        const Z = (x, y) => meshGroundAt(x, y) + 0.075;
+        for (const l of Sf.parking(s).lines) {
+          const dx = l[2] - l[0], dy = l[3] - l[1], len = Math.hypot(dx, dy) || 1, nx = (-dy / len) * 0.06, ny = (dx / len) * 0.06;
+          for (let h = 0; h < 2; h++) {
+            const ax = l[0] + (dx * h) / 2, ay = l[1] + (dy * h) / 2, bx = l[0] + (dx * (h + 1)) / 2, by = l[1] + (dy * (h + 1)) / 2;
+            paint.quad(w3(ax - nx, ay - ny, Z(ax, ay)), w3(bx - nx, by - ny, Z(bx, by)), w3(bx + nx, by + ny, Z(bx, by)), w3(ax + nx, ay + ny, Z(ax, ay)), white);
+          }
+        }
+      }
       if (deck == null) continue;
       // a dock's rim, and piles down to the bed wherever the deck stands clear of the ground
       const rim = shadeRgb(k, 0.62), pile = shadeRgb(k, 0.5);
@@ -1596,6 +1607,12 @@
       g.computeVertexNormals();
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, mats.surface);
+      mesh.userData.flat = true;
+      mesh.userData.kind = 'surface';
+      groups.furniture.add(mesh);
+    }
+    if (paint.count) {
+      const mesh = new THREE.Mesh(paint.build(), mats.surfaceLine);
       mesh.userData.flat = true;
       mesh.userData.kind = 'surface';
       groups.furniture.add(mesh);
@@ -2647,6 +2664,7 @@
       pavedDetail(mats.paved);
       mats.surface = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       surfaceDetail(mats.surface);
+      mats.surfaceLine = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
       mats.pit = new THREE.MeshLambertMaterial({ color: 0x5a4532, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.1, 1.1) });
       mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
