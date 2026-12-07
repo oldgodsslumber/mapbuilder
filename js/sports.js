@@ -178,6 +178,98 @@
     for (const s of [-1, 1]) solids.push(post(0, s * h, 0, 0.22, h + 0.08, 0.08, WOOD_D), post(s * h, 0, 0, 0.22, 0.08, h + 0.08, WOOD_D));
     return { fills: [{ polygon: rect(0, 0, S + 0.2, S + 0.2), color: WOOD_D, pat: 'plank' }, { polygon: rect(0, 0, S - 0.16, S - 0.16), color: '#dccb9c', pat: 'sand' }], lines: [], solids };
   }
+  // ---- dog park pieces ---------------------------------------------------------------------
+  const IRON = '#2c2f33', MESH = '#9aa0a6', DBLUE = '#2b6cb0', DYEL = '#e3b92c';
+  const pad = (w, hh) => [{ polygon: rect(0, 0, w, hh), none: true }];
+  // a ring of flat panels in the plane across the piece (y, height), each `half` long either way along x
+  const ring = (x, cz, r, half, thick, color, n, from, to) => {
+    const out = [], a0 = from == null ? 0 : from, a1 = to == null ? Math.PI * 2 : to;
+    for (let i = 0; i < n; i++) {
+      const p = a0 + ((a1 - a0) * i) / n + 0.0001, q = a0 + ((a1 - a0) * (i + 1)) / n + 0.0001;
+      out.push(bar(x, Math.cos(p) * r, cz + Math.sin(p) * r, x, Math.cos(q) * r, cz + Math.sin(q) * r, half, thick, color));
+    }
+    return out;
+  };
+  function dogGate() {
+    // the double gate: a small pen you step into and shut behind you before opening the inner gate
+    const S = 2.4, h = S / 2, H = 1.5, solids = [], lines = [];
+    for (const sx of [-h, h]) for (const sy of [-h, h]) solids.push(post(sx, sy, 0, H + 0.08, 0.04, 0.04, MESH));
+    const panel = (x0, y0, x1, y1, color) => {
+      for (const z of [0.08, H]) solids.push(bar(x0, y0, z, x1, y1, z, 0.022, 0.022, color));
+      const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 0.14));
+      for (let i = 1; i < n; i++) solids.push(bar(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, 0.08, x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, H, 0.006, 0.006, color));
+    };
+    panel(-h, -h, h, -h, MESH);
+    panel(-h, h, h, h, MESH);
+    // a gate at each end, shut and in line with the fence, in a darker frame with a latch post
+    panel(-h, -h, -h, -h + 1.15, IRON);
+    solids.push(post(-h, -h + 1.175, 0, H + 0.08, 0.03, 0.03, IRON), post(h, h - 1.175, 0, H + 0.08, 0.03, 0.03, IRON));
+    panel(-h, h, -h, -h + 1.2, MESH);
+    panel(h, h, h, h - 1.15, IRON);
+    panel(h, -h, h, h - 1.2, MESH);
+    lines.push(line(rect(0, 0, S, S), 0.07, MESH, true), line([[-h, -h], [-h, -h + 1.15]], 0.12, IRON), line([[h, h], [h, h - 1.15]], 0.12, IRON));
+    return { fills: [{ polygon: rect(0, 0, S + 0.5, S + 0.2), color: '#b3b0a8', pat: 'concrete' }], lines, solids };
+  }
+  function hurdle() {
+    const solids = [], lines = [line([[0, -0.75], [0, 0.75]], 0.12, DYEL)];
+    for (const sy of [-0.7, 0.7]) solids.push(post(0, sy, 0, 1.0, 0.03, 0.03, DBLUE), bar(-0.3, sy, 0.02, 0.3, sy, 0.02, 0.03, 0.02, DBLUE));
+    solids.push(bar(0, -0.7, 0.5, 0, 0.7, 0.5, 0.025, 0.025, DYEL), bar(0, -0.7, 0.3, 0, 0.7, 0.3, 0.02, 0.02, WHITE));
+    return { fills: pad(0.9, 1.7), lines, solids };
+  }
+  function aframe() {
+    const solids = [bar(-1.35, 0, 0.02, 0, 0, 1.45, 0.45, 0.025, DBLUE), bar(1.35, 0, 0.02, 0, 0, 1.45, 0.45, 0.025, DBLUE)];
+    // yellow contact zones at the foot of each ramp, and slats to climb by
+    for (const sx of [-1, 1]) {
+      solids.push(bar(sx * 1.35, 0, 0.035, sx * 0.9, 0, 0.52, 0.45, 0.028, DYEL));
+      for (let i = 1; i <= 3; i++) solids.push(bar(sx * (0.9 - i * 0.22), -0.45, 0.52 + i * 0.236 + 0.03, sx * (0.9 - i * 0.22), 0.45, 0.52 + i * 0.236 + 0.03, 0.015, 0.012, WHITE));
+    }
+    return { fills: pad(2.9, 1.1), lines: [line([[-1.35, 0], [1.35, 0]], 0.9, DBLUE), line([[0, -0.45], [0, 0.45]], 0.06, WHITE)], solids };
+  }
+  function tunnel() {
+    const solids = [...ring(0, 0.34, 0.33, 1.5, 0.015, DBLUE, 10)];
+    for (const sx of [-1.5, -0.75, 0, 0.75, 1.5]) solids.push(...ring(sx, 0.34, 0.345, 0.03, 0.02, DYEL, 10));
+    for (const sx of [-1, 1]) solids.push(post(sx, 0, 0, 0.06, 0.08, 0.42, IRON));
+    return { fills: pad(3.2, 0.9), lines: [line([[-1.5, 0], [1.5, 0]], 0.68, DBLUE)], solids };
+  }
+  function weave() {
+    const solids = [bar(-1.6, 0, 0.015, 1.6, 0, 0.015, 0.04, 0.012, IRON)], lines = [line([[-1.6, 0], [1.6, 0]], 0.08, IRON)];
+    for (let i = 0; i < 6; i++) {
+      const x = -1.5 + i * 0.6;
+      solids.push(post(x, 0, 0, 1.0, 0.018, 0.018, i % 2 ? DYEL : DBLUE), post(x, 0, 0.6, 0.72, 0.02, 0.02, WHITE));
+      lines.push(line([[x - 0.06, 0], [x + 0.06, 0]], 0.14, i % 2 ? DYEL : DBLUE));
+    }
+    return { fills: pad(3.5, 0.6), lines, solids };
+  }
+  function tire() {
+    const solids = [...ring(0, 0.95, 0.36, 0.06, 0.05, DYEL, 10)];
+    for (const sy of [-0.75, 0.75]) solids.push(post(0, sy, 0, 1.6, 0.03, 0.03, DBLUE), bar(-0.45, sy, 0.02, 0.45, sy, 0.02, 0.03, 0.02, DBLUE));
+    solids.push(bar(0, -0.75, 1.6, 0, 0.75, 1.6, 0.03, 0.03, DBLUE));
+    for (const [y, z] of [[-0.75, 1.55], [0.75, 1.55], [-0.75, 0.3], [0.75, 0.3]]) solids.push(bar(0, y, z, 0, Math.sign(y) * 0.26, z < 1 ? 0.7 : 1.2, 0.008, 0.008, IRON));
+    return { fills: pad(1.0, 1.8), lines: [line([[0, -0.75], [0, 0.75]], 0.1, DBLUE), line([[0, -0.36], [0, 0.36]], 0.14, DYEL)], solids };
+  }
+  function dogwalk() {
+    const solids = [bar(-3.3, 0, 0.02, -1.2, 0, 1.0, 0.15, 0.02, DBLUE), bar(-1.2, 0, 1.0, 1.2, 0, 1.0, 0.15, 0.02, DBLUE), bar(1.2, 0, 1.0, 3.3, 0, 0.02, 0.15, 0.02, DBLUE)];
+    for (const sx of [-1, 1]) {
+      solids.push(bar(sx * 3.3, 0, 0.03, sx * 2.55, 0, 0.38, 0.15, 0.023, DYEL));
+      for (const sy of [-0.28, 0.28]) solids.push(bar(sx * 1.15, sy, 0, sx * 1.15, sy * 0.4, 1.0, 0.02, 0.02, IRON));
+    }
+    return { fills: pad(6.8, 0.7), lines: [line([[-3.3, 0], [3.3, 0]], 0.3, DBLUE)], solids };
+  }
+  function pauseTable() {
+    const solids = [post(0, 0, 0.36, 0.42, 0.46, 0.46, DYEL)];
+    for (const sx of [-0.38, 0.38]) for (const sy of [-0.38, 0.38]) solids.push(post(sx, sy, 0, 0.36, 0.03, 0.03, DBLUE));
+    return { fills: pad(1.0, 1.0), lines: [line([[-0.46, 0], [0.46, 0]], 0.92, DYEL)], solids };
+  }
+  function dogWater() {
+    // a drinking post with a spout, and a bowl set low for the dogs
+    const solids = [post(0, 0, 0, 0.95, 0.07, 0.07, '#4a6f5a'), post(0.11, 0, 0.9, 0.96, 0.08, 0.05, STEEL), post(0.2, 0, 0.1, 0.16, 0.16, 0.16, STEEL), post(0.2, 0, 0, 0.1, 0.03, 0.03, STEEL)];
+    return { fills: [{ polygon: rect(0.1, 0, 1.2, 1.0), color: '#b3b0a8', pat: 'concrete' }], lines: [line([[-0.07, 0], [0.36, 0]], 0.3, STEEL)], solids };
+  }
+  function dogWaste() {
+    // a post with a bag dispenser, a sign and a lidded bin beside it
+    const solids = [post(0, 0, 0, 1.5, 0.03, 0.03, IRON), post(0, -0.04, 1.0, 1.3, 0.11, 0.05, GREEN), post(0, -0.02, 1.34, 1.62, 0.15, 0.012, '#f2f2ec'), post(0.42, 0, 0, 0.78, 0.2, 0.2, '#35523f'), post(0.42, 0, 0.78, 0.83, 0.22, 0.22, IRON)];
+    return { fills: pad(1.0, 0.6), lines: [line([[-0.1, 0], [0.1, 0]], 0.2, GREEN), line([[0.22, 0], [0.62, 0]], 0.4, '#35523f')], solids };
+  }
   Sp.TYPES = [
     { id: 'baseball', name: 'Baseball diamond', size: '99 m fences, 90 ft bases', color: CLAY, make: () => baseball(27.43, 99) },
     { id: 'baseball-youth', name: 'Youth ball field', size: '61 m fences, 60 ft bases', color: CLAY, make: () => baseball(18.29, 61) },
@@ -192,6 +284,16 @@
     { id: 'sandbox', group: 'play', prop: true, name: 'Sandbox', size: '3.6 m square', color: '#dccb9c', make: sandbox },
     { id: 'picnic-table', group: 'play', prop: true, name: 'Picnic table', size: '1.8 m, seats 6', color: WOOD, make: picnic },
     { id: 'bench', group: 'play', prop: true, name: 'Bench', size: '1.7 m; the seat faces the side away from its back', color: WOOD_D, make: bench },
+    { id: 'dog-gate', group: 'dog', prop: true, name: 'Double-gate entry', size: '2.4 m pen with a gate at each end; set it in a gap in the fence', color: MESH, make: dogGate },
+    { id: 'dog-hurdle', group: 'dog', prop: true, name: 'Jump', size: '1.4 m wide bar jump', color: DYEL, make: hurdle },
+    { id: 'dog-tire', group: 'dog', prop: true, name: 'Tire jump', size: 'hoop in a 1.6 m frame', color: DYEL, make: tire },
+    { id: 'dog-aframe', group: 'dog', prop: true, name: 'A-frame ramp', size: '2.7 m long, 1.45 m high', color: DBLUE, make: aframe },
+    { id: 'dog-walk', group: 'dog', prop: true, name: 'Dog walk', size: '6.6 m balance plank, 1 m high', color: DBLUE, make: dogwalk },
+    { id: 'dog-tunnel', group: 'dog', prop: true, name: 'Tunnel', size: '3 m long', color: DBLUE, make: tunnel },
+    { id: 'dog-weave', group: 'dog', prop: true, name: 'Weave poles', size: '6 poles, 3 m', color: DBLUE, make: weave },
+    { id: 'dog-table', group: 'dog', prop: true, name: 'Pause table', size: '0.9 m square', color: DYEL, make: pauseTable },
+    { id: 'dog-water', group: 'dog', prop: true, name: 'Water station', size: 'drinking post and dog bowl', color: STEEL, make: dogWater },
+    { id: 'dog-waste', group: 'dog', prop: true, name: 'Waste station', size: 'bag post and bin', color: GREEN, make: dogWaste },
   ];
   Sp.type = (f) => Sp.TYPES.find((t) => t.id === (f && f.kind)) || Sp.TYPES[0];
 
@@ -312,7 +414,7 @@
 
   T.defOpts({ sportKind: 'baseball', sportAngle: 0 });
   T.register({
-    id: 'sports', name: 'Sports fields and playgrounds', short: 'Sports', key: 'a', cursor: 'crosshair', group: 'land',
+    id: 'sports', name: 'Sports fields, playgrounds and dog parks', short: 'Sports', key: 'a', cursor: 'crosshair', group: 'land',
     icon: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M12 6v12"/><circle cx="12" cy="12" r="2.5"/>',
     hint: 'Click to place · [ and ] turn it 15° (Shift: 5°) · Esc back to Select',
     cur: null,
@@ -336,10 +438,11 @@
       }
     },
     subbar() {
-      const ui = MB.ui;
+      const ui = MB.ui, fam = T.opts.sportGroup != null ? T.opts.sportGroup : Sp.type({ kind: T.opts.sportKind }).group || '';
       return [
-        ui.group(Sp.TYPES.filter((t) => !t.prop).map((t) => ui.optChip([ui.swatch(t.color), t.name], 'sportKind', t.id, t.name + ' · ' + t.size))),
-        ui.group(Sp.TYPES.filter((t) => t.prop).map((t) => ui.optChip([ui.swatch(t.color), t.name], 'sportKind', t.id, t.name + ' · ' + t.size))),
+        // one family of pieces at a time, so the bar stays a row or two tall
+        ui.group([['', 'Sports'], ['play', 'Playground'], ['dog', 'Dog park']].map(([g, label]) => ui.chip(label, fam === g, label + ' pieces', () => ((T.opts.sportGroup = g), T.saveOpts())))),
+        ui.group(Sp.TYPES.filter((t) => (t.group || '') === fam).map((t) => ui.optChip([ui.swatch(t.color), t.name], 'sportKind', t.id, t.name + ' · ' + t.size))),
         ui.optSlider('Turn', 'sportAngle', -180, 180, 5, (v) => v + '°'),
       ];
     },
