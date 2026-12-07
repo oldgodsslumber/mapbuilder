@@ -1644,7 +1644,8 @@
   // ground. A dock is level instead, just above the water, with a rim and piles under it.
   function rebuildSurfaces() {
     dropKind('surface');
-    const Sf = MB.surfaces, list = Sf ? D.list('surfaces') : [];
+    const Sf = MB.surfaces, Spt = MB.sports, fields = Spt ? D.list('sports') : [];
+    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : [])] : [];
     if (!list.length) return;
     const tS = performance.now();
     const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);
@@ -1653,7 +1654,7 @@
     const waters = D.list('water');
     for (const s of list) {
       if (!s.polygon || s.polygon.length < 3) continue;
-      const t = Sf.type(s), k = col(hex(t.color)), shape = { polygon: s.polygon, holes: s.holes || [] };
+      const t = s._type || Sf.type(s), k = col(hex(t.color)), shape = { polygon: s.polygon, holes: s.holes || [] };
       const code = Sf.PATS.indexOf(t.pat) + 1, ang = Sf.angle(s), cs = Math.cos(ang), sn = Math.sin(ang);
       const box = G.bbox(s.polygon), ox = Math.floor(box[0]), oy = Math.floor(box[1]);
       let zOf, deck = null;
@@ -1753,6 +1754,26 @@
           run += len;
         }
       });
+    }
+    // sports fields: their lines painted over the turf, and whatever stands on them
+    for (const f of fields) {
+      const b = Spt.build(f), Z = (x, y) => meshGroundAt(x, y) + 0.08;
+      for (const l of b.lines) {
+        const pts = l.closed ? [...l.pts, l.pts[0]] : l.pts, kc = col(hex(l.color)), hw = Math.max(0.05, l.w / 2);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], c = pts[i + 1], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+          if (len < 0.01) continue;
+          const nx = (-(c[1] - a[1]) / len) * hw, ny = ((c[0] - a[0]) / len) * hw, n = Math.max(1, Math.ceil(len / 3));
+          for (let q = 0; q < n; q++) {
+            const ax = a[0] + ((c[0] - a[0]) * q) / n, ay = a[1] + ((c[1] - a[1]) * q) / n, bx = a[0] + ((c[0] - a[0]) * (q + 1)) / n, by = a[1] + ((c[1] - a[1]) * (q + 1)) / n;
+            paint.quad(w3(ax - nx, ay - ny, Z(ax, ay)), w3(bx - nx, by - ny, Z(bx, by)), w3(bx + nx, by + ny, Z(bx, by)), w3(ax + nx, ay + ny, Z(ax, ay)), kc);
+          }
+        }
+      }
+      for (const s of b.solids) {
+        const g0 = meshGroundAt(s.x, s.y);
+        solid.box(s.x, g0 + (s.z0 + s.z1) / 2, -s.y, s.hx, (s.z1 - s.z0) / 2, s.hy, -s.ang, col(hex(s.color)));
+      }
     }
     if (pos.length) {
       const g = new THREE.BufferGeometry();
@@ -2067,7 +2088,7 @@
     [/^roads\.markings$/, ['trees']],
     [/^buildings$|^lots$|^designs$/, ['buildings', 'trees']],
     [/^styleLibrary\.(buildingTypes|biomes)$/, ['buildings', 'trees', 'style']],
-    [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^biomeRegions$|^meta$|^surfaces$|^water$/, ['trees']],
+    [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^biomeRegions$|^meta$|^surfaces$|^sports$|^water$/, ['trees']],
     [/^water$/, ['water']],
     [/^terrain/, ['ground', 'water', 'roads', 'rail', 'buildings', 'trees']],
   ];
@@ -2082,7 +2103,7 @@
     if (/^roads\.|^rail\.|^buildings$|^lots$|^styleLibrary\.roadTypes$/.test(path)) dirty.ground = true;
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
-    if (/^surfaces$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
+    if (/^surfaces$|^sports$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road throws away the kept paving and the poles
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) {
       dirty.poles = true;
@@ -2588,13 +2609,17 @@
             c *= mix(1.0, 0.5 + v.z * 0.95, fine);
             c = mix(c, c * vec3(1.15, 0.92, 0.8), step(0.6, v.z) * 0.5 * fine);
             c *= 1.0 + (grit - 0.5) * 0.3 * mid;
-          } else { // a flower bed: leaves, with blooms in a few colours
+          } else if (pat < 12.5) { // a flower bed: leaves, with blooms in a few colours
             vec3 lf = svor(q * 6.0), bl = svor(q * 8.5 + 3.0);
             c *= mix(1.0, 0.62 + lf.z * 0.6, mid);
             vec3 bloom = bl.z < 0.5 ? vec3(0.86, 0.22, 0.42) : bl.z < 0.7 ? vec3(0.93, 0.74, 0.12) : bl.z < 0.86 ? vec3(0.9, 0.9, 0.84) : vec3(0.5, 0.3, 0.78);
             float on = (1.0 - smoothstep(0.2, 0.3, bl.x)) * step(0.22, bl.z);
             c = mix(c, bloom, on * mid);
             c = mix(c, vec3(0.5, 0.36, 0.34), 0.3 * (1.0 - mid));
+          } else { // sports turf: mown in stripes
+            float stripe = mod(floor(q.x / 4.572), 2.0);
+            c *= mix(1.0, 0.92 + 0.16 * stripe, far);
+            c *= 1.0 + (grit - 0.5) * 0.14 * mid + (speck - 0.5) * 0.14 * fine;
           }
           diffuseColor.rgb = c;
         }`);

@@ -317,6 +317,7 @@
       count('Footpaths', w.footpaths.length),
       count('Fences & hedges', (w.fences || []).length),
       count('Surfaces', (w.surfaces || []).length),
+      count('Sports fields', (w.sports || []).length),
       count('Points of interest', w.pois.length),
       count('Reference cards', w.referenceCards.length),
       UI.note('Units are meters; X is east, Y is north, and the origin is the map center.'),

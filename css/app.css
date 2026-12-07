@@ -172,8 +172,8 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .snap-side > * { flex: none; }
 .snap-text { min-height: 64px; }
 #toolbar { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); }
-.tool { width: 48px; }
-#toolbar { gap: 4px; }
+.tool { width: 46px; }
+#toolbar { gap: 3px; }
 .steps { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 
 /* 3D view */

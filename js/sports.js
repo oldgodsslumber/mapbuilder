@@ -1,0 +1,285 @@
+// Sports fields and courts: placed at their real size, turned and moved as one piece. Stored in
+// world.sports as {id, kind, x, y, angle} (centre in metres, angle in degrees anticlockwise
+// from east along the field's length). Everything drawn (turf, clay, lines, goals, nets) is
+// worked out from those, the same in the 2D map, the 3D view and the export.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, G = MB.geom, D = MB.doc, V = MB.view, P = MB.poly, T = MB.tools;
+  const PATH = 'sports';
+  const Sp = (MB.sports = { PATH });
+
+  const TURF = '#4c8a43', TURF_DARK = '#3d7a3a', CLAY = '#b0714a', WHITE = '#f2f2ec';
+  const rect = (cx, cy, w, hh) => [[cx - w / 2, cy - hh / 2], [cx + w / 2, cy - hh / 2], [cx + w / 2, cy + hh / 2], [cx - w / 2, cy + hh / 2]];
+  const arc = (cx, cy, r, a0, a1, n) => {
+    const out = [];
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + ((a1 - a0) * i) / n;
+      out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+    return out;
+  };
+  const circle = (cx, cy, r, n) => arc(cx, cy, r, 0, Math.PI * 2, n || 32).slice(0, -1);
+  const line = (pts, w, color, closed) => ({ pts, w: w || 0.1, color: color || WHITE, closed: !!closed });
+  const post = (x, y, z0, z1, hx, hy, color) => ({ x, y, z0, z1, hx, hy, color });
+
+  // Each kind draws itself about (0, 0) with its length along x. fills: later ones lie on top.
+  // solids: boxes standing on the ground (z0..z1 above it), hx along the field, hy across.
+  function baseball(base, R) {
+    const k = base / 27.43, H = [-R / 2, 0], q = Math.PI / 4;
+    const pm = [H[0] + 18.44 * k, 0];
+    const sector = [H, ...arc(H[0], H[1], R, -q, q, 28)];
+    const grass = P.offset([{ polygon: sector }], 9 * Math.max(0.7, k), true)[0].polygon;
+    const fair = P.offset([{ polygon: sector }], 2.5 * k, true);
+    const dirt = P.union([...P.intersect([{ polygon: circle(pm[0], 0, 29 * k, 40) }], fair, 0), { polygon: circle(H[0], H[1], 4 * k, 20) }], 0);
+    const b1 = [H[0] + base * Math.cos(-q), base * Math.sin(-q)], b2 = [H[0] + base * Math.SQRT2, 0], b3 = [H[0] + base * Math.cos(q), base * Math.sin(q)];
+    const mid = [H[0] + (base * Math.SQRT2) / 2, 0], inset = (p) => [mid[0] + (p[0] - mid[0]) * 0.84, mid[1] + (p[1] - mid[1]) * 0.84];
+    const fills = [
+      { polygon: grass, color: TURF, pat: 'turf' },
+      { polygon: [...arc(H[0], 0, R, -q, q, 28), ...arc(H[0], 0, R - 4.5 * Math.max(0.7, k), q, -q, 28)], color: CLAY, pat: 'sand' },
+      ...dirt.map((s) => ({ polygon: s.polygon, color: CLAY, pat: 'sand' })),
+      { polygon: [H, b1, b2, b3].map(inset), color: TURF_DARK, pat: 'turf' },
+      { polygon: circle(pm[0], 0, 2.74 * k, 18), color: CLAY, pat: 'sand' },
+    ];
+    const bag = (p) => line([[p[0] - 0.19, p[1]], [p[0] + 0.19, p[1]]], 0.38);
+    const lines = [
+      line([H, [H[0] + R * Math.cos(-q), R * Math.sin(-q)]], 0.1), line([H, [H[0] + R * Math.cos(q), R * Math.sin(q)]], 0.1),
+      bag(b1), bag(b2), bag(b3), bag(H), line([[pm[0], -0.3], [pm[0], 0.3]], 0.15),
+    ];
+    // a backstop behind home plate, and the outfield fence
+    const solids = [];
+    for (const a of [-0.55, 0, 0.55]) {
+      const d = 8 * Math.max(0.7, k), ang = Math.PI + a;
+      solids.push(Object.assign(post(H[0] + Math.cos(ang) * d, Math.sin(ang) * d, 0, 4.5, 0.05, 2.3, '#5d6468'), { turn: a }));
+    }
+    const fence = arc(H[0], 0, R + 0.4, -q, q, 26);
+    for (let i = 0; i < fence.length - 1; i++) {
+      const a = fence[i], c = fence[i + 1];
+      solids.push(Object.assign(post((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, 0, 2.4, Math.hypot(c[0] - a[0], c[1] - a[1]) / 2 + 0.02, 0.04, '#2f5d3a'), { turn: Math.atan2(c[1] - a[1], c[0] - a[0]) }));
+    }
+    return { fills, lines, solids };
+  }
+  function football() {
+    const L = 109.73, W = 48.77, half = L / 2, gl = half - 9.144;
+    const fills = [{ polygon: rect(0, 0, L + 10, W + 9), color: TURF, pat: 'turf' }, { polygon: rect(-half + 4.572, 0, 9.144, W), color: '#2d5f86', pat: 'turf' }, { polygon: rect(half - 4.572, 0, 9.144, W), color: '#8a3434', pat: 'turf' }];
+    const lines = [line(rect(0, 0, L, W), 0.15, WHITE, true)];
+    for (let i = 0; i <= 20; i++) {
+      const x = -gl + i * 4.572;
+      lines.push(line([[x, -W / 2], [x, W / 2]], i % 2 ? 0.08 : 0.12));
+    }
+    for (let i = 0; i <= 100; i++) {
+      if (i % 5 === 0) continue; // hash marks between the five-yard lines
+      const x = -gl + i * 0.9144;
+      for (const y of [-W / 2 + 0.6, -5.64 / 2 - 0.6, 5.64 / 2, W / 2 - 1.2]) lines.push(line([[x, y], [x, y + 0.6]], 0.08));
+    }
+    const solids = [];
+    for (const sx of [-1, 1]) {
+      const x = sx * (half + 0.3), yel = '#e3c530';
+      solids.push(post(x, 0, 0, 3.05, 0.09, 0.09, yel), post(x, 0, 3.0, 3.18, 0.08, 2.82, yel), post(x, -2.82, 3.05, 9.5, 0.06, 0.06, yel), post(x, 2.82, 3.05, 9.5, 0.06, 0.06, yel));
+    }
+    return { fills, lines, solids };
+  }
+  function soccer() {
+    const L = 105, W = 68, half = L / 2;
+    const fills = [{ polygon: rect(0, 0, L + 8, W + 8), color: TURF, pat: 'turf' }];
+    const lines = [line(rect(0, 0, L, W), 0.12, WHITE, true), line([[0, -W / 2], [0, W / 2]], 0.12), line(circle(0, 0, 9.15, 40), 0.12, WHITE, true)];
+    const solids = [];
+    for (const sx of [-1, 1]) {
+      const b = sx * half, in1 = b - sx * 16.5, in2 = b - sx * 5.5, spot = b - sx * 11, a = Math.acos(5.5 / 9.15);
+      lines.push(line([[b, -20.16], [in1, -20.16], [in1, 20.16], [b, 20.16]], 0.12), line([[b, -9.16], [in2, -9.16], [in2, 9.16], [b, 9.16]], 0.12));
+      lines.push(line(arc(spot, 0, 9.15, (sx > 0 ? Math.PI : 0) - a, (sx > 0 ? Math.PI : 0) + a, 14), 0.12), line([[spot - 0.11, 0], [spot + 0.11, 0]], 0.22));
+      solids.push(post(b, -3.66, 0, 2.44, 0.06, 0.06, WHITE), post(b, 3.66, 0, 2.44, 0.06, 0.06, WHITE), post(b, 0, 2.38, 2.5, 0.06, 3.72, WHITE));
+    }
+    return { fills, lines, solids };
+  }
+  function basketball() {
+    const L = 28.65, W = 15.24, half = L / 2;
+    const fills = [{ polygon: rect(0, 0, L + 4, W + 4), color: '#3c6e55', pat: 'asphalt' }, { polygon: rect(0, 0, L, W), color: '#35618f', pat: 'asphalt' }];
+    const lines = [line(rect(0, 0, L, W), 0.08, WHITE, true), line([[0, -W / 2], [0, W / 2]], 0.08), line(circle(0, 0, 1.83, 28), 0.08, WHITE, true)];
+    const solids = [];
+    for (const sx of [-1, 1]) {
+      const b = sx * half, ft = b - sx * 5.79, hoop = b - sx * 1.575, a = Math.asin(6.6 / 6.75), mid = sx > 0 ? Math.PI : 0;
+      fills.push({ polygon: rect(b - sx * 2.895, 0, 5.79, 4.88), color: '#a8482f', pat: 'asphalt' });
+      lines.push(line([[b, -2.44], [ft, -2.44], [ft, 2.44], [b, 2.44]], 0.08), line(circle(ft, 0, 1.83, 24), 0.08, WHITE, true));
+      lines.push(line([[b, -6.6], ...arc(hoop, 0, 6.75, mid - a, mid + a, 22).sort((u, v) => u[1] - v[1]), [b, 6.6]], 0.08));
+      solids.push(post(b + sx * 0.7, 0, 0, 3.1, 0.08, 0.08, '#3a3f44'), post(b + sx * 0.05, 0, 3.0, 3.12, 0.72, 0.06, '#3a3f44'), post(b - sx * 1.2, 0, 2.9, 3.97, 0.03, 0.915, '#e8e8e4'), post(b - sx * 1.45, 0, 3.02, 3.07, 0.23, 0.23, '#d8602a'));
+    }
+    return { fills, lines, solids };
+  }
+  function tennis() {
+    const L = 23.77, W = 10.97;
+    const fills = [{ polygon: rect(0, 0, 36.58, 18.29), color: '#3f7a52', pat: 'asphalt' }, { polygon: rect(0, 0, L, W), color: '#2f5f9a', pat: 'asphalt' }];
+    const lines = [
+      line(rect(0, 0, L, W), 0.06, WHITE, true), line([[-L / 2, -4.115], [L / 2, -4.115]], 0.06), line([[-L / 2, 4.115], [L / 2, 4.115]], 0.06),
+      line([[-6.4, -4.115], [-6.4, 4.115]], 0.06), line([[6.4, -4.115], [6.4, 4.115]], 0.06), line([[-6.4, 0], [6.4, 0]], 0.06),
+      line([[-L / 2, 0], [-L / 2 + 0.2, 0]], 0.06), line([[L / 2, 0], [L / 2 - 0.2, 0]], 0.06),
+    ];
+    const solids = [post(0, 0, 0.05, 0.95, 0.02, 6.4, '#22262a'), post(0, 0, 0.93, 1.0, 0.03, 6.4, WHITE), post(0, -6.4, 0, 1.07, 0.05, 0.05, '#2a2e33'), post(0, 6.4, 0, 1.07, 0.05, 0.05, '#2a2e33')];
+    return { fills, lines, solids };
+  }
+  Sp.TYPES = [
+    { id: 'baseball', name: 'Baseball diamond', size: '99 m fences, 90 ft bases', color: CLAY, make: () => baseball(27.43, 99) },
+    { id: 'baseball-youth', name: 'Youth ball field', size: '61 m fences, 60 ft bases', color: CLAY, make: () => baseball(18.29, 61) },
+    { id: 'football', name: 'Football field', size: '110 × 49 m', color: TURF, make: football },
+    { id: 'soccer', name: 'Soccer pitch', size: '105 × 68 m', color: TURF_DARK, make: soccer },
+    { id: 'basketball', name: 'Basketball court', size: '28.7 × 15.2 m', color: '#35618f', make: basketball },
+    { id: 'tennis', name: 'Tennis court', size: '36.6 × 18.3 m with surround', color: '#2f5f9a', make: tennis },
+  ];
+  Sp.type = (f) => Sp.TYPES.find((t) => t.id === (f && f.kind)) || Sp.TYPES[0];
+
+  // The field laid out in the world: {outline, fills: [{polygon, holes, color, pat}], lines, solids, box}.
+  const shapeCache = new Map(); // kind -> local layout, made once
+  const built = new WeakMap(); // field object -> {key, value}
+  Sp.build = function (f) {
+    const key = f.kind + '|' + f.x + '|' + f.y + '|' + (f.angle || 0);
+    const had = built.get(f);
+    if (had && had.key === key) return had.value;
+    const t = Sp.type(f);
+    let local = shapeCache.get(t.id);
+    if (!local) {
+      local = t.make();
+      // fills are cut so that none lies under another
+      const flat = [];
+      for (const fl of local.fills) {
+        const top = [{ polygon: fl.polygon, holes: [] }];
+        for (const prev of flat) prev.shapes = P.diff(prev.shapes, top, 0.01);
+        flat.push({ color: fl.color, pat: fl.pat, shapes: P.union(top, 0.01) });
+      }
+      local.flat = flat;
+      local.outline = P.union([{ polygon: local.fills[0].polygon }], 0.01)[0].polygon;
+      shapeCache.set(t.id, local);
+    }
+    const a = ((f.angle || 0) * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
+    const w = (p) => [U.r2(f.x + p[0] * cs - p[1] * sn), U.r2(f.y + p[0] * sn + p[1] * cs)];
+    const value = {
+      outline: local.outline.map(w),
+      fills: [].concat(...local.flat.map((fl) => fl.shapes.map((s) => ({ polygon: s.polygon.map(w), holes: (s.holes || []).map((hh) => hh.map(w)), color: fl.color, pat: fl.pat })))),
+      lines: local.lines.map((l) => ({ pts: l.pts.map(w), w: l.w, color: l.color, closed: l.closed })),
+      solids: local.solids.map((s) => Object.assign({}, s, { x: w([s.x, s.y])[0], y: w([s.x, s.y])[1], ang: a + (s.turn || 0) })),
+    };
+    value.box = G.bbox(value.outline);
+    built.set(f, { key, value });
+    return value;
+  };
+  // For the 3D view: each fill as a surface it can lay on the ground like any painted one.
+  Sp.surfaces = function () {
+    const out = [];
+    for (const f of D.list(PATH)) for (const fl of Sp.build(f).fills) out.push({ polygon: fl.polygon, holes: fl.holes, angle: f.angle || 0, _type: { pat: fl.pat, color: fl.color } });
+    return out;
+  };
+
+  function paint(ctx, f, z) {
+    const b = Sp.build(f);
+    for (const fl of b.fills) {
+      ctx.beginPath();
+      P.trace(ctx, fl);
+      ctx.fillStyle = fl.color;
+      ctx.fill('evenodd');
+    }
+    if (z < 0.6) return;
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'round';
+    for (const l of b.lines) {
+      ctx.beginPath();
+      l.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      if (l.closed) ctx.closePath();
+      ctx.strokeStyle = l.color;
+      ctx.lineWidth = l.w > 0.3 ? l.w : Math.max(l.w, 0.9 / z);
+      ctx.stroke();
+    }
+  }
+  V.addLayer({
+    id: 'sports', name: 'Sports fields', order: 26,
+    draw(ctx) {
+      const bounds = V.bounds(), z = V.cam.zoom;
+      V.worldSpace(ctx);
+      for (const f of D.list(PATH)) if (G.boxOverlap(Sp.build(f).box, bounds)) paint(ctx, f, z);
+      V.screenSpace(ctx);
+    },
+  });
+  const tip = (f) => {
+    // the turning handle: off the end of the field, along its length
+    const b = Sp.build(f), a = ((f.angle || 0) * Math.PI) / 180;
+    let reach = 0;
+    for (const p of b.outline) reach = Math.max(reach, (p[0] - f.x) * Math.cos(a) + (p[1] - f.y) * Math.sin(a));
+    return [f.x + Math.cos(a) * (reach + 3), f.y + Math.sin(a) * (reach + 3)];
+  };
+  MB.kinds.add({
+    path: PATH, layer: 'sports', order: 44,
+    pick(ev) {
+      const list = D.list(PATH);
+      for (let i = list.length - 1; i >= 0; i--) {
+        const b = Sp.build(list[i]);
+        if (ev.x >= b.box[0] && ev.x <= b.box[2] && ev.y >= b.box[1] && ev.y <= b.box[3] && G.pointInPoly(b.outline, ev.x, ev.y)) return list[i];
+      }
+      return null;
+    },
+    highlight: (ctx, f, color) => T.strokePoly(ctx, Sp.build(f).outline, color, 0, 3, true),
+    inBox: (bx) => D.list(PATH).filter((f) => { const b = Sp.build(f).box; return b[0] >= bx[0] && b[2] <= bx[2] && b[1] >= bx[1] && b[3] <= bx[3]; }),
+    mover(items) {
+      const orig = items.map((it) => ({ id: it.id, x: it.obj.x, y: it.obj.y }));
+      return { apply: (dx, dy) => orig.forEach((o) => D.update(PATH, o.id, { x: U.r2(o.x + dx), y: U.r2(o.y + dy) })) };
+    },
+    handles(f) {
+      const p = tip(f);
+      return [{ x: p[0], y: p[1], set: (x, y) => D.update(PATH, f.id, { angle: Math.round((Math.atan2(y - f.y, x - f.x) * 180) / Math.PI / 5) * 5 }) }];
+    },
+    remove: (f) => D.remove(PATH, f.id),
+    inspect(objs) {
+      const ui = MB.ui;
+      const kinds = new Set(objs.map((f) => Sp.type(f).id)), one = kinds.size === 1 ? [...kinds][0] : '';
+      const all = (label, patch) => D.transact(label, () => objs.forEach((f) => D.update(PATH, f.id, patch)));
+      return [
+        ui.title(objs.length === 1 ? Sp.type(objs[0]).name : objs.length + ' sports fields'),
+        ui.field('Kind', ui.select(one, [...(one ? [] : [['', 'Mixed']]), ...Sp.TYPES.map((t) => [t.id, t.name])], (v) => v && all('Change field', { kind: v }))),
+        ui.field('Turn (°)', ui.num(objs[0].angle || 0, { min: -180, max: 180, step: 5 }, (v) => v != null && all('Turn field', { angle: U.clamp(Math.round(v), -180, 180) }))),
+        one ? ui.readout('Size', Sp.type(objs[0]).size) : null,
+        ui.actions([ui.deleteBtn()]),
+        ui.note('Drag to move it; drag the handle off its end to turn it. A field is laid on the ground as it is: on a slope it slopes too, so level the ground first with the Terrain tool if it matters. Fill trees keep off it.'),
+      ];
+    },
+  });
+
+  T.defOpts({ sportKind: 'baseball', sportAngle: 0 });
+  T.register({
+    id: 'sports', name: 'Sports fields', short: 'Sports', key: 'a', cursor: 'crosshair', group: 'land',
+    icon: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M12 6v12"/><circle cx="12" cy="12" r="2.5"/>',
+    hint: 'Click to place · [ and ] turn it 15° (Shift: 5°) · Esc back to Select',
+    cur: null,
+    ghost(ev) {
+      return { id: '', kind: T.opts.sportKind, x: U.r2(ev.x), y: U.r2(ev.y), angle: T.opts.sportAngle || 0 };
+    },
+    onDown(ev) {
+      if (!V.editable('sports')) return MB.ui.toast('The Sports fields layer is hidden or locked.');
+      const g = this.ghost(ev);
+      D.transact('Place ' + Sp.type(g).name.toLowerCase(), () => D.add(PATH, Object.assign(g, { id: D.uid('sp', PATH) })));
+    },
+    onMove(ev) {
+      this.cur = [ev.x, ev.y];
+    },
+    onKey(e) {
+      if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}') {
+        const step = (e.shiftKey ? 5 : 15) * (e.key === ']' || e.key === '}' ? -1 : 1);
+        T.opts.sportAngle = ((((T.opts.sportAngle || 0) + step + 180) % 360) + 360) % 360 - 180;
+        T.saveOpts();
+        return true;
+      }
+    },
+    subbar() {
+      const ui = MB.ui;
+      return [
+        ui.group(Sp.TYPES.map((t) => ui.optChip([ui.swatch(t.color), t.name], 'sportKind', t.id, t.name + ' · ' + t.size))),
+        ui.optSlider('Turn', 'sportAngle', -180, 180, 5, (v) => v + '°'),
+      ];
+    },
+    draw(ctx) {
+      if (!this.cur || !V.mouse.inside) return;
+      const g = this.ghost({ x: this.cur[0], y: this.cur[1] });
+      ctx.globalAlpha = 0.6;
+      V.worldSpace(ctx);
+      paint(ctx, g, V.cam.zoom);
+      V.screenSpace(ctx);
+      ctx.globalAlpha = 1;
+      T.strokePoly(ctx, Sp.build(g).outline, '#ffffff', 0, 1.5, true);
+    },
+  });
+})();

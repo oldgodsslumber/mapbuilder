@@ -45,6 +45,7 @@
     def(w, 'footpaths', []);
     def(w, 'fences', []);
     def(w, 'surfaces', []);
+    def(w, 'sports', []);
     def(w, 'roundabouts', []);
     def(w, 'rail', {});
     def(w.rail, 'nodes', []);
