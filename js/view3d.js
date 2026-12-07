@@ -962,6 +962,103 @@
       }
     }
   }
+  // ---- how a generated building's walls are composed ------------------------------------------
+
+  // The wall the front door is on: the one facing the street most squarely; of equals, the longest.
+  function frontWallOf(fp, fd) {
+    if (!fd) return -1;
+    let best = -1, bd = 0.5, bl = 0;
+    for (let i = 0; i < fp.length; i++) {
+      const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (len < 2.2) continue;
+      const dot = ((q[1] - p[1]) / len) * fd[0] - ((q[0] - p[0]) / len) * fd[1];
+      if (dot > bd + 0.01 || (best >= 0 && dot > bd - 0.01 && len > bl)) {
+        best = i;
+        bd = Math.max(bd, dot);
+        bl = len;
+      }
+    }
+    return best;
+  }
+  // What sort of front a building wears, read from its look so that edited and added types work:
+  // industrial (high bands, loading doors), hall (a church: tall windows), band (offices: ribbons
+  // and glass), shop (glazed ground floor only), house, or block (everything else of size).
+  function facadeKind(r, type, fp, fh) {
+    const ws = r.windowStyle;
+    if (ws === 'industrial-grid' || (fh >= 5 && r.floors <= 2 && ws !== 'arched' && ws !== 'storefront')) return 'industrial';
+    if (ws === 'arched' && fh >= 5) return 'hall';
+    if (ws === 'curtain-wall' || ws === 'ribbon') return 'band';
+    if (ws === 'storefront') return 'shop';
+    return Math.abs(P.area(fp)) < 260 && r.floors <= 3 ? 'house' : 'block';
+  }
+  // Where the window columns of one wall stand, as distances along it; every floor uses the same
+  // columns, so windows line up. o: {len, role: front|side|rear, kind, spacing, door, party, seed, wall}.
+  // Returns {cols, pitch (room each window has), gates (ground-floor big doors, offsets from the middle)}.
+  function wallColumns(o) {
+    const out = { cols: [], pitch: o.spacing, gates: [] };
+    const { len, role, kind } = o;
+    if (kind === 'industrial' && o.door) {
+      if (len >= 13) out.gates.push(-len * 0.27, len * 0.27);
+      if (len >= 34) out.gates.push(-len * 0.42, len * 0.42);
+    }
+    if (o.party && role === 'side' && kind !== 'band') return out; // a wall shared with the neighbour
+    if (kind === 'shop' && role !== 'front') return out; // shops are glazed to the street only
+    if (kind === 'hall' && role === 'rear') return out;
+    if (len < 3) return out;
+    // windows keep clear of the corners
+    const m = U.clamp(len * 0.1, 0.55, kind === 'band' ? 1.2 : 2.2), inner = len - 2 * m;
+    let n = Math.floor(inner / o.spacing);
+    if (n < 1) {
+      if (inner < 1.3) return out;
+      n = 1;
+    }
+    if (kind === 'hall' && o.door) {
+      out.cols.push(len / 2); // only the window over the door
+      return out;
+    }
+    if (kind === 'industrial') {
+      // every other bay
+      const k = Math.max(1, Math.round(n / 2)), gap = inner / k;
+      for (let i = 0; i < k; i++) out.cols.push(m + gap * (i + 0.5));
+      out.pitch = gap;
+      return out;
+    }
+    if (o.door && n > 1 && n % 2 === 0) n--; // an odd count puts the door in the middle bay
+    const even = () => {
+      const gap = inner / n;
+      for (let i = 0; i < n; i++) out.cols.push(m + gap * (i + 0.5));
+      out.pitch = gap;
+    };
+    if (kind === 'band' || kind === 'shop' || kind === 'hall') even();
+    else if (kind === 'house') {
+      even();
+      if (role !== 'front' && n > 1) {
+        // sides and backs are quieter: some columns are left out, never all
+        const drop = role === 'side' ? 0.42 : 0.2, keep = out.cols.filter((_, i) => rnd(o.seed, o.wall * 31 + i, 5) >= drop);
+        out.cols = keep.length ? keep : [out.cols[Math.floor(n / 2)]];
+      }
+    } else {
+      // a block: windows in pairs with a wider pier between pairs; on the front the middle bay
+      // stands alone over the door
+      if (n < 4) even();
+      else {
+        const gaps = []; // spacing between neighbouring windows, in units
+        if (o.door) {
+          const h = (n - 1) / 2, side = [];
+          for (let i = 0; i < h; i++) side.push(i === 0 ? 1.35 : (i % 2 ? 0.72 : 1.3)); // out from the middle: pier, pair, pier, pair
+          gaps.push(...side.slice().reverse(), ...side);
+        } else for (let i = 0; i < n - 1; i++) gaps.push(i % 2 ? 1.3 : 0.72);
+        const total = gaps.reduce((s, g) => s + g, 0), unit = Math.min(o.spacing * 1.25, (inner - 1.2) / total);
+        let d = len / 2 - (total * unit) / 2;
+        out.cols.push(d);
+        for (const g of gaps) out.cols.push((d += g * unit));
+        out.pitch = unit * 0.72;
+      }
+      if (role === 'side' && len < 9 && out.cols.length > 1) out.cols = [len / 2];
+    }
+    return out;
+  }
+
   // Where a building's doors are on the map: [{x, y, nx, ny}], (nx, ny) pointing out of the wall.
   // The same choice addBuilding makes below, so a front walk can lead to the door that is drawn.
   V3.doors = function (b) {
@@ -971,24 +1068,25 @@
     const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null;
     const spec = WINDOWS[r.windowStyle] || WINDOWS['double-hung-1over1'];
     const out = [];
-    let front = null, bestDot = 0.5;
-    for (let i = 0; i < fp.length; i++) {
+    const side = (i) => {
       const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      if (len < 2.2) continue;
-      const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx;
-      const rule = rules ? rules[i] : null;
-      const sideSpec = rule && rule.windowStyle ? WINDOWS[rule.windowStyle] || spec : spec;
-      const bays = Math.max(1, Math.floor(len / ((rule && rule.spacing) || sideSpec[2]))), gap = len / bays;
-      let bay = Math.floor(bays / 2);
-      if (rule && rule.door != null) {
-        bay = U.clamp(Math.floor(rule.door * bays), 0, bays - 1);
-        out.push({ x: p[0] + tx * gap * (bay + 0.5), y: p[1] + ty * gap * (bay + 0.5), nx, ny });
-      } else if (!rules && r.frontDir && nx * r.frontDir[0] + ny * r.frontDir[1] > bestDot) {
-        bestDot = nx * r.frontDir[0] + ny * r.frontDir[1];
-        front = { x: p[0] + tx * gap * (bay + 0.5), y: p[1] + ty * gap * (bay + 0.5), nx, ny };
-      }
+      return { p, len, tx: (q[0] - p[0]) / len, ty: (q[1] - p[1]) / len };
+    };
+    if (!rules) {
+      const i = frontWallOf(fp, r.frontDir);
+      if (i < 0) return out;
+      const w = side(i);
+      out.push({ x: w.p[0] + (w.tx * w.len) / 2, y: w.p[1] + (w.ty * w.len) / 2, nx: w.ty, ny: -w.tx });
+      return out;
     }
-    if (front) out.push(front);
+    for (let i = 0; i < fp.length; i++) {
+      const rule = rules[i], w = side(i);
+      if (w.len < 2.2 || !rule || rule.door == null) continue;
+      const sideSpec = rule.windowStyle ? WINDOWS[rule.windowStyle] || spec : spec;
+      const bays = Math.max(1, Math.floor(w.len / (rule.spacing || sideSpec[2]))), gap = w.len / bays;
+      const bay = U.clamp(Math.floor(rule.door * bays), 0, bays - 1);
+      out.push({ x: w.p[0] + w.tx * gap * (bay + 0.5), y: w.p[1] + w.ty * gap * (bay + 0.5), nx: w.ty, ny: -w.tx });
+    }
     return out;
   };
   // One building into the chunk's geometry; window and door rectangles go to `wins`.
@@ -1038,59 +1136,111 @@
       for (let i = 0; i < 4; i++) geo.tri(q[i], q[(i + 1) % 4], apex, i % 2 ? shadeRgb(roofCol, 0.85) : roofCol);
       peak = yTop + s * 1.5;
     }
-    // windows: one per bay per floor on every wall long enough; a door on the wall facing the street
+    // windows and doors. A designed building follows its per-side rules; every other building is
+    // composed by facadeKind / wallColumns above: a front with the door in its middle, quieter
+    // sides, blank party walls, and a rhythm that suits what the building is.
     const spec = WINDOWS[r.windowStyle] || WINDOWS['double-hung-1over1'];
     const glass = col(r.windowStyle === 'curtain-wall' ? 0x5d7f95 : 0x26323e);
-    let door = null, bestDot = 0.5;
+    const kind = rules ? null : facadeKind(r, type, fp, fh), seed = (B_hash(b.seed | 0) % 9973) + 1;
+    const frontI = rules ? -1 : frontWallOf(fp, r.frontDir);
+    const party = !!(type.setbacks && type.setbacks.side === 0), shopfront = !!(type.setbacks && type.setbacks.front === 0);
+    const doorK = shadeRgb(trim, 0.45);
     for (const part of body) {
-      const poly = part.poly;
+      const poly = part.poly, lower = part === body[0];
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], bb = poly[(i + 1) % poly.length], len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
         if (len < 2.2) continue;
         const tx = (bb[0] - a[0]) / len, ty = (bb[1] - a[1]) / len, nx = ty, ny = -tx; // outward for a CCW outline
-        const rule = rules && part === body[0] ? rules[i] : null;
-        const sideSpec = rule && rule.windowStyle ? WINDOWS[rule.windowStyle] || spec : spec;
-        const sideGlass = rule && rule.windowStyle ? col(rule.windowStyle === 'curtain-wall' ? 0x5d7f95 : 0x26323e) : glass;
-        const bays = Math.max(1, Math.floor(len / ((rule && rule.spacing) || sideSpec[2]))), gap = len / bays;
-        let isFront = !rules && r.frontDir && part === body[0] && nx * r.frontDir[0] + ny * r.frontDir[1] > bestDot;
-        let doorBay = Math.floor(bays / 2);
-        if (rule && rule.door != null) {
-          // a designed side puts its door where the rule says
-          doorBay = U.clamp(Math.floor(rule.door * bays), 0, bays - 1);
-          isFront = true;
-          const wide = len > 14 ? 1.7 : 1.1, dx = a[0] + tx * gap * (doorBay + 0.5), dy = a[1] + ty * gap * (doorBay + 0.5);
-          wins.push({ x: dx, y: dy, z: part.base + 1.15, w: wide, h: 2.3, nx, ny, k: shadeRgb(trim, 0.45), frame: trim });
-          if (r.features.includes('portico')) {
-            // columns and a flat porch roof over the door
-            const pw = Math.min(len * 0.5, 9) / 2, pd = 1.5, ph = Math.min(fh * Math.min(part.floors, 2), 7.5) - 0.3;
-            const ang = Math.atan2(-ty, tx), mx = dx + nx * pd, my = dy + ny * pd;
-            geo.box(mx, part.base + ph + 0.3, -my, pw + 0.3, 0.3, pd + 0.2, ang, trim);
-            geo.box(mx, part.base + 0.12, -my, pw + 0.3, 0.12, pd + 0.2, ang, shadeRgb(trim, 0.8));
-            const n = Math.max(2, Math.min(6, Math.round(pw)));
-            for (let c = 0; c < n; c++) {
-              const o = -pw + (2 * pw * c) / (n - 1);
-              geo.box(dx + tx * o + nx * (pd * 2 - 0.3), part.base + ph / 2, -(dy + ty * o + ny * (pd * 2 - 0.3)), 0.24, ph / 2, 0.24, ang, trim);
+        const at = (d, z, w, h, k, frame) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim });
+        const rule = rules && lower ? rules[i] : null;
+        if (rules) {
+          const sideSpec = rule && rule.windowStyle ? WINDOWS[rule.windowStyle] || spec : spec;
+          const sideGlass = rule && rule.windowStyle ? col(rule.windowStyle === 'curtain-wall' ? 0x5d7f95 : 0x26323e) : glass;
+          const bays = Math.max(1, Math.floor(len / ((rule && rule.spacing) || sideSpec[2]))), gap = len / bays;
+          let doorBay = -1;
+          if (rule && rule.door != null) {
+            // a designed side puts its door where the rule says
+            doorBay = U.clamp(Math.floor(rule.door * bays), 0, bays - 1);
+            const dd = gap * (doorBay + 0.5), dx = a[0] + tx * dd, dy = a[1] + ty * dd;
+            at(dd, part.base + 1.15, len > 14 ? 1.7 : 1.1, 2.3, doorK);
+            if (r.features.includes('portico')) {
+              // columns and a flat porch roof over the door
+              const pw = Math.min(len * 0.5, 9) / 2, pd = 1.5, ph = Math.min(fh * Math.min(part.floors, 2), 7.5) - 0.3;
+              const ang = Math.atan2(-ty, tx), mx = dx + nx * pd, my = dy + ny * pd;
+              geo.box(mx, part.base + ph + 0.3, -my, pw + 0.3, 0.3, pd + 0.2, ang, trim);
+              geo.box(mx, part.base + 0.12, -my, pw + 0.3, 0.12, pd + 0.2, ang, shadeRgb(trim, 0.8));
+              const n = Math.max(2, Math.min(6, Math.round(pw)));
+              for (let c = 0; c < n; c++) {
+                const o = -pw + (2 * pw * c) / (n - 1);
+                geo.box(dx + tx * o + nx * (pd * 2 - 0.3), part.base + ph / 2, -(dy + ty * o + ny * (pd * 2 - 0.3)), 0.24, ph / 2, 0.24, ang, trim);
+              }
             }
           }
-        } else if (isFront) {
-          bestDot = nx * r.frontDir[0] + ny * r.frontDir[1];
-          door = { x: a[0] + tx * gap * (doorBay + 0.5), y: a[1] + ty * gap * (doorBay + 0.5), z: part.base + 1.05, w: 1.1, h: 2.1, nx, ny, k: shadeRgb(trim, 0.45), frame: trim };
+          if (rule && !rule.windows) continue;
+          for (let f = 0; f < part.floors; f++) {
+            const wh = Math.min(sideSpec[1], fh - 0.5), ww = Math.min(sideSpec[0], gap - 0.35);
+            if (ww < 0.4) continue;
+            const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + 0.35 : fh * 0.55);
+            for (let k = 0; k < bays; k++) {
+              if (f === 0 && lower && k === doorBay) continue;
+              at(gap * (k + 0.5), zc, ww, wh, sideGlass);
+            }
+          }
+          continue;
         }
-        if (rule && !rule.windows) continue;
+        // ---- a generated building ----
+        const dot = r.frontDir ? nx * r.frontDir[0] + ny * r.frontDir[1] : 0;
+        const isFront = lower && i === frontI, role = isFront || dot > 0.6 ? 'front' : dot < -0.6 ? 'rear' : 'side';
+        const plan = wallColumns({ len, role, kind, spacing: spec[2], door: isFront, party, seed, wall: i });
+        const H = part.floors * fh;
+        // the door, and whatever else stands at ground level on the front
+        const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
+        if (isFront) {
+          const big = kind !== 'house' && len > 14, dw = kind === 'hall' ? 1.9 : big ? 1.8 : 1.1, dh = kind === 'hall' ? Math.min(3.2, fh - 0.6) : big ? 2.4 : 2.1;
+          at(len / 2, part.base + dh / 2, dw, dh, doorK);
+          keepOut.push([len / 2, dw / 2 + 0.45]);
+          for (const o of plan.gates) {
+            // loading and engine-house doors: tall, wide and plain
+            const gh = Math.min(fh - 0.7, 4), gw = Math.min(3.6, len * 0.2);
+            at(len / 2 + o, part.base + gh / 2, gw, gh, shadeRgb(wallCol, 0.55));
+            keepOut.push([len / 2 + o, gw / 2 + 0.4]);
+          }
+        }
+        if (!plan.cols.length) continue;
+        if (kind === 'hall') {
+          // one row of tall windows the height of the hall; over the door, one high up
+          const wh = Math.min(H * 0.5, 5), ww = Math.min(spec[0] * 1.15, plan.pitch - 0.4);
+          for (const d of plan.cols) {
+            const over = isFront && Math.abs(d - len / 2) < 1.6;
+            if (over && H < 6.5) continue;
+            at(d, part.base + (over ? H - 1.5 : H * 0.52), over ? 1.4 : ww, over ? 1.4 : wh, glass);
+          }
+          continue;
+        }
         for (let f = 0; f < part.floors; f++) {
-          const ground = f === 0 && part === body[0];
-          const sp = rule ? sideSpec : ground && r.windowStyle !== 'storefront' && type.setbacks && type.setbacks.front === 0 ? WINDOWS.storefront : spec;
-          const wh = Math.min(sp[1], fh - 0.5), ww = Math.min(sp[0], gap - 0.35);
+          const ground = f === 0 && lower;
+          let sp = spec, zc = part.base + f * fh + fh * 0.55;
+          if (kind === 'industrial') {
+            // a high band of glazing under the eaves of each tall storey
+            const wh = Math.min(spec[1], 1.5, fh * 0.3), ww = Math.min(spec[0], plan.pitch - 0.5);
+            for (const d of plan.cols) {
+              if (ground && fh - wh - 0.7 < 4 && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
+              at(d, part.base + (f + 1) * fh - wh / 2 - 0.7, ww, wh, glass);
+            }
+            continue;
+          }
+          if (ground && (kind === 'shop' || (shopfront && role === 'front') || (kind === 'band' && role === 'front' && part.floors >= 6))) sp = WINDOWS.storefront;
+          else if (kind === 'shop') continue; // a shop's upper wall is its sign band
+          const wh = Math.min(sp[1], fh - 0.5), ww = Math.min(sp[0], plan.pitch - 0.35);
           if (ww < 0.4) continue;
-          const zc = part.base + f * fh + (sp === WINDOWS.storefront ? wh / 2 + 0.35 : fh * 0.55);
-          for (let k = 0; k < bays; k++) {
-            if (ground && isFront && k === doorBay) continue;
-            wins.push({ x: a[0] + tx * gap * (k + 0.5), y: a[1] + ty * gap * (k + 0.5), z: zc, w: ww, h: wh, nx, ny, k: sideGlass, frame: trim });
+          if (sp === WINDOWS.storefront) zc = part.base + f * fh + wh / 2 + 0.35;
+          for (const d of plan.cols) {
+            if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
+            at(d, zc, ww, wh, glass);
           }
         }
       }
     }
-    if (door) wins.push(door);
   }
 
   const buildingChunks = new Map(); // key -> {sig, mesh, windows, ids, cx, cy}
