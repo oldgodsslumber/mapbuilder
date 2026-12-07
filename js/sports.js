@@ -116,6 +116,68 @@
     const solids = [post(0, 0, 0.05, 0.95, 0.02, 6.4, '#22262a'), post(0, 0, 0.93, 1.0, 0.03, 6.4, WHITE), post(0, -6.4, 0, 1.07, 0.05, 0.05, '#2a2e33'), post(0, 6.4, 0, 1.07, 0.05, 0.05, '#2a2e33')];
     return { fills, lines, solids };
   }
+  // ---- playground and park furniture ------------------------------------------------------
+  // Small pieces placed the same way as a field. bar(): a beam between two points (x, y, height),
+  // hw wide and ht thick, for the slanted parts a box cannot make. A fill marked none gives the
+  // piece its outline for picking without painting any ground; lines are its plan for the 2D map.
+  const STEEL = '#8d9499', WOOD = '#9a7650', WOOD_D = '#7c5c3c', MULCH = '#6f4e36', RED = '#c2412f', BLUE = '#2f6fb0', YELLOW = '#e0b62a', GREEN = '#3f7d4a';
+  const bar = (x, y, z0, x1, y1, z1, hw, ht, color) => ({ bar: true, x, y, z0, x1, y1, z1, hw, ht: ht == null ? hw : ht, color });
+  function swings(seats) {
+    const half = seats * 0.75 + 0.3, H = 2.4, solids = [], lines = [];
+    solids.push(bar(-half - 0.1, 0, H, half + 0.1, 0, H, 0.045, 0.045, STEEL));
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) solids.push(bar(sx * half, sy * 1.15, 0, sx * half, 0, H, 0.04, 0.04, STEEL));
+    lines.push(line([[-half - 0.1, 0], [half + 0.1, 0]], 0.12, STEEL), line([[-half, -1.15], [-half, 1.15]], 0.09, STEEL), line([[half, -1.15], [half, 1.15]], 0.09, STEEL));
+    for (let i = 0; i < seats; i++) {
+      const x = -half + 0.3 + 0.75 + i * 1.5 - 0.0, sw = (i % 2 ? -1 : 1) * 0.18 * (i % 3 === 2 ? 0 : 1), k = [RED, BLUE, YELLOW, GREEN][i % 4];
+      for (const s of [-0.22, 0.22]) solids.push(bar(x + s, 0, H, x + s, sw, 0.5, 0.012, 0.012, '#3d4246'));
+      solids.push(bar(x - 0.25, sw, 0.48, x + 0.25, sw, 0.48, 0.09, 0.02, k));
+      lines.push(line([[x - 0.25, sw], [x + 0.25, sw]], 0.2, k));
+    }
+    return { fills: [{ polygon: rect(0, 0, half * 2 + 1.6, 6.4), color: MULCH, pat: 'mulch' }], lines, solids };
+  }
+  function slide() {
+    const top = 1.8, x0 = -0.9, x1 = 1.9, solids = [], lines = [];
+    // the platform on four posts, with a rail each side
+    solids.push(post(-1.25, 0, top - 0.06, top, 0.36, 0.32, WOOD));
+    for (const sx of [-1.58, -0.92]) for (const sy of [-0.3, 0.3]) solids.push(post(sx, sy, 0, top + 0.85, 0.035, 0.035, STEEL));
+    for (const sy of [-0.3, 0.3]) solids.push(bar(-1.58, sy, top + 0.85, -0.92, sy, top + 0.85, 0.025, 0.025, STEEL));
+    // the ladder
+    for (const sy of [-0.24, 0.24]) solids.push(bar(-2.25, sy, 0, -1.6, sy, top, 0.03, 0.03, STEEL));
+    for (let i = 1; i <= 5; i++) solids.push(bar(-2.25 + 0.65 * (i / 6), -0.24, top * (i / 6), -2.25 + 0.65 * (i / 6), 0.24, top * (i / 6), 0.02, 0.02, STEEL));
+    // the chute, its sides, and the level run-out at the bottom
+    solids.push(bar(x0, 0, top, x1, 0, 0.28, 0.27, 0.02, YELLOW), bar(x1, 0, 0.28, x1 + 0.55, 0, 0.26, 0.27, 0.02, YELLOW));
+    for (const sy of [-0.28, 0.28]) solids.push(bar(x0, sy, top + 0.1, x1, sy, 0.38, 0.02, 0.07, RED), bar(x1, sy, 0.38, x1 + 0.55, sy, 0.34, 0.02, 0.05, RED));
+    solids.push(post(x1 + 0.3, 0, 0, 0.26, 0.03, 0.2, STEEL));
+    lines.push(line([[-1.6, 0], [-0.9, 0]], 0.64, WOOD), line([[x0, 0], [x1 + 0.55, 0]], 0.54, YELLOW), line([[-2.25, 0], [-1.6, 0]], 0.5, STEEL));
+    return { fills: [{ polygon: rect(0.1, 0, 6.6, 3), color: MULCH, pat: 'mulch' }], lines, solids };
+  }
+  function picnic() {
+    const solids = [post(0, 0, 0.72, 0.76, 0.92, 0.38, WOOD)], lines = [];
+    for (const sy of [-0.64, 0.64]) solids.push(post(0, sy, 0.42, 0.46, 0.92, 0.13, WOOD));
+    for (const sx of [-0.68, 0.68]) {
+      solids.push(bar(sx, -0.72, 0, sx, 0.26, 0.72, 0.045, 0.02, WOOD_D), bar(sx, 0.72, 0, sx, -0.26, 0.72, 0.045, 0.02, WOOD_D), bar(sx, -0.74, 0.4, sx, 0.74, 0.4, 0.045, 0.02, WOOD_D));
+    }
+    lines.push(line([[-0.92, 0], [0.92, 0]], 0.76, WOOD), line([[-0.92, -0.64], [0.92, -0.64]], 0.26, WOOD_D), line([[-0.92, 0.64], [0.92, 0.64]], 0.26, WOOD_D));
+    return { fills: [{ polygon: rect(0, 0, 2.1, 1.8), none: true }], lines, solids };
+  }
+  function bench() {
+    // faces the side its seat sticks out on (-y); the back stands along +y
+    const solids = [post(0, -0.02, 0.42, 0.46, 0.85, 0.2, WOOD), bar(-0.85, 0.2, 0.52, -0.85, 0.27, 0.9, 0.03, 0.02, '#2c2f33'), bar(0.85, 0.2, 0.52, 0.85, 0.27, 0.9, 0.03, 0.02, '#2c2f33')];
+    for (const z of [0.62, 0.82]) solids.push(bar(-0.85, 0.2 + (z - 0.52) * 0.18, z, 0.85, 0.2 + (z - 0.52) * 0.18, z, 0.015, 0.07, WOOD));
+    for (const sx of [-0.72, 0.72]) solids.push(post(sx, 0, 0, 0.42, 0.03, 0.2, '#2c2f33'));
+    const lines = [line([[-0.85, -0.02], [0.85, -0.02]], 0.4, WOOD), line([[-0.85, 0.24], [0.85, 0.24]], 0.1, WOOD_D)];
+    return { fills: [{ polygon: rect(0, 0, 1.9, 0.75), none: true }], lines, solids };
+  }
+  function seesaw() {
+    const solids = [post(0, 0, 0, 0.55, 0.07, 0.16, STEEL), bar(-1.7, 0, 0.26, 1.7, 0, 0.86, 0.11, 0.025, RED)];
+    for (const [sx, z] of [[-1.25, 0.34], [1.25, 0.78]]) solids.push(bar(sx, -0.16, z + 0.08, sx, -0.16, z + 0.34, 0.015, 0.015, STEEL), bar(sx, 0.16, z + 0.08, sx, 0.16, z + 0.34, 0.015, 0.015, STEEL), bar(sx, -0.16, z + 0.34, sx, 0.16, z + 0.34, 0.015, 0.015, STEEL));
+    return { fills: [{ polygon: rect(0, 0, 4.8, 2.2), color: MULCH, pat: 'mulch' }], lines: [line([[-1.7, 0], [1.7, 0]], 0.22, RED), line([[0, -0.16], [0, 0.16]], 0.14, STEEL)], solids };
+  }
+  function sandbox() {
+    const S = 3.6, h = S / 2, solids = [];
+    for (const s of [-1, 1]) solids.push(post(0, s * h, 0, 0.22, h + 0.08, 0.08, WOOD_D), post(s * h, 0, 0, 0.22, 0.08, h + 0.08, WOOD_D));
+    return { fills: [{ polygon: rect(0, 0, S + 0.2, S + 0.2), color: WOOD_D, pat: 'plank' }, { polygon: rect(0, 0, S - 0.16, S - 0.16), color: '#dccb9c', pat: 'sand' }], lines: [], solids };
+  }
   Sp.TYPES = [
     { id: 'baseball', name: 'Baseball diamond', size: '99 m fences, 90 ft bases', color: CLAY, make: () => baseball(27.43, 99) },
     { id: 'baseball-youth', name: 'Youth ball field', size: '61 m fences, 60 ft bases', color: CLAY, make: () => baseball(18.29, 61) },
@@ -123,6 +185,13 @@
     { id: 'soccer', name: 'Soccer pitch', size: '105 × 68 m', color: TURF_DARK, make: soccer },
     { id: 'basketball', name: 'Basketball court', size: '28.7 × 15.2 m', color: '#35618f', make: basketball },
     { id: 'tennis', name: 'Tennis court', size: '36.6 × 18.3 m with surround', color: '#2f5f9a', make: tennis },
+    { id: 'swings', group: 'play', prop: true, name: 'Swing set', size: '2 swings, on bark mulch', color: RED, make: () => swings(2) },
+    { id: 'swings-4', group: 'play', prop: true, name: 'Swing set (4)', size: '4 swings, on bark mulch', color: BLUE, make: () => swings(4) },
+    { id: 'slide', group: 'play', prop: true, name: 'Slide', size: '1.8 m high, on bark mulch', color: YELLOW, make: slide },
+    { id: 'seesaw', group: 'play', prop: true, name: 'See-saw', size: '3.4 m, on bark mulch', color: RED, make: seesaw },
+    { id: 'sandbox', group: 'play', prop: true, name: 'Sandbox', size: '3.6 m square', color: '#dccb9c', make: sandbox },
+    { id: 'picnic-table', group: 'play', prop: true, name: 'Picnic table', size: '1.8 m, seats 6', color: WOOD, make: picnic },
+    { id: 'bench', group: 'play', prop: true, name: 'Bench', size: '1.7 m; the seat faces the side away from its back', color: WOOD_D, make: bench },
   ];
   Sp.type = (f) => Sp.TYPES.find((t) => t.id === (f && f.kind)) || Sp.TYPES[0];
 
@@ -140,6 +209,7 @@
       // fills are cut so that none lies under another
       const flat = [];
       for (const fl of local.fills) {
+        if (fl.none) continue; // an outline only
         const top = [{ polygon: fl.polygon, holes: [] }];
         for (const prev of flat) prev.shapes = P.diff(prev.shapes, top, 0.01);
         flat.push({ color: fl.color, pat: fl.pat, shapes: P.union(top, 0.01) });
@@ -154,7 +224,8 @@
       outline: local.outline.map(w),
       fills: [].concat(...local.flat.map((fl) => fl.shapes.map((s) => ({ polygon: s.polygon.map(w), holes: (s.holes || []).map((hh) => hh.map(w)), color: fl.color, pat: fl.pat })))),
       lines: local.lines.map((l) => ({ pts: l.pts.map(w), w: l.w, color: l.color, closed: l.closed })),
-      solids: local.solids.map((s) => Object.assign({}, s, { x: w([s.x, s.y])[0], y: w([s.x, s.y])[1], ang: a + (s.turn || 0) })),
+      solids: local.solids.map((s) => Object.assign({}, s, { x: w([s.x, s.y])[0], y: w([s.x, s.y])[1], ang: a + (s.turn || 0) }, s.bar ? { x1: w([s.x1, s.y1])[0], y1: w([s.x1, s.y1])[1] } : null)),
+      prop: !!t.prop,
     };
     value.box = G.bbox(value.outline);
     built.set(f, { key, value });
@@ -175,7 +246,7 @@
       ctx.fillStyle = fl.color;
       ctx.fill('evenodd');
     }
-    if (z < 0.6) return;
+    if (z < (b.prop ? 1.5 : 0.6)) return;
     ctx.lineCap = 'butt';
     ctx.lineJoin = 'round';
     for (const l of b.lines) {
@@ -183,12 +254,12 @@
       l.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
       if (l.closed) ctx.closePath();
       ctx.strokeStyle = l.color;
-      ctx.lineWidth = l.w > 0.3 ? l.w : Math.max(l.w, 0.9 / z);
+      ctx.lineWidth = l.w > 0.3 || b.prop ? Math.max(l.w, 0.6 / z) : Math.max(l.w, 0.9 / z);
       ctx.stroke();
     }
   }
   V.addLayer({
-    id: 'sports', name: 'Sports fields', order: 26,
+    id: 'sports', name: 'Sports & playgrounds', order: 26,
     draw(ctx) {
       const bounds = V.bounds(), z = V.cam.zoom;
       V.worldSpace(ctx);
@@ -229,19 +300,19 @@
       const kinds = new Set(objs.map((f) => Sp.type(f).id)), one = kinds.size === 1 ? [...kinds][0] : '';
       const all = (label, patch) => D.transact(label, () => objs.forEach((f) => D.update(PATH, f.id, patch)));
       return [
-        ui.title(objs.length === 1 ? Sp.type(objs[0]).name : objs.length + ' sports fields'),
+        ui.title(objs.length === 1 ? Sp.type(objs[0]).name : objs.length + ' fields and play pieces'),
         ui.field('Kind', ui.select(one, [...(one ? [] : [['', 'Mixed']]), ...Sp.TYPES.map((t) => [t.id, t.name])], (v) => v && all('Change field', { kind: v }))),
         ui.field('Turn (°)', ui.num(objs[0].angle || 0, { min: -180, max: 180, step: 5 }, (v) => v != null && all('Turn field', { angle: U.clamp(Math.round(v), -180, 180) }))),
         one ? ui.readout('Size', Sp.type(objs[0]).size) : null,
         ui.actions([ui.deleteBtn()]),
-        ui.note('Drag to move it; drag the handle off its end to turn it. A field is laid on the ground as it is: on a slope it slopes too, so level the ground first with the Terrain tool if it matters. Fill trees keep off it.'),
+        ui.note(objs.every((f) => Sp.type(f).prop) ? 'Drag to move it; drag the handle off its end to turn it. It stands level at the height of the ground under its middle. Fill trees keep off it.' : 'Drag to move it; drag the handle off its end to turn it. A field is laid on the ground as it is: on a slope it slopes too, so level the ground first with the Terrain tool if it matters. Fill trees keep off it.'),
       ];
     },
   });
 
   T.defOpts({ sportKind: 'baseball', sportAngle: 0 });
   T.register({
-    id: 'sports', name: 'Sports fields', short: 'Sports', key: 'a', cursor: 'crosshair', group: 'land',
+    id: 'sports', name: 'Sports fields and playgrounds', short: 'Sports', key: 'a', cursor: 'crosshair', group: 'land',
     icon: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M12 6v12"/><circle cx="12" cy="12" r="2.5"/>',
     hint: 'Click to place · [ and ] turn it 15° (Shift: 5°) · Esc back to Select',
     cur: null,
@@ -249,7 +320,7 @@
       return { id: '', kind: T.opts.sportKind, x: U.r2(ev.x), y: U.r2(ev.y), angle: T.opts.sportAngle || 0 };
     },
     onDown(ev) {
-      if (!V.editable('sports')) return MB.ui.toast('The Sports fields layer is hidden or locked.');
+      if (!V.editable('sports')) return MB.ui.toast('The Sports & playgrounds layer is hidden or locked.');
       const g = this.ghost(ev);
       D.transact('Place ' + Sp.type(g).name.toLowerCase(), () => D.add(PATH, Object.assign(g, { id: D.uid('sp', PATH) })));
     },
@@ -267,7 +338,8 @@
     subbar() {
       const ui = MB.ui;
       return [
-        ui.group(Sp.TYPES.map((t) => ui.optChip([ui.swatch(t.color), t.name], 'sportKind', t.id, t.name + ' · ' + t.size))),
+        ui.group(Sp.TYPES.filter((t) => !t.prop).map((t) => ui.optChip([ui.swatch(t.color), t.name], 'sportKind', t.id, t.name + ' · ' + t.size))),
+        ui.group(Sp.TYPES.filter((t) => t.prop).map((t) => ui.optChip([ui.swatch(t.color), t.name], 'sportKind', t.id, t.name + ' · ' + t.size))),
         ui.optSlider('Turn', 'sportAngle', -180, 180, 5, (v) => v + '°'),
       ];
     },

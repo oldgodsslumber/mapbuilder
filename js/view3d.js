@@ -1810,7 +1810,7 @@
     // sports fields: their lines painted over the turf, and whatever stands on them
     for (const f of fields) {
       const b = Spt.build(f), Z = (x, y) => meshGroundAt(x, y) + 0.08;
-      for (const l of b.lines) {
+      for (const l of b.prop ? [] : b.lines) { // a play piece's lines are only its plan for the map
         const pts = l.closed ? [...l.pts, l.pts[0]] : l.pts, kc = col(hex(l.color)), hw = Math.max(0.05, l.w / 2);
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i], c = pts[i + 1], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -1822,8 +1822,24 @@
           }
         }
       }
+      const gMid = b.prop ? meshGroundAt(f.x, f.y) + 0.05 : 0;
       for (const s of b.solids) {
-        const g0 = meshGroundAt(s.x, s.y);
+        if (s.bar) {
+          // a beam between two points: hw across (level), ht through its thickness
+          const A = [s.x, s.y, gMid + s.z0], B2 = [s.x1, s.y1, gMid + s.z1], dx = B2[0] - A[0], dy = B2[1] - A[1], dz = B2[2] - A[2], len = Math.hypot(dx, dy, dz) || 1, flat = Math.hypot(dx, dy);
+          const u = flat > 1e-4 ? [-dy / flat, dx / flat, 0] : [Math.cos(s.ang + Math.PI / 2), Math.sin(s.ang + Math.PI / 2), 0];
+          const d = [dx / len, dy / len, dz / len], v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+          const kc = col(hex(s.color)), c = (P0, su, sv) => w3(P0[0] + u[0] * s.hw * su + v[0] * s.ht * sv, P0[1] + u[1] * s.hw * su + v[1] * s.ht * sv, P0[2] + u[2] * s.hw * su + v[2] * s.ht * sv);
+          const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+          for (let i = 0; i < 4; i++) {
+            const m = q[i], n = q[(i + 1) % 4];
+            solid.quad(c(A, m[0], m[1]), c(A, n[0], n[1]), c(B2, n[0], n[1]), c(B2, m[0], m[1]), kc);
+          }
+          solid.quad(c(A, -1, -1), c(A, -1, 1), c(A, 1, 1), c(A, 1, -1), kc);
+          solid.quad(c(B2, -1, -1), c(B2, 1, -1), c(B2, 1, 1), c(B2, -1, 1), kc);
+          continue;
+        }
+        const g0 = b.prop ? gMid : meshGroundAt(s.x, s.y);
         solid.box(s.x, g0 + (s.z0 + s.z1) / 2, -s.y, s.hx, (s.z1 - s.z0) / 2, s.hy, -s.ang, col(hex(s.color)));
       }
     }
