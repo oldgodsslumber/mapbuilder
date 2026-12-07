@@ -1895,7 +1895,7 @@
     [/^roads\.markings$/, ['trees']],
     [/^buildings$|^lots$|^designs$/, ['buildings', 'trees']],
     [/^styleLibrary\.(buildingTypes|biomes)$/, ['buildings', 'trees', 'style']],
-    [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^biomeRegions$|^meta$/, ['trees']],
+    [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^biomeRegions$|^meta$|^surfaces$|^water$/, ['trees']],
     [/^water$/, ['water']],
     [/^terrain/, ['ground', 'water', 'roads', 'rail', 'buildings', 'trees']],
   ];
@@ -1918,6 +1918,7 @@
     }
   }
   D.on('op', (op) => mark(op.path));
+  MB.bus.on('trees', () => (dirty.trees = true)); // trees recounted after the land changed
   D.on('load', () => {
     for (const k in dirty) dirty[k] = true;
     paveEpoch++;

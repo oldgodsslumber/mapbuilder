@@ -35,10 +35,26 @@
     blockVersion++;
   };
   D.on('load', bump);
+  // Reshaping the land can drown trees or dry them out: recount once the brush rests.
+  let landTimer = 0;
+  MB.bus.on('terrain', () => {
+    clearTimeout(landTimer);
+    landTimer = setTimeout(() => {
+      bump();
+      MB.bus.emit('trees');
+      V.request();
+    }, 350);
+  });
+  // No generated tree stands in water: under the sea, or inside a painted lake, pond or river.
+  const wet = (TG.wet = function (x, y) {
+    const Tn = MB.terrain;
+    if (Tn && Tn.exists() && Tn.groundAt(x, y) < Tn.seaLevel() + 0.15) return true;
+    return !!MB.areas.hit('water', x, y);
+  });
   D.on('op', (op) => {
     const p = op.path;
     if (p === 'lots' || p === 'surfaces' || p === 'footpaths' || p === 'roundabouts' || p === R.SEGS || p === R.NODES || p === R.TYPES) blockVersion++;
-    if (p === 'greenery' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
+    if (p === 'water' || p === 'surfaces' || p === 'greenery' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
   });
   function removedSet(source, id) {
     if (!removed) {
@@ -111,6 +127,7 @@
           if (walks.some((w) => Math.abs(w - s) < 4)) continue; // keep crosswalks clear
           if (cuts.some((w) => w.side === side && Math.abs(w.s - s) < 3.5)) continue; // and driveways
           if (inOtherRoad(seg, tr)) continue; // sharp corners and wide junctions
+          if (wet(tr.x, tr.y)) continue;
           out.push(tr);
         }
       }
@@ -141,6 +158,7 @@
         const x = box[0] + rng() * (box[2] - box[0]), y = box[1] + rng() * (box[3] - box[1]);
         if (!yard.some((s) => P.inShape(s, x, y)) || clear.some((s) => P.inShape(s, x, y))) continue;
         if (out.some((t) => Math.hypot(t.x - x, t.y - y) < 4)) continue;
+        if (wet(x, y) || MB.areas.hit('surfaces', x, y)) continue; // not in the water, nor through a deck or a gravel yard
         out.push(tree(x, y, speciesFor(r.biome, rng), rng, 'lot', lot.id, i));
         i++;
       }
@@ -271,7 +289,7 @@
             const rng = U.mulberry32(B.hash(seed + '|' + (c0 + cx) + '|' + (r0 + cy)));
             const x = (c0 + cx + 0.15 + rng() * 0.7) * cell, y = (r0 + cy + 0.15 + rng() * 0.7) * cell;
             if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
-            if (!P.inShape(shape, x, y)) continue;
+            if (!P.inShape(shape, x, y) || wet(x, y)) continue;
             out.push(tree(x, y, speciesFor(biome, rng, ta && ta.species), rng, 'area', g.id, index));
           }
         }
