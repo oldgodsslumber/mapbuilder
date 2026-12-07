@@ -1153,7 +1153,7 @@
         geo.tri(A, Dq, w3(o.a[0], o.a[1], z0 + o.low), dark);
         geo.tri(Bq, C, w3(o.b[0], o.b[1], z0 + o.low), dark);
       }
-      for (const o of ex.doors) wins.push({ x: o.x, y: o.y, z: (o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0) + o.z, w: o.w, h: o.h, nx: o.nx, ny: o.ny, k: shadeRgb(trim, 0.6), frame: trim });
+      for (const o of ex.doors) wins.push({ x: o.x, y: o.y, z: (o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0) + o.z, w: o.w, h: o.h, nx: o.nx, ny: o.ny, k: shadeRgb(trim, 0.6), frame: trim, solid: true });
     }
     // windows and doors. A designed building follows its per-side rules; every other building is
     // composed by facadeKind / wallColumns above: a front with the door in its middle, quieter
@@ -1173,7 +1173,7 @@
         const a = poly[i], bb = poly[(i + 1) % poly.length], len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
         if (len < 2.2) continue;
         const tx = (bb[0] - a[0]) / len, ty = (bb[1] - a[1]) / len, nx = ty, ny = -tx; // outward for a CCW outline
-        const at = (d, z, w, h, k, frame) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim });
+        const at = (d, z, w, h, k, frame, solid) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, solid: solid || k === doorK });
         const rule = rules && lower ? rules[i] : null;
         if (rules) {
           const sideSpec = rule && rule.windowStyle ? WINDOWS[rule.windowStyle] || spec : spec;
@@ -1225,7 +1225,7 @@
           for (const o of plan.gates) {
             // loading and engine-house doors: tall, wide and plain
             const gh = Math.min(fh - 0.7, 4), gw = Math.min(3.6, len * 0.2);
-            at(len / 2 + o, part.base + gh / 2, gw, gh, shadeRgb(wallCol, 0.55));
+            at(len / 2 + o, part.base + gh / 2, gw, gh, shadeRgb(wallCol, 0.55), null, true);
             keepOut.push([len / 2 + o, gw / 2 + 0.4]);
           }
         }
@@ -1319,19 +1319,27 @@
   // windows: a frame rectangle and a pane in front of it, instanced
   function windowMesh(wins, material) {
     {
+      // each mesh has its own copy of the square, because it carries per-window data for the shader
       winGeo = winGeo || new THREE.PlaneGeometry(1, 1);
-      const inst = new THREE.InstancedMesh(winGeo, material, Math.max(1, wins.length * 2));
+      const g = winGeo.clone(), cap = Math.max(1, wins.length * 2), wi = new Float32Array(cap * 2), wf = new Float32Array(cap * 3);
+      const inst = new THREE.InstancedMesh(g, material, cap);
+      inst.dispose = function () { g.dispose(); THREE.InstancedMesh.prototype.dispose.call(this); };
       const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), c3 = new THREE.Color(), yAxis = new THREE.Vector3(0, 1, 0);
       let n = 0;
       for (const w of wins) {
         q.setFromAxisAngle(yAxis, Math.atan2(w.nx, -w.ny)); // plane faces +Z by default; outward is (nx, 0, -ny)
-        for (const [grow, out, k] of [[0.22, 0.04, w.frame], [0, 0.07, w.k]]) {
+        const seed = Math.floor(Math.abs(Math.sin(w.x * 12.9898 + w.y * 78.233 + w.z * 37.719) * 43758.5453) % 1 * 4095 + 0.5) / 4096;
+        for (const [grow, out, k, role] of [[0.22, 0.04, w.frame, 0], [0, 0.07, w.k, w.solid ? 2 : 1]]) {
+          wi[n * 2] = role; wi[n * 2 + 1] = seed;
+          wf[n * 3] = w.frame[0]; wf[n * 3 + 1] = w.frame[1]; wf[n * 3 + 2] = w.frame[2];
           ps.set(w.x + w.nx * out, w.z, -(w.y + w.ny * out));
           sc.set(w.w + grow, w.h + grow, 1);
           inst.setMatrixAt(n, mtx.compose(ps, q, sc));
           inst.setColorAt(n++, c3.setRGB(k[0], k[1], k[2]));
         }
       }
+      g.setAttribute('wi', new THREE.InstancedBufferAttribute(wi, 2));
+      g.setAttribute('wf', new THREE.InstancedBufferAttribute(wf, 3));
       inst.count = n;
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
@@ -2240,6 +2248,7 @@
     sc.add(sun);
     const cm = new THREE.PerspectiveCamera(38, 1, 0.5, 3000);
     const mB = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.1, 1.1) }), mW = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    windowDetail(mW, true);
     const lawn = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshLambertMaterial({ color: 0x6f8f5a }));
     lawn.rotation.x = -Math.PI / 2;
     sc.add(lawn);
@@ -2495,6 +2504,141 @@
           c = mix(c, vec3(0.20, 0.19, 0.18) * (0.75 + 0.5 * nMid), rock);
           c *= mix(1.0, 0.74, smoothstep(0.3, 0.0, gh));
           diffuseColor.rgb = c;
+        }`);
+    };
+  }
+  // Rooms behind the glass ("interior mapping"). Nothing is modelled: for each pixel of a pane the
+  // shader follows the line of sight through the glass into an imaginary box room and paints the
+  // wall, floor or ceiling it lands on, with a few plain shapes for furniture, curtains or blinds
+  // across some windows, the sky reflected at glancing angles, and lamps coming on as the sun
+  // goes down. wi = (0 frame | 1 glass | 2 solid door, a number unique to the window), wf = frame colour.
+  function windowDetail(mat, studio) {
+    mat.onBeforeCompile = (sh) => {
+      // the Building Designer's preview has its own fixed daylight
+      sh.uniforms.uSun = studio ? { value: new THREE.Vector3(0.4, 0.8, 0.45) } : U3.uSun;
+      sh.uniforms.uZenith = studio ? { value: new THREE.Color(0x3b76c6) } : U3.uZenith;
+      sh.uniforms.uHorizon = studio ? { value: new THREE.Color(0xc2d9ee) } : U3.uHorizon;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+        attribute vec2 wi;
+        attribute vec3 wf;
+        varying vec2 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          #ifdef USE_INSTANCING
+            mat4 wm = modelMatrix * instanceMatrix;
+          #else
+            mat4 wm = modelMatrix;
+          #endif
+          vec3 wax = wm[0].xyz, way = wm[1].xyz, waz = normalize(wm[2].xyz);
+          vWs = vec2(length(wax), length(way));
+          vec3 wv = (wm * vec4(position, 1.0)).xyz - cameraPosition;
+          vWv = vec3(dot(wv, wax) / vWs.x, dot(wv, way) / vWs.y, dot(wv, waz));
+          vWuv = position.xy; vWi = wi; vWf = wf;
+        }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        uniform vec3 uSun; uniform vec3 uZenith; uniform vec3 uHorizon;
+        varying vec2 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf;
+        float wh(float x) { return fract(sin(x * 91.345 + 3.17) * 47453.5453); }`).replace('#include <color_fragment>', `#include <color_fragment>
+        if (vWi.x > 0.5 && vWi.x < 1.5) {
+          vec3 gk = diffuseColor.rgb;
+          float sd = floor(vWi.y * 4096.0 + 0.5) * 0.0131; // whole steps: a value carried across a triangle is not exactly constant
+          float h1 = wh(sd), h2 = wh(sd + 1.7), h3 = wh(sd + 3.1), h4 = wh(sd + 5.3), h5 = wh(sd + 7.9), h6 = wh(sd + 11.3);
+          vec2 S = vWs, p = vWuv * S;
+          vec3 d = normalize(vWv);
+          d.z = -max(abs(d.z), 0.04);
+          float dxs = abs(d.x) < 1e-4 ? 1e-4 : d.x, dys = abs(d.y) < 1e-4 ? 1e-4 : d.y;
+          float tint = step(0.08, gk.b);                       // the paler glass of a curtain wall
+          float big = max(step(2.3, max(S.x, S.y)), tint);     // shop fronts, offices, halls
+          float night = smoothstep(0.34, 0.05, uSun.y);
+          // the room: side walls a little beyond the window, floor below the sill, a back wall
+          float yF = -S.y * 0.5 - mix(0.85, 0.12, big), yC = S.y * 0.5 + mix(0.32, 0.55, big);
+          float hw = S.x * 0.5 + mix(0.6 + h1 * 1.3, 2.6, big), D = mix(3.2 + h2 * 1.8, 7.5, big);
+          float tx = ((d.x > 0.0 ? hw : -hw) - p.x) / dxs, ty = ((d.y > 0.0 ? yC : yF) - p.y) / dys, tz = -D / d.z;
+          float t = min(tz, min(tx, ty));
+          vec3 hp = vec3(p, 0.0) + d * t;
+          vec3 wallC = mix(mix(vec3(0.74, 0.66, 0.52), vec3(0.52, 0.62, 0.68), step(0.5, h3)), mix(vec3(0.62, 0.68, 0.55), vec3(0.76, 0.73, 0.70), step(0.5, h4)), step(0.45, h1));
+          wallC = mix(wallC, vec3(0.74, 0.75, 0.74), big * 0.8);
+          vec3 c;
+          float glow = 0.0;
+          if (tz <= tx && tz <= ty) {
+            c = wallC;
+            // a doorway and a picture on the back wall
+            float dx0 = (h4 - 0.5) * hw * 1.2;
+            if (abs(hp.x - dx0) < 0.46 && hp.y < yF + 2.05) c = wallC * 0.22;
+            float px0 = dx0 + (h2 > 0.5 ? 1.5 : -1.5);
+            vec2 pq = abs(vec2(hp.x - px0, hp.y - (yF + 1.55)));
+            if (big < 0.5 && pq.x < 0.42 && pq.y < 0.3) c = (pq.x > 0.36 || pq.y > 0.24) ? vec3(0.16, 0.12, 0.09) : mix(vec3(0.55, 0.42, 0.30), vec3(0.30, 0.42, 0.50), h6);
+            if (big > 0.5) c *= 0.86 + 0.14 * step(0.06, abs(fract(hp.x / 2.4 + h1) - 0.5));
+          } else if (tx <= ty) {
+            c = wallC * 0.80;
+          } else if (d.y > 0.0) {
+            c = vec3(0.80, 0.80, 0.77);
+            // offices and shops: rows of ceiling lights
+            float strip = big * step(abs(fract(hp.z / 2.2 + 0.25) - 0.5), 0.09) * step(abs(fract(hp.x / 1.8 + h3) - 0.5), 0.36);
+            c = mix(c, vec3(1.0, 0.98, 0.92), strip);
+            glow = strip;
+          } else {
+            c = mix(mix(vec3(0.33, 0.21, 0.12), vec3(0.28, 0.29, 0.33), step(0.6, h2)), vec3(0.34, 0.34, 0.36), big);
+            if (big < 0.5 && h2 < 0.6) c *= 0.88 + 0.12 * step(0.5, fract(hp.x / 0.28));
+          }
+          // darker towards the back of the room and into the corners
+          c *= mix(1.0, 0.42, clamp(-hp.z / D, 0.0, 1.0));
+          c *= 0.78 + 0.22 * smoothstep(0.0, 0.5, min(min(hw - abs(hp.x), hp.y - yF), yC - hp.y));
+          // a few plain shapes standing in the room
+          float zf = -D * (0.42 + 0.22 * h4), tf = zf / d.z;
+          if (tf < t) {
+            vec2 q = p + d.xy * tf;
+            float fy = q.y - yF, sh = mix(1.0, 0.42, -zf / D);
+            if (big > 0.5) {
+              float cell = fract(q.x / 2.3 + h2) - 0.5;
+              if (abs(cell) < 0.30 && fy < 0.76) c = vec3(0.30, 0.25, 0.20) * sh;                            // desks or counters
+              else if (abs(cell + 0.08) < 0.10 && fy > 0.82 && fy < 1.22) c = vec3(0.07, 0.08, 0.10) * sh;   // a screen on each
+              else if (abs(cell - 0.40) < 0.05 && fy < 1.25) c = vec3(0.13, 0.13, 0.15) * sh;                // a chair back
+            } else {
+              float fx = (h5 - 0.5) * hw * 0.9, lx = fx + (h3 > 0.5 ? 1.25 : -1.25);
+              vec3 furn = mix(mix(vec3(0.34, 0.20, 0.16), vec3(0.20, 0.26, 0.34), step(0.5, h6)), vec3(0.36, 0.34, 0.28), step(0.72, h1));
+              if (h2 > 0.3) {
+                if (abs(q.x - fx) < 0.95 && fy < 0.48) c = furn * sh;                 // a sofa: seat,
+                else if (abs(q.x - fx) < 0.95 && fy < 0.88) c = furn * 0.78 * sh;     // back,
+                if (abs(abs(q.x - fx) - 0.95) < 0.11 && fy < 0.66) c = furn * 0.9 * sh; // arms
+              } else {
+                if (abs(q.x - fx) < 0.6 && fy < 1.95) c = vec3(0.24, 0.16, 0.10) * sh; // a tall bookcase
+                if (abs(q.x - fx) < 0.54 && fy < 1.9 && fract(fy / 0.38) > 0.16) c = mix(vec3(0.40, 0.22, 0.18), vec3(0.22, 0.30, 0.36), wh(floor(fy / 0.38) + floor(q.x * 9.0) * 0.37 + sd)) * sh;
+              }
+              if (abs(q.x - lx) < 0.022 && fy < 1.3) c = vec3(0.08) * sh;             // a standing lamp
+              if (abs(q.x - lx) < 0.14 + (1.62 - fy) * 0.22 && fy > 1.3 && fy < 1.62) { c = vec3(0.86, 0.78, 0.60) * max(sh, 0.8); glow = 1.0; }
+            }
+          }
+          // who has the lights on: a few by day, most offices, and more as the sun goes down
+          float lit = step(1.0 - mix(0.05 + night * 0.62, 0.45 + night * 0.25, big), h6);
+          // curtains at the sides, a blind partway down, or the whole window covered
+          float cov = 0.0;
+          vec3 covC = mix(mix(vec3(0.86, 0.84, 0.78), vec3(0.74, 0.66, 0.52), step(0.5, h4)), mix(vec3(0.46, 0.55, 0.64), vec3(0.50, 0.24, 0.22), step(0.8, h3)), step(0.66, h1));
+          float px = length(fwidth(p));
+          if (big < 0.5) {
+            if (h5 > 0.36) {
+              float cw = h5 > 0.94 ? 0.5 : 0.09 + 0.2 * h3;
+              cov = step(0.5 - cw, abs(vWuv.x));
+              covC *= 0.86 + 0.14 * sin(p.x * 42.0) * (1.0 - smoothstep(0.04, 0.12, px));
+            } else if (h5 > 0.10) {
+              cov = step(0.5 - (0.16 + 0.55 * h2), vWuv.y);
+              covC = vec3(0.84, 0.83, 0.79) * (0.9 + 0.1 * sin(p.y * 70.0) * (1.0 - smoothstep(0.03, 0.09, px)));
+            }
+          } else if (h5 < 0.22) {
+            cov = step(0.5 - (0.12 + 0.4 * h2), vWuv.y);
+            covC = vec3(0.80, 0.80, 0.78) * (0.9 + 0.1 * sin(p.y * 70.0) * (1.0 - smoothstep(0.03, 0.09, px)));
+          }
+          // the bar across a sash window
+          float rail = (1.0 - big) * step(1.05, S.y) * step(abs(p.y), 0.028);
+          // glass: tinted, and it mirrors the sky more the flatter you look along it
+          vec3 gt = mix(vec3(1.0), gk / max(max(gk.r, gk.g), max(gk.b, 1e-3)), 0.28 + 0.3 * tint);
+          float fres = 0.07 + 0.93 * pow(1.0 - clamp(-d.z, 0.0, 1.0), 5.0);
+          float refl = clamp(fres + 0.10 + 0.16 * tint, 0.0, 1.0);
+          vec3 sky = d.y > 0.0 ? mix(uHorizon, uZenith, pow(d.y, 0.55)) : mix(uHorizon * 0.55, vec3(0.10, 0.12, 0.11), clamp(-d.y * 3.0, 0.0, 1.0));
+          vec3 inside = mix(c, covC, cov) * gt;
+          vec3 warm = mix(vec3(1.0, 0.76, 0.48), vec3(0.95, 0.95, 0.90), big);
+          float lamp = lit * mix(0.55, 1.0, night) * mix(1.0, 0.62, cov) + glow * (1.0 - cov) * max(lit, big * 0.5) * 0.6;
+          diffuseColor.rgb = mix(inside * mix(0.62, 0.30, night) * (1.0 - refl), vWf, rail);
+          totalEmissiveRadiance += (inside * warm * lamp * (1.0 - refl * 0.6) + sky * refl * 0.72) * (1.0 - rail);
         }`);
     };
   }
@@ -2874,6 +3018,7 @@
       mats.pit = new THREE.MeshLambertMaterial({ color: 0x5a4532, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.1, 1.1) });
       mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+      windowDetail(mats.window);
       mats.tree = new THREE.MeshLambertMaterial({ flatShading: true });
       mats.mask = new THREE.ShaderMaterial({
         vertexShader: 'attribute vec3 bid; varying vec3 v; void main(){ v = bid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
