@@ -85,13 +85,15 @@
     if (!type.streetTreeSpacing) return [];
     const g = R.geo(seg);
     let c = segCache.get(g);
-    if (c && c.version === version && c.type === type) return c.trees;
+    const fv = MB.furniture ? MB.furniture.version() : 0;
+    if (c && c.version === version && c.type === type && c.fv === fv) return c.trees;
     const dims = R.dims(seg, type);
     const off = dims.roadway / 2 + (type.sidewalk ? type.sidewalk * 0.5 : 1.5);
     const t0 = V.roadTrim(seg, seg.from, g.len) + 3, t1 = V.roadTrim(seg, seg.to, g.len) + 3;
     const usable = g.len - t0 - t1;
     const out = [];
     if (usable > 2) {
+      const cuts = MB.furniture ? MB.furniture.cutsOn(seg.id) : [];
       const walks = D.list(MB.markings.MARKS).filter((m) => m.kind === 'crosswalk' && m.segment === seg.id).map((m) => m.at * g.len);
       const mid = G.polyAt(g.poly, g.cum, g.len / 2);
       const biome = B.biomeAt(mid.x, mid.y);
@@ -107,12 +109,13 @@
             return tree(p.x - p.ty * side * off, p.y + p.tx * side * off, species, rng, 'road', seg.id, index);
           })();
           if (walks.some((w) => Math.abs(w - s) < 4)) continue; // keep crosswalks clear
+          if (cuts.some((w) => w.side === side && Math.abs(w.s - s) < 3.5)) continue; // and driveways
           if (inOtherRoad(seg, tr)) continue; // sharp corners and wide junctions
           out.push(tr);
         }
       }
     }
-    c = { version, type, trees: keep(out, 'road', seg.id) };
+    c = { version, type, fv, trees: keep(out, 'road', seg.id) };
     segCache.set(g, c);
     return c.trees;
   };

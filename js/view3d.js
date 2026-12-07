@@ -11,7 +11,7 @@
   const TCH = 64; // terrain samples per ground chunk side
   let THREE = null, renderer, scene, camera, host, hud, raf = 0;
   const groups = {};
-  const dirty = { ground: true, groundAll: true, water: true, waterDepth: true, roads: true, rail: true, buildings: true, trees: true };
+  const dirty = { ground: true, groundAll: true, water: true, waterDepth: true, furniture: true, poles: true, fences: true, roads: true, rail: true, buildings: true, trees: true };
   const cam = { px: 0, py: 60, pz: 0, yaw: 0, pitch: -0.6, dist: 260 }; // pivot (three coords), look angles, distance
   const keys = new Set();
   let hover = false, lastTerrainEdit = 0;
@@ -927,6 +927,35 @@
       }
     }
   }
+  // Where a building's doors are on the map: [{x, y, nx, ny}], (nx, ny) pointing out of the wall.
+  // The same choice addBuilding makes below, so a front walk can lead to the door that is drawn.
+  V3.doors = function (b) {
+    const r = b.resolved;
+    if (!r || !r.footprint || r.footprint.length < 3) return [];
+    const fp = ccw(r.footprint);
+    const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null;
+    const spec = WINDOWS[r.windowStyle] || WINDOWS['double-hung-1over1'];
+    const out = [];
+    let front = null, bestDot = 0.5;
+    for (let i = 0; i < fp.length; i++) {
+      const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (len < 2.2) continue;
+      const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx;
+      const rule = rules ? rules[i] : null;
+      const sideSpec = rule && rule.windowStyle ? WINDOWS[rule.windowStyle] || spec : spec;
+      const bays = Math.max(1, Math.floor(len / ((rule && rule.spacing) || sideSpec[2]))), gap = len / bays;
+      let bay = Math.floor(bays / 2);
+      if (rule && rule.door != null) {
+        bay = U.clamp(Math.floor(rule.door * bays), 0, bays - 1);
+        out.push({ x: p[0] + tx * gap * (bay + 0.5), y: p[1] + ty * gap * (bay + 0.5), nx, ny });
+      } else if (!rules && r.frontDir && nx * r.frontDir[0] + ny * r.frontDir[1] > bestDot) {
+        bestDot = nx * r.frontDir[0] + ny * r.frontDir[1];
+        front = { x: p[0] + tx * gap * (bay + 0.5), y: p[1] + ty * gap * (bay + 0.5), nx, ny };
+      }
+    }
+    if (front) out.push(front);
+    return out;
+  };
   // One building into the chunk's geometry; window and door rectangles go to `wins`.
   function addBuilding(geo, wins, b, zBase) {
     const r = b.resolved, type = B.type(b.buildingType);
@@ -1115,6 +1144,10 @@
       groups.trees.remove(m);
       m.dispose();
     }
+    if (ch.shade) {
+      shadeGroup.remove(ch.shade);
+      ch.shade.dispose();
+    }
     treeChunks.delete(key);
   }
   function rebuildTrees() {
@@ -1125,7 +1158,9 @@
       round.translate(0, 0.5, 0);
       const cone = new THREE.ConeGeometry(0.5, 1, 6);
       cone.translate(0, 0.5, 0);
-      treeGeos = { trunk, round, cone };
+      const shade = new THREE.CircleGeometry(1, 12);
+      shade.rotateX(-Math.PI / 2);
+      treeGeos = { trunk, round, cone, shade };
     }
     const e = Tn.extent(), big = [Math.min(e[0], -1e5), Math.min(e[1], -1e5), Math.max(e[2], 1e5), Math.max(e[3], 1e5)];
     TG.forceAll = true;
@@ -1155,6 +1190,9 @@
       const nCone = list.filter((t) => CONIFER.has(t.species)).length;
       const meshes = { trunk: new THREE.InstancedMesh(treeGeos.trunk, mats.tree, list.length), round: new THREE.InstancedMesh(treeGeos.round, mats.tree, Math.max(1, list.length - nCone)), cone: new THREE.InstancedMesh(treeGeos.cone, mats.tree, Math.max(1, nCone)) };
       const n = { trunk: 0, round: 0, cone: 0 };
+      // a patch of darker ground under every tree, lying on the slope
+      const shade = new THREE.InstancedMesh(treeGeos.shade, mats.treeShade, list.length), q2 = new THREE.Quaternion(), nrm = new THREE.Vector3();
+      let ns = 0;
       let cx = 0, cy = 0, cz = 0;
       for (const t of list) {
         const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, z = t.z3;
@@ -1170,6 +1208,12 @@
         sc.set(crown, crownH, crown);
         meshes[kind].setMatrixAt(n[kind], mtx.compose(ps, q, sc));
         meshes[kind].setColorAt(n[kind]++, c3.setRGB(k[0], k[1], k[2]));
+        nrm.set(-(meshGroundAt(t.x + 1, t.y) - meshGroundAt(t.x - 1, t.y)) / 2, 1, (meshGroundAt(t.x, t.y + 1) - meshGroundAt(t.x, t.y - 1)) / 2).normalize();
+        q2.setFromUnitVectors(yAxis, nrm);
+        ps.set(t.x, meshGroundAt(t.x, t.y) + 0.09, -t.y);
+        const sr = crown * (conifer ? 0.45 : 0.62);
+        sc.set(sr, 1, sr);
+        shade.setMatrixAt(ns++, mtx.compose(ps, q2, sc));
         cx += t.x;
         cy += z;
         cz -= t.y;
@@ -1183,9 +1227,317 @@
         m.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx / list.length, cy / list.length, cz / list.length), CHUNK * 0.9 + 30);
         groups.trees.add(m);
       }
-      treeChunks.set(key, { sig, meshes: Object.values(meshes) });
+      shade.count = ns;
+      shade.instanceMatrix.needsUpdate = true;
+      shade.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx / list.length, cy / list.length, cz / list.length), CHUNK * 0.9 + 30);
+      shadeGroup.add(shade);
+      treeChunks.set(key, { sig, meshes: Object.values(meshes), shade });
     }
     V3.stats.trees = all.length;
+  }
+
+  // ---- driveways, front walks and utility poles -------------------------------------------------
+
+  // Height of the drawn ground at a map point: the very triangles of the ground mesh, which is
+  // coarser than the terrain itself, so flat things laid on it neither sink nor float.
+  function meshGroundAt(x, y) {
+    if (!Tn.exists()) return Tn.groundAt(x, y);
+    const Gd = Tn.graded(), N = Tn.N, m = Tn.meta(), st = Tn.MESH_STEP, cell = m.sampleMeters * st;
+    const fx = (x - m.originX) / cell, fy = (y - m.originY) / cell;
+    const i = Math.floor(fx), j = Math.floor(fy);
+    if (i < 0 || j < 0 || (i + 1) * st > N - 1 || (j + 1) * st > N - 1) return Tn.groundAt(x, y);
+    const u = fx - i, w = fy - j;
+    const za = Gd[j * st * N + i * st], zb = Gd[j * st * N + (i + 1) * st], zd = Gd[(j + 1) * st * N + i * st], ze = Gd[(j + 1) * st * N + (i + 1) * st];
+    return u >= w ? za + (zb - za) * u + (ze - zb) * w : za + (ze - zd) * u + (zd - za) * w;
+  }
+  // Height of a road's surface beside a map point.
+  function roadZNear(seg, x, y) {
+    const prof = Tn.roadProfile(seg);
+    let best = Infinity, z = prof[0].z;
+    for (let i = 0; i < prof.length - 1; i++) {
+      const a = prof[i], b = prof[i + 1], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+      const t = U.clamp(((x - a.x) * dx + (y - a.y) * dy) / l2, 0, 1), d = Math.hypot(x - a.x - dx * t, y - a.y - dy * t);
+      if (d < best) {
+        best = d;
+        z = a.z + (b.z - a.z) * t;
+      }
+    }
+    return z;
+  }
+  // Paving is kept per building between rebuilds: an edit to one house leaves the rest alone.
+  let paveCache = new WeakMap(), paveEpoch = 0, paveSeen = -1;
+  const dropKind = (kind) => {
+    for (const c of groups.furniture.children.slice()) {
+      if (c.userData.kind !== kind) continue;
+      groups.furniture.remove(c);
+      c.geometry.dispose();
+    }
+  };
+  function rebuildFurniture() {
+    const tF = performance.now();
+    dropKind('paving');
+    const Fu = MB.furniture;
+    if (!Fu) return;
+    if (paveSeen !== paveEpoch) {
+      paveCache = new WeakMap();
+      paveSeen = paveEpoch;
+    }
+    let flat = null;
+    const parts = [];
+    let total = 0;
+    const asphalt = col(0x5d6066), concrete = col(0xb9b5ac), pale = col(0xa9a69e);
+    // A strip of paving lying on the ground between two depths into the lot.
+    const pave = (d, r, v0, v1, k, lift) => {
+      const n = Math.max(1, Math.ceil((v1 - v0) / 1.5));
+      const P = (u, v) => {
+        const p = d.world(u, v);
+        return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + lift);
+      };
+      const um = (r.u0 + r.u1) / 2;
+      for (let i = 0; i < n; i++) {
+        const a = v0 + ((v1 - v0) * i) / n, b = v0 + ((v1 - v0) * (i + 1)) / n;
+        flat.quad(P(r.u0, a), P(um, a), P(um, b), P(r.u0, b), k);
+        flat.quad(P(um, a), P(r.u1, a), P(r.u1, b), P(um, b), k);
+      }
+    };
+    for (const b of D.list('buildings')) {
+      const d = Fu.dress(b);
+      if (!d) continue;
+      const had = paveCache.get(d);
+      if (had) {
+        parts.push(had);
+        total += had.pos.length;
+        continue;
+      }
+      flat = new Geo();
+      const light = B_hash(b.seed) % 4 === 0;
+      for (const kind of ['drive', 'walk']) {
+        const r = d[kind];
+        if (!r) continue;
+        const k = kind === 'walk' ? pale : light ? concrete : asphalt;
+        let start = 0;
+        if (d.seg) {
+          // across the sidewalk at its own height, then a short ramp down onto the lot
+          const mid = d.world((r.u0 + r.u1) / 2, 0), rz = roadZNear(d.seg, mid[0], mid[1]);
+          const top = rz + (d.apron > 0.3 ? 0.185 : 0.06), ramp = Math.min(0.9, r.v1 * 0.5);
+          const A = (u, v, z) => {
+            const p = d.world(u, v);
+            return w3(p[0], p[1], z);
+          };
+          const G1 = (u) => {
+            const p = d.world(u, ramp);
+            return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + 0.07);
+          };
+          if (kind === 'drive' && d.apron > 0.05) flat.quad(A(r.u0, -d.apron, top), A(r.u1, -d.apron, top), A(r.u1, 0, top), A(r.u0, 0, top), k);
+          flat.quad(A(r.u0, 0, top), A(r.u1, 0, top), G1(r.u1), G1(r.u0), k);
+          start = ramp;
+        }
+        pave(d, r, start, r.v1, k, 0.07);
+      }
+      const part = { pos: flat.pos, col: flat.col };
+      paveCache.set(d, part);
+      parts.push(part);
+      total += part.pos.length;
+    }
+    if (total) {
+      const pos = new Float32Array(total), colr = new Float32Array(total);
+      let o = 0;
+      for (const p of parts) {
+        pos.set(p.pos, o);
+        colr.set(p.col, o);
+        o += p.pos.length;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const mesh = new THREE.Mesh(g, mats.flat);
+      mesh.userData.flat = true;
+      mesh.userData.kind = 'paving';
+      groups.furniture.add(mesh);
+    }
+    V3.stats.furnitureMs = Math.round(performance.now() - tF);
+  }
+  function rebuildPoles() {
+    dropKind('poles');
+    const Fu = MB.furniture;
+    if (!Fu) return;
+    const solid = new Geo(), lamps = new Geo();
+    const wood = col(0x5a4a3a), steel = col(0x8b8e94), wire = col(0x1c1d20), head = col(0xcfd2d6);
+    // poles, their street lights, and the wires strung between them
+    const byNode = new Map();
+    for (const seg of D.list(R.SEGS)) {
+      const poles = Fu.polesOn(seg);
+      if (!poles.length) continue;
+      for (const p of poles) {
+        p.z = meshGroundAt(p.x, p.y);
+        const ang = Math.atan2(-p.ny, p.nx), hgt = p.wide ? 9 : 8.4, k = p.wide ? steel : wood, r = p.wide ? 0.09 : 0.13;
+        solid.box(p.x, p.z + hgt / 2 - 0.2, -p.y, r, hgt / 2 + 0.2, r, ang, k);
+        if (p.wires) solid.box(p.x, p.z + hgt - 0.5, -p.y, 1.1, 0.06, 0.07, ang, k); // crossarm, across the road
+        if (p.lamp) {
+          const reach = p.wide ? 2.6 : 1.9, ah = hgt - (p.wires ? 1.5 : 0.25);
+          solid.box(p.x + p.nx * (reach / 2), p.z + ah, -(p.y + p.ny * (reach / 2)), reach / 2, 0.045, 0.045, ang, steel);
+          const hx = p.x + p.nx * reach, hy = p.y + p.ny * reach;
+          solid.box(hx, p.z + ah - 0.02, -hy, 0.34, 0.07, 0.17, ang, head);
+          lamps.box(hx, p.z + ah - 0.1, -hy, 0.26, 0.015, 0.12, ang, [1, 1, 1]);
+        }
+      }
+      const wired = poles.filter((p) => p.wires);
+      for (let i = 0; i < wired.length - 1; i++) span(solid, wired[i], wired[i + 1], wire);
+      if (wired.length) {
+        for (const [nodeId, p] of [[seg.from, wired[0]], [seg.to, wired[wired.length - 1]]]) {
+          if (!byNode.has(nodeId)) byNode.set(nodeId, []);
+          byNode.get(nodeId).push(p);
+        }
+      }
+    }
+    // carry the wires on from one road into the next where they meet
+    for (const list of byNode.values()) {
+      for (let i = 1; i < list.length; i++) if (Math.hypot(list[i].x - list[0].x, list[i].y - list[0].y) < 75) span(solid, list[0], list[i], wire);
+    }
+    for (const [geo, mat] of [[solid, mats.flat], [lamps, mats.lamp]]) {
+      if (!geo.count) continue;
+      const mesh = new THREE.Mesh(geo.build(), mat);
+      mesh.userData.kind = 'poles';
+      groups.furniture.add(mesh);
+    }
+  }
+  const B_hash = (n) => ((Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) >>> 7);
+  // Two sagging wires between a pair of poles, as thin ribbons.
+  function span(geo, a, b, k) {
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1) return;
+    const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len, px = -dy, py = dx, N = 6, sag = Math.min(0.9, len * 0.015);
+    for (const side of [-0.95, 0.95]) {
+      for (let i = 0; i < N; i++) {
+        const P = (t) => {
+          const z = a.z + (b.z - a.z) * t + 7.95 - sag * 4 * t * (1 - t);
+          return [a.x + (b.x - a.x) * t + px * side, a.y + (b.y - a.y) * t + py * side, z];
+        };
+        const p = P(i / N), q = P((i + 1) / N);
+        geo.quad(w3(p[0], p[1], p[2]), w3(q[0], q[1], q[2]), w3(q[0], q[1], q[2] + 0.05), w3(p[0], p[1], p[2] + 0.05), k);
+        geo.quad(w3(p[0] - px * 0.025, p[1] - py * 0.025, p[2]), w3(q[0] - px * 0.025, q[1] - py * 0.025, q[2]), w3(q[0] + px * 0.025, q[1] + py * 0.025, q[2]), w3(p[0] + px * 0.025, p[1] + py * 0.025, p[2]), k);
+      }
+    }
+  }
+
+  // ---- fences, walls and hedges ----------------------------------------------------------------
+
+  // A straight piece between two ground points: `wb` wide at the bottom, `wt` at the top, from
+  // a0 (b0) to a1 (b1) metres above the ground at its A (B) end. A and B are {x, y, z}.
+  function slab(geo, A, B, nx, ny, wb, wt, a0, a1, b0, b1, k, kTop, caps) {
+    const P = (p, side, w, hgt) => w3(p.x + nx * side * (w / 2), p.y + ny * side * (w / 2), p.z + hgt);
+    for (const s of [1, -1]) geo.quad(P(A, s, wb, a0), P(B, s, wb, b0), P(B, s, wt, b1), P(A, s, wt, a1), k);
+    geo.quad(P(A, 1, wt, a1), P(B, 1, wt, b1), P(B, -1, wt, b1), P(A, -1, wt, a1), kTop || k);
+    if (caps) {
+      geo.quad(P(A, 1, wb, a0), P(A, -1, wb, a0), P(A, -1, wt, a1), P(A, 1, wt, a1), k);
+      geo.quad(P(B, 1, wb, b0), P(B, -1, wb, b0), P(B, -1, wt, b1), P(B, 1, wt, b1), k);
+    }
+  }
+  const rnd = (seed, i, salt) => {
+    const v = Math.sin(seed * 12.9898 + i * 78.233 + salt * 37.719) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  function rebuildFences() {
+    clear(groups.fences);
+    const Fe = MB.fences;
+    if (!Fe) return;
+    const geo = new Geo(), mesh = new Geo();
+    const steel = col(0x8f949a);
+    for (const f of D.list(Fe.FENCES)) {
+      if (!f.points || f.points.length < 2) continue;
+      const t = Fe.type(f), h = Fe.height(f), k = col(t.color), w = t.width;
+      let seed = 0;
+      for (let i = 0; i < f.id.length; i++) seed = (seed * 31 + f.id.charCodeAt(i)) % 9973;
+      const solid = t.kind === 'wall' || t.kind === 'hedge';
+      const step = solid ? (t.kind === 'hedge' ? 1.2 : 1.6) : t.post || 2.4;
+      let idx = 0;
+      for (let s = 0; s < f.points.length - 1; s++) {
+        const p = f.points[s], q = f.points[s + 1], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (len < 0.05) continue;
+        const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = -ty, ny = tx, ang = Math.atan2(-ty, tx);
+        const n = Math.max(1, Math.round(len / step));
+        const st = [];
+        for (let i = 0; i <= n; i++) {
+          const x = p[0] + ((q[0] - p[0]) * i) / n, y = p[1] + ((q[1] - p[1]) * i) / n;
+          st.push({ x, y, z: meshGroundAt(x, y) - 0.03 });
+        }
+        // a point part-way along one bay, on the fence line, `off` metres to its side
+        const at = (A, B, u, off, hgt) => w3(A.x + (B.x - A.x) * u + nx * off, A.y + (B.y - A.y) * u + ny * off, A.z + (B.z - A.z) * u + hgt);
+        const post = (A, half, hgt, kk) => geo.box(A.x, A.z + hgt / 2 - 0.1, -A.y, half, hgt / 2 + 0.1, half, ang, kk);
+        const beam = (A, B, hc, thick, deep, kk) => slab(geo, A, B, nx, ny, thick, thick, hc - deep / 2, hc + deep / 2, hc - deep / 2, hc + deep / 2, kk);
+        for (let i = 0; i < n; i++, idx++) {
+          const A = st[i], B = st[i + 1], bay = len / n;
+          if (solid) {
+            // height wanders a little along a rough wall or hedge; neighbours share the value at their joint
+            const jit = (j) => (t.rough ? (rnd(seed, s * 1000 + j, 1) - 0.5) * 2 * t.rough * h : 0);
+            const ha = h + jit(i), hb = h + jit(i + 1);
+            const kk = shadeRgb(k, 0.9 + rnd(seed, idx, 2) * 0.2);
+            if (t.kind === 'hedge') {
+              slab(geo, A, B, nx, ny, w, w * 0.72, 0, ha, 0, hb, kk, shadeRgb(kk, 1.12), true);
+              if (t.bloom) {
+                const bl = col(t.bloom);
+                for (let m = 0; m < 4; m++) {
+                  const u = rnd(seed, idx, 10 + m), side = rnd(seed, idx, 20 + m) < 0.5 ? -1 : 1, up = 0.35 + rnd(seed, idx, 30 + m) * 0.6;
+                  const hh = (ha + (hb - ha) * u) * up, off = side * (w / 2) * (1 - 0.28 * up) + side * 0.02;
+                  const c = at(A, B, u, off, hh);
+                  geo.box(c[0], c[1], c[2], 0.1, 0.1, 0.1, ang, bl);
+                }
+              }
+            } else {
+              slab(geo, A, B, nx, ny, w, w * (t.rough ? 0.8 : 1), 0, ha, 0, hb, kk, shadeRgb(kk, 1.08), true);
+              if (t.cap) slab(geo, A, B, nx, ny, w + 0.1, w + 0.1, ha, ha + 0.09, hb, hb + 0.09, col(t.cap), null, true);
+            }
+            continue;
+          }
+          if (t.kind === 'board') {
+            slab(geo, A, B, nx, ny, 0.04, 0.04, 0.06, h, 0.06, h, shadeRgb(k, 0.94 + (idx % 2) * 0.08), null, false);
+            beam(A, B, h + 0.03, 0.12, 0.06, shadeRgb(k, 0.8));
+            post(A, 0.06, h + 0.12, shadeRgb(k, 0.78));
+          } else if (t.kind === 'picket') {
+            beam(A, B, h * 0.28, 0.04, 0.08, k);
+            beam(A, B, h * 0.78, 0.04, 0.08, k);
+            post(A, 0.055, h + 0.12, k);
+            const m = Math.max(1, Math.round(bay / 0.16));
+            for (let j = 0; j < m; j++) {
+              const u0 = (j + 0.22) / m, u1 = (j + 0.78) / m, um = (j + 0.5) / m;
+              geo.quad(at(A, B, u0, 0.035, 0.07), at(A, B, u1, 0.035, 0.07), at(A, B, u1, 0.035, h - 0.07), at(A, B, u0, 0.035, h - 0.07), k);
+              geo.tri(at(A, B, u0, 0.035, h - 0.07), at(A, B, u1, 0.035, h - 0.07), at(A, B, um, 0.035, h), k);
+            }
+          } else if (t.kind === 'rail') {
+            const rails = t.rails || 2;
+            for (let j = 0; j < rails; j++) beam(A, B, h * (0.32 + (0.6 * j) / Math.max(1, rails - 1)), 0.06, 0.11, shadeRgb(k, 0.92 + (j % 2) * 0.1));
+            post(A, 0.075, h + 0.05, shadeRgb(k, 0.85));
+          } else if (t.kind === 'mesh') {
+            beam(A, B, h, 0.04, 0.04, steel);
+            post(A, 0.03, h + 0.04, steel);
+            mesh.quad(at(A, B, 0, 0, 0.04), at(A, B, 1, 0, 0.04), at(A, B, 1, 0, h), at(A, B, 0, 0, h), k);
+          } else if (t.kind === 'bars') {
+            beam(A, B, h - 0.1, 0.04, 0.05, k);
+            beam(A, B, 0.16, 0.04, 0.05, k);
+            post(A, 0.04, h + 0.1, k);
+            const m = Math.max(1, Math.round(bay / 0.14));
+            for (let j = 0; j < m; j++) {
+              const um = (j + 0.5) / m, hw = 0.014 / bay;
+              geo.quad(at(A, B, um - hw, 0, 0.16), at(A, B, um + hw, 0, 0.16), at(A, B, um + hw, 0, h), at(A, B, um - hw, 0, h), k);
+              geo.tri(at(A, B, um - hw * 2.4, 0, h), at(A, B, um + hw * 2.4, 0, h), at(A, B, um, 0, h + 0.12), k);
+            }
+          }
+        }
+        // the far end: a last post for an open fence, a filled corner for a wall or hedge
+        const E = st[n], lastSeg = s === f.points.length - 2;
+        if (!solid) post(E, t.kind === 'mesh' ? 0.03 : t.kind === 'bars' ? 0.04 : 0.06, h + 0.1, t.kind === 'mesh' ? steel : shadeRgb(k, 0.85));
+        else if (!lastSeg) geo.box(E.x, E.z + h / 2 - 0.05, -E.y, (w * 0.86) / 2, h / 2 + 0.05, (w * 0.86) / 2, ang, k);
+      }
+    }
+    if (geo.count) groups.fences.add(new THREE.Mesh(geo.build(), mats.flat));
+    if (mesh.count) {
+      if (!mats.fenceMesh) mats.fenceMesh = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false });
+      const m = new THREE.Mesh(mesh.build(), mats.fenceMesh);
+      m.userData.flat = true; // see-through: casts no shadow
+      groups.fences.add(m);
+    }
   }
 
   // ---- camera --------------------------------------------------------------------------------
@@ -1370,14 +1722,23 @@
       }
     }
     if (/^roads\.|^rail\.|^buildings$|^lots$|^styleLibrary\.roadTypes$/.test(path)) dirty.ground = true;
+    if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
+    if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
+    // anything that can move the ground or a road throws away the kept paving and the poles
+    if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) {
+      dirty.poles = true;
+      paveEpoch++;
+    }
   }
   D.on('op', (op) => mark(op.path));
   D.on('load', () => {
     for (const k in dirty) dirty[k] = true;
+    paveEpoch++;
     dirty.groundAll = true;
   });
   MB.bus.on('terrain', (box) => {
-    dirty.ground = dirty.water = dirty.waterDepth = dirty.roads = dirty.rail = dirty.buildings = dirty.trees = true;
+    paveEpoch++;
+    dirty.ground = dirty.water = dirty.waterDepth = dirty.furniture = dirty.poles = dirty.fences = dirty.roads = dirty.rail = dirty.buildings = dirty.trees = true;
     if (!box) dirty.groundAll = true;
     lastTerrainEdit = performance.now();
   });
@@ -1402,7 +1763,7 @@
       did = true;
     }
     if (!painting) {
-      for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['trees', rebuildTrees]]) {
+      for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['furniture', rebuildFurniture], ['poles', rebuildPoles], ['fences', rebuildFences], ['trees', rebuildTrees]]) {
         if (!dirty[k]) continue;
         dirty[k] = false;
         fn();
@@ -1578,7 +1939,8 @@
   const saveLook = () => localStorage.setItem('mb.v3.look', JSON.stringify(look));
   V3.look = look;
   let sun = null, hemi = null, skyMesh = null, post = null, heightTex = null;
-  const U3 = {}; // uniforms shared by the sky, the water and the lights
+  const U3 = { uSea: { value: 0 } }; // uniforms shared by the sky, the water, the ground and the lights
+  let shadeGroup = null;
   const waterMats = new Map();
   const SHADOW_MAP = 4096;
 
@@ -1703,6 +2065,39 @@
       #include <colorspace_fragment>
     }`;
 
+  // Break up the smooth painted ground: patches of lusher and drier grass, fine mottling, rock
+  // on steep faces and darker wet ground at the waterline. Colour only; the shape is untouched.
+  function groundDetail(mat) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uSea = U3.uSea;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vGW; uniform float uSea;
+        float ghash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float gnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(ghash(i), ghash(i + vec2(1.0, 0.0)), f.x), mix(ghash(i + vec2(0.0, 1.0)), ghash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }`).replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec2 gp = vGW.xz;
+          float gh = vGW.y - uSea, gd = length(cameraPosition - vGW);
+          vec3 gn = normalize(cross(dFdx(vGW), dFdy(vGW)));
+          float nBig = gnoise(gp * 0.018) * 0.65 + gnoise(gp * 0.051 + 11.0) * 0.35;
+          float nMid = gnoise(gp * 0.13 + 7.3), nFine = gnoise(gp * 1.1 + 3.1);
+          float fineK = 1.0 / (1.0 + gd * 0.012);
+          vec3 c = diffuseColor.rgb;
+          float grass = smoothstep(0.015, 0.07, c.g - max(c.r, c.b)) * step(0.0, gh);
+          c = mix(c, c * vec3(1.22, 1.10, 0.70), grass * smoothstep(0.55, 0.85, nBig) * 0.6);
+          c = mix(c, c * vec3(0.70, 0.84, 0.74), grass * smoothstep(0.45, 0.15, nBig) * 0.55);
+          c *= 1.0 + (nMid - 0.5) * 0.20 + (nFine - 0.5) * 0.18 * fineK;
+          float rock = smoothstep(0.82, 0.64, abs(gn.y)) * step(0.3, gh);
+          c = mix(c, vec3(0.20, 0.19, 0.18) * (0.75 + 0.5 * nMid), rock);
+          c *= mix(1.0, 0.74, smoothstep(0.3, 0.0, gh));
+          diffuseColor.rgb = c;
+        }`);
+    };
+  }
   function setupLook() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -1714,7 +2109,10 @@
     sun.shadow.bias = -0.0004;
     scene.add(sun);
     scene.add(sun.target);
+    mats.lamp = new THREE.MeshBasicMaterial({ color: 0xd4d6d8, side: THREE.DoubleSide });
+    mats.treeShade = new THREE.MeshBasicMaterial({ color: 0x1b2914, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     Object.assign(U3, {
+      uSea: U3.uSea,
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
       uTime: { value: 0 }, uLight: { value: 1 }, uHeight: { value: null }, uHasHeight: { value: 0 }, uExt: { value: new THREE.Vector4(0, 0, 1, 1) },
     });
@@ -1784,6 +2182,9 @@
     U3.uZenith.value.copy(mixc(0x46598a, 0x3b76c6));
     U3.uHorizon.value.copy(mixc(0xf0bc92, 0xc2d9ee));
     U3.uLight.value = 0.6 + 0.4 * day;
+    // street lights come on toward dusk and before the morning is up
+    if (day < 0.45) mats.lamp.color.setRGB(3.2, 2.5, 1.5);
+    else mats.lamp.color.set(0xd4d6d8);
     scene.background.copy(U3.uHorizon.value);
     if (scene.fog) scene.fog.color.copy(U3.uHorizon.value);
   }
@@ -1808,12 +2209,12 @@
         if (o.material && o !== skyMesh) o.material.needsUpdate = true;
       });
     }
-    for (const [k, cast, recv] of [['ground', true, true], ['flat', false, true], ['roads', false, true], ['rail', false, true], ['buildings', true, true], ['trees', true, true]]) {
+    for (const [k, cast, recv] of [['ground', true, true], ['flat', false, true], ['roads', false, true], ['rail', false, true], ['buildings', true, true], ['furniture', true, true], ['fences', true, true], ['trees', true, true]]) {
       const g = groups[k];
       if (!g) continue;
       g.traverse((o) => {
         if (!o.isMesh) return;
-        o.castShadow = cast;
+        o.castShadow = cast && !o.userData.flat;
         o.receiveShadow = recv;
       });
     }
@@ -1875,6 +2276,7 @@
   function drawScene() {
     U3.uTime.value = (performance.now() / 1000) % 3600;
     skyMesh.position.copy(camera.position);
+    U3.uSea.value = Tn.exists() ? Tn.seaLevel() : -1e5;
     updateShadow();
     if (look.quality !== 'high') {
       renderer.setRenderTarget(null);
@@ -1915,6 +2317,7 @@
       camera = new THREE.PerspectiveCamera(55, 1, 2, 30000);
       setupLook();
       mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+      groundDetail(mats.ground);
       mats.flat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture() });
       mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
@@ -1925,7 +2328,8 @@
         side: THREE.DoubleSide,
       });
       mats.black = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
-      for (const k of ['ground', 'water', 'roads', 'rail', 'buildings', 'windows', 'trees']) scene.add((groups[k] = new THREE.Group()));
+      for (const k of ['ground', 'water', 'roads', 'rail', 'furniture', 'fences', 'buildings', 'windows', 'trees']) scene.add((groups[k] = new THREE.Group()));
+      scene.add((shadeGroup = new THREE.Group()));
       bindInput(renderer.domElement);
       // start above whatever the 2D view is showing
       V3.lookAt(V.cam.x, V.cam.y, U.clamp(Math.max(V.w, V.h) / V.cam.zoom / 2, 60, 2500), 0, -38);

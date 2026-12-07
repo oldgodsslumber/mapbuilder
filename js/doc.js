@@ -43,6 +43,7 @@
     def(w.roads, 'laneConnections', []);
     def(w.roads, 'markings', []);
     def(w, 'footpaths', []);
+    def(w, 'fences', []);
     def(w, 'roundabouts', []);
     def(w, 'rail', {});
     def(w.rail, 'nodes', []);

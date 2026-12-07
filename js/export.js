@@ -214,6 +214,10 @@
       const pt = MB.paths.type(f);
       return pts ? Object.assign(f, { pathType: pt.id, heights: pts.map((p) => zAt(p[0], p[1])), resolved: { type: pt.id, name: pt.name, width: MB.paths.width(f), surface: pt.surface, length: r2(G.polyLen(pts)) } }) : f;
     });
+    out.fences = U.clone(w.fences || []).map((f) => {
+      const ft = MB.fences.type(f);
+      return Object.assign(f, { style: ft.id, heights: f.points.map((p) => zAt(p[0], p[1])), resolved: { style: ft.id, name: ft.name, group: ft.group, kind: ft.kind, height: MB.fences.height(f), width: ft.width, length: r2(G.polyLen(f.points)) } });
+    });
     out.rail = {
       nodes: w.rail.nodes.map((n) => Object.assign({}, n)),
       segments: w.rail.segments.map((s) => Object.assign(U.clone(s), { resolved: { centerline: Tn.railProfile(s).map((p) => [r2(p.x), r2(p.y), r2(p.z)]), length: r2(Rail.geo(s).len) } })),
