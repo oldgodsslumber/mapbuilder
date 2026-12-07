@@ -2187,8 +2187,9 @@
           c *= 1.0 + asph * ((nBig - 0.5) * 0.60 + (nMid - 0.5) * 0.24 * fineK + (nFine - 0.5) * 0.34 * fineK);
           c *= 1.0 - asph * smoothstep(0.70, 0.78, pnoise(pp * 0.16 + 31.0)) * 0.30;
           // concrete: broad weathering, warm stains, a light grain
-          c *= 1.0 + conc * ((nBig - 0.5) * 0.30 + (nMid - 0.5) * 0.16 * fineK + (nFine - 0.5) * 0.12 * fineK);
-          c = mix(c, c * vec3(0.92, 0.88, 0.80), conc * smoothstep(0.58, 0.82, pnoise(pp * 0.31 + 9.0)) * 0.65);
+          c *= 1.0 + conc * ((nBig - 0.5) * 0.62 + (nMid - 0.5) * 0.34 * fineK + (nFine - 0.5) * 0.22 * fineK);
+          c *= 1.0 - conc * smoothstep(0.62, 0.76, pnoise(pp * 0.45 + 17.0)) * 0.22;
+          c = mix(c, c * vec3(0.92, 0.88, 0.80), conc * smoothstep(0.50, 0.78, pnoise(pp * 0.31 + 9.0)) * 0.95);
           diffuseColor.rgb = c;
         }`);
     };
