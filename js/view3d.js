@@ -331,6 +331,7 @@
   function rebuildRoads() {
     clear(groups.roads);
     const geo = new Geo();
+    const vergeCol = col(0x6f9455);
     const walk = col(0xa9adb3), yellow = col(0xd8b548), deckCol = col(0x8f9298), green = col(0x56704a), barrier = col(0x9a9da3), white = col(0xe6e6e0);
     let n = 0;
     // Every road's roadway, so kerbs stop exactly where they would cross another street.
@@ -354,12 +355,12 @@
       };
       const t0 = trim(seg.from), t1 = trim(seg.to);
       const mid = (a, b) => a.s >= t0 - 0.01 && b.s <= len - t1 + 0.01;
-      if (t.sidewalk > 0) {
+      if (d.sidewalk > 0) {
         // A piece of sidewalk is left out only where it would lie on another street's roadway.
         const me = ways[si], near = ways.filter((o) => o.id !== seg.id && G.boxOverlap(o.box, me.box));
         const fine = near.length ? dense(fr, 1, 22) : fr;
         for (const sgn of [1, -1]) {
-          const off = sgn * (d.roadway / 2 + t.sidewalk / 2);
+          const off = sgn * (d.roadway / 2 + d.verge + d.sidewalk / 2);
           const clear = (a, b) => {
             const x = (a.x + b.x) / 2 + ((a.nx + b.nx) / 2) * off, y = (a.y + b.y) / 2 + ((a.ny + b.ny) / 2) * off;
             for (const o of near) {
@@ -368,8 +369,15 @@
             }
             return true;
           };
-          strip(geo, fine, sgn > 0 ? d.roadway / 2 : -d.total / 2, sgn > 0 ? d.total / 2 : -d.roadway / 2, 0.17, walk, clear);
+          const in0 = d.roadway / 2 + d.verge;
+          strip(geo, fine, sgn > 0 ? in0 : -d.total / 2, sgn > 0 ? d.total / 2 : -in0, 0.17, walk, clear);
           side(geo, fine, (sgn * d.roadway) / 2, 0, 0.17, walk, clear);
+          if (d.verge > 0) {
+            // a kerb stone, then grass up to the sidewalk
+            const k0 = d.roadway / 2, k1 = k0 + 0.16;
+            strip(geo, fine, sgn > 0 ? k0 : -k1, sgn > 0 ? k1 : -k0, 0.17, walk, clear);
+            strip(geo, fine, sgn > 0 ? k1 : -in0, sgn > 0 ? in0 : -k1, 0.165, vergeCol, clear);
+          }
         }
       }
       // Painted lines, the same ones the 2D map shows.
@@ -1371,7 +1379,7 @@
     if (!t.src || t.src.source !== 'road') return 0;
     const seg = R.seg(t.src.id);
     if (!seg) return 0;
-    const sw = R.type(seg).sidewalk || 0;
+    const dm = R.dims(seg), sw = dm.verge > 0 ? 0 : dm.sidewalk;
     return sw > 0.9 ? Math.min(1.5, sw - 0.3) : 0;
   }
   function rebuildTrees() {

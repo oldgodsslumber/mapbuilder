@@ -8,7 +8,7 @@
   const COLORS = {
     land: '#252a27', gridMinor: 'rgba(255,255,255,0.035)', gridMajor: 'rgba(255,255,255,0.08)', axis: 'rgba(255,255,255,0.16)',
     casing: '#15171a', asphalt: '#565b63', highway: '#646a76', dirt: '#7d6a4e', sidewalk: '#8e918c',
-    median: '#45543f', barrier: '#8e918c', yellow: '#d8b548', white: '#dfe2e6', accent: '#4cc2ff', danger: '#ff5d5d',
+    median: '#45543f', verge: '#4f6a45', barrier: '#8e918c', yellow: '#d8b548', white: '#dfe2e6', accent: '#4cc2ff', danger: '#ff5d5d',
   };
   V.COLORS = COLORS;
 
@@ -164,8 +164,9 @@
     };
     const detail = z >= 0.35;
     if (detail) {
-      strokeAll(items.filter((it) => it.type.sidewalk > 0), (it) => it.dims.total + 0.8 / z, COLORS.casing);
-      strokeAll(items.filter((it) => it.type.sidewalk > 0), (it) => it.dims.total, COLORS.sidewalk);
+      strokeAll(items.filter((it) => it.dims.sidewalk > 0), (it) => it.dims.total + 0.8 / z, COLORS.casing);
+      strokeAll(items.filter((it) => it.dims.sidewalk > 0), (it) => it.dims.total, COLORS.sidewalk);
+      strokeAll(items.filter((it) => it.dims.verge > 0), (it) => it.dims.roadway + 2 * it.dims.verge, COLORS.verge);
     }
     strokeAll(items, (it) => it.dims.roadway + 2.4 / z, COLORS.casing);
     for (const color of [COLORS.dirt, COLORS.asphalt, COLORS.highway]) {

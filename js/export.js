@@ -188,7 +188,7 @@
         return Object.assign(U.clone(s), {
           resolved: {
             speedLimitMph: R.speedLimit(s), oneWay: !!t.oneWay, service: !!t.service, surface: t.surface, laneCount: d.lanes, laneWidth: t.laneWidth,
-            roadwayWidth: r2(d.roadway), totalWidth: r2(d.total), sidewalkWidth: t.sidewalk || 0, medianWidth: t.median || 0, parking: t.parking || 'none',
+            roadwayWidth: r2(d.roadway), totalWidth: r2(d.total), sidewalkWidth: r2(d.sidewalk), vergeWidth: r2(d.verge), streetTreeSpacing: d.treeSpacing, medianWidth: t.median || 0, parking: t.parking || 'none',
             length: r2(R.geo(s).len), lanes: laneIds.get(s.id),
             centerline: prof.map((p) => [r2(p.x), r2(p.y), r2(p.z)]), bridge: prof.some((p) => p.bridge),
           },

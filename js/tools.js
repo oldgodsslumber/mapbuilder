@@ -617,15 +617,17 @@
     return t && !t.ring ? t : D.list(R.TYPES).find((x) => !x.ring);
   };
   T.roadType = roadType;
+  // the roadside options chosen in the road tool, shaped like the fields a road keeps
+  const roadside = () => ({ walk: T.opts.roadWalk || null, trees: T.opts.roadTrees === 'on' ? true : T.opts.roadTrees === 'off' ? false : null });
 
   const roadTool = T.makePathTool({
     id: 'road', name: 'Road', key: 'd', group: 'build', graph: R, layer: 'roads',
     icon: '<path d="M7 21L10 3M17 21L14 3M12 5v3M12 11v3M12 17v3"/>',
     hintStart: 'Click to start a road · 1 straight · 2 curve · [ ] change road type · Alt ignores snapping',
-    props: () => ({ roadType: roadType().id, lanes: null, speedLimitMph: null }),
+    props: () => ({ roadType: roadType().id, lanes: null, speedLimitMph: null, walk: T.opts.roadWalk || null, trees: roadside().trees }),
     ghost(ctx, poly, cum, len) {
       const type = roadType();
-      V.paintRoads(ctx, [{ geo: { poly, cum, len }, type, dims: R.dims(null, type) }], 0.6);
+      V.paintRoads(ctx, [{ geo: { poly, cum, len }, type, dims: R.dims(roadside(), type) }], 0.6);
     },
     afterAdd: (res) => MB.bus.emit('road-drawn', res),
     keys(e) {
@@ -642,16 +644,22 @@
       const types = ui.group(D.list(R.TYPES).filter((t) => !t.ring).map((t) =>
         h('button', { class: 'chip road' + (t.id === cur.id ? ' on' : ''), title: describeType(t), onclick: () => ((T.opts.roadType = t.id), T.saveOpts()) },
           h('i', { style: { background: t.surface === 'dirt' ? V.COLORS.dirt : t.divided ? V.COLORS.highway : V.COLORS.asphalt, height: Math.round(U.clamp(R.dims(null, t).roadway / 2.2, 3, 14)) + 'px' } }), t.name)));
-      return [types, ui.modeChips(), ui.group(ui.snapChips())];
+      // how the roadside is laid out, for the roads drawn next
+      const pick = (key, list, tip) => h('label', { class: 'dim', title: tip, style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, key === 'roadWalk' ? 'Sidewalks' : 'Trees',
+        ui.select(T.opts[key] || '', list, (v) => ((T.opts[key] = v || ''), T.saveOpts())));
+      const sides = ui.group(pick('roadWalk', R.WALKS, 'Sidewalks for the roads you draw next: as the road type says, wide, a strip of grass between the kerb and the sidewalk, or none'),
+        pick('roadTrees', R.TREES, 'Street trees for the roads you draw next'));
+      return [types, ui.modeChips(), sides, ui.group(ui.snapChips())];
     },
     inspector() {
-      const ui = MB.ui, t = roadType(), d = R.dims(null, t);
+      const ui = MB.ui, t = roadType(), d = R.dims(roadside(), t);
       return [
         ui.title(t.name),
         ui.readout('Lanes', t.lanes + (t.lanesMax > t.lanesMin ? ` (${t.lanesMin}–${t.lanesMax})` : '')),
         ui.readout('Direction', t.oneWay ? 'One-way' : t.divided ? 'Two-way, divided' : 'Two-way'),
         ui.readout('Roadway', d.roadway.toFixed(1) + ' m'),
-        ui.readout('Sidewalks', t.sidewalk ? t.sidewalk + ' m each side' : 'None'),
+        ui.readout('Sidewalks', d.sidewalk ? d.sidewalk.toFixed(1) + ' m each side' + (d.verge ? ', behind ' + d.verge + ' m of grass' : '') : 'None'),
+        ui.readout('Street trees', d.treeSpacing ? 'Every ' + d.treeSpacing + ' m' : 'None'),
         ui.readout('Parking', { none: 'None', one: 'One side', both: 'Both sides' }[t.parking]),
         ui.readout('Speed limit', t.speedLimitMph + ' mph'),
         ui.actions([U.h('button', { class: 'btn', onclick: () => MB.library.open('roadTypes', t.id) }, 'Edit this road type…')]),
@@ -693,7 +701,14 @@
         const limits = new Set(segs.map((s) => s.speedLimitMph));
         out.push(ui.field('Speed limit (mph)', ui.num(limits.size === 1 ? [...limits][0] : null, { min: 5, max: 85, step: 5, placeholder: type.speedLimitMph + ' (type default)' }, (v) =>
           D.transact('Change speed limit', () => segs.forEach((s) => D.update(R.SEGS, s.id, { speedLimitMph: v }))))));
-        out.push(ui.readout('Width', R.dims(segs[0]).roadway.toFixed(1) + ' m' + (type.sidewalk ? ' + sidewalks' : '')));
+        const walks = new Set(segs.map((s) => s.walk || '')), trs = new Set(segs.map((s) => (s.trees === true ? 'on' : s.trees === false ? 'off' : '')));
+        const mixed = (set, list) => (set.size === 1 ? list : [['mixed', 'Mixed']].concat(list));
+        out.push(ui.field('Sidewalks', ui.select(walks.size === 1 ? [...walks][0] : 'mixed', mixed(walks, R.WALKS), (v) => v !== 'mixed' &&
+          D.transact('Change sidewalks', () => segs.forEach((s) => D.update(R.SEGS, s.id, { walk: v || null }))))));
+        out.push(ui.field('Street trees', ui.select(trs.size === 1 ? [...trs][0] : 'mixed', mixed(trs, R.TREES), (v) => v !== 'mixed' &&
+          D.transact('Change street trees', () => segs.forEach((s) => D.update(R.SEGS, s.id, { trees: v === 'on' ? true : v === 'off' ? false : null }))))));
+        const d0 = R.dims(segs[0]);
+        out.push(ui.readout('Width', d0.roadway.toFixed(1) + ' m' + (d0.sidewalk ? ' + ' + d0.sidewalk.toFixed(1) + ' m sidewalks' + (d0.verge ? ' behind grass' : '') : '')));
       }
       out.push(ui.readout('Length', U.fmtLen(segs.reduce((a, s) => a + R.geo(s).len, 0))));
       const actions = [h('button', { class: 'btn', title: 'Swap which way the road runs (matters for one-way roads)', onclick: () => D.transact('Reverse road', () => segs.forEach((s) => R.reverse(s))) }, 'Reverse direction')];

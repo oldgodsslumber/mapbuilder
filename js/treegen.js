@@ -98,13 +98,14 @@
   const segCache = new WeakMap(); // keyed by the segment's geometry object
   TG.forSeg = function (seg) {
     const type = R.type(seg);
-    if (!type.streetTreeSpacing) return [];
-    const g = R.geo(seg);
+    const dims = R.dims(seg, type), spacing = dims.treeSpacing;
+    if (!spacing) return [];
+    const g = R.geo(seg), side = (seg.walk || '') + '|' + seg.trees;
     let c = segCache.get(g);
     const fv = MB.furniture ? MB.furniture.version() : 0;
-    if (c && c.version === version && c.type === type && c.fv === fv) return c.trees;
-    const dims = R.dims(seg, type);
-    const off = dims.roadway / 2 + (type.sidewalk ? type.sidewalk * 0.5 : 1.5);
+    if (c && c.version === version && c.type === type && c.fv === fv && c.side === side) return c.trees;
+    // in the grass strip where there is one, near the kerb of a wide sidewalk, else mid-sidewalk
+    const off = dims.roadway / 2 + (dims.verge ? dims.verge * 0.5 + 0.08 : seg.walk === 'wide' ? 1.1 : dims.sidewalk ? dims.sidewalk * 0.5 : 1.5);
     const t0 = V.roadTrim(seg, seg.from, g.len) + 3, t1 = V.roadTrim(seg, seg.to, g.len) + 3;
     const usable = g.len - t0 - t1;
     const out = [];
@@ -114,11 +115,11 @@
       const mid = G.polyAt(g.poly, g.cum, g.len / 2);
       const biome = B.biomeAt(mid.x, mid.y);
       const rng = U.mulberry32(B.hash('street|' + seg.id));
-      const n = Math.max(1, Math.floor(usable / type.streetTreeSpacing));
+      const n = Math.max(1, Math.floor(usable / spacing));
       let index = 0;
       for (const side of [1, -1]) {
         for (let i = 0; i < n; i++, index++) {
-          const s = t0 + (usable * (i + 0.5)) / n + (rng() - 0.5) * type.streetTreeSpacing * 0.2;
+          const s = t0 + (usable * (i + 0.5)) / n + (rng() - 0.5) * spacing * 0.2;
           const species = speciesFor(biome, rng, type.streetTreeSpecies);
           const tr = (() => {
             const p = G.polyAt(g.poly, g.cum, s);
@@ -132,7 +133,7 @@
         }
       }
     }
-    c = { version, type, fv, trees: keep(out, 'road', seg.id) };
+    c = { version, type, fv, side, trees: keep(out, 'road', seg.id) };
     segCache.set(g, c);
     return c.trees;
   };
@@ -332,7 +333,7 @@
     const z = V.cam.zoom;
     if (z >= 0.3 || TG.forceAll) {
       for (const s of D.list(R.SEGS)) {
-        if (!R.type(s).streetTreeSpacing) continue;
+        if (!R.dims(s).treeSpacing) continue;
         if (G.boxOverlap(G.bbox(R.geo(s).poly, 12), b)) for (const t of TG.forSeg(s)) out.push(t);
       }
       for (const bd of B.visible(b)) for (const t of TG.forBuilding(bd)) out.push(t);

@@ -192,7 +192,7 @@
     if (usable < 4) return [];
     const wide = d.lanes >= 4 || (t.median || 0) > 0 || !!t.divided;
     const spacing = wide ? 48 : 42;
-    const n = Math.max(1, Math.round(usable / spacing)), off = d.roadway / 2 + (t.sidewalk > 0 ? Math.max(0.3, t.sidewalk - 0.4) : 1.3);
+    const n = Math.max(1, Math.round(usable / spacing)), off = d.roadway / 2 + (d.verge > 0 ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : 1.3);
     const out = [];
     for (let i = 0; i < n; i++) {
       const s = t0 + (usable * (i + 0.5)) / n, p = G.polyAt(g.poly, g.cum, s);
