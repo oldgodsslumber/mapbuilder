@@ -846,6 +846,7 @@
         if (one.resolved.features.length) out.push(ui.readout('Details', one.resolved.features.join(', ')));
       }
       out.push(ui.note('Lock a property to keep it through Randomize. Changing a value by hand locks it.'));
+      if (one && MB.yard) out.push(...MB.yard.inspect(one));
       return out;
     },
   });

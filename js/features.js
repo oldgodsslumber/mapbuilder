@@ -13,6 +13,12 @@
     { id: 'oak', name: 'Oak', color: '#46803f', crown: 5.5 },
     { id: 'pitch-pine', name: 'Pitch pine', color: '#2f6447', crown: 3.2 },
     { id: 'birch', name: 'Birch', color: '#86ad5c', crown: 3.4 },
+    // bushes: low, no trunk to speak of. Never part of 'Mixed species'.
+    { id: 'boxwood', name: 'Bush · boxwood', color: '#3f7a3a', crown: 1.2, shrub: true },
+    { id: 'rhododendron', name: 'Bush · rhododendron', color: '#35693c', crown: 2.2, shrub: true },
+    { id: 'hydrangea', name: 'Bush · hydrangea (blue)', color: '#8f9fd8', crown: 1.5, shrub: true },
+    { id: 'rose', name: 'Bush · roses', color: '#c8526c', crown: 1.1, shrub: true },
+    { id: 'forsythia', name: 'Bush · forsythia (yellow)', color: '#d9c13e', crown: 1.8, shrub: true },
   ];
   Tr.species = (id) => Tr.SPECIES.find((s) => s.id === id) || Tr.SPECIES[0];
 
@@ -128,7 +134,8 @@
       D.addItems(TREES, added);
     },
     make(x, y) {
-      const sp = T.opts.treeSpecies === 'mixed' ? Tr.SPECIES[Math.floor(Math.random() * Tr.SPECIES.length)].id : T.opts.treeSpecies;
+      const tall = Tr.SPECIES.filter((s) => !s.shrub);
+      const sp = T.opts.treeSpecies === 'mixed' ? tall[Math.floor(Math.random() * tall.length)].id : T.opts.treeSpecies;
       return { x: U.r2(x), y: U.r2(y), species: sp, scale: Math.round((0.8 + Math.random() * 0.5) * 100) / 100 };
     },
     onDown(ev) {

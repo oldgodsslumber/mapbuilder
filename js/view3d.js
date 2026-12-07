@@ -1073,10 +1073,10 @@
       return { p, len, tx: (q[0] - p[0]) / len, ty: (q[1] - p[1]) / len };
     };
     if (!rules) {
-      const i = frontWallOf(fp, r.frontDir);
+      const spot = MB.yard ? MB.yard.door(b, fp) : null, i = spot ? spot.i : frontWallOf(fp, r.frontDir);
       if (i < 0) return out;
-      const w = side(i);
-      out.push({ x: w.p[0] + (w.tx * w.len) / 2, y: w.p[1] + (w.ty * w.len) / 2, nx: w.ty, ny: -w.tx });
+      const w = side(i), d = spot ? spot.d : w.len / 2;
+      out.push({ x: w.p[0] + w.tx * d, y: w.p[1] + w.ty * d, nx: w.ty, ny: -w.tx });
       return out;
     }
     for (let i = 0; i < fp.length; i++) {
@@ -1143,6 +1143,9 @@
     const glass = col(r.windowStyle === 'curtain-wall' ? 0x5d7f95 : 0x26323e);
     const kind = rules ? null : facadeKind(r, type, fp, fh), seed = (B_hash(b.seed | 0) % 9973) + 1;
     const frontI = rules ? -1 : frontWallOf(fp, r.frontDir);
+    // the yard's own choices (yard.js): a door moved by hand, sides with their windows taken off
+    const spot = !rules && MB.yard ? MB.yard.door(b, fp) : null, doorI = spot ? spot.i : frontI;
+    const blank = !rules && MB.yard && b.yard && b.yard.blank && b.yard.blank.length ? MB.yard.sides(fp, r.frontDir).map((sd) => b.yard.blank.includes(sd)) : null;
     const party = !!(type.setbacks && type.setbacks.side === 0), shopfront = !!(type.setbacks && type.setbacks.front === 0);
     const doorK = shadeRgb(trim, 0.45);
     for (const part of body) {
@@ -1191,14 +1194,15 @@
         // ---- a generated building ----
         const dot = r.frontDir ? nx * r.frontDir[0] + ny * r.frontDir[1] : 0;
         const isFront = lower && i === frontI, role = isFront || dot > 0.6 ? 'front' : dot < -0.6 ? 'rear' : 'side';
-        const plan = wallColumns({ len, role, kind, spacing: spec[2], door: isFront, party, seed, wall: i });
+        const hasDoor = lower && i === doorI, doorD = hasDoor && spot ? spot.d : len / 2, centred = Math.abs(doorD - len / 2) < 0.3;
+        const plan = wallColumns({ len, role, kind, spacing: spec[2], door: hasDoor && centred, party, seed, wall: i });
         const H = part.floors * fh;
         // the door, and whatever else stands at ground level on the front
         const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
-        if (isFront) {
+        if (hasDoor) {
           const big = kind !== 'house' && len > 14, dw = kind === 'hall' ? 1.9 : big ? 1.8 : 1.1, dh = kind === 'hall' ? Math.min(3.2, fh - 0.6) : big ? 2.4 : 2.1;
-          at(len / 2, part.base + dh / 2, dw, dh, doorK);
-          keepOut.push([len / 2, dw / 2 + 0.45]);
+          at(doorD, part.base + dh / 2, dw, dh, doorK);
+          keepOut.push([doorD, dw / 2 + 0.45]);
           for (const o of plan.gates) {
             // loading and engine-house doors: tall, wide and plain
             const gh = Math.min(fh - 0.7, 4), gw = Math.min(3.6, len * 0.2);
@@ -1206,7 +1210,7 @@
             keepOut.push([len / 2 + o, gw / 2 + 0.4]);
           }
         }
-        if (!plan.cols.length) continue;
+        if (!plan.cols.length || (blank && lower && blank[i])) continue;
         if (kind === 'hall') {
           // one row of tall windows the height of the hall; over the door, one high up
           const wh = Math.min(H * 0.5, 5), ww = Math.min(spec[0] * 1.15, plan.pitch - 0.4);
@@ -1267,7 +1271,7 @@
       buildingChunks.delete(key);
     }
     for (const [key, list] of buckets) {
-      const sig = list.map((b) => idOf(b.resolved) + ':' + b.buildingType + ':' + Tn.padHeight(b).toFixed(2)).join('|') + '#' + styleVersion;
+      const sig = list.map((b) => idOf(b.resolved) + ':' + b.buildingType + ':' + Tn.padHeight(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '')).join('|') + '#' + styleVersion;
       let ch = buildingChunks.get(key);
       if (ch && ch.sig === sig) continue;
       if (ch) {
@@ -1397,10 +1401,11 @@
       for (const t of list) {
         const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, z = t.z3;
         const conifer = CONIFER.has(t.species), palm = t.species === 'palm';
-        const trunkH = conifer ? crown * 0.35 : palm ? crown * 2.2 : crown * 0.55, crownH = conifer ? crown * 2.1 : palm ? crown * 0.5 : crown * 0.95;
+        const shrub = !!sp.shrub;
+        const trunkH = shrub ? crown * 0.1 : conifer ? crown * 0.35 : palm ? crown * 2.2 : crown * 0.55, crownH = shrub ? crown * 0.85 : conifer ? crown * 2.1 : palm ? crown * 0.5 : crown * 0.95;
         q.setFromAxisAngle(yAxis, (t.x * 12.9898 + t.y * 78.233) % 6.283);
         ps.set(t.x, z - 0.1, -t.y);
-        sc.set(Math.max(1, crown * 0.28), trunkH + 0.3, Math.max(1, crown * 0.28));
+        sc.set(shrub ? 0.4 : Math.max(1, crown * 0.28), trunkH + 0.3, shrub ? 0.4 : Math.max(1, crown * 0.28));
         meshes.trunk.setMatrixAt(n.trunk, mtx.compose(ps, q, sc));
         meshes.trunk.setColorAt(n.trunk++, c3.setRGB(bark[0], bark[1], bark[2]));
         const kind = conifer ? 'cone' : 'round', k = col(sp.color);
@@ -2578,11 +2583,18 @@
             c = mix(c, c * 0.55, wet * 0.8);
             float pud = smoothstep(0.66, 0.7, sno(q * 0.45 + 3.0) * 0.7 + sno(q * 1.3) * 0.3);
             c = mix(c, vec3(0.2, 0.235, 0.27), pud * 0.75);
-          } else { // bark mulch
+          } else if (pat < 11.5) { // bark mulch
             vec3 v = svor(vec2(q.x * 16.0, q.y * 7.0));
             c *= mix(1.0, 0.5 + v.z * 0.95, fine);
             c = mix(c, c * vec3(1.15, 0.92, 0.8), step(0.6, v.z) * 0.5 * fine);
             c *= 1.0 + (grit - 0.5) * 0.3 * mid;
+          } else { // a flower bed: leaves, with blooms in a few colours
+            vec3 lf = svor(q * 6.0), bl = svor(q * 8.5 + 3.0);
+            c *= mix(1.0, 0.62 + lf.z * 0.6, mid);
+            vec3 bloom = bl.z < 0.5 ? vec3(0.86, 0.22, 0.42) : bl.z < 0.7 ? vec3(0.93, 0.74, 0.12) : bl.z < 0.86 ? vec3(0.9, 0.9, 0.84) : vec3(0.5, 0.3, 0.78);
+            float on = (1.0 - smoothstep(0.2, 0.3, bl.x)) * step(0.22, bl.z);
+            c = mix(c, bloom, on * mid);
+            c = mix(c, vec3(0.5, 0.36, 0.34), 0.3 * (1.0 - mid));
           }
           diffuseColor.rgb = c;
         }`);

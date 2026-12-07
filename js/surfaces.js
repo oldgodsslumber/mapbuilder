@@ -23,8 +23,9 @@
     { id: 'dirt', group: 'Loose', name: 'Bare dirt', pat: 'dirt', color: '#8b7150' },
     { id: 'mud', group: 'Loose', name: 'Mud', pat: 'mud', color: '#5e4c39' },
     { id: 'mulch', group: 'Loose', name: 'Bark mulch', pat: 'mulch', color: '#6b4a33' },
+    { id: 'flowers', group: 'Loose', name: 'Flower bed', pat: 'flowers', color: '#4f7f3c' },
   ];
-  S.PATS = ['plank', 'gravel', 'concrete', 'asphalt', 'cobble', 'brick', 'flag', 'sand', 'dirt', 'mud', 'mulch'];
+  S.PATS = ['plank', 'gravel', 'concrete', 'asphalt', 'cobble', 'brick', 'flag', 'sand', 'dirt', 'mud', 'mulch', 'flowers'];
   S.type = (s) => S.TYPES.find((t) => t.id === (s && s.kind)) || S.TYPES[3];
   // The direction the pattern runs, radians: the one set by hand, or along the longest side.
   S.angle = function (s) {

@@ -26,9 +26,9 @@
   F.dress = function (b) {
     if (b.designId) return null; // a custom design is laid out by hand: no driveway or front walk is added
     const c = cache.get(b.id);
-    if (c && c.version === base && c.resolved === b.resolved) return c.value;
+    if (c && c.version === base && c.resolved === b.resolved && c.yard === b.yard) return c.value;
     const value = dress(b);
-    cache.set(b.id, { version: base, resolved: b.resolved, value });
+    cache.set(b.id, { version: base, resolved: b.resolved, yard: b.yard, value });
     if (cache.size > 20000) cache.clear();
     return value;
   };
@@ -70,10 +70,13 @@
       out.seg = seg;
     }
     // A driveway runs down whichever side of the house has the room for one.
-    const want = type.driveway || 0;
+    // the yard's own choices (yard.js): a side for the driveway, its width, or none at all
+    const yard = b.yard || {}, forced = yard.drive === 'left' || yard.drive === 'right';
+    const lowIsLeft = u[0] * v[1] - u[1] * v[0] > 0; // seen from the street, is the start of the frontage on the left?
+    const want = yard.drive === 'none' ? 0 : type.driveway || (forced || yard.driveWidth ? 3.5 : 0);
     if (want > 0 && be.v0 > -0.5) {
-      const gapL = be.u0 - le.u0, gapR = le.u1 - be.u1, left = gapL >= gapR;
-      const w = Math.min(want - 0.5, Math.max(gapL, gapR) - 0.6);
+      const gapL = be.u0 - le.u0, gapR = le.u1 - be.u1, left = forced ? (yard.drive === 'left') === lowIsLeft : gapL >= gapR;
+      const w = Math.min(yard.driveWidth || want - 0.5, (left ? gapL : gapR) - 0.6);
       if (w >= 2.3) {
         const u1 = left ? be.u0 - 0.35 : be.u1 + 0.35 + w;
         const r = { u0: u1 - w, u1, v0: 0, v1: be.v0 + Math.min(want >= 4.5 ? 16 : 9, (be.v1 - be.v0) * 0.6) };
@@ -91,7 +94,7 @@
         door = dr;
       }
     }
-    if (door) {
+    if (door && yard.walk !== 'none') {
       const q = local([door.x, door.y]);
       if (q[1] >= 0.8 && q[1] < 45) {
         const r = { u0: q[0] - 0.6, u1: q[0] + 0.6, v0: 0, v1: q[1] };
