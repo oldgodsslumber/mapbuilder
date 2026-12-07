@@ -161,6 +161,18 @@
           ctx.fillStyle = sh.kind === 'drive' ? '#63666c' : '#b3b0a8';
           ctx.fill();
         }
+        // porches, carports and garages from the yard options
+        const ex = bl.yard && MB.yard ? MB.yard.extras(bl) : null;
+        for (const o of ex ? ex.outlines : []) {
+          ctx.beginPath();
+          V.tracePoly(ctx, o.polygon);
+          ctx.closePath();
+          ctx.fillStyle = o.kind === 'porch' ? '#d2ccbd' : o.kind === 'garage' ? bl.resolved.roofColor || '#777' : 'rgba(215,215,210,0.75)';
+          ctx.fill();
+          ctx.strokeStyle = '#3a3936';
+          ctx.lineWidth = 0.9 / z;
+          ctx.stroke();
+        }
       }
       V.screenSpace(ctx);
     },

@@ -1136,6 +1136,25 @@
       for (let i = 0; i < 4; i++) geo.tri(q[i], q[(i + 1) % 4], apex, i % 2 ? shadeRgb(roofCol, 0.85) : roofCol);
       peak = yTop + s * 1.5;
     }
+    // porches, awnings, carports and garages chosen in the building's yard options (yard.js)
+    const ex = b.yard && MB.yard ? MB.yard.extras(b) : null;
+    if (ex) {
+      const tone = { trim, roof: roofCol, wall: wallCol, deck: shadeRgb(trim, 0.78) };
+      for (const o of ex.boxes) {
+        const g0 = o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0;
+        geo.box(o.x, g0 + (o.z0 + o.z1) / 2, -o.y, o.hx, (o.z1 - o.z0) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
+      }
+      for (const o of ex.awnings) {
+        const k = col(hex(o.color)), dark = shadeRgb(k, 0.72), ox = o.nx * o.depth, oy = o.ny * o.depth;
+        const A = w3(o.a[0], o.a[1], z0 + o.top), Bq = w3(o.b[0], o.b[1], z0 + o.top), C = w3(o.b[0] + ox, o.b[1] + oy, z0 + o.low), Dq = w3(o.a[0] + ox, o.a[1] + oy, z0 + o.low);
+        const C2 = w3(o.b[0] + ox, o.b[1] + oy, z0 + o.low - 0.22), D2 = w3(o.a[0] + ox, o.a[1] + oy, z0 + o.low - 0.22);
+        geo.quad(A, Bq, C, Dq, k);
+        geo.quad(Dq, C, C2, D2, dark); // the valance along the front edge
+        geo.tri(A, Dq, w3(o.a[0], o.a[1], z0 + o.low), dark);
+        geo.tri(Bq, C, w3(o.b[0], o.b[1], z0 + o.low), dark);
+      }
+      for (const o of ex.doors) wins.push({ x: o.x, y: o.y, z: (o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0) + o.z, w: o.w, h: o.h, nx: o.nx, ny: o.ny, k: shadeRgb(trim, 0.6), frame: trim });
+    }
     // windows and doors. A designed building follows its per-side rules; every other building is
     // composed by facadeKind / wallColumns above: a front with the door in its middle, quieter
     // sides, blank party walls, and a rhythm that suits what the building is.
