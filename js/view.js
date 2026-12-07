@@ -1,0 +1,525 @@
+// The 2D map view: camera, render loop, grid, road drawing, and pointer plumbing for tools.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, G = MB.geom, D = MB.doc, R = MB.roads;
+  const V = (MB.view = { cam: { x: 0, y: 0, zoom: 1 }, w: 0, h: 0, mouse: { x: 0, y: 0, sx: 0, sy: 0, inside: false } });
+  const MIN_ZOOM = 0.01, MAX_ZOOM = 60;
+
+  const COLORS = {
+    land: '#252a27', gridMinor: 'rgba(255,255,255,0.035)', gridMajor: 'rgba(255,255,255,0.08)', axis: 'rgba(255,255,255,0.16)',
+    casing: '#15171a', asphalt: '#565b63', highway: '#646a76', dirt: '#7d6a4e', sidewalk: '#8e918c',
+    median: '#45543f', barrier: '#8e918c', yellow: '#d8b548', white: '#dfe2e6', accent: '#4cc2ff', danger: '#ff5d5d',
+  };
+  V.COLORS = COLORS;
+
+  // Editor-only layer state (not part of the world file). Modules add their own layers with
+  // V.addLayer({id, name, order, draw(ctx), locked: false | null (not lockable)}); lower order
+  // draws first (underneath).
+  V.layers = [];
+  V.addLayer = function (l) {
+    V.layers.push(Object.assign({ visible: true, locked: false }, l));
+    V.layers.sort((a, b) => a.order - b.order);
+  };
+  V.layer = (id) => V.layers.find((l) => l.id === id);
+  V.editable = (id) => {
+    const l = V.layer(id);
+    return l.visible && !l.locked;
+  };
+
+  let canvas, ctx, dpr = 1, dirty = true;
+
+  V.w2s = (x, y) => [V.w / 2 + (x - V.cam.x) * V.cam.zoom, V.h / 2 - (y - V.cam.y) * V.cam.zoom];
+  V.s2w = (sx, sy) => [V.cam.x + (sx - V.w / 2) / V.cam.zoom, V.cam.y - (sy - V.h / 2) / V.cam.zoom];
+  V.bounds = function () {
+    const hw = V.w / 2 / V.cam.zoom, hh = V.h / 2 / V.cam.zoom;
+    return [V.cam.x - hw, V.cam.y - hh, V.cam.x + hw, V.cam.y + hh];
+  };
+  V.request = () => {
+    dirty = true;
+  };
+  // Draw in world meters (Y up) or in CSS pixels.
+  V.worldSpace = function (c) {
+    const z = V.cam.zoom * dpr;
+    c.setTransform(z, 0, 0, -z, (V.w / 2) * dpr - V.cam.x * z, (V.h / 2) * dpr + V.cam.y * z);
+  };
+  V.screenSpace = (c) => c.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  V.zoomAt = function (sx, sy, factor) {
+    const [wx, wy] = V.s2w(sx, sy);
+    V.cam.zoom = U.clamp(V.cam.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    V.cam.x = wx - (sx - V.w / 2) / V.cam.zoom;
+    V.cam.y = wy + (sy - V.h / 2) / V.cam.zoom;
+    viewChanged();
+  };
+
+  V.fit = function () {
+    let box = null;
+    const grow = (x, y) => {
+      if (!box) box = [x, y, x, y];
+      else box = [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)];
+    };
+    for (const n of D.list(R.NODES)) grow(n.x, n.y);
+    for (const c of D.list('referenceCards')) {
+      for (const p of MB.ref.corners(c)) grow(p[0], p[1]);
+    }
+    if (!box) {
+      V.cam = { x: 0, y: 0, zoom: 1 };
+    } else {
+      const w = Math.max(box[2] - box[0], 50), h = Math.max(box[3] - box[1], 50);
+      V.cam.x = (box[0] + box[2]) / 2;
+      V.cam.y = (box[1] + box[3]) / 2;
+      V.cam.zoom = U.clamp(Math.min((V.w - 120) / w, (V.h - 220) / h), MIN_ZOOM, 8);
+    }
+    viewChanged();
+  };
+
+  const persistView = U.debounce(() => {
+    try {
+      localStorage.setItem('mb.view', JSON.stringify(V.cam));
+    } catch (e) {}
+  }, 400);
+  function viewChanged() {
+    dirty = true;
+    persistView();
+    MB.bus.emit('view');
+  }
+
+  // ---- drawing -----------------------------------------------------------------------------
+
+  function drawGrid() {
+    const z = V.cam.zoom;
+    const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+    let step = steps[steps.length - 1];
+    for (const s of steps) {
+      if (s * z >= 14) {
+        step = s;
+        break;
+      }
+    }
+    const major = step * 5;
+    const b = V.bounds();
+    ctx.lineWidth = 1;
+    for (const pass of [0, 1]) {
+      ctx.beginPath();
+      for (let x = Math.floor(b[0] / step) * step; x <= b[2]; x += step) {
+        const isMajor = Math.abs(Math.round(x / major) * major - x) < step / 10;
+        if (isMajor !== !!pass) continue;
+        const sx = Math.round(V.w2s(x, 0)[0]) + 0.5;
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, V.h);
+      }
+      for (let y = Math.floor(b[1] / step) * step; y <= b[3]; y += step) {
+        const isMajor = Math.abs(Math.round(y / major) * major - y) < step / 10;
+        if (isMajor !== !!pass) continue;
+        const sy = Math.round(V.w2s(0, y)[1]) + 0.5;
+        ctx.moveTo(0, sy);
+        ctx.lineTo(V.w, sy);
+      }
+      ctx.strokeStyle = pass ? COLORS.gridMajor : COLORS.gridMinor;
+      ctx.stroke();
+    }
+    const [ox, oy] = V.w2s(0, 0);
+    ctx.beginPath();
+    ctx.moveTo(Math.round(ox) + 0.5, 0);
+    ctx.lineTo(Math.round(ox) + 0.5, V.h);
+    ctx.moveTo(0, Math.round(oy) + 0.5);
+    ctx.lineTo(V.w, Math.round(oy) + 0.5);
+    ctx.strokeStyle = COLORS.axis;
+    ctx.stroke();
+    V.gridStep = step;
+  }
+
+  function tracePoly(c, poly) {
+    c.moveTo(poly[0][0], poly[0][1]);
+    for (let i = 1; i < poly.length; i++) c.lineTo(poly[i][0], poly[i][1]);
+  }
+  V.tracePoly = tracePoly;
+
+  const surfaceColor = (t) => (t.surface === 'dirt' ? COLORS.dirt : t.divided ? COLORS.highway : COLORS.asphalt);
+
+  // Draw a list of road items [{geo, type, dims, trim0, trim1, oneWay}] the way the map shows
+  // them. Used for real roads and for the road tool's ghost preview.
+  V.paintRoads = function (c, items, alpha) {
+    const z = V.cam.zoom;
+    const minW = 1.6 / z;
+    V.worldSpace(c);
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.globalAlpha = alpha == null ? 1 : alpha;
+    const strokeAll = (list, widthOf, color) => {
+      // One path per distinct width keeps thousands of segments cheap.
+      const byW = new Map();
+      for (const it of list) {
+        const w = Math.round(widthOf(it) * 100) / 100;
+        if (!byW.has(w)) byW.set(w, []);
+        byW.get(w).push(it);
+      }
+      c.strokeStyle = color;
+      for (const [w, group] of byW) {
+        c.lineWidth = Math.max(w, minW);
+        c.beginPath();
+        for (const it of group) tracePoly(c, it.geo.poly);
+        c.stroke();
+      }
+    };
+    const detail = z >= 0.35;
+    if (detail) {
+      strokeAll(items.filter((it) => it.type.sidewalk > 0), (it) => it.dims.total + 0.8 / z, COLORS.casing);
+      strokeAll(items.filter((it) => it.type.sidewalk > 0), (it) => it.dims.total, COLORS.sidewalk);
+    }
+    strokeAll(items, (it) => it.dims.roadway + 2.4 / z, COLORS.casing);
+    for (const color of [COLORS.dirt, COLORS.asphalt, COLORS.highway]) {
+      strokeAll(items.filter((it) => surfaceColor(it.type) === color), (it) => it.dims.roadway, color);
+    }
+    if (z >= 1.4) for (const it of items) paintMarkings(c, it);
+    if (z >= 0.7) for (const it of items) if (it.type.oneWay) paintArrows(c, it);
+    c.globalAlpha = 1;
+    c.setLineDash([]);
+  };
+
+  function paintMarkings(c, it) {
+    const t = it.type, d = it.dims, g = it.geo;
+    const base = G.subPoly(g.poly, g.cum, it.trim0 || 0, g.len - (it.trim1 || 0));
+    if (!base) return;
+    const line = (off, color, width, dash) => {
+      c.beginPath();
+      tracePoly(c, off ? G.offsetPoly(base, off) : base);
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.setLineDash(dash || []);
+      c.lineCap = 'butt';
+      c.stroke();
+    };
+    const lw = t.laneWidth, DASH = [3, 6];
+    if (t.median > 0) {
+      line(0, t.divided ? COLORS.barrier : COLORS.median, t.divided ? t.median * 0.35 : t.median, null);
+      line(t.median / 2 + 0.15, COLORS.yellow, 0.15);
+      line(-t.median / 2 - 0.15, COLORS.yellow, 0.15);
+    }
+    if (t.oneWay) {
+      for (let i = 1; i < d.lanes; i++) line((-d.lanes / 2 + i) * lw, COLORS.white, 0.15, DASH);
+    } else {
+      const perSide = Math.max(1, Math.floor(d.lanes / 2));
+      if (!t.median && d.lanes >= 2) {
+        if (t.centerLine === 'double') {
+          line(0.15, COLORS.yellow, 0.12);
+          line(-0.15, COLORS.yellow, 0.12);
+        } else if (t.centerLine === 'solid') line(0, COLORS.yellow, 0.15);
+        else if (t.centerLine === 'dashed') line(0, COLORS.yellow, 0.15, DASH);
+      }
+      for (let i = 1; i < perSide; i++) {
+        line(t.median / 2 + i * lw, COLORS.white, 0.15, DASH);
+        line(-(t.median / 2 + i * lw), COLORS.white, 0.15, DASH);
+      }
+    }
+    if (t.shoulder > 0 || t.parking === 'both') {
+      line(d.travel / 2, COLORS.white, 0.12);
+      line(-d.travel / 2, COLORS.white, 0.12);
+    }
+    c.lineCap = 'round';
+  }
+
+  function paintArrows(c, it) {
+    const g = it.geo;
+    const usable = g.len - (it.trim0 || 0) - (it.trim1 || 0);
+    if (usable < 8) return;
+    const z = V.cam.zoom;
+    const size = Math.max(1.6, 7 / z); // meters; stays readable when zoomed out
+    const gap = Math.max(28, 90 / z);
+    const n = Math.max(1, Math.floor(usable / gap));
+    c.fillStyle = COLORS.white;
+    c.setLineDash([]);
+    c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const p = G.polyAt(g.poly, g.cum, (it.trim0 || 0) + (usable * (i + 0.5)) / n);
+      const nx = -p.ty, ny = p.tx;
+      const tipX = p.x + p.tx * size * 0.6, tipY = p.y + p.ty * size * 0.6;
+      const bx = p.x - p.tx * size * 0.5, by = p.y - p.ty * size * 0.5;
+      c.moveTo(tipX, tipY);
+      c.lineTo(bx + nx * size * 0.42, by + ny * size * 0.42);
+      c.lineTo(p.x - p.tx * size * 0.15, p.y - p.ty * size * 0.15);
+      c.lineTo(bx - nx * size * 0.42, by - ny * size * 0.42);
+      c.closePath();
+    }
+    c.fill();
+  }
+
+  // How far lane markings stop short of each end, so they don't run through intersections.
+  function trimAt(seg, nodeId, own) {
+    const at = R.segsAt(nodeId);
+    if (at.length < 3) return 0;
+    let w = 0;
+    for (const s of at) if (s !== seg) w = Math.max(w, R.dims(s).roadway / 2);
+    return Math.min(w + 1, own / 2.2);
+  }
+
+  function drawRoads() {
+    const b = V.bounds();
+    const items = [];
+    for (const s of D.list(R.SEGS)) {
+      const g = R.geo(s);
+      const type = R.type(s), dims = R.dims(s, type);
+      const pad = dims.total / 2;
+      if (g.bbox[2] + pad < b[0] || g.bbox[0] - pad > b[2] || g.bbox[3] + pad < b[1] || g.bbox[1] - pad > b[3]) continue;
+      const it = { seg: s, geo: g, type, dims };
+      if (V.cam.zoom >= 0.7) {
+        it.trim0 = trimAt(s, s.from, g.len);
+        it.trim1 = trimAt(s, s.to, g.len);
+      }
+      items.push(it);
+    }
+    V.paintRoads(ctx, items);
+    V.screenSpace(ctx);
+  }
+
+  function drawScaleBar() {
+    const z = V.cam.zoom;
+    const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+    let m = nice[0];
+    for (const n of nice) if (n * z <= 150) m = n;
+    const px = m * z, x = V.w - 30 - px, y = V.h - 22;
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + px, y);
+    ctx.lineTo(x + px, y - 5);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', x + px / 2, y - 7);
+  }
+
+  // Text with a dark backing plate, in screen pixels.
+  V.label = function (c, text, sx, sy, color) {
+    c.font = '12px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const w = c.measureText(text).width + 10;
+    c.fillStyle = 'rgba(16,18,20,0.85)';
+    c.beginPath();
+    c.roundRect(sx - w / 2, sy - 10, w, 20, 5);
+    c.fill();
+    c.fillStyle = color || '#fff';
+    c.fillText(text, sx, sy + 0.5);
+    c.textBaseline = 'alphabetic';
+  };
+
+  function render() {
+    dirty = false;
+    if (!D.world) return;
+    // Map view replaces the editing layers with a street-map picture (see mapview.js).
+    if (MB.mapview && MB.mapview.on) {
+      MB.mapview.draw(ctx, dpr);
+      V.screenSpace(ctx);
+      return;
+    }
+    V.screenSpace(ctx);
+    ctx.fillStyle = COLORS.land;
+    ctx.fillRect(0, 0, V.w, V.h);
+    for (const l of V.layers) {
+      if (!l.visible || !l.draw) continue;
+      V.screenSpace(ctx);
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
+      l.draw(ctx);
+    }
+    V.screenSpace(ctx);
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+    const tool = MB.tools.current;
+    if (tool && tool.draw) tool.draw(ctx);
+    V.screenSpace(ctx);
+    drawScaleBar();
+  }
+
+  // Draw the map into another canvas with its own camera (snapshots). w and h are CSS pixels,
+  // ratio is device pixels per CSS pixel, show(layer) picks the layers. Nothing on screen changes.
+  V.renderTo = function (target, cam, w, h, ratio, show) {
+    const save = { cam: V.cam, w: V.w, h: V.h, dpr, ctx };
+    target.width = Math.round(w * ratio);
+    target.height = Math.round(h * ratio);
+    V.cam = cam;
+    V.w = w;
+    V.h = h;
+    dpr = ratio;
+    ctx = target.getContext('2d');
+    try {
+      V.screenSpace(ctx);
+      ctx.fillStyle = COLORS.land;
+      ctx.fillRect(0, 0, w, h);
+      for (const l of V.layers) {
+        if (!l.draw || !show(l)) continue;
+        V.screenSpace(ctx);
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([]);
+        l.draw(ctx);
+      }
+      V.screenSpace(ctx);
+      ctx.globalAlpha = 1;
+    } finally {
+      V.cam = save.cam;
+      V.w = save.w;
+      V.h = save.h;
+      dpr = save.dpr;
+      ctx = save.ctx;
+    }
+    return ctx;
+  };
+
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    V.w = Math.max(1, Math.round(r.width));
+    V.h = Math.max(1, Math.round(r.height));
+    canvas.width = Math.round(V.w * dpr);
+    canvas.height = Math.round(V.h * dpr);
+    canvas.style.width = V.w + 'px';
+    canvas.style.height = V.h + 'px';
+    dirty = true;
+  }
+
+  // ---- input -------------------------------------------------------------------------------
+
+  let pan = null; // {sx, sy, moved, button}
+  let spaceDown = false;
+  V.isSpaceDown = () => spaceDown;
+
+  function evt(e) {
+    const r = canvas.getBoundingClientRect();
+    const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    const [x, y] = V.s2w(sx, sy);
+    return { x, y, sx, sy, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey, button: e.button };
+  }
+
+  function bind() {
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      const ev = evt(e);
+      if (e.button === 1 || e.button === 2 || (e.button === 0 && spaceDown)) {
+        pan = { sx: ev.sx, sy: ev.sy, moved: false, button: e.button };
+        e.preventDefault();
+        return;
+      }
+      if (e.button === 0) {
+        const t = MB.tools.current;
+        if (t && t.onDown) t.onDown(ev);
+        dirty = true;
+      }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const ev = evt(e);
+      Object.assign(V.mouse, { x: ev.x, y: ev.y, sx: ev.sx, sy: ev.sy, inside: true });
+      if (pan) {
+        const dx = ev.sx - pan.sx, dy = ev.sy - pan.sy;
+        if (!pan.moved && Math.hypot(dx, dy) < 4) return;
+        pan.moved = true;
+        V.cam.x -= dx / V.cam.zoom;
+        V.cam.y += dy / V.cam.zoom;
+        pan.sx = ev.sx;
+        pan.sy = ev.sy;
+        viewChanged();
+        return;
+      }
+      const t = MB.tools.current;
+      if (t && t.onMove) t.onMove(ev);
+      MB.bus.emit('mouse');
+      dirty = true;
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      const ev = evt(e);
+      if (pan) {
+        const p = pan;
+        pan = null;
+        // A right-click that didn't drag cancels the current action, city-builder style.
+        if (p.button === 2 && !p.moved) {
+          const t = MB.tools.current;
+          if (t && t.onCancel) t.onCancel(ev);
+        }
+        dirty = true;
+        return;
+      }
+      if (e.button === 0) {
+        const t = MB.tools.current;
+        if (t && t.onUp) t.onUp(ev);
+        dirty = true;
+      }
+    });
+    canvas.addEventListener('dblclick', (e) => {
+      const t = MB.tools.current;
+      if (t && t.onDbl) t.onDbl(evt(e));
+      dirty = true;
+    });
+    canvas.addEventListener('pointerleave', () => {
+      V.mouse.inside = false;
+      MB.bus.emit('mouse');
+      dirty = true;
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const ev = evt(e);
+        const delta = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+        V.zoomAt(ev.sx, ev.sy, Math.exp(-delta * 0.0016));
+      },
+      { passive: false }
+    );
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !isTyping(e)) {
+        spaceDown = true;
+        canvas.classList.add('panning');
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') {
+        spaceDown = false;
+        canvas.classList.remove('panning');
+      }
+    });
+    window.addEventListener('resize', resize);
+    new ResizeObserver(resize).observe(canvas.parentElement);
+  }
+  function isTyping(e) {
+    const t = e.target;
+    return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  }
+  V.isTyping = isTyping;
+
+  V.panBy = function (dxPx, dyPx) {
+    V.cam.x += dxPx / V.cam.zoom;
+    V.cam.y -= dyPx / V.cam.zoom;
+    viewChanged();
+  };
+
+  V.addLayer({ id: 'reference', name: 'Reference cards', order: 10, draw: (c) => MB.ref.draw(c) });
+  V.addLayer({ id: 'grid', name: 'Grid', order: 30, locked: null, draw: drawGrid });
+  V.addLayer({ id: 'roads', name: 'Roads', order: 60, draw: drawRoads });
+  V.roadTrim = trimAt;
+
+  V.init = function () {
+    canvas = document.getElementById('map');
+    ctx = canvas.getContext('2d');
+    V.canvas = canvas;
+    resize();
+    bind();
+    try {
+      const saved = JSON.parse(localStorage.getItem('mb.view') || 'null');
+      if (saved && isFinite(saved.x) && isFinite(saved.zoom)) V.cam = { x: saved.x, y: saved.y, zoom: U.clamp(saved.zoom, MIN_ZOOM, MAX_ZOOM) };
+    } catch (e) {}
+    D.on('change', V.request);
+    MB.bus.on('sel', V.request);
+    MB.bus.on('tool', V.request);
+    MB.bus.on('layers', V.request);
+    const loop = () => {
+      if (dirty) render();
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  };
+})();

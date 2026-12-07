@@ -1,0 +1,1128 @@
+// Buildings. Each one is a building type + a biome + a seed; the generator turns those into a
+// footprint fitted to the lot's shape and a resolved look (floors, roof, materials, colours).
+// The result is stored in building.resolved so an engine never has to re-run this logic.
+//
+// Look resolution, first match wins per property:
+//   1. a locked / manually set value on the building (building.overrides)
+//   2. the building type's rules      3. the biome's style kit      4. global defaults
+(function () {
+  const MB = window.MB;
+  const U = MB.util, G = MB.geom, D = MB.doc, R = MB.roads, V = MB.view, P = MB.poly, T = MB.tools, Z = MB.zones;
+  const h = U.h;
+  const BUILD = 'buildings', LOTS = 'lots', DESIGNS = 'designs', TYPES = 'styleLibrary.buildingTypes', BIOMES = 'styleLibrary.biomes';
+  const B = (MB.buildings = { BUILD, TYPES, BIOMES, DESIGNS });
+
+  const GLOBAL = { floors: 2, roof: 'gable', roofColor: '#4a4d52', roofMaterial: 'asphalt-shingle', wallMaterial: 'clapboard', wallColor: '#c9c2b0', windowStyle: 'double-hung-1over1', trimColor: '#ffffff' };
+  B.PROPS = [
+    { id: 'floors', name: 'Floors', kind: 'int' },
+    { id: 'roof', name: 'Roof', kind: 'vocab', vocab: 'roofTypes' },
+    { id: 'roofMaterial', name: 'Roof material', kind: 'vocab', vocab: 'roofMaterials' },
+    { id: 'wallMaterial', name: 'Wall material', kind: 'vocab', vocab: 'wallMaterials' },
+    { id: 'wallColor', name: 'Wall colour', kind: 'color' },
+    { id: 'roofColor', name: 'Roof colour', kind: 'color' },
+    { id: 'windowStyle', name: 'Windows', kind: 'vocab', vocab: 'windowStyles' },
+    { id: 'trimColor', name: 'Trim colour', kind: 'color' },
+    { id: 'setback', name: 'Extra setback (m)', kind: 'num' },
+  ];
+
+  // ---- seeded randomness -------------------------------------------------------------------
+
+  B.hash = function (str) {
+    let hsh = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      hsh ^= str.charCodeAt(i);
+      hsh = Math.imul(hsh, 16777619);
+    }
+    return hsh >>> 0;
+  };
+  // An independent stream per property, so locking one property never changes another's roll.
+  B.rng = (seed, salt) => U.mulberry32(B.hash(seed + '|' + salt));
+  B.pick = function (rng, list) {
+    let total = 0;
+    for (const o of list) total += o.w || 1;
+    let r = rng() * total;
+    for (const o of list) {
+      r -= o.w || 1;
+      if (r <= 0) return o.v;
+    }
+    return list[list.length - 1].v;
+  };
+
+  // ---- lookups -----------------------------------------------------------------------------
+
+  B.type = (id) => D.get(TYPES, id) || D.list(TYPES)[0];
+  B.design = (id) => (id ? D.get(DESIGNS, id) : null);
+  B.biome = (id) => D.get(BIOMES, id) || D.get(BIOMES, D.world.meta.baseBiome) || D.list(BIOMES)[0];
+  B.biomeAt = function (x, y) {
+    const r = MB.areas.hit('biomeRegions', x, y);
+    return r ? r.biome : D.world.meta.baseBiome;
+  };
+  B.biomeIdOf = function (b, lot) {
+    if (b && b.overrides && b.overrides.biome) return b.overrides.biome;
+    const zone = lot.zone && D.get(Z.ZONES, lot.zone);
+    if (zone && zone.biome) return zone.biome;
+    const c = P.centroid(lot.polygon);
+    return B.biomeAt(c[0], c[1]);
+  };
+
+  let byLot = null;
+  D.on('load', () => (byLot = null));
+  D.on('op', (op) => {
+    if (op.path === BUILD) byLot = null;
+  });
+  B.onLot = function (lotId) {
+    if (!byLot) {
+      byLot = new Map();
+      for (const b of D.list(BUILD)) byLot.set(b.lot, b);
+    }
+    return byLot.get(lotId) || null;
+  };
+
+  // The building type a zoned lot fills with, picked by the zone's use and density.
+  B.typeFor = function (lot, seed) {
+    const zone = lot.zone && D.get(Z.ZONES, lot.zone);
+    const types = D.list(TYPES);
+    if (!zone) return types[0].id;
+    // A fill may name a biome ("colonial houses, but only in Old Town"). Where the lot's biome has
+    // fills of its own for this use and density they are the whole choice; otherwise the general ones.
+    const biome = B.biomeIdOf(null, lot);
+    let cands = [];
+    const own = [];
+    for (const t of types) for (const f of t.fills || []) {
+      if (f.use !== zone.use || f.density !== zone.density) continue;
+      if (f.biome) {
+        if (f.biome === biome) own.push({ v: t.id, w: f.w });
+      } else cands.push({ v: t.id, w: f.w });
+    }
+    if (own.length) cands = own;
+    if (!cands.length) for (const t of types) for (const f of t.fills || []) if (f.use === zone.use && !f.biome) cands.push({ v: t.id, w: f.w });
+    return cands.length ? B.pick(B.rng(seed, 'type'), cands) : types[0].id;
+  };
+
+  // ---- footprint: the lot's shape drives the building --------------------------------------
+
+  function lotFrame(lot) {
+    let a, b;
+    if (lot.front && lot.front.length === 2) [a, b] = lot.front;
+    else {
+      // no known street side: treat the longest edge as the front
+      let best = -1;
+      for (let i = 0; i < lot.polygon.length; i++) {
+        const p = lot.polygon[i], q = lot.polygon[(i + 1) % lot.polygon.length];
+        const l = G.dist(p[0], p[1], q[0], q[1]);
+        if (l > best) {
+          best = l;
+          a = p;
+          b = q;
+        }
+      }
+    }
+    const l = G.dist(a[0], a[1], b[0], b[1]) || 1;
+    const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    let v = [-u[1], u[0]];
+    const c = P.centroid(lot.polygon);
+    if ((c[0] - a[0]) * v[0] + (c[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
+    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
+    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
+    return { a, u, v, local, world };
+  }
+  function extent(ring, f) {
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const p of ring) {
+      const [pu, pv] = f.local(p);
+      u0 = Math.min(u0, pu);
+      u1 = Math.max(u1, pu);
+      v0 = Math.min(v0, pv);
+      v1 = Math.max(v1, pv);
+    }
+    return { u0, u1, v0, v1 };
+  }
+
+  // 1. lot minus setbacks  2. clipped to the type's maximum size  3. optional notch for an L shape.
+  B.computeFootprint = function (lot, type, seed, extraSetback) {
+    const f = lotFrame(lot);
+    const sb = type.setbacks || { front: 0, side: 0, rear: 0 };
+    const lotExt = extent(lot.polygon, f);
+    const lotDepth = lotExt.v1 - lotExt.v0;
+    let front = sb.front + (extraSetback || 0), rear = sb.rear;
+    // On a shallow lot, give up yard before giving up the building.
+    const minDepth = Math.min(8, lotDepth * 0.6);
+    if (lotDepth - front - rear < minDepth) {
+      const k = Math.max(0, (lotDepth - minDepth) / (front + rear || 1));
+      front *= k;
+      rear *= k;
+    }
+    let side = sb.side;
+    if (lotExt.u1 - lotExt.u0 - 2 * side < 5) side = Math.max(0, (lotExt.u1 - lotExt.u0 - 5) / 2);
+    const buildable = side > 0.05 ? P.offset([{ polygon: lot.polygon }], -side) : [{ polygon: lot.polygon, holes: [] }];
+    if (!buildable.length) return null;
+    const v0 = lotExt.v0 + front, v1 = Math.min(lotExt.v1 - rear, v0 + type.maxDepth);
+    // A driveway strip is kept clear down one side of the house when the lot is wide enough.
+    let drive = type.driveway || 0;
+    const fullW = lotExt.u1 - lotExt.u0 - 2 * side;
+    if (drive && fullW - drive < 7) drive = fullW - 7 >= 2.5 ? fullW - 7 : 0;
+    const driveLeft = drive > 0 && B.rng(seed, 'drive')() < 0.5;
+    const availW = fullW - drive;
+    const bw = Math.min(availW, type.maxWidth);
+    const slack = availW - bw;
+    const u0 = lotExt.u0 + side + (driveLeft ? drive : 0) + slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5;
+    const rect = (ua, ub, va, vb) => ({ polygon: [f.world(ua, va), f.world(ub, va), f.world(ub, vb), f.world(ua, vb)], holes: [] });
+    if (v1 - v0 < 3 || bw < 3) return null;
+    let shapes = P.intersect(buildable, [rect(u0, u0 + bw, v0, v1)], 8);
+    if (!shapes.length) return null;
+    const mr = B.rng(seed, 'massing');
+    if (type.notch && mr() < type.notch && bw > 9 && v1 - v0 > 8) {
+      const nw = bw * (0.3 + mr() * 0.2), nd = (v1 - v0) * (0.3 + mr() * 0.2);
+      const left = mr() < 0.5;
+      const cut = rect(left ? u0 - 1 : u0 + bw - nw, left ? u0 + nw : u0 + bw + 1, v1 - nd, v1 + 1);
+      const cutShapes = P.diff(shapes, [cut], 8);
+      if (cutShapes.length) shapes = cutShapes;
+    }
+    shapes.sort((p, q) => P.shapeArea(q) - P.shapeArea(p));
+    const polygon = P.round(shapes[0].polygon);
+    const area = Math.abs(P.area(polygon));
+    if (area < 16) return null;
+    const e = extent(polygon, f);
+    const w = e.u1 - e.u0, d = e.v1 - e.v0;
+    return { polygon, area, w, d, ext: e, frame: f, irregular: area / (w * d) < 0.84 || polygon.length > 8 };
+  };
+
+  // A design's footprint, turned so its front side faces the lot's street side and centred on
+  // the lot (or pushed to a set distance from the front). Only ever rotated, never mirrored.
+  B.placeDesign = function (design, lot, ov) {
+    const pts = design.footprint || [];
+    const n = pts.length;
+    if (n < 3) return null;
+    const f = lotFrame(lot);
+    const fs = U.clamp(design.frontSide | 0, 0, n - 1);
+    const a = pts[fs], b = pts[(fs + 1) % n];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nd = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; // outward normal of the front side (outline runs anticlockwise)
+    const ang = Math.atan2(-f.v[1], -f.v[0]) - Math.atan2(nd[1], nd[0]) + (((ov && ov.rotation) || 0) * Math.PI) / 180;
+    const cs = Math.cos(ang), sn = Math.sin(ang);
+    const rot = pts.map((p) => [p[0] * cs - p[1] * sn, p[0] * sn + p[1] * cs]);
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const p of rot) {
+      const pu = p[0] * f.u[0] + p[1] * f.u[1], pv = p[0] * f.v[0] + p[1] * f.v[1];
+      u0 = Math.min(u0, pu);
+      u1 = Math.max(u1, pu);
+      v0 = Math.min(v0, pv);
+      v1 = Math.max(v1, pv);
+    }
+    const le = extent(lot.polygon, f);
+    const du = (le.u0 + le.u1) / 2 - (u0 + u1) / 2;
+    const dv = ov && ov.setback != null ? le.v0 + ov.setback - v0 : (le.v0 + le.v1) / 2 - (v0 + v1) / 2;
+    const tx = f.a[0] + f.u[0] * du + f.v[0] * dv, ty = f.a[1] + f.u[1] * du + f.v[1] * dv;
+    const polygon = P.round(rot.map((p) => [p[0] + tx, p[1] + ty]));
+    // A frame along the design's own front side, so the ridge follows the building, not the lot.
+    const fa = polygon[fs], fb = polygon[(fs + 1) % n];
+    const fl = Math.hypot(fb[0] - fa[0], fb[1] - fa[1]) || 1;
+    const u = [(fb[0] - fa[0]) / fl, (fb[1] - fa[1]) / fl], v = [-u[1], u[0]];
+    const frame = {
+      a: fa, u, v,
+      local: (p) => [(p[0] - fa[0]) * u[0] + (p[1] - fa[1]) * u[1], (p[0] - fa[0]) * v[0] + (p[1] - fa[1]) * v[1]],
+      world: (pu, pv) => [fa[0] + u[0] * pu + v[0] * pv, fa[1] + u[1] * pu + v[1] * pv],
+    };
+    const e = extent(polygon, frame);
+    const area = Math.abs(P.area(polygon)), w = e.u1 - e.u0, d = e.v1 - e.v0;
+    return { polygon, area, w, d, ext: e, frame, irregular: n !== 4, front: [-v[0], -v[1]] };
+  };
+  // An outline drawn by hand or traced from a real building: used exactly as drawn. Its frame
+  // runs along its own longest wall (so roofs follow the building, not the lot), turned so the
+  // front is the side nearest the lot's street side.
+  B.customFootprint = function (ring, lot) {
+    const polygon = P.round(ring), n = polygon.length;
+    if (n < 3) return null;
+    let a = polygon[0], b = polygon[1], best = -1;
+    for (let i = 0; i < n; i++) {
+      const p = polygon[i], q = polygon[(i + 1) % n], l = G.dist(p[0], p[1], q[0], q[1]);
+      if (l > best) {
+        best = l;
+        a = p;
+        b = q;
+      }
+    }
+    const l = best || 1, e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    const c = P.centroid(polygon);
+    let want = null;
+    if (lot && lot.front && lot.front.length === 2) want = [(lot.front[0][0] + lot.front[1][0]) / 2 - c[0], (lot.front[0][1] + lot.front[1][1]) / 2 - c[1]];
+    let front = [-e[1], e[0]];
+    if (want) {
+      let bd = -Infinity;
+      for (const d of [[e[0], e[1]], [-e[0], -e[1]], [-e[1], e[0]], [e[1], -e[0]]]) {
+        const dot = d[0] * want[0] + d[1] * want[1];
+        if (dot > bd) {
+          bd = dot;
+          front = d;
+        }
+      }
+    }
+    const v = [-front[0], -front[1]], u = [v[1], -v[0]], o = polygon[0];
+    const frame = {
+      a: o, u, v,
+      local: (p) => [(p[0] - o[0]) * u[0] + (p[1] - o[1]) * u[1], (p[0] - o[0]) * v[0] + (p[1] - o[1]) * v[1]],
+      world: (pu, pv) => [o[0] + u[0] * pu + v[0] * pv, o[1] + u[1] * pu + v[1] * pv],
+    };
+    const ex = extent(polygon, frame);
+    return { polygon, area: Math.abs(P.area(polygon)), w: ex.u1 - ex.u0, d: ex.v1 - ex.v0, ext: ex, frame, irregular: n !== 4, custom: true };
+  };
+  // One facade rule per side of a design, defaults filled in.
+  B.sideRule = function (design, side) {
+    const r = (design.facadeRules || []).find((x) => x.side === side) || {};
+    return { windows: r.windows !== false, windowStyle: r.windowStyle || null, spacing: r.spacing || null, door: r.door == null ? null : r.door };
+  };
+
+  // ---- resolving a building's look ---------------------------------------------------------
+
+  // Options a property can take: the biome's weighted list narrowed to what the type allows.
+  function options(biomeList, typeAllowed, fallback) {
+    let list = biomeList || [];
+    if (typeAllowed && typeAllowed.length) {
+      const overlap = list.filter((o) => typeAllowed.includes(o.v));
+      list = overlap.length ? overlap : typeAllowed.map((v) => ({ v, w: 1 }));
+    }
+    return list.length ? list : [{ v: fallback, w: 1 }];
+  }
+
+  // ---- roofs on any outline ------------------------------------------------------------------
+
+  B.flatRoof = (roof) => roof === 'flat' || roof === 'parapet';
+  const shortSide = (q) => Math.min(G.dist(q[0][0], q[0][1], q[1][0], q[1][1]), G.dist(q[1][0], q[1][1], q[2][0], q[2][1]));
+  // The ridge of a four-cornered section: along its long axis, pulled in from the ends for hipped roofs.
+  function ridgeOf(q, roof) {
+    const e0 = G.dist(q[0][0], q[0][1], q[1][0], q[1][1]), e1 = G.dist(q[1][0], q[1][1], q[2][0], q[2][1]);
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    // the ridge joins the midpoints of the two short sides
+    const [a, b] = e0 >= e1 ? [mid(q[1], q[2]), mid(q[3], q[0])] : [mid(q[0], q[1]), mid(q[2], q[3])];
+    const len = G.dist(a[0], a[1], b[0], b[1]) || 1, span = Math.min(e0, e1);
+    const inset = roof === 'pyramid' ? len / 2 : roof === 'hip' || roof === 'mansard' ? Math.min(span / 2, len / 2) : 0;
+    const t = inset / len;
+    return P.round([[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t]]);
+  }
+  // How a pitched roof can sit on a footprint: {kind:'quad'} for four corners, {kind:'wings',
+  // parts} for L, T, U and other right-angled outlines (one rectangle per wing, largest first),
+  // {kind:'tent'} for any other outline without dents, or null when only a flat roof will do.
+  B.roofPlan = function (fp) {
+    const poly = fp.polygon, n = poly.length, f = fp.frame;
+    if (n < 3) return null;
+    if (n === 4) {
+      // a four-cornered outline with a dent (an arrowhead) cannot carry a ridge
+      let sign = 0, convex = true;
+      for (let i = 0; i < 4 && convex; i++) {
+        const a = poly[i], c = poly[(i + 1) % 4], e = poly[(i + 2) % 4];
+        const cr = (c[0] - a[0]) * (e[1] - c[1]) - (c[1] - a[1]) * (e[0] - c[0]);
+        if (Math.abs(cr) < 1e-6) continue;
+        if (sign && Math.sign(cr) !== sign) convex = false;
+        sign = Math.sign(cr);
+      }
+      return convex ? { kind: 'quad' } : null;
+    }
+    const loc = poly.map((p) => [(p[0] - f.a[0]) * f.u[0] + (p[1] - f.a[1]) * f.u[1], (p[0] - f.a[0]) * f.v[0] + (p[1] - f.a[1]) * f.v[1]]);
+    let square = true;
+    for (let i = 0; i < n && square; i++) {
+      const a = loc[i], b = loc[(i + 1) % n];
+      if (Math.abs(a[0] - b[0]) > 0.15 && Math.abs(a[1] - b[1]) > 0.15) square = false;
+    }
+    if (square) {
+      const axis = (k) => {
+        const out = [];
+        for (const v of loc.map((p) => p[k]).sort((x, y) => x - y)) if (!out.length || v - out[out.length - 1] > 0.2) out.push(v);
+        return out;
+      };
+      const xs = axis(0), ys = axis(1), nx = xs.length - 1, ny = ys.length - 1;
+      if (nx >= 1 && ny >= 1 && nx <= 9 && ny <= 9) {
+        const inside = [];
+        for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) inside[i * ny + j] = G.pointInPoly(loc, (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2);
+        const full = (i0, i1, j0, j1) => {
+          if (i0 < 0 || j0 < 0 || i1 > nx || j1 > ny) return false;
+          for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) if (!inside[i * ny + j]) return false;
+          return true;
+        };
+        // every rectangle that cannot grow any further
+        const rects = [];
+        for (let i0 = 0; i0 < nx; i0++) for (let i1 = i0 + 1; i1 <= nx; i1++) for (let j0 = 0; j0 < ny; j0++) for (let j1 = j0 + 1; j1 <= ny; j1++) {
+          if (!full(i0, i1, j0, j1)) continue;
+          if (full(i0 - 1, i1, j0, j1) || full(i0, i1 + 1, j0, j1) || full(i0, i1, j0 - 1, j1) || full(i0, i1, j0, j1 + 1)) continue;
+          rects.push({ i0, i1, j0, j1, area: (xs[i1] - xs[i0]) * (ys[j1] - ys[j0]) });
+        }
+        rects.sort((a, b) => b.area - a.area);
+        const covered = [], parts = [];
+        for (const rc of rects) {
+          let fresh = false;
+          for (let i = rc.i0; i < rc.i1; i++) for (let j = rc.j0; j < rc.j1; j++) if (!covered[i * ny + j]) fresh = true;
+          if (!fresh) continue;
+          for (let i = rc.i0; i < rc.i1; i++) for (let j = rc.j0; j < rc.j1; j++) covered[i * ny + j] = true;
+          const w = (u, v) => [f.a[0] + f.u[0] * u + f.v[0] * v, f.a[1] + f.u[1] * u + f.v[1] * v];
+          parts.push([w(xs[rc.i0], ys[rc.j0]), w(xs[rc.i1], ys[rc.j0]), w(xs[rc.i1], ys[rc.j1]), w(xs[rc.i0], ys[rc.j1])]);
+        }
+        if (parts.length === 1) return { kind: 'quad' };
+        if (parts.length > 1 && parts.length <= 6) return { kind: 'wings', parts };
+      }
+    }
+    // no dents: every turn goes the same way
+    let sign = 0;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n], c = poly[(i + 2) % n];
+      const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (Math.abs(cr) < 0.05) continue;
+      if (sign && Math.sign(cr) !== sign) return null;
+      sign = Math.sign(cr);
+    }
+    return { kind: 'tent' };
+  };
+
+  B.resolve = function (b) {
+    const lot = D.get(LOTS, b.lot);
+    if (!lot) return null;
+    return B.resolveWith(b, lot, B.design(b.designId));
+  };
+  // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
+  B.resolveWith = function (b, lot, design) {
+    const type = B.type(b.buildingType);
+    const biomeId = B.biomeIdOf(b, lot);
+    const biome = B.biome(biomeId);
+    // a value set on the building wins, then one fixed by the design, then the type and biome
+    let ov = b.overrides || {};
+    const hasOwn = (k) => ov[k] !== undefined && ov[k] !== null && !!b.overrides && k in b.overrides;
+    if (design) ov = Object.assign({ floors: design.floors, roof: design.roof, roofMaterial: design.roofMaterial, wallMaterial: design.wallMaterial, wallColor: design.wallColor, roofColor: design.roofColor, trimColor: design.trimColor, windowStyle: design.windowStyle }, ov);
+    const has = (k) => ov[k] !== undefined && ov[k] !== null;
+    const seed = b.seed;
+    const r = {};
+    r.biome = biome.id;
+    r.setback = has('setback') ? ov.setback : design ? 0 : Math.round(B.rng(seed, 'setback')() * 2 * 10) / 10;
+    const custom = Array.isArray(b.footprint) && b.footprint.length >= 3;
+    const fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(design, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null }) : B.computeFootprint(lot, type, seed, r.setback);
+    if (custom) {
+      r.setback = 0;
+      r.custom = true;
+    }
+    r.footprint = fp ? fp.polygon : [];
+    const [f0, f1] = type.floors || [1, 2];
+    r.floors = has('floors') ? ov.floors : f0 + Math.floor(B.rng(seed, 'floors')() * (f1 - f0 + 1));
+    if (design) r.floorHeight = design.floorHeight || 3.5;
+    r.height = Math.round(r.floors * (r.floorHeight || type.floorHeight || 3.2) * 10) / 10;
+    r.wallMaterial = has('wallMaterial') ? ov.wallMaterial : B.pick(B.rng(seed, 'wallMaterial'), options(biome.wallMaterials, design ? null : type.wallMaterials, GLOBAL.wallMaterial));
+    // Brick, stone and log walls come in their own colours; everything else is painted from the biome's palette.
+    const MC = MB.defaults.vocab.materialColors;
+    const ownColors = MB.defaults.vocab.brickLike.includes(r.wallMaterial) ? (biome.brickColors && biome.brickColors.length ? biome.brickColors : MC.brick) : MC[r.wallMaterial];
+    r.wallColor = has('wallColor') ? ov.wallColor : B.pick(B.rng(seed, 'wallColor'), ownColors || options(biome.wallColors, null, GLOBAL.wallColor));
+    r.windowStyle = has('windowStyle') ? ov.windowStyle : B.pick(B.rng(seed, 'windowStyle'), options(biome.windowStyles, design ? null : type.windowStyles, GLOBAL.windowStyle));
+    r.trimColor = has('trimColor') ? ov.trimColor : B.pick(B.rng(seed, 'trimColor'), options(biome.trimColors, null, GLOBAL.trimColor));
+    // Roof: pick from the overlap, then fit it to the footprint.
+    const roofOpts = options(biome.roofTypes, type.roofTypes, GLOBAL.roof);
+    let roof = has('roof') ? ov.roof : B.pick(B.rng(seed, 'roof'), roofOpts);
+    const plan = fp ? B.roofPlan(fp) : null;
+    if (!has('roof') && fp) {
+      const allowed = (t) => roofOpts.some((o) => o.v === t);
+      const ratio = Math.max(fp.w, fp.d) / Math.max(1, Math.min(fp.w, fp.d));
+      if (fp.area > 700 && !B.flatRoof(roof) && (allowed('flat') || allowed('parapet'))) roof = allowed('flat') ? 'flat' : 'parapet'; // very large
+      else if (roof === 'gable' && ratio < 1.15 && allowed('hip')) roof = 'hip'; // near-square
+    }
+    if (fp && !B.flatRoof(roof)) {
+      if (!plan) roof = 'flat'; // an outline no pitched roof can sit on
+      else if (plan.kind === 'tent') roof = 'hip'; // odd angles: every wall gets a slope up to one point
+    }
+    r.roof = roof;
+    r.ridge = null;
+    r.roofSpan = 0;
+    if (fp && !B.flatRoof(roof)) {
+      if (plan.kind === 'wings') {
+        // one roof section per wing, written out so the 3D view and an engine build the same roof
+        r.roofParts = plan.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, roof) }));
+        r.ridge = r.roofParts[0].ridge;
+        r.roofSpan = Math.round(shortSide(plan.parts[0]) * 10) / 10;
+      } else if (plan.kind === 'quad') {
+        r.ridge = ridgeOf(fp.polygon, roof);
+        r.roofSpan = Math.round(shortSide(fp.polygon) * 10) / 10;
+      } else r.roofSpan = Math.round(Math.min(fp.w, fp.d) * 10) / 10;
+    }
+    const flatRoof = B.flatRoof(roof);
+    r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), null, GLOBAL.roofMaterial));
+    r.roofColor = has('roofColor') ? ov.roofColor : B.pick(B.rng(seed, 'roofColor'), (!flatRoof && MC[r.roofMaterial]) || options(biome.roofColors, null, GLOBAL.roofColor));
+    // Small seeded variations.
+    const fr = B.rng(seed, 'features');
+    const feats = [];
+    const residential = (type.fills || []).some((f) => f.use === 'residential');
+    if (residential && r.floors <= 3 && fr() < 0.45) feats.push('porch');
+    if (residential && r.floors <= 3 && roof !== 'flat' && fr() < 0.5) feats.push('chimney');
+    if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < 0.3) feats.push('dormers');
+    if (B.flatRoof(roof) && fr() < 0.6) feats.push('ac-units');
+    r.features = design ? (design.features || []).filter((x) => !(x === 'chimney' && B.flatRoof(roof))) : feats;
+    r.frontDir = fp ? [Math.round(-fp.frame.v[0] * 1000) / 1000, Math.round(-fp.frame.v[1] * 1000) / 1000] : null; // the way the front door faces
+    if (design && fp && !custom) {
+      // facade rules, one per side of the footprint, written out so an engine needs nothing else
+      r.design = design.id;
+      r.facades = fp.polygon.map((p, i) => {
+        const s = B.sideRule(design, i);
+        return { windows: s.windows, windowStyle: s.windowStyle || r.windowStyle, spacing: s.spacing, door: s.door };
+      });
+    }
+    return r;
+  };
+
+  // Why a building needs attention, or null.
+  function flagFor(b, lot, resolved) {
+    if (!resolved.footprint.length) return 'no-room';
+    if (b.footprint && b.footprint.length >= 3) {
+      if (P.diff([{ polygon: resolved.footprint }], [{ polygon: lot.polygon }], 2).length) return 'outline-outside-lot';
+    } else if (b.designId && P.diff([{ polygon: resolved.footprint }], [{ polygon: lot.polygon }], 2).length) return 'design-too-big';
+    if (lot.zone) return null;
+    const box = G.bbox(resolved.footprint);
+    for (const s of D.list(R.SEGS)) {
+      const g = R.geo(s);
+      if (!G.boxOverlap(box, G.bbox(g.poly, R.dims(s).total / 2))) continue;
+      if (P.intersect([{ polygon: resolved.footprint }], Z.roadCorridor(s), 0.5).length) return 'overlaps-road';
+    }
+    return lot.orphaned ? 'orphaned' : null;
+  }
+  B.FLAGS = { 'outline-outside-lot': 'This outline reaches past its lot. Drag the lot\'s corners out to take it in, or reshape the outline.', 'no-room': 'The lot is too small for this building type.', 'design-too-big': 'This design is bigger than its lot and sticks out past the edge.', 'overlaps-road': 'This building now overlaps a road.', orphaned: 'The road this lot fronted was removed.' };
+
+  // ---- edits -------------------------------------------------------------------------------
+
+  B.create = function (lot, typeId, manual, designId, extra) {
+    const seed = B.hash('lot:' + lot.id) % 1000000;
+    const b = { id: D.uid('h', BUILD), lot: lot.id, buildingType: typeId || B.typeFor(lot, seed), seed, designId: designId || null, overrides: {}, locked: [], resolved: null };
+    if (manual) b.manual = true;
+    if (extra) Object.assign(b, extra);
+    b.resolved = B.resolve(b);
+    if (!manual && (!b.resolved || !b.resolved.footprint.length)) return null; // nothing fits: leave the lot empty
+    D.add(BUILD, b);
+    return b;
+  };
+  B.randomize = function (list) {
+    D.transact('Randomize', () => {
+      for (const b of list) {
+        D.update(BUILD, b.id, { seed: Math.floor(Math.random() * 1000000) });
+        MB.treegen.clearRemovals('lot', b.lot);
+      }
+    });
+  };
+  B.setOverride = function (list, prop, value) {
+    D.transact('Edit building', () => {
+      for (const b of list) {
+        D.update(BUILD, b.id, { overrides: Object.assign({}, b.overrides, { [prop]: value }), locked: b.locked.includes(prop) ? b.locked : [...b.locked, prop] });
+      }
+    });
+  };
+  B.setLock = function (list, prop, locked) {
+    D.transact(locked ? 'Lock' : 'Unlock', () => {
+      for (const b of list) {
+        const overrides = Object.assign({}, b.overrides);
+        if (locked) overrides[prop] = prop === 'biome' ? b.resolved.biome : b.resolved[prop];
+        else delete overrides[prop];
+        D.update(BUILD, b.id, { overrides, locked: locked ? [...new Set([...b.locked, prop])] : b.locked.filter((p) => p !== prop) });
+      }
+    });
+  };
+
+  // A lot about to disappear keeps its building if that building was placed by hand: the lot
+  // becomes a free-standing, flagged lot instead.
+  function detach(lot, flagged) {
+    const b = B.onLot(lot.id);
+    const copy = Object.assign(U.clone(lot), { id: D.uid('lot', LOTS), zone: null, orphaned: flagged });
+    D.remove(LOTS, lot.id);
+    D.add(LOTS, copy);
+    if (b) D.update(BUILD, b.id, { lot: copy.id, manual: true });
+    return copy;
+  }
+  Z.beforeRemoveLot = function (lot) {
+    const b = B.onLot(lot.id);
+    if (!b || !b.manual) return false;
+    detach(lot, true);
+    return true;
+  };
+  // Deleting a road: do any lots or buildings front these segments?
+  B.frontage = function (segIds) {
+    const set = new Set(segIds);
+    const zones = D.list(Z.ZONES).filter((z) => set.has(z.segment));
+    const zoneIds = new Set(zones.map((z) => z.id));
+    const lots = D.list(LOTS).filter((l) => zoneIds.has(l.zone));
+    return { zones, lots, buildings: lots.filter((l) => B.onLot(l.id)).length };
+  };
+  // Keep the lots and buildings fronting these segments, orphaned and flagged.
+  B.keepFrontage = function (segIds) {
+    const fr = B.frontage(segIds);
+    for (const lot of fr.lots) detach(lot, true);
+    for (const z of fr.zones) D.remove(Z.ZONES, z.id);
+  };
+
+  // ---- derive: keep buildings in step with lots, zones, biomes and the style library --------
+
+  D.on('precommit', (live) => {
+    const ops = live.slice();
+    const dirty = new Set(), lotsTouched = new Set(), zonesChanged = new Set();
+    let all = false, biomeCheck = false;
+    for (const op of ops) {
+      if (op.path === LOTS) {
+        if (op.t === 'rem') {
+          const b = D.list(BUILD).find((x) => x.lot === op.obj.id);
+          if (b) D.remove(BUILD, b.id);
+        } else lotsTouched.add(op.t === 'upd' ? op.id : op.obj.id);
+      } else if (op.path === BUILD) {
+        if (op.t === 'add') dirty.add(op.obj.id);
+        else if (op.t === 'upd' && Object.keys(op.after).some((k) => k !== 'resolved' && k !== 'flag')) dirty.add(op.id);
+      } else if (op.path === DESIGNS) {
+        const id = op.t === 'upd' ? op.id : op.obj.id;
+        for (const b of D.list(BUILD)) {
+          if (b.designId !== id) continue;
+          if (op.t === 'rem') D.update(BUILD, b.id, { designId: null });
+          dirty.add(b.id);
+        }
+      } else if (op.path === 'biomeRegions' || (op.path === 'meta' && op.after && 'baseBiome' in op.after)) biomeCheck = true;
+      else if (op.path === BIOMES || op.path === TYPES) all = true;
+      else if (op.path === Z.ZONES && op.t === 'upd' && ('use' in op.after || 'density' in op.after || 'biome' in op.after)) zonesChanged.add(op.id);
+    }
+    for (const id of lotsTouched) {
+      const lot = D.get(LOTS, id);
+      if (!lot) continue;
+      const b = B.onLot(id);
+      if (b) dirty.add(b.id);
+      else if (lot.zone && !lot.keepEmpty) B.create(lot);
+    }
+    for (const zid of zonesChanged) {
+      for (const lot of Z.lotsOf(zid)) {
+        const b = B.onLot(lot.id);
+        if (!b) {
+          if (!lot.keepEmpty) B.create(lot);
+          continue;
+        }
+        if (!b.manual) D.update(BUILD, b.id, { buildingType: B.typeFor(lot, b.seed) });
+        dirty.add(b.id);
+      }
+    }
+    if (all) for (const b of D.list(BUILD)) dirty.add(b.id);
+    else if (biomeCheck) {
+      for (const b of D.list(BUILD)) {
+        const lot = D.get(LOTS, b.lot);
+        if (lot && b.resolved && B.biomeIdOf(b, lot) !== b.resolved.biome) {
+          if (!b.manual && lot.zone) {
+            const ty = B.typeFor(lot, b.seed);
+            if (ty !== b.buildingType) D.update(BUILD, b.id, { buildingType: ty });
+          }
+          dirty.add(b.id);
+        }
+      }
+    }
+    for (const id of dirty) {
+      const b = D.get(BUILD, id);
+      const lot = b && D.get(LOTS, b.lot);
+      if (!lot) continue;
+      const resolved = B.resolve(b);
+      D.update(BUILD, id, { resolved, flag: flagFor(b, lot, resolved) || undefined });
+    }
+  });
+
+  D.on('load', () => {
+    if (!D.world || !D.world.pendingRelook) return;
+    setTimeout(() => {
+      if (!D.world || !D.world.pendingRelook || D.inTx()) return;
+      delete D.world.pendingRelook;
+      B.relook();
+      D.clearHistory(); // part of opening the file, not an edit to undo
+    }, 0);
+  });
+  // Resolve every building again (locked and hand-set values stay as they are).
+  B.relook = function () {
+    D.transact('Refresh building looks', () => {
+      for (const b of D.list(BUILD).slice()) {
+        const lot = D.get(LOTS, b.lot);
+        if (!lot) continue;
+        const resolved = B.resolve(b);
+        D.update(BUILD, b.id, { resolved, flag: flagFor(b, lot, resolved) || undefined });
+      }
+    });
+  };
+
+  // ---- drawing -----------------------------------------------------------------------------
+
+  const glyphCache = new WeakMap();
+  function glyph(r) {
+    let g = glyphCache.get(r);
+    if (g) return g;
+    g = { lines: [], rings: [] };
+    const fp = r.footprint;
+    if (B.flatRoof(r.roof) || r.roof === 'mansard') {
+      const inner = P.offset([{ polygon: fp }], r.roof === 'mansard' ? -Math.min(2.2, Math.sqrt(Math.abs(P.area(fp))) / 5) : r.roof === 'parapet' ? -1.1 : -0.7);
+      for (const s of inner) g.rings.push(s.polygon);
+    }
+    // one set of roof lines per section: the whole outline, or each wing of an L, T or U
+    const wings = !!r.roofParts;
+    const sections = wings ? r.roofParts : r.ridge ? [{ quad: fp, ridge: r.ridge }] : [];
+    for (const sec of sections) {
+      const [a, b] = sec.ridge, q = sec.quad;
+      const l = G.dist(a[0], a[1], b[0], b[1]);
+      const span = q.length === 4 ? shortSide(q) : r.roofSpan;
+      // on wings the simpler shapes stand in, the same way the 3D view builds them
+      const kind = wings && ['cross-gable', 'saltbox', 'butterfly', 'shed'].includes(r.roof) ? 'gable' : wings && (r.roof === 'mansard' || r.roof === 'pyramid') ? 'hip' : r.roof;
+      let nx = 0, ny = 0;
+      if (l > 0.01) {
+        nx = -(b[1] - a[1]) / l;
+        ny = (b[0] - a[0]) / l;
+      }
+      const off = (o) => [[a[0] + nx * o, a[1] + ny * o], [b[0] + nx * o, b[1] + ny * o]];
+      if (kind === 'gable' || kind === 'jerkinhead' || kind === 'butterfly') g.lines.push([a, b]);
+      else if (kind === 'saltbox') g.lines.push(off(span * 0.2));
+      else if (kind === 'cross-gable') {
+        const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        // the cross wing faces the street
+        const sgn = r.frontDir && nx * r.frontDir[0] + ny * r.frontDir[1] < 0 ? -1 : 1;
+        g.lines.push([a, b], [m, [m[0] + (nx * sgn * span) / 2, m[1] + (ny * sgn * span) / 2]]);
+      } else if (kind === 'gambrel') g.lines.push([a, b], off(span / 4), off(-span / 4));
+      else if (kind === 'shed') g.lines.push(off(span * 0.38));
+      else if (kind === 'hip' || kind === 'pyramid') {
+        if (l > 0.5) g.lines.push([a, b]);
+        if (l <= 0.5) for (const c of q) g.lines.push([a, c]);
+        else {
+          // hips run from each ridge end to the two nearest corners
+          for (const end of [a, b]) {
+            const near = q.slice().sort((p, s) => G.dist(p[0], p[1], end[0], end[1]) - G.dist(s[0], s[1], end[0], end[1])).slice(0, 2);
+            for (const c of near) g.lines.push([end, c]);
+          }
+        }
+      }
+    }
+    if (!sections.length && !B.flatRoof(r.roof) && fp.length > 2) {
+      // a tent roof: a hip from every corner to the middle
+      const c = P.centroid(fp);
+      for (const p of fp) g.lines.push([c, p]);
+    }
+    glyphCache.set(r, g);
+    return g;
+  }
+  const boxCache = new WeakMap();
+  function boxOf(r) {
+    let b = boxCache.get(r);
+    if (!b) boxCache.set(r, (b = G.bbox(r.footprint)));
+    return b;
+  }
+
+  // Paint buildings as coloured footprints with a roof-type glyph.
+  B.paint = function (ctx, list, opts) {
+    const z = V.cam.zoom;
+    V.worldSpace(ctx);
+    const byColor = new Map();
+    for (const b of list) {
+      const c = b.resolved.wallColor;
+      if (!byColor.has(c)) byColor.set(c, []);
+      byColor.get(c).push(b);
+    }
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = Math.max(0.25, 1 / z);
+    for (const [color, group] of byColor) {
+      ctx.fillStyle = color;
+      for (let i = 0; i < group.length; i += 100) {
+        ctx.beginPath();
+        for (let k = i, e = Math.min(group.length, i + 100); k < e; k++) P.trace(ctx, { polygon: group[k].resolved.footprint });
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    if (z >= 0.9) {
+      const byRoof = new Map();
+      for (const b of list) {
+        const c = b.resolved.roofColor;
+        if (!byRoof.has(c)) byRoof.set(c, []);
+        byRoof.get(c).push(b);
+      }
+      ctx.lineCap = 'round';
+      for (const [color, group] of byRoof) {
+        ctx.beginPath();
+        for (const b of group) {
+          const g = glyph(b.resolved);
+          for (const ln of g.lines) {
+            ctx.moveTo(ln[0][0], ln[0][1]);
+            ctx.lineTo(ln[1][0], ln[1][1]);
+          }
+          for (const ring of g.rings) P.trace(ctx, { polygon: ring });
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(0.45, 1.6 / z);
+        ctx.stroke();
+      }
+    }
+    if (!opts || opts.flags !== false) {
+      const flagged = list.filter((b) => b.flag);
+      if (flagged.length) {
+        ctx.beginPath();
+        for (const b of flagged) P.trace(ctx, { polygon: b.resolved.footprint });
+        ctx.strokeStyle = V.COLORS.danger;
+        ctx.lineWidth = 2.5 / z;
+        ctx.setLineDash([5 / z, 4 / z]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    V.screenSpace(ctx);
+  };
+  B.visible = function (bounds) {
+    const out = [];
+    for (const b of D.list(BUILD)) {
+      if (!b.resolved || b.resolved.footprint.length < 3) continue;
+      if (G.boxOverlap(boxOf(b.resolved), bounds)) out.push(b);
+    }
+    return out;
+  };
+  V.addLayer({
+    id: 'buildings', name: 'Buildings', order: 56,
+    draw(ctx) {
+      if (V.cam.zoom < 0.12) return;
+      B.paint(ctx, B.visible(V.bounds()), { flags: !V.exporting });
+    },
+  });
+
+  // ---- selecting buildings and lots --------------------------------------------------------
+
+  const propControl = function (prop, list) {
+    const ui = MB.ui;
+    const vals = new Set(list.map((b) => JSON.stringify(b.resolved[prop.id])));
+    const val = vals.size === 1 ? list[0].resolved[prop.id] : null;
+    const set = (v) => v != null && v !== '' && B.setOverride(list, prop.id, v);
+    let control;
+    if (prop.kind === 'vocab') control = ui.select(val == null ? '' : val, [...(val == null ? [['', 'Mixed']] : []), ...MB.defaults.vocab[prop.vocab]], set);
+    else if (prop.kind === 'color') {
+      const box = h('input', { type: 'color', value: val || '#888888' });
+      box.addEventListener('change', () => set(box.value));
+      const named = MB.defaults.vocab.swatches[prop.id] || [];
+      const cur = named.find((s) => s[1] === val);
+      control = h('span', { class: 'colorpick' }, box, named.length ? ui.select(cur ? cur[1] : '', [['', cur ? cur[0] : 'Named…'], ...named.filter((s) => s !== cur).map((s) => [s[1], s[0]])], set) : null);
+    } else control = ui.num(val, prop.kind === 'int' ? { min: 1, max: 80, step: 1 } : { min: 0, max: 20, step: 0.5 }, (v) => set(prop.kind === 'int' && v != null ? Math.max(1, Math.round(v)) : v));
+    const lockedAll = list.every((b) => b.locked.includes(prop.id));
+    const lock = h('button', { class: 'mini' + (lockedAll ? ' on' : ''), title: lockedAll ? 'Locked: Randomize leaves this alone. Click to unlock.' : 'Lock this so Randomize leaves it alone', html: ui.icon(lockedAll ? 'lock' : 'unlock', 16), onclick: () => B.setLock(list, prop.id, !lockedAll) });
+    return h('div', { class: 'field prop' }, h('span', null, prop.name), h('span', { class: 'propctl' }, control, lock));
+  };
+
+  MB.kinds.add({
+    path: BUILD, layer: 'buildings', order: 56,
+    pick(ev) {
+      const list = D.list(BUILD);
+      for (let i = list.length - 1; i >= 0; i--) {
+        const r = list[i].resolved;
+        if (!r || r.footprint.length < 3) continue;
+        const b = boxOf(r);
+        if (ev.x < b[0] || ev.x > b[2] || ev.y < b[1] || ev.y > b[3]) continue;
+        if (G.pointInPoly(r.footprint, ev.x, ev.y)) return list[i];
+      }
+      return null;
+    },
+    highlight: (ctx, b, color) => b.resolved && b.resolved.footprint.length > 2 && T.strokePoly(ctx, b.resolved.footprint, color === T.COLOR.sel ? V.COLORS.accent : color, 0, 3, true),
+    inBox: (bx) => D.list(BUILD).filter((b) => b.resolved && b.resolved.footprint.length > 2 && b.resolved.footprint.every((p) => p[0] >= bx[0] && p[0] <= bx[2] && p[1] >= bx[1] && p[1] <= bx[3])),
+    remove(b) {
+      const lot = D.get(LOTS, b.lot);
+      D.remove(BUILD, b.id);
+      if (lot && lot.zone) D.update(LOTS, lot.id, { keepEmpty: true }); // or auto-fill would put one straight back
+    },
+    inspect(list) {
+      const ui = MB.ui;
+      const one = list.length === 1 ? list[0] : null;
+      const types = new Set(list.map((b) => b.buildingType));
+      const oneDesign = one && B.design(one.designId);
+      const out = [ui.title(one ? (oneDesign ? oneDesign.name : B.type(one.buildingType).name) : list.length + ' buildings')];
+      const flags = [...new Set(list.map((b) => b.flag).filter(Boolean))];
+      for (const f of flags) out.push(h('div', { class: 'note warn' }, B.FLAGS[f] || f));
+      const oneLot = one && D.get(LOTS, one.lot);
+      if (oneLot) out.push(MB.names.lotField(oneLot, 'Lot name')); // clicking a property usually lands on its building
+      out.push(ui.field('Type', ui.select(types.size === 1 ? [...types][0] : '', [...(types.size === 1 ? [] : [['', 'Mixed']]), ...D.list(TYPES).map((t) => [t.id, t.name])], (v) => v && D.transact('Change building type', () => list.forEach((b) => D.update(BUILD, b.id, { buildingType: v, manual: true }))))));
+      if (D.list(DESIGNS).length || list.some((b) => b.designId)) {
+        const ds = new Set(list.map((b) => b.designId || ''));
+        out.push(ui.field('Design', ui.select(ds.size === 1 ? [...ds][0] : '?', [...(ds.size === 1 ? [] : [['?', 'Mixed']]), ['', 'None (generated)'], ...D.list(DESIGNS).map((d) => [d.id, d.name])], (v) => v !== '?' && D.transact('Change design', () => list.forEach((b) => D.update(BUILD, b.id, { designId: v || null, manual: true }))))));
+        if (list.every((b) => b.designId)) {
+          const turns = new Set(list.map((b) => (b.overrides && b.overrides.rotation) || 0));
+          out.push(ui.field('Turn (°)', ui.num(turns.size === 1 ? [...turns][0] : null, { min: -180, max: 180, step: 5 }, (v) => v != null && B.setOverride(list, 'rotation', v))));
+          if (oneDesign) out.push(ui.actions([h('button', { class: 'btn', onclick: () => MB.designer.open(oneDesign.id) }, 'Edit this design…')]));
+        }
+      }
+      const biomes = new Set(list.map((b) => b.resolved && b.resolved.biome));
+      const biomeLocked = list.every((b) => b.overrides && b.overrides.biome);
+      out.push(h('div', { class: 'field prop' }, h('span', null, 'Biome'), h('span', { class: 'propctl' },
+        ui.select(biomes.size === 1 ? [...biomes][0] : '', [...(biomes.size === 1 ? [] : [['', 'Mixed']]), ...D.list(BIOMES).map((b) => [b.id, b.name])], (v) => v && B.setOverride(list, 'biome', v)),
+        h('button', { class: 'mini' + (biomeLocked ? ' on' : ''), title: biomeLocked ? 'Set by hand. Click to inherit the biome from the zone or region again.' : 'Inherited from the zone or biome region. Click to pin it.', html: ui.icon(biomeLocked ? 'lock' : 'unlock', 16), onclick: () => B.setLock(list, 'biome', !biomeLocked) }))));
+      if (one) out.push(ui.field('Seed', ui.num(one.seed, { min: 0, step: 1 }, (v) => v != null && D.transact('Set seed', () => D.update(BUILD, one.id, { seed: Math.round(v) })))));
+      out.push(ui.actions([h('button', { class: 'btn primary', title: 'Roll a new seed: new colour, windows, roof, floors and setback. Locked properties stay. (R)', onclick: () => B.randomize(list) }, 'Randomize (R)'), ui.deleteBtn()]));
+      for (const p of B.PROPS) out.push(propControl(p, list));
+      if (one && one.resolved) {
+        out.push(ui.readout('Height', one.resolved.height + ' m'));
+        out.push(ui.readout('Footprint', Math.round(Math.abs(P.area(one.resolved.footprint))) + ' m²'));
+        if (one.resolved.features.length) out.push(ui.readout('Details', one.resolved.features.join(', ')));
+      }
+      out.push(ui.note('Lock a property to keep it through Randomize. Changing a value by hand locks it.'));
+      return out;
+    },
+  });
+
+  MB.kinds.add({
+    path: LOTS, layer: 'lots', order: 42,
+    pick(ev) {
+      for (const l of D.list(LOTS)) if (G.pointInPoly(l.polygon, ev.x, ev.y)) return l;
+      return null;
+    },
+    highlight: (ctx, l, color) => T.strokePoly(ctx, l.polygon, color, 0, 3, true),
+    remove(l) {
+      const b = B.onLot(l.id);
+      if (l.zone) {
+        if (b) MB.kinds.byPath[BUILD].remove(b);
+        else MB.ui.toast('Zoned lots follow their zone: use Dezone in the Zoning tool to remove them.');
+      } else D.remove(LOTS, l.id); // its building goes with it
+    },
+    inspect(list) {
+      const ui = MB.ui;
+      if (list.length > 1) return [ui.title(list.length + ' lots'), ui.actions([ui.deleteBtn()])];
+      const l = list[0], zone = l.zone && D.get(Z.ZONES, l.zone), b = B.onLot(l.id);
+      const out = [ui.title(l.name || (zone ? 'Zoned lot' : 'Hand-drawn lot')), MB.names.lotField(l), ui.readout('Area', Math.round(Math.abs(P.area(l.polygon))) + ' m²')];
+      if (l.orphaned) out.push(h('div', { class: 'note warn' }, B.FLAGS.orphaned));
+      if (zone) {
+        const set = (patch) => D.transact('Change zone', () => Z.setZone(zone.segment, zone.side, patch.use || zone.use, patch.density || zone.density, 'biome' in patch ? { biome: patch.biome } : null));
+        out.push(ui.field('Zone use', ui.select(zone.use, Z.USES.map((u) => [u.id, u.name]), (v) => set({ use: v }))));
+        out.push(ui.field('Density', ui.select(zone.density, Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)]), (v) => set({ density: v }))));
+        out.push(ui.field('Zone biome', ui.select(zone.biome || '', [['', 'From the biome region'], ...D.list(BIOMES).map((x) => [x.id, x.name])], (v) => set({ biome: v || null }))));
+        out.push(ui.note('Zone settings apply to every lot on this side of the road segment.'));
+      }
+      const actions = [];
+      if (b) actions.push(h('button', { class: 'btn', onclick: () => MB.sel.only(MB.sel.key(BUILD, b.id)) }, 'Select its building'));
+      else if (zone) actions.push(h('button', { class: 'btn', onclick: () => D.transact('Fill lot', () => { D.update(LOTS, l.id, { keepEmpty: undefined }); B.create(l); }) }, 'Fill with a building'));
+      if (!zone) actions.push(ui.deleteBtn());
+      out.push(ui.actions(actions));
+      return out;
+    },
+  });
+
+  // R rerolls the selected buildings.
+  const selectTool = T.byId.select, baseKey = selectTool.onKey;
+  selectTool.onKey = function (e) {
+    if (e.key === 'r' || e.key === 'R') {
+      const list = MB.sel.of(BUILD);
+      if (list.length) {
+        B.randomize(list);
+        return true;
+      }
+    }
+    return baseKey.call(this, e);
+  };
+
+  // ---- Building tool: place a type on a lot, or draw a lot by hand ---------------------------
+
+  T.defOpts({ buildType: 'single-family', buildMode: 'place', buildDesign: null });
+  const curDesign = () => B.design(T.opts.buildDesign);
+  const curType = () => {
+    const d = curDesign();
+    return B.type(d ? d.buildingType : T.opts.buildType);
+  };
+  // A lot made to measure for a design dropped on open ground: the design's outline plus a
+  // margin, with its front turned to the nearest road.
+  B.freeLot = function (design, x, y) {
+    const pts = design.footprint, n = pts.length;
+    const fs = U.clamp(design.frontSide | 0, 0, n - 1), a = pts[fs], b = pts[(fs + 1) % n];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], inw = [-t[1], t[0]];
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const p of pts) {
+      const pu = p[0] * t[0] + p[1] * t[1], pv = p[0] * inw[0] + p[1] * inw[1];
+      u0 = Math.min(u0, pu);
+      u1 = Math.max(u1, pu);
+      v0 = Math.min(v0, pv);
+      v1 = Math.max(v1, pv);
+    }
+    const hit = R.hitSegment(x, y, 90, true);
+    let fx = 0, fy = -1;
+    if (hit && hit.d > 0.5) {
+      fx = (hit.x - x) / hit.d;
+      fy = (hit.y - y) / hit.d;
+    }
+    const m = 2, hw = (u1 - u0) / 2 + m, hd = (v1 - v0) / 2 + m;
+    const tw = [-fy, fx], vw = [-fx, -fy];
+    const pt = (pu, pv) => [U.r2(x + tw[0] * pu + vw[0] * pv), U.r2(y + tw[1] * pu + vw[1] * pv)];
+    const polygon = [pt(-hw, -hd), pt(hw, -hd), pt(hw, hd), pt(-hw, hd)];
+    return { polygon, frontageSegment: hit ? hit.seg.id : null, zone: null, front: [polygon[0], polygon[1]] };
+  };
+  T.register({
+    id: 'building', name: 'Place building', short: 'Build', key: 'e', cursor: 'crosshair', group: 'build',
+    icon: '<path d="M4 21V9l8-6 8 6v12zM9 21v-6h6v6M9 11h1M14 11h1"/>',
+    get hint() {
+      if (T.opts.buildMode === 'lot') return 'Click the corners of a lot · click the first corner, double-click or press Enter to close · the chosen building goes on it';
+      return curDesign() ? 'Click a lot to put this design on it, or click open ground to give it a lot of its own facing the nearest road' : 'Click a lot to put the chosen building type on it';
+    },
+    pts: [], cur: null, hover: null,
+    lotAt: (ev) => MB.kinds.byPath[LOTS].pick(ev),
+    onMove(ev) {
+      this.cur = [ev.x, ev.y];
+      this.hover = T.opts.buildMode === 'place' ? this.lotAt(ev) : null;
+    },
+    place(lot) {
+      const design = curDesign();
+      D.transact('Place building', () => {
+        const cur = B.onLot(lot.id);
+        if (cur) D.update(BUILD, cur.id, { buildingType: curType().id, designId: design ? design.id : null, manual: true });
+        else {
+          if (lot.keepEmpty) D.update(LOTS, lot.id, { keepEmpty: undefined });
+          B.create(lot, curType().id, true, design && design.id);
+        }
+      });
+      const b = B.onLot(lot.id);
+      if (b) MB.sel.only(MB.sel.key(BUILD, b.id));
+    },
+    closeLot() {
+      const pts = this.pts;
+      this.pts = [];
+      if (pts.length < 3) return;
+      // The side nearest a road is the front.
+      let front = null, best = Infinity, seg = null;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const hit = R.hitSegment((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 60, true);
+        const d = hit ? hit.d : 1e9 - G.dist(a[0], a[1], b[0], b[1]); // no road nearby: longest edge
+        if (d < best) {
+          best = d;
+          front = [a, b];
+          seg = hit ? hit.seg.id : null;
+        }
+      }
+      const lot = { id: D.uid('lot', LOTS), polygon: pts, frontageSegment: seg, zone: null, front };
+      const withBuilding = T.opts.lotWithBuilding !== false;
+      D.transact('Draw lot', () => {
+        D.add(LOTS, lot);
+        if (withBuilding) B.create(lot, curType().id, true, T.opts.buildDesign && curDesign() ? curDesign().id : null);
+      });
+      const b = B.onLot(lot.id);
+      MB.sel.only(b ? MB.sel.key(BUILD, b.id) : MB.sel.key(LOTS, lot.id));
+    },
+    onDown(ev) {
+      if (!V.editable('buildings') || !V.editable('lots')) return MB.ui.toast('The Buildings or Lots layer is hidden or locked.');
+      if (T.opts.buildMode === 'lot') {
+        if (this.pts.length >= 3) {
+          const [sx, sy] = V.w2s(this.pts[0][0], this.pts[0][1]);
+          if (Math.hypot(sx - ev.sx, sy - ev.sy) < 10) return this.closeLot();
+        }
+        this.pts.push([U.r2(ev.x), U.r2(ev.y)]);
+        return;
+      }
+      let lot = this.lotAt(ev);
+      if (!lot && curDesign()) {
+        // a design on open ground brings its own lot
+        lot = Object.assign({ id: D.uid('lot', LOTS) }, B.freeLot(curDesign(), ev.x, ev.y));
+        const made = lot;
+        D.transact('Place design', () => {
+          D.add(LOTS, made);
+          B.create(made, curType().id, true, curDesign().id);
+        });
+        const b = B.onLot(made.id);
+        if (b) MB.sel.only(MB.sel.key(BUILD, b.id));
+        return;
+      }
+      if (!lot) return MB.ui.toast('Click a lot. To build on open ground, switch to Draw lot.');
+      this.place(lot);
+    },
+    onDbl() {
+      if (T.opts.buildMode === 'lot') {
+        this.pts.pop();
+        this.closeLot();
+      }
+    },
+    onCancel() {
+      this.pts = [];
+    },
+    onKey(e) {
+      if (e.key === 'Escape') {
+        this.pts = [];
+        return true;
+      }
+      if (e.key === 'Enter' && this.pts.length >= 3) {
+        this.closeLot();
+        return true;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        const list = MB.sel.of(BUILD);
+        if (list.length) B.randomize(list);
+        return true;
+      }
+    },
+    deactivate() {
+      this.pts = [];
+      this.hover = null;
+    },
+    subbar() {
+      const ui = MB.ui;
+      return [
+        ui.group(
+          ui.select(curDesign() ? 'design:' + curDesign().id : B.type(T.opts.buildType).id, [...D.list(TYPES).map((t) => [t.id, t.name]), ...D.list(DESIGNS).map((d) => ['design:' + d.id, '★ ' + d.name])], (v) => {
+            if (v.startsWith('design:')) T.opts.buildDesign = v.slice(7);
+            else {
+              T.opts.buildDesign = null;
+              T.opts.buildType = v;
+            }
+            T.saveOpts();
+          }),
+          ui.chip('Designer…', false, 'Design your own building: outline, floors, roof and facades', () => MB.designer.open(T.opts.buildDesign))),
+        ui.group(ui.optChip('Place on a lot', 'buildMode', 'place', 'Click an existing lot'), ui.optChip('Draw lot', 'buildMode', 'lot', 'Draw a lot polygon by hand')),
+      ];
+    },
+    draw(ctx) {
+      for (const it of MB.sel.items()) MB.kinds.byPath[it.path].highlight(ctx, it.obj, T.COLOR.sel);
+      if (this.hover && V.mouse.inside && D.get(LOTS, this.hover.id)) T.strokePoly(ctx, this.hover.polygon, V.COLORS.accent, 0, 3, true);
+      const ghostDesign = T.opts.buildMode === 'place' && this.cur && V.mouse.inside && curDesign();
+      if (ghostDesign) {
+        // ghost of the design where it would land
+        const lot = this.hover && D.get(LOTS, this.hover.id) ? this.hover : B.freeLot(ghostDesign, this.cur[0], this.cur[1]);
+        const fp = B.placeDesign(ghostDesign, lot, {});
+        if (fp) {
+          if (lot !== this.hover) T.strokePoly(ctx, lot.polygon, 'rgba(255,255,255,0.5)', 0, 1.5, true);
+          T.strokePoly(ctx, fp.polygon, '#fff', 0, 2, true);
+        }
+      }
+      const pts = this.cur && V.mouse.inside && this.pts.length ? [...this.pts, this.cur] : this.pts;
+      if (!pts.length) return;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const [sx, sy] = V.w2s(p[0], p[1]);
+        if (i) ctx.lineTo(sx, sy);
+        else ctx.moveTo(sx, sy);
+      });
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    },
+  });
+
+  // ---- Biome brush -------------------------------------------------------------------------
+
+  MB.areas.define({
+    id: 'biomes', name: 'Biome regions', order: 15, path: 'biomeRegions', field: 'biome', idPrefix: 'b', optKey: 'biome', alpha: 0.2, fieldLabel: 'Biome',
+    kinds: () => D.list(BIOMES).map((b) => ({ id: b.id, name: b.name, color: b.color, edge: b.color })),
+    make: (biome) => ({ biome }),
+    tool: {
+      id: 'biome', name: 'Biome brush', short: 'Biome', key: 'i', group: 'nature',
+      icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+      inspector() {
+        const ui = MB.ui;
+        return [
+          ui.title('Biomes'),
+          ui.field('Everywhere else', ui.select(D.world.meta.baseBiome, D.list(BIOMES).map((b) => [b.id, b.name]), (v) => D.transact('Change base biome', () => D.update('meta', null, { baseBiome: v })))),
+          ui.note('Every point belongs to exactly one biome: a painted region, or the base biome where nothing is painted. Buildings and trees take their look from it unless a zone or the building itself overrides it.'),
+        ];
+      },
+    },
+  });
+
+  // ---- Auto-zone while painting roads ------------------------------------------------------
+
+  T.defOpts({ autoZone: false, autoZonePreset: null });
+  B.preset = () => D.get('styleLibrary.autoZonePresets', T.opts.autoZonePreset) || D.list('styleLibrary.autoZonePresets')[0];
+  MB.bus.on('road-drawn', (res) => {
+    const p = T.opts.autoZone && B.preset();
+    if (!p || !V.editable('zones')) return;
+    for (const id of res.segIds) for (const side of [1, -1]) Z.setZone(id, side, p.use, p.density, { biome: p.biome || null });
+  });
+  const roadTool = T.byId.road, baseSubbar = roadTool.subbar;
+  roadTool.subbar = function () {
+    const ui = MB.ui, p = B.preset();
+    const presets = D.list('styleLibrary.autoZonePresets');
+    return [
+      ...baseSubbar.call(this),
+      ui.group(
+        ui.chip('Auto-zone', T.opts.autoZone, 'Zone both sides of each new road and fill the lots with buildings', () => ((T.opts.autoZone = !T.opts.autoZone), T.saveOpts())),
+        T.opts.autoZone && p ? ui.select(p.id, presets.map((x) => [x.id, x.name]), (v) => ((T.opts.autoZonePreset = v), T.saveOpts())) : null),
+    ];
+  };
+})();

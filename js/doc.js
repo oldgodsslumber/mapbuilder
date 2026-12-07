@@ -1,0 +1,407 @@
+// The world document: one plain JSON object (world.json) plus the only way to change it.
+// Every edit goes through add / remove / update so it can be undone, saved, and (later) used to
+// rebuild just the parts of the map an edit touched.
+(function () {
+  const MB = window.MB;
+  const U = MB.util;
+  const VERSION = 8;
+  const HISTORY_LIMIT = 300;
+
+  const D = (MB.doc = { world: null, VERSION });
+  const em = U.emitter();
+  D.on = em.on;
+
+  // ---- world shape -------------------------------------------------------------------------
+
+  D.newWorld = function (name) {
+    return normalize({
+      version: VERSION,
+      meta: { name: name || 'Untitled map', kind: 'area', sizeMeters: null, created: new Date().toISOString().slice(0, 10) },
+      styleLibrary: MB.defaults.styleLibrary(),
+    });
+  };
+
+  // Fill in any section a file is missing, so older or hand-edited files still open.
+  function normalize(w) {
+    const def = (obj, key, val) => {
+      if (obj[key] === undefined) obj[key] = val;
+    };
+    def(w, 'meta', {});
+    def(w.meta, 'name', 'Untitled map');
+    def(w.meta, 'kind', 'area');
+    def(w.meta, 'sizeMeters', null);
+    def(w.meta, 'baseBiome', MB.defaults.baseBiome);
+    def(w, 'styleLibrary', {});
+    const seed = MB.defaults.styleLibrary();
+    for (const k in seed) def(w.styleLibrary, k, seed[k]);
+    def(w, 'terrain', null);
+    def(w, 'water', []);
+    def(w, 'biomeRegions', []);
+    def(w, 'roads', {});
+    def(w.roads, 'nodes', []);
+    def(w.roads, 'segments', []);
+    def(w.roads, 'laneConnections', []);
+    def(w.roads, 'markings', []);
+    def(w, 'footpaths', []);
+    def(w, 'roundabouts', []);
+    def(w, 'rail', {});
+    def(w.rail, 'nodes', []);
+    def(w.rail, 'segments', []);
+    def(w.rail, 'lines', []);
+    def(w.rail, 'stations', []);
+    def(w, 'greenery', []);
+    def(w, 'trees', []);
+    def(w, 'treeAreas', []);
+    def(w, 'treeRemovals', []);
+    def(w, 'zones', []);
+    def(w, 'lots', []);
+    def(w, 'buildings', []);
+    def(w, 'designs', []);
+    def(w, 'pois', []);
+    def(w, 'referenceCards', []);
+    def(w, 'snapshots', []);
+    def(w, 'terrain', null);
+    def(w, 'water', []);
+    return w;
+  }
+
+  // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
+  const MIGRATIONS = {
+    // 1 -> 2 (M3): worlds made before biomes and building types existed get the default library.
+    1(w) {
+      const seed = MB.defaults.styleLibrary();
+      w.styleLibrary = w.styleLibrary || {};
+      for (const k of ['biomes', 'buildingTypes', 'autoZonePresets']) {
+        if (!w.styleLibrary[k] || !w.styleLibrary[k].length) w.styleLibrary[k] = seed[k];
+      }
+    },
+    // 2 -> 3: roomier residential lots (with room for a driveway), row houses only at high
+    // density, and tree fill without clearings unless asked for. Lots are rebuilt after loading.
+    2(w) {
+      const types = (w.styleLibrary && w.styleLibrary.buildingTypes) || [];
+      const sf = types.find((t) => t.id === 'single-family');
+      if (sf) {
+        const s = sf.setbacks || {};
+        if (s.front === 6 && s.side === 2.5 && s.rear === 8) sf.setbacks = { front: 7, side: 2.5, rear: 9 };
+        if (sf.maxWidth === 14) sf.maxWidth = 15;
+        if (sf.driveway == null) sf.driveway = 3.5;
+      }
+      // Medium density is detached houses; row houses and apartments belong to high density.
+      for (const id of ['townhouse', 'small-apartment']) {
+        const ty = types.find((t) => t.id === id);
+        if (ty && Array.isArray(ty.fills)) ty.fills = ty.fills.filter((f) => !(f.use === 'residential' && f.density === 'medium'));
+      }
+      const depth = { low: [34, 40], medium: [30, 34] };
+      for (const z of w.zones || []) {
+        const d = z.use === 'residential' && depth[z.density];
+        if (d && z.depth === d[0]) z.depth = d[1];
+      }
+      if ((w.zones || []).length) w.pendingRelot = true;
+      for (const a of w.treeAreas || []) if (a.clearings === 0.25 || a.clearings === 0.5) a.clearings = 0;
+    },
+    // 3 -> 4: the Alley road type joins maps made before it existed. (Footpaths without a type
+    // read as dirt trails, which is what they were.)
+    // 4 -> 5: more siding, roof types, roof materials and colours. The built-in biomes and
+    // building types gain the new options; buildings are then looked over again (locked values stay).
+    4(w) {
+      if (w.styleLibrary) MB.defaults.applyAdded(w.styleLibrary.biomes, w.styleLibrary.buildingTypes);
+      if ((w.buildings || []).length) w.pendingRelook = true;
+    },
+    // 7 -> 8: the Old Town Marblehead biome, the Mansion and Colonial house building types and
+    // the estate density. A map made earlier is given the new entries; nothing it has is changed.
+    7(w) {
+      const lib = w.styleLibrary;
+      if (!lib) return;
+      const d = MB.defaults.styleLibrary();
+      const top = (key, ids) => {
+        if (!Array.isArray(lib[key])) return;
+        for (const id of ids) {
+          const e = d[key].find((x) => x.id === id);
+          if (e && !lib[key].some((x) => x.id === id)) lib[key].push(e);
+        }
+      };
+      top('biomes', ['old-town-marblehead']);
+      top('buildingTypes', ['mansion', 'colonial-house']);
+      top('autoZonePresets', ['coastal-res-estate', 'old-town-res-medium']);
+    },
+    // 6 -> 7: streets that back onto each other share the ground between them down the middle,
+    // so lots are laid out again (each keeps its name and building where it still fits).
+    6(w) {
+      if ((w.zones || []).length) w.pendingRelot = true;
+    },
+    // 5 -> 6: roundabouts. Older maps gain the ring road type.
+    5(w) {
+      const types = w.styleLibrary && w.styleLibrary.roadTypes;
+      if (types && !types.some((t) => t.id === 'roundabout-ring')) {
+        const ring = MB.defaults.styleLibrary().roadTypes.find((t) => t.id === 'roundabout-ring');
+        if (ring) types.push(ring);
+      }
+    },
+    3(w) {
+      const types = w.styleLibrary && w.styleLibrary.roadTypes;
+      if (types && !types.some((t) => t.id === 'alley' || (t.service && !t.ring))) {
+        const alley = MB.defaults.styleLibrary().roadTypes.find((t) => t.id === 'alley');
+        if (alley) types.splice(Math.min(1, types.length), 0, alley);
+      }
+    },
+  };
+
+  D.migrate = function (w) {
+    if (!w || typeof w !== 'object' || typeof w.version !== 'number') throw new Error('Not a world file (no version).');
+    if (w.version > VERSION) throw new Error('This world was saved by a newer version of the app (file version ' + w.version + ').');
+    while (w.version < VERSION) {
+      const fn = MIGRATIONS[w.version];
+      if (!fn) throw new Error('No migration from world version ' + w.version + '.');
+      fn(w);
+      w.version++;
+    }
+    return normalize(w);
+  };
+
+  // ---- lookup ------------------------------------------------------------------------------
+
+  const index = new Map(); // path -> Map(id -> object)
+
+  function resolve(path) {
+    let o = D.world;
+    for (const k of path.split('.')) o = o[k];
+    return o;
+  }
+  function idx(path) {
+    let m = index.get(path);
+    if (!m) {
+      m = new Map();
+      for (const o of resolve(path)) m.set(o.id, o);
+      index.set(path, m);
+    }
+    return m;
+  }
+
+  D.list = (path) => (D.world ? resolve(path) : []);
+  D.get = (path, id) => (D.world ? idx(path).get(id) : undefined);
+  D.uid = function (prefix, path) {
+    const m = idx(path);
+    let id;
+    do id = prefix + Math.random().toString(36).slice(2, 8);
+    while (m.has(id));
+    return id;
+  };
+
+  // ---- applying operations -----------------------------------------------------------------
+  // op = {t:'add', path, obj, index?} | {t:'rem', path, obj, index} | {t:'upd', path, id, before, after}
+  // An 'upd' with id null targets a plain object section such as 'meta'.
+
+  function setVals(o, vals) {
+    for (const k in vals) {
+      if (vals[k] === undefined) delete o[k];
+      else o[k] = U.clone(vals[k]);
+    }
+  }
+  function apply(op) {
+    if (op.t === 'add') {
+      const arr = resolve(op.path);
+      if (op.index != null && op.index <= arr.length) arr.splice(op.index, 0, op.obj);
+      else arr.push(op.obj);
+      idx(op.path).set(op.obj.id, op.obj);
+    } else if (op.t === 'rem') {
+      const arr = resolve(op.path);
+      const i = arr.indexOf(op.obj);
+      if (i >= 0) arr.splice(i, 1);
+      idx(op.path).delete(op.obj.id);
+    } else if (op.t === 'addm') {
+      const arr = resolve(op.path);
+      for (const it of op.items) arr.push(it);
+    } else if (op.t === 'remm') {
+      const gone = new Set(op.items);
+      const arr = resolve(op.path);
+      let w = 0;
+      for (let i = 0; i < arr.length; i++) if (!gone.has(arr[i])) arr[w++] = arr[i];
+      arr.length = w;
+    } else if (op.t === 'fn') {
+      op.redo();
+    } else {
+      setVals(op.id == null ? resolve(op.path) : D.get(op.path, op.id), op.after);
+    }
+    em.emit('op', op);
+  }
+  function invert(op) {
+    if (op.t === 'add') return { t: 'rem', path: op.path, obj: op.obj, index: resolve(op.path).indexOf(op.obj) };
+    if (op.t === 'rem') return { t: 'add', path: op.path, obj: op.obj, index: op.index };
+    if (op.t === 'addm') return { t: 'remm', path: op.path, items: op.items };
+    if (op.t === 'remm') return { t: 'addm', path: op.path, items: op.items };
+    if (op.t === 'fn') return { t: 'fn', path: op.path, box: op.box, redo: op.undo, undo: op.redo };
+    return { t: 'upd', path: op.path, id: op.id, before: op.after, after: op.before };
+  }
+
+  // ---- transactions and history ------------------------------------------------------------
+
+  let tx = null;
+  const undoStack = [];
+  const redoStack = [];
+
+  D.inTx = () => !!tx;
+  D.begin = function (label) {
+    if (tx) throw new Error('Transaction already open: ' + tx.label);
+    tx = { label, ops: [], upd: new Map() };
+  };
+  D.commit = function () {
+    // Derived data (lots, crossings...) is brought up to date inside the same transaction, so
+    // one undo step reverts the edit together with everything that followed from it.
+    if (tx && tx.ops.length && !tx.deriving) {
+      tx.deriving = true;
+      try {
+        em.emit('precommit', tx.ops);
+      } catch (e) {
+        console.error('Derive step failed', e);
+      }
+    }
+    const t = tx;
+    tx = null;
+    if (!t || !t.ops.length) return false;
+    undoStack.push({ label: t.label, ops: t.ops });
+    if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+    redoStack.length = 0;
+    em.emit('change', { kind: 'commit', label: t.label });
+    return true;
+  };
+  D.cancel = function () {
+    const t = tx;
+    tx = null;
+    if (!t) return;
+    for (let i = t.ops.length - 1; i >= 0; i--) apply(invert(t.ops[i]));
+    if (t.ops.length) em.emit('change', { kind: 'cancel' });
+  };
+  // Run fn inside the open transaction, or in a one-off transaction of its own.
+  function auto(label, fn) {
+    if (tx) return fn();
+    D.begin(label);
+    try {
+      const r = fn();
+      D.commit();
+      return r;
+    } catch (e) {
+      D.cancel();
+      throw e;
+    }
+  }
+  D.transact = auto;
+
+  function same(a, b) {
+    if (a === b) return true;
+    if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  D.add = function (path, obj) {
+    return auto('Add', () => {
+      const op = { t: 'add', path, obj };
+      apply(op);
+      tx.ops.push(op);
+      tx.upd.delete(path + '|' + obj.id);
+      return obj;
+    });
+  };
+  D.remove = function (path, id) {
+    return auto('Delete', () => {
+      const obj = D.get(path, id);
+      if (!obj) return;
+      const op = { t: 'rem', path, obj, index: resolve(path).indexOf(obj) };
+      apply(op);
+      tx.ops.push(op);
+      tx.upd.delete(path + '|' + id);
+    });
+  };
+  D.update = function (path, id, patch) {
+    return auto('Edit', () => {
+      const o = id == null ? resolve(path) : D.get(path, id);
+      if (!o) return;
+      const before = {}, after = {};
+      let changed = false;
+      for (const k in patch) {
+        if (same(o[k], patch[k])) continue;
+        before[k] = U.clone(o[k]);
+        after[k] = U.clone(patch[k]);
+        changed = true;
+      }
+      if (!changed) return;
+      const op = { t: 'upd', path, id, before, after };
+      apply(op);
+      // A drag updates the same object hundreds of times; keep one op per object per transaction.
+      const key = path + '|' + id;
+      const prev = tx.upd.get(key);
+      if (prev) {
+        for (const k in after) {
+          if (!(k in prev.before)) prev.before[k] = before[k];
+          prev.after[k] = after[k];
+        }
+      } else {
+        tx.ops.push(op);
+        tx.upd.set(key, op);
+      }
+    });
+  };
+
+  // Bulk add / remove for collections of plain items without ids (hand-placed trees).
+  D.addItems = function (path, items) {
+    if (!items.length) return;
+    auto('Add', () => {
+      const op = { t: 'addm', path, items };
+      apply(op);
+      tx.ops.push(op);
+    });
+  };
+  D.removeItems = function (path, items) {
+    if (!items.length) return;
+    auto('Delete', () => {
+      const op = { t: 'remm', path, items };
+      apply(op);
+      tx.ops.push(op);
+    });
+  };
+
+  // An edit to data kept outside the plain JSON tree (terrain heights): `redo` applies it and
+  // `undo` reverts it. It has not been applied yet when this is called.
+  D.custom = function (path, redo, undo, box) {
+    auto('Edit', () => {
+      const op = { t: 'fn', path, redo, undo, box };
+      apply(op);
+      tx.ops.push(op);
+    });
+  };
+  // Tell listeners (autosave) that world data changed outside a transaction.
+  D.poke = (kind) => em.emit('change', { kind: kind || 'poke' });
+
+  D.canUndo = () => undoStack.length > 0;
+  // Forget undo history (after work that is part of opening a file, not an edit).
+  D.clearHistory = function () {
+    undoStack.length = 0;
+    redoStack.length = 0;
+    em.emit('change', { kind: 'history' });
+  };
+  D.undoLabel = () => (undoStack.length ? undoStack[undoStack.length - 1].label : null);
+  D.canRedo = () => redoStack.length > 0;
+  D.undo = function () {
+    if (tx || !undoStack.length) return;
+    const e = undoStack.pop();
+    for (let i = e.ops.length - 1; i >= 0; i--) apply(invert(e.ops[i]));
+    redoStack.push(e);
+    em.emit('change', { kind: 'undo', label: e.label });
+  };
+  D.redo = function () {
+    if (tx || !redoStack.length) return;
+    const e = redoStack.pop();
+    for (const op of e.ops) apply(op.t === 'add' ? { t: 'add', path: op.path, obj: op.obj } : op);
+    undoStack.push(e);
+    em.emit('change', { kind: 'redo', label: e.label });
+  };
+
+  D.load = function (world) {
+    tx = null;
+    undoStack.length = 0;
+    redoStack.length = 0;
+    index.clear();
+    D.world = world;
+    em.emit('load');
+    em.emit('change', { kind: 'load' });
+  };
+})();

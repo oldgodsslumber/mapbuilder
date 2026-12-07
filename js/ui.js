@@ -1,0 +1,451 @@
+// Editor chrome: top bar, tool bar, tool options, layer panel, inspector, status bar, dialogs, keys.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, D = MB.doc, R = MB.roads, V = MB.view, T = MB.tools, S = MB.store, Ref = MB.ref, Sel = MB.sel, K = MB.kinds;
+  const h = U.h;
+  const UI = (MB.ui = {});
+  const $ = (id) => document.getElementById(id);
+
+  const ICONS = {
+    eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M3 3l18 18M10.6 5.2A9.6 9.6 0 0112 5c6 0 10 7 10 7a17 17 0 01-3.2 3.9M6.5 6.6C3.7 8.5 2 12 2 12s4 7 10 7a9.4 9.4 0 004.2-1"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+    unlock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.5-2"/>',
+    undo: '<path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3"/>',
+    redo: '<path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3"/>',
+  };
+  const svg = (body, size) => `<svg viewBox="0 0 24 24" width="${size || 20}" height="${size || 20}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  const icon = (name, size) => svg(ICONS[name], size);
+  UI.icon = icon;
+  UI.cardExtras = []; // (card) => elements appended to a reference card's inspector
+  UI.topbarExtras = []; // later modules add top-bar buttons: () => element
+
+  // ---- small builders shared by tools and kinds --------------------------------------------
+
+  UI.title = (text) => h('div', { class: 'panel-title' }, text);
+  UI.field = (label, control) => h('label', { class: 'field' }, h('span', null, label), control);
+  UI.readout = (label, value) => h('div', { class: 'field' }, h('span', null, label), h('b', null, value));
+  UI.note = (text) => h('div', { class: 'note' }, text);
+  UI.actions = (buttons) => h('div', { class: 'actions' }, buttons);
+  UI.group = (...kids) => h('div', { class: 'group' }, kids);
+  UI.deleteBtn = () => h('button', { class: 'btn danger', onclick: T.deleteSelection }, 'Delete');
+  UI.num = function (value, opts, onchange) {
+    return h('input', Object.assign({ type: 'number', value: value == null ? '' : value, onchange: (e) => onchange(e.target.value === '' ? null : +e.target.value) }, opts || {}));
+  };
+  UI.text = (value, onchange, opts) => h('input', Object.assign({ type: 'text', value: value || '', onchange: (e) => onchange(e.target.value.trim()) }, opts || {}));
+  UI.select = (value, options, onchange) =>
+    h('select', { onchange: (e) => onchange(e.target.value) }, options.map((o) => (Array.isArray(o) ? o : [o, o])).map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
+  UI.chip = (label, on, title, fn, extraClass) => h('button', { class: 'chip' + (on ? ' on' : '') + (extraClass ? ' ' + extraClass : ''), title, onclick: fn }, label);
+  // A chip bound to a tool option: clicking sets T.opts[key] = value.
+  UI.optChip = (label, key, value, title) => UI.chip(label, T.opts[key] === value, title, () => ((T.opts[key] = value), T.saveOpts()));
+  UI.swatch = (color) => h('i', { class: 'swatch', style: { background: color } });
+  UI.snapChips = () => [
+    UI.chip('Snap', T.opts.snap, 'Snap to nodes and paths (S)', () => ((T.opts.snap = !T.opts.snap), T.saveOpts())),
+    UI.chip('15°', T.opts.snapAngle, 'Snap new segments to 15° angles', () => ((T.opts.snapAngle = !T.opts.snapAngle), T.saveOpts())),
+    UI.chip('Grid', T.opts.snapGrid, 'Snap free points to the grid', () => ((T.opts.snapGrid = !T.opts.snapGrid), T.saveOpts())),
+  ];
+  UI.modeChips = () => UI.group(UI.optChip('Straight', 'roadMode', 'straight', 'Straight (1)'), UI.optChip('Curve', 'roadMode', 'curve', 'Curved: start, direction, end (2)'));
+  // A range slider bound to a tool option, with a live value label.
+  UI.optSlider = function (label, key, min, max, step, fmt) {
+    const out = h('span', { class: 'dim' }, fmt(T.opts[key]));
+    const inp = h('input', { type: 'range', min, max, step, value: T.opts[key] });
+    inp.addEventListener('input', () => {
+      T.opts[key] = +inp.value;
+      out.textContent = fmt(T.opts[key]);
+      V.request();
+    });
+    inp.addEventListener('change', () => T.saveOpts());
+    return h('label', { class: 'group slider' }, label, inp, out);
+  };
+
+  // ---- toasts and dialogs ------------------------------------------------------------------
+
+  UI.toast = function (msg, kind) {
+    const el = h('div', { class: 'toast ' + (kind || '') }, msg);
+    $('toasts').append(el);
+    setTimeout(() => el.classList.add('out'), 3200);
+    setTimeout(() => el.remove(), 3700);
+  };
+
+  UI.modal = function ({ title, body, buttons, wide }) {
+    const box = h('div', { class: 'modal' + (wide ? ' wide' : '') }, h('div', { class: 'modal-title' }, title), h('div', { class: 'modal-body' }, body), h('div', { class: 'modal-buttons' }, buttons || []));
+    const back = h('div', { class: 'modal-back' }, box);
+    const api = {
+      close() {
+        back.remove();
+        window.removeEventListener('keydown', onKey, true);
+      },
+    };
+    function onKey(e) {
+      if (e.key === 'Escape') api.close();
+      e.stopPropagation(); // editor shortcuts stay off while a dialog is open
+    }
+    window.addEventListener('keydown', onKey, true);
+    $('modal-root').append(back);
+    const first = box.querySelector('input,button');
+    if (first) first.focus();
+    return api;
+  };
+  UI.modalOpen = () => $('modal-root').childElementCount > 0;
+
+  // Resolves to the chosen option's value, or null if dismissed.
+  UI.confirm = function (title, message, options) {
+    return new Promise((res) => {
+      let done = false;
+      const m = UI.modal({
+        title,
+        body: h('p', null, message),
+        buttons: options.map((o) => h('button', { class: 'btn ' + (o.class || ''), onclick: () => finish(o.value) }, o.label)),
+      });
+      const close = m.close;
+      function finish(v) {
+        if (done) return;
+        done = true;
+        close();
+        res(v);
+      }
+      m.close = () => finish(null);
+    });
+  };
+
+  // ---- top bar -----------------------------------------------------------------------------
+
+  function buildTopbar() {
+    const name = h('input', {
+      id: 'map-name', type: 'text', spellcheck: false, title: 'Map name',
+      onchange: (e) => D.transact('Rename map', () => D.update('meta', null, { name: e.target.value.trim() || 'Untitled map' })),
+      onkeydown: (e) => e.key === 'Enter' && e.target.blur(),
+    });
+    $('topbar').append(
+      h('div', { class: 'brand' }, 'Map Builder'),
+      name,
+      h('button', { class: 'btn', onclick: UI.newMap, title: 'New map' }, 'New'),
+      h('button', { class: 'btn', onclick: () => S.open(), title: 'Open a world file (Ctrl+O)' }, 'Open'),
+      h('button', { class: 'btn', id: 'save-btn', onclick: UI.save, title: 'Save (Ctrl+S)' }, 'Save'),
+      h('span', { class: 'sep' }),
+      h('button', { class: 'btn icon', id: 'undo-btn', html: icon('undo', 18), title: 'Undo (Ctrl+Z)', onclick: () => D.undo() }),
+      h('button', { class: 'btn icon', id: 'redo-btn', html: icon('redo', 18), title: 'Redo (Ctrl+Shift+Z)', onclick: () => D.redo() }),
+      h('span', { class: 'sep' }),
+      ...UI.topbarExtras.map((fn) => fn()),
+      h('span', { class: 'grow' }),
+      h('button', { id: 'save-status', class: 'status-pill', onclick: () => S.state.status === 'needs-permission' && S.regrant() }),
+      h('button', { class: 'btn icon', title: 'Keyboard shortcuts', onclick: UI.help }, '?')
+    );
+  }
+
+  function refreshTopbar() {
+    if (!D.world || !T.current) return;
+    const name = $('map-name');
+    if (document.activeElement !== name) name.value = D.world.meta.name;
+    document.title = D.world.meta.name + ' — Map Builder';
+    $('undo-btn').disabled = !D.canUndo();
+    $('redo-btn').disabled = !D.canRedo();
+    const st = S.state, pill = $('save-status');
+    const time = st.savedAt ? ' · ' + st.savedAt.toLocaleTimeString() : '';
+    const text = {
+      draft: S.hasFileAccess ? 'Not saved to a file yet (kept in this browser)' : 'Draft kept in this browser · Save downloads a copy',
+      saved: 'Saved to ' + st.fileName + time,
+      pending: 'Saving to ' + st.fileName + '…',
+      saving: 'Saving to ' + st.fileName + '…',
+      'needs-permission': 'Click to keep saving to ' + st.fileName,
+      error: 'Could not save: ' + st.error,
+    }[st.status];
+    pill.textContent = text;
+    pill.className = 'status-pill ' + st.status;
+    $('save-btn').textContent = st.handle ? 'Save as' : 'Save';
+  }
+
+  UI.save = function () {
+    if (S.state.status === 'needs-permission') return S.regrant();
+    return S.saveAs();
+  };
+
+  UI.newMap = function () {
+    const name = h('input', { type: 'text', value: 'Untitled map', class: 'grow' });
+    const hasWork = D.list(R.NODES).length || D.list(Ref.CARDS).length;
+    const warn = hasWork && !S.state.handle ? h('p', { class: 'warn' }, 'The current map has never been saved to a file. Starting a new map replaces it.') : null;
+    const create = () => {
+      m.close();
+      S.newMap(name.value.trim() || 'Untitled map');
+    };
+    name.addEventListener('keydown', (e) => e.key === 'Enter' && create());
+    const m = UI.modal({
+      title: 'New map',
+      body: h('div', null, h('div', { class: 'row' }, h('label', null, 'Name'), name), warn),
+      buttons: [h('button', { class: 'btn', onclick: () => m.close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: create }, 'Create')],
+    });
+    name.select();
+  };
+
+  UI.help = function () {
+    const rows = [
+      ...T.list.map((t) => [t.key.toUpperCase(), t.name]),
+      ['1 / 2', 'Road and rail: straight / curve'], ['[ ]', 'Previous / next type, or smaller / larger brush'],
+      ['S', 'Snapping on / off (hold Alt to ignore it once)'], ['H', 'Grid on / off'],
+      ['Ctrl+Z', 'Undo'], ['Ctrl+Shift+Z', 'Redo'], ['Ctrl+S', 'Save'], ['Ctrl+O', 'Open'],
+      ['Delete', 'Delete selection'], ['Enter', 'Finish the path or polygon being drawn'], ['Esc / right-click', 'Cancel the current action'],
+      ['Wheel', 'Zoom'], ['Right or middle drag, Space+drag, arrows', 'Pan'], ['Home', 'Fit the whole map'],
+    ];
+    const m = UI.modal({
+      title: 'Keyboard shortcuts',
+      body: h('table', { class: 'keys' }, rows.map(([k, d]) => h('tr', null, h('td', null, h('kbd', null, k)), h('td', null, d)))),
+      buttons: [h('button', { class: 'btn primary', onclick: () => m.close() }, 'Close')],
+    });
+  };
+
+  // ---- tool bar and tool options -----------------------------------------------------------
+
+  function buildToolbar() {
+    let lastGroup = null;
+    for (const t of T.list) {
+      if (lastGroup && t.group !== lastGroup) $('toolbar').append(h('span', { class: 'tsep' }));
+      lastGroup = t.group;
+      $('toolbar').append(h('button', { class: 'tool', dataset: { tool: t.id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 22) + `<span>${t.short || t.name.split(' ')[0]}</span>`, onclick: () => T.set(t.id) }));
+    }
+  }
+
+  function refreshToolbar() {
+    if (!D.world || !T.current) return;
+    const cur = T.current;
+    for (const b of $('toolbar').children) b.classList.toggle('on', b.dataset.tool === cur.id);
+    const bar = $('subbar');
+    bar.replaceChildren(...(cur.subbar ? cur.subbar() : []).filter(Boolean));
+    bar.hidden = !bar.childElementCount;
+    refreshHint();
+  }
+
+  // ---- layers ------------------------------------------------------------------------------
+
+  function refreshLayers() {
+    const el = $('layers');
+    el.replaceChildren(h('div', { class: 'panel-title' }, 'Layers'));
+    for (const l of V.layers.slice().reverse()) {
+      el.append(h('div', { class: 'layer' + (l.visible ? '' : ' off') },
+        h('button', { class: 'mini', title: l.visible ? 'Hide' : 'Show', html: icon(l.visible ? 'eye' : 'eyeOff', 16), onclick: () => setLayer(l, 'visible', !l.visible) }),
+        h('span', { class: 'grow' }, l.name),
+        l.locked === null ? null : h('button', { class: 'mini' + (l.locked ? ' on' : ''), title: l.locked ? 'Unlock' : 'Lock', html: icon(l.locked ? 'lock' : 'unlock', 16), onclick: () => setLayer(l, 'locked', !l.locked) })));
+    }
+  }
+  function setLayer(l, key, val) {
+    l[key] = val;
+    try {
+      localStorage.setItem('mb.layers', JSON.stringify(V.layers.map(({ id, visible, locked }) => ({ id, visible, locked }))));
+    } catch (e) {}
+    // Deselect anything on a layer that can no longer be edited.
+    const keep = [...Sel.set].filter((k) => V.editable(K.byPath[k.slice(0, k.indexOf('|'))].layer));
+    if (keep.length !== Sel.set.size) Sel.setAll(keep);
+    refreshLayers();
+    MB.bus.emit('layers');
+  }
+  UI.setLayer = (id, key, val) => setLayer(V.layer(id), key, val);
+  function loadLayers() {
+    try {
+      for (const s of JSON.parse(localStorage.getItem('mb.layers') || '[]')) {
+        const l = V.layer(s.id);
+        if (l) {
+          l.visible = s.visible;
+          if (l.locked !== null) l.locked = !!s.locked;
+        }
+      }
+    } catch (e) {}
+  }
+
+  // ---- inspector ---------------------------------------------------------------------------
+
+  UI.inspectCard = function (c) {
+    const r = Ref.res.get(c.id) || {};
+    const upd = (label, patch) => D.transact(label, () => D.update(Ref.CARDS, c.id, patch));
+    const opacity = h('input', { type: 'range', min: 0.05, max: 1, step: 0.05, value: c.opacity });
+    opacity.addEventListener('input', () => {
+      if (!D.inTx()) D.begin('Card opacity');
+      D.update(Ref.CARDS, c.id, { opacity: +opacity.value });
+      V.request();
+    });
+    opacity.addEventListener('change', () => D.inTx() && D.commit());
+    const show = c.show || {};
+    const check = (label, key) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: show[key] !== false, onchange: (e) => upd('Card display', { show: Object.assign({}, show, { [key]: e.target.checked }) }) }), label);
+    const state = [
+      r.progress || (r.rasterState === 'error' ? 'Tiles: ' + r.rasterError : r.rasterState === 'ready' ? 'Tiles ready' : 'Tiles loading…'),
+      r.vectorState === 'error' ? 'Streets: ' + r.vectorError : r.vectorState === 'ready' ? 'Street lines ready' : 'Street lines loading…',
+    ];
+    return [
+      UI.title('Reference card'),
+      UI.field('Name', UI.text(c.name, (v) => upd('Rename card', { name: v || c.name }))),
+      UI.field('Scale', UI.num(c.scale, { min: 0.02, max: 50, step: 0.05 }, (v) => v && upd('Scale card', { scale: U.clamp(v, 0.02, 50) }))),
+      UI.field('Rotation (°)', UI.num(c.rotation, { step: 1 }, (v) => upd('Rotate card', { rotation: v || 0 }))),
+      UI.field('Opacity', opacity),
+      h('div', { class: 'checks' }, check('Map tiles', 'raster'), check('Street lines', 'vector')),
+      UI.readout('Real size', `${U.fmtLen(c.wMeters)} × ${U.fmtLen(c.hMeters)}`),
+      UI.readout('Size on map', `${U.fmtLen(c.wMeters * c.scale)} × ${U.fmtLen(c.hMeters * c.scale)}`),
+      UI.note(state.join(' · ')),
+      UI.actions([
+        h('button', { class: 'btn', onclick: () => upd('Reset card', { scale: 1, rotation: 0 }) }, 'Reset scale & rotation'),
+        h('button', { class: 'btn', onclick: () => Ref.refetch(c) }, 'Re-fetch'),
+        h('button', { class: 'btn danger', onclick: () => Ref.remove(c.id) }, 'Delete')]),
+      UI.note('Trace-only: nothing snaps to a card, and cards are left out of engine exports.'),
+      ...UI.cardExtras.flatMap((fn) => fn(c)),
+    ];
+  };
+
+  UI.inspectCardList = function () {
+    const cards = D.list(Ref.CARDS);
+    return [
+      UI.title('Reference cards'),
+      cards.length ? null : UI.note('Clip an area of OpenStreetMap into a card, then move, scale and rotate it to fit your compressed map.'),
+      ...cards.map((c) => h('div', { class: 'layer' + (c.hidden ? ' off' : '') },
+        h('button', { class: 'mini', html: icon(c.hidden ? 'eyeOff' : 'eye', 16), onclick: () => D.transact('Show/hide card', () => D.update(Ref.CARDS, c.id, { hidden: !c.hidden })) }),
+        h('button', { class: 'link grow', onclick: () => Ref.select(c.id) }, c.name),
+        h('span', { class: 'dim' }, '×' + c.scale))),
+      UI.actions([h('button', { class: 'btn primary', onclick: Ref.openPicker }, '+ New card…')]),
+    ];
+  };
+
+  function inspectMap() {
+    const m = D.world.meta, w = D.world;
+    const count = (label, n) => (n ? UI.readout(label, String(n)) : null);
+    return [
+      UI.title('Map'),
+      UI.field('Kind', UI.select(m.kind, [['area', 'Single area'], ['region', 'Region of several towns']], (v) => D.transact('Change map kind', () => D.update('meta', null, { kind: v })))),
+      UI.readout('Roads', w.roads.segments.length + ' segments · ' + U.fmtLen(R.totalLength())),
+      count('Rail segments', w.rail.segments.length),
+      count('Stations', w.rail.stations.length),
+      count('Zones', w.zones.length),
+      count('Lots', w.lots.length),
+      count('Buildings', w.buildings.length),
+      count('Greenery areas', w.greenery.length),
+      count('Hand-placed trees', w.trees.length),
+      count('Footpaths', w.footpaths.length),
+      count('Points of interest', w.pois.length),
+      count('Reference cards', w.referenceCards.length),
+      UI.note('Units are meters; X is east, Y is north, and the origin is the map center.'),
+    ];
+  }
+
+  function refreshInspector() {
+    if (!D.world || !T.current) return;
+    const el = $('inspector');
+    const active = document.activeElement;
+    if (active && el.contains(active) && (active.type === 'range' || active.type === 'color')) return; // don't rebuild under a drag
+    let content = null;
+    const items = Sel.items();
+    if (items.length) {
+      const paths = new Set(items.map((i) => i.path));
+      if (paths.size === 1) content = K.byPath[items[0].path].inspect(items.map((i) => i.obj));
+      if (!content) content = [UI.title(items.length + ' items selected'), UI.actions([UI.deleteBtn()])];
+    } else if (T.current.inspector) content = T.current.inspector();
+    if (!content) content = inspectMap();
+    el.replaceChildren(...content.filter(Boolean));
+  }
+  const refreshInspectorSoon = U.debounce(refreshInspector, 30);
+  UI.refreshInspector = refreshInspectorSoon;
+
+  // ---- status bar --------------------------------------------------------------------------
+
+  function buildStatusbar() {
+    $('statusbar').append(h('span', { id: 'st-pos' }), h('span', { id: 'st-zoom' }), h('span', { id: 'st-hint', class: 'grow' }), h('span', { id: 'st-attr' }));
+  }
+  function refreshStatus() {
+    const m = V.mouse;
+    $('st-pos').textContent = m.inside ? `X ${m.x.toFixed(1)} m   Y ${m.y.toFixed(1)} m` : 'X —   Y —';
+    const z = V.cam.zoom;
+    $('st-zoom').textContent = z >= 1 ? `1 m = ${z.toFixed(z < 10 ? 1 : 0)} px` : `1 px = ${(1 / z).toFixed(1)} m`;
+  }
+  function refreshHint() {
+    if (!D.world || !T.current) return;
+    $('st-hint').textContent = T.current.hint || '';
+    $('st-attr').textContent = D.list(Ref.CARDS).length ? 'Reference: © OpenStreetMap contributors' : '';
+  }
+
+  // ---- keyboard ----------------------------------------------------------------------------
+
+  function onKey(e) {
+    if (UI.modalOpen()) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    if (mod && key === 's') {
+      e.preventDefault();
+      if (!S.state.handle || S.state.status === 'needs-permission') UI.save();
+      return;
+    }
+    if (mod && key === 'o') {
+      e.preventDefault();
+      S.open();
+      return;
+    }
+    if (V.isTyping(e)) {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+    if (mod && key === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) D.redo();
+      else D.undo();
+      return;
+    }
+    if (mod && key === 'y') {
+      e.preventDefault();
+      D.redo();
+      return;
+    }
+    if (mod || e.altKey) return;
+    if (MB.view3d && MB.view3d.wantsKeys(e)) return; // the 3D camera is being steered
+    if (T.current.onKey && T.current.onKey(e)) {
+      e.preventDefault();
+      V.request();
+      return;
+    }
+    const tool = T.list.find((t) => t.key === key);
+    if (tool) return T.set(tool.id);
+    if (key === 's') {
+      T.opts.snap = !T.opts.snap;
+      T.saveOpts();
+      UI.toast('Snapping ' + (T.opts.snap ? 'on' : 'off'));
+    } else if (key === 'h') setLayer(V.layer('grid'), 'visible', !V.layer('grid').visible);
+    else if (key === 'home' || key === '0') V.fit();
+    else if (key === 'arrowleft') V.panBy(-80, 0);
+    else if (key === 'arrowright') V.panBy(80, 0);
+    else if (key === 'arrowup') V.panBy(0, -80);
+    else if (key === 'arrowdown') V.panBy(0, 80);
+    else if (key === '=' || key === '+') V.zoomAt(V.w / 2, V.h / 2, 1.25);
+    else if (key === '-') V.zoomAt(V.w / 2, V.h / 2, 0.8);
+    else return;
+    e.preventDefault();
+  }
+
+  // ---- wiring ------------------------------------------------------------------------------
+
+  UI.init = function () {
+    loadLayers();
+    buildTopbar();
+    buildToolbar();
+    buildStatusbar();
+    refreshLayers();
+    window.addEventListener('keydown', onKey);
+    D.on('change', () => {
+      refreshTopbar();
+      refreshInspectorSoon();
+      refreshHint();
+    });
+    D.on('load', () => {
+      if (T.current) refreshToolbar();
+    });
+    MB.bus.on('store', refreshTopbar);
+    MB.bus.on('sel', refreshInspectorSoon);
+    MB.bus.on('ref', refreshInspectorSoon);
+    MB.bus.on('inspector-live', refreshInspectorSoon);
+    MB.bus.on('tool', () => {
+      refreshToolbar();
+      refreshInspectorSoon();
+    });
+    MB.bus.on('hint', refreshHint);
+    MB.bus.on('mouse', refreshStatus);
+    MB.bus.on('view', refreshStatus);
+    MB.bus.on('opened', () => V.fit());
+  };
+  UI.refresh = function () {
+    refreshTopbar();
+    refreshToolbar();
+    refreshInspector();
+    refreshStatus();
+  };
+})();

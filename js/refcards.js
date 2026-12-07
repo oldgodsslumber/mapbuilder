@@ -1,0 +1,488 @@
+// Reference cards: clipped pieces of OpenStreetMap shown under the map for tracing.
+// A card is saved in the world file as a bounding box plus its own move / scale / rotate; the
+// tiles and street lines themselves are fetched once per card and cached in IndexedDB.
+// Trace-only: nothing snaps to a card and cards are stripped on engine export.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, D = MB.doc, S = MB.store;
+  const CARDS = 'referenceCards';
+  const Ref = (MB.ref = { CARDS, res: new Map(), selectedId: null });
+
+  const TILE_URL = (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+  const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+  const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
+  const MAX_TILES = 120, MAX_VECTOR_KM2 = 150, EARTH = 156543.03392804097;
+
+  // ---- Web Mercator ------------------------------------------------------------------------
+  const lon2x = (lon, z) => ((lon + 180) / 360) * 256 * 2 ** z;
+  const lat2y = (lat, z) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 256 * 2 ** z;
+  const x2lon = (x, z) => (x / (256 * 2 ** z)) * 360 - 180;
+  const y2lat = (y, z) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / (256 * 2 ** z)))) * 180) / Math.PI;
+
+  function sizeMeters(bbox) {
+    const [w, s, e, n] = bbox;
+    const k = EARTH * Math.cos((((s + n) / 2) * Math.PI) / 180);
+    return [(lon2x(e, 0) - lon2x(w, 0)) * k, (lat2y(s, 0) - lat2y(n, 0)) * k];
+  }
+  function tileCount(bbox, z) {
+    const [w, s, e, n] = bbox;
+    return (Math.floor(lon2x(e, z) / 256) - Math.floor(lon2x(w, z) / 256) + 1) * (Math.floor(lat2y(s, z) / 256) - Math.floor(lat2y(n, z) / 256) + 1);
+  }
+  function chooseZoom(bbox) {
+    for (let z = 18; z > 5; z--) if (tileCount(bbox, z) <= MAX_TILES) return z;
+    return 5;
+  }
+
+  // ---- card geometry -----------------------------------------------------------------------
+  // Card-local space: meters from the card center, x east, y north, before scale and rotation.
+
+  Ref.toLocal = function (c, x, y) {
+    const a = (c.rotation * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const dx = x - c.x, dy = y - c.y;
+    return [(dx * cos + dy * sin) / c.scale, (-dx * sin + dy * cos) / c.scale];
+  };
+  Ref.toWorld = function (c, lx, ly) {
+    const a = (c.rotation * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+    return [c.x + (lx * cos - ly * sin) * c.scale, c.y + (lx * sin + ly * cos) * c.scale];
+  };
+  Ref.corners = (c) => [
+    Ref.toWorld(c, -c.wMeters / 2, c.hMeters / 2),
+    Ref.toWorld(c, c.wMeters / 2, c.hMeters / 2),
+    Ref.toWorld(c, c.wMeters / 2, -c.hMeters / 2),
+    Ref.toWorld(c, -c.wMeters / 2, -c.hMeters / 2),
+  ];
+  Ref.hit = function (x, y) {
+    const list = D.list(CARDS);
+    for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i];
+      if (c.hidden) continue;
+      const [lx, ly] = Ref.toLocal(c, x, y);
+      if (Math.abs(lx) <= c.wMeters / 2 && Math.abs(ly) <= c.hMeters / 2) return c;
+    }
+    return null;
+  };
+  Ref.selected = () => (Ref.selectedId ? D.get(CARDS, Ref.selectedId) : null);
+  Ref.select = function (id) {
+    Ref.selectedId = id;
+    MB.bus.emit('sel');
+  };
+
+  // ---- data: cache first, network once -----------------------------------------------------
+
+  function resOf(id) {
+    let r = Ref.res.get(id);
+    if (!r) Ref.res.set(id, (r = { raster: null, rasterState: 'idle', vector: null, vectorState: 'idle', progress: '' }));
+    return r;
+  }
+
+  Ref.ensure = async function (card, force) {
+    const r = resOf(card.id);
+    if (r.rasterState === 'idle' || (force && r.rasterState !== 'loading')) loadRaster(card, r, force);
+    if (r.vectorState === 'idle' || (force && r.vectorState !== 'loading')) loadVector(card, r, force);
+  };
+
+  async function loadRaster(card, r, force) {
+    r.rasterState = 'loading';
+    try {
+      let rec = force ? null : await S.cacheGet(card.id + ':raster').catch(() => null);
+      if (!rec) {
+        rec = await fetchRaster(card, r);
+        await S.cacheSet(card.id + ':raster', rec).catch(() => {});
+      }
+      r.raster = await createImageBitmap(rec.blob);
+      r.rasterState = 'ready';
+    } catch (e) {
+      console.warn('Reference tiles failed', e);
+      r.rasterState = 'error';
+      r.rasterError = String((e && e.message) || e);
+    }
+    r.progress = '';
+    MB.view.request();
+    MB.bus.emit('ref');
+  }
+
+  async function fetchRaster(card, r) {
+    const [w, s, e, n] = card.bbox;
+    const z = chooseZoom(card.bbox);
+    const x0 = lon2x(w, z), x1 = lon2x(e, z), y0 = lat2y(n, z), y1 = lat2y(s, z);
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(x1 - x0));
+    cv.height = Math.max(1, Math.round(y1 - y0));
+    const c = cv.getContext('2d');
+    c.fillStyle = '#ddd';
+    c.fillRect(0, 0, cv.width, cv.height);
+    const jobs = [];
+    for (let tx = Math.floor(x0 / 256); tx <= Math.floor(x1 / 256); tx++) {
+      for (let ty = Math.floor(y0 / 256); ty <= Math.floor(y1 / 256); ty++) jobs.push([tx, ty]);
+    }
+    let done = 0, ok = 0;
+    const total = jobs.length;
+    const worker = async () => {
+      while (jobs.length) {
+        const [tx, ty] = jobs.shift();
+        try {
+          const resp = await fetch(TILE_URL(z, tx, ty));
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const bmp = await createImageBitmap(await resp.blob());
+          c.drawImage(bmp, tx * 256 - x0, ty * 256 - y0);
+          ok++;
+        } catch (err) {
+          /* leave the tile blank */
+        }
+        r.progress = `Loading tiles ${++done}/${total}`;
+        MB.view.request();
+      }
+    };
+    await Promise.all([worker(), worker()]); // two at a time, per the OSM tile usage policy
+    if (!ok) throw new Error('No map tiles could be loaded (offline, or the tile server refused).');
+    const blob = await new Promise((res) => cv.toBlob(res, 'image/webp', 0.9));
+    return { blob, z };
+  }
+
+  async function loadVector(card, r, force) {
+    r.vectorState = 'loading';
+    try {
+      let rec = force ? null : await S.cacheGet(card.id + ':vector').catch(() => null);
+      if (!rec) {
+        if ((card.wMeters * card.hMeters) / 1e6 > MAX_VECTOR_KM2) throw new Error('Area too large for street lines; tiles only.');
+        rec = await fetchVector(card);
+        await S.cacheSet(card.id + ':vector', rec).catch(() => {});
+      }
+      r.vector = buildPaths(rec.lines);
+      r.vectorState = 'ready';
+    } catch (e) {
+      console.warn('Reference streets failed', e);
+      r.vectorState = 'error';
+      r.vectorError = String((e && e.message) || e);
+    }
+    MB.view.request();
+    MB.bus.emit('ref');
+  }
+
+  const HIGHWAY_CLASS = {
+    motorway: 'major', trunk: 'major', primary: 'major', motorway_link: 'major', trunk_link: 'major', primary_link: 'major',
+    secondary: 'mid', tertiary: 'mid', secondary_link: 'mid', tertiary_link: 'mid',
+    residential: 'minor', unclassified: 'minor', living_street: 'minor', service: 'minor', road: 'minor',
+    footway: 'path', path: 'path', cycleway: 'path', pedestrian: 'path', steps: 'path', track: 'path', bridleway: 'path',
+  };
+
+  async function fetchVector(card) {
+    const [w, s, e, n] = card.bbox;
+    const box = `(${s},${w},${n},${e})`;
+    const q = `[out:json][timeout:40];(way["highway"]${box};way["railway"~"^(rail|subway|light_rail|tram)$"]${box};way["natural"="coastline"]${box};);out geom;`;
+    // the public query servers are often busy: try the next one before giving up
+    let data = null, lastErr = null;
+    for (const url of [OVERPASS_URL, 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+      try {
+        const resp = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+        if (!resp.ok) throw new Error('Overpass HTTP ' + resp.status);
+        data = await resp.json();
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (!data) throw lastErr || new Error('Overpass did not answer');
+    // Same projection as the tiles, so lines sit exactly on the raster.
+    const cx = (lon2x(w, 0) + lon2x(e, 0)) / 2, cy = (lat2y(n, 0) + lat2y(s, 0)) / 2;
+    const k = EARTH * Math.cos((((s + n) / 2) * Math.PI) / 180);
+    const lines = [];
+    for (const el of data.elements || []) {
+      if (el.type !== 'way' || !el.geometry) continue;
+      const t = el.tags || {};
+      const cls = t.natural === 'coastline' ? 'coast' : t.railway ? 'rail' : HIGHWAY_CLASS[t.highway];
+      if (!cls) continue;
+      const p = [];
+      for (const g of el.geometry) p.push(Math.round((lon2x(g.lon, 0) - cx) * k * 10) / 10, Math.round((cy - lat2y(g.lat, 0)) * k * 10) / 10);
+      lines.push({ c: cls, p });
+    }
+    return { lines };
+  }
+
+  // One Path2D per line class, in card-local canvas space (x east, y down = south).
+  function buildPaths(lines) {
+    const paths = {};
+    for (const l of lines) {
+      const path = paths[l.c] || (paths[l.c] = new Path2D());
+      path.moveTo(l.p[0], -l.p[1]);
+      for (let i = 2; i < l.p.length; i += 2) path.lineTo(l.p[i], -l.p[i + 1]);
+    }
+    return paths;
+  }
+
+  const VECTOR_STYLE = [
+    ['coast', '#63b6ee', 1.6, null],
+    ['path', '#8fc79a', 0.9, [4, 4]],
+    ['minor', '#f1e8d6', 1.2, null],
+    ['mid', '#ffd391', 1.9, null],
+    ['major', '#ffae57', 2.6, null],
+    ['rail', '#c7a2ff', 1.4, [7, 5]],
+  ];
+
+  // ---- drawing -----------------------------------------------------------------------------
+
+  Ref.draw = function (ctx) {
+    const V = MB.view;
+    const z = V.cam.zoom, dpr = window.devicePixelRatio || 1;
+    const active = MB.tools.current && MB.tools.current.id === 'reference';
+    for (const c of D.list(CARDS)) {
+      if (c.hidden) continue;
+      const r = resOf(c.id);
+      if (r.rasterState === 'idle' || r.vectorState === 'idle') Ref.ensure(c);
+      const [sx, sy] = V.w2s(c.x, c.y);
+      const k = z * c.scale;
+      const a = (-c.rotation * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+      ctx.setTransform(dpr * k * cos, dpr * k * sin, -dpr * k * sin, dpr * k * cos, dpr * sx, dpr * sy);
+      const w = c.wMeters, h = c.hMeters;
+      ctx.globalAlpha = c.opacity;
+      const show = c.show || {};
+      if (show.raster !== false && r.raster) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(r.raster, -w / 2, -h / 2, w, h);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+      }
+      if (show.vector !== false && r.vector) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-w / 2, -h / 2, w, h);
+        ctx.clip();
+        ctx.globalAlpha = Math.min(1, c.opacity + 0.35);
+        ctx.lineJoin = 'round';
+        for (const [cls, color, px, dash] of VECTOR_STYLE) {
+          if (!r.vector[cls] || (cls === 'path' && k < 0.5)) continue;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = px / k;
+          ctx.setLineDash(dash ? dash.map((d) => d / k) : []);
+          ctx.stroke(r.vector[cls]);
+        }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
+      if (active || c.id === Ref.selectedId) {
+        ctx.strokeStyle = c.id === Ref.selectedId ? V.COLORS.accent : 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = (c.id === Ref.selectedId ? 2 : 1) / k;
+        ctx.strokeRect(-w / 2, -h / 2, w, h);
+      }
+      V.screenSpace(ctx);
+      const msg = r.progress || (r.rasterState === 'error' && !r.raster ? 'Tiles unavailable: ' + r.rasterError : '');
+      if (msg) V.label(ctx, msg, sx, sy);
+    }
+    V.screenSpace(ctx);
+  };
+
+  // ---- creating and removing ---------------------------------------------------------------
+
+  Ref.create = function (bbox, name) {
+    const [w, h] = sizeMeters(bbox);
+    const V = MB.view;
+    const card = {
+      id: D.uid('r', CARDS), name: name || 'Card ' + (D.list(CARDS).length + 1), source: 'osm',
+      bbox: bbox.map((v) => Math.round(v * 1e6) / 1e6),
+      x: U.r2(V.cam.x), y: U.r2(V.cam.y), scale: 1, rotation: 0, opacity: 0.6,
+      wMeters: U.r2(w), hMeters: U.r2(h), show: { raster: true, vector: true }, hidden: false,
+    };
+    D.transact('Add reference card', () => D.add(CARDS, card));
+    Ref.ensure(card);
+    return card;
+  };
+
+  Ref.remove = function (id) {
+    D.transact('Delete reference card', () => D.remove(CARDS, id));
+    if (Ref.selectedId === id) Ref.select(null);
+    // The cache is left in place so undo brings the card back instantly.
+  };
+
+  Ref.refetch = function (card) {
+    Ref.ensure(card, true);
+  };
+
+  D.on('load', () => {
+    Ref.res.clear();
+    Ref.selectedId = null;
+  });
+
+  // ---- area picker (a small slippy map in a dialog) ----------------------------------------
+
+  Ref.openPicker = function () {
+    const h = U.h;
+    let st = { lon: -70.86, lat: 42.5, z: 12 };
+    try {
+      const saved = JSON.parse(localStorage.getItem('mb.picker') || 'null');
+      if (saved && isFinite(saved.lon)) st = saved;
+    } catch (e) {}
+    let sel = null; // [w, s, e, n]
+    let drawMode = false, drag = null;
+    const tiles = new Map();
+    const W = 880, H = 500;
+    const cv = h('canvas', { width: W, height: H, class: 'picker-map' });
+    const c = cv.getContext('2d');
+    const info = h('div', { class: 'picker-info' }, 'Shift+drag on the map (or press Draw area) to mark the area to clip.');
+    const nameInput = h('input', { type: 'text', placeholder: 'Card name, e.g. Downtown Lynn', class: 'grow' });
+    const searchInput = h('input', { type: 'text', placeholder: 'Find a place, e.g. Marblehead Harbor', class: 'grow' });
+    const drawBtn = h('button', { class: 'btn', onclick: () => setDraw(!drawMode) }, 'Draw area');
+    const createBtn = h('button', { class: 'btn primary', disabled: true }, 'Create card');
+
+    function setDraw(on) {
+      drawMode = on;
+      drawBtn.classList.toggle('on', on);
+      cv.style.cursor = on ? 'crosshair' : 'grab';
+    }
+    function tile(z, x, y) {
+      const key = z + '/' + x + '/' + y;
+      let img = tiles.get(key);
+      if (!img) {
+        img = new Image();
+        img.onload = paint;
+        img.src = TILE_URL(z, x, y);
+        tiles.set(key, img);
+      }
+      return img;
+    }
+    const toPx = (lon, lat) => [lon2x(lon, st.z) - lon2x(st.lon, st.z) + W / 2, lat2y(lat, st.z) - lat2y(st.lat, st.z) + H / 2];
+    const toLL = (px, py) => [x2lon(px - W / 2 + lon2x(st.lon, st.z), st.z), y2lat(py - H / 2 + lat2y(st.lat, st.z), st.z)];
+    function paint() {
+      c.fillStyle = '#2a2d31';
+      c.fillRect(0, 0, W, H);
+      const cx = lon2x(st.lon, st.z), cy = lat2y(st.lat, st.z);
+      const max = 2 ** st.z;
+      for (let tx = Math.floor((cx - W / 2) / 256); tx <= Math.floor((cx + W / 2) / 256); tx++) {
+        for (let ty = Math.floor((cy - H / 2) / 256); ty <= Math.floor((cy + H / 2) / 256); ty++) {
+          if (ty < 0 || ty >= max) continue;
+          const img = tile(st.z, ((tx % max) + max) % max, ty);
+          if (img.complete && img.naturalWidth) c.drawImage(img, Math.round(tx * 256 - cx + W / 2), Math.round(ty * 256 - cy + H / 2));
+        }
+      }
+      const box = drag && drag.kind === 'rect' ? drag.box : sel;
+      if (box) {
+        const [x0, y0] = toPx(box[0], box[3]), [x1, y1] = toPx(box[2], box[1]);
+        c.fillStyle = 'rgba(76,194,255,0.18)';
+        c.fillRect(x0, y0, x1 - x0, y1 - y0);
+        c.strokeStyle = '#4cc2ff';
+        c.lineWidth = 2;
+        c.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      }
+      c.fillStyle = 'rgba(255,255,255,0.8)';
+      c.fillRect(W - 190, H - 18, 190, 18);
+      c.fillStyle = '#222';
+      c.font = '11px system-ui, sans-serif';
+      c.textAlign = 'right';
+      c.fillText('© OpenStreetMap contributors', W - 6, H - 5);
+    }
+    function describe() {
+      if (!sel) return;
+      const [w, hh] = sizeMeters(sel);
+      const z = chooseZoom(sel);
+      const big = (w * hh) / 1e6 > MAX_VECTOR_KM2;
+      info.textContent = `${(w / 1000).toFixed(2)} × ${(hh / 1000).toFixed(2)} km · ${tileCount(sel, z)} tiles at zoom ${z}` + (big ? ' · too large for street lines (tiles only)' : ' · plus street lines');
+      createBtn.disabled = false;
+    }
+    const pos = (e) => {
+      const r = cv.getBoundingClientRect();
+      return [((e.clientX - r.left) * W) / r.width, ((e.clientY - r.top) * H) / r.height];
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      cv.setPointerCapture(e.pointerId);
+      const [px, py] = pos(e);
+      if (drawMode || e.shiftKey) {
+        const ll = toLL(px, py);
+        drag = { kind: 'rect', a: ll, box: [ll[0], ll[1], ll[0], ll[1]] };
+      } else drag = { kind: 'pan', px, py };
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const [px, py] = pos(e);
+      if (drag.kind === 'pan') {
+        const cx = lon2x(st.lon, st.z) - (px - drag.px), cy = lat2y(st.lat, st.z) - (py - drag.py);
+        st.lon = x2lon(cx, st.z);
+        st.lat = U.clamp(y2lat(cy, st.z), -85, 85);
+        drag.px = px;
+        drag.py = py;
+      } else {
+        const b = toLL(px, py), a = drag.a;
+        drag.box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+      }
+      paint();
+    });
+    cv.addEventListener('pointerup', () => {
+      if (drag && drag.kind === 'rect') {
+        const [w, hh] = sizeMeters(drag.box);
+        if (w > 20 && hh > 20) {
+          sel = drag.box;
+          describe();
+          setDraw(false);
+        }
+      }
+      drag = null;
+      paint();
+    });
+    cv.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const [px, py] = pos(e);
+        const before = toLL(px, py);
+        st.z = U.clamp(st.z + (e.deltaY < 0 ? 1 : -1), 3, 18);
+        // keep the point under the cursor fixed
+        st.lon = x2lon(lon2x(before[0], st.z) - (px - W / 2), st.z);
+        st.lat = y2lat(lat2y(before[1], st.z) - (py - H / 2), st.z);
+        paint();
+      },
+      { passive: false }
+    );
+    async function search() {
+      const q = searchInput.value.trim();
+      if (!q) return;
+      info.textContent = 'Searching…';
+      try {
+        const resp = await fetch(NOMINATIM_URL + '?format=json&limit=1&q=' + encodeURIComponent(q));
+        const hit = (await resp.json())[0];
+        if (!hit) {
+          info.textContent = 'No place found for "' + q + '".';
+          return;
+        }
+        st.lon = +hit.lon;
+        st.lat = +hit.lat;
+        const bb = hit.boundingbox.map(Number); // [south, north, west, east]
+        let z = 17;
+        while (z > 4 && (lon2x(bb[3], z) - lon2x(bb[2], z) > W * 0.8 || lat2y(bb[0], z) - lat2y(bb[1], z) > H * 0.8)) z--;
+        st.z = z;
+        if (!nameInput.value) nameInput.value = hit.display_name.split(',')[0];
+        info.textContent = hit.display_name;
+        paint();
+      } catch (e) {
+        info.textContent = 'Search failed (offline?).';
+      }
+    }
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') search();
+      e.stopPropagation();
+    });
+    const body = h('div', { class: 'picker' },
+      h('div', { class: 'row' }, searchInput, h('button', { class: 'btn', onclick: search }, 'Search'), drawBtn),
+      cv,
+      info,
+      h('div', { class: 'row' }, h('label', null, 'Name'), nameInput)
+    );
+    const modal = MB.ui.modal({
+      title: 'New reference card from OpenStreetMap',
+      body,
+      wide: true,
+      buttons: [h('button', { class: 'btn', onclick: () => modal.close() }, 'Cancel'), createBtn],
+    });
+    createBtn.onclick = () => {
+      try {
+        localStorage.setItem('mb.picker', JSON.stringify(st));
+      } catch (e) {}
+      modal.close();
+      const card = Ref.create(sel, nameInput.value.trim());
+      MB.tools.set('reference');
+      Ref.select(card.id);
+    };
+    setDraw(false);
+    paint();
+  };
+})();

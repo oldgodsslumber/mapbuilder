@@ -1,0 +1,530 @@
+// Export (M6). Two things leave the editor:
+//   1. a glTF binary (.glb) of the 3D view, a quick block-out that opens in any engine;
+//   2. an engine package: world.json (gameplay data, resolved buildings, graded roads), the
+//      heightmap as its own 16-bit PNG, a style-name manifest, forest density areas and tiling
+//      metadata for streaming. Reference cards and snapshots are left out.
+// Everything is read from the world; nothing here changes it.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, G = MB.geom, P = MB.poly, D = MB.doc, R = MB.roads, B = MB.buildings, ui = MB.ui;
+  const h = U.h;
+  const Ex = (MB.exporter = { TILE: 256 });
+  const enc = new TextEncoder();
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const safeName = () => (D.world.meta.name || 'world').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'world';
+
+  // ---- glTF binary ---------------------------------------------------------------------------
+
+  // meshes: [{name, group, position, normal, color (rgb floats, linear), index, material}]
+  // Returns a Blob. glTF is metres, Y up, right-handed; the scene is already in that space.
+  Ex.glbFromMeshes = function (meshes, extras) {
+    const parts = [], views = [], accessors = [], gMeshes = [], nodes = [], materials = [], matIndex = new Map();
+    let offset = 0;
+    const view = (typed, target) => {
+      const pad = (4 - (offset % 4)) % 4;
+      if (pad) {
+        parts.push(new Uint8Array(pad));
+        offset += pad;
+      }
+      views.push(Object.assign({ buffer: 0, byteOffset: offset, byteLength: typed.byteLength }, target ? { target } : {}));
+      parts.push(typed);
+      offset += typed.byteLength;
+      return views.length - 1;
+    };
+    const groupNodes = new Map();
+    const root = { name: (extras && extras.name) || 'Map', children: [] };
+    nodes.push(root);
+    for (const m of meshes) {
+      const count = m.position.length / 3;
+      if (!count) continue;
+      const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < m.position.length; i += 3) {
+        for (let k = 0; k < 3; k++) {
+          const val = m.position[i + k];
+          if (val < min[k]) min[k] = val;
+          if (val > max[k]) max[k] = val;
+        }
+      }
+      const attributes = {};
+      accessors.push({ bufferView: view(m.position, 34962), componentType: 5126, count, type: 'VEC3', min, max });
+      attributes.POSITION = accessors.length - 1;
+      if (m.normal) {
+        accessors.push({ bufferView: view(m.normal, 34962), componentType: 5126, count, type: 'VEC3' });
+        attributes.NORMAL = accessors.length - 1;
+      }
+      if (m.color) {
+        // vertex colours as normalised 16-bit RGBA
+        const c = new Uint16Array(count * 4);
+        for (let i = 0; i < count; i++) {
+          c[i * 4] = Math.round(U.clamp(m.color[i * 3], 0, 1) * 65535);
+          c[i * 4 + 1] = Math.round(U.clamp(m.color[i * 3 + 1], 0, 1) * 65535);
+          c[i * 4 + 2] = Math.round(U.clamp(m.color[i * 3 + 2], 0, 1) * 65535);
+          c[i * 4 + 3] = 65535;
+        }
+        accessors.push({ bufferView: view(c, 34962), componentType: 5123, normalized: true, count, type: 'VEC4' });
+        attributes.COLOR_0 = accessors.length - 1;
+      }
+      const prim = { attributes, mode: 4 };
+      if (m.index) {
+        accessors.push({ bufferView: view(m.index, 34963), componentType: 5125, count: m.index.length, type: 'SCALAR' });
+        prim.indices = accessors.length - 1;
+      }
+      const mat = m.material || { name: 'default', color: [1, 1, 1], opacity: 1 };
+      const key = JSON.stringify(mat);
+      if (!matIndex.has(key)) {
+        matIndex.set(key, materials.length);
+        materials.push(Object.assign({ name: mat.name, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [mat.color[0], mat.color[1], mat.color[2], mat.opacity], metallicFactor: 0, roughnessFactor: 1 } }, mat.opacity < 1 ? { alphaMode: 'BLEND' } : {}));
+      }
+      prim.material = matIndex.get(key);
+      gMeshes.push({ name: m.name, primitives: [prim] });
+      nodes.push({ name: m.name, mesh: gMeshes.length - 1 });
+      const gname = m.group || 'map';
+      if (!groupNodes.has(gname)) {
+        nodes.push({ name: gname, children: [] });
+        groupNodes.set(gname, nodes.length - 1);
+        root.children.push(nodes.length - 1);
+      }
+      // the mesh node was pushed just before any new group node
+      nodes[groupNodes.get(gname)].children.push(nodes.findIndex((n) => n.name === m.name && n.mesh === gMeshes.length - 1));
+    }
+    const tail = (4 - (offset % 4)) % 4;
+    if (tail) {
+      parts.push(new Uint8Array(tail));
+      offset += tail;
+    }
+    const json = {
+      asset: { version: '2.0', generator: 'Open World Map Builder' },
+      extras: Object.assign({ units: 'meters', up: '+Y', east: '+X', north: '-Z' }, extras || {}),
+      scene: 0, scenes: [{ name: root.name, nodes: [0] }], nodes, meshes: gMeshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: offset }],
+    };
+    if (!gMeshes.length) {
+      delete root.children; // glTF does not allow empty lists
+      delete json.meshes;
+      delete json.materials;
+      delete json.accessors;
+      delete json.bufferViews;
+      delete json.buffers;
+    }
+    let jb = enc.encode(JSON.stringify(json));
+    const jpad = (4 - (jb.length % 4)) % 4;
+    if (jpad) {
+      const padded = new Uint8Array(jb.length + jpad).fill(0x20);
+      padded.set(jb);
+      jb = padded;
+    }
+    const head = new DataView(new ArrayBuffer(20));
+    head.setUint32(0, 0x46546c67, true); // 'glTF'
+    head.setUint32(4, 2, true);
+    head.setUint32(8, 12 + 8 + jb.length + (offset ? 8 + offset : 0), true);
+    head.setUint32(12, jb.length, true);
+    head.setUint32(16, 0x4e4f534a, true); // 'JSON'
+    const out = [head, jb];
+    if (offset) {
+      const bh = new DataView(new ArrayBuffer(8));
+      bh.setUint32(0, offset, true);
+      bh.setUint32(4, 0x004e4942, true); // 'BIN'
+      out.push(bh, ...parts);
+    }
+    return new Blob(out, { type: 'model/gltf-binary' });
+  };
+  // The 3D view as a .glb. include: {ground, water, roads, rail, buildings, windows, trees} (false leaves one out)
+  Ex.glb = async function (include) {
+    const meshes = await MB.view3d.exportMeshes(include);
+    let tris = 0;
+    for (const m of meshes) tris += (m.index ? m.index.length : m.position.length / 3) / 3;
+    const blob = Ex.glbFromMeshes(meshes, { name: D.world.meta.name || 'Map', triangles: Math.round(tris) });
+    blob.triangles = Math.round(tris);
+    blob.meshCount = meshes.length;
+    return blob;
+  };
+
+  // ---- the engine's world.json ---------------------------------------------------------------
+
+  const tileKey = (x, y) => Math.floor(x / Ex.TILE) + '_' + Math.floor(y / Ex.TILE);
+  const count = (map, k) => k != null && map.set(k, (map.get(k) || 0) + 1);
+  const named = (map) => [...map].sort((a, b) => b[1] - a[1]).map(([name, uses]) => ({ name, uses }));
+
+  // opts.forestTrees: also list every forest/park tree individually (default: density areas only)
+  Ex.build = async function (opts) {
+    opts = opts || {};
+    const w = D.world, Tn = MB.terrain, TG = MB.treegen, M = MB.markings, Rail = MB.rail;
+    if (Tn.exists()) await Tn.flush();
+    const zAt = (x, y) => r2(Tn.groundAt(x, y));
+    const out = {
+      format: 'open-world-map-builder/engine-package', formatVersion: 1, worldVersion: w.version,
+      meta: Object.assign({}, w.meta, { exported: new Date().toISOString() }),
+      coordinates: { units: 'meters', x: 'east', y: 'north', z: 'up', origin: 'map centre', angles: 'degrees, anticlockwise from east' },
+      styleLibrary: U.clone(w.styleLibrary),
+    };
+
+    // terrain: the heightmap goes out as its own file
+    const tm = Tn.exists() ? Tn.meta() : null;
+    let heightPng = null;
+    if (tm && tm.heightmapPng16) {
+      heightPng = Uint8Array.from(atob(tm.heightmapPng16), (c) => c.charCodeAt(0));
+      out.terrain = {
+        heightmapFile: 'heightmap.png', bitDepth: 16, samples: tm.size, sampleMeters: tm.sampleMeters, originX: tm.originX, originY: tm.originY, sizeMeters: (tm.size - 1) * tm.sampleMeters,
+        minHeight: tm.minHeight, maxHeight: tm.maxHeight, seaLevel: tm.seaLevel, firstRow: 'north',
+        decode: 'height in metres = minHeight + (pixel / 65535) * (maxHeight - minHeight); column 0 is the west edge, row 0 the north edge',
+        note: 'This is the painted ground. Roads, rail and building pads are graded on top of it in the editor; their heights are given per road point and per building (groundHeight).',
+      };
+    } else out.terrain = { heightmapFile: null, flatHeight: Tn.BASE, seaLevel: 0 };
+    out.water = U.clone(w.water);
+    out.biomeRegions = U.clone(w.biomeRegions);
+
+    // roads: stored data plus everything resolved (limits, lanes, widths, graded centre line)
+    const laneIds = new Map(); // seg id -> [{id, dir, index, offset}]
+    for (const s of w.roads.segments) laneIds.set(s.id, R.lanes(s).map((l) => ({ id: s.id + ':' + l.dir + ':' + l.index, dir: l.dir, index: l.index, offset: r2(l.offset) })));
+    const connections = [];
+    for (const n of w.roads.nodes) {
+      if (R.segsAt(n.id).length < 2) continue;
+      const custom = new Set(w.roads.laneConnections.filter((c) => c.node === n.id).map((c) => c.from));
+      for (const [from, to] of M.connections(n.id)) connections.push({ node: n.id, from, to: [...to], edited: custom.has(from) });
+    }
+    out.roads = {
+      nodes: w.roads.nodes.map((n) => Object.assign({}, n, { z: zAt(n.x, n.y), segments: R.segsAt(n.id).map((s) => s.id) })),
+      segments: w.roads.segments.map((s) => {
+        const t = R.type(s), d = R.dims(s, t), prof = Tn.roadProfile(s);
+        return Object.assign(U.clone(s), {
+          resolved: {
+            speedLimitMph: R.speedLimit(s), oneWay: !!t.oneWay, service: !!t.service, surface: t.surface, laneCount: d.lanes, laneWidth: t.laneWidth,
+            roadwayWidth: r2(d.roadway), totalWidth: r2(d.total), sidewalkWidth: t.sidewalk || 0, medianWidth: t.median || 0, parking: t.parking || 'none',
+            length: r2(R.geo(s).len), lanes: laneIds.get(s.id),
+            centerline: prof.map((p) => [r2(p.x), r2(p.y), r2(p.z)]), bridge: prof.some((p) => p.bridge),
+          },
+        });
+      }),
+      laneConnections: connections,
+      markings: U.clone(w.roads.markings),
+    };
+    // Roundabouts: the ring is ordinary one-way road segments (above); this lists what belongs together.
+    const RBm = MB.roundabouts;
+    out.roundabouts = (w.roundabouts || []).map((rb) => {
+      const sh = RBm.shape(rb);
+      return {
+        id: rb.id, name: rb.name || null, size: sh.size.id, center: [rb.x, rb.y, zAt(rb.x, rb.y)],
+        outerDiameter: sh.size.d, ringRadius: r2(sh.radius), ringWidth: r2(sh.width), ringLanes: sh.lanes, islandRadius: r2(sh.island), island: 'grass',
+        circulation: RBm.CIRCULATION, trafficSide: 'right',
+        ringSegments: RBm.ringSegs(rb).map((s) => s.id), ringNodes: RBm.ringNodes(rb).map((n) => n.id),
+        arms: RBm.arms(rb).map((a) => ({ segment: a.seg.id, node: a.node.id, bearing: r2((Math.atan2(a.dir[1], a.dir[0]) * 180) / Math.PI), twoWay: a.twoWay, entersHere: a.twoWay || a.seg.to === a.node.id, exitsHere: a.twoWay || a.seg.from === a.node.id, yield: true, splitterIsland: a.twoWay })),
+      };
+    });
+    out.footpaths = U.clone(w.footpaths).map((f) => {
+      const pts = f.points || f.path || f.polyline;
+      const pt = MB.paths.type(f);
+      return pts ? Object.assign(f, { pathType: pt.id, heights: pts.map((p) => zAt(p[0], p[1])), resolved: { type: pt.id, name: pt.name, width: MB.paths.width(f), surface: pt.surface, length: r2(G.polyLen(pts)) } }) : f;
+    });
+    out.rail = {
+      nodes: w.rail.nodes.map((n) => Object.assign({}, n)),
+      segments: w.rail.segments.map((s) => Object.assign(U.clone(s), { resolved: { centerline: Tn.railProfile(s).map((p) => [r2(p.x), r2(p.y), r2(p.z)]), length: r2(Rail.geo(s).len) } })),
+      lines: U.clone(w.rail.lines), stations: U.clone(w.rail.stations),
+    };
+    out.zones = U.clone(w.zones);
+    out.lots = U.clone(w.lots);
+    out.buildings = w.buildings.filter((b) => b.resolved && b.resolved.footprint.length >= 3).map((b) => {
+      const c = P.centroid(b.resolved.footprint);
+      return Object.assign(U.clone(b), { groundHeight: r2(Tn.padHeight(b)), center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
+    });
+    out.designs = U.clone(w.designs);
+    out.pois = w.pois.map((p) => Object.assign(U.clone(p), { z: zAt(p.x, p.y), tile: tileKey(p.x, p.y) }));
+    out.greenery = U.clone(w.greenery);
+
+    // trees: single trees (hand-placed, street, yard) listed one by one; forests, parks and
+    // lawns as density areas the engine fills with its own foliage tools
+    const prevForce = TG.forceAll;
+    TG.forceAll = true;
+    const trees = [];
+    const push = (t, source, ref) => trees.push({ x: t.x, y: t.y, z: zAt(t.x, t.y), species: t.species, scale: t.scale || 1, source, ref: ref || null });
+    try {
+      for (const t of w.trees) push(t, 'placed', t.id);
+      for (const s of w.roads.segments) for (const t of TG.forSeg(s)) push(t, 'street', s.id);
+      for (const b of w.buildings) if (b.resolved && b.resolved.footprint.length >= 3) for (const t of TG.forBuilding(b)) push(t, 'yard', b.id);
+      out.forestAreas = [];
+      for (const g of w.greenery) {
+        const ta = TG.areaOf(g.id);
+        if (!ta) continue;
+        const list = TG.forArea(g), c = P.centroid(g.polygon);
+        const biome = B.biome(B.biomeAt(c[0], c[1]));
+        const area = Math.abs(P.area(g.polygon)) - (g.holes || []).reduce((a, hole) => a + Math.abs(P.area(hole)), 0);
+        out.forestAreas.push({
+          id: ta.id, greenery: g.id, kind: g.kind, polygon: U.clone(g.polygon), holes: U.clone(g.holes || []), areaM2: Math.round(area),
+          density: ta.density, treesPer100m2: r2(ta.density * 2.5), clearings: ta.clearings, seed: ta.seed,
+          species: ta.species ? [{ v: ta.species, w: 1 }] : U.clone(biome.treeSpecies || [{ v: 'maple', w: 1 }]), biome: biome.id,
+          editorTreeCount: list.length, treesListed: !!opts.forestTrees,
+        });
+        if (opts.forestTrees) for (const t of list) push(t, 'area', ta.id);
+      }
+    } finally {
+      TG.forceAll = prevForce;
+    }
+    // sort trees by tile so each tile owns one run of the list
+    trees.forEach((t) => (t.tile = tileKey(t.x, t.y)));
+    trees.sort((a, b) => (a.tile < b.tile ? -1 : a.tile > b.tile ? 1 : 0));
+    out.trees = trees;
+
+    // ---- style-name manifest: every name an engine has to map to a real asset
+    const m = { wallMaterials: new Map(), windowStyles: new Map(), roofTypes: new Map(), roofMaterials: new Map(), buildingFeatures: new Map(), buildingTypes: new Map(), biomes: new Map(), treeSpecies: new Map(), roadSurfaces: new Map(), roadTypes: new Map(), railTypes: new Map(), railGrades: new Map(), waterKinds: new Map(), greeneryKinds: new Map(), poiTypes: new Map(), designs: new Map() };
+    for (const b of out.buildings) {
+      const r = b.resolved;
+      count(m.wallMaterials, r.wallMaterial);
+      count(m.windowStyles, r.windowStyle);
+      for (const f of r.facades || []) if (f.windowStyle !== r.windowStyle) count(m.windowStyles, f.windowStyle);
+      count(m.roofTypes, r.roof);
+      if (r.roofMaterial) count(m.roofMaterials, r.roofMaterial);
+      for (const f of r.features || []) count(m.buildingFeatures, f);
+      count(m.buildingTypes, b.buildingType);
+      count(m.biomes, r.biome);
+      if (b.designId) count(m.designs, b.designId);
+    }
+    for (const t of trees) count(m.treeSpecies, t.species);
+    for (const a of out.forestAreas) for (const s of a.species) if (!m.treeSpecies.has(s.v)) m.treeSpecies.set(s.v, 0);
+    for (const s of out.roads.segments) {
+      count(m.roadSurfaces, s.resolved.surface);
+      count(m.roadTypes, s.roadType);
+    }
+    for (const s of w.rail.segments) {
+      count(m.railTypes, s.railType);
+      count(m.railGrades, s.grade);
+    }
+    for (const x of w.water) count(m.waterKinds, x.kind);
+    for (const x of w.greenery) count(m.greeneryKinds, x.kind);
+    for (const x of w.pois) count(m.poiTypes, x.type);
+    for (const r of w.biomeRegions) count(m.biomes, r.biome);
+    count(m.biomes, w.meta.baseBiome);
+    const manifest = { format: 'open-world-map-builder/style-manifest', formatVersion: 1, map: w.meta.name, note: 'Every style name used by this map. Map each one to a real mesh, material or prefab in the engine. "uses" counts how many objects carry the name (0 = only inside a forest density mix).' };
+    for (const k in m) manifest[k] = named(m[k]);
+    const windowSpec = MB.view3d.WINDOWS || {};
+    manifest.windowSizes = Object.fromEntries(manifest.windowStyles.map((x) => [x.name, windowSpec[x.name] ? { width: windowSpec[x.name][0], height: windowSpec[x.name][1], spacing: windowSpec[x.name][2] } : null]));
+
+    // ---- tiles for streaming
+    const tiles = new Map();
+    const tile = (key) => {
+      if (!tiles.has(key)) {
+        const [ix, iy] = key.split('_').map(Number);
+        tiles.set(key, { key, ix, iy, bbox: [ix * Ex.TILE, iy * Ex.TILE, (ix + 1) * Ex.TILE, (iy + 1) * Ex.TILE], buildings: [], lots: [], roadSegments: [], railSegments: [], pois: [], water: [], forestAreas: [], treeStart: 0, treeCount: 0 });
+      }
+      return tiles.get(key);
+    };
+    const span = (box, fn) => {
+      for (let ix = Math.floor(box[0] / Ex.TILE); ix <= Math.floor(box[2] / Ex.TILE); ix++) for (let iy = Math.floor(box[1] / Ex.TILE); iy <= Math.floor(box[3] / Ex.TILE); iy++) fn(tile(ix + '_' + iy));
+    };
+    for (const b of out.buildings) tile(b.tile).buildings.push(b.id);
+    for (const l of w.lots) {
+      const c = P.centroid(l.polygon);
+      tile(tileKey(c[0], c[1])).lots.push(l.id);
+    }
+    for (const p of out.pois) tile(p.tile).pois.push(p.id);
+    // linear and area things are listed in every tile they touch
+    for (const s of out.roads.segments) {
+      const seen = new Set();
+      for (const p of s.resolved.centerline) seen.add(tileKey(p[0], p[1]));
+      for (const k of seen) tile(k).roadSegments.push(s.id);
+    }
+    for (const s of out.rail.segments) {
+      const seen = new Set();
+      for (const p of s.resolved.centerline) seen.add(tileKey(p[0], p[1]));
+      for (const k of seen) tile(k).railSegments.push(s.id);
+    }
+    for (const x of w.water) span(G.bbox(x.polygon), (t) => t.water.push(x.id));
+    for (const a of out.forestAreas) span(G.bbox(a.polygon), (t) => t.forestAreas.push(a.id));
+    trees.forEach((t, i) => {
+      const tl = tile(t.tile);
+      if (!tl.treeCount) tl.treeStart = i;
+      tl.treeCount++;
+    });
+    const list = [...tiles.values()].sort((a, b) => a.iy - b.iy || a.ix - b.ix);
+    let bounds = null;
+    for (const t of list) bounds = bounds ? [Math.min(bounds[0], t.bbox[0]), Math.min(bounds[1], t.bbox[1]), Math.max(bounds[2], t.bbox[2]), Math.max(bounds[3], t.bbox[3])] : t.bbox.slice();
+    const tiling = {
+      format: 'open-world-map-builder/tiles', formatVersion: 1, tileSizeMeters: Ex.TILE, key: 'ix_iy, where ix = floor(x / tileSize) and iy = floor(y / tileSize)', bounds: bounds || [0, 0, 0, 0],
+      terrain: tm ? { samplesPerTile: Ex.TILE / tm.sampleMeters, note: 'heightmap column = (x - originX) / sampleMeters, row = (originY + sizeMeters - y) / sampleMeters' } : null,
+      note: 'Buildings, lots and points of interest belong to the tile holding their centre. Roads, rail, water and forest areas are listed in every tile they touch. Trees in world.json are sorted by tile: each tile owns trees[treeStart .. treeStart + treeCount).',
+      tiles: list,
+    };
+    out.bounds = tiling.bounds;
+    return { world: out, manifest, tiling, heightPng };
+  };
+
+  const README = (name, hasGlb) => `${name} - engine package from Open World Map Builder
+=====================================================================
+
+world.json      The map. Roads, lanes, speed limits, rail, lots, buildings (with their resolved
+                look, so nothing has to be re-rolled), designs, points of interest, single trees,
+                forest density areas, water and the style library.
+heightmap.png   16-bit greyscale heightmap. See world.json > terrain for size and decoding.
+manifest.json   Every style name the map uses (wall materials, window styles, roof types, tree
+                species, road surfaces...). Map each name to a real asset in the engine.
+tiles.json      256 m streaming tiles and what each one holds.
+${hasGlb ? 'blockout.glb    The 3D view as a glTF model, for a quick look at scale and layout.\n' : ''}
+Coordinates in the JSON files
+  metres; X = east, Y = north, Z = up; origin at the map centre.
+  Unreal:        X = y * 100, Y = x * 100, Z = z * 100   (centimetres, Z up, left-handed)
+  Unity:         X = x, Y = z, Z = y                      (metres, Y up, left-handed)
+  Godot:         X = x, Y = z, Z = -y                     (metres, Y up, right-handed)
+
+Coordinates in blockout.glb
+  standard glTF: metres, Y up, east = +X, north = -Z. Engine importers convert this themselves.
+
+Heights
+  world.json > terrain describes the painted ground. Road and rail centre lines carry their own
+  graded heights; each building has groundHeight, the level of its flattened pad.
+
+Trees
+  world.json > trees lists single trees (hand-placed, street and yard trees).
+  world.json > forestAreas gives forests, parks and lawns as outlines with a density
+  (trees per 100 square metres), a clearing amount, a seed and a weighted species mix,
+  ready for the engine's own foliage tools.
+`;
+
+  // The package as a list of files: [{path, data: Uint8Array}]
+  Ex.package = async function (opts) {
+    opts = opts || {};
+    const built = await Ex.build(opts);
+    const files = [
+      { path: 'world.json', data: enc.encode(JSON.stringify(built.world)) },
+      { path: 'manifest.json', data: enc.encode(JSON.stringify(built.manifest, null, 1)) },
+      { path: 'tiles.json', data: enc.encode(JSON.stringify(built.tiling)) },
+    ];
+    if (built.heightPng) files.push({ path: 'heightmap.png', data: built.heightPng });
+    if (opts.glb) files.push({ path: 'blockout.glb', data: new Uint8Array(await (await Ex.glb(opts.include)).arrayBuffer()) });
+    files.push({ path: 'README.txt', data: enc.encode(README(D.world.meta.name || 'Map', !!opts.glb)) });
+    return { files, built };
+  };
+
+  // ---- zip (stored, no compression: the big parts are already compressed or binary) -----------
+
+  let crcTable = null;
+  function crc32(bytes) {
+    if (!crcTable) {
+      crcTable = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        crcTable[n] = c >>> 0;
+      }
+    }
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  Ex.zip = function (files, folder) {
+    const parts = [], central = [];
+    let offset = 0;
+    const now = new Date();
+    const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    for (const f of files) {
+      const name = enc.encode((folder ? folder + '/' : '') + f.path), crc = crc32(f.data), size = f.data.length;
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true);
+      lh.setUint16(4, 20, true);
+      lh.setUint16(6, 0x0800, true); // names are UTF-8
+      lh.setUint16(8, 0, true);
+      lh.setUint16(10, time, true);
+      lh.setUint16(12, date, true);
+      lh.setUint32(14, crc, true);
+      lh.setUint32(18, size, true);
+      lh.setUint32(22, size, true);
+      lh.setUint16(26, name.length, true);
+      parts.push(lh, name, f.data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true);
+      ch.setUint16(4, 20, true);
+      ch.setUint16(6, 20, true);
+      ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true);
+      ch.setUint16(12, time, true);
+      ch.setUint16(14, date, true);
+      ch.setUint32(16, crc, true);
+      ch.setUint32(20, size, true);
+      ch.setUint32(24, size, true);
+      ch.setUint16(28, name.length, true);
+      ch.setUint32(42, offset, true);
+      central.push(ch, name);
+      offset += 30 + name.length + size;
+    }
+    let csize = 0;
+    for (const c of central) csize += c.byteLength;
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, csize, true);
+    end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, end], { type: 'application/zip' });
+  };
+
+  // ---- saving ---------------------------------------------------------------------------------
+
+  function download(blob, name) {
+    const a = h('a', { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  const mb = (bytes) => (bytes / 1048576 < 10 ? (bytes / 1048576).toFixed(1) : Math.round(bytes / 1048576)) + ' MB';
+
+  Ex.open = function () {
+    const layers = [['ground', 'Terrain'], ['water', 'Water'], ['roads', 'Roads'], ['rail', 'Rail'], ['buildings', 'Buildings'], ['windows', 'Windows and doors'], ['trees', 'Trees']];
+    const include = Object.fromEntries(layers.map(([k]) => [k, true]));
+    const o = { glb: true, forestTrees: false };
+    const status = h('div', { class: 'note', id: 'export-status' }, '');
+    const check = (label, obj, key, id) => h('label', { class: 'check' }, h('input', { type: 'checkbox', id: id || null, checked: !!obj[key], onchange: (e) => (obj[key] = e.target.checked) }), label);
+    let busy = false;
+    const run = async (label, fn) => {
+      if (busy) return;
+      busy = true;
+      status.className = 'note';
+      status.textContent = label + '…';
+      await new Promise((r) => setTimeout(r, 30)); // let the message paint before the heavy work
+      try {
+        status.textContent = await fn();
+      } catch (e) {
+        console.error(e);
+        status.className = 'note warn';
+        status.textContent = e && e.name === 'AbortError' ? 'Cancelled.' : 'Export failed: ' + (e && e.message ? e.message : e) + (/allocation|memory|length/i.test(String(e && e.message)) ? '. The model may be too big: try leaving out trees.' : '');
+      }
+      busy = false;
+    };
+    const w = D.world;
+    const body = h('div', { class: 'export' },
+      h('div', { class: 'lib-section' },
+        h('div', { class: 'lib-h' }, 'Block-out model (glTF)'),
+        h('div', { class: 'note' }, 'The 3D view as one .glb file: plain coloured shapes at true size, for checking scale and layout in any engine. Metres, Y up, north is −Z.'),
+        h('div', { class: 'checks wrap' }, layers.map(([k, label]) => check(label, include, k, 'export-inc-' + k))),
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', id: 'export-glb', onclick: () => run('Building the model', async () => {
+          const blob = await Ex.glb(include);
+          download(blob, safeName() + '.glb');
+          return `Saved ${safeName()}.glb · ${blob.triangles.toLocaleString()} triangles · ${mb(blob.size)}`;
+        }) }, 'Download .glb'))),
+      h('div', { class: 'lib-section' },
+        h('div', { class: 'lib-h' }, 'Engine package'),
+        h('div', { class: 'note' }, 'world.json with roads, lanes, speed limits, buildings and their resolved look, plus the heightmap, a manifest of every style name to map to real assets, forest density areas and 256 m streaming tiles. Reference cards and snapshots are left out.'),
+        h('div', { class: 'checks wrap' },
+          check('Include the block-out model', o, 'glb', 'export-opt-glb'),
+          check('List every forest tree one by one (bigger file)', o, 'forestTrees', 'export-opt-forest')),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn primary', id: 'export-zip', onclick: () => run('Building the package', async () => {
+            const pk = await Ex.package({ glb: o.glb, forestTrees: o.forestTrees, include });
+            const blob = Ex.zip(pk.files, safeName() + ' export');
+            download(blob, safeName() + ' export.zip');
+            return `Saved ${safeName()} export.zip · ${pk.files.length} files · ${mb(blob.size)}`;
+          }) }, 'Download package (.zip)'),
+          window.showDirectoryPicker ? h('button', { class: 'btn', id: 'export-folder', title: 'Write the files straight into a folder you pick', onclick: () => run('Building the package', async () => {
+            const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+            const pk = await Ex.package({ glb: o.glb, forestTrees: o.forestTrees, include });
+            for (const f of pk.files) {
+              const fh = await dir.getFileHandle(f.path, { create: true });
+              const ws = await fh.createWritable();
+              await ws.write(f.data);
+              await ws.close();
+            }
+            return `Wrote ${pk.files.length} files into "${dir.name}".`;
+          }) }, 'Save into a folder…') : null)),
+      h('div', { class: 'note' }, `This map: ${w.roads.segments.length} road segments · ${w.buildings.length} buildings · ${w.designs.length} designs · ${w.pois.length} points of interest${MB.terrain.exists() ? ' · terrain' : ' · no terrain yet'}.`),
+      status);
+    const m = ui.modal({ title: 'Export', body, wide: true, buttons: [h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done')] });
+  };
+
+  ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'export-btn', title: 'Export a glTF block-out or an engine package', onclick: () => Ex.open() }, 'Export'));
+})();

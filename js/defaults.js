@@ -1,0 +1,291 @@
+// Seed data for a new world's styleLibrary. Once a world exists, its own copy is what gets edited
+// (in the Style Library view). Style kits store intent ("clapboard", "double-hung-6over6"), never
+// textures: the 2D map and 3D preview draw a simple stand-in, the engine maps names to real assets.
+(function () {
+  const MB = window.MB;
+
+  // Vocabulary the Style Library offers. Names are what gets exported.
+  const vocab = {
+    wallMaterials: ['clapboard', 'shingle', 'brick', 'stucco', 'vinyl-siding', 'wood-siding', 'stone', 'concrete', 'glass', 'metal-panel', 'adobe',
+      'board-and-batten', 'fiber-cement', 'painted-brick', 'brick-veneer', 'fieldstone', 'log', 'corrugated-metal', 'half-timber'],
+    roofTypes: ['gable', 'hip', 'flat', 'mansard', 'gambrel', 'shed', 'cross-gable', 'saltbox', 'jerkinhead', 'pyramid', 'butterfly', 'parapet'],
+    roofMaterials: ['asphalt-shingle', 'standing-seam-metal', 'slate', 'clay-tile', 'wood-shake', 'membrane'],
+    windowStyles: ['double-hung-6over6', 'double-hung-2over2', 'double-hung-1over1', 'casement', 'picture', 'bay', 'storefront', 'curtain-wall', 'ribbon', 'arched', 'industrial-grid', 'small-punched'],
+    surfaces: ['asphalt', 'dirt', 'concrete', 'cobblestone'],
+  };
+
+  // 'a:3,b' -> [{v:'a', w:3}, {v:'b', w:1}]
+  const W = (s) => s.split(',').map((p) => {
+    const [v, w] = p.trim().split(':');
+    return { v, w: w ? +w : 1 };
+  });
+
+  // Named colours offered next to every colour box in the building inspector.
+  vocab.swatches = {
+    wallColor: [['White', '#f2efe6'], ['Cream', '#e8dcc0'], ['Sand', '#d8cdb8'], ['Tan', '#c2b59b'], ['Taupe', '#a79b84'], ['Butter yellow', '#e3cf8a'], ['Sage', '#9aa58f'], ['Forest green', '#4f5d48'],
+      ['Sky blue', '#b9cfe0'], ['Slate blue', '#5f7a92'], ['Navy', '#2b3a55'], ['Dove grey', '#b8bdc0'], ['Charcoal', '#3d4347'], ['Barn red', '#7c2f2a'], ['Blush', '#e8c9c0'], ['Adobe', '#c9a27e'], ['Terracotta', '#b56b4b'],
+      ['Red brick', '#8a4a3a'], ['Dark red brick', '#6b3a2e'], ['Orange brick', '#a35f4a'], ['Buff brick', '#b08a6a'], ['Brown brick', '#5f4a42'], ['Grey brick', '#9a9390'], ['Grey stone', '#a8a39a'], ['Log brown', '#7a5a3c']],
+    roofColor: [['Charcoal', '#3a3d42'], ['Black', '#26282b'], ['Weathered grey', '#6a6f73'], ['Brown', '#5a5148'], ['Cedar', '#7a5f48'], ['Terracotta', '#b5553c'], ['Green', '#3f5a48'], ['Blue-grey', '#4f5d6b'], ['Galvanised', '#8a8f93'], ['Red', '#7a3028']],
+    trimColor: [['White', '#ffffff'], ['Cream', '#f1ece0'], ['Black', '#2a2d33'], ['Dark green', '#2f4a3a'], ['Dark red', '#5a2f28'], ['Navy', '#1f3040'], ['Grey', '#8a8f93'], ['Brown', '#4a4038']],
+  };
+  // Some materials bring their own colours: a brick wall is brick-coloured unless it is painted.
+  // (A biome's "Brick colours" list replaces the brick entry.)
+  vocab.materialColors = {
+    brick: W('#8a4a3a:4,#7a3f33:3,#a35f4a:3,#6b3a2e:2,#b08a6a:2,#5f4a42,#9a9390'),
+    stone: W('#a8a39a:3,#8f8a80:2,#c2bcae:2,#77736c'),
+    fieldstone: W('#9a9282:3,#857c6c:2,#b3aa98'),
+    log: W('#7a5a3c:3,#8f6a45:2,#5f4630'),
+    'clay-tile': W('#b5553c:4,#a8603f:2,#8a4a3a,#c47a4f'),
+    'wood-shake': W('#7a6a58:3,#6a6258:2,#8a7a65'),
+  };
+  vocab.brickLike = ['brick', 'brick-veneer'];
+
+  // What this version added to the built-in biomes and building types. Kept apart from the
+  // original lists so a map made earlier can be given exactly these additions when it is opened.
+  const BRICKS = 'brickColors';
+  const added = {
+    biomes: {
+      'classic-northeast-urban': { wallColors: '#6b3a2e,#d8d2c4,#4f5a52', wallMaterials: 'brick-veneer:2,painted-brick:2,fiber-cement', roofTypes: 'parapet:2,cross-gable', roofColors: '#2f3134,#6a6f73', roofMaterials: 'asphalt-shingle:5,membrane:3,slate:2,standing-seam-metal', [BRICKS]: '#8a4a3a:4,#7a3f33:4,#6b3a2e:3,#a35f4a:2,#5f4a42' },
+      'coastal-new-england': { wallColors: '#e3d9c6,#8fa3ad,#5f7a6a,#c7b299,#3f4f4a,#e3cf8a', wallMaterials: 'board-and-batten:2,fiber-cement:2,painted-brick', roofTypes: 'saltbox:2,cross-gable:2,jerkinhead', roofColors: '#2f3336,#7a6a58,#6f7477', roofMaterials: 'asphalt-shingle:6,wood-shake:3,slate,standing-seam-metal', [BRICKS]: '#8a4a3a:4,#7a3f33:3,#a35f4a:2,#6b3a2e' },
+      'suburban-midwest': { wallColors: '#9aa58f,#b9c4cc,#7d8a94,#e9dcc0,#6f5f52,#a4583f', wallMaterials: 'fiber-cement:3,brick-veneer:3,board-and-batten,stone', roofTypes: 'cross-gable:3,jerkinhead', roofColors: '#2f3134,#7a6f62,#4f4a52', roofMaterials: 'asphalt-shingle:9,standing-seam-metal', [BRICKS]: '#8a4a3a:3,#a35f4a:3,#b08a6a:3,#5f4a42:2,#9a9390' },
+      'desert-southwest': { wallColors: '#e3c9a8,#cfa98a,#f3ead9,#9c7a5e', wallMaterials: 'painted-brick,fieldstone', roofTypes: 'parapet:4,pyramid', roofColors: '#a8603f,#d8c7a8', roofMaterials: 'clay-tile:6,membrane:4,standing-seam-metal', [BRICKS]: '#b08a6a:4,#a35f4a:2,#c9a27e:2' },
+      'pacific-northwest': { wallColors: '#3f4f45,#93886f,#55626b,#2f3a3d,#b9b3a2', wallMaterials: 'board-and-batten:2,fiber-cement:2,log,fieldstone', roofTypes: 'cross-gable:2,saltbox,butterfly', roofColors: '#55585c,#3f4a3f', roofMaterials: 'asphalt-shingle:5,standing-seam-metal:4,wood-shake:2', [BRICKS]: '#7a3f33:3,#5f4a42:3,#8a4a3a:2,#9a9390' },
+      'southern-gulf': { wallColors: '#f6e9d2,#d7e6ec,#f0d9d0,#cfe0c4,#e9e2f0,#e3cf8a', wallMaterials: 'painted-brick:2,fiber-cement:2,board-and-batten', roofTypes: 'cross-gable:2,pyramid,jerkinhead', roofColors: '#7d8386,#9a5a48,#3f4246', roofMaterials: 'asphalt-shingle:5,standing-seam-metal:4,clay-tile', [BRICKS]: '#8a4a3a:4,#a35f4a:3,#b08a6a:2,#7a3f33' },
+      'dense-downtown': { wallMaterials: 'brick-veneer,corrugated-metal', roofTypes: 'parapet:5', roofMaterials: 'membrane:9,standing-seam-metal', [BRICKS]: '#8a4a3a:4,#6b3a2e:3,#b08a6a:2,#9a9390:2,#5f4a42' },
+      'rural-farmland': { wallColors: '#8a3a30,#e9e4d6,#6f7f6a,#a9a08a', wallMaterials: 'board-and-batten:3,corrugated-metal:2,log,fieldstone', roofTypes: 'saltbox,cross-gable', roofColors: '#8a8f93,#4a4d52,#3f5a48', roofMaterials: 'standing-seam-metal:5,asphalt-shingle:4,wood-shake', [BRICKS]: '#8a4a3a:4,#7a3f33:3,#a35f4a:2' },
+    },
+    // roof types a building type may now also use (only where it restricts roofs at all)
+    typeRoofs: {
+      'single-family': ['cross-gable', 'saltbox', 'jerkinhead', 'pyramid', 'butterfly'], townhouse: ['parapet'], 'small-apartment': ['parapet', 'cross-gable'], 'mid-rise-apartment': ['parapet'],
+      'corner-shop': ['parapet'], 'strip-retail': ['parapet'], 'gas-station': ['parapet'], 'office-low-rise': ['parapet'], 'office-tower': ['parapet'], warehouse: ['parapet'],
+      'civic-school': ['parapet', 'cross-gable'], 'civic-town-hall': ['cross-gable', 'pyramid'], 'civic-church': ['cross-gable'], 'civic-fire-station': ['parapet'],
+    },
+    typeWalls: { warehouse: ['corrugated-metal'] },
+  };
+  // Append the additions to a list of biomes and building types (in place); entries a map
+  // already has are left alone.
+  const applyAdded = function (biomeList, typeList) {
+    for (const b of biomeList || []) {
+      const extra = added.biomes[b.id];
+      if (!extra) continue;
+      for (const key in extra) {
+        const list = b[key] || (b[key] = []);
+        for (const e of W(extra[key])) if (!list.some((x) => x.v === e.v)) list.push(e);
+      }
+    }
+    for (const t of typeList || []) {
+      for (const [key, map] of [['roofTypes', added.typeRoofs], ['wallMaterials', added.typeWalls]]) {
+        if (!Array.isArray(t[key]) || !map[t.id]) continue;
+        for (const v of map[t.id]) if (!t[key].includes(v)) t[key].push(v);
+      }
+    }
+  };
+
+  // Widths in meters. `lanes` is the default; a segment may override within lanesMin..lanesMax.
+  // centerLine: none | dashed | solid | double. parking: none | one | both.
+  const roadTypes = [
+    {
+      id: 'dirt-road', name: 'Dirt road', surface: 'dirt',
+      lanes: 1, lanesMin: 1, lanesMax: 2, oneWay: false, laneWidth: 3.0,
+      sidewalk: 0, parking: 'none', median: 0, shoulder: 0,
+      centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 15,
+    },
+    {
+      id: 'alley', name: 'Alley', surface: 'asphalt',
+      lanes: 1, lanesMin: 1, lanesMax: 1, oneWay: false, laneWidth: 4.5,
+      sidewalk: 0, parking: 'none', median: 0, shoulder: 0,
+      centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 10,
+      service: true, // lots back onto it; it is never zoned
+    },
+    {
+      id: 'residential-street', name: 'Residential street', surface: 'asphalt',
+      lanes: 2, lanesMin: 2, lanesMax: 2, oneWay: false, laneWidth: 3.0,
+      sidewalk: 1.8, parking: 'both', median: 0, shoulder: 0,
+      centerLine: 'dashed', turnLanes: false, streetTreeSpacing: 12, speedLimitMph: 25,
+    },
+    {
+      id: 'one-way-street', name: 'One-way street', surface: 'asphalt',
+      lanes: 1, lanesMin: 1, lanesMax: 2, oneWay: true, laneWidth: 3.3,
+      sidewalk: 1.8, parking: 'one', median: 0, shoulder: 0,
+      centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 25,
+    },
+    {
+      id: 'collector-road', name: 'Collector road', surface: 'asphalt',
+      lanes: 2, lanesMin: 2, lanesMax: 4, oneWay: false, laneWidth: 3.3,
+      sidewalk: 2.0, parking: 'none', median: 0, shoulder: 0,
+      centerLine: 'double', turnLanes: true, streetTreeSpacing: null, speedLimitMph: 30,
+    },
+    {
+      id: 'avenue', name: 'Avenue', surface: 'asphalt',
+      lanes: 4, lanesMin: 4, lanesMax: 6, oneWay: false, laneWidth: 3.3,
+      sidewalk: 3.0, parking: 'none', median: 3.0, shoulder: 0,
+      centerLine: 'none', turnLanes: true, streetTreeSpacing: 10, speedLimitMph: 35,
+    },
+    {
+      id: 'highway', name: 'Highway', surface: 'asphalt',
+      lanes: 4, lanesMin: 4, lanesMax: 8, oneWay: false, laneWidth: 3.7,
+      sidewalk: 0, parking: 'none', median: 4.0, shoulder: 3.0, divided: true,
+      centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 55,
+    },
+    {
+      id: 'roundabout-ring', name: 'Roundabout ring', surface: 'asphalt',
+      lanes: 1, lanesMin: 1, lanesMax: 2, oneWay: true, laneWidth: 4.2,
+      sidewalk: 0, parking: 'none', median: 0, shoulder: 0,
+      centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 15,
+      service: true, ring: true, // the circulating road of a roundabout; placed by the Roundabout mode, not drawn by hand
+    },
+  ];
+
+  // color = tint used for the biome region on the map.
+  const biomes = [
+    {
+      id: 'classic-northeast-urban', name: 'Classic Northeast urban', color: '#b0603e',
+      wallColors: W('#8a4a3a:4,#7a3f33:3,#a35f4a:2,#c9c2b0:2,#8f9a9c,#b9a57c,#5d6b77'),
+      wallMaterials: W('brick:5,clapboard:3,vinyl-siding:2,stone'),
+      roofTypes: W('flat:5,gable:2,mansard:2,hip'), roofColors: W('#3a3d42:3,#4a4640:2,#5a5148'),
+      windowStyles: W('double-hung-2over2:4,double-hung-1over1:3,bay:2,arched'),
+      trimColors: W('#f1ece0:3,#2a2d33:2,#5a2f28'),
+      treeSpecies: W('maple:3,honey-locust:3,oak:2,elm:2'),
+    },
+    {
+      id: 'coastal-new-england', name: 'Coastal New England', color: '#5f8fb0',
+      wallColors: W('#f2efe6:4,#b8bdc0:3,#2b3a55:2,#7c2f2a:2,#a79b84:2,#d9c98f,#6f8a8a'),
+      wallMaterials: W('clapboard:5,shingle:4,brick'),
+      roofTypes: W('gable:6,gambrel:2,hip:2'), roofColors: W('#4a4d52:3,#5a5550:2,#3c3f44:2,#6b5a4c'),
+      windowStyles: W('double-hung-6over6:6,double-hung-2over2:3,bay'),
+      trimColors: W('#ffffff:5,#2a2d33,#1f3040'),
+      treeSpecies: W('maple:3,oak:3,pitch-pine:2,birch:2'),
+    },
+    {
+      id: 'suburban-midwest', name: 'Suburban Midwest', color: '#b3a26a',
+      wallColors: W('#d8cdb8:4,#c2b59b:3,#a9b0b3:2,#e6e1d3:2,#8d9aa5,#b56b4b:2'),
+      wallMaterials: W('vinyl-siding:5,brick:3,wood-siding'),
+      roofTypes: W('gable:5,hip:5'), roofColors: W('#55504a:3,#3f4246:2,#6a5d50'),
+      windowStyles: W('double-hung-1over1:5,picture:3,casement:2'),
+      trimColors: W('#ffffff:4,#e8e0d0:2,#4a4038'),
+      treeSpecies: W('maple:4,oak:3,elm:2,honey-locust:2,cottonwood'),
+    },
+    {
+      id: 'desert-southwest', name: 'Desert Southwest', color: '#d08a4a',
+      wallColors: W('#d9b99b:4,#c9a27e:3,#e8d9c0:3,#b88a6a:2,#f0e6d6:2,#a86f52'),
+      wallMaterials: W('stucco:7,adobe:3'),
+      roofTypes: W('flat:6,hip:3,gable'), roofColors: W('#b5553c:4,#c9b79c:3,#8a4a3a'),
+      windowStyles: W('casement:4,picture:3,small-punched:3,arched:2'),
+      trimColors: W('#6b4a35:3,#2f6f73:2,#f0e6d6'),
+      treeSpecies: W('mesquite:4,palo-verde:4,palm:2'),
+    },
+    {
+      id: 'pacific-northwest', name: 'Pacific Northwest', color: '#3f7a66',
+      wallColors: W('#5a6b5d:3,#6f7a7d:3,#3d4a52:2,#8a7a65:2,#a8a59a:2,#4f5d48,#7a4b3a'),
+      wallMaterials: W('wood-siding:6,shingle:3,stucco'),
+      roofTypes: W('gable:6,shed:2,hip:2'), roofColors: W('#3a3d40:3,#4b4a45:2,#2f3a35'),
+      windowStyles: W('casement:4,picture:4,double-hung-1over1:2'),
+      trimColors: W('#e8e4d8:3,#2a2d33:2,#8a5a3a'),
+      treeSpecies: W('douglas-fir:5,cedar:3,maple:2'),
+    },
+    {
+      id: 'southern-gulf', name: 'Southern / Gulf', color: '#c9a7c9',
+      wallColors: W('#f4f1e8:4,#f0e2c0:2,#c9dfe0:2,#e8c9c0:2,#b9d2b5,#dcd0e8'),
+      wallMaterials: W('clapboard:5,brick:3,stucco:2'),
+      roofTypes: W('hip:6,gable:3,flat'), roofColors: W('#6a6f73:3,#4a4d52:2,#8a4a3a'),
+      windowStyles: W('double-hung-6over6:4,double-hung-2over2:4,arched'),
+      trimColors: W('#ffffff:5,#2f4a3a,#2a2d33'),
+      treeSpecies: W('live-oak:5,magnolia:3,palm:3'),
+    },
+    {
+      id: 'dense-downtown', name: 'Dense downtown', color: '#7f8fa3',
+      wallColors: W('#8fa3b3:4,#6f7f8f:3,#a8a39a:3,#5a6068:2,#8a4a3a:2,#c9c5bb:2,#3f4a55'),
+      wallMaterials: W('glass:5,concrete:3,brick:3,stone:2,metal-panel'),
+      roofTypes: W('flat:10'), roofColors: W('#4a4d52:3,#5a5d60:2,#3a3c40'),
+      windowStyles: W('curtain-wall:5,ribbon:3,storefront:2,small-punched:2,double-hung-1over1'),
+      trimColors: W('#2a2d33:3,#c9c5bb:2'),
+      treeSpecies: W('honey-locust:5,maple:2'),
+    },
+    {
+      id: 'rural-farmland', name: 'Rural farmland', color: '#8fa35a',
+      wallColors: W('#f2efe6:5,#7c2f2a:3,#c9c2b0:2,#d9c98f,#8f9a8c'),
+      wallMaterials: W('clapboard:5,wood-siding:3,metal-panel:2'),
+      roofTypes: W('gable:6,gambrel:3,shed'), roofColors: W('#5a5550:3,#7a7f83:2,#6b3a30'),
+      windowStyles: W('double-hung-2over2:5,double-hung-6over6:3,casement:2'),
+      trimColors: W('#ffffff:5,#7c2f2a,#2a2d33'),
+      treeSpecies: W('oak:4,maple:3,cottonwood:2,elm'),
+    },
+  ];
+
+  // Old Town Marblehead: one of the largest surviving colonial districts in the country. Wood
+  // houses from the 1600s to early 1800s, crowded onto crooked lanes: clapboard above all, in
+  // the old earth colours (barn red, ochre, colonial blue, sage, cream), steep gable, gambrel
+  // and saltbox roofs, small-paned windows, white or cream trim, a little brick for the grand houses.
+  biomes.push({
+    id: 'old-town-marblehead', name: 'Old Town Marblehead', color: '#a8553f',
+    wallColors: W('#7c2f2a:4,#d1b060:4,#e8dcc0:3,#f2efe6:3,#5f7a92:3,#8f9a7c:2,#8a9aa3:2,#6b5644:2,#4f5d48,#b8734f,#3d4347'),
+    wallMaterials: W('clapboard:8,shingle:2,brick'),
+    roofTypes: W('gable:6,gambrel:3,saltbox:2,hip:2,cross-gable'), roofColors: W('#3a3d42:3,#4a4640:3,#5a5148:2,#6b5a4c'),
+    roofMaterials: W('asphalt-shingle:5,wood-shake:4,slate:2'),
+    [BRICKS]: W('#7a3f33:4,#8a4a3a:3,#6b3a2e:2'),
+    windowStyles: W('double-hung-6over6:8,double-hung-2over2:2'),
+    trimColors: W('#ffffff:4,#f1ece0:3,#2f4a3a,#2a2d33'),
+    treeSpecies: W('maple:3,elm:3,oak:2,honey-locust'),
+  });
+
+  // fills: which zones auto-fill with this type ('use/density:weight').
+  // floors: [min, max]. setbacks and max footprint in meters. A null list means "anything the
+  // biome offers"; a list restricts the biome's options to the overlap.
+  const F = (s) => s.split(',').map((p) => {
+    const [ud, w] = p.trim().split(':');
+    const [use, density] = ud.split('/');
+    return { use, density, w: w ? +w : 1 };
+  });
+  const T = (o) => Object.assign({ floorHeight: 3.2, wallMaterials: null, roofTypes: null, windowStyles: null, yardTrees: [0, 0], notch: 0, stepBack: false }, o);
+  const buildingTypes = [
+    T({ id: 'single-family', name: 'Single-family house', fills: F('residential/low:6,residential/medium:3'), floors: [1, 2], floorHeight: 3.0, setbacks: { front: 7, side: 2.5, rear: 9 }, driveway: 3.5, maxWidth: 15, maxDepth: 12, roofTypes: ['gable', 'hip', 'gambrel', 'flat', 'shed'], yardTrees: [0, 3], notch: 0.35 }),
+    T({ id: 'townhouse', name: 'Townhouse / row house', fills: F('residential/high:2'), floors: [2, 4], floorHeight: 3.1, setbacks: { front: 3, side: 0, rear: 6 }, maxWidth: 60, maxDepth: 13, roofTypes: ['flat', 'gable', 'mansard'], yardTrees: [0, 1] }),
+    T({ id: 'small-apartment', name: 'Small apartment (3–5 floors)', fills: F('residential/high:4'), floors: [3, 5], setbacks: { front: 4, side: 2, rear: 6 }, maxWidth: 40, maxDepth: 22, roofTypes: ['flat', 'hip', 'mansard', 'gable'], yardTrees: [0, 2] }),
+    T({ id: 'mid-rise-apartment', name: 'Mid-rise apartment', fills: F('residential/high:3'), floors: [5, 9], setbacks: { front: 4, side: 3, rear: 6 }, maxWidth: 60, maxDepth: 30, roofTypes: ['flat'], windowStyles: ['ribbon', 'small-punched', 'double-hung-1over1', 'casement', 'picture'], yardTrees: [0, 1] }),
+    T({ id: 'corner-shop', name: 'Corner shop / mixed-use', fills: F('commercial/low:3,commercial/medium:4'), floors: [2, 4], floorHeight: 3.4, setbacks: { front: 0, side: 0, rear: 5 }, maxWidth: 40, maxDepth: 18, roofTypes: ['flat', 'gable', 'mansard'], windowStyles: ['storefront', 'double-hung-2over2', 'double-hung-1over1', 'bay', 'double-hung-6over6'] }),
+    T({ id: 'strip-retail', name: 'Strip retail', fills: F('commercial/low:4,commercial/medium:1'), floors: [1, 1], floorHeight: 4.5, setbacks: { front: 14, side: 2, rear: 3 }, maxWidth: 80, maxDepth: 18, roofTypes: ['flat'], windowStyles: ['storefront'], yardTrees: [0, 1] }),
+    T({ id: 'gas-station', name: 'Gas station', fills: F('commercial/low:1'), floors: [1, 1], floorHeight: 4, setbacks: { front: 10, side: 6, rear: 6 }, maxWidth: 14, maxDepth: 9, roofTypes: ['flat'], windowStyles: ['storefront'] }),
+    T({ id: 'office-low-rise', name: 'Office low-rise', fills: F('office/low:5,office/medium:3,commercial/high:2'), floors: [2, 5], floorHeight: 3.8, setbacks: { front: 5, side: 3, rear: 5 }, maxWidth: 50, maxDepth: 30, roofTypes: ['flat', 'hip'], windowStyles: ['ribbon', 'curtain-wall', 'small-punched'], yardTrees: [0, 2] }),
+    T({ id: 'office-tower', name: 'Office tower', fills: F('office/high:5,office/medium:1,commercial/high:2'), floors: [8, 30], floorHeight: 3.9, setbacks: { front: 3, side: 2, rear: 3 }, maxWidth: 60, maxDepth: 45, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'concrete', 'stone', 'metal-panel'], stepBack: true }),
+    T({ id: 'warehouse', name: 'Warehouse / industrial', fills: F('industrial/low:5,industrial/medium:5,industrial/high:5'), floors: [1, 2], floorHeight: 5.5, setbacks: { front: 8, side: 4, rear: 4 }, maxWidth: 120, maxDepth: 80, roofTypes: ['flat', 'gable', 'shed'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['metal-panel', 'brick', 'concrete'] }),
+    T({ id: 'civic-school', name: 'School', fills: F('civic/low:3,civic/medium:3'), floors: [1, 3], floorHeight: 3.8, setbacks: { front: 10, side: 6, rear: 8 }, maxWidth: 70, maxDepth: 40, roofTypes: ['flat', 'hip', 'gable'], yardTrees: [1, 4], notch: 0.5 }),
+    T({ id: 'civic-town-hall', name: 'Town hall', fills: F('civic/medium:2,civic/high:3'), floors: [2, 3], floorHeight: 4.2, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 36, maxDepth: 28, roofTypes: ['hip', 'mansard', 'gable'], windowStyles: ['arched', 'double-hung-6over6', 'double-hung-2over2'], yardTrees: [1, 3] }),
+    T({ id: 'civic-church', name: 'Church', fills: F('civic/low:2'), floors: [1, 2], floorHeight: 6, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 20, maxDepth: 34, roofTypes: ['gable'], windowStyles: ['arched'], yardTrees: [1, 3] }),
+    T({ id: 'civic-fire-station', name: 'Fire station', fills: F('civic/low:2,civic/medium:2,civic/high:2'), floors: [1, 2], floorHeight: 4.5, setbacks: { front: 6, side: 4, rear: 5 }, maxWidth: 26, maxDepth: 22, roofTypes: ['flat', 'hip', 'gable'] }),
+  ];
+
+  // A mansion: the house of an estate-density lot. Wide, deep, two or three tall floors, set
+  // well back in its grounds, usually with a wing. Its look comes from the biome like any house.
+  buildingTypes.push(T({ id: 'mansion', name: 'Mansion', fills: F('residential/estate:1'), floors: [2, 3], floorHeight: 3.5, setbacks: { front: 14, side: 6, rear: 14 }, driveway: 5, maxWidth: 30, maxDepth: 19, roofTypes: ['hip', 'gable', 'gambrel', 'mansard', 'cross-gable'], yardTrees: [3, 8], notch: 0.8 }));
+  // A colonial house: small, tall for its size, tight to the lane, no driveway. It is what
+  // low and medium density residential fills with in Old Town Marblehead, and nowhere else.
+  buildingTypes.push(T({
+    id: 'colonial-house', name: 'Colonial house',
+    fills: [{ use: 'residential', density: 'low', w: 4, biome: 'old-town-marblehead' }, { use: 'residential', density: 'medium', w: 4, biome: 'old-town-marblehead' }],
+    floors: [2, 3], floorHeight: 2.8, setbacks: { front: 1, side: 1.5, rear: 6 }, driveway: 0, maxWidth: 12, maxDepth: 10, roofTypes: ['gable', 'gambrel', 'saltbox', 'hip', 'cross-gable'], yardTrees: [0, 2], notch: 0.3,
+  }));
+
+  const autoZonePresets = [
+    { id: 'ne-urban-res-medium', name: 'Classic Northeast urban · residential · medium', biome: 'classic-northeast-urban', use: 'residential', density: 'medium' },
+    { id: 'ne-urban-res-high', name: 'Classic Northeast urban · residential · high', biome: 'classic-northeast-urban', use: 'residential', density: 'high' },
+    { id: 'ne-urban-com-medium', name: 'Classic Northeast urban · commercial · medium', biome: 'classic-northeast-urban', use: 'commercial', density: 'medium' },
+    { id: 'coastal-res-low', name: 'Coastal New England · residential · low', biome: 'coastal-new-england', use: 'residential', density: 'low' },
+    { id: 'coastal-res-medium', name: 'Coastal New England · residential · medium', biome: 'coastal-new-england', use: 'residential', density: 'medium' },
+    { id: 'coastal-res-estate', name: 'Coastal New England · residential · estate (mansions)', biome: 'coastal-new-england', use: 'residential', density: 'estate' },
+    { id: 'old-town-res-medium', name: 'Old Town Marblehead · residential · medium', biome: 'old-town-marblehead', use: 'residential', density: 'medium' },
+    { id: 'coastal-com-low', name: 'Coastal New England · commercial · low', biome: 'coastal-new-england', use: 'commercial', density: 'low' },
+    { id: 'downtown-office-high', name: 'Dense downtown · office · high', biome: 'dense-downtown', use: 'office', density: 'high' },
+    { id: 'region-res-low', name: 'Biome under the road · residential · low', biome: null, use: 'residential', density: 'low' },
+  ];
+
+  applyAdded(biomes, buildingTypes);
+
+  MB.defaults = {
+    vocab,
+    applyAdded,
+    baseBiome: 'coastal-new-england',
+    styleLibrary() {
+      return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
+    },
+  };
+})();

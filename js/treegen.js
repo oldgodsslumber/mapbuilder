@@ -1,0 +1,451 @@
+// Generated trees: street trees from road types, yard trees from auto-fill, and forest / park
+// fill. None of these are stored tree by tree: each comes from a seed, so it regenerates the same.
+// Editing one (move or delete) records a removal (and, for a move, a hand-placed tree), so the
+// edit sticks when the road, lot or area regenerates.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, G = MB.geom, D = MB.doc, R = MB.roads, V = MB.view, P = MB.poly, B = MB.buildings, Tr = MB.trees, T = MB.tools;
+  const REMOVALS = 'treeRemovals', AREAS = 'treeAreas';
+  const TG = (MB.treegen = {});
+
+  Tr.SPECIES.push(
+    { id: 'elm', name: 'Elm', color: '#4f8f4a', crown: 6 },
+    { id: 'honey-locust', name: 'Honey locust', color: '#8fb34f', crown: 4.5 },
+    { id: 'cottonwood', name: 'Cottonwood', color: '#6fa352', crown: 6 },
+    { id: 'douglas-fir', name: 'Douglas fir', color: '#24543d', crown: 4 },
+    { id: 'cedar', name: 'Cedar', color: '#2f6650', crown: 3.6 },
+    { id: 'palm', name: 'Palm', color: '#5fae6a', crown: 3 },
+    { id: 'live-oak', name: 'Live oak', color: '#3f7240', crown: 8 },
+    { id: 'magnolia', name: 'Magnolia', color: '#4d8a5c', crown: 5 },
+    { id: 'mesquite', name: 'Mesquite', color: '#8a9a55', crown: 4.5 },
+    { id: 'palo-verde', name: 'Palo verde', color: '#a3b34a', crown: 4 }
+  );
+
+  // Default fill per greenery kind: trees per 100 m² at density 1 is 2.5.
+  // Clearings start at 0 (an even fill); the area's Clearings slider opens gaps on purpose.
+  const FILL = { forest: { density: 0.85, clearings: 0 }, park: { density: 0.18, clearings: 0 }, lawn: { density: 0.03, clearings: 0 } };
+  const MAX_PER_100 = 2.5;
+
+  // ---- removals ----------------------------------------------------------------------------
+
+  let removed = null, version = 0, blockVersion = 0;
+  const bump = () => {
+    removed = null;
+    version++;
+    blockVersion++;
+  };
+  D.on('load', bump);
+  D.on('op', (op) => {
+    const p = op.path;
+    if (p === 'lots' || p === 'footpaths' || p === 'roundabouts' || p === R.SEGS || p === R.NODES || p === R.TYPES) blockVersion++;
+    if (p === 'greenery' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
+  });
+  function removedSet(source, id) {
+    if (!removed) {
+      removed = new Map();
+      for (const r of D.list(REMOVALS)) {
+        const k = r.source + '|' + r.id;
+        if (!removed.has(k)) removed.set(k, new Set());
+        removed.get(k).add(r.index);
+      }
+    }
+    return removed.get(source + '|' + id);
+  }
+  TG.clearRemovals = function (source, id) {
+    const gone = D.list(REMOVALS).filter((r) => r.source === source && r.id === id);
+    D.removeItems(REMOVALS, gone);
+  };
+  const keep = (list, source, id) => {
+    const gone = removedSet(source, id);
+    return gone ? list.filter((t) => !gone.has(t.src.index)) : list;
+  };
+
+  const speciesFor = (biomeId, rng, override) => override || B.pick(rng, B.biome(biomeId).treeSpecies || [{ v: 'maple', w: 1 }]);
+  const tree = (x, y, species, rng, source, id, index) => ({ x: U.r2(x), y: U.r2(y), species, scale: Math.round((0.8 + rng() * 0.5) * 100) / 100, src: { source, id, index } });
+
+  // ---- street trees ------------------------------------------------------------------------
+
+  // Is this street tree standing in the roadway of a different road?
+  function inOtherRoad(seg, tr) {
+    const seen = new Set([seg.id]);
+    for (const n of [seg.from, seg.to]) {
+      for (const o of R.segsAt(n)) {
+        if (seen.has(o.id)) continue;
+        seen.add(o.id);
+        const og = R.geo(o), reach = R.dims(o).roadway / 2 + 0.8, b = og.bbox;
+        if (tr.x < b[0] - reach || tr.x > b[2] + reach || tr.y < b[1] - reach || tr.y > b[3] + reach) continue;
+        if (G.nearestOnPoly(og.poly, tr.x, tr.y).d < reach) return true;
+      }
+    }
+    return false;
+  }
+  const segCache = new WeakMap(); // keyed by the segment's geometry object
+  TG.forSeg = function (seg) {
+    const type = R.type(seg);
+    if (!type.streetTreeSpacing) return [];
+    const g = R.geo(seg);
+    let c = segCache.get(g);
+    if (c && c.version === version && c.type === type) return c.trees;
+    const dims = R.dims(seg, type);
+    const off = dims.roadway / 2 + (type.sidewalk ? type.sidewalk * 0.5 : 1.5);
+    const t0 = V.roadTrim(seg, seg.from, g.len) + 3, t1 = V.roadTrim(seg, seg.to, g.len) + 3;
+    const usable = g.len - t0 - t1;
+    const out = [];
+    if (usable > 2) {
+      const walks = D.list(MB.markings.MARKS).filter((m) => m.kind === 'crosswalk' && m.segment === seg.id).map((m) => m.at * g.len);
+      const mid = G.polyAt(g.poly, g.cum, g.len / 2);
+      const biome = B.biomeAt(mid.x, mid.y);
+      const rng = U.mulberry32(B.hash('street|' + seg.id));
+      const n = Math.max(1, Math.floor(usable / type.streetTreeSpacing));
+      let index = 0;
+      for (const side of [1, -1]) {
+        for (let i = 0; i < n; i++, index++) {
+          const s = t0 + (usable * (i + 0.5)) / n + (rng() - 0.5) * type.streetTreeSpacing * 0.2;
+          const species = speciesFor(biome, rng, type.streetTreeSpecies);
+          const tr = (() => {
+            const p = G.polyAt(g.poly, g.cum, s);
+            return tree(p.x - p.ty * side * off, p.y + p.tx * side * off, species, rng, 'road', seg.id, index);
+          })();
+          if (walks.some((w) => Math.abs(w - s) < 4)) continue; // keep crosswalks clear
+          if (inOtherRoad(seg, tr)) continue; // sharp corners and wide junctions
+          out.push(tr);
+        }
+      }
+    }
+    c = { version, type, trees: keep(out, 'road', seg.id) };
+    segCache.set(g, c);
+    return c.trees;
+  };
+
+  // ---- yard trees --------------------------------------------------------------------------
+
+  const lotCache = new WeakMap(); // keyed by building.resolved
+  TG.forBuilding = function (b) {
+    const r = b.resolved;
+    if (!r) return [];
+    let c = lotCache.get(r);
+    if (c && c.version === version) return c.trees;
+    const lot = D.get('lots', b.lot), type = B.type(b.buildingType);
+    const out = [];
+    if (lot) {
+      const [n0, n1] = type.yardTrees || [0, 0];
+      const rng = U.mulberry32(B.hash('yard|' + b.seed + '|' + b.lot));
+      const want = n0 + Math.floor(rng() * (n1 - n0 + 1));
+      const box = G.bbox(lot.polygon);
+      const yard = P.offset([{ polygon: lot.polygon }], -1.8); // keep trunks off the lot line
+      const clear = r.footprint.length > 2 ? P.offset([{ polygon: r.footprint }], 2, true) : [];
+      for (let i = 0, tries = 0; i < want && tries < want * 14; tries++) {
+        const x = box[0] + rng() * (box[2] - box[0]), y = box[1] + rng() * (box[3] - box[1]);
+        if (!yard.some((s) => P.inShape(s, x, y)) || clear.some((s) => P.inShape(s, x, y))) continue;
+        if (out.some((t) => Math.hypot(t.x - x, t.y - y) < 4)) continue;
+        out.push(tree(x, y, speciesFor(r.biome, rng), rng, 'lot', lot.id, i));
+        i++;
+      }
+    }
+    c = { version, trees: keep(out, 'lot', b.lot) };
+    lotCache.set(r, c);
+    return c.trees;
+  };
+
+  // ---- forest and park fill ----------------------------------------------------------------
+
+  TG.areaOf = (greeneryId) => D.list(AREAS).find((a) => a.greenery === greeneryId);
+  // Smooth value noise in 0..1, used to open clearings.
+  function noise(x, y, seed) {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const hsh = (a, b) => (B.hash(seed + '|' + a + '|' + b) % 10000) / 10000;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const top = hsh(xi, yi) + (hsh(xi + 1, yi) - hsh(xi, yi)) * sx, bot = hsh(xi, yi + 1) + (hsh(xi + 1, yi + 1) - hsh(xi, yi + 1)) * sx;
+    return top + (bot - top) * sy;
+  }
+  // Fill trees give way to property and roads: none stand on a lot or in a road corridor.
+  const lotBoxes = new WeakMap();
+  function offProperty(g, trees) {
+    const box = MB.areas.box(g), CELL = 40;
+    const blocks = [];
+    for (const l of D.list('lots')) {
+      let lb = lotBoxes.get(l.polygon);
+      if (!lb) lotBoxes.set(l.polygon, (lb = G.bbox(l.polygon)));
+      if (G.boxOverlap(lb, box)) blocks.push({ shape: { polygon: l.polygon }, box: lb });
+    }
+    for (const s of D.list(R.SEGS)) {
+      if (!G.boxOverlap(G.bbox(R.geo(s).poly, R.dims(s).total / 2 + 1), box)) continue;
+      for (const sh of MB.zones.roadCorridor(s)) blocks.push({ shape: sh, box: G.bbox(sh.polygon) });
+    }
+    for (const f of D.list('footpaths')) {
+      if (!G.boxOverlap(MB.paths.box(f), box)) continue;
+      for (const sh of MB.paths.corridor(f, 1)) blocks.push({ shape: sh, box: G.bbox(sh.polygon) });
+    }
+    const RBm = MB.roundabouts;
+    for (const rb of RBm ? D.list(RBm.RBS) : []) {
+      const o = RBm.shape(rb).outer + 0.5, rbox = [rb.x - o, rb.y - o, rb.x + o, rb.y + o];
+      if (G.boxOverlap(rbox, box)) blocks.push({ shape: { polygon: P.circle(rb.x, rb.y, o, 24) }, box: rbox });
+    }
+    if (!blocks.length) return trees;
+    const grid = new Map();
+    for (const bl of blocks) {
+      const x0 = Math.floor(Math.max(bl.box[0], box[0]) / CELL), x1 = Math.floor(Math.min(bl.box[2], box[2]) / CELL);
+      const y0 = Math.floor(Math.max(bl.box[1], box[1]) / CELL), y1 = Math.floor(Math.min(bl.box[3], box[3]) / CELL);
+      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+        const k = cx + ',' + cy;
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(bl);
+      }
+    }
+    return trees.filter((t) => {
+      const list = grid.get(Math.floor(t.x / CELL) + ',' + Math.floor(t.y / CELL));
+      if (!list) return true;
+      for (const bl of list) if (t.x >= bl.box[0] && t.x <= bl.box[2] && t.y >= bl.box[1] && t.y <= bl.box[3] && P.inShape(bl.shape, t.x, t.y)) return false;
+      return true;
+    });
+  }
+  // Hand-placed trees standing where a lot, a road or a roundabout now is are removed with the
+  // same edit (so one undo brings them back).
+  D.on('precommit', (live) => {
+    if (!D.list(Tr.TREES).length) return;
+    const gone = new Set(), lots = new Set(), segs = new Set(), rbs = new Set();
+    for (const op of live.slice()) {
+      if (op.path === 'lots' && op.t !== 'rem') lots.add(op.t === 'upd' ? op.id : op.obj.id);
+      else if (op.path === R.SEGS && op.t !== 'rem') segs.add(op.t === 'upd' ? op.id : op.obj.id);
+      else if (op.path === R.NODES && op.t === 'upd') for (const s of R.segsAt(op.id)) segs.add(s.id);
+      else if (op.path === 'roundabouts' && op.t !== 'rem') rbs.add(op.t === 'upd' ? op.id : op.obj.id);
+    }
+    for (const id of lots) {
+      const lot = D.get('lots', id);
+      if (!lot || lot.orphaned || !lot.polygon || lot.polygon.length < 3) continue;
+      const lb = G.bbox(lot.polygon);
+      const r = Math.hypot(lb[2] - lb[0], lb[3] - lb[1]) / 2 + 1;
+      for (const t of Tr.within((lb[0] + lb[2]) / 2, (lb[1] + lb[3]) / 2, r)) if (G.pointInPoly(lot.polygon, t.x, t.y)) gone.add(t);
+    }
+    for (const id of segs) {
+      const s = R.seg(id);
+      if (!s) continue;
+      const g = R.geo(s), half = R.dims(s).roadway / 2 + 0.5, b = g.bbox;
+      const r = Math.hypot(b[2] - b[0], b[3] - b[1]) / 2 + half + 1;
+      for (const t of Tr.within((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, r)) if (G.nearestOnPoly(g.poly, t.x, t.y).d < half) gone.add(t);
+    }
+    const RBm = MB.roundabouts;
+    for (const id of rbs) {
+      const rb = RBm && RBm.get(id);
+      if (rb) for (const t of Tr.within(rb.x, rb.y, RBm.shape(rb).outer)) gone.add(t);
+    }
+    if (gone.size) D.removeItems(Tr.TREES, [...gone]);
+  });
+
+  const areaCache = new Map(); // greenery id -> {polygon, version, raw, blockVersion, trees}
+  D.on('load', () => areaCache.clear());
+  TG.forArea = function (g) {
+    const ta = TG.areaOf(g.id);
+    const def = FILL[g.kind];
+    if (!ta && !def) return [];
+    let c = areaCache.get(g.id);
+    if (c && c.polygon === g.polygon && c.version === version && c.kind === g.kind) {
+      if (c.blockVersion !== blockVersion) {
+        c.trees = offProperty(g, c.raw);
+        c.blockVersion = blockVersion;
+      }
+      return c.trees;
+    }
+    const density = ta ? ta.density : def.density, clearings = ta && ta.clearings != null ? ta.clearings : def ? def.clearings : 0;
+    const seed = ta ? ta.seed : B.hash(g.id) % 100000;
+    const out = [];
+    if (density > 0.001) {
+      const cell = Math.sqrt(100 / (density * MAX_PER_100));
+      const box = G.bbox(g.polygon), shape = { polygon: g.polygon, holes: g.holes || [] };
+      const c0 = Math.floor(box[0] / cell), r0 = Math.floor(box[1] / cell);
+      const cols = Math.ceil(box[2] / cell) - c0, rows = Math.ceil(box[3] / cell) - r0;
+      const centroid = P.centroid(g.polygon);
+      const biome = B.biomeAt(centroid[0], centroid[1]);
+      const clearScale = 28 + clearings * 40;
+      if (cols * rows < 400000) {
+        for (let cy = 0; cy < rows; cy++) {
+          for (let cx = 0; cx < cols; cx++) {
+            const index = cy * cols + cx;
+            const rng = U.mulberry32(B.hash(seed + '|' + (c0 + cx) + '|' + (r0 + cy)));
+            const x = (c0 + cx + 0.15 + rng() * 0.7) * cell, y = (r0 + cy + 0.15 + rng() * 0.7) * cell;
+            if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
+            if (!P.inShape(shape, x, y)) continue;
+            out.push(tree(x, y, speciesFor(biome, rng, ta && ta.species), rng, 'area', g.id, index));
+          }
+        }
+      }
+    }
+    const raw = keep(out, 'area', g.id);
+    c = { polygon: g.polygon, version, kind: g.kind, raw, blockVersion, trees: offProperty(g, raw) };
+    areaCache.set(g.id, c);
+    return c.trees;
+  };
+
+  // Every forest, park and lawn carries a treeArea record (density, clearings, seed, species), so
+  // the engine can fill it with its own foliage tools from the same numbers.
+  D.on('precommit', (live) => {
+    if (!live.some((op) => op.path === 'greenery')) return;
+    const have = new Map(D.list(AREAS).map((a) => [a.greenery, a]));
+    // an area changed from one kind to another takes the new kind's usual tree cover, unless it was set by hand
+    for (const op of live) {
+      if (op.path !== 'greenery' || op.t !== 'upd' || !op.before || op.before.kind == null) continue;
+      const g = D.get('greenery', op.id), ta = have.get(op.id), was = FILL[op.before.kind], now = g && FILL[g.kind];
+      if (ta && was && now && ta.density === was.density) D.update(AREAS, ta.id, { density: now.density, clearings: ta.clearings === was.clearings ? now.clearings : ta.clearings });
+    }
+    for (const g of D.list('greenery')) {
+      const def = FILL[g.kind];
+      if (def && !have.has(g.id)) D.add(AREAS, { id: 'ta-' + g.id, greenery: g.id, density: def.density, clearings: def.clearings, seed: B.hash(g.id) % 100000, species: null });
+      if (!def && have.has(g.id)) D.remove(AREAS, have.get(g.id).id);
+      have.delete(g.id);
+    }
+    for (const a of have.values()) D.remove(AREAS, a.id);
+  });
+
+  // ---- all generated trees near a place ----------------------------------------------------
+
+  TG.inBox = function (b) {
+    const out = [];
+    const z = V.cam.zoom;
+    if (z >= 0.3 || TG.forceAll) {
+      for (const s of D.list(R.SEGS)) {
+        if (!R.type(s).streetTreeSpacing) continue;
+        if (G.boxOverlap(G.bbox(R.geo(s).poly, 12), b)) for (const t of TG.forSeg(s)) out.push(t);
+      }
+      for (const bd of B.visible(b)) for (const t of TG.forBuilding(bd)) out.push(t);
+    }
+    if (z >= 0.2 || TG.forceAll) {
+      for (const g of D.list('greenery')) {
+        if (!G.boxOverlap(MB.areas.box(g), b)) continue;
+        for (const t of TG.forArea(g)) if (t.x >= b[0] - 6 && t.x <= b[2] + 6 && t.y >= b[1] - 6 && t.y <= b[3] + 6) out.push(t);
+      }
+    }
+    return out;
+  };
+  TG.within = (x, y, r) => TG.inBox([x - r, y - r, x + r, y + r]).filter((t) => Math.hypot(t.x - x, t.y - y) <= r);
+  // Record that a generated tree was taken out (call inside a transaction).
+  TG.remove = function (trees) {
+    D.addItems(REMOVALS, trees.map((t) => ({ source: t.src.source, id: t.src.id, index: t.src.index })));
+  };
+
+  Tr.extraDraw.push((ctx, b) => Tr.paint(ctx, TG.inBox(b)));
+
+  // ---- greenery inspector: tree fill -------------------------------------------------------
+
+  MB.areas.defs.greenery.inspectExtra = function (objs) {
+    const ui = MB.ui, h = U.h;
+    if (objs.length !== 1) return [];
+    const g = objs[0], ta = TG.areaOf(g.id);
+    if (!ta) return [ui.note('Farmland has no tree fill.')];
+    const upd = (patch) => D.transact('Edit tree fill', () => D.update(AREAS, ta.id, patch));
+    const slider = (key, label) => {
+      const inp = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: ta[key] });
+      inp.addEventListener('input', () => {
+        if (!D.inTx()) D.begin('Edit tree fill');
+        D.update(AREAS, ta.id, { [key]: +inp.value });
+        V.request();
+      });
+      inp.addEventListener('change', () => D.inTx() && D.commit());
+      return ui.field(label, inp);
+    };
+    return [
+      ui.title('Tree fill'),
+      slider('density', 'Density'),
+      slider('clearings', 'Clearings'),
+      ui.field('Species', ui.select(ta.species || '', [['', 'From the biome'], ...Tr.SPECIES.map((s) => [s.id, s.name])], (v) => upd({ species: v || null }))),
+      ui.readout('Trees', String(TG.forArea(g).length)),
+      ui.actions([h('button', { class: 'btn', onclick: () => D.transact('Reroll trees', () => { D.update(AREAS, ta.id, { seed: Math.floor(Math.random() * 100000) }); TG.clearRemovals('area', g.id); }) }, 'Reroll trees')]),
+    ];
+  };
+
+  // ---- Tree tool: the erase brush and single-tree edits reach generated trees too ------------
+
+  const tool = T.byId.trees;
+  const baseStamp = tool.stamp;
+  tool.stamp = function (x, y, erase) {
+    if (erase) TG.remove(TG.within(x, y, T.opts.brushRadius));
+    return baseStamp.call(this, x, y, erase);
+  };
+  // Pick mode: click a tree to grab it, drag to move it, or press Delete to remove it.
+  T.defOpts({ treeMode: 'scatter' });
+  const base = { onDown: tool.onDown, onMove: tool.onMove, onUp: tool.onUp, onKey: tool.onKey, draw: tool.draw, subbar: tool.subbar, onCancel: tool.onCancel };
+  const nearest = (ev) => {
+    const r = Math.max(3, 10 / V.cam.zoom);
+    let best = null, bd = r;
+    for (const t of [...Tr.within(ev.x, ev.y, r), ...TG.within(ev.x, ev.y, r)]) {
+      const d = Math.hypot(t.x - ev.x, t.y - ev.y);
+      if (d < bd) {
+        bd = d;
+        best = t;
+      }
+    }
+    return best;
+  };
+  // Take a tree out of the map, whichever kind it is (inside a transaction).
+  const takeOut = (t) => (t.src ? TG.remove([t]) : D.removeItems(Tr.TREES, [t]));
+  Object.defineProperty(tool, 'hint', {
+    configurable: true,
+    get: () => (T.opts.treeMode === 'pick' ? 'Click a tree to pick it · drag to move it · Delete removes it · works on generated trees too, and the change sticks' : 'Drag to scatter trees · click for a single tree · [ ] brush size · Shift erases'),
+  });
+  Object.assign(tool, {
+    picked: null, grab: null,
+    onDown(ev) {
+      if (T.opts.treeMode !== 'pick') return base.onDown.call(this, ev);
+      if (!V.editable('trees')) return MB.ui.toast('The Trees layer is hidden or locked.');
+      this.picked = nearest(ev);
+      this.grab = this.picked ? { moved: false, sx: ev.sx, sy: ev.sy } : null;
+    },
+    onMove(ev) {
+      if (T.opts.treeMode !== 'pick') return base.onMove.call(this, ev);
+      this.cur = [ev.x, ev.y];
+      const g = this.grab;
+      if (!g) {
+        this.hover = nearest(ev);
+        return;
+      }
+      if (!g.moved) {
+        if (Math.hypot(ev.sx - g.sx, ev.sy - g.sy) < 4) return;
+        g.moved = true;
+        // Moving turns it into a hand-placed tree (a generated one is recorded as removed).
+        D.begin('Move tree');
+        const t = this.picked;
+        takeOut(t);
+        this.picked = { x: t.x, y: t.y, species: t.species, scale: t.scale };
+        D.addItems(Tr.TREES, [this.picked]);
+      }
+      D.removeItems(Tr.TREES, [this.picked]);
+      this.picked = Object.assign({}, this.picked, { x: U.r2(ev.x), y: U.r2(ev.y) });
+      D.addItems(Tr.TREES, [this.picked]);
+    },
+    onUp(ev) {
+      if (T.opts.treeMode !== 'pick') return base.onUp.call(this, ev);
+      if (this.grab && this.grab.moved) D.commit();
+      this.grab = null;
+    },
+    onCancel() {
+      if (T.opts.treeMode !== 'pick') return base.onCancel.call(this);
+      if (this.grab && this.grab.moved && D.inTx()) D.cancel();
+      this.grab = this.picked = null;
+    },
+    onKey(e) {
+      if (T.opts.treeMode === 'pick' && (e.key === 'Delete' || e.key === 'Backspace') && this.picked) {
+        const t = this.picked;
+        this.picked = null;
+        D.transact('Remove tree', () => takeOut(t));
+        return true;
+      }
+      return base.onKey.call(this, e);
+    },
+    subbar() {
+      const ui = MB.ui;
+      const modes = ui.group(ui.optChip('Scatter', 'treeMode', 'scatter', 'Paint trees with a brush'), ui.optChip('Pick', 'treeMode', 'pick', 'Move or delete single trees, including generated ones'));
+      return T.opts.treeMode === 'pick' ? [modes] : [modes, ...base.subbar.call(this)];
+    },
+    draw(ctx) {
+      if (T.opts.treeMode !== 'pick') return base.draw.call(this, ctx);
+      for (const [t, color] of [[this.hover, 'rgba(255,255,255,0.6)'], [this.picked, V.COLORS.accent]]) {
+        if (!t) continue;
+        const [sx, sy] = V.w2s(t.x, t.y);
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(7, (Tr.species(t.species).crown / 2) * V.cam.zoom + 3), 0, Math.PI * 2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    },
+  });
+})();

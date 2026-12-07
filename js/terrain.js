@@ -1,0 +1,1172 @@
+// Terrain: a square heightfield over the map, painted with brushes, with a sea level and painted
+// water bodies. Heights live in a Float32Array beside the document (too big for plain JSON
+// edits) and are written into world.terrain as a 16-bit PNG whenever they change. On top of the
+// painted terrain sits the *graded* surface: roads cut and fill their corridor, buildings get a
+// level pad. The 3D view and export use the graded surface; brushes always edit the painted one.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, G = MB.geom, P = MB.poly, D = MB.doc, R = MB.roads, V = MB.view, T = MB.tools, Rail = MB.rail;
+  const h = U.h;
+  const Tn = (MB.terrain = {});
+  const N = 1025; // samples per side
+  const BASE = 4; // height of fresh, unpainted land above sea level 0
+  Tn.N = N;
+  Tn.SIZES = [1024, 2048, 4096, 8192, 16384];
+
+  let H = null; // painted heights, row 0 = south
+  let meta = null; // D.world.terrain
+  Tn.version = 0; // bumps on every height change
+  const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
+  Tn.exists = () => !!(meta && H);
+  Tn.meta = () => meta;
+  Tn.heights = () => H;
+  Tn.seaLevel = () => (meta ? meta.seaLevel : 0);
+  Tn.cell = () => (meta ? meta.sampleMeters : 2);
+  Tn.extent = () => (meta ? [meta.originX, meta.originY, meta.originX + (N - 1) * meta.sampleMeters, meta.originY + (N - 1) * meta.sampleMeters] : [-1024, -1024, 1024, 1024]);
+
+  function sample(A, x, y) {
+    if (!A) return BASE;
+    const c = meta.sampleMeters;
+    let fx = (x - meta.originX) / c, fy = (y - meta.originY) / c;
+    fx = fx < 0 ? 0 : fx > N - 1 ? N - 1 : fx;
+    fy = fy < 0 ? 0 : fy > N - 1 ? N - 1 : fy;
+    const i = Math.min(N - 2, Math.floor(fx)), j = Math.min(N - 2, Math.floor(fy));
+    const tx = fx - i, ty = fy - j, o = j * N + i;
+    return (A[o] * (1 - tx) + A[o + 1] * tx) * (1 - ty) + (A[o + N] * (1 - tx) + A[o + N + 1] * tx) * ty;
+  }
+  // Painted terrain height at a world point.
+  Tn.heightAt = (x, y) => sample(H, x, y);
+
+  // World box -> clamped index range [i0, j0, i1, j1] (inclusive), or null when outside.
+  function range(box, pad) {
+    const c = meta.sampleMeters, p = pad || 0;
+    const i0 = Math.max(0, Math.floor((box[0] - meta.originX) / c) - p), j0 = Math.max(0, Math.floor((box[1] - meta.originY) / c) - p);
+    const i1 = Math.min(N - 1, Math.ceil((box[2] - meta.originX) / c) + p), j1 = Math.min(N - 1, Math.ceil((box[3] - meta.originY) / c) + p);
+    return i0 > i1 || j0 > j1 ? null : [i0, j0, i1, j1];
+  }
+  const boxOf = (r) => [meta.originX + r[0] * meta.sampleMeters, meta.originY + r[1] * meta.sampleMeters, meta.originX + r[2] * meta.sampleMeters, meta.originY + r[3] * meta.sampleMeters];
+
+  // ---- change tracking, undo and saving ------------------------------------------------------
+
+  function changed(r) {
+    Tn.version++;
+    paintDirty(r);
+    gradeDirty(r ? boxOf(r) : null);
+    scheduleEncode();
+    MB.bus.emit('terrain', r ? boxOf(r) : null);
+    V.request();
+  }
+
+  // Record the difference between `before` (a full copy taken earlier) and the heights now, over
+  // index range r, as one undoable step. Heights already hold the new values.
+  function record(before, r, label) {
+    const w = r[2] - r[0] + 1, hh = r[3] - r[1] + 1;
+    const delta = new Float32Array(w * hh);
+    let any = false;
+    for (let j = 0; j < hh; j++) {
+      const o = (r[1] + j) * N + r[0];
+      for (let i = 0; i < w; i++) {
+        const d = H[o + i] - before[o + i];
+        delta[j * w + i] = d;
+        if (d !== 0) any = true;
+      }
+    }
+    if (!any) return false;
+    let first = true; // the new heights are already in place the first time
+    const applyDelta = (sign) => {
+      if (!first) {
+        for (let j = 0; j < hh; j++) {
+          const o = (r[1] + j) * N + r[0];
+          for (let i = 0; i < w; i++) H[o + i] += sign * delta[j * w + i];
+        }
+      }
+      first = false;
+      changed(r);
+    };
+    D.transact(label, () => D.custom('terrain.heights', () => applyDelta(1), () => applyDelta(-1), boxOf(r)));
+    return true;
+  }
+  Tn.snapshot = () => H.slice();
+  Tn.record = record;
+
+  // -- 16-bit greyscale PNG, so the map stays one file and every engine can read the heightmap
+  const CRC = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return (bytes, start, end) => {
+      let c = 0xffffffff;
+      for (let i = start; i < end; i++) c = t[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    };
+  })();
+  const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  function toBase64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function fromBase64(str) {
+    const s = atob(str), out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  // values: Uint16Array, row 0 = top of the image.
+  Tn.encodePng16 = async function (values, w, hgt) {
+    const raw = new Uint8Array(hgt * (1 + w * 2));
+    for (let y = 0, o = 0; y < hgt; y++) {
+      raw[o++] = 1; // Sub filter: smooth terrain becomes long runs of small numbers
+      let pa = 0, pb = 0;
+      for (let x = 0; x < w; x++) {
+        const v = values[y * w + x], a = v >> 8, b = v & 255;
+        raw[o++] = (a - pa) & 255;
+        raw[o++] = (b - pb) & 255;
+        pa = a;
+        pb = b;
+      }
+    }
+    const z = await pipe(raw, new CompressionStream('deflate'));
+    const out = new Uint8Array(8 + 25 + 12 + z.length + 12);
+    const dv = new DataView(out.buffer);
+    out.set([137, 80, 78, 71, 13, 10, 26, 10]);
+    let p = 8;
+    const chunk = (type, data) => {
+      dv.setUint32(p, data.length);
+      for (let i = 0; i < 4; i++) out[p + 4 + i] = type.charCodeAt(i);
+      out.set(data, p + 8);
+      dv.setUint32(p + 8 + data.length, CRC(out, p + 4, p + 8 + data.length));
+      p += 12 + data.length;
+    };
+    const ihdr = new Uint8Array(13), idv = new DataView(ihdr.buffer);
+    idv.setUint32(0, w);
+    idv.setUint32(4, hgt);
+    ihdr[8] = 16; // bit depth; colour type 0 (grey), default compression, filter, no interlace
+    chunk('IHDR', ihdr);
+    chunk('IDAT', z);
+    chunk('IEND', new Uint8Array(0));
+    return out;
+  };
+  Tn.decodePng16 = async function (bytes) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let p = 8, w = 0, hgt = 0;
+    const parts = [];
+    while (p < bytes.length) {
+      const len = dv.getUint32(p), type = String.fromCharCode(bytes[p + 4], bytes[p + 5], bytes[p + 6], bytes[p + 7]);
+      if (type === 'IHDR') {
+        w = dv.getUint32(p + 8);
+        hgt = dv.getUint32(p + 12);
+        if (bytes[p + 16] !== 16 || bytes[p + 17] !== 0 || bytes[p + 20] !== 0) throw new Error('Heightmap must be a 16-bit greyscale PNG without interlacing');
+      } else if (type === 'IDAT') parts.push(bytes.subarray(p + 8, p + 8 + len));
+      p += 12 + len;
+    }
+    const raw = await pipe(new Blob(parts), new DecompressionStream('deflate'));
+    const stride = w * 2, out = new Uint16Array(w * hgt), line = new Uint8Array(stride), prev = new Uint8Array(stride);
+    for (let y = 0, o = 0; y < hgt; y++) {
+      const f = raw[o++];
+      for (let x = 0; x < stride; x++) {
+        const a = x >= 2 ? line[x - 2] : 0, b = prev[x], c = x >= 2 ? prev[x - 2] : 0;
+        let pred = 0;
+        if (f === 1) pred = a;
+        else if (f === 2) pred = b;
+        else if (f === 3) pred = (a + b) >> 1;
+        else if (f === 4) {
+          const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c);
+          pred = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+        }
+        line[x] = (raw[o++] + pred) & 255;
+      }
+      for (let x = 0; x < w; x++) out[y * w + x] = (line[x * 2] << 8) | line[x * 2 + 1];
+      prev.set(line);
+    }
+    return { values: out, w, h: hgt };
+  };
+
+  // Heights -> world.terrain.heightmapPng16 (north at the top), with the range needed to read it back.
+  let encodeTimer = null, encoding = null;
+  function scheduleEncode() {
+    clearTimeout(encodeTimer);
+    encodeTimer = setTimeout(() => Tn.flush(), 500);
+  }
+  Tn.flush = async function () {
+    clearTimeout(encodeTimer);
+    encodeTimer = null;
+    if (!Tn.exists()) return;
+    if (encoding) await encoding;
+    const m = meta;
+    encoding = (async () => {
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < H.length; i++) {
+        if (H[i] < lo) lo = H[i];
+        if (H[i] > hi) hi = H[i];
+      }
+      lo = Math.floor(lo * 10) / 10;
+      hi = Math.max(lo + 1, Math.ceil(hi * 10) / 10);
+      const vals = new Uint16Array(N * N), k = 65535 / (hi - lo);
+      for (let j = 0; j < N; j++) {
+        const src = (N - 1 - j) * N, dst = j * N;
+        for (let i = 0; i < N; i++) vals[dst + i] = Math.round((H[src + i] - lo) * k);
+      }
+      const png = toBase64(await Tn.encodePng16(vals, N, N));
+      if (meta !== m) return; // another map was opened meanwhile
+      m.heightmapPng16 = png;
+      m.minHeight = lo;
+      m.maxHeight = hi;
+      D.poke('terrain');
+    })();
+    try {
+      await encoding;
+    } finally {
+      encoding = null;
+    }
+  };
+  Tn.saved = () => !encodeTimer && !encoding;
+
+  async function load() {
+    meta = D.world && D.world.terrain;
+    H = null;
+    grade.G = null;
+    if (!meta) return changedAll();
+    const m = meta;
+    H = new Float32Array(N * N).fill(BASE);
+    if (m.heightmapPng16) {
+      try {
+        const img = await Tn.decodePng16(fromBase64(m.heightmapPng16));
+        if (meta !== m) return;
+        if (img.w !== N || img.h !== N) throw new Error(`Heightmap is ${img.w}×${img.h}, expected ${N}×${N}`);
+        const k = (m.maxHeight - m.minHeight) / 65535;
+        for (let j = 0; j < N; j++) {
+          const src = (N - 1 - j) * N, dst = j * N;
+          for (let i = 0; i < N; i++) H[dst + i] = m.minHeight + img.values[src + i] * k;
+        }
+      } catch (e) {
+        console.error('Could not read the terrain heightmap', e);
+        MB.ui && MB.ui.toast('Could not read the terrain in this file: ' + e.message, 'warn');
+      }
+    }
+    changedAll();
+  }
+  function changedAll() {
+    Tn.version++;
+    paintDirty(null);
+    gradeDirty(null);
+    MB.bus.emit('terrain', null);
+    V.request();
+  }
+  D.on('load', load);
+  Tn.ready = () => !D.world.terrain || Tn.exists();
+
+  // Create the terrain the first time a terrain tool is used.
+  Tn.ensure = function () {
+    if (Tn.exists()) return;
+    const m = { sampleMeters: 2, size: N, originX: -1024, originY: -1024, seaLevel: 0, heightmapPng16: null, minHeight: BASE, maxHeight: BASE + 1 };
+    const arr = new Float32Array(N * N).fill(BASE);
+    D.transact('Add terrain', () => {
+      D.custom('terrain', () => {
+        D.world.terrain = m;
+        meta = m;
+        H = arr;
+        changedAll();
+        scheduleEncode();
+      }, () => {
+        D.world.terrain = null;
+        meta = null;
+        H = null;
+        changedAll();
+      });
+    });
+  };
+
+  // Change how much ground the terrain covers (always N×N samples, so bigger maps are coarser).
+  Tn.resize = function (sizeMeters) {
+    Tn.ensure();
+    const old = { H, sampleMeters: meta.sampleMeters, originX: meta.originX, originY: meta.originY };
+    const next = { sampleMeters: sizeMeters / (N - 1), originX: -sizeMeters / 2, originY: -sizeMeters / 2 };
+    if (next.sampleMeters === old.sampleMeters) return;
+    const arr = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) arr[j * N + i] = sample(H, next.originX + i * next.sampleMeters, next.originY + j * next.sampleMeters);
+    const set = (a, o) => {
+      H = a;
+      Object.assign(meta, { sampleMeters: o.sampleMeters, originX: o.originX, originY: o.originY });
+      changedAll();
+      scheduleEncode();
+    };
+    D.transact('Resize terrain', () => D.custom('terrain', () => set(arr, next), () => set(old.H, old)));
+  };
+
+  // ---- 2D picture of the terrain -------------------------------------------------------------
+
+  const pic = document.createElement('canvas');
+  pic.width = pic.height = N - 1;
+  const pctx = pic.getContext('2d');
+  let picDirty = [0, 0, N - 1, N - 1], picImage = null;
+  function paintDirty(r) {
+    if (!r) picDirty = [0, 0, N - 1, N - 1];
+    else picDirty = picDirty ? [Math.min(picDirty[0], r[0]), Math.min(picDirty[1], r[1]), Math.max(picDirty[2], r[2]), Math.max(picDirty[3], r[3])] : r.slice();
+  }
+  const LAND = [[0, 196, 184, 140], [1.5, 96, 128, 78], [25, 122, 138, 84], [70, 150, 138, 98], [140, 136, 122, 104], [260, 168, 164, 160], [420, 236, 238, 240]];
+  // Colour for a height (meters above sea level) -> [r,g,b]; used by the 2D map and the 3D ground.
+  Tn.color = function (above, out) {
+    if (above < 0) {
+      const t = Math.min(1, -above / 14);
+      out[0] = 78 - 46 * t;
+      out[1] = 132 - 62 * t;
+      out[2] = 168 - 56 * t;
+      return out;
+    }
+    let k = 1;
+    while (k < LAND.length - 1 && LAND[k][0] < above) k++;
+    const a = LAND[k - 1], b = LAND[k], t = U.clamp((above - a[0]) / (b[0] - a[0]), 0, 1);
+    out[0] = a[1] + (b[1] - a[1]) * t;
+    out[1] = a[2] + (b[2] - a[2]) * t;
+    out[2] = a[3] + (b[3] - a[3]) * t;
+    return out;
+  };
+  function repaint() {
+    if (!picDirty || !Tn.exists()) return;
+    const r = picDirty;
+    picDirty = null;
+    const i0 = Math.max(0, r[0] - 1), j0 = Math.max(0, r[1] - 1), i1 = Math.min(N - 2, r[2] + 1), j1 = Math.min(N - 2, r[3] + 1);
+    const w = i1 - i0 + 1, hh = j1 - j0 + 1;
+    if (w <= 0 || hh <= 0) return;
+    const img = pctx.createImageData(w, hh), d = img.data, sea = meta.seaLevel, c = meta.sampleMeters, col = [0, 0, 0];
+    for (let j = j0; j <= j1; j++) {
+      const py = j1 - j; // image rows run north to south
+      for (let i = i0; i <= i1; i++) {
+        const o = j * N + i, z = H[o];
+        Tn.color(z - sea, col);
+        // light from the north-west
+        const dzx = (H[o + 1] - z) / c, dzy = (H[o + N] - z) / c;
+        const shade = z < sea ? 1 + U.clamp((-dzx + dzy) * 0.25, -0.12, 0.12) : 1 + U.clamp((-dzx + dzy) * 1.4, -0.42, 0.34);
+        const q = (py * w + (i - i0)) * 4;
+        d[q] = col[0] * shade;
+        d[q + 1] = col[1] * shade;
+        d[q + 2] = col[2] * shade;
+        d[q + 3] = 255;
+      }
+    }
+    pctx.putImageData(img, i0, N - 2 - j1);
+    picImage = null;
+  }
+  V.addLayer({
+    id: 'terrain', name: 'Terrain', order: 5,
+    draw(ctx) {
+      if (!Tn.exists()) return;
+      repaint();
+      const e = Tn.extent();
+      const [sx0, sy0] = V.w2s(e[0], e[3]), [sx1, sy1] = V.w2s(e[2], e[1]);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'low';
+      ctx.drawImage(pic, sx0, sy0, sx1 - sx0, sy1 - sy0);
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 6]);
+      ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0);
+      ctx.setLineDash([]);
+    },
+  });
+
+  // ---- brushes -------------------------------------------------------------------------------
+
+  // Apply fn(o, weight, i, j) to every sample within `radius` of (x, y); weight eases from 1 at
+  // the center to 0 at the rim. Returns the touched index range.
+  function stamp(x, y, radius, fn) {
+    const r = range([x - radius, y - radius, x + radius, y + radius]);
+    if (!r) return null;
+    const c = meta.sampleMeters;
+    for (let j = r[1]; j <= r[3]; j++) {
+      const wy = meta.originY + j * c - y;
+      for (let i = r[0]; i <= r[2]; i++) {
+        const wx = meta.originX + i * c - x, d = Math.hypot(wx, wy) / radius;
+        if (d < 1) fn(j * N + i, 0.5 + 0.5 * Math.cos(Math.PI * d), i, j);
+      }
+    }
+    return r;
+  }
+  const union = (a, b) => (!a ? b && b.slice() : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+
+  // One brush step. amount is meters (raise/lower) or a 0..1 blend (smooth/level).
+  Tn.brush = function (mode, x, y, radius, amount, target) {
+    let r;
+    if (mode === 'raise' || mode === 'lower') {
+      const s = mode === 'raise' ? amount : -amount;
+      r = stamp(x, y, radius, (o, w) => (H[o] += s * w));
+    } else if (mode === 'level') {
+      r = stamp(x, y, radius, (o, w) => (H[o] += (target - H[o]) * Math.min(1, amount * w * 1.6)));
+    } else if (mode === 'smooth') {
+      const src = H.slice(); // small maps: a full copy per step is still well under a millisecond per MB
+      r = stamp(x, y, radius, (o, w, i, j) => {
+        if (i < 1 || j < 1 || i > N - 2 || j > N - 2) return;
+        const avg = (src[o - 1] + src[o + 1] + src[o - N] + src[o + N] + src[o - N - 1] + src[o - N + 1] + src[o + N - 1] + src[o + N + 1]) / 8;
+        H[o] += (avg - H[o]) * Math.min(1, amount * w * 2);
+      });
+    }
+    if (r) changed(r);
+    return r;
+  };
+  // A straight ramp from (ax, ay) to (bx, by), `radius` wide, between the heights at each end.
+  Tn.ramp = function (ax, ay, bx, by, radius, za, zb) {
+    const r = range([Math.min(ax, bx) - radius, Math.min(ay, by) - radius, Math.max(ax, bx) + radius, Math.max(ay, by) + radius]);
+    if (!r) return null;
+    const c = meta.sampleMeters, dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
+    for (let j = r[1]; j <= r[3]; j++) {
+      for (let i = r[0]; i <= r[2]; i++) {
+        const wx = meta.originX + i * c, wy = meta.originY + j * c;
+        const t = U.clamp(((wx - ax) * dx + (wy - ay) * dy) / len2, 0, 1);
+        const d = Math.hypot(wx - (ax + dx * t), wy - (ay + dy * t)) / radius;
+        if (d >= 1) continue;
+        const w = d < 0.6 ? 1 : smooth((1 - d) / 0.4), o = j * N + i;
+        H[o] += (za + (zb - za) * t - H[o]) * w;
+      }
+    }
+    changed(r);
+    return r;
+  };
+
+  T.defOpts({ terrainMode: 'raise', terrainRadius: 60, terrainStrength: 0.5 });
+  const MODES = [
+    ['raise', 'Raise', 'Hold to pile up ground'],
+    ['lower', 'Lower', 'Hold to dig down'],
+    ['smooth', 'Smooth', 'Soften bumps and cliffs'],
+    ['level', 'Level', 'Flatten to the height where the stroke starts'],
+    ['slope', 'Slope', 'Drag from one height to another to make an even ramp'],
+  ];
+  const terrainTool = {
+    id: 'terrain', name: 'Terrain', short: 'Terrain', key: 'u', cursor: 'crosshair', group: 'land',
+    icon: '<path d="M2 19l6-10 4 6 3-4 7 8z"/><path d="M8 9l1.5 2.5"/>',
+    get hint() {
+      return T.opts.terrainMode === 'slope' ? 'Drag from the top of the ramp to the bottom · [ ] brush size' : 'Hold and drag to ' + T.opts.terrainMode + ' · [ ] brush size · Shift does the opposite (raise ↔ lower)';
+    },
+    cur: null, stroke: null, raf: 0,
+    activate() {
+      Tn.ensure();
+    },
+    onDown(ev) {
+      if (!V.editable('terrain')) return MB.ui.toast('The Terrain layer is hidden or locked.');
+      Tn.ensure();
+      let mode = T.opts.terrainMode;
+      if (ev.shift && mode === 'raise') mode = 'lower';
+      else if (ev.shift && mode === 'lower') mode = 'raise';
+      this.stroke = { mode, before: Tn.snapshot(), box: null, x: ev.x, y: ev.y, sx: ev.x, sy: ev.y, target: Tn.heightAt(ev.x, ev.y), last: performance.now() };
+      if (mode !== 'slope') this.tick();
+    },
+    tick() {
+      const s = this.stroke;
+      if (!s) return;
+      const now = performance.now(), dt = Math.min(0.1, (now - s.last) / 1000);
+      s.last = now;
+      const k = T.opts.terrainStrength, radius = T.opts.terrainRadius;
+      const amount = s.mode === 'raise' || s.mode === 'lower' ? dt * k * Math.max(4, radius * 0.5) : Math.min(1, dt * k * 8);
+      s.box = union(s.box, Tn.brush(s.mode, s.x, s.y, radius, amount, s.target));
+      this.raf = requestAnimationFrame(() => this.tick());
+    },
+    onMove(ev) {
+      this.cur = [ev.x, ev.y];
+      if (this.stroke) {
+        this.stroke.x = ev.x;
+        this.stroke.y = ev.y;
+      }
+      MB.bus.emit('inspector-live');
+    },
+    finish(commit) {
+      const s = this.stroke;
+      this.stroke = null;
+      cancelAnimationFrame(this.raf);
+      if (!s) return;
+      if (commit && s.mode === 'slope' && Math.hypot(s.x - s.sx, s.y - s.sy) > 1) s.box = Tn.ramp(s.sx, s.sy, s.x, s.y, T.opts.terrainRadius, s.target, Tn.heightAt(s.x, s.y));
+      if (!s.box) return;
+      if (commit) record(s.before, s.box, { raise: 'Raise terrain', lower: 'Lower terrain', smooth: 'Smooth terrain', level: 'Level terrain', slope: 'Slope terrain' }[s.mode]);
+      else {
+        H.set(s.before);
+        changed(s.box);
+      }
+    },
+    onUp() {
+      this.finish(true);
+    },
+    onCancel() {
+      this.finish(false);
+    },
+    deactivate() {
+      this.finish(true);
+    },
+    onKey(e) {
+      if (e.key === '[' || e.key === ']') {
+        T.opts.terrainRadius = U.clamp(Math.round(T.opts.terrainRadius * (e.key === ']' ? 1.25 : 0.8)), 4, 600);
+        T.saveOpts();
+        return true;
+      }
+    },
+    subbar() {
+      const ui = MB.ui;
+      return [
+        ui.group(MODES.map(([id, name, tip]) => ui.optChip(name, 'terrainMode', id, tip))),
+        ui.optSlider('Size', 'terrainRadius', 4, 600, 1, (v) => v * 2 + ' m'),
+        T.opts.terrainMode === 'slope' ? null : ui.optSlider('Strength', 'terrainStrength', 0.05, 1, 0.05, (v) => Math.round(v * 100) + '%'),
+      ];
+    },
+    inspector() {
+      return Tn.panel();
+    },
+    draw(ctx) {
+      if (!this.cur || !V.mouse.inside) return;
+      const s = this.stroke, [sx, sy] = V.w2s(this.cur[0], this.cur[1]);
+      ctx.beginPath();
+      ctx.arc(sx, sy, T.opts.terrainRadius * V.cam.zoom, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      if (s && s.mode === 'slope') {
+        const [ax, ay] = V.w2s(s.sx, s.sy);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(sx, sy);
+        ctx.strokeStyle = V.COLORS.accent;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        V.label(ctx, `${s.target.toFixed(1)} m → ${Tn.heightAt(this.cur[0], this.cur[1]).toFixed(1)} m`, (ax + sx) / 2, (ay + sy) / 2 - 14);
+      } else if (Tn.exists()) V.label(ctx, (Tn.heightAt(this.cur[0], this.cur[1]) - meta.seaLevel).toFixed(1) + ' m', sx, sy - T.opts.terrainRadius * V.cam.zoom - 14);
+    },
+  };
+  T.register(terrainTool);
+
+  // The Terrain panel (shared by the terrain and water tools).
+  Tn.panel = function () {
+    const ui = MB.ui;
+    if (!Tn.exists()) return [ui.title('Terrain'), ui.note('The map is flat. Pick a brush and paint to add terrain.')];
+    const size = Math.round((N - 1) * meta.sampleMeters);
+    const m = V.mouse;
+    return [
+      ui.title('Terrain'),
+      ui.field('Covers', ui.select(String(size), [...new Set([...Tn.SIZES, size])].sort((a, b) => a - b).map((s) => [String(s), `${U.fmtLen(s)} × ${U.fmtLen(s)}`]), (v) => Tn.resize(+v))),
+      ui.readout('Detail', `one height every ${U.r2(meta.sampleMeters)} m`),
+      ui.field('Sea level (m)', ui.num(meta.seaLevel, { step: 0.5, min: -500, max: 4000 }, (v) => v != null && Tn.setSeaLevel(v))),
+      m.inside ? ui.readout('Under the pointer', `${(Tn.heightAt(m.x, m.y) - meta.seaLevel).toFixed(1)} m ${Tn.heightAt(m.x, m.y) < meta.seaLevel ? 'deep' : 'above the sea'}`) : null,
+      ui.actions([h('button', { class: 'btn', onclick: () => Tn.openImport() }, 'Import real elevation…')]),
+      ui.note('Ground below sea level is water, so the coastline is wherever the land crosses it. Raising or lowering the sea moves every coastline on the map, stamped ones included. Roads cut and fill their own path and buildings get a level pad; you see that in 3D.'),
+    ];
+  };
+  Tn.setSeaLevel = function (v) {
+    Tn.ensure();
+    D.transact('Set sea level', () => D.update('terrain', null, { seaLevel: v }));
+  };
+  D.on('op', (op) => {
+    if (op.path === 'terrain' && op.t === 'upd' && meta) changedAll();
+  });
+
+  // ---- water bodies --------------------------------------------------------------------------
+
+  const WATER = [
+    { id: 'harbor', name: 'Harbor / sea', color: '#3f7fa6', sea: true },
+    { id: 'river', name: 'River', color: '#4b8fb5' },
+    { id: 'pond', name: 'Pond / lake', color: '#5a9ac0' },
+  ];
+  Tn.WATER = WATER;
+  T.defOpts({ waterDepth: 4 });
+  // Distance from a point to a polygon's edge.
+  function edgeDist(poly, x, y) {
+    let best = Infinity;
+    for (let i = 0, n = poly.length; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n];
+      const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+      const t = U.clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l2, 0, 1);
+      const d = (x - a[0] - dx * t) ** 2 + (y - a[1] - dy * t) ** 2;
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  }
+  // Water surface height of a painted water body.
+  Tn.waterLevel = (w) => ((WATER.find((k) => k.id === w.kind) || {}).sea || w.level == null ? Tn.seaLevel() : w.level);
+  // Dig the bed of a painted water body into the terrain: banks slope down to its depth.
+  function carve(w) {
+    const box = G.bbox(w.polygon), r = range(box, 1);
+    if (!r) return null;
+    const kind = WATER.find((k) => k.id === w.kind) || WATER[0];
+    let level = meta.seaLevel;
+    if (!kind.sea) {
+      if (w.level == null) {
+        // a pond or river sits just below its lowest bank
+        let lo = Infinity;
+        for (const p of w.polygon) lo = Math.min(lo, Tn.heightAt(p[0], p[1]));
+        level = Math.max(meta.seaLevel, lo - 0.4);
+        D.update('water', w.id, { level: U.r2(level) });
+      } else level = w.level;
+    }
+    const depth = Math.max(0.5, w.approxDepth || 3), bank = Math.max(meta.sampleMeters * 2, depth * 2.5);
+    const shape = { polygon: w.polygon, holes: w.holes || [] }, c = meta.sampleMeters;
+    let touched = null;
+    for (let j = r[1]; j <= r[3]; j++) {
+      for (let i = r[0]; i <= r[2]; i++) {
+        const x = meta.originX + i * c, y = meta.originY + j * c;
+        if (!P.inShape(shape, x, y)) continue;
+        let d = edgeDist(w.polygon, x, y);
+        for (const hole of w.holes || []) d = Math.min(d, edgeDist(hole, x, y));
+        const bed = level - 0.15 - depth * smooth(d / bank), o = j * N + i;
+        if (H[o] > bed) {
+          H[o] = bed;
+          touched = union(touched, [i, j, i, j]);
+        }
+      }
+    }
+    return touched;
+  }
+  D.on('precommit', (live) => {
+    const ops = live.slice().filter((op) => op.path === 'water' && (op.t === 'add' || (op.t === 'upd' && ('polygon' in op.after || 'approxDepth' in op.after || 'kind' in op.after))));
+    if (!ops.length) return;
+    Tn.ensure();
+    const before = Tn.snapshot();
+    let box = null;
+    const seen = new Set();
+    for (const op of ops) {
+      const w = op.t === 'add' ? op.obj : D.get('water', op.id);
+      if (!w || seen.has(w.id) || !D.get('water', w.id)) continue;
+      seen.add(w.id);
+      box = union(box, carve(w));
+    }
+    if (box) record(before, box, 'Dig water');
+  });
+  MB.areas.define({
+    id: 'water', name: 'Water', order: 22, path: 'water', field: 'kind', idPrefix: 'w', optKey: 'water', alpha: 0.55, fieldLabel: 'Kind',
+    kinds: () => WATER.map((k) => ({ id: k.id, name: k.name, color: k.color, edge: '#9fd0ea' })),
+    make: (kind) => ({ kind, approxDepth: T.opts.waterDepth, level: null }),
+    inspectExtra(objs) {
+      const ui = MB.ui;
+      const depths = new Set(objs.map((o) => o.approxDepth));
+      return [
+        ui.field('Depth (m)', ui.num(depths.size === 1 ? [...depths][0] : null, { min: 0.5, max: 200, step: 0.5 }, (v) => v && D.transact('Change depth', () => objs.forEach((o) => D.update('water', o.id, { approxDepth: U.clamp(v, 0.5, 200) }))))),
+        objs.length === 1 ? ui.readout('Surface', (Tn.waterLevel(objs[0]) - Tn.seaLevel()).toFixed(1) + ' m above the sea') : null,
+        ui.note('Depth is approximate. Painting water digs its bed into the terrain; erasing the water leaves the hollow, so use Undo or the Raise brush to fill it back in.'),
+      ];
+    },
+    tool: {
+      id: 'water', name: 'Water', short: 'Water', key: 'w', group: 'land',
+      icon: '<path d="M2 9c2.5-2 4.5-2 7 0s4.500 2 7 0 3.500-2 6 0M2 15c2.500-2 4.500-2 7 0s4.500 2 7 0 3.500-2 6 0"/>',
+      inspector() {
+        const ui = MB.ui;
+        return [
+          ui.title('Water'),
+          ui.field('Depth of new water (m)', ui.num(T.opts.waterDepth, { min: 0.5, max: 200, step: 0.5 }, (v) => v && ((T.opts.waterDepth = U.clamp(v, 0.5, 200)), T.saveOpts()))),
+          ui.note('Harbor / sea water sits at sea level. Rivers and ponds find their own level just below their lowest bank.'),
+          ...Tn.panel().slice(1),
+        ];
+      },
+    },
+  });
+
+  // ---- real elevation ------------------------------------------------------------------------
+  // Heights come from the open Terrarium elevation tiles (in the US these are built from USGS 3DEP
+  // 10 m data, with rough sea-floor depths offshore). They load straight into the browser, so no
+  // server or GeoTIFF download is needed. Elevation is stamped through a reference card: line the
+  // card up on the map first (move, scale, rotate), then stamp.
+
+  const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+  const lon2x = (lon, z) => ((lon + 180) / 360) * 256 * 2 ** z;
+  const lat2y = (lat, z) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 256 * 2 ** z;
+  const dems = new Map(); // card id -> {z, x0, y0, w, h, data}
+  Tn.fetchTile = async function (z, x, y) {
+    const key = `dem:${z}/${x}/${y}`;
+    let blob = await MB.store.cacheGet(key).catch(() => null);
+    if (!blob) {
+      const resp = await fetch(DEM_URL(z, x, y));
+      if (!resp.ok) throw new Error('Elevation tile HTTP ' + resp.status);
+      blob = await resp.blob();
+      MB.store.cacheSet(key, blob).catch(() => {});
+    }
+    const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const cx = c.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(bmp, 0, 0);
+    return cx.getImageData(0, 0, 256, 256).data;
+  };
+  Tn.loadDem = async function (card, onProgress) {
+    const have = dems.get(card.id);
+    if (have && have.bbox === card.bbox.join()) return have;
+    const [w, s, e, n] = card.bbox;
+    let z = 14;
+    const count = (zz) => (Math.floor(lon2x(e, zz) / 256) - Math.floor(lon2x(w, zz) / 256) + 1) * (Math.floor(lat2y(s, zz) / 256) - Math.floor(lat2y(n, zz) / 256) + 1);
+    while (z > 5 && count(z) > 48) z--;
+    const tx0 = Math.floor(lon2x(w, z) / 256), tx1 = Math.floor(lon2x(e, z) / 256), ty0 = Math.floor(lat2y(n, z) / 256), ty1 = Math.floor(lat2y(s, z) / 256);
+    const cols = tx1 - tx0 + 1, rows = ty1 - ty0 + 1;
+    const dem = { bbox: card.bbox.join(), z, x0: tx0 * 256, y0: ty0 * 256, w: cols * 256, h: rows * 256, data: new Float32Array(cols * 256 * rows * 256) };
+    let done = 0;
+    const jobs = [];
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        jobs.push(Tn.fetchTile(z, tx, ty).then((px) => {
+          const ox = (tx - tx0) * 256, oy = (ty - ty0) * 256;
+          for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+            const q = (y * 256 + x) * 4;
+            dem.data[(oy + y) * dem.w + ox + x] = px[q] * 256 + px[q + 1] + px[q + 2] / 256 - 32768;
+          }
+          onProgress && onProgress(++done, cols * rows);
+        }));
+      }
+    }
+    await Promise.all(jobs);
+    dems.set(card.id, dem);
+    return dem;
+  };
+  function demAt(dem, px, py) {
+    const fx = U.clamp(px - dem.x0 - 0.5, 0, dem.w - 1.001), fy = U.clamp(py - dem.y0 - 0.5, 0, dem.h - 1.001);
+    const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j, o = j * dem.w + i, d = dem.data;
+    return (d[o] * (1 - tx) + d[o + 1] * tx) * (1 - ty) + (d[o + dem.w] * (1 - tx) + d[o + dem.w + 1] * tx) * ty;
+  }
+  // The coastline, read off the card's own map picture. Offshore the elevation data is a rough
+  // sea-floor guess that reads above zero in patches, which stamps islands that do not exist; the
+  // map knows where the water is. Returns a function (lx, ly) -> 0 land .. 1 sea, or null when
+  // the picture cannot be used (then the heights alone decide).
+  async function coastMask(card, elAt, waterBelow) {
+    if (card.source !== 'osm') return null;
+    MB.ref.ensure(card);
+    const res = MB.ref.res.get(card.id);
+    for (let t = 0; t < 100 && res && res.rasterState === 'loading'; t++) await new Promise((r) => setTimeout(r, 100));
+    if (!res || res.rasterState !== 'ready' || !res.raster) return null;
+    const bmp = res.raster, sc = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+    const W = Math.max(2, Math.round(bmp.width * sc)), Hh = Math.max(2, Math.round(bmp.height * sc));
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = Hh;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(bmp, 0, 0, W, Hh);
+    let px;
+    try { px = cx.getImageData(0, 0, W, Hh).data; } catch (e) { return null; }
+    // map water, and the blue lettering and ferry lines drawn over it
+    const blue = new Uint8Array(W * Hh);
+    for (let i = 0, q = 0; i < blue.length; i++, q += 4) {
+      const r = px[q], g = px[q + 1], b = px[q + 2];
+      if (b - r > 30 && g - r > 8 && b >= g - 6) blue[i] = 1;
+    }
+    // Patches of blue: one that reaches real sea level is sea. A pond up a hill, a pool or a
+    // blue sign has no ground that low under it and stays land at its real height.
+    const seaM = new Uint8Array(W * Hh), stack = new Int32Array(W * Hh), mw = card.wMeters / W, mh = card.hMeters / Hh;
+    for (let start = 0; start < blue.length; start++) {
+      if (blue[start] !== 1) continue;
+      let n = 0, top = 0, low = Infinity;
+      stack[top++] = start;
+      blue[start] = 2;
+      const members = [];
+      while (top) {
+        const i = stack[--top], x = i % W, y = (i - x) / W;
+        members.push(i);
+        n++;
+        if (low > waterBelow && (n & 3) === 1) low = Math.min(low, elAt((x + 0.5) * mw - card.wMeters / 2, card.hMeters / 2 - (y + 0.5) * mh));
+        if (x > 0 && blue[i - 1] === 1) { blue[i - 1] = 2; stack[top++] = i - 1; }
+        if (x < W - 1 && blue[i + 1] === 1) { blue[i + 1] = 2; stack[top++] = i + 1; }
+        if (y > 0 && blue[i - W] === 1) { blue[i - W] = 2; stack[top++] = i - W; }
+        if (y < Hh - 1 && blue[i + W] === 1) { blue[i + W] = 2; stack[top++] = i + W; }
+      }
+      if (n >= 30 && low <= waterBelow) for (let m = 0; m < members.length; m++) seaM[members[m]] = 1;
+    }
+    // Specks of "land" out in the water are the map's lettering (rock and ledge names), not
+    // ground: anything smaller than a house lot that the sea surrounds goes under.
+    const seen = new Uint8Array(W * Hh), speck = Math.max(40, Math.round(600 / (mw * mh)));
+    for (let start = 0; start < seaM.length; start++) {
+      if (seaM[start] || seen[start]) continue;
+      let top = 0, edge = false;
+      const members = [];
+      stack[top++] = start;
+      seen[start] = 1;
+      while (top) {
+        const i = stack[--top], x = i % W, y = (i - x) / W;
+        members.push(i);
+        if (x === 0 || y === 0 || x === W - 1 || y === Hh - 1) edge = true;
+        if (x > 0 && !seaM[i - 1] && !seen[i - 1]) { seen[i - 1] = 1; stack[top++] = i - 1; }
+        if (x < W - 1 && !seaM[i + 1] && !seen[i + 1]) { seen[i + 1] = 1; stack[top++] = i + 1; }
+        if (y > 0 && !seaM[i - W] && !seen[i - W]) { seen[i - W] = 1; stack[top++] = i - W; }
+        if (y < Hh - 1 && !seaM[i + W] && !seen[i + W]) { seen[i + W] = 1; stack[top++] = i + W; }
+      }
+      if (!edge && members.length < speck) for (let m = 0; m < members.length; m++) seaM[members[m]] = 1;
+    }
+    // soften by a pixel so the shore is not a staircase
+    const soft = new Float32Array(W * Hh);
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      let a = 0, c = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= Hh) continue;
+        a += seaM[yy * W + xx];
+        c++;
+      }
+      soft[y * W + x] = a / c;
+    }
+    return (lx, ly) => {
+      const fx = U.clamp((lx / card.wMeters + 0.5) * W - 0.5, 0, W - 1.001), fy = U.clamp((0.5 - ly / card.hMeters) * Hh - 0.5, 0, Hh - 1.001);
+      const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j, o = j * W + i;
+      const v = (soft[o] * (1 - tx) + soft[o + 1] * tx) * (1 - ty) + (soft[o + W] * (1 - tx) + soft[o + W + 1] * tx) * ty;
+      return U.clamp((v - 0.35) / 0.3, 0, 1);
+    };
+  }
+  // Stamp a card's real elevation onto the terrain under it, wherever the card now sits.
+  // opts: heightScale (vertical squash), seaDepth (how deep to make open water the data has as 0).
+  Tn.stampElevation = async function (card, opts, onProgress) {
+    Tn.ensure();
+    const dem = await Tn.loadDem(card, onProgress);
+    card = D.get(MB.ref.CARDS, card.id) || card;
+    const o = Object.assign({ heightScale: card.scale, seaDepth: 3, waterBelow: 1 }, opts || {});
+    const corners = MB.ref.corners(card);
+    const r = range(G.bbox(corners), 1);
+    if (!r) throw new Error('The card is outside the terrain. Make the terrain cover a larger area first.');
+    const [w, s, e, n] = card.bbox;
+    const cx = (lon2x(w, 0) + lon2x(e, 0)) / 2, cy = (lat2y(n, 0) + lat2y(s, 0)) / 2;
+    const k = 156543.03392804097 * Math.cos((((s + n) / 2) * Math.PI) / 180), zf = 2 ** dem.z;
+    const hw = card.wMeters / 2, hh = card.hMeters / 2, feather = Math.min(hw, hh) * 0.12, c = meta.sampleMeters, sea = meta.seaLevel;
+    const elAt = (lx, ly) => demAt(dem, (cx + lx / k) * zf, (cy - ly / k) * zf);
+    const mask = o.coast === 'heights' ? null : await coastMask(card, elAt, o.waterBelow);
+    const before = Tn.snapshot();
+    // real height at a point of the card, in metres above the real sea; open water comes back deep
+    const real = (lx, ly) => {
+      const el = elAt(lx, ly);
+      if (mask) {
+        // the map says what is land: land never dips under the sea, sea never pokes above it
+        const f = mask(lx, ly);
+        return { el: Math.max(el, 0.5) * (1 - f) + Math.min(el, -o.seaDepth) * f, wet: f > 0.5 };
+      }
+      // Open water: the data is flat zero near shore and a very rough depth further out (which
+      // can even read a metre or two above zero), so anything this low becomes sea.
+      return el <= o.waterBelow ? { el: Math.min(el - o.waterBelow, -o.seaDepth), wet: true } : { el, wet: false };
+    };
+    // What lies around the card. Fresh terrain is flat land a little above the sea, so a coast or
+    // an island stamped into it would sit in a field: when the card's own edges are mostly water,
+    // the untouched ground around it becomes open sea instead.
+    let outside = o.outside || 'auto';
+    if (outside === 'auto') {
+      let edgeWet = 0, edgeAll = 0;
+      for (let t = 0; t < 200; t++) {
+        const f = (t % 50) / 49 * 2 - 1, side = Math.floor(t / 50), in_ = 0.97;
+        const p = side === 0 ? [f * hw * in_, hh * in_] : side === 1 ? [f * hw * in_, -hh * in_] : side === 2 ? [hw * in_, f * hh * in_] : [-hw * in_, f * hh * in_];
+        edgeAll++;
+        if (real(p[0], p[1]).wet) edgeWet++;
+      }
+      outside = edgeWet / edgeAll > 0.5 ? 'sea' : 'keep';
+    }
+    const floor = sea - o.seaDepth * o.heightScale;
+    let lo = Infinity, hi = -Infinity, wet = 0, count = 0, flooded = 0;
+    if (outside === 'sea') {
+      // only ground nobody has shaped: anything painted, dug or stamped earlier stays
+      for (let idx = 0; idx < H.length; idx++) {
+        if (H[idx] !== BASE) continue;
+        H[idx] = floor;
+        flooded++;
+      }
+    }
+    for (let j = r[1]; j <= r[3]; j++) {
+      for (let i = r[0]; i <= r[2]; i++) {
+        const [lx, ly] = MB.ref.toLocal(card, meta.originX + i * c, meta.originY + j * c);
+        const edge = Math.min(hw - Math.abs(lx), hh - Math.abs(ly));
+        if (edge <= 0) continue;
+        const rl = real(lx, ly);
+        if (rl.wet) wet++;
+        const z = sea + rl.el * o.heightScale, wgt = smooth(edge / feather), idx = j * N + i;
+        // with open sea around the card its edge fades to the sea floor (also clearing the rim an
+        // earlier stamp left); otherwise it fades into whatever ground was already there
+        if (outside === 'sea') H[idx] = z * wgt + Math.min(floor, z) * (1 - wgt);
+        else H[idx] += (z - H[idx]) * wgt;
+        if (z < lo) lo = z;
+        if (z > hi) hi = z;
+        count++;
+      }
+    }
+    const rec = outside === 'sea' ? [0, 0, N - 1, N - 1] : r;
+    D.transact('Import elevation', () => {
+      D.update(MB.ref.CARDS, card.id, { elevation: { heightScale: o.heightScale, seaDepth: o.seaDepth, waterBelow: o.waterBelow, outside: o.outside || 'auto' } });
+      record(before, rec, 'Import elevation');
+    });
+    return { samples: count, min: lo, max: hi, water: wet / Math.max(1, count), zoom: dem.z, outside, flooded, coast: mask ? 'map' : 'heights' };
+  };
+  Tn.openImport = function () {
+    const ui = MB.ui;
+    const cards = D.list(MB.ref.CARDS);
+    const m = ui.modal({
+      title: 'Import real elevation',
+      body: h('div', null,
+        h('p', null, 'Real terrain is stamped through a reference card, so the hills land exactly where the streets you are tracing do.'),
+        h('ol', { class: 'steps' },
+          h('li', null, 'Clip the area into a reference card (or use one you already have).'),
+          h('li', null, 'Move, scale and rotate the card until it fits your compressed map.'),
+          h('li', null, 'Select the card and press Stamp elevation. Heights are squashed by the height scale so shrunken hills don\'t become cliffs.')),
+        cards.length ? h('div', { class: 'note' }, 'Cards on this map: ' + cards.map((c) => c.name).join(', ') + '. Select one with the Reference tool to stamp it.') : null,
+        h('p', { class: 'dim' }, 'Elevation: Terrarium tiles (USGS 3DEP in the US, rough sea-floor depths offshore), courtesy of Mapzen / AWS Open Data.')),
+      buttons: [
+        h('button', { class: 'btn', onclick: () => m.close() }, 'Close'),
+        h('button', { class: 'btn primary', onclick: () => { m.close(); T.set('reference'); MB.ref.openPicker(); } }, 'Clip a new card…'),
+      ],
+    });
+  };
+  function stampPrefs(id) {
+    try { return JSON.parse(localStorage.getItem('mb.stamp.' + id) || 'null') || {}; } catch (e) { return {}; }
+  }
+  function saveStampPrefs(id, v) {
+    try { localStorage.setItem('mb.stamp.' + id, JSON.stringify(v)); } catch (e) { /* private mode */ }
+  }
+  // Extra controls in a reference card's inspector.
+  MB.ui.cardExtras.push((card) => {
+    const ui = MB.ui;
+    // What was last typed here wins over what the last stamp recorded: Undo takes the stamp's
+    // record away, and the fields must not snap back to their defaults when it does.
+    const el = Object.assign({}, card.elevation || {}, stampPrefs(card.id));
+    const scale = ui.num(el.heightScale != null ? el.heightScale : card.scale, { min: 0.01, max: 10, step: 0.05 }, () => {});
+    const depth = ui.num(el.seaDepth != null ? el.seaDepth : 3, { min: 0.5, max: 100, step: 0.5 }, () => {});
+    const below = ui.num(el.waterBelow != null ? el.waterBelow : 1, { min: 0, max: 20, step: 0.25, title: 'The coastline comes from the card\'s map: blue on the map is sea. Water on the map whose real ground is higher than this (a pond up a hill) stays as land. Only if the map picture is missing does this height alone decide what is sea.' }, () => {});
+    const around = ui.select(el.outside || 'auto', [['auto', 'Automatic'], ['sea', 'Open sea'], ['keep', 'Leave as it is']], () => {});
+    around.id = 'stamp-outside';
+    below.id = 'stamp-below';
+    depth.id = 'stamp-depth';
+    scale.id = 'stamp-scale';
+    const keep = () => saveStampPrefs(card.id, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value });
+    for (const f of [scale, depth, below, around]) { f.addEventListener('input', keep); f.addEventListener('change', keep); }
+    around.title = 'What the untouched ground around the card becomes. Automatic: open sea when the edges of the card are mostly water (an island, a peninsula, a harbour), otherwise the ground is left alone. Ground you have already painted, dug or stamped is never changed.';
+    const status = h('div', { class: 'note' }, card.elevation ? 'Stamped. Move or rescale the card and stamp again to redo it (Undo removes it).' : 'Puts this area\'s real hills and coastline into the terrain, where the card sits now.');
+    const btn = h('button', { class: 'btn primary', id: 'stamp-elevation', onclick: async () => {
+      btn.disabled = true;
+      keep();
+      try {
+        const r = await Tn.stampElevation(card, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value }, (a, b) => (status.textContent = `Fetching elevation… ${a} / ${b}`));
+        ui.toast(`Elevation stamped: ${(r.min - Tn.seaLevel()).toFixed(0)} m to ${(r.max - Tn.seaLevel()).toFixed(0)} m, ${Math.round(r.water * 100)}% water` + (r.coast === 'map' ? ' · coastline from the map' : ' · coastline from heights only (map picture not available)') + (r.outside === 'sea' ? ' · the untouched ground around the card is now open sea' : ''));
+      } catch (e) {
+        console.error(e);
+        status.textContent = 'Could not import elevation: ' + e.message;
+        btn.disabled = false;
+      }
+    } }, 'Stamp elevation');
+    return [ui.title('Elevation'), ui.field('Height scale', scale), ui.field('Open-water depth (m)', depth), ui.field('Sea below (real m)', below), ui.field('Around the card', around), status, ui.actions([btn])];
+  });
+
+  // ---- grading: roads and buildings shape the ground -----------------------------------------
+
+  const grade = { G: null, W: null, dirty: null, all: true, pads: new Map(), profiles: new Map(), version: 0 };
+  const BRIDGE_CLEAR = 2.5; // deck height above the water
+  Tn.MESH_STEP = 2; // the 3D ground uses every other sample; corridors are widened to match
+  function gradeDirty(box) {
+    if (!box) grade.all = true;
+    else if (!grade.all) grade.dirty = grade.dirty ? [Math.min(grade.dirty[0], box[0]), Math.min(grade.dirty[1], box[1]), Math.max(grade.dirty[2], box[2]), Math.max(grade.dirty[3], box[3])] : box.slice();
+    grade.stale = true;
+  }
+  // Which part of the ground an edit can reshape: the box around the road, track or building
+  // that changed. Anything unclear regrades the whole map.
+  function gradeBoxFor(op) {
+    const p = op.path, pad = 90;
+    const join = (a, b) => (!a ? b : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+    try {
+      if (p === 'buildings') {
+        const now = op.t === 'upd' ? D.get(p, op.id) : op.obj;
+        let box = null;
+        for (const r of [now && now.resolved, op.t === 'upd' && op.before && op.before.resolved, op.t === 'upd' && op.after && op.after.resolved]) if (r && r.footprint && r.footprint.length) box = join(box, G.bbox(r.footprint, 14));
+        return box || 'none';
+      }
+      const graph = p.startsWith('roads.') ? R : p.startsWith('rail.') ? Rail : null;
+      if (!graph) return null;
+      if (p.endsWith('.segments')) {
+        const seg = op.t === 'upd' ? graph.seg(op.id) : op.obj;
+        if (!seg || !graph.node(seg.from) || !graph.node(seg.to)) return null;
+        return G.bbox(graph.geo(seg).poly, pad);
+      }
+      if (p.endsWith('.nodes')) {
+        if (op.t !== 'upd') return 'none'; // a node alone shapes nothing; its segments have their own edits
+        const n = graph.node(op.id);
+        let box = [n.x - pad, n.y - pad, n.x + pad, n.y + pad];
+        if (op.before && op.before.x != null) box = join(box, [op.before.x - pad, (op.before.y != null ? op.before.y : n.y) - pad, op.before.x + pad, (op.before.y != null ? op.before.y : n.y) + pad]);
+        if (op.after && op.after.x != null) box = join(box, [op.after.x - pad, (op.after.y != null ? op.after.y : n.y) - pad, op.after.x + pad, (op.after.y != null ? op.after.y : n.y) + pad]);
+        for (const s of graph.segsAt(op.id)) box = join(box, G.bbox(graph.geo(s).poly, pad));
+        return box;
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+  const GRADE_PATHS = new Set(['roads.nodes', 'roads.segments', 'rail.nodes', 'rail.segments', 'buildings', 'styleLibrary.roadTypes']);
+  D.on('op', (op) => {
+    if (!GRADE_PATHS.has(op.path)) return;
+    const box = gradeBoxFor(op);
+    if (box !== 'none') gradeDirty(box);
+  });
+
+  // Height profile along a path: the painted ground, smoothed, lifted over water, pinned to the
+  // node heights at each end so everything meeting at a junction agrees.
+  const nodeHeight = (x, y) => {
+    if (!H) return BASE;
+    let s = 0;
+    for (const [dx, dy] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]]) s += Tn.heightAt(x + dx, y + dy);
+    s /= 5;
+    return s < meta.seaLevel + 0.4 ? meta.seaLevel + BRIDGE_CLEAR : s;
+  };
+  function profileOf(poly, offset) {
+    const step = 4, cum = G.cum(poly), len = cum[cum.length - 1], n = Math.max(2, Math.ceil(len / step) + 1);
+    const pts = [], zs = new Float32Array(n), wet = new Uint8Array(n), sea = Tn.seaLevel();
+    for (let i = 0; i < n; i++) {
+      const p = G.polyAt(poly, cum, (len * i) / (n - 1));
+      pts.push([p.x, p.y]);
+      const z = Tn.heightAt(p.x, p.y);
+      wet[i] = z < sea + 0.4 ? 1 : 0;
+      zs[i] = wet[i] ? sea + BRIDGE_CLEAR : z;
+    }
+    const win = 6;
+    for (let pass = 0; pass < 2; pass++) {
+      const src = zs.slice();
+      for (let i = 0; i < n; i++) {
+        let s = 0, c = 0;
+        for (let k = Math.max(0, i - win); k <= Math.min(n - 1, i + win); k++) {
+          s += src[k];
+          c++;
+        }
+        zs[i] = Math.max(s / c, wet[i] ? sea + BRIDGE_CLEAR : -Infinity);
+      }
+    }
+    const a = poly[0], b = poly[poly.length - 1];
+    const za = nodeHeight(a[0], a[1]), zb = nodeHeight(b[0], b[1]);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const s = (len * i) / (n - 1);
+      let z = zs[i];
+      z = za + (z - za) * smooth(s / 28);
+      z = zb + (z - zb) * smooth((len - s) / 28);
+      out.push({ x: pts[i][0], y: pts[i][1], z: z + (offset || 0), s, bridge: !!wet[i] });
+    }
+    return out;
+  }
+  // Profile of a road segment: [{x, y, z, s, bridge}] every ~4 m.
+  Tn.roadProfile = function (seg) {
+    Tn.regrade();
+    let p = grade.profiles.get(seg.id);
+    if (!p) grade.profiles.set(seg.id, (p = profileOf(R.geo(seg).poly, 0)));
+    return p;
+  };
+  Tn.railProfile = function (seg) {
+    Tn.regrade();
+    const key = 'rail:' + seg.id;
+    let p = grade.profiles.get(key);
+    if (!p) grade.profiles.set(key, (p = profileOf(Rail.geo(seg).poly, (Rail.GRADES[seg.grade] || { z: 0 }).z)));
+    return p;
+  };
+  Tn.nodeHeight = (n) => nodeHeight(n.x, n.y);
+
+  // Press a corridor into the graded surface: flat across `half`, easing back to the painted
+  // ground over `shoulder`. Bridge spans leave the ground alone.
+  function corridor(prof, half, shoulder, drop, limit) {
+    const Gd = grade.G, Wt = grade.W, c = meta.sampleMeters, reach = half + shoulder;
+    for (let k = 0; k < prof.length - 1; k++) {
+      const a = prof[k], b = prof[k + 1];
+      if (a.bridge && b.bridge) continue;
+      const r = range([Math.min(a.x, b.x) - reach, Math.min(a.y, b.y) - reach, Math.max(a.x, b.x) + reach, Math.max(a.y, b.y) + reach]);
+      if (!r) continue;
+      const i0 = Math.max(r[0], limit[0]), j0 = Math.max(r[1], limit[1]), i1 = Math.min(r[2], limit[2]), j1 = Math.min(r[3], limit[3]);
+      const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+      for (let j = j0; j <= j1; j++) {
+        const wy = meta.originY + j * c;
+        for (let i = i0; i <= i1; i++) {
+          const wx = meta.originX + i * c;
+          // Height follows the piece's own slope a little past its ends, so a cell beside a
+          // joint gets the height of the road next to it, not of the joint.
+          const tu = ((wx - a.x) * dx + (wy - a.y) * dy) / l2;
+          if ((tu < -0.6 && k > 0) || (tu > 1.6 && k < prof.length - 2)) continue;
+          const tc = U.clamp(tu, 0, 1), t = U.clamp(tu, -0.6, 1.6);
+          const d = Math.hypot(wx - a.x - dx * tc, wy - a.y - dy * tc);
+          if (d >= reach) continue;
+          const w = d <= half ? 1 : 1 - smooth((d - half) / shoulder), o = j * N + i;
+          if (w <= Wt[o]) continue;
+          Wt[o] = w;
+          Gd[o] = H[o] + (a.z + (b.z - a.z) * t - drop - H[o]) * w;
+        }
+      }
+    }
+  }
+  // Bring the graded surface up to date. Returns the world box that changed (null = nothing).
+  Tn.regrade = function () {
+    if (!Tn.exists()) {
+      grade.stale = false;
+      return null;
+    }
+    if (!grade.G) {
+      grade.G = new Float32Array(N * N);
+      grade.W = new Float32Array(N * N);
+      grade.all = true;
+      grade.stale = true;
+    }
+    if (!grade.stale) return null;
+    grade.stale = false;
+    const box = grade.all ? null : grade.dirty;
+    grade.all = false;
+    grade.dirty = null;
+    grade.profiles.clear(); // profiles() below re-enter regrade(), which is now a no-op
+    const c = meta.sampleMeters, step = c * Tn.MESH_STEP;
+    // regrade a padded region so corridors crossing its edge stay continuous
+    const lim = box ? range(box, Math.ceil(60 / c)) : [0, 0, N - 1, N - 1];
+    if (!lim) return null;
+    for (let j = lim[1]; j <= lim[3]; j++) {
+      const o = j * N + lim[0], e = j * N + lim[2] + 1;
+      grade.G.set(H.subarray(o, e), o);
+      grade.W.fill(0, o, e);
+    }
+    const limBox = boxOf(lim);
+    for (const s of D.list(R.SEGS)) {
+      const g = R.geo(s), half = R.dims(s).total / 2;
+      if (!G.boxOverlap(G.bbox(g.poly, half + 4 * step), limBox)) continue;
+      corridor(Tn.roadProfile(s), half + step, 2.5 * step, 0.12, lim);
+    }
+    for (const s of D.list(Rail.SEGS)) {
+      if (s.grade === 'underground' || s.grade === 'elevated') continue;
+      const g = Rail.geo(s), half = Rail.type(s.railType).width / 2 + 1;
+      if (!G.boxOverlap(G.bbox(g.poly, half + 4 * step), limBox)) continue;
+      corridor(Tn.railProfile(s), half + step, s.grade === 'trench' ? 1.2 * step : 2.5 * step, 0.3, lim);
+    }
+    // building pads: level ground under each footprint, at the height the lot meets the street
+    const Gd = grade.G, Wt = grade.W;
+    for (const b of D.list('buildings')) {
+      const fp = b.resolved && b.resolved.footprint;
+      if (!fp || fp.length < 3) continue;
+      const bb = G.bbox(fp, 2 * step);
+      if (!G.boxOverlap(bb, limBox)) continue;
+      let z = 0;
+      for (const p of fp) z += sample(Gd, p[0], p[1]);
+      z /= fp.length;
+      const lot = D.get('lots', b.lot);
+      if (lot && lot.front) z = Math.max(z, sample(Gd, (lot.front[0][0] + lot.front[1][0]) / 2, (lot.front[0][1] + lot.front[1][1]) / 2) + 0.1);
+      z = Math.max(z, meta.seaLevel + 0.6);
+      grade.pads.set(b.id, z);
+      const r = range(bb);
+      if (!r) continue;
+      const margin = 2 * step;
+      for (let j = Math.max(r[1], lim[1]); j <= Math.min(r[3], lim[3]); j++) {
+        for (let i = Math.max(r[0], lim[0]); i <= Math.min(r[2], lim[2]); i++) {
+          const o = j * N + i;
+          if (Wt[o] >= 1) continue;
+          const x = meta.originX + i * c, y = meta.originY + j * c;
+          const inside = G.pointInPoly(fp, x, y);
+          const w = inside ? 1 : (1 - smooth(edgeDist(fp, x, y) / margin)) * (1 - Wt[o]);
+          if (w <= 0) continue;
+          Gd[o] += (z - 0.05 - Gd[o]) * w;
+        }
+      }
+    }
+    grade.version++;
+    const out = box ? limBox : Tn.extent();
+    grade.out = grade.out ? [Math.min(grade.out[0], out[0]), Math.min(grade.out[1], out[1]), Math.max(grade.out[2], out[2]), Math.max(grade.out[3], out[3])] : out;
+    return out;
+  };
+  Tn.gradeVersion = () => grade.version;
+  // The world box whose graded ground changed since this was last asked (null = nothing).
+  Tn.takeGradeChanges = function () {
+    Tn.regrade();
+    const b = grade.out;
+    grade.out = null;
+    return b;
+  };
+  Tn.graded = () => (Tn.regrade(), grade.G);
+  // Ground height with roads and building pads pressed in.
+  Tn.groundAt = function (x, y) {
+    if (!Tn.exists()) return BASE;
+    Tn.regrade();
+    return sample(grade.G, x, y);
+  };
+  Tn.padHeight = function (b) {
+    if (!Tn.exists()) return BASE;
+    Tn.regrade();
+    const z = grade.pads.get(b.id);
+    return z != null ? z : Tn.groundAt(b.resolved.footprint[0][0], b.resolved.footprint[0][1]);
+  };
+  Tn.BASE = BASE;
+})();
