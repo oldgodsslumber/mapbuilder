@@ -276,41 +276,176 @@
       geo.box(f.x, (top + ground) / 2 - 0.5, -f.y, Math.max(0.6, half * 0.55), (top - ground) / 2 + 0.5, 0.7, Math.atan2(-f.ny, f.nx), k);
     }
   }
+  // Where a road simply carries on into one other segment, both ends share one cross-section
+  // line, so roadway and sidewalks meet at a bend without a wedge-shaped gap or overlap.
+  function joinEnds(fr, seg) {
+    for (const [nodeId, i] of [[seg.from, 0], [seg.to, fr.length - 1]]) {
+      const at = R.segsAt(nodeId);
+      if (at.length !== 2) continue;
+      const other = at.find((s) => s.id !== seg.id);
+      if (!other) continue;
+      const op = R.geo(other).poly, f = fr[i];
+      const q = other.from === nodeId ? [op[0], op[1]] : [op[op.length - 1], op[op.length - 2]];
+      let ax = q[1][0] - q[0][0], ay = q[1][1] - q[0][1];
+      const al = Math.hypot(ax, ay);
+      if (al < 1e-6) continue;
+      ax /= al; ay /= al;
+      // this segment's direction of travel at the end, from the same fine outline the other
+      // segment is measured on, so both sides work out the very same line
+      const mp = R.geo(seg).poly, m0 = i ? mp[mp.length - 2] : mp[0], m1 = i ? mp[mp.length - 1] : mp[1];
+      let tx = m1[0] - m0[0], ty = m1[1] - m0[1];
+      const tl = Math.hypot(tx, ty);
+      if (tl < 1e-6) continue;
+      tx /= tl; ty /= tl;
+      let ux = i ? tx + ax : tx - ax, uy = i ? ty + ay : ty - ay;
+      const ul = Math.hypot(ux, uy);
+      if (ul < 0.6) continue; // a hairpin: leave both ends square
+      ux /= ul; uy /= ul;
+      const k = 1 / Math.max(0.5, ux * tx + uy * ty);
+      f.nx = -uy * k;
+      f.ny = ux * k;
+    }
+  }
+  // Frames with extra ones every `step` metres within `near` metres of either end.
+  function dense(fr, step, near) {
+    const out = [], len = fr[fr.length - 1].s;
+    for (let i = 0; i < fr.length; i++) {
+      out.push(fr[i]);
+      if (i === fr.length - 1) break;
+      const a = fr[i], b = fr[i + 1];
+      if (a.s > near && len - b.s > near) continue;
+      const k = Math.ceil((b.s - a.s) / step);
+      for (let j = 1; j < k; j++) out.push(mix(a, b, j / k));
+    }
+    return out;
+  }
+  const mix = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u, s: a.s + (b.s - a.s) * u, bridge: a.bridge, nx: a.nx + (b.nx - a.nx) * u, ny: a.ny + (b.ny - a.ny) * u });
+  function frameAt(fr, s) {
+    let i = 0;
+    while (i < fr.length - 2 && fr[i + 1].s < s) i++;
+    const a = fr[i], b = fr[i + 1], f = mix(a, b, Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s || 1))));
+    const l = Math.hypot(f.nx, f.ny) || 1;
+    f.nx /= l; f.ny /= l;
+    return f;
+  }
   function rebuildRoads() {
     clear(groups.roads);
     const geo = new Geo();
-    const walk = col(0xa9adb3), yellow = col(0xd8b548), deckCol = col(0x8f9298), green = col(0x56704a), barrier = col(0x9a9da3);
+    const walk = col(0xa9adb3), yellow = col(0xd8b548), deckCol = col(0x8f9298), green = col(0x56704a), barrier = col(0x9a9da3), white = col(0xe6e6e0);
     let n = 0;
-    for (const seg of D.list(R.SEGS)) {
+    // Every road's roadway, so kerbs stop exactly where they would cross another street.
+    const segs = D.list(R.SEGS);
+    const ways = segs.map((sg) => {
+      const g = R.geo(sg), dm = R.dims(sg);
+      return { id: sg.id, poly: g.poly, half: dm.roadway / 2, box: G.bbox(g.poly, dm.total / 2 + 1) };
+    });
+    const frOf = new Map();
+    for (const [si, seg] of segs.entries()) {
       const t = R.type(seg), d = R.dims(seg, t), fr = frames(Tn.roadProfile(seg));
+      joinEnds(fr, seg);
+      frOf.set(seg.id, fr);
       const lift = 0.03 + (n++ % 7) * 0.004; // overlapping ribbons at a junction never share a plane
       const len = fr[fr.length - 1].s;
       strip(geo, fr, -d.roadway / 2, d.roadway / 2, lift, col(SURF[t.surface] || SURF.asphalt));
-      // Sidewalks stop short of junctions so they don't cross the other street.
+      // Paint and medians stop short of real junctions (three or more arms), not of plain joints.
       const trim = (nodeId) => {
         const others = R.segsAt(nodeId).filter((s) => s.id !== seg.id);
-        return others.length ? Math.max(...others.map((s) => R.dims(s).roadway / 2)) + 1.5 : 0;
+        return others.length >= 2 ? Math.max(...others.map((s) => R.dims(s).roadway / 2)) + 1.5 : 0;
       };
       const t0 = trim(seg.from), t1 = trim(seg.to);
       const mid = (a, b) => a.s >= t0 - 0.01 && b.s <= len - t1 + 0.01;
       if (t.sidewalk > 0) {
+        // A piece of sidewalk is left out only where it would lie on another street's roadway.
+        const me = ways[si], near = ways.filter((o) => o.id !== seg.id && G.boxOverlap(o.box, me.box));
+        const fine = near.length ? dense(fr, 1, 22) : fr;
         for (const sgn of [1, -1]) {
-          strip(geo, fr, sgn > 0 ? d.roadway / 2 : -d.total / 2, sgn > 0 ? d.total / 2 : -d.roadway / 2, 0.17, walk, mid);
-          side(geo, fr, (sgn * d.roadway) / 2, 0, 0.17, walk, mid);
+          const off = sgn * (d.roadway / 2 + t.sidewalk / 2);
+          const clear = (a, b) => {
+            const x = (a.x + b.x) / 2 + ((a.nx + b.nx) / 2) * off, y = (a.y + b.y) / 2 + ((a.ny + b.ny) / 2) * off;
+            for (const o of near) {
+              if (x < o.box[0] || x > o.box[2] || y < o.box[1] || y > o.box[3]) continue;
+              if (G.nearestOnPoly(o.poly, x, y).d < o.half + 0.1) return false;
+            }
+            return true;
+          };
+          strip(geo, fine, sgn > 0 ? d.roadway / 2 : -d.total / 2, sgn > 0 ? d.total / 2 : -d.roadway / 2, 0.17, walk, clear);
+          side(geo, fine, (sgn * d.roadway) / 2, 0, 0.17, walk, clear);
         }
       }
-      if (t.median > 0 && d.lanes >= 2 && !t.oneWay) {
-        strip(geo, fr, -t.median / 2, t.median / 2, 0.2, t.divided ? barrier : green, mid);
-        side(geo, fr, t.median / 2, 0, 0.2, barrier, mid);
-        side(geo, fr, -t.median / 2, 0, 0.2, barrier, mid);
-      } else if (t.centerLine && t.centerLine !== 'none' && !t.oneWay) {
-        const dash = t.centerLine === 'dashed' ? (a) => Math.floor(a.s / 4) % 3 !== 2 && mid(a, a) : mid;
-        if (t.centerLine === 'double') {
-          strip(geo, fr, 0.1, 0.24, lift + 0.02, yellow, mid);
-          strip(geo, fr, -0.24, -0.1, lift + 0.02, yellow, mid);
-        } else strip(geo, fr, -0.08, 0.08, lift + 0.02, yellow, dash);
+      // Painted lines, the same ones the 2D map shows.
+      const dashY = (a) => Math.floor(a.s / 4) % 3 !== 2 && mid(a, a), dashW = (a) => Math.floor(a.s / 4) % 3 === 0 && mid(a, a);
+      const lw = t.laneWidth, pz = lift + 0.02;
+      if (t.oneWay) {
+        for (let i = 1; i < d.lanes; i++) strip(geo, fr, (-d.lanes / 2 + i) * lw - 0.08, (-d.lanes / 2 + i) * lw + 0.08, pz, white, dashW);
+      } else {
+        if (t.median > 0 && d.lanes >= 2) {
+          strip(geo, fr, -t.median / 2, t.median / 2, 0.2, t.divided ? barrier : green, mid);
+          side(geo, fr, t.median / 2, 0, 0.2, barrier, mid);
+          side(geo, fr, -t.median / 2, 0, 0.2, barrier, mid);
+        } else if (d.lanes >= 2 && t.centerLine && t.centerLine !== 'none') {
+          if (t.centerLine === 'double') {
+            strip(geo, fr, 0.1, 0.24, pz, yellow, mid);
+            strip(geo, fr, -0.24, -0.1, pz, yellow, mid);
+          } else strip(geo, fr, -0.08, 0.08, pz, yellow, t.centerLine === 'dashed' ? dashY : mid);
+        }
+        const perSide = Math.max(1, Math.floor(d.lanes / 2));
+        for (let i = 1; i < perSide; i++) {
+          for (const sgn of [1, -1]) {
+            const o = sgn * ((t.median || 0) / 2 + i * lw);
+            strip(geo, fr, o - 0.08, o + 0.08, pz, white, dashW);
+          }
+        }
       }
       if (fr.some((f) => f.bridge)) deck(geo, fr, d.total / 2, 0.9, deckCol, (a, b) => a.bridge || b.bridge, Tn.heightAt);
+    }
+    // Hand-painted markings: crosswalks, stop lines, turn arrows and parking bays.
+    const MK = MB.markings;
+    for (const m of MK ? D.list(MK.MARKS) : []) {
+      const seg = R.seg(m.segment), fr = seg && frOf.get(seg.id);
+      if (!fr) continue;
+      const t = R.type(seg), d = R.dims(seg, t), half = d.roadway / 2, len = fr[fr.length - 1].s;
+      // A point on the road: s metres along it, off metres left of the centre line.
+      const P = (s, off) => {
+        const f = frameAt(fr, Math.max(0, Math.min(len, s)));
+        return w3(f.x + f.nx * off, f.y + f.ny * off, f.z + 0.085);
+      };
+      const rect = (s0, s1, o0, o1) => geo.quad(P(s0, o0), P(s1, o0), P(s1, o1), P(s0, o1), white);
+      if (m.kind === 'crosswalk') {
+        const s = m.at * len;
+        for (let o = -half; o < half - 0.2; o += 1.1) rect(s - 1.5, s + 1.5, o, Math.min(half, o + 0.55));
+      } else if (m.kind === 'stop-line') {
+        const s = m.at * len;
+        const a = t.oneWay ? -half : m.dir === 1 ? -half : (t.median || 0) / 2;
+        const b = t.oneWay ? half : m.dir === 1 ? -(t.median || 0) / 2 : half;
+        rect(s - 0.25, s + 0.25, a, b);
+      } else if (m.kind === 'arrow') {
+        const lane = R.lanes(seg).find((l) => l.dir === m.dir && l.index === m.lane);
+        if (!lane) continue;
+        const s = m.at * len, dir = m.dir;
+        // local axes as in the 2D drawing: a = metres ahead, b = metres to the driver's left
+        const Q = (a, b) => P(s + a * dir, lane.offset + b * dir);
+        const bar = (a0, a1, b0, b1) => geo.quad(Q(a0, b0), Q(a1, b0), Q(a1, b1), Q(a0, b1), white);
+        for (const part of (m.arrow || 'straight').split('-')) {
+          if (part === 'straight') {
+            bar(-1.8, 1.2, -0.14, 0.14);
+            geo.tri(Q(2, 0), Q(1.1, 0.45), Q(1.1, -0.45), white);
+          } else {
+            const sd = part === 'left' ? 1 : -1;
+            bar(-1.8, 0.6, -0.14, 0.14);
+            bar(0.46, 0.74, 0, 0.6 * sd);
+            geo.tri(Q(0.6, 1.4 * sd), Q(1.05, 0.5 * sd), Q(0.15, 0.5 * sd), white);
+          }
+        }
+      } else if (m.kind === 'parking') {
+        const s0 = Math.min(m.from, m.to) * len, s1 = Math.max(m.from, m.to) * len;
+        const k = Math.max(1, Math.round((s1 - s0) / 6)), o0 = m.side * half, o1 = m.side * (half - 2.3);
+        for (let i = 0; i <= k; i++) {
+          const s = s0 + ((s1 - s0) * i) / k;
+          rect(s - 0.07, s + 0.07, o0, o1);
+        }
+        const steps = Math.max(1, Math.ceil((s1 - s0) / 2));
+        for (let i = 0; i < steps; i++) rect(s0 + ((s1 - s0) * i) / steps, s0 + ((s1 - s0) * (i + 1)) / steps, o1 - 0.07, o1 + 0.07);
+      }
     }
     // Pedestrian paths: a ribbon at the path's width laid on the ground.
     for (const f of D.list('footpaths')) {
