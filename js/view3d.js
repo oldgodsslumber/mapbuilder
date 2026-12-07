@@ -510,7 +510,7 @@
         geo.tri(t[2], t[1], t[0], barrier);
       }
     }
-    if (geo.count) groups.roads.add(new THREE.Mesh(geo.build(), mats.flat));
+    if (geo.count) groups.roads.add(new THREE.Mesh(geo.build(), mats.paved));
     V3.stats.roadTris = geo.count;
   }
 
@@ -743,6 +743,41 @@
     return sheetTex;
   }
   V3.sheetCanvas = paintSheet;
+  // The same sheet as a relief: its shading already marks what is recessed (joints, the shadow
+  // under each board) dark and what stands proud light, so brightness is read as height and
+  // turned into a normal map. Light then catches courses, laps and seams as the sun moves.
+  let sheetNrm = null;
+  function sheetNormal() {
+    if (sheetNrm) return sheetNrm;
+    const src = paintSheet(), w = src.width, hh = src.height;
+    const px = src.getContext('2d').getImageData(0, 0, w, hh).data;
+    const Hm = new Float32Array(w * hh);
+    for (let i = 0; i < w * hh; i++) Hm[i] = (px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114) / 255;
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = hh;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(w, hh), out = img.data, K = 5;
+    const at = (x, y) => Hm[Math.max(0, Math.min(hh - 1, y)) * w + ((x + w) % w)]; // tiles sideways, not up and down
+    for (let y = 0; y < hh; y++) {
+      for (let x = 0; x < w; x++) {
+        // Sobel slopes; the picture's rows run downward while the texture's v runs up
+        const dx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
+        const dy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
+        let nx = (-dx * K) / 4, ny = (dy * K) / 4;
+        const l = Math.hypot(nx, ny, 1), o = (y * w + x) * 4;
+        out[o] = Math.round((nx / l * 0.5 + 0.5) * 255);
+        out[o + 1] = Math.round((ny / l * 0.5 + 0.5) * 255);
+        out[o + 2] = Math.round((1 / l * 0.5 + 0.5) * 255);
+        out[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    sheetNrm = new THREE.CanvasTexture(cv);
+    sheetNrm.wrapS = THREE.RepeatWrapping;
+    sheetNrm.wrapT = THREE.ClampToEdgeWrapping;
+    sheetNrm.anisotropy = 4;
+    return sheetNrm;
+  }
 
   // ---- roofs ---------------------------------------------------------------------------------
   // Roof over a four-cornered section whose ridge runs from ridge[0] to ridge[1]. Returns the
@@ -1150,6 +1185,14 @@
     }
     treeChunks.delete(key);
   }
+  // How wide a pit of earth a tree needs: only street trees on a road with a sidewalk get one.
+  function pitOf(t) {
+    if (!t.src || t.src.source !== 'road') return 0;
+    const seg = R.seg(t.src.id);
+    if (!seg) return 0;
+    const sw = R.type(seg).sidewalk || 0;
+    return sw > 0.9 ? Math.min(1.5, sw - 0.3) : 0;
+  }
   function rebuildTrees() {
     if (!treeGeos) {
       const trunk = new THREE.CylinderGeometry(0.12, 0.18, 1, 5);
@@ -1160,7 +1203,9 @@
       cone.translate(0, 0.5, 0);
       const shade = new THREE.CircleGeometry(1, 12);
       shade.rotateX(-Math.PI / 2);
-      treeGeos = { trunk, round, cone, shade };
+      const pit = new THREE.PlaneGeometry(1, 1);
+      pit.rotateX(-Math.PI / 2);
+      treeGeos = { trunk, round, cone, shade, pit };
     }
     const e = Tn.extent(), big = [Math.min(e[0], -1e5), Math.min(e[1], -1e5), Math.max(e[2], 1e5), Math.max(e[3], 1e5)];
     TG.forceAll = true;
@@ -1182,7 +1227,7 @@
     for (const [key, list] of buckets) {
       // Skip chunks whose trees (and the ground under them) are the same as last time.
       let acc = 0;
-      for (const t of list) acc += t.x * 31 + t.y * 17 + (t.scale || 1) * 7 + (t.z3 = Tn.groundAt(t.x, t.y)) * 13 + (t.species ? t.species.length * 3 + t.species.charCodeAt(0) + t.species.charCodeAt(t.species.length - 1) * 5 : 0);
+      for (const t of list) acc += pitOf(t) * 1.37 + t.x * 31 + t.y * 17 + (t.scale || 1) * 7 + (t.z3 = Tn.groundAt(t.x, t.y)) * 13 + (t.species ? t.species.length * 3 + t.species.charCodeAt(0) + t.species.charCodeAt(t.species.length - 1) * 5 : 0);
       const sig = list.length + ':' + acc.toFixed(2);
       const old = treeChunks.get(key);
       if (old && old.sig === sig) continue;
@@ -1193,6 +1238,11 @@
       // a patch of darker ground under every tree, lying on the slope
       const shade = new THREE.InstancedMesh(treeGeos.shade, mats.treeShade, list.length), q2 = new THREE.Quaternion(), nrm = new THREE.Vector3();
       let ns = 0;
+      // a square of bare earth cut into the sidewalk round every street tree
+      const nPit = list.reduce((a, t) => a + (pitOf(t) > 0 ? 1 : 0), 0);
+      if (nPit) meshes.pit = new THREE.InstancedMesh(treeGeos.pit, mats.pit, nPit);
+      n.pit = 0;
+      const qz = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
       let cx = 0, cy = 0, cz = 0;
       for (const t of list) {
         const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, z = t.z3;
@@ -1208,6 +1258,17 @@
         sc.set(crown, crownH, crown);
         meshes[kind].setMatrixAt(n[kind], mtx.compose(ps, q, sc));
         meshes[kind].setColorAt(n[kind]++, c3.setRGB(k[0], k[1], k[2]));
+        const pw = pitOf(t);
+        if (pw > 0) {
+          const seg = R.seg(t.src.id), g = R.geo(seg), near = G.nearestOnPoly(g.poly, t.x, t.y);
+          const i0 = Math.min(near.i, g.poly.length - 2), ddx = g.poly[i0 + 1][0] - g.poly[i0][0], ddy = g.poly[i0 + 1][1] - g.poly[i0][1], dl = Math.hypot(ddx, ddy) || 1;
+          const tx = ddx / dl, ty = ddy / dl, along = 1.6;
+          const za = roadZNear(seg, t.x - tx * 0.8, t.y - ty * 0.8), zb = roadZNear(seg, t.x + tx * 0.8, t.y + ty * 0.8);
+          q2.setFromAxisAngle(yAxis, Math.atan2(ty, tx)).multiply(qz.setFromAxisAngle(zAxis, Math.atan2(zb - za, 1.6)));
+          ps.set(t.x, (za + zb) / 2 + 0.178, -t.y);
+          sc.set(along, 1, pw);
+          meshes.pit.setMatrixAt(n.pit++, mtx.compose(ps, q2, sc));
+        }
         nrm.set(-(meshGroundAt(t.x + 1, t.y) - meshGroundAt(t.x - 1, t.y)) / 2, 1, (meshGroundAt(t.x, t.y + 1) - meshGroundAt(t.x, t.y - 1)) / 2).normalize();
         q2.setFromUnitVectors(yAxis, nrm);
         ps.set(t.x, meshGroundAt(t.x, t.y) + 0.09, -t.y);
@@ -1352,7 +1413,7 @@
       g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
       g.computeVertexNormals();
       g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, mats.flat);
+      const mesh = new THREE.Mesh(g, mats.paved);
       mesh.userData.flat = true;
       mesh.userData.kind = 'paving';
       groups.furniture.add(mesh);
@@ -1839,7 +1900,7 @@
     sun.position.set(-0.5, 1, 0.6);
     sc.add(sun);
     const cm = new THREE.PerspectiveCamera(38, 1, 0.5, 3000);
-    const mB = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture() }), mW = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    const mB = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.1, 1.1) }), mW = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     const lawn = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshLambertMaterial({ color: 0x6f8f5a }));
     lawn.rotation.x = -Math.PI / 2;
     sc.add(lawn);
@@ -2098,6 +2159,40 @@
         }`);
     };
   }
+  // Paved surfaces get the same treatment as grass: asphalt shows worn and patched areas and a
+  // fine grain, concrete shows stains and slab-to-slab tone. Painted lines are left clean. The
+  // surface is told apart by its colour, so no extra data is needed.
+  function pavedDetail(mat) {
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vPW;
+        float phash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float pnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(phash(i), phash(i + vec2(1.0, 0.0)), f.x), mix(phash(i + vec2(0.0, 1.0)), phash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }`).replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec2 pp = vPW.xz;
+          float pd = length(cameraPosition - vPW), fineK = 1.0 / (1.0 + pd * 0.02);
+          vec3 c = diffuseColor.rgb;
+          float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), lum = (c.r + c.g + c.b) / 3.0;
+          float grey = 1.0 - smoothstep(0.06, 0.12, mx - mn);
+          float asph = grey * (1.0 - smoothstep(0.15, 0.21, lum));
+          float conc = grey * smoothstep(0.21, 0.28, lum) * (1.0 - smoothstep(0.62, 0.72, lum));
+          float nBig = pnoise(pp * 0.07) * 0.6 + pnoise(pp * 0.23 + 5.0) * 0.4;
+          float nMid = pnoise(pp * 0.9 + 2.0), nFine = pnoise(pp * 7.0);
+          // asphalt: sun-bleached and darker stretches, repair patches, aggregate up close
+          c *= 1.0 + asph * ((nBig - 0.5) * 0.60 + (nMid - 0.5) * 0.24 * fineK + (nFine - 0.5) * 0.34 * fineK);
+          c *= 1.0 - asph * smoothstep(0.70, 0.78, pnoise(pp * 0.16 + 31.0)) * 0.30;
+          // concrete: broad weathering, warm stains, a light grain
+          c *= 1.0 + conc * ((nBig - 0.5) * 0.30 + (nMid - 0.5) * 0.16 * fineK + (nFine - 0.5) * 0.12 * fineK);
+          c = mix(c, c * vec3(0.92, 0.88, 0.80), conc * smoothstep(0.58, 0.82, pnoise(pp * 0.31 + 9.0)) * 0.65);
+          diffuseColor.rgb = c;
+        }`);
+    };
+  }
   function setupLook() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -2319,7 +2414,10 @@
       mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
       groundDetail(mats.ground);
       mats.flat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-      mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture() });
+      mats.paved = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      pavedDetail(mats.paved);
+      mats.pit = new THREE.MeshLambertMaterial({ color: 0x5a4532, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.1, 1.1) });
       mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
       mats.tree = new THREE.MeshLambertMaterial({ flatShading: true });
       mats.mask = new THREE.ShaderMaterial({
