@@ -270,6 +270,40 @@
     const solids = [post(0, 0, 0, 1.5, 0.03, 0.03, IRON), post(0, -0.04, 1.0, 1.3, 0.11, 0.05, GREEN), post(0, -0.02, 1.34, 1.62, 0.15, 0.012, '#f2f2ec'), post(0.42, 0, 0, 0.78, 0.2, 0.2, '#35523f'), post(0.42, 0, 0.78, 0.83, 0.22, 0.22, IRON)];
     return { fills: pad(1.0, 0.6), lines: [line([[-0.1, 0], [0.1, 0]], 0.2, GREEN), line([[0.22, 0], [0.62, 0]], 0.4, '#35523f')], solids };
   }
+
+  // ---- finishes ----------------------------------------------------------------------------
+  // A play or park piece is drawn in a handful of stock colours, each standing for a part: the
+  // frame (metal), the boards (timber) and the bright parts. A piece can swap any of the three,
+  // and the ground laid under it: f.frame, f.boards, f.accent, f.ground hold the choice.
+  const shadeHex = (hexc, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hexc.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
+  const ROLE = {};
+  for (const c of [STEEL, MESH, IRON]) ROLE[c] = 'frame';
+  for (const c of [WOOD, WOOD_D]) ROLE[c] = 'boards';
+  for (const c of [RED, BLUE, YELLOW, GREEN, DBLUE]) ROLE[c] = 'accent';
+  Sp.FRAMES = [['', 'As made'], ['#8d9499', 'Galvanised steel'], ['#c9ccd0', 'Bright aluminium'], ['#2c2f33', 'Black iron'], ['#7a4a32', 'Rusted steel'], ['#35523f', 'Painted green'], ['#2b4f7a', 'Painted blue'], ['#8f2f28', 'Painted red'], ['#e6e4dc', 'Painted white'], ['#8a6844', 'Timber posts']];
+  Sp.BOARDS = [['', 'As made'], ['#9a7650', 'Natural timber'], ['#c9a877', 'Pale pine'], ['#5c4028', 'Dark stained timber'], ['#8e8a82', 'Weathered grey timber'], ['#8c4a34', 'Redwood'], ['#3f6a4a', 'Painted green'], ['#e6e4dc', 'Painted white'], ['#8d9499', 'Metal'], ['#3a3c40', 'Black recycled plastic'], ['#b9b6ae', 'Concrete']];
+  Sp.ACCENTS = [['', 'As made'], ['#c2412f', 'Red'], ['#d9772a', 'Orange'], ['#e0b62a', 'Yellow'], ['#3f7d4a', 'Green'], ['#2f6fb0', 'Blue'], ['#6a4a9c', 'Purple'], ['#c85a8e', 'Pink'], ['#9a7650', 'Natural timber'], ['#8d9499', 'Bare metal'], ['#2c2f33', 'Black']];
+  Sp.GROUNDS = [['', 'Bark mulch'], ['sand', 'Sand'], ['gravel', 'Pea gravel'], ['rubber-red', 'Rubber, red'], ['rubber-green', 'Rubber, green'], ['rubber-black', 'Rubber, black'], ['none', 'None (bare ground)']];
+  const GROUND = { sand: ['#dccb9c', 'sand'], gravel: ['#aaa499', 'gravel'], 'rubber-red': ['#9c4a3a', 'asphalt'], 'rubber-green': ['#4d7a55', 'asphalt'], 'rubber-black': ['#3a3c40', 'asphalt'] };
+  const paintOf = (f) => (c) => {
+    const role = ROLE[c];
+    if (role === 'frame' && f.frame) return c === IRON && f.frame !== IRON ? shadeHex(f.frame, 0.7) : f.frame;
+    if (role === 'boards' && f.boards) return c === WOOD_D ? shadeHex(f.boards, 0.8) : f.boards;
+    if (role === 'accent' && f.accent) return c === YELLOW ? shadeHex(f.accent, 1.22) : f.accent;
+    return c;
+  };
+  // which of the choices mean anything for a kind of piece
+  const partsCache = new Map();
+  Sp.parts = function (t) {
+    if (!t.prop) return {};
+    if (!partsCache.has(t.id)) {
+      const m = t.make(), has = {};
+      for (const s of [...m.solids, ...m.lines]) if (ROLE[s.color]) has[ROLE[s.color]] = true;
+      has.ground = m.fills.some((fl) => fl.pat === 'mulch');
+      partsCache.set(t.id, has);
+    }
+    return partsCache.get(t.id);
+  };
   Sp.TYPES = [
     { id: 'baseball', name: 'Baseball diamond', size: '99 m fences, 90 ft bases', color: CLAY, make: () => baseball(27.43, 99) },
     { id: 'baseball-youth', name: 'Youth ball field', size: '61 m fences, 60 ft bases', color: CLAY, make: () => baseball(18.29, 61) },
@@ -301,7 +335,7 @@
   const shapeCache = new Map(); // kind -> local layout, made once
   const built = new WeakMap(); // field object -> {key, value}
   Sp.build = function (f) {
-    const key = f.kind + '|' + f.x + '|' + f.y + '|' + (f.angle || 0);
+    const key = f.kind + '|' + f.x + '|' + f.y + '|' + (f.angle || 0) + '|' + (f.frame || '') + (f.boards || '') + (f.accent || '') + (f.ground || '');
     const had = built.get(f);
     if (had && had.key === key) return had.value;
     const t = Sp.type(f);
@@ -322,11 +356,12 @@
     }
     const a = ((f.angle || 0) * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
     const w = (p) => [U.r2(f.x + p[0] * cs - p[1] * sn), U.r2(f.y + p[0] * sn + p[1] * cs)];
+    const pc = t.prop ? paintOf(f) : (c) => c, gr = t.prop && f.ground ? GROUND[f.ground] || 'none' : null;
     const value = {
       outline: local.outline.map(w),
-      fills: [].concat(...local.flat.map((fl) => fl.shapes.map((s) => ({ polygon: s.polygon.map(w), holes: (s.holes || []).map((hh) => hh.map(w)), color: fl.color, pat: fl.pat })))),
-      lines: local.lines.map((l) => ({ pts: l.pts.map(w), w: l.w, color: l.color, closed: l.closed })),
-      solids: local.solids.map((s) => Object.assign({}, s, { x: w([s.x, s.y])[0], y: w([s.x, s.y])[1], ang: a + (s.turn || 0) }, s.bar ? { x1: w([s.x1, s.y1])[0], y1: w([s.x1, s.y1])[1] } : null)),
+      fills: [].concat(...local.flat.filter((fl) => !(gr === 'none' && fl.pat === 'mulch')).map((fl) => fl.shapes.map((s) => ({ polygon: s.polygon.map(w), holes: (s.holes || []).map((hh) => hh.map(w)), color: gr && fl.pat === 'mulch' ? gr[0] : pc(fl.color), pat: gr && fl.pat === 'mulch' ? gr[1] : fl.pat })))),
+      lines: local.lines.map((l) => ({ pts: l.pts.map(w), w: l.w, color: pc(l.color), closed: l.closed })),
+      solids: local.solids.map((s) => Object.assign({}, s, { x: w([s.x, s.y])[0], y: w([s.x, s.y])[1], ang: a + (s.turn || 0), color: pc(s.color) }, s.bar ? { x1: w([s.x1, s.y1])[0], y1: w([s.x1, s.y1])[1] } : null)),
       prop: !!t.prop,
     };
     value.box = G.bbox(value.outline);
@@ -376,6 +411,16 @@
     for (const p of b.outline) reach = Math.max(reach, (p[0] - f.x) * Math.cos(a) + (p[1] - f.y) * Math.sin(a));
     return [f.x + Math.cos(a) * (reach + 3), f.y + Math.sin(a) * (reach + 3)];
   };
+  // the finish choices that mean something for every selected piece
+  function finishFields(objs, all) {
+    const ui = MB.ui, out = [];
+    for (const [key, role, label, list, undo] of [['frame', 'frame', 'Frame', Sp.FRAMES, 'Change frame'], ['boards', 'boards', 'Boards', Sp.BOARDS, 'Change boards'], ['accent', 'accent', 'Colour', Sp.ACCENTS, 'Change colour'], ['ground', 'ground', 'Ground under it', Sp.GROUNDS, 'Change ground']]) {
+      if (!objs.every((f) => Sp.parts(Sp.type(f))[role])) continue;
+      const vals = new Set(objs.map((f) => f[key] || ''));
+      out.push(ui.field(label, ui.select(vals.size === 1 ? [...vals][0] : 'mixed', vals.size === 1 ? list : [['mixed', 'Mixed']].concat(list), (v) => v !== 'mixed' && all(undo, { [key]: v || null }))));
+    }
+    return out;
+  }
   MB.kinds.add({
     path: PATH, layer: 'sports', order: 44,
     pick(ev) {
@@ -400,12 +445,19 @@
     inspect(objs) {
       const ui = MB.ui;
       const kinds = new Set(objs.map((f) => Sp.type(f).id)), one = kinds.size === 1 ? [...kinds][0] : '';
-      const all = (label, patch) => D.transact(label, () => objs.forEach((f) => D.update(PATH, f.id, patch)));
+      const all = (label, patch) => {
+        D.transact(label, () => objs.forEach((f) => D.update(PATH, f.id, patch)));
+        const fin = Object.assign({}, T.opts.sportFinish || {});
+        let any = false;
+        for (const k of ['frame', 'boards', 'accent', 'ground']) if (k in patch) (fin[k] = patch[k] || ''), (any = true);
+        if (any) (T.opts.sportFinish = fin), T.saveOpts();
+      };
       return [
         ui.title(objs.length === 1 ? Sp.type(objs[0]).name : objs.length + ' fields and play pieces'),
         ui.field('Kind', ui.select(one, [...(one ? [] : [['', 'Mixed']]), ...Sp.TYPES.map((t) => [t.id, t.name])], (v) => v && all('Change field', { kind: v }))),
         ui.field('Turn (°)', ui.num(objs[0].angle || 0, { min: -180, max: 180, step: 5 }, (v) => v != null && all('Turn field', { angle: U.clamp(Math.round(v), -180, 180) }))),
         one ? ui.readout('Size', Sp.type(objs[0]).size) : null,
+        ...finishFields(objs, all),
         ui.actions([ui.deleteBtn()]),
         ui.note(objs.every((f) => Sp.type(f).prop) ? 'Drag to move it; drag the handle off its end to turn it. It stands level at the height of the ground under its middle. Fill trees keep off it.' : 'Drag to move it; drag the handle off its end to turn it. A field is laid on the ground as it is: on a slope it slopes too, so level the ground first with the Terrain tool if it matters. Fill trees keep off it.'),
       ];
@@ -419,7 +471,10 @@
     hint: 'Click to place · [ and ] turn it 15° (Shift: 5°) · Esc back to Select',
     cur: null,
     ghost(ev) {
-      return { id: '', kind: T.opts.sportKind, x: U.r2(ev.x), y: U.r2(ev.y), angle: T.opts.sportAngle || 0 };
+      // a new piece takes the finish last chosen for that kind of part
+      const g = { id: '', kind: T.opts.sportKind, x: U.r2(ev.x), y: U.r2(ev.y), angle: T.opts.sportAngle || 0 }, parts = Sp.parts(Sp.type(g)), last = T.opts.sportFinish || {};
+      for (const k of ['frame', 'boards', 'accent', 'ground']) if (parts[k] && last[k]) g[k] = last[k];
+      return g;
     },
     onDown(ev) {
       if (!V.editable('sports')) return MB.ui.toast('The Sports & playgrounds layer is hidden or locked.');

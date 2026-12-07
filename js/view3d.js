@@ -1360,7 +1360,8 @@
 
   const CONIFER = new Set(['pitch-pine', 'douglas-fir', 'cedar']);
   let treeGeos = null;
-  const treeChunks = new Map(); // key -> {sig, meshes: []}
+  const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
+  const TREE_NEAR = 450; // metres from the camera to a chunk's middle within which its trees are drawn in full
   function dropTreeChunk(key) {
     const ch = treeChunks.get(key);
     if (!ch) return;
@@ -1382,19 +1383,77 @@
     const dm = R.dims(seg), sw = dm.verge > 0 ? 0 : dm.sidewalk;
     return sw > 0.9 ? Math.min(1.5, sw - 0.3) : 0;
   }
+  // Tree shapes, built once and shared by every tree of that kind. Each fits a box one unit wide
+  // and one high, standing on y = 0, and is stretched to the tree's crown. A crown is a few
+  // lumpy blobs run together, shaded darker underneath and lighter on top (in the vertex
+  // colours, so it costs nothing to draw); a conifer is a stack of skirts. The four trees are
+  // the New England ones the map plants: a rounded maple, a broad oak, a slim birch and a
+  // ragged pitch pine.
+  function makeTreeGeos() {
+    const jit = (x, y, z, s) => {
+      const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + s * 19.19) * 43758.5453;
+      return h - Math.floor(h);
+    };
+    const merge = (parts) => {
+      const pos = [], colr = [];
+      for (const p of parts) {
+        pos.push(...p.pos);
+        colr.push(...p.col);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
+      g.computeVertexNormals();
+      return g;
+    };
+    // light: brightness by height through the whole crown (y 0..1), with the lobe's own tint
+    const finish = (src, place, tint) => {
+      const g = src.index ? src.toNonIndexed() : src, a = g.getAttribute('position'), pos = [], colr = [];
+      for (let i = 0; i < a.count; i++) {
+        const p = place(a.getX(i), a.getY(i), a.getZ(i));
+        pos.push(p[0], p[1], p[2]);
+        const b = (0.66 + 0.46 * Math.min(1, Math.max(0, p[1]))) * tint;
+        colr.push(b, b, b);
+      }
+      src.dispose();
+      return { pos, col: colr };
+    };
+    // a blob: an icosahedron with every corner pushed in or out a little
+    const lobe = (cx, cy, cz, r, hh, seed, tint) => finish(new THREE.IcosahedronGeometry(0.5, 0), (x, y, z) => {
+      const k = 0.84 + 0.32 * jit(x, y, z, seed);
+      return [cx + x * 2 * r * k, cy + y * hh * k, cz + z * 2 * r * k];
+    }, tint || 1);
+    // a skirt of needles: a low six-sided cone, its rim uneven
+    const skirt = (cx, y0, cz, r, hh, seed, tint) => finish(new THREE.ConeGeometry(0.5, 1, 6), (x, y, z) => {
+      const rim = y < 0 ? 0.82 + 0.36 * jit(x, 0, z, seed) : 1;
+      return [cx + x * 2 * r * rim, y0 + (y + 0.5) * hh + (y < 0 ? (jit(z, 1, x, seed) - 0.5) * hh * 0.16 : 0), cz + z * 2 * r * rim];
+    }, tint || 1);
+    const trunk = finish(new THREE.CylinderGeometry(0.1, 0.18, 1, 5), (x, y, z) => [x, y + 0.5, z], 1);
+    for (let i = 0; i < trunk.col.length; i++) trunk.col[i] = 1; // bark keeps its own colour
+    return {
+      trunk: merge([trunk]),
+      maple: merge([lobe(-0.03, 0.42, 0.02, 0.47, 0.82, 1), lobe(0.1, 0.72, -0.05, 0.32, 0.54, 2, 1.04)]),
+      oak: merge([lobe(0.12, 0.4, 0.05, 0.38, 0.72, 4), lobe(-0.2, 0.46, -0.08, 0.3, 0.62, 6, 0.97), lobe(0.02, 0.72, 0.04, 0.28, 0.52, 7, 1.05)]),
+      birch: merge([lobe(0, 0.36, 0, 0.36, 0.66, 8), lobe(0.05, 0.74, 0.03, 0.25, 0.5, 9, 1.05)]),
+      // the same trees for far away: one plain blob or cone and a three-sided trunk
+      farTrunk: merge([Object.assign(finish(new THREE.CylinderGeometry(0.1, 0.18, 1, 3, 1, true), (x, y, z) => [x, y + 0.5, z], 1), { col: new Array(3 * 18).fill(1) })]),
+      farBall: merge([finish(new THREE.IcosahedronGeometry(0.5, 0), (x, y, z) => [x, y + 0.5, z], 1)]),
+      farCone: merge([finish(new THREE.ConeGeometry(0.5, 1, 5, 1, true), (x, y, z) => [x, y + 0.5, z], 1)]),
+      pine: merge([skirt(0.03, 0.0, -0.02, 0.5, 0.42, 10, 0.92), skirt(-0.05, 0.27, 0.04, 0.4, 0.42, 11), skirt(0.04, 0.55, 0.0, 0.27, 0.45, 12, 1.06)]),
+      fir: merge([skirt(0, 0.0, 0, 0.5, 0.4, 13, 0.92), skirt(0, 0.24, 0, 0.38, 0.4, 14), skirt(0, 0.5, 0, 0.26, 0.5, 15, 1.05)]),
+      shrub: merge([lobe(-0.1, 0.42, -0.04, 0.38, 0.8, 16), lobe(0.2, 0.36, 0.08, 0.3, 0.66, 17, 1.04)]),
+    };
+  }
+  const CROWNS = ['maple', 'oak', 'birch', 'pine', 'fir', 'shrub'];
+  const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38 };
+  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' ? 'oak' : t.species === 'birch' ? 'birch' : 'maple');
   function rebuildTrees() {
     if (!treeGeos) {
-      const trunk = new THREE.CylinderGeometry(0.12, 0.18, 1, 5);
-      trunk.translate(0, 0.5, 0);
-      const round = new THREE.IcosahedronGeometry(0.5, 0);
-      round.translate(0, 0.5, 0);
-      const cone = new THREE.ConeGeometry(0.5, 1, 6);
-      cone.translate(0, 0.5, 0);
       const shade = new THREE.CircleGeometry(1, 12);
       shade.rotateX(-Math.PI / 2);
       const pit = new THREE.PlaneGeometry(1, 1);
       pit.rotateX(-Math.PI / 2);
-      treeGeos = { trunk, round, cone, shade, pit };
+      treeGeos = Object.assign(makeTreeGeos(), { shade, pit });
     }
     const e = Tn.extent(), big = [Math.min(e[0], -1e5), Math.min(e[1], -1e5), Math.max(e[2], 1e5), Math.max(e[3], 1e5)];
     TG.forceAll = true;
@@ -1411,7 +1470,8 @@
       buckets.get(key).push(t);
     }
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), c3 = new THREE.Color(), yAxis = new THREE.Vector3(0, 1, 0);
-    const bark = col(0x5b4636);
+    const barkDef = col(0x5b4636), barks = {};
+    for (const id in BARK) barks[id] = col(BARK[id]);
     for (const key of [...treeChunks.keys()]) if (!buckets.has(key)) dropTreeChunk(key);
     for (const [key, list] of buckets) {
       // Skip chunks whose trees (and the ground under them) are the same as last time.
@@ -1421,9 +1481,12 @@
       const old = treeChunks.get(key);
       if (old && old.sig === sig) continue;
       dropTreeChunk(key);
-      const nCone = list.filter((t) => CONIFER.has(t.species)).length;
-      const meshes = { trunk: new THREE.InstancedMesh(treeGeos.trunk, mats.tree, list.length), round: new THREE.InstancedMesh(treeGeos.round, mats.tree, Math.max(1, list.length - nCone)), cone: new THREE.InstancedMesh(treeGeos.cone, mats.tree, Math.max(1, nCone)) };
-      const n = { trunk: 0, round: 0, cone: 0 };
+      const counts = {};
+      for (const t of list) counts[(t.crownKind = crownOf(t, Tr.species(t.species)))] = (counts[t.crownKind] || 0) + 1;
+      const meshes = { trunk: new THREE.InstancedMesh(treeGeos.trunk, mats.tree, list.length) };
+      for (const kd of CROWNS) if (counts[kd]) meshes[kd] = new THREE.InstancedMesh(treeGeos[kd], mats.tree, counts[kd]);
+      const n = { trunk: 0 };
+      for (const kd of CROWNS) n[kd] = 0;
       // a patch of darker ground under every tree, lying on the slope
       const shade = new THREE.InstancedMesh(treeGeos.shade, mats.treeShade, list.length), q2 = new THREE.Quaternion(), nrm = new THREE.Vector3();
       let ns = 0;
@@ -1434,20 +1497,26 @@
       const qz = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
       let cx = 0, cy = 0, cz = 0;
       for (const t of list) {
+        // no two alike: each tree a little wider or taller, lighter or darker, than its neighbour
+        const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1, hv2 = Math.abs(Math.sin(t.x * 39.346 + t.y * 11.135) * 24634.6345) % 1;
         const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, z = t.z3;
         const conifer = CONIFER.has(t.species), palm = t.species === 'palm';
         const shrub = !!sp.shrub;
-        const trunkH = shrub ? crown * 0.1 : conifer ? crown * 0.35 : palm ? crown * 2.2 : crown * 0.55, crownH = shrub ? crown * 0.85 : conifer ? crown * 2.1 : palm ? crown * 0.5 : crown * 0.95;
+        const kind = t.crownKind, birch = kind === 'birch', oak = kind === 'oak';
+        const trunkH = shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55;
+        const crownH = (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
+        const crownW = crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv);
         q.setFromAxisAngle(yAxis, (t.x * 12.9898 + t.y * 78.233) % 6.283);
         ps.set(t.x, z - 0.1, -t.y);
-        sc.set(shrub ? 0.4 : Math.max(1, crown * 0.28), trunkH + 0.3, shrub ? 0.4 : Math.max(1, crown * 0.28));
+        const tw = shrub ? 0.4 : Math.max(1, crown * 0.28) * (birch ? 0.6 : oak ? 1.2 : 1), bark = barks[t.species] || barkDef;
+        sc.set(tw, trunkH + 0.3 + (shrub ? 0 : crownH * 0.25), tw); // the trunk runs on up into the crown
         meshes.trunk.setMatrixAt(n.trunk, mtx.compose(ps, q, sc));
         meshes.trunk.setColorAt(n.trunk++, c3.setRGB(bark[0], bark[1], bark[2]));
-        const kind = conifer ? 'cone' : 'round', k = col(sp.color);
+        const k = col(sp.color), kb = 0.86 + 0.26 * hv2, warm = (hv - 0.5) * 0.12;
         ps.set(t.x, z + trunkH, -t.y);
-        sc.set(crown, crownH, crown);
+        sc.set(crownW, crownH, crownW);
         meshes[kind].setMatrixAt(n[kind], mtx.compose(ps, q, sc));
-        meshes[kind].setColorAt(n[kind]++, c3.setRGB(k[0], k[1], k[2]));
+        meshes[kind].setColorAt(n[kind]++, c3.setRGB(k[0] * kb * (1 + warm), k[1] * kb, k[2] * kb * (1 - warm)));
         const pw = pitOf(t);
         if (pw > 0) {
           const seg = R.seg(t.src.id), g = R.geo(seg), near = G.nearestOnPoly(g.poly, t.x, t.y);
@@ -1469,6 +1538,19 @@
         cy += z;
         cz -= t.y;
       }
+      // a plain copy of every mesh for when the chunk is far off: it shares the same placements
+      const far = [];
+      for (const kind in meshes) {
+        if (kind === 'pit') continue;
+        const src = meshes[kind], fm = new THREE.InstancedMesh(kind === 'trunk' ? treeGeos.farTrunk : kind === 'pine' || kind === 'fir' ? treeGeos.farCone : treeGeos.farBall, mats.tree, 1);
+        fm.instanceMatrix = src.instanceMatrix;
+        fm.instanceColor = src.instanceColor;
+        fm.count = n[kind];
+        fm.visible = false;
+        fm.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx / list.length, cy / list.length, cz / list.length), CHUNK * 0.9 + 30);
+        far.push(fm);
+        groups.trees.add(fm);
+      }
       for (const kind in meshes) {
         const m = meshes[kind];
         m.count = n[kind];
@@ -1482,7 +1564,7 @@
       shade.instanceMatrix.needsUpdate = true;
       shade.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx / list.length, cy / list.length, cz / list.length), CHUNK * 0.9 + 30);
       shadeGroup.add(shade);
-      treeChunks.set(key, { sig, meshes: Object.values(meshes), shade });
+      treeChunks.set(key, { sig, meshes: [...Object.values(meshes), ...far], near: Object.keys(meshes).filter((kd) => kd !== 'pit').map((kd) => meshes[kd]), far, shade, cx: cx / list.length, cy: cy / list.length, cz: cz / list.length });
     }
     V3.stats.trees = all.length;
   }
@@ -2247,6 +2329,14 @@
     // window panes only near the camera; far buildings stay plain boxes
     const cp = camera.position;
     for (const ch of buildingChunks.values()) ch.windows.visible = Math.hypot(ch.cx - cp.x, ch.cy + cp.z) < 700 + cp.y;
+    // trees in full only near the camera; beyond that each is a plain blob or cone on a thin trunk
+    for (const ch of treeChunks.values()) {
+      const close = Math.hypot(ch.cx - cp.x, ch.cy - cp.y, ch.cz - cp.z) < TREE_NEAR;
+      if (ch.close === close) continue;
+      ch.close = close;
+      for (const m of ch.near) m.visible = close;
+      for (const m of ch.far) m.visible = !close;
+    }
     drawScene();
     frames_++;
     if (now - fpsT > 500) {
@@ -3071,7 +3161,7 @@
       mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.1, 1.1) });
       mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
       windowDetail(mats.window);
-      mats.tree = new THREE.MeshLambertMaterial({ flatShading: true });
+      mats.tree = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
       mats.mask = new THREE.ShaderMaterial({
         vertexShader: 'attribute vec3 bid; varying vec3 v; void main(){ v = bid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'varying vec3 v; void main(){ gl_FragColor = vec4(v, 1.0); }',
