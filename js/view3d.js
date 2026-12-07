@@ -11,7 +11,7 @@
   const TCH = 64; // terrain samples per ground chunk side
   let THREE = null, renderer, scene, camera, host, hud, raf = 0;
   const groups = {};
-  const dirty = { ground: true, groundAll: true, water: true, waterDepth: true, furniture: true, poles: true, fences: true, roads: true, rail: true, buildings: true, trees: true };
+  const dirty = { ground: true, groundAll: true, water: true, waterDepth: true, furniture: true, poles: true, fences: true, surfaces: true, roads: true, rail: true, buildings: true, trees: true };
   const cam = { px: 0, py: 60, pz: 0, yaw: 0, pitch: -0.6, dist: 260 }; // pivot (three coords), look angles, distance
   const keys = new Set();
   let hover = false, lastTerrainEdit = 0;
@@ -1483,6 +1483,131 @@
     }
   }
 
+  // ---- painted surfaces: docks, gravel, paving, mud ----------------------------------------------
+
+  // Each surface is cut along the triangles of the ground mesh, so it lies exactly on the drawn
+  // ground. A dock is level instead, just above the water, with a rim and piles under it.
+  function rebuildSurfaces() {
+    dropKind('surface');
+    const Sf = MB.surfaces, list = Sf ? D.list('surfaces') : [];
+    if (!list.length) return;
+    const tS = performance.now();
+    const pos = [], colr = [], sp = [], solid = new Geo();
+    const has = Tn.exists(), m = has ? Tn.meta() : null, cell = has ? m.sampleMeters * Tn.MESH_STEP : 0;
+    const cells = has ? Math.floor((Tn.N - 1) / Tn.MESH_STEP) : 0;
+    const waters = D.list('water');
+    for (const s of list) {
+      if (!s.polygon || s.polygon.length < 3) continue;
+      const t = Sf.type(s), k = col(hex(t.color)), shape = { polygon: s.polygon, holes: s.holes || [] };
+      const code = Sf.PATS.indexOf(t.pat) + 1, ang = Sf.angle(s), cs = Math.cos(ang), sn = Math.sin(ang);
+      const box = G.bbox(s.polygon), ox = Math.floor(box[0]), oy = Math.floor(box[1]);
+      let zOf, deck = null;
+      if (t.raised) {
+        let lvl = has ? Tn.seaLevel() : Tn.BASE - 0.4;
+        for (const w of waters) {
+          const wl = Tn.waterLevel(w);
+          if (wl > lvl && G.boxOverlap(G.bbox(w.polygon), box) && s.polygon.some((p) => P.inShape({ polygon: w.polygon, holes: w.holes || [] }, p[0], p[1]))) lvl = wl;
+        }
+        deck = lvl + t.raised;
+        zOf = (x, y) => Math.max(deck, meshGroundAt(x, y) + 0.14);
+      } else zOf = (x, y) => meshGroundAt(x, y) + 0.05;
+      const put = (p) => {
+        pos.push(p[0], zOf(p[0], p[1]), -p[1]);
+        colr.push(k[0], k[1], k[2]);
+        const dx = p[0] - ox, dy = p[1] - oy;
+        sp.push(dx * cs + dy * sn, dy * cs - dx * sn, code);
+      };
+      const tri = (a, b, c) => {
+        const up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
+        put(a);
+        put(up ? b : c);
+        put(up ? c : b);
+      };
+      const fill = (sh) => {
+        const v2 = (r) => r.map((p) => new THREE.Vector2(p[0], p[1]));
+        const outer = v2(sh.polygon), holes = (sh.holes || []).map(v2);
+        const all = [].concat(sh.polygon, ...(sh.holes || []));
+        for (const f of THREE.ShapeUtils.triangulateShape(outer, holes)) tri(all[f[0]], all[f[1]], all[f[2]]);
+      };
+      if (!has) fill(shape);
+      else {
+        // cells an outline passes through are clipped; the rest are simply in or out
+        const edge = new Set();
+        for (const ring of [shape.polygon, ...shape.holes]) {
+          for (let i = 0; i < ring.length; i++) {
+            const a = ring[i], b = ring[(i + 1) % ring.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (cell * 0.45)));
+            for (let q = 0; q <= n; q++) {
+              const x = (a[0] + ((b[0] - a[0]) * q) / n - m.originX) / cell, y = (a[1] + ((b[1] - a[1]) * q) / n - m.originY) / cell;
+              const i0 = Math.floor(x - 0.01), i1 = Math.floor(x + 0.01), j0 = Math.floor(y - 0.01), j1 = Math.floor(y + 0.01);
+              for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) edge.add(ii + ',' + jj);
+            }
+          }
+        }
+        const i0 = Math.floor((box[0] - m.originX) / cell), i1 = Math.floor((box[2] - m.originX) / cell);
+        const j0 = Math.floor((box[1] - m.originY) / cell), j1 = Math.floor((box[3] - m.originY) / cell);
+        for (let j = j0; j <= j1; j++) {
+          for (let i = i0; i <= i1; i++) {
+            const x0 = m.originX + i * cell, y0 = m.originY + j * cell, x1 = x0 + cell, y1 = y0 + cell;
+            const a = [x0, y0], b = [x1, y0], d = [x0, y1], e = [x1, y1];
+            if (!edge.has(i + ',' + j)) {
+              if (!P.inShape(shape, x0 + cell / 2, y0 + cell / 2)) continue;
+              tri(a, b, e);
+              tri(a, e, d);
+              continue;
+            }
+            const off = i < 0 || j < 0 || i >= cells || j >= cells; // beyond the terrain the ground is level
+            for (const part of off ? [[a, b, e, d]] : [[a, b, e], [a, e, d]]) for (const sh of P.intersect([shape], [{ polygon: part, holes: [] }], 0.0004)) fill(sh);
+          }
+        }
+      }
+      if (deck == null) continue;
+      // a dock's rim, and piles down to the bed wherever the deck stands clear of the ground
+      const rim = shadeRgb(k, 0.62), pile = shadeRgb(k, 0.5);
+      const rings = [shape.polygon, ...shape.holes];
+      rings.forEach((ring, ri) => {
+        let run = 0, next = 0;
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i], b = ring[(i + 1) % ring.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (len < 0.01) continue;
+          const n = Math.max(1, Math.ceil(len / 2.5));
+          for (let q = 0; q < n; q++) {
+            const p0 = [a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n], p1 = [a[0] + ((b[0] - a[0]) * (q + 1)) / n, a[1] + ((b[1] - a[1]) * (q + 1)) / n];
+            const t0 = zOf(p0[0], p0[1]), t1 = zOf(p1[0], p1[1]), g0 = meshGroundAt(p0[0], p0[1]), g1 = meshGroundAt(p1[0], p1[1]);
+            if (t0 - g0 < 0.16 && t1 - g1 < 0.16) continue;
+            solid.quad(w3(p0[0], p0[1], t0), w3(p1[0], p1[1], t1), w3(p1[0], p1[1], Math.max(g1, t1 - 0.24)), w3(p0[0], p0[1], Math.max(g0, t0 - 0.24)), rim);
+          }
+          if (ri) continue;
+          const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len, eang = Math.atan2(uy, ux);
+          while (next <= run + len) {
+            const dd = next - run, x = a[0] + ux * dd - uy * 0.16, y = a[1] + uy * dd + ux * 0.16; // just inside the rim (outlines run anticlockwise)
+            const g = meshGroundAt(x, y), top = deck + 0.32;
+            if (deck - g > 0.3) solid.box(x, (top + g - 0.4) / 2, -y, 0.11, (top - g + 0.4) / 2, 0.11, -eang, pile);
+            next += 2.8;
+          }
+          run += len;
+        }
+      });
+    }
+    if (pos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
+      g.setAttribute('sp', new THREE.Float32BufferAttribute(sp, 3));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const mesh = new THREE.Mesh(g, mats.surface);
+      mesh.userData.flat = true;
+      mesh.userData.kind = 'surface';
+      groups.furniture.add(mesh);
+    }
+    if (solid.count) {
+      const mesh = new THREE.Mesh(solid.build(), mats.flat);
+      mesh.userData.kind = 'surface';
+      groups.furniture.add(mesh);
+    }
+    V3.stats.surfaceMs = Math.round(performance.now() - tS);
+  }
+
   // ---- fences, walls and hedges ----------------------------------------------------------------
 
   // A straight piece between two ground points: `wb` wide at the bottom, `wt` at the top, from
@@ -1785,6 +1910,7 @@
     if (/^roads\.|^rail\.|^buildings$|^lots$|^styleLibrary\.roadTypes$/.test(path)) dirty.ground = true;
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
+    if (/^surfaces$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road throws away the kept paving and the poles
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) {
       dirty.poles = true;
@@ -1799,7 +1925,7 @@
   });
   MB.bus.on('terrain', (box) => {
     paveEpoch++;
-    dirty.ground = dirty.water = dirty.waterDepth = dirty.furniture = dirty.poles = dirty.fences = dirty.roads = dirty.rail = dirty.buildings = dirty.trees = true;
+    dirty.ground = dirty.water = dirty.waterDepth = dirty.furniture = dirty.poles = dirty.fences = dirty.surfaces = dirty.roads = dirty.rail = dirty.buildings = dirty.trees = true;
     if (!box) dirty.groundAll = true;
     lastTerrainEdit = performance.now();
   });
@@ -1824,7 +1950,7 @@
       did = true;
     }
     if (!painting) {
-      for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['furniture', rebuildFurniture], ['poles', rebuildPoles], ['fences', rebuildFences], ['trees', rebuildTrees]]) {
+      for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['furniture', rebuildFurniture], ['surfaces', rebuildSurfaces], ['poles', rebuildPoles], ['fences', rebuildFences], ['trees', rebuildTrees]]) {
         if (!dirty[k]) continue;
         dirty[k] = false;
         fn();
@@ -2194,6 +2320,107 @@
         }`);
     };
   }
+  // Painted surfaces: the pattern of each kind (boards, joints, stones, grit) drawn in the shader
+  // from metres along and across the surface. vSP = (along, across, pattern number).
+  function surfaceDetail(mat) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uSea = U3.uSea;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 sp;\nvarying vec3 vSP;\nvarying vec3 vSW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = sp;\nvSW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vSP;
+        varying vec3 vSW;
+        uniform float uSea;
+        float sh1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        vec2 sh2(vec2 p) { return vec2(sh1(p), sh1(p + 17.31)); }
+        float sno(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(sh1(i), sh1(i + vec2(1.0, 0.0)), f.x), mix(sh1(i + vec2(0.0, 1.0)), sh1(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        // x: distance to the nearest stone's middle, y: how far inside its edge, z: a number per stone
+        vec3 svor(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          float d1 = 9.0, d2 = 9.0, id = 0.0;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y));
+            float d = length(g + 0.15 + 0.7 * sh2(i + g) - f);
+            if (d < d1) { d2 = d1; d1 = d; id = sh1(i + g + 3.7); } else if (d < d2) d2 = d;
+          }
+          return vec3(d1, d2 - d1, id);
+        }`).replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec2 q = vSP.xy;
+          float pat = vSP.z, sd = length(cameraPosition - vSW);
+          // detail fades out as it shrinks below a pixel, so far surfaces do not shimmer
+          float px = length(fwidth(q)) + sd * 0.00002;
+          float fine = clamp(1.5 - px / 0.05, 0.0, 1.0), mid = clamp(1.5 - px / 0.16, 0.0, 1.0), far = clamp(1.5 - px / 0.5, 0.0, 1.0);
+          if (pat > 1.5 && vSW.y < uSea - 0.3) discard; // nothing but a dock shows under the sea
+          vec3 c = diffuseColor.rgb;
+          float big = sno(q * 0.09) * 0.6 + sno(q * 0.31 + 7.0) * 0.4, grit = sno(q * 9.0), speck = sno(q * 31.0);
+          c *= 0.84 + big * 0.32;
+          if (pat < 1.5) { // boards, 15 cm wide, in staggered lengths
+            float row = floor(q.x / 0.15), fx = fract(q.x / 0.15);
+            float along = (q.y + sh1(vec2(row, 3.0)) * 3.4) / 3.4, fy = fract(along);
+            float tone = sh1(vec2(row, floor(along)));
+            c *= mix(1.0, 0.74 + tone * 0.5, mid);
+            c *= 1.0 + (sno(vec2(q.x * 46.0, q.y * 1.7)) - 0.5) * 0.26 * fine;
+            float gap = smoothstep(0.0, 0.07, fx) * smoothstep(1.0, 0.93, fx) * smoothstep(0.0, 0.006, fy) * smoothstep(1.0, 0.994, fy);
+            c *= mix(0.86, 0.3 + 0.7 * gap, fine);
+          } else if (pat < 2.5) { // gravel
+            vec3 v = svor(q * 11.0);
+            c *= mix(1.0, (0.62 + v.z * 0.7) * (0.8 + 0.3 * smoothstep(0.0, 0.25, v.y)), fine);
+            c *= 1.0 + (grit - 0.5) * 0.3 * mid;
+          } else if (pat < 3.5) { // concrete, in slabs
+            vec2 sl = q / 1.6, fr = abs(fract(sl) - 0.5);
+            float joint = (0.5 - max(fr.x, fr.y)) * 1.6;
+            c *= 1.0 + (sh1(floor(sl)) - 0.5) * 0.14 * far + (grit - 0.5) * 0.1 * mid + (speck - 0.5) * 0.12 * fine;
+            c = mix(c, c * vec3(0.92, 0.88, 0.8), smoothstep(0.55, 0.8, sno(q * 0.4 + 9.0)) * 0.7);
+            c *= mix(1.0, 0.55 + 0.45 * smoothstep(0.004, 0.022, joint), far * mid);
+            c *= 1.0 - (1.0 - mid) * far * 0.25 * (1.0 - smoothstep(0.0, 0.06, joint));
+          } else if (pat < 4.5) { // asphalt
+            c *= 1.0 + (grit - 0.5) * 0.26 * mid + (speck - 0.5) * 0.38 * fine;
+            c *= 1.0 - smoothstep(0.68, 0.78, sno(q * 0.2 + 31.0)) * 0.28;
+          } else if (pat < 5.5) { // cobbles
+            vec3 v = svor(q * 6.5);
+            c *= mix(1.0, 0.66 + v.z * 0.62, mid);
+            c *= mix(0.9, (0.42 + 0.58 * smoothstep(0.02, 0.16, v.y)) * (1.12 - v.x * 0.3), fine);
+          } else if (pat < 6.5) { // brick, in running bond
+            float row = floor(q.y / 0.105), bx = q.x / 0.215 + 0.5 * mod(row, 2.0);
+            float tone = sh1(vec2(floor(bx), row)), fx = fract(bx), fy = fract(q.y / 0.105);
+            c *= mix(1.0, 0.7 + tone * 0.55, mid);
+            c = mix(c, c * vec3(0.8, 0.9, 1.05), step(0.82, tone) * 0.5 * mid);
+            float mortar = smoothstep(0.0, 0.045, fx) * smoothstep(1.0, 0.955, fx) * smoothstep(0.0, 0.09, fy) * smoothstep(1.0, 0.91, fy);
+            c = mix(c, mix(vec3(0.5, 0.47, 0.42), c, 0.25 + 0.75 * mortar), fine);
+            c *= 1.0 + (speck - 0.5) * 0.14 * fine;
+          } else if (pat < 7.5) { // flagstones
+            vec3 v = svor(q * 1.5);
+            c *= mix(1.0, 0.74 + v.z * 0.48, far);
+            c *= 1.0 + (grit - 0.5) * 0.14 * mid;
+            c = mix(c, mix(vec3(0.2, 0.19, 0.15), c, smoothstep(0.015, 0.06, v.y)), far * (0.35 + 0.65 * mid));
+          } else if (pat < 8.5) { // sand, rippled
+            c *= 1.0 + (sno(vec2(q.x * 0.5 + sno(q * 0.3) * 2.0, q.y * 4.5)) - 0.5) * 0.12 * mid + (speck - 0.5) * 0.1 * fine;
+          } else if (pat < 9.5) { // bare dirt, with a few stones
+            vec3 v = svor(q * 3.2);
+            c *= 1.0 + (sno(q * 1.7) - 0.5) * 0.34 * mid + (speck - 0.5) * 0.22 * fine;
+            c = mix(c, vec3(0.42, 0.4, 0.36), step(0.86, v.z) * (1.0 - smoothstep(0.1, 0.16, v.x)) * fine);
+          } else if (pat < 10.5) { // mud: churned, with standing water
+            float churn = sno(q * 2.6 + sno(q * 1.1) * 2.0);
+            c *= 1.0 + (churn - 0.5) * 0.5 * mid + (speck - 0.5) * 0.16 * fine;
+            float wet = smoothstep(0.52, 0.66, sno(q * 0.45 + 3.0) * 0.7 + sno(q * 1.3) * 0.3);
+            c = mix(c, c * 0.55, wet * 0.8);
+            float pud = smoothstep(0.66, 0.7, sno(q * 0.45 + 3.0) * 0.7 + sno(q * 1.3) * 0.3);
+            c = mix(c, vec3(0.2, 0.235, 0.27), pud * 0.75);
+          } else { // bark mulch
+            vec3 v = svor(vec2(q.x * 16.0, q.y * 7.0));
+            c *= mix(1.0, 0.5 + v.z * 0.95, fine);
+            c = mix(c, c * vec3(1.15, 0.92, 0.8), step(0.6, v.z) * 0.5 * fine);
+            c *= 1.0 + (grit - 0.5) * 0.3 * mid;
+          }
+          diffuseColor.rgb = c;
+        }`);
+    };
+  }
+
   function setupLook() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -2417,6 +2644,8 @@
       mats.flat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       mats.paved = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       pavedDetail(mats.paved);
+      mats.surface = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      surfaceDetail(mats.surface);
       mats.pit = new THREE.MeshLambertMaterial({ color: 0x5a4532, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.1, 1.1) });
       mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });

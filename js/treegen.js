@@ -37,7 +37,7 @@
   D.on('load', bump);
   D.on('op', (op) => {
     const p = op.path;
-    if (p === 'lots' || p === 'footpaths' || p === 'roundabouts' || p === R.SEGS || p === R.NODES || p === R.TYPES) blockVersion++;
+    if (p === 'lots' || p === 'surfaces' || p === 'footpaths' || p === 'roundabouts' || p === R.SEGS || p === R.NODES || p === R.TYPES) blockVersion++;
     if (p === 'greenery' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
   });
   function removedSet(source, id) {
@@ -170,6 +170,10 @@
       let lb = lotBoxes.get(l.polygon);
       if (!lb) lotBoxes.set(l.polygon, (lb = G.bbox(l.polygon)));
       if (G.boxOverlap(lb, box)) blocks.push({ shape: { polygon: l.polygon }, box: lb });
+    }
+    for (const sf of D.list('surfaces')) {
+      const sb = MB.areas.box(sf);
+      if (G.boxOverlap(sb, box)) blocks.push({ shape: { polygon: sf.polygon, holes: sf.holes || [] }, box: sb });
     }
     for (const s of D.list(R.SEGS)) {
       if (!G.boxOverlap(G.bbox(R.geo(s).poly, R.dims(s).total / 2 + 1), box)) continue;

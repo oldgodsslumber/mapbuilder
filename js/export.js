@@ -214,6 +214,10 @@
       const pt = MB.paths.type(f);
       return pts ? Object.assign(f, { pathType: pt.id, heights: pts.map((p) => zAt(p[0], p[1])), resolved: { type: pt.id, name: pt.name, width: MB.paths.width(f), surface: pt.surface, length: r2(G.polyLen(pts)) } }) : f;
     });
+    out.surfaces = U.clone(w.surfaces || []).map((s) => {
+      const st = MB.surfaces.type(s);
+      return Object.assign(s, { kind: st.id, resolved: { kind: st.id, name: st.name, group: st.group, pattern: st.pat, color: st.color, raisedAboveWater: st.raised || 0, patternAngleDeg: Math.round((MB.surfaces.angle(s) * 180) / Math.PI) } });
+    });
     out.fences = U.clone(w.fences || []).map((f) => {
       const ft = MB.fences.type(f);
       return Object.assign(f, { style: ft.id, heights: f.points.map((p) => zAt(p[0], p[1])), resolved: { style: ft.id, name: ft.name, group: ft.group, kind: ft.kind, height: MB.fences.height(f), width: ft.width, length: r2(G.polyLen(f.points)) } });

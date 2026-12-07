@@ -104,7 +104,7 @@
     });
 
     MB.kinds.add({
-      path: def.path, layer: def.id, order: def.order,
+      path: def.path, layer: def.id, order: def.pickOrder || def.order, // pickOrder: what a click prefers, when that differs from the drawing order
       pick: (ev) => A.hit(def.path, ev.x, ev.y),
       highlight(ctx, a, color) {
         T.strokePoly(ctx, a.polygon, color, 0, 3, true);
@@ -152,7 +152,7 @@
 
     if (!def.tool) return;
     const ok = def.optKey;
-    T.defOpts({ [ok + 'Kind']: def.kinds()[0] && def.kinds()[0].id, [ok + 'Mode']: 'brush', [ok + 'Erase']: false, brushRadius: 20 });
+    T.defOpts({ [ok + 'Kind']: def.kinds()[0] && def.kinds()[0].id, [ok + 'Mode']: def.tool.mode || 'brush', [ok + 'Erase']: false, brushRadius: 20 });
     const curKind = () => kindOf(def.kinds().some((k) => k.id === T.opts[ok + 'Kind']) ? T.opts[ok + 'Kind'] : (def.kinds()[0] || {}).id);
     T.register({
       id: def.tool.id, name: def.tool.name, short: def.tool.short, key: def.tool.key, icon: def.tool.icon, group: def.tool.group, cursor: 'crosshair',
@@ -217,7 +217,8 @@
           return true;
         }
         if (e.key === '[' || e.key === ']') {
-          T.opts.brushRadius = U.clamp(Math.round(T.opts.brushRadius * (e.key === ']' ? 1.25 : 0.8)), 2, 400);
+          const now = T.opts.brushRadius, next = Math.round(now * (e.key === ']' ? 1.25 : 0.8));
+          T.opts.brushRadius = U.clamp(next === now ? now + (e.key === ']' ? 1 : -1) : next, def.tool.brushMin || 2, 400);
           T.saveOpts();
           return true;
         }
@@ -228,9 +229,10 @@
       subbar() {
         const ui = MB.ui;
         return [
-          ui.group(def.kinds().map((k) => ui.chip([ui.swatch(k.color), k.name], curKind().id === k.id && !T.opts[ok + 'Erase'], k.name, () => ((T.opts[ok + 'Kind'] = k.id), (T.opts[ok + 'Erase'] = false), T.saveOpts())))),
+          // kinds that name a group get a block of chips each, so a long list wraps tidily
+          ...[...new Set(def.kinds().map((k) => k.group || ''))].map((g) => ui.group(def.kinds().filter((k) => (k.group || '') === g).map((k) => ui.chip([ui.swatch(k.color), k.name], curKind().id === k.id && !T.opts[ok + 'Erase'], (k.group ? k.group + ' · ' : '') + k.name, () => ((T.opts[ok + 'Kind'] = k.id), (T.opts[ok + 'Erase'] = false), T.saveOpts()))))),
           ui.group(ui.optChip('Brush', ok + 'Mode', 'brush', 'Paint with a round brush'), ui.optChip('Polygon', ok + 'Mode', 'polygon', 'Click out a polygon'), ui.chip('Erase', T.opts[ok + 'Erase'], 'Erase instead of paint (or hold Shift)', () => ((T.opts[ok + 'Erase'] = !T.opts[ok + 'Erase']), T.saveOpts()))),
-          T.opts[ok + 'Mode'] === 'brush' ? ui.optSlider('Size', 'brushRadius', 2, 200, 1, (v) => v * 2 + ' m') : null,
+          T.opts[ok + 'Mode'] === 'brush' ? ui.optSlider('Size', 'brushRadius', def.tool.brushMin || 2, 200, 1, (v) => v * 2 + ' m') : null,
           ...(def.tool.subbarExtra ? def.tool.subbarExtra() : []),
         ];
       },
