@@ -227,3 +227,5 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .mv-card { margin: 8px 0 12px; padding: 10px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); border-left: 3px solid #d9483b; font-size: 12.5px; line-height: 1.5; }
 .mv-card b { display: block; font-size: 14px; margin-bottom: 2px; }
 #topbar { white-space: nowrap; }
+.v3-sun { display: flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 12px; color: var(--muted, #aab); }
+.v3-sun input { width: 96px; }

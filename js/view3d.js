@@ -11,7 +11,7 @@
   const TCH = 64; // terrain samples per ground chunk side
   let THREE = null, renderer, scene, camera, host, hud, raf = 0;
   const groups = {};
-  const dirty = { ground: true, groundAll: true, water: true, roads: true, rail: true, buildings: true, trees: true };
+  const dirty = { ground: true, groundAll: true, water: true, waterDepth: true, roads: true, rail: true, buildings: true, trees: true };
   const cam = { px: 0, py: 60, pz: 0, yaw: 0, pitch: -0.6, dist: 260 }; // pivot (three coords), look angles, distance
   const keys = new Set();
   let hover = false, lastTerrainEdit = 0;
@@ -216,7 +216,7 @@
     const e = Tn.extent(), sea = Tn.seaLevel(), size = (e[2] - e[0]) * 3;
     const g = new THREE.PlaneGeometry(size, size);
     g.rotateX(-Math.PI / 2);
-    const plane = new THREE.Mesh(g, mats.water);
+    const plane = new THREE.Mesh(g, waterMat(sea));
     plane.position.set((e[0] + e[2]) / 2, sea, -(e[1] + e[3]) / 2);
     groups.water.add(plane);
     for (const w of D.list('water')) {
@@ -226,7 +226,7 @@
       for (const hole of w.holes || []) shape.holes.push(new THREE.Path(hole.map((p) => new THREE.Vector2(p[0], p[1]))));
       const sg = new THREE.ShapeGeometry(shape);
       sg.rotateX(-Math.PI / 2); // (x, y, 0) -> (x, 0, -y)
-      const mesh = new THREE.Mesh(sg, mats.water);
+      const mesh = new THREE.Mesh(sg, waterMat(level));
       mesh.position.y = level;
       groups.water.add(mesh);
     }
@@ -1377,7 +1377,7 @@
     dirty.groundAll = true;
   });
   MB.bus.on('terrain', (box) => {
-    dirty.ground = dirty.water = dirty.roads = dirty.rail = dirty.buildings = dirty.trees = true;
+    dirty.ground = dirty.water = dirty.waterDepth = dirty.roads = dirty.rail = dirty.buildings = dirty.trees = true;
     if (!box) dirty.groundAll = true;
     lastTerrainEdit = performance.now();
   });
@@ -1402,7 +1402,7 @@
       did = true;
     }
     if (!painting) {
-      for (const [k, fn] of [['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['trees', rebuildTrees]]) {
+      for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['trees', rebuildTrees]]) {
         if (!dirty[k]) continue;
         dirty[k] = false;
         fn();
@@ -1437,11 +1437,10 @@
     // window panes only near the camera; far buildings stay plain boxes
     const cp = camera.position;
     for (const ch of buildingChunks.values()) ch.windows.visible = Math.hypot(ch.cx - cp.x, ch.cy + cp.z) < 700 + cp.y;
-    renderer.render(scene, camera);
+    drawScene();
     frames_++;
     if (now - fpsT > 500) {
       V3.stats.fps = Math.round((frames_ * 1000) / (now - fpsT));
-      V3.stats.tris = renderer.info.render.triangles;
       frames_ = 0;
       fpsT = now;
       const el = hud && hud.querySelector('.v3-stats');
@@ -1566,6 +1565,340 @@
     return api;
   };
 
+  // ---- look: sun, shadows, sky, water and soft corner shading -------------------------------
+
+  // What the picture looks like, kept between visits: time of day and whether the costlier
+  // effects (shadows, corner shading) are on.
+  const look = { hour: 15, quality: 'high' };
+  try {
+    const saved = JSON.parse(localStorage.getItem('mb.v3.look') || '{}');
+    if (typeof saved.hour === 'number' && saved.hour >= 6 && saved.hour <= 19) look.hour = saved.hour;
+    if (saved.quality === 'low' || saved.quality === 'high') look.quality = saved.quality;
+  } catch (e) { /* first visit */ }
+  const saveLook = () => localStorage.setItem('mb.v3.look', JSON.stringify(look));
+  V3.look = look;
+  let sun = null, hemi = null, skyMesh = null, post = null, heightTex = null;
+  const U3 = {}; // uniforms shared by the sky, the water and the lights
+  const waterMats = new Map();
+  const SHADOW_MAP = 4096;
+
+  const SKY_VS = `varying vec3 vDir;
+    void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+  const SKY_FS = `uniform vec3 uSun, uSunCol, uZenith, uHorizon; varying vec3 vDir;
+    void main() {
+      vec3 d = normalize(vDir);
+      vec3 col = mix(uHorizon, uZenith, pow(max(d.y, 0.0), 0.45));
+      float s = max(dot(d, uSun), 0.0);
+      col += uSunCol * (pow(s, 6.0) * 0.06 + pow(s, 180.0) * 0.3 + smoothstep(0.99955, 0.9998, s) * 6.0);
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`;
+  const WATER_VS = `varying vec3 vW;
+    #include <fog_pars_vertex>
+    void main() {
+      vW = (modelMatrix * vec4(position, 1.0)).xyz;
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`;
+  const WATER_FS = `uniform vec3 uSun, uSunCol, uZenith, uHorizon; uniform float uTime, uLight, uLevel, uHasHeight;
+    uniform sampler2D uHeight; uniform vec4 uExt; varying vec3 vW;
+    #include <fog_pars_fragment>
+    void main() {
+      vec2 p = vW.xz;
+      vec3 toEye = cameraPosition - vW;
+      float dist = length(toEye);
+      vec3 v = toEye / dist;
+      // ripples: a few crossing wave trains, flattened with distance so they never shimmer
+      float calm = 1.0 / (1.0 + dist * 0.006);
+      vec2 g = vec2(0.0);
+      vec2 d1 = vec2(0.80, 0.60), d2 = vec2(-0.55, 0.83), d3 = vec2(0.28, -0.96), d4 = vec2(-0.93, -0.36);
+      g += d1 * 0.050 * cos(dot(p, d1) * 0.35 + uTime * 0.9);
+      g += d2 * 0.060 * cos(dot(p, d2) * 0.80 + uTime * 1.3);
+      g += d3 * 0.070 * cos(dot(p, d3) * 1.90 + uTime * 1.9);
+      g += d4 * 0.060 * cos(dot(p, d4) * 4.10 + uTime * 2.6);
+      vec3 n = normalize(vec3(-g.x * calm, 1.0, -g.y * calm));
+      if (v.y < 0.0) n = -n; // seen from below
+      float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+      vec3 refl = reflect(-v, n);
+      vec3 skyCol = mix(uHorizon, uZenith, pow(max(refl.y, 0.0), 0.45));
+      // how deep the water is here, from the height of the ground under it
+      float depth = 8.0;
+      if (uHasHeight > 0.5) {
+        vec2 uv = (vec2(p.x, -p.y) - uExt.xy) * uExt.zw;
+        depth = uLevel - texture2D(uHeight, clamp(uv, 0.0, 1.0)).r;
+        float out2 = max(max(-uv.x, uv.x - 1.0), max(-uv.y, uv.y - 1.0));
+        depth = mix(depth, 8.0, clamp(out2 * 8.0, 0.0, 1.0));
+      }
+      vec3 shallow = vec3(0.10, 0.36, 0.42), deep = vec3(0.03, 0.16, 0.30);
+      vec3 body = mix(shallow, deep, smoothstep(0.0, 0.9, depth)) * uLight;
+      vec3 col = mix(body, skyCol, fres);
+      col += uSunCol * pow(max(dot(refl, uSun), 0.0), 260.0) * 1.6 * calm;
+      // a soft pale edge where the water meets the shore
+      float lap = 0.5 + 0.5 * sin(uTime * 0.8 + dot(p, vec2(0.21, 0.17)));
+      float foam = (1.0 - smoothstep(0.0, 0.06 + 0.05 * lap, depth)) * step(0.0, depth);
+      col = mix(col, vec3(0.86, 0.90, 0.90) * uLight, foam * 0.5);
+      float alpha = max(mix(0.5, 0.95, smoothstep(0.0, 0.6, depth)), fres);
+      gl_FragColor = vec4(col, alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+    }`;
+  const QUAD_VS = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+  // Soft shading where surfaces meet, worked out from the depth picture alone.
+  const AO_FS = `uniform sampler2D tDepth; uniform mat4 uProj, uProjInv; uniform vec2 uPx; varying vec2 vUv;
+    vec3 viewPos(vec2 uv) {
+      vec4 c = uProjInv * vec4(uv * 2.0 - 1.0, texture2D(tDepth, uv).x * 2.0 - 1.0, 1.0);
+      return c.xyz / c.w;
+    }
+    void main() {
+      if (texture2D(tDepth, vUv).x >= 1.0) { gl_FragColor = vec4(1.0); return; }
+      vec3 p = viewPos(vUv);
+      vec3 r = viewPos(vUv + vec2(uPx.x, 0.0)), l = viewPos(vUv - vec2(uPx.x, 0.0));
+      vec3 u = viewPos(vUv + vec2(0.0, uPx.y)), d = viewPos(vUv - vec2(0.0, uPx.y));
+      vec3 dx = abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l;
+      vec3 dy = abs(u.z - p.z) < abs(p.z - d.z) ? u - p : p - d;
+      vec3 n = normalize(cross(dx, dy));
+      float dist = -p.z;
+      float radius = clamp(dist * 0.03, 0.5, 7.0);
+      float bias = radius * 0.04 + dist * dist * 0.0000004;
+      vec3 t = normalize(abs(n.y) < 0.99 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
+      vec3 b = cross(n, t);
+      float ang = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+      float occ = 0.0;
+      for (int i = 0; i < 12; i++) {
+        float fi = float(i);
+        float a = ang + fi * 2.399963, hgt = (fi + 0.5) / 12.0, rr = sqrt(1.0 - hgt * hgt);
+        vec3 dir = t * (cos(a) * rr) + b * (sin(a) * rr) + n * hgt;
+        vec3 sp = p + dir * radius * mix(0.3, 1.0, fract(fi * 0.618 + ang));
+        vec4 c = uProj * vec4(sp, 1.0);
+        vec2 suv = c.xy / c.w * 0.5 + 0.5;
+        if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) continue;
+        float sz = viewPos(suv).z;
+        float inRange = smoothstep(0.0, 1.0, radius / max(abs(p.z - sz), 0.0001));
+        occ += (sz > sp.z + bias ? 1.0 : 0.0) * inRange;
+      }
+      float ao = 1.0 - occ / 12.0;
+      ao = mix(ao, 1.0, smoothstep(1200.0, 2600.0, dist)); // too far for the depth picture to be trusted
+      gl_FragColor = vec4(ao, ao, ao, 1.0);
+    }`;
+  // Final picture: the scene, darkened by the smoothed corner shading, then toned for the screen.
+  const COMP_FS = `uniform sampler2D tColor, tAO, tDepth; uniform vec2 uAoPx; uniform float uNear, uFar, uStrength; varying vec2 vUv;
+    float lin(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+    void main() {
+      vec4 c = texture2D(tColor, vUv);
+      float d0 = lin(texture2D(tDepth, vUv).x), sum = 0.0, wsum = 0.0;
+      for (int x = -2; x < 2; x++) {
+        for (int y = -2; y < 2; y++) {
+          vec2 uv = vUv + (vec2(float(x), float(y)) + 0.5) * uAoPx;
+          float w = max(0.02, 1.0 - min(1.0, abs(lin(texture2D(tDepth, uv).x) - d0) / (0.04 * d0)));
+          sum += texture2D(tAO, uv).r * w;
+          wsum += w;
+        }
+      }
+      float ao = sum / wsum;
+      gl_FragColor = vec4(c.rgb * mix(1.0, ao * ao, uStrength), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`;
+
+  function setupLook() {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    hemi = new THREE.HemisphereLight(0xdfeeff, 0x6b6253, 1.5);
+    scene.add(hemi);
+    sun = new THREE.DirectionalLight(0xfff2dd, 2.2);
+    sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+    sun.shadow.bias = -0.0004;
+    scene.add(sun);
+    scene.add(sun.target);
+    Object.assign(U3, {
+      uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
+      uTime: { value: 0 }, uLight: { value: 1 }, uHeight: { value: null }, uHasHeight: { value: 0 }, uExt: { value: new THREE.Vector4(0, 0, 1, 1) },
+    });
+    skyMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
+      uniforms: { uSun: U3.uSun, uSunCol: U3.uSunCol, uZenith: U3.uZenith, uHorizon: U3.uHorizon },
+      vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthTest: false, depthWrite: false,
+    }));
+    skyMesh.frustumCulled = false;
+    skyMesh.renderOrder = -1000;
+    skyMesh.scale.setScalar(12000);
+    scene.add(skyMesh);
+    applySun();
+  }
+  // One water material per water level (the sea, and each lake that sits above it).
+  function waterMat(level) {
+    const key = level.toFixed(2);
+    let m = waterMats.get(key);
+    if (!m) {
+      m = new THREE.ShaderMaterial({
+        uniforms: {
+          uSun: U3.uSun, uSunCol: U3.uSunCol, uZenith: U3.uZenith, uHorizon: U3.uHorizon, uTime: U3.uTime, uLight: U3.uLight,
+          uHeight: U3.uHeight, uHasHeight: U3.uHasHeight, uExt: U3.uExt, uLevel: { value: level },
+          fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 2 }, fogDensity: { value: 0 },
+        },
+        vertexShader: WATER_VS, fragmentShader: WATER_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
+      });
+      m.color = new THREE.Color(0x3f7fa6); // what the exporter writes out for water
+      m.opacity = 0.8;
+      waterMats.set(key, m);
+    }
+    return m;
+  }
+  // The height of the ground as a picture, so the water knows where it is shallow.
+  function rebuildWaterDepth() {
+    if (!U3.uHeight) return;
+    if (heightTex) heightTex.dispose();
+    heightTex = null;
+    U3.uHasHeight.value = 0;
+    if (!Tn.exists()) return;
+    const e = Tn.extent(), N = 512, data = new Float32Array(N * N);
+    const sx = (e[2] - e[0]) / N, sy = (e[3] - e[1]) / N;
+    for (let j = 0; j < N; j++) {
+      const y = e[1] + (j + 0.5) * sy;
+      for (let i = 0; i < N; i++) data[j * N + i] = Tn.groundAt(e[0] + (i + 0.5) * sx, y);
+    }
+    heightTex = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.FloatType);
+    heightTex.minFilter = heightTex.magFilter = renderer.extensions.has('OES_texture_float_linear') ? THREE.LinearFilter : THREE.NearestFilter;
+    heightTex.needsUpdate = true;
+    U3.uHeight.value = heightTex;
+    U3.uHasHeight.value = 1;
+    U3.uExt.value.set(e[0], e[1], 1 / (e[2] - e[0]), 1 / (e[3] - e[1]));
+  }
+  // Put the sun where the time of day says, and tint light, sky and haze to match.
+  function applySun() {
+    if (!sun) return;
+    const hr = look.hour;
+    const el = Math.max(0.1, 1.08 * Math.sin((Math.PI * (hr - 5.5)) / 13.5)), az = (Math.PI * (hr - 6)) / 13; // east, round by south, to west
+    U3.uSun.value.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
+    const k = U.clamp((el - 0.1) / 0.5, 0, 1), day = k * k * (3 - 2 * k);
+    const mixc = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), day);
+    sun.color.copy(mixc(0xff9a50, 0xfff2dd));
+    sun.intensity = 2.5 + 0.7 * day;
+    hemi.color.copy(mixc(0xc8bfd6, 0xdfeeff));
+    hemi.groundColor.copy(mixc(0x5a5048, 0x6b6253));
+    hemi.intensity = 2.0 - 0.6 * day;
+    U3.uSunCol.value.copy(sun.color);
+    U3.uZenith.value.copy(mixc(0x46598a, 0x3b76c6));
+    U3.uHorizon.value.copy(mixc(0xf0bc92, 0xc2d9ee));
+    U3.uLight.value = 0.6 + 0.4 * day;
+    scene.background.copy(U3.uHorizon.value);
+    if (scene.fog) scene.fog.color.copy(U3.uHorizon.value);
+  }
+  V3.setHour = function (hr) {
+    look.hour = U.clamp(+hr || 12, 6, 19);
+    applySun();
+    saveLook();
+  };
+  V3.setQuality = function (q) {
+    look.quality = q === 'low' ? 'low' : 'high';
+    saveLook();
+    refreshHud();
+  };
+  // The shadow picture covers the part of the map the camera is looking at, and moves in whole
+  // steps of its own grid so shadows stay still while the camera glides.
+  function updateShadow() {
+    const on = look.quality === 'high';
+    if (renderer.shadowMap.enabled !== on) {
+      renderer.shadowMap.enabled = on;
+      sun.castShadow = on;
+      scene.traverse((o) => {
+        if (o.material && o !== skyMesh) o.material.needsUpdate = true;
+      });
+    }
+    for (const [k, cast, recv] of [['ground', true, true], ['flat', false, true], ['roads', false, true], ['rail', false, true], ['buildings', true, true], ['trees', true, true]]) {
+      const g = groups[k];
+      if (!g) continue;
+      g.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = cast;
+        o.receiveShadow = recv;
+      });
+    }
+    if (!on) return;
+    const d = dirOf(), cp = camera.position, L = U3.uSun.value;
+    let reach = cam.dist;
+    if (V3.flying || reach < 1) reach = d[1] < -0.05 ? Math.min(900, (cp.y - Tn.groundAt(cp.x, -cp.z)) / -d[1]) : 300;
+    const raw = U.clamp(reach * 1.3, 70, 2600), S = 70 * Math.pow(1.3, Math.ceil(Math.log(raw / 70) / Math.log(1.3)));
+    const texel = (2 * S) / SHADOW_MAP;
+    const fx = cp.x + d[0] * reach, fy = cp.y + d[1] * reach, fz = cp.z + d[2] * reach;
+    // the light's own sideways and upward directions
+    let rx = L.z, rz = -L.x;
+    const rl = Math.hypot(rx, rz) || 1;
+    rx /= rl; rz /= rl;
+    const ux = L.y * rz, uy = L.z * rx - L.x * rz, uz = -L.y * rx;
+    const a = Math.round((fx * rx + fz * rz) / texel) * texel, b = Math.round((fx * ux + fy * uy + fz * uz) / texel) * texel, c = fx * L.x + fy * L.y + fz * L.z;
+    const tx = rx * a + ux * b + L.x * c, ty = uy * b + L.y * c, tz = rz * a + uz * b + L.z * c;
+    const back = S * 2 + 400;
+    sun.target.position.set(tx, ty, tz);
+    sun.position.set(tx + L.x * back, ty + L.y * back, tz + L.z * back);
+    const sc = sun.shadow.camera;
+    if (sc.right !== S) {
+      sc.left = sc.bottom = -S;
+      sc.right = sc.top = S;
+      sc.near = 1;
+      sc.far = back + S * 2 + 400;
+      sc.updateProjectionMatrix();
+    }
+    sun.shadow.normalBias = texel * 1.6;
+  }
+  function ensurePost(w, hh) {
+    if (!post) {
+      const rt = new THREE.WebGLRenderTarget(w, hh, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(w, hh) });
+      const ao = new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(hh / 2), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+      const aoMat = new THREE.ShaderMaterial({
+        uniforms: { tDepth: { value: rt.depthTexture }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() } },
+        vertexShader: QUAD_VS, fragmentShader: AO_FS, depthTest: false, depthWrite: false, toneMapped: false,
+      });
+      const compMat = new THREE.ShaderMaterial({
+        uniforms: { tColor: { value: rt.texture }, tAO: { value: ao.texture }, tDepth: { value: rt.depthTexture }, uAoPx: { value: new THREE.Vector2() }, uNear: { value: 1 }, uFar: { value: 100 }, uStrength: { value: 0.85 } },
+        vertexShader: QUAD_VS, fragmentShader: COMP_FS, depthTest: false, depthWrite: false,
+      });
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compMat);
+      quad.frustumCulled = false;
+      const sc = new THREE.Scene();
+      sc.add(quad);
+      post = { rt, ao, aoMat, compMat, quad, scene: sc, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), w, h: hh };
+    } else if (post.w !== w || post.h !== hh) {
+      post.rt.setSize(w, hh);
+      post.ao.setSize(Math.ceil(w / 2), Math.ceil(hh / 2));
+      post.w = w;
+      post.h = hh;
+    }
+    post.aoMat.uniforms.uPx.value.set(1 / w, 1 / hh);
+    post.compMat.uniforms.uAoPx.value.set(1 / Math.ceil(w / 2), 1 / Math.ceil(hh / 2));
+  }
+  const bufSize = { v: null };
+  // Draw the scene to the screen with everything the current quality asks for.
+  function drawScene() {
+    U3.uTime.value = (performance.now() / 1000) % 3600;
+    skyMesh.position.copy(camera.position);
+    updateShadow();
+    if (look.quality !== 'high') {
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+      V3.stats.tris = renderer.info.render.triangles;
+      return;
+    }
+    const sz = renderer.getDrawingBufferSize(bufSize.v || (bufSize.v = new THREE.Vector2()));
+    ensurePost(sz.x, sz.y);
+    renderer.setRenderTarget(post.rt);
+    renderer.render(scene, camera);
+    V3.stats.tris = renderer.info.render.triangles;
+    post.aoMat.uniforms.uProj.value.copy(camera.projectionMatrix);
+    post.aoMat.uniforms.uProjInv.value.copy(camera.projectionMatrixInverse);
+    post.quad.material = post.aoMat;
+    renderer.setRenderTarget(post.ao);
+    renderer.render(post.scene, post.cam);
+    post.compMat.uniforms.uNear.value = camera.near;
+    post.compMat.uniforms.uFar.value = camera.far;
+    post.quad.material = post.compMat;
+    renderer.setRenderTarget(null);
+    renderer.render(post.scene, post.cam);
+  }
+
   async function init() {
     if (V3.ready) return;
     if (V3.loading) return V3.loading;
@@ -1580,16 +1913,12 @@
       scene.background = sky;
       scene.fog = new THREE.Fog(sky, 1500, 9000);
       camera = new THREE.PerspectiveCamera(55, 1, 2, 30000);
-      scene.add(new THREE.HemisphereLight(0xdfeeff, 0x6b6253, 1.5));
-      const sun = new THREE.DirectionalLight(0xfff2dd, 2.2);
-      sun.position.set(-0.5, 1, 0.35);
-      scene.add(sun);
+      setupLook();
       mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
       mats.flat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture() });
       mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
       mats.tree = new THREE.MeshLambertMaterial({ flatShading: true });
-      mats.water = new THREE.MeshLambertMaterial({ color: 0x3f7fa6, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
       mats.mask = new THREE.ShaderMaterial({
         vertexShader: 'attribute vec3 bid; varying vec3 v; void main(){ v = bid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'varying vec3 v; void main(){ gl_FragColor = vec4(v, 1.0); }',
@@ -1636,8 +1965,9 @@
       camera.aspect = w / hh;
       applyCamera();
       for (const ch of buildingChunks.values()) ch.windows.visible = true;
-      renderer.render(scene, camera);
+      drawScene();
       image.getContext('2d').drawImage(el, 0, 0);
+      renderer.shadowMap.autoUpdate = false; // the mask passes below need no shadows
       // mask pass: off-screen, no anti-aliasing, raw colours
       const target = new THREE.WebGLRenderTarget(w, hh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
       const swapped = [], maskIds = [];
@@ -1645,7 +1975,7 @@
         if (!o.isMesh) return;
         swapped.push([o, o.material, o.visible]);
         if (o.parent === groups.buildings) return;
-        if (o.parent === groups.windows || o.parent === groups.water) o.visible = false;
+        if (o.parent === groups.windows || o.parent === groups.water || o === skyMesh) o.visible = false;
         else o.material = mats.black;
       });
       // one mask per chunk would reuse indices, so render chunk by chunk with an index offset
@@ -1678,6 +2008,7 @@
         m.material = mats.black; // it still hides the chunks drawn after it
       }
       renderer.setRenderTarget(null);
+      renderer.shadowMap.autoUpdate = true;
       for (const [o, mat, vis] of swapped) {
         o.material = mat;
         o.visible = vis;
@@ -1709,6 +2040,9 @@
         ui.chip('Orbit', !V3.flying, 'Drag to turn around a point · wheel zooms · Shift-drag or middle-drag pans · WASD moves', () => setFly(false)),
         ui.chip('Fly', V3.flying, 'Drag to look · WASD to fly · Q / E down / up · Shift is faster (F)', () => setFly(true)),
         h('button', { class: 'chip', title: 'Move the 3D camera to what the 2D map is showing', onclick: () => { setFly(false); V3.lookAt(V.cam.x, V.cam.y); } }, 'Go to 2D view'),
+h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows' }, 'Sun',
+          h('input', { type: 'range', min: '6', max: '19', step: '0.25', value: String(look.hour), oninput: (ev) => V3.setHour(ev.target.value) })),
+        ui.chip('Shadows', look.quality === 'high', 'Shadows and soft shading in corners. Turn off if the 3D view feels slow.', () => V3.setQuality(look.quality === 'high' ? 'low' : 'high')),
         h('button', { class: 'chip', id: 'v3-snapshot', title: 'Take a picture from this camera to mark up and export', onclick: () => MB.snapshots.create3d() }, 'Snapshot')),
       h('div', { class: 'v3-stats' }, ''),
       h('div', { class: 'v3-help' }, V3.flying ? 'Drag: look · W A S D: fly · Q / E: down / up · Shift: faster · F: back to orbit' : 'Drag: orbit · right-drag: look · wheel: zoom · Shift-drag: pan · W A S D: move · F: fly · click a building to select it'));

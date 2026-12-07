@@ -328,11 +328,12 @@
   T.register({
     id: 'footpath', name: 'Footpath', short: 'Path', key: 'p', cursor: 'crosshair', group: 'build',
     icon: '<path d="M5 20c2-3 0-5 2-8s5-2 6-5 3-3 6-3" stroke-dasharray="3 3"/>',
-    hint: 'Click to add points · double-click or Enter to finish · right-click removes the last point · Esc cancels · snaps to other paths · crossing a street adds a crosswalk',
+    hint: 'Click to add points · click the last point again, double-click or Enter to finish · click the first point to close a loop · right-click removes the last point · Esc cancels · snaps to paths, sidewalks and road ends (hold Alt for none) · crossing a street adds a crosswalk',
     pts: [], cur: null,
     finish() {
       const pts = this.pts.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.05);
       this.pts = [];
+      this.cur = null;
       if (pts.length < 2) return;
       let crossings = 0;
       D.transact('Draw path', () => {
@@ -342,38 +343,70 @@
       });
       if (crossings) MB.ui.toast(crossings === 1 ? 'Added a crosswalk where the path crosses the street.' : 'Added ' + crossings + ' crosswalks where the path crosses streets.');
     },
-    // With Snap on, a point lands on a nearby path corner, or failing that on a nearby path.
+    // Where a click would land: {p, kind} with kind 'close' (this path's first point), 'end'
+    // (its last point: clicking there finishes), 'node' (a corner or road end), 'seg' (along a
+    // path or the edge of a street) or 'free'.
     place(ev) {
-      if (T.opts.snap && !ev.alt) {
-        const r = 10 / V.cam.zoom;
-        let best = null, bd = r;
-        for (const f of D.list(PATHS)) {
-          if (ev.x < boxOf(f)[0] - r || ev.x > boxOf(f)[2] + r || ev.y < boxOf(f)[1] - r || ev.y > boxOf(f)[3] + r) continue;
-          for (const p of f.points) {
-            const d = Math.hypot(p[0] - ev.x, p[1] - ev.y);
-            if (d < bd) {
-              bd = d;
-              best = p;
-            }
+      const free = { p: [U.r2(ev.x), U.r2(ev.y)], kind: 'free' };
+      const z = V.cam.zoom, r = 11 / z, near = (p) => Math.hypot(p[0] - ev.x, p[1] - ev.y);
+      const mine = this.pts;
+      if (mine.length >= 2 && near(mine[mine.length - 1]) < 7 / z) return { p: mine[mine.length - 1].slice(), kind: 'end' };
+      if (mine.length >= 3 && near(mine[0]) < r) return { p: mine[0].slice(), kind: 'close' };
+      if (!T.opts.snap || ev.alt) return free;
+      const out = (bx) => ev.x < bx[0] - r || ev.x > bx[2] + r || ev.y < bx[1] - r || ev.y > bx[3] + r;
+      // 1. corners of other paths, and where roads end or meet
+      let best = null, bd = r;
+      for (const f of D.list(PATHS)) {
+        if (out(boxOf(f))) continue;
+        for (const p of f.points) {
+          const dd = near(p);
+          if (dd < bd) {
+            bd = dd;
+            best = [p[0], p[1]];
           }
         }
-        if (best) return [best[0], best[1]];
-        bd = r * 0.7;
-        for (const f of D.list(PATHS)) {
-          if (f.points.length < 2 || ev.x < boxOf(f)[0] - r || ev.x > boxOf(f)[2] + r || ev.y < boxOf(f)[1] - r || ev.y > boxOf(f)[3] + r) continue;
-          const n = G.nearestOnPoly(f.points, ev.x, ev.y);
-          if (n.d < bd) {
-            bd = n.d;
-            best = [U.r2(n.x), U.r2(n.y)];
-          }
-        }
-        if (best) return best;
       }
-      return [U.r2(ev.x), U.r2(ev.y)];
+      const R = MB.roads, roadsOn = R && V.editable('roads');
+      if (roadsOn) {
+        const n = R.hitNode(ev.x, ev.y, bd);
+        if (n) best = [U.r2(n.x), U.r2(n.y)];
+      }
+      if (best) return { p: best, kind: 'node' };
+      // 2. along another path
+      bd = r * 0.75;
+      for (const f of D.list(PATHS)) {
+        if (f.points.length < 2 || out(boxOf(f))) continue;
+        const n = G.nearestOnPoly(f.points, ev.x, ev.y);
+        if (n.d < bd) {
+          bd = n.d;
+          best = [U.r2(n.x), U.r2(n.y)];
+        }
+      }
+      // 3. the outer edge of a street (the back of its sidewalk), so a path meets it cleanly
+      if (roadsOn) {
+        for (const seg of D.list(R.SEGS)) {
+          const g = R.geo(seg), dm = R.dims(seg), edge = dm.total / 2;
+          if (out(G.bbox(g.poly, edge))) continue;
+          const n = G.nearestOnPoly(g.poly, ev.x, ev.y);
+          if (n.d < 0.01 || n.d > edge + r) continue;
+          const i = Math.min(n.i, g.poly.length - 2), tx = g.poly[i + 1][0] - g.poly[i][0], ty = g.poly[i + 1][1] - g.poly[i][1];
+          // only beside the road, not off its ends
+          if (Math.abs((ev.x - n.x) * tx + (ev.y - n.y) * ty) > 0.02 * Math.hypot(tx, ty) * n.d + 0.05) continue;
+          const dd = Math.abs(n.d - edge);
+          if (dd < bd) {
+            bd = dd;
+            best = [U.r2(n.x + ((ev.x - n.x) / n.d) * edge), U.r2(n.y + ((ev.y - n.y) / n.d) * edge)];
+          }
+        }
+      }
+      return best ? { p: best, kind: 'seg' } : free;
     },
     onDown(ev) {
       if (!V.editable('footpaths')) return MB.ui.toast('The Footpaths layer is hidden or locked.');
-      this.pts.push(this.place(ev));
+      const s = this.place(ev);
+      if (s.kind === 'end') return this.finish(); // clicking the last point again ends the path
+      this.pts.push(s.p);
+      if (s.kind === 'close') this.finish();
     },
     onMove(ev) {
       this.cur = this.place(ev);
@@ -403,12 +436,29 @@
       this.pts = [];
     },
     draw(ctx) {
-      const pts = this.cur && V.mouse.inside && this.pts.length ? [...this.pts, this.cur] : this.pts;
+      const cur = this.cur && V.mouse.inside ? this.cur : null;
+      const pts = cur && this.pts.length ? [...this.pts, cur.p] : this.pts;
       if (pts.length > 1) T.strokePoly(ctx, pts, Pa.type({ pathType: T.opts.pathType }).color + 'cc', Pa.type({ pathType: T.opts.pathType }).width, 0);
       for (const p of this.pts) {
         const [sx, sy] = V.w2s(p[0], p[1]);
         ctx.fillStyle = '#fff';
         ctx.fillRect(sx - 3, sy - 3, 6, 6);
+      }
+      // show what the next click will do: snap marker, or a ring on the point that finishes
+      if (cur && cur.kind !== 'free') {
+        const done = cur.kind === 'end' || cur.kind === 'close';
+        T.drawSnap(ctx, { kind: cur.kind === 'seg' ? 'seg' : 'node', x: cur.p[0], y: cur.p[1] }, done ? '#6fd08c' : undefined);
+        if (done) {
+          const [sx, sy] = V.w2s(cur.p[0], cur.p[1]);
+          ctx.font = '600 12px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(16,18,20,0.9)';
+          const label = cur.kind === 'close' ? 'Close loop' : 'Finish';
+          ctx.strokeText(label, sx + 14, sy + 4);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(label, sx + 14, sy + 4);
+        }
       }
     },
   });
