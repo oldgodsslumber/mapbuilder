@@ -275,7 +275,7 @@
       UI.field('Rotation (°)', UI.num(c.rotation, { step: 1 }, (v) => upd('Rotate card', { rotation: v || 0 }))),
       UI.field('Opacity', opacity),
       h('div', { class: 'checks' }, check('Map tiles', 'raster'), check('Street lines', 'vector')),
-      UI.readout('Real size', `${U.fmtLen(c.wMeters)} × ${U.fmtLen(c.hMeters)}`),
+      UI.readout('Real size', `${U.fmtLen(c.wMeters)} × ${U.fmtLen(c.hMeters)}` + (Array.isArray(c.shape) && c.shape.length >= 3 ? ' · custom shape' : '')),
       UI.readout('Size on map', `${U.fmtLen(c.wMeters * c.scale)} × ${U.fmtLen(c.hMeters * c.scale)}`),
       UI.note(state.join(' · ')),
       UI.actions([

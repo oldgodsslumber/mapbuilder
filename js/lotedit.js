@@ -514,7 +514,11 @@
         for (let i = 0; i + 1 < o.p.length; i += 2) ring.push(MB.ref.toWorld(card, o.p[i], o.p[i + 1]));
         const poly = LE.clean(ring);
         return { src: o, card, poly, box: ringBox(poly), area: Math.abs(P.area(poly)) };
-      }).filter((o) => o.poly.length >= 3 && o.area / (card.scale * card.scale) > 6);
+      }).filter((o) => {
+        if (o.poly.length < 3 || o.area / (card.scale * card.scale) <= 6) return false;
+        const c0 = P.centroid(o.poly), l = MB.ref.toLocal(card, c0[0], c0[1]);
+        return MB.ref.inside(card, l[0], l[1]);
+      });
     }
     return r.world;
   }

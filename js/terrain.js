@@ -835,13 +835,11 @@
     let outside = o.outside || 'auto';
     if (outside === 'auto') {
       let edgeWet = 0, edgeAll = 0;
-      for (let t = 0; t < 200; t++) {
-        const f = (t % 50) / 49 * 2 - 1, side = Math.floor(t / 50), in_ = 0.97;
-        const p = side === 0 ? [f * hw * in_, hh * in_] : side === 1 ? [f * hw * in_, -hh * in_] : side === 2 ? [hw * in_, f * hh * in_] : [-hw * in_, f * hh * in_];
+      for (const p of MB.ref.rim(card, 200)) {
         edgeAll++;
         if (real(p[0], p[1]).wet) edgeWet++;
       }
-      outside = edgeWet / edgeAll > 0.5 ? 'sea' : 'keep';
+      outside = edgeWet / Math.max(1, edgeAll) > 0.5 ? 'sea' : 'keep';
     }
     const floor = sea - o.seaDepth * o.heightScale;
     let lo = Infinity, hi = -Infinity, wet = 0, count = 0, flooded = 0;
@@ -856,7 +854,7 @@
     for (let j = r[1]; j <= r[3]; j++) {
       for (let i = r[0]; i <= r[2]; i++) {
         const [lx, ly] = MB.ref.toLocal(card, meta.originX + i * c, meta.originY + j * c);
-        const edge = Math.min(hw - Math.abs(lx), hh - Math.abs(ly));
+        const edge = MB.ref.edgeDist(card, lx, ly); // a card clipped to a shape ends at its outline
         if (edge <= 0) continue;
         const rl = real(lx, ly);
         if (rl.wet) wet++;
