@@ -1,7 +1,8 @@
 // Surfaces: ground coverings painted with a brush or clicked out as a polygon: wooden docks,
 // gravel, concrete, mud and the like. Decoration only: lots and roads take no notice of them,
 // though fill trees keep off them. Stored in world.surfaces as {id, polygon, holes?, kind, angle?}.
-// pat: the pattern the 3D view draws. raised: metres the top stands above the water (docks).
+// pat: the pattern the 3D view draws. raised: metres the top stands above the water (docks and
+// quays). wall: solid sides down to the bed instead of piles. beach: sand that runs on under the water.
 (function () {
   const MB = window.MB;
   const U = MB.util, D = MB.doc, G = MB.geom, P = MB.poly, V = MB.view;
@@ -11,6 +12,9 @@
     { id: 'dock', group: 'Wood', name: 'Wooden dock', pat: 'plank', color: '#8a6d4b', raised: 0.6 },
     { id: 'boardwalk', group: 'Wood', name: 'Boardwalk', pat: 'plank', color: '#a39c8e' },
     { id: 'decking', group: 'Wood', name: 'Wood decking', pat: 'plank', color: '#9c6b43' },
+    { id: 'quay', group: 'Waterfront', name: 'Stone quay', pat: 'flag', color: '#8f8b83', raised: 1.1, wall: true },
+    { id: 'quay-concrete', group: 'Waterfront', name: 'Concrete wharf', pat: 'concrete', color: '#a9a69e', raised: 1.3, wall: true },
+    { id: 'beach', group: 'Waterfront', name: 'Beach', pat: 'beach', color: '#e2d2a4', beach: true },
     { id: 'concrete', group: 'Paved', name: 'Concrete', pat: 'concrete', color: '#b3b0a8' },
     { id: 'asphalt', group: 'Paved', name: 'Asphalt', pat: 'asphalt', color: '#55585e' },
     { id: 'cobblestone', group: 'Paved', name: 'Cobblestone', pat: 'cobble', color: '#827c74' },
@@ -25,7 +29,7 @@
     { id: 'mulch', group: 'Loose', name: 'Bark mulch', pat: 'mulch', color: '#6b4a33' },
     { id: 'flowers', group: 'Loose', name: 'Flower bed', pat: 'flowers', color: '#4f7f3c' },
   ];
-  S.PATS = ['plank', 'gravel', 'concrete', 'asphalt', 'cobble', 'brick', 'flag', 'sand', 'dirt', 'mud', 'mulch', 'flowers', 'turf'];
+  S.PATS = ['plank', 'gravel', 'concrete', 'asphalt', 'cobble', 'brick', 'flag', 'sand', 'dirt', 'mud', 'mulch', 'flowers', 'turf', 'beach'];
   S.type = (s) => S.TYPES.find((t) => t.id === (s && s.kind)) || S.TYPES[3];
   // The direction the pattern runs, radians: the one set by hand, or along the longest side.
   S.angle = function (s) {
@@ -140,7 +144,7 @@
         lots ? ui.field('Stalls', ui.select(sa.size === 1 ? String([...sa][0]) : '', [...(sa.size === 1 ? [] : [['', 'Mixed']]), ['90', 'Straight in (90°)'], ['60', 'Angled 60°'], ['45', 'Angled 45°']], (v) => v && D.transact('Change stalls', () => objs.forEach((o) => D.update(S.PATH, o.id, { stallAngle: +v }))))) : null,
         lots ? ui.readout('Spaces', String(objs.reduce((n, o) => n + S.parking(o).count, 0))) : null,
         ui.field(lots ? 'Row direction (°)' : 'Pattern angle (°)', ui.num(shown, { min: 0, max: 179, step: 5 }, (v) => v != null && !isNaN(v) && D.transact('Turn pattern', () => objs.forEach((o) => D.update(S.PATH, o.id, { angle: U.clamp(Math.round(v), 0, 179) }))))),
-        ui.note('Surfaces show their texture in the 3D view: boards, joints and stones run along the longest side unless you set an angle. A wooden dock stands on piles just above the water; every other surface lies on the ground. Roads, sidewalks and driveways are drawn over them.' + (lots ? ' A parking lot is striped to fit its outline: rows run along the longest side (or the direction set here), with driving aisles between them and room to turn at the ends of the inner rows.' : '')),
+        ui.note('Surfaces show their texture in the 3D view: boards, joints and stones run along the longest side unless you set an angle. A wooden dock stands on piles just above the water. A quay or wharf is level too, with solid walls down into the water and mooring posts along its edge: paint it across the shoreline. A beach is sand that carries on under the water, darker where it is wet. Every other surface lies on the ground and stops at the water. Roads, sidewalks and driveways are drawn over them.' + (lots ? ' A parking lot is striped to fit its outline: rows run along the longest side (or the direction set here), with driving aisles between them and room to turn at the ends of the inner rows.' : '')),
       ];
     },
     tool: {

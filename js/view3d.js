@@ -1763,8 +1763,9 @@
         }
       }
       if (deck == null) continue;
-      // a dock's rim, and piles down to the bed wherever the deck stands clear of the ground
-      const rim = shadeRgb(k, 0.62), pile = shadeRgb(k, 0.5);
+      // a dock's rim, and piles down to the bed wherever the deck stands clear of the ground;
+      // a quay has a solid wall under a paler coping instead, and mooring posts along the water
+      const rim = shadeRgb(k, 0.62), pile = shadeRgb(k, 0.5), coping = shadeRgb(k, 1.08), wallK = shadeRgb(k, 0.66), iron = col(0x2a2c30);
       const rings = [shape.polygon, ...shape.holes];
       rings.forEach((ring, ri) => {
         let run = 0, next = 0;
@@ -1776,6 +1777,12 @@
             const p0 = [a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n], p1 = [a[0] + ((b[0] - a[0]) * (q + 1)) / n, a[1] + ((b[1] - a[1]) * (q + 1)) / n];
             const t0 = zOf(p0[0], p0[1]), t1 = zOf(p1[0], p1[1]), g0 = meshGroundAt(p0[0], p0[1]), g1 = meshGroundAt(p1[0], p1[1]);
             if (t0 - g0 < 0.16 && t1 - g1 < 0.16) continue;
+            if (t.wall) {
+              const c0 = Math.max(g0, t0 - 0.3), c1 = Math.max(g1, t1 - 0.3);
+              solid.quad(w3(p0[0], p0[1], t0), w3(p1[0], p1[1], t1), w3(p1[0], p1[1], c1), w3(p0[0], p0[1], c0), coping);
+              solid.quad(w3(p0[0], p0[1], c0), w3(p1[0], p1[1], c1), w3(p1[0], p1[1], Math.min(c1, g1 - 0.4)), w3(p0[0], p0[1], Math.min(c0, g0 - 0.4)), wallK);
+              continue;
+            }
             solid.quad(w3(p0[0], p0[1], t0), w3(p1[0], p1[1], t1), w3(p1[0], p1[1], Math.max(g1, t1 - 0.24)), w3(p0[0], p0[1], Math.max(g0, t0 - 0.24)), rim);
           }
           if (ri) continue;
@@ -1783,6 +1790,16 @@
           while (next <= run + len) {
             const dd = next - run, x = a[0] + ux * dd - uy * 0.16, y = a[1] + uy * dd + ux * 0.16; // just inside the rim (outlines run anticlockwise)
             const g = meshGroundAt(x, y), top = deck + 0.32;
+            if (t.wall) {
+              // a mooring post set back from the edge, only along the water
+              const bx = a[0] + ux * dd - uy * 0.55, by = a[1] + uy * dd + ux * 0.55;
+              if (deck - g > 0.7 && P.inShape(shape, bx, by)) {
+                solid.box(bx, deck + 0.2, -by, 0.1, 0.2, 0.1, -eang, iron);
+                solid.box(bx, deck + 0.43, -by, 0.15, 0.04, 0.15, -eang, iron);
+              }
+              next += 8;
+              continue;
+            }
             if (deck - g > 0.3) solid.box(x, (top + g - 0.4) / 2, -y, 0.11, (top - g + 0.4) / 2, 0.11, -eang, pile);
             next += 2.8;
           }
@@ -2719,7 +2736,10 @@
           // detail fades out as it shrinks below a pixel, so far surfaces do not shimmer
           float px = length(fwidth(q)) + sd * 0.00002;
           float fine = clamp(1.5 - px / 0.05, 0.0, 1.0), mid = clamp(1.5 - px / 0.16, 0.0, 1.0), far = clamp(1.5 - px / 0.5, 0.0, 1.0);
-          if (pat > 1.5 && vSW.y < uSea - 0.3) discard; // nothing but a dock shows under the sea
+          float beach = step(13.5, pat);
+          if (beach > 0.5) pat = 8.0; // a beach is sand that carries on under the water, out to wading depth
+          if (beach > 0.5 && vSW.y < uSea - 1.0 - sno(vSW.xz * 0.4) * 0.5) discard;
+          if (pat > 1.5 && beach < 0.5 && vSW.y < uSea - 0.3) discard; // nothing but a dock or a beach shows under the sea
           vec3 c = diffuseColor.rgb;
           float big = sno(q * 0.09) * 0.6 + sno(q * 0.31 + 7.0) * 0.4, grit = sno(q * 9.0), speck = sno(q * 31.0);
           c *= 0.84 + big * 0.32;
@@ -2791,6 +2811,14 @@
             float stripe = mod(floor(q.x / 4.572), 2.0);
             c *= mix(1.0, 0.92 + 0.16 * stripe, far);
             c *= 1.0 + (grit - 0.5) * 0.14 * mid + (speck - 0.5) * 0.14 * fine;
+          }
+          if (beach > 0.5) {
+            // wet sand by the water, a pale line of dried weed and shells at the top of the tide
+            float hgt = vSW.y - uSea + (sno(vSW.xz * 0.35) - 0.5) * 0.18;
+            c = mix(c, c * vec3(0.60, 0.56, 0.50), 1.0 - smoothstep(0.05, 0.55, hgt));
+            float wrack = smoothstep(0.55, 0.68, hgt) * (1.0 - smoothstep(0.72, 0.9, hgt)) * smoothstep(0.35, 0.7, sno(vSW.xz * 1.7));
+            c = mix(c, c * vec3(0.66, 0.62, 0.52), wrack * 0.7 * mid);
+            c *= 1.0 + smoothstep(1.2, 3.0, hgt) * 0.07;
           }
           diffuseColor.rgb = c;
         }`);
