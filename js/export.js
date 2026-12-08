@@ -216,7 +216,7 @@
     });
     out.sports = U.clone(w.sports || []).map((f) => {
       const st = MB.sports.type(f), b = MB.sports.build(f);
-      return Object.assign(f, { z: zAt(f.x, f.y), resolved: { kind: st.id, name: st.name, size: st.size, outline: b.outline, lines: b.lines.map((l) => ({ points: l.pts, width: l.w, closed: l.closed })) } });
+      return Object.assign(f, { z: zAt(f.x, f.y), resolved: { kind: st.id, name: st.name, size: st.size, scale: MB.sports.scaleOf(f), outline: b.outline, lines: b.lines.map((l) => ({ points: l.pts, width: l.w, closed: l.closed })) } });
     });
     out.surfaces = U.clone(w.surfaces || []).map((s) => {
       const st = MB.surfaces.type(s);

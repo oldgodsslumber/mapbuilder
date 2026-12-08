@@ -385,8 +385,25 @@
   // The field laid out in the world: {outline, fills: [{polygon, holes, color, pat}], lines, solids, box}.
   const shapeCache = new Map(); // kind -> local layout, made once
   const built = new WeakMap(); // field object -> {key, value}
+  // How big a field is laid out: 1 = regulation. Playground pieces and street furniture are always full size.
+  Sp.SCALE_MIN = 0.3;
+  Sp.SCALE_MAX = 1.2;
+  Sp.scaleOf = (f) => (Sp.type(f).prop ? 1 : U.clamp(+f.scale || 1, Sp.SCALE_MIN, Sp.SCALE_MAX));
+  // length and width on the ground, metres
+  Sp.extent = function (f) {
+    const b = Sp.build(f), a = ((f.angle || 0) * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const p of b.outline) {
+      const u = (p[0] - f.x) * cs + (p[1] - f.y) * sn, v = (p[1] - f.y) * cs - (p[0] - f.x) * sn;
+      u0 = Math.min(u0, u);
+      u1 = Math.max(u1, u);
+      v0 = Math.min(v0, v);
+      v1 = Math.max(v1, v);
+    }
+    return [u1 - u0, v1 - v0];
+  };
   Sp.build = function (f) {
-    const key = f.kind + '|' + f.x + '|' + f.y + '|' + (f.angle || 0) + '|' + (f.frame || '') + '|' + (f.boards || '') + '|' + (f.accent || '') + '|' + (f.ground || '');
+    const key = f.kind + '|' + f.x + '|' + f.y + '|' + (f.angle || 0) + '|' + (f.frame || '') + '|' + (f.boards || '') + '|' + (f.accent || '') + '|' + (f.ground || '') + '|' + (f.scale || 1);
     const had = built.get(f);
     if (had && had.key === key) return had.value;
     const t = Sp.type(f);
@@ -406,15 +423,17 @@
       shapeCache.set(t.id, local);
     }
     const a = ((f.angle || 0) * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
-    const w = (p) => [U.r2(f.x + p[0] * cs - p[1] * sn), U.r2(f.y + p[0] * sn + p[1] * cs)];
+    // a field can be laid out smaller than regulation: the plan shrinks by k, what stands on it by less
+    const k = Sp.scaleOf(f), kz = Math.sqrt(k), big = (v) => (v > 0.5 ? v * k : v);
+    const w = (p) => [U.r2(f.x + (p[0] * cs - p[1] * sn) * k), U.r2(f.y + (p[0] * sn + p[1] * cs) * k)];
     // parts are not rounded: a panel a few centimetres across would be swung round by it
-    const wx = (p) => [f.x + p[0] * cs - p[1] * sn, f.y + p[0] * sn + p[1] * cs];
+    const wx = (p) => [f.x + (p[0] * cs - p[1] * sn) * k, f.y + (p[0] * sn + p[1] * cs) * k];
     const pc = t.prop ? paintOf(f) : (c) => c, gr = t.prop && f.ground ? GROUND[f.ground] || 'none' : null;
     const value = {
       outline: local.outline.map(w),
       fills: [].concat(...local.flat.filter((fl) => !(gr === 'none' && fl.pat === 'mulch')).map((fl) => fl.shapes.map((s) => ({ polygon: s.polygon.map(w), holes: (s.holes || []).map((hh) => hh.map(w)), color: gr && fl.pat === 'mulch' ? gr[0] : pc(fl.color), pat: gr && fl.pat === 'mulch' ? gr[1] : fl.pat })))),
       lines: local.lines.map((l) => ({ pts: l.pts.map(w), w: l.w, color: pc(l.color), closed: l.closed })),
-      solids: local.solids.map((s) => Object.assign({}, s, { x: wx([s.x, s.y])[0], y: wx([s.x, s.y])[1], ang: a + (s.turn || 0), color: pc(s.color) }, s.bar ? { x1: wx([s.x1, s.y1])[0], y1: wx([s.x1, s.y1])[1], ux: wx([s.y - s.y1, s.x1 - s.x])[0] - f.x, uy: wx([s.y - s.y1, s.x1 - s.x])[1] - f.y } : null)),
+      solids: local.solids.map((s) => Object.assign({}, s, { x: wx([s.x, s.y])[0], y: wx([s.x, s.y])[1], ang: a + (s.turn || 0), color: pc(s.color) }, k !== 1 ? { z0: s.z0 * kz, z1: s.z1 * kz } : null, k !== 1 && !s.bar ? { hx: big(s.hx), hy: big(s.hy) } : null, s.bar ? { x1: wx([s.x1, s.y1])[0], y1: wx([s.x1, s.y1])[1], ux: wx([s.y - s.y1, s.x1 - s.x])[0] - f.x, uy: wx([s.y - s.y1, s.x1 - s.x])[1] - f.y } : null)),
       prop: !!t.prop,
     };
     value.box = G.bbox(value.outline);
@@ -510,19 +529,27 @@
         for (const k of ['frame', 'boards', 'accent', 'ground']) if (k in patch) (fin[k] = patch[k] || ''), (any = true);
         if (any) (T.opts.sportFinish = fin), T.saveOpts();
       };
+      const scalable = objs.every((f) => !Sp.type(f).prop);
       return [
         ui.title(objs.length === 1 ? Sp.type(objs[0]).name : objs.length + ' fields and play pieces'),
         ui.field('Kind', ui.select(one, [...(one ? [] : [['', 'Mixed']]), ...Sp.TYPES.map((t) => [t.id, t.name])], (v) => v && all('Change field', { kind: v }))),
         ui.field('Turn (°)', ui.num(objs[0].angle || 0, { min: -180, max: 180, step: 5 }, (v) => v != null && all('Turn field', { angle: U.clamp(Math.round(v), -180, 180) }))),
-        one ? ui.readout('Size', Sp.type(objs[0]).size) : null,
+        scalable ? ui.field('Scale', (() => {
+          const cur = Math.round(Sp.scaleOf(objs[0]) * 100), out = U.h('span', { class: 'dim', style: { marginLeft: '8px', minWidth: '40px' } }, cur + '%');
+          const inp = U.h('input', { type: 'range', min: Sp.SCALE_MIN * 100, max: Sp.SCALE_MAX * 100, step: 5, value: cur, style: { flex: '1', minWidth: '0' }, title: '100% is regulation size' });
+          inp.addEventListener('input', () => (out.textContent = inp.value + '%'));
+          inp.addEventListener('change', () => { const v = +inp.value / 100; T.opts.sportScale = v; T.saveOpts(); all('Resize field', { scale: v === 1 ? undefined : v }); });
+          return U.h('span', { style: { display: 'flex', alignItems: 'center', flex: '1' } }, inp, out);
+        })()) : null,
+        one ? ui.readout('Size', scalable && Sp.scaleOf(objs[0]) !== 1 ? (() => { const e = Sp.extent(objs[0]); return Math.round(e[0]) + ' × ' + Math.round(e[1]) + ' m (regulation: ' + Sp.type(objs[0]).size + ')'; })() : Sp.type(objs[0]).size) : null,
         ...finishFields(objs, all),
         ui.actions([ui.deleteBtn()]),
-        ui.note(objs.every((f) => Sp.type(f).prop) ? 'Drag to move it; drag the handle off its end to turn it. It stands level at the height of the ground under its middle. Fill trees keep off it.' : 'Drag to move it; drag the handle off its end to turn it. A field is laid on the ground as it is: on a slope it slopes too, so level the ground first with the Terrain tool if it matters. Fill trees keep off it.'),
+        ui.note(objs.every((f) => Sp.type(f).prop) ? 'Drag to move it; drag the handle off its end to turn it. It stands level at the height of the ground under its middle. Fill trees keep off it.' : 'Drag to move it; drag the handle off its end to turn it. Scale shrinks it from regulation size to fit the space you have. A field is laid on the ground as it is: on a slope it slopes too, so level the ground first with the Terrain tool if it matters. Fill trees keep off it.'),
       ];
     },
   });
 
-  T.defOpts({ sportKind: 'baseball', sportAngle: 0 });
+  T.defOpts({ sportKind: 'baseball', sportAngle: 0, sportScale: 1 });
   T.register({
     id: 'sports', name: 'Sports fields, playgrounds, dog parks and street furniture', short: 'Sports', key: 'a', cursor: 'crosshair', group: 'land',
     icon: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M12 6v12"/><circle cx="12" cy="12" r="2.5"/>',
@@ -532,6 +559,7 @@
       // a new piece takes the finish last chosen for that kind of part
       const g = { id: '', kind: T.opts.sportKind, x: U.r2(ev.x), y: U.r2(ev.y), angle: T.opts.sportAngle || 0 }, parts = Sp.parts(Sp.type(g)), last = T.opts.sportFinish || {};
       for (const k of ['frame', 'boards', 'accent', 'ground']) if (parts[k] && last[k]) g[k] = last[k];
+      if (!Sp.type(g).prop && T.opts.sportScale && T.opts.sportScale !== 1) g.scale = T.opts.sportScale;
       return g;
     },
     onDown(ev) {
@@ -561,6 +589,7 @@
         }))),
         ui.group(Sp.TYPES.filter((t) => (t.group || '') === fam).map((t) => ui.optChip([ui.swatch(t.color), t.name], 'sportKind', t.id, t.name + ' · ' + t.size))),
         ui.optSlider('Turn', 'sportAngle', -180, 180, 5, (v) => v + '°'),
+        fam === '' ? ui.optSlider('Scale', 'sportScale', Sp.SCALE_MIN, Sp.SCALE_MAX, 0.05, (v) => Math.round(v * 100) + '%') : null,
       ];
     },
     draw(ctx) {
