@@ -41,7 +41,7 @@
   // Zone (or re-zone) one side of a segment. side: 1 = left of the segment's direction, -1 = right.
   Z.setZone = function (segId, side, use, density, extra) {
     const seg = R.seg(segId);
-    if (seg && (R.type(seg).service || seg.roundabout)) return; // alleys, other service roads and roundabout rings carry no frontage
+    if (seg && (R.type(seg).ring || seg.roundabout)) return; // roundabout rings carry no frontage (alleys may be zoned by hand)
     const spec = Z.spec(use, density);
     const cur = Z.zoneAt(segId, side);
     const patch = Object.assign({ use, density, depth: spec.depth }, extra || {});
@@ -446,11 +446,11 @@
     if (!dirtySegs.size && !boxes.length && !zoneOps) return;
     if (!zones.length) return;
     // Zones whose road is gone go away with it.
-    // ...and so do zones on a road that has become a service road or part of a roundabout.
+    // ...and so do zones on a road that has become part of a roundabout.
     const adrift = [];
     for (const z of zones.slice()) {
       const zs = R.seg(z.segment);
-      if (zs && !zs.roundabout && !R.type(zs).service) continue;
+      if (zs && !zs.roundabout && !R.type(zs).ring) continue;
       if (z.polygon.length) boxes.push(G.bbox(z.polygon, 2));
       // its lots are kept for the moment: if the road was only cut up, the pieces' zones take them over
       adrift.push(...Z.lotsOf(z.id));
@@ -602,7 +602,7 @@
       if (!V.editable('zones') || !V.layer('roads').visible) return null;
       const depth = Z.spec(T.opts.zoneUse, T.opts.zoneDensity).depth;
       const hit = R.hitSegment(ev.x, ev.y, depth + 6, true);
-      return hit && R.type(hit.seg).service ? null : hit;
+      return hit && R.type(hit.seg).ring ? null : hit;
     },
     apply(hit, both) {
       for (const side of both ? [1, -1] : [hit.side]) {

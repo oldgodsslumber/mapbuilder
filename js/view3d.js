@@ -941,6 +941,7 @@
       }
       return peak;
     }
+    if (r.roofSkin) return skinRoof(geo, fp, zE, roofCol);
     if (fp.length === 4 && r.ridge) return quadRoof(geo, r.roof, fp, r.ridge, zE, wallCol, roofCol, row);
     if (fp.length >= 3 && !r.ridge) {
       // tent: every wall carries a slope up to a point over the middle
@@ -953,6 +954,42 @@
       return top;
     }
     return false;
+  }
+  // A sloped roof over any outline: the outline is shrunk a step at a time and each band between
+  // two steps is a strip of slope. Narrow wings close to a ridge; wide parts end in a flat deck.
+  function skinRoof(geo, fp, zE, roofCol) {
+    const K = B.SKIN, dark = shadeRgb(roofCol, 0.88);
+    const edgeDist = (shapes, x, y) => {
+      let best = Infinity;
+      for (const s of shapes) for (const ring of [s.polygon, ...(s.holes || [])]) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[j], b = ring[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0;
+        const d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+    let cur = [{ polygon: fp, holes: [] }], z = zE;
+    for (let k = 0; k < K.steps && cur.length; k++) {
+      const next = P.offset(cur, -K.step), z1 = z + K.step * K.rise;
+      const band = next.length ? P.diff(cur, next, 0) : cur;
+      for (const s of band) {
+        const pts = [s.polygon, ...(s.holes || [])].flat();
+        const hs = pts.map((p) => (next.length && edgeDist(cur, p[0], p[1]) > K.step * 0.5 ? z1 : z));
+        const tris = THREE.ShapeUtils.triangulateShape(s.polygon.map((p) => new THREE.Vector2(p[0], p[1])), (s.holes || []).map((h) => h.map((p) => new THREE.Vector2(p[0], p[1]))));
+        for (const t of tris) {
+          let [a, b, c] = t;
+          const A = pts[a], Bp = pts[b], Cp = pts[c];
+          if ((Bp[0] - A[0]) * (Cp[1] - A[1]) - (Bp[1] - A[1]) * (Cp[0] - A[0]) < 0) [b, c] = [c, b]; // facing up
+          geo.tri(w3(pts[a][0], pts[a][1], hs[a]), w3(pts[b][0], pts[b][1], hs[b]), w3(pts[c][0], pts[c][1], hs[c]), hs[a] === hs[b] && hs[b] === hs[c] ? dark : roofCol);
+        }
+      }
+      if (!next.length) return z;
+      cur = next;
+      z = z1;
+    }
+    for (const s of cur) cap(geo, ccw(s.polygon), z, dark);
+    return z;
   }
   // a steeple: every wall carries a slope up to one point, as tall as the design says
   function spireRoof(geo, r, fp, zE, roofCol) {

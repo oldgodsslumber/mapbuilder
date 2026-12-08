@@ -95,7 +95,7 @@
       lanes: 1, lanesMin: 1, lanesMax: 1, oneWay: false, laneWidth: 4.5,
       sidewalk: 0, parking: 'none', median: 0, shoulder: 0,
       centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 10,
-      service: true, // lots back onto it; it is never zoned
+      service: true, // lots back onto it; Auto-zone skips it, the Zoning tool can still zone it
     },
     {
       id: 'residential-street', name: 'Residential street', surface: 'asphalt',

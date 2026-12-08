@@ -349,6 +349,9 @@
   // How a pitched roof can sit on a footprint: {kind:'quad'} for four corners, {kind:'wings',
   // parts} for L, T, U and other right-angled outlines (one rectangle per wing, largest first),
   // {kind:'tent'} for any other outline without dents, or null when only a flat roof will do.
+  // A skin roof: over an outline with dents and odd angles, every wall carries a slope that climbs
+  // inwards `rise` metres per metre, up to `depth` metres in; wider parts end in a flat deck.
+  B.SKIN = { step: 0.75, steps: 8, rise: 0.5 };
   B.roofPlan = function (fp) {
     const poly = fp.polygon, n = poly.length, f = fp.frame;
     if (n < 3) return null;
@@ -362,7 +365,7 @@
         if (sign && Math.sign(cr) !== sign) convex = false;
         sign = Math.sign(cr);
       }
-      return convex ? { kind: 'quad' } : null;
+      return convex ? { kind: 'quad' } : { kind: 'skin' };
     }
     const loc = poly.map((p) => [(p[0] - f.a[0]) * f.u[0] + (p[1] - f.a[1]) * f.u[1], (p[0] - f.a[0]) * f.v[0] + (p[1] - f.a[1]) * f.v[1]]);
     let square = true;
@@ -412,7 +415,7 @@
       const a = poly[i], b = poly[(i + 1) % n], c = poly[(i + 2) % n];
       const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
       if (Math.abs(cr) < 0.05) continue;
-      if (sign && Math.sign(cr) !== sign) return null;
+      if (sign && Math.sign(cr) !== sign) return { kind: 'skin' }; // dents: the roof slopes in from every wall (see SKIN)
       sign = Math.sign(cr);
     }
     return { kind: 'tent' };
@@ -466,8 +469,12 @@
       else if (roof === 'gable' && ratio < 1.15 && allowed('hip')) roof = 'hip'; // near-square
     }
     if (fp && !B.flatRoof(roof)) {
-      if (!plan) roof = 'flat'; // an outline no pitched roof can sit on
+      if (!plan || (plan.kind === 'skin' && !has('roof'))) roof = 'flat'; // left to chance, an outline with dents stays flat
       else if (plan.kind === 'tent') roof = 'hip'; // odd angles: every wall gets a slope up to one point
+      else if (plan.kind === 'skin') {
+        roof = 'hip'; // asked for: every wall gets a slope climbing inwards
+        r.roofSkin = true;
+      }
     }
     r.roof = roof;
     r.ridge = null;
@@ -515,9 +522,10 @@
         const splan = B.roofPlan(sfp);
         if (!B.flatRoof(sroof)) {
           if (!splan) sroof = 'flat';
-          else if (splan.kind === 'tent') sroof = 'hip';
+          else if (splan.kind === 'tent' || splan.kind === 'skin') sroof = 'hip';
         }
         const o = { id: sc.id, name: sc.name || '', footprint: poly, z: Math.round(B.sectionBase(design, sc) * 100) / 100, floors, floorHeight, height: Math.round(floors * floorHeight * 10) / 10, roof: sroof, ridge: null, roofSpan: 0, roofParts: null };
+        if (!B.flatRoof(sroof) && splan.kind === 'skin') o.roofSkin = true;
         if (!B.flatRoof(sroof)) {
           if (splan.kind === 'wings') {
             o.roofParts = splan.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, sroof) }));
@@ -810,7 +818,9 @@
         }
       }
     }
-    if (!sections.length && !B.flatRoof(r.roof) && fp.length > 2) {
+    if (r.roofSkin) {
+      for (const d of [B.SKIN.step * 2, B.SKIN.step * B.SKIN.steps]) for (const s of P.offset([{ polygon: fp }], -d)) g.rings.push(s.polygon);
+    } else if (!sections.length && !B.flatRoof(r.roof) && fp.length > 2) {
       // a tent roof: a hip from every corner to the middle
       const c = P.centroid(fp);
       for (const p of fp) g.lines.push([c, p]);
@@ -1248,7 +1258,11 @@
   MB.bus.on('road-drawn', (res) => {
     const p = T.opts.autoZone && B.preset();
     if (!p || !V.editable('zones')) return;
-    for (const id of res.segIds) for (const side of [1, -1]) Z.setZone(id, side, p.use, p.density, { biome: p.biome || null });
+    for (const id of res.segIds) {
+      const s = R.seg(id);
+      if (s && R.type(s).service) continue; // alleys are zoned by hand only: one drawn behind a row of houses must not take their yards
+      for (const side of [1, -1]) Z.setZone(id, side, p.use, p.density, { biome: p.biome || null });
+    }
   });
   const roadTool = T.byId.road, baseSubbar = roadTool.subbar;
   roadTool.subbar = function () {

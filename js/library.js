@@ -195,7 +195,7 @@
         section('Character',
           row('Surface', ui.select(t.surface, vocab.surfaces.map((s) => [s, pretty(s)]), (v) => set({ surface: v }))),
           num(t, tab, 'speedLimitMph', { min: 5, max: 85, step: 5 }, 'mph · segments may override', 'Speed limit'),
-          row('Alley', check('Service road: lots back onto it, it is never zoned', !!t.service, (on) => set({ service: on }))),
+          row('Alley', check('Service road: no street lights or crosswalks, and Auto-zone skips it (zone it by hand for alley housing)', !!t.service, (on) => set({ service: on }))),
           row('Street trees', check('Line the street with trees', t.streetTreeSpacing != null, (on) => set({ streetTreeSpacing: on ? 12 : null }))),
           t.streetTreeSpacing != null ? num(t, tab, 'streetTreeSpacing', { min: 4, max: 60, step: 1 }, 'm between trees', 'Tree spacing') : null),
       ];
