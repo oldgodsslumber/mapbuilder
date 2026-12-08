@@ -165,8 +165,10 @@
     const detail = z >= 0.35;
     if (detail) {
       strokeAll(items.filter((it) => it.dims.sidewalk > 0), (it) => it.dims.total + 0.8 / z, COLORS.casing);
-      strokeAll(items.filter((it) => it.dims.sidewalk > 0), (it) => it.dims.total, COLORS.sidewalk);
+      // roads with a grass strip first, so a plain road's sidewalk carries on across their grass at a junction
+      strokeAll(items.filter((it) => it.dims.sidewalk > 0 && it.dims.verge > 0), (it) => it.dims.total, COLORS.sidewalk);
       strokeAll(items.filter((it) => it.dims.verge > 0), (it) => it.dims.roadway + 2 * it.dims.verge, COLORS.verge);
+      strokeAll(items.filter((it) => it.dims.sidewalk > 0 && !it.dims.verge), (it) => it.dims.total, COLORS.sidewalk);
     }
     strokeAll(items, (it) => it.dims.roadway + 2.4 / z, COLORS.casing);
     for (const color of [COLORS.dirt, COLORS.asphalt, COLORS.highway]) {

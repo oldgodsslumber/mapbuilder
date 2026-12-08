@@ -1447,6 +1447,16 @@
   const CROWNS = ['maple', 'oak', 'birch', 'pine', 'fir', 'shrub'];
   const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38 };
   const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' ? 'oak' : t.species === 'birch' ? 'birch' : 'maple');
+  const spHashes = new Map();
+  function spHash(id) {
+    let h = spHashes.get(id);
+    if (h == null) {
+      h = 7;
+      for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 99991;
+      spHashes.set(id, h);
+    }
+    return h;
+  }
   function rebuildTrees() {
     if (!treeGeos) {
       const shade = new THREE.CircleGeometry(1, 12);
@@ -1476,13 +1486,19 @@
     for (const [key, list] of buckets) {
       // Skip chunks whose trees (and the ground under them) are the same as last time.
       let acc = 0;
-      for (const t of list) acc += pitOf(t) * 1.37 + t.x * 31 + t.y * 17 + (t.scale || 1) * 7 + (t.z3 = Tn.groundAt(t.x, t.y)) * 13 + (t.species ? t.species.length * 3 + t.species.charCodeAt(0) + t.species.charCodeAt(t.species.length - 1) * 5 : 0);
+      // heights and shapes are kept here, never on the trees: hand-placed ones are the saved records
+      const z3 = new Map(), kindOf = new Map(), zSet = (t, z) => (z3.set(t, z), z);
+      for (const t of list) acc += pitOf(t) * 1.37 + t.x * 31 + t.y * 17 + (t.scale || 1) * 7 + zSet(t, Tn.groundAt(t.x, t.y)) * 13 + (t.species ? spHash(t.species) : 0);
       const sig = list.length + ':' + acc.toFixed(2);
       const old = treeChunks.get(key);
       if (old && old.sig === sig) continue;
       dropTreeChunk(key);
       const counts = {};
-      for (const t of list) counts[(t.crownKind = crownOf(t, Tr.species(t.species)))] = (counts[t.crownKind] || 0) + 1;
+      for (const t of list) {
+        const kd = crownOf(t, Tr.species(t.species));
+        kindOf.set(t, kd);
+        counts[kd] = (counts[kd] || 0) + 1;
+      }
       const meshes = { trunk: new THREE.InstancedMesh(treeGeos.trunk, mats.tree, list.length) };
       for (const kd of CROWNS) if (counts[kd]) meshes[kd] = new THREE.InstancedMesh(treeGeos[kd], mats.tree, counts[kd]);
       const n = { trunk: 0 };
@@ -1495,14 +1511,14 @@
       if (nPit) meshes.pit = new THREE.InstancedMesh(treeGeos.pit, mats.pit, nPit);
       n.pit = 0;
       const qz = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
-      let cx = 0, cy = 0, cz = 0;
+      let cx = 0, cy = 0, cz = 0, zLo = Infinity, zHi = -Infinity;
       for (const t of list) {
         // no two alike: each tree a little wider or taller, lighter or darker, than its neighbour
         const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1, hv2 = Math.abs(Math.sin(t.x * 39.346 + t.y * 11.135) * 24634.6345) % 1;
-        const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, z = t.z3;
+        const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, z = z3.get(t);
         const conifer = CONIFER.has(t.species), palm = t.species === 'palm';
         const shrub = !!sp.shrub;
-        const kind = t.crownKind, birch = kind === 'birch', oak = kind === 'oak';
+        const kind = kindOf.get(t), birch = kind === 'birch', oak = kind === 'oak';
         const trunkH = shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55;
         const crownH = (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
         const crownW = crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv);
@@ -1534,10 +1550,14 @@
         const sr = crown * (conifer ? 0.45 : 0.62);
         sc.set(sr, 1, sr);
         shade.setMatrixAt(ns++, mtx.compose(ps, q2, sc));
+        zLo = Math.min(zLo, z);
+        zHi = Math.max(zHi, z);
         cx += t.x;
         cy += z;
         cz -= t.y;
       }
+      const [tkx, tky] = key.split(',').map(Number);
+      const sph = new THREE.Sphere(new THREE.Vector3((tkx + 0.5) * CHUNK, (zLo + zHi) / 2, -(tky + 0.5) * CHUNK), Math.hypot(CHUNK * 0.71, (zHi - zLo) / 2 + 30) + 14);
       // a plain copy of every mesh for when the chunk is far off: it shares the same placements
       const far = [];
       for (const kind in meshes) {
@@ -1547,7 +1567,8 @@
         fm.instanceColor = src.instanceColor;
         fm.count = n[kind];
         fm.visible = false;
-        fm.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx / list.length, cy / list.length, cz / list.length), CHUNK * 0.9 + 30);
+        fm.userData.lod = 'far';
+        fm.boundingSphere = sph;
         far.push(fm);
         groups.trees.add(fm);
       }
@@ -1557,12 +1578,12 @@
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
         // one bounding sphere for the chunk, so whole chunks are culled when off screen
-        m.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx / list.length, cy / list.length, cz / list.length), CHUNK * 0.9 + 30);
+        m.boundingSphere = sph;
         groups.trees.add(m);
       }
       shade.count = ns;
       shade.instanceMatrix.needsUpdate = true;
-      shade.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx / list.length, cy / list.length, cz / list.length), CHUNK * 0.9 + 30);
+      shade.boundingSphere = sph;
       shadeGroup.add(shade);
       treeChunks.set(key, { sig, meshes: [...Object.values(meshes), ...far], near: Object.keys(meshes).filter((kd) => kd !== 'pit').map((kd) => meshes[kd]), far, shade, cx: cx / list.length, cy: cy / list.length, cz: cz / list.length });
     }
@@ -1763,12 +1784,14 @@
     dropKind('surface');
     const Sf = MB.surfaces, Spt = MB.sports, fields = Spt ? D.list('sports') : [];
     const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : [])] : [];
-    if (!list.length) return;
+    if (!list.length && !fields.length) return; // pieces with no ground of their own still stand
     const tS = performance.now();
     const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);
     const has = Tn.exists(), m = has ? Tn.meta() : null, cell = has ? m.sampleMeters * Tn.MESH_STEP : 0;
     const cells = has ? Math.floor((Tn.N - 1) / Tn.MESH_STEP) : 0;
     const waters = D.list('water');
+    const grounds = fields.map((f) => Spt.build(f)).filter((b) => b.fills.length);
+    const covered = (x, y) => grounds.some((b) => x >= b.box[0] && x <= b.box[2] && y >= b.box[1] && y <= b.box[3] && b.fills.some((fl) => P.inShape(fl, x, y)));
     for (const s of list) {
       if (!s.polygon || s.polygon.length < 3) continue;
       const t = s._type || Sf.type(s), k = col(hex(t.color)), shape = { polygon: s.polygon, holes: s.holes || [] };
@@ -1779,11 +1802,11 @@
         let lvl = has ? Tn.seaLevel() : Tn.BASE - 0.4;
         for (const w of waters) {
           const wl = Tn.waterLevel(w);
-          if (wl > lvl && G.boxOverlap(G.bbox(w.polygon), box) && s.polygon.some((p) => P.inShape({ polygon: w.polygon, holes: w.holes || [] }, p[0], p[1]))) lvl = wl;
+          if (wl > lvl && G.boxOverlap(G.bbox(w.polygon), box) && (s.polygon.some((p) => P.inShape({ polygon: w.polygon, holes: w.holes || [] }, p[0], p[1])) || P.intersect([shape], [{ polygon: w.polygon, holes: w.holes || [] }], 0).length)) lvl = wl;
         }
         deck = lvl + t.raised;
         zOf = (x, y) => Math.max(deck, meshGroundAt(x, y) + 0.14);
-      } else zOf = (x, y) => meshGroundAt(x, y) + 0.05;
+      } else zOf = s._type ? (x, y) => meshGroundAt(x, y) + 0.095 : (x, y) => meshGroundAt(x, y) + 0.05;
       const put = (p) => {
         pos.push(p[0], zOf(p[0], p[1]), -p[1]);
         colr.push(k[0], k[1], k[2]);
@@ -1840,6 +1863,7 @@
           const dx = l[2] - l[0], dy = l[3] - l[1], len = Math.hypot(dx, dy) || 1, nx = (-dy / len) * 0.06, ny = (dx / len) * 0.06;
           for (let h = 0; h < 2; h++) {
             const ax = l[0] + (dx * h) / 2, ay = l[1] + (dy * h) / 2, bx = l[0] + (dx * (h + 1)) / 2, by = l[1] + (dy * (h + 1)) / 2;
+            if (covered((ax + bx) / 2, (ay + by) / 2)) continue; // a court or play area laid over the lot hides its lines
             paint.quad(w3(ax - nx, ay - ny, Z(ax, ay)), w3(bx - nx, by - ny, Z(bx, by)), w3(bx + nx, by + ny, Z(bx, by)), w3(ax + nx, ay + ny, Z(ax, ay)), white);
           }
         }
@@ -1891,7 +1915,7 @@
     }
     // sports fields: their lines painted over the turf, and whatever stands on them
     for (const f of fields) {
-      const b = Spt.build(f), Z = (x, y) => meshGroundAt(x, y) + 0.08;
+      const b = Spt.build(f), Z = (x, y) => meshGroundAt(x, y) + 0.125;
       for (const l of b.prop ? [] : b.lines) { // a play piece's lines are only its plan for the map
         const pts = l.closed ? [...l.pts, l.pts[0]] : l.pts, kc = col(hex(l.color)), hw = Math.max(0.05, l.w / 2);
         for (let i = 0; i < pts.length - 1; i++) {
@@ -1909,7 +1933,8 @@
         if (s.bar) {
           // a beam between two points: hw across (level), ht through its thickness
           const A = [s.x, s.y, gMid + s.z0], B2 = [s.x1, s.y1, gMid + s.z1], dx = B2[0] - A[0], dy = B2[1] - A[1], dz = B2[2] - A[2], len = Math.hypot(dx, dy, dz) || 1, flat = Math.hypot(dx, dy);
-          const u = flat > 1e-4 ? [-dy / flat, dx / flat, 0] : [Math.cos(s.ang + Math.PI / 2), Math.sin(s.ang + Math.PI / 2), 0];
+          const ul = s.ux != null ? Math.hypot(s.ux, s.uy) : 0;
+          const u = ul > 1e-9 ? [s.ux / ul, s.uy / ul, 0] : flat > 1e-4 ? [-dy / flat, dx / flat, 0] : [Math.cos(s.ang + Math.PI / 2), Math.sin(s.ang + Math.PI / 2), 0];
           const d = [dx / len, dy / len, dz / len], v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
           const kc = col(hex(s.color)), c = (P0, su, sv) => w3(P0[0] + u[0] * s.hw * su + v[0] * s.ht * sv, P0[1] + u[1] * s.hw * su + v[1] * s.ht * sv, P0[2] + u[2] * s.hw * su + v[2] * s.ht * sv);
           const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -2330,13 +2355,7 @@
     const cp = camera.position;
     for (const ch of buildingChunks.values()) ch.windows.visible = Math.hypot(ch.cx - cp.x, ch.cy + cp.z) < 700 + cp.y;
     // trees in full only near the camera; beyond that each is a plain blob or cone on a thin trunk
-    for (const ch of treeChunks.values()) {
-      const close = Math.hypot(ch.cx - cp.x, ch.cy - cp.y, ch.cz - cp.z) < TREE_NEAR;
-      if (ch.close === close) continue;
-      ch.close = close;
-      for (const m of ch.near) m.visible = close;
-      for (const m of ch.far) m.visible = !close;
-    }
+    treeDetail();
     drawScene();
     frames_++;
     if (now - fpsT > 500) {
@@ -3184,6 +3203,16 @@
   // Render the current (or a saved) camera to canvases: {image, mask, maskIds, size}. The mask
   // paints each visible building in a colour that encodes its index, hidden behind whatever
   // stands in front of it.
+  function treeDetail() {
+    const cp = camera.position;
+    for (const ch of treeChunks.values()) {
+      const close = Math.hypot(ch.cx - cp.x, ch.cy - cp.y, ch.cz - cp.z) < TREE_NEAR;
+      if (ch.close === close) continue;
+      ch.close = close;
+      for (const m of ch.near) m.visible = close;
+      for (const m of ch.far) m.visible = !close;
+    }
+  }
   V3.capture = async function (widthPx, camState, aspect) {
     await init();
     const saved = V3.camera(), wasFly = V3.flying;
@@ -3209,6 +3238,7 @@
       camera.aspect = w / hh;
       applyCamera();
       for (const ch of buildingChunks.values()) ch.windows.visible = true;
+      treeDetail();
       drawScene();
       image.getContext('2d').drawImage(el, 0, 0);
       renderer.shadowMap.autoUpdate = false; // the mask passes below need no shadows
@@ -3340,7 +3370,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       if (include && include[k] === false) continue;
       let serial = 0;
       groups[k].traverse((o) => {
-        if (!o.isMesh || (!o.visible && k !== 'windows')) return;
+        if (!o.isMesh || o.userData.lod === 'far' || (!o.visible && k !== 'windows' && k !== 'trees')) return;
         const g = o.geometry, pos = g.getAttribute('position');
         if (!pos || !pos.count) return;
         const nor = g.getAttribute('normal'), vcol = o.material.vertexColors ? g.getAttribute('color') : null;

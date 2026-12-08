@@ -192,10 +192,18 @@
     if (usable < 4) return [];
     const wide = d.lanes >= 4 || (t.median || 0) > 0 || !!t.divided;
     const spacing = wide ? 48 : 42;
-    const n = Math.max(1, Math.round(usable / spacing)), off = d.roadway / 2 + (d.verge > 0 ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : 1.3);
+    const n = Math.max(1, Math.round(usable / spacing)), off = d.roadway / 2 + (d.verge > 0 || seg.walk === 'wide' ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : 1.3);
+    const cuts = F.cutsOn(seg.id);
     const out = [];
     for (let i = 0; i < n; i++) {
-      const s = t0 + (usable * (i + 0.5)) / n, p = G.polyAt(g.poly, g.cum, s);
+      const s0 = t0 + (usable * (i + 0.5)) / n, p0 = G.polyAt(g.poly, g.cum, s0);
+      // a pole never stands in a driveway: it steps along the street to the nearest clear spot
+      const side0 = -p0.ty * 0.34 + p0.tx * 0.94 >= 0 ? 1 : -1;
+      const blocked = (q) => cuts.some((c) => (wide || c.side === side0) && Math.abs(c.s - q) < 2.6);
+      let s = s0;
+      for (let k = 1; k <= 8 && blocked(s); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, t0, g.len - t1);
+      if (blocked(s)) continue;
+      const p = G.polyAt(g.poly, g.cum, s);
       // one side of the street for the whole neighbourhood, whichever way a segment was drawn
       const pick = -p.ty * 0.34 + p.tx * 0.94 >= 0 ? 1 : -1;
       for (const side of wide ? [1, -1] : [pick]) {

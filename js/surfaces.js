@@ -30,7 +30,7 @@
     { id: 'flowers', group: 'Loose', name: 'Flower bed', pat: 'flowers', color: '#4f7f3c' },
   ];
   S.PATS = ['plank', 'gravel', 'concrete', 'asphalt', 'cobble', 'brick', 'flag', 'sand', 'dirt', 'mud', 'mulch', 'flowers', 'turf', 'beach'];
-  S.type = (s) => S.TYPES.find((t) => t.id === (s && s.kind)) || S.TYPES[3];
+  S.type = (s) => S.TYPES.find((t) => t.id === (s && s.kind)) || S.TYPES.find((t) => t.id === 'concrete');
   // The direction the pattern runs, radians: the one set by hand, or along the longest side.
   S.angle = function (s) {
     if (s.angle != null) return (s.angle * Math.PI) / 180;
@@ -113,7 +113,7 @@
   };
 
   MB.areas.define({
-    id: 'surfaces', name: 'Surfaces', order: 24, pickOrder: 43, path: S.PATH, field: 'kind', idPrefix: 'sf', optKey: 'surf', alpha: 0.95, fieldLabel: 'Surface',
+    id: 'surfaces', name: 'Surfaces', order: 24, pickOrder: 43, path: S.PATH, field: 'kind', idPrefix: 'sf', optKey: 'surf', alpha: 0.95, minArea: 0.2, fieldLabel: 'Surface',
     kinds: () => S.TYPES.map((t) => ({ id: t.id, name: t.name, group: t.group, color: t.color, edge: 'rgba(0,0,0,0.45)' })),
     make: (kind) => ({ kind }),
     drawExtra(ctx) {

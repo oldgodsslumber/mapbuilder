@@ -31,13 +31,14 @@
       box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
     }
     if (!box) return;
+    const minArea = def.minArea || 2; // square metres below which a scrap is dropped
     const touched = D.list(path).filter((a) => G.boxOverlap(A.box(a), box));
     const write = (a, s) => D.update(path, a.id, { polygon: P.round(s.polygon), holes: s.holes.length ? s.holes.map(P.round) : undefined });
     const create = (s, proto) => D.add(path, Object.assign(proto ? U.clone(proto) : def.make(value), { id: D.uid(def.idPrefix, path), polygon: P.round(s.polygon), holes: s.holes.length ? s.holes.map(P.round) : undefined }));
     // Carve the stroke out of everything it should not overlap.
     for (const a of touched) {
       if (!erase && a[field] === value) continue;
-      const left = P.diff([shapeOf(a)], strokes, 2);
+      const left = P.diff([shapeOf(a)], strokes, minArea);
       if (!left.length) D.remove(path, a.id);
       else {
         write(a, left[0]);
@@ -47,7 +48,7 @@
     if (erase) return;
     // Merge the stroke with same-kind areas it touches; reuse their ids where possible.
     const same = touched.filter((a) => a[field] === value);
-    const merged = P.union([...same.map(shapeOf), ...strokes], 2);
+    const merged = P.union([...same.map(shapeOf), ...strokes], minArea);
     const free = new Set(same);
     for (const s of merged) {
       let owner = null;
@@ -195,7 +196,7 @@
       close(ev) {
         const pts = this.pts;
         this.pts = [];
-        if (pts.length >= 3) this.commit(P.union([{ polygon: pts, holes: [] }], 1), this.erasing(ev));
+        if (pts.length >= 3) this.commit(P.union([{ polygon: pts, holes: [] }], def.minArea || 1), this.erasing(ev));
       },
       onDbl(ev) {
         if (T.opts[ok + 'Mode'] === 'polygon') {

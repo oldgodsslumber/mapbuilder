@@ -271,6 +271,52 @@
     return { fills: pad(1.0, 0.6), lines: [line([[-0.1, 0], [0.1, 0]], 0.2, GREEN), line([[0.22, 0], [0.62, 0]], 0.4, '#35523f')], solids };
   }
 
+  // ---- street furniture ---------------------------------------------------------------------
+  const turned = (s, a) => Object.assign(s, { turn: a });
+  // an upright eight-sided drum: two square boxes, one turned an eighth of a turn
+  const drum = (x, y, z0, z1, r, color) => [post(x, y, z0, z1, r, r, color), turned(post(x, y, z0, z1, r, r, color), Math.PI / 4)];
+  function bikeHoops(count) {
+    const solids = [], lines = [], gap = 0.8, x0 = (-(count - 1) * gap) / 2;
+    for (let i = 0; i < count; i++) {
+      const x = x0 + i * gap;
+      for (const sy of [-0.35, 0.35]) solids.push(post(x, sy, 0, 0.52, 0.025, 0.025, STEEL));
+      solids.push(...ring(x, 0.5, 0.35, 0.025, 0.025, STEEL, 6, 0, Math.PI));
+      lines.push(line([[x, -0.35], [x, 0.35]], 0.07, STEEL));
+    }
+    return { fills: pad(count * gap + 0.2, 1.9), lines, solids };
+  }
+  function bikeWave() {
+    const solids = [], pts = [], N = 20, L = 2.4;
+    for (let i = 0; i <= N; i++) pts.push([-L / 2 + (L * i) / N, 0.47 + 0.36 * Math.cos((i / N) * Math.PI * 5)]);
+    pts.unshift([-L / 2, 0]);
+    pts.push([L / 2, pts[pts.length - 1][1] > 0.5 ? 0 : 0]);
+    for (let i = 0; i < pts.length - 1; i++) solids.push(bar(pts[i][0], 0, pts[i][1], pts[i + 1][0] + (i === 0 || i === pts.length - 2 ? 0.0001 : 0), 0, pts[i + 1][1], 0.028, 0.028, STEEL));
+    for (const sx of [-L / 2, L / 2]) solids.push(post(sx, 0, 0, 0.015, 0.09, 0.09, STEEL));
+    return { fills: pad(L + 0.3, 1.9), lines: [line([[-L / 2, 0], [L / 2, 0]], 0.09, STEEL)], solids };
+  }
+  function hydrant() {
+    const solids = [...drum(0, 0, 0, 0.06, 0.15, RED), ...drum(0, 0, 0.06, 0.56, 0.105, RED), ...drum(0, 0, 0.56, 0.6, 0.13, RED), ...drum(0, 0, 0.6, 0.7, 0.085, RED), ...drum(0, 0, 0.7, 0.76, 0.035, STEEL)];
+    // a hose outlet each side and the big pumper outlet facing the road
+    solids.push(bar(0, -0.2, 0.42, 0, 0.2, 0.42, 0.05, 0.05, RED), bar(0, -0.23, 0.42, 0, -0.2, 0.42, 0.06, 0.06, STEEL), bar(0, 0.2, 0.42, 0, 0.23, 0.42, 0.06, 0.06, STEEL));
+    solids.push(bar(0, 0, 0.38, 0.19, 0, 0.38, 0.068, 0.068, RED), bar(0.19, 0, 0.38, 0.22, 0, 0.38, 0.078, 0.078, STEEL));
+    return { fills: pad(0.8, 0.8), lines: [line([[-0.14, 0], [0.14, 0]], 0.28, RED), line([[0, -0.22], [0, 0.22]], 0.1, RED)], solids };
+  }
+  function mailbox() {
+    // the blue street collection box: a rounded top, four short legs, a white label
+    const solids = [post(0, 0, 0.14, 1.02, 0.25, 0.275, BLUE), ...ring(0, 1.02, 0.275, 0.25, 0.012, BLUE, 6, 0, Math.PI)];
+    for (const sx of [-0.24, 0.24]) solids.push(post(sx, 0, 1.02, 1.16, 0.012, 0.24, BLUE), post(sx, 0, 1.16, 1.25, 0.012, 0.16, BLUE));
+    for (const sx of [-0.2, 0.2]) for (const sy of [-0.22, 0.22]) solids.push(post(sx, sy, 0, 0.14, 0.03, 0.03, BLUE));
+    solids.push(post(0, -0.28, 0.5, 0.74, 0.17, 0.006, '#f2f2ec'), post(0, -0.262, 1.06, 1.1, 0.2, 0.03, IRON));
+    return { fills: pad(0.8, 0.8), lines: [line([[-0.25, 0], [0.25, 0]], 0.55, BLUE)], solids };
+  }
+  function houseMailbox() {
+    // a kerbside box on a timber post, its flag up
+    const solids = [post(0, 0, 0, 1.06, 0.05, 0.05, WOOD_D), bar(0, 0, 0.74, 0.2, 0, 1.02, 0.03, 0.03, WOOD_D), post(0.14, 0, 1.06, 1.17, 0.24, 0.085, IRON), ...ring(0.14, 1.17, 0.085, 0.24, 0.008, IRON, 6, 0, Math.PI)];
+    for (const sx of [-0.095, 0.375]) solids.push(post(sx, 0, 1.17, 1.235, 0.006, 0.07, IRON));
+    solids.push(post(0.2, -0.095, 1.12, 1.34, 0.012, 0.006, RED), post(0.245, -0.095, 1.27, 1.34, 0.04, 0.006, RED));
+    return { fills: pad(0.8, 0.7), lines: [line([[-0.1, 0], [0.38, 0]], 0.18, IRON), line([[-0.05, 0], [0.05, 0]], 0.1, WOOD_D)], solids };
+  }
+
   // ---- finishes ----------------------------------------------------------------------------
   // A play or park piece is drawn in a handful of stock colours, each standing for a part: the
   // frame (metal), the boards (timber) and the bright parts. A piece can swap any of the three,
@@ -328,6 +374,11 @@
     { id: 'dog-table', group: 'dog', prop: true, name: 'Pause table', size: '0.9 m square', color: DYEL, make: pauseTable },
     { id: 'dog-water', group: 'dog', prop: true, name: 'Water station', size: 'drinking post and dog bowl', color: STEEL, make: dogWater },
     { id: 'dog-waste', group: 'dog', prop: true, name: 'Waste station', size: 'bag post and bin', color: GREEN, make: dogWaste },
+    { id: 'bike-rack', group: 'street', prop: true, name: 'Bike rack (hoops)', size: '4 hoops, 8 bikes', color: STEEL, make: () => bikeHoops(4) },
+    { id: 'bike-rack-wave', group: 'street', prop: true, name: 'Bike rack (wave)', size: '2.4 m serpentine tube', color: STEEL, make: bikeWave },
+    { id: 'hydrant', group: 'street', prop: true, name: 'Fire hydrant', size: '0.75 m; the big outlet faces along its length', color: RED, make: hydrant },
+    { id: 'mailbox', group: 'street', prop: true, name: 'Mailbox (street)', size: 'collection box, 1.25 m', color: BLUE, make: mailbox },
+    { id: 'mailbox-house', group: 'street', prop: true, name: 'Mailbox (kerbside)', size: 'box on a timber post', color: IRON, make: houseMailbox },
   ];
   Sp.type = (f) => Sp.TYPES.find((t) => t.id === (f && f.kind)) || Sp.TYPES[0];
 
@@ -335,7 +386,7 @@
   const shapeCache = new Map(); // kind -> local layout, made once
   const built = new WeakMap(); // field object -> {key, value}
   Sp.build = function (f) {
-    const key = f.kind + '|' + f.x + '|' + f.y + '|' + (f.angle || 0) + '|' + (f.frame || '') + (f.boards || '') + (f.accent || '') + (f.ground || '');
+    const key = f.kind + '|' + f.x + '|' + f.y + '|' + (f.angle || 0) + '|' + (f.frame || '') + '|' + (f.boards || '') + '|' + (f.accent || '') + '|' + (f.ground || '');
     const had = built.get(f);
     if (had && had.key === key) return had.value;
     const t = Sp.type(f);
@@ -356,12 +407,14 @@
     }
     const a = ((f.angle || 0) * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
     const w = (p) => [U.r2(f.x + p[0] * cs - p[1] * sn), U.r2(f.y + p[0] * sn + p[1] * cs)];
+    // parts are not rounded: a panel a few centimetres across would be swung round by it
+    const wx = (p) => [f.x + p[0] * cs - p[1] * sn, f.y + p[0] * sn + p[1] * cs];
     const pc = t.prop ? paintOf(f) : (c) => c, gr = t.prop && f.ground ? GROUND[f.ground] || 'none' : null;
     const value = {
       outline: local.outline.map(w),
       fills: [].concat(...local.flat.filter((fl) => !(gr === 'none' && fl.pat === 'mulch')).map((fl) => fl.shapes.map((s) => ({ polygon: s.polygon.map(w), holes: (s.holes || []).map((hh) => hh.map(w)), color: gr && fl.pat === 'mulch' ? gr[0] : pc(fl.color), pat: gr && fl.pat === 'mulch' ? gr[1] : fl.pat })))),
       lines: local.lines.map((l) => ({ pts: l.pts.map(w), w: l.w, color: pc(l.color), closed: l.closed })),
-      solids: local.solids.map((s) => Object.assign({}, s, { x: w([s.x, s.y])[0], y: w([s.x, s.y])[1], ang: a + (s.turn || 0), color: pc(s.color) }, s.bar ? { x1: w([s.x1, s.y1])[0], y1: w([s.x1, s.y1])[1] } : null)),
+      solids: local.solids.map((s) => Object.assign({}, s, { x: wx([s.x, s.y])[0], y: wx([s.x, s.y])[1], ang: a + (s.turn || 0), color: pc(s.color) }, s.bar ? { x1: wx([s.x1, s.y1])[0], y1: wx([s.x1, s.y1])[1], ux: wx([s.y - s.y1, s.x1 - s.x])[0] - f.x, uy: wx([s.y - s.y1, s.x1 - s.x])[1] - f.y } : null)),
       prop: !!t.prop,
     };
     value.box = G.bbox(value.outline);
@@ -375,15 +428,15 @@
     return out;
   };
 
-  function paint(ctx, f, z) {
+  function paint(ctx, f, z, pass) {
     const b = Sp.build(f);
-    for (const fl of b.fills) {
+    for (const fl of pass === 2 ? [] : b.fills) {
       ctx.beginPath();
       P.trace(ctx, fl);
       ctx.fillStyle = fl.color;
       ctx.fill('evenodd');
     }
-    if (z < (b.prop ? 1.5 : 0.6)) return;
+    if (pass === 1 || z < (b.prop ? 1.5 : 0.6)) return;
     ctx.lineCap = 'butt';
     ctx.lineJoin = 'round';
     for (const l of b.lines) {
@@ -400,7 +453,9 @@
     draw(ctx) {
       const bounds = V.bounds(), z = V.cam.zoom;
       V.worldSpace(ctx);
-      for (const f of D.list(PATH)) if (G.boxOverlap(Sp.build(f).box, bounds)) paint(ctx, f, z);
+      const seen = D.list(PATH).filter((f) => G.boxOverlap(Sp.build(f).box, bounds));
+      for (const f of seen) paint(ctx, f, z, 1);
+      for (const f of seen) paint(ctx, f, z, 2);
       V.screenSpace(ctx);
     },
   });
@@ -417,7 +472,7 @@
     for (const [key, role, label, list, undo] of [['frame', 'frame', 'Frame', Sp.FRAMES, 'Change frame'], ['boards', 'boards', 'Boards', Sp.BOARDS, 'Change boards'], ['accent', 'accent', 'Colour', Sp.ACCENTS, 'Change colour'], ['ground', 'ground', 'Ground under it', Sp.GROUNDS, 'Change ground']]) {
       if (!objs.every((f) => Sp.parts(Sp.type(f))[role])) continue;
       const vals = new Set(objs.map((f) => f[key] || ''));
-      out.push(ui.field(label, ui.select(vals.size === 1 ? [...vals][0] : 'mixed', vals.size === 1 ? list : [['mixed', 'Mixed']].concat(list), (v) => v !== 'mixed' && all(undo, { [key]: v || null }))));
+      out.push(ui.field(label, ui.select(vals.size === 1 ? [...vals][0] : 'mixed', vals.size === 1 ? list : [['mixed', 'Mixed']].concat(list), (v) => v !== 'mixed' && all(undo, { [key]: v || undefined }))));
     }
     return out;
   }
@@ -425,11 +480,14 @@
     path: PATH, layer: 'sports', order: 44,
     pick(ev) {
       const list = D.list(PATH);
+      let best = null, size = Infinity;
       for (let i = list.length - 1; i >= 0; i--) {
         const b = Sp.build(list[i]);
-        if (ev.x >= b.box[0] && ev.x <= b.box[2] && ev.y >= b.box[1] && ev.y <= b.box[3] && G.pointInPoly(b.outline, ev.x, ev.y)) return list[i];
+        if (!(ev.x >= b.box[0] && ev.x <= b.box[2] && ev.y >= b.box[1] && ev.y <= b.box[3] && G.pointInPoly(b.outline, ev.x, ev.y))) continue;
+        const ar = Math.abs(P.area(b.outline)); // a bench on a swing set's mulch is the one meant
+        if (ar < size) (best = list[i]), (size = ar);
       }
-      return null;
+      return best;
     },
     highlight: (ctx, f, color) => T.strokePoly(ctx, Sp.build(f).outline, color, 0, 3, true),
     inBox: (bx) => D.list(PATH).filter((f) => { const b = Sp.build(f).box; return b[0] >= bx[0] && b[2] <= bx[2] && b[1] >= bx[1] && b[3] <= bx[3]; }),
@@ -466,7 +524,7 @@
 
   T.defOpts({ sportKind: 'baseball', sportAngle: 0 });
   T.register({
-    id: 'sports', name: 'Sports fields, playgrounds and dog parks', short: 'Sports', key: 'a', cursor: 'crosshair', group: 'land',
+    id: 'sports', name: 'Sports fields, playgrounds, dog parks and street furniture', short: 'Sports', key: 'a', cursor: 'crosshair', group: 'land',
     icon: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M12 6v12"/><circle cx="12" cy="12" r="2.5"/>',
     hint: 'Click to place · [ and ] turn it 15° (Shift: 5°) · Esc back to Select',
     cur: null,
@@ -496,7 +554,11 @@
       const ui = MB.ui, fam = T.opts.sportGroup != null ? T.opts.sportGroup : Sp.type({ kind: T.opts.sportKind }).group || '';
       return [
         // one family of pieces at a time, so the bar stays a row or two tall
-        ui.group([['', 'Sports'], ['play', 'Playground'], ['dog', 'Dog park']].map(([g, label]) => ui.chip(label, fam === g, label + ' pieces', () => ((T.opts.sportGroup = g), T.saveOpts())))),
+        ui.group([['', 'Sports'], ['play', 'Playground'], ['dog', 'Dog park'], ['street', 'Street']].map(([g, label]) => ui.chip(label, fam === g, label + ' pieces', () => {
+          T.opts.sportGroup = g;
+          if ((Sp.type({ kind: T.opts.sportKind }).group || '') !== g) T.opts.sportKind = Sp.TYPES.find((t) => (t.group || '') === g).id;
+          T.saveOpts();
+        }))),
         ui.group(Sp.TYPES.filter((t) => (t.group || '') === fam).map((t) => ui.optChip([ui.swatch(t.color), t.name], 'sportKind', t.id, t.name + ' · ' + t.size))),
         ui.optSlider('Turn', 'sportAngle', -180, 180, 5, (v) => v + '°'),
       ];
