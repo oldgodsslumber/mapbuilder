@@ -396,6 +396,9 @@
       r = stamp(x, y, radius, (o, w) => (H[o] += s * w));
     } else if (mode === 'level') {
       r = stamp(x, y, radius, (o, w) => (H[o] += (target - H[o]) * Math.min(1, amount * w * 1.6)));
+    } else if (mode === 'set') {
+      // flat across the middle of the brush, easing out to the ground around it
+      r = stamp(x, y, radius, (o, w) => (H[o] += (target - H[o]) * Math.min(1, amount * 4) * smooth(Math.min(1, w / 0.345))));
     } else if (mode === 'smooth') {
       const src = H.slice(); // small maps: a full copy per step is still well under a millisecond per MB
       r = stamp(x, y, radius, (o, w, i, j) => {
@@ -426,23 +429,31 @@
     return r;
   };
 
-  T.defOpts({ terrainMode: 'raise', terrainRadius: 60, terrainStrength: 0.5 });
+  T.defOpts({ terrainMode: 'raise', terrainRadius: 60, terrainStrength: 0.5, terrainHeight: 10, terrainContours: true });
+  const MAX_RADIUS = 400;
+  // Raise and lower work at a steady speed whatever the brush size: metres a second at the middle
+  // of the brush, from a crawl at the bottom of the slider to 20 m/s at the top.
+  const rateOf = (k) => 0.25 * Math.pow(80, k);
+  const fmtRate = (r) => (r < 1 ? r.toFixed(2) : r < 10 ? r.toFixed(1) : Math.round(r)) + ' m/s';
   const MODES = [
     ['raise', 'Raise', 'Hold to pile up ground'],
     ['lower', 'Lower', 'Hold to dig down'],
     ['smooth', 'Smooth', 'Soften bumps and cliffs'],
     ['level', 'Level', 'Flatten to the height where the stroke starts'],
+    ['set', 'Set height', 'Paint the ground to an exact height: flat in the middle of the brush, sloping away at its edge. Alt-click picks up the height under the pointer'],
     ['slope', 'Slope', 'Drag from one height to another to make an even ramp'],
   ];
   const terrainTool = {
     id: 'terrain', name: 'Terrain', short: 'Terrain', key: 'u', cursor: 'crosshair', group: 'land',
     icon: '<path d="M2 19l6-10 4 6 3-4 7 8z"/><path d="M8 9l1.5 2.5"/>',
     get hint() {
+      if (T.opts.terrainMode === 'set') return 'Hold and drag to bring the ground to ' + T.opts.terrainHeight + ' m · Alt-click picks up a height · [ ] brush size';
       return T.opts.terrainMode === 'slope' ? 'Drag from the top of the ramp to the bottom · [ ] brush size' : 'Hold and drag to ' + T.opts.terrainMode + ' · [ ] brush size · Shift does the opposite (raise ↔ lower)';
     },
     cur: null, stroke: null, raf: 0,
     activate() {
       Tn.ensure();
+      if (T.opts.terrainRadius > MAX_RADIUS) T.opts.terrainRadius = MAX_RADIUS;
     },
     onDown(ev) {
       if (!V.editable('terrain')) return MB.ui.toast('The Terrain layer is hidden or locked.');
@@ -450,7 +461,12 @@
       let mode = T.opts.terrainMode;
       if (ev.shift && mode === 'raise') mode = 'lower';
       else if (ev.shift && mode === 'lower') mode = 'raise';
-      this.stroke = { mode, before: Tn.snapshot(), box: null, x: ev.x, y: ev.y, sx: ev.x, sy: ev.y, target: Tn.heightAt(ev.x, ev.y), last: performance.now() };
+      if (mode === 'set' && ev.alt) {
+        T.opts.terrainHeight = Math.round((Tn.heightAt(ev.x, ev.y) - meta.seaLevel) * 10) / 10;
+        T.saveOpts();
+        return;
+      }
+      this.stroke = { mode, before: Tn.snapshot(), box: null, x: ev.x, y: ev.y, sx: ev.x, sy: ev.y, target: mode === 'set' ? meta.seaLevel + (+T.opts.terrainHeight || 0) : Tn.heightAt(ev.x, ev.y), last: performance.now() };
       if (mode !== 'slope') this.tick();
     },
     tick() {
@@ -459,7 +475,7 @@
       const now = performance.now(), dt = Math.min(0.1, (now - s.last) / 1000);
       s.last = now;
       const k = T.opts.terrainStrength, radius = T.opts.terrainRadius;
-      const amount = s.mode === 'raise' || s.mode === 'lower' ? dt * k * Math.max(4, radius * 0.5) : Math.min(1, dt * k * 8);
+      const amount = s.mode === 'raise' || s.mode === 'lower' ? dt * rateOf(k) : Math.min(1, dt * k * 8);
       s.box = union(s.box, Tn.brush(s.mode, s.x, s.y, radius, amount, s.target));
       this.raf = requestAnimationFrame(() => this.tick());
     },
@@ -478,7 +494,7 @@
       if (!s) return;
       if (commit && s.mode === 'slope' && Math.hypot(s.x - s.sx, s.y - s.sy) > 1) s.box = Tn.ramp(s.sx, s.sy, s.x, s.y, T.opts.terrainRadius, s.target, Tn.heightAt(s.x, s.y));
       if (!s.box) return;
-      if (commit) record(s.before, s.box, { raise: 'Raise terrain', lower: 'Lower terrain', smooth: 'Smooth terrain', level: 'Level terrain', slope: 'Slope terrain' }[s.mode]);
+      if (commit) record(s.before, s.box, { raise: 'Raise terrain', lower: 'Lower terrain', smooth: 'Smooth terrain', level: 'Level terrain', slope: 'Slope terrain', set: 'Set terrain height' }[s.mode]);
       else {
         H.set(s.before);
         changed(s.box);
@@ -495,7 +511,7 @@
     },
     onKey(e) {
       if (e.key === '[' || e.key === ']') {
-        T.opts.terrainRadius = U.clamp(Math.round(T.opts.terrainRadius * (e.key === ']' ? 1.25 : 0.8)), 4, 600);
+        T.opts.terrainRadius = U.clamp(Math.round(T.opts.terrainRadius * (e.key === ']' ? 1.25 : 0.8)), 4, MAX_RADIUS);
         T.saveOpts();
         return true;
       }
@@ -504,14 +520,17 @@
       const ui = MB.ui;
       return [
         ui.group(MODES.map(([id, name, tip]) => ui.optChip(name, 'terrainMode', id, tip))),
-        ui.optSlider('Size', 'terrainRadius', 4, 600, 1, (v) => v * 2 + ' m'),
-        T.opts.terrainMode === 'slope' ? null : ui.optSlider('Strength', 'terrainStrength', 0.05, 1, 0.05, (v) => Math.round(v * 100) + '%'),
+        ui.optSlider('Size', 'terrainRadius', 4, MAX_RADIUS, 1, (v) => v * 2 + ' m'),
+        T.opts.terrainMode === 'slope' ? null : T.opts.terrainMode === 'raise' || T.opts.terrainMode === 'lower' ? ui.optSlider('Speed', 'terrainStrength', 0.05, 1, 0.05, (v) => fmtRate(rateOf(v))) : ui.optSlider('Strength', 'terrainStrength', 0.05, 1, 0.05, (v) => Math.round(v * 100) + '%'),
+        T.opts.terrainMode === 'set' ? h('label', { class: 'group', title: 'Metres above sea level' }, 'Height (m)', ui.num(T.opts.terrainHeight, { step: 0.5, min: -200, max: 2000, style: { width: '70px' } }, (v) => { if (v != null && !isNaN(v)) { T.opts.terrainHeight = v; T.saveOpts(); } })) : null,
+        ui.chip('Contours', T.opts.terrainContours, 'Draw height lines over the map while this tool is open', () => ((T.opts.terrainContours = !T.opts.terrainContours), T.saveOpts())),
       ];
     },
     inspector() {
       return Tn.panel();
     },
     draw(ctx) {
+      if (T.opts.terrainContours) drawContours(ctx);
       if (!this.cur || !V.mouse.inside) return;
       const s = this.stroke, [sx, sy] = V.w2s(this.cur[0], this.cur[1]);
       ctx.beginPath();
@@ -519,6 +538,14 @@
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      // inner ring: where the brush works at half strength (or the flat middle of Set height)
+      ctx.beginPath();
+      ctx.arc(sx, sy, T.opts.terrainRadius * (T.opts.terrainMode === 'set' || T.opts.terrainMode === 'slope' ? 0.6 : 0.5) * V.cam.zoom, 0, Math.PI * 2);
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
       if (s && s.mode === 'slope') {
         const [ax, ay] = V.w2s(s.sx, s.sy);
         ctx.beginPath();
@@ -528,9 +555,77 @@
         ctx.lineWidth = 2;
         ctx.stroke();
         V.label(ctx, `${s.target.toFixed(1)} m → ${Tn.heightAt(this.cur[0], this.cur[1]).toFixed(1)} m`, (ax + sx) / 2, (ay + sy) / 2 - 14);
-      } else if (Tn.exists()) V.label(ctx, (Tn.heightAt(this.cur[0], this.cur[1]) - meta.seaLevel).toFixed(1) + ' m', sx, sy - T.opts.terrainRadius * V.cam.zoom - 14);
+      } else if (Tn.exists()) {
+        const z = Tn.heightAt(this.cur[0], this.cur[1]);
+        let text = (z - meta.seaLevel).toFixed(1) + ' m';
+        if (s) {
+          const dz = z - sample(s.before, this.cur[0], this.cur[1]);
+          if (Math.abs(dz) >= 0.05) text += '  (' + (dz > 0 ? '+' : '−') + Math.abs(dz).toFixed(1) + ' m)';
+        }
+        V.label(ctx, text, sx, Math.max(60, sy - T.opts.terrainRadius * V.cam.zoom - 14));
+      }
     },
   };
+  // Height lines over the part of the map on screen: every so many metres above the sea (the
+  // gap follows the zoom), each fifth one heavier and numbered, the shoreline in white.
+  function drawContours(ctx) {
+    if (!Tn.exists()) return;
+    const z = V.cam.zoom, b = V.bounds(), c = meta.sampleMeters, sea = meta.seaLevel;
+    const iv = z >= 5 ? 0.5 : z >= 2.2 ? 1 : z >= 0.9 ? 2 : z >= 0.4 ? 5 : z >= 0.15 ? 10 : 20;
+    const st = Math.max(1, Math.ceil(4 / (z * c)));
+    const i0 = Math.max(0, Math.floor((b[0] - meta.originX) / c / st) * st), i1 = Math.min(N - 1, Math.ceil((b[2] - meta.originX) / c));
+    const j0 = Math.max(0, Math.floor((b[1] - meta.originY) / c / st) * st), j1 = Math.min(N - 1, Math.ceil((b[3] - meta.originY) / c));
+    const ax = V.w / 2 - V.cam.x * z, ay = V.h / 2 + V.cam.y * z;
+    const minor = new Path2D(), major = new Path2D(), shore = new Path2D(), labels = [];
+    const px = [0, 0, 0, 0], py = [0, 0, 0, 0];
+    for (let j = j0; j + st <= j1; j += st) {
+      const y0 = meta.originY + j * c, y1 = y0 + st * c;
+      for (let i = i0; i + st <= i1; i += st) {
+        const za = H[j * N + i] - sea, zb = H[j * N + i + st] - sea, zc = H[(j + st) * N + i + st] - sea, zd = H[(j + st) * N + i] - sea;
+        const lo = Math.min(za, zb, zc, zd), hi = Math.max(za, zb, zc, zd);
+        let L = Math.ceil(lo / iv) * iv;
+        if (L >= hi) continue;
+        const x0 = meta.originX + i * c, x1 = x0 + st * c;
+        for (let n = 0; L < hi && n < 10; L += iv, n++) {
+          let k = 0;
+          if (za < L !== zb < L) (px[k] = x0 + ((L - za) / (zb - za)) * (x1 - x0)), (py[k++] = y0);
+          if (zb < L !== zc < L) (px[k] = x1), (py[k++] = y0 + ((L - zb) / (zc - zb)) * (y1 - y0));
+          if (zd < L !== zc < L) (px[k] = x0 + ((L - zd) / (zc - zd)) * (x1 - x0)), (py[k++] = y1);
+          if (za < L !== zd < L) (px[k] = x0), (py[k++] = y0 + ((L - za) / (zd - za)) * (y1 - y0));
+          if (k < 2) continue;
+          const idx = Math.round(L / iv), big = idx % 5 === 0, path = idx === 0 ? shore : big ? major : minor;
+          for (let q = 0; q + 1 < k; q += 2) {
+            path.moveTo(ax + px[q] * z, ay - py[q] * z);
+            path.lineTo(ax + px[q + 1] * z, ay - py[q + 1] * z);
+          }
+          if (big && idx !== 0) {
+            const lx = ax + px[0] * z, ly = ay - py[0] * z;
+            if (!labels.some((l) => Math.abs(l[0] - lx) < 150 && Math.abs(l[1] - ly) < 70 && (l[2] === L || Math.abs(l[0] - lx) + Math.abs(l[1] - ly) < 60))) labels.push([lx, ly, L]);
+          }
+        }
+      }
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(20,24,16,0.34)';
+    ctx.stroke(minor);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(20,24,16,0.62)';
+    ctx.stroke(major);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.stroke(shore);
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const l of labels) {
+      const text = (Number.isInteger(l[2]) ? l[2] : l[2].toFixed(1)) + ' m';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(240,240,225,0.85)';
+      ctx.strokeText(text, l[0], l[1]);
+      ctx.fillStyle = '#1c2016';
+      ctx.fillText(text, l[0], l[1]);
+    }
+  }
   T.register(terrainTool);
 
   // The Terrain panel (shared by the terrain and water tools).
@@ -1014,14 +1109,15 @@
         zs[i] = Math.max(s / c, wet[i] ? sea + BRIDGE_CLEAR : -Infinity);
       }
     }
-    const a = poly[0], b = poly[poly.length - 1];
+    const a = poly[0], b = poly[poly.length - 1], HOLD = Math.min(6, len / 4);
     const za = nodeHeight(a[0], a[1]), zb = nodeHeight(b[0], b[1]);
     const out = [];
     for (let i = 0; i < n; i++) {
       const s = (len * i) / (n - 1);
       let z = zs[i];
-      z = za + (z - za) * smooth(s / 28);
-      z = zb + (z - zb) * smooth((len - s) / 28);
+      // level across the junction itself (HOLD), then ease onto the road's own grade
+      z = za + (z - za) * smooth((s - HOLD) / 28);
+      z = zb + (z - zb) * smooth((len - s - HOLD) / 28);
       out.push({ x: pts[i][0], y: pts[i][1], z: z + (offset || 0), s, bridge: !!wet[i] });
     }
     return out;
@@ -1045,7 +1141,7 @@
   // Press a corridor into the graded surface: flat across `half`, easing back to the painted
   // ground over `shoulder`. Bridge spans leave the ground alone.
   function corridor(prof, half, shoulder, drop, limit) {
-    const Gd = grade.G, Wt = grade.W, c = meta.sampleMeters, reach = half + shoulder;
+    const Gd = grade.G, Wt = grade.W, Dn = grade.D, c = meta.sampleMeters, reach = half + shoulder;
     for (let k = 0; k < prof.length - 1; k++) {
       const a = prof[k], b = prof[k + 1];
       if (a.bridge && b.bridge) continue;
@@ -1065,8 +1161,12 @@
           const d = Math.hypot(wx - a.x - dx * tc, wy - a.y - dy * tc);
           if (d >= reach) continue;
           const w = d <= half ? 1 : 1 - smooth((d - half) / shoulder), o = j * N + i;
-          if (w <= Wt[o]) continue;
+          // Where two corridors both claim a cell outright (roads side by side on a slope, or
+          // closing on a junction), it goes to the road whose middle is nearer, so neither road
+          // is buried under the other's bed.
+          if (w < Wt[o] || (w === Wt[o] && d >= Dn[o])) continue;
           Wt[o] = w;
+          Dn[o] = d;
           Gd[o] = H[o] + (a.z + (b.z - a.z) * t - drop - H[o]) * w;
         }
       }
@@ -1081,6 +1181,7 @@
     if (!grade.G) {
       grade.G = new Float32Array(N * N);
       grade.W = new Float32Array(N * N);
+      grade.D = new Float32Array(N * N);
       grade.all = true;
       grade.stale = true;
     }
@@ -1098,6 +1199,7 @@
       const o = j * N + lim[0], e = j * N + lim[2] + 1;
       grade.G.set(H.subarray(o, e), o);
       grade.W.fill(0, o, e);
+      grade.D.fill(1e9, o, e);
     }
     const limBox = boxOf(lim);
     for (const s of D.list(R.SEGS)) {

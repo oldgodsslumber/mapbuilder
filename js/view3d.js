@@ -1868,6 +1868,52 @@
           }
         }
       }
+      if (t.pat === 'flowers') {
+        // a flower bed stands up: leafy mounds with blooms on them and a few taller stems,
+        // the colours running in drifts
+        const area = Math.abs(P.area ? P.area(s.polygon) : (box[2] - box[0]) * (box[3] - box[1]));
+        const gap = Math.max(0.5, Math.sqrt(area / 5000)), sea = has ? Tn.seaLevel() : -1e9;
+        const LEAF = [0x3f7a35, 0x4c8a3c, 0x356b30, 0x5a9444, 0x46803a].map((c) => col(c));
+        const BLOOM = [0xd63a6c, 0xedbd1f, 0xe8e6d6, 0x8250c4, 0xe2552c, 0xe58fb4].map((c) => col(c));
+        const h2 = (a, b, c) => { let n = (Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2147483647)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+        const cone = (x, y, z0, r, h, n, turn, k, k2) => {
+          const ring = (rr, z) => { const o = []; for (let q = 0; q < n; q++) { const a = turn + (q * 2 * Math.PI) / n; o.push(w3(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z)); } return o; };
+          const lo = ring(r, z0), mid = ring(r * 0.62, z0 + h * 0.7), top = w3(x, y, z0 + h);
+          for (let q = 0; q < n; q++) {
+            const q1 = (q + 1) % n;
+            solid.quad(lo[q], mid[q], mid[q1], lo[q1], q % 2 ? k : k2);
+            solid.tri(mid[q], top, mid[q1], q % 2 ? k2 : k);
+          }
+        };
+        const i0 = Math.floor(box[0] / gap), i1 = Math.ceil(box[2] / gap), j0 = Math.floor(box[1] / gap), j1 = Math.ceil(box[3] / gap);
+        for (let j = j0; j <= j1; j++) {
+          for (let i = i0; i <= i1; i++) {
+            const x = (i + 0.15 + h2(i, j, 1) * 0.7) * gap, y = (j + 0.15 + h2(i, j, 2) * 0.7) * gap;
+            const r = (0.2 + h2(i, j, 3) * 0.14) * Math.min(1.6, gap / 0.5);
+            if (!P.inShape(shape, x, y) || !P.inShape(shape, x + r, y) || !P.inShape(shape, x - r, y) || !P.inShape(shape, x, y + r) || !P.inShape(shape, x, y - r)) continue;
+            const g = meshGroundAt(x, y);
+            if (g < sea + 0.05) continue;
+            const hgt = (0.22 + h2(i, j, 4) * 0.3) * (r / 0.27), lf = Math.floor(h2(i, j, 5) * LEAF.length), turn = h2(i, j, 6) * 6.28;
+            cone(x, y, g + 0.03, r, hgt, 5, turn, LEAF[lf], shadeRgb(LEAF[lf], 0.82));
+            // drifts: most plants in a patch share a colour
+            const di = Math.floor(x / 1.7), dj = Math.floor(y / 1.7);
+            const bc = h2(i, j, 7) < 0.72 ? Math.floor(h2(di, dj, 8) * BLOOM.length) : Math.floor(h2(i, j, 9) * BLOOM.length);
+            const bk = BLOOM[bc], bk2 = shadeRgb(bk, 0.8);
+            if (h2(i, j, 10) < 0.22) {
+              // a taller stem with a bigger head
+              const top = g + hgt + 0.2 + h2(i, j, 11) * 0.3;
+              solid.box(x, (g + hgt * 0.5 + top) / 2, -y, 0.012, (top - g - hgt * 0.5) / 2, 0.012, turn, shadeRgb(LEAF[lf], 0.7));
+              cone(x, y, top - 0.02, 0.1 * (r / 0.27), 0.11, 4, turn, bk, bk2);
+            }
+            const nb = 2 + Math.floor(h2(i, j, 12) * 3);
+            for (let b = 0; b < nb; b++) {
+              const a = turn + b * 2.4 + h2(i, j, 13 + b) * 0.8, d = r * (0.18 + 0.42 * h2(i, j, 17 + b));
+              const z = g + 0.03 + hgt * (1 - (d / r) * 0.78) - 0.02;
+              cone(x + Math.cos(a) * d, y + Math.sin(a) * d, z, 0.075 * (r / 0.27), 0.075, 4, a, bk, bk2);
+            }
+          }
+        }
+      }
       if (deck == null) continue;
       // a dock's rim, and piles down to the bed wherever the deck stands clear of the ground;
       // a quay has a solid wall under a paler coping instead, and mooring posts along the water

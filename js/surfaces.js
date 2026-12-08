@@ -47,21 +47,135 @@
   };
 
   // ---- parking lots ------------------------------------------------------------------------
-  // A parking lot is a surface that stripes itself. Rows of stalls run along the lot's
-  // direction with a driving aisle between each pair; nothing is stored but the outline, the
-  // direction and the stall angle. Returns {lines: [[x0, y0, x1, y1]], spaces: [[x, y, deg]], count}.
-  const STALL_W = 2.5, STALL_L = 5, EDGE = 0.4, TURN = 6;
+  // A parking lot is a surface that stripes itself; nothing is stored but the outline, the
+  // direction and the stall angle. Stalls first line the lot's edges, following them round
+  // bends, wherever there is room for a stall and a driving aisle in front of it; whatever is
+  // left in the middle is filled with straight double rows. An edge that meets other paving
+  // (a painted driveway, another lot) is left open as the way in.
+  // Returns {lines: [[x0, y0, x1, y1]], spaces: [[x, y, deg]], count}.
+  const STALL_W = 2.5, STALL_L = 5, EDGE = 0.25, TURN = 6, HARD = { asphalt: 1, concrete: 1, cobble: 1, brick: 1, flag: 1, gravel: 1 };
   const lotCache = new WeakMap(); // polygon -> {key, value}
+  let rev = 0;
+  D.on('change', () => rev++);
+  // do two convex quads overlap by more than a sliver?
+  const overlap = (A, B) => {
+    for (const Q of [A, B]) {
+      for (let i = 0; i < 4; i++) {
+        const p = Q[i], q = Q[(i + 1) % 4], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / l, ny = (p[0] - q[0]) / l;
+        let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+        for (const v of A) {
+          const d = v[0] * nx + v[1] * ny;
+          if (d < a0) a0 = d;
+          if (d > a1) a1 = d;
+        }
+        for (const v of B) {
+          const d = v[0] * nx + v[1] * ny;
+          if (d < b0) b0 = d;
+          if (d > b1) b1 = d;
+        }
+        if (a1 - b0 < 0.08 || b1 - a0 < 0.08) return false;
+      }
+    }
+    return true;
+  };
+  const boxOf = (q) => [Math.min(q[0][0], q[1][0], q[2][0], q[3][0]), Math.min(q[0][1], q[1][1], q[2][1], q[3][1]), Math.max(q[0][0], q[1][0], q[2][0], q[3][0]), Math.max(q[0][1], q[1][1], q[2][1], q[3][1])];
+  const apart = (a, b) => a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1];
   S.parking = function (s) {
     const none = { lines: [], spaces: [], count: 0 };
     if (!S.type(s).parking || !s.polygon || s.polygon.length < 3) return none;
     const sa = s.stallAngle === 45 || s.stallAngle === 60 ? s.stallAngle : 90;
-    const key = sa + '|' + (s.angle == null ? 'a' : s.angle) + '|' + (s.holes ? s.holes.length + ':' + s.holes.reduce((n, h) => n + h.length, 0) : 0);
+    const key = rev + '|' + sa + '|' + (s.angle == null ? 'a' : s.angle) + '|' + (s.holes ? s.holes.length + ':' + s.holes.reduce((n, h) => n + h.length, 0) : 0);
     const had = lotCache.get(s.polygon);
     if (had && had.key === key) return had.value;
     const th = (sa * Math.PI) / 180;
     const depth = sa === 90 ? STALL_L : STALL_L * Math.sin(th) + STALL_W * Math.cos(th); // of a row, square to the aisle
-    const aisle = sa === 90 ? 6 : sa === 60 ? 4.9 : 3.9, step = STALL_W / Math.sin(th), lean = sa === 90 ? 0 : depth / Math.tan(th);
+    const aisle = sa === 90 ? 5.5 : sa === 60 ? 4.6 : 3.7, step = STALL_W / Math.sin(th), lean = sa === 90 ? 0 : depth / Math.tan(th);
+    const shape = { polygon: s.polygon, holes: s.holes || [] };
+    const inside = (x, y) => P.inShape(shape, x, y);
+    // other paving this lot can be entered from
+    const lotBox = G.bbox(s.polygon, 5);
+    const paved = D.list(S.PATH).filter((o) => o !== s && o.id !== s.id && o.polygon && o.polygon.length > 2 && HARD[S.type(o).pat] && G.boxOverlap(G.bbox(o.polygon), lotBox)).map((o) => ({ polygon: o.polygon, holes: o.holes || [] }));
+    const open = (x, y) => paved.some((o) => P.inShape(o, x, y));
+
+    const drivable = (x, y) => inside(x, y) || open(x, y); // an aisle may run on a driveway painted beside the lot
+    const stalls = [], lines = [], spaces = [];
+    let needAisle = true;
+    // One stall: f0 -> f1 is its mouth on the aisle (one step long), (nx, ny) points from the
+    // mouth to the back, sh slides the back along the row (angled stalls).
+    const place = (f0, f1, nx, ny, sh, turn) => {
+      const l = Math.hypot(f1[0] - f0[0], f1[1] - f0[1]) || 1, tx = (f1[0] - f0[0]) / l, ty = (f1[1] - f0[1]) / l;
+      const b0 = [f0[0] + nx * depth + tx * sh, f0[1] + ny * depth + ty * sh], b1 = [f1[0] + nx * depth + tx * sh, f1[1] + ny * depth + ty * sh];
+      const q = [f0, f1, b1, b0], cx = (f0[0] + f1[0] + b0[0] + b1[0]) / 4, cy = (f0[1] + f1[1] + b0[1] + b1[1]) / 4;
+      if (!inside(cx, cy)) return false;
+      for (const p of q) if (!inside(p[0] + (cx - p[0]) * 0.03, p[1] + (cy - p[1]) * 0.03)) return false;
+      // the aisle in front: clear of stalls and inside the lot
+      const g0 = [f0[0] + tx * 0.3, f0[1] + ty * 0.3], g1 = [f1[0] - tx * 0.3, f1[1] - ty * 0.3];
+      const az = [g0, g1, [g1[0] - nx * aisle, g1[1] - ny * aisle], [g0[0] - nx * aisle, g0[1] - ny * aisle]];
+      if (needAisle) for (const h of [0.5, 1]) for (const m of [0, 0.5, 1]) if (!drivable(g0[0] + (g1[0] - g0[0]) * m - nx * aisle * h, g0[1] + (g1[1] - g0[1]) * m - ny * aisle * h)) return false;
+      if (turn) for (const d of [-(l / 2 + TURN), l / 2 + TURN]) if (!inside(cx + tx * d, cy + ty * d)) return false; // room to turn round the end of a middle row
+      const qb = boxOf(q), ab = boxOf(az);
+      for (const o of stalls) {
+        if (!apart(qb, o.qb) && overlap(q, o.q)) return false;
+        if (!apart(qb, o.ab) && overlap(q, o.az)) return false;
+        if (!apart(ab, o.qb) && overlap(az, o.q)) return false;
+      }
+      stalls.push({ q, az, qb, ab });
+      spaces.push([U.r2(cx), U.r2(cy), Math.round((Math.atan2(b0[1] - f0[1], b0[0] - f0[0]) * 180) / Math.PI)]);
+      for (const [p, e] of [[f0, b0], [f1, b1]]) {
+        // neighbours share a line, also round a bend where their sides do not quite meet
+        if (lines.some((o) => Math.abs(o[0] - p[0]) + Math.abs(o[1] - p[1]) < 0.7 && Math.abs(o[2] - e[0]) + Math.abs(o[3] - e[1]) < 0.7)) continue;
+        lines.push([U.r2(p[0]), U.r2(p[1]), U.r2(e[0]), U.r2(e[1])]);
+      }
+      return true;
+    };
+    // A row of stalls along a line, sliding on past anything in the way. side: +1 = stalls
+    // stand to the left of the line, -1 = to the right, 0 = whichever side is inside the lot
+    // (a lot edge). inset: how far the backs stand off the line.
+    const row = (pts, side, inset, way, turn, edge) => {
+      const cum = G.cum(pts), len = cum[cum.length - 1];
+      if (len < step) return;
+      let at = ((len % step) / 2) || 0;
+      while (at + step <= len + 1e-6) {
+        const a = G.polyAt(pts, cum, at), b = G.polyAt(pts, cum, at + step);
+        const l = Math.hypot(b.x - a.x, b.y - a.y) || 1, tx = (b.x - a.x) / l, ty = (b.y - a.y) / l, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        let sd = side;
+        if (!sd) sd = inside(mx - ty * 0.8, my + tx * 0.8) ? 1 : inside(mx + ty * 0.8, my - tx * 0.8) ? -1 : 0;
+        let ok = false;
+        if (sd) {
+          const ix = -ty * sd, iy = tx * sd; // from the line towards the stalls' mouths
+          const isOpen = edge && [1, 2.5, 4].some((d) => open(mx - ix * d, my - iy * d));
+          if (!isOpen) {
+            const off = inset + depth, sh = lean * way;
+            const f0 = [a.x + ix * off, a.y + iy * off], f1 = [f0[0] + tx * step, f0[1] + ty * step];
+            ok = place(f0, f1, -ix, -iy, sh, turn);
+          }
+        }
+        at += ok ? step : 0.5;
+      }
+    };
+    // 1. round the edges: runs of edge between sharp corners, longest first
+    const chains = [];
+    for (const ring of [shape.polygon, ...shape.holes]) {
+      const n = ring.length, cut = [];
+      for (let i = 0; i < n; i++) {
+        const p = ring[(i + n - 1) % n], c = ring[i], q = ring[(i + 1) % n];
+        const a0 = Math.atan2(c[1] - p[1], c[0] - p[0]), a1 = Math.atan2(q[1] - c[1], q[0] - c[0]);
+        let d = Math.abs(a1 - a0);
+        if (d > Math.PI) d = 2 * Math.PI - d;
+        if (d > 0.5) cut.push(i);
+      }
+      if (!cut.length) chains.push(ring.concat([ring[0]]));
+      else {
+        for (let k = 0; k < cut.length; k++) {
+          const from = cut[k], to = cut[(k + 1) % cut.length], pts = [];
+          for (let i = from; ; i = (i + 1) % n) {
+            pts.push(ring[i]);
+            if (i === to && pts.length > 1) break;
+          }
+          chains.push(pts);
+        }
+      }
+    }
     const ang = S.angle(s), cs = Math.cos(ang), sn = Math.sin(ang), o = s.polygon[0];
     const toW = (u, v) => [o[0] + u * cs - v * sn, o[1] + u * sn + v * cs];
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
@@ -72,40 +186,23 @@
       v0 = Math.min(v0, v);
       v1 = Math.max(v1, v);
     }
-    const shape = { polygon: s.polygon, holes: s.holes || [] };
-    const inside = (u, v) => {
-      const p = toW(u, v);
-      return P.inShape(shape, p[0], p[1]);
-    };
-    // rows: vb is the aisle edge of the row, dir the way its stalls run back from the aisle,
-    // way the direction of travel in its aisle (angled stalls lean with it)
-    const rows = [], usable = v1 - v0 - 2 * EDGE, mod = aisle + 2 * depth, k = Math.floor((usable + 0.01) / mod);
+    // a strip too narrow for a stall and an aisle is a row of stalls reached from outside it
+    if (v1 - v0 < EDGE + depth + aisle) needAisle = false;
+    const lenOf = (pts) => { const c = G.cum(pts); return c[c.length - 1]; };
+    chains.map((c) => [c, lenOf(c)]).sort((x, y) => y[1] - x[1]).forEach(([c]) => row(c, 0, EDGE, 1, false, true));
+    // 2. the middle: straight double rows along the lot's direction, served by the edge rows' aisles
+    const band = EDGE + depth + aisle, span = v1 - v0 - 2 * band, mod = 2 * depth + aisle;
+    const k = Math.floor((span + aisle + 0.01) / mod);
     if (k >= 1) {
-      const start = v0 + EDGE + (usable - k * mod) / 2;
+      const start = v0 + band + (span - (k * mod - aisle)) / 2;
       for (let i = 0; i < k; i++) {
-        const base = start + i * mod, way = i % 2 ? -1 : 1;
-        rows.push({ vb: base + depth, dir: -1, way, inner: i > 0 });
-        rows.push({ vb: base + depth + aisle, dir: 1, way, inner: i < k - 1 });
+        const v = start + i * mod + depth, line = [toW(u0, v), toW(u1, v)];
+        row(line, -1, 0, i % 2 ? 1 : -1, true, false);
+        row(line, 1, 0, i % 2 ? 1 : -1, true, false);
       }
-    } else if (usable >= depth) rows.push({ vb: v0 + EDGE + depth, dir: -1, way: 1, inner: false });
-    const lines = [], spaces = [];
-    for (const r of rows) {
-      const sh = lean * r.way, vt = r.vb + r.dir * depth, marks = new Set();
-      const n = Math.floor((u1 - u0 - 2 * EDGE - Math.abs(sh)) / step);
-      const first = u0 + EDGE + Math.max(0, -sh) + (u1 - u0 - 2 * EDGE - Math.abs(sh) - n * step) / 2;
-      for (let i = 0; i < n; i++) {
-        const a = first + i * step, b = a + step, e = 0.06, vm = (r.vb + vt) / 2;
-        if (!inside(a + e, r.vb - r.dir * e) || !inside(b - e, r.vb - r.dir * e) || !inside(a + sh + e, vt - r.dir * e) || !inside(b + sh - e, vt - r.dir * e)) continue;
-        if (r.inner && (!inside(a + sh / 2 - TURN, vm) || !inside(b + sh / 2 + TURN, vm))) continue; // room to turn round the end of an inner row
-        marks.add(i);
-        marks.add(i + 1);
-        const c = toW((a + b + sh) / 2, vm);
-        spaces.push([U.r2(c[0]), U.r2(c[1]), Math.round(((Math.atan2(r.dir * depth, sh) + ang) * 180) / Math.PI)]);
-      }
-      for (const i of marks) {
-        const a = toW(first + i * step, r.vb), b = toW(first + i * step + sh, vt);
-        lines.push([U.r2(a[0]), U.r2(a[1]), U.r2(b[0]), U.r2(b[1])]);
-      }
+    } else if (span >= depth) {
+      const v = v0 + band + (span - depth) / 2;
+      row([toW(u0, v), toW(u1, v)], 1, 0, 1, true, false);
     }
     const value = { lines, spaces, count: spaces.length };
     lotCache.set(s.polygon, { key, value });
@@ -144,7 +241,7 @@
         lots ? ui.field('Stalls', ui.select(sa.size === 1 ? String([...sa][0]) : '', [...(sa.size === 1 ? [] : [['', 'Mixed']]), ['90', 'Straight in (90°)'], ['60', 'Angled 60°'], ['45', 'Angled 45°']], (v) => v && D.transact('Change stalls', () => objs.forEach((o) => D.update(S.PATH, o.id, { stallAngle: +v }))))) : null,
         lots ? ui.readout('Spaces', String(objs.reduce((n, o) => n + S.parking(o).count, 0))) : null,
         ui.field(lots ? 'Row direction (°)' : 'Pattern angle (°)', ui.num(shown, { min: 0, max: 179, step: 5 }, (v) => v != null && !isNaN(v) && D.transact('Turn pattern', () => objs.forEach((o) => D.update(S.PATH, o.id, { angle: U.clamp(Math.round(v), 0, 179) }))))),
-        ui.note('Surfaces show their texture in the 3D view: boards, joints and stones run along the longest side unless you set an angle. A wooden dock stands on piles just above the water. A quay or wharf is level too, with solid walls down into the water and mooring posts along its edge: paint it across the shoreline. A beach is sand that carries on under the water, darker where it is wet. Every other surface lies on the ground and stops at the water. Roads, sidewalks and driveways are drawn over them.' + (lots ? ' A parking lot is striped to fit its outline: rows run along the longest side (or the direction set here), with driving aisles between them and room to turn at the ends of the inner rows.' : '')),
+        ui.note('Surfaces show their texture in the 3D view: boards, joints and stones run along the longest side unless you set an angle. A wooden dock stands on piles just above the water. A quay or wharf is level too, with solid walls down into the water and mooring posts along its edge: paint it across the shoreline. A beach is sand that carries on under the water, darker where it is wet. Every other surface lies on the ground and stops at the water. Roads, sidewalks and driveways are drawn over them.' + (lots ? ' A parking lot stripes itself: stalls line its edges, following them round bends, wherever a stall and a driving aisle fit, and the middle is filled with double rows along the longest side (or the direction set here). An edge that touches a painted driveway or another paved surface is left open as the way in.' : '')),
       ];
     },
     tool: {
