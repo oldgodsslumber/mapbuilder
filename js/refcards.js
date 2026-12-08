@@ -11,7 +11,8 @@
   const TILE_URL = (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
   const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
   const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
-  const MAX_TILES = 120, MAX_VECTOR_KM2 = 150, EARTH = 156543.03392804097;
+  // 250 tiles is the most the OpenStreetMap tile servers allow one download to take.
+  const MAX_TILES = 250, MAX_VECTOR_KM2 = 400, PATHS_KM2 = 150, EARTH = 156543.03392804097;
 
   // ---- Web Mercator ------------------------------------------------------------------------
   const lon2x = (lon, z) => ((lon + 180) / 360) * 256 * 2 ** z;
@@ -247,7 +248,9 @@
   async function fetchVector(card) {
     const [w, s, e, n] = card.bbox;
     const box = `(${s},${w},${n},${e})`;
-    const q = `[out:json][timeout:40];(way["highway"]${box};way["railway"~"^(rail|subway|light_rail|tram)$"]${box};way["natural"="coastline"]${box};);out geom;`;
+    // a very large area leaves footpaths out, to keep the answer a size the servers will give
+    const hw = (card.wMeters * card.hMeters) / 1e6 > PATHS_KM2 ? 'way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|road)(_link)?$"]' : 'way["highway"]';
+    const q = `[out:json][timeout:90];(${hw}${box};way["railway"~"^(rail|subway|light_rail|tram)$"]${box};way["natural"="coastline"]${box};);out geom;`;
     // the public query servers are often busy: try the next one before giving up
     let data = null, lastErr = null;
     for (const url of [OVERPASS_URL, 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
@@ -425,7 +428,8 @@
     let pts = null, hover = null; // an outline being drawn
     let drawMode = false, drag = null;
     const tiles = new Map();
-    const W = 880, H = 500;
+    // the map fills the window: the dialog is as wide as the screen allows
+    const W = Math.max(600, Math.min(1900, window.innerWidth - 24) - 38), H = Math.max(320, window.innerHeight - 270);
     const cv = h('canvas', { width: W, height: H, class: 'picker-map' });
     const c = cv.getContext('2d');
     const info = h('div', { class: 'picker-info' }, 'Press Draw rectangle and drag (or Shift+drag), or press Draw shape and click the corners of any outline.');
@@ -526,7 +530,7 @@
       const [w, hh] = sizeMeters(sel);
       const z = chooseZoom(sel);
       const big = (w * hh) / 1e6 > MAX_VECTOR_KM2;
-      info.textContent = (shape ? 'Custom shape, ' + shape.length + ' corners · ' : '') + `${(w / 1000).toFixed(2)} × ${(hh / 1000).toFixed(2)} km · ${shape ? 'up to ' : ''}${tileCount(sel, z)} tiles at zoom ${z}` + (big ? ' · too large for street lines (tiles only)' : ' · plus street lines');
+      info.textContent = (shape ? 'Custom shape, ' + shape.length + ' corners · ' : '') + `${(w / 1000).toFixed(2)} × ${(hh / 1000).toFixed(2)} km · ${shape ? 'up to ' : ''}${tileCount(sel, z)} tiles at zoom ${z}` + (big ? ' · too large for street lines (picture only)' : (w * hh) / 1e6 > PATHS_KM2 ? ' · plus street lines (no footpaths at this size)' : ' · plus street lines') + (z < 15 ? ' · for a sharper picture, make several smaller cards' : '');
       createBtn.disabled = false;
     }
     const pos = (e) => {

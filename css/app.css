@@ -128,6 +128,7 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 
 /* Style Library */
 .modal.wide:has(.library) { width: 1080px; }
+.modal.wide:has(.picker) { width: min(1900px, calc(100vw - 24px)); }
 .library { display: flex; flex-direction: column; gap: 10px; height: min(70vh, 720px); }
 .lib-tabs { display: flex; gap: 6px; }
 .lib-main { display: flex; gap: 14px; flex: 1; min-height: 0; }
