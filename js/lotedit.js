@@ -203,7 +203,7 @@
   lotKind.mover = function (items) {
     const orig = items.filter((it) => !it.obj.zone).map((it) => {
       const b = B.onLot(it.id);
-      return { id: it.id, polygon: U.clone(it.obj.polygon), front: U.clone(it.obj.front), b: b && b.footprint ? { id: b.id, footprint: U.clone(b.footprint) } : null };
+      return { id: it.id, polygon: U.clone(it.obj.polygon), front: U.clone(it.obj.front), b: b && (b.footprint || b.pin) ? { id: b.id, footprint: b.footprint ? U.clone(b.footprint) : null, pin: b.pin ? U.clone(b.pin) : null } : null };
     });
     if (!orig.length) {
       MB.ui.toast('A zoned lot stays on its street. Drag its corners to reshape it.');
@@ -214,7 +214,7 @@
       apply(dx, dy) {
         for (const o of orig) {
           D.update(LOTS, o.id, { polygon: sh(o.polygon, dx, dy), front: o.front ? sh(o.front, dx, dy) : o.front });
-          if (o.b && D.get(BUILD, o.b.id)) D.update(BUILD, o.b.id, { footprint: sh(o.b.footprint, dx, dy) });
+          if (o.b && D.get(BUILD, o.b.id)) D.update(BUILD, o.b.id, Object.assign({}, o.b.footprint ? { footprint: sh(o.b.footprint, dx, dy) } : null, o.b.pin ? { pin: Object.assign({}, o.b.pin, { x: U.r2(o.b.pin.x + dx), y: U.r2(o.b.pin.y + dy) }) } : null));
         }
       },
     };
@@ -277,9 +277,10 @@
   const writeOutline = (b, ring) => D.update(BUILD, b.id, { footprint: ring });
   buildKind.handles = (b) => (b.footprint && b.footprint.length >= 3 ? ringHandles(b.footprint, (r) => writeOutline(b, r), 'building') : []);
   buildKind.mover = function (items) {
-    const orig = items.filter((it) => it.obj.footprint && it.obj.footprint.length >= 3).map((it) => ({ id: it.id, footprint: U.clone(it.obj.footprint) }));
+    // a hand outline moves by its corners; a design pinned in place (one brought in from the map) by its pin
+    const orig = items.filter((it) => (it.obj.footprint && it.obj.footprint.length >= 3) || (it.obj.pin && it.obj.designId)).map((it) => ({ id: it.id, footprint: it.obj.footprint ? U.clone(it.obj.footprint) : null, pin: it.obj.pin ? U.clone(it.obj.pin) : null }));
     if (!orig.length) return null;
-    return { apply: (dx, dy) => orig.forEach((o) => D.update(BUILD, o.id, { footprint: o.footprint.map((p) => [U.r2(p[0] + dx), U.r2(p[1] + dy)]) })) };
+    return { apply: (dx, dy) => orig.forEach((o) => D.update(BUILD, o.id, o.footprint ? { footprint: o.footprint.map((p) => [U.r2(p[0] + dx), U.r2(p[1] + dy)]) } : { pin: Object.assign({}, o.pin, { x: U.r2(o.pin.x + dx), y: U.r2(o.pin.y + dy) }) })) };
   };
   // Turn a generated building into one with a hand outline (the shape it has now), and back.
   LE.freeze = function (list) {

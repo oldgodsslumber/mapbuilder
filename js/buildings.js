@@ -198,7 +198,8 @@
     const a = pts[fs], b = pts[(fs + 1) % n];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const nd = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; // outward normal of the front side (outline runs anticlockwise)
-    const ang = Math.atan2(-f.v[1], -f.v[0]) - Math.atan2(nd[1], nd[0]) + (((ov && ov.rotation) || 0) * Math.PI) / 180;
+    const pin = ov && ov.pin && typeof ov.pin.x === 'number' ? ov.pin : null;
+    const ang = (pin ? pin.ang || 0 : Math.atan2(-f.v[1], -f.v[0]) - Math.atan2(nd[1], nd[0])) + (((ov && ov.rotation) || 0) * Math.PI) / 180;
     const cs = Math.cos(ang), sn = Math.sin(ang);
     const rot = pts.map((p) => [p[0] * cs - p[1] * sn, p[0] * sn + p[1] * cs]);
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
@@ -212,7 +213,7 @@
     const le = extent(lot.polygon, f);
     const du = (le.u0 + le.u1) / 2 - (u0 + u1) / 2;
     const dv = ov && ov.setback != null ? le.v0 + ov.setback - v0 : (le.v0 + le.v1) / 2 - (v0 + v1) / 2;
-    const tx = f.a[0] + f.u[0] * du + f.v[0] * dv, ty = f.a[1] + f.u[1] * du + f.v[1] * dv;
+    const tx = pin ? pin.x : f.a[0] + f.u[0] * du + f.v[0] * dv, ty = pin ? pin.y : f.a[1] + f.u[1] * du + f.v[1] * dv;
     const polygon = P.round(rot.map((p) => [p[0] + tx, p[1] + ty]));
     // A frame along the design's own front side, so the ridge follows the building, not the lot.
     const fa = polygon[fs], fb = polygon[(fs + 1) % n];
@@ -436,8 +437,8 @@
     const r = {};
     r.biome = biome.id;
     r.setback = has('setback') ? ov.setback : design ? 0 : Math.round(B.rng(seed, 'setback')() * 2 * 10) / 10;
-    const custom = Array.isArray(b.footprint) && b.footprint.length >= 3;
-    const fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(design, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null }) : B.computeFootprint(lot, type, seed, r.setback);
+    const custom = Array.isArray(b.footprint) && b.footprint.length >= 3 && !(design && b.pin);
+    const fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(design, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback);
     if (custom) {
       r.setback = 0;
       r.custom = true;
@@ -539,6 +540,55 @@
     return r;
   };
 
+  // A building that stands on the map, written out as a design of its own: the outline, floors,
+  // roof and look it has now, its front side at the bottom of the drawing. Returns the design and
+  // the pin that keeps the building exactly where it stands once it follows that design.
+  B.toDesign = function (b) {
+    const r = b.resolved;
+    if (!r || !r.footprint || r.footprint.length < 3) return null;
+    const type = B.type(b.buildingType), lot = D.get(LOTS, b.lot);
+    const fp = P.area(r.footprint) < 0 ? r.footprint.slice().reverse() : r.footprint, n = fp.length;
+    const lenOf = (i) => G.dist(fp[i][0], fp[i][1], fp[(i + 1) % n][0], fp[(i + 1) % n][1]) || 1;
+    const normal = (i) => [(fp[(i + 1) % n][1] - fp[i][1]) / lenOf(i), -(fp[(i + 1) % n][0] - fp[i][0]) / lenOf(i)];
+    // the door it has now says which side is the front, and where along it the door is
+    const spot = MB.yard ? MB.yard.door(b, fp) : null, fd = r.frontDir || [0, -1];
+    let front = 0, best = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const nm = normal(i), score = (nm[0] * fd[0] + nm[1] * fd[1]) * 1000 + lenOf(i);
+      if (lenOf(i) >= 2.2 && score > best) (best = score), (front = i);
+    }
+    const doorSide = spot ? spot.i : front, doorAt = spot ? U.clamp(spot.d / lenOf(doorSide), 0.05, 0.95) : 0.5;
+    // turned so the front looks down the drawing, around the middle of the outline
+    const nf = normal(front), c = P.centroid(fp), al = -Math.PI / 2 - Math.atan2(nf[1], nf[0]), cs = Math.cos(al), sn = Math.sin(al);
+    const footprint = fp.map((p) => [U.r2((p[0] - c[0]) * cs - (p[1] - c[1]) * sn), U.r2((p[0] - c[0]) * sn + (p[1] - c[1]) * cs)]);
+    const blank = b.yard && b.yard.blank && b.yard.blank.length && MB.yard ? MB.yard.sides(fp, r.frontDir).map((sd) => b.yard.blank.includes(sd)) : null;
+    const rules = [];
+    for (let i = 0; i < n; i++) {
+      const e = { side: i };
+      if (i === doorSide) e.door = Math.round(doorAt * 20) / 20;
+      if (blank && blank[i]) e.windows = false;
+      if (Object.keys(e).length > 1) rules.push(e);
+    }
+    const flat = B.flatRoof(r.roof);
+    const design = {
+      id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
+      roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'portico', 'chimney', 'ac-units'].includes(x)), facadeRules: rules, sections: [],
+    };
+    return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
+  };
+  // Make a design from a building and have the building follow it, standing where it stood.
+  B.bringIntoDesigner = function (b) {
+    const made = B.toDesign(b);
+    if (!made) return null;
+    D.transact('Bring building into the designer', () => {
+      D.add(DESIGNS, made.design);
+      // what the design now says is no longer held on the building, or the building would not follow its design
+      const ov = b.overrides && b.overrides.biome ? { biome: b.overrides.biome } : {};
+      D.update(BUILD, b.id, { designId: made.design.id, pin: made.pin, footprint: undefined, source: undefined, overrides: ov, locked: [], manual: true });
+    });
+    return made.design;
+  };
   // Why a building needs attention, or null.
   function flagFor(b, lot, resolved) {
     if (!resolved.footprint.length) return 'no-room';
@@ -910,6 +960,12 @@
           out.push(ui.field('Turn (°)', ui.num(turns.size === 1 ? [...turns][0] : null, { min: -180, max: 180, step: 5 }, (v) => v != null && B.setOverride(list, 'rotation', v))));
           if (oneDesign) out.push(ui.actions([h('button', { class: 'btn', onclick: () => MB.designer.open(oneDesign.id) }, 'Edit this design…')]));
         }
+      }
+      if (one && !oneDesign && one.resolved && one.resolved.footprint.length >= 3) {
+        out.push(ui.actions([h('button', { class: 'btn', id: 'b-to-designer', title: 'Turn this building into a design of its own, as it stands now, and open it in the Building Designer: reshape it, add sections, place its doors and windows. It stays where it is.', onclick: () => {
+          const d = B.bringIntoDesigner(one);
+          if (d) MB.designer.open(d.id);
+        } }, 'Edit in the Building Designer…')]));
       }
       const biomes = new Set(list.map((b) => b.resolved && b.resolved.biome));
       const biomeLocked = list.every((b) => b.overrides && b.overrides.biome);
