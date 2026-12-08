@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 9;
+  const VERSION = 10;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -70,6 +70,13 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 9 -> 10: shops, offices, warehouses and civic buildings stop looking like houses. The built-in
+    // types take walls, roofs and windows of their own (lists the map's owner changed are kept),
+    // and buildings are looked over again; locked values stay.
+    9(w) {
+      if (w.styleLibrary) MB.defaults.applyLooks(w.styleLibrary.buildingTypes);
+      if ((w.buildings || []).length) w.pendingRelook = true;
+    },
     // 8 -> 9: the collector road was narrower than a residential street (6.6 m against 10.8 m).
     // A collector nobody has edited takes the new, wider measurements; lots along one are laid out again.
     8(w) {

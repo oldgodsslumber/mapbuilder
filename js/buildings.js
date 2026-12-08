@@ -426,6 +426,9 @@
     if (!lot) return null;
     return B.resolveWith(b, lot, B.design(b.designId));
   };
+  // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
+  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse' };
+  B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
   B.resolveWith = function (b, lot, design) {
     const type = B.type(b.buildingType);
@@ -451,7 +454,9 @@
     r.floors = has('floors') ? ov.floors : f0 + Math.floor(B.rng(seed, 'floors')() * (f1 - f0 + 1));
     if (design) r.floorHeight = design.floorHeight || 3.5;
     r.height = Math.round(r.floors * (r.floorHeight || type.floorHeight || 3.2) * 10) / 10;
-    r.wallMaterial = has('wallMaterial') ? ov.wallMaterial : B.pick(B.rng(seed, 'wallMaterial'), options(biome.wallMaterials, design ? null : type.wallMaterials, GLOBAL.wallMaterial));
+    r.wallMaterial = has('wallMaterial') ? ov.wallMaterial : B.pick(B.rng(seed, 'wallMaterial'), design || !B.character(type) || !(type.wallMaterials || []).length ? options(biome.wallMaterials, design ? null : type.wallMaterials, GLOBAL.wallMaterial)
+      // a shop, a warehouse, a school: any wall its type allows, leaning to the ones the biome builds in
+      : type.wallMaterials.map((v) => ({ v, w: (biome.wallMaterials || []).some((o) => o.v === v) ? 2 : 1 })));
     // Brick, stone and log walls come in their own colours; everything else is painted from the biome's palette.
     const MC = MB.defaults.vocab.materialColors;
     const ownColors = MB.defaults.vocab.brickLike.includes(r.wallMaterial) ? (biome.brickColors && biome.brickColors.length ? biome.brickColors : MC.brick) : MC[r.wallMaterial];
@@ -499,8 +504,21 @@
     const residential = (type.fills || []).some((f) => f.use === 'residential');
     if (residential && r.floors <= 3 && fr() < 0.45) feats.push('porch');
     if (residential && r.floors <= 3 && roof !== 'flat' && fr() < 0.5) feats.push('chimney');
-    if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < 0.3) feats.push('dormers');
+    if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < 0.3 && residential) feats.push('dormers');
     if (B.flatRoof(roof) && fr() < 0.6) feats.push('ac-units');
+    // the pieces only this kind of building has
+    const ch = B.character(type);
+    if (ch === 'church') feats.push('steeple');
+    else if (ch === 'firehouse') feats.push('engine-bays');
+    else if (ch === 'gas') feats.push('pump-canopy');
+    else if (ch === 'strip') feats.push('shop-canopy');
+    else if (ch === 'shop') feats.push('shop-canopy');
+    else if (ch === 'warehouse') feats.push('loading-doors');
+    else if (ch === 'school') feats.push('entrance-canopy');
+    else if (ch === 'hall') {
+      feats.push('portico');
+      if (fr() < 0.7) feats.push('cupola');
+    }
     r.features = design ? (design.features || []).filter((x) => !(x === 'chimney' && B.flatRoof(roof))) : feats;
     r.frontDir = fp ? [Math.round(-fp.frame.v[0] * 1000) / 1000, Math.round(-fp.frame.v[1] * 1000) / 1000] : null; // the way the front door faces
     if (design && fp && !custom) {

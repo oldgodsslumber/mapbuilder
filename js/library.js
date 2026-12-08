@@ -240,6 +240,7 @@
           section('Setbacks', sb('front', 'Front'), sb('side', 'Each side'), sb('rear', 'Rear')),
           section('Shape',
             row('L-shaped', ui.num(Math.round((t.notch || 0) * 100), { min: 0, max: 100, step: 5 }, (v) => set({ notch: U.clamp(v || 0, 0, 100) / 100 })), '% of buildings get a corner notch'),
+            row('Built as', ui.select(MB.buildings.character(t), MB.defaults.vocab.characters, (v) => set({ character: v }))),
             row('Tower', check('Step the upper floors back', t.stepBack, (on) => set({ stepBack: on }))),
             pair('yardTrees', { min: 0, max: 12, step: 1 }, 'fewest / most per lot', 'Yard trees'))),
         section('Auto-fill', h('div', { class: 'note' }, 'Zones that fill with this type. A zone picks among every type listed for its use and density, by weight. A fill tied to one biome takes over there: where a biome has fills of its own, only those are used.'),

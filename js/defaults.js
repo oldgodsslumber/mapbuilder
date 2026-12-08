@@ -58,7 +58,7 @@
     typeRoofs: {
       'single-family': ['cross-gable', 'saltbox', 'jerkinhead', 'pyramid', 'butterfly'], townhouse: ['parapet'], 'small-apartment': ['parapet', 'cross-gable'], 'mid-rise-apartment': ['parapet'],
       'corner-shop': ['parapet'], 'strip-retail': ['parapet'], 'gas-station': ['parapet'], 'office-low-rise': ['parapet'], 'office-tower': ['parapet'], warehouse: ['parapet'],
-      'civic-school': ['parapet', 'cross-gable'], 'civic-town-hall': ['cross-gable', 'pyramid'], 'civic-church': ['cross-gable'], 'civic-fire-station': ['parapet'],
+      'civic-school': ['parapet'], 'civic-town-hall': ['cross-gable', 'pyramid'], 'civic-church': ['cross-gable'], 'civic-fire-station': ['parapet'],
     },
     typeWalls: { warehouse: ['corrugated-metal'] },
   };
@@ -266,6 +266,33 @@
     floors: [2, 3], floorHeight: 2.8, setbacks: { front: 1, side: 1.5, rear: 6 }, driveway: 0, maxWidth: 12, maxDepth: 10, roofTypes: ['gable', 'gambrel', 'saltbox', 'hip', 'cross-gable'], yardTrees: [0, 2], notch: 0.3,
   }));
 
+  // What a building type is built as: it decides the pieces only that kind of building has (a
+  // steeple, engine bays, a pump canopy...) and, here, the walls, roofs and windows that suit it.
+  // Without this a shop or a fire station took the biome's house look: clapboard, gables, sash windows.
+  const typeLooks = {"corner-shop":{"character":"shop","roofTypes":["flat","parapet","mansard"],"wallMaterials":["brick","painted-brick","brick-veneer","stucco","stone"],"windowStyles":["storefront","double-hung-2over2","double-hung-1over1","bay","double-hung-6over6"]},"strip-retail":{"character":"strip","roofTypes":["flat","parapet"],"wallMaterials":["stucco","brick-veneer","concrete","painted-brick"],"windowStyles":["storefront"]},"gas-station":{"character":"gas","roofTypes":["flat","parapet"],"wallMaterials":["metal-panel","stucco","concrete","brick-veneer"],"windowStyles":["storefront"]},"office-low-rise":{"character":"office","roofTypes":["flat","parapet"],"wallMaterials":["brick","concrete","glass","metal-panel","brick-veneer","stone"],"windowStyles":["ribbon","curtain-wall","small-punched"]},"office-tower":{"character":"office"},"warehouse":{"character":"warehouse","roofTypes":["flat","parapet","shed"],"wallMaterials":["metal-panel","corrugated-metal","concrete","brick"],"windowStyles":["industrial-grid","small-punched"]},"civic-school":{"character":"school","roofTypes":["flat","parapet","hip"],"wallMaterials":["brick","brick-veneer","concrete","painted-brick"],"windowStyles":["double-hung-2over2","casement","picture","ribbon"]},"civic-town-hall":{"character":"hall","roofTypes":["hip","mansard","gable"],"wallMaterials":["brick","stone","painted-brick","brick-veneer"],"windowStyles":["arched","double-hung-6over6","double-hung-2over2"]},"civic-church":{"character":"church","roofTypes":["gable"],"wallMaterials":["clapboard","brick","stone","shingle","fieldstone"],"windowStyles":["arched"]},"civic-fire-station":{"character":"firehouse","roofTypes":["flat","parapet","hip"],"wallMaterials":["brick","painted-brick","brick-veneer","concrete"],"windowStyles":["double-hung-2over2","double-hung-1over1","small-punched"]}};
+  const typeLooksBefore = {"corner-shop":{"roofTypes":["flat","gable","mansard","parapet"],"wallMaterials":[],"windowStyles":["storefront","double-hung-2over2","double-hung-1over1","bay","double-hung-6over6"]},"strip-retail":{"roofTypes":["flat","parapet"],"wallMaterials":[],"windowStyles":["storefront"]},"gas-station":{"roofTypes":["flat","parapet"],"wallMaterials":[],"windowStyles":["storefront"]},"office-low-rise":{"roofTypes":["flat","hip","parapet"],"wallMaterials":[],"windowStyles":["ribbon","curtain-wall","small-punched"]},"warehouse":{"roofTypes":["flat","gable","shed","parapet"],"wallMaterials":["metal-panel","brick","concrete","corrugated-metal"],"windowStyles":["industrial-grid","small-punched"]},"civic-school":{"roofTypes":["flat","hip","gable","parapet","cross-gable"],"wallMaterials":[],"windowStyles":[]},"civic-town-hall":{"roofTypes":["hip","mansard","gable","cross-gable","pyramid"],"wallMaterials":[],"windowStyles":["arched","double-hung-6over6","double-hung-2over2"]},"civic-church":{"roofTypes":["gable","cross-gable"],"wallMaterials":[],"windowStyles":["arched"]},"civic-fire-station":{"roofTypes":["flat","hip","gable","parapet"],"wallMaterials":[],"windowStyles":[]}};
+  // Give the looks to a list of building types. A list the map's owner has changed is left alone.
+  const applyLooks = function (typeList) {
+    for (const t of typeList || []) {
+      const look = typeLooks[t.id], was = typeLooksBefore[t.id] || {};
+      if (!look) continue;
+      if (!t.character) t.character = look.character;
+      for (const key of ['roofTypes', 'wallMaterials', 'windowStyles']) {
+        if (!look[key]) continue;
+        const cur = Array.isArray(t[key]) ? t[key] : [];
+        if (cur.every((v) => (was[key] || []).includes(v))) t[key] = look[key].slice();
+      }
+    }
+  };
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station']];
+  // Bare materials come in their own colours, not the biome's house paints.
+  Object.assign(vocab.materialColors, {
+    concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),
+    'metal-panel': W('#b9bec2:3,#9aa3aa:2,#d6d3c8:2,#7f8a8f,#5f7384,#c9c2ae'),
+    'corrugated-metal': W('#a9afb3:3,#8f979c:2,#c4c0b2:2,#5f6f66,#7a4a40,#6f7f8f'),
+    glass: W('#6f8fa3:3,#5d7f95:2,#7f9aa8,#4f6a7a'),
+  });
+
   const autoZonePresets = [
     { id: 'ne-urban-res-medium', name: 'Classic Northeast urban · residential · medium', biome: 'classic-northeast-urban', use: 'residential', density: 'medium' },
     { id: 'ne-urban-res-high', name: 'Classic Northeast urban · residential · high', biome: 'classic-northeast-urban', use: 'residential', density: 'high' },
@@ -280,10 +307,12 @@
   ];
 
   applyAdded(biomes, buildingTypes);
+  applyLooks(buildingTypes);
 
   MB.defaults = {
     vocab,
     applyAdded,
+    applyLooks,
     baseBiome: 'coastal-new-england',
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
