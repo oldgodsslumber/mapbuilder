@@ -337,7 +337,7 @@
   const selectTool = {
     id: 'select', name: 'Select / move', key: 'v', cursor: 'default', group: 'edit',
     icon: '<path d="M5 3l14 8-6 2-2 6z"/>',
-    hint: 'Click anything to select · drag to move · Shift adds · drag empty ground to box-select · Delete removes',
+    hint: 'Click anything to select · drag to move · Shift adds · drag empty ground to box-select · [ ] turn a selected piece · Delete removes',
     drag: null, hover: null,
 
     handles() {
@@ -444,6 +444,18 @@
       if (e.key === 'Escape') {
         this.onCancel();
         return true;
+      }
+      if (e.key === '[' || e.key === ']' || e.key === '{' || e.key === '}') {
+        // turn whatever in the selection can be turned
+        const step = (e.shiftKey ? 5 : 15) * (e.key === ']' || e.key === '}' ? -1 : 1), by = new Map();
+        for (const it of Sel.items()) {
+          const h = K.byPath[it.path];
+          if (!h.turn || !V.editable(h.layer)) continue;
+          if (!by.has(h)) by.set(h, []);
+          by.get(h).push(it.obj);
+        }
+        for (const [h, objs] of by) h.turn(objs, step);
+        return by.size > 0;
       }
     },
     deactivate() {
@@ -618,13 +630,14 @@
   };
   T.roadType = roadType;
   // the roadside options chosen in the road tool, shaped like the fields a road keeps
-  const roadside = () => ({ walk: T.opts.roadWalk || null, trees: T.opts.roadTrees === 'on' ? true : T.opts.roadTrees === 'off' ? false : null });
+  const roadside = () => ({ walk: T.opts.roadWalk || null, park: T.opts.roadPark || null, trees: T.opts.roadTrees === 'on' ? true : T.opts.roadTrees === 'off' ? false : null });
+  const parkText = (d) => (d.parkSides ? R.PARK[d.parkStyle].name + ', ' + (d.parkSides === 2 ? 'both sides' : 'one side') : 'None');
 
   const roadTool = T.makePathTool({
     id: 'road', name: 'Road', key: 'd', group: 'build', graph: R, layer: 'roads',
     icon: '<path d="M7 21L10 3M17 21L14 3M12 5v3M12 11v3M12 17v3"/>',
     hintStart: 'Click to start a road · 1 straight · 2 curve · [ ] change road type · Alt ignores snapping',
-    props: () => ({ roadType: roadType().id, lanes: null, speedLimitMph: null, walk: T.opts.roadWalk || null, trees: roadside().trees }),
+    props: () => ({ roadType: roadType().id, lanes: null, speedLimitMph: null, walk: T.opts.roadWalk || null, park: T.opts.roadPark || null, trees: roadside().trees }),
     ghost(ctx, poly, cum, len) {
       const type = roadType();
       V.paintRoads(ctx, [{ geo: { poly, cum, len }, type, dims: R.dims(roadside(), type) }], 0.6);
@@ -645,9 +658,10 @@
         h('button', { class: 'chip road' + (t.id === cur.id ? ' on' : ''), title: describeType(t), onclick: () => ((T.opts.roadType = t.id), T.saveOpts()) },
           h('i', { style: { background: t.surface === 'dirt' ? V.COLORS.dirt : t.divided ? V.COLORS.highway : V.COLORS.asphalt, height: Math.round(U.clamp(R.dims(null, t).roadway / 2.2, 3, 14)) + 'px' } }), t.name)));
       // how the roadside is laid out, for the roads drawn next
-      const pick = (key, list, tip) => h('label', { class: 'dim', title: tip, style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, key === 'roadWalk' ? 'Sidewalks' : 'Trees',
+      const pick = (key, list, tip) => h('label', { class: 'dim', title: tip, style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, { roadWalk: 'Sidewalks', roadPark: 'Parking', roadTrees: 'Trees' }[key],
         ui.select(T.opts[key] || '', list, (v) => ((T.opts[key] = v || ''), T.saveOpts())));
       const sides = ui.group(pick('roadWalk', R.WALKS, 'Sidewalks for the roads you draw next: as the road type says, wide, a strip of grass between the kerb and the sidewalk, or none'),
+        pick('roadPark', R.PARKS, 'Kerbside parking for the roads you draw next: as the road type says, parallel, slanted, perpendicular, or none. Slanted and perpendicular parking make the road a good deal wider: deep spaces plus room to back out.'),
         pick('roadTrees', R.TREES, 'Street trees for the roads you draw next'));
       return [types, ui.modeChips(), sides, ui.group(ui.snapChips())];
     },
@@ -660,7 +674,7 @@
         ui.readout('Roadway', d.roadway.toFixed(1) + ' m'),
         ui.readout('Sidewalks', d.sidewalk ? d.sidewalk.toFixed(1) + ' m each side' + (d.verge ? ', behind ' + d.verge + ' m of grass' : '') : 'None'),
         ui.readout('Street trees', d.treeSpacing ? 'Every ' + d.treeSpacing + ' m' : 'None'),
-        ui.readout('Parking', { none: 'None', one: 'One side', both: 'Both sides' }[t.parking]),
+        ui.readout('Parking', parkText(d)),
         ui.readout('Speed limit', t.speedLimitMph + ' mph'),
         ui.actions([U.h('button', { class: 'btn', onclick: () => MB.library.open('roadTypes', t.id) }, 'Edit this road type…')]),
       ];
@@ -707,7 +721,13 @@
           D.transact('Change sidewalks', () => segs.forEach((s) => D.update(R.SEGS, s.id, { walk: v || null }))))));
         out.push(ui.field('Street trees', ui.select(trs.size === 1 ? [...trs][0] : 'mixed', mixed(trs, R.TREES), (v) => v !== 'mixed' &&
           D.transact('Change street trees', () => segs.forEach((s) => D.update(R.SEGS, s.id, { trees: v === 'on' ? true : v === 'off' ? false : null }))))));
+        const parks = new Set(segs.map((s) => s.park || ''));
+        out.push(ui.field('Parking', ui.select(parks.size === 1 ? [...parks][0] : 'mixed', mixed(parks, R.PARKS), (v) => v !== 'mixed' &&
+          D.transact('Change parking', () => segs.forEach((s) => D.update(R.SEGS, s.id, { park: v || null }))))));
         const d0 = R.dims(segs[0]);
+        const spaces = segs.reduce((a, s) => a + R.parkCount(s), 0);
+        out.push(ui.readout('Kerbside parking', segs.length === 1 ? parkText(d0) + (spaces ? ' · about ' + spaces + ' spaces' : '') : spaces ? 'About ' + spaces + ' spaces' : 'None'));
+        if (segs.length === 1 && d0.parkSides === 1) out.push(ui.note('Parking is on the right-hand side of the way the road runs. Reverse direction puts it on the other side.'));
         out.push(ui.readout('Width', d0.roadway.toFixed(1) + ' m' + (d0.sidewalk ? ' + ' + d0.sidewalk.toFixed(1) + ' m sidewalks' + (d0.verge ? ' behind grass' : '') : '')));
       }
       out.push(ui.readout('Length', U.fmtLen(segs.reduce((a, s) => a + R.geo(s).len, 0))));

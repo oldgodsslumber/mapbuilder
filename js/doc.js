@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 8;
+  const VERSION = 9;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -70,6 +70,14 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 8 -> 9: the collector road was narrower than a residential street (6.6 m against 10.8 m).
+    // A collector nobody has edited takes the new, wider measurements; lots along one are laid out again.
+    8(w) {
+      const t = ((w.styleLibrary && w.styleLibrary.roadTypes) || []).find((x) => x.id === 'collector-road');
+      if (!t || t.laneWidth !== 3.3 || t.parking !== 'none' || t.sidewalk !== 2 || t.lanes !== 2 || t.median || t.shoulder) return;
+      Object.assign(t, { laneWidth: 3.5, sidewalk: 2.4, parking: 'both' });
+      if ((w.zones || []).length && ((w.roads && w.roads.segments) || []).some((s) => s.roadType === 'collector-road')) w.pendingRelot = true;
+    },
     // 1 -> 2 (M3): worlds made before biomes and building types existed get the default library.
     1(w) {
       const seed = MB.defaults.styleLibrary();

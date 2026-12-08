@@ -15,7 +15,7 @@
   MV.THEMES = {
     light: {
       name: 'Light', land: '#f2efe9', water: '#aad3df', park: '#c8e6b4', forest: '#aed6a0', lawn: '#d8eec8', farmland: '#eef0d5',
-      building: '#dedbd3', buildingLine: '#c8c4ba',
+      building: '#dedbd3', buildingLine: '#c8c4ba', parking: '#e6e3dc', pitch: '#b7dba0', pitchLine: '#9cc884',
       lot: { commercial: '#fbeedd', office: '#e6eef8', industrial: '#e9e6ea', civic: '#f1e4f3' },
       road: { highway: ['#f8b25c', '#d98d2e'], primary: ['#fde293', '#e3bf58'], secondary: ['#ffffff', '#c4c0b6'], local: ['#ffffff', '#d0ccc3'], service: ['#f8f6f2', '#d6d2c9'], dirt: ['#e6d9bb', '#c4b388'] },
       island: '#c8e6b4', trail: '#a58f6c', walk: '#ffffff', walkLine: '#cbc6bb', rail: '#80848b', railDash: '#ffffff',
@@ -24,7 +24,7 @@
     },
     dark: {
       name: 'Dark', land: '#242f3e', water: '#17263c', park: '#263c3f', forest: '#1f3a37', lawn: '#2a4144', farmland: '#2d3640',
-      building: '#2f3b4c', buildingLine: '#3a475a',
+      building: '#2f3b4c', buildingLine: '#3a475a', parking: '#2b3545', pitch: '#2c4a44', pitchLine: '#37594f',
       lot: { commercial: '#30323f', office: '#28364a', industrial: '#2c3340', civic: '#322f45' },
       road: { highway: ['#746855', '#1f2835'], primary: ['#5d5a4c', '#1f2835'], secondary: ['#3d4c5f', '#212a37'], local: ['#38414e', '#212a37'], service: ['#313a46', '#232c39'], dirt: ['#3b3a35', '#232c39'] },
       island: '#263c3f', trail: '#6b6250', walk: '#45505f', walkLine: '#2a3340', rail: '#5f6b7c', railDash: '#242f3e',
@@ -139,6 +139,21 @@
         (by[z.use] = by[z.use] || []).push(l);
       }
       for (const use in by) fillShapes(by[use], th.lot[use]);
+    }
+
+    // parking lots and playing fields, as plain shapes. Fences, play pieces and street furniture
+    // are left off: a street map does not show them.
+    if (k >= 0.3 && MB.surfaces) fillShapes(D.list('surfaces').filter((sf) => MB.surfaces.type(sf).parking), th.parking);
+    if (k >= 0.2 && MB.sports) {
+      const pitches = D.list('sports').filter((f) => !MB.sports.type(f).prop).map((f) => ({ polygon: MB.sports.build(f).outline }));
+      fillShapes(pitches, th.pitch);
+      if (k >= 0.6) {
+        c.beginPath();
+        for (const g of pitches) if (seen(G.bbox(g.polygon))) ring(g.polygon);
+        c.strokeStyle = th.pitchLine;
+        c.lineWidth = Math.max(0.6, 0.8 * s);
+        c.stroke();
+      }
     }
 
     // footpaths
@@ -596,7 +611,7 @@
     return [box[0] - m, box[1] - m, box[2] + m, box[3] + m];
   };
   // which: 'view' (what the window shows) or 'all' (the whole map). longSide: pixels.
-  MV.render = function (which, longSide) {
+  MV.render = function (which, longSide, theme) {
     const box = which === 'all' ? MV.extent() : V.bounds();
     const bw = box[2] - box[0], bh = box[3] - box[1];
     longSide = U.clamp(Math.round(longSide || 4096), 256, 8192);
@@ -605,7 +620,7 @@
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
-    const c = canvas.getContext('2d'), th = MV.THEMES[MV.theme];
+    const c = canvas.getContext('2d'), th = MV.THEMES[theme] || MV.THEMES[MV.theme];
     // text is sized for the picture, not for the window it was taken from
     const s = U.clamp(longSide / 1600, 1, 3);
     paint(c, box, k, W, H, th, s);
@@ -625,8 +640,8 @@
     }
     return { canvas, box, k, W, H };
   };
-  MV.save = function (which, longSide) {
-    const r = MV.render(which, longSide);
+  MV.save = function (which, longSide, theme) {
+    const r = MV.render(which, longSide, theme);
     const safe = (D.world.meta.name || 'map').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'map';
     return new Promise((resolve) => {
       r.canvas.toBlob((blob) => {
@@ -733,7 +748,7 @@
           h('button', { class: 'btn', id: 'mv-save-view', title: 'A PNG of what this window is showing', onclick: () => MV.save('view', size()) }, 'This view'),
           h('button', { class: 'btn', id: 'mv-save-all', title: 'A PNG of the whole map', onclick: () => MV.save('all', size()) }, 'Whole map'),
         ]),
-        ui.note('Only streets and places you have named carry a label.'),
+        ui.note('Only streets and places you have named carry a label. Fences, play pieces and street furniture are left off. The same picture can be saved from Export.'),
       ];
     },
   };

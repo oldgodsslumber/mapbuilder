@@ -197,19 +197,21 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 #app.v3-split #layers { width: 180px; }
 
 /* ---- Building Designer (M5) ---- */
-.modal.wide:has(.designer) { width: min(1340px, calc(100vw - 32px)); }
-.designer { height: min(76vh, 800px); display: flex; }
-.designer .lib-main { flex: 1; }
-.designer .lib-list { width: 180px; }
-.dz-mid { flex: none; width: 470px; display: flex; flex-direction: column; gap: 8px; }
-.dz-canvas { flex: none; background: #14171c; border: 1px solid var(--line); border-radius: 8px; cursor: crosshair; }
-.dz-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.dz-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.dz-preview { height: 280px; flex: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative; background: #9fc4e8; }
+.modal.wide:has(.designer) { width: min(1900px, calc(100vw - 24px)); }
+.designer { height: calc(100vh - 170px); min-height: 420px; display: flex; }
+.designer .lib-main { flex: 1; min-width: 0; }
+.designer .lib-list { width: 160px; }
+.dz-work { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.dz-split { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.dz-pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.dz-canvas { flex: 1 1 0; min-height: 0; width: 100%; background: #14171c; border: 1px solid var(--line); border-radius: 8px; cursor: crosshair; }
+.dz-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; flex: none; }
+.dz-gap { width: 10px; }
+.dz-preview { flex: 1 1 0; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative; background: #9fc4e8; }
 .dz-canvas3d { display: block; cursor: grab; }
 .dz-preview-hint { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: rgba(0, 0, 0, 0.55); pointer-events: none; }
-.dz-settings { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 6px; }
-.dz-settings .lib-row { grid-template-columns: 104px 150px 1fr; }
+.dz-settings { flex: none; width: 340px; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 6px; }
+.dz-settings .lib-row { grid-template-columns: 96px 110px 1fr; }
 .dz-color input[type='color'] { width: 100%; height: 26px; padding: 0; }
 .dz-color input[type='color']:disabled { opacity: 0.55; }
 .dz-sidenav { display: flex; gap: 6px; flex-wrap: wrap; }

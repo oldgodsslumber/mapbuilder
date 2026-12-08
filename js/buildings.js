@@ -225,7 +225,32 @@
     };
     const e = extent(polygon, frame);
     const area = Math.abs(P.area(polygon)), w = e.u1 - e.u0, d = e.v1 - e.v0;
-    return { polygon, area, w, d, ext: e, frame, irregular: n !== 4, front: [-v[0], -v[1]] };
+    return { polygon, area, w, d, ext: e, frame, irregular: n !== 4, front: [-v[0], -v[1]], xf: (p) => [p[0] * cs - p[1] * sn + tx, p[0] * sn + p[1] * cs + ty] };
+  };
+  // An outline with the measurements roofs are worked out from, its frame along side `fs`.
+  B.framed = function (polygon, fs) {
+    const n = polygon.length, fa = polygon[fs % n], fb = polygon[(fs + 1) % n];
+    const fl = Math.hypot(fb[0] - fa[0], fb[1] - fa[1]) || 1;
+    const u = [(fb[0] - fa[0]) / fl, (fb[1] - fa[1]) / fl], v = [-u[1], u[0]];
+    const frame = {
+      a: fa, u, v,
+      local: (p) => [(p[0] - fa[0]) * u[0] + (p[1] - fa[1]) * u[1], (p[0] - fa[0]) * v[0] + (p[1] - fa[1]) * v[1]],
+      world: (pu, pv) => [fa[0] + u[0] * pu + v[0] * pv, fa[1] + u[1] * pu + v[1] * pv],
+    };
+    const e = extent(polygon, frame);
+    return { polygon, area: Math.abs(P.area(polygon)), w: e.u1 - e.u0, d: e.v1 - e.v0, ext: e, frame, irregular: n !== 4 };
+  };
+  // A design is its main part plus any number of sections: each has its own outline, floors and
+  // roof, and stands on the ground or on top of another part (section.on: '' ground, 'main', or a
+  // section id). How high each one starts, in metres above the ground.
+  B.sectionBase = function (design, sec, seen) {
+    if (!sec || !sec.on) return 0;
+    seen = seen || new Set();
+    if (seen.has(sec.id)) return 0;
+    seen.add(sec.id);
+    const under = sec.on === 'main' ? design : (design.sections || []).find((x) => x.id === sec.on);
+    if (!under) return 0;
+    return (under === design ? 0 : B.sectionBase(design, under, seen)) + (under.floors || 1) * (under.floorHeight || 3.5);
   };
   // An outline drawn by hand or traced from a real building: used exactly as drawn. Its frame
   // runs along its own longest wall (so roofs follow the building, not the lot), turned so the
@@ -266,10 +291,31 @@
     const ex = extent(polygon, frame);
     return { polygon, area: Math.abs(P.area(polygon)), w: ex.u1 - ex.u0, d: ex.v1 - ex.v0, ext: ex, frame, irregular: n !== 4, custom: true };
   };
+  // Kinds of door a designed building can have. w, h: the size a new one is given, metres.
+  // role: how the 3D view paints it (see windowDetail): 2 plain, 2.2 panelled, 2.4 panelled pair,
+  // 2.6 sectional garage door, 2.8 roll-up shutter, 1.5 glass, 1.75 pair of glass doors.
+  // color: its own colour, or null to take the building's trim colour. car: not a way in on foot.
+  B.DOORS = {
+    painted: { name: 'Painted door', w: 1.1, h: 2.3, role: 2.2, color: null },
+    wood: { name: 'Wood door', w: 1.0, h: 2.2, role: 2.2, color: '#7a5234' },
+    metal: { name: 'Metal door', w: 1.0, h: 2.2, role: 2, color: '#8a9097' },
+    glass: { name: 'Glass door', w: 1.0, h: 2.2, role: 1.5, color: null },
+    'double-painted': { name: 'Double doors, painted', w: 1.8, h: 2.3, role: 2.4, color: null },
+    'double-wood': { name: 'Double doors, wood', w: 1.8, h: 2.3, role: 2.4, color: '#7a5234' },
+    'double-metal': { name: 'Double doors, metal', w: 1.8, h: 2.2, role: 2.4, color: '#8a9097' },
+    'double-glass': { name: 'Double doors, glass', w: 1.9, h: 2.3, role: 1.75, color: null },
+    garage: { name: 'Garage door (one car)', w: 2.7, h: 2.2, role: 2.6, color: '#e8e6df', car: true },
+    'garage-double': { name: 'Garage door (two cars)', w: 4.9, h: 2.2, role: 2.6, color: '#e8e6df', car: true },
+    'garage-wood': { name: 'Garage door, wood', w: 2.7, h: 2.2, role: 2.6, color: '#7a5234', car: true },
+    rollup: { name: 'Roll-up shutter (metal)', w: 3.6, h: 3.6, role: 2.8, color: '#9aa0a6', car: true },
+  };
+  B.DOOR_LIST = Object.keys(B.DOORS).map((id) => [id, B.DOORS[id].name]);
+  B.doorType = (id) => B.DOORS[id] || B.DOORS.painted;
   // One facade rule per side of a design, defaults filled in.
   B.sideRule = function (design, side) {
     const r = (design.facadeRules || []).find((x) => x.side === side) || {};
-    return { windows: r.windows !== false, windowStyle: r.windowStyle || null, spacing: r.spacing || null, door: r.door == null ? null : r.door };
+    // openings: doors and windows placed by hand on this side, in place of the automatic rows
+    return { windows: r.windows !== false, windowStyle: r.windowStyle || null, spacing: r.spacing || null, door: r.door == null ? null : r.door, doorType: B.DOORS[r.doorType] ? r.doorType : null, openings: Array.isArray(r.openings) ? r.openings : null };
   };
 
   // ---- resolving a building's look ---------------------------------------------------------
@@ -454,8 +500,41 @@
       r.design = design.id;
       r.facades = fp.polygon.map((p, i) => {
         const s = B.sideRule(design, i);
-        return { windows: s.windows, windowStyle: s.windowStyle || r.windowStyle, spacing: s.spacing, door: s.door };
+        return Object.assign({ windows: s.windows, windowStyle: s.windowStyle || r.windowStyle, spacing: s.spacing, door: s.door }, s.doorType ? { doorType: s.doorType } : null, s.openings ? { openings: U.clone(s.openings) } : null);
       });
+      if (design.spire > 0) r.spire = design.spire;
+      // the design's other sections, moved with the main outline and written out the same way
+      const secs = [];
+      for (const sc of design.sections || []) {
+        if (!sc.footprint || sc.footprint.length < 3 || !fp.xf) continue;
+        let poly = P.round(sc.footprint.map(fp.xf));
+        if (P.area(poly) < 0) continue;
+        const sfp = B.framed(poly, 0), floorHeight = sc.floorHeight || design.floorHeight || 3.5, floors = Math.max(1, sc.floors | 0);
+        let sroof = sc.roof || 'flat';
+        const splan = B.roofPlan(sfp);
+        if (!B.flatRoof(sroof)) {
+          if (!splan) sroof = 'flat';
+          else if (splan.kind === 'tent') sroof = 'hip';
+        }
+        const o = { id: sc.id, name: sc.name || '', footprint: poly, z: Math.round(B.sectionBase(design, sc) * 100) / 100, floors, floorHeight, height: Math.round(floors * floorHeight * 10) / 10, roof: sroof, ridge: null, roofSpan: 0, roofParts: null };
+        if (!B.flatRoof(sroof)) {
+          if (splan.kind === 'wings') {
+            o.roofParts = splan.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, sroof) }));
+            o.ridge = o.roofParts[0].ridge;
+            o.roofSpan = Math.round(shortSide(splan.parts[0]) * 10) / 10;
+          } else if (splan.kind === 'quad') {
+            o.ridge = ridgeOf(poly, sroof);
+            o.roofSpan = Math.round(shortSide(poly) * 10) / 10;
+          } else o.roofSpan = Math.round(Math.min(sfp.w, sfp.d) * 10) / 10;
+        }
+        if (sc.spire > 0) o.spire = sc.spire;
+        o.facades = poly.map((p, i) => {
+          const s = B.sideRule(sc, i);
+          return Object.assign({ windows: s.windows, windowStyle: s.windowStyle || r.windowStyle, spacing: s.spacing, door: s.door }, s.doorType ? { doorType: s.doorType } : null, s.openings ? { openings: U.clone(s.openings) } : null);
+        });
+        secs.push(o);
+      }
+      if (secs.length) r.sections = secs;
     }
     return r;
   };

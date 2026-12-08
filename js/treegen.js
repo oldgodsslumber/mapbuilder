@@ -100,7 +100,7 @@
     const type = R.type(seg);
     const dims = R.dims(seg, type), spacing = dims.treeSpacing;
     if (!spacing) return [];
-    const g = R.geo(seg), side = (seg.walk || '') + '|' + seg.trees;
+    const g = R.geo(seg), side = (seg.walk || '') + '|' + seg.trees + '|' + dims.roadway; // the kerb moves with the parking layout
     let c = segCache.get(g);
     const fv = MB.furniture ? MB.furniture.version() : 0;
     if (c && c.version === version && c.type === type && c.fv === fv && c.side === side) return c.trees;

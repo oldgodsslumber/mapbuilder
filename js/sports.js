@@ -307,7 +307,7 @@
     for (const sx of [-0.24, 0.24]) solids.push(post(sx, 0, 1.02, 1.16, 0.012, 0.24, BLUE), post(sx, 0, 1.16, 1.25, 0.012, 0.16, BLUE));
     for (const sx of [-0.2, 0.2]) for (const sy of [-0.22, 0.22]) solids.push(post(sx, sy, 0, 0.14, 0.03, 0.03, BLUE));
     solids.push(post(0, -0.28, 0.5, 0.74, 0.17, 0.006, '#f2f2ec'), post(0, -0.262, 1.06, 1.1, 0.2, 0.03, IRON));
-    return { fills: pad(0.8, 0.8), lines: [line([[-0.25, 0], [0.25, 0]], 0.55, BLUE)], solids };
+    return { fills: pad(0.8, 0.8), lines: [line([[-0.25, 0], [0.25, 0]], 0.55, BLUE), line([[-0.17, -0.23], [0.17, -0.23]], 0.07, '#f2f2ec')], solids };
   }
   function houseMailbox() {
     // a kerbside box on a timber post, its flag up
@@ -483,7 +483,8 @@
     const b = Sp.build(f), a = ((f.angle || 0) * Math.PI) / 180;
     let reach = 0;
     for (const p of b.outline) reach = Math.max(reach, (p[0] - f.x) * Math.cos(a) + (p[1] - f.y) * Math.sin(a));
-    return [f.x + Math.cos(a) * (reach + 3), f.y + Math.sin(a) * (reach + 3)];
+    const d = Math.max(reach + 3, 34 / V.cam.zoom); // a small piece keeps its handle clear of itself
+    return [f.x + Math.cos(a) * d, f.y + Math.sin(a) * d];
   };
   // the finish choices that mean something for every selected piece
   function finishFields(objs, all) {
@@ -506,6 +507,14 @@
         const ar = Math.abs(P.area(b.outline)); // a bench on a swing set's mulch is the one meant
         if (ar < size) (best = list[i]), (size = ar);
       }
+      if (best) return best;
+      // a mailbox is a pixel or two across from far out: near enough is a hit
+      let near = 7 / V.cam.zoom;
+      for (const f of list) {
+        if (!Sp.type(f).prop) continue;
+        const d = Math.hypot(f.x - ev.x, f.y - ev.y);
+        if (d < near) (best = f), (near = d);
+      }
       return best;
     },
     highlight: (ctx, f, color) => T.strokePoly(ctx, Sp.build(f).outline, color, 0, 3, true),
@@ -516,7 +525,12 @@
     },
     handles(f) {
       const p = tip(f);
-      return [{ x: p[0], y: p[1], set: (x, y) => D.update(PATH, f.id, { angle: Math.round((Math.atan2(y - f.y, x - f.x) * 180) / Math.PI / 5) * 5 }) }];
+      const snap = (ev) => (ev && ev.shift ? 1 : 5);
+      return [{ x: p[0], y: p[1], anchor: [f.x, f.y], set: (x, y, ev) => D.update(PATH, f.id, { angle: Math.round((Math.atan2(y - f.y, x - f.x) * 180) / Math.PI / snap(ev)) * snap(ev) }) }];
+    },
+    // [ and ] with pieces selected
+    turn(objs, step) {
+      D.transact('Turn', () => objs.forEach((f) => D.update(PATH, f.id, { angle: ((((f.angle || 0) + step + 180) % 360) + 360) % 360 - 180 })));
     },
     remove: (f) => D.remove(PATH, f.id),
     inspect(objs) {
@@ -533,7 +547,7 @@
       return [
         ui.title(objs.length === 1 ? Sp.type(objs[0]).name : objs.length + ' fields and play pieces'),
         ui.field('Kind', ui.select(one, [...(one ? [] : [['', 'Mixed']]), ...Sp.TYPES.map((t) => [t.id, t.name])], (v) => v && all('Change field', { kind: v }))),
-        ui.field('Turn (°)', ui.num(objs[0].angle || 0, { min: -180, max: 180, step: 5 }, (v) => v != null && all('Turn field', { angle: U.clamp(Math.round(v), -180, 180) }))),
+        ui.field('Turn (°)', ui.num(objs[0].angle || 0, { min: -180, max: 180, step: 1 }, (v) => v != null && all('Turn field', { angle: U.clamp(Math.round(v), -180, 180) }))),
         scalable ? ui.field('Scale', (() => {
           const cur = Math.round(Sp.scaleOf(objs[0]) * 100), out = U.h('span', { class: 'dim', style: { marginLeft: '8px', minWidth: '40px' } }, cur + '%');
           const inp = U.h('input', { type: 'range', min: Sp.SCALE_MIN * 100, max: Sp.SCALE_MAX * 100, step: 5, value: cur, style: { flex: '1', minWidth: '0' }, title: '100% is regulation size' });
@@ -544,7 +558,7 @@
         one ? ui.readout('Size', scalable && Sp.scaleOf(objs[0]) !== 1 ? (() => { const e = Sp.extent(objs[0]); return Math.round(e[0]) + ' × ' + Math.round(e[1]) + ' m (regulation: ' + Sp.type(objs[0]).size + ')'; })() : Sp.type(objs[0]).size) : null,
         ...finishFields(objs, all),
         ui.actions([ui.deleteBtn()]),
-        ui.note(objs.every((f) => Sp.type(f).prop) ? 'Drag to move it; drag the handle off its end to turn it. It stands level at the height of the ground under its middle. Fill trees keep off it.' : 'Drag to move it; drag the handle off its end to turn it. Scale shrinks it from regulation size to fit the space you have. A field is laid on the ground as it is: on a slope it slopes too, so level the ground first with the Terrain tool if it matters. Fill trees keep off it.'),
+        ui.note(objs.every((f) => Sp.type(f).prop) ? 'Drag to move it. To turn it: drag the handle off its end (Shift for 1° steps), press [ or ] (15°, Shift 5°), or type the angle. It stands level at the height of the ground under its middle. Fill trees keep off it.' : 'Drag to move it. To turn it: drag the handle off its end (Shift for 1° steps), press [ or ] (15°, Shift 5°), or type the angle. Scale shrinks it from regulation size to fit the space you have. A field is laid on the ground as it is: on a slope it slopes too, so level the ground first with the Terrain tool if it matters. Fill trees keep off it.'),
       ];
     },
   });

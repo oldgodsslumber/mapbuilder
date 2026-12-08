@@ -184,7 +184,9 @@
     const t = it.type, d = it.dims, g = it.geo;
     const base = G.subPoly(g.poly, g.cum, it.trim0 || 0, g.len - (it.trim1 || 0));
     if (!base) return;
-    const line = (off, color, width, dash) => {
+    const sh = d.shift || 0; // the travel lanes sit off-centre when only one side is parked on
+    const line = (off, color, width, dash, raw) => {
+      if (!raw) off += sh;
       c.beginPath();
       tracePoly(c, off ? G.offsetPoly(base, off) : base);
       c.strokeStyle = color;
@@ -215,9 +217,28 @@
         line(-(t.median / 2 + i * lw), COLORS.white, 0.15, DASH);
       }
     }
-    if (t.shoulder > 0 || t.parking === 'both') {
+    if (t.shoulder > 0) {
       line(d.travel / 2, COLORS.white, 0.12);
       line(-d.travel / 2, COLORS.white, 0.12);
+    }
+    if (d.parkSides && d.parkStyle === 'parallel') {
+      // parallel parking: one line between the lane and the parked cars
+      if (!t.shoulder) for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) line(sgn * (d.roadway / 2 - d.parkW), COLORS.white, 0.12, null, true);
+    } else if (d.parkSides) {
+      // slanted and perpendicular parking: a line between every two spaces
+      const t0 = it.trim0 || 0, t1 = it.trim1 || 0;
+      const at = (s, o) => { const p = G.polyAt(g.poly, g.cum, U.clamp(s, 0, g.len)); return [p.x - p.ty * o, p.y + p.tx * o]; };
+      c.beginPath();
+      for (const l of R.parkStalls(d, t, t0 + (t0 ? 2 : 0), g.len - t1 - (t1 ? 2 : 0)).lines) {
+        const a = at(l.s, l.o), b = at(l.s2, l.o2);
+        c.moveTo(a[0], a[1]);
+        c.lineTo(b[0], b[1]);
+      }
+      c.strokeStyle = COLORS.white;
+      c.lineWidth = 0.12;
+      c.setLineDash([]);
+      c.lineCap = 'butt';
+      c.stroke();
     }
     c.lineCap = 'round';
   }

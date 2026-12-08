@@ -33,8 +33,8 @@
     return h('input', Object.assign({ type: 'number', value: value == null ? '' : value, onchange: (e) => onchange(e.target.value === '' ? null : +e.target.value) }, opts || {}));
   };
   UI.text = (value, onchange, opts) => h('input', Object.assign({ type: 'text', value: value || '', onchange: (e) => onchange(e.target.value.trim()) }, opts || {}));
-  UI.select = (value, options, onchange) =>
-    h('select', { onchange: (e) => onchange(e.target.value) }, options.map((o) => (Array.isArray(o) ? o : [o, o])).map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
+  UI.select = (value, options, onchange, attrs) =>
+    h('select', Object.assign({ onchange: (e) => onchange(e.target.value) }, attrs || {}), options.map((o) => (Array.isArray(o) ? o : [o, o])).map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
   UI.chip = (label, on, title, fn, extraClass) => h('button', { class: 'chip' + (on ? ' on' : '') + (extraClass ? ' ' + extraClass : ''), title, onclick: fn }, label);
   // A chip bound to a tool option: clicking sets T.opts[key] = value.
   UI.optChip = (label, key, value, title) => UI.chip(label, T.opts[key] === value, title, () => ((T.opts[key] = value), T.saveOpts()));

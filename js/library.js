@@ -40,7 +40,7 @@
     D.transact(label || 'Edit ' + TABS.find((t) => t.id === tab).one, () => {
       D.update(pathOf(tab), id, patch);
       // Road widths change the room lots have.
-      if (tab === 'roadTypes' && ['lanes', 'laneWidth', 'sidewalk', 'parking', 'median', 'shoulder'].some((k) => k in patch)) Z.regenerate(D.list(Z.ZONES).slice());
+      if (tab === 'roadTypes' && ['lanes', 'laneWidth', 'sidewalk', 'parking', 'parkingStyle', 'median', 'shoulder'].some((k) => k in patch)) Z.regenerate(D.list(Z.ZONES).slice());
     });
     render();
   }
@@ -127,14 +127,14 @@
     const sideParking = t.parking === 'both' ? 2 : t.parking === 'one' ? 1 : 0;
     push(t.sidewalk, '#a9adb3', 'walk');
     push(t.shoulder, '#5d5f66', 'shoulder');
-    if (sideParking === 2) push(2.4, '#3d4047', 'park');
+    if (sideParking === 2) push(d.parkW, '#3d4047', 'park');
     const perSide = t.oneWay || t.lanes < 2 ? t.lanes : Math.floor(t.lanes / 2);
     for (let i = 0; i < perSide; i++) push(t.laneWidth, road, t.oneWay ? '↑' : '↓');
     if (!t.oneWay && t.lanes >= 2) {
       push(t.median, '#56704a', 'median');
       for (let i = 0; i < perSide; i++) push(t.laneWidth, road, '↑');
     }
-    if (sideParking >= 1) push(2.4, '#3d4047', 'park');
+    if (sideParking >= 1) push(d.parkW, '#3d4047', 'park');
     push(t.shoulder, '#5d5f66', 'shoulder');
     push(t.sidewalk, '#a9adb3', 'walk');
     const total = parts.reduce((s, p) => s + p.w, 0) || 1;
@@ -188,6 +188,7 @@
         section('Edges',
           num(t, tab, 'sidewalk', { min: 0, max: 8, step: 0.1 }, 'm each side · 0 for none', 'Sidewalk'),
           row('Street parking', ui.select(t.parking, [['none', 'None'], ['one', 'One side'], ['both', 'Both sides']], (v) => set({ parking: v }))),
+          row('Parking layout', ui.select(t.parkingStyle || 'parallel', R.PARK_STYLES, (v) => set({ parkingStyle: v })), 'parallel takes 2.4 m a side; slanted about 6 m and perpendicular about 6.2 m, with room to back out'),
           num(t, tab, 'median', { min: 0, max: 12, step: 0.5 }, 'm · 0 for none', 'Median'),
           num(t, tab, 'shoulder', { min: 0, max: 5, step: 0.5 }, 'm each side', 'Shoulder'),
           row('Divided', check('Barrier between directions (highway)', t.divided, (on) => set({ divided: on })))),

@@ -111,8 +111,9 @@
     },
     {
       id: 'collector-road', name: 'Collector road', surface: 'asphalt',
-      lanes: 2, lanesMin: 2, lanesMax: 4, oneWay: false, laneWidth: 3.3,
-      sidewalk: 2.0, parking: 'none', median: 0, shoulder: 0,
+      // a step up from a residential street: wider lanes and sidewalks, still parked on both sides
+      lanes: 2, lanesMin: 2, lanesMax: 4, oneWay: false, laneWidth: 3.5,
+      sidewalk: 2.4, parking: 'both', median: 0, shoulder: 0,
       centerLine: 'double', turnLanes: true, streetTreeSpacing: null, speedLimitMph: 30,
     },
     {

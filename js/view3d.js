@@ -382,27 +382,40 @@
       }
       // Painted lines, the same ones the 2D map shows.
       const dashY = (a) => Math.floor(a.s / 4) % 3 !== 2 && mid(a, a), dashW = (a) => Math.floor(a.s / 4) % 3 === 0 && mid(a, a);
-      const lw = t.laneWidth, pz = lift + 0.02;
+      const lw = t.laneWidth, pz = lift + 0.02, sh = d.shift || 0;
       if (t.oneWay) {
-        for (let i = 1; i < d.lanes; i++) strip(geo, fr, (-d.lanes / 2 + i) * lw - 0.08, (-d.lanes / 2 + i) * lw + 0.08, pz, white, dashW);
+        for (let i = 1; i < d.lanes; i++) strip(geo, fr, sh + (-d.lanes / 2 + i) * lw - 0.08, sh + (-d.lanes / 2 + i) * lw + 0.08, pz, white, dashW);
       } else {
         if (t.median > 0 && d.lanes >= 2) {
-          strip(geo, fr, -t.median / 2, t.median / 2, 0.2, t.divided ? barrier : green, mid);
-          side(geo, fr, t.median / 2, 0, 0.2, barrier, mid);
-          side(geo, fr, -t.median / 2, 0, 0.2, barrier, mid);
+          strip(geo, fr, sh - t.median / 2, sh + t.median / 2, 0.2, t.divided ? barrier : green, mid);
+          side(geo, fr, sh + t.median / 2, 0, 0.2, barrier, mid);
+          side(geo, fr, sh - t.median / 2, 0, 0.2, barrier, mid);
         } else if (d.lanes >= 2 && t.centerLine && t.centerLine !== 'none') {
           if (t.centerLine === 'double') {
-            strip(geo, fr, 0.1, 0.24, pz, yellow, mid);
-            strip(geo, fr, -0.24, -0.1, pz, yellow, mid);
-          } else strip(geo, fr, -0.08, 0.08, pz, yellow, t.centerLine === 'dashed' ? dashY : mid);
+            strip(geo, fr, sh + 0.1, sh + 0.24, pz, yellow, mid);
+            strip(geo, fr, sh - 0.24, sh - 0.1, pz, yellow, mid);
+          } else strip(geo, fr, sh - 0.08, sh + 0.08, pz, yellow, t.centerLine === 'dashed' ? dashY : mid);
         }
         const perSide = Math.max(1, Math.floor(d.lanes / 2));
         for (let i = 1; i < perSide; i++) {
           for (const sgn of [1, -1]) {
-            const o = sgn * ((t.median || 0) / 2 + i * lw);
+            const o = sh + sgn * ((t.median || 0) / 2 + i * lw);
             strip(geo, fr, o - 0.08, o + 0.08, pz, white, dashW);
           }
         }
+      }
+      // kerbside parking: a line along parallel spaces, a line between slanted or perpendicular ones
+      if (d.parkSides && d.parkStyle === 'parallel') {
+        for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) {
+          const o = sgn * (d.roadway / 2 - d.parkW);
+          strip(geo, fr, o - 0.06, o + 0.06, pz, white, mid);
+        }
+      } else if (d.parkSides) {
+        const PP = (s, off) => {
+          const f = frameAt(fr, Math.max(0, Math.min(len, s)));
+          return w3(f.x + f.nx * off, f.y + f.ny * off, f.z + 0.085);
+        };
+        for (const l of R.parkStalls(d, t, t0 + (t0 ? 2 : 0), len - t1 - (t1 ? 2 : 0)).lines) geo.quad(PP(l.s - 0.06, l.o), PP(l.s + 0.06, l.o), PP(l.s2 + 0.06, l.o2), PP(l.s2 - 0.06, l.o2), white);
       }
       if (fr.some((f) => f.bridge)) deck(geo, fr, d.total / 2, 0.9, deckCol, (a, b) => a.bridge || b.bridge, Tn.heightAt);
     }
@@ -941,6 +954,15 @@
     }
     return false;
   }
+  // a steeple: every wall carries a slope up to one point, as tall as the design says
+  function spireRoof(geo, r, fp, zE, roofCol) {
+    const c = P.centroid(fp), top = zE + r.spire, apex = w3(c[0], c[1], top), [vb, vt] = rowV(r.roofMaterial || 'asphalt-shingle');
+    for (let i = 0; i < fp.length; i++) {
+      const a = fp[i], b = fp[(i + 1) % fp.length], u = Math.hypot(b[0] - a[0], b[1] - a[1]) / TILE_M;
+      geo.tri(w3(a[0], a[1], zE), w3(b[0], b[1], zE), apex, i % 2 ? shadeRgb(roofCol, 0.88) : roofCol, [0, vb], [u, vb], [u / 2, vt]);
+    }
+    return top;
+  }
   function cap(geo, poly, z, k) {
     const tris = THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(p[0], p[1])), []);
     for (const t of tris) geo.tri(w3(poly[t[0]][0], poly[t[0]][1], z), w3(poly[t[1]][0], poly[t[1]][1], z), w3(poly[t[2]][0], poly[t[2]][1], z), k);
@@ -1089,7 +1111,11 @@
     }
     for (let i = 0; i < fp.length; i++) {
       const rule = rules[i], w = side(i);
-      if (w.len < 2.2 || !rule || rule.door == null) continue;
+      if (w.len >= 2.2 && rule && rule.openings) {
+        for (const o of rule.openings) if (o.kind === 'door' && o.z - o.h / 2 < 0.6 && !B.doorType(o.door).car) out.push({ x: w.p[0] + w.tx * o.x, y: w.p[1] + w.ty * o.x, nx: w.ty, ny: -w.tx });
+        continue;
+      }
+      if (w.len < 2.2 || !rule || rule.door == null || B.doorType(rule.doorType).car) continue;
       const sideSpec = rule.windowStyle ? WINDOWS[rule.windowStyle] || spec : spec;
       const bays = Math.max(1, Math.floor(w.len / (rule.spacing || sideSpec[2]))), gap = w.len / bays;
       const bay = U.clamp(Math.floor(rule.door * bays), 0, bays - 1);
@@ -1103,7 +1129,11 @@
     const fp = ccw(r.footprint), z0 = zBase != null ? zBase : Tn.padHeight(b), fh = r.floorHeight || type.floorHeight || 3.2;
     const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null; // a designed building: one rule per side
     const wallCol = col(r.wallColor), roofCol = col(r.roofColor), trim = col(r.trimColor);
-    let top = z0 + r.height, body = [{ poly: fp, a: z0 - 1.6, b: top, floors: r.floors, base: z0 }];
+    // a designed building's other sections: each is built like a building of its own, at its own height
+    if (r.sections && !b._sec) {
+      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, z0 + s.z);
+    }
+    let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
     if (type.stepBack && r.floors >= 10 && !rules) {
       // towers step in for their upper floors
       const cut = Math.round(r.floors * 0.6), inner = P.offset([{ polygon: fp }], -Math.min(4, Math.sqrt(Math.abs(P.area(fp))) * 0.14));
@@ -1116,7 +1146,7 @@
     const sidingRow = rowV(r.wallMaterial);
     for (const part of body) walls(geo, part.poly, part.a, part.b, wallCol, { row: sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
     const roofPoly = body[body.length - 1].poly;
-    let peak = B.flatRoof(r.roof) || body.length > 1 ? false : pitchedRoof(geo, r, roofPoly, top, wallCol, roofCol);
+    let peak = r.spire > 0 ? spireRoof(geo, r, roofPoly, top, roofCol) : B.flatRoof(r.roof) || body.length > 1 ? false : pitchedRoof(geo, r, roofPoly, top, wallCol, roofCol);
     if (peak === false) {
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
@@ -1161,7 +1191,7 @@
         geo.tri(A, Dq, w3(o.a[0], o.a[1], z0 + o.low), dark);
         geo.tri(Bq, C, w3(o.b[0], o.b[1], z0 + o.low), dark);
       }
-      for (const o of ex.doors) wins.push({ x: o.x, y: o.y, z: (o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0) + o.z, w: o.w, h: o.h, nx: o.nx, ny: o.ny, k: shadeRgb(trim, 0.6), frame: trim, solid: true });
+      for (const o of ex.doors) wins.push({ x: o.x, y: o.y, z: (o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0) + o.z, w: o.w, h: o.h, nx: o.nx, ny: o.ny, k: shadeRgb(trim, 0.6), frame: trim, solid: true, role: 2.6 });
     }
     // windows and doors. A designed building follows its per-side rules; every other building is
     // composed by facadeKind / wallColumns above: a front with the door in its middle, quieter
@@ -1175,24 +1205,47 @@
     const blank = !rules && MB.yard && b.yard && b.yard.blank && b.yard.blank.length ? MB.yard.sides(fp, r.frontDir).map((sd) => b.yard.blank.includes(sd)) : null;
     const party = !!(type.setbacks && type.setbacks.side === 0), shopfront = !!(type.setbacks && type.setbacks.front === 0);
     const doorK = shadeRgb(trim, 0.45);
+    // In a house the rooms upstairs are bedrooms, not living rooms: its upper windows say so.
+    const house = (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
     for (const part of body) {
       const poly = part.poly, lower = part === body[0];
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], bb = poly[(i + 1) % poly.length], len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
         if (len < 2.2) continue;
         const tx = (bb[0] - a[0]) / len, ty = (bb[1] - a[1]) / len, nx = ty, ny = -tx; // outward for a CCW outline
-        const at = (d, z, w, h, k, frame, solid) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, solid: solid || k === doorK });
+        const at = (d, z, w, h, k, frame, solid, role) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, role, solid: solid || k === doorK, up: house && z - z0 + (b._lift || 0) > fh * 0.95 });
         const rule = rules && lower ? rules[i] : null;
+        // a door of one of the kinds in B.DOORS: glass ones are panes, the rest are painted by kind
+        const door = (d, z, w, h, kindId, own) => {
+          const dt = B.doorType(kindId), glassy = dt.role < 2;
+          const k = own ? col(hex(own)) : dt.color ? col(hex(dt.color)) : doorK;
+          at(d, z, w, h, glassy ? col(0x26323e) : k, glassy ? (own ? k : trim) : dt.car ? shadeRgb(k, 0.8) : null, !glassy, dt.role);
+        };
+        if (rule && rule.openings) {
+          // this side's doors and windows were placed by hand
+          const og = rule.windowStyle === 'curtain-wall' ? col(0x5d7f95) : col(0x26323e);
+          for (const o of rule.openings) {
+            const ow = Math.min(o.w, len - 0.2), ox = U.clamp(o.x, ow / 2 + 0.1, len - ow / 2 - 0.1);
+            if (ow <= 0.2 || o.h <= 0.2) continue;
+            if (o.kind === 'door') door(ox, part.base + o.z, ow, o.h, o.door, o.color);
+            else at(ox, part.base + o.z, ow, o.h, og);
+          }
+          continue;
+        }
         if (rules) {
           const sideSpec = rule && rule.windowStyle ? WINDOWS[rule.windowStyle] || spec : spec;
           const sideGlass = rule && rule.windowStyle ? col(rule.windowStyle === 'curtain-wall' ? 0x5d7f95 : 0x26323e) : glass;
           const bays = Math.max(1, Math.floor(len / ((rule && rule.spacing) || sideSpec[2]))), gap = len / bays;
-          let doorBay = -1;
+          let doorBay = -1, doorW = 0, doorAt = 0;
           if (rule && rule.door != null) {
             // a designed side puts its door where the rule says
             doorBay = U.clamp(Math.floor(rule.door * bays), 0, bays - 1);
             const dd = gap * (doorBay + 0.5), dx = a[0] + tx * dd, dy = a[1] + ty * dd;
-            at(dd, part.base + 1.15, len > 14 ? 1.7 : 1.1, 2.3, doorK);
+            const dt = rule.doorType ? B.doorType(rule.doorType) : null;
+            doorW = dt ? Math.min(dt.w, len - 0.4) : len > 14 ? 1.7 : 1.1;
+            doorAt = dd;
+            if (dt) door(dd, part.base + Math.min(dt.h, fh - 0.2) / 2, doorW, Math.min(dt.h, fh - 0.2), rule.doorType);
+            else at(dd, part.base + 1.15, doorW, 2.3, doorK, null, true, 2.2);
             if (r.features.includes('portico')) {
               // columns and a flat porch roof over the door
               const pw = Math.min(len * 0.5, 9) / 2, pd = 1.5, ph = Math.min(fh * Math.min(part.floors, 2), 7.5) - 0.3;
@@ -1212,7 +1265,7 @@
             if (ww < 0.4) continue;
             const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + 0.35 : fh * 0.55);
             for (let k = 0; k < bays; k++) {
-              if (f === 0 && lower && k === doorBay) continue;
+              if (f === 0 && lower && doorBay >= 0 && (k === doorBay || Math.abs(gap * (k + 0.5) - doorAt) < (doorW + ww) / 2 + 0.25)) continue; // a wide door takes its neighbours' place
               at(gap * (k + 0.5), zc, ww, wh, sideGlass);
             }
           }
@@ -1337,7 +1390,7 @@
       for (const w of wins) {
         q.setFromAxisAngle(yAxis, Math.atan2(w.nx, -w.ny)); // plane faces +Z by default; outward is (nx, 0, -ny)
         const seed = Math.floor(Math.abs(Math.sin(w.x * 12.9898 + w.y * 78.233 + w.z * 37.719) * 43758.5453) % 1 * 4095 + 0.5) / 4096;
-        for (const [grow, out, k, role] of [[0.22, 0.04, w.frame, 0], [0, 0.07, w.k, w.solid ? 2 : 1]]) {
+        for (const [grow, out, k, role] of [[0.22, 0.04, w.frame, 0], [0, 0.07, w.k, w.role != null ? w.role : w.solid ? 2.2 : w.up ? 1.25 : 1]]) {
           wi[n * 2] = role; wi[n * 2 + 1] = seed;
           wf[n * 3] = w.frame[0]; wf[n * 3 + 1] = w.frame[1]; wf[n * 3 + 2] = w.frame[2];
           ps.set(w.x + w.nx * out, w.z, -(w.y + w.ny * out));
@@ -2707,7 +2760,7 @@
   // shader follows the line of sight through the glass into an imaginary box room and paints the
   // wall, floor or ceiling it lands on, with a few plain shapes for furniture, curtains or blinds
   // across some windows, the sky reflected at glancing angles, and lamps coming on as the sun
-  // goes down. wi = (0 frame | 1 glass | 2 solid door, a number unique to the window), wf = frame colour.
+  // goes down. wi = (0 frame | 1 glass | 1.25 glass of a house's upstairs room | 1.5 glass door | 1.75 pair of glass doors | 2 plain door | 2.2 panelled | 2.4 panelled pair | 2.6 garage | 2.8 roll-up, a number unique to the window), wf = frame colour.
   function windowDetail(mat, studio) {
     mat.onBeforeCompile = (sh) => {
       // the Building Designer's preview has its own fixed daylight
@@ -2734,7 +2787,8 @@
         uniform vec3 uSun; uniform vec3 uZenith; uniform vec3 uHorizon;
         varying vec2 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf;
         float wh(float x) { return fract(sin(x * 91.345 + 3.17) * 47453.5453); }`).replace('#include <color_fragment>', `#include <color_fragment>
-        if (vWi.x > 0.5 && vWi.x < 1.5) {
+        if (vWi.x > 0.5 && vWi.x < 1.9) {
+          float gdoor = step(1.4, vWi.x), gpair = step(1.65, vWi.x);
           vec3 gk = diffuseColor.rgb;
           float sd = floor(vWi.y * 4096.0 + 0.5) * 0.0131; // whole steps: a value carried across a triangle is not exactly constant
           float h1 = wh(sd), h2 = wh(sd + 1.7), h3 = wh(sd + 3.1), h4 = wh(sd + 5.3), h5 = wh(sd + 7.9), h6 = wh(sd + 11.3);
@@ -2792,7 +2846,21 @@
             } else {
               float fx = (h5 - 0.5) * hw * 0.9, lx = fx + (h3 > 0.5 ? 1.25 : -1.25);
               vec3 furn = mix(mix(vec3(0.34, 0.20, 0.16), vec3(0.20, 0.26, 0.34), step(0.5, h6)), vec3(0.36, 0.34, 0.28), step(0.72, h1));
-              if (h2 > 0.3) {
+              // upstairs in a house it is a bedroom; one in sixteen is a sitting room all the same
+              float bedroom = step(1.12, vWi.x) * (1.0 - gdoor) * step(wh(sd + 13.7), 0.9375);
+              if (bedroom > 0.5) {
+                if (h2 > 0.3) {
+                  float hx = fx + (h6 > 0.5 ? 0.92 : -0.92);                             // the headboard end
+                  if (abs(q.x - fx) < 0.98 && fy < 0.30) c = vec3(0.26, 0.18, 0.12) * sh;  // a bed: frame,
+                  else if (abs(q.x - fx) < 0.95 && fy < 0.56) c = mix(furn, vec3(0.84, 0.82, 0.78), 0.45) * sh; // covers,
+                  if (abs(q.x - (hx + fx) * 0.5 - (hx - fx) * 0.22) < 0.24 && fy > 0.56 && fy < 0.70) c = vec3(0.90, 0.89, 0.86) * sh; // pillow,
+                  if (abs(q.x - hx) < 0.07 && fy < 1.05) c = vec3(0.22, 0.15, 0.10) * sh;  // headboard
+                } else {
+                  if (abs(q.x - fx) < 0.62 && fy < 1.95) c = vec3(0.30, 0.21, 0.14) * sh; // a wardrobe
+                  if (abs(q.x - fx) < 0.015 && fy < 1.9) c = vec3(0.14, 0.10, 0.07) * sh;
+                  if (abs(abs(q.x - fx) - 0.08) < 0.02 && abs(fy - 1.0) < 0.09) c = vec3(0.62, 0.56, 0.42) * sh;
+                }
+              } else if (h2 > 0.3) {
                 if (abs(q.x - fx) < 0.95 && fy < 0.48) c = furn * sh;                 // a sofa: seat,
                 else if (abs(q.x - fx) < 0.95 && fy < 0.88) c = furn * 0.78 * sh;     // back,
                 if (abs(abs(q.x - fx) - 0.95) < 0.11 && fy < 0.66) c = furn * 0.9 * sh; // arms
@@ -2825,6 +2893,12 @@
           }
           // the bar across a sash window
           float rail = (1.0 - big) * step(1.05, S.y) * step(abs(p.y), 0.028);
+          // a glass door: stiles round the pane, a deeper rail at the foot, a post between a pair, a pull bar
+          cov *= 1.0 - gdoor;
+          float stile = max(max(step(S.x * 0.5 - 0.08, abs(p.x)), step(S.y * 0.5 - 0.08, p.y)), max(step(p.y, -S.y * 0.5 + 0.2), gpair * step(abs(p.x), 0.05)));
+          float pullX = mix(S.x * 0.5 - 0.17, 0.13, gpair);
+          float pull = step(abs(abs(p.x) - pullX), 0.018) * step(abs(p.y + S.y * 0.5 - 1.05), 0.2) * mix(step(0.0, p.x), 1.0, gpair);
+          rail = mix(rail, max(stile, pull), gdoor);
           // glass: tinted, and it mirrors the sky more the flatter you look along it
           vec3 gt = mix(vec3(1.0), gk / max(max(gk.r, gk.g), max(gk.b, 1e-3)), 0.28 + 0.3 * tint);
           float fres = 0.07 + 0.93 * pow(1.0 - clamp(-d.z, 0.0, 1.0), 5.0);
@@ -2835,6 +2909,42 @@
           float lamp = lit * mix(0.55, 1.0, night) * mix(1.0, 0.62, cov) + glow * (1.0 - cov) * max(lit, big * 0.5) * 0.6;
           diffuseColor.rgb = mix(inside * mix(0.62, 0.30, night) * (1.0 - refl), vWf, rail);
           totalEmissiveRadiance += (inside * warm * lamp * (1.0 - refl * 0.6) + sky * refl * 0.72) * (1.0 - rail);
+        } else if (vWi.x > 2.1) {
+          // a solid door, painted by kind: panels, a pair with a seam, a sectional garage door, a roll-up shutter
+          vec2 S = vWs, p = vWuv * S;
+          vec3 c = diffuseColor.rgb;
+          float fy = p.y + S.y * 0.5;
+          if (vWi.x > 2.7) {
+            c *= 0.84 + 0.16 * smoothstep(0.15, 0.5, abs(fract(fy / 0.11) - 0.5) * 2.0);
+            c *= 1.0 - 0.3 * step(fy, 0.14);
+          } else if (vWi.x > 2.5) {
+            float rows = max(3.0, floor(S.y / 0.53 + 0.5)), cols = max(2.0, floor(S.x / 1.15 + 0.5));
+            vec2 cell = vec2(fract((p.x / S.x + 0.5) * cols), fract(fy / S.y * rows));
+            vec2 cs = vec2(S.x / cols, S.y / rows), e = min(cell, 1.0 - cell) * cs;
+            c *= 1.0 - 0.38 * step(e.y, 0.012);
+            float inPanel = step(0.07, e.x) * step(0.07, e.y), edge = inPanel * (1.0 - step(0.09, e.x) * step(0.09, e.y));
+            c *= 1.0 - 0.07 * inPanel - 0.16 * edge;
+          } else {
+            float pair = step(2.3, vWi.x), lw = S.x / (1.0 + pair);
+            float lx = pair > 0.5 ? abs(p.x) : p.x + S.x * 0.5;
+            float ex = min(lx, lw - lx);
+            float inX = step(0.13, ex);
+            float lo = inX * step(0.14, fy) * step(fy, S.y * 0.42), hi = inX * step(S.y * 0.50, fy) * step(fy, S.y - 0.14);
+            float ey = min(min(abs(fy - 0.14), abs(fy - S.y * 0.42)), min(abs(fy - S.y * 0.50), abs(fy - S.y + 0.14)));
+            float edge = max(lo, hi) * (1.0 - step(0.035, min(ex - 0.13, ey)));
+            c *= 1.0 - 0.08 * max(lo, hi) - 0.2 * edge;
+            c *= 1.0 - 0.5 * pair * step(abs(p.x), 0.012);
+            float hx = pair > 0.5 ? abs(p.x) - 0.09 : p.x - (S.x * 0.5 - 0.1);
+            if (length(vec2(hx, fy - 1.02)) < 0.045) c = vec3(0.72, 0.63, 0.36);
+          }
+          diffuseColor.rgb = c;
+        } else if (vWi.x > 1.95) {
+          // a plain flat door: a kick plate and a lever handle
+          vec2 S = vWs, p = vWuv * S;
+          float fy = p.y + S.y * 0.5;
+          vec3 c = diffuseColor.rgb * (1.0 + 0.12 * step(fy, 0.22));
+          if (abs(p.x - (S.x * 0.5 - 0.11)) < 0.05 && abs(fy - 1.02) < 0.022) c = vec3(0.2);
+          diffuseColor.rgb = c;
         }`);
     };
   }

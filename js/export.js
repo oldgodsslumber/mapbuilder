@@ -188,7 +188,7 @@
         return Object.assign(U.clone(s), {
           resolved: {
             speedLimitMph: R.speedLimit(s), oneWay: !!t.oneWay, service: !!t.service, surface: t.surface, laneCount: d.lanes, laneWidth: t.laneWidth,
-            roadwayWidth: r2(d.roadway), totalWidth: r2(d.total), sidewalkWidth: r2(d.sidewalk), vergeWidth: r2(d.verge), streetTreeSpacing: d.treeSpacing, medianWidth: t.median || 0, parking: t.parking || 'none',
+            roadwayWidth: r2(d.roadway), totalWidth: r2(d.total), sidewalkWidth: r2(d.sidewalk), vergeWidth: r2(d.verge), streetTreeSpacing: d.treeSpacing, medianWidth: t.median || 0, parking: d.parkSides === 2 ? 'both' : d.parkSides === 1 ? 'one' : 'none', parkingStyle: d.parkSides ? d.parkStyle : null, parkingWidth: r2(d.parkW), parkingSpaces: R.parkCount(s), laneShift: r2(d.shift),
             length: r2(R.geo(s).len), lanes: laneIds.get(s.id),
             centerline: prof.map((p) => [r2(p.x), r2(p.y), r2(p.z)]), bridge: prof.some((p) => p.bridge),
           },
@@ -480,6 +480,8 @@ Trees
     const layers = [['ground', 'Terrain'], ['water', 'Water'], ['roads', 'Roads'], ['rail', 'Rail'], ['buildings', 'Buildings'], ['windows', 'Windows and doors'], ['trees', 'Trees']];
     const include = Object.fromEntries(layers.map(([k]) => [k, true]));
     const o = { glb: true, forestTrees: false };
+    const MV = MB.mapview, pic = { theme: MV ? MV.theme : 'light', which: 'all', size: 4096 };
+    const pick = (id, key, list) => h('select', { id, onchange: (e) => (pic[key] = key === 'size' ? +e.target.value : e.target.value) }, list.map(([v, l]) => h('option', { value: v, selected: v === pic[key] }, l)));
     const status = h('div', { class: 'note', id: 'export-status' }, '');
     const check = (label, obj, key, id) => h('label', { class: 'check' }, h('input', { type: 'checkbox', id: id || null, checked: !!obj[key], onchange: (e) => (obj[key] = e.target.checked) }), label);
     let busy = false;
@@ -500,6 +502,17 @@ Trees
     };
     const w = D.world;
     const body = h('div', { class: 'export' },
+      MV ? h('div', { class: 'lib-section' },
+        h('div', { class: 'lib-h' }, 'Street map picture (PNG)'),
+        h('div', { class: 'note' }, 'A clean street map like a phone map app shows: land and sea, roads with their names, rail, buildings, parks, water, parking lots, playing fields and named places. Fences, mailboxes, benches, play pieces, trees and road markings are left off. It is the picture the Map button shows.'),
+        h('div', { class: 'checks wrap', style: { gap: '8px', alignItems: 'center' } },
+          pick('export-map-theme', 'theme', Object.keys(MV.THEMES).map((id) => [id, MV.THEMES[id].name + ' look'])),
+          pick('export-map-which', 'which', [['all', 'Whole map'], ['view', 'What the 2D window shows']]),
+          pick('export-map-size', 'size', [[2048, 'Small · 2,048 px'], [4096, 'Medium · 4,096 px'], [8192, 'Large · 8,192 px']])),
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', id: 'export-map', onclick: () => run('Drawing the map', async () => {
+          const r = await MV.save(pic.which, pic.size, pic.theme);
+          return r ? `Saved a ${r.W} × ${r.H} street map picture · ${mb(r.bytes)}` : 'That picture is too big for this browser. Try a smaller size.';
+        }) }, 'Download .png'))) : null,
       h('div', { class: 'lib-section' },
         h('div', { class: 'lib-h' }, 'Block-out model (glTF)'),
         h('div', { class: 'note' }, 'The 3D view as one .glb file: plain coloured shapes at true size, for checking scale and layout in any engine. Metres, Y up, north is −Z.'),
@@ -538,5 +551,5 @@ Trees
     const m = ui.modal({ title: 'Export', body, wide: true, buttons: [h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done')] });
   };
 
-  ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'export-btn', title: 'Export a glTF block-out or an engine package', onclick: () => Ex.open() }, 'Export'));
+  ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'export-btn', title: 'Export a street map picture, a glTF block-out or an engine package', onclick: () => Ex.open() }, 'Export'));
 })();
