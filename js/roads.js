@@ -1,7 +1,7 @@
 // The road graph plus what is specific to roads: road types, cross-sections and lanes.
 (function () {
   const MB = window.MB;
-  const D = MB.doc;
+  const D = MB.doc, G = MB.geom;
   const TYPES = 'styleLibrary.roadTypes';
   const PARKING_W = 2.4;
   const FALLBACK_TYPE = { id: '?', name: 'Unknown', surface: 'asphalt', lanes: 2, lanesMin: 1, lanesMax: 8, oneWay: false, laneWidth: 3, sidewalk: 0, parking: 'none', median: 0, shoulder: 0, centerLine: 'none', speedLimitMph: 25 };
@@ -23,11 +23,16 @@
   R.PARKS = [['', 'As the road type'], ['parallel', 'Parallel parking'], ['angled', 'Slanted parking'], ['perp', 'Perpendicular parking'], ['none', 'No parking']];
   // Stall lines for a stretch of road, s0..s1 metres along it. Each is {s, o, s2, o2}: from s metres
   // along and o metres left of the centre line (the lane end) to s2, o2 (the kerb end).
-  R.parkStalls = function (d, t, s0, s1) {
+  // range(sgn), when given, is the stretch [s0, s1] that side of the road has to itself.
+  R.parkStalls = function (d, t, s0, s1, range) {
     const out = { lines: [], count: 0 };
-    if (!d.parkSides || s1 - s0 < 3) return out;
+    if (!d.parkSides || (!range && s1 - s0 < 3)) return out;
     const P = R.PARK[d.parkStyle], half = d.roadway / 2;
     for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) {
+      if (range) {
+        [s0, s1] = range(sgn);
+        if (s1 - s0 < 3) continue;
+      }
       // cars nose in the way traffic on that side is going
       const lean = P.lean * d.parkW * (t.oneWay || sgn < 0 ? 1 : -1);
       const a0 = s0 + Math.max(0, -lean), a1 = s1 - Math.max(0, lean), n = Math.floor((a1 - a0) / P.pitch);
@@ -93,6 +98,77 @@
       }
     }
     return out;
+  };
+
+  // ---- where painted lines stop at a junction ------------------------------------------------
+  // Two streets meeting at a sharp angle share asphalt for a long way back from the node, far
+  // further than either is wide, so every painted line is cut where it runs onto the other
+  // street. The street that carries straight on through the junction keeps its centre line and
+  // lane lines across the mouth of a side street; a side street's own lines all stop at its edge.
+  const junctions = new Map(), trims = new Map();
+  const forget = () => { junctions.clear(); trims.clear(); };
+  D.on('load', forget);
+  D.on('op', (op) => { if (op.path === R.NODES || op.path === R.SEGS || op.path === TYPES) forget(); });
+  const THROUGH = -0.77; // arms within about 40 degrees of straight on can be one street
+
+  // The arms of a junction: [{seg, end (0 = its from end, 1 = its to end), dir, half, partner}].
+  R.junction = function (nodeId) {
+    let arms = junctions.get(nodeId);
+    if (arms) return arms;
+    arms = [];
+    const seen = new Set();
+    for (const s of R.segsAt(nodeId)) {
+      for (const end of [0, 1]) {
+        if ((end ? s.to : s.from) !== nodeId || seen.has(s.id + end)) continue;
+        seen.add(s.id + end);
+        const g = R.geo(s), a = G.polyAt(g.poly, g.cum, end ? g.len : 0), b = G.polyAt(g.poly, g.cum, end ? g.len - Math.min(5, g.len / 2) : Math.min(5, g.len / 2));
+        const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        arms.push({ seg: s, end, dir: [(b.x - a.x) / l, (b.y - a.y) / l], half: R.dims(s).roadway / 2, partner: null });
+      }
+    }
+    // pair off the arms that carry straight on, straightest first; a shared name or type breaks ties
+    const pairs = [];
+    for (let i = 0; i < arms.length; i++) {
+      for (let j = i + 1; j < arms.length; j++) {
+        const a = arms[i], b = arms[j], dot = a.dir[0] * b.dir[0] + a.dir[1] * b.dir[1];
+        if (dot > THROUGH) continue;
+        pairs.push([-dot + (a.seg.name && a.seg.name === b.seg.name ? 0.2 : 0) + (a.seg.roadType === b.seg.roadType ? 0.03 : 0), a, b]);
+      }
+    }
+    pairs.sort((p, q) => q[0] - p[0]);
+    for (const [, a, b] of pairs) if (!a.partner && !b.partner) (a.partner = b), (b.partner = a);
+    junctions.set(nodeId, arms);
+    return arms;
+  };
+
+  // How far from one end of a segment (end 0 = from, 1 = to) a painted line `off` metres left of
+  // its centre line has to stop. divider: a centre line, lane line or median, which a through
+  // street carries on past a side street; kerbside lines never do.
+  R.lineTrim = function (seg, end, off, divider) {
+    const nodeId = end ? seg.to : seg.from;
+    if (R.segsAt(nodeId).length < 3) return 0;
+    const key = seg.id + '|' + end + '|' + Math.round(off * 20) + '|' + (divider ? 1 : 0);
+    let trim = trims.get(key);
+    if (trim != null) return trim;
+    const arms = R.junction(nodeId), me = arms.find((a) => a.seg === seg && a.end === end);
+    const g = R.geo(seg), cap = g.len / 2;
+    trim = 0;
+    for (const o of me ? arms : []) {
+      if (o === me) continue;
+      const og = R.geo(o.seg);
+      let last = -1;
+      for (let s = 0; s <= cap && s - Math.max(0, last) <= 10; s += 0.5) {
+        const p = G.polyAt(g.poly, g.cum, end ? g.len - s : s);
+        if (G.nearestOnPoly(og.poly, p.x - p.ty * off, p.y + p.tx * off).d < o.half - 0.05) last = s;
+      }
+      if (last < 0) continue;
+      let need = last + 1;
+      if (divider && me.partner && !o.partner) need = Math.min(need, o.half + 1); // a side street: just the usual gap
+      trim = Math.max(trim, need);
+    }
+    trim = Math.min(trim, cap);
+    trims.set(key, trim);
+    return trim;
   };
 
   R.addRoad = function (startSnap, endSnap, ctrl, roadType, props) {

@@ -182,11 +182,14 @@
 
   function paintMarkings(c, it) {
     const t = it.type, d = it.dims, g = it.geo;
-    const base = G.subPoly(g.poly, g.cum, it.trim0 || 0, g.len - (it.trim1 || 0));
-    if (!base) return;
     const sh = d.shift || 0; // the travel lanes sit off-centre when only one side is parked on
-    const line = (off, color, width, dash, raw) => {
+    // each line stops where it would run onto another street (a road being drawn has no junctions yet)
+    const real = it.seg && R.seg(it.seg.id) === it.seg;
+    const ends = (off, div) => (real ? [R.lineTrim(it.seg, 0, off, div), g.len - R.lineTrim(it.seg, 1, off, div)] : [it.trim0 || 0, g.len - (it.trim1 || 0)]);
+    const line = (off, color, width, dash, raw, div) => {
       if (!raw) off += sh;
+      const e = ends(off, div), base = G.subPoly(g.poly, g.cum, e[0], e[1]);
+      if (!base) return;
       c.beginPath();
       tracePoly(c, off ? G.offsetPoly(base, off) : base);
       c.strokeStyle = color;
@@ -197,24 +200,35 @@
     };
     const lw = t.laneWidth, DASH = [3, 6];
     if (t.median > 0) {
-      line(0, t.divided ? COLORS.barrier : COLORS.median, t.divided ? t.median * 0.35 : t.median, null);
-      line(t.median / 2 + 0.15, COLORS.yellow, 0.15);
-      line(-t.median / 2 - 0.15, COLORS.yellow, 0.15);
+      const me = ends(sh, true), mbase = G.subPoly(g.poly, g.cum, me[0], me[1]);
+      const mline = (off, color, width) => {
+        if (!mbase) return;
+        c.beginPath();
+        tracePoly(c, off + sh ? G.offsetPoly(mbase, off + sh) : mbase);
+        c.strokeStyle = color;
+        c.lineWidth = width;
+        c.setLineDash([]);
+        c.lineCap = 'butt';
+        c.stroke();
+      };
+      mline(0, t.divided ? COLORS.barrier : COLORS.median, t.divided ? t.median * 0.35 : t.median);
+      mline(t.median / 2 + 0.15, COLORS.yellow, 0.15);
+      mline(-t.median / 2 - 0.15, COLORS.yellow, 0.15);
     }
     if (t.oneWay) {
-      for (let i = 1; i < d.lanes; i++) line((-d.lanes / 2 + i) * lw, COLORS.white, 0.15, DASH);
+      for (let i = 1; i < d.lanes; i++) line((-d.lanes / 2 + i) * lw, COLORS.white, 0.15, DASH, false, true);
     } else {
       const perSide = Math.max(1, Math.floor(d.lanes / 2));
       if (!t.median && d.lanes >= 2) {
         if (t.centerLine === 'double') {
-          line(0.15, COLORS.yellow, 0.12);
-          line(-0.15, COLORS.yellow, 0.12);
-        } else if (t.centerLine === 'solid') line(0, COLORS.yellow, 0.15);
-        else if (t.centerLine === 'dashed') line(0, COLORS.yellow, 0.15, DASH);
+          line(0.15, COLORS.yellow, 0.12, null, false, true);
+          line(-0.15, COLORS.yellow, 0.12, null, false, true);
+        } else if (t.centerLine === 'solid') line(0, COLORS.yellow, 0.15, null, false, true);
+        else if (t.centerLine === 'dashed') line(0, COLORS.yellow, 0.15, DASH, false, true);
       }
       for (let i = 1; i < perSide; i++) {
-        line(t.median / 2 + i * lw, COLORS.white, 0.15, DASH);
-        line(-(t.median / 2 + i * lw), COLORS.white, 0.15, DASH);
+        line(t.median / 2 + i * lw, COLORS.white, 0.15, DASH, false, true);
+        line(-(t.median / 2 + i * lw), COLORS.white, 0.15, DASH, false, true);
       }
     }
     if (t.shoulder > 0) {
@@ -229,7 +243,8 @@
       const t0 = it.trim0 || 0, t1 = it.trim1 || 0;
       const at = (s, o) => { const p = G.polyAt(g.poly, g.cum, U.clamp(s, 0, g.len)); return [p.x - p.ty * o, p.y + p.tx * o]; };
       c.beginPath();
-      for (const l of R.parkStalls(d, t, t0 + (t0 ? 2 : 0), g.len - t1 - (t1 ? 2 : 0)).lines) {
+      const own = real && ((sgn) => { const e = ends(sgn * (d.roadway / 2 - d.parkW / 2), false); return [e[0] + (e[0] ? 2 : 0), e[1] - (e[1] < g.len ? 2 : 0)]; });
+      for (const l of R.parkStalls(d, t, t0 + (t0 ? 2 : 0), g.len - t1 - (t1 ? 2 : 0), own || undefined).lines) {
         const a = at(l.s, l.o), b = at(l.s2, l.o2);
         c.moveTo(a[0], a[1]);
         c.lineTo(b[0], b[1]);

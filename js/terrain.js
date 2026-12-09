@@ -1087,7 +1087,7 @@
     s /= 5;
     return s < meta.seaLevel + 0.4 ? meta.seaLevel + BRIDGE_CLEAR : s;
   };
-  function profileOf(poly, offset) {
+  function profileOf(poly, offset, holds) {
     const step = 4, cum = G.cum(poly), len = cum[cum.length - 1], n = Math.max(2, Math.ceil(len / step) + 1);
     const pts = [], zs = new Float32Array(n), wet = new Uint8Array(n), sea = Tn.seaLevel();
     for (let i = 0; i < n; i++) {
@@ -1110,23 +1110,34 @@
       }
     }
     const a = poly[0], b = poly[poly.length - 1], HOLD = Math.min(6, len / 4);
+    // level across the junction itself (the hold, longer where streets merge at a sharp angle and
+    // share ground a long way back), then ease onto the road's own grade
+    const h0 = Math.min(Math.max(HOLD, (holds && holds[0]) || 0), len * 0.4), h1 = Math.min(Math.max(HOLD, (holds && holds[1]) || 0), len * 0.4);
     const za = nodeHeight(a[0], a[1]), zb = nodeHeight(b[0], b[1]);
     const out = [];
     for (let i = 0; i < n; i++) {
       const s = (len * i) / (n - 1);
-      let z = zs[i];
-      // level across the junction itself (HOLD), then ease onto the road's own grade
-      z = za + (z - za) * smooth((s - HOLD) / 28);
-      z = zb + (z - zb) * smooth((len - s - HOLD) / 28);
+      // the pinned line: each end's node height across its hold, a straight ramp between; a short
+      // road never leaves it, so it still meets both of its junctions at their own heights
+      const pin = za + (zb - za) * U.clamp((s - h0) / (len - h0 - h1 || 1), 0, 1);
+      const z = pin + (zs[i] - pin) * smooth((s - h0) / 28) * smooth((len - s - h1) / 28);
       out.push({ x: pts[i][0], y: pts[i][1], z: z + (offset || 0), s, bridge: !!wet[i] });
     }
     return out;
+  }
+  // How far back from each end a road shares ground with another street at its junction.
+  function sharedGround(seg) {
+    const d = R.dims(seg), edge = d.total / 2 + 1;
+    return [0, 1].map((end) => {
+      const far = Math.max(R.lineTrim(seg, end, edge, false), R.lineTrim(seg, end, -edge, false));
+      return far > 8 ? far + 3 : 0; // a right-angle crossing is covered by the usual hold
+    });
   }
   // Profile of a road segment: [{x, y, z, s, bridge}] every ~4 m.
   Tn.roadProfile = function (seg) {
     Tn.regrade();
     let p = grade.profiles.get(seg.id);
-    if (!p) grade.profiles.set(seg.id, (p = profileOf(R.geo(seg).poly, 0)));
+    if (!p) grade.profiles.set(seg.id, (p = profileOf(R.geo(seg).poly, 0, sharedGround(seg))));
     return p;
   };
   Tn.railProfile = function (seg) {

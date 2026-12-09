@@ -354,18 +354,30 @@
         return others.length >= 2 ? Math.max(...others.map((s) => R.dims(s).roadway / 2)) + 1.5 : 0;
       };
       const t0 = trim(seg.from), t1 = trim(seg.to);
-      const mid = (a, b) => a.s >= t0 - 0.01 && b.s <= len - t1 + 0.01;
+      // Each painted line stops where it would run onto another street, as on the 2D map. Near a
+      // junction the paint is laid on finer frames, so lines end where they should, not a frame late.
+      const pf = t0 || t1 ? dense(fr, 1, Math.min(len / 2, 45)) : fr;
+      const ownAt = (off, div) => [t0 ? R.lineTrim(seg, 0, off, div) : 0, len - (t1 ? R.lineTrim(seg, 1, off, div) : 0)];
+      const keep = (off, div) => {
+        const e = ownAt(off, div);
+        return (a, b) => a.s >= e[0] - 0.01 && b.s <= e[1] + 0.01;
+      };
       if (d.sidewalk > 0) {
         // A piece of sidewalk is left out only where it would lie on another street's roadway.
         const me = ways[si], near = ways.filter((o) => o.id !== seg.id && G.boxOverlap(o.box, me.box));
         const fine = near.length ? dense(fr, 1, 22) : fr;
         for (const sgn of [1, -1]) {
-          const off = sgn * (d.roadway / 2 + d.verge + d.sidewalk / 2);
+          const off = sgn * (d.roadway / 2 + d.verge + d.sidewalk / 2), edge = sgn * (d.roadway / 2 + d.verge);
           const clear = (a, b) => {
-            const x = (a.x + b.x) / 2 + ((a.nx + b.nx) / 2) * off, y = (a.y + b.y) / 2 + ((a.ny + b.ny) / 2) * off;
+            const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ux = (a.nx + b.nx) / 2, uy = (a.ny + b.ny) / 2;
+            const x = mx + ux * off, y = my + uy * off;
+            // ...or where its kerb edge would stand out into that roadway, which leaves a stub of
+            // sidewalk poking into the junction where two streets close on each other
+            const kx = mx + ux * edge, ky = my + uy * edge;
             for (const o of near) {
               if (x < o.box[0] || x > o.box[2] || y < o.box[1] || y > o.box[3]) continue;
               if (G.nearestOnPoly(o.poly, x, y).d < o.half + 0.1) return false;
+              if (G.nearestOnPoly(o.poly, kx, ky).d < o.half - 0.25) return false;
             }
             return true;
           };
@@ -381,26 +393,34 @@
         }
       }
       // Painted lines, the same ones the 2D map shows.
-      const dashY = (a) => Math.floor(a.s / 4) % 3 !== 2 && mid(a, a), dashW = (a) => Math.floor(a.s / 4) % 3 === 0 && mid(a, a);
+      const dashed = (off, every) => {
+        const k = keep(off, true);
+        return (a, b) => (every ? Math.floor(a.s / 4) % 3 === 0 : Math.floor(a.s / 4) % 3 !== 2) && k(a, b);
+      };
       const lw = t.laneWidth, pz = lift + 0.02, sh = d.shift || 0;
       if (t.oneWay) {
-        for (let i = 1; i < d.lanes; i++) strip(geo, fr, sh + (-d.lanes / 2 + i) * lw - 0.08, sh + (-d.lanes / 2 + i) * lw + 0.08, pz, white, dashW);
+        for (let i = 1; i < d.lanes; i++) {
+          const o = sh + (-d.lanes / 2 + i) * lw;
+          strip(geo, pf, o - 0.08, o + 0.08, pz, white, dashed(o, true));
+        }
       } else {
         if (t.median > 0 && d.lanes >= 2) {
-          strip(geo, fr, sh - t.median / 2, sh + t.median / 2, 0.2, t.divided ? barrier : green, mid);
-          side(geo, fr, sh + t.median / 2, 0, 0.2, barrier, mid);
-          side(geo, fr, sh - t.median / 2, 0, 0.2, barrier, mid);
+          const mid = keep(sh, true);
+          strip(geo, pf, sh - t.median / 2, sh + t.median / 2, 0.2, t.divided ? barrier : green, mid);
+          side(geo, pf, sh + t.median / 2, 0, 0.2, barrier, mid);
+          side(geo, pf, sh - t.median / 2, 0, 0.2, barrier, mid);
         } else if (d.lanes >= 2 && t.centerLine && t.centerLine !== 'none') {
           if (t.centerLine === 'double') {
-            strip(geo, fr, sh + 0.1, sh + 0.24, pz, yellow, mid);
-            strip(geo, fr, sh - 0.24, sh - 0.1, pz, yellow, mid);
-          } else strip(geo, fr, sh - 0.08, sh + 0.08, pz, yellow, t.centerLine === 'dashed' ? dashY : mid);
+            const mid = keep(sh, true);
+            strip(geo, pf, sh + 0.1, sh + 0.24, pz, yellow, mid);
+            strip(geo, pf, sh - 0.24, sh - 0.1, pz, yellow, mid);
+          } else strip(geo, pf, sh - 0.08, sh + 0.08, pz, yellow, t.centerLine === 'dashed' ? dashed(sh, false) : keep(sh, true));
         }
         const perSide = Math.max(1, Math.floor(d.lanes / 2));
         for (let i = 1; i < perSide; i++) {
           for (const sgn of [1, -1]) {
             const o = sh + sgn * ((t.median || 0) / 2 + i * lw);
-            strip(geo, fr, o - 0.08, o + 0.08, pz, white, dashW);
+            strip(geo, pf, o - 0.08, o + 0.08, pz, white, dashed(o, true));
           }
         }
       }
@@ -408,16 +428,69 @@
       if (d.parkSides && d.parkStyle === 'parallel') {
         for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) {
           const o = sgn * (d.roadway / 2 - d.parkW);
-          strip(geo, fr, o - 0.06, o + 0.06, pz, white, mid);
+          strip(geo, pf, o - 0.06, o + 0.06, pz, white, keep(o, false));
         }
       } else if (d.parkSides) {
         const PP = (s, off) => {
           const f = frameAt(fr, Math.max(0, Math.min(len, s)));
           return w3(f.x + f.nx * off, f.y + f.ny * off, f.z + 0.085);
         };
-        for (const l of R.parkStalls(d, t, t0 + (t0 ? 2 : 0), len - t1 - (t1 ? 2 : 0)).lines) geo.quad(PP(l.s - 0.06, l.o), PP(l.s + 0.06, l.o), PP(l.s2 + 0.06, l.o2), PP(l.s2 - 0.06, l.o2), white);
+        const own = (sgn) => { const e = ownAt(sgn * (d.roadway / 2 - d.parkW / 2), false); return [e[0] + (e[0] ? 2 : 0), e[1] - (e[1] < len ? 2 : 0)]; };
+        for (const l of R.parkStalls(d, t, 0, len, own).lines) geo.quad(PP(l.s - 0.06, l.o), PP(l.s + 0.06, l.o), PP(l.s2 + 0.06, l.o2), PP(l.s2 - 0.06, l.o2), white);
       }
       if (fr.some((f) => f.bridge)) deck(geo, fr, d.total / 2, 0.9, deckCol, (a, b) => a.bridge || b.bridge, Tn.heightAt);
+    }
+    // Junction corners. Every arm of a junction ends square, so where two neighbouring arms turn
+    // away from each other (the outside of a bend, or the back of a Y) a wedge is left between
+    // their ends. It is filled as the 2D map draws it: asphalt out to the kerb and the sidewalk
+    // carried round in a curve from one arm to the next.
+    const wayAt = new Map(ways.map((w) => [w.id, w]));
+    for (const node of D.list(R.NODES)) {
+      if (R.segsAt(node.id).length < 3) continue;
+      const arms = R.junction(node.id).map((a) => {
+        const fr = frOf.get(a.seg.id), t = R.type(a.seg), d = R.dims(a.seg, t);
+        const f = fr && fr[a.end ? fr.length - 1 : 0], sg = a.end ? -1 : 1;
+        // left: the way the arm's left-hand kerb lies from the node, looking out along the arm, taken
+        // from the very cross-section its ribbon ends on so the corner meets it without a crack
+        return f && !f.bridge ? { a, t, d, z: f.z, ang: Math.atan2(a.dir[1], a.dir[0]), left: Math.atan2(f.ny * sg, f.nx * sg) } : null;
+      });
+      if (arms.some((x) => !x)) continue;
+      arms.sort((p, q) => p.ang - q.ang);
+      const mine = new Set(arms.map((x) => x.a.seg.id));
+      const near = ways.filter((o) => !mine.has(o.id) && node.x > o.box[0] - 12 && node.x < o.box[2] + 12 && node.y > o.box[1] - 12 && node.y < o.box[3] + 12);
+      const onRoad = (x, y) => near.some((o) => G.nearestOnPoly(o.poly, x, y).d < o.half + 0.1);
+      for (let i = 0; i < arms.length; i++) {
+        const A = arms[i], B = arms[(i + 1) % arms.length];
+        let gap = B.ang - A.ang;
+        if (gap <= 0) gap += Math.PI * 2;
+        if (gap < Math.PI) continue; // the arms close on each other here: their ribbons already overlap
+        // from A's left kerb round to B's right kerb
+        const a0 = A.left;
+        let span = B.left + Math.PI - a0;
+        while (span < -Math.PI) span += Math.PI * 2;
+        while (span > Math.PI) span -= Math.PI * 2;
+        if (span < 0.03) continue;
+        const steps = Math.max(1, Math.ceil(span / 0.2));
+        const mixd = (u, f) => f(A.d) + (f(B.d) - f(A.d)) * u;
+        const Pt = (u, r, dz) => {
+          const an = a0 + span * u;
+          return w3(node.x + Math.cos(an) * r, node.y + Math.sin(an) * r, A.z + (B.z - A.z) * u + dz);
+        };
+        const road = col(SURF[A.t.surface] || SURF.asphalt), centre = w3(node.x, node.y, (A.z + B.z) / 2 + 0.03);
+        for (let k = 0; k < steps; k++) {
+          const u0 = k / steps, u1 = (k + 1) / steps;
+          const h0 = mixd(u0, (d) => d.roadway / 2), h1 = mixd(u1, (d) => d.roadway / 2);
+          geo.tri(Pt(u0, h0, 0.03), Pt(u1, h1, 0.03), centre, road);
+          const i0 = mixd(u0, (d) => d.roadway / 2 + d.verge), i1 = mixd(u1, (d) => d.roadway / 2 + d.verge);
+          const o0 = mixd(u0, (d) => d.total / 2), o1 = mixd(u1, (d) => d.total / 2);
+          if ((o0 + o1) / 2 - (i0 + i1) / 2 < 0.2) continue; // no sidewalk on this corner
+          const um = (u0 + u1) / 2, an = a0 + span * um, rm = (i0 + i1 + o0 + o1) / 4;
+          if (onRoad(node.x + Math.cos(an) * rm, node.y + Math.sin(an) * rm)) continue;
+          geo.quad(Pt(u0, o0, 0.17), Pt(u1, o1, 0.17), Pt(u1, i1, 0.17), Pt(u0, i0, 0.17), walk);
+          geo.quad(Pt(u0, h0, 0), Pt(u1, h1, 0), Pt(u1, h1, 0.17), Pt(u0, h0, 0.17), walk);
+          if (i0 - h0 > 0.05 || i1 - h1 > 0.05) geo.quad(Pt(u0, i0, 0.165), Pt(u1, i1, 0.165), Pt(u1, h1, 0.165), Pt(u0, h0, 0.165), vergeCol);
+        }
+      }
     }
     // Hand-painted markings: crosswalks, stop lines, turn arrows and parking bays.
     const MK = MB.markings;
