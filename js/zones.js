@@ -25,11 +25,23 @@
     industrial: { low: [36, 46], medium: [50, 60], high: [70, 80] },
     civic: { low: [36, 42], medium: [40, 46], high: [46, 50] },
   };
-  Z.spec = (use, density) => {
+  // A biome may lay out its own lots (Old Town's are a fraction of a suburban one).
+  Z.spec = (use, density, biomeId) => {
+    const biome = biomeId && D.get('styleLibrary.biomes', biomeId);
+    const own = biome && biome.lots && biome.lots[use] && biome.lots[use][density];
+    if (own && own[0] > 3 && own[1] > 3) return { width: +own[0], depth: +own[1] };
     const table = SPEC[use] || SPEC.residential;
     // only homes come in estate size; anything else zoned "estate" is laid out as low density
     const s = table[density] || (density === 'estate' && table.low) || SPEC.residential.medium;
     return { width: s[0], depth: s[1] };
+  };
+  // The biome a zone builds in: its own, else the one painted under the middle of its street.
+  Z.biomeOf = function (zone, segId) {
+    if (zone && zone.biome) return zone.biome;
+    const seg = R.seg(segId || (zone && zone.segment));
+    if (!seg || !MB.buildings) return D.world.meta.baseBiome;
+    const g = R.geo(seg), a = g.poly[0], b = g.poly[g.poly.length - 1];
+    return MB.buildings.biomeAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
   };
   Z.use = (id) => Z.USES.find((u) => u.id === id) || Z.USES[0];
   const GAP = 0.5; // meters between the sidewalk edge and the lot line
@@ -42,8 +54,8 @@
   Z.setZone = function (segId, side, use, density, extra) {
     const seg = R.seg(segId);
     if (seg && (R.type(seg).ring || seg.roundabout)) return; // roundabout rings carry no frontage (alleys may be zoned by hand)
-    const spec = Z.spec(use, density);
     const cur = Z.zoneAt(segId, side);
+    const spec = Z.spec(use, density, (extra && extra.biome) || Z.biomeOf(extra && 'biome' in extra ? null : cur, segId));
     const patch = Object.assign({ use, density, depth: spec.depth }, extra || {});
     if (cur) D.update(ZONES, cur.id, patch);
     else D.add(ZONES, Object.assign({ id: D.uid('z', ZONES), biome: null, segment: segId, side, polygon: [] }, patch));
@@ -190,7 +202,7 @@
     const straight = g.poly.length === 2;
     const line = (s0, s1, o) => (straight ? [sideLine(g, zone.side, s0, s0, o)[0], sideLine(g, zone.side, s1, s1, o)[0]] : sideLine(g, zone.side, s0, s1, o));
     const band = [...line(c0, c0 + L, off), ...line(c0, c0 + L, off + zone.depth).reverse()];
-    const width = Z.spec(zone.use, zone.density).width;
+    const width = Z.spec(zone.use, zone.density, Z.biomeOf(zone)).width;
     const n = Math.max(1, Math.round(L / width));
     const lots = [];
     // only the fronts that could come within reach of this band
@@ -276,7 +288,7 @@
       const lay = layout(zone, fronts);
       lays.set(zone.id, lay);
       if (!lay) continue;
-      const tol = Math.min(16, Z.spec(zone.use, zone.density).width * 0.8);
+      const tol = Math.min(16, Z.spec(zone.use, zone.density, Z.biomeOf(zone)).width * 0.8);
       for (const cand of lay.lots) {
         cand.mid = frontMid(cand.front);
         cand.tol = tol;

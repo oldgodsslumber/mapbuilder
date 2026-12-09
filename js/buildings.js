@@ -95,6 +95,15 @@
       } else cands.push({ v: t.id, w: f.w });
     }
     if (own.length) cands = own;
+    // Row houses come in runs: a stretch of street (about three lots) is all rows or none, so
+    // one is never built alone. The stretch, not the building's seed, decides.
+    const isRow = (c) => !!(D.get(TYPES, c.v) || {}).rowHouse;
+    const rows = cands.filter(isRow);
+    if (rows.length && rows.length < cands.length) {
+      const sum = (l) => l.reduce((a, c) => a + c.w, 0), c = P.centroid(lot.polygon);
+      const stretch = (B.hash(zone.id + '|row|' + Math.floor(c[0] / 34) + '|' + Math.floor(c[1] / 34)) >>> 0) / 4294967296;
+      cands = stretch < sum(rows) / sum(cands) ? rows : cands.filter((c2) => !isRow(c2));
+    }
     if (!cands.length) for (const t of types) for (const f of t.fills || []) if (f.use === zone.use && !f.biome) cands.push({ v: t.id, w: f.w });
     return cands.length ? B.pick(B.rng(seed, 'type'), cands) : types[0].id;
   };
@@ -451,7 +460,9 @@
     }
     r.footprint = fp ? fp.polygon : [];
     const [f0, f1] = type.floors || [1, 2];
-    r.floors = has('floors') ? ov.floors : f0 + Math.floor(B.rng(seed, 'floors')() * (f1 - f0 + 1));
+    // tallShare: how often the type reaches its top floor count; without it every count is as likely
+    const fr0 = B.rng(seed, 'floors')();
+    r.floors = has('floors') ? ov.floors : type.tallShare != null && f1 > f0 ? (fr0 < type.tallShare ? f1 : f0 + Math.floor((fr0 - type.tallShare) / (1 - type.tallShare) * (f1 - f0))) : f0 + Math.floor(fr0 * (f1 - f0 + 1));
     if (design) r.floorHeight = design.floorHeight || 3.5;
     r.height = Math.round(r.floors * (r.floorHeight || type.floorHeight || 3.2) * 10) / 10;
     r.wallMaterial = has('wallMaterial') ? ov.wallMaterial : B.pick(B.rng(seed, 'wallMaterial'), design || !B.character(type) || !(type.wallMaterials || []).length ? options(biome.wallMaterials, design ? null : type.wallMaterials, GLOBAL.wallMaterial)

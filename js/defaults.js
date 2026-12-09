@@ -219,7 +219,9 @@
   // and saltbox roofs, small-paned windows, white or cream trim, a little brick for the grand houses.
   biomes.push({
     id: 'old-town-marblehead', name: 'Old Town Marblehead', color: '#a8553f',
-    wallColors: W('#7c2f2a:4,#d1b060:4,#e8dcc0:3,#f2efe6:3,#5f7a92:3,#8f9a7c:2,#8a9aa3:2,#6b5644:2,#4f5d48,#b8734f,#3d4347'),
+    wallColors: W('#f2efe6:5,#e8dcc0:4,#d1b060:4,#7c2f2a:3,#5f7a92:3,#c5c8c4:3,#8a9aa3:2,#8f9a7c:2,#6b5644:2,#4f5d48,#b8734f'),
+    // house lots here are a fraction of a suburban one: frontage and depth in metres, by density
+    lots: { residential: { low: [14, 28], medium: [10.5, 24] } },
     wallMaterials: W('clapboard:8,shingle:2,brick'),
     roofTypes: W('gable:6,gambrel:3,saltbox:2,hip:2,cross-gable'), roofColors: W('#3a3d42:3,#4a4640:3,#5a5148:2,#6b5a4c'),
     roofMaterials: W('asphalt-shingle:5,wood-shake:4,slate:2'),
@@ -263,8 +265,16 @@
   buildingTypes.push(T({
     id: 'colonial-house', name: 'Colonial house',
     fills: [{ use: 'residential', density: 'low', w: 4, biome: 'old-town-marblehead' }, { use: 'residential', density: 'medium', w: 4, biome: 'old-town-marblehead' }],
-    floors: [2, 3], floorHeight: 2.8, setbacks: { front: 1, side: 1.5, rear: 6 }, driveway: 0, maxWidth: 12, maxDepth: 10, roofTypes: ['gable', 'gambrel', 'saltbox', 'hip', 'cross-gable'], yardTrees: [0, 2], notch: 0.3,
+    floors: [2, 3], tallShare: 0.15, floorHeight: 2.8, setbacks: { front: 1, side: 1, rear: 6 }, driveway: 0, maxWidth: 12, maxDepth: 7, roofTypes: ['gable', 'gambrel', 'saltbox', 'hip', 'cross-gable'], yardTrees: [0, 2], notch: 0.3,
   }));
+  // A colonial row house: wall to wall with its neighbours, eaves to the lane. rowHouse makes
+  // the fill come in runs of a few lots, never one house alone with blank side walls.
+  buildingTypes.push(T({
+    id: 'colonial-row', name: 'Colonial row house', rowHouse: true,
+    fills: [{ use: 'residential', density: 'low', w: 0.6, biome: 'old-town-marblehead' }, { use: 'residential', density: 'medium', w: 1.6, biome: 'old-town-marblehead' }],
+    floors: [2, 3], tallShare: 0.3, floorHeight: 2.8, setbacks: { front: 0.8, side: 0, rear: 6 }, driveway: 0, maxWidth: 16, maxDepth: 8, roofTypes: ['gable', 'gambrel'], yardTrees: [0, 1], notch: 0,
+  }));
+  const oldTownBefore = { wallColors: '#7c2f2a,#d1b060,#e8dcc0,#f2efe6,#5f7a92,#8f9a7c,#8a9aa3,#6b5644,#4f5d48,#b8734f,#3d4347' };
 
   // What a building type is built as: it decides the pieces only that kind of building has (a
   // steeple, engine bays, a pump canopy...) and, here, the walls, roofs and windows that suit it.
@@ -310,6 +320,7 @@
   applyLooks(buildingTypes);
 
   MB.defaults = {
+    oldTownBefore,
     vocab,
     applyAdded,
     applyLooks,

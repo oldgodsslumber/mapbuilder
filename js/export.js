@@ -164,11 +164,11 @@
       heightPng = Uint8Array.from(atob(tm.heightmapPng16), (c) => c.charCodeAt(0));
       out.terrain = {
         heightmapFile: 'heightmap.png', bitDepth: 16, samples: tm.size, sampleMeters: tm.sampleMeters, originX: tm.originX, originY: tm.originY, sizeMeters: (tm.size - 1) * tm.sampleMeters,
-        minHeight: tm.minHeight, maxHeight: tm.maxHeight, seaLevel: tm.seaLevel, firstRow: 'north',
+        minHeight: tm.minHeight, maxHeight: tm.maxHeight, seaLevel: tm.seaLevel, realSeaLevel: tm.realSeaLevel || 0, firstRow: 'north',
         decode: 'height in metres = minHeight + (pixel / 65535) * (maxHeight - minHeight); column 0 is the west edge, row 0 the north edge',
         note: 'This is the painted ground. Roads, rail and building pads are graded on top of it in the editor; their heights are given per road point and per building (groundHeight).',
       };
-    } else out.terrain = { heightmapFile: null, flatHeight: Tn.BASE, seaLevel: 0 };
+    } else out.terrain = { heightmapFile: null, flatHeight: Tn.BASE, seaLevel: 0, realSeaLevel: 0 };
     out.water = U.clone(w.water);
     out.biomeRegions = U.clone(w.biomeRegions);
 
@@ -255,7 +255,7 @@
       for (const g of w.greenery) {
         const ta = TG.areaOf(g.id);
         if (!ta) continue;
-        const list = TG.forArea(g), c = P.centroid(g.polygon);
+        const all = TG.forArea(g), list = all.filter((t) => t.src.source !== 'under'), c = P.centroid(g.polygon);
         const biome = B.biome(B.biomeAt(c[0], c[1]));
         const area = Math.abs(P.area(g.polygon)) - (g.holes || []).reduce((a, hole) => a + Math.abs(P.area(hole)), 0);
         out.forestAreas.push({
@@ -263,8 +263,10 @@
           density: ta.density, treesPer100m2: r2(ta.density * 2.5), clearings: ta.clearings, seed: ta.seed,
           species: ta.species ? [{ v: ta.species, w: 1 }] : U.clone(biome.treeSpecies || [{ v: 'maple', w: 1 }]), biome: biome.id,
           editorTreeCount: list.length, treesListed: !!opts.forestTrees,
+          // bushes and ferns under the trees: how thick (0..1) and which
+          undergrowth: r2(TG.undergrowth(g, ta)), shrubsPer100m2: r2(TG.undergrowth(g, ta) * TG.UNDER_PER_100), shrubSpecies: U.clone(TG.shrubMix(biome)), editorShrubCount: all.length - list.length,
         });
-        if (opts.forestTrees) for (const t of list) push(t, 'area', ta.id);
+        if (opts.forestTrees) for (const t of all) push(t, t.src.source === 'under' ? 'undergrowth' : 'area', ta.id);
       }
     } finally {
       TG.forceAll = prevForce;
@@ -289,7 +291,7 @@
       if (b.designId) count(m.designs, b.designId);
     }
     for (const t of trees) count(m.treeSpecies, t.species);
-    for (const a of out.forestAreas) for (const s of a.species) if (!m.treeSpecies.has(s.v)) m.treeSpecies.set(s.v, 0);
+    for (const a of out.forestAreas) for (const s of a.species.concat(a.undergrowth > 0 ? a.shrubSpecies : [])) if (!m.treeSpecies.has(s.v)) m.treeSpecies.set(s.v, 0);
     for (const s of out.roads.segments) {
       count(m.roadSurfaces, s.resolved.surface);
       count(m.roadTypes, s.roadType);

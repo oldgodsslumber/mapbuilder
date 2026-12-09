@@ -18,13 +18,36 @@
     { id: 'live-oak', name: 'Live oak', color: '#3f7240', crown: 8 },
     { id: 'magnolia', name: 'Magnolia', color: '#4d8a5c', crown: 5 },
     { id: 'mesquite', name: 'Mesquite', color: '#8a9a55', crown: 4.5 },
-    { id: 'palo-verde', name: 'Palo verde', color: '#a3b34a', crown: 4 }
+    { id: 'palo-verde', name: 'Palo verde', color: '#a3b34a', crown: 4 },
+    // what grows under the trees of a forest
+    { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
+    { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },
+    { id: 'huckleberry', name: 'Bush · huckleberry', color: '#4c7a3c', crown: 1.4, shrub: true },
+    { id: 'bramble', name: 'Bush · bramble thicket', color: '#3e6b35', crown: 2, shrub: true },
+    { id: 'sagebrush', name: 'Bush · sagebrush', color: '#8f9f7a', crown: 1.3, shrub: true },
+    { id: 'creosote', name: 'Bush · creosote', color: '#7a8a4a', crown: 1.7, shrub: true },
+    { id: 'palmetto', name: 'Bush · saw palmetto', color: '#5a8f5a', crown: 1.8, shrub: true }
   );
 
   // Default fill per greenery kind: trees per 100 m² at density 1 is 2.5.
   // Clearings start at 0 (an even fill); the area's Clearings slider opens gaps on purpose.
   const FILL = { forest: { density: 0.85, clearings: 0 }, park: { density: 0.18, clearings: 0 }, lawn: { density: 0.03, clearings: 0 } };
   const MAX_PER_100 = 2.5;
+  // Undergrowth: bushes and ferns under the trees, in thickets with open floor between. 0..1 per
+  // area (treeArea.undergrowth); an area that has never had it set takes its kind's usual amount.
+  const UNDER = { forest: 0.5, park: 0.06, lawn: 0 }, UNDER_CELL = 3, UNDER_PER_100 = 3;
+  TG.undergrowth = (g, ta) => (ta && ta.undergrowth != null ? ta.undergrowth : UNDER[g.kind] || 0);
+  TG.UNDER_PER_100 = UNDER_PER_100;
+  // Which bushes: the biome's own list if it has one, else what suits its trees.
+  TG.shrubMix = function (biome) {
+    if (biome.shrubSpecies && biome.shrubSpecies.length) return biome.shrubSpecies;
+    const has = (id) => (biome.treeSpecies || []).some((s) => s.v === id);
+    const mix = (...list) => list.map(([v, w]) => ({ v, w }));
+    if (has('mesquite') || has('palo-verde')) return mix(['sagebrush', 4], ['creosote', 3]);
+    if (has('live-oak') || has('magnolia')) return mix(['palmetto', 4], ['fern', 3], ['bramble', 1]);
+    if (has('douglas-fir') || has('cedar')) return mix(['fern', 5], ['huckleberry', 3], ['bramble', 1]);
+    return mix(['fern', 4], ['mountain-laurel', 2], ['huckleberry', 2], ['bramble', 2]);
+  };
 
   // ---- removals ----------------------------------------------------------------------------
 
@@ -300,7 +323,36 @@
         }
       }
     }
-    const raw = keep(out, 'area', g.id);
+    // the undergrowth, on a finer grid of its own; noise gathers it into thickets
+    const under = TG.undergrowth(g, ta), low = [];
+    if (under > 0.001) {
+      const box = G.bbox(g.polygon), shape = { polygon: g.polygon, holes: g.holes || [] }, cell = UNDER_CELL;
+      const c0 = Math.floor(box[0] / cell), r0 = Math.floor(box[1] / cell);
+      const cols = Math.ceil(box[2] / cell) - c0, rows = Math.ceil(box[3] / cell) - r0;
+      const centroid = P.centroid(g.polygon), mix = TG.shrubMix(B.biome(B.biomeAt(centroid[0], centroid[1])));
+      const clearScale = 28 + clearings * 40;
+      // a cell holds a bush with chance top * (noise squared * 3.6): thick in places, bare in others
+      const top = Math.min(1, (under * UNDER_PER_100 * cell * cell) / 100);
+      if (cols * rows < 1500000) {
+        for (let cy = 0; cy < rows; cy++) {
+          for (let cx = 0; cx < cols; cx++) {
+            const rng = U.mulberry32(B.hash(seed + '|u|' + (c0 + cx) + '|' + (r0 + cy)));
+            const roll = rng();
+            if (roll > top * 3.6) continue;
+            const x = (c0 + cx + 0.1 + rng() * 0.8) * cell, y = (r0 + cy + 0.1 + rng() * 0.8) * cell;
+            const n = noise(x / 13, y / 13, seed + 17);
+            if (roll > top * 3.6 * n * n) continue;
+            if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
+            if (!P.inShape(shape, x, y) || wet(x, y)) continue;
+            const t = tree(x, y, B.pick(rng, mix), rng, 'under', g.id, cy * cols + cx);
+            t.scale = Math.round((0.7 + rng() * 0.7) * 100) / 100;
+            low.push(t);
+          }
+        }
+      }
+    }
+    // bushes first, so the map draws the tree crowns over them
+    const raw = keep(low, 'under', g.id).concat(keep(out, 'area', g.id));
     c = { polygon: g.polygon, version, kind: g.kind, raw, blockVersion, trees: offProperty(g, raw) };
     areaCache.set(g.id, c);
     return c.trees;
@@ -363,7 +415,7 @@
     if (!ta) return [ui.note('Farmland has no tree fill.')];
     const upd = (patch) => D.transact('Edit tree fill', () => D.update(AREAS, ta.id, patch));
     const slider = (key, label) => {
-      const inp = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: ta[key] });
+      const inp = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: key === 'undergrowth' ? TG.undergrowth(g, ta) : ta[key], id: 'fill-' + key });
       inp.addEventListener('input', () => {
         if (!D.inTx()) D.begin('Edit tree fill');
         D.update(AREAS, ta.id, { [key]: +inp.value });
@@ -376,9 +428,12 @@
       ui.title('Tree fill'),
       slider('density', 'Density'),
       slider('clearings', 'Clearings'),
+      slider('undergrowth', 'Undergrowth'),
       ui.field('Species', ui.select(ta.species || '', [['', 'From the biome'], ...Tr.SPECIES.map((s) => [s.id, s.name])], (v) => upd({ species: v || null }))),
-      ui.readout('Trees', String(TG.forArea(g).length)),
-      ui.actions([h('button', { class: 'btn', onclick: () => D.transact('Reroll trees', () => { D.update(AREAS, ta.id, { seed: Math.floor(Math.random() * 100000) }); TG.clearRemovals('area', g.id); }) }, 'Reroll trees')]),
+      ui.readout('Trees', String(TG.forArea(g).filter((t) => t.src.source !== 'under').length)),
+      ui.readout('Bushes', String(TG.forArea(g).filter((t) => t.src.source === 'under').length)),
+      ui.actions([h('button', { class: 'btn', onclick: () => D.transact('Reroll trees', () => { D.update(AREAS, ta.id, { seed: Math.floor(Math.random() * 100000) }); TG.clearRemovals('area', g.id); TG.clearRemovals('under', g.id); }) }, 'Reroll trees')]),
+      ui.note('Undergrowth is the bushes and ferns under the trees. Which ones grow comes from the biome.'),
     ];
   };
 

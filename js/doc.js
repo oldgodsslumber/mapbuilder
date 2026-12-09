@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 10;
+  const VERSION = 11;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -70,6 +70,28 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 10 -> 11: Old Town Marblehead is laid out as it is built: narrow lots, smaller houses
+    // (mostly two floors), a lighter palette, and runs of row houses. Entries the map's owner
+    // changed are kept; where Old Town is in use, lots are laid out and buildings looked over again.
+    10(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary(), id = 'old-town-marblehead';
+      const nb = d.biomes.find((x) => x.id === id), ob = lib.biomes.find((x) => x.id === id);
+      if (!nb || !ob) return;
+      if (!ob.lots) ob.lots = nb.lots;
+      if ((ob.wallColors || []).map((c) => c.v).join() === MB.defaults.oldTownBefore.wallColors) ob.wallColors = nb.wallColors;
+      const nt = d.buildingTypes.find((x) => x.id === 'colonial-house'), ot = lib.buildingTypes.find((x) => x.id === 'colonial-house');
+      if (nt && ot && ot.tallShare == null && ot.maxDepth === 10 && ot.setbacks && ot.setbacks.side === 1.5) Object.assign(ot, { tallShare: nt.tallShare, maxDepth: nt.maxDepth, setbacks: nt.setbacks });
+      const row = d.buildingTypes.find((x) => x.id === 'colonial-row');
+      if (row && !lib.buildingTypes.some((x) => x.id === 'colonial-row')) lib.buildingTypes.push(row);
+      const used = w.meta && w.meta.baseBiome === id || (w.zones || []).some((z) => z.biome === id) || (w.biomeRegions || []).some((r) => r.biome === id);
+      if (used && (w.zones || []).length) {
+        for (const z of w.zones) if (z.biome === id && z.use === 'residential' && nb.lots.residential[z.density] && (z.depth === 34 || z.depth === 40)) z.depth = nb.lots.residential[z.density][1];
+        w.pendingRelot = true;
+        w.pendingRelook = true;
+      }
+    },
     // 9 -> 10: shops, offices, warehouses and civic buildings stop looking like houses. The built-in
     // types take walls, roofs and windows of their own (lists the map's owner changed are kept),
     // and buildings are looked over again; locked values stay.

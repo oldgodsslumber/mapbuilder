@@ -639,6 +639,7 @@
       ui.field('Covers', ui.select(String(size), [...new Set([...Tn.SIZES, size])].sort((a, b) => a - b).map((s) => [String(s), `${U.fmtLen(s)} × ${U.fmtLen(s)}`]), (v) => Tn.resize(+v))),
       ui.readout('Detail', `one height every ${U.r2(meta.sampleMeters)} m`),
       ui.field('Sea level (m)', ui.num(meta.seaLevel, { step: 0.5, min: -500, max: 4000 }, (v) => v != null && Tn.setSeaLevel(v))),
+      meta.realSeaLevel ? ui.readout('Stands for', `${(+meta.realSeaLevel).toFixed(1)} m above the real sea`) : null,
       m.inside ? ui.readout('Under the pointer', `${(Tn.heightAt(m.x, m.y) - meta.seaLevel).toFixed(1)} m ${Tn.heightAt(m.x, m.y) < meta.seaLevel ? 'deep' : 'above the sea'}`) : null,
       ui.actions([h('button', { class: 'btn', onclick: () => Tn.openImport() }, 'Import real elevation…')]),
       ui.note('Ground below sea level is water, so the coastline is wherever the land crosses it. Raising or lowering the sea moves every coastline on the map, stamped ones included. Roads cut and fill their own path and buildings get a level pad; you see that in 3D.'),
@@ -814,7 +815,9 @@
   // sea-floor guess that reads above zero in patches, which stamps islands that do not exist; the
   // map knows where the water is. Returns a function (lx, ly) -> 0 land .. 1 sea, or null when
   // the picture cannot be used (then the heights alone decide).
-  async function coastMask(card, elAt, waterBelow) {
+  // Where the card's map picture is blue (water, and the blue lettering and ferry lines drawn
+  // over it), as {blue, W, Hh}; null when the picture cannot be read.
+  async function cardBlue(card) {
     if (card.source !== 'osm') return null;
     MB.ref.ensure(card);
     const res = MB.ref.res.get(card.id);
@@ -829,12 +832,74 @@
     cx.drawImage(bmp, 0, 0, W, Hh);
     let px;
     try { px = cx.getImageData(0, 0, W, Hh).data; } catch (e) { return null; }
-    // map water, and the blue lettering and ferry lines drawn over it
     const blue = new Uint8Array(W * Hh);
     for (let i = 0, q = 0; i < blue.length; i++, q += 4) {
       const r = px[q], g = px[q + 1], b = px[q + 2];
       if (b - r > 30 && g - r > 8 && b >= g - 6) blue[i] = 1;
     }
+    return { blue, W, Hh };
+  }
+  // The real-world height of the water this card should be measured from. By the ocean that is
+  // zero, but Chicago's lake is 175 m up and Denver has no sea at all: stamped as they are, the
+  // whole city would stand that far above the map's sea with no water in sight. So heights are
+  // stamped relative to a water level: the sea, else the big lake on the card, else just under
+  // the card's lowest ground. Returns {level, kind: 'sea' | 'lake' | 'low', share}.
+  Tn.detectWater = async function (card, onProgress) {
+    const dem = await Tn.loadDem(card, onProgress);
+    const [w, s, e, n] = card.bbox;
+    const cx = (lon2x(w, 0) + lon2x(e, 0)) / 2, cy = (lat2y(n, 0) + lat2y(s, 0)) / 2;
+    const k = 156543.03392804097 * Math.cos((((s + n) / 2) * Math.PI) / 180), zf = 2 ** dem.z;
+    const elAt = (lx, ly) => demAt(dem, (cx + lx / k) * zf, (cy - ly / k) * zf);
+    // every height on the card, coarsely
+    const GN = 160, all = new Float32Array(GN * GN);
+    let lowest = Infinity;
+    for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) {
+      const v = elAt(((i + 0.5) / GN - 0.5) * card.wMeters, (0.5 - (j + 0.5) / GN) * card.hMeters);
+      all[j * GN + i] = v;
+      if (v < lowest) lowest = v;
+    }
+    const median = (a) => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+    const found = []; // bodies of water: {level, share}
+    const pic = await cardBlue(card);
+    if (pic) {
+      const { blue, W, Hh } = pic, stack = new Int32Array(W * Hh), mw = card.wMeters / W, mh = card.hMeters / Hh;
+      for (let start = 0; start < blue.length; start++) {
+        if (blue[start] !== 1) continue;
+        let top = 0, count = 0;
+        const els = [];
+        stack[top++] = start;
+        blue[start] = 2;
+        while (top) {
+          const i = stack[--top], x = i % W, y = (i - x) / W;
+          if ((count++ & 7) === 0) els.push(elAt((x + 0.5) * mw - card.wMeters / 2, card.hMeters / 2 - (y + 0.5) * mh));
+          if (x > 0 && blue[i - 1] === 1) { blue[i - 1] = 2; stack[top++] = i - 1; }
+          if (x < W - 1 && blue[i + 1] === 1) { blue[i + 1] = 2; stack[top++] = i + 1; }
+          if (y > 0 && blue[i - W] === 1) { blue[i - W] = 2; stack[top++] = i - W; }
+          if (y < Hh - 1 && blue[i + W] === 1) { blue[i + W] = 2; stack[top++] = i + W; }
+        }
+        if (count / blue.length >= 0.01) found.push({ level: median(els), share: count / blue.length });
+      }
+    } else {
+      // no picture: still water is the one height a great many samples share exactly
+      const bins = new Map();
+      for (let i = 0; i < all.length; i++) { const b = Math.round(all[i] * 5); bins.set(b, (bins.get(b) || 0) + 1); }
+      let best = null;
+      for (const [b, c] of bins) if (!best || c > best[1]) best = [b, c];
+      if (best && best[1] / all.length >= 0.08) found.push({ level: best[0] / 5, share: best[1] / all.length });
+    }
+    // the ocean wins; so does any card whose ground comes down to it
+    const sea = found.find((f) => f.level <= 3);
+    if (sea || lowest <= 3) return { level: 0, kind: 'sea', share: sea ? sea.share : 0 };
+    // a lake counts only when it is the bottom of the card: a pond up a hill would drown, and
+    // flatten, everything below it
+    const lakes = found.filter((f) => f.level - lowest <= 3).sort((a, b) => b.share - a.share);
+    if (lakes.length) return { level: Math.round(lakes[0].level * 10) / 10, kind: 'lake', share: lakes[0].share };
+    return { level: Math.floor(lowest) - 2, kind: 'low', share: 0 };
+  };
+  async function coastMask(card, elAt, waterBelow) {
+    const pic = await cardBlue(card);
+    if (!pic) return null;
+    const { blue, W, Hh } = pic;
     // Patches of blue: one that reaches real sea level is sea. A pond up a hill, a pool or a
     // blue sign has no ground that low under it and stays land at its real height.
     const seaM = new Uint8Array(W * Hh), stack = new Int32Array(W * Hh), mw = card.wMeters / W, mh = card.hMeters / Hh;
@@ -902,6 +967,14 @@
     const dem = await Tn.loadDem(card, onProgress);
     card = D.get(MB.ref.CARDS, card.id) || card;
     const o = Object.assign({ heightScale: card.scale, seaDepth: 3, waterBelow: 1 }, opts || {});
+    // The real height that becomes the map's sea level: what was asked for, else the one this
+    // map already uses (so neighbouring cards meet), else found from the card.
+    let found = null;
+    if (o.waterLevel == null || isNaN(o.waterLevel)) {
+      if (meta.realSeaLevel != null) o.waterLevel = meta.realSeaLevel;
+      else { found = await Tn.detectWater(card, onProgress); o.waterLevel = found.level; }
+    }
+    const datum = +o.waterLevel;
     const corners = MB.ref.corners(card);
     const r = range(G.bbox(corners), 1);
     if (!r) throw new Error('The card is outside the terrain. Make the terrain cover a larger area first.');
@@ -909,10 +982,10 @@
     const cx = (lon2x(w, 0) + lon2x(e, 0)) / 2, cy = (lat2y(n, 0) + lat2y(s, 0)) / 2;
     const k = 156543.03392804097 * Math.cos((((s + n) / 2) * Math.PI) / 180), zf = 2 ** dem.z;
     const hw = card.wMeters / 2, hh = card.hMeters / 2, feather = Math.min(hw, hh) * 0.12, c = meta.sampleMeters, sea = meta.seaLevel;
-    const elAt = (lx, ly) => demAt(dem, (cx + lx / k) * zf, (cy - ly / k) * zf);
+    const elAt = (lx, ly) => demAt(dem, (cx + lx / k) * zf, (cy - ly / k) * zf) - datum;
     const mask = o.coast === 'heights' ? null : await coastMask(card, elAt, o.waterBelow);
     const before = Tn.snapshot();
-    // real height at a point of the card, in metres above the real sea; open water comes back deep
+    // real height at a point of the card, in metres above the water level; open water comes back deep
     const real = (lx, ly) => {
       const el = elAt(lx, ly);
       if (mask) {
@@ -965,10 +1038,11 @@
     }
     const rec = outside === 'sea' ? [0, 0, N - 1, N - 1] : r;
     D.transact('Import elevation', () => {
-      D.update(MB.ref.CARDS, card.id, { elevation: { heightScale: o.heightScale, seaDepth: o.seaDepth, waterBelow: o.waterBelow, outside: o.outside || 'auto' } });
+      D.update(MB.ref.CARDS, card.id, { elevation: { heightScale: o.heightScale, seaDepth: o.seaDepth, waterBelow: o.waterBelow, outside: o.outside || 'auto', waterLevel: datum } });
+      if (meta.realSeaLevel !== datum) D.update('terrain', null, { realSeaLevel: datum });
       record(before, rec, 'Import elevation');
     });
-    return { samples: count, min: lo, max: hi, water: wet / Math.max(1, count), zoom: dem.z, outside, flooded, coast: mask ? 'map' : 'heights' };
+    return { samples: count, min: lo, max: hi, water: wet / Math.max(1, count), zoom: dem.z, outside, flooded, coast: mask ? 'map' : 'heights', waterLevel: datum, waterKind: found ? found.kind : 'given' };
   };
   Tn.openImport = function () {
     const ui = MB.ui;
@@ -989,6 +1063,13 @@
       ],
     });
   };
+  function levelText(v, kind) {
+    const m = (+v).toFixed(1).replace(/\.0$/, '') + ' m';
+    if (kind === 'sea') return 'This card is by the sea: heights are measured from the real sea.';
+    if (kind === 'lake') return `The water on this card is ${m} above the real sea; that becomes the map's sea level.`;
+    if (kind === 'low') return `No sea or lake on this card: its lowest ground is just over ${m}, which becomes the map's sea level.`;
+    return `Real height ${m} becomes the map's sea level.`;
+  }
   function stampPrefs(id) {
     try { return JSON.parse(localStorage.getItem('mb.stamp.' + id) || 'null') || {}; } catch (e) { return {}; }
   }
@@ -1005,27 +1086,46 @@
     const depth = ui.num(el.seaDepth != null ? el.seaDepth : 3, { min: 0.5, max: 100, step: 0.5 }, () => {});
     const below = ui.num(el.waterBelow != null ? el.waterBelow : 1, { min: 0, max: 20, step: 0.25, title: 'The coastline comes from the card\'s map: blue on the map is sea. Water on the map whose real ground is higher than this (a pond up a hill) stays as land. Only if the map picture is missing does this height alone decide what is sea.' }, () => {});
     const around = ui.select(el.outside || 'auto', [['auto', 'Automatic'], ['sea', 'Open sea'], ['keep', 'Leave as it is']], () => {});
+    // the real height that lands on the map's sea level; empty = work it out
+    const mapLevel = Tn.exists() && meta.realSeaLevel != null ? meta.realSeaLevel : null;
+    const level = ui.num(el.waterLevel != null ? el.waterLevel : mapLevel, { min: -500, max: 9000, step: 0.1, placeholder: 'Auto', style: { width: '84px', minWidth: '0' }, title: 'The real-world height, in metres above the true sea, that becomes this map\'s sea level. Zero by the ocean; about 175 for Chicago, whose lake sits that high. Leave it empty and it is found from the card: the sea, else the big lake on it, else just under its lowest ground. Every card on one map should use the same number so their edges meet.' }, () => {});
+    level.id = 'stamp-level';
+    const readLevel = () => (level.value === '' || isNaN(+level.value) ? null : +level.value);
+    const find = h('button', { class: 'btn', id: 'stamp-detect', title: 'Read the water level off this card', onclick: async () => {
+      find.disabled = true;
+      try {
+        const f = await Tn.detectWater(card, (a, b) => (status.textContent = `Fetching elevation… ${a} / ${b}`));
+        level.value = f.level;
+        keep();
+        status.textContent = levelText(f.level, f.kind);
+      } catch (e) {
+        console.error(e);
+        status.textContent = 'Could not read the elevation: ' + e.message;
+      }
+      find.disabled = false;
+    } }, 'Find');
     around.id = 'stamp-outside';
     below.id = 'stamp-below';
     depth.id = 'stamp-depth';
     scale.id = 'stamp-scale';
-    const keep = () => saveStampPrefs(card.id, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value });
-    for (const f of [scale, depth, below, around]) { f.addEventListener('input', keep); f.addEventListener('change', keep); }
+    const keep = () => saveStampPrefs(card.id, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value, waterLevel: readLevel() });
+    for (const f of [scale, depth, below, around, level]) { f.addEventListener('input', keep); f.addEventListener('change', keep); }
     around.title = 'What the untouched ground around the card becomes. Automatic: open sea when the edges of the card are mostly water (an island, a peninsula, a harbour), otherwise the ground is left alone. Ground you have already painted, dug or stamped is never changed.';
     const status = h('div', { class: 'note' }, card.elevation ? 'Stamped. Move or rescale the card and stamp again to redo it (Undo removes it).' : 'Puts this area\'s real hills and coastline into the terrain, where the card sits now.');
     const btn = h('button', { class: 'btn primary', id: 'stamp-elevation', onclick: async () => {
       btn.disabled = true;
       keep();
       try {
-        const r = await Tn.stampElevation(card, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value }, (a, b) => (status.textContent = `Fetching elevation… ${a} / ${b}`));
-        ui.toast(`Elevation stamped: ${(r.min - Tn.seaLevel()).toFixed(0)} m to ${(r.max - Tn.seaLevel()).toFixed(0)} m, ${Math.round(r.water * 100)}% water` + (r.coast === 'map' ? ' · coastline from the map' : ' · coastline from heights only (map picture not available)') + (r.outside === 'sea' ? ' · the untouched ground around the card is now open sea' : ''));
+        const r = await Tn.stampElevation(card, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value, waterLevel: readLevel() }, (a, b) => (status.textContent = `Fetching elevation… ${a} / ${b}`));
+        saveStampPrefs(card.id, Object.assign(stampPrefs(card.id), { waterLevel: r.waterLevel }));
+        ui.toast((r.waterLevel ? levelText(r.waterLevel, r.waterKind) + ' ' : '') + `Elevation stamped: ${(r.min - Tn.seaLevel()).toFixed(0)} m to ${(r.max - Tn.seaLevel()).toFixed(0)} m, ${Math.round(r.water * 100)}% water` + (r.coast === 'map' ? ' · coastline from the map' : ' · coastline from heights only (map picture not available)') + (r.outside === 'sea' ? ' · the untouched ground around the card is now open sea' : ''));
       } catch (e) {
         console.error(e);
         status.textContent = 'Could not import elevation: ' + e.message;
         btn.disabled = false;
       }
     } }, 'Stamp elevation');
-    return [ui.title('Elevation'), ui.field('Height scale', scale), ui.field('Open-water depth (m)', depth), ui.field('Sea below (real m)', below), ui.field('Around the card', around), status, ui.actions([btn])];
+    return [ui.title('Elevation'), ui.field('Height scale', scale), ui.field('Water level (m)', h('span', { style: { display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'flex-end' } }, level, find)), ui.field('Open-water depth (m)', depth), ui.field('Water below (m)', below), ui.field('Around the card', around), status, ui.actions([btn])];
   });
 
   // ---- grading: roads and buildings shape the ground -----------------------------------------
