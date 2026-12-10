@@ -245,7 +245,7 @@
 
   // ---- roads and rail ------------------------------------------------------------------------
 
-  const SURF = { asphalt: 0x4a4d55, dirt: 0x8a7350, concrete: 0x8d9096, cobblestone: 0x6f6a66 };
+  const SURF = { asphalt: 0x48494b, dirt: 0x8a7350, concrete: 0x8d9096, cobblestone: 0x6f6a66 };
   // Frames along a profile: position plus the unit vector pointing left of travel.
   function frames(prof) {
     const out = [];
@@ -1650,40 +1650,60 @@
       const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + s * 19.19) * 43758.5453;
       return h - Math.floor(h);
     };
+    // Crowns carry their own normals: mostly the direction out from the blob's middle, with a
+    // little of each facet's own, so light rolls softly round the crown instead of picking out
+    // hard facets, but the lumps still read.
     const merge = (parts) => {
-      const pos = [], colr = [];
+      const pos = [], colr = [], nrm = [];
+      let smooth = true;
       for (const p of parts) {
         pos.push(...p.pos);
         colr.push(...p.col);
+        if (p.nrm) nrm.push(...p.nrm);
+        else smooth = false;
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
       g.computeVertexNormals();
+      if (smooth) {
+        const fn = g.getAttribute('normal');
+        for (let i = 0; i < fn.count; i++) {
+          const x = nrm[i * 3] * 0.72 + fn.getX(i) * 0.28, y = nrm[i * 3 + 1] * 0.72 + fn.getY(i) * 0.28, z = nrm[i * 3 + 2] * 0.72 + fn.getZ(i) * 0.28, l = Math.hypot(x, y, z) || 1;
+          fn.setXYZ(i, x / l, y / l, z / l);
+        }
+      }
       return g;
     };
     // light: brightness by height through the whole crown (y 0..1), with the lobe's own tint
-    const finish = (src, place, tint) => {
-      const g = src.index ? src.toNonIndexed() : src, a = g.getAttribute('position'), pos = [], colr = [];
+    // and, where `normalOf` is given, a soft normal per corner; leaves also get a little warmer
+    // or cooler, lighter or darker, corner by corner, so no crown is one flat green
+    const finish = (src, place, tint, normalOf) => {
+      const g = src.index ? src.toNonIndexed() : src, a = g.getAttribute('position'), pos = [], colr = [], nrm = normalOf ? [] : null;
       for (let i = 0; i < a.count; i++) {
-        const p = place(a.getX(i), a.getY(i), a.getZ(i));
+        const x = a.getX(i), y = a.getY(i), z = a.getZ(i), p = place(x, y, z);
         pos.push(p[0], p[1], p[2]);
-        const b = (0.66 + 0.46 * Math.min(1, Math.max(0, p[1]))) * tint;
-        colr.push(b, b, b);
+        const b = (0.62 + 0.5 * Math.min(1, Math.max(0, p[1]))) * tint;
+        if (normalOf) {
+          const nn = normalOf(x, y, z), l = Math.hypot(nn[0], nn[1], nn[2]) || 1;
+          nrm.push(nn[0] / l, nn[1] / l, nn[2] / l);
+          const j1 = jit(p[0], p[1], p[2], 71) - 0.5, j2 = jit(p[2], p[0], p[1], 37) - 0.5, lb = b * (1 + j1 * 0.24);
+          colr.push(lb * (1 + j2 * 0.22), lb, lb * (1 - j2 * 0.3));
+        } else colr.push(b, b, b);
       }
       src.dispose();
-      return { pos, col: colr };
+      return { pos, col: colr, nrm };
     };
     // a blob: an icosahedron with every corner pushed in or out a little
-    const lobe = (cx, cy, cz, r, hh, seed, tint) => finish(new THREE.IcosahedronGeometry(0.5, 0), (x, y, z) => {
+    const lobe = (cx, cy, cz, r, hh, seed, tint) => finish(new THREE.IcosahedronGeometry(0.5, 1), (x, y, z) => {
       const k = 0.84 + 0.32 * jit(x, y, z, seed);
       return [cx + x * 2 * r * k, cy + y * hh * k, cz + z * 2 * r * k];
-    }, tint || 1);
+    }, tint || 1, (x, y, z) => [x / r, (y * 2) / hh, z / r]);
     // a skirt of needles: a low six-sided cone, its rim uneven
     const skirt = (cx, y0, cz, r, hh, seed, tint) => finish(new THREE.ConeGeometry(0.5, 1, 6), (x, y, z) => {
       const rim = y < 0 ? 0.82 + 0.36 * jit(x, 0, z, seed) : 1;
       return [cx + x * 2 * r * rim, y0 + (y + 0.5) * hh + (y < 0 ? (jit(z, 1, x, seed) - 0.5) * hh * 0.16 : 0), cz + z * 2 * r * rim];
-    }, tint || 1);
+    }, tint || 1, (x, y, z) => (y > 0.49 ? [0, 1, 0] : [x, 0.55 + (y < 0 ? -0.25 : 0), z]));
     const trunk = finish(new THREE.CylinderGeometry(0.1, 0.18, 1, 5), (x, y, z) => [x, y + 0.5, z], 1);
     for (let i = 0; i < trunk.col.length; i++) trunk.col[i] = 1; // bark keeps its own colour
     return {
@@ -1693,14 +1713,26 @@
       birch: merge([lobe(0, 0.36, 0, 0.36, 0.66, 8), lobe(0.05, 0.74, 0.03, 0.25, 0.5, 9, 1.05)]),
       // the same trees for far away: one plain blob or cone and a three-sided trunk
       farTrunk: merge([Object.assign(finish(new THREE.CylinderGeometry(0.1, 0.18, 1, 3, 1, true), (x, y, z) => [x, y + 0.5, z], 1), { col: new Array(3 * 18).fill(1) })]),
-      farBall: merge([finish(new THREE.IcosahedronGeometry(0.5, 0), (x, y, z) => [x, y + 0.5, z], 1)]),
-      farCone: merge([finish(new THREE.ConeGeometry(0.5, 1, 5, 1, true), (x, y, z) => [x, y + 0.5, z], 1)]),
+      farBall: merge([finish(new THREE.IcosahedronGeometry(0.5, 0), (x, y, z) => [x, y + 0.5, z], 1, (x, y, z) => [x, y, z])]),
+      farCone: merge([finish(new THREE.ConeGeometry(0.5, 1, 5, 1, true), (x, y, z) => [x, y + 0.5, z], 1, (x, y, z) => [x, 0.55, z])]),
       pine: merge([skirt(0.03, 0.0, -0.02, 0.5, 0.42, 10, 0.92), skirt(-0.05, 0.27, 0.04, 0.4, 0.42, 11), skirt(0.04, 0.55, 0.0, 0.27, 0.45, 12, 1.06)]),
       fir: merge([skirt(0, 0.0, 0, 0.5, 0.4, 13, 0.92), skirt(0, 0.24, 0, 0.38, 0.4, 14), skirt(0, 0.5, 0, 0.26, 0.5, 15, 1.05)]),
       shrub: merge([lobe(-0.1, 0.42, -0.04, 0.38, 0.8, 16), lobe(0.2, 0.36, 0.08, 0.3, 0.66, 17, 1.04)]),
     };
   }
   const CROWNS = ['maple', 'oak', 'birch', 'pine', 'fir', 'shrub'];
+  // The species colours are picked to read on the 2D map; real foliage is darker and duller,
+  // most of a crown being leaves in each other's shade.
+  const leafCache = new Map();
+  function leafCol(hexStr) {
+    let k = leafCache.get(hexStr);
+    if (!k) {
+      const a = rgb(typeof hexStr === 'number' ? hexStr : hex(hexStr)), l = 0.3 * a[0] + 0.59 * a[1] + 0.11 * a[2];
+      k = col(a.map((v) => (l + (v - l) * 0.72) * 0.8));
+      leafCache.set(hexStr, k);
+    }
+    return k;
+  }
   const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38 };
   const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' ? 'oak' : t.species === 'birch' ? 'birch' : 'maple');
   const spHashes = new Map();
@@ -1784,7 +1816,7 @@
         sc.set(tw, trunkH + 0.3 + (shrub ? 0 : crownH * 0.25), tw); // the trunk runs on up into the crown
         meshes.trunk.setMatrixAt(n.trunk, mtx.compose(ps, q, sc));
         meshes.trunk.setColorAt(n.trunk++, c3.setRGB(bark[0], bark[1], bark[2]));
-        const k = col(sp.color), kb = 0.86 + 0.26 * hv2, warm = (hv - 0.5) * 0.12;
+        const k = leafCol(sp.color), kb = 0.84 + 0.3 * hv2, warm = (hv - 0.5) * 0.16;
         ps.set(t.x, z + trunkH, -t.y);
         sc.set(crownW, crownH, crownW);
         meshes[kind].setMatrixAt(n[kind], mtx.compose(ps, q, sc));
@@ -1895,7 +1927,7 @@
     let flat = null;
     const parts = [];
     let total = 0;
-    const asphalt = col(0x5d6066), concrete = col(0xb9b5ac), pale = col(0xa9a69e);
+    const asphalt = col(0x545557), concrete = col(0xb9b5ac), pale = col(0xa9a69e);
     // A strip of paving lying on the ground between two depths into the lot.
     const pave = (d, r, v0, v1, k, lift) => {
       const n = Math.max(1, Math.ceil((v1 - v0) / 1.5));
@@ -2969,6 +3001,77 @@
         }`);
     };
   }
+  // Leaves in clumps: light and dark patches about a metre across over every crown, from the
+  // world position, so neighbouring trees never share a pattern. Trunks are dark enough not to show it.
+  function treeDetail(mat) {
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vTW;
+        float thash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float tnoise(vec3 x) {
+          vec3 i = floor(x), f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(thash(i), thash(i + vec3(1, 0, 0)), f.x), mix(thash(i + vec3(0, 1, 0)), thash(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(thash(i + vec3(0, 0, 1)), thash(i + vec3(1, 0, 1)), f.x), mix(thash(i + vec3(0, 1, 1)), thash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }`).replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          float td = length(cameraPosition - vTW), k = 1.0 / (1.0 + td * 0.01);
+          float clump = tnoise(vTW * 0.9) * 0.65 + tnoise(vTW * 2.3 + 7.0) * 0.35;
+          diffuseColor.rgb *= 1.0 + (clump - 0.5) * 0.5 * k;
+        }`);
+    };
+  }
+  // Weathering on walls and roofs, all from where the pixel is, so it costs no data: walls darken
+  // and warm toward the ground (splash-back, grime), and big soft patches keep two walls of the
+  // same paint from matching exactly; pitched roofs get faint streaks running down the slope and
+  // blotches of weathering, flat roofs stains.
+  function buildingDetail(mat) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uHeight = U3.uHeight;
+      sh.uniforms.uHasHeight = U3.uHasHeight;
+      sh.uniforms.uExt = U3.uExt;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBW; varying vec3 vBN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBW = (modelMatrix * vec4(transformed, 1.0)).xyz; vBN = normalize(mat3(modelMatrix) * objectNormal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vBW; varying vec3 vBN; uniform sampler2D uHeight; uniform float uHasHeight; uniform vec4 uExt;
+        float bhash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float bnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(bhash(i), bhash(i + vec2(1.0, 0.0)), f.x), mix(bhash(i + vec2(0.0, 1.0)), bhash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }`).replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec3 c = diffuseColor.rgb, n = normalize(vBN);
+          float ny = abs(n.y), bd = length(cameraPosition - vBW), k = 1.0 / (1.0 + bd * 0.006);
+          if (ny < 0.3) {
+            // a wall: along-the-wall coordinate from whichever way it faces
+            float u = abs(n.x) > abs(n.z) ? vBW.z : vBW.x;
+            float blot = bnoise(vec2(u, vBW.y) * 0.22) * 0.6 + bnoise(vec2(u, vBW.y) * 0.7 + 3.0) * 0.4;
+            c *= 1.0 + (blot - 0.5) * 0.14;
+            if (uHasHeight > 0.5) {
+              vec2 huv = vec2((vBW.x - uExt.x) * uExt.z, (-vBW.z - uExt.y) * uExt.w);
+              float above = vBW.y - texture2D(uHeight, clamp(huv, 0.0, 1.0)).r;
+              float grime = smoothstep(1.4, 0.05, above) * (0.75 + 0.5 * bnoise(vec2(u * 1.3, 0.0)));
+              c = mix(c, c * vec3(0.62, 0.58, 0.52), clamp(grime, 0.0, 1.0) * 0.85);
+            }
+          } else if (ny < 0.985) {
+            // a pitched roof: streaks run downhill, so they vary across the slope and barely along it
+            vec2 dn = normalize(n.xz), p = vBW.xz;
+            float across = dot(p, vec2(-dn.y, dn.x)), along = dot(p, dn);
+            float streak = bnoise(vec2(across * 2.2, along * 0.12)) * 0.7 + bnoise(vec2(across * 6.0, along * 0.3) + 9.0) * 0.3;
+            float blot = bnoise(p * 0.18 + 21.0);
+            c *= 1.0 - smoothstep(0.45, 0.85, streak) * 0.18 * (0.4 + 0.6 * k) + (blot - 0.5) * 0.16;
+            c = mix(c, c * vec3(1.02, 1.0, 0.9), smoothstep(0.6, 0.85, bnoise(p * 0.35 + 4.0)) * 0.5);
+          } else {
+            // a flat roof: ponding stains and patching
+            float st = bnoise(vBW.xz * 0.15) * 0.6 + bnoise(vBW.xz * 0.5 + 2.0) * 0.4;
+            c *= 1.0 + (st - 0.5) * 0.26;
+          }
+          diffuseColor.rgb = c;
+        }`);
+    };
+  }
   // Rooms behind the glass ("interior mapping"). Nothing is modelled: for each pixel of a pane the
   // shader follows the line of sight through the glass into an imaginary box room and paints the
   // wall, floor or ceiling it lands on, with a few plain shapes for furniture, curtains or blinds
@@ -3727,9 +3830,11 @@
       mats.surfaceLine = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
       mats.pit = new THREE.MeshLambertMaterial({ color: 0x5a4532, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.1, 1.1) });
+      buildingDetail(mats.building);
       mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
       windowDetail(mats.window);
-      mats.tree = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
+      mats.tree = new THREE.MeshLambertMaterial({ vertexColors: true });
+      treeDetail(mats.tree);
       mats.mask = new THREE.ShaderMaterial({
         vertexShader: 'attribute vec3 bid; varying vec3 v; void main(){ v = bid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'varying vec3 v; void main(){ gl_FragColor = vec4(v, 1.0); }',
