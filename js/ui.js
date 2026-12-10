@@ -200,12 +200,13 @@
   // gathers related tools behind one button: pressing it picks the tool last used in it, and
   // its tools show as a strip of smaller buttons just above the bar.
   const TABS = {
-    train: { name: 'Train', tools: ['rail', 'station', 'marking'], icon: 'rail', tip: 'Rail, stations and markings' },
+    road: { name: 'Road', tools: ['road', 'marking', 'footpath'], icon: 'road', tip: 'Roads, markings and lanes, footpaths' },
+    train: { name: 'Train', tools: ['rail', 'station'], icon: 'rail', tip: 'Rail and stations' },
     landscape: { name: 'Landscape', tools: ['greenery', 'trees', 'surface'], icon: 'greenery', tip: 'Greenery, trees and surfaces' },
   };
   const BAR = [
     ['land', ['reference', 'terrain', 'water', 'generate']],
-    ['streets', ['road', 'tab:train', 'footpath']],
+    ['streets', ['tab:road', 'tab:train']],
     ['lots', ['zone', 'building', 'fence']],
     ['detail', ['tab:landscape', 'biome', 'sports', 'poi']],
     ['edit', ['select', 'bulldoze', 'measure']],

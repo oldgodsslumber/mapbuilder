@@ -429,8 +429,8 @@
     return r;
   };
 
-  T.defOpts({ terrainMode: 'raise', terrainRadius: 60, terrainStrength: 0.5, terrainHeight: 10, terrainContours: true });
-  const MAX_RADIUS = 400;
+  T.defOpts({ terrainMode: 'raise', terrainRadius: 30, terrainStrength: 0.5, terrainHeight: 10, terrainContours: true });
+  const MAX_RADIUS = 100; // 200 m across: shrunk real hills want small brushes
   // Raise and lower work at a steady speed whatever the brush size: metres a second at the middle
   // of the brush, from a crawl at the bottom of the slider to 20 m/s at the top.
   const rateOf = (k) => 0.25 * Math.pow(80, k);
@@ -511,7 +511,7 @@
     },
     onKey(e) {
       if (e.key === '[' || e.key === ']') {
-        T.opts.terrainRadius = U.clamp(Math.round(T.opts.terrainRadius * (e.key === ']' ? 1.25 : 0.8)), 4, MAX_RADIUS);
+        T.opts.terrainRadius = U.clamp(Math.round(T.opts.terrainRadius * (e.key === "]" ? 1.25 : 0.8)), 2, MAX_RADIUS);
         T.saveOpts();
         return true;
       }
@@ -520,7 +520,7 @@
       const ui = MB.ui;
       return [
         ui.group(MODES.map(([id, name, tip]) => ui.optChip(name, 'terrainMode', id, tip))),
-        ui.optSlider('Size', 'terrainRadius', 4, MAX_RADIUS, 1, (v) => v * 2 + ' m'),
+        ui.optSlider("Size", "terrainRadius", 2, MAX_RADIUS, 1, (v) => v * 2 + ' m'),
         T.opts.terrainMode === 'slope' ? null : T.opts.terrainMode === 'raise' || T.opts.terrainMode === 'lower' ? ui.optSlider('Speed', 'terrainStrength', 0.05, 1, 0.05, (v) => fmtRate(rateOf(v))) : ui.optSlider('Strength', 'terrainStrength', 0.05, 1, 0.05, (v) => Math.round(v * 100) + '%'),
         T.opts.terrainMode === 'set' ? h('label', { class: 'group', title: 'Metres above sea level' }, 'Height (m)', ui.num(T.opts.terrainHeight, { step: 0.5, min: -200, max: 2000, style: { width: '70px' } }, (v) => { if (v != null && !isNaN(v)) { T.opts.terrainHeight = v; T.saveOpts(); } })) : null,
         ui.chip('Contours', T.opts.terrainContours, 'Draw height lines over the map while this tool is open', () => ((T.opts.terrainContours = !T.opts.terrainContours), T.saveOpts())),
@@ -1065,11 +1065,67 @@
     // where a piece was cut out of this card, the card's ground is cleared, not left as it was:
     // back to plain ground (or sea floor when the card sits in open sea)
     const cleared = outside === 'sea' ? floor : BASE;
+    // The card's real heights, read once for every cell it covers. A card shrunk to fit a
+    // compressed map squeezes real hills into little bumps, so they can be smoothed away first:
+    // hills narrower than o.smooth metres (on the map) are blurred out. Land stays land and sea
+    // stays sea, so the coastline does not move.
+    const bw = r[2] - r[0] + 1, bh = r[3] - r[1] + 1;
+    const OUT = new Float32Array(bw * bh), HOLE = new Float32Array(bw * bh), ZR = new Float32Array(bw * bh), WET = new Uint8Array(bw * bh);
+    for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
+      const [lx, ly] = MB.ref.toLocal(card, meta.originX + (r[0] + i) * c, meta.originY + (r[1] + j) * c);
+      const e = MB.ref.edgeParts(card, lx, ly), b = j * bw + i;
+      OUT[b] = e.outer;
+      HOLE[b] = e.hole;
+      if (e.outer <= 0) continue;
+      const rl = real(lx, ly);
+      ZR[b] = sea + rl.el * o.heightScale;
+      WET[b] = rl.wet ? 1 : 0;
+    }
+    const smoothM = Math.max(0, +o.smooth || 0);
+    if (smoothM > 0) {
+      const rad = Math.max(1, Math.round(smoothM / (4 * c)));
+      const M = new Float32Array(bw * bh);
+      for (let b = 0; b < M.length; b++) if (OUT[b] > 0) M[b] = 1;
+      const VS = new Float32Array(bw * bh);
+      for (let b = 0; b < VS.length; b++) VS[b] = ZR[b] * M[b];
+      // three box blurs come close to a gaussian; values and weights blur together, so ground
+      // outside the card never drags the edge down
+      const box = (A) => {
+        const tmp = new Float32Array(A.length);
+        for (let j = 0; j < bh; j++) {
+          let acc = 0;
+          const o0 = j * bw;
+          for (let i = -rad; i < bw; i++) {
+            if (i + rad < bw) acc += A[o0 + i + rad];
+            if (i - rad - 1 >= 0) acc -= A[o0 + i - rad - 1];
+            if (i >= 0) tmp[o0 + i] = acc;
+          }
+        }
+        for (let i = 0; i < bw; i++) {
+          let acc = 0;
+          for (let j = -rad; j < bh; j++) {
+            if (j + rad < bh) acc += tmp[(j + rad) * bw + i];
+            if (j - rad - 1 >= 0) acc -= tmp[(j - rad - 1) * bw + i];
+            if (j >= 0) A[j * bw + i] = acc;
+          }
+        }
+      };
+      for (let k = 0; k < 3; k++) {
+        box(VS);
+        box(M);
+      }
+      const landMin = sea + 0.5 * o.heightScale, seaMax = sea - o.seaDepth * o.heightScale;
+      for (let b = 0; b < ZR.length; b++) {
+        if (OUT[b] <= 0 || M[b] <= 0) continue;
+        const z = VS[b] / M[b];
+        ZR[b] = WET[b] ? Math.min(z, seaMax) : Math.max(z, landMin);
+      }
+    }
     for (let j = r[1]; j <= r[3]; j++) {
       for (let i = r[0]; i <= r[2]; i++) {
         const wx = meta.originX + i * c, wy = meta.originY + j * c;
-        const [lx, ly] = MB.ref.toLocal(card, wx, wy);
-        const e = MB.ref.edgeParts(card, lx, ly); // a card clipped to a shape ends at its outline
+        const bi = (j - r[1]) * bw + (i - r[0]);
+        const e = { outer: OUT[bi], hole: HOLE[bi] }; // a card clipped to a shape ends at its outline
         if (e.outer <= 0) continue;
         const wHole = e.hole === Infinity ? 1 : smooth(e.hole / feather);
         const free = 1 - (wHole < 1 ? (others.length ? coverAt(wx, wy, true) : 0) : above.length ? coverAt(wx, wy, false) : 0);
@@ -1077,9 +1133,8 @@
         const idx = j * N + i, wOut = smooth(e.outer / feather);
         let z = cleared;
         if (wHole > 0) {
-          const rl = real(lx, ly);
-          if (rl.wet) wet++;
-          const zr = sea + rl.el * o.heightScale;
+          if (WET[bi]) wet++;
+          const zr = ZR[bi];
           z = cleared + (zr - cleared) * wHole;
           if (zr < lo) lo = zr;
           if (zr > hi) hi = zr;
@@ -1095,7 +1150,7 @@
     const rec = outside === 'sea' ? [0, 0, N - 1, N - 1] : prevR ? [Math.min(r[0], prevR[0]), Math.min(r[1], prevR[1]), Math.max(r[2], prevR[2]), Math.max(r[3], prevR[3])] : r;
     const at = { x: card.x, y: card.y, scale: card.scale, rotation: card.rotation };
     D.transact('Import elevation', () => {
-      D.update(MB.ref.CARDS, card.id, { elevation: { heightScale: o.heightScale, seaDepth: o.seaDepth, waterBelow: o.waterBelow, outside: o.outside || 'auto', waterLevel: datum, at } });
+      D.update(MB.ref.CARDS, card.id, { elevation: { heightScale: o.heightScale, seaDepth: o.seaDepth, waterBelow: o.waterBelow, outside: o.outside || 'auto', waterLevel: datum, smooth: smoothM, at } });
       if (meta.realSeaLevel !== datum) D.update('terrain', null, { realSeaLevel: datum });
       record(before, rec, 'Import elevation');
     });
@@ -1142,6 +1197,10 @@
     const scale = ui.num(el.heightScale != null ? el.heightScale : card.scale, { min: 0.01, max: 10, step: 0.05 }, () => {});
     const depth = ui.num(el.seaDepth != null ? el.seaDepth : 3, { min: 0.5, max: 100, step: 0.5 }, () => {});
     const below = ui.num(el.waterBelow != null ? el.waterBelow : 1, { min: 0, max: 20, step: 0.25, title: 'The coastline comes from the card\'s map: blue on the map is sea. Water on the map whose real ground is higher than this (a pond up a hill) stays as land. Only if the map picture is missing does this height alone decide what is sea.' }, () => {});
+    // a card shrunk to a quarter turns real hills into bumps a quarter the size: by default,
+    // smooth away hills narrower than about what the shrinking made of a 50 m-wide real feature
+    const autoSmooth = card.scale < 0.95 ? Math.min(150, Math.round(20 * (1 / card.scale - 1))) : 0;
+    const smoothF = ui.num(el.smooth != null ? el.smooth : autoSmooth, { min: 0, max: 300, step: 5, title: 'Blur away hills narrower than this many metres on the map. A card shrunk to fit a compressed map squeezes real hills into small bumps; this smooths them out before stamping. The coastline is kept. 0: every bump as it is.' }, () => {});
     const around = ui.select(el.outside || 'auto', [['auto', 'Automatic'], ['sea', 'Open sea'], ['keep', 'Leave as it is']], () => {});
     // the real height that lands on the map's sea level; empty = work it out
     const mapLevel = Tn.exists() && meta.realSeaLevel != null ? meta.realSeaLevel : null;
@@ -1165,15 +1224,15 @@
     below.id = 'stamp-below';
     depth.id = 'stamp-depth';
     scale.id = 'stamp-scale';
-    const keep = () => saveStampPrefs(card.id, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value, waterLevel: readLevel() });
-    for (const f of [scale, depth, below, around, level]) { f.addEventListener('input', keep); f.addEventListener('change', keep); }
+    const keep = () => saveStampPrefs(card.id, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value, waterLevel: readLevel(), smooth: +smoothF.value || 0 });
+    for (const f of [scale, depth, below, around, level, smoothF]) { f.addEventListener('input', keep); f.addEventListener('change', keep); }
     around.title = 'What the untouched ground around the card becomes. Automatic: open sea when the edges of the card are mostly water (an island, a peninsula, a harbour), otherwise the ground is left alone. Ground you have already painted, dug or stamped is never changed.';
     const status = h('div', { class: 'note' }, card.elevation ? 'Stamped. Move or rescale the card and stamp again to redo it (Undo removes it).' : 'Puts this area\'s real hills and coastline into the terrain, where the card sits now.');
     const btn = h('button', { class: 'btn primary', id: 'stamp-elevation', onclick: async () => {
       btn.disabled = true;
       keep();
       try {
-        const r = await Tn.stampElevation(card, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value, waterLevel: readLevel() }, (a, b) => (status.textContent = `Fetching elevation… ${a} / ${b}`));
+        const r = await Tn.stampElevation(card, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value, waterLevel: readLevel(), smooth: +smoothF.value || 0 }, (a, b) => (status.textContent = `Fetching elevation… ${a} / ${b}`));
         saveStampPrefs(card.id, Object.assign(stampPrefs(card.id), { waterLevel: r.waterLevel }));
         ui.toast((r.waterLevel ? levelText(r.waterLevel, r.waterKind) + ' ' : '') + `Elevation stamped: ${(r.min - Tn.seaLevel()).toFixed(0)} m to ${(r.max - Tn.seaLevel()).toFixed(0)} m, ${Math.round(r.water * 100)}% water` + (r.coast === 'map' ? ' · coastline from the map' : ' · coastline from heights only (map picture not available)') + (r.outside === 'sea' ? ' · the untouched ground around the card is now open sea' : ''));
       } catch (e) {
@@ -1182,7 +1241,7 @@
         btn.disabled = false;
       }
     } }, 'Stamp elevation');
-    return [ui.title('Elevation'), ui.field('Height scale', scale), ui.field('Water level (m)', h('span', { style: { display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'flex-end' } }, level, find)), ui.field('Open-water depth (m)', depth), ui.field('Water below (m)', below), ui.field('Around the card', around), status, ui.actions([btn])];
+    return [ui.title('Elevation'), ui.field('Height scale', scale), ui.field('Water level (m)', h('span', { style: { display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'flex-end' } }, level, find)), ui.field('Smoothing (m)', smoothF), ui.field('Open-water depth (m)', depth), ui.field('Water below (m)', below), ui.field('Around the card', around), status, ui.actions([btn])];
   });
 
   // ---- grading: roads and buildings shape the ground -----------------------------------------
