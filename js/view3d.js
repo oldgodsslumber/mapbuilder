@@ -887,6 +887,56 @@
   // ---- roofs ---------------------------------------------------------------------------------
   // Roof over a four-cornered section whose ridge runs from ridge[0] to ridge[1]. Returns the
   // height of its peak, or false when the shape doesn't suit. `row` is the roofing pattern.
+  // What the roof being built needs to know about its building: the outline (to tell outer edges,
+  // which overhang, from edges inside the building, which don't), the trim colour and how far the
+  // roof reaches past the walls, and the wall's siding so gable ends carry it on up. Set by
+  // addBuilding around its pitchedRoof call; null leaves roofs flush and gables plain.
+  let roofCtx = null;
+  const TRIM_DROP = 0.2; // how far fascia and rake boards hang below the roof edge
+  // A vertical wall face (a triangle or a four-sided piece, three.js coordinates) with the wall's
+  // siding: cut into storey-high bands so the pattern lines up with the walls below.
+  function wallFace(geo, pts, k) {
+    const sk = roofCtx && roofCtx.skin;
+    let far = pts[1], fd = 0;
+    for (const q of pts) {
+      const d = Math.hypot(q[0] - pts[0][0], q[2] - pts[0][2]);
+      if (d > fd) {
+        fd = d;
+        far = q;
+      }
+    }
+    const ux = fd > 1e-6 ? (far[0] - pts[0][0]) / fd : 1, uz = fd > 1e-6 ? (far[2] - pts[0][2]) / fd : 0;
+    // walls running north-south are a shade darker, as walls() draws them
+    const kk = Math.abs(ux) > Math.abs(uz) ? k : shadeRgb(k, 0.86);
+    if (!sk || !geo.uv) {
+      for (let i = 1; i < pts.length - 1; i++) geo.tri(pts[0], pts[i], pts[i + 1], kk);
+      return;
+    }
+    const clip = (poly, y, keepAbove) => {
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], ina = keepAbove ? a[1] >= y : a[1] <= y, inb = keepAbove ? b[1] >= y : b[1] <= y;
+        if (ina) out.push(a);
+        if (ina !== inb) {
+          const t = (y - a[1]) / (b[1] - a[1]);
+          out.push([a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t]);
+        }
+      }
+      return out;
+    };
+    let lo = Infinity, hi = -Infinity;
+    for (const q of pts) {
+      lo = Math.min(lo, q[1]);
+      hi = Math.max(hi, q[1]);
+    }
+    const [vb, vt] = sk.row;
+    for (let zb = sk.base + Math.floor((lo - sk.base) / sk.fh + 1e-6) * sk.fh; zb < hi - 0.01; zb += sk.fh) {
+      const band = clip(clip(pts, zb, true), zb + sk.fh, false);
+      if (band.length < 3) continue;
+      const uv = band.map((q) => [((q[0] - pts[0][0]) * ux + (q[2] - pts[0][2]) * uz) / TILE_M, vb + ((q[1] - zb) / sk.fh) * (vt - vb)]);
+      for (let i = 1; i < band.length - 1; i++) geo.tri(band[0], band[i], band[i + 1], kk, uv[0], uv[i], uv[i + 1]);
+    }
+  }
   function quadRoof(geo, kind, fp, ridge, zE, wallCol, roofCol, row) {
     if (fp.length !== 4 || !ridge) return false;
     const [ra, rb] = ridge;
@@ -915,23 +965,103 @@
     const roof2 = shadeRgb(roofCol, 0.88);
     const [vb, vt] = row;
     const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // Overhang: a face edge that lies along the building's outline reaches out past the wall, in
+    // the face's own slope, with a fascia board hanging under it and a soffit back to the wall; a
+    // gable end's slopes reach out sideways too, edged with a rake board. Edges inside the
+    // building (ridges, knees, valleys, a cross gable meeting the main roof) stay where they are.
+    const RX = roofCtx, OV = RX ? RX.o : 0;
+    const onEdge = (p, q) => {
+      if (!RX) return false;
+      const ol = RX.outline3;
+      for (let i = 0; i < ol.length; i++) {
+        const s0 = ol[i], s1 = ol[(i + 1) % ol.length], ex = s1[0] - s0[0], ez = s1[1] - s0[1], l2 = ex * ex + ez * ez || 1;
+        const near = (r) => {
+          const t = U.clamp(((r[0] - s0[0]) * ex + (r[2] - s0[1]) * ez) / l2, 0, 1);
+          return Math.hypot(r[0] - s0[0] - ex * t, r[2] - s0[1] - ez * t) < 0.03;
+        };
+        if (near(p) && near(q)) return true;
+      }
+      return false;
+    };
+    const perpH = (q, a, d) => {
+      const ex = d[0] - a[0], ez = d[2] - a[2], l = Math.hypot(ex, ez) || 1;
+      return Math.abs((q[0] - a[0]) * ez - (q[2] - a[2]) * ex) / l;
+    };
+    const away = (q, from, k) => [q[0] + (q[0] - from[0]) * k, q[1] + (q[1] - from[1]) * k, q[2] + (q[2] - from[2]) * k];
+    const unitH = (a, b) => {
+      const ex = b[0] - a[0], ez = b[2] - a[2], l = Math.hypot(ex, ez) || 1;
+      return [ex / l, 0, ez / l];
+    };
+    const perpOK = (a, b, d) => {
+      const u = unitH(a, b), v = unitH(a, d);
+      return Math.abs(u[0] * v[0] + u[2] * v[2]) < 0.06;
+    };
+    const addv = (q, v, k) => [q[0] + v[0] * k, q[1] + v[1] * k, q[2] + v[2] * k];
+    const down = (q) => [q[0], q[1] - TRIM_DROP, q[2]];
+    const tk = RX ? RX.trim : null, sk2 = RX ? shadeRgb(RX.trim, 0.8) : null;
+    // fascia along the eave P0-P1, soffit back to the wall line W0-W1
+    const fascia = (P0, P1, W0, W1) => {
+      const Q0 = down(P0), Q1 = down(P1);
+      geo.quad(P0, Q0, Q1, P1, tk);
+      geo.quad(Q0, [W0[0], Q0[1], W0[2]], [W1[0], Q1[1], W1[2]], Q1, sk2);
+    };
+    // rake board along a gable edge P0-P1, soffit back toward the gable wall (direction `back`)
+    const rake = (P0, P1, back) => {
+      const Q0 = down(P0), Q1 = down(P1);
+      geo.quad(P0, Q0, Q1, P1, tk);
+      geo.quad(Q0, addv(Q0, back, OV), addv(Q1, back, OV), Q1, sk2);
+    };
     // a roof face given as eave, ridge, ridge, eave (the pattern runs along the eave)
     const rq = (a, b, c, d, k) => {
-      const u = d3(a, d) / TILE_M;
-      geo.quadT(a, b, c, d, k, [0, vb], [0, vt], [u, vt], [u, vb]);
+      let A = a, B = b, C = c, D = d;
+      if (RX) {
+        const eave = onEdge(a, d), high = onEdge(b, c), ud = unitH(a, d), back = [-ud[0], 0, -ud[2]];
+        if (eave) {
+          A = away(a, b, OV / Math.max(0.3, perpH(b, a, d)));
+          D = away(d, c, OV / Math.max(0.3, perpH(c, a, d)));
+        }
+        if (high) {
+          B = away(b, a, OV / Math.max(0.3, perpH(a, b, c)));
+          C = away(c, d, OV / Math.max(0.3, perpH(d, b, c)));
+        }
+        const rakeA = onEdge(a, b) && perpOK(a, b, d), rakeD = onEdge(d, c) && perpOK(d, c, a);
+        if (rakeA) {
+          A = addv(A, ud, -OV);
+          B = addv(B, ud, -OV);
+        }
+        if (rakeD) {
+          D = addv(D, ud, OV);
+          C = addv(C, ud, OV);
+        }
+        if (eave) fascia(A, D, rakeA ? addv(a, ud, -OV) : a, rakeD ? addv(d, ud, OV) : d);
+        if (high) fascia(B, C, rakeA ? addv(b, ud, -OV) : b, rakeD ? addv(c, ud, OV) : c);
+        if (rakeA) rake(A, B, ud);
+        if (rakeD) rake(D, C, back);
+      }
+      const u = d3(A, D) / TILE_M;
+      geo.quadT(A, B, C, D, k, [0, vb], [0, vt], [u, vt], [u, vb]);
     };
     // a triangular face given as eave, peak, eave
     const rt = (a, b, c, k) => {
-      const u = d3(a, c) / TILE_M;
-      geo.tri(a, b, c, k, [0, vb], [u / 2, vt], [u, vb]);
+      let A = a, C = c;
+      if (RX && onEdge(a, c)) {
+        const sc = OV / Math.max(0.3, perpH(b, a, c));
+        A = away(a, b, sc);
+        C = away(c, b, sc);
+        fascia(A, C, a, c);
+      }
+      const u = d3(A, C) / TILE_M;
+      geo.tri(A, b, C, k, [0, vb], [u / 2, vt], [u, vb]);
     };
+    const wt = (a, b, c) => wallFace(geo, [a, b, c], wallCol);
+    const wq = (a, b, c, d) => wallFace(geo, [a, b, c, d], wallCol);
     if (kind === 'gable' || kind === 'gambrel' || kind === 'cross-gable' || kind === 'saltbox' || kind === 'jerkinhead') {
       const rise = span * (kind === 'gambrel' ? 0.5 : kind === 'saltbox' ? 0.3 : 0.36), top = zE + rise;
       if (kind === 'gable' || kind === 'cross-gable') {
         rq(P3(L0, zE), P3(e0, top), P3(e1, top), P3(L1, zE), roofCol);
         rq(P3(R1, zE), P3(e1, top), P3(e0, top), P3(R0, zE), roof2);
-        geo.tri(P3(R0, zE), P3(e0, top), P3(L0, zE), wallCol);
-        geo.tri(P3(L1, zE), P3(e1, top), P3(R1, zE), wallCol);
+        wt(P3(R0, zE), P3(e0, top), P3(L0, zE));
+        wt(P3(L1, zE), P3(e1, top), P3(R1, zE));
         if (kind === 'cross-gable' && len > span * 0.9) {
           // a smaller gable across the middle, facing the street side
           const w = Math.min(span * 0.9, len * 0.45), t0 = 0.5 - w / len / 2, t1 = 0.5 + w / len / 2;
@@ -944,8 +1074,8 @@
         const s0 = lerp2(e0, L0, 0.4), s1 = lerp2(e1, L1, 0.4);
         rq(P3(L0, zE), P3(s0, top), P3(s1, top), P3(L1, zE), roofCol);
         rq(P3(R1, zE), P3(s1, top), P3(s0, top), P3(R0, zE), roof2);
-        geo.tri(P3(R0, zE), P3(s0, top), P3(L0, zE), wallCol);
-        geo.tri(P3(L1, zE), P3(s1, top), P3(R1, zE), wallCol);
+        wt(P3(R0, zE), P3(s0, top), P3(L0, zE));
+        wt(P3(L1, zE), P3(s1, top), P3(R1, zE));
       } else if (kind === 'jerkinhead') {
         // a gable with its two peaks clipped off into small hips
         const t = 0.6, kz = zE + rise * t, clip = Math.min(len * 0.25, span * 0.3);
@@ -957,8 +1087,8 @@
         rq(P3(kR1, kz), P3(h1, top), P3(h0, top), P3(kR0, kz), roof2);
         rt(P3(kR0, kz), P3(h0, top), P3(kL0, kz), shadeRgb(roofCol, 0.8));
         rt(P3(kL1, kz), P3(h1, top), P3(kR1, kz), shadeRgb(roofCol, 0.8));
-        geo.quad(P3(R0, zE), P3(kR0, kz), P3(kL0, kz), P3(L0, zE), wallCol);
-        geo.quad(P3(L1, zE), P3(kL1, kz), P3(kR1, kz), P3(R1, zE), wallCol);
+        wq(P3(R0, zE), P3(kR0, kz), P3(kL0, kz), P3(L0, zE));
+        wq(P3(L1, zE), P3(kL1, kz), P3(kR1, kz), P3(R1, zE));
       } else {
         const kz = zE + rise * 0.68, kL0 = lerp2(L0, e0, 0.42), kL1 = lerp2(L1, e1, 0.42), kR0 = lerp2(R0, e0, 0.42), kR1 = lerp2(R1, e1, 0.42);
         rq(P3(L0, zE), P3(kL0, kz), P3(kL1, kz), P3(L1, zE), roofCol);
@@ -966,8 +1096,8 @@
         rq(P3(R1, zE), P3(kR1, kz), P3(kR0, kz), P3(R0, zE), roofCol);
         rq(P3(kR1, kz), P3(e1, top), P3(e0, top), P3(kR0, kz), roof2);
         for (const [a, ka, e, kb, b] of [[R0, kR0, e0, kL0, L0], [L1, kL1, e1, kR1, R1]]) {
-          geo.quad(P3(a, zE), P3(ka, kz), P3(kb, kz), P3(b, zE), wallCol);
-          geo.tri(P3(ka, kz), P3(e, top), P3(kb, kz), wallCol);
+          wq(P3(a, zE), P3(ka, kz), P3(kb, kz), P3(b, zE));
+          wt(P3(ka, kz), P3(e, top), P3(kb, kz));
         }
       }
       return top;
@@ -984,9 +1114,9 @@
     if (kind === 'shed') {
       const top = zE + span * 0.26;
       rq(P3(L0, zE), P3(R0, top), P3(R1, top), P3(L1, zE), roofCol);
-      geo.quad(P3(R1, zE), P3(R1, top), P3(R0, top), P3(R0, zE), wallCol);
-      geo.tri(P3(R0, zE), P3(R0, top), P3(L0, zE), wallCol);
-      geo.tri(P3(L1, zE), P3(R1, top), P3(R1, zE), wallCol);
+      wq(P3(R1, zE), P3(R1, top), P3(R0, top), P3(R0, zE));
+      wt(P3(R0, zE), P3(R0, top), P3(L0, zE));
+      wt(P3(L1, zE), P3(R1, top), P3(R1, zE));
       return top;
     }
     if (kind === 'butterfly') {
@@ -994,12 +1124,12 @@
       const top = zE + span * 0.2, low = zE + 0.25;
       rq(P3(L0, top), P3(e0, low), P3(e1, low), P3(L1, top), roofCol);
       rq(P3(R1, top), P3(e1, low), P3(e0, low), P3(R0, top), roof2);
-      geo.quad(P3(L0, zE), P3(L1, zE), P3(L1, top), P3(L0, top), wallCol);
-      geo.quad(P3(R1, zE), P3(R0, zE), P3(R0, top), P3(R1, top), wallCol);
+      wq(P3(L0, zE), P3(L1, zE), P3(L1, top), P3(L0, top));
+      wq(P3(R1, zE), P3(R0, zE), P3(R0, top), P3(R1, top));
       for (const [a, e, b] of [[R0, e0, L0], [L1, e1, R1]]) {
-        geo.tri(P3(a, zE), P3(a, top), P3(e, low), wallCol);
-        geo.tri(P3(e, low), P3(b, top), P3(b, zE), wallCol);
-        geo.tri(P3(a, zE), P3(e, low), P3(b, zE), wallCol);
+        wt(P3(a, zE), P3(a, top), P3(e, low));
+        wt(P3(e, low), P3(b, top), P3(b, zE));
+        wt(P3(a, zE), P3(e, low), P3(b, zE));
       }
       return top;
     }
@@ -1271,7 +1401,17 @@
     const sidingRow = rowV(r.wallMaterial);
     for (const part of body) walls(geo, part.poly, part.a, part.b, wallCol, { row: sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
     const roofPoly = body[body.length - 1].poly;
-    let peak = r.spire > 0 ? spireRoof(geo, r, roofPoly, top, roofCol) : B.flatRoof(r.roof) || body.length > 1 ? false : pitchedRoof(geo, r, roofPoly, top, wallCol, roofCol);
+    const lastPart = body[body.length - 1];
+    roofCtx = {
+      outline3: roofPoly.map((q) => [q[0], -q[1]]), trim, o: U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.035, 0.3, 0.55),
+      skin: { row: sidingRow, base: lastPart.base, fh },
+    };
+    let peak;
+    try {
+      peak = r.spire > 0 ? spireRoof(geo, r, roofPoly, top, roofCol) : B.flatRoof(r.roof) || body.length > 1 ? false : pitchedRoof(geo, r, roofPoly, top, wallCol, roofCol);
+    } finally {
+      roofCtx = null;
+    }
     if (peak === false) {
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
