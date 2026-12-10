@@ -196,34 +196,74 @@
   // ---- tool bar and tool options -----------------------------------------------------------
 
   // The bar runs in the order a map is made: land first, then streets, lots, dressing; the
-  // everyday editing tools and presenting sit at the end. A tool not listed goes last.
+  // everyday editing tools and presenting sit at the end. A tool not listed goes last. A tab
+  // gathers related tools behind one button: pressing it picks the tool last used in it, and
+  // its tools show as a strip of smaller buttons just above the bar.
+  const TABS = {
+    train: { name: 'Train', tools: ['rail', 'station', 'marking'], icon: 'rail', tip: 'Rail, stations and markings' },
+    landscape: { name: 'Landscape', tools: ['greenery', 'trees', 'surface'], icon: 'greenery', tip: 'Greenery, trees and surfaces' },
+  };
   const BAR = [
     ['land', ['reference', 'terrain', 'water', 'generate']],
-    ['streets', ['road', 'rail', 'station', 'footpath']],
-    ['lots', ['zone', 'building', 'fence', 'marking']],
-    ['detail', ['greenery', 'trees', 'biome', 'surface', 'sports', 'poi']],
+    ['streets', ['road', 'tab:train', 'footpath']],
+    ['lots', ['zone', 'building', 'fence']],
+    ['detail', ['tab:landscape', 'biome', 'sports', 'poi']],
     ['edit', ['select', 'bulldoze', 'measure']],
     ['present', ['snapshot']],
   ];
+  UI.TABS = TABS;
+  UI.tabOf = (toolId) => Object.keys(TABS).find((k) => TABS[k].tools.includes(toolId)) || null;
+  const lastInTab = {};
+  try { Object.assign(lastInTab, JSON.parse(localStorage.getItem('mb.tabs') || '{}')); } catch (e) { /* none yet */ }
+  // [section, tool] or [section, {tab}] in bar order
   UI.barOrder = function () {
-    const out = [];
-    for (const [sec, ids] of BAR) for (const id of ids) if (T.byId[id]) out.push([sec, T.byId[id]]);
-    for (const t of T.list) if (!out.some((o) => o[1] === t)) out.push(['other', t]);
+    const out = [], seen = new Set();
+    for (const [sec, ids] of BAR) for (const id of ids) {
+      if (id.startsWith('tab:')) {
+        const key = id.slice(4), tab = TABS[key];
+        const tools = tab.tools.filter((t) => T.byId[t]);
+        if (!tools.length) continue;
+        tools.forEach((t) => seen.add(t));
+        out.push([sec, { tab: key, tools }]);
+      } else if (T.byId[id]) {
+        seen.add(id);
+        out.push([sec, T.byId[id]]);
+      }
+    }
+    for (const t of T.list) if (!seen.has(t.id)) out.push(['other', t]);
     return out;
   };
+  const toolLabel = (t) => t.short || t.name.split(' ')[0];
   function buildToolbar() {
     let lastGroup = null;
     for (const [sec, t] of UI.barOrder()) {
       if (lastGroup && sec !== lastGroup) $('toolbar').append(h('span', { class: 'tsep' }));
       lastGroup = sec;
-      $('toolbar').append(h('button', { class: 'tool', dataset: { tool: t.id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 22) + `<span>${t.short || t.name.split(' ')[0]}</span>`, onclick: () => T.set(t.id) }));
+      if (t.tab) {
+        const tab = TABS[t.tab];
+        const keys = t.tools.map((id) => T.byId[id].key.toUpperCase()).join(', ');
+        $('toolbar').append(h('button', { class: 'tool tab', dataset: { tab: t.tab }, title: `${tab.tip} (${keys})`, html: svg(T.byId[tab.icon] ? T.byId[tab.icon].icon : T.byId[t.tools[0]].icon, 22) + `<span>${tab.name}</span><i class="tab-mark"></i>`, onclick: () => T.set(t.tools.includes(lastInTab[t.tab]) ? lastInTab[t.tab] : t.tools[0]) }));
+      } else $('toolbar').append(h('button', { class: 'tool', dataset: { tool: t.id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 22) + `<span>${toolLabel(t)}</span>`, onclick: () => T.set(t.id) }));
     }
   }
 
   function refreshToolbar() {
     if (!D.world || !T.current) return;
-    const cur = T.current;
-    for (const b of $('toolbar').children) b.classList.toggle('on', b.dataset.tool === cur.id);
+    const cur = T.current, tab = UI.tabOf(cur.id);
+    for (const b of $('toolbar').children) b.classList.toggle('on', b.dataset.tool === cur.id || (!!tab && b.dataset.tab === tab));
+    // the open tab's tools
+    const strip = $('tabstrip');
+    if (tab) {
+      if (lastInTab[tab] !== cur.id) {
+        lastInTab[tab] = cur.id;
+        try { localStorage.setItem('mb.tabs', JSON.stringify(lastInTab)); } catch (e) { /* private mode */ }
+      }
+      strip.replaceChildren(h('span', { class: 'tabstrip-name' }, TABS[tab].name), ...TABS[tab].tools.filter((id) => T.byId[id]).map((id) => {
+        const t = T.byId[id];
+        return h('button', { class: 'subtool' + (id === cur.id ? ' on' : ''), dataset: { tool: id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 18) + `<span>${toolLabel(t)}</span>`, onclick: () => T.set(id) });
+      }));
+    } else strip.replaceChildren();
+    strip.hidden = !tab;
     const bar = $('subbar');
     bar.replaceChildren(...(cur.subbar ? cur.subbar() : []).filter(Boolean));
     bar.hidden = !bar.childElementCount;
@@ -232,9 +272,21 @@
 
   // ---- layers ------------------------------------------------------------------------------
 
+  // The layer list folds away behind its Layers button (closed to start with; remembered).
+  let layersOpen = false;
+  try { layersOpen = localStorage.getItem('mb.layers.open') === '1'; } catch (e) { /* private mode */ }
+  UI.toggleLayers = function (open) {
+    layersOpen = open == null ? !layersOpen : !!open;
+    try { localStorage.setItem('mb.layers.open', layersOpen ? '1' : '0'); } catch (e) { /* private mode */ }
+    refreshLayers();
+  };
   function refreshLayers() {
     const el = $('layers');
-    el.replaceChildren(h('div', { class: 'panel-title' }, 'Layers'));
+    const hiddenCount = V.layers.filter((l) => !l.visible).length;
+    el.classList.toggle('closed', !layersOpen);
+    el.replaceChildren(h('button', { class: 'layers-toggle', title: layersOpen ? 'Hide the layer list' : 'Show the layer list', onclick: () => UI.toggleLayers() },
+      h('span', { html: icon('eye', 16) }), h('span', { class: 'grow' }, 'Layers'), hiddenCount ? h('span', { class: 'dim' }, hiddenCount + ' hidden') : null, h('span', { class: 'caret' }, layersOpen ? '▾' : '▸')));
+    if (!layersOpen) return;
     for (const l of V.layers.slice().reverse()) {
       el.append(h('div', { class: 'layer' + (l.visible ? '' : ' off') },
         h('button', { class: 'mini', title: l.visible ? 'Hide' : 'Show', html: icon(l.visible ? 'eye' : 'eyeOff', 16), onclick: () => setLayer(l, 'visible', !l.visible) }),
