@@ -189,17 +189,33 @@
     const m = UI.modal({
       title: 'Keyboard shortcuts',
       body: h('table', { class: 'keys' }, rows.map(([k, d]) => h('tr', null, h('td', null, h('kbd', null, k)), h('td', null, d)))),
-      buttons: [h('button', { class: 'btn primary', onclick: () => m.close() }, 'Close')],
+      buttons: [h('button', { class: 'btn', onclick: () => { m.close(); UI.showStart(true); } }, 'Show the start panel'), h('button', { class: 'btn primary', onclick: () => m.close() }, 'Close')],
     });
   };
 
   // ---- tool bar and tool options -----------------------------------------------------------
 
+  // The bar runs in the order a map is made: land first, then streets, lots, dressing; the
+  // everyday editing tools and presenting sit at the end. A tool not listed goes last.
+  const BAR = [
+    ['land', ['reference', 'terrain', 'water', 'generate']],
+    ['streets', ['road', 'rail', 'station', 'footpath']],
+    ['lots', ['zone', 'building', 'fence', 'marking']],
+    ['detail', ['greenery', 'trees', 'biome', 'surface', 'sports', 'poi']],
+    ['edit', ['select', 'bulldoze', 'measure']],
+    ['present', ['snapshot']],
+  ];
+  UI.barOrder = function () {
+    const out = [];
+    for (const [sec, ids] of BAR) for (const id of ids) if (T.byId[id]) out.push([sec, T.byId[id]]);
+    for (const t of T.list) if (!out.some((o) => o[1] === t)) out.push(['other', t]);
+    return out;
+  };
   function buildToolbar() {
     let lastGroup = null;
-    for (const t of T.list) {
-      if (lastGroup && t.group !== lastGroup) $('toolbar').append(h('span', { class: 'tsep' }));
-      lastGroup = t.group;
+    for (const [sec, t] of UI.barOrder()) {
+      if (lastGroup && sec !== lastGroup) $('toolbar').append(h('span', { class: 'tsep' }));
+      lastGroup = sec;
       $('toolbar').append(h('button', { class: 'tool', dataset: { tool: t.id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 22) + `<span>${t.short || t.name.split(' ')[0]}</span>`, onclick: () => T.set(t.id) }));
     }
   }
@@ -278,6 +294,8 @@
       UI.readout('Real size', `${U.fmtLen(c.wMeters)} × ${U.fmtLen(c.hMeters)}` + (Array.isArray(c.shape) && c.shape.length >= 3 ? ' · custom shape' : '')),
       UI.readout('Size on map', `${U.fmtLen(c.wMeters * c.scale)} × ${U.fmtLen(c.hMeters * c.scale)}`),
       UI.note(state.join(' · ')),
+      ...stackSection(c),
+      ...pieceSection(c),
       UI.actions([
         h('button', { class: 'btn', onclick: () => upd('Reset card', { scale: 1, rotation: 0 }) }, 'Reset scale & rotation'),
         h('button', { class: 'btn', onclick: () => Ref.refetch(c) }, 'Re-fetch'),
@@ -287,11 +305,50 @@
     ];
   };
 
+  // Where the card sits in the stack: the top card draws on top and wins where stamps overlap.
+  function stackSection(c) {
+    const list = D.list(Ref.CARDS);
+    if (list.length < 2) return [];
+    const pos = list.indexOf(c), n = list.length;
+    const b = (label, where, off, title) => h('button', { class: 'btn', disabled: off, title, onclick: () => Ref.restack(c.id, where) }, label);
+    return [
+      UI.readout('Stack', pos === n - 1 ? 'Top of ' + n : pos === 0 ? 'Bottom of ' + n : `${n - pos} of ${n} from the top`),
+      UI.actions([
+        b('To top', 'top', pos === n - 1, 'Bring this card to the top of the stack'),
+        b('Up', 'up', pos === n - 1, 'Up one place'),
+        b('Down', 'down', pos === 0, 'Down one place'),
+        b('To bottom', 'bottom', pos === 0, 'Send this card to the bottom of the stack')]),
+      UI.note('Where cards overlap, the top one is drawn over the others, and its stamped elevation wins whichever order you stamp them in.'),
+    ];
+  }
+  // Cutting a piece out of the card, to move and resize on its own.
+  function pieceSection(c) {
+    const tool = Ref.tool;
+    const cutting = tool && tool.cut && tool.cut.id === c.id;
+    const parent = c.pieceOf ? D.get(Ref.CARDS, c.pieceOf) : null;
+    const pieces = (c.cutouts || []).map((k) => D.get(Ref.CARDS, k.id)).filter(Boolean);
+    const out = [UI.title('Pieces')];
+    if (parent) out.push(UI.readout('Cut from', parent.name));
+    if (pieces.length) out.push(UI.readout('Holes for', pieces.map((p) => p.name).join(', ')));
+    if (cutting) {
+      out.push(
+        UI.note('Click the corners of the piece on the map. Click the first corner again, double-click or press Enter to finish. Backspace takes the last corner back; Esc or right-click cancels.'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: tool.cutHole, onchange: (e) => (tool.cutHole = e.target.checked) }), 'Leave a hole in this card'),
+        UI.actions([h('button', { class: 'btn', onclick: () => tool.endCut() }, 'Cancel cut')]));
+    } else {
+      out.push(
+        UI.actions([h('button', { class: 'btn', disabled: !tool || MB.tools.current !== tool, title: 'Draw an outline over this card; that area becomes a card of its own', onclick: () => tool.startCut(c.id) }, 'Cut out a piece…')]),
+        UI.note('The piece gets its own card on top, in the same spot, so you can move it, scale it up or down and stamp it on its own. The hole means the original doesn\'t show through around a piece you shrink; when stamped, ground left uncovered in the hole is cleared for you to sculpt. Delete the piece and the card is whole again.'));
+    }
+    return out;
+  }
+
   UI.inspectCardList = function () {
-    const cards = D.list(Ref.CARDS);
+    const cards = D.list(Ref.CARDS).slice().reverse(); // top of the stack first
     return [
       UI.title('Reference cards'),
       cards.length ? null : UI.note('Clip an area of OpenStreetMap into a card, then move, scale and rotate it to fit your compressed map.'),
+      cards.length > 1 ? UI.note('Top of the stack first.') : null,
       ...cards.map((c) => h('div', { class: 'layer' + (c.hidden ? ' off' : '') },
         h('button', { class: 'mini', html: icon(c.hidden ? 'eyeOff' : 'eye', 16), onclick: () => D.transact('Show/hide card', () => D.update(Ref.CARDS, c.id, { hidden: !c.hidden })) }),
         h('button', { class: 'link grow', onclick: () => Ref.select(c.id) }, c.name),
@@ -324,6 +381,42 @@
     ];
   }
 
+  // ---- start panel: what a new map shows until it has streets ------------------------------
+
+  const startKey = () => 'mb.start.hidden.' + (D.world.meta.created || '') + '.' + D.world.meta.name;
+  UI.startHidden = function () {
+    try { return localStorage.getItem(startKey()) === '1'; } catch (e) { return false; }
+  };
+  UI.showStart = function (on) {
+    UI.startForced = !!on; // asked for by hand: shown even once the map has streets
+    try { if (on) localStorage.removeItem(startKey()); else localStorage.setItem(startKey(), '1'); } catch (e) { /* private mode */ }
+    if (on && T.current.id !== 'select') T.set('select');
+    refreshInspectorSoon();
+  };
+  UI.startPanel = function (force) {
+    const w = D.world;
+    if (!force && (UI.startHidden() || (w.roads.segments.length && !UI.startForced))) return null;
+    const Tn = MB.terrain, cards = D.list(Ref.CARDS);
+    const stamped = cards.some((c) => c.elevation), land = Tn && Tn.exists();
+    const choice = (title, text, onclick, primary) => h('button', { class: 'start-choice' + (primary ? ' primary' : ''), onclick }, h('b', null, title), h('span', null, text));
+    const step = (done, text) => h('li', { class: done ? 'done' : '' }, h('span', { class: 'tick' }, done ? '✓' : ''), text);
+    return [
+      UI.title('Start your map'),
+      UI.note('Lay down the land first; streets and lots come after.'),
+      h('div', { class: 'start-choices' },
+        choice('Import a real place', 'Clip a piece of OpenStreetMap into a card, place and size it, then stamp its real hills and coastline.', () => { T.set('reference'); Ref.openPicker(); }, !cards.length),
+        choice('Generate land', 'Coast, island, valley, lakes, rivers… made from a seed. Fills around stamped cards too.', () => T.set('generate'), cards.length && !land),
+        choice('Start flat and sculpt', 'Paint the ground yourself with the terrain brushes.', () => T.set('terrain'))),
+      h('ol', { class: 'start-steps' },
+        step(cards.length > 0, 'Import reference cards'),
+        step(cards.length > 0 && cards.some((c) => c.scale !== 1 || c.rotation !== 0 || c.x !== 0), 'Place and size them (Reference tool)'),
+        step(stamped, 'Stamp their elevation'),
+        step(land, 'Generate or sculpt the land between them'),
+        step(false, 'Start the streets (Road tool)')),
+      UI.actions([h('button', { class: 'btn', title: 'The ? button at the top brings it back', onclick: () => UI.showStart(false) }, 'Hide this')]),
+    ];
+  };
+
   function refreshInspector() {
     if (!D.world || !T.current) return;
     const el = $('inspector');
@@ -336,7 +429,7 @@
       if (paths.size === 1) content = K.byPath[items[0].path].inspect(items.map((i) => i.obj));
       if (!content) content = [UI.title(items.length + ' items selected'), UI.actions([UI.deleteBtn()])];
     } else if (T.current.inspector) content = T.current.inspector();
-    if (!content) content = inspectMap();
+    if (!content) content = UI.startPanel() || inspectMap();
     el.replaceChildren(...content.filter(Boolean));
   }
   const refreshInspectorSoon = U.debounce(refreshInspector, 30);

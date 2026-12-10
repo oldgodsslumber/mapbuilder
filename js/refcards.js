@@ -64,12 +64,7 @@
     }
     return inside;
   }
-  // How far inside the card a card-local point is, in real metres (0 or less: outside).
-  Ref.edgeDist = function (c, lx, ly) {
-    const rect = Math.min(c.wMeters / 2 - Math.abs(lx), c.hMeters / 2 - Math.abs(ly));
-    if (!hasShape(c) || rect <= 0) return rect;
-    const ring = c.shape;
-    if (!inRing(ring, lx, ly)) return 0;
+  function ringDist(ring, lx, ly) {
     let best = Infinity;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const a = ring[j], b = ring[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
@@ -78,6 +73,27 @@
       if (d < best) best = d;
     }
     return best;
+  }
+  // Holes where a piece was cut out of the card (card.cutouts: [{id, ring}] in card-local
+  // metres). A hole only counts while its piece is still on the map: delete the piece and the
+  // card is whole again.
+  Ref.holes = (c) => (Array.isArray(c.cutouts) ? c.cutouts.filter((h) => h.ring && h.ring.length >= 3 && D.get(CARDS, h.id)).map((h) => h.ring) : []);
+  // outer: how far inside the card's outline (0 or less: outside). hole: how far from the
+  // nearest hole (0: inside one; Infinity: the card has none).
+  Ref.edgeParts = function (c, lx, ly) {
+    let outer = Math.min(c.wMeters / 2 - Math.abs(lx), c.hMeters / 2 - Math.abs(ly));
+    if (hasShape(c) && outer > 0) outer = inRing(c.shape, lx, ly) ? ringDist(c.shape, lx, ly) : 0;
+    let hole = Infinity;
+    if (outer > 0 && c.cutouts) for (const ring of Ref.holes(c)) {
+      if (inRing(ring, lx, ly)) return { outer, hole: 0 };
+      hole = Math.min(hole, ringDist(ring, lx, ly));
+    }
+    return { outer, hole };
+  };
+  // How far inside the card a card-local point is, in real metres (0 or less: outside).
+  Ref.edgeDist = function (c, lx, ly) {
+    const e = Ref.edgeParts(c, lx, ly);
+    return e.outer <= 0 ? e.outer : Math.min(e.outer, e.hole);
   };
   Ref.inside = (c, lx, ly) => Ref.edgeDist(c, lx, ly) > 0;
   // The card's outline in card-local metres: its shape, or the rectangle.
@@ -116,6 +132,23 @@
       shapePaths.set(c.shape, p);
     }
     return p;
+  }
+  // The card's outline with its holes punched out (draw with the even-odd rule).
+  const clipPaths = new WeakMap();
+  function clipPath(c, holes) {
+    const sig = holes.map((r) => r.length + ':' + r[0]).join('|');
+    let e = clipPaths.get(c);
+    if (!e || e.shape !== c.shape || e.w !== c.wMeters || e.sig !== sig) {
+      const p = new Path2D();
+      if (hasShape(c)) p.addPath(shapePath(c));
+      else p.rect(-c.wMeters / 2, -c.hMeters / 2, c.wMeters, c.hMeters);
+      for (const ring of holes) {
+        ring.forEach((pt, i) => (i ? p.lineTo(pt[0], -pt[1]) : p.moveTo(pt[0], -pt[1])));
+        p.closePath();
+      }
+      clipPaths.set(c, (e = { shape: c.shape, w: c.wMeters, sig, path: p }));
+    }
+    return e.path;
   }
   Ref.hit = function (x, y) {
     const list = D.list(CARDS);
@@ -319,10 +352,10 @@
       const w = c.wMeters, h = c.hMeters;
       ctx.globalAlpha = c.opacity;
       const show = c.show || {};
-      const shaped = hasShape(c);
-      if (shaped) {
+      const shaped = hasShape(c), holes = Ref.holes(c), clipped = shaped || holes.length;
+      if (clipped) {
         ctx.save();
-        ctx.clip(shapePath(c));
+        ctx.clip(clipPath(c, holes), 'evenodd');
       }
       if (show.raster !== false && r.raster) {
         ctx.imageSmoothingEnabled = true;
@@ -348,12 +381,24 @@
         }
         ctx.restore();
       }
-      if (shaped) ctx.restore();
+      if (clipped) ctx.restore();
       ctx.globalAlpha = 1;
       ctx.setLineDash([]);
       if (active || c.id === Ref.selectedId) {
         ctx.strokeStyle = c.id === Ref.selectedId ? V.COLORS.accent : 'rgba(255,255,255,0.35)';
         ctx.lineWidth = (c.id === Ref.selectedId ? 2 : 1) / k;
+        if (holes.length) {
+          // where pieces were cut out
+          ctx.save();
+          ctx.setLineDash([4 / k, 4 / k]);
+          for (const ring of holes) {
+            ctx.beginPath();
+            ring.forEach((pt, i) => (i ? ctx.lineTo(pt[0], -pt[1]) : ctx.moveTo(pt[0], -pt[1])));
+            ctx.closePath();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
         if (shaped) {
           ctx.stroke(shapePath(c));
           // the box the handles sit on, faintly
@@ -376,6 +421,12 @@
   // shapeLL: optional outline as [lon, lat] corners; the card is then clipped to it and bbox is
   // taken from it.
   Ref.create = function (bbox, name, shapeLL) {
+    const card = makeCard(bbox, name, shapeLL);
+    D.transact('Add reference card', () => D.add(CARDS, card));
+    Ref.ensure(card);
+    return card;
+  };
+  function makeCard(bbox, name, shapeLL) {
     let shape = null;
     if (shapeLL && shapeLL.length >= 3) {
       bbox = [Math.min(...shapeLL.map((p) => p[0])), Math.min(...shapeLL.map((p) => p[1])), Math.max(...shapeLL.map((p) => p[0])), Math.max(...shapeLL.map((p) => p[1]))];
@@ -394,9 +445,53 @@
       wMeters: U.r2(w), hMeters: U.r2(h), show: { raster: true, vector: true }, hidden: false,
     };
     if (shape) card.shape = shape;
-    D.transact('Add reference card', () => D.add(CARDS, card));
-    Ref.ensure(card);
     return card;
+  }
+
+  // Cut a piece out of a card: pts is an outline in world metres drawn over the card. The piece
+  // becomes a card of its own (fresh tiles for just that area), placed exactly where it was and
+  // put on top, so it can be moved and scaled on its own. With hole, the original card leaves
+  // that area empty, so a piece made smaller doesn't show the old copy around it.
+  Ref.cutPiece = function (card, pts, opts) {
+    const o = Object.assign({ hole: true }, opts || {});
+    const local = pts.map((p) => Ref.toLocal(card, p[0], p[1]).map(U.r2));
+    const [w, s, e, n] = card.bbox;
+    const cx = (lon2x(w, 0) + lon2x(e, 0)) / 2, cy = (lat2y(n, 0) + lat2y(s, 0)) / 2;
+    const k = EARTH * Math.cos((((s + n) / 2) * Math.PI) / 180);
+    const shapeLL = local.map(([lx, ly]) => [x2lon(cx + lx / k, 0), y2lat(cy - ly / k, 0)]);
+    const count = D.list(CARDS).filter((c) => c.pieceOf === card.id).length;
+    const piece = makeCard(null, card.name + ' piece ' + (count + 1), shapeLL);
+    // the piece's middle, back in the parent card's own metres, then onto the map
+    const [bw, bs, be, bn] = piece.bbox;
+    const mx = (lon2x(bw, 0) + lon2x(be, 0)) / 2, my = (lat2y(bn, 0) + lat2y(bs, 0)) / 2;
+    const at = Ref.toWorld(card, (mx - cx) * k, (cy - my) * k);
+    Object.assign(piece, { x: U.r2(at[0]), y: U.r2(at[1]), scale: card.scale, rotation: card.rotation, opacity: card.opacity, show: U.clone(card.show || {}), pieceOf: card.id });
+    D.transact('Cut piece from card', () => {
+      D.add(CARDS, piece);
+      if (o.hole) D.update(CARDS, card.id, { cutouts: [...(card.cutouts || []), { id: piece.id, ring: local }] });
+    });
+    // the piece starts with the parent's elevation settings (water level, depth...)
+    try {
+      const prefs = localStorage.getItem('mb.stamp.' + card.id);
+      if (prefs) localStorage.setItem('mb.stamp.' + piece.id, prefs);
+    } catch (err) { /* private mode */ }
+    Ref.ensure(piece);
+    return piece;
+  };
+
+  // Stacking: later in the list is higher. The top card is drawn on top, is picked first, and
+  // wins where stamped ground overlaps. where: 'top' | 'up' | 'down' | 'bottom'.
+  Ref.stackPos = (c) => D.list(CARDS).indexOf(c);
+  Ref.restack = function (id, where) {
+    const list = D.list(CARDS), c = D.get(CARDS, id);
+    const i = list.indexOf(c), last = list.length - 1;
+    if (i < 0) return;
+    const to = where === 'top' ? last : where === 'bottom' ? 0 : where === 'up' ? Math.min(last, i + 1) : Math.max(0, i - 1);
+    if (to === i) return;
+    D.transact(where === 'top' || where === 'up' ? 'Bring card forward' : 'Send card back', () => {
+      D.remove(CARDS, id);
+      D.add(CARDS, c, to);
+    });
   };
 
   Ref.remove = function (id) {

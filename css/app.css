@@ -233,3 +233,20 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 #topbar { white-space: nowrap; }
 .v3-sun { display: flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 12px; color: var(--muted, #aab); }
 .v3-sun input { width: 96px; }
+
+/* start panel */
+.start-choices { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
+.start-choice { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: inherit; font: inherit; cursor: pointer; }
+.start-choice:hover { border-color: var(--accent); background: rgba(76, 194, 255, 0.07); }
+.start-choice.primary { border-color: var(--accent); }
+.start-choice b { font-size: 14px; }
+.start-choice span { font-size: 12px; opacity: 0.75; line-height: 1.35; }
+.start-steps { list-style: none; padding: 0; margin: 0 0 12px; counter-reset: st; }
+.start-steps li { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-size: 13px; opacity: 0.8; }
+.start-steps li.done { opacity: 0.5; text-decoration: line-through; }
+.start-steps .tick { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex: none; }
+.start-steps li.done .tick { background: var(--accent); border-color: var(--accent); color: #111; }
+/* land generator */
+.gen-preview { width: 100%; aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--line); display: block; margin: 8px 0; background: #222; image-rendering: auto; }
+.gen-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 6px 0 10px; }
+.gen-presets .chip { justify-content: center; }

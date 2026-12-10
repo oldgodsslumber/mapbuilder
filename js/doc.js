@@ -332,9 +332,11 @@
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
-  D.add = function (path, obj) {
+  // index: where in the list it goes (the end when left out)
+  D.add = function (path, obj, index) {
     return auto('Add', () => {
       const op = { t: 'add', path, obj };
+      if (index != null) op.index = index;
       apply(op);
       tx.ops.push(op);
       tx.upd.delete(path + '|' + obj.id);

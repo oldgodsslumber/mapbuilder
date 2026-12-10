@@ -872,7 +872,42 @@
       const hit = Ref.hit(ev.x, ev.y);
       return hit ? { kind: 'move', card: hit } : null;
     },
+    // Cutting a piece out of the selected card: click the corners over it.
+    cut: null, // { id, pts: [[x, y]], hover }
+    cutHole: true,
+    startCut(id) {
+      this.cut = { id, pts: [], hover: null };
+      MB.bus.emit('sel');
+      V.request();
+    },
+    endCut() {
+      this.cut = null;
+      MB.bus.emit('sel');
+      V.request();
+    },
+    finishCut() {
+      const cut = this.cut, card = cut && D.get(Ref.CARDS, cut.id);
+      if (!card) return this.endCut();
+      if (cut.pts.length < 3) return;
+      const b = G.bbox(cut.pts);
+      if ((b[2] - b[0]) / card.scale < 20 || (b[3] - b[1]) / card.scale < 20) return MB.ui.toast('That piece is too small (under 20 m across in the real world).');
+      this.cut = null;
+      const piece = Ref.cutPiece(card, cut.pts, { hole: this.cutHole });
+      Ref.select(piece.id);
+      MB.ui.toast(`Cut out "${piece.name}". It sits on top: drag its corners to resize it.`);
+    },
     onDown(ev) {
+      if (this.cut) {
+        const pts = this.cut.pts;
+        if (pts.length >= 3) {
+          const [fx, fy] = V.w2s(pts[0][0], pts[0][1]);
+          if (Math.hypot(fx - ev.sx, fy - ev.sy) < 10) return this.finishCut();
+        }
+        const last = pts[pts.length - 1];
+        // the second click of a double-click lands on the corner just made
+        if (!last || Math.hypot(...V.w2s(last[0], last[1]).map((v, i) => v - [ev.sx, ev.sy][i])) > 3) pts.push([ev.x, ev.y]);
+        return;
+      }
       const hit = this.pick(ev);
       if (!hit) return Ref.select(null);
       const c = hit.card;
@@ -884,8 +919,16 @@
         ang0: Math.atan2(ev.y - c.y, ev.x - c.x),
       };
     },
+    onDbl() {
+      if (this.cut) this.finishCut();
+    },
     onMove(ev) {
       const d = this.drag;
+      if (this.cut) {
+        this.cut.hover = [ev.x, ev.y];
+        V.canvas.style.cursor = 'crosshair';
+        return;
+      }
       if (!d) {
         const hit = this.pick(ev);
         V.canvas.style.cursor = !hit ? 'default' : hit.kind === 'move' ? 'move' : hit.kind === 'scale' ? 'nwse-resize' : 'grab';
@@ -915,11 +958,20 @@
       if (d && d.moved) D.commit();
     },
     onCancel() {
+      if (this.cut) return this.endCut();
       if (this.drag && this.drag.moved && D.inTx()) D.cancel();
       this.drag = null;
       Ref.select(null);
     },
     onKey(e) {
+      if (this.cut) {
+        if (e.key === 'Enter') this.finishCut();
+        else if (e.key === 'Backspace' || e.key === 'Delete') this.cut.pts.pop();
+        else if (e.key === 'Escape') this.endCut();
+        else return false;
+        V.request();
+        return true;
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && Ref.selectedId) {
         Ref.remove(Ref.selectedId);
         return true;
@@ -932,10 +984,37 @@
     deactivate() {
       if (D.inTx()) D.cancel();
       this.drag = null;
+      this.cut = null;
       Ref.select(null);
     },
     subbar() {
       return [MB.ui.group(U.h('button', { class: 'chip', onclick: Ref.openPicker }, '+ New card from OpenStreetMap…'))];
+    },
+    drawCut(ctx) {
+      const cut = this.cut;
+      const pts = cut.hover && V.mouse.inside && cut.pts.length ? [...cut.pts, cut.hover] : cut.pts;
+      if (!pts.length) return;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const [sx, sy] = V.w2s(p[0], p[1]);
+        if (i) ctx.lineTo(sx, sy);
+        else ctx.moveTo(sx, sy);
+      });
+      if (pts.length > 2) {
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(76,194,255,0.18)';
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#4cc2ff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      cut.pts.forEach((p, i) => {
+        const [sx, sy] = V.w2s(p[0], p[1]);
+        ctx.beginPath();
+        ctx.arc(sx, sy, i === 0 && cut.pts.length >= 3 ? 7 : 4, 0, Math.PI * 2);
+        ctx.fillStyle = i === 0 ? '#4cc2ff' : '#fff';
+        ctx.fill();
+      });
     },
     inspector() {
       return Ref.selected() ? MB.ui.inspectCard(Ref.selected()) : MB.ui.inspectCardList();
@@ -950,6 +1029,7 @@
         ctx.fillStyle = c.id === Ref.selectedId ? V.COLORS.accent : 'rgba(255,255,255,0.75)';
         ctx.fillText(`${c.name} · ×${c.scale}`, sx + 4, sy - 6);
       }
+      if (this.cut) return this.drawCut(ctx);
       const c = Ref.selected();
       if (!c || !V.editable('reference')) return;
       const h = this.handles(c);
@@ -973,6 +1053,7 @@
     },
   };
 
+  Ref.tool = refTool;
   T.register(selectTool);
   T.register(roadTool);
   T.core = { bulldozeTool, measureTool, refTool }; // registered last so they sit at the end of the bar

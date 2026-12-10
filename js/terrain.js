@@ -1011,34 +1011,91 @@
     }
     const floor = sea - o.seaDepth * o.heightScale;
     let lo = Infinity, hi = -Infinity, wet = 0, count = 0, flooded = 0;
+    // ground nobody had shaped before this stamp: the card's edge may fade it to the sea floor
+    const fresh = outside === 'sea' ? new Uint8Array(H.length) : null;
+    // Cards higher in the stack that are already stamped keep their ground: this stamp goes in
+    // underneath them (their soft edges included), so the top card wins wherever cards overlap.
+    // A hole never clears another card's stamped ground, whatever its place in the stack.
+    const list = D.list(MB.ref.CARDS), mine = list.indexOf(D.get(MB.ref.CARDS, card.id)), others = [];
+    list.forEach((a, q) => {
+      if (q === mine || !a.elevation) return;
+      const placed = Object.assign({}, a, a.elevation.at || {}); // where it was when it was stamped
+      others.push({ c: placed, above: q > mine, box: G.bbox(MB.ref.corners(placed)), feather: Math.min(a.wMeters, a.hMeters) / 2 * 0.12 });
+    });
+    const above = others.filter((a) => a.above);
+    const coverAt = (x, y, all) => {
+      let k = 0;
+      for (const a of all ? others : above) {
+        if (x < a.box[0] || x > a.box[2] || y < a.box[1] || y > a.box[3]) continue;
+        const l = MB.ref.toLocal(a.c, x, y), e = MB.ref.edgeDist(a.c, l[0], l[1]);
+        if (e > 0) k = Math.max(k, smooth(e / a.feather));
+        if (k >= 1) break;
+      }
+      return k;
+    };
+    // Stamping a card again first takes away what its last stamp left (where it sat then),
+    // except where another card's stamp lies: with open sea around, that ground goes back under
+    // the sea; otherwise ground the card has moved off goes back to plain land.
+    let prevR = null;
+    if (card.elevation) {
+      const prev = Object.assign({}, card, card.elevation.at || {});
+      prevR = range(G.bbox(MB.ref.corners(prev)), 1);
+      if (prevR) for (let j = prevR[1]; j <= prevR[3]; j++) {
+        for (let i = prevR[0]; i <= prevR[2]; i++) {
+          const wx = meta.originX + i * c, wy = meta.originY + j * c;
+          if (MB.ref.edgeParts(prev, ...MB.ref.toLocal(prev, wx, wy)).outer <= 0) continue;
+          if (outside !== 'sea' && MB.ref.edgeParts(card, ...MB.ref.toLocal(card, wx, wy)).outer > 0) continue;
+          const cv = others.length ? coverAt(wx, wy, true) : 0;
+          if (cv >= 1) continue;
+          const idx = j * N + i, target = outside === 'sea' ? floor : BASE;
+          H[idx] += (target - H[idx]) * (1 - cv);
+          if (cv === 0 && fresh) fresh[idx] = 1;
+        }
+      }
+    }
     if (outside === 'sea') {
       // only ground nobody has shaped: anything painted, dug or stamped earlier stays
       for (let idx = 0; idx < H.length; idx++) {
         if (H[idx] !== BASE) continue;
         H[idx] = floor;
+        fresh[idx] = 1;
         flooded++;
       }
     }
+    // where a piece was cut out of this card, the card's ground is cleared, not left as it was:
+    // back to plain ground (or sea floor when the card sits in open sea)
+    const cleared = outside === 'sea' ? floor : BASE;
     for (let j = r[1]; j <= r[3]; j++) {
       for (let i = r[0]; i <= r[2]; i++) {
-        const [lx, ly] = MB.ref.toLocal(card, meta.originX + i * c, meta.originY + j * c);
-        const edge = MB.ref.edgeDist(card, lx, ly); // a card clipped to a shape ends at its outline
-        if (edge <= 0) continue;
-        const rl = real(lx, ly);
-        if (rl.wet) wet++;
-        const z = sea + rl.el * o.heightScale, wgt = smooth(edge / feather), idx = j * N + i;
-        // with open sea around the card its edge fades to the sea floor (also clearing the rim an
-        // earlier stamp left); otherwise it fades into whatever ground was already there
-        if (outside === 'sea') H[idx] = z * wgt + Math.min(floor, z) * (1 - wgt);
+        const wx = meta.originX + i * c, wy = meta.originY + j * c;
+        const [lx, ly] = MB.ref.toLocal(card, wx, wy);
+        const e = MB.ref.edgeParts(card, lx, ly); // a card clipped to a shape ends at its outline
+        if (e.outer <= 0) continue;
+        const wHole = e.hole === Infinity ? 1 : smooth(e.hole / feather);
+        const free = 1 - (wHole < 1 ? (others.length ? coverAt(wx, wy, true) : 0) : above.length ? coverAt(wx, wy, false) : 0);
+        if (free <= 0) continue;
+        const idx = j * N + i, wOut = smooth(e.outer / feather);
+        let z = cleared;
+        if (wHole > 0) {
+          const rl = real(lx, ly);
+          if (rl.wet) wet++;
+          const zr = sea + rl.el * o.heightScale;
+          z = cleared + (zr - cleared) * wHole;
+          if (zr < lo) lo = zr;
+          if (zr > hi) hi = zr;
+          count++;
+        }
+        // with open sea around the card its edge fades to the sea floor where nobody had shaped
+        // the ground; otherwise (and over a neighbour's land) it fades into what was there
+        const wgt = wOut * free;
+        if (fresh && fresh[idx]) H[idx] = z * wgt + Math.min(floor, z) * (1 - wgt);
         else H[idx] += (z - H[idx]) * wgt;
-        if (z < lo) lo = z;
-        if (z > hi) hi = z;
-        count++;
       }
     }
-    const rec = outside === 'sea' ? [0, 0, N - 1, N - 1] : r;
+    const rec = outside === 'sea' ? [0, 0, N - 1, N - 1] : prevR ? [Math.min(r[0], prevR[0]), Math.min(r[1], prevR[1]), Math.max(r[2], prevR[2]), Math.max(r[3], prevR[3])] : r;
+    const at = { x: card.x, y: card.y, scale: card.scale, rotation: card.rotation };
     D.transact('Import elevation', () => {
-      D.update(MB.ref.CARDS, card.id, { elevation: { heightScale: o.heightScale, seaDepth: o.seaDepth, waterBelow: o.waterBelow, outside: o.outside || 'auto', waterLevel: datum } });
+      D.update(MB.ref.CARDS, card.id, { elevation: { heightScale: o.heightScale, seaDepth: o.seaDepth, waterBelow: o.waterBelow, outside: o.outside || 'auto', waterLevel: datum, at } });
       if (meta.realSeaLevel !== datum) D.update('terrain', null, { realSeaLevel: datum });
       record(before, rec, 'Import elevation');
     });
