@@ -108,8 +108,8 @@
   const SIDES = [['east', 'East', 0], ['north', 'North', 90], ['west', 'West', 180], ['south', 'South', 270]];
 
   T.defOpts({
-    genPreset: 'coastal', genSeed: 1234, genHills: 0.5, genPeak: 40, genWater: 0.35, genSide: 'east', genRagged: 0.5,
-    genRivers: 1, genLakes: 0, genRiverWidth: 12, genWeather: 0.4, genPlace: null, genScale: null,
+    genPreset: 'coastal', genSeed: 1234, genHills: 0.5, genPeak: 40, genWater: 0.35, genSide: 'auto', genRagged: 0.5,
+    genRivers: 1, genLakes: 0, genRiverWidth: 12, genWeather: 0.4, genPlace: null, genScale: null, genFollow: true,
   });
 
   // The height scale the stamped cards use, so generated hills match them.
@@ -120,6 +120,29 @@
   };
   LG.stampedCards = () => D.list(Ref.CARDS).filter((c) => c.elevation);
   LG.place = () => T.opts.genPlace || (LG.stampedCards().length ? 'around' : 'whole');
+  // Which way the sea lies from the stamped cards: the side their wet edges face most.
+  LG.cardSeaSide = function () {
+    if (!Tn.exists()) return null;
+    let vx = 0, vy = 0, wet = 0, all = 0;
+    for (const c0 of LG.stampedCards()) {
+      const c = Object.assign({}, c0, c0.elevation.at || {});
+      const fe = (Math.min(c.wMeters, c.hMeters) / 2) * 0.12 + 10; // past the card's soft edge
+      for (const p of Ref.rim(c, 96)) {
+        const len = Math.hypot(p[0], p[1]) || 1;
+        const [x, y] = Ref.toWorld(c, p[0] - (p[0] / len) * fe, p[1] - (p[1] / len) * fe);
+        all++;
+        if (Tn.heightAt(x, y) >= Tn.seaLevel()) continue;
+        wet++;
+        const out = Math.hypot(x - c.x, y - c.y) || 1;
+        vx += (x - c.x) / out;
+        vy += (y - c.y) / out;
+      }
+    }
+    if (!wet || wet / all < 0.05 || Math.hypot(vx, vy) < wet * 0.15) return null;
+    const deg = ((Math.atan2(vy, vx) * 180) / Math.PI + 360) % 360;
+    return SIDES[Math.round(deg / 90) % 4][0];
+  };
+  LG.side = () => (T.opts.genSide === 'auto' ? LG.cardSeaSide() || 'east' : T.opts.genSide);
 
   // ---- the drawn area ------------------------------------------------------------------------
   LG.area = null; // [[x, y], ...] in world metres, for "In an area I draw"
@@ -169,6 +192,20 @@
       const cover = coverFn();
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) W[j * n + i] = 1 - cover(x0 + i * step, y0 + j * step);
     } else W.fill(1);
+    // Around stamped cards the new land carries on from them: their coastline and their heights
+    // are spread outward and the preset takes over with distance (over `reach` metres).
+    let follow = null;
+    if (o.place === 'around' && o.follow) {
+      const known = new Float32Array(nn);
+      let any = 0;
+      for (let c = 0; c < nn; c++) if (W[c] < 0.05) { known[c] = 1; any++; }
+      if (any) {
+        const land = new Float32Array(nn);
+        for (let c = 0; c < nn; c++) land[c] = base[c] > sea ? 1 : -1;
+        follow = { L: pullPush(land, known, n), Hf: pullPush(base, known, n), Dm: distanceFrom(known, n, step), reach: Math.max(300, fsize * 0.22) };
+      }
+    }
+    const tOf = (c) => (follow ? smooth(follow.Dm[c] / follow.reach) : 1);
 
     // raw "landness": preset shape plus hills
     const raw = new Float32Array(nn);
@@ -194,12 +231,27 @@
       }
     }
     // where the sea comes in: below the level that leaves the asked-for share of the area wet
-    const vals = [];
+    let vals = [];
     for (let idx = 0; idx < nn; idx += 1) if (W[idx] > 0.5) vals.push(raw[idx]);
     vals.sort((p, q) => p - q);
     const water = pre.sea || o.water > 0 ? U.clamp(o.water, 0, 0.9) : 0;
-    const lo = vals.length ? vals[0] : -1, hi = vals.length ? vals[vals.length - 1] : 1;
-    const thr = water > 0 && vals.length ? vals[Math.floor(water * (vals.length - 1))] : lo - 1e-3;
+    let lo = vals.length ? vals[0] : -1, hi = vals.length ? vals[vals.length - 1] : 1;
+    let thr = water > 0 && vals.length ? vals[Math.floor(water * (vals.length - 1))] : lo - 1e-3;
+    if (follow) {
+      // near the cards the coast is theirs, carried on (with a little raggedness); with
+      // distance it becomes the preset's own. The coastline is wherever this crosses zero.
+      for (let idx = 0; idx < nn; idx++) {
+        const t = tOf(idx), i = idx % n, j = (idx - i) / n;
+        const rag = 0.12 * fbm(warpN, (x0 + i * step) / 90, (y0 + j * step) / 90, 3);
+        raw[idx] = t * (raw[idx] - thr) + (1 - t) * (0.5 * follow.L[idx] + rag);
+      }
+      vals = [];
+      for (let idx = 0; idx < nn; idx++) if (W[idx] > 0.5) vals.push(raw[idx]);
+      vals.sort((p, q) => p - q);
+      lo = Math.min(-1e-3, vals.length ? vals[0] : -1);
+      hi = Math.max(1e-3, vals.length ? vals[vals.length - 1] : 1);
+      thr = 0;
+    }
     const peak = o.peak * o.scale, depth = Math.max(2, 9 * o.scale + 2);
     const Z = new Float32Array(nn);
     for (let idx = 0; idx < nn; idx++) {
@@ -207,12 +259,22 @@
       let z;
       if (s >= thr) {
         const e = U.clamp((s - thr) / Math.max(1e-6, hi - thr), 0, 1);
-        z = sea + 0.6 + peak * Math.pow(e, pre.ridged ? 1.25 : 1.5) + (water > 0 ? 0 : 2);
+        z = sea + 0.6 + peak * Math.pow(e, pre.ridged ? 1.25 : 1.5) + (water > 0 || follow ? 0 : 2);
       } else {
         const e = U.clamp((thr - s) / Math.max(1e-6, thr - lo), 0, 1);
         z = sea - 0.8 - depth * Math.pow(e, 0.6);
       }
       Z[idx] = z;
+    }
+    // near the cards the ground also takes their heights, so hills run on across the seam
+    if (follow) {
+      for (let idx = 0; idx < nn; idx++) {
+        const t = tOf(idx);
+        if (t >= 1) continue;
+        let zz = follow.Hf[idx] * (1 - t) + Z[idx] * t;
+        zz = Z[idx] > sea ? Math.max(zz, sea + 0.4) : Math.min(zz, sea - 0.6); // the coastline stays where it was drawn
+        Z[idx] = zz;
+      }
     }
     // weathering: material slides off slopes steeper than a set angle, which wears hills smooth
     const passes = Math.round(o.weather * 40);
@@ -241,6 +303,65 @@
     const res = { Z: out, W, sea, lakes: [], rivers: [], n, x0, y0, step, frame: { fx0, fy0, fsize, ca, sa } };
     waterways(o, res, pre, k);
     return res;
+  }
+
+  // Spread known values outward to fill the unknown cells smoothly (pull-push): w is how sure
+  // each cell is (1: known, 0: unknown). Near the known cells the result follows them; far away
+  // it settles toward their wider average.
+  function pullPush(v, w, n) {
+    const levels = [{ n, v: Float32Array.from(v), w: Float32Array.from(w) }];
+    while (levels[levels.length - 1].n > 1) {
+      const f = levels[levels.length - 1], m = Math.ceil(f.n / 2), cv = new Float32Array(m * m), cw = new Float32Array(m * m);
+      for (let j = 0; j < f.n; j++) for (let i = 0; i < f.n; i++) {
+        const a = j * f.n + i, wt = f.w[a];
+        if (!wt) continue;
+        const b = (j >> 1) * m + (i >> 1);
+        cv[b] += wt * f.v[a];
+        cw[b] += wt;
+      }
+      for (let b = 0; b < m * m; b++) {
+        if (cw[b] > 0) cv[b] /= cw[b];
+        cw[b] = Math.min(1, cw[b]);
+      }
+      levels.push({ n: m, v: cv, w: cw });
+    }
+    for (let k = levels.length - 2; k >= 0; k--) {
+      const f = levels[k], c = levels[k + 1];
+      for (let j = 0; j < f.n; j++) for (let i = 0; i < f.n; i++) {
+        const a = j * f.n + i;
+        if (f.w[a] >= 1) continue;
+        // the coarser level, read smoothly between its cells
+        const fx = U.clamp((i + 0.5) / 2 - 0.5, 0, c.n - 1), fy = U.clamp((j + 0.5) / 2 - 0.5, 0, c.n - 1);
+        const i0 = Math.floor(fx), j0 = Math.floor(fy), i1 = Math.min(c.n - 1, i0 + 1), j1 = Math.min(c.n - 1, j0 + 1), tx = fx - i0, ty = fy - j0;
+        const up = (c.v[j0 * c.n + i0] * (1 - tx) + c.v[j0 * c.n + i1] * tx) * (1 - ty) + (c.v[j1 * c.n + i0] * (1 - tx) + c.v[j1 * c.n + i1] * tx) * ty;
+        f.v[a] = f.w[a] * f.v[a] + (1 - f.w[a]) * up;
+      }
+    }
+    return levels[0].v;
+  }
+  // Distance in metres from the nearest cell marked in src (two-pass chamfer).
+  function distanceFrom(src, n, step) {
+    const d = new Float32Array(n * n).fill(1e9), dg = step * Math.SQRT2;
+    for (let c = 0; c < n * n; c++) if (src[c]) d[c] = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const c = j * n + i;
+      if (i > 0) d[c] = Math.min(d[c], d[c - 1] + step);
+      if (j > 0) {
+        d[c] = Math.min(d[c], d[c - n] + step);
+        if (i > 0) d[c] = Math.min(d[c], d[c - n - 1] + dg);
+        if (i < n - 1) d[c] = Math.min(d[c], d[c - n + 1] + dg);
+      }
+    }
+    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) {
+      const c = j * n + i;
+      if (i < n - 1) d[c] = Math.min(d[c], d[c + 1] + step);
+      if (j < n - 1) {
+        d[c] = Math.min(d[c], d[c + n] + step);
+        if (i < n - 1) d[c] = Math.min(d[c], d[c + n + 1] + dg);
+        if (i > 0) d[c] = Math.min(d[c], d[c + n - 1] + dg);
+      }
+    }
+    return d;
   }
 
   // Ground stamped by reference cards, 0..1 (1: a card's own ground, fading at its edge).
@@ -533,9 +654,9 @@
   LG.opts = function () {
     const t = T.opts;
     return {
-      preset: t.genPreset, seed: t.genSeed | 0, hills: t.genHills, peak: t.genPeak, water: t.genWater, side: t.genSide, ragged: t.genRagged,
+      preset: t.genPreset, seed: t.genSeed | 0, hills: t.genHills, peak: t.genPeak, water: t.genWater, side: LG.side(), ragged: t.genRagged,
       rivers: t.genRivers | 0, lakes: t.genLakes | 0, riverWidth: t.genRiverWidth, weather: t.genWeather,
-      place: LG.place(), area: LG.area, scale: t.genScale || LG.autoScale(),
+      place: LG.place(), area: LG.area, scale: t.genScale || LG.autoScale(), follow: t.genFollow !== false,
     };
   };
 
@@ -782,12 +903,13 @@
           h('button', { class: 'btn', title: 'Try another seed', onclick: () => setOpt('genSeed', Math.floor(Math.random() * 999999)) }, '🎲'))),
         ui.field('Where', placeSel),
         placeNote ? ui.note(placeNote) : null,
+        place === 'around' && stamped ? h('label', { class: 'check', title: 'Near the cards the new land carries on their coastline and hills; further out the preset takes over' }, h('input', { type: 'checkbox', checked: o.genFollow !== false, onchange: (e) => setOpt('genFollow', e.target.checked) }), 'Carry on the cards\' coastline and hills') : null,
         ...areaRow,
         slider('Hilliness', 'genHills', 0, 1, 0.05, (v) => Math.round(v * 100) + '%', 'How bumpy the land is'),
         slider('Highest point', 'genPeak', 5, 400, 5, (v) => v + ' m', 'The top of the highest hill, in real metres (before the height scale)'),
         pre.sea || o.genWater > 0 ? slider('Water', 'genWater', 0, 0.85, 0.05, (v) => Math.round(v * 100) + '%', 'How much of the area is sea') : null,
         pre.sea ? slider('Coast raggedness', 'genRagged', 0, 1, 0.05, (v) => Math.round(v * 100) + '%', 'Smooth beaches to rocky, broken coast') : null,
-        ui.field(pre.sea ? 'Sea to the' : 'Runs toward the', ui.select(o.genSide, SIDES.map((s) => [s[0], s[1]]), (v) => setOpt('genSide', v))),
+        ui.field(pre.sea ? 'Sea to the' : 'Runs toward the', ui.select(o.genSide, [['auto', stamped ? `Auto (${LG.side()}, from the cards)` : 'Auto (east)'], ...SIDES.map((s) => [s[0], s[1]])], (v) => setOpt('genSide', v))),
         slider('Rivers', 'genRivers', 0, 5, 1, (v) => String(v)),
         slider('Lakes', 'genLakes', 0, 8, 1, (v) => String(v)),
         o.genRivers > 0 ? slider('River width', 'genRiverWidth', 4, 60, 1, (v) => v + ' m') : null,
