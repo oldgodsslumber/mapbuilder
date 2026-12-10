@@ -101,6 +101,17 @@
 
   const groundChunks = new Map(); // "ci,cj" -> {mesh, sum}
   const tmpCol = [0, 0, 0];
+  // What the ground is made of at each height, as real materials look from the air (sRGB): wet and
+  // dry shore sand, then grass that gets drier and thinner uphill, heath, bare rock, snow. The 2D
+  // map keeps its own height colours (Tn.color); those are a map key, not ground.
+  const GROUND = [[0, 150, 138, 108], [0.6, 166, 153, 120], [1.1, 118, 120, 78], [1.7, 74, 100, 46], [25, 79, 101, 49], [70, 100, 104, 62], [140, 104, 98, 76], [260, 116, 112, 104], [420, 226, 228, 232]];
+  function groundRamp(above, out) {
+    let k = 1;
+    while (k < GROUND.length - 1 && GROUND[k][0] < above) k++;
+    const a = GROUND[k - 1], b = GROUND[k], t = U.clamp((above - a[0]) / (b[0] - a[0]), 0, 1);
+    for (let i = 0; i < 3; i++) out[i] = a[i + 1] + (b[i + 1] - a[i + 1]) * t;
+    return out;
+  }
   function groundColor(above, slope, out) {
     if (above < 0) {
       const t = Math.min(1, -above / 10);
@@ -108,15 +119,15 @@
       out[1] = 0.58 - 0.26 * t;
       out[2] = 0.44 - 0.14 * t;
     } else {
-      Tn.color(above, tmpCol);
+      groundRamp(above, tmpCol);
       out[0] = tmpCol[0] / 255;
       out[1] = tmpCol[1] / 255;
       out[2] = tmpCol[2] / 255;
       if (slope > 0.55) {
         const t = Math.min(1, (slope - 0.55) / 0.5); // steep ground shows rock
-        out[0] += (0.47 - out[0]) * t;
-        out[1] += (0.45 - out[1]) * t;
-        out[2] += (0.43 - out[2]) * t;
+        out[0] += (0.42 - out[0]) * t;
+        out[1] += (0.40 - out[1]) * t;
+        out[2] += (0.37 - out[2]) * t;
       }
     }
     out[0] = lin(out[0]);
@@ -156,7 +167,7 @@
       if (!groups.flat) {
         const g = new THREE.PlaneGeometry(6000, 6000);
         g.rotateX(-Math.PI / 2);
-        groups.flat = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...col([96 / 255, 128 / 255, 78 / 255])) }));
+        groups.flat = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...col([86 / 255, 98 / 255, 54 / 255])) }));
         groups.flat.position.y = Tn.BASE - 0.05;
         scene.add(groups.flat);
       }
@@ -331,7 +342,7 @@
   function rebuildRoads() {
     clear(groups.roads);
     const geo = new Geo();
-    const vergeCol = col(0x6f9455);
+    const vergeCol = col(0x59683a);
     const walk = col(0xa9adb3), yellow = col(0xd8b548), deckCol = col(0x8f9298), green = col(0x56704a), barrier = col(0x9a9da3), white = col(0xe6e6e0);
     let n = 0;
     // Every road's roadway, so kerbs stop exactly where they would cross another street.
@@ -2933,14 +2944,24 @@
           vec2 gp = vGW.xz;
           float gh = vGW.y - uSea, gd = length(cameraPosition - vGW);
           vec3 gn = normalize(cross(dFdx(vGW), dFdy(vGW)));
+          float nHuge = gnoise(gp * 0.0055 + 31.0);
           float nBig = gnoise(gp * 0.018) * 0.65 + gnoise(gp * 0.051 + 11.0) * 0.35;
-          float nMid = gnoise(gp * 0.13 + 7.3), nFine = gnoise(gp * 1.1 + 3.1);
+          float nMid = gnoise(gp * 0.13 + 7.3), nMid2 = gnoise(gp * 0.09 + 23.7), nFine = gnoise(gp * 1.1 + 3.1);
           float fineK = 1.0 / (1.0 + gd * 0.012);
           vec3 c = diffuseColor.rgb;
-          float grass = smoothstep(0.015, 0.07, c.g - max(c.r, c.b)) * step(0.0, gh);
-          c = mix(c, c * vec3(1.22, 1.10, 0.70), grass * smoothstep(0.55, 0.85, nBig) * 0.6);
-          c = mix(c, c * vec3(0.70, 0.84, 0.74), grass * smoothstep(0.45, 0.15, nBig) * 0.55);
-          c *= 1.0 + (nMid - 0.5) * 0.20 + (nFine - 0.5) * 0.18 * fineK;
+          float grass = smoothstep(0.004, 0.02, c.g - max(c.r, c.b)) * step(0.0, gh);
+          // fields drift between drier, straw-coloured ground and lusher, darker green over a few
+          // hundred metres, with smaller patches of each inside
+          float dry = clamp(smoothstep(0.5, 0.85, nHuge) * 0.5 + smoothstep(0.6, 0.88, nBig) * 0.55, 0.0, 1.0);
+          float lush = clamp(smoothstep(0.55, 0.2, nHuge) * 0.5 + smoothstep(0.42, 0.12, nBig) * 0.55, 0.0, 1.0);
+          c = mix(c, c * vec3(1.4, 1.18, 0.8), grass * dry * 0.6);
+          c = mix(c, c * vec3(0.7, 0.9, 0.66), grass * lush * 0.6);
+          // clover, weeds and thin spots: a little hue as well as light and dark
+          c *= vec3(1.0 + (nMid2 - 0.5) * 0.22 * grass, 1.0 + (nMid - 0.5) * 0.10 * grass, 1.0);
+          // the odd worn, bare patch
+          float bare = grass * smoothstep(0.74, 0.9, gnoise(gp * 0.07 + 41.0) * 0.6 + nMid * 0.4) * (0.4 + 0.6 * dry);
+          c = mix(c, vec3(0.15, 0.115, 0.075) * (0.85 + 0.3 * nFine), bare * 0.65);
+          c *= 1.0 + (nMid - 0.5) * 0.22 + (nFine - 0.5) * 0.2 * fineK;
           float rock = smoothstep(0.82, 0.64, abs(gn.y)) * step(0.3, gh);
           c = mix(c, vec3(0.20, 0.19, 0.18) * (0.75 + 0.5 * nMid), rock);
           c *= mix(1.0, 0.74, smoothstep(0.3, 0.0, gh));
@@ -3477,8 +3498,10 @@
   }
 
   function setupLook() {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    // AgX toning: bright colours roll off toward white as they do on film, instead of going
+    // cartoon-saturated (ACES pushes greens toward lime)
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 1.1;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     hemi = new THREE.HemisphereLight(0xdfeeff, 0x6b6253, 1.5);
     scene.add(hemi);
@@ -3552,13 +3575,13 @@
     const k = U.clamp((el - 0.1) / 0.5, 0, 1), day = k * k * (3 - 2 * k);
     const mixc = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), day);
     sun.color.copy(mixc(0xff9a50, 0xfff2dd));
-    sun.intensity = 2.5 + 0.7 * day;
+    sun.intensity = 2.6 + 1.6 * day;
     hemi.color.copy(mixc(0xc8bfd6, 0xdfeeff));
-    hemi.groundColor.copy(mixc(0x5a5048, 0x6b6253));
-    hemi.intensity = 2.0 - 0.6 * day;
+    hemi.groundColor.copy(mixc(0x4a4240, 0x55503f));
+    hemi.intensity = 1.7 - 0.6 * day;
     U3.uSunCol.value.copy(sun.color);
-    U3.uZenith.value.copy(mixc(0x46598a, 0x3b76c6));
-    U3.uHorizon.value.copy(mixc(0xf0bc92, 0xc2d9ee));
+    U3.uZenith.value.copy(mixc(0x3f5490, 0x2a68cf));
+    U3.uHorizon.value.copy(mixc(0xf0bc92, 0xb4d0ee));
     U3.uLight.value = 0.6 + 0.4 * day;
     // street lights come on toward dusk and before the morning is up
     if (day < 0.45) mats.lamp.color.setRGB(3.2, 2.5, 1.5);
@@ -3691,7 +3714,7 @@
       scene = new THREE.Scene();
       const sky = new THREE.Color(0x9fc4e8);
       scene.background = sky;
-      scene.fog = new THREE.Fog(sky, 1500, 9000);
+      scene.fog = new THREE.Fog(sky, 250, 6500); // haze: distant land turns blue-grey
       camera = new THREE.PerspectiveCamera(55, 1, 2, 30000);
       setupLook();
       mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
