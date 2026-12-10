@@ -215,6 +215,10 @@
           g.setAttribute('position', new THREE.BufferAttribute(data.pos, 3));
           g.setAttribute('color', new THREE.BufferAttribute(data.colr, 3));
         }
+        // Shading is flat (worked out per pixel), but the shadow lookup still nudges each point
+        // along its normal: without normals that nudge is not a number and the ground never
+        // takes a shadow at all.
+        g.computeVertexNormals();
         g.computeBoundingSphere();
         Object.assign(ch, { sum: data.sum, cell: c, sea: m.seaLevel });
       }
