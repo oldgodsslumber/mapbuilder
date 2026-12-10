@@ -701,11 +701,7 @@
   tool.subbar = function () {
     const ui = MB.ui;
     const out = base.subbar.call(this);
-    const modes = out[out.length - 1];
-    modes.appendChild(ui.optChip('Trace building', 'buildMode', 'trace', 'Draw a building\'s outline by hand over a reference card, or copy a real building\'s outline'));
-    if (T.opts.buildMode === 'lot') {
-      out.push(ui.group(ui.chip('With a building', T.opts.lotWithBuilding !== false, 'Put the chosen building on the lot as soon as it is drawn. Turn off to draw an empty lot.', () => ((T.opts.lotWithBuilding = T.opts.lotWithBuilding === false), T.saveOpts()))));
-    }
+    out.push(ui.group(ui.optChip('Trace building', 'buildMode', 'trace', 'Draw a building\'s outline by hand over a reference card, or copy a real building\'s outline')));
     if (tracing()) {
       const states = cards().map((c) => realOf(c.id).state);
       const label = !T.opts.traceReal ? 'Real outlines' : states.includes('loading') ? 'Real outlines · loading…' : states.includes('error') ? 'Real outlines · retry' : 'Real outlines';

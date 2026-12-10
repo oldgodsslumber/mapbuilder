@@ -1113,7 +1113,7 @@
     id: 'building', name: 'Place building', short: 'Build', key: 'e', cursor: 'crosshair', group: 'build',
     icon: '<path d="M4 21V9l8-6 8 6v12zM9 21v-6h6v6M9 11h1M14 11h1"/>',
     get hint() {
-      if (T.opts.buildMode === 'lot') return 'Click the corners of a lot · click the first corner, double-click or press Enter to close · the chosen building goes on it';
+      if (T.opts.buildMode === 'lot') return 'Click the corners of a lot · click the first corner, double-click or press Enter to close · ' + (T.opts.lotWithBuilding !== false ? 'the chosen building goes on it (Build on lot)' : 'the lot stays empty (Build on lot is off)');
       return curDesign() ? 'Click a lot to put this design on it, or click open ground to give it a lot of its own facing the nearest road' : 'Click a lot to put the chosen building type on it';
     },
     pts: [], cur: null, hover: null,
@@ -1216,8 +1216,20 @@
     },
     subbar() {
       const ui = MB.ui;
+      // Draw lot first (lots come before buildings), with its own "Build on lot" switch; then
+      // Place on a lot beside the building list it uses.
+      const buildOn = T.opts.lotWithBuilding !== false;
       return [
         ui.group(
+          ui.optChip('Draw lot', 'buildMode', 'lot', 'Draw a lot polygon by hand'),
+          // its tick shows whether it is on; it only lights up with Draw lot, the mode it belongs to
+          ui.chip((buildOn ? '✓ ' : '') + 'Build on lot', buildOn && T.opts.buildMode === 'lot', buildOn ? 'On: a lot you draw gets the chosen building straight away. Turn off to block out empty lots.' : 'Off: lots you draw stay empty. Turn on to put the chosen building on each new lot.', () => {
+            T.opts.lotWithBuilding = !buildOn;
+            T.opts.buildMode = 'lot';
+            T.saveOpts();
+          })),
+        ui.group(
+          ui.optChip('Place on a lot', 'buildMode', 'place', 'Click an existing lot to put the chosen building on it'),
           ui.select(curDesign() ? 'design:' + curDesign().id : B.type(T.opts.buildType).id, [...D.list(TYPES).map((t) => [t.id, t.name]), ...D.list(DESIGNS).map((d) => ['design:' + d.id, '★ ' + d.name])], (v) => {
             if (v.startsWith('design:')) T.opts.buildDesign = v.slice(7);
             else {
@@ -1227,7 +1239,6 @@
             T.saveOpts();
           }),
           ui.chip('Designer…', false, 'Design your own building: outline, floors, roof and facades', () => MB.designer.open(T.opts.buildDesign))),
-        ui.group(ui.optChip('Place on a lot', 'buildMode', 'place', 'Click an existing lot'), ui.optChip('Draw lot', 'buildMode', 'lot', 'Draw a lot polygon by hand')),
       ];
     },
     draw(ctx) {
