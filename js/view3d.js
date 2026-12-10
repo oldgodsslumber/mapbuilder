@@ -1928,10 +1928,11 @@
         counts[kd] = (counts[kd] || 0) + 1;
       }
       const meshes = { trunk: new THREE.InstancedMesh(treeGeos.trunk, mats.tree, list.length) };
-      for (const kd of CROWNS) if (counts[kd]) meshes[kd] = new THREE.InstancedMesh(treeGeos[kd], mats.tree, counts[kd]);
+      for (const kd of CROWNS) if (counts[kd]) (meshes[kd] = new THREE.InstancedMesh(treeGeos[kd], mats.tree, counts[kd])).customDepthMaterial = mats.leafDepth;
       const n = { trunk: 0 };
       for (const kd of CROWNS) n[kd] = 0;
-      // a patch of darker ground under every tree, lying on the slope
+      // a patch of darker ground under every tree, lying on the slope: with sun shadows on, only a
+      // small soft darkening round the foot of the trunk; with them off, a stand-in shadow (see treeShadeMat)
       const shade = new THREE.InstancedMesh(treeGeos.shade, mats.treeShade, list.length), q2 = new THREE.Quaternion(), nrm = new THREE.Vector3();
       let ns = 0;
       // a square of bare earth cut into the sidewalk round every street tree
@@ -1992,6 +1993,7 @@
         if (kind === 'pit') continue;
         const src = meshes[kind], fm = new THREE.InstancedMesh(kind === 'trunk' ? treeGeos.farTrunk : kind === 'pine' || kind === 'fir' ? treeGeos.farCone : treeGeos.farBall, mats.tree, 1);
         fm.instanceMatrix = src.instanceMatrix;
+        if (kind !== 'trunk') fm.customDepthMaterial = mats.leafDepth;
         fm.instanceColor = src.instanceColor;
         fm.count = n[kind];
         fm.visible = false;
@@ -2974,6 +2976,70 @@
   let sun = null, hemi = null, skyMesh = null, post = null, heightTex = null;
   const U3 = { uSea: { value: 0 } }; // uniforms shared by the sky, the water, the ground and the lights
   let shadeGroup = null;
+  // The patch under a tree, soft-edged (a round fade, no rim) and neutral dark. With sun shadows on
+  // (uShadows 1) it shrinks to the foot of the trunk, where grass really is shaded and worn; with
+  // them off it is the tree's whole shadow, pushed away from the sun and drawn out as the sun gets
+  // low. The disc is one crown-sized circle per tree; all of this is done to it in the shader.
+  function treeShadeMat() {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, '#fff');
+    gr.addColorStop(0.45, '#bbb');
+    gr.addColorStop(1, '#000');
+    cx.fillStyle = gr;
+    cx.fillRect(0, 0, 64, 64);
+    const fade = new THREE.CanvasTexture(cv);
+    const m = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: fade, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uSun = U3.uSun;
+      sh.uniforms.uShadows = U3.uShadows;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uSun; uniform float uShadows; varying float vShK;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          vec2 sd = normalize(uSun.xz + vec2(1e-5)), p = transformed.xz;
+          float cot = clamp(length(uSun.xz) / max(uSun.y, 0.05), 0.0, 3.0);
+          // stand-in: drawn out along the sun's line and moved off away from it
+          vec2 ps = p + sd * dot(p, sd) * cot * 0.6 - sd * (0.25 + cot * 1.25);
+          transformed.xz = mix(ps, p * 0.3, uShadows);
+          vShK = mix(1.0, 0.7, uShadows);
+        }`)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShK;').replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\ndiffuseColor.a *= vShK;')
+    };
+    return m;
+  }
+  // Leaves let light through: in the shadow picture each crown is full of small holes, so trees
+  // throw a dappled shadow rather than a solid blob. The holes come from the world position (no
+  // data), are about a hand to a forearm across, and close up as the shadow picture gets coarse
+  // (far views), where they would only flicker.
+  function leafDepthMat() {
+    const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTexel = U3.uShadowTexel;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLW;').replace('#include <project_vertex>', `#include <project_vertex>
+        {
+          vec4 lw = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            lw = instanceMatrix * lw;
+          #endif
+          vLW = (modelMatrix * lw).xyz;
+        }`)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vLW; uniform float uTexel;
+        float lhash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float lnoise(vec3 x) {
+          vec3 i = floor(x), f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(lhash(i), lhash(i + vec3(1, 0, 0)), f.x), mix(lhash(i + vec3(0, 1, 0)), lhash(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(lhash(i + vec3(0, 0, 1)), lhash(i + vec3(1, 0, 1)), f.x), mix(lhash(i + vec3(0, 1, 1)), lhash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }`).replace('void main() {', `void main() {
+          {
+            float open = 0.36 * (1.0 - smoothstep(0.08, 0.22, uTexel));
+            float n = lnoise(vLW * 2.6) * 0.6 + lnoise(vLW * 6.1 + 3.7) * 0.4;
+            if (n < open) discard;
+          }`)
+    };
+    return m;
+  }
   const waterMats = new Map();
   const SHADOW_MAP = 4096;
 
@@ -3754,10 +3820,12 @@
     scene.add(sun);
     scene.add(sun.target);
     mats.lamp = new THREE.MeshBasicMaterial({ color: 0xd4d6d8, side: THREE.DoubleSide });
-    mats.treeShade = new THREE.MeshBasicMaterial({ color: 0x1b2914, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    mats.treeShade = treeShadeMat();
+    mats.leafDepth = leafDepthMat();
     Object.assign(U3, {
       uSea: U3.uSea,
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
+      uShadows: { value: 1 }, uShadowTexel: { value: 0.1 },
       uTime: { value: 0 }, uLight: { value: 1 }, uHeight: { value: null }, uHasHeight: { value: 0 }, uExt: { value: new THREE.Vector4(0, 0, 1, 1) },
     });
     skyMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
@@ -3846,6 +3914,7 @@
   // steps of its own grid so shadows stay still while the camera glides.
   function updateShadow() {
     const on = look.quality === 'high';
+    U3.uShadows.value = on ? 1 : 0;
     if (renderer.shadowMap.enabled !== on) {
       renderer.shadowMap.enabled = on;
       sun.castShadow = on;
@@ -3888,6 +3957,7 @@
       sc.updateProjectionMatrix();
     }
     sun.shadow.normalBias = texel * 1.6;
+    U3.uShadowTexel.value = texel;
   }
   function ensurePost(w, hh) {
     if (!post) {
