@@ -440,11 +440,19 @@
             const kw = 0.16, kz = 0.2;
             strip(geo, pf, m0, m0 + kw, kz, walk, mid);
             strip(geo, pf, m1 - kw, m1, kz, walk, mid);
-            strip(geo, pf, m0 + kw, m1 - kw, kz - 0.025, green, mid);
+            // the grass sits well down inside the kerb and mounds up a little towards the middle
+            const gz = kz - 0.07, crown = Math.min(0.05, t.median * 0.012);
+            for (let i = 0; i < pf.length - 1; i++) {
+              const a = pf[i], b = pf[i + 1];
+              if (!mid(a, b)) continue;
+              const P = (f, o, dz) => w3(f.x + f.nx * o, f.y + f.ny * o, f.z + dz);
+              geo.quad(P(a, m0 + kw, gz), P(b, m0 + kw, gz), P(b, sh, gz + crown), P(a, sh, gz + crown), green);
+              geo.quad(P(a, sh, gz + crown), P(b, sh, gz + crown), P(b, m1 - kw, gz), P(a, m1 - kw, gz), green);
+            }
             side(geo, pf, m1, 0, kz, walk, mid);
             side(geo, pf, m0, 0, kz, walk, mid);
-            side(geo, pf, m1 - kw, kz - 0.025, kz, walk, mid);
-            side(geo, pf, m0 + kw, kz - 0.025, kz, walk, mid);
+            side(geo, pf, m1 - kw, gz, kz, walk, mid);
+            side(geo, pf, m0 + kw, gz, kz, walk, mid);
             // ...and across both ends of the island
             let i0 = -1, i1 = -1;
             for (let i = 0; i < pf.length - 1; i++) if (mid(pf[i], pf[i + 1])) (i0 < 0 && (i0 = i)), (i1 = i + 1);
@@ -454,6 +462,7 @@
                 const P = (o, al, dz) => w3(f.x + f.nx * o + tx * al, f.y + f.ny * o + ty * al, f.z + dz);
                 geo.quad(P(m0, 0, kz + 0.001), P(m1, 0, kz + 0.001), P(m1, kw, kz + 0.001), P(m0, kw, kz + 0.001), walk);
                 geo.quad(P(m0, 0, 0), P(m1, 0, 0), P(m1, 0, kz + 0.001), P(m0, 0, kz + 0.001), walk);
+                geo.quad(P(m0, kw, gz), P(m1, kw, gz), P(m1, kw, kz + 0.001), P(m0, kw, kz + 0.001), walk);
               }
             }
           }
