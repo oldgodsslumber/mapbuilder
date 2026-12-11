@@ -127,24 +127,24 @@
     {
       // a conventional yellow school bus: bonnet narrower than the body, a long run of windows,
       // black rub rails, twin rear wheels, a stop arm, flashers at the roof corners
-      id: 'school-bus', name: 'School bus', glassTop: 0.72, roofBevel: 0.16,
+      id: 'school-bus', name: 'School bus', glassTop: 0.72, roofBevel: 0.16, round: 0.03, cornerR: 0.14, cabCorner: 0.14, frontRound: 0.08,
       len: 10.6, wid: 2.45, hgt: 2.85,
       wheelR: 0.5, wheelW: 0.28, axleF: 4.3, axleR: -1.9, archHalf: 0.62, dual: true,
       sill: 0.52, arch: 1.15, nose: 1.48, belt: 1.75,
       shield: 4.0, shieldTop: 3.86, roofBack: -5.28, hatchBase: -5.28, tumble: 0.08, hoodW: 1.7,
       pillarA: 0.12, windows: busWindows, blackB: false,
       seams: [3.98, 3.58], handles: [],
-      rearGlass: false, rearDoors: true, rearWindows: [[-0.95, -0.2, 0.2, 0.75], [-0.14, 0.14, 0.2, 0.75], [0.2, 0.95, 0.2, 0.75]],
+      rearGlass: false, rearDoors: true, rearWindows: [[-0.92, -0.2, 0.2, 0.75], [-0.14, 0.14, 0.2, 0.75], [0.2, 0.92, 0.2, 0.75]],
       grille: 'tall', grilleY: [1.18, 1.44], lightPanel: false, noCreases: true,
       stripes: [0.98, 1.42], stopArm: true, roofLights: true, mirror: 1.8,
       seats: { front: 3.45, rows: range(2.7, -4.6, 10), benches: true },
-      lights: 'round', lightR: 0.09, lightY: 1.3, lightX: 0.66, bumper: [0.5, 0.76], tail: [0.95, 1.25], tailX: 0.82,
+      lights: 'round', lightR: 0.085, lightY: 1.0, lightX: 1.0, grilleX: 0.5, bumper: [0.5, 0.76], tail: [0.95, 1.25], tailX: 0.82,
       paint: '#f2a900',
     },
     {
       // a fuel tanker: conventional cab with a long bonnet, chrome bumper and grille, then a
       // chassis carrying an oval polished tank on two twin-wheeled axles
-      id: 'oil-truck', name: 'Oil truck', glassTop: 0.86, roofBevel: 0.06,
+      id: 'oil-truck', name: 'Oil truck', glassTop: 0.86, roofBevel: 0.06, cornerR: 0.08, cabCorner: 0.05,
       len: 9.0, wid: 2.45, hgt: 2.62,
       wheelR: 0.5, wheelW: 0.3, axleF: 3.45, axleR: [-1.95, -3.3], archHalf: 0.62, dual: true,
       sill: 0.55, arch: 1.15, nose: 1.55, belt: 1.75,
@@ -155,7 +155,7 @@
       bed: { type: 'tank', z0: -4.3, z1: 1.55, rx: 1.15, ry: 0.85 },
       grille: 'tall', grilleY: [1.2, 1.5], lightPanel: false, noCreases: true, bumperRole: 'chrome', mirror: 1.8,
       seats: { front: 2.05 },
-      lights: 'rect', lightY: 1.3, lightX: 0.6, bumper: [0.5, 0.76], rearBumper: [0.5, 0.78], tail: [0.58, 0.72], tailX: 0.75,
+      lights: 'rect', lightY: 1.02, lightX: 0.93, grilleX: 0.43, bumper: [0.5, 0.76], rearBumper: [0.5, 0.78], tail: [0.58, 0.72], tailX: 0.75,
       paint: '#b8322a',
     },
   ];
@@ -261,7 +261,10 @@
     // round: shoulder radius; cornerF / cornerR: front and back corner radius seen from above;
     // crown: how much the bonnet and boot rise in the middle.
     const LOFT = S.loft !== false && !S.hoodW && !S.bed;
-    const rs = LOFT ? (S.round != null ? S.round : 0.08) : 0.04;
+    // trucks with a narrow bonnet are lofted too, in three pieces: the body behind the windscreen,
+    // a full-width front carrying the fenders, and the bonnet standing up out of it
+    const TRUCK = S.loft !== false && !!S.hoodW, SMOOTH = LOFT || TRUCK;
+    const rs = SMOOTH ? (S.round != null ? S.round : 0.08) : 0.04;
     const rF = LOFT ? (S.cornerF != null ? S.cornerF : 0.18) : 0;
     const rR = LOFT ? Math.min(S.cornerR != null ? S.cornerR : 0.16, Math.max(0.02, S.hatchBase - bodyBack - 0.02)) : 0;
     const crown = LOFT ? (S.crown != null ? S.crown : 0.025) : 0;
@@ -287,19 +290,39 @@
     const crownAt = (z) => (z > S.shield ? crown * Math.min(1, (z - S.shield) / 0.3) : z < S.hatchBase - 0.02 ? crown * Math.min(1, (S.hatchBase - z) / 0.2) : 0);
     // how far the side lies in from the outline at height y: tucked under at the sill, rounding
     // over at the shoulder
-    const tuckH = 0.2, tuck = LOFT ? 0.035 : 0;
-    const inset = (y, top) => {
+    const tuckH = 0.2, tuck = LOFT ? 0.035 : TRUCK ? 0.02 : 0;
+    const inset = (y, top, r) => {
+      r = r || rs;
       let d = 0;
       const t = (y - S.sill) / tuckH;
       if (t < 1) d = tuck * (1 - Math.max(0, t)) ** 2;
-      const s0 = top - rs;
-      if (LOFT && y > s0) {
-        const e = Math.min(rs, y - s0);
-        d = Math.max(d, rs - Math.sqrt(rs * rs - e * e));
+      const s0 = top - r;
+      if (SMOOTH && y > s0) {
+        const e = Math.min(r, y - s0);
+        d = Math.max(d, r - Math.sqrt(r * r - e * e));
       }
       return d;
     };
-    const surfX = (z, y) => (LOFT ? wp(z) - inset(y, topAt(z)) : W);
+    // a quarter circle off a corner seen from above: half width w, radius r, the corner at zc,
+    // dir +1 for a front corner, -1 for a back one
+    const corner = (z, w, r, zc, dir) => {
+      const d = dir > 0 ? z - (zc - r) : zc + r - z;
+      return r && d > 0 ? w - r + Math.sqrt(Math.max(0, r * r - d * d)) : w;
+    };
+    // the truck pieces: body behind the windscreen (rounded back corners), the front with its
+    // fenders stepping down to the nose, and the bonnet (crowned, rounded at the front)
+    const tR = S.cornerR != null ? S.cornerR : Math.min(0.08, rs), tF = S.cornerF != null ? S.cornerF : 0.16, tH = Math.min(0.12, fw * 0.2);
+    const pieceTop = (pts) => (z) => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [z0, y0] = pts[i], [z1, y1] = pts[i + 1];
+        if (z <= z1 || i === pts.length - 2) return y0 + ((y1 - y0) * Math.max(0, Math.min(1, (z - z0) / ((z1 - z0) || 1))));
+      }
+      return pts[pts.length - 1][1];
+    };
+    const fendTop = pieceTop([[S.shield, yA + 0.22], [L - 0.3, yA + 0.17], [L - 0.08, yA + 0.12], [L, yA + 0.08]]);
+    const hoodTop = pieceTop([[S.shield, yB], [L - 0.06, S.nose], [L, S.nose - 0.03]]);
+    const wRear = (z) => corner(z, W, tR, bodyBack, -1), wFront = (z) => corner(z, W, tF, L, 1), wHood = (z) => corner(z, fw, tH, L, 1);
+    const surfX = (z, y) => (LOFT ? wp(z) - inset(y, topAt(z)) : TRUCK ? (z > S.shield ? wFront(z) - inset(y, fendTop(z)) : wRear(z) - inset(y, yB)) : W);
     // the wheel openings under the body, and the round top of each
     const opens = axles.filter((z) => z - ah < L && z + ah > bodyBack).map((z) => [z - ah, z + ah]).sort((p, q) => p[0] - q[0]);
     const archCy = yA - ah;
@@ -334,25 +357,26 @@
         }
     };
 
-    if (LOFT) {
+    // a lofted piece from z0 to z1: P.w(z) half width seen from above, P.top(z) the top edge seen
+    // from the side, P.crown(z) how much the middle rises above it, P.bottom(z) its underside, P.r
+    // the shoulder radius, P.at extra stations (corners), P.caps the ends to close
+    const loft = (P) => {
+      const r = P.r || rs;
       // stations along the length: evenly, closer round the corners, and through each arch
       const zset = new Set();
       const add = (a, b, n) => { for (let i = 0; i <= n; i++) zset.add(+(a + ((b - a) * i) / n).toFixed(4)); };
-      add(bodyBack, L, Math.ceil((L - bodyBack) / 0.45));
-      if (rF) add(L - rF, L, 3);
-      if (rake) add(L - rake, L, 2);
-      if (rR) add(bodyBack, bodyBack + rR, 2);
-      for (const [o0, o1] of opens) { add(o0, o1, 6); zset.add(+(o0 - 0.003).toFixed(4)); zset.add(+(o1 + 0.003).toFixed(4)); }
-      for (const z of [S.shield, S.hatchBase]) zset.add(+z.toFixed(4));
-      const st = [...zset].filter((z) => z >= bodyBack - 1e-6 && z <= L + 1e-6).sort((p, q) => p - q);
+      add(P.z0, P.z1, Math.ceil((P.z1 - P.z0) / 0.45));
+      for (const [a, b, n] of P.at || []) add(a, b, n);
+      if (P.arches !== false) for (const [o0, o1] of opens) { add(o0, o1, 6); zset.add(+(o0 - 0.003).toFixed(4)); zset.add(+(o1 + 0.003).toFixed(4)); }
+      const st = [...zset].filter((z) => z >= P.z0 - 1e-6 && z <= P.z1 + 1e-6).sort((p, q) => p - q);
       // a cross-section: [x, y] up one side from the bottom, over the shoulder, across the crown
       const section = (z) => {
-        const bt = bottomAt(z), top = topAt(z), w = wp(z), c = crownAt(z);
-        const mid = Math.max(bt, S.sill + tuckH), s0 = Math.max(mid, top - rs);
+        const bt = P.bottom(z), top = P.top(z), w = P.w(z), c = P.crown ? P.crown(z) : 0;
+        const mid = Math.max(bt, Math.min(S.sill + tuckH, top - r)), s0 = Math.max(mid, top - r);
         const band = S.twoTone ? Math.min(Math.max(yB - 0.2, mid), s0) : (mid + s0) / 2;
-        const pts = [bt, mid, band, s0].map((y) => [w - inset(y, top), y]);
-        for (const a of [0.5, 1.05, Math.PI / 2]) pts.push([w - rs + rs * Math.cos(a), Math.max(s0, top - rs + rs * Math.sin(a))]);
-        const xs = Math.max(0.05, w - rs);
+        const pts = [bt, mid, band, s0].map((y) => [w - inset(y, top, r), y]);
+        for (const a of [0.5, 1.05, Math.PI / 2]) pts.push([w - r + r * Math.cos(a), Math.max(s0, top - r + r * Math.sin(a))]);
+        const xs = Math.max(0.05, w - r);
         pts.push([xs * 0.5, top + c * 0.75], [0, top + c]);
         const ym = yFaceMax(z);
         if (ym < Infinity) for (const p of pts) p[1] = Math.max(bt, Math.min(p[1], ym));
@@ -368,16 +392,31 @@
           for (const sd of [-1, 1])
             for (let j = 0; j < sec.length - 1; j++)
               quad([sd * prev[j][0], prev[j][1], pz], [sd * sec[j][0], sec[j][1], z], [sd * sec[j + 1][0], sec[j + 1][1], z], [sd * prev[j + 1][0], prev[j + 1][1], pz], roleOf(prev[j][1], sec[j][1]));
-          quad([-prev[0][0], prev[0][1], pz], [-sec[0][0], sec[0][1], z], [sec[0][0], sec[0][1], z], [prev[0][0], prev[0][1], pz], 'paintDark'); // underneath
+          if (P.under !== false) quad([-prev[0][0], prev[0][1], pz], [-sec[0][0], sec[0][1], z], [sec[0][0], sec[0][1], z], [prev[0][0], prev[0][1], pz], 'paintDark'); // underneath
         }
         prev = sec;
         pz = z;
       }
-      // the two ends, flat faces the lamps and grille sit on
-      for (const z of [L, bodyBack]) {
+      // the ends, flat faces the lamps and grille sit on
+      for (const z of P.caps) {
         const sec = section(z);
         for (let j = 0; j < sec.length - 1; j++) quad([-sec[j][0], sec[j][1], z], [sec[j][0], sec[j][1], z], [sec[j + 1][0], sec[j + 1][1], z], [-sec[j + 1][0], sec[j + 1][1], z], roleOf(sec[j][1], sec[j + 1][1]));
       }
+    };
+    if (LOFT) {
+      const at = [[S.shield, S.shield, 1], [S.hatchBase, S.hatchBase, 1]];
+      if (rF) at.push([L - rF, L, 3]);
+      if (rake) at.push([L - rake, L, 2]);
+      if (rR) at.push([bodyBack, bodyBack + rR, 2]);
+      loft({ z0: bodyBack, z1: L, w: wp, top: topAt, crown: crownAt, bottom: bottomAt, at, caps: [L, bodyBack] });
+    } else if (TRUCK) {
+      const tc = S.crown != null ? S.crown : 0.03;
+      // the body and cab behind the windscreen, its front face standing above the fenders
+      loft({ z0: bodyBack, z1: S.shield, w: wRear, top: pieceTop([[bodyBack, yB - 0.03], [bodyBack + 0.05, yB], [S.shield, yB]]), bottom: bottomAt, at: [[bodyBack, bodyBack + tR, 2]], caps: [S.shield, bodyBack] });
+      // the front: full width over the front wheels, its top the fenders (flat across under the bonnet)
+      loft({ z0: S.shield, z1: L, w: wFront, top: fendTop, bottom: bottomAt, r: S.frontRound || 0.07, at: [[L - tF, L, 3], [L - 0.3, L - 0.3, 1], [L - 0.08, L - 0.08, 1]], caps: [L] });
+      // the bonnet standing up between the fenders, crowned, rounded at its front corners
+      loft({ z0: S.shield, z1: L, w: wHood, top: hoodTop, crown: (z) => tc * Math.min(1, (z - S.shield) / 0.3), bottom: (z) => fendTop(z) - 0.02, r: S.frontRound ? S.frontRound + 0.01 : 0.08, arches: false, under: false, at: [[L - tH, L, 3], [L - 0.06, L - 0.06, 1]], caps: [L] });
     } else {
       // above the wheel openings: nose, bonnet rising to the windscreen, the back (narrower bonnet
       // as its own piece when hoodW is set)
@@ -426,7 +465,7 @@
       const x = sd * (W + 0.004);
       // a dark rocker strip between openings (black cladding all along on an SUV)
       for (const [z0, z1] of solids) {
-        if (LOFT) {
+        if (SMOOTH) {
           if (S.cladding) skin(sd, z0, z1, S.sill, S.sill + 0.17, 0.02, 'trim', Math.max(1, Math.round((z1 - z0) / 0.3)), 2);
           else if (z0 > bodyBack + 0.01 && z1 < L - 0.01) skin(sd, z0, z1, S.sill, S.sill + 0.03, 0.004, 'trim', 1, 1);
         } else if (S.cladding) box(sd * W, sd * (W + 0.02), S.sill, S.sill + 0.17, z0, z1, 'trim', { bottom: true });
@@ -437,7 +476,7 @@
       const seams = S.seams || (S.doors === 4 ? [S.shield - 0.02, bF, bR, S.rearSeam] : [S.shield - 0.02, bR]);
       const handles = S.handles || (S.doors === 4 ? [bF + 0.06, S.rearSeam + 0.06] : [bR + 0.06]);
       for (const zs of seams) {
-        if (LOFT) skin(sd, zs - 0.012, zs + 0.012, Math.max(S.sill + 0.06, bottomAt(zs) + 0.02), yB, 0.003, 'paintDark', 1, 4);
+        if (SMOOTH) skin(sd, zs - 0.012, zs + 0.012, Math.max(S.sill + 0.06, bottomAt(zs) + 0.02), yB, 0.003, 'paintDark', 1, 4);
         else quad([x, S.sill + 0.06, zs - 0.012], [x, S.sill + 0.06, zs + 0.012], [x, yB, zs + 0.012], [x, yB, zs - 0.012], 'paintDark');
       }
       for (const h of handles) {
@@ -445,7 +484,7 @@
         box(hx, hx + sd * 0.018, yB - 0.1, yB - 0.065, h, h + 0.12, 'trim');
       }
       // black rub rails along a bus
-      for (const ys of S.stripes || []) box(sd * W, sd * (W + 0.025), ys - 0.035, ys + 0.035, bodyBack + 0.05, S.shield - 0.05, 'trim');
+      for (const ys of S.stripes || []) box(sd * (W - 0.004), sd * (W + 0.022), ys - 0.035, ys + 0.035, bodyBack + (TRUCK ? tR : 0) + 0.05, S.shield - 0.05, 'trim');
       // two-tone: the light colour comes down a band under the windows (a lofted body has it built in)
       if (S.twoTone && !LOFT) quad([x, yB - 0.2, bodyBack + 0.06], [x, yB - 0.2, L - 0.06], [x, yB, L - 0.06], [x, yB, bodyBack + 0.06], 'paint2');
     }
@@ -457,6 +496,8 @@
     const lineZ = (pair, v) => pair[0] + (pair[1] - pair[0]) * v;
     const A = [S.shield, S.shieldTop], A2 = [S.shield - S.pillarA, S.shieldTop - S.pillarA * 0.8];
     const Hb = [S.hatchBase, S.roofBack];
+    // cabCorner: the back corners of the cabin rounded off top to bottom (a bus), this radius
+    const cc = S.cabCorner || 0, HbS = [Hb[0] + cc, Hb[1] + cc], hwAt = (v) => hw0 + (hw1 - hw0) * v;
     const wins = (S.windows || [[null, [S.b[0] + S.bw / 2, S.b[1] + S.bw / 2]], [[S.b[0] - S.bw / 2, S.b[1] - S.bw / 2], S.c]]).map(([a, b]) => [a || A2, b]);
     const gTop = S.glassTop || 0.95; // windows stop this far up the cabin (0 belt, 1 roof); a panel above
     const g0 = 0.035, g1 = gTop - 0.03; // the glass runs from here to here up the side
@@ -480,11 +521,19 @@
         sideQuad(sd, za2, zb2, g0, g1, 'glass', 0.012);
         prev = zb;
       });
-      sideQuad(sd, prev, Hb, 0, 1, top); // the back pillar (or a windowless side)
+      sideQuad(sd, prev, HbS, 0, 1, top); // the back pillar (or a windowless side)
+      if (cc) {
+        const CP = (a, v) => [sd * (hwAt(v) - cc + cc * Math.cos(a)), yB + H * v, lineZ(Hb, v) + cc - cc * Math.sin(a)];
+        for (let k = 0; k < 4; k++) {
+          const a = (Math.PI / 2) * (k / 4), b = (Math.PI / 2) * ((k + 1) / 4);
+          if (sd > 0) quad(CP(a, 0), CP(b, 0), CP(b, 1), CP(a, 1), top);
+          else quad(CP(b, 0), CP(a, 0), CP(a, 1), CP(b, 1), top);
+        }
+      }
     }
     // the windscreen and the back: planes between the two sides
     const front = (u, v) => [u * (hw0 + (hw1 - hw0) * v), yB + H * v, lineZ(A, v)];
-    const back = (u, v) => [u * (hw0 + (hw1 - hw0) * v), yB + H * v, lineZ(Hb, v)];
+    const back = (u, v) => [u * (hwAt(v) - cc), yB + H * v, lineZ(Hb, v)];
     const plane = (P, u0, u1, v0, v1, r, dz) => {
       const a = P(u0, v0), b = P(u1, v0), c = P(u1, v1), d = P(u0, v1);
       if (dz) for (const q of [a, b, c, d]) q[2] += dz;
@@ -519,7 +568,19 @@
     // roof, with the headliner under it
     const roof = [[-hw1, yR, S.shieldTop], [hw1, yR, S.shieldTop], [hw1, yR, S.roofBack], [-hw1, yR, S.roofBack]];
     const bv = S.roofBevel != null ? S.roofBevel : LOFT ? 0.06 : 0;
-    if (bv) {
+    if (bv && cc) {
+      // the same with the back corners rounded: an outer ring and an inner ring, bevel between
+      const rise = Math.min(0.06, bv * 0.4), ri = Math.max(0, cc - bv), F = S.shieldTop, Bk = S.roofBack;
+      const outer = [[-hw1, yR, F], [hw1, yR, F]], inner = [[-hw1 + bv, yR + rise, F - bv], [hw1 - bv, yR + rise, F - bv]];
+      for (const sd of [1, -1])
+        for (let k = 0; k <= 4; k++) {
+          const a = (Math.PI / 2) * (sd > 0 ? k / 4 : 1 - k / 4);
+          outer.push([sd * (hw1 - cc + cc * Math.cos(a)), yR, Bk + cc - cc * Math.sin(a)]);
+          inner.push([sd * (hw1 - bv - ri + ri * Math.cos(a)), yR + rise, Bk + bv + ri - ri * Math.sin(a)]);
+        }
+      for (let i = 1; i < inner.length - 1; i++) tri(inner[0], inner[i], inner[i + 1], top);
+      for (let i = 0; i < outer.length; i++) { const j = (i + 1) % outer.length; quad(outer[i], outer[j], inner[j], inner[i], top); }
+    } else if (bv) {
       // a bevelled edge all round, the middle a little raised
       const rise = Math.min(0.06, bv * 0.4), inner = [[-hw1 + bv, yR + rise, S.shieldTop - bv], [hw1 - bv, yR + rise, S.shieldTop - bv], [hw1 - bv, yR + rise, S.roofBack + bv], [-hw1 + bv, yR + rise, S.roofBack + bv]];
       quad(inner[0], inner[1], inner[2], inner[3], top);
@@ -617,7 +678,7 @@
     } else if (grille === 'slots') {
       for (const gx of range(-0.3, 0.3, 7)) box(gx - 0.022, gx + 0.022, ly - 0.13, ly + 0.11, fz - 0.01, fz + 0.004, 'trim');
     } else if (grille === 'tall') {
-      const gx = lx - 0.17, [g0y, g1y] = S.grilleY;
+      const gx = S.grilleX || lx - 0.17, [g0y, g1y] = S.grilleY;
       box(-gx - 0.03, gx + 0.03, g0y - 0.03, g1y + 0.03, fz - 0.02, fz + 0.012, 'chrome');
       box(-gx, gx, g0y, g1y, fz - 0.02, fz + 0.016, 'trim');
       for (const yb of range(g0y + 0.04, g1y - 0.04, 5)) box(-gx, gx, yb - 0.008, yb + 0.008, fz, fz + 0.022, 'grilleBar');
@@ -638,7 +699,11 @@
       }
       // indicators wrapping the corners
       if (LOFT) endBand(1, sd, ly - 0.05, ly + 0.05, 0.006, 0.12, ff - 0.14, 'indicator');
-      else box(sd * (fw - 0.16), sd * (fw + 0.006), ly - 0.05, ly + 0.05, fz - 0.07, fz + 0.01, 'indicator');
+      else if (TRUCK) {
+        // a truck's lamps sit on the fender fronts, an indicator above each
+        const iy = ly + (S.lights === 'round' ? lr : 0.055) + 0.025;
+        box(sd * (lx - 0.08), sd * (lx + 0.08), iy, iy + 0.05, fz, fz + 0.014, 'indicator');
+      } else box(sd * (fw - 0.16), sd * (fw + 0.006), ly - 0.05, ly + 0.05, fz - 0.07, fz + 0.01, 'indicator');
       // side markers just behind the front wheels
       const smx = sd * surfX(fB - 0.16, ly);
       box(smx, smx + sd * 0.008, ly - 0.02, ly + 0.02, fB - 0.2, fB - 0.12, 'indicator');
