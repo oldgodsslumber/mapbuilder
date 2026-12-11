@@ -508,7 +508,10 @@
       for (let i = 0; i < n; i++) {
         const v0s = be.v0 + 0.5 + i * sw;
         out.stalls.push({ u0, u1: u0 + sd, v0: v0s, v1: v0s + sw, across: true });
-        if (rng() < 0.5) prop('car', u0 + sd / 2, v0s + sw / 2, false, 4.6, 1.85, 1.5, any(CARS));
+        if (rng() < 0.5) {
+          prop('car', u0 + sd / 2, v0s + sw / 2, false, 4.6, 1.85, 1.5, any(CARS));
+          out.props[out.props.length - 1].face = hi ? 1 : -1; // nosed in toward the lot's edge
+        }
       }
     }
     // the sign, by the street at the corner away from the entry

@@ -2982,6 +2982,13 @@
   }
   function yardProp(geo, y, o, angV, gz, veh) {
     const c = y.world(o.u, o.v), g = gz(c), k = col(o.color);
+    // which way a vehicle faces: down the lot's depth, or across it (o.along === false) in a stall
+    // laid sideways, nose toward o.face (+1 = +u, -1 = -u)
+    let angCar = angV;
+    if (o.along === false) {
+      const a = y.world(1, 0), b = y.world(0, 0), f = o.face || 1;
+      angCar = Math.atan2(-f * (a[0] - b[0]), -f * (a[1] - b[1]));
+    }
     // an imported object standing in for this kind (assets.js): front toward +v for vehicles and
     // props laid down the lot's depth, across it otherwise; sized to the prop's length
     const AS = MB.assets;
@@ -2990,7 +2997,7 @@
       if (a) {
         const turn = VEHICLES.has(o.t) || o.along ? 0 : Math.PI / 2;
         const s = o.len && a.len > 0.01 ? o.len / a.len : o.h && a.h > 0.01 ? o.h / a.h : 1;
-        AS.addTo(geo, a, { x: c[0], y: g, z: -c[1], ang: angV + turn, s, tint: o.color != null ? k : null });
+        AS.addTo(geo, a, { x: c[0], y: g, z: -c[1], ang: VEHICLES.has(o.t) ? angCar : angV + turn, s, tint: o.color != null ? k : null });
         return;
       }
     }
@@ -3012,12 +3019,12 @@
     }
     if (o.t === 'car' && MB.vehicles) {
       const seed = Math.round(o.u * 131 + o.v * 17), vc = MB.vehicles.colours(seed);
-      MB.vehicles.emit(MB.vehicles.parkedShape(seed), { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, vehPal(o.color || vc.paint, vc.interior), { x: c[0], y: g, z: -c[1], ang: angV, lite: true });
+      MB.vehicles.emit(MB.vehicles.parkedShape(seed), { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, vehPal(o.color || vc.paint, vc.interior), { x: c[0], y: g, z: -c[1], ang: angCar, lite: true });
       return;
     }
     if (o.t === 'van' && MB.vehicles) {
       const vc = MB.vehicles.colours(Math.round(o.u * 131 + o.v * 17));
-      MB.vehicles.emit('van', { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, vehPal(o.color || '#e6e6e2', vc.interior), { x: c[0], y: g, z: -c[1], ang: angV, lite: true });
+      MB.vehicles.emit('van', { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, vehPal(o.color || '#e6e6e2', vc.interior), { x: c[0], y: g, z: -c[1], ang: angCar, lite: true });
       return;
     }
     if (o.t === 'car') {
