@@ -1703,6 +1703,8 @@
         }
       }
     }
+    const yd = !rules && !b._sec && MB.furniture && MB.furniture.yard ? MB.furniture.yard(b) : null;
+    if (yd && yd.docks.length) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
     if (!lowDetail && fk !== 'band' && !(B.character(type) === 'office' && r.floors > 6)) windowTrim(geo, wins, winStart, wc, r.wallMaterial, wallCol); // office towers and glass fronts have none
     if (lift > 0 && !lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
   }
@@ -1803,6 +1805,39 @@
     geo.quad(v[0], v[4], v[5], v[1], k);
     geo.quad(v[1], v[5], v[6], v[2], k);
     geo.quad(v[3], v[7], v[4], v[0], k);
+  }
+  // A works with a truck court (furniture.js F.yard): its front wall is given over to loading
+  // docks, roll-up doors up at the height of a trailer's bed, with the office at one end: a door
+  // and two rows of windows. Whatever the wall had before is taken off.
+  function dockWall(wins, from, fp, r, yd, z0, fh, trim) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const a = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - a[0], q[1] - a[1]);
+    const tx = (q[0] - a[0]) / len, ty = (q[1] - a[1]) / len, nx = ty, ny = -tx;
+    for (let i = wins.length - 1; i >= from; i--) {
+      const w = wins[i];
+      if (w.nx * nx + w.ny * ny > 0.99 && Math.abs((w.x - a[0]) * nx + (w.y - a[1]) * ny) < 0.3) wins.splice(i, 1);
+    }
+    const along = (pu) => {
+      const p = yd.world(pu, yd.wall.v);
+      return (p[0] - a[0]) * tx + (p[1] - a[1]) * ty;
+    };
+    const at = (d, z, w, h, k, frame, role, extra) => wins.push(Object.assign({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame, solid: role >= 2, role }, extra));
+    const door = col(0xb4b8bc), dframe = col(0x8f9498), glass = col(0x26323e);
+    for (const du of yd.docks) at(along(du), z0 + 1.2 + 1.45, 2.7, 2.9, door, dframe, 2.8);
+    // the office end
+    const ou0 = yd.office === 'lo' ? yd.wall.u0 + 0.8 : yd.docks.length ? yd.docks[yd.docks.length - 1] + 2.6 : yd.wall.u1 - 9;
+    const ou1 = yd.office === 'lo' ? (yd.docks.length ? yd.docks[0] - 2.6 : yd.wall.u0 + 9) : yd.wall.u1 - 0.8;
+    const ow = ou1 - ou0;
+    if (ow < 3) return;
+    const dd = along(yd.office === 'lo' ? ou1 - 1.2 : ou0 + 1.2);
+    at(dd, z0 + 1.1, 1.0, 2.2, shadeRgb(trim, 0.45), trim, 2.2);
+    const nwin = Math.max(1, Math.floor((ow - 2.6) / 2.2)), w0 = yd.office === 'lo' ? ou0 : ou0 + 2.6;
+    for (let k = 0; k < nwin; k++) {
+      const d = along(w0 + ((ow - 2.6) * (k + 0.5)) / nwin);
+      at(d, z0 + 1.6, 1.5, 1.3, glass, trim, 1, { use: 2 + 0.01 * k });
+      if (r.height > 5.2) at(d, z0 + Math.min(r.height - 1.3, 4.4), 1.5, 1.2, glass, trim, 1, { use: 2 + 0.01 * k });
+    }
   }
   // Sills under the windows and caps over windows and doors: painted boards on a sided wall,
   // stone sills and lintels on masonry; glass and panel walls have none. Shop fronts and ribbon
@@ -2356,7 +2391,128 @@
       mesh.userData.kind = 'paving';
       groups.furniture.add(mesh);
     }
+    buildYards(Fu);
     V3.stats.furnitureMs = Math.round(performance.now() - tF);
+  }
+  // Works yards (furniture.js F.yard): worn asphalt with tyre tracks and oil, a concrete apron
+  // along the docks, painted stalls, trailers at the docks with their dock seals and bumpers,
+  // floodlights on poles and lamps over the docks. The fence is drawn with the fences.
+  function buildYards(Fu) {
+    if (!Fu.yard) return;
+    const pave = new Geo(), solid = new Geo(), lamps = new Geo();
+    const asphalt = col(0x5a5957), track = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
+    const black = col(0x1e1f21), steel = col(0x8b8e94), head = col(0xcfd2d6), tyre = col(0x232426), legs = col(0x55585c);
+    for (const b of D.list('buildings')) {
+      const y = Fu.yard(b);
+      if (!y) continue;
+      const vx = y.world(0, 1), v0w = y.world(0, 0), vd = [vx[0] - v0w[0], vx[1] - v0w[1]];
+      const angV = Math.atan2(-vd[0], -vd[1]); // a box's local z along the lot's depth
+      const gz = (p) => meshGroundAt(p[0], p[1]);
+      // a rectangle in the lot's frame, laid on the ground in cells of about 3 m
+      const sheet = (u0, u1, v0, v1, k, lift) => {
+        const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nv = Math.max(1, Math.ceil((v1 - v0) / 3));
+        const Pt = (pu, pv) => {
+          const p = y.world(pu, pv);
+          return w3(p[0], p[1], gz(p) + lift);
+        };
+        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+          const a0 = u0 + ((u1 - u0) * i) / nu, a1 = u0 + ((u1 - u0) * (i + 1)) / nu, c0 = v0 + ((v1 - v0) * j) / nv, c1 = v0 + ((v1 - v0) * (j + 1)) / nv;
+          pave.quad(Pt(a0, c0), Pt(a1, c0), Pt(a1, c1), Pt(a0, c1), k);
+        }
+      };
+      sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
+      if (y.lane) sheet(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1, asphalt, 0.07);
+      // the gateway: across the sidewalk at its height, then a short ramp down into the yard
+      const g0 = y.gate.u0, g1 = y.gate.u1;
+      if (y.seg) {
+        const mid = y.world((g0 + g1) / 2, 0), rz = roadZNear(y.seg, mid[0], mid[1]), top = rz + (y.apron > 0.3 ? 0.185 : 0.06);
+        const A = (pu, pv, z) => {
+          const p = y.world(pu, pv);
+          return w3(p[0], p[1], z);
+        };
+        const G1 = (pu) => {
+          const p = y.world(pu, 0.9);
+          return w3(p[0], p[1], gz(p) + 0.07);
+        };
+        if (y.apron > 0.05) pave.quad(A(g0, -y.apron, top), A(g1, -y.apron, top), A(g1, 0, top), A(g0, 0, top), asphalt);
+        pave.quad(A(g0, 0, top), A(g1, 0, top), G1(g1), G1(g0), asphalt);
+        sheet(y.court.u0, g0, 0, 0.9, asphalt, 0.07);
+        sheet(g1, y.court.u1, 0, 0.9, asphalt, 0.07);
+      } else sheet(y.court.u0, y.court.u1, 0, 0.9, asphalt, 0.07);
+      // a concrete apron along the docks, and the tyre tracks: in through the gateway, and
+      // backing up to each dock
+      if (y.docks.length) sheet(y.docks[0] - 2.4, y.docks[y.docks.length - 1] + 2.4, y.wall.v - 4.5, y.wall.v - 0.05, apronK, 0.075);
+      const strip = (u, va, vb, w, k, lift) => sheet(u - w / 2, u + w / 2, Math.min(va, vb), Math.max(va, vb), k, lift);
+      // a tyre track: worn darkest where every truck runs, fading out along its length, a little
+      // wider and fainter where they spread
+      const tread = (u, va, vb, w, lift) => {
+        const n = 5;
+        for (let i = 0; i < n; i++) {
+          const t = i / n, a1 = va + (vb - va) * t, b1 = va + (vb - va) * (t + 1 / n);
+          const k = [0, 1, 2].map((c) => track[c] + (asphalt[c] * 0.97 - track[c]) * Math.min(1, 0.25 + t * 0.85));
+          strip(u + Math.sin(u * 3.1 + i) * 0.06, a1, b1, w * (1 + t * 0.35), k, lift);
+        }
+      };
+      const gc = (g0 + g1) / 2, reach = Math.max(4, y.wall.v * 0.7);
+      for (const o of [-0.95, 0.95]) tread(gc + o, 0.2, reach, 0.5, 0.08);
+      const apronV = y.docks.length ? y.wall.v - 4.5 : y.wall.v;
+      for (const du of y.docks) for (const o of [-0.95, 0.95]) if (apronV - 1 > Math.max(1, y.wall.v - 18)) tread(du + o, apronV - 0.05, Math.max(1, y.wall.v - 18), 0.45, 0.082);
+      // stall lines
+      for (const st of y.stalls) for (const su of [st.u0, st.u1]) strip(su, st.v0, st.v1, 0.1, line, 0.085);
+      // docks: a black seal round each door, bumpers under it, a lamp over every other one
+      const wallPt = (pu, out, z) => {
+        const p = y.world(pu, y.wall.v - out);
+        return [p[0], p[1], z];
+      };
+      const z0b = meshGroundAt(...y.world((y.wall.u0 + y.wall.u1) / 2, y.wall.v + 1));
+      const angU = angV + Math.PI / 2;
+      y.docks.forEach((du, i) => {
+        const zb = z0b + 1.2;
+        for (const o of [-1.5, 1.5]) {
+          const p = wallPt(du + o, 0.22, 0);
+          solid.box(p[0], zb + 1.45, -p[1], 0.17, 1.6, 0.22, angV, black); // seal pads either side
+          const bp = wallPt(du + o * 0.75, 0.12, 0);
+          solid.box(bp[0], zb - 0.2, -bp[1], 0.13, 0.2, 0.12, angV, black); // bumpers
+        }
+        const hp = wallPt(du, 0.22, 0);
+        solid.box(hp[0], zb + 3.1, -hp[1], 1.67, 0.17, 0.22, angV, black); // the header
+        if (i % 2 === 0) {
+          const lp = wallPt(du + 2.15, 0.12, 0);
+          solid.box(lp[0], zb + 3.6, -lp[1], 0.2, 0.14, 0.12, angV, legs);
+          const lq = wallPt(du + 2.15, 0.245, 0);
+          lamps.box(lq[0], zb + 3.6, -lq[1], 0.16, 0.1, 0.006, angV, [1, 1, 1]);
+        }
+      });
+      // trailers backed up to the docks: a box on a running gear at the back, legs at the front
+      for (const t of y.trailers) {
+        const vc = y.wall.v - 0.5 - t.len / 2, c = y.world(t.u, vc), g = gz(c), k = col(t.color);
+        solid.box(c[0], g + 1.25 + 1.4, -c[1], 1.28, 1.4, t.len / 2, angV, k);
+        const rw = y.world(t.u, y.wall.v - 0.5 - 2.3), gr = gz(rw);
+        solid.box(rw[0], gr + 0.55, -rw[1], 1.22, 0.5, 1.5, angV, tyre);
+        for (const o of [-0.9, 0.9]) {
+          const lg = y.world(t.u + o, y.wall.v - 0.5 - t.len + 2.8);
+          solid.box(lg[0], gz(lg) + 0.65, -lg[1], 0.07, 0.65, 0.07, angV, legs);
+        }
+      }
+      // floodlights on poles, each turned to the building
+      for (const L of y.lights) {
+        const p = y.world(L.u, L.v), g = gz(p), hgt = 9;
+        solid.box(p[0], g + hgt / 2, -p[1], 0.09, hgt / 2, 0.09, angV, steel);
+        const toward = [Math.sign((y.wall.u0 + y.wall.u1) / 2 - L.u) * 0.35, Math.sign(y.wall.v - L.v) * 0.6];
+        const hq = y.world(L.u + toward[0], L.v + toward[1]);
+        solid.box(hq[0], g + hgt, -hq[1], 0.42, 0.1, 0.3, angU, head);
+        lamps.box(hq[0], g + hgt - 0.11, -hq[1], 0.36, 0.006, 0.25, angU, [1, 1, 1]);
+      }
+    }
+    for (const [geo, mat, flat] of [[pave, mats.yard, true], [solid, mats.flat, false], [lamps, mats.lamp, false]]) {
+      if (!geo.count) continue;
+      const g = geo.build();
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.userData.kind = 'paving';
+      if (flat) mesh.userData.flat = true;
+      groups.furniture.add(mesh);
+    }
   }
   function rebuildPoles() {
     dropKind('poles');
@@ -2690,7 +2846,7 @@
     if (!Fe) return;
     const geo = new Geo(), mesh = new Geo();
     const steel = col(0x8f949a);
-    for (const f of D.list(Fe.FENCES)) {
+    for (const f of [...D.list(Fe.FENCES), ...(MB.furniture && MB.furniture.yardFences ? MB.furniture.yardFences() : [])]) {
       if (!f.points || f.points.length < 2) continue;
       const t = Fe.type(f), h = Fe.height(f), k = col(t.color), w = t.width;
       let seed = 0;
@@ -3867,7 +4023,8 @@
   // Paved surfaces get the same treatment as grass: asphalt shows worn and patched areas and a
   // fine grain, concrete shows stains and slab-to-slab tone. Painted lines are left clean. The
   // surface is told apart by its colour, so no extra data is needed.
-  function pavedDetail(mat) {
+  // worn: a works yard's beaten asphalt: cracks, patched squares, oil and a dusty fade
+  function pavedDetail(mat, worn) {
     mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -3895,6 +4052,21 @@
           c *= 1.0 + conc * ((nBig - 0.5) * 0.62 + (nMid - 0.5) * 0.34 * fineK + (nFine - 0.5) * 0.22 * fineK);
           c *= 1.0 - conc * smoothstep(0.62, 0.76, pnoise(pp * 0.45 + 17.0)) * 0.22;
           c = mix(c, c * vec3(0.92, 0.88, 0.80), conc * smoothstep(0.50, 0.78, pnoise(pp * 0.31 + 9.0)) * 0.95);
+          ${worn ? `{
+            // dust and sun: paler, warmer, unevenly
+            c = mix(c, c * vec3(1.16, 1.12, 1.05), asph * smoothstep(0.35, 0.8, pnoise(pp * 0.05 + 3.0)));
+            // patched squares where it was dug up and filled: darker and cleaner, square-edged
+            vec2 cellp = floor(pp / 5.0);
+            float patchK = step(0.86, phash(cellp + 7.0)) * step(abs(fract(pp.x / 5.0) - 0.5), 0.42) * step(abs(fract(pp.y / 5.0) - 0.5), 0.36);
+            c = mix(c, c * 0.72, asph * patchK);
+            // cracks: thin dark lines along two wandering networks, sharper close up
+            float cw = 0.010 + 0.012 * (1.0 - fineK);
+            float cr = (1.0 - smoothstep(0.0, cw, abs(pnoise(pp * 0.31 + 11.0) - 0.5))) + (1.0 - smoothstep(0.0, cw * 0.8, abs(pnoise(pp * 0.83 + 41.0) - 0.5))) * 0.7;
+            c *= 1.0 - asph * (1.0 - patchK) * min(cr, 1.0) * 0.55 * smoothstep(0.2, 0.6, pnoise(pp * 0.11 + 23.0));
+            // oil: soft dark blots
+            float oil = smoothstep(0.74, 0.9, pnoise(pp * 0.42 + 57.0)) * smoothstep(0.4, 0.7, pnoise(pp * 0.09 + 13.0));
+            c *= 1.0 - oil * 0.45;
+          }` : ''}
           diffuseColor.rgb = c;
         }`);
     };
@@ -4251,6 +4423,8 @@
       mats.flat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       mats.paved = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       pavedDetail(mats.paved);
+      mats.yard = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      pavedDetail(mats.yard, true);
       mats.surface = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       surfaceDetail(mats.surface);
       mats.surfaceLine = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });

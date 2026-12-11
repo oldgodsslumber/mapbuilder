@@ -90,6 +90,8 @@
       if (z < 0.5) return;
       V.worldSpace(ctx);
       for (const f of D.list(FENCES)) if (f.points.length > 1 && G.boxOverlap(boxOf(f), b)) paint(ctx, f, z);
+      // the fences round works yards (furniture.js), worked out rather than stored
+      if (MB.furniture && MB.furniture.yardFences) for (const f of MB.furniture.yardFences()) if (G.boxOverlap(boxOf(f), b)) paint(ctx, f, z);
       V.screenSpace(ctx);
     },
   });

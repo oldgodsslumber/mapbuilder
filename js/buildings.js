@@ -154,6 +154,10 @@
     const lotExt = extent(lot.polygon, f);
     const lotDepth = lotExt.v1 - lotExt.v0;
     let front = sb.front + (extraSetback || 0), rear = sb.rear;
+    // A warehouse or works stands back from the street behind a truck court, with a lane down one
+    // side (furniture.js lays out the yard in the room this leaves).
+    const yardy = B.character(type) === 'warehouse' && lotDepth >= 30;
+    if (yardy) front = Math.max(front, U.clamp(lotDepth * 0.4, 14, 32));
     // On a shallow lot, give up yard before giving up the building.
     const minDepth = Math.min(8, lotDepth * 0.6);
     if (lotDepth - front - rear < minDepth) {
@@ -167,7 +171,7 @@
     if (!buildable.length) return null;
     const v0 = lotExt.v0 + front, v1 = Math.min(lotExt.v1 - rear, v0 + type.maxDepth);
     // A driveway strip is kept clear down one side of the house when the lot is wide enough.
-    let drive = type.driveway || 0;
+    let drive = yardy ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
     const fullW = lotExt.u1 - lotExt.u0 - 2 * side;
     if (drive && fullW - drive < 7) drive = fullW - 7 >= 2.5 ? fullW - 7 : 0;
     const driveLeft = drive > 0 && B.rng(seed, 'drive')() < 0.5;

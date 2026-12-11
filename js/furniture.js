@@ -25,6 +25,7 @@
   // frontage road the driveway meets it.
   F.dress = function (b) {
     if (b.designId) return null; // a custom design is laid out by hand: no driveway or front walk is added
+    if (F.yard(b)) return null; // a works yard is paved its own way (see F.yard)
     const c = cache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved && c.yard === b.yard) return c.value;
     const value = dress(b);
@@ -135,6 +136,14 @@
       cuts = new Map();
       cutsVersion = version;
       for (const b of D.list('buildings')) {
+        const y = F.yard(b);
+        if (y && y.seg) {
+          // a gateway as wide as a truck turning in: keep the whole of it clear
+          if (!cuts.has(y.seg.id)) cuts.set(y.seg.id, []);
+          const gw = y.gate.u1 - y.gate.u0;
+          for (let o = -gw / 2 + 1; o <= gw / 2 - 1; o += 2.5) cuts.get(y.seg.id).push({ s: y.s + o, side: y.side });
+          continue;
+        }
         const d = F.dress(b);
         if (!d || !d.drive || !d.seg) continue;
         if (!cuts.has(d.seg.id)) cuts.set(d.seg.id, []);
@@ -142,6 +151,171 @@
       }
     }
     return cuts.get(segId) || [];
+  };
+
+  // ---- industrial yards ---------------------------------------------------------------------
+
+  // A warehouse or works stands back behind a paved truck court (buildings.js leaves the room):
+  // the court runs the width of the lot, with a lane down one side to the back, a gateway to
+  // the street on the lane side, loading docks along the front wall with trailers backed up to
+  // some of them, staff parking along the street at the office end, floodlights on poles, and
+  // a chain-link fence round the lot. Worked out, never stored, like driveways.
+  //   {world, local, court, lane, gate: {u0, u1}, office: 'lo' | 'hi', docks: [u], trailers:
+  //    [{u, len, color}], stalls: [{u0, u1, v0, v1}], lights: [{u, v}], fences: [[points]],
+  //    wall: {v, u0, u1}, apron, seg, s}   (u along the street side, v into the lot, metres)
+  F.isYard = (b) => !!b && !b.designId && B.character(B.type(b.buildingType)) === 'warehouse';
+  const ycache = new Map();
+  F.yard = function (b) {
+    if (!F.isYard(b)) return null;
+    const c = ycache.get(b.id);
+    // (version, not base: the fence depends on what the neighbours are)
+    if (c && c.version === version && c.resolved === b.resolved) return c.value;
+    const value = yard(b);
+    ycache.set(b.id, { version, resolved: b.resolved, value });
+    if (ycache.size > 20000) ycache.clear();
+    return value;
+  };
+  const TRAILERS = ['#e8e8e4', '#e8e8e4', '#dcdcd6', '#c9ccd0', '#e8e8e4', '#8a2f2a', '#2f4f7a', '#d9d4c3'];
+  function yard(b) {
+    const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
+    if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
+    const a = lot.front[0], e = lot.front[1], len = Math.hypot(e[0] - a[0], e[1] - a[1]);
+    if (len < 8) return null;
+    const u = [(e[0] - a[0]) / len, (e[1] - a[1]) / len];
+    let v = [-u[1], u[0]];
+    const cen = MB.poly.centroid(lot.polygon);
+    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
+    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
+    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
+    const ext = (ring) => {
+      const o = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
+      for (const p of ring) {
+        const q = local(p);
+        o.u0 = Math.min(o.u0, q[0]);
+        o.u1 = Math.max(o.u1, q[0]);
+        o.v0 = Math.min(o.v0, q[1]);
+        o.v1 = Math.max(o.v1, q[1]);
+      }
+      return o;
+    };
+    const be = ext(fp), le = ext(lot.polygon);
+    const depth = be.v0; // the court: from the lot line to the building's front wall
+    if (depth < 9 || be.u1 - be.u0 < 10) return null;
+    const rng = U.mulberry32(B.hash('yard|' + b.id + '|' + (b.seed | 0)));
+    const out = { world, local, court: null, lane: null, gate: null, office: 'lo', docks: [], trailers: [], stalls: [], lights: [], fences: [], wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
+    const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
+    let geo = null;
+    if (seg) {
+      geo = R.geo(seg);
+      const mid = world(len / 2, 0), n = G.nearestOnPoly(geo.poly, mid[0], mid[1]);
+      out.apron = U.clamp(n.d - R.dims(seg).roadway / 2, 0, 6);
+      out.seg = seg;
+    }
+    const lu0 = Math.max(le.u0, 0) + 0.5, lu1 = Math.min(le.u1, len) - 0.5;
+    out.court = { u0: lu0, u1: lu1, v0: 0, v1: be.v0 };
+    // the lane runs down the wider side of the building; the office is at the other end
+    const gapLo = be.u0 - lu0, gapHi = lu1 - be.u1, laneLo = gapLo >= gapHi;
+    if (Math.max(gapLo, gapHi) >= 3.5) out.lane = laneLo ? { u0: lu0, u1: be.u0 - 0.15, v0: be.v0, v1: be.v1 } : { u0: be.u1 + 0.15, u1: lu1, v0: be.v0, v1: be.v1 };
+    out.office = laneLo ? 'hi' : 'lo';
+    const gw = Math.min(12, (lu1 - lu0) * 0.4);
+    out.gate = laneLo ? { u0: lu0 + 0.5, u1: lu0 + 0.5 + gw } : { u0: lu1 - 0.5 - gw, u1: lu1 - 0.5 };
+    // docks along the front wall, clear of the office end and the corners
+    const bw = be.u1 - be.u0, officeW = Math.min(10, bw * 0.28);
+    const d0 = laneLo ? be.u0 + 1.6 : be.u0 + officeW + 1, d1 = laneLo ? be.u1 - officeW - 1 : be.u1 - 1.6;
+    const nd = Math.min(14, Math.floor((d1 - d0) / 4.3));
+    for (let i = 0; i < nd; i++) out.docks.push(d0 + (d1 - d0) * ((i + 0.5) / nd));
+    // trailers backed up to some docks, if the court is deep enough to swing a truck in
+    const tl = Math.min(14.6, depth - 6);
+    if (tl >= 8) for (const du of out.docks) if (rng() < 0.45) out.trailers.push({ u: du, len: tl, color: TRAILERS[Math.floor(rng() * TRAILERS.length)] });
+    // staff parking along the street, at the office end, if trailers leave room in front of them
+    const room = depth - (out.trailers.length ? tl : 0) - 8;
+    if (room >= 5.6) {
+      const sl = laneLo ? out.gate.u1 + 2 : lu0 + 0.8, sr = laneLo ? lu1 - 0.8 : out.gate.u0 - 2;
+      const ns = Math.min(18, Math.floor(((sr - sl) * 0.6) / 2.7));
+      for (let i = 0; i < ns; i++) {
+        const s0 = laneLo ? sr - (i + 1) * 2.7 : sl + i * 2.7;
+        out.stalls.push({ u0: s0, u1: s0 + 2.7, v0: 0.8, v1: 6.3 });
+      }
+    }
+    // floodlights at the front corners of the court, and one at the back of the lane
+    out.lights.push({ u: lu0 + 0.6, v: 1.2 }, { u: lu1 - 0.6, v: 1.2 });
+    if (out.lane && be.v1 - be.v0 > 25) out.lights.push({ u: laneLo ? lu0 + 0.6 : lu1 - 0.6, v: be.v1 - 2 });
+    // The fence: every side of the lot but the gateway. A side shared with another works yard
+    // is fenced once, by the lot with the lower id.
+    const ring = MB.poly.area(lot.polygon) < 0 ? lot.polygon.slice().reverse() : lot.polygon, n = ring.length;
+    const mid0 = world(len / 2, 0);
+    let fi = -1, fd = 1.5;
+    for (let i = 0; i < n; i++) {
+      const p = ring[i], q = ring[(i + 1) % n], l2 = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 || 1;
+      const t = U.clamp(((mid0[0] - p[0]) * (q[0] - p[0]) + (mid0[1] - p[1]) * (q[1] - p[1])) / l2, 0, 1);
+      const d = Math.hypot(p[0] + (q[0] - p[0]) * t - mid0[0], p[1] + (q[1] - p[1]) * t - mid0[1]);
+      if (d < fd) {
+        fd = d;
+        fi = i;
+      }
+    }
+    const shared = (p, q) => {
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+      const nx = (q[1] - p[1]) / l, ny = -(q[0] - p[0]) / l; // outward for an anticlockwise ring
+      const px = mx + nx * 1.5, py = my + ny * 1.5;
+      for (const o of D.list('lots')) {
+        if (o.id === lot.id || !(o.id < lot.id) || !o.polygon || !G.pointInPoly(o.polygon, px, py)) continue;
+        return F.isYard(B.onLot(o.id));
+      }
+      return false;
+    };
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) out.fences.push(run);
+      run = [];
+    };
+    for (let k = 0; k < n; k++) {
+      const i = fi < 0 ? k : (fi + k) % n, p = ring[i], q = ring[(i + 1) % n];
+      if (i === fi) {
+        // the street side: fenced either side of the gateway
+        const lp = local(p), lq = local(q), du = lq[0] - lp[0] || 1;
+        const tg0 = U.clamp((out.gate.u0 - lp[0]) / du, 0, 1), tg1 = U.clamp((out.gate.u1 - lp[0]) / du, 0, 1);
+        const ta = Math.min(tg0, tg1), tb = Math.max(tg0, tg1), at = (t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+        if (ta > 0.02) out.fences.push([p.slice(), at(ta)]);
+        run = tb < 0.98 ? [at(tb), q.slice()] : [q.slice()];
+        continue;
+      }
+      if (shared(p, q)) {
+        flush();
+        run = [q.slice()];
+        continue;
+      }
+      if (!run.length) run.push(p.slice());
+      run.push(q.slice());
+    }
+    flush();
+    if (geo) {
+      const p = world((out.gate.u0 + out.gate.u1) / 2, 0), nn = G.nearestOnPoly(geo.poly, p[0], p[1]);
+      out.s = geo.cum[nn.i] + (geo.cum[nn.i + 1] - geo.cum[nn.i]) * nn.f;
+      const q0 = geo.poly[nn.i], q1 = geo.poly[Math.min(geo.poly.length - 1, nn.i + 1)];
+      out.side = (q1[0] - q0[0]) * (p[1] - nn.y) - (q1[1] - q0[1]) * (p[0] - nn.x) >= 0 ? 1 : -1;
+    }
+    return out;
+  }
+  // The yard's paving as outlines for the map: [{kind: 'court' | 'lane' | 'trailer' | 'stall', polygon}]
+  F.yardShapes = function (b) {
+    const y = F.yard(b);
+    if (!y) return [];
+    const box = (u0, u1, v0, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)];
+    const out = [{ kind: 'court', polygon: box(y.court.u0, y.court.u1, y.court.v0, y.court.v1) }];
+    if (y.apron > 0.05) out.push({ kind: 'court', polygon: box(y.gate.u0, y.gate.u1, -y.apron, 0) });
+    if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1) });
+    for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
+    for (const t of y.trailers) out.push({ kind: 'trailer', polygon: box(t.u - 1.3, t.u + 1.3, y.wall.v - 0.5 - t.len, y.wall.v - 0.5) });
+    return out;
+  };
+  F.yardFences = function () {
+    const out = [];
+    for (const b of D.list('buildings')) {
+      const y = F.yard(b);
+      if (y) y.fences.forEach((points, i) => out.push({ id: 'yard-' + b.id + '-' + i, points, style: 'chain-link', height: 2.4, yard: true }));
+    }
+    return out;
   };
 
   V.addLayer({
@@ -154,6 +328,18 @@
       for (const bl of D.list('buildings')) {
         const fp = bl.resolved && bl.resolved.footprint;
         if (!fp || fp[0][0] < b[0] - pad || fp[0][0] > b[2] + pad || fp[0][1] < b[1] - pad || fp[0][1] > b[3] + pad) continue;
+        for (const sh of F.yardShapes(bl)) {
+          ctx.beginPath();
+          V.tracePoly(ctx, sh.polygon);
+          ctx.closePath();
+          ctx.fillStyle = sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : '#5c5f64';
+          ctx.fill();
+          if (sh.kind === 'trailer' || sh.kind === 'stall') {
+            ctx.strokeStyle = sh.kind === 'trailer' ? '#3a3936' : '#d9d9d2';
+            ctx.lineWidth = 0.8 / z;
+            ctx.stroke();
+          }
+        }
         for (const sh of F.shapes(bl)) {
           ctx.beginPath();
           V.tracePoly(ctx, sh.polygon);
