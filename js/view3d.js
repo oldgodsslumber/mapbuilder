@@ -2178,7 +2178,12 @@
         }
         nrm.set(-(meshGroundAt(t.x + 1, t.y) - meshGroundAt(t.x - 1, t.y)) / 2, 1, (meshGroundAt(t.x, t.y + 1) - meshGroundAt(t.x, t.y - 1)) / 2).normalize();
         q2.setFromUnitVectors(yAxis, nrm);
-        ps.set(t.x, meshGroundAt(t.x, t.y) + 0.09, -t.y);
+        // a street tree's patch lies on the road and sidewalk, which stand a little above the
+        // ground flattened under them: on the ground it would be hidden under the paving
+        let zs = meshGroundAt(t.x, t.y) + 0.09;
+        const rseg = t.src && t.src.source === 'road' ? R.seg(t.src.id) : null;
+        if (rseg) zs = Math.max(zs, roadZNear(rseg, t.x, t.y) + 0.2);
+        ps.set(t.x, zs, -t.y);
         const sr = crown * (conifer ? 0.45 : 0.62);
         sc.set(sr, 1, sr);
         shade.setMatrixAt(ns++, mtx.compose(ps, q2, sc));
