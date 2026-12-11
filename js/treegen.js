@@ -68,10 +68,26 @@
       V.request();
     }, 350);
   });
-  // No generated tree stands in water: under the sea, or inside a painted lake, pond or river.
-  const wet = (TG.wet = function (x, y) {
+  // Near the sea on a gentle shore: the ground here is below the sea plus h, or so is any of eight
+  // points r metres round it. A steep bank is not shore: ground that stands `bluff` metres over the
+  // sea within those r metres drops into it like a cliff, so the top is dry land right to its edge.
+  TG.shore = function (x, y, r, h, bluff) {
     const Tn = MB.terrain;
-    if (Tn && Tn.exists() && Tn.groundAt(x, y) < Tn.seaLevel() + 0.15) return true;
+    if (!Tn || !Tn.exists()) return false;
+    const sea = Tn.seaLevel(), z = Tn.groundAt(x, y);
+    if (z < sea + h) return true;
+    if (!r || z >= sea + (bluff || Infinity)) return false;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      if (Tn.groundAt(x + Math.cos(a) * r, y + Math.sin(a) * r) < sea + h) return true;
+    }
+    return false;
+  };
+  // No generated tree stands in water (under the sea, or inside a painted lake, pond or river), on the
+  // beach sand (view3d GROUND draws it up to about 0.9 m over the sea), or within 4 m of a gently
+  // sloping shore. Above a steep bank (3 m up within those 4 m) a tree may stand at the edge.
+  const wet = (TG.wet = function (x, y) {
+    if (TG.shore(x, y, 4, 0.9, 3)) return true;
     return !!MB.areas.hit('water', x, y);
   });
   D.on('op', (op) => {
@@ -181,6 +197,12 @@
       // nor in the driveway or on the front walk (furniture.js), with room for a crown beside them
       const paved = MB.furniture && MB.furniture.shapes ? MB.furniture.shapes(b).map((sh) => P.offset([{ polygon: sh.polygon }], sh.kind === 'drive' ? 1.6 : 1.1, true)).flat() : [];
       if (paved.length) clear.push(...paved);
+      // nor through a porch or deck (yard.js), its steps or the ground just round it
+      const ex = MB.yard && MB.yard.extras ? MB.yard.extras(b) : null;
+      for (const pa of ex ? ex.porchAreas : []) {
+        const at = (s2, o) => [pa.a[0] + pa.tx * s2 + pa.nx * o, pa.a[1] + pa.ty * s2 + pa.ny * o], s0 = pa.c - pa.W / 2 - 1.2, s1 = pa.c + pa.W / 2 + 1.2, o1 = pa.dp + 2.5;
+        clear.push({ polygon: [at(s0, -0.5), at(s1, -0.5), at(s1, o1), at(s0, o1)] });
+      }
       // a business on a paved lot (furniture.js F.pad): its trees stand in the planted strip along
       // the street, never in the parking or on the entries
       const pad = MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;

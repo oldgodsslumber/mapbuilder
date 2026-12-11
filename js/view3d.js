@@ -1747,13 +1747,25 @@
           const cs = Math.cos(o.ang), sn = Math.sin(o.ang);
           let low = Infinity;
           for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) low = Math.min(low, meshGroundAt(o.x + cs * o.hx * sx - sn * o.hy * sy, o.y + sn * o.hx * sx + cs * o.hy * sy));
-          const zb = low - 0.15, zt = z0 + o.z1;
-          if (zt > zb) geo.box(o.x, (zb + zt) / 2, -o.y, o.hx, (zt - zb) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
+          // a fascia board round the deck's edge; below it, where the ground falls away, a low deck
+          // has a dark lattice skirt set back a little, and a high one stands open on 6x6 posts
+          // (round its edge, no more than 2.2 m apart) down to the ground: never a solid painted block
+          const zb = low - 0.15, zt = z0 + o.z1, k = tone[o.color] || col(hex(o.color)), zf = Math.max(zb, zt - 0.28);
+          if (zt > zf) geo.box(o.x, (zf + zt) / 2, -o.y, o.hx, (zt - zf) / 2, o.hy, -o.ang, k);
+          if (zf - zb > 0.9) {
+            const nx = Math.max(1, Math.ceil((o.hx * 2) / 2.2)), ny = Math.max(1, Math.ceil((o.hy * 2) / 2.2)), ph = 0.07;
+            const post = (u, v) => {
+              const px = o.x + cs * u - sn * v, py = o.y + sn * u + cs * v, gz = meshGroundAt(px, py) - 0.1;
+              if (zf > gz) geo.box(px, (gz + zf) / 2, -py, ph, (zf - gz) / 2, ph, -o.ang, k);
+            };
+            for (let i = 0; i <= nx; i++) for (const s of [-1, 1]) post(-o.hx + ph + ((o.hx - ph) * 2 * i) / nx, s * (o.hy - ph));
+            for (let j = 1; j < ny; j++) for (const s of [-1, 1]) post(s * (o.hx - ph), -o.hy + ph + ((o.hy - ph) * 2 * j) / ny);
+          } else if (zf > zb) geo.box(o.x, (zb + zf) / 2, -o.y, o.hx - 0.04, (zf - zb) / 2, o.hy - 0.04, -o.ang, shadeRgb(k, 0.25));
           continue;
         }
         geo.box(o.x, g0 + (o.z0 + o.z1) / 2, -o.y, o.hx, (o.z1 - o.z0) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
       }
-      if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z);
+      if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z, st.open ? { tread: tone.deck, rail: trim } : null);
       for (const rf of ex.roofs) {
         // a porch roof: shingled on top, a painted ceiling under it, a fascia round its edges
         const T = 0.13, [p0, p1, p2, p3] = rf.pts, zs = [rf.hi, rf.hi, rf.lo, rf.lo];
@@ -2190,16 +2202,97 @@
   // porch is there), and garage doors run down to the ground.
   const porchCovers = new WeakMap(); // building -> doors its porches stand at (yard.js extras)
   // Steps down from a landing at height top, out from (x, y) along (nx, ny), hw half wide.
-  function stepsDown(geo, x, y, nx, ny, hw, top) {
+  function stepsDown(geo, x, y, nx, ny, hw, top, wood) {
     const stepK = col('#a3a09a'), ang = Math.atan2(nx, ny);
     const g = meshGroundAt(x + nx * 0.5, y + ny * 0.5), rise = top - g;
     if (rise < 0.08) return;
+    if (wood && rise > 0.9 && woodStairs(geo, x, y, nx, ny, hw, top, wood, ang)) return;
     const n = Math.max(1, Math.min(8, Math.round(rise / 0.18))), tread = 0.3;
     for (let s = 1; s <= n; s++) {
       // step s down from the landing: its top, and how far it reaches out from the landing's edge
       const zt = top - (rise * s) / (n + 1), d = tread * s;
       geo.box(x + nx * (d / 2), (zt + g - 0.1) / 2, -(y + ny * (d / 2)), hw, (zt - g + 0.1) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
     }
+  }
+  // a straight beam between two points, w wide (level, across it) and h deep: a stair's stringer or rail
+  function beam(geo, a, b, w, h, k) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, px = (-dy / l) * (w / 2), py = (dx / l) * (w / 2);
+    const end = (p) => [w3(p[0] - px, p[1] - py, p[2] - h / 2), w3(p[0] + px, p[1] + py, p[2] - h / 2), w3(p[0] + px, p[1] + py, p[2] + h / 2), w3(p[0] - px, p[1] - py, p[2] + h / 2)];
+    const A = end(a), B = end(b);
+    const face = (q0, q1, q2, q3) => { geo.quad(q0, q1, q2, q3, k); geo.quad(q0, q3, q2, q1, k); };
+    for (let i = 0; i < 4; i++) face(A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]);
+    face(A[0], A[1], A[2], A[3]);
+    face(B[0], B[1], B[2], B[3]);
+  }
+  // a high deck's stairs: open wooden treads (0.18 m rise, 0.27 m run) on a stringer each side, a
+  // handrail along each side. They go whichever way meets the ground soonest: straight out from the
+  // deck, or (as a deck up a slope is built) from a landing at the gap in its rail, down along its
+  // face either way, where the ground keeps level. If none meets it (the ground falls away as fast as
+  // the stairs) the shortest ends on a concrete pad built up from the slope.
+  const RUN = 0.27, RISE = 0.18;
+  // how many steps down from `top`, leaving (x0, y0) along (dx, dy), and the ground at the foot
+  function probeFlight(x0, y0, dx, dy, top, floor) {
+    let n = 1;
+    while (n < 30) {
+      const z = top - RISE * n;
+      if (z <= floor + 0.02) return { n, g: z, pad: true };
+      if (z - meshGroundAt(x0 + dx * RUN * (n + 0.5), y0 + dy * RUN * (n + 0.5)) < RISE) break;
+      n++;
+    }
+    return { n, g: Math.max(top - RISE * (n + 1), meshGroundAt(x0 + dx * RUN * (n + 0.5), y0 + dy * RUN * (n + 0.5))), pad: n >= 30 };
+  }
+  function drawFlight(geo, x0, y0, dx, dy, hw, top, f, wood) {
+    const ang = Math.atan2(dx, dy), g = f.g, rise = top - g, n = f.n, r = rise / n, run = n * RUN, sx = -dy, sy = dx;
+    if (f.pad) {
+      const lx = x0 + dx * (run + 0.45), ly = y0 + dy * (run + 0.45), low = Math.min(g, meshGroundAt(lx, ly), meshGroundAt(lx + dx * 0.45, ly + dy * 0.45)) - 0.12;
+      geo.box(lx, (g + low) / 2, -ly, hw + 0.1, (g - low) / 2, 0.45, ang, col('#a3a09a'));
+    }
+    for (let s = 1; s < n; s++) geo.box(x0 + dx * RUN * (s - 0.5), top - r * s - 0.02, -(y0 + dy * RUN * (s - 0.5)), hw - 0.06, 0.02, RUN / 2 + 0.02, ang, wood.tread);
+    for (const side of [-1, 1]) {
+      const o = side * (hw - 0.03), ox = x0 + sx * o, oy = y0 + sy * o, fx = ox + dx * run, fy = oy + dy * run;
+      beam(geo, [ox, oy, top - 0.14], [fx, fy, g + 0.05], 0.05, 0.24, wood.tread); // the stringer
+      beam(geo, [ox, oy, top + 0.9], [fx, fy, g + 0.9], 0.06, 0.05, wood.rail); // the handrail
+      const bx = fx - dx * 0.12, by = fy - dy * 0.12;
+      geo.box(bx, g + 0.45, -by, 0.045, 0.5, 0.045, ang, wood.rail); // its post at the foot
+      for (let s = 2; s < n; s += 2) {
+        // balusters under the rail, one every other step
+        const d = RUN * (s - 0.5);
+        geo.box(ox + dx * d, top - r * s + 0.45, -(oy + dy * d), 0.017, 0.45, 0.017, ang, wood.rail);
+      }
+    }
+  }
+  function woodStairs(geo, x, y, nx, ny, hw, top, wood, ang) {
+    const sx = -ny, sy = nx, edge = meshGroundAt(x + nx * 0.15, y + ny * 0.15);
+    // straight out, or from a landing 2hw square in front of the gap, along the face either way
+    const options = [{ x0: x, y0: y, dx: nx, dy: ny }];
+    for (const side of [-1, 1]) options.push({ x0: x + sx * side * hw + nx * hw, y0: y + sy * side * hw + ny * hw, dx: sx * side, dy: sy * side, side });
+    let best = null;
+    for (const o of options) {
+      o.f = probeFlight(o.x0, o.y0, o.dx, o.dy, top, o.side ? -Infinity : edge);
+      if (o.f.n < 3 && !o.f.pad) continue;
+      const cost = o.f.n + (o.f.pad ? 40 : 0) + (o.side ? 2 : 0); // straight out when it is no longer
+      if (!best || cost < best.cost) best = { ...o, cost };
+    }
+    if (!best || top - best.f.g < 0.5) return false;
+    if (best.side) {
+      // the landing: decked like the deck, on two posts, railed on its open sides
+      const cx = x + nx * hw, cy = y + ny * hw, ph = 0.06;
+      geo.box(cx, top - 0.14, -cy, hw, 0.14, hw, ang, wood.tread);
+      for (const s of [-1, 1]) {
+        const px = cx + sx * s * (hw - ph) + nx * (hw - ph), py = cy + sy * s * (hw - ph) + ny * (hw - ph), gz = meshGroundAt(px, py) - 0.1;
+        if (top - 0.28 > gz) geo.box(px, (gz + top - 0.28) / 2, -py, ph, (top - 0.28 - gz) / 2, ph, ang, wood.tread);
+      }
+      const rl = (ax, ay, bx, by) => {
+        beam(geo, [ax, ay, top + 0.93], [bx, by, top + 0.93], 0.06, 0.05, wood.rail);
+        const l = Math.hypot(bx - ax, by - ay), m = Math.max(1, Math.round(l / 0.12));
+        for (let k = 1; k < m; k++) geo.box(ax + ((bx - ax) * k) / m, top + 0.45, -(ay + ((by - ay) * k) / m), 0.017, 0.45, 0.017, ang, wood.rail);
+      };
+      const c = (s, o) => [x + sx * s * hw + nx * o, y + sy * s * hw + ny * o];
+      rl(...c(-best.side, 2 * hw), ...c(best.side, 2 * hw)); // the outer edge
+      rl(...c(-best.side, 0), ...c(-best.side, 2 * hw)); // the far end
+    }
+    drawFlight(geo, best.x0, best.y0, best.dx, best.dy, hw, top, best.f, wood);
+    return true;
   }
   function liftedDoors(geo, b, wins, from, zG, z0, lift) {
     // a door a porch stands at needs no steps of its own; a designed section's porch covers all
@@ -3103,6 +3196,42 @@
             const c = at(p.u, p.v), z0 = fixed != null ? fixed : Math.min(base, lowAt(p.u, p.v, 0.24));
             cyl(solid, c[0], c[1], z0 - (fixed != null ? 0 : 0.05), z0 + 0.42, 0.24, 8, pot, soil);
             ball(p.u, p.v, 0.26, 0.42, col(hex(p.color)), false, z0 + 0.3);
+          } else if (p.t === 'firepit') {
+            // a ring of stone blocks round a bed of ash, two logs laid crossways in it, glowing
+            const c = at(p.u, p.v), n = 12, stone = col(0x8d8a84);
+            for (let k = 0; k < n; k++) {
+              const a = (k / n) * Math.PI * 2, su = p.u + Math.cos(a) * (p.r - 0.09), sv = p.v + Math.sin(a) * (p.r - 0.09);
+              put(solid, su, sv, 0.16, 0.1, legLow, 0.34, k % 3 ? stone : shadeRgb(stone, 0.9), wAng(-Math.sin(a), Math.cos(a)), base);
+            }
+            cyl(solid, c[0], c[1], base + 0.02, base + 0.1, p.r - 0.16, 10, col(0x2a2624), col(0x3a3330));
+            for (const [du, dv] of [[1, 0.35], [-0.35, 1]]) put(solid, p.u, p.v, 0.32, 0.06, 0.1, 0.22, col(0x5a3e28), wAng(du, dv), base);
+            cyl(solid, c[0], c[1], base + 0.1, base + 0.16, 0.16, 6, col(0xe8742a), col(0xf2a03a));
+          } else if (p.t === 'adirondack') {
+            // a wooden lawn chair: a seat sloping back, a tall fan of back slats leaning well back,
+            // broad flat arms on front posts (fu, fv: the way it faces)
+            const fu = Math.cos(p.ang), fv = Math.sin(p.ang), su = -fv, sv = fu, a = wAng(fu, fv), k = p.color ? col(hex(p.color)) : seat;
+            const L = (f, s2) => [p.u + fu * f + su * s2, p.v + fv * f + sv * s2];
+            const s0 = L(0.28, -0.27), s1 = L(0.28, 0.27), s2b = L(-0.22, 0.27), s3 = L(-0.22, -0.27);
+            panel(P(s0[0], s0[1], 0.38), P(s1[0], s1[1], 0.38), P(s2b[0], s2b[1], 0.3), P(s3[0], s3[1], 0.3), k);
+            for (let i = 0; i < 5; i++) {
+              // each back slat fans out a little toward the top
+              const sb = -0.2 + i * 0.1, st = sb * 1.35, b0 = L(-0.22, sb - 0.04), b1 = L(-0.22, sb + 0.04), t1 = L(-0.52, st + 0.045), t0 = L(-0.52, st - 0.045);
+              panel(P(b0[0], b0[1], 0.32), P(b1[0], b1[1], 0.32), P(t1[0], t1[1], 0.98 - Math.abs(i - 2) * 0.05), P(t0[0], t0[1], 0.98 - Math.abs(i - 2) * 0.05), k);
+            }
+            for (const sd of [-1, 1]) {
+              const am = L(0.06, sd * 0.36);
+              put(solid, am[0], am[1], 0.3, 0.065, 0.58, 0.61, k, a, base);
+              for (const [f, h] of [[0.28, 0.58], [-0.2, 0.32]]) { const q = L(f, sd * 0.3); put(solid, q[0], q[1], 0.025, 0.025, legLow, h, k, a, base); }
+            }
+          } else if (p.t === 'biggrill') {
+            // a grill station: a steel cabinet on casters, a hooded grill on top, a shelf either side
+            const steelK = col(0x9da2a6), dark = col(0x2c2e31);
+            put(solid, p.u, p.v, 0.42, 0.3, 0.12, 0.86, steelK, null, base);
+            put(solid, p.u, p.v - 0.301, 0.38, 0.005, 0.2, 0.8, shadeRgb(steelK, 0.82), null, base); // the doors
+            put(solid, p.u, p.v, 0.4, 0.28, 0.86, 1.02, dark, null, base); // the hood
+            put(solid, p.u, p.v + 0.04, 0.38, 0.22, 1.02, 1.1, shadeRgb(dark, 1.15), null, base);
+            for (const sd of [-1, 1]) put(solid, p.u + sd * 0.64, p.v, 0.22, 0.27, 0.86, 0.89, steelK, null, base);
+            for (const [lu, lv] of [[-0.36, -0.24], [0.36, -0.24], [-0.36, 0.24], [0.36, 0.24]]) put(solid, p.u + lu, p.v + lv, 0.035, 0.035, legLow, 0.12, dark, null, base);
           }
         }
         had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col } };

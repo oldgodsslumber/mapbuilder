@@ -180,8 +180,9 @@
   //   outlines: [{kind, polygon}] for the map
   // Porches: chosen in the yard options, or worked out for a house. A house that the style
   // library gives a porch (the 'porch' feature) gets one at its front door, in a kind that suits
-  // it; some houses get a landing or a little roofed porch at the back door too. y.porch /
-  // y.backPorch: null (automatic) | 'none' | 'stoop' | 'door' | 'full' (front only).
+  // it; some houses get a landing, an open deck or a little roofed porch at the back door too.
+  // y.porch / y.backPorch: null (automatic) | 'none' | 'stoop' | 'door' | 'full' (front only) |
+  // 'deck' (back only: no roof, a guard rail). -> {front, back, rear (the back door), roomy}
   Y.porches = function (b) {
     const y = b.yard || {}, r = b.resolved, out = { front: null, back: null };
     if (!r || !r.footprint) return out;
@@ -195,14 +196,20 @@
     else if (!y.porch && house && (r.features || []).includes('porch'))
       out.front = oldTown ? pickW([['stoop', 6], ['door', 4]]) : grand ? pickW([['door', 3], ['full', 2]]) : pickW([['door', 45], ['full', 35], ['stoop', 20]]);
     const rear = house ? (Y.extraDoors(b, Y.ccw(r.footprint)).find((x) => x.side === 'rear') || null) : null;
+    // a roomy property (an estate's lot, a mansion) gets a bigger deck, and gets one more often
+    const lot = b.lot && D.get('lots', b.lot);
+    out.roomy = !!grand || (!!lot && !!lot.polygon && Math.abs(P.area(lot.polygon)) >= 1400);
     const roll = rng();
     if (y.backPorch && y.backPorch !== 'none') out.back = rear ? (y.backPorch === 'full' ? 'door' : y.backPorch) : null;
-    else if (!y.backPorch && rear) out.back = roll < 0.28 ? 'door' : roll < 0.55 ? 'stoop' : null;
+    else if (!y.backPorch && rear) {
+      const [deck, door, stoop] = out.roomy ? [0.55, 0.67, 0.82] : [0.25, 0.37, 0.62];
+      out.back = roll < deck ? 'deck' : roll < door ? 'door' : roll < stoop ? 'stoop' : null;
+    }
     out.rear = rear;
     return out;
   };
-  // How far each kind of porch reaches out from its wall (the garden lays its patio beyond it).
-  Y.PORCH_DEPTH = { stoop: 1.2, door: 2.2, full: 2.4 };
+  // How far each kind of porch reaches out from its wall (an open deck: 3-3.6 m, 4-5 m on a roomy lot).
+  Y.PORCH_DEPTH = { stoop: 1.2, door: 2.2, full: 2.4, deck: 3.4 };
   // Worked out once per building until anything in the map changes (the map draws it every frame,
   // and the garden and the 3D view ask for it too). Read only: the result is shared.
   let extrasVersion = 0;
@@ -221,7 +228,8 @@
     if (!r || !r.footprint) return null;
     const pr = Y.porches(b);
     if (!(pr.front || pr.back || y.awning || y.carport)) return null;
-    // steps: [{x, y, nx, ny, hw, z}] down from z (above the floor) to the ground, out along (nx, ny)
+    // steps: [{x, y, nx, ny, hw, z, open}] down from z (above the floor) to the ground, out along
+    //        (nx, ny); `open` (an open deck's) are wooden stairs when they climb high
     // covers: [{x, y}] doors a porch stands at (they get no steps of their own)
     // roofs: [{pts: [4 corners: wall left, wall right, front right, front left], hi, lo}] a sloped
     //   porch roof, its underside hi above the floor at the wall and lo at the front edge
@@ -250,31 +258,64 @@
         const p = at(s2, o);
         out.boxes.push({ x: p[0], y: p[1], z0, z1, hx, hy, ang, color, footing: !!footing });
       };
-      const stoop = style === 'stoop', full = style === 'full';
-      const W = stoop ? 1.9 : full ? len - 0.3 : Math.min(len - 0.4, Math.max(3.2, Math.min(6.5, len * 0.6)));
-      const dp = Y.PORCH_DEPTH[style] || 2.2, c = full || W >= len - 0.5 ? len / 2 : U.clamp(d, W / 2 + 0.2, len - W / 2 - 0.2);
+      const stoop = style === 'stoop', full = style === 'full', open = style === 'deck';
+      // an open deck: its own size for each house, wider and deeper on a roomy lot (Y.porches roomy)
+      const dr = MB.buildings.rng(b.seed | 0, 'deck'), dw = dr(), dd = dr();
+      const W = stoop ? 1.9 : full ? len - 0.3 : open ? Math.min(len - 0.6, Math.max(3.2, pr.roomy ? 7.5 + dw * 3 : 4.5 + dw * 2)) : Math.min(len - 0.4, Math.max(3.2, Math.min(6.5, len * 0.6)));
+      const dp = open ? Math.round((pr.roomy ? 4 + dd : Y.PORCH_DEPTH.deck - 0.4 + dd * 0.6) * 10) / 10 : Y.PORCH_DEPTH[style] || 2.2, c = full || W >= len - 0.5 ? len / 2 : U.clamp(d, W / 2 + 0.2, len - W / 2 - 0.2);
       if (W <= 1.2) return false;
       const deckTop = -0.05;
       box(c, dp / 2, W / 2, dp / 2, 0, deckTop, 'deck', true);
       const sp = at(d, dp);
-      out.steps.push({ x: sp[0], y: sp[1], nx, ny, hw: 0.75, z: deckTop });
+      out.steps.push({ x: sp[0], y: sp[1], nx, ny, hw: 0.75, z: deckTop, open });
       const dpnt = at(d, 0);
       out.covers.push({ x: dpnt[0], y: dpnt[1] });
       out.outlines.push({ kind: 'porch', polygon: [at(c - W / 2, 0), at(c + W / 2, 0), at(c + W / 2, dp), at(c - W / 2, dp)] });
       out.porchAreas.push({ a, tx, ty, nx, ny, c, W, dp, d, style, front: !!front, deckTop });
       if (stoop) return false;
-      // posts carry a beam; the roof slopes down to it from the wall, tucked in under the eaves
+      // a guard rail along the deck's open edges: a handrail and a bottom rail with slim balusters
+      // between them, a stout post at each corner, a gap where the steps go down
+      const z = (h) => deckTop + h;
+      const rail = (s0, o0, s1, o1) => {
+        const l = Math.hypot(s1 - s0, o1 - o0), alongS = Math.abs(s1 - s0) >= Math.abs(o1 - o0), ms = (s0 + s1) / 2, mo = (o0 + o1) / 2;
+        if (l < 0.25) return;
+        box(ms, mo, alongS ? l / 2 : 0.04, alongS ? 0.04 : l / 2, z(0.9), z(0.96), 'trim');
+        box(ms, mo, alongS ? l / 2 : 0.025, alongS ? 0.025 : l / 2, z(0.08), z(0.13), 'trim');
+        const nb = Math.round(l / 0.12);
+        for (let i = 1; i < nb; i++) box(s0 + ((s1 - s0) * i) / nb, o0 + ((o1 - o0) * i) / nb, 0.017, 0.017, z(0.13), z(0.9), 'trim');
+      };
+      const post = (s2, o, h) => {
+        box(s2, o, 0.045, 0.045, deckTop, z(h), 'trim');
+        box(s2, o, 0.06, 0.06, z(h), z(h + 0.05), 'trim'); // its cap
+      };
+      const sL = c - W / 2 + 0.06, sR = c + W / 2 - 0.06, oF = dp - 0.06, gap0 = d - 0.8, gap1 = d + 0.8;
+      // the front edge, open at the steps, and the two ends back to the wall
+      if (gap0 > sL + 0.2) rail(sL, oF, gap0, oF);
+      if (gap1 < sR - 0.2) rail(gap1, oF, sR, oF);
+      rail(sL, 0.05, sL, oF);
+      rail(sR, 0.05, sR, oF);
+      if (open) {
+        // an open deck: rail posts at the corners, either side of the steps and every 2 m or so
+        const ps = [sL, sR];
+        if (gap0 > sL + 0.2) ps.push(gap0);
+        if (gap1 < sR - 0.2) ps.push(gap1);
+        for (const [s0, s1] of [[sL, Math.min(gap0, sR)], [Math.max(gap1, sL), sR]]) for (let n = Math.floor((s1 - s0) / 2.1), i = 1; i < n; i++) ps.push(s0 + ((s1 - s0) * i) / n);
+        for (const s2 of ps) post(s2, oF, 1.0);
+        for (const s2 of [sL, sR]) for (let n = Math.floor(oF / 2.1), i = 1; i < n; i++) post(s2, (oF * i) / n, 1.0);
+        return false;
+      }
+      // a roofed porch: slim columns on a base, with a capital, carry a beam; the roof slopes down to
+      // it from the wall, tucked in under the eaves
       const top = Math.min(2.45, fh - 0.55), hi = Math.min(fh - 0.08, top + dp * 0.35), n = Math.max(2, Math.round(W / 2.6) + 1), posts = [];
       for (let i = 0; i < n; i++) posts.push(c - W / 2 + 0.1 + ((W - 0.2) * i) / (n - 1));
-      for (const s2 of posts) box(s2, dp - 0.1, 0.07, 0.07, deckTop, top - 0.2, 'trim');
-      box(c, dp - 0.1, W / 2, 0.09, top - 0.2, top, 'trim');
+      for (const s2 of posts) {
+        box(s2, dp - 0.1, 0.075, 0.075, deckTop, z(0.22), 'trim');
+        box(s2, dp - 0.1, 0.05, 0.05, z(0.22), top - 0.32, 'trim');
+        box(s2, dp - 0.1, 0.07, 0.07, top - 0.32, top - 0.2, 'trim');
+      }
+      box(c, dp - 0.1, W / 2, 0.07, top - 0.2, top, 'trim');
       const ov = 0.3, lo = hi + ((top - hi) * (dp + ov)) / (dp - 0.1);
       out.roofs.push({ pts: [at(c - W / 2 - 0.2, 0), at(c + W / 2 + 0.2, 0), at(c + W / 2 + 0.2, dp + ov), at(c - W / 2 - 0.2, dp + ov)], hi, lo });
-      for (let i = 0; i < n - 1; i++) {
-        if (d > posts[i] - 0.3 && d < posts[i + 1] + 0.3) continue; // the way in
-        box((posts[i] + posts[i + 1]) / 2, dp - 0.1, (posts[i + 1] - posts[i]) / 2, 0.03, 0.9, 0.98, 'trim');
-      }
-      for (const s2 of [c - W / 2 + 0.1, c + W / 2 - 0.1]) box(s2, dp / 2 - 0.05, 0.03, dp / 2 - 0.05, 0.9, 0.98, 'trim');
       return true;
     };
     const door = (pr.front || y.awning) && MB.view3d && MB.view3d.doors ? MB.view3d.doors(b)[0] : null;
@@ -355,7 +396,7 @@
     out.push(ui.field('Porch', ui.select(y.porch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['door', 'Porch at the door'], ['full', 'Porch across the front']], (v) => set(b, { porch: v || null }, 'Change porch'))));
     if (!custom && r.frontDir) {
       out.push(ui.field('Back & side doors', ui.select(y.doors || '', [['', 'Automatic'], ['back', 'A back door'], ['both', 'A back door and a side door'], ['none', 'None']], (v) => set(b, { doors: v || null }, 'Change doors'))));
-      if (y.doors !== 'none') out.push(ui.field('Back porch', ui.select(y.backPorch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['door', 'Porch at the door']], (v) => set(b, { backPorch: v || null }, 'Change back porch'))));
+      if (y.doors !== 'none') out.push(ui.field('Back porch', ui.select(y.backPorch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['deck', 'An open deck'], ['door', 'Porch at the door']], (v) => set(b, { backPorch: v || null }, 'Change back porch'))));
     }
     out.push(ui.field('Awning', ui.select(y.awning || '', [['', 'None'], ['door', 'Over the door'], ['front', 'Across the front']], (v) => set(b, { awning: v || null }, 'Change awning'))));
     if (y.awning) out.push(ui.field('Awning colour', ui.select(y.awningColor || Y.AWNINGS[0][0], Y.AWNINGS, (v) => set(b, { awningColor: v }, 'Change awning'))));

@@ -14,10 +14,11 @@
 //     {t: 'bed', u0, u1, v0, v1, flowers: [colour, ...]}
 //     {t: 'bush', u, v, r, h, shape: 'round' | 'cone', color}
 //     {t: 'table', u, v, r, round}, {t: 'chair' | 'lounger' | 'bench', u, v, ang}
-//     {t: 'umbrella', u, v, r, color}, {t: 'grill', u, v}, {t: 'planter', u, v, color}
-//     on a porch: {t: 'rocker' | 'armchair' | 'sidetable' | 'porchbench', u, v, ang, porch}, and a
-//       planter may carry porch too: porch is the index into yard extras' porchAreas, and such a
-//       piece stands on the porch floor, not the ground
+//     {t: 'umbrella', u, v, r, color}, {t: 'grill' | 'biggrill', u, v}, {t: 'planter', u, v, color}
+//     {t: 'firepit', u, v, r}, {t: 'adirondack', u, v, ang, color} (a lawn chair)
+//     on a porch: {t: 'rocker' | 'armchair' | 'sidetable' | 'porchbench', u, v, ang, porch}; an open
+//       back deck carries a dining set, a grill and lawn chairs. porch is the index into yard
+//       extras' porchAreas, and a piece with it stands on the porch floor, not the ground
 //   fur: {frame, seat} colours shared by the furniture of one patio or one porch.
 //   ang: the way a seat faces, in the lot's frame.
 // MB.garden.fences() -> every garden's fences as fence records, shared lot lines fenced once.
@@ -29,8 +30,17 @@
   let version = 0;
   D.on('load', () => version++);
   D.on('op', (op) => {
-    if (/^roads\.|^lots$|^buildings$|^styleLibrary\.|^surfaces$|^trees$/.test(op.path)) version++;
+    if (/^roads\.|^lots$|^buildings$|^styleLibrary\.|^surfaces$|^trees$|^water$/.test(op.path)) version++;
   });
+  // Reshaping the land moves the shore: work the gardens out again (the 3D fences rebuild on the
+  // same event, so the cache has to go at once, not after the brush rests)
+  if (MB.bus) MB.bus.on('terrain', () => version++);
+  // on the beach, a yard short of it, under the sea or in a painted lake, pond or river: no fence,
+  // bed or patio there. The beach is the sand the 3D ground shows up to about 0.9 m above the sea
+  // (view3d GROUND); a hedge stops about a metre before the sand, unless the lot ends in a steep bank
+  // (2 m up within that metre), where it may run to the edge (treegen shore).
+  const SHORE = 0.9;
+  const wet = (x, y) => (MB.treegen && MB.treegen.shore ? MB.treegen.shore(x, y, 1, SHORE, 2) : false) || !!(MB.areas && MB.areas.hit('water', x, y));
 
   const FLOWERS = ['#e0457b', '#f2c230', '#f5f2ea', '#b34fd1', '#e8692c', '#d8303a', '#f59ac0', '#6f7fe0'];
   const SHRUBS = ['#3d6e35', '#4a7a3b', '#2f5f33', '#567f3c', '#3f6a40'];
@@ -38,6 +48,8 @@
   // porch furniture: painted white or green wood, natural wood, black wicker
   const PORCH_FURNITURE = [{ frame: '#efece4', seat: '#efece4' }, { frame: '#efece4', seat: '#efece4' }, { frame: '#3d5a3f', seat: '#3d5a3f' }, { frame: '#8a6440', seat: '#8a6440' }, { frame: '#2a2a2a', seat: '#5a3a2e' }];
   const FURNITURE = [{ frame: '#f0efea', seat: '#f0efea' }, { frame: '#2b2c2e', seat: '#5d6a74' }, { frame: '#8a6a48', seat: '#8a6a48' }, { frame: '#3b4a3c', seat: '#c9c2ae' }];
+  // Adirondack lawn chairs: painted white, green, red, blue, or natural wood
+  const LAWN_CHAIRS = ['#efece4', '#3d5a3f', '#a8382f', '#2f5f8a', '#9a7350'];
   const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c' };
   Gd.PATIO = PATIO;
 
@@ -101,11 +113,13 @@
       return { pa, at, u0: Math.min(...q.map((p) => p[0])), u1: Math.max(...q.map((p) => p[0])), v0: Math.min(...q.map((p) => p[1])), v1: Math.max(...q.map((p) => p[1])) };
     });
     const onPorch = (pu, pv, pad) => porches.some((pc) => pu > pc.u0 - pad && pu < pc.u1 + pad && pv > pc.v0 - pad && pv < pc.v1 + pad);
-    const clear = (pu, pv, pad) => inLot(pu, pv) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35);
+    const clear = (pu, pv, pad) => inLot(pu, pv) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35) && !wet(...world(pu, pv));
     const rectClear = (rc, pad) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1], [(rc.u0 + rc.u1) / 2, (rc.v0 + rc.v1) / 2]].every(([pu, pv]) => clear(pu, pv, pad)) && !trees.some((t) => t[0] > rc.u0 - 0.6 && t[0] < rc.u1 + 0.6 && t[1] > rc.v0 - 0.6 && t[1] < rc.v1 + 0.6);
 
     const biome = r.biome || '', oldTown = biome === 'old-town-marblehead', grand = type.id === 'mansion';
     const party = !!(type.setbacks && type.setbacks.side === 0);
+    // a roomy property (yard.js: an estate's lot, a mansion): a bigger deck, a grill station, a fire pit
+    const roomy = MB.yard && MB.yard.porches ? !!MB.yard.porches(b).roomy : grand;
     const props = [], fences = [], fenceStyles = [];
     const front = be.v0, back = le.v1 - be.v1; // front yard depth, back yard depth
 
@@ -201,29 +215,36 @@
     }
 
     // ---- out back: a patio with furniture ----
-    if (back > 4.5 && rng() < (grand ? 0.9 : 0.72)) {
-      const mat = grand ? weighted([['flag', 3], ['brick', 2], ['deck', 1]]) : oldTown ? weighted([['brick', 3], ['flag', 2], ['deck', 1]]) : weighted([['concrete', 3], ['deck', 3], ['brick', 1.5], ['flag', 1.5]]);
+    // A back deck (yard.js porches 'deck') carries the dining set itself (see the porches below):
+    // then only a roomy property gets a patio too, round a fire pit out on the lawn.
+    const bpc = porches.find((pc) => !pc.pa.front), deckBack = !!bpc && bpc.pa.style === 'deck';
+    if (back > 4.5 && (deckBack ? roomy && back > bpc.pa.dp + 8 : rng() < (grand ? 0.9 : 0.72))) {
+      const set = deckBack ? 'firepit' : weighted([['dining', 5], ['loungers', 2], ['bench', 1], ['firepit', roomy ? 2.5 : 0]]);
+      const mat = set === 'firepit' ? weighted([['flag', 3], ['brick', 2], ['concrete', 1]]) : grand ? weighted([['flag', 3], ['brick', 2], ['deck', 1]]) : oldTown ? weighted([['brick', 3], ['flag', 2], ['deck', 1]]) : weighted([['concrete', 3], ['deck', 3], ['brick', 1.5], ['flag', 1.5]]);
       // the back door (yard.js): the patio is laid where it opens, and nothing stands on its steps
       const cfp = MB.yard && MB.yard.ccw ? MB.yard.ccw(fp) : fp;
       const xd = MB.yard && MB.yard.extraDoors ? MB.yard.extraDoors(b, cfp).find((x) => x.side === 'rear') : null;
-      // a back porch (yard.js) and its steps come first: the patio starts beyond them
-      const bp = xd && MB.yard.porches ? MB.yard.porches(b).back : null, porchOut = bp ? (MB.yard.PORCH_DEPTH[bp] || 2.2) + 0.9 : 0;
+      // a back porch or deck (yard.js) and its steps (about 1.5 m) come first: the patio starts beyond
+      const bp = !!bpc, porchOut = bpc ? bpc.pa.dp + (deckBack ? 2.2 : 0.9) : 0;
       let door = null;
       if (xd) {
         const p0 = cfp[xd.i], p1 = cfp[(xd.i + 1) % cfp.length], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
         door = local([p0[0] + ((p1[0] - p0[0]) * xd.d) / len, p0[1] + ((p1[1] - p0[1]) * xd.d) / len]);
       }
-      const w = Math.min(be.u1 - be.u0 - 0.4, (grand ? 6 : 3.4) + rng() * 2);
-      let dp = Math.min(back - 1.6, (grand ? 4.5 : 2.8) + rng() * 1.4);
-      if (door) dp = Math.min(back - 1.6, Math.max(dp, 3.7)); // room beyond the steps
+      // a fire pit's patio is a square about 5 m across, room for the ring and four chairs round it
+      const w = set === 'firepit' ? Math.min(be.u1 - be.u0 - 0.4, 5) : Math.min(be.u1 - be.u0 - 0.4, (grand ? 6 : 3.4) + rng() * 2);
+      let dp = set === 'firepit' ? Math.min(back - 1.6, 5) : Math.min(back - 1.6, (grand ? 4.5 : 2.8) + rng() * 1.4);
+      if (door && set !== 'firepit') dp = Math.min(back - 1.6, Math.max(dp, 3.7)); // room beyond the steps
       const slack = Math.max(0, be.u1 - be.u0 - w - 0.4);
       let uc = (be.u0 + be.u1) / 2 + (rng() - 0.5) * slack;
       if (door) uc = U.clamp(door[0] + (rng() - 0.5) * (w - 1.6), door[0] - w / 2 + 0.7, door[0] + w / 2 - 0.7);
       let patio = null;
       // against the back wall, or as close to it as the house's outline allows
-      for (let pv = (door ? door[1] + porchOut : be.v1) - 0.05; pv < be.v1 + porchOut + 2.2 && !patio; pv += 0.3) {
+      // (a fire pit stands off on the lawn, a step or two further out)
+      const out0 = (door ? door[1] + porchOut : be.v1) - 0.05 + (set === 'firepit' ? 1.5 : 0);
+      for (let pv = out0; pv < out0 + 2.2 + (set === 'firepit' ? 4 : 0) && !patio; pv += 0.3) {
         const rc = { t: 'patio', u0: uc - w / 2, u1: uc + w / 2, v0: pv, v1: pv + dp, mat };
-        if (w > 2.2 && dp > 2 && rectClear(rc, 0.05)) patio = rc;
+        if (w > (set === 'firepit' ? 4.2 : 2.2) && dp > (set === 'firepit' ? 4.2 : 2) && rectClear(rc, 0.05)) patio = rc;
       }
       if (patio) {
         props.push(patio);
@@ -231,7 +252,6 @@
         const steps = door && !bp && door[0] > patio.u0 && door[0] < patio.u1 && Math.abs(door[1] - patio.v0) < 0.6 ? { u: door[0], v1: door[1] + 1.6 } : null;
         const fur = pick(FURNITURE);
         let cu = (patio.u0 + patio.u1) / 2, cv = (patio.v0 + patio.v1) / 2 + 0.2;
-        const set = weighted([['dining', 5], ['loungers', 2], ['bench', 1]]);
         // beside the steps if one side of the patio has room for the set, else out beyond them
         let aside = false;
         const besideSteps = (width) => {
@@ -241,7 +261,16 @@
           cu = left > right ? patio.u0 + left / 2 : patio.u1 - right / 2;
           aside = true;
         };
-        if (set === 'dining') {
+        if (set === 'firepit') {
+          // a ring of stone with a fire laid in it, and four wooden lawn chairs round it facing in
+          cv = (patio.v0 + patio.v1) / 2;
+          props.push({ t: 'firepit', u: cu, v: cv, r: 0.55 });
+          const n = rng() < 0.5 ? 4 : 3, a0 = rng() * Math.PI, lawn = pick(LAWN_CHAIRS);
+          for (let k = 0; k < n; k++) {
+            const ang = a0 + (k / n) * Math.PI * 2;
+            props.push({ t: 'adirondack', u: cu + Math.cos(ang) * 1.75, v: cv + Math.sin(ang) * 1.75, ang: ang + Math.PI, color: lawn });
+          }
+        } else if (set === 'dining') {
           const round = rng() < 0.5, tr = round ? 0.5 : 0.55;
           besideSteps(2 * tr + 1.3);
           if (steps && !aside) cv = Math.max(cv, steps.v1 + tr + 0.45);
@@ -263,8 +292,10 @@
         }
         // the grill at the end away from the door
         // (with the furniture beside the steps, that is the door's own end: only if clear of them)
-        const gu = steps ? (steps.u > cu === !aside ? patio.u0 + 0.45 : patio.u1 - 0.45) : patio.u1 - 0.45;
-        if (rng() < 0.5 && (!steps || Math.abs(gu - steps.u) > 1.0) && !(aside && Math.abs(gu - cu) < 1.6)) props.push({ t: 'grill', u: gu, v: patio.v0 + 0.55 });
+        // (on a roomy property a grill station: a hooded grill on a cart with side shelves)
+        const big = roomy && patio.u1 - patio.u0 > 4, gw = big ? 0.85 : 0.45;
+        const gu = steps ? (steps.u > cu === !aside ? patio.u0 + gw : patio.u1 - gw) : patio.u1 - gw;
+        if (set !== 'firepit' && rng() < (big ? 0.75 : 0.5) && (!steps || Math.abs(gu - steps.u) > 1.0 + gw - 0.45) && !(aside && Math.abs(gu - cu) < 1.6 + gw - 0.45)) props.push({ t: big ? 'biggrill' : 'grill', u: gu, v: patio.v0 + 0.55 });
         if (rng() < 0.55) for (const pu of [patio.u0 + 0.3, patio.u1 - 0.3]) props.push({ t: 'planter', u: pu, v: patio.v1 - 0.3, color: pick(FLOWERS) });
         props.forEach((p) => { if (p.t !== 'patio' && p.t !== 'bed' && p.t !== 'bush' && p.t !== 'planter') p.fur = fur; });
       }
@@ -297,6 +328,43 @@
     porches.forEach((pc, pi) => {
       const pa = pc.pa;
       if (pa.style === 'stoop' || pa.W < 2.6) return;
+      if (pa.style === 'deck') {
+        // an open deck: a dining set on the roomier side of the door; at the other end a grill by the
+        // rail and, on a big deck, a pair of lawn chairs with a side table
+        const fur = pick(FURNITURE), lo = pa.c - pa.W / 2 + 0.3, hi = pa.c + pa.W / 2 - 0.3;
+        const o0 = pc.at(pa.c, 0), o1 = pc.at(pa.c, 1), outAng = Math.atan2(o1[1] - o0[1], o1[0] - o0[0]);
+        const sides = [[lo, pa.d - 0.9], [pa.d + 0.9, hi]].filter(([x0, x1]) => x1 - x0 > 0.8).sort((p, q) => q[1] - q[0] - (p[1] - p[0]));
+        const add = (t, s2, o, extra) => { const q = pc.at(s2, o); props.push(Object.assign({ t, u: q[0], v: q[1], porch: pi, fur }, extra || {})); return q; };
+        if (sides[0] && sides[0][1] - sides[0][0] >= 2.4 && pa.dp >= 2.6) {
+          const [x0, x1] = sides[0], room = x1 - x0, mid = (x0 + x1) / 2;
+          // six round a long table on a roomy deck, else four round a square or round one
+          const six = roomy && room >= 3.3 && pa.dp >= 3.4 && rng() < 0.65, round = !six && rng() < 0.5, tr = six ? 0.62 : round ? 0.5 : 0.55;
+          const q = add('table', mid, pa.dp / 2 + 0.1, { r: tr, round });
+          const seat = (du, dv, ang) => props.push({ t: 'chair', u: q[0] + du, v: q[1] + dv, ang, porch: pi, fur });
+          if (six) {
+            // (a long table runs along u: 1.2 r either way along it, 0.8 r across)
+            for (const s2 of [-0.42, 0.42]) { seat(s2, -(tr * 0.8 + 0.42), Math.PI / 2); seat(s2, tr * 0.8 + 0.42, -Math.PI / 2); }
+            seat(-(tr * 1.2 + 0.42), 0, 0);
+            seat(tr * 1.2 + 0.42, 0, Math.PI);
+          } else for (let k = 0; k < 4; k++) {
+            const ang = (k / 4) * Math.PI * 2 + Math.PI / 4;
+            seat(Math.cos(ang) * (tr + 0.42), Math.sin(ang) * (tr + 0.42), ang + Math.PI);
+          }
+          if (rng() < 0.45) add('umbrella', mid, pa.dp / 2 + 0.1, { r: 1.1 + rng() * 0.3, color: pick(UMBRELLAS) });
+        }
+        const other = sides[1] || (sides[0] && sides[0][1] - sides[0][0] < 2.4 ? sides[0] : null);
+        if (other) {
+          const [x0, x1] = other, mid = (x0 + x1) / 2, room = x1 - x0, big = roomy && room >= 2;
+          if (room >= (big ? 1.9 : 1.1) && rng() < 0.85) add(big ? 'biggrill' : 'grill', mid, pa.dp - (big ? 0.75 : 0.6));
+          if (roomy && room >= 2.4 && pa.dp >= 3.8 && rng() < 0.7) {
+            const lawn = pick(LAWN_CHAIRS);
+            add('adirondack', mid - 0.55, 1.1, { ang: outAng, color: lawn });
+            add('sidetable', mid, 1.1);
+            add('adirondack', mid + 0.55, 1.1, { ang: outAng, color: lawn });
+          }
+        }
+        return;
+      }
       const set = weighted([['rockers', 3], ['chair+table', 3], ['pair+table', 2], ['bench', 2], ['none', pa.front ? 2 : 4]]);
       const fur = pick(PORCH_FURNITURE);
       // facing out from the wall, in the lot's frame
@@ -345,7 +413,7 @@
 
   // the fences of every garden, as ordinary fence records for the fence drawing (2D and 3D)
   // Neighbours share lot lines: where one garden already fences a line, the next leaves it be
-  // (one fence between two yards, not two side by side).
+  // (one fence between two yards, not two side by side). A fence stops at the water's edge.
   let fenceCache = null;
   Gd.fences = function () {
     if (fenceCache && fenceCache.version === version) return fenceCache.out;
@@ -372,7 +440,8 @@
           const a = points[k], c = points[k + 1], n = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1])));
           for (let j = 0; j < n; j++) {
             const p0 = [a[0] + ((c[0] - a[0]) * j) / n, a[1] + ((c[1] - a[1]) * j) / n], p1 = [a[0] + ((c[0] - a[0]) * (j + 1)) / n, a[1] + ((c[1] - a[1]) * (j + 1)) / n];
-            if (shared(p0, p1, b.id)) {
+            // (a piece standing in the water, where a lot runs down to the shore, is left out too)
+            if (shared(p0, p1, b.id) || wet((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)) {
               if (cur && cur[cur.length - 1] !== lastEnd) cur.push(lastEnd); // the run ends where the last kept piece did
               cur = null;
               continue;
@@ -445,6 +514,7 @@
           else if (p.t === 'umbrella') dot(p.u, p.v, p.r, p.color);
           else if (p.t === 'table') dot(p.u, p.v, p.r, p.fur ? p.fur.frame : '#ddd');
           else if (p.t === 'planter') dot(p.u, p.v, 0.25, p.color);
+          else if (p.t === 'firepit') { dot(p.u, p.v, p.r, '#8d8a84'); dot(p.u, p.v, p.r * 0.5, '#e8742a'); }
         }
       }
       V.screenSpace(ctx);
