@@ -301,12 +301,65 @@
   }
 
   // the fences of every garden, as ordinary fence records for the fence drawing (2D and 3D)
+  // Neighbours share lot lines: where one garden already fences a line, the next leaves it be
+  // (one fence between two yards, not two side by side).
+  let fenceCache = null;
   Gd.fences = function () {
-    const out = [];
+    if (fenceCache && fenceCache.version === version) return fenceCache.out;
+    const out = [], taken = [], CELL = 20, grid = new Map();
+    const cells = (x0, y0, x1, y1, fn) => { for (let cx = Math.floor(Math.min(x0, x1) / CELL); cx <= Math.floor(Math.max(x0, x1) / CELL); cx++) for (let cy = Math.floor(Math.min(y0, y1) / CELL); cy <= Math.floor(Math.max(y0, y1) / CELL); cy++) fn(cx + ',' + cy); };
+    // is the piece a-b already fenced, along a line some other garden has?
+    const shared = (a, b, owner) => {
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+      const list = grid.get(Math.floor(mx / CELL) + ',' + Math.floor(my / CELL)) || [];
+      return list.some((t) => {
+        if (t.owner === owner || Math.abs(ux * t.ux + uy * t.uy) < 0.95) return false;
+        const q = U.clamp((mx - t.a[0]) * t.ux + (my - t.a[1]) * t.uy, 0, t.l), px = t.a[0] + t.ux * q, py = t.a[1] + t.uy * q;
+        return Math.hypot(mx - px, my - py) < 0.4;
+      });
+    };
     for (const b of D.list('buildings')) {
       const g = Gd.of(b);
-      if (g) g.fences.forEach((points, i) => out.push({ id: 'garden-' + b.id + '-' + i, points, style: g.fenceStyles[i], garden: true }));
+      if (!g) continue;
+      g.fences.forEach((points, i) => {
+        // in pieces of about a metre, keeping the ones nobody else has fenced, joined back into runs
+        const runs = [];
+        let cur = null, lastEnd = null;
+        for (let k = 0; k < points.length - 1; k++) {
+          const a = points[k], c = points[k + 1], n = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1])));
+          for (let j = 0; j < n; j++) {
+            const p0 = [a[0] + ((c[0] - a[0]) * j) / n, a[1] + ((c[1] - a[1]) * j) / n], p1 = [a[0] + ((c[0] - a[0]) * (j + 1)) / n, a[1] + ((c[1] - a[1]) * (j + 1)) / n];
+            if (shared(p0, p1, b.id)) {
+              if (cur && cur[cur.length - 1] !== lastEnd) cur.push(lastEnd); // the run ends where the last kept piece did
+              cur = null;
+              continue;
+            }
+            if (!cur) { cur = [p0]; runs.push(cur); }
+            lastEnd = j === n - 1 ? c : p1;
+            if (j === n - 1) cur.push(c); // keep the corners as they were
+          }
+        }
+        let m = 0;
+        for (const run of runs) {
+          const pts = run.map((p) => [U.r2(p[0]), U.r2(p[1])]).filter((p, k, arr) => !k || Math.hypot(p[0] - arr[k - 1][0], p[1] - arr[k - 1][1]) > 0.01);
+          if (pts.length < 2) continue;
+          let len = 0;
+          for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+          if (len < 1.2) continue;
+          out.push({ id: 'garden-' + b.id + '-' + i + (m ? '-' + m : ''), points: pts, style: g.fenceStyles[i], garden: true });
+          m++;
+        }
+        // what this garden fenced, for the neighbours after it
+        for (let k = 0; k < points.length - 1; k++) {
+          const a = points[k], c = points[k + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+          if (l < 0.05) continue;
+          const t = { a, l, ux: (c[0] - a[0]) / l, uy: (c[1] - a[1]) / l, owner: b.id };
+          taken.push(t);
+          cells(a[0] - 1, a[1] - 1, c[0] + 1, c[1] + 1, (key) => { if (!grid.has(key)) grid.set(key, []); grid.get(key).push(t); });
+        }
+      });
     }
+    fenceCache = { version, out };
     return out;
   };
 

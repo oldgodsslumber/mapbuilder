@@ -178,6 +178,9 @@
       const box = G.bbox(lot.polygon);
       const yard = P.offset([{ polygon: lot.polygon }], -1.8); // keep trunks off the lot line
       const clear = r.footprint.length > 2 ? P.offset([{ polygon: r.footprint }], 2, true) : [];
+      // nor in the driveway or on the front walk (furniture.js), with room for a crown beside them
+      const paved = MB.furniture && MB.furniture.shapes ? MB.furniture.shapes(b).map((sh) => P.offset([{ polygon: sh.polygon }], sh.kind === 'drive' ? 1.6 : 1.1, true)).flat() : [];
+      if (paved.length) clear.push(...paved);
       for (let i = 0, tries = 0; i < want && tries < want * 14; tries++) {
         const x = box[0] + rng() * (box[2] - box[0]), y = box[1] + rng() * (box[3] - box[1]);
         if (!yard.some((s) => P.inShape(s, x, y)) || clear.some((s) => P.inShape(s, x, y))) continue;

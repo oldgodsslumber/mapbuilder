@@ -103,15 +103,17 @@
   // Where a driveway meets the road: a lip of paving in the gutter rising from the road to the top
   // of the kerb at the road edge v (A(u, v, z) -> three point in the lot's frame), so the drive
   // rolls up onto the sidewalk instead of standing on the kerb with its face showing.
+  // v: one road edge for both sides, or [at u0, at u1] where the kerb runs at a slant to the lot.
   function curbLip(geo, A, u0, u1, v, top, road, k) {
+    const [v0, v1] = Array.isArray(v) ? v : [v, v];
     const low = road + 0.012, run = Math.max(0.3, (top - low) * 3.6), lip = shadeRgb(k, 0.93);
-    geo.quad(A(u0, v - run, low), A(u1, v - run, low), A(u1, v, top), A(u0, v, top), lip);
+    geo.quad(A(u0, v0 - run, low), A(u1, v1 - run, low), A(u1, v1, top), A(u0, v0, top), lip);
     if (top - low < 0.05) return;
     // flared wings either side, sloping from the kerb top at the drive's edge down to the gutter
     // along the kerb, as poured aprons have: no upright face left showing
     const fl = Math.min(0.9, run * 1.4);
-    for (const [u, s] of [[u0, -1], [u1, 1]]) {
-      const a = A(u, v - run, low), b = A(u, v, top), c = A(u + s * fl, v, low + 0.004), wk = shadeRgb(k, 0.88);
+    for (const [u, s, ve] of [[u0, -1, v0], [u1, 1, v1]]) {
+      const a = A(u, ve - run, low), b = A(u, ve, top), c = A(u + s * fl, ve, low + 0.004), wk = shadeRgb(k, 0.88);
       if (s < 0) geo.tri(a, b, c, wk);
       else geo.tri(a, c, b, wk);
     }
@@ -1937,7 +1939,10 @@
     // a house: granite or poured concrete. Anything else stands on a plinth to suit its front: a
     // low one under shop windows, granite under brick blocks and halls, dark polished stone under
     // an office's glass, plain concrete under a warehouse.
-    let kind = lift > 0 && r1 < 0.6 ? 'granite' : 'concrete', zTop = lift > 0 ? z0 + 0.06 : z0 + 0.14, k;
+    // (a house's foundation and water table stop at its floor, under the door sills: above the
+    // floor they ran across the bottom of every door)
+    const water = lift > 0 && !/brick|stone|stucco|adobe|concrete|glass|metal/.test(r.wallMaterial || '');
+    let kind = lift > 0 && r1 < 0.6 ? 'granite' : 'concrete', zTop = lift > 0 ? (water ? z0 - 0.18 : z0) : z0 + 0.14, k;
     if (lift > 0) k = col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
     else {
       const glassy = wc === 'glass' || fk === 'band';
@@ -1955,12 +1960,12 @@
     const ring = out.length && out[0].polygon.length >= 3 ? ccw(out[0].polygon) : fp;
     walls(geo, ring, zG - 1.6, zTop, k, { row: rowV(row), base: zG - 1.6, floors: 1, fh: zTop - zG + 1.6 });
     capRing(geo, ring, fp, zTop, shadeRgb(k, 1.05));
-    if (lift > 0 && !/brick|stone|stucco|adobe|concrete|glass|metal/.test(r.wallMaterial || '')) {
+    if (water) {
       const wt = P.offset([{ polygon: fp }], 0.045);
       if (wt.length && wt[0].polygon.length >= 3) {
         const wr = ccw(wt[0].polygon);
-        walls(geo, wr, z0 + 0.06, z0 + 0.24, trim);
-        capRing(geo, wr, fp, z0 + 0.24, shadeRgb(trim, 1.04));
+        walls(geo, wr, z0 - 0.18, z0 + 0.005, trim);
+        capRing(geo, wr, fp, z0 + 0.005, shadeRgb(trim, 1.04));
       }
     }
   }
@@ -2653,21 +2658,34 @@
         if (d.seg) {
           // across the sidewalk at its own height, then a short ramp down onto the lot
           const mid = d.world((r.u0 + r.u1) / 2, 0), rz = roadZNear(d.seg, mid[0], mid[1]);
-          const top = rz + (d.apron > 0.3 && R.dims(d.seg).sidewalk > 0 ? 0.185 : 0.03), ramp = Math.min(0.9, r.v1 * 0.5);
+          // (each corner's own distance to the kerb or the sidewalk: furniture.js dress)
+          const walked = R.dims(d.seg).sidewalk > 0;
+          const ap = kind === 'drive' ? r.ap || [d.apron, d.apron] : r.gap || [0, 0];
+          const top = rz + ((kind === 'drive' ? Math.min(ap[0], ap[1]) > 0.3 : true) && walked ? 0.185 : 0.03);
           const A = (u, v, z) => {
             const p = d.world(u, v);
             return w3(p[0], p[1], z);
           };
-          const G1 = (u) => {
-            const p = d.world(u, ramp);
+          const G1 = (u, v) => {
+            const p = d.world(u, v);
             return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + 0.07);
           };
-          if (kind === 'drive' && d.apron > 0.05) {
-            flat.quad(A(r.u0, -d.apron, top), A(r.u1, -d.apron, top), A(r.u1, 0, top), A(r.u0, 0, top), k);
-            curbLip(flat, A, r.u0, r.u1, -d.apron, top, rz, k);
+          if (kind === 'drive') {
+            // across the sidewalk at its height from the kerb to the lot line, then down onto the lot
+            const ramp = Math.min(0.9, r.v1 * 0.5);
+            if (Math.max(ap[0], ap[1]) > 0.05) {
+              flat.quad(A(r.u0, -ap[0], top), A(r.u1, -ap[1], top), A(r.u1, 0, top), A(r.u0, 0, top), k);
+              curbLip(flat, A, r.u0, r.u1, [-ap[0], -ap[1]], top, rz, k);
+            }
+            flat.quad(A(r.u0, 0, top), A(r.u1, 0, top), G1(r.u1, ramp), G1(r.u0, ramp), k);
+            start = ramp;
+          } else {
+            // the walk starts at the back of the sidewalk (or the road's edge) and eases down to the
+            // ground over the first stretch, however far that is from the lot line
+            const g = Math.max(ap[0], ap[1]), ramp = Math.min(0.9, (r.v1 + g) * 0.5) - g;
+            flat.quad(A(r.u0, -ap[0], top), A(r.u1, -ap[1], top), G1(r.u1, ramp), G1(r.u0, ramp), k);
+            start = ramp;
           }
-          flat.quad(A(r.u0, 0, top), A(r.u1, 0, top), G1(r.u1), G1(r.u0), k);
-          start = ramp;
         }
         pave(d, r, start, r.v1, k, 0.07);
       }

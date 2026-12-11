@@ -105,6 +105,19 @@
       }
     }
     if (!out.drive && !out.walk) return null;
+    if (geo) {
+      // measured at each corner, not once for the lot: on a bend, or at the side of a lot, the kerb
+      // is nearer or further than at the middle of the frontage
+      const dm = R.dims(seg);
+      const reach = (pu, edge) => { const p = world(pu, 0), n = G.nearestOnPoly(geo.poly, p[0], p[1]); return U.clamp(n.d - edge, 0, 6); };
+      // the driveway out to the kerb (ap: how far at u0 and at u1)
+      if (out.drive) out.drive.ap = [reach(out.drive.u0, dm.roadway / 2), reach(out.drive.u1, dm.roadway / 2)];
+      // the front walk on to the back of the sidewalk, or to the road where there is none
+      if (out.walk) {
+        const edge = dm.sidewalk > 0 ? dm.total / 2 : dm.roadway / 2;
+        out.walk.gap = [reach(out.walk.u0, edge), reach(out.walk.u1, edge)];
+      }
+    }
     if (out.drive && geo) {
       const p = world((out.drive.u0 + out.drive.u1) / 2, 0), n = G.nearestOnPoly(geo.poly, p[0], p[1]);
       out.s = geo.cum[n.i] + (geo.cum[n.i + 1] - geo.cum[n.i]) * n.f;
@@ -123,8 +136,8 @@
     for (const kind of ['drive', 'walk']) {
       const r = d[kind];
       if (!r) continue;
-      const v0 = kind === 'drive' ? -d.apron : 0;
-      out.push({ kind, polygon: [d.world(r.u0, v0), d.world(r.u1, v0), d.world(r.u1, r.v1), d.world(r.u0, r.v1)] });
+      const e = kind === 'drive' ? r.ap || [d.apron, d.apron] : r.gap || [0, 0];
+      out.push({ kind, polygon: [d.world(r.u0, -e[0]), d.world(r.u1, -e[1]), d.world(r.u1, r.v1), d.world(r.u0, r.v1)] });
     }
     return out;
   };
