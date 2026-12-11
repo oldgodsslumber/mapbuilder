@@ -1534,6 +1534,12 @@
     cap(geo, flue, z1 + 0.42, col(0x222222));
   }
   function addBuilding(geo, wins, b, zBase) {
+    // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
+    // built as the building, each wing as a section of it on the ground
+    if (b.resolved && b.resolved.massing && !b._sec && !b._mass) {
+      const m = b.resolved.massing;
+      return addBuilding(geo, wins, Object.assign({}, b, { _mass: true, resolved: Object.assign({}, b.resolved, m.main, { massing: null, sections: m.wings }) }), zBase);
+    }
     const r = b.resolved, type = B.type(b.buildingType);
     // zG is the ground the building stands on; z0 its ground floor. A house stands on a foundation
     // wall, its floor about half a metre up with steps to the door; other buildings sit on a slab

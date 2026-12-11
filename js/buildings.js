@@ -206,7 +206,22 @@
     let shapes = P.intersect(buildable, [rect(u0, u0 + bw, v0, v1)], 8);
     if (!shapes.length) return null;
     const mr = B.rng(seed, 'massing');
-    if (type.notch && mr() < type.notch && bw > 9 && v1 - v0 > 8) {
+    const wingy = type.wings != null ? type.wings : type.id === 'mansion' ? 1 : 0;
+    const wings = wingy && mr() < wingy ? B.wingMassing(mr, u0, bw, v0, Math.min(lotExt.v1 - rear, v0 + 26) - v0) : null;
+    let parts = null;
+    if (wings) {
+      const built = P.intersect(buildable, P.union(wings.map(([a, b, c, d]) => rect(a, b, c, d)), 8), 8);
+      if (built.length) {
+        shapes = built;
+        // the lower wings, apart from the main part (the full-height rectangles together)
+        const lows = wings.filter((w) => w[4]);
+        if (lows.length) {
+          const main = P.intersect(buildable, P.union(wings.filter((w) => !w[4]).map(([a, b, c, d]) => rect(a, b, c, d)), 8), 8);
+          const low = P.diff(P.intersect(buildable, P.union(lows.map(([a, b, c, d]) => rect(a, b, c, d)), 8), 8), main, 4);
+          if (main.length === 1 && low.length && low.every((x) => !(x.holes || []).length && P.shapeArea(x) >= 20)) parts = { main: P.round(main[0].polygon), low: low.map((x) => P.round(x.polygon)) };
+        }
+      }
+    } else if (type.notch && mr() < type.notch && bw > 9 && v1 - v0 > 8) {
       const nw = bw * (0.3 + mr() * 0.2), nd = (v1 - v0) * (0.3 + mr() * 0.2);
       const left = mr() < 0.5;
       const cut = rect(left ? u0 - 1 : u0 + bw - nw, left ? u0 + nw : u0 + bw + 1, v1 - nd, v1 + 1);
@@ -219,7 +234,67 @@
     if (area < 16) return null;
     const e = extent(polygon, f);
     const w = e.u1 - e.u0, d = e.v1 - e.v0;
-    return { polygon, area, w, d, ext: e, frame: f, irregular: area / (w * d) < 0.84 || polygon.length > 8 };
+    const out = { polygon, area, w, d, ext: e, frame: f, irregular: area / (w * d) < 0.84 || polygon.length > 8 };
+    if (parts && shapes.length === 1) out.parts = parts;
+    return out;
+  };
+
+  // An estate house is not one deep box: it is a slim main block (one or two rooms deep, 9-11.5 m)
+  // with wings, the way such houses grew. In the lot's frame, from u0 across bw wide and from v0
+  // (the front) back up to D deep, a list of [u0, u1, v0, v1] rectangles whose union is the house:
+  //   L      a wing back from one end          T      an ell back from the middle
+  //   U      wings back from both ends         front  a pavilion standing forward of the middle
+  //   step   the main block, and beside it a lower, shallower wing stepped back from the street
+  //   bar    the main block alone, long and slim
+  // Every corner is square, so the roof planner (B.roofPlan) roofs each wing with its own ridge.
+  // A fifth entry `true` marks a lower wing (a floor less than the house: resolve r.massing):
+  // the stepped side wing always, a wing or ell behind about half the time, never the pavilion.
+  B.wingMassing = function (rng, u0, bw, v0, D) {
+    const R = (a, b) => a + rng() * (b - a);
+    const md = Math.min(D, R(9, 11.5)), u1 = u0 + bw, mid = u0 + bw / 2;
+    if (bw < 14 || md < 7) return null;
+    const back = Math.min(D, md + R(5, 11)); // how far back a wing reaches
+    const deep = back > md + 3.5;
+    const picks = [['L', deep ? 3 : 0], ['T', deep ? 2 : 0], ['U', deep && bw >= 20 ? 1.5 : 0], ['front', D >= md + 2.5 ? 2.5 : 0], ['step', 2.5], ['bar', 0.8]];
+    let t = rng() * picks.reduce((s, p) => s + p[1], 0), kind = 'bar';
+    for (const [k, w] of picks) if ((t -= w) < 0) { kind = k; break; }
+    const left = rng() < 0.5;
+    if (kind === 'L') {
+      const ww = Math.min(bw * 0.45, R(7, 10));
+      // a lower wing starts behind the main block; a full-height one runs on to the front
+      const lo = rng() < 0.5, w0 = lo ? v0 + md - 0.5 : v0;
+      return [[u0, u1, v0, v0 + md], left ? [u0, u0 + ww, w0, v0 + back, lo] : [u1 - ww, u1, w0, v0 + back, lo]];
+    }
+    if (kind === 'T') {
+      const ww = Math.min(bw * 0.4, R(6.5, 9)), c = mid + (rng() - 0.5) * bw * 0.15;
+      const lo = rng() < 0.5;
+      return [[u0, u1, v0, v0 + md], [c - ww / 2, c + ww / 2, lo ? v0 + md - 0.5 : v0, v0 + back, lo]];
+    }
+    if (kind === 'U') {
+      const ww = Math.min(bw * 0.3, R(6, 8)), b2 = Math.max(md + 3.5, back - R(0, 3));
+      const lo = rng() < 0.5, w0 = lo ? v0 + md - 0.5 : v0;
+      return [[u0, u1, v0, v0 + md], [u0, u0 + ww, w0, v0 + back, lo], [u1 - ww, u1, w0, left ? v0 + b2 : v0 + back, lo]];
+    }
+    if (kind === 'front') {
+      // the main block set back, a pavilion forward of it; on a deep lot, an ell behind as well
+      const p = Math.min(D - md, R(2.5, 4.5)), ww = Math.min(bw * 0.4, R(6, 9));
+      const out = [[u0, u1, v0 + p, v0 + p + md], [mid - ww / 2, mid + ww / 2, v0, v0 + p + md]];
+      if (D >= p + md + 5 && rng() < 0.45) {
+        const ew = R(6, 8), eu = left ? u0 + R(1, 3) : u1 - R(1, 3) - ew;
+        out.push([eu, eu + ew, v0 + p + md - 0.5, Math.min(v0 + D, v0 + p + md + R(4, 8)), true]);
+      }
+      return out;
+    }
+    if (kind === 'step') {
+      // the main block takes 55-65% of the width; the wing beside it sits back 2.5-5 m and is
+      // shallower, overlapping the main block by a metre so they join
+      const mw = bw * R(0.55, 0.65), s = Math.min(D - 6.5, R(2.5, 5)), wd = Math.max(6.5, md - R(1, 3));
+      if (s < 1.5) return [[u0, u1, v0, v0 + md]];
+      return left
+        ? [[u1 - mw, u1, v0, v0 + md], [u0, u1 - mw + 1, v0 + s, Math.min(v0 + D, v0 + s + wd), true]]
+        : [[u0, u0 + mw, v0, v0 + md], [u0 + mw - 1, u1, v0 + s, Math.min(v0 + D, v0 + s + wd), true]];
+    }
+    return [[u0, u1, v0, v0 + md]];
   };
 
   // A design's footprint, turned so its front side faces the lot's street side and centred on
@@ -554,6 +629,30 @@
         r.ridge = ridgeOf(fp.polygon, roof);
         r.roofSpan = Math.round(shortSide(fp.polygon) * 10) / 10;
       } else r.roofSpan = Math.round(Math.min(fp.w, fp.d) * 10) / 10;
+    }
+    // an estate house of a main part and lower wings (computeFootprint parts): each piece with its
+    // own floors and roof, for the 3D view to build like a design's sections. r.footprint stays the
+    // whole outline, which the yard, garden and trees go by.
+    r.massing = null;
+    if (fp && fp.parts && !design && !custom && !has('floors') && r.floors >= 2) {
+      const piece = (poly, floors) => {
+        const pf = B.framed(poly, 0), pl = B.roofPlan(pf), fh = r.floorHeight || type.floorHeight || 3.2;
+        let pr = B.flatRoof(roof) ? roof : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : roof;
+        if (pl && pl.kind === 'wings' && ['cross-gable', 'mansard'].includes(pr)) pr = pr === 'mansard' ? 'hip' : 'gable';
+        const o = { footprint: poly, z: 0, floors, height: Math.round(floors * fh * 10) / 10, roof: pr, ridge: null, roofSpan: 0, roofParts: null, facades: null };
+        if (!B.flatRoof(pr)) {
+          if (pl.kind === 'wings') {
+            o.roofParts = pl.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, pr) }));
+            o.ridge = o.roofParts[0].ridge;
+            o.roofSpan = Math.round(shortSide(pl.parts[0]) * 10) / 10;
+          } else if (pl.kind === 'quad') {
+            o.ridge = ridgeOf(poly, pr);
+            o.roofSpan = Math.round(shortSide(poly) * 10) / 10;
+          } else o.roofSpan = Math.round(Math.min(pf.w, pf.d) * 10) / 10;
+        }
+        return o;
+      };
+      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((poly) => piece(poly, r.floors - 1)) };
     }
     const flatRoof = B.flatRoof(roof);
     r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), null, GLOBAL.roofMaterial));

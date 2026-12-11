@@ -266,9 +266,10 @@
     T({ id: 'civic-fire-station', name: 'Fire station', fills: F('civic/low:2,civic/medium:2,civic/high:2'), floors: [1, 2], floorHeight: 4.5, setbacks: { front: 6, side: 4, rear: 5 }, maxWidth: 26, maxDepth: 22, roofTypes: ['flat', 'hip', 'gable'] }),
   ];
 
-  // A mansion: the house of an estate-density lot. Wide, deep, two or three tall floors, set
-  // well back in its grounds, usually with a wing. Its look comes from the biome like any house.
-  buildingTypes.push(T({ id: 'mansion', name: 'Mansion', fills: F('residential/estate:1'), floors: [2, 3], floorHeight: 3.5, setbacks: { front: 14, side: 6, rear: 14 }, driveway: 5, minWidth: 21, maxWidth: 30, minDepth: 12, maxDepth: 17, roofTypes: ['hip', 'gable', 'gambrel', 'mansard', 'cross-gable'], yardTrees: [3, 8], notch: 0.8 }));
+  // A mansion: the house of an estate-density lot. Wide, two or three tall floors, set well back
+  // in its grounds. Mostly (`wings`) a slim main block with wings in an L, T, U, a front pavilion or
+  // a stepped side wing (buildings.js wingMassing), not one deep box. Its look comes from the biome.
+  buildingTypes.push(T({ id: 'mansion', name: 'Mansion', fills: F('residential/estate:1'), floors: [2, 3], floorHeight: 3.5, setbacks: { front: 14, side: 6, rear: 14 }, driveway: 5, minWidth: 21, maxWidth: 30, minDepth: 12, maxDepth: 17, roofTypes: ['hip', 'gable', 'gambrel', 'mansard', 'cross-gable'], yardTrees: [3, 8], notch: 0.8, wings: 0.9 }));
   // A colonial house: small, tall for its size, tight to the lane, no driveway. It is what
   // low and medium density residential fills with in Old Town Marblehead, and nowhere else.
   buildingTypes.push(T({

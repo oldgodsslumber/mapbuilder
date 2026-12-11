@@ -466,7 +466,8 @@
           const a = points[k], c = points[k + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
           if (l < 0.05) continue;
           const t = { a, l, ux: (c[0] - a[0]) / l, uy: (c[1] - a[1]) / l, owner: b.id };
-          cells(a[0] - 1, a[1] - 1, c[0] + 1, c[1] + 1, (key) => { if (!grid.has(key)) grid.set(key, []); grid.get(key).push(t); });
+          // (a metre round its box, whichever way it runs)
+          cells(Math.min(a[0], c[0]) - 1, Math.min(a[1], c[1]) - 1, Math.max(a[0], c[0]) + 1, Math.max(a[1], c[1]) + 1, (key) => { if (!grid.has(key)) grid.set(key, []); grid.get(key).push(t); });
         }
       });
     }
