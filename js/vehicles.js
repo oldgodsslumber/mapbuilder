@@ -35,36 +35,36 @@
   })();
   Ve.TYPES = [
     {
-      id: 'hatchback', name: 'Hatchback',
+      id: 'hatchback', name: 'Hatchback', bumperRole: 'paint',
       round: 0.09, cornerF: 0.2, cornerR: 0.12,
-      len: 3.85, wid: 1.66, hgt: 1.4,
+      len: 3.85, wid: 1.66, hgt: 1.33,
       wheelR: 0.29, wheelW: 0.19, axleF: 1.2, axleR: -1.2, archHalf: 0.4,
-      sill: 0.24, arch: 0.7, nose: 0.8, belt: 0.88,
-      shield: 0.6, shieldTop: 0.02, roofBack: -1.5, hatchBase: -1.8, tumble: 0.14,
-      pillarA: 0.1, b: [-0.44, -0.46], bw: 0.1, c: [-1.02, -1.08],
+      sill: 0.24, arch: 0.7, nose: 0.8, belt: 0.9,
+      shield: 0.6, shieldTop: -0.05, roofBack: -1.5, hatchBase: -1.8, tumble: 0.14,
+      pillarA: 0.08, b: [-0.44, -0.46], bw: 0.07, c: [-1.02, -1.08],
       seats: { front: -0.38, rear: -1.18 },
       lights: 'round', lightY: 0.63, lightX: 0.51, bumper: [0.36, 0.5],
     },
     {
       // four doors and a trunk: the back glass ends on a deck at the belt, the body runs on
-      id: 'sedan', name: 'Sedan',
+      id: 'sedan', name: 'Sedan', bumperRole: 'paint',
       round: 0.09, cornerF: 0.2, cornerR: 0.22,
-      len: 4.55, wid: 1.74, hgt: 1.42,
+      len: 4.55, wid: 1.74, hgt: 1.36,
       wheelR: 0.3, wheelW: 0.2, axleF: 1.42, axleR: -1.25, archHalf: 0.41,
-      sill: 0.24, arch: 0.71, nose: 0.8, belt: 0.88,
+      sill: 0.24, arch: 0.71, nose: 0.8, belt: 0.9,
       shield: 0.78, shieldTop: 0.16, roofBack: -0.72, hatchBase: -1.3, tumble: 0.15,
-      pillarA: 0.1, b: [-0.12, -0.14], bw: 0.1, c: [-0.86, -0.56],
+      pillarA: 0.08, b: [-0.12, -0.14], bw: 0.07, c: [-0.86, -0.56],
       doors: 4, rearSeam: -0.8, trunk: true,
       seats: { front: -0.2, rear: -0.78, rearTop: 0.2 },
       lights: 'round', lightY: 0.63, lightX: 0.55, bumper: [0.36, 0.5],
     },
     {
       // a taller wagon on bigger wheels, black cladding and arches, roof rails, three windows a side
-      id: 'suv', name: 'Compact SUV',
+      id: 'suv', name: 'Compact SUV', bumperRole: 'paint',
       round: 0.08, cornerF: 0.18, cornerR: 0.1,
-      len: 4.45, wid: 1.84, hgt: 1.68,
+      len: 4.45, wid: 1.84, hgt: 1.6,
       wheelR: 0.36, wheelW: 0.23, axleF: 1.37, axleR: -1.27, archHalf: 0.46,
-      sill: 0.36, arch: 0.88, nose: 0.98, belt: 1.04,
+      sill: 0.36, arch: 0.88, nose: 0.98, belt: 1.06,
       shield: 0.95, shieldTop: 0.15, roofBack: -1.9, hatchBase: -2.1, tumble: 0.14,
       pillarA: 0.1,
       windows: [[null, [0.04, 0.0]], [[-0.08, -0.12], [-1.0, -0.98]], [[-1.12, -1.1], [-1.86, -1.74]]],
@@ -78,7 +78,7 @@
       // round lamps, a spare wheel on the back
       id: 'jeep', name: 'Jeep',
       round: 0.03, cornerF: 0.06, cornerR: 0.04, crown: 0, rake: 0.02,
-      len: 4.0, wid: 1.8, hgt: 1.86,
+      len: 4.0, wid: 1.8, hgt: 1.8,
       wheelR: 0.38, wheelW: 0.26, axleF: 1.3, axleR: -1.12, archHalf: 0.48,
       sill: 0.48, arch: 0.98, nose: 1.11, belt: 1.14,
       shield: 0.55, shieldTop: 0.46, roofBack: -1.98, hatchBase: -1.98, tumble: 0.05,
@@ -428,7 +428,7 @@
       for (const [z0, z1] of solids) {
         if (LOFT) {
           if (S.cladding) skin(sd, z0, z1, S.sill, S.sill + 0.17, 0.02, 'trim', Math.max(1, Math.round((z1 - z0) / 0.3)), 2);
-          else if (z0 > bodyBack + 0.01 && z1 < L - 0.01) skin(sd, z0, z1, S.sill, S.sill + 0.06, 0.004, 'trim', 1, 1);
+          else if (z0 > bodyBack + 0.01 && z1 < L - 0.01) skin(sd, z0, z1, S.sill, S.sill + 0.03, 0.004, 'trim', 1, 1);
         } else if (S.cladding) box(sd * W, sd * (W + 0.02), S.sill, S.sill + 0.17, z0, z1, 'trim', { bottom: true });
         else if (z0 > bodyBack + 0.01 && z1 < L - 0.01) quad([x, S.sill, z0], [x, S.sill, z1], [x, S.sill + 0.06, z1], [x, S.sill + 0.06, z0], 'trim');
       }
@@ -458,7 +458,7 @@
     const A = [S.shield, S.shieldTop], A2 = [S.shield - S.pillarA, S.shieldTop - S.pillarA * 0.8];
     const Hb = [S.hatchBase, S.roofBack];
     const wins = (S.windows || [[null, [S.b[0] + S.bw / 2, S.b[1] + S.bw / 2]], [[S.b[0] - S.bw / 2, S.b[1] - S.bw / 2], S.c]]).map(([a, b]) => [a || A2, b]);
-    const g0 = 0.07, g1 = 0.9; // the glass runs from here to here up the side
+    const g0 = 0.035, g1 = 0.92; // the glass runs from here to here up the side
     // a strip of a side between two pillar lines and two heights
     const sideQuad = (sd, za, zb, v0, v1, r, inset) => {
       const p = [sideP(sd, lineZ(za, v0), v0), sideP(sd, lineZ(zb, v0), v0), sideP(sd, lineZ(zb, v1), v1), sideP(sd, lineZ(za, v1), v1)];
@@ -470,10 +470,10 @@
       let prev = A2;
       wins.forEach(([za, zb], i) => {
         if (Math.abs(za[0] - prev[0]) > 0.005 || Math.abs(za[1] - prev[1]) > 0.005) sideQuad(sd, prev, za, 0, 1, i === 1 && S.blackB !== false ? 'trim' : top);
-        const fr = 0.028, sh = (p, d) => [p[0] + d, p[1] + d], za2 = sh(za, -fr), zb2 = sh(zb, fr);
+        const fr = 0.018, sh = (p, d) => [p[0] + d, p[1] + d], za2 = sh(za, -fr), zb2 = sh(zb, fr);
         sideQuad(sd, za, zb, 0, g0, 'trim');
-        sideQuad(sd, za, zb, g1, g1 + 0.035, 'trim');
-        sideQuad(sd, za, zb, g1 + 0.035, 1, top);
+        sideQuad(sd, za, zb, g1, g1 + 0.02, 'trim');
+        sideQuad(sd, za, zb, g1 + 0.02, 1, top);
         sideQuad(sd, za, za2, g0, g1, 'trim');
         sideQuad(sd, zb2, zb, g0, g1, 'trim');
         sideQuad(sd, za2, zb2, g0, g1, 'glass', 0.012);
@@ -489,9 +489,9 @@
       if (dz) for (const q of [a, b, c, d]) q[2] += dz;
       quad(a, b, c, d, r);
     };
-    plane(front, -1, 1, 0, 0.04, 'trim');
-    plane(front, -1, 1, 0.93, 1, top);
-    plane(front, -1, 1, 0.04, 0.93, 'glass', -0.01);
+    plane(front, -1, 1, 0, 0.02, 'trim');
+    plane(front, -1, 1, 0.95, 1, top);
+    plane(front, -1, 1, 0.02, 0.95, 'glass', -0.01);
     if (S.splitScreen) plane(front, -0.025, 0.025, 0.04, 0.93, top, 0.004);
     const rg = S.rearGlass === undefined ? { u: 0.72, v0: 0.14, v1: 0.88 } : S.rearGlass;
     if (rg) {
@@ -644,7 +644,7 @@
       const [y0, y1] = e > 0 ? S.bumper : rb, z0 = e * (L - 0.1), z1 = e * (L + 0.09);
       if (LOFT) {
         // wrapped round the rounded corners: 9 cm proud across the end, 2 cm along the sides
-        for (const sd of [-1, 1]) endBand(e, sd, y0, y1, (nz) => 0.02 + 0.07 * nz, 0.32, 0, e > 0 ? bRole : 'trim');
+        for (const sd of [-1, 1]) endBand(e, sd, y0, y1, (nz) => 0.015 + 0.055 * nz, 0.32, 0, e > 0 || bRole === 'paint' ? bRole : 'trim');
         const lx2 = (e > 0 ? wp(L) : wp(bodyBack)) - 0.04;
         box(-lx2, lx2, S.sill, S.sill + 0.035, Math.min(e * (L - 0.05), e * (L + 0.035)), Math.max(e * (L - 0.05), e * (L + 0.035)), 'trim', { bottom: true });
         continue;
