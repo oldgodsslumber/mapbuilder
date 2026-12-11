@@ -232,6 +232,14 @@
     out.push(ui.field('Awning', ui.select(y.awning || '', [['', 'None'], ['door', 'Over the door'], ['front', 'Across the front']], (v) => set(b, { awning: v || null }, 'Change awning'))));
     if (y.awning) out.push(ui.field('Awning colour', ui.select(y.awningColor || Y.AWNINGS[0][0], Y.AWNINGS, (v) => set(b, { awningColor: v }, 'Change awning'))));
     if (!custom) out.push(ui.field('Car park', ui.select(y.carport || '', [['', 'None'], ['carport', 'Carport over the driveway'], ['garage', 'Garage at the end of the driveway']], (v) => set(b, { carport: v || null }, 'Change car park'))));
+    if (MB.garden && !custom && (MB.garden.applies(Object.assign({}, b, { yard: Object.assign({}, y, { garden: null }) })))) {
+      // planted and furnished automatically; another roll gives a different garden, or none at all
+      const g = y.garden;
+      out.push(h('div', { class: 'field' }, h('span', null, 'Garden'), h('span', { class: 'group', style: { gap: '4px' } },
+        ui.chip('Automatic', g == null, 'Fences, a patio with furniture, shrubs and flowers, chosen for the house', () => set(b, { garden: null }, 'Change garden')),
+        ui.chip(typeof g === 'number' ? 'Another (' + (g + 1) + ')' : 'Another', typeof g === 'number', 'Roll a different garden for this house', () => set(b, { garden: (typeof g === 'number' ? g : 0) + 1 }, 'Change garden')),
+        ui.chip('None', g === 'none', 'No automatic fences, patio or planting', () => set(b, { garden: 'none' }, 'Change garden')))));
+    }
     const mine = Y.fences(b), Fe = MB.fences;
     out.push(ui.field('Fence design', ui.select(mine.length ? Fe.type(mine[0]).id : Fe.type({ style: T.opts.fenceStyle }).id, Fe.TYPES.map((t) => [t.id, t.group + ' · ' + t.name]), (v) => {
       T.opts.fenceStyle = v;

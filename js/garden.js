@@ -1,0 +1,322 @@
+// Gardens: what a home's lot is planted and furnished with, worked out (never stored) from the
+// lot, the house, its driveway and walk, the same way every time, like driveways (furniture.js).
+// Each house gets its own mix from its seed: a fence round the back yard and maybe one along the
+// street, shrubs along the front of the house, flower beds (under the windows, beside the walk),
+// and out back a patio with a table and chairs, an umbrella, a grill or loungers.
+// The yard section of the inspector can ask for another garden or none (building.yard.garden:
+// 'none' or a number, the reroll count).
+//
+// F.garden(b) -> null | {world, local, fences: [[points]], fenceStyles: [style], props: [...]}
+//   props, in the lot's frame (u along the street side, v into the lot, metres):
+//     {t: 'patio', u0, u1, v0, v1, mat: 'concrete' | 'brick' | 'flag' | 'deck'}
+//     {t: 'bed', u0, u1, v0, v1, flowers: [colour, ...]}
+//     {t: 'bush', u, v, r, h, shape: 'round' | 'cone', color}
+//     {t: 'table', u, v, r, round}, {t: 'chair' | 'lounger' | 'bench', u, v, ang}
+//     {t: 'umbrella', u, v, r, color}, {t: 'grill', u, v}, {t: 'planter', u, v, color}
+//   furniture: {frame, seat} colours shared by everything on one patio.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, G = MB.geom, D = MB.doc, P = MB.poly, B = MB.buildings, V = MB.view;
+  const Gd = (MB.garden = {});
+
+  let version = 0;
+  D.on('load', () => version++);
+  D.on('op', (op) => {
+    if (/^roads\.|^lots$|^buildings$|^styleLibrary\.|^surfaces$|^trees$/.test(op.path)) version++;
+  });
+
+  const FLOWERS = ['#e0457b', '#f2c230', '#f5f2ea', '#b34fd1', '#e8692c', '#d8303a', '#f59ac0', '#6f7fe0'];
+  const SHRUBS = ['#3d6e35', '#4a7a3b', '#2f5f33', '#567f3c', '#3f6a40'];
+  const UMBRELLAS = ['#c8423a', '#2f6fa8', '#e8e2d0', '#3f7a52', '#e3b23c', '#7a4a8c'];
+  const FURNITURE = [{ frame: '#f0efea', seat: '#f0efea' }, { frame: '#2b2c2e', seat: '#5d6a74' }, { frame: '#8a6a48', seat: '#8a6a48' }, { frame: '#3b4a3c', seat: '#c9c2ae' }];
+  const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c' };
+  Gd.PATIO = PATIO;
+
+  // which houses get a garden: homes on their own lots (not apartment blocks, works or shops)
+  Gd.applies = function (b) {
+    if (!b || b.designId || !b.resolved || !b.lot) return false;
+    const type = B.type(b.buildingType);
+    if (!type || !(type.fills || []).some((f) => f.use === 'residential')) return false;
+    if (/apartment/.test(type.id || '')) return false;
+    return !(b.yard && b.yard.garden === 'none');
+  };
+
+  const cache = new Map();
+  Gd.of = function (b) {
+    if (!Gd.applies(b)) return null;
+    const c = cache.get(b.id);
+    if (c && c.version === version && c.resolved === b.resolved && c.yard === b.yard) return c.value;
+    let value = null;
+    try { value = make(b); } catch (e) { value = null; }
+    cache.set(b.id, { version, resolved: b.resolved, yard: b.yard, value });
+    if (cache.size > 20000) cache.clear();
+    return value;
+  };
+
+  function make(b) {
+    const r = b.resolved, fp = r.footprint, lot = D.get('lots', b.lot);
+    if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2 || !lot.polygon) return null;
+    const type = B.type(b.buildingType) || {};
+    const a = lot.front[0], e = lot.front[1], flen = Math.hypot(e[0] - a[0], e[1] - a[1]);
+    if (flen < 4) return null;
+    const u = [(e[0] - a[0]) / flen, (e[1] - a[1]) / flen];
+    let v = [-u[1], u[0]];
+    const cen = P.centroid(lot.polygon);
+    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
+    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
+    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
+    const ext = (ring) => {
+      const o = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
+      for (const p of ring) {
+        const q = local(p);
+        o.u0 = Math.min(o.u0, q[0]); o.u1 = Math.max(o.u1, q[0]); o.v0 = Math.min(o.v0, q[1]); o.v1 = Math.max(o.v1, q[1]);
+      }
+      return o;
+    };
+    const be = ext(fp), le = ext(lot.polygon);
+    const reroll = b.yard && typeof b.yard.garden === 'number' ? b.yard.garden : 0;
+    const rng = U.mulberry32(B.hash('garden|' + b.seed + '|' + b.lot + '|' + reroll));
+    const pick = (list) => list[Math.floor(rng() * list.length)];
+    const weighted = (pairs) => { let t = rng() * pairs.reduce((s, p) => s + p[1], 0); for (const p of pairs) if ((t -= p[1]) <= 0) return p[0]; return pairs[pairs.length - 1][0]; };
+
+    // what is already there: the driveway and walk, yard trees, the house itself
+    const dr = MB.furniture ? MB.furniture.dress(b) : null;
+    const drive = dr && dr.drive, walk = dr && dr.walk;
+    const trees = MB.treegen && MB.treegen.forBuilding ? MB.treegen.forBuilding(b).map((t) => local([t.x, t.y])) : [];
+    const near = P.offset([{ polygon: fp }], 0.25, true), skirt = P.offset([{ polygon: fp }], 1.6, true);
+    const inLotW = (p) => G.pointInPoly(lot.polygon, p[0], p[1]);
+    const inLot = (pu, pv) => inLotW(world(pu, pv));
+    const inHouse = (pu, pv) => { const p = world(pu, pv); return near.some((s) => P.inShape(s, p[0], p[1])); };
+    const nearHouse = (pu, pv) => { const p = world(pu, pv); return skirt.some((s) => P.inShape(s, p[0], p[1])); };
+    const onRect = (rc, pu, pv, pad) => rc && pu > rc.u0 - pad && pu < rc.u1 + pad && pv > (rc.v0 != null ? rc.v0 : 0) - pad && pv < rc.v1 + pad;
+    const onPaving = (pu, pv, pad) => onRect(drive, pu, pv, pad) || onRect(walk, pu, pv, pad);
+    const nearTree = (pu, pv, d) => trees.some((t) => Math.hypot(t[0] - pu, t[1] - pv) < d);
+    const clear = (pu, pv, pad) => inLot(pu, pv) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3);
+    const rectClear = (rc, pad) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1], [(rc.u0 + rc.u1) / 2, (rc.v0 + rc.v1) / 2]].every(([pu, pv]) => clear(pu, pv, pad)) && !trees.some((t) => t[0] > rc.u0 - 0.6 && t[0] < rc.u1 + 0.6 && t[1] > rc.v0 - 0.6 && t[1] < rc.v1 + 0.6);
+
+    const biome = r.biome || '', oldTown = biome === 'old-town-marblehead', grand = type.id === 'mansion';
+    const party = !!(type.setbacks && type.setbacks.side === 0);
+    const props = [], fences = [], fenceStyles = [];
+    const front = be.v0, back = le.v1 - be.v1; // front yard depth, back yard depth
+
+    // ---- fences ----
+    // the back yard: the lot line behind a cut across the lot, closed against the house; the cut
+    // stays behind the end of the driveway so the fence never crosses it
+    const backStyle = grand ? weighted([['hedge-tall', 3], ['brick-wall', 2], ['stone-wall', 2], ['wrought-iron', 1]])
+      : oldTown ? weighted([['privacy', 3], ['picket', 3], ['stone-wall', 1.5], ['hedge-low', 1], ['brick-wall', 1]])
+        : weighted([['privacy', 5], ['chain-link', 2], ['picket', 1.5], ['split-rail', 1], ['hedge-tall', 1], ['ranch', 0.7]]);
+    if (back > 3 && rng() < (grand ? 0.75 : party ? 0.8 : oldTown ? 0.6 : 0.55)) {
+      let cut = be.v0 + (be.v1 - be.v0) * (0.35 + rng() * 0.3);
+      if (drive) cut = Math.max(cut, drive.v1 + 0.4);
+      if (cut < le.v1 - 2.5) {
+        const run = clipBehind(lot.polygon, local, cut);
+        if (run && run.length >= 2) {
+          // close each end against the house, along the cut, when the house reaches the cut
+          const ends = [];
+          for (const end of [run[0], run[run.length - 1]]) {
+            const q = local(end), toward = q[0] < (be.u0 + be.u1) / 2 ? be.u0 : be.u1;
+            ends.push(cut > be.v0 && cut < be.v1 ? world(toward, cut) : null);
+          }
+          const pts = [...(ends[0] ? [ends[0]] : []), ...run, ...(ends[1] ? [ends[1]] : [])].map((p) => [U.r2(p[0]), U.r2(p[1])]);
+          if (cut >= be.v1 && ends.every((x) => !x)) pts.push(pts[0].slice()); // behind the house: a closed pen
+          fences.push(pts);
+          fenceStyles.push(backStyle);
+        }
+      }
+    }
+    // the street front: low and see-through, broken for the walk and the driveway
+    if (!party && front >= 2.6 && rng() < (grand ? 0.6 : oldTown ? 0.45 : 0.28)) {
+      const style = grand ? weighted([['stone-wall', 3], ['wrought-iron', 2], ['hedge-low', 2]])
+        : oldTown ? weighted([['picket', 5], ['wrought-iron', 2], ['stone-wall', 1.5], ['hedge-low', 1]])
+          : weighted([['picket', 4], ['hedge-low', 2], ['split-rail', 1.5], ['ranch', 1]]);
+      const vF = 0.45, gaps = [];
+      if (walk) gaps.push([walk.u0 - 0.35, walk.u1 + 0.35]);
+      if (drive) gaps.push([drive.u0 - 0.3, drive.u1 + 0.3]);
+      gaps.sort((p, q) => p[0] - q[0]);
+      let s = Math.max(le.u0, 0) + 0.3;
+      const end = Math.min(le.u1, flen) - 0.3;
+      for (const [g0, g1] of [...gaps, [end, end + 1]]) {
+        const t1 = Math.min(g0, end);
+        if (t1 - s > 1.2 && inLot(s, vF) && inLot(t1, vF)) {
+          fences.push([world(s, vF), world(t1, vF)].map((p) => [U.r2(p[0]), U.r2(p[1])]));
+          fenceStyles.push(style);
+        }
+        s = Math.max(s, g1);
+      }
+    }
+
+    // ---- planting along the front of the house ----
+    const plan = weighted([['bed+shrubs', 4], ['shrubs', 3], ['bed', 2], ['none', grand ? 0.3 : 1]]);
+    const flowers = [];
+    for (let i = 0, n = 2 + Math.floor(rng() * 3); i < n; i++) flowers.push(pick(FLOWERS));
+    const shrubCol = pick(SHRUBS), shrubShape = rng() < 0.3 ? 'cone' : 'round';
+    const door = walk ? (walk.u0 + walk.u1) / 2 : null;
+    if (plan !== 'none' && front > 1.6) {
+      const bedDepth = Math.min(1.2, front - 0.6), v0 = be.v0 - bedDepth - 0.1, v1 = be.v0 - 0.12;
+      // the front wall's run, broken at the door
+      const runs = door != null ? [[be.u0 + 0.2, door - 1.0], [door + 1.0, be.u1 - 0.2]] : [[be.u0 + 0.2, be.u1 - 0.2]];
+      for (const [r0, r1] of runs) {
+        if (r1 - r0 < 1.2) continue;
+        // follow the wall: keep only the stretch the house actually stands behind
+        let s0 = r0, s1 = r1;
+        while (s0 < s1 && !inHouse(s0, be.v0 + 0.6)) s0 += 0.3;
+        while (s1 > s0 && !inHouse(s1, be.v0 + 0.6)) s1 -= 0.3;
+        if (s1 - s0 < 1.2) continue;
+        const bed = { t: 'bed', u0: s0, u1: s1, v0, v1, flowers };
+        const bedOk = plan.includes('bed') && rectClear(bed, 0.2);
+        if (bedOk) props.push(bed);
+        if (plan.includes('shrubs')) {
+          const step = 1.3 + rng() * 0.8;
+          for (let su = s0 + 0.5; su <= s1 - 0.4; su += step) {
+            const sv = bedOk ? v0 + 0.45 : be.v0 - 0.6, rr = 0.38 + rng() * 0.3;
+            if (!clear(su, sv, 0.4) || nearTree(su, sv, 1.2)) continue;
+            props.push({ t: 'bush', u: su, v: sv, r: rr, h: shrubShape === 'cone' ? rr * 2.6 : rr * 1.5, shape: shrubShape, color: shrubCol });
+          }
+        }
+      }
+      // a border either side of the front walk
+      if (walk && rng() < 0.35 && walk.v1 > 3) for (const [w0, w1] of [[walk.u0 - 0.55, walk.u0 - 0.08], [walk.u1 + 0.08, walk.u1 + 0.55]]) {
+        const bed = { t: 'bed', u0: w0, u1: w1, v0: 1.0, v1: walk.v1 - 0.6, flowers };
+        if (rectClear(bed, 0.02)) props.push(bed);
+      }
+    }
+    // a specimen shrub or two at the front corners
+    for (const cu of [be.u0 - 0.9, be.u1 + 0.9]) {
+      if (rng() > 0.4) continue;
+      const cv = be.v0 + 0.3 + rng() * 1.2, rr = 0.5 + rng() * 0.35;
+      if (clear(cu, cv, 0.5) && !nearTree(cu, cv, 1.5)) props.push({ t: 'bush', u: cu, v: cv, r: rr, h: rr * (rng() < 0.4 ? 2.8 : 1.6), shape: rng() < 0.4 ? 'cone' : 'round', color: pick(SHRUBS) });
+    }
+
+    // ---- out back: a patio with furniture ----
+    if (back > 4.5 && rng() < (grand ? 0.9 : 0.72)) {
+      const mat = grand ? weighted([['flag', 3], ['brick', 2], ['deck', 1]]) : oldTown ? weighted([['brick', 3], ['flag', 2], ['deck', 1]]) : weighted([['concrete', 3], ['deck', 3], ['brick', 1.5], ['flag', 1.5]]);
+      const w = Math.min(be.u1 - be.u0 - 0.4, (grand ? 6 : 3.4) + rng() * 2), dp = Math.min(back - 1.6, (grand ? 4.5 : 2.8) + rng() * 1.4);
+      const uc = (be.u0 + be.u1) / 2 + (rng() - 0.5) * Math.max(0, be.u1 - be.u0 - w - 0.4);
+      let patio = null;
+      // against the back wall, or as close to it as the house's outline allows
+      for (let pv = be.v1 - 0.05; pv < be.v1 + 2.2 && !patio; pv += 0.3) {
+        const rc = { t: 'patio', u0: uc - w / 2, u1: uc + w / 2, v0: pv, v1: pv + dp, mat };
+        if (w > 2.2 && dp > 2 && rectClear(rc, 0.05)) patio = rc;
+      }
+      if (patio) {
+        props.push(patio);
+        const fur = pick(FURNITURE), cu = (patio.u0 + patio.u1) / 2, cv = (patio.v0 + patio.v1) / 2 + 0.2;
+        const set = weighted([['dining', 5], ['loungers', 2], ['bench', 1]]);
+        if (set === 'dining') {
+          const round = rng() < 0.5, tr = round ? 0.5 : 0.55;
+          props.push({ t: 'table', u: cu, v: cv, r: tr, round });
+          const n = rng() < 0.6 ? 4 : 2;
+          for (let k = 0; k < n; k++) {
+            const ang = (k / n) * Math.PI * 2 + (n === 2 ? Math.PI / 2 : Math.PI / 4);
+            props.push({ t: 'chair', u: cu + Math.cos(ang) * (tr + 0.42), v: cv + Math.sin(ang) * (tr + 0.42), ang: ang + Math.PI });
+          }
+          if (rng() < 0.55) props.push({ t: 'umbrella', u: cu, v: cv, r: 1.1 + rng() * 0.4, color: pick(UMBRELLAS) });
+        } else if (set === 'loungers') {
+          for (const o of [-0.5, 0.5]) props.push({ t: 'lounger', u: cu + o * 1.4, v: cv, ang: -Math.PI / 2 });
+          props.push({ t: 'table', u: cu, v: cv + 0.6, r: 0.22, round: true });
+        } else props.push({ t: 'bench', u: cu, v: patio.v1 - 0.45, ang: -Math.PI / 2 });
+        if (rng() < 0.5) props.push({ t: 'grill', u: patio.u1 - 0.45, v: patio.v0 + 0.55 });
+        if (rng() < 0.55) for (const pu of [patio.u0 + 0.3, patio.u1 - 0.3]) props.push({ t: 'planter', u: pu, v: patio.v1 - 0.3, color: pick(FLOWERS) });
+        props.forEach((p) => { if (p.t !== 'patio' && p.t !== 'bed' && p.t !== 'bush' && p.t !== 'planter') p.fur = fur; });
+      }
+    }
+    // a border along the back of the lot: flowers with shrubs set into it, in stretches so a yard
+    // tree or the patio only breaks the stretch it stands in
+    let border = false;
+    if (back > 6 && rng() < (grand ? 0.8 : oldTown ? 0.6 : 0.45)) {
+      const bv1 = le.v1 - 0.45, bv0 = bv1 - (1.0 + rng() * 0.6), u0 = le.u0 + 0.5, u1 = le.u1 - 0.5;
+      const bflowers = [];
+      for (let i = 0, n = 2 + Math.floor(rng() * 3); i < n; i++) bflowers.push(pick(FLOWERS));
+      const bcol = pick(SHRUBS), pieces = Math.max(1, Math.round((u1 - u0) / 3.5)), pw = (u1 - u0) / pieces;
+      for (let k = 0; k < pieces; k++) {
+        const bed = { t: 'bed', u0: u0 + k * pw + 0.15, u1: u0 + (k + 1) * pw - 0.15, v0: bv0, v1: bv1, flowers: bflowers };
+        if (bed.u1 - bed.u0 < 1.2 || !rectClear(bed, 0.1) || props.some((p) => p.t === 'patio' && onRect(p, (bed.u0 + bed.u1) / 2, bed.v0, 0.8))) continue;
+        props.push(bed);
+        border = true;
+        if (rng() < 0.7) {
+          const rr = 0.45 + rng() * 0.3;
+          props.push({ t: 'bush', u: (bed.u0 + bed.u1) / 2 + (rng() - 0.5) * (pw * 0.4), v: (bv0 + bv1) / 2 + 0.15, r: rr, h: rr * 1.7, shape: 'round', color: bcol });
+        }
+      }
+    }
+    // shrubs along the back fence
+    if (fences.length && back > 3 && !border) for (let k = 0, n = 1 + Math.floor(rng() * 4); k < n; k++) {
+      const su = le.u0 + 1 + rng() * Math.max(0, le.u1 - le.u0 - 2), sv = le.v1 - 1.0 - rng() * 0.6, rr = 0.45 + rng() * 0.4;
+      if (clear(su, sv, 0.5) && !nearTree(su, sv, 1.5) && !props.some((p) => p.t === 'patio' && onRect(p, su, sv, 0.6))) props.push({ t: 'bush', u: su, v: sv, r: rr, h: rr * 1.5, shape: 'round', color: pick(SHRUBS) });
+    }
+    if (!props.length && !fences.length) return null;
+    return { world, local, fences, fenceStyles, props, flen };
+  }
+  // the lot line behind v = cut (in the lot's frame), as one run from one side to the other
+  function clipBehind(ring, local, cut) {
+    const n = ring.length, depth = (p) => local(p)[1] - cut;
+    const s = ring.findIndex((p) => depth(p) < 0);
+    if (s < 0) return null;
+    const pts = [];
+    for (let k = 0; k < n; k++) {
+      const a = ring[(s + k) % n], c = ring[(s + k + 1) % n], da = depth(a), dc = depth(c);
+      if (da >= 0) pts.push(a.slice());
+      if ((da >= 0) !== (dc >= 0)) {
+        const t = da / (da - dc);
+        pts.push([a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]);
+      }
+    }
+    return pts.length >= 2 ? pts : null;
+  }
+
+  // the fences of every garden, as ordinary fence records for the fence drawing (2D and 3D)
+  Gd.fences = function () {
+    const out = [];
+    for (const b of D.list('buildings')) {
+      const g = Gd.of(b);
+      if (g) g.fences.forEach((points, i) => out.push({ id: 'garden-' + b.id + '-' + i, points, style: g.fenceStyles[i], garden: true }));
+    }
+    return out;
+  };
+
+  // ---- the map ----------------------------------------------------------------------------
+  V.addLayer({
+    id: 'gardens', name: 'Gardens', order: 56,
+    draw(ctx) {
+      const z = V.cam.zoom;
+      if (z < 1.6) return;
+      const bb = V.bounds(), pad = 60;
+      V.worldSpace(ctx);
+      for (const bl of D.list('buildings')) {
+        const fp = bl.resolved && bl.resolved.footprint;
+        if (!fp || fp[0][0] < bb[0] - pad || fp[0][0] > bb[2] + pad || fp[0][1] < bb[1] - pad || fp[0][1] > bb[3] + pad) continue;
+        const g = Gd.of(bl);
+        if (!g) continue;
+        const rect = (p, color) => {
+          ctx.beginPath();
+          V.tracePoly(ctx, [g.world(p.u0, p.v0), g.world(p.u1, p.v0), g.world(p.u1, p.v1), g.world(p.u0, p.v1)]);
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+        };
+        const dot = (pu, pv, rad, color) => {
+          const c = g.world(pu, pv);
+          ctx.beginPath();
+          ctx.arc(c[0], c[1], rad, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+        };
+        for (const p of g.props) {
+          if (p.t === 'patio') rect(p, PATIO[p.mat]);
+          else if (p.t === 'bed') {
+            rect(p, '#5a4433');
+            const n = Math.min(24, Math.round((p.u1 - p.u0) * (p.v1 - p.v0) * 3));
+            for (let k = 0; k < n; k++) dot(p.u0 + (((k * 0.618) % 1) * (p.u1 - p.u0)), p.v0 + (((k * 0.382 + 0.2) % 1) * (p.v1 - p.v0)), 0.12, p.flowers[k % p.flowers.length]);
+          }
+        }
+        for (const p of g.props) {
+          if (p.t === 'bush') dot(p.u, p.v, p.r, p.color);
+          else if (p.t === 'umbrella') dot(p.u, p.v, p.r, p.color);
+          else if (p.t === 'table') dot(p.u, p.v, p.r, p.fur ? p.fur.frame : '#ddd');
+          else if (p.t === 'planter') dot(p.u, p.v, 0.25, p.color);
+        }
+      }
+      V.screenSpace(ctx);
+    },
+  });
+})();

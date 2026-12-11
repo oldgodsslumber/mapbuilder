@@ -100,6 +100,22 @@
       if (capK) geo.tri(c, P3(i + 1, zb), P3(i, zb), capK);
     }
   }
+  // Where a driveway meets the road: a lip of paving in the gutter rising from the road to the top
+  // of the kerb at the road edge v (A(u, v, z) -> three point in the lot's frame), so the drive
+  // rolls up onto the sidewalk instead of standing on the kerb with its face showing.
+  function curbLip(geo, A, u0, u1, v, top, road, k) {
+    const low = road + 0.012, run = Math.max(0.3, (top - low) * 3.6), lip = shadeRgb(k, 0.93);
+    geo.quad(A(u0, v - run, low), A(u1, v - run, low), A(u1, v, top), A(u0, v, top), lip);
+    if (top - low < 0.05) return;
+    // flared wings either side, sloping from the kerb top at the drive's edge down to the gutter
+    // along the kerb, as poured aprons have: no upright face left showing
+    const fl = Math.min(0.9, run * 1.4);
+    for (const [u, s] of [[u0, -1], [u1, 1]]) {
+      const a = A(u, v - run, low), b = A(u, v, top), c = A(u + s * fl, v, low + 0.004), wk = shadeRgb(k, 0.88);
+      if (s < 0) geo.tri(a, b, c, wk);
+      else geo.tri(a, c, b, wk);
+    }
+  }
   function clear(group) {
     for (const c of group.children.slice()) {
       group.remove(c);
@@ -2601,7 +2617,7 @@
         if (d.seg) {
           // across the sidewalk at its own height, then a short ramp down onto the lot
           const mid = d.world((r.u0 + r.u1) / 2, 0), rz = roadZNear(d.seg, mid[0], mid[1]);
-          const top = rz + (d.apron > 0.3 ? 0.185 : 0.06), ramp = Math.min(0.9, r.v1 * 0.5);
+          const top = rz + (d.apron > 0.3 && R.dims(d.seg).sidewalk > 0 ? 0.185 : 0.03), ramp = Math.min(0.9, r.v1 * 0.5);
           const A = (u, v, z) => {
             const p = d.world(u, v);
             return w3(p[0], p[1], z);
@@ -2610,7 +2626,10 @@
             const p = d.world(u, ramp);
             return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + 0.07);
           };
-          if (kind === 'drive' && d.apron > 0.05) flat.quad(A(r.u0, -d.apron, top), A(r.u1, -d.apron, top), A(r.u1, 0, top), A(r.u0, 0, top), k);
+          if (kind === 'drive' && d.apron > 0.05) {
+            flat.quad(A(r.u0, -d.apron, top), A(r.u1, -d.apron, top), A(r.u1, 0, top), A(r.u0, 0, top), k);
+            curbLip(flat, A, r.u0, r.u1, -d.apron, top, rz, k);
+          }
           flat.quad(A(r.u0, 0, top), A(r.u1, 0, top), G1(r.u1), G1(r.u0), k);
           start = ramp;
         }
@@ -2641,6 +2660,7 @@
     }
     buildYards(Fu);
     buildPads(Fu);
+    buildGardens();
     V3.stats.furnitureMs = Math.round(performance.now() - tF);
   }
   // Works yards (furniture.js F.yard): worn asphalt with tyre tracks and oil, a concrete apron
@@ -2676,7 +2696,7 @@
       // the gateway: across the sidewalk at its height, then a short ramp down into the yard
       const g0 = y.gate.u0, g1 = y.gate.u1;
       if (y.seg) {
-        const mid = y.world((g0 + g1) / 2, 0), rz = roadZNear(y.seg, mid[0], mid[1]), top = rz + (y.apron > 0.3 ? 0.185 : 0.06);
+        const mid = y.world((g0 + g1) / 2, 0), rz = roadZNear(y.seg, mid[0], mid[1]), top = rz + (y.apron > 0.3 && R.dims(y.seg).sidewalk > 0 ? 0.185 : 0.03);
         const A = (pu, pv, z) => {
           const p = y.world(pu, pv);
           return w3(p[0], p[1], z);
@@ -2685,7 +2705,10 @@
           const p = y.world(pu, 0.9);
           return w3(p[0], p[1], gz(p) + 0.07);
         };
-        if (y.apron > 0.05) pave.quad(A(g0, -y.apron, top), A(g1, -y.apron, top), A(g1, 0, top), A(g0, 0, top), asphalt);
+        if (y.apron > 0.05) {
+          pave.quad(A(g0, -y.apron, top), A(g1, -y.apron, top), A(g1, 0, top), A(g0, 0, top), asphalt);
+          curbLip(pave, A, g0, g1, -y.apron, top, rz, asphalt);
+        }
         pave.quad(A(g0, 0, top), A(g1, 0, top), G1(g1), G1(g0), asphalt);
         sheet(y.court.u0, g0, 0, 0.9, asphalt, 0.07);
         sheet(g1, y.court.u1, 0, 0.9, asphalt, 0.07);
@@ -2772,6 +2795,145 @@
       groups.furniture.add(mesh);
     }
   }
+  // Home gardens (garden.js): patios, flower beds, shrubs and patio furniture. The fences go with
+  // the fences. Built per garden and kept while the garden is the same.
+  let gardenCache = new WeakMap();
+  function buildGardens() {
+    const Gd = MB.garden;
+    if (!Gd) return;
+    const flatParts = [], solidParts = [];
+    const mulch = col(0x4a3828), stem = col(0x3f6b32), pot = col(0x9c5a3c), soil = col(0x3a2c22), steel = col(0x2a2b2d), grillK = col(0x1f2022);
+    for (const b of D.list('buildings')) {
+      const g = Gd.of(b);
+      if (!g) continue;
+      let had = gardenCache.get(g);
+      if (!had) {
+        const flat = new Geo(), solid = new Geo();
+        const ax = g.world(1, 0), o = g.world(0, 0), angU = Math.atan2(-(ax[1] - o[1]), ax[0] - o[0]); // a box's local x along the lot's u
+        const gz = (pu, pv) => { const p = g.world(pu, pv); return meshGroundAt(p[0], p[1]); };
+        const at = (pu, pv) => g.world(pu, pv);
+        // a box standing in the lot: centre (pu, pv), half sizes along u, up, v, from height za
+        const put = (geo, pu, pv, hu, hv, za, zb, k, ang) => {
+          const p = at(pu, pv), z = gz(pu, pv);
+          geo.box(p[0], z + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angU + (ang || 0), k);
+        };
+        // a flat rectangle on the ground, in tiles so it follows the slope
+        const sheet = (rc, k, lift) => {
+          const nu = Math.max(1, Math.ceil((rc.u1 - rc.u0) / 1.5)), nv = Math.max(1, Math.ceil((rc.v1 - rc.v0) / 1.5));
+          const Pt = (pu, pv) => { const p = at(pu, pv); return w3(p[0], p[1], gz(pu, pv) + lift); };
+          for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+            const u0 = rc.u0 + ((rc.u1 - rc.u0) * i) / nu, u1 = rc.u0 + ((rc.u1 - rc.u0) * (i + 1)) / nu, v0 = rc.v0 + ((rc.v1 - rc.v0) * j) / nv, v1 = rc.v0 + ((rc.v1 - rc.v0) * (j + 1)) / nv;
+            flat.quad(Pt(u0, v0), Pt(u1, v0), Pt(u1, v1), Pt(u0, v1), k);
+          }
+        };
+        // a rounded shrub: a squashed ball of facets, lighter on top
+        const ball = (pu, pv, r, h, k, cone, lift) => {
+          const c = at(pu, pv), z0 = gz(pu, pv) + (lift || 0), seg = 7, rings = cone ? 1 : 3;
+          const P = (i, j) => {
+            const a = (i / seg) * Math.PI * 2;
+            if (cone) { const t = j; return w3(c[0] + Math.cos(a) * r * (1 - t), c[1] + Math.sin(a) * r * (1 - t), z0 + 0.05 + h * t); }
+            const lat = -0.35 + (j / rings) * (Math.PI / 2 + 0.35), rr = r * Math.cos(lat);
+            return w3(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, z0 + h * 0.36 + (h * 0.64) * Math.sin(lat) / Math.sin(Math.PI / 2));
+          };
+          for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
+            const kk = shadeRgb(k, 0.82 + 0.3 * ((j + 0.5) / rings));
+            if (cone) solid.tri(P(i, 0), P(i + 1, 0), P(i, 1), kk);
+            else solid.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), kk);
+          }
+          if (!cone) for (let i = 0; i < seg; i++) solid.tri(P(i, rings), P(i + 1, rings), w3(c[0], c[1], z0 + h), shadeRgb(k, 1.15));
+          if (!cone) for (let i = 0; i < seg; i++) solid.tri(P(i + 1, 0), P(i, 0), w3(c[0], c[1], z0 + 0.04), shadeRgb(k, 0.7));
+        };
+        for (const p of g.props) {
+          if (p.t === 'patio') {
+            const k = col(hex(Gd.PATIO[p.mat]));
+            if (p.mat === 'deck') {
+              // boards on joists, a step up off the lawn
+              put(solid, (p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2, (p.u1 - p.u0) / 2, (p.v1 - p.v0) / 2, 0, 0.22, shadeRgb(k, 0.8));
+              sheet(p, k, 0.225);
+              for (let bu = p.u0 + 0.14; bu < p.u1; bu += 0.14) sheet({ u0: bu - 0.006, u1: bu + 0.006, v0: p.v0, v1: p.v1 }, shadeRgb(k, 0.72), 0.227);
+            } else {
+              sheet(p, k, 0.06);
+              if (p.mat !== 'concrete') for (let bv = p.v0 + 0.45; bv < p.v1; bv += 0.45) sheet({ u0: p.u0, u1: p.u1, v0: bv - 0.01, v1: bv + 0.01 }, shadeRgb(k, 0.82), 0.062);
+            }
+            continue;
+          }
+          if (p.t === 'bed') {
+            put(solid, (p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2, (p.u1 - p.u0) / 2, (p.v1 - p.v0) / 2, 0, 0.08, mulch);
+            const area = (p.u1 - p.u0) * (p.v1 - p.v0), n = Math.min(90, Math.round(area * 9));
+            const rr = U.mulberry32(Math.round(p.u0 * 977 + p.v0 * 131) >>> 0);
+            for (let k = 0; k < n; k++) {
+              const fu = p.u0 + 0.08 + rr() * (p.u1 - p.u0 - 0.16), fv = p.v0 + 0.08 + rr() * (p.v1 - p.v0 - 0.16), hh = 0.18 + rr() * 0.22;
+              put(solid, fu, fv, 0.05, 0.05, 0.08, 0.08 + hh - 0.06, stem);
+              put(solid, fu, fv, 0.07, 0.07, 0.08 + hh - 0.07, 0.08 + hh, col(hex(p.flowers[k % p.flowers.length])));
+            }
+            continue;
+          }
+          if (p.t === 'bush') { ball(p.u, p.v, p.r, p.h, col(hex(p.color)), p.shape === 'cone'); continue; }
+          const onDeck = g.props.some((q) => q.t === 'patio' && q.mat === 'deck' && p.u > q.u0 && p.u < q.u1 && p.v > q.v0 && p.v < q.v1) ? 0.225 : 0.06;
+          const fr = p.fur ? col(hex(p.fur.frame)) : steel, seat = p.fur ? col(hex(p.fur.seat)) : steel, z = onDeck;
+          if (p.t === 'table') {
+            if (p.round) {
+              const c = at(p.u, p.v);
+              cyl(solid, c[0], c[1], gz(p.u, p.v) + z + 0.7, gz(p.u, p.v) + z + 0.74, p.r, 12, fr, fr);
+            } else put(solid, p.u, p.v, p.r * 1.2, p.r * 0.8, z + 0.7, z + 0.74, fr);
+            put(solid, p.u, p.v, 0.03, 0.03, z, z + 0.7, fr);
+            put(solid, p.u, p.v, 0.22, 0.22, z, z + 0.03, fr);
+          } else if (p.t === 'chair') {
+            const ang = -(p.ang || 0), ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+            put(solid, p.u, p.v, 0.22, 0.22, z + 0.42, z + 0.46, seat, ang);
+            for (const [lu, lv] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) put(solid, p.u + lu, p.v + lv, 0.018, 0.018, z, z + 0.42, fr);
+            put(solid, p.u - ca * 0.21, p.v - sa * 0.21, 0.025, 0.025, z + 0.42, z + 0.88, fr); // the back, away from the table
+            const bu = p.u - ca * 0.22, bv = p.v - sa * 0.22;
+            put(solid, bu, bv, Math.abs(sa) * 0.21 + 0.02, Math.abs(ca) * 0.21 + 0.02, z + 0.62, z + 0.86, seat);
+          } else if (p.t === 'lounger') {
+            put(solid, p.u, p.v, 0.3, 0.95, z + 0.26, z + 0.3, seat);
+            put(solid, p.u, p.v + 0.78, 0.3, 0.2, z + 0.3, z + 0.5, seat); // the raised head end
+            for (const lu of [-0.27, 0.27]) for (const lv of [-0.88, 0.88]) put(solid, p.u + lu, p.v + lv, 0.02, 0.02, z, z + 0.26, fr);
+          } else if (p.t === 'bench') {
+            put(solid, p.u, p.v, 0.75, 0.2, z + 0.42, z + 0.47, seat);
+            put(solid, p.u, p.v + 0.2, 0.75, 0.03, z + 0.47, z + 0.85, seat);
+            for (const lu of [-0.65, 0.65]) put(solid, p.u + lu, p.v, 0.03, 0.18, z, z + 0.42, fr);
+          } else if (p.t === 'umbrella') {
+            const c = at(p.u, p.v), z0 = gz(p.u, p.v) + z, top = z0 + 2.35, k = col(hex(p.color)), seg = 8;
+            solid.box(c[0], z0 + 1.2, -c[1], 0.022, 1.2, 0.022, 0, col(0xdedad0));
+            for (let i = 0; i < seg; i++) {
+              const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+              solid.tri(w3(c[0], c[1], top), w3(c[0] + Math.cos(a0) * p.r, c[1] + Math.sin(a0) * p.r, top - 0.42), w3(c[0] + Math.cos(a1) * p.r, c[1] + Math.sin(a1) * p.r, top - 0.42), i % 2 ? k : shadeRgb(k, 0.9));
+            }
+          } else if (p.t === 'grill') {
+            const c = at(p.u, p.v), z0 = gz(p.u, p.v) + z;
+            cyl(solid, c[0], c[1], z0 + 0.62, z0 + 0.95, 0.27, 10, grillK, grillK);
+            for (const [lu, lv] of [[-0.15, -0.12], [0.15, -0.12], [0, 0.17]]) put(solid, p.u + lu, p.v + lv, 0.015, 0.015, z, z + 0.65, steel);
+          } else if (p.t === 'planter') {
+            const c = at(p.u, p.v), z0 = gz(p.u, p.v) + z;
+            cyl(solid, c[0], c[1], z0, z0 + 0.42, 0.24, 8, pot, soil);
+            ball(p.u, p.v, 0.26, 0.42, col(hex(p.color)), false, z + 0.3);
+          }
+        }
+        had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col } };
+        gardenCache.set(g, had);
+      }
+      flatParts.push(had.flat);
+      solidParts.push(had.solid);
+    }
+    for (const [parts, mat, flat] of [[flatParts, mats.paved, true], [solidParts, mats.flat, false]]) {
+      const total = parts.reduce((s, p) => s + p.pos.length, 0);
+      if (!total) continue;
+      const pos = new Float32Array(total), colr = new Float32Array(total);
+      let o = 0;
+      for (const p of parts) { pos.set(p.pos, o); colr.set(p.col, o); o += p.pos.length; }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.userData.kind = 'paving';
+      if (flat) mesh.userData.flat = true;
+      mesh.castShadow = !flat;
+      groups.furniture.add(mesh);
+    }
+  }
   // Business lots (furniture.js F.pad): fresh asphalt with painted stalls, a raised walk along
   // the shop front, entries from the street, the drive-through lane with its curb, arrows, menu
   // board or canopy, a sign in the business's colour, light poles, and what stands about.
@@ -2801,7 +2963,7 @@
       // entries: across the sidewalk at its height, then down into the lot
       for (const en of y.entries) {
         if (y.seg) {
-          const mid = y.world((en.u0 + en.u1) / 2, 0), rz = roadZNear(y.seg, mid[0], mid[1]), top = rz + (y.apron > 0.3 ? 0.185 : 0.06);
+          const mid = y.world((en.u0 + en.u1) / 2, 0), rz = roadZNear(y.seg, mid[0], mid[1]), top = rz + (y.apron > 0.3 && R.dims(y.seg).sidewalk > 0 ? 0.185 : 0.03);
           const A = (pu, pv, z) => {
             const p = y.world(pu, pv);
             return w3(p[0], p[1], z);
@@ -2810,7 +2972,10 @@
             const p = y.world(pu, y.strip);
             return w3(p[0], p[1], gz(p) + 0.07);
           };
-          if (y.apron > 0.05) pave.quad(A(en.u0, -y.apron, top), A(en.u1, -y.apron, top), A(en.u1, 0, top), A(en.u0, 0, top), asphalt);
+          if (y.apron > 0.05) {
+            pave.quad(A(en.u0, -y.apron, top), A(en.u1, -y.apron, top), A(en.u1, 0, top), A(en.u0, 0, top), asphalt);
+            curbLip(pave, A, en.u0, en.u1, -y.apron, top, rz, asphalt);
+          }
           pave.quad(A(en.u0, 0, top), A(en.u1, 0, top), G1(en.u1), G1(en.u0), asphalt);
         } else sheet(en.u0, en.u1, 0, y.strip, asphalt, 0.07);
         if (en.v1 > y.strip + 0.05) sheet(en.u0, en.u1, y.strip, en.v1, asphalt, 0.07);

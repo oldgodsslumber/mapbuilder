@@ -384,6 +384,7 @@
       const y = F.yard(b);
       if (y) y.fences.forEach((points, i) => out.push({ id: 'yard-' + b.id + '-' + i, points, style: 'chain-link', height: 2.4, yard: true }));
     }
+    if (MB.garden) out.push(...MB.garden.fences()); // home gardens' fences (garden.js)
     return out;
   };
 
