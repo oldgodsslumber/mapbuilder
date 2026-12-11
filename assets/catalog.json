@@ -1,4 +1,28 @@
 {
   "version": 1,
-  "assets": []
+  "assets": [
+    {
+      "id": "oil-truck",
+      "name": "Oil truck",
+      "file": "assets/props/oil-truck.glb",
+      "preview": "assets/props/oil-truck.png",
+      "replaces": [
+        "box-truck"
+      ],
+      "tris": [
+        1999,
+        599
+      ],
+      "size": [
+        3.934,
+        5.639,
+        9.021
+      ],
+      "tint": 0,
+      "palette": [
+        "#d9d9d4"
+      ],
+      "stamp": 1796999951
+    }
+  ]
 }
