@@ -23,6 +23,8 @@ or drag a model onto tools/make-asset.bat.  Options:
     --symmetry x       keep the left/right halves matching while simplifying
     --remesh M         rebuild the surface on an M-metre grid first (for broken, holey meshes;
                        done automatically, at 1/100 of the model's size, when the cut stalls)
+    --flatten DEG      snap faces within DEG degrees of each other onto one flat plane and merge
+                       them (default 20; 0 = off, e.g. for soft organic shapes)
     --paint #RRGGBB    colour for a model with none of its own (STL files carry no colour)
     --keep-floaters    keep small loose bits (they are dropped by default)
     --replaces KINDS   map props this stands in for, comma separated
@@ -66,6 +68,7 @@ def args():
     ap.add_argument('--symmetry', choices=['x', 'y'])
     ap.add_argument('--remesh', type=float, default=0)
     ap.add_argument('--paint')
+    ap.add_argument('--flatten', type=float, default=20)
     ap.add_argument('--keep-floaters', action='store_true')
     ap.add_argument('--replaces', default='')
     ap.add_argument('--out-dir', default=os.path.join(APP, 'assets', 'props'))
@@ -302,6 +305,142 @@ def simplified(src, target, symmetry, remesh=0):
         bpy.data.objects.remove(ob, do_unlink=True)
         return rest
     return ob
+
+
+def flatten(ob, angle_deg, sampler=None):
+    """Hunyuan's flat panels ripple, and a plain cut spends triangles keeping the ripples. Grow
+    regions of faces facing within angle_deg of their region's mean direction, fit a plane to
+    each, move every vertex onto its regions' planes (onto the crease where regions meet, so
+    edges stay sharp), then merge the faces that came out coplanar and re-triangulate them.
+    With a sampler, faces of different colour are never merged (headlights stay on the panel)."""
+    me = ob.data
+    me.calc_loop_triangles()
+    n = len(me.loop_triangles)
+    if not n or angle_deg <= 0:
+        return 0
+    F = np.empty(n * 3, dtype=np.int64)
+    me.loop_triangles.foreach_get('vertices', F)
+    F = F.reshape(-1, 3)
+    V = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get('co', V)
+    V = V.reshape(-1, 3)
+    P = V[F]
+    cr = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    A = np.linalg.norm(cr, axis=1) / 2
+    N = cr / np.maximum(2 * A, 1e-20)[:, None]
+    C = P.mean(1)
+    # face neighbours across shared edges
+    E = np.sort(np.stack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]], 1).reshape(-1, 2), axis=1)
+    key = E[:, 0] * (len(V) + 1) + E[:, 1]
+    order = np.argsort(key, kind='stable')
+    ks, fo = key[order], order // 3
+    nbr = [[] for _ in range(n)]
+    same = np.nonzero(ks[1:] == ks[:-1])[0]
+    for i in same:
+        a_, b_ = int(fo[i]), int(fo[i + 1])
+        if a_ != b_:
+            nbr[a_].append(b_)
+            nbr[b_].append(a_)
+    cosl = math.cos(math.radians(angle_deg))
+    reg = np.full(n, -1)
+    planes = []
+    for seed in np.argsort(-A):
+        if reg[seed] >= 0:
+            continue
+        r = len(planes)
+        reg[seed] = r
+        acc = N[seed] * A[seed]
+        nn = acc / max(np.linalg.norm(acc), 1e-20)
+        members, stack = [seed], [seed]
+        while stack:
+            f = stack.pop()
+            for g in nbr[f]:
+                if reg[g] < 0 and float(N[g] @ nn) >= cosl:
+                    reg[g] = r
+                    members.append(g)
+                    stack.append(g)
+                    acc = acc + N[g] * A[g]
+                    nn = acc / max(np.linalg.norm(acc), 1e-20)
+        m = np.array(members)
+        w = A[m] + 1e-20
+        d = float((C[m] @ nn * w).sum() / w.sum())
+        planes.append((nn, d))
+    # each vertex: least-squares point on all its regions' planes, gently held near where it was
+    lo_, hi_ = V.min(0), V.max(0)
+    diag = float(np.linalg.norm(hi_ - lo_))
+    lam = 1e-3
+    vreg = [set() for _ in range(len(V))]
+    for f in range(n):
+        for v in F[f]:
+            vreg[v].add(int(reg[f]))
+    newV = V.copy()
+    for v, rs in enumerate(vreg):
+        if not rs:
+            continue
+        M = np.eye(3) * lam
+        b = V[v] * lam
+        for r in rs:
+            nn, d = planes[r]
+            M += np.outer(nn, nn)
+            b += nn * d
+        x = np.linalg.solve(M, b)
+        if np.linalg.norm(x - V[v]) < 0.03 * diag:  # a spike means nearly parallel planes: leave it
+            newV[v] = x
+    me.vertices.foreach_set('co', newV.ravel())
+    me.update()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    delimit = set()
+    if sampler is not None:
+        # colour group per face (coarse sRGB bins of a few samples' average) as a stand-in material
+        for f in bm.faces:
+            c = f.calc_center_median()
+            pts = [c] + [c * 0.4 + v.co * 0.6 for v in f.verts]
+            col = to_srgb(np.mean([sampler.at(q) for q in pts], axis=0))
+            q = np.minimum((col * 4).astype(int), 3)
+            f.material_index = int(q[0] * 16 + q[1] * 4 + q[2])
+        delimit = {'MATERIAL'}
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), use_dissolve_boundaries=False, verts=bm.verts, edges=bm.edges, delimit=delimit)
+    for f in bm.faces:
+        f.material_index = 0
+    bmesh.ops.dissolve_degenerate(bm, dist=diag * 1e-5, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='BEAUTY', ngon_method='BEAUTY')
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return len(planes)
+
+
+def level(src, target, a, first, hi, sampler, remesh=None):
+    """One detail level. With flattening: cut to more than the budget, flatten, merge coplanar
+    faces; adjust how far the first cut goes until the merged result lands at the budget. Only
+    merging happens after flattening, so colour edges on flat panels survive."""
+    vox = remesh if remesh is not None else (a.remesh if first else 0)
+    colour = sampler if 'texture' in sampler.source or 'vertex' in sampler.source else None
+    cut = int(target * 2.5) if a.flatten > 0 else target
+    lo = None
+    for _ in range(4):
+        if lo is not None:
+            bpy.data.objects.remove(lo, do_unlink=True)
+        lo = simplified(src, cut, a.symmetry, vox)
+        if a.flatten <= 0:
+            break
+        flatten(lo, a.flatten, colour)
+        n = tri_count(lo.data)
+        if os.environ.get('ASSET_DEBUG'):
+            log('first cut %d -> %d after flattening' % (cut, n))
+        if abs(n - target) <= 0.08 * target or (n < target and cut >= tri_count(src.data)):
+            break
+        cut = max(target // 2, min(tri_count(src.data), int(cut * target / max(n, 1))))
+    if first and not vox and tri_count(lo.data) > target * 1.15:
+        # tangled spots (non-manifold edges) stop the collapse: rebuild the surface and start over
+        mn, mx = bounds(hi.data)
+        vox = float(np.max(mx - mn)) / 100
+        log('the cut stalled at %d triangles; rebuilding the surface on a %.1f mm grid' % (tri_count(lo.data), vox * 1000))
+        bpy.data.objects.remove(lo, do_unlink=True)
+        return level(src, target, a, first, hi, sampler, vox)
+    return lo
 
 
 # ---- reading the detailed model's colour ------------------------------------------------------------
@@ -570,6 +709,7 @@ def preview(hi, lo, colours, path):
         sc.world = bpy.data.worlds.new('w')
     sc.world.color = (0.62, 0.64, 0.66)
     me = lo.data
+    me.shade_flat()  # as the map draws it: one normal per face
     attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
     attr.data.foreach_set('color', np.hstack([np.repeat(colours, 3, axis=0), np.ones((len(colours) * 3, 1))]).ravel())
     me.color_attributes.active_color = attr
@@ -648,14 +788,7 @@ def main():
     los = []
     src = hi
     for i, t in enumerate(targets):
-        lo = simplified(src, t, a.symmetry, a.remesh if i == 0 else 0)
-        if i == 0 and not a.remesh and tri_count(lo.data) > t * 1.15:
-            # tangled spots (non-manifold edges) stop the collapse: rebuild the surface and cut again
-            mn, mx = bounds(hi.data)
-            vox = float(np.max(mx - mn)) / 100
-            log('the cut stalled at %d triangles; rebuilding the surface on a %.1f mm grid' % (tri_count(lo.data), vox * 1000))
-            bpy.data.objects.remove(lo, do_unlink=True)
-            lo = simplified(src, t, a.symmetry, vox)
+        lo = level(src, t, a, i == 0, hi, sampler)
         los.append(lo)
         src = lo  # each further level comes from the one before: keeps the shapes consistent
     data = [face_samples(lo, sampler, 7 + i) for i, lo in enumerate(los)]
