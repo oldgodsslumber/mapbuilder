@@ -208,7 +208,7 @@
     ['land', ['reference', 'terrain', 'water', 'generate']],
     ['streets', ['tab:road', 'tab:train']],
     ['lots', ['zone', 'building', 'fence']],
-    ['detail', ['tab:landscape', 'biome', 'sports', 'poi']],
+    ['detail', ['tab:landscape', 'biome', 'sports', 'objects', 'poi']],
     ['edit', ['select', 'bulldoze', 'measure']],
     ['present', ['snapshot']],
   ];
@@ -426,6 +426,7 @@
       count('Hand-placed trees', w.trees.length),
       count('Footpaths', w.footpaths.length),
       count('Fences & hedges', (w.fences || []).length),
+      count('Placed objects', (w.objects || []).length),
       count('Surfaces', (w.surfaces || []).length),
       count('Sports and play pieces', (w.sports || []).length),
       count('Points of interest', w.pois.length),

@@ -23,6 +23,26 @@
         "#d9d9d4"
       ],
       "stamp": 1797000810
+    },
+    {
+      "id": "yellow-tanker",
+      "name": "Yellow tanker",
+      "file": "assets/props/yellow-tanker.glb",
+      "preview": "assets/props/yellow-tanker.png",
+      "replaces": [],
+      "tris": [
+        4500,
+        1500
+      ],
+      "size": [
+        4.463,
+        5.955,
+        9.0
+      ],
+      "textured": true,
+      "tint": null,
+      "palette": null,
+      "stamp": 1797007899
     }
   ]
 }

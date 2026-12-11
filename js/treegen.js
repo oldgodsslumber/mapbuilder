@@ -77,7 +77,7 @@
   D.on('op', (op) => {
     const p = op.path;
     if (p === 'lots' || p === 'surfaces' || p === 'footpaths' || p === 'roundabouts' || p === R.SEGS || p === R.NODES || p === R.TYPES) blockVersion++;
-    if (p === 'water' || p === 'surfaces' || p === 'sports' || p === 'greenery' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
+    if (p === 'water' || p === 'surfaces' || p === 'sports' || p === 'objects' || p === 'greenery' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
   });
   function removedSet(source, id) {
     if (!removed) {
@@ -216,6 +216,10 @@
     for (const f of MB.sports ? D.list('sports') : []) {
       const sb = MB.sports.build(f);
       if (G.boxOverlap(sb.box, box)) blocks.push({ shape: { polygon: sb.outline }, box: sb.box });
+    }
+    for (const o of MB.objects ? D.list('objects') : []) {
+      const ob = MB.objects.build(o), obox = ob.box;
+      if (G.boxOverlap(obox, box)) blocks.push({ shape: { polygon: ob.outline }, box: obox });
     }
     for (const sf of D.list('surfaces')) {
       const sb = MB.areas.box(sf);

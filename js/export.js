@@ -214,6 +214,10 @@
       const pt = MB.paths.type(f);
       return pts ? Object.assign(f, { pathType: pt.id, heights: pts.map((p) => zAt(p[0], p[1])), resolved: { type: pt.id, name: pt.name, width: MB.paths.width(f), surface: pt.surface, length: r2(G.polyLen(pts)) } }) : f;
     });
+    out.objects = U.clone(w.objects || []).map((o) => {
+      const a = MB.objects.asset(o), sz = MB.objects.size(o), b = MB.objects.build(o);
+      return Object.assign(o, { z: zAt(o.x, o.y), resolved: { name: a ? a.name : o.asset, model: a ? 'assets/props/' + a.id + '.glb' : null, scale: MB.objects.scaleOf(o), length: sz[0], width: sz[1], height: sz[2], outline: b.outline } });
+    });
     out.sports = U.clone(w.sports || []).map((f) => {
       const st = MB.sports.type(f), b = MB.sports.build(f);
       return Object.assign(f, { z: zAt(f.x, f.y), resolved: { kind: st.id, name: st.name, size: st.size, scale: MB.sports.scaleOf(f), outline: b.outline, lines: b.lines.map((l) => ({ points: l.pts, width: l.w, closed: l.closed })) } });

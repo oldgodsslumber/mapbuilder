@@ -27,6 +27,9 @@ or drag a model onto tools/make-asset.bat.  Options:
                        done automatically, at 1/100 of the model's size, when the cut stalls)
     --flatten DEG      snap faces within DEG degrees of each other onto one flat plane and merge
                        them (default 20; 0 = off, e.g. for soft organic shapes)
+    --texture          keep the model's own texture image instead of a flat-colour palette: for
+                       one-off objects you place yourself (a prop repeated 50 times wants the
+                       palette). Also --tex-size N (default 1024).
     --paint #RRGGBB    colour for a model with none of its own (STL files carry no colour)
     --keep-floaters    keep small loose bits (they are dropped by default)
     --replaces KINDS   map props this stands in for, comma separated
@@ -71,6 +74,8 @@ def args():
     ap.add_argument('--remesh', type=float, default=0)
     ap.add_argument('--paint')
     ap.add_argument('--flatten', type=float, default=20)
+    ap.add_argument('--texture', action='store_true')
+    ap.add_argument('--tex-size', type=int, default=1024)
     ap.add_argument('--keep-floaters', action='store_true')
     ap.add_argument('--replaces', default='')
     ap.add_argument('--out-dir', default=os.path.join(APP, 'assets', 'props'))
@@ -658,9 +663,17 @@ def to_gltf(P):
     return np.stack([P[..., 0], P[..., 2], -P[..., 1]], axis=-1)
 
 
-def write_glb(path, lods, extras, name):
+def write_glb(path, lods, extras, name, uvs=None, image=None):
     binb = bytearray()
     views, accs, meshes, nodes = [], [], [], []
+
+    def add_bytes(data):
+        off = len(binb)
+        binb.extend(data)
+        while len(binb) % 4:
+            binb.append(0)
+        views.append({'buffer': 0, 'byteOffset': off, 'byteLength': len(data)})
+        return len(views) - 1
 
     def add(arr, typ, minmax=False):
         data = np.ascontiguousarray(arr, dtype='<f4')
@@ -683,8 +696,13 @@ def write_glb(path, lods, extras, name):
         attrs = {
             'POSITION': add(G.reshape(-1, 3), 'VEC3', True),
             'NORMAL': add(np.repeat(nrm, 3, axis=0), 'VEC3'),
-            'COLOR_0': add(np.repeat(C, 3, axis=0), 'VEC3'),
         }
+        if uvs is not None:
+            uv = uvs[i].reshape(-1, 2).copy()
+            uv[:, 1] = 1.0 - uv[:, 1]  # glTF images run top-down
+            attrs['TEXCOORD_0'] = add(uv, 'VEC2')
+        else:
+            attrs['COLOR_0'] = add(np.repeat(C, 3, axis=0), 'VEC3')
         meshes.append({'name': '%s_LOD%d' % (name, i), 'primitives': [{'attributes': attrs, 'material': 0, 'mode': 4}]})
         nodes.append({'name': 'LOD%d' % i, 'mesh': i})
     doc = {
@@ -699,6 +717,13 @@ def write_glb(path, lods, extras, name):
         'buffers': [{'byteLength': len(binb)}],
         'extras': extras,
     }
+    if image is not None:
+        data, mime = image
+        doc['images'] = [{'bufferView': add_bytes(data), 'mimeType': mime}]
+        doc['samplers'] = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071}]
+        doc['textures'] = [{'source': 0, 'sampler': 0}]
+        doc['materials'][0]['pbrMetallicRoughness']['baseColorTexture'] = {'index': 0}
+        doc['buffers'][0]['byteLength'] = len(binb)
     if len(nodes) > 1:
         nodes[0]['extensions'] = {'MSFT_lod': {'ids': list(range(1, len(nodes)))}}
         doc['extensionsUsed'] = ['MSFT_lod']
@@ -714,7 +739,7 @@ def write_glb(path, lods, extras, name):
         f.write(bytes(binb))
 
 
-def preview(hi, lo, colours, path):
+def preview(hi, lo, colours, path, image=None):
     """Before (the detailed model with its own colour) beside after (the simplified flat-coloured one)."""
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_WORKBENCH'
@@ -728,9 +753,17 @@ def preview(hi, lo, colours, path):
     sc.world.color = (0.62, 0.64, 0.66)
     me = lo.data
     me.shade_flat()  # as the map draws it: one normal per face
-    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
-    attr.data.foreach_set('color', np.hstack([np.repeat(colours, 3, axis=0), np.ones((len(colours) * 3, 1))]).ravel())
-    me.color_attributes.active_color = attr
+    if image is not None:
+        mat = bpy.data.materials.new('tex')
+        nt = mat.node_tree
+        tn = nt.nodes.new('ShaderNodeTexImage')
+        tn.image = image
+        nt.links.new(tn.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
+        me.materials.append(mat)
+    else:
+        attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+        attr.data.foreach_set('color', np.hstack([np.repeat(colours, 3, axis=0), np.ones((len(colours) * 3, 1))]).ravel())
+        me.color_attributes.active_color = attr
     mn, mx = bounds(hi.data)
     ctr = Vector(((mn + mx) / 2).tolist())
     span = float(np.max(mx - mn))
@@ -743,7 +776,7 @@ def preview(hi, lo, colours, path):
     cam.rotation_euler = (ctr - cam.location).to_track_quat('-Z', 'Y').to_euler()
     sc.camera = cam
     shots = []
-    for ob, mode in ((hi, 'TEXTURE'), (lo, 'VERTEX')):
+    for ob, mode in ((hi, 'TEXTURE'), (lo, 'TEXTURE' if image is not None else 'VERTEX')):
         for o in sc.objects:
             if o.type == 'MESH':
                 o.hide_render = o is not ob
@@ -782,6 +815,86 @@ def update_catalog(path, entry):
         f.write('\n')
 
 
+def tri_uv(lo):
+    """Per triangle of lo: corner positions (n, 3, 3) and corner UVs (n, 3, 2)."""
+    me = lo.data
+    me.calc_loop_triangles()
+    n = len(me.loop_triangles)
+    tv = np.empty(n * 3, dtype=np.int64)
+    me.loop_triangles.foreach_get('vertices', tv)
+    tl = np.empty(n * 3, dtype=np.int64)
+    me.loop_triangles.foreach_get('loops', tl)
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get('co', co)
+    uv = np.empty(len(me.loops) * 2)
+    me.uv_layers.active.data.foreach_get('uv', uv)
+    return co.reshape(-1, 3)[tv.reshape(-1, 3)], uv.reshape(-1, 2)[tl.reshape(-1, 3)]
+
+
+def main_texture(a, hi, n_in, dropped, t0):
+    """--texture: keep the model's own image and UVs; only cut the triangles if over budget."""
+    imgs = [find_image(m) for m in hi.data.materials if m]
+    imgs = [i for i in imgs if i is not None]
+    if not imgs or not hi.data.uv_layers.active:
+        raise SystemExit('--texture needs a model with a texture image (this one has none: leave --texture off)')
+    if len(set(imgs)) > 1:
+        raise SystemExit('--texture handles one texture image; this model has %d (leave --texture off)' % len(set(imgs)))
+    img = imgs[0]
+    log('%d triangles in; keeping its %dx%d texture; %d loose bit(s) dropped' % (n_in, img.size[0], img.size[1], dropped))
+    targets = [a.tris] + ([max(12, int(a.tris * a.lod1))] if a.lod1 > 0 else [])
+    los, src = [], hi
+    for t in targets:
+        if tri_count(src.data) <= t * 1.06:
+            lo = src.copy()
+            lo.data = src.data.copy()
+            bpy.context.scene.collection.objects.link(lo)
+        else:
+            lo = simplified(src, t, a.symmetry)  # collapse keeps the UVs; no flattening or rebuild here
+        los.append(lo)
+        src = lo
+    geo = [tri_uv(lo) for lo in los]
+    # the image, at most --tex-size, as JPEG (PNG if it has see-through parts)
+    w, h = img.size
+    k = min(1.0, a.tex_size / max(w, h))
+    im2 = img.copy()
+    if k < 1:
+        im2.scale(max(1, int(w * k)), max(1, int(h * k)))
+    alpha = False
+    px = np.empty(im2.size[0] * im2.size[1] * 4, dtype=np.float32)
+    im2.pixels.foreach_get(px)
+    alpha = bool((px[3::4] < 0.98).any())
+    ext, mime = ('.png', 'image/png') if alpha else ('.jpg', 'image/jpeg')
+    tmp = os.path.join(a.out_dir, a.id + '.tex' + ext)
+    im2.file_format = 'PNG' if alpha else 'JPEG'
+    im2.save(filepath=tmp, quality=88)
+    data = open(tmp, 'rb').read()
+    os.remove(tmp)
+    mn, mx = bounds(los[0].data)
+    size = [round(float(mx[0] - mn[0]), 3), round(float(mx[2] - mn[2]), 3), round(float(mx[1] - mn[1]), 3)]
+    extras = {'mapbuilder': 1, 'id': a.id, 'size': size, 'textured': True, 'palette': None, 'tint': None,
+              'source': os.path.basename(a.input)}
+    glb = os.path.join(a.out_dir, a.id + '.glb')
+    write_glb(glb, [(P, None) for P, _ in geo], extras, a.id, uvs=[uv for _, uv in geo], image=(data, mime))
+    pic = None
+    if not a.no_preview:
+        pic = os.path.join(a.out_dir, a.id + '.png')
+        preview(hi, los[0], None, pic, image=img)
+    if a.catalog.lower() != 'none':
+        rel = lambda q: os.path.relpath(q, os.path.dirname(os.path.dirname(os.path.abspath(a.catalog)))).replace('\\', '/')
+        update_catalog(a.catalog, {
+            'id': a.id, 'name': a.name or a.id.replace('-', ' ').replace('_', ' ').capitalize(),
+            'file': rel(glb), 'preview': rel(pic) if pic else None, 'replaces': a.replaces,
+            'tris': [len(P) for P, _ in geo], 'size': size, 'textured': True, 'tint': None, 'palette': None,
+            'stamp': int(time.time())})
+    log('wrote %s (%s triangles, %s texture %dx%d; %.1f KB)' % (glb, ' / '.join(str(len(P)) for P, _ in geo), mime.split('/')[1], im2.size[0], im2.size[1], os.path.getsize(glb) / 1024))
+    log('size %.2f wide x %.2f high x %.2f long (m)' % tuple(size))
+    if pic:
+        log('preview', pic)
+    if a.catalog.lower() != 'none':
+        log('catalogue', a.catalog, '(replaces: %s)' % (', '.join(a.replaces) or 'nothing: a placeable object'))
+    log('done in %.1fs' % (time.time() - t0))
+
+
 def main():
     a = args()
     t0 = time.time()
@@ -802,6 +915,8 @@ def main():
             sampler.mats = [('flat', to_lin([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]))]
     log('%d triangles in; colour from %s; %d loose bit(s) dropped' % (n_in, sampler.source, dropped))
 
+    if a.texture:
+        return main_texture(a, hi, n_in, dropped, t0)
     targets = [a.tris] + ([max(12, int(a.tris * a.lod1))] if a.lod1 > 0 else [])
     los = []
     src = hi

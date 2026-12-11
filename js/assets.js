@@ -72,9 +72,11 @@
     ];
   }
 
-  // Every triangle under the given nodes, in model space: {pos, col} (9 numbers per triangle each).
+  // Every triangle under the given nodes, in model space: {pos, col, uv} (9, 9 and 6 numbers per
+  // triangle), and the image index of the first textured material met (or -1).
   function collect(g, roots, skip) {
-    const pos = [], col = [];
+    const pos = [], col = [], uv = [];
+    let image = -1;
     const visit = (ni, parent) => {
       if (skip.has(ni)) return;
       const n = g.json.nodes[ni], m = mul(parent, nodeMatrix(n));
@@ -86,19 +88,24 @@
           const mat = pr.material != null ? g.json.materials[pr.material] : null;
           const f = (mat && mat.pbrMetallicRoughness && mat.pbrMetallicRoughness.baseColorFactor) || [1, 1, 1, 1];
           const idx = pr.indices != null ? readAccessor(g, pr.indices).a : null;
+          const tex = mat && mat.pbrMetallicRoughness && mat.pbrMetallicRoughness.baseColorTexture;
+          const T = tex && pr.attributes.TEXCOORD_0 != null ? readAccessor(g, pr.attributes.TEXCOORD_0).a : null;
+          if (T && image < 0) image = g.json.textures[tex.index].source;
           const count = idx ? idx.length : P.length / 3;
           for (let i = 0; i < count; i++) {
             const v = idx ? idx[i] : i, x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
             pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
             if (Cc) col.push(Cc.a[v * Cc.w] * f[0], Cc.a[v * Cc.w + 1] * f[1], Cc.a[v * Cc.w + 2] * f[2]);
             else col.push(f[0], f[1], f[2]);
+            if (T) uv.push(T[v * 2], T[v * 2 + 1]);
+            else uv.push(0, 0);
           }
         }
       }
       for (const c of n.children || []) visit(c, m);
     };
     for (const r of roots) visit(r, ident());
-    return { pos: new Float32Array(pos), col: new Float32Array(col) };
+    return { pos: new Float32Array(pos), col: new Float32Array(col), uv: new Float32Array(uv), image };
   }
 
   // A detail level: triangles, the tint flag per triangle, and its extent.
@@ -110,18 +117,26 @@
         if (Math.abs(tris.col[c] - tintKey[0]) < 0.004 && Math.abs(tris.col[c + 1] - tintKey[1]) < 0.004 && Math.abs(tris.col[c + 2] - tintKey[2]) < 0.004) tint[t] = 1;
       }
     }
-    return { pos: tris.pos, col: tris.col, tint, count: n };
+    return { pos: tris.pos, col: tris.col, uv: tris.uv, tint, count: n };
   }
 
-  function build(entry, buf) {
+  async function build(entry, buf) {
     const g = parseGlb(buf), J = g.json;
     const scene = J.scenes[J.scene || 0];
     const lodIds = new Set();
     for (const n of J.nodes) for (const id of (n.extensions && n.extensions.MSFT_lod && n.extensions.MSFT_lod.ids) || []) lodIds.add(id);
     const ex = (J.extras && J.extras.mapbuilder) ? J.extras : {};
     const tintKey = ex.palette && ex.tint != null ? ex.palette[ex.tint] : null;
-    const lods = [level(collect(g, scene.nodes, lodIds), tintKey)];
+    const top = collect(g, scene.nodes, lodIds);
+    const lods = [level(top, tintKey)];
     for (const id of lodIds) lods.push(level(collect(g, [id], new Set()), tintKey));
+    // a textured asset keeps its image (as an ImageBitmap: the 3D view makes the texture)
+    let image = null;
+    if (top.image >= 0) {
+      const im = J.images[top.image], bv = J.bufferViews[im.bufferView];
+      const blob = new Blob([new Uint8Array(g.bin, bv.byteOffset || 0, bv.byteLength)], { type: im.mimeType || 'image/png' });
+      image = await createImageBitmap(blob);
+    }
     // extent from the close-up version: y from 0 up, centred on x and z
     const p = lods[0].pos;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -132,7 +147,7 @@
     }
     return {
       id: entry.id, name: entry.name || entry.id, replaces: entry.replaces || [], weight: entry.weight || 1,
-      lods, w: x1 - x0, h: y1 - y0, len: z1 - z0, base: y0, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2,
+      lods, image, textured: !!image, w: x1 - x0, h: y1 - y0, len: z1 - z0, base: y0, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2,
     };
   }
 
@@ -150,7 +165,7 @@
         try {
           const res = await fetch(e.file + (e.stamp ? '?v=' + e.stamp : ''));
           if (!res.ok) throw new Error(res.status);
-          const a = build(e, await res.arrayBuffer());
+          const a = await build(e, await res.arrayBuffer());
           A.list.push(a);
           for (const k of a.replaces) {
             if (!byKind.has(k)) byKind.set(k, []);
@@ -168,6 +183,8 @@
     }
     A.ready = true;
     if (MB.view3d && MB.view3d.redrawProps) MB.view3d.redrawProps();
+    if (MB.view && MB.view.request) MB.view.request();
+    if (MB.ui && MB.ui.refresh) MB.ui.refresh();
     return A.list;
   };
 
@@ -206,6 +223,20 @@
     }
     return L.count;
   };
+
+  // A copy for a textured mesh: positions and UVs pushed onto plain arrays (pos 9, uv 6 per triangle).
+  A.addTextured = function (out, a, o) {
+    const L = a.lods[Math.min(o.lod || 0, a.lods.length - 1)];
+    const cs = Math.cos(o.ang || 0), sn = Math.sin(o.ang || 0), s = o.s || 1, P = L.pos;
+    for (let i = 0; i < P.length; i += 3) {
+      const x = (P[i] - a.cx) * s, y = (P[i + 1] - a.base) * s, z = (P[i + 2] - a.cz) * s;
+      out.pos.push(o.x + x * cs - z * sn, o.y + y, o.z + x * sn + z * cs);
+    }
+    for (let i = 0; i < L.uv.length; i++) out.uv.push(L.uv[i]);
+    return L.count;
+  };
+  // Assets for the Objects tool: everything in the catalogue (stand-ins can be placed too).
+  A.placeable = () => A.list.slice().sort((p, q) => (p.replaces.length ? 1 : 0) - (q.replaces.length ? 1 : 0) || p.name.localeCompare(q.name));
 
   if (typeof fetch === 'function') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => A.load());
