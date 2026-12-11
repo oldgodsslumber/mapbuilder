@@ -92,12 +92,12 @@
     },
     {
       // a cargo van: short bonnet, tall box, glass only in the front doors, split back doors
-      id: 'van', name: 'Cargo van',
+      id: 'van', name: 'Cargo van', glassTop: 0.82, roofBevel: 0.1,
       round: 0.07, cornerF: 0.2, cornerR: 0.04, crown: 0.015, rake: 0.1,
-      len: 5.3, wid: 2.0, hgt: 2.25,
+      len: 5.3, wid: 2.0, hgt: 2.0,
       wheelR: 0.36, wheelW: 0.24, axleF: 1.85, axleR: -1.55, archHalf: 0.45,
-      sill: 0.34, arch: 0.86, nose: 1.05, belt: 1.2,
-      shield: 1.75, shieldTop: 1.22, roofBack: -2.63, hatchBase: -2.63, tumble: 0.06,
+      sill: 0.34, arch: 0.86, nose: 1.02, belt: 1.12,
+      shield: 1.75, shieldTop: 1.15, roofBack: -2.63, hatchBase: -2.63, tumble: 0.06,
       pillarA: 0.1,
       windows: [[null, [1.0, 0.96]]],
       seams: [1.73, 0.98, 0.86, -0.75], handles: [1.04, 0.62],
@@ -108,11 +108,11 @@
     {
       // a split-screen microbus: flat front, two-tone with the V on its nose, little windows
       // all round, round lamps low on the face, engine in the back
-      id: 'microbus', name: 'Microbus',
+      id: 'microbus', name: 'Microbus', glassTop: 0.86, roofBevel: 0.1,
       round: 0.13, cornerF: 0.18, cornerR: 0.04, crown: 0, rake: 0.04,
-      len: 4.5, wid: 1.76, hgt: 1.95,
+      len: 4.5, wid: 1.76, hgt: 1.78,
       wheelR: 0.32, wheelW: 0.2, axleF: 1.55, axleR: -0.95, archHalf: 0.41,
-      sill: 0.3, arch: 0.72, nose: 1.08, belt: 1.1,
+      sill: 0.3, arch: 0.72, nose: 1.0, belt: 1.04,
       shield: 2.19, shieldTop: 2.02, roofBack: -2.12, hatchBase: -2.2, tumble: 0.12,
       pillarA: 0.1,
       windows: [[null, [1.45, 1.45]], [[1.33, 1.33], [0.55, 0.55]], [[0.43, 0.43], [-0.35, -0.35]], [[-0.47, -0.47], [-1.25, -1.25]], [[-1.37, -1.37], [-1.97, -1.92]]],
@@ -127,8 +127,8 @@
     {
       // a conventional yellow school bus: bonnet narrower than the body, a long run of windows,
       // black rub rails, twin rear wheels, a stop arm, flashers at the roof corners
-      id: 'school-bus', name: 'School bus',
-      len: 10.6, wid: 2.45, hgt: 3.05,
+      id: 'school-bus', name: 'School bus', glassTop: 0.72, roofBevel: 0.16,
+      len: 10.6, wid: 2.45, hgt: 2.85,
       wheelR: 0.5, wheelW: 0.28, axleF: 4.3, axleR: -1.9, archHalf: 0.62, dual: true,
       sill: 0.52, arch: 1.15, nose: 1.48, belt: 1.75,
       shield: 4.0, shieldTop: 3.86, roofBack: -5.28, hatchBase: -5.28, tumble: 0.08, hoodW: 1.7,
@@ -144,8 +144,8 @@
     {
       // a fuel tanker: conventional cab with a long bonnet, chrome bumper and grille, then a
       // chassis carrying an oval polished tank on two twin-wheeled axles
-      id: 'oil-truck', name: 'Oil truck',
-      len: 9.0, wid: 2.45, hgt: 2.85,
+      id: 'oil-truck', name: 'Oil truck', glassTop: 0.86, roofBevel: 0.06,
+      len: 9.0, wid: 2.45, hgt: 2.62,
       wheelR: 0.5, wheelW: 0.3, axleF: 3.45, axleR: [-1.95, -3.3], archHalf: 0.62, dual: true,
       sill: 0.55, arch: 1.15, nose: 1.55, belt: 1.75,
       shield: 2.65, shieldTop: 2.45, roofBack: 1.75, hatchBase: 1.75, tumble: 0.08, hoodW: 1.5,
@@ -378,29 +378,6 @@
         const sec = section(z);
         for (let j = 0; j < sec.length - 1; j++) quad([-sec[j][0], sec[j][1], z], [sec[j][0], sec[j][1], z], [sec[j + 1][0], sec[j + 1][1], z], [-sec[j + 1][0], sec[j + 1][1], z], roleOf(sec[j][1], sec[j + 1][1]));
       }
-      for (const [o0, o1] of opens) {
-        const zc = (o0 + o1) / 2, n = 8;
-        for (const sd of [-1, 1]) {
-          // a black liner under each arch, so the opening reads as a hole
-          for (let k = 0; k < n; k++) {
-            const za = o0 + ((o1 - o0) * k) / n, zb = o0 + ((o1 - o0) * (k + 1)) / n, ya = bottomAt(za), yb = bottomAt(zb);
-            quad([sd * wi, ya, za], [sd * wi, yb, zb], [sd * (surfX(zb, yb) - 0.004), yb, zb], [sd * (surfX(za, ya) - 0.004), ya, za], 'trim');
-          }
-          // a lip following the arch round, and down each side of the opening to the sill
-          const r0 = ah, r1 = ah + (S.flareW ? 0.07 : 0.045);
-          const P = (th, r, out) => { const z = zc + r * Math.cos(th), y = Math.max(S.sill, archCy + r * Math.sin(th)); return [sd * (surfX(z, y) + out), y, z]; };
-          for (let k = 0; k < 8; k++) {
-            const a = (Math.PI * k) / 8, b = (Math.PI * (k + 1)) / 8;
-            quad(P(a, r0, fwid), P(b, r0, fwid), P(b, r1, fwid), P(a, r1, fwid), flare);
-            quad(P(a, r0, 0), P(b, r0, 0), P(b, r0, fwid), P(a, r0, fwid), flare);
-          }
-          for (const [za, zb] of [[o0 - (r1 - r0), o0], [o1, o1 + (r1 - r0)]]) {
-            skin(sd, za, zb, S.sill + 0.06, archCy, fwid, flare, 1, 1);
-            const ze = za < zc ? zb : za, ya = S.sill + 0.06, yb = archCy;
-            quad([sd * surfX(ze, ya), ya, ze], [sd * (surfX(ze, ya) + fwid), ya, ze], [sd * (surfX(ze, yb) + fwid), yb, ze], [sd * surfX(ze, yb), yb, ze], flare);
-          }
-        }
-      }
     } else {
       // above the wheel openings: nose, bonnet rising to the windscreen, the back (narrower bonnet
       // as its own piece when hoodW is set)
@@ -413,14 +390,37 @@
       } else prism([[bodyBack, yA], [L, yA], [L, S.nose - 0.03], [L - 0.06, S.nose], [S.shield, yB], [bodyBack + 0.06, yB], [bodyBack, yB - 0.05]], -W, W, 'paint');
       // below it: solid between the wheel openings that fall under the body
       for (const [z0, z1] of solids) box(-W, W, S.sill, yA, z0, z1, 'paint', { bottom: true });
-      // flared lips round the openings
+      // flat sides: fill between each round arch and the panel above it
       for (const [o0, o1] of opens)
-        for (const sd of [-1, 1]) {
-          const x0 = sd * W, x1 = sd * (W + fwid), a0 = o0 - 0.05, a1 = o1 + 0.05;
-          box(x0, x1, yA - 0.01, yA + 0.05, a0, a1, flare);
-          box(x0, x1, S.sill + 0.06, yA - 0.01, a0, a0 + 0.05, flare, { bottom: true });
-          box(x0, x1, S.sill + 0.06, yA - 0.01, a1 - 0.05, a1, flare, { bottom: true });
+        for (const sd of [-1, 1])
+          for (let k = 0; k < 8; k++) {
+            const za = o0 + ((o1 - o0) * k) / 8, zb = o0 + ((o1 - o0) * (k + 1)) / 8;
+            quad([sd * W, bottomAt(za), za], [sd * W, bottomAt(zb), zb], [sd * W, yA, zb], [sd * W, yA, za], 'paint');
+          }
+    }
+    // round wheel arches on every body: a black liner over each wheel and an arched lip round it
+    for (const [o0, o1] of opens) {
+      const zc = (o0 + o1) / 2, n = 8;
+      for (const sd of [-1, 1]) {
+        // a black liner under each arch, so the opening reads as a hole
+        for (let k = 0; k < n; k++) {
+          const za = o0 + ((o1 - o0) * k) / n, zb = o0 + ((o1 - o0) * (k + 1)) / n, ya = bottomAt(za), yb = bottomAt(zb);
+          quad([sd * wi, ya, za], [sd * wi, yb, zb], [sd * (surfX(zb, yb) - 0.004), yb, zb], [sd * (surfX(za, ya) - 0.004), ya, za], 'trim');
         }
+        // a lip following the arch round, and down each side of the opening to the sill
+        const r0 = ah, r1 = ah + (S.flareW ? 0.07 : 0.045);
+        const P = (th, r, out) => { const z = zc + r * Math.cos(th), y = Math.max(S.sill, archCy + r * Math.sin(th)); return [sd * (surfX(z, y) + out), y, z]; };
+        for (let k = 0; k < 8; k++) {
+          const a = (Math.PI * k) / 8, b = (Math.PI * (k + 1)) / 8;
+          quad(P(a, r0, fwid), P(b, r0, fwid), P(b, r1, fwid), P(a, r1, fwid), flare);
+          quad(P(a, r0, 0), P(b, r0, 0), P(b, r0, fwid), P(a, r0, fwid), flare);
+        }
+        for (const [za, zb] of [[o0 - (r1 - r0), o0], [o1, o1 + (r1 - r0)]]) {
+          skin(sd, za, zb, S.sill + 0.06, archCy, fwid, flare, 1, 1);
+          const ze = za < zc ? zb : za, ya = S.sill + 0.06, yb = archCy;
+          quad([sd * surfX(ze, ya), ya, ze], [sd * (surfX(ze, ya) + fwid), ya, ze], [sd * (surfX(ze, yb) + fwid), yb, ze], [sd * surfX(ze, yb), yb, ze], flare);
+        }
+      }
     }
     for (const sd of [-1, 1]) {
       const x = sd * (W + 0.004);
@@ -458,7 +458,8 @@
     const A = [S.shield, S.shieldTop], A2 = [S.shield - S.pillarA, S.shieldTop - S.pillarA * 0.8];
     const Hb = [S.hatchBase, S.roofBack];
     const wins = (S.windows || [[null, [S.b[0] + S.bw / 2, S.b[1] + S.bw / 2]], [[S.b[0] - S.bw / 2, S.b[1] - S.bw / 2], S.c]]).map(([a, b]) => [a || A2, b]);
-    const g0 = 0.035, g1 = 0.92; // the glass runs from here to here up the side
+    const gTop = S.glassTop || 0.95; // windows stop this far up the cabin (0 belt, 1 roof); a panel above
+    const g0 = 0.035, g1 = gTop - 0.03; // the glass runs from here to here up the side
     // a strip of a side between two pillar lines and two heights
     const sideQuad = (sd, za, zb, v0, v1, r, inset) => {
       const p = [sideP(sd, lineZ(za, v0), v0), sideP(sd, lineZ(zb, v0), v0), sideP(sd, lineZ(zb, v1), v1), sideP(sd, lineZ(za, v1), v1)];
@@ -490,12 +491,12 @@
       quad(a, b, c, d, r);
     };
     plane(front, -1, 1, 0, 0.02, 'trim');
-    plane(front, -1, 1, 0.95, 1, top);
-    plane(front, -1, 1, 0.02, 0.95, 'glass', -0.01);
-    if (S.splitScreen) plane(front, -0.025, 0.025, 0.04, 0.93, top, 0.004);
+    plane(front, -1, 1, gTop, 1, top);
+    plane(front, -1, 1, 0.02, gTop, 'glass', -0.01);
+    if (S.splitScreen) plane(front, -0.025, 0.025, 0.04, gTop - 0.02, top, 0.004);
     const rg = S.rearGlass === undefined ? { u: 0.72, v0: 0.14, v1: 0.88 } : S.rearGlass;
     if (rg) {
-      const { u, v0, v1 } = rg;
+      const { u, v0 } = rg, v1 = Math.min(rg.v1, gTop - 0.06);
       plane(back, -1, 1, 0, v0 - 0.04, top);
       plane(back, -u - 0.04, u + 0.04, v0 - 0.04, v0, 'trim');
       plane(back, -u - 0.04, u + 0.04, v1, v1 + 0.04, 'trim');
@@ -517,9 +518,10 @@
     for (const [x0, x1] of [[-0.75, -0.1], [0.02, 0.67]]) box(x0 * hw0, x1 * hw0, yB + 0.025, yB + 0.045, S.shield - 0.05, S.shield - 0.02, 'trim');
     // roof, with the headliner under it
     const roof = [[-hw1, yR, S.shieldTop], [hw1, yR, S.shieldTop], [hw1, yR, S.roofBack], [-hw1, yR, S.roofBack]];
-    if (LOFT) {
+    const bv = S.roofBevel != null ? S.roofBevel : LOFT ? 0.06 : 0;
+    if (bv) {
       // a bevelled edge all round, the middle a little raised
-      const bv = 0.06, inner = [[-hw1 + bv, yR + 0.02, S.shieldTop - bv], [hw1 - bv, yR + 0.02, S.shieldTop - bv], [hw1 - bv, yR + 0.02, S.roofBack + bv], [-hw1 + bv, yR + 0.02, S.roofBack + bv]];
+      const rise = Math.min(0.06, bv * 0.4), inner = [[-hw1 + bv, yR + rise, S.shieldTop - bv], [hw1 - bv, yR + rise, S.shieldTop - bv], [hw1 - bv, yR + rise, S.roofBack + bv], [-hw1 + bv, yR + rise, S.roofBack + bv]];
       quad(inner[0], inner[1], inner[2], inner[3], top);
       for (let i = 0; i < 4; i++) quad(roof[i], roof[(i + 1) % 4], inner[(i + 1) % 4], inner[i], top);
     } else quad(roof[0], roof[1], roof[2], roof[3], top);
