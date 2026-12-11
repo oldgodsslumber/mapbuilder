@@ -2578,6 +2578,7 @@
     if (!Fu) return;
     if (paveSeen !== paveEpoch) {
       paveCache = new WeakMap();
+      gardenCache = new WeakMap();
       paveSeen = paveEpoch;
     }
     let flat = null;
@@ -2809,31 +2810,72 @@
       let had = gardenCache.get(g);
       if (!had) {
         const flat = new Geo(), solid = new Geo();
-        const ax = g.world(1, 0), o = g.world(0, 0), angU = Math.atan2(-(ax[1] - o[1]), ax[0] - o[0]); // a box's local x along the lot's u
-        const gz = (pu, pv) => { const p = g.world(pu, pv); return meshGroundAt(p[0], p[1]); };
         const at = (pu, pv) => g.world(pu, pv);
-        // a box standing in the lot: centre (pu, pv), half sizes along u, up, v, from height za
-        const put = (geo, pu, pv, hu, hv, za, zb, k, ang) => {
-          const p = at(pu, pv), z = gz(pu, pv);
-          geo.box(p[0], z + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angU + (ang || 0), k);
+        const gz = (pu, pv) => { const p = at(pu, pv); return meshGroundAt(p[0], p[1]); };
+        const o0 = at(0, 0);
+        // the box angle (about the vertical) that turns a box's local x along lot direction (du, dv)
+        const wAng = (du, dv) => { const p = at(du, dv); return Math.atan2(-(p[1] - o0[1]), p[0] - o0[0]); };
+        const angU = wAng(1, 0);
+        // a box standing in the lot: centre (pu, pv), half sizes hx along its own x and hz across,
+        // turned to angle ang (absolute; default along u), from za to zb above base (default the ground)
+        const put = (geo, pu, pv, hx, hz, za, zb, k, ang, base) => {
+          const p = at(pu, pv), z = base != null ? base : gz(pu, pv);
+          geo.box(p[0], z + (za + zb) / 2, -p[1], hx, (zb - za) / 2, hz, ang != null ? ang : angU, k);
         };
-        // a flat rectangle on the ground, in tiles so it follows the slope
-        const sheet = (rc, k, lift) => {
-          const nu = Math.max(1, Math.ceil((rc.u1 - rc.u0) / 1.5)), nv = Math.max(1, Math.ceil((rc.v1 - rc.v0) / 1.5));
+        // both windings, for thin panels seen from either side
+        const panel = (a, b, c, d, k) => { solid.quad(a, b, c, d, k); solid.quad(a, d, c, b, k); };
+        // the lowest ground under a small round footprint, so nothing floats on the downhill side
+        const lowAt = (pu, pv, r) => Math.min(gz(pu, pv), gz(pu + r, pv), gz(pu - r, pv), gz(pu, pv + r), gz(pu, pv - r));
+        const samples = (a, b, step) => { const n = Math.max(1, Math.ceil((b - a) / step)), out = []; for (let i = 0; i <= n; i++) out.push(a + ((b - a) * i) / n); return out; };
+        const edges = (rc) => [[[rc.u0, rc.v0], [rc.u1, rc.v0]], [[rc.u1, rc.v0], [rc.u1, rc.v1]], [[rc.u1, rc.v1], [rc.u0, rc.v1]], [[rc.u0, rc.v1], [rc.u0, rc.v0]]];
+        // a rectangle laid on the ground: a top following the slope in small tiles, lift above it,
+        // and an edge all round going down into the ground, so on a hill it neither floats nor gaps
+        const slab = (geo, rc, lift, k, sideK) => {
+          const us = samples(rc.u0, rc.u1, 1), vs = samples(rc.v0, rc.v1, 1);
           const Pt = (pu, pv) => { const p = at(pu, pv); return w3(p[0], p[1], gz(pu, pv) + lift); };
-          for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-            const u0 = rc.u0 + ((rc.u1 - rc.u0) * i) / nu, u1 = rc.u0 + ((rc.u1 - rc.u0) * (i + 1)) / nu, v0 = rc.v0 + ((rc.v1 - rc.v0) * j) / nv, v1 = rc.v0 + ((rc.v1 - rc.v0) * (j + 1)) / nv;
-            flat.quad(Pt(u0, v0), Pt(u1, v0), Pt(u1, v1), Pt(u0, v1), k);
+          for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < vs.length - 1; j++) geo.quad(Pt(us[i], vs[j]), Pt(us[i + 1], vs[j]), Pt(us[i + 1], vs[j + 1]), Pt(us[i], vs[j + 1]), k);
+          for (const [[a0, a1], [b0, b1]] of edges(rc)) {
+            const ts = samples(0, 1, 1 / Math.max(1, Math.ceil(Math.hypot(b0 - a0, b1 - a1))));
+            for (let i = 0; i < ts.length - 1; i++) {
+              const pa = [a0 + (b0 - a0) * ts[i], a1 + (b1 - a1) * ts[i]], pb = [a0 + (b0 - a0) * ts[i + 1], a1 + (b1 - a1) * ts[i + 1]];
+              const A = at(pa[0], pa[1]), Bp = at(pb[0], pb[1]), za = gz(pa[0], pa[1]), zb = gz(pb[0], pb[1]);
+              panel(w3(A[0], A[1], za - 0.12), w3(Bp[0], Bp[1], zb - 0.12), w3(Bp[0], Bp[1], zb + lift), w3(A[0], A[1], za + lift), sideK);
+            }
           }
         };
-        // a rounded shrub: a squashed ball of facets, lighter on top
-        const ball = (pu, pv, r, h, k, cone, lift) => {
-          const c = at(pu, pv), z0 = gz(pu, pv) + (lift || 0), seg = 7, rings = cone ? 1 : 3;
+        // a deck: level boards at one height (the high side of its ground plus a step), on a skirt
+        // that runs down to the ground all round
+        const deckTop = (rc) => {
+          let hi = -Infinity;
+          for (const pu of samples(rc.u0, rc.u1, 1)) for (const pv of samples(rc.v0, rc.v1, 1)) hi = Math.max(hi, gz(pu, pv));
+          return hi + 0.2;
+        };
+        const deck = (rc, k) => {
+          const top = deckTop(rc), P = (pu, pv, z) => { const p = at(pu, pv); return w3(p[0], p[1], z); };
+          const nb = Math.max(1, Math.round((rc.u1 - rc.u0) / 0.14));
+          for (let i = 0; i < nb; i++) {
+            const u0 = rc.u0 + ((rc.u1 - rc.u0) * i) / nb, u1 = rc.u0 + ((rc.u1 - rc.u0) * (i + 1)) / nb - 0.012;
+            flat.quad(P(u0, rc.v0, top), P(u1, rc.v0, top), P(u1, rc.v1, top), P(u0, rc.v1, top), i % 3 === 1 ? shadeRgb(k, 0.94) : k);
+            flat.quad(P(u1, rc.v0, top - 0.004), P(u1 + 0.012, rc.v0, top - 0.004), P(u1 + 0.012, rc.v1, top - 0.004), P(u1, rc.v1, top - 0.004), shadeRgb(k, 0.55));
+          }
+          const sk = shadeRgb(k, 0.68);
+          for (const [[a0, a1], [b0, b1]] of edges(rc)) {
+            const ts = samples(0, 1, 1 / Math.max(1, Math.ceil(Math.hypot(b0 - a0, b1 - a1) / 0.7)));
+            for (let i = 0; i < ts.length - 1; i++) {
+              const pa = [a0 + (b0 - a0) * ts[i], a1 + (b1 - a1) * ts[i]], pb = [a0 + (b0 - a0) * ts[i + 1], a1 + (b1 - a1) * ts[i + 1]];
+              panel(P(pa[0], pa[1], gz(pa[0], pa[1]) - 0.1), P(pb[0], pb[1], gz(pb[0], pb[1]) - 0.1), P(pb[0], pb[1], top), P(pa[0], pa[1], top), sk);
+            }
+          }
+          return top;
+        };
+        // a rounded shrub: a squashed ball of facets, lighter on top, set into the low side
+        const ball = (pu, pv, r, h, k, cone, base) => {
+          const c = at(pu, pv), z0 = base != null ? base : lowAt(pu, pv, r * 0.8) - 0.03, seg = 7, rings = cone ? 1 : 3;
           const P = (i, j) => {
             const a = (i / seg) * Math.PI * 2;
             if (cone) { const t = j; return w3(c[0] + Math.cos(a) * r * (1 - t), c[1] + Math.sin(a) * r * (1 - t), z0 + 0.05 + h * t); }
             const lat = -0.35 + (j / rings) * (Math.PI / 2 + 0.35), rr = r * Math.cos(lat);
-            return w3(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, z0 + h * 0.36 + (h * 0.64) * Math.sin(lat) / Math.sin(Math.PI / 2));
+            return w3(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, z0 + h * 0.36 + h * 0.64 * Math.sin(lat));
           };
           for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
             const kk = shadeRgb(k, 0.82 + 0.3 * ((j + 0.5) / rings));
@@ -2843,71 +2885,89 @@
           if (!cone) for (let i = 0; i < seg; i++) solid.tri(P(i, rings), P(i + 1, rings), w3(c[0], c[1], z0 + h), shadeRgb(k, 1.15));
           if (!cone) for (let i = 0; i < seg; i++) solid.tri(P(i + 1, 0), P(i, 0), w3(c[0], c[1], z0 + 0.04), shadeRgb(k, 0.7));
         };
+        // patios first: what stands on a deck stands on its boards
+        const decks = [];
         for (const p of g.props) {
-          if (p.t === 'patio') {
-            const k = col(hex(Gd.PATIO[p.mat]));
-            if (p.mat === 'deck') {
-              // boards on joists, a step up off the lawn
-              put(solid, (p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2, (p.u1 - p.u0) / 2, (p.v1 - p.v0) / 2, 0, 0.22, shadeRgb(k, 0.8));
-              sheet(p, k, 0.225);
-              for (let bu = p.u0 + 0.14; bu < p.u1; bu += 0.14) sheet({ u0: bu - 0.006, u1: bu + 0.006, v0: p.v0, v1: p.v1 }, shadeRgb(k, 0.72), 0.227);
-            } else {
-              sheet(p, k, 0.06);
-              if (p.mat !== 'concrete') for (let bv = p.v0 + 0.45; bv < p.v1; bv += 0.45) sheet({ u0: p.u0, u1: p.u1, v0: bv - 0.01, v1: bv + 0.01 }, shadeRgb(k, 0.82), 0.062);
+          if (p.t !== 'patio') continue;
+          const k = col(hex(Gd.PATIO[p.mat]));
+          if (p.mat === 'deck') decks.push({ rc: p, top: deck(p, k) });
+          else {
+            slab(flat, p, 0.06, k, shadeRgb(k, 0.78));
+            if (p.mat !== 'concrete') for (let bv = p.v0 + 0.45; bv < p.v1 - 0.1; bv += 0.45) {
+              const Pt = (pu, pv) => { const q = at(pu, pv); return w3(q[0], q[1], gz(pu, pv) + 0.062); };
+              const us = samples(p.u0, p.u1, 1);
+              for (let i = 0; i < us.length - 1; i++) flat.quad(Pt(us[i], bv - 0.01), Pt(us[i + 1], bv - 0.01), Pt(us[i + 1], bv + 0.01), Pt(us[i], bv + 0.01), shadeRgb(k, 0.82));
             }
-            continue;
           }
+        }
+        const onRc = (rc, pu, pv) => pu > rc.u0 && pu < rc.u1 && pv > rc.v0 && pv < rc.v1;
+        for (const p of g.props) {
+          if (p.t === 'patio') continue;
           if (p.t === 'bed') {
-            put(solid, (p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2, (p.u1 - p.u0) / 2, (p.v1 - p.v0) / 2, 0, 0.08, mulch);
+            slab(solid, p, 0.08, mulch, shadeRgb(mulch, 0.8));
             const area = (p.u1 - p.u0) * (p.v1 - p.v0), n = Math.min(90, Math.round(area * 9));
             const rr = U.mulberry32(Math.round(p.u0 * 977 + p.v0 * 131) >>> 0);
             for (let k = 0; k < n; k++) {
               const fu = p.u0 + 0.08 + rr() * (p.u1 - p.u0 - 0.16), fv = p.v0 + 0.08 + rr() * (p.v1 - p.v0 - 0.16), hh = 0.18 + rr() * 0.22;
-              put(solid, fu, fv, 0.05, 0.05, 0.08, 0.08 + hh - 0.06, stem);
+              put(solid, fu, fv, 0.05, 0.05, 0.04, 0.08 + hh - 0.06, stem);
               put(solid, fu, fv, 0.07, 0.07, 0.08 + hh - 0.07, 0.08 + hh, col(hex(p.flowers[k % p.flowers.length])));
             }
             continue;
           }
           if (p.t === 'bush') { ball(p.u, p.v, p.r, p.h, col(hex(p.color)), p.shape === 'cone'); continue; }
-          const onDeck = g.props.some((q) => q.t === 'patio' && q.mat === 'deck' && p.u > q.u0 && p.u < q.u1 && p.v > q.v0 && p.v < q.v1) ? 0.225 : 0.06;
-          const fr = p.fur ? col(hex(p.fur.frame)) : steel, seat = p.fur ? col(hex(p.fur.seat)) : steel, z = onDeck;
+          // furniture: everything of one piece stands on one base, the deck's boards or the paving
+          // at its middle; legs run a little below it so they meet a sloping patio
+          const dk = decks.find((d) => onRc(d.rc, p.u, p.v));
+          const paved = g.props.some((q) => q.t === 'patio' && q.mat !== 'deck' && onRc(q, p.u, p.v));
+          const base = dk ? dk.top : gz(p.u, p.v) + (paved ? 0.06 : 0), legLow = dk ? 0 : -0.1;
+          const fr = p.fur ? col(hex(p.fur.frame)) : steel, seat = p.fur ? col(hex(p.fur.seat)) : steel;
+          const P = (pu, pv, z) => { const q = at(pu, pv); return w3(q[0], q[1], base + z); };
           if (p.t === 'table') {
-            if (p.round) {
-              const c = at(p.u, p.v);
-              cyl(solid, c[0], c[1], gz(p.u, p.v) + z + 0.7, gz(p.u, p.v) + z + 0.74, p.r, 12, fr, fr);
-            } else put(solid, p.u, p.v, p.r * 1.2, p.r * 0.8, z + 0.7, z + 0.74, fr);
-            put(solid, p.u, p.v, 0.03, 0.03, z, z + 0.7, fr);
-            put(solid, p.u, p.v, 0.22, 0.22, z, z + 0.03, fr);
+            const c = at(p.u, p.v);
+            if (p.round) cyl(solid, c[0], c[1], base + 0.7, base + 0.74, p.r, 12, fr, fr);
+            else put(solid, p.u, p.v, p.r * 1.2, p.r * 0.8, 0.7, 0.74, fr, null, base);
+            put(solid, p.u, p.v, 0.03, 0.03, legLow, 0.7, fr, null, base);
+            put(solid, p.u, p.v, 0.22, 0.22, 0, 0.03, fr, null, base);
           } else if (p.t === 'chair') {
-            const ang = -(p.ang || 0), ca = Math.cos(p.ang), sa = Math.sin(p.ang);
-            put(solid, p.u, p.v, 0.22, 0.22, z + 0.42, z + 0.46, seat, ang);
-            for (const [lu, lv] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) put(solid, p.u + lu, p.v + lv, 0.018, 0.018, z, z + 0.42, fr);
-            put(solid, p.u - ca * 0.21, p.v - sa * 0.21, 0.025, 0.025, z + 0.42, z + 0.88, fr); // the back, away from the table
-            const bu = p.u - ca * 0.22, bv = p.v - sa * 0.22;
-            put(solid, bu, bv, Math.abs(sa) * 0.21 + 0.02, Math.abs(ca) * 0.21 + 0.02, z + 0.62, z + 0.86, seat);
+            // (fu, fv): the way the chair faces, towards the table; (su, sv): across it
+            const fu = Math.cos(p.ang), fv = Math.sin(p.ang), su = -fv, sv = fu, a = wAng(fu, fv);
+            const L = (f, s) => [p.u + fu * f + su * s, p.v + fv * f + sv * s];
+            put(solid, p.u, p.v, 0.21, 0.21, 0.42, 0.46, seat, a, base);
+            for (const [f, s] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) { const q = L(f, s); put(solid, q[0], q[1], 0.017, 0.017, legLow, 0.42, fr, a, base); }
+            // the back: two posts up from the back legs and a thin panel between them, leaning back
+            for (const s of [-0.18, 0.18]) { const q = L(-0.19, s); put(solid, q[0], q[1], 0.017, 0.017, 0.46, 0.9, fr, a, base); }
+            const b0 = L(-0.2, -0.19), b1 = L(-0.2, 0.19), t0 = L(-0.25, -0.19), t1 = L(-0.25, 0.19);
+            panel(P(b0[0], b0[1], 0.58), P(b1[0], b1[1], 0.58), P(t1[0], t1[1], 0.88), P(t0[0], t0[1], 0.88), seat);
           } else if (p.t === 'lounger') {
-            put(solid, p.u, p.v, 0.3, 0.95, z + 0.26, z + 0.3, seat);
-            put(solid, p.u, p.v + 0.78, 0.3, 0.2, z + 0.3, z + 0.5, seat); // the raised head end
-            for (const lu of [-0.27, 0.27]) for (const lv of [-0.88, 0.88]) put(solid, p.u + lu, p.v + lv, 0.02, 0.02, z, z + 0.26, fr);
+            // a long low frame with a cushion, its head end raised at a slant
+            put(solid, p.u, p.v - 0.2, 0.3, 0.72, 0.26, 0.3, seat, null, base);
+            for (const lu of [-0.27, 0.27]) for (const lv of [-0.88, 0.88]) put(solid, p.u + lu, p.v + lv, 0.02, 0.02, legLow, 0.26, fr, null, base);
+            const h0 = 0.52, h1 = 0.95;
+            panel(P(p.u - 0.3, p.v + h0, 0.3), P(p.u + 0.3, p.v + h0, 0.3), P(p.u + 0.3, p.v + h1, 0.72), P(p.u - 0.3, p.v + h1, 0.72), seat);
+            panel(P(p.u - 0.3, p.v + h1, 0.72), P(p.u + 0.3, p.v + h1, 0.72), P(p.u + 0.3, p.v + h1, 0.26), P(p.u - 0.3, p.v + h1, 0.26), fr);
           } else if (p.t === 'bench') {
-            put(solid, p.u, p.v, 0.75, 0.2, z + 0.42, z + 0.47, seat);
-            put(solid, p.u, p.v + 0.2, 0.75, 0.03, z + 0.47, z + 0.85, seat);
-            for (const lu of [-0.65, 0.65]) put(solid, p.u + lu, p.v, 0.03, 0.18, z, z + 0.42, fr);
+            put(solid, p.u, p.v, 0.75, 0.2, 0.42, 0.47, seat, null, base);
+            const b0 = [p.u - 0.75, p.v + 0.19], b1 = [p.u + 0.75, p.v + 0.19];
+            panel(P(b0[0], b0[1], 0.52), P(b1[0], b1[1], 0.52), P(b1[0], b1[1] + 0.06, 0.85), P(b0[0], b0[1] + 0.06, 0.85), seat);
+            for (const lu of [-0.65, 0.65]) {
+              put(solid, p.u + lu, p.v, 0.03, 0.18, legLow, 0.42, fr, null, base);
+              put(solid, p.u + lu, p.v + 0.2, 0.03, 0.03, 0.42, 0.85, fr, null, base);
+            }
           } else if (p.t === 'umbrella') {
-            const c = at(p.u, p.v), z0 = gz(p.u, p.v) + z, top = z0 + 2.35, k = col(hex(p.color)), seg = 8;
-            solid.box(c[0], z0 + 1.2, -c[1], 0.022, 1.2, 0.022, 0, col(0xdedad0));
+            const c = at(p.u, p.v), top = base + 2.35, k = col(hex(p.color)), seg = 8;
+            solid.box(c[0], base + 1.2, -c[1], 0.022, 1.2, 0.022, 0, col(0xdedad0));
             for (let i = 0; i < seg; i++) {
               const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
               solid.tri(w3(c[0], c[1], top), w3(c[0] + Math.cos(a0) * p.r, c[1] + Math.sin(a0) * p.r, top - 0.42), w3(c[0] + Math.cos(a1) * p.r, c[1] + Math.sin(a1) * p.r, top - 0.42), i % 2 ? k : shadeRgb(k, 0.9));
             }
           } else if (p.t === 'grill') {
-            const c = at(p.u, p.v), z0 = gz(p.u, p.v) + z;
-            cyl(solid, c[0], c[1], z0 + 0.62, z0 + 0.95, 0.27, 10, grillK, grillK);
-            for (const [lu, lv] of [[-0.15, -0.12], [0.15, -0.12], [0, 0.17]]) put(solid, p.u + lu, p.v + lv, 0.015, 0.015, z, z + 0.65, steel);
+            const c = at(p.u, p.v);
+            cyl(solid, c[0], c[1], base + 0.62, base + 0.95, 0.27, 10, grillK, grillK);
+            for (const [lu, lv] of [[-0.15, -0.12], [0.15, -0.12], [0, 0.17]]) put(solid, p.u + lu, p.v + lv, 0.015, 0.015, legLow, 0.65, steel, null, base);
           } else if (p.t === 'planter') {
-            const c = at(p.u, p.v), z0 = gz(p.u, p.v) + z;
-            cyl(solid, c[0], c[1], z0, z0 + 0.42, 0.24, 8, pot, soil);
-            ball(p.u, p.v, 0.26, 0.42, col(hex(p.color)), false, z + 0.3);
+            const c = at(p.u, p.v), z0 = dk ? dk.top : Math.min(base, lowAt(p.u, p.v, 0.24));
+            cyl(solid, c[0], c[1], z0 - (dk ? 0 : 0.05), z0 + 0.42, 0.24, 8, pot, soil);
+            ball(p.u, p.v, 0.26, 0.42, col(hex(p.color)), false, z0 + 0.3);
           }
         }
         had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col } };
