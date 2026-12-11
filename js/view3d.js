@@ -11,7 +11,7 @@
   const TCH = 64; // terrain samples per ground chunk side
   let THREE = null, renderer, scene, camera, host, hud, raf = 0;
   const groups = {};
-  const dirty = { ground: true, groundAll: true, water: true, waterDepth: true, furniture: true, poles: true, fences: true, surfaces: true, roads: true, rail: true, buildings: true, trees: true };
+  const dirty = { ground: true, groundAll: true, water: true, waterDepth: true, furniture: true, objects: true, poles: true, fences: true, surfaces: true, roads: true, rail: true, buildings: true, trees: true };
   const cam = { px: 0, py: 60, pz: 0, yaw: 0, pitch: -0.6, dist: 260 }; // pivot (three coords), look angles, distance
   const keys = new Set();
   let hover = false, lastTerrainEdit = 0;
@@ -679,6 +679,15 @@
     bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], 'small-punched': [0.8, 0.9, 2.6],
   };
   const ccw = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
+  // Glazing bars the window shader draws: [panes across, panes up in each sash, transom]. A sash
+  // style shows its panes; a shopfront with a transom has [lights across the big glass, 0, 1].
+  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0] };
+  // Businesses whose way in is a pair of glass doors, not a house's front door.
+  const TRADE_DOORS = ['shop', 'strip', 'gas', 'fastfood', 'convenience', 'pharmacy', 'restaurant', 'bank', 'hotel', 'office'];
+  // Businesses with big windows onto the street on the ground floor.
+  const TRADE_FRONTS = ['shop', 'strip', 'gas', 'fastfood', 'convenience', 'pharmacy', 'restaurant'];
+  // The painted wood of an old shop door: deep green, oxblood, navy, black.
+  const SHOP_DOOR_PAINT = [0x2f4a3a, 0x5a2a26, 0x263446, 0x1f2224, 0x3d3a2c];
 
   // ---- siding and roofing patterns ------------------------------------------------------------
   // One tall sheet with a row per wall material and roof material, drawn in greys and multiplied
@@ -1666,18 +1675,27 @@
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
     const roomUse = (h) => {
       const ground = h < fh * 0.95;
-      const u = chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
+      const u = chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'restaurant' ? (ground ? 7 : 8) : chr === 'convenience' || chr === 'pharmacy' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
+        chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
       return u + bfrac;
     };
     // In a house the rooms upstairs are bedrooms, not living rooms: its upper windows say so.
     const house = (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
+    // An old-fashioned business (in Old Town, or one with sash windows upstairs) has painted wood
+    // doors, and often a transom of small lights over its big shop windows; the rest are plate
+    // glass in aluminium. Either way its door is a pair of glass doors.
+    const oldShop = r.biome === 'old-town-marblehead' || !!PANES[r.windowStyle];
+    const chain = ['fastfood', 'gas', 'convenience', 'pharmacy', 'bank'].includes(chr); // chains keep plain plate glass
+    const shopRng = B.rng(seed, 'shopfront'), transom = oldShop && !chain && shopRng() < (r.biome === 'old-town-marblehead' ? 0.5 : 0.3);
+    const shopDoorK = oldShop ? col(SHOP_DOOR_PAINT[Math.floor(shopRng() * SHOP_DOOR_PAINT.length)]) : col(0x8b8e94);
+    const panesFor = (sp, style) => (sp === WINDOWS.storefront ? (transom ? [0, 0, 1] : null) : PANES[style] || null);
     for (const part of body) {
       const poly = part.poly, lower = part === body[0];
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], bb = poly[(i + 1) % poly.length], len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
         if (len < 2.2) continue;
         const tx = (bb[0] - a[0]) / len, ty = (bb[1] - a[1]) / len, nx = ty, ny = -tx; // outward for a CCW outline
-        const at = (d, z, w, h, k, frame, solid, role) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, role, solid: solid || k === doorK, up: house && z - z0 + (b._lift || 0) > fh * 0.95, use: roomUse(z - z0 + (b._lift || 0)) });
+        const at = (d, z, w, h, k, frame, solid, role, pn) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, role, solid: solid || k === doorK, up: house && z - z0 + (b._lift || 0) > fh * 0.95, use: roomUse(z - z0 + (b._lift || 0)), pn });
         const rule = rules && lower ? rules[i] : null;
         // a door of one of the kinds in B.DOORS: glass ones are panes, the rest are painted by kind
         const door = (d, z, w, h, kindId, own) => {
@@ -1730,7 +1748,7 @@
             const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + 0.35 : fh * 0.55);
             for (let k = 0; k < bays; k++) {
               if (f === 0 && lower && doorBay >= 0 && (k === doorBay || Math.abs(gap * (k + 0.5) - doorAt) < (doorW + ww) / 2 + 0.25)) continue; // a wide door takes its neighbours' place
-              at(gap * (k + 0.5), zc, ww, wh, sideGlass);
+              at(gap * (k + 0.5), zc, ww, wh, sideGlass, null, false, undefined, panesFor(sideSpec, (rule && rule.windowStyle) || r.windowStyle));
             }
           }
           continue;
@@ -1744,8 +1762,10 @@
         // the door, and whatever else stands at ground level on the front
         const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
         if (hasDoor) {
-          const big = kind !== 'house' && len > 14, dw = kind === 'hall' ? 1.9 : big ? 1.8 : 1.1, dh = kind === 'hall' ? Math.min(3.2, fh - 0.6) : big ? 2.4 : 2.1;
-          at(doorD, part.base + dh / 2, dw, dh, doorK);
+          const big = kind !== 'house' && len > 14, trade = TRADE_DOORS.includes(chr) && len >= 4;
+          const dw = trade ? 1.8 : kind === 'hall' ? 1.9 : big ? 1.8 : 1.1, dh = trade ? Math.min(2.4, fh - 0.4) : kind === 'hall' ? Math.min(3.2, fh - 0.6) : big ? 2.4 : 2.1;
+          if (trade) at(doorD, part.base + dh / 2, dw, dh, col(0x26323e), shopDoorK, false, 1.75);
+          else at(doorD, part.base + dh / 2, dw, dh, doorK);
           keepOut.push([doorD, dw / 2 + 0.45]);
           const bays = r.features.includes('engine-bays');
           if (bays) {
@@ -1787,14 +1807,15 @@
             }
             continue;
           }
-          if (ground && (kind === 'shop' || (shopfront && role === 'front') || (kind === 'band' && role === 'front' && part.floors >= 6))) sp = WINDOWS.storefront;
+          if (ground && (kind === 'shop' || ((shopfront || TRADE_FRONTS.includes(chr)) && role === 'front') || (kind === 'band' && role === 'front' && part.floors >= 6))) sp = WINDOWS.storefront;
           else if (kind === 'shop') continue; // a shop's upper wall is its sign band
           const wh = Math.min(sp[1], fh - 0.5), ww = Math.min(sp[0], plan.pitch - 0.35);
           if (ww < 0.4) continue;
           if (sp === WINDOWS.storefront) zc = part.base + f * fh + wh / 2 + 0.35;
+          const pn = panesFor(sp, r.windowStyle);
           for (const d of plan.cols) {
             if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
-            at(d, zc, ww, wh, glass);
+            at(d, zc, ww, wh, glass, null, false, undefined, pn && pn[2] ? [ww > 2.2 ? 2 : 1, 0, 1] : pn);
           }
         }
       }
@@ -2130,7 +2151,7 @@
     {
       // each mesh has its own copy of the square, because it carries per-window data for the shader
       winGeo = winGeo || new THREE.PlaneGeometry(1, 1);
-      const g = winGeo.clone(), cap = Math.max(1, wins.length * 2), wi = new Float32Array(cap * 3), wf = new Float32Array(cap * 3);
+      const g = winGeo.clone(), cap = Math.max(1, wins.length * 2), wi = new Float32Array(cap * 3), wf = new Float32Array(cap * 3), wp = new Float32Array(cap * 3);
       const inst = new THREE.InstancedMesh(g, material, cap);
       inst.dispose = function () { g.dispose(); THREE.InstancedMesh.prototype.dispose.call(this); };
       const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), c3 = new THREE.Color(), yAxis = new THREE.Vector3(0, 1, 0);
@@ -2141,6 +2162,7 @@
         for (const [grow, out, k, role] of [[0.22, 0.04, w.frame, 0], [0, 0.07, w.k, w.role != null ? w.role : w.solid ? 2.2 : w.up ? 1.25 : 1]]) {
           wi[n * 3] = role; wi[n * 3 + 1] = seed; wi[n * 3 + 2] = w.use || 0;
           wf[n * 3] = w.frame[0]; wf[n * 3 + 1] = w.frame[1]; wf[n * 3 + 2] = w.frame[2];
+          if (role && w.pn) { wp[n * 3] = w.pn[0]; wp[n * 3 + 1] = w.pn[1]; wp[n * 3 + 2] = w.pn[2]; }
           ps.set(w.x + w.nx * out, w.z, -(w.y + w.ny * out));
           sc.set(w.w + grow, w.h + grow, 1);
           inst.setMatrixAt(n, mtx.compose(ps, q, sc));
@@ -2149,6 +2171,7 @@
       }
       g.setAttribute('wi', new THREE.InstancedBufferAttribute(wi, 3));
       g.setAttribute('wf', new THREE.InstancedBufferAttribute(wf, 3));
+      g.setAttribute('wp', new THREE.InstancedBufferAttribute(wp, 3));
       inst.count = n;
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
@@ -2979,6 +3002,52 @@
       for (const s2 of [-1, 1]) part(s2 * (o.len / 2 - 0.08), 0.1, 0.05, o.h + 0.07, shadeRgb(k, 0.75), -0.03); // the end frames
     }
   }
+  // Placed objects (objects.js): flat-coloured models merge into one mesh; each textured model
+  // gets one mesh holding all its copies, with its own texture.
+  const objectMats = new Map(); // asset -> {image, mat}
+  function objectMat(a) {
+    const had = objectMats.get(a.id);
+    if (had && had.image === a.image) return had.mat;
+    const tex = new THREE.Texture(a.image);
+    tex.flipY = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
+    if (had) (had.mat.map && had.mat.map.dispose(), had.mat.dispose());
+    objectMats.set(a.id, { image: a.image, mat });
+    return mat;
+  }
+  function rebuildObjects() {
+    dropKind('objects');
+    const O = MB.objects, AS = MB.assets;
+    if (!O || !AS) return;
+    const flat = new Geo(), textured = new Map();
+    for (const o of D.list(O.PATH)) {
+      const a = AS.get(o.asset);
+      if (!a) continue;
+      const t = ((o.angle || 0) * Math.PI) / 180;
+      const place = { x: o.x, y: meshGroundAt(o.x, o.y), z: -o.y, ang: Math.atan2(-Math.cos(t), -Math.sin(t)), s: O.scaleOf(o) };
+      if (a.textured) {
+        if (!textured.has(a)) textured.set(a, { pos: [], uv: [] });
+        AS.addTextured(textured.get(a), a, place);
+      } else AS.addTo(flat, a, place);
+    }
+    const add = (g, mat) => {
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.userData.kind = 'objects';
+      groups.furniture.add(mesh);
+    };
+    if (flat.count) add(flat.build(), mats.flat);
+    for (const [a, buf] of textured) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      add(g, objectMat(a));
+    }
+  }
   function rebuildPoles() {
     dropKind('poles');
     const Fu = MB.furniture;
@@ -3593,7 +3662,7 @@
     [/^roads\.markings$/, ['trees']],
     [/^buildings$|^lots$|^designs$/, ['buildings', 'trees']],
     [/^styleLibrary\.(buildingTypes|biomes)$/, ['buildings', 'trees', 'style']],
-    [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^biomeRegions$|^meta$|^surfaces$|^sports$|^water$/, ['trees']],
+    [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^biomeRegions$|^meta$|^surfaces$|^sports$|^objects$|^water$/, ['trees']],
     [/^water$/, ['water']],
     [/^terrain/, ['ground', 'water', 'roads', 'rail', 'buildings', 'trees']],
   ];
@@ -3608,6 +3677,7 @@
     if (/^roads\.|^rail\.|^buildings$|^lots$|^styleLibrary\.roadTypes$/.test(path)) dirty.ground = true;
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
+    if (/^objects$|^terrain/.test(path)) dirty.objects = true;
     if (/^surfaces$|^sports$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road throws away the kept paving and the poles
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) {
@@ -3649,7 +3719,7 @@
       did = true;
     }
     if (!painting) {
-      for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['furniture', rebuildFurniture], ['surfaces', rebuildSurfaces], ['poles', rebuildPoles], ['fences', rebuildFences], ['trees', rebuildTrees]]) {
+      for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['furniture', rebuildFurniture], ['objects', rebuildObjects], ['surfaces', rebuildSurfaces], ['poles', rebuildPoles], ['fences', rebuildFences], ['trees', rebuildTrees]]) {
         if (!dirty[k]) continue;
         dirty[k] = false;
         fn();
@@ -3663,6 +3733,7 @@
   // imported objects arrived or changed (assets.js): redraw the props that use them
   V3.redrawProps = () => {
     dirty.furniture = true;
+    dirty.objects = true;
   };
   V3.pending = () => Object.values(dirty).some(Boolean);
 
@@ -4151,7 +4222,8 @@
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
         attribute vec3 wi;
         attribute vec3 wf;
-        varying vec3 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+        attribute vec3 wp;
+        varying vec3 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf; varying vec3 vWp;`).replace('#include <begin_vertex>', `#include <begin_vertex>
         {
           #ifdef USE_INSTANCING
             mat4 wm = modelMatrix * instanceMatrix;
@@ -4162,11 +4234,11 @@
           vWs = vec2(length(wax), length(way));
           vec3 wv = (wm * vec4(position, 1.0)).xyz - cameraPosition;
           vWv = vec3(dot(wv, wax) / vWs.x, dot(wv, way) / vWs.y, dot(wv, waz));
-          vWuv = position.xy; vWi = wi; vWf = wf;
+          vWuv = position.xy; vWi = wi; vWf = wf; vWp = wp;
         }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         uniform vec3 uSun; uniform vec3 uZenith; uniform vec3 uHorizon;
-        varying vec3 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf;
+        varying vec3 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf; varying vec3 vWp;
         float wh(float x) { return fract(sin(x * 91.345 + 3.17) * 47453.5453); }
         vec3 wbright(float x) { return 0.5 + 0.4 * cos(6.2832 * (x + vec3(0.0, 0.33, 0.67))); }
         // paint colours for the walls of a home
@@ -4189,6 +4261,9 @@
           float night = smoothstep(0.34, 0.05, uSun.y);
           // what is behind the glass (the number the window carries; without one, big panes are offices)
           float use = floor(vWi.z + 0.0005), bv = fract(vWi.z) * 10.0;
+          // shops of one trade: 6 fast food, 7 restaurant, 9 shelves only (convenience store, pharmacy)
+          float forceTrade = use > 8.5 ? 0.0 : use > 6.5 && use < 7.5 ? 4.0 : use > 5.5 && use < 6.5 ? 3.0 : -1.0;
+          if (forceTrade > -0.5) use = 1.0;
           float ku = use > 7.5 ? 0.0 : use > 0.5 ? use : big * 2.0;   // 0 home 1 shop 2 office 3 warehouse 4 classroom 5 church
           float com = step(0.5, ku), gb = max(big, com);
           float hr = wh(sd + 17.3), hb = wh(sd + 19.1), hv = wh(floor(bv * 97.0 + 0.5) * 0.37 + 23.7);
@@ -4197,6 +4272,7 @@
           float bedroom = step(1.12, vWi.x) * (1.0 - gdoor) * step(wh(sd + 13.7), 0.9375);
           float rm = bedroom > 0.5 ? (hb < 0.52 ? 5.0 : hb < 0.66 ? 6.0 : hb < 0.84 ? 7.0 : 8.0) : (hr < 0.30 ? 0.0 : hr < 0.43 ? 1.0 : hr < 0.66 ? 2.0 : hr < 0.86 ? 3.0 : 4.0);
           float trade = hv < 0.4 ? 0.0 : hv < 0.65 ? 1.0 : 2.0;   // a shop sells off shelves, sells clothes, or is a cafe
+          if (forceTrade > -0.5) trade = forceTrade;               // 3 fast food, 4 restaurant
           float meet = step(0.84, hr);                           // an office window onto a meeting room
           // the room: side walls a little beyond the window, floor below the sill, a back wall
           float yF = -S.y * 0.5 - mix(0.85, 0.12, gb), yC = S.y * 0.5 + mix(0.32, 0.55, gb);
@@ -4210,6 +4286,8 @@
           vec3 wallC = wpal(h3);
           wallC = mix(wallC, wallC * 0.55 + 0.42, step(0.5, h1) * 0.6);
           if (ku > 0.5) wallC = ku < 1.5 ? mix(vec3(0.84, 0.83, 0.80), wbright(hv), 0.18) : ku < 2.5 ? vec3(0.74, 0.75, 0.74) : ku < 3.5 ? vec3(0.50, 0.50, 0.49) : ku < 4.5 ? mix(vec3(0.84, 0.80, 0.62), vec3(0.66, 0.78, 0.82), step(0.5, hv)) : vec3(0.80, 0.74, 0.64);
+          if (trade > 3.5 && ku > 0.5 && ku < 1.5) wallC = mix(vec3(0.46, 0.20, 0.17), vec3(0.26, 0.34, 0.28), step(0.5, hv));      // a restaurant: deep red or green
+          else if (trade > 2.5 && ku > 0.5 && ku < 1.5) wallC = mix(vec3(0.82, 0.24, 0.17), vec3(0.93, 0.72, 0.24), step(0.5, hv)); // fast food: red or yellow
           float fx = (h5 - 0.5) * hw * 0.9, lx = fx + (h3 > 0.5 ? 1.25 : -1.25);
           float dado = (1.0 - com) * step(h5, 0.3);   // some homes have white panelling to chair height
           vec3 c;
@@ -4232,7 +4310,23 @@
                 if (pi > -0.5 && pi < 2.5 && pp.x < 0.38 && pp.y < 0.5) c = wbright(wh(pi * 3.3 + sd));
               } else if (pq.x < 0.42 && pq.y < 0.3) c = (pq.x > 0.36 || pq.y > 0.24) ? vec3(0.16, 0.12, 0.09) : mix(vec3(0.55, 0.42, 0.30), vec3(0.30, 0.42, 0.50), h6);
             } else if (ku < 1.5) {
-              if (trade > 1.5) {
+              if (trade > 3.5) {
+                // a restaurant: a bar along the back, bottles on shelves over it, panelling to chair height
+                if (by < 1.1) c = by > 1.04 ? vec3(0.30, 0.20, 0.12) : vec3(0.36, 0.23, 0.14) * (0.9 + 0.1 * step(0.5, fract(hp.x / 0.5)));
+                else if (by > 1.4 && by < 2.3 && abs(hp.x - (hv - 0.5) * 2.0) < 2.2) {
+                  float sv = fract((by - 1.4) / 0.3), bi = floor(hp.x / 0.11);
+                  c = sv < 0.12 ? vec3(0.32, 0.22, 0.14) : abs(fract(hp.x / 0.11) - 0.5) < 0.3 && sv < 0.8 ? mix(vec3(0.20, 0.42, 0.22), vec3(0.62, 0.38, 0.14), step(0.5, wh(bi * 1.3 + floor(by / 0.3)))) : wallC * 0.6;
+                }
+              } else if (trade > 2.5) {
+                // fast food: lit menu boards over the counter, the steel of the kitchen behind it
+                float mi = floor(hp.x / 1.6 + hv);
+                vec2 mq = abs(vec2(fract(hp.x / 1.6 + hv) - 0.5, (by - 2.2) / 0.7));
+                if (mq.x < 0.44 && mq.y < 0.5) {
+                  c = mq.y > 0.42 || mq.x > 0.41 ? vec3(0.12) : mix(vec3(0.95, 0.93, 0.86), wbright(wh(mi * 2.3 + floor(by / 0.23) * 1.1 + sd)), step(0.35, fract(by / 0.23)) * 0.75);
+                  glow = 1.0;
+                } else if (by > 1.15 && by < 1.8) c = vec3(0.70, 0.72, 0.74) * (0.85 + 0.15 * step(0.5, fract(hp.x / 0.9)));
+                if (by < 1.05) c = by > 0.98 ? vec3(0.86, 0.85, 0.80) : wallC * 0.72;
+              } else if (trade > 1.5) {
                 // a cafe: menu boards over a counter
                 vec2 mq = abs(vec2(fract(hp.x / 3.2 + hv) - 0.5, (by - 2.05) / 0.85));
                 if (mq.x < 0.36 && mq.y < 0.5) c = vec3(0.09, 0.10, 0.09) + 0.5 * step(0.55, fract(by * 9.0)) * step(mq.x, 0.28) * step(0.45, wh(floor(by * 9.0) * 1.7 + floor(hp.x / 3.2 + hv) * 3.1));
@@ -4287,7 +4381,8 @@
                 vec2 rq = abs(vec2(hp.x - fx, hp.z + D * 0.5));
                 if (rq.x < 1.15 && rq.y < 0.85) c = (rq.x > 1.03 || rq.y > 0.73) ? wbright(h6) * 0.55 : mix(wbright(h6), vec3(0.72, 0.66, 0.56), 0.55);
               }
-            } else if (ku < 1.5) c = vec3(0.70, 0.69, 0.66) * (0.9 + 0.1 * step(0.5, fract(floor(hp.x / 0.6) * 0.5 + floor(hp.z / 0.6) * 0.5 + 0.25)));
+            } else if (ku < 1.5 && trade > 3.5) c = vec3(0.40, 0.27, 0.17) * (0.86 + 0.14 * step(0.5, fract(hp.x / 0.18 + 0.3 * floor(hp.z / 2.4))));   // a restaurant's boards
+            else if (ku < 1.5) c = vec3(0.70, 0.69, 0.66) * (0.9 + 0.1 * step(0.5, fract(floor(hp.x / 0.6) * 0.5 + floor(hp.z / 0.6) * 0.5 + 0.25)));
             else if (ku > 2.5 && ku < 3.5) c = mix(vec3(0.44, 0.44, 0.42), vec3(0.85, 0.72, 0.15), step(abs(fract(hp.z / 3.0 + 0.3) - 0.5), 0.02));
             else if (ku > 3.5 && ku < 4.5) c = vec3(0.60, 0.54, 0.42);
             else if (ku > 4.5) c = abs(hp.x) < 0.6 ? vec3(0.48, 0.12, 0.12) : vec3(0.30, 0.20, 0.13);
@@ -4343,6 +4438,22 @@
                   else if (abs(abs(cell) - 0.35) < 0.012 && fy < 1.5) c = vec3(0.6) * sh;
                   else if (fy > 0.50 + 0.3 * wh(floor(q.x / 0.12) * 1.9) && fy < 1.44) c = mix(wbright(wh(floor(q.x / 0.12) * 2.7 + floor(bv * 31.0))), vec3(0.35), 0.35) * sh;
                 }
+              } else if (trade > 3.5) {
+                // tables laid with white cloths, chairs either side, a warm lamp hanging low over each
+                float tc = fract(q.x / 2.0 + h2) - 0.5;
+                if (abs(tc) < 0.30 && fy > 0.48 && fy < 0.77) c = vec3(0.92, 0.91, 0.88) * sh * (fy > 0.73 ? 1.0 : 0.88);
+                else if (abs(abs(tc) - 0.41) < 0.05 && fy < 0.98 && (fy < 0.47 || fy > 0.52)) c = vec3(0.24, 0.15, 0.09) * sh;
+                else if (abs(abs(tc) - 0.41) < 0.09 && fy > 0.44 && fy < 0.50) c = vec3(0.30, 0.19, 0.11) * sh;
+                if (abs(tc) < 0.11 && fy > 1.62 && fy < 1.78) { c = vec3(0.98, 0.78, 0.48); glow = 1.0; }
+                else if (abs(tc) < 0.005 && fy > 1.78) c = vec3(0.1);
+              } else if (trade > 2.5) {
+                // booths: a table between two high-backed benches in the chain's colours
+                float tc = fract(q.x / 2.2 + h2) - 0.5;
+                vec3 vinyl = mix(vec3(0.72, 0.16, 0.13), vec3(0.88, 0.66, 0.18), step(0.5, 1.0 - hv));
+                if (abs(tc) < 0.22 && fy > 0.71 && fy < 0.77) c = vec3(0.82, 0.80, 0.76) * sh;
+                else if (abs(tc) < 0.03 && fy < 0.71) c = vec3(0.25) * sh;
+                else if (abs(abs(tc) - 0.44) < 0.06 && fy < 1.15) c = vinyl * sh * (fy > 1.1 ? 0.8 : 1.0);
+                else if (abs(abs(tc) - 0.34) < 0.10 && fy > 0.40 && fy < 0.48) c = vinyl * 0.85 * sh;
               } else {
                 // cafe tables, two chairs at each, a lamp hanging over it
                 float tc = fract(q.x / 1.9 + h2) - 0.5;
@@ -4426,6 +4537,7 @@
           }
           // who has the lights on: a few by day, most offices, and more as the sun goes down
           float lit = step(1.0 - mix(0.05 + night * 0.62, 0.45 + night * 0.25, big), h6);
+          lit = max(lit, com * step(2.5, trade) * step(ku, 1.5));   // an eatery that is open has its lights on
           // curtains at the sides, a blind partway down, or the whole window covered
           float cov = 0.0;
           vec3 covC = mix(mix(vec3(0.86, 0.84, 0.78), vec3(0.74, 0.66, 0.52), step(0.5, h4)), mix(vec3(0.46, 0.55, 0.64), vec3(0.50, 0.24, 0.22), step(0.8, h3)), step(0.66, h1));
@@ -4452,6 +4564,23 @@
           }
           // the bar across a sash window
           float rail = (1.0 - gb) * step(1.05, S.y) * step(abs(p.y), 0.028);
+          // glazing bars: a sash's small panes (vWp.x across, vWp.y up each sash) ...
+          if (vWp.z < 0.5 && (vWp.x > 1.5 || vWp.y > 1.5) && gdoor < 0.5) {
+            float sy = S.y * 0.5, ly = p.y < 0.0 ? p.y + sy : p.y;
+            float bx = abs(fract((p.x / S.x + 0.5) * max(vWp.x, 1.0) + 0.5) - 0.5) * S.x / max(vWp.x, 1.0);
+            float by2 = abs(fract(ly / sy * max(vWp.y, 1.0) + 0.5) - 0.5) * sy / max(vWp.y, 1.0);
+            float mb = max(0.016, px * 0.55); // never thinner than about a pixel, or far windows lose their panes
+            rail = max(rail, max(step(bx, mb), step(by2, mb)));
+          }
+          // ... or a shop window's transom: a bar across near the top, small lights above it,
+          // and the big glass below split into vWp.x lights
+          if (vWp.z > 0.5 && gdoor < 0.5) {
+            float ty0 = S.y * 0.5 - min(0.6, S.y * 0.24), above = step(ty0, p.y);
+            float nT = max(2.0, floor(S.x / 0.42));
+            float bT = abs(fract((p.x / S.x + 0.5) * nT + 0.5) - 0.5) * S.x / nT;
+            float bL = abs(fract((p.x / S.x + 0.5) * max(vWp.x, 1.0) + 0.5) - 0.5) * S.x / max(vWp.x, 1.0);
+            rail = max(rail, max(step(abs(p.y - ty0), max(0.045, px * 0.6)), max(above * step(bT, max(0.02, px * 0.55)), (1.0 - above) * step(1.5, vWp.x) * step(bL, max(0.035, px * 0.6)))));
+          }
           // a glass door: stiles round the pane, a deeper rail at the foot, a post between a pair, a pull bar
           cov *= 1.0 - gdoor;
           float stile = max(max(step(S.x * 0.5 - 0.08, abs(p.x)), step(S.y * 0.5 - 0.08, p.y)), max(step(p.y, -S.y * 0.5 + 0.2), gpair * step(abs(p.x), 0.05)));
@@ -4464,7 +4593,7 @@
           float refl = clamp(fres + 0.10 + 0.16 * tint, 0.0, 1.0);
           vec3 sky = d.y > 0.0 ? mix(uHorizon, uZenith, pow(d.y, 0.55)) : mix(uHorizon * 0.55, vec3(0.10, 0.12, 0.11), clamp(-d.y * 3.0, 0.0, 1.0));
           vec3 inside = mix(c, covC, cov) * gt;
-          vec3 warm = mix(vec3(1.0, 0.76, 0.48), vec3(0.95, 0.95, 0.90), big);
+          vec3 warm = mix(vec3(1.0, 0.76, 0.48), vec3(0.95, 0.95, 0.90), big * (1.0 - step(3.5, trade) * step(ku, 1.5)));
           float lamp = lit * mix(0.55, 1.0, night) * mix(1.0, 0.62, cov) + glow * (1.0 - cov) * max(lit, big * 0.5) * 0.6;
           diffuseColor.rgb = mix(inside * mix(0.62, 0.30, night) * (1.0 - refl), vWf, rail);
           totalEmissiveRadiance += (inside * warm * lamp * (1.0 - refl * 0.6) + sky * refl * 0.72) * (1.0 - rail);
