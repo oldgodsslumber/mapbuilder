@@ -2833,8 +2833,21 @@
     }
   }
   // One yard prop (furniture.js F.yard props), u/v in the lot's frame; vehicles face the building.
+  const VEHICLES = new Set(['car', 'van', 'pickup', 'box-truck']);
   function yardProp(geo, y, o, angV, gz) {
     const c = y.world(o.u, o.v), g = gz(c), k = col(o.color);
+    // an imported object standing in for this kind (assets.js): front toward +v for vehicles and
+    // props laid down the lot's depth, across it otherwise; sized to the prop's length
+    const AS = MB.assets;
+    if (AS && AS.has(o.t)) {
+      const a = AS.pick(o.t, Math.round(o.u * 131 + o.v * 17));
+      if (a) {
+        const turn = VEHICLES.has(o.t) || o.along ? 0 : Math.PI / 2;
+        const s = o.len && a.len > 0.01 ? o.len / a.len : o.h && a.h > 0.01 ? o.h / a.h : 1;
+        AS.addTo(geo, a, { x: c[0], y: g, z: -c[1], ang: angV + turn, s, tint: o.color != null ? k : null });
+        return;
+      }
+    }
     const hx = o.along ? o.w / 2 : o.len / 2, hz = o.along ? o.len / 2 : o.w / 2;
     // a box at an offset along the prop's length (+ toward the building) and height range
     const part = (dl, hl, za, zb, kk, inset) => {
@@ -3599,6 +3612,10 @@
     return did;
   }
   V3.sync = sync;
+  // imported objects arrived or changed (assets.js): redraw the props that use them
+  V3.redrawProps = () => {
+    dirty.furniture = true;
+  };
   V3.pending = () => Object.values(dirty).some(Boolean);
 
   // ---- rendering -----------------------------------------------------------------------------
