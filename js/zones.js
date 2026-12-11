@@ -23,7 +23,9 @@
     // low: roadside pads, about 0.7 acre: parking on three sides, a drive-through, a patio
     commercial: { low: [46, 60], medium: [12, 28], high: [26, 36] },
     office: { low: [26, 36], medium: [32, 40], high: [40, 46] },
-    industrial: { low: [36, 46], medium: [50, 60], high: [70, 80] },
+    // low: workshops and small warehouses (about 0.6 acre); medium: warehouses (1.6 acres);
+    // high: plants (5.5 acres; a double lot, 11 acres, holds a distribution center)
+    industrial: { low: [40, 60], medium: [68, 95], high: [130, 170] },
     civic: { low: [36, 42], medium: [40, 46], high: [46, 50] },
   };
   // A biome may lay out its own lots (Old Town's are a fraction of a suburban one).

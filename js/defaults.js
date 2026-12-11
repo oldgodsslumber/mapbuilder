@@ -288,7 +288,7 @@
   // tall floors, roof lights, a stack, tanks out back) and big distribution sheds.
   buildingTypes.push(
     T({ id: 'workshop', name: 'Workshop / small works', character: 'workshop', fills: F('industrial/low:6,industrial/medium:1,commercial/low:1'), floors: [1, 1], floorHeight: 5, setbacks: { front: 10, side: 3, rear: 4 }, driveway: 0, minWidth: 15, maxWidth: 30, minDepth: 11, maxDepth: 20, roofTypes: ['flat', 'shed', 'gable'], windowStyles: ['small-punched', 'industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal', 'concrete', 'painted-brick'] }),
-    T({ id: 'factory', name: 'Factory / plant', character: 'factory', fills: F('industrial/high:5,industrial/medium:1'), floors: [2, 4], floorHeight: 5.5, setbacks: { front: 8, side: 5, rear: 14 }, maxWidth: 140, maxDepth: 70, roofTypes: ['flat', 'parapet'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete', 'metal-panel', 'corrugated-metal'] }),
+    T({ id: 'factory', name: 'Factory / plant', character: 'factory', fills: F('industrial/high:5,industrial/medium:1'), floors: [2, 4], floorHeight: 5.5, setbacks: { front: 8, side: 5, rear: 14 }, maxWidth: 140, maxDepth: 90, roofTypes: ['flat', 'parapet'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete', 'metal-panel', 'corrugated-metal'] }),
     T({ id: 'distribution-center', name: 'Distribution center', character: 'warehouse', bigLot: true, fills: F('industrial/high:3'), floors: [1, 1], floorHeight: 11, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 200, maxDepth: 120, roofTypes: ['flat', 'parapet'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'concrete'] }),
   );
   // Commerce by kind. Each stands on its own paved lot (furniture.js F.pad) with parking stalls,

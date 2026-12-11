@@ -171,10 +171,12 @@
     // A warehouse or works stands back from the street behind a truck court, with a lane down one
     // side (furniture.js lays out the yard in the room this leaves).
     // A workshop keeps a smaller yard and no lane; a factory a shallower court and its tank
-    // yard out back (the type's rear setback).
+    // yard out back (the type's rear setback). A full truck court is about 40 m deep: a trailer
+    // backed to a dock and room for a cab to swing in front of it.
     const chr = B.character(type), works = B.WORKS.includes(chr);
     const yardy = works && lotDepth >= (chr === 'workshop' ? 24 : 30);
-    if (yardy) front = Math.max(front, chr === 'workshop' ? U.clamp(lotDepth * 0.32, 10, 16) : chr === 'factory' || type.bigLot ? U.clamp(lotDepth * 0.3, 14, 26) : U.clamp(lotDepth * 0.4, 14, 32));
+    const court = chr === 'workshop' ? U.clamp(lotDepth * 0.32, 10, 18) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
+    if (yardy) front = Math.max(front, court);
     // On a shallow lot, give up yard before giving up the building.
     const minDepth = Math.min(8, lotDepth * 0.6);
     if (lotDepth - front - rear < minDepth) {

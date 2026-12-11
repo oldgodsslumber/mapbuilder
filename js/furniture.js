@@ -274,9 +274,12 @@
     const room = depth - (out.trailers.length ? tl : 0) - 8;
     if (room >= 5.6) {
       const sl = laneLo ? out.gate.u1 + 2 : lu0 + 0.8, sr = laneLo ? lu1 - 0.8 : out.gate.u0 - 2;
-      const ns = Math.min(18, Math.floor(((sr - sl) * 0.6) / 2.7));
+      const ns = Math.min(lu1 - lu0 > 110 ? 40 : 18, Math.floor(((sr - sl) * 0.6) / 2.7));
+      // (not where a workshop's van stands nosed up to its bay)
+      const vanAt = (s0) => out.props.some((o) => o.along && Math.abs(o.u - (s0 + 1.35)) < 1.35 + o.w / 2 + 0.2 && o.v - o.len / 2 < 6.5);
       for (let i = 0; i < ns; i++) {
         const s0 = laneLo ? sr - (i + 1) * 2.7 : sl + i * 2.7;
+        if (vanAt(s0)) continue;
         out.stalls.push({ u0: s0, u1: s0 + 2.7, v0: 0.8, v1: 6.3 });
         if (rng() < 0.6) prop('car', s0 + 1.35, 3.55 + (rng() - 0.5) * 0.4, true, 4.6, 1.85, 1.5, any(CARS));
       }
