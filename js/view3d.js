@@ -2891,13 +2891,14 @@
   const VEHICLES = new Set(['car', 'van', 'pickup', 'box-truck']);
   // colours for a built-in vehicle (vehicles.js roles), per paint + interior
   const vehPals = new Map();
-  function vehPal(paint, interior) {
-    const key = paint + '|' + interior;
+  function vehPal(paint, interior, paint2) {
+    paint2 = paint2 || '#ecebe4';
+    const key = paint + '|' + interior + '|' + paint2;
     let p = vehPals.get(key);
     if (!p) {
       const k = col(paint), ki = col(interior);
       p = { paint: k, paintDark: shadeRgb(k, 0.5), interior: ki, interiorDark: shadeRgb(ki, 0.62), trim: col(0x1c1d1f), tyre: col(0x19191a), hub: col(0xc4c6c8),
-        light: col(0xf4f2ea), indicator: col(0xe0871c), tail: col(0xa8141a), plate: col(0xececE6), glass: [0, 0, 0], chrome: col(0xdadde0), grilleBar: col(0x5a5d62) };
+        light: col(0xf4f2ea), indicator: col(0xe0871c), tail: col(0xa8141a), plate: col(0xececE6), glass: [0, 0, 0], chrome: col(0xdadde0), grilleBar: col(0x5a5d62), paint2: col(paint2), glassDark: col(0x15191e), tank: col(0xcfd2d6), tankBand: col(0x8e9297), stop: col(0xb3141a) };
       vehPals.set(key, p);
     }
     return p;
@@ -2973,6 +2974,11 @@
     if (o.t === 'car' && MB.vehicles) {
       const seed = Math.round(o.u * 131 + o.v * 17), vc = MB.vehicles.colours(seed);
       MB.vehicles.emit(MB.vehicles.parkedShape(seed), { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, vehPal(o.color || vc.paint, vc.interior), { x: c[0], y: g, z: -c[1], ang: angV });
+      return;
+    }
+    if (o.t === 'van' && MB.vehicles) {
+      const vc = MB.vehicles.colours(Math.round(o.u * 131 + o.v * 17));
+      MB.vehicles.emit('van', { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, vehPal(o.color || '#e6e6e2', vc.interior), { x: c[0], y: g, z: -c[1], ang: angV });
       return;
     }
     if (o.t === 'car') {
@@ -3076,18 +3082,47 @@
     objectMats.set(a.id, { image: a.image, mat });
     return mat;
   }
+  // Where a placed object's wheels/base rest: on a roadway or sidewalk, a dock or quay deck, a
+  // painted surface or sports ground, else the bare ground (like sports pieces in rebuildSurfaces).
+  function objectStander() {
+    const Sf = MB.surfaces, Spt = MB.sports;
+    const surf = (Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : [])] : []).filter((sf) => sf.polygon && sf.polygon.length > 2)
+      .map((sf) => ({ shape: { polygon: sf.polygon, holes: sf.holes || [] }, box: G.bbox(sf.polygon) }));
+    let roads = null;
+    return (x, y) => {
+      const g = meshGroundAt(x, y);
+      let z = g;
+      if (surf.some((b) => x >= b.box[0] && x <= b.box[2] && y >= b.box[1] && y <= b.box[3] && P.inShape(b.shape, x, y))) z = g + 0.08;
+      const dk = Sf && Sf.deckAt ? Sf.deckAt(x, y) : null;
+      if (dk != null) z = Math.max(z, dk);
+      if (!roads) roads = D.list('roads.segments').map((sg) => {
+        const gg = R.geo(sg), dm = R.dims(sg);
+        return { sg, poly: gg.poly, dm, box: G.bbox(gg.poly, dm.total / 2 + 0.5) };
+      });
+      for (const r of roads) {
+        if (x < r.box[0] || x > r.box[2] || y < r.box[1] || y > r.box[3]) continue;
+        const d = G.nearestOnPoly(r.poly, x, y).d;
+        if (d > r.dm.total / 2) continue;
+        const onWalk = d > r.dm.roadway / 2 + 0.05;
+        if (onWalk && !(r.dm.sidewalk > 0)) continue;
+        z = Math.max(z, roadZNear(r.sg, x, y) + (onWalk ? 0.15 : 0.03));
+      }
+      return z;
+    };
+  }
   function rebuildObjects() {
     dropKind('objects');
     const O = MB.objects, AS = MB.assets;
     if (!O || !AS) return;
+    const standAt = objectStander();
     const flat = new Geo(), textured = new Map(), glass = new Geo(), paint = new Geo(), chrome = new Geo();
     for (const o of D.list(O.PATH)) {
       const a = O.asset(o);
       if (!a) continue;
       const t = ((o.angle || 0) * Math.PI) / 180;
-      const place = { x: o.x, y: meshGroundAt(o.x, o.y), z: -o.y, ang: Math.atan2(-Math.cos(t), -Math.sin(t)), s: O.scaleOf(o) };
+      const place = { x: o.x, y: standAt(o.x, o.y), z: -o.y, ang: Math.atan2(-Math.cos(t), -Math.sin(t)), s: O.scaleOf(o) };
       if (a.vehicle) {
-        MB.vehicles.emit(a.vehicle, { solid: flat, glass, paint, chrome }, vehPal(O.paintOf(o), O.interiorOf(o)), place);
+        MB.vehicles.emit(a.vehicle, { solid: flat, glass, paint, chrome }, vehPal(O.paintOf(o), O.interiorOf(o), O.paint2Of(o)), place);
       } else if (a.textured) {
         if (!textured.has(a)) textured.set(a, { pos: [], uv: [] });
         AS.addTextured(textured.get(a), a, place);
@@ -3740,7 +3775,7 @@
     if (/^roads\.|^rail\.|^buildings$|^lots$|^styleLibrary\.roadTypes$/.test(path)) dirty.ground = true;
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
-    if (/^objects$|^terrain/.test(path)) dirty.objects = true;
+    if (/^objects$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^water$/.test(path)) dirty.objects = true;
     if (/^surfaces$|^sports$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road throws away the kept paving and the poles
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) {

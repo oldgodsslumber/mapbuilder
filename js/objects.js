@@ -14,7 +14,8 @@
   O.asset = (o) => (Ve() && Ve().asset(o.asset)) || (MB.assets ? MB.assets.get(o.asset) : null);
   // everything the tool offers: built-in vehicles, then imported models
   O.placeable = () => [...(Ve() ? Ve().placeable() : []), ...(MB.assets && MB.assets.ready ? MB.assets.placeable() : [])];
-  O.paintOf = (o) => o.paint || MB.vehicles.DEFAULT_PAINT;
+  O.paintOf = (o) => o.paint || (O.asset(o) && O.asset(o).paint) || MB.vehicles.DEFAULT_PAINT;
+  O.paint2Of = (o) => o.paint2 || MB.vehicles.DEFAULT_PAINT2;
   O.interiorOf = (o) => o.interior || MB.vehicles.DEFAULT_INTERIOR;
   O.scaleOf = (o) => U.clamp(+o.scale || 1, O.SCALE_MIN, O.SCALE_MAX);
   // ground size: [length along the front, width], metres (2 x 2 until its model has loaded)
@@ -136,7 +137,8 @@
         ui.field('Scale', ui.num(Math.round(O.scaleOf(objs[0]) * 100) / 100, { min: O.SCALE_MIN, max: O.SCALE_MAX, step: 0.05 }, (v) => v != null && v > 0 && setAll(objs, 'Resize object', { scale: U.clamp(v, O.SCALE_MIN, O.SCALE_MAX) === 1 ? undefined : U.clamp(v, O.SCALE_MIN, O.SCALE_MAX) }))),
         ...(objs.every((o) => O.asset(o) && O.asset(o).vehicle)
           ? [ui.field('Paint', colourPick(O.paintOf(objs[0]), PAINT_NAMES, (v) => setAll(objs, 'Paint', { paint: v }))),
-             ui.field('Interior', colourPick(O.interiorOf(objs[0]), INTERIOR_NAMES, (v) => setAll(objs, 'Interior colour', { interior: v })))]
+             ui.field('Interior', colourPick(O.interiorOf(objs[0]), INTERIOR_NAMES, (v) => setAll(objs, 'Interior colour', { interior: v }))),
+             ...(objs.every((o) => O.asset(o).twoTone) ? [ui.field('Second colour', colourPick(O.paint2Of(objs[0]), PAINT_NAMES, (v) => setAll(objs, 'Second colour', { paint2: v })))] : [])]
           : []),
         objs.length === 1 ? ui.readout('Size', sz[0].toFixed(1) + ' long × ' + sz[1].toFixed(1) + ' wide × ' + sz[2].toFixed(1) + ' m high') : null,
         ui.actions([ui.deleteBtn()]),
@@ -160,7 +162,7 @@
       if (!a) return null;
       const g = { id: '', asset: a.id, x: U.r2(ev.x), y: U.r2(ev.y), angle: T.opts.objectAngle || 0 };
       if (T.opts.objectScale && T.opts.objectScale !== 1) g.scale = T.opts.objectScale;
-      if (a.vehicle) (g.paint = T.opts.objectPaint), (g.interior = T.opts.objectInterior);
+      if (a.vehicle) (g.paint = a.paint || T.opts.objectPaint), (g.interior = T.opts.objectInterior);
       return g;
     },
     onDown(ev) {
