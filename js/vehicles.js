@@ -36,6 +36,7 @@
   Ve.TYPES = [
     {
       id: 'hatchback', name: 'Hatchback',
+      round: 0.09, cornerF: 0.2, cornerR: 0.12,
       len: 3.85, wid: 1.66, hgt: 1.4,
       wheelR: 0.29, wheelW: 0.19, axleF: 1.2, axleR: -1.2, archHalf: 0.4,
       sill: 0.24, arch: 0.7, nose: 0.8, belt: 0.88,
@@ -47,6 +48,7 @@
     {
       // four doors and a trunk: the back glass ends on a deck at the belt, the body runs on
       id: 'sedan', name: 'Sedan',
+      round: 0.09, cornerF: 0.2, cornerR: 0.22,
       len: 4.55, wid: 1.74, hgt: 1.42,
       wheelR: 0.3, wheelW: 0.2, axleF: 1.42, axleR: -1.25, archHalf: 0.41,
       sill: 0.24, arch: 0.71, nose: 0.8, belt: 0.88,
@@ -59,6 +61,7 @@
     {
       // a taller wagon on bigger wheels, black cladding and arches, roof rails, three windows a side
       id: 'suv', name: 'Compact SUV',
+      round: 0.08, cornerF: 0.18, cornerR: 0.1,
       len: 4.45, wid: 1.84, hgt: 1.68,
       wheelR: 0.36, wheelW: 0.23, axleF: 1.37, axleR: -1.27, archHalf: 0.46,
       sill: 0.36, arch: 0.88, nose: 0.98, belt: 1.04,
@@ -66,7 +69,7 @@
       pillarA: 0.1,
       windows: [[null, [0.04, 0.0]], [[-0.08, -0.12], [-1.0, -0.98]], [[-1.12, -1.1], [-1.86, -1.74]]],
       seams: [0.93, 0.04, -0.08, -1.0], handles: [0.1, -0.94],
-      cladding: true, flareRole: 'trim', roofRails: true,
+      cladding: true, flareRole: 'trim', flareW: 0.05, roofRails: true,
       seats: { front: -0.35, rear: -1.25 },
       lights: 'rect', lightY: 0.8, lightX: 0.6, bumper: [0.42, 0.62], tail: [0.86, 1.02], tailX: 0.56,
     },
@@ -74,6 +77,7 @@
       // square and upright: flat bonnet, near-upright screen, slotted grille, big black flares,
       // round lamps, a spare wheel on the back
       id: 'jeep', name: 'Jeep',
+      round: 0.03, cornerF: 0.06, cornerR: 0.04, crown: 0, rake: 0.02,
       len: 4.0, wid: 1.8, hgt: 1.86,
       wheelR: 0.38, wheelW: 0.26, axleF: 1.3, axleR: -1.12, archHalf: 0.48,
       sill: 0.48, arch: 0.98, nose: 1.11, belt: 1.14,
@@ -89,6 +93,7 @@
     {
       // a cargo van: short bonnet, tall box, glass only in the front doors, split back doors
       id: 'van', name: 'Cargo van',
+      round: 0.07, cornerF: 0.2, cornerR: 0.04, crown: 0.015, rake: 0.1,
       len: 5.3, wid: 2.0, hgt: 2.25,
       wheelR: 0.36, wheelW: 0.24, axleF: 1.85, axleR: -1.55, archHalf: 0.45,
       sill: 0.34, arch: 0.86, nose: 1.05, belt: 1.2,
@@ -104,6 +109,7 @@
       // a split-screen microbus: flat front, two-tone with the V on its nose, little windows
       // all round, round lamps low on the face, engine in the back
       id: 'microbus', name: 'Microbus',
+      round: 0.13, cornerF: 0.18, cornerR: 0.04, crown: 0, rake: 0.04,
       len: 4.5, wid: 1.76, hgt: 1.95,
       wheelR: 0.32, wheelW: 0.2, axleF: 1.55, axleR: -0.95, archHalf: 0.41,
       sill: 0.3, arch: 0.72, nose: 1.08, belt: 1.1,
@@ -168,7 +174,8 @@
   // (black plastic), tyre, hub, light, indicator, tail, plate, glass (a see-through list), glassDark
   // (shiny black glass), chrome, grilleBar, tank, tankBand, stop (red sign).
   const SINK = { glass: 'glass', paint: 'paint', paint2: 'paint', paintDark: 'paint', chrome: 'chrome', grilleBar: 'chrome', light: 'chrome', glassDark: 'chrome', tank: 'chrome', tankBand: 'chrome' };
-  function make(S) {
+  // lite: a cheaper build for parked cars (no steering wheel, coarser corners)
+  function make(S, lite) {
     const lists = { solid: [], glass: [], paint: [], chrome: [] };
     const tri = (a, b, c, r) => lists[SINK[r] || 'solid'].push(a, b, c, r);
     const quad = (a, b, c, d, r) => (tri(a, b, c, r), tri(a, c, d, r));
@@ -239,18 +246,59 @@
     const fA = S.axleF + ah, fB = S.axleF - ah;
     const fw = S.hoodW ? S.hoodW / 2 : W; // half width of the front face
 
-    // ---- the body below the windows ---------------------------------------------------------
-    // above the wheel openings: nose, bonnet rising to the windscreen, the back (narrower bonnet
-    // as its own piece when hoodW is set)
-    if (S.hoodW) {
-      prism([[S.shield, yA], [L, yA], [L, S.nose - 0.03], [L - 0.06, S.nose], [S.shield, yB]], -fw, fw, 'paint');
-      prism([[bodyBack, yA], [S.shield, yA], [S.shield, yB], [bodyBack + 0.06, yB], [bodyBack, yB - 0.05]], -W, W, 'paint');
-      // front fenders: the body's full width over the front wheels, either side of the bonnet,
-      // stepping down at the front
-      for (const sd of [-1, 1]) prism([[S.shield, yA], [L, yA], [L, yA + 0.1], [L - 0.25, yA + 0.17], [S.shield, yA + 0.22]], sd * fw, sd * W, 'paint');
-    } else prism([[bodyBack, yA], [L, yA], [L, S.nose - 0.03], [L - 0.06, S.nose], [S.shield, yB], [bodyBack + 0.06, yB], [bodyBack, yB - 0.05]], -W, W, 'paint');
-    // below it: solid between the wheel openings that fall under the body
+    // ---- the body surface ---------------------------------------------------------------------
+    // Cars, vans and the like are lofted: cross-sections along the length with the sides tucked in
+    // at the sill, a rounded shoulder up to the belt, a crowned bonnet, corners rounded off seen
+    // from above and round wheel arches. Trucks with a narrow bonnet or a bed keep flat panels.
+    // round: shoulder radius; cornerF / cornerR: front and back corner radius seen from above;
+    // crown: how much the bonnet and boot rise in the middle.
+    const LOFT = S.loft !== false && !S.hoodW && !S.bed;
+    const rs = LOFT ? (S.round != null ? S.round : 0.08) : 0.04;
+    const rF = LOFT ? (S.cornerF != null ? S.cornerF : 0.18) : 0;
+    const rR = LOFT ? Math.min(S.cornerR != null ? S.cornerR : 0.16, Math.max(0.02, S.hatchBase - bodyBack - 0.02)) : 0;
+    const crown = LOFT ? (S.crown != null ? S.crown : 0.025) : 0;
+    // rake: how far the top of the front face sits back from its foot (the top of the bumper)
+    const rake = LOFT ? (S.rake != null ? S.rake : 0.08) : 0, yF0 = S.bumper[1];
+    const zFace = (y) => (y <= yF0 || !rake ? L : L - rake * Math.min(1, (y - yF0) / Math.max(0.05, S.nose - yF0)));
+    const yFaceMax = (z) => (rake && z > L - rake ? yF0 + ((S.nose - yF0) * (L - z)) / rake : Infinity);
+    // half width of the body seen from above at z
+    const wp = (z) => {
+      if (rF && z > L - rF) { const d = z - (L - rF); return W - rF + Math.sqrt(Math.max(0, rF * rF - d * d)); }
+      if (rR && z < bodyBack + rR) { const d = z - (bodyBack + rR); return W - rR + Math.sqrt(Math.max(0, rR * rR - d * d)); }
+      return W;
+    };
+    // the top edge of the body seen from the side, and how much the middle rises above it
+    const profTop = [[bodyBack, yB - 0.05], [bodyBack + 0.06, yB], [S.shield, yB], [L - 0.06, S.nose], [L, S.nose - 0.03]];
+    const topAt = (z) => {
+      for (let i = 0; i < profTop.length - 1; i++) {
+        const [z0, y0] = profTop[i], [z1, y1] = profTop[i + 1];
+        if (z <= z1 || i === profTop.length - 2) return y0 + ((y1 - y0) * Math.max(0, Math.min(1, (z - z0) / ((z1 - z0) || 1))));
+      }
+      return yB;
+    };
+    const crownAt = (z) => (z > S.shield ? crown * Math.min(1, (z - S.shield) / 0.3) : z < S.hatchBase - 0.02 ? crown * Math.min(1, (S.hatchBase - z) / 0.2) : 0);
+    // how far the side lies in from the outline at height y: tucked under at the sill, rounding
+    // over at the shoulder
+    const tuckH = 0.2, tuck = LOFT ? 0.035 : 0;
+    const inset = (y, top) => {
+      let d = 0;
+      const t = (y - S.sill) / tuckH;
+      if (t < 1) d = tuck * (1 - Math.max(0, t)) ** 2;
+      const s0 = top - rs;
+      if (LOFT && y > s0) {
+        const e = Math.min(rs, y - s0);
+        d = Math.max(d, rs - Math.sqrt(rs * rs - e * e));
+      }
+      return d;
+    };
+    const surfX = (z, y) => (LOFT ? wp(z) - inset(y, topAt(z)) : W);
+    // the wheel openings under the body, and the round top of each
     const opens = axles.filter((z) => z - ah < L && z + ah > bodyBack).map((z) => [z - ah, z + ah]).sort((p, q) => p[0] - q[0]);
+    const archCy = yA - ah;
+    const bottomAt = (z) => {
+      for (const [o0, o1] of opens) if (z >= o0 && z <= o1) { const d = z - (o0 + o1) / 2; return Math.max(S.sill, archCy + Math.sqrt(Math.max(0, ah * ah - d * d))); }
+      return S.sill;
+    };
     const solids = [];
     let at = bodyBack;
     for (const [o0, o1] of opens) {
@@ -258,7 +306,6 @@
       at = Math.max(at, o1);
     }
     if (L > at + 0.01) solids.push([at, L]);
-    for (const [z0, z1] of solids) box(-W, W, S.sill, yA, z0, z1, 'paint', { bottom: true });
     // the inner wheel wells, so nothing shows through the openings
     const wi = W - S.wheelW * (S.dual ? 2 : 1) - (S.dual ? 0.07 : 0.04);
     box(-wi, wi, S.sill, yA, bodyBack + 0.05, L - 0.05, 'paintDark', { bottom: true });
@@ -267,38 +314,136 @@
         wheel(sd, z);
         if (S.dual && z !== S.axleF) wheel(sd, z, true);
       }
-    // flared lips round the openings
     const flare = S.flareRole || 'paint', fwid = S.flareW || 0.03;
-    for (const [o0, o1] of opens)
-      for (const sd of [-1, 1]) {
-        const x0 = sd * W, x1 = sd * (W + fwid), a0 = o0 - 0.05, a1 = o1 + 0.05;
-        box(x0, x1, yA - 0.01, yA + 0.05, a0, a1, flare);
-        box(x0, x1, S.sill + 0.06, yA - 0.01, a0, a0 + 0.05, flare, { bottom: true });
-        box(x0, x1, S.sill + 0.06, yA - 0.01, a1 - 0.05, a1, flare, { bottom: true });
+    // a strip lying on the side of the body, z0..z1 long and y0..y1 high, `out` proud of it
+    const skin = (sd, z0, z1, y0, y1, out, r, nz, ny) => {
+      nz = nz || 1; ny = ny || 3;
+      for (let i = 0; i < nz; i++)
+        for (let k = 0; k < ny; k++) {
+          const za = z0 + ((z1 - z0) * i) / nz, zb = z0 + ((z1 - z0) * (i + 1)) / nz, ya = y0 + ((y1 - y0) * k) / ny, yb = y0 + ((y1 - y0) * (k + 1)) / ny;
+          const X = (z, y) => sd * (surfX(z, y) + out);
+          quad([X(za, ya), ya, za], [X(zb, ya), ya, zb], [X(zb, yb), yb, zb], [X(za, yb), yb, za], r);
+        }
+    };
+
+    if (LOFT) {
+      // stations along the length: evenly, closer round the corners, and through each arch
+      const zset = new Set();
+      const add = (a, b, n) => { for (let i = 0; i <= n; i++) zset.add(+(a + ((b - a) * i) / n).toFixed(4)); };
+      add(bodyBack, L, Math.ceil((L - bodyBack) / 0.45));
+      if (rF) add(L - rF, L, 3);
+      if (rake) add(L - rake, L, 2);
+      if (rR) add(bodyBack, bodyBack + rR, 2);
+      for (const [o0, o1] of opens) { add(o0, o1, 6); zset.add(+(o0 - 0.003).toFixed(4)); zset.add(+(o1 + 0.003).toFixed(4)); }
+      for (const z of [S.shield, S.hatchBase]) zset.add(+z.toFixed(4));
+      const st = [...zset].filter((z) => z >= bodyBack - 1e-6 && z <= L + 1e-6).sort((p, q) => p - q);
+      // a cross-section: [x, y] up one side from the bottom, over the shoulder, across the crown
+      const section = (z) => {
+        const bt = bottomAt(z), top = topAt(z), w = wp(z), c = crownAt(z);
+        const mid = Math.max(bt, S.sill + tuckH), s0 = Math.max(mid, top - rs);
+        const band = S.twoTone ? Math.min(Math.max(yB - 0.2, mid), s0) : (mid + s0) / 2;
+        const pts = [bt, mid, band, s0].map((y) => [w - inset(y, top), y]);
+        for (const a of [0.5, 1.05, Math.PI / 2]) pts.push([w - rs + rs * Math.cos(a), Math.max(s0, top - rs + rs * Math.sin(a))]);
+        const xs = Math.max(0.05, w - rs);
+        pts.push([xs * 0.5, top + c * 0.75], [0, top + c]);
+        const ym = yFaceMax(z);
+        if (ym < Infinity) for (const p of pts) p[1] = Math.max(bt, Math.min(p[1], ym));
+        return pts;
+      };
+      // two-tone: everything from the band under the windows up is the second colour, judged by
+      // height, so the raked nose keeps the body colour
+      const roleOf = (...ys) => (S.twoTone && Math.min(...ys) >= yB - 0.2 - 0.002 ? 'paint2' : 'paint');
+      let prev = null, pz = 0;
+      for (const z of st) {
+        const sec = section(z);
+        if (prev) {
+          for (const sd of [-1, 1])
+            for (let j = 0; j < sec.length - 1; j++)
+              quad([sd * prev[j][0], prev[j][1], pz], [sd * sec[j][0], sec[j][1], z], [sd * sec[j + 1][0], sec[j + 1][1], z], [sd * prev[j + 1][0], prev[j + 1][1], pz], roleOf(prev[j][1], sec[j][1]));
+          quad([-prev[0][0], prev[0][1], pz], [-sec[0][0], sec[0][1], z], [sec[0][0], sec[0][1], z], [prev[0][0], prev[0][1], pz], 'paintDark'); // underneath
+        }
+        prev = sec;
+        pz = z;
       }
+      // the two ends, flat faces the lamps and grille sit on
+      for (const z of [L, bodyBack]) {
+        const sec = section(z);
+        for (let j = 0; j < sec.length - 1; j++) quad([-sec[j][0], sec[j][1], z], [sec[j][0], sec[j][1], z], [sec[j + 1][0], sec[j + 1][1], z], [-sec[j + 1][0], sec[j + 1][1], z], roleOf(sec[j][1], sec[j + 1][1]));
+      }
+      for (const [o0, o1] of opens) {
+        const zc = (o0 + o1) / 2, n = 8;
+        for (const sd of [-1, 1]) {
+          // a black liner under each arch, so the opening reads as a hole
+          for (let k = 0; k < n; k++) {
+            const za = o0 + ((o1 - o0) * k) / n, zb = o0 + ((o1 - o0) * (k + 1)) / n, ya = bottomAt(za), yb = bottomAt(zb);
+            quad([sd * wi, ya, za], [sd * wi, yb, zb], [sd * (surfX(zb, yb) - 0.004), yb, zb], [sd * (surfX(za, ya) - 0.004), ya, za], 'trim');
+          }
+          // a lip following the arch round, and down each side of the opening to the sill
+          const r0 = ah, r1 = ah + (S.flareW ? 0.07 : 0.045);
+          const P = (th, r, out) => { const z = zc + r * Math.cos(th), y = Math.max(S.sill, archCy + r * Math.sin(th)); return [sd * (surfX(z, y) + out), y, z]; };
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * k) / 8, b = (Math.PI * (k + 1)) / 8;
+            quad(P(a, r0, fwid), P(b, r0, fwid), P(b, r1, fwid), P(a, r1, fwid), flare);
+            quad(P(a, r0, 0), P(b, r0, 0), P(b, r0, fwid), P(a, r0, fwid), flare);
+          }
+          for (const [za, zb] of [[o0 - (r1 - r0), o0], [o1, o1 + (r1 - r0)]]) {
+            skin(sd, za, zb, S.sill + 0.06, archCy, fwid, flare, 1, 1);
+            const ze = za < zc ? zb : za, ya = S.sill + 0.06, yb = archCy;
+            quad([sd * surfX(ze, ya), ya, ze], [sd * (surfX(ze, ya) + fwid), ya, ze], [sd * (surfX(ze, yb) + fwid), yb, ze], [sd * surfX(ze, yb), yb, ze], flare);
+          }
+        }
+      }
+    } else {
+      // above the wheel openings: nose, bonnet rising to the windscreen, the back (narrower bonnet
+      // as its own piece when hoodW is set)
+      if (S.hoodW) {
+        prism([[S.shield, yA], [L, yA], [L, S.nose - 0.03], [L - 0.06, S.nose], [S.shield, yB]], -fw, fw, 'paint');
+        prism([[bodyBack, yA], [S.shield, yA], [S.shield, yB], [bodyBack + 0.06, yB], [bodyBack, yB - 0.05]], -W, W, 'paint');
+        // front fenders: the body's full width over the front wheels, either side of the bonnet,
+        // stepping down at the front
+        for (const sd of [-1, 1]) prism([[S.shield, yA], [L, yA], [L, yA + 0.1], [L - 0.25, yA + 0.17], [S.shield, yA + 0.22]], sd * fw, sd * W, 'paint');
+      } else prism([[bodyBack, yA], [L, yA], [L, S.nose - 0.03], [L - 0.06, S.nose], [S.shield, yB], [bodyBack + 0.06, yB], [bodyBack, yB - 0.05]], -W, W, 'paint');
+      // below it: solid between the wheel openings that fall under the body
+      for (const [z0, z1] of solids) box(-W, W, S.sill, yA, z0, z1, 'paint', { bottom: true });
+      // flared lips round the openings
+      for (const [o0, o1] of opens)
+        for (const sd of [-1, 1]) {
+          const x0 = sd * W, x1 = sd * (W + fwid), a0 = o0 - 0.05, a1 = o1 + 0.05;
+          box(x0, x1, yA - 0.01, yA + 0.05, a0, a1, flare);
+          box(x0, x1, S.sill + 0.06, yA - 0.01, a0, a0 + 0.05, flare, { bottom: true });
+          box(x0, x1, S.sill + 0.06, yA - 0.01, a1 - 0.05, a1, flare, { bottom: true });
+        }
+    }
     for (const sd of [-1, 1]) {
       const x = sd * (W + 0.004);
       // a dark rocker strip between openings (black cladding all along on an SUV)
       for (const [z0, z1] of solids) {
-        if (S.cladding) box(sd * W, sd * (W + 0.02), S.sill, S.sill + 0.17, z0, z1, 'trim', { bottom: true });
+        if (LOFT) {
+          if (S.cladding) skin(sd, z0, z1, S.sill, S.sill + 0.17, 0.02, 'trim', Math.max(1, Math.round((z1 - z0) / 0.3)), 2);
+          else if (z0 > bodyBack + 0.01 && z1 < L - 0.01) skin(sd, z0, z1, S.sill, S.sill + 0.06, 0.004, 'trim', 1, 1);
+        } else if (S.cladding) box(sd * W, sd * (W + 0.02), S.sill, S.sill + 0.17, z0, z1, 'trim', { bottom: true });
         else if (z0 > bodyBack + 0.01 && z1 < L - 0.01) quad([x, S.sill, z0], [x, S.sill, z1], [x, S.sill + 0.06, z1], [x, S.sill + 0.06, z0], 'trim');
       }
       // door seams, each door's handle a little ahead of its back edge
       const bF = S.b ? S.b[0] + S.bw / 2 : 0, bR = S.b ? S.b[0] - S.bw / 2 : 0;
       const seams = S.seams || (S.doors === 4 ? [S.shield - 0.02, bF, bR, S.rearSeam] : [S.shield - 0.02, bR]);
       const handles = S.handles || (S.doors === 4 ? [bF + 0.06, S.rearSeam + 0.06] : [bR + 0.06]);
-      for (const zs of seams)
-        quad([x, S.sill + 0.06, zs - 0.012], [x, S.sill + 0.06, zs + 0.012], [x, yB, zs + 0.012], [x, yB, zs - 0.012], 'paintDark');
-      const hx = x + sd * 0.004;
-      for (const h of handles) box(hx, hx + sd * 0.018, yB - 0.1, yB - 0.065, h, h + 0.12, 'trim');
+      for (const zs of seams) {
+        if (LOFT) skin(sd, zs - 0.012, zs + 0.012, Math.max(S.sill + 0.06, bottomAt(zs) + 0.02), yB, 0.003, 'paintDark', 1, 4);
+        else quad([x, S.sill + 0.06, zs - 0.012], [x, S.sill + 0.06, zs + 0.012], [x, yB, zs + 0.012], [x, yB, zs - 0.012], 'paintDark');
+      }
+      for (const h of handles) {
+        const hx = sd * (surfX(h + 0.06, yB - 0.08) + 0.004);
+        box(hx, hx + sd * 0.018, yB - 0.1, yB - 0.065, h, h + 0.12, 'trim');
+      }
       // black rub rails along a bus
       for (const ys of S.stripes || []) box(sd * W, sd * (W + 0.025), ys - 0.035, ys + 0.035, bodyBack + 0.05, S.shield - 0.05, 'trim');
-      // two-tone: the light colour comes down a band under the windows
-      if (S.twoTone) quad([x, yB - 0.2, bodyBack + 0.06], [x, yB - 0.2, L - 0.06], [x, yB, L - 0.06], [x, yB, bodyBack + 0.06], 'paint2');
+      // two-tone: the light colour comes down a band under the windows (a lofted body has it built in)
+      if (S.twoTone && !LOFT) quad([x, yB - 0.2, bodyBack + 0.06], [x, yB - 0.2, L - 0.06], [x, yB, L - 0.06], [x, yB, bodyBack + 0.06], 'paint2');
     }
 
     // ---- the cabin: pillars, roof and glass on four leaning planes ----------------------------
-    const hw0 = W - 0.04, hw1 = W - S.tumble, H = yR - yB;
+    const hw0 = W - Math.max(0.04, rs), hw1 = hw0 - (S.tumble - 0.04), H = yR - yB;
     // a point on a side: v = 0 at the belt to 1 at the roof, z where it crosses height v
     const sideP = (sd, z, v) => [sd * (hw0 + (hw1 - hw0) * v), yB + H * v, z];
     const lineZ = (pair, v) => pair[0] + (pair[1] - pair[0]) * v;
@@ -364,7 +509,12 @@
     for (const [x0, x1] of [[-0.75, -0.1], [0.02, 0.67]]) box(x0 * hw0, x1 * hw0, yB + 0.025, yB + 0.045, S.shield - 0.05, S.shield - 0.02, 'trim');
     // roof, with the headliner under it
     const roof = [[-hw1, yR, S.shieldTop], [hw1, yR, S.shieldTop], [hw1, yR, S.roofBack], [-hw1, yR, S.roofBack]];
-    quad(roof[0], roof[1], roof[2], roof[3], top);
+    if (LOFT) {
+      // a bevelled edge all round, the middle a little raised
+      const bv = 0.06, inner = [[-hw1 + bv, yR + 0.02, S.shieldTop - bv], [hw1 - bv, yR + 0.02, S.shieldTop - bv], [hw1 - bv, yR + 0.02, S.roofBack + bv], [-hw1 + bv, yR + 0.02, S.roofBack + bv]];
+      quad(inner[0], inner[1], inner[2], inner[3], top);
+      for (let i = 0; i < 4; i++) quad(roof[i], roof[(i + 1) % 4], inner[(i + 1) % 4], inner[i], top);
+    } else quad(roof[0], roof[1], roof[2], roof[3], top);
     quad(...roof.map((p) => [p[0] * 0.98, yR - 0.02, p[2]]), 'interior');
     if (S.roofRails)
       for (const sd of [-1, 1]) box(sd * (hw1 - 0.12), sd * (hw1 - 0.06), yR, yR + 0.05, S.roofBack + 0.12, S.shieldTop - 0.25, 'trim');
@@ -380,7 +530,7 @@
     box(-hw0 + 0.04, hw0 - 0.04, yB, yB + 0.13, S.shield - 0.42, S.shield - 0.06, 'interiorDark', { bottom: true });
     // the steering wheel, on the driver's (+x) side: a ring tilted back toward the driver, three
     // spokes, a hub and the column into the dash
-    {
+    if (!lite) {
       const tilt = 0.45, C = [Math.min(0.36, hw0 - 0.45) + (W > 1 ? 0.25 : 0), yB + 0.15, S.shield - 0.52], Rw = 0.17, tube = 0.022, n = 12;
       const vv = [0, Math.cos(tilt), Math.sin(tilt)], nn = [0, -Math.sin(tilt), Math.cos(tilt)];
       const P = (r, a, d) => [C[0] + r * Math.cos(a), C[1] + vv[1] * r * Math.sin(a) + nn[1] * d, C[2] + vv[2] * r * Math.sin(a) + nn[2] * d];
@@ -413,10 +563,40 @@
     // body front face runs from the sill to the bonnet edge (S.nose). Car layout from top to
     // bottom: a strip of body, the light row (black panel, chrome-ringed lamps, barred grille,
     // corner indicators), a strip of body, the wrap-round bumper with the plate, valance and lip.
-    const fz = L, ly = S.lightY, lx = S.lightX, lr = S.lightR || 0.072, [bu0, bu1] = S.bumper, bRole = S.bumperRole || 'trim';
+    const fz = LOFT ? zFace(S.lightY) : L, ly = S.lightY, lx = S.lightX, lr = S.lightR || 0.072, [bu0, bu1] = S.bumper, bRole = S.bumperRole || 'trim';
     const fquad = (x0, x1, y0, y1, z, r) => quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], r);
     const grille = S.grille || 'bars';
-    if (S.lightPanel !== false) box(-(fw - 0.17), fw - 0.17, ly - 0.075, ly + 0.075, fz - 0.02, fz + 0.008, 'trim');
+    const ff = LOFT ? wp(L) : fw; // half width of the flat front face
+    // a band round one end of the body that follows its rounded corners: e = 1 front, -1 back;
+    // y0..y1 high, out(nz) metres proud (nz = how square-on to the end it is), from zIn metres back
+    // along the side round to |x| = xIn
+    const endBand = (e, sd, y0, y1, out, zIn, xIn, r) => {
+      // at the front the band sits back on the raked face
+      const back = e > 0 ? L - zFace((y0 + y1) / 2) : 0;
+      const zEnd = (e > 0 ? L : bodyBack) - back, rc = Math.max(0.001, e > 0 ? rF : rR), zc = zEnd - e * rc, zs = zEnd - e * zIn;
+      const pts = [[wp(zs + back), zs]];
+      const ks = lite ? 4 : 8;
+      for (let k = 0; k <= ks; k++) {
+        const ang = ((Math.PI / 2) * k) / ks, p = [W - rc + rc * Math.cos(ang), zc + e * rc * Math.sin(ang)];
+        if (e * (p[1] - zs) > 0.002 && p[0] > xIn + 0.002) pts.push(p);
+      }
+      pts.push([Math.min(xIn, pts[pts.length - 1][0]), zEnd]);
+      const nrm = pts.map((p, i) => {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+        let tx = b[0] - a[0], tz = b[1] - a[1];
+        const l = Math.hypot(tx, tz) || 1;
+        tx /= l; tz /= l;
+        return e > 0 ? [tz, -tx] : [-tz, tx];
+      });
+      const O = (i, d) => { const o = typeof d === 'function' ? d(Math.abs(nrm[i][1])) : d; return [sd * (pts[i][0] + nrm[i][0] * o), pts[i][1] + nrm[i][1] * o]; };
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = O(i, out), b = O(i + 1, out), ai = O(i, -0.05), bi = O(i + 1, -0.05);
+        quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], r);
+        quad([a[0], y1, a[1]], [b[0], y1, b[1]], [bi[0], y1, bi[1]], [ai[0], y1, ai[1]], r);
+        quad([a[0], y0, a[1]], [b[0], y0, b[1]], [bi[0], y0, bi[1]], [ai[0], y0, ai[1]], r);
+      }
+    };
+    if (S.lightPanel !== false) box(-Math.min(fw - 0.17, ff - 0.01), Math.min(fw - 0.17, ff - 0.01), ly - 0.075, ly + 0.075, fz - 0.02, fz + 0.008, 'trim');
     if (grille === 'bars') {
       const gx = lx - 0.15;
       for (const yb of [-0.04, 0, 0.04]) box(-gx, gx, ly + yb - 0.007, ly + yb + 0.007, fz, fz + 0.016, 'grilleBar');
@@ -432,8 +612,8 @@
     if (S.twoTone) {
       // the V on the nose, in the light colour
       const zv = fz + 0.004, yt = yB - 0.02;
-      quad([-fw * 0.8, yt, zv], [fw * 0.8, yt, zv], [0.2, yt - 0.45, zv], [-0.2, yt - 0.45, zv], 'paint2');
-      fquad(-fw + 0.02, fw - 0.02, yt - 0.06, yt, zv + 0.001, 'paint2');
+      quad([-ff * 0.8, yt, zv], [ff * 0.8, yt, zv], [0.2, yt - 0.45, zv], [-0.2, yt - 0.45, zv], 'paint2');
+      fquad(-ff + 0.02, ff - 0.02, yt - 0.06, yt, zv + 0.001, 'paint2');
     }
     for (const sd of [-1, 1]) {
       if (S.lights === 'round') {
@@ -444,14 +624,23 @@
         box(sd * (lx - 0.095), sd * (lx + 0.095), ly - 0.042, ly + 0.042, fz, fz + 0.02, 'light');
       }
       // indicators wrapping the corners
-      box(sd * (fw - 0.16), sd * (fw + 0.006), ly - 0.05, ly + 0.05, fz - 0.07, fz + 0.01, 'indicator');
+      if (LOFT) endBand(1, sd, ly - 0.05, ly + 0.05, 0.006, 0.12, ff - 0.14, 'indicator');
+      else box(sd * (fw - 0.16), sd * (fw + 0.006), ly - 0.05, ly + 0.05, fz - 0.07, fz + 0.01, 'indicator');
       // side markers just behind the front wheels
-      box(sd * W, sd * (W + 0.008), ly - 0.02, ly + 0.02, fB - 0.2, fB - 0.12, 'indicator');
+      const smx = sd * surfX(fB - 0.16, ly);
+      box(smx, smx + sd * 0.008, ly - 0.02, ly + 0.02, fB - 0.2, fB - 0.12, 'indicator');
     }
     // the bumpers: a thick bar across each end, returning down the sides (not at a bed's end)
     const rb = S.rearBumper || S.bumper;
     for (const e of [1, -1]) {
       const [y0, y1] = e > 0 ? S.bumper : rb, z0 = e * (L - 0.1), z1 = e * (L + 0.09);
+      if (LOFT) {
+        // wrapped round the rounded corners: 9 cm proud across the end, 2 cm along the sides
+        for (const sd of [-1, 1]) endBand(e, sd, y0, y1, (nz) => 0.02 + 0.07 * nz, 0.32, 0, e > 0 ? bRole : 'trim');
+        const lx2 = (e > 0 ? wp(L) : wp(bodyBack)) - 0.04;
+        box(-lx2, lx2, S.sill, S.sill + 0.035, Math.min(e * (L - 0.05), e * (L + 0.035)), Math.max(e * (L - 0.05), e * (L + 0.035)), 'trim', { bottom: true });
+        continue;
+      }
       box(-W - 0.02, W + 0.02, y0, y1, Math.min(z0, z1), Math.max(z0, z1), e > 0 ? bRole : 'trim', { bottom: true });
       if (e < 0 && S.bed) continue;
       for (const sd of [-1, 1]) box(sd * W, sd * (W + 0.02), y0, y1, Math.min(e * (L - 0.32), z0), Math.max(e * (L - 0.32), z0), e > 0 ? bRole : 'trim', { bottom: true });
@@ -463,7 +652,8 @@
       const hood = (z) => S.nose + ((yB - S.nose) * (L - 0.06 - z)) / (L - 0.06 - S.shield);
       for (const xc of [-fw * 0.53, fw * 0.53]) {
         const za = L - 0.08, zb = S.shield + 0.04;
-        quad([xc - 0.008, hood(za) + 0.004, za], [xc + 0.008, hood(za) + 0.004, za], [xc + 0.008, hood(zb) + 0.004, zb], [xc - 0.008, hood(zb) + 0.004, zb], 'paintDark');
+        const cr = (z) => crownAt(z) * Math.max(0, 1 - (xc / Math.max(0.05, wp(z) - rs)) ** 2);
+        quad([xc - 0.008, hood(za) + cr(za) + 0.004, za], [xc + 0.008, hood(za) + cr(za) + 0.004, za], [xc + 0.008, hood(zb) + cr(zb) + 0.004, zb], [xc - 0.008, hood(zb) + cr(zb) + 0.004, zb], 'paintDark');
       }
     }
     // mirrors on stalks at the bottom of the windscreen pillars
@@ -481,15 +671,23 @@
     // ---- back -------------------------------------------------------------------------------
     const rz = -L, [t0, t1] = S.tail || [0.555, 0.76], tx = S.tailX || 0.46;
     if (S.trunk) {
-      const zt = S.hatchBase - 0.06, xt = W - 0.07, yt = yB + 0.004, sm = 0.008;
+      // the boot lid: across behind the back glass, back along each side, down across the back face
+      const zt = S.hatchBase - 0.06, sm = 0.008, xt = Math.min(W - 0.07, wp(zt) - rs - 0.01), xr = Math.min(W - 0.07, wp(rz) - Math.max(0.03, rs * 0.6));
+      const yt = yB + 0.004 + crownAt(zt) * (1 - (xt / Math.max(0.05, wp(zt) - rs)) ** 2);
       quad([-xt, yt, zt - sm], [xt, yt, zt - sm], [xt, yt, zt + sm], [-xt, yt, zt + sm], 'paintDark');
-      for (const sd of [-1, 1]) quad([sd * xt - sm, yt, zt], [sd * xt + sm, yt, zt], [sd * xt + sm, yt - 0.04, rz], [sd * xt - sm, yt - 0.04, rz], 'paintDark');
-      quad([-xt, 0.785 - sm, rz - 0.003], [xt, 0.785 - sm, rz - 0.003], [xt, 0.785 + sm, rz - 0.003], [-xt, 0.785 + sm, rz - 0.003], 'paintDark');
+      for (const sd of [-1, 1]) quad([sd * xt - sm, yt, zt], [sd * xt + sm, yt, zt], [sd * xr + sm, yB - 0.04, rz], [sd * xr - sm, yB - 0.04, rz], 'paintDark');
+      quad([-xr, 0.785 - sm, rz - 0.003], [xr, 0.785 - sm, rz - 0.003], [xr, 0.785 + sm, rz - 0.003], [-xr, 0.785 + sm, rz - 0.003], 'paintDark');
     }
     const tm = t0 + (t1 - t0) * 0.27;
     for (const sd of [-1, 1]) {
-      box(sd * tx, sd * (W + 0.004), tm, t1, rz - 0.012, rz + 0.04, 'tail');
-      box(sd * tx, sd * (W + 0.004), t0, tm, rz - 0.012, rz + 0.04, 'indicator');
+      if (LOFT) {
+        // wrapped round the back corners
+        endBand(-1, sd, tm, t1, 0.012, 0.1, tx, 'tail');
+        endBand(-1, sd, t0, tm, 0.012, 0.1, tx, 'indicator');
+      } else {
+        box(sd * tx, sd * (W + 0.004), tm, t1, rz - 0.012, rz + 0.04, 'tail');
+        box(sd * tx, sd * (W + 0.004), t0, tm, rz - 0.012, rz + 0.04, 'indicator');
+      }
       box(sd * tx, sd * (tx + 0.1), t0, tm, rz - 0.016, rz + 0.04, 'light'); // reversing lamp
     }
     if (S.rearDoors) {
@@ -572,20 +770,21 @@
     return out;
   }
   const cache = new Map();
-  Ve.shape = function (id) {
+  Ve.shape = function (id, lite) {
     const S = Ve.get(id);
     if (!S) return null;
-    let m = cache.get(id);
-    if (!m) cache.set(id, (m = make(S)));
+    const key = lite ? id + ':lite' : id;
+    let m = cache.get(key);
+    if (!m) cache.set(key, (m = make(S, !!lite)));
     return m;
   };
 
   // Put one vehicle into triangle sinks {solid, glass, paint, chrome}, each with .tri(a, b, c,
   // colour); a missing paint/chrome sink falls back to solid, a missing glass sink drops the glass.
   // pal maps a role to a colour. o: {x, y, z, ang, s} like Geo.box (local +z turns to
-  // (-sin ang, cos ang) in x/z).
+  // (-sin ang, cos ang) in x/z); o.lite takes the cheaper build parked cars use.
   Ve.emit = function (id, sinks, pal, o) {
-    const m = Ve.shape(id);
+    const m = Ve.shape(id, o.lite);
     if (!m) return 0;
     const cs = Math.cos(o.ang || 0), sn = Math.sin(o.ang || 0), s = o.s || 1;
     const P = (pos, j) => {
