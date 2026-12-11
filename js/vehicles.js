@@ -25,6 +25,18 @@
       seats: { front: -0.38, rear: -1.18 },
       lights: 'round', lightY: 0.63, lightX: 0.51, bumper: [0.36, 0.5],
     },
+    {
+      // four doors and a trunk: the back glass ends on a deck at the belt, the body runs on
+      id: 'sedan', name: 'Sedan',
+      len: 4.55, wid: 1.74, hgt: 1.42,
+      wheelR: 0.3, wheelW: 0.2, axleF: 1.42, axleR: -1.25, archHalf: 0.41,
+      sill: 0.24, arch: 0.71, nose: 0.8, belt: 0.88,
+      shield: 0.78, shieldTop: 0.16, roofBack: -0.72, hatchBase: -1.3, tumble: 0.15,
+      pillarA: 0.1, b: [-0.12, -0.14], bw: 0.1, c: [-0.86, -0.56],
+      doors: 4, rearSeam: -0.8, trunk: true,
+      seats: { front: -0.2, rear: -0.78, rearTop: 0.2 },
+      lights: 'round', lightY: 0.63, lightX: 0.55, bumper: [0.36, 0.5],
+    },
   ];
   Ve.byId = {};
   for (const t of Ve.TYPES) Ve.byId[t.id] = t;
@@ -113,12 +125,16 @@
     for (const sd of [-1, 1]) {
       const x = sd * (W + 0.004);
       quad([x, S.sill, rA], [x, S.sill, fB], [x, S.sill + 0.06, fB], [x, S.sill + 0.06, rA], 'trim');
-      for (const zs of [S.shield - 0.02, S.b[0] - S.bw / 2])
+      // seams: front edge of the front door, then each door's back edge; a handle just ahead of it.
+      // Two doors: the one door ends at the back of the middle pillar. Four: the front door ends at
+      // the front of it, the rear door starts at its back and ends at S.rearSeam.
+      const bF = S.b[0] + S.bw / 2, bR = S.b[0] - S.bw / 2;
+      const seams = S.doors === 4 ? [S.shield - 0.02, bF, bR, S.rearSeam] : [S.shield - 0.02, bR];
+      const backs = S.doors === 4 ? [bF, S.rearSeam] : [bR];
+      for (const zs of seams)
         quad([x, S.sill + 0.06, zs - 0.012], [x, S.sill + 0.06, zs + 0.012], [x, yB, zs + 0.012], [x, yB, zs - 0.012], 'paintDark');
-      // door handle
-      // on the door, just ahead of its back seam (the seam is at the back of the middle pillar)
-      const dr = S.b[0] - S.bw / 2, hx = x + sd * 0.004;
-      box(hx, hx + sd * 0.018, yB - 0.1, yB - 0.065, dr + 0.06, dr + 0.18, 'trim');
+      const hx = x + sd * 0.004;
+      for (const dr of backs) box(hx, hx + sd * 0.018, yB - 0.1, yB - 0.065, dr + 0.06, dr + 0.18, 'trim');
     }
 
     // ---- the cabin: pillars, roof and glass on four leaning planes ----------------------------
@@ -205,7 +221,7 @@
     const room = H - 0.08; // headrests stay under the headliner
     seat(0.13, 0.6, S.seats.front, room - 0.17, [0.365]);
     seat(-0.6, -0.13, S.seats.front, room - 0.17, [-0.365]);
-    seat(-hw0 + 0.1, hw0 - 0.1, S.seats.rear, room - 0.22, [-0.4, 0.4]);
+    seat(-hw0 + 0.1, hw0 - 0.1, S.seats.rear, S.seats.rearTop || room - 0.22, [-0.4, 0.4]); // under the back glass on a sedan
 
     // ---- front ------------------------------------------------------------------------------
     // body front face runs from the sill to the bonnet edge (S.nose); from top to bottom: a strip
@@ -251,6 +267,12 @@
 
     // ---- back -------------------------------------------------------------------------------
     const rz = -L;
+    if (S.trunk) {
+      const zt = S.hatchBase - 0.06, xt = W - 0.07, yt = yB + 0.004, sm = 0.008;
+      quad([-xt, yt, zt - sm], [xt, yt, zt - sm], [xt, yt, zt + sm], [-xt, yt, zt + sm], 'paintDark');
+      for (const sd of [-1, 1]) quad([sd * xt - sm, yt, zt], [sd * xt + sm, yt, zt], [sd * xt + sm, yt - 0.04, rz], [sd * xt - sm, yt - 0.04, rz], 'paintDark');
+      quad([-xt, 0.785 - sm, rz - 0.003], [xt, 0.785 - sm, rz - 0.003], [xt, 0.785 + sm, rz - 0.003], [-xt, 0.785 + sm, rz - 0.003], 'paintDark');
+    }
     for (const sd of [-1, 1]) {
       box(sd * 0.46, sd * (W + 0.004), 0.6, 0.76, rz - 0.012, rz + 0.04, 'tail');
       box(sd * 0.46, sd * (W + 0.004), 0.555, 0.6, rz - 0.012, rz + 0.04, 'indicator');
@@ -308,6 +330,9 @@
     return m.count;
   };
 
+  // A seeded body for a parked car.
+  Ve.PARKED = ['hatchback', 'sedan', 'sedan'];
+  Ve.parkedShape = (seed) => Ve.PARKED[Math.abs(Math.floor(Math.sin(seed * 3.7 + 1.3) * 1e4)) % Ve.PARKED.length];
   // A seeded pick of paint and interior for a parked car.
   Ve.colours = function (seed) {
     const h = (n) => {

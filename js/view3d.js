@@ -2972,7 +2972,7 @@
     }
     if (o.t === 'car' && MB.vehicles) {
       const seed = Math.round(o.u * 131 + o.v * 17), vc = MB.vehicles.colours(seed);
-      MB.vehicles.emit('hatchback', { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, vehPal(o.color || vc.paint, vc.interior), { x: c[0], y: g, z: -c[1], ang: angV });
+      MB.vehicles.emit(MB.vehicles.parkedShape(seed), { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, vehPal(o.color || vc.paint, vc.interior), { x: c[0], y: g, z: -c[1], ang: angV });
       return;
     }
     if (o.t === 'car') {
