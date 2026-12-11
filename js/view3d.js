@@ -1394,14 +1394,17 @@
     // wall, its floor about half a metre up with steps to the door; other buildings sit on a slab
     // with a low concrete band showing.
     const isHouse = (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
-    const zG = zBase != null ? zBase : Tn.padHeight(b), lift = !b._sec && isHouse ? FOUND_LIFT : 0;
+    // A section standing on the ground shares the main part's ground and foundation (a wing of a
+    // house is lifted with it); one standing on another part starts where that part ends.
+    const groundSec = b._sec && !(b._lift > 0) && b._zG != null;
+    const zG = groundSec ? b._zG : zBase != null ? zBase : Tn.padHeight(b), lift = groundSec ? b._found : !b._sec && isHouse ? FOUND_LIFT : 0;
     const fp = ccw(r.footprint), z0 = zG + lift, fh = r.floorHeight || type.floorHeight || 3.2, winStart = wins.length;
     const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null; // a designed building: one rule per side
     const wallCol = col(r.wallColor), roofCol = col(r.roofColor), trim = col(r.trimColor);
-    const wc = wallClass(r.wallMaterial), fk = rules ? null : facadeKind(r, type, fp, fh), storefront = !!(type.setbacks && type.setbacks.front === 0);
+    const wc = wallClass(r.wallMaterial), fk = facadeKind(r, type, fp, fh), storefront = !!(type.setbacks && type.setbacks.front === 0);
     // a designed building's other sections: each is built like a building of its own, at its own height
     if (r.sections && !b._sec) {
-      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, z0 + s.z);
+      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: zG, _found: lift, _porch: !!(b.yard && b.yard.porch), resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, z0 + s.z);
     }
     let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : lift ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
     if (type.stepBack && r.floors >= 10 && !rules) {
@@ -1420,7 +1423,7 @@
     if (!lowDetail) {
       // clapboard and shingle get corner boards; shops and blocks of two storeys or more a belt
       // course where the ground floor ends
-      if (wc === 'siding' && !/log/.test(r.wallMaterial || '')) for (const part of body) cornerBoards(geo, part.poly, part === body[0] ? (lift ? z0 + 0.24 : z0 + 0.4) : part.a, part.b - 0.02, trim);
+      if (wc === 'siding' && !/log/.test(r.wallMaterial || '')) for (const part of body) cornerBoards(geo, part.poly, part !== body[0] || (b._sec && b._lift > 0) ? part.a : lift ? z0 + 0.24 : z0 + 0.4, part.b - 0.02, trim);
       if ((fk === 'shop' || fk === 'block' || storefront) && r.floors >= 2 && wc !== 'glass') band(geo, body[0].poly, z0 + fh - 0.08, z0 + fh + 0.12, 0.045, wc === 'masonry' ? col(STONE_TRIM) : trim);
     }
     const roofPoly = body[body.length - 1].poly;
@@ -1440,7 +1443,7 @@
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
       cap(geo, roofPoly, top + 0.12, roofCol);
-      if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol);
+      if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol, isHouse);
       peak = top + lip;
       if (r.features.includes('ac-units')) {
         const c = P.centroid(roofPoly);
@@ -1547,7 +1550,7 @@
     // sides, blank party walls, and a rhythm that suits what the building is.
     const spec = WINDOWS[r.windowStyle] || WINDOWS['double-hung-1over1'];
     const glass = col(r.windowStyle === 'curtain-wall' ? 0x5d7f95 : 0x26323e);
-    const kind = fk, seed = (B_hash(b.seed | 0) % 9973) + 1;
+    const kind = rules ? null : fk, seed = (B_hash(b.seed | 0) % 9973) + 1;
     const frontI = rules ? -1 : frontWallOf(fp, r.frontDir);
     // the yard's own choices (yard.js): a door moved by hand, sides with their windows taken off
     const spot = !rules && MB.yard ? MB.yard.door(b, fp) : null, doorI = spot ? spot.i : frontI;
@@ -1761,8 +1764,8 @@
   // the top of a flat-roofed wall: a deep cornice on masonry and boards, a slim metal coping on
   // glass and panels and a plain one on warehouses
   // (adobe and stucco just get a plain cap in their own colour, as a pueblo or mission wall does)
-  function cornice(geo, poly, zt, wc, fk, trim, mat, wallCol) {
-    const soft = (/adobe|stucco/.test(mat || '') || (fk === 'house' && wc === 'masonry')) && wallCol; // a small house in masonry: no grand cornice either
+  function cornice(geo, poly, zt, wc, fk, trim, mat, wallCol, home) {
+    const soft = (/adobe|stucco/.test(mat || '') || (home && wc === 'masonry')) && wallCol; // a house in masonry: no grand cornice either
     const thin = wc === 'glass' || fk === 'band', plain = fk === 'industrial' || soft;
     const o = thin ? 0.06 : soft ? 0.05 : plain ? 0.08 : 0.26, h = thin ? 0.22 : soft ? 0.15 : plain ? 0.2 : 0.42;
     const k = thin ? col('#6b6f74') : soft ? shadeRgb(wallCol, 1.05) : plain ? col('#a3a09a') : wc === 'masonry' ? shadeRgb(trim, 0.88) : shadeRgb(trim, 0.95);
@@ -1829,7 +1832,7 @@
   // With the floor up on its foundation, every door at floor level gets steps up to it (unless a
   // porch is there), and garage doors run down to the ground.
   function liftedDoors(geo, b, wins, from, zG, z0, lift) {
-    const porch = b.yard && b.yard.porch;
+    const porch = (b.yard && b.yard.porch) || b._porch;
     const stepK = col('#a3a09a');
     for (let i = from; i < wins.length; i++) {
       const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1, bottom = w.z - w.h / 2;
