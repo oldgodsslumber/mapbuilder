@@ -1374,6 +1374,24 @@
       out.pitch = gap;
       return out;
     }
+    if (kind === 'house' && role === 'front') {
+      // A house front has windows beside its door: bays about 2.4 m apart (a house's rooms are
+      // smaller than a block's), an odd number so the door takes the middle one, and never so few
+      // that the door's bay is the only one (that left a narrow front with no windows at all).
+      // Each bay needs 1.6 m so the windows either side clear the door.
+      const fits = (k) => inner / k >= 1.6;
+      n = Math.max(1, Math.floor(inner / Math.min(o.spacing, 2.4)));
+      if (o.door) {
+        if (n % 2 === 0) n = fits(n + 1) ? n + 1 : n - 1;
+        if (n < 3 && fits(3)) n = 3;
+        if (n < 3) {
+          // too narrow for three bays: a window each side of the door, as wide apart as it can be
+          const off = Math.min(len / 2 - m - 0.5, 1.6);
+          if (off >= 1.45) { out.cols.push(len / 2 - off, len / 2 + off); out.pitch = Math.min(o.spacing, off * 2 - 0.2); return out; }
+          n = 1;
+        }
+      }
+    }
     if (o.door && n > 1 && n % 2 === 0) n--; // an odd count puts the door in the middle bay
     const even = () => {
       const gap = inner / n;
@@ -1412,6 +1430,13 @@
 
   // Where a building's doors are on the map: [{x, y, nx, ny}], (nx, ny) pointing out of the wall.
   // The same choice addBuilding makes below, so a front walk can lead to the door that is drawn.
+  // The openings one building gets, for checks: [{x, y, z, w, h, nx, ny, solid}] (map metres,
+  // (nx, ny) out of the wall). Builds the building into a scratch geometry.
+  V3.openingsOf = function (b) {
+    const wins = [];
+    addBuilding(new Geo(true, true), wins, b);
+    return wins.map((w) => ({ x: w.x, y: w.y, z: w.z, w: w.w, h: w.h, nx: w.nx, ny: w.ny, solid: !!w.solid }));
+  };
   V3.doors = function (b) {
     const r = b.resolved;
     if (!r || !r.footprint || r.footprint.length < 3) return [];
