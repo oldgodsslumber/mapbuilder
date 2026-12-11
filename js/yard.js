@@ -193,7 +193,10 @@
     if (!(pr.front || pr.back || y.awning || y.carport)) return null;
     // steps: [{x, y, nx, ny, hw, z}] down from z (above the floor) to the ground, out along (nx, ny)
     // covers: [{x, y}] doors a porch stands at (they get no steps of their own)
-    const out = { boxes: [], awnings: [], doors: [], outlines: [], steps: [], covers: [] };
+    // roofs: [{pts: [4 corners: wall left, wall right, front right, front left], hi, lo}] a sloped
+    //   porch roof, its underside hi above the floor at the wall and lo at the front edge
+    // porchAreas: [{a, tx, ty, nx, ny, c, W, dp, d, style, front, deckTop}] for the garden (furniture)
+    const out = { boxes: [], awnings: [], doors: [], outlines: [], steps: [], covers: [], roofs: [], porchAreas: [] };
     const fh = r.floorHeight || 3;
     const fp = Y.ccw(r.footprint);
     // the wall a door stands on, and where along it
@@ -210,7 +213,7 @@
     };
     // a porch on wall w at door distance d: a deck built up from the ground to just under the floor,
     // steps down off its front, and (unless a stoop) posts, a rail and a roof
-    const porch = (w, style) => {
+    const porch = (w, style, front) => {
       const { a, len, tx, ty, d } = w, nx = ty, ny = -tx, ang = Math.atan2(ty, tx);
       const at = (s2, o) => [a[0] + tx * s2 + nx * o, a[1] + ty * s2 + ny * o];
       const box = (s2, o, hx, hy, z0, z1, color, ground) => {
@@ -228,11 +231,15 @@
       const dpnt = at(d, 0);
       out.covers.push({ x: dpnt[0], y: dpnt[1] });
       out.outlines.push({ kind: 'porch', polygon: [at(c - W / 2, 0), at(c + W / 2, 0), at(c + W / 2, dp), at(c - W / 2, dp)] });
+      out.porchAreas.push({ a, tx, ty, nx, ny, c, W, dp, d, style, front: !!front, deckTop });
       if (stoop) return false;
-      const top = Math.min(2.7, fh - 0.3), n = Math.max(2, Math.round(W / 2.6) + 1), posts = [];
+      // posts carry a beam; the roof slopes down to it from the wall, tucked in under the eaves
+      const top = Math.min(2.45, fh - 0.55), hi = Math.min(fh - 0.08, top + dp * 0.35), n = Math.max(2, Math.round(W / 2.6) + 1), posts = [];
       for (let i = 0; i < n; i++) posts.push(c - W / 2 + 0.1 + ((W - 0.2) * i) / (n - 1));
-      for (const s2 of posts) box(s2, dp - 0.1, 0.07, 0.07, deckTop, top, 'trim');
-      box(c, dp / 2 + 0.1, W / 2 + 0.25, dp / 2 + 0.3, top, top + 0.18, 'roof');
+      for (const s2 of posts) box(s2, dp - 0.1, 0.07, 0.07, deckTop, top - 0.2, 'trim');
+      box(c, dp - 0.1, W / 2, 0.09, top - 0.2, top, 'trim');
+      const ov = 0.3, lo = hi + ((top - hi) * (dp + ov)) / (dp - 0.1);
+      out.roofs.push({ pts: [at(c - W / 2 - 0.2, 0), at(c + W / 2 + 0.2, 0), at(c + W / 2 + 0.2, dp + ov), at(c - W / 2 - 0.2, dp + ov)], hi, lo });
       for (let i = 0; i < n - 1; i++) {
         if (d > posts[i] - 0.3 && d < posts[i + 1] + 0.3) continue; // the way in
         box((posts[i] + posts[i + 1]) / 2, dp - 0.1, (posts[i + 1] - posts[i]) / 2, 0.03, 0.9, 0.98, 'trim');
@@ -243,7 +250,7 @@
     const door = (pr.front || y.awning) && MB.view3d && MB.view3d.doors ? MB.view3d.doors(b)[0] : null;
     const fw = door ? wallAt(door.x, door.y) : null;
     let roofed = false;
-    if (fw && pr.front) roofed = porch(fw, pr.front);
+    if (fw && pr.front) roofed = porch(fw, pr.front, true);
     if (fw && y.awning && !roofed) {
       const { a, len, tx, ty, d } = fw, nx = ty, ny = -tx;
       const at = (s2, o) => [a[0] + tx * s2 + nx * o, a[1] + ty * s2 + ny * o];
@@ -255,7 +262,7 @@
       const p0 = fp[pr.rear.i], p1 = fp[(pr.rear.i + 1) % fp.length], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
       const bx = p0[0] + ((p1[0] - p0[0]) * pr.rear.d) / L, by = p0[1] + ((p1[1] - p0[1]) * pr.rear.d) / L;
       const bw = wallAt(bx, by);
-      if (bw) porch(bw, pr.back);
+      if (bw) porch(bw, pr.back, false);
     }
     if (y.carport && MB.furniture) {
       const dr = MB.furniture.dress(b), rc = dr && dr.drive;

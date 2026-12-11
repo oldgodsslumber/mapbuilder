@@ -1724,7 +1724,9 @@
     const ex = MB.yard && !b._sec ? MB.yard.extras(b) : null;
     porchCovers.set(b, ex ? ex.covers : null);
     if (ex) {
-      const tone = { trim, roof: roofCol, wall: wallCol, deck: shadeRgb(trim, 0.78) };
+      // a porch floor in the trim colour, unless the trim is dark: then painted porch grey
+      const dark = trim[0] * 0.3 + trim[1] * 0.59 + trim[2] * 0.11 < 0.06; // (linear colour: about a quarter grey)
+      const tone = { trim, roof: roofCol, wall: wallCol, deck: dark ? col(0x8e8a82) : shadeRgb(trim, 0.78) };
       for (const o of ex.boxes) {
         const g0 = o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0;
         if (o.base === 'ground') {
@@ -1739,6 +1741,19 @@
         geo.box(o.x, g0 + (o.z0 + o.z1) / 2, -o.y, o.hx, (o.z1 - o.z0) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
       }
       if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z);
+      for (const rf of ex.roofs) {
+        // a porch roof: shingled on top, a painted ceiling under it, a fascia round its edges
+        const T = 0.13, [p0, p1, p2, p3] = rf.pts, zs = [rf.hi, rf.hi, rf.lo, rf.lo];
+        const up = [p0, p1, p2, p3].map((p, i) => w3(p[0], p[1], z0 + zs[i] + T)), dn = [p0, p1, p2, p3].map((p, i) => w3(p[0], p[1], z0 + zs[i]));
+        geo.quad(up[0], up[3], up[2], up[1], roofCol);
+        geo.quad(up[0], up[1], up[2], up[3], roofCol);
+        geo.quad(dn[0], dn[1], dn[2], dn[3], shadeRgb(trim, 0.92));
+        geo.quad(dn[0], dn[3], dn[2], dn[1], shadeRgb(trim, 0.92));
+        for (const [i, j] of [[1, 2], [2, 3], [3, 0]]) {
+          geo.quad(dn[i], dn[j], up[j], up[i], trim);
+          geo.quad(dn[i], up[i], up[j], dn[j], trim);
+        }
+      }
       for (const o of ex.awnings) {
         const k = col(hex(o.color)), dark = shadeRgb(k, 0.72), ox = o.nx * o.depth, oy = o.ny * o.depth;
         const A = w3(o.a[0], o.a[1], z0 + o.top), Bq = w3(o.b[0], o.b[1], z0 + o.top), C = w3(o.b[0] + ox, o.b[1] + oy, z0 + o.low), Dq = w3(o.a[0] + ox, o.a[1] + oy, z0 + o.low);
@@ -2852,6 +2867,12 @@
   // Home gardens (garden.js): patios, flower beds, shrubs and patio furniture. The fences go with
   // the fences. Built per garden and kept while the garden is the same.
   let gardenCache = new WeakMap();
+  // a house's ground floor, as addBuilding sets it: its pad, lifted onto its foundation
+  function floorOf(b) {
+    const type = B.type(b.buildingType), r = b.resolved;
+    const isHouse = !!type && (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
+    return padOf(b) + (isHouse ? FOUND_LIFT : 0);
+  }
   function buildGardens() {
     const Gd = MB.garden;
     if (!Gd) return;
@@ -2972,7 +2993,9 @@
           // at its middle; legs run a little below it so they meet a sloping patio
           const dk = decks.find((d) => onRc(d.rc, p.u, p.v));
           const paved = g.props.some((q) => q.t === 'patio' && q.mat !== 'deck' && onRc(q, p.u, p.v));
-          const base = dk ? dk.top : gz(p.u, p.v) + (paved ? 0.06 : 0), legLow = dk ? 0 : -0.1;
+          // on a porch: its floor, just under the house's (yard.js extras deckTop)
+          const fixed = p.porch != null ? floorOf(b) - 0.05 : dk ? dk.top : null;
+          const base = fixed != null ? fixed : gz(p.u, p.v) + (paved ? 0.06 : 0), legLow = fixed != null ? 0 : -0.1;
           const fr = p.fur ? col(hex(p.fur.frame)) : steel, seat = p.fur ? col(hex(p.fur.seat)) : steel;
           const P = (pu, pv, z) => { const q = at(pu, pv); return w3(q[0], q[1], base + z); };
           if (p.t === 'table') {
@@ -3017,9 +3040,54 @@
             const c = at(p.u, p.v);
             cyl(solid, c[0], c[1], base + 0.62, base + 0.95, 0.27, 10, grillK, grillK);
             for (const [lu, lv] of [[-0.15, -0.12], [0.15, -0.12], [0, 0.17]]) put(solid, p.u + lu, p.v + lv, 0.015, 0.015, legLow, 0.65, steel, null, base);
+          } else if (p.t === 'rocker' || p.t === 'armchair') {
+            // porch chairs, facing out: a rocking chair on curved runners, or a deep slatted armchair
+            const fu = Math.cos(p.ang), fv = Math.sin(p.ang), su = -fv, sv = fu, a = wAng(fu, fv);
+            const L = (f, s2) => [p.u + fu * f + su * s2, p.v + fv * f + sv * s2];
+            const rock = p.t === 'rocker', sz = rock ? 0.44 : 0.36, hw = rock ? 0.21 : 0.27, armZ = rock ? 0.66 : 0.58;
+            const sc = L(0, 0);
+            put(solid, sc[0], sc[1], 0.22, hw, sz - 0.04, sz, seat, a, base);
+            // the back, leaning
+            const bf0 = rock ? -0.2 : -0.24, bf1 = rock ? -0.3 : -0.44, bz1 = rock ? 1.05 : 0.95;
+            const b0 = L(bf0, -hw + 0.02), b1 = L(bf0, hw - 0.02), t0 = L(bf1, -hw + 0.02), t1 = L(bf1, hw - 0.02);
+            panel(P(b0[0], b0[1], sz + 0.02), P(b1[0], b1[1], sz + 0.02), P(t1[0], t1[1], bz1), P(t0[0], t0[1], bz1), seat);
+            for (const s2 of [-hw, hw]) {
+              // arms on short posts
+              const am = L(0, s2 * 1.08), fp2 = L(0.18, s2 * 1.08);
+              put(solid, am[0], am[1], 0.24, rock ? 0.022 : 0.045, armZ - 0.03, armZ, fr, a, base);
+              put(solid, fp2[0], fp2[1], 0.018, 0.018, sz, armZ - 0.03, fr, a, base);
+            }
+            if (rock) {
+              // the runners: a shallow curve, lowest under the middle, with the legs standing on them
+              const rz = (f) => 0.03 + 0.1 * ((f + 0.03) / 0.36) ** 2;
+              for (const s2 of [-0.19, 0.19]) {
+                for (let k = 0; k < 6; k++) {
+                  const f0 = -0.4 + (0.74 * k) / 6, f1 = -0.4 + (0.74 * (k + 1)) / 6, q0 = L(f0, s2), q1 = L(f1, s2);
+                  panel(P(q0[0], q0[1], rz(f0)), P(q1[0], q1[1], rz(f1)), P(q1[0], q1[1], rz(f1) + 0.045), P(q0[0], q0[1], rz(f0) + 0.045), fr);
+                }
+                for (const f of [-0.17, 0.17]) { const q = L(f, s2); put(solid, q[0], q[1], 0.018, 0.018, rz(f) + 0.04, sz - 0.04, fr, a, base); }
+              }
+            } else for (const [f, s2] of [[0.18, -0.24], [0.18, 0.24], [-0.22, -0.24], [-0.22, 0.24]]) { const q = L(f, s2); put(solid, q[0], q[1], 0.02, 0.02, 0, sz - 0.04, fr, a, base); }
+          } else if (p.t === 'sidetable') {
+            const c = at(p.u, p.v);
+            cyl(solid, c[0], c[1], base + 0.5, base + 0.53, 0.21, 10, fr, fr);
+            put(solid, p.u, p.v, 0.022, 0.022, 0, 0.5, fr, null, base);
+            put(solid, p.u, p.v, 0.13, 0.13, 0, 0.025, fr, null, base);
+          } else if (p.t === 'porchbench') {
+            // a slatted bench along the wall, facing out
+            const fu = Math.cos(p.ang), fv = Math.sin(p.ang), su = -fv, sv = fu, aS = wAng(su, sv);
+            const L = (f, s2) => [p.u + fu * f + su * s2, p.v + fv * f + sv * s2];
+            put(solid, p.u, p.v, 0.7, 0.2, 0.42, 0.46, seat, aS, base);
+            const b0 = L(-0.19, -0.7), b1 = L(-0.19, 0.7), t0 = L(-0.25, -0.7), t1 = L(-0.25, 0.7);
+            panel(P(b0[0], b0[1], 0.5), P(b1[0], b1[1], 0.5), P(t1[0], t1[1], 0.88), P(t0[0], t0[1], 0.88), seat);
+            for (const s2 of [-0.66, 0.66]) {
+              const q = L(0, s2), r2 = L(-0.2, s2);
+              put(solid, q[0], q[1], 0.03, 0.18, 0, 0.42, fr, aS, base);
+              put(solid, r2[0], r2[1], 0.025, 0.025, 0.42, 0.88, fr, aS, base);
+            }
           } else if (p.t === 'planter') {
-            const c = at(p.u, p.v), z0 = dk ? dk.top : Math.min(base, lowAt(p.u, p.v, 0.24));
-            cyl(solid, c[0], c[1], z0 - (dk ? 0 : 0.05), z0 + 0.42, 0.24, 8, pot, soil);
+            const c = at(p.u, p.v), z0 = fixed != null ? fixed : Math.min(base, lowAt(p.u, p.v, 0.24));
+            cyl(solid, c[0], c[1], z0 - (fixed != null ? 0 : 0.05), z0 + 0.42, 0.24, 8, pot, soil);
             ball(p.u, p.v, 0.26, 0.42, col(hex(p.color)), false, z0 + 0.3);
           }
         }

@@ -28,6 +28,8 @@
   const FLOWERS = ['#e0457b', '#f2c230', '#f5f2ea', '#b34fd1', '#e8692c', '#d8303a', '#f59ac0', '#6f7fe0'];
   const SHRUBS = ['#3d6e35', '#4a7a3b', '#2f5f33', '#567f3c', '#3f6a40'];
   const UMBRELLAS = ['#c8423a', '#2f6fa8', '#e8e2d0', '#3f7a52', '#e3b23c', '#7a4a8c'];
+  // porch furniture: painted white or green wood, natural wood, black wicker
+  const PORCH_FURNITURE = [{ frame: '#efece4', seat: '#efece4' }, { frame: '#efece4', seat: '#efece4' }, { frame: '#3d5a3f', seat: '#3d5a3f' }, { frame: '#8a6440', seat: '#8a6440' }, { frame: '#2a2a2a', seat: '#5a3a2e' }];
   const FURNITURE = [{ frame: '#f0efea', seat: '#f0efea' }, { frame: '#2b2c2e', seat: '#5d6a74' }, { frame: '#8a6a48', seat: '#8a6a48' }, { frame: '#3b4a3c', seat: '#c9c2ae' }];
   const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c' };
   Gd.PATIO = PATIO;
@@ -91,7 +93,15 @@
     const onRect = (rc, pu, pv, pad) => rc && pu > rc.u0 - pad && pu < rc.u1 + pad && pv > (rc.v0 != null ? rc.v0 : 0) - pad && pv < rc.v1 + pad;
     const onPaving = (pu, pv, pad) => onRect(drive, pu, pv, pad) || onRect(walk, pu, pv, pad);
     const nearTree = (pu, pv, d) => trees.some((t) => Math.hypot(t[0] - pu, t[1] - pv) < d);
-    const clear = (pu, pv, pad) => inLot(pu, pv) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3);
+    // porches (yard.js), in the lot's frame: nothing is planted on one
+    const ex = MB.yard && MB.yard.extras ? MB.yard.extras(b) : null;
+    const porches = (ex ? ex.porchAreas : []).map((pa) => {
+      const at = (s2, o) => local([pa.a[0] + pa.tx * s2 + pa.nx * o, pa.a[1] + pa.ty * s2 + pa.ny * o]);
+      const q = [at(pa.c - pa.W / 2, 0), at(pa.c + pa.W / 2, 0), at(pa.c + pa.W / 2, pa.dp + 1.1), at(pa.c - pa.W / 2, pa.dp + 1.1)];
+      return { pa, at, u0: Math.min(...q.map((p) => p[0])), u1: Math.max(...q.map((p) => p[0])), v0: Math.min(...q.map((p) => p[1])), v1: Math.max(...q.map((p) => p[1])) };
+    });
+    const onPorch = (pu, pv, pad) => porches.some((pc) => pu > pc.u0 - pad && pu < pc.u1 + pad && pv > pc.v0 - pad && pv < pc.v1 + pad);
+    const clear = (pu, pv, pad) => inLot(pu, pv) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35);
     const rectClear = (rc, pad) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1], [(rc.u0 + rc.u1) / 2, (rc.v0 + rc.v1) / 2]].every(([pu, pv]) => clear(pu, pv, pad)) && !trees.some((t) => t[0] > rc.u0 - 0.6 && t[0] < rc.u1 + 0.6 && t[1] > rc.v0 - 0.6 && t[1] < rc.v1 + 0.6);
 
     const biome = r.biome || '', oldTown = biome === 'old-town-marblehead', grand = type.id === 'mansion';
@@ -154,7 +164,10 @@
     if (plan !== 'none' && front > 1.6) {
       const bedDepth = Math.min(1.2, front - 0.6), v0 = be.v0 - bedDepth - 0.1, v1 = be.v0 - 0.12;
       // the front wall's run, broken at the door
-      const runs = door != null ? [[be.u0 + 0.2, door - 1.0], [door + 1.0, be.u1 - 0.2]] : [[be.u0 + 0.2, be.u1 - 0.2]];
+      const fpc = porches.find((pc) => pc.pa.front);
+      const gap0 = fpc ? Math.min(fpc.u0 - 0.4, door != null ? door - 1.0 : Infinity) : door != null ? door - 1.0 : null;
+      const gap1 = fpc ? Math.max(fpc.u1 + 0.4, door != null ? door + 1.0 : -Infinity) : door != null ? door + 1.0 : null;
+      const runs = gap0 != null ? [[be.u0 + 0.2, gap0], [gap1, be.u1 - 0.2]] : [[be.u0 + 0.2, be.u1 - 0.2]];
       for (const [r0, r1] of runs) {
         if (r1 - r0 < 1.2) continue;
         // follow the wall: keep only the stretch the house actually stands behind
@@ -280,6 +293,36 @@
       const su = le.u0 + 1 + rng() * Math.max(0, le.u1 - le.u0 - 2), sv = le.v1 - 1.0 - rng() * 0.6, rr = 0.45 + rng() * 0.4;
       if (clear(su, sv, 0.5) && !nearTree(su, sv, 1.5) && !props.some((p) => p.t === 'patio' && onRect(p, su, sv, 0.6))) props.push({ t: 'bush', u: su, v: sv, r: rr, h: rr * 1.5, shape: 'round', color: pick(SHRUBS) });
     }
+    // ---- on the porches: a rocking chair or two, a chair and a side table, a bench ----
+    porches.forEach((pc, pi) => {
+      const pa = pc.pa;
+      if (pa.style === 'stoop' || pa.W < 2.6) return;
+      const set = weighted([['rockers', 3], ['chair+table', 3], ['pair+table', 2], ['bench', 2], ['none', pa.front ? 2 : 4]]);
+      const fur = pick(PORCH_FURNITURE);
+      // facing out from the wall, in the lot's frame
+      const o0 = pc.at(pa.c, 0), o1 = pc.at(pa.c, 1), ang = Math.atan2(o1[1] - o0[1], o1[0] - o0[0]);
+      const depth = pa.dp * 0.5, lo = pa.c - pa.W / 2 + 0.55, hi = pa.c + pa.W / 2 - 0.55;
+      // the stretch either side of the door (which keeps a clear way in), the roomier one first
+      const sides = [[lo, pa.d - 0.95], [pa.d + 0.95, hi]].filter(([x0, x1]) => x1 - x0 > 0.7).sort((p, q) => q[1] - q[0] - (p[1] - p[0]));
+      const put = (t, s2, extra) => { const q = pc.at(s2, depth); props.push(Object.assign({ t, u: q[0], v: q[1], ang, porch: pi, fur }, extra || {})); };
+      if (set !== 'none' && sides.length) {
+        const [x0, x1] = sides[0], mid = (x0 + x1) / 2, room = x1 - x0;
+        if (set === 'rockers') {
+          if (room > 1.9) { put('rocker', mid - 0.5); put('rocker', mid + 0.5); }
+          else put('rocker', mid);
+          if (sides[1] && rng() < 0.5) put('rocker', (sides[1][0] + sides[1][1]) / 2);
+        } else if (set === 'chair+table') {
+          if (room > 1.3) { put(rng() < 0.5 ? 'rocker' : 'armchair', mid - 0.3); put('sidetable', mid + 0.35); }
+          else put('armchair', mid);
+        } else if (set === 'pair+table') {
+          if (room > 2.0) { put('armchair', mid - 0.65); put('sidetable', mid); put('armchair', mid + 0.65); }
+          else put('armchair', mid);
+        } else if (room > 1.7) put('porchbench', mid);
+        else put('armchair', mid);
+      }
+      // a pot of flowers beside the steps, sometimes
+      if (rng() < 0.45) { const q = pc.at(Math.min(hi + 0.3, pa.d + 1.05), pa.dp - 0.35); props.push({ t: 'planter', u: q[0], v: q[1], porch: pi, color: pick(FLOWERS) }); }
+    });
     if (!props.length && !fences.length) return null;
     return { world, local, fences, fenceStyles, props, flen };
   }
