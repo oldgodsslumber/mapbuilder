@@ -1383,16 +1383,22 @@
     return out;
   };
   // One building into the chunk's geometry; window and door rectangles go to `wins`.
+  const FOUND_LIFT = 0.5;
   function addBuilding(geo, wins, b, zBase) {
     const r = b.resolved, type = B.type(b.buildingType);
-    const fp = ccw(r.footprint), z0 = zBase != null ? zBase : Tn.padHeight(b), fh = r.floorHeight || type.floorHeight || 3.2;
+    // zG is the ground the building stands on; z0 its ground floor. A house stands on a foundation
+    // wall, its floor about half a metre up with steps to the door; other buildings sit on a slab
+    // with a low concrete band showing.
+    const isHouse = (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
+    const zG = zBase != null ? zBase : Tn.padHeight(b), lift = !b._sec && isHouse ? FOUND_LIFT : 0;
+    const fp = ccw(r.footprint), z0 = zG + lift, fh = r.floorHeight || type.floorHeight || 3.2, winStart = wins.length;
     const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null; // a designed building: one rule per side
     const wallCol = col(r.wallColor), roofCol = col(r.roofColor), trim = col(r.trimColor);
     // a designed building's other sections: each is built like a building of its own, at its own height
     if (r.sections && !b._sec) {
       for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, z0 + s.z);
     }
-    let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
+    let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : lift ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
     if (type.stepBack && r.floors >= 10 && !rules) {
       // towers step in for their upper floors
       const cut = Math.round(r.floors * 0.6), inner = P.offset([{ polygon: fp }], -Math.min(4, Math.sqrt(Math.abs(P.area(fp))) * 0.14));
@@ -1404,6 +1410,7 @@
     }
     const sidingRow = rowV(r.wallMaterial);
     for (const part of body) walls(geo, part.poly, part.a, part.b, wallCol, { row: sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
+    if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, fp, zG, z0, lift, trim, fh);
     const roofPoly = body[body.length - 1].poly;
     const lastPart = body[body.length - 1];
     roofCtx = {
@@ -1670,6 +1677,64 @@
             at(d, zc, ww, wh, glass);
           }
         }
+      }
+    }
+    if (lift > 0) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
+  }
+  // The foundation: a wall a little proud of the siding, from below the ground up to just above
+  // the floor, in granite blocks or poured concrete (picked per house); on a slope it shows more
+  // on the low side, as it should. Clapboard and shingle houses also get a water table, a trim
+  // board along the bottom of the siding.
+  const FOUND = { granite: ['stone', ['#8d8b86', '#7f7d78', '#96938c']], concrete: ['concrete', ['#9e9b94', '#a8a59d', '#8f8c86']] };
+  function foundation(geo, b, r, fp, zG, z0, lift, trim, fh) {
+    const rng = B.rng(b.seed || b.id, 'foundation'), kind = lift > 0 && rng() < 0.6 ? 'granite' : 'concrete', [row, cols] = FOUND[kind];
+    const k = col(cols[Math.floor(rng() * cols.length) % cols.length]);
+    const out = P.offset([{ polygon: fp }], lift > 0 ? 0.035 : 0.02);
+    const ring = out.length && out[0].polygon.length >= 3 ? ccw(out[0].polygon) : fp;
+    const zTop = lift > 0 ? z0 + 0.06 : z0 + 0.14;
+    walls(geo, ring, zG - 1.6, zTop, k, { row: rowV(row), base: zG - 1.6, floors: 1, fh: zTop - zG + 1.6 });
+    capRing(geo, ring, fp, zTop, shadeRgb(k, 1.05));
+    if (lift > 0 && !/brick|stone|stucco|adobe|concrete|glass|metal/.test(r.wallMaterial || '')) {
+      const wt = P.offset([{ polygon: fp }], 0.045);
+      if (wt.length && wt[0].polygon.length >= 3) {
+        const wr = ccw(wt[0].polygon);
+        walls(geo, wr, z0 + 0.06, z0 + 0.24, trim);
+        capRing(geo, wr, fp, z0 + 0.24, shadeRgb(trim, 1.04));
+      }
+    }
+  }
+  // the thin ledge between an outer ring and the wall it stands proud of, so it never shows a gap
+  function capRing(geo, outer, inner, z, k) {
+    if (outer.length !== inner.length) return;
+    for (let i = 0; i < outer.length; i++) {
+      const j = (i + 1) % outer.length;
+      geo.quad(w3(inner[i][0], inner[i][1], z), w3(inner[j][0], inner[j][1], z), w3(outer[j][0], outer[j][1], z), w3(outer[i][0], outer[i][1], z), k);
+    }
+  }
+  // With the floor up on its foundation, every door at floor level gets steps up to it (unless a
+  // porch is there), and garage doors run down to the ground.
+  function liftedDoors(geo, b, wins, from, zG, z0, lift) {
+    const porch = b.yard && b.yard.porch;
+    const stepK = col('#a3a09a');
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1, bottom = w.z - w.h / 2;
+      if (Math.abs(bottom - z0) > 0.3) continue;
+      if (role >= 2.55 && role < 2.7) {
+        // a garage door: down to the drive
+        const nb = zG + 0.03;
+        w.h += bottom - nb;
+        w.z = nb + w.h / 2;
+        continue;
+      }
+      if (role < 1.45 || role > 2.45 || porch) continue;
+      const ang = Math.atan2(w.nx, w.ny), hw = w.w / 2 + 0.3;
+      const g = meshGroundAt(w.x + w.nx * 0.8, w.y + w.ny * 0.8), rise = z0 - g;
+      if (rise < 0.08) continue;
+      const n = Math.max(1, Math.min(6, Math.round(rise / 0.18))), tread = 0.3;
+      for (let s = 0; s < n; s++) {
+        // step s, counted from the door: its top, and how far it reaches out
+        const zt = z0 - 0.02 - (rise * s) / n, d = 0.55 + tread * (s + 1);
+        geo.box(w.x + w.nx * (d / 2), (zt + g - 0.1) / 2, -(w.y + w.ny * (d / 2)), hw, (zt - g + 0.1) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
       }
     }
   }
