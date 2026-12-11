@@ -37,11 +37,11 @@
     {
       id: 'hatchback', name: 'Hatchback', bumperRole: 'paint',
       round: 0.09, cornerF: 0.2, cornerR: 0.12,
-      len: 3.85, wid: 1.66, hgt: 1.33,
-      wheelR: 0.29, wheelW: 0.19, axleF: 1.2, axleR: -1.2, archHalf: 0.4,
-      sill: 0.24, arch: 0.7, nose: 0.8, belt: 0.9,
-      shield: 0.6, shieldTop: -0.05, roofBack: -1.5, hatchBase: -1.8, tumble: 0.14,
-      pillarA: 0.08, b: [-0.44, -0.46], bw: 0.07, c: [-1.02, -1.08],
+      len: 3.85, wid: 1.66, hgt: 1.29,
+      wheelR: 0.31, wheelW: 0.19, axleF: 1.27, axleR: -1.29, archHalf: 0.4,
+      sill: 0.24, arch: 0.72, nose: 0.8, belt: 0.9,
+      shield: 0.6, shieldTop: -0.18, roofBack: -1.5, hatchBase: -1.8, tumble: 0.14,
+      pillarA: 0.08, b: [-0.5, -0.58], bw: 0.07, c: [-1.06, -1.1],
       seats: { front: -0.38, rear: -1.18 },
       lights: 'round', lightY: 0.63, lightX: 0.51, bumper: [0.36, 0.5],
     },
@@ -49,12 +49,12 @@
       // four doors and a trunk: the back glass ends on a deck at the belt, the body runs on
       id: 'sedan', name: 'Sedan', bumperRole: 'paint',
       round: 0.09, cornerF: 0.2, cornerR: 0.22,
-      len: 4.55, wid: 1.74, hgt: 1.36,
-      wheelR: 0.3, wheelW: 0.2, axleF: 1.42, axleR: -1.25, archHalf: 0.41,
-      sill: 0.24, arch: 0.71, nose: 0.8, belt: 0.9,
-      shield: 0.78, shieldTop: 0.16, roofBack: -0.72, hatchBase: -1.3, tumble: 0.15,
-      pillarA: 0.08, b: [-0.12, -0.14], bw: 0.07, c: [-0.86, -0.56],
-      doors: 4, rearSeam: -0.8, trunk: true,
+      len: 4.55, wid: 1.74, hgt: 1.32,
+      wheelR: 0.32, wheelW: 0.2, axleF: 1.48, axleR: -1.33, archHalf: 0.42,
+      sill: 0.24, arch: 0.74, nose: 0.8, belt: 0.9,
+      shield: 0.78, shieldTop: 0.02, roofBack: -0.72, hatchBase: -1.3, tumble: 0.15,
+      pillarA: 0.08, b: [-0.18, -0.3], bw: 0.07, c: [-0.9, -0.66],
+      doors: 4, rearSeam: -0.84, trunk: true,
       seats: { front: -0.2, rear: -0.78, rearTop: 0.2 },
       lights: 'round', lightY: 0.63, lightX: 0.55, bumper: [0.36, 0.5],
     },
@@ -62,13 +62,13 @@
       // a taller wagon on bigger wheels, black cladding and arches, roof rails, three windows a side
       id: 'suv', name: 'Compact SUV', bumperRole: 'paint',
       round: 0.08, cornerF: 0.18, cornerR: 0.1,
-      len: 4.45, wid: 1.84, hgt: 1.6,
-      wheelR: 0.36, wheelW: 0.23, axleF: 1.37, axleR: -1.27, archHalf: 0.46,
+      len: 4.45, wid: 1.84, hgt: 1.55,
+      wheelR: 0.36, wheelW: 0.23, axleF: 1.42, axleR: -1.32, archHalf: 0.46,
       sill: 0.36, arch: 0.88, nose: 0.98, belt: 1.06,
-      shield: 0.95, shieldTop: 0.15, roofBack: -1.9, hatchBase: -2.1, tumble: 0.14,
+      shield: 0.95, shieldTop: 0.1, roofBack: -1.9, hatchBase: -2.1, tumble: 0.14,
       pillarA: 0.1,
-      windows: [[null, [0.04, 0.0]], [[-0.08, -0.12], [-1.0, -0.98]], [[-1.12, -1.1], [-1.86, -1.74]]],
-      seams: [0.93, 0.04, -0.08, -1.0], handles: [0.1, -0.94],
+      windows: [[null, [0.0, -0.1]], [[-0.12, -0.22], [-1.0, -0.98]], [[-1.12, -1.1], [-1.86, -1.74]]],
+      seams: [0.93, 0.0, -0.12, -1.0], handles: [0.06, -0.94],
       cladding: true, flareRole: 'trim', flareW: 0.05, roofRails: true,
       seats: { front: -0.35, rear: -1.25 },
       lights: 'rect', lightY: 0.8, lightX: 0.6, bumper: [0.42, 0.62], tail: [0.86, 1.02], tailX: 0.56,
@@ -78,7 +78,7 @@
       // round lamps, a spare wheel on the back
       id: 'jeep', name: 'Jeep',
       round: 0.03, cornerF: 0.06, cornerR: 0.04, crown: 0, rake: 0.02,
-      len: 4.0, wid: 1.8, hgt: 1.8,
+      len: 4.0, wid: 1.8, hgt: 1.76,
       wheelR: 0.38, wheelW: 0.26, axleF: 1.3, axleR: -1.12, archHalf: 0.48,
       sill: 0.48, arch: 0.98, nose: 1.11, belt: 1.14,
       shield: 0.55, shieldTop: 0.46, roofBack: -1.98, hatchBase: -1.98, tumble: 0.05,
@@ -535,11 +535,14 @@
 
     // ---- inside: floor at the belt, dash, wheel, seats ------------------------------------------
     quad([-hw0 + 0.05, yB + 0.003, S.hatchBase + 0.05], [hw0 - 0.05, yB + 0.003, S.hatchBase + 0.05], [hw0 - 0.05, yB + 0.003, S.shield - 0.03], [-hw0 + 0.05, yB + 0.003, S.shield - 0.03], 'interiorDark');
-    box(-hw0 + 0.04, hw0 - 0.04, yB, yB + 0.13, S.shield - 0.42, S.shield - 0.06, 'interiorDark', { bottom: true });
+    // the dash, kept behind the windscreen however far it leans back
+    const glassZ = (y) => lineZ(A, Math.max(0, Math.min(1, (y - yB) / H)));
+    const dashF = Math.min(S.shield - 0.06, glassZ(yB + 0.13) - 0.02);
+    box(-hw0 + 0.04, hw0 - 0.04, yB, yB + 0.13, dashF - 0.36, dashF, 'interiorDark', { bottom: true });
     // the steering wheel, on the driver's (+x) side: a ring tilted back toward the driver, three
     // spokes, a hub and the column into the dash
     if (!lite) {
-      const tilt = 0.45, C = [Math.min(0.36, hw0 - 0.45) + (W > 1 ? 0.25 : 0), yB + 0.15, S.shield - 0.52], Rw = 0.17, tube = 0.022, n = 12;
+      const tilt = 0.45, C = [Math.min(0.36, hw0 - 0.45) + (W > 1 ? 0.25 : 0), yB + 0.15, Math.min(S.shield - 0.52, glassZ(yB + 0.32) - 0.12)], Rw = 0.17, tube = 0.022, n = 12;
       const vv = [0, Math.cos(tilt), Math.sin(tilt)], nn = [0, -Math.sin(tilt), Math.cos(tilt)];
       const P = (r, a, d) => [C[0] + r * Math.cos(a), C[1] + vv[1] * r * Math.sin(a) + nn[1] * d, C[2] + vv[2] * r * Math.sin(a) + nn[2] * d];
       const seg = (r0, r1, a0, a1, d0, d1) => hexa([P(r0, a0, d0), P(r0, a1, d0), P(r1, a1, d0), P(r1, a0, d0), P(r0, a0, d1), P(r0, a1, d1), P(r1, a1, d1), P(r1, a0, d1)], 'trim');

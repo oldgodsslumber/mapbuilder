@@ -2968,7 +2968,7 @@
     return carEnvTex;
   }
   function vehicleGlassMat() {
-    if (!mats.carGlass) mats.carGlass = new THREE.MeshStandardMaterial({ color: 0x1c252e, metalness: 0.1, roughness: 0.05, envMap: carEnv(), envMapIntensity: 1.4, side: THREE.DoubleSide, transparent: true, opacity: 0.5, depthWrite: false });
+    if (!mats.carGlass) mats.carGlass = new THREE.MeshStandardMaterial({ color: 0x0e1418, metalness: 0.1, roughness: 0.05, envMap: carEnv(), envMapIntensity: 1.5, side: THREE.DoubleSide, transparent: true, opacity: 0.74, depthWrite: false }); // tinted: the cabin shows dimly
     return mats.carGlass;
   }
   // glossy metallic paint and bright chrome (vertex colours carry each car's paint)
