@@ -1384,6 +1384,10 @@
   };
   // One building into the chunk's geometry; window and door rectangles go to `wins`.
   const FOUND_LIFT = 0.5;
+  // Set while building the plain far-off copy of a chunk: same shapes, heights and colours, but no
+  // trim, overhangs, foundation ledges or steps; nobody can see them from that far.
+  let lowDetail = false;
+  const BUILD_NEAR = 450; // metres from the camera to a chunk's middle within which buildings are drawn in full
   function addBuilding(geo, wins, b, zBase) {
     const r = b.resolved, type = B.type(b.buildingType);
     // zG is the ground the building stands on; z0 its ground floor. A house stands on a foundation
@@ -1413,7 +1417,7 @@
     if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, fp, zG, z0, lift, trim, fh);
     const roofPoly = body[body.length - 1].poly;
     const lastPart = body[body.length - 1];
-    roofCtx = {
+    roofCtx = lowDetail ? null : {
       outline3: roofPoly.map((q) => [q[0], -q[1]]), trim, o: U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.035, 0.3, 0.55),
       skin: { row: sidingRow, base: lastPart.base, fh },
     };
@@ -1679,7 +1683,7 @@
         }
       }
     }
-    if (lift > 0) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
+    if (lift > 0 && !lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
   }
   // The foundation: a wall a little proud of the siding, from below the ground up to just above
   // the floor, in granite blocks or poured concrete (picked per house); on a slope it shows more
@@ -1689,6 +1693,11 @@
   function foundation(geo, b, r, fp, zG, z0, lift, trim, fh) {
     const rng = B.rng(b.seed || b.id, 'foundation'), kind = lift > 0 && rng() < 0.6 ? 'granite' : 'concrete', [row, cols] = FOUND[kind];
     const k = col(cols[Math.floor(rng() * cols.length) % cols.length]);
+    if (lowDetail) {
+      // far off: the same grey band, flush with the wall, no pattern, ledge or trim board
+      walls(geo, fp, zG - 1.6, lift > 0 ? z0 : z0 + 0.14, k);
+      return;
+    }
     const out = P.offset([{ polygon: fp }], lift > 0 ? 0.035 : 0.02);
     const ring = out.length && out[0].polygon.length >= 3 ? ccw(out[0].polygon) : fp;
     const zTop = lift > 0 ? z0 + 0.06 : z0 + 0.14;
@@ -1754,24 +1763,24 @@
       if (!buckets.has(key)) buckets.set(key, []);
       buckets.get(key).push(b);
     }
+    const drop = (ch) => {
+      for (const m of [ch.mesh, ch.far]) {
+        groups.buildings.remove(m);
+        m.geometry.dispose();
+      }
+      groups.windows.remove(ch.windows);
+      ch.windows.dispose();
+    };
     for (const [key, ch] of buildingChunks) {
       if (buckets.has(key)) continue;
-      groups.buildings.remove(ch.mesh);
-      groups.windows.remove(ch.windows);
-      ch.mesh.geometry.dispose();
-      ch.windows.dispose();
+      drop(ch);
       buildingChunks.delete(key);
     }
     for (const [key, list] of buckets) {
       const sig = list.map((b) => idOf(b.resolved) + ':' + b.buildingType + ':' + Tn.padHeight(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '')).join('|') + '#' + styleVersion;
       let ch = buildingChunks.get(key);
       if (ch && ch.sig === sig) continue;
-      if (ch) {
-        groups.buildings.remove(ch.mesh);
-        groups.windows.remove(ch.windows);
-        ch.mesh.geometry.dispose();
-        ch.windows.dispose();
-      }
+      if (ch) drop(ch);
       const geo = new Geo(true, true), wins = [], ids = [];
       for (const b of list) {
         ids.push(b.id);
@@ -1780,12 +1789,28 @@
       }
       const mesh = new THREE.Mesh(geo.build(), mats.building);
       mesh.userData.ids = ids;
+      // the plain copy for when the chunk is far off (windows are not drawn that far anyway)
+      const geoF = new Geo(true, true);
+      lowDetail = true;
+      try {
+        list.forEach((b, i) => {
+          geoF.id = i + 1;
+          addBuilding(geoF, [], b);
+        });
+      } finally {
+        lowDetail = false;
+      }
+      const far = new THREE.Mesh(geoF.build(), mats.building);
+      far.userData.ids = ids;
+      far.userData.lod = 'far';
+      far.visible = false;
       const inst = windowMesh(wins, mats.window);
       const [kx, ky] = key.split(',').map(Number);
       inst.frustumCulled = false;
-      ch = { sig, mesh, windows: inst, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK };
+      ch = { sig, mesh, far, windows: inst, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
       buildingChunks.set(key, ch);
       groups.buildings.add(mesh);
+      groups.buildings.add(far);
       groups.windows.add(inst);
     }
   }
@@ -2788,7 +2813,7 @@
     const r = renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObjects(groups.buildings.children, false)[0];
+    const hit = ray.intersectObjects(groups.buildings.children.filter((m) => m.visible), false)[0];
     if (!hit) return;
     const bid = hit.object.geometry.getAttribute('bid'), i = hit.face.a;
     const n = Math.round(bid.getX(i) * 255) | (Math.round(bid.getY(i) * 255) << 8) | (Math.round(bid.getZ(i) * 255) << 16);
@@ -2901,6 +2926,7 @@
     for (const ch of buildingChunks.values()) ch.windows.visible = Math.hypot(ch.cx - cp.x, ch.cy + cp.z) < 700 + cp.y;
     // trees in full only near the camera; beyond that each is a plain blob or cone on a thin trunk
     treeDetail();
+    buildingLod();
     drawScene();
     frames_++;
     if (now - fpsT > 500) {
@@ -4136,6 +4162,16 @@
   // Render the current (or a saved) camera to canvases: {image, mask, maskIds, size}. The mask
   // paints each visible building in a colour that encodes its index, hidden behind whatever
   // stands in front of it.
+  function buildingLod(full) {
+    const cp = camera.position;
+    for (const ch of buildingChunks.values()) {
+      const close = full || Math.hypot(ch.cx - cp.x, ch.cy + cp.z) < BUILD_NEAR + Math.max(0, cp.y);
+      if (ch.close === close) continue;
+      ch.close = close;
+      ch.mesh.visible = close;
+      ch.far.visible = !close;
+    }
+  }
   function treeDetail() {
     const cp = camera.position;
     for (const ch of treeChunks.values()) {
@@ -4190,7 +4226,8 @@
       scene.background = new THREE.Color(0x000000);
       scene.fog = null;
       const px = new Uint8Array(w * hh * 4), out = new Uint8ClampedArray(w * hh * 4), part = new Uint8Array(w * hh * 4);
-      const meshes = groups.buildings.children.slice();
+      const meshes = groups.buildings.children.filter((m) => m.userData.lod !== 'far');
+      for (const m of groups.buildings.children) if (m.userData.lod === 'far') m.visible = false;
       for (const m of meshes) m.visible = false;
       for (const m of meshes) {
         m.visible = true;
@@ -4303,7 +4340,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       if (include && include[k] === false) continue;
       let serial = 0;
       groups[k].traverse((o) => {
-        if (!o.isMesh || o.userData.lod === 'far' || (!o.visible && k !== 'windows' && k !== 'trees')) return;
+        if (!o.isMesh || o.userData.lod === 'far' || (!o.visible && k !== 'windows' && k !== 'trees' && k !== 'buildings')) return;
         const g = o.geometry, pos = g.getAttribute('position');
         if (!pos || !pos.count) return;
         const nor = g.getAttribute('normal'), vcol = o.material.vertexColors ? g.getAttribute('color') : null;
