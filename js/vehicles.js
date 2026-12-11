@@ -184,7 +184,7 @@
     // the steering wheel, on the driver's (+x) side: a ring tilted back toward the driver, three
     // spokes, a hub and the column into the dash
     {
-      const tilt = 0.45, C = [0.36, yB + 0.24, S.shield - 0.52], Rw = 0.17, tube = 0.022, n = 12;
+      const tilt = 0.45, C = [0.36, yB + 0.15, S.shield - 0.52], Rw = 0.17, tube = 0.022, n = 12;
       const vv = [0, Math.cos(tilt), Math.sin(tilt)], nn = [0, -Math.sin(tilt), Math.cos(tilt)];
       const P = (r, a, d) => [C[0] + r * Math.cos(a), C[1] + vv[1] * r * Math.sin(a) + nn[1] * d, C[2] + vv[2] * r * Math.sin(a) + nn[2] * d];
       const seg = (r0, r1, a0, a1, d0, d1) => hexa([P(r0, a0, d0), P(r0, a1, d0), P(r1, a1, d0), P(r1, a0, d0), P(r0, a0, d1), P(r0, a1, d1), P(r1, a1, d1), P(r1, a0, d1)], 'trim');
