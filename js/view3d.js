@@ -973,6 +973,15 @@
   // addBuilding around its pitchedRoof call; null leaves roofs flush and gables plain.
   let roofCtx = null;
   let roofPitch = 1; // how steep pitched roofs are, as a share of a house's: industrial sheds are low
+  // A home's roof over a wide span flattens, as real big roofs do (about 6/12 rather than 9/12):
+  // above roofCap it rises at a quarter of the rate, so a mansion's roof stands about 5 m high,
+  // not as tall as its two floors of wall. Set by addBuilding for homes only (a church or a hall
+  // keeps its steep roof); an ordinary house's span never reaches it.
+  let roofCap = Infinity;
+  const roofRise = (span, k) => {
+    const h = span * k;
+    return (h > roofCap ? roofCap + (h - roofCap) * 0.25 : h) * roofPitch;
+  };
   const TRIM_DROP = 0.2; // how far fascia and rake boards hang below the roof edge
   // A vertical wall face (a triangle or a four-sided piece, three.js coordinates) with the wall's
   // siding: cut into storey-high bands so the pattern lines up with the walls below.
@@ -1137,7 +1146,7 @@
     const wt = (a, b, c) => wallFace(geo, [a, b, c], wallCol);
     const wq = (a, b, c, d) => wallFace(geo, [a, b, c, d], wallCol);
     if (kind === 'gable' || kind === 'gambrel' || kind === 'cross-gable' || kind === 'saltbox' || kind === 'jerkinhead') {
-      const rise = span * (kind === 'gambrel' ? 0.5 : kind === 'saltbox' ? 0.3 : 0.36) * roofPitch, top = zE + rise;
+      const rise = roofRise(span, kind === 'gambrel' ? 0.5 : kind === 'saltbox' ? 0.3 : 0.36), top = zE + rise;
       if (kind === 'gable' || kind === 'cross-gable') {
         rq(P3(L0, zE), P3(e0, top), P3(e1, top), P3(L1, zE), roofCol);
         rq(P3(R1, zE), P3(e1, top), P3(e0, top), P3(R0, zE), roof2);
@@ -1184,7 +1193,7 @@
       return top;
     }
     if (kind === 'hip' || kind === 'pyramid') {
-      const top = zE + span * (kind === 'pyramid' ? 0.36 : 0.3) * roofPitch, inset = kind === 'pyramid' ? len / 2 : Math.min(span / 2, len / 2);
+      const top = zE + roofRise(span, kind === 'pyramid' ? 0.36 : 0.3), inset = kind === 'pyramid' ? len / 2 : Math.min(span / 2, len / 2);
       const h0 = lerp2(e0, e1, inset / (len || 1)), h1 = lerp2(e1, e0, inset / (len || 1));
       rq(P3(L0, zE), P3(h0, top), P3(h1, top), P3(L1, zE), roofCol);
       rq(P3(R1, zE), P3(h1, top), P3(h0, top), P3(R0, zE), roofCol);
@@ -1193,7 +1202,7 @@
       return top;
     }
     if (kind === 'shed') {
-      const top = zE + span * 0.26 * roofPitch;
+      const top = zE + roofRise(span, 0.26);
       rq(P3(L0, zE), P3(R0, top), P3(R1, top), P3(L1, zE), roofCol);
       wq(P3(R1, zE), P3(R1, top), P3(R0, top), P3(R0, zE));
       wt(P3(R0, zE), P3(R0, top), P3(L0, zE));
@@ -1202,7 +1211,7 @@
     }
     if (kind === 'butterfly') {
       // two slopes falling to a valley down the middle; the walls rise to meet the high edges
-      const top = zE + span * 0.2 * roofPitch, low = zE + 0.25;
+      const top = zE + roofRise(span, 0.2), low = zE + 0.25;
       rq(P3(L0, top), P3(e0, low), P3(e1, low), P3(L1, top), roofCol);
       rq(P3(R1, top), P3(e1, low), P3(e0, low), P3(R0, top), roof2);
       wq(P3(L0, zE), P3(L1, zE), P3(L1, top), P3(L0, top));
@@ -1240,7 +1249,7 @@
     if (fp.length === 4 && r.ridge) return quadRoof(geo, r.roof, fp, r.ridge, zE, wallCol, roofCol, row);
     if (fp.length >= 3 && !r.ridge) {
       // tent: every wall carries a slope up to a point over the middle
-      const c = P.centroid(fp), top = zE + Math.max(1.5, (r.roofSpan || 8) * 0.3), apex = w3(c[0], c[1], top);
+      const c = P.centroid(fp), top = zE + Math.max(1.5, roofRise(r.roofSpan || 8, 0.3)), apex = w3(c[0], c[1], top);
       const [vb, vt] = row;
       for (let i = 0; i < fp.length; i++) {
         const a = fp[i], b = fp[(i + 1) % fp.length], u = Math.hypot(b[0] - a[0], b[1] - a[1]) / TILE_M;
@@ -1575,11 +1584,13 @@
     let peak;
     try {
       roofPitch = shed ? 0.38 : 1;
+      roofCap = isHouse ? 4.6 : Infinity;
       const rr = shed && !/metal/.test(r.roofMaterial || '') ? Object.assign({}, r, { roofMaterial: 'standing-seam-metal' }) : r;
       peak = r.spire > 0 ? spireRoof(geo, r, roofPoly, top, roofCol) : B.flatRoof(r.roof) || body.length > 1 ? false : pitchedRoof(geo, rr, roofPoly, top, wallCol, roofCol);
     } finally {
       roofCtx = null;
       roofPitch = 1;
+      roofCap = Infinity;
     }
     if (peak !== false && !lowDetail && wc === 'siding' && !/log/.test(r.wallMaterial || '') && !(r.spire > 0)) band(geo, roofPoly, top - 0.27, top - 0.01, 0.03, trim); // the frieze board under the eaves
     if (peak === false) {

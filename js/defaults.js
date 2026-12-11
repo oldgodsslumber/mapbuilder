@@ -268,7 +268,7 @@
 
   // A mansion: the house of an estate-density lot. Wide, deep, two or three tall floors, set
   // well back in its grounds, usually with a wing. Its look comes from the biome like any house.
-  buildingTypes.push(T({ id: 'mansion', name: 'Mansion', fills: F('residential/estate:1'), floors: [2, 3], floorHeight: 3.5, setbacks: { front: 14, side: 6, rear: 14 }, driveway: 5, maxWidth: 30, maxDepth: 19, roofTypes: ['hip', 'gable', 'gambrel', 'mansard', 'cross-gable'], yardTrees: [3, 8], notch: 0.8 }));
+  buildingTypes.push(T({ id: 'mansion', name: 'Mansion', fills: F('residential/estate:1'), floors: [2, 3], floorHeight: 3.5, setbacks: { front: 14, side: 6, rear: 14 }, driveway: 5, minWidth: 21, maxWidth: 30, minDepth: 12, maxDepth: 17, roofTypes: ['hip', 'gable', 'gambrel', 'mansard', 'cross-gable'], yardTrees: [3, 8], notch: 0.8 }));
   // A colonial house: small, tall for its size, tight to the lane, no driveway. It is what
   // low and medium density residential fills with in Old Town Marblehead, and nowhere else.
   buildingTypes.push(T({
