@@ -8,7 +8,7 @@
   const COLORS = {
     land: '#252a27', gridMinor: 'rgba(255,255,255,0.035)', gridMajor: 'rgba(255,255,255,0.08)', axis: 'rgba(255,255,255,0.16)',
     casing: '#15171a', asphalt: '#565b63', highway: '#646a76', dirt: '#7d6a4e', sidewalk: '#8e918c',
-    median: '#45543f', verge: '#4f6a45', barrier: '#8e918c', yellow: '#d8b548', white: '#dfe2e6', accent: '#4cc2ff', danger: '#ff5d5d',
+    median: '#45543f', kerb: '#a9adb3', verge: '#4f6a45', barrier: '#8e918c', yellow: '#d8b548', white: '#dfe2e6', accent: '#4cc2ff', danger: '#ff5d5d',
   };
   V.COLORS = COLORS;
 
@@ -212,6 +212,11 @@
         c.stroke();
       };
       mline(0, t.divided ? COLORS.barrier : COLORS.median, t.divided ? t.median * 0.35 : t.median);
+      if (!t.divided) {
+        // the kerb round a raised grass island
+        mline(t.median / 2 - 0.08, COLORS.kerb, 0.16);
+        mline(-t.median / 2 + 0.08, COLORS.kerb, 0.16);
+      }
       mline(t.median / 2 + 0.15, COLORS.yellow, 0.15);
       mline(-t.median / 2 - 0.15, COLORS.yellow, 0.15);
     }

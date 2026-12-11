@@ -430,10 +430,33 @@
         }
       } else {
         if (t.median > 0 && d.lanes >= 2) {
-          const mid = keep(sh, true);
-          strip(geo, pf, sh - t.median / 2, sh + t.median / 2, 0.2, t.divided ? barrier : green, mid);
-          side(geo, pf, sh + t.median / 2, 0, 0.2, barrier, mid);
-          side(geo, pf, sh - t.median / 2, 0, 0.2, barrier, mid);
+          const mid = keep(sh, true), m0 = sh - t.median / 2, m1 = sh + t.median / 2;
+          if (t.divided) {
+            strip(geo, pf, m0, m1, 0.2, barrier, mid);
+            side(geo, pf, m1, 0, 0.2, barrier, mid);
+            side(geo, pf, m0, 0, 0.2, barrier, mid);
+          } else {
+            // a raised island: a concrete kerb all round, the grass set a little down inside it
+            const kw = 0.16, kz = 0.2;
+            strip(geo, pf, m0, m0 + kw, kz, walk, mid);
+            strip(geo, pf, m1 - kw, m1, kz, walk, mid);
+            strip(geo, pf, m0 + kw, m1 - kw, kz - 0.025, green, mid);
+            side(geo, pf, m1, 0, kz, walk, mid);
+            side(geo, pf, m0, 0, kz, walk, mid);
+            side(geo, pf, m1 - kw, kz - 0.025, kz, walk, mid);
+            side(geo, pf, m0 + kw, kz - 0.025, kz, walk, mid);
+            // ...and across both ends of the island
+            let i0 = -1, i1 = -1;
+            for (let i = 0; i < pf.length - 1; i++) if (mid(pf[i], pf[i + 1])) (i0 < 0 && (i0 = i)), (i1 = i + 1);
+            if (i0 >= 0) {
+              for (const [f, g, sgn] of [[pf[i0], pf[i0 + 1], 1], [pf[i1], pf[i1 - 1], 1]]) {
+                const l = Math.hypot(g.x - f.x, g.y - f.y) || 1, tx = ((g.x - f.x) / l) * sgn, ty = ((g.y - f.y) / l) * sgn;
+                const P = (o, al, dz) => w3(f.x + f.nx * o + tx * al, f.y + f.ny * o + ty * al, f.z + dz);
+                geo.quad(P(m0, 0, kz + 0.001), P(m1, 0, kz + 0.001), P(m1, kw, kz + 0.001), P(m0, kw, kz + 0.001), walk);
+                geo.quad(P(m0, 0, 0), P(m1, 0, 0), P(m1, 0, kz + 0.001), P(m0, 0, kz + 0.001), walk);
+              }
+            }
+          }
         } else if (d.lanes >= 2 && t.centerLine && t.centerLine !== 'none') {
           if (t.centerLine === 'double') {
             const mid = keep(sh, true);
