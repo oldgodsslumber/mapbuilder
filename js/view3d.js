@@ -1398,6 +1398,7 @@
     const fp = ccw(r.footprint), z0 = zG + lift, fh = r.floorHeight || type.floorHeight || 3.2, winStart = wins.length;
     const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null; // a designed building: one rule per side
     const wallCol = col(r.wallColor), roofCol = col(r.roofColor), trim = col(r.trimColor);
+    const wc = wallClass(r.wallMaterial), fk = rules ? null : facadeKind(r, type, fp, fh), storefront = !!(type.setbacks && type.setbacks.front === 0);
     // a designed building's other sections: each is built like a building of its own, at its own height
     if (r.sections && !b._sec) {
       for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, z0 + s.z);
@@ -1409,12 +1410,19 @@
       if (inner.length && inner[0].polygon.length >= 3) {
         const zc = z0 + cut * fh;
         cap(geo, fp, zc, shadeRgb(roofCol, 0.9));
+        if (!lowDetail) cornice(geo, fp, zc, 'glass', 'band', trim); // a slim coping along the setback
         body = [{ poly: fp, a: z0 - 1.6, b: zc, floors: cut, base: z0 }, { poly: ccw(inner[0].polygon), a: zc, b: top, floors: r.floors - cut, base: zc }];
       }
     }
     const sidingRow = rowV(r.wallMaterial);
     for (const part of body) walls(geo, part.poly, part.a, part.b, wallCol, { row: sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
-    if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, fp, zG, z0, lift, trim, fh);
+    if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, fp, zG, z0, lift, trim, fh, wc, fk || (storefront ? 'shop' : null));
+    if (!lowDetail) {
+      // clapboard and shingle get corner boards; shops and blocks of two storeys or more a belt
+      // course where the ground floor ends
+      if (wc === 'siding') for (const part of body) cornerBoards(geo, part.poly, part === body[0] ? (lift ? z0 + 0.24 : z0 + 0.4) : part.a, part.b - 0.02, trim);
+      if ((fk === 'shop' || fk === 'block' || storefront) && r.floors >= 2 && wc !== 'glass') band(geo, body[0].poly, z0 + fh - 0.08, z0 + fh + 0.12, 0.045, wc === 'masonry' ? col(STONE_TRIM) : trim);
+    }
     const roofPoly = body[body.length - 1].poly;
     const lastPart = body[body.length - 1];
     roofCtx = lowDetail ? null : {
@@ -1427,10 +1435,12 @@
     } finally {
       roofCtx = null;
     }
+    if (peak !== false && !lowDetail && wc === 'siding' && !(r.spire > 0)) band(geo, roofPoly, top - 0.27, top - 0.01, 0.03, trim); // the frieze board under the eaves
     if (peak === false) {
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
       cap(geo, roofPoly, top + 0.12, roofCol);
+      if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim);
       peak = top + lip;
       if (r.features.includes('ac-units')) {
         const c = P.centroid(roofPoly);
@@ -1537,7 +1547,7 @@
     // sides, blank party walls, and a rhythm that suits what the building is.
     const spec = WINDOWS[r.windowStyle] || WINDOWS['double-hung-1over1'];
     const glass = col(r.windowStyle === 'curtain-wall' ? 0x5d7f95 : 0x26323e);
-    const kind = rules ? null : facadeKind(r, type, fp, fh), seed = (B_hash(b.seed | 0) % 9973) + 1;
+    const kind = fk, seed = (B_hash(b.seed | 0) % 9973) + 1;
     const frontI = rules ? -1 : frontWallOf(fp, r.frontDir);
     // the yard's own choices (yard.js): a door moved by hand, sides with their windows taken off
     const spot = !rules && MB.yard ? MB.yard.door(b, fp) : null, doorI = spot ? spot.i : frontI;
@@ -1683,6 +1693,7 @@
         }
       }
     }
+    if (!lowDetail && fk !== 'band' && r.floors <= 6) windowTrim(geo, wins, winStart, wc); // towers and glass offices have none
     if (lift > 0 && !lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
   }
   // The foundation: a wall a little proud of the siding, from below the ground up to just above
@@ -1690,17 +1701,27 @@
   // on the low side, as it should. Clapboard and shingle houses also get a water table, a trim
   // board along the bottom of the siding.
   const FOUND = { granite: ['stone', ['#8d8b86', '#7f7d78', '#96938c']], concrete: ['concrete', ['#9e9b94', '#a8a59d', '#8f8c86']] };
-  function foundation(geo, b, r, fp, zG, z0, lift, trim, fh) {
-    const rng = B.rng(b.seed || b.id, 'foundation'), kind = lift > 0 && rng() < 0.6 ? 'granite' : 'concrete', [row, cols] = FOUND[kind];
-    const k = col(cols[Math.floor(rng() * cols.length) % cols.length]);
+  function foundation(geo, b, r, fp, zG, z0, lift, trim, fh, wc, fk) {
+    const rng = B.rng(b.seed || b.id, 'foundation'), r1 = rng(), r2 = rng();
+    // a house: granite or poured concrete. Anything else stands on a plinth to suit its front: a
+    // low one under shop windows, granite under brick blocks and halls, dark polished stone under
+    // an office's glass, plain concrete under a warehouse.
+    let kind = lift > 0 && r1 < 0.6 ? 'granite' : 'concrete', zTop = lift > 0 ? z0 + 0.06 : z0 + 0.14, k;
+    if (lift > 0) k = col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
+    else {
+      const glassy = wc === 'glass' || fk === 'band';
+      kind = glassy || (wc === 'masonry' && fk !== 'industrial' && fk !== 'shop') || fk === 'hall' ? 'granite' : 'concrete';
+      zTop = z0 + (fk === 'shop' ? 0.3 : fk === 'industrial' ? 0.5 : fk === 'hall' ? 0.6 : glassy ? 0.3 : fk ? 0.42 : 0.14);
+      k = glassy ? col('#55575a') : col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
+    }
+    const row = FOUND[kind][0];
     if (lowDetail) {
       // far off: the same grey band, flush with the wall, no pattern, ledge or trim board
-      walls(geo, fp, zG - 1.6, lift > 0 ? z0 : z0 + 0.14, k);
+      walls(geo, fp, zG - 1.6, lift > 0 ? z0 : zTop, k);
       return;
     }
-    const out = P.offset([{ polygon: fp }], lift > 0 ? 0.035 : 0.02);
+    const out = P.offset([{ polygon: fp }], lift > 0 ? 0.035 : 0.05);
     const ring = out.length && out[0].polygon.length >= 3 ? ccw(out[0].polygon) : fp;
-    const zTop = lift > 0 ? z0 + 0.06 : z0 + 0.14;
     walls(geo, ring, zG - 1.6, zTop, k, { row: rowV(row), base: zG - 1.6, floors: 1, fh: zTop - zG + 1.6 });
     capRing(geo, ring, fp, zTop, shadeRgb(k, 1.05));
     if (lift > 0 && !/brick|stone|stucco|adobe|concrete|glass|metal/.test(r.wallMaterial || '')) {
@@ -1710,6 +1731,82 @@
         walls(geo, wr, z0 + 0.06, z0 + 0.24, trim);
         capRing(geo, wr, fp, z0 + 0.24, shadeRgb(trim, 1.04));
       }
+    }
+  }
+  // What a wall is made of, as far as its trim goes: painted boards, masonry, or glass and metal panels
+  const MASONRY_RE = /brick|stone|adobe|stucco|concrete/, GLASSY_RE = /glass|metal/;
+  const wallClass = (m) => (GLASSY_RE.test(m || '') ? 'glass' : MASONRY_RE.test(m || '') ? 'masonry' : 'siding');
+  const STONE_TRIM = '#b9b3a7';
+  // a flat band a little proud of the wall, all the way round, with a ledge on top and under it
+  function band(geo, poly, za, zb, out, k) {
+    const o = P.offset([{ polygon: poly }], out);
+    if (!o.length || o[0].polygon.length < 3) return;
+    const ring = ccw(o[0].polygon);
+    walls(geo, ring, za, zb, k);
+    capRing(geo, ring, poly, zb, shadeRgb(k, 1.04));
+    capRing(geo, ring, poly, za, shadeRgb(k, 0.78));
+  }
+  // a board down each outside corner of a sided wall
+  function cornerBoards(geo, poly, za, zb, k) {
+    if (zb - za < 0.5) return;
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const a = poly[(i + n - 1) % n], c = poly[i], d = poly[(i + 1) % n];
+      if ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0]) <= 0) continue; // an inside corner
+      const la = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (la < 0.6 || Math.hypot(d[0] - c[0], d[1] - c[1]) < 0.6) continue;
+      geo.box(c[0], (za + zb) / 2, -c[1], 0.075, (zb - za) / 2, 0.075, Math.atan2(-(c[1] - a[1]) / la, (c[0] - a[0]) / la), k);
+    }
+  }
+  // the top of a flat-roofed wall: a deep cornice on masonry and boards, a slim metal coping on
+  // glass and panels and a plain one on warehouses
+  function cornice(geo, poly, zt, wc, fk, trim) {
+    const thin = wc === 'glass' || fk === 'band', plain = fk === 'industrial';
+    const o = thin ? 0.06 : plain ? 0.08 : 0.26, h = thin ? 0.22 : plain ? 0.2 : 0.42;
+    const k = thin ? col('#6b6f74') : plain ? col('#a3a09a') : wc === 'masonry' ? shadeRgb(trim, 0.88) : shadeRgb(trim, 0.95);
+    const out = P.offset([{ polygon: poly }], o);
+    if (!out.length || out[0].polygon.length < 3) return;
+    const ring = ccw(out[0].polygon);
+    walls(geo, ring, zt - h, zt + 0.05, k);
+    capRing(geo, ring, poly, zt + 0.05, shadeRgb(k, 1.05));
+    capRing(geo, ring, poly, zt - h, shadeRgb(k, 0.7));
+    if (!thin && !plain) {
+      // a smaller moulding a little lower, stepping back to the wall
+      const o2 = P.offset([{ polygon: poly }], o * 0.45);
+      if (o2.length && o2[0].polygon.length >= 3) {
+        const r2 = ccw(o2[0].polygon);
+        walls(geo, r2, zt - h - 0.16, zt - h, shadeRgb(k, 0.94));
+        capRing(geo, r2, poly, zt - h - 0.16, shadeRgb(k, 0.68));
+      }
+    }
+  }
+  // a box against a wall, without the face that would be hidden in it (local +z points into the wall
+  // at the angle atan2(nx, ny))
+  function ledge(geo, cx, cy, cz, hx, hy, hz, ang, k) {
+    const cs = Math.cos(ang), sn = Math.sin(ang);
+    const p = (x, y, z) => [cx + x * cs - z * sn, cy + y, cz + x * sn + z * cs];
+    const v = [p(-hx, -hy, -hz), p(hx, -hy, -hz), p(hx, -hy, hz), p(-hx, -hy, hz), p(-hx, hy, -hz), p(hx, hy, -hz), p(hx, hy, hz), p(-hx, hy, hz)];
+    geo.quad(v[4], v[7], v[6], v[5], k);
+    geo.quad(v[0], v[1], v[2], v[3], k);
+    geo.quad(v[0], v[4], v[5], v[1], k);
+    geo.quad(v[1], v[5], v[6], v[2], k);
+    geo.quad(v[3], v[7], v[4], v[0], k);
+  }
+  // Sills under the windows and caps over windows and doors: painted boards on a sided wall,
+  // stone sills and lintels on masonry; glass and panel walls have none. Shop fronts and ribbon
+  // glazing are too wide for them.
+  function windowTrim(geo, wins, from, wc) {
+    if (wc === 'glass') return;
+    const stone = col(STONE_TRIM), mas = wc === 'masonry';
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+      const isWin = role < 1.45, isDoor = role >= 1.45 && role <= 2.45;
+      if ((!isWin && !isDoor) || w.w > 2.4) continue;
+      const k = mas ? stone : w.frame, ang = Math.atan2(w.nx, w.ny), fw = w.w / 2 + 0.11;
+      const put = (out, z, hx, hy, hz, kk) => ledge(geo, w.x + w.nx * out, z, -(w.y + w.ny * out), hx, hy, hz, ang, kk);
+      if (isWin) put(0.06, w.z - w.h / 2 - 0.11 - 0.03, fw + 0.06, mas ? 0.05 : 0.035, 0.06, shadeRgb(k, 0.97));
+      if (mas) put(0.03, w.z + w.h / 2 + 0.11 + 0.09, fw + 0.1, 0.1, 0.03, k);
+      else put(0.05, w.z + w.h / 2 + 0.11 + 0.045, fw + (isDoor ? 0.12 : 0.07), isDoor ? 0.06 : 0.045, 0.05, k);
     }
   }
   // the thin ledge between an outer ring and the wall it stands proud of, so it never shows a gap
