@@ -183,7 +183,7 @@
     let m = bodyCache.get(json);
     if (m) return m;
     try {
-      m = MB.vehicles.make(body, lite);
+      m = MB.vehicles.make(VD.buildSpec(body), lite);
       if (!m || !(m.count >= 0)) throw new Error('no shape');
       for (const k of ['solid', 'glass', 'paint', 'chrome']) { const p = m[k] && m[k].pos; if (p) for (let i = 0; i < p.length; i += 97) if (!isFinite(p[i])) throw new Error('bad numbers'); }
     } catch (e) {
@@ -258,11 +258,13 @@
       if (b.handles) b.handles = b.handles.map((z) => f(z, 'belt'));
       if (b.rearSeam != null) b.rearSeam = f(b.rearSeam, 'belt');
     }
-    if (want('roof') && b.seats) {
-      if (b.seats.front != null) b.seats.front = f(b.seats.front, 'roof');
-      if (b.seats.rear != null) b.seats.rear = f(b.seats.rear, 'roof');
-      if (b.seats.rows) b.seats.rows = b.seats.rows.map((z) => f(z, 'roof'));
+    // seats: the front pair and the rear bench ride with the windscreen ('seat'); a bus's rows of
+    // benches spread with the roof
+    if (want('seat') && b.seats) {
+      if (b.seats.front != null) b.seats.front = f(b.seats.front, 'seat');
+      if (b.seats.rear != null) b.seats.rear = f(b.seats.rear, 'seat');
     }
+    if (want('roof') && b.seats && b.seats.rows) b.seats.rows = b.seats.rows.map((z) => f(z, 'roof'));
     if (!which) {
       for (const k of ['shield', 'shieldTop', 'roofBack', 'hatchBase', 'axleF', 'cabBack']) if (b[k] != null) b[k] = f(b[k], 'body');
       setRear(b, rearAxles(b).map((z) => f(z, 'body')));
@@ -282,6 +284,28 @@
     };
     eachZ(b, (z, line) => r3(map(z, line)), 'belt');
     eachZ(b, (z, line) => r3(map(z, line)), 'roof');
+    // the seats keep their place behind the windscreen (a longer roof makes a boot, not a gap)
+    const d = to.shieldTop - from.shieldTop;
+    eachZ(b, (z) => r3(z + d), 'seat');
+  }
+  // the spec as built: a cabin too short for two rows loses its back seat (kept in the design, so
+  // it comes back when the cabin grows)
+  VD.buildSpec = function (b) {
+    const S = b.seats;
+    if (!S || S.rows || S.rear == null || S.rear >= Math.max(b.roofBack - 0.4, b.hatchBase + 0.3) - 0.005) return b;
+    const c = clone(b);
+    c.seats.rear = null;
+    return c;
+  };
+  // the seats stay inside the cabin: the rear bench under the roof (or just behind it, under the
+  // back glass) and at least a leg's length behind the front pair
+  function seatsIn(b) {
+    const S = b.seats;
+    if (!S || S.front == null || b.seats.rows) return;
+    S.front = r3(U.clamp(S.front, b.roofBack + 0.3, b.shield - 0.55));
+    if (S.rear == null) return;
+    const lo = Math.max(b.roofBack - 0.4, b.hatchBase + 0.3), hi = S.front - 0.5;
+    S.rear = r3(lo > hi ? hi : U.clamp(S.rear, lo, hi));
   }
   // keep the body buildable: the windscreen leans back from its foot, the roof ends behind it, the
   // back glass starts at or behind the roof's end, everything inside the length; heights in order
@@ -331,6 +355,7 @@
     const archMin = b.wheelR + ah - 0.02, over = archMin - (b.belt - 0.04);
     if (over > 0) for (const k of ['belt', 'hgt', 'nose']) if (typeof b[k] === 'number') b[k] = r3(b[k] + over);
     b.arch = U.clamp(b.arch, archMin, b.belt - 0.04);
+    seatsIn(b);
     // the front face, top down: bonnet edge, lamps, bumper, sill
     if (b.nose != null && b.bumper[1] > b.nose - 0.13) { const d = b.nose - 0.13 - b.bumper[1]; b.bumper = [Math.max(b.sill - 0.05, b.bumper[0] + d), b.bumper[1] + d]; }
     if (b.nose != null && b.lightY != null) b.lightY = U.clamp(b.lightY, b.bumper[1] + 0.07, b.nose - 0.06);
@@ -382,7 +407,7 @@
     ] },
     { group: 'Rear', items: [
       { key: 'trunk', label: 'Separate boot lid', kind: 'bool', get: (b) => !!b.trunk, set: (b, v) => (v ? (b.trunk = true) : delete b.trunk) },
-      { key: 'deck', label: 'Boot length (glass to tail)', kind: 'num', remap: true, get: (b) => b.hatchBase + L(b), set: (b, v) => (b.hatchBase = v - L(b)), range: (b) => [0.02, b.len * 0.5, 0.01] },
+      { key: 'deck', label: 'Boot length (glass to tail)', kind: 'num', remap: true, get: (b) => b.hatchBase + L(b), set: (b, v) => { const lean = b.roofBack - b.hatchBase; b.hatchBase = v - L(b); b.roofBack = b.hatchBase + lean; }, range: (b) => [0.02, b.len * 0.5, 0.01] },
       { key: 'rlean', label: 'Back window lean', kind: 'num', remap: true, get: (b) => b.roofBack - b.hatchBase, set: (b, v) => (b.roofBack = b.hatchBase + v), range: () => [0, 1.8, 0.01] },
       num('cornerR', 'Rear corners (from above)', 0, 0.6, 0.005),
     ] },
@@ -393,6 +418,7 @@
       num('roofBevel', 'Roof edge bevel', 0, 0.2, 0.005, { get: (b) => (b.roofBevel != null ? b.roofBevel : 0.06) }),
       num('round', 'Shoulder roundness', 0, 0.2, 0.005, { get: (b) => (b.round != null ? b.round : 0.08) }),
       { key: 'doors', label: 'Doors', kind: 'pick', opts: [['2', 'Two'], ['4', 'Four']], when: (b) => !b.seams, get: (b) => String(b.doors === 4 ? 4 : 2), set: (b, v) => { if (v === '4') { b.doors = 4; if (b.rearSeam == null) b.rearSeam = r3(b.c ? b.c[0] + 0.06 : frontRear(b) + 0.4); } else delete b.doors; } },
+      { key: 'quarter', label: 'Side window behind the back doors', kind: 'bool', when: (b) => !b.windows, get: (b) => !!b.quarter, set: (b, v) => (v ? (b.quarter = true) : delete b.quarter), note: 'For a long roof: an estate, a people carrier.' },
       { key: 'twoTone', label: 'Two-tone (roof in second paint)', kind: 'bool', get: (b) => !!b.twoTone, set: (b, v) => (v ? (b.twoTone = true) : delete b.twoTone) },
     ] },
     { group: 'Wheels & stance', items: [
@@ -422,6 +448,7 @@
     // pillars in mid still belong to the greenhouse they came from: the old one when this control
     // only moved an edge, mid's own otherwise (clamps can still move an edge)
     remap(fin, c.remap ? before : mid, fin);
+    seatsIn(fin); // the remap moves the seats with the windscreen: keep them in the cabin
     return fin;
   };
   // Body styles: one click sets the nose or the tail to a familiar shape, scaled to the car.
@@ -435,11 +462,13 @@
     ['flat', 'Flat front', () => ({ bonnet: 0.06, lean: 0.17 })],
   ];
   VD.REAR_STYLES = [
-    ['hatch', 'Hatchback', (b) => ({ trunk: false, deck: 0.13 * sc(b), rlean: 0.32 * sc(b) })],
-    ['notch', 'Saloon boot', (b) => ({ trunk: true, deck: 0.95 * sc(b), rlean: 0.58 * sc(b) })],
-    ['fast', 'Fastback', (b) => ({ trunk: true, deck: 0.5 * sc(b), rlean: 0.75 * sc(b) })],
-    ['wagon', 'Estate', (b) => ({ trunk: false, deck: 0.12 * sc(b), rlean: 0.1 })],
-    ['box', 'Square back', () => ({ trunk: false, deck: 0.04, rlean: 0 })],
+    ['hatch', 'Hatchback', (b) => ({ trunk: false, quarter: false, deck: 0.13 * sc(b), rlean: 0.32 * sc(b) })],
+    ['notch', 'Saloon boot', (b) => ({ trunk: true, quarter: false, deck: 0.95 * sc(b), rlean: 0.58 * sc(b) })],
+    ['fast', 'Fastback', (b) => ({ trunk: true, quarter: false, deck: 0.5 * sc(b), rlean: 0.75 * sc(b) })],
+    ['wagon', 'Estate', (b) => ({ trunk: false, quarter: true, deck: 0.12 * sc(b), rlean: 0.1 })],
+    ['box', 'Square back', () => ({ trunk: false, quarter: true, deck: 0.04, rlean: 0 })],
+    // an upright cab back and a long low deck, with the Pickup bed fitted part on it
+    ['pickup', 'Pickup', (b) => ({ trunk: true, quarter: false, deck: 1.6 * sc(b), rlean: 0.04 }), 'bed'],
   ];
   // apply a style: its values in order (the deck before the lean, the bonnet before the lean)
   VD.applyStyle = function (body, list, id) {
@@ -449,6 +478,18 @@
     const vals = st[2](body);
     for (const k in vals) b = VD.editBody(b, k, vals[k]);
     return b;
+  };
+  // apply a style to a whole design: a style that comes with a fitted part (the pickup's bed) adds
+  // it, and the other tail styles take it away again. Returns {body, parts}.
+  VD.applyStyleToDesign = function (vd, list, id) {
+    const st = list.find((s) => s[0] === id), body = VD.applyStyle(vd.body, list, id);
+    let parts = vd.parts || [];
+    const owned = list.map((s) => s[3]).filter(Boolean);
+    if (st && owned.length) {
+      parts = parts.filter((p) => !(p.kind === 'fit' && owned.includes(p.fit) && p.fit !== st[3]));
+      if (st[3] && !parts.some((p) => p.kind === 'fit' && p.fit === st[3])) parts = [...parts, VD.newFit(vd, st[3])];
+    }
+    return { body, parts };
   };
   // a fresh copy of a built-in type's measurements, ready to edit
   VD.bodyFromType = function (typeId) {

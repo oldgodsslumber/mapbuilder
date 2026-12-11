@@ -510,7 +510,7 @@
           else render();
         })),
         h('div', { class: 'vd-styles' }, h('span', { class: 'dim' }, 'Nose'), VD.FRONT_STYLES.map(([id, name]) => ui.chip(name, false, 'Set the bonnet length and windscreen lean to a ' + name.toLowerCase() + ' shape', () => setBody(VD.applyStyle(cur().body, VD.FRONT_STYLES, id), 'Nose: ' + name.toLowerCase())))),
-        h('div', { class: 'vd-styles' }, h('span', { class: 'dim' }, 'Tail'), VD.REAR_STYLES.map(([id, name]) => ui.chip(name, false, 'Set the boot and back window to a ' + name.toLowerCase() + ' shape', () => setBody(VD.applyStyle(cur().body, VD.REAR_STYLES, id), 'Tail: ' + name.toLowerCase())))));
+        h('div', { class: 'vd-styles' }, h('span', { class: 'dim' }, 'Tail'), VD.REAR_STYLES.map(([id, name]) => ui.chip(name, false, 'Set the boot and back window to a ' + name.toLowerCase() + ' shape', () => upd(VD.applyStyleToDesign(cur(), VD.REAR_STYLES, id), 'Tail: ' + name.toLowerCase())))));
       for (const g of VD.BODY_CONTROLS) {
         const det = h('details', { class: 'vd-group', open: !!state.open[g.group] }, h('summary', null, g.group), g.items.map((c) => controlRow(vd, c)));
         det.addEventListener('toggle', () => (state.open[g.group] = det.open));

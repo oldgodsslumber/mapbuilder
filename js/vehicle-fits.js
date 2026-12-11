@@ -115,6 +115,39 @@
       },
     },
     {
+      // the tub on a long low deck (the Pickup tail style): walls on the deck behind the cab
+      id: 'bed', name: 'Pickup bed', role: 'paint', tip: 'Walls round the deck behind the cab; use the Pickup tail',
+      styles: [['open', 'Open'], ['cover', 'Tonneau cover'], ['rollbar', 'Roll bar'], ['canopy', 'Canopy']],
+      build(m, st, role, out) {
+        const b = m.b, z1 = b.hatchBase - 0.02, z0 = m.back + 0.01, zc = (z0 + z1) / 2, hz = Math.max(0.1, (z1 - z0) / 2);
+        const y0 = m.deckY - 0.01, h = 0.3, yt = y0 + h, hw = m.W - 0.03, t = 0.035;
+        for (const s of [-1, 1]) {
+          box(out, s * (hw - t), y0 + h / 2, zc, t, h / 2, hz, role);
+          box(out, s * (hw - t), yt + 0.012, zc, t + 0.008, 0.012, hz, 'trim'); // rail cap
+        }
+        box(out, 0, y0 + h / 2, z1 - t, hw - 2 * t, h / 2, t, role); // front wall
+        box(out, 0, y0 + h / 2, z0 + t, hw - 2 * t, h / 2, t, role); // tailgate
+        box(out, 0, yt - 0.06, z0 - 0.002, 0.09, 0.025, 0.004, 'trim'); // tailgate handle
+        box(out, 0, y0 + 0.004, zc, hw - 2 * t, 0.004, hz - 2 * t, 'trim'); // bed liner
+        if (st === 'cover') box(out, 0, yt + 0.01, zc, hw - 0.01, 0.012, hz, 'trim');
+        if (st === 'rollbar') {
+          const zr = z1 - 0.12, yr = Math.min(m.roofY - 0.05, yt + 0.45);
+          for (const s of [-1, 1]) tube(out, [s * (hw - t), yt, zr], [s * (hw - 0.12), yr, zr], 0.035, 'trim');
+          tube(out, [-(hw - 0.12), yr, zr], [hw - 0.12, yr, zr], 0.035, 'trim');
+        }
+        if (st === 'canopy') {
+          const yc = Math.max(yt + 0.25, m.roofY - 0.02), hc = (yc - yt) / 2;
+          box(out, 0, yc - 0.02, zc, hw - 0.04, 0.02, hz - 0.02, role);
+          for (const s of [-1, 1]) {
+            box(out, s * (hw - 0.04), yt + hc, zc, 0.012, hc - 0.02, hz - 0.02, role);
+            box(out, s * (hw - 0.03), yt + hc + 0.01, zc, 0.004, hc - 0.07, hz - 0.12, 'glassDark');
+          }
+          box(out, 0, yt + hc, z0 + 0.03, hw - 0.04, hc - 0.02, 0.012, 'glassDark');
+        }
+        return [0, y0, zc];
+      },
+    },
+    {
       id: 'roofLights', name: 'Roof lights', role: 'trim', tip: 'Lamps, emergency bar, taxi sign or beacon on the roof',
       styles: [['bar', 'Light bar'], ['pods', 'Spot pods'], ['police', 'Emergency bar'], ['taxi', 'Taxi sign'], ['beacon', 'Beacon']],
       build(m, st, role, out) {

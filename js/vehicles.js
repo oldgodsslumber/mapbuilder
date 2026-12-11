@@ -27,6 +27,7 @@
   //   grille: 'bars' | 'slots' | 'tall' | 'none'; lights: 'round' | 'rect'; lightPanel: the black
   //   panel behind the light row. tail: [y0, y1] tail lamps, tailX their inner edge.
   //   spare, cladding, roofRails, flareRole, stripes, stopArm, roofLights, mirror (size).
+  //   quarter: one more side window behind the last (default windows only).
   const range = (a, b, n) => Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
   const busWindows = (() => {
     const out = [[null, [3.55, 3.55]]];
@@ -499,6 +500,11 @@
     // cabCorner: the back corners of the cabin rounded off top to bottom (a bus), this radius
     const cc = S.cabCorner || 0, HbS = [Hb[0] + cc, Hb[1] + cc], hwAt = (v) => hw0 + (hw1 - hw0) * v;
     const wins = (S.windows || [[null, [S.b[0] + S.bw / 2, S.b[1] + S.bw / 2]], [[S.b[0] - S.bw / 2, S.b[1] - S.bw / 2], S.c]]).map(([a, b]) => [a || A2, b]);
+    // quarter: one more window behind the last, for a long roof (an estate, a people carrier)
+    if (S.quarter && !S.windows) {
+      const c = wins[wins.length - 1][1], za = [c[0] - 0.09, c[1] - 0.09], zb = [Hb[0] + 0.16, Hb[1] + 0.12];
+      if (za[0] - zb[0] > 0.2 && za[1] - zb[1] > 0.2) wins.push([za, zb]);
+    }
     const gTop = S.glassTop || 0.95; // windows stop this far up the cabin (0 belt, 1 roof); a panel above
     const g0 = 0.035, g1 = gTop - 0.03; // the glass runs from here to here up the side
     // a strip of a side between two pillar lines and two heights

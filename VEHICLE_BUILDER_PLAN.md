@@ -88,7 +88,17 @@ the one value where `vehicles.js` would divide by zero: a bonnet exactly 0.06 m 
 **Styles** set a matching group of values in one click, scaled to the car's length:
 
 - **Nose:** Short nose, Saloon, Long bonnet, Upright, Cab forward, Flat front.
-- **Tail:** Hatchback, Saloon boot, Fastback, Estate, Square back.
+- **Tail:** Hatchback, Saloon boot, Fastback, Estate, Square back, **Pickup**. The Pickup style
+  gives an upright cab back and a long low deck, and adds the *Pickup bed* fitted part (open,
+  tonneau cover, roll bar or canopy). Choosing another tail takes the bed away again. Estate and
+  Square back switch on the extra side window behind the back doors (`quarter`, a vehicles.js key).
+
+**Seats** ride with the windscreen, not the roof: a longer roof makes load space, not a gap
+between the rows. The rear bench stays under the roof (or just behind it, under the back glass)
+and at least 0.5 m behind the front seats. A cabin too short for two rows is built without its
+rear seat (`VD.buildSpec`); the seat stays in the design and comes back when the cabin grows.
+**Boot length** carries the back window with it, keeping its lean, so a long-roofed SUV can still
+become a pickup.
 
 So one sedan body becomes a fastback coupé, an estate, a hot hatch or a limo in a few clicks.
 
@@ -145,6 +155,5 @@ So one sedan body becomes a fastback coupé, an estate, a hot hatch or a limo in
 - Rounded edges for box and wedge parts (a `round` setting like the body's shoulder).
 - A starter shelf of saved designs: a police car, a taxi and an overland jeep can now be built
   from fitted parts.
-- More fitted parts: wheel styles, fender flares, a pickup bed cover, a ladder rack for vans,
-  bike racks.
+- More fitted parts: wheel styles, fender flares, bike racks.
 - Multi-select and group moves for parts.
