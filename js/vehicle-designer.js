@@ -34,7 +34,8 @@
   const selPart = () => partById(shown(), state.sel);
   const kindName = (k) => (VD.KINDS.find((x) => x[0] === k) || [k, k])[1];
   const roleName = (r) => (VD.ROLES.find((x) => x[0] === r) || [r, r])[1];
-  const partName = (p) => p.name || kindName(p.kind) + ' · ' + roleName(p.role);
+  const FT = () => MB.vehicleFits;
+  const partName = (p) => p.name || (p.kind === 'fit' ? (FT().get(p.fit) || { name: p.fit }).name + ' · ' + FT().styleName(p.fit, p.style) : kindName(p.kind) + ' · ' + roleName(p.role));
 
   // ---- edits -----------------------------------------------------------------------------------
   function upd(patch, label) {
@@ -53,6 +54,13 @@
     const p = VD.newPart(vd, kind);
     state.sel = p.id;
     setParts([...(vd.parts || []), p], 'Add ' + kindName(kind).toLowerCase());
+  }
+  function addFit(fitId) {
+    const vd = cur();
+    if (!vd || !FT().get(fitId)) return;
+    const p = VD.newFit(vd, fitId);
+    state.sel = p.id;
+    setParts([...(vd.parts || []), p], 'Add ' + FT().get(fitId).name.toLowerCase());
   }
   function duplicatePart(id) {
     const vd = cur(), p = partById(vd, id);
@@ -185,7 +193,7 @@
   }
   // a part's outline in this view; flip: its mirrored copy
   function partRect(part, flip) {
-    const b = VD.partBounds(part, { single: true });
+    const b = VD.partBounds(part, { single: true, body: shown().body });
     return boxUV(flip ? { x0: -b.x1, x1: -b.x0, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1 } : b, V());
   }
   const rectC = (r) => { const a = toC(r.u0, r.v1), b = toC(r.u1, r.v0); return { x0: a[0], y0: a[1], x1: b[0], y1: b[1] }; };
@@ -330,7 +338,7 @@
       const hd = hitHandle(x, y);
       if (hd) {
         const p = selPart(), axis = hd.e[0] === 'u' ? v.u[0] : v.v[0], sign = hd.e[0] === 'u' ? v.u[1] : v.v[1];
-        const b = VD.partBounds(p, { single: true }), lo = [b.x0, b.y0, b.z0][axis], hi = [b.x1, b.y1, b.z1][axis];
+        const b = VD.partBounds(p, { single: true, body: shown().body }), lo = [b.x0, b.y0, b.z0][axis], hi = [b.x1, b.y1, b.z1][axis];
         const hiEdge = (hd.e[1] === '1') === sign > 0, along = hd.e[0] === 'u' ? w[0] * v.u[1] : w[1] * v.v[1];
         state.draft = clone(vd);
         // grab: how far the pointer sits off the edge (the handle is outside it), kept while dragging
@@ -384,7 +392,7 @@
           if (q.size[slot] == null) q.size[slot] = q.size[0];
           q.size[slot] = r3(Math.max(0.005, q.size[slot] * k));
         }
-        const b = VD.partBounds(q, { single: true }), nlo = [b.x0, b.y0, b.z0][g.axis], nhi = [b.x1, b.y1, b.z1][g.axis];
+        const b = VD.partBounds(q, { single: true, body: shown().body }), nlo = [b.x0, b.y0, b.z0][g.axis], nhi = [b.x1, b.y1, b.z1][g.axis];
         q.pos[g.axis] = r3(q.pos[g.axis] + (g.hiEdge ? g.lo - nlo : g.hi - nhi));
         p.size = q.size;
         p.pos = q.pos;
@@ -519,13 +527,13 @@
   function partsList(vd) {
     const parts = vd.parts || [];
     return h('div', null,
-      h('div', { class: 'vd-sec' }, 'Free parts (' + parts.length + ')'),
+      h('div', { class: 'vd-sec' }, 'Parts (' + parts.length + ')'),
       parts.length ? parts.map((p) => h('div', { class: 'vd-part' + (p.id === state.sel ? ' on' : '') + (p.hidden ? ' off' : ''), onclick: () => ((state.sel = p.id), render()) },
         ui.swatch('rgb(' + roleRgb(vd, p.role).join(',') + ')'),
         h('span', { class: 'grow' }, partName(p)),
         p.mirror ? h('span', { class: 'dim', title: 'Mirrored: one each side' }, '⇋') : null,
         h('button', { class: 'vd-eye', title: p.hidden ? 'Show' : 'Hide', onclick: (e) => (e.stopPropagation(), changePart(p.id, { hidden: p.hidden ? undefined : true }, p.hidden ? 'Show part' : 'Hide part')) }, p.hidden ? '○' : '●')))
-        : ui.note('None yet. Use the + buttons above the drawing to add boxes, wedges, cylinders, domes and wheels on top of the body.'));
+        : ui.note(vd.body ? 'None yet. “+ Fitted part” above the drawing adds roof racks, bull bars, spoilers, side steps and more, sized to this body; the shape buttons add free boxes, wedges and the like.' : 'None yet. Use the shape buttons above the drawing to add boxes, wedges, cylinders, domes and wheels.'));
   }
   function partPanel(vd, p) {
     const set = (patch, label) => changePart(p.id, patch, label);
@@ -540,8 +548,29 @@
     else if (p.kind === 'cyl') sizeRow = vec('Size (m)', [s[0] * 2, s[1] * 2, (s[2] != null ? s[2] : s[0]) * 2], [['W', 'Width (x)'], ['L', 'Length (y, before turning)'], ['D', 'Depth (z)']], (i, v) => { const q = [s[0], s[1], s[2] != null ? s[2] : s[0]]; q[i] = Math.max(0.005, v / 2); set({ size: q }, 'Resize part'); });
     else if (p.kind === 'dome') sizeRow = vec('Size (m)', [s[0] * 2, s[1], s[2] * 2], [['W', 'Width'], ['H', 'Height'], ['L', 'Length']], (i, v) => { const q = s.slice(); q[i] = Math.max(0.005, i === 1 ? v : v / 2); set({ size: q }, 'Resize part'); });
     else sizeRow = vec('Size (m)', [s[0] * 2, s[1] * 2, s[2] * 2], [['W', 'Width'], ['H', 'Height'], ['L', 'Length']], (i, v) => { const q = s.slice(); q[i] = Math.max(0.005, v / 2); set({ size: q }, 'Resize part'); });
+    const back = h('div', { class: 'vd-back' }, h('button', { class: 'btn small', onclick: () => ((state.sel = vd.body ? 'body' : null), render()) }, vd.body ? '← Body' : '← Vehicle'), h('b', null, partName(p)));
+    const actions = h('div', { class: 'vd-actions' },
+      h('button', { class: 'btn small', onclick: () => duplicatePart(p.id) }, 'Duplicate'),
+      h('button', { class: 'btn small', onclick: () => set({ hidden: p.hidden ? undefined : true }, 'Hide part') }, p.hidden ? 'Show' : 'Hide'),
+      h('button', { class: 'btn small danger', onclick: () => removePart(p.id) }, 'Delete'));
+    if (p.kind === 'fit') {
+      const f = FT().get(p.fit) || { name: p.fit, styles: [[p.style, p.style]] }, k = p.size || [1, 1, 1];
+      return [
+        back,
+        h('div', { class: 'vd-row' }, h('span', null, 'Name'), ui.text(p.name || '', (v) => set({ name: v || undefined }, 'Rename part'), { placeholder: f.name })),
+        f.styles.length > 1 ? h('div', { class: 'vd-styles' }, h('span', { class: 'dim' }, 'Style'), f.styles.map(([id, name]) => ui.chip(name, (p.style || f.styles[0][0]) === id, '', () => set({ style: id }, f.name + ': ' + name.toLowerCase())))) : null,
+        h('div', { class: 'vd-row' }, h('span', null, 'Colour'), ui.select(p.role, VD.ROLES, (v) => set({ role: v }, 'Part colour'))),
+        h('label', { class: 'vd-row' }, h('span', null, f.pair ? 'One each side' : 'Mirror to the other side'), h('input', { type: 'checkbox', checked: !!p.mirror, onchange: (e) => set({ mirror: e.target.checked }, e.target.checked ? 'Mirror part' : 'Unmirror part') })),
+        vec('Offset (m)', p.pos, XYZ('Across from where it fits: + is the driver’s side', 'Up from where it fits', 'Forward from where it fits'), (i, v) => { const q = p.pos.slice(); q[i] = v; set({ pos: q }, 'Move part'); }),
+        vec('Scale (×)', k, [['W', 'Width'], ['H', 'Height'], ['L', 'Length']], (i, v) => { const q = k.slice(); q[i] = Math.max(0.1, Math.min(5, v)); set({ size: q }, 'Resize part'); }, 0.05),
+        vec('Turn (°)', p.rot || [0, 0, 0], XYZ('Tilt', 'Turn', 'Roll'), (i, v) => { const q = (p.rot || [0, 0, 0]).slice(); q[i] = v; set({ rot: q }, 'Turn part'); }, 1),
+        h('div', { class: 'vd-actions' }, h('button', { class: 'btn small', title: 'Back to where it fits, at its fitted size', onclick: () => set({ pos: [0, 0, 0], size: [1, 1, 1], rot: [0, 0, 0] }, 'Refit part') }, 'Refit to the body')),
+        actions,
+        ui.note('A fitted part measures the body and fits itself to it: reshape the body and it follows. Drag it in the drawing to nudge it from where it fits, or drag a handle to scale it. ' + (f.tip ? f.tip + '.' : '')),
+      ];
+    }
     return [
-      h('div', { class: 'vd-back' }, h('button', { class: 'btn small', onclick: () => ((state.sel = vd.body ? 'body' : null), render()) }, vd.body ? '← Body' : '← Vehicle'), h('b', null, partName(p))),
+      back,
       h('div', { class: 'vd-row' }, h('span', null, 'Name'), ui.text(p.name || '', (v) => set({ name: v || undefined }, 'Rename part'), { placeholder: kindName(p.kind) })),
       h('div', { class: 'vd-row' }, h('span', null, 'Shape'), ui.select(p.kind, VD.KINDS, (v) => {
         const q = VD.newPart(vd, v);
@@ -552,10 +581,7 @@
       vec('Position (m)', p.pos, XYZ('Across: + is the driver’s side', 'Up from the ground', 'Forward: + is the front'), (i, v) => { const q = p.pos.slice(); q[i] = v; set({ pos: q }, 'Move part'); }),
       sizeRow,
       vec('Turn (°)', p.rot || [0, 0, 0], XYZ('Tilt: about the across axis', 'Turn: about the up axis', 'Roll: about the forward axis'), (i, v) => { const q = (p.rot || [0, 0, 0]).slice(); q[i] = v; set({ rot: q }, 'Turn part'); }, 1),
-      h('div', { class: 'vd-actions' },
-        h('button', { class: 'btn small', onclick: () => duplicatePart(p.id) }, 'Duplicate'),
-        h('button', { class: 'btn small', onclick: () => set({ hidden: p.hidden ? undefined : true }, 'Hide part') }, p.hidden ? 'Show' : 'Hide'),
-        h('button', { class: 'btn small danger', onclick: () => removePart(p.id) }, 'Delete')),
+      actions,
       ui.note('Drag the part in the drawing to move it; drag a white handle to resize it (Shift for 5 mm steps). Arrow keys nudge it 1 cm (Shift 5 cm), M mirrors it, Ctrl+D duplicates, Delete removes. A mirrored part is built on the driver’s side and copied across.'),
     ];
   }
@@ -587,8 +613,9 @@
         tab('side'), tab('top'), tab('front'),
         ui.chip('Fit', false, 'Fit the vehicle in the drawing', () => (fit(), drawCanvas())),
         h('span', { class: 'dz-gap' }),
-        h('span', { class: 'dim' }, 'Add:'),
-        VD.KINDS.map(([k, name]) => ui.chip('+ ' + name, false, 'Add a ' + name.toLowerCase() + ' on top of the body', () => addPart(k))),
+        vd.body ? ui.select('', [['', '+ Fitted part…'], ...FT().LIST.map((f) => [f.id, f.name])], (v) => v && addFit(v), { title: 'Add a part that fits itself to the body and follows it when you reshape it' }) : null,
+        h('span', { class: 'dim' }, 'Shape:'),
+        VD.KINDS.map(([k, name]) => ui.chip('+ ' + name, false, 'Add a free ' + name.toLowerCase() + ' on top of the body', () => addPart(k))),
         p ? [h('span', { class: 'dz-gap' }), ui.chip('Mirror', !!p.mirror, 'One each side (M)', () => changePart(p.id, { mirror: !p.mirror }, 'Mirror part')), ui.chip('Duplicate', false, 'Ctrl+D', () => duplicatePart(p.id)), ui.chip('Delete', false, 'Delete', () => removePart(p.id))] : null),
       h('div', { class: 'dz-split' },
         h('div', { class: 'dz-pane' }, state.canvas,

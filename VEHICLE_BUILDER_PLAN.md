@@ -17,15 +17,30 @@ A design (`world.vehicleDesigns[]`, file `js/vehicle-designs.js`) has two layers
    rounded body with glass, pillars, doors, lamps, grille, bumpers, seats, dash and wheels. You
    reshape it with **sliders** and one-click **nose and tail styles** instead of moving pieces.
    `null` means no body: the vehicle is built from parts alone.
-2. **Free parts**: primitives on top (box, wedge, cylinder, dome, wheel). Each has a position, a
-   size, a rotation, a colour role and an optional **mirror** (it is built on the driver's side and
-   copied across, so one part builds both sides). Use them for roof racks, scoops, bull bars, light
-   bars and lift kits.
+2. **Parts** on top, two sorts in one list:
+   - **Fitted parts** (`kind: 'fit'`, catalogue in `js/vehicle-fits.js`). These are accessories
+     that measure the body and fit themselves to it, like the fixtures in a car designer such as
+     Automation.
+     - The catalogue: roof rack (cross bars, basket, roof box, ladder rack), roof lights (light
+       bar, spot pods, emergency bar, taxi sign, beacon), bull bar (full, nudge, grille guard),
+       bonnet scoop (scoop, bulge, shaker, vents), spoiler (lip, wing, ducktail), side steps
+       (board, tube, rock slider), snorkel, fog lamps, mud flaps, tow hitch, exhaust (single,
+       twin, quad), rear ladder and aerial (whip, shark fin).
+     - Each one reads the body: the roof's span and height, the bonnet's slope, the bumper and
+       lamp heights, the gap between the wheel openings, and whether the back has a boot lid or a
+       roof edge.
+     - Reshaping the body moves every fitted part with it. A part's `pos` is an offset from where
+       it fits and its `size` is a scale (`[1, 1, 1]` = as fitted). Parts that come in pairs are
+       mirrored by default. **Refit to the body** clears the offset and the scale.
+   - **Free shapes** (box, wedge, cylinder, dome, wheel), for anything the catalogue lacks. Each
+     has a position, a size, a rotation, a colour role and an optional **mirror**: it is built on
+     the driver's side and copied across, so one shape covers both sides.
 
 ```
 { id, name, base: 'sedan' | null, paint, paint2,
   body: { ...vehicles.js spec, from: 'sedan' } | null,
-  parts: [{ id, name?, kind, role, pos: [x,y,z], size, rot: [deg,deg,deg], mirror, hidden? }] }
+  parts: [{ id, name?, kind, role, pos: [x,y,z], size, rot: [deg,deg,deg], mirror, hidden? }
+          | { id, kind: 'fit', fit: 'roofRack', style: 'basket', role, pos: offset, size: scale, rot, mirror }] }
 ```
 
 The local frame is the same as `vehicles.js`: +x is the driver's side, +y is up, +z is forward,
@@ -44,7 +59,7 @@ around the raw fields. They also keep everything consistent while you change the
 | Front | **Bonnet length** (moves the whole windscreen), Windscreen lean, Bonnet height, Nose slope, Front corner rounding, Bonnet crown, Grille, Headlamp shape, Headlamp spacing and height, Bumper height |
 | Rear | Separate boot lid, **Boot length**, Back window lean, Rear corner rounding |
 | Cabin | Window line, Glass height, Roof tuck-in, Roof edge bevel, Shoulder roundness, Two or four doors, Two-tone |
-| Wheels & stance | Wheel size (the arches follow), Tyre width, Ride height, Wheel arch top |
+| Wheels & stance | Wheel size (the openings grow with it), Tyre width, **Ride height (lift)** (raises the whole body, including openings, lamps, bumpers and interior, off wheels that stay on the ground), Room round the tyres, Sill |
 | Extras | Black cladding, Roof rails, Spare wheel on the back |
 
 **Keeping the body consistent.** When the windscreen, roof end or back glass moves, the pillars,
@@ -54,6 +69,21 @@ window never ends up outside the glass. `constrain()` keeps the body buildable: 
 leans back from its foot, the roof ends behind the windscreen, the back glass starts at or behind
 the roof's end, everything stays inside the length, and the heights stay in order. It also avoids
 the one value where `vehicles.js` would divide by zero: a bonnet exactly 0.06 m long.
+
+**The wheels drive the body** (as in Car Primitives and three.js's CarGenerator).
+- Each wheel opening is a ring round its tyre: `archHalf` stays between the wheel radius + 3 cm
+  and + 30 cm, and the opening's round top stays on or above the wheel's centre and below the
+  window line. If the wheels are too big for the sides, the sides grow taller.
+- The overhangs always leave room for the openings plus the bumper returns: at least 14 cm
+  between the front opening and the nose (`VD.ROOM_F`) and 12 cm at the back (`ROOM_R`). The two
+  openings stay 30 cm apart (`ROOM_WB`).
+- The sliders' ranges follow from this. Front overhang can't go below `archHalf + 0.14`, and
+  Length can't go below `VD.minLen()`. When another change (bigger wheels, a shorter length) would
+  break a rule, the axles move inward.
+- Down the front face, the bumper, lamps and bonnet edge stay in that order.
+- In `vehicles.js` the bumper returns stop short of the wheel openings instead of always wrapping
+  32 cm back. Before this, a short nose wrapped the bumper over the front wheel, and the stock
+  hatchback, jeep and microbus already overlapped slightly.
 
 **Styles** set a matching group of values in one click, scaled to the car's length:
 
@@ -97,8 +127,11 @@ So one sedan body becomes a fastback coupé, an estate, a hot hatch or a limo in
 ## Tested
 
 - **Headless:** every built-in type, with every control at its minimum, middle and maximum and
-  every style, builds a finite body in the right order (1,296 combinations). Setting any control
-  to its current value moves nothing.
+  every style, builds a finite body in the right order and with room round every wheel opening
+  (1,344 checks). Setting any control to its current value moves nothing, and the constraint pass
+  leaves every built-in type unchanged. Every fitted part in every style is built on every type,
+  stock, shortened and lifted (816 builds): all are finite and close to the body. A roof rack
+  follows a steeper windscreen.
 - **Browser (puppeteer):** a 26-step check covering the picker, a sedan body, the fastback and
   long bonnet styles, a slider (live while dragging, saved on release; the rear overhang keeps the
   nose and the wheelbase), a typed roof height, adding a part, dragging it with the mouse, resizing
@@ -110,6 +143,8 @@ So one sedan body becomes a fastback coupé, an estate, a hot hatch or a limo in
 - Handles on the body in the drawing (drag the roof line, the nose or the tail) as well as the
   sliders.
 - Rounded edges for box and wedge parts (a `round` setting like the body's shoulder).
-- A starter shelf of saved designs (a pickup, a police car with a light bar, a taxi with a roof
-  sign).
+- A starter shelf of saved designs: a police car, a taxi and an overland jeep can now be built
+  from fitted parts.
+- More fitted parts: wheel styles, fender flares, a pickup bed cover, a ladder rack for vans,
+  bike racks.
 - Multi-select and group moves for parts.

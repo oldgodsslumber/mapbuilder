@@ -4,9 +4,13 @@
 //          so it gets the same lofted, rounded body, glass, lamps, seats and wheels the built-in
 //          cars have. Its numbers are changed through BODY_CONTROLS, which keep the pillars, doors
 //          and seats in step when the windscreen, roof or overhangs move. null = no body.
-//   parts: free primitives on top (box, wedge, cylinder, dome, wheel), each with a position, size,
-//          rotation and colour ROLE, optionally mirrored across the middle: roof racks, scoops,
-//          bull bars, light bars, a lift kit.
+//   parts: on top of the body, two sorts in one list:
+//          fitted parts (kind 'fit', vehicle-fits.js): roof racks, bull bars, spoilers, side
+//          steps… that measure the body and fit themselves to it, so they follow every body edit;
+//          pos is then an offset from where the part fits and size a scale;
+//          free shapes (box, wedge, cylinder, dome, wheel) with a position, half size, rotation
+//          and colour ROLE, for anything the catalogue lacks.
+//          Either can be mirrored across the middle (pairs of fitted parts are by default).
 //
 // Local frame matches vehicles.js: x across (+x = driver's side), y up, z forward (+z = front),
 // metres, the middle at x = z = 0 and the ground at y = 0. Everything is built into triangles
@@ -94,6 +98,14 @@
       out.push(P(0, a, R), P(1, a, R), P(1, b, R), 'tyre', P(0, a, R), P(1, b, R), P(0, b, R), 'tyre', P(1, 0, 0), P(1, a, R), P(1, b, R), 'rim');
     }
   }
+  // a fitted part (vehicle-fits.js) measures the body: its triangles about the point it fits at,
+  // scaled by its size; it moves with the body, and its pos is an offset from that point
+  function fitLocal(part, body) {
+    const hit = MB.vehicleFits && MB.vehicleFits.local(part, body);
+    if (!hit) return null;
+    const k = part.size || [1, 1, 1];
+    return { at: hit.at, tris: hit.tris.map((v) => (typeof v === 'string' ? v : [v[0] * k[0], v[1] * k[1], v[2] * k[2]])) };
+  }
   function localTris(part) {
     const out = [], s = part.size || [0.5, 0.5, 0.5], role = part.role || 'paint';
     if (part.kind === 'box') boxTris(s[0], s[1], s[2], role, out);
@@ -104,9 +116,16 @@
     return out;
   }
   // a part's triangles in the vehicle frame: rotate X, then Y, then Z (degrees), then move; the
-  // mirrored copy (x -> -x) follows unless opts.single
+  // mirrored copy (x -> -x) follows unless opts.single. opts.body: the body a fitted part fits to.
   VD.partTris = function (part, opts) {
-    const local = localTris(part), p = part.pos || [0, 0, 0], r = part.rot || [0, 0, 0];
+    let local, p = part.pos || [0, 0, 0];
+    const r = part.rot || [0, 0, 0];
+    if (part.kind === 'fit') {
+      const f = fitLocal(part, opts && opts.body);
+      if (!f) return [];
+      local = f.tris;
+      p = [f.at[0] + p[0], f.at[1] + p[1], f.at[2] + p[2]];
+    } else local = localTris(part);
     const cx = Math.cos(r[0] * DEG), sx = Math.sin(r[0] * DEG), cy = Math.cos(r[1] * DEG), sy = Math.sin(r[1] * DEG), cz = Math.cos(r[2] * DEG), sz = Math.sin(r[2] * DEG);
     const xf = (v) => {
       let x = v[0], y = v[1], z = v[2], t;
@@ -144,11 +163,11 @@
     }
     return { pos, roles, count: n };
   }
-  function buildParts(parts) {
+  function buildParts(parts, body) {
     const lists = { solid: [], glass: [], paint: [], chrome: [] };
     for (const part of parts || []) {
       if (part.hidden) continue;
-      const t = VD.partTris(part);
+      const t = VD.partTris(part, { body });
       for (let i = 0; i < t.length; i += 4) lists[SINK[t[i + 3]] || 'solid'].push(t[i], t[i + 1], t[i + 2], t[i + 3]);
     }
     const out = { count: 0 };
@@ -177,9 +196,10 @@
   };
   const partCache = new Map();
   VD.partsShape = function (vd) {
-    const json = JSON.stringify(vd.parts || []), hit = partCache.get(vd.id);
+    const fits = (vd.parts || []).some((p) => p.kind === 'fit');
+    const json = JSON.stringify(vd.parts || []) + (fits ? JSON.stringify(vd.body) : ''), hit = partCache.get(vd.id);
     if (hit && hit.json === json) return hit.m;
-    const m = buildParts(vd.parts);
+    const m = buildParts(vd.parts, vd.body);
     partCache.set(vd.id, { json, m });
     return m;
   };
@@ -215,7 +235,7 @@
     }
     for (const part of vd.parts || []) {
       if (part.hidden) continue;
-      const t = VD.partTris(part);
+      const t = VD.partTris(part, { body: vd.body });
       for (let i = 0; i < t.length; i += 4) fn(t[i], t[i + 1], t[i + 2], t[i + 3], part.id);
     }
   };
@@ -265,7 +285,18 @@
   }
   // keep the body buildable: the windscreen leans back from its foot, the roof ends behind it, the
   // back glass starts at or behind the roof's end, everything inside the length; heights in order
+  // the least room, in metres, between a wheel opening and the nose, the tail, and the other axle's
+  // opening (the bumper returns need the first two, a door the last)
+  VD.ROOM_F = 0.14;
+  VD.ROOM_R = 0.12;
+  VD.ROOM_WB = 0.3;
+  // the shortest the body can be round its wheels
+  VD.minLen = (b) => {
+    const ah = Math.max(b.archHalf || 0, (b.wheelR || 0.3) + 0.03), ra = rearAxles(b);
+    return r2(4 * ah + VD.ROOM_F + VD.ROOM_R + VD.ROOM_WB + (Math.max(...ra) - Math.min(...ra)) + 0.02);
+  };
   function constrain(b) {
+    b.len = Math.max(b.len, VD.minLen(b));
     const L = b.len / 2;
     b.wid = U.clamp(b.wid, 1.1, 2.8);
     b.sill = U.clamp(b.sill, 0.1, 1.2);
@@ -274,22 +305,47 @@
     if (b.nose != null) b.nose = U.clamp(b.nose, b.sill + 0.1, b.hgt);
     b.shield = U.clamp(b.shield, -L + 0.6, L - 0.03);
     // vehicles.js divides by (L - 0.06 - shield) for the bonnet line: never sit exactly there
-    if (Math.abs(L - 0.06 - b.shield) < 0.005) b.shield = L - 0.066;
+    if (!b.noCreases && Math.abs(L - 0.06 - b.shield) < 0.005) b.shield = L - 0.066;
     b.shieldTop = U.clamp(b.shieldTop, -L + 0.5, b.shield);
     b.roofBack = U.clamp(b.roofBack, -L + 0.02, b.shieldTop - 0.3);
     b.hatchBase = U.clamp(b.hatchBase, -L + 0.02, b.roofBack);
-    b.axleF = U.clamp(b.axleF, 0.2, L - 0.15);
-    const lim = -L + 0.15;
-    if (Math.min(...rearAxles(b)) < lim) { const d = lim - Math.min(...rearAxles(b)); setRear(b, rearAxles(b).map((z) => z + d)); }
+    // the wheels drive the body: each opening is a ring round its tyre, and the overhangs and the
+    // wheelbase always leave room for the openings plus the bumper returns
     b.wheelR = U.clamp(b.wheelR, 0.18, 0.7);
     b.wheelW = U.clamp(b.wheelW, 0.1, 0.45);
-    if (b.archHalf != null) b.archHalf = Math.max(b.archHalf, b.wheelR + 0.04);
-    if (b.arch != null) b.arch = U.clamp(b.arch, b.wheelR * 2 + 0.02, b.belt + 0.2);
-    if (b.lightX != null) b.lightX = U.clamp(b.lightX, 0.1, b.wid / 2 - 0.05);
+    b.archHalf = U.clamp(b.archHalf != null ? b.archHalf : b.wheelR + 0.1, b.wheelR + 0.03, b.wheelR + 0.3);
+    const ah = b.archHalf;
+    b.axleF = Math.min(b.axleF, L - ah - VD.ROOM_F);
+    const lim = -L + ah + VD.ROOM_R;
+    if (Math.min(...rearAxles(b)) < lim) { const d = lim - Math.min(...rearAxles(b)); setRear(b, rearAxles(b).map((z) => z + d)); }
+    // the front and back openings never meet: if they would, the rear wheels go back as far as
+    // the tail allows, then the front ones forward
+    const gap = 2 * ah + VD.ROOM_WB;
+    if (b.axleF - frontRear(b) < gap) {
+      const want = b.axleF - gap, d = Math.max(lim - Math.min(...rearAxles(b)), want - frontRear(b));
+      setRear(b, rearAxles(b).map((z) => z + d));
+      if (b.axleF - frontRear(b) < gap) b.axleF = frontRear(b) + gap;
+    }
+    // the opening's round top stays on or above the wheel's centre, and below the windows
+    // (wheels too big for the sides make the sides taller: window line, bonnet and roof go up)
+    const archMin = b.wheelR + ah - 0.02, over = archMin - (b.belt - 0.04);
+    if (over > 0) for (const k of ['belt', 'hgt', 'nose']) if (typeof b[k] === 'number') b[k] = r3(b[k] + over);
+    b.arch = U.clamp(b.arch, archMin, b.belt - 0.04);
+    // the front face, top down: bonnet edge, lamps, bumper, sill
+    if (b.nose != null && b.bumper[1] > b.nose - 0.13) { const d = b.nose - 0.13 - b.bumper[1]; b.bumper = [Math.max(b.sill - 0.05, b.bumper[0] + d), b.bumper[1] + d]; }
+    if (b.nose != null && b.lightY != null) b.lightY = U.clamp(b.lightY, b.bumper[1] + 0.07, b.nose - 0.06);
+    if (b.lightX != null) b.lightX = U.clamp(b.lightX, 0.1, b.wid / 2 - 0.05 - (b.lights === 'rect' ? 0.1 : 0.06) - (b.cornerF || 0) * 0.3);
     for (const k of Object.keys(b)) if (typeof b[k] === 'number') b[k] = r3(b[k]);
     return b;
   }
   const L = (b) => b.len / 2;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  // every height of the body that rides on the suspension, moved up by d (the wheels stay put)
+  function liftBody(b, d) {
+    if (!b.tail) b.tail = [0.555, 0.76]; // vehicles.js's default tail lamps, which would stay behind
+    for (const k of ['sill', 'arch', 'nose', 'belt', 'hgt', 'lightY']) if (typeof b[k] === 'number') b[k] = r3(b[k] + d);
+    for (const k of ['bumper', 'rearBumper', 'grilleY', 'tail']) if (Array.isArray(b[k])) b[k] = b[k].map((y) => r3(y + d));
+  }
   const frontRear = (b) => Math.max(...rearAxles(b)); // the rear axle nearest the middle
   const backRear = (b) => Math.min(...rearAxles(b));
   // shift every z by d; scale every z by k
@@ -302,12 +358,12 @@
   const num = (key, label, min, max, step, extra) => Object.assign({ key, label, kind: 'num', get: (b) => b[key], set: (b, v) => (b[key] = v), range: () => [min, max, step] }, extra || {});
   VD.BODY_CONTROLS = [
     { group: 'Proportions', items: [
-      num('len', 'Length (stretch all)', 2.4, 14, 0.05, { set: (b, v) => { scaleZ(b, v / b.len); b.len = v; }, note: 'Everything stretches along the length.' }),
-      { key: 'fo', label: 'Front overhang', kind: 'num', get: (b) => L(b) - b.axleF, set: (b, v) => { const d = v - (L(b) - b.axleF); b.len += d; shiftZ(b, -d / 2); }, range: () => [0.3, 3, 0.01], note: 'Nose ahead of the front wheels; the rest stays put.' },
-      { key: 'ro', label: 'Rear overhang', kind: 'num', get: (b) => L(b) + backRear(b), set: (b, v) => { const d = v - (L(b) + backRear(b)); b.len += d; shiftZ(b, d / 2); }, range: () => [0.2, 4, 0.01], note: 'Tail behind the rear wheels: a longer boot.' },
+      num('len', 'Length (stretch all)', 2.4, 14, 0.05, { range: (b) => [Math.max(2.4, VD.minLen(b)), 14, 0.05],  set: (b, v) => { scaleZ(b, v / b.len); b.len = v; }, note: 'Everything stretches along the length.' }),
+      { key: 'fo', label: 'Front overhang', kind: 'num', get: (b) => L(b) - b.axleF, set: (b, v) => { const d = v - (L(b) - b.axleF); b.len += d; shiftZ(b, -d / 2); }, range: (b) => [r2(b.archHalf + VD.ROOM_F), 3, 0.01], note: 'Nose ahead of the front wheels; the rest stays put. It stops where the bumper would meet the wheel opening.' },
+      { key: 'ro', label: 'Rear overhang', kind: 'num', get: (b) => L(b) + backRear(b), set: (b, v) => { const d = v - (L(b) + backRear(b)); b.len += d; shiftZ(b, d / 2); }, range: (b) => [r2(b.archHalf + VD.ROOM_R), 4, 0.01], note: 'Tail behind the rear wheels: a longer boot.' },
       // stretches the middle, like a stretch limo: the front half moves forward, the back half
       // back, so the overhangs stay and the doors and windows in between grow
-      { key: 'wb', label: 'Wheelbase (stretch the middle)', kind: 'num', get: (b) => b.axleF - frontRear(b), set: (b, v) => { const d = v - (b.axleF - frontRear(b)); b.len += d; eachZ(b, (z) => r3(z >= 0 ? z + d / 2 : z - d / 2)); }, range: () => [1.4, 9, 0.01], note: 'A longer car with the same nose and tail.' },
+      { key: 'wb', label: 'Wheelbase (stretch the middle)', kind: 'num', get: (b) => b.axleF - frontRear(b), set: (b, v) => { const d = v - (b.axleF - frontRear(b)); b.len += d; eachZ(b, (z) => r3(z >= 0 ? z + d / 2 : z - d / 2)); }, range: (b) => [r2(2 * b.archHalf + VD.ROOM_WB), 9, 0.01], note: 'A longer car with the same nose and tail.' },
       num('wid', 'Width', 1.2, 2.7, 0.01, { set: (b, v) => { const d = (v - b.wid) / 2; for (const k of ['lightX', 'tailX', 'grilleX']) if (b[k] != null) b[k] += d; if (b.hoodW) b.hoodW += d * 2; b.wid = v; } }),
       num('hgt', 'Roof height', 0.9, 4, 0.01),
     ] },
@@ -340,10 +396,13 @@
       { key: 'twoTone', label: 'Two-tone (roof in second paint)', kind: 'bool', get: (b) => !!b.twoTone, set: (b, v) => (v ? (b.twoTone = true) : delete b.twoTone) },
     ] },
     { group: 'Wheels & stance', items: [
-      num('wheelR', 'Wheel size (radius)', 0.2, 0.65, 0.005, { set: (b, v) => { const d = v - b.wheelR; b.wheelR = v; if (b.archHalf != null) b.archHalf += d; if (b.arch != null) b.arch += d * 2; } }),
+      // the openings are rings round the tyres: a bigger wheel opens them out by as much, a lift
+      // raises the whole body (openings, lamps, bumpers and all) off wheels that stay on the ground
+      num('wheelR', 'Wheel size (radius)', 0.2, 0.65, 0.005, { set: (b, v) => { const d = v - b.wheelR; b.wheelR = v; b.archHalf += d; b.arch += d * 2; }, note: 'The wheel openings grow with the wheels; the axles move in if the ends get too short.' }),
       num('wheelW', 'Tyre width', 0.1, 0.45, 0.005),
-      num('sill', 'Ride height (sill)', 0.1, 1, 0.005),
-      num('arch', 'Wheel arch top', 0.4, 1.6, 0.005),
+      { key: 'lift', label: 'Ride height (lift)', kind: 'num', get: (b) => b.sill, set: (b, v) => liftBody(b, v - b.sill), range: () => [0.1, 1.1, 0.005], note: 'Raises the whole body off the wheels, like a lift kit.' },
+      { key: 'archGap', label: 'Room round the tyres', kind: 'num', get: (b) => b.archHalf - b.wheelR, set: (b, v) => { const d = v - (b.archHalf - b.wheelR); b.archHalf += d; b.arch += d; }, range: () => [0.03, 0.3, 0.005], note: 'Tight openings for a road car, big ones for an off-roader.' },
+      num('sill', 'Sill (bottom of the sides)', 0.1, 1, 0.005, { note: 'Only the lower edge of the body; Ride height lifts the lot.' }),
     ] },
     { group: 'Extras', items: [
       { key: 'cladding', label: 'Black cladding', kind: 'bool', get: (b) => !!b.cladding, set: (b, v) => (v ? (b.cladding = true) : delete b.cladding) },
@@ -410,7 +469,8 @@
     if (vd.body) { x1 = vd.body.wid / 2; y1 = vd.body.hgt; z0 = -vd.body.len / 2; z1 = vd.body.len / 2; }
     for (const part of vd.parts || []) {
       if (part.hidden) continue;
-      const b = VD.partBounds(part);
+      const b = VD.partBounds(part, { body: vd.body });
+      if (!isFinite(b.x0)) continue;
       x1 = Math.max(x1, b.x1, -b.x0); y1 = Math.max(y1, b.y1); z0 = Math.min(z0, b.z0); z1 = Math.max(z1, b.z1);
     }
     return { len: r3(z1 - z0), wid: r3(x1 * 2), hgt: r3(y1), z0: r3(z0), z1: r3(z1) };
@@ -430,6 +490,8 @@
       ],
     };
   };
+  // a new fitted part (vehicle-fits.js) of a type
+  VD.newFit = (vd, fitId) => MB.vehicleFits.part(VD.newPartId(vd), fitId);
   // a new free part of a kind, sized to suit and set on top of the body near the middle
   VD.newPart = function (vd, kind, role) {
     const top = vd.body ? vd.body.hgt : 1;

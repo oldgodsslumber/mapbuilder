@@ -710,18 +710,21 @@
     }
     // the bumpers: a thick bar across each end, returning down the sides (not at a bed's end)
     const rb = S.rearBumper || S.bumper;
+    // the returns stop short of the wheel openings, so a short overhang never wraps over a wheel
+    const roomF = opens.length ? L - opens[opens.length - 1][1] : 1, roomR = opens.length ? opens[0][0] - bodyBack : 1;
+    const wrapF = Math.min(0.32, Math.max(0.04, roomF - 0.02)), wrapR = Math.min(0.32, Math.max(0.04, roomR - 0.02));
     for (const e of [1, -1]) {
       const [y0, y1] = e > 0 ? S.bumper : rb, z0 = e * (L - 0.1), z1 = e * (L + 0.09);
       if (LOFT) {
         // wrapped round the rounded corners: 9 cm proud across the end, 2 cm along the sides
-        for (const sd of [-1, 1]) endBand(e, sd, y0, y1, (nz) => 0.015 + 0.055 * nz, 0.32, 0, e > 0 || bRole === 'paint' ? bRole : 'trim');
+        for (const sd of [-1, 1]) endBand(e, sd, y0, y1, (nz) => 0.015 + 0.055 * nz, e > 0 ? wrapF : wrapR, 0, e > 0 || bRole === 'paint' ? bRole : 'trim');
         const lx2 = (e > 0 ? wp(L) : wp(bodyBack)) - 0.04;
         box(-lx2, lx2, S.sill, S.sill + 0.035, Math.min(e * (L - 0.05), e * (L + 0.035)), Math.max(e * (L - 0.05), e * (L + 0.035)), 'trim', { bottom: true });
         continue;
       }
       box(-W - 0.02, W + 0.02, y0, y1, Math.min(z0, z1), Math.max(z0, z1), e > 0 ? bRole : 'trim', { bottom: true });
       if (e < 0 && S.bed) continue;
-      for (const sd of [-1, 1]) box(sd * W, sd * (W + 0.02), y0, y1, Math.min(e * (L - 0.32), z0), Math.max(e * (L - 0.32), z0), e > 0 ? bRole : 'trim', { bottom: true });
+      for (const sd of [-1, 1]) box(sd * W, sd * (W + 0.02), y0, y1, Math.min(e * (L - (e > 0 ? wrapF : wrapR)), z0), Math.max(e * (L - (e > 0 ? wrapF : wrapR)), z0), e > 0 ? bRole : 'trim', { bottom: true });
       box(-W + 0.06, W - 0.06, S.sill, S.sill + 0.035, Math.min(e * (L - 0.05), e * (L + 0.035)), Math.max(e * (L - 0.05), e * (L + 0.035)), 'trim', { bottom: true }); // a lip under the valance
     }
     fquad(-0.2, 0.2, bu0 + 0.025, Math.min(bu1 - 0.025, bu0 + 0.13), L + 0.093, 'plate');
