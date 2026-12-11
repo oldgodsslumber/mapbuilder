@@ -6,14 +6,21 @@
 // The yard section of the inspector can ask for another garden or none (building.yard.garden:
 // 'none' or a number, the reroll count).
 //
-// F.garden(b) -> null | {world, local, fences: [[points]], fenceStyles: [style], props: [...]}
+// Porches (yard.js) get furniture too: rocking chairs, a chair and a side table, a bench.
+//
+// MB.garden.of(b) -> null | {world, local, fences: [[points]], fenceStyles: [style], props: [...], flen}
 //   props, in the lot's frame (u along the street side, v into the lot, metres):
 //     {t: 'patio', u0, u1, v0, v1, mat: 'concrete' | 'brick' | 'flag' | 'deck'}
 //     {t: 'bed', u0, u1, v0, v1, flowers: [colour, ...]}
 //     {t: 'bush', u, v, r, h, shape: 'round' | 'cone', color}
 //     {t: 'table', u, v, r, round}, {t: 'chair' | 'lounger' | 'bench', u, v, ang}
 //     {t: 'umbrella', u, v, r, color}, {t: 'grill', u, v}, {t: 'planter', u, v, color}
-//   furniture: {frame, seat} colours shared by everything on one patio.
+//     on a porch: {t: 'rocker' | 'armchair' | 'sidetable' | 'porchbench', u, v, ang, porch}, and a
+//       planter may carry porch too: porch is the index into yard extras' porchAreas, and such a
+//       piece stands on the porch floor, not the ground
+//   fur: {frame, seat} colours shared by the furniture of one patio or one porch.
+//   ang: the way a seat faces, in the lot's frame.
+// MB.garden.fences() -> every garden's fences as fence records, shared lot lines fenced once.
 (function () {
   const MB = window.MB;
   const U = MB.util, G = MB.geom, D = MB.doc, P = MB.poly, B = MB.buildings, V = MB.view;
@@ -35,13 +42,7 @@
   Gd.PATIO = PATIO;
 
   // which houses get a garden: homes on their own lots (not apartment blocks, works or shops)
-  Gd.applies = function (b) {
-    if (!b || b.designId || !b.resolved || !b.lot) return false;
-    const type = B.type(b.buildingType);
-    if (!type || !(type.fills || []).some((f) => f.use === 'residential')) return false;
-    if (/apartment/.test(type.id || '')) return false;
-    return !(b.yard && b.yard.garden === 'none');
-  };
+  Gd.applies = (b) => !!(b && b.lot && MB.yard && MB.yard.isHome(b)) && !(b.yard && b.yard.garden === 'none');
 
   const cache = new Map();
   Gd.of = function (b) {
@@ -85,11 +86,10 @@
     const dr = MB.furniture ? MB.furniture.dress(b) : null;
     const drive = dr && dr.drive, walk = dr && dr.walk;
     const trees = MB.treegen && MB.treegen.forBuilding ? MB.treegen.forBuilding(b).map((t) => local([t.x, t.y])) : [];
-    const near = P.offset([{ polygon: fp }], 0.25, true), skirt = P.offset([{ polygon: fp }], 1.6, true);
+    const near = P.offset([{ polygon: fp }], 0.25, true);
     const inLotW = (p) => G.pointInPoly(lot.polygon, p[0], p[1]);
     const inLot = (pu, pv) => inLotW(world(pu, pv));
     const inHouse = (pu, pv) => { const p = world(pu, pv); return near.some((s) => P.inShape(s, p[0], p[1])); };
-    const nearHouse = (pu, pv) => { const p = world(pu, pv); return skirt.some((s) => P.inShape(s, p[0], p[1])); };
     const onRect = (rc, pu, pv, pad) => rc && pu > rc.u0 - pad && pu < rc.u1 + pad && pv > (rc.v0 != null ? rc.v0 : 0) - pad && pv < rc.v1 + pad;
     const onPaving = (pu, pv, pad) => onRect(drive, pu, pv, pad) || onRect(walk, pu, pv, pad);
     const nearTree = (pu, pv, d) => trees.some((t) => Math.hypot(t[0] - pu, t[1] - pv) < d);
@@ -160,13 +160,13 @@
     const flowers = [];
     for (let i = 0, n = 2 + Math.floor(rng() * 3); i < n; i++) flowers.push(pick(FLOWERS));
     const shrubCol = pick(SHRUBS), shrubShape = rng() < 0.3 ? 'cone' : 'round';
-    const door = walk ? (walk.u0 + walk.u1) / 2 : null;
+    const walkMid = walk ? (walk.u0 + walk.u1) / 2 : null;
     if (plan !== 'none' && front > 1.6) {
       const bedDepth = Math.min(1.2, front - 0.6), v0 = be.v0 - bedDepth - 0.1, v1 = be.v0 - 0.12;
-      // the front wall's run, broken at the door
+      // the front wall's run, broken where the walk comes up to the door and across a front porch
       const fpc = porches.find((pc) => pc.pa.front);
-      const gap0 = fpc ? Math.min(fpc.u0 - 0.4, door != null ? door - 1.0 : Infinity) : door != null ? door - 1.0 : null;
-      const gap1 = fpc ? Math.max(fpc.u1 + 0.4, door != null ? door + 1.0 : -Infinity) : door != null ? door + 1.0 : null;
+      const gap0 = fpc ? Math.min(fpc.u0 - 0.4, walkMid != null ? walkMid - 1.0 : Infinity) : walkMid != null ? walkMid - 1.0 : null;
+      const gap1 = fpc ? Math.max(fpc.u1 + 0.4, walkMid != null ? walkMid + 1.0 : -Infinity) : walkMid != null ? walkMid + 1.0 : null;
       const runs = gap0 != null ? [[be.u0 + 0.2, gap0], [gap1, be.u1 - 0.2]] : [[be.u0 + 0.2, be.u1 - 0.2]];
       for (const [r0, r1] of runs) {
         if (r1 - r0 < 1.2) continue;
@@ -349,7 +349,7 @@
   let fenceCache = null;
   Gd.fences = function () {
     if (fenceCache && fenceCache.version === version) return fenceCache.out;
-    const out = [], taken = [], CELL = 20, grid = new Map();
+    const out = [], CELL = 20, grid = new Map();
     const cells = (x0, y0, x1, y1, fn) => { for (let cx = Math.floor(Math.min(x0, x1) / CELL); cx <= Math.floor(Math.max(x0, x1) / CELL); cx++) for (let cy = Math.floor(Math.min(y0, y1) / CELL); cy <= Math.floor(Math.max(y0, y1) / CELL); cy++) fn(cx + ',' + cy); };
     // is the piece a-b already fenced, along a line some other garden has?
     const shared = (a, b, owner) => {
@@ -397,7 +397,6 @@
           const a = points[k], c = points[k + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
           if (l < 0.05) continue;
           const t = { a, l, ux: (c[0] - a[0]) / l, uy: (c[1] - a[1]) / l, owner: b.id };
-          taken.push(t);
           cells(a[0] - 1, a[1] - 1, c[0] + 1, c[1] + 1, (key) => { if (!grid.has(key)) grid.set(key, []); grid.get(key).push(t); });
         }
       });

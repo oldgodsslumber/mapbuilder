@@ -11,6 +11,22 @@
   const Y = (MB.yard = {});
   const SIDES = [['front', 'Front'], ['left', 'Left side'], ['right', 'Right side'], ['rear', 'Back']];
 
+  // A home: a house on its own (residential, not an apartment block, not a designed building).
+  // Back and side doors, automatic porches and gardens are for homes only.
+  Y.isHome = function (b) {
+    if (!b || b.designId || !b.resolved) return false;
+    const type = MB.buildings.type(b.buildingType);
+    return !!type && (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '');
+  };
+  // An outline turned anticlockwise (the same array each time for the same outline, so what is
+  // remembered against it, like a house's doors, is found again).
+  const CCW = new WeakMap();
+  Y.ccw = function (fp) {
+    if (P.area(fp) >= 0) return fp;
+    let c = CCW.get(fp);
+    if (!c) CCW.set(fp, (c = fp.slice().reverse()));
+    return c;
+  };
   // Which side of the building each wall of an anticlockwise outline is, seen from the street.
   Y.sides = function (fp, fd) {
     return fp.map((p, i) => {
@@ -47,9 +63,8 @@
   const HOME_DOORS = new WeakMap();
   Y.extraDoors = function (b, fp) {
     const r = b.resolved, B = MB.buildings;
-    if (!r || !r.frontDir || b.designId || !fp || fp.length < 3) return [];
+    if (!Y.isHome(b) || !r.frontDir || !fp || fp.length < 3) return [];
     const type = B.type(b.buildingType);
-    if (!type || !(type.fills || []).some((f) => f.use === 'residential') || /apartment/.test(type.id || '')) return [];
     const mode = (b.yard && b.yard.doors) || 'auto';
     if (mode === 'none') return [];
     const memo = HOME_DOORS.get(fp);
@@ -61,14 +76,15 @@
     // the back door: on the longest back wall, off its middle a little (the kitchen end)
     let back = -1;
     for (let i = 0; i < fp.length; i++) if (sides[i] === 'rear' && L(i) >= 2.6 && !busy(i) && (back < 0 || L(i) > L(back))) back = i;
-    const glassy = rng() < 0.55;
+    // (every roll is made whatever the mode, so choosing one never moves the other door)
+    const glassy = rng() < 0.55, offRoll = rng(), sideRoll = rng();
     if (back >= 0) {
-      const len = L(back), off = (rng() - 0.5) * Math.min(len - 2.2, len * 0.5);
+      const len = L(back), off = (offRoll - 0.5) * Math.min(len - 2.2, len * 0.5);
       out.push({ i: back, d: U.clamp(len / 2 + off, 0.9, len - 0.9), side: 'rear', glass: glassy });
     }
     // a side door near the back corner, on some houses (never through a shared party wall)
     const party = !!(type.setbacks && type.setbacks.side === 0);
-    const wantSide = mode === 'both' || (mode === 'auto' && rng() < 0.4);
+    const wantSide = mode === 'both' || (mode === 'auto' && sideRoll < 0.4);
     if (!party && wantSide) {
       const cands = [];
       for (let i = 0; i < fp.length; i++) if ((sides[i] === 'left' || sides[i] === 'right') && L(i) >= 3.4 && !busy(i)) cands.push(i);
@@ -155,9 +171,10 @@
 
   Y.AWNINGS = [['#8a2f2a', 'Red'], ['#2f5d3f', 'Green'], ['#27405f', 'Navy'], ['#26282b', 'Black'], ['#c9b48a', 'Tan'], ['#e9e6dc', 'White']];
   // What the yard adds to a building, for the map and the 3D view alike:
-  //   boxes:   [{x, y, z0, z1, hx, hy, ang, color, ground}] z above the building's floor, or above
-  //            the ground where it stands when `ground` is set; hx runs along `ang`;
-  //            color is 'trim', 'roof', 'wall', 'deck' or a hex colour
+  //   boxes:   [{x, y, z0, z1, hx, hy, ang, color, ground, footing}] z above the building's floor,
+  //            or above the ground where it stands when `ground` is set; with `footing` (a porch
+  //            deck) z0 is ignored and the box is built up from the lowest ground under it to z1;
+  //            hx runs along `ang`; color is 'trim', 'roof', 'wall', 'deck' or a hex colour
   //   awnings: [{a, b, nx, ny, depth, top, low, color}] a sloping sheet out from the wall a-b
   //   doors:   [{x, y, z, w, h, nx, ny, ground}] a garage door
   //   outlines: [{kind, polygon}] for the map
@@ -165,12 +182,12 @@
   // library gives a porch (the 'porch' feature) gets one at its front door, in a kind that suits
   // it; some houses get a landing or a little roofed porch at the back door too. y.porch /
   // y.backPorch: null (automatic) | 'none' | 'stoop' | 'door' | 'full' (front only).
-  Y.ccw = (fp) => (P.area(fp) < 0 ? fp.slice().reverse() : fp);
   Y.porches = function (b) {
     const y = b.yard || {}, r = b.resolved, out = { front: null, back: null };
     if (!r || !r.footprint) return out;
     const B = MB.buildings, type = B.type(b.buildingType);
-    const house = !b.designId && !!r.frontDir && !!type && (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 3;
+    // (automatic porches only on homes of up to three floors)
+    const house = Y.isHome(b) && !!r.frontDir && r.floors <= 3;
     const rng = B.rng(b.seed | 0, 'porches');
     const pickW = (pairs) => { let t = rng() * pairs.reduce((s2, q) => s2 + q[1], 0); for (const q of pairs) if ((t -= q[1]) <= 0) return q[0]; return pairs[pairs.length - 1][0]; };
     const oldTown = r.biome === 'old-town-marblehead', grand = type && type.id === 'mansion';
@@ -184,9 +201,22 @@
     out.rear = rear;
     return out;
   };
-  // How far a porch reaches out from its wall, and its width (for the garden's patio).
+  // How far each kind of porch reaches out from its wall (the garden lays its patio beyond it).
   Y.PORCH_DEPTH = { stoop: 1.2, door: 2.2, full: 2.4 };
+  // Worked out once per building until anything in the map changes (the map draws it every frame,
+  // and the garden and the 3D view ask for it too). Read only: the result is shared.
+  let extrasVersion = 0;
+  D.on('load', () => extrasVersion++);
+  D.on('op', () => extrasVersion++);
+  const EXTRAS = new WeakMap();
   Y.extras = function (b) {
+    const c = EXTRAS.get(b);
+    if (c && c.version === extrasVersion && c.resolved === b.resolved && c.yard === b.yard) return c.value;
+    const value = makeExtras(b);
+    EXTRAS.set(b, { version: extrasVersion, resolved: b.resolved, yard: b.yard, value });
+    return value;
+  };
+  function makeExtras(b) {
     const y = b.yard || {}, r = b.resolved;
     if (!r || !r.footprint) return null;
     const pr = Y.porches(b);
@@ -216,9 +246,9 @@
     const porch = (w, style, front) => {
       const { a, len, tx, ty, d } = w, nx = ty, ny = -tx, ang = Math.atan2(ty, tx);
       const at = (s2, o) => [a[0] + tx * s2 + nx * o, a[1] + ty * s2 + ny * o];
-      const box = (s2, o, hx, hy, z0, z1, color, ground) => {
+      const box = (s2, o, hx, hy, z0, z1, color, footing) => {
         const p = at(s2, o);
-        out.boxes.push({ x: p[0], y: p[1], z0, z1, hx, hy, ang, color, base: ground ? 'ground' : null });
+        out.boxes.push({ x: p[0], y: p[1], z0, z1, hx, hy, ang, color, footing: !!footing });
       };
       const stoop = style === 'stoop', full = style === 'full';
       const W = stoop ? 1.9 : full ? len - 0.3 : Math.min(len - 0.4, Math.max(3.2, Math.min(6.5, len * 0.6)));
@@ -287,7 +317,7 @@
       }
     }
     return out;
-  };
+  }
 
   // ---- the inspector's yard section --------------------------------------------------------
 

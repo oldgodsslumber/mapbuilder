@@ -1489,6 +1489,8 @@
   };
   // One building into the chunk's geometry; window and door rectangles go to `wins`.
   const FOUND_LIFT = 0.5;
+  // which buildings stand on a foundation wall, their floor FOUND_LIFT up: houses of up to four floors
+  const onFoundation = (type, r) => !!type && (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
   // Set while building the plain far-off copy of a chunk: same shapes, heights and colours, but no
   // trim, overhangs, foundation ledges or steps; nobody can see them from that far.
   let lowDetail = false;
@@ -1527,7 +1529,7 @@
     // zG is the ground the building stands on; z0 its ground floor. A house stands on a foundation
     // wall, its floor about half a metre up with steps to the door; other buildings sit on a slab
     // with a low concrete band showing.
-    const isHouse = (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
+    const isHouse = onFoundation(type, r);
     // A section standing on the ground shares the main part's ground and foundation (a wing of a
     // house is lifted with it); one standing on another part starts where that part ends.
     const groundSec = b._sec && !(b._lift > 0) && b._zG != null;
@@ -1538,7 +1540,7 @@
     const wc = wallClass(r.wallMaterial), fk = facadeKind(r, type, fp, fh), storefront = !!(type.setbacks && type.setbacks.front === 0);
     // a designed building's other sections: each is built like a building of its own, at its own height
     if (r.sections && !b._sec) {
-      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: zG, _found: lift, _porch: !!(b.yard && b.yard.porch), resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, z0 + s.z);
+      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: zG, _found: lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, z0 + s.z);
     }
     let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : lift ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
     if (type.stepBack && r.floors >= 10 && !rules) {
@@ -1729,7 +1731,7 @@
       const tone = { trim, roof: roofCol, wall: wallCol, deck: dark ? col(0x8e8a82) : shadeRgb(trim, 0.78) };
       for (const o of ex.boxes) {
         const g0 = o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0;
-        if (o.base === 'ground') {
+        if (o.footing) {
           // built up from the ground (a porch deck): down past the lowest ground under it
           const cs = Math.cos(o.ang), sn = Math.sin(o.ang);
           let low = Infinity;
@@ -1774,7 +1776,8 @@
     const frontI = rules ? -1 : frontWallOf(fp, r.frontDir);
     // the yard's own choices (yard.js): a door moved by hand, sides with their windows taken off
     const spot = !rules && MB.yard ? MB.yard.door(b, fp) : null, doorI = spot ? spot.i : frontI;
-    const extraDoors = !rules && MB.yard && MB.yard.extraDoors ? MB.yard.extraDoors(b, fp) : [];
+    // (Y.ccw's copy of the outline, wall for wall the same as fp, so the doors are worked out once)
+    const extraDoors = !rules && !b._sec && MB.yard && MB.yard.extraDoors ? MB.yard.extraDoors(b, MB.yard.ccw(r.footprint)) : [];
     const blank = !rules && MB.yard && b.yard && b.yard.blank && b.yard.blank.length ? MB.yard.sides(fp, r.frontDir).map((sd) => b.yard.blank.includes(sd)) : null;
     const party = !!(type.setbacks && type.setbacks.side === 0), shopfront = !!(type.setbacks && type.setbacks.front === 0);
     const doorK = shadeRgb(trim, 0.45);
@@ -2676,7 +2679,9 @@
           // (each corner's own distance to the kerb or the sidewalk: furniture.js dress)
           const walked = R.dims(d.seg).sidewalk > 0;
           const ap = kind === 'drive' ? r.ap || [d.apron, d.apron] : r.gap || [0, 0];
-          const top = rz + ((kind === 'drive' ? Math.min(ap[0], ap[1]) > 0.3 : true) && walked ? 0.185 : 0.03);
+          // at the sidewalk's height where there is one (a drive only if it crosses it), else the road's
+          const raised = walked && (kind !== 'drive' || Math.min(ap[0], ap[1]) > 0.3);
+          const top = rz + (raised ? 0.185 : 0.03);
           const A = (u, v, z) => {
             const p = d.world(u, v);
             return w3(p[0], p[1], z);
@@ -2869,9 +2874,7 @@
   let gardenCache = new WeakMap();
   // a house's ground floor, as addBuilding sets it: its pad, lifted onto its foundation
   function floorOf(b) {
-    const type = B.type(b.buildingType), r = b.resolved;
-    const isHouse = !!type && (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
-    return padOf(b) + (isHouse ? FOUND_LIFT : 0);
+    return padOf(b) + (onFoundation(B.type(b.buildingType), b.resolved) ? FOUND_LIFT : 0);
   }
   function buildGardens() {
     const Gd = MB.garden;
