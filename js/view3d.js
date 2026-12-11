@@ -2584,7 +2584,7 @@
   // floodlights on poles and lamps over the docks. The fence is drawn with the fences.
   function buildYards(Fu) {
     if (!Fu.yard) return;
-    const pave = new Geo(), solid = new Geo(), lamps = new Geo();
+    const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo();
     const asphalt = col(0x5a5957), track = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
     const black = col(0x1e1f21), steel = col(0x8b8e94), head = col(0xcfd2d6), tyre = col(0x232426), legs = col(0x55585c);
     for (const b of D.list('buildings')) {
@@ -2686,7 +2686,7 @@
         }
       }
       // what stands about the yard: parked vehicles, pallets, a dumpster, containers, tanks
-      for (const o of y.props) yardProp(solid, y, o, angV, gz);
+      for (const o of y.props) yardProp(solid, y, o, angV, gz, carGlass);
       // floodlights on poles, each turned to the building
       for (const L of y.lights) {
         const p = y.world(L.u, L.v), g = gz(p), hgt = 9;
@@ -2697,7 +2697,7 @@
         lamps.box(hq[0], g + hgt - 0.11, -hq[1], 0.36, 0.006, 0.25, angU, [1, 1, 1]);
       }
     }
-    for (const [geo, mat, flat] of [[pave, mats.yard, true], [solid, mats.flat, false], [lamps, mats.lamp, false]]) {
+    for (const [geo, mat, flat] of [[pave, mats.yard, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false]]) {
       if (!geo.count) continue;
       const g = geo.build();
       if (!g.attributes.normal) g.computeVertexNormals();
@@ -2712,7 +2712,7 @@
   // board or canopy, a sign in the business's colour, light poles, and what stands about.
   function buildPads(Fu) {
     if (!Fu.pad) return;
-    const pave = new Geo(), solid = new Geo(), lamps = new Geo();
+    const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo();
     const asphalt = col(0x4f5053), line = col(0xe6e4dc), walkK = col(0xb9b5ac), curbK = col(0xa8a49b), steel = col(0x8b8e94), head = col(0xcfd2d6), white = col(0xf2f1ec), dark = col(0x24272b);
     for (const b of D.list('buildings')) {
       const y = Fu.pad(b);
@@ -2873,9 +2873,9 @@
         solid.box(hq[0], g + hgt, -hq[1], 0.38, 0.09, 0.22, angU, head);
         lamps.box(hq[0], g + hgt - 0.1, -hq[1], 0.32, 0.006, 0.17, angU, [1, 1, 1]);
       }
-      for (const o of y.props) yardProp(solid, y, o, angV, gz);
+      for (const o of y.props) yardProp(solid, y, o, angV, gz, carGlass);
     }
-    for (const [geo, mat, flat] of [[pave, mats.paved, true], [solid, mats.flat, false], [lamps, mats.lamp, false]]) {
+    for (const [geo, mat, flat] of [[pave, mats.paved, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false]]) {
       if (!geo.count) continue;
       const g = geo.build();
       if (!g.attributes.normal) g.computeVertexNormals();
@@ -2887,7 +2887,24 @@
   }
   // One yard prop (furniture.js F.yard props), u/v in the lot's frame; vehicles face the building.
   const VEHICLES = new Set(['car', 'van', 'pickup', 'box-truck']);
-  function yardProp(geo, y, o, angV, gz) {
+  // colours for a built-in vehicle (vehicles.js roles), per paint + interior
+  const vehPals = new Map();
+  function vehPal(paint, interior) {
+    const key = paint + '|' + interior;
+    let p = vehPals.get(key);
+    if (!p) {
+      const k = col(paint), ki = col(interior);
+      p = { paint: k, paintDark: shadeRgb(k, 0.5), interior: ki, interiorDark: shadeRgb(ki, 0.62), trim: col(0x1c1d1f), tyre: col(0x19191a), hub: col(0xc4c6c8),
+        light: col(0xf2f0e4), indicator: col(0xe08a1e), tail: col(0xa3161a), plate: col(0xececE6), glass: [0, 0, 0] };
+      vehPals.set(key, p);
+    }
+    return p;
+  }
+  function vehicleGlassMat() {
+    if (!mats.carGlass) mats.carGlass = new THREE.MeshLambertMaterial({ color: 0x2a3540, side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false });
+    return mats.carGlass;
+  }
+  function yardProp(geo, y, o, angV, gz, glassGeo) {
     const c = y.world(o.u, o.v), g = gz(c), k = col(o.color);
     // an imported object standing in for this kind (assets.js): front toward +v for vehicles and
     // props laid down the lot's depth, across it otherwise; sized to the prop's length
@@ -2915,6 +2932,11 @@
       cyl(geo, c[0], c[1], g + o.h - 0.25, g + o.h + 0.06, r + 0.06, 16, shadeRgb(k, 0.8), shadeRgb(k, 0.86)); // the rim
       const lp = y.world(o.u + r + 0.15, o.v);
       geo.box(lp[0], g + o.h / 2, -lp[1], 0.08, o.h / 2, 0.3, angV, col(0x55585c)); // a ladder up the side
+      return;
+    }
+    if (o.t === 'car' && MB.vehicles) {
+      const seed = Math.round(o.u * 131 + o.v * 17), vc = MB.vehicles.colours(seed);
+      MB.vehicles.emit('hatchback', geo, glassGeo, vehPal(o.color || vc.paint, vc.interior), { x: c[0], y: g, z: -c[1], ang: angV });
       return;
     }
     if (o.t === 'car') {
@@ -3022,13 +3044,15 @@
     dropKind('objects');
     const O = MB.objects, AS = MB.assets;
     if (!O || !AS) return;
-    const flat = new Geo(), textured = new Map();
+    const flat = new Geo(), textured = new Map(), glass = new Geo();
     for (const o of D.list(O.PATH)) {
-      const a = AS.get(o.asset);
+      const a = O.asset(o);
       if (!a) continue;
       const t = ((o.angle || 0) * Math.PI) / 180;
       const place = { x: o.x, y: meshGroundAt(o.x, o.y), z: -o.y, ang: Math.atan2(-Math.cos(t), -Math.sin(t)), s: O.scaleOf(o) };
-      if (a.textured) {
+      if (a.vehicle) {
+        MB.vehicles.emit(a.vehicle, flat, glass, vehPal(O.paintOf(o), O.interiorOf(o)), place);
+      } else if (a.textured) {
         if (!textured.has(a)) textured.set(a, { pos: [], uv: [] });
         AS.addTextured(textured.get(a), a, place);
       } else AS.addTo(flat, a, place);
@@ -3039,6 +3063,7 @@
       groups.furniture.add(mesh);
     };
     if (flat.count) add(flat.build(), mats.flat);
+    if (glass.count) add(glass.build(), vehicleGlassMat());
     for (const [a, buf] of textured) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));

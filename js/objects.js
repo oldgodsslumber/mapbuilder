@@ -10,7 +10,12 @@
   const O = (MB.objects = { PATH, SCALE_MIN: 0.1, SCALE_MAX: 10 });
   const FILL = '#d9c27a', EDGE = '#5b4a1c';
 
-  O.asset = (o) => (MB.assets ? MB.assets.get(o.asset) : null);
+  const Ve = () => MB.vehicles;
+  O.asset = (o) => (Ve() && Ve().asset(o.asset)) || (MB.assets ? MB.assets.get(o.asset) : null);
+  // everything the tool offers: built-in vehicles, then imported models
+  O.placeable = () => [...(Ve() ? Ve().placeable() : []), ...(MB.assets && MB.assets.ready ? MB.assets.placeable() : [])];
+  O.paintOf = (o) => o.paint || MB.vehicles.DEFAULT_PAINT;
+  O.interiorOf = (o) => o.interior || MB.vehicles.DEFAULT_INTERIOR;
   O.scaleOf = (o) => U.clamp(+o.scale || 1, O.SCALE_MIN, O.SCALE_MAX);
   // ground size: [length along the front, width], metres (2 x 2 until its model has loaded)
   O.size = function (o) {
@@ -73,6 +78,16 @@
     const b = O.build(o), t = ((o.angle || 0) * Math.PI) / 180, l = O.size(o)[0] / 2, d = Math.max(l + 2, l + 30 / V.cam.zoom);
     return [o.x + Math.cos(t) * d, o.y + Math.sin(t) * d, b];
   };
+  const PAINT_NAMES = [['Red', '#b8322a'], ['White', '#d8d8d4'], ['Black', '#2a2c30'], ['Silver', '#8e9296'], ['Maroon', '#6b1f1f'], ['Navy', '#2f4566'], ['Blue', '#1f3f6e'], ['Beige', '#b8b2a4'], ['Dark green', '#3f4a3e'], ['Yellow', '#d8a91e']];
+  const INTERIOR_NAMES = [['Black', '#2a2a2c'], ['Grey', '#55575b'], ['Brown', '#6a5442'], ['Tan', '#b9ad94'], ['Oxblood', '#5e2622']];
+  // a colour box plus a list of named colours
+  function colourPick(val, named, set) {
+    const h = U.h, ui = MB.ui;
+    const box = h('input', { type: 'color', value: val });
+    box.addEventListener('change', () => set(box.value));
+    const cur = named.find((s) => s[1].toLowerCase() === String(val).toLowerCase());
+    return h('span', { class: 'colorpick' }, box, ui.select(cur ? cur[1] : '', [['', cur ? cur[0] : 'Named…'], ...named.filter((s) => s !== cur).map((s) => [s[1], s[0]])], (v) => v && set(v)));
+  }
   const setAll = (objs, label, patch) => D.transact(label, () => objs.forEach((o) => D.update(PATH, o.id, patch)));
 
   MB.kinds.add({
@@ -108,9 +123,9 @@
     },
     remove: (o) => D.remove(PATH, o.id),
     inspect(objs) {
-      const ui = MB.ui, AS = MB.assets;
+      const ui = MB.ui;
       const ids = new Set(objs.map((o) => o.asset)), one = ids.size === 1 ? [...ids][0] : '';
-      const list = AS ? AS.placeable() : [];
+      const list = O.placeable();
       const opts = list.map((a) => [a.id, a.name]);
       if (one && !list.some((a) => a.id === one)) opts.unshift([one, one + ' (missing)']);
       const sz = O.size(objs[0]), a0 = O.asset(objs[0]);
@@ -119,6 +134,10 @@
         ui.field('Model', ui.select(one, [...(one ? [] : [['', 'Mixed']]), ...opts], (v) => v && setAll(objs, 'Change model', { asset: v }))),
         ui.field('Facing (°)', ui.num(objs[0].angle || 0, { min: -180, max: 180, step: 1 }, (v) => v != null && setAll(objs, 'Turn object', { angle: U.clamp(Math.round(v), -180, 180) }))),
         ui.field('Scale', ui.num(Math.round(O.scaleOf(objs[0]) * 100) / 100, { min: O.SCALE_MIN, max: O.SCALE_MAX, step: 0.05 }, (v) => v != null && v > 0 && setAll(objs, 'Resize object', { scale: U.clamp(v, O.SCALE_MIN, O.SCALE_MAX) === 1 ? undefined : U.clamp(v, O.SCALE_MIN, O.SCALE_MAX) }))),
+        ...(objs.every((o) => O.asset(o) && O.asset(o).vehicle)
+          ? [ui.field('Paint', colourPick(O.paintOf(objs[0]), PAINT_NAMES, (v) => setAll(objs, 'Paint', { paint: v }))),
+             ui.field('Interior', colourPick(O.interiorOf(objs[0]), INTERIOR_NAMES, (v) => setAll(objs, 'Interior colour', { interior: v })))]
+          : []),
         objs.length === 1 ? ui.readout('Size', sz[0].toFixed(1) + ' long × ' + sz[1].toFixed(1) + ' wide × ' + sz[2].toFixed(1) + ' m high') : null,
         ui.actions([ui.deleteBtn()]),
         ui.note('Drag to move it. To turn it: drag the handle off its front (Shift for 1° steps), press [ or ] (15°, Shift 5°), or type the way it faces (0° = east, 90° = north). It stands on the ground under its middle. Fill trees keep off it.'),
@@ -126,9 +145,9 @@
     },
   });
 
-  T.defOpts({ objectAsset: '', objectAngle: -90, objectScale: 1 });
+  T.defOpts({ objectAsset: 'vehicle:hatchback', objectAngle: -90, objectScale: 1, objectPaint: '#b8322a', objectInterior: '#2a2a2c' });
   const current = () => {
-    const list = MB.assets ? MB.assets.placeable() : [];
+    const list = O.placeable();
     return list.find((a) => a.id === T.opts.objectAsset) || list[0] || null;
   };
   T.register({
@@ -141,6 +160,7 @@
       if (!a) return null;
       const g = { id: '', asset: a.id, x: U.r2(ev.x), y: U.r2(ev.y), angle: T.opts.objectAngle || 0 };
       if (T.opts.objectScale && T.opts.objectScale !== 1) g.scale = T.opts.objectScale;
+      if (a.vehicle) (g.paint = T.opts.objectPaint), (g.interior = T.opts.objectInterior);
       return g;
     },
     onDown(ev) {
@@ -161,12 +181,14 @@
       }
     },
     subbar() {
-      const ui = MB.ui, AS = MB.assets, list = AS ? AS.placeable() : [];
-      if (!AS || !AS.ready) return [ui.note('Loading models…')];
+      const ui = MB.ui, list = O.placeable();
       if (!list.length) return [ui.note('No models yet. Turn a 3D model into one with tools\\make-asset.bat (drag a GLB onto it); it shows up here.')];
       if (!list.some((a) => a.id === T.opts.objectAsset)) T.opts.objectAsset = list[0].id;
+      const cur = current();
+      const optColour = (key, named) => colourPick(T.opts[key], named, (v) => ((T.opts[key] = v), T.saveOpts(), MB.ui.refresh && MB.ui.refresh()));
       return [
-        ui.group(list.map((a) => ui.optChip(a.name, 'objectAsset', a.id, a.name + ' · ' + a.len.toFixed(1) + ' × ' + a.w.toFixed(1) + ' m' + (a.replaces.length ? ' · also stands in for: ' + a.replaces.join(', ') : '')))),
+        ui.group(list.map((a) => ui.optChip(a.name, 'objectAsset', a.id, a.name + ' · ' + a.len.toFixed(1) + ' × ' + a.w.toFixed(1) + ' m' + (a.vehicle ? ' · built in' : '') + (a.replaces.length ? ' · also stands in for: ' + a.replaces.join(', ') : '')))),
+        ...(cur && cur.vehicle ? [ui.field('Paint', optColour('objectPaint', PAINT_NAMES)), ui.field('Interior', optColour('objectInterior', INTERIOR_NAMES))] : []),
         ui.optSlider('Facing', 'objectAngle', -180, 180, 5, (v) => v + '°'),
         ui.optSlider('Scale', 'objectScale', 0.25, 4, 0.05, (v) => Math.round(v * 100) + '%'),
       ];

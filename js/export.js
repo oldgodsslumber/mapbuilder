@@ -216,7 +216,7 @@
     });
     out.objects = U.clone(w.objects || []).map((o) => {
       const a = MB.objects.asset(o), sz = MB.objects.size(o), b = MB.objects.build(o);
-      return Object.assign(o, { z: zAt(o.x, o.y), resolved: { name: a ? a.name : o.asset, model: a ? 'assets/props/' + a.id + '.glb' : null, scale: MB.objects.scaleOf(o), length: sz[0], width: sz[1], height: sz[2], outline: b.outline } });
+      return Object.assign(o, { z: zAt(o.x, o.y), resolved: { name: a ? a.name : o.asset, model: a && !a.vehicle ? 'assets/props/' + a.id + '.glb' : null, vehicle: a && a.vehicle ? { shape: a.vehicle, paint: MB.objects.paintOf(o), interior: MB.objects.interiorOf(o) } : undefined, scale: MB.objects.scaleOf(o), length: sz[0], width: sz[1], height: sz[2], outline: b.outline } });
     });
     out.sports = U.clone(w.sports || []).map((f) => {
       const st = MB.sports.type(f), b = MB.sports.build(f);
