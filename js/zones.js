@@ -20,7 +20,7 @@
   // Target lot frontage and depth in meters.
   const SPEC = {
     residential: { estate: [48, 62], low: [26, 40], medium: [18, 34], high: [24, 36] },
-    commercial: { low: [18, 30], medium: [12, 28], high: [26, 36] },
+    commercial: { low: [32, 46], medium: [12, 28], high: [26, 36] }, // low: highway lots, room to park
     office: { low: [26, 36], medium: [32, 40], high: [40, 46] },
     industrial: { low: [36, 46], medium: [50, 60], high: [70, 80] },
     civic: { low: [36, 42], medium: [40, 46], high: [46, 50] },

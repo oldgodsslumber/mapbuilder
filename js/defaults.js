@@ -245,9 +245,9 @@
     T({ id: 'townhouse', name: 'Townhouse / row house', fills: F('residential/high:2'), floors: [2, 4], floorHeight: 3.1, setbacks: { front: 3, side: 0, rear: 6 }, maxWidth: 60, maxDepth: 13, roofTypes: ['flat', 'gable', 'mansard'], yardTrees: [0, 1] }),
     T({ id: 'small-apartment', name: 'Small apartment (3–5 floors)', fills: F('residential/high:4'), floors: [3, 5], setbacks: { front: 4, side: 2, rear: 6 }, maxWidth: 40, maxDepth: 22, roofTypes: ['flat', 'hip', 'mansard', 'gable'], yardTrees: [0, 2] }),
     T({ id: 'mid-rise-apartment', name: 'Mid-rise apartment', fills: F('residential/high:3'), floors: [5, 9], setbacks: { front: 4, side: 3, rear: 6 }, maxWidth: 60, maxDepth: 30, roofTypes: ['flat'], windowStyles: ['ribbon', 'small-punched', 'double-hung-1over1', 'casement', 'picture'], yardTrees: [0, 1] }),
-    T({ id: 'corner-shop', name: 'Corner shop / mixed-use', fills: F('commercial/low:3,commercial/medium:4'), floors: [2, 4], floorHeight: 3.4, setbacks: { front: 0, side: 0, rear: 5 }, maxWidth: 40, maxDepth: 18, roofTypes: ['flat', 'gable', 'mansard'], windowStyles: ['storefront', 'double-hung-2over2', 'double-hung-1over1', 'bay', 'double-hung-6over6'] }),
-    T({ id: 'strip-retail', name: 'Strip retail', fills: F('commercial/low:4,commercial/medium:1'), floors: [1, 1], floorHeight: 4.5, setbacks: { front: 14, side: 2, rear: 3 }, maxWidth: 80, maxDepth: 18, roofTypes: ['flat'], windowStyles: ['storefront'], yardTrees: [0, 1] }),
-    T({ id: 'gas-station', name: 'Gas station', fills: F('commercial/low:1'), floors: [1, 1], floorHeight: 4, setbacks: { front: 10, side: 6, rear: 6 }, maxWidth: 14, maxDepth: 9, roofTypes: ['flat'], windowStyles: ['storefront'] }),
+    T({ id: 'corner-shop', name: 'Corner shop / mixed-use', fills: F('commercial/low:1,commercial/medium:4'), floors: [2, 4], floorHeight: 3.4, setbacks: { front: 0, side: 0, rear: 5 }, maxWidth: 40, maxDepth: 18, roofTypes: ['flat', 'gable', 'mansard'], windowStyles: ['storefront', 'double-hung-2over2', 'double-hung-1over1', 'bay', 'double-hung-6over6'] }),
+    T({ id: 'strip-retail', name: 'Strip retail', fills: F('commercial/low:3,commercial/medium:1'), floors: [1, 1], floorHeight: 4.5, setbacks: { front: 14, side: 2, rear: 3 }, maxWidth: 80, maxDepth: 18, roofTypes: ['flat'], windowStyles: ['storefront'], yardTrees: [0, 1] }),
+    T({ id: 'gas-station', name: 'Gas station', fills: F('commercial/low:2'), floors: [1, 1], floorHeight: 4, setbacks: { front: 10, side: 6, rear: 6 }, maxWidth: 14, maxDepth: 9, roofTypes: ['flat'], windowStyles: ['storefront'] }),
     T({ id: 'office-low-rise', name: 'Office low-rise', fills: F('office/low:5,office/medium:3,commercial/high:2'), floors: [2, 5], floorHeight: 3.8, setbacks: { front: 5, side: 3, rear: 5 }, maxWidth: 50, maxDepth: 30, roofTypes: ['flat', 'hip'], windowStyles: ['ribbon', 'curtain-wall', 'small-punched'], yardTrees: [0, 2] }),
     T({ id: 'office-tower', name: 'Office tower', fills: F('office/high:5,office/medium:1,commercial/high:2'), floors: [8, 30], floorHeight: 3.9, setbacks: { front: 3, side: 2, rear: 3 }, maxWidth: 60, maxDepth: 45, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'concrete', 'stone', 'metal-panel'], stepBack: true }),
     T({ id: 'warehouse', name: 'Warehouse / industrial', fills: F('industrial/low:2,industrial/medium:5,industrial/high:2'), floors: [1, 2], floorHeight: 5.5, setbacks: { front: 8, side: 4, rear: 4 }, maxWidth: 120, maxDepth: 80, roofTypes: ['flat', 'gable', 'shed'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['metal-panel', 'brick', 'concrete'] }),
@@ -278,10 +278,23 @@
   // contractor, a fabricator). Medium: the warehouse with its truck court. High: factories (several
   // tall floors, roof lights, a stack, tanks out back) and big distribution sheds.
   buildingTypes.push(
-    T({ id: 'workshop', name: 'Workshop / small works', character: 'workshop', fills: F('industrial/low:6,industrial/medium:1'), floors: [1, 1], floorHeight: 5, setbacks: { front: 10, side: 3, rear: 4 }, driveway: 0, minWidth: 15, maxWidth: 30, minDepth: 11, maxDepth: 20, roofTypes: ['flat', 'shed', 'gable'], windowStyles: ['small-punched', 'industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal', 'concrete', 'painted-brick'] }),
+    T({ id: 'workshop', name: 'Workshop / small works', character: 'workshop', fills: F('industrial/low:6,industrial/medium:1,commercial/low:1'), floors: [1, 1], floorHeight: 5, setbacks: { front: 10, side: 3, rear: 4 }, driveway: 0, minWidth: 15, maxWidth: 30, minDepth: 11, maxDepth: 20, roofTypes: ['flat', 'shed', 'gable'], windowStyles: ['small-punched', 'industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal', 'concrete', 'painted-brick'] }),
     T({ id: 'factory', name: 'Factory / plant', character: 'factory', fills: F('industrial/high:5,industrial/medium:1'), floors: [2, 4], floorHeight: 5.5, setbacks: { front: 8, side: 5, rear: 14 }, maxWidth: 140, maxDepth: 70, roofTypes: ['flat', 'parapet'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete', 'metal-panel', 'corrugated-metal'] }),
     T({ id: 'distribution-center', name: 'Distribution center', character: 'warehouse', fills: F('industrial/high:3'), floors: [1, 1], floorHeight: 11, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 200, maxDepth: 120, roofTypes: ['flat', 'parapet'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'concrete'] }),
   );
+  // Commerce by kind. Each stands on its own paved lot (furniture.js F.pad) with parking stalls,
+  // entries from the street, a sign and lights; the drive-through kinds keep a lane down one side
+  // (the driveway strip) and round the back. minLot: the smallest lot [frontage, depth] it suits.
+  buildingTypes.push(
+    T({ id: 'fast-food', name: 'Fast-food restaurant', character: 'fastfood', fills: F('commercial/low:3,commercial/medium:1'), minLot: [26, 36], floors: [1, 1], floorHeight: 4.4, setbacks: { front: 16, side: 2, rear: 6.5 }, driveway: 4.6, minWidth: 10, maxWidth: 14, minDepth: 13, maxDepth: 18, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['brick-veneer', 'stucco', 'stone', 'fiber-cement'] }),
+    T({ id: 'convenience-store', name: 'Convenience store', character: 'convenience', fills: F('commercial/low:2,commercial/medium:1'), minLot: [22, 30], floors: [1, 1], floorHeight: 4.2, setbacks: { front: 15, side: 3, rear: 4 }, minWidth: 14, maxWidth: 22, minDepth: 11, maxDepth: 15, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['brick-veneer', 'stucco', 'concrete', 'painted-brick'] }),
+    T({ id: 'bank', name: 'Bank (drive-through)', character: 'bank', fills: F('commercial/low:1,commercial/medium:1'), minLot: [26, 34], floors: [1, 2], floorHeight: 4.2, setbacks: { front: 12, side: 2, rear: 6.5 }, driveway: 5.4, minWidth: 12, maxWidth: 18, minDepth: 12, maxDepth: 16, roofTypes: ['flat', 'parapet', 'hip', 'mansard'], windowStyles: ['arched', 'double-hung-1over1', 'picture'], wallMaterials: ['brick', 'stone', 'brick-veneer'] }),
+    T({ id: 'pharmacy', name: 'Pharmacy (drive-through)', character: 'pharmacy', fills: F('commercial/low:1,commercial/medium:1'), minLot: [30, 40], floors: [1, 1], floorHeight: 5, setbacks: { front: 16, side: 2, rear: 6.5 }, driveway: 5.4, minWidth: 18, maxWidth: 26, minDepth: 16, maxDepth: 22, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['brick-veneer', 'stucco', 'brick'] }),
+    T({ id: 'restaurant', name: 'Sit-down restaurant', character: 'restaurant', fills: F('commercial/low:2,commercial/medium:2'), minLot: [18, 28], floors: [1, 1], floorHeight: 4.2, setbacks: { front: 14, side: 3, rear: 5 }, minWidth: 11, maxWidth: 18, minDepth: 11, maxDepth: 16, roofTypes: ['gable', 'hip', 'flat', 'mansard', 'parapet'], windowStyles: ['picture', 'double-hung-1over1', 'double-hung-6over6', 'bay'], yardTrees: [0, 2] }),
+    T({ id: 'hotel', name: 'Hotel', character: 'hotel', fills: F('commercial/high:2'), minLot: [26, 28], floors: [5, 12], floorHeight: 3.2, setbacks: { front: 8, side: 3, rear: 5 }, maxWidth: 50, maxDepth: 20, roofTypes: ['flat', 'parapet'], windowStyles: ['double-hung-1over1', 'casement', 'picture', 'small-punched'], wallMaterials: ['stucco', 'brick', 'brick-veneer', 'concrete', 'fiber-cement'] }),
+    T({ id: 'parking-garage', name: 'Parking garage', character: 'garage', fills: F('commercial/high:1,office/high:1'), minLot: [26, 28], floors: [4, 7], floorHeight: 3.1, setbacks: { front: 2, side: 1, rear: 2 }, maxWidth: 60, maxDepth: 40, roofTypes: ['flat'], windowStyles: ['ribbon'], wallMaterials: ['concrete'] }),
+  );
+  const commerceBefore = { 'corner-shop': 'commercial/low:3,commercial/medium:4', 'strip-retail': 'commercial/low:4,commercial/medium:1', 'gas-station': 'commercial/low:1', workshop: 'industrial/low:6,industrial/medium:1' };
   const industryBefore = { warehouseFills: 'industrial/low:5,industrial/medium:5,industrial/high:5' };
   const oldTownBefore = { wallColors: '#7c2f2a,#d1b060,#e8dcc0,#f2efe6,#5f7a92,#8f9a7c,#8a9aa3,#6b5644,#4f5d48,#b8734f,#3d4347' };
 
@@ -303,7 +316,7 @@
       }
     }
   };
-  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['factory', 'Factory'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station']];
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['factory', 'Factory'], ['fastfood', 'Fast food'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),
@@ -331,6 +344,7 @@
   MB.defaults = {
     oldTownBefore,
     industryBefore,
+    commerceBefore,
     vocab,
     applyAdded,
     applyLooks,

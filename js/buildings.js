@@ -105,6 +105,15 @@
       cands = stretch < sum(rows) / sum(cands) ? rows : cands.filter((c2) => !isRow(c2));
     }
     if (!cands.length) for (const t of types) for (const f of t.fills || []) if (f.use === zone.use && !f.biome) cands.push({ v: t.id, w: f.w });
+    // a type that needs a bigger lot than this one (a drive-through on a main-street plot) sits out
+    if (lot.front && lot.front.length === 2) {
+      const fw = G.dist(lot.front[0][0], lot.front[0][1], lot.front[1][0], lot.front[1][1]), fd = fw > 0 ? Math.abs(P.area(lot.polygon)) / fw : 0;
+      const fits = cands.filter((c) => {
+        const m = (D.get(TYPES, c.v) || {}).minLot;
+        return !m || (fw >= m[0] * 0.92 && fd >= m[1] * 0.92);
+      });
+      if (fits.length) cands = fits;
+    }
     return cands.length ? B.pick(B.rng(seed, 'type'), cands) : types[0].id;
   };
 
@@ -446,7 +455,11 @@
     return B.resolveWith(b, lot, B.design(b.designId));
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
-  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse' };
+  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'convenience-store': 'convenience', bank: 'bank', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse' };
+  B.PADS = ['strip', 'gas', 'fastfood', 'convenience', 'bank', 'pharmacy', 'restaurant']; // on a paved lot of their own (furniture.js F.pad)
+  // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
+  const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
+  B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
   B.WORKS = ['warehouse', 'workshop', 'factory']; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
@@ -535,6 +548,12 @@
     else if (ch === 'gas') feats.push('pump-canopy');
     else if (ch === 'strip') feats.push('shop-canopy');
     else if (ch === 'shop') feats.push('shop-canopy');
+    else if (ch === 'convenience') feats.push('shop-canopy', 'fascia');
+    else if (ch === 'fastfood') feats.push('fascia', 'entry-tower');
+    else if (ch === 'pharmacy') feats.push('fascia', 'entrance-canopy');
+    else if (ch === 'bank') feats.push('entrance-canopy');
+    else if (ch === 'restaurant' && fr() < 0.6) feats.push('awnings');
+    else if (ch === 'hotel') feats.push('porte-cochere');
     else if (ch === 'warehouse' || ch === 'workshop') feats.push('loading-doors');
     else if (ch === 'factory') {
       feats.push('loading-doors');

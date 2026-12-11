@@ -25,7 +25,7 @@
   // frontage road the driveway meets it.
   F.dress = function (b) {
     if (b.designId) return null; // a custom design is laid out by hand: no driveway or front walk is added
-    if (F.yard(b)) return null; // a works yard is paved its own way (see F.yard)
+    if (F.yard(b) || F.pad(b)) return null; // a works yard or a business lot is paved its own way (see F.yard, F.pad)
     const c = cache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved && c.yard === b.yard) return c.value;
     const value = dress(b);
@@ -142,6 +142,12 @@
           if (!cuts.has(y.seg.id)) cuts.set(y.seg.id, []);
           const gw = y.gate.u1 - y.gate.u0;
           for (let o = -gw / 2 + 1; o <= gw / 2 - 1; o += 2.5) cuts.get(y.seg.id).push({ s: y.s + o, side: y.side });
+          continue;
+        }
+        const pd = F.pad(b);
+        if (pd && pd.seg) {
+          if (!cuts.has(pd.seg.id)) cuts.set(pd.seg.id, []);
+          for (const en of pd.entries) for (let o = -2.5; o <= 2.5; o += 2.5) cuts.get(pd.seg.id).push({ s: pd.s + ((en.u0 + en.u1) / 2 - pd.sU) * (pd.dir || 1) + o, side: pd.side });
           continue;
         }
         const d = F.dress(b);
@@ -381,6 +387,167 @@
     return out;
   };
 
+
+  // ---- business lots -------------------------------------------------------------------------
+
+  // A shop, restaurant, bank or gas station back from the street (B.PADS) stands on a paved lot:
+  // a planted strip along the street broken by one or two entries, a walk along the shop front,
+  // rows of stalls (some with cars), a sign by the street in the business's colour (B.brand),
+  // lights, a dumpster enclosure; a drive-through runs down the wider side and round the back.
+  //   {world, local, kind, brand, paved: [rects], walk, entries: [{u0, u1}], stalls: [{u0, u1, v0, v1}],
+  //    lane: {side: 'lo' | 'hi', u, v0, v1, back, w} | null, window: {u, v} | null, signs: [{t, u, v, h}],
+  //    lights: [{u, v, h}], props, wall: {v, u0, u1, v1}, apron, seg, s, sU, side}
+  F.isPad = (b) => !!b && !b.designId && B.PADS.includes(B.character(B.type(b.buildingType)));
+  const pcache = new Map();
+  F.pad = function (b) {
+    if (!F.isPad(b)) return null;
+    const c = pcache.get(b.id);
+    if (c && c.version === base && c.resolved === b.resolved) return c.value;
+    const value = pad(b);
+    pcache.set(b.id, { version: base, resolved: b.resolved, value });
+    if (pcache.size > 20000) pcache.clear();
+    return value;
+  };
+  function pad(b) {
+    const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
+    if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
+    const a = lot.front[0], e = lot.front[1], len = Math.hypot(e[0] - a[0], e[1] - a[1]);
+    if (len < 10) return null;
+    const u = [(e[0] - a[0]) / len, (e[1] - a[1]) / len];
+    let v = [-u[1], u[0]];
+    const cen = MB.poly.centroid(lot.polygon);
+    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
+    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
+    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
+    const ext = (ring) => {
+      const o = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
+      for (const p of ring) {
+        const q = local(p);
+        o.u0 = Math.min(o.u0, q[0]);
+        o.u1 = Math.max(o.u1, q[0]);
+        o.v0 = Math.min(o.v0, q[1]);
+        o.v1 = Math.max(o.v1, q[1]);
+      }
+      return o;
+    };
+    const be = ext(fp), le = ext(lot.polygon);
+    if (be.v0 < 6) return null; // nothing in front to pave
+    const kind = B.character(B.type(b.buildingType));
+    const rng = U.mulberry32(B.hash('pad|' + b.id + '|' + (b.seed | 0)));
+    const any = (l) => l[Math.floor(rng() * l.length)];
+    const lu0 = Math.max(le.u0, 0) + 0.6, lu1 = Math.min(le.u1, len) - 0.6, lv1 = le.v1 - 0.8, strip = 1.8;
+    const out = { world, local, kind, brand: B.brand(b), paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], wall: { v: be.v0, u0: be.u0, u1: be.u1, v1: be.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
+    const prop = (t, pu, pv, along, l, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len: l, w, h, color });
+    const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
+    let geo = null;
+    if (seg) {
+      geo = R.geo(seg);
+      const mid = world(len / 2, 0), n = G.nearestOnPoly(geo.poly, mid[0], mid[1]);
+      out.apron = U.clamp(n.d - R.dims(seg).roadway / 2, 0, 6);
+      out.seg = seg;
+    }
+    // paving: in front of the building, down both sides and behind it (not under it)
+    const back = Math.max(be.v1, Math.min(lv1, be.v1 + 0.2));
+    out.paved.push({ u0: lu0, u1: lu1, v0: strip, v1: be.v0 });
+    if (be.u0 - lu0 > 0.5) out.paved.push({ u0: lu0, u1: be.u0, v0: be.v0, v1: back });
+    if (lu1 - be.u1 > 0.5) out.paved.push({ u0: be.u1, u1: lu1, v0: be.v0, v1: back });
+    if (lv1 - be.v1 > 0.8) out.paved.push({ u0: lu0, u1: lu1, v0: be.v1, v1: lv1 });
+    // a drive-through: down the wider side, round the back, its window on that side
+    const gapLo = be.u0 - lu0, gapHi = lu1 - be.u1, drive = kind === 'fastfood' || kind === 'bank' || kind === 'pharmacy';
+    if (drive && Math.max(gapLo, gapHi) >= 4 && lv1 - be.v1 >= 4) {
+      const hi = gapHi >= gapLo, w = Math.min(4, Math.max(gapLo, gapHi) - 0.3);
+      out.lane = { side: hi ? 'hi' : 'lo', u: hi ? be.u1 + 0.15 + w / 2 : be.u0 - 0.15 - w / 2, v0: be.v0 - 1.5, v1: be.v1 + 0.15 + Math.min(4, lv1 - be.v1 - 0.3) / 2, back: hi ? be.u0 + 1 : be.u1 - 1, w };
+      out.window = { u: hi ? be.u1 : be.u0, v: kind === 'fastfood' ? be.v0 + (be.v1 - be.v0) * 0.38 : (be.v0 + be.v1) / 2 };
+    }
+    // the walk along the front, and entries through the planted strip
+    out.walk = { u0: be.u0 - 0.4, u1: be.u1 + 0.4, v0: be.v0 - 1.8, v1: be.v0 };
+    const W = lu1 - lu0, ew = 7.2;
+    if (W >= 44) out.entries.push({ u0: lu0 + W * 0.22 - ew / 2, u1: lu0 + W * 0.22 + ew / 2 }, { u0: lu0 + W * 0.78 - ew / 2, u1: lu0 + W * 0.78 + ew / 2 });
+    else {
+      // one entry, away from the drive-through's exit side if there is one
+      const cu = out.lane ? (out.lane.side === 'hi' ? lu0 + W * 0.3 : lu0 + W * 0.7) : lu0 + W * (rng() < 0.5 ? 0.3 : 0.7);
+      out.entries.push({ u0: Math.max(lu0, cu - ew / 2), u1: Math.min(lu1, cu + ew / 2) });
+    }
+    // stalls: a row nosed up to the front walk, a row along the street strip if deep enough
+    const sw = 2.7, sd = 5.4, aisle = 6.4, front = be.v0 - 1.8 - strip;
+    const row = (ua, ub, v0, v1, skip) => {
+      const n = Math.floor((ub - ua) / sw);
+      for (let i = 0; i < n; i++) {
+        const s0 = ua + (ub - ua - n * sw) / 2 + i * sw;
+        if (skip && skip(s0, s0 + sw)) continue;
+        out.stalls.push({ u0: s0, u1: s0 + sw, v0, v1 });
+        if (rng() < 0.55) prop('car', s0 + sw / 2, (v0 + v1) / 2 + (rng() - 0.5) * 0.3, true, 4.6, 1.85, 1.5, any(CARS));
+      }
+    };
+    const door = (be.u0 + be.u1) / 2, laneBlock = (s0, s1) => out.lane && Math.abs((s0 + s1) / 2 - out.lane.u) < out.lane.w / 2 + 1.4;
+    const gas = kind === 'gas';
+    if (!gas && front >= sd + aisle) row(Math.max(lu0, be.u0 - (out.lane ? 0 : 6)), Math.min(lu1, be.u1 + (out.lane ? 0 : 6)), be.v0 - 1.8 - sd, be.v0 - 1.8, (s0, s1) => (s0 < door + 1.2 && s1 > door - 1.2) || laneBlock(s0, s1));
+    if (front >= 2 * sd + aisle) row(lu0 + 0.5, lu1 - 0.5, strip + 0.2, strip + 0.2 + sd, (s0, s1) => out.entries.some((en) => s0 < en.u1 + 0.5 && s1 > en.u0 - 0.5) || laneBlock(s0, s1) || (gas && s0 < be.u1 + 4 && s1 > be.u0 - 4));
+    // side stalls on a side without the lane, if there is room for them and an aisle
+    for (const hi of [false, true]) {
+      const gap = hi ? gapHi : gapLo;
+      if (gap < sd + 4 || (out.lane && (out.lane.side === 'hi') === hi)) continue;
+      const u0 = hi ? lu1 - sd : lu0, n = Math.floor((be.v1 - be.v0 - 1) / sw);
+      for (let i = 0; i < n; i++) {
+        const v0s = be.v0 + 0.5 + i * sw;
+        out.stalls.push({ u0, u1: u0 + sd, v0: v0s, v1: v0s + sw, across: true });
+        if (rng() < 0.5) prop('car', u0 + sd / 2, v0s + sw / 2, false, 4.6, 1.85, 1.5, any(CARS));
+      }
+    }
+    // the sign, by the street at the corner away from the entry
+    const eu = (out.entries[0].u0 + out.entries[0].u1) / 2, su = eu > (lu0 + lu1) / 2 ? lu0 + 1.6 : lu1 - 1.6;
+    const tall = kind === 'fastfood' || kind === 'gas' || kind === 'strip';
+    out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
+    // lights: at the front corners of the lot, and one at the back
+    out.lights.push({ u: lu0 + 0.5, v: strip + 0.4, h: 7.5 }, { u: lu1 - 0.5, v: strip + 0.4, h: 7.5 });
+    if (lv1 - be.v1 > 3) out.lights.push({ u: out.lane && out.lane.side === 'lo' ? lu1 - 0.5 : lu0 + 0.5, v: lv1 - 0.4, h: 7.5 });
+    // a dumpster enclosure at a back corner, clear of the lane
+    const encHi = out.lane ? out.lane.side === 'lo' : rng() < 0.5;
+    if (lv1 - be.v1 >= 3.4 && !out.lane) prop('enclosure', encHi ? be.u1 - 1.8 : be.u0 + 1.8, be.v1 + 1.75, false, 3.2, 2.8, 1.9, '#9a948a'), (out.props[out.props.length - 1].open = [0, 1]);
+    else if ((encHi ? gapHi : gapLo) >= 3.4) prop('enclosure', encHi ? be.u1 + 1.75 : be.u0 - 1.75, be.v1 - 1.8, true, 3.2, 2.8, 1.9, '#9a948a'), (out.props[out.props.length - 1].open = [encHi ? 1 : -1, 0]);
+    // what stands by the door
+    if (kind === 'convenience' || kind === 'gas') {
+      const side = door + (be.u1 - be.u0) * 0.3;
+      prop('icebox', side, be.v0 - 0.5, false, 1.6, 0.8, 1.3, '#eef2f4');
+      if (kind === 'convenience') prop('propane', side + 2.0, be.v0 - 0.5, false, 1.3, 0.8, 1.7, '#e8e8e4');
+    }
+    if (kind === 'convenience' || kind === 'fastfood' || kind === 'pharmacy') for (let pu = out.walk.u0 + 1; pu < out.walk.u1 - 0.5; pu += 2.4) prop('bollard', pu, out.walk.v0 + 0.15, false, 0.2, 0.2, 1.0, '#e3b21c');
+    if (kind === 'restaurant') {
+      // a patio by the front corner: tables under umbrellas in the restaurant's colour
+      const pu0 = gapLo > gapHi ? be.u0 - 0.2 : be.u1 + 0.2, dir = gapLo > gapHi ? -1 : 1;
+      const room = Math.min(Math.max(gapLo, gapHi) - 1, 7);
+      if (room >= 3) for (let i = 0; i < Math.min(3, Math.floor(room / 2.4)); i++) for (const dv of [2.2, 5.2]) if (dv < be.v1 - be.v0 - 1) prop('table', pu0 + dir * (1.4 + i * 2.4), be.v0 + dv, false, 1.0, 1.0, 2.4, out.brand);
+    }
+    if (geo) {
+      const p = world((lu0 + lu1) / 2, 0), nn = G.nearestOnPoly(geo.poly, p[0], p[1]);
+      out.s = geo.cum[nn.i] + (geo.cum[nn.i + 1] - geo.cum[nn.i]) * nn.f;
+      out.sU = (lu0 + lu1) / 2;
+      // the frontage may run against the road's drawing direction: distances along the road then fall as u rises
+      const p2 = world((lu0 + lu1) / 2 + 1, 0), n2 = G.nearestOnPoly(geo.poly, p2[0], p2[1]), s2 = geo.cum[n2.i] + (geo.cum[n2.i + 1] - geo.cum[n2.i]) * n2.f;
+      out.dir = s2 >= out.s ? 1 : -1;
+      const q0 = geo.poly[nn.i], q1 = geo.poly[Math.min(geo.poly.length - 1, nn.i + 1)];
+      out.side = (q1[0] - q0[0]) * (p[1] - nn.y) - (q1[1] - q0[1]) * (p[0] - nn.x) >= 0 ? 1 : -1;
+    }
+    return out;
+  }
+  // The lot's paving as outlines for the map
+  F.padShapes = function (b) {
+    const y = F.pad(b);
+    if (!y) return [];
+    const box = (u0, u1, v0, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)];
+    const out = [];
+    for (const r of y.paved) out.push({ kind: 'lot', polygon: box(r.u0, r.u1, r.v0, r.v1) });
+    for (const en of y.entries) out.push({ kind: 'lot', polygon: box(en.u0, en.u1, -y.apron, y.paved[0].v0 + 0.1) });
+    out.push({ kind: 'walk', polygon: box(y.walk.u0, y.walk.u1, y.walk.v0, y.walk.v1) });
+    for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
+    if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u - y.lane.w / 2, y.lane.u + y.lane.w / 2, y.lane.v0, y.lane.v1) });
+    for (const o of y.props) {
+      const hu = (o.along ? o.w : o.len) / 2, hv = (o.along ? o.len : o.w) / 2;
+      if (o.t === 'car' || o.t === 'enclosure') out.push({ kind: 'prop', color: o.color, polygon: box(o.u - hu, o.u + hu, o.v - hv, o.v + hv) });
+    }
+    return out;
+  };
+
   V.addLayer({
     id: 'driveways', name: 'Driveways', order: 55,
     draw(ctx) {
@@ -391,11 +558,11 @@
       for (const bl of D.list('buildings')) {
         const fp = bl.resolved && bl.resolved.footprint;
         if (!fp || fp[0][0] < b[0] - pad || fp[0][0] > b[2] + pad || fp[0][1] < b[1] - pad || fp[0][1] > b[3] + pad) continue;
-        for (const sh of F.yardShapes(bl)) {
+        for (const sh of [...F.yardShapes(bl), ...F.padShapes(bl)]) {
           ctx.beginPath();
           V.tracePoly(ctx, sh.polygon);
           ctx.closePath();
-          ctx.fillStyle = sh.kind === 'prop' ? sh.color : sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : '#5c5f64';
+          ctx.fillStyle = sh.kind === 'prop' ? sh.color : sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : sh.kind === 'walk' ? '#b3b0a8' : sh.kind === 'lot' ? '#63666c' : '#5c5f64';
           ctx.fill();
           if (sh.kind === 'trailer' || sh.kind === 'stall' || sh.kind === 'prop') {
             ctx.strokeStyle = sh.kind === 'stall' ? '#d9d9d2' : '#3a3936';

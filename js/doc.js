@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 12;
+  const VERSION = 13;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -70,6 +70,31 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 12 -> 13: commerce by kind: fast food, convenience stores, banks and pharmacies with
+    // drive-throughs, sit-down restaurants, hotels and parking garages, each on a paved lot of its
+    // own. Low-density commercial lots become highway lots (32 m by 46 m) with room to park, so
+    // lots are laid out again; built-in fills changed by hand are kept; commercial buildings the
+    // map filled in itself pick their type again.
+    12(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary();
+      for (const id of ['fast-food', 'convenience-store', 'bank', 'pharmacy', 'restaurant', 'hotel', 'parking-garage']) {
+        const e = d.buildingTypes.find((x) => x.id === id);
+        if (e && !lib.buildingTypes.some((x) => x.id === id)) lib.buildingTypes.push(e);
+      }
+      const str = (f) => (f || []).map((x) => x.use + '/' + x.density + ':' + x.w).join(',');
+      for (const [id, was] of Object.entries(MB.defaults.commerceBefore)) {
+        const t = lib.buildingTypes.find((x) => x.id === id), nt = d.buildingTypes.find((x) => x.id === id);
+        if (t && nt && str(t.fills) === was) t.fills = nt.fills;
+      }
+      for (const z of w.zones || []) if (z.use === 'commercial' && z.density === 'low' && z.depth === 30) z.depth = 46;
+      if ((w.zones || []).some((z) => z.use === 'commercial')) w.pendingRelot = true;
+      if ((w.buildings || []).length) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'commercial'])];
+        w.pendingRelook = true;
+      }
+    },
     // 11 -> 12: industry comes in three kinds by density: workshops (low), warehouses (medium),
     // factories and distribution centers (high). A map made earlier is given the new types, the
     // warehouse's fills move to medium (unless changed by hand), and the industrial buildings the

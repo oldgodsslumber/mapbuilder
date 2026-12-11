@@ -1283,7 +1283,9 @@
     const ws = r.windowStyle, ch = B.character(type);
     if (B.WORKS.includes(ch)) return 'industrial';
     if (ch === 'church') return 'hall';
-    if (ch === 'strip' || ch === 'gas') return 'shop';
+    if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'convenience' || ch === 'pharmacy') return 'shop';
+    if (ch === 'garage') return 'garage';
+    if (ch === 'bank' || ch === 'hotel') return 'block';
     if (ch === 'firehouse' || ch === 'school' || ch === 'hall') return ws === 'ribbon' ? 'band' : 'block';
     if (ws === 'industrial-grid' || (fh >= 5 && r.floors <= 2 && ws !== 'arched' && ws !== 'storefront')) return 'industrial';
     if (ws === 'arched' && fh >= 5) return 'hall';
@@ -1302,6 +1304,7 @@
       if (len >= 34) out.gates.push(-len * 0.42, len * 0.42);
     }
     if (o.party && role === 'side' && kind !== 'band') return out; // a wall shared with the neighbour
+    if (kind === 'garage') return out; // a parking garage is open decks, no windows (see garageDecks)
     if (kind === 'shop' && role !== 'front') return out; // shops are glazed to the street only
     if (kind === 'hall' && role === 'rear') return out;
     if (len < 3) return out;
@@ -1430,6 +1433,7 @@
     }
     const sidingRow = rowV(r.wallMaterial);
     for (const part of body) walls(geo, part.poly, part.a, part.b, wallCol, { row: sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
+    if (fk === 'garage' && !lowDetail) garageDecks(geo, fp, z0, r.floors, fh, wallCol);
     if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, fp, zG, z0, lift, trim, fh, wc, fk || (storefront ? 'shop' : null));
     if (!lowDetail) {
       // clapboard and shingle get corner boards; shops and blocks of two storeys or more a belt
@@ -1463,6 +1467,8 @@
       if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol, isHouse);
       peak = top + lip;
       if (r.features.includes('roof-monitors') && !b._sec) roofMonitors(geo, roofPoly, r, top + 0.12, roofCol);
+      // a band in the business's colour round the top of the wall
+      if (r.features.includes('fascia') && !b._sec) band(geo, roofPoly, top - 0.75, top + lip + 0.06, 0.1, col(B.brand(b)));
       if (r.features.includes('ac-units')) {
         const c = P.centroid(roofPoly);
         geo.box(c[0], top + 0.7, -c[1], 1.1, 0.6, 0.8, 0.3, col(0x9aa0a6));
@@ -1544,6 +1550,40 @@
             const o = -pw + (2 * pw * c) / (n - 1);
             geo.box(mx + tx * o + nx * (pd * 2 - 0.3), z0 + ph / 2, -(my + ty * o + ny * (pd * 2 - 0.3)), 0.24, ph / 2, 0.24, ang, trim);
           }
+        }
+        if (F('entry-tower')) {
+          // a square tower in the business's colour at a front corner, standing over the roof
+          const s2 = U.clamp(len * 0.14, 1.6, 2.2), sgn = (b.seed | 0) % 2 ? 1 : -1, o = len / 2 - s2 - 0.1;
+          const cx = mx + tx * sgn * o - nx * (s2 - 0.25), cy = my + ty * sgn * o - ny * (s2 - 0.25), tt = top + (r.roof === 'parapet' ? 1.1 : 0.45) + 2.2;
+          geo.box(cx, (z0 + tt) / 2, -cy, s2, (tt - z0) / 2, s2, ang, col(B.brand(b)));
+          geo.box(cx, tt + 0.1, -cy, s2 + 0.12, 0.1, s2 + 0.12, ang, trim);
+          peak = Math.max(peak, tt + 0.2);
+        }
+        if (F('awnings')) {
+          // a fabric awning over the ground-floor front, in the restaurant's colour
+          const k = col(B.brand(b)), d = 1.2, zt = z0 + Math.min(fh - 0.35, 3.1), zl = zt - 0.7;
+          const A = w3(p[0] + tx * 0.6, p[1] + ty * 0.6, zt), Bq = w3(q[0] - tx * 0.6, q[1] - ty * 0.6, zt);
+          const C = w3(q[0] - tx * 0.6 + nx * d, q[1] - ty * 0.6 + ny * d, zl), Dq = w3(p[0] + tx * 0.6 + nx * d, p[1] + ty * 0.6 + ny * d, zl);
+          geo.quad(A, Dq, C, Bq, k);
+          geo.quad(Bq, C, Dq, A, shadeRgb(k, 0.7));
+          const C2 = w3(q[0] - tx * 0.6 + nx * d, q[1] - ty * 0.6 + ny * d, zl - 0.25), D2 = w3(p[0] + tx * 0.6 + nx * d, p[1] + ty * 0.6 + ny * d, zl - 0.25);
+          geo.quad(Dq, D2, C2, C, shadeRgb(k, 0.85));
+          geo.quad(C, C2, D2, Dq, shadeRgb(k, 0.85));
+        }
+        if (F('porte-cochere') && len >= 12) {
+          // a canopy out over the drive at the front door, on two columns at its outer corners
+          const hw = Math.min(5, len * 0.22), d = 6.5, zc = z0 + 4.8, cx = mx + nx * (d / 2), cy = my + ny * (d / 2);
+          geo.box(cx, zc, -cy, hw, 0.3, d / 2, ang, trim);
+          geo.box(cx, zc + 0.35, -cy, hw + 0.08, 0.06, d / 2 + 0.08, ang, shadeRgb(trim, 0.7));
+          const g0 = meshGroundAt(cx, cy) + 0.05;
+          for (const sg of [-1, 1]) geo.box(mx + tx * sg * (hw - 0.4) + nx * (d - 0.4), (g0 + zc) / 2, -(my + ty * sg * (hw - 0.4) + ny * (d - 0.4)), 0.25, (zc - g0) / 2, 0.25, ang, trim);
+        }
+        if (F('porte-cochere') && B.flatRoof(r.roof) && !lowDetail) {
+          // the hotel's sign along the front of the roof, on a frame
+          const sw2 = Math.min(len * 0.32, 9), zr = top + (r.roof === 'parapet' ? 1.1 : 0.45), sx = mx - nx * 0.8, sy = my - ny * 0.8;
+          geo.box(sx, zr + 0.5, -sy, sw2 * 0.9, 0.5, 0.06, ang, col(0x3a3d42));
+          geo.box(sx, zr + 1.0 + 0.9, -sy, sw2, 0.9, 0.18, ang, col(B.brand(b)));
+          geo.box(sx + nx * 0.02, zr + 1.9, -(sy + ny * 0.02), sw2 - 0.3, 0.5, 0.2, ang, col(0xf4f2ea));
         }
         if (F('pump-canopy')) {
           // out by the road: a flat roof on four posts over two pump islands
@@ -1732,6 +1772,8 @@
     }
     const yd = !rules && !b._sec && MB.furniture && MB.furniture.yard ? MB.furniture.yard(b) : null;
     if (yd && (yd.docks.length || yd.bays.length)) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
+    const pd = !rules && !b._sec && MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
+    if (pd && pd.window) driveWindow(geo, wins, winStart, pd, z0, trim, col(pd.brand));
     if (!lowDetail && fk !== 'band' && !(B.character(type) === 'office' && r.floors > 6)) windowTrim(geo, wins, winStart, wc, r.wallMaterial, wallCol); // office towers and glass fronts have none
     if (lift > 0 && !lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
   }
@@ -1832,6 +1874,38 @@
     geo.quad(v[0], v[4], v[5], v[1], k);
     geo.quad(v[1], v[5], v[6], v[2], k);
     geo.quad(v[3], v[7], v[4], v[0], k);
+  }
+  // A parking garage: each floor an open deck behind a concrete spandrel, the dark of the deck
+  // showing between, with columns at a regular spacing.
+  function garageDecks(geo, fp, z0, floors, fh, wallCol) {
+    const dark = col(0x1f2226), colK = shadeRgb(wallCol, 0.95), n = fp.length;
+    for (let f = 0; f < floors; f++) {
+      const za = z0 + f * fh + 1.05, zb = z0 + (f + 1) * fh - 0.3;
+      band(geo, fp, za, zb, 0.02, dark);
+      for (let i = 0; i < n; i++) {
+        const p = fp[i], q = fp[(i + 1) % n], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (len < 4) continue;
+        const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
+        const k = Math.max(1, Math.round(len / 8.5));
+        for (let c = 1; c < k; c++) {
+          const d = (len * c) / k, x = p[0] + tx * d + nx * 0.06, y = p[1] + ty * d + ny * 0.06;
+          geo.box(x, (za + zb) / 2, -y, 0.3, (zb - za) / 2, 0.08, ang, colK);
+        }
+      }
+    }
+  }
+  // A drive-through window on the lane side (furniture.js F.pad), with a small awning over it;
+  // whatever window was there is taken off.
+  function driveWindow(geo, wins, from, pd, z0, trim, brand) {
+    const p = pd.world(pd.window.u, pd.window.v), o = pd.world(pd.window.u + (pd.lane.side === 'hi' ? 1 : -1), pd.window.v);
+    const nx = o[0] - p[0], ny = o[1] - p[1], tx = -ny, ty = nx;
+    for (let i = wins.length - 1; i >= from; i--) {
+      const w = wins[i];
+      if (w.nx * nx + w.ny * ny > 0.95 && Math.hypot(w.x - p[0], w.y - p[1]) < 2.6) wins.splice(i, 1);
+    }
+    wins.push({ x: p[0], y: p[1], z: z0 + 1.6, w: 1.5, h: 1.2, nx, ny, k: col(0x26323e), frame: trim, solid: false, role: 1, use: 1.5 });
+    const ang = Math.atan2(-ty, tx);
+    geo.box(p[0] + nx * 0.5, z0 + 2.55, -(p[1] + ny * 0.5), 1.2, 0.08, 0.5, ang, brand);
   }
   // A factory's north lights: a sawtooth of glazed teeth across a flat roof, each a steep glass
   // face and a long slope back down, running parallel to the front wall.
@@ -2449,6 +2523,7 @@
       groups.furniture.add(mesh);
     }
     buildYards(Fu);
+    buildPads(Fu);
     V3.stats.furnitureMs = Math.round(performance.now() - tF);
   }
   // Works yards (furniture.js F.yard): worn asphalt with tyre tracks and oil, a concrete apron
@@ -2579,6 +2654,158 @@
       groups.furniture.add(mesh);
     }
   }
+  // Business lots (furniture.js F.pad): fresh asphalt with painted stalls, a raised walk along
+  // the shop front, entries from the street, the drive-through lane with its curb, arrows, menu
+  // board or canopy, a sign in the business's colour, light poles, and what stands about.
+  function buildPads(Fu) {
+    if (!Fu.pad) return;
+    const pave = new Geo(), solid = new Geo(), lamps = new Geo();
+    const asphalt = col(0x4f5053), line = col(0xe6e4dc), walkK = col(0xb9b5ac), curbK = col(0xa8a49b), steel = col(0x8b8e94), head = col(0xcfd2d6), white = col(0xf2f1ec), dark = col(0x24272b);
+    for (const b of D.list('buildings')) {
+      const y = Fu.pad(b);
+      if (!y) continue;
+      const vx = y.world(0, 1), v0w = y.world(0, 0), angV = Math.atan2(-(vx[0] - v0w[0]), -(vx[1] - v0w[1])), angU = angV + Math.PI / 2;
+      const gz = (p) => meshGroundAt(p[0], p[1]);
+      const sheet = (u0, u1, v0, v1, k, lift, geo2) => {
+        if (u1 - u0 < 0.05 || v1 - v0 < 0.05) return;
+        const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nv = Math.max(1, Math.ceil((v1 - v0) / 3));
+        const Pt = (pu, pv) => {
+          const p = y.world(pu, pv);
+          return w3(p[0], p[1], gz(p) + lift);
+        };
+        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+          const a0 = u0 + ((u1 - u0) * i) / nu, a1 = u0 + ((u1 - u0) * (i + 1)) / nu, c0 = v0 + ((v1 - v0) * j) / nv, c1 = v0 + ((v1 - v0) * (j + 1)) / nv;
+          (geo2 || pave).quad(Pt(a0, c0), Pt(a1, c0), Pt(a1, c1), Pt(a0, c1), k);
+        }
+      };
+      for (const r of y.paved) sheet(r.u0, r.u1, r.v0, r.v1, asphalt, 0.07);
+      // entries: across the sidewalk at its height, then down into the lot
+      for (const en of y.entries) {
+        if (y.seg) {
+          const mid = y.world((en.u0 + en.u1) / 2, 0), rz = roadZNear(y.seg, mid[0], mid[1]), top = rz + (y.apron > 0.3 ? 0.185 : 0.06);
+          const A = (pu, pv, z) => {
+            const p = y.world(pu, pv);
+            return w3(p[0], p[1], z);
+          };
+          const G1 = (pu) => {
+            const p = y.world(pu, y.paved[0].v0);
+            return w3(p[0], p[1], gz(p) + 0.07);
+          };
+          if (y.apron > 0.05) pave.quad(A(en.u0, -y.apron, top), A(en.u1, -y.apron, top), A(en.u1, 0, top), A(en.u0, 0, top), asphalt);
+          pave.quad(A(en.u0, 0, top), A(en.u1, 0, top), G1(en.u1), G1(en.u0), asphalt);
+        } else sheet(en.u0, en.u1, 0, y.paved[0].v0, asphalt, 0.07);
+      }
+      // the walk along the front: a step up, with its curb face
+      const wk = y.walk;
+      sheet(wk.u0, wk.u1, wk.v0, wk.v1, walkK, 0.2, solid);
+      const c0 = y.world(wk.u0, wk.v0), c1 = y.world(wk.u1, wk.v0);
+      solid.quad(w3(c0[0], c0[1], gz(c0) + 0.05), w3(c1[0], c1[1], gz(c1) + 0.05), w3(c1[0], c1[1], gz(c1) + 0.2), w3(c0[0], c0[1], gz(c0) + 0.2), curbK);
+      // stall lines
+      const strip = (u0, u1, v0, v1, k, lift) => sheet(u0, u1, v0, v1, k, lift);
+      for (const st of y.stalls) {
+        if (st.across) for (const sv of [st.v0, st.v1]) strip(st.u0, st.u1, sv - 0.05, sv + 0.05, line, 0.085);
+        else for (const su of [st.u0, st.u1]) strip(su - 0.05, su + 0.05, st.v0, st.v1, line, 0.085);
+      }
+      // the drive-through: edge lines, arrows, a curb on its outer side, and the window's menu board or canopy
+      const L = y.lane;
+      if (L) {
+        const out = L.side === 'hi' ? 1 : -1, uo = L.u + out * (L.w / 2), ui = L.u - out * (L.w / 2);
+        strip(Math.min(uo, uo - out * 0.12), Math.max(uo, uo - out * 0.12), L.v0, L.v1, line, 0.085);
+        const cb0 = y.world(uo + out * 0.15, L.v0 + 2), cb1 = y.world(uo + out * 0.15, L.v1);
+        const cl = Math.hypot(cb1[0] - cb0[0], cb1[1] - cb0[1]), cm = [(cb0[0] + cb1[0]) / 2, (cb0[1] + cb1[1]) / 2];
+        solid.box(cm[0], gz(cm) + 0.12, -cm[1], 0.15, 0.12, cl / 2, angV, curbK);
+        const arrow = (au, av, du, dv) => {
+          const P2 = (pu, pv) => {
+            const p = y.world(pu, pv);
+            return w3(p[0], p[1], gz(p) + 0.086);
+          };
+          const nx = -dv, ny = du;
+          pave.tri(P2(au + du * 1.1, av + dv * 1.1), P2(au - du * 0.3 + nx * 0.6, av - dv * 0.3 + ny * 0.6), P2(au - du * 0.3 - nx * 0.6, av - dv * 0.3 - ny * 0.6), line);
+          pave.quad(P2(au - du * 0.3 + nx * 0.18, av - dv * 0.3 + ny * 0.18), P2(au - du * 0.3 - nx * 0.18, av - dv * 0.3 - ny * 0.18), P2(au - du * 1.4 - nx * 0.18, av - dv * 1.4 - ny * 0.18), P2(au - du * 1.4 + nx * 0.18, av - dv * 1.4 + ny * 0.18), line);
+        };
+        // flows round the back towards the side, then up the side to the front
+        arrow(L.u, L.v1 - 4, 0, -1);
+        arrow(L.u, (L.v0 + L.v1) / 2 - 2, 0, -1);
+        arrow((L.back + L.u) / 2, L.v1, out, 0);
+        const trimK = col(b.resolved.trimColor || '#e8e8e4');
+        if (y.kind === 'fastfood') {
+          // the menu board by the lane, round from the window, facing the cars
+          const mv = Math.max(y.wall.v + 2, y.wall.v1 - 1.6), mp = y.world(uo + out * 0.9, mv), g = gz(mp);
+          for (const o of [-0.9, 0.9]) {
+            const pp = y.world(uo + out * 0.9, mv + o);
+            solid.box(pp[0], g + 1.0, -pp[1], 0.06, 1.0, 0.06, angV, dark);
+          }
+          solid.box(mp[0], g + 1.55, -mp[1], 0.16, 0.85, 1.15, angV, col(y.brand));
+          lamps.box(mp[0], g + 1.55, -mp[1], 0.17, 0.7, 1.0, angV, [1, 1, 1]);
+          const sp = y.world(uo + out * 0.6, mv - 2.6);
+          solid.box(sp[0], gz(sp) + 0.65, -sp[1], 0.14, 0.65, 0.2, angV, dark); // the speaker post
+        } else if (y.window) {
+          // a canopy over the lane at the window, on posts at its outer edge
+          const half = y.kind === 'bank' ? 3.2 : 2.4, ua = y.window.u, ub = uo + out * 0.5, um = (ua + ub) / 2;
+          const cp = y.world(um, y.window.v), g = gz(cp), zc = g + 4.3;
+          solid.box(cp[0], zc, -cp[1], Math.abs(ub - ua) / 2, 0.22, half, angV, trimK);
+          solid.box(cp[0], zc - 0.18, -cp[1], Math.abs(ub - ua) / 2 + 0.03, 0.06, half + 0.03, angV, col(y.kind === 'bank' ? 0x3a3d42 : y.brand));
+          for (const o of [-half + 0.3, half - 0.3]) {
+            const pp = y.world(ub - out * 0.2, y.window.v + o);
+            solid.box(pp[0], (g + zc) / 2, -pp[1], 0.15, (zc - g) / 2, 0.15, angV, trimK);
+          }
+          if (y.kind === 'bank') {
+            const kp = y.world(uo + out * 0.35, y.window.v);
+            solid.box(kp[0], g + 0.75, -kp[1], 0.35, 0.75, 0.45, angV, col(0x8b8e94)); // the teller kiosk
+          }
+        }
+      }
+      // the sign
+      for (const sg of y.signs) {
+        const p = y.world(sg.u, sg.v), g = gz(p), k = col(y.brand);
+        if (sg.t === 'monument') {
+          solid.box(p[0], g + 0.25, -p[1], 1.5, 0.25, 0.45, angV, col(0xa8a39a));
+          solid.box(p[0], g + 0.5 + 0.6, -p[1], 1.35, 0.6, 0.28, angV, k);
+          lamps.box(p[0], g + 1.1, -p[1], 1.15, 0.42, 0.3, angV, [1, 1, 1]);
+          solid.box(p[0], g + 1.22, -p[1], 1.15, 0.13, 0.32, angV, k);
+          continue;
+        }
+        const cabW = sg.panels > 1 ? 1.9 : y.kind === 'gas' ? 1.3 : 1.8, cabH = sg.panels > 1 ? 3.3 : y.kind === 'gas' ? 1.9 : 1.3, cz = g + sg.h - cabH;
+        for (const o of sg.panels > 1 || y.kind === 'gas' ? [-cabW + 0.3, cabW - 0.3] : [0]) {
+          const pp = y.world(sg.u + o, sg.v);
+          solid.box(pp[0], (g + cz) / 2, -pp[1], 0.16, (cz - g) / 2, 0.16, angV, steel);
+        }
+        solid.box(p[0], cz + cabH, -p[1], cabW, cabH, 0.32, angU - Math.PI / 2, k);
+        if (sg.panels > 1) {
+          for (let i = 0; i < sg.panels; i++) {
+            const ph = (cabH * 2 - 0.3) / sg.panels, zc = cz + 0.15 + ph * (i + 0.5);
+            lamps.box(p[0], zc, -p[1], cabW - 0.2, ph / 2 - 0.12, 0.34, angV, [1, 1, 1]);
+          }
+        } else if (y.kind === 'gas') {
+          lamps.box(p[0], cz + cabH * 1.45, -p[1], cabW - 0.18, cabH * 0.42, 0.34, angV, [1, 1, 1]);
+          for (let i = 0; i < 3; i++) solid.box(p[0], cz + 0.45 + i * 0.75, -p[1], cabW - 0.25, 0.26, 0.34, angV, i % 2 ? white : dark);
+        } else {
+          // a lit face with a band of the business's colour across it
+          lamps.box(p[0], cz + cabH, -p[1], cabW - 0.25, cabH - 0.25, 0.34, angV, [1, 1, 1]);
+          solid.box(p[0], cz + cabH * 0.8, -p[1], cabW - 0.25, cabH * 0.28, 0.36, angV, k);
+        }
+      }
+      // light poles, heads turned to the lot
+      const mid = (y.wall.u0 + y.wall.u1) / 2;
+      for (const Lt of y.lights) {
+        const p = y.world(Lt.u, Lt.v), g = gz(p), hgt = Lt.h || 7.5;
+        solid.box(p[0], g + hgt / 2, -p[1], 0.08, hgt / 2, 0.08, angV, steel);
+        const hq = y.world(Lt.u + Math.sign(mid - Lt.u) * 0.6, Lt.v + Math.sign(y.wall.v - Lt.v) * 0.3);
+        solid.box(hq[0], g + hgt, -hq[1], 0.38, 0.09, 0.22, angU, head);
+        lamps.box(hq[0], g + hgt - 0.1, -hq[1], 0.32, 0.006, 0.17, angU, [1, 1, 1]);
+      }
+      for (const o of y.props) yardProp(solid, y, o, angV, gz);
+    }
+    for (const [geo, mat, flat] of [[pave, mats.paved, true], [solid, mats.flat, false], [lamps, mats.lamp, false]]) {
+      if (!geo.count) continue;
+      const g = geo.build();
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.userData.kind = 'paving';
+      if (flat) mesh.userData.flat = true;
+      groups.furniture.add(mesh);
+    }
+  }
   // One yard prop (furniture.js F.yard props), u/v in the lot's frame; vehicles face the building.
   function yardProp(geo, y, o, angV, gz) {
     const c = y.world(o.u, o.v), g = gz(c), k = col(o.color);
@@ -2635,6 +2862,41 @@
     if (o.t === 'dumpster') {
       geo.box(c[0], g + 0.15 + (o.h - 0.15) / 2, -c[1], hx, (o.h - 0.15) / 2, hz, angV, k);
       geo.box(c[0], g + o.h + 0.04, -c[1], hx + 0.04, 0.04, hz + 0.04, angV, shadeRgb(k, 0.7));
+      return;
+    }
+    if (o.t === 'enclosure') {
+      // three masonry walls round a dumpster, open on one side (o.open, in the lot's frame)
+      const hu = o.along ? o.w / 2 : o.len / 2, hv = o.along ? o.len / 2 : o.w / 2, op = o.open || [0, 1];
+      for (const sd of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (sd[0] === op[0] && sd[1] === op[1]) continue;
+        const p = y.world(o.u + sd[0] * (hu - 0.1), o.v + sd[1] * (hv - 0.1));
+        geo.box(p[0], g + o.h / 2, -p[1], sd[0] ? 0.1 : hu, o.h / 2, sd[0] ? hv : 0.1, angV, k);
+      }
+      geo.box(c[0], g + 0.68, -c[1], hu - 0.45, 0.6, hv - 0.45, angV, col(0x2f5a3a));
+      return;
+    }
+    if (o.t === 'icebox' || o.t === 'propane') {
+      geo.box(c[0], g + o.h / 2, -c[1], hx, o.h / 2, hz, angV, k);
+      geo.box(c[0], g + o.h - 0.12, -c[1], hx + 0.01, 0.12, hz + 0.01, angV, o.t === 'icebox' ? col(0x2f6db3) : col(0x8b8e94));
+      return;
+    }
+    if (o.t === 'bollard') {
+      cyl(geo, c[0], c[1], g, g + o.h, 0.11, 8, k, k);
+      return;
+    }
+    if (o.t === 'table') {
+      geo.box(c[0], g + 0.74, -c[1], 0.45, 0.03, 0.45, angV, col(0x5a4a3a));
+      geo.box(c[0], g + 0.37, -c[1], 0.05, 0.37, 0.05, angV, col(0x3a3d42));
+      cyl(geo, c[0], c[1], g + 0.77, g + o.h, 0.03, 6, col(0xd8d6d0), null);
+      const top = g + o.h, r2 = 1.25, ap = w3(c[0], c[1], top + 0.35);
+      const cs = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([du, dv]) => {
+        const p = y.world(o.u + du * r2, o.v + dv * r2);
+        return w3(p[0], p[1], top);
+      });
+      for (let i = 0; i < 4; i++) {
+        geo.tri(cs[i], cs[(i + 1) % 4], ap, i % 2 ? shadeRgb(k, 0.86) : k);
+        geo.tri(cs[(i + 1) % 4], cs[i], ap, shadeRgb(k, 0.7));
+      }
       return;
     }
     if (o.t === 'container') {
