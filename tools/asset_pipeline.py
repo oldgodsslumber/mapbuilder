@@ -16,10 +16,14 @@ or drag a model onto tools/make-asset.bat.  Options:
                        (auto = the colour covering the most area)
     --height M / --length M / --width M
                        real size in metres (pick one); Hunyuan exports are about 2 units across
+    --up y|z           which axis is up in the file (default: y for STL/PLY, which Hunyuan writes
+                       Y-up; GLB/OBJ/FBX are already converted on import). 3D-print STLs: z
     --turn DEG         turn the model about the vertical axis first, so its front faces the
                        viewer in Blender's Front view (-Y)
     --symmetry x       keep the left/right halves matching while simplifying
-    --remesh M         rebuild the surface on an M-metre grid first (for broken, holey meshes)
+    --remesh M         rebuild the surface on an M-metre grid first (for broken, holey meshes;
+                       done automatically, at 1/100 of the model's size, when the cut stalls)
+    --paint #RRGGBB    colour for a model with none of its own (STL files carry no colour)
     --keep-floaters    keep small loose bits (they are dropped by default)
     --replaces KINDS   map props this stands in for, comma separated
                        (car, van, pickup, box-truck, pallets, dumpster, container, tank,
@@ -58,8 +62,10 @@ def args():
     ap.add_argument('--length', type=float)
     ap.add_argument('--width', type=float)
     ap.add_argument('--turn', type=float, default=0)
+    ap.add_argument('--up', choices=['auto', 'y', 'z'], default='auto')
     ap.add_argument('--symmetry', choices=['x', 'y'])
     ap.add_argument('--remesh', type=float, default=0)
+    ap.add_argument('--paint')
     ap.add_argument('--keep-floaters', action='store_true')
     ap.add_argument('--replaces', default='')
     ap.add_argument('--out-dir', default=os.path.join(APP, 'assets', 'props'))
@@ -159,6 +165,9 @@ def bounds(me):
 def place(hi, a):
     """Turn, scale to real size, centre on x/y and stand it on z = 0 (Blender: Z up, front -Y)."""
     me = hi.data
+    up = a.up if a.up != 'auto' else ('y' if os.path.splitext(a.input)[1].lower() in ('.stl', '.ply') else 'z')
+    if up == 'y':
+        me.transform(Matrix.Rotation(math.radians(90), 4, 'X'))  # Y-up file -> Blender Z-up, front -Y
     if a.turn:
         me.transform(Matrix.Rotation(math.radians(a.turn), 4, 'Z'))
     lo, hi_ = bounds(me)
@@ -244,6 +253,14 @@ def simplified(src, target, symmetry, remesh=0):
         bpy.context.scene.collection.objects.link(base)
         tmp_objs.append(base)
     n0 = tri_count(base.data)
+    if n0 > target * 40:
+        # one huge jump collapses badly on detailed scans: step down through ~20x the budget first
+        mid = simplified(base, target * 20, symmetry)
+        for o in tmp_objs:
+            bpy.data.objects.remove(o, do_unlink=True)
+        out = simplified(mid, target, symmetry)
+        bpy.data.objects.remove(mid, do_unlink=True)
+        return out
     ratio = min(1.0, target / max(n0, 1))
     me = None
     for _ in range(5):
@@ -617,6 +634,14 @@ def main():
     place(hi, a)
     dropped = clean(hi, a.keep_floaters)
     sampler = Sampler(hi)
+    if a.paint:
+        h = a.paint.lstrip('#')
+        if len(h) != 6:
+            raise SystemExit('--paint wants a colour like #8a5a3c')
+        if sampler.source != 'material colours':
+            log('note: --paint ignored, the model has its own %s' % sampler.source)
+        else:
+            sampler.mats = [('flat', to_lin([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]))]
     log('%d triangles in; colour from %s; %d loose bit(s) dropped' % (n_in, sampler.source, dropped))
 
     targets = [a.tris] + ([max(12, int(a.tris * a.lod1))] if a.lod1 > 0 else [])
@@ -624,6 +649,13 @@ def main():
     src = hi
     for i, t in enumerate(targets):
         lo = simplified(src, t, a.symmetry, a.remesh if i == 0 else 0)
+        if i == 0 and not a.remesh and tri_count(lo.data) > t * 1.15:
+            # tangled spots (non-manifold edges) stop the collapse: rebuild the surface and cut again
+            mn, mx = bounds(hi.data)
+            vox = float(np.max(mx - mn)) / 100
+            log('the cut stalled at %d triangles; rebuilding the surface on a %.1f mm grid' % (tri_count(lo.data), vox * 1000))
+            bpy.data.objects.remove(lo, do_unlink=True)
+            lo = simplified(src, t, a.symmetry, vox)
         los.append(lo)
         src = lo  # each further level comes from the one before: keeps the shapes consistent
     data = [face_samples(lo, sampler, 7 + i) for i, lo in enumerate(los)]
