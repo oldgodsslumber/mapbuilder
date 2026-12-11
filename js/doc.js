@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 13;
+  const VERSION = 14;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -70,6 +70,20 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 13 -> 14: heavy industry pairs some lots up into double lots for distribution centers,
+    // and strip retail stays off narrow main-street lots. Lots are laid out again and the
+    // industrial and commercial buildings the map filled in itself pick their type again.
+    13(w) {
+      const types = (w.styleLibrary && w.styleLibrary.buildingTypes) || [];
+      const dc = types.find((x) => x.id === 'distribution-center'), st = types.find((x) => x.id === 'strip-retail');
+      if (dc && dc.bigLot == null) dc.bigLot = true;
+      if (st && !st.minLot) st.minLot = [24, 26];
+      if ((w.zones || []).some((z) => z.use === 'industrial' && z.density === 'high')) w.pendingRelot = true;
+      if ((w.buildings || []).length) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'industrial', 'commercial'])];
+        w.pendingRelook = true;
+      }
+    },
     // 12 -> 13: commerce by kind: fast food, convenience stores, banks and pharmacies with
     // drive-throughs, sit-down restaurants, hotels and parking garages, each on a paved lot of its
     // own. Low-density commercial lots become highway lots (32 m by 46 m) with room to park, so

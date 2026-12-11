@@ -214,8 +214,16 @@
       if (!depths.has(k)) depths.set(k, near.length ? reach(zone, g, st, off, near) : zone.depth);
       return depths.get(k);
     };
+    // Heavy industry now and then takes two lots as one (a distribution center's ground): the
+    // street decides which, the same way every time it is laid out.
+    const spans = [];
+    const pairs = zone.use === 'industrial' && zone.density === 'high' && MB.buildings;
     for (let i = 0; i < n; i++) {
-      const s0 = c0 + (L * i) / n, s1 = c0 + (L * (i + 1)) / n;
+      const big = pairs && i + 1 < n && (MB.buildings.hash(zone.id + '|big|' + i) >>> 0) / 4294967296 < 0.3;
+      spans.push({ i, s0: c0 + (L * i) / n, s1: c0 + (L * (i + (big ? 2 : 1))) / n, big });
+      if (big) i++;
+    }
+    for (const { i, s0, s1, big } of spans) {
       const front = line(s0, s1, off);
       const probe = sideLine(g, zone.side, (s0 + s1) / 2, (s0 + s1) / 2, off + 2)[0];
       let quad = null;
@@ -243,7 +251,7 @@
           quad = [...fr, ...slim.reverse()];
         }
       }
-      lots.push({ index: i, quad: quad || [...front, ...line(s0, s1, off + zone.depth).reverse()], front: [front[0], front[front.length - 1]], probe, squeezed: !!quad, plump: (2 * (L / n) * zone.depth) / (L / n + zone.depth) });
+      lots.push({ index: i, big, quad: quad || [...front, ...line(s0, s1, off + zone.depth).reverse()], front: [front[0], front[front.length - 1]], probe, squeezed: !!quad, plump: (2 * (L / n) * zone.depth) / (L / n + zone.depth) });
     }
     return { band, lots };
   }
@@ -363,6 +371,7 @@
           }
         }
         const patch = { polygon, front: P.round(cand.front), frontageSegment: zone.segment, zone: zone.id };
+        if (cand.big || (cand.keep && (D.get(LOTS, cand.keep) || {}).big)) patch.big = !!cand.big;
         if (cand.keep && D.get(LOTS, cand.keep)) {
           D.update(LOTS, cand.keep, patch);
           claimed.add(cand.keep);

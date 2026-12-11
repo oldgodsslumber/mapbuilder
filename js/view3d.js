@@ -1583,7 +1583,7 @@
           const sw2 = Math.min(len * 0.32, 9), zr = top + (r.roof === 'parapet' ? 1.1 : 0.45), sx = mx - nx * 0.8, sy = my - ny * 0.8;
           geo.box(sx, zr + 0.5, -sy, sw2 * 0.9, 0.5, 0.06, ang, col(0x3a3d42));
           geo.box(sx, zr + 1.0 + 0.9, -sy, sw2, 0.9, 0.18, ang, col(B.brand(b)));
-          geo.box(sx + nx * 0.02, zr + 1.9, -(sy + ny * 0.02), sw2 - 0.3, 0.5, 0.2, ang, col(0xf4f2ea));
+          wins.push({ x: sx + nx * 0.12, y: sy + ny * 0.12, z: zr + 1.9, w: sw2 * 2 - 0.7, h: 1.0, nx, ny, k: col(0xf4f2ea), frame: col(B.brand(b)), solid: true, role: 3 });
         }
         if (F('pump-canopy')) {
           // out by the road: a flat roof on four posts over two pump islands
@@ -4371,6 +4371,10 @@
           float lamp = lit * mix(0.55, 1.0, night) * mix(1.0, 0.62, cov) + glow * (1.0 - cov) * max(lit, big * 0.5) * 0.6;
           diffuseColor.rgb = mix(inside * mix(0.62, 0.30, night) * (1.0 - refl), vWf, rail);
           totalEmissiveRadiance += (inside * warm * lamp * (1.0 - refl * 0.6) + sky * refl * 0.72) * (1.0 - rail);
+        } else if (vWi.x > 2.95) {
+          // a lit sign face (role 3): its own colour by day, glowing after dusk
+          float dusk = smoothstep(0.34, 0.05, uSun.y);
+          totalEmissiveRadiance += diffuseColor.rgb * mix(0.12, 0.95, dusk);
         } else if (vWi.x > 2.1) {
           // a solid door, painted by kind: panels, a pair with a seam, a sectional garage door, a roll-up shutter
           vec2 S = vWs, p = vWuv * S;

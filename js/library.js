@@ -241,6 +241,7 @@
             num(t, tab, 'minDepth', { min: 0, max: 200, step: 1 }, 'm; 0 = always the deepest that fits', 'Shallowest')),
           section('Setbacks', sb('front', 'Front'), sb('side', 'Each side'), sb('rear', 'Rear')),
           section('Shape',
+            row('Double lot', check('Takes two lots as one', !!t.bigLot, (on) => set({ bigLot: on })), 'in heavy industry, where the street pairs lots up'),
             row('L-shaped', ui.num(Math.round((t.notch || 0) * 100), { min: 0, max: 100, step: 5 }, (v) => set({ notch: U.clamp(v || 0, 0, 100) / 100 })), '% of buildings get a corner notch'),
             row('Built as', ui.select(MB.buildings.character(t), MB.defaults.vocab.characters, (v) => set({ character: v }))),
             row('Tower', check('Step the upper floors back', t.stepBack, (on) => set({ stepBack: on }))),

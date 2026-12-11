@@ -105,6 +105,11 @@
       cands = stretch < sum(rows) / sum(cands) ? rows : cands.filter((c2) => !isRow(c2));
     }
     if (!cands.length) for (const t of types) for (const f of t.fills || []) if (f.use === zone.use && !f.biome) cands.push({ v: t.id, w: f.w });
+    // a double lot (zones.js) is for the types made for one (bigLot), and only it is
+    if (cands.some((c) => !!(D.get(TYPES, c.v) || {}).bigLot)) {
+      const want = cands.filter((c) => !!(D.get(TYPES, c.v) || {}).bigLot === !!lot.big);
+      if (want.length) cands = want;
+    }
     // a type that needs a bigger lot than this one (a drive-through on a main-street plot) sits out
     if (lot.front && lot.front.length === 2) {
       const fw = G.dist(lot.front[0][0], lot.front[0][1], lot.front[1][0], lot.front[1][1]), fd = fw > 0 ? Math.abs(P.area(lot.polygon)) / fw : 0;
@@ -169,7 +174,7 @@
     // yard out back (the type's rear setback).
     const chr = B.character(type), works = B.WORKS.includes(chr);
     const yardy = works && lotDepth >= (chr === 'workshop' ? 24 : 30);
-    if (yardy) front = Math.max(front, chr === 'workshop' ? U.clamp(lotDepth * 0.32, 10, 16) : chr === 'factory' ? U.clamp(lotDepth * 0.3, 14, 26) : U.clamp(lotDepth * 0.4, 14, 32));
+    if (yardy) front = Math.max(front, chr === 'workshop' ? U.clamp(lotDepth * 0.32, 10, 16) : chr === 'factory' || type.bigLot ? U.clamp(lotDepth * 0.3, 14, 26) : U.clamp(lotDepth * 0.4, 14, 32));
     // On a shallow lot, give up yard before giving up the building.
     const minDepth = Math.min(8, lotDepth * 0.6);
     if (lotDepth - front - rear < minDepth) {
@@ -777,8 +782,15 @@
       const lot = D.get(LOTS, id);
       if (!lot) continue;
       const b = B.onLot(id);
-      if (b) dirty.add(b.id);
-      else if (lot.zone && !lot.keepEmpty) B.create(lot);
+      if (b) {
+        dirty.add(b.id);
+        // a lot that became a double lot, or stopped being one, wants a type made for it
+        const ty = B.type(b.buildingType);
+        if (!b.manual && !b.designId && lot.zone && ty && !!ty.bigLot !== !!lot.big) {
+          const nt = B.typeFor(lot, b.seed);
+          if (nt !== b.buildingType) D.update(BUILD, b.id, { buildingType: nt });
+        }
+      } else if (lot.zone && !lot.keepEmpty) B.create(lot);
     }
     for (const zid of zonesChanged) {
       for (const lot of Z.lotsOf(zid)) {

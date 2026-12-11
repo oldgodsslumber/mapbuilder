@@ -251,7 +251,7 @@
         prop(t, bu + (rng() - 0.5) * 0.6, be.v0 - 1.2 - len / 2 - rng() * 1.5, true, len, t === 'box-truck' ? 2.4 : 2.0, t === 'box-truck' ? 3.2 : t === 'van' ? 2.5 : 1.85, any(VANS));
       }
     } else {
-      const nd = Math.min(kind === 'factory' ? 6 : 14, Math.floor((d1 - d0) / 4.3));
+      const nd = Math.min(kind === 'factory' ? 6 : bw > 90 ? 28 : 14, Math.floor((d1 - d0) / 4.3));
       for (let i = 0; i < nd; i++) out.docks.push(d0 + (d1 - d0) * ((i + 0.5) / nd));
     }
     // trailers backed up to some docks, if the court is deep enough to swing a truck in
