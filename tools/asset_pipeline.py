@@ -18,8 +18,10 @@ or drag a model onto tools/make-asset.bat.  Options:
                        real size in metres (pick one); Hunyuan exports are about 2 units across
     --up y|z           which axis is up in the file (default: y for STL/PLY, which Hunyuan writes
                        Y-up; GLB/OBJ/FBX are already converted on import). 3D-print STLs: z
-    --turn DEG         turn the model about the vertical axis first, so its front faces the
-                       viewer in Blender's Front view (-Y)
+    --turn DEG|auto    turn the model about the vertical axis so its front faces Blender's Front
+                       view (-Y). auto (default): line its long axis up front-to-back, by the
+                       smallest turn - Hunyuan sets a 3/4-view picture diagonally. If it then
+                       faces backwards, add 180 to the reported turn and give that.
     --symmetry x       keep the left/right halves matching while simplifying
     --remesh M         rebuild the surface on an M-metre grid first (for broken, holey meshes;
                        done automatically, at 1/100 of the model's size, when the cut stalls)
@@ -63,7 +65,7 @@ def args():
     ap.add_argument('--height', type=float)
     ap.add_argument('--length', type=float)
     ap.add_argument('--width', type=float)
-    ap.add_argument('--turn', type=float, default=0)
+    ap.add_argument('--turn', default='auto')
     ap.add_argument('--up', choices=['auto', 'y', 'z'], default='auto')
     ap.add_argument('--symmetry', choices=['x', 'y'])
     ap.add_argument('--remesh', type=float, default=0)
@@ -171,8 +173,24 @@ def place(hi, a):
     up = a.up if a.up != 'auto' else ('y' if os.path.splitext(a.input)[1].lower() in ('.stl', '.ply') else 'z')
     if up == 'y':
         me.transform(Matrix.Rotation(math.radians(90), 4, 'X'))  # Y-up file -> Blender Z-up, front -Y
-    if a.turn:
-        me.transform(Matrix.Rotation(math.radians(a.turn), 4, 'Z'))
+    turn = 0.0
+    if a.turn == 'auto':
+        co = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get('co', co)
+        xy = co.reshape(-1, 3)[:, :2]
+        xy = xy - xy.mean(0)
+        val, vec = np.linalg.eigh(np.cov(xy.T))
+        if val[1] > 1.3 * max(val[0], 1e-12):  # clearly longer one way than the other
+            ax = vec[:, 1]
+            turn = 90.0 - math.degrees(math.atan2(ax[1], ax[0]))
+            turn = (turn + 90.0) % 180.0 - 90.0  # the smallest turn that lines the axis up with Y
+            if abs(turn) < 3:
+                turn = 0.0
+        log('turned %.0f degrees to line the long side up front-to-back (--turn auto)' % turn)
+    else:
+        turn = float(a.turn)
+    if turn:
+        me.transform(Matrix.Rotation(math.radians(turn), 4, 'Z'))
     lo, hi_ = bounds(me)
     size = hi_ - lo
     want = None
@@ -806,7 +824,14 @@ def main():
             cover = np.bincount(idx, weights=area, minlength=len(palette))
     tint = None
     if palette is not None and a.tint != 'none':
-        tint = int(np.argmax(cover)) if a.tint == 'auto' else int(a.tint)
+        if a.tint == 'auto':
+            # the colour covering the most area, leaving out near-black and near-white
+            # (tyres, glass, chrome) unless nothing else is left
+            lum = to_srgb(palette).mean(1)
+            ok = (lum > 0.12) & (lum < 0.9)
+            tint = int(np.argmax(np.where(ok, cover, -1))) if ok.any() else int(np.argmax(cover))
+        else:
+            tint = int(a.tint)
         if not 0 <= tint < len(palette):
             raise SystemExit('--tint must be auto, none or 0..%d' % (len(palette) - 1))
 
