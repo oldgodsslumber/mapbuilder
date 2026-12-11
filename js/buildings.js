@@ -429,14 +429,32 @@
           rects.push({ i0, i1, j0, j1, area: (xs[i1] - xs[i0]) * (ys[j1] - ys[j0]) });
         }
         rects.sort((a, b) => b.area - a.area);
-        const covered = [], parts = [];
+        const covered = [], parts = [], kept = [];
         for (const rc of rects) {
           let fresh = false;
           for (let i = rc.i0; i < rc.i1; i++) for (let j = rc.j0; j < rc.j1; j++) if (!covered[i * ny + j]) fresh = true;
           if (!fresh) continue;
           for (let i = rc.i0; i < rc.i1; i++) for (let j = rc.j0; j < rc.j1; j++) covered[i * ny + j] = true;
           const w = (u, v) => [f.a[0] + f.u[0] * u + f.v[0] * v, f.a[1] + f.u[1] * u + f.v[1] * v];
-          parts.push([w(xs[rc.i0], ys[rc.j0]), w(xs[rc.i1], ys[rc.j0]), w(xs[rc.i1], ys[rc.j1]), w(xs[rc.i0], ys[rc.j1])]);
+          // A wing's largest rectangle runs on through the block it joins, out to that block's far
+          // wall, where its gable and eaves then stood out through the wall and the roof. Stop it
+          // at the middle of the block instead: its ridge dies into the main roof there.
+          let x0 = xs[rc.i0], x1 = xs[rc.i1], y0 = ys[rc.j0], y1 = ys[rc.j1];
+          for (const e of kept) {
+            const inX = x0 >= e.x0 - 0.05 && x1 <= e.x1 + 0.05, inY = y0 >= e.y0 - 0.05 && y1 <= e.y1 + 0.05;
+            const oy = Math.min(y1, e.y1) - Math.max(y0, e.y0), ox = Math.min(x1, e.x1) - Math.max(x0, e.x0);
+            if (inX && oy > 0.1) {
+              const mid = (e.y0 + e.y1) / 2;
+              if (y0 < e.y0 - 0.05 && y1 <= e.y1 + 0.05 && y1 > mid) y1 = mid;
+              else if (y1 > e.y1 + 0.05 && y0 >= e.y0 - 0.05 && y0 < mid) y0 = mid;
+            } else if (inY && ox > 0.1) {
+              const mid = (e.x0 + e.x1) / 2;
+              if (x0 < e.x0 - 0.05 && x1 <= e.x1 + 0.05 && x1 > mid) x1 = mid;
+              else if (x1 > e.x1 + 0.05 && x0 >= e.x0 - 0.05 && x0 < mid) x0 = mid;
+            }
+          }
+          kept.push({ x0, x1, y0, y1 });
+          parts.push([w(x0, y0), w(x1, y0), w(x1, y1), w(x0, y1)]);
         }
         if (parts.length === 1) return { kind: 'quad' };
         if (parts.length > 1 && parts.length <= 6) return { kind: 'wings', parts };

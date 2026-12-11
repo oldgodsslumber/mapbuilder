@@ -1719,13 +1719,24 @@
       }
     }
     // porches, awnings, carports and garages chosen in the building's yard options (yard.js)
-    const ex = b.yard && MB.yard ? MB.yard.extras(b) : null;
+    const ex = MB.yard && !b._sec ? MB.yard.extras(b) : null;
+    porchCovers.set(b, ex ? ex.covers : null);
     if (ex) {
       const tone = { trim, roof: roofCol, wall: wallCol, deck: shadeRgb(trim, 0.78) };
       for (const o of ex.boxes) {
         const g0 = o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0;
+        if (o.base === 'ground') {
+          // built up from the ground (a porch deck): down past the lowest ground under it
+          const cs = Math.cos(o.ang), sn = Math.sin(o.ang);
+          let low = Infinity;
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) low = Math.min(low, meshGroundAt(o.x + cs * o.hx * sx - sn * o.hy * sy, o.y + sn * o.hx * sx + cs * o.hy * sy));
+          const zb = low - 0.15, zt = z0 + o.z1;
+          if (zt > zb) geo.box(o.x, (zb + zt) / 2, -o.y, o.hx, (zt - zb) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
+          continue;
+        }
         geo.box(o.x, g0 + (o.z0 + o.z1) / 2, -o.y, o.hx, (o.z1 - o.z0) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
       }
+      if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z);
       for (const o of ex.awnings) {
         const k = col(hex(o.color)), dark = shadeRgb(k, 0.72), ox = o.nx * o.depth, oy = o.ny * o.depth;
         const A = w3(o.a[0], o.a[1], z0 + o.top), Bq = w3(o.b[0], o.b[1], z0 + o.top), C = w3(o.b[0] + ox, o.b[1] + oy, z0 + o.low), Dq = w3(o.a[0] + ox, o.a[1] + oy, z0 + o.low);
@@ -1746,6 +1757,7 @@
     const frontI = rules ? -1 : frontWallOf(fp, r.frontDir);
     // the yard's own choices (yard.js): a door moved by hand, sides with their windows taken off
     const spot = !rules && MB.yard ? MB.yard.door(b, fp) : null, doorI = spot ? spot.i : frontI;
+    const extraDoors = !rules && MB.yard && MB.yard.extraDoors ? MB.yard.extraDoors(b, fp) : [];
     const blank = !rules && MB.yard && b.yard && b.yard.blank && b.yard.blank.length ? MB.yard.sides(fp, r.frontDir).map((sd) => b.yard.blank.includes(sd)) : null;
     const party = !!(type.setbacks && type.setbacks.side === 0), shopfront = !!(type.setbacks && type.setbacks.front === 0);
     const doorK = shadeRgb(trim, 0.45);
@@ -1863,6 +1875,14 @@
             else at(len / 2 + o, part.base + gh / 2, gw, gh, col(0xb4b8bc), col(0x8f9498), true, 2.8);
             keepOut.push([len / 2 + o, gw / 2 + 0.4]);
           }
+        }
+        // a house's back door, and on some a side door (yard.js extraDoors); windows give way
+        if (lower) for (const xd of extraDoors) {
+          if (xd.i !== i || xd.d > len - 0.5) continue;
+          const dh = Math.min(2.05, fh - 0.4);
+          if (xd.glass) at(xd.d, part.base + dh / 2, 0.92, dh, glass, trim, false, 1.5);
+          else at(xd.d, part.base + dh / 2, 0.92, dh, doorK, null, true, 2.2);
+          keepOut.push([xd.d, 0.46 + 0.45]);
         }
         if (!plan.cols.length || (blank && lower && blank[i])) continue;
         if (kind === 'hall') {
@@ -2134,8 +2154,23 @@
   }
   // With the floor up on its foundation, every door at floor level gets steps up to it (unless a
   // porch is there), and garage doors run down to the ground.
+  const porchCovers = new WeakMap(); // building -> doors its porches stand at (yard.js extras)
+  // Steps down from a landing at height top, out from (x, y) along (nx, ny), hw half wide.
+  function stepsDown(geo, x, y, nx, ny, hw, top) {
+    const stepK = col('#a3a09a'), ang = Math.atan2(nx, ny);
+    const g = meshGroundAt(x + nx * 0.5, y + ny * 0.5), rise = top - g;
+    if (rise < 0.08) return;
+    const n = Math.max(1, Math.min(8, Math.round(rise / 0.18))), tread = 0.3;
+    for (let s = 1; s <= n; s++) {
+      // step s down from the landing: its top, and how far it reaches out from the landing's edge
+      const zt = top - (rise * s) / (n + 1), d = tread * s;
+      geo.box(x + nx * (d / 2), (zt + g - 0.1) / 2, -(y + ny * (d / 2)), hw, (zt - g + 0.1) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
+    }
+  }
   function liftedDoors(geo, b, wins, from, zG, z0, lift) {
-    const porch = (b.yard && b.yard.porch) || b._porch;
+    // a door a porch stands at needs no steps of its own; a designed section's porch covers all
+    const porch = b._porch;
+    const covered = (w) => (porchCovers.get(b) || []).some((c) => Math.hypot(c.x - w.x, c.y - w.y) < 0.9);
     const stepK = col('#a3a09a');
     for (let i = from; i < wins.length; i++) {
       const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1, bottom = w.z - w.h / 2;
@@ -2147,7 +2182,7 @@
         w.z = nb + w.h / 2;
         continue;
       }
-      if (role < 1.45 || role > 2.45 || porch) continue;
+      if (role < 1.45 || role > 2.45 || porch || covered(w)) continue;
       const ang = Math.atan2(w.nx, w.ny), hw = w.w / 2 + 0.3;
       const g = meshGroundAt(w.x + w.nx * 0.8, w.y + w.ny * 0.8), rise = z0 - g;
       if (rise < 0.08) continue;

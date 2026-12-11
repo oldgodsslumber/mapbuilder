@@ -190,20 +190,48 @@
     // ---- out back: a patio with furniture ----
     if (back > 4.5 && rng() < (grand ? 0.9 : 0.72)) {
       const mat = grand ? weighted([['flag', 3], ['brick', 2], ['deck', 1]]) : oldTown ? weighted([['brick', 3], ['flag', 2], ['deck', 1]]) : weighted([['concrete', 3], ['deck', 3], ['brick', 1.5], ['flag', 1.5]]);
-      const w = Math.min(be.u1 - be.u0 - 0.4, (grand ? 6 : 3.4) + rng() * 2), dp = Math.min(back - 1.6, (grand ? 4.5 : 2.8) + rng() * 1.4);
-      const uc = (be.u0 + be.u1) / 2 + (rng() - 0.5) * Math.max(0, be.u1 - be.u0 - w - 0.4);
+      // the back door (yard.js): the patio is laid where it opens, and nothing stands on its steps
+      const cfp = MB.yard && MB.yard.ccw ? MB.yard.ccw(fp) : fp;
+      const xd = MB.yard && MB.yard.extraDoors ? MB.yard.extraDoors(b, cfp).find((x) => x.side === 'rear') : null;
+      // a back porch (yard.js) and its steps come first: the patio starts beyond them
+      const bp = xd && MB.yard.porches ? MB.yard.porches(b).back : null, porchOut = bp ? (MB.yard.PORCH_DEPTH[bp] || 2.2) + 0.9 : 0;
+      let door = null;
+      if (xd) {
+        const p0 = cfp[xd.i], p1 = cfp[(xd.i + 1) % cfp.length], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+        door = local([p0[0] + ((p1[0] - p0[0]) * xd.d) / len, p0[1] + ((p1[1] - p0[1]) * xd.d) / len]);
+      }
+      const w = Math.min(be.u1 - be.u0 - 0.4, (grand ? 6 : 3.4) + rng() * 2);
+      let dp = Math.min(back - 1.6, (grand ? 4.5 : 2.8) + rng() * 1.4);
+      if (door) dp = Math.min(back - 1.6, Math.max(dp, 3.7)); // room beyond the steps
+      const slack = Math.max(0, be.u1 - be.u0 - w - 0.4);
+      let uc = (be.u0 + be.u1) / 2 + (rng() - 0.5) * slack;
+      if (door) uc = U.clamp(door[0] + (rng() - 0.5) * (w - 1.6), door[0] - w / 2 + 0.7, door[0] + w / 2 - 0.7);
       let patio = null;
       // against the back wall, or as close to it as the house's outline allows
-      for (let pv = be.v1 - 0.05; pv < be.v1 + 2.2 && !patio; pv += 0.3) {
+      for (let pv = (door ? door[1] + porchOut : be.v1) - 0.05; pv < be.v1 + porchOut + 2.2 && !patio; pv += 0.3) {
         const rc = { t: 'patio', u0: uc - w / 2, u1: uc + w / 2, v0: pv, v1: pv + dp, mat };
         if (w > 2.2 && dp > 2 && rectClear(rc, 0.05)) patio = rc;
       }
       if (patio) {
         props.push(patio);
-        const fur = pick(FURNITURE), cu = (patio.u0 + patio.u1) / 2, cv = (patio.v0 + patio.v1) / 2 + 0.2;
+        // the door's steps reach about 1.5 m out: keep a clear way from them
+        const steps = door && !bp && door[0] > patio.u0 && door[0] < patio.u1 && Math.abs(door[1] - patio.v0) < 0.6 ? { u: door[0], v1: door[1] + 1.6 } : null;
+        const fur = pick(FURNITURE);
+        let cu = (patio.u0 + patio.u1) / 2, cv = (patio.v0 + patio.v1) / 2 + 0.2;
         const set = weighted([['dining', 5], ['loungers', 2], ['bench', 1]]);
+        // beside the steps if one side of the patio has room for the set, else out beyond them
+        let aside = false;
+        const besideSteps = (width) => {
+          if (!steps) return;
+          const left = steps.u - 0.8 - patio.u0, right = patio.u1 - (steps.u + 0.8);
+          if (Math.max(left, right) < width) return;
+          cu = left > right ? patio.u0 + left / 2 : patio.u1 - right / 2;
+          aside = true;
+        };
         if (set === 'dining') {
           const round = rng() < 0.5, tr = round ? 0.5 : 0.55;
+          besideSteps(2 * tr + 1.3);
+          if (steps && !aside) cv = Math.max(cv, steps.v1 + tr + 0.45);
           props.push({ t: 'table', u: cu, v: cv, r: tr, round });
           const n = rng() < 0.6 ? 4 : 2;
           for (let k = 0; k < n; k++) {
@@ -212,10 +240,18 @@
           }
           if (rng() < 0.55) props.push({ t: 'umbrella', u: cu, v: cv, r: 1.1 + rng() * 0.4, color: pick(UMBRELLAS) });
         } else if (set === 'loungers') {
+          besideSteps(2.2);
+          if (steps && !aside) cv = Math.max(cv, steps.v1 + 0.95);
           for (const o of [-0.5, 0.5]) props.push({ t: 'lounger', u: cu + o * 1.4, v: cv, ang: -Math.PI / 2 });
           props.push({ t: 'table', u: cu, v: cv + 0.6, r: 0.22, round: true });
-        } else props.push({ t: 'bench', u: cu, v: patio.v1 - 0.45, ang: -Math.PI / 2 });
-        if (rng() < 0.5) props.push({ t: 'grill', u: patio.u1 - 0.45, v: patio.v0 + 0.55 });
+        } else {
+          besideSteps(1.7);
+          if (aside || !steps || patio.v1 - 0.65 > steps.v1) props.push({ t: 'bench', u: cu, v: patio.v1 - 0.45, ang: -Math.PI / 2 });
+        }
+        // the grill at the end away from the door
+        // (with the furniture beside the steps, that is the door's own end: only if clear of them)
+        const gu = steps ? (steps.u > cu === !aside ? patio.u0 + 0.45 : patio.u1 - 0.45) : patio.u1 - 0.45;
+        if (rng() < 0.5 && (!steps || Math.abs(gu - steps.u) > 1.0) && !(aside && Math.abs(gu - cu) < 1.6)) props.push({ t: 'grill', u: gu, v: patio.v0 + 0.55 });
         if (rng() < 0.55) for (const pu of [patio.u0 + 0.3, patio.u1 - 0.3]) props.push({ t: 'planter', u: pu, v: patio.v1 - 0.3, color: pick(FLOWERS) });
         props.forEach((p) => { if (p.t !== 'patio' && p.t !== 'bed' && p.t !== 'bush' && p.t !== 'planter') p.fur = fur; });
       }

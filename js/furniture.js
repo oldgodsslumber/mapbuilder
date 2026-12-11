@@ -600,7 +600,7 @@
           ctx.fill();
         }
         // porches, carports and garages from the yard options
-        const ex = bl.yard && MB.yard ? MB.yard.extras(bl) : null;
+        const ex = MB.yard ? MB.yard.extras(bl) : null; // (automatic porches too)
         for (const o of ex ? ex.outlines : []) {
           ctx.beginPath();
           V.tracePoly(ctx, o.polygon);

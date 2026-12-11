@@ -1,6 +1,7 @@
 // The yard: what you can change by hand about one building's lot. Kept on the building as
 // building.yard = {drive: 'left' | 'right' | 'none', driveWidth, walk: 'none',
-// door: {side: 'front' | 'left' | 'right' | 'rear', t: 0..1}, blank: [side, ...]}; anything
+// door: {side: 'front' | 'left' | 'right' | 'rear', t: 0..1}, blank: [side, ...],
+// doors: 'back' | 'both' | 'none' (the back and side doors), garden: n | 'none'}; anything
 // left out is worked out as usual. Sides are named as seen from the street. Fences made here
 // are ordinary fences (world.fences) that remember their lot.
 (function () {
@@ -37,6 +38,50 @@
     }
     if (best < 0) return null;
     return { i: best, d: U.clamp((dr.t == null ? 0.5 : dr.t) * bl, 0.9, bl - 0.9) };
+  };
+  // A house's other ways out: a back door onto the yard and, on some houses, a side door near the
+  // back corner (the kitchen door by the drive). [{i, d, side: 'rear' | 'left' | 'right', glass}],
+  // i the wall of the anticlockwise outline fp, d how far along it. The same every time for a
+  // house (seeded), so the garden can lay its patio out at the back door. b.yard.doors: null
+  // (automatic) | 'back' (back door only) | 'both' (back and side) | 'none'.
+  const HOME_DOORS = new WeakMap();
+  Y.extraDoors = function (b, fp) {
+    const r = b.resolved, B = MB.buildings;
+    if (!r || !r.frontDir || b.designId || !fp || fp.length < 3) return [];
+    const type = B.type(b.buildingType);
+    if (!type || !(type.fills || []).some((f) => f.use === 'residential') || /apartment/.test(type.id || '')) return [];
+    const mode = (b.yard && b.yard.doors) || 'auto';
+    if (mode === 'none') return [];
+    const memo = HOME_DOORS.get(fp);
+    if (memo && memo.yard === b.yard) return memo.out;
+    const sides = Y.sides(fp, r.frontDir), spot = Y.door(b, fp), out = [];
+    const rng = U.mulberry32(B.hash('doors|' + b.seed));
+    const L = (i) => { const q = fp[(i + 1) % fp.length]; return Math.hypot(q[0] - fp[i][0], q[1] - fp[i][1]); };
+    const busy = (i) => spot && spot.i === i;
+    // the back door: on the longest back wall, off its middle a little (the kitchen end)
+    let back = -1;
+    for (let i = 0; i < fp.length; i++) if (sides[i] === 'rear' && L(i) >= 2.6 && !busy(i) && (back < 0 || L(i) > L(back))) back = i;
+    const glassy = rng() < 0.55;
+    if (back >= 0) {
+      const len = L(back), off = (rng() - 0.5) * Math.min(len - 2.2, len * 0.5);
+      out.push({ i: back, d: U.clamp(len / 2 + off, 0.9, len - 0.9), side: 'rear', glass: glassy });
+    }
+    // a side door near the back corner, on some houses (never through a shared party wall)
+    const party = !!(type.setbacks && type.setbacks.side === 0);
+    const wantSide = mode === 'both' || (mode === 'auto' && rng() < 0.4);
+    if (!party && wantSide) {
+      const cands = [];
+      for (let i = 0; i < fp.length; i++) if ((sides[i] === 'left' || sides[i] === 'right') && L(i) >= 3.4 && !busy(i)) cands.push(i);
+      if (cands.length) {
+        const i = cands[Math.floor(rng() * cands.length)], len = L(i), p = fp[i], q = fp[(i + 1) % fp.length];
+        // which end of the wall is further back from the street
+        const fd = r.frontDir, backEnd = p[0] * fd[0] + p[1] * fd[1] < q[0] * fd[0] + q[1] * fd[1] ? 0 : 1;
+        const inset = 1.0 + rng() * 0.9, d = backEnd === 0 ? inset : len - inset;
+        out.push({ i, d: U.clamp(d, 0.9, len - 0.9), side: sides[i], glass: rng() < 0.4 });
+      }
+    }
+    HOME_DOORS.set(fp, { yard: b.yard, out });
+    return out;
   };
   const set = (b, patch, label) => D.transact(label, () => {
     const yard = Object.assign({}, b.yard || {}, patch);
@@ -116,59 +161,101 @@
   //   awnings: [{a, b, nx, ny, depth, top, low, color}] a sloping sheet out from the wall a-b
   //   doors:   [{x, y, z, w, h, nx, ny, ground}] a garage door
   //   outlines: [{kind, polygon}] for the map
+  // Porches: chosen in the yard options, or worked out for a house. A house that the style
+  // library gives a porch (the 'porch' feature) gets one at its front door, in a kind that suits
+  // it; some houses get a landing or a little roofed porch at the back door too. y.porch /
+  // y.backPorch: null (automatic) | 'none' | 'stoop' | 'door' | 'full' (front only).
+  Y.ccw = (fp) => (P.area(fp) < 0 ? fp.slice().reverse() : fp);
+  Y.porches = function (b) {
+    const y = b.yard || {}, r = b.resolved, out = { front: null, back: null };
+    if (!r || !r.footprint) return out;
+    const B = MB.buildings, type = B.type(b.buildingType);
+    const house = !b.designId && !!r.frontDir && !!type && (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 3;
+    const rng = B.rng(b.seed | 0, 'porches');
+    const pickW = (pairs) => { let t = rng() * pairs.reduce((s2, q) => s2 + q[1], 0); for (const q of pairs) if ((t -= q[1]) <= 0) return q[0]; return pairs[pairs.length - 1][0]; };
+    const oldTown = r.biome === 'old-town-marblehead', grand = type && type.id === 'mansion';
+    if (y.porch && y.porch !== 'none') out.front = y.porch;
+    else if (!y.porch && house && (r.features || []).includes('porch'))
+      out.front = oldTown ? pickW([['stoop', 6], ['door', 4]]) : grand ? pickW([['door', 3], ['full', 2]]) : pickW([['door', 45], ['full', 35], ['stoop', 20]]);
+    const rear = house ? (Y.extraDoors(b, Y.ccw(r.footprint)).find((x) => x.side === 'rear') || null) : null;
+    const roll = rng();
+    if (y.backPorch && y.backPorch !== 'none') out.back = rear ? (y.backPorch === 'full' ? 'door' : y.backPorch) : null;
+    else if (!y.backPorch && rear) out.back = roll < 0.28 ? 'door' : roll < 0.55 ? 'stoop' : null;
+    out.rear = rear;
+    return out;
+  };
+  // How far a porch reaches out from its wall, and its width (for the garden's patio).
+  Y.PORCH_DEPTH = { stoop: 1.2, door: 2.2, full: 2.4 };
   Y.extras = function (b) {
-    const y = b.yard, r = b.resolved;
-    if (!y || !r || !r.footprint || !(y.porch || y.awning || y.carport)) return null;
-    const out = { boxes: [], awnings: [], doors: [], outlines: [] };
+    const y = b.yard || {}, r = b.resolved;
+    if (!r || !r.footprint) return null;
+    const pr = Y.porches(b);
+    if (!(pr.front || pr.back || y.awning || y.carport)) return null;
+    // steps: [{x, y, nx, ny, hw, z}] down from z (above the floor) to the ground, out along (nx, ny)
+    // covers: [{x, y}] doors a porch stands at (they get no steps of their own)
+    const out = { boxes: [], awnings: [], doors: [], outlines: [], steps: [], covers: [] };
     const fh = r.floorHeight || 3;
-    const door = (y.porch || y.awning) && MB.view3d && MB.view3d.doors ? MB.view3d.doors(b)[0] : null;
-    if (door) {
-      // the wall the door is on, and where along it
-      const fp = P.area(r.footprint) < 0 ? r.footprint.slice().reverse() : r.footprint;
+    const fp = Y.ccw(r.footprint);
+    // the wall a door stands on, and where along it
+    const wallAt = (dx, dy) => {
       let wall = null;
       for (let i = 0; i < fp.length; i++) {
         const a = fp[i], c = fp[(i + 1) % fp.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
         if (len < 1) continue;
-        const tx = (c[0] - a[0]) / len, ty = (c[1] - a[1]) / len, d = (door.x - a[0]) * tx + (door.y - a[1]) * ty;
-        const off = Math.abs((door.x - a[0]) * ty - (door.y - a[1]) * tx);
+        const tx = (c[0] - a[0]) / len, ty = (c[1] - a[1]) / len, d = (dx - a[0]) * tx + (dy - a[1]) * ty;
+        const off = Math.abs((dx - a[0]) * ty - (dy - a[1]) * tx);
         if (off < 0.08 && d > -0.05 && d < len + 0.05 && (!wall || off < wall.off)) wall = { a, len, tx, ty, d, off };
       }
-      if (wall) {
-        const { a, len, tx, ty, d } = wall, nx = door.nx, ny = door.ny, ang = Math.atan2(ty, tx);
-        const at = (s, o) => [a[0] + tx * s + nx * o, a[1] + ty * s + ny * o];
-        const box = (s, o, hx, hy, z0, z1, color) => {
-          const p = at(s, o);
-          out.boxes.push({ x: p[0], y: p[1], z0, z1, hx, hy, ang, color });
-        };
-        let roofed = false;
-        if (y.porch) {
-          const stoop = y.porch === 'stoop', full = y.porch === 'full';
-          const W = stoop ? 1.9 : full ? len - 0.3 : Math.min(len - 0.4, Math.max(3.2, Math.min(6.5, len * 0.6)));
-          const dp = stoop ? 1.2 : full ? 2.4 : 2.2, c = full || W >= len - 0.5 ? len / 2 : U.clamp(d, W / 2 + 0.2, len - W / 2 - 0.2);
-          if (W > 1.2) {
-            box(c, dp / 2, W / 2, dp / 2, 0, 0.32, 'deck');
-            box(d, dp + 0.32, 0.8, 0.32, 0, 0.16, 'deck');
-            out.outlines.push({ kind: 'porch', polygon: [at(c - W / 2, 0), at(c + W / 2, 0), at(c + W / 2, dp), at(c - W / 2, dp)] });
-            if (!stoop) {
-              roofed = true;
-              const top = Math.min(2.7, fh - 0.3), n = Math.max(2, Math.round(W / 2.6) + 1), posts = [];
-              for (let i = 0; i < n; i++) posts.push(c - W / 2 + 0.1 + ((W - 0.2) * i) / (n - 1));
-              for (const s of posts) box(s, dp - 0.1, 0.07, 0.07, 0.32, top, 'trim');
-              box(c, dp / 2 + 0.1, W / 2 + 0.25, dp / 2 + 0.3, top, top + 0.18, 'roof');
-              for (let i = 0; i < n - 1; i++) {
-                if (d > posts[i] - 0.3 && d < posts[i + 1] + 0.3) continue; // the way in
-                box((posts[i] + posts[i + 1]) / 2, dp - 0.1, (posts[i + 1] - posts[i]) / 2, 0.03, 0.98, 1.06, 'trim');
-              }
-              for (const s of [c - W / 2 + 0.1, c + W / 2 - 0.1]) box(s, dp / 2 - 0.05, 0.03, dp / 2 - 0.05, 0.98, 1.06, 'trim');
-            }
-          }
-        }
-        if (y.awning && !roofed) {
-          const all = y.awning === 'front', W = all ? len - 0.8 : 2.1, c = all ? len / 2 : U.clamp(d, W / 2 + 0.1, len - W / 2 - 0.1);
-          const top = all ? Math.min(fh - 0.1, 3.1) : Math.min(fh - 0.2, 2.6);
-          if (W > 1) out.awnings.push({ a: at(c - W / 2, 0), b: at(c + W / 2, 0), nx, ny, depth: all ? 1.3 : 1.0, top, low: top - (all ? 0.45 : 0.35), color: y.awningColor || Y.AWNINGS[0][0] });
-        }
+      return wall;
+    };
+    // a porch on wall w at door distance d: a deck built up from the ground to just under the floor,
+    // steps down off its front, and (unless a stoop) posts, a rail and a roof
+    const porch = (w, style) => {
+      const { a, len, tx, ty, d } = w, nx = ty, ny = -tx, ang = Math.atan2(ty, tx);
+      const at = (s2, o) => [a[0] + tx * s2 + nx * o, a[1] + ty * s2 + ny * o];
+      const box = (s2, o, hx, hy, z0, z1, color, ground) => {
+        const p = at(s2, o);
+        out.boxes.push({ x: p[0], y: p[1], z0, z1, hx, hy, ang, color, base: ground ? 'ground' : null });
+      };
+      const stoop = style === 'stoop', full = style === 'full';
+      const W = stoop ? 1.9 : full ? len - 0.3 : Math.min(len - 0.4, Math.max(3.2, Math.min(6.5, len * 0.6)));
+      const dp = Y.PORCH_DEPTH[style] || 2.2, c = full || W >= len - 0.5 ? len / 2 : U.clamp(d, W / 2 + 0.2, len - W / 2 - 0.2);
+      if (W <= 1.2) return false;
+      const deckTop = -0.05;
+      box(c, dp / 2, W / 2, dp / 2, 0, deckTop, 'deck', true);
+      const sp = at(d, dp);
+      out.steps.push({ x: sp[0], y: sp[1], nx, ny, hw: 0.75, z: deckTop });
+      const dpnt = at(d, 0);
+      out.covers.push({ x: dpnt[0], y: dpnt[1] });
+      out.outlines.push({ kind: 'porch', polygon: [at(c - W / 2, 0), at(c + W / 2, 0), at(c + W / 2, dp), at(c - W / 2, dp)] });
+      if (stoop) return false;
+      const top = Math.min(2.7, fh - 0.3), n = Math.max(2, Math.round(W / 2.6) + 1), posts = [];
+      for (let i = 0; i < n; i++) posts.push(c - W / 2 + 0.1 + ((W - 0.2) * i) / (n - 1));
+      for (const s2 of posts) box(s2, dp - 0.1, 0.07, 0.07, deckTop, top, 'trim');
+      box(c, dp / 2 + 0.1, W / 2 + 0.25, dp / 2 + 0.3, top, top + 0.18, 'roof');
+      for (let i = 0; i < n - 1; i++) {
+        if (d > posts[i] - 0.3 && d < posts[i + 1] + 0.3) continue; // the way in
+        box((posts[i] + posts[i + 1]) / 2, dp - 0.1, (posts[i + 1] - posts[i]) / 2, 0.03, 0.9, 0.98, 'trim');
       }
+      for (const s2 of [c - W / 2 + 0.1, c + W / 2 - 0.1]) box(s2, dp / 2 - 0.05, 0.03, dp / 2 - 0.05, 0.9, 0.98, 'trim');
+      return true;
+    };
+    const door = (pr.front || y.awning) && MB.view3d && MB.view3d.doors ? MB.view3d.doors(b)[0] : null;
+    const fw = door ? wallAt(door.x, door.y) : null;
+    let roofed = false;
+    if (fw && pr.front) roofed = porch(fw, pr.front);
+    if (fw && y.awning && !roofed) {
+      const { a, len, tx, ty, d } = fw, nx = ty, ny = -tx;
+      const at = (s2, o) => [a[0] + tx * s2 + nx * o, a[1] + ty * s2 + ny * o];
+      const all = y.awning === 'front', W = all ? len - 0.8 : 2.1, c = all ? len / 2 : U.clamp(d, W / 2 + 0.1, len - W / 2 - 0.1);
+      const top = all ? Math.min(fh - 0.1, 3.1) : Math.min(fh - 0.2, 2.6);
+      if (W > 1) out.awnings.push({ a: at(c - W / 2, 0), b: at(c + W / 2, 0), nx, ny, depth: all ? 1.3 : 1.0, top, low: top - (all ? 0.45 : 0.35), color: y.awningColor || Y.AWNINGS[0][0] });
+    }
+    if (pr.back && pr.rear) {
+      const p0 = fp[pr.rear.i], p1 = fp[(pr.rear.i + 1) % fp.length], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+      const bx = p0[0] + ((p1[0] - p0[0]) * pr.rear.d) / L, by = p0[1] + ((p1[1] - p0[1]) * pr.rear.d) / L;
+      const bw = wallAt(bx, by);
+      if (bw) porch(bw, pr.back);
     }
     if (y.carport && MB.furniture) {
       const dr = MB.furniture.dress(b), rc = dr && dr.drive;
@@ -228,7 +315,11 @@
         })))));
       }
     }
-    out.push(ui.field('Porch', ui.select(y.porch || '', [['', 'None'], ['stoop', 'Steps and a landing'], ['door', 'Porch at the door'], ['full', 'Porch across the front']], (v) => set(b, { porch: v || null }, 'Change porch'))));
+    out.push(ui.field('Porch', ui.select(y.porch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['door', 'Porch at the door'], ['full', 'Porch across the front']], (v) => set(b, { porch: v || null }, 'Change porch'))));
+    if (!custom && r.frontDir) {
+      out.push(ui.field('Back & side doors', ui.select(y.doors || '', [['', 'Automatic'], ['back', 'A back door'], ['both', 'A back door and a side door'], ['none', 'None']], (v) => set(b, { doors: v || null }, 'Change doors'))));
+      if (y.doors !== 'none') out.push(ui.field('Back porch', ui.select(y.backPorch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['door', 'Porch at the door']], (v) => set(b, { backPorch: v || null }, 'Change back porch'))));
+    }
     out.push(ui.field('Awning', ui.select(y.awning || '', [['', 'None'], ['door', 'Over the door'], ['front', 'Across the front']], (v) => set(b, { awning: v || null }, 'Change awning'))));
     if (y.awning) out.push(ui.field('Awning colour', ui.select(y.awningColor || Y.AWNINGS[0][0], Y.AWNINGS, (v) => set(b, { awningColor: v }, 'Change awning'))));
     if (!custom) out.push(ui.field('Car park', ui.select(y.carport || '', [['', 'None'], ['carport', 'Carport over the driveway'], ['garage', 'Garage at the end of the driveway']], (v) => set(b, { carport: v || null }, 'Change car park'))));
