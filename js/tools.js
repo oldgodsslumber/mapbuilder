@@ -538,7 +538,7 @@
           this.ctrl = { x: snap.x, y: snap.y };
         } else {
           if (Math.hypot(snap.x - this.start.x, snap.y - this.start.y) < MIN) return;
-          const start = this.start, ctrl = this.ctrl;
+          const start = this.start, ctrl = this.ctrl || (o.autoCtrl && o.autoCtrl(start, snap)) || null;
           let res = null;
           D.transact('Draw ' + o.name.toLowerCase(), () => {
             res = graph.addPath(start, snap, ctrl, o.props(), { crosses: o.crosses, nodeProps: o.nodeProps && o.nodeProps() });
@@ -637,6 +637,7 @@
     id: 'road', name: 'Road', key: 'd', group: 'build', graph: R, layer: 'roads',
     icon: '<path d="M7 21L10 3M17 21L14 3M12 5v3M12 11v3M12 17v3"/>',
     hintStart: 'Click to start a road · 1 straight · 2 curve · [ ] change road type · Alt ignores snapping',
+    autoCtrl: (a, b) => R.rampCtrl(a, b, roadType().id),
     props: () => ({ roadType: roadType().id, lanes: null, speedLimitMph: null, walk: T.opts.roadWalk || null, park: T.opts.roadPark || null, trees: roadside().trees }),
     ghost(ctx, poly, cum, len) {
       const type = roadType();

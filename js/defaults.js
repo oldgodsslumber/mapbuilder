@@ -129,6 +129,15 @@
       centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 55,
     },
     {
+      id: 'highway-ramp', name: 'Highway ramp', surface: 'asphalt',
+      // one way onto or off a highway: where it meets one it runs in alongside the lanes going its
+      // way, on their outside edge, instead of cutting across to the centre line
+      lanes: 1, lanesMin: 1, lanesMax: 2, oneWay: true, laneWidth: 3.7,
+      sidewalk: 0, parking: 'none', median: 0, shoulder: 1.2,
+      centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 45,
+      service: true, ramp: true,
+    },
+    {
       id: 'roundabout-ring', name: 'Roundabout ring', surface: 'asphalt',
       lanes: 1, lanesMin: 1, lanesMax: 2, oneWay: true, laneWidth: 4.2,
       sidewalk: 0, parking: 'none', median: 0, shoulder: 0,

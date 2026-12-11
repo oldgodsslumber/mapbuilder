@@ -43,6 +43,7 @@
     const t = R.type(seg);
     if (t.surface === 'dirt') return 'dirt';
     if (t.ring) return 'local';
+    if (t.ramp) return 'highway';
     if (t.service) return 'service';
     const sp = R.speedLimit(seg), lanes = R.dims(seg, t).lanes;
     if (t.divided || sp >= 50) return 'highway';

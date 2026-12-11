@@ -481,6 +481,13 @@
           }
         }
       }
+      // a solid edge line between the lanes and the shoulder; it breaks where a ramp runs in
+      if (t.shoulder > 0) {
+        for (const sgn of [1, -1]) {
+          const o = sh + sgn * d.travel / 2;
+          strip(geo, pf, o - 0.07, o + 0.07, pz, white, keep(o, false));
+        }
+      }
       // kerbside parking: a line along parallel spaces, a line between slanted or perpendicular ones
       if (d.parkSides && d.parkStyle === 'parallel') {
         for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) {
@@ -503,7 +510,7 @@
     // carried round in a curve from one arm to the next.
     const wayAt = new Map(ways.map((w) => [w.id, w]));
     for (const node of D.list(R.NODES)) {
-      if (R.segsAt(node.id).length < 3) continue;
+      if (R.segsAt(node.id).length < 3 || R.mergeNode(node.id)) continue;
       const arms = R.junction(node.id).map((a) => {
         const fr = frOf.get(a.seg.id), t = R.type(a.seg), d = R.dims(a.seg, t);
         const f = fr && fr[a.end ? fr.length - 1 : 0], sg = a.end ? -1 : 1;

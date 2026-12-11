@@ -628,6 +628,10 @@
     const spacing = wide ? 48 : 42;
     const n = Math.max(1, Math.round(usable / spacing)), off = d.roadway / 2 + (d.verge > 0 || seg.walk === 'wide' ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : 1.3);
     const cuts = F.cutsOn(seg.id);
+    // nor on another road's asphalt (a ramp running in alongside a highway, say)
+    const box = G.bbox(g.poly, off + 2);
+    const others = D.list(R.SEGS).filter((o) => o.id !== seg.id && G.boxOverlap(box, R.geo(o).bbox));
+    const onRoad = (x, y) => others.some((o) => G.nearestOnPoly(R.geo(o).poly, x, y).d < R.dims(o).roadway / 2 + 0.6);
     const out = [];
     for (let i = 0; i < n; i++) {
       const s0 = t0 + (usable * (i + 0.5)) / n, p0 = G.polyAt(g.poly, g.cum, s0);
@@ -644,6 +648,7 @@
         if (wide && side < 0 && n > 1 && i % 2 === 0) continue; // staggered down a wide road
         if (wide && side > 0 && n > 1 && i % 2 === 1) continue;
         const nx = -p.ty * side, ny = p.tx * side;
+        if (others.length && onRoad(p.x + nx * off, p.y + ny * off)) continue;
         out.push({ x: p.x + nx * off, y: p.y + ny * off, nx: -nx, ny: -ny, s, lamp: wide || i % 2 === 0, wires: !wide, wide });
       }
     }

@@ -132,6 +132,7 @@
       for (let j = i + 1; j < arms.length; j++) {
         const a = arms[i], b = arms[j], dot = a.dir[0] * b.dir[0] + a.dir[1] * b.dir[1];
         if (dot > THROUGH) continue;
+        if ((R.isRamp(a.seg) && R.type(b.seg).divided) || (R.isRamp(b.seg) && R.type(a.seg).divided)) continue;
         pairs.push([-dot + (a.seg.name && a.seg.name === b.seg.name ? 0.2 : 0) + (a.seg.roadType === b.seg.roadType ? 0.03 : 0), a, b]);
       }
     }
@@ -151,10 +152,12 @@
     let trim = trims.get(key);
     if (trim != null) return trim;
     const arms = R.junction(nodeId), me = arms.find((a) => a.seg === seg && a.end === end);
-    const g = R.geo(seg), cap = g.len / 2;
+    const g = R.geo(seg), cap = g.len / 2, merge = R.mergeNode(nodeId);
     trim = 0;
     for (const o of me ? arms : []) {
       if (o === me) continue;
+      // where a ramp runs in alongside, the highway carries straight on: only the ramp cuts its lines
+      if (merge && !R.isRamp(seg) && !R.isRamp(o.seg)) continue;
       const og = R.geo(o.seg);
       let last = -1;
       for (let s = 0; s <= cap && s - Math.max(0, last) <= 10; s += 0.5) {
@@ -169,6 +172,99 @@
     trim = Math.min(trim, cap);
     trims.set(key, trim);
     return trim;
+  };
+
+  // ---- highway ramps --------------------------------------------------------------------------
+  // A ramp that ends on a divided road does not run to its centre line. Its last stretch eases
+  // sideways onto the outside edge of the carriageway whose traffic goes the ramp's way (on the
+  // right, as traffic drives), so it joins one side only and the median carries straight on.
+  // The ramp still ends on the highway's node, so the road network stays connected.
+  R.isRamp = (seg) => !!(seg && R.type(seg).ramp);
+  const MERGE = 60; // metres over which a ramp eases onto the highway's edge
+  // {hw, x, y, ux, uy, ox, oy}: the highway a ramp end joins, the node, the highway's direction
+  // there (the way the ramp's traffic goes) and the sideways shift onto its edge; or null.
+  R.mergeAt = function (seg, end, poly) {
+    const nodeId = end ? seg.to : seg.from, n = R.node(nodeId);
+    if (!n) return null;
+    const hw = R.segsAt(nodeId).filter((o) => o.id !== seg.id && R.type(o).divided);
+    if (!hw.length) return null;
+    // the ramp's direction of travel at this end: into the node at its to end, out of it at its from end
+    const k = end ? poly.length - 1 : 0, q = poly[end ? k - 1 : 1];
+    let vx = end ? n.x - q[0] : q[0] - n.x, vy = end ? n.y - q[1] : q[1] - n.y;
+    const vl = Math.hypot(vx, vy) || 1;
+    vx /= vl; vy /= vl;
+    let best = null;
+    for (const o of hw) {
+      const g = baseGeo(o), at = o.from === nodeId ? 0 : g.len;
+      const p = G.polyAt(g.poly, g.cum, at);
+      for (const sg of [1, -1]) {
+        const ux = p.tx * sg, uy = p.ty * sg, dot = ux * vx + uy * vy;
+        if (!best || dot > best.dot) best = { hw: o, dot, ux, uy };
+      }
+    }
+    const shift = R.dims(best.hw).roadway / 2 - R.dims(seg).roadway / 2;
+    // right of the highway's direction (ux, uy) is (uy, -ux)
+    return { hw: best.hw, x: n.x, y: n.y, ux: best.ux, uy: best.uy, ox: best.uy * shift, oy: -best.ux * shift };
+  };
+  R.mergeNode = (nodeId) => R.segsAt(nodeId).some((s) => R.isRamp(s)) && R.segsAt(nodeId).some((s) => R.type(s).divided);
+  const baseGeo = R.geo;
+  const rampGeo = new Map();
+  const forgetRamps = () => rampGeo.clear();
+  D.on('load', forgetRamps);
+  D.on('op', (op) => { if (op.path === R.NODES || op.path === R.SEGS || op.path === TYPES) forgetRamps(); });
+  R.geo = function (seg) {
+    if (!R.isRamp(seg)) return baseGeo(seg);
+    let g = rampGeo.get(seg.id);
+    if (g && g.src === baseGeo(seg)) return g;
+    const b = baseGeo(seg);
+    const m0 = R.mergeAt(seg, 0, b.poly), m1 = R.mergeAt(seg, 1, b.poly);
+    if (!m0 && !m1) g = b;
+    else {
+      // even steps, so the shift eases in smoothly even along a straight ramp
+      const n = Math.max(2, Math.ceil(b.len / 2)), L = Math.min(MERGE, b.len * (m0 && m1 ? 0.45 : 0.8));
+      const ease = (u) => (u >= 1 ? 0 : 1 - u * u * (3 - 2 * u));
+      const poly = [];
+      for (let i = 0; i <= n; i++) {
+        const sAt = (b.len * i) / n, p = G.polyAt(b.poly, b.cum, sAt);
+        let x = p.x, y = p.y;
+        if (m0) { const w = ease(sAt / L); x += m0.ox * w; y += m0.oy * w; }
+        if (m1) { const w = ease((b.len - sAt) / L); x += m1.ox * w; y += m1.oy * w; }
+        poly.push([x, y]);
+      }
+      const cum = G.cum(poly);
+      g = { P: b.P, poly, cum, len: cum[cum.length - 1], bbox: G.bbox(poly) };
+    }
+    g.src = b;
+    rampGeo.set(seg.id, g);
+    return g;
+  };
+  // Where a ramp is drawn onto a highway with no curve of its own, it bends to come in alongside
+  // the highway rather than straight at it: the control point that does that, or null.
+  R.rampCtrl = function (a, b, roadType) {
+    const t = D.get(TYPES, roadType);
+    if (!t || !t.ramp) return null;
+    const along = (p) => {
+      const hit = p.kind === 'node' ? null : R.hitSegment(p.x, p.y, 0.6, false);
+      let seg = hit && R.type(hit.seg).divided ? hit.seg : null, at = hit ? hit.s : 0;
+      if (!seg && p.kind === 'node') {
+        seg = R.segsAt(p.id).find((o) => R.type(o).divided);
+        if (seg) at = seg.from === p.id ? 0 : baseGeo(seg).len;
+      }
+      if (!seg) return null;
+      const g = baseGeo(seg), q = G.polyAt(g.poly, g.cum, at);
+      return { tx: q.tx, ty: q.ty };
+    };
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    // joining at the far end (an on-ramp) or leaving from the near end (an off-ramp)
+    for (const [p, o, into] of [[b, a, true], [a, b, false]]) {
+      const d = along(p);
+      if (!d) continue;
+      // the highway direction the ramp's traffic goes: towards p when joining, away from p when leaving
+      const vx = into ? p.x - o.x : o.x - p.x, vy = into ? p.y - o.y : o.y - p.y;
+      const sg = d.tx * vx + d.ty * vy >= 0 ? 1 : -1, k = dist * 0.55;
+      return into ? { x: p.x - d.tx * sg * k, y: p.y - d.ty * sg * k } : { x: p.x + d.tx * sg * k, y: p.y + d.ty * sg * k };
+    }
+    return null;
   };
 
   R.addRoad = function (startSnap, endSnap, ctrl, roadType, props) {

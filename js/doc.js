@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 15;
+  const VERSION = 16;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -71,6 +71,15 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 15 -> 16: highway ramps, which join a highway along one side.
+    15(w) {
+      const types = w.styleLibrary && w.styleLibrary.roadTypes;
+      const ramp = MB.defaults.styleLibrary().roadTypes.find((t) => t.id === 'highway-ramp');
+      if (types && ramp && !types.some((t) => t.id === 'highway-ramp')) {
+        const at = types.findIndex((t) => t.id === 'highway');
+        types.splice(at < 0 ? types.length : at + 1, 0, ramp);
+      }
+    },
     // 14 -> 15: hotels have a guest drop-off loop in front, so they stand further back (unless
     // their setback was changed by hand), and roadside hotels join low-density commercial.
     14(w) {

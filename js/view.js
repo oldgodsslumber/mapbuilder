@@ -135,7 +135,7 @@
   }
   V.tracePoly = tracePoly;
 
-  const surfaceColor = (t) => (t.surface === 'dirt' ? COLORS.dirt : t.divided ? COLORS.highway : COLORS.asphalt);
+  const surfaceColor = (t) => (t.surface === 'dirt' ? COLORS.dirt : t.divided || t.ramp ? COLORS.highway : COLORS.asphalt);
 
   // Draw a list of road items [{geo, type, dims, trim0, trim1, oneWay}] the way the map shows
   // them. Used for real roads and for the road tool's ghost preview.
