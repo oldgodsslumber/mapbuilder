@@ -461,7 +461,7 @@
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
   const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'convenience-store': 'convenience', bank: 'bank', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse' };
-  B.PADS = ['strip', 'gas', 'fastfood', 'convenience', 'bank', 'pharmacy', 'restaurant']; // on a paved lot of their own (furniture.js F.pad)
+  B.PADS = ['strip', 'gas', 'fastfood', 'convenience', 'bank', 'pharmacy', 'restaurant', 'hotel']; // on a paved lot of their own (furniture.js F.pad)
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];

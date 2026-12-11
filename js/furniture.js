@@ -436,7 +436,7 @@
     const rng = U.mulberry32(B.hash('pad|' + b.id + '|' + (b.seed | 0)));
     const any = (l) => l[Math.floor(rng() * l.length)];
     const lu0 = Math.max(le.u0, 0) + 0.6, lu1 = Math.min(le.u1, len) - 0.6, lv1 = le.v1 - 0.8, strip = 1.8;
-    const out = { world, local, kind, brand: B.brand(b), paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], wall: { v: be.v0, u0: be.u0, u1: be.u1, v1: be.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
+    const out = { world, local, kind, brand: B.brand(b), strip, loop: null, paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], wall: { v: be.v0, u0: be.u0, u1: be.u1, v1: be.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
     const prop = (t, pu, pv, along, l, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len: l, w, h, color });
     const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
     let geo = null;
@@ -462,7 +462,23 @@
     // the walk along the front, and entries through the planted strip
     out.walk = { u0: be.u0 - 0.4, u1: be.u1 + 0.4, v0: be.v0 - 1.8, v1: be.v0 };
     const W = lu1 - lu0, ew = 7.2;
-    if (W >= 44) out.entries.push({ u0: lu0 + W * 0.22 - ew / 2, u1: lu0 + W * 0.22 + ew / 2 }, { u0: lu0 + W * 0.78 - ew / 2, u1: lu0 + W * 0.78 + ew / 2 });
+    if (kind === 'hotel') {
+      // a guest drop-off: in at one end, along the front under the porte-cochere, out at the other,
+      // round a planted island with the sign and flags on it
+      const lv = be.v0 - 1.8, la = Math.max(strip, lv - 6), ew2 = 6.5;
+      const du0 = Math.max(lu0, be.u0 - 7), du1 = Math.min(lu1, be.u1 + 7);
+      out.paved[0] = { u0: du0, u1: du1, v0: la, v1: lv };
+      if (be.u0 - 0.4 - du0 > 0.3) out.paved.push({ u0: du0, u1: be.u0 - 0.4, v0: lv, v1: be.v0 });
+      if (du1 - be.u1 - 0.4 > 0.3) out.paved.push({ u0: be.u1 + 0.4, u1: du1, v0: lv, v1: be.v0 });
+      out.entries.push({ u0: du0, u1: du0 + ew2, v1: la + 0.1, way: 1 }, { u0: du1 - ew2, u1: du1, v1: la + 0.1, way: -1 });
+      out.loop = { u0: du0 + ew2 / 2, u1: du1 - ew2 / 2, v: (la + lv) / 2, island: la - strip > 2 && du1 - du0 - 2 * ew2 > 3 ? { u0: du0 + ew2, u1: du1 - ew2, v0: strip, v1: la } : null };
+      const isl = out.loop.island;
+      if (isl) {
+        const mu = (isl.u0 + isl.u1) / 2;
+        out.signs.push({ t: 'monument', u: mu, v: strip + 1.1, h: 1.6, panels: 1 });
+        if (isl.v1 - isl.v0 > 4.5) for (const o of [-1.6, 0, 1.6]) prop('flag', mu + o, isl.v1 - 1.2, false, 0.2, 0.2, 8.5 + (o === 0 ? 0.8 : 0), o === 0 ? out.brand : o < 0 ? '#2f4566' : '#e8e8e4');
+      }
+    } else if (W >= 44) out.entries.push({ u0: lu0 + W * 0.22 - ew / 2, u1: lu0 + W * 0.22 + ew / 2 }, { u0: lu0 + W * 0.78 - ew / 2, u1: lu0 + W * 0.78 + ew / 2 });
     else {
       // one entry, away from the drive-through's exit side if there is one
       const cu = out.lane ? (out.lane.side === 'hi' ? lu0 + W * 0.3 : lu0 + W * 0.7) : lu0 + W * (rng() < 0.5 ? 0.3 : 0.7);
@@ -481,8 +497,9 @@
     };
     const door = (be.u0 + be.u1) / 2, laneBlock = (s0, s1) => out.lane && Math.abs((s0 + s1) / 2 - out.lane.u) < out.lane.w / 2 + 1.4;
     const gas = kind === 'gas';
-    if (!gas && front >= sd + aisle) row(Math.max(lu0, be.u0 - (out.lane ? 0 : 6)), Math.min(lu1, be.u1 + (out.lane ? 0 : 6)), be.v0 - 1.8 - sd, be.v0 - 1.8, (s0, s1) => (s0 < door + 1.2 && s1 > door - 1.2) || laneBlock(s0, s1));
-    if (front >= 2 * sd + aisle) row(lu0 + 0.5, lu1 - 0.5, strip + 0.2, strip + 0.2 + sd, (s0, s1) => out.entries.some((en) => s0 < en.u1 + 0.5 && s1 > en.u0 - 0.5) || laneBlock(s0, s1) || (gas && s0 < be.u1 + 4 && s1 > be.u0 - 4));
+    if (kind === 'hotel' && lv1 - be.v1 >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1); // guest parking out back
+    if (!gas && kind !== 'hotel' && front >= sd + aisle) row(Math.max(lu0, be.u0 - (out.lane ? 0 : 6)), Math.min(lu1, be.u1 + (out.lane ? 0 : 6)), be.v0 - 1.8 - sd, be.v0 - 1.8, (s0, s1) => (s0 < door + 1.2 && s1 > door - 1.2) || laneBlock(s0, s1));
+    if (kind !== 'hotel' && front >= 2 * sd + aisle) row(lu0 + 0.5, lu1 - 0.5, strip + 0.2, strip + 0.2 + sd, (s0, s1) => out.entries.some((en) => s0 < en.u1 + 0.5 && s1 > en.u0 - 0.5) || laneBlock(s0, s1) || (gas && s0 < be.u1 + 4 && s1 > be.u0 - 4));
     // side stalls on a side without the lane, if there is room for them and an aisle
     for (const hi of [false, true]) {
       const gap = hi ? gapHi : gapLo;
@@ -496,8 +513,9 @@
     }
     // the sign, by the street at the corner away from the entry
     const eu = (out.entries[0].u0 + out.entries[0].u1) / 2, su = eu > (lu0 + lu1) / 2 ? lu0 + 1.6 : lu1 - 1.6;
+    if (kind === 'hotel' && !out.signs.length) out.signs.push({ t: 'monument', u: (lu0 + lu1) / 2, v: 0.9, h: 1.6, panels: 1 });
     const tall = kind === 'fastfood' || kind === 'gas' || kind === 'strip';
-    out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
+    if (kind !== 'hotel') out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
     // lights: at the front corners of the lot, and one at the back
     out.lights.push({ u: lu0 + 0.5, v: strip + 0.4, h: 7.5 }, { u: lu1 - 0.5, v: strip + 0.4, h: 7.5 });
     if (lv1 - be.v1 > 3) out.lights.push({ u: out.lane && out.lane.side === 'lo' ? lu1 - 0.5 : lu0 + 0.5, v: lv1 - 0.4, h: 7.5 });
@@ -537,7 +555,7 @@
     const box = (u0, u1, v0, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)];
     const out = [];
     for (const r of y.paved) out.push({ kind: 'lot', polygon: box(r.u0, r.u1, r.v0, r.v1) });
-    for (const en of y.entries) out.push({ kind: 'lot', polygon: box(en.u0, en.u1, -y.apron, y.paved[0].v0 + 0.1) });
+    for (const en of y.entries) out.push({ kind: 'lot', polygon: box(en.u0, en.u1, -y.apron, (en.v1 || y.strip) + 0.1) });
     out.push({ kind: 'walk', polygon: box(y.walk.u0, y.walk.u1, y.walk.v0, y.walk.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u - y.lane.w / 2, y.lane.u + y.lane.w / 2, y.lane.v0, y.lane.v1) });

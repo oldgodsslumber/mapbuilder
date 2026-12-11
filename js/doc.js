@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 14;
+  const VERSION = 15;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -70,6 +70,19 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 14 -> 15: hotels have a guest drop-off loop in front, so they stand further back (unless
+    // their setback was changed by hand), and roadside hotels join low-density commercial.
+    14(w) {
+      const types = (w.styleLibrary && w.styleLibrary.buildingTypes) || [];
+      const h = types.find((x) => x.id === 'hotel'), nh = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'hotel');
+      if (h && h.setbacks && h.setbacks.front === MB.defaults.hotelBefore.front) Object.assign(h, { setbacks: Object.assign({}, h.setbacks, { front: nh.setbacks.front }), minLot: nh.minLot });
+      const rh = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'roadside-hotel');
+      if (rh && types.length && !types.some((x) => x.id === 'roadside-hotel')) types.push(rh);
+      if ((w.buildings || []).length) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'commercial'])];
+        w.pendingRelook = true;
+      }
+    },
     // 13 -> 14: heavy industry pairs some lots up into double lots for distribution centers,
     // and strip retail stays off narrow main-street lots. Lots are laid out again and the
     // industrial and commercial buildings the map filled in itself pick their type again.

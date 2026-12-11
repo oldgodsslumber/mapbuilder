@@ -291,9 +291,11 @@
     T({ id: 'bank', name: 'Bank (drive-through)', character: 'bank', fills: F('commercial/low:1,commercial/medium:1'), minLot: [26, 34], floors: [1, 2], floorHeight: 4.2, setbacks: { front: 12, side: 2, rear: 6.5 }, driveway: 5.4, minWidth: 12, maxWidth: 18, minDepth: 12, maxDepth: 16, roofTypes: ['flat', 'parapet', 'hip', 'mansard'], windowStyles: ['arched', 'double-hung-1over1', 'picture'], wallMaterials: ['brick', 'stone', 'brick-veneer'] }),
     T({ id: 'pharmacy', name: 'Pharmacy (drive-through)', character: 'pharmacy', fills: F('commercial/low:1,commercial/medium:1'), minLot: [30, 40], floors: [1, 1], floorHeight: 5, setbacks: { front: 16, side: 2, rear: 6.5 }, driveway: 5.4, minWidth: 18, maxWidth: 26, minDepth: 16, maxDepth: 22, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['brick-veneer', 'stucco', 'brick'] }),
     T({ id: 'restaurant', name: 'Sit-down restaurant', character: 'restaurant', fills: F('commercial/low:2,commercial/medium:2'), minLot: [18, 28], floors: [1, 1], floorHeight: 4.2, setbacks: { front: 14, side: 3, rear: 5 }, minWidth: 11, maxWidth: 18, minDepth: 11, maxDepth: 16, roofTypes: ['gable', 'hip', 'flat', 'mansard', 'parapet'], windowStyles: ['picture', 'double-hung-1over1', 'double-hung-6over6', 'bay'], yardTrees: [0, 2] }),
-    T({ id: 'hotel', name: 'Hotel', character: 'hotel', fills: F('commercial/high:2'), minLot: [26, 28], floors: [5, 12], floorHeight: 3.2, setbacks: { front: 8, side: 3, rear: 5 }, maxWidth: 50, maxDepth: 20, roofTypes: ['flat', 'parapet'], windowStyles: ['double-hung-1over1', 'casement', 'picture', 'small-punched'], wallMaterials: ['stucco', 'brick', 'brick-veneer', 'concrete', 'fiber-cement'] }),
+    T({ id: 'hotel', name: 'Hotel', character: 'hotel', fills: F('commercial/high:2'), minLot: [26, 32], floors: [5, 12], floorHeight: 3.2, setbacks: { front: 14, side: 3, rear: 5 }, maxWidth: 50, maxDepth: 20, roofTypes: ['flat', 'parapet'], windowStyles: ['double-hung-1over1', 'casement', 'picture', 'small-punched'], wallMaterials: ['stucco', 'brick', 'brick-veneer', 'concrete', 'fiber-cement'] }),
+    T({ id: 'roadside-hotel', name: 'Roadside hotel', character: 'hotel', fills: F('commercial/low:1'), minLot: [32, 42], floors: [2, 4], floorHeight: 3.1, setbacks: { front: 18, side: 4.5, rear: 4 }, driveway: 4, minWidth: 20, maxWidth: 40, minDepth: 13, maxDepth: 16, roofTypes: ['flat', 'parapet', 'hip', 'mansard'], windowStyles: ['double-hung-1over1', 'casement', 'small-punched'], wallMaterials: ['stucco', 'fiber-cement', 'brick-veneer', 'brick'] }),
     T({ id: 'parking-garage', name: 'Parking garage', character: 'garage', fills: F('commercial/high:1,office/high:1'), minLot: [26, 28], floors: [4, 7], floorHeight: 3.1, setbacks: { front: 2, side: 1, rear: 2 }, maxWidth: 60, maxDepth: 40, roofTypes: ['flat'], windowStyles: ['ribbon'], wallMaterials: ['concrete'] }),
   );
+  const hotelBefore = { front: 8 };
   const commerceBefore = { 'corner-shop': 'commercial/low:3,commercial/medium:4', 'strip-retail': 'commercial/low:4,commercial/medium:1', 'gas-station': 'commercial/low:1', workshop: 'industrial/low:6,industrial/medium:1' };
   const industryBefore = { warehouseFills: 'industrial/low:5,industrial/medium:5,industrial/high:5' };
   const oldTownBefore = { wallColors: '#7c2f2a,#d1b060,#e8dcc0,#f2efe6,#5f7a92,#8f9a7c,#8a9aa3,#6b5644,#4f5d48,#b8734f,#3d4347' };
@@ -345,6 +347,7 @@
     oldTownBefore,
     industryBefore,
     commerceBefore,
+    hotelBefore,
     vocab,
     applyAdded,
     applyLooks,

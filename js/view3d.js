@@ -1572,7 +1572,7 @@
         }
         if (F('porte-cochere') && len >= 12) {
           // a canopy out over the drive at the front door, on two columns at its outer corners
-          const hw = Math.min(5, len * 0.22), d = 6.5, zc = z0 + 4.8, cx = mx + nx * (d / 2), cy = my + ny * (d / 2);
+          const hw = Math.min(5, len * 0.22), d = 8.4, zc = z0 + 4.8, cx = mx + nx * (d / 2), cy = my + ny * (d / 2);
           geo.box(cx, zc, -cy, hw, 0.3, d / 2, ang, trim);
           geo.box(cx, zc + 0.35, -cy, hw + 0.08, 0.06, d / 2 + 0.08, ang, shadeRgb(trim, 0.7));
           const g0 = meshGroundAt(cx, cy) + 0.05;
@@ -2688,12 +2688,13 @@
             return w3(p[0], p[1], z);
           };
           const G1 = (pu) => {
-            const p = y.world(pu, y.paved[0].v0);
+            const p = y.world(pu, y.strip);
             return w3(p[0], p[1], gz(p) + 0.07);
           };
           if (y.apron > 0.05) pave.quad(A(en.u0, -y.apron, top), A(en.u1, -y.apron, top), A(en.u1, 0, top), A(en.u0, 0, top), asphalt);
           pave.quad(A(en.u0, 0, top), A(en.u1, 0, top), G1(en.u1), G1(en.u0), asphalt);
-        } else sheet(en.u0, en.u1, 0, y.paved[0].v0, asphalt, 0.07);
+        } else sheet(en.u0, en.u1, 0, y.strip, asphalt, 0.07);
+        if (en.v1 > y.strip + 0.05) sheet(en.u0, en.u1, y.strip, en.v1, asphalt, 0.07);
       }
       // the walk along the front: a step up, with its curb face
       const wk = y.walk;
@@ -2705,6 +2706,31 @@
       for (const st of y.stalls) {
         if (st.across) for (const sv of [st.v0, st.v1]) strip(st.u0, st.u1, sv - 0.05, sv + 0.05, line, 0.085);
         else for (const su of [st.u0, st.u1]) strip(su - 0.05, su + 0.05, st.v0, st.v1, line, 0.085);
+      }
+      // a hotel's drop-off loop: one way, in at one end and out at the other, round a curbed island
+      if (y.loop) {
+        const P2 = (pu, pv) => {
+          const p = y.world(pu, pv);
+          return w3(p[0], p[1], gz(p) + 0.086);
+        };
+        const arrow = (au, av, du, dv) => {
+          const nx = -dv, ny = du;
+          pave.tri(P2(au + du * 1.1, av + dv * 1.1), P2(au - du * 0.3 + nx * 0.6, av - dv * 0.3 + ny * 0.6), P2(au - du * 0.3 - nx * 0.6, av - dv * 0.3 - ny * 0.6), line);
+          pave.quad(P2(au - du * 0.3 + nx * 0.18, av - dv * 0.3 + ny * 0.18), P2(au - du * 0.3 - nx * 0.18, av - dv * 0.3 - ny * 0.18), P2(au - du * 1.4 - nx * 0.18, av - dv * 1.4 - ny * 0.18), P2(au - du * 1.4 + nx * 0.18, av - dv * 1.4 + ny * 0.18), line);
+        };
+        const lp = y.loop, inn = y.entries[0], ou = y.entries[1];
+        arrow((inn.u0 + inn.u1) / 2, Math.max(1, (y.strip + (inn.v1 || y.strip)) / 2), 0, 1);
+        arrow((ou.u0 + ou.u1) / 2, Math.max(1, (y.strip + (ou.v1 || y.strip)) / 2), 0, -1);
+        arrow(lp.u0 + (lp.u1 - lp.u0) * 0.3, lp.v, 1, 0);
+        arrow(lp.u0 + (lp.u1 - lp.u0) * 0.7, lp.v, 1, 0);
+        const isl = lp.island;
+        if (isl) {
+          // a curb round the island
+          for (const [a0, a1, b0, b1] of [[isl.u0, isl.u1, isl.v1 - 0.15, isl.v1], [isl.u0, isl.u0 + 0.15, isl.v0, isl.v1], [isl.u1 - 0.15, isl.u1, isl.v0, isl.v1]]) {
+            const c = y.world((a0 + a1) / 2, (b0 + b1) / 2);
+            solid.box(c[0], gz(c) + 0.1, -c[1], (a1 - a0) / 2, 0.1, (b1 - b0) / 2, angV, curbK);
+          }
+        }
       }
       // the drive-through: edge lines, arrows, a curb on its outer side, and the window's menu board or canopy
       const L = y.lane;
@@ -2878,6 +2904,12 @@
     if (o.t === 'icebox' || o.t === 'propane') {
       geo.box(c[0], g + o.h / 2, -c[1], hx, o.h / 2, hz, angV, k);
       geo.box(c[0], g + o.h - 0.12, -c[1], hx + 0.01, 0.12, hz + 0.01, angV, o.t === 'icebox' ? col(0x2f6db3) : col(0x8b8e94));
+      return;
+    }
+    if (o.t === 'flag') {
+      cyl(geo, c[0], c[1], g, g + o.h, 0.055, 8, col(0xd8d6d0), col(0xd8d6d0));
+      const fp2 = y.world(o.u + 0.78, o.v);
+      geo.box(fp2[0], g + o.h - 0.55, -fp2[1], 0.72, 0.45, 0.02, angV, k);
       return;
     }
     if (o.t === 'bollard') {
