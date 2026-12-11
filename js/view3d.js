@@ -1555,7 +1555,8 @@
     const wc = wallClass(r.wallMaterial), fk = facadeKind(r, type, fp, fh), storefront = !!(type.setbacks && type.setbacks.front === 0);
     // a designed building's other sections: each is built like a building of its own, at its own height
     if (r.sections && !b._sec) {
-      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: zG, _found: lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, z0 + s.z);
+      // (a detached garage, buildings.js r.massing, stands on its own patch of ground, no foundation)
+      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 : z0 + s.z);
     }
     let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : lift ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
     if (type.stepBack && r.floors >= 10 && !rules) {

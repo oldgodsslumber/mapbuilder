@@ -162,7 +162,8 @@
   }
 
   // 1. lot minus setbacks  2. clipped to the type's maximum size  3. optional notch for an L shape.
-  B.computeFootprint = function (lot, type, seed, extraSetback) {
+  // `garage` (B.garagePlan): {garage: 'attached' | 'detached', bays} a garage built with the house.
+  B.computeFootprint = function (lot, type, seed, extraSetback, garage) {
     const f = lotFrame(lot);
     const sb = type.setbacks || { front: 0, side: 0, rear: 0 };
     const lotExt = extent(lot.polygon, f);
@@ -197,16 +198,26 @@
     const fullW = lotExt.u1 - lotExt.u0 - 2 * side;
     if (drive && fullW - drive < 7) drive = fullW - 7 >= 2.5 ? fullW - 7 : 0;
     const driveLeft = drive > 0 && B.rng(seed, 'drive')() < 0.5;
-    const availW = fullW - drive;
+    const wingy = type.wings != null ? type.wings : type.id === 'mansion' ? 1 : 0;
+    // A garage: an attached one stands beside the house where the driveway strip was (the drive then
+    // runs straight up to its doors), if the house keeps its least width; a detached one stands
+    // behind the house at the end of the driveway, on the lot's side, if the lot is deep enough.
+    // 3.1 m a bay; 6.6 m deep. See GARAGE_DEPTH.
+    let gk = drive > 0 && !yardy && garage ? garage.garage : null, bays = gk ? garage.bays : 0;
+    const gwOf = (n) => n * 3.1 + 0.5, houseMin = wingy ? 16 : 7.5;
+    if (gk === 'attached') while (bays > 0 && fullW - gwOf(bays) < houseMin) bays--;
+    if (!bays) gk = null;
+    const gw = gk ? gwOf(bays) : 0;
+    const strip = gk === 'attached' ? gw : drive;
+    const availW = fullW - strip;
     const bw = Math.min(availW, maxW);
     const slack = availW - bw;
-    const u0 = lotExt.u0 + side + (driveLeft ? drive : 0) + slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5;
+    const u0 = lotExt.u0 + side + (driveLeft ? strip : 0) + slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5;
     const rect = (ua, ub, va, vb) => ({ polygon: [f.world(ua, va), f.world(ub, va), f.world(ub, vb), f.world(ua, vb)], holes: [] });
     if (v1 - v0 < 3 || bw < 3) return null;
     let shapes = P.intersect(buildable, [rect(u0, u0 + bw, v0, v1)], 8);
     if (!shapes.length) return null;
     const mr = B.rng(seed, 'massing');
-    const wingy = type.wings != null ? type.wings : type.id === 'mansion' ? 1 : 0;
     const wings = wingy && mr() < wingy ? B.wingMassing(mr, u0, bw, v0, Math.min(lotExt.v1 - rear, v0 + 26) - v0) : null;
     let parts = null;
     if (wings) {
@@ -218,7 +229,7 @@
         if (lows.length) {
           const main = P.intersect(buildable, P.union(wings.filter((w) => !w[4]).map(([a, b, c, d]) => rect(a, b, c, d)), 8), 8);
           const low = P.diff(P.intersect(buildable, P.union(lows.map(([a, b, c, d]) => rect(a, b, c, d)), 8), 8), main, 4);
-          if (main.length === 1 && low.length && low.every((x) => !(x.holes || []).length && P.shapeArea(x) >= 20)) parts = { main: P.round(main[0].polygon), low: low.map((x) => P.round(x.polygon)) };
+          if (main.length === 1 && low.length && low.every((x) => !(x.holes || []).length && P.shapeArea(x) >= 20)) parts = { main: P.round(main[0].polygon), low: low.map((x) => ({ poly: P.round(x.polygon) })) };
         }
       }
     } else if (type.notch && mr() < type.notch && bw > 9 && v1 - v0 > 8) {
@@ -229,14 +240,67 @@
       if (cutShapes.length) shapes = cutShapes;
     }
     shapes.sort((p, q) => P.shapeArea(q) - P.shapeArea(p));
-    const polygon = P.round(shapes[0].polygon);
+    let house = shapes[0];
+    // the garage, as a piece of its own (r.massing): one floor, its doors to the street
+    let gpoly = null;
+    const gr = B.rng(seed, 'garage-place'), ccwOf = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
+    if (gk === 'attached') {
+      // beside the house on the drive side, set back from its front (an estate's further)
+      const gs = wingy ? 2 + gr() * 3 : 0.6 + gr() * 1.6, he = extent(house.polygon, f), gv0 = he.v0 + gs, gv1 = Math.min(gv0 + GARAGE_DEPTH, lotExt.v1 - rear * 0.5);
+      if (gv1 - gv0 >= 5.6) {
+        const ga = driveLeft ? [he.u0 - gw, he.u0 + 0.05] : [he.u1 - 0.05, he.u1 + gw];
+        const gp = P.diff(P.intersect(buildable, [rect(ga[0], ga[1], gv0, gv1)], 4), [house], 4), whole = gp.length === 1 ? P.union([house, gp[0]], 8) : [];
+        if (whole.length === 1 && P.shapeArea(gp[0]) > gw * 5) {
+          gpoly = ccwOf(P.round(gp[0].polygon));
+          house = { main: P.round(house.polygon), shape: whole[0] };
+        }
+      }
+    } else if (gk === 'detached') {
+      // behind the house, at the end of the driveway: its inner wall in line with the house's side,
+      // so the drive (furniture.js, down beside the house) meets its doors; pushed in behind the
+      // house where it is wider than the strip, but never nearer the lot's side than a metre or so
+      const he = extent(house.polygon, f), ins = Math.max(1, side * 0.4), gv0 = he.v1 + 3 + gr() * 2, gv1 = gv0 + GARAGE_DEPTH;
+      const ga = driveLeft ? [Math.max(lotExt.u0 + ins, he.u0 - gw), 0] : [0, Math.min(lotExt.u1 - ins, he.u1 + gw)];
+      if (driveLeft) ga[1] = ga[0] + gw;
+      else ga[0] = ga[1] - gw;
+      const yardEdge = P.offset([{ polygon: lot.polygon }], -1);
+      const gp = gv1 <= lotExt.v1 - 1.5 && yardEdge.length ? P.intersect(yardEdge, [rect(ga[0], ga[1], gv0, gv1)], 4) : [];
+      if (gp.length === 1 && P.shapeArea(gp[0]) > gw * GARAGE_DEPTH * 0.97) gpoly = ccwOf(P.round(gp[0].polygon));
+    }
+    const polygon = P.round(house.shape ? house.shape.polygon : house.polygon);
     const area = Math.abs(P.area(polygon));
     if (area < 16) return null;
     const e = extent(polygon, f);
     const w = e.u1 - e.u0, d = e.v1 - e.v0;
     const out = { polygon, area, w, d, ext: e, frame: f, irregular: area / (w * d) < 0.84 || polygon.length > 8 };
     if (parts && shapes.length === 1) out.parts = parts;
+    if (gpoly) {
+      const gd = { poly: gpoly, floors: 1, garage: { bays, attached: gk === 'attached' } };
+      if (!out.parts) out.parts = { main: house.main || polygon, low: [] };
+      out.parts.low.push(gd);
+      out.garage = { kind: gk, bays, polygon: gpoly, drive: driveLeft ? 'low' : 'high' };
+    }
     return out;
+  };
+  const GARAGE_DEPTH = 6.6;
+  // Whether a house gets a garage built with it, and how many cars wide: a home with a driveway,
+  // never in a regional pack that builds none (biome garages: 0, as Old Town Marblehead: its houses
+  // stand close on old lots), nor where the yard has a carport or garage chosen by hand. Most are
+  // small: a suburban one is mostly one car, an estate's mostly two. The yard's Garage option
+  // (none, attached, detached) fixes the kind. Shares by type (type.garages): an estate house
+  // mostly attached, now and then detached; a suburban house about one in five attached (a quarter
+  // are tried: on a narrow lot an attached one does not fit beside the house) and one in twelve
+  // detached.
+  B.garagePlan = function (b, type, biome) {
+    const y = b.yard || {};
+    if (!type || !(type.driveway > 0) || B.character(type) || y.carport || y.garage === 'none') return null;
+    if (!(type.fills || []).some((f) => f.use === 'residential')) return null;
+    if (biome && (biome.garages === 0 || biome.id === 'old-town-marblehead') && !y.garage) return null;
+    const grand = type.id === 'mansion', share = type.garages || (grand ? { attached: 0.7, detached: 0.22 } : { attached: 0.25, detached: 0.08 });
+    const rng = B.rng(b.seed | 0, 'garage'), t = rng(), u = rng();
+    const kind = y.garage === 'attached' || y.garage === 'detached' ? y.garage : t < share.attached ? 'attached' : t < share.attached + share.detached ? 'detached' : null;
+    if (!kind) return null;
+    return { garage: kind, bays: grand ? (u < 0.65 ? 2 : u < 0.88 ? 3 : 1) : u < 0.72 ? 1 : 2 };
   };
 
   // An estate house is not one deep box: it is a slim main block (one or two rooms deep, 9-11.5 m)
@@ -577,7 +641,7 @@
     r.biome = biome.id;
     r.setback = has('setback') ? ov.setback : design ? 0 : Math.round(B.rng(seed, 'setback')() * 2 * 10) / 10;
     const custom = Array.isArray(b.footprint) && b.footprint.length >= 3 && !(design && b.pin);
-    const fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(design, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback);
+    const fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(design, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback, B.garagePlan(b, type, biome));
     if (custom) {
       r.setback = 0;
       r.custom = true;
@@ -634,12 +698,28 @@
     // own floors and roof, for the 3D view to build like a design's sections. r.footprint stays the
     // whole outline, which the yard, garden and trees go by.
     r.massing = null;
-    if (fp && fp.parts && !design && !custom && !has('floors') && r.floors >= 2) {
-      const piece = (poly, floors) => {
-        const pf = B.framed(poly, 0), pl = B.roofPlan(pf), fh = r.floorHeight || type.floorHeight || 3.2;
+    r.garage = fp && fp.garage ? fp.garage : null;
+    if (fp && fp.parts && !design && !custom && (fp.garage || (!has('floors') && r.floors >= 2))) {
+      const piece = (poly, floors, gar) => {
+        const pf = B.framed(poly, 0), pl = B.roofPlan(pf), fh = gar ? 2.9 : r.floorHeight || type.floorHeight || 3.2;
         let pr = B.flatRoof(roof) ? roof : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : roof;
         if (pl && pl.kind === 'wings' && ['cross-gable', 'mansard'].includes(pr)) pr = pr === 'mansard' ? 'hip' : 'gable';
-        const o = { footprint: poly, z: 0, floors, height: Math.round(floors * fh * 10) / 10, roof: pr, ridge: null, roofSpan: 0, roofParts: null, facades: null };
+        if (gar && !B.flatRoof(pr)) pr = pr === 'hip' || pr === 'mansard' || pr === 'pyramid' ? 'hip' : 'gable'; // a garage keeps a plain roof
+        const o = { footprint: poly, z: 0, floors, floorHeight: fh, height: Math.round(floors * fh * 10) / 10, roof: pr, ridge: null, roofSpan: 0, roofParts: null, facades: null };
+        if (gar) {
+          // its doors on the side that faces the street, a window in each other wall it shows
+          const fd = r.frontDir || [0, -1];
+          o.facades = poly.map((p, i) => {
+            const q = poly[(i + 1) % poly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / len, ny = -(q[0] - p[0]) / len;
+            if (nx * fd[0] + ny * fd[1] > 0.9 && len >= gar.bays * 2.9) {
+              const pair = gar.bays === 2 && B.rng(seed, 'garage-door')() < 0.5;
+              const doors = pair ? [{ x: len / 2, w: 4.9 }] : Array.from({ length: gar.bays }, (_, k) => ({ x: len / 2 + (k - (gar.bays - 1) / 2) * 3.1, w: 2.6 }));
+              return { windows: 0, spacing: 3, door: null, openings: doors.map((d) => ({ kind: 'door', door: pair ? 'garage-double' : 'garage', x: d.x, z: 1.1, w: d.w, h: 2.2 })) };
+            }
+            return { windows: len >= 3 ? 1 : 0, spacing: Math.max(3, len), door: null };
+          });
+          if (!gar.attached) o.detached = true;
+        }
         if (!B.flatRoof(pr)) {
           if (pl.kind === 'wings') {
             o.roofParts = pl.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, pr) }));
@@ -652,7 +732,7 @@
         }
         return o;
       };
-      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((poly) => piece(poly, r.floors - 1)) };
+      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => piece(l.poly, l.floors || Math.max(1, r.floors - 1), l.garage)) };
     }
     const flatRoof = B.flatRoof(roof);
     r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), null, GLOBAL.roofMaterial));

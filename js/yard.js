@@ -400,6 +400,8 @@
     }
     out.push(ui.field('Awning', ui.select(y.awning || '', [['', 'None'], ['door', 'Over the door'], ['front', 'Across the front']], (v) => set(b, { awning: v || null }, 'Change awning'))));
     if (y.awning) out.push(ui.field('Awning colour', ui.select(y.awningColor || Y.AWNINGS[0][0], Y.AWNINGS, (v) => set(b, { awningColor: v }, 'Change awning'))));
+    // a garage built with the house (buildings.js garagePlan): left to chance, none, or one kind
+    if (!custom && MB.buildings.type(b.buildingType) && MB.buildings.type(b.buildingType).driveway > 0 && Y.isHome(b)) out.push(ui.field('Garage', ui.select(y.garage || '', [['', 'Automatic'], ['none', 'None'], ['attached', 'Attached to the house'], ['detached', 'Detached, out back']], (v) => set(b, { garage: v || null }, 'Change garage'))));
     if (!custom) out.push(ui.field('Car park', ui.select(y.carport || '', [['', 'None'], ['carport', 'Carport over the driveway'], ['garage', 'Garage at the end of the driveway']], (v) => set(b, { carport: v || null }, 'Change car park'))));
     if (MB.garden && !custom && (MB.garden.applies(Object.assign({}, b, { yard: Object.assign({}, y, { garden: null }) })))) {
       // planted and furnished automatically; another roll gives a different garden, or none at all

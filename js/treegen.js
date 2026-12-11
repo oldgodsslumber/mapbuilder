@@ -197,6 +197,8 @@
       // nor in the driveway or on the front walk (furniture.js), with room for a crown beside them
       const paved = MB.furniture && MB.furniture.shapes ? MB.furniture.shapes(b).map((sh) => P.offset([{ polygon: sh.polygon }], sh.kind === 'drive' ? 1.6 : 1.1, true)).flat() : [];
       if (paved.length) clear.push(...paved);
+      // nor through a detached garage (buildings.js r.garage)
+      if (r.garage && r.garage.kind === 'detached') clear.push(...P.offset([{ polygon: r.garage.polygon }], 2, true));
       // nor through a porch or deck (yard.js), its steps or the ground just round it
       const ex = MB.yard && MB.yard.extras ? MB.yard.extras(b) : null;
       for (const pa of ex ? ex.porchAreas : []) {

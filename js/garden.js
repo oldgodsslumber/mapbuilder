@@ -99,6 +99,9 @@
     const drive = dr && dr.drive, walk = dr && dr.walk;
     const trees = MB.treegen && MB.treegen.forBuilding ? MB.treegen.forBuilding(b).map((t) => local([t.x, t.y])) : [];
     const near = P.offset([{ polygon: fp }], 0.25, true);
+    // a detached garage (buildings.js r.garage) out back: nothing planted on it or hard against it
+    const gar = b.resolved.garage;
+    if (gar && gar.kind === 'detached') near.push(...P.offset([{ polygon: gar.polygon }], 0.6, true));
     const inLotW = (p) => G.pointInPoly(lot.polygon, p[0], p[1]);
     const inLot = (pu, pv) => inLotW(world(pu, pv));
     const inHouse = (pu, pv) => { const p = world(pu, pv); return near.some((s) => P.inShape(s, p[0], p[1])); };
@@ -432,6 +435,8 @@
     for (const b of D.list('buildings')) {
       const g = Gd.of(b);
       if (!g) continue;
+      // a detached garage (buildings.js r.garage) stands in the fence line: the fence stops at its walls
+      const dg = b.resolved.garage && b.resolved.garage.kind === 'detached' ? b.resolved.garage.polygon : null;
       g.fences.forEach((points, i) => {
         // in pieces of about a metre, keeping the ones nobody else has fenced, joined back into runs
         const runs = [];
@@ -441,7 +446,7 @@
           for (let j = 0; j < n; j++) {
             const p0 = [a[0] + ((c[0] - a[0]) * j) / n, a[1] + ((c[1] - a[1]) * j) / n], p1 = [a[0] + ((c[0] - a[0]) * (j + 1)) / n, a[1] + ((c[1] - a[1]) * (j + 1)) / n];
             // (a piece standing in the water, where a lot runs down to the shore, is left out too)
-            if (shared(p0, p1, b.id) || wet((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)) {
+            if (shared(p0, p1, b.id) || wet((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) || (dg && G.pointInPoly(dg, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2))) {
               if (cur && cur[cur.length - 1] !== lastEnd) cur.push(lastEnd); // the run ends where the last kept piece did
               cur = null;
               continue;

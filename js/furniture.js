@@ -75,7 +75,21 @@
     const yard = b.yard || {}, forced = yard.drive === 'left' || yard.drive === 'right';
     const lowIsLeft = u[0] * v[1] - u[1] * v[0] > 0; // seen from the street, is the start of the frontage on the left?
     const want = yard.drive === 'none' ? 0 : type.driveway || (forced || yard.driveWidth ? 3.5 : 0);
-    if (want > 0 && be.v0 > -0.5) {
+    // A garage built with the house (buildings.js r.garage): the driveway runs up to its doors,
+    // straight in front of an attached one, or down the side of the house to a detached one behind.
+    const gar = b.resolved.garage;
+    if (gar && want > 0 && be.v0 > -0.5 && !forced) {
+      const ge = ext(gar.polygon);
+      let r = null;
+      if (gar.kind === 'attached') r = { u0: ge.u0 + 0.2, u1: ge.u1 - 0.2, v0: 0, v1: ge.v0 };
+      else {
+        const left = (ge.u0 + ge.u1) / 2 < (be.u0 + be.u1) / 2, w = Math.min(yard.driveWidth || want - 0.5, 4.5);
+        const u1 = left ? be.u0 - 0.35 : Math.min(ge.u1 - 0.3, be.u1 + 0.35 + w), u0 = left ? Math.max(ge.u0 + 0.3, u1 - w) : be.u1 + 0.35;
+        if (u1 - u0 >= 2.3) r = { u0, u1, v0: 0, v1: ge.v0 };
+      }
+      if (r && r.u1 - r.u0 >= 2.3 && inLot(r)) out.drive = r;
+    }
+    if (!out.drive && want > 0 && be.v0 > -0.5) {
       const gapL = be.u0 - le.u0, gapR = le.u1 - be.u1, left = forced ? (yard.drive === 'left') === lowIsLeft : gapL >= gapR;
       const w = Math.min(yard.driveWidth || want - 0.5, (left ? gapL : gapR) - 0.6);
       if (w >= 2.3) {
@@ -652,6 +666,18 @@
           ctx.closePath();
           ctx.fillStyle = sh.kind === 'drive' ? '#63666c' : '#b3b0a8';
           ctx.fill();
+        }
+        // a detached garage built with the house (buildings.js r.garage), in its roof colour
+        const dg = bl.resolved && bl.resolved.garage;
+        if (dg && dg.kind === 'detached') {
+          ctx.beginPath();
+          V.tracePoly(ctx, dg.polygon);
+          ctx.closePath();
+          ctx.fillStyle = bl.resolved.roofColor || '#777';
+          ctx.fill();
+          ctx.strokeStyle = '#3a3936';
+          ctx.lineWidth = 0.9 / z;
+          ctx.stroke();
         }
         // porches, carports and garages from the yard options
         const ex = MB.yard ? MB.yard.extras(bl) : null; // (automatic porches too)
