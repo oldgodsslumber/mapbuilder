@@ -3354,6 +3354,7 @@
     }
     return kind === 'chrome' ? mats.carChrome : mats.carPaint;
   }
+  const TERRACE_UP = 0.12; // a restaurant patio's pavers stand this far up off the lot
   function yardProp(geo, y, o, angV, gz, veh) {
     const c = y.world(o.u, o.v), g = gz(c), k = col(o.color);
     // which way a vehicle faces: down the lot's depth, or across it (o.along === false) in a stall
@@ -3466,11 +3467,44 @@
       cyl(geo, c[0], c[1], g, g + o.h, 0.11, 8, k, k);
       return;
     }
+    if (o.t === 'terrace') {
+      // a restaurant patio: pavers a step up off the lot, a low black rail round its open sides,
+      // with a way in at the front beside the wall (o.away: the way out from the wall along u)
+      const hu = o.len / 2, hv = o.w / 2, a = o.away || 1, top = g + TERRACE_UP, railK = col(0x2b2d30);
+      geo.box(c[0], g + TERRACE_UP / 2 - 0.05, -c[1], hu, TERRACE_UP / 2 + 0.05, hv, angV, k);
+      const at = (pu, pv, hu2, hv2, za, zb) => { const p = y.world(pu, pv); geo.box(p[0], top + (za + zb) / 2, -p[1], hu2, (zb - za) / 2, hv2, angV, railK); };
+      const run = (u0, v0, u1, v1) => {
+        // a top rail and a lower one on posts about 1.6 m apart, from (u0, v0) to (u1, v1), along u or v
+        const l = Math.hypot(u1 - u0, v1 - v0), alongU = Math.abs(u1 - u0) > Math.abs(v1 - v0), mu = (u0 + u1) / 2, mv = (v0 + v1) / 2;
+        if (l < 0.3) return;
+        for (const [za, zb] of [[0.86, 0.9], [0.3, 0.33]]) at(mu, mv, alongU ? l / 2 : 0.025, alongU ? 0.025 : l / 2, za, zb);
+        const n = Math.max(1, Math.round(l / 1.6));
+        for (let i = 0; i <= n; i++) at(u0 + ((u1 - u0) * i) / n, v0 + ((v1 - v0) * i) / n, 0.03, 0.03, 0, 0.9);
+      };
+      const uw = o.u - a * hu, uo = o.u + a * hu, v0 = o.v - hv + 0.05, v1 = o.v + hv - 0.05;
+      run(uw + a * 1.3, v0, uo - a * 0.05, v0); // the front, open by the wall
+      run(uo - a * 0.05, v0, uo - a * 0.05, v1);
+      run(uw, v1, uo - a * 0.05, v1);
+      return;
+    }
     if (o.t === 'table') {
-      geo.box(c[0], g + 0.74, -c[1], 0.45, 0.03, 0.45, angV, col(0x5a4a3a));
-      geo.box(c[0], g + 0.37, -c[1], 0.05, 0.37, 0.05, angV, col(0x3a3d42));
-      cyl(geo, c[0], c[1], g + 0.77, g + o.h, 0.03, 6, col(0xd8d6d0), null);
-      const top = g + o.h, r2 = 1.25, ap = w3(c[0], c[1], top + 0.35);
+      // a patio table under an umbrella, with a chair on each side; on a terrace, up on its pavers
+      const gt = g + (o.terrace ? TERRACE_UP : 0);
+      geo.box(c[0], gt + 0.74, -c[1], 0.45, 0.03, 0.45, angV, col(0x5a4a3a));
+      geo.box(c[0], gt + 0.37, -c[1], 0.05, 0.37, 0.05, angV, col(0x3a3d42));
+      cyl(geo, c[0], c[1], gt + 0.77, gt + o.h, 0.03, 6, col(0xd8d6d0), null);
+      if (o.chairs) {
+        // slim metal chairs: a thin seat on four legs, a thin back on the side away from the table
+        const chairK = col(0x34373b), bx = (pu, pv, hu, hv, za, zb) => { const p = y.world(pu, pv); geo.box(p[0], gt + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angV, chairK); };
+        for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const cu = o.u + du * 0.75, cv = o.v + dv * 0.75;
+          bx(cu, cv, 0.2, 0.2, 0.43, 0.46);
+          for (const [lu, lv] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) bx(cu + lu, cv + lv, 0.012, 0.012, 0, 0.43);
+          bx(cu + du * 0.19, cv + dv * 0.19, du ? 0.012 : 0.19, du ? 0.19 : 0.012, 0.56, 0.84);
+          for (const s of [-0.17, 0.17]) bx(cu + du * 0.19 + (du ? 0 : s), cv + dv * 0.19 + (du ? s : 0), 0.012, 0.012, 0.46, 0.84);
+        }
+      }
+      const top = gt + o.h, r2 = 1.25, ap = w3(c[0], c[1], top + 0.35);
       const cs = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([du, dv]) => {
         const p = y.world(o.u + du * r2, o.v + dv * r2);
         return w3(p[0], p[1], top);

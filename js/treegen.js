@@ -181,10 +181,18 @@
       // nor in the driveway or on the front walk (furniture.js), with room for a crown beside them
       const paved = MB.furniture && MB.furniture.shapes ? MB.furniture.shapes(b).map((sh) => P.offset([{ polygon: sh.polygon }], sh.kind === 'drive' ? 1.6 : 1.1, true)).flat() : [];
       if (paved.length) clear.push(...paved);
+      // a business on a paved lot (furniture.js F.pad): its trees stand in the planted strip along
+      // the street, never in the parking or on the entries
+      const pad = MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
+      if (pad) for (const sh of MB.furniture.padShapes(b)) clear.push(...P.offset([{ polygon: sh.polygon }], 0.5, true));
+      const flen = lot.front && lot.front.length === 2 ? G.dist(lot.front[0][0], lot.front[0][1], lot.front[1][0], lot.front[1][1]) : 0;
+      // where to try: anywhere in the yard, or for a business, along the middle of its street strip
+      const spot = () => (pad ? pad.world(rng() * flen, pad.strip * (0.4 + rng() * 0.2)) : [box[0] + rng() * (box[2] - box[0]), box[1] + rng() * (box[3] - box[1])]);
+      const inYard = (x, y) => (pad ? G.pointInPoly(lot.polygon, x, y) : yard.some((s) => P.inShape(s, x, y)));
       for (let i = 0, tries = 0; i < want && tries < want * 14; tries++) {
-        const x = box[0] + rng() * (box[2] - box[0]), y = box[1] + rng() * (box[3] - box[1]);
-        if (!yard.some((s) => P.inShape(s, x, y)) || clear.some((s) => P.inShape(s, x, y))) continue;
-        if (out.some((t) => Math.hypot(t.x - x, t.y - y) < 4)) continue;
+        const [x, y] = spot();
+        if (!inYard(x, y) || clear.some((s) => P.inShape(s, x, y))) continue;
+        if (out.some((t) => Math.hypot(t.x - x, t.y - y) < (pad ? 6 : 4))) continue;
         if (wet(x, y) || MB.areas.hit('surfaces', x, y)) continue; // not in the water, nor through a deck or a gravel yard
         out.push(tree(x, y, speciesFor(r.biome, rng), rng, 'lot', lot.id, i));
         i++;

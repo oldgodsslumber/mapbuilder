@@ -407,7 +407,8 @@
   // A shop, restaurant, bank or gas station back from the street (B.PADS) stands on a paved lot:
   // a planted strip along the street broken by one or two entries, a walk along the shop front,
   // rows of stalls (some with cars), a sign by the street in the business's colour (B.brand),
-  // lights, a dumpster enclosure; a drive-through runs down the wider side and round the back.
+  // lights, a dumpster enclosure; a drive-through runs down the wider side and round the back; a
+  // restaurant has a railed patio (prop 'terrace': away = +1 or -1, the way out from the wall along u) with tables on it.
   //   {world, local, kind, brand, paved: [rects], walk, entries: [{u0, u1}], stalls: [{u0, u1, v0, v1}],
   //    lane: {side: 'lo' | 'hi', u, v0, v1, back, w} | null, window: {u, v} | null, signs: [{t, u, v, h}],
   //    lights: [{u, v, h}], props, wall: {v, u0, u1, v1}, apron, seg, s, sU, side}
@@ -498,13 +499,55 @@
       const cu = out.lane ? (out.lane.side === 'hi' ? lu0 + W * 0.3 : lu0 + W * 0.7) : lu0 + W * (rng() < 0.5 ? 0.3 : 0.7);
       out.entries.push({ u0: Math.max(lu0, cu - ew / 2), u1: Math.min(lu1, cu + ew / 2) });
     }
-    // stalls: a row nosed up to the front walk, a row along the street strip if deep enough
     const sw = 2.7, sd = 5.4, aisle = 6.4, front = be.v0 - 1.8 - strip;
+    // what is set out before the parking, which the stalls then keep clear of: the drive-through
+    // lane, a restaurant's patio, the dumpster enclosure
+    const taken = [];
+    const hit = (u0, u1, v0, v1) => taken.some((r) => u0 < r.u1 + 0.3 && u1 > r.u0 - 0.3 && v0 < r.v1 + 0.3 && v1 > r.v0 - 0.3);
+    if (out.lane) taken.push({ u0: out.lane.u - out.lane.w / 2, u1: out.lane.u + out.lane.w / 2, v0: out.lane.v0, v1: out.lane.v1 });
+    // a restaurant's patio: a paved, railed terrace against the wider side wall from the front
+    // corner back, its tables (each under an umbrella 2.5 m across) 3.2 m or more apart; parking down that
+    // side only if an aisle and a row still fit beside it
+    let patioSide = null;
+    if (kind === 'restaurant') {
+      const hi = gapHi >= gapLo, gap = hi ? gapHi : gapLo, room = gap - 0.9;
+      const tw = room >= sd + aisle + 3.2 ? Math.min(7.2, room - sd - aisle) : Math.min(7.2, room);
+      const td = Math.min(be.v1 - be.v0 - 0.6, 9.4);
+      if (tw >= 3.2 && td >= 3.2) {
+        patioSide = { hi, keepsStalls: room - tw >= sd + aisle };
+        const wallU = hi ? be.u1 : be.u0, dir = hi ? 1 : -1, tu0 = hi ? wallU : wallU - tw, tu1 = hi ? wallU + tw : wallU;
+        const t = { u0: tu0, u1: tu1, v0: be.v0, v1: be.v0 + td };
+        taken.push(t);
+        out.props.push({ t: 'terrace', u: (tu0 + tu1) / 2, v: (t.v0 + t.v1) / 2, along: false, len: tw, w: td, h: 0.9, color: '#b9b1a2', away: dir });
+        const nu = Math.max(1, Math.floor((tw - 0.4) / 3.2)), nv = Math.max(1, Math.floor((td - 0.4) / 3.2));
+        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+          const pu = wallU + dir * ((tw * (i + 0.5)) / nu), pv = t.v0 + (td * (j + 0.5)) / nv;
+          prop('table', pu, pv, false, 1.0, 1.0, 2.4, out.brand);
+          Object.assign(out.props[out.props.length - 1], { terrace: true, chairs: true });
+        }
+      }
+    }
+    // a dumpster enclosure at a back corner, clear of the lane
+    {
+      const encHi = out.lane ? out.lane.side === 'lo' : rng() < 0.5;
+      let enc = null;
+      if (lv1 - be.v1 >= 3.4 && !out.lane) enc = { u: encHi ? be.u1 - 1.8 : be.u0 + 1.8, v: be.v1 + 1.75, along: false, open: [0, 1] };
+      else if ((encHi ? gapHi : gapLo) >= 3.4) enc = { u: encHi ? be.u1 + 1.75 : be.u0 - 1.75, v: be.v1 - 1.8, along: true, open: [encHi ? 1 : -1, 0] };
+      if (enc) {
+        prop('enclosure', enc.u, enc.v, enc.along, 3.2, 2.8, 1.9, '#9a948a');
+        out.props[out.props.length - 1].open = enc.open;
+        const hu = enc.along ? 1.4 : 1.6, hv = enc.along ? 1.6 : 1.4;
+        // (the open side needs room for the truck to reach in)
+        taken.push({ u0: enc.u - hu + Math.min(0, enc.open[0]) * 2, u1: enc.u + hu + Math.max(0, enc.open[0]) * 2, v0: enc.v - hv, v1: enc.v + hv + Math.max(0, enc.open[1]) * 2 });
+      }
+    }
+    // stalls: a row nosed up to the front walk, a row along the street strip if deep enough, one
+    // along the back if there is room behind the building (and behind the lane) for it and an aisle
     const row = (ua, ub, v0, v1, skip) => {
       const n = Math.floor((ub - ua) / sw);
       for (let i = 0; i < n; i++) {
         const s0 = ua + (ub - ua - n * sw) / 2 + i * sw;
-        if (skip && skip(s0, s0 + sw)) continue;
+        if ((skip && skip(s0, s0 + sw)) || hit(s0, s0 + sw, v0, v1)) continue;
         out.stalls.push({ u0: s0, u1: s0 + sw, v0, v1 });
         if (rng() < 0.55) prop('car', s0 + sw / 2, (v0 + v1) / 2 + (rng() - 0.5) * 0.3, true, 4.6, 1.85, 1.5, any(CARS));
       }
@@ -514,13 +557,18 @@
     if (kind === 'hotel' && lv1 - be.v1 >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1); // guest parking out back
     if (!gas && kind !== 'hotel' && front >= sd + aisle) row(Math.max(lu0, be.u0 - (out.lane ? 0 : 6)), Math.min(lu1, be.u1 + (out.lane ? 0 : 6)), be.v0 - 1.8 - sd, be.v0 - 1.8, (s0, s1) => (s0 < door + 1.2 && s1 > door - 1.2) || laneBlock(s0, s1));
     if (kind !== 'hotel' && front >= 2 * sd + aisle) row(lu0 + 0.5, lu1 - 0.5, strip + 0.2, strip + 0.2 + sd, (s0, s1) => out.entries.some((en) => s0 < en.u1 + 0.5 && s1 > en.u0 - 0.5) || laneBlock(s0, s1) || (gas && s0 < be.u1 + 4 && s1 > be.u0 - 4));
-    // side stalls on a side without the lane, if there is room for them and an aisle
+    const behind = out.lane ? out.lane.v1 + out.lane.w / 2 : be.v1; // (the lane's run round the back)
+    if (kind !== 'hotel' && !gas && lv1 - behind >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1);
+    // side stalls on a side without the lane, if there is room for them and an aisle (on the
+    // patio's side, only if the patio leaves that room)
     for (const hi of [false, true]) {
       const gap = hi ? gapHi : gapLo;
-      if (gap < sd + 4 || (out.lane && (out.lane.side === 'hi') === hi)) continue;
+      if (gap < sd + aisle || (out.lane && (out.lane.side === 'hi') === hi)) continue;
+      if (patioSide && patioSide.hi === hi && !patioSide.keepsStalls) continue;
       const u0 = hi ? lu1 - sd : lu0, n = Math.floor((be.v1 - be.v0 - 1) / sw);
       for (let i = 0; i < n; i++) {
         const v0s = be.v0 + 0.5 + i * sw;
+        if (hit(u0, u0 + sd, v0s, v0s + sw)) continue;
         out.stalls.push({ u0, u1: u0 + sd, v0: v0s, v1: v0s + sw, across: true });
         if (rng() < 0.5) {
           prop('car', u0 + sd / 2, v0s + sw / 2, false, 4.6, 1.85, 1.5, any(CARS));
@@ -536,10 +584,6 @@
     // lights: at the front corners of the lot, and one at the back
     out.lights.push({ u: lu0 + 0.5, v: strip + 0.4, h: 7.5 }, { u: lu1 - 0.5, v: strip + 0.4, h: 7.5 });
     if (lv1 - be.v1 > 3) out.lights.push({ u: out.lane && out.lane.side === 'lo' ? lu1 - 0.5 : lu0 + 0.5, v: lv1 - 0.4, h: 7.5 });
-    // a dumpster enclosure at a back corner, clear of the lane
-    const encHi = out.lane ? out.lane.side === 'lo' : rng() < 0.5;
-    if (lv1 - be.v1 >= 3.4 && !out.lane) prop('enclosure', encHi ? be.u1 - 1.8 : be.u0 + 1.8, be.v1 + 1.75, false, 3.2, 2.8, 1.9, '#9a948a'), (out.props[out.props.length - 1].open = [0, 1]);
-    else if ((encHi ? gapHi : gapLo) >= 3.4) prop('enclosure', encHi ? be.u1 + 1.75 : be.u0 - 1.75, be.v1 - 1.8, true, 3.2, 2.8, 1.9, '#9a948a'), (out.props[out.props.length - 1].open = [encHi ? 1 : -1, 0]);
     // what stands by the door
     if (kind === 'convenience' || kind === 'gas') {
       const side = door + (be.u1 - be.u0) * 0.3;
@@ -547,12 +591,6 @@
       if (kind === 'convenience') prop('propane', side + 2.0, be.v0 - 0.5, false, 1.3, 0.8, 1.7, '#e8e8e4');
     }
     if (kind === 'convenience' || kind === 'fastfood' || kind === 'pharmacy') for (let pu = out.walk.u0 + 1; pu < out.walk.u1 - 0.5; pu += 2.4) prop('bollard', pu, out.walk.v0 + 0.15, false, 0.2, 0.2, 1.0, '#e3b21c');
-    if (kind === 'restaurant') {
-      // a patio by the front corner: tables under umbrellas in the restaurant's colour
-      const pu0 = gapLo > gapHi ? be.u0 - 0.2 : be.u1 + 0.2, dir = gapLo > gapHi ? -1 : 1;
-      const room = Math.min(Math.max(gapLo, gapHi) - 1, 7);
-      if (room >= 3) for (let i = 0; i < Math.min(3, Math.floor(room / 2.4)); i++) for (const dv of [2.2, 5.2]) if (dv < be.v1 - be.v0 - 1) prop('table', pu0 + dir * (1.4 + i * 2.4), be.v0 + dv, false, 1.0, 1.0, 2.4, out.brand);
-    }
     if (geo) {
       const p = world((lu0 + lu1) / 2, 0), nn = G.nearestOnPoly(geo.poly, p[0], p[1]);
       out.s = geo.cum[nn.i] + (geo.cum[nn.i + 1] - geo.cum[nn.i]) * nn.f;
@@ -578,7 +616,7 @@
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u - y.lane.w / 2, y.lane.u + y.lane.w / 2, y.lane.v0, y.lane.v1) });
     for (const o of y.props) {
       const hu = (o.along ? o.w : o.len) / 2, hv = (o.along ? o.len : o.w) / 2;
-      if (o.t === 'car' || o.t === 'enclosure') out.push({ kind: 'prop', color: o.color, polygon: box(o.u - hu, o.u + hu, o.v - hv, o.v + hv) });
+      if (o.t === 'car' || o.t === 'enclosure' || o.t === 'terrace' || o.t === 'table') out.push({ kind: 'prop', color: o.color, polygon: box(o.u - hu, o.u + hu, o.v - hv, o.v + hv) });
     }
     return out;
   };
