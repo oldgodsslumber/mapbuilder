@@ -46,6 +46,69 @@
     return ang;
   };
 
+  // ---- raised decks ------------------------------------------------------------------------
+  // A dock, quay or wharf is level, a set height above the water it is painted over (the sea, or
+  // the highest pond/river it touches), and never lower than just above the ground. Anything
+  // placed on one (a tree, a building, a prop) stands on that deck, not on the ground under it.
+  S.deckLevel = function (s, t) {
+    const Tn = MB.terrain;
+    t = t || S.type(s);
+    if (!t.raised || !s.polygon || s.polygon.length < 3) return null;
+    const shape = { polygon: s.polygon, holes: s.holes || [] }, box = G.bbox(s.polygon);
+    let lvl = Tn.exists() ? Tn.seaLevel() : Tn.BASE - 0.4;
+    for (const w of D.list('water')) {
+      if (!w.polygon || w.polygon.length < 3) continue;
+      const wl = Tn.waterLevel(w);
+      if (wl <= lvl || !G.boxOverlap(G.bbox(w.polygon), box)) continue;
+      const ws = { polygon: w.polygon, holes: w.holes || [] };
+      if (s.polygon.some((p) => P.inShape(ws, p[0], p[1])) || P.intersect([shape], [ws], 0).length) lvl = wl;
+    }
+    return lvl + t.raised;
+  };
+  let decks = null; // [{shape, box, deck}], dropped on every edit
+  D.on('op', () => (decks = null));
+  D.on('load', () => (decks = null));
+  S.decks = function () {
+    if (!decks) {
+      decks = [];
+      for (const s of D.list(S.PATH)) {
+        const deck = S.deckLevel(s);
+        if (deck != null) decks.push({ shape: { polygon: s.polygon, holes: s.holes || [] }, box: G.bbox(s.polygon), deck });
+      }
+    }
+    return decks;
+  };
+  // The top of whatever deck covers (x, y), or null where there is none. The deck's surface is
+  // drawn at max(deck, ground + 0.14), so this matches what you see.
+  S.deckAt = function (x, y) {
+    let top = null;
+    for (const d of S.decks()) {
+      if (x < d.box[0] || x > d.box[2] || y < d.box[1] || y > d.box[3] || !P.inShape(d.shape, x, y)) continue;
+      top = Math.max(top == null ? -Infinity : top, d.deck);
+    }
+    return top == null ? null : Math.max(top, MB.terrain.groundAt(x, y) + 0.14);
+  };
+  // The ground something placed at (x, y) stands on: the deck there, or else the terrain.
+  S.standAt = function (x, y) {
+    const g = MB.terrain.groundAt(x, y), d = S.deckAt(x, y);
+    return d == null ? g : Math.max(g, d);
+  };
+
+  // A building's ground z, lifted onto any deck under its footprint (corners and middle).
+  S.liftPad = function (b, z) {
+    const fp = b.resolved && b.resolved.footprint;
+    if (!fp || !fp.length || !S.decks().length) return z;
+    let cx = 0, cy = 0;
+    for (const p of fp) {
+      cx += p[0] / fp.length;
+      cy += p[1] / fp.length;
+      const d = S.deckAt(p[0], p[1]);
+      if (d != null) z = Math.max(z, d);
+    }
+    const d = S.deckAt(cx, cy);
+    return d != null ? Math.max(z, d) : z;
+  };
+
   // ---- parking lots ------------------------------------------------------------------------
   // A parking lot is a surface that stripes itself; nothing is stored but the outline, the
   // direction and the stall angle. Stalls first line the lot's edges, following them round

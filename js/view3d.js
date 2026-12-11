@@ -1402,6 +1402,15 @@
   // trim, overhangs, foundation ledges or steps; nobody can see them from that far.
   let lowDetail = false;
   const BUILD_NEAR = 450; // metres from the camera to a chunk's middle within which buildings are drawn in full
+  // Where a placed thing stands: on a dock or quay deck if one covers the spot, else the ground.
+  function standAt(x, y) {
+    return MB.surfaces && MB.surfaces.standAt ? MB.surfaces.standAt(x, y) : Tn.groundAt(x, y);
+  }
+  // A building's pad, lifted onto any deck under its footprint (its corners and middle).
+  function padOf(b) {
+    const z = Tn.padHeight(b);
+    return MB.surfaces && MB.surfaces.liftPad ? MB.surfaces.liftPad(b, z) : z;
+  }
   function addBuilding(geo, wins, b, zBase) {
     const r = b.resolved, type = B.type(b.buildingType);
     // zG is the ground the building stands on; z0 its ground floor. A house stands on a foundation
@@ -1411,7 +1420,7 @@
     // A section standing on the ground shares the main part's ground and foundation (a wing of a
     // house is lifted with it); one standing on another part starts where that part ends.
     const groundSec = b._sec && !(b._lift > 0) && b._zG != null;
-    const zG = groundSec ? b._zG : zBase != null ? zBase : Tn.padHeight(b), lift = groundSec ? b._found : !b._sec && isHouse ? FOUND_LIFT : 0;
+    const zG = groundSec ? b._zG : zBase != null ? zBase : padOf(b), lift = groundSec ? b._found : !b._sec && isHouse ? FOUND_LIFT : 0;
     const fp = ccw(r.footprint), z0 = zG + lift, fh = r.floorHeight || type.floorHeight || 3.2, winStart = wins.length;
     const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null; // a designed building: one rule per side
     const wallCol = col(r.wallColor), roofCol = col(r.roofColor), trim = col(r.trimColor);
@@ -2059,7 +2068,7 @@
       buildingChunks.delete(key);
     }
     for (const [key, list] of buckets) {
-      const sig = list.map((b) => idOf(b.resolved) + ':' + b.buildingType + ':' + Tn.padHeight(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '')).join('|') + '#' + styleVersion;
+      const sig = list.map((b) => idOf(b.resolved) + ':' + b.buildingType + ':' + padOf(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '')).join('|') + '#' + styleVersion;
       let ch = buildingChunks.get(key);
       if (ch && ch.sig === sig) continue;
       if (ch) drop(ch);
@@ -2292,7 +2301,7 @@
       let acc = 0;
       // heights and shapes are kept here, never on the trees: hand-placed ones are the saved records
       const z3 = new Map(), kindOf = new Map(), zSet = (t, z) => (z3.set(t, z), z);
-      for (const t of list) acc += pitOf(t) * 1.37 + t.x * 31 + t.y * 17 + (t.scale || 1) * 7 + zSet(t, Tn.groundAt(t.x, t.y)) * 13 + (t.species ? spHash(t.species) : 0);
+      for (const t of list) acc += pitOf(t) * 1.37 + t.x * 31 + t.y * 17 + (t.scale || 1) * 7 + zSet(t, standAt(t.x, t.y)) * 13 + (t.species ? spHash(t.species) : 0);
       const sig = list.length + ':' + acc.toFixed(2);
       const old = treeChunks.get(key);
       if (old && old.sig === sig) continue;
@@ -2354,6 +2363,7 @@
         // a street tree's patch lies on the road and sidewalk, which stand a little above the
         // ground flattened under them: on the ground it would be hidden under the paving
         let zs = meshGroundAt(t.x, t.y) + 0.09;
+        if (z > zs + 0.05) zs = z + 0.02; // standing on a dock: the patch lies on the deck
         const rseg = t.src && t.src.source === 'road' ? R.seg(t.src.id) : null;
         if (rseg) zs = Math.max(zs, roadZNear(rseg, t.x, t.y) + 0.2);
         ps.set(t.x, zs, -t.y);
@@ -3035,12 +3045,7 @@
       const box = G.bbox(s.polygon), ox = Math.floor(box[0]), oy = Math.floor(box[1]);
       let zOf, deck = null;
       if (t.raised) {
-        let lvl = has ? Tn.seaLevel() : Tn.BASE - 0.4;
-        for (const w of waters) {
-          const wl = Tn.waterLevel(w);
-          if (wl > lvl && G.boxOverlap(G.bbox(w.polygon), box) && (s.polygon.some((p) => P.inShape({ polygon: w.polygon, holes: w.holes || [] }, p[0], p[1])) || P.intersect([shape], [{ polygon: w.polygon, holes: w.holes || [] }], 0).length)) lvl = wl;
-        }
-        deck = lvl + t.raised;
+        deck = Sf.deckLevel(s, t);
         zOf = (x, y) => Math.max(deck, meshGroundAt(x, y) + 0.14);
       } else zOf = s._type ? (x, y) => meshGroundAt(x, y) + 0.095 : (x, y) => meshGroundAt(x, y) + 0.05;
       const put = (p) => {
@@ -3196,6 +3201,29 @@
       });
     }
     // sports fields: their lines painted over the turf, and whatever stands on them
+    // A placed piece stands on the top of whatever is under it: a dock or quay deck, a roadway or
+    // sidewalk, a court or a painted surface (its own bark-mulch pad too), else the bare ground.
+    let roadBoxes = null;
+    const standOn = (x, y) => {
+      const g = meshGroundAt(x, y);
+      let z = g + 0.05;
+      if (covered(x, y) || list.some((s) => s.polygon && s.polygon.length > 2 && P.inShape({ polygon: s.polygon, holes: s.holes || [] }, x, y))) z = g + 0.105;
+      const dk = Sf && Sf.deckAt ? Sf.deckAt(x, y) : null;
+      if (dk != null) z = Math.max(z, dk);
+      if (!roadBoxes) roadBoxes = D.list('roads.segments').map((sg) => {
+        const gg = R.geo(sg), dm = R.dims(sg);
+        return { sg, poly: gg.poly, dm, box: G.bbox(gg.poly, dm.total / 2 + 0.5) };
+      });
+      for (const r of roadBoxes) {
+        if (x < r.box[0] || x > r.box[2] || y < r.box[1] || y > r.box[3]) continue;
+        const d = G.nearestOnPoly(r.poly, x, y).d;
+        if (d > r.dm.total / 2) continue;
+        const onWalk = d > r.dm.roadway / 2 + 0.05;
+        if (onWalk && !(r.dm.sidewalk > 0)) continue; // a road with no sidewalk: grass beside it
+        z = Math.max(z, roadZNear(r.sg, x, y) + (onWalk ? 0.17 : 0.07));
+      }
+      return z;
+    };
     for (const f of fields) {
       const b = Spt.build(f), Z = (x, y) => meshGroundAt(x, y) + 0.125;
       for (const l of b.prop ? [] : b.lines) { // a play piece's lines are only its plan for the map
@@ -3210,7 +3238,7 @@
           }
         }
       }
-      const gMid = b.prop ? meshGroundAt(f.x, f.y) + 0.05 : 0;
+      const gMid = b.prop ? standOn(f.x, f.y) : 0;
       for (const s of b.solids) {
         if (s.bar) {
           // a beam between two points: hw across (level), ht through its thickness

@@ -235,7 +235,7 @@
     out.lots = U.clone(w.lots);
     out.buildings = w.buildings.filter((b) => b.resolved && b.resolved.footprint.length >= 3).map((b) => {
       const c = P.centroid(b.resolved.footprint);
-      return Object.assign(U.clone(b), { groundHeight: r2(Tn.padHeight(b)), center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
+      return Object.assign(U.clone(b), { groundHeight: r2(MB.surfaces && MB.surfaces.liftPad ? MB.surfaces.liftPad(b, Tn.padHeight(b)) : Tn.padHeight(b)), center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
     });
     out.designs = U.clone(w.designs);
     out.pois = w.pois.map((p) => Object.assign(U.clone(p), { z: zAt(p.x, p.y), tile: tileKey(p.x, p.y) }));
