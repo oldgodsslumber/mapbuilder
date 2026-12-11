@@ -245,6 +245,9 @@
     if (S.hoodW) {
       prism([[S.shield, yA], [L, yA], [L, S.nose - 0.03], [L - 0.06, S.nose], [S.shield, yB]], -fw, fw, 'paint');
       prism([[bodyBack, yA], [S.shield, yA], [S.shield, yB], [bodyBack + 0.06, yB], [bodyBack, yB - 0.05]], -W, W, 'paint');
+      // front fenders: the body's full width over the front wheels, either side of the bonnet,
+      // stepping down at the front
+      for (const sd of [-1, 1]) prism([[S.shield, yA], [L, yA], [L, yA + 0.1], [L - 0.25, yA + 0.17], [S.shield, yA + 0.22]], sd * fw, sd * W, 'paint');
     } else prism([[bodyBack, yA], [L, yA], [L, S.nose - 0.03], [L - 0.06, S.nose], [S.shield, yB], [bodyBack + 0.06, yB], [bodyBack, yB - 0.05]], -W, W, 'paint');
     // below it: solid between the wheel openings that fall under the body
     const opens = axles.filter((z) => z - ah < L && z + ah > bodyBack).map((z) => [z - ah, z + ah]).sort((p, q) => p[0] - q[0]);
