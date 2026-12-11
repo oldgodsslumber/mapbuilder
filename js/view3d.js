@@ -2936,7 +2936,7 @@
     let p = vehPals.get(key);
     if (!p) {
       const k = col(paint), ki = col(interior);
-      p = { paint: k, paintDark: shadeRgb(k, 0.5), interior: ki, interiorDark: shadeRgb(ki, 0.62), trim: col(0x1c1d1f), tyre: col(0x19191a), hub: col(0xc4c6c8),
+      p = { paint: k, paintDark: shadeRgb(k, 0.5), interior: ki, interiorDark: shadeRgb(ki, 0.62), trim: col(0x1c1d1f), tyre: col(0x19191a), hub: col(0xc4c6c8), rim: col(0x9a9da2),
         light: col(0xf4f2ea), indicator: col(0xe0871c), tail: col(0xa8141a), plate: col(0xececE6), glass: [0, 0, 0], chrome: col(0xdadde0), grilleBar: col(0x5a5d62), paint2: col(paint2), glassDark: col(0x15191e), tank: col(0xcfd2d6), tankBand: col(0x8e9297), stop: col(0xb3141a) };
       vehPals.set(key, p);
     }

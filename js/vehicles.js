@@ -173,7 +173,7 @@
   // Roles: paint, paint2 (two-tone), paintDark (seams), interior, interiorDark (dash, floor), trim
   // (black plastic), tyre, hub, light, indicator, tail, plate, glass (a see-through list), glassDark
   // (shiny black glass), chrome, grilleBar, tank, tankBand, stop (red sign).
-  const SINK = { glass: 'glass', paint: 'paint', paint2: 'paint', paintDark: 'paint', chrome: 'chrome', grilleBar: 'chrome', light: 'chrome', glassDark: 'chrome', tank: 'chrome', tankBand: 'chrome' };
+  const SINK = { glass: 'glass', paint: 'paint', paint2: 'paint', paintDark: 'paint', chrome: 'chrome', rim: 'chrome', grilleBar: 'chrome', light: 'chrome', glassDark: 'chrome', tank: 'chrome', tankBand: 'chrome' };
   // lite: a cheaper build for parked cars (no steering wheel, coarser corners)
   function make(S, lite) {
     const lists = { solid: [], glass: [], paint: [], chrome: [] };
@@ -218,7 +218,15 @@
     // a wheel round an axis: the tyre band from inner to outer face, then sidewall, chrome rim,
     // hub and a dark centre cap on the outer face. P(t, a, rad) gives a point t along the axle
     // (0 = inner face, 1 = outer), a round it, rad out from its centre.
+    const WT = MB.vehicleWheel;
     const wheelOn = (P, R, plain) => {
+      if (WT) {
+        // the shared wheel model: tyre, silver rim, dark centre (an inner twin wheel has a plain dark rim)
+        const at = (t, u, v) => P(t, Math.atan2(u, v), R * Math.hypot(u, v));
+        for (const [list, role] of [[WT.tyre, 'tyre'], [WT.rim, plain ? 'trim' : 'rim'], [WT.hub, 'trim']])
+          for (let i = 0; i < list.length; i += 9) tri(at(list[i], list[i + 1], list[i + 2]), at(list[i + 3], list[i + 4], list[i + 5]), at(list[i + 6], list[i + 7], list[i + 8]), role);
+        return;
+      }
       const n = 10;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * 2 * Math.PI + Math.PI / n, b = ((i + 1) / n) * 2 * Math.PI + Math.PI / n;
