@@ -1411,6 +1411,26 @@
     const z = Tn.padHeight(b);
     return MB.surfaces && MB.surfaces.liftPad ? MB.surfaces.liftPad(b, z) : z;
   }
+  // A brick chimney on the ridge: brick-pattern sides (the house's own brick if it is brick, else a
+  // seeded brick red), a concrete crown a little proud of the stack, and a dark flue on top.
+  // Square to the ridge, so it lines up with the roof it comes through.
+  const CHIMNEY_BRICKS = ['#8a4a3a', '#7a3f33', '#6b3a2e', '#a35f4a', '#7f4c3e'];
+  function chimney(geo, b, r, p, top, peak, wallCol) {
+    const brickLike = MB.defaults.vocab.brickLike.includes(r.wallMaterial);
+    const k = brickLike ? wallCol : col(CHIMNEY_BRICKS[Math.floor(B.rng(b.seed, 'chimney')() * CHIMNEY_BRICKS.length)]);
+    const row = rowV(brickLike ? r.wallMaterial : 'brick');
+    const ang = Math.atan2(r.ridge[1][1] - r.ridge[0][1], r.ridge[1][0] - r.ridge[0][0]), ux = Math.cos(ang), uy = Math.sin(ang);
+    const sq = (h) => [[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, c]) => [p[0] + ux * a - uy * c, p[1] + uy * a + ux * c]);
+    const z0 = top - 0.3, z1 = peak + 1.5, hw = 0.38;
+    const n = Math.max(1, Math.round((z1 - z0) / (r.floorHeight || 3.2))); // brick courses the size of the walls'
+    walls(geo, sq(hw), z0, z1, k, { row, base: z0, floors: n, fh: (z1 - z0) / n });
+    const crownK = col(0x9a978f), crown = sq(hw + 0.06);
+    walls(geo, crown, z1, z1 + 0.12, crownK);
+    cap(geo, crown, z1 + 0.12, crownK);
+    const flue = sq(0.13);
+    walls(geo, flue, z1 + 0.12, z1 + 0.42, col(0x8c5a46));
+    cap(geo, flue, z1 + 0.42, col(0x222222));
+  }
   function addBuilding(geo, wins, b, zBase) {
     const r = b.resolved, type = B.type(b.buildingType);
     // zG is the ground the building stands on; z0 its ground floor. A house stands on a foundation
@@ -1484,7 +1504,7 @@
       }
     } else if (r.features.includes('chimney') && r.ridge) {
       const p = [r.ridge[0][0] * 0.7 + r.ridge[1][0] * 0.3, r.ridge[0][1] * 0.7 + r.ridge[1][1] * 0.3];
-      geo.box(p[0], (top + peak) / 2 + 0.6, -p[1], 0.35, (peak - top) / 2 + 0.9, 0.35, 0, col(0x7a4a3c));
+      chimney(geo, b, r, p, top, peak, wallCol);
     }
     if (r.features.includes('smokestack') && !b._sec) {
       // a stack rising from near the back corner of the works, banded near the top
