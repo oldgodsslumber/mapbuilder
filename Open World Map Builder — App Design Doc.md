@@ -4,13 +4,13 @@ Dec 6, 2026 · @Jason
 
 ## Audit Summary
 
-**What was strong:** A clear core idea: a Cities: Skylines-style authoring tool for a modern open world, where buildings are described by type and biome rather than hand-modeled, and an engine handoff later.
+**What was strong:** A clear core idea: a Cities: Skylines-style authoring tool for a modern open world, where buildings are described by type and regional pack rather than hand-modeled, and an engine handoff later.
 
 **Filled in during drafting:**
 
 - Split the tool into a 2D top-down editor first; terrain and the 3D view arrive together in M4.
 - Made the world file (JSON) the single source of truth, so the browser app and any engine read the same data.
-- Defined how a building's look is chosen: manual override, then building type, then biome, then global defaults.
+- Defined how a building's look is chosen: manual override, then building type, then regional pack, then global defaults.
 - Broke the work into seven milestones, with the engine choice as a decision gate before M7.
 
 **Assumptions made (please confirm or correct):**
@@ -34,14 +34,14 @@ Dec 6, 2026 · @Jason
 - Local files only, auto-saving after the first save; Chrome on desktop.
 - Rail tool for commuter rail, subway, light rail and freight, with grades, named lines and stations; painted in 2D in M2, shown in 3D in M4.
 - Snapshots: 2D or 3D views exported as PNG with building highlights, shapes and text, saved for re-editing; 2D has VTT grid and scale options. 2D in M3, 3D in M4.
-- Trees: street trees from road types, yard trees from auto-fill, forests and parks fill themselves, plus hand placement; species by biome; edits to generated trees stick.
+- Trees: street trees from road types, yard trees from auto-fill, forests and parks fill themselves, plus hand placement; species by regional pack; edits to generated trees stick.
 - Everything is 2D through M3; terrain and the live 3D view arrive together in M4.
 
 **Still open (needs your call before Claude Code starts):**
 
 - Map size in kilometers for the North Shore map, using Liberty City as the yardstick.
 - How much extra terrain detail (rock, cliffs, erosion) the engine should add on top of the painted terrain.
-- Starting list of biomes and building types (a draft list is in this doc).
+- Starting list of regional packs and building types (a draft list is in this doc).
 
 ## Overview
 
@@ -49,7 +49,7 @@ Open World Map Builder (working name) is a browser app for laying out a modern t
 
 **Chief design goal:** bring what makes Cities: Skylines and SimCity satisfying into map authoring. Placing a road, zoning a street and watching it fill in should feel like playing a city builder, not like a world-building tool bolted onto an engine editor. When a feature choice is close, pick the one that keeps that feel.
 
-Buildings are not hand-modeled by default. Each one carries a building type, a biome and a random seed, and those three things decide its color, windows, materials and roof. When the defaults aren't right, any building can be locked, tweaked or replaced with a custom design.
+Buildings are not hand-modeled by default. Each one carries a building type, a regional pack and a random seed, and those three things decide its color, windows, materials and roof. When the defaults aren't right, any building can be locked, tweaked or replaced with a custom design.
 
 **World scale:** compressed, not 1:1. Real geography is the inspiration, not the template, because true-scale maps make travel slow and dull. The first target is Boston and the North Shore, with the whole North Shore about the size of GTA III's Liberty City. Each map is its own world file; some maps cover a single area, others are regions containing several towns.
 
@@ -72,12 +72,12 @@ The map is built from eight kinds of objects, stacked as layers so each can be s
 | Layer | What it is | How it's placed |
 | --- | --- | --- |
 | Terrain and water | Heightmap, sea level, harbors, rivers and ponds with approximate depth | Terrain and water brushes, optionally starting from imported USGS elevation (M4) |
-| Biome regions | Large painted areas that set the regional look (e.g. classic Northeast urban, coastal New England, dense downtown) | Brush or polygon; every point on the map belongs to exactly one biome |
+| Regional pack regions | Large painted areas that set the regional look (e.g. classic Northeast urban, coastal New England, dense downtown) | Brush or polygon; every point on the map belongs to exactly one regional pack |
 | Roads | A graph of nodes and segments; each segment has a road type from the road creator (surface, lanes, direction, width, sidewalks, median), plus markings and speed limits | Click-to-place with straight and curved modes, snapping to existing nodes; intersections generated automatically |
 | Greenery | Parks, lawns, forest, farmland and trees (street, yard, area fill and hand-placed) | Area brush or polygon for ground cover; scatter brush with density for trees |
 | Zones | A use (residential, commercial, office, industrial, civic) and a density (low, medium, high) painted along roads; zoned lots fill with generated buildings automatically | Zoning tool along road frontage, or the road tool's auto-zone toggle; splits into lots automatically |
 | Lots | Parcels with a road-facing edge, created from zones or drawn by hand | Auto-subdivided from zones, or drawn as a polygon |
-| Buildings | One structure on a lot: type, biome, seed, overrides | Auto-filled into lots, placed by hand, or placed from a custom design |
+| Buildings | One structure on a lot: type, regional pack, seed, overrides | Auto-filled into lots, placed by hand, or placed from a custom design |
 
 Rail lines are an eighth layer, kept separate from roads: a node-and-segment graph with rail type, grade (underground, surface, elevated, trench), named colored lines and stations. See the rail tool below.
 
@@ -96,7 +96,7 @@ Rail lines are an eighth layer, kept separate from roads: a node-and-segment gra
 
 **Zoning tool.** Paints zones along road frontage; each zone has a use and a density. Zoned frontage splits into lots, and each lot gets a generated building that fits its shape (see Building system).
 
-**Auto-zone while painting roads.** The road tool has an auto-zone toggle with a preset picker. A preset bundles a biome, a zone use and a density, for example "Classic Northeast urban, residential, medium density." With it on, painting a road zones both sides, stamps the preset's biome on those zones, splits the frontage into lots and fills them with generated houses in one stroke. Turn it off to lay bare roads; zones and buildings it created can still be edited, rerolled or deleted like any others.
+**Auto-zone while painting roads.** The road tool has an auto-zone toggle with a preset picker. A preset bundles a regional pack, a zone use and a density, for example "Classic Northeast urban, residential, medium density." With it on, painting a road zones both sides, stamps the preset's regional pack on those zones, splits the frontage into lots and fills them with generated houses in one stroke. Turn it off to lay bare roads; zones and buildings it created can still be edited, rerolled or deleted like any others.
 
 **Rail tool.** Paints rail lines the same way roads are painted: a separate graph of nodes and segments with straight and curved modes, snapping and automatic junctions. Each segment has a rail type and a grade:
 
@@ -118,7 +118,7 @@ Rail lines are an eighth layer, kept separate from roads: a node-and-segment gra
 | Forest and park fill | Painted forest, park and lawn areas fill themselves at the area's density and clearing size | One area with density and seed, not individual trees |
 | Hand-placed | Tree scatter brush or single placement | Individual trees |
 
-**Species come from the biome.** Each biome has a weighted species list (coastal New England: maple, oak, pitch pine, birch), and each area or road type can override it. Size and rotation vary by seed.
+**Species come from the regional pack.** Each regional pack has a weighted species list (coastal New England: maple, oak, pitch pine, birch), and each area or road type can override it. Size and rotation vary by seed.
 
 **Editing generated trees.** Any generated tree can be moved or deleted; doing so turns it into a hand-placed tree or a recorded removal, so it stays that way when the road, lot or area regenerates. Rerolling a lot or area rerolls its trees with it.
 
@@ -130,7 +130,7 @@ Rail lines are an eighth layer, kept separate from roads: a node-and-segment gra
 
 **Draft building types:** single-family house, townhouse/row house, small apartment (3–5 floors), mid-rise apartment, corner shop/mixed-use, strip retail, office low-rise, office tower, warehouse/industrial, gas station, civic (school, town hall, church, fire station).
 
-**Draft biomes:** classic Northeast urban (brick rowhouses, triple-deckers), coastal New England, suburban Midwest, desert Southwest, Pacific Northwest, Southern/Gulf, dense downtown, rural farmland.
+**Draft regional packs:** classic Northeast urban (brick rowhouses, triple-deckers), coastal New England, suburban Midwest, desert Southwest, Pacific Northwest, Southern/Gulf, dense downtown, rural farmland.
 
 ## Views and tools
 
@@ -142,10 +142,10 @@ The app has six views; the Map Editor is the landing view.
 | 3D Preview | Orbit and fly camera over the same world; opens as a split pane or full screen | M4 |
 | Snapshot | Frame a 2D or 3D view, highlight buildings, add shapes and text, export PNG (with VTT grid options in 2D) | M3 (2D), M4 (3D) |
 | Building Designer | Draw a footprint, set floors and roof, assign facade rules; save as a reusable design | M5 |
-| Style Library | Edit biomes, building types and road types (the road creator): palettes, window styles, materials, roof options, lanes, weights | M3 |
+| Style Library | Edit regional packs, building types and road types (the road creator): palettes, window styles, materials, roof options, lanes, weights | M3 |
 | Project | New/open/save, autosave status, export | M1 (export in M6) |
 
-**Map Editor tools:** select/move, road (straight, curve, delete) with auto-zone toggle, road type picker, marking tool, footpath tool, point-of-interest marker, rail tool and station placer, zoning tool, lot draw, greenery brush, tree scatter, biome brush, place building, reference cards, eraser, measure. From M4: terrain brush, water tool, elevation import.
+**Map Editor tools:** select/move, road (straight, curve, delete) with auto-zone toggle, road type picker, marking tool, footpath tool, point-of-interest marker, rail tool and station placer, zoning tool, lot draw, greenery brush, tree scatter, regional pack brush, place building, reference cards, eraser, measure. From M4: terrain brush, water tool, elevation import.
 
 **Everywhere:** undo/redo (Ctrl+Z / Ctrl+Shift+Z), keyboard shortcuts for every tool, snapping toggle, and a status bar showing cursor position in meters.
 
@@ -161,13 +161,13 @@ Snapshots are a presentation layer: markup sits on the image, never on the map, 
 
 ## Building system
 
-Every building is described by its type, its biome and a seed; the seed makes randomness repeatable, so the same building looks the same in the browser and in the engine.
+Every building is described by its type, its regional pack and a seed; the seed makes randomness repeatable, so the same building looks the same in the browser and in the engine.
 
 **Shape drives the building.** Generation works the way Blackshark.ai populated Microsoft Flight Simulator: start from a footprint, then build up from it. Whatever shape a lot or drawn footprint has, the generator fits a building to it automatically.
 
 1. **Footprint:** the lot polygon minus the type's setbacks (front, side, rear), or a footprint drawn by hand.
 2. **Massing:** extrude to a floor count from the type's range; tall types may step back upper floors.
-3. **Roof:** pick a roof type the biome and type allow, and fit it to the footprint (gable along the long axis, hip on near-square shapes, flat on large or irregular ones).
+3. **Roof:** pick a roof type the regional pack and type allow, and fit it to the footprint (gable along the long axis, hip on near-square shapes, flat on large or irregular ones).
 4. **Facades:** split each wall into floors and bays, then place windows, doors and trim from the style kit, with the front door on the road-facing side.
 5. **Finish:** palette color, materials and small variations (porch, chimney, dormers, AC units) from the seed.
 
@@ -175,9 +175,9 @@ Irregular lots (corners, curved streets, wedges) are the point, not an edge case
 
 **Three ways to get a building:**
 
-1. **Auto-fill:** a zoned lot gets a building whose type is picked from the zone's use and density, and whose biome comes from the zone if a preset stamped one, otherwise from the biome region underneath.
-2. **Place by hand:** pick a building type and click a lot; the biome is still inherited unless overridden.
-3. **Custom design:** place a design made in the Building Designer (footprint, floors, roof, facade rules). It still inherits biome colors and materials unless they're locked.
+1. **Auto-fill:** a zoned lot gets a building whose type is picked from the zone's use and density, and whose regional pack comes from the zone if a preset stamped one, otherwise from the regional pack region underneath.
+2. **Place by hand:** pick a building type and click a lot; the regional pack is still inherited unless overridden.
+3. **Custom design:** place a design made in the Building Designer (footprint, floors, roof, facade rules). It still inherits regional pack colors and materials unless they're locked.
 
 **Randomize:** selecting a building and pressing Randomize (R) rolls a new seed, which picks a new color, window style, roof variant, floor count within the type's range, and setback. Randomize works on a multi-selection too, for rerolling a whole street. Any property can be locked so rerolls leave it alone.
 
@@ -185,10 +185,10 @@ Irregular lots (corners, curved streets, wedges) are the point, not an edge case
 
 1. A locked or manually set value on that building.
 2. The building type's rules (e.g. office towers: 8–30 floors, curtain-wall windows, flat roof).
-3. The biome's style kit (e.g. coastal New England: clapboard and shingle, white/grey/navy/barn red palette, double-hung windows, gable roofs).
+3. The regional pack's style kit (e.g. coastal New England: clapboard and shingle, white/grey/navy/barn red palette, double-hung windows, gable roofs).
 4. Global defaults.
 
-When a type and biome both offer options, the generator picks from the overlap using weights in the Style Library (a house in desert Southwest gets stucco and flat or tile roofs; the same house type in coastal New England gets clapboard and gables).
+When a type and regional pack both offer options, the generator picks from the overlap using weights in the Style Library (a house in desert Southwest gets stucco and flat or tile roofs; the same house type in coastal New England gets clapboard and gables).
 
 **Style kits store intent, not textures.** A kit says `windowStyle: "double-hung-6over6"` and `wallMaterial: "clapboard"`; the 3D preview draws a simple color and pattern for each, and the engine importer maps each name to real meshes and materials.
 
@@ -247,7 +247,9 @@ The editor and Style Library write the file; the preview, glTF export and engine
 }
 ```
 
-Null values mean "use the default" (a null speed limit uses the road type's; a null zone biome uses the region's). `sizeMeters` stays null until the map size is decided. `referenceCards` and snapshots are stripped on engine export.
+Null values mean "use the default" (a null speed limit uses the road type's; a null zone regional pack uses the region's). `sizeMeters` stays null until the map size is decided. `referenceCards` and snapshots are stripped on engine export.
+
+Regional packs were first called biomes, and the file keeps that name for them: `styleLibrary.biomes`, `biomeRegions`, and the `biome` field on zones, fills, presets and buildings.
 
 **Why `resolved` is stored:** the generator's output is written into the file, so an engine importer never has to re-run the browser's random logic to get the same result.
 
@@ -262,7 +264,7 @@ Most of this is generated automatically from road types, so the default case nee
 
 **Terrain** is stored as a heightmap (16-bit, one sample every 2 m) embedded in the world file as a base64 16-bit PNG so each map stays one file, plus a water layer with sea level, painted water bodies and approximate depth; every engine imports heightmaps natively.
 
-**Biome and building-type entries** hold palettes, allowed materials, window styles, roof types, floor ranges, weights and a weighted tree species list. Road types hold street-tree spacing; building types hold yard-tree counts. Seed data for the draft lists above ships with the app as a default `styleLibrary`.
+**Regional pack and building-type entries** hold palettes, allowed materials, window styles, roof types, floor ranges, weights and a weighted tree species list. Road types hold street-tree spacing; building types hold yard-tree counts. Seed data for the draft lists above ships with the app as a default `styleLibrary`.
 
 ## Tech stack and storage
 
@@ -284,8 +286,8 @@ Seven milestones; M1–M6 are the browser app, M7 is the engine importer. Each o
    - *Test:* draw a small grid of streets with a curved road, reload the page, and it's all still there.
 2. **M2 — Greenery, zones and rail (2D).** Ground-cover areas (park, lawn, forest, farmland), tree scatter brush, zoning tool with use and density, marking tool with lane connections and speed-limit overrides, footpaths, point-of-interest markers, rail tool with rail types, grades, named lines and stations (underground track dashed), automatic lot subdivision along road frontage, layer panel with show/hide/lock.
    - *Test:* zone both sides of a street residential and see evenly sized lots appear.
-3. **M3 — Buildings, biomes and Style Library (2D).** Biome brush, default style library (draft biomes and types), road creator UI, footprint-driven generation that fits buildings to any lot shape, auto-fill lots, auto-zone toggle and presets on the road tool, manual placement, street, yard and area-fill trees with biome species, inspector with seed, Randomize, per-property locks, style resolution. Buildings drawn as colored footprints with a roof-type glyph. 2D snapshots: frame, building highlights, shapes, text, VTT grid options, PNG export, saved and re-editable.
-   - *Test:* paint two biomes, fill a street that crosses them, and see the style change at the border; reroll one house and lock its color.
+3. **M3 — Buildings, regional packs and Style Library (2D).** Regional pack brush, default style library (draft regional packs and types), road creator UI, footprint-driven generation that fits buildings to any lot shape, auto-fill lots, auto-zone toggle and presets on the road tool, manual placement, street, yard and area-fill trees with regional pack species, inspector with seed, Randomize, per-property locks, style resolution. Buildings drawn as colored footprints with a roof-type glyph. 2D snapshots: frame, building highlights, shapes, text, VTT grid options, PNG export, saved and re-editable.
+   - *Test:* paint two regional packs, fill a street that crosses them, and see the style change at the border; reroll one house and lock its color.
 4. **M4 — Terrain and 3D, together.** Terrain and the 3D view arrive in the same milestone so they always match; everything before this is flat 2D. Terrain brushes, USGS elevation import with move/scale/rotate, water and coastline, approximate depth brush; roads grade to terrain and lots flatten under buildings. A three.js view that updates live as you paint, so houses pop up the moment a road is zoned: plain flat shading, road ribbons, rail track with elevated viaducts, trenches and subway portals, extruded buildings with roofs and palette colors, simple window patterns, instanced trees. Orbit and WASD fly camera; split or full-screen. 3D snapshots from any camera angle, with the same highlights, shapes and text, exported as PNG. This is the first milestone where the tool is truly usable.
    - *Test:* import the Marblehead Harbor elevation, scale it, auto-zone a road along the water, and fly down it in 3D as the houses appear.
 5. **M5 — Building Designer.** Footprint drawing, floor count and height, roof type, facade rules per side (window style and spacing, door position), live 3D preview, save to designs and place on the map.

@@ -429,11 +429,11 @@
       slider('density', 'Density'),
       slider('clearings', 'Clearings'),
       slider('undergrowth', 'Undergrowth'),
-      ui.field('Species', ui.select(ta.species || '', [['', 'From the biome'], ...Tr.SPECIES.map((s) => [s.id, s.name])], (v) => upd({ species: v || null }))),
+      ui.field('Species', ui.select(ta.species || '', [['', 'From the regional pack'], ...Tr.SPECIES.map((s) => [s.id, s.name])], (v) => upd({ species: v || null }))),
       ui.readout('Trees', String(TG.forArea(g).filter((t) => t.src.source !== 'under').length)),
       ui.readout('Bushes', String(TG.forArea(g).filter((t) => t.src.source === 'under').length)),
       ui.actions([h('button', { class: 'btn', onclick: () => D.transact('Reroll trees', () => { D.update(AREAS, ta.id, { seed: Math.floor(Math.random() * 100000) }); TG.clearRemovals('area', g.id); TG.clearRemovals('under', g.id); }) }, 'Reroll trees')]),
-      ui.note('Undergrowth is the bushes and ferns under the trees. Which ones grow comes from the biome.'),
+      ui.note('Undergrowth is the bushes and ferns under the trees. Which ones grow comes from the regional pack.'),
     ];
   };
 

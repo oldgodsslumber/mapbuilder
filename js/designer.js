@@ -789,7 +789,7 @@
     const own = d[key] != null, shownCol = own ? d[key] : (state.resolved && state.resolved[key]) || '#888888';
     const input = h('input', { type: 'color', value: shownCol, disabled: !own });
     input.addEventListener('change', () => upd({ [key]: input.value }));
-    return h('div', { class: 'lib-row dz-color' }, h('span', null, label), input, check('From the biome', !own, (on) => upd({ [key]: on ? null : shownCol })));
+    return h('div', { class: 'lib-row dz-color' }, h('span', null, label), input, check('From the regional pack', !own, (on) => upd({ [key]: on ? null : shownCol })));
   }
   // a door's own colour, or the colour its kind comes in
   function doorColorRow(o) {
@@ -816,7 +816,7 @@
         row('Roof', ui.select(p.roof || 'flat', opts('roofTypes'), (v) => updPart({ roof: v }))),
         row('Steeple', ui.num(p.spire || null, { min: 0, max: 80, step: 0.5, placeholder: 'none' }, (v) => updPart({ spire: v ? U.clamp(v, 0, 80) : 0 })), 'm tall; replaces the roof'),
         carries && !B.flatRoof(p.roof || 'flat') ? h('div', { class: 'note warn' }, 'Another section stands on this one: a flat roof here keeps this roof from poking up through it.') : null,
-        main && !B.flatRoof(d.roof) ? row('Roof material', ui.select(d.roofMaterial || '', [['', 'From the biome'], ...opts('roofMaterials').filter((x) => x[0] !== 'membrane')], (v) => upd({ roofMaterial: v || null }))) : null,
+        main && !B.flatRoof(d.roof) ? row('Roof material', ui.select(d.roofMaterial || '', [['', 'From the regional pack'], ...opts('roofMaterials').filter((x) => x[0] !== 'membrane')], (v) => upd({ roofMaterial: v || null }))) : null,
         !B.flatRoof(p.roof || 'flat') && n !== 4 ? h('div', { class: 'note' }, 'On this outline the roof is built one section per wing. An outline with odd angles gets a simple hip to a point, or a flat roof if it has dents.') : null,
         main ? row('Counts as', ui.select(d.buildingType, D.list(B.TYPES).map((t) => [t.id, t.name]), (v) => upd({ buildingType: v })), 'for the game') : null,
         main ? h('div', { class: 'checks wrap' }, FEATURES.map(([id, label]) => check(label, (d.features || []).includes(id), (on) => upd({ features: on ? [...(d.features || []), id] : d.features.filter((x) => x !== id) }), 'dz-feat-' + id))) : null,
@@ -859,12 +859,12 @@
             h('div', { class: 'dz-sidenav' }, h('button', { class: 'btn small', id: 'dz-hand', title: 'Turn this wall’s rows into separate doors and windows you can move, resize, add and remove', onclick: () => ((state.mode = 'wall'), editByHand()) }, 'Edit doors and windows by hand')),
           ]),
       section('Look',
-        row('Walls', ui.select(d.wallMaterial || '', [['', 'From the biome'], ...opts('wallMaterials')], (v) => upd({ wallMaterial: v || null }))),
-        row('Windows', ui.select(d.windowStyle || '', [['', 'From the biome'], ...opts('windowStyles')], (v) => upd({ windowStyle: v || null }))),
+        row('Walls', ui.select(d.wallMaterial || '', [['', 'From the regional pack'], ...opts('wallMaterials')], (v) => upd({ wallMaterial: v || null }))),
+        row('Windows', ui.select(d.windowStyle || '', [['', 'From the regional pack'], ...opts('windowStyles')], (v) => upd({ windowStyle: v || null }))),
         colorRow(d, 'wallColor', 'Wall colour'),
         colorRow(d, 'roofColor', 'Roof colour'),
         colorRow(d, 'trimColor', 'Trim colour'),
-        row('Preview biome', ui.select(state.biome || D.world.meta.baseBiome, D.list(B.BIOMES).map((x) => [x.id, x.name]), (v) => ((state.biome = v), render())))),
+        row('Preview regional pack', ui.select(state.biome || D.world.meta.baseBiome, D.list(B.BIOMES).map((x) => [x.id, x.name]), (v) => ((state.biome = v), render())))),
       res ? h('div', { class: 'note' }, `${Math.round(Math.abs(P.area(d.footprint)))} m² main footprint · ${1 + (d.sections || []).length} part${(d.sections || []).length ? 's' : ''} · ${r1(Math.max(d.floors * fhOf(d, d), ...(d.sections || []).map((s) => B.sectionBase(d, s) + s.floors * fhOf(d, s))))} m to the highest eaves`) : null,
     ];
   }

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 11;
+  const VERSION = 12;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -70,6 +70,28 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 11 -> 12: industry comes in three kinds by density: workshops (low), warehouses (medium),
+    // factories and distribution centers (high). A map made earlier is given the new types, the
+    // warehouse's fills move to medium (unless changed by hand), and the industrial buildings the
+    // map filled in itself pick their type again. Biomes are now called regional packs.
+    11(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary();
+      for (const id of ['workshop', 'factory', 'distribution-center']) {
+        const e = d.buildingTypes.find((x) => x.id === id);
+        if (e && !lib.buildingTypes.some((x) => x.id === id)) lib.buildingTypes.push(e);
+      }
+      const wh = lib.buildingTypes.find((x) => x.id === 'warehouse'), nw = d.buildingTypes.find((x) => x.id === 'warehouse');
+      const str = (f) => (f || []).map((x) => x.use + '/' + x.density + ':' + x.w).join(',');
+      if (wh && nw && str(wh.fills) === MB.defaults.industryBefore.warehouseFills) wh.fills = nw.fills;
+      const pr = (lib.autoZonePresets || []).find((x) => x.id === 'region-res-low');
+      if (pr && pr.name === 'Biome under the road · residential · low') pr.name = 'Regional pack under the road · residential · low';
+      if ((w.buildings || []).length) {
+        w.pendingRetype = ['industrial'];
+        w.pendingRelook = true;
+      }
+    },
     // 10 -> 11: Old Town Marblehead is laid out as it is built: narrow lots, smaller houses
     // (mostly two floors), a lighter palette, and runs of row houses. Entries the map's owner
     // changed are kept; where Old Town is in use, lots are laid out and buildings looked over again.

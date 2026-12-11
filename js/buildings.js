@@ -156,8 +156,11 @@
     let front = sb.front + (extraSetback || 0), rear = sb.rear;
     // A warehouse or works stands back from the street behind a truck court, with a lane down one
     // side (furniture.js lays out the yard in the room this leaves).
-    const yardy = B.character(type) === 'warehouse' && lotDepth >= 30;
-    if (yardy) front = Math.max(front, U.clamp(lotDepth * 0.4, 14, 32));
+    // A workshop keeps a smaller yard and no lane; a factory a shallower court and its tank
+    // yard out back (the type's rear setback).
+    const chr = B.character(type), works = B.WORKS.includes(chr);
+    const yardy = works && lotDepth >= (chr === 'workshop' ? 24 : 30);
+    if (yardy) front = Math.max(front, chr === 'workshop' ? U.clamp(lotDepth * 0.32, 10, 16) : chr === 'factory' ? U.clamp(lotDepth * 0.3, 14, 26) : U.clamp(lotDepth * 0.4, 14, 32));
     // On a shallow lot, give up yard before giving up the building.
     const minDepth = Math.min(8, lotDepth * 0.6);
     if (lotDepth - front - rear < minDepth) {
@@ -169,14 +172,17 @@
     if (lotExt.u1 - lotExt.u0 - 2 * side < 5) side = Math.max(0, (lotExt.u1 - lotExt.u0 - 5) / 2);
     const buildable = side > 0.05 ? P.offset([{ polygon: lot.polygon }], -side) : [{ polygon: lot.polygon, holes: [] }];
     if (!buildable.length) return null;
-    const v0 = lotExt.v0 + front, v1 = Math.min(lotExt.v1 - rear, v0 + type.maxDepth);
+    // a type with a minimum size comes in sizes between that and its maximum, picked per building
+    const sz = B.rng(seed, 'size'), maxD = type.minDepth ? Math.min(type.maxDepth, type.minDepth + sz() * Math.max(0, type.maxDepth - type.minDepth)) : type.maxDepth;
+    const maxW = type.minWidth ? Math.min(type.maxWidth, type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth)) : type.maxWidth;
+    const v0 = lotExt.v0 + front, v1 = Math.min(lotExt.v1 - rear, v0 + maxD);
     // A driveway strip is kept clear down one side of the house when the lot is wide enough.
-    let drive = yardy ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
+    let drive = yardy && chr !== 'workshop' ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
     const fullW = lotExt.u1 - lotExt.u0 - 2 * side;
     if (drive && fullW - drive < 7) drive = fullW - 7 >= 2.5 ? fullW - 7 : 0;
     const driveLeft = drive > 0 && B.rng(seed, 'drive')() < 0.5;
     const availW = fullW - drive;
-    const bw = Math.min(availW, type.maxWidth);
+    const bw = Math.min(availW, maxW);
     const slack = availW - bw;
     const u0 = lotExt.u0 + side + (driveLeft ? drive : 0) + slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5;
     const rect = (ua, ub, va, vb) => ({ polygon: [f.world(ua, va), f.world(ub, va), f.world(ub, vb), f.world(ua, vb)], holes: [] });
@@ -440,7 +446,8 @@
     return B.resolveWith(b, lot, B.design(b.designId));
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
-  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse' };
+  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse' };
+  B.WORKS = ['warehouse', 'workshop', 'factory']; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
   B.resolveWith = function (b, lot, design) {
@@ -528,7 +535,12 @@
     else if (ch === 'gas') feats.push('pump-canopy');
     else if (ch === 'strip') feats.push('shop-canopy');
     else if (ch === 'shop') feats.push('shop-canopy');
-    else if (ch === 'warehouse') feats.push('loading-doors');
+    else if (ch === 'warehouse' || ch === 'workshop') feats.push('loading-doors');
+    else if (ch === 'factory') {
+      feats.push('loading-doors');
+      if (B.flatRoof(roof)) feats.push('roof-monitors'); // rows of north lights along the roof
+      if (fr() < 0.75) feats.push('smokestack');
+    }
     else if (ch === 'school') feats.push('entrance-canopy');
     else if (ch === 'hall') {
       feats.push('portico');
@@ -787,6 +799,18 @@
     setTimeout(() => {
       if (!D.world || !D.world.pendingRelook || D.inTx()) return;
       delete D.world.pendingRelook;
+      // a newer version may bring new building types for some uses: buildings the map filled in
+      // itself (not ones set by hand) pick their type again from the zone
+      const retype = D.world.pendingRetype;
+      delete D.world.pendingRetype;
+      if (Array.isArray(retype)) {
+        for (const b of D.list(BUILD).slice()) {
+          const lot = D.get(LOTS, b.lot), zone = lot && lot.zone && D.get(Z.ZONES, lot.zone);
+          if (b.manual || b.designId || !zone || !retype.includes(zone.use)) continue;
+          const ty = B.typeFor(lot, b.seed);
+          if (ty !== b.buildingType) D.update(BUILD, b.id, { buildingType: ty });
+        }
+      }
       B.relook();
       D.clearHistory(); // part of opening the file, not an edit to undo
     }, 0);
@@ -1012,9 +1036,9 @@
       }
       const biomes = new Set(list.map((b) => b.resolved && b.resolved.biome));
       const biomeLocked = list.every((b) => b.overrides && b.overrides.biome);
-      out.push(h('div', { class: 'field prop' }, h('span', null, 'Biome'), h('span', { class: 'propctl' },
+      out.push(h('div', { class: 'field prop' }, h('span', null, 'Regional pack'), h('span', { class: 'propctl' },
         ui.select(biomes.size === 1 ? [...biomes][0] : '', [...(biomes.size === 1 ? [] : [['', 'Mixed']]), ...D.list(BIOMES).map((b) => [b.id, b.name])], (v) => v && B.setOverride(list, 'biome', v)),
-        h('button', { class: 'mini' + (biomeLocked ? ' on' : ''), title: biomeLocked ? 'Set by hand. Click to inherit the biome from the zone or region again.' : 'Inherited from the zone or biome region. Click to pin it.', html: ui.icon(biomeLocked ? 'lock' : 'unlock', 16), onclick: () => B.setLock(list, 'biome', !biomeLocked) }))));
+        h('button', { class: 'mini' + (biomeLocked ? ' on' : ''), title: biomeLocked ? 'Set by hand. Click to inherit the regional pack from the zone or region again.' : 'Inherited from the zone or regional pack region. Click to pin it.', html: ui.icon(biomeLocked ? 'lock' : 'unlock', 16), onclick: () => B.setLock(list, 'biome', !biomeLocked) }))));
       if (one) out.push(ui.field('Seed', ui.num(one.seed, { min: 0, step: 1 }, (v) => v != null && D.transact('Set seed', () => D.update(BUILD, one.id, { seed: Math.round(v) })))));
       out.push(ui.actions([h('button', { class: 'btn primary', title: 'Roll a new seed: new colour, windows, roof, floors and setback. Locked properties stay. (R)', onclick: () => B.randomize(list) }, 'Randomize (R)'), ui.deleteBtn()]));
       for (const p of B.PROPS) out.push(propControl(p, list));
@@ -1053,7 +1077,7 @@
         const set = (patch) => D.transact('Change zone', () => Z.setZone(zone.segment, zone.side, patch.use || zone.use, patch.density || zone.density, 'biome' in patch ? { biome: patch.biome } : null));
         out.push(ui.field('Zone use', ui.select(zone.use, Z.USES.map((u) => [u.id, u.name]), (v) => set({ use: v }))));
         out.push(ui.field('Density', ui.select(zone.density, Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)]), (v) => set({ density: v }))));
-        out.push(ui.field('Zone biome', ui.select(zone.biome || '', [['', 'From the biome region'], ...D.list(BIOMES).map((x) => [x.id, x.name])], (v) => set({ biome: v || null }))));
+        out.push(ui.field('Zone regional pack', ui.select(zone.biome || '', [['', 'From the regional pack region'], ...D.list(BIOMES).map((x) => [x.id, x.name])], (v) => set({ biome: v || null }))));
         out.push(ui.note('Zone settings apply to every lot on this side of the road segment.'));
       }
       const actions = [];
@@ -1278,18 +1302,18 @@
   // ---- Biome brush -------------------------------------------------------------------------
 
   MB.areas.define({
-    id: 'biomes', name: 'Biome regions', order: 15, path: 'biomeRegions', field: 'biome', idPrefix: 'b', optKey: 'biome', alpha: 0.2, fieldLabel: 'Biome',
+    id: 'biomes', name: 'Regional packs', order: 15, path: 'biomeRegions', field: 'biome', idPrefix: 'b', optKey: 'biome', alpha: 0.2, fieldLabel: 'Regional pack',
     kinds: () => D.list(BIOMES).map((b) => ({ id: b.id, name: b.name, color: b.color, edge: b.color })),
     make: (biome) => ({ biome }),
     tool: {
-      id: 'biome', name: 'Biome brush', short: 'Biome', key: 'i', group: 'nature',
+      id: 'biome', name: 'Regional pack brush', short: 'Region', key: 'i', group: 'nature',
       icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
       inspector() {
         const ui = MB.ui;
         return [
-          ui.title('Biomes'),
-          ui.field('Everywhere else', ui.select(D.world.meta.baseBiome, D.list(BIOMES).map((b) => [b.id, b.name]), (v) => D.transact('Change base biome', () => D.update('meta', null, { baseBiome: v })))),
-          ui.note('Every point belongs to exactly one biome: a painted region, or the base biome where nothing is painted. Buildings and trees take their look from it unless a zone or the building itself overrides it.'),
+          ui.title('Regional packs'),
+          ui.field('Everywhere else', ui.select(D.world.meta.baseBiome, D.list(BIOMES).map((b) => [b.id, b.name]), (v) => D.transact('Change base regional pack', () => D.update('meta', null, { baseBiome: v })))),
+          ui.note('Every point belongs to exactly one regional pack: a painted region, or the base pack where nothing is painted. Buildings and trees take their look from it unless a zone or the building itself overrides it.'),
         ];
       },
     },

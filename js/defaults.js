@@ -250,7 +250,7 @@
     T({ id: 'gas-station', name: 'Gas station', fills: F('commercial/low:1'), floors: [1, 1], floorHeight: 4, setbacks: { front: 10, side: 6, rear: 6 }, maxWidth: 14, maxDepth: 9, roofTypes: ['flat'], windowStyles: ['storefront'] }),
     T({ id: 'office-low-rise', name: 'Office low-rise', fills: F('office/low:5,office/medium:3,commercial/high:2'), floors: [2, 5], floorHeight: 3.8, setbacks: { front: 5, side: 3, rear: 5 }, maxWidth: 50, maxDepth: 30, roofTypes: ['flat', 'hip'], windowStyles: ['ribbon', 'curtain-wall', 'small-punched'], yardTrees: [0, 2] }),
     T({ id: 'office-tower', name: 'Office tower', fills: F('office/high:5,office/medium:1,commercial/high:2'), floors: [8, 30], floorHeight: 3.9, setbacks: { front: 3, side: 2, rear: 3 }, maxWidth: 60, maxDepth: 45, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'concrete', 'stone', 'metal-panel'], stepBack: true }),
-    T({ id: 'warehouse', name: 'Warehouse / industrial', fills: F('industrial/low:5,industrial/medium:5,industrial/high:5'), floors: [1, 2], floorHeight: 5.5, setbacks: { front: 8, side: 4, rear: 4 }, maxWidth: 120, maxDepth: 80, roofTypes: ['flat', 'gable', 'shed'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['metal-panel', 'brick', 'concrete'] }),
+    T({ id: 'warehouse', name: 'Warehouse / industrial', fills: F('industrial/low:2,industrial/medium:5,industrial/high:2'), floors: [1, 2], floorHeight: 5.5, setbacks: { front: 8, side: 4, rear: 4 }, maxWidth: 120, maxDepth: 80, roofTypes: ['flat', 'gable', 'shed'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['metal-panel', 'brick', 'concrete'] }),
     T({ id: 'civic-school', name: 'School', fills: F('civic/low:3,civic/medium:3'), floors: [1, 3], floorHeight: 3.8, setbacks: { front: 10, side: 6, rear: 8 }, maxWidth: 70, maxDepth: 40, roofTypes: ['flat', 'hip', 'gable'], yardTrees: [1, 4], notch: 0.5 }),
     T({ id: 'civic-town-hall', name: 'Town hall', fills: F('civic/medium:2,civic/high:3'), floors: [2, 3], floorHeight: 4.2, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 36, maxDepth: 28, roofTypes: ['hip', 'mansard', 'gable'], windowStyles: ['arched', 'double-hung-6over6', 'double-hung-2over2'], yardTrees: [1, 3] }),
     T({ id: 'civic-church', name: 'Church', fills: F('civic/low:2'), floors: [1, 2], floorHeight: 6, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 20, maxDepth: 34, roofTypes: ['gable'], windowStyles: ['arched'], yardTrees: [1, 3] }),
@@ -274,6 +274,15 @@
     fills: [{ use: 'residential', density: 'low', w: 0.6, biome: 'old-town-marblehead' }, { use: 'residential', density: 'medium', w: 1.6, biome: 'old-town-marblehead' }],
     floors: [2, 3], tallShare: 0.3, floorHeight: 2.8, setbacks: { front: 0.8, side: 0, rear: 6 }, driveway: 0, maxWidth: 16, maxDepth: 8, roofTypes: ['gable', 'gambrel'], yardTrees: [0, 1], notch: 0,
   }));
+  // Industry by density. Low: workshops with a few roll-up bays and a small yard (a garage, a
+  // contractor, a fabricator). Medium: the warehouse with its truck court. High: factories (several
+  // tall floors, roof lights, a stack, tanks out back) and big distribution sheds.
+  buildingTypes.push(
+    T({ id: 'workshop', name: 'Workshop / small works', character: 'workshop', fills: F('industrial/low:6,industrial/medium:1'), floors: [1, 1], floorHeight: 5, setbacks: { front: 10, side: 3, rear: 4 }, driveway: 0, minWidth: 15, maxWidth: 30, minDepth: 11, maxDepth: 20, roofTypes: ['flat', 'shed', 'gable'], windowStyles: ['small-punched', 'industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal', 'concrete', 'painted-brick'] }),
+    T({ id: 'factory', name: 'Factory / plant', character: 'factory', fills: F('industrial/high:5,industrial/medium:1'), floors: [2, 4], floorHeight: 5.5, setbacks: { front: 8, side: 5, rear: 14 }, maxWidth: 140, maxDepth: 70, roofTypes: ['flat', 'parapet'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete', 'metal-panel', 'corrugated-metal'] }),
+    T({ id: 'distribution-center', name: 'Distribution center', character: 'warehouse', fills: F('industrial/high:3'), floors: [1, 1], floorHeight: 11, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 200, maxDepth: 120, roofTypes: ['flat', 'parapet'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'concrete'] }),
+  );
+  const industryBefore = { warehouseFills: 'industrial/low:5,industrial/medium:5,industrial/high:5' };
   const oldTownBefore = { wallColors: '#7c2f2a,#d1b060,#e8dcc0,#f2efe6,#5f7a92,#8f9a7c,#8a9aa3,#6b5644,#4f5d48,#b8734f,#3d4347' };
 
   // What a building type is built as: it decides the pieces only that kind of building has (a
@@ -294,7 +303,7 @@
       }
     }
   };
-  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station']];
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['factory', 'Factory'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),
@@ -313,7 +322,7 @@
     { id: 'old-town-res-medium', name: 'Old Town Marblehead · residential · medium', biome: 'old-town-marblehead', use: 'residential', density: 'medium' },
     { id: 'coastal-com-low', name: 'Coastal New England · commercial · low', biome: 'coastal-new-england', use: 'commercial', density: 'low' },
     { id: 'downtown-office-high', name: 'Dense downtown · office · high', biome: 'dense-downtown', use: 'office', density: 'high' },
-    { id: 'region-res-low', name: 'Biome under the road · residential · low', biome: null, use: 'residential', density: 'low' },
+    { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
   ];
 
   applyAdded(biomes, buildingTypes);
@@ -321,6 +330,7 @@
 
   MB.defaults = {
     oldTownBefore,
+    industryBefore,
     vocab,
     applyAdded,
     applyLooks,

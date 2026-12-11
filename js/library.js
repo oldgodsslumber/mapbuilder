@@ -10,7 +10,7 @@
 
   const TABS = [
     { id: 'roadTypes', name: 'Road types', one: 'road type', prefix: 'road-' },
-    { id: 'biomes', name: 'Biomes', one: 'biome', prefix: 'biome-' },
+    { id: 'biomes', name: 'Regional packs', one: 'regional pack', prefix: 'biome-' },
     { id: 'buildingTypes', name: 'Building types', one: 'building type', prefix: 'type-' },
     { id: 'autoZonePresets', name: 'Auto-zone presets', one: 'preset', prefix: 'preset-' },
   ];
@@ -24,7 +24,7 @@
     const n = (count, what) => count && out.push(count + ' ' + what + (count > 1 ? 's' : ''));
     if (tab === 'roadTypes') n(w.roads.segments.filter((s) => s.roadType === id).length, 'road segment');
     if (tab === 'biomes') {
-      if (w.meta.baseBiome === id) out.push('the base biome');
+      if (w.meta.baseBiome === id) out.push('the base regional pack');
       n(w.biomeRegions.filter((r) => r.biome === id).length, 'painted region');
       n(w.zones.filter((z) => z.biome === id).length, 'zone');
       n(w.buildings.filter((b) => b.overrides && b.overrides.biome === id).length, 'pinned building');
@@ -106,7 +106,7 @@
   function allowed(tab, item, key, kind, title) {
     const cur = item[key];
     return section(title,
-      check('Anything the biome offers', !cur, (on) => update(tab, item.id, { [key]: on ? null : optionsFor(kind).map((o) => o[0]) })),
+      check('Anything the regional pack offers', !cur, (on) => update(tab, item.id, { [key]: on ? null : optionsFor(kind).map((o) => o[0]) })),
       cur ? h('div', { class: 'checks wrap' }, optionsFor(kind).map(([v, label]) => check(label, cur.includes(v), (on) => {
         const next = on ? [...cur, v] : cur.filter((x) => x !== v);
         if (next.length) update(tab, item.id, { [key]: next });
@@ -206,7 +206,7 @@
       const color = h('input', { type: 'color', value: b.color });
       color.addEventListener('change', () => update(tab, b.id, { color: color.value }));
       return [
-        section('Map', row('Region tint', color, 'colour of this biome\'s regions on the map')),
+        section('Map', row('Region tint', color, 'colour of this pack\'s regions on the map')),
         h('div', { class: 'lib-cols' },
           weighted(tab, b, 'wallColors', 'color', 'Wall colours'),
           weighted(tab, b, 'roofColors', 'color', 'Roof colours'),
@@ -234,20 +234,22 @@
         h('div', { class: 'lib-cols two' },
           section('Size',
             pair('floors', { min: 1, max: 80, step: 1 }, 'fewest / most', 'Floors'),
-            num(t, tab, 'floorHeight', { min: 2.4, max: 8, step: 0.1 }, 'm per floor', 'Floor height'),
+            num(t, tab, 'floorHeight', { min: 2.4, max: 14, step: 0.1 }, 'm per floor', 'Floor height'),
             num(t, tab, 'maxWidth', { min: 4, max: 200, step: 1 }, 'm along the street', 'Widest'),
-            num(t, tab, 'maxDepth', { min: 4, max: 200, step: 1 }, 'm back from the street', 'Deepest')),
+            num(t, tab, 'minWidth', { min: 0, max: 200, step: 1 }, 'm; 0 = always the widest that fits', 'Narrowest'),
+            num(t, tab, 'maxDepth', { min: 4, max: 200, step: 1 }, 'm back from the street', 'Deepest'),
+            num(t, tab, 'minDepth', { min: 0, max: 200, step: 1 }, 'm; 0 = always the deepest that fits', 'Shallowest')),
           section('Setbacks', sb('front', 'Front'), sb('side', 'Each side'), sb('rear', 'Rear')),
           section('Shape',
             row('L-shaped', ui.num(Math.round((t.notch || 0) * 100), { min: 0, max: 100, step: 5 }, (v) => set({ notch: U.clamp(v || 0, 0, 100) / 100 })), '% of buildings get a corner notch'),
             row('Built as', ui.select(MB.buildings.character(t), MB.defaults.vocab.characters, (v) => set({ character: v }))),
             row('Tower', check('Step the upper floors back', t.stepBack, (on) => set({ stepBack: on }))),
             pair('yardTrees', { min: 0, max: 12, step: 1 }, 'fewest / most per lot', 'Yard trees'))),
-        section('Auto-fill', h('div', { class: 'note' }, 'Zones that fill with this type. A zone picks among every type listed for its use and density, by weight. A fill tied to one biome takes over there: where a biome has fills of its own, only those are used.'),
+        section('Auto-fill', h('div', { class: 'note' }, 'Zones that fill with this type. A zone picks among every type listed for its use and density, by weight. A fill tied to one regional pack takes over there: where a pack has fills of its own, only those are used.'),
           h('div', { class: 'wlist' }, fills.map((f, i) => h('div', { class: 'wrow' },
             ui.select(f.use, Z.USES.map((u) => [u.id, u.name]), (v) => setFill(i, { use: v })),
             ui.select(f.density, Z.DENSITIES.map((d) => [d, d + ' density']), (v) => setFill(i, { density: v })),
-            ui.select(f.biome || '', [['', 'any biome'], ...D.list('styleLibrary.biomes').map((b) => [b.id, 'only ' + b.name])], (v) => setFill(i, { biome: v || undefined })),
+            ui.select(f.biome || '', [['', 'any regional pack'], ...D.list('styleLibrary.biomes').map((b) => [b.id, 'only ' + b.name])], (v) => setFill(i, { biome: v || undefined })),
             ui.num(f.w, { min: 1, max: 20, step: 1, title: 'Weight' }, (v) => setFill(i, { w: U.clamp(Math.round(v || 1), 1, 20) })),
             h('button', { class: 'mini', title: 'Remove', onclick: () => set({ fills: fills.filter((x, j) => j !== i) }) }, '×')))),
           h('button', { class: 'btn small', onclick: () => set({ fills: [...fills, { use: 'residential', density: 'low', w: 1 }] }) }, '+ Add')),
@@ -263,7 +265,7 @@
       const set = (patch) => update(tab, p.id, patch);
       return [
         section('What new roads get',
-          row('Biome', ui.select(p.biome || '', [['', 'Whatever biome is under the road'], ...D.list(pathOf('biomes')).map((b) => [b.id, b.name])], (v) => set({ biome: v || null }))),
+          row('Regional pack', ui.select(p.biome || '', [['', 'Whatever regional pack is under the road'], ...D.list(pathOf('biomes')).map((b) => [b.id, b.name])], (v) => set({ biome: v || null }))),
           row('Zone use', ui.select(p.use, Z.USES.map((u) => [u.id, u.name]), (v) => set({ use: v }))),
           row('Density', ui.select(p.density, Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)]), (v) => set({ density: v })))),
         h('div', { class: 'note' }, 'Turn on Auto-zone in the Road tool and pick a preset: each road you draw zones both sides and fills with buildings in one step.'),
@@ -319,5 +321,5 @@
   };
   L.usage = usage;
 
-  ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'library-btn', title: 'Road types, biomes, building types and auto-zone presets', onclick: () => L.open() }, 'Style Library'));
+  ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'library-btn', title: 'Road types, regional packs, building types and auto-zone presets', onclick: () => L.open() }, 'Style Library'));
 })();

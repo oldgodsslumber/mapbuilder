@@ -314,8 +314,8 @@
       if (one && one.source) {
         const s = one.source;
         extra.push(ui.readout('Traced from', (s.name ? s.name + ' · ' : '') + 'OpenStreetMap'));
-        if (s.known && s.known.length) extra.push(ui.note('Taken from the real building: ' + s.known.join(', ') + '. Everything else was filled in from the building type and biome, and can be changed below.'));
-        else extra.push(ui.note('The map only records this building\'s outline, so its floors, roof and colours were filled in from the building type and biome. Set them below to match the real one.'));
+        if (s.known && s.known.length) extra.push(ui.note('Taken from the real building: ' + s.known.join(', ') + '. Everything else was filled in from the building type and regional pack, and can be changed below.'));
+        else extra.push(ui.note('The map only records this building\'s outline, so its floors, roof and colours were filled in from the building type and regional pack. Set them below to match the real one.'));
       }
       const btns = [];
       if (one) btns.push(h('button', { class: 'btn', title: 'Make every wall parallel or square to the main direction (only when the outline is already close to that)', onclick: () => {

@@ -90,6 +90,16 @@
     }
   }
   const w3 = (x, y, z) => [x, z, -y]; // map point + height -> three position
+  // An upright cylinder (a stack, a tank) on map point (x, y) from height za to zb, capped on top.
+  function cyl(geo, x, y, za, zb, r, n, k, capK) {
+    const P3 = (i, z) => w3(x + r * Math.cos((i / n) * 2 * Math.PI), y - r * Math.sin((i / n) * 2 * Math.PI), z);
+    const c = w3(x, y, zb);
+    for (let i = 0; i < n; i++) {
+      const sk = i % 2 ? shadeRgb(k, 0.94) : k;
+      geo.quad(P3(i, za), P3(i, zb), P3(i + 1, zb), P3(i + 1, za), sk);
+      if (capK) geo.tri(c, P3(i + 1, zb), P3(i, zb), capK);
+    }
+  }
   function clear(group) {
     for (const c of group.children.slice()) {
       group.remove(c);
@@ -1271,7 +1281,7 @@
   // and glass), shop (glazed ground floor only), house, or block (everything else of size).
   function facadeKind(r, type, fp, fh) {
     const ws = r.windowStyle, ch = B.character(type);
-    if (ch === 'warehouse') return 'industrial';
+    if (B.WORKS.includes(ch)) return 'industrial';
     if (ch === 'church') return 'hall';
     if (ch === 'strip' || ch === 'gas') return 'shop';
     if (ch === 'firehouse' || ch === 'school' || ch === 'hall') return ws === 'ribbon' ? 'band' : 'block';
@@ -1452,6 +1462,7 @@
       cap(geo, roofPoly, top + 0.12, roofCol);
       if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol, isHouse);
       peak = top + lip;
+      if (r.features.includes('roof-monitors') && !b._sec) roofMonitors(geo, roofPoly, r, top + 0.12, roofCol);
       if (r.features.includes('ac-units')) {
         const c = P.centroid(roofPoly);
         geo.box(c[0], top + 0.7, -c[1], 1.1, 0.6, 0.8, 0.3, col(0x9aa0a6));
@@ -1459,6 +1470,22 @@
     } else if (r.features.includes('chimney') && r.ridge) {
       const p = [r.ridge[0][0] * 0.7 + r.ridge[1][0] * 0.3, r.ridge[0][1] * 0.7 + r.ridge[1][1] * 0.3];
       geo.box(p[0], (top + peak) / 2 + 0.6, -p[1], 0.35, (peak - top) / 2 + 0.9, 0.35, 0, col(0x7a4a3c));
+    }
+    if (r.features.includes('smokestack') && !b._sec) {
+      // a stack rising from near the back corner of the works, banded near the top
+      const fi = frontWallOf(fp, r.frontDir);
+      if (fi >= 0) {
+        const a = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - a[0], q[1] - a[1]);
+        const tx = (q[0] - a[0]) / len, ty = (q[1] - a[1]) / len;
+        let dep = 0;
+        for (const p of fp) dep = Math.max(dep, (p[0] - a[0]) * -ty + (p[1] - a[1]) * tx);
+        const sr = B.rng(b.seed, 'stack'), at = sr() < 0.5 ? 0.82 : 0.18, rad = 1.1 + sr() * 0.7, hgt = r.height + 14 + sr() * 12;
+        const sx = a[0] + tx * len * at - ty * dep * 0.78, sy = a[1] + ty * len * at + tx * dep * 0.78;
+        const brick = sr() < 0.55, k = brick ? col(0x8a4a3a) : col(0xb4b1aa);
+        cyl(geo, sx, sy, z0, z0 + hgt, rad, 14, k, col(0x1e1f21));
+        cyl(geo, sx, sy, z0 + hgt - 2.2, z0 + hgt - 0.2, rad + 0.12, 14, brick ? col(0x3a3d42) : col(0x9a3a2e), null);
+        peak = Math.max(peak, z0 + hgt);
+      }
     }
     if (r.features.includes('cupola')) {
       // a small lantern with a pointed cap, on the middle of the roof
@@ -1704,7 +1731,7 @@
       }
     }
     const yd = !rules && !b._sec && MB.furniture && MB.furniture.yard ? MB.furniture.yard(b) : null;
-    if (yd && yd.docks.length) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
+    if (yd && (yd.docks.length || yd.bays.length)) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
     if (!lowDetail && fk !== 'band' && !(B.character(type) === 'office' && r.floors > 6)) windowTrim(geo, wins, winStart, wc, r.wallMaterial, wallCol); // office towers and glass fronts have none
     if (lift > 0 && !lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
   }
@@ -1806,6 +1833,32 @@
     geo.quad(v[1], v[5], v[6], v[2], k);
     geo.quad(v[3], v[7], v[4], v[0], k);
   }
+  // A factory's north lights: a sawtooth of glazed teeth across a flat roof, each a steep glass
+  // face and a long slope back down, running parallel to the front wall.
+  function roofMonitors(geo, poly, r, z, roofCol) {
+    if (poly.length !== 4) return;
+    const fi = frontWallOf(poly, r.frontDir);
+    if (fi < 0) return;
+    const a = poly[fi], q = poly[(fi + 1) % 4], len = Math.hypot(q[0] - a[0], q[1] - a[1]);
+    const tx = (q[0] - a[0]) / len, ty = (q[1] - a[1]) / len, ix = -ty, iy = tx; // along the front, into the building
+    let dep = Infinity;
+    for (const p of poly) {
+      const d = (p[0] - a[0]) * ix + (p[1] - a[1]) * iy;
+      if (d > 1) dep = Math.min(dep, d);
+    }
+    if (!isFinite(dep) || dep < 12 || len < 12) return;
+    const tooth = 6.5, n = Math.min(10, Math.floor((dep - 5) / (tooth + 0.8))), hT = 2.3;
+    const glass = col(0x3a4a58), slope = shadeRgb(roofCol, 1.08), end = shadeRgb(roofCol, 0.85);
+    const P3 = (u, d, h) => w3(a[0] + tx * u + ix * d, a[1] + ty * u + iy * d, h);
+    const u0 = 2.5, u1 = len - 2.5, s0 = (dep - n * (tooth + 0.8)) / 2;
+    for (let i = 0; i < n; i++) {
+      const d0 = s0 + i * (tooth + 0.8), d1 = d0 + tooth;
+      geo.quad(P3(u0, d0, z), P3(u1, d0, z), P3(u1, d0, z + hT), P3(u0, d0, z + hT), glass); // the glass, to the street side
+      geo.quad(P3(u0, d0, z + hT), P3(u1, d0, z + hT), P3(u1, d1, z), P3(u0, d1, z), slope);
+      geo.tri(P3(u0, d0, z), P3(u0, d0, z + hT), P3(u0, d1, z), end);
+      geo.tri(P3(u1, d0, z), P3(u1, d1, z), P3(u1, d0, z + hT), end);
+    }
+  }
   // A works with a truck court (furniture.js F.yard): its front wall is given over to loading
   // docks, roll-up doors up at the height of a trailer's bed, with the office at one end: a door
   // and two rows of windows. Whatever the wall had before is taken off.
@@ -1816,7 +1869,8 @@
     const tx = (q[0] - a[0]) / len, ty = (q[1] - a[1]) / len, nx = ty, ny = -tx;
     for (let i = wins.length - 1; i >= from; i--) {
       const w = wins[i];
-      if (w.nx * nx + w.ny * ny > 0.99 && Math.abs((w.x - a[0]) * nx + (w.y - a[1]) * ny) < 0.3) wins.splice(i, 1);
+      // (a works of several floors keeps the windows of its upper floors)
+      if (w.nx * nx + w.ny * ny > 0.99 && Math.abs((w.x - a[0]) * nx + (w.y - a[1]) * ny) < 0.3 && (r.floors < 2 || w.z < z0 + fh)) wins.splice(i, 1);
     }
     const along = (pu) => {
       const p = yd.world(pu, yd.wall.v);
@@ -1825,9 +1879,12 @@
     const at = (d, z, w, h, k, frame, role, extra) => wins.push(Object.assign({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame, solid: role >= 2, role }, extra));
     const door = col(0xb4b8bc), dframe = col(0x8f9498), glass = col(0x26323e);
     for (const du of yd.docks) at(along(du), z0 + 1.2 + 1.45, 2.7, 2.9, door, dframe, 2.8);
+    // a workshop's bays: tall roll-up doors at ground level
+    for (const bu of yd.bays) at(along(bu), z0 + 2.05, 3.6, 4.0, door, dframe, 2.8);
     // the office end
-    const ou0 = yd.office === 'lo' ? yd.wall.u0 + 0.8 : yd.docks.length ? yd.docks[yd.docks.length - 1] + 2.6 : yd.wall.u1 - 9;
-    const ou1 = yd.office === 'lo' ? (yd.docks.length ? yd.docks[0] - 2.6 : yd.wall.u0 + 9) : yd.wall.u1 - 0.8;
+    const op = yd.docks.length ? yd.docks : yd.bays, gap = yd.docks.length ? 2.6 : 3.1;
+    const ou0 = yd.office === 'lo' ? yd.wall.u0 + 0.8 : op.length ? op[op.length - 1] + gap : yd.wall.u1 - 9;
+    const ou1 = yd.office === 'lo' ? (op.length ? op[0] - gap : yd.wall.u0 + 9) : yd.wall.u1 - 0.8;
     const ow = ou1 - ou0;
     if (ow < 3) return;
     const dd = along(yd.office === 'lo' ? ou1 - 1.2 : ou0 + 1.2);
@@ -1836,7 +1893,7 @@
     for (let k = 0; k < nwin; k++) {
       const d = along(w0 + ((ow - 2.6) * (k + 0.5)) / nwin);
       at(d, z0 + 1.6, 1.5, 1.3, glass, trim, 1, { use: 2 + 0.01 * k });
-      if (r.height > 5.2) at(d, z0 + Math.min(r.height - 1.3, 4.4), 1.5, 1.2, glass, trim, 1, { use: 2 + 0.01 * k });
+      if (r.height > 5.2 && r.floors < 2) at(d, z0 + Math.min(r.height - 1.3, 4.4), 1.5, 1.2, glass, trim, 1, { use: 2 + 0.01 * k });
     }
   }
   // Sills under the windows and caps over windows and doors: painted boards on a sided wall,
@@ -2422,6 +2479,7 @@
       };
       sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
       if (y.lane) sheet(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1, asphalt, 0.07);
+      if (y.back) sheet(y.back.u0, y.back.u1, y.back.v0, y.back.v1, apronK, 0.07);
       // the gateway: across the sidewalk at its height, then a short ramp down into the yard
       const g0 = y.gate.u0, g1 = y.gate.u1;
       if (y.seg) {
@@ -2457,6 +2515,11 @@
       for (const o of [-0.95, 0.95]) tread(gc + o, 0.2, reach, 0.5, 0.08);
       const apronV = y.docks.length ? y.wall.v - 4.5 : y.wall.v;
       for (const du of y.docks) for (const o of [-0.95, 0.95]) if (apronV - 1 > Math.max(1, y.wall.v - 18)) tread(du + o, apronV - 0.05, Math.max(1, y.wall.v - 18), 0.45, 0.082);
+      // a workshop's bays: a concrete pad in front of each, tracks running out from it
+      for (const bu of y.bays) {
+        sheet(bu - 2.1, bu + 2.1, y.wall.v - 3.2, y.wall.v - 0.05, apronK, 0.075);
+        for (const o of [-0.85, 0.85]) if (y.wall.v - 3.2 > 2) tread(bu + o, y.wall.v - 3.25, Math.max(1, y.wall.v - 12), 0.4, 0.082);
+      }
       // stall lines
       for (const st of y.stalls) for (const su of [st.u0, st.u1]) strip(su, st.v0, st.v1, 0.1, line, 0.085);
       // docks: a black seal round each door, bumpers under it, a lamp over every other one
@@ -2494,6 +2557,8 @@
           solid.box(lg[0], gz(lg) + 0.65, -lg[1], 0.07, 0.65, 0.07, angV, legs);
         }
       }
+      // what stands about the yard: parked vehicles, pallets, a dumpster, containers, tanks
+      for (const o of y.props) yardProp(solid, y, o, angV, gz);
       // floodlights on poles, each turned to the building
       for (const L of y.lights) {
         const p = y.world(L.u, L.v), g = gz(p), hgt = 9;
@@ -2512,6 +2577,69 @@
       mesh.userData.kind = 'paving';
       if (flat) mesh.userData.flat = true;
       groups.furniture.add(mesh);
+    }
+  }
+  // One yard prop (furniture.js F.yard props), u/v in the lot's frame; vehicles face the building.
+  function yardProp(geo, y, o, angV, gz) {
+    const c = y.world(o.u, o.v), g = gz(c), k = col(o.color);
+    const hx = o.along ? o.w / 2 : o.len / 2, hz = o.along ? o.len / 2 : o.w / 2;
+    // a box at an offset along the prop's length (+ toward the building) and height range
+    const part = (dl, hl, za, zb, kk, inset) => {
+      const p = y.world(o.u, o.v + dl), hw = o.w / 2 - (inset || 0);
+      geo.box(p[0], g + (za + zb) / 2, -p[1], hw, (zb - za) / 2, hl, angV, kk);
+    };
+    const glass = col(0x22282e), dark = col(0x1e1f21);
+    if (o.t === 'tank') {
+      const r = o.len / 2;
+      geo.box(c[0], g + 0.15, -c[1], r + 0.5, 0.15, r + 0.5, angV, col(0xa8a49b));
+      cyl(geo, c[0], c[1], g + 0.3, g + o.h, r, 16, k, shadeRgb(k, 0.9));
+      cyl(geo, c[0], c[1], g + o.h - 0.25, g + o.h + 0.06, r + 0.06, 16, shadeRgb(k, 0.8), shadeRgb(k, 0.86)); // the rim
+      const lp = y.world(o.u + r + 0.15, o.v);
+      geo.box(lp[0], g + o.h / 2, -lp[1], 0.08, o.h / 2, 0.3, angV, col(0x55585c)); // a ladder up the side
+      return;
+    }
+    if (o.t === 'car') {
+      part(0, o.len / 2, 0.25, 0.9, k);
+      part(-0.25, o.len * 0.24, 0.9, o.h - 0.05, glass, 0.12);
+      part(-0.25, o.len * 0.22, o.h - 0.07, o.h, k, 0.14);
+      part(0, o.len / 2 - 0.4, 0, 0.3, dark, 0.1);
+      return;
+    }
+    if (o.t === 'van') {
+      part(-0.3, o.len / 2 - 0.3, 0.35, o.h, k);
+      part(o.len / 2 - 0.45, 0.45, 0.35, 1.05, k, 0.02); // the bonnet
+      part(o.len / 2 - 0.62, 0.05, 1.3, o.h - 0.25, glass, 0.06); // the windscreen
+      part(0, o.len / 2 - 0.5, 0, 0.38, dark, 0.1);
+      return;
+    }
+    if (o.t === 'pickup') {
+      part(o.len * 0.15, o.len * 0.35, 0.4, 1.05, k); // bonnet and cab floor
+      part(o.len * 0.06, o.len * 0.14, 1.05, o.h, glass, 0.12);
+      part(o.len * 0.06, o.len * 0.13, o.h - 0.06, o.h, k, 0.14);
+      part(-o.len * 0.3, o.len * 0.2, 0.4, 1.05, shadeRgb(k, 0.85)); // the bed
+      part(0, o.len / 2 - 0.4, 0, 0.42, dark, 0.1);
+      return;
+    }
+    if (o.t === 'box-truck') {
+      part(o.len / 2 - 1.0, 1.0, 0.45, 2.5, k, 0.08); // cab
+      part(o.len / 2 - 0.15, 0.06, 1.5, 2.3, glass, 0.18);
+      part(-1.1, o.len / 2 - 1.1, 0.9, o.h, col(0xe8e8e4));
+      part(0, o.len / 2 - 0.6, 0, 0.6, dark, 0.15);
+      return;
+    }
+    if (o.t === 'pallets') {
+      geo.box(c[0], g + 0.07, -c[1], hx, 0.07, hz, angV, col(0x9a7a4c));
+      geo.box(c[0], g + 0.14 + (o.h - 0.14) / 2, -c[1], hx - 0.04, (o.h - 0.14) / 2, hz - 0.04, angV, (o.u * 7) % 2 < 1 ? col(0xc9b48a) : col(0xd6d6cf));
+      return;
+    }
+    if (o.t === 'dumpster') {
+      geo.box(c[0], g + 0.15 + (o.h - 0.15) / 2, -c[1], hx, (o.h - 0.15) / 2, hz, angV, k);
+      geo.box(c[0], g + o.h + 0.04, -c[1], hx + 0.04, 0.04, hz + 0.04, angV, shadeRgb(k, 0.7));
+      return;
+    }
+    if (o.t === 'container') {
+      geo.box(c[0], g + o.h / 2 + 0.05, -c[1], hx, o.h / 2, hz, angV, k);
+      for (const s2 of [-1, 1]) part(s2 * (o.len / 2 - 0.08), 0.1, 0.05, o.h + 0.07, shadeRgb(k, 0.75), -0.03); // the end frames
     }
   }
   function rebuildPoles() {

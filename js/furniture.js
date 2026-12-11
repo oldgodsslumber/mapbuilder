@@ -163,7 +163,13 @@
   //   {world, local, court, lane, gate: {u0, u1}, office: 'lo' | 'hi', docks: [u], trailers:
   //    [{u, len, color}], stalls: [{u0, u1, v0, v1}], lights: [{u, v}], fences: [[points]],
   //    wall: {v, u0, u1}, apron, seg, s}   (u along the street side, v into the lot, metres)
-  F.isYard = (b) => !!b && !b.designId && B.character(B.type(b.buildingType)) === 'warehouse';
+  // A workshop's yard has roll-up bays at ground level instead of docks, no lane, and vans,
+  // pallets, a dumpster and maybe a container or two; a factory's has fewer docks and a tank yard
+  // out back. Every yard gets parked cars in its stalls.
+  //   kind: 'warehouse' | 'workshop' | 'factory', bays: [u], back: {u0, u1, v0, v1} | null,
+  //   props: [{t: 'car' | 'van' | 'pickup' | 'box-truck' | 'pallets' | 'dumpster' | 'container' |
+  //            'tank', u, v, along (true: long side down the lot's depth), len, w, h, color}]
+  F.isYard = (b) => !!b && !b.designId && B.WORKS.includes(B.character(B.type(b.buildingType)));
   const ycache = new Map();
   F.yard = function (b) {
     if (!F.isYard(b)) return null;
@@ -175,6 +181,9 @@
     if (ycache.size > 20000) ycache.clear();
     return value;
   };
+  const CARS = ['#d8d8d4', '#2a2c30', '#8e9296', '#6b1f1f', '#2f4566', '#b8b2a4', '#3f4a3e', '#c9c9c4'];
+  const VANS = ['#f0f0ec', '#f0f0ec', '#e8e8e4', '#c9ccd0', '#2f4f7a', '#8a2f2a', '#3d4a3a'];
+  const CONTAINERS = ['#8a3a2e', '#2f5a7a', '#5f6f4a', '#a8702f', '#6f7378', '#2f6b5f', '#7a2f3a'];
   const TRAILERS = ['#e8e8e4', '#e8e8e4', '#dcdcd6', '#c9ccd0', '#e8e8e4', '#8a2f2a', '#2f4f7a', '#d9d4c3'];
   function yard(b) {
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
@@ -202,7 +211,10 @@
     const depth = be.v0; // the court: from the lot line to the building's front wall
     if (depth < 9 || be.u1 - be.u0 < 10) return null;
     const rng = U.mulberry32(B.hash('yard|' + b.id + '|' + (b.seed | 0)));
-    const out = { world, local, court: null, lane: null, gate: null, office: 'lo', docks: [], trailers: [], stalls: [], lights: [], fences: [], wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
+    const kind = B.character(B.type(b.buildingType)), shop = kind === 'workshop';
+    const out = { world, local, kind, court: null, lane: null, gate: null, office: 'lo', docks: [], bays: [], trailers: [], stalls: [], lights: [], fences: [], props: [], back: null, wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
+    const prop = (t, pu, pv, along, len, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len, w, h, color });
+    const any = (l) => l[Math.floor(rng() * l.length)];
     const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
     let geo = null;
     if (seg) {
@@ -215,15 +227,27 @@
     out.court = { u0: lu0, u1: lu1, v0: 0, v1: be.v0 };
     // the lane runs down the wider side of the building; the office is at the other end
     const gapLo = be.u0 - lu0, gapHi = lu1 - be.u1, laneLo = gapLo >= gapHi;
-    if (Math.max(gapLo, gapHi) >= 3.5) out.lane = laneLo ? { u0: lu0, u1: be.u0 - 0.15, v0: be.v0, v1: be.v1 } : { u0: be.u1 + 0.15, u1: lu1, v0: be.v0, v1: be.v1 };
+    if (!shop && Math.max(gapLo, gapHi) >= 3.5) out.lane = laneLo ? { u0: lu0, u1: be.u0 - 0.15, v0: be.v0, v1: be.v1 } : { u0: be.u1 + 0.15, u1: lu1, v0: be.v0, v1: be.v1 };
     out.office = laneLo ? 'hi' : 'lo';
-    const gw = Math.min(12, (lu1 - lu0) * 0.4);
+    const gw = shop ? Math.min(9, (lu1 - lu0) * 0.5) : Math.min(12, (lu1 - lu0) * 0.4);
     out.gate = laneLo ? { u0: lu0 + 0.5, u1: lu0 + 0.5 + gw } : { u0: lu1 - 0.5 - gw, u1: lu1 - 0.5 };
     // docks along the front wall, clear of the office end and the corners
     const bw = be.u1 - be.u0, officeW = Math.min(10, bw * 0.28);
     const d0 = laneLo ? be.u0 + 1.6 : be.u0 + officeW + 1, d1 = laneLo ? be.u1 - officeW - 1 : be.u1 - 1.6;
-    const nd = Math.min(14, Math.floor((d1 - d0) / 4.3));
-    for (let i = 0; i < nd; i++) out.docks.push(d0 + (d1 - d0) * ((i + 0.5) / nd));
+    if (shop) {
+      // a workshop: two to four roll-up bays at ground level, with vans and pickups nosed up to some
+      const nb = U.clamp(Math.floor((d1 - d0) / 5), 1, 4);
+      for (let i = 0; i < nb; i++) out.bays.push(d0 + (d1 - d0) * ((i + 0.5) / nb));
+      for (const bu of out.bays) {
+        if (rng() < 0.35) continue;
+        const t = any(['van', 'van', 'pickup', 'pickup', 'box-truck']), len = t === 'box-truck' ? 7.4 : t === 'van' ? 5.9 : 5.6;
+        if (depth - len - 1.5 < 4) continue;
+        prop(t, bu + (rng() - 0.5) * 0.6, be.v0 - 1.2 - len / 2 - rng() * 1.5, true, len, t === 'box-truck' ? 2.4 : 2.0, t === 'box-truck' ? 3.2 : t === 'van' ? 2.5 : 1.85, any(VANS));
+      }
+    } else {
+      const nd = Math.min(kind === 'factory' ? 6 : 14, Math.floor((d1 - d0) / 4.3));
+      for (let i = 0; i < nd; i++) out.docks.push(d0 + (d1 - d0) * ((i + 0.5) / nd));
+    }
     // trailers backed up to some docks, if the court is deep enough to swing a truck in
     const tl = Math.min(14.6, depth - 6);
     if (tl >= 8) for (const du of out.docks) if (rng() < 0.45) out.trailers.push({ u: du, len: tl, color: TRAILERS[Math.floor(rng() * TRAILERS.length)] });
@@ -235,10 +259,38 @@
       for (let i = 0; i < ns; i++) {
         const s0 = laneLo ? sr - (i + 1) * 2.7 : sl + i * 2.7;
         out.stalls.push({ u0: s0, u1: s0 + 2.7, v0: 0.8, v1: 6.3 });
+        if (rng() < 0.6) prop('car', s0 + 1.35, 3.55 + (rng() - 0.5) * 0.4, true, 4.6, 1.85, 1.5, any(CARS));
+      }
+    }
+    // by the office end of the wall: a dumpster, and pallets stacked against the wall
+    const oEnd = out.office === 'lo' ? be.u0 : be.u1, inward = out.office === 'lo' ? 1 : -1;
+    if (depth > 10) {
+      prop('dumpster', oEnd + inward * 1.6, be.v0 - 1.3, false, 1.9, 1.7, 1.25, any(['#2f5a3a', '#2f4566', '#3a3d42', '#6b4a2a']));
+      const np = shop ? 1 + Math.floor(rng() * 3) : Math.floor(rng() * 2);
+      for (let i = 0; i < np; i++) prop('pallets', oEnd + inward * (3.6 + i * 1.4), be.v0 - 0.75, false, 1.2, 1.0, 0.5 + Math.floor(rng() * 5) * 0.15, '#a88a5c');
+    }
+    // a workshop keeps a container or two down a side of the building, if there is room
+    if (shop) {
+      const sideGap = laneLo ? gapLo : gapHi, su = laneLo ? be.u0 - 1.4 : be.u1 + 1.4;
+      const nc = sideGap >= 3.2 ? Math.min(Math.floor((be.v1 - be.v0) / 6.4), rng() < 0.6 ? 2 : 1) : 0;
+      for (let i = 0; i < nc; i++) prop('container', su, be.v0 + 3.3 + i * 6.4, true, 6.06, 2.44, 2.59, any(CONTAINERS));
+    }
+    // a factory's tank yard: out back, a row of tanks on concrete
+    if (kind === 'factory') {
+      const bv0 = be.v1 + 1, bv1 = le.v1 - 1.2, dr = bv1 - bv0;
+      if (dr >= 5) {
+        out.back = { u0: Math.max(lu0, be.u0 - (out.lane ? out.lane.u1 - out.lane.u0 + 0.3 : 0)), u1: Math.min(lu1, be.u1 + 0.3), v0: be.v1 - 0.2, v1: bv1 };
+        if (laneLo) out.back.u0 = lu0;
+        else out.back.u1 = lu1;
+        const rad = Math.min(3.6, dr / 2 - 0.4), pitch = rad * 2 + 1.6, nt = Math.min(5, Math.floor((be.u1 - be.u0 - 2) / pitch));
+        const h = 5 + rng() * 7, tk = any(['#d9d9d4', '#c9ccd0', '#e8e8e4', '#9aa3aa']);
+        for (let i = 0; i < nt; i++) prop('tank', be.u0 + 1 + pitch * (i + 0.5), (bv0 + bv1) / 2, true, rad * 2, rad * 2, h * (i % 3 === 1 ? 0.85 : 1), tk);
       }
     }
     // floodlights at the front corners of the court, and one at the back of the lane
-    out.lights.push({ u: lu0 + 0.6, v: 1.2 }, { u: lu1 - 0.6, v: 1.2 });
+    if (shop) out.lights.push(laneLo ? { u: lu0 + 0.6, v: 1.2 } : { u: lu1 - 0.6, v: 1.2 });
+    else out.lights.push({ u: lu0 + 0.6, v: 1.2 }, { u: lu1 - 0.6, v: 1.2 });
+    if (out.back && out.back.v1 - out.back.v0 > 6) out.lights.push({ u: laneLo ? out.back.u1 - 0.6 : out.back.u0 + 0.6, v: out.back.v1 - 0.6 });
     if (out.lane && be.v1 - be.v0 > 25) out.lights.push({ u: laneLo ? lu0 + 0.6 : lu1 - 0.6, v: be.v1 - 2 });
     // The fence: every side of the lot but the gateway. A side shared with another works yard
     // is fenced once, by the lot with the lower id.
@@ -306,7 +358,18 @@
     if (y.apron > 0.05) out.push({ kind: 'court', polygon: box(y.gate.u0, y.gate.u1, -y.apron, 0) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
+    if (y.back) out.push({ kind: 'court', polygon: box(y.back.u0, y.back.u1, y.back.v0, y.back.v1) });
     for (const t of y.trailers) out.push({ kind: 'trailer', polygon: box(t.u - 1.3, t.u + 1.3, y.wall.v - 0.5 - t.len, y.wall.v - 0.5) });
+    for (const o of y.props) {
+      if (o.t === 'tank') {
+        const r = o.len / 2, ring = [];
+        for (let i = 0; i < 14; i++) ring.push(y.world(o.u + Math.cos((i / 14) * 2 * Math.PI) * r, o.v + Math.sin((i / 14) * 2 * Math.PI) * r));
+        out.push({ kind: 'prop', color: o.color, polygon: ring });
+        continue;
+      }
+      const hu = (o.along ? o.w : o.len) / 2, hv = (o.along ? o.len : o.w) / 2;
+      out.push({ kind: 'prop', color: o.color, polygon: box(o.u - hu, o.u + hu, o.v - hv, o.v + hv) });
+    }
     return out;
   };
   F.yardFences = function () {
@@ -332,10 +395,10 @@
           ctx.beginPath();
           V.tracePoly(ctx, sh.polygon);
           ctx.closePath();
-          ctx.fillStyle = sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : '#5c5f64';
+          ctx.fillStyle = sh.kind === 'prop' ? sh.color : sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : '#5c5f64';
           ctx.fill();
-          if (sh.kind === 'trailer' || sh.kind === 'stall') {
-            ctx.strokeStyle = sh.kind === 'trailer' ? '#3a3936' : '#d9d9d2';
+          if (sh.kind === 'trailer' || sh.kind === 'stall' || sh.kind === 'prop') {
+            ctx.strokeStyle = sh.kind === 'stall' ? '#d9d9d2' : '#3a3936';
             ctx.lineWidth = 0.8 / z;
             ctx.stroke();
           }
