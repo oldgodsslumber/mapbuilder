@@ -267,3 +267,34 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 #layers.closed { width: auto; padding: 6px 10px; }
 #layers.closed .layers-toggle { padding: 2px; }
 #app.mapview #tabstrip { display: none; }
+
+/* Vehicle Designer (js/vehicle-designer.js): rides on the Building Designer's layout */
+.vehicle-designer .dz-settings { width: 360px; gap: 6px; }
+.vd-sec { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 6px; }
+.vd-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; min-height: 26px; }
+.vd-row > span:first-child { color: var(--muted); flex: 1 1 auto; min-width: 0; }
+.vd-row select, .vd-row input[type='text'] { width: 150px; }
+.vd-row input[type='color'] { width: 150px; height: 24px; padding: 0; }
+.vd-slide { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.vd-slide input[type='range'] { width: 120px; accent-color: var(--accent); }
+.vd-num { width: 62px; }
+.vd-vec { display: inline-flex; gap: 4px; flex: none; }
+.vd-vec label { display: inline-flex; align-items: center; gap: 2px; }
+.vd-vec i { font-style: normal; font-size: 11px; color: var(--muted); }
+.vd-vec input { width: 54px; }
+.vd-group { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px 6px; }
+.vd-group > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 3px 0; }
+.vd-group[open] > summary { margin-bottom: 4px; }
+.vd-styles { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.vd-styles .chip { padding: 4px 8px; font-size: 12px; }
+.vd-styles .dim { width: 34px; }
+.vd-part { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; font-size: 13px; }
+.vd-part:hover { background: rgba(255, 255, 255, 0.05); }
+.vd-part.on { border-color: var(--accent); background: rgba(77, 163, 255, 0.12); }
+.vd-part.off { opacity: 0.5; }
+.vd-eye { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12px; padding: 0 2px; }
+.vd-back { display: flex; align-items: center; gap: 10px; }
+.vd-actions { display: flex; gap: 6px; margin-top: 4px; }
+.vd-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.vd-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 10px 12px; cursor: pointer; font: inherit; }
+.vd-card:hover { border-color: var(--accent); }

@@ -3169,6 +3169,8 @@
       const place = { x: o.x, y: standAt(o.x, o.y), z: -o.y, ang: Math.atan2(-Math.cos(t), -Math.sin(t)), s: O.scaleOf(o) };
       if (a.vehicle) {
         MB.vehicles.emit(a.vehicle, { solid: flat, glass, paint, chrome }, vehPal(O.paintOf(o), O.interiorOf(o), O.paint2Of(o)), place);
+      } else if (a.vehicleDesign && MB.vehicleDesigns) {
+        MB.vehicleDesigns.emit(a.vehicleDesign, { solid: flat, glass, paint, chrome }, vehPal(O.paintOf(o), O.interiorOf(o), O.paint2Of(o)), place);
       } else if (a.textured) {
         if (!textured.has(a)) textured.set(a, { pos: [], uv: [] });
         AS.addTextured(textured.get(a), a, place);
@@ -3821,7 +3823,7 @@
     if (/^roads\.|^rail\.|^buildings$|^lots$|^styleLibrary\.roadTypes$/.test(path)) dirty.ground = true;
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
-    if (/^objects$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^water$/.test(path)) dirty.objects = true;
+    if (/^objects$|^vehicleDesigns$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^water$/.test(path)) dirty.objects = true;
     if (/^surfaces$|^sports$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road throws away the kept paving and the poles
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) {
@@ -4028,6 +4030,83 @@
       if (!need) return;
       need = false;
       const d = radius * 3.1 * zoom;
+      cm.position.set(mid[0] + Math.sin(yaw) * Math.cos(pitch) * d, mid[1] + Math.sin(pitch) * d, mid[2] + Math.cos(yaw) * Math.cos(pitch) * d);
+      cm.lookAt(mid[0], mid[1], mid[2]);
+      rn.render(sc, cm);
+    })();
+    return api;
+  };
+
+  // A small turntable view of one custom vehicle design (the Vehicle Designer's live preview).
+  // set(vd, {paint, interior, paint2}) takes a design record (or its parts via MB.vehicleDesigns).
+  V3.vehiclePreview = async function (el) {
+    await loadThree();
+    const rn = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    rn.domElement.className = 'dz-canvas3d';
+    el.append(rn.domElement);
+    const sc = new THREE.Scene();
+    sc.background = new THREE.Color(0x9fc4e8);
+    sc.add(new THREE.HemisphereLight(0xdfeeff, 0x5a5346, 1.35));
+    const sun = new THREE.DirectionalLight(0xfff2dd, 2.4);
+    sun.position.set(-0.6, 1, 0.5);
+    sc.add(sun);
+    const cm = new THREE.PerspectiveCamera(40, 1, 0.1, 2000);
+    const mPaint = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.34, side: THREE.DoubleSide });
+    const mChrome = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.2, side: THREE.DoubleSide });
+    const mSolid = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.85, side: THREE.DoubleSide });
+    const mGlass = new THREE.MeshStandardMaterial({ color: 0x14202a, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
+    const lawn = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x6f8f5a }));
+    lawn.rotation.x = -Math.PI / 2;
+    sc.add(lawn);
+    let meshes = [], dead = false, need = true, yaw = 0.9, pitch = 0.3, zoom = 1, radius = 3, mid = [0, 0.8, 0];
+    const info = { tris: 0 };
+    const api = {
+      info, canvas: rn.domElement,
+      set(vd, paints) {
+        for (const m of meshes) { sc.remove(m); m.geometry.dispose(); }
+        meshes = [];
+        info.tris = 0;
+        need = true;
+        if (!vd || !MB.vehicleDesigns) return;
+        const pal = vehPal((paints && paints.paint) || vd.paint || '#b8322a', (paints && paints.interior) || '#2a2a2c', (paints && paints.paint2) || undefined);
+        const solid = new Geo(), glass = new Geo(), paint = new Geo(), chrome = new Geo();
+        MB.vehicleDesigns.emit(vd, { solid, glass, paint, chrome }, pal, { x: 0, y: 0, z: 0, ang: 0, s: 1 });
+        for (const [g, mat] of [[solid, mSolid], [paint, mPaint], [chrome, mChrome], [glass, mGlass]]) {
+          if (!g.count) continue;
+          const mesh = new THREE.Mesh(g.build(), mat);
+          sc.add(mesh);
+          meshes.push(mesh);
+          info.tris += g.count;
+        }
+        if (meshes.length) {
+          const bb = new THREE.Box3();
+          for (const m of meshes) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); }
+          mid = [(bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2];
+          radius = Math.max(1.5, Math.hypot(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) / 2);
+        }
+      },
+      dispose() { dead = true; api.set(null); rn.dispose(); rn.domElement.remove(); },
+    };
+    let drag = null;
+    rn.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; rn.domElement.setPointerCapture(e.pointerId); });
+    rn.domElement.addEventListener('pointermove', (e) => { if (!drag) return; yaw -= (e.clientX - drag.x) * 0.01; pitch = U.clamp(pitch + (e.clientY - drag.y) * 0.007, 0.02, 1.45); drag = { x: e.clientX, y: e.clientY }; need = true; });
+    rn.domElement.addEventListener('pointerup', () => (drag = null));
+    rn.domElement.addEventListener('wheel', (e) => { e.preventDefault(); zoom = U.clamp(zoom * (e.deltaY > 0 ? 1.12 : 0.89), 0.35, 4); need = true; }, { passive: false });
+    (function loop() {
+      if (dead) return;
+      requestAnimationFrame(loop);
+      if (!el.isConnected) return;
+      const w = Math.max(1, el.clientWidth), hh = Math.max(1, el.clientHeight);
+      if (rn.domElement.width !== Math.round(w * rn.getPixelRatio()) || rn.domElement.height !== Math.round(hh * rn.getPixelRatio())) {
+        rn.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        rn.setSize(w, hh, true);
+        cm.aspect = w / hh;
+        cm.updateProjectionMatrix();
+        need = true;
+      }
+      if (!need) return;
+      need = false;
+      const d = radius * 3.9 * zoom;
       cm.position.set(mid[0] + Math.sin(yaw) * Math.cos(pitch) * d, mid[1] + Math.sin(pitch) * d, mid[2] + Math.cos(yaw) * Math.cos(pitch) * d);
       cm.lookAt(mid[0], mid[1], mid[2]);
       rn.render(sc, cm);

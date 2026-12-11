@@ -848,6 +848,9 @@
     return out;
   }
   const cache = new Map();
+  // Build any spec, not just a built-in one (the Vehicle Designer edits a copy of a type's
+  // measurements). Not cached here: the caller keys its own cache on the spec.
+  Ve.make = (S, lite) => make(S, !!lite);
   Ve.shape = function (id, lite) {
     const S = Ve.get(id);
     if (!S) return null;

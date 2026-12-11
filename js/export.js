@@ -216,7 +216,14 @@
     });
     out.objects = U.clone(w.objects || []).map((o) => {
       const a = MB.objects.asset(o), sz = MB.objects.size(o), b = MB.objects.build(o);
-      return Object.assign(o, { z: zAt(o.x, o.y), resolved: { name: a ? a.name : o.asset, model: a && !a.vehicle ? 'assets/props/' + a.id + '.glb' : null, vehicle: a && a.vehicle ? { shape: a.vehicle, paint: MB.objects.paintOf(o), interior: MB.objects.interiorOf(o), paint2: a.twoTone ? MB.objects.paint2Of(o) : undefined } : undefined, scale: MB.objects.scaleOf(o), length: sz[0], width: sz[1], height: sz[2], outline: b.outline } });
+      const isVeh = a && (a.vehicle || a.vehicleDesign);
+      const paints = isVeh ? { paint: MB.objects.paintOf(o), interior: MB.objects.interiorOf(o), paint2: a.twoTone ? MB.objects.paint2Of(o) : undefined } : null;
+      return Object.assign(o, { z: zAt(o.x, o.y), resolved: {
+        name: a ? a.name : o.asset,
+        model: a && !isVeh ? 'assets/props/' + a.id + '.glb' : null,
+        vehicle: a && a.vehicle ? Object.assign({ shape: a.vehicle }, paints) : undefined,
+        vehicleDesign: a && a.vehicleDesign ? Object.assign({ design: a.vehicleDesign }, paints) : undefined,
+        scale: MB.objects.scaleOf(o), length: sz[0], width: sz[1], height: sz[2], outline: b.outline } });
     });
     out.sports = U.clone(w.sports || []).map((f) => {
       const st = MB.sports.type(f), b = MB.sports.build(f);
@@ -242,6 +249,7 @@
       return Object.assign(U.clone(b), { groundHeight: r2(MB.surfaces && MB.surfaces.liftPad ? MB.surfaces.liftPad(b, Tn.padHeight(b)) : Tn.padHeight(b)), center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
     });
     out.designs = U.clone(w.designs);
+    out.vehicleDesigns = U.clone(w.vehicleDesigns || []);
     out.pois = w.pois.map((p) => Object.assign(U.clone(p), { z: zAt(p.x, p.y), tile: tileKey(p.x, p.y) }));
     out.greenery = U.clone(w.greenery);
 
