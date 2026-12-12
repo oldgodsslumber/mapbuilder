@@ -80,12 +80,24 @@ man, 2 mm for the woman, from keeping the four strongest bones). Then bump `?v=`
 | Facial hair | full beard | (beard, fitted) |
 | Top | T-shirt, sweater, suit jacket with shirt and tie, raglan tee | sleeveless dress top |
 | Bottom | shorts, jeans, suit trousers, slim trousers | flared skirt |
-| Shoes | shoes and socks | flats |
+| Shoes | shoes and socks, ankle boots | flats |
 
 "Trainers" (Male_Shirt) turned out to be the same shoe as the casual one. The difference was
 34 shoe faces painted with the eye material and weighted to the shin, which had landed in the
 man's body as eyes. Since 2026-12-12 they go to the shoes, and the identical piece is kept once.
 Designs that still name `trainers` fall back to the shoes.
+
+All four men's models wear that same shoe, so the pack has one men's shoe. **Ankle boots** are made
+by the kit script: the shoe, plus a shaft cut from the casual jeans' lower leg at 16 cm, pushed out
+5 mm and painted as shoe. The shaft covers the ankle ring too, so it shows over any trousers
+(tucked in) or bare shins.
+
+**Trouser waists (2026-12-12).** The suit's trousers came with a flared skirt round the hips, made
+to sit inside the jacket's tails. Under any other top it stuck out below the hem and poked through
+the sweater, which looked like tearing in the preview. The kit script now drops any face of a man's
+bottom that sits above the hips (0.85 m) and isn't in the casual jeans. The waistband under it was
+the jeans' own, so every bottom meets every top with no open seam. (The suit jacket's hem and
+collar are open edges by design; nothing shows through them.)
 
 The woman's wardrobe is thin because the source has one outfit. More women's clothes means
 more source models, or porting the men's garments in Blender; see Next.

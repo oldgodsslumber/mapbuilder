@@ -351,6 +351,32 @@ print("men:", [os.path.basename(m) for m in men])
 do_frame("man", men)
 do_frame("woman", [args.woman])
 
+# ---- trouser waists --------------------------------------------------------------------------------
+# The suit's trousers carry a flared skirt round the hips, made to sit inside the jacket's tails.
+# Under any other top it sticks out below the hem. Their waistband under it is the casual jeans'
+# own, so a man's bottom drops any face above the hips that the body model's bottom doesn't have:
+# every bottom then meets every top the same way.
+HIP_Y = 0.85  # metres, kit units; the shortest top's hem is at about 0.92
+def tri_keys(pc):
+    out = []
+    for k0, k1, k2, role in pc["tris"]:
+        cs = [tuple(int(round(c * 1000)) for c in pc["verts"][k][0]) for k in (k0, k1, k2)]
+        out.append((tuple(sorted(cs)), sum(c[1] for c in cs) / 3000.0))
+    return out
+for frame in frames:
+    ref = next((p["bottom"] for f, st, p in raw if f == frame and st == BODY_FROM[frame] and "bottom" in p), None)
+    if ref is None: continue
+    have = {k for k, _ in tri_keys(ref)}
+    for f, st, pieces in raw:
+        if f != frame or st == BODY_FROM[frame] or "bottom" not in pieces: continue
+        pc = pieces["bottom"]
+        keep = [t for t, (k, y) in zip(pc["tris"], tri_keys(pc)) if k in have or y < HIP_Y]
+        if len(keep) != len(pc["tris"]):
+            print("  %s bottom: dropped %d faces above the hips the %s bottom lacks" % (st, len(pc["tris"]) - len(keep), BODY_FROM[frame]))
+            pc["tris"] = keep
+            used = {k for t in keep for k in t[:3]}
+            pc["verts"] = {k: v for k, v in pc["verts"].items() if k in used}
+
 # ---- collect pieces ------------------------------------------------------------------------------
 out_pieces, seen = [], {}
 headpieces = []  # (frame, slot, pid, name, src, pc) for cross-fitting
@@ -364,6 +390,58 @@ for frame, stem, pieces in raw:
         seen[(frame, slot, pid)] = seen[h] = True
         out_pieces.append(pack_piece(pc, frame, slot, pid, name, stem, True))
         if slot in ("hair", "facialHair"): headpieces.append((frame, slot, pid, name, stem, pc))
+
+# Every man's model wears the same shoe, so the pack has one. Ankle boots are that shoe plus a
+# shaft: the casual jeans' lower leg, pushed out a few millimetres and painted as shoe, so it shows
+# over any trousers (tucked in) or bare shins. The sock band under it becomes shoe too.
+BOOT_TOP, BOOT_PUSH = 0.16, 0.005  # metres: shaft height above the floor, how far it stands out
+def mix_info(i0, i1, t):
+    """A vertex part-way along an edge: position and skin weights blended, 4 strongest kept."""
+    (p0, w0), (p1, w1) = i0, i1
+    acc = {}
+    for j, w in w0: acc[j] = acc.get(j, 0) + w * (1 - t)
+    for j, w in w1: acc[j] = acc.get(j, 0) + w * t
+    ws = sorted(acc.items(), key=lambda e: -e[1])[:4]
+    tot = sum(w for _, w in ws) or 1
+    return (p0.lerp(p1, t), [(j, w / tot) for j, w in ws])
+for frame, stem, pieces in raw:
+    if frame == "man" and stem == BODY_FROM[frame] and "shoes" in pieces and "bottom" in pieces:
+        pc, legs = pieces["shoes"], pieces["bottom"]
+        # the trouser legs below BOOT_TOP, each face clipped at that height
+        sv, st, cut = {}, [], {}
+        def edge_point(ka, kb):
+            key = (ka, kb) if ka < kb else (kb, ka)
+            if key not in cut:
+                ia, ib = legs["verts"][key[0]], legs["verts"][key[1]]
+                t = (BOOT_TOP - ia[0].y) / (ib[0].y - ia[0].y)
+                cut[key] = ("bootcut", len(cut))
+                sv[cut[key]] = mix_info(ia, ib, t)
+            return cut[key]
+        # the shoe's own ankle ring (socks, or the trouser cuff over them) is part of the shaft too
+        src = dict(legs["verts"]); src.update(pc["verts"])
+        legs = {"verts": src, "tris": legs["tris"] + [t for t in pc["tris"] if t[3] == "socks"]}
+        for k0, k1, k2, _ in legs["tris"]:
+            ks = [k0, k1, k2]
+            below = [legs["verts"][k][0].y <= BOOT_TOP for k in ks]
+            if not any(below): continue
+            poly = []
+            for i in range(3):
+                a, b = ks[i], ks[(i + 1) % 3]
+                if below[i]:
+                    sv[a] = legs["verts"][a]; poly.append(a)
+                if below[i] != below[(i + 1) % 3]: poly.append(edge_point(a, b))
+            for i in range(1, len(poly) - 1): st.append((poly[0], poly[i], poly[i + 1]))
+        # push each vertex out from its leg's centre at that height
+        verts = dict(pc["verts"])
+        for k, (p, ws) in sv.items():
+            ring = [q[0] for q in sv.values() if abs(q[0].y - p.y) < 0.03 and (q[0].x > 0) == (p.x > 0)]
+            c = sum(ring, Vector()) / len(ring)
+            out = Vector((p.x - c.x, 0, p.z - c.z))
+            verts[("boot", k)] = (p + out.normalized() * BOOT_PUSH if out.length > 1e-6 else p, ws)
+        tris = [(a, b, c, "shoes" if r == "socks" else r) for a, b, c, r in pc["tris"]]
+        tris += [(("boot", a), ("boot", b), ("boot", c), "shoes") for a, b, c in st]
+        out_pieces.append(pack_piece({"verts": verts, "tris": tris}, frame, "shoes", "boots", "Ankle boots", stem, True))
+        print("  boots: shoe + %d shaft faces" % len(st))
 
 # head boxes per frame, from each frame's body piece
 boxes = {}
