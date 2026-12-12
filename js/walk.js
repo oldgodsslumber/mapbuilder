@@ -1,0 +1,862 @@
+// Walk around: be one of the map's people in the 3D view, in first or third person, like a game.
+// The 3D bar's "Walk around" gives you a random person and a reticle; click the ground to land.
+// Then the mouse looks (pointer lock), W A S D walk where you look, Shift runs, Space jumps,
+// V swaps first / third person, R gives you another person, Esc lets the mouse go and a second
+// Esc stops. Nothing is saved to the map unless you press "Keep this person".
+//
+// Bumping into things: the walker collides with the triangles the 3D view draws (buildings,
+// fences, furniture, parked cars, poles, roads and rail) by slicing them at knee, chest and head
+// height around it, and stands on whatever triangle tops it can step onto (sidewalks, porches,
+// docks, steps, bridges). Trees are drawn instanced, so their trunks come from the map's tree
+// data. Deep water and the edge of the terrain stop you too.
+//
+// Coordinates: map x / y (north = +y) with h = height; three.js is (x, h, -y).
+// See WALK_AROUND_PLAN.md.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, G = MB.geom, P = MB.poly, D = MB.doc, Tn = MB.terrain, PD = MB.personDesigns, ui = MB.ui, h = U.h;
+  const W = (MB.walk = { state: 'off' });
+  const V3 = () => MB.view3d;
+
+  // ---- settings -------------------------------------------------------------------------------
+  const SKEY = 'mb.walk';
+  const set = Object.assign({ view: 'third', sens: 1, invert: false, arm: 4 }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+  const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(set)); } catch (e) { /* private mode */ } };
+
+  const RADIUS = 0.3; // the walker's body, metres
+  const WALK = 1.45, RUN = 4.2; // wanted ground speeds, m/s (the clip rate bends to fit)
+  const STEP = 0.45; // highest step climbed without jumping
+  const GRAVITY = 18;
+  const JUMP_HEIGHT = 0.65; // a game jump, the same walking or running
+  const AIR_STEP = 0.6; // in the air you can scramble up this much onto a top (a bonnet, a low wall, a porch)
+  const DEEP = 0.8; // water deeper than this stops you
+  const SLICES = [0.47, 0.8, 1.2, 1.65]; // collision heights above the feet (above STEP, so steps are climbed)
+  const CELL = 4, REGION = 150; // collision index: grid cell and half-size of the indexed area
+
+  // ---- state ----------------------------------------------------------------------------------
+  let host = null, THREE = null;
+  let pd = null, live = null, mesh = null, group = null, reticle = null, ghostMat = null, bodyMat = null;
+  let saved = null; // the orbit camera to come back to
+  let pointer = null; // last pointer position over the canvas (placing)
+  let target = null; // {x, y, z, ok, why} where a click would land
+  const me = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heading: 0, ground: true, airT: 0 };
+  const view = { yaw: 0, pitch: -0.15 };
+  const keys = new Set();
+  let locked = false, strafe = false, firstSeen = false, unlockedAt = -1e9;
+  let pose = null, poseA = null, poseB = null, mats = null;
+  const anim = { cur: null, prev: null, fade: 1, jump: null };
+  let stander = null, waterList = null, docDirty = true;
+  let index = null, indexSig = '', sigT = 0;
+
+  const isWalking = () => W.state === 'walking';
+  W.active = isWalking;
+
+  // ---- the person ------------------------------------------------------------------------------
+  function newPerson() {
+    const frame = Math.random() < 0.5 ? 'man' : 'woman', seed = (Math.random() * 4294967295) >>> 0;
+    const p = PD.randomize(PD.fresh(frame), seed);
+    p.name = (frame === 'woman' ? 'Walker (woman)' : 'Walker (man)');
+    return p;
+  }
+  function makeMesh(p) {
+    live = PD.live(p);
+    pose = PD.newPose(live.frame);
+    poseA = PD.newPose(live.frame);
+    poseB = PD.newPose(live.frame);
+    mats = null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(live.position, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('normal', new THREE.BufferAttribute(live.normal, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(live.color, 3));
+    if (mesh) { group.remove(mesh); mesh.geometry.dispose(); }
+    mesh = new THREE.Mesh(g, W.state === 'placing' ? ghostMat : bodyMat);
+    mesh.frustumCulled = false;
+    mesh.castShadow = W.state === 'walking';
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    anim.cur = anim.prev = anim.jump = null;
+    anim.fade = 1;
+    play('idle');
+  }
+  function setPerson(p) {
+    pd = p;
+    makeMesh(p);
+  }
+
+  // ---- animation --------------------------------------------------------------------------------
+  const GAITS = new Set(['walk', 'run', 'runBack', 'runLeft', 'runRight']);
+  function info(name) { return PD.clipInfo(live.frame, name) || PD.clipInfo(live.frame, 'idle'); }
+  // switch to a clip; gaits keep their step phase so the feet don't jump
+  function play(name, rate) {
+    if (anim.cur && anim.cur.name === name) { if (rate) anim.cur.rate = rate; return; }
+    const inf = info(name);
+    let t = 0;
+    if (anim.cur && GAITS.has(name) && GAITS.has(anim.cur.name)) {
+      const ci = info(anim.cur.name);
+      t = ((anim.cur.t / (ci.duration || 1)) % 1) * inf.duration;
+    }
+    anim.prev = anim.cur;
+    anim.cur = { name, t, rate: rate || 1, dur: inf.duration, loop: inf.loop };
+    anim.fade = anim.prev ? 0 : 1;
+  }
+  function animate(dt) {
+    const fadeTime = anim.cur && (anim.cur.name === 'jump' || anim.cur.name === 'runJump') ? 0.1 : 0.2;
+    if (anim.cur) anim.cur.t += dt * anim.cur.rate;
+    if (anim.prev) anim.prev.t += dt * anim.prev.rate;
+    anim.fade = Math.min(1, anim.fade + dt / fadeTime);
+    if (!anim.cur) return;
+    PD.samplePose(live.frame, anim.cur.name, anim.cur.t, poseB);
+    if (anim.prev && anim.fade < 1) {
+      PD.samplePose(live.frame, anim.prev.name, anim.prev.t, poseA);
+      PD.blendPose(poseA, poseB, anim.fade, pose);
+    } else {
+      pose.set(poseB);
+      anim.prev = null;
+    }
+    mats = PD.poseMatrices(live.frame, pose, mats || undefined);
+    live.update(mats.skin);
+    mesh.geometry.attributes.position.needsUpdate = true;
+    mesh.geometry.attributes.normal.needsUpdate = true;
+  }
+  // the clip rate that makes a gait's feet keep pace with the ground, and the speed that gives
+  function gaitPace(name, want) {
+    const inf = info(name), natural = (inf.speed || want) * live.scale;
+    const rate = U.clamp(want / natural, 0.6, 1.45);
+    return { rate, speed: natural * rate };
+  }
+
+  // ---- the world: ground, water, edges -----------------------------------------------------------
+  function refreshDoc() {
+    if (!docDirty) return;
+    docDirty = false;
+    stander = host.stander();
+    waterList = D.list('water').filter((w) => w.polygon && w.polygon.length > 2).map((w) => ({ shape: { polygon: w.polygon, holes: w.holes || [] }, box: G.bbox(w.polygon), level: Tn.waterLevel(w) }));
+    stale = true; // trees and placed things may have moved
+  }
+  D.on('op', () => { docDirty = true; });
+  function waterAt(x, y) {
+    let lv = Tn.exists() ? Tn.seaLevel() : -Infinity;
+    for (const w of waterList || []) if (x >= w.box[0] && x <= w.box[2] && y >= w.box[1] && y <= w.box[3] && P.inShape(w.shape, x, y)) lv = Math.max(lv, w.level);
+    return lv;
+  }
+  function offMap(x, y) {
+    if (!Tn.exists()) return false;
+    const e = Tn.extent();
+    return x < e[0] + 1 || y < e[1] + 1 || x > e[2] - 1 || y > e[3] - 1;
+  }
+  // the height you would stand at, at (x, y), coming from height z (only tops you can step onto)
+  function groundAt(x, y, z, step) {
+    const Sf = MB.surfaces;
+    let g = host.meshGroundAt(x, y);
+    const dk = Sf && Sf.deckAt ? Sf.deckAt(x, y) : null;
+    if (dk != null) g = Math.max(g, dk);
+    const top = topAt(x, y, z + step);
+    return top != null ? Math.max(g, top) : g;
+  }
+  function insideBuilding(x, y) {
+    for (const b of D.list('buildings')) {
+      const r = b.resolved;
+      if (!r || !r.footprint || r.footprint.length < 3) continue;
+      if (P.inShape({ polygon: r.footprint, holes: [] }, x, y)) return true;
+      for (const s of r.sections || []) if (s.footprint && s.footprint.length > 2 && P.inShape({ polygon: s.footprint, holes: [] }, x, y)) return true;
+    }
+    return false;
+  }
+  // can you land at (x, y)? {ok, z, why}
+  function landing(x, y) {
+    if (offMap(x, y)) return { ok: false, why: 'Off the edge of the map' };
+    const z = stander(x, y);
+    if (insideBuilding(x, y)) return { ok: false, z, why: 'Inside a building' };
+    if (waterAt(x, y) - z > DEEP) return { ok: false, z, why: 'Deep water' };
+    return { ok: true, z };
+  }
+
+  // ---- collision index: the drawn triangles near the walker ---------------------------------------
+  // tris: 9 numbers each (x, y, h per corner, map coords); meta: minH, maxH, |normal h|
+  // Built a slice at a time (a generator) so rebuilding while you walk doesn't stall a frame:
+  // the old index stays in use until the new one is done.
+  function* indexBuilder(cx, cy) {
+    const tris = [], meta = [], grid = new Map();
+    const x0 = cx - REGION, x1 = cx + REGION, y0 = cy - REGION, y1 = cy + REGION;
+    const add = (ax, ay, ah, bx, by, bh, qx, qy, qh) => {
+      const mnx = Math.min(ax, bx, qx), mxx = Math.max(ax, bx, qx), mny = Math.min(ay, by, qy), mxy = Math.max(ay, by, qy);
+      if (mxx < x0 || mnx > x1 || mxy < y0 || mny > y1) return;
+      const ux = bx - ax, uy = by - ay, uh = bh - ah, wx = qx - ax, wy = qy - ay, wh = qh - ah;
+      const nx = uy * wh - uh * wy, ny = uh * wx - ux * wh, nh = ux * wy - uy * wx, nl = Math.hypot(nx, ny, nh);
+      if (nl < 1e-9) return;
+      const id = meta.length / 3;
+      tris.push(ax, ay, ah, bx, by, bh, qx, qy, qh);
+      meta.push(Math.min(ah, bh, qh), Math.max(ah, bh, qh), Math.abs(nh / nl));
+      const gx0 = Math.floor(Math.max(mnx, x0) / CELL), gx1 = Math.floor(Math.min(mxx, x1) / CELL), gy0 = Math.floor(Math.max(mny, y0) / CELL), gy1 = Math.floor(Math.min(mxy, y1) / CELL);
+      for (let gx = gx0; gx <= gx1; gx++) for (let gy = gy0; gy <= gy1; gy++) {
+        const k = gx * 73856093 ^ gy * 19349663;
+        let c = grid.get(k);
+        if (!c) grid.set(k, (c = []));
+        c.push(id);
+      }
+    };
+    const v = new THREE.Vector3(), I4 = new THREE.Matrix4();
+    let work = 0;
+    for (const m of host.colliders()) {
+      const g = m.geometry, pos = g && g.attributes.position;
+      if (!pos) continue;
+      if (g.boundingBox == null) g.computeBoundingBox();
+      m.updateMatrixWorld();
+      const ident = m.matrixWorld.equals(I4), bb = g.boundingBox;
+      if (ident && (bb.max.x < x0 || bb.min.x > x1 || -bb.min.z < y0 || -bb.max.z > y1)) continue;
+      const ix = g.index && g.index.array, n = ix ? ix.length : pos.count, c = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      const flat = ident && !pos.isInterleavedBufferAttribute && pos.itemSize === 3 ? pos.array : null;
+      for (let t = 0; t + 2 < n; t += 3) {
+        for (let k = 0; k < 3; k++) {
+          const vi = ix ? ix[t + k] : t + k;
+          if (flat) { c[k * 3] = flat[vi * 3]; c[k * 3 + 1] = -flat[vi * 3 + 2]; c[k * 3 + 2] = flat[vi * 3 + 1]; continue; }
+          v.fromBufferAttribute(pos, vi);
+          if (!ident) v.applyMatrix4(m.matrixWorld);
+          c[k * 3] = v.x; c[k * 3 + 1] = -v.z; c[k * 3 + 2] = v.y;
+        }
+        add(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8]);
+        if (++work % 2500 === 0) yield;
+      }
+    }
+    // tree trunks, from the map's trees (drawn instanced)
+    const trees = [], TG = MB.treegen, Tr = MB.trees;
+    let list = [];
+    if (Tr) list = D.list(Tr.TREES);
+    if (TG && TG.inBox) {
+      TG.forceAll = true;
+      try { list = list.concat(TG.inBox([x0, y0, x1, y1])); } finally { TG.forceAll = false; }
+    }
+    yield;
+    const tgrid = new Map();
+    for (const t of list) {
+      if (t.x < x0 || t.x > x1 || t.y < y0 || t.y > y1) continue;
+      const sp = Tr && Tr.species ? Tr.species(t.species) : null;
+      const r = (sp && sp.shrub ? 0.35 : 0.2) * (t.scale || 1);
+      const id = trees.length / 3;
+      trees.push(t.x, t.y, r);
+      const k = Math.floor(t.x / CELL) * 73856093 ^ Math.floor(t.y / CELL) * 19349663;
+      let c = tgrid.get(k);
+      if (!c) tgrid.set(k, (c = []));
+      c.push(id);
+    }
+    return { cx, cy, tris: new Float32Array(tris), meta: new Float32Array(meta), grid, trees: new Float32Array(trees), tgrid, stamp: new Uint32Array(meta.length / 3), mark: 0 };
+  }
+  let building = null, stale = false; // a rebuild under way; the index needs one
+  function buildIndex(cx, cy) {
+    const it = indexBuilder(cx, cy);
+    let r;
+    do r = it.next(); while (!r.done);
+    index = r.value;
+    building = null;
+    stale = false;
+  }
+  function collidersSig() {
+    let s = '';
+    for (const m of host.colliders()) s += m.geometry.uuid.slice(0, 8);
+    return s;
+  }
+  function keepIndex(dt) {
+    sigT -= dt;
+    if (sigT <= 0) {
+      sigT = 0.75;
+      const sig = collidersSig();
+      if (sig !== indexSig) { indexSig = sig; stale = true; }
+    }
+    const far = index ? Math.hypot(me.x - index.cx, me.y - index.cy) : Infinity;
+    if (!index || far > REGION * 0.8) return buildIndex(me.x, me.y); // too far ahead of the index: catch up now
+    if (!building && (stale || far > REGION * 0.35)) { building = indexBuilder(me.x, me.y); stale = false; }
+    if (building) {
+      const t0 = performance.now();
+      let r;
+      do r = building.next(); while (!r.done && performance.now() - t0 < 4);
+      if (r.done) { index = r.value; building = null; }
+    }
+  }
+  // triangle ids in the cells over a box, each once
+  function near(x0, y0, x1, y1, out) {
+    out.length = 0;
+    if (!index) return out;
+    const m = ++index.mark;
+    for (let gx = Math.floor(x0 / CELL); gx <= Math.floor(x1 / CELL); gx++) for (let gy = Math.floor(y0 / CELL); gy <= Math.floor(y1 / CELL); gy++) {
+      const c = index.grid.get(gx * 73856093 ^ gy * 19349663);
+      if (!c) continue;
+      for (const id of c) if (index.stamp[id] !== m) { index.stamp[id] = m; out.push(id); }
+    }
+    return out;
+  }
+  const scratch = [];
+  // the highest walkable triangle top under (x, y) that is no higher than maxH
+  function topAt(x, y, maxH) {
+    if (!index) return null;
+    let best = null;
+    const T = index.tris, M = index.meta;
+    for (const id of near(x, y, x, y, scratch)) {
+      if (M[id * 3 + 2] < 0.72 || M[id * 3] > maxH) continue; // steeper than ~44 degrees (a windscreen, a roof) is not a floor
+      const o = id * 9, ax = T[o], ay = T[o + 1], bx = T[o + 3], by = T[o + 4], cx = T[o + 6], cy = T[o + 7];
+      const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (Math.abs(d) < 1e-12) continue;
+      const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, l3 = 1 - l1 - l2;
+      if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue;
+      const hh = l1 * T[o + 2] + l2 * T[o + 5] + l3 * T[o + 8];
+      if (hh <= maxH && (best == null || hh > best)) best = hh;
+    }
+    return best;
+  }
+  // push a circle at (x, y) out of every wall slice at height hh and every trunk: [x, y, hit]
+  const pushScratch = [];
+  function pushOut(x, y, r, hs) {
+    let hit = false;
+    if (!index) return [x, y, false];
+    const T = index.tris, M = index.meta;
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const id of near(x - r - 0.1, y - r - 0.1, x + r + 0.1, y + r + 0.1, pushScratch)) {
+        if (M[id * 3 + 2] > 0.75) continue; // floors and flat roofs are stood on, not bumped into
+        for (const hh of hs) {
+          if (hh < M[id * 3] || hh > M[id * 3 + 1]) continue;
+          // the triangle's cut at height hh: a segment
+          const o = id * 9, pts = [];
+          for (let e = 0; e < 3; e++) {
+            const a = o + e * 3, b = o + ((e + 1) % 3) * 3, ha = T[a + 2], hb = T[b + 2];
+            if ((ha - hh) * (hb - hh) > 0 || ha === hb) continue;
+            const u = (hh - ha) / (hb - ha);
+            pts.push(T[a] + (T[b] - T[a]) * u, T[a + 1] + (T[b + 1] - T[a + 1]) * u);
+          }
+          if (pts.length < 4) continue;
+          const sx = pts[0], sy = pts[1], ex = pts[2], ey = pts[3], dx = ex - sx, dy = ey - sy, ll = dx * dx + dy * dy;
+          const u = ll > 1e-12 ? U.clamp(((x - sx) * dx + (y - sy) * dy) / ll, 0, 1) : 0;
+          const px = sx + dx * u, py = sy + dy * u;
+          let nx = x - px, ny = y - py;
+          const d = Math.hypot(nx, ny);
+          if (d >= r) continue;
+          if (d < 1e-6) { nx = -dy; ny = dx; } // dead on the line: out along its normal
+          const nl = Math.hypot(nx, ny) || 1;
+          x = px + (nx / nl) * r;
+          y = py + (ny / nl) * r;
+          hit = moved = true;
+          break;
+        }
+      }
+      // trunks
+      const TR = index.trees;
+      for (let gx = Math.floor((x - r - 1) / CELL); gx <= Math.floor((x + r + 1) / CELL); gx++) for (let gy = Math.floor((y - r - 1) / CELL); gy <= Math.floor((y + r + 1) / CELL); gy++) {
+        const c = index.tgrid.get(gx * 73856093 ^ gy * 19349663);
+        if (c) for (const id of c) {
+          const tx = TR[id * 3], ty = TR[id * 3 + 1], rr = TR[id * 3 + 2] + r, d = Math.hypot(x - tx, y - ty);
+          if (d >= rr) continue;
+          const nl = d || 1;
+          x = tx + ((d ? x - tx : 1) / nl) * rr;
+          y = ty + ((d ? y - ty : 0) / nl) * rr;
+          hit = moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return [x, y, hit];
+  }
+  // how far along a ray (map coords + height) until it meets a triangle (Moller-Trumbore)
+  const rayScratch = [];
+  function rayHit(ox, oy, oh, dx, dy, dh, len) {
+    if (!index) return len;
+    const ex = ox + dx * len, ey = oy + dy * len, T = index.tris;
+    let best = len;
+    for (const id of near(Math.min(ox, ex), Math.min(oy, ey), Math.max(ox, ex), Math.max(oy, ey), rayScratch)) {
+      const o = id * 9;
+      const e1x = T[o + 3] - T[o], e1y = T[o + 4] - T[o + 1], e1h = T[o + 5] - T[o + 2], e2x = T[o + 6] - T[o], e2y = T[o + 7] - T[o + 1], e2h = T[o + 8] - T[o + 2];
+      const px = dy * e2h - dh * e2y, py = dh * e2x - dx * e2h, ph = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1h * ph;
+      if (Math.abs(det) < 1e-9) continue;
+      const inv = 1 / det, tx = ox - T[o], ty = oy - T[o + 1], th = oh - T[o + 2], u = (tx * px + ty * py + th * ph) * inv;
+      if (u < 0 || u > 1) continue;
+      const qx = ty * e1h - th * e1y, qy = th * e1x - tx * e1h, qh = tx * e1y - ty * e1x, vv = (dx * qx + dy * qy + dh * qh) * inv;
+      if (vv < 0 || u + vv > 1) continue;
+      const t = (e2x * qx + e2y * qy + e2h * qh) * inv;
+      if (t > 0.05 && t < best) best = t;
+    }
+    return best;
+  }
+
+  // ---- start / stop -----------------------------------------------------------------------------
+  let starting = false;
+  W.start = async function () {
+    if (W.state !== 'off' || starting) return;
+    starting = true;
+    try { await startNow(); } finally { starting = false; }
+  };
+  async function startNow() {
+    const v3 = V3();
+    if (v3.mode !== 'full') await v3.setMode('full');
+    if (!v3.ready) return;
+    const ok = await PD.loadClips();
+    if (!ok || !PD.ready()) return ui.toast ? ui.toast('The people\'s animations could not be loaded.') : null;
+    host = v3.walkHost();
+    THREE = host.THREE;
+    if (!group) {
+      group = new THREE.Group();
+      group.name = 'walker';
+      bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      ghostMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.55, depthWrite: false });
+      const ring = new THREE.RingGeometry(0.42, 0.55, 40);
+      ring.rotateX(-Math.PI / 2);
+      reticle = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }));
+      reticle.renderOrder = 10;
+      group.add(reticle);
+    }
+    if (!group.parent) host.scene.add(group);
+    saved = Object.assign(v3.camera(), { fly: !!v3.flying }); // before leaving fly mode: stop puts it back
+    host.setFly(false);
+    docDirty = true;
+    refreshDoc();
+    W.state = 'placing';
+    setPerson(newPerson());
+    mesh.visible = false;
+    reticle.visible = false;
+    target = null;
+    host.refreshHud();
+  };
+  W.stop = function () {
+    if (W.state === 'off') return;
+    const v3 = V3();
+    W.state = 'off';
+    keys.clear();
+    strafe = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (group && group.parent) group.parent.remove(group);
+    if (mesh) { group.remove(mesh); mesh.geometry.dispose(); mesh = null; }
+    index = null;
+    building = null;
+    if (saved) {
+      v3.setCamera(saved);
+      v3.flying = saved.fly; // the saved camera is already in that mode's terms
+      saved = null;
+    }
+    host.camera.far = 30000;
+    host.camera.updateProjectionMatrix();
+    host.refreshHud();
+  };
+  function spawn(t) {
+    me.x = t.x; me.y = t.y; me.z = t.z;
+    me.vx = me.vy = me.vz = 0;
+    me.ground = true;
+    me.airT = 0;
+    // face away from the camera, which keeps looking the same way
+    view.yaw = host.cam.yaw;
+    view.pitch = -0.12;
+    me.heading = Math.atan2(Math.cos(view.yaw), Math.sin(view.yaw)); // map heading of the view
+    W.state = 'walking';
+    reticle.visible = false;
+    mesh.material = bodyMat;
+    mesh.castShadow = true;
+    mesh.visible = true;
+    buildIndex(me.x, me.y);
+    indexSig = collidersSig();
+    me.z = groundAt(me.x, me.y, me.z, STEP);
+    firstSeen = false;
+    play('idle');
+    lockMouse();
+    host.refreshHud();
+  }
+  // ask for the mouse; the browser refuses for a moment after Esc, or when the window isn't in front
+  let lockRefusedT = -1e9;
+  function lockMouse() {
+    const el = host.renderer.domElement;
+    if (!el.requestPointerLock) return;
+    const refused = () => { lockRefusedT = performance.now(); host.refreshHud(); };
+    try {
+      const p = el.requestPointerLock();
+      if (p && p.catch) p.catch(refused);
+    } catch (e) { refused(); }
+  }
+  W.place = function (e) {
+    if (W.state !== 'placing') return;
+    aim(e.clientX, e.clientY);
+    if (!target || !target.ok) return;
+    // room to stand? nothing overhead (a car body, an overhang) and not wedged in a wall
+    buildIndex(target.x, target.y);
+    indexSig = collidersSig();
+    const z = Math.max(target.z, groundAt(target.x, target.y, target.z, STEP));
+    const [px, py] = pushOut(target.x, target.y, RADIUS, SLICES.map((s) => z + s));
+    if (rayHit(target.x, target.y, z + 0.15, 0, 0, 1, 1.6) < 1.6 || Math.hypot(px - target.x, py - target.y) > 0.25) {
+      target.ok = false;
+      target.why = 'No room to stand here';
+      noRoomT = performance.now();
+      return;
+    }
+    spawn({ x: px, y: py, z });
+  };
+  let noRoomT = -1e9, keptPd = null, keptId = null, drawnRise = 0, overheadHere = false;
+  W.another = function () {
+    if (W.state === 'off') return;
+    setPerson(newPerson());
+    if (W.state === 'placing') mesh.visible = !!(target);
+    host.refreshHud();
+  };
+  W.keep = function () {
+    if (!pd) return;
+    if (keptPd === pd && keptId && PD.get(keptId)) return ui.toast && ui.toast('This person is already in the map\'s people.');
+    keptPd = pd;
+    const copy = JSON.parse(JSON.stringify(pd));
+    copy.id = D.uid('pd', PD.PATH);
+    copy.name = copy.body.frame === 'woman' ? 'Walker woman' : 'Walker man';
+    keptId = copy.id;
+    D.transact('Keep walker', () => D.add(PD.PATH, copy));
+    if (ui.toast) ui.toast('Added to the map\'s people as "' + copy.name + '". Place them with the Objects tool.');
+  };
+  W.setView = function (v) {
+    set.view = v;
+    save();
+    host.refreshHud();
+  };
+
+  // ---- placing: the reticle ----------------------------------------------------------------------
+  function aim(cx, cy) {
+    const el = host.renderer.domElement, r = el.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, host.camera);
+    const o = ray.ray.origin, d = ray.ray.direction;
+    const sea = Tn.exists() ? Tn.seaLevel() : -Infinity;
+    const surf = (x, y) => Math.max(host.meshGroundAt(x, y), sea);
+    // march along the ray until it goes under the ground, then narrow it down
+    let t0 = 0, t = 0.5, hit = null;
+    const above = (tt) => o.y + d.y * tt - surf(o.x + d.x * tt, -(o.z + d.z * tt));
+    if (above(0) < 0) return (target = null);
+    while (t < 6000) {
+      if (above(t) <= 0) { hit = t; break; }
+      t0 = t;
+      t += Math.max(0.5, t * 0.02);
+    }
+    if (hit == null) return (target = null);
+    let lo = t0, hi = hit;
+    for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (above(m) > 0) lo = m; else hi = m; }
+    // anything drawn in front of the ground (a roof, a car, a porch) is what the pointer is on
+    const now = performance.now();
+    if (!aimMeshes || now - aimMeshes.t > 500) aimMeshes = { t: now, list: host.colliders(), bld: new Set(host.buildingMeshes()), roads: new Set(host.groups.roads ? host.groups.roads.children : []) };
+    ray.far = hi * Math.hypot(d.x, d.y, d.z) + 0.01;
+    const hitM = ray.intersectObjects(aimMeshes.list, false)[0];
+    if (hitM && hitM.face) {
+      const p = hitM.point, n = hitM.face.normal.clone().transformDirection(hitM.object.matrixWorld);
+      const x = p.x, y = -p.z, top = p.y, g = host.meshGroundAt(x, y);
+      if (Math.abs(n.y) > 0.7 && (top - Math.max(g, waterAt(x, y)) < 0.7 || aimMeshes.roads.has(hitM.object)) && !aimMeshes.bld.has(hitM.object)) {
+        // a low, flat top: a sidewalk, step, porch deck, dock or road
+        const L = landing(x, y);
+        return (target = { x, y, z: Math.max(top, L.z != null ? L.z : top), ok: L.ok, why: L.why || '' });
+      }
+      return (target = { x, y, z: top, ok: false, why: aimMeshes.bld.has(hitM.object) ? 'On a building' : 'Something is in the way' });
+    }
+    const x = o.x + d.x * hi, y = -(o.z + d.z * hi);
+    const L = landing(x, y);
+    target = { x, y, z: Math.max(L.z != null ? L.z : surf(x, y), L.ok ? -Infinity : waterAt(x, y)), ok: L.ok, why: L.why || '' };
+    return target;
+  }
+  let aimMeshes = null;
+  function onPointerMove(e) {
+    if (W.state === 'placing') pointer = { x: e.clientX, y: e.clientY };
+    if (W.state === 'walking' && locked) {
+      const k = 0.0022 * (set.sens || 1);
+      view.yaw += e.movementX * k;
+      view.pitch -= e.movementY * k * (set.invert ? -1 : 1);
+    }
+  }
+
+  // ---- input -------------------------------------------------------------------------------------
+  const typing = (e) => (MB.view && MB.view.isTyping ? MB.view.isTyping(e) : /input|textarea|select/i.test((e.target && e.target.tagName) || ''));
+  window.addEventListener('keydown', (e) => {
+    if (W.state === 'off' || typing(e) || (ui.modalOpen && ui.modalOpen())) return;
+    const k = e.key.toLowerCase();
+    if (W.state === 'placing') {
+      if (k === 'escape') { e.preventDefault(); e.stopPropagation(); W.stop(); }
+      else if (k === 'r' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); W.another(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || k === 'tab') return; // Tab still swaps 2D / Split / 3D (and stops walking)
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    // the first Esc frees the mouse (the browser does that); only a later one stops
+    if (k === 'escape') { if (!locked && performance.now() - unlockedAt > 400) W.stop(); return; }
+    if (k === 'v') return W.setView(set.view === 'first' ? 'third' : 'first');
+    if (k === 'r') return W.another();
+    if (k === ' ') { jump(); return; }
+    keys.add(k);
+  }, true);
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.key.toLowerCase());
+    if (e.key === 'Shift') keys.delete('shift');
+  }, true);
+  window.addEventListener('blur', () => { keys.clear(); strafe = false; });
+  document.addEventListener('pointerlockchange', () => {
+    locked = !!host && document.pointerLockElement === host.renderer.domElement;
+    if (!locked) { keys.clear(); strafe = false; unlockedAt = performance.now(); }
+    if (host) host.refreshHud();
+  });
+  document.addEventListener('mousemove', onPointerMove);
+  document.addEventListener('pointerdown', (e) => {
+    if (!isWalking() || !host || e.target !== host.renderer.domElement) return;
+    if (!locked) lockMouse();
+    else if (e.button === 2) strafe = true;
+  }, true);
+  document.addEventListener('pointerup', (e) => { if (e.button === 2) strafe = false; }, true);
+  W.wheel = function (e) {
+    if (set.view === 'first') {
+      if (e.deltaY > 0) { set.view = 'third'; set.arm = 2; }
+    } else {
+      set.arm = U.clamp((set.arm || 4) * (e.deltaY < 0 ? 0.87 : 1.15), 1.2, 12);
+      if (e.deltaY < 0 && set.arm <= 1.25) set.view = 'first';
+    }
+    save();
+    host.refreshHud();
+  };
+
+  // ---- moving ------------------------------------------------------------------------------------
+  // A jump clip's shape, from its hip height: when the feet leave the ground (t0) and come back
+  // (t1), and how high the hips rise (kit metres). The walker really jumps (me.z), so the clip's
+  // own rise is taken back out of the drawn person (hipRise) to keep from doubling it.
+  const shapes = new Map();
+  const hipsY = (world, i) => world[i * 16 + 13];
+  function jumpShape(name) {
+    const key = live.frame + '|' + name;
+    if (shapes.has(key)) return shapes.get(key);
+    const hipsIdx = PD.frame(live.frame).bones.findIndex((b) => b.name === 'Hips');
+    const p = PD.newPose(live.frame);
+    const hips0 = hipsY(PD.poseMatrices(live.frame, PD.samplePose(live.frame, 'idle', 0, p)).world, hipsIdx);
+    const inf = info(name), N = 60, ys = [];
+    for (let i = 0; i <= N; i++) ys.push(hipsY(PD.poseMatrices(live.frame, PD.samplePose(live.frame, name, (inf.duration * i) / N, p)).world, hipsIdx));
+    const lift = (v) => v > hips0 + 0.04;
+    let a = ys.findIndex(lift), b = ys.length - 1 - [...ys].reverse().findIndex(lift);
+    if (a < 0) { a = 0; b = Math.round(N * 0.6); }
+    const sh = { t0: (inf.duration * a) / N, t1: (inf.duration * b) / N, rise: Math.max(...ys) - hips0, hips0, hipsIdx };
+    shapes.set(key, sh);
+    return sh;
+  }
+  const isJumpClip = (c) => !!c && (c.name === 'jump' || c.name === 'runJump');
+  function jump() {
+    if (!me.ground || anim.jump) return;
+    const name = Math.hypot(me.vx, me.vy) > WALK + 0.5 ? 'runJump' : 'jump', sh = jumpShape(name);
+    const hgt = JUMP_HEIGHT, vz = Math.sqrt(2 * GRAVITY * hgt), air = (2 * vz) / GRAVITY;
+    play(name, Math.max(0.3, (sh.t1 - sh.t0) / air));
+    anim.cur.t = sh.t0; // skip the wind-up: leave the ground now
+    anim.fade = Math.max(anim.fade, 0.5);
+    anim.jump = { name, sh };
+    me.vz = vz;
+    me.ground = false;
+  }
+  // deep water anywhere under the body (its middle and four points on its rim)
+  function deepAt(x, y) {
+    const Sf = MB.surfaces;
+    for (const [ox, oy] of [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]]) {
+      const px = x + ox, py = y + oy, dk = Sf && Sf.deckAt ? Sf.deckAt(px, py) : null;
+      if (dk == null && waterAt(px, py) - groundAt(px, py, me.z, STEP) > DEEP) return true;
+    }
+    return false;
+  }
+  function tryMove(nx, ny, step) {
+    // walls and trunks first, then can we stand there?
+    let [x, y] = pushOut(nx, ny, RADIUS, SLICES.map((s) => me.z + s));
+    if (offMap(x, y)) return null;
+    const g = groundAt(x, y, me.z, step);
+    if (g > me.z + step) return null;
+    // never into a spot with something solid over your head (inside a box, under a car): unless
+    // you are already in one, so you can get out
+    if (!overheadHere && rayHit(x, y, g + 0.05, 0, 0, 1, 1.6) < 1.6) return null;
+    // no walking up cliffs: terrain steeper than about 50 degrees (steps and curbs are not terrain)
+    const t0 = host.meshGroundAt(me.x, me.y), t1 = host.meshGroundAt(x, y), run = Math.hypot(x - me.x, y - me.y);
+    if (me.ground && run > 1e-4 && (t1 - t0) / run > 1.2 && g <= t1 + 0.02) return null;
+    if (deepAt(x, y)) return null;
+    return [x, y, g];
+  }
+  W.tick = function (dt) {
+    if (!host) return;
+    refreshDoc();
+    if (W.state === 'placing') {
+      if (pointer && performance.now() - noRoomT > 1200) aim(pointer.x, pointer.y);
+      if (target) {
+        reticle.visible = true;
+        reticle.position.set(target.x, target.z + 0.05, -target.y);
+        reticle.material.color.setHex(target.ok ? 0x4ade80 : 0xef4444);
+        mesh.visible = true;
+        mesh.position.set(target.x, target.z, -target.y);
+        mesh.rotation.y = faceAngle(Math.atan2(Math.cos(host.cam.yaw), Math.sin(host.cam.yaw))); // the ghost faces away from the camera
+      } else {
+        reticle.visible = false;
+        mesh.visible = false;
+      }
+      animate(dt);
+      const why = host.renderer.domElement.parentElement && host.renderer.domElement.parentElement.querySelector('.walk-why');
+      if (why) why.textContent = target ? (target.ok ? 'Click to land here' : target.why) : 'Point at the ground';
+      return;
+    }
+    keepIndex(dt);
+    view.pitch = U.clamp(view.pitch, set.view === 'first' ? -1.45 : -1.2, set.view === 'first' ? 1.45 : 0.9);
+    // what the keys ask for, relative to where you look
+    const f = [Math.sin(view.yaw), Math.cos(view.yaw)], rt = [Math.cos(view.yaw), -Math.sin(view.yaw)];
+    let mx = 0, my = 0;
+    if (keys.has('w') || keys.has('arrowup')) my += 1;
+    if (keys.has('s') || keys.has('arrowdown')) my -= 1;
+    if (keys.has('d') || keys.has('arrowright')) mx += 1;
+    if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
+    const running = keys.has('shift');
+    let wx = f[0] * my + rt[0] * mx, wy = f[1] * my + rt[1] * mx;
+    const wl = Math.hypot(wx, wy);
+    if (wl > 0) { wx /= wl; wy /= wl; }
+    // which way the body faces: the way it moves, or the view (first person, or holding the
+    // right button in third)
+    const faceView = set.view === 'first' || strafe;
+    let clip = 'idle', want = 0;
+    if (wl > 0) {
+      want = running ? RUN : WALK;
+      if (faceView) {
+        clip = my > 0 || (my === 0 && mx === 0) ? (running ? 'run' : 'walk') : my < 0 ? 'runBack' : mx < 0 ? 'runLeft' : 'runRight';
+        // map "left" is the person's +x; the clips' "left" moves toward the person's left
+        if (my === 0 && mx !== 0) clip = mx < 0 ? 'runLeft' : 'runRight';
+      } else clip = running ? 'run' : 'walk';
+    }
+    const pace = wl > 0 ? gaitPace(clip, want) : { rate: 1, speed: 0 };
+    // ease the velocity toward what is wanted
+    const acc = me.ground ? 14 : 9, tvx = wx * pace.speed, tvy = wy * pace.speed;
+    me.vx += U.clamp(tvx - me.vx, -acc * dt, acc * dt);
+    me.vy += U.clamp(tvy - me.vy, -acc * dt, acc * dt);
+    // turn the body
+    let goal = me.heading;
+    if (faceView) goal = Math.atan2(f[1], f[0]);
+    else if (Math.hypot(me.vx, me.vy) > 0.2) goal = Math.atan2(me.vy, me.vx);
+    let dh = goal - me.heading;
+    while (dh > Math.PI) dh -= 2 * Math.PI;
+    while (dh < -Math.PI) dh += 2 * Math.PI;
+    me.heading += U.clamp(dh, -12 * dt, 12 * dt);
+    // move, sliding along what is in the way
+    const step = me.ground ? STEP : AIR_STEP;
+    overheadHere = rayHit(me.x, me.y, me.z + 0.05, 0, 0, 1, 1.6) < 1.6;
+    me.moved = 0;
+    const dx = me.vx * dt, dy = me.vy * dt;
+    if (dx || dy) {
+      const res = tryMove(me.x + dx, me.y + dy, step) || tryMove(me.x + dx, me.y, step) || tryMove(me.x, me.y + dy, step);
+      if (res) {
+        const [x, y] = res;
+        me.moved = Math.hypot(x - me.x, y - me.y) / dt;
+        if (Math.hypot(x - me.x, y - me.y) < Math.hypot(dx, dy) * 0.3) { me.vx *= 0.5; me.vy *= 0.5; }
+        me.x = x; me.y = y;
+      } else { me.moved = 0; if (me.ground) { me.vx = 0; me.vy = 0; } } // in the air, keep the run-up for when the feet clear the top
+    } else {
+      const [x, y] = pushOut(me.x, me.y, RADIUS, SLICES.map((s) => me.z + s));
+      me.x = x; me.y = y;
+    }
+    // how fast you really go (blocked by a wall: stand, don't walk on the spot)
+    me.movedAvg = (me.movedAvg || 0) + (me.moved - (me.movedAvg || 0)) * Math.min(1, dt * 8);
+    // up and down: follow the ground, fall off edges
+    const g = groundAt(me.x, me.y, me.z, step);
+    if (me.ground && g >= me.z - 0.5) {
+      me.z += (g - me.z) * Math.min(1, dt * (g > me.z ? 25 : 18));
+      if (Math.abs(g - me.z) < 0.002) me.z = g;
+      me.vz = 0;
+    } else {
+      me.ground = false;
+      me.vz -= GRAVITY * dt;
+      me.z += me.vz * dt;
+      me.airT += dt;
+      if (me.vz <= 0 && me.z <= g) {
+        if (g - me.z > 0.06) { me.z = Math.min(g, me.z + 5 * dt); me.vz = 0; } // scrambling up onto a top: ease, don't pop
+        else { me.z = g; me.vz = 0; me.ground = true; me.airT = 0; anim.jump = null; }
+      } else if (me.z < g) me.z = Math.min(g, me.z + 5 * dt); // rising past a slope or a step
+    }
+    // animation
+    if (anim.jump && anim.cur && anim.cur.name === anim.jump.name && anim.cur.t > anim.jump.sh.t1 - 0.02) anim.cur.t = anim.jump.sh.t1 - 0.02; // still in the air: hold
+    if (!anim.jump) {
+      if (!me.ground && me.airT > 0.25) {
+        // falling off something: hold the jump's mid-air pose
+        const sh = jumpShape('jump');
+        play('jump', 0.0001);
+        anim.cur.t = (sh.t0 + sh.t1) / 2;
+      } else if ((wl > 0 || Math.hypot(me.vx, me.vy) > 0.15) && me.movedAvg > 0.25) play(clip === 'idle' ? (running ? 'run' : 'walk') : clip, pace.rate);
+      else play('idle', 1);
+    }
+    animate(dt);
+    // a jump clip's own hip rise is already in me.z
+    let rise = 0;
+    if ((isJumpClip(anim.cur) || isJumpClip(anim.prev)) && mats) {
+      const sh = jumpShape('jump');
+      rise = Math.max(0, (hipsY(mats.world, sh.hipsIdx) - sh.hips0) * live.scale);
+    }
+    drawnRise = rise;
+    mesh.position.set(me.x, me.z - rise, -me.y);
+    mesh.rotation.y = faceAngle(me.heading);
+    mesh.visible = set.view !== 'first';
+    // keep the shadow camera and the orbit state in step with the walker
+    host.cam.yaw = view.yaw;
+    host.cam.pitch = view.pitch;
+    host.cam.px = me.x; host.cam.pz = -me.y; host.cam.py = me.z + 1.5;
+    host.cam.dist = set.view === 'first' ? 2 : Math.max(2, set.arm || 4);
+  };
+  // map heading (radians, 0 = east, counter-clockwise) -> three.js rotation.y for a model facing +z
+  function faceAngle(hd) {
+    // forward after rotation.y = a is (sin a, 0, cos a) in three = (sin a, -cos a) on the map
+    // so sin a = cos hd, -cos a = sin hd
+    return Math.atan2(Math.cos(hd), -Math.sin(hd));
+  }
+
+  // ---- the camera --------------------------------------------------------------------------------
+  W.applyCamera = function (camera) {
+    if (!isWalking() || !live || !mats) return false;
+    const dir = [Math.cos(view.pitch) * Math.sin(view.yaw), Math.sin(view.pitch), -Math.cos(view.pitch) * Math.cos(view.yaw)]; // three coords
+    const s = live.scale;
+    if (set.view === 'first') {
+      // the eyes ride on the head bone, so the view bobs with the walk
+      const hb = PD.frame(live.frame).head * 16, Wm = mats.world, e = PD.eyeLocal(live.frame);
+      const lx = (Wm[hb] * e[0] + Wm[hb + 4] * e[1] + Wm[hb + 8] * e[2] + Wm[hb + 12]) * s;
+      const ly = (Wm[hb + 1] * e[0] + Wm[hb + 5] * e[1] + Wm[hb + 9] * e[2] + Wm[hb + 13]) * s;
+      const lz = (Wm[hb + 2] * e[0] + Wm[hb + 6] * e[1] + Wm[hb + 10] * e[2] + Wm[hb + 14]) * s;
+      // the model's local frame -> the world (turned by the body's heading)
+      const a = mesh.rotation.y, cs = Math.cos(a), sn = Math.sin(a);
+      const wx = me.x + lx * cs + lz * sn, wy = me.z - drawnRise + ly, wz = -me.y - lx * sn + lz * cs;
+      camera.position.set(wx + dir[0] * 0.06, wy, wz + dir[2] * 0.06);
+      camera.near = 0.06;
+    } else {
+      // over the shoulder: a little up and to the right of the head, pulled in by walls
+      const headH = me.z + PD.heightOf(pd) * 0.93;
+      const rx = Math.cos(view.yaw), ry = -Math.sin(view.yaw); // map right
+      // the shoulder offset gets its own ray, so a wall on the right can't swallow the pivot
+      const sh = Math.min(0.35, rayHit(me.x, me.y, headH + 0.1, rx, ry, 0, 0.6) - 0.2);
+      const px = me.x + rx * Math.max(0, sh), py = me.y + ry * Math.max(0, sh), ph = headH + 0.1;
+      // ray back from the pivot, in map coords
+      const bx = -dir[0], by = dir[2], bh = -dir[1];
+      let arm = set.arm || 4;
+      const hit = rayHit(px, py, ph, bx, by, bh, arm + 0.3);
+      if (hit < arm + 0.3) arm = Math.max(0.02, hit - 0.25);
+      // right up against the head (back to a wall): don't look out through the inside of it
+      mesh.visible = arm > 0.45;
+      let cx = px + bx * arm, cy = py + by * arm, ch = ph + bh * arm;
+      const floor = Math.max(host.meshGroundAt(cx, cy), Tn.exists() ? Tn.seaLevel() : -1e9) + 0.25;
+      if (ch < floor) ch = floor;
+      camera.position.set(cx, ch, -cy);
+      camera.near = 0.1;
+    }
+    camera.lookAt(camera.position.x + dir[0], camera.position.y + dir[1], camera.position.z + dir[2]);
+    camera.far = 6500;
+    camera.updateProjectionMatrix();
+    return true;
+  };
+
+  // ---- the HUD -----------------------------------------------------------------------------------
+  W.hud = function () {
+    if (W.state === 'placing') {
+      return [
+        h('div', { class: 'v3-bar walk-bar' },
+          h('span', { class: 'walk-title' }, 'Walk around'),
+          h('button', { class: 'chip', title: 'A different random person (R)', onclick: () => W.another() }, 'Another person'),
+          h('button', { class: 'chip', title: 'Back to the orbit camera (Esc)', onclick: () => W.stop() }, 'Cancel')),
+        h('div', { class: 'walk-why' }, 'Point at the ground'),
+        h('div', { class: 'v3-help' }, 'Click the ground where you want to land · drag to look around · wheel zooms · W A S D moves the camera · R: another person · Esc: cancel'),
+      ];
+    }
+    return [
+      h('div', { class: 'v3-bar walk-bar' },
+        ui.chip('First person', set.view === 'first', 'See through their eyes (V)', () => W.setView('first')),
+        ui.chip('Third person', set.view !== 'first', 'Camera over the shoulder (V); the wheel zooms', () => W.setView('third')),
+        h('button', { class: 'chip', title: 'Swap to another random person on the same spot (R)', onclick: () => W.another() }, 'Another person'),
+        h('button', { class: 'chip', title: 'Add this person to the map\'s people, to edit or place with the Objects tool', onclick: () => W.keep() }, 'Keep this person'),
+        h('button', { class: 'chip', title: 'Back to the orbit camera where you left it (Esc)', onclick: () => W.stop() }, 'Stop walking')),
+      set.view === 'first' && locked ? h('div', { class: 'walk-dot' }) : null,
+      !locked ? h('div', { class: 'walk-lock' }, performance.now() - lockRefusedT < 3000 ? 'The browser needs a moment: click the view again' : 'Click the view to look around with the mouse') : null,
+      h('div', { class: 'v3-help' }, 'Mouse: look · W A S D: walk · Shift: run · Space: jump · V: first / third person · wheel: zoom · hold right button: face the camera · R: another person · Esc: free the mouse, Esc again: stop'),
+    ];
+  };
+})();

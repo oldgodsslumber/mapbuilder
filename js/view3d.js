@@ -4599,6 +4599,7 @@
 
   const dirOf = () => [Math.cos(cam.pitch) * Math.sin(cam.yaw), Math.sin(cam.pitch), -Math.cos(cam.pitch) * Math.cos(cam.yaw)]; // yaw 0 looks north
   function applyCamera() {
+    if (MB.walk && MB.walk.applyCamera(camera)) return; // walking: the walker places the eye
     const d = dirOf();
     let x = cam.px - d[0] * cam.dist, y = cam.py - d[1] * cam.dist, z = cam.pz - d[2] * cam.dist;
     const floor = Math.max(Tn.groundAt(x, -z), Tn.exists() ? Tn.seaLevel() : -1e9) + 1.6;
@@ -4673,13 +4674,15 @@
   }
   function bindInput(el) {
     let drag = null;
+    const walking = () => MB.walk && MB.walk.state === 'walking';
     el.addEventListener('pointerdown', (e) => {
+      el.focus();
+      if (walking()) return;
       el.setPointerCapture(e.pointerId);
       drag = { x: e.clientX, y: e.clientY, button: e.button, moved: 0 };
-      el.focus();
     });
     el.addEventListener('pointermove', (e) => {
-      if (!drag) return;
+      if (!drag || walking()) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       drag.x = e.clientX;
       drag.y = e.clientY;
@@ -4708,10 +4711,15 @@
     el.addEventListener('pointerup', (e) => {
       const d = drag;
       drag = null;
-      if (d && d.moved < 4 && d.button === 0) pick(e);
+      if (walking()) return;
+      if (d && d.moved < 4 && d.button === 0) {
+        if (MB.walk && MB.walk.state === 'placing') MB.walk.place(e);
+        else pick(e);
+      }
     });
     el.addEventListener('wheel', (e) => {
       e.preventDefault();
+      if (walking()) return MB.walk.wheel(e);
       if (V3.flying) {
         const d = dirOf(), step = e.deltaY < 0 ? 12 : -12;
         cam.px += d[0] * step;
@@ -4737,7 +4745,7 @@
   }
   const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'q', 'e', 'f', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
   // While the pointer is over the 3D view its movement keys belong to the camera, not to tools.
-  V3.wantsKeys = (e) => V3.mode !== 'off' && (hover || V3.mode === 'full') && !e.ctrlKey && !e.metaKey && !e.altKey && !ui.modalOpen() && !V.isTyping(e) && MOVE_KEYS.has(e.key.toLowerCase());
+  V3.wantsKeys = (e) => V3.mode !== 'off' && !(MB.walk && MB.walk.state === 'walking') && (hover || V3.mode === 'full') && !e.ctrlKey && !e.metaKey && !e.altKey && !ui.modalOpen() && !V.isTyping(e) && MOVE_KEYS.has(e.key.toLowerCase());
 
   // Click a building in 3D to select it on the map.
   function pick(e) {
@@ -4856,7 +4864,8 @@
       camera.aspect = w / hh;
     }
     sync();
-    moveKeys(dt);
+    if (MB.walk && MB.walk.state !== 'off') MB.walk.tick(dt);
+    if (!(MB.walk && MB.walk.state === 'walking')) moveKeys(dt);
     applyCamera();
     // window panes only near the camera; far buildings stay plain boxes
     const cp = camera.position;
@@ -6606,11 +6615,13 @@
 
   function refreshHud() {
     if (!hud) return;
+    if (MB.walk && MB.walk.state !== 'off') return hud.replaceChildren(...MB.walk.hud().filter(Boolean));
     hud.replaceChildren(
       h('div', { class: 'v3-bar' },
         ui.chip('Orbit', !V3.flying, 'Drag to turn around a point · wheel zooms · Shift-drag or middle-drag pans · WASD moves', () => setFly(false)),
         ui.chip('Fly', V3.flying, 'Drag to look · WASD to fly · Q / E down / up · Shift is faster (F)', () => setFly(true)),
         h('button', { class: 'chip', title: 'Move the 3D camera to what the 2D map is showing', onclick: () => { setFly(false); V3.lookAt(V.cam.x, V.cam.y); } }, 'Go to 2D view'),
+        MB.walk ? h('button', { class: 'chip', id: 'v3-walk', title: 'Walk the map as a random person: pick where to land, then W A S D and the mouse, like a game', onclick: () => MB.walk.start() }, 'Walk around') : null,
 h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows' }, 'Sun',
           h('input', { type: 'range', min: '6', max: '19', step: '0.25', value: String(look.hour), oninput: (ev) => V3.setHour(ev.target.value) })),
         ui.chip('Shadows', look.quality === 'high', 'Shadows and soft shading in corners. Turn off if the 3D view feels slow.', () => V3.setQuality(look.quality === 'high' ? 'low' : 'high')),
@@ -6620,6 +6631,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   }
   V3.setMode = async function (mode) {
     if (mode === V3.mode) return;
+    if (mode !== 'full' && MB.walk && MB.walk.state !== 'off') MB.walk.stop();
     V3.mode = mode;
     const app = document.getElementById('app');
     app.classList.toggle('v3-split', mode === 'split');
@@ -6751,5 +6763,17 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     }
     return out;
   };
+  // What js/walk.js needs from the 3D view (walking around the map as a person).
+  V3.walkHost = () => ({
+    THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,
+    stander: objectStander,
+    buildingMeshes: () => [...buildingChunks.values()].flatMap((ch) => [ch.mesh, ch.far]).filter(Boolean),
+    // meshes worth bumping into and standing on (plain meshes; trees are instanced, see walk.js)
+    colliders: () => {
+      const out = [...buildingChunks.values()].map((ch) => ch.mesh).filter(Boolean);
+      for (const k of ['furniture', 'fences', 'roads', 'rail']) if (groups[k]) groups[k].traverse((o) => { if (o.isMesh && !o.isInstancedMesh) out.push(o); });
+      return out;
+    },
+  });
   V3.debug = () => ({ groups, scene, camera, renderer, buildingChunks, groundChunks, dirty });
 })();

@@ -6,7 +6,8 @@ shoes) and the colours each piece is painted in. Designs are saved with the map,
 Objects tool, drawn in the 3D view, and exported as rigged glTF models for an engine or another
 app.
 
-**Status (2026-12-12): the base is built and tested.** Everything here works, with one standing
+**Status (2026-12-12): the base is built and tested; animation clips added for Walk Around
+(see `WALK_AROUND_PLAN.md`: `js/person-clips.js`, and the glb export carries every clip).** Everything here works, with one standing
 pose. Still to come: animation, more pieces, and filling the map with people automatically.
 
 ## Files

@@ -423,6 +423,7 @@ Trees
     if (built.heightPng) files.push({ path: 'heightmap.png', data: built.heightPng });
     if (opts.glb) files.push({ path: 'blockout.glb', data: new Uint8Array(await (await Ex.glb(opts.include)).arrayBuffer()) });
     const PDm = MB.personDesigns;
+    if (PDm && PDm.ready() && (D.world.personDesigns || []).length && PDm.loadClips) await PDm.loadClips(); // walk, run... go into each model
     if (PDm && PDm.ready()) for (const pd of D.world.personDesigns || []) {
       const buf = PDm.riggedGlb(pd);
       if (buf) files.push({ path: 'people/' + pd.id + '.glb', data: new Uint8Array(buf) });

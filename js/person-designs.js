@@ -111,6 +111,186 @@
     return k;
   };
 
+  // ---- animation clips (js/person-clips.js, made by tools/person_clips.py, loaded on demand) -----
+  // A pose is a Float32Array of 7 numbers per bone: the local rotation (quaternion xyzw) and
+  // translation, in the kit's bone order and space.
+  const clipData = () => MB.personClips;
+  PD.clipsReady = () => !!(clipData() && clipData().frames);
+  let clipsLoading = null;
+  PD.loadClips = function () {
+    if (PD.clipsReady()) return Promise.resolve(true);
+    if (clipsLoading) return clipsLoading;
+    clipsLoading = new Promise((done) => {
+      if (typeof document === 'undefined') return done(false);
+      const me = [...document.scripts].find((s) => /person-designs\.js/.test(s.src)), q = me && me.src.indexOf('?') > 0 ? me.src.slice(me.src.indexOf('?')) : '';
+      const s = document.createElement('script');
+      s.src = 'js/person-clips.js' + q;
+      s.onload = () => done(PD.clipsReady());
+      s.onerror = () => { clipsLoading = null; done(false); };
+      document.head.appendChild(s);
+    });
+    return clipsLoading;
+  };
+  PD.clipNames = (frame) => (PD.clipsReady() && clipData().frames[frame] ? Object.keys(clipData().frames[frame].clips) : []);
+  const clipCache = new Map();
+  function clipOf(frame, name) {
+    const key = frame + '|' + name;
+    if (clipCache.has(key)) return clipCache.get(key);
+    const F = PD.clipsReady() && clipData().frames[frame], src = F && F.clips[name];
+    let c = null;
+    if (src) {
+      const conv = (s, u) => { const a = fromB64(s, Int16Array), o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] * u; return o; };
+      c = { name, n: src.frames, loop: src.loop, fps: clipData().fps, duration: src.duration, speed: src.speed || 0, dir: src.dir || null, metresPerCycle: src.metresPerCycle || 0, borrowed: !!src.borrowed,
+        r: src.r.map((s) => conv(s, clipData().qUnit)), t: src.t.map((s) => conv(s, clipData().posUnit)) };
+    }
+    clipCache.set(key, c);
+    return c;
+  }
+  // {frames, loop, duration (s), speed (m/s at the kit height), dir [x, z], metresPerCycle, borrowed}
+  PD.clipInfo = function (frame, name) {
+    const c = clipOf(frame, name);
+    return c && { frames: c.n, loop: c.loop, duration: c.duration, speed: c.speed, dir: c.dir, metresPerCycle: c.metresPerCycle, borrowed: c.borrowed };
+  };
+  function nlerpInto(a, ai, b, bi, w, out, o) {
+    let bx = b[bi], by = b[bi + 1], bz = b[bi + 2], bw = b[bi + 3];
+    if (a[ai] * bx + a[ai + 1] * by + a[ai + 2] * bz + a[ai + 3] * bw < 0) (bx = -bx), (by = -by), (bz = -bz), (bw = -bw);
+    const x = a[ai] + (bx - a[ai]) * w, y = a[ai + 1] + (by - a[ai + 1]) * w, z = a[ai + 2] + (bz - a[ai + 2]) * w, q = a[ai + 3] + (bw - a[ai + 3]) * w;
+    const l = Math.hypot(x, y, z, q) || 1;
+    out[o] = x / l; out[o + 1] = y / l; out[o + 2] = z / l; out[o + 3] = q / l;
+  }
+  PD.newPose = (frame) => new Float32Array(kit().frames[frame].bones.length * 7);
+  // A clip's pose at time t seconds (loops wrap, others hold their ends), into out
+  PD.samplePose = function (frame, name, t, out) {
+    const c = clipOf(frame, name);
+    if (!c) return null;
+    const nb = c.r.length;
+    out = out || new Float32Array(nb * 7);
+    let f = (t || 0) * c.fps, i0, i1;
+    if (c.loop) { f = ((f % c.n) + c.n) % c.n; i0 = Math.floor(f); i1 = (i0 + 1) % c.n; }
+    else { f = Math.max(0, Math.min(c.n - 1, f)); i0 = Math.floor(f); i1 = Math.min(c.n - 1, i0 + 1); }
+    const w = f - i0;
+    for (let b = 0; b < nb; b++) {
+      const R = c.r[b], T = c.t[b], o = b * 7;
+      if (R.length === 4) { out[o] = R[0]; out[o + 1] = R[1]; out[o + 2] = R[2]; out[o + 3] = R[3]; }
+      else nlerpInto(R, i0 * 4, R, i1 * 4, w, out, o);
+      if (T.length === 3) { out[o + 4] = T[0]; out[o + 5] = T[1]; out[o + 6] = T[2]; }
+      else for (let k = 0; k < 3; k++) out[o + 4 + k] = T[i0 * 3 + k] + (T[i1 * 3 + k] - T[i0 * 3 + k]) * w;
+    }
+    return out;
+  };
+  // a + (b - a) * w, bone by bone, into out (may be a)
+  PD.blendPose = function (a, b, w, out) {
+    out = out || new Float32Array(a.length);
+    for (let o = 0; o < a.length; o += 7) {
+      nlerpInto(a, o, b, o, w, out, o);
+      for (let k = 4; k < 7; k++) out[o + k] = a[o + k] + (b[o + k] - a[o + k]) * w;
+    }
+    return out;
+  };
+  const invBindCache = new Map();
+  function invBind(frame) {
+    let ib = invBindCache.get(frame);
+    if (!ib) invBindCache.set(frame, (ib = worlds(frame, 'bind').map(inv)));
+    return ib;
+  }
+  // Skinning and world matrices (column-major, 16 per bone) for a pose: {skin, world}
+  PD.poseMatrices = function (frame, pose, out) {
+    const bones = kit().frames[frame].bones, nb = bones.length, ib = invBind(frame);
+    out = out || { skin: new Float32Array(nb * 16), world: new Float32Array(nb * 16) };
+    const W = out.world, K = out.skin, L = new Array(16);
+    for (let b = 0; b < nb; b++) {
+      const o = b * 7, x = pose[o], y = pose[o + 1], z = pose[o + 2], w = pose[o + 3];
+      L[0] = 1 - 2 * (y * y + z * z); L[1] = 2 * (x * y + z * w); L[2] = 2 * (x * z - y * w); L[3] = 0;
+      L[4] = 2 * (x * y - z * w); L[5] = 1 - 2 * (x * x + z * z); L[6] = 2 * (y * z + x * w); L[7] = 0;
+      L[8] = 2 * (x * z + y * w); L[9] = 2 * (y * z - x * w); L[10] = 1 - 2 * (x * x + y * y); L[11] = 0;
+      L[12] = pose[o + 4]; L[13] = pose[o + 5]; L[14] = pose[o + 6]; L[15] = 1;
+      const p = bones[b].parent, wo = b * 16;
+      if (p < 0) for (let i = 0; i < 16; i++) W[wo + i] = L[i];
+      else {
+        const po = p * 16;
+        for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) W[wo + c * 4 + r] = W[po + r] * L[c * 4] + W[po + 4 + r] * L[c * 4 + 1] + W[po + 8 + r] * L[c * 4 + 2] + W[po + 12 + r] * L[c * 4 + 3];
+      }
+      const m = ib[b];
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) K[wo + c * 4 + r] = W[wo + r] * m[c * 4] + W[wo + 4 + r] * m[c * 4 + 1] + W[wo + 8 + r] * m[c * 4 + 2] + W[wo + 12 + r] * m[c * 4 + 3];
+    }
+    return out;
+  };
+  // Where the eyes sit, in the head bone's space (bind pose): for a first-person camera
+  const eyeCache = new Map();
+  PD.eyeLocal = function (frame) {
+    if (eyeCache.has(frame)) return eyeCache.get(frame);
+    const F = PD.frame(frame), body = PD.pieces(frame, 'body')[0], d = body && decode(body);
+    let sx = 0, sy = 0, sz = 0, n = 0;
+    // only eye faces hanging off the head (the men's source paints some shoe faces with the eye
+    // material, and those sit at the feet)
+    if (d) for (let t = 0; t < d.roles.length; t++) {
+      if (d.roles[t] !== 'eyes') continue;
+      const ids = [d.index[t * 3], d.index[t * 3 + 1], d.index[t * 3 + 2]];
+      if (!ids.every((i) => d.joints[i * 4] === F.head)) continue;
+      for (const i of ids) { sx += d.pos[i * 3]; sy += d.pos[i * 3 + 1]; sz += d.pos[i * 3 + 2]; n++; }
+    }
+    const p = n ? [sx / n, sy / n, sz / n] : [0, F.height - 0.11, 0.08];
+    const m = invBind(frame)[F.head];
+    const out = [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
+    eyeCache.set(frame, out);
+    return out;
+  };
+
+  // A person to animate every frame: the design's pieces (outer-piece rule as in PD.build) as one
+  // flat-shaded triangle list. live.update(skin) re-skins it from PD.poseMatrices(...).skin, in
+  // metres at the design's height, feet at y = 0, facing +z. position / normal / color are
+  // Float32Arrays of 9 numbers per triangle (colour: linear rgb from PD.palette).
+  PD.live = function (pd) {
+    if (!PD.ready() || !pd) return null;
+    const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), s = PD.heightOf(pd) / F.height, pal = PD.palette(pd);
+    const vp = [], vj = [], vw = [], tri = [], roles = [], seen = new Set();
+    for (const { piece } of PD.chosen(pd)) {
+      const d = decode(piece), base = vp.length / 3;
+      for (let i = 0; i < d.pos.length; i++) vp.push(d.pos[i]);
+      for (let i = 0; i < d.joints.length; i++) { vj.push(d.joints[i]); vw.push(d.weights[i] / 255); }
+      for (let t = 0; t < d.index.length; t += 3) {
+        const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
+        const key = [corner(d.index[t]), corner(d.index[t + 1]), corner(d.index[t + 2])].sort().join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        tri.push(base + d.index[t], base + d.index[t + 1], base + d.index[t + 2]);
+        roles.push(d.roles[t / 3]);
+      }
+    }
+    const nv = vp.length / 3, nt = roles.length, P = new Float32Array(vp), J = new Uint8Array(vj), Wt = new Float32Array(vw), idx = new Uint32Array(tri);
+    const sk = new Float32Array(nv * 3), position = new Float32Array(nt * 9), normal = new Float32Array(nt * 9), color = new Float32Array(nt * 9);
+    for (let t = 0; t < nt; t++) {
+      const c = pal[roles[t]] || pal.top;
+      for (let k = 0; k < 3; k++) color.set(c, t * 9 + k * 3);
+    }
+    const live = { frame, scale: s, count: nt, position, normal, color };
+    live.update = function (K) {
+      for (let v = 0; v < nv; v++) {
+        const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
+        let ox = 0, oy = 0, oz = 0;
+        for (let j = 0; j < 4; j++) {
+          const w = Wt[v * 4 + j];
+          if (!w) continue;
+          const m = J[v * 4 + j] * 16;
+          ox += w * (K[m] * x + K[m + 4] * y + K[m + 8] * z + K[m + 12]);
+          oy += w * (K[m + 1] * x + K[m + 5] * y + K[m + 9] * z + K[m + 13]);
+          oz += w * (K[m + 2] * x + K[m + 6] * y + K[m + 10] * z + K[m + 14]);
+        }
+        sk[v * 3] = ox * s; sk[v * 3 + 1] = oy * s; sk[v * 3 + 2] = oz * s;
+      }
+      for (let t = 0; t < nt; t++) {
+        const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3, o = t * 9;
+        for (let k = 0; k < 3; k++) { position[o + k] = sk[a + k]; position[o + 3 + k] = sk[b + k]; position[o + 6 + k] = sk[c + k]; }
+        const ux = sk[b] - sk[a], uy = sk[b + 1] - sk[a + 1], uz = sk[b + 2] - sk[a + 2], vx = sk[c] - sk[a], vy = sk[c + 1] - sk[a + 1], vz = sk[c + 2] - sk[a + 2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const l = Math.hypot(nx, ny, nz) || 1;
+        nx /= l; ny /= l; nz /= l;
+        for (let k = 0; k < 9; k += 3) { normal[o + k] = nx; normal[o + k + 1] = ny; normal[o + k + 2] = nz; }
+      }
+    };
+    return live;
+  };
+
   // ---- a design's pieces --------------------------------------------------------------------------
   // [{slot, piece}] in drawing priority (outer first); missing or unknown ids fall back to the
   // frame's first piece for the slot (facial hair to none)
@@ -362,15 +542,45 @@
       samplers.push({ input: time, output: acc(new Float32Array(d.t), 'VEC3', { ct: 5126, count: 1 }), interpolation: 'STEP' });
       channels.push({ sampler: samplers.length - 1, target: { node: 2 + i, path: 'translation' } });
     });
+    const animations = [{ name: 'Stand', channels, samplers }];
+    // the animation clips (js/person-clips.js, when loaded): loops repeat their first frame at the
+    // end so engines wrap them seamlessly
+    for (const name of PD.clipNames(frame)) {
+      const c = clipOf(frame, name);
+      if (!c) continue;
+      const n = c.n + (c.loop ? 1 : 0), times = new Float32Array(n);
+      for (let i = 0; i < n; i++) times[i] = i / c.fps;
+      const tIn = acc(times, 'SCALAR', { ct: 5126, count: n, more: { min: [0], max: [times[n - 1]] } });
+      const ch = [], sm = [];
+      bones.forEach((b, i) => {
+        // a track that never moves is one key (time 0), held for the whole clip
+        const R = c.r[i], T = c.t[i], nr = R.length === 4 ? 1 : n, nt = T.length === 3 ? 1 : n;
+        const rot = new Float32Array(nr * 4), tr = new Float32Array(nt * 3);
+        let prev = null;
+        for (let f = 0; f < nr; f++) {
+          const src = f % c.n, q = Array.from(R.subarray(src * 4, src * 4 + 4));
+          if (prev && prev[0] * q[0] + prev[1] * q[1] + prev[2] * q[2] + prev[3] * q[3] < 0) for (let k = 0; k < 4; k++) q[k] = -q[k];
+          const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+          for (let k = 0; k < 4; k++) rot[f * 4 + k] = q[k] / l;
+          prev = rot.slice(f * 4, f * 4 + 4);
+        }
+        for (let f = 0; f < nt; f++) for (let k = 0; k < 3; k++) tr[f * 3 + k] = T[(f % c.n) * 3 + k];
+        sm.push({ input: nr === 1 ? time : tIn, output: acc(rot, 'VEC4', { ct: 5126, count: nr }), interpolation: nr === 1 ? 'STEP' : 'LINEAR' });
+        ch.push({ sampler: sm.length - 1, target: { node: 2 + i, path: 'rotation' } });
+        sm.push({ input: nt === 1 ? time : tIn, output: acc(tr, 'VEC3', { ct: 5126, count: nt }), interpolation: nt === 1 ? 'STEP' : 'LINEAR' });
+        ch.push({ sampler: sm.length - 1, target: { node: 2 + i, path: 'translation' } });
+      });
+      animations.push({ name: name.charAt(0).toUpperCase() + name.slice(1), channels: ch, samplers: sm, extras: { loop: c.loop, borrowed: c.borrowed, speed: c.speed || undefined, metresPerCycle: c.metresPerCycle || undefined } });
+    }
     const tail = (4 - (offset % 4)) % 4;
     if (tail) { parts.push(new Uint8Array(tail)); offset += tail; }
     const json = {
       asset: { version: '2.0', generator: 'Open World Map Builder · Person Builder' },
-      extras: { personDesign: clone(pd), frame, kit: kit().format + '@' + kit().version, colors: Object.assign(PD.defaultColors(), pd.colors || {}), note: 'Bind pose is a T-pose; the Stand clip is the pose the map shows. Materials are named after colour roles.' },
+      extras: { personDesign: clone(pd), frame, kit: kit().format + '@' + kit().version, colors: Object.assign(PD.defaultColors(), pd.colors || {}), note: 'Bind pose is a T-pose; the Stand clip is the pose the map shows; the other clips (Idle, Walk, Run...) are in place, extras.speed is the ground speed in m/s at the kit height (scale it by the root scale). Materials are named after colour roles.' },
       scene: 0, scenes: [{ name: pd.name || 'Person', nodes: [0] }], nodes,
       meshes: [{ name: pd.name || 'Person', primitives: prims }],
       skins: [{ name: frame + ' skeleton', joints: bones.map((_, i) => 2 + i), inverseBindMatrices: IBM, skeleton: 2 }],
-      animations: [{ name: 'Stand', channels, samplers }],
+      animations,
       materials, accessors, bufferViews: views, buffers: [{ byteLength: offset }],
     };
     const enc = new TextEncoder();
