@@ -26,6 +26,8 @@ What it does
     are treated as shoes whatever their material says.
   * Hair and facial hair hang off the head bone only, so each one is also fitted onto the other
     frame's head (box-to-box in head space) and weighted fully to its Head bone.
+  * Tops, bottoms and shoes are also fitted onto the other frame (tools/person_fit.py, run in
+    place near the end): see that file's header.
   * Identical pieces (same shape and colours) are kept once.
   * Each triangle carries a colour ROLE the user repaints (skin, hair, top, top2, ...).
 
@@ -159,7 +161,11 @@ def frame_skeleton(arm, meshes, frame):
     bpy.context.scene.frame_set(1)
     bpy.context.view_layer.update()
     stand_w = {n: C @ (W @ arm.pose.bones[n].matrix) @ C.inverted() for n in order}
-    return order, idx, bind_w, stand_w, act
+    arm.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    # each bone as a line from head to tail (bind pose, glTF axes, unscaled), for fitting clothes
+    segs = {n: (C @ (W @ arm.data.bones[n].head_local), C @ (W @ arm.data.bones[n].tail_local)) for n in order}
+    return order, idx, bind_w, stand_w, act, segs
 
 def faces_of(arm, meshes, frame, stem, scale, idx):
     """Cut the meshes into pieces: {slot: {verts: {key: (pos, joints, weights)}, tris: [(k0,k1,k2,role)]}}"""
@@ -270,7 +276,7 @@ def do_frame(frame, paths):
     first = True
     for path in paths:
         arm, meshes = load(path)
-        order, idx, bind_w, stand_w, act = frame_skeleton(arm, meshes, frame)
+        order, idx, bind_w, stand_w, act, segs = frame_skeleton(arm, meshes, frame)
         stem = os.path.splitext(os.path.basename(path))[0]
         if first:
             ORDER[frame] = order
@@ -302,7 +308,9 @@ def do_frame(frame, paths):
                               "bind": mat16(bl[i]), "stand": mat16(sl[i])})
             frames[frame] = {"name": frame.capitalize(), "height": HEAD_TOP[frame], "scale": round(scale, 6), "bones": bones,
                              "head": order.index("Head"), "headBind": S @ bind_w["Head"] @ S.inverted(),
-                             "clip": act.name.split("|")[-1], "standCheck": (arm, meshes)}
+                             "clip": act.name.split("|")[-1], "standCheck": (arm, meshes),
+                             "segs": {n: (h * scale, t * scale) for n, (h, t) in segs.items()},
+                             "parents": {n: (arm.data.bones[n].parent.name if arm.data.bones[n].parent and arm.data.bones[n].parent.name in idx else None) for n in order}}
             first = False
             # check: our skinning of the standing pose against Blender's own
             check_stand(arm, meshes, frame, scale, idx, bl, sl, order)
@@ -380,6 +388,7 @@ for frame in frames:
 # ---- collect pieces ------------------------------------------------------------------------------
 out_pieces, seen = [], {}
 headpieces = []  # (frame, slot, pid, name, src, pc) for cross-fitting
+natives = []     # every native piece, unpacked: the same tuples
 for frame, stem, pieces in raw:
     for slot, pc in pieces.items():
         if slot == "body" and BODY_FROM[frame] != stem: continue
@@ -390,6 +399,7 @@ for frame, stem, pieces in raw:
         seen[(frame, slot, pid)] = seen[h] = True
         out_pieces.append(pack_piece(pc, frame, slot, pid, name, stem, True))
         if slot in ("hair", "facialHair"): headpieces.append((frame, slot, pid, name, stem, pc))
+        natives.append((frame, slot, pid, name, stem, pc))
 
 # Every man's model wears the same shoe, so the pack has one. Ankle boots are that shoe plus a
 # shaft: the casual jeans' lower leg, pushed out a few millimetres and painted as shoe, so it shows
@@ -441,6 +451,7 @@ for frame, stem, pieces in raw:
         tris = [(a, b, c, "shoes" if r == "socks" else r) for a, b, c, r in pc["tris"]]
         tris += [(("boot", a), ("boot", b), ("boot", c), "shoes") for a, b, c in st]
         out_pieces.append(pack_piece({"verts": verts, "tris": tris}, frame, "shoes", "boots", "Ankle boots", stem, True))
+        natives.append((frame, "shoes", "boots", "Ankle boots", stem, {"verts": verts, "tris": tris}))
         print("  boots: shoe + %d shaft faces" % len(st))
 
 # head boxes per frame, from each frame's body piece
@@ -506,11 +517,11 @@ for frame, stem, pieces in raw:
     rz = (max(p.z for p in rim) - min(p.z for p in rim)) / 2 * 1.02
     cy = min(p.y for p in rim)
     ry = hair_top - 0.012 - cy  # the scalp sits about a centimetre under the hair
-    C = Vector((cx, cy, cz))
+    SC = Vector((cx, cy, cz))
     def onskull(p):
-        d = p - C
+        d = p - SC
         n = math.sqrt((d.x / rx) ** 2 + (max(d.y, 0) / ry) ** 2 + (d.z / rz) ** 2) or 1
-        return C + d / n
+        return SC + d / n
     apex = Vector((cx, cy + ry, cz))
     RINGS = 5
     verts, tris = {}, []
@@ -527,7 +538,7 @@ for frame, stem, pieces in raw:
     def tri(a, b, c):
         pa, pb, pc_ = verts[a][0], verts[b][0], verts[c][0]
         nrm = (pb - pa).cross(pc_ - pa)
-        if nrm.dot((pa + pb + pc_) / 3 - C) < 0: a, b = b, a
+        if nrm.dot((pa + pb + pc_) / 3 - SC) < 0: a, b = b, a
         tris.append((a, b, c, "skin"))
     for i in range(n):
         j = (i + 1) % n
@@ -542,7 +553,7 @@ for frame, stem, pieces in raw:
     # Friar Tuck: the crop's faces low on the skull (by angle up from its centre), all round but
     # the front: a horseshoe over the ears and round the back
     def keep_friar(t):
-        c = sum((crop["verts"][k][0] for k in t[:3]), Vector()) / 3 - C
+        c = sum((crop["verts"][k][0] for k in t[:3]), Vector()) / 3 - SC
         up = math.degrees(math.atan2(c.y / ry, math.hypot(c.x / rx, c.z / rz)))
         round_ = abs(math.degrees(math.atan2(c.x, c.z)))  # 0 = straight ahead, 180 = the back
         return up < FRIAR_UP and round_ > FRIAR_FRONT
@@ -551,8 +562,11 @@ for frame, stem, pieces in raw:
     out_pieces.append(pack_piece({"verts": fv, "tris": tris + ring}, frame, "hair", "friar", "Friar Tuck", stem, True))
     print("  bald: scalp %d faces over a %d-edge hole; friar: + %d hair faces" % (len(tris), n, len(ring)))
 
+# ---- clothes and shoes fitted across to the other frame (tools/person_fit.py) -------------------------
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "person_fit.py"), encoding="utf-8").read())
+
 for f in frames.values():
-    del f["headBind"], f["standCheck"]
+    del f["headBind"], f["standCheck"], f["segs"], f["parents"]
 
 kit = {
     "format": "open-world-map-builder/person-kit", "version": 1,
@@ -577,7 +591,9 @@ header = """// GENERATED by tools/person_kit.py - do not edit by hand; re-run th
 //     pos: base64 int16 xyz in units of posUnit metres (bind pose); joints: base64 uint8 x4
 //     (bone indices into the frame's bones); weights: base64 uint8 x4 (sum 255); index: base64
 //     uint16 triangle corners; roles: base64 uint8 per triangle, into roles[].
-//     native false = a hair piece fitted across from the other frame's head.
+//     native false = a piece made for the other frame and fitted across: hair and beards head box
+//     to head box; clothes and shoes by tools/person_fit.py (skin distance along the bones, cut and
+//     stitched to this frame's seam rings).
 //   Pieces of one frame share a base surface: where two worn pieces have a face in the same
 //   place (a cuff over the wrist, jeans over the sock ring) draw only the outer one
 //   (top > bottom > shoes > hair > facialHair > body).

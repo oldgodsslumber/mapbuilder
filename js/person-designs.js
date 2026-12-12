@@ -410,7 +410,13 @@
     out.parts = PD.fitParts(frame, out.parts);
     for (const [slot] of PD.SLOTS) {
       if (keep[slot]) continue;
-      const list = PD.pieces(frame, slot).filter((p) => p.native || rnd() < 0.35);
+      const all = PD.pieces(frame, slot);
+      let list = all.filter((p) => p.native || rnd() < 0.35);
+      if (slot === 'top' || slot === 'bottom' || slot === 'shoes') {
+        // clothes made for the other body: about a third of the time, however many there are
+        const fitted = all.filter((p) => !p.native), own = all.filter((p) => p.native);
+        list = fitted.length && (rnd() < 1 / 3 || !own.length) ? fitted : own;
+      }
       if (slot === 'facialHair') out.parts[slot] = frame === 'man' && list.length && rnd() < 0.3 ? pick(list).id : null;
       else if (slot === 'hair') {
         // bald and balding are a sometimes thing, not two picks in six

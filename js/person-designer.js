@@ -119,7 +119,7 @@
           h('button', { class: 'btn small', title: 'Next', disabled: ids.length < 2, onclick: () => step(1) }, '›')),
         lockBox(slot)),
       (slot === 'facialHair' || slot === 'hair') && now ? h('div', { class: 'note pd-sub' }, 'Uses the hair colour (under Body).') : null,
-      piece && !piece.native ? h('div', { class: 'note pd-sub' }, 'Made for the other body and fitted to this head; check it from the side.') : null,
+      piece && !piece.native ? h('div', { class: 'note pd-sub' }, slot === 'hair' || slot === 'facialHair' ? 'Made for the other body and fitted to this head; check it from the side.' : 'Made for the other body and refitted to this one.') : null,
       ...colours);
   }
   function heightRow(pd) {

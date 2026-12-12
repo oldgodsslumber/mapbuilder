@@ -1,6 +1,10 @@
 # Person Builder: colour picker and swapping pieces between the man and woman
 
-Status: **plan, not built** (2026-12-12). Two separate pieces of work; either can go first.
+Status (2026-12-12): **part 2, swapping, is built** (steps 1-3: shoes both ways, men's clothes on
+the woman, hers on the man; the hair refit, step 4, is not). How it works and how it's checked:
+PERSON_BUILDER_PLAN.md, "Clothes fitted across". Decisions taken: fitted clothes come up in Random
+about a third of the time per slot; they keep the "(fitted)" label; the browser's own colour dialog
+goes when the picker is built.
 
 ---
 

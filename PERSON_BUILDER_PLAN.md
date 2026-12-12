@@ -54,7 +54,9 @@ man, 2 mm for the woman, from keeping the four strongest bones). Then bump `?v=`
 
 - **Two frames, man and woman.** Each frame has its own skeleton. A Man ↔ Woman slider is not
   possible, because the two packs share no topology.
-- **Clothes belong to one frame.** Tops, bottoms and shoes fit only the body they came from.
+- **Clothes are fitted across too (2026-12-12).** `tools/person_fit.py` refits every top,
+  bottom and shoe onto the other frame (see "Clothes fitted across" below). The builder marks
+  them "(fitted)", and Random picks one about a third of the time per slot.
 - **Hair and facial hair are fitted across.** They hang off the head bone only, so the kit also
   fits each one onto the other frame's head, box to box in head space. The builder marks these
   "(fitted)".
@@ -78,9 +80,9 @@ man, 2 mm for the woman, from keeping the four strongest bones). Then bump `?v=`
 |---|---|---|
 | Hair | short crop, swept back, spiky, bald, Friar Tuck (+ updo, fitted) | updo with ponytail (+ the 3 men's, fitted) |
 | Facial hair | full beard | (beard, fitted) |
-| Top | T-shirt, sweater, suit jacket with shirt and tie, raglan tee | sleeveless dress top |
-| Bottom | shorts, jeans, suit trousers, slim trousers | flared skirt |
-| Shoes | shoes and socks, ankle boots | flats |
+| Top | T-shirt, sweater, suit jacket with shirt and tie, raglan tee (+ dress top, fitted) | sleeveless dress top (+ the 4 men's, fitted) |
+| Bottom | shorts, jeans, suit trousers, slim trousers (+ skirt, fitted) | flared skirt (+ the 4 men's, fitted) |
+| Shoes | shoes and socks, ankle boots (+ flats, fitted) | flats (+ shoes, ankle boots, fitted) |
 
 "Trainers" (Male_Shirt) turned out to be the same shoe as the casual one. The difference was
 34 shoe faces painted with the eye material and weighted to the shin, which had landed in the
@@ -98,6 +100,25 @@ hair's top. **Bald** is the scalp; **Friar Tuck** is the scalp plus the short cr
 38° up the skull and more than 60° round from the front (a horseshoe over the ears and round the
 back). Neither is fitted onto the woman, whose head is whole. Random gives a man one of them about
 15% of the time.
+
+**Clothes fitted across (2026-12-12).** `tools/person_fit.py`, run in place by the kit script:
+1. *Skin distance.* Each vertex is placed against every bone it follows (how far along, which
+   way round, how far off the source body's surface by a ray from the bone's axis) and rebuilt at
+   the same place on the partner bone, the same distance off the target body; blended by the skin
+   weights. Where a ray finds nothing (no legs under her skirt) the bone's median size ratio is
+   used, and the ray-measured part is smoothed over the mesh. Shoes go foot box to foot box, the
+   leg above tapering to the target's ankle.
+2. *Weights* are renamed onto the partner bones (the man's Torso becomes her Torso or Chest).
+3. *Seams.* At each seam ring the piece meets (neck, wrists, waist, ankles of the target's body
+   model), whatever reaches past the ring is cut off, the opening is moved onto the ring (fading
+   into the garment) and stitched to the ring's own vertices, so nothing tears in motion. Bare legs
+   end at the ankle ring; trousers come down over the shoes. Men's tops on the woman keep their
+   hip length over the trousers; her trousers' waistband comes up to her bodice's hem.
+4. *Clipping.* Each fitted piece is pushed 5 mm clear of the pieces worn under or over it.
+
+Checks (2026-12-12): no new open edges beyond the target's own (trouser hems over shoes are open,
+as on the boots); no seam tears in walk, run, sit or jump (at most 4 edges over 1 mm); no
+cross-colour overlaps except zero-width stitch strips; close-ups on magenta show no holes.
 
 **Trouser waists (2026-12-12).** The suit's trousers came with a flared skirt round the hips, made
 to sit inside the jacket's tails. Under any other top it stuck out below the hem and poked through
