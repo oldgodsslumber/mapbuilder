@@ -1,5 +1,10 @@
 # Person Builder
 
+> **Superseded in part (2026-12-12).** People are now built on the Quaternius Universal Base
+> Characters, in underwear, with Muscle and Breasts sliders; the old clothes pieces and the
+> cross-fitting (`tools/person_fit.py`, removed) are gone. Read `PERSON_BASE_BODY_PLAN.md` first.
+> The document model, the designer, placing and the glb export described here still apply.
+
 Make people for the map the way the Vehicle Designer makes vehicles. You pick a body (man or
 woman), a height and a skin colour, then a piece for each slot (hair, facial hair, top, bottom,
 shoes) and the colours each piece is painted in. Designs are saved with the map, placed with the

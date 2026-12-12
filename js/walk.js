@@ -619,7 +619,7 @@
   function jumpShape(name) {
     const key = live.frame + '|' + name;
     if (shapes.has(key)) return shapes.get(key);
-    const hipsIdx = PD.frame(live.frame).bones.findIndex((b) => b.name === 'Hips');
+    const F = PD.frame(live.frame), hipsIdx = F.hips != null ? F.hips : F.bones.findIndex((b) => b.name === 'Hips');
     const p = PD.newPose(live.frame);
     const hips0 = hipsY(PD.poseMatrices(live.frame, PD.samplePose(live.frame, 'idle', 0, p)).world, hipsIdx);
     const inf = info(name), N = 60, ys = [];

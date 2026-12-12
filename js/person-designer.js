@@ -83,7 +83,7 @@
   function refreshPreview() {
     if (!state.preview) return;
     const pd = shown();
-    state.preview.set(pd && !state.picking ? (sinks) => PD.emit(pd, sinks, { x: 0, y: 0, z: 0, ang: 0, s: 1 }) : null);
+    state.preview.set(pd && !state.picking ? (sinks) => PD.emit(pd, sinks, { x: 0, y: 0, z: 0, ang: 0, s: 1, lod: 0 }) : null);
   }
 
   // ---- the panel on the right -------------------------------------------------------------------
@@ -92,7 +92,7 @@
   const KIND = { skin: ['skin'], hair: ['hair'] };
   function colourPick(role, val, groups) {
     // colours other people on the map already wear for this kind of role (clothes match clothes)
-    const kinds = KIND[role] || ['top', 'top2', 'detail', 'bottom', 'socks', 'shoes'];
+    const kinds = KIND[role] || ['underwear', 'top', 'top2', 'detail', 'bottom', 'socks', 'shoes'];
     const onMap = () => PD.list().flatMap((d) => kinds.map((k) => (d.colors || {})[k]).filter(Boolean));
     const preview = (hex) => {
       const base = cur();
@@ -114,10 +114,11 @@
   // < name > arrows plus a dropdown for one slot
   function slotRow(pd, slot, label) {
     const frame = frameOf(pd), list = PD.pieces(frame, slot), parts = PD.fitParts(frame, pd.parts);
-    const ids = [...(slot === 'facialHair' ? [null] : []), ...list.map((p) => p.id)];
-    const now = parts[slot] || null, at = Math.max(0, ids.indexOf(now));
+    const none = slot === 'facialHair' || slot === 'hair';
+    const ids = [...(none ? [null] : []), ...list.map((p) => p.id)];
+    const now = (pd.parts && pd.parts[slot] === null) ? null : parts[slot] || null, at = Math.max(0, ids.indexOf(now));
     const step = (d) => setPart(pd, slot, ids[(at + d + ids.length) % ids.length], label);
-    const opts = [...(slot === 'facialHair' ? [['', 'None']] : []), ...list.map((p) => [p.id, p.name + (p.native ? '' : ' (fitted)')])];
+    const opts = [...(none ? [['', slot === 'hair' ? 'None (bald)' : 'None']] : []), ...list.map((p) => [p.id, p.name + (p.native ? '' : ' (fitted)')])];
     const piece = PD.piece(frame, slot, now);
     const roles = now ? PD.pieceRoles(frame, slot, now) : [];
     // (the hair colour has its own row under Body, beside the skin; facial hair uses it too)
@@ -152,6 +153,22 @@
     box.addEventListener('change', () => box.value !== '' && upd({ body: Object.assign({}, cur().body, { height: U.clamp(+box.value, mn, mx) }) }, 'Height'));
     return h('label', { class: 'vd-row', title: 'Top of the head, without hair' }, h('span', null, 'Height (m)'), h('span', { class: 'vd-slide' }, range, box));
   }
+  // a -1..1 body slider (muscle, breasts): live preview while dragging, one undo step on release
+  function sliderRow(pd, key, label) {
+    const val = +(pd.body && pd.body[key]) || 0;
+    const range = h('input', { type: 'range', min: -1, max: 1, step: 0.05, value: val });
+    const show = h('span', { class: 'dim pd-val' }, (val > 0 ? '+' : '') + Math.round(val * 100) + '%');
+    const set = (v) => Object.assign({}, cur().body, { [key]: r2(v) });
+    range.addEventListener('input', () => {
+      state.draft = Object.assign(clone(cur()), { body: set(+range.value) });
+      show.textContent = (+range.value > 0 ? '+' : '') + Math.round(+range.value * 100) + '%';
+      refreshPreview();
+    });
+    range.addEventListener('change', () => { state.draft = null; upd({ body: set(+range.value) }, label); });
+    range.addEventListener('dblclick', () => { state.draft = null; upd({ body: set(0) }, label); });
+    const tips = { muscle: 'Slim (left) to muscular (right). Double-click to reset.', breasts: 'Smaller (left) to larger (right). Double-click to reset.' };
+    return h('label', { class: 'vd-row', title: tips[key] || '' }, h('span', null, label), h('span', { class: 'vd-slide' }, range, show));
+  }
   function panel(pd) {
     const frame = frameOf(pd), c = Object.assign(PD.defaultColors(), pd.colors || {});
     const m = PD.build(pd);
@@ -159,13 +176,17 @@
       h('div', { class: 'vd-sec' }, 'Body'),
       h('div', { class: 'vd-styles' }, PD.FRAMES().map(([f, name]) => ui.chip(name, frame === f, 'Use the ' + name.toLowerCase() + '’s body. Pieces the other body has are swapped for this one’s.', () => frame !== f && upd(PD.withFrame(pd, f), 'Body: ' + name.toLowerCase())))),
       heightRow(pd),
+      ...PD.SLIDERS.filter(([, , fr]) => fr.includes(frame)).map(([k, label]) => sliderRow(pd, k, label)),
+      h('div', { class: 'vd-row' }, h('span', null, ''), lockBox('build', 'Keep the sliders when you press Randomise')),
       h('div', { class: 'vd-row' }, h('span', null, 'Skin'), colourPick('skin', c.skin, groupsFor('skin')), lockBox('skin')),
       h('div', { class: 'vd-row' }, h('span', null, 'Hair colour'), colourPick('hair', c.hair, groupsFor('hair')), lockBox('hairColor', 'Keep this hair colour when you press Randomise')),
-      h('div', { class: 'vd-sec' }, 'Clothes and hair'),
-      ...PD.SLOTS.map(([slot, label]) => slotRow(pd, slot, label)),
+      h('div', { class: 'vd-row' }, h('span', null, 'Underwear'), colourPick('underwear', c.underwear, groupsFor('underwear')), lockBox('underwear')),
+      h('div', { class: 'vd-sec' }, 'Hair'),
+      ...PD.SLOTS.filter(([slot]) => PD.pieces(frame, slot).length || slot === 'hair').map(([slot, label]) => slotRow(pd, slot, label)),
+      PD.SLOTS.some(([slot]) => !PD.pieces(frame, slot).length && slot !== 'hair' && slot !== 'facialHair') ? ui.note('Clothes are on the way: they will be layers fitted to this body, whatever its sliders.') : null,
       h('div', { class: 'vd-sec' }, 'Randomise'),
       h('div', { class: 'vd-actions' },
-        h('button', { class: 'btn', title: 'A new random outfit, hair and colours (ticked “keep” boxes stay)', onclick: () => randomize(cur()) }, 'Random person'),
+        h('button', { class: 'btn', title: 'A new random build, hair and colours (ticked “keep” boxes stay)', onclick: () => randomize(cur()) }, 'Random person'),
         h('button', { class: 'btn', title: 'New colours only', onclick: () => randomize(cur(), true) }, 'Random colours')),
       m ? ui.note(m.count.toLocaleString() + ' triangles · ' + r2(m.box[4]) + ' m tall with hair. Placed people stand in this pose; they are exported as rigged models.') : null,
     ];
@@ -177,8 +198,8 @@
       ui.note('Pick a body, then change the hair, clothes and colours on the right. Random gives you a whole person to start from.'),
       h('div', { class: 'vd-pick' },
         PD.FRAMES().map(([f, name]) => [
-          h('button', { class: 'vd-card', onclick: () => newDesign(f, false) }, h('b', null, name), h('span', { class: 'dim' }, 'The original outfit')),
-          h('button', { class: 'vd-card', onclick: () => newDesign(f, true) }, h('b', null, 'Random ' + name.toLowerCase()), h('span', { class: 'dim' }, 'A random outfit and colours'))])),
+          h('button', { class: 'vd-card', onclick: () => newDesign(f, false) }, h('b', null, name), h('span', { class: 'dim' }, 'In underwear')),
+          h('button', { class: 'vd-card', onclick: () => newDesign(f, true) }, h('b', null, 'Random ' + name.toLowerCase()), h('span', { class: 'dim' }, 'Random build, hair and colours'))])),
       PD.list().length ? h('div', null, h('button', { class: 'btn', onclick: () => ((state.picking = false), render()) }, 'Cancel')) : null);
   }
   function render() {
@@ -257,5 +278,5 @@
   };
   Pz.state = state;
 
-  ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'person-builder-btn', title: 'Make people for the map: body, hair, clothes and colours', onclick: () => Pz.open() }, 'Person Builder'));
+  ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'person-builder-btn', title: 'Make people for the map: body, build, hair and colours', onclick: () => Pz.open() }, 'Person Builder'));
 })();

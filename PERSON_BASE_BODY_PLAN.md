@@ -1,0 +1,72 @@
+# Person Builder: base bodies, sliders, clothes as layers
+
+Status (2026-12-12): plan agreed; **step 1 (base bodies + sliders) built and tested**; step 2
+(clothing list) is `CLOTHING_PLAN.md`. Replaces the
+"fit Quaternius outfits across frames" approach (shelved on branch `shelve/more-characters`):
+cutting whole outfits apart and refitting them to another body gave disconnected heads,
+distorted bodies and seams that never closed, and every new outfit needed hand fixes.
+
+## The idea
+
+Start from a complete body in underwear, the same way games do, and put everything else on top:
+
+1. **Base bodies.** Quaternius' *Universal Base Characters* (CC0): a man (12.6k triangles) and a
+   woman (12.8k), already in underwear, both on the 65-bone skeleton of the *Universal Animation
+   Library* (CC0, 43 clips) — the same bone names, so the clips play on both with no retargeting.
+   One rig, two meshes.
+2. **Sliders** are morph shapes baked by the build tool, added to the bind-pose vertices before
+   skinning: muscle (slim to muscular), breasts (smaller to larger, woman), height (a scale, as
+   now). More (weight, shoulders, hips) can be added the same way later.
+3. **Clothes are layers fitted to the base body**, never to each other. Each piece:
+   - is made on (or fitted once, automatically, to) each base body;
+   - lists the body regions it covers, and the app **hides those body triangles** when it is
+     worn: no skin poking through, and fewer triangles;
+   - follows the sliders: every clothing vertex is tied to the body surface under it, so the same
+     morph moves it (a muscular arm stretches the sleeve);
+   - is recoloured by colour roles (top, top2, trim...), like today.
+4. **Levels of detail.** The build tool makes reduced copies of every body and piece: full
+   (designer, close up), about 3,000 triangles (the map), about 800 (far off and crowds).
+
+## Look and colour
+
+The app draws people with flat colours per triangle, not textures. The base bodies' painted
+texture is used once, at build time, to sort triangles into roles (skin, underwear, eyes, lips) and
+to bake its shading (muscle lines, creases) into a per-triangle brightness, so the skin colour
+stays one colour the user picks and the body keeps most of its definition.
+
+## Steps
+
+1. **Base bodies + sliders** (now). New kit (`tools/person_kit.py`) from the two bodies: roles,
+   baked shading, morphs, LODs, the 6 hairstyles + beard + eyebrows. New clips
+   (`tools/person_clips.py`) from the Universal Animation Library. The designer gets the sliders.
+   Clothes slots are empty until step 3; saved people show in underwear until then.
+
+   As built: run
+   `blender -b --factory-startup -P tools/person_kit.py -- --bodies "<Universal Base Characters zip>" --anims "<Universal Animation Library zip>"`
+   and `blender -b --factory-startup -P tools/person_clips.py -- --anims "<Universal Animation Library zip>"`.
+   Shared helpers (import, retarget, ground) are in `tools/person_rig.py`. Notes:
+   - Underwear is found from the paint (flat dark grey vs saturated tan, below the neck). The mesh
+     is **cut along the painted border** first, so the edge is clean instead of saw-toothed; the
+     border's vertices are held back when decimating, so the LODs stay clean too.
+   - Muscle is a per-bone-region push along the normal; breasts a smooth bump at the chest tips.
+     Both are int16 offsets per vertex, interpolated onto the LODs.
+   - Hair: side parted (man; fitted to the woman too), long and two buns (woman; fitted to the
+     man), buzz cut (each), beard (man), or none (bald). Each body's first native hair is its default.
+   - Clips: 18, from the library's T-pose clips (strafe runs are the jog turned ±90°, the jump is
+     start + loop + land). The kit is about 1.9 MB, the clips 0.85 MB.
+2. **Clothing list and plan** (next): the basic garment types (t-shirt, tank top, collared shirt,
+   hoodie, jeans, shorts, boots...), what can be reused, how each is made. Discussed before any
+   building.
+3. **Clothes**: built per the plan in step 2.
+
+## Map: not drawing what can't be seen
+
+Separate from the people work, and it doesn't wait on it. Already in the 3D view: buildings and
+trees grouped into chunks, chunks off screen skipped, two detail levels (full within 450 m, a plain
+copy beyond), instanced trees. To add:
+
+- **Occlusion culling**: skip chunks / buildings / people hidden behind other buildings (the
+  graphics card answers "would any of this be visible?" per chunk). The big win at street level
+  in Walk Around and in dense towns.
+- **A middle detail level** for buildings, and the three people levels above, chosen by distance.
+- **Interiors** (if buildings get them): drawn only when you're in or next to that building.

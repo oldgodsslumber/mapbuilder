@@ -1,15 +1,17 @@
 // People, saved as reusable designs in world.personDesigns and placed with the Objects tool like
-// vehicles. A design picks a body frame (man or woman), one kit piece per slot (hair, facial
-// hair, top, bottom, shoes), a colour per role and a height:
+// vehicles. A design picks a body frame (man or woman), its sliders, one kit piece per slot (hair,
+// facial hair, top, bottom, shoes), a colour per role and a height:
 //
 //   { id, name,
-//     body:   { frame: 'man' | 'woman', height: 1.76 },        // top of the head, metres
-//     parts:  { hair, facialHair (or null), top, bottom, shoes }, // kit piece ids
-//     colors: { skin, hair, top, top2, detail, bottom, socks, shoes },
+//     body:   { frame: 'man' | 'woman', height: 1.76,           // top of the head, metres
+//               muscle: 0, breasts: 0 },                       // sliders, -1..1 (breasts: woman)
+//     parts:  { hair (or null: bald), facialHair (or null), top, bottom, shoes }, // kit piece ids
+//     colors: { skin, hair, underwear, top, top2, detail, bottom, socks, shoes },
 //     pose:   'stand' }
 //
 // The pieces come from js/person-kit.js (made by tools/person_kit.py): rigged, flat-coloured
-// low-poly parts with a skeleton per frame. A person is built by posing the chosen pieces with
+// parts on one skeleton, each in three levels of detail (lod 0 full, 1 for the map, 2 far off),
+// with a baked brightness per triangle and morph shapes for the sliders. A person is built by posing the chosen pieces with
 // their bone weights (the kit's standing pose), so it costs the 3D view no extra draw calls, and
 // written out for engines as a rigged glTF (PD.riggedGlb) with the skeleton, the weights, one
 // material per colour role and the standing pose as a one-frame clip.
@@ -32,7 +34,7 @@
 
   PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['bottom', 'Bottom'], ['shoes', 'Shoes']];
   // which colour each role uses (hair2 is the hair a shade lighter; eyes never change)
-  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes' };
+  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes' };
   // a face two pieces share is drawn only for the outer one, in this order
   const PRIORITY = ['top', 'bottom', 'shoes', 'hair', 'facialHair', 'body'];
 
@@ -45,8 +47,11 @@
   const BOTTOMS = ['#3d5a80', '#27365a', '#b5a27a', '#26262a', '#3c3e44', '#8b8d90', '#5a3d29', '#5f6234'];
   const SHOES = ['#26262a', '#5a3d29', '#e8e6e0', '#8b8d90', '#a07850', '#6b1f1f'];
   const SOCKS = ['#e8e6e0', '#26262a', '#8b8d90'];
-  const EYES = '#191514';
-  const BALD = new Set(['bald', 'friar']); // hair pieces that are mostly scalp
+  const EYES = '#191514', SCLERA = '#e6e1d8';
+  const UNDERWEAR = ['#26262a', '#e8e6e0', '#27365a', '#5e1f26', '#8b8d90', '#3c3e44'];
+  // the sliders: name -> [label, frames that have it]
+  PD.SLIDERS = [['muscle', 'Muscle', ['man', 'woman']], ['breasts', 'Breasts', ['woman']]];
+  const sliders = (pd) => { const b = pd.body || {}; return PD.SLIDERS.map(([k]) => +b[k] || 0); };
 
   // ---- the kit ----------------------------------------------------------------------------------
   function fromB64(s, Type) {
@@ -63,15 +68,43 @@
     const roleIdx = fromB64(p.roles, Uint8Array);
     d = { pos, joints: fromB64(p.joints, Uint8Array), weights: fromB64(p.weights, Uint8Array), index: fromB64(p.index, Uint16Array), roles: Array.from(roleIdx, (r) => K.roles[r]) };
     d.roleSet = [...new Set(d.roles)];
+    d.shade = p.shade ? Float32Array.from(fromB64(p.shade, Uint8Array), (v) => v / 128) : null;
+    d.morphs = {};
+    for (const [k, s] of Object.entries(p.morphs || {})) { const a = fromB64(s, Int16Array); d.morphs[k] = Float32Array.from(a, (v) => v * K.posUnit); }
     decoded.set(p, d);
     return d;
   }
   PD.ready = () => !!(kit() && kit().pieces);
   PD.FRAMES = () => (PD.ready() ? Object.keys(kit().frames).map((f) => [f, kit().frames[f].name]) : []);
   PD.frame = (f) => (PD.ready() ? kit().frames[f] || null : null);
-  // the pieces a frame can wear in a slot: [{id, name, native}]
-  PD.pieces = (frame, slot) => (PD.ready() ? kit().pieces.filter((p) => p.frame === frame && p.slot === slot) : []);
-  PD.piece = (frame, slot, id) => (id && PD.ready() ? kit().pieces.find((p) => p.frame === frame && p.slot === slot && p.id === id) || null : null);
+  // the pieces a frame can wear in a slot: [{id, name, native}] (their full-detail copies)
+  PD.pieces = (frame, slot) => (PD.ready() ? kit().pieces.filter((p) => p.frame === frame && p.slot === slot && !p.lod).sort((a, b) => (b.native ? 1 : 0) - (a.native ? 1 : 0)) : []);
+  PD.piece = (frame, slot, id) => (id && PD.ready() ? kit().pieces.find((p) => p.frame === frame && p.slot === slot && p.id === id && !p.lod) || null : null);
+  // the same piece at another level of detail (itself if the kit has no such copy)
+  const lodCache = new Map();
+  function atLod(p, lod) {
+    if (!lod || !p) return p;
+    const key = p.frame + '|' + p.slot + '|' + p.id + '|' + lod;
+    if (!lodCache.has(key)) lodCache.set(key, kit().pieces.find((q) => q.frame === p.frame && q.slot === p.slot && q.id === p.id && q.lod === lod) || p);
+    return lodCache.get(key);
+  }
+  // bind-pose positions with the design's sliders applied (the morphs)
+  const morphCache = new Map();
+  function posOf(d, pd) {
+    const w = sliders(pd);
+    if (!w.some((v, i) => v && d.morphs[PD.SLIDERS[i][0]])) return d.pos;
+    let m = morphCache.get(d);
+    if (!m) morphCache.set(d, (m = new Map()));
+    const key = w.join(',');
+    let out = m.get(key);
+    if (!out) {
+      out = Float32Array.from(d.pos);
+      PD.SLIDERS.forEach(([k], i) => { const dm = d.morphs[k]; if (dm && w[i]) for (let j = 0; j < out.length; j++) out[j] += dm[j] * w[i]; });
+      if (m.size > 6) m.clear();
+      m.set(key, out);
+    }
+    return out;
+  }
   // the colour roles a piece is painted with (for the colour boxes beside it)
   PD.pieceRoles = function (frame, slot, id) {
     const p = PD.piece(frame, slot, id);
@@ -242,13 +275,13 @@
   // flat-shaded triangle list. live.update(skin) re-skins it from PD.poseMatrices(...).skin, in
   // metres at the design's height, feet at y = 0, facing +z. position / normal / color are
   // Float32Arrays of 9 numbers per triangle (colour: linear rgb from PD.palette).
-  PD.live = function (pd) {
+  PD.live = function (pd, lod) {
     if (!PD.ready() || !pd) return null;
     const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), s = PD.heightOf(pd) / F.height, pal = PD.palette(pd);
-    const vp = [], vj = [], vw = [], tri = [], roles = [], seen = new Set();
-    for (const { piece } of PD.chosen(pd)) {
-      const d = decode(piece), base = vp.length / 3;
-      for (let i = 0; i < d.pos.length; i++) vp.push(d.pos[i]);
+    const vp = [], vj = [], vw = [], tri = [], roles = [], shades = [], seen = new Set();
+    for (const { piece } of PD.chosen(pd, lod)) {
+      const d = decode(piece), base = vp.length / 3, mp = posOf(d, pd);
+      for (let i = 0; i < mp.length; i++) vp.push(mp[i]);
       for (let i = 0; i < d.joints.length; i++) { vj.push(d.joints[i]); vw.push(d.weights[i] / 255); }
       for (let t = 0; t < d.index.length; t += 3) {
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
@@ -257,13 +290,14 @@
         seen.add(key);
         tri.push(base + d.index[t], base + d.index[t + 1], base + d.index[t + 2]);
         roles.push(d.roles[t / 3]);
+        shades.push(d.shade ? d.shade[t / 3] : 1);
       }
     }
     const nv = vp.length / 3, nt = roles.length, P = new Float32Array(vp), J = new Uint8Array(vj), Wt = new Float32Array(vw), idx = new Uint32Array(tri);
     const sk = new Float32Array(nv * 3), position = new Float32Array(nt * 9), normal = new Float32Array(nt * 9), color = new Float32Array(nt * 9);
     for (let t = 0; t < nt; t++) {
-      const c = pal[roles[t]] || pal.top;
-      for (let k = 0; k < 3; k++) color.set(c, t * 9 + k * 3);
+      const c = pal[roles[t]] || pal.top, sh = shades[t];
+      for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) color[t * 9 + k * 3 + q] = c[q] * sh;
     }
     const live = { frame, scale: s, count: nt, position, normal, color };
     live.update = function (K) {
@@ -296,13 +330,13 @@
   // ---- a design's pieces --------------------------------------------------------------------------
   // [{slot, piece}] in drawing priority (outer first); missing or unknown ids fall back to the
   // frame's first piece for the slot (facial hair to none)
-  PD.chosen = function (pd) {
+  PD.chosen = function (pd, lod) {
     const frame = (pd.body && pd.body.frame) || 'man', parts = pd.parts || {}, out = [];
     for (const slot of PRIORITY) {
       let p;
       if (slot === 'body') p = PD.pieces(frame, 'body')[0];
       else p = PD.piece(frame, slot, parts[slot]) || (slot === 'facialHair' || parts[slot] === null ? null : PD.pieces(frame, slot)[0]);
-      if (p) out.push({ slot, piece: p });
+      if (p) out.push({ slot, piece: atLod(p, lod) });
     }
     return out;
   };
@@ -310,20 +344,20 @@
 
   // The posed triangles: {pos: Float32Array (9 per triangle), roles: [role], count, box}. Cached.
   const buildCache = new Map();
-  PD.build = function (pd, pose) {
+  PD.build = function (pd, pose, lod) {
     if (!PD.ready() || !pd) return null;
-    const json = JSON.stringify([pd.body, pd.parts, pose || pd.pose || 'stand']);
+    const json = JSON.stringify([pd.body, pd.parts, pose || pd.pose || 'stand', lod || 0]);
     const hit = buildCache.get(json);
     if (hit) return hit;
     const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame);
     if (!F) return null;
     const K = PD.skinMatrices(frame, pose || pd.pose || 'stand'), s = PD.heightOf(pd) / F.height;
-    const seen = new Set(), pos = [], roles = [];
+    const seen = new Set(), pos = [], roles = [], shade = [];
     const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    for (const { piece } of PD.chosen(pd)) {
-      const d = decode(piece), n = d.pos.length / 3, posed = new Float32Array(n * 3);
+    for (const { piece } of PD.chosen(pd, lod)) {
+      const d = decode(piece), n = d.pos.length / 3, posed = new Float32Array(n * 3), mp = posOf(d, pd);
       for (let v = 0; v < n; v++) {
-        const x = d.pos[v * 3], y = d.pos[v * 3 + 1], z = d.pos[v * 3 + 2];
+        const x = mp[v * 3], y = mp[v * 3 + 1], z = mp[v * 3 + 2];
         let ox = 0, oy = 0, oz = 0;
         for (let j = 0; j < 4; j++) {
           const w = d.weights[v * 4 + j] / 255;
@@ -347,9 +381,10 @@
           for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], posed[i * 3 + k]); box[k + 3] = Math.max(box[k + 3], posed[i * 3 + k]); }
         }
         roles.push(d.roles[t / 3]);
+        shade.push(d.shade ? d.shade[t / 3] : 1);
       }
     }
-    const out = { pos: new Float32Array(pos), roles, count: roles.length, box };
+    const out = { pos: new Float32Array(pos), roles, shade: new Float32Array(shade), count: roles.length, box };
     if (buildCache.size > 80) buildCache.clear();
     buildCache.set(json, out);
     return out;
@@ -364,19 +399,24 @@
     for (const k of Object.keys(c)) out[k] = hexRgb(c[k]).map(lin);
     out.hair2 = hexRgb(c.hair).map((v) => lin(Math.min(1, v * 1.25 + 0.04)));
     out.eyes = hexRgb(EYES).map(lin);
+    out.sclera = hexRgb(SCLERA).map(lin);
     return out;
   };
-  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a' });
+  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a' });
 
   // Put one person into a triangle sink {solid}, each with .tri(a, b, c, colour) like
   // MB.vehicles.emit. id: a design id or a design record. o: {x, y, z, ang, s}.
   PD.emit = function (id, sinks, o) {
     const pd = typeof id === 'object' ? id : PD.get(id);
-    const m = pd && PD.build(pd);
+    // the map draws the lighter copy (lod 1) unless asked otherwise
+    const m = pd && PD.build(pd, null, o.lod == null ? 1 : o.lod);
     if (!m || !sinks.solid) return 0;
     const pal = PD.palette(pd), cs = Math.cos(o.ang || 0), sn = Math.sin(o.ang || 0), s = o.s || 1, pos = m.pos;
     const P = (j) => { const x = pos[j] * s, y = pos[j + 1] * s, z = pos[j + 2] * s; return [o.x + x * cs - z * sn, o.y + y, o.z + x * sn + z * cs]; };
-    for (let i = 0; i < m.count; i++) sinks.solid.tri(P(i * 9), P(i * 9 + 3), P(i * 9 + 6), pal[m.roles[i]] || pal.top);
+    for (let i = 0; i < m.count; i++) {
+      const c = pal[m.roles[i]] || pal.top, sh = m.shade[i];
+      sinks.solid.tri(P(i * 9), P(i * 9 + 3), P(i * 9 + 6), sh === 1 ? c : [c[0] * sh, c[1] * sh, c[2] * sh]);
+    }
     return m.count;
   };
 
@@ -395,6 +435,7 @@
     for (const [slot] of PD.SLOTS) {
       const want = parts && parts[slot];
       if (want && PD.piece(frame, slot, want)) out[slot] = want;
+      else if (parts && parts[slot] === null && slot === 'hair') out[slot] = null; // bald
       else out[slot] = slot === 'facialHair' ? null : (PD.pieces(frame, slot)[0] || {}).id || null;
     }
     return out;
@@ -419,12 +460,13 @@
         list = fitted.length && (rnd() < 1 / 3 || !own.length) ? fitted : own;
       }
       if (slot === 'facialHair') out.parts[slot] = frame === 'man' && list.length && rnd() < 0.3 ? pick(list).id : null;
-      else if (slot === 'hair') {
-        // bald and balding are a sometimes thing, not two picks in six
-        const bald = list.filter((p) => BALD.has(p.id)), rest = list.filter((p) => !BALD.has(p.id));
-        out.parts.hair = (bald.length && rnd() < 0.15) || !rest.length ? pick(bald.length ? bald : list).id : pick(rest).id;
-      }
+      else if (slot === 'hair') out.parts.hair = !list.length || (frame === 'man' && rnd() < 0.1) ? null : pick(list).id; // bald now and then
       else if (list.length) out.parts[slot] = pick(list).id;
+    }
+    if (!keep.build) {
+      const b = Object.assign({}, out.body);
+      for (const [k, , fr] of PD.SLIDERS) b[k] = fr.includes(frame) ? r2((rnd() * 2 - 1) * 0.7) : 0;
+      out.body = b;
     }
     if (!keep.colours) out.colors = PD.randomColors(out, rnd, keep);
     if (!keep.height) out.body = Object.assign({}, out.body, { height: r2(PD.frame(frame).height * (0.94 + rnd() * 0.12)) });
@@ -436,6 +478,7 @@
     const pick = (list) => list[Math.floor(rnd() * list.length)];
     const c = Object.assign(PD.defaultColors(), pd.colors || {});
     if (!keep.skin) c.skin = pick(PD.SKIN)[1];
+    if (!keep.underwear) c.underwear = pick(UNDERWEAR);
     // grey or white now and then; dyed hair only rarely
     if (!keep.hairColor) { const r = rnd(); c.hair = r < 0.03 ? pick(PD.HAIR_DYED)[1] : r < 0.15 ? pick(PD.HAIR.slice(8))[1] : pick(PD.HAIR.slice(0, 8))[1]; }
     if (!keep.top) {
@@ -493,7 +536,7 @@
     // gather triangles per role in the bind pose (same outer-piece rule as PD.build)
     const byRole = new Map(), seen = new Set();
     for (const { piece } of PD.chosen(pd)) {
-      const d = decode(piece);
+      const d = decode(piece), mp = posOf(d, pd);
       for (let t = 0; t < d.index.length; t += 3) {
         const ids = [d.index[t], d.index[t + 1], d.index[t + 2]];
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
@@ -504,7 +547,7 @@
         if (!byRole.has(role)) byRole.set(role, { pos: [], j: [], w: [] });
         const g = byRole.get(role);
         for (const i of ids) {
-          g.pos.push(d.pos[i * 3], d.pos[i * 3 + 1], d.pos[i * 3 + 2]);
+          g.pos.push(mp[i * 3], mp[i * 3 + 1], mp[i * 3 + 2]);
           for (let k = 0; k < 4; k++) { g.j.push(d.joints[i * 4 + k]); g.w.push(d.weights[i * 4 + k] / 255); }
         }
       }
