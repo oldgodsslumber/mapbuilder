@@ -13,11 +13,13 @@
   const Ve = () => MB.vehicles;
   const VD = () => MB.vehicleDesigns;
   const isVD = (id) => VD() && typeof id === 'string' && id.indexOf(VD().PREFIX) === 0;
-  O.asset = (o) => (isVD(o.asset) ? VD().asset(o.asset) : null) || (Ve() && Ve().asset(o.asset)) || (MB.assets ? MB.assets.get(o.asset) : null);
+  const PD = () => MB.personDesigns;
+  const isPD = (id) => PD() && typeof id === 'string' && id.indexOf(PD().PREFIX) === 0;
+  O.asset = (o) => (isVD(o.asset) ? VD().asset(o.asset) : null) || (isPD(o.asset) ? PD().asset(o.asset) : null) || (Ve() && Ve().asset(o.asset)) || (MB.assets ? MB.assets.get(o.asset) : null);
   // whether an asset is a vehicle of any kind (built-in or custom design): it gets paint controls
   const isVehicle = (a) => a && (a.vehicle || a.vehicleDesign);
-  // everything the tool offers: custom vehicle designs, built-in vehicles, then imported models
-  O.placeable = () => [...(VD() ? VD().placeable() : []), ...(Ve() ? Ve().placeable() : []), ...(MB.assets && MB.assets.ready ? MB.assets.placeable() : [])];
+  // everything the tool offers: people, custom vehicle designs, built-in vehicles, then imported models
+  O.placeable = () => [...(PD() ? PD().placeable() : []), ...(VD() ? VD().placeable() : []), ...(Ve() ? Ve().placeable() : []), ...(MB.assets && MB.assets.ready ? MB.assets.placeable() : [])];
   O.paintOf = (o) => o.paint || (O.asset(o) && O.asset(o).paint) || MB.vehicles.DEFAULT_PAINT;
   O.paint2Of = (o) => o.paint2 || (isVD(o.asset) && VD().get(o.asset.slice(VD().PREFIX.length)) || {}).paint2 || (O.asset(o) && O.asset(o).paint2) || MB.vehicles.DEFAULT_PAINT2;
   O.interiorOf = (o) => o.interior || MB.vehicles.DEFAULT_INTERIOR;
@@ -147,6 +149,7 @@
         objs.length === 1 ? ui.readout('Size', sz[0].toFixed(1) + ' long × ' + sz[1].toFixed(1) + ' wide × ' + sz[2].toFixed(1) + ' m high') : null,
         ui.actions([
           ...(objs.length === 1 && a0 && a0.vehicleDesign && MB.vehicleDesigner ? [U.h('button', { class: 'btn', onclick: () => MB.vehicleDesigner.open(a0.vehicleDesign) }, 'Edit this vehicle…')] : []),
+          ...(objs.length === 1 && a0 && a0.personDesign && MB.personDesigner ? [U.h('button', { class: 'btn', onclick: () => MB.personDesigner.open(a0.personDesign) }, 'Edit this person…')] : []),
           ui.deleteBtn()]),
         ui.note('Drag to move it. To turn it: drag the handle off its front (Shift for 1° steps), press [ or ] (15°, Shift 5°), or type the way it faces (0° = east, 90° = north). It stands on the ground under its middle. Fill trees keep off it.'),
       ];
@@ -190,14 +193,16 @@
     },
     subbar() {
       const ui = MB.ui, list = O.placeable();
-      const designer = MB.vehicleDesigner ? [ui.chip('Vehicle Designer…', false, 'Build your own vehicle: reshape a built-in body with sliders and add parts on top', () => MB.vehicleDesigner.open())] : [];
+      const designer = [
+        ...(MB.personDesigner ? [ui.chip('Person Builder…', false, 'Make people: body, hair, clothes and colours', () => MB.personDesigner.open())] : []),
+        ...(MB.vehicleDesigner ? [ui.chip('Vehicle Designer…', false, 'Build your own vehicle: reshape a built-in body with sliders and add parts on top', () => MB.vehicleDesigner.open())] : [])];
       if (!list.length) return [...designer, ui.note('No models yet. Turn a 3D model into one with tools\\make-asset.bat (drag a GLB onto it); it shows up here.')];
       if (!list.some((a) => a.id === T.opts.objectAsset)) T.opts.objectAsset = list[0].id;
       const cur = current();
       const optColour = (key, named) => colourPick(T.opts[key], named, (v) => ((T.opts[key] = v), T.saveOpts(), MB.ui.refresh && MB.ui.refresh()));
       return [
         ...designer,
-        ui.group(list.map((a) => ui.optChip(a.name, 'objectAsset', a.id, a.name + ' · ' + a.len.toFixed(1) + ' × ' + a.w.toFixed(1) + ' m' + (a.vehicle ? ' · built in' : a.vehicleDesign ? ' · custom' : '') + (a.replaces.length ? ' · also stands in for: ' + a.replaces.join(', ') : '')))),
+        ui.group(list.map((a) => ui.optChip(a.name, 'objectAsset', a.id, a.name + ' · ' + a.len.toFixed(1) + ' × ' + a.w.toFixed(1) + ' m' + (a.vehicle ? ' · built in' : a.vehicleDesign ? ' · custom' : a.personDesign ? ' · person' : '') + (a.replaces.length ? ' · also stands in for: ' + a.replaces.join(', ') : '')))),
         ...(isVehicle(cur) ? [ui.field('Paint', optColour('objectPaint', PAINT_NAMES)), ui.field('Interior', optColour('objectInterior', INTERIOR_NAMES))] : []),
         ui.optSlider('Facing', 'objectAngle', -180, 180, 5, (v) => v + '°'),
         ui.optSlider('Scale', 'objectScale', 0.25, 4, 0.05, (v) => Math.round(v * 100) + '%'),

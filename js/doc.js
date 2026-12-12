@@ -64,6 +64,7 @@
     def(w, 'buildings', []);
     def(w, 'designs', []);
     def(w, 'vehicleDesigns', []);
+    def(w, 'personDesigns', []);
     def(w, 'pois', []);
     def(w, 'referenceCards', []);
     def(w, 'snapshots', []);

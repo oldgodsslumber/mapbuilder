@@ -220,7 +220,8 @@
       const paints = isVeh ? { paint: MB.objects.paintOf(o), interior: MB.objects.interiorOf(o), paint2: a.twoTone ? MB.objects.paint2Of(o) : undefined } : null;
       return Object.assign(o, { z: zAt(o.x, o.y), resolved: {
         name: a ? a.name : o.asset,
-        model: a && !isVeh ? 'assets/props/' + a.id + '.glb' : null,
+        model: a && a.personDesign ? 'people/' + a.personDesign + '.glb' : a && !isVeh ? 'assets/props/' + a.id + '.glb' : null,
+        person: a && a.personDesign ? { design: a.personDesign, pose: o.pose || 'stand', facingDeg: o.angle || 0 } : undefined,
         vehicle: a && a.vehicle ? Object.assign({ shape: a.vehicle }, paints) : undefined,
         vehicleDesign: a && a.vehicleDesign ? Object.assign({ design: a.vehicleDesign }, paints) : undefined,
         scale: MB.objects.scaleOf(o), length: sz[0], width: sz[1], height: sz[2], outline: b.outline } });
@@ -250,6 +251,7 @@
     });
     out.designs = U.clone(w.designs);
     out.vehicleDesigns = U.clone(w.vehicleDesigns || []);
+    out.personDesigns = U.clone(w.personDesigns || []).map((pd) => Object.assign(pd, { model: 'people/' + pd.id + '.glb' }));
     out.pois = w.pois.map((p) => Object.assign(U.clone(p), { z: zAt(p.x, p.y), tile: tileKey(p.x, p.y) }));
     out.greenery = U.clone(w.greenery);
     out.golf = U.clone(w.golf || []); // tee boxes, fairways, greens, rough, bunkers (kind), with each green's pin
@@ -384,7 +386,11 @@ heightmap.png   16-bit greyscale heightmap. See world.json > terrain for size an
 manifest.json   Every style name the map uses (wall materials, window styles, roof types, tree
                 species, road surfaces...). Map each name to a real asset in the engine.
 tiles.json      256 m streaming tiles and what each one holds.
-${hasGlb ? 'blockout.glb    The 3D view as a glTF model, for a quick look at scale and layout.\n' : ''}
+${hasGlb ? 'blockout.glb    The 3D view as a glTF model, for a quick look at scale and layout.\n' : ''}people/         One rigged glTF per person design (people/<design id>.glb): skeleton, skin
+                weights, a material per colour role (skin, hair, top...) and a one-frame
+                "Stand" clip, the pose the map shows. The bind pose is a T-pose. Placed people
+                are world.json > objects with resolved.person and resolved.model.
+
 Coordinates in the JSON files
   metres; X = east, Y = north, Z = up; origin at the map centre.
   Unreal:        X = y * 100, Y = x * 100, Z = z * 100   (centimetres, Z up, left-handed)
@@ -416,6 +422,11 @@ Trees
     ];
     if (built.heightPng) files.push({ path: 'heightmap.png', data: built.heightPng });
     if (opts.glb) files.push({ path: 'blockout.glb', data: new Uint8Array(await (await Ex.glb(opts.include)).arrayBuffer()) });
+    const PDm = MB.personDesigns;
+    if (PDm && PDm.ready()) for (const pd of D.world.personDesigns || []) {
+      const buf = PDm.riggedGlb(pd);
+      if (buf) files.push({ path: 'people/' + pd.id + '.glb', data: new Uint8Array(buf) });
+    }
     files.push({ path: 'README.txt', data: enc.encode(README(D.world.meta.name || 'Map', !!opts.glb)) });
     return { files, built };
   };

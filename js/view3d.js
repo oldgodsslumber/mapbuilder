@@ -4111,6 +4111,8 @@
         MB.vehicles.emit(a.vehicle, { solid: flat, glass, paint, chrome }, vehPal(O.paintOf(o), O.interiorOf(o), O.paint2Of(o)), place);
       } else if (a.vehicleDesign && MB.vehicleDesigns) {
         MB.vehicleDesigns.emit(a.vehicleDesign, { solid: flat, glass, paint, chrome }, vehPal(O.paintOf(o), O.interiorOf(o), O.paint2Of(o)), place);
+      } else if (a.personDesign && MB.personDesigns) {
+        MB.personDesigns.emit(a.personDesign, { solid: flat }, place);
       } else if (a.textured) {
         if (!textured.has(a)) textured.set(a, { pos: [], uv: [] });
         AS.addTextured(textured.get(a), a, place);
@@ -4777,7 +4779,7 @@
     if (/^roads\.|^rail\.|^buildings$|^lots$|^styleLibrary\.roadTypes$/.test(path)) dirty.ground = true;
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
-    if (/^objects$|^vehicleDesigns$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^golf$|^water$/.test(path)) dirty.objects = true;
+    if (/^objects$|^vehicleDesigns$|^personDesigns$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^golf$|^water$/.test(path)) dirty.objects = true;
     if (/^surfaces$|^sports$|^golf$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road throws away the kept paving and the poles
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) {
@@ -4993,7 +4995,10 @@
 
   // A small turntable view of one custom vehicle design (the Vehicle Designer's live preview).
   // set(vd, {paint, interior, paint2}) takes a design record (or its parts via MB.vehicleDesigns).
-  V3.vehiclePreview = async function (el) {
+  // set(fn) instead calls fn({solid, glass, paint, chrome}) to fill the sinks itself (the Person
+  // Builder). opts: {minRadius, yaw, pitch} for smaller things than cars.
+  V3.vehiclePreview = async function (el, opts) {
+    opts = opts || {};
     await loadThree();
     const rn = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     rn.domElement.className = 'dz-canvas3d';
@@ -5012,7 +5017,7 @@
     const lawn = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x6f8f5a }));
     lawn.rotation.x = -Math.PI / 2;
     sc.add(lawn);
-    let meshes = [], dead = false, need = true, yaw = 0.9, pitch = 0.3, zoom = 1, radius = 3, mid = [0, 0.8, 0];
+    let meshes = [], dead = false, need = true, yaw = opts.yaw != null ? opts.yaw : 0.9, pitch = opts.pitch != null ? opts.pitch : 0.3, zoom = 1, radius = 3, mid = [0, 0.8, 0];
     const info = { tris: 0 };
     const api = {
       info, canvas: rn.domElement,
@@ -5021,10 +5026,13 @@
         meshes = [];
         info.tris = 0;
         need = true;
-        if (!vd || !MB.vehicleDesigns) return;
-        const pal = vehPal((paints && paints.paint) || vd.paint || '#b8322a', (paints && paints.interior) || '#2a2a2c', (paints && paints.paint2) || undefined);
+        if (!vd || (typeof vd !== 'function' && !MB.vehicleDesigns)) return;
         const solid = new Geo(), glass = new Geo(), paint = new Geo(), chrome = new Geo();
-        MB.vehicleDesigns.emit(vd, { solid, glass, paint, chrome }, pal, { x: 0, y: 0, z: 0, ang: 0, s: 1 });
+        if (typeof vd === 'function') vd({ solid, glass, paint, chrome });
+        else {
+          const pal = vehPal((paints && paints.paint) || vd.paint || '#b8322a', (paints && paints.interior) || '#2a2a2c', (paints && paints.paint2) || undefined);
+          MB.vehicleDesigns.emit(vd, { solid, glass, paint, chrome }, pal, { x: 0, y: 0, z: 0, ang: 0, s: 1 });
+        }
         for (const [g, mat] of [[solid, mSolid], [paint, mPaint], [chrome, mChrome], [glass, mGlass]]) {
           if (!g.count) continue;
           const mesh = new THREE.Mesh(g.build(), mat);
@@ -5036,7 +5044,7 @@
           const bb = new THREE.Box3();
           for (const m of meshes) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); }
           mid = [(bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2];
-          radius = Math.max(1.5, Math.hypot(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) / 2);
+          radius = Math.max(opts.minRadius || 1.5, Math.hypot(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) / 2);
         }
       },
       dispose() { dead = true; api.set(null); rn.dispose(); rn.domElement.remove(); },

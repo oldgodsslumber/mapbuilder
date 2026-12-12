@@ -270,6 +270,16 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 
 /* Vehicle Designer (js/vehicle-designer.js): rides on the Building Designer's layout */
 .vehicle-designer .dz-settings { width: 360px; gap: 6px; }
+.person-designer .dz-settings { width: 400px; gap: 6px; }
+.pd-slot { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px 6px; display: flex; flex-direction: column; gap: 3px; }
+.pd-pick { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.pd-pick select { width: 150px; }
+.pd-pick .btn.small { padding: 2px 8px; }
+.pd-colour { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.pd-colour input[type='color'] { width: 34px; height: 24px; padding: 0; }
+.pd-colour select { width: 112px; }
+.pd-sub { padding-left: 12px; font-size: 12px; }
+.pd-lock { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); flex: none; cursor: pointer; }
 .vd-sec { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 6px; }
 .vd-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; min-height: 26px; }
 .vd-row > span:first-child { color: var(--muted); flex: 1 1 auto; min-width: 0; }

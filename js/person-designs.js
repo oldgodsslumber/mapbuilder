@@ -1,0 +1,388 @@
+// People, saved as reusable designs in world.personDesigns and placed with the Objects tool like
+// vehicles. A design picks a body frame (man or woman), one kit piece per slot (hair, facial
+// hair, top, bottom, shoes), a colour per role and a height:
+//
+//   { id, name,
+//     body:   { frame: 'man' | 'woman', height: 1.76 },        // top of the head, metres
+//     parts:  { hair, facialHair (or null), top, bottom, shoes }, // kit piece ids
+//     colors: { skin, hair, top, top2, detail, bottom, socks, shoes },
+//     pose:   'stand' }
+//
+// The pieces come from js/person-kit.js (made by tools/person_kit.py): rigged, flat-coloured
+// low-poly parts with a skeleton per frame. A person is built by posing the chosen pieces with
+// their bone weights (the kit's standing pose), so it costs the 3D view no extra draw calls, and
+// written out for engines as a rigged glTF (PD.riggedGlb) with the skeleton, the weights, one
+// material per colour role and the standing pose as a one-frame clip.
+//
+// The building functions (PD.build, PD.palette, PD.riggedGlb, PD.pieces) use only the kit and the
+// design record, so another app can load person-kit.js + this file and rebuild the people of a
+// map without the rest of the editor.
+//
+// Local frame matches the vehicles: x across, y up, z forward (the person faces +z), metres,
+// feet on y = 0 between them.
+(function () {
+  const MB = (window.MB = window.MB || {});
+  const PD = (MB.personDesigns = {});
+  const PATH = 'personDesigns';
+  PD.PATH = PATH;
+  PD.PREFIX = 'pdesign:';
+  const kit = () => MB.personKit;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const r2 = (v) => Math.round(v * 100) / 100;
+
+  PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['bottom', 'Bottom'], ['shoes', 'Shoes']];
+  // which colour each role uses (hair2 is the hair a shade lighter; eyes never change)
+  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes' };
+  // a face two pieces share is drawn only for the outer one, in this order
+  const PRIORITY = ['top', 'bottom', 'shoes', 'hair', 'facialHair', 'body'];
+
+  // ---- named colours ----------------------------------------------------------------------------
+  PD.SKIN = [['Porcelain', '#f1d3bd'], ['Fair', '#e6bc98'], ['Light', '#d9a77e'], ['Medium', '#c08a5e'], ['Olive', '#a8784e'], ['Tan', '#8d5a3a'], ['Brown', '#6b4128'], ['Deep', '#4a2c1c']];
+  PD.HAIR = [['Black', '#1b1714'], ['Dark brown', '#3b2618'], ['Brown', '#5d3b22'], ['Auburn', '#7a3018'], ['Red', '#9c3d1c'], ['Strawberry', '#b8763f'], ['Blond', '#c9a25c'], ['Platinum', '#ddd2b0'], ['Grey', '#8f8c88'], ['White', '#d9d7d2']];
+  PD.CLOTH = [['White', '#e8e6e0'], ['Cream', '#e2d6b8'], ['Black', '#26262a'], ['Charcoal', '#3c3e44'], ['Grey', '#8b8d90'], ['Navy', '#27365a'], ['Denim', '#3d5a80'], ['Sky blue', '#7aa6c8'], ['Red', '#a5282a'], ['Maroon', '#5e1f26'], ['Forest green', '#2f5236'], ['Olive', '#5f6234'], ['Teal', '#2b6e6e'], ['Mustard', '#c9962e'], ['Orange', '#c8642a'], ['Khaki', '#b5a27a'], ['Tan', '#a07850'], ['Brown', '#5a3d29'], ['Pink', '#d48a9a'], ['Purple', '#5b3b6e']];
+  PD.NAMED = { skin: PD.SKIN, hair: PD.HAIR };
+  const BOTTOMS = ['#3d5a80', '#27365a', '#b5a27a', '#26262a', '#3c3e44', '#8b8d90', '#5a3d29', '#5f6234'];
+  const SHOES = ['#26262a', '#5a3d29', '#e8e6e0', '#8b8d90', '#a07850', '#6b1f1f'];
+  const SOCKS = ['#e8e6e0', '#26262a', '#8b8d90'];
+  const EYES = '#191514';
+
+  // ---- the kit ----------------------------------------------------------------------------------
+  function fromB64(s, Type) {
+    const bin = atob(s), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new Type(u8.buffer);
+  }
+  const decoded = new Map(); // piece -> arrays
+  function decode(p) {
+    let d = decoded.get(p);
+    if (d) return d;
+    const K = kit(), pos16 = fromB64(p.pos, Int16Array), pos = new Float32Array(pos16.length);
+    for (let i = 0; i < pos.length; i++) pos[i] = pos16[i] * K.posUnit;
+    const roleIdx = fromB64(p.roles, Uint8Array);
+    d = { pos, joints: fromB64(p.joints, Uint8Array), weights: fromB64(p.weights, Uint8Array), index: fromB64(p.index, Uint16Array), roles: Array.from(roleIdx, (r) => K.roles[r]) };
+    d.roleSet = [...new Set(d.roles)];
+    decoded.set(p, d);
+    return d;
+  }
+  PD.ready = () => !!(kit() && kit().pieces);
+  PD.FRAMES = () => (PD.ready() ? Object.keys(kit().frames).map((f) => [f, kit().frames[f].name]) : []);
+  PD.frame = (f) => (PD.ready() ? kit().frames[f] || null : null);
+  // the pieces a frame can wear in a slot: [{id, name, native}]
+  PD.pieces = (frame, slot) => (PD.ready() ? kit().pieces.filter((p) => p.frame === frame && p.slot === slot) : []);
+  PD.piece = (frame, slot, id) => (id && PD.ready() ? kit().pieces.find((p) => p.frame === frame && p.slot === slot && p.id === id) || null : null);
+  // the colour roles a piece is painted with (for the colour boxes beside it)
+  PD.pieceRoles = function (frame, slot, id) {
+    const p = PD.piece(frame, slot, id);
+    return p ? decode(p).roleSet.filter((r) => r !== 'eyes' && r !== 'hair2' && r !== 'skin') : [];
+  };
+
+  // ---- 4x4 matrices (column-major, like glTF) ---------------------------------------------------
+  function mul(a, b) {
+    const o = new Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    return o;
+  }
+  // inverse of an affine matrix (rotation/scale + translation)
+  function inv(m) {
+    const a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10];
+    const A = e * i - f * h, B = f * g - d * i, Cc = d * h - e * g, det = a * A + b * B + c * Cc || 1e-12;
+    const r = [A / det, B / det, Cc / det, 0, (c * h - b * i) / det, (a * i - c * g) / det, (b * g - a * h) / det, 0, (b * f - c * e) / det, (c * d - a * f) / det, (a * e - b * d) / det, 0, 0, 0, 0, 1];
+    const tx = m[12], ty = m[13], tz = m[14];
+    r[12] = -(r[0] * tx + r[4] * ty + r[8] * tz);
+    r[13] = -(r[1] * tx + r[5] * ty + r[9] * tz);
+    r[14] = -(r[2] * tx + r[6] * ty + r[10] * tz);
+    return r;
+  }
+  function worlds(frame, which) {
+    const bones = kit().frames[frame].bones, out = [];
+    for (let i = 0; i < bones.length; i++) out.push(bones[i].parent >= 0 ? mul(out[bones[i].parent], bones[i][which]) : bones[i][which].slice());
+    return out;
+  }
+  const skinCache = new Map();
+  // skinning matrices for a pose: world(pose) * inverse(world(bind)), one per bone
+  PD.skinMatrices = function (frame, pose) {
+    const key = frame + '|' + (pose || 'stand');
+    let k = skinCache.get(key);
+    if (!k) {
+      const wb = worlds(frame, 'bind'), wp = pose === 'bind' ? wb : worlds(frame, 'stand');
+      k = wb.map((m, i) => mul(wp[i], inv(m)));
+      skinCache.set(key, k);
+    }
+    return k;
+  };
+
+  // ---- a design's pieces --------------------------------------------------------------------------
+  // [{slot, piece}] in drawing priority (outer first); missing or unknown ids fall back to the
+  // frame's first piece for the slot (facial hair to none)
+  PD.chosen = function (pd) {
+    const frame = (pd.body && pd.body.frame) || 'man', parts = pd.parts || {}, out = [];
+    for (const slot of PRIORITY) {
+      let p;
+      if (slot === 'body') p = PD.pieces(frame, 'body')[0];
+      else p = PD.piece(frame, slot, parts[slot]) || (slot === 'facialHair' || parts[slot] === null ? null : PD.pieces(frame, slot)[0]);
+      if (p) out.push({ slot, piece: p });
+    }
+    return out;
+  };
+  PD.heightOf = (pd) => +(pd.body && pd.body.height) || (PD.frame((pd.body && pd.body.frame) || 'man') || { height: 1.7 }).height;
+
+  // The posed triangles: {pos: Float32Array (9 per triangle), roles: [role], count, box}. Cached.
+  const buildCache = new Map();
+  PD.build = function (pd, pose) {
+    if (!PD.ready() || !pd) return null;
+    const json = JSON.stringify([pd.body, pd.parts, pose || pd.pose || 'stand']);
+    const hit = buildCache.get(json);
+    if (hit) return hit;
+    const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame);
+    if (!F) return null;
+    const K = PD.skinMatrices(frame, pose || pd.pose || 'stand'), s = PD.heightOf(pd) / F.height;
+    const seen = new Set(), pos = [], roles = [];
+    const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (const { piece } of PD.chosen(pd)) {
+      const d = decode(piece), n = d.pos.length / 3, posed = new Float32Array(n * 3);
+      for (let v = 0; v < n; v++) {
+        const x = d.pos[v * 3], y = d.pos[v * 3 + 1], z = d.pos[v * 3 + 2];
+        let ox = 0, oy = 0, oz = 0;
+        for (let j = 0; j < 4; j++) {
+          const w = d.weights[v * 4 + j] / 255;
+          if (!w) continue;
+          const m = K[d.joints[v * 4 + j]];
+          ox += w * (m[0] * x + m[4] * y + m[8] * z + m[12]);
+          oy += w * (m[1] * x + m[5] * y + m[9] * z + m[13]);
+          oz += w * (m[2] * x + m[6] * y + m[10] * z + m[14]);
+        }
+        posed[v * 3] = ox * s; posed[v * 3 + 1] = oy * s; posed[v * 3 + 2] = oz * s;
+      }
+      for (let t = 0; t < d.index.length; t += 3) {
+        const a = d.index[t], b = d.index[t + 1], c = d.index[t + 2];
+        // the same face in two worn pieces (a cuff over the wrist): keep the outer one
+        const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
+        const key = [corner(a), corner(b), corner(c)].sort().join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        for (const i of [a, b, c]) {
+          pos.push(posed[i * 3], posed[i * 3 + 1], posed[i * 3 + 2]);
+          for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], posed[i * 3 + k]); box[k + 3] = Math.max(box[k + 3], posed[i * 3 + k]); }
+        }
+        roles.push(d.roles[t / 3]);
+      }
+    }
+    const out = { pos: new Float32Array(pos), roles, count: roles.length, box };
+    if (buildCache.size > 80) buildCache.clear();
+    buildCache.set(json, out);
+    return out;
+  };
+
+  // ---- colours ------------------------------------------------------------------------------------
+  const lin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const hexRgb = (s) => { const n = parseInt(String(s || '#888888').slice(1), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+  // linear rgb per role (three.js vertex colours and glTF base colours are linear)
+  PD.palette = function (pd) {
+    const c = Object.assign(PD.defaultColors(), pd.colors || {}), out = {};
+    for (const k of Object.keys(c)) out[k] = hexRgb(c[k]).map(lin);
+    out.hair2 = hexRgb(c.hair).map((v) => lin(Math.min(1, v * 1.25 + 0.04)));
+    out.eyes = hexRgb(EYES).map(lin);
+    return out;
+  };
+  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a' });
+
+  // Put one person into a triangle sink {solid}, each with .tri(a, b, c, colour) like
+  // MB.vehicles.emit. id: a design id or a design record. o: {x, y, z, ang, s}.
+  PD.emit = function (id, sinks, o) {
+    const pd = typeof id === 'object' ? id : PD.get(id);
+    const m = pd && PD.build(pd);
+    if (!m || !sinks.solid) return 0;
+    const pal = PD.palette(pd), cs = Math.cos(o.ang || 0), sn = Math.sin(o.ang || 0), s = o.s || 1, pos = m.pos;
+    const P = (j) => { const x = pos[j] * s, y = pos[j + 1] * s, z = pos[j + 2] * s; return [o.x + x * cs - z * sn, o.y + y, o.z + x * sn + z * cs]; };
+    for (let i = 0; i < m.count; i++) sinks.solid.tri(P(i * 9), P(i * 9 + 3), P(i * 9 + 6), pal[m.roles[i]] || pal.top);
+    return m.count;
+  };
+
+  // ---- design records -----------------------------------------------------------------------------
+  const D = () => MB.doc;
+  PD.list = () => (D() ? D().list(PATH) : []);
+  PD.get = (id) => (D() ? D().get(PATH, id) : null);
+  PD.measure = function (pd) {
+    const m = PD.build(pd);
+    if (!m || !m.count) return { wid: 0.5, dep: 0.3, hgt: PD.heightOf(pd) };
+    return { wid: r2(m.box[3] - m.box[0]), dep: r2(m.box[5] - m.box[2]), hgt: r2(m.box[4]) };
+  };
+  // the parts a frame can wear: keeps pieces the frame has, swaps the rest for its first ones
+  PD.fitParts = function (frame, parts) {
+    const out = {};
+    for (const [slot] of PD.SLOTS) {
+      const want = parts && parts[slot];
+      if (want && PD.piece(frame, slot, want)) out[slot] = want;
+      else out[slot] = slot === 'facialHair' ? null : (PD.pieces(frame, slot)[0] || {}).id || null;
+    }
+    return out;
+  };
+  // a seeded random person; keep: {slot or 'skin'/'colours': true} leaves those as they are
+  PD.randomize = function (pd, seed, keep) {
+    keep = keep || {};
+    let st = (seed >>> 0) || 1;
+    const rnd = () => ((st = (st * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const frame = (pd.body && pd.body.frame) || 'man', out = clone(pd);
+    out.parts = PD.fitParts(frame, out.parts);
+    for (const [slot] of PD.SLOTS) {
+      if (keep[slot]) continue;
+      const list = PD.pieces(frame, slot).filter((p) => p.native || rnd() < 0.35);
+      if (slot === 'facialHair') out.parts[slot] = frame === 'man' && list.length && rnd() < 0.3 ? pick(list).id : null;
+      else if (list.length) out.parts[slot] = pick(list).id;
+    }
+    if (!keep.colours) out.colors = PD.randomColors(out, rnd, keep);
+    if (!keep.height) out.body = Object.assign({}, out.body, { height: r2(PD.frame(frame).height * (0.94 + rnd() * 0.12)) });
+    return out;
+  };
+  PD.randomColors = function (pd, rnd, keep) {
+    keep = keep || {};
+    if (typeof rnd !== 'function') { let st = (rnd >>> 0) || 7; rnd = () => ((st = (st * 1664525 + 1013904223) >>> 0) / 4294967296); }
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const c = Object.assign(PD.defaultColors(), pd.colors || {});
+    if (!keep.skin) c.skin = pick(PD.SKIN)[1];
+    if (!keep.hair) c.hair = rnd() < 0.12 ? pick(PD.HAIR.slice(8))[1] : pick(PD.HAIR.slice(0, 8))[1];
+    if (!keep.top) {
+      c.top = pick(PD.CLOTH)[1];
+      do c.top2 = pick(PD.CLOTH)[1]; while (c.top2 === c.top);
+      c.detail = pick(PD.CLOTH)[1];
+    }
+    if (!keep.bottom) c.bottom = pick(BOTTOMS);
+    if (!keep.shoes) (c.shoes = pick(SHOES)), (c.socks = pick(SOCKS));
+    return c;
+  };
+  PD.fresh = function (frame, seed) {
+    frame = frame || 'man';
+    const base = { id: D() ? D().uid('pd', PATH) : 'pd' + Date.now().toString(36), name: frame === 'woman' ? 'New woman' : 'New man', body: { frame, height: (PD.frame(frame) || { height: 1.7 }).height }, parts: PD.fitParts(frame, {}), colors: PD.defaultColors(), pose: 'stand' };
+    return seed ? PD.randomize(base, seed) : base;
+  };
+  // switching frame keeps the parts the new frame has and swaps the rest
+  PD.withFrame = function (pd, frame) {
+    const F = PD.frame(frame), old = PD.frame((pd.body && pd.body.frame) || 'man');
+    const k = old ? PD.heightOf(pd) / old.height : 1;
+    return { body: Object.assign({}, pd.body, { frame, height: r2(F.height * k) }), parts: PD.fitParts(frame, pd.parts) };
+  };
+
+  // As a placeable for the Objects tool: {id: 'pdesign:<id>', name, len, w, h, personDesign}
+  PD.asset = function (aid) {
+    const id = aid.indexOf(PD.PREFIX) === 0 ? aid.slice(PD.PREFIX.length) : aid;
+    const pd = PD.get(id);
+    if (!pd) return null;
+    const m = PD.measure(pd);
+    return { id: PD.PREFIX + id, name: pd.name || 'Person', len: Math.max(0.3, m.dep), w: Math.max(0.45, m.wid), h: m.hgt, replaces: [], personDesign: id };
+  };
+  PD.placeable = () => (PD.ready() ? PD.list().map((pd) => PD.asset(PD.PREFIX + pd.id)) : []);
+
+  // ---- rigged glTF for engines ---------------------------------------------------------------------
+  // One skinned mesh in the bind (T-)pose with the frame's skeleton, a primitive and material per
+  // colour role (named after the role, so an engine can recolour them), and the standing pose as
+  // a one-frame animation 'Stand'. glTF: metres, +Y up, the person faces +Z. Returns an ArrayBuffer.
+  function decompose(m) {
+    const sx = Math.hypot(m[0], m[1], m[2]), sy = Math.hypot(m[4], m[5], m[6]), sz = Math.hypot(m[8], m[9], m[10]);
+    const r = [m[0] / sx, m[1] / sx, m[2] / sx, m[4] / sy, m[5] / sy, m[6] / sy, m[8] / sz, m[9] / sz, m[10] / sz];
+    // rotation matrix (column-major r) -> quaternion
+    const m00 = r[0], m11 = r[4], m22 = r[8], tr = m00 + m11 + m22;
+    let q;
+    if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; q = [(r[5] - r[7]) / s, (r[6] - r[2]) / s, (r[1] - r[3]) / s, 0.25 * s]; }
+    else if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; q = [0.25 * s, (r[3] + r[1]) / s, (r[6] + r[2]) / s, (r[5] - r[7]) / s]; }
+    else if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; q = [(r[3] + r[1]) / s, 0.25 * s, (r[7] + r[5]) / s, (r[6] - r[2]) / s]; }
+    else { const s = Math.sqrt(1 + m22 - m00 - m11) * 2; q = [(r[6] + r[2]) / s, (r[7] + r[5]) / s, 0.25 * s, (r[1] - r[3]) / s]; }
+    const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+    return { t: [m[12], m[13], m[14]], r: q.map((v) => v / l), s: [sx, sy, sz] };
+  }
+  PD.riggedGlb = function (pd) {
+    if (!PD.ready() || !pd) return null;
+    const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), bones = F.bones;
+    const pal = PD.palette(pd), s = PD.heightOf(pd) / F.height;
+    // gather triangles per role in the bind pose (same outer-piece rule as PD.build)
+    const byRole = new Map(), seen = new Set();
+    for (const { piece } of PD.chosen(pd)) {
+      const d = decode(piece);
+      for (let t = 0; t < d.index.length; t += 3) {
+        const ids = [d.index[t], d.index[t + 1], d.index[t + 2]];
+        const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
+        const key = ids.map(corner).sort().join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const role = d.roles[t / 3];
+        if (!byRole.has(role)) byRole.set(role, { pos: [], j: [], w: [] });
+        const g = byRole.get(role);
+        for (const i of ids) {
+          g.pos.push(d.pos[i * 3], d.pos[i * 3 + 1], d.pos[i * 3 + 2]);
+          for (let k = 0; k < 4; k++) { g.j.push(d.joints[i * 4 + k]); g.w.push(d.weights[i * 4 + k] / 255); }
+        }
+      }
+    }
+    const parts = [], views = [], accessors = [];
+    let offset = 0;
+    const view = (typed, target) => {
+      const pad = (4 - (offset % 4)) % 4;
+      if (pad) { parts.push(new Uint8Array(pad)); offset += pad; }
+      views.push(Object.assign({ buffer: 0, byteOffset: offset, byteLength: typed.byteLength }, target ? { target } : {}));
+      parts.push(typed);
+      offset += typed.byteLength;
+      return views.length - 1;
+    };
+    const acc = (typed, type, extra) => { accessors.push(Object.assign({ bufferView: view(typed, extra && extra.target), componentType: extra.ct, count: extra.count, type }, extra.more || {})); return accessors.length - 1; };
+    const materials = [], prims = [];
+    for (const [role, g] of byRole) {
+      const n = g.pos.length / 3, pos = new Float32Array(g.pos);
+      const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < pos.length; i++) { mn[i % 3] = Math.min(mn[i % 3], pos[i]); mx[i % 3] = Math.max(mx[i % 3], pos[i]); }
+      const P = acc(pos, 'VEC3', { ct: 5126, count: n, target: 34962, more: { min: mn, max: mx } });
+      const J = acc(new Uint8Array(g.j), 'VEC4', { ct: 5121, count: n, target: 34962 });
+      const W = acc(new Float32Array(g.w), 'VEC4', { ct: 5126, count: n, target: 34962 });
+      const c = pal[role] || [0.5, 0.5, 0.5];
+      materials.push({ name: role, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [c[0], c[1], c[2], 1], metallicFactor: 0, roughnessFactor: 0.9 } });
+      prims.push({ attributes: { POSITION: P, JOINTS_0: J, WEIGHTS_0: W }, material: materials.length - 1, mode: 4 });
+    }
+    // nodes: 0 = the person (carries the height scale), 1 = the mesh, 2.. = bones
+    const wb = worlds(frame, 'bind');
+    const ibm = new Float32Array(bones.length * 16);
+    wb.forEach((m, i) => ibm.set(inv(m), i * 16));
+    const IBM = acc(ibm, 'MAT4', { ct: 5126, count: bones.length });
+    const nodes = [{ name: pd.name || 'Person', scale: [s, s, s], children: [1] }, { name: (pd.name || 'Person') + ' mesh', mesh: 0, skin: 0 }];
+    bones.forEach((b) => {
+      const d = decompose(b.bind);
+      nodes.push({ name: b.name, translation: d.t, rotation: d.r, scale: d.s });
+    });
+    bones.forEach((b, i) => {
+      if (b.parent >= 0) (nodes[2 + b.parent].children = nodes[2 + b.parent].children || []).push(2 + i);
+      else nodes[0].children.push(2 + i);
+    });
+    // the standing pose as a one-frame clip (rotation + translation per bone)
+    const time = acc(new Float32Array([0]), 'SCALAR', { ct: 5126, count: 1, more: { min: [0], max: [0] } });
+    const channels = [], samplers = [];
+    bones.forEach((b, i) => {
+      const d = decompose(b.stand);
+      samplers.push({ input: time, output: acc(new Float32Array(d.r), 'VEC4', { ct: 5126, count: 1 }), interpolation: 'STEP' });
+      channels.push({ sampler: samplers.length - 1, target: { node: 2 + i, path: 'rotation' } });
+      samplers.push({ input: time, output: acc(new Float32Array(d.t), 'VEC3', { ct: 5126, count: 1 }), interpolation: 'STEP' });
+      channels.push({ sampler: samplers.length - 1, target: { node: 2 + i, path: 'translation' } });
+    });
+    const tail = (4 - (offset % 4)) % 4;
+    if (tail) { parts.push(new Uint8Array(tail)); offset += tail; }
+    const json = {
+      asset: { version: '2.0', generator: 'Open World Map Builder · Person Builder' },
+      extras: { personDesign: clone(pd), frame, kit: kit().format + '@' + kit().version, colors: Object.assign(PD.defaultColors(), pd.colors || {}), note: 'Bind pose is a T-pose; the Stand clip is the pose the map shows. Materials are named after colour roles.' },
+      scene: 0, scenes: [{ name: pd.name || 'Person', nodes: [0] }], nodes,
+      meshes: [{ name: pd.name || 'Person', primitives: prims }],
+      skins: [{ name: frame + ' skeleton', joints: bones.map((_, i) => 2 + i), inverseBindMatrices: IBM, skeleton: 2 }],
+      animations: [{ name: 'Stand', channels, samplers }],
+      materials, accessors, bufferViews: views, buffers: [{ byteLength: offset }],
+    };
+    const enc = new TextEncoder();
+    let jb = enc.encode(JSON.stringify(json));
+    const jpad = (4 - (jb.length % 4)) % 4;
+    if (jpad) { const p = new Uint8Array(jb.length + jpad).fill(0x20); p.set(jb); jb = p; }
+    const total = 12 + 8 + jb.length + 8 + offset, out = new Uint8Array(total), dv = new DataView(out.buffer);
+    dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+    dv.setUint32(12, jb.length, true); dv.setUint32(16, 0x4e4f534a, true);
+    out.set(jb, 20);
+    let o = 20 + jb.length;
+    dv.setUint32(o, offset, true); dv.setUint32(o + 4, 0x004e4942, true);
+    o += 8;
+    for (const p of parts) { out.set(new Uint8Array(p.buffer, p.byteOffset, p.byteLength), o); o += p.byteLength; }
+    return out.buffer;
+  };
+})();

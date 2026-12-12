@@ -1,0 +1,237 @@
+// Person Builder: make people for the map, saved as reusable designs in world.personDesigns
+// (data, posing and export in person-designs.js; the parts in person-kit.js). The window shows
+// a live 3D turntable of the person; on the right you pick the body (man or woman), height and
+// skin, then a piece for each slot (hair, facial hair, top, bottom, shoes) with the colours that
+// piece is painted in. A design is placed with the Objects tool and goes into the export as a
+// rigged model.
+(function () {
+  const MB = window.MB;
+  const U = MB.util, D = MB.doc, PD = MB.personDesigns, T = MB.tools, ui = MB.ui;
+  const h = U.h;
+  const PATH = PD.PATH;
+  const Pz = (MB.personDesigner = {});
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+
+  // draft: an unsaved copy while a slider is held
+  const state = { id: null, root: null, modal: null, host3d: null, preview: null, draft: null, picking: false, keep: {} };
+  const cur = () => (state.id ? PD.get(state.id) : null);
+  const shown = () => state.draft || cur();
+  const frameOf = (pd) => (pd.body && pd.body.frame) || 'man';
+
+  // ---- edits ------------------------------------------------------------------------------------
+  function upd(patch, label) {
+    if (!cur()) return;
+    D.transact(label || 'Edit person', () => D.update(PATH, state.id, patch));
+    render();
+  }
+  const setPart = (pd, slot, id, label) => upd({ parts: Object.assign({}, PD.fitParts(frameOf(pd), pd.parts), { [slot]: id }) }, label);
+  const setColor = (pd, role, hex) => upd({ colors: Object.assign(PD.defaultColors(), pd.colors || {}, { [role]: hex }) }, PD.ROLE_NAMES[role] + ' colour');
+  const seed = () => (Math.random() * 4294967296) >>> 0;
+
+  function newDesign(frame, random) {
+    const pd = PD.fresh(frame, random ? seed() : 0);
+    if (random) pd.name = 'Person ' + (PD.list().length + 1);
+    D.transact('New person', () => D.add(PATH, pd));
+    state.id = pd.id;
+    state.picking = false;
+    render();
+  }
+  function duplicateDesign(pd) {
+    const c = Object.assign(clone(pd), { id: D.uid('pd', PATH), name: pd.name + ' copy' });
+    D.transact('Duplicate person', () => D.add(PATH, c));
+    state.id = c.id;
+    render();
+  }
+  const usage = (id) => D.list(MB.objects.PATH).filter((o) => o.asset === PD.PREFIX + id);
+  async function removeDesign(pd) {
+    const used = usage(pd.id);
+    if (used.length) {
+      const ok = await ui.confirm('Delete person', `"${pd.name}" is placed ${used.length} time${used.length > 1 ? 's' : ''} on the map. Deleting it removes those too.`, [{ label: 'Cancel', value: null }, { label: 'Delete', value: true, class: 'danger' }]);
+      if (!ok) return;
+    }
+    D.transact('Delete person', () => {
+      for (const o of used) D.remove(MB.objects.PATH, o.id);
+      D.remove(PATH, pd.id);
+    });
+    state.id = (PD.list()[0] || {}).id || null;
+    render();
+  }
+  function randomize(pd, coloursOnly) {
+    const keep = Object.assign({}, state.keep);
+    if (coloursOnly) {
+      upd({ colors: PD.randomColors(pd, seed(), keep) }, 'Random colours');
+      return;
+    }
+    const next = PD.randomize(pd, seed(), keep);
+    upd({ parts: next.parts, colors: next.colors, body: next.body }, 'Random person');
+  }
+  function place(pd) {
+    T.opts.objectAsset = PD.PREFIX + pd.id;
+    T.saveOpts();
+    state.modal.close();
+    T.set('objects');
+    ui.toast(`Click the map to place "${pd.name}". [ and ] turn them.`);
+  }
+  const has = (fn) => typeof fn === 'function';
+  function afterHistory() {
+    if (!cur()) state.id = (PD.list()[0] || {}).id || null;
+    render();
+  }
+
+  // ---- live 3D view -----------------------------------------------------------------------------
+  function refreshPreview() {
+    if (!state.preview) return;
+    const pd = shown();
+    state.preview.set(pd && !state.picking ? (sinks) => PD.emit(pd, sinks, { x: 0, y: 0, z: 0, ang: 0, s: 1 }) : null);
+  }
+
+  // ---- the panel on the right -------------------------------------------------------------------
+  // a colour box plus a list of named colours
+  function colourPick(val, named, set) {
+    const box = h('input', { type: 'color', value: val });
+    box.addEventListener('change', () => set(box.value));
+    const cur = named.find((s) => s[1].toLowerCase() === String(val).toLowerCase());
+    const sel = ui.select(cur ? cur[1] : '', [['', cur ? cur[0] : 'Named…'], ...named.filter((s) => s !== cur).map((s) => [s[1], s[0]])], (v) => v && set(v));
+    return h('span', { class: 'pd-colour' }, box, sel);
+  }
+  const named = (role) => PD.NAMED[role] || PD.CLOTH;
+  const lockBox = (key, tip) => h('label', { class: 'pd-lock', title: tip || 'Keep this when you press Randomise' },
+    h('input', { type: 'checkbox', checked: !!state.keep[key], onchange: (e) => { state.keep[key] = e.target.checked; } }), 'keep');
+
+  // < name > arrows plus a dropdown for one slot
+  function slotRow(pd, slot, label) {
+    const frame = frameOf(pd), list = PD.pieces(frame, slot), parts = PD.fitParts(frame, pd.parts);
+    const ids = [...(slot === 'facialHair' ? [null] : []), ...list.map((p) => p.id)];
+    const now = parts[slot] || null, at = Math.max(0, ids.indexOf(now));
+    const step = (d) => setPart(pd, slot, ids[(at + d + ids.length) % ids.length], label);
+    const opts = [...(slot === 'facialHair' ? [['', 'None']] : []), ...list.map((p) => [p.id, p.name + (p.native ? '' : ' (fitted)')])];
+    const piece = PD.piece(frame, slot, now);
+    const roles = now ? PD.pieceRoles(frame, slot, now) : [];
+    const colours = (slot === 'facialHair' ? [] : roles).map((r) =>
+      h('div', { class: 'vd-row pd-sub' }, h('span', null, PD.ROLE_NAMES[r] || r), colourPick(Object.assign(PD.defaultColors(), pd.colors || {})[r], named(r), (v) => setColor(pd, r, v))));
+    return h('div', { class: 'pd-slot' },
+      h('div', { class: 'vd-row' }, h('span', null, label),
+        h('span', { class: 'pd-pick' },
+          h('button', { class: 'btn small', title: 'Previous', disabled: ids.length < 2, onclick: () => step(-1) }, '‹'),
+          ui.select(now || '', opts, (v) => setPart(pd, slot, v || null, label)),
+          h('button', { class: 'btn small', title: 'Next', disabled: ids.length < 2, onclick: () => step(1) }, '›')),
+        lockBox(slot)),
+      slot === 'facialHair' && now ? h('div', { class: 'note pd-sub' }, 'Uses the hair colour.') : null,
+      piece && !piece.native ? h('div', { class: 'note pd-sub' }, 'Made for the other body and fitted to this head; check it from the side.') : null,
+      ...colours);
+  }
+  function heightRow(pd) {
+    const F = PD.frame(frameOf(pd)), val = PD.heightOf(pd);
+    const mn = r2(F.height * 0.8), mx = r2(F.height * 1.18);
+    const box = h('input', { type: 'number', class: 'vd-num', min: mn, max: mx, step: 0.01, value: r2(val) });
+    const range = h('input', { type: 'range', min: mn, max: mx, step: 0.01, value: val });
+    range.addEventListener('input', () => {
+      state.draft = Object.assign(clone(cur()), { body: Object.assign({}, cur().body, { height: +range.value }) });
+      box.value = r2(+range.value);
+      refreshPreview();
+    });
+    range.addEventListener('change', () => {
+      const draft = state.draft;
+      state.draft = null;
+      if (draft) upd({ body: draft.body }, 'Height');
+    });
+    box.addEventListener('change', () => box.value !== '' && upd({ body: Object.assign({}, cur().body, { height: U.clamp(+box.value, mn, mx) }) }, 'Height'));
+    return h('label', { class: 'vd-row', title: 'Top of the head, without hair' }, h('span', null, 'Height (m)'), h('span', { class: 'vd-slide' }, range, box));
+  }
+  function panel(pd) {
+    const frame = frameOf(pd), c = Object.assign(PD.defaultColors(), pd.colors || {});
+    const m = PD.build(pd);
+    return [
+      h('div', { class: 'vd-sec' }, 'Body'),
+      h('div', { class: 'vd-styles' }, PD.FRAMES().map(([f, name]) => ui.chip(name, frame === f, 'Use the ' + name.toLowerCase() + '’s body. Pieces the other body has are swapped for this one’s.', () => frame !== f && upd(PD.withFrame(pd, f), 'Body: ' + name.toLowerCase())))),
+      heightRow(pd),
+      h('div', { class: 'vd-row' }, h('span', null, 'Skin'), colourPick(c.skin, PD.SKIN, (v) => setColor(pd, 'skin', v)), lockBox('skin')),
+      h('div', { class: 'vd-row' }, h('span', null, 'Hair colour'), colourPick(c.hair, PD.HAIR, (v) => setColor(pd, 'hair', v)), lockBox('hair')),
+      h('div', { class: 'vd-sec' }, 'Clothes and hair'),
+      ...PD.SLOTS.map(([slot, label]) => slotRow(pd, slot, label)),
+      h('div', { class: 'vd-sec' }, 'Randomise'),
+      h('div', { class: 'vd-actions' },
+        h('button', { class: 'btn', title: 'A new random outfit, hair and colours (ticked “keep” boxes stay)', onclick: () => randomize(cur()) }, 'Random person'),
+        h('button', { class: 'btn', title: 'New colours only', onclick: () => randomize(cur(), true) }, 'Random colours')),
+      m ? ui.note(m.count.toLocaleString() + ' triangles · ' + r2(m.box[4]) + ' m tall with hair. Placed people stand in this pose; they are exported as rigged models.') : null,
+    ];
+  }
+
+  function picker() {
+    return h('div', { class: 'dz-work' },
+      h('div', { class: 'vd-sec' }, 'Start a person'),
+      ui.note('Pick a body, then change the hair, clothes and colours on the right. Random gives you a whole person to start from.'),
+      h('div', { class: 'vd-pick' },
+        PD.FRAMES().map(([f, name]) => [
+          h('button', { class: 'vd-card', onclick: () => newDesign(f, false) }, h('b', null, name), h('span', { class: 'dim' }, 'The original outfit')),
+          h('button', { class: 'vd-card', onclick: () => newDesign(f, true) }, h('b', null, 'Random ' + name.toLowerCase()), h('span', { class: 'dim' }, 'A random outfit and colours'))])),
+      PD.list().length ? h('div', null, h('button', { class: 'btn', onclick: () => ((state.picking = false), render()) }, 'Cancel')) : null);
+  }
+  function render() {
+    if (!state.root || !state.root.isConnected) return;
+    const items = PD.list();
+    const pd = items.find((i) => i.id === state.id) || items[0] || null;
+    state.id = pd ? pd.id : null;
+    if (!pd) state.picking = true;
+    const top = (state.root.querySelector('.dz-settings') || {}).scrollTop || 0;
+    const work = state.picking ? picker() : h('div', { class: 'dz-work' },
+      h('div', { class: 'lib-head' },
+        ui.text(pd.name, (v) => v && upd({ name: v }, 'Rename person'), { class: 'lib-name', spellcheck: false }),
+        h('button', { class: 'btn small', onclick: () => duplicateDesign(pd) }, 'Duplicate'),
+        h('button', { class: 'btn small danger', onclick: () => removeDesign(pd) }, 'Delete')),
+      h('div', { class: 'dz-split' }, h('div', { class: 'dz-pane' }, state.host3d)));
+    state.root.replaceChildren(h('div', { class: 'lib-main' },
+      h('div', { class: 'lib-list' },
+        items.map((i) => h('button', { class: 'lib-item' + (pd && i.id === pd.id && !state.picking ? ' on' : ''), onclick: () => { state.id = i.id; state.picking = false; render(); } }, i.name)),
+        h('button', { class: 'btn small', onclick: () => ((state.picking = true), render()) }, '+ New person')),
+      work,
+      pd && !state.picking ? h('div', { class: 'dz-settings' }, panel(pd)) : null));
+    const st = state.root.querySelector('.dz-settings');
+    if (st) st.scrollTop = top;
+    const placeBtn = document.getElementById('pd-place');
+    if (placeBtn) placeBtn.disabled = !pd || state.picking;
+    refreshPreview();
+  }
+
+  Pz.open = function (id) {
+    if (!PD.ready()) return ui.toast('The person kit (js/person-kit.js) did not load.');
+    if (state.root && state.root.isConnected) { if (id) { state.id = id; state.picking = false; render(); } return; }
+    if (id && PD.get(id)) state.id = id;
+    const first = cur() || PD.list()[0];
+    state.id = first ? first.id : null;
+    state.picking = !first;
+    state.draft = state.preview = null;
+    state.root = h('div', { class: 'designer person-designer' });
+    state.host3d = h('div', { class: 'dz-preview' }, h('div', { class: 'dz-preview-hint' }, 'Drag to turn · scroll to zoom'));
+    const m = (state.modal = ui.modal({
+      title: 'Person Builder',
+      body: state.root,
+      wide: true,
+      buttons: [
+        h('button', { class: 'btn', title: 'Undo the last change (Ctrl+Z)', onclick: () => (D.undo(), afterHistory()) }, 'Undo'),
+        has(D.redo) ? h('button', { class: 'btn', title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), afterHistory()) }, 'Redo') : null,
+        h('span', { class: 'dim grow' }, 'People are saved with the map. Changes show on every placed copy and go into the export.'),
+        h('button', { class: 'btn', id: 'pd-place', onclick: () => cur() && place(cur()) }, 'Place on the map'),
+        h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done'),
+      ],
+    }));
+    const closeModal = m.close;
+    m.close = () => {
+      closeModal();
+      if (state.preview) state.preview.dispose();
+      state.preview = state.host3d = null;
+      MB.view.request();
+    };
+    render();
+    const host = state.host3d;
+    MB.view3d.vehiclePreview(host, { minRadius: 0.55, pitch: 0.12, yaw: 0.5 }).then((pv) => {
+      if (state.host3d !== host) return pv.dispose();
+      state.preview = pv;
+      refreshPreview();
+    }).catch((e) => host.append(h('div', { class: 'note warn' }, '3D view unavailable: ' + e.message)));
+  };
+  Pz.state = state;
+
+  ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'person-builder-btn', title: 'Make people for the map: body, hair, clothes and colours', onclick: () => Pz.open() }, 'Person Builder'));
+})();
