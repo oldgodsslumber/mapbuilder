@@ -275,9 +275,21 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .pd-pick { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .pd-pick select { width: 150px; }
 .pd-pick .btn.small { padding: 2px 8px; }
-.pd-colour { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.pd-colour input[type='color'] { width: 34px; height: 24px; padding: 0; }
-.pd-colour select { width: 112px; }
+/* colour picker (colour-picker.js): a chip, and the popover it opens */
+.cp-chip { display: inline-flex; align-items: center; gap: 6px; flex: none; width: 150px; padding: 2px 6px 2px 2px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.cp-chip:hover, .cp-chip:focus-visible { border-color: var(--accent); }
+.cp-sw { width: 26px; height: 20px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); flex: none; }
+.cp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-pop { position: fixed; z-index: 70; width: 222px; padding: 8px 10px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 4px; outline: none; }
+.cp-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.cp-grid { display: flex; flex-wrap: wrap; gap: 3px; }
+.cp-swatch { width: 17px; height: 17px; padding: 0; border: 0; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.cp-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cp-swatch.on { outline: 2px solid #fff; outline-offset: 1px; }
+.cp-sq { width: 180px; height: 96px; border-radius: 4px; cursor: crosshair; touch-action: none; }
+.cp-hue { width: 180px; height: 12px; border-radius: 3px; cursor: ew-resize; touch-action: none; }
+.cp-foot { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.cp-hex { width: 70px; font-family: monospace; font-size: 12px; }
 .pd-sub { padding-left: 12px; font-size: 12px; }
 .pd-lock { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); flex: none; cursor: pointer; }
 .vd-sec { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-top: 6px; }

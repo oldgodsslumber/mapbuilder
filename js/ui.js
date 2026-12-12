@@ -77,7 +77,8 @@
       },
     };
     function onKey(e) {
-      if (e.key === 'Escape') api.close();
+      // (Esc closes an open colour picker first, not the dialog under it)
+      if (e.key === 'Escape' && !(MB.colourPicker && MB.colourPicker.isOpen())) api.close();
       e.stopPropagation(); // editor shortcuts stay off while a dialog is open
     }
     window.addEventListener('keydown', onKey, true);

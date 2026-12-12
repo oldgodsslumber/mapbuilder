@@ -1,6 +1,8 @@
 # Person Builder: colour picker and swapping pieces between the man and woman
 
-Status (2026-12-12): **part 2, swapping, is built** (steps 1-3: shoes both ways, men's clothes on
+Status (2026-12-12): **part 1, the colour picker, is built** (js/colour-picker.js; the browser's
+dialog and the named-colour dropdowns are gone; skin uses it too). "Recolour everyone" is held for
+later, as planned. **Part 2, swapping, is built** (steps 1-3: shoes both ways, men's clothes on
 the woman, hers on the man; the hair refit, step 4, is not). How it works and how it's checked:
 PERSON_BUILDER_PLAN.md, "Clothes fitted across". Decisions taken: fitted clothes come up in Random
 about a third of the time per slot; they keep the "(fitted)" label; the browser's own colour dialog

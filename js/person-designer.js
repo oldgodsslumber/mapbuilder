@@ -87,15 +87,27 @@
   }
 
   // ---- the panel on the right -------------------------------------------------------------------
-  // a colour box plus a list of named colours
-  function colourPick(val, named, set) {
-    const box = h('input', { type: 'color', value: val });
-    box.addEventListener('change', () => set(box.value));
-    const cur = named.find((s) => s[1].toLowerCase() === String(val).toLowerCase());
-    const sel = ui.select(cur ? cur[1] : '', [['', cur ? cur[0] : 'Named…'], ...named.filter((s) => s !== cur).map((s) => [s[1], s[0]])], (v) => v && set(v));
-    return h('span', { class: 'pd-colour' }, box, sel);
+  // a colour chip that opens the shared picker (colour-picker.js): the person recolours live while
+  // it's open, and closing it is one undo step
+  const KIND = { skin: ['skin'], hair: ['hair'] };
+  function colourPick(role, val, groups) {
+    // colours other people on the map already wear for this kind of role (clothes match clothes)
+    const kinds = KIND[role] || ['top', 'top2', 'detail', 'bottom', 'socks', 'shoes'];
+    const onMap = () => PD.list().flatMap((d) => kinds.map((k) => (d.colors || {})[k]).filter(Boolean));
+    const preview = (hex) => {
+      const base = cur();
+      if (!base) return;
+      state.draft = Object.assign(clone(base), { colors: Object.assign(PD.defaultColors(), base.colors || {}, { [role]: hex }) });
+      refreshPreview();
+    };
+    return MB.colourPicker.chip({
+      value: val, groups, onMap, title: (PD.ROLE_NAMES[role] || role) + ' colour',
+      onInput: preview,
+      onChange: (hex) => { state.draft = null; setColor(cur(), role, hex); },
+      onCancel: () => { if (state.draft) { state.draft = null; refreshPreview(); } },
+    });
   }
-  const named = (role) => PD.NAMED[role] || PD.CLOTH;
+  const groupsFor = (role) => role === 'skin' ? [['Skin', PD.SKIN]] : role === 'hair' ? [['Natural', PD.HAIR], ['Dyed', PD.HAIR_DYED]] : [['Colours', PD.CLOTH]];
   const lockBox = (key, tip) => h('label', { class: 'pd-lock', title: tip || 'Keep this when you press Randomise' },
     h('input', { type: 'checkbox', checked: !!state.keep[key], onchange: (e) => { state.keep[key] = e.target.checked; } }), 'keep');
 
@@ -110,7 +122,7 @@
     const roles = now ? PD.pieceRoles(frame, slot, now) : [];
     // (the hair colour has its own row under Body, beside the skin; facial hair uses it too)
     const colours = (slot === 'facialHair' ? [] : roles.filter((r) => r !== 'hair')).map((r) =>
-      h('div', { class: 'vd-row pd-sub' }, h('span', null, PD.ROLE_NAMES[r] || r), colourPick(Object.assign(PD.defaultColors(), pd.colors || {})[r], named(r), (v) => setColor(pd, r, v))));
+      h('div', { class: 'vd-row pd-sub' }, h('span', null, PD.ROLE_NAMES[r] || r), colourPick(r, Object.assign(PD.defaultColors(), pd.colors || {})[r], groupsFor(r))));
     return h('div', { class: 'pd-slot' },
       h('div', { class: 'vd-row' }, h('span', null, label),
         h('span', { class: 'pd-pick' },
@@ -147,8 +159,8 @@
       h('div', { class: 'vd-sec' }, 'Body'),
       h('div', { class: 'vd-styles' }, PD.FRAMES().map(([f, name]) => ui.chip(name, frame === f, 'Use the ' + name.toLowerCase() + '’s body. Pieces the other body has are swapped for this one’s.', () => frame !== f && upd(PD.withFrame(pd, f), 'Body: ' + name.toLowerCase())))),
       heightRow(pd),
-      h('div', { class: 'vd-row' }, h('span', null, 'Skin'), colourPick(c.skin, PD.SKIN, (v) => setColor(pd, 'skin', v)), lockBox('skin')),
-      h('div', { class: 'vd-row' }, h('span', null, 'Hair colour'), colourPick(c.hair, PD.HAIR, (v) => setColor(pd, 'hair', v)), lockBox('hairColor', 'Keep this hair colour when you press Randomise')),
+      h('div', { class: 'vd-row' }, h('span', null, 'Skin'), colourPick('skin', c.skin, groupsFor('skin')), lockBox('skin')),
+      h('div', { class: 'vd-row' }, h('span', null, 'Hair colour'), colourPick('hair', c.hair, groupsFor('hair')), lockBox('hairColor', 'Keep this hair colour when you press Randomise')),
       h('div', { class: 'vd-sec' }, 'Clothes and hair'),
       ...PD.SLOTS.map(([slot, label]) => slotRow(pd, slot, label)),
       h('div', { class: 'vd-sec' }, 'Randomise'),

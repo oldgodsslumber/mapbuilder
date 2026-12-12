@@ -40,7 +40,8 @@
   PD.SKIN = [['Porcelain', '#f1d3bd'], ['Fair', '#e6bc98'], ['Light', '#d9a77e'], ['Medium', '#c08a5e'], ['Olive', '#a8784e'], ['Tan', '#8d5a3a'], ['Brown', '#6b4128'], ['Deep', '#4a2c1c']];
   PD.HAIR = [['Black', '#1b1714'], ['Dark brown', '#3b2618'], ['Brown', '#5d3b22'], ['Auburn', '#7a3018'], ['Red', '#9c3d1c'], ['Strawberry', '#b8763f'], ['Blond', '#c9a25c'], ['Platinum', '#ddd2b0'], ['Grey', '#8f8c88'], ['White', '#d9d7d2']];
   PD.CLOTH = [['White', '#e8e6e0'], ['Cream', '#e2d6b8'], ['Black', '#26262a'], ['Charcoal', '#3c3e44'], ['Grey', '#8b8d90'], ['Navy', '#27365a'], ['Denim', '#3d5a80'], ['Sky blue', '#7aa6c8'], ['Red', '#a5282a'], ['Maroon', '#5e1f26'], ['Forest green', '#2f5236'], ['Olive', '#5f6234'], ['Teal', '#2b6e6e'], ['Mustard', '#c9962e'], ['Orange', '#c8642a'], ['Khaki', '#b5a27a'], ['Tan', '#a07850'], ['Brown', '#5a3d29'], ['Pink', '#d48a9a'], ['Purple', '#5b3b6e']];
-  PD.NAMED = { skin: PD.SKIN, hair: PD.HAIR };
+  PD.HAIR_DYED = [['Blue', '#2f5d9c'], ['Pink', '#d46a9f'], ['Green', '#3f8a4c'], ['Purple', '#6a3c8f'], ['Fire red', '#c4281c']];
+  PD.NAMED = { skin: PD.SKIN, hair: PD.HAIR.concat(PD.HAIR_DYED) };
   const BOTTOMS = ['#3d5a80', '#27365a', '#b5a27a', '#26262a', '#3c3e44', '#8b8d90', '#5a3d29', '#5f6234'];
   const SHOES = ['#26262a', '#5a3d29', '#e8e6e0', '#8b8d90', '#a07850', '#6b1f1f'];
   const SOCKS = ['#e8e6e0', '#26262a', '#8b8d90'];
@@ -435,7 +436,8 @@
     const pick = (list) => list[Math.floor(rnd() * list.length)];
     const c = Object.assign(PD.defaultColors(), pd.colors || {});
     if (!keep.skin) c.skin = pick(PD.SKIN)[1];
-    if (!keep.hairColor) c.hair = rnd() < 0.12 ? pick(PD.HAIR.slice(8))[1] : pick(PD.HAIR.slice(0, 8))[1];
+    // grey or white now and then; dyed hair only rarely
+    if (!keep.hairColor) { const r = rnd(); c.hair = r < 0.03 ? pick(PD.HAIR_DYED)[1] : r < 0.15 ? pick(PD.HAIR.slice(8))[1] : pick(PD.HAIR.slice(0, 8))[1]; }
     if (!keep.top) {
       c.top = pick(PD.CLOTH)[1];
       do c.top2 = pick(PD.CLOTH)[1]; while (c.top2 === c.top);
