@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 20;
+  const VERSION = 21;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -73,6 +73,13 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 20 -> 21: Old Town's shops and banks stand at the sidewalk (type.flush): no random extra
+    // setback, the side setback no longer pulls the front back, paving across a shop row's front.
+    20(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) if ((t.id === 'old-town-shop' || t.id === 'old-town-bank') && t.flush == null) t.flush = true;
+    },
     // 19 -> 20: Old Town's commerce: its commercial zones fill with old shops (antiques, boutiques,
     // marine supplies, realtors) and walk-in banks on narrow lots, not the highway strip. Where Old
     // Town commercial is zoned its lots are laid out again; commercial buildings pick their type again.

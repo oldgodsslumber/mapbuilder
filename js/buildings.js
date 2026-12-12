@@ -190,7 +190,11 @@
     }
     let side = sb.side;
     if (lotExt.u1 - lotExt.u0 - 2 * side < 5) side = Math.max(0, (lotExt.u1 - lotExt.u0 - 5) / 2);
-    const buildable = side > 0.05 ? P.offset([{ polygon: lot.polygon }], -side) : [{ polygon: lot.polygon, holes: [] }];
+    // A flush type (type.flush: Old Town's shops and banks) keeps its side setback off the sides
+    // only, so its front stands on the lot line at the sidewalk, not pulled back by the side's inset.
+    const buildable = side > 0.05
+      ? type.flush ? P.intersect([{ polygon: lot.polygon, holes: [] }], [{ polygon: [f.world(lotExt.u0 + side, lotExt.v0 - 1), f.world(lotExt.u1 - side, lotExt.v0 - 1), f.world(lotExt.u1 - side, lotExt.v1 - side), f.world(lotExt.u0 + side, lotExt.v1 - side)], holes: [] }], 8) : P.offset([{ polygon: lot.polygon }], -side)
+      : [{ polygon: lot.polygon, holes: [] }];
     if (!buildable.length) return null;
     // a type with a minimum size comes in sizes between that and its maximum, picked per building
     const sz = B.rng(seed, 'size'), maxD = type.minDepth ? Math.min(type.maxDepth, type.minDepth + sz() * Math.max(0, type.maxDepth - type.minDepth)) : type.maxDepth;
@@ -658,7 +662,8 @@
     const seed = b.seed;
     const r = {};
     r.biome = biome.id;
-    r.setback = has('setback') ? ov.setback : design ? 0 : Math.round(B.rng(seed, 'setback')() * 2 * 10) / 10;
+    // (no extra setback rolled for a flush type: it stands at the sidewalk)
+    r.setback = has('setback') ? ov.setback : design || type.flush ? 0 : Math.round(B.rng(seed, 'setback')() * 2 * 10) / 10;
     const custom = Array.isArray(b.footprint) && b.footprint.length >= 3 && !(design && b.pin);
     const fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(design, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback, B.garagePlan(b, type, biome));
     if (custom) {

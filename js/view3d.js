@@ -2974,6 +2974,11 @@
             // the walk starts at the back of the sidewalk (or the road's edge) and eases down to the
             // ground over the first stretch, however far that is from the lot line
             const g = Math.max(ap[0], ap[1]), ramp = Math.min(0.9, (r.v1 + g) * 0.5) - g;
+            if (r.row && r.v1 < 1.2) {
+              // a shop row's front: the sidewalk carried on, level, right up to the shop doors
+              flat.quad(A(r.u0, -ap[0], top), A(r.u1, -ap[1], top), A(r.u1, r.v1 + 0.05, top), A(r.u0, r.v1 + 0.05, top), k);
+              continue;
+            }
             flat.quad(A(r.u0, -ap[0], top), A(r.u1, -ap[1], top), G1(r.u1, ramp), G1(r.u0, ramp), k);
             start = ramp;
           }

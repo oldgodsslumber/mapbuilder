@@ -109,7 +109,11 @@
         door = dr;
       }
     }
-    if (door && yard.walk !== 'none') {
+    // A row of shops at the sidewalk (r.shops): paving across the whole front, wall to wall, so
+    // every shop's door opens on to it; no walk up to one door.
+    const row = b.resolved.shops && b.resolved.shops.length && be.v0 < 2.5;
+    if (row && yard.walk !== 'none') out.walk = { u0: be.u0, u1: be.u1, v0: 0, v1: Math.max(be.v0, 0.02), row: true };
+    else if (door && yard.walk !== 'none') {
       const q = local([door.x, door.y]);
       if (q[1] >= 0.8 && q[1] < 45) {
         const r = { u0: q[0] - 0.6, u1: q[0] + 0.6, v0: 0, v1: q[1] };
