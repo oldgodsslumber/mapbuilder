@@ -5,6 +5,19 @@ sneakers. All are way A shells; sneakers are a convex hull of each foot (no toes
 Second batch: sweatshirt, hoodie (hood roll, drawstrings, kangaroo pocket), collared shirt and polo
 (collar + button strip), sweatpants (cuffed), skirt (A-line, way C), crew / ankle / knee socks (new
 slot), ankle boots (hull up the shin).
+Third batch: outerwear in a new optional `outer` slot (zip jacket, denim jacket, blazer, puffer,
+long coat, vest, high-vis vest), V-neck, crop top, sweater, blouse, dress, coveralls, athletic and
+cargo shorts, chinos, leggings / yoga pants, tall boots, dress shoes, fitted tee. Skirt, dress,
+blouse and crop top are women-only for now (`frames`), so men never roll them.
+
+Layers hide each other the way clothes hide skin: every garment triangle records the body
+triangle under it (`over`), and when a garment of a higher layer (outer > top > shoes > bottom >
+socks) hides that body triangle, the lower triangle isn't drawn. So a jacket hides the shirt
+under it instead of the shirt's bumps showing through.
+
+Fit is a style: loose garments are smoothed hard so they hang (jackets 24–36 passes, sweats
+22–26, shirts and trousers 10–18). Fitted styles keep the body's shape on purpose and are listed
+by name: tank top, fitted tee, crop top, dress, leggings / yoga pants (1–4 passes).
 
 Parts made from scratch (collar, hood, strings, skirt) are generated in kit space from the garment's
 own neckline (`neck_ring`) or the body's cross-sections, skinned from the body under them
@@ -13,7 +26,7 @@ into the shell. Raised panels (pocket, button strip) are cut and lifted (`panels
 `coverAbove` hides the bottoms above its hem, so trousers never poke through a shirt.
 
 Known: running, the knee can poke through the front of a skirt (hem weights split between the
-thighs at the centre). The kit is 5.4 MB; it should load on demand or split soon.
+thighs at the centre). The kit is 8.1 MB; it should load on demand or split soon.
 
 Shell recipe details learnt on the first batch:
 - Smoothing (with hems pinned) takes the muscle and knee detail out of the cloth; tops keep 15% of

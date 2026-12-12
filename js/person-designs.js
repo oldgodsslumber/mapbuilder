@@ -5,8 +5,8 @@
 //   { id, name,
 //     body:   { frame: 'man' | 'woman', height: 1.76,           // top of the head, metres
 //               muscle: 0, breasts: 0 },                       // sliders, -1..1 (breasts: woman)
-//     parts:  { hair (or null: bald), facialHair (or null), top, bottom, socks, shoes }, // kit piece ids (null: none)
-//     colors: { skin, hair, underwear, top, top2, detail, bottom, socks, shoes, sole },
+//     parts:  { hair (or null: bald), facialHair (or null), top, outer, bottom, socks, shoes }, // kit piece ids (null: none)
+//     colors: { skin, hair, underwear, top, top2, detail, outer, bottom, socks, shoes, sole },
 //     pose:   'stand' }
 //
 // The pieces come from js/person-kit.js (made by tools/person_kit.py): rigged, flat-coloured
@@ -32,11 +32,13 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const r2 = (v) => Math.round(v * 100) / 100;
 
-  PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['bottom', 'Bottom'], ['socks', 'Socks'], ['shoes', 'Shoes']];
+  PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['outer', 'Jacket'], ['bottom', 'Bottom'], ['socks', 'Socks'], ['shoes', 'Shoes']];
   // which colour each role uses (hair2 is the hair a shade lighter; eyes never change)
-  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', sole: 'Sole' };
+  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', sole: 'Sole', outer: 'Jacket' };
+  // slots that are empty unless a piece is picked (the rest fall back to the frame's first piece)
+  const OPTIONAL = new Set(['facialHair', 'outer']);
   // a face two pieces share is drawn only for the outer one, in this order
-  const PRIORITY = ['top', 'bottom', 'shoes', 'socks', 'hair', 'facialHair', 'body'];
+  const PRIORITY = ['outer', 'top', 'bottom', 'shoes', 'socks', 'hair', 'facialHair', 'body'];
 
   // ---- named colours ----------------------------------------------------------------------------
   PD.SKIN = [['Porcelain', '#f1d3bd'], ['Fair', '#e6bc98'], ['Light', '#d9a77e'], ['Medium', '#c08a5e'], ['Olive', '#a8784e'], ['Tan', '#8d5a3a'], ['Brown', '#6b4128'], ['Deep', '#4a2c1c']];
@@ -65,9 +67,11 @@
     if (d) return d;
     const K = kit(), pos16 = fromB64(p.pos, Int16Array), pos = new Float32Array(pos16.length);
     for (let i = 0; i < pos.length; i++) pos[i] = pos16[i] * K.posUnit;
-    const roleIdx = fromB64(p.roles, Uint8Array);
-    d = { pos, joints: fromB64(p.joints, Uint8Array), weights: fromB64(p.weights, Uint8Array), index: fromB64(p.index, Uint16Array), roles: Array.from(roleIdx, (r) => K.roles[r]) };
+    // (a piece in one colour role carries just its name: 'role')
+    const index = fromB64(p.index, Uint16Array), roles = p.roles ? Array.from(fromB64(p.roles, Uint8Array), (r) => K.roles[r]) : new Array(index.length / 3).fill(p.role);
+    d = { pos, joints: fromB64(p.joints, Uint8Array), weights: fromB64(p.weights, Uint8Array), index, roles };
     d.roleSet = [...new Set(d.roles)];
+    if (p.over) d.over = fromB64(p.over, Uint16Array);
     d.shade = p.shade ? Float32Array.from(fromB64(p.shade, Uint8Array), (v) => v / 128) : null;
     d.morphs = {};
     for (const [k, s] of Object.entries(p.morphs || {})) { const a = fromB64(s, Int16Array); d.morphs[k] = Float32Array.from(a, (v) => v * K.posUnit); }
@@ -349,13 +353,39 @@
     return out;
   }
   const covers = (bits, t) => !!bits && ((bits[t >> 3] >> (t & 7)) & 1) === 1;
-  // Is triangle t of a worn piece hidden? Body triangles under clothes, and bottoms above the top's
-  // hem (a top's 'coverAbove': bind-pose height).
+  // Is triangle t of a worn piece hidden? Body triangles under clothes, bottoms above the top's hem
+  // (a top's 'coverAbove': bind-pose height), socks inside the shoes (their 'coverBelow').
+  const RANK = { outer: 5, top: 4, shoes: 3, bottom: 2, socks: 1 };
   function skipper(chosen) {
-    const bits = hiddenBody(chosen), top = chosen.find((c) => c.slot === 'top'), above = top && top.piece.coverAbove;
+    // (the lower of the top's and the jacket's hems)
+    const bits = hiddenBody(chosen), cov = chosen.filter((c) => (c.slot === 'top' || c.slot === 'outer') && c.piece.coverAbove).map((c) => c.piece.coverAbove);
+    const above = cov.length ? Math.min(...cov) : 0;
+    const shoes = chosen.find((c) => c.slot === 'shoes'), below = shoes && shoes.piece.coverBelow;
+    // Layers: a garment's triangle sits over a body triangle ('over'); when a garment of a higher
+    // layer covers that body triangle, the lower one isn't drawn (a jacket hides the shirt, the shirt
+    // the trousers' waist, shoes the socks), just as clothes hide the skin.
+    const aboveBits = new Map();
+    for (const { slot } of chosen) {
+      const r = RANK[slot];
+      if (!r || aboveBits.has(slot)) continue;
+      let b = null;
+      for (const c of chosen) {
+        if (!(RANK[c.slot] > r) || !c.piece.hide) continue;
+        let h = hideCache.get(c.piece);
+        if (!h) hideCache.set(c.piece, (h = fromB64(c.piece.hide, Uint8Array)));
+        if (!b) b = Uint8Array.from(h); else for (let k = 0; k < b.length; k++) b[k] |= h[k];
+      }
+      aboveBits.set(slot, b);
+    }
     return (slot, d, t) => {
       if (slot === 'body') return covers(bits, t);
-      if (slot === 'bottom' && above) { const i = d.index; return d.pos[i[t * 3] * 3 + 1] > above && d.pos[i[t * 3 + 1] * 3 + 1] > above && d.pos[i[t * 3 + 2] * 3 + 1] > above; }
+      const ab = aboveBits.get(slot);
+      if (ab && d.over !== undefined) {
+        if (covers(ab, d.over[t])) return true;
+      }
+      const i = d.index, y = (c) => d.pos[i[t * 3 + c] * 3 + 1];
+      if (slot === 'bottom' && above) return y(0) > above && y(1) > above && y(2) > above;
+      if (slot === 'socks' && below) return y(0) < below && y(1) < below && y(2) < below;
       return false;
     };
   }
@@ -366,7 +396,7 @@
     for (const slot of PRIORITY) {
       let p;
       if (slot === 'body') p = PD.pieces(frame, 'body')[0];
-      else p = PD.piece(frame, slot, parts[slot]) || (slot === 'facialHair' || parts[slot] === null ? null : PD.pieces(frame, slot)[0]);
+      else p = PD.piece(frame, slot, parts[slot]) || (OPTIONAL.has(slot) || parts[slot] === null ? null : PD.pieces(frame, slot)[0]);
       if (p) out.push({ slot, piece: atLod(p, lod) });
     }
     return out;
@@ -435,7 +465,7 @@
     out.sclera = hexRgb(SCLERA).map(lin);
     return out;
   };
-  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a', sole: '#e8e6e0' });
+  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a', sole: '#e8e6e0', outer: '#3c3e44' });
 
   // Put one person into a triangle sink {solid}, each with .tri(a, b, c, colour) like
   // MB.vehicles.emit. id: a design id or a design record. o: {x, y, z, ang, s}.
@@ -468,8 +498,8 @@
     for (const [slot] of PD.SLOTS) {
       const want = parts && parts[slot];
       if (want && PD.piece(frame, slot, want)) out[slot] = want;
-      else if (parts && parts[slot] === null && slot !== 'facialHair') out[slot] = null; // bald, or no top
-      else out[slot] = slot === 'facialHair' ? null : (PD.pieces(frame, slot)[0] || {}).id || null;
+      else if (parts && parts[slot] === null && !OPTIONAL.has(slot)) out[slot] = null; // bald, or no top
+      else out[slot] = OPTIONAL.has(slot) ? null : (PD.pieces(frame, slot)[0] || {}).id || null;
     }
     return out;
   };
@@ -493,6 +523,7 @@
         list = fitted.length && (rnd() < 1 / 3 || !own.length) ? fitted : own;
       }
       if (slot === 'facialHair') out.parts[slot] = frame === 'man' && list.length && rnd() < 0.3 ? pick(list).id : null;
+      else if (slot === 'outer') out.parts.outer = list.length && rnd() < 0.25 ? pick(list).id : null; // a jacket now and then
       else if (slot === 'hair') out.parts.hair = !list.length || (frame === 'man' && rnd() < 0.1) ? null : pick(list).id; // bald now and then
       else if (list.length) out.parts[slot] = pick(list).id;
     }
@@ -520,6 +551,7 @@
       c.detail = pick(PD.CLOTH)[1];
     }
     if (!keep.bottom) c.bottom = pick(BOTTOMS);
+    if (!keep.outer) c.outer = pick(PD.CLOTH)[1];
     if (!keep.shoes) (c.shoes = pick(SHOES)), (c.socks = pick(SOCKS)), (c.sole = rnd() < 0.7 ? '#e8e6e0' : pick(SHOES));
     return c;
   };

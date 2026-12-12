@@ -42,7 +42,7 @@ ap.add_argument("--anims", required=True)
 ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "js", "person-kit.js"))
 args = ap.parse_args(argv)
 
-ROLES = ["skin", "eyes", "hair", "hair2", "top", "top2", "detail", "bottom", "socks", "shoes", "underwear", "sclera", "sole"]
+ROLES = ["skin", "eyes", "hair", "hair2", "top", "top2", "detail", "bottom", "socks", "shoes", "underwear", "sclera", "sole", "outer"]
 POS_UNIT = 10000.0  # positions stored as int16 tenths of a millimetre (+-3.27 m)
 STAND_CLIP = "Idle_Loop"
 BODIES = {"man": ("Superhero_Male_FullBody.gltf", "Man"), "woman": ("Superhero_Female_FullBody.gltf", "Woman")}
@@ -55,7 +55,7 @@ HAIR = [  # each frame's first native piece is its default
     ("Hair_BuzzedFemale", "buzzed", "Buzz cut", "hair", "woman", False),
     ("Hair_Beard", "beard", "Full beard", "facialHair", "man", False),
 ]
-LODS = {"body": (None, 3000, 800), "hair": (None, 0.35, 0.12), "shell": (None, 0.3, 0.1)}  # triangle targets (body) or ratios (hair)
+LODS = {"body": (None, 3000, 800), "hair": (None, 0.35, 0.12), "shell": (0.55, 0.45, 0.17)}  # (shell lods 1, 2: of the thinned lod 0)  # triangle targets (body) or ratios (hair)
 ALPHA_MIN = 0.35  # hair faces whose texture is mostly see-through are dropped
 
 # ---- sources ------------------------------------------------------------------------------------
@@ -340,7 +340,7 @@ def refit(pc, frame, made):
 def b64(fmt, values):
     return base64.b64encode(struct.pack("<" + fmt * len(values), *values)).decode()
 
-def pack(pc, frame, slot, pid, name, src, native, lod, morphs=None, hide=None, extra=None):
+def pack(pc, frame, slot, pid, name, src, native, lod, morphs=None, hide=None, extra=None, over=None):
     used = sorted({k for t in pc["tris"] for k in t})
     remap = {k: i for i, k in enumerate(used)}
     pos, joints, weights = [], [], []
@@ -357,15 +357,20 @@ def pack(pc, frame, slot, pid, name, src, native, lod, morphs=None, hide=None, e
            "verts": len(used), "tris": len(pc["tris"]),
            "box": [round(min(p[i] for p in ps), 4) for i in range(3)] + [round(max(p[i] for p in ps), 4) for i in range(3)],
            "pos": b64("h", pos), "joints": b64("B", joints), "weights": b64("B", weights), "index": b64("H", index),
-           "roles": b64("B", [ROLES.index(r) for r in pc["roles"]]), "shade": b64("B", pc["shade"])}
+           "shade": b64("B", pc["shade"])}
+    if len(set(pc["roles"])) == 1: out["role"] = pc["roles"][0]  # one colour role: just its name
+    else: out["roles"] = b64("B", [ROLES.index(r) for r in pc["roles"]])
     if extra: out.update(extra)
+    if over is not None: out["over"] = b64("H", over)
     if hide is not None:  # body triangles (same frame and lod) this piece covers: a bit each
         bits = bytearray((len(hide) + 7) // 8)
         for i, hd in enumerate(hide):
             if hd: bits[i >> 3] |= 1 << (i & 7)
         out["hide"] = base64.b64encode(bytes(bits)).decode()
     if morphs:
-        out["morphs"] = {n: b64("h", [int(round(c * POS_UNIT)) for k in used for c in d[k]]) for n, d in morphs.items()}
+        q = {n: [int(round(c * POS_UNIT)) for k in used for c in d[k]] for n, d in morphs.items()}
+        q = {n: v for n, v in q.items() if any(v)}  # (a shape that moves nothing is left out)
+        if q: out["morphs"] = {n: b64("h", v) for n, v in q.items()}
     return out
 
 def mat16(m):
@@ -674,6 +679,61 @@ def shirt(M, long=True):
     sleeve = limb_cut(M, "lowerarm", "hand", 1.0, 0.02) if long else limb_cut(M, "upperarm", "lowerarm", 0.5)
     return [lambda p, m=0: p.y - hem - m] + neck_cut(M, 0.035, 0.012, 0.012) + sleeve
 
+def vneck_cut(M, depth, back=0.015, width=0.015):
+    """A V neckline at the front (point `depth` below the neck bone), round at the back."""
+    k = M["k"]; rx = M["neck_r"] + width * k
+    round_ = neck_cut(M, back, back, width)
+    def neck(p, m=0):
+        if p.z <= 0.02: return round_[0](p, m)
+        v = (M["neck_y"] - depth * k + 1.9 * abs(p.x)) - p.y - m
+        return max(v, abs(p.x) - rx - m)
+    return [neck, round_[1]]
+
+def jacket(M, hem_drop=0.07, long=True, vdepth=None):
+    k = M["k"]
+    hem = M["waist"] - hem_drop * k
+    neck = vneck_cut(M, vdepth, 0.012, 0.02) if vdepth else neck_cut(M, 0.03, 0.01, 0.02)
+    sleeve = limb_cut(M, "lowerarm", "hand", 1.0, 0.025) if long else []
+    return [lambda p, m=0: p.y - hem - m] + neck + sleeve
+
+def vest(M, hem_drop=0.06):
+    k = M["k"]
+    hem = M["waist"] - hem_drop * k
+    ax, ay = M["sh_x"], M["sh_y"] + 0.06 * k
+    bottom = M["sh_y"] - 0.2 * k
+    arx, ary = ax + 0.02 * k - (M["neck_r"] + 0.07 * k), ay - bottom
+    return [lambda p, m=0: p.y - hem - m, lambda p, m=0: ax - abs(p.x),
+            lambda p, m=0: ((abs(p.x) - ax - 0.02 * k) / (arx + m)) ** 2 + ((p.y - ay) / (ary + m)) ** 2 - 1] + vneck_cut(M, 0.16, 0.012, 0.02)
+
+def outer_off(base, extra=0.0):
+    return lambda M: (lambda p: base + extra * ramp(abs(p.x), M["sh_x"], M["sh_x"] + 0.06 * M["k"]))
+
+def thigh_x(M): return abs(M["bones"]["thigh_l"].x)
+def knee_y(M): return M["bones"]["calf_l"].y
+
+def cargo_pockets(M):
+    k, kx, ky = M["k"], thigh_x(M), knee_y(M)
+    return [([lambda p: abs(p.x) - kx - 0.02 * k, lambda p: p.y - ky - 0.09 * k, lambda p: ky + 0.24 * k - p.y,
+              lambda p: 0.07 * k - abs(p.z - 0.0)], 0.007)]
+
+def hiviz_lines(M):
+    w = M["waist"]; k = M["k"]
+    return [lambda p: p.y - w - 0.06 * k, lambda p: p.y - w - 0.11 * k, lambda p: p.y - w - 0.2 * k, lambda p: p.y - w - 0.25 * k]
+
+def hiviz_role(M):
+    w = M["waist"]; k = M["k"]
+    return lambda cen: "detail" if (w + 0.06 * k < cen.y < w + 0.11 * k) or (w + 0.2 * k < cen.y < w + 0.25 * k) else "outer"
+
+def stripe_lines(M):
+    return [lambda p: abs(p.x) - thigh_x(M) - 0.07 * M["k"]]
+
+def stripe_role(M):
+    return lambda cen: "detail" if abs(cen.x) > thigh_x(M) + 0.07 * M["k"] else "bottom"
+
+def shaft(M, frac):
+    """A boot's shaft: the shin from the ankle up to `frac` of the calf bone."""
+    return lambda M: limb_cut(M, "calf", "foot", frac, 0, True) + [lambda p, m=0: p.y - 0.04 - m]
+
 # Every shell garment: id, name, slot, region (from the body's landmarks), how far off the skin
 # (metres, may vary over the body), smoothing passes before that (shoes lose the toes), the colour
 # role of each triangle (by its middle; default: the slot's), and the soles' height (flattened).
@@ -682,22 +742,64 @@ def top_off(extra):
 def leg_off(extra):
     return lambda M: (lambda p: 0.004 + extra * ramp(M["waist"] - 0.08 * M["k"] - p.y, 0, 0.08 * M["k"]))
 GARMENTS = [
-    {"id": "tee", "name": "T-shirt", "slot": "top", "region": tee, "off": top_off(0.008), "smooth": 4},
-    {"id": "longsleeve", "name": "Long-sleeve tee", "slot": "top", "region": lambda M: tee(M, True), "off": top_off(0.004), "smooth": 4},
+    {"id": "tee", "name": "T-shirt", "slot": "top", "region": tee, "off": top_off(0.008), "smooth": 10},
+    {"id": "longsleeve", "name": "Long-sleeve tee", "slot": "top", "region": lambda M: tee(M, True), "off": top_off(0.004), "smooth": 10},
+    # Fitted styles (tank, fitted tee, crop top, leggings, dress) keep the body's shape on purpose;
+    # everything else is smoothed so it hangs instead of shrink-wrapping the muscles.
+    {"id": "fittedtee", "name": "Fitted tee", "slot": "top", "region": tee, "off": top_off(0.003), "smooth": 3},
     {"id": "tank", "name": "Tank top", "slot": "top", "region": tank_top, "off": top_off(0.0), "smooth": 3},
-    {"id": "shorts", "name": "Shorts", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "thigh", "calf", 0.5)), "off": leg_off(0.012), "smooth": 5},
-    {"id": "jeans", "name": "Jeans", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "calf", "foot", 1.0, -0.005)), "off": leg_off(0.009), "smooth": 8},
-    {"id": "sweatpants", "name": "Sweatpants", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "calf", "foot", 1.0, -0.005)), "off": sweat_legs_off, "smooth": 20},
-    {"id": "sweatshirt", "name": "Sweatshirt", "slot": "top", "region": sweat_top, "off": sweat_off, "smooth": 14},
-    {"id": "hoodie", "name": "Hoodie", "slot": "top", "region": sweat_top, "off": sweat_off, "smooth": 14,
+    {"id": "shorts", "name": "Shorts", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "thigh", "calf", 0.5)), "off": leg_off(0.012), "smooth": 10},
+    {"id": "jeans", "name": "Jeans", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "calf", "foot", 1.0, -0.005)), "off": leg_off(0.009), "smooth": 16},
+    {"id": "sweatpants", "name": "Sweatpants", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "calf", "foot", 1.0, -0.005)), "off": sweat_legs_off, "smooth": 26},
+    {"id": "sweatshirt", "name": "Sweatshirt", "slot": "top", "region": sweat_top, "off": sweat_off, "smooth": 24},
+    {"id": "hoodie", "name": "Hoodie", "slot": "top", "region": sweat_top, "off": sweat_off, "smooth": 24,
      "panels": pocket, "parts": (hood, strings)},
-    {"id": "shirt", "name": "Collared shirt", "slot": "top", "region": shirt, "off": top_off(0.006), "smooth": 6,
+    {"id": "shirt", "name": "Collared shirt", "slot": "top", "region": shirt, "off": top_off(0.006), "smooth": 14,
      "panels": lambda M: placket(M, 0.75), "parts": (collar,)},
-    {"id": "polo", "name": "Polo shirt", "slot": "top", "region": lambda M: shirt(M, False), "off": top_off(0.008), "smooth": 5,
+    {"id": "polo", "name": "Polo shirt", "slot": "top", "region": lambda M: shirt(M, False), "off": top_off(0.008), "smooth": 12,
      "panels": lambda M: placket(M, 0.16), "parts": (lambda M: collar(M, 0.85),)},
-    {"id": "skirt", "name": "Skirt", "slot": "bottom", "smooth": 2,
+    {"id": "skirt", "name": "Skirt", "slot": "bottom", "smooth": 2, "frames": ("woman",),
      "region": lambda M: bottoms(M, [lambda p, m=0: p.y - (M["uw_top"] - 0.06 * M["k"]) - m]), "off": lambda M: (lambda p: 0.005),
      "parts": (skirt_part(0.55),)},
+    {"id": "vneck", "name": "V-neck tee", "slot": "top", "smooth": 10, "off": top_off(0.008),
+     "region": lambda M: [lambda p, m=0: p.y - M["waist"] + 0.05 * M["k"] - m] + vneck_cut(M, 0.13) + limb_cut(M, "upperarm", "lowerarm", 0.45)},
+    {"id": "croptop", "name": "Crop top", "slot": "top", "smooth": 4, "off": top_off(0.006), "frames": ("woman",),
+     "region": lambda M: [lambda p, m=0: p.y - M["waist"] - 0.16 * M["k"] - m] + neck_cut(M, 0.05, 0.02) + limb_cut(M, "upperarm", "lowerarm", 0.3)},
+    {"id": "sweater", "name": "Sweater", "slot": "top", "smooth": 22, "off": sweat_off,
+     "region": lambda M: [lambda p, m=0: p.y - M["waist"] + 0.08 * M["k"] - m] + vneck_cut(M, 0.12, 0.015, 0.012) + limb_cut(M, "lowerarm", "hand", 1.0, 0.015)},
+    {"id": "blouse", "name": "Blouse", "slot": "top", "region": shirt, "off": top_off(0.01), "smooth": 12, "frames": ("woman",),
+     "panels": lambda M: placket(M, 0.6), "parts": (lambda M: collar(M, 0.7),)},
+    {"id": "dress", "name": "Dress", "slot": "top", "smooth": 3, "frames": ("woman",), "off": top_off(0.0),
+     "region": lambda M: tank_top(M)[1:] + [lambda p, m=0: p.y - M["uw_top"] + 0.04 * M["k"] - m], "parts": (skirt_part(0.75),)},
+    {"id": "coveralls", "name": "Coveralls", "slot": "top", "smooth": 16, "off": top_off(0.006),
+     "region": lambda M: [lambda p, m=0: p.y - M["uw_top"] + 0.02 * M["k"] - m] + neck_cut(M, 0.04, 0.012, 0.015) + limb_cut(M, "lowerarm", "hand", 1.0, 0.02),
+     "also": [(lambda M: [lambda p, m=0: M["uw_top"] + 0.04 * M["k"] - p.y - m] + limb_cut(M, "calf", "foot", 1.0, -0.005), leg_off(0.014), 8)],
+     "panels": lambda M: placket(M, 0.55)},
+    {"id": "athshorts", "name": "Athletic shorts", "slot": "bottom", "smooth": 10, "off": leg_off(0.014),
+     "region": lambda M: bottoms(M, limb_cut(M, "thigh", "calf", 0.32)), "lines_m": stripe_lines, "role_m": stripe_role},
+    {"id": "cargo", "name": "Cargo shorts", "slot": "bottom", "smooth": 12, "off": leg_off(0.016),
+     "region": lambda M: bottoms(M, limb_cut(M, "thigh", "calf", 0.85)), "panels": cargo_pockets},
+    {"id": "chinos", "name": "Chinos", "slot": "bottom", "smooth": 18, "off": leg_off(0.013),
+     "region": lambda M: bottoms(M, limb_cut(M, "calf", "foot", 1.0, -0.005))},
+    {"id": "leggings", "name": "Leggings / yoga pants", "slot": "bottom", "smooth": 1, "off": lambda M: (lambda p: 0.0035),
+     "region": lambda M: bottoms(M, limb_cut(M, "calf", "foot", 1.0, 0.01))},
+    # outerwear: over the top (sits further out than the thickest top)
+    {"id": "zipjacket", "name": "Zip jacket", "slot": "outer", "smooth": 30, "off": outer_off(0.042, 0.006), "region": jacket,
+     "lines_m": lambda M: [lambda p: (abs(p.x) - 0.006) if p.z > 0 else 1.0], "role": lambda cen: "detail" if abs(cen.x) < 0.006 and cen.z > 0 else "outer",
+     "parts": (lambda M: collar(M, 0.9),)},
+    {"id": "denim", "name": "Denim jacket", "slot": "outer", "smooth": 28, "off": outer_off(0.042, 0.004), "region": lambda M: jacket(M, 0.0),
+     "panels": lambda M: [([lambda p: p.z - 0.02, lambda p: abs(p.x) - 0.05 * M["k"], lambda p: 0.12 * M["k"] - abs(p.x),
+                            lambda p: p.y - M["neck_y"] + 0.2 * M["k"], lambda p: M["neck_y"] - 0.11 * M["k"] - p.y], 0.005)],
+     "parts": (collar,)},
+    {"id": "blazer", "name": "Blazer", "slot": "outer", "smooth": 30, "off": outer_off(0.04, 0.002), "region": lambda M: jacket(M, 0.13, True, 0.24),
+     "parts": (lambda M: collar(M, 1.1),)},
+    {"id": "puffer", "name": "Puffer jacket", "slot": "outer", "smooth": 36, "off": outer_off(0.07, 0.004), "region": lambda M: jacket(M, 0.05),
+     "shade_fn": lambda cen: 0.86 + 0.14 * abs(math.sin(cen.y * math.pi / 0.09)), "parts": (lambda M: collar(M, 1.2),)},
+    {"id": "coat", "name": "Long coat", "slot": "outer", "smooth": 30, "off": outer_off(0.042, 0.004), "region": lambda M: jacket(M, 0.0, True, 0.2),
+     "parts": (skirt_part(0.95), lambda M: collar(M, 1.15))},
+    {"id": "vest", "name": "Vest", "slot": "outer", "smooth": 24, "off": outer_off(0.04), "region": vest},
+    {"id": "hiviz", "name": "High-vis vest", "slot": "outer", "smooth": 24, "off": outer_off(0.042), "region": vest,
+     "lines_m": hiviz_lines, "role_m": hiviz_role},
     {"id": "crewsocks", "name": "Crew socks", "slot": "socks", "region": lambda M: limb_cut(M, "calf", "foot", 0.7, 0, True), "off": lambda M: (lambda p: 0.0045), "smooth": 2},
     {"id": "anklesocks", "name": "Ankle socks", "slot": "socks", "region": lambda M: limb_cut(M, "calf", "foot", 1.0, 0.03, True), "off": lambda M: (lambda p: 0.0045), "smooth": 2},
     {"id": "kneesocks", "name": "Knee socks", "slot": "socks", "region": lambda M: limb_cut(M, "calf", "foot", 0.12, 0, True), "off": lambda M: (lambda p: 0.0045), "smooth": 2},
@@ -705,6 +807,11 @@ GARMENTS = [
      "role": lambda cen: "sole" if cen.y < 0.026 else "shoes", "sole": 0.016, "line": lambda p: p.y - 0.026},
     {"id": "boots", "name": "Ankle boots", "slot": "shoes", "region": lambda M: limb_cut(M, "calf", "foot", 0.78, 0, True), "off": lambda M: (lambda p: 0.007), "hull": True, "smooth": 2,
      "role": lambda cen: "sole" if cen.y < 0.03 else "shoes", "sole": 0.016, "line": lambda p: p.y - 0.03},
+    {"id": "tallboots", "name": "Tall boots", "slot": "shoes", "region": shoe_fields, "off": lambda M: (lambda p: 0.006), "hull": True, "smooth": 2,
+     "role": lambda cen: "sole" if cen.y < 0.022 else "shoes", "sole": 0.014, "line": lambda p: p.y - 0.022,
+     "also": [(lambda M: shaft(M, 0.25)(M), lambda M: (lambda p: 0.008), 3)]},
+    {"id": "dressshoes", "name": "Dress shoes", "slot": "shoes", "region": shoe_fields, "off": lambda M: (lambda p: 0.004), "hull": True, "smooth": 3,
+     "role": lambda cen: "sole" if cen.y < 0.014 else "shoes", "sole": 0.01, "line": lambda p: p.y - 0.014},
 ]
 
 def cut_field(bm, M, f):
@@ -781,7 +888,8 @@ def make_shell(body, fields, off, smooth=0, sole=None, hull=False, line=None, ws
                 dv = v[dl]; dv.clear()
                 for g, w in ws.items():
                     if w > 1e-4: dv[g] = w
-    if line is not None: cut_field(bm, M, line)  # a clean line between two colours (a sole's top)
+    for ln in (line if isinstance(line, (list, tuple)) else [line] if line else []):
+        cut_field(bm, M, ln)  # a clean line between two colours (a sole's top, a stripe)
     # raised panels (a pocket, a button strip): cut out and lifted, so their edges catch the light
     for pf, lift_by in panels:
         for f in pf: cut_field(bm, M, f)
@@ -793,7 +901,14 @@ def make_shell(body, fields, off, smooth=0, sole=None, hull=False, line=None, ws
         for v in bm.verts:
             kp = M @ v.co
             if kp.y < sole: kp.y = -0.004; v.co = Mi @ kp
+    bm.verts.index_update()
+    hems = {v.index for v in bm.verts if v.is_boundary}
     bm.to_mesh(c.data); bm.free(); c.data.update()
+    # vertices on the hems, colour lines and panel edges, held when the cloth is thinned out
+    edges_f = list(line if isinstance(line, (list, tuple)) else [line] if line else []) + [f for pf, _ in panels for f in pf]
+    on = hems | {v.index for v in c.data.vertices if any(abs(f(M @ v.co)) < 2e-4 for f in edges_f)}
+    vg = c.vertex_groups.new(name="keep_lines"); vg.add(list(on), 1.0, "REPLACE")
+    vg.add([v.index for v in c.data.vertices if v.index not in on], 0.0, "REPLACE")
     return c
 
 def bridge_bust(g, gm, pc0, morphs0, tips):
@@ -823,6 +938,29 @@ def bridge_bust(g, gm, pc0, morphs0, tips):
             g["verts"][i] = (a, ws); mb[i] = b - a; neg[i] = c - a; n += 1
     gm["breasts_neg"] = neg
     print("  bridged the bust: %d vertices" % n)
+
+def over_of(body_pc, g):
+    """For each garment triangle: the body triangle (same level of detail) nearest its middle. A
+    garment's triangle is hidden when a higher layer covers that body triangle."""
+    tree = BVHTree.FromPolygons([p for p, _ in body_pc["verts"]], body_pc["tris"])
+    out = []
+    for t in g["tris"]:
+        cen = sum((g["verts"][q][0] for q in t), Vector()) / 3
+        out.append(tree.find_nearest(cen)[2] or 0)
+    return out
+
+def covered_any(pc, regions, margin=HIDE_IN):
+    hs = [covered(pc, f, margin) for f in regions]
+    return [any(h[i] for h in hs) for i in range(len(hs[0]))]
+
+def join_into(sh, o):
+    for g in sh.vertex_groups:
+        if g.name not in o.vertex_groups: o.vertex_groups.new(name=g.name)
+    for g in o.vertex_groups:
+        if g.name not in sh.vertex_groups: sh.vertex_groups.new(name=g.name)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True); sh.select_set(True); bpy.context.view_layer.objects.active = sh
+    bpy.ops.object.join()
 
 def covered(pc, fields, margin=HIDE_IN):
     """Per triangle of a body pc: hidden under the garment?"""
@@ -920,24 +1058,41 @@ for frame, (fname, label) in BODIES.items():
     marks = body_marks(pc0, TGT, idx, mask)
     print("  marks", {k: round(v, 3) for k, v in marks.items() if isinstance(v, float)})
     for G in GARMENTS:
+        if frame not in G.get("frames", BODIES): continue  # (skirts and dresses: the woman only, for now)
         gid, gname, gslot = G["id"], G["name"], G["slot"]
         fields = G["region"](marks)
-        sh = make_shell(body, fields, G["off"](marks), G.get("smooth", 0), G.get("sole"), G.get("hull", False), G.get("line"),
+        line = G["lines_m"](marks) if "lines_m" in G else G.get("line")
+        sh = make_shell(body, fields, G["off"](marks), G.get("smooth", 0), G.get("sole"), G.get("hull", False), line,
                         panels=G["panels"](marks) if "panels" in G else ())
+        regions = [fields]
+        for reg, offf, smo in G.get("also", ()):  # more shells joined in (a boot's shaft, a coat's legs)
+            f2 = reg(marks); regions.append(f2)
+            join_into(sh, make_shell(body, f2, offf(marks), smo, panels=G["panels"](marks) if "panels" in G else ()))
         for part in G.get("parts", ()):
             got = part(marks)(sh, marks)
             add_part(sh, got[0], got[1], pc0, names, mask, got[2] if len(got) > 2 else None)
-        rolef = G.get("role") or (lambda cen: gslot)
+        if not G.get("hull") and LODS["shell"][0]:  # cloth needs less detail than skin: thin lod 0 out
+            thin = decimated([sh], LODS["shell"][0], "keep_lines"); bpy.data.objects.remove(sh); sh = thin
+            scl = ((C @ sh.matrix_world).to_3x3() @ Vector((1, 0, 0))).length
+            for v in sh.data.vertices: v.co += v.normal * (0.002 / scl)  # (thinning pulls the cloth in a little)
+        rolef = G["role_m"](marks) if "role_m" in G else G.get("role") or (lambda cen: gslot)
         g0 = collect([sh], idx, lambda o, col, cen, t: rolef(cen))
         roles0 = list(g0["roles"])
         gm0 = transfer(pc0, g0, morphs0)
         g0["roles"] = roles0
         g0["shade"] = [int(round(128 + (v - 128) * 0.15)) for v in g0["shade"]]  # cloth: a little of the skin's creases
-        if tips and "breasts" in gm0 and gslot == "top": bridge_bust(g0, gm0, pc0, morphs0, tips)
+        if "shade_fn" in G:  # (quilting)
+            for ti, t in enumerate(g0["tris"]):
+                cen = sum((g0["verts"][q][0] for q in t), Vector()) / 3
+                g0["shade"][ti] = max(0, min(255, int(round(g0["shade"][ti] * G["shade_fn"](cen)))))
+        if tips and "breasts" in gm0 and gslot in ("top", "outer"): bridge_bust(g0, gm0, pc0, morphs0, tips)
         # a top hides the bottoms above its hem (bind pose y, a little above the lowest cloth)
-        ext = {"coverAbove": round(min(p.y for p, _ in g0["verts"]) + 0.03, 4)} if gslot == "top" else None
-        out_pieces.append(pack(g0, frame, gslot, gid, gname, "shell", True, 0, gm0, hide=covered(body_pcs[0], fields), extra=ext))
-        print("  %s lod0: %d tris, hides %d body tris" % (gid, len(g0["tris"]), sum(covered(body_pcs[0], fields))))
+        ext = {"coverAbove": round(min(p.y for p, _ in g0["verts"]) + 0.03, 4)} if gslot in ("top", "outer") else None
+        if gslot == "shoes":  # shoes hide the socks inside them (below their top edge)
+            ext = {"coverBelow": round(max(p.y for p, _ in g0["verts"]) - 0.015, 4)}
+        hide0 = covered_any(body_pcs[0], regions)
+        out_pieces.append(pack(g0, frame, gslot, gid, gname, "shell", True, 0, gm0, hide=hide0, extra=ext, over=over_of(body_pcs[0], g0)))
+        print("  %s lod0: %d tris, hides %d body tris" % (gid, len(g0["tris"]), sum(hide0)))
         for lod in (1, 2):
             j = decimated([sh], LODS["shell"][lod])
             # decimating cuts across curves, pulling the cloth in: push the coarse copy back out
@@ -945,7 +1100,7 @@ for frame, (fname, label) in BODIES.items():
             for v in j.data.vertices: v.co += v.normal * ((0.003 if lod == 1 else 0.006) / sc)
             g = collect([j], idx, lambda *a: gslot)  # (roles come from lod 0)
             gm = transfer(g0, g, gm0)
-            out_pieces.append(pack(g, frame, gslot, gid, gname, "shell", True, lod, gm, hide=covered(body_pcs[lod], fields, 0.0), extra=ext))  # (coarse copies don't match: hide all under it)
+            out_pieces.append(pack(g, frame, gslot, gid, gname, "shell", True, lod, gm, hide=covered_any(body_pcs[lod], regions, 0.0), extra=ext, over=over_of(body_pcs[lod], g)))  # (coarse copies don't match: hide all under it)
             print("  %s lod%d: %d tris" % (gid, lod, len(g["tris"])))
             bpy.data.objects.remove(j)
         bpy.data.objects.remove(sh)
