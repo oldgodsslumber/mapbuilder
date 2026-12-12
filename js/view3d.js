@@ -1351,6 +1351,18 @@
     }
     return best;
   }
+  // A row of shops across a front of length len: for each shop its stretch [x0, x1] between the
+  // pilasters (0.34 m wide), its door (centre dc, width dw) at the end r.shops says, and its glass
+  // [g0, g1] filling the rest. Distances along the wall from its start.
+  const PILASTER = 0.34;
+  function shopBays(shops, len) {
+    const n = shops.length, uw = len / n;
+    return shops.map((s, k) => {
+      const x0 = k * uw + (k ? PILASTER / 2 : PILASTER), x1 = (k + 1) * uw - (k < n - 1 ? PILASTER / 2 : PILASTER);
+      const dw = 1.05, left = s.door !== 'right', dc = left ? x0 + 0.1 + dw / 2 : x1 - 0.1 - dw / 2;
+      return { k, trade: s.trade, x0, x1, dw, dc, g0: left ? dc + dw / 2 + 0.12 : x0 + 0.06, g1: left ? x1 - 0.06 : dc - dw / 2 - 0.12, left, s };
+    });
+  }
   // What sort of front a building wears, read from its look so that edited and added types work:
   // industrial (high bands, loading doors), hall (a church: tall windows), band (offices: ribbons
   // and glass), shop (glazed ground floor only), house, or block (everything else of size).
@@ -1714,11 +1726,46 @@
           geo.box(mx + nx * (d / 2), zc, -(my + ny * (d / 2)), len / 2 - 0.15, 0.11, d / 2, ang, k);
           if (r.floors === 1 && fh >= 4) geo.box(mx + nx * 0.06, z0 + fh - 0.45, -(my + ny * 0.06), len / 2 - 0.4, 0.38, 0.06, ang, shadeRgb(trim, 0.92));
         }
-        if (F('blade-sign') && len >= 4) {
-          // a painted board hanging from an iron bracket over the walk, near one end of the front,
-          // in its trade's colours (an Old Town shop or bank)
-          const [boardC, letterC] = B.tradeSign(b, r.trade || 'bank');
-          const sg = (b.seed | 0) % 2 ? 1 : -1, o = Math.max(0, len / 2 - 0.95), za = z0 + Math.min(fh, 4.2) + 0.72;
+        const bays = r.shops && r.shops.length ? shopBays(r.shops, len) : null;
+        if (bays) {
+          // the shops' fronts: pilasters between them, a painted name board over each (its lettering
+          // a lighter band), and an awning in its colours over some
+          const zt = z0 + fh - 0.1, top = Math.min(fh - 0.6, 3.0);
+          const along = (d, out) => [p[0] + tx * d + nx * out, p[1] + ty * d + ny * out];
+          for (let k = 0; k <= bays.length; k++) {
+            const x = U.clamp(k * (len / bays.length), PILASTER / 2, len - PILASTER / 2), c = along(x, 0.07);
+            geo.box(c[0], (z0 + zt) / 2, -c[1], PILASTER / 2, (zt - z0) / 2, 0.07, ang, trim);
+            const cb = along(x, 0.1);
+            geo.box(cb[0], z0 + 0.25, -cb[1], PILASTER / 2 + 0.04, 0.25, 0.1, ang, shadeRgb(trim, 0.85)); // its base
+          }
+          for (const u of bays) {
+            const [boardC, letterC, awnC] = B.tradeSign(b, u.trade, u.k);
+            const mid = (u.x0 + u.x1) / 2, hw = (u.x1 - u.x0) / 2, zb = (z0 + top + zt) / 2 + 0.02, hb = (zt - z0 - top) / 2 - 0.02;
+            let c = along(mid, 0.06);
+            geo.box(c[0], zb, -c[1], hw, hb, 0.06, ang, col(boardC));
+            c = along(mid, 0.075);
+            geo.box(c[0], zb, -c[1], hw * 0.55, Math.min(0.07, hb * 0.35), 0.06, ang, col(letterC));
+            c = along(mid, 0.05);
+            geo.box(c[0], z0 + 0.25, -c[1], hw, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); // the stall riser under the glass
+            if (u.s.awning) {
+              const k2 = col(awnC), d = 1.15, zA = z0 + top + 0.02, zL = zA - 0.62;
+              const a0 = u.x0 + 0.05, a1 = u.x1 - 0.05;
+              const P0 = along(a0, 0.1), P1 = along(a1, 0.1), Q0 = along(a0, d), Q1 = along(a1, d);
+              const A = w3(P0[0], P0[1], zA), Bq = w3(P1[0], P1[1], zA), C = w3(Q1[0], Q1[1], zL), Dq = w3(Q0[0], Q0[1], zL);
+              geo.quad(A, Dq, C, Bq, k2);
+              geo.quad(Bq, C, Dq, A, shadeRgb(k2, 0.7));
+              const C2 = w3(Q1[0], Q1[1], zL - 0.24), D2 = w3(Q0[0], Q0[1], zL - 0.24);
+              geo.quad(Dq, D2, C2, C, shadeRgb(k2, 0.85));
+              geo.quad(C, C2, D2, Dq, shadeRgb(k2, 0.85));
+            }
+          }
+        }
+        const signs = !F('blade-sign') || len < 4 ? [] : bays ? bays.filter((u) => u.s.sign).map((u) => ({ trade: u.trade, k: u.k, o: (u.left ? u.x0 + 0.3 : u.x1 - 0.3) - len / 2, sg: 1 })) : [{ trade: r.trade || 'bank', k: 0, o: Math.max(0, len / 2 - 0.95), sg: (b.seed | 0) % 2 ? 1 : -1 }];
+        for (const sgn of signs) {
+          // a painted board hanging from an iron bracket over the walk, in its trade's colours
+          // (an Old Town shop, each of a row of shops, or a bank)
+          const [boardC, letterC] = B.tradeSign(b, sgn.trade, sgn.k);
+          const sg = sgn.sg, o = sgn.o, za = z0 + Math.min(fh, 4.2) + 0.72;
           const at = (out) => [mx + tx * sg * o + nx * out, my + ty * sg * o + ny * out];
           const iron = col(0x1c1d1f), ph = 0.33, pw = 0.42, zc = za - 0.09 - ph;
           let c = at(0.64);
@@ -1899,6 +1946,9 @@
     const chain = ['fastfood', 'donut', 'gas', 'convenience', 'pharmacy', 'bank'].includes(chr); // chains keep plain plate glass
     const shopRng = B.rng(seed, 'shopfront'), transom = oldShop && !chain && shopRng() < (r.biome === 'old-town-marblehead' ? 0.5 : 0.3);
     const shopDoorK = oldShop ? col(SHOP_DOOR_PAINT[Math.floor(shopRng() * SHOP_DOOR_PAINT.length)]) : col(0x8b8e94);
+    // a row of shops (r.shops): each shop's ground-floor glass carries its own trade
+    const TRADE_USE = { antique: 13, boutique: 14, marine: 15, realtor: 16 };
+    let useOver = null;
     const panesFor = (sp, style) => (sp === WINDOWS.storefront ? (transom ? [0, 0, 1] : null) : PANES[style] || null);
     for (const part of body) {
       const poly = part.poly, lower = part === body[0];
@@ -1906,7 +1956,7 @@
         const a = poly[i], bb = poly[(i + 1) % poly.length], len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
         if (len < 2.2) continue;
         const tx = (bb[0] - a[0]) / len, ty = (bb[1] - a[1]) / len, nx = ty, ny = -tx; // outward for a CCW outline
-        const at = (d, z, w, h, k, frame, solid, role, pn) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, role, solid: solid || k === doorK, up: house && z - z0 + (b._lift || 0) > fh * 0.95, use: roomUse(z - z0 + (b._lift || 0)), pn });
+        const at = (d, z, w, h, k, frame, solid, role, pn) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, role, solid: solid || k === doorK, up: house && z - z0 + (b._lift || 0) > fh * 0.95, use: useOver != null ? useOver : roomUse(z - z0 + (b._lift || 0)), pn });
         const rule = rules && lower ? rules[i] : null;
         // a door of one of the kinds in B.DOORS: glass ones are panes, the rest are painted by kind
         const door = (d, z, w, h, kindId, own) => {
@@ -1971,9 +2021,23 @@
         const hasDoor = lower && i === doorI, doorD = hasDoor && spot ? spot.d : len / 2, centred = Math.abs(doorD - len / 2) < 0.3;
         const plan = wallColumns({ len, role, kind, spacing: spec[2], door: hasDoor && centred, party, seed, wall: i });
         const H = part.floors * fh;
+        // A row of shops along the front (Old Town's): between pilasters, each shop is glass from a
+        // low stall riser to its name board, wall to wall, a glass door at one end, a transom of
+        // small lights across the top. What is behind each one's glass is its own trade.
+        const shopRow = isFront && r.shops && r.shops.length ? shopBays(r.shops, len) : null;
+        if (shopRow) {
+          const top = Math.min(fh - 0.6, 3.0), dh = Math.min(2.3, top - 0.05);
+          for (const [k, u] of shopRow.entries()) {
+            useOver = (TRADE_USE[u.trade] || 1) + ((seed + k * 37) % 97) / 971;
+            at(u.dc, part.base + dh / 2, u.dw, dh, col(0x26323e), col(SHOP_DOOR_PAINT[(seed + k * 3) % SHOP_DOOR_PAINT.length]), false, 1.5);
+            const gw = u.g1 - u.g0;
+            if (gw > 0.8) at((u.g0 + u.g1) / 2, part.base + (0.5 + top) / 2, gw, top - 0.5, glass, null, false, undefined, [Math.max(1, Math.round(gw / 1.25)), 0, 1]);
+          }
+          useOver = null;
+        }
         // the door, and whatever else stands at ground level on the front
         const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
-        if (hasDoor) {
+        if (hasDoor && !shopRow) {
           const big = kind !== 'house' && len > 14, trade = TRADE_DOORS.includes(chr) && len >= 4;
           const dw = trade ? 1.8 : kind === 'hall' ? 1.9 : big ? 1.8 : 1.1, dh = trade ? Math.min(2.4, fh - 0.4) : kind === 'hall' ? Math.min(3.2, fh - 0.6) : big ? 2.4 : 2.1;
           if (trade) at(doorD, part.base + dh / 2, dw, dh, col(0x26323e), shopDoorK, false, 1.75);
@@ -2017,6 +2081,7 @@
         }
         for (let f = 0; f < part.floors; f++) {
           const ground = f === 0 && lower;
+          if (ground && shopRow) continue; // the shops' fronts, above
           let sp = spec, zc = part.base + f * fh + fh * 0.55;
           if (kind === 'industrial') {
             // a high band of glazing under the eaves of each tall storey

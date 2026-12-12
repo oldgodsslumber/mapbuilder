@@ -230,7 +230,7 @@
     id: 'old-town-marblehead', name: 'Old Town Marblehead', color: '#a8553f',
     wallColors: W('#f2efe6:5,#e8dcc0:4,#d1b060:4,#7c2f2a:3,#5f7a92:3,#c5c8c4:3,#8a9aa3:2,#8f9a7c:2,#6b5644:2,#4f5d48,#b8734f'),
     // house lots here are a fraction of a suburban one: frontage and depth in metres, by density
-    lots: { residential: { low: [14, 28], medium: [10.5, 24] }, commercial: { low: [12, 24], medium: [10.5, 22], high: [12, 26] } },
+    lots: { residential: { low: [14, 28], medium: [10.5, 24] }, commercial: { low: [19, 24], medium: [16.5, 24], high: [21, 26] } },
     wallMaterials: W('clapboard:8,shingle:2,brick'),
     roofTypes: W('gable:6,gambrel:3,saltbox:2,hip:2,cross-gable'), roofColors: W('#3a3d42:3,#4a4640:3,#5a5148:2,#6b5a4c'),
     roofMaterials: W('asphalt-shingle:5,wood-shake:4,slate:2'),
@@ -309,15 +309,16 @@
     T({ id: 'boat-storage', name: 'Boat storage yard', character: 'boatyard', fills: OT('industrial/low:3,industrial/medium:4,industrial/high:5'), floors: [1, 1], floorHeight: 4.4, setbacks: { front: 8, side: 2.5, rear: 2.5 }, driveway: 0, minWidth: 8, maxWidth: 12, minDepth: 9, maxDepth: 14, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
     T({ id: 'old-town-garage', name: 'Garage (Old Town)', character: 'workshop', fills: OT('industrial/low:2,industrial/medium:1'), floors: [1, 1], floorHeight: 4.6, setbacks: { front: 8, side: 2.5, rear: 4 }, driveway: 0, minWidth: 12, maxWidth: 20, minDepth: 10, maxDepth: 16, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard', 'brick'] }),
   );
-  // Old Town's shops, which are what its commercial zones fill with at every density: narrow wood
-  // or brick buildings on the sidewalk, a shop window either side of the door, flats above, a
-  // painted sign hanging from an iron bracket. Each keeps one trade (`trades`, picked per building):
-  // antiques, a boutique, a marine supply or a realtor, which decides its sign, awning and what is
-  // behind the glass. And the old bank on the corner: brick, tall windows, columns at the door,
+  // Old Town's shops, which are what its commercial zones fill with at every density: a wood or
+  // brick block on the sidewalk with flats above and a row of shops along the ground floor, one
+  // every `unitWidth` metres or so (two to four). Each shop is glazed wall to wall between
+  // pilasters, with its own door, name board, hanging sign and sometimes an awning, and keeps one
+  // trade (`trades`, picked per shop): antiques, a boutique, a marine supply or a realtor, which
+  // decides its colours and what is behind the glass. And the old bank on the corner: brick, tall windows, columns at the door,
   // walk-in only (no drive-through lot).
   buildingTypes.push(
-    T({ id: 'old-town-shop', name: 'Shop (Old Town)', character: 'shop', trades: W('antique:3,boutique:3,marine:1.6,realtor:1.6'), fills: OT('commercial/low:6,commercial/medium:6,commercial/high:5'), floors: [2, 3], tallShare: 0.3, floorHeight: 3.3, setbacks: { front: 0, side: 0.6, rear: 5 }, driveway: 0, minWidth: 9, maxWidth: 11.5, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'gambrel', 'hip', 'flat'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle', 'brick', 'painted-brick'] }),
-    T({ id: 'old-town-bank', name: 'Bank (Old Town)', character: 'bankhall', fills: OT('commercial/low:0.35,commercial/medium:0.5,commercial/high:0.7'), floors: [2, 3], tallShare: 0.25, floorHeight: 4.0, setbacks: { front: 1.5, side: 1, rear: 5 }, driveway: 0, minWidth: 10, maxWidth: 12, minDepth: 12, maxDepth: 16, roofTypes: ['hip', 'gable', 'parapet'], windowStyles: ['double-hung-6over6', 'arched'], wallMaterials: ['brick', 'painted-brick', 'stone'] }),
+    T({ id: 'old-town-shop', name: 'Shop (Old Town)', character: 'shop', trades: W('antique:3,boutique:3,marine:1.6,realtor:1.6'), unitWidth: 6.5, fills: OT('commercial/low:6,commercial/medium:6,commercial/high:5'), floors: [2, 3], tallShare: 0.3, floorHeight: 3.5, setbacks: { front: 0, side: 0.6, rear: 5 }, driveway: 0, minWidth: 13, maxWidth: 24, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'gambrel', 'hip', 'flat'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle', 'brick', 'painted-brick'] }),
+    T({ id: 'old-town-bank', name: 'Bank (Old Town)', character: 'bankhall', fills: OT('commercial/low:0.35,commercial/medium:0.5,commercial/high:0.7'), floors: [2, 3], tallShare: 0.25, floorHeight: 4.0, setbacks: { front: 1.5, side: 1, rear: 5 }, driveway: 0, minWidth: 12, maxWidth: 15, minDepth: 12, maxDepth: 16, roofTypes: ['hip', 'gable', 'parapet'], windowStyles: ['double-hung-6over6', 'arched'], wallMaterials: ['brick', 'painted-brick', 'stone'] }),
   );
   // Commerce by kind. Each stands on its own paved lot (furniture.js F.pad) with parking stalls,
   // entries from the street, a sign and lights; the drive-through kinds keep a lane down one side

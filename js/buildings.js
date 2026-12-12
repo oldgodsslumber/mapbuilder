@@ -638,9 +638,9 @@
     realtor: [['#f2efe6', '#1f3040', '#1f3040'], ['#1f3040', '#f2efe6', '#2f4a3a'], ['#2f4a3a', '#f2efe6', '#2f4a3a']],
     bank: [['#1f2224', '#c9a24a', '#1f2224'], ['#2f4a3a', '#c9a24a', '#2f4a3a']],
   };
-  B.tradeSign = (b, trade) => {
+  B.tradeSign = (b, trade, k) => {
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
-    return l[Math.floor(B.rng(b.seed | 0, 'sign')() * l.length)];
+    return l[Math.floor(B.rng(b.seed | 0, k ? 'sign' + k : 'sign')() * l.length)];
   };
   B.BOATS = ['boatshop', 'boatbuild', 'boatyard']; // Old Town's boatyards: wooden sheds on gravel yards with boats in them
   B.WORKS = ['warehouse', 'workshop', 'factory', ...B.BOATS]; // the characters that stand in a works yard (furniture.js)
@@ -756,8 +756,21 @@
     const flatRoof = B.flatRoof(roof);
     r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), null, GLOBAL.roofMaterial));
     r.roofColor = has('roofColor') ? ov.roofColor : B.pick(B.rng(seed, 'roofColor'), (!flatRoof && MC[r.roofMaterial]) || options(biome.roofColors, null, GLOBAL.roofColor));
-    // A shop type with trades (Old Town's) is one of them: antiques, a boutique, a marine supply, a realtor.
-    r.trade = Array.isArray(type.trades) && type.trades.length ? B.pick(B.rng(seed, 'trade'), type.trades) : null;
+    // A shop type with trades (Old Town's) is one of them: antiques, a boutique, a marine supply, a
+    // realtor. With a unitWidth it is a row of shops along the front (r.shops), each its own trade,
+    // the next one along never the same as its neighbour where a second pick can help it.
+    const tr = B.rng(seed, 'trade'), trades = Array.isArray(type.trades) && type.trades.length ? type.trades : null;
+    r.trade = trades ? B.pick(tr, trades) : null;
+    r.shops = null;
+    if (trades && type.unitWidth > 0 && fp && !design) {
+      const n = U.clamp(Math.round(fp.w / type.unitWidth), 1, 4), AWN = { boutique: 0.6, antique: 0.3, marine: 0.35, realtor: 0.2 };
+      r.shops = [];
+      for (let k = 0; k < n; k++) {
+        let t = k ? B.pick(tr, trades) : r.trade;
+        if (k && t === r.shops[k - 1].trade) t = B.pick(tr, trades);
+        r.shops.push({ trade: t, door: tr() < 0.5 ? 'left' : 'right', awning: tr() < (AWN[t] || 0.3), sign: tr() < 0.8 });
+      }
+    }
     // Small seeded variations.
     const fr = B.rng(seed, 'features');
     const feats = [];
@@ -775,7 +788,7 @@
     else if (ch === 'shop' && r.trade) {
       // a shop with a trade (Old Town's): a sign hanging over the walk, often an awning, no flat canopy
       feats.push('blade-sign');
-      if (fr() < ({ boutique: 0.65, antique: 0.3, marine: 0.35, realtor: 0.2 }[r.trade] || 0.3)) feats.push('awnings');
+      if (!r.shops && fr() < ({ boutique: 0.65, antique: 0.3, marine: 0.35, realtor: 0.2 }[r.trade] || 0.3)) feats.push('awnings');
     }
     else if (ch === 'shop') feats.push('shop-canopy');
     else if (ch === 'bankhall') {
