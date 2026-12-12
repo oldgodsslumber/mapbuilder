@@ -163,17 +163,47 @@
       }
     };
     const detail = z >= 0.35;
+    // a road widening over its last few metres into a wider one it carries on into (roads.js R.taper):
+    // filled shapes painted over its strokes, each after the pass it belongs to
+    for (const it of items) it.tp = it.seg && R.seg(it.seg.id) === it.seg ? R.taper(it.seg) : null;
+    const tapered = items.filter((it) => it.tp);
+    const band = (it, half, color) => {
+      const g = it.geo, tp = it.tp;
+      c.fillStyle = color;
+      for (const e of tp.ends) {
+        const s0 = e.end ? g.len - tp.L : 0, s1 = e.end ? g.len : tp.L, n = Math.max(2, Math.ceil((s1 - s0) / 0.5)), L = [], Rr = [];
+        for (let i = 0; i <= n; i++) {
+          const sv = s0 + ((s1 - s0) * i) / n, p = G.polyAt(g.poly, g.cum, sv), o = half(tp.at(sv));
+          L.push([p.x - p.ty * o, p.y + p.tx * o]);
+          Rr.push([p.x + p.ty * o, p.y - p.tx * o]);
+        }
+        c.beginPath();
+        tracePoly(c, [...L, ...Rr.reverse()]);
+        c.closePath();
+        c.fill();
+      }
+    };
+    const walkTaper = () => {
+      for (const it of tapered) {
+        if (!(it.dims.sidewalk > 0) && !it.tp.ends.some((e) => e.dt - e.dr > 0.05)) continue;
+        band(it, (w) => it.dims.total / 2 + w.dt + 0.4 / z, COLORS.casing);
+        band(it, (w) => it.dims.total / 2 + w.dt, COLORS.sidewalk);
+      }
+    };
     if (detail) {
       strokeAll(items.filter((it) => it.dims.sidewalk > 0), (it) => it.dims.total + 0.8 / z, COLORS.casing);
       // roads with a grass strip first, so a plain road's sidewalk carries on across their grass at a junction
       strokeAll(items.filter((it) => it.dims.sidewalk > 0 && it.dims.verge > 0), (it) => it.dims.total, COLORS.sidewalk);
       strokeAll(items.filter((it) => it.dims.verge > 0), (it) => it.dims.roadway + 2 * it.dims.verge, COLORS.verge);
       strokeAll(items.filter((it) => it.dims.sidewalk > 0 && !it.dims.verge), (it) => it.dims.total, COLORS.sidewalk);
+      walkTaper();
     }
     strokeAll(items, (it) => it.dims.roadway + 2.4 / z, COLORS.casing);
+    for (const it of tapered) band(it, (w) => it.dims.roadway / 2 + w.dr + 1.2 / z, COLORS.casing);
     for (const color of [COLORS.dirt, COLORS.asphalt, COLORS.highway]) {
       strokeAll(items.filter((it) => surfaceColor(it.type) === color), (it) => it.dims.roadway, color);
     }
+    for (const it of tapered) band(it, (w) => it.dims.roadway / 2 + w.dr, surfaceColor(it.type));
     if (z >= 1.4) for (const it of items) paintMarkings(c, it);
     if (z >= 0.7) for (const it of items) if (it.type.oneWay) paintArrows(c, it);
     c.globalAlpha = 1;
@@ -186,12 +216,20 @@
     // each line stops where it would run onto another street (a road being drawn has no junctions yet)
     const real = it.seg && R.seg(it.seg.id) === it.seg;
     const ends = (off, div) => (real ? [R.lineTrim(it.seg, 0, off, div), g.len - R.lineTrim(it.seg, 1, off, div)] : [it.trim0 || 0, g.len - (it.trim1 || 0)]);
-    const line = (off, color, width, dash, raw, div) => {
+    // kerb: a line kept a fixed distance from the kerb, which moves out where the road widens (R.taper)
+    const line = (off, color, width, dash, raw, div, kerb) => {
       if (!raw) off += sh;
       const e = ends(off, div), base = G.subPoly(g.poly, g.cum, e[0], e[1]);
       if (!base) return;
       c.beginPath();
-      tracePoly(c, off ? G.offsetPoly(base, off) : base);
+      if (kerb && it.tp) {
+        const n = Math.max(2, Math.ceil((e[1] - e[0]) / 0.5)), pts = [];
+        for (let i = 0; i <= n; i++) {
+          const sv = e[0] + ((e[1] - e[0]) * i) / n, p = G.polyAt(g.poly, g.cum, sv), o = off + Math.sign(off) * it.tp.at(sv).dr;
+          pts.push([p.x - p.ty * o, p.y + p.tx * o]);
+        }
+        tracePoly(c, pts);
+      } else tracePoly(c, off ? G.offsetPoly(base, off) : base);
       c.strokeStyle = color;
       c.lineWidth = width;
       c.setLineDash(dash || []);
@@ -237,12 +275,12 @@
       }
     }
     if (t.shoulder > 0) {
-      line(d.travel / 2, COLORS.white, 0.12);
-      line(-d.travel / 2, COLORS.white, 0.12);
+      line(d.travel / 2, COLORS.white, 0.12, null, false, false, true);
+      line(-d.travel / 2, COLORS.white, 0.12, null, false, false, true);
     }
     if (d.parkSides && d.parkStyle === 'parallel') {
       // parallel parking: one line between the lane and the parked cars
-      if (!t.shoulder) for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) line(sgn * (d.roadway / 2 - d.parkW), COLORS.white, 0.12, null, true);
+      if (!t.shoulder) for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) line(sgn * (d.roadway / 2 - d.parkW), COLORS.white, 0.12, null, true, false, true);
     } else if (d.parkSides) {
       // slanted and perpendicular parking: a line between every two spaces
       const t0 = it.trim0 || 0, t1 = it.trim1 || 0;

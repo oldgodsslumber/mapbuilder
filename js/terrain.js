@@ -1303,16 +1303,36 @@
     s /= 5;
     return s < meta.seaLevel + 0.4 ? meta.seaLevel + BRIDGE_CLEAR : s;
   };
-  function profileOf(poly, offset, holds) {
+  // A causeway: a road on a strip of land no wider than itself with water close on both sides
+  // (the stamp keeps the land the map draws under the road and little more). Its ground is left as
+  // stamped, not graded out into a bank of shoulders, and the 3D view walls its sides down into the
+  // water; its road stands at least CAUSEWAY_CLEAR above the sea.
+  const CAUSEWAY_CLEAR = 1.2;
+  function profileOf(poly, offset, holds, half) {
     const step = 4, cum = G.cum(poly), len = cum[cum.length - 1], n = Math.max(2, Math.ceil(len / step) + 1);
-    const pts = [], zs = new Float32Array(n), wet = new Uint8Array(n), sea = Tn.seaLevel();
+    const pts = [], zs = new Float32Array(n), wet = new Uint8Array(n), cw = new Uint8Array(n), sea = Tn.seaLevel();
     for (let i = 0; i < n; i++) {
       const p = G.polyAt(poly, cum, (len * i) / (n - 1));
       pts.push([p.x, p.y]);
       const z = Tn.heightAt(p.x, p.y);
+      zs[i] = z;
       wet[i] = z < sea + 0.4 ? 1 : 0;
-      zs[i] = wet[i] ? sea + BRIDGE_CLEAR : z;
+      if (!wet[i] && half) {
+        const q = G.polyAt(poly, cum, Math.min(len, (len * i) / (n - 1) + 1)), r = G.polyAt(poly, cum, Math.max(0, (len * i) / (n - 1) - 1));
+        const dl = Math.hypot(q.x - r.x, q.y - r.y) || 1, nx = -(q.y - r.y) / dl, ny = (q.x - r.x) / dl, o = half + 4;
+        cw[i] = Tn.heightAt(p.x + nx * o, p.y + ny * o) < sea && Tn.heightAt(p.x - nx * o, p.y - ny * o) < sea ? 1 : 0;
+      }
     }
+    // the land under a bridge's last span, or a single sample on a wider bit of land, is causeway
+    // too: no gaps of one sample, and a stretch of fewer than three is only a bit of shore
+    for (let i = 1; i < n - 1; i++) if (!cw[i] && !wet[i] && (cw[i - 1] || wet[i - 1]) && (cw[i + 1] || wet[i + 1]) && (cw[i - 1] || cw[i + 1])) cw[i] = 2;
+    for (let i = 0; i < n;) {
+      let j = i;
+      while (j < n && cw[j]) j++;
+      if (j - i > 0 && j - i < 3) for (let k = i; k < j; k++) cw[k] = 0;
+      i = Math.max(j, i + 1);
+    }
+    for (let i = 0; i < n; i++) zs[i] = wet[i] ? sea + BRIDGE_CLEAR : cw[i] ? Math.max(zs[i], sea + CAUSEWAY_CLEAR) : zs[i];
     const win = 6;
     for (let pass = 0; pass < 2; pass++) {
       const src = zs.slice();
@@ -1322,7 +1342,7 @@
           s += src[k];
           c++;
         }
-        zs[i] = Math.max(s / c, wet[i] ? sea + BRIDGE_CLEAR : -Infinity);
+        zs[i] = Math.max(s / c, wet[i] ? sea + BRIDGE_CLEAR : cw[i] ? sea + CAUSEWAY_CLEAR : -Infinity);
       }
     }
     const a = poly[0], b = poly[poly.length - 1], HOLD = Math.min(6, len / 4);
@@ -1337,7 +1357,7 @@
       // road never leaves it, so it still meets both of its junctions at their own heights
       const pin = za + (zb - za) * U.clamp((s - h0) / (len - h0 - h1 || 1), 0, 1);
       const z = pin + (zs[i] - pin) * smooth((s - h0) / 28) * smooth((len - s - h1) / 28);
-      out.push({ x: pts[i][0], y: pts[i][1], z: z + (offset || 0), s, bridge: !!wet[i] });
+      out.push({ x: pts[i][0], y: pts[i][1], z: z + (offset || 0), s, bridge: !!wet[i], causeway: !!cw[i] });
     }
     return out;
   }
@@ -1353,7 +1373,7 @@
   Tn.roadProfile = function (seg) {
     Tn.regrade();
     let p = grade.profiles.get(seg.id);
-    if (!p) grade.profiles.set(seg.id, (p = profileOf(R.geo(seg).poly, 0, sharedGround(seg))));
+    if (!p) grade.profiles.set(seg.id, (p = profileOf(R.geo(seg).poly, 0, sharedGround(seg), R.dims(seg).total / 2)));
     return p;
   };
   Tn.railProfile = function (seg) {
@@ -1371,7 +1391,7 @@
     const Gd = grade.G, Wt = grade.W, Dn = grade.D, c = meta.sampleMeters, reach = half + shoulder;
     for (let k = 0; k < prof.length - 1; k++) {
       const a = prof[k], b = prof[k + 1];
-      if (a.bridge && b.bridge) continue;
+      if ((a.bridge || a.causeway) && (b.bridge || b.causeway)) continue; // (a causeway's ground stays as stamped)
       const r = range([Math.min(a.x, b.x) - reach, Math.min(a.y, b.y) - reach, Math.max(a.x, b.x) + reach, Math.max(a.y, b.y) + reach]);
       if (!r) continue;
       const i0 = Math.max(r[0], limit[0]), j0 = Math.max(r[1], limit[1]), i1 = Math.min(r[2], limit[2]), j1 = Math.min(r[3], limit[3]);

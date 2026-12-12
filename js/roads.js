@@ -81,6 +81,37 @@
 
   R.speedLimit = (seg) => (seg.speedLimitMph != null ? seg.speedLimitMph : R.type(seg).speedLimitMph);
 
+  // Where a road carries straight on into one of a different width (a plain joint of two, say a
+  // residential street onto a wider collector), the narrower one widens over its last few metres
+  // to meet the other: its roadway out to the other's kerb, its outside edge out to the other's.
+  // Only ever widening, so the 2D map can paint it over the road as it is. Returns null, or
+  // {at(s) -> {dr, dt}}: metres added to the half roadway and to the half total width at s.
+  R.TAPER = 10;
+  R.taper = function (seg) {
+    const d = R.dims(seg), len = R.geo(seg).len, L = Math.min(R.TAPER, len * 0.4), ends = [];
+    for (const [nodeId, end] of [[seg.from, 0], [seg.to, 1]]) {
+      const at = R.segsAt(nodeId);
+      if (at.length !== 2) continue;
+      const o = at.find((x) => x.id !== seg.id);
+      if (!o) continue;
+      const od = R.dims(o), dr = Math.max(0, od.roadway / 2 - d.roadway / 2), dt = Math.max(0, od.total / 2 - d.total / 2, dr);
+      if (dr > 0.02 || dt > 0.02) ends.push({ end, dr, dt });
+    }
+    if (!ends.length || L < 1) return null;
+    const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+    return {
+      L, ends,
+      at(s) {
+        let dr = 0, dt = 0;
+        for (const e of ends) {
+          const w = ease(1 - (e.end ? len - s : s) / L);
+          dr = Math.max(dr, e.dr * w);
+          dt = Math.max(dt, e.dt * w);
+        }
+        return { dr, dt };
+      },
+    };
+  };
   // Traffic lanes of a segment: [{dir: 1 (from->to) | -1, index, offset}] where offset is meters
   // to the left of the centerline (negative = right). Index counts outward from the center.
   R.lanes = function (seg) {

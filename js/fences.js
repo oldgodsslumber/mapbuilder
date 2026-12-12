@@ -17,6 +17,9 @@
     { id: 'wrought-iron', group: 'Fences', name: 'Wrought iron', kind: 'bars', height: 1.4, width: 0.06, post: 2.4, color: '#1d1f22', map: '#2a2c30' },
     { id: 'stone-wall', group: 'Walls', name: 'Dry stone wall', kind: 'wall', height: 0.9, width: 0.55, color: '#8d8a83', map: '#8d8a83', rough: 0.14 },
     { id: 'brick-wall', group: 'Walls', name: 'Brick wall', kind: 'wall', height: 1.8, width: 0.26, color: '#8a4b3c', map: '#8a4b3c', cap: '#c9c4b8' },
+    // a concrete highway barrier (the safety-shaped kind): hip high, in 3 m sections; highways get
+    // them along both edges by themselves (view3d), and drawn by hand it snaps to a road's edges
+    { id: 'concrete-barrier', group: 'Barriers', name: 'Concrete barrier', kind: 'barrier', height: 0.95, width: 0.6, post: 3, color: '#bcb8ae', map: '#bcb8ae' },
     { id: 'hedge-low', group: 'Hedges', name: 'Low clipped hedge', kind: 'hedge', height: 0.8, width: 0.7, color: '#3f7a3a', map: '#3f7a3a' },
     { id: 'hedge-tall', group: 'Hedges', name: 'Tall privet hedge', kind: 'hedge', height: 2.1, width: 1.0, color: '#2f6a35', map: '#2f6a35' },
     { id: 'hedge-wild', group: 'Hedges', name: 'Wild hedgerow', kind: 'hedge', height: 1.7, width: 1.5, color: '#4c7a3a', map: '#4c7a3a', rough: 0.45 },
@@ -36,7 +39,7 @@
   // How one is drawn on the map: solid things at their true width, open fences as a thin line
   // with a dot at each post.
   function paint(ctx, f, z) {
-    const t = Fe.type(f), solid = t.kind === 'wall' || t.kind === 'hedge';
+    const t = Fe.type(f), solid = t.kind === 'wall' || t.kind === 'hedge' || t.kind === 'barrier';
     ctx.beginPath();
     V.tracePoly(ctx, f.points);
     if (solid) {
@@ -157,6 +160,7 @@
     finish() {
       const pts = this.pts.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.05);
       this.pts = [];
+      this.lastEdge = null;
       this.cur = null;
       if (pts.length < 2) return;
       D.transact('Draw fence', () => D.add(FENCES, { id: D.uid('fe', FENCES), points: pts, style: Fe.type({ style: T.opts.fenceStyle }).id }));
@@ -178,6 +182,25 @@
         if (fp && fp.length > 2 && !out(G.bbox(fp))) rings.push([...fp, fp[0]]);
       }
       for (const f of D.list(FENCES)) if (f.points.length > 1 && !out(boxOf(f))) rings.push(f.points);
+      // a barrier follows a road: its kerb line and its outer edge (barrier width inside them)
+      if (Fe.type({ style: T.opts.fenceStyle }).kind === 'barrier') {
+        const R = MB.roads, half = Fe.type({ style: T.opts.fenceStyle }).width / 2 + 0.05;
+        let eb = null, ed = r;
+        for (const seg of D.list(R.SEGS)) {
+          const g = R.geo(seg), dm = R.dims(seg);
+          if (out(G.bbox(g.poly, dm.total / 2 + 1))) continue;
+          const offs = [dm.roadway / 2 - half, dm.total / 2 - half].filter((o, i, a) => o > 0.5 && (i === 0 || o - a[0] > 0.6));
+          for (const o of offs) for (const sg of [1, -1]) {
+            const line = G.offsetPoly(g.poly, sg * o), n = G.nearestOnPoly(line, ev.x, ev.y);
+            if (n.d < ed) {
+              const cum = G.cum(line);
+              ed = n.d;
+              eb = { p: [U.r2(n.x), U.r2(n.y)], kind: 'edge', line, cum, key: seg.id + ':' + sg * o, s: cum[n.i] + (cum[n.i + 1] - cum[n.i]) * n.f };
+            }
+          }
+        }
+        if (eb) return eb;
+      }
       let best = null, bd = r;
       for (const ring of rings) {
         for (const p of ring) {
@@ -203,6 +226,16 @@
       if (!V.editable('fences')) return MB.ui.toast('The Fences & hedges layer is hidden or locked.');
       const s = this.place(ev);
       if (s.kind === 'end') return this.finish();
+      // from one point on a road's edge to another on the same edge: follow the edge round its curve
+      const last = this.lastEdge;
+      if (s.kind === 'edge' && last && last.key === s.key && this.pts.length) {
+        const run = G.subPoly(s.line, s.cum, Math.min(last.s, s.s), Math.max(last.s, s.s));
+        if (run && run.length > 2) {
+          const mid = run.slice(1, -1).map((q) => [U.r2(q[0]), U.r2(q[1])]);
+          this.pts.push(...(s.s < last.s ? mid.reverse() : mid));
+        }
+      }
+      this.lastEdge = s.kind === 'edge' ? s : null;
       this.pts.push(s.p);
       if (s.kind === 'close') this.finish();
     },
@@ -232,6 +265,7 @@
     },
     deactivate() {
       this.pts = [];
+      this.lastEdge = null;
     },
     draw(ctx) {
       const cur = this.cur && V.mouse.inside ? this.cur : null;

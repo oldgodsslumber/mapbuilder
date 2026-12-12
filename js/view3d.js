@@ -284,16 +284,19 @@
     for (let i = 0; i < prof.length; i++) {
       const a = prof[Math.max(0, i - 1)], b = prof[Math.min(prof.length - 1, i + 1)];
       const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      out.push({ x: prof[i].x, y: prof[i].y, z: prof[i].z, s: prof[i].s, bridge: prof[i].bridge, nx: -(b.y - a.y) / l, ny: (b.x - a.x) / l });
+      out.push({ x: prof[i].x, y: prof[i].y, z: prof[i].z, s: prof[i].s, bridge: prof[i].bridge, causeway: prof[i].causeway, nx: -(b.y - a.y) / l, ny: (b.x - a.x) / l });
     }
     return out;
   }
   // A ribbon between two sideways offsets (meters left of the centre line), dz above the profile.
+  // An offset is a number, or a function of the frame (a road widening into a wider one, R.taper).
+  const offAt = (o, f) => (typeof o === 'function' ? o(f) : o);
   function strip(geo, fr, o0, o1, dz, k, keep) {
     for (let i = 0; i < fr.length - 1; i++) {
       const a = fr[i], b = fr[i + 1];
       if (keep && !keep(a, b)) continue;
-      geo.quad(w3(a.x + a.nx * o0, a.y + a.ny * o0, a.z + dz), w3(b.x + b.nx * o0, b.y + b.ny * o0, b.z + dz), w3(b.x + b.nx * o1, b.y + b.ny * o1, b.z + dz), w3(a.x + a.nx * o1, a.y + a.ny * o1, a.z + dz), k);
+      const a0 = offAt(o0, a), b0 = offAt(o0, b), a1 = offAt(o1, a), b1 = offAt(o1, b);
+      geo.quad(w3(a.x + a.nx * a0, a.y + a.ny * a0, a.z + dz), w3(b.x + b.nx * b0, b.y + b.ny * b0, b.z + dz), w3(b.x + b.nx * b1, b.y + b.ny * b1, b.z + dz), w3(a.x + a.nx * a1, a.y + a.ny * a1, a.z + dz), k);
     }
   }
   // A vertical face along one side of a ribbon, from dz0 up to dz1.
@@ -301,8 +304,27 @@
     for (let i = 0; i < fr.length - 1; i++) {
       const a = fr[i], b = fr[i + 1];
       if (keep && !keep(a, b)) continue;
-      geo.quad(w3(a.x + a.nx * o, a.y + a.ny * o, a.z + dz0), w3(b.x + b.nx * o, b.y + b.ny * o, b.z + dz0), w3(b.x + b.nx * o, b.y + b.ny * o, b.z + dz1), w3(a.x + a.nx * o, a.y + a.ny * o, a.z + dz1), k);
+      const oa = offAt(o, a), ob = offAt(o, b);
+      geo.quad(w3(a.x + a.nx * oa, a.y + a.ny * oa, a.z + dz0), w3(b.x + b.nx * ob, b.y + b.ny * ob, b.z + dz0), w3(b.x + b.nx * ob, b.y + b.ny * ob, b.z + dz1), w3(a.x + a.nx * oa, a.y + a.ny * oa, a.z + dz1), k);
     }
+  }
+  // A concrete barrier along a run of points P [{x, y, z, nx, ny}] ((nx, ny) the unit normal, z its
+  // foot): the safety shape (a low upright kerb, a gentle slope, then a steep face up to a narrow
+  // top), h high, in 3 m sections a shade apart, capped at both ends.
+  const BARRIER_PROFILE = [[0.3, -0.05], [0.3, 0.075], [0.225, 0.33], [0.09, 1]];
+  function barrierRun(geo, P, h, k) {
+    if (P.length < 2) return;
+    const prof = BARRIER_PROFILE.map(([o, z], i) => [o, i === BARRIER_PROFILE.length - 1 ? h : z]);
+    const at = (f, i, sg) => w3(f.x + f.nx * prof[i][0] * sg, f.y + f.ny * prof[i][0] * sg, f.z + prof[i][1]);
+    let s = 0;
+    for (let q = 0; q < P.length - 1; q++) {
+      const a = P[q], b = P[q + 1], l = Math.hypot(b.x - a.x, b.y - a.y);
+      const kk = Math.floor((s + l / 2) / 3) % 2 ? shadeRgb(k, 0.95) : k;
+      s += l;
+      for (const sg of [1, -1]) for (let i = 0; i < prof.length - 1; i++) geo.quad(at(a, i, sg), at(b, i, sg), at(b, i + 1, sg), at(a, i + 1, sg), i === 1 ? shadeRgb(kk, 0.97) : kk);
+      geo.quad(at(a, prof.length - 1, 1), at(b, prof.length - 1, 1), at(b, prof.length - 1, -1), at(a, prof.length - 1, -1), shadeRgb(kk, 1.06));
+    }
+    for (const f of [P[0], P[P.length - 1]]) for (let i = 0; i < prof.length - 1; i++) geo.quad(at(f, i, 1), at(f, i + 1, 1), at(f, i + 1, -1), at(f, i, -1), shadeRgb(k, 0.9));
   }
   // Deck sides, underside and piers for the stretch of a ribbon that `over(a, b)` picks.
   function deck(geo, fr, half, thick, k, over, groundFn) {
@@ -362,7 +384,7 @@
     }
     return out;
   }
-  const mix = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u, s: a.s + (b.s - a.s) * u, bridge: a.bridge, nx: a.nx + (b.nx - a.nx) * u, ny: a.ny + (b.ny - a.ny) * u });
+  const mix = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u, s: a.s + (b.s - a.s) * u, bridge: a.bridge, causeway: a.causeway, dr: (a.dr || 0) + ((b.dr || 0) - (a.dr || 0)) * u, dt: (a.dt || 0) + ((b.dt || 0) - (a.dt || 0)) * u, nx: a.nx + (b.nx - a.nx) * u, ny: a.ny + (b.ny - a.ny) * u });
   function frameAt(fr, s) {
     let i = 0;
     while (i < fr.length - 2 && fr[i + 1].s < s) i++;
@@ -385,12 +407,20 @@
     });
     const frOf = new Map();
     for (const [si, seg] of segs.entries()) {
-      const t = R.type(seg), d = R.dims(seg, t), fr = frames(Tn.roadProfile(seg));
+      const t = R.type(seg), d = R.dims(seg, t), tp = R.taper(seg);
+      let fr = frames(Tn.roadProfile(seg));
       joinEnds(fr, seg);
+      // carrying on into a wider road: widen over the last few metres to meet it (roads.js R.taper),
+      // on frames a metre apart there so the edges run smooth
+      if (tp) fr = dense(fr, 1, tp.L + 1);
+      for (const f of fr) { const w = tp ? tp.at(f.s) : null; f.dr = w ? w.dr : 0; f.dt = w ? w.dt : 0; }
       frOf.set(seg.id, fr);
+      // offsets out to the kerb (plus `plus`) and to the outside edge, on side sg, widening with the taper
+      const KO = (sg, plus) => (tp ? (f) => sg * (d.roadway / 2 + f.dr + (plus || 0)) : sg * (d.roadway / 2 + (plus || 0)));
+      const TO = (sg, plus) => (tp ? (f) => sg * (d.total / 2 + f.dt + (plus || 0)) : sg * (d.total / 2 + (plus || 0)));
       const lift = 0.03 + (n++ % 7) * 0.004; // overlapping ribbons at a junction never share a plane
       const len = fr[fr.length - 1].s;
-      strip(geo, fr, -d.roadway / 2, d.roadway / 2, lift, col(SURF[t.surface] || SURF.asphalt));
+      strip(geo, fr, KO(-1), KO(1), lift, col(SURF[t.surface] || SURF.asphalt));
       // Paint and medians stop short of real junctions (three or more arms), not of plain joints.
       const trim = (nodeId) => {
         const others = R.segsAt(nodeId).filter((s) => s.id !== seg.id);
@@ -405,9 +435,16 @@
         const e = ownAt(off, div);
         return (a, b) => a.s >= e[0] - 0.01 && b.s <= e[1] + 0.01;
       };
-      if (d.sidewalk > 0) {
+      // (a road with no sidewalk of its own still gets one where it widens into a road that has one)
+      const taperWalk = !(d.sidewalk > 0) && tp && tp.ends.some((e) => e.dt - e.dr > 0.05);
+      if (d.sidewalk > 0 || taperWalk) {
         // A piece of sidewalk is left out only where it would lie on another street's roadway.
-        const me = ways[si], near = ways.filter((o) => o.id !== seg.id && G.boxOverlap(o.box, me.box));
+        // (a segment this one simply carries on into, at a joint of two, is the same street: its ends
+        // are mitred to meet this one's, and on a bend its roadway closes on this sidewalk's corner,
+        // which used to cut a notch out of the sidewalk at the joint)
+        const joint = new Set();
+        for (const nodeId of [seg.from, seg.to]) { const at = R.segsAt(nodeId); if (at.length === 2) for (const o of at) joint.add(o.id); }
+        const me = ways[si], near = ways.filter((o) => o.id !== seg.id && !joint.has(o.id) && G.boxOverlap(o.box, me.box));
         const fine = near.length ? dense(fr, 1, 22) : fr;
         for (const sgn of [1, -1]) {
           const off = sgn * (d.roadway / 2 + d.verge + d.sidewalk / 2), edge = sgn * (d.roadway / 2 + d.verge);
@@ -424,14 +461,13 @@
             }
             return true;
           };
-          const in0 = d.roadway / 2 + d.verge;
-          strip(geo, fine, sgn > 0 ? in0 : -d.total / 2, sgn > 0 ? d.total / 2 : -in0, 0.17, walk, clear);
-          side(geo, fine, (sgn * d.roadway) / 2, 0, 0.17, walk, clear);
+          const cl = taperWalk ? (a, b) => (a.dt - a.dr > 0.03 || b.dt - b.dr > 0.03) && clear(a, b) : clear;
+          strip(geo, fine, sgn > 0 ? KO(1, d.verge) : TO(-1), sgn > 0 ? TO(1) : KO(-1, d.verge), 0.17, walk, cl);
+          side(geo, fine, KO(sgn), 0, 0.17, walk, cl);
           if (d.verge > 0) {
             // a kerb stone, then grass up to the sidewalk
-            const k0 = d.roadway / 2, k1 = k0 + 0.16;
-            strip(geo, fine, sgn > 0 ? k0 : -k1, sgn > 0 ? k1 : -k0, 0.17, walk, clear);
-            strip(geo, fine, sgn > 0 ? k1 : -in0, sgn > 0 ? in0 : -k1, 0.165, vergeCol, clear);
+            strip(geo, fine, sgn > 0 ? KO(1) : KO(-1, 0.16), sgn > 0 ? KO(1, 0.16) : KO(-1), 0.17, walk, cl);
+            strip(geo, fine, sgn > 0 ? KO(1, 0.16) : KO(-1, d.verge), sgn > 0 ? KO(1, d.verge) : KO(-1, 0.16), 0.165, vergeCol, cl);
           }
         }
       }
@@ -503,14 +539,14 @@
       if (t.shoulder > 0) {
         for (const sgn of [1, -1]) {
           const o = sh + sgn * d.travel / 2;
-          strip(geo, pf, o - 0.07, o + 0.07, pz, white, keep(o, false));
+          strip(geo, pf, tp ? (f) => o + sgn * f.dr - 0.07 : o - 0.07, tp ? (f) => o + sgn * f.dr + 0.07 : o + 0.07, pz, white, keep(o, false));
         }
       }
       // kerbside parking: a line along parallel spaces, a line between slanted or perpendicular ones
       if (d.parkSides && d.parkStyle === 'parallel') {
         for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) {
           const o = sgn * (d.roadway / 2 - d.parkW);
-          strip(geo, pf, o - 0.06, o + 0.06, pz, white, keep(o, false));
+          strip(geo, pf, tp ? (f) => o + sgn * f.dr - 0.06 : o - 0.06, tp ? (f) => o + sgn * f.dr + 0.06 : o + 0.06, pz, white, keep(o, false));
         }
       } else if (d.parkSides) {
         const PP = (s, off) => {
@@ -520,7 +556,43 @@
         const own = (sgn) => { const e = ownAt(sgn * (d.roadway / 2 - d.parkW / 2), false); return [e[0] + (e[0] ? 2 : 0), e[1] - (e[1] < len ? 2 : 0)]; };
         for (const l of R.parkStalls(d, t, 0, len, own).lines) geo.quad(PP(l.s - 0.06, l.o), PP(l.s + 0.06, l.o), PP(l.s2 + 0.06, l.o2), PP(l.s2 - 0.06, l.o2), white);
       }
+      if (t.id === 'highway' || (t.divided && !t.ramp && !(d.sidewalk > 0))) {
+        // a highway: a concrete barrier along each outer edge of the shoulder, stopping at
+        // junctions and wherever another road (a ramp merging in) comes onto that edge
+        const joint = new Set();
+        for (const nodeId of [seg.from, seg.to]) { const at = R.segsAt(nodeId); if (at.length === 2) for (const o of at) joint.add(o.id); }
+        const me = ways[si], near = ways.filter((o) => o.id !== seg.id && !joint.has(o.id) && G.boxOverlap(o.box, me.box));
+        const bk = col(MB.fences ? MB.fences.TYPES.find((ft) => ft.id === 'concrete-barrier').color : 0xbcb8ae);
+        for (const sgn of [1, -1]) {
+          const off = sgn * (d.total / 2 - 0.35), e = ownAt(off, true);
+          let run = [];
+          const flush = () => { if (run.length > 1) barrierRun(geo, run, 0.95, bk); run = []; };
+          for (const f of pf) {
+            const x = f.x + f.nx * off, y = f.y + f.ny * off;
+            const ok = f.s >= e[0] - 0.01 && f.s <= e[1] + 0.01 && !near.some((o) => x >= o.box[0] && x <= o.box[2] && y >= o.box[1] && y <= o.box[3] && G.nearestOnPoly(o.poly, x, y).d < o.half + 0.5);
+            if (!ok) { flush(); continue; }
+            run.push({ x, y, z: f.z + lift, nx: f.nx, ny: f.ny });
+          }
+          flush();
+        }
+      }
       if (fr.some((f) => f.bridge)) deck(geo, fr, d.total / 2, 0.9, deckCol, (a, b) => a.bridge || b.bridge, Tn.heightAt);
+      if (fr.some((f) => f.causeway)) {
+        // a causeway (terrain.js): granite sea walls down both sides, past the sea floor, with a
+        // coping along the top
+        const cwy = (a, b) => (a.causeway || b.causeway) && !(a.bridge && b.bridge);
+        let deep = 0;
+        for (const f of fr) if (f.causeway) deep = Math.max(deep, f.z - Math.min(Tn.heightAt(f.x + f.nx * (d.total / 2 + 3), f.y + f.ny * (d.total / 2 + 3)), Tn.heightAt(f.x - f.nx * (d.total / 2 + 3), f.y - f.ny * (d.total / 2 + 3))) + 1);
+        const stone = col(0x8a8780), cap = col(0xa8a59e), o = d.total / 2;
+        side(geo, fr, o, -deep, 0.02, stone, cwy);
+        side(geo, fr, -o, -deep, 0.02, stone, cwy);
+        side(geo, fr, -o, 0.02, 0.32, cap, cwy);
+        side(geo, fr, o, 0.02, 0.32, cap, cwy);
+        side(geo, fr, -o + 0.3, 0.02, 0.32, cap, cwy);
+        side(geo, fr, o - 0.3, 0.02, 0.32, cap, cwy);
+        strip(geo, fr, o - 0.3, o, 0.32, cap, cwy);
+        strip(geo, fr, -o, -o + 0.3, 0.32, cap, cwy);
+      }
     }
     // Junction corners. Every arm of a junction ends square, so where two neighbouring arms turn
     // away from each other (the outside of a bend, or the back of a Y) a wedge is left between
@@ -4516,12 +4588,39 @@
     const Fe = MB.fences;
     if (!Fe) return;
     const geo = new Geo(), mesh = new Geo();
-    const steel = col(0x8f949a);
+    const steel = col(0x8f949a), stand = objectStander();
     for (const f of [...D.list(Fe.FENCES), ...(MB.furniture && MB.furniture.yardFences ? MB.furniture.yardFences() : [])]) {
       if (!f.points || f.points.length < 2) continue;
       const t = Fe.type(f), h = Fe.height(f), k = col(t.color), w = t.width;
       let seed = 0;
       for (let i = 0; i < f.id.length; i++) seed = (seed * 31 + f.id.charCodeAt(i)) % 9973;
+      if (t.kind === 'barrier') {
+        // one continuous run along the whole line, standing on whatever is under it (a road, a
+        // sidewalk or the ground), mitred at its corners
+        const run = [];
+        for (let s = 0; s < f.points.length; s++) {
+          const p = f.points[s], a = f.points[Math.max(0, s - 1)], b = f.points[Math.min(f.points.length - 1, s + 1)];
+          if (s && Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.05) continue;
+          let dx = b[0] - a[0], dy = b[1] - a[1];
+          const l = Math.hypot(dx, dy) || 1;
+          dx /= l; dy /= l;
+          // the mitre: the normal at a corner is stretched so both faces keep the barrier's width
+          let m = 1;
+          if (s > 0 && s < f.points.length - 1) {
+            const l0 = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, ux = (p[0] - a[0]) / l0, uy = (p[1] - a[1]) / l0;
+            m = 1 / Math.max(0.5, -uy * -dy + ux * dx);
+          }
+          const nx = -dy * m, ny = dx * m;
+          run.push({ x: p[0], y: p[1], z: stand(p[0], p[1]) - 0.02, nx, ny });
+          // long straight stretches get points along them so the barrier follows the ground
+          if (s < f.points.length - 1) {
+            const q = f.points[s + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.floor(L / 3);
+            for (let i = 1; i < n; i++) { const x = p[0] + ((q[0] - p[0]) * i) / n, y = p[1] + ((q[1] - p[1]) * i) / n; run.push({ x, y, z: stand(x, y) - 0.02, nx: -(q[1] - p[1]) / L, ny: (q[0] - p[0]) / L }); }
+          }
+        }
+        barrierRun(geo, run, h, k);
+        continue;
+      }
       const solid = t.kind === 'wall' || t.kind === 'hedge';
       const step = solid ? (t.kind === 'hedge' ? 1.2 : 1.6) : t.post || 2.4;
       let idx = 0;
