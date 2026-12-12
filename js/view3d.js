@@ -1519,6 +1519,14 @@
       const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
       return { p, len, tx: (q[0] - p[0]) / len, ty: (q[1] - p[1]) / len };
     };
+    if (!rules && r.shops && r.shops.length) {
+      // a row of shops (addBuilding: shopRow): each shop's own door on the front wall
+      const i = frontWallOf(fp, r.frontDir);
+      if (i < 0) return out;
+      const w = side(i);
+      for (const u of shopBays(r.shops, w.len)) out.push({ x: w.p[0] + w.tx * u.dc, y: w.p[1] + w.ty * u.dc, nx: w.ty, ny: -w.tx });
+      return out;
+    }
     if (!rules) {
       const spot = MB.yard ? MB.yard.door(b, fp) : null, i = spot ? spot.i : frontWallOf(fp, r.frontDir);
       if (i < 0) return out;

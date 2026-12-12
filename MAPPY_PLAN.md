@@ -87,7 +87,7 @@ content hash, held in IndexedDB (`media`), referenced from the world as `"media:
 1. **Container** (done 2026-12-12, js/mappy.js + store.js; thumbnail moved to phase 4): zip reader, `.mappy` read/write, manifest, deflated `map.json`, terrain PNG as a
    file; open old `.json`; Save / Save as / Open / download fallback; tests (round-trip a map with
    terrain + cards + snapshots, open offline, old `.json` still opens).
-2. **Media store** (done 2026-12-12, js/media.js): IndexedDB `media`, `media:` references, snapshots moved over, unused media pruned.
+2. **Media store** (done 2026-12-12, js/media.js): IndexedDB `media`, `media:` references, snapshots moved over, unused media pruned at startup (unreferenced, over a day old, not held by this session).
 3. **Reference caches in the file** (done 2026-12-12; a card download arriving after a save rewrites the file): rasters, vectors, building pieces packed and unpacked; cards
    open offline with no OSM requests.
 4. **Share copy + size display** (done 2026-12-12): topbar "Share" writes a separate `.mappy`

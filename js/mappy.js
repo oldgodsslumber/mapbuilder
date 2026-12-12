@@ -160,6 +160,11 @@
   const name = (k) => encodeURIComponent(k);
 
   // Every picture the world refers to, and the older data: URLs to move into the media store.
+  M.refsOf = (world) => {
+    const refs = new Set();
+    scan(world, refs, new Set());
+    return refs;
+  };
   function scan(v, refs, urls) {
     if (typeof v === 'string') {
       if (MB.media.isRef(v)) refs.add(v);
@@ -201,7 +206,10 @@
       return [{ path: base + 'raster.' + ext, data: new Uint8Array(await rec.blob.arrayBuffer()) }, { path: base + 'raster.json', data: enc.encode(JSON.stringify({ z: rec.z, type: rec.blob.type, file: 'raster.' + ext })) }];
     });
     const vector = !imagery || await one(id + ':vector', async (rec) => [{ path: base + 'vector.json', data: enc.encode(JSON.stringify(rec)), deflate: true }]);
-    if (opts.refBuildings !== false) for (const k of keys) if (k.startsWith(id + ':b2:')) await one(k, async (rec) => [{ path: base + 'osm/' + name(k.slice(id.length + 1)) + '.json', data: enc.encode(JSON.stringify(rec)), deflate: true }]);
+    // only the pieces of the card's present clip (lotedit.js keys them by its bbox): an earlier
+    // clip's pieces stay in the browser's cache but are no use to anyone opening the file
+    const b2 = id + ':b2:' + (card.bbox || []).join() + ':';
+    if (opts.refBuildings !== false) for (const k of keys) if (k.startsWith(b2)) await one(k, async (rec) => [{ path: base + 'osm/' + name(k.slice(id.length + 1)) + '.json', data: enc.encode(JSON.stringify(rec)), deflate: true }]);
     return { out, complete: raster && (vector || card.wMeters * card.hMeters > 400e6) };
   }
 

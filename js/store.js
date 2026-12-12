@@ -59,6 +59,9 @@
   S.cachePutQuiet = (k, v) => idb('refcache', 'readwrite', (s) => s.put(v, k)); // unpacking a file: no save
   S.mediaGet = (k) => idb('media', 'readonly', (s) => s.get(k));
   S.mediaSet = (k, v) => idb('media', 'readwrite', (s) => s.put(v, k));
+  S.mediaKeys = () => idb('media', 'readonly', (s) => s.getAllKeys());
+  S.mediaDel = (k) => idb('media', 'readwrite', (s) => s.delete(k));
+  const prune = () => MB.media && MB.media.prune(D.world);
 
   // ---- state ---------------------------------------------------------------------------------
 
@@ -169,6 +172,7 @@
       } else setStatus('needs-permission');
     } else setStatus('draft');
     ready = true;
+    setTimeout(prune, 5000); // once the map is up: pictures a deleted snapshot left behind
   };
 
   // ---- commands ------------------------------------------------------------------------------

@@ -38,7 +38,7 @@
     const h = await hash(bytes);
     if (!held.has(h)) {
       held.set(h, { type, bytes });
-      await S.mediaSet(h, { type, bytes }).catch((e) => console.warn('Could not keep an image in this browser', e));
+      await S.mediaSet(h, { type, bytes, at: Date.now() }).catch((e) => console.warn('Could not keep an image in this browser', e));
     }
     return Md.PREFIX + h;
   };
@@ -54,8 +54,28 @@
   Md.putAs = async function (h, type, bytes) {
     if ((await hash(bytes)) !== h) return false;
     held.set(h, { type, bytes });
-    await S.mediaSet(h, { type, bytes });
+    await S.mediaSet(h, { type, bytes, at: Date.now() });
     return true;
+  };
+  // Clear out of this browser the pictures the open map no longer uses (a deleted or retaken
+  // snapshot's): run as a map loads, when the undo history is new. A picture stored in the last
+  // day is kept whatever, and so is anything this session holds: another tab may be using it.
+  // Nothing is lost for good: every .mappy carries its own pictures.
+  Md.prune = async function (world) {
+    const used = MB.mappy.refsOf(world), day = Date.now() - 864e5;
+    let gone = 0;
+    try {
+      for (const h of await S.mediaKeys()) {
+        if (used.has(Md.PREFIX + h) || held.has(h)) continue;
+        const rec = await S.mediaGet(h).catch(() => null);
+        if (rec && rec.at > day) continue;
+        await S.mediaDel(h);
+        gone++;
+      }
+    } catch (e) {
+      console.warn('Could not tidy the stored pictures', e);
+    }
+    return gone;
   };
   // ref -> {type, bytes} or null when this browser does not have it
   Md.get = async function (ref) {
