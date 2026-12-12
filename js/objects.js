@@ -19,7 +19,7 @@
   // everything the tool offers: custom vehicle designs, built-in vehicles, then imported models
   O.placeable = () => [...(VD() ? VD().placeable() : []), ...(Ve() ? Ve().placeable() : []), ...(MB.assets && MB.assets.ready ? MB.assets.placeable() : [])];
   O.paintOf = (o) => o.paint || (O.asset(o) && O.asset(o).paint) || MB.vehicles.DEFAULT_PAINT;
-  O.paint2Of = (o) => o.paint2 || (isVD(o.asset) && VD().get(o.asset.slice(VD().PREFIX.length)) || {}).paint2 || MB.vehicles.DEFAULT_PAINT2;
+  O.paint2Of = (o) => o.paint2 || (isVD(o.asset) && VD().get(o.asset.slice(VD().PREFIX.length)) || {}).paint2 || (O.asset(o) && O.asset(o).paint2) || MB.vehicles.DEFAULT_PAINT2;
   O.interiorOf = (o) => o.interior || MB.vehicles.DEFAULT_INTERIOR;
   O.scaleOf = (o) => U.clamp(+o.scale || 1, O.SCALE_MIN, O.SCALE_MAX);
   // ground size: [length along the front, width], metres (2 x 2 until its model has loaded)

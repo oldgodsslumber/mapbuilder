@@ -1362,7 +1362,7 @@
     if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy') return 'shop';
     if (ch === 'garage') return 'garage';
     if (ch === 'bank' || ch === 'hotel') return 'block';
-    if (ch === 'firehouse' || ch === 'school' || ch === 'hall') return ws === 'ribbon' ? 'band' : 'block';
+    if (ch === 'firehouse' || ch === 'school' || ch === 'hall' || ch === 'police' || ch === 'hospital') return ws === 'ribbon' ? 'band' : 'block';
     if (ws === 'industrial-grid' || (fh >= 5 && r.floors <= 2 && ws !== 'arched' && ws !== 'storefront')) return 'industrial';
     if (ws === 'arched' && fh >= 5) return 'hall';
     if (ws === 'curtain-wall' || ws === 'ribbon') return 'band';
@@ -1859,7 +1859,7 @@
     const roomUse = (h) => {
       const ground = h < fh * 0.95;
       const u = chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
-        chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
+        chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' || chr === 'police' || chr === 'hospital' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
       return u + bfrac;
     };
     // In a house the rooms upstairs are bedrooms, not living rooms: its upper windows say so.
@@ -3527,7 +3527,7 @@
     if (!p) {
       const k = col(paint), ki = col(interior);
       p = { paint: k, paintDark: shadeRgb(k, 0.5), interior: ki, interiorDark: shadeRgb(ki, 0.62), trim: col(0x1c1d1f), tyre: col(0x19191a), hub: col(0xc4c6c8), rim: col(0x9a9da2),
-        light: col(0xf4f2ea), indicator: col(0xe0871c), tail: col(0xa8141a), plate: col(0xececE6), glass: [0, 0, 0], chrome: col(0xdadde0), grilleBar: col(0x5a5d62), paint2: col(paint2), glassDark: col(0x15191e), tank: col(0xcfd2d6), tankBand: col(0x8e9297), stop: col(0xb3141a) };
+        light: col(0xf4f2ea), indicator: col(0xe0871c), tail: col(0xa8141a), plate: col(0xececE6), glass: [0, 0, 0], chrome: col(0xdadde0), grilleBar: col(0x5a5d62), paint2: col(paint2), glassDark: col(0x15191e), tank: col(0xcfd2d6), tankBand: col(0x8e9297), stop: col(0xb3141a), beaconRed: col(0xd01822), beaconBlue: col(0x1f4fd8) };
       vehPals.set(key, p);
     }
     return p;
@@ -3610,7 +3610,9 @@
     }
     if (o.t === 'car' && MB.vehicles) {
       const seed = Math.round(o.u * 131 + o.v * 17), vc = MB.vehicles.colours(seed);
-      MB.vehicles.emit(MB.vehicles.parkedShape(seed), { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, vehPal(o.color || vc.paint, vc.interior), { x: c[0], y: g, z: -c[1], ang: angCar, lite: true });
+      // (o.shape names a particular vehicle, in its own colours: a police cruiser, an ambulance)
+      const S = o.shape ? MB.vehicles.get(o.shape) : null;
+      MB.vehicles.emit(S ? S.id : MB.vehicles.parkedShape(seed), { solid: geo, glass: veh && veh.glass, paint: veh && veh.paint, chrome: veh && veh.chrome }, S ? vehPal(S.paint || vc.paint, S.interior || vc.interior, S.paint2) : vehPal(o.color || vc.paint, vc.interior), { x: c[0], y: g, z: -c[1], ang: angCar, lite: true });
       return;
     }
     if (o.t === 'van' && MB.vehicles) {

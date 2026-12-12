@@ -389,7 +389,9 @@
     }
     const le = extent(lot.polygon, f);
     const du = (le.u0 + le.u1) / 2 - (u0 + u1) / 2;
-    const dv = ov && ov.setback != null ? le.v0 + ov.setback - v0 : (le.v0 + le.v1) / 2 - (v0 + v1) / 2;
+    // (a design may carry its own distance back from the street: one with a parking lot in front)
+    const sb = ov && ov.setback != null ? ov.setback : design.setback != null ? design.setback : null;
+    const dv = sb != null ? le.v0 + sb - v0 : (le.v0 + le.v1) / 2 - (v0 + v1) / 2;
     const tx = pin ? pin.x : f.a[0] + f.u[0] * du + f.v[0] * dv, ty = pin ? pin.y : f.a[1] + f.u[1] * du + f.v[1] * dv;
     const polygon = P.round(rot.map((p) => [p[0] + tx, p[1] + ty]));
     // A frame along the design's own front side, so the ridge follows the building, not the lot.
@@ -486,6 +488,7 @@
     'garage-double': { name: 'Garage door (two cars)', w: 4.9, h: 2.2, role: 2.6, color: '#e8e6df', car: true },
     'garage-wood': { name: 'Garage door, wood', w: 2.7, h: 2.2, role: 2.6, color: '#7a5234', car: true },
     rollup: { name: 'Roll-up shutter (metal)', w: 3.6, h: 3.6, role: 2.8, color: '#9aa0a6', car: true },
+    engine: { name: 'Engine bay door (fire station)', w: 3.8, h: 4.2, role: 2.6, color: '#a8302a', car: true },
   };
   B.DOOR_LIST = Object.keys(B.DOORS).map((id) => [id, B.DOORS[id].name]);
   B.doorType = (id) => B.DOORS[id] || B.DOORS.painted;
@@ -622,8 +625,8 @@
     return B.resolveWith(b, lot, B.design(b.designId));
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
-  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse' };
-  B.PADS = ['strip', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'hotel']; // on a paved lot of their own (furniture.js F.pad)
+  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
+  B.PADS = ['strip', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'hotel', 'police', 'hospital', 'firehouse']; // on a paved lot of their own (furniture.js F.pad)
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];

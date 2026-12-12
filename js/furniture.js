@@ -546,7 +546,11 @@
   //   {world, local, kind, brand, paved: [rects], walk, entries: [{u0, u1}], stalls: [{u0, u1, v0, v1}],
   //    lane: {side: 'lo' | 'hi', u, v0, v1, back, w} | null, window: {u, v} | null, signs: [{t, u, v, h}],
   //    lights: [{u, v, h}], props, wall: {v, u0, u1, v1}, apron, seg, s, sU, side}
-  F.isPad = (b) => !!b && !b.designId && B.PADS.includes(B.character(B.type(b.buildingType)));
+  // (a design has one only if it asks for it: design.parking, as the premade police stations,
+  // fire stations and hospitals do)
+  F.isPad = (b) => !!b && (b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))));
+  // the stand-out colour of a public building's sign
+  const CIVIC_SIGN = { police: '#1f3f6e', hospital: '#1d5fa6', firehouse: '#a8302a' };
   const pcache = new Map();
   F.pad = function (b) {
     if (!F.isPad(b)) return null;
@@ -579,13 +583,15 @@
       }
       return o;
     };
-    const be = ext(fp), le = ext(lot.polygon);
+    // (a design's sections standing on the ground are part of what the lot is laid round)
+    const ground = (b.resolved.sections || []).filter((s) => !(s.z > 0) && !s.detached && s.footprint && s.footprint.length > 2);
+    const be = ext(fp.concat(...ground.map((s) => s.footprint))), le = ext(lot.polygon);
     if (be.v0 < 6) return null; // nothing in front to pave
     const kind = B.character(B.type(b.buildingType));
     const rng = U.mulberry32(B.hash('pad|' + b.id + '|' + (b.seed | 0)));
     const any = (l) => l[Math.floor(rng() * l.length)];
     const lu0 = Math.max(le.u0, 0) + 0.6, lu1 = Math.min(le.u1, len) - 0.6, lv1 = le.v1 - 0.8, strip = 1.8;
-    const out = { world, local, kind, brand: B.brand(b), strip, loop: null, paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], wall: { v: be.v0, u0: be.u0, u1: be.u1, v1: be.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
+    const out = { world, local, kind, brand: CIVIC_SIGN[kind] || B.brand(b), strip, loop: null, paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], wall: { v: be.v0, u0: be.u0, u1: be.u1, v1: be.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
     const prop = (t, pu, pv, along, l, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len: l, w, h, color });
     const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
     let geo = null;
@@ -627,6 +633,9 @@
         out.signs.push({ t: 'monument', u: mu, v: strip + 1.1, h: 1.6, panels: 1 });
         if (isl.v1 - isl.v0 > 4.5) for (const o of [-1.6, 0, 1.6]) prop('flag', mu + o, isl.v1 - 1.2, false, 0.2, 0.2, 8.5 + (o === 0 ? 0.8 : 0), o === 0 ? out.brand : o < 0 ? '#2f4566' : '#e8e8e4');
       }
+    } else if (kind === 'firehouse') {
+      // a fire station's apron runs straight out from its engine doors to the street, kerb cut the width of it
+      out.entries.push({ u0: Math.max(lu0, be.u0 - 1), u1: Math.min(lu1, be.u1 + 1) });
     } else if (W >= 44) out.entries.push({ u0: lu0 + W * 0.22 - ew / 2, u1: lu0 + W * 0.22 + ew / 2 }, { u0: lu0 + W * 0.78 - ew / 2, u1: lu0 + W * 0.78 + ew / 2 });
     else {
       // one entry, away from the drive-through's exit side if there is one
@@ -687,12 +696,12 @@
       }
     };
     const door = (be.u0 + be.u1) / 2, laneBlock = (s0, s1) => out.lane && Math.abs((s0 + s1) / 2 - out.lane.u) < out.lane.w / 2 + 1.4;
-    const gas = kind === 'gas';
+    const gas = kind === 'gas' || kind === 'firehouse'; // (nothing parks on a fire station's apron)
     if (kind === 'hotel' && lv1 - be.v1 >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1); // guest parking out back
     if (!gas && kind !== 'hotel' && front >= sd + aisle) row(Math.max(lu0, be.u0 - (out.lane ? 0 : 6)), Math.min(lu1, be.u1 + (out.lane ? 0 : 6)), be.v0 - 1.8 - sd, be.v0 - 1.8, (s0, s1) => (s0 < door + 1.2 && s1 > door - 1.2) || laneBlock(s0, s1));
     if (kind !== 'hotel' && front >= 2 * sd + aisle) row(lu0 + 0.5, lu1 - 0.5, strip + 0.2, strip + 0.2 + sd, (s0, s1) => out.entries.some((en) => s0 < en.u1 + 0.5 && s1 > en.u0 - 0.5) || laneBlock(s0, s1) || (gas && s0 < be.u1 + 4 && s1 > be.u0 - 4));
     const behind = out.lane ? out.lane.v1 + out.lane.w / 2 : be.v1; // (the lane's run round the back)
-    if (kind !== 'hotel' && !gas && lv1 - behind >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1);
+    if (kind !== 'hotel' && kind !== 'gas' && lv1 - behind >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1);
     // side stalls on a side without the lane, if there is room for them and an aisle (on the
     // patio's side, only if the patio leaves that room)
     for (const hi of [false, true]) {
@@ -708,6 +717,30 @@
           prop('car', u0 + sd / 2, v0s + sw / 2, false, 4.6, 1.85, 1.5, any(CARS));
           out.props[out.props.length - 1].face = hi ? 1 : -1; // nosed in toward the lot's edge
         }
+      }
+    }
+    // a police station's cars are mostly cruisers, and its lot fuller; a hospital keeps two
+    // ambulances in the stalls nearest its door
+    if (kind === 'police') {
+      for (const o of out.props) if (o.t === 'car' && rng() < 0.45) o.shape = 'police';
+      for (const st of out.stalls) {
+        const cu = (st.u0 + st.u1) / 2, cv = (st.v0 + st.v1) / 2;
+        if (out.props.some((o) => o.t === 'car' && Math.abs(o.u - cu) < 1 && Math.abs(o.v - cv) < 1) || rng() > 0.3) continue;
+        prop('car', cu, cv, !st.across, 4.6, 1.85, 1.5, any(CARS));
+        const o = out.props[out.props.length - 1];
+        o.shape = 'police';
+        if (st.across) o.face = st.u0 > (be.u0 + be.u1) / 2 ? 1 : -1;
+      }
+      // never fewer than four cruisers (or one a stall, on a tiny lot)
+      const want = Math.min(4, out.stalls.length);
+      for (const o of out.props) if (out.props.filter((q) => q.shape === 'police').length < want && o.t === 'car' && !o.shape) o.shape = 'police';
+    } else if (kind === 'hospital') {
+      const near = out.stalls.filter((st) => !st.across && Math.abs(st.v1 - (be.v0 - 1.8)) < 0.2).sort((p, q) => Math.abs((p.u0 + p.u1) / 2 - door) - Math.abs((q.u0 + q.u1) / 2 - door)).slice(0, 2);
+      for (const st of near) {
+        const cu = (st.u0 + st.u1) / 2, cv = (st.v0 + st.v1) / 2;
+        out.props = out.props.filter((o) => !(o.t === 'car' && Math.abs(o.u - cu) < 1 && Math.abs(o.v - cv) < 1));
+        prop('car', cu, cv, true, 5.3, 2.0, 2.2, '#f1f0ea');
+        out.props[out.props.length - 1].shape = 'ambulance';
       }
     }
     // the sign, by the street at the corner away from the entry

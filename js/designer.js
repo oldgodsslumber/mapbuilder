@@ -819,6 +819,8 @@
         main && !B.flatRoof(d.roof) ? row('Roof material', ui.select(d.roofMaterial || '', [['', 'From the regional pack'], ...opts('roofMaterials').filter((x) => x[0] !== 'membrane')], (v) => upd({ roofMaterial: v || null }))) : null,
         !B.flatRoof(p.roof || 'flat') && n !== 4 ? h('div', { class: 'note' }, 'On this outline the roof is built one section per wing. An outline with odd angles gets a simple hip to a point, or a flat roof if it has dents.') : null,
         main ? row('Counts as', ui.select(d.buildingType, D.list(B.TYPES).map((t) => [t.id, t.name]), (v) => upd({ buildingType: v })), 'for the game') : null,
+        main ? row('Set back', ui.num(d.setback != null ? d.setback : null, { min: 0, max: 80, step: 0.5, placeholder: 'middle' }, (v) => upd({ setback: v == null ? null : U.clamp(v, 0, 80) }, 'Change setback')), 'm from the street; empty stands it in the middle of its lot') : null,
+        main ? h('div', { class: 'checks wrap' }, check('Parking lot round it', !!d.parking, (on) => upd({ parking: on }, on ? 'Add parking lot' : 'Remove parking lot'), 'dz-parking')) : null,
         main ? h('div', { class: 'checks wrap' }, FEATURES.map(([id, label]) => check(label, (d.features || []).includes(id), (on) => upd({ features: on ? [...(d.features || []), id] : d.features.filter((x) => x !== id) }), 'dz-feat-' + id))) : null,
         main ? null : h('div', { class: 'dz-sidenav' }, h('button', { class: 'btn small danger', id: 'dz-sec-del', onclick: removeSection }, 'Delete this section'))),
       section(`Wall ${side + 1} of ${n} · ${r1(len)} m` + (main && side === d.frontSide ? ' · front' : ''),

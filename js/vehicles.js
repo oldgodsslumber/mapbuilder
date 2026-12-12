@@ -28,6 +28,7 @@
   //   panel behind the light row. tail: [y0, y1] tail lamps, tailX their inner edge.
   //   spare, cladding, roofRails, flareRole, stripes, stopArm, roofLights, mirror (size).
   //   quarter: one more side window behind the last (default windows only).
+  //   livery: 'police' (doors and roof in paint2) | 'ambulance' (a band in paint2); lightBar; pushBar.
   const range = (a, b, n) => Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
   const busWindows = (() => {
     const out = [[null, [3.55, 3.55]]];
@@ -160,6 +161,10 @@
       paint: '#b8322a',
     },
   ];
+  // a police cruiser: the sedan, black with white doors and roof, a light bar and a push bar
+  Ve.TYPES.push(Object.assign({}, Ve.TYPES.find((t) => t.id === 'sedan'), { id: 'police', name: 'Police cruiser', livery: 'police', lightBar: true, pushBar: true, paint: '#1d1e21', paint2: '#ecebe4', interior: '#2a2a2c' }));
+  // an ambulance: the cargo van in white with a red band down each side and a light bar
+  Ve.TYPES.push(Object.assign({}, Ve.TYPES.find((t) => t.id === 'van'), { id: 'ambulance', name: 'Ambulance', livery: 'ambulance', lightBar: true, paint: '#f1f0ea', paint2: '#c21d24', interior: '#55575b' }));
   Ve.byId = {};
   for (const t of Ve.TYPES) Ve.byId[t.id] = t;
   Ve.get = (id) => Ve.byId[id] || null;
@@ -173,7 +178,8 @@
   // ---- building --------------------------------------------------------------------------------
   // Roles: paint, paint2 (two-tone), paintDark (seams), interior, interiorDark (dash, floor), trim
   // (black plastic), tyre, hub, light, indicator, tail, plate, glass (a see-through list), glassDark
-  // (shiny black glass), chrome, grilleBar, tank, tankBand, stop (red sign).
+  // (shiny black glass), chrome, grilleBar, tank, tankBand, stop (red sign), beaconRed, beaconBlue
+  // (a police light bar).
   const SINK = { glass: 'glass', paint: 'paint', paint2: 'paint', paintDark: 'paint', chrome: 'chrome', rim: 'chrome', grilleBar: 'chrome', light: 'chrome', glassDark: 'chrome', tank: 'chrome', tankBand: 'chrome' };
   // lite: a cheaper build for parked cars (no steering wheel, coarser corners)
   function make(S, lite) {
@@ -248,7 +254,7 @@
     };
 
     const L = S.len / 2, W = S.wid / 2, yA = S.arch, yB = S.belt, yR = S.hgt;
-    const top = S.twoTone ? 'paint2' : 'paint';
+    const top = S.twoTone || S.livery === 'police' ? 'paint2' : 'paint';
     const rearAxles = Array.isArray(S.axleR) ? S.axleR : [S.axleR];
     const axles = [S.axleF, ...rearAxles], ah = S.archHalf;
     const bodyBack = S.cabBack != null ? S.cabBack : -L;
@@ -484,6 +490,10 @@
         const hx = sd * (surfX(h + 0.06, yB - 0.08) + 0.004);
         box(hx, hx + sd * 0.018, yB - 0.1, yB - 0.065, h, h + 0.12, 'trim');
       }
+      // a police cruiser's doors in the light colour (black-and-white), between the windscreen and the back seam
+      if (S.livery === 'police' && SMOOTH && S.rearSeam != null) skin(sd, S.rearSeam + 0.012, S.shield - 0.034, S.sill + 0.08, yB - 0.015, 0.0015, 'paint2', 6, 4);
+      // an ambulance's band in the second colour, under the belt from end to end
+      if (S.livery === 'ambulance' && SMOOTH) skin(sd, bodyBack + 0.12, L - 0.3, yB - 0.24, yB - 0.08, 0.0015, 'paint2', 10, 2);
       // black rub rails along a bus
       for (const ys of S.stripes || []) box(sd * (W - 0.004), sd * (W + 0.022), ys - 0.035, ys + 0.035, bodyBack + (TRUCK ? tR : 0) + 0.05, S.shield - 0.05, 'trim');
       // two-tone: the light colour comes down a band under the windows (a lofted body has it built in)
@@ -601,6 +611,22 @@
           box(sd * (hw1 - 0.32), sd * (hw1 - 0.14), yR - 0.24, yR - 0.08, z, z + sgn * 0.05, 'tail');
           box(sd * (hw1 - 0.56), sd * (hw1 - 0.38), yR - 0.24, yR - 0.08, z, z + sgn * 0.05, 'indicator');
         }
+
+    // an emergency light bar across the roof: a black base, red lamps on the driver's side, blue on
+    // the other, a clear one in the middle; and a black push bar in front of the bumper
+    if (S.lightBar) {
+      const zb = S.shieldTop - 0.38, hb = Math.min(hw1 - 0.06, 0.62);
+      box(-hb, hb, yR - 0.01, yR + 0.05, zb - 0.13, zb + 0.13, 'trim', { bottom: true });
+      box(-hb + 0.02, -0.09, yR + 0.05, yR + 0.13, zb - 0.11, zb + 0.11, 'beaconBlue');
+      box(0.09, hb - 0.02, yR + 0.05, yR + 0.13, zb - 0.11, zb + 0.11, 'beaconRed');
+      box(-0.09, 0.09, yR + 0.05, yR + 0.12, zb - 0.1, zb + 0.1, 'light');
+    }
+    if (S.pushBar) {
+      const zf = L + 0.04, pb = 0.42, [b0, b1] = S.bumper;
+      for (const sd of [-1, 1]) box(sd * (pb - 0.05), sd * (pb + 0.0), b0 - 0.12, S.nose + 0.02, zf, zf + 0.12, 'trim');
+      for (const yb of [b0 + 0.02, S.nose - 0.06]) box(-pb, pb, yb - 0.03, yb + 0.03, zf + 0.12, zf + 0.17, 'trim');
+      box(-pb - 0.02, pb + 0.02, b0 + 0.05, b1 - 0.02, zf - 0.04, zf + 0.0, 'trim');
+    }
 
     // ---- inside: floor at the belt, dash, wheel, seats ------------------------------------------
     quad([-hw0 + 0.05, yB + 0.003, S.hatchBase + 0.05], [hw0 - 0.05, yB + 0.003, S.hatchBase + 0.05], [hw0 - 0.05, yB + 0.003, S.shield - 0.03], [-hw0 + 0.05, yB + 0.003, S.shield - 0.03], 'interiorDark');
@@ -907,7 +933,7 @@
   Ve.asset = function (aid) {
     if (!aid || aid.indexOf(Ve.PREFIX) !== 0) return null;
     const S = Ve.get(aid.slice(Ve.PREFIX.length));
-    return S ? { id: aid, name: S.name, len: S.len, w: S.wid + 0.3, h: S.hgt, replaces: [], vehicle: S.id, paint: S.paint || null, twoTone: !!S.twoTone } : null;
+    return S ? { id: aid, name: S.name, len: S.len, w: S.wid + 0.3, h: S.hgt, replaces: [], vehicle: S.id, paint: S.paint || null, paint2: S.paint2 || null, interior: S.interior || null, twoTone: !!(S.twoTone || S.livery) } : null;
   };
   Ve.placeable = () => Ve.TYPES.map((S) => Ve.asset(Ve.PREFIX + S.id));
 })();
