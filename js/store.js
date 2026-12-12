@@ -1,5 +1,7 @@
-// Saving and loading. The project file on disk is the save: after the first Save every change is
-// written to that file automatically. A copy of the current world is also kept in IndexedDB as a
+// Saving and loading. The project file on disk is the save: a .mappy (mappy.js), which carries the
+// whole map so it can be handed to someone as one file. After the first Save every change is
+// written to that file automatically. Older .json world files still open; they are never written
+// to: the next Save makes a .mappy beside them. A copy of the current world is also kept in IndexedDB as a
 // draft, so nothing is lost before the first Save or while the browser is waiting for permission.
 (function () {
   const MB = window.MB;
@@ -46,7 +48,8 @@
 
   // ---- state ---------------------------------------------------------------------------------
 
-  // status: draft | saved | pending | saving | needs-permission | error
+  // status: draft | saved | pending | saving | needs-permission | legacy (an old .json is open:
+  // Save makes a .mappy) | error
   S.state = { handle: null, fileName: null, status: 'draft', savedAt: null, error: null };
   function setStatus(status, extra) {
     Object.assign(S.state, { status }, extra || {});
@@ -64,6 +67,7 @@
   async function writeFile() {
     const h = S.state.handle;
     if (!h || S.state.status === 'needs-permission') return;
+    if (MB.mappy.isLegacyName(h.name)) return setStatus('legacy'); // never write a .mappy into an old .json
     if (writing) {
       writeAgain = true;
       return;
@@ -71,8 +75,9 @@
     writing = true;
     setStatus('saving');
     try {
+      const blob = await MB.mappy.pack(D.world);
       const w = await h.createWritable();
-      await w.write(JSON.stringify(D.world));
+      await w.write(blob);
       await w.close();
       setStatus(writeAgain ? 'pending' : 'saved', { savedAt: new Date(), error: null });
     } catch (e) {
@@ -90,7 +95,7 @@
   D.on('change', (c) => {
     if (!ready || c.kind === 'load') return;
     saveDraft();
-    if (S.state.handle && S.state.status !== 'needs-permission') {
+    if (S.state.handle && S.state.status !== 'needs-permission' && !MB.mappy.isLegacyName(S.state.handle.name)) {
       setStatus('pending');
       saveFile();
     }
@@ -132,7 +137,9 @@
         perm = await handle.queryPermission({ mode: 'readwrite' });
       } catch (e) {}
       // The draft is always at least as new as the file, so bring the file up to date if allowed.
-      if (perm === 'granted') {
+      // (An old .json is left alone: the next Save makes a .mappy.)
+      if (MB.mappy.isLegacyName(handle.name)) setStatus('legacy');
+      else if (perm === 'granted') {
         setStatus('pending');
         saveFile();
       } else setStatus('needs-permission');
@@ -142,8 +149,11 @@
 
   // ---- commands ------------------------------------------------------------------------------
 
-  const FILE_TYPES = [{ description: 'World file', accept: { 'application/json': ['.json'] } }];
+  const SAVE_TYPES = [{ description: 'Map Builder map', accept: { [MB.mappy.MIME]: [MB.mappy.EXT] } }];
+  const OPEN_TYPES = [{ description: 'Map Builder map (.mappy, or an older .json)', accept: { [MB.mappy.MIME]: [MB.mappy.EXT], 'application/json': ['.json'] } }];
   const safeName = () => (D.world.meta.name || 'world').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'world';
+  // Save as from an old .json: offer its name, as a .mappy beside it
+  const suggested = () => (S.state.status === 'legacy' && S.state.fileName ? S.state.fileName.replace(/\.json$/i, '') : safeName()) + MB.mappy.EXT;
 
   S.regrant = async function () {
     const h = S.state.handle;
@@ -159,7 +169,15 @@
     if (!HAS_FS) return S.download();
     let h;
     try {
-      h = await window.showSaveFilePicker({ suggestedName: safeName() + '.json', types: FILE_TYPES });
+      const opts = { suggestedName: suggested(), types: SAVE_TYPES };
+      if (S.state.handle) opts.startIn = S.state.handle; // beside the file that is open
+      try {
+        h = await window.showSaveFilePicker(opts);
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw e;
+        delete opts.startIn;
+        h = await window.showSaveFilePicker(opts);
+      }
     } catch (e) {
       return; // picker dismissed
     }
@@ -175,21 +193,27 @@
   };
 
   S.open = async function () {
-    let text, h = null;
+    let file, h = null;
     if (HAS_FS) {
       try {
-        [h] = await window.showOpenFilePicker({ types: FILE_TYPES });
+        [h] = await window.showOpenFilePicker({ types: OPEN_TYPES });
       } catch (e) {
         return;
       }
-      text = await (await h.getFile()).text();
+      file = await h.getFile();
     } else {
-      text = await pickViaInput();
-      if (text == null) return;
+      file = await pickViaInput();
+      if (file == null) return;
     }
-    let world;
+    return S.openFile(file, h);
+  };
+  // Open a picked file (a .mappy or an older .json); h, its handle when the browser gives one.
+  S.openFile = async function (file, h) {
+    let world, kind;
     try {
-      world = D.migrate(JSON.parse(text));
+      const got = await MB.mappy.read(file);
+      kind = got.kind;
+      world = D.migrate(got.world);
     } catch (e) {
       MB.ui.toast('Could not open that file: ' + e.message, 'error');
       return;
@@ -199,8 +223,14 @@
     D.load(world);
     await S.kvSet('draft', world).catch(() => {});
     S.state.handle = h;
-    S.state.fileName = h ? h.name : null;
-    if (h) {
+    S.state.fileName = h ? h.name : file.name || null;
+    if (kind === 'json') {
+      // an older world file: read, never written; Save makes a .mappy beside it
+      if (h) await S.kvSet('handle', h).catch(() => {});
+      else await S.kvDel('handle').catch(() => {});
+      setStatus('legacy', { savedAt: null });
+      MB.ui.toast('Opened an older .json map. Save to keep it as a .mappy (the .json is left as it is).');
+    } else if (h) {
       await S.kvSet('handle', h).catch(() => {});
       let perm = 'prompt';
       try {
@@ -228,15 +258,16 @@
   };
 
   // Fallbacks for browsers without the File System Access API.
-  S.download = function () {
-    const a = U.h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(D.world)], { type: 'application/json' })), download: safeName() + '.json' });
+  S.download = async function () {
+    const blob = await MB.mappy.pack(D.world);
+    const a = U.h('a', { href: URL.createObjectURL(blob), download: suggested() });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
   function pickViaInput() {
     return new Promise((res) => {
-      const inp = U.h('input', { type: 'file', accept: '.json,application/json' });
-      inp.onchange = () => (inp.files[0] ? inp.files[0].text().then(res) : res(null));
+      const inp = U.h('input', { type: 'file', accept: MB.mappy.EXT + ',.json,application/json' });
+      inp.onchange = () => res(inp.files[0] || null);
       inp.click();
     });
   }

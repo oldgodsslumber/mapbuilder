@@ -120,7 +120,7 @@
       h('div', { class: 'brand' }, 'Map Builder'),
       name,
       h('button', { class: 'btn', onclick: UI.newMap, title: 'New map' }, 'New'),
-      h('button', { class: 'btn', onclick: () => S.open(), title: 'Open a world file (Ctrl+O)' }, 'Open'),
+      h('button', { class: 'btn', onclick: () => S.open(), title: 'Open a map: a .mappy, or an older .json (Ctrl+O)' }, 'Open'),
       h('button', { class: 'btn', id: 'save-btn', onclick: UI.save, title: 'Save (Ctrl+S)' }, 'Save'),
       h('span', { class: 'sep' }),
       h('button', { class: 'btn icon', id: 'undo-btn', html: icon('undo', 18), title: 'Undo (Ctrl+Z)', onclick: () => D.undo() }),
@@ -128,7 +128,7 @@
       h('span', { class: 'sep' }),
       ...UI.topbarExtras.map((fn) => fn()),
       h('span', { class: 'grow' }),
-      h('button', { id: 'save-status', class: 'status-pill', onclick: () => S.state.status === 'needs-permission' && S.regrant() }),
+      h('button', { id: 'save-status', class: 'status-pill', onclick: () => (S.state.status === 'needs-permission' || S.state.status === 'legacy') && UI.save() }),
       h('button', { class: 'btn icon', title: 'Keyboard shortcuts', onclick: UI.help }, '?')
     );
   }
@@ -148,11 +148,12 @@
       pending: 'Saving to ' + st.fileName + '…',
       saving: 'Saving to ' + st.fileName + '…',
       'needs-permission': 'Click to keep saving to ' + st.fileName,
+      legacy: 'Opened ' + st.fileName + ' (older format) · click to save it as a .mappy',
       error: 'Could not save: ' + st.error,
     }[st.status];
     pill.textContent = text;
     pill.className = 'status-pill ' + st.status;
-    $('save-btn').textContent = st.handle ? 'Save as' : 'Save';
+    $('save-btn').textContent = st.handle && st.status !== 'legacy' ? 'Save as' : 'Save';
   }
 
   UI.save = function () {
@@ -514,7 +515,7 @@
     const key = e.key.toLowerCase();
     if (mod && key === 's') {
       e.preventDefault();
-      if (!S.state.handle || S.state.status === 'needs-permission') UI.save();
+      if (!S.state.handle || S.state.status === 'needs-permission' || S.state.status === 'legacy') UI.save();
       return;
     }
     if (mod && key === 'o') {
