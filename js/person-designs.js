@@ -217,7 +217,9 @@
     }
     return out;
   };
-  // a seeded random person; keep: {slot or 'skin'/'colours': true} leaves those as they are
+  // a seeded random person; keep: {slot, 'skin', 'hairColor', 'height' or 'colours': true} leaves
+  // those as they are (keeping a top, bottom or shoes keeps their colours too; keeping the hair
+  // keeps the hairstyle, its colour is 'hairColor')
   PD.randomize = function (pd, seed, keep) {
     keep = keep || {};
     let st = (seed >>> 0) || 1;
@@ -241,7 +243,7 @@
     const pick = (list) => list[Math.floor(rnd() * list.length)];
     const c = Object.assign(PD.defaultColors(), pd.colors || {});
     if (!keep.skin) c.skin = pick(PD.SKIN)[1];
-    if (!keep.hair) c.hair = rnd() < 0.12 ? pick(PD.HAIR.slice(8))[1] : pick(PD.HAIR.slice(0, 8))[1];
+    if (!keep.hairColor) c.hair = rnd() < 0.12 ? pick(PD.HAIR.slice(8))[1] : pick(PD.HAIR.slice(0, 8))[1];
     if (!keep.top) {
       c.top = pick(PD.CLOTH)[1];
       do c.top2 = pick(PD.CLOTH)[1]; while (c.top2 === c.top);

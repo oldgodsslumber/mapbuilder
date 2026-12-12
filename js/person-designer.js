@@ -108,7 +108,8 @@
     const opts = [...(slot === 'facialHair' ? [['', 'None']] : []), ...list.map((p) => [p.id, p.name + (p.native ? '' : ' (fitted)')])];
     const piece = PD.piece(frame, slot, now);
     const roles = now ? PD.pieceRoles(frame, slot, now) : [];
-    const colours = (slot === 'facialHair' ? [] : roles).map((r) =>
+    // (the hair colour has its own row under Body, beside the skin; facial hair uses it too)
+    const colours = (slot === 'facialHair' ? [] : roles.filter((r) => r !== 'hair')).map((r) =>
       h('div', { class: 'vd-row pd-sub' }, h('span', null, PD.ROLE_NAMES[r] || r), colourPick(Object.assign(PD.defaultColors(), pd.colors || {})[r], named(r), (v) => setColor(pd, r, v))));
     return h('div', { class: 'pd-slot' },
       h('div', { class: 'vd-row' }, h('span', null, label),
@@ -117,7 +118,7 @@
           ui.select(now || '', opts, (v) => setPart(pd, slot, v || null, label)),
           h('button', { class: 'btn small', title: 'Next', disabled: ids.length < 2, onclick: () => step(1) }, '›')),
         lockBox(slot)),
-      slot === 'facialHair' && now ? h('div', { class: 'note pd-sub' }, 'Uses the hair colour.') : null,
+      (slot === 'facialHair' || slot === 'hair') && now ? h('div', { class: 'note pd-sub' }, 'Uses the hair colour (under Body).') : null,
       piece && !piece.native ? h('div', { class: 'note pd-sub' }, 'Made for the other body and fitted to this head; check it from the side.') : null,
       ...colours);
   }
@@ -147,7 +148,7 @@
       h('div', { class: 'vd-styles' }, PD.FRAMES().map(([f, name]) => ui.chip(name, frame === f, 'Use the ' + name.toLowerCase() + '’s body. Pieces the other body has are swapped for this one’s.', () => frame !== f && upd(PD.withFrame(pd, f), 'Body: ' + name.toLowerCase())))),
       heightRow(pd),
       h('div', { class: 'vd-row' }, h('span', null, 'Skin'), colourPick(c.skin, PD.SKIN, (v) => setColor(pd, 'skin', v)), lockBox('skin')),
-      h('div', { class: 'vd-row' }, h('span', null, 'Hair colour'), colourPick(c.hair, PD.HAIR, (v) => setColor(pd, 'hair', v)), lockBox('hair')),
+      h('div', { class: 'vd-row' }, h('span', null, 'Hair colour'), colourPick(c.hair, PD.HAIR, (v) => setColor(pd, 'hair', v)), lockBox('hairColor', 'Keep this hair colour when you press Randomise')),
       h('div', { class: 'vd-sec' }, 'Clothes and hair'),
       ...PD.SLOTS.map(([slot, label]) => slotRow(pd, slot, label)),
       h('div', { class: 'vd-sec' }, 'Randomise'),
@@ -216,8 +217,19 @@
         h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done'),
       ],
     }));
+    // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) while the window is open: the dialog keeps keys from the map,
+    // so undo and redo are handled here (not while typing in a box: that undoes the typing)
+    const onKey = (e) => {
+      const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
+      if (!mod || (k !== 'z' && k !== 'y') || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') || e.target.isContentEditable) return;
+      e.preventDefault();
+      if (k === 'y' || e.shiftKey) { if (has(D.redo)) D.redo(); } else D.undo();
+      afterHistory();
+    };
+    window.addEventListener('keydown', onKey, true);
     const closeModal = m.close;
     m.close = () => {
+      window.removeEventListener('keydown', onKey, true);
       closeModal();
       if (state.preview) state.preview.dispose();
       state.preview = state.host3d = null;
