@@ -3166,14 +3166,14 @@
   function buildGardens() {
     const Gd = MB.garden;
     if (!Gd) return;
-    const flatParts = [], solidParts = [];
+    const flatParts = [], solidParts = [], plantParts = [];
     const mulch = col(0x4a3828), stem = col(0x3f6b32), pot = col(0x9c5a3c), soil = col(0x3a2c22), steel = col(0x2a2b2d), grillK = col(0x1f2022);
     for (const b of D.list('buildings')) {
       const g = Gd.of(b);
       if (!g) continue;
       let had = gardenCache.get(g);
       if (!had) {
-        const flat = new Geo(), solid = new Geo();
+        const flat = new Geo(), solid = new Geo(), plant = new Geo(); // plants: bumped into, never stood on (walk.js)
         const at = (pu, pv) => g.world(pu, pv);
         const gz = (pu, pv) => { const p = at(pu, pv); return meshGroundAt(p[0], p[1]); };
         const o0 = at(0, 0);
@@ -3243,11 +3243,11 @@
           };
           for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
             const kk = shadeRgb(k, 0.82 + 0.3 * ((j + 0.5) / rings));
-            if (cone) solid.tri(P(i, 0), P(i + 1, 0), P(i, 1), kk);
-            else solid.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), kk);
+            if (cone) plant.tri(P(i, 0), P(i + 1, 0), P(i, 1), kk);
+            else plant.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), kk);
           }
-          if (!cone) for (let i = 0; i < seg; i++) solid.tri(P(i, rings), P(i + 1, rings), w3(c[0], c[1], z0 + h), shadeRgb(k, 1.15));
-          if (!cone) for (let i = 0; i < seg; i++) solid.tri(P(i + 1, 0), P(i, 0), w3(c[0], c[1], z0 + 0.04), shadeRgb(k, 0.7));
+          if (!cone) for (let i = 0; i < seg; i++) plant.tri(P(i, rings), P(i + 1, rings), w3(c[0], c[1], z0 + h), shadeRgb(k, 1.15));
+          if (!cone) for (let i = 0; i < seg; i++) plant.tri(P(i + 1, 0), P(i, 0), w3(c[0], c[1], z0 + 0.04), shadeRgb(k, 0.7));
         };
         // patios first: what stands on a deck stands on its boards
         const decks = [];
@@ -3417,13 +3417,14 @@
             for (const [lu, lv] of [[-0.36, -0.24], [0.36, -0.24], [-0.36, 0.24], [0.36, 0.24]]) put(solid, p.u + lu, p.v + lv, 0.035, 0.035, legLow, 0.12, dark, null, base);
           }
         }
-        had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col } };
+        had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col }, plant: { pos: plant.pos, col: plant.col } };
         gardenCache.set(g, had);
       }
       flatParts.push(had.flat);
       solidParts.push(had.solid);
+      plantParts.push(had.plant);
     }
-    for (const [parts, mat, flat] of [[flatParts, mats.paved, true], [solidParts, mats.flat, false]]) {
+    for (const [parts, mat, flat, kind] of [[flatParts, mats.paved, true, 'paving'], [solidParts, mats.flat, false, 'paving'], [plantParts, mats.flat, false, 'plants']]) {
       const total = parts.reduce((s, p) => s + p.pos.length, 0);
       if (!total) continue;
       const pos = new Float32Array(total), colr = new Float32Array(total);
@@ -3435,7 +3436,7 @@
       g.computeVertexNormals();
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, mat);
-      mesh.userData.kind = 'paving';
+      mesh.userData.kind = kind;
       if (flat) mesh.userData.flat = true;
       mesh.castShadow = !flat;
       groups.furniture.add(mesh);
@@ -5333,11 +5334,11 @@
   }
   // Leaves in clumps: light and dark patches about a metre across over every crown, from the
   // world position, so neighbouring trees never share a pattern. Trunks are dark enough not to show it.
-  function treeDetail(mat) {
+  function treeShade(mat) {
     mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vTW;
+        varying vec3 vTW; varying vec3 vTN;
         float thash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float tnoise(vec3 x) {
           vec3 i = floor(x), f = fract(x);
@@ -5349,6 +5350,12 @@
           float td = length(cameraPosition - vTW), k = 1.0 / (1.0 + td * 0.01);
           float clump = tnoise(vTW * 0.9) * 0.65 + tnoise(vTW * 2.3 + 7.0) * 0.35;
           diffuseColor.rgb *= 1.0 + (clump - 0.5) * 0.5 * k;
+        }`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        {
+          // leaves let light through: a crown's underside glows with sky light instead of going
+          // black under the brown ground half of the hemisphere light (trunks are thin; they barely show it)
+          float under = clamp(-normalize(vTN).y, 0.0, 1.0);
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.55 * under + 0.15) * vec3(0.85, 0.95, 1.0);
         }`);
     };
   }
@@ -6475,7 +6482,7 @@
       mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
       windowDetail(mats.window);
       mats.tree = new THREE.MeshLambertMaterial({ vertexColors: true });
-      treeDetail(mats.tree);
+      treeShade(mats.tree);
       mats.mask = new THREE.ShaderMaterial({
         vertexShader: 'attribute vec3 bid; varying vec3 v; void main(){ v = bid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'varying vec3 v; void main(){ gl_FragColor = vec4(v, 1.0); }',

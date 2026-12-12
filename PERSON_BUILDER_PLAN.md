@@ -80,7 +80,12 @@ man, 2 mm for the woman, from keeping the four strongest bones). Then bump `?v=`
 | Facial hair | full beard | (beard, fitted) |
 | Top | T-shirt, sweater, suit jacket with shirt and tie, raglan tee | sleeveless dress top |
 | Bottom | shorts, jeans, suit trousers, slim trousers | flared skirt |
-| Shoes | shoes and socks, trainers | flats |
+| Shoes | shoes and socks | flats |
+
+"Trainers" (Male_Shirt) turned out to be the same shoe as the casual one. The difference was
+34 shoe faces painted with the eye material and weighted to the shin, which had landed in the
+man's body as eyes. Since 2026-12-12 they go to the shoes, and the identical piece is kept once.
+Designs that still name `trainers` fall back to the shoes.
 
 The woman's wardrobe is thin because the source has one outfit. More women's clothes means
 more source models, or porting the men's garments in Blender; see Next.

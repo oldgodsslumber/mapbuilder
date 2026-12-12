@@ -50,6 +50,7 @@
 
   const isWalking = () => W.state === 'walking';
   W.active = isWalking;
+  W.where = () => ({ x: me.x, y: me.y, z: me.z, ground: me.ground }); // for tests and the console
 
   // ---- the person ------------------------------------------------------------------------------
   function newPerson() {
@@ -178,6 +179,7 @@
   function* indexBuilder(cx, cy) {
     const tris = [], meta = [], grid = new Map();
     const x0 = cx - REGION, x1 = cx + REGION, y0 = cy - REGION, y1 = cy + REGION;
+    let noStand = false; // plants (garden shrubs): bumped into, never stood on
     const add = (ax, ay, ah, bx, by, bh, qx, qy, qh) => {
       const mnx = Math.min(ax, bx, qx), mxx = Math.max(ax, bx, qx), mny = Math.min(ay, by, qy), mxy = Math.max(ay, by, qy);
       if (mxx < x0 || mnx > x1 || mxy < y0 || mny > y1) return;
@@ -186,7 +188,7 @@
       if (nl < 1e-9) return;
       const id = meta.length / 3;
       tris.push(ax, ay, ah, bx, by, bh, qx, qy, qh);
-      meta.push(Math.min(ah, bh, qh), Math.max(ah, bh, qh), Math.abs(nh / nl));
+      meta.push(Math.min(ah, bh, qh), Math.max(ah, bh, qh), noStand ? Math.min(0.7, Math.abs(nh / nl)) : Math.abs(nh / nl));
       const gx0 = Math.floor(Math.max(mnx, x0) / CELL), gx1 = Math.floor(Math.min(mxx, x1) / CELL), gy0 = Math.floor(Math.max(mny, y0) / CELL), gy1 = Math.floor(Math.min(mxy, y1) / CELL);
       for (let gx = gx0; gx <= gx1; gx++) for (let gy = gy0; gy <= gy1; gy++) {
         const k = gx * 73856093 ^ gy * 19349663;
@@ -203,6 +205,7 @@
       if (g.boundingBox == null) g.computeBoundingBox();
       m.updateMatrixWorld();
       const ident = m.matrixWorld.equals(I4), bb = g.boundingBox;
+      noStand = m.userData.kind === 'plants';
       if (ident && (bb.max.x < x0 || bb.min.x > x1 || -bb.min.z < y0 || -bb.max.z > y1)) continue;
       const ix = g.index && g.index.array, n = ix ? ix.length : pos.count, c = [0, 0, 0, 0, 0, 0, 0, 0, 0];
       const flat = ident && !pos.isInterleavedBufferAttribute && pos.itemSize === 3 ? pos.array : null;
@@ -536,7 +539,7 @@
     if (hitM && hitM.face) {
       const p = hitM.point, n = hitM.face.normal.clone().transformDirection(hitM.object.matrixWorld);
       const x = p.x, y = -p.z, top = p.y, g = host.meshGroundAt(x, y);
-      if (Math.abs(n.y) > 0.7 && (top - Math.max(g, waterAt(x, y)) < 0.7 || aimMeshes.roads.has(hitM.object)) && !aimMeshes.bld.has(hitM.object)) {
+      if (Math.abs(n.y) > 0.7 && (top - Math.max(g, waterAt(x, y)) < 0.7 || aimMeshes.roads.has(hitM.object)) && !aimMeshes.bld.has(hitM.object) && hitM.object.userData.kind !== 'plants') {
         // a low, flat top: a sidewalk, step, porch deck, dock or road
         const L = landing(x, y);
         return (target = { x, y, z: Math.max(top, L.z != null ? L.z : top), ok: L.ok, why: L.why || '' });

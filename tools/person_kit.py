@@ -80,7 +80,7 @@ NAMES = {
     ("Male_Casual", "shoes"): ("shoes", "Shoes and socks"),
     ("Male_LongSleeve", "shoes"): ("shoes", "Shoes and socks"),
     ("Male_Suit", "shoes"): ("shoes", "Shoes and socks"),  # same shoe, sock ring under the cuff
-    ("Male_Shirt", "shoes"): ("trainers", "Trainers"),
+    ("Male_Shirt", "shoes"): ("trainers", "Trainers"),  # same shoe as the casual one: dropped as a duplicate
     ("Formal", "body"): ("woman", "Woman"),
     ("Formal", "hair"): ("updo", "Updo with ponytail"),
     ("Formal", "top"): ("sleeveless-bodice", "Sleeveless dress top"),
@@ -111,7 +111,11 @@ def material_role(mat, zone, mesh=""):
         if m in ("socks", "pants"): return "shoes", "socks"
         if m == "skin": return "shoes", "skin"
         return "shoes", "shoes"
-    if m == "eyes" or m == "brown": return "body", "eyes"
+    if m == "eyes" or m == "brown":
+        # the men's files paint the shoes with the eye material: away from the head (shoe faces
+        # weighted mostly to the shin land here, not in the foot zone) it is shoe
+        if zone != "head": return "shoes", "shoes"
+        return "body", "eyes"
     if m == "hair": return "hair", "hair"
     if m == "hair2": return "hair", "hair2"
     if m == "shirt": return "top", "top"
