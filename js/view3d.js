@@ -4072,7 +4072,7 @@
   // painted surface or sports ground, else the bare ground (like sports pieces in rebuildSurfaces).
   function objectStander() {
     const Sf = MB.surfaces, Spt = MB.sports;
-    const surf = (Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : [])] : []).filter((sf) => sf.polygon && sf.polygon.length > 2)
+    const surf = (Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : [])] : []).filter((sf) => sf.polygon && sf.polygon.length > 2)
       .map((sf) => ({ shape: { polygon: sf.polygon, holes: sf.holes || [] }, box: G.bbox(sf.polygon) }));
     let roads = null;
     return (x, y) => {
@@ -4204,7 +4204,7 @@
   function rebuildSurfaces() {
     dropKind('surface');
     const Sf = MB.surfaces, Spt = MB.sports, fields = Spt ? D.list('sports') : [];
-    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : [])] : [];
+    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : [])] : [];
     if (!list.length && !fields.length) return; // pieces with no ground of their own still stand
     const tS = performance.now();
     const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);
@@ -4399,6 +4399,20 @@
       }
       return z;
     };
+    // golf greens: a flagstick in the cup, its flag on the pin (golf.js)
+    if (MB.golf) {
+      const pinK = col(0xf2f2ee), flagK = col(0xd23a2e), cupK = col(0x1b1d1a);
+      for (const a of D.list(MB.golf.PATH)) {
+        if (a.kind !== 'green' || !a.polygon || a.polygon.length < 3) continue;
+        const p = MB.golf.pin(a);
+        if (!p) continue;
+        const g = standOn(p[0], p[1]), ang = ((a.id.charCodeAt(a.id.length - 1) % 8) * Math.PI) / 4;
+        solid.box(p[0], g + 0.004, -p[1], 0.054, 0.004, 0.054, 0, cupK); // the cup
+        solid.box(p[0], g + 1.1, -p[1], 0.012, 1.1, 0.012, 0, pinK); // the pin, 2.2 m
+        const fx = p[0] + Math.cos(ang) * 0.26, fy = p[1] + Math.sin(ang) * 0.26;
+        solid.box(fx, g + 2.02, -fy, 0.25, 0.17, 0.006, Math.atan2(Math.sin(ang), Math.cos(ang)), flagK); // the flag
+      }
+    }
     for (const f of fields) {
       const b = Spt.build(f), Z = (x, y) => meshGroundAt(x, y) + 0.125;
       for (const l of b.prop ? [] : b.lines) { // a play piece's lines are only its plan for the map
@@ -4748,7 +4762,7 @@
     [/^roads\.markings$/, ['trees']],
     [/^buildings$|^lots$|^designs$/, ['buildings', 'trees']],
     [/^styleLibrary\.(buildingTypes|biomes)$/, ['buildings', 'trees', 'style']],
-    [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^biomeRegions$|^meta$|^surfaces$|^sports$|^objects$|^water$/, ['trees']],
+    [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^golf$|^biomeRegions$|^meta$|^surfaces$|^sports$|^objects$|^water$/, ['trees']],
     [/^water$/, ['water']],
     [/^terrain/, ['ground', 'water', 'roads', 'rail', 'buildings', 'trees']],
   ];
@@ -4763,8 +4777,8 @@
     if (/^roads\.|^rail\.|^buildings$|^lots$|^styleLibrary\.roadTypes$/.test(path)) dirty.ground = true;
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
-    if (/^objects$|^vehicleDesigns$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^water$/.test(path)) dirty.objects = true;
-    if (/^surfaces$|^sports$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
+    if (/^objects$|^vehicleDesigns$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^golf$|^water$/.test(path)) dirty.objects = true;
+    if (/^surfaces$|^sports$|^golf$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road throws away the kept paving and the poles
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) {
       dirty.poles = true;
@@ -6148,10 +6162,27 @@
             float on = (1.0 - smoothstep(0.2, 0.3, bl.x)) * step(0.22, bl.z);
             c = mix(c, bloom, on * mid);
             c = mix(c, vec3(0.5, 0.36, 0.34), 0.3 * (1.0 - mid));
-          } else { // sports turf: mown in stripes
+          } else if (pat < 13.5) { // sports turf: mown in stripes
             float stripe = mod(floor(q.x / 4.572), 2.0);
             c *= mix(1.0, 0.92 + 0.16 * stripe, far);
             c *= 1.0 + (grit - 0.5) * 0.14 * mid + (speck - 0.5) * 0.14 * fine;
+          } else if (pat < 14.5) { // beach sand, rippled (its wet edge and wrack line below)
+            c *= 1.0 + (sno(vec2(q.x * 0.5 + sno(q * 0.3) * 2.0, q.y * 4.5)) - 0.5) * 0.1 * mid + (speck - 0.5) * 0.1 * fine;
+          } else if (pat < 15.5) { // golf fairway: mown in wide stripes down its length
+            float stripe = mod(floor(q.y / 6.0), 2.0);
+            c *= mix(1.0, 0.84 + 0.32 * stripe, far);
+            c *= 1.0 + (sno(q * 0.25) - 0.5) * 0.06 * mid + (speck - 0.5) * 0.08 * fine;
+          } else if (pat < 16.5) { // golf green: close-cut, crossed both ways
+            float chk = mod(floor(q.x / 1.6) + floor(q.y / 1.6), 2.0);
+            c *= mix(1.0, 0.96 + 0.08 * chk, far);
+            c *= 1.0 + (speck - 0.5) * 0.04 * fine;
+          } else if (pat < 17.5) { // rough: long grass in tufts and patches
+            c *= 1.0 + (sno(q * 0.6) - 0.5) * 0.26 * mid + (sno(q * 3.1) - 0.5) * 0.2 * fine + (speck - 0.5) * 0.24 * fine;
+            c = mix(c, c * vec3(1.08, 1.05, 0.8), smoothstep(0.62, 0.8, sno(q * 0.35 + 7.0)) * 0.5 * mid);
+          } else { // tee box: close-cut in narrow stripes
+            float stripe = mod(floor(q.y / 1.5), 2.0);
+            c *= mix(1.0, 0.94 + 0.12 * stripe, far);
+            c *= 1.0 + (speck - 0.5) * 0.06 * fine;
           }
           if (beach > 0.5) {
             // wet sand by the water, a pale line of dried weed and shells at the top of the tide

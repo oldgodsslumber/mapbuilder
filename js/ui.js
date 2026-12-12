@@ -246,7 +246,7 @@
   const TABS = {
     road: { name: 'Road', tools: ['road', 'marking', 'footpath'], icon: 'road', tip: 'Roads, markings and lanes, footpaths' },
     train: { name: 'Train', tools: ['rail', 'station'], icon: 'rail', tip: 'Rail and stations' },
-    landscape: { name: 'Landscape', tools: ['greenery', 'trees', 'surface'], icon: 'greenery', tip: 'Greenery, trees and surfaces' },
+    landscape: { name: 'Landscape', tools: ['greenery', 'trees', 'surface', 'golf'], icon: 'greenery', tip: 'Greenery, trees, surfaces and golf courses' },
   };
   const BAR = [
     ['land', ['reference', 'terrain', 'water', 'generate']],

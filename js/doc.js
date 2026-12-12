@@ -55,6 +55,7 @@
     def(w.rail, 'lines', []);
     def(w.rail, 'stations', []);
     def(w, 'greenery', []);
+    def(w, 'golf', []);
     def(w, 'trees', []);
     def(w, 'treeAreas', []);
     def(w, 'treeRemovals', []);

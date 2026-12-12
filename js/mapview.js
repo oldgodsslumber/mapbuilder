@@ -15,6 +15,7 @@
   MV.THEMES = {
     light: {
       name: 'Light', land: '#f2efe9', water: '#aad3df', park: '#c8e6b4', forest: '#aed6a0', lawn: '#d8eec8', farmland: '#eef0d5',
+      golf: { rough: '#c2e2ac', fairway: '#b4dc98', tee: '#a9d68b', green: '#9fd27f', bunker: '#f1e6c4' },
       building: '#dedbd3', buildingLine: '#c8c4ba', parking: '#e6e3dc', pitch: '#b7dba0', pitchLine: '#9cc884',
       lot: { commercial: '#fbeedd', office: '#e6eef8', industrial: '#e9e6ea', civic: '#f1e4f3' },
       road: { highway: ['#f8b25c', '#d98d2e'], primary: ['#fde293', '#e3bf58'], secondary: ['#ffffff', '#c4c0b6'], local: ['#ffffff', '#d0ccc3'], service: ['#f8f6f2', '#d6d2c9'], dirt: ['#e6d9bb', '#c4b388'] },
@@ -24,6 +25,7 @@
     },
     dark: {
       name: 'Dark', land: '#242f3e', water: '#17263c', park: '#263c3f', forest: '#1f3a37', lawn: '#2a4144', farmland: '#2d3640',
+      golf: { rough: '#283f3c', fairway: '#2e4a40', tee: '#325044', green: '#365648', bunker: '#4a4a40' },
       building: '#2f3b4c', buildingLine: '#3a475a', parking: '#2b3545', pitch: '#2c4a44', pitchLine: '#37594f',
       lot: { commercial: '#30323f', office: '#28364a', industrial: '#2c3340', civic: '#322f45' },
       road: { highway: ['#746855', '#1f2835'], primary: ['#5d5a4c', '#1f2835'], secondary: ['#3d4c5f', '#212a37'], local: ['#38414e', '#212a37'], service: ['#313a46', '#232c39'], dirt: ['#3b3a35', '#232c39'] },
@@ -128,6 +130,7 @@
     const green = D.list('greenery');
     for (const kind of ['farmland', 'lawn', 'park', 'forest']) fillShapes(green.filter((g) => g.kind === kind), th[kind]);
     fillShapes(green.filter((g) => !['farmland', 'lawn', 'park', 'forest'].includes(g.kind)), th.park);
+    if (MB.golf) for (const kd of ['rough', 'fairway', 'tee', 'green', 'bunker']) fillShapes(D.list('golf').filter((a) => a.kind === kd), th.golf[kd]);
     fillShapes(D.list('water'), th.water);
 
     // a faint tint under shops, offices, industry and civic lots

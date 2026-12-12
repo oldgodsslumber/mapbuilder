@@ -252,6 +252,8 @@
     out.vehicleDesigns = U.clone(w.vehicleDesigns || []);
     out.pois = w.pois.map((p) => Object.assign(U.clone(p), { z: zAt(p.x, p.y), tile: tileKey(p.x, p.y) }));
     out.greenery = U.clone(w.greenery);
+    out.golf = U.clone(w.golf || []); // tee boxes, fairways, greens, rough, bunkers (kind), with each green's pin
+    for (const a of out.golf) if (a.kind === 'green' && MB.golf) a.pin = MB.golf.pin(a);
 
     // trees: single trees (hand-placed, street, yard) listed one by one; forests, parks and
     // lawns as density areas the engine fills with its own foliage tools
@@ -289,7 +291,7 @@
     out.trees = trees;
 
     // ---- style-name manifest: every name an engine has to map to a real asset
-    const m = { wallMaterials: new Map(), windowStyles: new Map(), roofTypes: new Map(), roofMaterials: new Map(), buildingFeatures: new Map(), buildingTypes: new Map(), biomes: new Map(), treeSpecies: new Map(), roadSurfaces: new Map(), roadTypes: new Map(), railTypes: new Map(), railGrades: new Map(), waterKinds: new Map(), greeneryKinds: new Map(), poiTypes: new Map(), designs: new Map() };
+    const m = { wallMaterials: new Map(), windowStyles: new Map(), roofTypes: new Map(), roofMaterials: new Map(), buildingFeatures: new Map(), buildingTypes: new Map(), biomes: new Map(), treeSpecies: new Map(), roadSurfaces: new Map(), roadTypes: new Map(), railTypes: new Map(), railGrades: new Map(), waterKinds: new Map(), greeneryKinds: new Map(), golfKinds: new Map(), poiTypes: new Map(), designs: new Map() };
     for (const b of out.buildings) {
       const r = b.resolved;
       count(m.wallMaterials, r.wallMaterial);
@@ -314,6 +316,7 @@
     }
     for (const x of w.water) count(m.waterKinds, x.kind);
     for (const x of w.greenery) count(m.greeneryKinds, x.kind);
+    for (const x of w.golf || []) count(m.golfKinds, x.kind);
     for (const x of w.pois) count(m.poiTypes, x.type);
     for (const r of w.biomeRegions) count(m.biomes, r.biome);
     count(m.biomes, w.meta.baseBiome);
