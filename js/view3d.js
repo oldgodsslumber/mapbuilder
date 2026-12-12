@@ -1356,6 +1356,7 @@
   // and glass), shop (glazed ground floor only), house, or block (everything else of size).
   function facadeKind(r, type, fp, fh) {
     const ws = r.windowStyle, ch = B.character(type);
+    if (B.BOATS.includes(ch)) return 'block'; // a boat shed is a wooden barn of a building, not a steel shed
     if (B.WORKS.includes(ch)) return 'industrial';
     if (ch === 'church') return 'hall';
     if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy') return 'shop';
@@ -1610,7 +1611,7 @@
       roofPitch = 1;
       roofCap = Infinity;
     }
-    if (peak !== false && !lowDetail && wc === 'siding' && !/log/.test(r.wallMaterial || '') && !(r.spire > 0)) band(geo, roofPoly, top - 0.27, top - 0.01, 0.03, trim); // the frieze board under the eaves
+    if (peak !== false && !lowDetail && wc === 'siding' && !/log/.test(r.wallMaterial || '') && !(r.spire > 0)) band(geo, roofPoly, top - 0.32, top - 0.07, 0.03, trim); // the frieze board under the eaves
     if (peak === false) {
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
@@ -1975,6 +1976,7 @@
           const wh = Math.min(sp[1], fh - 0.5), ww = Math.min(sp[0], plan.pitch - 0.35);
           if (ww < 0.4) continue;
           if (sp === WINDOWS.storefront) zc = part.base + f * fh + wh / 2 + 0.35;
+          else if (B.BOATS.includes(chr) && f === 0) zc = part.base + Math.min(fh * 0.55, 1.0 + wh / 2); // a shed's windows at eye height, not up under its tall eaves
           const pn = panesFor(sp, r.windowStyle);
           for (const d of plan.cols) {
             if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
@@ -1984,7 +1986,7 @@
       }
     }
     const yd = !rules && !b._sec && MB.furniture && MB.furniture.yard ? MB.furniture.yard(b) : null;
-    if (yd && (yd.docks.length || yd.bays.length)) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
+    if (yd && (yd.docks.length || yd.bays.length || (yd.boatDoors && yd.boatDoors.length))) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
     const pd = !rules && !b._sec && MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
     if (pd && pd.window) driveWindow(geo, wins, winStart, pd, z0, trim, col(pd.brand));
     if (!lowDetail && fk !== 'band' && !(B.character(type) === 'office' && r.floors > 6)) windowTrim(geo, wins, winStart, wc, r.wallMaterial, wallCol); // office towers and glass fronts have none
@@ -2157,7 +2159,7 @@
     if (fi < 0) return;
     const a = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - a[0], q[1] - a[1]);
     const tx = (q[0] - a[0]) / len, ty = (q[1] - a[1]) / len, nx = ty, ny = -tx;
-    for (let i = wins.length - 1; i >= from; i--) {
+    for (let i = wins.length - 1; i >= from && !yd.boat; i--) {
       const w = wins[i];
       // (a works of several floors keeps the windows of its upper floors)
       if (w.nx * nx + w.ny * ny > 0.99 && Math.abs((w.x - a[0]) * nx + (w.y - a[1]) * ny) < 0.3 && (r.floors < 2 || w.z < z0 + fh)) wins.splice(i, 1);
@@ -2168,6 +2170,29 @@
     };
     const at = (d, z, w, h, k, frame, role, extra) => wins.push(Object.assign({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame, solid: role >= 2, role }, extra));
     const door = col(0xb4b8bc), dframe = col(0x8f9498), glass = col(0x26323e);
+    if (yd.boat) {
+      // a boat shed keeps its windows; its tall boat door (a pair of board doors) and a person door
+      // beside it take the place of whatever stood there
+      const clear = (d, hw, ztop) => {
+        for (let i = wins.length - 1; i >= from; i--) {
+          const w = wins[i];
+          if (w.nx * nx + w.ny * ny > 0.99 && Math.abs((w.x - a[0]) * nx + (w.y - a[1]) * ny) < 0.3 && w.z - w.h / 2 < ztop && Math.abs((w.x - a[0]) * tx + (w.y - a[1]) * ty - d) < hw + w.w / 2) wins.splice(i, 1);
+        }
+      };
+      for (const bd of yd.boatDoors) {
+        const d = along(bd.u), h = Math.min(fh - 0.8, bd.w * 1.05);
+        if (d - bd.w / 2 < 0.3 || d + bd.w / 2 > len - 0.3) continue;
+        clear(d, bd.w / 2 + 0.25, z0 + h + 0.3);
+        const paint = ['#5e4a36', '#2f4a3a', '#7a2f2a', '#3d4a5a', '#8a7a62', '#4a3d30'][Math.floor(Math.abs(Math.sin(bd.u * 12.9898 + len) * 43758.5)) % 6];
+        at(d, z0 + h / 2, bd.w, h, col(paint), trim, 2.9);
+        const dm = along(bd.man);
+        if (dm > 0.8 && dm < len - 0.8) {
+          clear(dm, 0.7, z0 + 2.4);
+          at(dm, z0 + 1.05, 0.95, 2.1, col(paint), trim, 2.2);
+        }
+      }
+      return;
+    }
     for (const du of yd.docks) at(along(du), z0 + 1.2 + 1.45, 2.7, 2.9, door, dframe, 2.8);
     // a workshop's bays: tall roll-up doors at ground level
     for (const bu of yd.bays) at(along(bu), z0 + 2.05, 3.6, 4.0, door, dframe, 2.8);
@@ -2868,11 +2893,13 @@
     if (!Fu.yard) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
-    const asphalt = col(0x5a5957), track = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
+    const asphalt0 = col(0x5a5957), track0 = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
+    const gravel = col(0x8e8676), rut = col(0x6f675a); // a boatyard's ground: crushed stone, rutted where the trailers run
     const black = col(0x1e1f21), steel = col(0x8b8e94), head = col(0xcfd2d6), tyre = col(0x232426), legs = col(0x55585c);
     for (const b of D.list('buildings')) {
       const y = Fu.yard(b);
       if (!y) continue;
+      const asphalt = y.gravel ? gravel : asphalt0, track = y.gravel ? rut : track0;
       const vx = y.world(0, 1), v0w = y.world(0, 0), vd = [vx[0] - v0w[0], vx[1] - v0w[1]];
       const angV = Math.atan2(-vd[0], -vd[1]); // a box's local z along the lot's depth
       const gz = (p) => meshGroundAt(p[0], p[1]);
@@ -2891,6 +2918,7 @@
       sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
       if (y.lane) sheet(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1, asphalt, 0.07);
       if (y.back) sheet(y.back.u0, y.back.u1, y.back.v0, y.back.v1, apronK, 0.07);
+      for (const ga of y.gravelAreas || []) sheet(ga[0], ga[1], ga[2], ga[3], gravel, 0.068);
       // the gateway: across the sidewalk at its height, then a short ramp down into the yard
       const g0 = y.gate.u0, g1 = y.gate.u1;
       if (y.seg) {
@@ -2904,8 +2932,8 @@
           return w3(p[0], p[1], gz(p) + 0.07);
         };
         if (y.apron > 0.05) {
-          pave.quad(A(g0, -y.apron, top), A(g1, -y.apron, top), A(g1, 0, top), A(g0, 0, top), asphalt);
-          curbLip(pave, A, g0, g1, -y.apron, top, rz, asphalt);
+          pave.quad(A(g0, -y.apron, top), A(g1, -y.apron, top), A(g1, 0, top), A(g0, 0, top), asphalt0);
+          curbLip(pave, A, g0, g1, -y.apron, top, rz, asphalt0);
         }
         pave.quad(A(g0, 0, top), A(g1, 0, top), G1(g1), G1(g0), asphalt);
         sheet(y.court.u0, g0, 0, 0.9, asphalt, 0.07);
@@ -3673,6 +3701,213 @@
         geo.tri(cs[i], cs[(i + 1) % 4], ap, i % 2 ? shadeRgb(k, 0.86) : k);
         geo.tri(cs[(i + 1) % 4], cs[i], ap, shadeRgb(k, 0.7));
       }
+      return;
+    }
+    // ---- boatyard props (furniture.js boatyard) ----
+    // a point in the prop's own frame: l along its length (+ toward the bow), s across, z up from g
+    const bowS = o.bow || 1;
+    const P3 = (l, s2, z) => {
+      const p = y.world(o.u + s2, o.v + bowS * l);
+      return w3(p[0], p[1], g + z);
+    };
+    // a square bar between two points of the prop's frame
+    const bar = (l0, s0, z0b, l1, s1, z1, r, kk) => {
+      const A = P3(l0, s0, z0b), Bq = P3(l1, s1, z1), d = [Bq[0] - A[0], Bq[1] - A[1], Bq[2] - A[2]];
+      const dl = Math.hypot(d[0], d[1], d[2]) || 1, ax = d.map((x) => x / dl);
+      const up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+      let e1 = [ax[1] * up[2] - ax[2] * up[1], ax[2] * up[0] - ax[0] * up[2], ax[0] * up[1] - ax[1] * up[0]];
+      const e1l = Math.hypot(...e1) || 1;
+      e1 = e1.map((x) => (x / e1l) * r);
+      const e2 = [ax[1] * e1[2] - ax[2] * e1[1], ax[2] * e1[0] - ax[0] * e1[2], ax[0] * e1[1] - ax[1] * e1[0]];
+      const c4 = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => [e1[0] * i + e2[0] * j, e1[1] * i + e2[1] * j, e1[2] * i + e2[2] * j]);
+      for (let i = 0; i < 4; i++) {
+        const a1 = c4[i], b1 = c4[(i + 1) % 4];
+        geo.quad([A[0] + a1[0], A[1] + a1[1], A[2] + a1[2]], [A[0] + b1[0], A[1] + b1[1], A[2] + b1[2]], [Bq[0] + b1[0], Bq[1] + b1[1], Bq[2] + b1[2]], [Bq[0] + a1[0], Bq[1] + a1[1], Bq[2] + a1[2]], kk);
+      }
+    };
+    if (o.t === 'boat' || o.t === 'frame') {
+      const L = o.len, Bm = o.w, H = o.h, st = o.style || 'power', skiff = st === 'skiff', frame = o.t === 'frame';
+      const keelD = o.keel ? L * 0.13 + 0.3 : 0;
+      const base = frame ? 0.55 : o.stand === 'trailer' ? 0.62 : o.stand === 'horses' ? 0.78 : o.keel ? keelD + 0.28 : 0.85; // the hull's lowest point, up off the ground
+      const N = 9, tr = skiff ? 0.62 : o.keel ? 0.62 : 0.86; // the transom's share of the beam
+      const sec = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, hb = (Bm / 2) * (t < 0.5 ? tr + (1 - tr) * Math.sin((t / 0.5) * Math.PI / 2) : Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.5) ** 2.2)));
+        const zk = base + H * 0.62 * Math.max(0, (t - 0.72) / 0.28) ** 1.6, zs = base + H * (1 + 0.18 * t * t);
+        const vee = skiff ? 0.2 : o.keel ? 0.55 : 0.4;
+        sec.push({ l: -L / 2 + L * t, pts: [[-hb, zs], [-hb * 0.82, zk + (zs - zk) * vee], [0, zk], [hb * 0.82, zk + (zs - zk) * vee], [hb, zs]] });
+      }
+      const hullK = k, bottomK = col(['#7a2a24', '#1f2f4a', '#26282b', '#7a2a24', '#3a4a2f'][Math.floor(Math.abs(o.u * 7.3 + o.v * 3.1)) % 5]);
+      const innerK = skiff ? col(0xcfc6b0) : shadeRgb(k, 0.8);
+      if (frame) {
+        // a hull in frame: the keel timber, the stem and transom, and the ribs, bare wood
+        const wood = k, dk = shadeRgb(k, 0.82);
+        bar(-L / 2, 0, base, L / 2, 0, base + H * 0.62, 0.1, dk);
+        bar(L / 2, 0, base + H * 0.62, L / 2 + 0.15, 0, base + H * 1.2, 0.08, dk);
+        for (let i = 1; i < N; i++) {
+          const sc = sec[i], p = sc.pts;
+          for (let j = 0; j < 4; j++) bar(sc.l, p[j][0], p[j][1], sc.l, p[j + 1][0], p[j + 1][1], 0.05, wood);
+        }
+        for (const side of [-1, 1]) for (let i = 1; i < N - 1; i++) bar(sec[i].l, side * sec[i].pts[4][0] * -1, sec[i].pts[4][1], sec[i + 1].l, side * sec[i + 1].pts[4][0] * -1, sec[i + 1].pts[4][1], 0.05, dk); // the sheer clamps
+        const p0 = sec[0].pts;
+        for (let j = 0; j < 4; j++) bar(sec[0].l, p0[j][0], p0[j][1], sec[0].l, p0[j + 1][0], p0[j + 1][1], 0.06, dk);
+        // the building stocks under it
+        for (const lf of [-0.3, 0.05, 0.35]) bar(L * lf, -0.6, 0.15, L * lf, 0.6, 0.15, 0.13, col(0x6b5a44));
+        return;
+      }
+      // the hull: two bands a side, bottom paint below the chine, the hull colour above; the transom
+      for (let i = 0; i < N; i++) {
+        const a1 = sec[i], b1 = sec[i + 1];
+        for (let j = 0; j < 4; j++) {
+          const kk = j === 1 || j === 2 ? (skiff ? shadeRgb(hullK, 0.9) : bottomK) : hullK;
+          geo.quad(P3(a1.l, a1.pts[j][0], a1.pts[j][1]), P3(a1.l, a1.pts[j + 1][0], a1.pts[j + 1][1]), P3(b1.l, b1.pts[j + 1][0], b1.pts[j + 1][1]), P3(b1.l, b1.pts[j][0], b1.pts[j][1]), kk);
+        }
+        if (!skiff && st !== 'wrap') {
+          // a boot stripe along the waterline
+          const f = 0.32, z = (pt) => [pt[0] * 1.01, pt[1]];
+          for (const side of [1, 3]) {
+            const lerp = (sc) => { const q0 = sc.pts[side], q1 = sc.pts[side === 1 ? 0 : 4]; return z([q0[0] + (q1[0] - q0[0]) * f, q0[1] + (q1[1] - q0[1]) * f]); };
+            const lerp2 = (sc) => { const q0 = sc.pts[side], q1 = sc.pts[side === 1 ? 0 : 4]; return z([q0[0] + (q1[0] - q0[0]) * (f + 0.07), q0[1] + (q1[1] - q0[1]) * (f + 0.07)]); };
+            const pa = lerp(a1), pb = lerp(b1), qa = lerp2(a1), qb = lerp2(b1);
+            geo.quad(P3(a1.l, pa[0], pa[1]), P3(b1.l, pb[0], pb[1]), P3(b1.l, qb[0], qb[1]), P3(a1.l, qa[0], qa[1]), col(0x1d2a3a));
+          }
+        }
+      }
+      const s0 = sec[0];
+      geo.tri(P3(s0.l, s0.pts[0][0], s0.pts[0][1]), P3(s0.l, s0.pts[1][0], s0.pts[1][1]), P3(s0.l, s0.pts[2][0], s0.pts[2][1]), hullK);
+      geo.tri(P3(s0.l, s0.pts[2][0], s0.pts[2][1]), P3(s0.l, s0.pts[3][0], s0.pts[3][1]), P3(s0.l, s0.pts[4][0], s0.pts[4][1]), hullK);
+      geo.tri(P3(s0.l, s0.pts[0][0], s0.pts[0][1]), P3(s0.l, s0.pts[2][0], s0.pts[2][1]), P3(s0.l, s0.pts[4][0], s0.pts[4][1]), hullK);
+      const sheer = (sc, side) => [sc.l, sc.pts[side ? 4 : 0][0], sc.pts[side ? 4 : 0][1]];
+      if (skiff) {
+        // open: a floor, a seat across, the gunwales
+        const fz = base + 0.18;
+        geo.quad(P3(-L * 0.42, -Bm * 0.3, fz), P3(L * 0.3, -Bm * 0.25, fz), P3(L * 0.3, Bm * 0.25, fz), P3(-L * 0.42, Bm * 0.3, fz), innerK);
+        bar(0, -Bm * 0.44, base + H * 0.82, 0, Bm * 0.44, base + H * 0.82, 0.07, shadeRgb(hullK, 0.85));
+        for (const sd of [0, 1]) for (let i = 0; i < N; i++) { const a2 = sheer(sec[i], sd), b2 = sheer(sec[i + 1], sd); bar(a2[0], a2[1], a2[2], b2[0], b2[1], b2[2], 0.04, col(0x8a6a44)); }
+      } else if (st === 'wrap') {
+        // winter-wrapped: a white shrink-wrap tent over the deck, from a ridge on a frame to the sheer
+        const rz = (t) => base + H * 1.12 + Bm * 0.42 * Math.sin(Math.min(1, t / 0.15) * Math.PI / 2) * (1 - Math.max(0, (t - 0.85) / 0.15));
+        for (let i = 0; i < N; i++) {
+          const a1 = sec[i], b1 = sec[i + 1], ta = i / N, tb = (i + 1) / N;
+          for (const sd of [0, 1]) {
+            const a2 = sheer(a1, sd), b2 = sheer(b1, sd);
+            geo.quad(P3(a2[0], a2[1], a2[2]), P3(b2[0], b2[1], b2[2]), P3(b1.l, 0, rz(tb)), P3(a1.l, 0, rz(ta)), i % 2 ? col(0xeef1f3) : col(0xf6f8f9));
+          }
+        }
+        geo.tri(P3(sec[0].l, sec[0].pts[0][0], sec[0].pts[0][1]), P3(sec[0].l, sec[0].pts[4][0], sec[0].pts[4][1]), P3(sec[0].l, 0, rz(0)), col(0xe6eaec));
+      } else {
+        // decked: the deck at the sheer, a cabin trunk (a sailboat's low and long, a cruiser's taller
+        // with a windscreen forward), a rail of stanchions on a sailboat
+        const deckK = col(0xe9e6dc);
+        for (let i = 0; i < N; i++) {
+          const a1 = sec[i], b1 = sec[i + 1], a0 = sheer(a1, 0), a4 = sheer(a1, 1), b0 = sheer(b1, 0), b4 = sheer(b1, 1);
+          geo.quad(P3(a0[0], a0[1], a0[2]), P3(b0[0], b0[1], b0[2]), P3(b4[0], b4[1], b4[2]), P3(a4[0], a4[1], a4[2]), deckK);
+        }
+        const dz = base + H * 1.04;
+        const cab = (l0, l1, hw, hz, kk) => {
+          const c2 = y.world(o.u, o.v + bowS * (l0 + l1) / 2);
+          geo.box(c2[0], g + dz + hz / 2, -c2[1], hw, hz / 2, Math.abs(l1 - l0) / 2, angV, kk);
+        };
+        if (st === 'sail') {
+          cab(-L * 0.12, L * 0.2, Bm * 0.3, 0.5, deckK);
+          const c2 = y.world(o.u, o.v + bowS * L * 0.04);
+          geo.box(c2[0], g + dz + 0.33, -c2[1], Bm * 0.305, 0.07, L * 0.12, angV, col(0x2a3038)); // the ports
+        } else {
+          cab(-L * 0.05, L * 0.22, Bm * 0.36, 1.05, deckK);
+          const c2 = y.world(o.u, o.v + bowS * L * 0.215);
+          geo.box(c2[0], g + dz + 0.75, -c2[1], Bm * 0.34, 0.24, 0.04, angV, col(0x2a3038)); // the windscreen
+          // an outboard or two on the transom
+          if (L < 9.5) for (const sd of (L > 7.5 ? [-0.35, 0.35] : [0])) {
+            const op = y.world(o.u + sd, o.v - bowS * (L / 2 + 0.25));
+            geo.box(op[0], g + base + H * 0.6, -op[1], 0.22, H * 0.55, 0.28, angV, col(0xe8e8e4));
+            geo.box(op[0], g + base - 0.1, -op[1], 0.07, 0.4, 0.14, angV, col(0x3a3d42));
+          }
+        }
+      }
+      // a sailboat's fin keel and rudder, standing on blocks
+      if (o.keel) {
+        const kb = col(0x2a2a2a);
+        for (let i = 0; i < 4; i++) {
+          const l0 = -L * 0.08 + (L * 0.2 * i) / 4, l1 = -L * 0.08 + (L * 0.2 * (i + 1)) / 4;
+          geo.quad(P3(l0, 0, 0.28 + i * 0.03), P3(l1, 0, 0.28 + (i + 1) * 0.03), P3(l1 + L * 0.05, 0, base + 0.08), P3(l0 + L * 0.05, 0, base + 0.08), bottomK);
+        }
+        const kc = y.world(o.u, o.v + bowS * L * 0.04);
+        geo.box(kc[0], g + 0.14, -kc[1], 0.35, 0.14, L * 0.13, angV, col(0x6b5a44)); // blocks under the keel
+        bar(-L * 0.38, 0, base + H * 0.1, -L * 0.42, 0, base - keelD * 0.55, 0.07, kb);
+      }
+      // the stands
+      const zc = (l) => base + H * 0.3;
+      if (o.stand === 'jack' || o.stand === 'cradle') {
+        const sk = o.stand === 'cradle' ? col(0x3c5f7d) : col(0x6a6d70);
+        for (const lf of [-0.25, 0.22]) for (const sd of [-1, 1]) {
+          const hb = Bm / 2 * 0.86, l = L * lf;
+          bar(l, sd * (hb + 0.45), 0, l, sd * hb * 0.9, zc(l), 0.035, sk);
+          if (o.stand === 'cradle') bar(l, sd * (hb + 0.45), 0.06, l, 0, 0.06, 0.07, sk);
+        }
+      } else if (o.stand === 'trailer') {
+        const tk = col(0x9aa0a6);
+        for (const sd of [-0.45, 0.45]) bar(-L * 0.46, sd, 0.42, L * 0.42, sd, 0.42, 0.06, tk);
+        bar(L * 0.42, -0.45, 0.42, L / 2 + 1.3, 0, 0.42, 0.06, tk);
+        bar(L / 2 + 1.3, 0, 0.42, L / 2 + 1.3, 0, 0.05, 0.05, tk); // the jack
+        for (const sd of [-1, 1]) {
+          const wp = y.world(o.u + sd * (Bm / 2 * 0.75 + 0.18), o.v - bowS * L * 0.08);
+          geo.box(wp[0], g + 0.33, -wp[1], 0.11, 0.33, 0.33, angV, col(0x232426));
+          geo.box(wp[0], g + 0.6, -wp[1], 0.16, 0.05, 0.5, angV, tk); // the fender
+        }
+        for (const sd of [-1, 1]) bar(-L * 0.3, sd * Bm * 0.28, 0.45, L * 0.2, sd * Bm * 0.28, base + 0.05, 0.05, col(0x4a3d30)); // bunks
+      } else if (o.stand === 'horses') {
+        const hk = col(0x9a7a4c);
+        for (const lf of [-0.22, 0.22]) {
+          const l = L * lf;
+          bar(l, -Bm * 0.55, base - 0.04, l, Bm * 0.55, base - 0.04, 0.05, hk);
+          for (const sd of [-1, 1]) for (const dl of [-0.18, 0.18]) bar(l + dl, sd * Bm * 0.5, 0, l, sd * Bm * 0.45, base - 0.08, 0.025, hk);
+        }
+      }
+      // a mast stepped, with its boom; or none (it is laid in the rack)
+      if (o.mast > 0 && st === 'sail') {
+        const mp = y.world(o.u, o.v + bowS * L * 0.16), dz = base + H * 1.04;
+        cyl(geo, mp[0], mp[1], g + dz, g + dz + o.mast, 0.07, 6, col(0xc9ccd0), col(0xc9ccd0));
+        bar(L * 0.16, 0, dz + 1.25, -L * 0.25, 0, dz + 1.15, 0.055, col(0xb0b4b8));
+        bar(L * 0.16, 0, dz + o.mast - 0.2, L / 2, 0, base + H * 1.18, 0.012, col(0x8a8e92)); // the forestay
+        bar(L * 0.16, 0, dz + o.mast - 0.2, -L / 2 + 0.2, 0, base + H * 1.05, 0.012, col(0x8a8e92)); // the backstay
+      }
+      return;
+    }
+    if (o.t === 'lumber') {
+      // boards stacked with stickers between the layers, on bearers off the ground
+      const n = Math.max(2, Math.round(o.h / 0.2));
+      for (let i = 0; i < n; i++) {
+        geo.box(c[0], g + 0.15 + i * 0.2 + 0.07, -c[1], hx - (i % 2) * 0.03, 0.07, hz - (i % 3) * 0.08, angV, i % 2 ? k : shadeRgb(k, 0.9));
+      }
+      for (const dl of [-o.len * 0.38, 0, o.len * 0.38]) part(dl, 0.08, 0, 0.15, col(0x6b5a44), -0.05);
+      return;
+    }
+    if (o.t === 'dinghy-rack') {
+      // a timber rack two arms deep, a dinghy or kayak upside down on each arm
+      const rk = k, L = o.len, W = o.w;
+      for (const lf of [-0.42, 0, 0.42]) {
+        bar(L * lf, -0.08, 0, L * lf, -0.08, o.h, 0.06, rk);
+        for (let lv = 0; lv < 3; lv++) bar(L * lf, -0.1, 0.45 + lv * 0.75, L * lf, W, 0.45 + lv * 0.75, 0.04, rk);
+      }
+      const DK = ['#e1c56a', '#d24a2e', '#2f7a9a', '#f0ede4', '#5b7a52', '#c9ccd0'];
+      for (let lv = 0; lv < 3; lv++) {
+        if ((o.u * 13 + lv * 7) % 5 < 1) continue;
+        const kk = col(DK[Math.floor(Math.abs(o.u * 3.7 + lv * 5.3 + o.v)) % DK.length]);
+        const z = 0.5 + lv * 0.75, kay = lv === 2;
+        const hw = kay ? 0.3 : 0.6, hl = kay ? L * 0.48 : L * 0.36;
+        // upside down: a ridge (the keel) up the middle, the gunwales down on the arms
+        for (const sd of [-1, 1]) geo.quad(P3(-hl, W / 2 + sd * hw, z), P3(hl, W / 2 + sd * hw * 0.2, z), P3(hl * 0.9, W / 2, z + hw * 0.6), P3(-hl * 0.95, W / 2, z + hw * 0.6), kk);
+      }
+      return;
+    }
+    if (o.t === 'mast-rack') {
+      // masts laid down on trestles, a few to a rack
+      const L = o.len;
+      for (const lf of [-0.4, 0, 0.4]) {
+        bar(L * lf, -0.6, 0.85, L * lf, 0.6, 0.85, 0.05, col(0x6b5a44));
+        for (const sd of [-0.5, 0.5]) bar(L * lf, sd, 0, L * lf, sd * 0.8, 0.85, 0.04, col(0x6b5a44));
+      }
+      for (let i = 0; i < 4; i++) bar(-L / 2 + i * 0.4, -0.45 + i * 0.3, 0.97 + (i % 2) * 0.12, L / 2 - 0.3 * i, -0.45 + i * 0.3, 0.97 + (i % 2) * 0.12, 0.07, i % 3 ? col(0xc9ccd0) : col(0xb88a52));
       return;
     }
     if (o.t === 'container') {
@@ -5490,7 +5725,18 @@
           vec2 S = vWs, p = vWuv * S;
           vec3 c = diffuseColor.rgb;
           float fy = p.y + S.y * 0.5;
-          if (vWi.x > 2.7) {
+          if (vWi.x > 2.85) {
+            // a boat shed's doors: a pair of vertical boards, battens across top, middle and foot,
+            // a diagonal brace in each leaf, a dark seam between them
+            float lx = abs(p.x), lw = S.x * 0.5, bx = lx / lw;
+            c *= 0.9 + 0.1 * smoothstep(0.0, 0.25, abs(fract(p.x / 0.16) - 0.5) * 2.0);
+            float bat = step(abs(fy - 0.25), 0.1) + step(abs(fy - S.y * 0.5), 0.1) + step(abs(fy - S.y + 0.25), 0.1);
+            float diag = step(abs((fy - 0.25) / (S.y - 0.5) - (1.0 - bx)), 0.05 * S.y / max(S.y, 1.0)) * step(0.25, fy) * step(fy, S.y - 0.25);
+            c *= 1.0 + 0.1 * min(1.0, bat + diag);
+            c *= 1.0 - 0.15 * (1.0 - step(0.02, abs(abs(fy - S.y * 0.5) - 0.1)));
+            c *= 1.0 - 0.6 * step(lx, 0.025);
+            c *= 1.0 - 0.25 * step(fy, 0.08);
+          } else if (vWi.x > 2.7) {
             c *= 0.84 + 0.16 * smoothstep(0.15, 0.5, abs(fract(fy / 0.11) - 0.5) * 2.0);
             c *= 1.0 - 0.3 * step(fy, 0.14);
           } else if (vWi.x > 2.5) {

@@ -292,6 +292,18 @@
     T({ id: 'factory', name: 'Factory / plant', character: 'factory', fills: F('industrial/high:5,industrial/medium:1'), floors: [2, 4], floorHeight: 5.5, setbacks: { front: 8, side: 5, rear: 14 }, maxWidth: 140, maxDepth: 90, roofTypes: ['flat', 'parapet'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete', 'metal-panel', 'corrugated-metal'] }),
     T({ id: 'distribution-center', name: 'Distribution center', character: 'warehouse', bigLot: true, fills: F('industrial/high:3'), floors: [1, 1], floorHeight: 11, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 200, maxDepth: 120, roofTypes: ['flat', 'parapet'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'concrete'] }),
   );
+  // Old Town Marblehead's working waterfront, which is what its industrial zones fill with: wooden
+  // gable sheds with tall boat doors to a gravel yard (furniture.js F.yard). A repair shop has
+  // hulls up on stands and a sailboat on its cradle; a builder a long shed with lumber stacked and a
+  // hull taking shape outside; a storage yard rows of boats on stands and trailers, winter-wrapped
+  // ones and a dinghy rack, round a small shed. Garages here are shingled or clapboarded workshops.
+  const OT = (s) => F(s).map((f) => Object.assign(f, { biome: 'old-town-marblehead' }));
+  buildingTypes.push(
+    T({ id: 'boat-shop', name: 'Boat repair shop', character: 'boatshop', fills: OT('industrial/low:4,industrial/medium:4,industrial/high:2'), floors: [1, 1], floorHeight: 6.2, setbacks: { front: 8, side: 2.5, rear: 3 }, driveway: 0, minWidth: 10, maxWidth: 15, minDepth: 15, maxDepth: 24, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
+    T({ id: 'boatbuilder', name: 'Wooden boat builder', character: 'boatbuild', fills: OT('industrial/low:2,industrial/medium:3,industrial/high:2'), floors: [1, 1], floorHeight: 5.4, setbacks: { front: 8, side: 2.5, rear: 3 }, driveway: 0, minWidth: 9, maxWidth: 13, minDepth: 20, maxDepth: 32, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
+    T({ id: 'boat-storage', name: 'Boat storage yard', character: 'boatyard', fills: OT('industrial/low:3,industrial/medium:4,industrial/high:5'), floors: [1, 1], floorHeight: 4.4, setbacks: { front: 8, side: 2.5, rear: 2.5 }, driveway: 0, minWidth: 8, maxWidth: 12, minDepth: 9, maxDepth: 14, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
+    T({ id: 'old-town-garage', name: 'Garage (Old Town)', character: 'workshop', fills: OT('industrial/low:2,industrial/medium:1'), floors: [1, 1], floorHeight: 4.6, setbacks: { front: 8, side: 2.5, rear: 4 }, driveway: 0, minWidth: 12, maxWidth: 20, minDepth: 10, maxDepth: 16, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard', 'brick'] }),
+  );
   // Commerce by kind. Each stands on its own paved lot (furniture.js F.pad) with parking stalls,
   // entries from the street, a sign and lights; the drive-through kinds keep a lane down one side
   // (the driveway strip) and round the back. minLot: the smallest lot [frontage, depth] it suits.
@@ -330,7 +342,7 @@
       }
     }
   };
-  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['factory', 'Factory'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station']];
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),

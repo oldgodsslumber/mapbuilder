@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 17;
+  const VERSION = 18;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -72,6 +72,20 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 17 -> 18: Old Town's working waterfront: boat repair shops, wooden boat builders, boat storage
+    // yards and shingled garages fill its industrial zones; industrial buildings pick their type again.
+    17(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const id of ['boat-shop', 'boatbuilder', 'boat-storage', 'old-town-garage']) {
+        const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === id);
+        if (e && !lib.buildingTypes.some((x) => x.id === id)) lib.buildingTypes.push(e);
+      }
+      if ((w.buildings || []).length) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'industrial'])];
+        w.pendingRelook = true;
+      }
+    },
     // 16 -> 17: coffee and donut shops (drive-through) join commercial; commercial buildings the
     // map filled in itself pick their type again.
     16(w) {

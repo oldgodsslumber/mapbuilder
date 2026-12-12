@@ -175,8 +175,11 @@
     // yard out back (the type's rear setback). A full truck court is about 40 m deep: a trailer
     // backed to a dock and room for a cab to swing in front of it.
     const chr = B.character(type), works = B.WORKS.includes(chr);
-    const yardy = works && lotDepth >= (chr === 'workshop' ? 24 : 30);
-    const court = chr === 'workshop' ? U.clamp(lotDepth * 0.32, 10, 18) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
+    // A boatyard (B.BOATS) is a workshop's sort of yard, no lane: a repair shop or builder keeps a
+    // third of the lot in front for boats on stands, a storage yard most of it, its shed at the back.
+    const boat = B.BOATS.includes(chr), small = chr === 'workshop' || boat;
+    const yardy = works && lotDepth >= (small ? 24 : 30);
+    const court = chr === 'boatyard' ? U.clamp(lotDepth * 0.62, 14, 70) : boat ? U.clamp(lotDepth * 0.36, 11, 24) : chr === 'workshop' ? U.clamp(lotDepth * 0.32, 10, 18) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
     if (yardy) front = Math.max(front, court);
     // On a shallow lot, give up yard before giving up the building.
     const minDepth = Math.min(8, lotDepth * 0.6);
@@ -194,7 +197,7 @@
     const maxW = type.minWidth ? Math.min(type.maxWidth, type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth)) : type.maxWidth;
     const v0 = lotExt.v0 + front, v1 = Math.min(lotExt.v1 - rear, v0 + maxD);
     // A driveway strip is kept clear down one side of the house when the lot is wide enough.
-    let drive = yardy && chr !== 'workshop' ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
+    let drive = yardy && !small ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
     const fullW = lotExt.u1 - lotExt.u0 - 2 * side;
     if (drive && fullW - drive < 7) drive = fullW - 7 >= 2.5 ? fullW - 7 : 0;
     const driveLeft = drive > 0 && B.rng(seed, 'drive')() < 0.5;
@@ -624,7 +627,8 @@
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
-  B.WORKS = ['warehouse', 'workshop', 'factory']; // the characters that stand in a works yard (furniture.js)
+  B.BOATS = ['boatshop', 'boatbuild', 'boatyard']; // Old Town's boatyards: wooden sheds on gravel yards with boats in them
+  B.WORKS = ['warehouse', 'workshop', 'factory', ...B.BOATS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
   B.resolveWith = function (b, lot, design) {

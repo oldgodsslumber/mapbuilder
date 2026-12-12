@@ -242,10 +242,10 @@
     };
     const be = ext(fp), le = ext(lot.polygon);
     const depth = be.v0; // the court: from the lot line to the building's front wall
-    if (depth < 9 || be.u1 - be.u0 < 10) return null;
+    if (depth < 9 || be.u1 - be.u0 < (B.BOATS.includes(B.character(B.type(b.buildingType))) ? 6 : 10)) return null;
     const rng = U.mulberry32(B.hash('yard|' + b.id + '|' + (b.seed | 0)));
-    const kind = B.character(B.type(b.buildingType)), shop = kind === 'workshop';
-    const out = { world, local, kind, court: null, lane: null, gate: null, office: 'lo', docks: [], bays: [], trailers: [], stalls: [], lights: [], fences: [], props: [], back: null, wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
+    const kind = B.character(B.type(b.buildingType)), boat = B.BOATS.includes(kind), shop = kind === 'workshop' || boat;
+    const out = { world, local, kind, boat, boatDoors: [], court: null, lane: null, gate: null, office: 'lo', docks: [], bays: [], trailers: [], stalls: [], lights: [], fences: [], props: [], back: null, wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
     const prop = (t, pu, pv, along, len, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len, w, h, color });
     const any = (l) => l[Math.floor(rng() * l.length)];
     const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
@@ -264,10 +264,13 @@
     out.office = laneLo ? 'hi' : 'lo';
     const gw = shop ? Math.min(9, (lu1 - lu0) * 0.5) : Math.min(12, (lu1 - lu0) * 0.4);
     out.gate = laneLo ? { u0: lu0 + 0.5, u1: lu0 + 0.5 + gw } : { u0: lu1 - 0.5 - gw, u1: lu1 - 0.5 };
+    if (boat) boatyard(out, b, be, le, lu0, lu1, depth, laneLo, rng, any, prop);
     // docks along the front wall, clear of the office end and the corners
     const bw = be.u1 - be.u0, officeW = Math.min(10, bw * 0.28);
     const d0 = laneLo ? be.u0 + 1.6 : be.u0 + officeW + 1, d1 = laneLo ? be.u1 - officeW - 1 : be.u1 - 1.6;
-    if (shop) {
+    if (boat) {
+      // (a boatyard's doors and boats are laid out by boatyard())
+    } else if (shop) {
       // a workshop: two to four roll-up bays at ground level, with vans and pickups nosed up to some
       const nb = U.clamp(Math.floor((d1 - d0) / 5), 1, 4);
       for (let i = 0; i < nb; i++) out.bays.push(d0 + (d1 - d0) * ((i + 0.5) / nb));
@@ -286,7 +289,7 @@
     if (tl >= 8) for (const du of out.docks) if (rng() < 0.45) out.trailers.push({ u: du, len: tl, color: TRAILERS[Math.floor(rng() * TRAILERS.length)] });
     // staff parking along the street, at the office end, if trailers leave room in front of them
     const room = depth - (out.trailers.length ? tl : 0) - 8;
-    if (room >= 5.6) {
+    if (room >= 5.6 && !boat) {
       const sl = laneLo ? out.gate.u1 + 2 : lu0 + 0.8, sr = laneLo ? lu1 - 0.8 : out.gate.u0 - 2;
       const ns = Math.min(lu1 - lu0 > 110 ? 40 : 18, Math.floor(((sr - sl) * 0.6) / 2.7));
       // (not where a workshop's van stands nosed up to its bay)
@@ -300,13 +303,13 @@
     }
     // by the office end of the wall: a dumpster, and pallets stacked against the wall
     const oEnd = out.office === 'lo' ? be.u0 : be.u1, inward = out.office === 'lo' ? 1 : -1;
-    if (depth > 10) {
+    if (depth > 10 && !boat) {
       prop('dumpster', oEnd + inward * 1.6, be.v0 - 1.3, false, 1.9, 1.7, 1.25, any(['#2f5a3a', '#2f4566', '#3a3d42', '#6b4a2a']));
       const np = shop ? 1 + Math.floor(rng() * 3) : Math.floor(rng() * 2);
       for (let i = 0; i < np; i++) prop('pallets', oEnd + inward * (3.6 + i * 1.4), be.v0 - 0.75, false, 1.2, 1.0, 0.5 + Math.floor(rng() * 5) * 0.15, '#a88a5c');
     }
     // a workshop keeps a container or two down a side of the building, if there is room
-    if (shop) {
+    if (shop && !boat) {
       const sideGap = laneLo ? gapLo : gapHi, su = laneLo ? be.u0 - 1.4 : be.u1 + 1.4;
       const nc = sideGap >= 3.2 ? Math.min(Math.floor((be.v1 - be.v0) / 6.4), rng() < 0.6 ? 2 : 1) : 0;
       for (let i = 0; i < nc; i++) prop('container', su, be.v0 + 3.3 + i * 6.4, true, 6.06, 2.44, 2.59, any(CONTAINERS));
@@ -385,6 +388,119 @@
     }
     return out;
   }
+  // A boatyard (B.BOATS): a tall boat door in the shed's front with a person door beside it, and the
+  // gravel yard filled with boats, packed in columns down the lot's depth round a clear way from the
+  // gate to the door. Boats: {t: 'boat', u, v, along: true, len, w (beam), h (hull depth), color,
+  // style: 'sail' | 'power' | 'skiff' | 'wrap', stand: 'jack' | 'cradle' | 'trailer' | 'horses',
+  // mast (height up from the deck, 0 = unstepped), bow: +1 | -1 (the way it points along v)}.
+  // A repair shop: sailboats and cruisers on stands, a few winter-wrapped, a pickup at the door.
+  // A builder: a long shed, lumber down its side, a hull in frame out front, skiffs and dories on
+  // horses. A storage yard: rows and rows, wrapped or on trailers, a dinghy rack and a mast rack.
+  const HULLS = ['#f2f1ec', '#f2f1ec', '#ecebe4', '#1f2f4a', '#2f4a3a', '#7a2a24', '#e9e2c9', '#1d2228', '#3c5f7d', '#f2f1ec'];
+  const SKIFFS = ['#f0ede4', '#4a6b7a', '#a03a2a', '#e1c56a', '#5b7a52', '#efe9da'];
+  function boatyard(out, b, be, le, lu0, lu1, depth, laneLo, rng, any, prop) {
+    const kind = out.kind, bw = be.u1 - be.u0;
+    // the boat door: wide and tall, off the middle toward the gate; a person door on its other side
+    const dw = kind === 'boatyard' ? Math.min(3.6, bw - 2.4) : Math.min(kind === 'boatshop' ? 5.6 : 4.8, bw - 3);
+    const du = (be.u0 + be.u1) / 2 + (laneLo ? -1 : 1) * Math.max(0, (bw - dw) / 2 - 2.4) * 0.5;
+    if (dw >= 2.4) out.boatDoors.push({ u: du, w: dw, man: du + (laneLo ? 1 : -1) * (dw / 2 + 1.1) });
+    const taken = []; // [u0, u1, v0, v1] kept clear of boats
+    const free = (u0, u1, v0, v1) => !taken.some((t) => u0 < t[1] && u1 > t[0] && v0 < t[3] && v1 > t[2]);
+    // the way in: from the gate to the door, and a working strip along the shed's front
+    taken.push([out.gate.u0 - 0.6, out.gate.u1 + 0.6, -1, be.v0]);
+    const ap = kind === 'boatyard' ? 4 : 5.5;
+    taken.push([Math.min(out.gate.u0, du - dw / 2) - 0.6, Math.max(out.gate.u1, du + dw / 2) + 0.6, be.v0 - ap, be.v0 + 0.5]);
+    taken.push([du - dw / 2 - 0.8, du + dw / 2 + 0.8, 0, be.v0 + 0.5]);
+    // a pickup or a car or two by the door, a boat trailer empty beside it
+    const parkU = laneLo ? Math.max(du + dw / 2 + 2.2, be.u0 + 1.4) : Math.min(du - dw / 2 - 2.2, be.u1 - 1.4);
+    if (depth > 12 && rng() < 0.85) {
+      const t = rng() < 0.6 ? 'pickup' : 'car', l = t === 'pickup' ? 5.6 : 4.6;
+      if (free(parkU - 1.1, parkU + 1.1, be.v0 - 1.2 - l, be.v0 - 1.2)) prop(t, parkU, be.v0 - 1.2 - l / 2, true, l, 1.9, t === 'pickup' ? 1.85 : 1.5, any(VANS));
+      taken.push([parkU - 1.4, parkU + 1.4, be.v0 - 1.4 - l, be.v0]);
+    }
+    // a builder: lumber stacked down a side of the shed, a hull in frame in front of the door
+    const sideGap = laneLo ? be.u0 - lu0 : lu1 - be.u1, su = laneLo ? be.u0 - 1.1 : be.u1 + 1.1;
+    const otherGap = laneLo ? lu1 - be.u1 : be.u0 - lu0, ou = laneLo ? be.u1 + 1.1 : be.u0 - 1.1;
+    if (kind === 'boatbuild') {
+      const lg = otherGap >= 2.2 ? ou : sideGap >= 2.2 ? su : null;
+      if (lg != null) {
+        for (let i = 0, v = be.v0 + 1; v + 5 < be.v1 && i < 4; i++, v += 5.6) prop('lumber', lg, v + 2.5, true, 5 + rng() * 0.6, 1.2, 0.5 + rng() * 0.7, '#b58f5e');
+        taken.push([lg - 1, lg + 1, be.v0, be.v1]);
+      }
+      const fl = Math.min(9, depth - ap - 2.5);
+      if (fl >= 5.5) {
+        const fu = (lu0 + lu1) / 2 + (laneLo ? 1 : -1) * Math.min(4, (lu1 - lu0) * 0.15), fv = be.v0 - ap - 1 - fl / 2;
+        if (free(fu - 1.6, fu + 1.6, fv - fl / 2, fv + fl / 2)) {
+          out.props.push({ t: 'frame', u: fu, v: fv, along: true, len: fl, w: fl * 0.3, h: fl * 0.16, color: '#c49a64', bow: rng() < 0.5 ? 1 : -1 });
+          taken.push([fu - 2.2, fu + 2.2, fv - fl / 2 - 1, fv + fl / 2 + 1]);
+        }
+      }
+    }
+    // a storage yard or repair shop: a rack of dinghies and kayaks, and the masts laid on trestles
+    if (kind !== 'boatbuild') {
+      const ru = laneLo ? lu1 - 1 : lu0 + 1, rl = Math.min(6, depth - 3);
+      if (rl >= 4 && free(ru - 1.1, ru + 1.1, 1, 1 + rl)) {
+        prop('dinghy-rack', ru, 1.2 + rl / 2, true, rl, 2, 2.3, '#8a7a66');
+        taken.push([ru - 1.4, ru + 1.4, 0.5, 1.5 + rl]);
+      }
+      if (kind === 'boatyard' && otherGap >= 2) {
+        const ml = Math.min(14, be.v1 - be.v0 + 2);
+        if (ml > 6) {
+          prop('mast-rack', ou + (laneLo ? 0.2 : -0.2), (be.v0 + be.v1) / 2, true, ml, 1.4, 0.9, '#c9ccd0');
+          taken.push([ou - 1.1, ou + 1.1, (be.v0 + be.v1) / 2 - ml / 2 - 0.5, (be.v0 + be.v1) / 2 + ml / 2 + 0.5]);
+        }
+      }
+    }
+    // the boats, packed in columns down the depth: each column as wide as its first boat
+    const mix = kind === 'boatyard' ? [['wrap', 4], ['power', 3], ['sail', 3]] : kind === 'boatshop' ? [['sail', 5], ['power', 3.5], ['wrap', 1.5]] : [['sail', 3], ['skiff', 5], ['power', 1]];
+    const tot = mix.reduce((t, m) => t + m[1], 0);
+    const style = () => {
+      let t = rng() * tot;
+      for (const m of mix) if ((t -= m[1]) < 0) return m[0];
+      return mix[0][0];
+    };
+    const make = (st, maxW) => {
+      const skiff = st === 'skiff';
+      let len = skiff ? 4.2 + rng() * 2.6 : kind === 'boatyard' ? 6 + rng() * 6 : 7 + rng() * 6;
+      let beam = skiff ? 1.35 + len * 0.1 : len * 0.29 + 0.5;
+      if (maxW && beam > maxW) {
+        beam = maxW;
+        len = Math.min(len, skiff ? beam * 3.4 : (beam - 0.5) / 0.29);
+      }
+      const sailish = st === 'sail' || (st === 'wrap' && rng() < 0.5);
+      const stand = skiff ? 'horses' : st === 'power' && rng() < (kind === 'boatyard' ? 0.55 : 0.25) ? 'trailer' : sailish ? (rng() < 0.6 ? 'cradle' : 'jack') : 'jack';
+      const mast = st === 'sail' && kind !== 'boatyard' && rng() < 0.55 ? len * (1.25 + rng() * 0.25) : 0;
+      return { t: 'boat', style: st, keel: sailish, len, w: beam, h: skiff ? 0.55 : sailish ? len * 0.09 + 0.45 : len * 0.1 + 0.35, color: st === 'wrap' ? '#f4f6f7' : skiff ? any(SKIFFS) : any(HULLS), stand, mast, bow: rng() < 0.5 ? 1 : -1, along: true };
+    };
+    const pack = (u0, u1, v0, v1) => {
+      let u = u0;
+      while (u < u1 - 1.5) {
+        const first = make(style());
+        const cw = first.w + (first.stand === 'trailer' ? 1.8 : 1.4);
+        if (u + cw > u1) break;
+        let v = v0, o = first, guard = 0;
+        while (guard++ < 12) {
+          const gap = o.stand === 'trailer' ? 2.2 : 1.3;
+          if (v + o.len + gap > v1 + 0.6) break;
+          const cu = u + cw / 2, cv = v + gap / 2 + o.len / 2;
+          if (free(u, u + cw, v, v + o.len + gap)) {
+            out.props.push(Object.assign(o, { u: cu + (rng() - 0.5) * 0.3, v: cv }));
+            v += o.len + gap;
+          } else v += 1.2;
+          o = make(style(), cw - 1.4);
+        }
+        u += cw;
+      }
+    };
+    pack(lu0 + 0.4, lu1 - 0.4, 0.6, be.v0 - 0.4);
+    // and beside and behind the shed, where it leaves room
+    const bv1 = Math.min(le.v1 - 1, be.v1 + 40);
+    out.gravelAreas = [];
+    if (be.u0 - lu0 > 3) (pack(lu0 + 0.4, be.u0 - 1.2, be.v0, bv1), out.gravelAreas.push([lu0, be.u0, be.v0 - 0.1, bv1]));
+    if (lu1 - be.u1 > 3) (pack(be.u1 + 1.2, lu1 - 0.4, be.v0, bv1), out.gravelAreas.push([be.u1, lu1, be.v0 - 0.1, bv1]));
+    if (le.v1 - be.v1 > 6) (pack(be.u0 - 0.5, be.u1 + 0.5, be.v1 + 1, le.v1 - 1), out.gravelAreas.push([be.u0, be.u1, be.v1, le.v1 - 1]));
+    out.gravel = true;
+  }
   // The yard's paving as outlines for the map: [{kind: 'court' | 'lane' | 'trailer' | 'stall', polygon}]
   F.yardShapes = function (b) {
     const y = F.yard(b);
@@ -412,7 +528,8 @@
     const out = [];
     for (const b of D.list('buildings')) {
       const y = F.yard(b);
-      if (y) y.fences.forEach((points, i) => out.push({ id: 'yard-' + b.id + '-' + i, points, style: 'chain-link', height: 2.4, yard: true }));
+      // (a boatyard has a weathered board fence)
+      if (y) y.fences.forEach((points, i) => out.push({ id: 'yard-' + b.id + '-' + i, points, style: y.boat ? 'privacy' : 'chain-link', height: y.boat ? 1.8 : 2.4, yard: true }));
     }
     if (MB.garden) out.push(...MB.garden.fences()); // home gardens' fences (garden.js)
     return out;
