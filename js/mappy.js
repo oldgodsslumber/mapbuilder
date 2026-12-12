@@ -4,8 +4,12 @@
 //                        what is inside, credits for any OpenStreetMap data in it
 //   map.json             the world (deflated), with big binary parts moved out to files of their own
 //   terrain/heights.png  the 16-bit heightmap, as raw PNG bytes (in the world it is base64)
-// Later phases add media/ (images by content hash: snapshots, decals) and refs/ (reference cards'
-// imagery and street lines). See MAPPY_PLAN.md.
+//   media/<hash>.<ext>   every picture the map refers to as "media:<hash>" (media.js): snapshot
+//                        pictures and masks now, decals and textures later
+//   refs/<card>/         each reference card's downloads, so it opens offline with no requests:
+//                        raster.<ext> + raster.json (the tile mosaic), vector.json (street lines),
+//                        osm/<piece>.json (OpenStreetMap buildings fetched for importing)
+// See MAPPY_PLAN.md.
 (function () {
   const MB = window.MB;
   const M = (MB.mappy = {});
@@ -146,14 +150,74 @@
   // ---- pack and unpack -----------------------------------------------------------------------
 
   const TERRAIN_PNG = 'terrain/heights.png';
+
+  // Zip entries are worked out once and re-used by every later save: a reference card's mosaic
+  // is read from IndexedDB and turned into bytes only when it changes (M.forget, from store.js).
+  const parts = new Map(); // refcache key -> [{path, data, deflate}] (empty: nothing cached yet)
+  M.forget = (key) => parts.delete(key);
+  const dataRefs = new Map(); // an older data: URL -> its media reference
+  const name = (k) => encodeURIComponent(k);
+
+  // Every picture the world refers to, and the older data: URLs to move into the media store.
+  function scan(v, refs, urls) {
+    if (typeof v === 'string') {
+      if (MB.media.isRef(v)) refs.add(v);
+      else if (v.length > 512 && v.startsWith('data:image/')) urls.add(v);
+    } else if (Array.isArray(v)) for (const x of v) scan(x, refs, urls);
+    else if (v && typeof v === 'object') for (const k in v) scan(v[k], refs, urls);
+  }
+  async function cardParts(card, keys) {
+    const id = card.id, out = [];
+    const one = async (key, make) => {
+      if (!parts.has(key)) {
+        const rec = await MB.store.cacheGet(key).catch(() => null);
+        parts.set(key, rec ? await make(rec) : []);
+      }
+      out.push(...parts.get(key));
+      return parts.get(key).length > 0;
+    };
+    const base = 'refs/' + name(id) + '/';
+    const raster = await one(id + ':raster', async (rec) => {
+      const ext = MB.media.extOf(rec.blob.type);
+      return [{ path: base + 'raster.' + ext, data: new Uint8Array(await rec.blob.arrayBuffer()) }, { path: base + 'raster.json', data: enc.encode(JSON.stringify({ z: rec.z, type: rec.blob.type, file: 'raster.' + ext })) }];
+    });
+    const vector = await one(id + ':vector', async (rec) => [{ path: base + 'vector.json', data: enc.encode(JSON.stringify(rec)), deflate: true }]);
+    for (const k of keys) if (k.startsWith(id + ':b2:')) await one(k, async (rec) => [{ path: base + 'osm/' + name(k.slice(id.length + 1)) + '.json', data: enc.encode(JSON.stringify(rec)), deflate: true }]);
+    return { out, complete: raster && (vector || card.wMeters * card.hMeters > 400e6) };
+  }
+
   // world -> Blob of a .mappy. The world itself is not changed.
   M.pack = async function (world) {
-    const w = Object.assign({}, world), files = [];
+    const w = Object.assign({}, world), files = [], missing = [], pending = [];
+    // pictures: older data: URLs move into the media store; each picture is packed once
+    const refs = new Set(), urls = new Set();
+    scan(w, refs, urls);
+    const swap = new Map();
+    for (const u of urls) {
+      if (!dataRefs.has(u)) dataRefs.set(u, await MB.media.putDataUrl(u));
+      swap.set(u, dataRefs.get(u));
+      refs.add(dataRefs.get(u));
+    }
+    for (const ref of refs) {
+      const rec = await MB.media.get(ref);
+      if (rec) files.push({ path: 'media/' + MB.media.hashOf(ref) + '.' + MB.media.extOf(rec.type), data: rec.bytes });
+      else missing.push(ref);
+    }
+    // reference cards' downloads
+    const cards = w.referenceCards || [];
+    if (cards.length) {
+      const keys = await MB.store.cacheKeys().catch(() => []);
+      for (const c of cards) {
+        const got = await cardParts(c, keys);
+        files.push(...got.out);
+        if (!got.complete) pending.push(c.id);
+      }
+    }
     if (w.terrain && w.terrain.heightmapPng16) {
       files.push({ path: TERRAIN_PNG, data: M.fromBase64(w.terrain.heightmapPng16) });
       w.terrain = Object.assign({}, w.terrain, { heightmapPng16: null, heightmapFile: TERRAIN_PNG });
     }
-    const map = enc.encode(JSON.stringify(w));
+    const map = enc.encode(swap.size ? JSON.stringify(w, (k, v) => (typeof v === 'string' && swap.has(v) ? swap.get(v) : v)) : JSON.stringify(w));
     files.unshift({ path: 'map.json', data: map, deflate: true });
     const credits = [];
     if ((w.referenceCards || []).length) credits.push('Reference map imagery and street data © OpenStreetMap contributors (openstreetmap.org/copyright)');
@@ -162,6 +226,8 @@
       format: 'mappy', formatVersion: M.FORMAT, app: 'Open World Map Builder', mapVersion: w.version, name: (w.meta && w.meta.name) || '',
       saved: new Date().toISOString(), contents: files.map((f) => ({ path: f.path, bytes: f.data.length })), credits,
     };
+    if (missing.length) manifest.missingMedia = missing; // pictures this browser did not have
+    if (pending.length) manifest.cardsStillLoading = pending; // packed on a later save
     files.unshift({ path: 'manifest.json', data: enc.encode(JSON.stringify(manifest, null, 1)) });
     return M.zip(files);
   };
@@ -186,6 +252,43 @@
       delete world.terrain.heightmapFile;
     }
     return { world, manifest, files };
+  };
+
+  // Put a file's pictures and reference-card downloads where the app looks for them (IndexedDB),
+  // before its map is loaded. Pictures whose bytes do not match their name are left out.
+  M.restore = async function (files) {
+    const S = MB.store;
+    const cards = new Map(); // card id -> {path: bytes}
+    for (const [path, data] of files) {
+      let m = /^media\/([0-9a-f]{16,64})\.([a-z0-9]+)$/.exec(path);
+      if (m) {
+        await MB.media.putAs(m[1], MB.media.typeOfExt(m[2]), data);
+        continue;
+      }
+      m = /^refs\/([^/]+)\/(.+)$/.exec(path);
+      if (m) {
+        const id = decodeURIComponent(m[1]);
+        if (!cards.has(id)) cards.set(id, new Map());
+        cards.get(id).set(m[2], data);
+      }
+    }
+    const json = (b) => JSON.parse(dec.decode(b));
+    for (const [id, f] of cards) {
+      const put = (k, v) => {
+        parts.delete(k);
+        return S.cachePutQuiet(k, v);
+      };
+      try {
+        if (f.has('raster.json')) {
+          const r = json(f.get('raster.json')), bytes = f.get(r.file);
+          if (bytes) await put(id + ':raster', { blob: new Blob([bytes], { type: r.type || 'image/webp' }), z: r.z });
+        }
+        if (f.has('vector.json')) await put(id + ':vector', json(f.get('vector.json')));
+        for (const [p, b] of f) if (p.startsWith('osm/') && p.endsWith('.json')) await put(id + ':' + decodeURIComponent(p.slice(4, -5)), json(b));
+      } catch (e) {
+        console.warn('A reference card in this file could not be unpacked', id, e);
+      }
+    }
   };
 
   // A picked file (.mappy, or an older .json world) -> {world, kind: 'mappy' | 'json'}.

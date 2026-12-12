@@ -61,7 +61,9 @@
     return { image, mask, maskIds, size };
   };
 
-  Sn.create = function (frame) {
+  // The picture and its building mask go to the media store (media.js); the snapshot keeps their references.
+  const pictures = async (r) => ({ imagePng: await MB.media.putCanvas(r.image), buildingMaskPng: await MB.media.putCanvas(r.mask) });
+  Sn.create = async function (frame) {
     const fw = frame[2] - frame[0];
     const s = {
       id: D.uid('sn', SNAPS), name: 'Snapshot ' + (D.list(SNAPS).length + 1), mode: '2d', frame: frame.map(U.r2), camera: null,
@@ -70,7 +72,7 @@
       hiddenLayers: DEFAULT_HIDDEN.slice(), imagePng: null, buildingMaskPng: null, maskIds: [], markup: [],
     };
     const r = Sn.render(s);
-    Object.assign(s, { imagePng: r.image.toDataURL('image/png'), buildingMaskPng: r.mask.toDataURL('image/png'), maskIds: r.maskIds, widthPx: r.size.w, heightPx: r.size.h });
+    Object.assign(s, await pictures(r), { maskIds: r.maskIds, widthPx: r.size.w, heightPx: r.size.h });
     D.transact('Take snapshot', () => D.add(SNAPS, s));
     return D.get(SNAPS, s.id);
   };
@@ -81,8 +83,9 @@
     const r = await Sn.render(next);
     const k = r.size.w / (s.widthPx || r.size.w);
     const scaled = k === 1 ? s.markup : s.markup.map((m) => scaleItem(m, k));
-    D.transact('Recapture snapshot', () => D.update(SNAPS, s.id, Object.assign({}, patch || {}, {
-      imagePng: r.image.toDataURL('image/png'), buildingMaskPng: r.mask.toDataURL('image/png'), maskIds: r.maskIds, widthPx: r.size.w, heightPx: r.size.h,
+    const pics = await pictures(r);
+    D.transact('Recapture snapshot', () => D.update(SNAPS, s.id, Object.assign({}, patch || {}, pics, {
+      maskIds: r.maskIds, widthPx: r.size.w, heightPx: r.size.h,
       markup: scaled.filter((m) => m.kind !== 'tint' || r.maskIds.includes(m.building)),
     })));
     return r;
@@ -90,10 +93,11 @@
   // A picture from the 3D camera as it is now. Same editor, same markup; no grid options.
   Sn.create3d = async function () {
     const r = await MB.view3d.capture(2400);
+    const pics = await pictures(r);
     const s = {
       id: D.uid('sn', SNAPS), name: 'Snapshot ' + (D.list(SNAPS).length + 1), mode: '3d', frame: null, camera: r.camera, aspect: U.r2(r.aspect),
       widthPx: r.size.w, heightPx: r.size.h, vtt: { enabled: false, pxPerSquare: 100, squareMeters: 1.5, grid: false }, hiddenLayers: [],
-      imagePng: r.image.toDataURL('image/png'), buildingMaskPng: r.mask.toDataURL('image/png'), maskIds: r.maskIds, markup: [],
+      ...pics, maskIds: r.maskIds, markup: [],
     };
     D.transact('Take snapshot', () => D.add(SNAPS, s));
     await Sn.open(s.id);
@@ -110,12 +114,14 @@
   // ---- decoded images (per snapshot, kept while the PNG strings are unchanged) ---------------
 
   const decoded = new Map(); // id -> {src, maskSrc, img, maskData, tints: Map}
-  function loadImg(src) {
+  async function loadImg(src) {
+    const url = await MB.media.url(src); // a media reference, or an older data: URL
+    if (!url) throw new Error('This snapshot\'s picture is not in this file or browser.');
     return new Promise((res, rej) => {
       const img = new Image();
       img.onload = () => res(img);
       img.onerror = rej;
-      img.src = src;
+      img.src = url;
     });
   }
   async function decode(s) {
@@ -713,8 +719,7 @@
       if (!a || !b) return;
       const frame = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
       if ((frame[2] - frame[0]) * V.cam.zoom < 20 || (frame[3] - frame[1]) * V.cam.zoom < 20) return;
-      const s = Sn.create(frame);
-      Sn.open(s.id);
+      Sn.create(frame).then((s) => Sn.open(s.id));
     },
     onCancel() {
       this.start = null;

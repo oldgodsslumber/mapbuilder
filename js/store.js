@@ -16,10 +16,10 @@
   function db() {
     if (!dbp) {
       dbp = new Promise((res, rej) => {
-        const rq = indexedDB.open('mapbuilder', 1);
+        // v2 adds `media`: images and other blobs by content hash (media.js)
+        const rq = indexedDB.open('mapbuilder', 2);
         rq.onupgradeneeded = () => {
-          rq.result.createObjectStore('kv');
-          rq.result.createObjectStore('refcache');
+          for (const name of ['kv', 'refcache', 'media']) if (!rq.result.objectStoreNames.contains(name)) rq.result.createObjectStore(name);
         };
         rq.onsuccess = () => res(rq.result);
         rq.onerror = () => rej(rq.error);
@@ -43,8 +43,22 @@
   S.kvSet = (k, v) => idb('kv', 'readwrite', (s) => s.put(v, k));
   S.kvDel = (k) => idb('kv', 'readwrite', (s) => s.delete(k));
   S.cacheGet = (k) => idb('refcache', 'readonly', (s) => s.get(k));
-  S.cacheSet = (k, v) => idb('refcache', 'readwrite', (s) => s.put(v, k));
-  S.cacheDel = (k) => idb('refcache', 'readwrite', (s) => s.delete(k));
+  S.cacheKeys = () => idb('refcache', 'readonly', (s) => s.getAllKeys());
+  // A reference card's imagery, street lines or building pieces are packed into the .mappy
+  // (mappy.js): when one arrives or changes, the file is written again so it carries them.
+  const cardData = (k) => typeof k === 'string' && !k.startsWith('dem:');
+  S.cacheSet = (k, v) => idb('refcache', 'readwrite', (s) => s.put(v, k)).then((r) => {
+    if (MB.mappy) MB.mappy.forget(k);
+    if (cardData(k)) refsChanged();
+    return r;
+  });
+  S.cacheDel = (k) => idb('refcache', 'readwrite', (s) => s.delete(k)).then((r) => {
+    if (MB.mappy) MB.mappy.forget(k);
+    return r;
+  });
+  S.cachePutQuiet = (k, v) => idb('refcache', 'readwrite', (s) => s.put(v, k)); // unpacking a file: no save
+  S.mediaGet = (k) => idb('media', 'readonly', (s) => s.get(k));
+  S.mediaSet = (k, v) => idb('media', 'readwrite', (s) => s.put(v, k));
 
   // ---- state ---------------------------------------------------------------------------------
 
@@ -100,6 +114,13 @@
       saveFile();
     }
   });
+
+  function refsChanged() {
+    const h = S.state.handle;
+    if (!ready || !h || S.state.status === 'needs-permission' || MB.mappy.isLegacyName(h.name)) return;
+    setStatus('pending');
+    saveFile();
+  }
 
   function flush() {
     saveDraft.flush();
@@ -214,6 +235,8 @@
       const got = await MB.mappy.read(file);
       kind = got.kind;
       world = D.migrate(got.world);
+      // its images and reference-card data go where the app looks for them, before the map loads
+      if (got.files) await MB.mappy.restore(got.files);
     } catch (e) {
       MB.ui.toast('Could not open that file: ' + e.message, 'error');
       return;
