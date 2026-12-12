@@ -37,10 +37,23 @@
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     return new T(u8.buffer);
   };
+  // a model's size and crown: the kit's, or one of ours (js/shrubgen.js, made on first use)
+  const genModels = new Map();
+  function gen(id) {
+    let m = genModels.get(id);
+    if (!m) genModels.set(id, (m = MB.shrubgen.model(id, THREE)));
+    return m;
+  }
+  const isGen = (id) => !!(MB.shrubgen && MB.shrubgen.has(id));
+  const meta = (id) => (isGen(id) ? gen(id) : kit.models[id]);
   // one model's parts as geometries (made once)
   function partsOf(id) {
     let g = geos.get(id);
     if (g) return g;
+    if (isGen(id)) {
+      geos.set(id, (g = gen(id).built));
+      return g;
+    }
     const m = kit.models[id];
     const low = m.h < 0.9; // grass, clover, flowers, small plants (bushes are lit like crowns)
     g = m.parts.map((p) => {
@@ -103,12 +116,13 @@
     texCache.set(name, t);
     return t;
   }
-  // kind: 'tint' (foliage, recoloured), 'cut' (foliage, own colours), 'solid' (bark, rock)
+  // kind: 'tint' (foliage, recoloured), 'cut' (foliage, own colours), 'solid' (bark, rock),
+  // 'plain' (no picture: the leafy core inside one of our shrubs, in its instance colour)
   function material(part, kind, extra) {
-    const key = part.tex + '|' + kind + '|' + (extra || '');
+    const key = (kind === 'plain' ? '' : part.tex) + '|' + kind + '|' + (extra || '');
     let m = mats.get(key);
     if (m) return m;
-    const t = texture(part.tex);
+    const t = kind === 'plain' ? { tex: null, mean: { value: 1 } } : texture(part.tex);
     const foliage = kind === 'tint' || kind === 'cut';
     m = new THREE.MeshLambertMaterial({ map: t.tex, alphaTest: foliage ? 0.5 : 0, side: foliage ? THREE.DoubleSide : THREE.FrontSide });
     if (part.ntex && !foliage) m.normalMap = texture(part.ntex).tex, m.normalMap.colorSpace = THREE.NoColorSpace;
@@ -178,19 +192,32 @@
     fir: ['Pine_1', 'Pine_2', 'Pine_3'],
     shrub: ['Bush_Common'],
   };
-  const FLOWERING = new Set(['hydrangea', 'rose', 'forsythia', 'rhododendron']);
+  // species with a model of their own: ours (js/shrubgen.js) where the pack has nothing like them
+  const TWISTED = ['TwistedTree_1', 'TwistedTree_2', 'TwistedTree_3', 'TwistedTree_4', 'TwistedTree_5'];
+  const SPECIES = {
+    boxwood: ['Gen_Boxwood'], rhododendron: ['Gen_Rhododendron'], 'mountain-laurel': ['Gen_Laurel'],
+    hydrangea: ['Gen_Hydrangea'], rose: ['Gen_Rose'], forsythia: ['Gen_Forsythia'],
+    sagebrush: ['Gen_Sage'], creosote: ['Gen_Creosote'], palmetto: ['Gen_Palmetto'], palm: ['Gen_Palm'],
+    fern: ['Fern_1'], huckleberry: ['Bush_Common'], bramble: ['Bush_Common'],
+    mesquite: TWISTED, 'live-oak': TWISTED, 'palo-verde': ['CommonTree_3', 'CommonTree_4'],
+  };
+  // the flowers of a flowering bush: its own colour (from the species), or set here where the
+  // species colour is its leaves
+  const BLOOM = { forsythia: [0.95, 0.62, 0.03], rhododendron: [0.75, 0.16, 0.36], 'mountain-laurel': [0.95, 0.62, 0.72] };
+  const GREEN_SPECIES = new Set(['rhododendron', 'mountain-laurel']); // species whose own colour is their leaves
+  const FLOWERING = new Set(['hydrangea', 'rose', 'forsythia', 'rhododendron', 'mountain-laurel']);
   const pick = (list, t) => list[Math.floor(t.hv * 997) % list.length];
   function modelFor(t) {
     if (C.test.dead && t.kind !== 'shrub') return 'DeadTree_' + (1 + (Math.floor(t.hv * 991) % 5));
-    if (C.test.twisted && t.kind === 'oak' && t.crown > 6.4) return 'TwistedTree_' + (1 + (Math.floor(t.hv * 991) % 5));
-    if (t.kind === 'shrub') return FLOWERING.has(t.species) ? 'Bush_Common_Flowers' : 'Bush_Common';
+    if (SPECIES[t.species]) return pick(SPECIES[t.species], t);
+    if (C.test.twisted && t.kind === 'oak' && t.crown > 6.4) return pick(TWISTED, t);
+    if (t.kind === 'shrub') return 'Bush_Common';
     const list = MODELS[t.kind];
     return list ? pick(list, t) : null;
   }
   const LEAF_GREEN = [0.06, 0.16, 0.04];
-  const NO_MODEL = new Set(['palm', 'mesquite', 'palo-verde', 'sagebrush', 'creosote', 'palmetto']);
   // Does the close level draw this tree itself? (view3d marks the middle copy to give way, aClose)
-  C.has = (species, kind) => !NO_MODEL.has(species) && (kind === 'shrub' || !!MODELS[kind]);
+  C.has = (species, kind) => !!SPECIES[species] || kind === 'shrub' || !!MODELS[kind];
 
   // ---- building the close set --------------------------------------------------------------------
   function clearGroup(g) {
@@ -209,19 +236,32 @@
   // {id: kit model, x, y, z, rot, sx, sy, colour(part) -> [r, g, b]}
   function treeItem(t) {
     const id = modelFor(t);
-    if (!id || !kit.models[id]) return null;
-    const m = kit.models[id], cr = m.crown || [0, m.h, m.w / 2];
+    const m = id && meta(id);
+    if (!m) return null;
+    const cr = m.crown || [0, m.h, m.w / 2];
     const sy = (t.trunkH + t.crownH) / cr[1];
     const sx = Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
-    const flowering = t.kind === 'shrub' && FLOWERING.has(t.species);
+    const flowering = t.kind === 'shrub' && FLOWERING.has(t.species), bloom = BLOOM[t.species];
+    const leaves = flowering && !GREEN_SPECIES.has(t.species) ? LEAF_GREEN : t.leaf;
     return { id, x: t.x, y: t.y, z: t.z - 0.05, rot: t.rot, sx, sy,
-      colour: (part) => (!part.foliage ? (t.bark ? t.bark.map((v) => v * 1.25) : [1, 1, 1]) : flowering ? (part.mat === 'Flowers' ? t.leaf.map((v) => v * 1.6) : LEAF_GREEN) : t.leaf) };
+      colour: (part) => (part.mat === 'core' ? leaves.map((v) => v * 0.95)
+        : !part.foliage ? (t.bark ? t.bark.map((v) => v * 1.25) : [1, 1, 1])
+        : part.mat === 'Flowers' && flowering ? bloom || t.leaf.map((v) => v * 1.6) : leaves) };
   }
-  // a garden's round shrub (view3d buildGardens ball): the pack bush, at the shrub's size and colour
-  function bushItem(b, i) {
-    const m = kit.models.Bush_Common, cr = m.crown;
-    const k = b.color.map((v) => v * 0.95);
-    return { id: 'Bush_Common', x: b.x, y: b.y, z: b.z + 0.02, rot: (b.x * 3.7 + b.y * 1.3) % 6.283, sx: (b.r * 1.1) / cr[2], sy: (b.h * 1.05) / cr[1], colour: () => k };
+  // a garden's shrub (view3d buildGardens ball). Round: the pack bush or, for about a third, a
+  // clipped boxwood ball, at the shrub's size and colour. Cone: the middle level's cone stays (as
+  // the core) and a skin of needle sprigs is laid over it.
+  function bushItem(b) {
+    const k = b.color.map((v) => v * 0.95), rot = (b.x * 3.7 + b.y * 1.3) % 6.283;
+    if (b.cone) return { id: 'Gen_ConeShell', x: b.x, y: b.y, z: b.z + 0.05, rot, sx: b.r, sy: b.h, colour: () => k };
+    const box = Math.abs(Math.sin(b.x * 7.31 + b.y * 3.17) * 437.5) % 1 < 0.35, id = box ? 'Gen_Boxwood' : 'Bush_Common', cr = meta(id).crown;
+    return { id, x: b.x, y: b.y, z: b.z + 0.02, rot, sx: (b.r * (box ? 1.02 : 1.1)) / cr[2], sy: (b.h * (box ? 1 : 1.05)) / cr[1],
+      colour: (part) => (part.mat === 'core' ? k.map((v) => v * 0.95) : k) };
+  }
+  // a bay of hedge (view3d rebuildFences): a skin of leaf clusters over the middle level's box
+  function hedgeItem(e) {
+    const k = e.color.map((v) => v * 0.92), bl = e.bloom && e.bloom.map((v) => v * 1.2);
+    return { id: bl ? 'Gen_HedgeBloom' : 'Gen_HedgeShell', x: e.x, y: e.y, z: e.z, rot: e.ang, sx: e.len, sy: e.h, sz: e.w * 0.86, colour: (part) => (part.mat === 'Flowers' ? bl : k) };
   }
   // a flower in a bed: a single flower on its stem, in the bed's colour
   const STEM = [0.05, 0.12, 0.03];
@@ -234,7 +274,8 @@
     if (c.r <= 4) return;
     const R = c.r + MARGIN, items = H.treesNear(c.x, c.y, R).map(treeItem).filter(Boolean);
     const gd = H.gardenNear(c.x, c.y, R);
-    gd.bushes.forEach((b, i) => items.push(bushItem(b, i)));
+    gd.bushes.forEach((b) => items.push(bushItem(b)));
+    if (H.hedgesNear) H.hedgesNear(c.x, c.y, R).forEach((e) => items.push(hedgeItem(e)));
     gd.flowers.forEach((f, i) => items.push(flowerItem(f, i)));
     const byModel = new Map();
     for (const it of items) {
@@ -245,12 +286,13 @@
     for (const [id, its] of byModel) {
       for (const part of partsOf(id)) {
         // bark is recoloured too (to the species' bark, as the middle level paints it); kept opaque
-        const im = new THREE.InstancedMesh(part.geo, material(part, part.foliage ? 'tint' : 'bark', 'tree'), its.length);
-        if (part.foliage) im.customDepthMaterial = depthMat(part);
+        const kind = part.mat === 'core' ? 'plain' : part.foliage ? 'tint' : 'bark';
+        const im = new THREE.InstancedMesh(part.geo, material(part, kind, 'tree'), its.length);
+        if (kind === 'tint') im.customDepthMaterial = depthMat(part);
         its.forEach((it, i) => {
           q.setFromAxisAngle(up, it.rot);
           ps.set(it.x, it.z, -it.y);
-          sc.set(it.sx, it.sy, it.sx);
+          sc.set(it.sx, it.sy, it.sz || it.sx);
           im.setMatrixAt(i, mtx.compose(ps, q, sc));
           const k = it.colour(part);
           im.setColorAt(i, col.setRGB(k[0], k[1], k[2]));

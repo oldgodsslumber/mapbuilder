@@ -9,11 +9,19 @@ Status (2026-12-12): look test approved ("looks fantastic"). Built so far (`js/c
 - lawn grass and clover, kept off anything standing on the ground by a top-down height picture;
 - a 10 m dithered cross-fade at the edge; a "Close-up" button and radius choice (50–200 m) in
   the 3D bar;
-- palms, mesquite, palo verde and the desert bushes keep their middle shapes (`aClose` = 0).
+- greenery the pack lacks is built in `js/shrubgen.js`, in the pack's own way (flat cards with
+  the pack's leaf, sprig and flower pictures, laid over the plant's shape): boxwood, rhododendron,
+  mountain laurel, hydrangea, roses, forsythia, sagebrush, creosote, saw palmetto and palm. Every
+  species now has a close model (mesquite and live oak use the twisted tree, palo verde the
+  birch-like trees, ferns the pack fern);
+- garden cone shrubs keep their middle cone as a core under a skin of needle sprigs; about a third
+  of garden round shrubs are clipped boxwood;
+- hedges get a leafy skin over their middle box (additive, nothing hides); a flowering hedge's
+  bloom cubes give way to real flowers (they carry anchors, like garden plants).
 
 Still to do: ground cover beyond lawns (step 4), doors and windows (5), furniture (6), street and
 lot details (7), people `lod0` (people are merged into the objects mesh, so they need an anchor
-like the garden plants), and the cone shrubs (no pack match). Dead trees are only a test switch
+like the garden plants). Dead trees are only a test switch
 (`MB.closeup.test.dead`) so far.
 
 The idea: today's full detail becomes the **middle** level. A new **close** level is drawn only

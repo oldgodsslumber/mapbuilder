@@ -80,6 +80,7 @@
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
       if (this.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+      if (this.anc) g.setAttribute('anchor', new THREE.Float32BufferAttribute(this.anc, 2));
       if (this.ids) {
         const n = this.ids.length, a = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) {
@@ -3352,7 +3353,7 @@
         const ball = (pu, pv, r, h, k, cone, base) => {
           const c = at(pu, pv), z0 = base != null ? base : lowAt(pu, pv, r * 0.8) - 0.03, seg = 7, rings = cone ? 1 : 3;
           plant.anchor = cone ? null : [c[0], -c[1]];
-          if (!cone) recs.bushes.push({ x: c[0], y: c[1], z: z0, r, h, color: k });
+          recs.bushes.push({ x: c[0], y: c[1], z: z0, r, h, color: k, cone: !!cone }); // a cone stays, under the close level's skin
           const P = (i, j) => {
             const a = (i / seg) * Math.PI * 2;
             if (cone) { const t = j; return w3(c[0] + Math.cos(a) * r * (1 - t), c[1] + Math.sin(a) * r * (1 - t), z0 + 0.05 + h * t); }
@@ -4628,11 +4629,15 @@
     const v = Math.sin(seed * 12.9898 + i * 78.233 + salt * 37.719) * 43758.5453;
     return v - Math.floor(v);
   };
+  let hedgeRecs = [], hedgeGen = 0; // hedge bays as drawn, for the close level's leafy skin (js/closeup.js)
   function rebuildFences() {
     clear(groups.fences);
+    hedgeRecs = [];
+    hedgeGen++;
     const Fe = MB.fences;
     if (!Fe) return;
-    const geo = new Geo(), mesh = new Geo();
+    const geo = new Geo(), mesh = new Geo(), bloomGeo = new Geo();
+    bloomGeo.anc = []; // a flowering hedge's blooms give way to the close level's flowers (js/closeup.js)
     const steel = col(0x8f949a), stand = objectStander();
     for (const f of [...D.list(Fe.FENCES), ...(MB.furniture && MB.furniture.yardFences ? MB.furniture.yardFences() : [])]) {
       if (!f.points || f.points.length < 2) continue;
@@ -4692,13 +4697,15 @@
             const kk = shadeRgb(k, 0.9 + rnd(seed, idx, 2) * 0.2);
             if (t.kind === 'hedge') {
               slab(geo, A, B, nx, ny, w, w * 0.72, 0, ha, 0, hb, kk, shadeRgb(kk, 1.12), true);
+              hedgeRecs.push({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, z: Math.min(A.z, B.z), ang, len: bay, w, h: Math.max(ha, hb) + Math.abs(A.z - B.z), color: kk, bloom: t.bloom ? col(t.bloom) : null });
               if (t.bloom) {
                 const bl = col(t.bloom);
                 for (let m = 0; m < 4; m++) {
                   const u = rnd(seed, idx, 10 + m), side = rnd(seed, idx, 20 + m) < 0.5 ? -1 : 1, up = 0.35 + rnd(seed, idx, 30 + m) * 0.6;
                   const hh = (ha + (hb - ha) * u) * up, off = side * (w / 2) * (1 - 0.28 * up) + side * 0.02;
                   const c = at(A, B, u, off, hh);
-                  geo.box(c[0], c[1], c[2], 0.1, 0.1, 0.1, ang, bl);
+                  bloomGeo.anchor = [(A.x + B.x) / 2, -(A.y + B.y) / 2];
+                  bloomGeo.box(c[0], c[1], c[2], 0.1, 0.1, 0.1, ang, bl);
                 }
               }
             } else {
@@ -4748,6 +4755,11 @@
       }
     }
     if (geo.count) groups.fences.add(new THREE.Mesh(geo.build(), mats.flat));
+    if (bloomGeo.count) {
+      const m = new THREE.Mesh(bloomGeo.build(), mats.plant);
+      m.customDepthMaterial = mats.plantDepth;
+      groups.fences.add(m);
+    }
     if (mesh.count) {
       if (!mats.fenceMesh) mats.fenceMesh = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false });
       const m = new THREE.Mesh(mesh.build(), mats.fenceMesh);
@@ -6980,7 +6992,10 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       }
       return out;
     },
-    treeVersion: () => treeGen + ':' + treeChunks.size + ':' + gardenGen,
+    treeVersion: () => treeGen + ':' + treeChunks.size + ':' + gardenGen + ':' + hedgeGen,
+    hedgesNear(x, y, r) {
+      return hedgeRecs.filter((p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r);
+    },
     gardenNear(x, y, r) {
       const near = (p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r;
       return { bushes: gardenRecs.bushes.filter(near), flowers: gardenRecs.flowers.filter(near) };
