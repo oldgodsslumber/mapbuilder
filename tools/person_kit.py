@@ -42,7 +42,7 @@ ap.add_argument("--anims", required=True)
 ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "js", "person-kit.js"))
 args = ap.parse_args(argv)
 
-ROLES = ["skin", "eyes", "hair", "hair2", "top", "top2", "detail", "bottom", "socks", "shoes", "underwear", "sclera"]
+ROLES = ["skin", "eyes", "hair", "hair2", "top", "top2", "detail", "bottom", "socks", "shoes", "underwear", "sclera", "sole"]
 POS_UNIT = 10000.0  # positions stored as int16 tenths of a millimetre (+-3.27 m)
 STAND_CLIP = "Idle_Loop"
 BODIES = {"man": ("Superhero_Male_FullBody.gltf", "Man"), "woman": ("Superhero_Female_FullBody.gltf", "Woman")}
@@ -375,7 +375,6 @@ def mat16(m):
 # pushed out a few mm. It is skinned and morphed like the body (the sliders move it exactly), and it
 # hides the body triangles well inside it. A region is a list of fields f(p, m) over kit-space
 # points: inside where every field > 0; m (metres) shrinks the region, for hiding.
-SHELL_OFF = 0.005   # how far a shell sits off the skin
 HIDE_IN = 0.015     # body triangles this far inside a garment are hidden (nearer the hems they stay,
                     # so looking into a sleeve or the neck shows skin, not a hole)
 
@@ -391,7 +390,10 @@ def body_marks(pc0, rig, idx, mask):
     sh = at("upperarm_l")
     # the top of a bra at the sides (an armhole must stay above it), or None
     bra = [p.y for p in uw if abs(p.x) > 0.6 * abs(sh.x) and p.y > waist + 0.15]
-    return {"bra_side": max(bra) if bra else None,"top": top, "neck_y": neck_y, "neck_r": neck_r, "waist": waist, "sh_x": abs(sh.x), "sh_y": sh.y, "k": top / 1.8}
+    uw_top = max(p.y for p in uw if p.y < 0.62 * top)  # the lower underwear's highest point (bikini sides)
+    bones = {n: at(n).copy() for n in ("upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r",
+                                        "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r") if n in idx}
+    return {"bones": bones, "uw_top": uw_top, "bra_side": max(bra) if bra else None, "top": top, "neck_y": neck_y, "neck_r": neck_r, "waist": waist, "sh_x": abs(sh.x), "sh_y": sh.y, "k": top / 1.8}
 
 def tank_top(M):
     k = M["k"]
@@ -415,7 +417,60 @@ def tank_top(M):
         lambda p, m=0: ax - abs(p.x),           # the arms (no margin: the torso's sides come close)
         neck, armhole]
 
-GARMENTS = [("tank", "Tank top", "top", tank_top)]
+def limb_cut(M, bone, child, frac, back=0.0):
+    """A cut across each arm or leg, `frac` of the way down the bone (moved `back` metres toward its
+    start): keeps the body side. Each side's plane only judges that side's points."""
+    out = []
+    for sd in ("_l", "_r"):
+        a, b = M["bones"][bone + sd], M["bones"][child + sd]
+        n = (b - a).normalized()
+        q = a + (b - a) * frac - n * back
+        sx = 1 if a.x > 0 else -1
+        out.append(lambda p, m=0, q=q, n=n, sx=sx: ((q - p).dot(n) - m) if p.x * sx > 0 else 1.0)
+    return out
+
+def neck_cut(M, front, back, width=0.015):
+    """A neckline: an ellipse around the neck, `front` / `back` metres deep below the neck bone."""
+    k = M["k"]; rx = M["neck_r"] + width * k
+    def neck(p, m=0):
+        ry = (front + back) / 2 * k + (front - back) / 2 * k * math.tanh(p.z / 0.03)
+        return (p.x / (rx + m)) ** 2 + (min(0.0, p.y - M["neck_y"]) / (ry + m)) ** 2 - 1
+    return [neck, lambda p, m=0: M["neck_y"] + 0.06 * k - p.y - m]
+
+def ramp(v, a, b):
+    return max(0.0, min(1.0, (v - a) / (b - a)))
+
+def tee(M, long=False):
+    k = M["k"]
+    hem = M["waist"] - 0.05 * k
+    sleeve = limb_cut(M, "lowerarm", "hand", 1.0, 0.02) if long else limb_cut(M, "upperarm", "lowerarm", 0.45)
+    return [lambda p, m=0: p.y - hem - m] + neck_cut(M, 0.045, 0.02) + sleeve
+
+def bottoms(M, leg):
+    k = M["k"]
+    top = max(M["waist"] + 0.015 * k, M["uw_top"] + 0.01 * k)  # covers the underwear, sides too
+    return [lambda p, m=0: top - p.y - m] + leg
+
+def shoe_fields(M):
+    ankle = max(M["bones"]["foot_l"].y, M["bones"]["foot_r"].y) + 0.025 * M["k"]
+    return [lambda p, m=0: ankle - p.y - m]
+
+# Every shell garment: id, name, slot, region (from the body's landmarks), how far off the skin
+# (metres, may vary over the body), smoothing passes before that (shoes lose the toes), the colour
+# role of each triangle (by its middle; default: the slot's), and the soles' height (flattened).
+def top_off(extra):
+    return lambda M: (lambda p: 0.011 + extra * ramp(abs(p.x), M["sh_x"], M["sh_x"] + 0.06 * M["k"]))
+def leg_off(extra):
+    return lambda M: (lambda p: 0.004 + extra * ramp(M["waist"] - 0.08 * M["k"] - p.y, 0, 0.08 * M["k"]))
+GARMENTS = [
+    {"id": "tee", "name": "T-shirt", "slot": "top", "region": tee, "off": top_off(0.008), "smooth": 4},
+    {"id": "longsleeve", "name": "Long-sleeve tee", "slot": "top", "region": lambda M: tee(M, True), "off": top_off(0.004), "smooth": 4},
+    {"id": "tank", "name": "Tank top", "slot": "top", "region": tank_top, "off": top_off(0.0), "smooth": 3},
+    {"id": "shorts", "name": "Shorts", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "thigh", "calf", 0.5)), "off": leg_off(0.012), "smooth": 5},
+    {"id": "jeans", "name": "Jeans", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "calf", "foot", 1.0, -0.005)), "off": leg_off(0.009), "smooth": 8},
+    {"id": "sneakers", "name": "Sneakers", "slot": "shoes", "region": shoe_fields, "off": lambda M: (lambda p: 0.008), "hull": True, "smooth": 2,
+     "role": lambda cen: "sole" if cen.y < 0.026 else "shoes", "sole": 0.016, "line": lambda p: p.y - 0.026},
+]
 
 def cut_field(bm, M, f):
     """Splits the mesh where the field f crosses zero (linear along each edge)."""
@@ -432,7 +487,7 @@ def cut_field(bm, M, f):
             if len(vs) == 2: bmesh.ops.connect_verts(bm, verts=vs)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
 
-def make_shell(body, fields):
+def make_shell(body, fields, off, smooth=0, sole=None, hull=False, line=None, wsmooth=4):
     import bmesh
     c = body.copy(); c.data = body.data.copy(); bpy.context.collection.objects.link(c)
     M = C @ c.matrix_world
@@ -458,9 +513,45 @@ def make_shell(body, fields):
     small = [f1 for isl in islands if len(isl) < 40 for f1 in isl]
     if small: bmesh.ops.delete(bm, geom=small, context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    if hull:  # a closed blob over the region (a shoe without toes): its convex hull, a little finer
+        keep = set()
+        for side in (1, -1):  # one per foot
+            res = bmesh.ops.convex_hull(bm, input=[v for v in bm.verts if (M @ v.co).x * side > 0])
+            keep |= {g for g in res["geom"] if isinstance(g, bmesh.types.BMFace)}
+        bmesh.ops.delete(bm, geom=[fc for fc in bm.faces if fc not in keep], context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    # smoothing keeps the hems where they were cut
+    inner = [v for v in bm.verts if not v.is_boundary]
+    for _ in range(smooth):
+        bmesh.ops.smooth_vert(bm, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.normal_update()
     scale = (M.to_3x3() @ Vector((1, 0, 0))).length
-    for v in bm.verts: v.co += v.normal * (SHELL_OFF / scale)
+    for v in bm.verts: v.co += v.normal * (off(M @ v.co) / scale)
+    # cloth bends more smoothly than skin: average the bone weights with the neighbours' a few times
+    # (sitting further out, a shell copying the skin's sharp shoulder weights creases into folds)
+    dl = bm.verts.layers.deform.active
+    if dl is not None:
+        for _ in range(wsmooth):
+            new = {}
+            for v in bm.verts:
+                acc = dict(v[dl]); n = 1
+                for e in v.link_edges:
+                    for g, w in e.other_vert(v)[dl].items(): acc[g] = acc.get(g, 0.0) + w
+                    n += 1
+                new[v] = {g: w / n for g, w in acc.items()}
+            for v, ws in new.items():
+                dv = v[dl]; dv.clear()
+                for g, w in ws.items():
+                    if w > 1e-4: dv[g] = w
+    if line is not None: cut_field(bm, M, line)  # a clean line between two colours (a sole's top)
+    if sole is not None:  # a flat sole a little under the ground
+        Mi = M.inverted()
+        for v in bm.verts:
+            kp = M @ v.co
+            if kp.y < sole: kp.y = -0.004; v.co = Mi @ kp
     bm.to_mesh(c.data); bm.free(); c.data.update()
     return c
 
@@ -492,9 +583,9 @@ def bridge_bust(g, gm, pc0, morphs0, tips):
     gm["breasts_neg"] = neg
     print("  bridged the bust: %d vertices" % n)
 
-def covered(pc, fields):
+def covered(pc, fields, margin=HIDE_IN):
     """Per triangle of a body pc: hidden under the garment?"""
-    inside = [all(f(p, HIDE_IN) > 0 for f in fields) for p, _ in pc["verts"]]
+    inside = [all(f(p, margin) > 0 for f in fields) for p, _ in pc["verts"]]
     return [inside[a] and inside[b] and inside[c] for a, b, c in pc["tris"]]
 
 # ---- the standing pose from the animation library ------------------------------------------------------
@@ -586,22 +677,28 @@ for frame, (fname, label) in BODIES.items():
 
     # clothes cut from this body (shells)
     marks = body_marks(pc0, TGT, idx, mask)
-    print("  marks", {k: (round(v, 3) if v is not None else None) for k, v in marks.items()})
-    for gid, gname, gslot, fields_of in GARMENTS:
-        fields = fields_of(marks)
-        sh = make_shell(body, fields)
-        g0 = collect([sh], idx, lambda *a: gslot)
+    print("  marks", {k: (round(v, 3) if isinstance(v, float) else v) for k, v in marks.items() if k != "bones"})
+    for G in GARMENTS:
+        gid, gname, gslot = G["id"], G["name"], G["slot"]
+        fields = G["region"](marks)
+        sh = make_shell(body, fields, G["off"](marks), G.get("smooth", 0), G.get("sole"), G.get("hull", False), G.get("line"))
+        rolef = G.get("role") or (lambda cen: gslot)
+        g0 = collect([sh], idx, lambda o, col, cen, t: rolef(cen))
+        roles0 = list(g0["roles"])
         gm0 = transfer(pc0, g0, morphs0)
-        g0["roles"] = [gslot] * len(g0["tris"])
-        g0["shade"] = [int(round(128 + (v - 128) * 0.3)) for v in g0["shade"]]  # cloth: a little of the skin's creases
-        if tips and "breasts" in gm0: bridge_bust(g0, gm0, pc0, morphs0, tips)
+        g0["roles"] = roles0
+        g0["shade"] = [int(round(128 + (v - 128) * 0.15)) for v in g0["shade"]]  # cloth: a little of the skin's creases
+        if tips and "breasts" in gm0 and gslot == "top": bridge_bust(g0, gm0, pc0, morphs0, tips)
         out_pieces.append(pack(g0, frame, gslot, gid, gname, "shell", True, 0, gm0, hide=covered(body_pcs[0], fields)))
         print("  %s lod0: %d tris, hides %d body tris" % (gid, len(g0["tris"]), sum(covered(body_pcs[0], fields))))
         for lod in (1, 2):
             j = decimated([sh], LODS["shell"][lod])
-            g = collect([j], idx, lambda *a: gslot)
+            # decimating cuts across curves, pulling the cloth in: push the coarse copy back out
+            sc = ((C @ j.matrix_world).to_3x3() @ Vector((1, 0, 0))).length
+            for v in j.data.vertices: v.co += v.normal * ((0.003 if lod == 1 else 0.006) / sc)
+            g = collect([j], idx, lambda *a: gslot)  # (roles come from lod 0)
             gm = transfer(g0, g, gm0)
-            out_pieces.append(pack(g, frame, gslot, gid, gname, "shell", True, lod, gm, hide=covered(body_pcs[lod], fields)))
+            out_pieces.append(pack(g, frame, gslot, gid, gname, "shell", True, lod, gm, hide=covered(body_pcs[lod], fields, 0.0)))  # (coarse copies don't match: hide all under it)
             print("  %s lod%d: %d tris" % (gid, lod, len(g["tris"])))
             bpy.data.objects.remove(j)
         bpy.data.objects.remove(sh)

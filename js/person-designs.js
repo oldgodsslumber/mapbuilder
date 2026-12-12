@@ -6,7 +6,7 @@
 //     body:   { frame: 'man' | 'woman', height: 1.76,           // top of the head, metres
 //               muscle: 0, breasts: 0 },                       // sliders, -1..1 (breasts: woman)
 //     parts:  { hair (or null: bald), facialHair (or null), top, bottom, shoes }, // kit piece ids
-//     colors: { skin, hair, underwear, top, top2, detail, bottom, socks, shoes },
+//     colors: { skin, hair, underwear, top, top2, detail, bottom, socks, shoes, sole },
 //     pose:   'stand' }
 //
 // The pieces come from js/person-kit.js (made by tools/person_kit.py): rigged, flat-coloured
@@ -34,7 +34,7 @@
 
   PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['bottom', 'Bottom'], ['shoes', 'Shoes']];
   // which colour each role uses (hair2 is the hair a shade lighter; eyes never change)
-  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes' };
+  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', sole: 'Sole' };
   // a face two pieces share is drawn only for the outer one, in this order
   const PRIORITY = ['top', 'bottom', 'shoes', 'hair', 'facialHair', 'body'];
 
@@ -425,7 +425,7 @@
     out.sclera = hexRgb(SCLERA).map(lin);
     return out;
   };
-  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a' });
+  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a', sole: '#e8e6e0' });
 
   // Put one person into a triangle sink {solid}, each with .tri(a, b, c, colour) like
   // MB.vehicles.emit. id: a design id or a design record. o: {x, y, z, ang, s}.
@@ -510,7 +510,7 @@
       c.detail = pick(PD.CLOTH)[1];
     }
     if (!keep.bottom) c.bottom = pick(BOTTOMS);
-    if (!keep.shoes) (c.shoes = pick(SHOES)), (c.socks = pick(SOCKS));
+    if (!keep.shoes) (c.shoes = pick(SHOES)), (c.socks = pick(SOCKS)), (c.sole = rnd() < 0.7 ? '#e8e6e0' : pick(SHOES));
     return c;
   };
   PD.fresh = function (frame, seed) {

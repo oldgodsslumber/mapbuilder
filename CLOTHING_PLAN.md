@@ -1,6 +1,18 @@
 # Clothing plan (step 2 of PERSON_BASE_BODY_PLAN.md)
 
-Status (2026-12-12): **list for discussion**; one test garment built: the **tank top** (way A).
+Status (2026-12-12): **first batch built**: t-shirt, long-sleeve tee, tank top, shorts, jeans,
+sneakers. All are way A shells; sneakers are a convex hull of each foot (no toes) with a flat sole.
+Next on the list: collared shirt, hoodie, sweatpants, skirt, boots, socks.
+
+Shell recipe details learnt on the first batch:
+- Smoothing (with hems pinned) takes the muscle and knee detail out of the cloth; tops keep 15% of
+  the skin's baked shading.
+- Bone weights are averaged with the neighbours' (4 passes): shells copying the skin's sharp
+  shoulder weights crease when the arms come down.
+- Layers by offset: bottoms 4 mm at the waist, tops 11 mm, so a top hangs over the waistband.
+- Bottoms rise to cover the underwear's highest point (bikini sides), not just the front.
+- Coarse copies (lod 1, 2) hide every body triangle under them and are pushed out 3 / 6 mm.
+- Seen through a scooped neckline, the inside of the back collar is drawn dark. That's correct.
 
 As built (tank top), all in `tools/person_kit.py`:
 - `GARMENTS` lists each shell: id, name, slot, and a function returning its region from the body's

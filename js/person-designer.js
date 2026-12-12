@@ -92,7 +92,7 @@
   const KIND = { skin: ['skin'], hair: ['hair'] };
   function colourPick(role, val, groups) {
     // colours other people on the map already wear for this kind of role (clothes match clothes)
-    const kinds = KIND[role] || ['underwear', 'top', 'top2', 'detail', 'bottom', 'socks', 'shoes'];
+    const kinds = KIND[role] || ['underwear', 'top', 'top2', 'detail', 'bottom', 'socks', 'shoes', 'sole'];
     const onMap = () => PD.list().flatMap((d) => kinds.map((k) => (d.colors || {})[k]).filter(Boolean));
     const preview = (hex) => {
       const base = cur();
