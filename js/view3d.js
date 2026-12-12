@@ -1459,6 +1459,33 @@
     return out;
   }
 
+  // Windows and doors of one part of a building that another part stands in front of (an attached
+  // garage or a lower wing against the house's side): taken out. parts: [{poly, z0, top, r}], the
+  // outline, its floor and wall top, and its resolved roof (ridge, roofSpan, roof) for how high the
+  // roof stands over a spot. A window goes where any of three points just outside it (its middle
+  // and both edges) is inside another part below that part's roof.
+  function hideCovered(wins, from, parts) {
+    const segDist = (x, y, p, q) => {
+      const dx = q[0] - p[0], dy = q[1] - p[1], l2 = dx * dx + dy * dy || 1, t = U.clamp(((x - p[0]) * dx + (y - p[1]) * dy) / l2, 0, 1);
+      return Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
+    };
+    const roofOver = (pt, x, y) => {
+      const rr = pt.r;
+      if (!rr.roof || B.flatRoof(rr.roof)) return pt.top + 0.4; // a parapet or coping
+      const half = Math.max(1, (rr.roofSpan || 6) / 2), rise = half * 2 * 0.4 + 0.3;
+      if (rr.ridge) return pt.top + rise * Math.max(0, 1 - segDist(x, y, rr.ridge[0], rr.ridge[1]) / half) + 0.2;
+      return pt.top + rise; // a tent roof: as high as it gets
+    };
+    for (let k = wins.length - 1; k >= from; k--) {
+      const w = wins[k], tx = -w.ny, ty = w.nx, bot = w.z - w.h / 2;
+      let hid = false;
+      for (const s of [0, -0.45, 0.45]) {
+        const x = w.x + tx * w.w * s + w.nx * 0.3, y = w.y + ty * w.w * s + w.ny * 0.3;
+        if (parts.some((pt) => bot > pt.z0 - 1 && bot < roofOver(pt, x, y) && P.inShape({ polygon: pt.poly }, x, y))) { hid = true; break; }
+      }
+      if (hid) wins.splice(k, 1);
+    }
+  }
   // Where a building's doors are on the map: [{x, y, nx, ny}], (nx, ny) pointing out of the wall.
   // The same choice addBuilding makes below, so a front walk can lead to the door that is drawn.
   // The openings one building gets, for checks: [{x, y, z, w, h, nx, ny, solid}] (map metres,
@@ -1985,6 +2012,7 @@
         }
       }
     }
+    if (r.sections && !b._sec) hideCovered(wins, winStart, [{ poly: fp, z0, top, r }, ...r.sections.filter((s) => !s.detached).map((s) => ({ poly: ccw(s.footprint), z0: z0 + s.z, top: z0 + s.z + s.height, r: s }))]);
     const yd = !rules && !b._sec && MB.furniture && MB.furniture.yard ? MB.furniture.yard(b) : null;
     if (yd && (yd.docks.length || yd.bays.length || (yd.boatDoors && yd.boatDoors.length))) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
     const pd = !rules && !b._sec && MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
