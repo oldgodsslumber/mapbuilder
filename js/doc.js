@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 19;
+  const VERSION = 20;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -73,6 +73,35 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 19 -> 20: Old Town's commerce: its commercial zones fill with old shops (antiques, boutiques,
+    // marine supplies, realtors) and walk-in banks on narrow lots, not the highway strip. Where Old
+    // Town commercial is zoned its lots are laid out again; commercial buildings pick their type again.
+    19(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary(), id = 'old-town-marblehead';
+      for (const tid of ['old-town-shop', 'old-town-bank']) {
+        const e = d.buildingTypes.find((x) => x.id === tid);
+        if (e && !lib.buildingTypes.some((x) => x.id === tid)) lib.buildingTypes.push(e);
+      }
+      const nb = d.biomes.find((x) => x.id === id), ob = (lib.biomes || []).find((x) => x.id === id);
+      if (nb && ob && ob.lots && !ob.lots.commercial) ob.lots = Object.assign({}, ob.lots, { commercial: nb.lots.commercial });
+      if (nb && ob && !ob.lots) ob.lots = nb.lots;
+      const was = { low: [60, 46], medium: [28], high: [36] };
+      let relot = false;
+      for (const z of w.zones || []) {
+        if (z.biome !== id || z.use !== 'commercial' || !nb.lots.commercial[z.density]) continue;
+        if ((was[z.density] || []).includes(z.depth)) z.depth = nb.lots.commercial[z.density][1];
+        relot = true;
+      }
+      if (relot) w.pendingRelot = true;
+      // (and civic again: 18 -> 19 asked for it without the look-over that carries it out, so a map
+      // opened since then never got its police stations)
+      if ((w.buildings || []).length) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'commercial', 'civic'])];
+        w.pendingRelook = true;
+      }
+    },
     // 18 -> 19: police stations and hospitals (building types), fire stations further back for a
     // parking lot, and the premade police, fire and hospital designs in the Building Designer.
     18(w) {
@@ -87,7 +116,10 @@
       }
       w.designs = w.designs || [];
       for (const d of MB.defaults.civicDesigns ? MB.defaults.civicDesigns() : []) if (!w.designs.some((x) => x.id === d.id)) w.designs.push(d);
-      if ((w.buildings || []).length) w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'civic'])];
+      if ((w.buildings || []).length) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'civic'])];
+        w.pendingRelook = true;
+      }
     },
     // 17 -> 18: Old Town's working waterfront: boat repair shops, wooden boat builders, boat storage
     // yards and shingled garages fill its industrial zones; industrial buildings pick their type again.

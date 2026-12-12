@@ -740,7 +740,7 @@
   // style shows its panes; a shopfront with a transom has [lights across the big glass, 0, 1].
   const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
-  const TRADE_DOORS = ['shop', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant', 'bank', 'hotel', 'office'];
+  const TRADE_DOORS = ['shop', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
   const TRADE_FRONTS = ['shop', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant'];
   // The painted wood of an old shop door: deep green, oxblood, navy, black.
@@ -1361,6 +1361,7 @@
     if (ch === 'church') return 'hall';
     if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy') return 'shop';
     if (ch === 'garage') return 'garage';
+    if (ch === 'bankhall') return 'house'; // an old bank: a Federal front, its windows in bays either side of the door
     if (ch === 'bank' || ch === 'hotel') return 'block';
     if (ch === 'firehouse' || ch === 'school' || ch === 'hall' || ch === 'police' || ch === 'hospital') return ws === 'ribbon' ? 'band' : 'block';
     if (ws === 'industrial-grid' || (fh >= 5 && r.floors <= 2 && ws !== 'arched' && ws !== 'storefront')) return 'industrial';
@@ -1713,6 +1714,29 @@
           geo.box(mx + nx * (d / 2), zc, -(my + ny * (d / 2)), len / 2 - 0.15, 0.11, d / 2, ang, k);
           if (r.floors === 1 && fh >= 4) geo.box(mx + nx * 0.06, z0 + fh - 0.45, -(my + ny * 0.06), len / 2 - 0.4, 0.38, 0.06, ang, shadeRgb(trim, 0.92));
         }
+        if (F('blade-sign') && len >= 4) {
+          // a painted board hanging from an iron bracket over the walk, near one end of the front,
+          // in its trade's colours (an Old Town shop or bank)
+          const [boardC, letterC] = B.tradeSign(b, r.trade || 'bank');
+          const sg = (b.seed | 0) % 2 ? 1 : -1, o = Math.max(0, len / 2 - 0.95), za = z0 + Math.min(fh, 4.2) + 0.72;
+          const at = (out) => [mx + tx * sg * o + nx * out, my + ty * sg * o + ny * out];
+          const iron = col(0x1c1d1f), ph = 0.33, pw = 0.42, zc = za - 0.09 - ph;
+          let c = at(0.64);
+          geo.box(c[0], za, -c[1], 0.022, 0.022, 0.64, ang, iron); // the arm
+          c = at(0.42);
+          geo.box(c[0], za - 0.2, -c[1], 0.018, 0.018, 0.012, ang, iron); // its brace, down to the wall
+          c = at(0.04);
+          geo.box(c[0], za - 0.12, -c[1], 0.05, 0.18, 0.04, ang, iron); // the plate on the wall
+          c = at(0.72);
+          geo.box(c[0], zc, -c[1], 0.03, ph, pw, ang, col(letterC)); // the board, edged in the lettering's colour
+          geo.box(c[0], zc, -c[1], 0.04, ph - 0.045, pw - 0.045, ang, col(boardC));
+          geo.box(c[0], zc + 0.08, -c[1], 0.046, 0.05, pw * 0.62, ang, col(letterC)); // two lines of lettering
+          geo.box(c[0], zc - 0.1, -c[1], 0.046, 0.032, pw * 0.42, ang, col(letterC));
+          for (const s of [-1, 1]) {
+            const h = at(0.72 + s * (pw - 0.07));
+            geo.box(h[0], za - 0.055, -h[1], 0.008, 0.045, 0.008, ang, iron); // the rings it hangs from
+          }
+        }
         if (F('entrance-canopy')) {
           const hw = Math.min(len * 0.18, 4.5), d = 2.6, zc = z0 + Math.min(fh - 0.3, 3.3), k = shadeRgb(trim, 0.7);
           geo.box(mx + nx * (d / 2), zc, -(my + ny * (d / 2)), hw, 0.14, d / 2, ang, k);
@@ -1724,7 +1748,8 @@
           const px = mx + nx * pd, py = my + ny * pd;
           geo.box(px, z0 + ph + 0.3, -py, pw + 0.3, 0.3, pd + 0.2, ang, trim);
           geo.box(px, z0 + 0.12, -py, pw + 0.3, 0.12, pd + 0.2, ang, shadeRgb(trim, 0.8));
-          const n = Math.max(2, Math.min(6, Math.round(pw)));
+          let n = Math.max(2, Math.min(6, Math.round(pw)));
+          if (n % 2) n = n < 6 ? n + 1 : n - 1; // an even count, so no column stands in front of the door
           for (let c = 0; c < n; c++) {
             const o = -pw + (2 * pw * c) / (n - 1);
             geo.box(mx + tx * o + nx * (pd * 2 - 0.3), z0 + ph / 2, -(my + ty * o + ny * (pd * 2 - 0.3)), 0.24, ph / 2, 0.24, ang, trim);
@@ -1740,7 +1765,7 @@
         }
         if (F('awnings')) {
           // a fabric awning over the ground-floor front, in the restaurant's colour
-          const k = col(B.brand(b)), d = 1.2, zt = z0 + Math.min(fh - 0.35, 3.1), zl = zt - 0.7;
+          const k = col(r.trade ? B.tradeSign(b, r.trade)[2] : B.brand(b)), d = 1.2, zt = z0 + Math.min(fh - 0.35, 3.1), zl = zt - 0.7;
           const A = w3(p[0] + tx * 0.6, p[1] + ty * 0.6, zt), Bq = w3(q[0] - tx * 0.6, q[1] - ty * 0.6, zt);
           const C = w3(q[0] - tx * 0.6 + nx * d, q[1] - ty * 0.6 + ny * d, zl), Dq = w3(p[0] + tx * 0.6 + nx * d, p[1] + ty * 0.6 + ny * d, zl);
           geo.quad(A, Dq, C, Bq, k);
@@ -1852,13 +1877,16 @@
     const doorK = shadeRgb(trim, 0.45);
     // What is behind the glass (see windowDetail): 1 shop, 2 office, 3 warehouse, 4 classroom, 5 church,
     // 6 fast food, 7 restaurant with a bar, 8 a home, 9 shelves only, 10 coffee and donuts, 11 diner,
-    // 12 pizzeria, 0 unknown (judged by the window's size). The fraction is the same for every window
+    // 12 pizzeria, 13 antiques, 14 boutique, 15 marine supply, 16 realtor, 17 a bank's banking hall,
+    // 0 unknown (judged by the window's size). The fraction is the same for every window
     // of one building, so a whole shop is one trade and a whole office one layout.
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
     const dining = chr === 'restaurant' ? restaurantKind(seed, r.biome) : 7;
+    const tradeUse = { antique: 13, boutique: 14, marine: 15, realtor: 16 }[r.trade] || 1;
     const roomUse = (h) => {
       const ground = h < fh * 0.95;
-      const u = chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
+      const u = r.trade && chr === 'shop' ? (ground ? tradeUse : 8) : chr === 'bankhall' ? (ground ? 17 : 2) :
+        chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
         chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' || chr === 'police' || chr === 'hospital' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
       return u + bfrac;
     };
@@ -1917,7 +1945,8 @@
               const ang = Math.atan2(-ty, tx), mx = dx + nx * pd, my = dy + ny * pd;
               geo.box(mx, part.base + ph + 0.3, -my, pw + 0.3, 0.3, pd + 0.2, ang, trim);
               geo.box(mx, part.base + 0.12, -my, pw + 0.3, 0.12, pd + 0.2, ang, shadeRgb(trim, 0.8));
-              const n = Math.max(2, Math.min(6, Math.round(pw)));
+              let n = Math.max(2, Math.min(6, Math.round(pw)));
+              if (n % 2) n = n < 6 ? n + 1 : n - 1; // an even count, so no column stands in front of the door
               for (let c = 0; c < n; c++) {
                 const o = -pw + (2 * pw * c) / (n - 1);
                 geo.box(dx + tx * o + nx * (pd * 2 - 0.3), part.base + ph / 2, -(dy + ty * o + ny * (pd * 2 - 0.3)), 0.24, ph / 2, 0.24, ang, trim);
@@ -5319,8 +5348,13 @@
           float use = floor(vWi.z + 0.0005), bv = fract(vWi.z) * 10.0;
           // shops of one trade: 6 fast food, 7 restaurant, 9 shelves only (convenience store, pharmacy),
           // 10 coffee and donuts, 11 diner, 12 pizzeria
-          float forceTrade = use > 11.5 ? 7.0 : use > 10.5 ? 6.0 : use > 9.5 ? 5.0 : use > 8.5 ? 0.0 : use > 6.5 && use < 7.5 ? 4.0 : use > 5.5 && use < 6.5 ? 3.0 : -1.0;
+          // Old Town's trades: 13 antiques (trade 8), 14 boutique (clothes, 1), 15 marine supply (9),
+          // 16 realtor (an office with listings in the window), 17 a banking hall (10)
+          float realtor = step(15.5, use) * step(use, 16.5);
+          float forceTrade = use > 16.5 ? 10.0 : use > 15.5 ? -1.0 : use > 14.5 ? 9.0 : use > 13.5 ? 1.0 : use > 12.5 ? 8.0 :
+            use > 11.5 ? 7.0 : use > 10.5 ? 6.0 : use > 9.5 ? 5.0 : use > 8.5 ? 0.0 : use > 6.5 && use < 7.5 ? 4.0 : use > 5.5 && use < 6.5 ? 3.0 : -1.0;
           if (forceTrade > -0.5) use = 1.0;
+          if (realtor > 0.5) use = 2.0;
           float ku = use > 7.5 ? 0.0 : use > 0.5 ? use : big * 2.0;   // 0 home 1 shop 2 office 3 warehouse 4 classroom 5 church
           float com = step(0.5, ku), gb = max(big, com);
           float hr = wh(sd + 17.3), hb = wh(sd + 19.1), hv = wh(floor(bv * 97.0 + 0.5) * 0.37 + 23.7);
@@ -5348,7 +5382,10 @@
           vec3 dinerK = hv2 < 0.5 ? vec3(0.78, 0.18, 0.16) : vec3(0.20, 0.55, 0.55);   // a diner's vinyl and counter top
           vec3 brandK = hv < 0.33 ? vec3(0.95, 0.48, 0.16) : hv < 0.66 ? vec3(0.84, 0.30, 0.55) : vec3(0.50, 0.30, 0.20);   // a donut chain's colour
           if (ku > 0.5 && ku < 1.5 && trade > 2.5) {
-            if (trade > 6.5) wallC = hv < 0.5 ? vec3(0.86, 0.78, 0.62) : vec3(0.72, 0.42, 0.30);   // a pizzeria: cream or terracotta
+            if (trade > 9.5) wallC = vec3(0.82, 0.79, 0.72);   // a banking hall: pale stone
+            else if (trade > 8.5) wallC = hv < 0.5 ? vec3(0.22, 0.32, 0.46) : vec3(0.86, 0.87, 0.86);   // a marine supply: navy or white
+            else if (trade > 7.5) wallC = hv < 0.33 ? vec3(0.30, 0.36, 0.30) : hv < 0.66 ? vec3(0.46, 0.24, 0.20) : vec3(0.62, 0.55, 0.42);   // antiques: green, oxblood or old gold
+            else if (trade > 6.5) wallC = hv < 0.5 ? vec3(0.86, 0.78, 0.62) : vec3(0.72, 0.42, 0.30);   // a pizzeria: cream or terracotta
             else if (trade > 5.5) wallC = hv < 0.25 ? vec3(0.62, 0.82, 0.74) : hv < 0.5 ? vec3(0.93, 0.86, 0.58) : hv < 0.75 ? vec3(0.66, 0.78, 0.88) : vec3(0.92, 0.89, 0.82); // a diner: mint, butter, sky or cream
             else if (trade > 4.5) wallC = mix(vec3(0.93, 0.89, 0.82), brandK, 0.3);   // donuts: cream, warmed by the chain's colour
             else if (trade > 3.5) wallC = hv < 0.25 ? vec3(0.46, 0.20, 0.17) : hv < 0.5 ? vec3(0.26, 0.34, 0.28) : hv < 0.75 ? vec3(0.20, 0.24, 0.34) : vec3(0.62, 0.52, 0.38); // a restaurant: red, green, navy or tan
@@ -5376,7 +5413,42 @@
                 if (pi > -0.5 && pi < 2.5 && pp.x < 0.38 && pp.y < 0.5) c = wbright(wh(pi * 3.3 + sd));
               } else if (pq.x < 0.42 && pq.y < 0.3) c = (pq.x > 0.36 || pq.y > 0.24) ? vec3(0.16, 0.12, 0.09) : mix(vec3(0.55, 0.42, 0.30), vec3(0.30, 0.42, 0.50), h6);
             } else if (ku < 1.5) {
-              if (trade > 6.5) {
+              if (trade > 9.5) {
+                // a banking hall: the tellers' counter in dark wood, a brass grille over it with a
+                // window at each teller, panelling behind
+                float tw = abs(fract(hp.x / 1.7 + hv) - 0.5);
+                if (by < 1.1) c = by > 1.03 ? vec3(0.84, 0.82, 0.77) : vec3(0.34, 0.22, 0.13) * (0.88 + 0.12 * step(0.5, fract(hp.x / 0.85)));
+                else if (by < 1.95) {
+                  c = tw < 0.16 && by < 1.75 ? wallC * 0.55 : vec3(0.36, 0.24, 0.15);
+                  if (tw >= 0.16 || by > 1.75) { if (abs(fract(hp.x / 0.11) - 0.5) < 0.16) c = vec3(0.72, 0.58, 0.30); }
+                  if (by > 1.88) c = vec3(0.66, 0.53, 0.27);
+                } else if (by < 2.05) c = vec3(0.30, 0.20, 0.12);
+              } else if (trade > 8.5) {
+                // a marine supply: life rings and coils of rope on the wall over shelves of gear
+                vec3 mpal = vec3(0.15, 0.22, 0.40);
+                if (by < 1.3) {
+                  float k = wh(floor(by / 0.42) * 7.3 + floor(hp.x / 0.3) * 1.7 + floor(bv * 31.0));
+                  mpal = k < 0.3 ? vec3(0.15, 0.22, 0.40) : k < 0.5 ? vec3(0.92, 0.75, 0.15) : k < 0.7 ? vec3(0.92, 0.42, 0.12) : k < 0.85 ? vec3(0.90) : vec3(0.75, 0.15, 0.12);
+                  c = fract(by / 0.42) < 0.12 ? vec3(0.80) : mpal;
+                } else {
+                  float ri = floor(hp.x / 0.8 + hv);
+                  vec2 rc = vec2((fract(hp.x / 0.8 + hv) - 0.5) * 0.8, by - (mod(ri, 2.0) < 0.5 ? 1.7 : 2.25));
+                  float rr = length(rc);
+                  if (mod(ri, 2.0) < 0.5) {
+                    if (rr > 0.13 && rr < 0.24) c = mix(vec3(0.95, 0.40, 0.12), vec3(0.95), step(0.0, rc.x * rc.y));   // a life ring
+                  } else if (rr < 0.22) c = vec3(0.80, 0.70, 0.50) * (0.75 + 0.25 * step(0.5, fract(rr / 0.035)));   // a coil of rope
+                }
+              } else if (trade > 7.5) {
+                // antiques: the back wall hung close with gilt-framed pictures and clocks, a sideboard under them
+                float ci = floor(hp.x / 0.9 + hv), cj = floor((by - 1.05) / 0.62);
+                vec2 cq = vec2((fract(hp.x / 0.9 + hv) - 0.5) * 0.9, (fract((by - 1.05) / 0.62) - 0.5) * 0.62);
+                float k = wh(ci * 1.7 + cj * 3.1 + sd), sw = 0.16 + 0.2 * wh(k * 5.3), sht = 0.12 + 0.13 * wh(k * 9.1);
+                if (by < 0.95) c = by > 0.9 ? vec3(0.40, 0.26, 0.15) : vec3(0.32, 0.20, 0.12) * (fract(by / 0.3) < 0.07 ? 0.6 : 1.0);
+                else if (by > 1.05 && by < 2.9 && k > 0.18) {
+                  if (k > 0.86) { float rr = length(cq); if (rr < 0.15) c = rr > 0.125 ? vec3(0.55, 0.42, 0.22) : vec3(0.92, 0.89, 0.80); }   // a clock face
+                  else if (abs(cq.x) < sw && abs(cq.y) < sht) c = (abs(cq.x) > sw - 0.045 || abs(cq.y) > sht - 0.045) ? vec3(0.68, 0.53, 0.24) : mix(vec3(0.28, 0.34, 0.28), vec3(0.52, 0.40, 0.26), wh(k * 7.0)) * (0.8 + 0.3 * wh(floor(cq.y * 20.0) + k));
+                }
+              } else if (trade > 6.5) {
                 // a pizzeria: the brick oven in the back wall, its fire glowing, a counter either side
                 float oa = abs(hp.x - (hv - 0.5) * 1.5);
                 if (oa < 1.3 && by < 2.2) {
@@ -5449,6 +5521,14 @@
                 // shelves of goods along the back
                 c = fract(by / 0.42) < 0.12 ? vec3(0.80) : mix(wbright(wh(floor(by / 0.42) * 7.3 + floor(hp.x / 0.24) * 1.7 + floor(bv * 31.0))), vec3(0.75), 0.3);
               } else if (by < 2.5) c = wbright(hv) * 0.9;
+            } else if (ku < 2.5 && realtor > 0.5) {
+              // a realtor's: a wall of house photographs in white mounts
+              vec2 pc = vec2(fract(hp.x / 0.62 + hv) - 0.5, fract((by - 1.0) / 0.5) - 0.5);
+              float pk = wh(floor(hp.x / 0.62 + hv) * 2.3 + floor((by - 1.0) / 0.5) * 1.7 + sd);
+              if (by > 1.0 && by < 2.5 && abs(pc.x) < 0.42 && abs(pc.y) < 0.42) {
+                c = vec3(0.93);
+                if (abs(pc.x) < 0.34 && abs(pc.y) < 0.32) c = pc.y < -0.12 ? vec3(0.36, 0.52, 0.30) : abs(pc.x - (pk - 0.5) * 0.2) < 0.18 && pc.y < 0.12 + 0.2 * (0.18 - abs(pc.x - (pk - 0.5) * 0.2)) ? wpal(pk) : vec3(0.58, 0.72, 0.86);
+              }
             } else if (ku < 2.5) {
               c *= 0.86 + 0.14 * step(0.06, abs(fract(hp.x / 2.4 + h1) - 0.5));
               vec2 wq = abs(vec2(hp.x, by - 1.5));
@@ -5495,7 +5575,9 @@
                 vec2 rq = abs(vec2(hp.x - fx, hp.z + D * 0.5));
                 if (rq.x < 1.15 && rq.y < 0.85) c = (rq.x > 1.03 || rq.y > 0.73) ? wbright(h6) * 0.55 : mix(wbright(h6), vec3(0.72, 0.66, 0.56), 0.55);
               }
-            } else if (ku < 1.5 && trade > 6.5) c = mix(vec3(0.62, 0.32, 0.22), vec3(0.55, 0.28, 0.20), step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25))) * (0.9 + 0.1 * step(0.05, fract(hp.x / 0.3)) * step(0.05, fract(hp.z / 0.3)));   // a pizzeria's terracotta tiles
+            } else if (ku < 1.5 && trade > 9.5) c = mix(vec3(0.86, 0.84, 0.79), vec3(0.30, 0.30, 0.32), step(0.5, fract(floor(hp.x / 0.5) * 0.5 + floor(hp.z / 0.5) * 0.5 + 0.25)));   // a banking hall's marble squares
+            else if (ku < 1.5 && trade > 7.5) c = vec3(0.44, 0.30, 0.19) * (0.84 + 0.16 * step(0.5, fract(hp.x / 0.16 + 0.37 * floor(hp.z / 1.8))));   // old floorboards (antiques, marine supply)
+            else if (ku < 1.5 && trade > 6.5) c = mix(vec3(0.62, 0.32, 0.22), vec3(0.55, 0.28, 0.20), step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25))) * (0.9 + 0.1 * step(0.05, fract(hp.x / 0.3)) * step(0.05, fract(hp.z / 0.3)));   // a pizzeria's terracotta tiles
             else if (ku < 1.5 && trade > 5.5) c = mix(vec3(0.90, 0.89, 0.86), vec3(0.10), step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25)));   // a diner's checkerboard
             else if (ku < 1.5 && trade > 4.5) c = vec3(0.78, 0.77, 0.74) * (0.9 + 0.1 * step(0.5, fract(floor(hp.x / 0.45) * 0.5 + floor(hp.z / 0.45) * 0.5 + 0.25)));
             else if (ku < 1.5 && trade > 3.5 && hv3 < 0.35) c = mix(vec3(0.38, 0.16, 0.14), vec3(0.20, 0.24, 0.30), step(0.5, hv)) * (0.92 + 0.08 * wh(floor(hp.x * 8.0) + floor(hp.z * 8.0) * 3.1));   // a restaurant's carpet
@@ -5510,7 +5592,7 @@
           c *= mix(1.0, 0.42, clamp(-hp.z / D, 0.0, 1.0));
           c *= 0.78 + 0.22 * smoothstep(0.0, 0.5, min(min(hw - abs(hp.x), hp.y - yF), yC - hp.y));
           // a few plain shapes standing in the room
-          float zf = -D * (0.42 + 0.22 * h4), tf = zf / d.z;
+          float zf = realtor > 0.5 ? -0.3 : -D * (0.42 + 0.22 * h4), tf = zf / d.z;   // (a realtor's listings hang just inside the glass)
           if (tf < t) {
             vec2 q = p + d.xy * tf;
             float fy = q.y - yF, sh = mix(1.0, 0.42, -zf / D);
@@ -5533,6 +5615,16 @@
                 c = mix(vec3(0.62, 0.48, 0.32), vec3(0.55, 0.66, 0.74), step(0.7, wh(id * 2.3 + floor(fy / 0.62) + sd))) * sh;
                 if (fract(fy / 0.62) < 0.1) c = vec3(0.42, 0.32, 0.20) * sh;
               }
+            } else if (ku > 1.5 && realtor > 0.5) {
+              // a realtor's window: listing cards on wires, a house photo over the details on each
+              vec2 lc = vec2(fract(q.x / 0.5 + 0.25) - 0.5, fract((fy - 0.95) / 0.42) - 0.5);
+              float lk = wh(floor(q.x / 0.5 + 0.25) * 1.9 + floor((fy - 0.95) / 0.42) * 2.9 + sd);
+              if (fy > 0.95 && fy < 2.21 && abs(lc.x) < 0.36 && abs(lc.y) < 0.4) {
+                c = vec3(0.95, 0.95, 0.93);
+                if (lc.y > -0.02 && abs(lc.x) < 0.3 && lc.y < 0.34) c = lc.y < 0.1 ? wpal(lk) * (abs(lc.x - 0.05) < 0.07 && lc.y < 0.07 ? 0.4 : 1.0) : vec3(0.58, 0.72, 0.86);
+                else if (lc.y < -0.08 && abs(lc.x) < 0.28 && fract(lc.y / 0.07) < 0.4) c = vec3(0.35);
+                if (lc.y > 0.36) c = mix(vec3(0.12, 0.19, 0.31), vec3(0.62, 0.15, 0.13), step(0.5, hv));   // the agency's colour across the top
+              } else if (abs(lc.x) < 0.006 && fy > 0.95) c = vec3(0.6);
             } else if (ku > 1.5) {
               float cell = fract(q.x / 2.3 + h2) - 0.5;
               if (meet > 0.5) {
@@ -5557,6 +5649,28 @@
                   else if (abs(abs(cell) - 0.35) < 0.012 && fy < 1.5) c = vec3(0.6) * sh;
                   else if (fy > 0.50 + 0.3 * wh(floor(q.x / 0.12) * 1.9) && fy < 1.44) c = mix(wbright(wh(floor(q.x / 0.12) * 2.7 + floor(bv * 31.0))), vec3(0.35), 0.35) * sh;
                 }
+              } else if (trade > 9.5) {
+                // a banking hall: a writing desk on a pedestal, brass posts and a rope to queue along
+                float tc = fract(q.x / 2.4 + h2) - 0.5;
+                if (abs(tc) < 0.32 && fy > 1.0 && fy < 1.06) c = vec3(0.40, 0.26, 0.15) * sh;
+                else if (abs(tc) < 0.08 && fy < 1.0) c = vec3(0.34, 0.22, 0.13) * sh;
+                else if (abs(abs(tc) - 0.45) < 0.025 && fy < 0.95) c = vec3(0.78, 0.62, 0.30) * sh;
+                else if (abs(tc) > 0.45 && abs(fy - 0.86 + 0.08 * cos((abs(tc) - 0.45) * 60.0)) < 0.025) c = vec3(0.55, 0.12, 0.12) * sh;
+              } else if (trade > 8.5) {
+                // a marine supply: free-standing racks of gear, a pair of oars or a boat hook leant at the end
+                if (abs(cell) < 0.36 && fy < 1.55) {
+                  float k = wh(floor(fy / 0.38) * 5.1 + floor(q.x / 0.22) * 1.3 + floor(bv * 31.0));
+                  c = (fract(fy / 0.38) < 0.13 || abs(cell) > 0.345 ? vec3(0.78) : k < 0.3 ? vec3(0.15, 0.22, 0.40) : k < 0.5 ? vec3(0.92, 0.75, 0.15) : k < 0.7 ? vec3(0.92, 0.42, 0.12) : k < 0.85 ? vec3(0.90) : vec3(0.75, 0.15, 0.12)) * sh;
+                } else if (abs(abs(cell) - 0.42) < 0.02 && fy < 2.2) c = vec3(0.70, 0.55, 0.34) * sh;
+              } else if (trade > 7.5) {
+                // antiques: chests and cabinets, a chair or two, a lamp lit on top
+                float pc = fract(q.x / 1.5 + h2) - 0.5, pi2 = floor(q.x / 1.5 + h2), pk = wh(pi2 * 3.7 + sd);
+                float ph = pk < 0.4 ? 0.85 : pk < 0.7 ? 1.7 : 0.48;   // a chest of drawers, a tall cabinet or a low table
+                vec3 wood = mix(vec3(0.24, 0.14, 0.08), vec3(0.36, 0.22, 0.11), wh(pk * 4.1));
+                if (abs(pc) < 0.34 && fy < ph) c = wood * (fract(fy / (ph > 1.0 ? 0.42 : 0.24)) < 0.07 ? 0.6 : 1.0) * sh;
+                else if (pk < 0.4 && abs(pc + 0.08) < 0.11 && fy > ph + 0.32 && fy < ph + 0.52) { c = vec3(0.98, 0.84, 0.56); glow = 1.0; }   // a lamp's shade
+                else if (pk < 0.4 && abs(pc + 0.08) < 0.012 && fy > ph && fy < ph + 0.32) c = vec3(0.55, 0.45, 0.25) * sh;
+                else if (pk >= 0.7 && abs(abs(pc) - 0.40) < 0.06 && fy < 0.95 && (fy < 0.42 || fy > 0.48)) c = wood * 0.8 * sh;   // chairs either side of the table
               } else if (trade > 6.5) {
                 // a pizzeria: tables in red and white check, chairs either side
                 float tc = fract(q.x / 1.9 + h2) - 0.5;

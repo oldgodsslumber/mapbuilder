@@ -625,11 +625,23 @@
     return B.resolveWith(b, lot, B.design(b.designId));
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
-  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
+  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'old-town-shop': 'shop', 'old-town-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
   B.PADS = ['strip', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'hotel', 'police', 'hospital', 'firehouse']; // on a paved lot of their own (furniture.js F.pad)
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
+  // An Old Town shop's painted sign and awning, by its trade: [board, lettering, awning] choices.
+  const TRADE_SIGNS = {
+    antique: [['#2f4a3a', '#c9a24a', '#2f4a3a'], ['#5a2a26', '#c9a24a', '#5a2a26'], ['#1f2224', '#c9a24a', '#3d3a2c']],
+    boutique: [['#e8c9c0', '#2a2d33', '#c97a7a'], ['#b9cfe0', '#24344a', '#5f7a92'], ['#f2efe6', '#2a2d33', '#8f9a7c'], ['#9aa58f', '#f2efe6', '#4f5d48']],
+    marine: [['#1f3040', '#f2efe6', '#1f3040'], ['#f2efe6', '#1f3040', '#24407a'], ['#24407a', '#f2efe6', '#b8233f']],
+    realtor: [['#f2efe6', '#1f3040', '#1f3040'], ['#1f3040', '#f2efe6', '#2f4a3a'], ['#2f4a3a', '#f2efe6', '#2f4a3a']],
+    bank: [['#1f2224', '#c9a24a', '#1f2224'], ['#2f4a3a', '#c9a24a', '#2f4a3a']],
+  };
+  B.tradeSign = (b, trade) => {
+    const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
+    return l[Math.floor(B.rng(b.seed | 0, 'sign')() * l.length)];
+  };
   B.BOATS = ['boatshop', 'boatbuild', 'boatyard']; // Old Town's boatyards: wooden sheds on gravel yards with boats in them
   B.WORKS = ['warehouse', 'workshop', 'factory', ...B.BOATS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
@@ -744,6 +756,8 @@
     const flatRoof = B.flatRoof(roof);
     r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), null, GLOBAL.roofMaterial));
     r.roofColor = has('roofColor') ? ov.roofColor : B.pick(B.rng(seed, 'roofColor'), (!flatRoof && MC[r.roofMaterial]) || options(biome.roofColors, null, GLOBAL.roofColor));
+    // A shop type with trades (Old Town's) is one of them: antiques, a boutique, a marine supply, a realtor.
+    r.trade = Array.isArray(type.trades) && type.trades.length ? B.pick(B.rng(seed, 'trade'), type.trades) : null;
     // Small seeded variations.
     const fr = B.rng(seed, 'features');
     const feats = [];
@@ -758,7 +772,16 @@
     else if (ch === 'firehouse') feats.push('engine-bays');
     else if (ch === 'gas') feats.push('pump-canopy');
     else if (ch === 'strip') feats.push('shop-canopy');
+    else if (ch === 'shop' && r.trade) {
+      // a shop with a trade (Old Town's): a sign hanging over the walk, often an awning, no flat canopy
+      feats.push('blade-sign');
+      if (fr() < ({ boutique: 0.65, antique: 0.3, marine: 0.35, realtor: 0.2 }[r.trade] || 0.3)) feats.push('awnings');
+    }
     else if (ch === 'shop') feats.push('shop-canopy');
+    else if (ch === 'bankhall') {
+      if (fr() < 0.6) feats.push('portico');
+      feats.push('blade-sign');
+    }
     else if (ch === 'convenience') feats.push('shop-canopy', 'fascia');
     else if (ch === 'fastfood') feats.push('fascia', 'entry-tower');
     else if (ch === 'donut') feats.push('fascia');
