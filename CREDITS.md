@@ -16,3 +16,11 @@
   anyway). Changes: each model cut into hair, facial hair, top, bottom, shoes and body pieces,
   rescaled to metres, recoloured through colour roles; hair fitted across to the other body's
   head; the standing pose taken from frame 1 of each idle clip.
+
+- **Close-up nature** (`js/nature-kit.js` and `assets/nature/`, made by `tools/nature_kit.py`):
+  the [Stylized Nature MegaKit](https://quaternius.com/packs/stylizednaturemegakit.html) by
+  [Quaternius](https://quaternius.com), released under
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required; credited
+  anyway). Changes: each model set to its real size and stored as quantised triangle lists;
+  textures resized, opaque ones saved as JPEG; foliage and bark recoloured in the app to each
+  tree species' colours.

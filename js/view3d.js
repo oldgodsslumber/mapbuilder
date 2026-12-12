@@ -35,12 +35,18 @@
       this.ids = withIds ? [] : null;
       this.uv = withUv ? [] : null;
       this.id = 0;
+      this.anc = null; // set to [] to record each corner's anchor (three x, z of the thing it belongs to)
+      this.anchor = null; // the anchor for triangles added now: [x, z], or null (never gives way)
     }
     // ua, ub, uc: optional [u, v] per corner into the pattern sheet; without them the face is plain.
     tri(a, b, c, k, ua, ub, uc) {
       this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
       this.col.push(k[0], k[1], k[2], k[0], k[1], k[2], k[0], k[1], k[2]);
       if (this.ids) this.ids.push(this.id, this.id, this.id);
+      if (this.anc) {
+        const ax = this.anchor ? this.anchor[0] : 1e7, az = this.anchor ? this.anchor[1] : 1e7;
+        this.anc.push(ax, az, ax, az, ax, az);
+      }
       if (this.uv) {
         if (ua) this.uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
         else this.uv.push(0.5, PLAIN_V, 0.5, PLAIN_V, 0.5, PLAIN_V);
@@ -2690,6 +2696,7 @@
   const CONIFER = new Set(['pitch-pine', 'douglas-fir', 'cedar']);
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
+  let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)
   const TREE_NEAR = 450; // metres from the camera to a chunk's middle within which its trees are drawn in full
   function dropTreeChunk(key) {
     const ch = treeChunks.get(key);
@@ -2703,6 +2710,7 @@
       ch.shade.dispose();
     }
     treeChunks.delete(key);
+    treeGen++;
   }
   // How wide a pit of earth a tree needs: only street trees on a road with a sidewalk get one.
   function pitOf(t) {
@@ -2860,8 +2868,17 @@
         kindOf.set(t, kd);
         counts[kd] = (counts[kd] || 0) + 1;
       }
-      const meshes = { trunk: new THREE.InstancedMesh(treeGeos.trunk, mats.tree, list.length) };
-      for (const kd of CROWNS) if (counts[kd]) (meshes[kd] = new THREE.InstancedMesh(treeGeos[kd], mats.tree, counts[kd])).customDepthMaterial = mats.leafDepth;
+      // each mesh gets its own copy of the shared shape (same buffers) carrying aClose per tree
+      const withClose = (src, count) => {
+        const g = new THREE.BufferGeometry();
+        for (const nm in src.attributes) g.setAttribute(nm, src.attributes[nm]);
+        g.setIndex(src.index);
+        g.setAttribute('aClose', new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
+        return g;
+      };
+      const closeHas = (t, kd) => (MB.closeup && MB.closeup.has(t.species, kd) ? 1 : 0);
+      const meshes = { trunk: new THREE.InstancedMesh(withClose(treeGeos.trunk, list.length), mats.tree, list.length) };
+      for (const kd of CROWNS) if (counts[kd]) (meshes[kd] = new THREE.InstancedMesh(withClose(treeGeos[kd], counts[kd]), mats.tree, counts[kd])).customDepthMaterial = mats.leafDepth;
       const n = { trunk: 0 };
       for (const kd of CROWNS) n[kd] = 0;
       // a patch of darker ground under every tree, lying on the slope: with sun shadows on, only a
@@ -2874,6 +2891,7 @@
       n.pit = 0;
       const qz = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
       let cx = 0, cy = 0, cz = 0, zLo = Infinity, zHi = -Infinity;
+      const recs = []; // each tree as drawn, for the close-up level (js/closeup.js)
       for (const t of list) {
         // no two alike: each tree a little wider or taller, lighter or darker, than its neighbour
         const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1, hv2 = Math.abs(Math.sin(t.x * 39.346 + t.y * 11.135) * 24634.6345) % 1;
@@ -2888,6 +2906,9 @@
         ps.set(t.x, z - 0.1, -t.y);
         const tw = shrub ? 0.4 : Math.max(1, crown * 0.28) * (birch ? 0.6 : oak ? 1.2 : 1), bark = barks[t.species] || barkDef;
         sc.set(tw, trunkH + 0.3 + (shrub ? 0 : crownH * 0.25), tw); // the trunk runs on up into the crown
+        const has = closeHas(t, kind);
+        meshes.trunk.geometry.attributes.aClose.array[n.trunk] = has;
+        meshes[kind].geometry.attributes.aClose.array[n[kind]] = has;
         meshes.trunk.setMatrixAt(n.trunk, mtx.compose(ps, q, sc));
         meshes.trunk.setColorAt(n.trunk++, c3.setRGB(bark[0], bark[1], bark[2]));
         const k = leafCol(sp.color), kb = 0.84 + 0.3 * hv2, warm = (hv - 0.5) * 0.16;
@@ -2895,6 +2916,8 @@
         sc.set(crownW, crownH, crownW);
         meshes[kind].setMatrixAt(n[kind], mtx.compose(ps, q, sc));
         meshes[kind].setColorAt(n[kind]++, c3.setRGB(k[0] * kb * (1 + warm), k[1] * kb, k[2] * kb * (1 - warm)));
+        recs.push({ x: t.x, y: t.y, z, kind, species: t.species, crown, crownW, crownH, trunkH, rot: (t.x * 12.9898 + t.y * 78.233) % 6.283, hv, hv2,
+          leaf: [k[0] * kb * (1 + warm), k[1] * kb, k[2] * kb * (1 - warm)], bark });
         const pw = pitOf(t);
         if (pw > 0) {
           const seg = R.seg(t.src.id), g = R.geo(seg), near = G.nearestOnPoly(g.poly, t.x, t.y);
@@ -2954,7 +2977,8 @@
       shade.instanceMatrix.needsUpdate = true;
       shade.boundingSphere = sph;
       shadeGroup.add(shade);
-      treeChunks.set(key, { sig, meshes: [...Object.values(meshes), ...far], near: Object.keys(meshes).filter((kd) => kd !== 'pit').map((kd) => meshes[kd]), far, shade, cx: cx / list.length, cy: cy / list.length, cz: cz / list.length });
+      treeGen++;
+      treeChunks.set(key, { sig, recs, meshes: [...Object.values(meshes), ...far], near: Object.keys(meshes).filter((kd) => kd !== 'pit').map((kd) => meshes[kd]), far, shade, cx: cx / list.length, cy: cy / list.length, cz: cz / list.length });
     }
     V3.stats.trees = all.length;
   }
@@ -3247,6 +3271,7 @@
   // Home gardens (garden.js): patios, flower beds, shrubs and patio furniture. The fences go with
   // the fences. Built per garden and kept while the garden is the same.
   let gardenCache = new WeakMap();
+  let gardenRecs = { bushes: [], flowers: [] }, gardenGen = 0; // garden plants as drawn, for the close level
   // a house's ground floor, as addBuilding sets it: its pad, lifted onto its foundation
   function floorOf(b) {
     return padOf(b) + (onFoundation(B.type(b.buildingType), b.resolved) ? FOUND_LIFT : 0);
@@ -3255,6 +3280,7 @@
     const Gd = MB.garden;
     if (!Gd) return;
     const flatParts = [], solidParts = [], plantParts = [];
+    gardenRecs = { bushes: [], flowers: [] };
     const mulch = col(0x4a3828), stem = col(0x3f6b32), pot = col(0x9c5a3c), soil = col(0x3a2c22), steel = col(0x2a2b2d), grillK = col(0x1f2022);
     for (const b of D.list('buildings')) {
       const g = Gd.of(b);
@@ -3262,6 +3288,8 @@
       let had = gardenCache.get(g);
       if (!had) {
         const flat = new Geo(), solid = new Geo(), plant = new Geo(); // plants: bumped into, never stood on (walk.js)
+        plant.anc = []; // round shrubs and bed flowers give way to the close level's own (js/closeup.js)
+        const recs = { bushes: [], flowers: [] };
         const at = (pu, pv) => g.world(pu, pv);
         const gz = (pu, pv) => { const p = at(pu, pv); return meshGroundAt(p[0], p[1]); };
         const o0 = at(0, 0);
@@ -3323,6 +3351,8 @@
         // a rounded shrub: a squashed ball of facets, lighter on top, set into the low side
         const ball = (pu, pv, r, h, k, cone, base) => {
           const c = at(pu, pv), z0 = base != null ? base : lowAt(pu, pv, r * 0.8) - 0.03, seg = 7, rings = cone ? 1 : 3;
+          plant.anchor = cone ? null : [c[0], -c[1]];
+          if (!cone) recs.bushes.push({ x: c[0], y: c[1], z: z0, r, h, color: k });
           const P = (i, j) => {
             const a = (i / seg) * Math.PI * 2;
             if (cone) { const t = j; return w3(c[0] + Math.cos(a) * r * (1 - t), c[1] + Math.sin(a) * r * (1 - t), z0 + 0.05 + h * t); }
@@ -3336,6 +3366,7 @@
           }
           if (!cone) for (let i = 0; i < seg; i++) plant.tri(P(i, rings), P(i + 1, rings), w3(c[0], c[1], z0 + h), shadeRgb(k, 1.15));
           if (!cone) for (let i = 0; i < seg; i++) plant.tri(P(i + 1, 0), P(i, 0), w3(c[0], c[1], z0 + 0.04), shadeRgb(k, 0.7));
+          plant.anchor = null;
         };
         // patios first: what stands on a deck stands on its boards
         const decks = [];
@@ -3361,8 +3392,12 @@
             const rr = U.mulberry32(Math.round(p.u0 * 977 + p.v0 * 131) >>> 0);
             for (let k = 0; k < n; k++) {
               const fu = p.u0 + 0.08 + rr() * (p.u1 - p.u0 - 0.16), fv = p.v0 + 0.08 + rr() * (p.v1 - p.v0 - 0.16), hh = 0.18 + rr() * 0.22;
-              put(solid, fu, fv, 0.05, 0.05, 0.04, 0.08 + hh - 0.06, stem);
-              put(solid, fu, fv, 0.07, 0.07, 0.08 + hh - 0.07, 0.08 + hh, col(hex(p.flowers[k % p.flowers.length])));
+              const fp = at(fu, fv), fk = col(hex(p.flowers[k % p.flowers.length]));
+              plant.anchor = [fp[0], -fp[1]];
+              put(plant, fu, fv, 0.05, 0.05, 0.04, 0.08 + hh - 0.06, stem);
+              put(plant, fu, fv, 0.07, 0.07, 0.08 + hh - 0.07, 0.08 + hh, fk);
+              plant.anchor = null;
+              recs.flowers.push({ x: fp[0], y: fp[1], z: gz(fu, fv) + 0.08, h: hh, color: fk, rot: rr() * 6.283 });
             }
             continue;
           }
@@ -3505,26 +3540,36 @@
             for (const [lu, lv] of [[-0.36, -0.24], [0.36, -0.24], [-0.36, 0.24], [0.36, 0.24]]) put(solid, p.u + lu, p.v + lv, 0.035, 0.035, legLow, 0.12, dark, null, base);
           }
         }
-        had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col }, plant: { pos: plant.pos, col: plant.col } };
+        had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col }, plant: { pos: plant.pos, col: plant.col, anc: plant.anc }, recs };
         gardenCache.set(g, had);
       }
       flatParts.push(had.flat);
       solidParts.push(had.solid);
       plantParts.push(had.plant);
+      gardenRecs.bushes.push(...had.recs.bushes);
+      gardenRecs.flowers.push(...had.recs.flowers);
     }
-    for (const [parts, mat, flat, kind] of [[flatParts, mats.paved, true, 'paving'], [solidParts, mats.flat, false, 'paving'], [plantParts, mats.flat, false, 'plants']]) {
+    gardenGen++;
+    for (const [parts, mat, flat, kind] of [[flatParts, mats.paved, true, 'paving'], [solidParts, mats.flat, false, 'paving'], [plantParts, mats.plant, false, 'plants']]) {
       const total = parts.reduce((s, p) => s + p.pos.length, 0);
       if (!total) continue;
-      const pos = new Float32Array(total), colr = new Float32Array(total);
-      let o = 0;
-      for (const p of parts) { pos.set(p.pos, o); colr.set(p.col, o); o += p.pos.length; }
+      const pos = new Float32Array(total), colr = new Float32Array(total), anc = kind === 'plants' ? new Float32Array((total / 3) * 2) : null;
+      let o = 0, oa = 0;
+      for (const p of parts) {
+        pos.set(p.pos, o);
+        colr.set(p.col, o);
+        o += p.pos.length;
+        if (anc) { anc.set(p.anc, oa); oa += p.anc.length; }
+      }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+      if (anc) g.setAttribute('anchor', new THREE.BufferAttribute(anc, 2));
       g.computeVertexNormals();
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, mat);
       mesh.userData.kind = kind;
+      if (kind === 'plants') mesh.customDepthMaterial = mats.plantDepth;
       if (flat) mesh.userData.flat = true;
       mesh.castShadow = !flat;
       groups.furniture.add(mesh);
@@ -4989,6 +5034,7 @@
     // trees in full only near the camera; beyond that each is a plain blob or cone on a thin trunk
     treeDetail();
     buildingLod();
+    for (const f of V3.frameHooks) f(dt);
     drawScene();
     frames_++;
     if (now - fpsT > 500) {
@@ -5251,11 +5297,41 @@
   // throw a dappled shadow rather than a solid blob. The holes come from the world position (no
   // data), are about a hand to a forearm across, and close up as the shadow picture gets coarse
   // (far views), where they would only flicker.
+  // Inside the close-up radius (js/closeup.js: uClose = camera x, -y, radius) the close level draws
+  // its own version of a tree: the middle one folds to a point there.
+  // Only trees the close level has a model for (aClose = 1) give way; over the last CLOSE_BAND
+  // metres of the radius the two cross-fade (vCloseF, a screen-door dither), so nothing pops.
+  const CLOSE_BAND = 10;
+  const CLOSE_CUT = `vCloseF = 1.0;
+    #ifdef USE_INSTANCING
+    if (uClose.z > 0.0 && aClose > 0.5) {
+      vCloseF = smoothstep(uClose.z - ${CLOSE_BAND.toFixed(1)}, uClose.z, distance(instanceMatrix[3].xz, uClose.xy));
+      if (vCloseF <= 0.0) transformed = vec3(0.0);
+    }
+    #endif`;
+  const CLOSE_DECL = 'uniform vec3 uClose; attribute float aClose; varying float vCloseF;';
+  const DITHER = 'float closeDither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }';
+  V3.CLOSE_BAND = CLOSE_BAND;
+  // Garden plants (one merged mesh) give way the same way, by the anchor each corner carries.
+  function plantCloseMat(m, dither) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uClose = U3.uClose;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uClose; attribute vec2 anchor; varying float vCloseF;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vCloseF = 1.0;
+        if (uClose.z > 0.0 && anchor.x < 1e6) {
+          vCloseF = smoothstep(uClose.z - ${CLOSE_BAND.toFixed(1)}, uClose.z, distance(anchor, uClose.xy));
+          if (vCloseF <= 0.0) transformed = vec3(0.0);
+        }`);
+      if (dither) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCloseF;\n' + DITHER).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vCloseF < 1.0 && closeDither() > vCloseF) discard;');
+    };
+    return m;
+  }
   function leafDepthMat() {
     const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTexel = U3.uShadowTexel;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLW;').replace('#include <project_vertex>', `#include <project_vertex>
+      sh.uniforms.uClose = U3.uClose;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLW; ' + CLOSE_DECL).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CLOSE_CUT).replace('#include <project_vertex>', `#include <project_vertex>
         {
           vec4 lw = vec4(transformed, 1.0);
           #ifdef USE_INSTANCING
@@ -5451,9 +5527,10 @@
   // world position, so neighbouring trees never share a pattern. Trunks are dark enough not to show it.
   function treeShade(mat) {
     mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);');
+      sh.uniforms.uClose = U3.uClose;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN; ' + CLOSE_DECL).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CLOSE_CUT + '\nvTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vTW; varying vec3 vTN;
+        varying vec3 vTW; varying vec3 vTN; varying float vCloseF; ${DITHER}
         float thash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float tnoise(vec3 x) {
           vec3 i = floor(x), f = fract(x);
@@ -5461,6 +5538,7 @@
           return mix(mix(mix(thash(i), thash(i + vec3(1, 0, 0)), f.x), mix(thash(i + vec3(0, 1, 0)), thash(i + vec3(1, 1, 0)), f.x), f.y),
                      mix(mix(thash(i + vec3(0, 0, 1)), thash(i + vec3(1, 0, 1)), f.x), mix(thash(i + vec3(0, 1, 1)), thash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
         }`).replace('#include <color_fragment>', `#include <color_fragment>
+        if (vCloseF < 1.0 && closeDither() > vCloseF) discard;
         {
           float td = length(cameraPosition - vTW), k = 1.0 / (1.0 + td * 0.01);
           float clump = tnoise(vTW * 0.9) * 0.65 + tnoise(vTW * 2.3 + 7.0) * 0.35;
@@ -6372,6 +6450,7 @@
     scene.add(sun.target);
     mats.lamp = new THREE.MeshBasicMaterial({ color: 0xd4d6d8, side: THREE.DoubleSide });
     mats.treeShade = treeShadeMat();
+    U3.uClose = { value: new THREE.Vector3(0, 0, 0) };
     mats.leafDepth = leafDepthMat();
     Object.assign(U3, {
       uSea: U3.uSea,
@@ -6584,6 +6663,8 @@
       mats.ground = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
       groundDetail(mats.ground);
       mats.flat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      mats.plant = plantCloseMat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), true);
+      mats.plantDepth = plantCloseMat(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false);
       mats.paved = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       pavedDetail(mats.paved);
       mats.yard = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -6742,6 +6823,8 @@
       h('div', { class: 'v3-bar' },
         ui.chip('Orbit', !V3.flying, 'Drag to turn around a point · wheel zooms · Shift-drag or middle-drag pans · WASD moves', () => setFly(false)),
         ui.chip('Fly', V3.flying, 'Drag to look · WASD to fly · Q / E down / up · Shift is faster (F)', () => setFly(true)),
+        MB.closeup ? ui.chip('Close-up', MB.closeup.on, 'Close-up detail near the camera: real trees, bushes and grass', () => MB.closeup.toggle()) : null,
+        MB.closeup && MB.closeup.on ? ui.select(String(MB.closeup.radius), [['50', '50 m'], ['80', '80 m'], ['120', '120 m'], ['200', '200 m']], (v) => MB.closeup.setRadius(+v), { title: 'How far from the camera close-up detail reaches' }) : null,
         h('button', { class: 'chip', title: 'Move the 3D camera to what the 2D map is showing', onclick: () => { setFly(false); V3.lookAt(V.cam.x, V.cam.y); } }, 'Go to 2D view'),
         MB.walk ? h('button', { class: 'chip', id: 'v3-walk', title: 'Walk the map as a random person: pick where to land, then W A S D and the mouse, like a game', onclick: () => MB.walk.start() }, 'Walk around') : null,
 h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows' }, 'Sun',
@@ -6885,6 +6968,25 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     }
     return out;
   };
+  V3.frameHooks = []; // (dt) => void, run each frame before drawing (js/closeup.js)
+  // What js/closeup.js needs: the trees as drawn near a point, the uniform that hides them, and the pieces of the scene.
+  V3.closeHost = () => ({
+    THREE, scene, camera, renderer, groups, meshGroundAt, U3, refreshHud,
+    treesNear(x, y, r) {
+      const out = [];
+      for (const ch of treeChunks.values()) {
+        if (!ch.recs || Math.hypot(ch.cx - x, -ch.cz - y) > r + CHUNK) continue;
+        for (const t of ch.recs) if (Math.hypot(t.x - x, t.y - y) < r) out.push(t);
+      }
+      return out;
+    },
+    treeVersion: () => treeGen + ':' + treeChunks.size + ':' + gardenGen,
+    gardenNear(x, y, r) {
+      const near = (p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r;
+      return { bushes: gardenRecs.bushes.filter(near), flowers: gardenRecs.flowers.filter(near) };
+    },
+    sea: () => (Tn.exists() ? Tn.seaLevel() : -1e5),
+  });
   // What js/walk.js needs from the 3D view (walking around the map as a person).
   V3.walkHost = () => ({
     THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,

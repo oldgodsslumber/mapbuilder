@@ -1,6 +1,20 @@
 # Close-up detail: a third level of detail
 
-Status (2026-12-12): plan only. Nothing is built yet.
+Status (2026-12-12): look test approved ("looks fantastic"). Built so far (`js/closeup.js`,
+`tools/nature_kit.py`, hooks in `js/view3d.js`):
+- trees and tree-list bushes swap to pack models, fitted to the middle crown;
+- leaves and bark take the species colours; big oaks become the twisted tree;
+- garden round shrubs become the pack bush, and bed flowers become pack flowers in the bed's
+  colours;
+- lawn grass and clover, kept off anything standing on the ground by a top-down height picture;
+- a 10 m dithered cross-fade at the edge; a "Close-up" button and radius choice (50–200 m) in
+  the 3D bar;
+- palms, mesquite, palo verde and the desert bushes keep their middle shapes (`aClose` = 0).
+
+Still to do: ground cover beyond lawns (step 4), doors and windows (5), furniture (6), street and
+lot details (7), people `lod0` (people are merged into the objects mesh, so they need an anchor
+like the garden plants), and the cone shrubs (no pack match). Dead trees are only a test switch
+(`MB.closeup.test.dead`) so far.
 
 The idea: today's full detail becomes the **middle** level. A new **close** level is drawn only
 within a short distance of the camera, and always around the walker in Walk around. Because it

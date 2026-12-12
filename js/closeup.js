@@ -1,0 +1,431 @@
+// Close-up detail (CLOSE_DETAIL_PLAN.md): a third level of detail, drawn only near the camera.
+// Step 1, the look test: trees and bushes within the close radius are drawn with the Stylized
+// Nature MegaKit models (js/nature-kit.js, made by tools/nature_kit.py), fitted to the same crown
+// the middle level draws, and lawns near the camera get grass tufts. The middle level's trees
+// fold away inside the radius (view3d.js CLOSE_CUT). The kit loads the first time this is on.
+(function () {
+  const MB = window.MB;
+  const C = (MB.closeup = { on: false, radius: 80, grassR: 24, test: { twisted: true, dead: false } });
+  try {
+    C.on = localStorage.getItem('mb.close') === '1';
+    C.radius = +localStorage.getItem('mb.close.radius') || 80;
+  } catch (e) { /* private mode */ }
+  const MARGIN = 6; // trees are gathered this much past the radius, so the camera can move a little between rebuilds
+  const VER = ((document.currentScript && document.currentScript.src.match(/\?v=(\w+)/)) || [])[1] || '1';
+
+  let H = null, THREE = null, kit = null, loading = null;
+  const geos = new Map(), mats = new Map(), depthMats = new Map();
+  let treeGroup = null, grassGroup = null, lastTree = null, lastGrass = null, lastVer = '';
+  let mask = null;
+  const BAND = (MB.view3d && MB.view3d.CLOSE_BAND) || 10;
+
+  // ---- the kit ---------------------------------------------------------------------------------
+  function loadKit() {
+    if (loading) return loading;
+    loading = new Promise((res, rej) => {
+      if (MB.natureKit) return res();
+      const el = document.createElement('script');
+      el.src = 'js/nature-kit.js?v=' + VER;
+      el.onload = () => res();
+      el.onerror = () => rej(new Error('nature kit did not load'));
+      document.head.append(el);
+    }).then(() => (kit = MB.natureKit));
+    return loading;
+  }
+  const dec = (s, T) => {
+    const bin = atob(s), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new T(u8.buffer);
+  };
+  // one model's parts as geometries (made once)
+  function partsOf(id) {
+    let g = geos.get(id);
+    if (g) return g;
+    const m = kit.models[id];
+    const low = m.h < 0.9; // grass, clover, flowers, small plants (bushes are lit like crowns)
+    g = m.parts.map((p) => {
+      const geo = new THREE.BufferGeometry(), pos = Float32Array.from(dec(p.pos, Int16Array), (v) => v * p.ps);
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      // Foliage light: small plants take the ground's light (normals straight up), so a tuft is
+      // never darker than the lawn it stands on; leaves on trees and bushes lean their normals out
+      // from the middle of the crown, so the crown is lit as one soft mass (like the middle level).
+      let nrm = new Float32Array(dec(p.nrm, Int8Array)).map((v) => v / 127);
+      if (p.foliage) {
+        const cr = m.crown || [0, m.h, m.w / 2], cy = (cr[0] + cr[1]) / 2;
+        for (let i = 0; i < nrm.length; i += 3) {
+          let x, y, z;
+          if (low) (x = 0), (y = 1), (z = 0);
+          else {
+            const ox = pos[i], oy = (pos[i + 1] - cy) * 0.8 + (cr[1] - cr[0]) * 0.15, oz = pos[i + 2], ol = Math.hypot(ox, oy, oz) || 1;
+            x = nrm[i] * 0.35 + (ox / ol) * 0.65;
+            y = nrm[i + 1] * 0.35 + (oy / ol) * 0.65;
+            z = nrm[i + 2] * 0.35 + (oz / ol) * 0.65;
+          }
+          const l = Math.hypot(x, y, z) || 1;
+          nrm[i] = x / l; nrm[i + 1] = y / l; nrm[i + 2] = z / l;
+        }
+      }
+      geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      const uq = dec(p.uv, Uint16Array), uv = new Float32Array(uq.length);
+      for (let i = 0; i < uq.length; i++) uv[i] = p.uv0[i & 1] + (uq[i] / 65535) * p.uvs[i & 1];
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(dec(p.index, p.big ? Uint32Array : Uint16Array), 1));
+      geo.computeBoundingSphere();
+      return { geo, tex: p.tex, ntex: p.ntex, foliage: p.foliage, mat: p.mat };
+    });
+    geos.set(id, g);
+    return g;
+  }
+  // The pack's textures are painted colour; tinted parts keep only their light and dark (luminance
+  // over the texture's average), times the instance colour, so a tree takes its species colour.
+  const texCache = new Map();
+  function texture(name) {
+    let t = texCache.get(name);
+    if (t) return t;
+    const tex = new THREE.TextureLoader().load('assets/nature/' + name + '?v=' + VER, (tx) => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 32;
+      const cx = cv.getContext('2d');
+      cx.drawImage(tx.image, 0, 0, 32, 32);
+      const d = cx.getImageData(0, 0, 32, 32).data, lin = (v) => Math.pow(v / 255, 2.2);
+      let sum = 0, n = 0;
+      // the average over the painted pixels: not the see-through ones, nor the blank white margin
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 128 || Math.min(d[i], d[i + 1], d[i + 2]) > 235) continue;
+        sum += 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]);
+        n++;
+      }
+      t.mean.value = n ? Math.max(0.02, sum / n) : 0.2;
+    });
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    t = { tex, mean: { value: 0.2 } };
+    texCache.set(name, t);
+    return t;
+  }
+  // kind: 'tint' (foliage, recoloured), 'cut' (foliage, own colours), 'solid' (bark, rock)
+  function material(part, kind, extra) {
+    const key = part.tex + '|' + kind + '|' + (extra || '');
+    let m = mats.get(key);
+    if (m) return m;
+    const t = texture(part.tex);
+    const foliage = kind === 'tint' || kind === 'cut';
+    m = new THREE.MeshLambertMaterial({ map: t.tex, alphaTest: foliage ? 0.5 : 0, side: foliage ? THREE.DoubleSide : THREE.FrontSide });
+    if (part.ntex && !foliage) m.normalMap = texture(part.ntex).tex, m.normalMap.colorSpace = THREE.NoColorSpace;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uMean = t.mean;
+      let frag = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uMean;');
+      if (kind === 'tint' || kind === 'bark') frag = frag.replace('#include <map_fragment>', `#ifdef USE_MAP
+          vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+          diffuseColor.a *= sampledDiffuseColor.a;
+          float tl = dot(sampledDiffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          diffuseColor.rgb *= tl / uMean;
+        #endif`);
+      // both faces of a leaf or blade take the same light (three flips the back face's normal,
+      // which turns an upward normal down and the blade black): undo the flip
+      if (foliage) frag = frag.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif');
+      if (extra === 'tree') {
+        // the other half of the middle level's cross-fade (view3d CLOSE_CUT): drawn where it isn't
+        sh.uniforms.uClose = H.U3.uClose;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uClose; varying float vCloseF;').replace('#include <begin_vertex>', `#include <begin_vertex>
+          vCloseF = 0.0;
+          #ifdef USE_INSTANCING
+            vCloseF = uClose.z > 0.0 ? smoothstep(uClose.z - ${BAND.toFixed(1)}, uClose.z, distance(instanceMatrix[3].xz, uClose.xy)) : 1.0;
+            if (vCloseF >= 1.0) transformed = vec3(0.0);
+          #endif`);
+        frag = frag.replace('#include <common>', '#include <common>\nvarying float vCloseF;\nfloat closeDither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }')
+          .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vCloseF > 0.0 && closeDither() < vCloseF) discard;');
+      }
+      sh.fragmentShader = frag;
+      if (extra === 'grass') {
+        sh.uniforms.uMask = mask.uMask;
+        sh.uniforms.uMaskC = mask.uMaskC;
+        sh.uniforms.uFade = mask.uFade;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask; uniform vec4 uMaskC; uniform vec3 uFade;').replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+          {
+            // nothing grows where something stands on the ground (a road, a walk, a porch, a building)
+            vec3 io = instanceMatrix[3].xyz;
+            vec2 muv = vec2((io.x - uMaskC.x) / (2.0 * uMaskC.z) + 0.5, (uMaskC.y - io.z) / (2.0 * uMaskC.z) + 0.5);
+            // (and not right at the edge of one either: a tuft is wider than its root)
+            float e = 0.3 / (2.0 * uMaskC.z);
+            for (int k = 0; k < 5; k++) {
+              vec2 o = k == 0 ? vec2(0.0) : k == 1 ? vec2(e, 0.0) : k == 2 ? vec2(-e, 0.0) : k == 3 ? vec2(0.0, e) : vec2(0.0, -e);
+              vec4 mk = texture2D(uMask, muv + o);
+              if (mk.g > 0.5 && mk.r + uMaskC.w > io.y + 0.012) transformed = vec3(0.0);
+            }
+            // and the tufts shrink away towards the edge of the patch
+            transformed *= smoothstep(uFade.z, uFade.z * 0.7, distance(io.xz, uFade.xy));
+          }
+          #endif`);
+      }
+    };
+    mats.set(key, m);
+    return m;
+  }
+  function depthMat(part) {
+    let m = depthMats.get(part.tex);
+    if (!m) depthMats.set(part.tex, (m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: texture(part.tex).tex, alphaTest: 0.5 })));
+    return m;
+  }
+
+  // ---- which model for which tree ----------------------------------------------------------------
+  const MODELS = {
+    maple: ['CommonTree_1', 'CommonTree_2', 'CommonTree_5'],
+    oak: ['CommonTree_1', 'CommonTree_2'],
+    birch: ['CommonTree_3', 'CommonTree_4'],
+    pine: ['Pine_1', 'Pine_2', 'Pine_3', 'Pine_4', 'Pine_5'],
+    fir: ['Pine_1', 'Pine_2', 'Pine_3'],
+    shrub: ['Bush_Common'],
+  };
+  const FLOWERING = new Set(['hydrangea', 'rose', 'forsythia', 'rhododendron']);
+  const pick = (list, t) => list[Math.floor(t.hv * 997) % list.length];
+  function modelFor(t) {
+    if (C.test.dead && t.kind !== 'shrub') return 'DeadTree_' + (1 + (Math.floor(t.hv * 991) % 5));
+    if (C.test.twisted && t.kind === 'oak' && t.crown > 6.4) return 'TwistedTree_' + (1 + (Math.floor(t.hv * 991) % 5));
+    if (t.kind === 'shrub') return FLOWERING.has(t.species) ? 'Bush_Common_Flowers' : 'Bush_Common';
+    const list = MODELS[t.kind];
+    return list ? pick(list, t) : null;
+  }
+  const LEAF_GREEN = [0.06, 0.16, 0.04];
+  const NO_MODEL = new Set(['palm', 'mesquite', 'palo-verde', 'sagebrush', 'creosote', 'palmetto']);
+  // Does the close level draw this tree itself? (view3d marks the middle copy to give way, aClose)
+  C.has = (species, kind) => !NO_MODEL.has(species) && (kind === 'shrub' || !!MODELS[kind]);
+
+  // ---- building the close set --------------------------------------------------------------------
+  function clearGroup(g) {
+    if (!g) return;
+    for (const m of [...g.children]) {
+      g.remove(m);
+      m.dispose();
+    }
+  }
+  // where the close level is centred, and how far it reaches across the ground
+  function centre() {
+    const cp = H.camera.position, x = cp.x, y = -cp.z, gz = H.meshGroundAt(x, y), h = Math.max(0, cp.y - gz);
+    return { x, y, gz, r: Math.sqrt(Math.max(0, C.radius * C.radius - h * h)), h };
+  }
+  // Everything the close level draws in place of a middle-level plant, as items:
+  // {id: kit model, x, y, z, rot, sx, sy, colour(part) -> [r, g, b]}
+  function treeItem(t) {
+    const id = modelFor(t);
+    if (!id || !kit.models[id]) return null;
+    const m = kit.models[id], cr = m.crown || [0, m.h, m.w / 2];
+    const sy = (t.trunkH + t.crownH) / cr[1];
+    const sx = Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
+    const flowering = t.kind === 'shrub' && FLOWERING.has(t.species);
+    return { id, x: t.x, y: t.y, z: t.z - 0.05, rot: t.rot, sx, sy,
+      colour: (part) => (!part.foliage ? (t.bark ? t.bark.map((v) => v * 1.25) : [1, 1, 1]) : flowering ? (part.mat === 'Flowers' ? t.leaf.map((v) => v * 1.6) : LEAF_GREEN) : t.leaf) };
+  }
+  // a garden's round shrub (view3d buildGardens ball): the pack bush, at the shrub's size and colour
+  function bushItem(b, i) {
+    const m = kit.models.Bush_Common, cr = m.crown;
+    const k = b.color.map((v) => v * 0.95);
+    return { id: 'Bush_Common', x: b.x, y: b.y, z: b.z + 0.02, rot: (b.x * 3.7 + b.y * 1.3) % 6.283, sx: (b.r * 1.1) / cr[2], sy: (b.h * 1.05) / cr[1], colour: () => k };
+  }
+  // a flower in a bed: a single flower on its stem, in the bed's colour
+  const STEM = [0.05, 0.12, 0.03];
+  function flowerItem(f, i) {
+    const id = i % 2 ? 'Flower_3_Single' : 'Flower_4_Single', m = kit.models[id], s = (f.h + 0.1) / m.h;
+    return { id, x: f.x, y: f.y, z: f.z - 0.02, rot: f.rot, sx: s * 0.9, sy: s, colour: (part) => (part.mat === 'Flowers' ? f.color.map((v) => v * 1.5) : STEM) };
+  }
+  function buildTrees(c) {
+    clearGroup(treeGroup);
+    if (c.r <= 4) return;
+    const R = c.r + MARGIN, items = H.treesNear(c.x, c.y, R).map(treeItem).filter(Boolean);
+    const gd = H.gardenNear(c.x, c.y, R);
+    gd.bushes.forEach((b, i) => items.push(bushItem(b, i)));
+    gd.flowers.forEach((f, i) => items.push(flowerItem(f, i)));
+    const byModel = new Map();
+    for (const it of items) {
+      if (!byModel.has(it.id)) byModel.set(it.id, []);
+      byModel.get(it.id).push(it);
+    }
+    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+    for (const [id, its] of byModel) {
+      for (const part of partsOf(id)) {
+        // bark is recoloured too (to the species' bark, as the middle level paints it); kept opaque
+        const im = new THREE.InstancedMesh(part.geo, material(part, part.foliage ? 'tint' : 'bark', 'tree'), its.length);
+        if (part.foliage) im.customDepthMaterial = depthMat(part);
+        its.forEach((it, i) => {
+          q.setFromAxisAngle(up, it.rot);
+          ps.set(it.x, it.z, -it.y);
+          sc.set(it.sx, it.sy, it.sx);
+          im.setMatrixAt(i, mtx.compose(ps, q, sc));
+          const k = it.colour(part);
+          im.setColorAt(i, col.setRGB(k[0], k[1], k[2]));
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.computeBoundingSphere();
+        treeGroup.add(im);
+      }
+    }
+  }
+
+
+  // A height picture of everything standing on the ground near the camera (roads, walks, porches,
+  // buildings, fences, furniture), seen straight down: grass is left out wherever it is covered.
+  function makeMask() {
+    const S = 512;
+    const rt = new THREE.WebGLRenderTarget(S, S, { type: THREE.HalfFloatType, depthBuffer: true });
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 3000);
+    const uBase = { value: 0 };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uBase },
+      vertexShader: `varying float vH;
+        void main() {
+          vec4 wp = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+            wp = instanceMatrix * wp;
+          #endif
+          wp = modelMatrix * wp;
+          vH = wp.y;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: 'uniform float uBase; varying float vH; void main(){ gl_FragColor = vec4(vH - uBase, 1.0, 0.0, 1.0); }',
+      side: THREE.DoubleSide,
+    });
+    return { rt, cam, mat, uBase, uMask: { value: rt.texture }, uMaskC: { value: new THREE.Vector4(0, 0, 1, 0) }, uFade: { value: new THREE.Vector3(0, 0, 0) } };
+  }
+  function drawMask(c, G) {
+    const { rt, cam, mat } = mask;
+    cam.left = -G; cam.right = G; cam.top = G; cam.bottom = -G;
+    cam.position.set(c.x, c.gz + 1000, -c.y);
+    cam.up.set(0, 0, -1);
+    cam.lookAt(c.x, c.gz, -c.y);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    mask.uBase.value = c.gz;
+    const keep = new Set(['roads', 'rail', 'furniture', 'fences', 'buildings'].map((k) => H.groups[k]).filter(Boolean));
+    const vis = H.scene.children.map((o) => o.visible);
+    H.scene.children.forEach((o) => (o.visible = keep.has(o)));
+    const r = H.renderer, prevT = r.getRenderTarget(), prevC = r.getClearColor(new THREE.Color()), prevA = r.getClearAlpha(), prevO = H.scene.overrideMaterial, prevS = r.shadowMap.autoUpdate;
+    r.shadowMap.autoUpdate = false;
+    H.scene.overrideMaterial = mat;
+    r.setRenderTarget(rt);
+    r.setClearColor(0x000000, 0);
+    r.clear();
+    r.render(H.scene, cam);
+    r.setRenderTarget(prevT);
+    r.setClearColor(prevC, prevA);
+    H.scene.overrideMaterial = prevO;
+    r.shadowMap.autoUpdate = prevS;
+    H.scene.children.forEach((o, i) => (o.visible = vis[i]));
+    mask.uMaskC.value.set(c.x, -c.y, G, c.gz);
+  }
+
+  // Grass tufts on open ground: one try per square metre, steady from frame to frame (a hash of
+  // the square), thinning out with distance; clover and wispy grass only close in.
+  const hash = (i, j, s) => {
+    const h = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  const LAWN = [0.07, 0.125, 0.028]; // the ground's own grass colour (view3d GROUND), linear
+  function buildGrass(c) {
+    clearGroup(grassGroup);
+    const R = Math.min(C.grassR, c.r);
+    if (R < 4) return;
+    drawMask(c, R + 2);
+    mask.uFade.value.set(c.x, -c.y, R);
+    const sea = H.sea(), picks = new Map();
+    const i0 = Math.floor(c.x - R), i1 = Math.ceil(c.x + R), j0 = Math.floor(c.y - R), j1 = Math.ceil(c.y + R);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const x = i + hash(i, j, 1), y = j + hash(i, j, 2), d = Math.hypot(x - c.x, y - c.y);
+      if (d > R) continue;
+      // tries per square metre: three near the camera, thinning to under one at the edge
+      const p = d < 10 ? 2.6 : 2.6 - ((d - 10) / (R - 10)) * 2.1;
+      for (let k = 0; k < 3; k++) {
+        if (hash(i, j, 3 + k) > p - k) continue;
+        const xx = k ? i + hash(i, j, 9 + k) : x, yy = k ? j + hash(i, j, 12 + k) : y;
+        const g = H.meshGroundAt(xx, yy), above = g - sea;
+        if (above < 1.7 || above > 140) continue;
+        const slope = Math.hypot(H.meshGroundAt(xx + 1, yy) - g, H.meshGroundAt(xx, yy + 1) - g);
+        if (slope > 0.5) continue;
+        const r = hash(i, j, 5 + k);
+        // clover in patches (a slow wave over the lawn), a little taller grass here and there
+        const patch = Math.sin(xx * 0.31 + Math.sin(yy * 0.23) * 2) * Math.sin(yy * 0.27 + Math.sin(xx * 0.19) * 2);
+        const id = d < 14 && patch > 0.55 && r < 0.5 ? 'Clover_1' : r < 0.06 ? 'Grass_Common_Tall' : 'Grass_Common_Short';
+        if (!picks.has(id)) picks.set(id, []);
+        picks.get(id).push([xx, yy, g, r]);
+      }
+    }
+    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+    for (const [id, pts] of picks) {
+      for (const part of partsOf(id)) {
+        const im = new THREE.InstancedMesh(part.geo, material(part, 'tint', 'grass'), pts.length);
+        pts.forEach(([x, y, g, r], n) => {
+          const s = 0.8 + 0.5 * hash(x, y, 7), wide = id === 'Clover_1' ? 1.4 : 1.7;
+          q.setFromAxisAngle(up, r * 40);
+          ps.set(x, g - 0.02, -y);
+          sc.set(s * wide, s * (id === 'Grass_Common_Short' ? 0.38 + 0.2 * hash(y, x, 8) : 0.7 + 0.3 * hash(y, x, 8)), s * wide);
+          im.setMatrixAt(n, mtx.compose(ps, q, sc));
+          const b = 0.85 + 0.35 * hash(x, y, 11);
+          im.setColorAt(n, col.setRGB(LAWN[0] * b, LAWN[1] * b, LAWN[2] * b));
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.frustumCulled = false;
+        im.receiveShadow = true;
+        grassGroup.add(im);
+      }
+    }
+  }
+
+  // ---- each frame --------------------------------------------------------------------------------
+  function ensure() {
+    if (H) return true;
+    if (!MB.view3d.ready || !MB.view3d.closeHost) return false;
+    H = MB.view3d.closeHost();
+    THREE = H.THREE;
+    treeGroup = new THREE.Group();
+    treeGroup.name = 'close-trees';
+    H.groups.trees.add(treeGroup);
+    grassGroup = new THREE.Group();
+    grassGroup.name = 'close-grass';
+    H.scene.add(grassGroup);
+    mask = makeMask();
+    return true;
+  }
+  function tick() {
+    if (!C.on || !kit || !ensure()) return;
+    const c = centre(), ver = H.treeVersion();
+    const stale = !lastTree || ver !== lastVer || Math.hypot(c.x - lastTree.x, c.y - lastTree.y) > MARGIN - 1 || c.r > lastTree.r + 1 || c.r < lastTree.r - 8;
+    // the swap follows the camera every frame; the set of close trees only needs rebuilding when
+    // the camera has gone further than the margin they were gathered with
+    H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
+    if (stale) {
+      lastTree = c;
+      lastVer = ver;
+      buildTrees(c);
+      H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
+    }
+    if (!lastGrass || Math.hypot(c.x - lastGrass.x, c.y - lastGrass.y) > 4 || Math.abs(Math.min(C.grassR, c.r) - Math.min(C.grassR, lastGrass.r)) > 3) {
+      lastGrass = c;
+      buildGrass(c);
+    }
+  }
+  C.refresh = () => { lastTree = lastGrass = null; };
+  C.setRadius = (r) => {
+    C.radius = r;
+    try { localStorage.setItem('mb.close.radius', String(r)); } catch (e) { /* private mode */ }
+    C.refresh();
+  };
+  C.toggle = async function (on) {
+    C.on = on == null ? !C.on : !!on;
+    try { localStorage.setItem('mb.close', C.on ? '1' : '0'); } catch (e) { /* private mode */ }
+    if (C.on) {
+      await loadKit();
+      C.refresh();
+    } else if (H) {
+      clearGroup(treeGroup);
+      clearGroup(grassGroup);
+      H.U3.uClose.value.set(0, 0, 0);
+    }
+    if (H) H.refreshHud();
+    else if (MB.view3d.closeHost && MB.view3d.ready) MB.view3d.closeHost().refreshHud();
+  };
+  C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass);
+  if (MB.view3d && MB.view3d.frameHooks) MB.view3d.frameHooks.push(tick);
+  if (C.on) loadKit();
+})();
