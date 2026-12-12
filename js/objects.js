@@ -72,7 +72,7 @@
     }
   }
   V.addLayer({
-    id: 'objects', name: 'Objects', order: 27,
+    id: 'objects', name: 'Objects', order: 75,
     draw(ctx) {
       const bounds = V.bounds(), z = V.cam.zoom;
       V.worldSpace(ctx);
@@ -98,7 +98,7 @@
   const setAll = (objs, label, patch) => D.transact(label, () => objs.forEach((o) => D.update(PATH, o.id, patch)));
 
   MB.kinds.add({
-    path: PATH, layer: 'objects', order: 45,
+    path: PATH, layer: 'objects', order: 75,
     pick(ev) {
       let best = null, size = Infinity;
       for (const o of D.list(PATH)) {
