@@ -5,7 +5,7 @@
 //   { id, name,
 //     body:   { frame: 'man' | 'woman', height: 1.76,           // top of the head, metres
 //               muscle: 0, breasts: 0 },                       // sliders, -1..1 (breasts: woman)
-//     parts:  { hair (or null: bald), facialHair (or null), top, bottom, shoes }, // kit piece ids
+//     parts:  { hair (or null: bald), facialHair (or null), top, bottom, socks, shoes }, // kit piece ids (null: none)
 //     colors: { skin, hair, underwear, top, top2, detail, bottom, socks, shoes, sole },
 //     pose:   'stand' }
 //
@@ -32,11 +32,11 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const r2 = (v) => Math.round(v * 100) / 100;
 
-  PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['bottom', 'Bottom'], ['shoes', 'Shoes']];
+  PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['bottom', 'Bottom'], ['socks', 'Socks'], ['shoes', 'Shoes']];
   // which colour each role uses (hair2 is the hair a shade lighter; eyes never change)
   PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', sole: 'Sole' };
   // a face two pieces share is drawn only for the outer one, in this order
-  const PRIORITY = ['top', 'bottom', 'shoes', 'hair', 'facialHair', 'body'];
+  const PRIORITY = ['top', 'bottom', 'shoes', 'socks', 'hair', 'facialHair', 'body'];
 
   // ---- named colours ----------------------------------------------------------------------------
   PD.SKIN = [['Porcelain', '#f1d3bd'], ['Fair', '#e6bc98'], ['Light', '#d9a77e'], ['Medium', '#c08a5e'], ['Olive', '#a8784e'], ['Tan', '#8d5a3a'], ['Brown', '#6b4128'], ['Deep', '#4a2c1c']];
@@ -283,13 +283,13 @@
     if (!PD.ready() || !pd) return null;
     const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), s = PD.heightOf(pd) / F.height, pal = PD.palette(pd);
     const vp = [], vj = [], vw = [], tri = [], roles = [], shades = [], seen = new Set();
-    const ch = PD.chosen(pd, lod), hid = hiddenBody(ch);
+    const ch = PD.chosen(pd, lod), skip = skipper(ch);
     for (const { slot, piece } of ch) {
       const d = decode(piece), base = vp.length / 3, mp = posOf(d, pd);
       for (let i = 0; i < mp.length; i++) vp.push(mp[i]);
       for (let i = 0; i < d.joints.length; i++) { vj.push(d.joints[i]); vw.push(d.weights[i] / 255); }
       for (let t = 0; t < d.index.length; t += 3) {
-        if (slot === 'body' && covers(hid, t / 3)) continue;
+        if (skip(slot, d, t / 3)) continue;
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
         const key = [corner(d.index[t]), corner(d.index[t + 1]), corner(d.index[t + 2])].sort().join('|');
         if (seen.has(key)) continue;
@@ -349,6 +349,16 @@
     return out;
   }
   const covers = (bits, t) => !!bits && ((bits[t >> 3] >> (t & 7)) & 1) === 1;
+  // Is triangle t of a worn piece hidden? Body triangles under clothes, and bottoms above the top's
+  // hem (a top's 'coverAbove': bind-pose height).
+  function skipper(chosen) {
+    const bits = hiddenBody(chosen), top = chosen.find((c) => c.slot === 'top'), above = top && top.piece.coverAbove;
+    return (slot, d, t) => {
+      if (slot === 'body') return covers(bits, t);
+      if (slot === 'bottom' && above) { const i = d.index; return d.pos[i[t * 3] * 3 + 1] > above && d.pos[i[t * 3 + 1] * 3 + 1] > above && d.pos[i[t * 3 + 2] * 3 + 1] > above; }
+      return false;
+    };
+  }
   // [{slot, piece}] in drawing priority (outer first); missing or unknown ids fall back to the
   // frame's first piece for the slot (facial hair to none)
   PD.chosen = function (pd, lod) {
@@ -375,7 +385,7 @@
     const K = PD.skinMatrices(frame, pose || pd.pose || 'stand'), s = PD.heightOf(pd) / F.height;
     const seen = new Set(), pos = [], roles = [], shade = [];
     const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    const ch = PD.chosen(pd, lod), hid = hiddenBody(ch);
+    const ch = PD.chosen(pd, lod), skip = skipper(ch);
     for (const { slot, piece } of ch) {
       const d = decode(piece), n = d.pos.length / 3, posed = new Float32Array(n * 3), mp = posOf(d, pd);
       for (let v = 0; v < n; v++) {
@@ -392,7 +402,7 @@
         posed[v * 3] = ox * s; posed[v * 3 + 1] = oy * s; posed[v * 3 + 2] = oz * s;
       }
       for (let t = 0; t < d.index.length; t += 3) {
-        if (slot === 'body' && covers(hid, t / 3)) continue;
+        if (skip(slot, d, t / 3)) continue;
         const a = d.index[t], b = d.index[t + 1], c = d.index[t + 2];
         // the same face in two worn pieces (a cuff over the wrist): keep the outer one
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
@@ -558,11 +568,11 @@
     const pal = PD.palette(pd), s = PD.heightOf(pd) / F.height;
     // gather triangles per role in the bind pose (same outer-piece rule as PD.build)
     const byRole = new Map(), seen = new Set();
-    const ch = PD.chosen(pd), hid = hiddenBody(ch);
+    const ch = PD.chosen(pd), skip = skipper(ch);
     for (const { slot, piece } of ch) {
       const d = decode(piece), mp = posOf(d, pd);
       for (let t = 0; t < d.index.length; t += 3) {
-        if (slot === 'body' && covers(hid, t / 3)) continue;
+        if (skip(slot, d, t / 3)) continue;
         const ids = [d.index[t], d.index[t + 1], d.index[t + 2]];
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
         const key = ids.map(corner).sort().join('|');

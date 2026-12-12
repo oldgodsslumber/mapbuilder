@@ -2,7 +2,18 @@
 
 Status (2026-12-12): **first batch built**: t-shirt, long-sleeve tee, tank top, shorts, jeans,
 sneakers. All are way A shells; sneakers are a convex hull of each foot (no toes) with a flat sole.
-Next on the list: collared shirt, hoodie, sweatpants, skirt, boots, socks.
+Second batch: sweatshirt, hoodie (hood roll, drawstrings, kangaroo pocket), collared shirt and polo
+(collar + button strip), sweatpants (cuffed), skirt (A-line, way C), crew / ankle / knee socks (new
+slot), ankle boots (hull up the shin).
+
+Parts made from scratch (collar, hood, strings, skirt) are generated in kit space from the garment's
+own neckline (`neck_ring`) or the body's cross-sections, skinned from the body under them
+(`add_part`) or by given weights (the skirt: pelvis at the waist, thighs at the hem), and joined
+into the shell. Raised panels (pocket, button strip) are cut and lifted (`panels`). A top's
+`coverAbove` hides the bottoms above its hem, so trousers never poke through a shirt.
+
+Known: running, the knee can poke through the front of a skirt (hem weights split between the
+thighs at the centre). The kit is 5.4 MB; it should load on demand or split soon.
 
 Shell recipe details learnt on the first batch:
 - Smoothing (with hems pinned) takes the muscle and knee detail out of the cloth; tops keep 15% of

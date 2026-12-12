@@ -340,7 +340,7 @@ def refit(pc, frame, made):
 def b64(fmt, values):
     return base64.b64encode(struct.pack("<" + fmt * len(values), *values)).decode()
 
-def pack(pc, frame, slot, pid, name, src, native, lod, morphs=None, hide=None):
+def pack(pc, frame, slot, pid, name, src, native, lod, morphs=None, hide=None, extra=None):
     used = sorted({k for t in pc["tris"] for k in t})
     remap = {k: i for i, k in enumerate(used)}
     pos, joints, weights = [], [], []
@@ -358,6 +358,7 @@ def pack(pc, frame, slot, pid, name, src, native, lod, morphs=None, hide=None):
            "box": [round(min(p[i] for p in ps), 4) for i in range(3)] + [round(max(p[i] for p in ps), 4) for i in range(3)],
            "pos": b64("h", pos), "joints": b64("B", joints), "weights": b64("B", weights), "index": b64("H", index),
            "roles": b64("B", [ROLES.index(r) for r in pc["roles"]]), "shade": b64("B", pc["shade"])}
+    if extra: out.update(extra)
     if hide is not None:  # body triangles (same frame and lod) this piece covers: a bit each
         bits = bytearray((len(hide) + 7) // 8)
         for i, hd in enumerate(hide):
@@ -393,7 +394,7 @@ def body_marks(pc0, rig, idx, mask):
     uw_top = max(p.y for p in uw if p.y < 0.62 * top)  # the lower underwear's highest point (bikini sides)
     bones = {n: at(n).copy() for n in ("upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r",
                                         "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r") if n in idx}
-    return {"bones": bones, "uw_top": uw_top, "bra_side": max(bra) if bra else None, "top": top, "neck_y": neck_y, "neck_r": neck_r, "waist": waist, "sh_x": abs(sh.x), "sh_y": sh.y, "k": top / 1.8}
+    return {"pts": vs, "bones": bones, "uw_top": uw_top, "bra_side": max(bra) if bra else None, "top": top, "neck_y": neck_y, "neck_r": neck_r, "waist": waist, "sh_x": abs(sh.x), "sh_y": sh.y, "k": top / 1.8}
 
 def tank_top(M):
     k = M["k"]
@@ -417,16 +418,18 @@ def tank_top(M):
         lambda p, m=0: ax - abs(p.x),           # the arms (no margin: the torso's sides come close)
         neck, armhole]
 
-def limb_cut(M, bone, child, frac, back=0.0):
+def limb_cut(M, bone, child, frac, back=0.0, end=False):
     """A cut across each arm or leg, `frac` of the way down the bone (moved `back` metres toward its
-    start): keeps the body side. Each side's plane only judges that side's points."""
+    start): keeps the body side (end=True: the hand / foot side). Each side's plane only judges that
+    side's points."""
     out = []
     for sd in ("_l", "_r"):
         a, b = M["bones"][bone + sd], M["bones"][child + sd]
         n = (b - a).normalized()
         q = a + (b - a) * frac - n * back
         sx = 1 if a.x > 0 else -1
-        out.append(lambda p, m=0, q=q, n=n, sx=sx: ((q - p).dot(n) - m) if p.x * sx > 0 else 1.0)
+        sg = -1 if end else 1
+        out.append(lambda p, m=0, q=q, n=n, sx=sx, sg=sg: (sg * (q - p).dot(n) - m) if p.x * sx > 0 else 1.0)
     return out
 
 def neck_cut(M, front, back, width=0.015):
@@ -455,6 +458,222 @@ def shoe_fields(M):
     ankle = max(M["bones"]["foot_l"].y, M["bones"]["foot_r"].y) + 0.025 * M["k"]
     return [lambda p, m=0: ankle - p.y - m]
 
+def sweat_top(M):
+    k = M["k"]
+    hem = M["waist"] - 0.09 * k                 # down over the hips
+    return [lambda p, m=0: p.y - hem - m] + neck_cut(M, 0.03, 0.015, 0.012) + limb_cut(M, "lowerarm", "hand", 1.0, 0.015)
+
+def sweat_off(M):
+    """Roomy, gathered into ribbing at the cuffs and the waist."""
+    k, hx = M["k"], abs(M["bones"]["hand_l"].x)
+    hem = M["waist"] - 0.09 * k
+    def off(p):
+        cuff = ramp(hx - 0.02 * k - abs(p.x), 0, 0.07 * k) if abs(p.x) > M["sh_x"] else 1.0
+        return 0.011 + 0.020 * min(cuff, ramp(p.y - hem, 0, 0.06 * k))
+    return off
+
+def sweat_legs_off(M):
+    k, fy = M["k"], M["bones"]["foot_l"].y
+    return lambda p: 0.004 + 0.032 * ramp(M["waist"] - 0.08 * k - p.y, 0, 0.08 * k) * ramp(p.y - fy - 0.04 * k, 0, 0.1 * k)
+
+# ---- parts made from scratch, fitted to a shell (collars, hoods) ------------------------------------------
+def neck_ring(sh, M_):
+    """The shell's neckline: angle (0 at the back, +-pi at the front, + on the person's left) ->
+    (point, outward direction), interpolated round the boundary loop near the neck."""
+    M = C @ sh.matrix_world
+    me = sh.data
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me)
+    pts = [M @ v.co for v in bm.verts if v.is_boundary and (M @ v.co).y > M_["sh_y"] - 0.12 * M_["k"] and abs((M @ v.co).x) < M_["neck_r"] + 0.07 * M_["k"]]
+    bm.free()
+    cx = sum(p.x for p in pts) / len(pts); cz = sum(p.z for p in pts) / len(pts)
+    ang = lambda p: math.atan2(p.x - cx, -(p.z - cz))
+    pts.sort(key=ang)
+    A = [ang(p) for p in pts]
+    def at(t):
+        t = (t + math.pi) % (2 * math.pi) - math.pi
+        i = next((i for i in range(len(A)) if A[i] >= t), len(A))
+        a, b = pts[(i - 1) % len(pts)], pts[i % len(pts)]
+        ta, tb = A[(i - 1) % len(A)], A[i % len(A)]
+        if tb < ta: tb += 2 * math.pi
+        if t < ta: t += 2 * math.pi
+        w = 0 if tb == ta else (t - ta) / (tb - ta)
+        p = a.lerp(b, w)
+        out = Vector((p.x - cx, 0, p.z - cz)).normalized()
+        return p, out
+    return at
+
+def grid(rows, closed=False, double=False):
+    """Faces between consecutive rows of points (each row a list, same length)."""
+    verts, faces, n = [], [], len(rows[0])
+    for r in rows: verts += r
+    for i in range(len(rows) - 1):
+        for j in range(n if closed else n - 1):
+            a, b = i * n + j, i * n + (j + 1) % n
+            q = (a, b, b + n, a + n)
+            faces.append(q)
+            if double: faces.append(q[::-1])
+    return verts, faces
+
+def add_part(sh, pv, pf, pc0, names, mask, weights=None):
+    """Joins made-up geometry (kit-space points) into a shell, skinned like the body under it (or by
+    `weights`: per point {bone name: weight})."""
+    kd = KDTree(len(pc0["verts"]))
+    for i, ((p, _), m_) in enumerate(zip(pc0["verts"], mask)):
+        if m_: kd.insert(p, i)
+    kd.balance()
+    me = bpy.data.meshes.new("part"); me.from_pydata([CI @ p for p in pv], [], pf); me.update()
+    o = bpy.data.objects.new("part", me); bpy.context.collection.objects.link(o)
+    o.matrix_world = sh.matrix_world.copy()
+    Mi = (C @ sh.matrix_world).inverted()
+    for v, p in zip(me.vertices, pv): v.co = Mi @ p
+    groups = {}
+    for vi, p in enumerate(pv):
+        if weights:
+            acc = {names.index(n): w for n, w in weights[vi].items() if w > 1e-4}
+        else:
+            acc = {}
+            for q, i, d in kd.find_n(p, 6):
+                for j, w in pc0["verts"][i][1]: acc[j] = acc.get(j, 0.0) + w / (d + 0.005)
+        tot = sum(acc.values()) or 1
+        for j, w in acc.items():
+            n = names[j]
+            if n not in groups: groups[n] = o.vertex_groups.get(n) or o.vertex_groups.new(name=n)
+            groups[n].add([vi], w / tot, "REPLACE")
+    for g in sh.vertex_groups:  # same group names on both, so the join keeps the weights
+        if g.name not in o.vertex_groups: o.vertex_groups.new(name=g.name)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True); sh.select_set(True); bpy.context.view_layer.objects.active = sh
+    bpy.ops.object.join()
+
+def ring_rows(ring, t0, t1, n, profile):
+    """Rows of a strip round the neckline from angle t0 to t1: profile(t, base, out) -> [points]."""
+    cols = []
+    for i in range(n + 1):
+        t = t0 + (t1 - t0) * i / n
+        p, out = ring(t)
+        cols.append(profile(t, p, out))
+    return [[c[r] for c in cols] for r in range(len(cols[0]))]
+
+UP = Vector((0, 1, 0))
+def collar(M, size=1.0):
+    """A shirt collar: a band standing round the neck, folded over and down, open at the front with
+    the points dropping onto the chest."""
+    k = M["k"] * size
+    def part(sh, M_):
+        ring = neck_ring(sh, M_)
+        def prof(t, p, out):
+            front = max(0.0, (abs(t) - 2.2) / (math.pi - 2.2))  # 0 at the back, 1 at the front
+            base = p + out * 0.002
+            top = base + UP * 0.032 * k + out * 0.006 * k
+            leaf = top + out * (0.012 + 0.012 * front) * k - UP * (0.030 + 0.035 * front) * k
+            return [base, top, leaf]
+        rows = ring_rows(ring, -2.75, 2.75, 28, prof)
+        return grid(rows, double=True)
+    return part
+
+def hood(M):
+    """A hood lying down: a soft roll round the back of the neck, deepest at the back, tapering to the
+    front where it opens; it lies on the upper back."""
+    k = M["k"]
+    def part(sh, M_):
+        ring = neck_ring(sh, M_)
+        rows = []
+        n, m = 30, 10
+        for i in range(n + 1):
+            t = -2.6 + 5.2 * i / n
+            p, out = ring(t)
+            back = math.cos(t / 2.6 * math.pi / 2)      # 1 at the back, 0 at the front ends
+            a, b = (0.018 + 0.03 * back) * k, (0.018 + 0.05 * back) * k
+            c = p + out * (a * 0.9) - UP * (0.015 + 0.03 * back) * k
+            rows.append([c + out * a * math.cos(2 * math.pi * j / m) + UP * b * math.sin(2 * math.pi * j / m) for j in range(m)])
+        verts, faces = [], []
+        for r in rows: verts += r
+        for i in range(n):
+            for j in range(m):
+                a0, b0 = i * m + j, i * m + (j + 1) % m
+                faces.append((a0, b0, b0 + m, a0 + m))
+        for end in (0, n):  # close the ends
+            c = len(verts); verts.append(sum(rows[end], Vector()) / m)
+            for j in range(m):
+                f = (end * m + j, end * m + (j + 1) % m, c)
+                faces.append(f if end == n else f[::-1])
+        return verts, faces
+    return part
+
+def strings(M):
+    """A hoodie's two drawstrings, hanging from the front of the neckline."""
+    k = M["k"]
+    def part(sh, M_):
+        ring = neck_ring(sh, M_)
+        verts, faces = [], []
+        for t in (2.55, -2.55):
+            p, out = ring(t)
+            side = Vector((out.z, 0, -out.x)) * 0.003 * k
+            top = p + out * 0.01 * k
+            if True:
+                q = [top - side, top + side, top + side - UP * 0.16 * k + out * 0.01 * k, top - side - UP * 0.16 * k + out * 0.01 * k]
+                c = len(verts); verts += q
+                faces += [(c, c + 1, c + 2, c + 3), (c + 3, c + 2, c + 1, c)]
+        return verts, faces
+    return part
+
+def pocket(M):
+    """A hoodie's front pocket: a raised panel low on the belly."""
+    k, hem = M["k"], M["waist"] - 0.09 * M["k"]
+    lo, hi, w = hem + 0.035 * k, hem + 0.19 * k, 0.12 * k
+    return [([lambda p: p.z - 0.02, lambda p: w - abs(p.x) - 0.03 * ramp(p.y, lo, hi), lambda p: p.y - lo, lambda p: hi - p.y], 0.005)]
+
+def placket(M, length):
+    """The button strip down the front of a shirt: raised a little."""
+    k = M["k"]
+    lo = M["neck_y"] - length * k
+    return [([lambda p: p.z - 0.02, lambda p: 0.014 * k - abs(p.x), lambda p: p.y - lo], 0.0025)]
+
+def skirt_part(length):
+    """An A-line skirt hanging from the hips to `length` of the way down the thigh: rings sized to the
+    body below them (never narrower than the ring above), flaring a little. Skinned to the pelvis at
+    the waist, blending to the thighs at the hem, so it swings with the legs without tearing."""
+    def make(M):
+        k = M["k"]
+        def part(sh, M_):
+            pts = M_["pts"]
+            top = M_["uw_top"] + 0.005 * k
+            th, ca = M_["bones"]["thigh_l"], M_["bones"]["calf_l"]
+            hem = th.y + (ca.y - th.y) * length
+            band = [p for p in pts if abs(p.y - (top - 0.05 * k)) < 0.03]
+            cz = sum(p.z for p in band) / len(band)
+            N, R = 40, 9
+            rows, wts, prev = [], [], [0.0] * N
+            for r in range(R + 1):
+                y = top + (hem - top) * r / R
+                slab = [p for p in pts if abs(p.y - y) < 0.02 and abs(p.x) < 0.35]
+                ring, cur = [], []
+                for i in range(N):
+                    t = 2 * math.pi * i / N
+                    d = Vector((math.sin(t), 0, math.cos(t)))
+                    near = [Vector((p.x, 0, p.z - cz)).dot(d) for p in slab
+                            if Vector((p.x, 0, p.z - cz)).normalized().dot(d) > math.cos(math.pi / N * 1.5)]
+                    rad = max([prev[i]] + near) if r else max(near or [0.12])
+                    cur.append(rad)
+                    out = rad + (0.006 if r == 0 else 0.012) * k + 0.12 * (top - y)
+                    ring.append(Vector((0, y, cz)) + d * out)
+                    f = r / R  # pelvis at the waist, thighs at the hem (each side its own thigh)
+                    left = max(0.0, min(1.0, 0.5 + math.sin(t) * 2.5))
+                    wts.append({"pelvis": 1 - 0.7 * f, "thigh_l": 0.7 * f * left, "thigh_r": 0.7 * f * (1 - left)})
+                prev = cur
+                rows.append(ring)
+            verts, faces = grid(rows, closed=True, double=True)
+            return verts, faces, wts
+        return part
+    return make
+
+def shirt(M, long=True):
+    k = M["k"]
+    hem = M["waist"] - 0.07 * k
+    sleeve = limb_cut(M, "lowerarm", "hand", 1.0, 0.02) if long else limb_cut(M, "upperarm", "lowerarm", 0.5)
+    return [lambda p, m=0: p.y - hem - m] + neck_cut(M, 0.035, 0.012, 0.012) + sleeve
+
 # Every shell garment: id, name, slot, region (from the body's landmarks), how far off the skin
 # (metres, may vary over the body), smoothing passes before that (shoes lose the toes), the colour
 # role of each triangle (by its middle; default: the slot's), and the soles' height (flattened).
@@ -468,8 +687,24 @@ GARMENTS = [
     {"id": "tank", "name": "Tank top", "slot": "top", "region": tank_top, "off": top_off(0.0), "smooth": 3},
     {"id": "shorts", "name": "Shorts", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "thigh", "calf", 0.5)), "off": leg_off(0.012), "smooth": 5},
     {"id": "jeans", "name": "Jeans", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "calf", "foot", 1.0, -0.005)), "off": leg_off(0.009), "smooth": 8},
+    {"id": "sweatpants", "name": "Sweatpants", "slot": "bottom", "region": lambda M: bottoms(M, limb_cut(M, "calf", "foot", 1.0, -0.005)), "off": sweat_legs_off, "smooth": 20},
+    {"id": "sweatshirt", "name": "Sweatshirt", "slot": "top", "region": sweat_top, "off": sweat_off, "smooth": 14},
+    {"id": "hoodie", "name": "Hoodie", "slot": "top", "region": sweat_top, "off": sweat_off, "smooth": 14,
+     "panels": pocket, "parts": (hood, strings)},
+    {"id": "shirt", "name": "Collared shirt", "slot": "top", "region": shirt, "off": top_off(0.006), "smooth": 6,
+     "panels": lambda M: placket(M, 0.75), "parts": (collar,)},
+    {"id": "polo", "name": "Polo shirt", "slot": "top", "region": lambda M: shirt(M, False), "off": top_off(0.008), "smooth": 5,
+     "panels": lambda M: placket(M, 0.16), "parts": (lambda M: collar(M, 0.85),)},
+    {"id": "skirt", "name": "Skirt", "slot": "bottom", "smooth": 2,
+     "region": lambda M: bottoms(M, [lambda p, m=0: p.y - (M["uw_top"] - 0.06 * M["k"]) - m]), "off": lambda M: (lambda p: 0.005),
+     "parts": (skirt_part(0.55),)},
+    {"id": "crewsocks", "name": "Crew socks", "slot": "socks", "region": lambda M: limb_cut(M, "calf", "foot", 0.7, 0, True), "off": lambda M: (lambda p: 0.0045), "smooth": 2},
+    {"id": "anklesocks", "name": "Ankle socks", "slot": "socks", "region": lambda M: limb_cut(M, "calf", "foot", 1.0, 0.03, True), "off": lambda M: (lambda p: 0.0045), "smooth": 2},
+    {"id": "kneesocks", "name": "Knee socks", "slot": "socks", "region": lambda M: limb_cut(M, "calf", "foot", 0.12, 0, True), "off": lambda M: (lambda p: 0.0045), "smooth": 2},
     {"id": "sneakers", "name": "Sneakers", "slot": "shoes", "region": shoe_fields, "off": lambda M: (lambda p: 0.008), "hull": True, "smooth": 2,
      "role": lambda cen: "sole" if cen.y < 0.026 else "shoes", "sole": 0.016, "line": lambda p: p.y - 0.026},
+    {"id": "boots", "name": "Ankle boots", "slot": "shoes", "region": lambda M: limb_cut(M, "calf", "foot", 0.78, 0, True), "off": lambda M: (lambda p: 0.007), "hull": True, "smooth": 2,
+     "role": lambda cen: "sole" if cen.y < 0.03 else "shoes", "sole": 0.016, "line": lambda p: p.y - 0.03},
 ]
 
 def cut_field(bm, M, f):
@@ -487,7 +722,7 @@ def cut_field(bm, M, f):
             if len(vs) == 2: bmesh.ops.connect_verts(bm, verts=vs)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
 
-def make_shell(body, fields, off, smooth=0, sole=None, hull=False, line=None, wsmooth=4):
+def make_shell(body, fields, off, smooth=0, sole=None, hull=False, line=None, wsmooth=4, panels=()):
     import bmesh
     c = body.copy(); c.data = body.data.copy(); bpy.context.collection.objects.link(c)
     M = C @ c.matrix_world
@@ -547,6 +782,12 @@ def make_shell(body, fields, off, smooth=0, sole=None, hull=False, line=None, ws
                 for g, w in ws.items():
                     if w > 1e-4: dv[g] = w
     if line is not None: cut_field(bm, M, line)  # a clean line between two colours (a sole's top)
+    # raised panels (a pocket, a button strip): cut out and lifted, so their edges catch the light
+    for pf, lift_by in panels:
+        for f in pf: cut_field(bm, M, f)
+        bm.normal_update()
+        inside = [v for v in bm.verts if all(f(M @ v.co) > 1e-6 for f in pf)]
+        for v in inside: v.co += v.normal * (lift_by / scale)
     if sole is not None:  # a flat sole a little under the ground
         Mi = M.inverted()
         for v in bm.verts:
@@ -677,11 +918,15 @@ for frame, (fname, label) in BODIES.items():
 
     # clothes cut from this body (shells)
     marks = body_marks(pc0, TGT, idx, mask)
-    print("  marks", {k: (round(v, 3) if isinstance(v, float) else v) for k, v in marks.items() if k != "bones"})
+    print("  marks", {k: round(v, 3) for k, v in marks.items() if isinstance(v, float)})
     for G in GARMENTS:
         gid, gname, gslot = G["id"], G["name"], G["slot"]
         fields = G["region"](marks)
-        sh = make_shell(body, fields, G["off"](marks), G.get("smooth", 0), G.get("sole"), G.get("hull", False), G.get("line"))
+        sh = make_shell(body, fields, G["off"](marks), G.get("smooth", 0), G.get("sole"), G.get("hull", False), G.get("line"),
+                        panels=G["panels"](marks) if "panels" in G else ())
+        for part in G.get("parts", ()):
+            got = part(marks)(sh, marks)
+            add_part(sh, got[0], got[1], pc0, names, mask, got[2] if len(got) > 2 else None)
         rolef = G.get("role") or (lambda cen: gslot)
         g0 = collect([sh], idx, lambda o, col, cen, t: rolef(cen))
         roles0 = list(g0["roles"])
@@ -689,7 +934,9 @@ for frame, (fname, label) in BODIES.items():
         g0["roles"] = roles0
         g0["shade"] = [int(round(128 + (v - 128) * 0.15)) for v in g0["shade"]]  # cloth: a little of the skin's creases
         if tips and "breasts" in gm0 and gslot == "top": bridge_bust(g0, gm0, pc0, morphs0, tips)
-        out_pieces.append(pack(g0, frame, gslot, gid, gname, "shell", True, 0, gm0, hide=covered(body_pcs[0], fields)))
+        # a top hides the bottoms above its hem (bind pose y, a little above the lowest cloth)
+        ext = {"coverAbove": round(min(p.y for p, _ in g0["verts"]) + 0.03, 4)} if gslot == "top" else None
+        out_pieces.append(pack(g0, frame, gslot, gid, gname, "shell", True, 0, gm0, hide=covered(body_pcs[0], fields), extra=ext))
         print("  %s lod0: %d tris, hides %d body tris" % (gid, len(g0["tris"]), sum(covered(body_pcs[0], fields))))
         for lod in (1, 2):
             j = decimated([sh], LODS["shell"][lod])
@@ -698,7 +945,7 @@ for frame, (fname, label) in BODIES.items():
             for v in j.data.vertices: v.co += v.normal * ((0.003 if lod == 1 else 0.006) / sc)
             g = collect([j], idx, lambda *a: gslot)  # (roles come from lod 0)
             gm = transfer(g0, g, gm0)
-            out_pieces.append(pack(g, frame, gslot, gid, gname, "shell", True, lod, gm, hide=covered(body_pcs[lod], fields, 0.0)))  # (coarse copies don't match: hide all under it)
+            out_pieces.append(pack(g, frame, gslot, gid, gname, "shell", True, lod, gm, hide=covered(body_pcs[lod], fields, 0.0), extra=ext))  # (coarse copies don't match: hide all under it)
             print("  %s lod%d: %d tris" % (gid, lod, len(g["tris"])))
             bpy.data.objects.remove(j)
         bpy.data.objects.remove(sh)
