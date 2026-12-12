@@ -90,7 +90,11 @@ content hash, held in IndexedDB (`media`), referenced from the world as `"media:
 2. **Media store** (done 2026-12-12, js/media.js): IndexedDB `media`, `media:` references, snapshots moved over, unused media pruned.
 3. **Reference caches in the file** (done 2026-12-12; a card download arriving after a save rewrites the file): rasters, vectors, building pieces packed and unpacked; cards
    open offline with no OSM requests.
-4. **Share copy + size display**.
+4. **Share copy + size display** (done 2026-12-12): topbar "Share" writes a separate `.mappy`
+   (never attached; picking the open file is refused) with switches for reference imagery
+   (on), OSM building pieces (on), snapshots (off); the manifest lists what was `leftOut`. The
+   save pill shows the file size, its tooltip the contents. `thumbnail.png` (512 px, map view
+   of the whole map) is redrawn at most every 2 minutes, fresh on Save as and Share.
 5. **Decals** (its own feature plan): decal library in the Style Library, place/scale/rotate on
    the map, drawn in 2D and 3D, exported; images through the media store.
 

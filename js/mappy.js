@@ -2,6 +2,7 @@
 // everything. It is a plain zip (rename it .zip to look inside):
 //   manifest.json        what the file is: format version, the map's version, name, when saved,
 //                        what is inside, credits for any OpenStreetMap data in it
+//   thumbnail.png        a small picture of the whole map, for a file browser or a start panel
 //   map.json             the world (deflated), with big binary parts moved out to files of their own
 //   terrain/heights.png  the 16-bit heightmap, as raw PNG bytes (in the world it is base64)
 //   media/<hash>.<ext>   every picture the map refers to as "media:<hash>" (media.js): snapshot
@@ -166,7 +167,24 @@
     } else if (Array.isArray(v)) for (const x of v) scan(x, refs, urls);
     else if (v && typeof v === 'object') for (const k in v) scan(v[k], refs, urls);
   }
-  async function cardParts(card, keys) {
+  // A small picture of the map for thumbnail.png: made again at most every couple of minutes, or
+  // whenever asked fresh (Save as, Share copy).
+  let thumb = null; // {bytes, at}
+  const THUMB_EVERY = 120000;
+  async function thumbnail(fresh) {
+    if (!fresh && thumb && performance.now() - thumb.at < THUMB_EVERY) return thumb.bytes;
+    try {
+      if (!MB.mapview || !MB.mapview.render) return thumb ? thumb.bytes : null;
+      const r = MB.mapview.render('all', 512);
+      const blob = await new Promise((res) => r.canvas.toBlob(res, 'image/png'));
+      if (blob) thumb = { bytes: new Uint8Array(await blob.arrayBuffer()), at: performance.now() };
+    } catch (e) {
+      console.warn('Map thumbnail failed', e);
+    }
+    return thumb ? thumb.bytes : null;
+  }
+
+  async function cardParts(card, keys, opts) {
     const id = card.id, out = [];
     const one = async (key, make) => {
       if (!parts.has(key)) {
@@ -177,18 +195,32 @@
       return parts.get(key).length > 0;
     };
     const base = 'refs/' + name(id) + '/';
-    const raster = await one(id + ':raster', async (rec) => {
+    const imagery = opts.refImagery !== false;
+    const raster = !imagery || await one(id + ':raster', async (rec) => {
       const ext = MB.media.extOf(rec.blob.type);
       return [{ path: base + 'raster.' + ext, data: new Uint8Array(await rec.blob.arrayBuffer()) }, { path: base + 'raster.json', data: enc.encode(JSON.stringify({ z: rec.z, type: rec.blob.type, file: 'raster.' + ext })) }];
     });
-    const vector = await one(id + ':vector', async (rec) => [{ path: base + 'vector.json', data: enc.encode(JSON.stringify(rec)), deflate: true }]);
-    for (const k of keys) if (k.startsWith(id + ':b2:')) await one(k, async (rec) => [{ path: base + 'osm/' + name(k.slice(id.length + 1)) + '.json', data: enc.encode(JSON.stringify(rec)), deflate: true }]);
+    const vector = !imagery || await one(id + ':vector', async (rec) => [{ path: base + 'vector.json', data: enc.encode(JSON.stringify(rec)), deflate: true }]);
+    if (opts.refBuildings !== false) for (const k of keys) if (k.startsWith(id + ':b2:')) await one(k, async (rec) => [{ path: base + 'osm/' + name(k.slice(id.length + 1)) + '.json', data: enc.encode(JSON.stringify(rec)), deflate: true }]);
     return { out, complete: raster && (vector || card.wMeters * card.hMeters > 400e6) };
   }
 
-  // world -> Blob of a .mappy. The world itself is not changed.
-  M.pack = async function (world) {
-    const w = Object.assign({}, world), files = [], missing = [], pending = [];
+  // world -> Blob of a .mappy. The world itself is not changed. opts (Share copy leaves parts out):
+  //   refImagery: false   leave out reference cards' imagery and street lines (they download
+  //                       again wherever the file is opened, when online)
+  //   refBuildings: false leave out the OpenStreetMap building pieces fetched for importing
+  //   snapshots: false    leave out the snapshots (and their pictures)
+  //   thumbnail: false    no thumbnail.png; 'fresh' draws it again now
+  // The blob carries .summary: {bytes, cards, snapshots, pictures, osmPieces, left: [...]}.
+  M.pack = async function (world, opts) {
+    opts = opts || {};
+    const w = Object.assign({}, world), files = [], missing = [], pending = [], left = [];
+    if (opts.snapshots === false && (w.snapshots || []).length) {
+      w.snapshots = [];
+      left.push('snapshots');
+    }
+    if (opts.refImagery === false && (w.referenceCards || []).length) left.push('reference imagery');
+    if (opts.refBuildings === false && (w.referenceCards || []).length) left.push('building pieces');
     // pictures: older data: URLs move into the media store; each picture is packed once
     const refs = new Set(), urls = new Set();
     scan(w, refs, urls);
@@ -208,7 +240,7 @@
     if (cards.length) {
       const keys = await MB.store.cacheKeys().catch(() => []);
       for (const c of cards) {
-        const got = await cardParts(c, keys);
+        const got = await cardParts(c, keys, opts);
         files.push(...got.out);
         if (!got.complete) pending.push(c.id);
       }
@@ -217,6 +249,8 @@
       files.push({ path: TERRAIN_PNG, data: M.fromBase64(w.terrain.heightmapPng16) });
       w.terrain = Object.assign({}, w.terrain, { heightmapPng16: null, heightmapFile: TERRAIN_PNG });
     }
+    const thumbBytes = opts.thumbnail === false ? null : await thumbnail(opts.thumbnail === 'fresh');
+    if (thumbBytes) files.push({ path: 'thumbnail.png', data: thumbBytes });
     const map = enc.encode(swap.size ? JSON.stringify(w, (k, v) => (typeof v === 'string' && swap.has(v) ? swap.get(v) : v)) : JSON.stringify(w));
     files.unshift({ path: 'map.json', data: map, deflate: true });
     const credits = [];
@@ -227,9 +261,15 @@
       saved: new Date().toISOString(), contents: files.map((f) => ({ path: f.path, bytes: f.data.length })), credits,
     };
     if (missing.length) manifest.missingMedia = missing; // pictures this browser did not have
-    if (pending.length) manifest.cardsStillLoading = pending; // packed on a later save
+    if (pending.length && opts.refImagery !== false) manifest.cardsStillLoading = pending; // packed on a later save
+    if (left.length) manifest.leftOut = left; // a Share copy made lighter on purpose
     files.unshift({ path: 'manifest.json', data: enc.encode(JSON.stringify(manifest, null, 1)) });
-    return M.zip(files);
+    const blob = await M.zip(files);
+    blob.summary = {
+      bytes: blob.size, cards: cards.length, snapshots: (w.snapshots || []).length, pictures: refs.size - missing.length,
+      osmPieces: files.filter((f) => /^refs\/[^/]+\/osm\//.test(f.path)).length, left, stillLoading: opts.refImagery === false ? 0 : pending.length,
+    };
+    return blob;
   };
 
   // bytes of a .mappy -> {world, manifest}. Throws an Error with a reason a person can read.
@@ -304,4 +344,5 @@
     return { world, kind: 'json' };
   };
   M.isLegacyName = (name) => /\.json$/i.test(name || '');
+  M.sizeText = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB');
 })();

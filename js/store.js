@@ -64,7 +64,8 @@
 
   // status: draft | saved | pending | saving | needs-permission | legacy (an old .json is open:
   // Save makes a .mappy) | error
-  S.state = { handle: null, fileName: null, status: 'draft', savedAt: null, error: null };
+  // summary: what the last write put in the file (mappy.js pack), for the status bar
+  S.state = { handle: null, fileName: null, status: 'draft', savedAt: null, error: null, summary: null };
   function setStatus(status, extra) {
     Object.assign(S.state, { status }, extra || {});
     MB.bus.emit('store');
@@ -78,6 +79,7 @@
   }, DRAFT_DEBOUNCE);
   const saveFile = U.debounce(() => writeFile(), FILE_DEBOUNCE);
 
+  let freshThumb = false; // the next write draws the thumbnail again (Save as)
   async function writeFile() {
     const h = S.state.handle;
     if (!h || S.state.status === 'needs-permission') return;
@@ -89,11 +91,12 @@
     writing = true;
     setStatus('saving');
     try {
-      const blob = await MB.mappy.pack(D.world);
+      const blob = await MB.mappy.pack(D.world, freshThumb ? { thumbnail: 'fresh' } : null);
+      freshThumb = false;
       const w = await h.createWritable();
       await w.write(blob);
       await w.close();
-      setStatus(writeAgain ? 'pending' : 'saved', { savedAt: new Date(), error: null });
+      setStatus(writeAgain ? 'pending' : 'saved', { savedAt: new Date(), error: null, summary: blob.summary });
     } catch (e) {
       console.warn('File save failed', e);
       if (e && e.name === 'NotAllowedError') setStatus('needs-permission');
@@ -209,8 +212,46 @@
     S.state.handle = h;
     S.state.fileName = h.name;
     await S.kvSet('handle', h).catch(() => {});
-    setStatus('pending');
+    setStatus('pending', { summary: null });
+    freshThumb = true;
     await writeFile();
+  };
+
+  // Share copy: a standalone .mappy to hand to someone. It is not the working file: saving goes
+  // on to the open file as before. opts as mappy.js pack. Resolves to the summary, or null.
+  S.shareCopy = async function (opts) {
+    const o = Object.assign({ thumbnail: 'fresh' }, opts || {});
+    const name = safeName() + ' (share)' + MB.mappy.EXT;
+    if (!HAS_FS) {
+      const blob = await MB.mappy.pack(D.world, o);
+      const a = U.h('a', { href: URL.createObjectURL(blob), download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return blob.summary;
+    }
+    let h;
+    const pick = { suggestedName: name, types: SAVE_TYPES };
+    if (S.state.handle) pick.startIn = S.state.handle;
+    try {
+      try {
+        h = await window.showSaveFilePicker(pick);
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw e;
+        delete pick.startIn;
+        h = await window.showSaveFilePicker(pick);
+      }
+    } catch (e) {
+      return null; // picker dismissed
+    }
+    if (S.state.handle && (await S.state.handle.isSameEntry(h).catch(() => false))) {
+      MB.ui.toast('That is the open map file. Pick another name for the share copy.', 'warn');
+      return null;
+    }
+    const blob = await MB.mappy.pack(D.world, o);
+    const w = await h.createWritable();
+    await w.write(blob);
+    await w.close();
+    return Object.assign({ fileName: h.name }, blob.summary);
   };
 
   S.open = async function () {
@@ -259,7 +300,8 @@
       try {
         perm = await h.requestPermission({ mode: 'readwrite' });
       } catch (e) {}
-      setStatus(perm === 'granted' ? 'saved' : 'needs-permission', { savedAt: null });
+      const summary = { bytes: file.size, cards: (world.referenceCards || []).length, snapshots: (world.snapshots || []).length };
+      setStatus(perm === 'granted' ? 'saved' : 'needs-permission', { savedAt: null, summary });
     } else {
       await S.kvDel('handle').catch(() => {});
       setStatus('draft');
@@ -276,7 +318,7 @@
     S.state.fileName = null;
     await S.kvSet('draft', world).catch(() => {});
     await S.kvDel('handle').catch(() => {});
-    setStatus('draft');
+    setStatus('draft', { summary: null });
     MB.bus.emit('opened');
   };
 

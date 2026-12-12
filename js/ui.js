@@ -122,6 +122,7 @@
       h('button', { class: 'btn', onclick: UI.newMap, title: 'New map' }, 'New'),
       h('button', { class: 'btn', onclick: () => S.open(), title: 'Open a map: a .mappy, or an older .json (Ctrl+O)' }, 'Open'),
       h('button', { class: 'btn', id: 'save-btn', onclick: UI.save, title: 'Save (Ctrl+S)' }, 'Save'),
+      h('button', { class: 'btn', onclick: () => UI.shareCopy(), title: 'Share copy: save a separate .mappy to give to someone, with everything the map needs in one file' }, 'Share'),
       h('span', { class: 'sep' }),
       h('button', { class: 'btn icon', id: 'undo-btn', html: icon('undo', 18), title: 'Undo (Ctrl+Z)', onclick: () => D.undo() }),
       h('button', { class: 'btn icon', id: 'redo-btn', html: icon('redo', 18), title: 'Redo (Ctrl+Shift+Z)', onclick: () => D.redo() }),
@@ -142,9 +143,10 @@
     $('redo-btn').disabled = !D.canRedo();
     const st = S.state, pill = $('save-status');
     const time = st.savedAt ? ' · ' + st.savedAt.toLocaleTimeString() : '';
+    const sum = st.summary, size = sum ? ' · ' + MB.mappy.sizeText(sum.bytes) : '';
     const text = {
       draft: S.hasFileAccess ? 'Not saved to a file yet (kept in this browser)' : 'Draft kept in this browser · Save downloads a copy',
-      saved: 'Saved to ' + st.fileName + time,
+      saved: 'Saved to ' + st.fileName + time + size,
       pending: 'Saving to ' + st.fileName + '…',
       saving: 'Saving to ' + st.fileName + '…',
       'needs-permission': 'Click to keep saving to ' + st.fileName,
@@ -153,8 +155,49 @@
     }[st.status];
     pill.textContent = text;
     pill.className = 'status-pill ' + st.status;
+    pill.title = sum && st.status === 'saved' ? UI.contentsText(sum) : '';
     $('save-btn').textContent = st.handle && st.status !== 'legacy' ? 'Save as' : 'Save';
   }
+
+  // What a .mappy holds, in words (mappy.js pack summary).
+  const count = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+  UI.contentsText = function (sum) {
+    const bits = [MB.mappy.sizeText(sum.bytes), count(sum.cards || 0, 'reference card'), count(sum.snapshots || 0, 'snapshot')];
+    if (sum.pictures) bits.push(count(sum.pictures, 'picture'));
+    if (sum.osmPieces) bits.push(count(sum.osmPieces, 'building piece'));
+    let t = 'The file holds: ' + bits.join(', ');
+    if (sum.left && sum.left.length) t += '. Left out: ' + sum.left.join(', ');
+    if (sum.stillLoading) t += '. ' + count(sum.stillLoading, 'reference card') + ' still downloading; packed on a later save';
+    return t + '.';
+  };
+
+  UI.shareCopy = function () {
+    const opt = (label, on, note) => {
+      const box = h('input', { type: 'checkbox', checked: on });
+      return { box, row: h('label', { class: 'check' }, box, h('span', null, label, note ? h('small', { class: 'note' }, ' ' + note) : null)) };
+    };
+    const cards = D.list(Ref.CARDS).length, snaps = D.list('snapshots').length;
+    const imagery = opt('Reference imagery and street lines', true, cards ? '(' + count(cards, 'card') + '; left out, they download again when opened online)' : '(no reference cards)');
+    const pieces = opt('OpenStreetMap building pieces', true, '(fetched for importing buildings)');
+    const shots = opt('Snapshots', false, snaps ? '(' + count(snaps, 'snapshot') + ', with pictures)' : '(none)');
+    if (!cards) imagery.box.disabled = pieces.box.disabled = true;
+    if (!snaps) shots.box.disabled = true;
+    const go = async () => {
+      m.close();
+      const sum = await S.shareCopy({ refImagery: imagery.box.checked, refBuildings: pieces.box.checked, snapshots: shots.box.checked }).catch((e) => {
+        UI.toast('Could not write the share copy: ' + ((e && e.message) || e), 'error');
+        return null;
+      });
+      if (sum) UI.toast('Share copy saved' + (sum.fileName ? ' as ' + sum.fileName : '') + '. ' + UI.contentsText(sum));
+    };
+    const m = UI.modal({
+      title: 'Share copy',
+      body: h('div', null,
+        h('p', null, 'Saves a separate .mappy with everything this map needs, to hand to someone. Your open file keeps saving as before.'),
+        h('p', { class: 'note' }, 'Include:'), imagery.row, pieces.row, shots.row),
+      buttons: [h('button', { class: 'btn', onclick: () => m.close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: go }, S.hasFileAccess ? 'Save share copy…' : 'Download share copy')],
+    });
+  };
 
   UI.save = function () {
     if (S.state.status === 'needs-permission') return S.regrant();

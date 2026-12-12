@@ -298,3 +298,4 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .vd-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
 .vd-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 10px 12px; cursor: pointer; font: inherit; }
 .vd-card:hover { border-color: var(--accent); }
+.modal-body > div > .check { display: flex; margin: 6px 0; }
