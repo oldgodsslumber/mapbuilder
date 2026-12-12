@@ -162,12 +162,23 @@
       gaps.sort((p, q) => p[0] - q[0]);
       let s = Math.max(le.u0, 0) + 0.3;
       const end = Math.min(le.u1, flen) - 0.3;
+      // it follows the lot's front line, vF inside it: a lot on a curving street has a curved front,
+      // and a straight run between two points inside the lot cut across the curve into the road
+      const frontAt = (u) => { for (let v = le.v0 - 0.2; v < be.v0 - 0.6; v += 0.1) if (inLot(u, v)) return v; return null; };
+      const runFence = (a, b) => {
+        let pts = [];
+        const flush = () => { if (pts.length >= 2 && Math.hypot(pts[pts.length - 1][0] - pts[0][0], pts[pts.length - 1][1] - pts[0][1]) > 1.2) { fences.push(pts.map((p) => [U.r2(p[0]), U.r2(p[1])])); fenceStyles.push(style); } pts = []; };
+        const n = Math.max(1, Math.ceil((b - a) / 1.5));
+        for (let i = 0; i <= n; i++) {
+          const u = a + ((b - a) * i) / n, f = frontAt(u), v = f == null ? null : f + vF;
+          if (v == null || v > be.v0 - 0.6 || !inLot(u, v)) { flush(); continue; }
+          pts.push(world(u, v));
+        }
+        flush();
+      };
       for (const [g0, g1] of [...gaps, [end, end + 1]]) {
         const t1 = Math.min(g0, end);
-        if (t1 - s > 1.2 && inLot(s, vF) && inLot(t1, vF)) {
-          fences.push([world(s, vF), world(t1, vF)].map((p) => [U.r2(p[0]), U.r2(p[1])]));
-          fenceStyles.push(style);
-        }
+        if (t1 - s > 1.2) runFence(s, t1);
         s = Math.max(s, g1);
       }
     }
@@ -225,7 +236,9 @@
       const set = deckBack ? 'firepit' : weighted([['dining', 5], ['loungers', 2], ['bench', 1], ['firepit', roomy ? 2.5 : 0]]);
       const mat = set === 'firepit' ? weighted([['flag', 3], ['brick', 2], ['concrete', 1]]) : grand ? weighted([['flag', 3], ['brick', 2], ['deck', 1]]) : oldTown ? weighted([['brick', 3], ['flag', 2], ['deck', 1]]) : weighted([['concrete', 3], ['deck', 3], ['brick', 1.5], ['flag', 1.5]]);
       // the back door (yard.js): the patio is laid where it opens, and nothing stands on its steps
-      const cfp = MB.yard && MB.yard.ccw ? MB.yard.ccw(fp) : fp;
+      // (on the walls the house is built with: a house in wings keeps its doors on its main part)
+      const bfp = MB.yard && MB.yard.built ? MB.yard.built(b).resolved.footprint : fp;
+      const cfp = MB.yard && MB.yard.ccw ? MB.yard.ccw(bfp) : bfp;
       const xd = MB.yard && MB.yard.extraDoors ? MB.yard.extraDoors(b, cfp).find((x) => x.side === 'rear') : null;
       // a back porch or deck (yard.js) and its steps (about 1.5 m) come first: the patio starts beyond
       const bp = !!bpc, porchOut = bpc ? bpc.pa.dp + (deckBack ? 2.2 : 0.9) : 0;

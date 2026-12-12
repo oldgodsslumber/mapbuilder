@@ -184,6 +184,7 @@
   // y.porch / y.backPorch: null (automatic) | 'none' | 'stoop' | 'door' | 'full' (front only) |
   // 'deck' (back only: no roof, a guard rail). -> {front, back, rear (the back door), roomy}
   Y.porches = function (b) {
+    b = Y.built(b);
     const y = b.yard || {}, r = b.resolved, out = { front: null, back: null };
     if (!r || !r.footprint) return out;
     const B = MB.buildings, type = B.type(b.buildingType);
@@ -216,10 +217,25 @@
   D.on('load', () => extrasVersion++);
   D.on('op', () => extrasVersion++);
   const EXTRAS = new WeakMap();
+  // A house in a main part and lower wings (buildings.js r.massing) is built in 3D as its main part
+  // with the wings as sections (view3d addBuilding), so its doors, porches and steps stand on the main
+  // part's walls. Everything here works on that view, or the garden lays a deck's furniture where no
+  // deck is built (it floated at floor height) and the deck's own stairs miss the house.
+  const BUILT = new WeakMap();
+  Y.built = function (b) {
+    const r = b && b.resolved;
+    if (!r || !r.massing || b._sec || b._mass) return b;
+    const c = BUILT.get(b);
+    if (c && c.resolved === r && c.yard === b.yard) return c.view;
+    const m = r.massing, view = Object.assign({}, b, { _mass: true, _of: b, resolved: Object.assign({}, r, m.main, { massing: null, sections: m.wings }) });
+    BUILT.set(b, { resolved: r, yard: b.yard, view });
+    return view;
+  };
   Y.extras = function (b) {
+    b = b._of || b;
     const c = EXTRAS.get(b);
     if (c && c.version === extrasVersion && c.resolved === b.resolved && c.yard === b.yard) return c.value;
-    const value = makeExtras(b);
+    const value = makeExtras(Y.built(b));
     EXTRAS.set(b, { version: extrasVersion, resolved: b.resolved, yard: b.yard, value });
     return value;
   };

@@ -1597,8 +1597,7 @@
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
     if (b.resolved && b.resolved.massing && !b._sec && !b._mass) {
-      const m = b.resolved.massing;
-      return addBuilding(geo, wins, Object.assign({}, b, { _mass: true, resolved: Object.assign({}, b.resolved, m.main, { massing: null, sections: m.wings }) }), zBase);
+      return addBuilding(geo, wins, MB.yard.built(b), zBase); // (the same view yard.js plans porches on)
     }
     const r = b.resolved, type = B.type(b.buildingType);
     // zG is the ground the building stands on; z0 its ground floor. A house stands on a foundation
@@ -2386,7 +2385,9 @@
     for (let s = 1; s <= n; s++) {
       // step s down from the landing: its top, and how far it reaches out from the landing's edge
       const zt = top - (rise * s) / (n + 1), d = tread * s;
-      geo.box(x + nx * (d / 2), (zt + g - 0.1) / 2, -(y + ny * (d / 2)), hw, (zt - g + 0.1) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
+      // down to the lowest ground under its outer edge, so on falling ground no step hangs over a gap
+      const gb = Math.min(g, lowAcross(x + nx * d, y + ny * d, nx, ny, hw)) - 0.1;
+      geo.box(x + nx * (d / 2), (zt + gb) / 2, -(y + ny * (d / 2)), hw, (zt - gb) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
     }
   }
   // a straight beam between two points, w wide (level, across it) and h deep: a stair's stringer or rail
@@ -2405,16 +2406,24 @@
   // face either way, where the ground keeps level. If none meets it (the ground falls away as fast as
   // the stairs) the shortest ends on a concrete pad built up from the slope.
   const RUN = 0.27, RISE = 0.18;
-  // how many steps down from `top`, leaving (x0, y0) along (dx, dy), and the ground at the foot
-  function probeFlight(x0, y0, dx, dy, top, floor) {
+  // how many steps down from `top`, leaving (x0, y0) along (dx, dy), hw half wide, and the ground at
+  // the foot. The ground is the lower of the two sides: a flight across a slope (along a deck's face
+  // on a bluff) goes on until its downhill side reaches the ground, its uphill side let into the bank,
+  // never ending in the air on the side toward the water.
+  function lowAcross(x, y, dx, dy, hw) {
+    const sx = -dy * (hw - 0.03), sy = dx * (hw - 0.03);
+    return Math.min(meshGroundAt(x, y), meshGroundAt(x + sx, y + sy), meshGroundAt(x - sx, y - sy));
+  }
+  function probeFlight(x0, y0, dx, dy, top, floor, hw) {
+    const gAt = (n) => lowAcross(x0 + dx * RUN * (n + 0.5), y0 + dy * RUN * (n + 0.5), dx, dy, hw);
     let n = 1;
-    while (n < 30) {
+    while (n < 40) {
       const z = top - RISE * n;
       if (z <= floor + 0.02) return { n, g: z, pad: true };
-      if (z - meshGroundAt(x0 + dx * RUN * (n + 0.5), y0 + dy * RUN * (n + 0.5)) < RISE) break;
+      if (z - gAt(n) < RISE) break;
       n++;
     }
-    return { n, g: Math.max(top - RISE * (n + 1), meshGroundAt(x0 + dx * RUN * (n + 0.5), y0 + dy * RUN * (n + 0.5))), pad: n >= 30 };
+    return { n, g: Math.max(top - RISE * (n + 1), gAt(n)), pad: n >= 40 };
   }
   function drawFlight(geo, x0, y0, dx, dy, hw, top, f, wood) {
     const ang = Math.atan2(dx, dy), g = f.g, rise = top - g, n = f.n, r = rise / n, run = n * RUN, sx = -dy, sy = dx;
@@ -2429,6 +2438,12 @@
       beam(geo, [ox, oy, top + 0.9], [fx, fy, g + 0.9], 0.06, 0.05, wood.rail); // the handrail
       const bx = fx - dx * 0.12, by = fy - dy * 0.12;
       geo.box(bx, g + 0.45, -by, 0.045, 0.5, 0.045, ang, wood.rail); // its post at the foot
+      // a long flight stands on posts under its stringers, about every 1.8 m, down to the ground
+      const np = Math.floor(run / 1.8);
+      for (let k = 1; k <= np; k++) {
+        const d = (run * k) / (np + 1), zs = top - 0.26 - ((top - 0.14 - (g + 0.05)) * d) / run, px = ox + dx * d, py = oy + dy * d, gz = meshGroundAt(px, py) - 0.1;
+        if (zs - gz > 0.35) geo.box(px, (zs + gz) / 2, -py, 0.055, (zs - gz) / 2, 0.055, ang, wood.tread);
+      }
       for (let s = 2; s < n; s += 2) {
         // balusters under the rail, one every other step
         const d = RUN * (s - 0.5);
@@ -2443,9 +2458,9 @@
     for (const side of [-1, 1]) options.push({ x0: x + sx * side * hw + nx * hw, y0: y + sy * side * hw + ny * hw, dx: sx * side, dy: sy * side, side });
     let best = null;
     for (const o of options) {
-      o.f = probeFlight(o.x0, o.y0, o.dx, o.dy, top, o.side ? -Infinity : edge);
+      o.f = probeFlight(o.x0, o.y0, o.dx, o.dy, top, o.side ? -Infinity : edge, hw);
       if (o.f.n < 3 && !o.f.pad) continue;
-      const cost = o.f.n + (o.f.pad ? 40 : 0) + (o.side ? 2 : 0); // straight out when it is no longer
+      const cost = o.f.n + (o.f.pad ? 50 : 0) + (o.side ? 2 : 0); // straight out when it is no longer
       if (!best || cost < best.cost) best = { ...o, cost };
     }
     if (!best || top - best.f.g < 0.5) return false;
@@ -2492,7 +2507,8 @@
       for (let s = 0; s < n; s++) {
         // step s, counted from the door: its top, and how far it reaches out
         const zt = z0 - 0.02 - (rise * s) / n, d = 0.55 + tread * (s + 1);
-        geo.box(w.x + w.nx * (d / 2), (zt + g - 0.1) / 2, -(w.y + w.ny * (d / 2)), hw, (zt - g + 0.1) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
+        const gb = Math.min(g, lowAcross(w.x + w.nx * d, w.y + w.ny * d, w.nx, w.ny, hw)) - 0.1;
+        geo.box(w.x + w.nx * (d / 2), (zt + gb) / 2, -(w.y + w.ny * (d / 2)), hw, (zt - gb) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
       }
     }
   }
@@ -3694,7 +3710,7 @@
     if (AS && AS.has(o.t)) {
       const a = AS.pick(o.t, Math.round(o.u * 131 + o.v * 17));
       if (a) {
-        const turn = VEHICLES.has(o.t) || o.along ? 0 : Math.PI / 2;
+        const turn = o.along ? 0 : Math.PI / 2;
         const s = o.len && a.len > 0.01 ? o.len / a.len : o.h && a.h > 0.01 ? o.h / a.h : 1;
         AS.addTo(geo, a, { x: c[0], y: g, z: -c[1], ang: VEHICLES.has(o.t) ? angCar : angV + turn, s, tint: o.color != null ? k : null });
         return;
