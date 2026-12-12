@@ -216,6 +216,43 @@
     // each line stops where it would run onto another street (a road being drawn has no junctions yet)
     const real = it.seg && R.seg(it.seg.id) === it.seg;
     const ends = (off, div) => (real ? [R.lineTrim(it.seg, 0, off, div), g.len - R.lineTrim(it.seg, 1, off, div)] : [it.trim0 || 0, g.len - (it.trim1 || 0)]);
+    // Where the road carries on into the next segment at an angle (a plain joint of two), a line
+    // off the centre would overshoot the other segment's on the inside of the bend and stop short
+    // on the outside: cut or stretch its end to the line halving the bend, so the two meet.
+    const mitres = real ? [0, 1].map((end) => {
+      const nodeId = end ? it.seg.to : it.seg.from, at = R.segsAt(nodeId);
+      if (at.length !== 2 || it.seg.from === it.seg.to) return null;
+      const o = at.find((x) => x.id !== it.seg.id);
+      if (!o || o.from === o.to) return null;
+      const og = R.geo(o), q = G.polyAt(og.poly, og.cum, o.from === nodeId ? 0 : og.len), p = G.polyAt(g.poly, g.cum, end ? g.len : 0);
+      const ux = end ? p.tx : -p.tx, uy = end ? p.ty : -p.ty; // ours, into the node
+      const wx = o.from === nodeId ? q.tx : -q.tx, wy = o.from === nodeId ? q.ty : -q.ty; // theirs, away from it
+      let nx = ux + wx, ny = uy + wy;
+      const nl = Math.hypot(nx, ny);
+      if (nl < 0.3 || ux * wx + uy * wy > 0.99995) return null; // a hairpin, or dead straight
+      nx /= nl; ny /= nl;
+      return { x: p.x, y: p.y, ux, uy, nx, ny };
+    }) : [null, null];
+    const mitre = (pts, e) => {
+      for (const end of [0, 1]) {
+        const m = mitres[end];
+        if (!m || (end ? e[1] < g.len - 0.01 : e[0] > 0.01) || pts.length < 2) continue;
+        if (!end) pts.reverse();
+        const f = (P) => (P[0] - m.x) * m.nx + (P[1] - m.y) * m.ny;
+        let cut = 0;
+        while (pts.length > 2 && f(pts[pts.length - 2]) >= 0 && cut < 40) pts.pop(), cut++;
+        const A = pts[pts.length - 2], B = pts[pts.length - 1], fa = f(A), fb = f(B);
+        if (fb > 0 && fa < 0) {
+          const k = fa / (fa - fb);
+          pts[pts.length - 1] = [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k];
+        } else if (fb < 0) {
+          const dn = m.ux * m.nx + m.uy * m.ny, t = dn > 0.2 ? -fb / dn : 0;
+          if (t > 0 && t < 6) pts.push([B[0] + m.ux * t, B[1] + m.uy * t]);
+        }
+        if (!end) pts.reverse();
+      }
+      return pts;
+    };
     // kerb: a line kept a fixed distance from the kerb, which moves out where the road widens (R.taper)
     const line = (off, color, width, dash, raw, div, kerb) => {
       if (!raw) off += sh;
@@ -228,8 +265,8 @@
           const sv = e[0] + ((e[1] - e[0]) * i) / n, p = G.polyAt(g.poly, g.cum, sv), o = off + Math.sign(off) * it.tp.at(sv).dr;
           pts.push([p.x - p.ty * o, p.y + p.tx * o]);
         }
-        tracePoly(c, pts);
-      } else tracePoly(c, off ? G.offsetPoly(base, off) : base);
+        tracePoly(c, mitre(pts, e));
+      } else tracePoly(c, mitre((off ? G.offsetPoly(base, off) : base).map((P) => [P[0], P[1]]), e));
       c.strokeStyle = color;
       c.lineWidth = width;
       c.setLineDash(dash || []);
@@ -242,7 +279,7 @@
       const mline = (off, color, width) => {
         if (!mbase) return;
         c.beginPath();
-        tracePoly(c, off + sh ? G.offsetPoly(mbase, off + sh) : mbase);
+        tracePoly(c, mitre((off + sh ? G.offsetPoly(mbase, off + sh) : mbase).map((P) => [P[0], P[1]]), me));
         c.strokeStyle = color;
         c.lineWidth = width;
         c.setLineDash([]);
