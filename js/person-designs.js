@@ -45,6 +45,7 @@
   const SHOES = ['#26262a', '#5a3d29', '#e8e6e0', '#8b8d90', '#a07850', '#6b1f1f'];
   const SOCKS = ['#e8e6e0', '#26262a', '#8b8d90'];
   const EYES = '#191514';
+  const BALD = new Set(['bald', 'friar']); // hair pieces that are mostly scalp
 
   // ---- the kit ----------------------------------------------------------------------------------
   function fromB64(s, Type) {
@@ -411,6 +412,11 @@
       if (keep[slot]) continue;
       const list = PD.pieces(frame, slot).filter((p) => p.native || rnd() < 0.35);
       if (slot === 'facialHair') out.parts[slot] = frame === 'man' && list.length && rnd() < 0.3 ? pick(list).id : null;
+      else if (slot === 'hair') {
+        // bald and balding are a sometimes thing, not two picks in six
+        const bald = list.filter((p) => BALD.has(p.id)), rest = list.filter((p) => !BALD.has(p.id));
+        out.parts.hair = (bald.length && rnd() < 0.15) || !rest.length ? pick(bald.length ? bald : list).id : pick(rest).id;
+      }
       else if (list.length) out.parts[slot] = pick(list).id;
     }
     if (!keep.colours) out.colors = PD.randomColors(out, rnd, keep);

@@ -462,6 +462,95 @@ for frame, slot, pid, name, stem, pc in headpieces:
             verts[k] = (Ht @ l, [(hj, 1.0)])
         out_pieces.append(pack_piece({"verts": verts, "tris": pc["tris"]}, other, slot, pid, name, stem, False))
 
+# ---- bald styles (man) -----------------------------------------------------------------------------
+# The man's head is open under his hair. Bald is a dome of skin filling that hole, shaped like the
+# skull; Friar Tuck is the dome plus the short crop's sides and back (bare crown and forehead).
+# Neither is fitted onto the woman: her head is whole, so she needs no scalp.
+FRIAR_UP, FRIAR_FRONT = 38, 60  # degrees: hair below this angle up the skull, and this far round from the front
+def open_loops(pc, near=0.0005):
+    """Boundary loops of a piece, as lists of vertex keys (welded by position)."""
+    q = lambda k: tuple(int(round(c / near)) for c in pc["verts"][k][0])
+    rep, edges = {}, {}
+    for t in pc["tris"]:
+        ks = [rep.setdefault(q(k), k) for k in t[:3]]
+        for i in range(3):
+            a, b = ks[i], ks[(i + 1) % 3]
+            e = (a, b) if q(a) < q(b) else (b, a)
+            edges[e] = edges.get(e, 0) + 1
+    nxt = {}
+    for (a, b), n in edges.items():
+        if n == 1:
+            nxt.setdefault(a, []).append(b); nxt.setdefault(b, []).append(a)
+    loops, seen = [], set()
+    for s0 in nxt:
+        if s0 in seen: continue
+        loop, cur, prev = [], s0, None
+        while cur is not None and cur not in seen:
+            seen.add(cur); loop.append(cur)
+            cand = [n for n in nxt[cur] if n != prev and n not in seen]
+            prev, cur = cur, (cand[0] if cand else None)
+        loops.append(loop)
+    return loops
+
+for frame, stem, pieces in raw:
+    if frame != "man" or stem != BODY_FROM[frame]: continue
+    body, crop = pieces["body"], pieces["hair"]
+    hj = frames[frame]["head"]
+    loops = [l for l in open_loops(body) if min(body["verts"][k][0].y for k in l) > HEAD_TOP[frame] - 0.15]
+    loop = max(loops, key=len)
+    rim = [body["verts"][k][0] for k in loop]
+    # the skull as an ellipsoid: across and front-back from the hole, height from the hair's top
+    hair_top = max(v[0].y for v in crop["verts"].values())
+    cx = sum(p.x for p in rim) / len(rim); cz = (min(p.z for p in rim) + max(p.z for p in rim)) / 2
+    rx = max(abs(p.x - cx) for p in rim) * 1.02
+    rz = (max(p.z for p in rim) - min(p.z for p in rim)) / 2 * 1.02
+    cy = min(p.y for p in rim)
+    ry = hair_top - 0.012 - cy  # the scalp sits about a centimetre under the hair
+    C = Vector((cx, cy, cz))
+    def onskull(p):
+        d = p - C
+        n = math.sqrt((d.x / rx) ** 2 + (max(d.y, 0) / ry) ** 2 + (d.z / rz) ** 2) or 1
+        return C + d / n
+    apex = Vector((cx, cy + ry, cz))
+    RINGS = 5
+    verts, tris = {}, []
+    for i, p in enumerate(rim):
+        fix = p - onskull(p)  # keeps ring 0 exactly on the hole's edge
+        for r in range(RINGS + 1):
+            t = r / RINGS
+            # rings close in on the apex; each point is pushed out onto the skull
+            q = p.lerp(apex, t)
+            verts[("scalp", i, r)] = (onskull(q) + fix * (1 - t) ** 2, [(hj, 1.0)])
+    verts[("scalp", "apex")] = (apex, [(hj, 1.0)])
+    n = len(rim)
+    # winding: face outward (away from the skull centre)
+    def tri(a, b, c):
+        pa, pb, pc_ = verts[a][0], verts[b][0], verts[c][0]
+        nrm = (pb - pa).cross(pc_ - pa)
+        if nrm.dot((pa + pb + pc_) / 3 - C) < 0: a, b = b, a
+        tris.append((a, b, c, "skin"))
+    for i in range(n):
+        j = (i + 1) % n
+        for r in range(RINGS):
+            tri(("scalp", i, r), ("scalp", j, r), ("scalp", j, r + 1))
+            tri(("scalp", i, r), ("scalp", j, r + 1), ("scalp", i, r + 1))
+    # the last ring is all but the apex: close it with a fan
+    for i in range(n):
+        tri(("scalp", i, RINGS), ("scalp", (i + 1) % n, RINGS), ("scalp", "apex"))
+    scalp = {"verts": verts, "tris": tris}
+    out_pieces.append(pack_piece(scalp, frame, "hair", "bald", "Bald", stem, True))
+    # Friar Tuck: the crop's faces low on the skull (by angle up from its centre), all round but
+    # the front: a horseshoe over the ears and round the back
+    def keep_friar(t):
+        c = sum((crop["verts"][k][0] for k in t[:3]), Vector()) / 3 - C
+        up = math.degrees(math.atan2(c.y / ry, math.hypot(c.x / rx, c.z / rz)))
+        round_ = abs(math.degrees(math.atan2(c.x, c.z)))  # 0 = straight ahead, 180 = the back
+        return up < FRIAR_UP and round_ > FRIAR_FRONT
+    ring = [t for t in crop["tris"] if keep_friar(t)]
+    fv = dict(verts); fv.update({k: crop["verts"][k] for t in ring for k in t[:3]})
+    out_pieces.append(pack_piece({"verts": fv, "tris": tris + ring}, frame, "hair", "friar", "Friar Tuck", stem, True))
+    print("  bald: scalp %d faces over a %d-edge hole; friar: + %d hair faces" % (len(tris), n, len(ring)))
+
 for f in frames.values():
     del f["headBind"], f["standCheck"]
 

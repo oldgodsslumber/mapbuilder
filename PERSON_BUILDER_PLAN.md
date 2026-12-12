@@ -76,7 +76,7 @@ man, 2 mm for the woman, from keeping the four strongest bones). Then bump `?v=`
 
 | Slot | Man | Woman |
 |---|---|---|
-| Hair | short crop, swept back, spiky (+ updo, fitted) | updo with ponytail (+ the 3 men's, fitted) |
+| Hair | short crop, swept back, spiky, bald, Friar Tuck (+ updo, fitted) | updo with ponytail (+ the 3 men's, fitted) |
 | Facial hair | full beard | (beard, fitted) |
 | Top | T-shirt, sweater, suit jacket with shirt and tie, raglan tee | sleeveless dress top |
 | Bottom | shorts, jeans, suit trousers, slim trousers | flared skirt |
@@ -91,6 +91,13 @@ All four men's models wear that same shoe, so the pack has one men's shoe. **Ank
 by the kit script: the shoe, plus a shaft cut from the casual jeans' lower leg at 16 cm, pushed out
 5 mm and painted as shoe. The shaft covers the ankle ring too, so it shows over any trousers
 (tucked in) or bare shins.
+
+**Bald styles (2026-12-12).** The man's head is open under his hair, so the kit script builds a
+scalp: a dome of skin filling the hole, rings pushed onto an ellipsoid fitted to the hole and the
+hair's top. **Bald** is the scalp; **Friar Tuck** is the scalp plus the short crop's faces less than
+38° up the skull and more than 60° round from the front (a horseshoe over the ears and round the
+back). Neither is fitted onto the woman, whose head is whole. Random gives a man one of them about
+15% of the time.
 
 **Trouser waists (2026-12-12).** The suit's trousers came with a flared skirt round the hips, made
 to sit inside the jacket's tails. Under any other top it stuck out below the hem and poked through
