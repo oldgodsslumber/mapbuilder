@@ -5684,7 +5684,22 @@
           c *= mix(1.0, 0.42, clamp(-hp.z / D, 0.0, 1.0));
           c *= 0.78 + 0.22 * smoothstep(0.0, 0.5, min(min(hw - abs(hp.x), hp.y - yF), yC - hp.y));
           // a few plain shapes standing in the room
-          float zf = realtor > 0.5 ? -0.3 : -D * (0.42 + 0.22 * h4), tf = zf / d.z;   // (a realtor's listings hang just inside the glass)
+          // a realtor's office: agents' desks halfway back, each with a screen, a lamp and a chair,
+          // seen past (and under) the listing cards hung just inside the window
+          if (realtor > 0.5) {
+            float td = (-D * 0.5) / d.z;
+            if (td < t) {
+              vec2 q = p + d.xy * td;
+              float fy = q.y - yF, sh = 0.72, cell = fract(q.x / 2.2 + h2) - 0.5;
+              if (abs(cell) < 0.32 && fy < 0.76) c = (fy > 0.71 ? vec3(0.46, 0.33, 0.21) : abs(cell) > 0.29 || fy < 0.06 ? vec3(0.24, 0.17, 0.11) : vec3(0.32, 0.23, 0.15)) * sh;   // the desk
+              else if (abs(cell + 0.06) < 0.11 && fy > 0.80 && fy < 1.16) c = (fy < 0.84 ? vec3(0.2) : vec3(0.07, 0.08, 0.10)) * sh;   // its screen
+              else if (abs(cell - 0.22) < 0.012 && fy > 0.76 && fy < 1.12) c = vec3(0.15) * sh;   // a desk lamp's stem
+              else if (abs(cell - 0.22) < 0.06 && fy > 1.08 && fy < 1.16) { c = vec3(0.95, 0.85, 0.6); glow = 1.0; }   // and its shade
+              else if (abs(cell + 0.42) < 0.07 && fy > 0.42 && fy < 1.18) c = vec3(0.12, 0.12, 0.14) * sh;   // a chair across from it
+            }
+          }
+          // (a realtor's listings hang just inside the glass of its windows; its door shows the office)
+          float zf = realtor > 0.5 && gdoor < 0.5 ? -0.3 : -D * (0.42 + 0.22 * h4), tf = zf / d.z;
           if (tf < t) {
             vec2 q = p + d.xy * tf;
             float fy = q.y - yF, sh = mix(1.0, 0.42, -zf / D);
@@ -5707,11 +5722,17 @@
                 c = mix(vec3(0.62, 0.48, 0.32), vec3(0.55, 0.66, 0.74), step(0.7, wh(id * 2.3 + floor(fy / 0.62) + sd))) * sh;
                 if (fract(fy / 0.62) < 0.1) c = vec3(0.42, 0.32, 0.20) * sh;
               }
+            } else if (ku > 1.5 && realtor > 0.5 && gdoor > 0.5) {
+              // (a realtor's door: the desks behind it, drawn above, and nothing hung in its glass)
             } else if (ku > 1.5 && realtor > 0.5) {
-              // a realtor's window: listing cards on wires, a house photo over the details on each
-              vec2 lc = vec2(fract(q.x / 0.5 + 0.25) - 0.5, fract((fy - 0.95) / 0.42) - 0.5);
-              float lk = wh(floor(q.x / 0.5 + 0.25) * 1.9 + floor((fy - 0.95) / 0.42) * 2.9 + sd);
-              if (fy > 0.95 && fy < 2.21 && abs(lc.x) < 0.36 && abs(lc.y) < 0.4) {
+              // a realtor's window: listing cards on wires, a house photo over the details on each,
+              // as many whole cards as fit across the glass, centred, none cut off at its edges
+              float nc = max(1.0, floor((S.x - 0.16) / 0.5)), off = mod(nc, 2.0) > 0.5 ? 0.5 : 0.0;
+              float rows = clamp(floor((yC - yF - 1.15) / 0.42), 1.0, 3.0);
+              vec2 lc = vec2(fract(q.x / 0.5 + off) - 0.5, fract((fy - 0.95) / 0.42) - 0.5);
+              float lk = wh(floor(q.x / 0.5 + off) * 1.9 + floor((fy - 0.95) / 0.42) * 2.9 + sd);
+              if (abs(q.x) > nc * 0.25) lc.x = 1.0;   // past the last whole card
+              if (fy > 0.95 && fy < 0.95 + rows * 0.42 - 0.05 && abs(lc.x) < 0.36 && abs(lc.y) < 0.4) {
                 c = vec3(0.95, 0.95, 0.93);
                 if (lc.y > -0.02 && abs(lc.x) < 0.3 && lc.y < 0.34) c = lc.y < 0.1 ? wpal(lk) * (abs(lc.x - 0.05) < 0.07 && lc.y < 0.07 ? 0.4 : 1.0) : vec3(0.58, 0.72, 0.86);
                 else if (lc.y < -0.08 && abs(lc.x) < 0.28 && fract(lc.y / 0.07) < 0.4) c = vec3(0.35);
