@@ -99,7 +99,11 @@
     let out = m.get(key);
     if (!out) {
       out = Float32Array.from(d.pos);
-      PD.SLIDERS.forEach(([k], i) => { const dm = d.morphs[k]; if (dm && w[i]) for (let j = 0; j < out.length; j++) out[j] += dm[j] * w[i]; });
+      // below 0 a piece may have its own shape for the slider's low end (k + '_neg': the offset at -1)
+      PD.SLIDERS.forEach(([k], i) => {
+        const lo = w[i] < 0 && d.morphs[k + '_neg'], dm = lo || d.morphs[k], f = lo ? -w[i] : w[i];
+        if (dm && f) for (let j = 0; j < out.length; j++) out[j] += dm[j] * f;
+      });
       if (m.size > 6) m.clear();
       m.set(key, out);
     }
@@ -279,11 +283,13 @@
     if (!PD.ready() || !pd) return null;
     const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), s = PD.heightOf(pd) / F.height, pal = PD.palette(pd);
     const vp = [], vj = [], vw = [], tri = [], roles = [], shades = [], seen = new Set();
-    for (const { piece } of PD.chosen(pd, lod)) {
+    const ch = PD.chosen(pd, lod), hid = hiddenBody(ch);
+    for (const { slot, piece } of ch) {
       const d = decode(piece), base = vp.length / 3, mp = posOf(d, pd);
       for (let i = 0; i < mp.length; i++) vp.push(mp[i]);
       for (let i = 0; i < d.joints.length; i++) { vj.push(d.joints[i]); vw.push(d.weights[i] / 255); }
       for (let t = 0; t < d.index.length; t += 3) {
+        if (slot === 'body' && covers(hid, t / 3)) continue;
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
         const key = [corner(d.index[t]), corner(d.index[t + 1]), corner(d.index[t + 2])].sort().join('|');
         if (seen.has(key)) continue;
@@ -328,6 +334,21 @@
   };
 
   // ---- a design's pieces --------------------------------------------------------------------------
+  // The body triangles the worn clothes cover (each garment's 'hide' bits, made for the body at the
+  // same level of detail), or null; covers(bits, t) asks about triangle t.
+  const hideCache = new Map();
+  function hiddenBody(chosen) {
+    let out = null;
+    for (const { slot, piece } of chosen) {
+      if (slot === 'body' || !piece.hide) continue;
+      let b = hideCache.get(piece);
+      if (!b) hideCache.set(piece, (b = fromB64(piece.hide, Uint8Array)));
+      if (!out) out = Uint8Array.from(b);
+      else for (let i = 0; i < out.length; i++) out[i] |= b[i];
+    }
+    return out;
+  }
+  const covers = (bits, t) => !!bits && ((bits[t >> 3] >> (t & 7)) & 1) === 1;
   // [{slot, piece}] in drawing priority (outer first); missing or unknown ids fall back to the
   // frame's first piece for the slot (facial hair to none)
   PD.chosen = function (pd, lod) {
@@ -354,7 +375,8 @@
     const K = PD.skinMatrices(frame, pose || pd.pose || 'stand'), s = PD.heightOf(pd) / F.height;
     const seen = new Set(), pos = [], roles = [], shade = [];
     const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    for (const { piece } of PD.chosen(pd, lod)) {
+    const ch = PD.chosen(pd, lod), hid = hiddenBody(ch);
+    for (const { slot, piece } of ch) {
       const d = decode(piece), n = d.pos.length / 3, posed = new Float32Array(n * 3), mp = posOf(d, pd);
       for (let v = 0; v < n; v++) {
         const x = mp[v * 3], y = mp[v * 3 + 1], z = mp[v * 3 + 2];
@@ -370,6 +392,7 @@
         posed[v * 3] = ox * s; posed[v * 3 + 1] = oy * s; posed[v * 3 + 2] = oz * s;
       }
       for (let t = 0; t < d.index.length; t += 3) {
+        if (slot === 'body' && covers(hid, t / 3)) continue;
         const a = d.index[t], b = d.index[t + 1], c = d.index[t + 2];
         // the same face in two worn pieces (a cuff over the wrist): keep the outer one
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
@@ -435,7 +458,7 @@
     for (const [slot] of PD.SLOTS) {
       const want = parts && parts[slot];
       if (want && PD.piece(frame, slot, want)) out[slot] = want;
-      else if (parts && parts[slot] === null && slot === 'hair') out[slot] = null; // bald
+      else if (parts && parts[slot] === null && slot !== 'facialHair') out[slot] = null; // bald, or no top
       else out[slot] = slot === 'facialHair' ? null : (PD.pieces(frame, slot)[0] || {}).id || null;
     }
     return out;
@@ -535,9 +558,11 @@
     const pal = PD.palette(pd), s = PD.heightOf(pd) / F.height;
     // gather triangles per role in the bind pose (same outer-piece rule as PD.build)
     const byRole = new Map(), seen = new Set();
-    for (const { piece } of PD.chosen(pd)) {
+    const ch = PD.chosen(pd), hid = hiddenBody(ch);
+    for (const { slot, piece } of ch) {
       const d = decode(piece), mp = posOf(d, pd);
       for (let t = 0; t < d.index.length; t += 3) {
+        if (slot === 'body' && covers(hid, t / 3)) continue;
         const ids = [d.index[t], d.index[t + 1], d.index[t + 2]];
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
         const key = ids.map(corner).sort().join('|');

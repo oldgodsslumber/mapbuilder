@@ -29,6 +29,7 @@ import bpy, sys, os, json, math, base64, struct, argparse, zipfile, tempfile, gl
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import person_rig as R
@@ -54,7 +55,7 @@ HAIR = [  # each frame's first native piece is its default
     ("Hair_BuzzedFemale", "buzzed", "Buzz cut", "hair", "woman", False),
     ("Hair_Beard", "beard", "Full beard", "facialHair", "man", False),
 ]
-LODS = {"body": (None, 3000, 800), "hair": (None, 0.35, 0.12)}  # triangle targets (body) or ratios (hair)
+LODS = {"body": (None, 3000, 800), "hair": (None, 0.35, 0.12), "shell": (None, 0.3, 0.1)}  # triangle targets (body) or ratios (hair)
 ALPHA_MIN = 0.35  # hair faces whose texture is mostly see-through are dropped
 
 # ---- sources ------------------------------------------------------------------------------------
@@ -339,7 +340,7 @@ def refit(pc, frame, made):
 def b64(fmt, values):
     return base64.b64encode(struct.pack("<" + fmt * len(values), *values)).decode()
 
-def pack(pc, frame, slot, pid, name, src, native, lod, morphs=None):
+def pack(pc, frame, slot, pid, name, src, native, lod, morphs=None, hide=None):
     used = sorted({k for t in pc["tris"] for k in t})
     remap = {k: i for i, k in enumerate(used)}
     pos, joints, weights = [], [], []
@@ -357,12 +358,144 @@ def pack(pc, frame, slot, pid, name, src, native, lod, morphs=None):
            "box": [round(min(p[i] for p in ps), 4) for i in range(3)] + [round(max(p[i] for p in ps), 4) for i in range(3)],
            "pos": b64("h", pos), "joints": b64("B", joints), "weights": b64("B", weights), "index": b64("H", index),
            "roles": b64("B", [ROLES.index(r) for r in pc["roles"]]), "shade": b64("B", pc["shade"])}
+    if hide is not None:  # body triangles (same frame and lod) this piece covers: a bit each
+        bits = bytearray((len(hide) + 7) // 8)
+        for i, hd in enumerate(hide):
+            if hd: bits[i >> 3] |= 1 << (i & 7)
+        out["hide"] = base64.b64encode(bytes(bits)).decode()
     if morphs:
         out["morphs"] = {n: b64("h", [int(round(c * POS_UNIT)) for k in used for c in d[k]]) for n, d in morphs.items()}
     return out
 
 def mat16(m):
     return [round(m[r][c], 6) for c in range(4) for r in range(4)]  # column-major like glTF
+
+# ---- clothes: shells cut from the body -------------------------------------------------------------------
+# A shell garment is the body's own surface over the region it covers, cut on smooth hem lines and
+# pushed out a few mm. It is skinned and morphed like the body (the sliders move it exactly), and it
+# hides the body triangles well inside it. A region is a list of fields f(p, m) over kit-space
+# points: inside where every field > 0; m (metres) shrinks the region, for hiding.
+SHELL_OFF = 0.005   # how far a shell sits off the skin
+HIDE_IN = 0.015     # body triangles this far inside a garment are hidden (nearer the hems they stay,
+                    # so looking into a sleeve or the neck shows skin, not a hole)
+
+def body_marks(pc0, rig, idx, mask):
+    """Landmarks a garment's hem lines are placed from (kit space, bind pose)."""
+    at = lambda n: rig.bindW[idx[n]].translation
+    vs = [p for (p, _), m_ in zip(pc0["verts"], mask) if m_]
+    top = max(p.y for p in vs)
+    neck_y = at("neck_01").y
+    neck_r = max(abs(p.x) for p in vs if abs(p.y - (neck_y + 0.06)) < 0.01 and abs(p.x) < 0.12)
+    uw = [pc0["verts"][k][0] for t, r in zip(pc0["tris"], pc0["roles"]) if r == "underwear" for k in t]
+    waist = max(p.y for p in uw if abs(p.x) < 0.06 and p.y < 0.62 * top and p.z > 0)
+    sh = at("upperarm_l")
+    # the top of a bra at the sides (an armhole must stay above it), or None
+    bra = [p.y for p in uw if abs(p.x) > 0.6 * abs(sh.x) and p.y > waist + 0.15]
+    return {"bra_side": max(bra) if bra else None,"top": top, "neck_y": neck_y, "neck_r": neck_r, "waist": waist, "sh_x": abs(sh.x), "sh_y": sh.y, "k": top / 1.8}
+
+def tank_top(M):
+    k = M["k"]
+    strap_in, strap_out = M["neck_r"] + 0.012 * k, M["neck_r"] + 0.05 * k
+    hem = M["waist"] - 0.035 * k                # over the waistband
+    # the armhole: an ellipse from the strap's outer edge (at its widest, up at shoulder level) down to
+    # the armpit, kept above a bra
+    ax = M["sh_x"]
+    bottom = M["sh_y"] - 0.17 * k
+    if M["bra_side"] is not None: bottom = max(bottom, M["bra_side"] + 0.04 * k)
+    cx, ay = ax + 0.02 * k, M["sh_y"] + 0.06 * k
+    arx, ary = cx - strap_out, ay - bottom
+    def neck(p, m=0):                           # scooped deeper at the front
+        ry = 0.07 * k + 0.05 * k * math.tanh(p.z / 0.03)
+        return (p.x / (strap_in + m)) ** 2 + (min(0.0, p.y - M["neck_y"]) / (ry + m)) ** 2 - 1
+    def armhole(p, m=0):
+        return ((abs(p.x) - cx) / (arx + m)) ** 2 + ((p.y - ay) / (ary + m)) ** 2 - 1
+    return [
+        lambda p, m=0: p.y - hem - m,
+        lambda p, m=0: M["neck_y"] + 0.06 * k - p.y - m,
+        lambda p, m=0: ax - abs(p.x),           # the arms (no margin: the torso's sides come close)
+        neck, armhole]
+
+GARMENTS = [("tank", "Tank top", "top", tank_top)]
+
+def cut_field(bm, M, f):
+    """Splits the mesh where the field f crosses zero (linear along each edge)."""
+    import bmesh
+    val = {v: f(M @ v.co) for v in bm.verts}
+    todo = [(e, e.verts[0], val[e.verts[0]] / (val[e.verts[0]] - val[e.verts[1]])) for e in bm.edges
+            if (val[e.verts[0]] < 0) != (val[e.verts[1]] < 0)]
+    new = set()
+    for e, a, t in todo:
+        new.add(bmesh.utils.edge_split(e, a, t)[1])
+    for fc in list(bm.faces):
+        if fc.is_valid:
+            vs = [v for v in fc.verts if v in new]
+            if len(vs) == 2: bmesh.ops.connect_verts(bm, verts=vs)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+
+def make_shell(body, fields):
+    import bmesh
+    c = body.copy(); c.data = body.data.copy(); bpy.context.collection.objects.link(c)
+    M = C @ c.matrix_world
+    bm = bmesh.new(); bm.from_mesh(c.data)
+    # the source splits vertices along texture seams; welded, the shell can't crack open there
+    nv = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    print("  shell: welded %d seam vertices" % (nv - len(bm.verts)))
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    for f in fields: cut_field(bm, M, f)
+    bmesh.ops.delete(bm, geom=[fc for fc in bm.faces if not all(f(M @ fc.calc_center_median()) > 0 for f in fields)], context="FACES")
+    # stray islands (a sliver caught between two hem lines) go
+    seen, islands = set(), []
+    for f0 in bm.faces:
+        if f0 in seen: continue
+        isl, stack = [], [f0]; seen.add(f0)
+        while stack:
+            f1 = stack.pop(); isl.append(f1)
+            for e in f1.edges:
+                for f2 in e.link_faces:
+                    if f2 not in seen: seen.add(f2); stack.append(f2)
+        islands.append(isl)
+    small = [f1 for isl in islands if len(isl) < 40 for f1 in isl]
+    if small: bmesh.ops.delete(bm, geom=small, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.normal_update()
+    scale = (M.to_3x3() @ Vector((1, 0, 0))).length
+    for v in bm.verts: v.co += v.normal * (SHELL_OFF / scale)
+    bm.to_mesh(c.data); bm.free(); c.data.update()
+    return c
+
+def bridge_bust(g, gm, pc0, morphs0, tips):
+    """Cloth spans the gap between the breasts and drapes from them, instead of following the skin
+    into the cleavage. Done for the slider at 0 and at +1 (tips moved by the breast morph), and the
+    breast morph is reset to the difference, so the bridge grows with the slider."""
+    tree = KDTree(len(pc0["verts"]))
+    for i, (p, _) in enumerate(pc0["verts"]): tree.insert(p, i)
+    tree.balance()
+    def tips_at(w):
+        t = [tp + morphs0["breasts"][tree.find(tp)[1]] * w for tp in tips.values()]
+        return sum((q.y for q in t)) / 2, sum((abs(q.x) for q in t)) / 2, sum((q.z for q in t)) / 2
+    def lift(p, tp):
+        ty, tx, tz = tp
+        if p.z <= 0: return p
+        dy, xs = p.y - ty, max(0.0, abs(p.x) - tx)
+        zb = tz - 0.004 - (0.55 * -dy if dy < 0 else 1.6 * dy) - 1.2 * xs
+        return Vector((p.x, p.y, zb)) if p.z < zb else p
+    t0, t1, tm = tips_at(0), tips_at(1), tips_at(-1)
+    # the slider's two ends differ here, so the negative end gets its own shape (breasts_neg: the
+    # offset at -1, used for slider values below 0)
+    mb, n = gm["breasts"], 0
+    neg = [-d for d in mb]
+    for i, (p, ws) in enumerate(g["verts"]):
+        a, b, c = lift(p, t0), lift(p + mb[i], t1), lift(p - mb[i], tm)
+        if a is not p or (b - (p + mb[i])).length > 1e-6 or (c - (p - mb[i])).length > 1e-6:
+            g["verts"][i] = (a, ws); mb[i] = b - a; neg[i] = c - a; n += 1
+    gm["breasts_neg"] = neg
+    print("  bridged the bust: %d vertices" % n)
+
+def covered(pc, fields):
+    """Per triangle of a body pc: hidden under the garment?"""
+    inside = [all(f(p, HIDE_IN) > 0 for f in fields) for p, _ in pc["verts"]]
+    return [inside[a] and inside[b] and inside[c] for a, b, c in pc["tris"]]
 
 # ---- the standing pose from the animation library ------------------------------------------------------
 arm = R.import_any(anim_file)
@@ -423,6 +556,7 @@ for frame, (fname, label) in BODIES.items():
     nb = len(body.data.vertices)
     mask = [i < nb for i in range(len(pc0["verts"]))]
     morphs0 = {"muscle": muscle_morph(pc0, names, mask)}
+    tips = None
     if frame == "woman":
         morphs0["breasts"], tips = breast_morph(pc0, names, mask)
         print("  breast tips", {("L" if s else "R"): tuple(round(c, 3) for c in p) for s, p in tips.items()})
@@ -438,14 +572,39 @@ for frame, (fname, label) in BODIES.items():
     edge = [k for k, rs in touch.items() if len(rs) == 2 and k < nb]
     vg.add(edge, 1.0, "REPLACE")
     vg.add([k for k in range(nb) if k not in set(edge)], 0.0, "REPLACE")
+    body_pcs = {0: pc0}
     for lod in (1, 2):
         MIXED[0] = 0
-        j = decimated(objs, LODS["body"][lod], "paint_border")
+        # (lod 2 is too coarse to spend triangles on the border: holding it there crushes the limbs)
+        j = decimated(objs, LODS["body"][lod], "paint_border" if lod == 1 else None)
         pc = collect([j], idx, lambda *a: "skin")
         m = transfer(pc0, pc, morphs0)
+        body_pcs[lod] = pc
         out_pieces.append(pack(pc, frame, "body", frame, label, fname[:-5], True, lod, m))
         print("  body lod%d: %d tris, %d straddle the border" % (lod, len(pc["tris"]), MIXED[0]))
         bpy.data.objects.remove(j)
+
+    # clothes cut from this body (shells)
+    marks = body_marks(pc0, TGT, idx, mask)
+    print("  marks", {k: (round(v, 3) if v is not None else None) for k, v in marks.items()})
+    for gid, gname, gslot, fields_of in GARMENTS:
+        fields = fields_of(marks)
+        sh = make_shell(body, fields)
+        g0 = collect([sh], idx, lambda *a: gslot)
+        gm0 = transfer(pc0, g0, morphs0)
+        g0["roles"] = [gslot] * len(g0["tris"])
+        g0["shade"] = [int(round(128 + (v - 128) * 0.3)) for v in g0["shade"]]  # cloth: a little of the skin's creases
+        if tips and "breasts" in gm0: bridge_bust(g0, gm0, pc0, morphs0, tips)
+        out_pieces.append(pack(g0, frame, gslot, gid, gname, "shell", True, 0, gm0, hide=covered(body_pcs[0], fields)))
+        print("  %s lod0: %d tris, hides %d body tris" % (gid, len(g0["tris"]), sum(covered(body_pcs[0], fields))))
+        for lod in (1, 2):
+            j = decimated([sh], LODS["shell"][lod])
+            g = collect([j], idx, lambda *a: gslot)
+            gm = transfer(g0, g, gm0)
+            out_pieces.append(pack(g, frame, gslot, gid, gname, "shell", True, lod, gm, hide=covered(body_pcs[lod], fields)))
+            print("  %s lod%d: %d tris" % (gid, lod, len(g["tris"])))
+            bpy.data.objects.remove(j)
+        bpy.data.objects.remove(sh)
 
     # head box (skin that follows the head bone, in head-bone space) for fitting hair across
     hj = idx["Head"]

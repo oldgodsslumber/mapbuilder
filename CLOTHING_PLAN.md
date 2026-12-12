@@ -1,6 +1,18 @@
 # Clothing plan (step 2 of PERSON_BASE_BODY_PLAN.md)
 
-Status (2026-12-12): **list for discussion**. Nothing here is built yet.
+Status (2026-12-12): **list for discussion**; one test garment built: the **tank top** (way A).
+
+As built (tank top), all in `tools/person_kit.py`:
+- `GARMENTS` lists each shell: id, name, slot, and a function returning its region from the body's
+  landmarks (`body_marks`: neck, waistband, shoulder joint, bra top). A region is a list of
+  smooth fields; `make_shell` copies the body, welds its texture seams, cuts along each field's
+  zero line (so hems are clean), keeps the inside and pushes it out 5 mm.
+- The garment carries `hide`, one bit per body triangle at the same level of detail, for body
+  triangles 1.5 cm or more inside it (`covered`). `PD.build`, `PD.live` and `PD.riggedGlb` skip them.
+- Morphs come from the body under each vertex. On the woman the cloth bridges the bust
+  (`bridge_bust`), and the breast slider's low end gets its own shape (`breasts_neg`), because one
+  straight-line morph can't fit both ends there.
+- Any slot can now be left empty ("None (underwear)"); people saved before keep what they had.
 
 Every garment is made against the two base bodies, never against another garment, so it fits any
 height and any slider setting. Wearing it hides the skin it covers, and it is recoloured by

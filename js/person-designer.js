@@ -114,11 +114,11 @@
   // < name > arrows plus a dropdown for one slot
   function slotRow(pd, slot, label) {
     const frame = frameOf(pd), list = PD.pieces(frame, slot), parts = PD.fitParts(frame, pd.parts);
-    const none = slot === 'facialHair' || slot === 'hair';
+    const none = true; // every slot can be left empty (bald, no top...)
     const ids = [...(none ? [null] : []), ...list.map((p) => p.id)];
     const now = (pd.parts && pd.parts[slot] === null) ? null : parts[slot] || null, at = Math.max(0, ids.indexOf(now));
     const step = (d) => setPart(pd, slot, ids[(at + d + ids.length) % ids.length], label);
-    const opts = [...(none ? [['', slot === 'hair' ? 'None (bald)' : 'None']] : []), ...list.map((p) => [p.id, p.name + (p.native ? '' : ' (fitted)')])];
+    const opts = [...(none ? [['', slot === 'hair' ? 'None (bald)' : slot === 'facialHair' ? 'None' : 'None (underwear)']] : []), ...list.map((p) => [p.id, p.name + (p.native ? '' : ' (fitted)')])];
     const piece = PD.piece(frame, slot, now);
     const roles = now ? PD.pieceRoles(frame, slot, now) : [];
     // (the hair colour has its own row under Body, beside the skin; facial hair uses it too)
@@ -181,9 +181,9 @@
       h('div', { class: 'vd-row' }, h('span', null, 'Skin'), colourPick('skin', c.skin, groupsFor('skin')), lockBox('skin')),
       h('div', { class: 'vd-row' }, h('span', null, 'Hair colour'), colourPick('hair', c.hair, groupsFor('hair')), lockBox('hairColor', 'Keep this hair colour when you press Randomise')),
       h('div', { class: 'vd-row' }, h('span', null, 'Underwear'), colourPick('underwear', c.underwear, groupsFor('underwear')), lockBox('underwear')),
-      h('div', { class: 'vd-sec' }, 'Hair'),
+      h('div', { class: 'vd-sec' }, PD.SLOTS.some(([slot]) => slot !== 'hair' && slot !== 'facialHair' && PD.pieces(frame, slot).length) ? 'Hair and clothes' : 'Hair'),
       ...PD.SLOTS.filter(([slot]) => PD.pieces(frame, slot).length || slot === 'hair').map(([slot, label]) => slotRow(pd, slot, label)),
-      PD.SLOTS.some(([slot]) => !PD.pieces(frame, slot).length && slot !== 'hair' && slot !== 'facialHair') ? ui.note('Clothes are on the way: they will be layers fitted to this body, whatever its sliders.') : null,
+      PD.SLOTS.some(([slot]) => !PD.pieces(frame, slot).length && slot !== 'hair' && slot !== 'facialHair') ? ui.note('More clothes are on the way: layers fitted to this body, whatever its sliders.') : null,
       h('div', { class: 'vd-sec' }, 'Randomise'),
       h('div', { class: 'vd-actions' },
         h('button', { class: 'btn', title: 'A new random build, hair and colours (ticked “keep” boxes stay)', onclick: () => randomize(cur()) }, 'Random person'),
