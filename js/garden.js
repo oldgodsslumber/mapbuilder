@@ -312,7 +312,9 @@
         const big = roomy && patio.u1 - patio.u0 > 4, gw = big ? 0.85 : 0.45;
         const gu = steps ? (steps.u > cu === !aside ? patio.u0 + gw : patio.u1 - gw) : patio.u1 - gw;
         if (set !== 'firepit' && rng() < (big ? 0.75 : 0.5) && (!steps || Math.abs(gu - steps.u) > 1.0 + gw - 0.45) && !(aside && Math.abs(gu - cu) < 1.6 + gw - 0.45)) props.push({ t: big ? 'biggrill' : 'grill', u: gu, v: patio.v0 + 0.55 });
-        if (rng() < 0.55) for (const pu of [patio.u0 + 0.3, patio.u1 - 0.3]) props.push({ t: 'planter', u: pu, v: patio.v1 - 0.3, color: pick(FLOWERS) });
+        // (planters at the patio's corners are gone: they read as cartoon posts. The draws stay, so
+        // every lot keeps the layout it had.)
+        if (rng() < 0.55) pick(FLOWERS), pick(FLOWERS);
         props.forEach((p) => { if (p.t !== 'patio' && p.t !== 'bed' && p.t !== 'bush' && p.t !== 'planter') p.fur = fur; });
       }
     }
@@ -404,8 +406,8 @@
         } else if (room > 1.7) put('porchbench', mid);
         else put('armchair', mid);
       }
-      // a pot of flowers beside the steps, sometimes
-      if (rng() < 0.45) { const q = pc.at(Math.min(hi + 0.3, pa.d + 1.05), pa.dp - 0.35); props.push({ t: 'planter', u: q[0], v: q[1], porch: pi, color: pick(FLOWERS) }); }
+      // (the pot of flowers beside the steps is gone too; its draws stay, as above)
+      if (rng() < 0.45) pick(FLOWERS);
     });
     if (!props.length && !fences.length) return null;
     return { world, local, fences, fenceStyles, props, flen };
