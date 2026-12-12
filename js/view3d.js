@@ -740,9 +740,9 @@
   // style shows its panes; a shopfront with a transom has [lights across the big glass, 0, 1].
   const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
-  const TRADE_DOORS = ['shop', 'strip', 'gas', 'fastfood', 'convenience', 'pharmacy', 'restaurant', 'bank', 'hotel', 'office'];
+  const TRADE_DOORS = ['shop', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant', 'bank', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
-  const TRADE_FRONTS = ['shop', 'strip', 'gas', 'fastfood', 'convenience', 'pharmacy', 'restaurant'];
+  const TRADE_FRONTS = ['shop', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant'];
   // The painted wood of an old shop door: deep green, oxblood, navy, black.
   const SHOP_DOOR_PAINT = [0x2f4a3a, 0x5a2a26, 0x263446, 0x1f2224, 0x3d3a2c];
 
@@ -1358,7 +1358,7 @@
     const ws = r.windowStyle, ch = B.character(type);
     if (B.WORKS.includes(ch)) return 'industrial';
     if (ch === 'church') return 'hall';
-    if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'convenience' || ch === 'pharmacy') return 'shop';
+    if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy') return 'shop';
     if (ch === 'garage') return 'garage';
     if (ch === 'bank' || ch === 'hotel') return 'block';
     if (ch === 'firehouse' || ch === 'school' || ch === 'hall') return ws === 'ribbon' ? 'band' : 'block';
@@ -1419,7 +1419,10 @@
         }
       }
     }
-    if (o.door && n > 1 && n % 2 === 0) n--; // an odd count puts the door in the middle bay
+    // an odd count puts the door in the middle bay. A shop rounds up where its glass still fits
+    // (2.3 m a bay): rounding down left a small drive-through's front one bay, the door's, and no glass.
+    if (kind === 'shop' && o.door && n < 3 && inner / 3 >= 2.3) n = 3;
+    if (o.door && n > 1 && n % 2 === 0) n = kind === 'shop' && inner / (n + 1) >= 2.3 ? n + 1 : n - 1;
     const even = () => {
       const gap = inner / n;
       for (let i = 0; i < n; i++) out.cols.push(m + gap * (i + 0.5));
@@ -1533,6 +1536,14 @@
     walls(geo, flue, z1 + 0.12, z1 + 0.42, col(0x8c5a46));
     cap(geo, flue, z1 + 0.42, col(0x222222));
   }
+  // What a sit-down restaurant is inside, for the same building every time: a bar and tables (7),
+  // a diner (11) or a pizzeria (12). The Northeast leans to diners.
+  const NE = ['classic-northeast-urban', 'coastal-new-england', 'old-town-marblehead'];
+  function restaurantKind(seed, biome) {
+    const t = B.rng(seed, 'cuisine')(), ne = NE.includes(biome);
+    return t < (ne ? 0.42 : 0.25) ? 11 : t < (ne ? 0.72 : 0.55) ? 12 : 7;
+  }
+  V3.restaurantKind = restaurantKind;
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -1812,12 +1823,14 @@
     const party = !!(type.setbacks && type.setbacks.side === 0), shopfront = !!(type.setbacks && type.setbacks.front === 0);
     const doorK = shadeRgb(trim, 0.45);
     // What is behind the glass (see windowDetail): 1 shop, 2 office, 3 warehouse, 4 classroom, 5 church,
-    // 8 a home, 0 unknown (judged by the window's size). The fraction is the same for every window of
-    // one building, so a whole shop is one trade and a whole office one layout.
+    // 6 fast food, 7 restaurant with a bar, 8 a home, 9 shelves only, 10 coffee and donuts, 11 diner,
+    // 12 pizzeria, 0 unknown (judged by the window's size). The fraction is the same for every window
+    // of one building, so a whole shop is one trade and a whole office one layout.
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
+    const dining = chr === 'restaurant' ? restaurantKind(seed, r.biome) : 7;
     const roomUse = (h) => {
       const ground = h < fh * 0.95;
-      const u = chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'restaurant' ? (ground ? 7 : 8) : chr === 'convenience' || chr === 'pharmacy' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
+      const u = chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
         chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
       return u + bfrac;
     };
@@ -1827,7 +1840,7 @@
     // doors, and often a transom of small lights over its big shop windows; the rest are plate
     // glass in aluminium. Either way its door is a pair of glass doors.
     const oldShop = r.biome === 'old-town-marblehead' || !!PANES[r.windowStyle];
-    const chain = ['fastfood', 'gas', 'convenience', 'pharmacy', 'bank'].includes(chr); // chains keep plain plate glass
+    const chain = ['fastfood', 'donut', 'gas', 'convenience', 'pharmacy', 'bank'].includes(chr); // chains keep plain plate glass
     const shopRng = B.rng(seed, 'shopfront'), transom = oldShop && !chain && shopRng() < (r.biome === 'old-town-marblehead' ? 0.5 : 0.3);
     const shopDoorK = oldShop ? col(SHOP_DOOR_PAINT[Math.floor(shopRng() * SHOP_DOOR_PAINT.length)]) : col(0x8b8e94);
     const panesFor = (sp, style) => (sp === WINDOWS.storefront ? (transom ? [0, 0, 1] : null) : PANES[style] || null);
@@ -3369,7 +3382,7 @@
         arrow(L.u, (L.v0 + L.v1) / 2 - 2, 0, -1);
         arrow((L.back + L.u) / 2, L.v1, out, 0);
         const trimK = col(b.resolved.trimColor || '#e8e8e4');
-        if (y.kind === 'fastfood') {
+        if (y.kind === 'fastfood' || y.kind === 'donut') {
           // the menu board by the lane, round from the window, facing the cars
           const mv = Math.max(y.wall.v + 2, y.wall.v1 - 1.6), mp = y.world(uo + out * 0.9, mv), g = gz(mp);
           for (const o of [-0.9, 0.9]) {
@@ -5039,18 +5052,20 @@
           float night = smoothstep(0.34, 0.05, uSun.y);
           // what is behind the glass (the number the window carries; without one, big panes are offices)
           float use = floor(vWi.z + 0.0005), bv = fract(vWi.z) * 10.0;
-          // shops of one trade: 6 fast food, 7 restaurant, 9 shelves only (convenience store, pharmacy)
-          float forceTrade = use > 8.5 ? 0.0 : use > 6.5 && use < 7.5 ? 4.0 : use > 5.5 && use < 6.5 ? 3.0 : -1.0;
+          // shops of one trade: 6 fast food, 7 restaurant, 9 shelves only (convenience store, pharmacy),
+          // 10 coffee and donuts, 11 diner, 12 pizzeria
+          float forceTrade = use > 11.5 ? 7.0 : use > 10.5 ? 6.0 : use > 9.5 ? 5.0 : use > 8.5 ? 0.0 : use > 6.5 && use < 7.5 ? 4.0 : use > 5.5 && use < 6.5 ? 3.0 : -1.0;
           if (forceTrade > -0.5) use = 1.0;
           float ku = use > 7.5 ? 0.0 : use > 0.5 ? use : big * 2.0;   // 0 home 1 shop 2 office 3 warehouse 4 classroom 5 church
           float com = step(0.5, ku), gb = max(big, com);
           float hr = wh(sd + 17.3), hb = wh(sd + 19.1), hv = wh(floor(bv * 97.0 + 0.5) * 0.37 + 23.7);
+          float hv2 = wh(hv * 13.7 + 5.3), hv3 = wh(hv * 7.1 + 2.9);   // more choices, the same for one building
           // which room of a home: 0 sitting room, 1 study, 2 kitchen, 3 dining room, 4 a chair and a plant;
           // upstairs in a house: 5 bed, 6 wardrobe, 7 a child's desk, 8 dresser (one in sixteen is a sitting room all the same)
           float bedroom = step(1.12, vWi.x) * (1.0 - gdoor) * step(wh(sd + 13.7), 0.9375);
           float rm = bedroom > 0.5 ? (hb < 0.52 ? 5.0 : hb < 0.66 ? 6.0 : hb < 0.84 ? 7.0 : 8.0) : (hr < 0.30 ? 0.0 : hr < 0.43 ? 1.0 : hr < 0.66 ? 2.0 : hr < 0.86 ? 3.0 : 4.0);
           float trade = hv < 0.4 ? 0.0 : hv < 0.65 ? 1.0 : 2.0;   // a shop sells off shelves, sells clothes, or is a cafe
-          if (forceTrade > -0.5) trade = forceTrade;               // 3 fast food, 4 restaurant
+          if (forceTrade > -0.5) trade = forceTrade;               // 3 fast food, 4 restaurant, 5 donuts, 6 diner, 7 pizzeria
           float meet = step(0.84, hr);                           // an office window onto a meeting room
           // the room: side walls a little beyond the window, floor below the sill, a back wall
           float yF = -S.y * 0.5 - mix(0.85, 0.12, gb), yC = S.y * 0.5 + mix(0.32, 0.55, gb);
@@ -5064,8 +5079,16 @@
           vec3 wallC = wpal(h3);
           wallC = mix(wallC, wallC * 0.55 + 0.42, step(0.5, h1) * 0.6);
           if (ku > 0.5) wallC = ku < 1.5 ? mix(vec3(0.84, 0.83, 0.80), wbright(hv), 0.18) : ku < 2.5 ? vec3(0.74, 0.75, 0.74) : ku < 3.5 ? vec3(0.50, 0.50, 0.49) : ku < 4.5 ? mix(vec3(0.84, 0.80, 0.62), vec3(0.66, 0.78, 0.82), step(0.5, hv)) : vec3(0.80, 0.74, 0.64);
-          if (trade > 3.5 && ku > 0.5 && ku < 1.5) wallC = mix(vec3(0.46, 0.20, 0.17), vec3(0.26, 0.34, 0.28), step(0.5, hv));      // a restaurant: deep red or green
-          else if (trade > 2.5 && ku > 0.5 && ku < 1.5) wallC = mix(vec3(0.82, 0.24, 0.17), vec3(0.93, 0.72, 0.24), step(0.5, hv)); // fast food: red or yellow
+          // the colour of a place to eat: each picks one of its kind's
+          vec3 dinerK = hv2 < 0.5 ? vec3(0.78, 0.18, 0.16) : vec3(0.20, 0.55, 0.55);   // a diner's vinyl and counter top
+          vec3 brandK = hv < 0.33 ? vec3(0.95, 0.48, 0.16) : hv < 0.66 ? vec3(0.84, 0.30, 0.55) : vec3(0.50, 0.30, 0.20);   // a donut chain's colour
+          if (ku > 0.5 && ku < 1.5 && trade > 2.5) {
+            if (trade > 6.5) wallC = hv < 0.5 ? vec3(0.86, 0.78, 0.62) : vec3(0.72, 0.42, 0.30);   // a pizzeria: cream or terracotta
+            else if (trade > 5.5) wallC = hv < 0.25 ? vec3(0.62, 0.82, 0.74) : hv < 0.5 ? vec3(0.93, 0.86, 0.58) : hv < 0.75 ? vec3(0.66, 0.78, 0.88) : vec3(0.92, 0.89, 0.82); // a diner: mint, butter, sky or cream
+            else if (trade > 4.5) wallC = mix(vec3(0.93, 0.89, 0.82), brandK, 0.3);   // donuts: cream, warmed by the chain's colour
+            else if (trade > 3.5) wallC = hv < 0.25 ? vec3(0.46, 0.20, 0.17) : hv < 0.5 ? vec3(0.26, 0.34, 0.28) : hv < 0.75 ? vec3(0.20, 0.24, 0.34) : vec3(0.62, 0.52, 0.38); // a restaurant: red, green, navy or tan
+            else wallC = hv < 0.25 ? vec3(0.82, 0.24, 0.17) : hv < 0.5 ? vec3(0.93, 0.72, 0.24) : hv < 0.75 ? vec3(0.30, 0.52, 0.32) : vec3(0.86, 0.88, 0.90);   // fast food
+          }
           float fx = (h5 - 0.5) * hw * 0.9, lx = fx + (h3 > 0.5 ? 1.25 : -1.25);
           float dado = (1.0 - com) * step(h5, 0.3);   // some homes have white panelling to chair height
           vec3 c;
@@ -5088,7 +5111,55 @@
                 if (pi > -0.5 && pi < 2.5 && pp.x < 0.38 && pp.y < 0.5) c = wbright(wh(pi * 3.3 + sd));
               } else if (pq.x < 0.42 && pq.y < 0.3) c = (pq.x > 0.36 || pq.y > 0.24) ? vec3(0.16, 0.12, 0.09) : mix(vec3(0.55, 0.42, 0.30), vec3(0.30, 0.42, 0.50), h6);
             } else if (ku < 1.5) {
-              if (trade > 3.5) {
+              if (trade > 6.5) {
+                // a pizzeria: the brick oven in the back wall, its fire glowing, a counter either side
+                float oa = abs(hp.x - (hv - 0.5) * 1.5);
+                if (oa < 1.3 && by < 2.2) {
+                  c = vec3(0.55, 0.26, 0.18) * (0.85 + 0.15 * step(0.12, fract(by / 0.16)) * step(0.06, fract(hp.x / 0.5 + 0.5 * step(0.5, fract(by / 0.32)))));
+                  if (oa < 0.55 && by > 1.05 && by < 1.45 + sqrt(max(0.0, 0.3025 - oa * oa)) * 0.6) { c = mix(vec3(1.0, 0.78, 0.38), vec3(0.95, 0.42, 0.12), smoothstep(1.05, 1.5, by)); glow = 1.0; }
+                } else {
+                  if (by < 1.0) c = by > 0.95 ? vec3(0.85, 0.84, 0.80) : vec3(0.30, 0.20, 0.13);
+                  vec2 mq = abs(vec2(fract(hp.x / 3.0 + hv) - 0.5, (by - 2.15) / 0.6));
+                  if (mq.x < 0.4 && mq.y < 0.5) c = mq.y > 0.42 ? vec3(0.1) : vec3(0.12, 0.10, 0.09) + 0.55 * step(0.6, fract(by * 8.0)) * step(0.4, wh(floor(by * 8.0) + floor(hp.x / 3.0 + hv) * 2.1));
+                }
+              } else if (trade > 5.5) {
+                // a diner: a long counter, the stainless back bar behind it, pies under glass, a menu board over all
+                if (by < 1.05) c = by > 0.98 ? dinerK : vec3(0.78, 0.79, 0.80) * (0.88 + 0.12 * step(0.5, fract(by / 0.12)));
+                else if (by < 1.5) {
+                  c = vec3(0.72, 0.73, 0.75) * (0.9 + 0.1 * step(0.5, fract(hp.x / 0.7)));
+                  if (abs(hp.x - (hv - 0.5) * 2.5) < 0.8 && by > 1.1) {
+                    c = vec3(0.80, 0.86, 0.88);
+                    if (abs(fract(by / 0.18) - 0.5) < 0.3 && by < 1.45) c = mix(vec3(0.85, 0.62, 0.34), vec3(0.92, 0.85, 0.70), step(0.5, wh(floor(hp.x / 0.3) + floor(by / 0.18) * 1.7)));
+                  }
+                } else if (by > 1.9 && by < 2.5) c = vec3(0.10) + 0.75 * step(0.55, fract(by * 7.0)) * step(0.35, wh(floor(hp.x / 0.35) * 1.3 + floor(by * 7.0) * 2.7));
+                if (by > 2.58 && by < 2.66) c = dinerK;   // a coloured band near the ceiling
+              } else if (trade > 4.5) {
+                // coffee and donuts: the counter in the chain's colour, racks of donuts behind it, lit menus over all
+                if (by < 1.05) c = by > 0.98 ? vec3(0.88, 0.87, 0.84) : brandK * (0.85 + 0.15 * step(0.5, fract(hp.x / 1.2)));
+                else if (by < 1.9) {
+                  float rk = fract((by - 1.05) / 0.28), di = floor(hp.x / 0.17), dl = floor((by - 1.05) / 0.28);
+                  vec2 dq = vec2(fract(hp.x / 0.17) - 0.5, rk - 0.55);
+                  c = rk < 0.1 ? vec3(0.80) : vec3(0.92, 0.90, 0.86);
+                  if (length(dq * vec2(1.0, 1.6)) < 0.36) {
+                    float k = wh(di * 1.7 + dl * 3.1 + sd);
+                    c = k < 0.3 ? vec3(0.72, 0.48, 0.24) : k < 0.5 ? vec3(0.95, 0.62, 0.72) : k < 0.7 ? vec3(0.32, 0.18, 0.10) : k < 0.85 ? vec3(0.95, 0.92, 0.85) : vec3(0.85, 0.66, 0.36);
+                  }
+                } else if (by < 2.7) {
+                  float mi = floor(hp.x / 1.4 + hv);
+                  vec2 mq = abs(vec2(fract(hp.x / 1.4 + hv) - 0.5, (by - 2.3) / 0.75));
+                  if (mq.x < 0.45 && mq.y < 0.5) {
+                    c = mq.y > 0.42 || mq.x > 0.42 ? brandK * 0.5 : mix(vec3(0.97, 0.95, 0.90), wbright(wh(mi * 2.3 + floor(by / 0.2) + sd)), step(0.4, fract(by / 0.2)) * 0.6);
+                    glow = 1.0;
+                  }
+                }
+              } else if (trade > 3.5 && hv2 < 0.35) {
+                // a restaurant without a bar: panelling to chair height, framed pictures above
+                if (by < 0.95) c = by > 0.9 ? vec3(0.30, 0.20, 0.12) : vec3(0.36, 0.23, 0.14);
+                else {
+                  vec2 pq = abs(vec2(fract(hp.x / 1.8 + hv) - 0.5, (by - 1.6) / 1.8));
+                  if (pq.x < 0.22 && pq.y < 0.16) c = (pq.x > 0.19 || pq.y > 0.14) ? vec3(0.62, 0.50, 0.25) : mix(vec3(0.50, 0.42, 0.30), vec3(0.30, 0.40, 0.45), wh(floor(hp.x / 1.8 + hv) + sd));
+                }
+              } else if (trade > 3.5) {
                 // a restaurant: a bar along the back, bottles on shelves over it, panelling to chair height
                 if (by < 1.1) c = by > 1.04 ? vec3(0.30, 0.20, 0.12) : vec3(0.36, 0.23, 0.14) * (0.9 + 0.1 * step(0.5, fract(hp.x / 0.5)));
                 else if (by > 1.4 && by < 2.3 && abs(hp.x - (hv - 0.5) * 2.0) < 2.2) {
@@ -5159,7 +5230,12 @@
                 vec2 rq = abs(vec2(hp.x - fx, hp.z + D * 0.5));
                 if (rq.x < 1.15 && rq.y < 0.85) c = (rq.x > 1.03 || rq.y > 0.73) ? wbright(h6) * 0.55 : mix(wbright(h6), vec3(0.72, 0.66, 0.56), 0.55);
               }
-            } else if (ku < 1.5 && trade > 3.5) c = vec3(0.40, 0.27, 0.17) * (0.86 + 0.14 * step(0.5, fract(hp.x / 0.18 + 0.3 * floor(hp.z / 2.4))));   // a restaurant's boards
+            } else if (ku < 1.5 && trade > 6.5) c = mix(vec3(0.62, 0.32, 0.22), vec3(0.55, 0.28, 0.20), step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25))) * (0.9 + 0.1 * step(0.05, fract(hp.x / 0.3)) * step(0.05, fract(hp.z / 0.3)));   // a pizzeria's terracotta tiles
+            else if (ku < 1.5 && trade > 5.5) c = mix(vec3(0.90, 0.89, 0.86), vec3(0.10), step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25)));   // a diner's checkerboard
+            else if (ku < 1.5 && trade > 4.5) c = vec3(0.78, 0.77, 0.74) * (0.9 + 0.1 * step(0.5, fract(floor(hp.x / 0.45) * 0.5 + floor(hp.z / 0.45) * 0.5 + 0.25)));
+            else if (ku < 1.5 && trade > 3.5 && hv3 < 0.35) c = mix(vec3(0.38, 0.16, 0.14), vec3(0.20, 0.24, 0.30), step(0.5, hv)) * (0.92 + 0.08 * wh(floor(hp.x * 8.0) + floor(hp.z * 8.0) * 3.1));   // a restaurant's carpet
+            else if (ku < 1.5 && trade > 2.5 && trade < 3.5 && hv3 < 0.5) c = vec3(0.58, 0.26, 0.20) * (0.9 + 0.1 * step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25)));   // fast food on red quarry tiles
+            else if (ku < 1.5 && trade > 3.5) c = vec3(0.40, 0.27, 0.17) * (0.86 + 0.14 * step(0.5, fract(hp.x / 0.18 + 0.3 * floor(hp.z / 2.4))));   // a restaurant's boards
             else if (ku < 1.5) c = vec3(0.70, 0.69, 0.66) * (0.9 + 0.1 * step(0.5, fract(floor(hp.x / 0.6) * 0.5 + floor(hp.z / 0.6) * 0.5 + 0.25)));
             else if (ku > 2.5 && ku < 3.5) c = mix(vec3(0.44, 0.44, 0.42), vec3(0.85, 0.72, 0.15), step(abs(fract(hp.z / 3.0 + 0.3) - 0.5), 0.02));
             else if (ku > 3.5 && ku < 4.5) c = vec3(0.60, 0.54, 0.42);
@@ -5216,10 +5292,40 @@
                   else if (abs(abs(cell) - 0.35) < 0.012 && fy < 1.5) c = vec3(0.6) * sh;
                   else if (fy > 0.50 + 0.3 * wh(floor(q.x / 0.12) * 1.9) && fy < 1.44) c = mix(wbright(wh(floor(q.x / 0.12) * 2.7 + floor(bv * 31.0))), vec3(0.35), 0.35) * sh;
                 }
+              } else if (trade > 6.5) {
+                // a pizzeria: tables in red and white check, chairs either side
+                float tc = fract(q.x / 1.9 + h2) - 0.5;
+                if (abs(tc) < 0.28 && fy > 0.62 && fy < 0.77) c = (fy > 0.73 ? mix(vec3(0.85, 0.15, 0.12), vec3(0.95), step(0.5, fract(floor(q.x / 0.12) * 0.5 + floor(fy / 0.04) * 0.5))) : vec3(0.80, 0.14, 0.11)) * sh;
+                else if (abs(abs(tc) - 0.39) < 0.05 && fy < 0.95 && (fy < 0.44 || fy > 0.50)) c = vec3(0.22, 0.14, 0.09) * sh;
+                else if (abs(abs(tc) - 0.39) < 0.08 && fy > 0.42 && fy < 0.48) c = vec3(0.28, 0.18, 0.11) * sh;
+              } else if (trade > 5.5) {
+                if (hv3 < 0.5) {
+                  // a diner's stools along the counter: chrome posts, round seats in its colour
+                  float sc = fract(q.x / 0.62 + h2) - 0.5;
+                  if (abs(sc) < 0.17 && fy > 0.68 && fy < 0.78) c = dinerK * sh;
+                  else if (abs(sc) < 0.025 && fy < 0.68) c = vec3(0.80, 0.81, 0.83) * sh;
+                  else if (abs(sc) < 0.12 && fy < 0.04) c = vec3(0.75) * sh;
+                } else {
+                  // a diner's booths in two-tone vinyl, chrome-edged tables
+                  float tc = fract(q.x / 2.2 + h2) - 0.5;
+                  if (abs(tc) < 0.22 && fy > 0.72 && fy < 0.77) c = (fy < 0.735 ? vec3(0.82, 0.83, 0.85) : vec3(0.93, 0.90, 0.80)) * sh;
+                  else if (abs(tc) < 0.03 && fy < 0.72) c = vec3(0.78) * sh;
+                  else if (abs(abs(tc) - 0.44) < 0.06 && fy < 1.15) c = mix(dinerK, vec3(0.94), step(0.5, fract(fy / 0.22))) * sh;
+                  else if (abs(abs(tc) - 0.34) < 0.10 && fy > 0.40 && fy < 0.48) c = dinerK * 0.85 * sh;
+                }
+              } else if (trade > 4.5) {
+                // coffee and donuts: a few small round tables with stools, or nothing but the counter
+                float tc = fract(q.x / 1.7 + h2) - 0.5;
+                if (hv3 < 0.55) {
+                  if (abs(tc) < 0.16 && fy > 0.72 && fy < 0.76) c = vec3(0.86, 0.85, 0.82) * sh;
+                  else if (abs(tc) < 0.016 && fy < 0.72) c = vec3(0.25) * sh;
+                  else if (abs(abs(tc) - 0.30) < 0.08 && fy > 0.44 && fy < 0.49) c = brandK * 0.8 * sh;
+                  else if (abs(abs(tc) - 0.30) < 0.012 && fy < 0.44) c = vec3(0.30) * sh;
+                }
               } else if (trade > 3.5) {
-                // tables laid with white cloths, chairs either side, a warm lamp hanging low over each
+                // tables laid with white cloths (or bare dark wood), chairs either side, a warm lamp hanging low over each
                 float tc = fract(q.x / 2.0 + h2) - 0.5;
-                if (abs(tc) < 0.30 && fy > 0.48 && fy < 0.77) c = vec3(0.92, 0.91, 0.88) * sh * (fy > 0.73 ? 1.0 : 0.88);
+                if (abs(tc) < 0.30 && fy > 0.48 && fy < 0.77) c = mix(vec3(0.92, 0.91, 0.88), vec3(0.34, 0.22, 0.14), step(0.6, hv3)) * sh * (fy > 0.73 ? 1.0 : 0.88);
                 else if (abs(abs(tc) - 0.41) < 0.05 && fy < 0.98 && (fy < 0.47 || fy > 0.52)) c = vec3(0.24, 0.15, 0.09) * sh;
                 else if (abs(abs(tc) - 0.41) < 0.09 && fy > 0.44 && fy < 0.50) c = vec3(0.30, 0.19, 0.11) * sh;
                 if (abs(tc) < 0.11 && fy > 1.62 && fy < 1.78) { c = vec3(0.98, 0.78, 0.48); glow = 1.0; }
@@ -5227,7 +5333,7 @@
               } else if (trade > 2.5) {
                 // booths: a table between two high-backed benches in the chain's colours
                 float tc = fract(q.x / 2.2 + h2) - 0.5;
-                vec3 vinyl = mix(vec3(0.72, 0.16, 0.13), vec3(0.88, 0.66, 0.18), step(0.5, 1.0 - hv));
+                vec3 vinyl = hv < 0.25 ? vec3(0.88, 0.66, 0.18) : hv < 0.5 ? vec3(0.72, 0.16, 0.13) : hv < 0.75 ? vec3(0.55, 0.36, 0.22) : vec3(0.22, 0.36, 0.62);   // set off against the walls
                 if (abs(tc) < 0.22 && fy > 0.71 && fy < 0.77) c = vec3(0.82, 0.80, 0.76) * sh;
                 else if (abs(tc) < 0.03 && fy < 0.71) c = vec3(0.25) * sh;
                 else if (abs(abs(tc) - 0.44) < 0.06 && fy < 1.15) c = vinyl * sh * (fy > 1.1 ? 0.8 : 1.0);

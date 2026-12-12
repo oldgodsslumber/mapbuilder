@@ -485,11 +485,11 @@
     if (lu1 - be.u1 > 0.5) out.paved.push({ u0: be.u1, u1: lu1, v0: be.v0, v1: back });
     if (lv1 - be.v1 > 0.8) out.paved.push({ u0: lu0, u1: lu1, v0: be.v1, v1: lv1 });
     // a drive-through: down the wider side, round the back, its window on that side
-    const gapLo = be.u0 - lu0, gapHi = lu1 - be.u1, drive = kind === 'fastfood' || kind === 'bank' || kind === 'pharmacy';
+    const gapLo = be.u0 - lu0, gapHi = lu1 - be.u1, drive = kind === 'fastfood' || kind === 'donut' || kind === 'bank' || kind === 'pharmacy';
     if (drive && Math.max(gapLo, gapHi) >= 4 && lv1 - be.v1 >= 4) {
       const hi = gapHi >= gapLo, w = Math.min(4, Math.max(gapLo, gapHi) - 0.3);
       out.lane = { side: hi ? 'hi' : 'lo', u: hi ? be.u1 + 0.15 + w / 2 : be.u0 - 0.15 - w / 2, v0: be.v0 - 1.5, v1: be.v1 + 0.15 + Math.min(4, lv1 - be.v1 - 0.3) / 2, back: hi ? be.u0 + 1 : be.u1 - 1, w };
-      out.window = { u: hi ? be.u1 : be.u0, v: kind === 'fastfood' ? be.v0 + (be.v1 - be.v0) * 0.38 : (be.v0 + be.v1) / 2 };
+      out.window = { u: hi ? be.u1 : be.u0, v: kind === 'fastfood' || kind === 'donut' ? be.v0 + (be.v1 - be.v0) * 0.38 : (be.v0 + be.v1) / 2 };
     }
     // the walk along the front, and entries through the planted strip
     out.walk = { u0: be.u0 - 0.4, u1: be.u1 + 0.4, v0: be.v0 - 1.8, v1: be.v0 };
@@ -596,8 +596,8 @@
     // the sign, by the street at the corner away from the entry
     const eu = (out.entries[0].u0 + out.entries[0].u1) / 2, su = eu > (lu0 + lu1) / 2 ? lu0 + 1.6 : lu1 - 1.6;
     if (kind === 'hotel' && !out.signs.length) out.signs.push({ t: 'monument', u: (lu0 + lu1) / 2, v: 0.9, h: 1.6, panels: 1 });
-    const tall = kind === 'fastfood' || kind === 'gas' || kind === 'strip';
-    if (kind !== 'hotel') out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
+    const tall = kind === 'fastfood' || kind === 'donut' || kind === 'gas' || kind === 'strip';
+    if (kind !== 'hotel') out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'donut' ? 6 + rng() * 2 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
     // lights: at the front corners of the lot, and one at the back
     out.lights.push({ u: lu0 + 0.5, v: strip + 0.4, h: 7.5 }, { u: lu1 - 0.5, v: strip + 0.4, h: 7.5 });
     if (lv1 - be.v1 > 3) out.lights.push({ u: out.lane && out.lane.side === 'lo' ? lu1 - 0.5 : lu0 + 0.5, v: lv1 - 0.4, h: 7.5 });
@@ -607,7 +607,7 @@
       prop('icebox', side, be.v0 - 0.5, false, 1.6, 0.8, 1.3, '#eef2f4');
       if (kind === 'convenience') prop('propane', side + 2.0, be.v0 - 0.5, false, 1.3, 0.8, 1.7, '#e8e8e4');
     }
-    if (kind === 'convenience' || kind === 'fastfood' || kind === 'pharmacy') for (let pu = out.walk.u0 + 1; pu < out.walk.u1 - 0.5; pu += 2.4) prop('bollard', pu, out.walk.v0 + 0.15, false, 0.2, 0.2, 1.0, '#e3b21c');
+    if (kind === 'convenience' || kind === 'fastfood' || kind === 'donut' || kind === 'pharmacy') for (let pu = out.walk.u0 + 1; pu < out.walk.u1 - 0.5; pu += 2.4) prop('bollard', pu, out.walk.v0 + 0.15, false, 0.2, 0.2, 1.0, '#e3b21c');
     if (geo) {
       const p = world((lu0 + lu1) / 2, 0), nn = G.nearestOnPoly(geo.poly, p[0], p[1]);
       out.s = geo.cum[nn.i] + (geo.cum[nn.i + 1] - geo.cum[nn.i]) * nn.f;

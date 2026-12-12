@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 16;
+  const VERSION = 17;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -72,6 +72,18 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 16 -> 17: coffee and donut shops (drive-through) join commercial; commercial buildings the
+    // map filled in itself pick their type again.
+    16(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'donut-shop');
+      if (e && !lib.buildingTypes.some((x) => x.id === 'donut-shop')) lib.buildingTypes.push(e);
+      if ((w.buildings || []).length) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'commercial'])];
+        w.pendingRelook = true;
+      }
+    },
     // 15 -> 16: highway ramps, which join a highway along one side.
     15(w) {
       const types = w.styleLibrary && w.styleLibrary.roadTypes;
