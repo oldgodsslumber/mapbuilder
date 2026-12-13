@@ -112,3 +112,9 @@ down to 80 designs. The editor's close level still uses `O.build`. The cookbook'
 confirms the placed designs give back the drawn parts corner for corner (to 0.1 mm).
 
 Package: 240 MB → 172 MB after 1a, → 122 MB after 1b.
+
+**1c (2026-12-13), first pass.** Every array of 512 bytes or more in the cookbook `.bin` is
+zstd-compressed, and Godot decompresses it natively. The package is now 15.7 MB (122.7 MB
+unpacked), against 242 MB at the start, so the 40 MB target is met. Indexing, quantising and
+ground-as-a-grid are no longer needed for size. They come back only if load time or memory
+calls for them.
