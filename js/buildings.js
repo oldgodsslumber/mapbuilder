@@ -732,6 +732,21 @@
   B.WORKS = ['warehouse', 'workshop', 'fishhouse', 'factory', ...B.BOATS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
+  // The roof written out over one piece (the building, an estate wing, a design's section): one roof
+  // section per wing, a ridge over a plain four-sided piece, and the span, so the 3D view and an
+  // engine build the same roof. `plan` is B.roofPlan(framed), `fr` the framed outline.
+  function roofOn(o, plan, poly, roof, fr) {
+    if (plan.kind === 'wings') {
+      o.roofParts = plan.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, roof) }));
+      o.ridge = o.roofParts[0].ridge;
+      o.roofSpan = Math.round(shortSide(plan.parts[0]) * 10) / 10;
+    } else if (plan.kind === 'quad') {
+      o.ridge = ridgeOf(poly, roof);
+      o.roofSpan = Math.round(shortSide(poly) * 10) / 10;
+    } else o.roofSpan = Math.round(Math.min(fr.w, fr.d) * 10) / 10;
+  }
+  // one side's facade, written out from a design's side rule so an engine needs nothing else
+  const facadeOf = (s, windowStyle) => Object.assign({ windows: s.windows, windowStyle: s.windowStyle || windowStyle, spacing: s.spacing, door: s.door }, s.doorType ? { doorType: s.doorType } : null, s.openings ? { openings: U.clone(s.openings) } : null);
   B.resolveWith = function (b, lot, design) {
     const type = B.type(b.buildingType);
     const biomeId = B.biomeIdOf(b, lot);
@@ -793,17 +808,7 @@
     r.roof = roof;
     r.ridge = null;
     r.roofSpan = 0;
-    if (fp && !B.flatRoof(roof)) {
-      if (plan.kind === 'wings') {
-        // one roof section per wing, written out so the 3D view and an engine build the same roof
-        r.roofParts = plan.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, roof) }));
-        r.ridge = r.roofParts[0].ridge;
-        r.roofSpan = Math.round(shortSide(plan.parts[0]) * 10) / 10;
-      } else if (plan.kind === 'quad') {
-        r.ridge = ridgeOf(fp.polygon, roof);
-        r.roofSpan = Math.round(shortSide(fp.polygon) * 10) / 10;
-      } else r.roofSpan = Math.round(Math.min(fp.w, fp.d) * 10) / 10;
-    }
+    if (fp && !B.flatRoof(roof)) roofOn(r, plan, fp.polygon, roof, fp);
     // an estate house of a main part and lower wings (computeFootprint parts): each piece with its
     // own floors and roof, for the 3D view to build like a design's sections. r.footprint stays the
     // whole outline, which the yard, garden and trees go by.
@@ -830,16 +835,7 @@
           });
           if (!gar.attached) o.detached = true;
         }
-        if (!B.flatRoof(pr)) {
-          if (pl.kind === 'wings') {
-            o.roofParts = pl.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, pr) }));
-            o.ridge = o.roofParts[0].ridge;
-            o.roofSpan = Math.round(shortSide(pl.parts[0]) * 10) / 10;
-          } else if (pl.kind === 'quad') {
-            o.ridge = ridgeOf(poly, pr);
-            o.roofSpan = Math.round(shortSide(poly) * 10) / 10;
-          } else o.roofSpan = Math.round(Math.min(pf.w, pf.d) * 10) / 10;
-        }
+        if (!B.flatRoof(pr)) roofOn(o, pl, poly, pr, pf);
         return o;
       };
       r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => piece(l.poly, l.floors || Math.max(1, r.floors - 1), l.garage)) };
@@ -921,10 +917,7 @@
     if (design && fp && !custom) {
       // facade rules, one per side of the footprint, written out so an engine needs nothing else
       r.design = design.id;
-      r.facades = fp.polygon.map((p, i) => {
-        const s = B.sideRule(design, i);
-        return Object.assign({ windows: s.windows, windowStyle: s.windowStyle || r.windowStyle, spacing: s.spacing, door: s.door }, s.doorType ? { doorType: s.doorType } : null, s.openings ? { openings: U.clone(s.openings) } : null);
-      });
+      r.facades = fp.polygon.map((p, i) => facadeOf(B.sideRule(design, i), r.windowStyle));
       if (design.spire > 0) r.spire = design.spire;
       // the design's other sections, moved with the main outline and written out the same way
       const secs = [];
@@ -941,21 +934,9 @@
         }
         const o = { id: sc.id, name: sc.name || '', footprint: poly, z: Math.round(B.sectionBase(design, sc) * 100) / 100, floors, floorHeight, height: Math.round(floors * floorHeight * 10) / 10, roof: sroof, ridge: null, roofSpan: 0, roofParts: null };
         if (!B.flatRoof(sroof) && splan.kind === 'skin') o.roofSkin = true;
-        if (!B.flatRoof(sroof)) {
-          if (splan.kind === 'wings') {
-            o.roofParts = splan.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, sroof) }));
-            o.ridge = o.roofParts[0].ridge;
-            o.roofSpan = Math.round(shortSide(splan.parts[0]) * 10) / 10;
-          } else if (splan.kind === 'quad') {
-            o.ridge = ridgeOf(poly, sroof);
-            o.roofSpan = Math.round(shortSide(poly) * 10) / 10;
-          } else o.roofSpan = Math.round(Math.min(sfp.w, sfp.d) * 10) / 10;
-        }
+        if (!B.flatRoof(sroof)) roofOn(o, splan, poly, sroof, sfp);
         if (sc.spire > 0) o.spire = sc.spire;
-        o.facades = poly.map((p, i) => {
-          const s = B.sideRule(sc, i);
-          return Object.assign({ windows: s.windows, windowStyle: s.windowStyle || r.windowStyle, spacing: s.spacing, door: s.door }, s.doorType ? { doorType: s.doorType } : null, s.openings ? { openings: U.clone(s.openings) } : null);
-        });
+        o.facades = poly.map((p, i) => facadeOf(B.sideRule(sc, i), r.windowStyle));
         secs.push(o);
       }
       if (secs.length) r.sections = secs;
