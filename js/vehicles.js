@@ -180,10 +180,41 @@
   // (black plastic), tyre, hub, light, indicator, tail, plate, glass (a see-through list), glassDark
   // (shiny black glass), chrome, grilleBar, tank, tankBand, stop (red sign), beaconRed, beaconBlue
   // (a police light bar).
-  const SINK = { glass: 'glass', paint: 'paint', paint2: 'paint', paintDark: 'paint', chrome: 'chrome', rim: 'chrome', grilleBar: 'chrome', light: 'chrome', glassDark: 'chrome', tank: 'chrome', tankBand: 'chrome' };
+  // Which triangle sink each role goes to (the rest fall through to 'solid'). Shared with
+  // vehicle-designs.js, so a design's parts land in the same sinks as a built-in body.
+  const SINK = (Ve.SINK = { glass: 'glass', paint: 'paint', paint2: 'paint', paintDark: 'paint', chrome: 'chrome', rim: 'chrome', grilleBar: 'chrome', light: 'chrome', glassDark: 'chrome', tank: 'chrome', tankBand: 'chrome' });
+  Ve.SINKS = ['solid', 'glass', 'paint', 'chrome'];
+  Ve.lists = () => ({ solid: [], glass: [], paint: [], chrome: [] });
+  // pack {solid, glass, paint, chrome} lists of [a, b, c, role, …] into {count, <sink>: {pos, roles,
+  // count}}: positions as one Float32Array, one role per triangle
+  const pack = (list) => {
+    const n = list.length / 4, pos = new Float32Array(n * 9), roles = new Array(n);
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) {
+        const p = list[i * 4 + k];
+        pos[i * 9 + k * 3] = p[0];
+        pos[i * 9 + k * 3 + 1] = p[1];
+        pos[i * 9 + k * 3 + 2] = p[2];
+      }
+      roles[i] = list[i * 4 + 3];
+    }
+    return { pos, roles, count: n };
+  };
+  Ve.pack = (lists) => {
+    const out = { count: 0 };
+    for (const k in lists) (out[k] = pack(lists[k])), (out.count += out[k].count);
+    return out;
+  };
+  // A spec's rear axles as a list (one z, or tandem axles), and the frame every reader of a spec
+  // starts from: half length and width, and where the body ends at the back (a truck's cab back).
+  Ve.rearAxles = (S) => (Array.isArray(S.axleR) ? S.axleR : [S.axleR]);
+  Ve.frame = (S) => {
+    const L = S.len / 2;
+    return { L, W: S.wid / 2, back: S.cabBack != null ? S.cabBack : -L, rear: Ve.rearAxles(S) };
+  };
   // lite: a cheaper build for parked cars (no steering wheel, coarser corners)
   function make(S, lite) {
-    const lists = { solid: [], glass: [], paint: [], chrome: [] };
+    const lists = Ve.lists();
     const tri = (a, b, c, r) => lists[SINK[r] || 'solid'].push(a, b, c, r);
     const quad = (a, b, c, d, r) => (tri(a, b, c, r), tri(a, c, d, r));
     // eight corners: 0-3 bottom, 4-7 top, each ring going -x-z, +x-z, +x+z, -x+z
@@ -253,11 +284,9 @@
       wheelOn((t, a, rad) => [xi + (xo - xi) * t, R + rad * Math.sin(a), z + rad * Math.cos(a)], R, inner);
     };
 
-    const L = S.len / 2, W = S.wid / 2, yA = S.arch, yB = S.belt, yR = S.hgt;
+    const { L, W, back: bodyBack, rear: rearAxles } = Ve.frame(S), yA = S.arch, yB = S.belt, yR = S.hgt;
     const top = S.twoTone || S.livery === 'police' ? 'paint2' : 'paint';
-    const rearAxles = Array.isArray(S.axleR) ? S.axleR : [S.axleR];
     const axles = [S.axleF, ...rearAxles], ah = S.archHalf;
-    const bodyBack = S.cabBack != null ? S.cabBack : -L;
     const fA = S.axleF + ah, fB = S.axleF - ah;
     const fw = S.hoodW ? S.hoodW / 2 : W; // half width of the front face
 
@@ -279,21 +308,24 @@
     const rake = LOFT ? (S.rake != null ? S.rake : 0.08) : 0, yF0 = S.bumper[1];
     const zFace = (y) => (y <= yF0 || !rake ? L : L - rake * Math.min(1, (y - yF0) / Math.max(0.05, S.nose - yF0)));
     const yFaceMax = (z) => (rake && z > L - rake ? yF0 + ((S.nose - yF0) * (L - z)) / rake : Infinity);
-    // half width of the body seen from above at z
-    const wp = (z) => {
-      if (rF && z > L - rF) { const d = z - (L - rF); return W - rF + Math.sqrt(Math.max(0, rF * rF - d * d)); }
-      if (rR && z < bodyBack + rR) { const d = z - (bodyBack + rR); return W - rR + Math.sqrt(Math.max(0, rR * rR - d * d)); }
-      return W;
+    // a quarter circle off a corner seen from above: half width w, radius r, the corner at zc,
+    // dir +1 for a front corner, -1 for a back one
+    const corner = (z, w, r, zc, dir) => {
+      const d = dir > 0 ? z - (zc - r) : zc + r - z;
+      return r && d > 0 ? w - r + Math.sqrt(Math.max(0, r * r - d * d)) : w;
     };
-    // the top edge of the body seen from the side, and how much the middle rises above it
-    const profTop = [[bodyBack, yB - 0.05], [bodyBack + 0.06, yB], [S.shield, yB], [L - 0.06, S.nose], [L, S.nose - 0.03]];
-    const topAt = (z) => {
-      for (let i = 0; i < profTop.length - 1; i++) {
-        const [z0, y0] = profTop[i], [z1, y1] = profTop[i + 1];
-        if (z <= z1 || i === profTop.length - 2) return y0 + ((y1 - y0) * Math.max(0, Math.min(1, (z - z0) / ((z1 - z0) || 1))));
+    // a top edge seen from the side through [z, y] points, straight between them, flat past the ends
+    const pieceTop = (pts) => (z) => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [z0, y0] = pts[i], [z1, y1] = pts[i + 1];
+        if (z <= z1 || i === pts.length - 2) return y0 + ((y1 - y0) * Math.max(0, Math.min(1, (z - z0) / ((z1 - z0) || 1))));
       }
-      return yB;
+      return pts[pts.length - 1][1];
     };
+    // half width of the body seen from above at z: both corners rounded
+    const wp = (z) => (rF && z > L - rF ? corner(z, W, rF, L, 1) : corner(z, W, rR, bodyBack, -1));
+    // the top edge of the body seen from the side, and how much the middle rises above it
+    const topAt = pieceTop([[bodyBack, yB - 0.05], [bodyBack + 0.06, yB], [S.shield, yB], [L - 0.06, S.nose], [L, S.nose - 0.03]]);
     const crownAt = (z) => (z > S.shield ? crown * Math.min(1, (z - S.shield) / 0.3) : z < S.hatchBase - 0.02 ? crown * Math.min(1, (S.hatchBase - z) / 0.2) : 0);
     // how far the side lies in from the outline at height y: tucked under at the sill, rounding
     // over at the shoulder
@@ -310,22 +342,9 @@
       }
       return d;
     };
-    // a quarter circle off a corner seen from above: half width w, radius r, the corner at zc,
-    // dir +1 for a front corner, -1 for a back one
-    const corner = (z, w, r, zc, dir) => {
-      const d = dir > 0 ? z - (zc - r) : zc + r - z;
-      return r && d > 0 ? w - r + Math.sqrt(Math.max(0, r * r - d * d)) : w;
-    };
     // the truck pieces: body behind the windscreen (rounded back corners), the front with its
     // fenders stepping down to the nose, and the bonnet (crowned, rounded at the front)
     const tR = S.cornerR != null ? S.cornerR : Math.min(0.08, rs), tF = S.cornerF != null ? S.cornerF : 0.16, tH = Math.min(0.12, fw * 0.2);
-    const pieceTop = (pts) => (z) => {
-      for (let i = 0; i < pts.length - 1; i++) {
-        const [z0, y0] = pts[i], [z1, y1] = pts[i + 1];
-        if (z <= z1 || i === pts.length - 2) return y0 + ((y1 - y0) * Math.max(0, Math.min(1, (z - z0) / ((z1 - z0) || 1))));
-      }
-      return pts[pts.length - 1][1];
-    };
     const fendTop = pieceTop([[S.shield, yA + 0.22], [L - 0.3, yA + 0.17], [L - 0.08, yA + 0.12], [L, yA + 0.08]]);
     const hoodTop = pieceTop([[S.shield, yB], [L - 0.06, S.nose], [L, S.nose - 0.03]]);
     const wRear = (z) => corner(z, W, tR, bodyBack, -1), wFront = (z) => corner(z, W, tF, L, 1), wHood = (z) => corner(z, fw, tH, L, 1);
@@ -864,23 +883,7 @@
       }
     }
 
-    // pack the triangles: positions + one role per triangle
-    const pack = (list) => {
-      const n = list.length / 4, pos = new Float32Array(n * 9), roles = new Array(n);
-      for (let i = 0; i < n; i++) {
-        for (let k = 0; k < 3; k++) {
-          const p = list[i * 4 + k];
-          pos[i * 9 + k * 3] = p[0];
-          pos[i * 9 + k * 3 + 1] = p[1];
-          pos[i * 9 + k * 3 + 2] = p[2];
-        }
-        roles[i] = list[i * 4 + 3];
-      }
-      return { pos, roles, count: n };
-    };
-    const out = { type: S, count: 0 };
-    for (const k in lists) (out[k] = pack(lists[k])), (out.count += out[k].count);
-    return out;
+    return Object.assign({ type: S }, Ve.pack(lists));
   }
   const cache = new Map();
   // Build any spec, not just a built-in one (the Vehicle Designer edits a copy of a type's
@@ -902,18 +905,29 @@
   Ve.emit = function (id, sinks, pal, o) {
     const m = Ve.shape(id, o.lite);
     if (!m) return 0;
+    Ve.emitShape(m, sinks, pal, Ve.placer(o));
+    return m.count;
+  };
+  // the transform emit places a shape with: o {x, y, z, ang, s} -> P(pos, j), the point at pos[j..j+2]
+  Ve.placer = (o) => {
     const cs = Math.cos(o.ang || 0), sn = Math.sin(o.ang || 0), s = o.s || 1;
-    const P = (pos, j) => {
+    return (pos, j) => {
       const x = pos[j] * s, y = pos[j + 1] * s, z = pos[j + 2] * s;
       return [o.x + x * cs - z * sn, o.y + y, o.z + x * sn + z * cs];
     };
-    for (const k of ['solid', 'glass', 'paint', 'chrome']) {
+  };
+  // one packed shape into the sinks through P (Ve.placer); returns how many triangles went in.
+  // vehicle-designs.js emits its body and its parts through this too.
+  Ve.emitShape = function (m, sinks, pal, P) {
+    let n = 0;
+    for (const k of Ve.SINKS) {
       const sink = sinks[k] || (k === 'glass' ? null : sinks.solid);
-      if (!sink) continue;
+      if (!sink || !m[k]) continue;
       const { pos, roles, count } = m[k];
       for (let i = 0; i < count; i++) sink.tri(P(pos, i * 9), P(pos, i * 9 + 3), P(pos, i * 9 + 6), pal[roles[i]] || pal.paint);
+      n += count;
     }
-    return m.count;
+    return n;
   };
 
   // A seeded body for a parked car.

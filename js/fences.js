@@ -93,44 +93,9 @@
       V.screenSpace(ctx);
     },
   });
-  MB.kinds.add({
+  MB.kinds.add(T.polylineKind({
     path: FENCES, layer: 'fences', order: 57,
-    pick(ev) {
-      const tol = 6 / V.cam.zoom;
-      for (const f of D.list(FENCES)) {
-        const b = boxOf(f);
-        if (ev.x < b[0] - tol || ev.x > b[2] + tol || ev.y < b[1] - tol || ev.y > b[3] + tol) continue;
-        if (f.points.length > 1 && G.nearestOnPoly(f.points, ev.x, ev.y).d <= tol + Fe.type(f).width / 2) return f;
-      }
-      return null;
-    },
-    highlight: (ctx, f, color) => T.strokePoly(ctx, f.points, color, Fe.type(f).width, 6),
-    inBox: (b) => D.list(FENCES).filter((f) => f.points.every((p) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3])),
-    mover(items) {
-      const orig = items.map((it) => ({ id: it.id, points: U.clone(it.obj.points) }));
-      return { apply: (dx, dy) => orig.forEach((o) => D.update(FENCES, o.id, { points: o.points.map((p) => [U.r2(p[0] + dx), U.r2(p[1] + dy)]) })) };
-    },
-    handles(f) {
-      const loop = closed(f), n = f.points.length;
-      return f.points.slice(0, loop ? n - 1 : n).map((p, i) => ({
-        x: p[0], y: p[1],
-        set(x, y) {
-          const points = U.clone(f.points);
-          points[i] = [U.r2(x), U.r2(y)];
-          if (loop && i === 0) points[n - 1] = points[0].slice(); // a loop stays closed
-          D.update(FENCES, f.id, { points });
-        },
-        dbl() {
-          if (n - (loop ? 1 : 0) <= 2) return;
-          D.transact('Remove point', () => {
-            let points = f.points.filter((_, j) => j !== i);
-            if (loop && i === 0) points = [...points.slice(0, -1), points[0].slice()];
-            D.update(FENCES, f.id, { points });
-          });
-        },
-      }));
-    },
-    remove: (f) => D.remove(FENCES, f.id),
+    box: boxOf, width: (f) => Fe.type(f).width, closed,
     inspect(objs) {
       const ui = MB.ui;
       const styles = new Set(objs.map((f) => Fe.type(f).id)), one = styles.size === 1 ? [...styles][0] : '';
@@ -144,32 +109,24 @@
         ui.note('Drag a corner to move it; double-click a corner to remove it. Fences and hedges are decoration: lots, roads and trees take no notice of them. Exported with design, height and ground heights.'),
       ];
     },
-  });
+  }));
 
   T.defOpts({ fenceStyle: 'picket' });
-  T.register({
-    id: 'fence', name: 'Fences & hedges', short: 'Fence', key: 'h', cursor: 'crosshair', group: 'build',
+  T.register(T.makePolylineTool({
+    id: 'fence', name: 'Fences & hedges', short: 'Fence', key: 'h', group: 'build', layer: 'fences',
     icon: '<path d="M4 20V8l2-2 2 2v12M10 20V8l2-2 2 2v12M16 20V8l2-2 2 2v12M3 11h18M3 16h18"/>',
     hint: 'Click to add corners · click the last corner again, double-click or Enter to finish · click the first corner to close a loop · right-click removes the last corner · Esc cancels · snaps to lot corners and edges, buildings and other fences (hold Alt for none)',
-    pts: [], cur: null,
-    finish() {
-      const pts = this.pts.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.05);
-      this.pts = [];
+    commit: (pts) => D.transact('Draw fence', () => D.add(FENCES, { id: D.uid('fe', FENCES), points: pts, style: Fe.type({ style: T.opts.fenceStyle }).id })),
+    reset() {
       this.lastEdge = null;
-      this.cur = null;
-      if (pts.length < 2) return;
-      D.transact('Draw fence', () => D.add(FENCES, { id: D.uid('fe', FENCES), points: pts, style: Fe.type({ style: T.opts.fenceStyle }).id }));
     },
-    // Where a click would land: {p, kind} as for footpaths. Fences mostly follow property, so
-    // lot corners and edges come first, then building corners, then other fences.
-    place(ev) {
-      const free = { p: [U.r2(ev.x), U.r2(ev.y)], kind: 'free' };
-      const z = V.cam.zoom, r = 11 / z, near = (p) => Math.hypot(p[0] - ev.x, p[1] - ev.y);
-      const mine = this.pts;
-      if (mine.length >= 2 && near(mine[mine.length - 1]) < 7 / z) return { p: mine[mine.length - 1].slice(), kind: 'end' };
-      if (mine.length >= 3 && near(mine[0]) < r) return { p: mine[0].slice(), kind: 'close' };
-      if (!T.opts.snap || ev.alt) return free;
-      const out = (bx) => ev.x < bx[0] - r || ev.x > bx[2] + r || ev.y < bx[1] - r || ev.y > bx[3] + r;
+    stroke() {
+      const t = Fe.type({ style: T.opts.fenceStyle });
+      return [t.map + 'dd', t.width];
+    },
+    // Fences mostly follow property, so lot corners and edges come first, then building corners,
+    // then other fences.
+    snapAt(ev, { r, near, out }) {
       const rings = [];
       for (const l of D.list('lots')) if (l.polygon && !out(G.boxOf(l.polygon))) rings.push([...l.polygon, l.polygon[0]]);
       for (const b of D.list('buildings')) {
@@ -215,13 +172,10 @@
           best = [U.r2(n.x), U.r2(n.y)];
         }
       }
-      return best ? { p: best, kind: 'seg' } : free;
+      return best ? { p: best, kind: 'seg' } : null;
     },
-    onDown(ev) {
-      if (!V.editable('fences')) return MB.ui.toast('The Fences & hedges layer is hidden or locked.');
-      const s = this.place(ev);
-      if (s.kind === 'end') return this.finish();
-      // from one point on a road's edge to another on the same edge: follow the edge round its curve
+    // from one point on a road's edge to another on the same edge: follow the edge round its curve
+    onPoint(s) {
       const last = this.lastEdge;
       if (s.kind === 'edge' && last && last.key === s.key && this.pts.length) {
         const run = G.subPoly(s.line, s.cum, Math.min(last.s, s.s), Math.max(last.s, s.s));
@@ -231,62 +185,10 @@
         }
       }
       this.lastEdge = s.kind === 'edge' ? s : null;
-      this.pts.push(s.p);
-      if (s.kind === 'close') this.finish();
-    },
-    onMove(ev) {
-      this.cur = this.place(ev);
     },
     subbar() {
       const ui = MB.ui, groups = [...new Set(Fe.TYPES.map((t) => t.group))];
       return groups.map((g) => ui.group(Fe.TYPES.filter((t) => t.group === g).map((t) => ui.optChip([ui.swatch(t.map), t.name], 'fenceStyle', t.id, t.group + ' · ' + t.name + ' · ' + t.height + ' m high'))));
     },
-    onDbl() {
-      this.pts.pop();
-      this.finish();
-    },
-    onCancel() {
-      this.pts.pop();
-    },
-    onKey(e) {
-      if (e.key === 'Enter') {
-        this.finish();
-        return true;
-      }
-      if (e.key === 'Escape') {
-        this.pts = [];
-        return true;
-      }
-    },
-    deactivate() {
-      this.pts = [];
-      this.lastEdge = null;
-    },
-    draw(ctx) {
-      const cur = this.cur && V.mouse.inside ? this.cur : null;
-      const pts = cur && this.pts.length ? [...this.pts, cur.p] : this.pts;
-      const t = Fe.type({ style: T.opts.fenceStyle });
-      if (pts.length > 1) T.strokePoly(ctx, pts, t.map + 'dd', t.width, 0);
-      for (const p of this.pts) {
-        const [sx, sy] = V.w2s(p[0], p[1]);
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(sx - 3, sy - 3, 6, 6);
-      }
-      if (cur && cur.kind !== 'free') {
-        const done = cur.kind === 'end' || cur.kind === 'close';
-        T.drawSnap(ctx, { kind: cur.kind === 'seg' ? 'seg' : 'node', x: cur.p[0], y: cur.p[1] }, done ? '#6fd08c' : undefined);
-        if (done) {
-          const [sx, sy] = V.w2s(cur.p[0], cur.p[1]);
-          ctx.font = '600 12px system-ui, sans-serif';
-          ctx.textAlign = 'left';
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = 'rgba(16,18,20,0.9)';
-          const label = cur.kind === 'close' ? 'Close loop' : 'Finish';
-          ctx.strokeText(label, sx + 14, sy + 4);
-          ctx.fillStyle = '#fff';
-          ctx.fillText(label, sx + 14, sy + 4);
-        }
-      }
-    },
-  });
+  }));
 })();

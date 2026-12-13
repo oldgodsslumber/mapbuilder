@@ -66,8 +66,8 @@
 
   // ---- the body's measurements, as the fitted parts need them -----------------------------------
   F.measure = function (b) {
-    const L = b.len / 2, W = b.wid / 2, ra = Array.isArray(b.axleR) ? b.axleR : [b.axleR];
-    const back = b.cabBack != null ? b.cabBack : -L, ah = b.archHalf || b.wheelR + 0.1;
+    // the same frame vehicles.js builds the body in
+    const { L, W, back, rear: ra } = MB.vehicles.frame(b), ah = b.archHalf || b.wheelR + 0.1;
     const tumble = b.tumble != null ? b.tumble : 0.12, crown = b.crown != null ? b.crown : 0.025;
     const nose = b.nose != null ? b.nose : b.belt;
     const hood = (z) => b.belt + (nose - b.belt) * clamp((z - b.shield) / Math.max(0.05, L - 0.06 - b.shield), 0, 1) + crown;
