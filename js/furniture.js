@@ -674,6 +674,30 @@
         }
       }
     }
+    // a seafood shack or an ice cream stand (Coastal New England): picnic tables on the wider side,
+    // and at a seafood shack lobster traps stacked along the other side and a board of buoys by the door
+    if (kind === 'shack') {
+      const trade = b.resolved.trade, hi = gapHi >= gapLo, gap = hi ? gapHi : gapLo, wallU = hi ? be.u1 : be.u0, dir = hi ? 1 : -1;
+      const tw = Math.min(9, gap - 1), td = Math.min(Math.max(be.v1 - be.v0 + 4, 6), lv1 - be.v0 - 0.5);
+      if (tw >= 2.6 && td >= 2.6) {
+        patioSide = { hi, keepsStalls: gap - tw >= sd + aisle };
+        const t = { u0: hi ? wallU : wallU - tw, u1: hi ? wallU + tw : wallU, v0: be.v0 - 1, v1: be.v0 - 1 + td };
+        taken.push(t);
+        const nu = Math.max(1, Math.floor((tw - 0.6) / 2.6)), nv = Math.max(1, Math.floor((td - 0.6) / 2.8));
+        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) prop('picnic', wallU + dir * ((tw * (i + 0.5)) / nu), t.v0 + (td * (j + 0.5)) / nv, false, 1.8, 2.0, 0.8, trade === 'icecream' ? any(['#c8302a', '#2f6db3', '#2f8a4a', '#e3a91c']) : '#8a6a48');
+      }
+      if (trade === 'seafood') {
+        const ou = hi ? be.u0 : be.u1, od = hi ? -1 : 1, room = hi ? gapLo : gapHi;
+        if (room >= 1.2) {
+          const l = Math.min(4, be.v1 - be.v0 - 1);
+          if (l >= 1) {
+            prop('traps', ou + od * 0.4, be.v0 + 0.6 + l / 2, true, l, 0.6, 0.42 * (2 + Math.floor(rng() * 2)), '#3f7a4a');
+            taken.push({ u0: ou + Math.min(0, od) * 0.8, u1: ou + Math.max(0, od) * 0.8, v0: be.v0, v1: be.v0 + l + 0.6 });
+          }
+        }
+        prop('buoys', (be.u0 + be.u1) / 2 + (hi ? -1 : 1) * Math.min(2.2, (be.u1 - be.u0) / 4), be.v0 - 0.05, false, Math.min(2.4, (be.u1 - be.u0) / 3), 0.1, 2.5, '#8a7a65');
+      }
+    }
     // a dumpster enclosure at a back corner, clear of the lane
     {
       const encHi = out.lane ? out.lane.side === 'lo' : rng() < 0.5;
@@ -787,7 +811,7 @@
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u - y.lane.w / 2, y.lane.u + y.lane.w / 2, y.lane.v0, y.lane.v1) });
     for (const o of y.props) {
       const hu = (o.along ? o.w : o.len) / 2, hv = (o.along ? o.len : o.w) / 2;
-      if (o.t === 'car' || o.t === 'enclosure' || o.t === 'terrace' || o.t === 'table') out.push({ kind: 'prop', color: o.color, polygon: box(o.u - hu, o.u + hu, o.v - hv, o.v + hv) });
+      if (o.t === 'car' || o.t === 'enclosure' || o.t === 'terrace' || o.t === 'table' || o.t === 'picnic' || o.t === 'traps') out.push({ kind: 'prop', color: o.color, polygon: box(o.u - hu, o.u + hu, o.v - hv, o.v + hv) });
     }
     return out;
   };

@@ -630,7 +630,7 @@
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
   const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'old-town-shop': 'shop', 'old-town-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
-  B.PADS = ['strip', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'hotel', 'police', 'hospital', 'firehouse']; // on a paved lot of their own (furniture.js F.pad)
+  B.PADS = ['strip', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse']; // on a paved lot of their own (furniture.js F.pad)
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
@@ -641,6 +641,16 @@
     marine: [['#1f3040', '#f2efe6', '#1f3040'], ['#f2efe6', '#1f3040', '#24407a'], ['#24407a', '#f2efe6', '#b8233f']],
     realtor: [['#f2efe6', '#1f3040', '#1f3040'], ['#1f3040', '#f2efe6', '#2f4a3a'], ['#2f4a3a', '#f2efe6', '#2f4a3a']],
     bank: [['#1f2224', '#c9a24a', '#1f2224'], ['#2f4a3a', '#c9a24a', '#2f4a3a']],
+    // Coastal New England's trades
+    gifts: [['#f2efe6', '#24407a', '#5f8fb0'], ['#5f8fb0', '#f2efe6', '#24407a'], ['#e8c9c0', '#2a2d33', '#c97a7a']],
+    gallery: [['#1f2224', '#f2efe6', '#3d3a2c'], ['#f2efe6', '#1f2224', '#5a5550'], ['#8f9a7c', '#f2efe6', '#4f5d48']],
+    outfitter: [['#2f4a3a', '#f2efe6', '#2f4a3a'], ['#6b3a2e', '#e8dcc0', '#6b3a2e'], ['#24344a', '#e3a91c', '#24344a']],
+    chandlery: [['#1f3040', '#f2efe6', '#1f3040'], ['#f2efe6', '#b8233f', '#24407a']],
+    books: [['#5a2a26', '#e8dcc0', '#5a2a26'], ['#2f4a3a', '#e8dcc0', '#2f4a3a'], ['#1f2224', '#c9a24a', '#3d3a2c']],
+    general: [['#f2efe6', '#7c2f2a', '#7c2f2a'], ['#7c2f2a', '#f2efe6', '#2f4a3a'], ['#e8dcc0', '#1f2224', '#2f4a3a']],
+    icecream: [['#f6d2dc', '#b8233f', '#e98aa6'], ['#f2efe6', '#2f6db3', '#8fc0e0'], ['#fbe7a8', '#b8233f', '#e3a91c']],
+    seafood: [['#f2efe6', '#b8233f', '#b8233f'], ['#24407a', '#f2efe6', '#24407a'], ['#c8302a', '#f2efe6', '#c8302a']],
+    inn: [['#2f4a3a', '#c9a24a', '#2f4a3a'], ['#f2efe6', '#24344a', '#24344a'], ['#24344a', '#c9a24a', '#24344a']],
   };
   B.tradeSign = (b, trade, k) => {
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
@@ -768,11 +778,12 @@
     // A shop type with trades (Old Town's) is one of them: antiques, a boutique, a marine supply, a
     // realtor. With a unitWidth it is a row of shops along the front (r.shops), each its own trade,
     // the next one along never the same as its neighbour where a second pick can help it.
+    const AWN = { boutique: 0.6, antique: 0.3, marine: 0.35, realtor: 0.2, gifts: 0.55, gallery: 0.25, outfitter: 0.4, chandlery: 0.3, books: 0.45, general: 0.2, icecream: 0.7, seafood: 0.4 };
     const tr = B.rng(seed, 'trade'), trades = Array.isArray(type.trades) && type.trades.length ? type.trades : null;
     r.trade = trades ? B.pick(tr, trades) : null;
     r.shops = null;
     if (trades && type.unitWidth > 0 && fp && !design) {
-      const n = U.clamp(Math.round(fp.w / type.unitWidth), 1, 4), AWN = { boutique: 0.6, antique: 0.3, marine: 0.35, realtor: 0.2 };
+      const n = U.clamp(Math.round(fp.w / type.unitWidth), 1, 4);
       r.shops = [];
       for (let k = 0; k < n; k++) {
         let t = k ? B.pick(tr, trades) : r.trade;
@@ -787,9 +798,9 @@
     // a type may set its own odds (type.odds): a Cape nearly always has its chimney, a captain's
     // house now and then a widow's walk (the cupola)
     const od = type.odds || {};
-    if (residential && r.floors <= 3 && fr() < (od.porch != null ? od.porch : 0.45)) feats.push('porch');
-    if (residential && r.floors <= 3 && roof !== 'flat' && fr() < (od.chimney != null ? od.chimney : 0.5)) feats.push('chimney');
-    if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < (od.dormers != null ? od.dormers : 0.3) && residential) feats.push('dormers');
+    if ((residential || od.porch != null) && r.floors <= 3 && fr() < (od.porch != null ? od.porch : 0.45)) feats.push('porch');
+    if ((residential || od.chimney != null) && r.floors <= 3 && roof !== 'flat' && fr() < (od.chimney != null ? od.chimney : 0.5)) feats.push('chimney');
+    if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < (od.dormers != null ? od.dormers : 0.3) && (residential || od.dormers != null)) feats.push('dormers');
     if (B.flatRoof(roof) && fr() < 0.6) feats.push('ac-units');
     if (od.cupola && residential && !B.flatRoof(roof) && fr() < od.cupola) feats.push('cupola');
     // the pieces only this kind of building has
@@ -801,9 +812,15 @@
     else if (ch === 'shop' && r.trade) {
       // a shop with a trade (Old Town's): a sign hanging over the walk, often an awning, no flat canopy
       feats.push('blade-sign');
-      if (!r.shops && fr() < ({ boutique: 0.65, antique: 0.3, marine: 0.35, realtor: 0.2 }[r.trade] || 0.3)) feats.push('awnings');
+      if (!r.shops && fr() < (r.trade === 'boutique' ? 0.65 : AWN[r.trade] || 0.3)) feats.push('awnings');
     }
     else if (ch === 'shop') feats.push('shop-canopy');
+    else if (ch === 'shack') {
+      // a seafood shack or an ice cream stand: its sign over the door, an awning more often than not
+      feats.push('blade-sign');
+      if (fr() < (AWN[r.trade] || 0.4)) feats.push('awnings');
+    }
+    else if (ch === 'inn') feats.push('blade-sign'); // an inn: a house, with its board hung out front
     else if (ch === 'bankhall') {
       if (fr() < 0.6) feats.push('portico');
       feats.push('blade-sign');

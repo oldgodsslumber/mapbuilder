@@ -819,9 +819,9 @@
   // style shows its panes; a shopfront with a transom has [lights across the big glass, 0, 1].
   const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
-  const TRADE_DOORS = ['shop', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
+  const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
-  const TRADE_FRONTS = ['shop', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant'];
+  const TRADE_FRONTS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant'];
   // The painted wood of an old shop door: deep green, oxblood, navy, black.
   const SHOP_DOOR_PAINT = [0x2f4a3a, 0x5a2a26, 0x263446, 0x1f2224, 0x3d3a2c];
 
@@ -1450,7 +1450,8 @@
     if (B.BOATS.includes(ch)) return 'block'; // a boat shed is a wooden barn of a building, not a steel shed
     if (B.WORKS.includes(ch)) return 'industrial';
     if (ch === 'church') return 'hall';
-    if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy') return 'shop';
+    if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy' || ch === 'shack') return 'shop';
+    if (ch === 'inn') return 'house'; // an inn: a big house, with its sign out front
     if (ch === 'garage') return 'garage';
     if (ch === 'bankhall') return 'house'; // an old bank: a Federal front, its windows in bays either side of the door
     if (ch === 'bank' || ch === 'hotel') return 'block';
@@ -2015,10 +2016,10 @@
     // of one building, so a whole shop is one trade and a whole office one layout.
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
     const dining = chr === 'restaurant' ? restaurantKind(seed, r.biome) : 7;
-    const tradeUse = { antique: 13, boutique: 14, marine: 15, realtor: 16 }[r.trade] || 1;
+    const tradeUse = { antique: 13, boutique: 14, marine: 15, realtor: 16, gifts: 14, gallery: 14, outfitter: 14, chandlery: 15, books: 13, general: 9, icecream: 10, seafood: 11 }[r.trade] || 1;
     const roomUse = (h) => {
       const ground = h < fh * 0.95;
-      const u = r.trade && chr === 'shop' ? (ground ? tradeUse : 8) : chr === 'bankhall' ? (ground ? 17 : 2) :
+      const u = r.trade && (chr === 'shop' || chr === 'shack') ? (ground ? tradeUse : 8) : chr === 'inn' ? (ground ? 7 : 8) : chr === 'bankhall' ? (ground ? 17 : 2) :
         chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
         chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' || chr === 'police' || chr === 'hospital' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
       return u + bfrac;
@@ -3975,6 +3976,42 @@
       for (let i = 0; i < 4; i++) {
         geo.tri(cs[i], cs[(i + 1) % 4], ap, i % 2 ? shadeRgb(k, 0.86) : k);
         geo.tri(cs[(i + 1) % 4], cs[i], ap, shadeRgb(k, 0.7));
+      }
+      return;
+    }
+    if (o.t === 'picnic') {
+      // a wooden picnic table with its benches fixed either side (len along u)
+      const wood = k, dk = shadeRgb(k, 0.78), at = (pu, pv, hu, hv, za, zb, kk) => { const p = y.world(pu, pv); geo.box(p[0], g + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angV, kk); };
+      const hl = o.len / 2;
+      at(o.u, o.v, hl, 0.38, 0.72, 0.77, wood);
+      for (const sv of [-0.68, 0.68]) at(o.u, o.v + sv, hl, 0.14, 0.42, 0.46, wood);
+      for (const su of [-hl + 0.25, hl - 0.25]) {
+        at(o.u + su, o.v, 0.04, 0.8, 0.3, 0.35, dk); // the cross brace the benches sit on
+        for (const sv of [-0.3, 0.3]) at(o.u + su, o.v + sv, 0.04, 0.04, 0, 0.72, dk);
+      }
+      return;
+    }
+    if (o.t === 'traps') {
+      // lobster traps stacked by a wall: wire boxes (green, yellow, black), a few high, a row long
+      const n = Math.max(1, Math.round(o.len / 1.0)), tiers = Math.max(1, Math.round(o.h / 0.42)), TR = [0x3f7a4a, 0xd9b23a, 0x2a2d30, 0x2f6a5a, 0xc96a2a];
+      for (let i = 0; i < n; i++) for (let j = 0; j < tiers - (i % 3 === 2 ? 1 : 0); j++) {
+        const kk = col(TR[(i * 7 + j * 3 + Math.round(o.u * 5)) % TR.length]), off = -o.len / 2 + 0.5 + i;
+        const p = o.along ? y.world(o.u, o.v + off) : y.world(o.u + off, o.v), hu = o.along ? 0.27 : 0.46, hv = o.along ? 0.46 : 0.27;
+        geo.box(p[0], g + 0.2 + j * 0.42, -p[1], hu, 0.19, hv, angV, kk);
+        geo.box(p[0], g + 0.2 + j * 0.42, -p[1], hu + 0.01, 0.025, hv + 0.01, angV, shadeRgb(kk, 0.6)); // the wire's middle runner
+      }
+      return;
+    }
+    if (o.t === 'buoys') {
+      // a weathered board on the front wall hung with painted lobster buoys
+      const board = y.world(o.u, o.v), hl = o.len / 2, BU = [0xc8302a, 0xe3a91c, 0xf2efe6, 0x2f6db3, 0x2f8a4a, 0xe06a1f];
+      geo.box(board[0], g + 1.9, -board[1], hl, 0.6, 0.03, angV, col(0x8a7a65));
+      const n = Math.max(2, Math.round(o.len / 0.38));
+      for (let i = 0; i < n; i++) {
+        const p = y.world(o.u - hl + 0.2 + ((o.len - 0.4) * i) / Math.max(1, n - 1), o.v - 0.1), zt = g + (i % 2 ? 1.95 : 2.15);
+        const kk = col(BU[(i * 5 + Math.round(o.u * 3)) % BU.length]);
+        geo.box(p[0], zt, -p[1], 0.09, 0.2, 0.09, angV, kk);
+        geo.box(p[0], zt - 0.06, -p[1], 0.095, 0.05, 0.095, angV, col(BU[(i * 5 + 2) % BU.length])); // its band
       }
       return;
     }

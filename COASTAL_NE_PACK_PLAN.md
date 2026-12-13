@@ -1,6 +1,6 @@
 # Coastal New England regional pack — plan
 
-Status: **phase A (houses) built** (2026-12-12); B–D to do. Second regional pack to get its own buildings, after Old Town Marblehead.
+Status: **phases A (houses) and B (commerce) built** (2026-12-13); C–D to do. Second regional pack to get its own buildings, after Old Town Marblehead.
 
 ## Why this one next
 
@@ -85,7 +85,7 @@ New pieces, smallest first:
 Suggested order, one commit each:
 
 - **A. Houses** (built): estate, low, medium, high (10 types plus stacked porches). This is most of what people will see.
-- **B. Commerce**: commercial low, medium, high (9 types plus trades and shack dressing).
+- **B. Commerce** (built): commercial low, medium, high (9 types plus trades and shack dressing).
 - **C. Office and industry**: office types and the fisheries industry types.
 - **D. Fish pier**, if wanted.
 
@@ -102,3 +102,14 @@ Suggested order, one commit each:
 - A type with no flat roof in its list is never flattened by an odd lot outline (it gets a hip
   over the outline), the same as grand houses.
 - Migration 22 → 23 adds the `cne-*` types and residential lots, and re-types homes.
+
+## Phase B as built
+
+- New characters: `shack` (a paved lot with picnic tables; a seafood shack adds stacked lobster traps
+  and a board of buoys) and `inn` (a house look with a hanging sign).
+- New trades with sign colours and shop interiors: gifts, gallery, outfitter, chandlery, books,
+  general, icecream, seafood, inn.
+- A business type with `porchKinds` and `odds.porch` gets a front porch (the general store, the inn).
+- Commercial lots: low 22×34, medium 16×28, high 26×32. The seafood restaurant (`minLot` 21×30) and
+  harbour hotel (24×30) only land on the bigger lots, so they're uncommon.
+- Migration 23 → 24 adds the types and lots and re-types commercial buildings.

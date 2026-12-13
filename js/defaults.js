@@ -160,7 +160,7 @@
     {
       id: 'coastal-new-england', name: 'Coastal New England', color: '#5f8fb0',
       // village lots with real yards: frontage and depth in metres, by density
-      lots: { residential: { estate: [40, 60], low: [20, 36], medium: [15, 30], high: [13, 28] } },
+      lots: { residential: { estate: [40, 60], low: [20, 36], medium: [15, 30], high: [13, 28] }, commercial: { low: [22, 34], medium: [16, 28], high: [26, 32] } },
       // weathered cedar greys and browns (#8f8a80, #a69a86, #6e6658) beside the paint colours
       wallColors: W('#f2efe6:4,#b8bdc0:3,#2b3a55:2,#7c2f2a:2,#a79b84:2,#d9c98f,#6f8a8a,#8f8a80:2,#a69a86:2,#6e6658'),
       wallMaterials: W('clapboard:5,shingle:5,brick'),
@@ -358,6 +358,23 @@
     T({ id: 'cne-inn-apartments', name: 'Old inn, now apartments (Coastal NE)', fills: CNE('residential/high:1'), floors: [3, 3], floorHeight: 3.0, setbacks: { front: 4, side: 2.5, rear: 8 }, driveway: 3.5, minWidth: 14, maxWidth: 20, minDepth: 11, maxDepth: 14, roofTypes: ['gambrel', 'gable', 'hip'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle'], yardTrees: [1, 2], notch: 0.3, odds: { porch: 0.8, chimney: 0.8, dormers: 0.5 }, porchKinds: [['full', 3]] }),
   );
 
+  // Coastal New England's commerce: a harbour village's Main Street. A general store with a porch
+  // across its front, seafood shacks and ice cream stands with picnic tables (and lobster traps),
+  // village shops; on Main Street a row of shops (gifts, galleries, outfitters, a chandlery,
+  // books, ice cream), inns, seafood restaurants; downtown a brick block and a shingled harbour hotel.
+  const SHOPS = W('gifts:3,gallery:2,outfitter:2,chandlery:1.5,books:1,icecream:1');
+  buildingTypes.push(
+    T({ id: 'cne-general-store', name: 'General store (Coastal NE)', character: 'shop', trades: W('general'), fills: CNE('commercial/low:3,commercial/medium:0.5'), floors: [1, 2], tallShare: 0.6, floorHeight: 3.6, setbacks: { front: 4, side: 2, rear: 6 }, driveway: 0, minWidth: 8, maxWidth: 11, minDepth: 14, maxDepth: 18, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle'], odds: { porch: 0.9, chimney: 0.4 }, porchKinds: [['full', 1]] }),
+    T({ id: 'cne-seafood-shack', name: 'Seafood shack (Coastal NE)', character: 'shack', trades: W('seafood'), fills: CNE('commercial/low:3,commercial/medium:0.5'), minLot: [18, 24], floors: [1, 1], floorHeight: 3.4, setbacks: { front: 12, side: 3, rear: 4 }, driveway: 0, minWidth: 7, maxWidth: 11, minDepth: 6, maxDepth: 9, roofTypes: ['gable'], windowStyles: ['double-hung-2over2'], wallMaterials: ['shingle', 'clapboard'] }),
+    T({ id: 'cne-ice-cream', name: 'Ice cream stand (Coastal NE)', character: 'shack', trades: W('icecream'), fills: CNE('commercial/low:1'), minLot: [16, 22], floors: [1, 1], floorHeight: 3.2, setbacks: { front: 10, side: 3, rear: 4 }, driveway: 0, minWidth: 5, maxWidth: 8, minDepth: 5, maxDepth: 7, roofTypes: ['gable', 'hip'], windowStyles: ['double-hung-2over2'], wallMaterials: ['clapboard', 'shingle'] }),
+    T({ id: 'cne-village-shop', name: 'Village shop (Coastal NE)', character: 'shop', trades: W('gifts:3,gallery:2,books:1,outfitter:1'), fills: CNE('commercial/low:3,commercial/medium:1'), floors: [1, 2], tallShare: 0.5, floorHeight: 3.4, setbacks: { front: 2, side: 2, rear: 6 }, driveway: 0, minWidth: 8, maxWidth: 12, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'gambrel', 'cross-gable'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['shingle', 'clapboard'] }),
+    T({ id: 'cne-shop-row', name: 'Main Street shops (Coastal NE)', character: 'shop', trades: SHOPS, unitWidth: 6.5, flush: true, fills: CNE('commercial/medium:5,commercial/high:1'), floors: [2, 3], tallShare: 0.3, floorHeight: 3.5, setbacks: { front: 0, side: 0.5, rear: 5 }, driveway: 0, minWidth: 13, maxWidth: 24, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'gambrel', 'hip', 'flat'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle', 'brick', 'painted-brick'] }),
+    T({ id: 'cne-inn', name: 'Inn / B&B (Coastal NE)', character: 'inn', trades: W('inn'), fills: CNE('commercial/medium:2,commercial/low:1'), floors: [2, 3], tallShare: 0.5, floorHeight: 3.1, setbacks: { front: 5, side: 3, rear: 8 }, driveway: 3.5, minWidth: 13, maxWidth: 18, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'gambrel', 'hip'], windowStyles: ['double-hung-6over6'], wallMaterials: ['clapboard', 'shingle'], yardTrees: [1, 3], notch: 0.4, odds: { porch: 0.95, chimney: 0.9, dormers: 0.5 }, porchKinds: [['full', 3], ['door', 1]] }),
+    T({ id: 'cne-seafood-restaurant', name: 'Seafood restaurant (Coastal NE)', character: 'restaurant', fills: CNE('commercial/medium:2,commercial/low:1'), minLot: [21, 30], floors: [1, 2], tallShare: 0.3, floorHeight: 4.0, setbacks: { front: 16, side: 3, rear: 5 }, minWidth: 12, maxWidth: 18, minDepth: 11, maxDepth: 15, roofTypes: ['gable', 'hip', 'gambrel'], windowStyles: ['picture', 'double-hung-2over2'], wallMaterials: ['shingle', 'clapboard'], yardTrees: [0, 2] }),
+    T({ id: 'cne-brick-block', name: 'Brick Main Street block (Coastal NE)', character: 'shop', trades: W('gifts:2,outfitter:2,books:1,chandlery:1,gallery:1'), unitWidth: 6.5, flush: true, fills: CNE('commercial/high:4,commercial/medium:1'), floors: [3, 4], tallShare: 0.4, floorHeight: 3.6, setbacks: { front: 0, side: 0, rear: 5 }, driveway: 0, minWidth: 16, maxWidth: 26, minDepth: 12, maxDepth: 16, roofTypes: ['parapet', 'flat'], windowStyles: ['double-hung-2over2', 'double-hung-1over1', 'arched'], wallMaterials: ['brick', 'painted-brick'] }),
+    T({ id: 'cne-harbour-hotel', name: 'Harbour hotel (Coastal NE)', character: 'hotel', fills: CNE('commercial/high:2'), minLot: [24, 30], floors: [3, 4], floorHeight: 3.2, setbacks: { front: 12, side: 3, rear: 5 }, minWidth: 18, maxWidth: 40, minDepth: 13, maxDepth: 16, roofTypes: ['gambrel', 'gable', 'hip'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['shingle', 'clapboard'], yardTrees: [1, 3] }),
+  );
+
   // Commerce by kind. Each stands on its own paved lot (furniture.js F.pad) with parking stalls,
   // entries from the street, a sign and lights; the drive-through kinds keep a lane down one side
   // (the driveway strip) and round the back. minLot: the smallest lot [frontage, depth] it suits.
@@ -396,7 +413,7 @@
       }
     }
   };
-  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),
