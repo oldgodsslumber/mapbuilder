@@ -177,9 +177,9 @@
     const chr = B.character(type), works = B.WORKS.includes(chr);
     // A boatyard (B.BOATS) is a workshop's sort of yard, no lane: a repair shop or builder keeps a
     // third of the lot in front for boats on stands, a storage yard most of it, its shed at the back.
-    const boat = B.BOATS.includes(chr), small = chr === 'workshop' || boat;
+    const boat = B.BOATS.includes(chr), small = chr === 'workshop' || chr === 'fishhouse' || boat;
     const yardy = works && lotDepth >= (small ? 24 : 30);
-    const court = chr === 'boatyard' ? U.clamp(lotDepth * 0.62, 14, 70) : boat ? U.clamp(lotDepth * 0.36, 11, 24) : chr === 'workshop' ? U.clamp(lotDepth * 0.32, 10, 18) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
+    const court = chr === 'boatyard' ? U.clamp(lotDepth * 0.62, 14, 70) : boat ? U.clamp(lotDepth * 0.36, 11, 24) : chr === 'workshop' || chr === 'fishhouse' ? U.clamp(lotDepth * 0.32, 10, 18) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
     if (yardy) front = Math.max(front, court);
     // On a shallow lot, give up yard before giving up the building.
     const minDepth = Math.min(8, lotDepth * 0.6);
@@ -650,6 +650,8 @@
     general: [['#f2efe6', '#7c2f2a', '#7c2f2a'], ['#7c2f2a', '#f2efe6', '#2f4a3a'], ['#e8dcc0', '#1f2224', '#2f4a3a']],
     icecream: [['#f6d2dc', '#b8233f', '#e98aa6'], ['#f2efe6', '#2f6db3', '#8fc0e0'], ['#fbe7a8', '#b8233f', '#e3a91c']],
     seafood: [['#f2efe6', '#b8233f', '#b8233f'], ['#24407a', '#f2efe6', '#24407a'], ['#c8302a', '#f2efe6', '#c8302a']],
+    lobster: [['#f2efe6', '#c8302a', '#c8302a'], ['#c8302a', '#f2efe6', '#24407a']],
+    bait: [['#2f4a3a', '#f2efe6', '#2f4a3a'], ['#e3a91c', '#1f2224', '#24407a']],
     inn: [['#2f4a3a', '#c9a24a', '#2f4a3a'], ['#f2efe6', '#24344a', '#24344a'], ['#24344a', '#c9a24a', '#24344a']],
   };
   B.tradeSign = (b, trade, k) => {
@@ -657,7 +659,7 @@
     return l[Math.floor(B.rng(b.seed | 0, k ? 'sign' + k : 'sign')() * l.length)];
   };
   B.BOATS = ['boatshop', 'boatbuild', 'boatyard']; // Old Town's boatyards: wooden sheds on gravel yards with boats in them
-  B.WORKS = ['warehouse', 'workshop', 'factory', ...B.BOATS]; // the characters that stand in a works yard (furniture.js)
+  B.WORKS = ['warehouse', 'workshop', 'fishhouse', 'factory', ...B.BOATS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
   B.resolveWith = function (b, lot, design) {
@@ -802,7 +804,7 @@
     if ((residential || od.chimney != null) && r.floors <= 3 && roof !== 'flat' && fr() < (od.chimney != null ? od.chimney : 0.5)) feats.push('chimney');
     if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < (od.dormers != null ? od.dormers : 0.3) && (residential || od.dormers != null)) feats.push('dormers');
     if (B.flatRoof(roof) && fr() < 0.6) feats.push('ac-units');
-    if (od.cupola && residential && !B.flatRoof(roof) && fr() < od.cupola) feats.push('cupola');
+    if (od.cupola && !B.flatRoof(roof) && fr() < od.cupola) feats.push('cupola'); // (a mill's stair tower too)
     // the pieces only this kind of building has
     const ch = B.character(type);
     if (ch === 'church') feats.push('steeple');
@@ -833,6 +835,7 @@
     else if (ch === 'restaurant' && fr() < 0.6) feats.push('awnings');
     else if (ch === 'hotel') feats.push('porte-cochere');
     else if (ch === 'warehouse' || ch === 'workshop') feats.push('loading-doors');
+    else if (ch === 'fishhouse') feats.push('loading-doors', 'blade-sign'); // a lobster pound, a bait shop: its sign by the door
     else if (ch === 'factory') {
       feats.push('loading-doors');
       if (B.flatRoof(roof)) feats.push('roof-monitors'); // rows of north lights along the roof

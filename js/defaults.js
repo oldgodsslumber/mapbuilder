@@ -160,7 +160,7 @@
     {
       id: 'coastal-new-england', name: 'Coastal New England', color: '#5f8fb0',
       // village lots with real yards: frontage and depth in metres, by density
-      lots: { residential: { estate: [40, 60], low: [20, 36], medium: [15, 30], high: [13, 28] }, commercial: { low: [22, 34], medium: [16, 28], high: [26, 32] } },
+      lots: { residential: { estate: [40, 60], low: [20, 36], medium: [15, 30], high: [13, 28] }, commercial: { low: [22, 34], medium: [16, 28], high: [26, 32] }, office: { low: [18, 30], medium: [20, 30], high: [26, 34] }, industrial: { low: [26, 40], medium: [36, 50], high: [50, 70] } },
       // weathered cedar greys and browns (#8f8a80, #a69a86, #6e6658) beside the paint colours
       wallColors: W('#f2efe6:4,#b8bdc0:3,#2b3a55:2,#7c2f2a:2,#a79b84:2,#d9c98f,#6f8a8a,#8f8a80:2,#a69a86:2,#6e6658'),
       wallMaterials: W('clapboard:5,shingle:5,brick'),
@@ -375,6 +375,23 @@
     T({ id: 'cne-harbour-hotel', name: 'Harbour hotel (Coastal NE)', character: 'hotel', fills: CNE('commercial/high:2'), minLot: [24, 30], floors: [3, 4], floorHeight: 3.2, setbacks: { front: 12, side: 3, rear: 5 }, minWidth: 18, maxWidth: 40, minDepth: 13, maxDepth: 16, roofTypes: ['gambrel', 'gable', 'hip'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['shingle', 'clapboard'], yardTrees: [1, 3] }),
   );
 
+  // Coastal New England's offices and fisheries. Offices: a law or insurance office in a sea
+  // captain's house, a shingled professional building, a brick bank and office block, an old
+  // textile mill turned into offices (its stair tower the cupola). Industry is the fishing
+  // waterfront, not boatyards (those are Old Town's): lobster pounds and bait shops in small
+  // shingled sheds with traps stacked outside, fish processors and cold storage, a brick cannery.
+  buildingTypes.push(
+    T({ id: 'cne-captains-office', name: "Office in a captain's house (Coastal NE)", character: 'office', fills: CNE('office/low:5,office/medium:2'), floors: [2, 3], tallShare: 0.4, floorHeight: 3.1, setbacks: { front: 4, side: 2, rear: 6 }, driveway: 3, minWidth: 10, maxWidth: 13, minDepth: 9, maxDepth: 12, roofTypes: ['hip', 'gable'], windowStyles: ['double-hung-6over6'], wallMaterials: ['clapboard', 'shingle'], yardTrees: [0, 2], odds: { porch: 0.4, chimney: 0.8, cupola: 0.2 }, porchKinds: [['door', 3], ['stoop', 2]] }),
+    T({ id: 'cne-professional', name: 'Shingled professional building (Coastal NE)', character: 'office', fills: CNE('office/medium:3,office/low:1,office/high:1'), floors: [2, 3], tallShare: 0.5, floorHeight: 3.3, setbacks: { front: 6, side: 3, rear: 6 }, driveway: 4, minWidth: 14, maxWidth: 22, minDepth: 12, maxDepth: 16, roofTypes: ['gable', 'gambrel', 'cross-gable'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['shingle', 'clapboard'], yardTrees: [1, 2], notch: 0.3, odds: { dormers: 0.5 } }),
+    T({ id: 'cne-bank-block', name: 'Brick bank and office block (Coastal NE)', character: 'office', flush: true, fills: CNE('office/high:3,office/medium:1'), floors: [3, 4], tallShare: 0.4, floorHeight: 3.7, setbacks: { front: 0, side: 0.5, rear: 5 }, driveway: 0, minWidth: 14, maxWidth: 24, minDepth: 12, maxDepth: 18, roofTypes: ['parapet', 'flat', 'hip'], windowStyles: ['double-hung-2over2', 'arched'], wallMaterials: ['brick', 'painted-brick', 'stone'] }),
+    T({ id: 'cne-mill', name: 'Converted mill (Coastal NE)', character: 'office', fills: CNE('office/high:2'), minLot: [24, 30], floors: [3, 4], tallShare: 0.5, floorHeight: 4.0, setbacks: { front: 6, side: 3, rear: 6 }, driveway: 4, minWidth: 24, maxWidth: 44, minDepth: 13, maxDepth: 16, roofTypes: ['gable', 'flat'], windowStyles: ['double-hung-2over2'], wallMaterials: ['brick'], yardTrees: [0, 2], odds: { cupola: 0.7 } }),
+    T({ id: 'cne-lobster-pound', name: 'Lobster pound (Coastal NE)', character: 'fishhouse', trades: W('lobster'), fills: CNE('industrial/low:3,industrial/medium:1'), floors: [1, 1], floorHeight: 4.2, setbacks: { front: 10, side: 2.5, rear: 3 }, driveway: 0, minWidth: 10, maxWidth: 16, minDepth: 10, maxDepth: 16, roofTypes: ['gable'], windowStyles: ['double-hung-2over2', 'small-punched'], wallMaterials: ['shingle'] }),
+    T({ id: 'cne-bait-tackle', name: 'Bait & tackle / fish house (Coastal NE)', character: 'fishhouse', trades: W('bait'), fills: CNE('industrial/low:3'), floors: [1, 2], tallShare: 0.3, floorHeight: 3.6, setbacks: { front: 9, side: 2.5, rear: 3 }, driveway: 0, minWidth: 8, maxWidth: 12, minDepth: 9, maxDepth: 13, roofTypes: ['gable'], windowStyles: ['double-hung-2over2', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
+    T({ id: 'cne-fish-processor', name: 'Fish processor (Coastal NE)', character: 'warehouse', fills: CNE('industrial/medium:3,industrial/high:1'), minLot: [26, 28], floors: [1, 2], tallShare: 0.3, floorHeight: 6, setbacks: { front: 10, side: 4, rear: 4 }, minWidth: 22, maxWidth: 45, minDepth: 16, maxDepth: 30, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'corrugated-metal', 'shingle'] }),
+    T({ id: 'cne-cold-storage', name: 'Ice house and cold storage (Coastal NE)', character: 'warehouse', fills: CNE('industrial/medium:2,industrial/high:1'), minLot: [26, 28], floors: [1, 1], floorHeight: 8, setbacks: { front: 10, side: 4, rear: 4 }, minWidth: 22, maxWidth: 50, minDepth: 18, maxDepth: 36, roofTypes: ['flat', 'parapet'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'concrete'] }),
+    T({ id: 'cne-cannery', name: 'Cannery (Coastal NE)', character: 'factory', fills: CNE('industrial/high:3'), minLot: [40, 50], floors: [2, 3], floorHeight: 5, setbacks: { front: 8, side: 4, rear: 10 }, minWidth: 28, maxWidth: 60, minDepth: 16, maxDepth: 30, roofTypes: ['gable', 'flat'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['brick'] }),
+  );
+
   // Commerce by kind. Each stands on its own paved lot (furniture.js F.pad) with parking stalls,
   // entries from the street, a sign and lights; the drive-through kinds keep a lane down one side
   // (the driveway strip) and round the back. minLot: the smallest lot [frontage, depth] it suits.
@@ -413,7 +430,7 @@
       }
     }
   };
-  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),

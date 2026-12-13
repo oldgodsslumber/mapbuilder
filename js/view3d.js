@@ -1447,7 +1447,7 @@
   // and glass), shop (glazed ground floor only), house, or block (everything else of size).
   function facadeKind(r, type, fp, fh) {
     const ws = r.windowStyle, ch = B.character(type);
-    if (B.BOATS.includes(ch)) return 'block'; // a boat shed is a wooden barn of a building, not a steel shed
+    if (B.BOATS.includes(ch) || ch === 'fishhouse') return 'block'; // a boat shed or a lobster pound is a wooden barn of a building, not a steel shed
     if (B.WORKS.includes(ch)) return 'industrial';
     if (ch === 'church') return 'hall';
     if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy' || ch === 'shack') return 'shop';
@@ -2019,7 +2019,7 @@
     const tradeUse = { antique: 13, boutique: 14, marine: 15, realtor: 16, gifts: 14, gallery: 14, outfitter: 14, chandlery: 15, books: 13, general: 9, icecream: 10, seafood: 11 }[r.trade] || 1;
     const roomUse = (h) => {
       const ground = h < fh * 0.95;
-      const u = r.trade && (chr === 'shop' || chr === 'shack') ? (ground ? tradeUse : 8) : chr === 'inn' ? (ground ? 7 : 8) : chr === 'bankhall' ? (ground ? 17 : 2) :
+      const u = chr === 'fishhouse' ? (ground ? 3 : 8) : r.trade && (chr === 'shop' || chr === 'shack') ? (ground ? tradeUse : 8) : chr === 'inn' ? (ground ? 7 : 8) : chr === 'bankhall' ? (ground ? 17 : 2) :
         chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
         chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' || chr === 'police' || chr === 'hospital' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
       return u + bfrac;

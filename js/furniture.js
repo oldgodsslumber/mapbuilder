@@ -248,7 +248,7 @@
     const depth = be.v0; // the court: from the lot line to the building's front wall
     if (depth < 9 || be.u1 - be.u0 < (B.BOATS.includes(B.character(B.type(b.buildingType))) ? 6 : 10)) return null;
     const rng = U.mulberry32(B.hash('yard|' + b.id + '|' + (b.seed | 0)));
-    const kind = B.character(B.type(b.buildingType)), boat = B.BOATS.includes(kind), shop = kind === 'workshop' || boat;
+    const kind = B.character(B.type(b.buildingType)), boat = B.BOATS.includes(kind), fish = kind === 'fishhouse', shop = kind === 'workshop' || fish || boat;
     const out = { world, local, kind, boat, boatDoors: [], court: null, lane: null, gate: null, office: 'lo', docks: [], bays: [], trailers: [], stalls: [], lights: [], fences: [], props: [], back: null, wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
     const prop = (t, pu, pv, along, len, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len, w, h, color });
     const any = (l) => l[Math.floor(rng() * l.length)];
@@ -309,11 +309,25 @@
     const oEnd = out.office === 'lo' ? be.u0 : be.u1, inward = out.office === 'lo' ? 1 : -1;
     if (depth > 10 && !boat) {
       prop('dumpster', oEnd + inward * 1.6, be.v0 - 1.3, false, 1.9, 1.7, 1.25, any(['#2f5a3a', '#2f4566', '#3a3d42', '#6b4a2a']));
-      const np = shop ? 1 + Math.floor(rng() * 3) : Math.floor(rng() * 2);
+      const np = fish ? 0 : shop ? 1 + Math.floor(rng() * 3) : Math.floor(rng() * 2);
       for (let i = 0; i < np; i++) prop('pallets', oEnd + inward * (3.6 + i * 1.4), be.v0 - 0.75, false, 1.2, 1.0, 0.5 + Math.floor(rng() * 5) * 0.15, '#a88a5c');
     }
+    // a lobster pound or bait shop: lobster traps stacked along the front and down a side, an ice
+    // chest by the door, a board of buoys on the wall
+    if (fish) {
+      const nt = 1 + Math.floor(rng() * 3);
+      for (let i = 0; i < nt; i++) {
+        const tu = oEnd + inward * (4 + i * 2.4);
+        if ((inward > 0 && tu + 1.1 > be.u1) || (inward < 0 && tu - 1.1 < be.u0)) break;
+        prop('traps', tu, be.v0 - 0.55, false, 2, 0.6, 0.42 * (2 + Math.floor(rng() * 3)), '#3f7a4a');
+      }
+      const sideGap = laneLo ? gapLo : gapHi, su = laneLo ? be.u0 - 0.6 : be.u1 + 0.6, sl = Math.min(6, be.v1 - be.v0 - 2);
+      if (sideGap >= 1.6 && sl >= 2) prop('traps', su, be.v0 + 1 + sl / 2, true, sl, 0.6, 0.42 * 3, '#3f7a4a');
+      prop('icebox', (be.u0 + be.u1) / 2 - inward * 2.4, be.v0 - 0.6, false, 1.6, 0.8, 1.0, '#eef2f4');
+      prop('buoys', (be.u0 + be.u1) / 2 + inward * 1.6, be.v0 - 0.05, false, Math.min(2.4, (be.u1 - be.u0) / 4), 0.1, 2.5, '#8a7a65');
+    }
     // a workshop keeps a container or two down a side of the building, if there is room
-    if (shop && !boat) {
+    if (shop && !boat && !fish) {
       const sideGap = laneLo ? gapLo : gapHi, su = laneLo ? be.u0 - 1.4 : be.u1 + 1.4;
       const nc = sideGap >= 3.2 ? Math.min(Math.floor((be.v1 - be.v0) / 6.4), rng() < 0.6 ? 2 : 1) : 0;
       for (let i = 0; i < nc; i++) prop('container', su, be.v0 + 3.3 + i * 6.4, true, 6.06, 2.44, 2.59, any(CONTAINERS));

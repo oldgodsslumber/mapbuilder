@@ -1,6 +1,6 @@
 # Coastal New England regional pack — plan
 
-Status: **phases A (houses) and B (commerce) built** (2026-12-13); C–D to do. Second regional pack to get its own buildings, after Old Town Marblehead.
+Status: **phases A–C built** (2026-12-13); D (fish pier) to do. Second regional pack to get its own buildings, after Old Town Marblehead.
 
 ## Why this one next
 
@@ -36,7 +36,7 @@ coastal fill line added. **New** types use the existing building characters unle
 | **Office high** | Brick bank & office block (3), converted mill (2) | new ×2 | Mill = long 3–4 storey brick with a stair tower (`cupola`), the lot's industrial past reused |
 | **Industrial low** | Lobster pound (3), bait & tackle / fish house (3) | new ×2 | Lobster pound = low shed, tanks, crates and traps stacked out front |
 | **Industrial medium** | Fish processor (3), ice house & cold storage (2) | new ×2 | Fish processor = gable-roofed plant, loading doors |
-| **Industrial high** | Cannery (3), fish pier (2) | new ×2 | Fish pier sits only on lots that touch water; elsewhere its weight passes to the cannery |
+| **Industrial high** | Cannery (3), fish processor (1), cold storage (1), fish pier (2, phase D) | new | Fish pier sits only on lots that touch water; elsewhere its weight passes to the cannery |
 
 That comes to about **26 new building types**. All of them get the pack's wall, roof and
 colour lists, and their own lot sizes:
@@ -86,7 +86,7 @@ Suggested order, one commit each:
 
 - **A. Houses** (built): estate, low, medium, high (10 types plus stacked porches). This is most of what people will see.
 - **B. Commerce** (built): commercial low, medium, high (9 types plus trades and shack dressing).
-- **C. Office and industry**: office types and the fisheries industry types.
+- **C. Office and industry** (built): office types and the fisheries industry types.
 - **D. Fish pier**, if wanted.
 
 ## Decisions (2026-12-12)
@@ -113,3 +113,15 @@ Suggested order, one commit each:
 - Commercial lots: low 22×34, medium 16×28, high 26×32. The seafood restaurant (`minLot` 21×30) and
   harbour hotel (24×30) only land on the bigger lots, so they're uncommon.
 - Migration 23 → 24 adds the types and lots and re-types commercial buildings.
+
+## Phase C as built
+
+- Offices: office in a captain's house (low), shingled professional building (medium), brick bank
+  and office block (high), converted mill with a stair tower (high, `minLot` 24×30).
+- Fisheries: new `fishhouse` character for the lobster pound and the bait & tackle shop (a
+  workshop-sized yard with trap stacks, an ice chest and a buoy board instead of pallets and
+  containers, a hanging sign); fish processor and ice house / cold storage (`warehouse`); cannery
+  (`factory`, high only, `minLot` 40×50 so it isn't squeezed into a tower).
+- `type.odds.cupola` now works for any type, not only homes (the mill's stair tower).
+- Lots: office 18×30 / 20×30 / 26×34, industrial 26×40 / 36×50 / 50×70.
+- Migration 24 → 25 adds the types and lots and re-types offices and works.

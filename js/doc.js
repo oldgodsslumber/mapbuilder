@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 24;
+  const VERSION = 25;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -75,6 +75,27 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 24 -> 25: Coastal New England's offices (captain's-house offices, shingled professional
+    // buildings, brick bank blocks, converted mills) and fisheries (lobster pounds, bait shops,
+    // fish processors, cold storage, a cannery); their lot sizes. Offices and works pick again.
+    24(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary(), id = 'coastal-new-england';
+      for (const e of d.buildingTypes) {
+        if (e.id.startsWith('cne-') && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+      }
+      const nb = d.biomes.find((x) => x.id === id), ob = (lib.biomes || []).find((x) => x.id === id);
+      if (nb && ob) {
+        ob.lots = ob.lots || {};
+        for (const use of ['office', 'industrial']) ob.lots[use] = Object.assign({}, nb.lots[use], ob.lots[use] || {});
+      }
+      if ((w.zones || []).some((z) => z.use === 'office' || z.use === 'industrial')) w.pendingRelot = true;
+      if ((w.buildings || []).length) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'office', 'industrial'])];
+        w.pendingRelook = true;
+      }
+    },
     // 23 -> 24: Coastal New England's commerce: general stores, seafood shacks, ice cream stands and
     // village shops (low), Main Street shop rows, inns and seafood restaurants (medium), brick
     // blocks and a harbour hotel (high); its commercial lot sizes. Shops pick their type again.
