@@ -973,6 +973,10 @@
         if (!B.flatRoof(sroof)) roofOn(o, splan, poly, sroof, sfp);
         if (sc.spire > 0) o.spire = sc.spire;
         if (sc.structure) structureOf(o, sc);
+        // a part on the ground standing clear of the main part (a shed, a gazebo, a garage across
+        // the yard) stands on its own ground like a generated detached garage, not on the main
+        // part's floor level, where its pad would hang over falling ground
+        if (!sc.on && !o.z && fp.polygon.length >= 3 && !P.intersect([{ polygon: poly }], P.offset([{ polygon: fp.polygon }], 0.5), 0.01).length) o.detached = true;
         o.facades = poly.map((p, i) => facadeOf(B.sideRule(sc, i), r.windowStyle));
         secs.push(o);
       }
@@ -1528,8 +1532,14 @@
   MB.kinds.add({
     path: LOTS, layer: 'lots', order: 42,
     pick(ev) {
-      for (const l of D.list(LOTS)) if (G.pointInPoly(l.polygon, ev.x, ev.y)) return l;
-      return null;
+      // the smallest lot under the click: a building's own lot inside a bigger one is found first
+      let best = null, ba = Infinity;
+      for (const l of D.list(LOTS)) {
+        if (!G.pointInPoly(l.polygon, ev.x, ev.y)) continue;
+        const a = Math.abs(P.area(l.polygon));
+        if (a < ba) (best = l), (ba = a);
+      }
+      return best;
     },
     highlight: (ctx, l, color) => T.strokePoly(ctx, l.polygon, color, 0, 3, true),
     remove(l) {
@@ -1615,7 +1625,7 @@
     icon: '<path d="M4 21V9l8-6 8 6v12zM9 21v-6h6v6M9 11h1M14 11h1"/>',
     get hint() {
       if (T.opts.buildMode === 'lot') return 'Click the corners of a lot · click the first corner, double-click or press Enter to close · ' + (T.opts.lotWithBuilding !== false ? 'the chosen building goes on it (Build on lot)' : 'the lot stays empty (Build on lot is off)');
-      return curDesign() ? 'Click a lot to put this design on it, or click open ground to give it a lot of its own facing the nearest road' : 'Click a lot to put the chosen building type on it';
+      return curDesign() ? 'Click an empty lot or a building to give it this design · click open ground, or beside a building on its lot, to put it there on a lot of its own' : 'Click a lot to put the chosen building type on it';
     },
     pts: [], cur: null, hover: null,
     lotAt: (ev) => MB.kinds.byPath[LOTS].pick(ev),
@@ -1672,6 +1682,11 @@
         return;
       }
       let lot = this.lotAt(ev);
+      // a design clicked onto a lot that already has a building, away from that building, goes up
+      // beside it on a lot of its own (a café's restrooms and shelter on the same stretch of land);
+      // clicked onto the building itself, it changes that building's design
+      const there = lot && B.onLot(lot.id), onIt = there && there.resolved && there.resolved.footprint.length >= 3 && G.pointInPoly(there.resolved.footprint, ev.x, ev.y);
+      if (there && curDesign() && !onIt) lot = null;
       if (!lot && curDesign()) {
         // a design on open ground brings its own lot
         lot = Object.assign({ id: D.uid('lot', LOTS) }, B.freeLot(curDesign(), ev.x, ev.y));
