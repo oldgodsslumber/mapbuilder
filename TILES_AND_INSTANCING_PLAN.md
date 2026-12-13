@@ -105,3 +105,10 @@ Checks:
 - walk1 and walk2 pass (bumping into shrubs; shrubs not standable).
 
 `walk.js` indexes each placement's triangles.
+
+**1b (2026-12-13).** `O.designs(wins, designs)` in `js/openings.js` builds each opening in its own
+frame and shares a design among openings whose parts come out the same: 3,492 openings come
+down to 80 designs. The editor's close level still uses `O.build`. The cookbook's `OPCHECK=1`
+confirms the placed designs give back the drawn parts corner for corner (to 0.1 mm).
+
+Package: 240 MB → 172 MB after 1a, → 122 MB after 1b.

@@ -83,8 +83,8 @@
   // out of the wall, the door or glass at 0.07
   const FR = 0.11, DF = 0.04, DG = 0.07;
 
-  function door(m, w, r) {
-    const F = frameOf(w), W = w.w, Hh = w.h / 2, sd = hash(w.x, w.y, 1), sd2 = hash(w.x, w.y, 2), sd3 = hash(w.x, w.y, 3);
+  function door(m, w, r, F = frameOf(w)) {
+    const W = w.w, Hh = w.h / 2, sd = hash(w.x, w.y, 1), sd2 = hash(w.x, w.y, 2), sd3 = hash(w.x, w.y, 3);
     const hw = sd < 0.5 ? BRASS : sd < 0.8 ? BLACK : NICKEL, trim = w.frame, k = w.k;
     const fy = (y) => -Hh + y; // height above the door's foot
     // the casing round the door, proud of it, and a threshold at its foot
@@ -159,8 +159,8 @@
     }
   }
 
-  function windowParts(m, w) {
-    const F = frameOf(w), W = w.w, Hh = w.h / 2, trim = w.frame;
+  function windowParts(m, w, F = frameOf(w)) {
+    const W = w.w, Hh = w.h / 2, trim = w.frame;
     // the sill under the frame, standing out from the wall, and a cap over it
     box(m, F, -W / 2 - FR - 0.06, W / 2 + FR + 0.06, -Hh - FR - 0.05, -Hh - FR + 0.005, 0, 0.12, shade(trim, 0.96));
     box(m, F, -W / 2 - FR - 0.04, W / 2 + FR + 0.04, Hh + FR - 0.01, Hh + FR + 0.06, 0, 0.085, trim);
@@ -186,6 +186,51 @@
       }
     }
   }
+
+  // which openings get parts: 'door', 'window' or null (left as the middle level paints them)
+  const partsOf = (w) => {
+    const role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+    if (role > 2.65) return null; // shutters, boat-shed doors, signs: as they are
+    if (role >= 1.45) return 'door';
+    return Math.max(w.w, w.h) < 2.3 ? 'window' : null;
+  };
+  const roleOf = (w) => (w.role != null ? w.role : w.solid ? 2.2 : 1);
+
+  // The same parts for engines (TILES_AND_INSTANCING_PLAN.md 1b): each opening built in its own
+  // frame (u across = three x, v up = three y, d out of the wall = three z), and openings whose
+  // parts come out the same share one design, however many times a house repeats its windows.
+  // designs: a Map kept across calls (key -> index) and a list of { pos, nrm, col } (plain arrays).
+  // Returns the placements: [[design index, 3x4 row-major matrix (three space)], ...].
+  const LOCAL = frameOf({ x: 0, y: 0, z: 0, nx: 0, ny: -1 });
+  O.designs = function (wins, designs) {
+    designs.keys = designs.keys || new Map();
+    designs.list = designs.list || [];
+    const out = [];
+    for (const w of wins) {
+      const kind = partsOf(w);
+      if (!kind) continue;
+      const m = new Mesh();
+      if (kind === 'door') door(m, w, roleOf(w), LOCAL);
+      else windowParts(m, w, LOCAL);
+      if (!m.count) continue;
+      let h1 = 2166136261, h2 = 5381;
+      for (const a of [m.pos, m.col]) for (const v of a) {
+        const q = Math.round(v * 1e4);
+        h1 = Math.imul(h1 ^ q, 16777619);
+        h2 = (Math.imul(h2, 33) + q) | 0;
+      }
+      const key = m.pos.length + ':' + (h1 >>> 0) + ':' + (h2 >>> 0);
+      let d = designs.keys.get(key);
+      if (d == null) {
+        d = designs.list.length;
+        designs.keys.set(key, d);
+        designs.list.push({ pos: m.pos, nrm: m.nrm, col: m.col });
+      }
+      // the opening's frame (frameOf): u along (-ny, nx), d along (nx, ny), in three coordinates
+      out.push([d, [-w.ny, 0, w.nx, w.x, 0, 1, 0, w.z, -w.nx, 0, -w.ny, -w.y]]);
+    }
+    return out;
+  };
 
   // The parts of every opening within r of (x, y), as one geometry (null when there are none).
   // Big glass (shop fronts, offices, curtain walls) and signs are left as they are.
