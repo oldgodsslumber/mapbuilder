@@ -5216,8 +5216,35 @@
     sc.add(road);
     let mesh = null, inst = null, dead = false, need = true, yaw = 0.62, pitch = 0.36, zoom = 1, radius = 20, mid = [0, 4, 0];
     const info = { tris: 0, windows: 0 };
+    // the chosen wall: a see-through blue sheet just outside it, with a bright frame
+    const markMat = new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
+    const markLine = new THREE.LineBasicMaterial({ color: 0x4da3ff, depthTest: false });
+    let mark = null;
     const api = {
       info, canvas: rn.domElement,
+      // mark({a: [x, y], b: [x, y], z0, z1}) in map metres, or null to clear
+      mark(m) {
+        if (mark) {
+          sc.remove(mark);
+          mark.traverse((o) => o.geometry && o.geometry.dispose());
+          mark = null;
+        }
+        need = true;
+        if (!m) return;
+        const l = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) || 1, nx = (m.b[1] - m.a[1]) / l * 0.25, ny = -(m.b[0] - m.a[0]) / l * 0.25;
+        const P3 = (p, z) => new THREE.Vector3(p[0] + nx, z, -(p[1] + ny));
+        const c = [P3(m.a, m.z0), P3(m.b, m.z0), P3(m.b, m.z1), P3(m.a, m.z1)];
+        const g = new THREE.BufferGeometry().setFromPoints([c[0], c[1], c[2], c[0], c[2], c[3]]);
+        mark = new THREE.Group();
+        mark.add(new THREE.Mesh(g, markMat), new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(c), markLine));
+        mark.renderOrder = 5;
+        sc.add(mark);
+      },
+      // turn the camera to look at a wall whose outward normal (map x, y) is given, from a little to one side
+      face(nx, ny) {
+        yaw = Math.atan2(nx, -ny) + 0.4;
+        need = true;
+      },
       set(b, opts) {
         if (mesh) {
           sc.remove(mesh, inst);
@@ -5249,6 +5276,7 @@
       dispose() {
         dead = true;
         api.set(null);
+        api.mark(null);
         rn.dispose();
         rn.domElement.remove();
       },

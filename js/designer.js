@@ -6,6 +6,10 @@
 // A design is placed with the Place building tool; it still takes its colours and materials
 // from the biome unless they are fixed here.
 //
+// The window is laid out as choose, then change: one bar picks a part and one of its walls; the
+// drawing (Plan or Wall view) and the 3D view both mark the chosen wall in blue; the settings
+// column has three tabs (Building, the part, the wall) and opens the one for whatever was chosen.
+//
 // Outlines are in metres around the design's own origin, anticlockwise, side i running from
 // corner i to corner i+1. A hand-placed opening is {id, kind: 'window' | 'door', x, z, w, h}:
 // its middle is x metres along the side and z metres above the foot of its part.
@@ -17,7 +21,7 @@
   const vocab = MB.defaults.vocab;
   const Dz = (MB.designer = {});
   // sec: '' for the main part or a section's id. mode: 'plan' (outlines) or 'wall' (one side, face on).
-  const state = { id: null, sec: '', side: 0, mode: 'plan', tool: 'move', doorType: 'painted', open: null, root: null, modal: null, preview: null, draft: null, drawing: null, cursor: null, drag: null, biome: null, resolved: null, canvas: null, host3d: null, view: { cx: 0, cy: 0, s: 10 } };
+  const state = { id: null, sec: '', side: 0, mode: 'plan', tab: 'part', faced: null, tool: 'move', doorType: 'painted', open: null, root: null, modal: null, preview: null, draft: null, drawing: null, cursor: null, drag: null, biome: null, resolved: null, canvas: null, host3d: null, view: { cx: 0, cy: 0, s: 10 } };
 
   const SHAPES = {
     Rectangle: [[-9, -6], [9, -6], [9, 6], [-9, 6]],
@@ -71,7 +75,16 @@
     state.sec = '';
     state.side = d.frontSide || 0;
     state.mode = 'plan';
+    state.tab = 'part';
     state.open = state.drawing = null;
+    render();
+  }
+  // choose a part (sec: '' for the main part) and one of its walls, and open the settings tab for it
+  function choose(sec, side, tab) {
+    state.sec = sec;
+    state.side = side;
+    state.open = null;
+    if (tab) state.tab = tab;
     render();
   }
   function remove(d) {
@@ -119,6 +132,7 @@
     state.sec = sec.id;
     state.side = 0;
     state.mode = 'plan';
+    state.tab = 'part';
     state.open = null;
     upd(patch, 'Add section');
   }
@@ -335,8 +349,9 @@
   function wallView() {
     const d = shown(), p = part();
     const len = Math.max(1, sideLen(p, state.side)), fh = fhOf(d, p), H = p.floors * fh;
-    const s = Math.min((CW - 90) / len, (CH - 110) / H);
-    return { len, fh, H, s, x0: (CW - len * s) / 2, gy: CH - 55 };
+    const s = Math.min((CW - 90) / len, (CH - 150) / H);
+    // stood in the middle of the drawing, not down at its foot, with room above for the key
+    return { len, fh, H, s, x0: (CW - len * s) / 2, gy: Math.min(CH - 55, Math.max(110 + H * s, (CH + H * s) / 2 + 10)) };
   }
   const wallC = (v, x, z) => [v.x0 + x * v.s, v.gy - z * v.s];
   const wallW = (v, cx, cy) => [(cx - v.x0) / v.s, (v.gy - cy) / v.s];
@@ -543,11 +558,55 @@
       }
     }
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.fillText(partName(d, p) + ' · side ' + (state.side + 1) + (p === d && state.side === d.frontSide ? ' (front)' : '') + ' · ' + r1(v.len) + ' m wide, ' + r1(v.H) + ' m tall · seen from outside', CW / 2, 18);
+    ctx.fillText(partName(d, p) + ' · wall ' + (state.side + 1) + (p === d && state.side === d.frontSide ? ' (front)' : '') + ' · ' + r1(v.len) + ' m wide, ' + r1(v.H) + ' m tall · seen from outside', (CW + 104) / 2, 18);
     if (!hand) {
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
-      ctx.fillText('This wall follows its rule. Press “Edit by hand” to move, add or remove its doors and windows.', CW / 2, CH - 16);
+      ctx.fillText('Even rows: press “Place them by hand” to move, add or remove doors and windows one by one.', CW / 2, CH - 16);
     }
+    drawKey(ctx, d, p);
+  }
+  // a small plan in the corner of the wall view: which wall this is; click another to turn to it
+  function keyView(p) {
+    const box = 84, pad = 10, pts = p.footprint;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const q of pts) (x0 = Math.min(x0, q[0])), (x1 = Math.max(x1, q[0])), (y0 = Math.min(y0, q[1])), (y1 = Math.max(y1, q[1]));
+    const s = (box - 16) / Math.max(1, x1 - x0, y1 - y0), cx = pad + box / 2, cy = pad + box / 2;
+    return { box, pad, at: (q) => [cx + (q[0] - (x0 + x1) / 2) * s, cy - (q[1] - (y0 + y1) / 2) * s] };
+  }
+  function drawKey(ctx, d, p) {
+    const k = keyView(p), pts = p.footprint, n = pts.length;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(k.pad, k.pad, k.box, k.box);
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(k.pad + 0.5, k.pad + 0.5, k.box, k.box);
+    for (let i = 0; i < n; i++) {
+      const a = k.at(pts[i]), b = k.at(pts[(i + 1) % n]), on = i === state.side;
+      ctx.strokeStyle = on ? '#4da3ff' : p === d && i === d.frontSide ? '#e4572e' : 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = on ? 3.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.font = '10px system-ui, sans-serif';
+    ctx.fillText('click a wall', k.pad + k.box / 2, k.pad + k.box + 9);
+    ctx.font = '11px system-ui, sans-serif';
+  }
+  function hitKey(x, y) {
+    const p = partOf(cur(), state.sec);
+    if (!p) return -1;
+    const k = keyView(p), n = p.footprint.length;
+    if (x < k.pad || y < k.pad || x > k.pad + k.box || y > k.pad + k.box) return -1;
+    let best = -1, bd = 10;
+    for (let i = 0; i < n; i++) {
+      const a = k.at(p.footprint[i]), b = k.at(p.footprint[(i + 1) % n]);
+      const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1, t = U.clamp(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l2, 0, 1);
+      const dist = Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - y);
+      if (dist < bd) (bd = dist), (best = i);
+    }
+    return best;
   }
 
   function hitCorner(x, y) {
@@ -591,11 +650,14 @@
     else render();
   }
   function wallDown(e, x, y) {
+    const ki = hitKey(x, y);
+    if (ki >= 0) return ki !== state.side && choose(state.sec, ki, 'wall');
     if (!byHand()) return;
     const d = cur(), p = partOf(d, state.sec), v = wallView();
     const hit = hitOpening(x, y);
     if (hit) {
       state.open = hit.o.id;
+      state.tab = 'wall';
       state.draft = U.clone(d);
       state.drag = { open: hit.o.id, grip: hit.grip, sx: x, sy: y, from: U.clone(hit.o), moved: false };
       return render();
@@ -612,6 +674,7 @@
       : { kind: 'window', x: wx, z: floor * v.fh + v.fh * 0.55, w: spec[0], h: Math.min(spec[1], v.fh - 0.5) };
     const made = fitOpening(withIds([o])[0], v.len, v.H);
     state.open = made.id;
+    state.tab = 'wall';
     setOpenings((B.sideRule(p, state.side).openings || []).concat([made]), state.tool === 'door' ? 'Add door' : 'Add window');
   }
   function wallMove(e, x, y) {
@@ -662,7 +725,7 @@
       }
       const s = hitSide(x, y);
       if (s) {
-        if (s.i !== state.side) ((state.side = s.i), (state.open = null), render());
+        if (s.i !== state.side || state.tab !== 'wall') choose(state.sec, s.i, 'wall');
         return;
       }
       // a click on another part's wall picks that part; a drag inside this part slides the whole of it
@@ -671,10 +734,7 @@
         if (p === partOf(d, state.sec)) continue;
         const hs = hitSideOf(p, x, y);
         if (hs) {
-          state.sec = p === d ? '' : p.id;
-          state.side = hs.i;
-          state.open = null;
-          return render();
+          return choose(p === d ? '' : p.id, hs.i, 'wall');
         }
       }
       const mine = partOf(d, state.sec);
@@ -777,7 +837,21 @@
     }
     const pv = Dz.resolvePreview(d, state.biome);
     state.resolved = pv.building.resolved;
-    if (state.preview) state.preview.set(pv.building, { street: pv.street });
+    if (!state.preview) return;
+    state.preview.set(pv.building, { street: pv.street });
+    // the chosen wall, marked in blue; the camera turns to it when another wall is chosen
+    const r = state.resolved, sec = state.sec ? (r.sections || []).find((s) => s.id === state.sec) : null;
+    const poly = sec ? sec.footprint : r.footprint, n = poly ? poly.length : 0;
+    if (!n || (state.sec && !sec)) return state.preview.mark(null);
+    const i = U.clamp(state.side, 0, n - 1), a = poly[i], b = poly[(i + 1) % n];
+    const z0 = sec ? sec.z : 0, z1 = z0 + (sec ? sec.height : r.height);
+    state.preview.mark({ a, b, z0, z1 });
+    const key = state.id + '|' + state.sec + '|' + i;
+    if (state.faced !== key) {
+      state.faced = key;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      state.preview.face((b[1] - a[1]) / l, -(b[0] - a[0]) / l);
+    }
   }
 
   // ---- the settings column -------------------------------------------------------------------
@@ -798,40 +872,72 @@
     input.addEventListener('change', () => changeOpening(o.id, { color: input.value }, 'Change door colour'));
     return h('div', { class: 'lib-row dz-color' }, h('span', null, dt.role < 2 ? 'Frame colour' : 'Colour'), input, check('As it comes', !own, (on) => changeOpening(o.id, { color: on ? null : base }, 'Change door colour')));
   }
-  function settings(d) {
-    const p = partOf(d, state.sec), main = p === d;
-    const n = p.footprint.length, side = U.clamp(state.side, 0, n - 1), rule = B.sideRule(p, side), len = sideLen(p, side);
-    const res = state.resolved, fh = fhOf(d, p), hand = !!rule.openings;
+  // The settings column has three tabs, from the whole design down to one wall. Choosing a part
+  // or a wall anywhere (the bar above the drawing, the drawing itself) opens the tab for it.
+  const seg = (items, on, id) => h('span', { class: 'seg', id: id || null }, items.map(([key, label, fn, tip, bid]) => h('button', { class: 'btn small' + (key === on ? ' on' : ''), id: bid || null, title: tip || null, onclick: () => key !== on && fn() }, label)));
+  function wallLabel(d, p, i) {
+    return 'Wall ' + (i + 1) + (p === d && i === d.frontSide ? ' · front' : '');
+  }
+  function buildingTab(d) {
+    const res = state.resolved;
+    return [
+      section('What it is',
+        row('Counts as', ui.select(d.buildingType, D.list(B.TYPES).map((t) => [t.id, t.name]), (v) => upd({ buildingType: v }), { title: 'The building type the game sees' })),
+        row('Set back', ui.num(d.setback != null ? d.setback : null, { min: 0, max: 80, step: 0.5, placeholder: 'middle' }, (v) => upd({ setback: v == null ? null : U.clamp(v, 0, 80) }, 'Change setback')), 'm from the street'),
+        h('div', { class: 'note' }, 'Leave Set back empty to stand the building in the middle of its lot.'),
+        h('div', { class: 'checks wrap' }, check('Parking lot round it', !!d.parking, (on) => upd({ parking: on }, on ? 'Add parking lot' : 'Remove parking lot'), 'dz-parking')),
+        h('div', { class: 'checks wrap' }, FEATURES.map(([id, label]) => check(label, (d.features || []).includes(id), (on) => upd({ features: on ? [...(d.features || []), id] : d.features.filter((x) => x !== id) }), 'dz-feat-' + id)))),
+      section('Look',
+        row('Walls', ui.select(d.wallMaterial || '', [['', 'From the regional pack'], ...opts('wallMaterials')], (v) => upd({ wallMaterial: v || null }))),
+        row('Windows', ui.select(d.windowStyle || '', [['', 'From the regional pack'], ...opts('windowStyles')], (v) => upd({ windowStyle: v || null }))),
+        [d, ...(d.sections || [])].some((q) => !B.flatRoof(q.roof || 'flat') && !(q.spire > 0)) ? row('Roof', ui.select(d.roofMaterial || '', [['', 'From the regional pack'], ...opts('roofMaterials').filter((x) => x[0] !== 'membrane')], (v) => upd({ roofMaterial: v || null }))) : null,
+        colorRow(d, 'wallColor', 'Wall colour'),
+        colorRow(d, 'roofColor', 'Roof colour'),
+        colorRow(d, 'trimColor', 'Trim colour'),
+        row('Preview in', ui.select(state.biome || D.world.meta.baseBiome, D.list(B.BIOMES).map((x) => [x.id, x.name]), (v) => ((state.biome = v), render())), 'regional pack')),
+      res ? h('div', { class: 'note' }, `${Math.round(Math.abs(P.area(d.footprint)))} m² main footprint · ${1 + (d.sections || []).length} part${(d.sections || []).length ? 's' : ''} · ${r1(Math.max(d.floors * fhOf(d, d), ...(d.sections || []).map((s) => B.sectionBase(d, s) + s.floors * fhOf(d, s))))} m to the highest eaves`) : null,
+    ];
+  }
+  function partTab(d, p) {
+    const main = p === d, n = p.footprint.length, fh = fhOf(d, p);
     const carries = (d.sections || []).some((s) => s.on === (main ? 'main' : p.id));
-    const door = h('input', { type: 'range', min: 0.05, max: 0.95, step: 0.05, value: rule.door == null ? 0.5 : rule.door, id: 'dz-door-pos' });
-    door.addEventListener('change', () => setRule(side, { door: +door.value }));
-    const o = hand ? rule.openings.find((q) => q.id === state.open) : null;
     const base = main ? 0 : B.sectionBase(d, p);
     return [
       section(main ? 'Main part' : 'Section',
+        main ? h('div', { class: 'note' }, 'The part the building is placed by. Add a section for a tower, a wing or a smaller top floor.') : null,
         main ? null : row('Name', ui.text(p.name || '', (v) => updPart({ name: v || 'Section' }, 'Rename section'), { id: 'dz-sec-name', spellcheck: false })),
-        main ? null : row('Stands on', ui.select(p.on || '', standOptions(d, p), (v) => updPart({ on: v }, 'Move section')), base ? 'starts ' + r1(base) + ' m up' : 'starts at the ground'),
+        main ? null : row('Stands on', ui.select(p.on || '', standOptions(d, p), (v) => updPart({ on: v }, 'Move section')), base ? r1(base) + ' m up' : 'the ground'),
         row('Floors', ui.num(p.floors, { min: 1, max: 60, step: 1 }, (v) => v != null && updPart({ floors: U.clamp(Math.round(v), 1, 60) }))),
         row('Floor height', ui.num(fh, { min: 2.4, max: 12, step: 0.1 }, (v) => v != null && updPart({ floorHeight: U.clamp(v, 2.4, 12) })), 'metres'),
         row('Roof', ui.select(p.roof || 'flat', opts('roofTypes'), (v) => updPart({ roof: v }))),
-        row('Steeple', ui.num(p.spire || null, { min: 0, max: 80, step: 0.5, placeholder: 'none' }, (v) => updPart({ spire: v ? U.clamp(v, 0, 80) : 0 })), 'm tall; replaces the roof'),
+        row('Steeple', ui.num(p.spire || null, { min: 0, max: 80, step: 0.5, placeholder: 'none', title: 'A steeple this many metres tall takes the place of the roof' }, (v) => updPart({ spire: v ? U.clamp(v, 0, 80) : 0 })), 'm tall'),
         carries && !B.flatRoof(p.roof || 'flat') ? h('div', { class: 'note warn' }, 'Another section stands on this one: a flat roof here keeps this roof from poking up through it.') : null,
-        main && !B.flatRoof(d.roof) ? row('Roof material', ui.select(d.roofMaterial || '', [['', 'From the regional pack'], ...opts('roofMaterials').filter((x) => x[0] !== 'membrane')], (v) => upd({ roofMaterial: v || null }))) : null,
         !B.flatRoof(p.roof || 'flat') && n !== 4 ? h('div', { class: 'note' }, 'On this outline the roof is built one section per wing. An outline with odd angles gets a simple hip to a point, or a flat roof if it has dents.') : null,
-        main ? row('Counts as', ui.select(d.buildingType, D.list(B.TYPES).map((t) => [t.id, t.name]), (v) => upd({ buildingType: v })), 'for the game') : null,
-        main ? row('Set back', ui.num(d.setback != null ? d.setback : null, { min: 0, max: 80, step: 0.5, placeholder: 'middle' }, (v) => upd({ setback: v == null ? null : U.clamp(v, 0, 80) }, 'Change setback')), 'm from the street; empty stands it in the middle of its lot') : null,
-        main ? h('div', { class: 'checks wrap' }, check('Parking lot round it', !!d.parking, (on) => upd({ parking: on }, on ? 'Add parking lot' : 'Remove parking lot'), 'dz-parking')) : null,
-        main ? h('div', { class: 'checks wrap' }, FEATURES.map(([id, label]) => check(label, (d.features || []).includes(id), (on) => upd({ features: on ? [...(d.features || []), id] : d.features.filter((x) => x !== id) }), 'dz-feat-' + id))) : null,
+        h('div', { class: 'note' }, 'Change the outline in the Plan view: drag its corners, or pick a shape above the drawing.'),
         main ? null : h('div', { class: 'dz-sidenav' }, h('button', { class: 'btn small danger', id: 'dz-sec-del', onclick: removeSection }, 'Delete this section'))),
-      section(`Wall ${side + 1} of ${n} · ${r1(len)} m` + (main && side === d.frontSide ? ' · front' : ''),
+    ];
+  }
+  function wallTab(d, p) {
+    const main = p === d, n = p.footprint.length, side = U.clamp(state.side, 0, n - 1), rule = B.sideRule(p, side), len = sideLen(p, side);
+    const fh = fhOf(d, p), hand = !!rule.openings;
+    const door = h('input', { type: 'range', min: 0.05, max: 0.95, step: 0.05, value: rule.door == null ? 0.5 : rule.door, id: 'dz-door-pos' });
+    door.addEventListener('change', () => setRule(side, { door: +door.value }));
+    const o = hand ? rule.openings.find((q) => q.id === state.open) : null;
+    const toHand = () => ((state.mode = 'wall'), editByHand());
+    const toRule = () => {
+      if (rule.openings.length && !window.confirm('Go back to even rows on this wall? The doors and windows placed by hand here are thrown away (Undo brings them back).')) return;
+      backToRule();
+    };
+    return [
+      section(`Wall ${side + 1} of ${n} · ${r1(len)} m` + (main && side === d.frontSide ? ' · front' : '') + (main ? '' : ' · ' + partName(d, p)),
+        main ? h('div', { class: 'dz-sidenav' }, h('button', { class: 'btn small', id: 'dz-make-front', disabled: side === d.frontSide, title: 'The front faces the street when the design is placed', onclick: () => upd({ frontSide: side }, 'Set front') }, side === d.frontSide ? 'This is the front' : 'Make this the front')) : null,
+        h('div', { class: 'lib-h' }, 'Doors and windows'),
         h('div', { class: 'dz-sidenav' },
-          h('button', { class: 'btn small', id: 'dz-prev-side', onclick: () => ((state.side = (side + n - 1) % n), (state.open = null), render()) }, '◀ Previous'),
-          h('button', { class: 'btn small', id: 'dz-next-side', onclick: () => ((state.side = (side + 1) % n), (state.open = null), render()) }, 'Next ▶'),
-          main ? h('button', { class: 'btn small', id: 'dz-make-front', disabled: side === d.frontSide, title: 'The front faces the street when the design is placed', onclick: () => upd({ frontSide: side }, 'Set front') }, 'Make this the front') : null),
+          seg([['rule', 'Even rows', toRule, 'Windows in even rows and one door, laid out for you', 'dz-auto'], ['hand', 'By hand', toHand, 'Separate doors and windows you move, resize, add and remove in the Wall view', 'dz-hand']], hand ? 'hand' : 'rule', 'dz-wall-how')),
         hand
           ? [
-            h('div', { class: 'note' }, `Doors and windows on this wall are placed by hand: ${rule.openings.filter((q) => q.kind === 'window').length} windows, ${rule.openings.filter((q) => q.kind === 'door').length} doors.`),
-            h('div', { class: 'dz-sidenav' }, h('button', { class: 'btn small', id: 'dz-auto', title: 'Throw away the hand-placed doors and windows on this wall and go back to even rows', onclick: backToRule }, 'Back to automatic rows')),
+            h('div', { class: 'note' }, ((nw, nd) => `${nw} window${nw === 1 ? '' : 's'} and ${nd} door${nd === 1 ? '' : 's'}, placed by hand. `)(rule.openings.filter((q) => q.kind === 'window').length, rule.openings.filter((q) => q.kind === 'door').length) + (state.mode === 'wall' ? 'Click one in the drawing to change it, or use + Window and + Door above it.' : ''),
+              state.mode === 'wall' ? null : h('button', { class: 'btn small', id: 'dz-open-wall', onclick: () => ((state.mode = 'wall'), render()) }, 'Open the Wall view')),
             o ? [
               h('div', { class: 'lib-h' }, o.kind === 'door' ? 'Chosen door' : 'Chosen window'),
               row('Kind', ui.select(o.kind, [['window', 'Window'], ['door', 'Door']], (v) => changeOpening(o.id, v === 'door' ? { kind: 'door', door: state.doorType, h: Math.max(o.h, 2), z: Math.floor(o.z / fh) * fh + Math.max(o.h, 2) / 2 } : { kind: 'window' }))),
@@ -842,32 +948,31 @@
                 changeOpening(o.id, { door: v, w: dt.w, h: nh, z: Math.floor(o.z / fh) * fh + nh / 2 }, 'Change door type');
               }, { id: 'dz-door-type' })) : null,
               o.kind === 'door' ? doorColorRow(o) : null,
-              row('Along the wall', ui.num(r1(o.x), { min: 0, max: len, step: 0.1 }, (v) => v != null && changeOpening(o.id, { x: v })), 'metres from the left corner to its middle'),
-              row('Sill height', ui.num(r1(o.z - o.h / 2 - Math.floor(o.z / fh) * fh), { min: 0, max: fh, step: 0.05 }, (v) => v != null && changeOpening(o.id, { z: Math.floor(o.z / fh) * fh + v + o.h / 2 })), 'metres above the floor it is on (floor ' + (Math.floor(o.z / fh) + 1) + ')'),
+              row('From left', ui.num(r1(o.x), { min: 0, max: len, step: 0.1, title: 'Metres from the left corner to its middle' }, (v) => v != null && changeOpening(o.id, { x: v })), 'm to its middle'),
+              row('Sill height', ui.num(r1(o.z - o.h / 2 - Math.floor(o.z / fh) * fh), { min: 0, max: fh, step: 0.05 }, (v) => v != null && changeOpening(o.id, { z: Math.floor(o.z / fh) * fh + v + o.h / 2 })), 'm, floor ' + (Math.floor(o.z / fh) + 1)),
               row('Width', ui.num(r1(o.w), { min: 0.4, max: 30, step: 0.1 }, (v) => v != null && changeOpening(o.id, { w: v })), 'metres'),
               row('Height', ui.num(r1(o.h), { min: 0.4, max: 30, step: 0.1 }, (v) => v != null && changeOpening(o.id, { h: v, z: o.z - o.h / 2 + v / 2 })), 'metres'),
               h('div', { class: 'dz-sidenav' },
                 o.kind === 'window' && p.floors > 1 ? h('button', { class: 'btn small', id: 'dz-repeat', title: 'Put the same window in the same place on every other floor', onclick: () => repeatUp(o.id) }, 'Repeat on every floor') : null,
                 h('button', { class: 'btn small danger', id: 'dz-open-del', onclick: () => removeOpening(o.id) }, 'Remove')),
-            ] : h('div', { class: 'note' }, state.mode === 'wall' ? 'Click a door or window to choose it.' : 'Open the Wall view to move them.'),
+            ] : null,
           ]
           : [
-            check('Windows on this side', rule.windows, (on) => setRule(side, { windows: on }), 'dz-side-windows'),
+            check('Windows', rule.windows, (on) => setRule(side, { windows: on }), 'dz-side-windows'),
             rule.windows ? row('Window style', ui.select(rule.windowStyle || '', [['', 'Same as the building'], ...opts('windowStyles')], (v) => setRule(side, { windowStyle: v || null }))) : null,
-            rule.windows ? row('Spacing', ui.num(rule.spacing, { min: 0.8, max: 15, step: 0.1, placeholder: String(sideSpacing(d, p, side)) }, (v) => setRule(side, { spacing: v ? U.clamp(v, 0.8, 15) : null })), 'metres between windows; blank = the style’s own') : null,
-            check('Door on this side', rule.door != null, (on) => setRule(side, { door: on ? 0.5 : null }), 'dz-side-door'),
-            rule.door != null ? row('Door position', door, 'left to right along the wall') : null,
+            rule.windows ? row('Spacing', ui.num(rule.spacing, { min: 0.8, max: 15, step: 0.1, placeholder: String(sideSpacing(d, p, side)), title: 'Metres between windows; leave it empty for the style’s own' }, (v) => setRule(side, { spacing: v ? U.clamp(v, 0.8, 15) : null })), 'm apart') : null,
+            check('A door', rule.door != null, (on) => setRule(side, { door: on ? 0.5 : null }), 'dz-side-door'),
+            rule.door != null ? row('Door position', door, 'left to right') : null,
             rule.door != null ? row('Door type', ui.select(rule.doorType || 'painted', B.DOOR_LIST, (v) => setRule(side, { doorType: v }, 'Change door type'), { id: 'dz-rule-door-type' })) : null,
-            h('div', { class: 'dz-sidenav' }, h('button', { class: 'btn small', id: 'dz-hand', title: 'Turn this wall’s rows into separate doors and windows you can move, resize, add and remove', onclick: () => ((state.mode = 'wall'), editByHand()) }, 'Edit doors and windows by hand')),
           ]),
-      section('Look',
-        row('Walls', ui.select(d.wallMaterial || '', [['', 'From the regional pack'], ...opts('wallMaterials')], (v) => upd({ wallMaterial: v || null }))),
-        row('Windows', ui.select(d.windowStyle || '', [['', 'From the regional pack'], ...opts('windowStyles')], (v) => upd({ windowStyle: v || null }))),
-        colorRow(d, 'wallColor', 'Wall colour'),
-        colorRow(d, 'roofColor', 'Roof colour'),
-        colorRow(d, 'trimColor', 'Trim colour'),
-        row('Preview regional pack', ui.select(state.biome || D.world.meta.baseBiome, D.list(B.BIOMES).map((x) => [x.id, x.name]), (v) => ((state.biome = v), render())))),
-      res ? h('div', { class: 'note' }, `${Math.round(Math.abs(P.area(d.footprint)))} m² main footprint · ${1 + (d.sections || []).length} part${(d.sections || []).length ? 's' : ''} · ${r1(Math.max(d.floors * fhOf(d, d), ...(d.sections || []).map((s) => B.sectionBase(d, s) + s.floors * fhOf(d, s))))} m to the highest eaves`) : null,
+    ];
+  }
+  function settings(d) {
+    const p = partOf(d, state.sec), main = p === d;
+    const tab = (id, label) => h('button', { class: 'btn small' + (state.tab === id ? ' on' : ''), id: 'dz-tab-' + id, onclick: () => ((state.tab = id), render()) }, label);
+    return [
+      h('div', { class: 'seg dz-tabs' }, tab('building', 'Building'), tab('part', main ? 'Main part' : partName(d, p)), tab('wall', wallLabel(d, p, U.clamp(state.side, 0, p.footprint.length - 1)))),
+      state.tab === 'building' ? buildingTab(d) : state.tab === 'wall' ? wallTab(d, p) : partTab(d, p),
     ];
   }
 
@@ -897,18 +1002,21 @@
     const top = keep ? keep.scrollTop : 0;
     const p = d ? partOf(d, state.sec) : null, hand = p ? !!B.sideRule(p, state.side).openings : false;
     const shapeChips = Object.keys(SHAPES).map((name) => h('button', { class: 'chip', title: 'Replace this part’s outline with this shape', onclick: () => replaceOutline(U.clone(SHAPES[name]), 'Change outline') }, name));
-    const tab = (id, label, tip) => h('button', { class: 'chip' + (state.mode === id ? ' on' : ''), id: 'dz-mode-' + id, title: tip, onclick: () => ((state.mode = id), (state.drawing = null), render()) }, label);
+    const tab = (id, label, tip) => h('button', { class: 'btn small' + (state.mode === id ? ' on' : ''), id: 'dz-mode-' + id, title: tip, onclick: () => ((state.mode = id), (state.drawing = null), id === 'wall' && (state.tab = 'wall'), render()) }, label);
     const toolChip = (id, label, tip) => h('button', { class: 'chip' + (state.tool === id ? ' on' : ''), id: 'dz-tool-' + id, title: tip, onclick: () => ((state.tool = id), render()) }, label);
     const planTools = state.drawing
       ? [h('span', { class: 'dim' }, 'Drawing a new outline:'), h('button', { class: 'chip on', id: 'dz-finish', disabled: state.drawing.length < 3, onclick: finishDrawing }, 'Finish'), h('button', { class: 'chip', onclick: () => ((state.drawing = state.cursor = null), render()) }, 'Cancel')]
       : [h('span', { class: 'dim' }, 'Outline:'), ...shapeChips, h('button', { class: 'chip', id: 'dz-draw', title: 'Click out your own outline corner by corner', onclick: () => ((state.drawing = []), render()) }, 'Draw my own')];
     const wallTools = hand
       ? [toolChip('move', 'Move', 'Drag a door or window to move it; drag its handles to resize it'), toolChip('window', '+ Window', 'Click the wall to add a window'), toolChip('door', '+ Door', 'Click the wall to add a door of the kind picked beside this'),
-        ui.select(state.doorType, B.DOOR_LIST, (v) => ((state.doorType = v), (state.tool = 'door'), render()), { id: 'dz-new-door-type', title: 'The kind of door + Door adds' }), h('button', { class: 'chip', id: 'dz-auto2', title: 'Go back to even rows on this wall', onclick: backToRule }, 'Back to automatic')]
-      : [h('button', { class: 'chip on', id: 'dz-hand2', title: 'Turn this wall’s rows into separate doors and windows you can move, resize, add and remove', onclick: editByHand }, 'Edit by hand')];
+        ui.select(state.doorType, B.DOOR_LIST, (v) => ((state.doorType = v), (state.tool = 'door'), render()), { id: 'dz-new-door-type', title: 'The kind of door + Door adds' })]
+      : [h('button', { class: 'chip', id: 'dz-hand2', title: 'Turn this wall’s rows into separate doors and windows you can move, resize, add and remove', onclick: () => ((state.tab = 'wall'), editByHand()) }, 'Place them by hand')];
     const note = state.drawing ? 'Click each corner in turn; click the first corner again (or Finish) to close the outline. Hold Shift for 10 cm steps.'
-      : state.mode === 'wall' ? (hand ? 'Drag to move · drag the white handles to resize · right-click or Delete removes · arrow keys nudge · Shift for finer steps.' : 'The wall as its rule lays it out. Change the rule on the right, or press Edit by hand.')
-        : 'Drag a corner to move it · double-click a wall to add a corner · right-click a corner to remove it · click a wall to choose it' + (p !== d ? ' · drag inside a section to slide it' : '') + '. Blue ticks are windows, red blocks are doors.';
+      : state.mode === 'wall' ? (hand ? 'Click a door or window to choose it · drag to move · drag the white handles to resize · right-click or Delete removes · arrow keys nudge · Shift for finer steps.' : 'These doors and windows follow the even rows set in the Wall tab. Press Place them by hand to move, add or remove them one by one.')
+        : 'Click a wall to choose it · drag a corner to move it · double-click a wall to add a corner · right-click a corner to remove it' + (p !== d ? ' · drag inside a section to slide it' : '') + '. Blue ticks are windows, red blocks are doors; the chosen wall is blue here and in 3D.';
+    // one bar for choosing what to work on: a part, then one of its walls
+    const parts = d ? [d, ...(d.sections || [])] : [];
+    const wallChips = p ? p.footprint.map((_, i) => h('button', { class: 'chip small' + (i === state.side ? ' on' : ''), id: 'dz-side-' + i, title: r1(sideLen(p, i)) + ' m' + (p === d && i === d.frontSide ? ' · faces the street' : ''), onclick: () => choose(state.sec, i, 'wall') }, String(i + 1) + (p === d && i === d.frontSide ? ' front' : ''))) : [];
     state.root.replaceChildren(
       h('div', { class: 'lib-main' },
         h('div', { class: 'lib-list' },
@@ -919,14 +1027,16 @@
             ui.text(d.name, (v) => v && upd({ name: v }, 'Rename design'), { class: 'lib-name', id: 'dz-name', spellcheck: false }),
             h('button', { class: 'btn small', onclick: () => add(d) }, 'Duplicate'),
             h('button', { class: 'btn small danger', onclick: () => remove(d) }, 'Delete')),
-          h('div', { class: 'dz-tools', id: 'dz-parts' },
-            h('span', { class: 'dim' }, 'Parts:'),
-            [d, ...(d.sections || [])].map((q) => h('button', { class: 'chip' + (q === p ? ' on' : ''), title: q === d ? 'The main part: the one the design is placed by' : 'A section with its own outline, floors and roof', onclick: () => ((state.sec = q === d ? '' : q.id), (state.side = q === d ? d.frontSide : 0), (state.open = null), render()) },
+          h('div', { class: 'dz-tools dz-pick', id: 'dz-parts' },
+            h('span', { class: 'dz-step' }, 'Part'),
+            parts.map((q) => h('button', { class: 'chip' + (q === p ? ' on' : ''), title: q === d ? 'The main part: the one the design is placed by' : 'A section with its own outline, floors and roof', onclick: () => choose(q === d ? '' : q.id, q === d ? d.frontSide : 0, 'part') },
               partName(d, q) + ' · ' + q.floors + ' fl' + (q !== d && q.on ? ' ↑' : ''))),
-            h('button', { class: 'chip', id: 'dz-add-sec', title: 'Add a section with its own outline and number of floors, on top of the part chosen now. It can be set down on the ground beside it instead.', onclick: addSection }, '+ Add a section')),
+            h('button', { class: 'chip', id: 'dz-add-sec', title: 'Add a section with its own outline and number of floors, on top of the part chosen now. It can be set down on the ground beside it instead.', onclick: addSection }, '+ Section'),
+            h('span', { class: 'dz-step' }, 'Wall'),
+            wallChips),
           h('div', { class: 'dz-split' },
             h('div', { class: 'dz-pane' },
-              h('div', { class: 'dz-tools' }, tab('plan', 'Plan', 'The outlines, seen from above'), tab('wall', 'Wall', 'The chosen wall, face on: place its doors and windows'), h('span', { class: 'dz-gap' }), state.mode === 'wall' && !state.drawing ? wallTools : planTools),
+              h('div', { class: 'dz-tools' }, h('span', { class: 'seg' }, tab('plan', 'Plan', 'The outlines, seen from above'), tab('wall', 'Wall', 'The chosen wall, face on: place its doors and windows')), h('span', { class: 'dz-gap' }), state.mode === 'wall' && !state.drawing ? wallTools : planTools),
               state.canvas,
               h('div', { class: 'note' }, note)),
             h('div', { class: 'dz-pane' }, state.host3d)))
@@ -945,9 +1055,11 @@
     state.sec = '';
     state.side = first ? first.frontSide : 0;
     state.mode = 'plan';
+    state.tab = 'part';
+    state.faced = null;
     state.tool = 'move';
     state.open = state.drawing = state.draft = state.drag = state.preview = null;
-    state.root = h('div', { class: 'designer' });
+    state.root = h('div', { class: 'designer building-designer' });
     state.canvas = h('canvas', { class: 'dz-canvas' });
     state.host3d = h('div', { class: 'dz-preview' }, h('div', { class: 'dz-preview-hint' }, 'Drag to turn · scroll to zoom'));
     bindCanvas(state.canvas);
