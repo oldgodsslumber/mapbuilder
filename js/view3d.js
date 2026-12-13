@@ -7865,6 +7865,22 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     addBuilding(new Geo(false, false), wins, b);
     return { wins, lift: onFoundation(B.type(b.buildingType), b.resolved) ? FOUND_LIFT : 0 };
   };
+  // The building "cookbook" for engines (Godot template spike): the editor's own geometry for one
+  // building, as plain arrays. pos/col: 3 numbers per corner (three's axes: x east, y up, z south;
+  // colours linear); uv: 2 per corner into the pattern sheet (V3.sheetRows); wins: the painted
+  // doors and windows (the window shader's records). cookbookReady hands in three.js where there
+  // is no browser to load it (only its triangulator is used).
+  V3.cookbookReady = async (three) => {
+    if (three && !THREE) THREE = three;
+    else await loadThree();
+    return true;
+  };
+  V3.buildingParts = function (b) {
+    if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
+    const geo = new Geo(false, true), wins = [];
+    addBuilding(geo, wins, b);
+    return { pos: geo.pos, col: geo.col, uv: geo.uv, wins };
+  };
   // What js/walk.js needs from the 3D view (walking around the map as a person).
   V3.walkHost = () => ({
     THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,
