@@ -697,7 +697,9 @@
       else if (roof === 'gable' && ratio < 1.15 && allowed('hip')) roof = 'hip'; // near-square
     }
     const picked = roof; // before the outline has its say: a wing piece may still carry it
-    const stately = type.id === 'mansion' || !!type.grand; // a grand house is never left flat-topped by its lot's shape
+    // a grand house, or a type that never has a flat roof (a Cape, a colonial), is not left
+    // flat-topped by its lot's shape: it gets a hip climbing in from every wall instead
+    const stately = type.id === 'mansion' || !!type.grand || !roofOpts.some((o) => B.flatRoof(o.v));
     if (fp && !B.flatRoof(roof)) {
       if (!plan || (plan.kind === 'skin' && !has('roof') && !stately)) roof = 'flat'; // left to chance, an outline with dents stays flat
       else if (plan.kind === 'tent') roof = 'hip'; // odd angles: every wall gets a slope up to one point
@@ -782,10 +784,14 @@
     const fr = B.rng(seed, 'features');
     const feats = [];
     const residential = (type.fills || []).some((f) => f.use === 'residential');
-    if (residential && r.floors <= 3 && fr() < 0.45) feats.push('porch');
-    if (residential && r.floors <= 3 && roof !== 'flat' && fr() < 0.5) feats.push('chimney');
-    if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < 0.3 && residential) feats.push('dormers');
+    // a type may set its own odds (type.odds): a Cape nearly always has its chimney, a captain's
+    // house now and then a widow's walk (the cupola)
+    const od = type.odds || {};
+    if (residential && r.floors <= 3 && fr() < (od.porch != null ? od.porch : 0.45)) feats.push('porch');
+    if (residential && r.floors <= 3 && roof !== 'flat' && fr() < (od.chimney != null ? od.chimney : 0.5)) feats.push('chimney');
+    if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < (od.dormers != null ? od.dormers : 0.3) && residential) feats.push('dormers');
     if (B.flatRoof(roof) && fr() < 0.6) feats.push('ac-units');
+    if (od.cupola && residential && !B.flatRoof(roof) && fr() < od.cupola) feats.push('cupola');
     // the pieces only this kind of building has
     const ch = B.character(type);
     if (ch === 'church') feats.push('steeple');

@@ -1,6 +1,6 @@
 # Coastal New England regional pack — plan
 
-Status: **plan, not built** (2026-12-12). Second regional pack to get its own buildings, after Old Town Marblehead.
+Status: **phase A (houses) built** (2026-12-12); B–D to do. Second regional pack to get its own buildings, after Old Town Marblehead.
 
 ## Why this one next
 
@@ -27,18 +27,18 @@ coastal fill line added. **New** types use the existing building characters unle
 | **Residential estate** | Shingle Style cottage (3), sea captain's mansion (2) | new ×2, `grand` | Big weathered-shingle summer houses with gambrel, cross-gable or hip roofs, wide porches and wings; captain's houses are hip-roofed with a cupola as the widow's walk |
 | **Residential low** | Cape Cod house (5), shingle cottage (3), farmhouse with ell (1) | new ×3 | Cape = 1½ storeys, steep gable, central chimney, dormers half the time; cottage = 1½–2 storeys, porch; farmhouse = 2 storeys plus a lower ell (`notch`) |
 | **Residential medium** | Cape Cod house (2), shingle cottage (2), sea captain's house (3), Victorian village house (2) | new ×2 | Captain's house = 2½ storeys, hip or gable, cupola now and then; Victorian = cross-gable, porch |
-| **Residential high** | Triple-decker (3), converted inn apartments (2), harbour condos (1) | new ×3 | Triple-decker = the Gloucester / New Bedford 3-flat, flat or low-gable roof with stacked porches; condos = 3 storeys, shingle, gable |
+| **Residential high** | Two-family (5), three-family (2), old inn now apartments (1) | new ×3 | Called two- and three-families locally; mostly two-families. Gable end to the street, a porch on every floor (`stackedPorches`) |
 | **Commercial low** | General store (3), seafood shack (3), ice cream stand (1), village shop (3) | new ×4 | Seafood shack = 1 storey, picnic tables, a big sign; general store = porch along the front, gable end to the street |
 | **Commercial medium** | Main Street shop row (5), inn / B&B (2), seafood restaurant (2) | new ×3 | Shop row = 2–3 storeys, flush to the sidewalk, trades: gifts, galleries, outfitters, chandlery; inn = big porch, `portico` |
 | **Commercial high** | Brick Main Street block (4), harbour hotel (2) | new ×2 | Brick block = 3–4 storeys, flat or parapet, shopfronts below; harbour hotel = 3–4 storeys, shingle, long porches (not the generic hotel tower) |
 | **Office low** | Office in a captain's house (5) | new | Same idea as Old Town's office: a house with a sign and a small car park behind |
 | **Office medium** | Office in a captain's house (2), shingled professional building (3) | new | 2–3 storeys, shingle, gable, small car park to the side |
 | **Office high** | Brick bank & office block (3), converted mill (2) | new ×2 | Mill = long 3–4 storey brick with a stair tower (`cupola`), the lot's industrial past reused |
-| **Industrial low** | Boat repair shop (3), lobster pound (3), bait & tackle / fish house (2) | **reuse** boat-shop + new ×2 | Lobster pound = low shed, tanks, crates and traps stacked out front |
-| **Industrial medium** | Wooden boat builder (2), boat storage yard (3), fish processor (3) | **reuse** ×2 + new | Fish processor = gable-roofed plant, ice house, loading doors |
-| **Industrial high** | Boat storage yard (3), cannery / cold storage (3), fish pier (2) | **reuse** + new ×2 | Fish pier sits only on lots that touch water; elsewhere its weight passes to the cannery |
+| **Industrial low** | Lobster pound (3), bait & tackle / fish house (3) | new ×2 | Lobster pound = low shed, tanks, crates and traps stacked out front |
+| **Industrial medium** | Fish processor (3), ice house & cold storage (2) | new ×2 | Fish processor = gable-roofed plant, loading doors |
+| **Industrial high** | Cannery (3), fish pier (2) | new ×2 | Fish pier sits only on lots that touch water; elsewhere its weight passes to the cannery |
 
-That comes to about **24 new building types and 3 reused**. All of them get the pack's wall, roof and
+That comes to about **26 new building types**. All of them get the pack's wall, roof and
 colour lists, and their own lot sizes:
 
 ```
@@ -84,15 +84,21 @@ New pieces, smallest first:
 
 Suggested order, one commit each:
 
-- **A. Houses**: estate, low, medium, high (9 types plus stacked porches). This is most of what people will see.
+- **A. Houses** (built): estate, low, medium, high (10 types plus stacked porches). This is most of what people will see.
 - **B. Commerce**: commercial low, medium, high (9 types plus trades and shack dressing).
-- **C. Office and industry**: office types, industrial new types, plus coastal fills for the 3 boat types.
+- **C. Office and industry**: office types and the fisheries industry types.
 - **D. Fish pier**, if wanted.
 
-## Open questions
+## Decisions (2026-12-12)
 
-- Should the boat types (repair shop, builder, storage yard) also fill Coastal New England industrial
-  zones, or stay unique to Old Town? The plan assumes they're shared, since Gloucester-style harbours have them too.
-- Fish pier: build it in phase D, or leave piers to hand placement?
-- Should triple-deckers be in the pack at all? They're accurate for the bigger harbour cities (Gloucester,
-  New Bedford, Portland) but not for a postcard village.
+- Boat types stay unique to Old Town; the coastal pack's industry is fisheries instead.
+- Fish pier: build it (phase D).
+- Two- and three-families stay, mostly two-families.
+
+## Phase A as built
+
+- `type.odds` (porch / chimney / dormers / cupola) and `type.porchKinds` let a type set its own features.
+- `type.stackedPorches`: the front porch repeats on each floor under one roof (yard.js).
+- A type with no flat roof in its list is never flattened by an odd lot outline (it gets a hip
+  over the outline), the same as grand houses.
+- Migration 22 → 23 adds the `cne-*` types and residential lots, and re-types homes.

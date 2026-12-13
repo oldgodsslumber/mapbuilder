@@ -195,7 +195,7 @@
     const oldTown = r.biome === 'old-town-marblehead', grand = !!type && (type.id === 'mansion' || !!type.grand);
     if (y.porch && y.porch !== 'none') out.front = y.porch;
     else if (!y.porch && house && (r.features || []).includes('porch'))
-      out.front = oldTown ? pickW([['stoop', 6], ['door', 4]]) : grand ? pickW([['door', 3], ['full', 2]]) : pickW([['door', 45], ['full', 35], ['stoop', 20]]);
+      out.front = type && Array.isArray(type.porchKinds) ? pickW(type.porchKinds) : oldTown ? pickW([['stoop', 6], ['door', 4]]) : grand ? pickW([['door', 3], ['full', 2]]) : pickW([['door', 45], ['full', 35], ['stoop', 20]]);
     const rear = house ? (Y.extraDoors(b, Y.ccw(r.footprint)).find((x) => x.side === 'rear') || null) : null;
     // a roomy property (an estate's lot, a mansion) gets a bigger deck, and gets one more often
     const lot = b.lot && D.get('lots', b.lot);
@@ -242,7 +242,7 @@
   function makeExtras(b) {
     const y = b.yard || {}, r = b.resolved;
     if (!r || !r.footprint) return null;
-    const pr = Y.porches(b);
+    const pr = Y.porches(b), type = MB.buildings.type(b.buildingType);
     if (!(pr.front || pr.back || y.awning || y.carport)) return null;
     // steps: [{x, y, nx, ny, hw, z, open}] down from z (above the floor) to the ground, out along
     //        (nx, ny); `open` (an open deck's) are wooden stairs when they climb high
@@ -322,12 +322,30 @@
       }
       // a roofed porch: slim columns on a base, with a capital, carry a beam; the roof slopes down to
       // it from the wall, tucked in under the eaves
-      const top = Math.min(2.45, fh - 0.55), hi = Math.min(fh - 0.08, top + dp * 0.35), n = Math.max(2, Math.round(W / 2.6) + 1), posts = [];
+      // a two- or three-family's front (type.stackedPorches): the same porch again on each floor
+      // above, a deck and a rail on every level, the posts running up to one roof over the top one
+      const stack = front && type && type.stackedPorches ? Math.max(1, Math.min(r.floors | 0, 3)) : 1, lift = (stack - 1) * fh;
+      const top = Math.min(2.45, fh - 0.55) + lift, hi = Math.min(fh - 0.08, top - lift + dp * 0.35) + lift, n = Math.max(2, Math.round(W / 2.6) + 1), posts = [];
       for (let i = 0; i < n; i++) posts.push(c - W / 2 + 0.1 + ((W - 0.2) * i) / (n - 1));
       for (const s2 of posts) {
         box(s2, dp - 0.1, 0.075, 0.075, deckTop, z(0.22), 'trim');
         box(s2, dp - 0.1, 0.05, 0.05, z(0.22), top - 0.32, 'trim');
         box(s2, dp - 0.1, 0.07, 0.07, top - 0.32, top - 0.2, 'trim');
+      }
+      for (let k = 1; k < stack; k++) {
+        const L = k * fh;
+        box(c, dp / 2, W / 2, dp / 2, L - 0.28, L - 0.05, 'deck'); // the floor of the porch above, its edge a band
+        box(c, dp - 0.1, W / 2, 0.07, L - 0.4, L - 0.2, 'trim');
+        const ra = (s0, o0, s1, o1) => {
+          const l = Math.hypot(s1 - s0, o1 - o0), alongS = Math.abs(s1 - s0) >= Math.abs(o1 - o0), ms = (s0 + s1) / 2, mo = (o0 + o1) / 2;
+          box(ms, mo, alongS ? l / 2 : 0.04, alongS ? 0.04 : l / 2, L + 0.85, L + 0.92, 'trim');
+          box(ms, mo, alongS ? l / 2 : 0.025, alongS ? 0.025 : l / 2, L + 0.03, L + 0.08, 'trim');
+          const nb = Math.round(l / 0.12);
+          for (let i = 1; i < nb; i++) box(s0 + ((s1 - s0) * i) / nb, o0 + ((o1 - o0) * i) / nb, 0.017, 0.017, L + 0.08, L + 0.85, 'trim');
+        };
+        ra(sL, oF, sR, oF);
+        ra(sL, 0.05, sL, oF);
+        ra(sR, 0.05, sR, oF);
       }
       box(c, dp - 0.1, W / 2, 0.07, top - 0.2, top, 'trim');
       const ov = 0.3, lo = hi + ((top - hi) * (dp + ov)) / (dp - 0.1);
