@@ -166,3 +166,43 @@ they don't have today.
 - **Terrain near cut walls and portals shows steep facets**, because of the terrain mesh
   resolution.
 - Rail is still on fixed grades (phase 3), and the export has no `structure` field yet.
+
+## As built: phase 2, bridge styles (2026-12-13, ?v=205)
+
+**Data:** a segment may carry `bridgeStyle` (`beam` / `truss` / `girder` / `arch` / `trestle`)
+and `railing` (`parapet` / `steel` / `stone` / `timber` / `none`). Missing means Auto.
+
+**Auto** (`Lv.autoStyle`) looks at the whole bridge, not one segment: `Lv.bridgeSpan` follows
+the bridge through plain two-way nodes into the next segments, so one bridge gets one style.
+- a dirt road gets a timber trestle;
+- divided roads, ramps, highways and roads of 4+ lanes get a concrete beam (a truss past 240 m);
+- in the rural and Pacific Northwest regional packs, short bridges (45 m or less) are trestles;
+- in the stone-built regional packs (old-town, coastal New England, classic Northeast urban),
+  bridges up to 90 m are stone arches, longer ones trusses;
+- anywhere else a beam, or a truss past 160 m.
+The railing follows the style unless set.
+
+**3D (view3d `bridges()` / `bridgeRun()`):** each bridge stretch of a segment is built in its style:
+- **beam:** slab on a box girder, hammerhead piers about every 32 m;
+- **truss:** Pratt through-truss in 6 m panels with top bracing, concrete piers about every
+  60 m; under 40 m it is a pony truss (low, no top bracing);
+- **girder:** deep steel plate girders with stiffeners on steel bents every 15 m (the El);
+- **arch:** stone spandrel walls down to round arches about 16 m apart, a lighter ring stone,
+  stone piers;
+- **trestle:** timber stringers on bents of four posts every 5 m, outer posts battered,
+  X-braced when over 3 m tall.
+Every style has abutments at the true ends of the bridge. Where a bridge carries on into the
+next segment the end is left open: no abutment, and a truss's chord runs straight on.
+Cut walls and tunnel portals are stone in the stone-built regional packs, concrete elsewhere.
+
+**Inspector:** "Bridge style" (shows "Auto (steel truss)" etc.) and "Railing", shown for any
+road that is a bridge somewhere.
+
+**Tests:** bs1.mjs builds a 220 m road on open ground, its middle raised 11 m, in each style,
+with side and close renders, a railing override and the inspector. lv1, lv2 and cw2 still pass.
+
+**Known gaps:**
+- The water bridges already on maps now take their Auto style too (Marblehead's go stone or truss).
+- Elevated rail still uses its own plain deck (phase 3).
+- At a raised junction of 3 or more roads the arms are styled each on their own.
+- Export `bridge: {style, railing, spans}` is still to do (section 3).

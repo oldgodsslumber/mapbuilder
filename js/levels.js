@@ -95,6 +95,70 @@
   // A key that changes whenever a segment's heights do, for caches of things along it.
   Lv.key = (seg) => (Lv.leveled(seg) ? Lv.of(R.node(seg.from)) + '/' + Lv.of(R.node(seg.to)) + '/' + (seg.structure || '') : '');
 
+  // ---- bridge styles (BRIDGES_PLAN.md phase 2) -----------------------------------------------
+  // A segment may carry bridgeStyle and railing ('' / missing = Auto). Auto picks from the longest
+  // bridge stretch, the road type and the regional pack where the bridge stands.
+  Lv.BRIDGE_STYLES = [['', 'Auto'], ['beam', 'Concrete beam'], ['truss', 'Steel truss'], ['girder', 'Steel girder'], ['arch', 'Stone arch'], ['trestle', 'Timber trestle']];
+  Lv.RAILINGS = [['', 'As the style'], ['parapet', 'Concrete parapet'], ['steel', 'Steel rail'], ['stone', 'Stone wall'], ['timber', 'Timber'], ['none', 'None']];
+  Lv.STYLE_RAILING = { beam: 'parapet', truss: 'steel', girder: 'steel', arch: 'stone', trestle: 'timber' };
+  Lv.STONE_PACKS = new Set(['old-town-marblehead', 'coastal-new-england', 'classic-northeast-urban']); // stone arches, stone portals
+  Lv.TIMBER_PACKS = new Set(['rural-farmland', 'pacific-northwest']);
+  const styleName = (id) => (Lv.BRIDGE_STYLES.find((x) => x[0] === id) || [0, id])[1];
+  // where along a segment it is a bridge: [{s0, s1, mid: [x, y]}], from its profile
+  Lv.bridgeRuns = (seg) => {
+    const Tn = MB.terrain;
+    if (!Tn) return [];
+    const prof = Tn.roadProfile(seg), out = [];
+    for (let i = 0; i < prof.length; i++) {
+      if (!prof[i].bridge) continue;
+      let j = i;
+      while (j + 1 < prof.length && prof[j + 1].bridge) j++;
+      const m = prof[(i + j) >> 1];
+      out.push({ s0: prof[Math.max(0, i - 1)].s, s1: prof[Math.min(prof.length - 1, j + 1)].s, mid: [m.x, m.y] });
+      i = j;
+    }
+    return out;
+  };
+  // The whole length of the bridge a run belongs to: a bridge carried on through a node into the
+  // next segment (and on) counts as one, so one bridge gets one style.
+  Lv.bridgeSpan = (seg, run) => {
+    let total = run.s1 - run.s0;
+    const len = MB.terrain.roadProfile(seg).slice(-1)[0].s;
+    const walk = (s, nodeId) => {
+      for (let guard = 0; guard < 30; guard++) {
+        const at = R.segsAt(nodeId);
+        if (at.length !== 2) return;
+        const nx = at.find((o) => o.id !== s.id);
+        const runs = Lv.bridgeRuns(nx), nlen = MB.terrain.roadProfile(nx).slice(-1)[0].s, fromStart = nx.from === nodeId;
+        const r = runs.find((q) => (fromStart ? q.s0 < 0.5 : q.s1 > nlen - 0.5));
+        if (!r) return;
+        total += r.s1 - r.s0;
+        if (fromStart ? r.s1 < nlen - 0.5 : r.s0 > 0.5) return;
+        s = nx;
+        nodeId = fromStart ? nx.to : nx.from;
+      }
+    };
+    if (run.s0 < 0.5) walk(seg, seg.from);
+    if (run.s1 > len - 0.5) walk(seg, seg.to);
+    return total;
+  };
+  Lv.packAt = (x, y) => (MB.buildings && MB.buildings.biomeAt ? MB.buildings.biomeAt(x, y) : '') || '';
+  Lv.autoStyle = (seg, run) => {
+    const t = R.type(seg), d = R.dims(seg, t), span = run ? Lv.bridgeSpan(seg, run) : 0, pack = run ? Lv.packAt(run.mid[0], run.mid[1]) : '';
+    if (t.surface === 'dirt') return 'trestle';
+    if (t.divided || t.ramp || t.id === 'highway' || d.lanes >= 4) return span > 240 ? 'truss' : 'beam';
+    if (Lv.TIMBER_PACKS.has(pack) && span <= 45) return 'trestle';
+    if (Lv.STONE_PACKS.has(pack)) return span <= 90 ? 'arch' : 'truss';
+    return span > 160 ? 'truss' : 'beam';
+  };
+  // {style, railing, auto, styleAuto} for one bridge stretch of a segment (the longest when no run given)
+  Lv.bridgeOf = (seg, run) => {
+    if (!run) run = Lv.bridgeRuns(seg).sort((p, q) => q.s1 - q.s0 - (p.s1 - p.s0))[0];
+    const auto = Lv.autoStyle(seg, run), style = seg.bridgeStyle || auto;
+    return { style, railing: seg.railing || Lv.STYLE_RAILING[style] || 'parapet', auto: !seg.bridgeStyle, styleAuto: auto };
+  };
+  Lv.styleName = styleName;
+
   // ---- edits --------------------------------------------------------------------------------
 
   // Set the level of some road nodes (in a transaction of its own).
@@ -180,6 +244,17 @@
     const st = new Set(segs.map((s) => s.structure || ''));
     out.push(ui.field('Built as', ui.select(st.size === 1 ? [...st][0] : 'mixed', (st.size === 1 ? [] : [['mixed', 'Mixed']]).concat(Lv.STRUCTURES), (v) => v !== 'mixed' &&
       D.transact('Change how the road is built', () => segs.forEach((s) => D.update(R.SEGS, s.id, { structure: v || undefined }))))));
+    // bridge style and railing, where any of them is a bridge somewhere
+    const bridged = segs.filter((sg) => Lv.bridgeRuns(sg).length);
+    if (bridged.length) {
+      const bs = new Set(bridged.map((sg) => sg.bridgeStyle || '')), rl = new Set(bridged.map((sg) => sg.railing || ''));
+      const autoName = bridged.length === 1 ? 'Auto (' + styleName(Lv.bridgeOf(bridged[0]).styleAuto).toLowerCase() + ')' : 'Auto';
+      const styles = Lv.BRIDGE_STYLES.map(([v, n]) => [v, v ? n : autoName]);
+      out.push(ui.field('Bridge style', ui.select(bs.size === 1 ? [...bs][0] : 'mixed', (bs.size === 1 ? [] : [['mixed', 'Mixed']]).concat(styles), (v) => v !== 'mixed' &&
+        D.transact('Change bridge style', () => bridged.forEach((sg) => D.update(R.SEGS, sg.id, { bridgeStyle: v || undefined }))))));
+      out.push(ui.field('Railing', ui.select(rl.size === 1 ? [...rl][0] : 'mixed', (rl.size === 1 ? [] : [['mixed', 'Mixed']]).concat(Lv.RAILINGS), (v) => v !== 'mixed' &&
+        D.transact('Change bridge railing', () => bridged.forEach((sg) => D.update(R.SEGS, sg.id, { railing: v || undefined }))))));
+    }
     const steep = segs.filter((s) => Lv.steep(s));
     if (steep.length) out.push(ui.note('Too steep: ' + Math.round(Math.max(...steep.map(Lv.grade)) * 100) + '% where this road type should stay under ' + Math.round(Lv.maxGrade(steep[0]) * 100) + '%. Lengthen the ramp, or raise the next junction along part of the way.'));
     if (steep.length) out[out.length - 1].classList.add('warn');
