@@ -94,7 +94,7 @@ Rail lines are an eighth layer, kept separate from roads: a node-and-segment gra
 
 **Marking tool.** Paints road markings and details on top of the road graph: lane lines, crosswalks, stop lines, parking spaces and turn arrows. Defaults come from the road type; the marking tool overrides them at specific spots.
 
-**Zoning tool.** Paints zones along road frontage; each zone has a use and a density. Zoned frontage splits into lots, and each lot gets a generated building that fits its shape (see Building system).
+**Zoning tool.** Paints zones on frontage cells: every road side carries a row of cells about 4 m long, shown while the tool is active. Each painted stretch (a run) has a use, a density and a depth. Brushes: Brush (drag along streets, three sizes), Box (drag a rectangle over a block), Street (a whole side) and Lot (one lot of the current use, placed where you click; `[` and `]` change its width). Right-drag dezones. A run's lots fall on a pattern fixed to its side, so repainting part of a street leaves the lots on the rest where they were. Each lot gets a generated building that fits its shape (see Building system). See ZONING_PLAN.md.
 
 **Auto-zone while painting roads.** The road tool has an auto-zone toggle with a preset picker. A preset bundles a regional pack, a zone use and a density, for example "Classic Northeast urban, residential, medium density." With it on, painting a road zones both sides, stamps the preset's regional pack on those zones, splits the frontage into lots and fills them with generated houses in one stroke. Turn it off to lay bare roads; zones and buildings it created can still be edited, rerolled or deleted like any others.
 

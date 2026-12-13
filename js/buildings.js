@@ -1440,11 +1440,12 @@
       const out = [ui.title(l.name || (zone ? 'Zoned lot' : 'Hand-drawn lot')), MB.names.lotField(l), ui.readout('Area', Math.round(Math.abs(P.area(l.polygon))) + ' m²')];
       if (l.orphaned) out.push(h('div', { class: 'note warn' }, B.FLAGS.orphaned));
       if (zone) {
-        const set = (patch) => D.transact('Change zone', () => Z.setZone(zone.segment, zone.side, patch.use || zone.use, patch.density || zone.density, 'biome' in patch ? { biome: patch.biome } : null));
+        const set = (patch) => D.transact('Change zone', () => Z.retype(zone, patch));
         out.push(ui.field('Zone use', ui.select(zone.use, Z.pickUses(zone.use), (v) => set({ use: v }))));
         out.push(ui.field('Density', ui.select(zone.density, Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)]), (v) => set({ density: v }))));
         out.push(ui.field('Zone regional pack', ui.select(zone.biome || '', [['', 'From the regional pack region'], ...D.list(BIOMES).map((x) => [x.id, x.name])], (v) => set({ biome: v || null }))));
-        out.push(ui.note('Zone settings apply to every lot on this side of the road segment.'));
+        out.push(ui.note(zone.single ? 'A single lot: it keeps its own size and use, whatever is zoned beside it.' : 'Zone settings apply to every lot in this stretch of zoning along the street.'));
+        if (!zone.single) out.push(ui.actions([h('button', { class: 'btn', title: 'Give this lot a zone of its own: it keeps its size, and you can set its use and density apart from its neighbours', onclick: () => D.transact('Make single lot', () => Z.makeSingle(l)) }, 'Make this a single lot')]));
       }
       const actions = [];
       if (b) actions.push(h('button', { class: 'btn', onclick: () => MB.sel.only(MB.sel.key(BUILD, b.id)) }, 'Select its building'));

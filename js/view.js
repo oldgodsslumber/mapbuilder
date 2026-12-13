@@ -503,6 +503,7 @@
   // ---- input -------------------------------------------------------------------------------
 
   let pan = null; // {sx, sy, moved, button}
+  let rightDown = false; // the right button is down and went to the tool (tool.takesRight)
   let spaceDown = false;
   V.isSpaceDown = () => spaceDown;
   // the next left click on the map goes to fn({x, y, ...}) instead of the tool; a right click cancels
@@ -522,6 +523,15 @@
       canvas.setPointerCapture(e.pointerId);
       if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
       const ev = evt(e);
+      // a tool that uses the right button itself (zoning: right-drag dezones) gets it; middle and Space still pan
+      const rt = MB.tools.current;
+      if (e.button === 2 && rt && rt.takesRight && !spaceDown && !V.pickHook) {
+        rightDown = true;
+        e.preventDefault();
+        if (rt.onDown) rt.onDown(ev);
+        dirty = true;
+        return;
+      }
       if (e.button === 1 || e.button === 2 || (e.button === 0 && spaceDown)) {
         pan = { sx: ev.sx, sy: ev.sy, moved: false, button: e.button };
         e.preventDefault();
@@ -574,6 +584,13 @@
           const t = MB.tools.current;
           if (t && t.onCancel) t.onCancel(ev);
         }
+        dirty = true;
+        return;
+      }
+      if (e.button === 2 && rightDown) {
+        rightDown = false;
+        const t = MB.tools.current;
+        if (t && t.onUp) t.onUp(ev);
         dirty = true;
         return;
       }

@@ -409,6 +409,12 @@ Heights
   world.json > terrain describes the painted ground. Road and rail centre lines carry their own
   graded heights; each building has groundHeight, the level of its flattened pad.
 
+Zones
+  world.json > zones: each is a stretch of one side of a road segment (segment, side: 1 left
+  of its direction, -1 right) from 'from' to 'to', fractions of the segment's length (both
+  missing: the whole side), with a use, density and depth. single: true is one lot placed on
+  its own. polygon is the band it covers; its lots are world.json > lots with zone = its id.
+
 Trees
   world.json > trees lists single trees (hand-placed, street and yard trees).
   world.json > forestAreas gives forests, parks and lawns as outlines with a density
