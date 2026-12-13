@@ -67,9 +67,25 @@
       geoCache.set(seg.id, g);
       return g;
     };
+    // The graph's own flattening, whose points step evenly in the curve parameter t. A graph may
+    // replace R.geo with geometry drawn differently, as long as point k of n stands at k/n of the
+    // way along this one (roads.js eases highway ramps sideways into their merge that way): t,
+    // splits and crossings are always worked out on this one, at the same distance along.
+    const ownGeo = R.geo;
+    R.baseGeo = ownGeo;
+    // t at where `n` (G.nearestOnPoly on g = R.geo(s)) lies along segment s
+    const tAt = (s, g, n) => {
+      const f = (n.i + n.f) / (g.poly.length - 1), bg = ownGeo(s);
+      if (g === bg) return f;
+      const want = f * bg.len, c = bg.cum;
+      let i = 0;
+      while (i < c.length - 2 && c[i + 1] < want) i++;
+      const seg = c[i + 1] - c[i];
+      return (i + (seg > 0 ? U.clamp((want - c[i]) / seg, 0, 1) : 0)) / (bg.poly.length - 1);
+    };
     // Curve parameter t (0..1) <-> distance along the segment in meters.
     R.tToDist = function (seg, t) {
-      const g = R.geo(seg);
+      const g = ownGeo(seg);
       const f = U.clamp(t, 0, 1) * (g.poly.length - 1);
       const i = Math.min(g.poly.length - 2, Math.floor(f));
       return g.cum[i] + (g.cum[i + 1] - g.cum[i]) * (f - i);
@@ -110,7 +126,7 @@
           const a = g.poly[n.i], b2 = g.poly[n.i + 1];
           // which side of the direction of travel the point is on: +1 left, -1 right
           const side = (b2[0] - a[0]) * (y - a[1]) - (b2[1] - a[1]) * (x - a[0]) >= 0 ? 1 : -1;
-          best = { seg: s, d: n.d, x: n.x, y: n.y, t: (n.i + n.f) / (g.poly.length - 1), s: g.cum[n.i] + (g.cum[n.i + 1] - g.cum[n.i]) * n.f, side };
+          best = { seg: s, d: n.d, x: n.x, y: n.y, t: tAt(s, g, n), s: g.cum[n.i] + (g.cum[n.i + 1] - g.cum[n.i]) * n.f, side };
         }
       }
       return best;
@@ -128,7 +144,7 @@
       const seg = R.seg(segId);
       const sorted = ts.slice().sort((a, b) => a - b);
       const proto = U.clone(seg);
-      const oldLen = R.geo(seg).len;
+      const oldLen = ownGeo(seg).len;
       const cuts = sorted.map((t) => R.tToDist(seg, t) / (oldLen || 1)); // as fractions of length
       let rest = R.points(seg);
       let prev = seg.from, t0 = 0;
@@ -197,7 +213,7 @@
           for (let j = 0; j < nB; j++) {
             const x = G.segInt(poly[i], poly[i + 1], g.poly[j], g.poly[j + 1]);
             if (!x) continue;
-            const ta = (i + x.t) / nA, tb = (j + x.u) / nB;
+            const ta = (i + x.t) / nA, tb = tAt(s, g, { i: j, f: x.u });
             let nodeId = null;
             if (tb * g.len < NEAR) nodeId = s.from;
             else if ((1 - tb) * g.len < NEAR) nodeId = s.to;

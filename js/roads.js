@@ -251,7 +251,7 @@
     return { hw: best.hw, x: n.x, y: n.y, ux: best.ux, uy: best.uy, ox: best.uy * shift, oy: -best.ux * shift };
   };
   R.mergeNode = (nodeId) => R.segsAt(nodeId).some((s) => R.isRamp(s)) && R.segsAt(nodeId).some((s) => R.type(s).divided);
-  const baseGeo = R.geo;
+  const baseGeo = R.baseGeo; // the graph's own flattening (graph.js), which splits work on
   const rampGeo = new Map();
   const forgetRamps = () => rampGeo.clear();
   // one handler for every road cache: junctions, trims, tapers and ramp geometry
