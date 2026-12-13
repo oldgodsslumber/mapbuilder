@@ -466,10 +466,15 @@
   }
 
   // ---- the panel on the right ---------------------------------------------------------------------
-  function colourBox(val, set) {
-    const box = h('input', { type: 'color', value: val });
-    box.addEventListener('change', () => set(box.value));
-    return box;
+  // the shared colour picker (colour-picker.js): car paints, and the paints other vehicles wear
+  const PAINT_NAMES = ['Pearl white', 'Black', 'Gunmetal', 'Maroon', 'Navy', 'Champagne', 'Forest green', 'Silver', 'Red', 'Blue'];
+  function colourBox(val, title, set) {
+    return MB.colourPicker.chip({
+      value: val, title,
+      groups: [['Car paints', MB.vehicles.PAINTS.map((x, i) => [PAINT_NAMES[i] || x, x])]],
+      onMap: () => VD.list().flatMap((v) => [v.paint, v.paint2]).filter(Boolean),
+      onChange: set,
+    });
   }
   // a slider and a number box for one body control; sliding redraws live, letting go saves
   function controlRow(vd, c) {
@@ -503,8 +508,8 @@
   function bodyPanel(vd) {
     const out = [];
     out.push(h('div', { class: 'vd-sec' }, 'Colours'),
-      h('div', { class: 'vd-row' }, h('span', null, 'Paint'), colourBox(vd.paint || VD.DEFAULT_PAINT, (v) => upd({ paint: v }, 'Paint'))),
-      h('div', { class: 'vd-row' }, h('span', null, 'Second paint'), colourBox(vd.paint2 || VD.ROLE_HEX.paint2, (v) => upd({ paint2: v }, 'Second paint'))));
+      h('div', { class: 'vd-row' }, h('span', null, 'Paint'), colourBox(vd.paint || VD.DEFAULT_PAINT, 'Paint', (v) => upd({ paint: v }, 'Paint'))),
+      h('div', { class: 'vd-row' }, h('span', null, 'Second paint'), colourBox(vd.paint2 || VD.ROLE_HEX.paint2, 'Second paint', (v) => upd({ paint2: v }, 'Second paint'))));
     const types = MB.vehicles.TYPES.map((t) => [t.id, t.name]);
     if (vd.body) {
       const b = vd.body;

@@ -3,7 +3,7 @@
 // and brightness square, hue strip, hex field) and, where the browser has one, an eyedropper.
 //
 //   MB.colourPicker.chip({ value, groups: [[label, [[name, hex], ...]], ...], onMap: () => [hex],
-//                          onInput(hex), onChange(hex), onCancel(), title })
+//                          onInput(hex), onChange(hex), onCancel(), title, disabled, id })
 //
 // While the popover is open every change goes to onInput (a live preview, no undo step). Closing
 // it (click outside, Enter, Done, a swatch) sends the final colour to onChange once, if it changed;
@@ -53,7 +53,8 @@
     const label = h('span', { class: 'cp-name' });
     const paint = () => { sw.style.background = value; label.textContent = CP.nameOf(value, o.groups); };
     paint();
-    const btn = h('button', { type: 'button', class: 'cp-chip', title: o.title || 'Change colour', 'aria-haspopup': 'dialog', onclick: () => (open && open.btn === btn ? open.close(true) : pop()) }, sw, label);
+    const btn = h('button', { type: 'button', class: 'cp-chip', id: o.id || null, title: o.title || 'Change colour', 'aria-haspopup': 'dialog', onclick: () => (open && open.btn === btn ? open.close(true) : pop()) }, sw, label);
+    if (o.disabled) btn.disabled = true; // shows the colour it has, but it comes from elsewhere for now
     function pop() {
       if (open) open.close(true);
       const start = value;

@@ -881,18 +881,30 @@
   // ---- the settings column -------------------------------------------------------------------
 
   const row = ui.row, section = ui.section, check = ui.check;
+  // The shared colour picker (colour-picker.js) for a design's colours: the regional pack's own
+  // choices for that colour, a few classic paints, and the colours other designs already use.
+  const CLASSIC = [['White', '#ffffff'], ['Cream', '#f1ece0'], ['Black', '#26282b'], ['Charcoal', '#4a4d52'], ['Hunter green', '#2f5d3f'], ['Barn red', '#8a2f2a'], ['Navy', '#27405f'], ['Grey', '#8e9296']];
+  function colourChip(value, key, title, set, disabled, id) {
+    const pack = B.biome(state.biome || D.world.meta.baseBiome) || {};
+    const list = pack[key + 's'] || [], hexes = typeof list === 'string' ? list.split(',').map((x) => x.split(':')[0]) : list.map((o) => (o && o.v) || o);
+    const own = hexes.filter((x) => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x)).map((x) => [x.toUpperCase(), x]);
+    return MB.colourPicker.chip({
+      value, title, disabled, id,
+      groups: [...(own.length ? [['Regional pack', own]] : []), ['Classic', CLASSIC]],
+      onMap: () => D.list(DESIGNS).flatMap((x) => [x.wallColor, x.roofColor, x.trimColor]).filter(Boolean),
+      onChange: set,
+    });
+  }
   function colorRow(d, key, label) {
     const own = d[key] != null, shownCol = own ? d[key] : (state.resolved && state.resolved[key]) || '#888888';
-    const input = h('input', { type: 'color', value: shownCol, disabled: !own });
-    input.addEventListener('change', () => upd({ [key]: input.value }));
-    return h('div', { class: 'lib-row dz-color' }, h('span', null, label), input, check('From the regional pack', !own, (on) => upd({ [key]: on ? null : shownCol })));
+    const chip = colourChip(shownCol, key, label, (hex) => upd({ [key]: hex }), !own);
+    return h('div', { class: 'lib-row dz-color' }, h('span', null, label), chip, check('From the regional pack', !own, (on) => upd({ [key]: on ? null : shownCol })));
   }
   // a door's own colour, or the colour its kind comes in
   function doorColorRow(o) {
     const dt = B.doorType(o.door), own = !!o.color, base = dt.color || (state.resolved && state.resolved.trimColor) || '#888888';
-    const input = h('input', { type: 'color', value: own ? o.color : base, disabled: !own, id: 'dz-door-color' });
-    input.addEventListener('change', () => changeOpening(o.id, { color: input.value }, 'Change door colour'));
-    return h('div', { class: 'lib-row dz-color' }, h('span', null, dt.role < 2 ? 'Frame colour' : 'Colour'), input, check('As it comes', !own, (on) => changeOpening(o.id, { color: on ? null : base }, 'Change door colour')));
+    const chip = colourChip(own ? o.color : base, 'trimColor', 'Door colour', (hex) => changeOpening(o.id, { color: hex }, 'Change door colour'), !own, 'dz-door-color');
+    return h('div', { class: 'lib-row dz-color' }, h('span', null, dt.role < 2 ? 'Frame colour' : 'Colour'), chip, check('As it comes', !own, (on) => changeOpening(o.id, { color: on ? null : base }, 'Change door colour')));
   }
   // The settings column has three tabs, from the whole design down to one wall. Choosing a part
   // or a wall anywhere (the bar above the drawing, the drawing itself) opens the tab for it.
