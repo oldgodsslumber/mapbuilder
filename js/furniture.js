@@ -642,7 +642,43 @@
   // fire stations and hospitals do)
   F.isPad = (b) => !!b && (b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))));
   // the stand-out colour of a public building's sign
-  const CIVIC_SIGN = { police: '#1f3f6e', hospital: '#1d5fa6', firehouse: '#a8302a' };
+  const CIVIC_SIGN = { police: '#1f3f6e', hospital: '#1d5fa6', firehouse: '#a8302a', clubhouse: '#2f5a3a' };
+  // A golf clubhouse (character 'clubhouse'): golf carts parked side by side along one end wall,
+  // nosed in, and a flagpole out front. Laid out from the building itself, not the lot, so it is
+  // there whether or not the clubhouse has a parking lot of its own (a course's parking is often
+  // painted by hand). {world(u, v), props}: u along the front, v into the building.
+  const ccache = new Map();
+  F.club = function (b) {
+    if (!b || !b.resolved || B.character(B.type(b.buildingType)) !== 'clubhouse') return null;
+    const c = ccache.get(b.id);
+    if (c && c.version === base && c.resolved === b.resolved) return c.value;
+    const value = club(b);
+    ccache.set(b.id, { version: base, resolved: b.resolved, value });
+    return value;
+  };
+  function club(b) {
+    const fp = b.resolved.footprint, fd = b.resolved.frontDir;
+    if (!fp || fp.length < 3 || !fd) return null;
+    const o0 = MB.poly.centroid(fp), v = [-fd[0], -fd[1]], u = [-v[1], v[0]];
+    const local = (p) => [(p[0] - o0[0]) * u[0] + (p[1] - o0[1]) * u[1], (p[0] - o0[0]) * v[0] + (p[1] - o0[1]) * v[1]];
+    const world = (pu, pv) => [o0[0] + u[0] * pu + v[0] * pv, o0[1] + u[1] * pu + v[1] * pv];
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const p of fp) {
+      const q = local(p);
+      u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]);
+    }
+    const rng = U.mulberry32(B.hash('club|' + b.id + '|' + (b.seed | 0)));
+    const out = { world, local, props: [] };
+    const prop = (t, pu, pv, along, l, w, h, color, extra) => out.props.push(Object.assign({ t, u: pu, v: pv, along, len: l, w, h, color }, extra));
+    // the carts: along the end wall at the back half, nosed in to it, a club colour or white
+    const side = rng() < 0.5 ? 1 : -1, cu = side > 0 ? u1 + 1.5 : u0 - 1.5;
+    const cartK = rng() < 0.6 ? '#f2f1ec' : rng() < 0.5 ? '#2f5a3a' : '#c9b98f';
+    const n = U.clamp(Math.floor((v1 - v0 - 2) / 1.55), 2, 10);
+    for (let i = 0; i < n; i++) if (rng() > 0.12) prop('golfcart', cu, v1 - 1.2 - i * 1.55, false, 2.4, 1.2, 1.86, cartK, { nose: -side });
+    // the flagpole: out in front, toward the other end
+    prop('flag', (u0 + u1) / 2 - side * Math.min(10, (u1 - u0) * 0.3), v0 - 7, false, 0.2, 0.2, 9.5, '#2f4566');
+    return out;
+  }
   const pcache = new Map();
   F.pad = function (b) {
     if (!F.isPad(b)) return null;

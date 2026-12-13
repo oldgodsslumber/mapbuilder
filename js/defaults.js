@@ -275,6 +275,10 @@
     // in a police station's stalls, ambulances by a hospital's door. A hospital is too big for a
     // civic lot; it comes as a design (civic-designs.js) to put on a lot drawn for it.
     T({ id: 'civic-police-station', name: 'Police station', character: 'police', fills: F('civic/low:1,civic/medium:2,civic/high:1'), floors: [1, 2], floorHeight: 4, setbacks: { front: 14, side: 4, rear: 5 }, maxWidth: 26, maxDepth: 16, roofTypes: ['flat', 'parapet', 'hip'], windowStyles: ['small-punched', 'double-hung-1over1', 'ribbon'], wallMaterials: ['brick', 'concrete', 'brick-veneer', 'stone'], yardTrees: [0, 2] }),
+    // A golf course's clubhouse: a big Colonial or shingled club building, set well back, never
+    // put down by zoning (fills: []): drawn on the course's lot by hand or from a design. Golf carts
+    // parked along a side wall and a flagpole out front (furniture.js F.club).
+    T({ id: 'golf-clubhouse', name: 'Golf clubhouse', character: 'clubhouse', fills: [], floors: [1, 3], floorHeight: 3.4, setbacks: { front: 20, side: 10, rear: 10 }, maxWidth: 60, maxDepth: 30, roofTypes: ['hip', 'gable', 'cross-gable', 'gambrel'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle', 'wood-siding', 'brick'], yardTrees: [2, 5] }),
     T({ id: 'civic-hospital', name: 'Hospital', character: 'hospital', fills: [], floors: [2, 7], floorHeight: 4.2, setbacks: { front: 22, side: 6, rear: 8 }, maxWidth: 70, maxDepth: 40, roofTypes: ['flat', 'parapet'], windowStyles: ['ribbon', 'small-punched', 'curtain-wall'], wallMaterials: ['concrete', 'brick', 'stone', 'brick-veneer'], yardTrees: [1, 3] }),
   ];
 
@@ -433,7 +437,7 @@
       }
     }
   };
-  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop / fish pier'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop / fish pier'], ['clubhouse', 'Golf clubhouse'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),

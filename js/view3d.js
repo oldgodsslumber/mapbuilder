@@ -3801,6 +3801,13 @@
       }
       for (const o of y.props) yardProp(solid, y, o, angV, gz, vehSinks);
     }
+    // a golf clubhouse's carts and flagpole (furniture.js F.club), with or without a lot of its own
+    if (Fu.club) for (const b of D.list('buildings')) {
+      const y = Fu.club(b);
+      if (!y || !y.props.length) continue;
+      const vx = y.world(0, 1), v0w = y.world(0, 0), angV = Math.atan2(-(vx[0] - v0w[0]), -(vx[1] - v0w[1]));
+      for (const o of y.props) yardProp(solid, y, o, angV, (p) => meshGroundAt(p[0], p[1]), vehSinks);
+    }
     for (const [geo, mat, flat] of [[pave, mats.paved, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false]]) {
       if (!geo.count) continue;
       const g = geo.build();
@@ -4026,6 +4033,27 @@
         geo.tri(cs[i], cs[(i + 1) % 4], ap, i % 2 ? shadeRgb(k, 0.86) : k);
         geo.tri(cs[(i + 1) % 4], cs[i], ap, shadeRgb(k, 0.7));
       }
+      return;
+    }
+    if (o.t === 'golfcart') {
+      // a golf cart: a low tub with a taller cowl at the nose, a bench seat, a canopy roof on four
+      // posts over a windscreen, two bags in the rack behind, small wheels. o.nose: which way along
+      // its length it points (+1 = +u, or +v when along)
+      const L = o.len, Wd = o.w, nz = o.nose || 1, seatK = col(0xd9d4c4), dark = col(0x2a2c30), tyre = col(0x19191a);
+      const at = (dl, dw, hl, hw, za, zb, kk) => {
+        const p = o.along ? y.world(o.u + dw, o.v + dl * nz) : y.world(o.u + dl * nz, o.v + dw);
+        geo.box(p[0], g + (za + zb) / 2, -p[1], o.along ? hw : hl, (zb - za) / 2, o.along ? hl : hw, angV, kk);
+      };
+      at(0, 0, L / 2 - 0.1, Wd / 2 - 0.05, 0.24, 0.62, k); // the tub
+      at(L / 2 - 0.4, 0, 0.3, Wd / 2 - 0.05, 0.62, 0.95, k); // the cowl
+      at(-0.05, 0, 0.32, Wd / 2 - 0.1, 0.62, 0.74, seatK); // the seat
+      at(-0.42, 0, 0.06, Wd / 2 - 0.1, 0.74, 1.18, seatK); // its back
+      at(-L / 2 + 0.38, 0, 0.3, Wd / 2 - 0.15, 0.62, 0.7, dark); // the bag well
+      for (const dw of [-0.22, 0.22]) at(-L / 2 + 0.32, dw, 0.13, 0.13, 0.7, 1.5, dw < 0 ? col(0x24407a) : col(0x2a2c30)); // the bags
+      for (const dl of [L / 2 - 0.62, -0.5]) for (const dw of [-(Wd / 2 - 0.08), Wd / 2 - 0.08]) at(dl, dw, 0.025, 0.025, 0.95, o.h - 0.06, dark);
+      at(0.02, 0, L / 2 - 0.28, Wd / 2 + 0.03, o.h - 0.06, o.h, shadeRgb(k, 0.92)); // the canopy
+      at(L / 2 - 0.62, 0, 0.02, Wd / 2 - 0.1, 0.98, o.h - 0.12, col(0x2f3a44)); // the windscreen
+      for (const dl of [L / 2 - 0.45, -(L / 2 - 0.45)]) for (const dw of [-(Wd / 2 - 0.04), Wd / 2 - 0.04]) at(dl, dw, 0.2, 0.08, 0, 0.4, tyre);
       return;
     }
     if (o.t === 'picnic') {

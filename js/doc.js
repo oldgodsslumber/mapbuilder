@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 26;
+  const VERSION = 27;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -77,6 +77,13 @@
   const MIGRATIONS = {
     // 25 -> 26: Coastal New England's fish pier (a fish house with a wooden pier out over the
     // water, on industrial lots that run down to it). Works pick their type again.
+    // 26 -> 27: a Golf clubhouse type (placed by hand or from a design, never by zoning).
+    26(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'golf-clubhouse');
+      if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+    },
     25(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
