@@ -202,7 +202,7 @@ road that is a bridge somewhere.
 with side and close renders, a railing override and the inspector. lv1, lv2 and cw2 still pass.
 
 **Known gaps:**
-- The water bridges already on maps now take their Auto style too (Marblehead's go stone or truss).
+- The water bridges already on maps now take their Auto style too (Marblehead's four, all coastal New England and 4 to 58 m, become stone arches).
 - Elevated rail still uses its own plain deck (phase 3).
 - At a raised junction of 3 or more roads the arms are styled each on their own.
 - Export `bridge: {style, railing, spans}` is still to do (section 3).
