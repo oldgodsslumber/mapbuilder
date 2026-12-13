@@ -220,15 +220,36 @@
         c.push(id);
       }
     };
-    const v = new THREE.Vector3(), I4 = new THREE.Matrix4();
+    const v = new THREE.Vector3(), I4 = new THREE.Matrix4(), IM = new THREE.Matrix4();
     let work = 0;
     for (const m of host.colliders()) {
       const g = m.geometry, pos = g && g.attributes.position;
       if (!pos) continue;
       if (g.boundingBox == null) g.computeBoundingBox();
       m.updateMatrixWorld();
-      const ident = m.matrixWorld.equals(I4), bb = g.boundingBox;
       noStand = m.userData.kind === 'plants';
+      if (m.isInstancedMesh) {
+        // placed unit shapes (view3d placedMeshes): each placement's triangles, moved into place
+        if (g.boundingSphere == null) g.computeBoundingSphere();
+        const ix = g.index && g.index.array, n = ix ? ix.length : pos.count, c = [0, 0, 0, 0, 0, 0, 0, 0, 0], e = IM.elements;
+        for (let i = 0; i < m.count; i++) {
+          m.getMatrixAt(i, IM);
+          IM.premultiply(m.matrixWorld);
+          const r = g.boundingSphere.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+          const px = e[12], py = -e[14];
+          if (px + r < x0 || px - r > x1 || py + r < y0 || py - r > y1) continue;
+          for (let t = 0; t + 2 < n; t += 3) {
+            for (let k = 0; k < 3; k++) {
+              v.fromBufferAttribute(pos, ix ? ix[t + k] : t + k).applyMatrix4(IM);
+              c[k * 3] = v.x; c[k * 3 + 1] = -v.z; c[k * 3 + 2] = v.y;
+            }
+            add(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8]);
+          }
+          if (++work % 200 === 0) yield;
+        }
+        continue;
+      }
+      const ident = m.matrixWorld.equals(I4), bb = g.boundingBox;
       if (ident && (bb.max.x < x0 || bb.min.x > x1 || -bb.min.z < y0 || -bb.max.z > y1)) continue;
       const ix = g.index && g.index.array, n = ix ? ix.length : pos.count, c = [0, 0, 0, 0, 0, 0, 0, 0, 0];
       const flat = ident && !pos.isInterleavedBufferAttribute && pos.itemSize === 3 ? pos.array : null;

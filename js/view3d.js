@@ -37,6 +37,24 @@
       this.id = 0;
       this.anc = null; // set to [] to record each corner's anchor (three x, z of the thing it belongs to)
       this.anchor = null; // the anchor for triangles added now: [x, z], or null (never gives way)
+      // set to {} to record boxes (and garden shrubs) as placements of one unit shape instead of
+      // triangles: { shape: { m: 3x4 matrices (row-major, three space), k: colours, anc } }
+      // (TILES_AND_INSTANCING_PLAN.md 1a; placedMeshes() draws them)
+      this.inst = null;
+    }
+    // a placement of unit shape `shape` (UNIT_SHAPES) by matrix m (3x4 row-major), colour k
+    place(shape, m, k) {
+      const L = this.inst[shape] || (this.inst[shape] = { m: [], k: [], anc: this.anc ? [] : null });
+      for (let i = 0; i < 12; i++) L.m.push(m[i]);
+      L.k.push(k[0], k[1], k[2]);
+      if (L.anc) {
+        const a = this.anchor;
+        L.anc.push(a ? a[0] : 1e7, a ? a[1] : 1e7);
+      }
+    }
+    // nothing to draw: no triangles and no placements
+    get empty() {
+      return !this.pos.length && !(this.inst && Object.keys(this.inst).length);
     }
     // ua, ub, uc: optional [u, v] per corner into the pattern sheet; without them the face is plain.
     tri(a, b, c, k, ua, ub, uc) {
@@ -63,6 +81,12 @@
     // A box from a centre, half sizes and a rotation about the vertical axis.
     box(cx, cy, cz, hx, hy, hz, ang, k) {
       const cs = Math.cos(ang || 0), sn = Math.sin(ang || 0);
+      if (this.inst) {
+        // a flat panel keeps a hair of thickness, so its instance matrix stays invertible (normals)
+        const t = (v) => (Math.abs(v) < 1e-4 ? (v < 0 ? -1e-4 : 1e-4) : v);
+        hx = t(hx); hy = t(hy); hz = t(hz);
+        return this.place('box', [cs * hx, 0, -sn * hz, cx, 0, hy, 0, cy, sn * hx, 0, cs * hz, cz], k);
+      }
       const p = (x, y, z) => [cx + x * cs - z * sn, cy + y, cz + x * sn + z * cs];
       const v = [p(-hx, -hy, -hz), p(hx, -hy, -hz), p(hx, -hy, hz), p(-hx, -hy, hz), p(-hx, hy, -hz), p(hx, hy, -hz), p(hx, hy, hz), p(-hx, hy, hz)];
       this.quad(v[4], v[7], v[6], v[5], k);
@@ -97,6 +121,76 @@
     }
   }
   const w3 = (x, y, z) => [x, z, -y]; // map point + height -> three position
+
+  // ---- unit shapes: one shape, many placements (Geo.inst) ------------------------------------
+  // Each is built once, shaded per corner (a colour factor), and coloured per placement.
+  //   box:   Geo.box at the origin, half sizes 1
+  //   ball:  a garden shrub, a squashed ball of facets lighter on top (radius 1, height 1, base 0)
+  //   cone:  a clipped garden cone (radius 1, height 1, base 0)
+  const UNIT_SHAPES = {
+    box: (g) => g.box(0, 0, 0, 1, 1, 1, 0, [1, 1, 1]),
+    ball: (g) => {
+      const seg = 7, rings = 3, P = (i, j) => {
+        const a = (i / seg) * Math.PI * 2, lat = -0.35 + (j / rings) * (Math.PI / 2 + 0.35), rr = Math.cos(lat);
+        return w3(Math.cos(a) * rr, Math.sin(a) * rr, 0.36 + 0.64 * Math.sin(lat));
+      };
+      for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
+        const f = 0.82 + 0.3 * ((j + 0.5) / rings);
+        g.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), [f, f, f]);
+      }
+      for (let i = 0; i < seg; i++) g.tri(P(i, rings), P(i + 1, rings), w3(0, 0, 1), [1.15, 1.15, 1.15]);
+      for (let i = 0; i < seg; i++) g.tri(P(i + 1, 0), P(i, 0), w3(0, 0, 0.04), [0.7, 0.7, 0.7]);
+    },
+    cone: (g) => {
+      const seg = 7, P = (i, t) => {
+        const a = (i / seg) * Math.PI * 2;
+        return w3(Math.cos(a) * (1 - t), Math.sin(a) * (1 - t), t);
+      };
+      for (let i = 0; i < seg; i++) g.tri(P(i, 0), P(i + 1, 0), P(i, 1), [0.97, 0.97, 0.97]);
+    },
+  };
+  const unitGeos = {};
+  const unitGeo = (name) => unitGeos[name] || (unitGeos[name] = (() => { const g = new Geo(); UNIT_SHAPES[name](g); return g.build(); })());
+  V3.unitGeo = unitGeo; // (the engine cookbook writes each once)
+  // Put several Geos' placements together: [{ shape: {m, k, anc} }, ...] -> one { shape: ... }
+  function mergeInst(list) {
+    const out = {};
+    for (const inst of list) {
+      if (!inst) continue;
+      for (const [shape, L] of Object.entries(inst)) {
+        const o = out[shape] || (out[shape] = { m: [], k: [], anc: L.anc ? [] : null });
+        for (const v of L.m) o.m.push(v);
+        for (const v of L.k) o.k.push(v);
+        if (o.anc && L.anc) for (const v of L.anc) o.anc.push(v);
+      }
+    }
+    return out;
+  }
+  // The placements as InstancedMeshes, one per unit shape, each with its own copy of the (tiny)
+  // unit geometry so a per-placement anchor can ride along (plantCloseMat reads `anchor`).
+  function placedMeshes(inst, mat) {
+    const out = [];
+    if (!inst) return out;
+    for (const [shape, L] of Object.entries(inst)) {
+      const n = L.k.length / 3;
+      if (!n) continue;
+      const g = unitGeo(shape).clone();
+      if (L.anc) g.setAttribute('anchor', new THREE.InstancedBufferAttribute(new Float32Array(L.anc), 2));
+      const im = new THREE.InstancedMesh(g, mat, n), a = im.instanceMatrix.array, m = L.m;
+      for (let i = 0; i < n; i++) {
+        const o = i * 16, q = i * 12;
+        a[o] = m[q]; a[o + 1] = m[q + 4]; a[o + 2] = m[q + 8]; a[o + 3] = 0;
+        a[o + 4] = m[q + 1]; a[o + 5] = m[q + 5]; a[o + 6] = m[q + 9]; a[o + 7] = 0;
+        a[o + 8] = m[q + 2]; a[o + 9] = m[q + 6]; a[o + 10] = m[q + 10]; a[o + 11] = 0;
+        a[o + 12] = m[q + 3]; a[o + 13] = m[q + 7]; a[o + 14] = m[q + 11]; a[o + 15] = 1;
+      }
+      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.k), 3);
+      im.computeBoundingSphere();
+      im.userData.shape = shape;
+      out.push(im);
+    }
+    return out;
+  }
   // An upright cylinder (a stack, a tank) on map point (x, y) from height za to zb, capped on top.
   function cyl(geo, x, y, za, zb, r, n, k, capK) {
     const P3 = (i, z) => w3(x + r * Math.cos((i / n) * 2 * Math.PI), y - r * Math.sin((i / n) * 2 * Math.PI), z);
@@ -159,6 +253,7 @@
     for (const c of group.children.slice()) {
       group.remove(c);
       if (c.geometry) c.geometry.dispose();
+      if (c.isInstancedMesh) c.dispose(); // its instance buffers
     }
   }
 
@@ -3809,6 +3904,7 @@
       if (c.userData.kind !== kind) continue;
       groups.furniture.remove(c);
       c.geometry.dispose();
+      if (c.isInstancedMesh) c.dispose();
     }
   };
   function rebuildFurniture() {
@@ -3931,6 +4027,7 @@
   function buildYards(Fu) {
     if (!Fu.yard) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();
+    solid.inst = {}; // boxes as placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
     const asphalt0 = col(0x5a5957), track0 = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
     const gravel = col(0x8e8676), rut = col(0x6f675a); // a boatyard's ground: crushed stone, rutted where the trailers run
@@ -4028,6 +4125,10 @@
       }
     }
     for (const [geo, mat, flat] of [[pave, mats.yard, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false]]) {
+      for (const im of placedMeshes(geo.inst, mat)) {
+        im.userData.kind = 'paving';
+        groups.furniture.add(im);
+      }
       if (!geo.count) continue;
       const g = geo.build();
       if (!g.attributes.normal) g.computeVertexNormals();
@@ -4058,6 +4159,8 @@
       if (!had) {
         const flat = new Geo(), solid = new Geo(), plant = new Geo(); // plants: bumped into, never stood on (walk.js)
         plant.anc = []; // round shrubs and bed flowers give way to the close level's own (js/closeup.js)
+        solid.inst = {}; // boxes and shrubs: one unit shape each, placed (TILES_AND_INSTANCING_PLAN.md)
+        plant.inst = {};
         const recs = { bushes: [], flowers: [] };
         const at = (pu, pv) => g.world(pu, pv);
         const gz = (pu, pv) => { const p = at(pu, pv); return meshGroundAt(p[0], p[1]); };
@@ -4122,6 +4225,13 @@
           const c = at(pu, pv), z0 = base != null ? base : lowAt(pu, pv, r * 0.8) - 0.03, seg = 7, rings = cone ? 1 : 3;
           plant.anchor = cone ? null : [c[0], -c[1]];
           recs.bushes.push({ x: c[0], y: c[1], z: z0, r, h, color: k, cone: !!cone }); // a cone stays, under the close level's skin
+          if (plant.inst) {
+            // the unit ball or cone (UNIT_SHAPES), sized and set in place
+            if (cone) plant.place('cone', [r, 0, 0, c[0], 0, h, 0, z0 + 0.05, 0, 0, r, -c[1]], k);
+            else plant.place('ball', [r, 0, 0, c[0], 0, h, 0, z0, 0, 0, r, -c[1]], k);
+            plant.anchor = null;
+            return;
+          }
           const P = (i, j) => {
             const a = (i / seg) * Math.PI * 2;
             if (cone) { const t = j; return w3(c[0] + Math.cos(a) * r * (1 - t), c[1] + Math.sin(a) * r * (1 - t), z0 + 0.05 + h * t); }
@@ -4309,7 +4419,7 @@
             for (const [lu, lv] of [[-0.36, -0.24], [0.36, -0.24], [-0.36, 0.24], [0.36, 0.24]]) put(solid, p.u + lu, p.v + lv, 0.035, 0.035, legLow, 0.12, dark, null, base);
           }
         }
-        had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col }, plant: { pos: plant.pos, col: plant.col, anc: plant.anc }, recs };
+        had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col, inst: solid.inst }, plant: { pos: plant.pos, col: plant.col, anc: plant.anc, inst: plant.inst }, recs };
         gardenCache.set(g, had);
       }
       flatParts.push(had.flat);
@@ -4320,6 +4430,12 @@
     }
     gardenGen++;
     for (const [parts, mat, flat, kind] of [[flatParts, mats.paved, true, 'paving'], [solidParts, mats.flat, false, 'paving'], [plantParts, mats.plant, false, 'plants']]) {
+      for (const im of placedMeshes(mergeInst(parts.map((p) => p.inst)), mat)) {
+        im.userData.kind = kind;
+        if (kind === 'plants') im.customDepthMaterial = mats.plantDepth;
+        im.castShadow = !flat;
+        groups.furniture.add(im);
+      }
       const total = parts.reduce((s, p) => s + p.pos.length, 0);
       if (!total) continue;
       const pos = new Float32Array(total), colr = new Float32Array(total), anc = kind === 'plants' ? new Float32Array((total / 3) * 2) : null;
@@ -4350,6 +4466,7 @@
   function buildPads(Fu) {
     if (!Fu.pad) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();
+    solid.inst = {}; // boxes as placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
     const asphalt = col(0x4f5053), line = col(0xe6e4dc), walkK = col(0xb9b5ac), curbK = col(0xa8a49b), steel = col(0x8b8e94), head = col(0xcfd2d6), white = col(0xf2f1ec), dark = col(0x24272b);
     for (const b of D.list('buildings')) {
@@ -4502,6 +4619,10 @@
       for (const o of y.props) yardProp(solid, y, o, angV, (p) => meshGroundAt(p[0], p[1]), vehSinks);
     }
     for (const [geo, mat, flat] of [[pave, mats.paved, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false]]) {
+      for (const im of placedMeshes(geo.inst, mat)) {
+        im.userData.kind = 'paving';
+        groups.furniture.add(im);
+      }
       if (!geo.count) continue;
       const g = geo.build();
       if (!g.attributes.normal) g.computeVertexNormals();
@@ -5101,6 +5222,7 @@
     const Fu = MB.furniture;
     if (!Fu) return;
     const solid = new Geo(), lamps = new Geo();
+    solid.inst = {};
     const wood = col(0x5a4a3a), steel = col(0x8b8e94), wire = col(0x1c1d20), head = col(0xcfd2d6);
     // poles, their street lights, and the wires strung between them
     const byNode = new Map();
@@ -5134,6 +5256,10 @@
       for (let i = 1; i < list.length; i++) if (Math.hypot(list[i].x - list[0].x, list[i].y - list[0].y) < 75) span(solid, list[0], list[i], wire);
     }
     for (const [geo, mat] of [[solid, mats.flat], [lamps, mats.lamp]]) {
+      for (const im of placedMeshes(geo.inst, mat)) {
+        im.userData.kind = 'poles';
+        groups.furniture.add(im);
+      }
       if (!geo.count) continue;
       const mesh = new THREE.Mesh(geo.build(), mat);
       mesh.userData.kind = 'poles';
@@ -5170,6 +5296,7 @@
     if (!list.length && !fields.length) return; // pieces with no ground of their own still stand
     const tS = performance.now();
     const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);
+    solid.inst = {};
     const has = Tn.exists(), m = has ? Tn.meta() : null, cell = has ? m.sampleMeters * Tn.MESH_STEP : 0;
     const cells = has ? Math.floor((Tn.N - 1) / Tn.MESH_STEP) : 0;
     const waters = D.list('water');
@@ -5418,6 +5545,10 @@
       mesh.userData.kind = 'surface';
       groups.furniture.add(mesh);
     }
+    for (const im of placedMeshes(solid.inst, mats.flat)) {
+      im.userData.kind = 'surface';
+      groups.furniture.add(im);
+    }
     if (solid.count) {
       const mesh = new THREE.Mesh(solid.build(), mats.flat);
       mesh.userData.kind = 'surface';
@@ -5452,6 +5583,7 @@
     if (!Fe) return;
     const geo = new Geo(), mesh = new Geo(), bloomGeo = new Geo();
     bloomGeo.anc = []; // a flowering hedge's blooms give way to the close level's flowers (js/closeup.js)
+    geo.inst = {}; // pickets, posts, rails: placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
     const steel = col(0x8f949a), stand = objectStander();
     for (const f of [...D.list(Fe.FENCES), ...(MB.furniture && MB.furniture.yardFences ? MB.furniture.yardFences() : [])]) {
       if (!f.points || f.points.length < 2) continue;
@@ -5569,6 +5701,7 @@
       }
     }
     if (geo.count) groups.fences.add(new THREE.Mesh(geo.build(), mats.flat));
+    for (const im of placedMeshes(geo.inst, mats.flat)) groups.fences.add(im);
     if (bloomGeo.count) {
       const m = new THREE.Mesh(bloomGeo.build(), mats.plant);
       m.customDepthMaterial = mats.plantDepth;
@@ -7965,7 +8098,8 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     // meshes worth bumping into and standing on (plain meshes; trees are instanced, see walk.js)
     colliders: () => {
       const out = [...buildingChunks.values()].map((ch) => ch.mesh).filter(Boolean);
-      for (const k of ['furniture', 'fences', 'roads', 'rail']) if (groups[k]) groups[k].traverse((o) => { if (o.isMesh && !o.isInstancedMesh) out.push(o); });
+      // (furniture and fences carry placed unit shapes, InstancedMeshes: walk.js reads each placement)
+      for (const k of ['furniture', 'fences', 'roads', 'rail']) if (groups[k]) groups[k].traverse((o) => { if (o.isMesh) out.push(o); });
       return out;
     },
   });

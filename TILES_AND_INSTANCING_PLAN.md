@@ -1,0 +1,107 @@
+# Shapes once, placements many; and tiles everywhere
+
+Two jobs that make bigger maps possible, in the editor and in the engine packages it feeds:
+
+1. **Store each shape once and every place it stands**, not a copy of the shape at every place.
+2. **Cut the world into tiles** that are built, kept and loaded on their own, so a map can grow
+   without the editor or the engine holding all of it at once.
+
+## Where the size goes today
+
+The cookbook package for the Marblehead test map (268 buildings, a 2 km square) is 242 MB:
+
+| What | MB | Why |
+|---|---|---|
+| Garden plants (round and cone shrubs, bed flowers) | 47 | every shrub is its own copy of the same 7-sided ball |
+| Door and window parts (`js/openings.js`) | 53 | every sash, knob and hinge again for every window, though most windows on a house are the same |
+| Building shells | 64 | unique shapes, but stored as 32-bit floats with normals and per-corner colours |
+| Fences and hedges | 18 | every picket, post and rail its own copy of a box |
+| Other furniture (benches, lamps, grills, paving) | 26 | the same: boxes copied into one big mesh |
+| Ground | 17 | a full mesh where a height grid would do |
+| Trees and close plants | 8 | already one shape plus placements |
+
+The editor carries the same copies in memory and on the graphics card.
+
+## Phase 1: shapes once, placements many
+
+**1a. An instance channel in the 3D view's geometry builder (`Geo` in `js/view3d.js`).**
+- `Geo.box`, the garden shrub (`ball`, round and cone) and `cyl` record *a placement*:
+  - which unit shape;
+  - a 3x4 matrix (position, turn, size);
+  - a colour;
+  - the close-level anchor where there is one.
+  They no longer write triangles.
+- Each unit shape carries its own per-corner shading. A shrub keeps its lighter top and darker
+  underside, so the look does not change.
+- The editor draws each (material, shape) pair as one `InstancedMesh`. Walking (`js/walk.js`),
+  picking and the GLB export read instances as well as meshes.
+- Applies to furniture, gardens, fences and hedges.
+- Check: editor screenshots before and after match.
+
+**1b. Door and window parts once per design.**
+- `openings.js` builds each opening in its own frame. Openings with identical parts share one
+  shape, and each opening is a placement of it.
+
+**1c. The cookbook package.**
+- Unit shapes and opening designs are written once, and placements as MultiMesh buffers.
+- Building shells are written indexed:
+  - positions in centimetres, relative to the building's centre (16-bit);
+  - colours as bytes;
+  - normals rebuilt on load (the shells are flat-shaded).
+- Ground is written as a height grid and a colour grid per chunk.
+
+**1d. Godot.** A MultiMesh per shape. Quantised arrays are decoded with packed-array calls, not
+per-vertex loops.
+
+Target: Marblehead under 40 MB, built at least as fast as now.
+
+## Phase 2: the 3D view in tiles
+
+- Tiles are 256 m squares, the grid `tiles.json` already uses (`WORLD_FORMAT_V1.md` section 10):
+  tile `ix_iy`, where `ix = floor(x / 256)`.
+- Every group in the 3D view is built per tile:
+  - ground, roads, furniture, fences, trees, buildings and the close level;
+  - a building, lot or garden belongs to the tile its centre is in;
+  - roads and fences are cut at tile edges.
+- An edit rebuilds only the tiles it touches.
+- Tiles near the camera are built in full. Far tiles are built cheap: the far tree shapes,
+  building shells, no furniture. Tiles past the far distance are not built at all.
+
+## Phase 3: bigger maps in the editor
+
+- Terrain becomes tiles of a fixed sample spacing (2 m, 129 x 129 samples per 256 m tile),
+  made when first painted or loaded. The terrain no longer has to be one 1025 x 1025 grid that
+  gets coarser as the map grows (16 m samples at 16 km).
+- The map file keeps one 16-bit PNG per tile.
+- Old maps are cut into tiles when they load, keeping their spacing.
+- The 2D view draws the terrain picture per tile.
+- Doc records stay world coordinates; nothing else in the format changes.
+
+## Phase 4: tiles in the engine package
+
+- The cookbook writes `cookbook.json` (the index, shared shapes) and one `.bin` per tile.
+- Godot loads tiles by distance from the player and frees them behind. Far tiles get the far
+  build from phase 2.
+- The live link (editor to engine without re-export) then sends only the tiles an edit touched.
+
+## Order and checks
+
+Phases 1 to 4 in order. Each step ends with:
+- the editor comparison shots (`cmp1.mjs`) matching before and after;
+- Godot's `test.bat` passing;
+- the package size and build time recorded here.
+
+## As built
+
+**1a (2026-12-13).** `Geo.inst`, `UNIT_SHAPES` (box, ball, cone), `placedMeshes` and `mergeInst`
+are in `js/view3d.js`. They are used by gardens, yards, poles, surfaces' solids and fences.
+
+On Marblehead:
+- furniture: 78k merged triangles plus 33,483 placements (516k triangles drawn);
+- fences: 92k merged triangles plus 5,348 placements.
+
+Checks:
+- editor shots: no change beyond the run-to-run noise;
+- walk1 and walk2 pass (bumping into shrubs; shrubs not standable).
+
+`walk.js` indexes each placement's triangles.
