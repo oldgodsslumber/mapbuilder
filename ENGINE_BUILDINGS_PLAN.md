@@ -224,7 +224,16 @@ Decisions taken while building it:
 Tested: on Marblehead all 647 doors and 647 entrances are built. For all 279 front and shop doors,
 a ray through the door hits the shut door and passes once it's open.
 
-Still open: interiors (phases 3 and 5), hooks (4), tiles (6). These wait until the template lands.
+**Interiors (2026-12-13, your call):** stay with the exterior. The engine shows the editor's
+interior mapping on the glass, not modelled rooms, so phases 3 and 5 are on hold.
+`tools/port_window_shader.py` in the template copies the room code straight out of
+`js/view3d.js`, so the editor and the engine show the same rooms. In this mode doors are locked,
+because nothing is built inside. The modelled empty insides stay as `interiors = "hollow"`, for
+when interiors come back.
+
+Also: the export now names window use 12 `pizzeria`. It was exported as `dining`, the same as 7.
+
+Still open: interiors (phases 3 and 5, on hold), hooks (4), tiles (6).
 
 ## Tests
 

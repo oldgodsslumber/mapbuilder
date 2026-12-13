@@ -442,7 +442,7 @@ Trees
   // 2.55..2.7 garage doors, 2.7..2.9 roll-up doors, 3 signs (not openings)
   const DOOR_TYPES = [[1.6, 'glass'], [1.85, 'glass-pair'], [2.1, 'plain'], [2.3, 'panelled'], [2.45, 'panelled-pair'], [2.7, 'garage'], [2.9, 'roll-up']];
   // what the editor paints behind a window (view3d roomUse), by its whole number
-  const USES = ['none', 'shop', 'office', 'workshop', 'school', 'church', 'fast-food', 'dining', 'home', 'store', 'cafe', 'seafood', 'dining', 'books-antiques', 'boutique', 'marine', 'realtor', 'banking-hall'];
+  const USES = ['none', 'shop', 'office', 'workshop', 'school', 'church', 'fast-food', 'dining', 'home', 'store', 'cafe', 'seafood', 'pizzeria', 'books-antiques', 'boutique', 'marine', 'realtor', 'banking-hall'];
   const ccwOf = (poly) => {
     let a = 0;
     for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; }

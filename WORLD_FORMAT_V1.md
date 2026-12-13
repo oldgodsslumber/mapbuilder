@@ -331,7 +331,7 @@ this instead.
   "facingDeg": 145.6,          // the way it faces outward
   "floor": 0,                  // storey index
   "doorType": "panelled",      // doors: glass | glass-pair | plain | panelled | panelled-pair | garage | roll-up
-  "use": "home",               // windows: the room behind it (home, bedroom, shop, office, dining, cafe, ...)
+  "use": "home",               // windows: the room behind it (home, bedroom, shop, office, dining, pizzeria, cafe, ...)
   "panes": [3, 2, 0] }         // windows, when set: lights across and down; a third number of 1 = a shopfront with a transom
 ```
 
