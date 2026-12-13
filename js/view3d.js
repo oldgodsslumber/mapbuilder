@@ -402,6 +402,21 @@
   const BCOL = {
     concrete: col(0xa3a199), steel: col(0x5d6e74), el: col(0x4c5862), stone: col(0x9d907c), stoneLight: col(0xb3a790),
     timber: col(0x6e5638), timberDark: col(0x56432c), rail: col(0x6f787d),
+    covered: col(0xa8483a), coveredTrim: col(0xd9d2c0), shingle: col(0x4b4541), gap: col(0x241c17),
+    bascule: col(0x40606e), suspDeck: col(0x7a8a90), house: col(0xd8d3c4), glass: col(0x2c3a44), cable: col(0x8e989c), tower: col(0xa9a69e), warn: col(0xc23b2b),
+  };
+  // a sloping ribbon along frames: from (offset o0, height dz0) to (o1, dz1)
+  function slope(geo, fr, o0, dz0, o1, dz1, k) {
+    for (let i = 0; i < fr.length - 1; i++) {
+      const a = fr[i], b = fr[i + 1];
+      geo.quad(w3(a.x + a.nx * o0, a.y + a.ny * o0, a.z + dz0), w3(b.x + b.nx * o0, b.y + b.ny * o0, b.z + dz0), w3(b.x + b.nx * o1, b.y + b.ny * o1, b.z + dz1), w3(a.x + a.nx * o1, a.y + a.ny * o1, a.z + dz1), k);
+    }
+  }
+  // the frames of rf between s = a and s = b (with exact ends), or null when that is not in rf
+  const framesBetween = (rf, a, b) => {
+    a = Math.max(a, rf[0].s); b = Math.min(b, rf[rf.length - 1].s);
+    if (b - a < 0.05) return null;
+    return [frameAt(rf, a)].concat(rf.filter((f) => f.s > a && f.s < b), [frameAt(rf, b)]);
   };
   const fAt = (f, o, dz) => ({ x: f.x + f.nx * o, y: f.y + f.ny * o, z: f.z + dz });
   // a square bar between two map points {x, y, z}, r its half thickness
@@ -553,6 +568,157 @@
         }
       }
       abutments(geo, rf, half, depth, BCOL.concrete, b);
+    } else if (style === 'covered') {
+      // a covered bridge: a timber deck on stone abutments (and a stone pier about every 40 m),
+      // closed in by board walls with an open strip under the eaves, under a shingled gable roof
+      const under = 0.9, o = half + 0.3, H = 4.6, rise = Math.min(3.2, (o + 0.7) * 0.6), eave = o + 0.7, wk = BCOL.covered;
+      strip(geo, rf, -o, o, -under, BCOL.timberDark);
+      for (const sg of [1, -1]) {
+        side(geo, rf, sg * o, -under, H - 1.1, wk);
+        side(geo, rf, sg * (o + 0.02), H - 1.1, H - 0.55, BCOL.gap);
+        side(geo, rf, sg * o, H - 0.55, H, wk);
+        side(geo, rf, sg * (o + 0.05), -under, -under + 0.3, BCOL.coveredTrim); // a sill board
+        for (let s = s0 + 0.6; s < s1; s += 1.2) { // battens over the board joints
+          const f = frameAt(rf, s);
+          geo.box(f.x + f.nx * sg * (o + 0.04), f.z + (H - 1.1 - under) / 2, -(f.y + f.ny * sg * (o + 0.04)), 0.06, (H - 1.1 + under) / 2, 0.05, angOf(f), shadeRgb(wk, 0.86));
+        }
+        slope(geo, rf, sg * eave, H - 0.15, 0, H + rise, BCOL.shingle);
+        strip(geo, rf, sg > 0 ? o : -eave, sg > 0 ? eave : -o, H - 0.15, shadeRgb(BCOL.shingle, 0.7));
+      }
+      // gable portals at the true ends: the gable over the opening, a trim board along it
+      for (const f of [b.openA ? null : rf[0], b.openB ? null : rf[rf.length - 1]]) {
+        if (!f) continue;
+        const P = (off, z) => w3(f.x + f.nx * off, f.y + f.ny * off, f.z + z);
+        geo.tri(P(o, H), P(-o, H), P(0, H + rise - 0.2), wk);
+        geo.quad(P(o, H - 0.5), P(-o, H - 0.5), P(-o, H), P(o, H), wk);
+        for (const sg of [1, -1]) {
+          geo.quad(P(sg * eave, H - 0.15), P(0, H + rise), P(0, H + rise + 0.25), P(sg * eave, H + 0.1), BCOL.coveredTrim);
+          geo.box(f.x + f.nx * sg * o, f.z + (H - under) / 2, -(f.y + f.ny * sg * o), 0.18, (H + under) / 2, 0.18, angOf(f), BCOL.coveredTrim);
+        }
+      }
+      for (const s of stations(s0, s1, 40)) {
+        const f = frameAt(rf, s), g = groundBelow(f) - 0.8, top = f.z - under;
+        if (top - g > 0.4) geo.box(f.x, (top + g) / 2, -f.y, o + 0.6, (top - g) / 2, 1.3, angOf(f), BCOL.stone);
+      }
+      abutments(geo, rf, o, under, BCOL.stone, b);
+    } else if (style === 'bascule') {
+      // a drawbridge: a steel double leaf over the opening in the middle of the whole bridge (no pier
+      // in it), a big bascule pier with a counterweight each side, a control house by the first,
+      // gate arms before the leaves; concrete beam approaches beyond
+      const T = b.total || L, before = b.before || 0, loc = (u) => s0 + (u - before);
+      const open = U.clamp(T * 0.35, 14, 45), sA = loc(T / 2 - open / 2), sB = loc(T / 2 + open / 2), sM = loc(T / 2);
+      const k = BCOL.concrete, st = BCOL.bascule, slab = 0.6, depth = 1.8, pl = 9;
+      const app = [framesBetween(rf, s0, sA - pl), framesBetween(rf, sB + pl, s1)].filter(Boolean);
+      for (const fr2 of app) {
+        for (const sg of [1, -1]) side(geo, fr2, sg * half, -slab, 0.05, k);
+        strip(geo, fr2, -half, half, -slab, shadeRgb(k, 0.9));
+        side(geo, fr2, half * 0.62, -depth, -slab, k);
+        side(geo, fr2, -half * 0.62, -depth, -slab, k);
+        strip(geo, fr2, -half * 0.62, half * 0.62, -depth, shadeRgb(k, 0.85));
+      }
+      for (const s of stations(s0, s1, 30)) {
+        if (s > sA - pl - 6 && s < sB + pl + 6) continue;
+        const f = frameAt(rf, s), capTop = f.z - depth, g = groundBelow(f) - 0.5;
+        if (capTop - g > 0.5) geo.box(f.x, (capTop + g) / 2, -f.y, Math.max(0.8, half * 0.5), (capTop - g) / 2, 0.9, angOf(f), k);
+      }
+      // the leaves: plate girders each side with stiffeners, a steel grid deck, a seam at mid-span
+      const leaf = framesBetween(rf, sA - pl, sB + pl);
+      if (leaf) {
+        for (const sg of [1, -1]) {
+          side(geo, leaf, sg * (half + 0.1), -1.6, 0.9, st);
+          strip(geo, leaf, sg > 0 ? half + 0.1 : -half - 0.4, sg > 0 ? half + 0.4 : -half - 0.1, 0.9, shadeRgb(st, 1.15));
+          for (let s = Math.max(leaf[0].s, sA - pl) + 1.5; s < Math.min(leaf[leaf.length - 1].s, sB + pl); s += 3) {
+            const f = frameAt(rf, s);
+            geo.box(f.x + f.nx * sg * (half + 0.2), f.z - 0.35, -(f.y + f.ny * sg * (half + 0.2)), 0.07, 1.2, 0.1, angOf(f), shadeRgb(st, 1.2));
+          }
+        }
+        strip(geo, leaf, -half - 0.1, half + 0.1, -1.6, shadeRgb(st, 0.75));
+      }
+      if (sM > s0 && sM < s1) {
+        const f = frameAt(rf, sM);
+        geo.box(f.x, f.z + 0.06, -f.y, half, 0.02, 0.12, angOf(f), BCOL.gap);
+      }
+      // the bascule piers, counterweights hanging under the land end of each leaf
+      [[sA, -1], [sB, 1]].forEach(([sp, out], i) => {
+        const sc = sp + (out * pl) / 2;
+        if (sc < s0 - pl / 2 || sc > s1 + pl / 2) return;
+        const f = frameAt(rf, U.clamp(sc, s0, s1)), g = groundBelow(f) - 1.5, top = f.z - depth - 0.2, ang = angOf(f);
+        if (top - g > 0.4) geo.box(f.x, (top + g) / 2, -f.y, half + 2.2, (top - g) / 2, pl / 2, ang, k);
+        geo.box(f.x, f.z - 1.3, -f.y, half - 0.3, 0.9, pl * 0.3, ang, shadeRgb(st, 0.8));
+        for (const sg of [1, -1]) {
+          // gate arm across the lane: a post and a red and white arm
+          const fg = frameAt(rf, U.clamp(sc + out * (pl / 2 + 3), s0, s1)), ox = fg.nx * sg * (half - 0.2), oy = fg.ny * sg * (half - 0.2);
+          geo.box(fg.x + ox, fg.z + 0.6, -(fg.y + oy), 0.25, 0.6, 0.25, angOf(fg), BCOL.house);
+          for (let q = 0; q < 4; q++) {
+            const a = (q + 0.5) / 4 * half * 0.9;
+            geo.box(fg.x + fg.nx * sg * (half - 0.2 - a), fg.z + 1.05, -(fg.y + fg.ny * sg * (half - 0.2 - a)), half * 0.11, 0.06, 0.06, angOf(fg), q % 2 ? BCOL.house : BCOL.warn);
+          }
+        }
+        if (i !== 0) return;
+        // control house on a ledge of the pier, beside the road
+        const ox = f.nx * (half + 2.4), oy = f.ny * (half + 2.4), hx = f.x + ox, hy = f.y + oy;
+        geo.box(hx, f.z - 0.3, -hy, 2.2, 0.3, 2.4, ang, k);
+        geo.box(hx, f.z + 1.5, -hy, 1.8, 1.5, 2.0, ang, BCOL.house);
+        geo.box(hx, f.z + 1.9, -hy, 1.84, 0.6, 2.04, ang, BCOL.glass);
+        geo.box(hx, f.z + 3.15, -hy, 2.1, 0.15, 2.3, ang, BCOL.shingle);
+        geo.box(hx, f.z + 3.5, -hy, 1.4, 0.25, 1.6, ang, BCOL.shingle);
+      });
+    } else if (style === 'suspension') {
+      // two towers a fifth of the way in, main cables from the anchorages over the towers, hangers
+      // down to a steel stiffening girder; laid out over the whole bridge (symmetric, so a reversed
+      // neighbouring segment agrees)
+      const T = b.total || L, before = b.before || 0, loc = (u) => s0 + (u - before), uOf = (s) => before + (s - s0);
+      const uT = T * 0.2, main = T - 2 * uT, H = U.clamp(main / 7, 16, 120), low = 2.4, co = half + 1.0, st = BCOL.suspDeck;
+      const cz = (u) => {
+        const v = Math.min(u, T - u);
+        if (v <= uT) return 1 + (H - 1) * Math.pow(Math.max(0, v) / (uT || 1), 1.6);
+        const w = (u - T / 2) / (main / 2);
+        return low + (H - low) * w * w;
+      };
+      for (const sg of [1, -1]) {
+        side(geo, rf, sg * (half + 0.4), -2.4, 0.1, st);
+        side(geo, rf, sg * (half + 0.2), -2.4, -0.6, shadeRgb(st, 0.85));
+      }
+      strip(geo, rf, -half - 0.4, half + 0.4, -2.4, shadeRgb(st, 0.75));
+      strip(geo, rf, -half, half, -0.6, shadeRgb(st, 0.8));
+      // main cables
+      const steps = Math.max(2, Math.ceil(L / 2)), pts = [];
+      for (let i = 0; i <= steps; i++) { const f = frameAt(rf, s0 + (L * i) / steps); pts.push([f, cz(uOf(f.s))]); }
+      for (const sg of [1, -1]) for (let i = 0; i < steps; i++) {
+        const [fa, za] = pts[i], [fb, zb] = pts[i + 1];
+        bar(geo, fAt(fa, sg * co, za), fAt(fb, sg * co, zb), 0.32, BCOL.cable);
+      }
+      // hangers every 8 m from mid-span outwards (so both ends agree), not at the towers
+      const m = T / 2;
+      for (let n = -Math.floor(m / 8); n <= Math.floor(m / 8); n++) {
+        const u = m + n * 8, s = loc(u);
+        if (s < s0 || s > s1 || Math.abs(u - uT) < 2.5 || Math.abs(u - (T - uT)) < 2.5 || u < 3 || u > T - 3) continue;
+        const f = frameAt(rf, s), z = cz(u);
+        for (const sg of [1, -1]) bar(geo, fAt(f, sg * co, 0.1), fAt(f, sg * co, z), 0.05, BCOL.cable);
+      }
+      // the towers: two legs on a caisson, a strut under the deck, one at the top, one between when tall
+      for (const u of [uT, T - uT]) {
+        const s = loc(u);
+        if (s < s0 || s > s1) continue;
+        const f = frameAt(rf, s), ang = angOf(f), top = f.z + H + 1.2;
+        let gLow = Infinity;
+        for (const sg of [1, -1]) {
+          const x = f.x + f.nx * sg * co, y = f.y + f.ny * sg * co, g = Tn.heightAt(x, y) - 1;
+          gLow = Math.min(gLow, g);
+          geo.box(x, (top + g) / 2, -y, 0.8, (top - g) / 2, 1.1, ang, BCOL.tower);
+          geo.box(x, top + 0.4, -y, 1.0, 0.4, 1.3, ang, BCOL.cable); // saddle
+        }
+        geo.box(f.x, gLow + 1, -f.y, co + 2, 2, 3, ang, BCOL.concrete);
+        geo.box(f.x, f.z - 3.2, -f.y, co, 0.7, 0.9, ang, BCOL.tower);
+        geo.box(f.x, top - 1.2, -f.y, co, 1.0, 0.9, ang, BCOL.tower);
+        if (H > 30) geo.box(f.x, f.z + H * 0.55, -f.y, co, 0.8, 0.9, ang, BCOL.tower);
+      }
+      // anchorages at the true ends: concrete blocks the cables run into
+      for (const f of [b.openA ? null : rf[0], b.openB ? null : rf[rf.length - 1]]) {
+        if (!f) continue;
+        const g = Math.min(groundBelow(f, co), groundBelow(f, -co)) - 1;
+        for (const sg of [1, -1]) geo.box(f.x + f.nx * sg * co, (f.z + 2.2 + g) / 2, -(f.y + f.ny * sg * co), 2.2, (f.z + 2.2 - g) / 2, 3.5, angOf(f), BCOL.concrete);
+      }
     } else if (style === 'trestle') {
       // timber: stringers under a plank deck on bents of posts every 5 m, X-braced when tall
       const k = BCOL.timber, under = 0.8;
@@ -612,6 +778,8 @@
         // an end that is the segment's own end, still on the bridge, carries on into the next segment
         b.openA = i === 0 && fr[0].bridge;
         b.openB = j === fr.length - 1 && fr[j].bridge;
+        // where this stretch lies in the whole bridge (towers, a drawbridge's opening)
+        if (MB.levels && MB.levels.HAND_STYLES && MB.levels.HAND_STYLES.has(b.style)) Object.assign(b, MB.levels.bridgeExtent(seg, { s0: rf[0].s, s1: rf[rf.length - 1].s }, graph));
         bridgeRun(geo, rf, half, b);
       }
       i = j;

@@ -251,3 +251,41 @@ still pass.
   That's true to life, but a continuous truss isn't available.
 - Stations don't yet build elevated platforms or underground headhouses from the height.
 - The export has no `structure` per centre-line point yet (section 3).
+
+## As built: phase 4, special bridges (2026-12-13, ?v=210)
+
+Three more styles, chosen by hand only (`Lv.HAND_STYLES`; Auto never picks them). Each is laid
+out over the whole bridge, not one segment: `Lv.bridgeExtent(seg, run, graph)` gives
+`{before, total}`, how much of the bridge lies before this run and its full length. The layouts
+are symmetric, so a neighbouring segment drawn in the opposite direction agrees.
+
+- **Covered bridge** (`covered`, railing none):
+  - a timber deck on stone abutments, with a stone pier about every 40 m;
+  - red board walls with battens, and an open strip under the eaves;
+  - a shingled gable roof, and gable portals with trim at the true ends.
+- **Drawbridge** (`bascule`, steel railing):
+  - the opening is in the middle of the bridge, 35% of its length (14 to 45 m), with no pier in it;
+  - a steel double leaf with plate girders, and a seam at mid-span;
+  - a big bascule pier on each side, with a counterweight under the land end of each leaf;
+  - red and white gate arms, and a control house on a ledge of the first pier;
+  - concrete beam approaches beyond. It is always drawn closed.
+- **Suspension** (`suspension`, steel railing):
+  - two towers a fifth of the way in from each end, rising main span / 7 above the deck (16 to 120 m);
+  - main cables from concrete anchorages over the tower saddles, with a parabolic sag;
+  - hangers every 8 m, counted out from mid-span;
+  - a steel stiffening girder for the deck.
+
+The inspector adds a note for each, and for a suspension bridge under 150 m it warns that the
+towers will look tall.
+
+**Tests:** bs2.mjs raises a 320 m road across four segments (a 284 m bridge) and checks:
+- every segment agrees on the bridge's length;
+- side, close and portal renders of each new style;
+- the inspector note and the three new options.
+
+bs1 still passes.
+
+**Known gaps:**
+- The drawbridge can't be shown raised: the road surface is drawn the whole way across.
+- A covered bridge over a two-lane road is drawn as wide as the road.
+- Export `bridge: {style, railing, spans}` is still to do (section 3).

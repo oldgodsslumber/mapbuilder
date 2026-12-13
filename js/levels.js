@@ -108,9 +108,10 @@
   // ---- bridge styles (BRIDGES_PLAN.md phase 2) -----------------------------------------------
   // A segment may carry bridgeStyle and railing ('' / missing = Auto). Auto picks from the longest
   // bridge stretch, the road type and the regional pack where the bridge stands.
-  Lv.BRIDGE_STYLES = [['', 'Auto'], ['beam', 'Concrete beam'], ['truss', 'Steel truss'], ['girder', 'Steel girder'], ['arch', 'Stone arch'], ['trestle', 'Timber trestle']];
+  Lv.BRIDGE_STYLES = [['', 'Auto'], ['beam', 'Concrete beam'], ['truss', 'Steel truss'], ['girder', 'Steel girder'], ['arch', 'Stone arch'], ['trestle', 'Timber trestle'], ['covered', 'Covered bridge'], ['bascule', 'Drawbridge (bascule)'], ['suspension', 'Suspension']];
+  Lv.HAND_STYLES = new Set(['covered', 'bascule', 'suspension']); // phase 4: never picked by Auto
   Lv.RAILINGS = [['', 'As the style'], ['parapet', 'Concrete parapet'], ['steel', 'Steel rail'], ['stone', 'Stone wall'], ['timber', 'Timber'], ['none', 'None']];
-  Lv.STYLE_RAILING = { beam: 'parapet', truss: 'steel', girder: 'steel', arch: 'stone', trestle: 'timber' };
+  Lv.STYLE_RAILING = { beam: 'parapet', truss: 'steel', girder: 'steel', arch: 'stone', trestle: 'timber', covered: 'none', bascule: 'steel', suspension: 'steel' };
   Lv.STONE_PACKS = new Set(['old-town-marblehead', 'coastal-new-england', 'classic-northeast-urban']); // stone arches, stone portals
   Lv.TIMBER_PACKS = new Set(['rural-farmland', 'pacific-northwest']);
   const styleName = (id) => (Lv.BRIDGE_STYLES.find((x) => x[0] === id) || [0, id])[1];
@@ -131,28 +132,32 @@
   };
   // The whole length of the bridge a run belongs to: a bridge carried on through a node into the
   // next segment (and on) counts as one, so one bridge gets one style.
-  Lv.bridgeSpan = (seg, run, graph) => {
+  // bridgeExtent also gives how much of the bridge lies before this run (along the segment's own
+  // direction), so a design laid out over the whole bridge (suspension towers, a drawbridge's
+  // opening) can place its parts; those designs are symmetric, so a reversed neighbour agrees.
+  Lv.bridgeExtent = (seg, run, graph) => {
     graph = graph || R;
-    let total = run.s1 - run.s0;
     const len = profile(seg, graph).slice(-1)[0].s;
     const walk = (s, nodeId) => {
+      let total = 0;
       for (let guard = 0; guard < 30; guard++) {
         const at = graph.segsAt(nodeId);
         if (at.length !== 2) return;
         const nx = at.find((o) => o.id !== s.id);
         const runs = Lv.bridgeRuns(nx, graph), nlen = profile(nx, graph).slice(-1)[0].s, fromStart = nx.from === nodeId;
         const r = runs.find((q) => (fromStart ? q.s0 < 0.5 : q.s1 > nlen - 0.5));
-        if (!r) return;
+        if (!r) return total;
         total += r.s1 - r.s0;
-        if (fromStart ? r.s1 < nlen - 0.5 : r.s0 > 0.5) return;
+        if (fromStart ? r.s1 < nlen - 0.5 : r.s0 > 0.5) return total;
         s = nx;
         nodeId = fromStart ? nx.to : nx.from;
       }
+      return total;
     };
-    if (run.s0 < 0.5) walk(seg, seg.from);
-    if (run.s1 > len - 0.5) walk(seg, seg.to);
-    return total;
+    const before = run.s0 < 0.5 ? walk(seg, seg.from) : 0, after = run.s1 > len - 0.5 ? walk(seg, seg.to) : 0;
+    return { before, total: before + (run.s1 - run.s0) + after };
   };
+  Lv.bridgeSpan = (seg, run, graph) => Lv.bridgeExtent(seg, run, graph).total;
   Lv.packAt = (x, y) => (MB.buildings && MB.buildings.biomeAt ? MB.buildings.biomeAt(x, y) : '') || '';
   Lv.autoStyle = (seg, run, graph) => {
     const span = run ? Lv.bridgeSpan(seg, run, graph) : 0, pack = run ? Lv.packAt(run.mid[0], run.mid[1]) : '';
@@ -176,7 +181,7 @@
     if (!run) run = Lv.bridgeRuns(seg, graph).sort((p, q) => q.s1 - q.s0 - (p.s1 - p.s0))[0];
     const auto = Lv.autoStyle(seg, run, graph), style = seg.bridgeStyle || auto;
     // track gets steel railings on any style but stone
-    const rail = isRail(graph) ? (style === 'arch' ? 'stone' : style === 'trestle' ? 'timber' : 'steel') : null;
+    const rail = isRail(graph) ? (style === 'arch' ? 'stone' : style === 'trestle' ? 'timber' : style === 'covered' ? 'none' : 'steel') : null;
     return { style, railing: seg.railing || rail || Lv.STYLE_RAILING[style] || 'parapet', auto: !seg.bridgeStyle, styleAuto: auto };
   };
   Lv.styleName = styleName;
@@ -283,6 +288,15 @@
         D.transact('Change bridge style', () => bridged.forEach((sg) => D.update(SEGS, sg.id, { bridgeStyle: v || undefined }))))));
       out.push(ui.field('Railing', ui.select(rl.size === 1 ? [...rl][0] : 'mixed', (rl.size === 1 ? [] : [['mixed', 'Mixed']]).concat(Lv.RAILINGS), (v) => v !== 'mixed' &&
         D.transact('Change bridge railing', () => bridged.forEach((sg) => D.update(SEGS, sg.id, { railing: v || undefined }))))));
+      const one = bs.size === 1 ? [...bs][0] : '';
+      if (Lv.HAND_STYLES.has(one)) {
+        const span = Math.round(Math.max(...bridged.map((sg) => Lv.bridgeSpan(sg, Lv.bridgeRuns(sg, graph).sort((p, q) => q.s1 - q.s0 - (p.s1 - p.s0))[0], graph))));
+        out.push(ui.note({
+          covered: 'A covered bridge: board walls and a roof on stone abutments, a stone pier about every 40 m. Best on a short, narrow crossing (' + span + ' m here).',
+          bascule: 'A drawbridge: the leaves over the opening in the middle lift for boats, so no pier stands in it. Each side has a big pier with a counterweight, and a control house stands by one of them.',
+          suspension: 'A suspension bridge: two towers a fifth of the way in from each end, main cables from anchorages over the towers, hangers down to the deck.' + (span < 150 ? ' At ' + span + ' m the towers will look tall for the span; this style suits long crossings.' : ''),
+        }[one]));
+      }
     }
     const steep = segs.filter((s) => Lv.steep(s, graph));
     if (steep.length) out.push(ui.note('Too steep: ' + Math.round(Math.max(...steep.map((s) => Lv.grade(s, graph))) * 100) + '% where ' + (rail ? 'track' : 'this road type') + ' should stay under ' + Math.round(Lv.maxGrade(steep[0], graph) * 100) + '%. Lengthen the ramp, or raise the next ' + (rail ? 'node' : 'junction') + ' along part of the way.'));
