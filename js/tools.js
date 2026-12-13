@@ -508,15 +508,16 @@
 
   // ---- Path tool factory (roads and rail are both drawn this way) --------------------------
   // o: {id, name, key, icon, group, graph, layer, hintStart, minLength, props(), nodeProps(),
-  //     crosses(seg), ghost(ctx, poly, cum, len), freeSnap(ev, snap) -> snap, keys(e), subbar(), inspector()}
+  //     crosses(seg), ghost(ctx, poly, cum, len), freeSnap(ev, snap) -> snap, keys(e), subbar(), inspector(),
+  //     levels (Page Up / Page Down set the height of the points placed next: levels.js)}
   T.makePathTool = function (o) {
     const graph = o.graph;
     const MIN = o.minLength || 2;
     const tool = {
       id: o.id, name: o.name, key: o.key, icon: o.icon, group: o.group, cursor: 'crosshair',
-      start: null, ctrl: null, cur: null,
+      start: null, ctrl: null, cur: null, level: 0,
       get hint() {
-        if (!this.start) return o.hintStart;
+        if (!this.start) return o.hintStart + (o.levels ? ' · PgUp / PgDn raise or sink' + (this.level ? ' (now ' + Lv().text(this.level) + ')' : '') : '');
         if (T.opts.roadMode === 'curve' && !this.ctrl) return 'Click to set the direction the curve leaves in · right-click to step back';
         return 'Click to place it · it keeps going from there · right-click or Esc to finish';
       },
@@ -540,8 +541,12 @@
           if (Math.hypot(snap.x - this.start.x, snap.y - this.start.y) < MIN) return;
           const start = this.start, ctrl = this.ctrl || (o.autoCtrl && o.autoCtrl(start, snap)) || null;
           let res = null;
+          const lv = o.levels ? Lv() : null, level = this.level;
           D.transact('Draw ' + o.name.toLowerCase(), () => {
-            res = graph.addPath(start, snap, ctrl, o.props(), { crosses: o.crosses, nodeProps: o.nodeProps && o.nodeProps() });
+            res = graph.addPath(start, snap, ctrl, o.props(), lv ? {
+              crosses: o.crosses, nodeProps: level ? { level } : null, splitProps: lv.splitProps(graph),
+              passes: (seg, hit, a, b) => lv.passes(seg, hit, a, b),
+            } : { crosses: o.crosses, nodeProps: o.nodeProps && o.nodeProps() });
             if (res && o.afterAdd) o.afterAdd(res);
           });
           this.ctrl = null;
@@ -569,10 +574,17 @@
           T.saveOpts();
           return true;
         }
+        if (o.levels && (e.key === 'PageUp' || e.key === 'PageDown')) {
+          const step = e.shiftKey ? Lv().FINE : Lv().STEP;
+          this.level = Lv().round(this.level + (e.key === 'PageUp' ? step : -step));
+          MB.bus.emit('hint');
+          return true;
+        }
         return o.keys ? o.keys(e) : false;
       },
       activate() {
         this.start = this.ctrl = this.cur = null;
+        this.level = 0;
       },
       deactivate() {
         this.start = this.ctrl = this.cur = null;
@@ -607,6 +619,7 @@
               const mid = G.polyAt(poly, cum, len / 2);
               const [mx, my] = V.w2s(mid.x, mid.y);
               V.label(ctx, U.fmtLen(len), mx, my - 22, len < MIN ? V.COLORS.danger : '#fff');
+              if (o.levels) this.drawLevel(ctx, a, cur, len);
             }
             if (this.ctrl) {
               const [cx, cy] = V.w2s(this.ctrl.x, this.ctrl.y);
@@ -617,10 +630,31 @@
           T.drawSnap(ctx, a);
         }
         T.drawSnap(ctx, cur);
+        if (o.levels && this.level && !this.start) {
+          const [sx, sy] = V.w2s(cur.x, cur.y);
+          V.label(ctx, Lv().text(this.level), sx, sy - 22, '#9fd8ff');
+        }
+      },
+      // the height the next point goes at, and the slope up to it from where this piece starts
+      drawLevel(ctx, a, cur, len) {
+        const lv = Lv(), Tn = MB.terrain;
+        const [sx, sy] = V.w2s(cur.x, cur.y);
+        const n0 = a.kind === 'node' && graph.node(a.id);
+        const l0 = n0 ? lv.of(n0) : this.level;
+        if (!this.level && !l0) return;
+        let txt = lv.text(this.level), color = '#9fd8ff';
+        if (Tn && Tn.exists()) {
+          const za = Tn.nodeHeight({ x: a.x, y: a.y }) + l0, zb = Tn.nodeHeight({ x: cur.x, y: cur.y }) + this.level;
+          const g = Math.abs(zb - za) / Math.max(1, len);
+          if (g > 0.001) txt += ' · ' + Math.round(g * 100) + '%';
+          if (g > 0.08) color = V.COLORS.danger;
+        }
+        V.label(ctx, txt, sx, sy - 22, color);
       },
     };
     return tool;
   };
+  const Lv = () => MB.levels;
 
   // ---- Polyline tool factory (fences and footpaths are both drawn this way) ----------------
   // Click to add points · click the last point again, double-click or Enter to finish · click the
@@ -784,6 +818,7 @@
     icon: '<path d="M7 21L10 3M17 21L14 3M12 5v3M12 11v3M12 17v3"/>',
     hintStart: 'Click to start a road · 1 straight · 2 curve · [ ] change road type · Alt ignores snapping',
     autoCtrl: (a, b) => R.rampCtrl(a, b, roadType().id),
+    levels: true,
     props: () => ({ roadType: roadType().id, lanes: null, speedLimitMph: null, walk: T.opts.roadWalk || null, park: T.opts.roadPark || null, trees: roadside().trees }),
     ghost(ctx, poly, cum, len) {
       const type = roadType();
@@ -878,6 +913,7 @@
         out.push(ui.readout('Width', d0.roadway.toFixed(1) + ' m' + (d0.sidewalk ? ' + ' + d0.sidewalk.toFixed(1) + ' m sidewalks' + (d0.verge ? ' behind grass' : '') : '')));
       }
       out.push(ui.readout('Length', U.fmtLen(segs.reduce((a, s) => a + R.geo(s).len, 0))));
+      if (MB.levels) out.push(...MB.levels.segFields(segs));
       const actions = [h('button', { class: 'btn', title: 'Swap which way the road runs (matters for one-way roads)', onclick: () => D.transact('Reverse road', () => segs.forEach((s) => R.reverse(s))) }, 'Reverse direction')];
       if (segs.some((s) => s.curve && s.curve.length)) actions.push(h('button', { class: 'btn', onclick: () => D.transact('Straighten road', () => segs.forEach((s) => D.update(R.SEGS, s.id, { curve: [] }))) }, 'Straighten'));
       actions.push(ui.deleteBtn());
@@ -893,6 +929,7 @@
         ui.field('X (east, m)', ui.num(n.x, { step: 1 }, set('x'))),
         ui.field('Y (north, m)', ui.num(n.y, { step: 1 }, set('y'))),
         ui.readout('Roads meeting here', String(R.segsAt(n.id).length)),
+        ...(MB.levels ? MB.levels.nodeFields(n) : []),
         ui.actions([ui.deleteBtn()]),
       ];
     },

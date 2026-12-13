@@ -1309,7 +1309,10 @@
   // stamped, not graded out into a bank of shoulders, and the 3D view walls its sides down into the
   // water; its road stands at least CAUSEWAY_CLEAR above the sea.
   const CAUSEWAY_CLEAR = 1.2;
-  function profileOf(poly, offset, holds, half) {
+  // ends (raised and sunk roads, levels.js): {za, zb} the end heights (each node's height plus its
+  // level), lev: true where the road leaves the ground's line, force: the segment's `structure`.
+  function profileOf(poly, offset, holds, half, ends) {
+    if (ends && ends.lev) return leveledProfile(poly, offset, holds, ends);
     const step = 4, cum = G.cum(poly), len = cum[cum.length - 1], n = Math.max(2, Math.ceil(len / step) + 1);
     const pts = [], zs = new Float32Array(n), wet = new Uint8Array(n), cw = new Uint8Array(n), sea = Tn.seaLevel();
     for (let i = 0; i < n; i++) {
@@ -1350,7 +1353,7 @@
     // level across the junction itself (the hold, longer where streets merge at a sharp angle and
     // share ground a long way back), then ease onto the road's own grade
     const h0 = Math.min(Math.max(HOLD, (holds && holds[0]) || 0), len * 0.4), h1 = Math.min(Math.max(HOLD, (holds && holds[1]) || 0), len * 0.4);
-    const za = nodeHeight(a[0], a[1]), zb = nodeHeight(b[0], b[1]);
+    const za = ends ? ends.za : nodeHeight(a[0], a[1]), zb = ends ? ends.zb : nodeHeight(b[0], b[1]);
     const out = [];
     for (let i = 0; i < n; i++) {
       const s = (len * i) / (n - 1);
@@ -1359,6 +1362,61 @@
       const pin = za + (zb - za) * U.clamp((s - h0) / (len - h0 - h1 || 1), 0, 1);
       const z = pin + (zs[i] - pin) * smooth((s - h0) / 28) * smooth((len - s - h1) / 28);
       out.push({ x: pts[i][0], y: pts[i][1], z: z + (offset || 0), s, bridge: !!wet[i], causeway: !!cw[i] });
+    }
+    return out;
+  }
+  // A raised or sunk road: level across each junction (the holds), then a straight climb between
+  // the two end heights, its corners rounded; it never follows the ground. Each sample says what
+  // is built there from how far the road is above or below the ground (levels.js thresholds):
+  // bridge (over water, or well above the ground), cut (well below: walls each side), tunnel (deep
+  // below: hidden), otherwise on an embankment or in a cutting the ground is graded to.
+  function leveledProfile(poly, offset, holds, ends) {
+    const Lv = MB.levels, step = 4, cum = G.cum(poly), len = cum[cum.length - 1], n = Math.max(2, Math.ceil(len / step) + 1);
+    const sea = Tn.seaLevel(), HOLD = Math.min(6, len / 4);
+    const h0 = Math.min(Math.max(HOLD, (holds && holds[0]) || 0), len * 0.4), h1 = Math.min(Math.max(HOLD, (holds && holds[1]) || 0), len * 0.4);
+    const { za, zb } = ends, force = ends.force || '';
+    const run = len - h0 - h1 || 1, round = Math.min(20, run / 3); // vertical curves at each end of the climb
+    const zs = new Float32Array(n), pts = [], ground = new Float32Array(n), wet = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const s = (len * i) / (n - 1), p = G.polyAt(poly, cum, s);
+      pts.push([p.x, p.y]);
+      ground[i] = Tn.heightAt(p.x, p.y);
+      wet[i] = ground[i] < sea + 0.4 ? 1 : 0;
+      // a straight line between the holds, eased into and out of over `round` metres
+      const u = s - h0;
+      let f;
+      if (u <= 0) f = 0;
+      else if (u >= run) f = 1;
+      else {
+        const r = Math.min(round, run / 2), slope = 1 / (run - r);
+        f = u < r ? (slope * u * u) / (2 * r) : u > run - r ? 1 - (slope * (run - u) * (run - u)) / (2 * r) : slope * (u - r / 2);
+      }
+      zs[i] = za + (zb - za) * f;
+      if (wet[i] && force !== 'tunnel') zs[i] = Math.max(zs[i], sea + BRIDGE_CLEAR);
+    }
+    const kind = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const d = zs[i] - ground[i];
+      let k = 'ground';
+      if (force === 'bridge') k = d > 0.3 || wet[i] ? 'bridge' : 'ground';
+      else if (force === 'embankment') k = wet[i] ? 'bridge' : 'ground';
+      else if (force === 'cut') k = d < -0.3 ? 'cut' : 'ground';
+      else if (force === 'tunnel') k = d < -0.5 ? 'tunnel' : 'ground';
+      else k = wet[i] || d > Lv.BRIDGE ? 'bridge' : d < -Lv.TUNNEL ? 'tunnel' : d < -Lv.CUT ? 'cut' : 'ground';
+      kind[i] = k;
+    }
+    // no slivers: a tunnel shorter than three samples is an open cut, a lone bridge sample over
+    // dry ground is an embankment
+    for (let i = 0; i < n;) {
+      let j = i;
+      while (j < n && kind[j] === kind[i]) j++;
+      if (kind[i] === 'tunnel' && j - i < 3) for (let k = i; k < j; k++) kind[k] = 'cut';
+      if (kind[i] === 'bridge' && j - i < 2 && !wet[i]) kind[i] = 'ground';
+      i = j;
+    }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      out.push({ x: pts[i][0], y: pts[i][1], z: zs[i] + (offset || 0), s: (len * i) / (n - 1), bridge: kind[i] === 'bridge', causeway: false, cut: kind[i] === 'cut', tunnel: kind[i] === 'tunnel', lev: zs[i] - ground[i] });
     }
     return out;
   }
@@ -1374,9 +1432,15 @@
   Tn.roadProfile = function (seg) {
     Tn.regrade();
     let p = grade.profiles.get(seg.id);
-    if (!p) grade.profiles.set(seg.id, (p = profileOf(R.geo(seg).poly, 0, sharedGround(seg), R.dims(seg).total / 2)));
+    if (!p) grade.profiles.set(seg.id, (p = profileOf(R.geo(seg).poly, 0, sharedGround(seg), R.dims(seg).total / 2, roadEnds(seg))));
     return p;
   };
+  // A road's end heights, and whether it is raised or sunk anywhere (levels.js).
+  function roadEnds(seg) {
+    const Lv = MB.levels, a = R.node(seg.from), b = R.node(seg.to);
+    if (!Lv || !a || !b || !Lv.leveled(seg)) return null;
+    return { za: Tn.nodeHeight(a), zb: Tn.nodeHeight(b), lev: true, force: seg.structure || '' };
+  }
   Tn.railProfile = function (seg) {
     Tn.regrade();
     const key = 'rail:' + seg.id;
@@ -1384,15 +1448,20 @@
     if (!p) grade.profiles.set(key, (p = profileOf(Rail.geo(seg).poly, (Rail.GRADES[seg.grade] || { z: 0 }).z)));
     return p;
   };
-  Tn.nodeHeight = (n) => nodeHeight(n.x, n.y);
+  // a node's road height: the ground there (lifted over water) plus its level (levels.js)
+  Tn.nodeHeight = (n) => nodeHeight(n.x, n.y) + ((MB.levels && MB.levels.of(n)) || 0);
 
   // Press a corridor into the graded surface: flat across `half`, easing back to the painted
   // ground over `shoulder`. Bridge spans leave the ground alone.
   function corridor(prof, half, shoulder, drop, limit) {
-    const Gd = grade.G, Wt = grade.W, Dn = grade.D, c = meta.sampleMeters, reach = half + shoulder;
+    const Gd = grade.G, Wt = grade.W, Dn = grade.D, c = meta.sampleMeters, reach0 = half + shoulder;
     for (let k = 0; k < prof.length - 1; k++) {
       const a = prof[k], b = prof[k + 1];
+      // an open cut (levels.js) has walls: the ground drops to it over a short shoulder
+      const cut = a.cut || b.cut, sh = cut ? Math.min(shoulder, c * 1.5) : shoulder, reach = cut ? half + sh : reach0;
       if ((a.bridge || a.causeway) && (b.bridge || b.causeway)) continue; // (a causeway's ground stays as stamped)
+      if (a.tunnel || b.tunnel) continue; // the ground over a tunnel is left alone
+      if ((a.bridge && b.tunnel) || (a.tunnel && b.bridge)) continue;
       const r = range([Math.min(a.x, b.x) - reach, Math.min(a.y, b.y) - reach, Math.max(a.x, b.x) + reach, Math.max(a.y, b.y) + reach]);
       if (!r) continue;
       const i0 = Math.max(r[0], limit[0]), j0 = Math.max(r[1], limit[1]), i1 = Math.min(r[2], limit[2]), j1 = Math.min(r[3], limit[3]);
@@ -1408,7 +1477,7 @@
           const tc = U.clamp(tu, 0, 1), t = U.clamp(tu, -0.6, 1.6);
           const d = Math.hypot(wx - a.x - dx * tc, wy - a.y - dy * tc);
           if (d >= reach) continue;
-          const w = d <= half ? 1 : 1 - smooth((d - half) / shoulder), o = j * N + i;
+          const w = d <= half ? 1 : 1 - smooth((d - half) / sh), o = j * N + i;
           // Where two corridors both claim a cell outright (roads side by side on a slope, or
           // closing on a junction), it goes to the road whose middle is nearer, so neither road
           // is buried under the other's bed.

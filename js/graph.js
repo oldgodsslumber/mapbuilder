@@ -140,6 +140,7 @@
     const roundCurve = (c) => c.map((p) => [U.r2(p[0]), U.r2(p[1])]);
 
     // Split a segment at one or more curve parameters; returns the new node ids in ascending t.
+    // nodeProps: the new nodes' extra fields, or a function (seg, t) giving them per cut.
     R.splitSegment = function (segId, ts, nodeProps) {
       const seg = R.seg(segId);
       const sorted = ts.slice().sort((a, b) => a - b);
@@ -152,7 +153,7 @@
       for (const t of sorted) {
         const [L, Rt] = G.splitBez(rest, (t - t0) / (1 - t0));
         const p = L[L.length - 1];
-        const nid = newNode(p[0], p[1], nodeProps);
+        const nid = newNode(p[0], p[1], typeof nodeProps === 'function' ? nodeProps(seg, t) : nodeProps);
         pieces.push({ from: prev, to: nid, curve: L.slice(1, -1) });
         prev = nid;
         rest = Rt;
@@ -174,8 +175,9 @@
 
     // Turn a snap result ({kind:'node'|'seg'|'free', x, y, id}) into a node id, creating or
     // splitting as needed. Segment snaps are re-found by position, since earlier splits in the
-    // same edit may have replaced the segment that was originally under the cursor.
-    R.resolveSnap = function (snap, nodeProps) {
+    // same edit may have replaced the segment that was originally under the cursor. splitProps
+    // (seg, t) gives a node made by splitting a segment its fields (levels.js: the segment's height there).
+    R.resolveSnap = function (snap, nodeProps, splitProps) {
       if (snap.kind === 'node' && R.node(snap.id)) return snap.id;
       if (snap.kind !== 'free') {
         const near = R.hitNode(snap.x, snap.y, 0.3);
@@ -183,18 +185,19 @@
       }
       if (snap.kind === 'seg') {
         const hit = R.hitSegment(snap.x, snap.y, 0.5, false);
-        if (hit) return R.splitSegment(hit.seg.id, [hit.t], nodeProps)[0];
+        if (hit) return R.splitSegment(hit.seg.id, [hit.t], splitProps || nodeProps)[0];
       }
       return newNode(snap.x, snap.y, nodeProps);
     };
 
     // Add a path from one snap to another (optionally through a curve control point). Wherever
     // it crosses an existing segment that `crosses(seg)` accepts, both are split and joined at a
-    // new node. Returns {segIds, startNode, endNode}.
+    // new node, unless `passes(seg, {ta, tb, x, y}, a, b)` says the path goes over or under it there.
+    // o.splitProps(seg, t): fields for nodes made by splitting a segment. Returns {segIds, startNode, endNode}.
     R.addPath = function (startSnap, endSnap, ctrl, props, o) {
       o = o || {};
-      const aId = R.resolveSnap(startSnap, o.nodeProps);
-      const bId = R.resolveSnap(endSnap, o.nodeProps);
+      const aId = R.resolveSnap(startSnap, o.nodeProps, o.splitProps);
+      const bId = R.resolveSnap(endSnap, o.nodeProps, o.splitProps);
       if (aId === bId) return null;
       const a = R.node(aId), b = R.node(bId);
       const P = [[a.x, a.y], ...(ctrl ? [[ctrl.x, ctrl.y]] : []), [b.x, b.y]];
@@ -219,6 +222,7 @@
             else if ((1 - tb) * g.len < NEAR) nodeId = s.to;
             if (nodeId === aId || nodeId === bId) continue; // just the path meeting its own end node
             if (ta * len < NEAR || (1 - ta) * len < NEAR) continue;
+            if (o.passes && o.passes(s, { ta, tb, x: poly[i][0] + (poly[i + 1][0] - poly[i][0]) * x.t, y: poly[i][1] + (poly[i + 1][1] - poly[i][1]) * x.t }, a, b)) continue;
             hits.push({ ta, segId: s.id, tb, nodeId });
           }
         }
@@ -235,7 +239,7 @@
         list.sort((p, q) => p.tb - q.tb);
         // Drop near-duplicate crossings (the same crossing found on two adjacent flattened pieces).
         const uniq = list.filter((h, i) => i === 0 || h.tb - list[i - 1].tb > 1e-6);
-        const ids = R.splitSegment(segId, uniq.map((h) => h.tb), o.nodeProps);
+        const ids = R.splitSegment(segId, uniq.map((h) => h.tb), o.splitProps || o.nodeProps);
         uniq.forEach((h, i) => (h.nodeId = ids[i]));
       }
 

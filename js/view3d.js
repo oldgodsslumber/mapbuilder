@@ -330,17 +330,19 @@
     for (let i = 0; i < prof.length; i++) {
       const a = prof[Math.max(0, i - 1)], b = prof[Math.min(prof.length - 1, i + 1)];
       const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      out.push({ x: prof[i].x, y: prof[i].y, z: prof[i].z, s: prof[i].s, bridge: prof[i].bridge, causeway: prof[i].causeway, nx: -(b.y - a.y) / l, ny: (b.x - a.x) / l });
+      out.push({ x: prof[i].x, y: prof[i].y, z: prof[i].z, s: prof[i].s, bridge: prof[i].bridge, causeway: prof[i].causeway, cut: prof[i].cut, tunnel: prof[i].tunnel, nx: -(b.y - a.y) / l, ny: (b.x - a.x) / l });
     }
     return out;
   }
   // A ribbon between two sideways offsets (meters left of the centre line), dz above the profile.
   // An offset is a number, or a function of the frame (a road widening into a wider one, R.taper).
   const offAt = (o, f) => (typeof o === 'function' ? o(f) : o);
+  // Inside a tunnel (levels.js) nothing of the road is drawn: strip and side skip those pieces.
+  const hidden = (a, b) => a.tunnel && b.tunnel;
   function strip(geo, fr, o0, o1, dz, k, keep) {
     for (let i = 0; i < fr.length - 1; i++) {
       const a = fr[i], b = fr[i + 1];
-      if (keep && !keep(a, b)) continue;
+      if ((keep && !keep(a, b)) || hidden(a, b)) continue;
       const a0 = offAt(o0, a), b0 = offAt(o0, b), a1 = offAt(o1, a), b1 = offAt(o1, b);
       geo.quad(w3(a.x + a.nx * a0, a.y + a.ny * a0, a.z + dz), w3(b.x + b.nx * b0, b.y + b.ny * b0, b.z + dz), w3(b.x + b.nx * b1, b.y + b.ny * b1, b.z + dz), w3(a.x + a.nx * a1, a.y + a.ny * a1, a.z + dz), k);
     }
@@ -349,7 +351,7 @@
   function side(geo, fr, o, dz0, dz1, k, keep) {
     for (let i = 0; i < fr.length - 1; i++) {
       const a = fr[i], b = fr[i + 1];
-      if (keep && !keep(a, b)) continue;
+      if ((keep && !keep(a, b)) || hidden(a, b)) continue;
       const oa = offAt(o, a), ob = offAt(o, b);
       geo.quad(w3(a.x + a.nx * oa, a.y + a.ny * oa, a.z + dz0), w3(b.x + b.nx * ob, b.y + b.ny * ob, b.z + dz0), w3(b.x + b.nx * ob, b.y + b.ny * ob, b.z + dz1), w3(a.x + a.nx * oa, a.y + a.ny * oa, a.z + dz1), k);
     }
@@ -373,10 +375,19 @@
     for (const f of [P[0], P[P.length - 1]]) for (let i = 0; i < prof.length - 1; i++) geo.quad(at(f, i, 1), at(f, i + 1, 1), at(f, i + 1, -1), at(f, i, -1), shadeRgb(k, 0.9));
   }
   // Deck sides, underside and piers for the stretch of a ribbon that `over(a, b)` picks.
-  function deck(geo, fr, half, thick, k, over, groundFn) {
+  function deck(geo, fr, half, thick, k, over, groundFn, parapet) {
     side(geo, fr, half, -thick, 0.05, k, over);
     side(geo, fr, -half, -thick, 0.05, k, over);
     strip(geo, fr, -half, half, -thick, k, over);
+    if (parapet) {
+      // a plain concrete parapet along both edges (levels.js: every road bridge gets one)
+      const ph = parapet, pw = 0.3;
+      for (const sg of [1, -1]) {
+        side(geo, fr, sg * half, 0.05, ph, k, over);
+        side(geo, fr, sg * (half - pw), 0.17, ph, k, over);
+        strip(geo, fr, sg > 0 ? half - pw : -half, sg > 0 ? half : -half + pw, ph, shadeRgb(k, 1.08), over);
+      }
+    }
     let next = 0;
     for (let i = 1; i < fr.length - 1; i++) {
       const f = fr[i];
@@ -385,6 +396,34 @@
       const ground = groundFn(f.x, f.y), top = f.z - thick;
       if (top - ground < 0.8) continue;
       geo.box(f.x, (top + ground) / 2 - 0.5, -f.y, Math.max(0.6, half * 0.55), (top - ground) / 2 + 0.5, 0.7, Math.atan2(-f.ny, f.nx), k);
+    }
+  }
+  // A sunk road (levels.js): retaining walls each side of an open cut, from the road up past the
+  // ground beside it, with a coping; and a portal face where it goes into a tunnel.
+  function cutWalls(geo, fr, half, k) {
+    const o = half + 0.25, cap = shadeRgb(k, 1.08);
+    const top = (f, sg) => Math.max(f.z + 1, Tn.heightAt(f.x + f.nx * sg * (o + 1), f.y + f.ny * sg * (o + 1)) + 0.35);
+    for (let i = 0; i < fr.length - 1; i++) {
+      const a = fr[i], b = fr[i + 1];
+      if (!(a.cut || b.cut) || hidden(a, b)) continue;
+      for (const sg of [1, -1]) {
+        const P = (f, off, z) => w3(f.x + f.nx * off, f.y + f.ny * off, z);
+        const ta = top(a, sg), tb = top(b, sg);
+        geo.quad(P(a, sg * o, a.z - 0.2), P(b, sg * o, b.z - 0.2), P(b, sg * o, tb), P(a, sg * o, ta), k);
+        geo.quad(P(a, sg * (o + 0.4), ta), P(b, sg * (o + 0.4), tb), P(b, sg * (o + 0.4), tb - 1.5), P(a, sg * (o + 0.4), ta - 1.5), k);
+        geo.quad(P(a, sg * o, ta), P(b, sg * o, tb), P(b, sg * (o + 0.4), tb), P(a, sg * (o + 0.4), ta), cap);
+      }
+    }
+    // portals: where the road passes from open air into a tunnel
+    for (let i = 0; i < fr.length - 1; i++) {
+      const a = fr[i], b = fr[i + 1];
+      if (!!a.tunnel === !!b.tunnel) continue;
+      const f = a.tunnel ? b : a; // the last frame in the open
+      const clear = 5.6, ground = Tn.heightAt(f.x, f.y), H = Math.max(clear + 1.4, ground - f.z + 0.8), ang = Math.atan2(-f.ny, f.nx);
+      const pw = 1.2, W = half + 0.25;
+      for (const sg of [1, -1]) geo.box(f.x + f.nx * sg * (W + pw / 2), f.z - 0.5 + (H + 0.5) / 2, -(f.y + f.ny * sg * (W + pw / 2)), pw / 2, (H + 0.5) / 2, 0.7, ang, k);
+      geo.box(f.x, f.z + (clear + H) / 2, -f.y, W + pw, (H - clear) / 2, 0.7, ang, k);
+      geo.box(f.x, f.z + H + 0.15, -f.y, W + pw + 0.2, 0.15, 0.9, ang, cap);
     }
   }
   // Where a road simply carries on into one other segment, both ends share one cross-section
@@ -430,7 +469,7 @@
     }
     return out;
   }
-  const mix = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u, s: a.s + (b.s - a.s) * u, bridge: a.bridge, causeway: a.causeway, dr: (a.dr || 0) + ((b.dr || 0) - (a.dr || 0)) * u, dt: (a.dt || 0) + ((b.dt || 0) - (a.dt || 0)) * u, nx: a.nx + (b.nx - a.nx) * u, ny: a.ny + (b.ny - a.ny) * u });
+  const mix = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u, s: a.s + (b.s - a.s) * u, bridge: a.bridge, causeway: a.causeway, cut: a.cut, tunnel: u < 0.5 ? a.tunnel : b.tunnel, dr: (a.dr || 0) + ((b.dr || 0) - (a.dr || 0)) * u, dt: (a.dt || 0) + ((b.dt || 0) - (a.dt || 0)) * u, nx: a.nx + (b.nx - a.nx) * u, ny: a.ny + (b.ny - a.ny) * u });
   function frameAt(fr, s) {
     let i = 0;
     while (i < fr.length - 2 && fr[i + 1].s < s) i++;
@@ -447,10 +486,20 @@
     let n = 0;
     // Every road's roadway, so kerbs stop exactly where they would cross another street.
     const segs = D.list(R.SEGS);
+    const Lv = MB.levels;
     const ways = segs.map((sg) => {
       const g = R.geo(sg), dm = R.dims(sg);
-      return { id: sg.id, poly: g.poly, half: dm.roadway / 2, box: G.bbox(g.poly, dm.total / 2 + 1) };
+      return { id: sg.id, seg: sg, poly: g.poly, cum: g.cum, half: dm.roadway / 2, box: G.bbox(g.poly, dm.total / 2 + 1), lev: !!(Lv && Lv.leveled(sg)) };
     });
+    // A raised or sunk road crossing over or under another (levels.js) is not in its way: kerbs,
+    // sidewalks and barriers only give way to a road at their own height.
+    const wayZ = (o, x, y) => {
+      const nr = G.nearestOnPoly(o.poly, x, y), sAt = o.cum[nr.i] + ((o.cum[nr.i + 1] || o.cum[nr.i]) - o.cum[nr.i]) * nr.f;
+      const prof = Tn.roadProfile(o.seg), len = prof[prof.length - 1].s || 1, k = U.clamp((sAt / len) * (prof.length - 1), 0, prof.length - 1);
+      const i = Math.min(prof.length - 2, Math.floor(k));
+      return prof[i].z + ((prof[i + 1] || prof[i]).z - prof[i].z) * (k - i);
+    };
+    const apart = (me, o, x, y, z) => (me.lev || o.lev) && Math.abs(wayZ(o, x, y) - z) > 3;
     // the roads whose boxes reach a box, from a grid of 64 m cells (was a scan of every road, per
     // road and per junction), in road order as the scan gave them
     const WCELL = 64, wgrid = new Map();
@@ -517,6 +566,7 @@
             const kx = mx + ux * edge, ky = my + uy * edge;
             for (const o of near) {
               if (x < o.box[0] || x > o.box[2] || y < o.box[1] || y > o.box[3]) continue;
+              if (apart(me, o, x, y, (a.z + b.z) / 2)) continue;
               if (G.nearestOnPoly(o.poly, x, y).d < o.half + 0.1) return false;
               if (G.nearestOnPoly(o.poly, kx, ky).d < o.half - 0.25) return false;
             }
@@ -615,7 +665,7 @@
           return w3(f.x + f.nx * off, f.y + f.ny * off, f.z + 0.085);
         };
         const own = (sgn) => { const e = ownAt(sgn * (d.roadway / 2 - d.parkW / 2), false); return [e[0] + (e[0] ? 2 : 0), e[1] - (e[1] < len ? 2 : 0)]; };
-        for (const l of R.parkStalls(d, t, 0, len, own).lines) geo.quad(PP(l.s - 0.06, l.o), PP(l.s + 0.06, l.o), PP(l.s2 + 0.06, l.o2), PP(l.s2 - 0.06, l.o2), white);
+        for (const l of R.parkStalls(d, t, 0, len, own).lines) if (!frameAt(fr, l.s).tunnel) geo.quad(PP(l.s - 0.06, l.o), PP(l.s + 0.06, l.o), PP(l.s2 + 0.06, l.o2), PP(l.s2 - 0.06, l.o2), white);
       }
       if (t.id === 'highway' || (t.divided && !t.ramp && !(d.sidewalk > 0))) {
         // a highway: a concrete barrier along each outer edge of the shoulder, stopping at
@@ -630,14 +680,15 @@
           const flush = () => { if (run.length > 1) barrierRun(geo, run, 0.95, bk); run = []; };
           for (const f of pf) {
             const x = f.x + f.nx * off, y = f.y + f.ny * off;
-            const ok = f.s >= e[0] - 0.01 && f.s <= e[1] + 0.01 && !near.some((o) => x >= o.box[0] && x <= o.box[2] && y >= o.box[1] && y <= o.box[3] && G.nearestOnPoly(o.poly, x, y).d < o.half + 0.5);
+            const ok = !f.tunnel && f.s >= e[0] - 0.01 && f.s <= e[1] + 0.01 && !near.some((o) => x >= o.box[0] && x <= o.box[2] && y >= o.box[1] && y <= o.box[3] && !apart(me, o, x, y, f.z) && G.nearestOnPoly(o.poly, x, y).d < o.half + 0.5);
             if (!ok) { flush(); continue; }
             run.push({ x, y, z: f.z + lift, nx: f.nx, ny: f.ny });
           }
           flush();
         }
       }
-      if (fr.some((f) => f.bridge)) deck(geo, fr, d.total / 2, 0.9, deckCol, (a, b) => a.bridge || b.bridge, Tn.heightAt);
+      if (fr.some((f) => f.bridge)) deck(geo, fr, d.total / 2, 0.9, deckCol, (a, b) => a.bridge || b.bridge, Tn.heightAt, 0.95);
+      if (fr.some((f) => f.cut || f.tunnel)) cutWalls(geo, fr, d.total / 2, deckCol);
       if (fr.some((f) => f.causeway)) {
         // a causeway (terrain.js): granite sea walls down both sides, past the sea floor, with a
         // coping along the top
@@ -667,7 +718,7 @@
         const f = fr && fr[a.end ? fr.length - 1 : 0], sg = a.end ? -1 : 1;
         // left: the way the arm's left-hand kerb lies from the node, looking out along the arm, taken
         // from the very cross-section its ribbon ends on so the corner meets it without a crack
-        return f && !f.bridge ? { a, t, d, z: f.z, ang: Math.atan2(a.dir[1], a.dir[0]), left: Math.atan2(f.ny * sg, f.nx * sg) } : null;
+        return f && (!f.bridge || (Lv && Lv.of(node))) && !f.tunnel ? { a, t, d, z: f.z, ang: Math.atan2(a.dir[1], a.dir[0]), left: Math.atan2(f.ny * sg, f.nx * sg) } : null;
       });
       if (arms.some((x) => !x)) continue;
       arms.sort((p, q) => p.ang - q.ang);

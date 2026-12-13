@@ -1683,6 +1683,7 @@
     for (const id of res.segIds) {
       const s = R.seg(id);
       if (s && R.type(s).service) continue; // alleys are zoned by hand only: one drawn behind a row of houses must not take their yards
+      if (s && MB.levels && MB.levels.leveled(s)) continue; // nor raised or sunk roads: nothing fronts a bridge or a tunnel
       for (const side of [1, -1]) Z.setZone(id, side, p.use, p.density, { biome: p.biome || null });
     }
   });

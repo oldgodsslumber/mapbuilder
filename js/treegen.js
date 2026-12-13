@@ -141,7 +141,8 @@
     const type = R.type(seg);
     const dims = R.dims(seg, type), spacing = dims.treeSpacing;
     if (!spacing) return [];
-    const g = R.geo(seg), side = (seg.walk || '') + '|' + seg.trees + '|' + dims.roadway; // the kerb moves with the parking layout
+    const Lv = MB.levels;
+    const g = R.geo(seg), side = (seg.walk || '') + '|' + seg.trees + '|' + dims.roadway + (Lv ? '|' + Lv.key(seg) : ''); // the kerb moves with the parking layout
     let c = segCache.get(g);
     const fv = MB.furniture ? MB.furniture.version() : 0;
     if (c && c.version === version && c.type === type && c.fv === fv && c.side === side) return c.trees;
@@ -157,6 +158,7 @@
       const biome = B.biomeAt(mid.x, mid.y);
       const rng = U.mulberry32(B.hash('street|' + seg.id));
       const n = Math.max(1, Math.floor(usable / spacing));
+      const onGround = Lv && Lv.groundTest(seg); // none on bridges, in cuts or over tunnels
       let index = 0;
       for (const side of [1, -1]) {
         for (let i = 0; i < n; i++, index++) {
@@ -166,6 +168,7 @@
             const p = G.polyAt(g.poly, g.cum, s);
             return tree(p.x - p.ty * side * off, p.y + p.tx * side * off, species, rng, 'road', seg.id, index);
           })();
+          if (onGround && !onGround(s)) continue;
           if (walks.some((w) => Math.abs(w - s) < 4)) continue; // keep crosswalks clear
           if (cuts.some((w) => w.side === side && Math.abs(w.s - s) < 3.5)) continue; // and driveways
           if (inOtherRoad(seg, tr)) continue; // sharp corners and wide junctions

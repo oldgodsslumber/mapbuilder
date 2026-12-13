@@ -388,7 +388,72 @@
       }
       items.push(it);
     }
-    V.paintRoads(ctx, items);
+    // Raised and sunk roads (levels.js): the parts in a tunnel are a dashed outline, and roads up on
+    // bridges are painted after the rest, so an overpass lies over the road it crosses.
+    const Lv = MB.levels, Tn = MB.terrain;
+    if (!Lv || !Tn || !items.some((it) => Lv.leveled(it.seg))) {
+      V.paintRoads(ctx, items);
+      V.screenSpace(ctx);
+      return;
+    }
+    const ground = [], upper = [], tunnels = [];
+    for (const it of items) {
+      if (!Lv.leveled(it.seg)) {
+        ground.push(it);
+        continue;
+      }
+      const prof = Tn.roadProfile(it.seg);
+      const up = prof.some((p) => p.bridge && p.lev > 1);
+      if (!prof.some((p) => p.tunnel)) {
+        (up ? upper : ground).push(it);
+        continue;
+      }
+      // cut the centre line into open-air pieces and tunnel pieces, by distance along
+      const g = it.geo, len = prof[prof.length - 1].s || 1;
+      let from = 0, inT = prof[0].tunnel;
+      const piece = (s0, s1, tun) => {
+        const a = s0 * (g.len / len), b = s1 * (g.len / len), pts = [];
+        const n = Math.max(2, Math.ceil((b - a) / 2) + 1);
+        for (let i = 0; i < n; i++) {
+          const q = G.polyAt(g.poly, g.cum, a + ((b - a) * i) / (n - 1));
+          pts.push([q.x, q.y]);
+        }
+        if (tun) tunnels.push({ pts, w: it.dims.roadway });
+        else (up ? upper : ground).push({ geo: { poly: pts, cum: G.cum(pts), len: b - a }, type: it.type, dims: it.dims });
+      };
+      for (let i = 1; i < prof.length; i++) {
+        if (!!prof[i].tunnel === !!inT) continue;
+        const sx = (prof[i - 1].s + prof[i].s) / 2;
+        piece(from, sx, inT);
+        from = sx;
+        inT = prof[i].tunnel;
+      }
+      piece(from, len, inT);
+    }
+    V.paintRoads(ctx, ground);
+    if (upper.length) V.paintRoads(ctx, upper);
+    if (tunnels.length) {
+      const z = V.cam.zoom;
+      V.worldSpace(ctx);
+      ctx.setLineDash([6 / z, 5 / z]);
+      ctx.lineWidth = 1.5 / z;
+      ctx.strokeStyle = 'rgba(200,205,214,0.75)';
+      for (const tn of tunnels) {
+        const L = [], Rr = [];
+        const c = G.cum(tn.pts);
+        for (let i = 0; i < tn.pts.length; i++) {
+          const q = G.polyAt(tn.pts, c, c[i]);
+          L.push([q.x - q.ty * tn.w / 2, q.y + q.tx * tn.w / 2]);
+          Rr.push([q.x + q.ty * tn.w / 2, q.y - q.tx * tn.w / 2]);
+        }
+        for (const side of [L, Rr]) {
+          ctx.beginPath();
+          tracePoly(ctx, side);
+          ctx.stroke();
+        }
+      }
+      ctx.setLineDash([]);
+    }
     V.screenSpace(ctx);
   }
 
