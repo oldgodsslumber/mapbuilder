@@ -622,6 +622,152 @@
     return tool;
   };
 
+  // ---- Polyline tool factory (fences and footpaths are both drawn this way) ----------------
+  // Click to add points · click the last point again, double-click or Enter to finish · click the
+  // first point to close a loop · right-click drops the last point · Esc cancels. Each tool brings
+  // its own snap targets and what it commits.
+  // o: {id, name, short, key, icon, group, hint, subbar, layer,
+  //     snapAt(ev, {r, near, out}) -> {p, kind} | null (only asked with snap on and no Alt),
+  //     onPoint?(s) (before a point is added), reset?() (on finish and deactivate),
+  //     stroke() -> [color, widthM] (the preview line), commit(pts)}
+  T.makePolylineTool = function (o) {
+    return {
+      id: o.id, name: o.name, short: o.short, key: o.key, cursor: 'crosshair', group: o.group, icon: o.icon, hint: o.hint,
+      pts: [], cur: null,
+      subbar: o.subbar,
+      finish() {
+        // drop repeated clicks on one spot
+        const pts = this.pts.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.05);
+        this.pts = [];
+        if (o.reset) o.reset.call(this);
+        this.cur = null;
+        if (pts.length < 2) return;
+        o.commit(pts);
+      },
+      // Where a click would land: {p, kind} with kind 'close' (the first point), 'end' (the last
+      // point: clicking there finishes), 'node' (a corner), 'seg' (along a line), whatever else
+      // snapAt gives, or 'free'.
+      place(ev) {
+        const free = { p: [U.r2(ev.x), U.r2(ev.y)], kind: 'free' };
+        const z = V.cam.zoom, r = 11 / z, near = (p) => Math.hypot(p[0] - ev.x, p[1] - ev.y);
+        const mine = this.pts;
+        if (mine.length >= 2 && near(mine[mine.length - 1]) < 7 / z) return { p: mine[mine.length - 1].slice(), kind: 'end' };
+        if (mine.length >= 3 && near(mine[0]) < r) return { p: mine[0].slice(), kind: 'close' };
+        if (!T.opts.snap || ev.alt) return free;
+        const out = (bx) => ev.x < bx[0] - r || ev.x > bx[2] + r || ev.y < bx[1] - r || ev.y > bx[3] + r;
+        return o.snapAt.call(this, ev, { r, near, out }) || free;
+      },
+      onDown(ev) {
+        if (!V.editable(o.layer)) return MB.ui.toast(`The ${V.layer(o.layer).name} layer is hidden or locked.`);
+        const s = this.place(ev);
+        if (s.kind === 'end') return this.finish(); // clicking the last point again ends the line
+        if (o.onPoint) o.onPoint.call(this, s);
+        this.pts.push(s.p);
+        if (s.kind === 'close') this.finish();
+      },
+      onMove(ev) {
+        this.cur = this.place(ev);
+      },
+      onDbl() {
+        this.pts.pop();
+        this.finish();
+      },
+      onCancel() {
+        this.pts.pop();
+      },
+      onKey(e) {
+        if (e.key === 'Enter') {
+          this.finish();
+          return true;
+        }
+        if (e.key === 'Escape') {
+          this.pts = [];
+          return true;
+        }
+      },
+      deactivate() {
+        this.pts = [];
+        if (o.reset) o.reset.call(this);
+      },
+      draw(ctx) {
+        const cur = this.cur && V.mouse.inside ? this.cur : null;
+        const pts = cur && this.pts.length ? [...this.pts, cur.p] : this.pts;
+        if (pts.length > 1) {
+          const [color, width] = o.stroke();
+          T.strokePoly(ctx, pts, color, width, 0);
+        }
+        for (const p of this.pts) {
+          const [sx, sy] = V.w2s(p[0], p[1]);
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(sx - 3, sy - 3, 6, 6);
+        }
+        // show what the next click will do: snap marker, or a ring on the point that finishes
+        if (cur && cur.kind !== 'free') {
+          const done = cur.kind === 'end' || cur.kind === 'close';
+          T.drawSnap(ctx, { kind: cur.kind === 'seg' ? 'seg' : 'node', x: cur.p[0], y: cur.p[1] }, done ? '#6fd08c' : undefined);
+          if (done) {
+            const [sx, sy] = V.w2s(cur.p[0], cur.p[1]);
+            ctx.font = '600 12px system-ui, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(16,18,20,0.9)';
+            const label = cur.kind === 'close' ? 'Close loop' : 'Finish';
+            ctx.strokeText(label, sx + 14, sy + 4);
+            ctx.fillStyle = '#fff';
+            ctx.fillText(label, sx + 14, sy + 4);
+          }
+        }
+      },
+    };
+  };
+
+  // The selection side of a stored polyline ({id, points}): pick, highlight, box-select, move,
+  // and corner handles. A closed one (o.closed) keeps its repeated last point on the first.
+  // o: {path, layer, order, box(f), width(f), closed?(f), inspect(objs)}
+  T.polylineKind = function (o) {
+    const P = o.path;
+    return {
+      path: P, layer: o.layer, order: o.order,
+      pick(ev) {
+        const tol = 6 / V.cam.zoom;
+        for (const f of D.list(P)) {
+          const b = o.box(f);
+          if (ev.x < b[0] - tol || ev.x > b[2] + tol || ev.y < b[1] - tol || ev.y > b[3] + tol) continue;
+          if (f.points.length > 1 && G.nearestOnPoly(f.points, ev.x, ev.y).d <= tol + o.width(f) / 2) return f;
+        }
+        return null;
+      },
+      highlight: (ctx, f, color) => T.strokePoly(ctx, f.points, color, o.width(f), 6),
+      inBox: (b) => D.list(P).filter((f) => f.points.every((p) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3])),
+      mover(items) {
+        const orig = items.map((it) => ({ id: it.id, points: U.clone(it.obj.points) }));
+        return { apply: (dx, dy) => orig.forEach((ob) => D.update(P, ob.id, { points: ob.points.map((p) => [U.r2(p[0] + dx), U.r2(p[1] + dy)]) })) };
+      },
+      handles(f) {
+        const loop = !!(o.closed && o.closed(f)), n = f.points.length;
+        return f.points.slice(0, loop ? n - 1 : n).map((p, i) => ({
+          x: p[0], y: p[1],
+          set(x, y) {
+            const points = U.clone(f.points);
+            points[i] = [U.r2(x), U.r2(y)];
+            if (loop && i === 0) points[n - 1] = points[0].slice(); // a loop stays closed
+            D.update(P, f.id, { points });
+          },
+          dbl() {
+            if (n - (loop ? 1 : 0) <= 2) return;
+            D.transact('Remove point', () => {
+              let points = f.points.filter((_, j) => j !== i);
+              if (loop && i === 0) points = [...points.slice(0, -1), points[0].slice()];
+              D.update(P, f.id, { points });
+            });
+          },
+        }));
+      },
+      remove: (f) => D.remove(P, f.id),
+      inspect: o.inspect,
+    };
+  };
+
   // ---- Road --------------------------------------------------------------------------------
 
   const roadType = () => {
