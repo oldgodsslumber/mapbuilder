@@ -117,6 +117,77 @@
     return true;
   };
 
+  // The window the three designers (building, vehicle, person) open in: a wide dialog with Undo,
+  // Redo, a note, Place on the map and Done, a 3D preview pane (state.host3d), the keys while it
+  // is the top dialog, and the preview rebuilt at most once a frame. Fills state.root, state.host3d,
+  // state.modal and (once made) state.preview. o: {title, cls, note, placeId, undoId?, redoId?,
+  //   afterHistory() (after Undo/Redo), place(), onKey(e) (else just the undo keys),
+  //   canvas? + bindCanvas(canvas) -> unbind + drawCanvas() (a plan canvas, redrawn on resize),
+  //   refresh() (rebuild the preview)}.
+  // Returns {schedule(), cancel(), start(makePreview)}: start makes the preview with
+  // makePreview(host) (a promise of it) once the window has drawn.
+  UI.designerShell = function (state, o) {
+    state.root = h('div', { class: 'designer ' + o.cls });
+    state.host3d = h('div', { class: 'dz-preview' }, h('div', { class: 'dz-preview-hint' }, 'Drag to turn · scroll to zoom'));
+    const unbind = o.canvas && o.bindCanvas ? o.bindCanvas(o.canvas) : null;
+    const m = (state.modal = UI.modal({
+      title: o.title,
+      body: state.root,
+      wide: true,
+      buttons: [
+        h('button', { class: 'btn', id: o.undoId || null, title: 'Undo the last change (Ctrl+Z)', onclick: () => (D.undo(), o.afterHistory()) }, 'Undo'),
+        h('button', { class: 'btn', id: o.redoId || null, title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), o.afterHistory()) }, 'Redo'),
+        h('span', { class: 'dim grow' }, o.note),
+        h('button', { class: 'btn', id: o.placeId, onclick: o.place }, 'Place on the map'),
+        h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done'),
+      ],
+    }));
+    // the dialog keeps the editor's keys off: only while this window is the top dialog
+    const onKey = (e) => {
+      if (!state.root || !state.root.isConnected || !UI.isTopModal(state.root)) return;
+      if (o.onKey) o.onKey(e);
+      else UI.undoKeys(e, o.afterHistory);
+    };
+    window.addEventListener('keydown', onKey, true);
+    const ro = o.canvas && window.ResizeObserver ? new ResizeObserver(() => o.drawCanvas()) : null;
+    if (ro) ro.observe(o.canvas);
+    let frame = 0;
+    const cancel = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    const closeModal = m.close;
+    m.close = () => {
+      closeModal();
+      window.removeEventListener('keydown', onKey, true);
+      if (unbind) unbind();
+      cancel();
+      if (ro) ro.disconnect();
+      if (state.preview) state.preview.dispose();
+      state.preview = state.host3d = null;
+      MB.view.request();
+    };
+    return {
+      cancel,
+      // drags, nudges and sliders ask for the 3D view through here
+      schedule() {
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (state.root && state.root.isConnected) o.refresh();
+        });
+      },
+      start(makePreview) {
+        const host = state.host3d;
+        makePreview(host).then((pv) => {
+          if (state.host3d !== host) return pv.dispose(); // closed before it was ready
+          state.preview = pv;
+          o.refresh();
+        }).catch((e) => host.append(h('div', { class: 'note warn' }, '3D view unavailable: ' + e.message)));
+      },
+    };
+  };
+
   // Resolves to the chosen option's value, or null if dismissed.
   UI.confirm = function (title, message, options) {
     return new Promise((res) => {

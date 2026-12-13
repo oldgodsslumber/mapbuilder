@@ -808,8 +808,7 @@
   // Ctrl+Z / Ctrl+Y undo and redo (the dialog keeps the editor's own keys off); Delete removes the
   // chosen opening; the arrow keys nudge it. Nothing while a dialog sits over the designer.
   function onKey(e) {
-    if (!state.root || !state.root.isConnected) return window.removeEventListener('keydown', onKey, true);
-    if (!ui.isTopModal(state.root)) return;
+    // (the window (MB.ui.designerShell) passes keys on only while it is the top dialog)
     if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
     if (ui.undoKeys(e, render)) return;
     if (state.mode !== 'wall' || !state.open || !byHand()) return;
@@ -838,19 +837,13 @@
     return { building: b, street: -s };
   };
   // Drags and nudges ask for the 3D view through here: at most one rebuild per frame.
-  let previewFrame = 0;
-  function schedulePreview() {
-    if (previewFrame) return;
-    previewFrame = requestAnimationFrame(() => {
-      previewFrame = 0;
-      if (state.root && state.root.isConnected) refreshPreview();
-    });
-  }
+  let shell = null; // the open window (MB.ui.designerShell)
+  const schedulePreview = () => shell && shell.schedule();
   // The 3D building is rebuilt only when what it is built from changed (the design, the biome,
   // its building type); the chosen-wall mark and the camera turn are redone every time.
   let previewKey = null, previewPv = null, previewOn = null;
   function refreshPreview() {
-    if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
+    if (shell) shell.cancel();
     const d = shown();
     if (!d || d.footprint.length < 3 || !valid(d.footprint)) {
       state.resolved = null;
@@ -1089,44 +1082,16 @@
     state.tool = 'move';
     state.open = state.drawing = state.draft = state.drag = state.preview = null;
     previewKey = previewPv = previewOn = null;
-    state.root = h('div', { class: 'designer building-designer' });
     state.canvas = h('canvas', { class: 'dz-canvas' });
-    state.host3d = h('div', { class: 'dz-preview' }, h('div', { class: 'dz-preview-hint' }, 'Drag to turn · scroll to zoom'));
-    const unbindCanvas = bindCanvas(state.canvas);
-    const m = (state.modal = ui.modal({
-      title: 'Building Designer',
-      body: state.root,
-      wide: true,
-      buttons: [
-        h('button', { class: 'btn', id: 'dz-undo', title: 'Undo the last change (Ctrl+Z)', onclick: () => (D.undo(), render()) }, 'Undo'),
-        h('button', { class: 'btn', id: 'dz-redo', title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), render()) }, 'Redo'),
-        h('span', { class: 'dim grow' }, 'Designs are saved with the map. Changes show on every placed copy.'),
-        h('button', { class: 'btn', id: 'dz-place', onclick: () => cur() && place(cur()) }, 'Place on the map'),
-        h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done'),
-      ],
-    }));
-    window.addEventListener('keydown', onKey, true);
-    const ro = window.ResizeObserver ? new ResizeObserver(() => drawCanvas()) : null;
-    if (ro) ro.observe(state.canvas);
-    const closeModal = m.close;
-    m.close = () => {
-      closeModal();
-      window.removeEventListener('keydown', onKey, true);
-      unbindCanvas();
-      if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
-      if (ro) ro.disconnect();
-      if (state.preview) state.preview.dispose();
-      state.preview = state.host3d = null;
-      MB.view.request();
-    };
+    shell = ui.designerShell(state, {
+      title: 'Building Designer', cls: 'building-designer', undoId: 'dz-undo', redoId: 'dz-redo', placeId: 'dz-place',
+      note: 'Designs are saved with the map. Changes show on every placed copy.',
+      afterHistory: render, place: () => cur() && place(cur()), onKey,
+      canvas: state.canvas, bindCanvas, drawCanvas, refresh: refreshPreview,
+    });
     render();
     requestAnimationFrame(() => (fit(), drawCanvas()));
-    const host = state.host3d;
-    MB.view3d.preview(host).then((p) => {
-      if (state.host3d !== host) return p.dispose();
-      state.preview = p;
-      refreshPreview();
-    }).catch((e) => host.append(h('div', { class: 'note warn' }, '3D view unavailable: ' + e.message)));
+    shell.start((host) => MB.view3d.preview(host));
   };
   Dz.state = state;
 

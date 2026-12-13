@@ -78,18 +78,12 @@
 
   // ---- live 3D view -----------------------------------------------------------------------------
   // Sliders and the colour picker ask for the 3D view through here: at most one rebuild per frame.
-  let previewFrame = 0;
-  function schedulePreview() {
-    if (previewFrame) return;
-    previewFrame = requestAnimationFrame(() => {
-      previewFrame = 0;
-      if (state.root && state.root.isConnected) refreshPreview();
-    });
-  }
+  let shell = null; // the open window (MB.ui.designerShell)
+  const schedulePreview = () => shell && shell.schedule();
   // rebuilt only when the person shown changed
   let previewKey = null, previewOn = null;
   function refreshPreview() {
-    if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
+    if (shell) shell.cancel();
     if (!state.preview) return;
     const pd = shown(), show = pd && !state.picking ? pd : null;
     const key = show ? JSON.stringify(show) : '';
@@ -259,44 +253,14 @@
     state.picking = !first;
     state.draft = state.preview = null;
     previewKey = previewOn = null;
-    state.root = h('div', { class: 'designer person-designer' });
-    state.host3d = h('div', { class: 'dz-preview' }, h('div', { class: 'dz-preview-hint' }, 'Drag to turn · scroll to zoom'));
-    const m = (state.modal = ui.modal({
-      title: 'Person Builder',
-      body: state.root,
-      wide: true,
-      buttons: [
-        h('button', { class: 'btn', title: 'Undo the last change (Ctrl+Z)', onclick: () => (D.undo(), afterHistory()) }, 'Undo'),
-        h('button', { class: 'btn', title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), afterHistory()) }, 'Redo'),
-        h('span', { class: 'dim grow' }, 'People are saved with the map. Changes show on every placed copy and go into the export.'),
-        h('button', { class: 'btn', id: 'pd-place', onclick: () => cur() && place(cur()) }, 'Place on the map'),
-        h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done'),
-      ],
-    }));
-    // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) while the window is open: the dialog keeps keys from the map,
-    // so undo and redo are handled here (not while typing in a box: that undoes the typing), and
-    // not while another dialog sits over this one
-    const onKey = (e) => {
-      if (!state.root || !ui.isTopModal(state.root)) return;
-      ui.undoKeys(e, afterHistory);
-    };
-    window.addEventListener('keydown', onKey, true);
-    const closeModal = m.close;
-    m.close = () => {
-      window.removeEventListener('keydown', onKey, true);
-      closeModal();
-      if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
-      if (state.preview) state.preview.dispose();
-      state.preview = state.host3d = null;
-      MB.view.request();
-    };
+    // (Ctrl+Z / Ctrl+Y undo and redo while it is the top dialog, not while typing in a box)
+    shell = ui.designerShell(state, {
+      title: 'Person Builder', cls: 'person-designer', placeId: 'pd-place',
+      note: 'People are saved with the map. Changes show on every placed copy and go into the export.',
+      afterHistory, place: () => cur() && place(cur()), refresh: refreshPreview,
+    });
     render();
-    const host = state.host3d;
-    MB.view3d.vehiclePreview(host, { minRadius: 0.55, pitch: 0.12, yaw: 0.5 }).then((pv) => {
-      if (state.host3d !== host) return pv.dispose();
-      state.preview = pv;
-      refreshPreview();
-    }).catch((e) => host.append(h('div', { class: 'note warn' }, '3D view unavailable: ' + e.message)));
+    shell.start((host) => MB.view3d.vehiclePreview(host, { minRadius: 0.55, pitch: 0.12, yaw: 0.5 }));
   };
   Pz.state = state;
 

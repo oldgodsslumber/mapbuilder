@@ -425,8 +425,7 @@
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   }
   function onKey(e) {
-    if (!state.root || !state.root.isConnected) return;
-    if (!ui.isTopModal(state.root)) return; // a dialog over the designer has the keys
+    // (the window (MB.ui.designerShell) passes keys on only while it is the top dialog)
     if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
     if (ui.undoKeys(e, afterHistory)) return;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
@@ -451,18 +450,12 @@
 
   // ---- live 3D view -------------------------------------------------------------------------------
   // Drags and slider moves ask for the 3D view through here: at most one rebuild per frame.
-  let previewFrame = 0;
-  function schedulePreview() {
-    if (previewFrame) return;
-    previewFrame = requestAnimationFrame(() => {
-      previewFrame = 0;
-      if (state.root && state.root.isConnected) refreshPreview();
-    });
-  }
+  let shell = null; // the open window (MB.ui.designerShell)
+  const schedulePreview = () => shell && shell.schedule();
   // rebuilt only when the vehicle shown changed (choosing a part or a view re-renders, not this)
   let previewKey = null, previewOn = null;
   function refreshPreview() {
-    if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
+    if (shell) shell.cancel();
     if (!state.preview) return;
     const vd = shown(), show = vd && !state.picking ? vd : null;
     const key = show ? JSON.stringify(show) : '';
@@ -658,44 +651,16 @@
     state.draft = state.drag = state.preview = state.cam = state.slideBase = state.hover = null;
     triCache = { key: null, list: null };
     previewKey = previewOn = null;
-    state.root = h('div', { class: 'designer vehicle-designer' });
     state.canvas = h('canvas', { class: 'dz-canvas' });
-    state.host3d = h('div', { class: 'dz-preview' }, h('div', { class: 'dz-preview-hint' }, 'Drag to turn · scroll to zoom'));
-    const unbind = bindCanvas(state.canvas);
-    const m = (state.modal = ui.modal({
-      title: 'Vehicle Designer',
-      body: state.root,
-      wide: true,
-      buttons: [
-        h('button', { class: 'btn', title: 'Undo the last change (Ctrl+Z)', onclick: () => (D.undo(), afterHistory()) }, 'Undo'),
-        h('button', { class: 'btn', title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), afterHistory()) }, 'Redo'),
-        h('span', { class: 'dim grow' }, 'Vehicles are saved with the map. Changes show on every placed copy and go into the export.'),
-        h('button', { class: 'btn', id: 'vd-place', onclick: () => cur() && place(cur()) }, 'Place on the map'),
-        h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done'),
-      ],
-    }));
-    window.addEventListener('keydown', onKey, true);
-    const ro = window.ResizeObserver ? new ResizeObserver(() => drawCanvas()) : null;
-    if (ro) ro.observe(state.canvas);
-    const closeModal = m.close;
-    m.close = () => {
-      closeModal();
-      window.removeEventListener('keydown', onKey, true);
-      unbind();
-      if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
-      if (ro) ro.disconnect();
-      if (state.preview) state.preview.dispose();
-      state.preview = state.host3d = null;
-      MB.view.request();
-    };
+    shell = ui.designerShell(state, {
+      title: 'Vehicle Designer', cls: 'vehicle-designer', placeId: 'vd-place',
+      note: 'Vehicles are saved with the map. Changes show on every placed copy and go into the export.',
+      afterHistory, place: () => cur() && place(cur()), onKey,
+      canvas: state.canvas, bindCanvas, drawCanvas, refresh: refreshPreview,
+    });
     render();
     requestAnimationFrame(() => (fit(), drawCanvas()));
-    const host = state.host3d;
-    MB.view3d.vehiclePreview(host).then((pv) => {
-      if (state.host3d !== host) return pv.dispose();
-      state.preview = pv;
-      refreshPreview();
-    }).catch((e) => host.append(h('div', { class: 'note warn' }, '3D view unavailable: ' + e.message)));
+    shell.start((host) => MB.view3d.vehiclePreview(host));
   };
   Vz.state = state;
 

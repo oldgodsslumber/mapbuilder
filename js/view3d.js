@@ -5224,18 +5224,73 @@
 
   // A small turntable view of one building (the Building Designer's live preview).
   // set(building, {street}) takes a building with .resolved filled in, standing on flat ground.
-  V3.preview = async function (el) {
-    await loadThree();
+  // The turntable both designer previews stand on: a sky-blue scene with sky light and a sun, a
+  // camera orbiting view.mid at view.radius * o.dist * view.zoom (drag turns it, the wheel zooms),
+  // drawn only when something asked for it (view.need). o: {ground, hemi, sunK, sunAt, fov, near,
+  // far, yaw, pitch, pitchMin, dist}. Returns {rn, sc, view, kill()}; kill stops the loop and
+  // gives the WebGL context back (the owner disposes its own meshes and materials first).
+  function turntable(el, o) {
     const rn = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     rn.domElement.className = 'dz-canvas3d';
     el.append(rn.domElement);
     const sc = new THREE.Scene();
     sc.background = new THREE.Color(0x9fc4e8);
-    sc.add(new THREE.HemisphereLight(0xdfeeff, 0x6b6253, 1.5));
-    const sun = new THREE.DirectionalLight(0xfff2dd, 2.2);
-    sun.position.set(-0.5, 1, 0.6);
+    sc.add(new THREE.HemisphereLight(0xdfeeff, o.ground, o.hemi));
+    const sun = new THREE.DirectionalLight(0xfff2dd, o.sunK);
+    sun.position.set(...o.sunAt);
     sc.add(sun);
-    const cm = new THREE.PerspectiveCamera(38, 1, 0.5, 3000);
+    const cm = new THREE.PerspectiveCamera(o.fov, 1, o.near, o.far);
+    const view = { need: true, dead: false, yaw: o.yaw, pitch: o.pitch, zoom: 1, radius: o.radius, mid: o.mid };
+    let drag = null;
+    rn.domElement.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY };
+      rn.domElement.setPointerCapture(e.pointerId);
+    });
+    rn.domElement.addEventListener('pointercancel', () => (drag = null));
+    rn.domElement.addEventListener('lostpointercapture', () => (drag = null));
+    rn.domElement.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      view.yaw -= (e.clientX - drag.x) * 0.01;
+      view.pitch = U.clamp(view.pitch + (e.clientY - drag.y) * 0.007, o.pitchMin, 1.45);
+      drag = { x: e.clientX, y: e.clientY };
+      view.need = true;
+    });
+    rn.domElement.addEventListener('pointerup', () => (drag = null));
+    rn.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      view.zoom = U.clamp(view.zoom * (e.deltaY > 0 ? 1.12 : 0.89), 0.35, 4);
+      view.need = true;
+    }, { passive: false });
+    (function loop() {
+      if (view.dead) return;
+      requestAnimationFrame(loop);
+      if (!el.isConnected) return; // not on screen right now; the owner calls dispose() when done
+      const w = Math.max(1, el.clientWidth), hh = Math.max(1, el.clientHeight);
+      if (rn.domElement.width !== Math.round(w * rn.getPixelRatio()) || rn.domElement.height !== Math.round(hh * rn.getPixelRatio())) {
+        rn.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        rn.setSize(w, hh, true);
+        cm.aspect = w / hh;
+        cm.updateProjectionMatrix();
+        view.need = true;
+      }
+      if (!view.need) return;
+      view.need = false;
+      const d = view.radius * o.dist * view.zoom, mid = view.mid, yaw = view.yaw, pitch = view.pitch;
+      cm.position.set(mid[0] + Math.sin(yaw) * Math.cos(pitch) * d, mid[1] + Math.sin(pitch) * d, mid[2] + Math.cos(yaw) * Math.cos(pitch) * d);
+      cm.lookAt(mid[0], mid[1], mid[2]);
+      rn.render(sc, cm);
+    })();
+    const kill = () => {
+      view.dead = true;
+      rn.dispose();
+      rn.forceContextLoss(); // give the context back now, not when the browser gets round to it
+      rn.domElement.remove();
+    };
+    return { rn, sc, view, kill };
+  }
+  V3.preview = async function (el) {
+    await loadThree();
+    const { rn, sc, view, kill } = turntable(el, { ground: 0x6b6253, hemi: 1.5, sunK: 2.2, sunAt: [-0.5, 1, 0.6], fov: 38, near: 0.5, far: 3000, yaw: 0.62, pitch: 0.36, pitchMin: 0.04, dist: 3.1, radius: 20, mid: [0, 4, 0] });
     const mB = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.1, 1.1) }), mW = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     windowDetail(mW, true);
     const lawn = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshLambertMaterial({ color: 0x6f8f5a }));
@@ -5245,7 +5300,7 @@
     road.rotation.x = -Math.PI / 2;
     road.visible = false;
     sc.add(road);
-    let mesh = null, inst = null, dead = false, need = true, yaw = 0.62, pitch = 0.36, zoom = 1, radius = 20, mid = [0, 4, 0];
+    let mesh = null, inst = null;
     const info = { tris: 0, windows: 0 };
     // the chosen wall: a see-through blue sheet just outside it, with a bright frame
     const markMat = new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
@@ -5260,7 +5315,7 @@
           mark.traverse((o) => o.geometry && o.geometry.dispose());
           mark = null;
         }
-        need = true;
+        view.need = true;
         if (!m) return;
         const l = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) || 1, nx = (m.b[1] - m.a[1]) / l * 0.25, ny = -(m.b[0] - m.a[0]) / l * 0.25;
         const P3 = (p, z) => new THREE.Vector3(p[0] + nx, z, -(p[1] + ny));
@@ -5273,8 +5328,8 @@
       },
       // turn the camera to look at a wall whose outward normal (map x, y) is given, from a little to one side
       face(nx, ny) {
-        yaw = Math.atan2(nx, -ny) + 0.4;
-        need = true;
+        view.yaw = Math.atan2(nx, -ny) + 0.4;
+        view.need = true;
       },
       set(b, opts) {
         if (mesh) {
@@ -5285,7 +5340,7 @@
         }
         road.visible = false;
         info.tris = info.windows = 0;
-        need = true;
+        view.need = true;
         if (!b || !b.resolved || b.resolved.footprint.length < 3) return;
         const geo = new Geo(false, true), wins = [];
         addBuilding(geo, wins, b, 0);
@@ -5295,8 +5350,8 @@
         sc.add(mesh, inst);
         mesh.geometry.computeBoundingBox();
         const bb = mesh.geometry.boundingBox;
-        mid = [(bb.min.x + bb.max.x) / 2, Math.max(2, bb.max.y / 2), (bb.min.z + bb.max.z) / 2];
-        radius = Math.max(8, Math.hypot(bb.max.x - bb.min.x, bb.max.y, bb.max.z - bb.min.z) / 2);
+        view.mid = [(bb.min.x + bb.max.x) / 2, Math.max(2, bb.max.y / 2), (bb.min.z + bb.max.z) / 2];
+        view.radius = Math.max(8, Math.hypot(bb.max.x - bb.min.x, bb.max.y, bb.max.z - bb.min.z) / 2);
         info.tris = geo.count;
         info.windows = wins.length;
         if (opts && opts.street != null) {
@@ -5305,57 +5360,15 @@
         }
       },
       dispose() {
-        dead = true;
         api.set(null);
         api.mark(null);
         // this preview's own materials and shapes (the sheet textures are shared: left alone)
         for (const o of [mB, mW, markMat, markLine, lawn.material, road.material]) o.dispose();
         lawn.geometry.dispose();
         road.geometry.dispose();
-        rn.dispose();
-        rn.forceContextLoss(); // give the context back now, not when the browser gets round to it
-        rn.domElement.remove();
+        kill();
       },
     };
-    let drag = null;
-    rn.domElement.addEventListener('pointerdown', (e) => {
-      drag = { x: e.clientX, y: e.clientY };
-      rn.domElement.setPointerCapture(e.pointerId);
-    });
-    rn.domElement.addEventListener('pointercancel', () => (drag = null));
-    rn.domElement.addEventListener('lostpointercapture', () => (drag = null));
-    rn.domElement.addEventListener('pointermove', (e) => {
-      if (!drag) return;
-      yaw -= (e.clientX - drag.x) * 0.01;
-      pitch = U.clamp(pitch + (e.clientY - drag.y) * 0.007, 0.04, 1.45);
-      drag = { x: e.clientX, y: e.clientY };
-      need = true;
-    });
-    rn.domElement.addEventListener('pointerup', () => (drag = null));
-    rn.domElement.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      zoom = U.clamp(zoom * (e.deltaY > 0 ? 1.12 : 0.89), 0.35, 4);
-      need = true;
-    }, { passive: false });
-    (function loop() {
-      if (dead) return;
-      requestAnimationFrame(loop);
-      if (!el.isConnected) return; // not on screen right now; the owner calls dispose() when done
-      const w = Math.max(1, el.clientWidth), hh = Math.max(1, el.clientHeight);
-      if (rn.domElement.width !== Math.round(w * rn.getPixelRatio()) || rn.domElement.height !== Math.round(hh * rn.getPixelRatio())) {
-        rn.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-        rn.setSize(w, hh, true);
-        cm.aspect = w / hh;
-        cm.updateProjectionMatrix();
-        need = true;
-      }
-      if (!need) return;
-      need = false;
-      const d = radius * 3.1 * zoom;
-      cm.position.set(mid[0] + Math.sin(yaw) * Math.cos(pitch) * d, mid[1] + Math.sin(pitch) * d, mid[2] + Math.cos(yaw) * Math.cos(pitch) * d);
-      cm.lookAt(mid[0], mid[1], mid[2]);
-      rn.render(sc, cm);
-    })();
     return api;
   };
 
@@ -5366,16 +5379,7 @@
   V3.vehiclePreview = async function (el, opts) {
     opts = opts || {};
     await loadThree();
-    const rn = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    rn.domElement.className = 'dz-canvas3d';
-    el.append(rn.domElement);
-    const sc = new THREE.Scene();
-    sc.background = new THREE.Color(0x9fc4e8);
-    sc.add(new THREE.HemisphereLight(0xdfeeff, 0x5a5346, 1.35));
-    const sun = new THREE.DirectionalLight(0xfff2dd, 2.4);
-    sun.position.set(-0.6, 1, 0.5);
-    sc.add(sun);
-    const cm = new THREE.PerspectiveCamera(40, 1, 0.1, 2000);
+    const { rn, sc, view, kill } = turntable(el, { ground: 0x5a5346, hemi: 1.35, sunK: 2.4, sunAt: [-0.6, 1, 0.5], fov: 40, near: 0.1, far: 2000, yaw: opts.yaw != null ? opts.yaw : 0.9, pitch: opts.pitch != null ? opts.pitch : 0.3, pitchMin: 0.02, dist: 3.9, radius: 3, mid: [0, 0.8, 0] });
     const mPaint = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.34, side: THREE.DoubleSide });
     const mChrome = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.2, side: THREE.DoubleSide });
     const mSolid = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.85, side: THREE.DoubleSide });
@@ -5383,7 +5387,7 @@
     const lawn = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x6f8f5a }));
     lawn.rotation.x = -Math.PI / 2;
     sc.add(lawn);
-    let meshes = [], dead = false, need = true, yaw = opts.yaw != null ? opts.yaw : 0.9, pitch = opts.pitch != null ? opts.pitch : 0.3, zoom = 1, radius = 3, mid = [0, 0.8, 0];
+    let meshes = [];
     const info = { tris: 0 };
     const api = {
       info, canvas: rn.domElement,
@@ -5391,7 +5395,7 @@
         for (const m of meshes) { sc.remove(m); m.geometry.dispose(); }
         meshes = [];
         info.tris = 0;
-        need = true;
+        view.need = true;
         if (!vd || (typeof vd !== 'function' && !MB.vehicleDesigns)) return;
         const solid = new Geo(), glass = new Geo(), paint = new Geo(), chrome = new Geo();
         if (typeof vd === 'function') vd({ solid, glass, paint, chrome });
@@ -5409,46 +5413,17 @@
         if (meshes.length) {
           const bb = new THREE.Box3();
           for (const m of meshes) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); }
-          mid = [(bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2];
-          radius = Math.max(opts.minRadius || 1.5, Math.hypot(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) / 2);
+          view.mid = [(bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2];
+          view.radius = Math.max(opts.minRadius || 1.5, Math.hypot(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) / 2);
         }
       },
       dispose() {
-        dead = true;
         api.set(null);
         for (const m of [mPaint, mChrome, mSolid, mGlass, lawn.material]) m.dispose();
         lawn.geometry.dispose();
-        rn.dispose();
-        rn.forceContextLoss();
-        rn.domElement.remove();
+        kill();
       },
     };
-    let drag = null;
-    rn.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; rn.domElement.setPointerCapture(e.pointerId); });
-    rn.domElement.addEventListener('pointercancel', () => (drag = null));
-    rn.domElement.addEventListener('lostpointercapture', () => (drag = null));
-    rn.domElement.addEventListener('pointermove', (e) => { if (!drag) return; yaw -= (e.clientX - drag.x) * 0.01; pitch = U.clamp(pitch + (e.clientY - drag.y) * 0.007, 0.02, 1.45); drag = { x: e.clientX, y: e.clientY }; need = true; });
-    rn.domElement.addEventListener('pointerup', () => (drag = null));
-    rn.domElement.addEventListener('wheel', (e) => { e.preventDefault(); zoom = U.clamp(zoom * (e.deltaY > 0 ? 1.12 : 0.89), 0.35, 4); need = true; }, { passive: false });
-    (function loop() {
-      if (dead) return;
-      requestAnimationFrame(loop);
-      if (!el.isConnected) return;
-      const w = Math.max(1, el.clientWidth), hh = Math.max(1, el.clientHeight);
-      if (rn.domElement.width !== Math.round(w * rn.getPixelRatio()) || rn.domElement.height !== Math.round(hh * rn.getPixelRatio())) {
-        rn.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-        rn.setSize(w, hh, true);
-        cm.aspect = w / hh;
-        cm.updateProjectionMatrix();
-        need = true;
-      }
-      if (!need) return;
-      need = false;
-      const d = radius * 3.9 * zoom;
-      cm.position.set(mid[0] + Math.sin(yaw) * Math.cos(pitch) * d, mid[1] + Math.sin(pitch) * d, mid[2] + Math.cos(yaw) * Math.cos(pitch) * d);
-      cm.lookAt(mid[0], mid[1], mid[2]);
-      rn.render(sc, cm);
-    })();
     return api;
   };
 
