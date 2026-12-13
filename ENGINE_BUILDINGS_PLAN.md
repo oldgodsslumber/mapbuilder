@@ -196,6 +196,36 @@ roadmap step 5).
 Phases 1 and 2 can start straight away. Phase 3 waits on decision 1, and phase 4's door
 behaviour on decision 2.
 
+## As built (2026-12-13)
+
+**Phase 1 (format), in `js/export.js`:** packages are `formatRevision` 1. Buildings carry `key`,
+`resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, as documented in
+WORLD_FORMAT_V1.md. On Marblehead:
+- 3,486 openings, all on a wall;
+- 647 entrances, at least one per building;
+- 259 of the 268 front or shop entrances face the street within 45°; the rest are corner houses
+  and mansions.
+
+**Phase 2 (parts), in the Godot template (`addons/world_package/building_builder.gd`):** walls
+with holes, reveals and inside faces, windows, glass, opening doors, steps, floors, roofs,
+entrance markers, far-LOD shell, StyleMap, SSR.
+
+Decisions taken while building it:
+- **Art:** decision 3 is still open, so the default StyleMap uses generated textures
+  (`procedural_textures.gd`), with no downloads in the repo. CC0 textures can replace them
+  through the StyleMap, with no importer change.
+- **Reflections:** screen-space reflections only for now. Probes per tile come with phase 6.
+- **LOD:** the parts show within 160 m.
+- **Doors:** the door's own leaf is what moves. An `AnimatableBody3D` doesn't tell the physics
+  when its parent moves, so a hinge node alone would leave the collision behind.
+- **Steps:** they stand on the graded ground in Godot, not on the entrance's painted `z`. That is
+  up to 2 m lower on slopes, because the editor's grading isn't in the package (format item 13).
+
+Tested: on Marblehead all 647 doors and 647 entrances are built. For all 279 front and shop doors,
+a ray through the door hits the shut door and passes once it's open.
+
+Still open: interiors (phases 3 and 5), hooks (4), tiles (6). These wait until the template lands.
+
 ## Tests
 
 - **Format:** every Marblehead building has at least one entrance. The front entrance faces the
