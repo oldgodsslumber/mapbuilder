@@ -142,11 +142,13 @@ they don't have today.
 - **3D (view3d):**
   - every road bridge has a parapet (the water bridges too);
   - open cuts get `cutWalls()`, plus portals where the road enters a tunnel;
-  - tunnel pieces are hidden in `strip` / `side` (`hidden`);
+  - tunnels are drawn inside a lit tube (`tunnelTube`: tiled walls, a vault, two rows of
+    lamps; the tube mesh is slightly self-lit, and the lamps are unlit so they glow);
+  - the fly camera can enter a tunnel (`tunnelFloor` in `applyCamera`);
   - kerbs, sidewalks and barriers ignore a road more than 3 m above or below (`apart`);
   - raised junctions get their corners.
-- **2D (view.js drawRoads):** raised roads are painted after the rest; tunnels are a dashed
-  outline.
+- **2D (view.js drawRoads):** raised roads are painted after the rest; a tunnel's road shows
+  through faintly under a dashed outline.
 - **Along the road:** street trees and poles skip bridges, cuts and tunnels
   (`Lv.groundTest`), and auto-zone skips raised or sunk roads.
 

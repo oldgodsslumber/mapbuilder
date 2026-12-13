@@ -418,7 +418,7 @@
           const q = G.polyAt(g.poly, g.cum, a + ((b - a) * i) / (n - 1));
           pts.push([q.x, q.y]);
         }
-        if (tun) tunnels.push({ pts, w: it.dims.roadway });
+        if (tun) tunnels.push({ pts, w: it.dims.roadway, item: { geo: { poly: pts, cum: G.cum(pts), len: b - a }, type: it.type, dims: it.dims } });
         else (up ? upper : ground).push({ geo: { poly: pts, cum: G.cum(pts), len: b - a }, type: it.type, dims: it.dims });
       };
       for (let i = 1; i < prof.length; i++) {
@@ -430,6 +430,8 @@
       }
       piece(from, len, inT);
     }
+    // a tunnel's road shows through, faint, under its dashed outline
+    if (tunnels.length) V.paintRoads(ctx, tunnels.map((tn) => tn.item), 0.35);
     V.paintRoads(ctx, ground);
     if (upper.length) V.paintRoads(ctx, upper);
     if (tunnels.length) {

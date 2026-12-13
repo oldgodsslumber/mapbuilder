@@ -337,8 +337,8 @@
   // A ribbon between two sideways offsets (meters left of the centre line), dz above the profile.
   // An offset is a number, or a function of the frame (a road widening into a wider one, R.taper).
   const offAt = (o, f) => (typeof o === 'function' ? o(f) : o);
-  // Inside a tunnel (levels.js) nothing of the road is drawn: strip and side skip those pieces.
-  const hidden = (a, b) => a.tunnel && b.tunnel;
+  // (levels.js) a tunnel's road is drawn like any other, inside a tube: tunnelTube()
+  const hidden = () => false;
   function strip(geo, fr, o0, o1, dz, k, keep) {
     for (let i = 0; i < fr.length - 1; i++) {
       const a = fr[i], b = fr[i + 1];
@@ -405,7 +405,7 @@
     const top = (f, sg) => Math.max(f.z + 1, Tn.heightAt(f.x + f.nx * sg * (o + 1), f.y + f.ny * sg * (o + 1)) + 0.35);
     for (let i = 0; i < fr.length - 1; i++) {
       const a = fr[i], b = fr[i + 1];
-      if (!(a.cut || b.cut) || hidden(a, b)) continue;
+      if (!(a.cut || b.cut) || a.tunnel || b.tunnel) continue;
       for (const sg of [1, -1]) {
         const P = (f, off, z) => w3(f.x + f.nx * off, f.y + f.ny * off, z);
         const ta = top(a, sg), tb = top(b, sg);
@@ -424,6 +424,44 @@
       for (const sg of [1, -1]) geo.box(f.x + f.nx * sg * (W + pw / 2), f.z - 0.5 + (H + 0.5) / 2, -(f.y + f.ny * sg * (W + pw / 2)), pw / 2, (H + 0.5) / 2, 0.7, ang, k);
       geo.box(f.x, f.z + (clear + H) / 2, -f.y, W + pw, (H - clear) / 2, 0.7, ang, k);
       geo.box(f.x, f.z + H + 0.15, -f.y, W + pw + 0.2, 0.15, 0.9, ang, cap);
+    }
+  }
+  // Inside a tunnel: tiled walls with a darker dado, a low concrete vault,
+  // the road's own sidewalks for walkways, and a double row of lamps (into `lamps`, drawn unlit so they glow).
+  const TUBE = { clear: 5.6, vault: 0.85, tile: col(0xd8d4c8), dado: col(0x8f8e88), roof: col(0x9a9ca0), lamp: col(0xfff1c8) };
+  // tunnel road samples {x, y, z, r}: the camera may go in there (applyCamera)
+  let tunnelPts = [];
+  const tunnelFloor = (x, y, eyeZ) => {
+    for (const p of tunnelPts) if (Math.abs(p.x - x) < p.r && Math.abs(p.y - y) < p.r && Math.hypot(p.x - x, p.y - y) < p.r && eyeZ > p.z - 1 && eyeZ < p.z + TUBE.clear + 0.5) return p.z;
+    return null;
+  };
+  function tunnelTube(geo, lamps, fr, half) {
+    const W = half + 0.25, H = TUBE.clear, V = H + TUBE.vault;
+    for (const f of fr) if (f.tunnel) tunnelPts.push({ x: f.x, y: f.y, z: f.z, r: Math.max(W, 4) });
+    const inT = (a, b) => a.tunnel || b.tunnel;
+    for (const sg of [1, -1]) {
+      side(geo, fr, sg * W, -0.2, 1.2, TUBE.dado, inT);
+      side(geo, fr, sg * W, 1.2, H, TUBE.tile, inT);
+    }
+    // the vault: wall tops up to a flat crown
+    for (let i = 0; i < fr.length - 1; i++) {
+      const a = fr[i], b = fr[i + 1];
+      if (!inT(a, b)) continue;
+      const P = (f, o, z) => w3(f.x + f.nx * o, f.y + f.ny * o, f.z + z);
+      const c = W * 0.55;
+      geo.quad(P(a, W, H), P(b, W, H), P(b, c, V), P(a, c, V), TUBE.roof);
+      geo.quad(P(a, c, V), P(b, c, V), P(b, -c, V), P(a, -c, V), TUBE.roof);
+      geo.quad(P(a, -c, V), P(b, -c, V), P(b, -W, H), P(a, -W, H), TUBE.roof);
+    }
+    // lamps: 1.5 m fittings every 6 m, two rows under the crown
+    const len = fr[fr.length - 1].s;
+    for (let s0 = 3; s0 < len - 1; s0 += 6) {
+      const f0 = frameAt(fr, s0), f1 = frameAt(fr, Math.min(len, s0 + 1.5));
+      if (!f0.tunnel || !f1.tunnel) continue;
+      for (const o of [W * 0.3, -W * 0.3]) {
+        const P = (f, d, z) => w3(f.x + f.nx * (o + d), f.y + f.ny * (o + d), f.z + z);
+        lamps.quad(P(f0, -0.18, V - 0.06), P(f1, -0.18, V - 0.06), P(f1, 0.18, V - 0.06), P(f0, 0.18, V - 0.06), TUBE.lamp);
+      }
     }
   }
   // Where a road simply carries on into one other segment, both ends share one cross-section
@@ -480,7 +518,8 @@
   }
   function rebuildRoads() {
     clear(groups.roads);
-    const geo = new Geo();
+    const geo = new Geo(), lampGeo = new Geo(), tubeGeo = new Geo();
+    tunnelPts = [];
     const vergeCol = col(0x59683a);
     const walk = col(0xa9adb3), yellow = col(0xd8b548), deckCol = col(0x8f9298), green = col(0x56704a), barrier = col(0x9a9da3), white = col(0xe6e6e0);
     let n = 0;
@@ -680,7 +719,7 @@
           const flush = () => { if (run.length > 1) barrierRun(geo, run, 0.95, bk); run = []; };
           for (const f of pf) {
             const x = f.x + f.nx * off, y = f.y + f.ny * off;
-            const ok = !f.tunnel && f.s >= e[0] - 0.01 && f.s <= e[1] + 0.01 && !near.some((o) => x >= o.box[0] && x <= o.box[2] && y >= o.box[1] && y <= o.box[3] && !apart(me, o, x, y, f.z) && G.nearestOnPoly(o.poly, x, y).d < o.half + 0.5);
+            const ok = f.s >= e[0] - 0.01 && f.s <= e[1] + 0.01 && !near.some((o) => x >= o.box[0] && x <= o.box[2] && y >= o.box[1] && y <= o.box[3] && !apart(me, o, x, y, f.z) && G.nearestOnPoly(o.poly, x, y).d < o.half + 0.5);
             if (!ok) { flush(); continue; }
             run.push({ x, y, z: f.z + lift, nx: f.nx, ny: f.ny });
           }
@@ -689,6 +728,7 @@
       }
       if (fr.some((f) => f.bridge)) deck(geo, fr, d.total / 2, 0.9, deckCol, (a, b) => a.bridge || b.bridge, Tn.heightAt, 0.95);
       if (fr.some((f) => f.cut || f.tunnel)) cutWalls(geo, fr, d.total / 2, deckCol);
+      if (fr.some((f) => f.tunnel)) tunnelTube(tubeGeo, lampGeo, fr, d.total / 2);
       if (fr.some((f) => f.causeway)) {
         // a causeway (terrain.js): granite sea walls down both sides, past the sea floor, with a
         // coping along the top
@@ -871,6 +911,9 @@
       }
     }
     if (geo.count) groups.roads.add(new THREE.Mesh(geo.build(), mats.paved));
+    // the tube glows a little, as if lit by its own lamps: the hill over it shades out the sun
+    if (tubeGeo.count) groups.roads.add(new THREE.Mesh(tubeGeo.build(), mats.tube || (mats.tube = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x6a6458, emissiveIntensity: 0.55 }))));
+    if (lampGeo.count) groups.roads.add(new THREE.Mesh(lampGeo.build(), mats.lamp || (mats.lamp = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))));
     V3.stats.roadTris = geo.count;
   }
 
@@ -4950,7 +4993,9 @@
     if (MB.walk && MB.walk.applyCamera(camera)) return; // walking: the walker places the eye
     const d = dirOf();
     let x = cam.px - d[0] * cam.dist, y = cam.py - d[1] * cam.dist, z = cam.pz - d[2] * cam.dist;
-    const floor = Math.max(Tn.groundAt(x, -z), Tn.exists() ? Tn.seaLevel() : -1e9) + 1.6;
+    // inside a tunnel (levels.js) the floor is its road, not the hill over it
+    const tz = tunnelPts.length ? tunnelFloor(x, -z, y) : null;
+    const floor = tz != null ? tz + 1.2 : Math.max(Tn.groundAt(x, -z), Tn.exists() ? Tn.seaLevel() : -1e9) + 1.6;
     if (y < floor) {
       // keep the eye above the ground by lifting the pivot
       cam.py += floor - y;
