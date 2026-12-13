@@ -330,7 +330,14 @@
       // above, a deck and a rail on every level, the posts running up to one roof over the top one
       const stack = front && type && type.stackedPorches ? Math.max(1, Math.min(r.floors | 0, 3)) : 1, lift = (stack - 1) * fh;
       const top = Math.min(2.45, fh - 0.55) + lift, hi = Math.min(fh - 0.08, top - lift + dp * 0.35) + lift, n = Math.max(2, Math.round(W / 2.6) + 1), posts = [];
-      for (let i = 0; i < n; i++) posts.push(c - W / 2 + 0.1 + ((W - 0.2) * i) / (n - 1));
+      for (let i = 0; i < n; i++) {
+        const s2 = c - W / 2 + 0.1 + ((W - 0.2) * i) / (n - 1);
+        // never a column in the way of the steps: one that falls in their opening becomes a pair
+        // flanking them (evenly spaced, the middle one of three stood square in front of the door)
+        if (s2 > gap0 && s2 < gap1) {
+          for (const g of [gap0, gap1]) if (g > c - W / 2 + 0.05 && g < c + W / 2 - 0.05 && !posts.some((q) => Math.abs(q - g) < 0.5)) posts.push(g);
+        } else if (!posts.some((q) => Math.abs(q - s2) < 0.5)) posts.push(s2);
+      }
       for (const s2 of posts) {
         box(s2, dp - 0.1, 0.075, 0.075, deckTop, z(0.22), 'trim');
         box(s2, dp - 0.1, 0.05, 0.05, z(0.22), top - 0.32, 'trim');

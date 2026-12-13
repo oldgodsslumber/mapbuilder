@@ -2876,7 +2876,8 @@
     const pd = !rules && !b._sec && MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
     if (pd && pd.window) driveWindow(geo, wins, winStart, pd, z0, trim, col(pd.brand));
     if (!lowDetail && fk !== 'band' && !(B.character(type) === 'office' && r.floors > 6)) windowTrim(geo, wins, winStart, wc, r.wallMaterial, wallCol); // office towers and glass fronts have none
-    if (lift > 0 && !lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
+    // (any building: a shop's level pad on a sloping street leaves its door above the sidewalk too)
+    if (!lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
   }
   // The foundation: a wall a little proud of the siding, from below the ground up to just above
   // the floor, in granite blocks or poured concrete (picked per house); on a slope it shows more
@@ -3180,13 +3181,27 @@
   // With the floor up on its foundation, every door at floor level gets steps up to it (unless a
   // porch is there), and garage doors run down to the ground.
   const porchCovers = new WeakMap(); // building -> doors its porches stand at (yard.js extras)
+  // How many steps a flight down from height top needs, and the ground it stands on: groundAt(d)
+  // is the ground d metres out; the flight reaches out start + tread * (n + extra) and is sized to
+  // the lowest ground along it, so no step comes out much over 0.2 m high.
+  function footOfFlight(groundAt, top, near, start, tread, most, extra = 0) {
+    let g = groundAt(near);
+    for (let k = 0; k < 4; k++) {
+      const n = Math.max(1, Math.min(most, Math.round((top - g) / 0.18))), reach = start + tread * (n + extra);
+      const lo = Math.min(groundAt(near), groundAt(reach), groundAt((near + reach) / 2));
+      if (Math.abs(lo - g) < 0.02) break;
+      g = lo;
+    }
+    return { g, n: Math.max(1, Math.min(most, Math.round((top - g) / 0.18))) };
+  }
   // Steps down from a landing at height top, out from (x, y) along (nx, ny), hw half wide.
   function stepsDown(geo, x, y, nx, ny, hw, top, wood) {
     const stepK = col('#a3a09a'), ang = Math.atan2(nx, ny);
-    const g = meshGroundAt(x + nx * 0.5, y + ny * 0.5), rise = top - g;
+    const tread = 0.3, flight = footOfFlight((d) => meshGroundAt(x + nx * d, y + ny * d), top, 0.5, 0, tread, 12, 1);
+    const g = flight.g, rise = top - g;
     if (rise < 0.08) return;
     if (wood && rise > 0.9 && woodStairs(geo, x, y, nx, ny, hw, top, wood, ang)) return;
-    const n = Math.max(1, Math.min(8, Math.round(rise / 0.18))), tread = 0.3;
+    const n = flight.n;
     for (let s = 1; s <= n; s++) {
       // step s down from the landing: its top, and how far it reaches out from the landing's edge
       const zt = top - (rise * s) / (n + 1), d = tread * s;
@@ -3298,6 +3313,7 @@
       const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1, bottom = w.z - w.h / 2;
       if (Math.abs(bottom - z0) > 0.3) continue;
       if (role >= 2.55 && role < 2.7) {
+        if (!lift) continue;
         // a garage door: down to the drive
         const nb = zG + 0.03;
         w.h += bottom - nb;
@@ -3305,10 +3321,12 @@
         continue;
       }
       if (role < 1.45 || role > 2.45 || porch || covered(w)) continue;
-      const ang = Math.atan2(w.nx, w.ny), hw = w.w / 2 + 0.3;
-      const g = meshGroundAt(w.x + w.nx * 0.8, w.y + w.ny * 0.8), rise = z0 - g;
+      const ang = Math.atan2(w.nx, w.ny), hw = w.w / 2 + 0.3, tread = 0.3;
+      // the flight is sized to the ground where it ends, not just outside the door: on falling
+      // ground that is lower, and sized from the door the last step would be knee-high
+      const flight = footOfFlight((d) => meshGroundAt(w.x + w.nx * d, w.y + w.ny * d), z0, 0.8, 0.55, tread, 10);
+      const g = flight.g, rise = z0 - g, n = flight.n;
       if (rise < 0.08) continue;
-      const n = Math.max(1, Math.min(6, Math.round(rise / 0.18))), tread = 0.3;
       for (let s = 0; s < n; s++) {
         // step s, counted from the door: its top, and how far it reaches out
         const zt = z0 - 0.02 - (rise * s) / n, d = 0.55 + tread * (s + 1);
