@@ -2619,6 +2619,7 @@
       if (buckets.has(key)) continue;
       drop(ch);
       buildingChunks.delete(key);
+      buildGen++;
     }
     for (const [key, list] of buckets) {
       const sig = list.map((b) => idOf(b.resolved) + ':' + b.buildingType + ':' + padOf(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '')).join('|') + '#' + styleVersion;
@@ -2651,13 +2652,15 @@
       const inst = windowMesh(wins, mats.window);
       const [kx, ky] = key.split(',').map(Number);
       inst.frustumCulled = false;
-      ch = { sig, mesh, far, windows: inst, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
+      ch = { sig, mesh, far, windows: inst, wins, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
       buildingChunks.set(key, ch);
+      buildGen++;
       groups.buildings.add(mesh);
       groups.buildings.add(far);
       groups.windows.add(inst);
     }
   }
+  let buildGen = 0; // bumped whenever a chunk of buildings is rebuilt (the close level's doors and windows follow it)
   // windows: a frame rectangle and a pane in front of it, instanced
   function windowMesh(wins, material) {
     {
@@ -6992,7 +6995,16 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       }
       return out;
     },
-    treeVersion: () => treeGen + ':' + treeChunks.size + ':' + gardenGen + ':' + hedgeGen,
+    treeVersion: () => treeGen + ':' + treeChunks.size + ':' + gardenGen + ':' + hedgeGen + ':' + buildGen,
+    // the doors and windows near a point, as drawn (records of each chunk's windows mesh)
+    openingsNear(x, y, r) {
+      const out = [];
+      for (const ch of buildingChunks.values()) {
+        if (!ch.wins || !ch.mesh || !ch.mesh.visible || Math.hypot(ch.cx - x, ch.cy - y) > r + CHUNK) continue;
+        for (const w of ch.wins) out.push(w);
+      }
+      return out;
+    },
     hedgesNear(x, y, r) {
       return hedgeRecs.filter((p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r);
     },

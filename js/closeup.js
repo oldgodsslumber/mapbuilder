@@ -414,6 +414,38 @@
     }
   }
 
+  // ---- doors and windows (js/openings.js) ---------------------------------------------------------
+  // Parts added over the painted openings: drawn inside the radius only, dithering in across the
+  // edge band (the other way round from the middle trees' fade, as nothing gives way to them).
+  let openMats = null, openGroup = null;
+  function fadeInside(m) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uClose = H.U3.uClose;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOpenW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOpenW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uClose; varying vec2 vOpenW;\nfloat closeDither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }')
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          {
+            float f = uClose.z > 0.0 ? smoothstep(uClose.z - ${BAND.toFixed(1)}, uClose.z, distance(vOpenW, uClose.xy)) : 1.0;
+            if (f > 0.0 && closeDither() < f) discard;
+          }`);
+    };
+    return m;
+  }
+  function buildOpenings(c) {
+    for (const m of [...openGroup.children]) {
+      openGroup.remove(m);
+      m.geometry.dispose();
+    }
+    if (c.r <= 4 || !MB.openings || !H.openingsNear) return;
+    const R = c.r + MARGIN, g = MB.openings.build(THREE, H.openingsNear(c.x, c.y, R), c.x, c.y, R);
+    if (!g) return;
+    if (!openMats) openMats = { m: fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true })), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
+    const mesh = new THREE.Mesh(g, openMats.m);
+    mesh.customDepthMaterial = openMats.d;
+    mesh.castShadow = mesh.receiveShadow = true;
+    openGroup.add(mesh);
+  }
+
   // ---- each frame --------------------------------------------------------------------------------
   function ensure() {
     if (H) return true;
@@ -426,6 +458,9 @@
     grassGroup = new THREE.Group();
     grassGroup.name = 'close-grass';
     H.scene.add(grassGroup);
+    openGroup = new THREE.Group();
+    openGroup.name = 'close-openings';
+    H.groups.buildings.add(openGroup);
     mask = makeMask();
     return true;
   }
@@ -440,6 +475,7 @@
       lastTree = c;
       lastVer = ver;
       buildTrees(c);
+      buildOpenings(c);
       H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
     }
     if (!lastGrass || Math.hypot(c.x - lastGrass.x, c.y - lastGrass.y) > 4 || Math.abs(Math.min(C.grassR, c.r) - Math.min(C.grassR, lastGrass.r)) > 3) {
@@ -462,6 +498,7 @@
     } else if (H) {
       clearGroup(treeGroup);
       clearGroup(grassGroup);
+      for (const m of [...openGroup.children]) { openGroup.remove(m); m.geometry.dispose(); }
       H.U3.uClose.value.set(0, 0, 0);
     }
     if (H) H.refreshHud();

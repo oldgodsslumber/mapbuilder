@@ -19,7 +19,14 @@ Status (2026-12-12): look test approved ("looks fantastic"). Built so far (`js/c
 - hedges get a leafy skin over their middle box (additive, nothing hides); a flowering hedge's
   bloom cubes give way to real flowers (they carry anchors, like garden plants).
 
-Still to do: ground cover beyond lawns (step 4), doors and windows (5), furniture (6), street and
+- doors and windows (`js/openings.js`): parts laid over the painted openings, in the shader's own
+  layout: a casing and threshold, raised panel mouldings, knob and rose (brass, black or nickel),
+  hinges, a kick plate or mail slot on some; levers on flat doors, a handle on garage doors, stiles
+  and pull bars on glass doors (not yet seen on a real map); windows get a sill, head cap, frame
+  stiles, the sash's meeting rail and glazing bars. About 20k triangles in a Marblehead street.
+  Not done: house numbers, storm doors, shop "OPEN" signs.
+
+Still to do: ground cover beyond lawns (step 4), furniture (6), street and
 lot details (7), people `lod0` (people are merged into the objects mesh, so they need an anchor
 like the garden plants). Dead trees are only a test switch
 (`MB.closeup.test.dead`) so far.
