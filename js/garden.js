@@ -75,22 +75,8 @@
     const r = b.resolved, fp = r.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2 || !lot.polygon) return null;
     const type = B.type(b.buildingType) || {};
-    const a = lot.front[0], e = lot.front[1], flen = Math.hypot(e[0] - a[0], e[1] - a[1]);
+    const { len: flen, u, v, local, world, ext } = B.frontFrame(lot);
     if (flen < 4) return null;
-    const u = [(e[0] - a[0]) / flen, (e[1] - a[1]) / flen];
-    let v = [-u[1], u[0]];
-    const cen = P.centroid(lot.polygon);
-    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
-    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
-    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
-    const ext = (ring) => {
-      const o = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
-      for (const p of ring) {
-        const q = local(p);
-        o.u0 = Math.min(o.u0, q[0]); o.u1 = Math.max(o.u1, q[0]); o.v0 = Math.min(o.v0, q[1]); o.v1 = Math.max(o.v1, q[1]);
-      }
-      return o;
-    };
     const be = ext(fp), le = ext(lot.polygon);
     const reroll = b.yard && typeof b.yard.garden === 'number' ? b.yard.garden : 0;
     const rng = U.mulberry32(B.hash('garden|' + b.seed + '|' + b.lot + '|' + reroll));

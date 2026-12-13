@@ -87,6 +87,14 @@
   // Only ever widening, so the 2D map can paint it over the road as it is. Returns null, or
   // {at(s) -> {dr, dt}}: metres added to the half roadway and to the half total width at s.
   R.TAPER = 10;
+  // Where (x, y) is beside a road's geometry: n (G.nearestOnPoly), s (metres along it) and side
+  // (1 = left of the way the road was drawn, -1 = right).
+  R.stationAt = function (geo, x, y) {
+    const n = G.nearestOnPoly(geo.poly, x, y);
+    const s = geo.cum[n.i] + (geo.cum[n.i + 1] - geo.cum[n.i]) * n.f;
+    const q0 = geo.poly[n.i], q1 = geo.poly[Math.min(geo.poly.length - 1, n.i + 1)];
+    return { n, s, side: (q1[0] - q0[0]) * (y - n.y) - (q1[1] - q0[1]) * (x - n.x) >= 0 ? 1 : -1 };
+  };
   const tapers = new Map(); // segment id -> taper (or null), cleared with the junction caches
   R.taper = function (seg) {
     if (tapers.has(seg.id)) return tapers.get(seg.id);

@@ -17,6 +17,17 @@
   if (MB.bus) MB.bus.on('terrain', () => version++);
   F.version = () => version;
 
+  // The road a lot fronts: sets out.seg and out.apron (how far the paving runs from the lot line to
+  // the kerb, measured at the middle of the street side) and returns the road's geometry, or null.
+  function frontage(lot, world, len, out) {
+    const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
+    if (!seg) return null;
+    const geo = R.geo(seg), mid = world(len / 2, 0), n = G.nearestOnPoly(geo.poly, mid[0], mid[1]);
+    out.apron = U.clamp(n.d - R.dims(seg).roadway / 2, 0, 6);
+    out.seg = seg;
+    return geo;
+  }
+
   // ---- driveways and front walks ---------------------------------------------------------
 
   const cache = new Map(); // building id -> {version, resolved, value}
@@ -38,39 +49,15 @@
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
     const type = B.type(b.buildingType) || {};
-    const a = lot.front[0], e = lot.front[1], len = Math.hypot(e[0] - a[0], e[1] - a[1]);
+    const { len, u, v, local, world, ext } = B.frontFrame(lot);
     if (len < 2) return null;
-    const u = [(e[0] - a[0]) / len, (e[1] - a[1]) / len];
-    let v = [-u[1], u[0]];
-    const cen = MB.poly.centroid(lot.polygon);
-    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
-    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
-    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
-    const ext = (ring) => {
-      const o = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
-      for (const p of ring) {
-        const q = local(p);
-        o.u0 = Math.min(o.u0, q[0]);
-        o.u1 = Math.max(o.u1, q[0]);
-        o.v0 = Math.min(o.v0, q[1]);
-        o.v1 = Math.max(o.v1, q[1]);
-      }
-      return o;
-    };
     const be = ext(fp), le = ext(lot.polygon);
     const inLot = (r) => [[r.u0 + 0.15, r.v0 + 0.4], [r.u1 - 0.15, r.v0 + 0.4], [r.u1 - 0.15, r.v1 - 0.1], [r.u0 + 0.15, r.v1 - 0.1]].every((q) => {
       const p = world(q[0], q[1]);
       return G.pointInPoly(lot.polygon, p[0], p[1]);
     });
     const out = { world, drive: null, walk: null, apron: 0, seg: null, s: 0, side: 1 };
-    const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
-    let geo = null;
-    if (seg) {
-      geo = R.geo(seg);
-      const mid = world(len / 2, 0), n = G.nearestOnPoly(geo.poly, mid[0], mid[1]);
-      out.apron = U.clamp(n.d - R.dims(seg).roadway / 2, 0, 6);
-      out.seg = seg;
-    }
+    const geo = frontage(lot, world, len, out);
     // A driveway runs down whichever side of the house has the room for one.
     // the yard's own choices (yard.js): a side for the driveway, its width, or none at all
     const yard = b.yard || {}, forced = yard.drive === 'left' || yard.drive === 'right';
@@ -127,7 +114,7 @@
     if (geo) {
       // measured at each corner, not once for the lot: on a bend, or at the side of a lot, the kerb
       // is nearer or further than at the middle of the frontage
-      const dm = R.dims(seg);
+      const dm = R.dims(out.seg);
       const reach = (pu, edge) => { const p = world(pu, 0), n = G.nearestOnPoly(geo.poly, p[0], p[1]); return U.clamp(n.d - edge, 0, 6); };
       // the driveway out to the kerb (ap: how far at u0 and at u1)
       if (out.drive) out.drive.ap = [reach(out.drive.u0, dm.roadway / 2), reach(out.drive.u1, dm.roadway / 2)];
@@ -138,11 +125,9 @@
       }
     }
     if (out.drive && geo) {
-      const p = world((out.drive.u0 + out.drive.u1) / 2, 0), n = G.nearestOnPoly(geo.poly, p[0], p[1]);
-      out.s = geo.cum[n.i] + (geo.cum[n.i + 1] - geo.cum[n.i]) * n.f;
-      // which side of the road the lot is on: 1 = left of the way the road was drawn
-      const q0 = geo.poly[n.i], q1 = geo.poly[Math.min(geo.poly.length - 1, n.i + 1)];
-      out.side = (q1[0] - q0[0]) * (p[1] - n.y) - (q1[1] - q0[1]) * (p[0] - n.x) >= 0 ? 1 : -1;
+      const p = world((out.drive.u0 + out.drive.u1) / 2, 0), st = R.stationAt(geo, p[0], p[1]);
+      out.s = st.s;
+      out.side = st.side; // which side of the road the lot is on
     }
     return out;
   }
@@ -226,25 +211,8 @@
   function yard(b) {
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
-    const a = lot.front[0], e = lot.front[1], len = Math.hypot(e[0] - a[0], e[1] - a[1]);
+    const { len, u, v, local, world, ext } = B.frontFrame(lot);
     if (len < 8) return null;
-    const u = [(e[0] - a[0]) / len, (e[1] - a[1]) / len];
-    let v = [-u[1], u[0]];
-    const cen = MB.poly.centroid(lot.polygon);
-    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
-    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
-    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
-    const ext = (ring) => {
-      const o = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
-      for (const p of ring) {
-        const q = local(p);
-        o.u0 = Math.min(o.u0, q[0]);
-        o.u1 = Math.max(o.u1, q[0]);
-        o.v0 = Math.min(o.v0, q[1]);
-        o.v1 = Math.max(o.v1, q[1]);
-      }
-      return o;
-    };
     const be = ext(fp), le = ext(lot.polygon);
     const depth = be.v0; // the court: from the lot line to the building's front wall
     if (depth < 9 || be.u1 - be.u0 < (B.BOATS.includes(B.character(B.type(b.buildingType))) ? 6 : 10)) return null;
@@ -253,14 +221,7 @@
     const out = { world, local, kind, boat, boatDoors: [], court: null, lane: null, gate: null, office: 'lo', docks: [], bays: [], backBays: [], backV: be.v1, trailers: [], stalls: [], lights: [], fences: [], props: [], back: null, wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
     const prop = (t, pu, pv, along, len, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len, w, h, color });
     const any = (l) => l[Math.floor(rng() * l.length)];
-    const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
-    let geo = null;
-    if (seg) {
-      geo = R.geo(seg);
-      const mid = world(len / 2, 0), n = G.nearestOnPoly(geo.poly, mid[0], mid[1]);
-      out.apron = U.clamp(n.d - R.dims(seg).roadway / 2, 0, 6);
-      out.seg = seg;
-    }
+    const geo = frontage(lot, world, len, out);
     const lu0 = Math.max(le.u0, 0) + 0.5, lu1 = Math.min(le.u1, len) - 0.5;
     out.court = { u0: lu0, u1: lu1, v0: 0, v1: be.v0 };
     // the lane runs down the wider side of the building; the office is at the other end
@@ -462,10 +423,9 @@
       out.fences = cut.map(corners);
     }
     if (geo) {
-      const p = world((out.gate.u0 + out.gate.u1) / 2, 0), nn = G.nearestOnPoly(geo.poly, p[0], p[1]);
-      out.s = geo.cum[nn.i] + (geo.cum[nn.i + 1] - geo.cum[nn.i]) * nn.f;
-      const q0 = geo.poly[nn.i], q1 = geo.poly[Math.min(geo.poly.length - 1, nn.i + 1)];
-      out.side = (q1[0] - q0[0]) * (p[1] - nn.y) - (q1[1] - q0[1]) * (p[0] - nn.x) >= 0 ? 1 : -1;
+      const p = world((out.gate.u0 + out.gate.u1) / 2, 0), st = R.stationAt(geo, p[0], p[1]);
+      out.s = st.s;
+      out.side = st.side;
     }
     return out;
   }
@@ -694,25 +654,8 @@
   function pad(b) {
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
-    const a = lot.front[0], e = lot.front[1], len = Math.hypot(e[0] - a[0], e[1] - a[1]);
+    const { len, u, v, local, world, ext } = B.frontFrame(lot);
     if (len < 10) return null;
-    const u = [(e[0] - a[0]) / len, (e[1] - a[1]) / len];
-    let v = [-u[1], u[0]];
-    const cen = MB.poly.centroid(lot.polygon);
-    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
-    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
-    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
-    const ext = (ring) => {
-      const o = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
-      for (const p of ring) {
-        const q = local(p);
-        o.u0 = Math.min(o.u0, q[0]);
-        o.u1 = Math.max(o.u1, q[0]);
-        o.v0 = Math.min(o.v0, q[1]);
-        o.v1 = Math.max(o.v1, q[1]);
-      }
-      return o;
-    };
     // (a design's sections standing on the ground are part of what the lot is laid round)
     const ground = (b.resolved.sections || []).filter((s) => !(s.z > 0) && !s.detached && s.footprint && s.footprint.length > 2);
     const be = ext(fp.concat(...ground.map((s) => s.footprint))), le = ext(lot.polygon);
@@ -723,14 +666,7 @@
     const lu0 = Math.max(le.u0, 0) + 0.6, lu1 = Math.min(le.u1, len) - 0.6, lv1 = le.v1 - 0.8, strip = 1.8;
     const out = { world, local, kind, brand: CIVIC_SIGN[kind] || B.brand(b), strip, loop: null, paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], wall: { v: be.v0, u0: be.u0, u1: be.u1, v1: be.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
     const prop = (t, pu, pv, along, l, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len: l, w, h, color });
-    const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
-    let geo = null;
-    if (seg) {
-      geo = R.geo(seg);
-      const mid = world(len / 2, 0), n = G.nearestOnPoly(geo.poly, mid[0], mid[1]);
-      out.apron = U.clamp(n.d - R.dims(seg).roadway / 2, 0, 6);
-      out.seg = seg;
-    }
+    const geo = frontage(lot, world, len, out);
     // paving: in front of the building, down both sides and behind it (not under it)
     const back = Math.max(be.v1, Math.min(lv1, be.v1 + 0.2));
     out.paved.push({ u0: lu0, u1: lu1, v0: strip, v1: be.v0 });
@@ -913,14 +849,13 @@
     }
     if (kind === 'convenience' || kind === 'fastfood' || kind === 'donut' || kind === 'pharmacy') for (let pu = out.walk.u0 + 1; pu < out.walk.u1 - 0.5; pu += 2.4) prop('bollard', pu, out.walk.v0 + 0.15, false, 0.2, 0.2, 1.0, '#e3b21c');
     if (geo) {
-      const p = world((lu0 + lu1) / 2, 0), nn = G.nearestOnPoly(geo.poly, p[0], p[1]);
-      out.s = geo.cum[nn.i] + (geo.cum[nn.i + 1] - geo.cum[nn.i]) * nn.f;
+      const p = world((lu0 + lu1) / 2, 0), st = R.stationAt(geo, p[0], p[1]);
+      out.s = st.s;
       out.sU = (lu0 + lu1) / 2;
       // the frontage may run against the road's drawing direction: distances along the road then fall as u rises
-      const p2 = world((lu0 + lu1) / 2 + 1, 0), n2 = G.nearestOnPoly(geo.poly, p2[0], p2[1]), s2 = geo.cum[n2.i] + (geo.cum[n2.i + 1] - geo.cum[n2.i]) * n2.f;
-      out.dir = s2 >= out.s ? 1 : -1;
-      const q0 = geo.poly[nn.i], q1 = geo.poly[Math.min(geo.poly.length - 1, nn.i + 1)];
-      out.side = (q1[0] - q0[0]) * (p[1] - nn.y) - (q1[1] - q0[1]) * (p[0] - nn.x) >= 0 ? 1 : -1;
+      const p2 = world((lu0 + lu1) / 2 + 1, 0);
+      out.dir = R.stationAt(geo, p2[0], p2[1]).s >= out.s ? 1 : -1;
+      out.side = st.side;
     }
     return out;
   }

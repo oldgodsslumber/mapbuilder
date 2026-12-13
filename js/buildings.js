@@ -150,12 +150,8 @@
   D.on('op', (op) => { if (!op || !op.path || /^water|^terrain/.test(op.path)) waterVersion++; });
   D.on('load', () => waterVersion++);
   function findWater(lot) {
-    const Tn = MB.terrain, [a, e] = lot.front, len = G.dist(a[0], a[1], e[0], e[1]);
+    const Tn = MB.terrain, { a, u, v, len } = B.frontFrame(lot);
     if (len < 4) return null;
-    const u = [(e[0] - a[0]) / len, (e[1] - a[1]) / len];
-    let v = [-u[1], u[0]];
-    const cen = P.centroid(lot.polygon);
-    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
     let back = 0;
     for (const p of lot.polygon) back = Math.max(back, (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]);
     const has = Tn && Tn.exists(), sea = has ? Tn.seaLevel() : -Infinity;
@@ -175,6 +171,23 @@
 
   // ---- footprint: the lot's shape drives the building --------------------------------------
 
+  // A lot's own frame: u along the street side from a to b, v square to it into the lot (toward
+  // the lot's middle). local(p) -> [u, v]; world(u, v) -> point; ext(ring) -> its u/v extents;
+  // len, the street side's length. Everything that lays a lot out works in this frame.
+  function frameOf(a, b, polygon) {
+    const len = G.dist(a[0], a[1], b[0], b[1]), l = len || 1;
+    const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    let v = [-u[1], u[0]];
+    const c = P.centroid(polygon);
+    if ((c[0] - a[0]) * v[0] + (c[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
+    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
+    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
+    const f = { a, u, v, len, local, world };
+    f.ext = (ring) => extent(ring, f);
+    return f;
+  }
+  // the frame from the lot's street side, or null for a lot with none
+  B.frontFrame = (lot) => (lot && lot.front && lot.front.length >= 2 && lot.polygon ? frameOf(lot.front[0], lot.front[1], lot.polygon) : null);
   function lotFrame(lot) {
     let a, b;
     if (lot.front && lot.front.length === 2) [a, b] = lot.front;
@@ -191,14 +204,7 @@
         }
       }
     }
-    const l = G.dist(a[0], a[1], b[0], b[1]) || 1;
-    const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-    let v = [-u[1], u[0]];
-    const c = P.centroid(lot.polygon);
-    if ((c[0] - a[0]) * v[0] + (c[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
-    const local = (p) => [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]];
-    const world = (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv];
-    return { a, u, v, local, world };
+    return frameOf(a, b, lot.polygon);
   }
   function extent(ring, f) {
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;

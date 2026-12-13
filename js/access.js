@@ -54,9 +54,7 @@
     }
     if (!best) return null;
     const { r, n } = best, g = r.geo;
-    const s = g.cum[n.i] + (g.cum[n.i + 1] - g.cum[n.i]) * n.f;
-    const q0 = g.poly[n.i], q1 = g.poly[Math.min(g.poly.length - 1, n.i + 1)];
-    const side = (q1[0] - q0[0]) * (y - n.y) - (q1[1] - q0[1]) * (x - n.x) >= 0 ? 1 : -1;
+    const { s, side } = R.stationAt(g, x, y);
     const dl = n.d || 1;
     return { seg: r.seg, s, side, kerb: [n.x + ((x - n.x) / dl) * r.half, n.y + ((y - n.y) / dl) * r.half], d: Math.max(0, best.d), len: g.len };
   }
@@ -350,12 +348,8 @@
   function garagePlace(b) {
     const lot = D.get('lots', b.lot);
     if (!lot || !lot.front || lot.front.length < 2) return null;
-    const a = lot.front[0], e = lot.front[1], len = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1;
-    const u = [(e[0] - a[0]) / len, (e[1] - a[1]) / len];
-    let v = [-u[1], u[0]];
-    const cen = P.centroid(lot.polygon);
-    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
-    const y = { world: (pu, pv) => [a[0] + u[0] * pu + v[0] * pv, a[1] + u[1] * pu + v[1] * pv], seg: lot.frontageSegment ? R.seg(lot.frontageSegment) : null, side: 0 };
+    const fr = MB.buildings.frontFrame(lot), len = fr.len || 1;
+    const y = { world: fr.world, seg: lot.frontageSegment ? R.seg(lot.frontageSegment) : null, side: 0 };
     const fp = b.resolved.footprint, inner = y.world(len / 2, 1);
     const entries = [frontEntry(y, len / 2, inner, {})];
     // a parking garage's ramps aren't laid out: its spaces are counted, not placed
