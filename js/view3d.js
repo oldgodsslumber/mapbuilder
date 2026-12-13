@@ -600,7 +600,7 @@
     railing(geo, rf, half, b.railing);
   }
   // Every bridge stretch of one road segment, each in its own style.
-  function bridges(geo, fr, half, seg) {
+  function bridges(geo, fr, half, seg, graph) {
     for (let i = 0; i < fr.length; i++) {
       if (!fr[i].bridge) continue;
       let j = i;
@@ -608,7 +608,7 @@
       const rf = fr.slice(Math.max(0, i - 1), Math.min(fr.length, j + 2));
       if (rf.length >= 2) {
         const m = rf[rf.length >> 1];
-        const b = Object.assign({}, MB.levels ? MB.levels.bridgeOf(seg, { s0: rf[0].s, s1: rf[rf.length - 1].s, mid: [m.x, m.y] }) : { style: 'beam', railing: 'parapet' });
+        const b = Object.assign({}, MB.levels ? MB.levels.bridgeOf(seg, { s0: rf[0].s, s1: rf[rf.length - 1].s, mid: [m.x, m.y] }, graph) : { style: 'beam', railing: 'parapet' });
         // an end that is the segment's own end, still on the bridge, carries on into the next segment
         b.openA = i === 0 && fr[0].bridge;
         b.openB = j === fr.length - 1 && fr[j].bridge;
@@ -649,14 +649,14 @@
   // the road's own sidewalks for walkways, and a double row of lamps (into `lamps`, drawn unlit so they glow).
   const TUBE = { clear: 5.6, vault: 0.85, tile: col(0xd8d4c8), dado: col(0x8f8e88), roof: col(0x9a9ca0), lamp: col(0xfff1c8) };
   // tunnel road samples {x, y, z, r}: the camera may go in there (applyCamera)
-  let tunnelPts = [];
+  let tunnelPts = [], railTunnelPts = [];
   const tunnelFloor = (x, y, eyeZ) => {
-    for (const p of tunnelPts) if (Math.abs(p.x - x) < p.r && Math.abs(p.y - y) < p.r && Math.hypot(p.x - x, p.y - y) < p.r && eyeZ > p.z - 1 && eyeZ < p.z + TUBE.clear + 0.5) return p.z;
+    for (const p of tunnelPts.concat(railTunnelPts)) if (Math.abs(p.x - x) < p.r && Math.abs(p.y - y) < p.r && Math.hypot(p.x - x, p.y - y) < p.r && eyeZ > p.z - 1 && eyeZ < p.z + TUBE.clear + 0.5) return p.z;
     return null;
   };
-  function tunnelTube(geo, lamps, fr, half) {
+  function tunnelTube(geo, lamps, fr, half, pts) {
     const W = half + 0.25, H = TUBE.clear, V = H + TUBE.vault;
-    for (const f of fr) if (f.tunnel) tunnelPts.push({ x: f.x, y: f.y, z: f.z, r: Math.max(W, 4) });
+    for (const f of fr) if (f.tunnel) (pts || tunnelPts).push({ x: f.x, y: f.y, z: f.z, r: Math.max(W, 4) });
     const inT = (a, b) => a.tunnel || b.tunnel;
     for (const sg of [1, -1]) {
       side(geo, fr, sg * W, -0.2, 1.2, TUBE.dado, inT);
@@ -1134,38 +1134,44 @@
       }
     }
     if (geo.count) groups.roads.add(new THREE.Mesh(geo.build(), mats.paved));
-    // the tube glows a little, as if lit by its own lamps: the hill over it shades out the sun
-    if (tubeGeo.count) groups.roads.add(new THREE.Mesh(tubeGeo.build(), mats.tube || (mats.tube = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x6a6458, emissiveIntensity: 0.55 }))));
-    if (lampGeo.count) groups.roads.add(new THREE.Mesh(lampGeo.build(), mats.lamp || (mats.lamp = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))));
+    addTunnelMeshes(groups.roads, tubeGeo, lampGeo);
     V3.stats.roadTris = geo.count;
   }
 
+  // the tunnel tube glows a little, as if lit by its own lamps: the hill over it shades out the sun
+  function addTunnelMeshes(group, tubeGeo, lampGeo) {
+    if (tubeGeo.count) group.add(new THREE.Mesh(tubeGeo.build(), mats.tube || (mats.tube = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x6a6458, emissiveIntensity: 0.55 }))));
+    if (lampGeo.count) group.add(new THREE.Mesh(lampGeo.build(), mats.lamp || (mats.lamp = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))));
+  }
   function rebuildRail() {
     clear(groups.rail);
-    const geo = new Geo();
-    const ballast = col(0x6b6257), steel = col(0x2c2f34), concrete = col(0x9a9da3), dark = col(0x15171a);
+    const geo = new Geo(), tubeGeo = new Geo(), lampGeo = new Geo(), Lv = MB.levels;
+    railTunnelPts = [];
+    const ballast = col(0x6b6257), steel = col(0x2c2f34), concrete = col(0x9a9da3);
+    // (levels.js, BRIDGES_PLAN.md phase 3) track follows its nodes' heights: bridges in their
+    // styles, cuts with walls and portals, tunnels inside a lit tube, as roads
     for (const seg of D.list(Rail.SEGS)) {
-      if (seg.grade === 'underground') continue;
-      const type = Rail.type(seg.railType), fr = frames(Tn.railProfile(seg)), half = type.width / 2;
-      const street = seg.grade === 'street';
-      if (!street) strip(geo, fr, -half, half, 0.1, seg.grade === 'elevated' ? concrete : ballast);
+      const type = Rail.type(seg.railType), fr = frames(Tn.railProfile(seg)), half = type.width / 2, deckHalf = half + 0.6;
+      const street = seg.grade === 'street', onBridge = (a, b) => a.bridge || b.bridge;
+      if (!street) {
+        strip(geo, fr, -half, half, 0.1, ballast, (a, b) => !onBridge(a, b));
+        if (fr.some((f) => f.bridge)) strip(geo, fr, -deckHalf, deckHalf, 0.06, concrete, onBridge);
+        // a floor slab out to the walls of a cut or tunnel (the ballast is narrower)
+        if (fr.some((f) => f.cut || f.tunnel)) strip(geo, fr, -deckHalf - 0.3, deckHalf + 0.3, 0.03, shadeRgb(concrete, 0.8), (a, b) => a.cut || b.cut || a.tunnel || b.tunnel);
+      }
       for (const o of [-0.72, 0.72]) strip(geo, fr, o - 0.07, o + 0.07, street ? 0.06 : 0.28, steel);
       strip(geo, fr, -0.2, 0.2, street ? 0.05 : 0.12, col(Rail.colorOf(seg)));
-      if (seg.grade === 'elevated') deck(geo, fr, half + 0.6, 1.1, concrete, () => true, Tn.groundAt);
-    }
-    // portals where a tunnel surfaces
-    for (const node of D.list(Rail.NODES)) {
-      const segs = Rail.segsAt(node.id);
-      if (!segs.some((s) => s.grade === 'underground') || !segs.some((s) => s.grade !== 'underground')) continue;
-      const open = segs.find((s) => s.grade !== 'underground'), g = Rail.geo(open).poly;
-      const a = open.from === node.id ? g[0] : g[g.length - 1], b = open.from === node.id ? g[1] : g[g.length - 2];
-      const ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), z = Tn.groundAt(node.x, node.y);
-      geo.box(node.x, z + 2.6, -node.y, 0.8, 3, 4.2, ang, concrete);
-      geo.box(node.x + Math.cos(ang) * 0.5, z + 2.2, -node.y + Math.sin(ang) * 0.5, 0.5, 2.2, 3, ang, dark);
+      if (street) continue;
+      if (fr.some((f) => f.bridge)) bridges(geo, fr, deckHalf, seg, Rail);
+      if (fr.some((f) => f.cut || f.tunnel)) {
+        const m = fr[fr.length >> 1];
+        cutWalls(geo, fr, deckHalf, Lv && Lv.STONE_PACKS.has(Lv.packAt(m.x, m.y)) ? BCOL.stone : concrete);
+      }
+      if (fr.some((f) => f.tunnel)) tunnelTube(tubeGeo, lampGeo, fr, deckHalf, railTunnelPts);
     }
     for (const st of D.list('rail.stations')) {
       const p = Rail.stationPos(st), seg = Rail.seg(st.segment);
-      if (!p || !seg || seg.grade === 'underground') continue;
+      if (!p || !seg || Rail.gradeAt(seg, st.at * Rail.geo(seg).len) === 'underground') continue;
       const prof = Tn.railProfile(seg);
       const near = prof.reduce((best, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? q : best));
       const ang = Math.atan2(-p.ty, p.tx), nx = -p.ty, ny = p.tx, off = Rail.type(seg.railType).width / 2 + 2.2, lineCol = col(Rail.colorOf(seg));
@@ -1177,6 +1183,7 @@
       }
     }
     if (geo.count) groups.rail.add(new THREE.Mesh(geo.build(), mats.flat));
+    addTunnelMeshes(groups.rail, tubeGeo, lampGeo);
   }
 
   // ---- buildings -----------------------------------------------------------------------------
@@ -5217,7 +5224,7 @@
     const d = dirOf();
     let x = cam.px - d[0] * cam.dist, y = cam.py - d[1] * cam.dist, z = cam.pz - d[2] * cam.dist;
     // inside a tunnel (levels.js) the floor is its road, not the hill over it
-    const tz = tunnelPts.length ? tunnelFloor(x, -z, y) : null;
+    const tz = tunnelPts.length || railTunnelPts.length ? tunnelFloor(x, -z, y) : null;
     const floor = tz != null ? tz + 1.2 : Math.max(Tn.groundAt(x, -z), Tn.exists() ? Tn.seaLevel() : -1e9) + 1.6;
     if (y < floor) {
       // keep the eye above the ground by lifting the pivot

@@ -206,3 +206,48 @@ with side and close renders, a railing override and the inspector. lv1, lv2 and 
 - Elevated rail still uses its own plain deck (phase 3).
 - At a raised junction of 3 or more roads the arms are styled each on their own.
 - Export `bridge: {style, railing, spans}` is still to do (section 3).
+
+## As built: phase 3, rail on the same model (2026-12-13, ?v=206, world version 28)
+
+**Data and migration (doc.js 27 -> 28):** rail nodes carry `level` like road nodes. Old grades
+become node levels: elevated +8 m, trench -6 m, underground -12 m, and underground track is also
+built as a tunnel throughout (`structure: 'tunnel'`). A node between two grades takes the one
+furthest from the ground, so the track beyond now ramps instead of stepping. `grade` keeps only
+`street` or `surface`; the unused node `z` is dropped.
+
+**levels.js** helpers all take an optional graph (roads when left out): `maxGrade` (3% for
+track), `grade`, `steep`, `zAlong`, `passesFor(graph)` (5.5 m clearance for track),
+`bridgeRuns`, `bridgeSpan`, `autoStyle`, `bridgeOf`, `setNodes`, `setSegs`, `nodeFields`,
+`segFields` (with one-click height presets).
+
+**Auto bridge style for track:** subway gets the steel girder El (a truss past 120 m); light rail a
+beam (a truss past 160 m); freight in the timber packs a trestle up to 60 m; in the stone-built
+packs a stone viaduct up to 120 m; otherwise a beam, or a truss past 50 m. Railings are steel, or
+stone / timber on those styles.
+
+**rail.js:**
+- `Rail.pieces(seg)` splits track by how it is built (for 2D: dashed tunnels, dark cuts, decked
+  viaducts);
+- `Rail.gradeAt(seg, s)` (station kind);
+- `Rail.buried(seg)` (cheap, node-only: lots ignore buried track);
+- road crossings are judged by the two heights (level / bridge / underpass);
+- the tool's grade chips other than Street-running now set the drawing height (Elevated = +8,
+  Trench = -6, Underground = -12), and Page Up / Page Down adjust it, with the chip following;
+- the inspector shows Runs (own track / along the street, light rail only), the height
+  controls, presets, Built as, bridge style and railing; the node inspector shows Height.
+
+**3D:** track goes through the same `bridges()`, `cutWalls()` and `tunnelTube()` as roads, plus a
+floor slab out to the walls in cuts and tunnels. The fly camera can now enter a rail-only tunnel
+(`applyCamera` only looked for road tunnels).
+
+**Tests:** rl1.mjs injects old graded commuter (elevated) and subway (underground) track into a
+Marblehead copy before migration and checks the migration, profiles, the 3% slope warning,
+drawing with the chips (+12 m over a ramp: no junction; surface across ground track: a
+junction), both inspectors, and renders viaduct, portal, tunnel interior and 2D. lv1, lv2 and bs1
+still pass.
+
+**Known gaps:**
+- Multi-span trusses meet at each pier with sloped end posts (each span is its own truss).
+  That's true to life, but a continuous truss isn't available.
+- Stations don't yet build elevated platforms or underground headhouses from the height.
+- The export has no `structure` per centre-line point yet (section 3).

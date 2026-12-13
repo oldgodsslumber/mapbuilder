@@ -1445,9 +1445,15 @@
     Tn.regrade();
     const key = 'rail:' + seg.id;
     let p = grade.profiles.get(key);
-    if (!p) grade.profiles.set(key, (p = profileOf(Rail.geo(seg).poly, (Rail.GRADES[seg.grade] || { z: 0 }).z)));
+    if (!p) grade.profiles.set(key, (p = profileOf(Rail.geo(seg).poly, 0, null, 0, railEnds(seg))));
     return p;
   };
+  // Track's end heights, as roadEnds (levels.js: rail nodes carry `level` too since phase 3).
+  function railEnds(seg) {
+    const Lv = MB.levels, a = Rail.node(seg.from), b = Rail.node(seg.to);
+    if (!Lv || !a || !b || !Lv.leveled(seg, Rail)) return null;
+    return { za: Tn.nodeHeight(a), zb: Tn.nodeHeight(b), lev: true, force: seg.structure || '' };
+  }
   // a node's road height: the ground there (lifted over water) plus its level (levels.js)
   Tn.nodeHeight = (n) => nodeHeight(n.x, n.y) + ((MB.levels && MB.levels.of(n)) || 0);
 
@@ -1525,10 +1531,11 @@
       corridor(Tn.roadProfile(s), half + step, 2.5 * step, 0.12, lim);
     }
     for (const s of D.list(Rail.SEGS)) {
-      if (s.grade === 'underground' || s.grade === 'elevated') continue;
+      // (levels.js) raised and sunk track: corridor() leaves its bridges and tunnels alone and
+      // gives its cuts a short shoulder, as for roads
       const g = Rail.geo(s), half = Rail.type(s.railType).width / 2 + 1;
       if (!G.boxOverlap(G.bbox(g.poly, half + 4 * step), limBox)) continue;
-      corridor(Tn.railProfile(s), half + step, s.grade === 'trench' ? 1.2 * step : 2.5 * step, 0.3, lim);
+      corridor(Tn.railProfile(s), half + step, 2.5 * step, 0.3, lim);
     }
     // building pads: level ground under each footprint, at the height the lot meets the street
     const Gd = grade.G, Wt = grade.W;

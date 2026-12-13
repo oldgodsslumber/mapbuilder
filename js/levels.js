@@ -21,6 +21,12 @@
     STRUCTURES: [['', 'Auto'], ['bridge', 'Bridge'], ['embankment', 'Embankment'], ['cut', 'Cut'], ['tunnel', 'Tunnel']],
   });
   const R = MB.roads;
+  // Roads and rail share this model (BRIDGES_PLAN.md phase 3): `graph` is MB.roads when left out.
+  const isRail = (graph) => !!graph && graph === MB.rail;
+  const profile = (seg, graph) => (isRail(graph) ? MB.terrain.railProfile(seg) : MB.terrain.roadProfile(seg));
+  Lv.profile = profile;
+  Lv.isRail = isRail;
+  Lv.RAIL_GRADE = 0.03; // the steepest track should climb
 
   Lv.of = (n) => (n && +n.level) || 0;
   Lv.round = (v) => Math.round(U.clamp(v, Lv.MIN, Lv.MAX) * 2) / 2;
@@ -31,13 +37,14 @@
   };
   Lv.text = (v) => (!v ? 'On the ground' : (v > 0 ? '+' : '−') + U.r2(Math.abs(v)) + ' m');
   // The steepest a road may climb: highways and ramps gentler than streets.
-  Lv.maxGrade = (seg) => {
+  Lv.maxGrade = (seg, graph) => {
+    if (isRail(graph)) return Lv.RAIL_GRADE;
     const t = R.type(seg);
     return t.divided || t.ramp || t.id === 'highway' ? 0.05 : 0.08;
   };
   // The steepest stretch of a segment's profile, as a fraction (0.06 = 6%), over at least 8 m.
-  Lv.grade = (seg) => {
-    const prof = MB.terrain && MB.terrain.exists() ? MB.terrain.roadProfile(seg) : null;
+  Lv.grade = (seg, graph) => {
+    const prof = MB.terrain && MB.terrain.exists() ? profile(seg, graph) : null;
     if (!prof || prof.length < 2) return 0;
     let worst = 0;
     for (let i = 0, j = 0; i < prof.length; i++) {
@@ -47,7 +54,7 @@
     }
     return worst;
   };
-  Lv.steep = (seg) => Lv.leveled(seg) && Lv.grade(seg) > Lv.maxGrade(seg) + 0.005;
+  Lv.steep = (seg, graph) => Lv.leveled(seg, graph) && Lv.grade(seg, graph) > Lv.maxGrade(seg, graph) + 0.005;
 
   // The level a new node gets where a segment is split at curve parameter t: in between its ends'.
   Lv.splitProps = (graph) => (seg, t) => {
@@ -58,8 +65,8 @@
   };
 
   // Height of the road surface `s` metres along an existing segment.
-  Lv.zAlong = (seg, s) => {
-    const prof = MB.terrain.roadProfile(seg);
+  Lv.zAlong = (seg, s, graph) => {
+    const prof = profile(seg, graph);
     let i = 0;
     while (i < prof.length - 2 && prof[i + 1].s < s) i++;
     const a = prof[i], b = prof[i + 1] || a, u = b.s > a.s ? U.clamp((s - a.s) / (b.s - a.s), 0, 1) : 0;
@@ -74,13 +81,16 @@
   };
   // For graph.addPath: true where the path crosses `seg` far enough above or below it that the two
   // should not meet. hit: {ta, tb, x, y}; a, b: the path's end nodes.
-  Lv.passes = (seg, hit, a, b) => {
+  Lv.passesFor = (graph) => (seg, hit, a, b) => {
     const Tn = MB.terrain;
+    graph = graph || R;
     if (!Tn || !Tn.exists()) return false;
-    if (!Lv.of(a) && !Lv.of(b) && !Lv.leveled(seg)) return false;
-    const zPath = Lv.pathZ(a, b, hit.ta, hit.x, hit.y), zSeg = Lv.zAlong(seg, R.tToDist(seg, hit.tb));
-    return Math.abs(zPath - zSeg) >= Lv.CLEAR;
+    if (!Lv.of(a) && !Lv.of(b) && !Lv.leveled(seg, graph)) return false;
+    const zPath = Lv.pathZ(a, b, hit.ta, hit.x, hit.y), zSeg = Lv.zAlong(seg, graph.tToDist(seg, hit.tb), graph);
+    return Math.abs(zPath - zSeg) >= (isRail(graph) ? Lv.RAIL_CLEAR : Lv.CLEAR);
   };
+  Lv.RAIL_CLEAR = 5.5;
+  Lv.passes = Lv.passesFor(R);
 
   // For things that stand beside a road (street trees, poles): null when the whole road is on the
   // ground, else a test of whether `s` metres along it is (not on a bridge, in a cut or a tunnel).
@@ -105,10 +115,10 @@
   Lv.TIMBER_PACKS = new Set(['rural-farmland', 'pacific-northwest']);
   const styleName = (id) => (Lv.BRIDGE_STYLES.find((x) => x[0] === id) || [0, id])[1];
   // where along a segment it is a bridge: [{s0, s1, mid: [x, y]}], from its profile
-  Lv.bridgeRuns = (seg) => {
+  Lv.bridgeRuns = (seg, graph) => {
     const Tn = MB.terrain;
     if (!Tn) return [];
-    const prof = Tn.roadProfile(seg), out = [];
+    const prof = profile(seg, graph), out = [];
     for (let i = 0; i < prof.length; i++) {
       if (!prof[i].bridge) continue;
       let j = i;
@@ -121,15 +131,16 @@
   };
   // The whole length of the bridge a run belongs to: a bridge carried on through a node into the
   // next segment (and on) counts as one, so one bridge gets one style.
-  Lv.bridgeSpan = (seg, run) => {
+  Lv.bridgeSpan = (seg, run, graph) => {
+    graph = graph || R;
     let total = run.s1 - run.s0;
-    const len = MB.terrain.roadProfile(seg).slice(-1)[0].s;
+    const len = profile(seg, graph).slice(-1)[0].s;
     const walk = (s, nodeId) => {
       for (let guard = 0; guard < 30; guard++) {
-        const at = R.segsAt(nodeId);
+        const at = graph.segsAt(nodeId);
         if (at.length !== 2) return;
         const nx = at.find((o) => o.id !== s.id);
-        const runs = Lv.bridgeRuns(nx), nlen = MB.terrain.roadProfile(nx).slice(-1)[0].s, fromStart = nx.from === nodeId;
+        const runs = Lv.bridgeRuns(nx, graph), nlen = profile(nx, graph).slice(-1)[0].s, fromStart = nx.from === nodeId;
         const r = runs.find((q) => (fromStart ? q.s0 < 0.5 : q.s1 > nlen - 0.5));
         if (!r) return;
         total += r.s1 - r.s0;
@@ -143,8 +154,17 @@
     return total;
   };
   Lv.packAt = (x, y) => (MB.buildings && MB.buildings.biomeAt ? MB.buildings.biomeAt(x, y) : '') || '';
-  Lv.autoStyle = (seg, run) => {
-    const t = R.type(seg), d = R.dims(seg, t), span = run ? Lv.bridgeSpan(seg, run) : 0, pack = run ? Lv.packAt(run.mid[0], run.mid[1]) : '';
+  Lv.autoStyle = (seg, run, graph) => {
+    const span = run ? Lv.bridgeSpan(seg, run, graph) : 0, pack = run ? Lv.packAt(run.mid[0], run.mid[1]) : '';
+    if (isRail(graph)) {
+      // the El for subways; old stone viaducts in the stone-built packs; trusses over long gaps
+      if (seg.railType === 'subway') return span > 120 ? 'truss' : 'girder';
+      if (seg.railType === 'light-rail') return span > 160 ? 'truss' : 'beam';
+      if (Lv.TIMBER_PACKS.has(pack) && seg.railType === 'freight' && span <= 60) return 'trestle';
+      if (Lv.STONE_PACKS.has(pack) && span <= 120) return 'arch';
+      return span > 50 ? 'truss' : 'beam';
+    }
+    const t = R.type(seg), d = R.dims(seg, t);
     if (t.surface === 'dirt') return 'trestle';
     if (t.divided || t.ramp || t.id === 'highway' || d.lanes >= 4) return span > 240 ? 'truss' : 'beam';
     if (Lv.TIMBER_PACKS.has(pack) && span <= 45) return 'trestle';
@@ -152,29 +172,33 @@
     return span > 160 ? 'truss' : 'beam';
   };
   // {style, railing, auto, styleAuto} for one bridge stretch of a segment (the longest when no run given)
-  Lv.bridgeOf = (seg, run) => {
-    if (!run) run = Lv.bridgeRuns(seg).sort((p, q) => q.s1 - q.s0 - (p.s1 - p.s0))[0];
-    const auto = Lv.autoStyle(seg, run), style = seg.bridgeStyle || auto;
-    return { style, railing: seg.railing || Lv.STYLE_RAILING[style] || 'parapet', auto: !seg.bridgeStyle, styleAuto: auto };
+  Lv.bridgeOf = (seg, run, graph) => {
+    if (!run) run = Lv.bridgeRuns(seg, graph).sort((p, q) => q.s1 - q.s0 - (p.s1 - p.s0))[0];
+    const auto = Lv.autoStyle(seg, run, graph), style = seg.bridgeStyle || auto;
+    // track gets steel railings on any style but stone
+    const rail = isRail(graph) ? (style === 'arch' ? 'stone' : style === 'trestle' ? 'timber' : 'steel') : null;
+    return { style, railing: seg.railing || rail || Lv.STYLE_RAILING[style] || 'parapet', auto: !seg.bridgeStyle, styleAuto: auto };
   };
   Lv.styleName = styleName;
 
   // ---- edits --------------------------------------------------------------------------------
 
   // Set the level of some road nodes (in a transaction of its own).
-  Lv.setNodes = function (ids, v, label) {
+  Lv.setNodes = function (ids, v, label, graph) {
+    graph = graph || R;
     v = Lv.round(v);
-    D.transact(label || 'Change road height', () => {
-      for (const id of ids) if (R.node(id) && !R.node(id).roundabout) D.update(R.NODES, id, { level: v || undefined });
+    D.transact(label || (isRail(graph) ? 'Change track height' : 'Change road height'), () => {
+      for (const id of ids) if (graph.node(id) && !graph.node(id).roundabout) D.update(graph.NODES, id, { level: v || undefined });
     });
   };
   // Raise or sink whole segments: every end node of them goes to `v`; the roads beyond become the
   // ramps up and down.
-  Lv.setSegs = function (segs, v) {
-    const ids = new Set();
+  Lv.setSegs = function (segs, v, graph) {
+    const ids = new Set(), what = isRail(graph) ? 'track' : 'road';
     for (const s of segs) if (!s.roundabout) ids.add(s.from).add(s.to);
-    Lv.setNodes([...ids], v, v > 0 ? 'Raise road' : v < 0 ? 'Sink road' : 'Lower road to the ground');
+    Lv.setNodes([...ids], v, v > 0 ? 'Raise ' + what : v < 0 ? 'Sink ' + what : 'Lower ' + what + ' to the ground', graph);
   };
+
   // A plain crossing of two roads that run straight through it: the two pairs of arms that line up.
   Lv.crossingPairs = function (nodeId) {
     const segs = R.segsAt(nodeId);
@@ -207,16 +231,18 @@
   // ---- inspector pieces (tools.js) -----------------------------------------------------------
 
   // Height controls for a junction or road node.
-  Lv.nodeFields = function (n) {
-    const ui = MB.ui, h = U.h, v = Lv.of(n);
+  Lv.nodeFields = function (n, graph) {
+    const ui = MB.ui, h = U.h, v = Lv.of(n), what = isRail(graph) ? 'track' : 'road';
+    const set = (x) => Lv.setNodes([n.id], x, null, graph);
     const out = [
-      ui.field('Height (m)', ui.num(v || 0, { min: Lv.MIN, max: Lv.MAX, step: 0.5, title: 'How far above (+) or below (−) the ground the road is here. 0 follows the ground.' }, (x) => x != null && Lv.setNodes([n.id], x))),
+      ui.field('Height (m)', ui.num(v || 0, { min: Lv.MIN, max: Lv.MAX, step: 0.5, title: 'How far above (+) or below (−) the ground the ' + what + ' is here. 0 follows the ground.' }, (x) => x != null && set(x))),
       ui.actions([
-        h('button', { class: 'btn', title: 'Lower by ' + Lv.STEP + ' m', onclick: () => Lv.setNodes([n.id], v - Lv.STEP) }, '− ' + Lv.STEP + ' m'),
-        h('button', { class: 'btn', title: 'Raise by ' + Lv.STEP + ' m', onclick: () => Lv.setNodes([n.id], v + Lv.STEP) }, '+ ' + Lv.STEP + ' m'),
-        v ? h('button', { class: 'btn', onclick: () => Lv.setNodes([n.id], 0) }, 'To the ground') : null,
+        h('button', { class: 'btn', title: 'Lower by ' + Lv.STEP + ' m', onclick: () => set(v - Lv.STEP) }, '− ' + Lv.STEP + ' m'),
+        h('button', { class: 'btn', title: 'Raise by ' + Lv.STEP + ' m', onclick: () => set(v + Lv.STEP) }, '+ ' + Lv.STEP + ' m'),
+        v ? h('button', { class: 'btn', onclick: () => set(0) }, 'To the ground') : null,
       ]),
     ];
+    if (isRail(graph)) return out;
     const pairs = Lv.crossingPairs(n.id);
     if (pairs) {
       const name = (pair) => pair[0].name || pair[1].name || R.type(pair[0]).name.toLowerCase();
@@ -226,37 +252,40 @@
     return out;
   };
   // Raise / sink / structure controls for some road segments, plus a warning for steep ramps.
-  Lv.segFields = function (segs) {
-    const ui = MB.ui, h = U.h, out = [];
+  // presets: [[label, metres]] for one-click heights (rail's old grades)
+  Lv.segFields = function (segs, graph, presets) {
+    const ui = MB.ui, h = U.h, out = [], rail = isRail(graph), what = rail ? 'track' : 'road', SEGS = (graph || R).SEGS;
+    graph = graph || R;
     segs = segs.filter((s) => !s.roundabout);
     if (!segs.length) return out;
     const ends = new Set();
-    for (const s of segs) ends.add(Lv.of(R.node(s.from))).add(Lv.of(R.node(s.to)));
+    for (const s of segs) ends.add(Lv.of(graph.node(s.from))).add(Lv.of(graph.node(s.to)));
     const one = ends.size === 1 ? [...ends][0] : null;
     let amount = one || Lv.OVERPASS;
     out.push(ui.readout('Height', one == null ? 'Ends at different heights' : Lv.text(one)));
     out.push(ui.field('Raise or sink by (m)', ui.num(Math.abs(amount), { min: 0.5, max: Lv.MAX, step: 0.5 }, (x) => x != null && (amount = Math.abs(x)))));
     out.push(ui.actions([
-      h('button', { class: 'btn', title: 'Lift both ends of the road; the roads beyond become ramps', onclick: () => Lv.setSegs(segs, Math.abs(amount)) }, 'Raise'),
-      h('button', { class: 'btn', title: 'Sink both ends below the ground: an open cut, or a tunnel when deep', onclick: () => Lv.setSegs(segs, -Math.abs(amount)) }, 'Sink'),
-      one !== 0 ? h('button', { class: 'btn', onclick: () => Lv.setSegs(segs, 0) }, 'To the ground') : null,
+      h('button', { class: 'btn', title: 'Lift both ends of the ' + what + '; the ' + what + ' beyond becomes the ramps', onclick: () => Lv.setSegs(segs, Math.abs(amount), graph) }, 'Raise'),
+      h('button', { class: 'btn', title: 'Sink both ends below the ground: an open cut, or a tunnel when deep', onclick: () => Lv.setSegs(segs, -Math.abs(amount), graph) }, 'Sink'),
+      one !== 0 ? h('button', { class: 'btn', onclick: () => Lv.setSegs(segs, 0, graph) }, 'To the ground') : null,
     ]));
+    if (presets && presets.length) out.push(ui.actions(presets.map(([label, m]) => h('button', { class: 'btn' + (one === m ? ' on' : ''), title: Lv.text(m) + ' at both ends', onclick: () => Lv.setSegs(segs, m, graph) }, label))));
     const st = new Set(segs.map((s) => s.structure || ''));
     out.push(ui.field('Built as', ui.select(st.size === 1 ? [...st][0] : 'mixed', (st.size === 1 ? [] : [['mixed', 'Mixed']]).concat(Lv.STRUCTURES), (v) => v !== 'mixed' &&
-      D.transact('Change how the road is built', () => segs.forEach((s) => D.update(R.SEGS, s.id, { structure: v || undefined }))))));
+      D.transact('Change how the ' + what + ' is built', () => segs.forEach((s) => D.update(SEGS, s.id, { structure: v || undefined }))))));
     // bridge style and railing, where any of them is a bridge somewhere
-    const bridged = segs.filter((sg) => Lv.bridgeRuns(sg).length);
+    const bridged = segs.filter((sg) => Lv.bridgeRuns(sg, graph).length);
     if (bridged.length) {
       const bs = new Set(bridged.map((sg) => sg.bridgeStyle || '')), rl = new Set(bridged.map((sg) => sg.railing || ''));
-      const autoName = bridged.length === 1 ? 'Auto (' + styleName(Lv.bridgeOf(bridged[0]).styleAuto).toLowerCase() + ')' : 'Auto';
+      const autoName = bridged.length === 1 ? 'Auto (' + styleName(Lv.bridgeOf(bridged[0], null, graph).styleAuto).toLowerCase() + ')' : 'Auto';
       const styles = Lv.BRIDGE_STYLES.map(([v, n]) => [v, v ? n : autoName]);
       out.push(ui.field('Bridge style', ui.select(bs.size === 1 ? [...bs][0] : 'mixed', (bs.size === 1 ? [] : [['mixed', 'Mixed']]).concat(styles), (v) => v !== 'mixed' &&
-        D.transact('Change bridge style', () => bridged.forEach((sg) => D.update(R.SEGS, sg.id, { bridgeStyle: v || undefined }))))));
+        D.transact('Change bridge style', () => bridged.forEach((sg) => D.update(SEGS, sg.id, { bridgeStyle: v || undefined }))))));
       out.push(ui.field('Railing', ui.select(rl.size === 1 ? [...rl][0] : 'mixed', (rl.size === 1 ? [] : [['mixed', 'Mixed']]).concat(Lv.RAILINGS), (v) => v !== 'mixed' &&
-        D.transact('Change bridge railing', () => bridged.forEach((sg) => D.update(R.SEGS, sg.id, { railing: v || undefined }))))));
+        D.transact('Change bridge railing', () => bridged.forEach((sg) => D.update(SEGS, sg.id, { railing: v || undefined }))))));
     }
-    const steep = segs.filter((s) => Lv.steep(s));
-    if (steep.length) out.push(ui.note('Too steep: ' + Math.round(Math.max(...steep.map(Lv.grade)) * 100) + '% where this road type should stay under ' + Math.round(Lv.maxGrade(steep[0]) * 100) + '%. Lengthen the ramp, or raise the next junction along part of the way.'));
+    const steep = segs.filter((s) => Lv.steep(s, graph));
+    if (steep.length) out.push(ui.note('Too steep: ' + Math.round(Math.max(...steep.map((s) => Lv.grade(s, graph))) * 100) + '% where ' + (rail ? 'track' : 'this road type') + ' should stay under ' + Math.round(Lv.maxGrade(steep[0], graph) * 100) + '%. Lengthen the ramp, or raise the next ' + (rail ? 'node' : 'junction') + ' along part of the way.'));
     if (steep.length) out[out.length - 1].classList.add('warn');
     return out;
   };

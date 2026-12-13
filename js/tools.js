@@ -545,7 +545,7 @@
           D.transact('Draw ' + o.name.toLowerCase(), () => {
             res = graph.addPath(start, snap, ctrl, o.props(), lv ? {
               crosses: o.crosses, nodeProps: level ? { level } : null, splitProps: lv.splitProps(graph),
-              passes: (seg, hit, a, b) => lv.passes(seg, hit, a, b),
+              passes: lv.passesFor(graph),
             } : { crosses: o.crosses, nodeProps: o.nodeProps && o.nodeProps() });
             if (res && o.afterAdd) o.afterAdd(res);
           });
@@ -578,6 +578,7 @@
           const step = e.shiftKey ? Lv().FINE : Lv().STEP;
           this.level = Lv().round(this.level + (e.key === 'PageUp' ? step : -step));
           MB.bus.emit('hint');
+          if (o.levelChips) MB.bus.emit('tool'); // a subbar showing the height follows it
           return true;
         }
         return o.keys ? o.keys(e) : false;
@@ -647,7 +648,7 @@
           const za = Tn.nodeHeight({ x: a.x, y: a.y }) + l0, zb = Tn.nodeHeight({ x: cur.x, y: cur.y }) + this.level;
           const g = Math.abs(zb - za) / Math.max(1, len);
           if (g > 0.001) txt += ' · ' + Math.round(g * 100) + '%';
-          if (g > 0.08) color = V.COLORS.danger;
+          if (g > (o.maxGrade || 0.08)) color = V.COLORS.danger;
         }
         V.label(ctx, txt, sx, sy - 22, color);
       },

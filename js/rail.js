@@ -23,6 +23,43 @@
     street: { name: 'Street-running', z: 0 },
     elevated: { name: 'Elevated', z: 8 },
   };
+  // Heights (levels.js, BRIDGES_PLAN.md phase 3): track nodes carry `level` like road nodes. The
+  // old grades are now presets for that height; a segment's own `grade` is only 'street'
+  // (street-running, sharing the road) or 'surface' (its own track, at whatever height).
+  Rail.PRESETS = { surface: 0, elevated: 8, trench: -6, underground: -12 };
+  const Lvl = () => MB.levels;
+  // How a stretch of track is built: 'underground' (tunnel), 'elevated' (bridge), 'trench' (cut),
+  // 'surface' or 'street', from its profile.
+  const gradeOfSample = (p) => (p.tunnel ? 'underground' : p.bridge ? 'elevated' : p.cut ? 'trench' : 'surface');
+  const leveled = (seg) => seg.grade !== 'street' && Lvl() && Lvl().leveled(seg, Rail) && MB.terrain;
+  // [{poly, grade}]: the track in pieces by how each is built
+  Rail.pieces = function (seg) {
+    const g = Rail.geo(seg);
+    if (!leveled(seg)) return [{ poly: g.poly, grade: seg.grade === 'street' ? 'street' : 'surface' }];
+    const out = [];
+    let cur = null;
+    for (const p of MB.terrain.railProfile(seg)) {
+      const k = gradeOfSample(p);
+      if (!cur || cur.grade !== k) {
+        const last = cur && cur.poly[cur.poly.length - 1];
+        out.push((cur = { grade: k, poly: last ? [last] : [] }));
+      }
+      cur.poly.push([p.x, p.y]);
+    }
+    return out.filter((q) => q.poly.length > 1);
+  };
+  // how the track is built `s` metres along it
+  Rail.gradeAt = function (seg, s) {
+    if (!leveled(seg)) return seg.grade === 'street' ? 'street' : 'surface';
+    const prof = MB.terrain.railProfile(seg), len = prof[prof.length - 1].s || 1;
+    return gradeOfSample(prof[Math.round(U.clamp(s / len, 0, 1) * (prof.length - 1))]);
+  };
+  // the whole segment underground (built as a tunnel, or both ends deep)? Cheap: no terrain needed.
+  Rail.buried = (seg) => {
+    if (seg.grade === 'street' || !Lvl()) return false;
+    const a = Lvl().of(Rail.node(seg.from)), b = Lvl().of(Rail.node(seg.to));
+    return seg.structure === 'tunnel' || (a <= -Lvl().TUNNEL && b <= -Lvl().TUNNEL);
+  };
   Rail.type = (id) => Rail.TYPES.find((t) => t.id === id) || Rail.TYPES[0];
   Rail.line = (id) => (id ? D.get(LINES, id) : null);
   Rail.colorOf = (seg) => (Rail.line(seg.line) || {}).color || Rail.type(seg.railType).color;
@@ -60,7 +97,7 @@
   MB.zones.blockers.push((box) => {
     const out = [];
     for (const s of D.list(Rail.SEGS)) {
-      if (s.grade === 'underground' || s.grade === 'street') continue;
+      if (s.grade === 'street' || Rail.buried(s)) continue;
       const g = Rail.geo(s), b = g.bbox;
       if (box[2] < b[0] - 5 || box[0] > b[2] + 5 || box[3] < b[1] - 5 || box[1] > b[3] + 5) continue;
       let buf = railBuf.get(g);
@@ -103,8 +140,8 @@
   });
 
   // ---- where rail meets road ----------------------------------------------------------------
-  // Derived, never stored: level crossing (surface or street track), bridge (elevated track over
-  // the road) or underpass (track in a trench, road bridges over). Underground track has none.
+  // Derived, never stored: level crossing, bridge (the track far enough over the road) or underpass
+  // (the road far enough over the track), from the two heights there. A tunnel has none.
 
   let crossings = null;
   D.on('load', () => (crossings = null));
@@ -116,8 +153,8 @@
     if (crossings) return crossings;
     crossings = [];
     for (const rs of D.list(Rail.SEGS)) {
-      if (rs.grade === 'underground') continue;
-      const rg = Rail.geo(rs);
+      if (Rail.buried(rs)) continue;
+      const rg = Rail.geo(rs), Lv = Lvl();
       for (const s of D.list(R.SEGS)) {
         const g = R.geo(s);
         if (!G.boxOverlap(rg.bbox, g.bbox)) continue;
@@ -125,8 +162,14 @@
           for (let j = 0; j < g.poly.length - 1; j++) {
             const x = G.segInt(rg.poly[i], rg.poly[i + 1], g.poly[j], g.poly[j + 1]);
             if (!x) continue;
-            const kind = rs.grade === 'elevated' ? 'bridge' : rs.grade === 'trench' ? 'underpass' : 'level';
-            if (kind === 'level' && rs.grade === 'street') continue; // street-running track shares the road
+            if (rs.grade === 'street') continue; // street-running track shares the road
+            let kind = 'level';
+            if (Lv && MB.terrain && (Lv.leveled(rs, Rail) || Lv.leveled(s))) {
+              const sr = rg.cum[i] + Math.hypot(x.x - rg.poly[i][0], x.y - rg.poly[i][1]), sd = g.cum[j] + Math.hypot(x.x - g.poly[j][0], x.y - g.poly[j][1]);
+              if (Rail.gradeAt(rs, sr) === 'underground') continue;
+              const d = Lv.zAlong(rs, sr, Rail) - Lv.zAlong(s, sd);
+              kind = d >= Lv.RAIL_CLEAR ? 'bridge' : d <= -Lv.CLEAR ? 'underpass' : 'level';
+            }
             crossings.push({ x: x.x, y: x.y, kind, rail: rs.id, road: s.id });
           }
         }
@@ -181,7 +224,8 @@
       for (const s of D.list(Rail.SEGS)) {
         const g = Rail.geo(s);
         if (!G.boxOverlap(G.bbox(g.poly, 6), b)) continue;
-        items.push({ poly: g.poly, type: Rail.type(s.railType), grade: s.grade, color: Rail.colorOf(s) });
+        const type = Rail.type(s.railType), color = Rail.colorOf(s);
+        for (const pc of Rail.pieces(s)) items.push({ poly: pc.poly, type, grade: pc.grade, color });
       }
       // lowest first, so elevated track draws over surface track
       const rank = { underground: 0, trench: 1, surface: 2, street: 2, elevated: 3 };
@@ -310,16 +354,20 @@
       const type = one('railType') ? Rail.type(one('railType')) : null;
       const upd = (label, patch) => D.transact(label, () => segs.forEach((s) => D.update(Rail.SEGS, s.id, patch)));
       const grades = type ? type.grades : Object.keys(Rail.GRADES);
+      const street = grades.includes('street');
+      const presets = grades.filter((g) => Rail.PRESETS[g]).map((g) => [Rail.GRADES[g].name + ' (' + MB.levels.text(Rail.PRESETS[g]) + ')', Rail.PRESETS[g]]);
+      const running = new Set(segs.map((s) => (s.grade === 'street' ? 'street' : 'surface')));
       return [
         ui.title(segs.length === 1 ? 'Rail track' : segs.length + ' rail tracks'),
         ui.field('Type', ui.select(one('railType') || '', [...(type ? [] : [['', 'Mixed']]), ...Rail.TYPES.map((t) => [t.id, t.name])], (v) => {
           if (!v) return;
           const t = Rail.type(v);
-          D.transact('Change rail type', () => segs.forEach((s) => D.update(Rail.SEGS, s.id, { railType: v, grade: t.grades.includes(s.grade) ? s.grade : t.grades[0] })));
+          D.transact('Change rail type', () => segs.forEach((s) => D.update(Rail.SEGS, s.id, { railType: v, grade: s.grade === 'street' && t.grades.includes('street') ? 'street' : 'surface' })));
         })),
-        ui.field('Grade', ui.select(one('grade') || '', [...(one('grade') ? [] : [['', 'Mixed']]), ...grades.map((g) => [g, Rail.GRADES[g].name])], (v) => v && upd('Change grade', { grade: v }))),
+        street ? ui.field('Runs', ui.select(running.size === 1 ? [...running][0] : '', [...(running.size === 1 ? [] : [['', 'Mixed']]), ['surface', 'On its own track'], ['street', 'Along the street']], (v) => v && upd('Change how the track runs', { grade: v }))) : null,
         ui.field('Line', ui.select(one('line') === undefined ? '?' : one('line') || '', [...(one('line') === undefined ? [['?', 'Mixed']] : []), ['', 'No line'], ...D.list(LINES).map((l) => [l.id, l.name])], (v) => v !== '?' && upd('Assign line', { line: v || null }))),
         ui.readout('Length', U.fmtLen(segs.reduce((a, s) => a + Rail.geo(s).len, 0))),
+        ...(segs.every((s) => s.grade === 'street') ? [] : MB.levels.segFields(segs.filter((s) => s.grade !== 'street'), Rail, presets)),
         ui.actions([
           h('button', { class: 'btn', onclick: () => D.transact('Reverse track', () => segs.forEach((s) => Rail.reverse(s))) }, 'Reverse direction'),
           segs.some((s) => s.curve && s.curve.length) ? h('button', { class: 'btn', onclick: () => upd('Straighten track', { curve: [] }) }, 'Straighten') : null,
@@ -334,8 +382,7 @@
         ui.title(Rail.segsAt(n.id).length > 2 ? 'Rail junction' : 'Rail node'),
         ui.field('X (east, m)', ui.num(n.x, { step: 1 }, set('x'))),
         ui.field('Y (north, m)', ui.num(n.y, { step: 1 }, set('y'))),
-        ui.field('Height (m)', ui.num(n.z, { step: 1 }, set('z'))),
-        ui.note('Height is relative to the ground: negative is below street level. It is used from M4 on.'),
+        ...MB.levels.nodeFields(n, Rail),
         ui.actions([ui.deleteBtn()]),
       ];
     },
@@ -386,17 +433,20 @@
 
   T.defOpts({ railType: 'commuter', railGrade: 'surface', railLine: null });
   const curType = () => Rail.type(T.opts.railType);
-  const curGrade = () => (curType().grades.includes(T.opts.railGrade) ? T.opts.railGrade : curType().grades[0]);
+  // 'street' or 'surface': the old grade chips other than these set the height instead (railTool.level)
+  const curGrade = () => (T.opts.railGrade === 'street' && curType().grades.includes('street') ? 'street' : curType().grades.includes('surface') ? 'surface' : curType().grades[0]);
+  let railTool = null;
   const curLine = () => Rail.line(T.opts.railLine);
 
-  T.register(T.makePathTool({
+  T.register((railTool = T.makePathTool({
     id: 'rail', name: 'Rail', key: 'l', group: 'build', graph: Rail, layer: 'rail', minLength: 4,
     icon: '<path d="M8 3L6 21M16 3l2 18M7.500 7h9M7 12h10M6.500 17h11"/>',
-    hintStart: 'Click to start track · 1 straight · 2 curve · pick the type, grade and line below · Alt ignores snapping',
+    hintStart: 'Click to start track · 1 straight · 2 curve · pick the type, height and line below · Alt ignores snapping',
     props: () => ({ railType: curType().id, grade: curGrade(), line: curLine() ? curLine().id : null }),
-    nodeProps: () => ({ z: Rail.GRADES[curGrade()].z }),
-    // Only track of the same type and grade forms a junction; other track just crosses.
-    crosses: (s) => s.railType === curType().id && s.grade === curGrade(),
+    levels: true, maxGrade: 0.03, levelChips: true,
+    // Only track of the same type (and both street-running or both not) forms a junction; other
+    // track just crosses. Track far enough above or below passes over or under (levels.js).
+    crosses: (s) => s.railType === curType().id && (s.grade === 'street') === (curGrade() === 'street'),
     // Street-running track rides along roads: free points stick to the road centerline.
     freeSnap(ev, snap) {
       if (curGrade() !== 'street' || !T.opts.snap || ev.alt) return snap;
@@ -420,7 +470,17 @@
       const lineSel = ui.select(line ? line.id : '', [['', 'No line'], ...D.list(LINES).map((l) => [l.id, l.name])], (v) => ((T.opts.railLine = v || null), T.saveOpts()));
       return [
         ui.group(Rail.TYPES.map((t) => ui.chip([ui.swatch(t.color), t.name], curType().id === t.id, t.name, () => setType(t)))),
-        ui.group(curType().grades.map((g) => ui.chip(Rail.GRADES[g].name, curGrade() === g, Rail.GRADES[g].name, () => ((T.opts.railGrade = g), T.saveOpts())))),
+        ui.group(curType().grades.map((g) => {
+          const z = Rail.PRESETS[g], lvl = railTool ? railTool.level || 0 : 0;
+          const on = g === 'street' ? curGrade() === 'street' : curGrade() !== 'street' && lvl === (z || 0);
+          const tip = g === 'street' ? 'Track along the street, sharing the road' : g === 'surface' ? 'Track on the ground' : Rail.GRADES[g].name + ': the next points go ' + MB.levels.text(z) + ' (Page Up / Page Down to adjust)';
+          return ui.chip(Rail.GRADES[g].name, on, tip, () => {
+            T.opts.railGrade = g === 'street' ? 'street' : 'surface';
+            if (railTool) railTool.level = z || 0;
+            T.saveOpts(); // (refreshes the chips)
+            MB.bus.emit('hint');
+          });
+        })),
         ui.group(line ? ui.swatch(line.color) : null, lineSel,
           line ? h('button', { class: 'chip', onclick: () => Rail.editLine(line) }, 'Edit') : null,
           h('button', { class: 'chip', onclick: () => Rail.editLine(null) }, '+ Line')),
@@ -428,7 +488,7 @@
         ui.group(ui.snapChips()[0]),
       ];
     },
-  }));
+  })));
 
   // ---- Station placer ----------------------------------------------------------------------
 
@@ -445,7 +505,7 @@
       if (!V.editable('rail')) return MB.ui.toast('The Rail layer is hidden or locked.');
       const hit = this.pick(ev);
       if (!hit) return MB.ui.toast('Stations go on a rail track: click a track.');
-      const kind = hit.seg.grade === 'underground' ? 'underground' : hit.seg.grade === 'elevated' ? 'elevated' : 'surface';
+      const g = Rail.gradeAt(hit.seg, hit.s), kind = g === 'underground' ? 'underground' : g === 'elevated' ? 'elevated' : 'surface';
       const st = { id: D.uid('st', STATIONS), name: 'Station ' + (D.list(STATIONS).length + 1), segment: hit.seg.id, at: Math.round((hit.s / (Rail.geo(hit.seg).len || 1)) * 1000) / 1000, kind };
       D.transact('Add station', () => D.add(STATIONS, st));
       MB.sel.only(MB.sel.key(STATIONS, st.id));

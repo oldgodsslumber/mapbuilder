@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 27;
+  const VERSION = 28;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -74,6 +74,27 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 27 -> 28: rail moves onto heights on points (BRIDGES_PLAN.md phase 3). The old fixed grades
+    // become node levels: elevated +8 m, trench -6 m, underground -12 m (underground track is
+    // also built as a tunnel throughout). A node between two grades takes the one furthest from
+    // the ground, so the track beyond ramps instead of stepping. Track keeps grade 'street' or
+    // 'surface' only; the unused node `z` goes.
+    27(w) {
+      const rail = w.rail;
+      if (!rail || !Array.isArray(rail.segments) || !Array.isArray(rail.nodes)) return;
+      const Z = { underground: -12, trench: -6, elevated: 8 }, lv = new Map();
+      for (const s of rail.segments) {
+        const z = Z[s.grade];
+        if (z == null) continue;
+        for (const id of [s.from, s.to]) if (!lv.has(id) || Math.abs(z) > Math.abs(lv.get(id))) lv.set(id, z);
+        if (s.grade === 'underground') s.structure = 'tunnel';
+        s.grade = 'surface';
+      }
+      for (const n of rail.nodes) {
+        delete n.z;
+        if (lv.has(n.id)) n.level = lv.get(n.id);
+      }
+    },
     // 25 -> 26: Coastal New England's fish pier (a fish house with a wooden pier out over the
     // water, on industrial lots that run down to it). Works pick their type again.
     // 26 -> 27: a Golf clubhouse type (placed by hand or from a design, never by zoning).

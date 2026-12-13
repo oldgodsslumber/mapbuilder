@@ -245,8 +245,12 @@ The stored path plus `pathType`, `heights` (ground z per point) and
 ### rail
 
 `nodes` and `segments` work like roads; each segment has
-`resolved: { centerline: [[x, y, z]], length }` and stored `railType` and `grade`. `lines`
-(named services) and `stations` are passed through as stored; their shape is not yet specified.
+`resolved: { centerline: [[x, y, z]], length }` and stored `railType` and `grade`. Since world
+version 28, `grade` is only `street` (street-running, sharing the road) or `surface` (its own
+track). Elevated, trench and underground track is now set by node `level` (metres above or below
+the ground, as for roads) and an optional segment `structure`; the centre line z already includes
+it. `lines` (named services) and `stations` are passed through as stored; their shape is not yet
+specified.
 
 ## 7. Zones, lots, buildings and access
 
