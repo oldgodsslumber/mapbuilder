@@ -1,0 +1,539 @@
+# World Package format, v1
+
+*Draft for review, 2026-12-13. Not frozen yet. This describes what the editor's
+"Engine package" export writes today (`js/export.js`, `formatVersion: 1`) and lists the changes
+to make before v1 is frozen ([section 12](#12-changes-before-freezing-v1)).*
+
+This document is for anyone writing a reader for maps made in Open World Map Builder: an engine
+importer, a game, a converter or a viewer. The engine package is the open contract. The editor's
+own save file (`.mappy`) is not; [section 11](#11-the-mappy-save-file-is-not-this-format)
+explains why.
+
+---
+
+## 1. The idea in one paragraph
+
+A map is built in the editor from a few hand-made things (roads, zones, regional packs, terrain)
+and a lot of generated things (lots, buildings, their looks, trees, driveways, parking). The
+package carries **both, already resolved**. A reader never re-runs the editor's generators:
+every building already has its footprint, floors, roof, colours and openings, and every road
+already has its graded centre line, lanes and widths. A reader only has to turn records into
+meshes, nodes and gameplay objects.
+
+## 2. Files
+
+A package is a folder, or a zip of one (`<name> export.zip`, entries stored uncompressed).
+
+| Path | Required | What it is |
+| --- | --- | --- |
+| `world.json` | yes | The map. Everything in sections 4 to 10. |
+| `manifest.json` | yes | Every style name the map uses, with counts ([section 9](#9-manifestjson-style-names)). |
+| `tiles.json` | yes | 256 m streaming tiles and what each holds ([section 10](#10-tilesjson-streaming)). |
+| `heightmap.png` | when the map has terrain | 16-bit greyscale heightmap ([section 5](#5-terrain-and-water)). |
+| `blockout.glb` | optional | The editor's 3D view as one glTF, plain shapes at true size. For checking scale; not meant to be the game's geometry. |
+| `people/<design id>.glb` | when the map has person designs | One rigged glTF per person design. |
+| `README.txt` | yes | A short human-readable version of this document. |
+
+Readers must ignore files they don't know about.
+
+## 3. Conventions
+
+### Versioning
+
+- `world.json` starts with `format: "open-world-map-builder/engine-package"` and
+  `formatVersion: 1`. A reader should refuse a different `format`, and refuse a
+  `formatVersion` higher than the one it was written for.
+- Within v1, new data only arrives as **new optional fields or new top-level sections**.
+  Readers must ignore keys they don't know. Removing or changing the meaning of a field means
+  v2.
+- `worldVersion` is the editor's internal save version (27 today). It's information only;
+  readers must not branch on it.
+
+### Coordinates and units
+
+- Metres. **X = east, Y = north, Z = up**, right-handed. The origin (0, 0) is the map's centre.
+- Points are `[x, y]` or `[x, y, z]` arrays. Numbers are rounded to 0.01 m in most places;
+  readers must not rely on that.
+- Angles are **degrees, anticlockwise from east** (0 = facing east, 90 = facing north), unless
+  a field says otherwise. Exceptions today are listed in section 12.
+- Engine conversions:
+
+| Engine | Position from (x, y, z) | Notes |
+| --- | --- | --- |
+| Godot | `Vector3(x, z, -y)` | metres, Y up, right-handed; north is −Z |
+| Unity | `Vector3(x, z, y)` | metres, Y up, left-handed |
+| Unreal | `FVector(y*100, x*100, z*100)` | centimetres, Z up, left-handed |
+
+`blockout.glb` and `people/*.glb` follow the glTF convention instead: Y up, east = +X,
+north = −Z.
+
+### Shapes
+
+- **Polygon:** an array of `[x, y]` points, not closed (the last point does not repeat the
+  first). **Winding is not guaranteed today**; readers should compute it (section 12, item 3).
+- **Holes:** `holes` is an array of polygons cut out of the outer one. A missing `holes` means
+  none.
+- **Polyline:** an array of points in order, open.
+
+### Identity
+
+- Every record in a collection has an `id`: a short string unique within that collection
+  (`"hb5s7si"`). Ids are saved with the map, so they stay the same from one export to the next
+  as long as the thing exists.
+- **Derived records** (lots and buildings made by zoning) keep their ids when the editor lays
+  their zone out again, wherever a new lot sits where an old one was. A big road edit can still
+  replace them with new ids. Readers that attach game data to ids should expect this
+  (section 12, item 8).
+- References are by id: `building.lot` → `lots[].id`, `lot.frontageSegment` →
+  `roads.segments[].id`, and so on.
+
+### Editor fields
+
+Some records carry fields the editor uses to regenerate them: `seed`, `overrides`, `locked`,
+`manual`, `flag`, `pin`, `yard`, `pendingRetype`. They're exported for completeness. **Readers
+should ignore them**; the `resolved` object holds the answer they lead to.
+
+### Traffic side
+
+The lane model is right-hand traffic: vehicles keep right, and roundabouts circulate
+anticlockwise. Today this is stated only on roundabouts (`trafficSide: "right"`); section 12,
+item 4 moves it to the top level.
+
+## 4. world.json: top level
+
+```jsonc
+{
+  "format": "open-world-map-builder/engine-package",
+  "formatVersion": 1,
+  "worldVersion": 27,
+  "meta": { "name": "Marblehead", "kind": "area", "created": "2026-12-08",
+            "baseBiome": "coastal-new-england", "exported": "2026-12-13T16:05:05.545Z" },
+  "coordinates": { "units": "meters", "x": "east", "y": "north", "z": "up",
+                   "origin": "map centre", "angles": "degrees, anticlockwise from east" },
+  "bounds": [-768, -768, 768, 512],      // [minX, minY, maxX, maxY] of all tiles
+  "styleLibrary": { ... },               // section 9
+  "terrain": { ... }, "water": [ ... ], "biomeRegions": [ ... ],                  // section 5
+  "roads": { ... }, "roundabouts": [ ... ], "footpaths": [ ... ], "rail": { ... }, // section 6
+  "zones": [ ... ], "lots": [ ... ], "buildings": [ ... ], "designs": [ ... ],    // section 7
+  "access": [ ... ],                                                              // section 7.5
+  "trees": [ ... ], "forestAreas": [ ... ], "greenery": [ ... ], "golf": [ ... ],
+  "surfaces": [ ... ], "sports": [ ... ], "fences": [ ... ],                      // section 8
+  "objects": [ ... ], "pois": [ ... ], "vehicleDesigns": [ ... ], "personDesigns": [ ... ]
+}
+```
+
+Every array may be empty. A reader must cope with any section being empty.
+
+**"Biome" means regional pack.** The editor's interface calls them *regional packs* (Coastal
+New England, Desert Southwest…): a set of styles that decides what generated buildings and
+trees look like in an area. The data keys still say `biome` (section 12, item 10).
+
+## 5. Terrain and water
+
+### terrain
+
+```jsonc
+"terrain": {
+  "heightmapFile": "heightmap.png", "bitDepth": 16,
+  "samples": 1025,          // the image is samples × samples pixels
+  "sampleMeters": 2,        // distance between neighbouring pixels
+  "originX": -1024, "originY": -1024,   // world position of the south-west corner
+  "sizeMeters": 2048,       // (samples - 1) * sampleMeters
+  "minHeight": -3.6, "maxHeight": 17.7,
+  "seaLevel": 0,            // the water plane, in metres
+  "realSeaLevel": 0,
+  "firstRow": "north"
+}
+```
+
+- **Decoding:** `height = minHeight + pixel / 65535 * (maxHeight - minHeight)`. Column 0 is the
+  west edge (`x = originX`); row 0 is the **north** edge (`y = originY + sizeMeters`). So pixel
+  `(col, row)` sits at `x = originX + col * sampleMeters`,
+  `y = originY + sizeMeters - row * sampleMeters`.
+- This is the **painted ground**. The editor grades roads, rail and building pads into it.
+  Their heights are given on their own records (road `centerline` z, building `groundHeight`),
+  and those win over the heightmap where they differ.
+- A map with no terrain has `heightmapFile: null` and `flatHeight` (the ground height
+  everywhere).
+
+### water[]
+
+`{ id, kind, polygon, holes?, level?, approxDepth? }`. `kind` is `harbor` (open sea, at
+`terrain.seaLevel`), `river` or `pond` (lake). `level` is the water surface height in metres
+when it differs from sea level. `approxDepth` is a hint in metres.
+
+### biomeRegions[]
+
+`{ id, biome, polygon, holes? }`: areas painted with a regional pack. Outside every region the
+pack is `meta.baseBiome`. A building's own pack is already in `buildings[].resolved.biome`, so
+readers need these only to dress things the package doesn't list one by one.
+
+## 6. Roads, paths and rail
+
+### roads.nodes[]
+
+`{ id, x, y, z, segments: [segment ids] }`. Junctions and road ends. `z` is the painted ground
+there, **not** the road surface (section 12, item 2); use the segment's `centerline` heights.
+
+### roads.segments[]
+
+The stored fields: `{ id, from, to, curve, roadType, lanes, speedLimitMph, walk, park, trees }`.
+
+- `from` / `to` are node ids. The segment's direction runs from → to.
+- `curve` is the list of points the road was drawn through between the two nodes (may be
+  empty). Readers should use `resolved.centerline` instead.
+- `lanes`, `speedLimitMph`, `walk`, `park` and `trees` are hand overrides (`null` = the road
+  type's default). The resolved values are below.
+
+`resolved` holds everything a reader needs:
+
+| Field | Meaning |
+| --- | --- |
+| `centerline` | `[[x, y, z], ...]` the graded centre line, roughly every few metres. **The road surface height is this z.** |
+| `length` | metres along the centre line |
+| `bridge` | `true` if any of it is raised over water or low ground |
+| `oneWay`, `service` | service roads (alleys, ramps) take no zoning |
+| `surface` | `asphalt`, `dirt`, … (a style name) |
+| `speedLimitMph` | the speed limit in **miles per hour** |
+| `laneCount`, `laneWidth` | travel lanes, and the width of each |
+| `roadwayWidth` | kerb to kerb, metres |
+| `totalWidth` | including sidewalks and verges |
+| `sidewalkWidth`, `vergeWidth`, `medianWidth` | per side, metres (median: centre) |
+| `laneShift` | sideways offset of the whole lane set from the centre line |
+| `parking` | `none` / `one` / `both` sides of kerbside parking |
+| `parkingStyle`, `parkingWidth`, `parkingSpaces` | `parallel` or angled, strip width, number of spaces |
+| `streetTreeSpacing` | metres between street trees, or `null` |
+| `lanes` | see below |
+
+**Lanes:** `{ id, dir, index, offset }`.
+- `id` is `"<segment id>:<dir>:<index>"`.
+- `dir` is `1` (travels from → to) or `-1` (to → from).
+- `index` counts outward from the centre, starting at 0.
+- `offset` is metres to the **left** of the centre line, looking from → to (negative =
+  right).
+- A one-lane two-way road lists a shared lane twice, once in each direction.
+
+### roads.laneConnections[]
+
+`{ node, from, to: [lane ids], edited }`: at a junction node, which lanes a car in lane `from`
+may continue into. Every junction with two or more segments is listed. `edited: true` means it
+was set by hand rather than worked out by the editor. Together with the lanes, this is a
+complete lane graph for traffic.
+
+### roads.markings[]
+
+Hand-painted road markings (crossings, stop lines…), as stored by the editor. The shape of
+these records is not yet specified; readers may skip them.
+
+### roundabouts[]
+
+The ring is made of ordinary one-way segments, which are already in `roads.segments`. This
+record says which pieces belong together:
+
+`{ id, name, size, center: [x, y, z], outerDiameter, ringRadius, ringWidth, ringLanes,
+islandRadius, island, circulation, trafficSide, ringSegments, ringNodes, arms }`
+
+Each arm is `{ segment, node, bearing, twoWay, entersHere, exitsHere, yield, splitterIsland }`,
+with `bearing` in degrees anticlockwise from east.
+
+### footpaths[]
+
+The stored path plus `pathType`, `heights` (ground z per point) and
+`resolved: { type, name, width, surface, length }`. `type` is `trail`, `walkway` or
+`promenade`. The points are in `points` (older maps may use `path` or `polyline`).
+
+### rail
+
+`nodes` and `segments` work like roads; each segment has
+`resolved: { centerline: [[x, y, z]], length }` and stored `railType` and `grade`. `lines`
+(named services) and `stations` are passed through as stored; their shape is not yet specified.
+
+## 7. Zones, lots, buildings and access
+
+### zones[]
+
+`{ id, segment, side, from?, to?, use, density, depth, polygon, biome, single? }`.
+
+- A zone is a stretch of one side of a road: `side` 1 = left of the segment's direction,
+  −1 = right.
+- `from` and `to` are fractions of the segment's length; both missing means the whole side.
+- `use` is `residential`, `commercial`, `office`, `industrial` or `civic` (older maps only).
+  `density` is `estate`, `low`, `medium` or `high`.
+- `polygon` is the band the zone covers.
+
+### lots[]
+
+`{ id, polygon, front: [[x, y], [x, y]], frontageSegment, zone, name? }`. `front` is the edge
+that faces the street. `zone` is `null` for a lot drawn by hand.
+
+### buildings[]
+
+Top level: `{ id, lot, buildingType, designId, groundHeight, center: [x, y], tile, resolved }`,
+plus editor fields.
+
+- `groundHeight` is the height of the building's flattened pad; **every z in `resolved` is
+  relative to it**.
+- `buildingType` is a style name (`cne-cape`, `warehouse`, `donut-shop`…) listed in
+  `styleLibrary.buildingTypes`.
+- `designId` names a hand-made design in `designs[]` when the building uses one.
+
+`resolved`, the building as it should be built:
+
+| Field | Meaning |
+| --- | --- |
+| `biome` | regional pack it was styled from |
+| `footprint` | outline polygon of the whole building (all parts together) |
+| `floors`, `floorHeight`, `height` | storeys, metres per storey, wall height |
+| `frontDir` | `[dx, dy]` unit vector the front faces |
+| `setback` | metres back from the lot's front edge |
+| `wallMaterial`, `wallColor` | style name and `#rrggbb` |
+| `trimColor` | `#rrggbb`, for window frames, corner boards and eaves |
+| `windowStyle` | style name (sizes are in `manifest.windowSizes`) |
+| `roof`, `roofMaterial`, `roofColor` | roof type (`gable`, `hip`, `flat`, `mansard`, …), material, colour |
+| `ridge` | `[[x, y], [x, y]]` the ridge line for ridged roofs, or `null` |
+| `roofSpan` | metres across the roof, perpendicular to the ridge |
+| `roofParts` | for L, T and U plans: `[{ quad: 4 points, ridge: 2 points }]`, one roof piece per wing |
+| `features` | `["porch", "chimney", …]` extras, each a style name |
+| `facades` | per wall, see below; `null` means the generator's default pattern |
+| `massing` | buildings made of parts, see below; `null` for a single block |
+| `garage` | `{ kind: "attached" \| "detached", bays, polygon, drive }`, or `null` |
+| `shops` | shopfront rows: `[{ trade, door: "left" \| "right" \| …, awning, sign }]` |
+| `trade` | for single shops: what it sells (`realtor`, `antique`, …) |
+| `design` | design id, when built from `designs[]` |
+
+**Massing** (mansions, winged houses, attached and detached garages):
+`{ main: piece, wings: [piece] }`. Each piece is
+`{ footprint, z, floors, floorHeight, height, roof, ridge, roofSpan, roofParts, facades,
+detached? }`. Build each piece on its own footprint. A `detached` piece (a separate garage)
+stands on its own ground, outside `resolved.footprint`.
+
+**Facades:** one entry per wall. Entry `i` is the wall from `footprint[i]` to
+`footprint[i + 1]` (wrapping round). An entry has:
+- `windows`: a count, or `true` / `false` for "the style's default" / "none";
+- `windowStyle`: optional per-wall style;
+- `spacing`: metres between windows;
+- `door`: the door's position along the wall as a fraction 0–1, or `null`;
+- `doorType`: a style name;
+- `openings`: optional explicit openings `[{ kind: "window" | "door", door?, x, z, w, h }]`,
+  where `x` is the opening's centre in metres along the wall from its start, `z` is its centre
+  height above the piece's base, and `w`, `h` are its size.
+
+### designs[]
+
+Hand-made building designs, as authored in the Building Designer. Buildings that use one
+already have it resolved, so readers can treat `designs[]` as reference. Fields: `id`, `name`,
+`footprint` (design-local metres), `frontSide`, `floors`, `floorHeight`, `roof`,
+`roofMaterial`, colours, `windowStyle`, `features`, `facadeRules`, `sections` (extra parts),
+`setback`, `parking`.
+
+### access[]: where cars leave the road
+
+Every place a car can park off the street (business lots, works yards, driveways, parking lots,
+parking garages), ready for a traffic or parking system.
+
+```jsonc
+{
+  "id": "sf7eyk6f", "kind": "lot",              // lot | pad | yard | driveway | garage
+  "owner": "sf7eyk6f",                          // the building or surface it serves
+  "entries": [{
+    "seg": "ssrmozu", "s": 69.28, "side": -1,   // road segment, metres along it, side (+1 = left of its direction)
+    "kerb": [x, y], "inner": [x, y],            // where the entry crosses the kerb, and its inner end
+    "lanes": "both",                            // both | in | out
+    "width": 6.5, "drive": 0.89,                // drive: metres from the kerb to the lot
+    "node": 153,                                // index into aisles.nodes
+    "via": "sfo4jrtw"                           // optional: the painted paving it comes in over
+  }],
+  "aisles": { "nodes": [[x, y], ...], "edges": [[i, j], ...] },  // driving graph inside the lot
+  "spaces": [{ "at": [x, y], "deg": 102, "node": 154 }],          // deg: the way a car points when parked
+  "capacity": 43, "unreached": 0, "noWay": false
+}
+```
+
+`unreached` counts spaces with no route from an entry. `noWay: true` means the place has no way
+in from a road at all.
+
+## 8. Nature, ground cover and placed things
+
+### trees[]
+
+Single trees, one record each: `{ x, y, z, species, scale, source, ref, tile }`.
+- `source` is `placed` (by hand), `street`, `yard`, `area` or `undergrowth`. The last two
+  appear only when the export lists forest trees one by one.
+- `ref` is the road, building or forest area the tree belongs to.
+- The list is sorted by tile ([section 10](#10-tilesjson-streaming)).
+
+### forestAreas[]
+
+Forests, parks and lawns as areas for an engine's own foliage scatter:
+
+`{ id, greenery, kind, polygon, holes, areaM2, density, treesPer100m2, clearings, seed,
+species: [{ v: name, w: weight }], biome, undergrowth, shrubsPer100m2, shrubSpecies,
+editorTreeCount, treesListed }`.
+
+`species` is a weighted mix. `editorTreeCount` is how many trees the editor draws there, so a
+reader can match the density.
+
+### greenery[]
+
+`{ id, kind, polygon, holes? }` with `kind` one of `park`, `lawn`, `forest`, `farmland`. This is
+the ground cover itself; its trees are the forest area of the same `greenery` id.
+
+### golf[]
+
+`{ id, kind, polygon }` with `kind` one of `tee`, `fairway`, `green`, `rough`, `bunker`. A green
+also has `pin: [x, y]`.
+
+### surfaces[]
+
+Painted ground (paving, gravel, docks, boardwalks, parking lots):
+
+`{ id, kind, polygon, holes?, resolved: { kind, name, group, pattern, color, raisedAboveWater,
+patternAngleDeg, parking? } }`.
+
+- `raisedAboveWater` > 0 means a deck on piles at that height above the water.
+- A parking surface has `parking: { spaces, stallAngleDeg, stalls: [[x, y, deg]],
+  lines: [[x1, y1, x2, y2]] }`.
+
+### sports[]
+
+Playing fields and play pieces: `{ id, kind, x, y, angle, z, resolved: { kind, name, size,
+scale, outline, lines: [{ points, width, closed }] } }`.
+
+### fences[]
+
+`{ id, points, style, heights, resolved: { style, name, group, kind, height, width, length } }`.
+`points` is a polyline and `heights` the ground z at each point. `kind: "barrier"` is a road
+safety barrier.
+
+### objects[]
+
+Things placed by hand: props, vehicles and people.
+
+`{ id, asset, x, y, z, angle, scale, resolved: { name, model, scale, length, width, height,
+outline, vehicle?, vehicleDesign?, person? } }`.
+
+- `model` is a path to a glTF in the package, or `null` (section 12, item 6).
+- `vehicle: { shape, paint, interior, paint2? }` is one of the editor's built-in vehicle
+  shapes.
+- `vehicleDesign` names a design in `vehicleDesigns[]`.
+- `person: { design, pose, facingDeg }` points at `people/<design>.glb`.
+
+### pois[]
+
+Points of interest: `{ id, name, type, x, y, z, tags, tile }`. `type` is `landmark`, `shop`,
+`spawn`, `mission` or `other`. These are the hooks for gameplay.
+
+### vehicleDesigns[], personDesigns[]
+
+The authored designs. `personDesigns[].model` is the path of its rigged glTF in `people/`.
+Vehicle designs carry the editor's body description (`body`), which is not specified here;
+section 12, item 6 replaces it with meshes.
+
+## 9. manifest.json: style names
+
+`manifest.json` lists every style name the map uses, so a reader can map each one to a real
+mesh, material or prefab:
+
+```jsonc
+{
+  "format": "open-world-map-builder/style-manifest", "formatVersion": 1, "map": "Marblehead",
+  "wallMaterials":    [{ "name": "shingle", "uses": 169 }, ...],
+  "windowStyles":     [...], "roofTypes": [...], "roofMaterials": [...],
+  "buildingFeatures": [...], "buildingTypes": [...], "biomes": [...],
+  "treeSpecies":      [...], "roadSurfaces": [...], "roadTypes": [...],
+  "railTypes": [...], "railGrades": [...], "waterKinds": [...],
+  "greeneryKinds": [...], "golfKinds": [...], "poiTypes": [...], "designs": [...],
+  "windowSizes": { "double-hung-6over6": { "width": 1, "height": 1.5, "spacing": 3 } }
+}
+```
+
+- Lists are sorted by `uses`, most used first.
+- `uses: 0` means the name appears only inside a forest species mix.
+
+**styleLibrary** (in `world.json`) is the editor's full catalogue:
+- `biomes`: regional packs with their palettes;
+- `buildingTypes`: sizes, floors, setbacks, fill rules;
+- `roadTypes`: the default widths, lanes and speed limit behind each `roadType`;
+- `autoZonePresets`.
+
+Readers need it only for display names and road-type defaults; the generation rules in it are
+information only.
+
+## 10. tiles.json: streaming
+
+The map is cut into square tiles, `tileSizeMeters` (256) on a side.
+
+- Tile key: `"ix_iy"`, where `ix = floor(x / 256)` and `iy = floor(y / 256)`.
+- Each tile is `{ key, ix, iy, bbox, buildings, lots, roadSegments, railSegments, pois, water,
+  forestAreas, treeStart, treeCount }`.
+- Buildings, lots and POIs belong to the one tile that holds their centre.
+- Roads, rail, water and forest areas are listed in every tile they touch.
+- The tile owns trees `world.trees[treeStart .. treeStart + treeCount)`.
+- `terrain.samplesPerTile` gives the heightmap pixels per tile.
+
+## 11. The .mappy save file is not this format
+
+`.mappy` is the editor's own save: a zip with `manifest.json`, `map.json`, the heightmap,
+pictures and reference-map downloads ([MAPPY_PLAN.md](MAPPY_PLAN.md)). It stores the **inputs**
+(roads, zones, seeds, overrides) and expects the editor's generators to fill in the rest. Its
+inner layout changes whenever the editor needs it to (it is at save version 27).
+
+Readers should use the engine package. The only exception is the live link (roadmap step 4),
+which will define its own messages in terms of this format.
+
+## 12. Changes before freezing v1
+
+What the export does today that a frozen public format shouldn't do. Each item is a small
+change in `js/export.js` unless noted. Numbers are referenced above.
+
+1. **Per-object geometry.** `blockout.glb` merges meshes by 3D chunk, so a reader can't pick
+   out one building to attach a script, collision or a door to. Two ways to fix it:
+   - **(a)** Ship `meshes/<tile key>.glb` with one node per building, fence, road piece and
+     so on, each named by its record id. Readers then get the editor's look for free and use
+     the JSON for behaviour.
+   - **(b)** Leave geometry entirely to each importer, which would then have to rebuild roofs,
+     facades, porches and gardens from data.
+
+   **Recommendation: (a)**, keeping the data complete so (b) stays possible. It makes the
+   Godot importer small, and it makes every future importer small too.
+2. **Road node heights.** `roads.nodes[].z` is the painted ground, so a node can sit 4 m under
+   its own bridge. Make `z` the road surface and add `groundZ`.
+3. **Winding.** Write every polygon anticlockwise (outer) and clockwise (holes), and say so
+   here.
+4. **Traffic side.** Add `trafficSide: "right"` to `coordinates`.
+5. **Angles.** `buildings[].pin.ang` is radians (an editor field, but exported). Either drop
+   editor fields (item 7) or convert. Everything else is already degrees anticlockwise from
+   east.
+6. **Missing models.**
+   - `objects[].resolved.model` points to `assets/props/<id>.glb`, but the package doesn't
+     include those files.
+   - Built-in vehicles and vehicle designs have no mesh at all, only the editor's shape
+     description.
+
+   Ship a glb for each prop, vehicle shape and vehicle design used, as people already are.
+7. **Editor fields.** Move `seed`, `overrides`, `locked`, `manual`, `flag`, `pin`, `yard` and
+   the segment overrides into one `editor: {}` object per record, so the documented part is
+   clean.
+8. **Stable ids for generated records.** Lots and buildings usually keep their ids across
+   edits, but not always. For the live link and for game data attached to buildings, add a
+   `key` that stays put as long as the building is on the same lot: for example the lot's
+   street-front midpoint, which is how the editor itself matches lots.
+9. **One shape per field.**
+   - `facades[].windows` is sometimes a count and sometimes `true` / `false`;
+   - `facades[].door` is a fraction where `openings[].x` is metres;
+   - forest `species` use `{ v, w }` where everything else uses words.
+
+   Pick one form for each.
+10. **Regional pack naming.** The format freezes once, so this is the cheap moment to rename
+    `biome` to `regionalPack` (`biomeRegions` → `regionalPackRegions`, `meta.baseBiome` →
+    `meta.basePack`, `manifest.biomes` → `manifest.regionalPacks`) **in the package only**.
+    The editor's own data keeps its keys.
+11. **Version fields.** Add `formatRevision` (0, 1, 2… as optional fields are added within v1)
+    and `generator: { app, build }` so a bug can be traced to the editor version that wrote
+    it.
+12. **Specify the remaining pass-through records:** `roads.markings`, `rail.lines`,
+    `rail.stations`. Until then they stay "may skip".
+13. **A sample package and a checker.** Commit a small exported map as `samples/` and a script
+    that checks a package against this document. Importers can test against both.
+
+When these are done, this document drops "Draft" and v1 is frozen.
