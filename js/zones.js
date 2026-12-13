@@ -13,8 +13,12 @@
     { id: 'commercial', name: 'Commercial', color: '#5a9bf0' },
     { id: 'office', name: 'Office', color: '#4fd0d0' },
     { id: 'industrial', name: 'Industrial', color: '#e0b84a' },
-    { id: 'civic', name: 'Civic', color: '#b58cf0' },
+    // hidden: not offered for zoning any more (civic buildings are placed by hand); zones a map
+    // already has keep it and still build
+    { id: 'civic', name: 'Civic', color: '#b58cf0', hidden: true },
   ];
+  // [id, name] choices for a zone-use picker: the uses on offer, plus `cur` if it is a hidden one
+  Z.pickUses = (cur) => Z.USES.filter((u) => !u.hidden || u.id === cur).map((u) => [u.id, u.name]);
   // "estate" is the roomiest: a few large lots along a street, for mansions and grand houses.
   Z.DENSITIES = ['estate', 'low', 'medium', 'high'];
   // Target lot frontage and depth in meters.
@@ -602,7 +606,7 @@
       const set = (patch) => D.transact('Change zone', () => zones.forEach((z) => Z.setZone(z.segment, z.side, patch.use || z.use, patch.density || z.density)));
       return [
         ui.title(zones.length === 1 ? 'Zone' : zones.length + ' zones'),
-        ui.field('Use', ui.select(one('use'), [...(one('use') ? [] : [['', 'Mixed']]), ...Z.USES.map((u) => [u.id, u.name])], (v) => v && set({ use: v }))),
+        ui.field('Use', ui.select(one('use'), [...(one('use') ? [] : [['', 'Mixed']]), ...Z.pickUses(one('use'))], (v) => v && set({ use: v }))),
         ui.field('Density', ui.select(one('density'), [...(one('density') ? [] : [['', 'Mixed']]), ...Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)])], (v) => v && set({ density: v }))),
         ui.readout('Lots', String(zones.reduce((a, z) => a + Z.lotsOf(z.id).length, 0))),
         ui.readout('Depth', zones[0].depth + ' m'),
@@ -614,6 +618,7 @@
   // ---- Zoning tool -------------------------------------------------------------------------
 
   T.defOpts({ zoneUse: 'residential', zoneDensity: 'medium', zoneErase: false });
+  if (Z.use(T.opts.zoneUse).hidden) T.opts.zoneUse = 'residential'; // a saved choice of a use no longer offered
 
   T.register({
     id: 'zone', name: 'Zoning', short: 'Zone', key: 'z', cursor: 'crosshair', group: 'build',
@@ -674,7 +679,7 @@
     subbar() {
       const ui = MB.ui;
       return [
-        ui.group(Z.USES.map((u) => ui.chip([ui.swatch(u.color), u.name], !T.opts.zoneErase && T.opts.zoneUse === u.id, u.name, () => ((T.opts.zoneUse = u.id), (T.opts.zoneErase = false), T.saveOpts())))),
+        ui.group(Z.USES.filter((u) => !u.hidden).map((u) => ui.chip([ui.swatch(u.color), u.name], !T.opts.zoneErase && T.opts.zoneUse === u.id, u.name, () => ((T.opts.zoneUse = u.id), (T.opts.zoneErase = false), T.saveOpts())))),
         ui.group(Z.DENSITIES.map((d) => ui.chip(d[0].toUpperCase() + d.slice(1), T.opts.zoneDensity === d, d + ' density', () => ((T.opts.zoneDensity = d), T.saveOpts())))),
         ui.group(ui.chip('Dezone', T.opts.zoneErase, 'Remove zoning instead of adding it', () => ((T.opts.zoneErase = !T.opts.zoneErase), T.saveOpts()))),
       ];

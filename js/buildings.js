@@ -1354,7 +1354,7 @@
       if (l.orphaned) out.push(h('div', { class: 'note warn' }, B.FLAGS.orphaned));
       if (zone) {
         const set = (patch) => D.transact('Change zone', () => Z.setZone(zone.segment, zone.side, patch.use || zone.use, patch.density || zone.density, 'biome' in patch ? { biome: patch.biome } : null));
-        out.push(ui.field('Zone use', ui.select(zone.use, Z.USES.map((u) => [u.id, u.name]), (v) => set({ use: v }))));
+        out.push(ui.field('Zone use', ui.select(zone.use, Z.pickUses(zone.use), (v) => set({ use: v }))));
         out.push(ui.field('Density', ui.select(zone.density, Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)]), (v) => set({ density: v }))));
         out.push(ui.field('Zone regional pack', ui.select(zone.biome || '', [['', 'From the regional pack region'], ...D.list(BIOMES).map((x) => [x.id, x.name])], (v) => set({ biome: v || null }))));
         out.push(ui.note('Zone settings apply to every lot on this side of the road segment.'));

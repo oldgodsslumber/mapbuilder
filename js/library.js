@@ -248,7 +248,7 @@
             pair('yardTrees', { min: 0, max: 12, step: 1 }, 'fewest / most per lot', 'Yard trees'))),
         section('Auto-fill', h('div', { class: 'note' }, 'Zones that fill with this type. A zone picks among every type listed for its use and density, by weight. A fill tied to one regional pack takes over there: where a pack has fills of its own, only those are used.'),
           h('div', { class: 'wlist' }, fills.map((f, i) => h('div', { class: 'wrow' },
-            ui.select(f.use, Z.USES.map((u) => [u.id, u.name]), (v) => setFill(i, { use: v })),
+            ui.select(f.use, Z.pickUses(f.use), (v) => setFill(i, { use: v })),
             ui.select(f.density, Z.DENSITIES.map((d) => [d, d + ' density']), (v) => setFill(i, { density: v })),
             ui.select(f.biome || '', [['', 'any regional pack'], ...D.list('styleLibrary.biomes').map((b) => [b.id, 'only ' + b.name])], (v) => setFill(i, { biome: v || undefined })),
             ui.num(f.w, { min: 1, max: 20, step: 1, title: 'Weight' }, (v) => setFill(i, { w: U.clamp(Math.round(v || 1), 1, 20) })),
@@ -267,7 +267,7 @@
       return [
         section('What new roads get',
           row('Regional pack', ui.select(p.biome || '', [['', 'Whatever regional pack is under the road'], ...D.list(pathOf('biomes')).map((b) => [b.id, b.name])], (v) => set({ biome: v || null }))),
-          row('Zone use', ui.select(p.use, Z.USES.map((u) => [u.id, u.name]), (v) => set({ use: v }))),
+          row('Zone use', ui.select(p.use, Z.pickUses(p.use), (v) => set({ use: v }))),
           row('Density', ui.select(p.density, Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)]), (v) => set({ density: v })))),
         h('div', { class: 'note' }, 'Turn on Auto-zone in the Road tool and pick a preset: each road you draw zones both sides and fills with buildings in one step.'),
       ];
