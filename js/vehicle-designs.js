@@ -26,9 +26,8 @@
   VD.DEFAULT_PAINT = '#b8322a';
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const r3 = (v) => Math.round(v * 1000) / 1000;
-
-  // which triangle sink each role goes to (the rest fall through to 'solid'); matches vehicles.js
-  const SINK = { glass: 'glass', paint: 'paint', paint2: 'paint', paintDark: 'paint', chrome: 'chrome', rim: 'chrome', grilleBar: 'chrome', light: 'chrome', glassDark: 'chrome', tank: 'chrome', tankBand: 'chrome' };
+  // sinks, packing and placing are shared with the built-in cars (vehicles.js loads first)
+  const Ve = MB.vehicles;
 
   VD.ROLES = [
     ['paint', 'Body paint'], ['paint2', 'Second paint'], ['trim', 'Black trim'], ['interior', 'Interior'],
@@ -175,37 +174,27 @@
   }
 
   // ---- building a whole design (cached) -----------------------------------------------------------
-  function pack(list) {
-    const n = list.length / 4, pos = new Float32Array(n * 9), roles = new Array(n);
-    for (let i = 0; i < n; i++) {
-      for (let k = 0; k < 3; k++) { const q = list[i * 4 + k]; pos[i * 9 + k * 3] = q[0]; pos[i * 9 + k * 3 + 1] = q[1]; pos[i * 9 + k * 3 + 2] = q[2]; }
-      roles[i] = list[i * 4 + 3];
-    }
-    return { pos, roles, count: n };
-  }
   function buildParts(parts, body) {
-    const lists = { solid: [], glass: [], paint: [], chrome: [] };
+    const lists = Ve.lists();
     for (const part of parts || []) {
       if (part.hidden) continue;
       const t = VD.partTris(part, { body });
-      for (let i = 0; i < t.length; i += 4) lists[SINK[t[i + 3]] || 'solid'].push(t[i], t[i + 1], t[i + 2], t[i + 3]);
+      for (let i = 0; i < t.length; i += 4) lists[Ve.SINK[t[i + 3]] || 'solid'].push(t[i], t[i + 1], t[i + 2], t[i + 3]);
     }
-    const out = { count: 0 };
-    for (const k in lists) (out[k] = pack(lists[k])), (out.count += out[k].count);
-    return out;
+    return Ve.pack(lists);
   }
   // The body through vehicles.js. A spec the builder cannot make (a slider pushed somewhere
   // impossible) keeps the last body that worked, so the view never goes blank mid-drag.
   const bodyCache = new Map(), lastGood = new Map();
   VD.bodyShape = function (body, key, lite) {
-    if (!body || !MB.vehicles || !MB.vehicles.make) return null;
+    if (!body) return null;
     const json = JSON.stringify(body) + (lite ? ':lite' : '');
     let m = bodyCache.get(json);
     if (m) return m;
     try {
-      m = MB.vehicles.make(VD.buildSpec(body), lite);
+      m = Ve.make(VD.buildSpec(body), lite);
       if (!m || !(m.count >= 0)) throw new Error('no shape');
-      for (const k of ['solid', 'glass', 'paint', 'chrome']) { const p = m[k] && m[k].pos; if (p) for (let i = 0; i < p.length; i += 97) if (!isFinite(p[i])) throw new Error('bad numbers'); }
+      for (const k of Ve.SINKS) { const p = m[k] && m[k].pos; if (p) for (let i = 0; i < p.length; i += 97) if (!isFinite(p[i])) throw new Error('bad numbers'); }
     } catch (e) {
       return lastGood.get(key) || null;
     }
@@ -232,26 +221,16 @@
   VD.emit = function (id, sinks, pal, o) {
     const vd = typeof id === 'object' ? id : VD.get(id);
     if (!vd) return 0;
-    const cs = Math.cos(o.ang || 0), sn = Math.sin(o.ang || 0), s = o.s || 1;
-    const P = (pos, j) => { const x = pos[j] * s, y = pos[j + 1] * s, z = pos[j + 2] * s; return [o.x + x * cs - z * sn, o.y + y, o.z + x * sn + z * cs]; };
+    const P = Ve.placer(o);
     let n = 0;
-    for (const m of [VD.bodyShape(vd.body, vd.id, o.lite), VD.partsShape(vd)]) {
-      if (!m) continue;
-      for (const k of ['solid', 'glass', 'paint', 'chrome']) {
-        const sink = sinks[k] || (k === 'glass' ? null : sinks.solid);
-        if (!sink || !m[k]) continue;
-        const { pos, roles, count } = m[k];
-        for (let i = 0; i < count; i++) sink.tri(P(pos, i * 9), P(pos, i * 9 + 3), P(pos, i * 9 + 6), pal[roles[i]] || pal.paint);
-        n += count;
-      }
-    }
+    for (const m of [VD.bodyShape(vd.body, vd.id, o.lite), VD.partsShape(vd)]) if (m) n += Ve.emitShape(m, sinks, pal, P);
     return n;
   };
   // every triangle of a design in the vehicle frame, for the designer's 2D views:
   // calls fn(a, b, c, role, partId) — partId is 'body' for the body
   VD.eachTri = function (vd, fn) {
     const body = VD.bodyShape(vd.body, vd.id);
-    if (body) for (const k of ['solid', 'glass', 'paint', 'chrome']) {
+    if (body) for (const k of Ve.SINKS) {
       const { pos, roles, count } = body[k];
       for (let i = 0; i < count; i++) { const j = i * 9; fn([pos[j], pos[j + 1], pos[j + 2]], [pos[j + 3], pos[j + 4], pos[j + 5]], [pos[j + 6], pos[j + 7], pos[j + 8]], roles[i], 'body'); }
     }
@@ -265,7 +244,7 @@
   // ---- the body: a vehicles.js spec, edited through controls --------------------------------------
   // z values that ride with the greenhouse. Pillars are [at belt, at roof] pairs; doors (seams,
   // handles) sit on the belt line; seats under the roof.
-  const rearAxles = (b) => (Array.isArray(b.axleR) ? b.axleR : [b.axleR]);
+  const rearAxles = Ve.rearAxles;
   const setRear = (b, list) => (b.axleR = Array.isArray(b.axleR) ? list : list[0]);
   // apply f(z, line) to every z the body carries; line is 'belt' or 'roof' for greenhouse values,
   // 'body' for the rest (axles, ends)
@@ -515,7 +494,7 @@
   };
   // a fresh copy of a built-in type's measurements, ready to edit
   VD.bodyFromType = function (typeId) {
-    const S = MB.vehicles && MB.vehicles.get(typeId);
+    const S = Ve.get(typeId);
     if (!S) return null;
     const b = clone(S);
     delete b.id; delete b.name;
@@ -542,7 +521,7 @@
   // a new design: from a built-in type's body, or blank (parts only, a plain block to start)
   VD.fresh = function (typeId) {
     const body = typeId ? VD.bodyFromType(typeId) : null;
-    const S = typeId && MB.vehicles.get(typeId);
+    const S = typeId && Ve.get(typeId);
     return {
       id: D.uid('vd', PATH), name: S ? 'My ' + S.name.toLowerCase() : 'New vehicle', base: typeId || null,
       paint: (S && S.paint) || VD.DEFAULT_PAINT, body,
