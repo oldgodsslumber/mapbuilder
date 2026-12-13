@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 29;
+  const VERSION = 30;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -74,6 +74,22 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 29 -> 30: the Devereux Beach design is split in three. Its restrooms and bench shelter were
+    // sections of the café, so they moved and stood with it (on the café's ground, their pads
+    // hanging over the beach). The café keeps its own outline; the restrooms and a smaller picnic
+    // shelter (two benches and a picnic table) become designs of their own, to place as buildings.
+    29(w) {
+      const cafe = (w.designs || []).find((d) => d.id === 'd-devereux-beach-cafe');
+      if (!cafe) return;
+      if (Array.isArray(cafe.sections)) cafe.sections = cafe.sections.filter((s) => s.id !== 'ds-devereux-wc' && s.id !== 'ds-devereux-shelter');
+      if (cafe.name === 'Devereux Beach café and shelter') cafe.name = 'Devereux Beach café';
+      const lib = w.styleLibrary, types = lib && Array.isArray(lib.buildingTypes) ? lib.buildingTypes : [];
+      for (const d of MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns() : []) {
+        if ((d.id !== 'd-devereux-restrooms' && d.id !== 'd-devereux-shelter') || w.designs.some((x) => x.id === d.id)) continue;
+        if (!types.some((x) => x.id === d.buildingType)) d.buildingType = cafe.buildingType;
+        w.designs.push(d);
+      }
+    },
     // 28 -> 29: a Landmark building type (hand-placed designs that are nothing else), and in maps
     // that use the Coastal New England or Old Town Marblehead packs, the Marblehead landmark designs
     // (landmark-designs.js: Marblehead Light, the Devereux Beach café and shelter, the high school).

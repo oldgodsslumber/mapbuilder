@@ -2309,6 +2309,22 @@
       for (const s of [-0.75, 0.75]) box(a + s, b, z0 + 0.22, 0.03, 0.22, 0.18, SHELTER.iron);
     };
     const rows = r.benches === 'facing' ? [[-front * (W - 0.9), front]] : r.benches === 'facing-back' ? [[front * (W - 0.9), -front]] : r.benches === 'back-to-back' ? [[0.32, 1], [-0.32, -1]] : r.benches === 'facing-in' ? [[W - 0.9, -1], [-(W - 0.9), 1]] : [];
+    if (r.benches === 'picnic') {
+      // a bench along each long side facing in, and a picnic table between them: a plank top on
+      // splayed legs with a seat plank either side
+      for (const sb of [-1, 1]) bench(0, sb * (W - 0.75), -sb);
+      const tw = SHELTER.wood, legK = shadeRgb(SHELTER.wood, 0.85);
+      box(0, 0, z0 + 0.74, 0.92, 0.025, 0.38, tw);
+      for (const sb of [-1, 1]) box(0, sb * 0.62, z0 + 0.44, 0.92, 0.02, 0.13, tw);
+      for (const sa of [-0.7, 0.7]) {
+        for (const sb of [-1, 1]) {
+          const lo = frAt(F, sa, sb * 0.62), hi = frAt(F, sa, sb * 0.12);
+          bar(geo, { x: lo[0], y: lo[1], z: z0 }, { x: hi[0], y: hi[1], z: z0 + 0.72 }, 0.04, legK);
+        }
+        box(sa, 0, z0 + 0.42, 0.035, 0.03, 0.72, legK); // the cross brace carrying the seats
+      }
+      return;
+    }
     const nb = Math.floor((2 * L - 1) / 2.4);
     for (const [b, face] of rows) for (let i = 0; i < nb; i++) bench(-((nb - 1) * 2.4) / 2 + i * 2.4, b, face);
   }
@@ -2406,8 +2422,26 @@
       for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null }, s, { sections: null, features: [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
-    if (r.structure === 'shelter') return void shelterGeo(geo, r, fp, z0, roofCol);
-    if (r.structure === 'light-tower') return void lightTowerGeo(geo, wins, r, fp, zG);
+    if (r.structure === 'shelter' || r.structure === 'light-tower') {
+      // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
+      // every triangle (and window) scaled about the middle of its base, so the lantern, rails and
+      // benches keep their proportions
+      const s = r.scale && r.scale !== 1 ? r.scale : 1, base = r.structure === 'shelter' ? z0 : zG;
+      const c = fp.reduce((a, p) => [a[0] + p[0] / fp.length, a[1] + p[1] / fp.length], [0, 0]);
+      const g2 = s === 1 ? geo : new Geo(), w0 = wins.length;
+      const fp1 = s === 1 ? fp : fp.map((p) => [c[0] + (p[0] - c[0]) / s, c[1] + (p[1] - c[1]) / s]), r1 = s === 1 ? r : Object.assign({}, r, { height: r.height / s });
+      if (r.structure === 'shelter') shelterGeo(g2, r1, fp1, base, roofCol);
+      else lightTowerGeo(g2, wins, r1, fp1, base);
+      if (s !== 1) {
+        const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
+        for (let i = 0; i < P.length; i += 9) geo.tri(at(i), at(i + 3), at(i + 6), [K[i], K[i + 1], K[i + 2]]);
+        for (let i = w0; i < wins.length; i++) {
+          const w = wins[i];
+          Object.assign(w, { x: c[0] + (w.x - c[0]) * s, y: c[1] + (w.y - c[1]) * s, z: base + (w.z - base) * s, w: w.w * s, h: w.h * s });
+        }
+      }
+      return;
+    }
     let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : lift ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
     if (type.stepBack && r.floors >= 10 && !rules) {
       // towers step in for their upper floors
@@ -3195,11 +3229,12 @@
     return { g, n: Math.max(1, Math.min(most, Math.round((top - g) / 0.18))) };
   }
   // Steps down from a landing at height top, out from (x, y) along (nx, ny), hw half wide.
+  const seaNow = () => (Tn.exists() ? Tn.seaLevel() : -1e9);
   function stepsDown(geo, x, y, nx, ny, hw, top, wood) {
     const stepK = col('#a3a09a'), ang = Math.atan2(nx, ny);
     const tread = 0.3, flight = footOfFlight((d) => meshGroundAt(x + nx * d, y + ny * d), top, 0.5, 0, tread, 12, 1);
     const g = flight.g, rise = top - g;
-    if (rise < 0.08) return;
+    if (rise < 0.08 || g < seaNow() + 0.05) return; // (no steps down into the water)
     if (wood && rise > 0.9 && woodStairs(geo, x, y, nx, ny, hw, top, wood, ang)) return;
     const n = flight.n;
     for (let s = 1; s <= n; s++) {
@@ -3326,7 +3361,7 @@
       // ground that is lower, and sized from the door the last step would be knee-high
       const flight = footOfFlight((d) => meshGroundAt(w.x + w.nx * d, w.y + w.ny * d), z0, 0.8, 0.55, tread, 10);
       const g = flight.g, rise = z0 - g, n = flight.n;
-      if (rise < 0.08) continue;
+      if (rise < 0.08 || g < seaNow() + 0.05) continue; // a door over the water gets no steps down into it
       for (let s = 0; s < n; s++) {
         // step s, counted from the door: its top, and how far it reaches out
         const zt = z0 - 0.02 - (rise * s) / n, d = 0.55 + tread * (s + 1);

@@ -1,6 +1,6 @@
 // Landmark designs from real places, for maps of Marblehead and the Coastal New England packs:
-// Marblehead Light, the beach café at Devereux Beach (with its restrooms and the long bench shelter
-// beside them) and Marblehead High School. Outlines are traced from OpenStreetMap (© OpenStreetMap
+// Marblehead Light, the beach café at Devereux Beach, its restrooms and its picnic shelter (three
+// designs, each placed as a building of its own) and Marblehead High School. Outlines are traced from OpenStreetMap (© OpenStreetMap
 // contributors, ODbL), turned so the side facing the street is the front, in metres around each
 // design's origin. Heights and looks are fair guesses from what is published about them; they are
 // ordinary designs, so they can be opened in the Building Designer and changed.
@@ -17,17 +17,25 @@
       structure: 'light-tower', towerHeight: 32, setback: 0, facadeRules: [],
     }),
     // The café at Devereux Beach: a one-storey shingled building facing the parking lot, its back
-    // to the beach; the restrooms; and the long open shelter (48.5 x 4 m) with benches looking out
-    // over the sand.
+    // to the beach.
     Object.assign({}, base, {
-      id: 'd-devereux-beach-cafe', name: 'Devereux Beach café and shelter', buildingType: 'cne-seafood-shack',
+      id: 'd-devereux-beach-cafe', name: 'Devereux Beach café', buildingType: 'cne-seafood-shack',
       footprint: [[6.62,7.41],[-9.67,7.63],[-9.75,-2.02],[3.19,-2.08],[3.17,-5.48],[6.45,-5.45]], frontSide: 2, floors: 1, floorHeight: 3.4, roof: 'hip', setback: 6,
       wallMaterial: 'shingle', windowStyle: 'picture', trimColor: '#ffffff',
       facadeRules: [{ side: 2, door: 0.5, doorType: 'glass' }, { side: 0, door: 0.3 }],
-      sections: [
-        { id: 'ds-devereux-wc', name: 'Restrooms', on: '', footprint: [[-40.73,25.76],[-37.18,27.67],[-41.61,35.87],[-45.17,33.96]], floors: 1, floorHeight: 3, roof: 'gable', facadeRules: [{ side: 1, door: 0.5 }] },
-        { id: 'ds-devereux-shelter', name: 'Bench shelter', on: '', footprint: [[-15.63,42.78],[-60.64,61.0],[-62.21,57.35],[-17.27,39.02]], floors: 1, floorHeight: 2.8, roof: 'hip', structure: 'shelter', benches: 'facing-back', facadeRules: [] },
-      ],
+    }),
+    // Its restrooms: a small gabled block, 9.3 x 4 m, the door on the long side.
+    Object.assign({}, base, {
+      id: 'd-devereux-restrooms', name: 'Devereux Beach restrooms', buildingType: 'landmark',
+      footprint: [[-4.66,-2],[4.66,-2],[4.66,2],[-4.66,2]], frontSide: 0, floors: 1, floorHeight: 3, roof: 'gable', setback: 0,
+      wallMaterial: 'shingle', trimColor: '#ffffff',
+      facadeRules: [{ side: 0, door: 0.5 }],
+    }),
+    // The picnic shelter by the beach: a small hipped roof on posts over two benches and a picnic table.
+    Object.assign({}, base, {
+      id: 'd-devereux-shelter', name: 'Devereux Beach picnic shelter', buildingType: 'landmark',
+      footprint: [[-2.7,-2.2],[2.7,-2.2],[2.7,2.2],[-2.7,2.2]], frontSide: 0, floors: 1, floorHeight: 2.6, roof: 'hip', setback: 0,
+      structure: 'shelter', benches: 'picnic', trimColor: '#ffffff', facadeRules: [],
     }),
     // Marblehead High School, 2 Humphrey Street (opened 2003): brick, two tall storeys round
     // courtyards and a curved south front, the gymnasium block rising over its north end.

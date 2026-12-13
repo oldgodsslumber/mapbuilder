@@ -490,6 +490,8 @@
     if (fp.garage && fp.garage.polygon) out.garage = Object.assign({}, fp.garage, { polygon: fp.garage.polygon.map(mv) });
     return out;
   }
+  B.SCALE_MIN = 0.25;
+  B.SCALE_MAX = 4;
   // An outline with the measurements roofs are worked out from, its frame along side `fs`.
   B.framed = function (polygon, fs) {
     const n = polygon.length, fa = polygon[fs % n], fb = polygon[(fs + 1) % n];
@@ -510,7 +512,7 @@
   // (an open roof on posts, with `benches`) or 'light-tower' (a skeletal iron light tower,
   // `towerHeight` metres to the top of the lantern). Both stand one storey; the 3D view builds them.
   B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower']];
-  B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in']];
+  B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
     o.floors = 1;
@@ -786,7 +788,12 @@
     // (no extra setback rolled for a flush type: it stands at the sidewalk)
     r.setback = has('setback') ? ov.setback : design || type.flush ? 0 : Math.round(B.rng(seed, 'setback')() * 2 * 10) / 10;
     const custom = Array.isArray(b.footprint) && b.footprint.length >= 3 && !(design && b.pin);
-    let fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(design, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback, B.garagePlan(b, type, biome));
+    // a shelter or light tower made bigger or smaller on the map (Scale): its design outline is
+    // scaled before it is placed, so it still sits on the lot the way the design says
+    const scale = design && design.structure && +ov.scale > 0 && ov.scale !== 1 ? U.clamp(+ov.scale, B.SCALE_MIN, B.SCALE_MAX) : 1;
+    const placed = scale !== 1 ? Object.assign({}, design, { footprint: design.footprint.map((p) => [p[0] * scale, p[1] * scale]) }) : design;
+    let fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(placed, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback, B.garagePlan(b, type, biome));
+    if (fp && fp.xf && scale !== 1) { const xf = fp.xf; fp.xf = (p) => xf([p[0] * scale, p[1] * scale]); } // its sections with it
     // moved by hand on its lot (dragged in Select): [east, north] metres from where it would stand
     const off = Array.isArray(ov.offset) ? ov.offset : null;
     if (fp && off && (off[0] || off[1])) fp = shiftFp(fp, +off[0] || 0, +off[1] || 0);
@@ -802,6 +809,7 @@
     if (design) r.floorHeight = design.floorHeight || 3.5;
     r.height = Math.round(r.floors * (r.floorHeight || type.floorHeight || 3.2) * 10) / 10;
     if (design && design.structure) structureOf(r, design);
+    if (scale !== 1) (r.scale = scale), (r.height = Math.round(r.height * scale * 10) / 10);
     r.wallMaterial = has('wallMaterial') ? ov.wallMaterial : B.pick(B.rng(seed, 'wallMaterial'), design || !B.character(type) || !(type.wallMaterials || []).length ? options(biome.wallMaterials, design ? null : type.wallMaterials, GLOBAL.wallMaterial)
       // a shop, a warehouse, a school: any wall its type allows, leaning to the ones the biome builds in
       : type.wallMaterials.map((v) => ({ v, w: (biome.wallMaterials || []).some((o) => o.v === v) ? 2 : 1 })));
@@ -1056,6 +1064,60 @@
       for (const b of list) {
         D.update(BUILD, b.id, { seed: Math.floor(Math.random() * 1000000) });
         MB.treegen.clearRemovals('lot', b.lot);
+      }
+    });
+  };
+  // Turning or scaling a placed building. A lot drawn for it alone (no zone) turns or grows with it,
+  // so a landmark placed on open ground never ends up sticking out of its own lot; on a zoned lot
+  // only the building turns. Generated buildings follow their lot and are left alone.
+  const mid = (pts) => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
+  const ownLot = (b) => { const lot = D.get(LOTS, b.lot); return lot && !lot.zone && B.onLot(lot.id) === b ? lot : null; };
+  B.turn = function (list, deg) {
+    const a = (deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
+    const rot = (p, c) => [U.r2(c[0] + (p[0] - c[0]) * cs - (p[1] - c[1]) * sn), U.r2(c[1] + (p[0] - c[0]) * sn + (p[1] - c[1]) * cs)];
+    const turned = list.filter((b) => b.resolved && b.resolved.footprint.length >= 3 && (b.designId || (b.footprint && b.footprint.length >= 3)));
+    if (!turned.length) return false;
+    D.transact('Turn building', () => {
+      for (const b of turned) {
+        const custom = Array.isArray(b.footprint) && b.footprint.length >= 3 && !(b.designId && b.pin);
+        const ov = Object.assign({}, b.overrides), off = Array.isArray(ov.offset) ? ov.offset : null, c = mid(b.resolved.footprint);
+        const lot = ownLot(b), upd = { manual: true };
+        if (lot) {
+          // the lot, the building's place on it and any hand move, all turned about the building's middle
+          D.update(LOTS, lot.id, { polygon: lot.polygon.map((p) => rot(p, c)), front: Array.isArray(lot.front) ? lot.front.map((p) => rot(p, c)) : lot.front });
+          if (off) ov.offset = rot(off, [0, 0]);
+          if (custom) upd.footprint = b.footprint.map((p) => rot(p, c));
+          else if (b.pin) {
+            const q = rot([b.pin.x, b.pin.y], c);
+            upd.pin = Object.assign({}, b.pin, { x: q[0], y: q[1], ang: Math.round(((b.pin.ang || 0) + a) * 1e4) / 1e4 });
+          }
+        } else if (custom) {
+          const c0 = off ? [c[0] - off[0], c[1] - off[1]] : c; // the outline as stored, before the hand move
+          upd.footprint = b.footprint.map((p) => rot(p, c0));
+        } else {
+          ov.rotation = ((((ov.rotation || 0) + deg + 180) % 360) + 360) % 360 - 180;
+          upd.locked = b.locked.includes('rotation') ? b.locked : [...b.locked, 'rotation'];
+        }
+        upd.overrides = ov;
+        D.update(BUILD, b.id, upd);
+      }
+    });
+    return true;
+  };
+  B.setScale = function (list, v) {
+    v = U.clamp(Math.round(v * 100) / 100, B.SCALE_MIN, B.SCALE_MAX);
+    D.transact('Scale building', () => {
+      for (const b of list) {
+        const was = (b.overrides && +b.overrides.scale) || 1, lot = ownLot(b);
+        if (lot && b.resolved && b.resolved.footprint.length >= 3) {
+          // about the middle of the lot's front, so it keeps its distance from the street and grows back
+          const c = Array.isArray(lot.front) && lot.front.length === 2 ? mid(lot.front) : mid(b.resolved.footprint), k = v / was, sc = (p) => [U.r2(c[0] + (p[0] - c[0]) * k), U.r2(c[1] + (p[1] - c[1]) * k)];
+          D.update(LOTS, lot.id, { polygon: lot.polygon.map(sc), front: Array.isArray(lot.front) ? lot.front.map(sc) : lot.front });
+        }
+        const ov = Object.assign({}, b.overrides);
+        if (v === 1) delete ov.scale;
+        else ov.scale = v;
+        D.update(BUILD, b.id, { overrides: ov, manual: true });
       }
     });
   };
@@ -1395,6 +1457,10 @@
         }),
       };
     },
+    // [ and ] in Select: a design or a hand-drawn outline turns (B.turn)
+    turn(objs, step) {
+      if (!B.turn(objs, step)) MB.ui.toast('Generated buildings follow their lot: turn the lot, or bring the building into the designer first.');
+    },
     remove(b) {
       const lot = D.get(LOTS, b.lot);
       D.remove(BUILD, b.id);
@@ -1417,6 +1483,10 @@
         if (list.every((b) => b.designId)) {
           const turns = new Set(list.map((b) => (b.overrides && b.overrides.rotation) || 0));
           out.push(ui.field('Turn (°)', ui.num(turns.size === 1 ? [...turns][0] : null, { min: -180, max: 180, step: 5 }, (v) => v != null && B.setOverride(list, 'rotation', v))));
+          if (list.every((b) => (B.design(b.designId) || {}).structure)) {
+            const scs = new Set(list.map((b) => (b.overrides && +b.overrides.scale) || 1));
+            out.push(ui.field('Scale', ui.num(scs.size === 1 ? [...scs][0] : null, { min: B.SCALE_MIN, max: B.SCALE_MAX, step: 0.05, title: 'Bigger or smaller than its design, in every direction (1 = as designed)' }, (v) => v != null && v > 0 && B.setScale(list, v))));
+          }
           if (oneDesign) out.push(ui.actions([h('button', { class: 'btn', onclick: () => MB.designer.open(oneDesign.id) }, 'Edit this design…')]));
         }
       }
@@ -1426,7 +1496,10 @@
         const o = moved[0].overrides.offset;
         out.push(ui.readout('Moved', list.length === 1 ? U.r2(Math.hypot(o[0], o[1])) + ' m from its place on the lot' : moved.length + ' of ' + list.length + ' moved'));
         out.push(ui.actions([h('button', { class: 'btn', title: 'Put it back where the lot places it', onclick: () => D.transact('Move building back', () => moved.forEach((b) => { const ov = Object.assign({}, b.overrides); delete ov.offset; D.update(BUILD, b.id, { overrides: ov }); })) }, 'Back to its place')]));
-      } else if (list.length === 1) out.push(ui.note('Drag the building to move it about its lot.'));
+      } else if (list.length === 1) out.push(ui.note('Drag the building to move it about its lot.' + (one.designId || (one.footprint && one.footprint.length >= 3) ? ' [ and ] turn it (Shift: finer).' : '')));
+      if (list.every((b) => !b.designId && b.footprint && b.footprint.length >= 3)) {
+        out.push(ui.actions([h('button', { class: 'btn', title: 'Turn 15° anticlockwise ([)', onclick: () => B.turn(list, 15) }, 'Turn ⟲'), h('button', { class: 'btn', title: 'Turn 15° clockwise (])', onclick: () => B.turn(list, -15) }, 'Turn ⟳')]));
+      }
       if (one && !oneDesign && one.resolved && one.resolved.footprint.length >= 3) {
         out.push(ui.actions([h('button', { class: 'btn', id: 'b-to-designer', title: 'Turn this building into a design of its own, as it stands now, and open it in the Building Designer: reshape it, add sections, place its doors and windows. It stays where it is.', onclick: () => {
           const d = B.bringIntoDesigner(one);
