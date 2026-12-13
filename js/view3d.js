@@ -111,6 +111,36 @@
   // of the kerb at the road edge v (A(u, v, z) -> three point in the lot's frame), so the drive
   // rolls up onto the sidewalk instead of standing on the kerb with its face showing.
   // v: one road edge for both sides, or [at u0, at u1] where the kerb runs at a slant to the lot.
+  // A rectangle in a lot's frame (world(u, v)), laid on the ground in cells of about 3 m, `lift` above it.
+  function frameSheet(geo, world, u0, u1, v0, v1, k, lift) {
+    const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nv = Math.max(1, Math.ceil((v1 - v0) / 3));
+    const Pt = (pu, pv) => {
+      const p = world(pu, pv);
+      return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + lift);
+    };
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const a0 = u0 + ((u1 - u0) * i) / nu, a1 = u0 + ((u1 - u0) * (i + 1)) / nu, c0 = v0 + ((v1 - v0) * j) / nv, c1 = v0 + ((v1 - v0) * (j + 1)) / nv;
+      geo.quad(Pt(a0, c0), Pt(a1, c0), Pt(a1, c1), Pt(a0, c1), k);
+    }
+  }
+  // A way in from the road to a yard or pad (furniture.js F.yard / F.pad, y): from u0 to u1 across
+  // the sidewalk at its height (kApron, with its curb lip), then down to the lot's paving at vIn.
+  function gatewayIn(pave, y, u0, u1, vIn, kApron, kRamp) {
+    const mid = y.world((u0 + u1) / 2, 0), rz = roadZNear(y.seg, mid[0], mid[1]), top = rz + (y.apron > 0.3 && R.dims(y.seg).sidewalk > 0 ? 0.185 : 0.03);
+    const A = (pu, pv, z) => {
+      const p = y.world(pu, pv);
+      return w3(p[0], p[1], z);
+    };
+    const G1 = (pu) => {
+      const p = y.world(pu, vIn);
+      return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + 0.07);
+    };
+    if (y.apron > 0.05) {
+      pave.quad(A(u0, -y.apron, top), A(u1, -y.apron, top), A(u1, 0, top), A(u0, 0, top), kApron);
+      curbLip(pave, A, u0, u1, -y.apron, top, rz, kApron);
+    }
+    pave.quad(A(u0, 0, top), A(u1, 0, top), G1(u1), G1(u0), kRamp);
+  }
   function curbLip(geo, A, u0, u1, v, top, road, k) {
     const [v0, v1] = Array.isArray(v) ? v : [v, v];
     const low = road + 0.012, run = Math.max(0.3, (top - low) * 3.6), lip = shadeRgb(k, 0.93);
@@ -1678,6 +1708,30 @@
     return t < (ne ? 0.42 : 0.25) ? 11 : t < (ne ? 0.72 : 0.55) ? 12 : 7;
   }
   V3.restaurantKind = restaurantKind;
+  // A portico on a wall of length len facing (nx, ny): columns the height of the front (up to two
+  // floors) and a flat porch roof over the door at (dx, dy), an even count so none stands before it.
+  function portico(geo, dx, dy, tx, ty, nx, ny, len, fh, floors, z0, ang, trim) {
+    const pw = Math.min(len * 0.5, 9) / 2, pd = 1.5, ph = Math.min(fh * Math.min(floors, 2), 7.5) - 0.3;
+    const mx = dx + nx * pd, my = dy + ny * pd;
+    geo.box(mx, z0 + ph + 0.3, -my, pw + 0.3, 0.3, pd + 0.2, ang, trim);
+    geo.box(mx, z0 + 0.12, -my, pw + 0.3, 0.12, pd + 0.2, ang, shadeRgb(trim, 0.8));
+    let n = Math.max(2, Math.min(6, Math.round(pw)));
+    if (n % 2) n = n < 6 ? n + 1 : n - 1;
+    for (let c = 0; c < n; c++) {
+      const o = -pw + (2 * pw * c) / (n - 1);
+      geo.box(dx + tx * o + nx * (pd * 2 - 0.3), z0 + ph / 2, -(dy + ty * o + ny * (pd * 2 - 0.3)), 0.24, ph / 2, 0.24, ang, trim);
+    }
+  }
+  // A fabric shop awning: from P0-P1 on the wall at zA, sloping out to Q0-Q1 at zL, with a valance
+  // `drop` deep along its front edge. Points are [x, y] map positions.
+  function shopAwning(geo, P0, P1, Q0, Q1, zA, zL, drop, k) {
+    const A = w3(P0[0], P0[1], zA), Bq = w3(P1[0], P1[1], zA), C = w3(Q1[0], Q1[1], zL), Dq = w3(Q0[0], Q0[1], zL);
+    geo.quad(A, Dq, C, Bq, k);
+    geo.quad(Bq, C, Dq, A, shadeRgb(k, 0.7));
+    const C2 = w3(Q1[0], Q1[1], zL - drop), D2 = w3(Q0[0], Q0[1], zL - drop);
+    geo.quad(Dq, D2, C2, C, shadeRgb(k, 0.85));
+    geo.quad(C, C2, D2, Dq, shadeRgb(k, 0.85));
+  }
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -1840,15 +1894,8 @@
             c = along(mid, 0.05);
             geo.box(c[0], z0 + 0.25, -c[1], hw, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); // the stall riser under the glass
             if (u.s.awning) {
-              const k2 = col(awnC), d = 1.15, zA = z0 + top + 0.02, zL = zA - 0.62;
-              const a0 = u.x0 + 0.05, a1 = u.x1 - 0.05;
-              const P0 = along(a0, 0.1), P1 = along(a1, 0.1), Q0 = along(a0, d), Q1 = along(a1, d);
-              const A = w3(P0[0], P0[1], zA), Bq = w3(P1[0], P1[1], zA), C = w3(Q1[0], Q1[1], zL), Dq = w3(Q0[0], Q0[1], zL);
-              geo.quad(A, Dq, C, Bq, k2);
-              geo.quad(Bq, C, Dq, A, shadeRgb(k2, 0.7));
-              const C2 = w3(Q1[0], Q1[1], zL - 0.24), D2 = w3(Q0[0], Q0[1], zL - 0.24);
-              geo.quad(Dq, D2, C2, C, shadeRgb(k2, 0.85));
-              geo.quad(C, C2, D2, Dq, shadeRgb(k2, 0.85));
+              const d = 1.15, zA = z0 + top + 0.02, a0 = u.x0 + 0.05, a1 = u.x1 - 0.05;
+              shopAwning(geo, along(a0, 0.1), along(a1, 0.1), along(a0, d), along(a1, d), zA, zA - 0.62, 0.24, col(awnC));
             }
           }
         }
@@ -1881,19 +1928,7 @@
           geo.box(mx + nx * (d / 2), zc, -(my + ny * (d / 2)), hw, 0.14, d / 2, ang, k);
           for (const sg of [-1, 1]) geo.box(mx + tx * sg * (hw - 0.25) + nx * (d - 0.25), (z0 + zc) / 2, -(my + ty * sg * (hw - 0.25) + ny * (d - 0.25)), 0.11, (zc - z0) / 2, 0.11, ang, k);
         }
-        if (F('portico') && len >= 7) {
-          // columns the height of the front and a flat porch roof over the door
-          const pw = Math.min(len * 0.5, 9) / 2, pd = 1.5, ph = Math.min(fh * Math.min(r.floors, 2), 7.5) - 0.3;
-          const px = mx + nx * pd, py = my + ny * pd;
-          geo.box(px, z0 + ph + 0.3, -py, pw + 0.3, 0.3, pd + 0.2, ang, trim);
-          geo.box(px, z0 + 0.12, -py, pw + 0.3, 0.12, pd + 0.2, ang, shadeRgb(trim, 0.8));
-          let n = Math.max(2, Math.min(6, Math.round(pw)));
-          if (n % 2) n = n < 6 ? n + 1 : n - 1; // an even count, so no column stands in front of the door
-          for (let c = 0; c < n; c++) {
-            const o = -pw + (2 * pw * c) / (n - 1);
-            geo.box(mx + tx * o + nx * (pd * 2 - 0.3), z0 + ph / 2, -(my + ty * o + ny * (pd * 2 - 0.3)), 0.24, ph / 2, 0.24, ang, trim);
-          }
-        }
+        if (F('portico') && len >= 7) portico(geo, mx, my, tx, ty, nx, ny, len, fh, r.floors, z0, ang, trim);
         if (F('entry-tower')) {
           // a square tower in the business's colour at a front corner, standing over the roof
           const s2 = U.clamp(len * 0.14, 1.6, 2.2), sgn = (b.seed | 0) % 2 ? 1 : -1, o = len / 2 - s2 - 0.1;
@@ -1904,14 +1939,9 @@
         }
         if (F('awnings')) {
           // a fabric awning over the ground-floor front, in the restaurant's colour
-          const k = col(r.trade ? B.tradeSign(b, r.trade)[2] : B.brand(b)), d = 1.2, zt = z0 + Math.min(fh - 0.35, 3.1), zl = zt - 0.7;
-          const A = w3(p[0] + tx * 0.6, p[1] + ty * 0.6, zt), Bq = w3(q[0] - tx * 0.6, q[1] - ty * 0.6, zt);
-          const C = w3(q[0] - tx * 0.6 + nx * d, q[1] - ty * 0.6 + ny * d, zl), Dq = w3(p[0] + tx * 0.6 + nx * d, p[1] + ty * 0.6 + ny * d, zl);
-          geo.quad(A, Dq, C, Bq, k);
-          geo.quad(Bq, C, Dq, A, shadeRgb(k, 0.7));
-          const C2 = w3(q[0] - tx * 0.6 + nx * d, q[1] - ty * 0.6 + ny * d, zl - 0.25), D2 = w3(p[0] + tx * 0.6 + nx * d, p[1] + ty * 0.6 + ny * d, zl - 0.25);
-          geo.quad(Dq, D2, C2, C, shadeRgb(k, 0.85));
-          geo.quad(C, C2, D2, Dq, shadeRgb(k, 0.85));
+          const k = col(r.trade ? B.tradeSign(b, r.trade)[2] : B.brand(b)), d = 1.2, zt = z0 + Math.min(fh - 0.35, 3.1);
+          const P0 = [p[0] + tx * 0.6, p[1] + ty * 0.6], P1 = [q[0] - tx * 0.6, q[1] - ty * 0.6];
+          shopAwning(geo, P0, P1, [P0[0] + nx * d, P0[1] + ny * d], [P1[0] + nx * d, P1[1] + ny * d], zt, zt - 0.7, 0.25, k);
         }
         if (F('porte-cochere') && len >= 12) {
           // a canopy out over the drive at the front door, on two columns at its outer corners
@@ -2082,19 +2112,7 @@
             doorAt = dd;
             if (dt) door(dd, part.base + Math.min(dt.h, fh - 0.2) / 2, doorW, Math.min(dt.h, fh - 0.2), rule.doorType);
             else at(dd, part.base + 1.15, doorW, 2.3, doorK, null, true, 2.2);
-            if (r.features.includes('portico')) {
-              // columns and a flat porch roof over the door
-              const pw = Math.min(len * 0.5, 9) / 2, pd = 1.5, ph = Math.min(fh * Math.min(part.floors, 2), 7.5) - 0.3;
-              const ang = Math.atan2(-ty, tx), mx = dx + nx * pd, my = dy + ny * pd;
-              geo.box(mx, part.base + ph + 0.3, -my, pw + 0.3, 0.3, pd + 0.2, ang, trim);
-              geo.box(mx, part.base + 0.12, -my, pw + 0.3, 0.12, pd + 0.2, ang, shadeRgb(trim, 0.8));
-              let n = Math.max(2, Math.min(6, Math.round(pw)));
-              if (n % 2) n = n < 6 ? n + 1 : n - 1; // an even count, so no column stands in front of the door
-              for (let c = 0; c < n; c++) {
-                const o = -pw + (2 * pw * c) / (n - 1);
-                geo.box(dx + tx * o + nx * (pd * 2 - 0.3), part.base + ph / 2, -(dy + ty * o + ny * (pd * 2 - 0.3)), 0.24, ph / 2, 0.24, ang, trim);
-              }
-            }
+            if (r.features.includes('portico')) portico(geo, dx, dy, tx, ty, nx, ny, len, fh, part.floors, part.base, Math.atan2(-ty, tx), trim);
           }
           if (rule && !rule.windows) continue;
           for (let f = 0; f < part.floors; f++) {
@@ -3220,17 +3238,7 @@
       const angV = Math.atan2(-vd[0], -vd[1]); // a box's local z along the lot's depth
       const gz = (p) => meshGroundAt(p[0], p[1]);
       // a rectangle in the lot's frame, laid on the ground in cells of about 3 m
-      const sheet = (u0, u1, v0, v1, k, lift) => {
-        const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nv = Math.max(1, Math.ceil((v1 - v0) / 3));
-        const Pt = (pu, pv) => {
-          const p = y.world(pu, pv);
-          return w3(p[0], p[1], gz(p) + lift);
-        };
-        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-          const a0 = u0 + ((u1 - u0) * i) / nu, a1 = u0 + ((u1 - u0) * (i + 1)) / nu, c0 = v0 + ((v1 - v0) * j) / nv, c1 = v0 + ((v1 - v0) * (j + 1)) / nv;
-          pave.quad(Pt(a0, c0), Pt(a1, c0), Pt(a1, c1), Pt(a0, c1), k);
-        }
-      };
+      const sheet = (u0, u1, v0, v1, k, lift) => frameSheet(pave, y.world, u0, u1, v0, v1, k, lift);
       sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
       if (y.lane) sheet(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1, asphalt, 0.07);
       if (y.back) sheet(y.back.u0, y.back.u1, y.back.v0, y.back.v1, apronK, 0.07);
@@ -3238,20 +3246,7 @@
       // the gateway: across the sidewalk at its height, then a short ramp down into the yard
       const g0 = y.gate.u0, g1 = y.gate.u1;
       if (y.seg) {
-        const mid = y.world((g0 + g1) / 2, 0), rz = roadZNear(y.seg, mid[0], mid[1]), top = rz + (y.apron > 0.3 && R.dims(y.seg).sidewalk > 0 ? 0.185 : 0.03);
-        const A = (pu, pv, z) => {
-          const p = y.world(pu, pv);
-          return w3(p[0], p[1], z);
-        };
-        const G1 = (pu) => {
-          const p = y.world(pu, 0.9);
-          return w3(p[0], p[1], gz(p) + 0.07);
-        };
-        if (y.apron > 0.05) {
-          pave.quad(A(g0, -y.apron, top), A(g1, -y.apron, top), A(g1, 0, top), A(g0, 0, top), asphalt0);
-          curbLip(pave, A, g0, g1, -y.apron, top, rz, asphalt0);
-        }
-        pave.quad(A(g0, 0, top), A(g1, 0, top), G1(g1), G1(g0), asphalt);
+        gatewayIn(pave, y, g0, g1, 0.9, asphalt0, asphalt);
         sheet(y.court.u0, g0, 0, 0.9, asphalt, 0.07);
         sheet(g1, y.court.u1, 0, 0.9, asphalt, 0.07);
       } else sheet(y.court.u0, y.court.u1, 0, 0.9, asphalt, 0.07);
@@ -3659,35 +3654,13 @@
       const gz = (p) => meshGroundAt(p[0], p[1]);
       const sheet = (u0, u1, v0, v1, k, lift, geo2) => {
         if (u1 - u0 < 0.05 || v1 - v0 < 0.05) return;
-        const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nv = Math.max(1, Math.ceil((v1 - v0) / 3));
-        const Pt = (pu, pv) => {
-          const p = y.world(pu, pv);
-          return w3(p[0], p[1], gz(p) + lift);
-        };
-        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-          const a0 = u0 + ((u1 - u0) * i) / nu, a1 = u0 + ((u1 - u0) * (i + 1)) / nu, c0 = v0 + ((v1 - v0) * j) / nv, c1 = v0 + ((v1 - v0) * (j + 1)) / nv;
-          (geo2 || pave).quad(Pt(a0, c0), Pt(a1, c0), Pt(a1, c1), Pt(a0, c1), k);
-        }
+        frameSheet(geo2 || pave, y.world, u0, u1, v0, v1, k, lift);
       };
       for (const r of y.paved) sheet(r.u0, r.u1, r.v0, r.v1, asphalt, 0.07);
       // entries: across the sidewalk at its height, then down into the lot
       for (const en of y.entries) {
-        if (y.seg) {
-          const mid = y.world((en.u0 + en.u1) / 2, 0), rz = roadZNear(y.seg, mid[0], mid[1]), top = rz + (y.apron > 0.3 && R.dims(y.seg).sidewalk > 0 ? 0.185 : 0.03);
-          const A = (pu, pv, z) => {
-            const p = y.world(pu, pv);
-            return w3(p[0], p[1], z);
-          };
-          const G1 = (pu) => {
-            const p = y.world(pu, y.strip);
-            return w3(p[0], p[1], gz(p) + 0.07);
-          };
-          if (y.apron > 0.05) {
-            pave.quad(A(en.u0, -y.apron, top), A(en.u1, -y.apron, top), A(en.u1, 0, top), A(en.u0, 0, top), asphalt);
-            curbLip(pave, A, en.u0, en.u1, -y.apron, top, rz, asphalt);
-          }
-          pave.quad(A(en.u0, 0, top), A(en.u1, 0, top), G1(en.u1), G1(en.u0), asphalt);
-        } else sheet(en.u0, en.u1, 0, y.strip, asphalt, 0.07);
+        if (y.seg) gatewayIn(pave, y, en.u0, en.u1, y.strip, asphalt, asphalt);
+        else sheet(en.u0, en.u1, 0, y.strip, asphalt, 0.07);
         if (en.v1 > y.strip + 0.05) sheet(en.u0, en.u1, y.strip, en.v1, asphalt, 0.07);
       }
       // the walk along the front: a step up, with its curb face
@@ -4337,6 +4310,24 @@
   }
   // Where a placed object's wheels/base rest: on a roadway or sidewalk, a dock or quay deck, a
   // painted surface or sports ground, else the bare ground (like sports pieces in rebuildSurfaces).
+  // Standing on a road: the roads with their reach boxes (made once per rebuild), and the height at
+  // (x, y) raised to the roadway (+roadLift) or sidewalk (+walkLift) top where one is under it.
+  // A road with no sidewalk has grass beside it.
+  const standRoads = () => D.list('roads.segments').map((sg) => {
+    const gg = R.geo(sg), dm = R.dims(sg);
+    return { sg, poly: gg.poly, dm, box: G.bbox(gg.poly, dm.total / 2 + 0.5) };
+  });
+  function onRoadTop(roads, x, y, z, roadLift, walkLift) {
+    for (const r of roads) {
+      if (x < r.box[0] || x > r.box[2] || y < r.box[1] || y > r.box[3]) continue;
+      const d = G.nearestOnPoly(r.poly, x, y).d;
+      if (d > r.dm.total / 2) continue;
+      const onWalk = d > r.dm.roadway / 2 + 0.05;
+      if (onWalk && !(r.dm.sidewalk > 0)) continue;
+      z = Math.max(z, roadZNear(r.sg, x, y) + (onWalk ? walkLift : roadLift));
+    }
+    return z;
+  }
   function objectStander() {
     const Sf = MB.surfaces, Spt = MB.sports;
     const surf = (Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : [])] : []).filter((sf) => sf.polygon && sf.polygon.length > 2)
@@ -4348,19 +4339,8 @@
       if (surf.some((b) => x >= b.box[0] && x <= b.box[2] && y >= b.box[1] && y <= b.box[3] && P.inShape(b.shape, x, y))) z = g + 0.08;
       const dk = Sf && Sf.deckAt ? Sf.deckAt(x, y) : null;
       if (dk != null) z = Math.max(z, dk);
-      if (!roads) roads = D.list('roads.segments').map((sg) => {
-        const gg = R.geo(sg), dm = R.dims(sg);
-        return { sg, poly: gg.poly, dm, box: G.bbox(gg.poly, dm.total / 2 + 0.5) };
-      });
-      for (const r of roads) {
-        if (x < r.box[0] || x > r.box[2] || y < r.box[1] || y > r.box[3]) continue;
-        const d = G.nearestOnPoly(r.poly, x, y).d;
-        if (d > r.dm.total / 2) continue;
-        const onWalk = d > r.dm.roadway / 2 + 0.05;
-        if (onWalk && !(r.dm.sidewalk > 0)) continue;
-        z = Math.max(z, roadZNear(r.sg, x, y) + (onWalk ? 0.15 : 0.03));
-      }
-      return z;
+      if (!roads) roads = standRoads();
+      return onRoadTop(roads, x, y, z, 0.03, 0.15);
     };
   }
   function rebuildObjects() {
@@ -4662,19 +4642,8 @@
       if (covered(x, y) || list.some((s) => s.polygon && s.polygon.length > 2 && P.inShape({ polygon: s.polygon, holes: s.holes || [] }, x, y))) z = g + 0.105;
       const dk = Sf && Sf.deckAt ? Sf.deckAt(x, y) : null;
       if (dk != null) z = Math.max(z, dk);
-      if (!roadBoxes) roadBoxes = D.list('roads.segments').map((sg) => {
-        const gg = R.geo(sg), dm = R.dims(sg);
-        return { sg, poly: gg.poly, dm, box: G.bbox(gg.poly, dm.total / 2 + 0.5) };
-      });
-      for (const r of roadBoxes) {
-        if (x < r.box[0] || x > r.box[2] || y < r.box[1] || y > r.box[3]) continue;
-        const d = G.nearestOnPoly(r.poly, x, y).d;
-        if (d > r.dm.total / 2) continue;
-        const onWalk = d > r.dm.roadway / 2 + 0.05;
-        if (onWalk && !(r.dm.sidewalk > 0)) continue; // a road with no sidewalk: grass beside it
-        z = Math.max(z, roadZNear(r.sg, x, y) + (onWalk ? 0.17 : 0.07));
-      }
-      return z;
+      if (!roadBoxes) roadBoxes = standRoads();
+      return onRoadTop(roadBoxes, x, y, z, 0.07, 0.17);
     };
     // golf greens: a flagstick in the cup, its flag on the pin (golf.js)
     if (MB.golf) {
