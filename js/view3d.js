@@ -7854,6 +7854,17 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     },
     sea: () => (Tn.exists() ? Tn.seaLevel() : -1e5),
   });
+  // For the engine package (export.js): a building's doors and windows exactly as the 3D view lays
+  // them out (the `wins` records: map x, y, absolute z of the centre, w, h, outward nx, ny, role, use,
+  // up, pn), and the lift of its ground floor above the pad (a house stands on a foundation).
+  // Runs addBuilding into throwaway lists, so it works whether or not the 3D view was ever opened.
+  V3.loadThree = () => loadThree(); // (addBuilding triangulates with THREE.ShapeUtils)
+  V3.openingsOf = function (b) {
+    if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
+    const wins = [];
+    addBuilding(new Geo(false, false), wins, b);
+    return { wins, lift: onFoundation(B.type(b.buildingType), b.resolved) ? FOUND_LIFT : 0 };
+  };
   // What js/walk.js needs from the 3D view (walking around the map as a person).
   V3.walkHost = () => ({
     THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,

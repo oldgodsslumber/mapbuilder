@@ -48,6 +48,10 @@ Readers must ignore files they don't know about.
   v2.
 - `worldVersion` is the editor's internal save version (27 today). It's information only;
   readers must not branch on it.
+- `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
+  building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
+  `generator`.
+- `generator: { app, build }` names the editor build that wrote the package, for tracing bugs.
 
 ### Coordinates and units
 
@@ -272,8 +276,12 @@ that faces the street. `zone` is `null` for a lot drawn by hand.
 
 ### buildings[]
 
-Top level: `{ id, lot, buildingType, designId, groundHeight, center: [x, y], tile, resolved }`,
+Top level: `{ id, key, lot, buildingType, designId, groundHeight, center: [x, y], tile, resolved }`,
 plus editor fields.
+
+- `key` (revision 1) stays the same as long as the building stands on the same lot, even when the
+  editor lays the zone out again and the `id` changes. It is made from the lot's street-front
+  midpoint, to the metre (`"b584_-152"`). Attach game data (missions, owners) to `key`.
 
 - `groundHeight` is the height of the building's flattened pad; **every z in `resolved` is
   relative to it**.
@@ -304,6 +312,36 @@ plus editor fields.
 | `shops` | shopfront rows: `[{ trade, door: "left" \| "right" \| …, awning, sign }]` |
 | `trade` | for single shops: what it sells (`realtor`, `antique`, …) |
 | `design` | design id, when built from `designs[]` |
+| `openings` | every door and window, as the editor draws them (revision 1, below) |
+| `entrances` | the ways in, with stable ids (revision 1, below) |
+| `floorsDetail` | each storey: `{ piece, floor, base, height }`, `base` above `groundHeight`. A house's ground floor stands on a foundation, so its `base` is about 0.5 (revision 1) |
+
+**Openings** (revision 1): every door and window, exactly as the editor's 3D view lays them out.
+`facades` (below) is only the hand-set rules, and is `null` for most generated buildings, so read
+this instead.
+
+```jsonc
+{ "kind": "window",            // window | door
+  "side": "front",             // front | back | side: which way it faces, against resolved.frontDir
+  "piece": 0, "wall": 3,       // massing piece (0 = main, or the whole building without massing) and wall index
+  "x": 3.92,                   // metres along that wall from its first corner, to the opening's centre
+  "z": 1.55,                   // centre height above groundHeight
+  "w": 1.1, "h": 2.1,
+  "at": [590.2, -171.42],      // centre in map space (on the wall's face)
+  "facingDeg": 145.6,          // the way it faces outward
+  "floor": 0,                  // storey index
+  "doorType": "panelled",      // doors: glass | glass-pair | plain | panelled | panelled-pair | garage | roll-up
+  "use": "home",               // windows: the room behind it (home, bedroom, shop, office, dining, cafe, ...)
+  "panes": [3, 2, 0] }         // windows, when set: lights across and down; a third number of 1 = a shopfront with a transom
+```
+
+**Entrances** (revision 1): `{ id, kind, door, at: [x, y], z, facingDeg, floor }`.
+- `kind` is `front`, `back`, `side`, `garage`, `shop` or `service` (a roll-up door).
+- `id` is the kind, numbered when there are several (`back`, `back-2`). Ids are stable for the same
+  building, because the layout is seeded.
+- `door` is the index of its opening in `openings`.
+- `at` is a point on the ground 0.9 m outside the door, and `z` the ground there above
+  `groundHeight`. That's where a character stands to go in.
 
 **Massing** (mansions, winged houses, attached and detached garages):
 `{ main: piece, wings: [piece] }`. Each piece is
@@ -518,7 +556,7 @@ change in `js/export.js` unless noted. Numbers are referenced above.
 7. **Editor fields.** Move `seed`, `overrides`, `locked`, `manual`, `flag`, `pin`, `yard` and
    the segment overrides into one `editor: {}` object per record, so the documented part is
    clean.
-8. **Stable ids for generated records.** Lots and buildings usually keep their ids across
+8. **Stable ids for generated records.** *(Done for buildings in revision 1: `key`.)* Lots and buildings usually keep their ids across
    edits, but not always. For the live link and for game data attached to buildings, add a
    `key` that stays put as long as the building is on the same lot: for example the lot's
    street-front midpoint, which is how the editor itself matches lots.
@@ -532,12 +570,16 @@ change in `js/export.js` unless noted. Numbers are referenced above.
     `biome` to `regionalPack` (`biomeRegions` → `regionalPackRegions`, `meta.baseBiome` →
     `meta.basePack`, `manifest.biomes` → `manifest.regionalPacks`) **in the package only**.
     The editor's own data keeps its keys.
-11. **Version fields.** Add `formatRevision` (0, 1, 2… as optional fields are added within v1)
+11. **Version fields.** *(Done in revision 1.)* Add `formatRevision` (0, 1, 2… as optional fields are added within v1)
     and `generator: { app, build }` so a bug can be traced to the editor version that wrote
     it.
 12. **Specify the remaining pass-through records:** `roads.markings`, `rail.lines`,
     `rail.stations`. Until then they stay "may skip".
-13. **A sample package and a checker.** Commit a small exported map as `samples/` and a script
+13. **A graded heightmap.** The heightmap is the painted ground, so every reader has to grade roads
+    and pads into it again (the Godot importer does; without it a third of Marblehead's road points
+    are buried). The editor already has the graded ground (`Tn.graded()`); ship it as
+    `gradedHeightmapFile` too.
+14. **A sample package and a checker.** Commit a small exported map as `samples/` and a script
     that checks a package against this document. Importers can test against both.
 
 When these are done, this document drops "Draft" and v1 is frozen.

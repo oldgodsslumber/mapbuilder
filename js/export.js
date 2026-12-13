@@ -150,9 +150,11 @@
     opts = opts || {};
     const w = D.world, Tn = MB.terrain, TG = MB.treegen, M = MB.markings, Rail = MB.rail;
     if (Tn.exists()) await Tn.flush();
+    if (MB.view3d && MB.view3d.loadThree) await MB.view3d.loadThree(); // buildings' openings are laid out by the 3D view's code
     const zAt = (x, y) => r2(Tn.groundAt(x, y));
     const out = {
-      format: 'open-world-map-builder/engine-package', formatVersion: 1, worldVersion: w.version,
+      format: 'open-world-map-builder/engine-package', formatVersion: 1, formatRevision: Ex.FORMAT_REVISION, worldVersion: w.version,
+      generator: { app: 'open-world-map-builder', build: Ex.build_id() },
       meta: Object.assign({}, w.meta, { exported: new Date().toISOString() }),
       coordinates: { units: 'meters', x: 'east', y: 'north', z: 'up', origin: 'map centre', angles: 'degrees, anticlockwise from east' },
       styleLibrary: U.clone(w.styleLibrary),
@@ -246,9 +248,13 @@
     };
     out.zones = U.clone(w.zones);
     out.lots = U.clone(w.lots);
+    const keys = new Map();
     out.buildings = w.buildings.filter((b) => b.resolved && b.resolved.footprint.length >= 3).map((b) => {
       const c = P.centroid(b.resolved.footprint);
-      return Object.assign(U.clone(b), { groundHeight: r2(MB.surfaces && MB.surfaces.liftPad ? MB.surfaces.liftPad(b, Tn.padHeight(b)) : Tn.padHeight(b)), center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
+      const gh = r2(MB.surfaces && MB.surfaces.liftPad ? MB.surfaces.liftPad(b, Tn.padHeight(b)) : Tn.padHeight(b));
+      const o = Object.assign(U.clone(b), { key: Ex.buildingKey(b, keys), groundHeight: gh, center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
+      Object.assign(o.resolved, Ex.openingsOf(b, gh)); // openings, entrances, floorsDetail (ENGINE_BUILDINGS_PLAN.md phase 1)
+      return o;
     });
     out.designs = U.clone(w.designs);
     out.vehicleDesigns = U.clone(w.vehicleDesigns || []);
@@ -422,6 +428,108 @@ Trees
   (trees per 100 square metres), a clearing amount, a seed and a weighted species mix,
   ready for the engine's own foliage tools.
 `;
+
+  // ---- doors, windows, entrances and storeys (ENGINE_BUILDINGS_PLAN.md phase 1) ------------------
+  // The 3D view works every opening out (view3d.js addBuilding); the package writes them down, so an
+  // engine can cut real holes, hang real doors and know where the ways in are.
+  Ex.FORMAT_REVISION = 1; // 1: buildings gain key, resolved.openings / entrances / floorsDetail; generator
+  Ex.build_id = () => {
+    const el = document.querySelector('script[src*="js/export.js"]');
+    const m = el && /[?&]v=([^&]+)/.exec(el.getAttribute('src'));
+    return m ? m[1] : 'dev';
+  };
+  // the view3d role numbers (see its window shader): < 1.45 glass, 1.45..2.45 people's doors,
+  // 2.55..2.7 garage doors, 2.7..2.9 roll-up doors, 3 signs (not openings)
+  const DOOR_TYPES = [[1.6, 'glass'], [1.85, 'glass-pair'], [2.1, 'plain'], [2.3, 'panelled'], [2.45, 'panelled-pair'], [2.7, 'garage'], [2.9, 'roll-up']];
+  // what the editor paints behind a window (view3d roomUse), by its whole number
+  const USES = ['none', 'shop', 'office', 'workshop', 'school', 'church', 'fast-food', 'dining', 'home', 'store', 'cafe', 'seafood', 'dining', 'books-antiques', 'boutique', 'marine', 'realtor', 'banking-hall'];
+  const ccwOf = (poly) => {
+    let a = 0;
+    for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; }
+    return a > 0;
+  };
+  // A key that stays put while the building stands on the same lot (WORLD_FORMAT_V1.md 12.8): from
+  // the lot's street-front midpoint (how the editor itself matches lots after a re-layout), else the
+  // building's own centre; to the metre.
+  Ex.buildingKey = function (b, seen) {
+    const lot = b.lot && D.get('lots', b.lot);
+    let p;
+    if (lot && lot.front && lot.front.length === 2) p = [(lot.front[0][0] + lot.front[1][0]) / 2, (lot.front[0][1] + lot.front[1][1]) / 2];
+    else p = P.centroid(b.resolved.footprint);
+    let k = 'b' + Math.round(p[0]) + '_' + Math.round(p[1]);
+    const n = seen.get(k) || 0;
+    seen.set(k, n + 1);
+    if (n) k += '_' + (n + 1);
+    return k;
+  };
+  Ex.openingsOf = function (b, groundHeight) {
+    const V3 = MB.view3d, r = b.resolved;
+    const got = V3 && V3.openingsOf ? V3.openingsOf(b) : null;
+    if (!got) return { openings: [], entrances: [], floorsDetail: [] };
+    const pieces = r.massing && r.massing.main ? [r.massing.main].concat(r.massing.wings || []) : [r];
+    const fd = r.frontDir || [0, 1];
+    // storeys: the ground floor of a house is lifted onto its foundation
+    const floorsDetail = [];
+    pieces.forEach((pc, pi) => {
+      const fh = pc.floorHeight || r.floorHeight || 3, z = pc.z || 0, base = z + (z ? 0 : got.lift);
+      for (let f = 0; f < (pc.floors || 1); f++) floorsDetail.push({ piece: pi, floor: f, base: r2(base + f * fh), height: r2(fh) });
+    });
+    const walls = [];
+    pieces.forEach((pc, pi) => {
+      const fp = pc.footprint || [];
+      const sg = ccwOf(fp) ? 1 : -1;
+      for (let i = 0; i < fp.length; i++) {
+        const a = fp[i], c = fp[(i + 1) % fp.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (len < 0.05) continue;
+        const tx = (c[0] - a[0]) / len, ty = (c[1] - a[1]) / len;
+        walls.push({ pi, i, a, tx, ty, len, nx: ty * sg, ny: -tx * sg, base: (pc.z || 0) + ((pc.z || 0) ? 0 : got.lift), fh: pc.floorHeight || r.floorHeight || 3 });
+      }
+    });
+    const openings = [], entrances = [];
+    for (const wn of got.wins) {
+      const role = wn.role != null ? wn.role : wn.solid ? 2.2 : 1;
+      if (role > 2.95 || !(wn.w > 0) || !(wn.h > 0)) continue; // signs
+      const door = role >= 1.45;
+      // the wall it sits in: facing the same way, within a hand of its plane, along its length
+      let best = null, bd = 0.7;
+      for (const wl of walls) {
+        if (wl.nx * wn.nx + wl.ny * wn.ny < 0.95) continue;
+        const dx = wn.x - wl.a[0], dy = wn.y - wl.a[1], along = dx * wl.tx + dy * wl.ty, off = Math.abs(dx * wl.nx + dy * wl.ny);
+        if (along < -0.2 || along > wl.len + 0.2 || off >= bd) continue;
+        bd = off;
+        best = { wl, along };
+      }
+      const z = wn.z - groundHeight;
+      const side = (wn.nx * fd[0] + wn.ny * fd[1]) > 0.7 ? 'front' : (wn.nx * fd[0] + wn.ny * fd[1]) < -0.7 ? 'back' : 'side';
+      const wl = best && best.wl, base = wl ? wl.base : got.lift, fh = wl ? wl.fh : r.floorHeight || 3;
+      const floor = Math.max(0, Math.floor((z - wn.h / 2 - base + 0.3) / fh));
+      const u = Math.floor(wn.use || 0);
+      const o = {
+        kind: door ? 'door' : 'window', side, piece: wl ? wl.pi : null, wall: wl ? wl.i : null, x: wl ? r2(best.along) : null,
+        z: r2(z), w: r2(wn.w), h: r2(wn.h), at: [r2(wn.x), r2(wn.y)], facingDeg: r2((Math.atan2(wn.ny, wn.nx) * 180) / Math.PI), floor,
+      };
+      if (door) o.doorType = (DOOR_TYPES.find(([lim]) => role < lim) || [0, 'plain'])[1];
+      else {
+        o.use = u === 8 && wn.up ? 'bedroom' : USES[u] || 'none'; // a house's upstairs windows are bedrooms
+        if (wn.pn) o.panes = wn.pn.slice();
+      }
+      openings.push(o);
+      // a door at the bottom of its storey on the ground floor is a way in
+      const wayIn = door && (o.doorType === 'roll-up' ? z - wn.h / 2 < base + 0.6 : floor === 0);
+      if (wayIn) {
+        const out = 0.9, ax = wn.x + wn.nx * out, ay = wn.y + wn.ny * out;
+        const kind = o.doorType === 'garage' ? 'garage' : o.doorType === 'roll-up' ? 'service' : r.shops || (r.trade && side === 'front') || /glass/.test(o.doorType) && side === 'front' ? 'shop' : side === 'front' ? 'front' : side === 'back' ? 'back' : 'side';
+        entrances.push({ id: kind, kind, door: openings.length - 1, at: [r2(ax), r2(ay)], z: r2(MB.terrain.groundAt(ax, ay) - groundHeight), facingDeg: o.facingDeg, floor: 0 });
+      }
+    }
+    // ids: front, front-2, back ... (stable for the same building, because the layout is seeded)
+    const count = {};
+    for (const e of entrances) {
+      count[e.kind] = (count[e.kind] || 0) + 1;
+      if (count[e.kind] > 1) e.id = e.kind + '-' + count[e.kind];
+    }
+    return { openings, entrances, floorsDetail };
+  };
 
   // The package as a list of files: [{path, data: Uint8Array}]
   Ex.package = async function (opts) {
