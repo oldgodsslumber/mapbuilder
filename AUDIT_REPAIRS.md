@@ -99,22 +99,25 @@ arrow-key nudges into one undo step. Notes:
 
 All regression tests pass on ?v=201. cne4 and cne5 log the known 502 from the tile server.
 
-## 4. Larger refactors, left for now ⏸
+## 4. Larger refactors
 
-These are real duplication, but each touches output that every map depends on (lot frames, roof
-data, building geometry) or all three designers at once. Merging them is a project of its own, best
-done one at a time with byte-for-byte comparisons of `resolved` and the 3D scene. Listed so they
-are not lost:
+Each one was checked against a before/after dump on a copy of Marblehead with `Math.random` seeded,
+so the run is repeatable (two runs of the same code compare identical). The dump covers every
+building's `resolved` outline (plus 25 synthetic designs with sections), driveways, yards, pads,
+gardens, porches, parking and access, and a hash of every mesh in the 3D scene.
 
-- the lot frame (front edge, u/v, extents) built seven ways across buildings, furniture, garden, access;
-- roof output and facade mapping copied three times in `B.resolveWith`;
-- `buildYards` / `buildPads` copied helpers; portico and awning twice in `addBuilding`; `objectStander` vs `standOn`;
-- one shared designer shell (modal, keys, preview lifetime) and one turntable for both previews;
-- vehicle geometry plumbing across vehicles / vehicle-designs / vehicle-fits;
-- the polyline-tool code shared by fences and footpaths;
-- card coverage and ring-distance helpers across terrain / landgen / refcards;
-- road station/side helpers across furniture and access;
-- curved highway ramps split at the wrong place (graph `t` vs ramp geometry): needs a base-geometry hook in graph.js, medium risk;
-- per-item caches for surfaces, fences, yards and pads in the 3D view, and the O(n²) neighbour scan in `rebuildRoads`;
-- media.js picture bytes held for the session (another tab may share them; needs care);
-- native colour inputs in the Building and Vehicle designers vs the shared colour picker.
+| What | Result |
+|---|---|
+| the lot frame (front edge, u/v, extents) built six ways across buildings, furniture, garden, access | ✅ `B.frontFrame(lot)`; identical |
+| road station/side helpers across furniture and access | ✅ `R.stationAt(geo, x, y)` + furniture `frontage()`; identical |
+| roof output and facade mapping copied in `B.resolveWith` | ✅ `roofOn()` (3 copies), `facadeOf()` (2); identical incl. design sections |
+| `buildYards` / `buildPads` helpers; portico and awning twice; `objectStander` vs `standOn` | ✅ `frameSheet`, `gatewayIn`, `portico`, `shopAwning`, `onRoadTop`; 3D identical |
+| one designer shell and one turntable for the previews | ✅ `MB.ui.designerShell`, view3d `turntable()`; preview pixels identical, listeners/Esc/undo keys as before |
+| vehicle geometry plumbing across vehicles / vehicle-designs / vehicle-fits | ✅ `Ve.pack`, `Ve.emitShape`, `Ve.placer`, `Ve.frame`; float32-identical. Left alone: free-shape vs fitted primitives (they differ), the bonnet line (different formulas) |
+| the polyline-tool code shared by fences and footpaths | ✅ `T.makePolylineTool`, `T.polylineKind` in tools.js; UI-driven before/after dump identical (−47 lines net) |
+| card coverage and ring-distance helpers across terrain / landgen / refcards | ✅ `Ref.ringDist`, `Ref.stampedAt`, `Ref.feather`, `Ref.cover`; stamp/generate/preview identical |
+| curved highway ramps split at the wrong place | ✅ fixed: graph.js keeps its own flattening (`R.baseGeo`) and maps the drawn ramp to `t` at the same distance along (was up to 5.7 m off; now under 3 mm). Other roads identical |
+| the O(n²) neighbour scan in `rebuildRoads` | ✅ grid of road boxes, same roads in the same order; identical |
+| per-item 3D caches for surfaces, fences, yards and pads | ⏸ measured on Marblehead: a surface or fence edit rebuilds in ~28 ms, so a cache buys nothing yet. A road edit costs ~690 ms (furniture ~290 ms of it); worth a look if road editing feels slow on a big map |
+| media.js picture bytes held for the session | ✅ copies the open map and its undo history no longer use are let go on load and after edits; the shared store is never touched, and a copy whose store write failed is kept |
+| native colour inputs in the Building and Vehicle designers | ✅ the shared colour picker (regional pack and classic colours, car paints, colours on the map, recent, custom, eyedropper); commits on close as before |
