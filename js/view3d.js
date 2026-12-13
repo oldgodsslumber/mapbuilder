@@ -2472,9 +2472,30 @@
       else put(0.05, w.z + w.h / 2 + 0.11 + 0.045, fw + (isDoor ? 0.12 : 0.07), isDoor ? 0.06 : 0.045, 0.05, k);
     }
   }
+  // An offset ring (P.offset) can come back starting at another corner, or wound the other way,
+  // than the outline it was made from; joining corner i to corner i then draws long diagonal
+  // wedges across the wall (a colonial with a projecting front block). Turn and, if need be,
+  // reverse the ring so each of its corners lines up with the nearest corner of the outline.
+  function alignRing(ring, poly) {
+    const n = ring.length;
+    let best = 0, bestRev = false, bd = Infinity;
+    for (const rev of [false, true]) {
+      for (let s = 0; s < n; s++) {
+        let d = 0;
+        for (let i = 0; i < n && d < bd; i++) {
+          const q = ring[rev ? (s - i + n * 2) % n : (s + i) % n], p = poly[i];
+          d += (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2;
+        }
+        if (d < bd) { bd = d; best = s; bestRev = rev; }
+      }
+    }
+    if (best === 0 && !bestRev) return ring;
+    return Array.from({ length: n }, (_, i) => ring[bestRev ? (best - i + n * 2) % n : (best + i) % n]);
+  }
   // the thin ledge between an outer ring and the wall it stands proud of, so it never shows a gap
   function capRing(geo, outer, inner, z, k) {
     if (outer.length !== inner.length) return;
+    outer = alignRing(outer, inner);
     for (let i = 0; i < outer.length; i++) {
       const j = (i + 1) % outer.length;
       geo.quad(w3(inner[i][0], inner[i][1], z), w3(inner[j][0], inner[j][1], z), w3(outer[j][0], outer[j][1], z), w3(outer[i][0], outer[i][1], z), k);
