@@ -249,7 +249,7 @@
     if (depth < 9 || be.u1 - be.u0 < (B.BOATS.includes(B.character(B.type(b.buildingType))) ? 6 : 10)) return null;
     const rng = U.mulberry32(B.hash('yard|' + b.id + '|' + (b.seed | 0)));
     const kind = B.character(B.type(b.buildingType)), boat = B.BOATS.includes(kind), fish = kind === 'fishhouse', shop = kind === 'workshop' || fish || boat;
-    const out = { world, local, kind, boat, boatDoors: [], court: null, lane: null, gate: null, office: 'lo', docks: [], bays: [], trailers: [], stalls: [], lights: [], fences: [], props: [], back: null, wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
+    const out = { world, local, kind, boat, boatDoors: [], court: null, lane: null, gate: null, office: 'lo', docks: [], bays: [], backBays: [], backV: be.v1, trailers: [], stalls: [], lights: [], fences: [], props: [], back: null, wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
     const prop = (t, pu, pv, along, len, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len, w, h, color });
     const any = (l) => l[Math.floor(rng() * l.length)];
     const seg = lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
@@ -326,6 +326,42 @@
       prop('icebox', (be.u0 + be.u1) / 2 - inward * 2.4, be.v0 - 0.6, false, 1.6, 0.8, 1.0, '#eef2f4');
       prop('buoys', (be.u0 + be.u1) / 2 + inward * 1.6, be.v0 - 0.05, false, Math.min(2.4, (be.u1 - be.u0) / 4), 0.1, 2.5, '#8a7a65');
     }
+    // a fish pier (type.waterfront): a wooden pier on piles from behind the shed out past the
+    // shoreline, traps and an ice chest on its deck, cleats along it, a lobster boat tied up alongside
+    out.pier = null;
+    const wty = B.type(b.buildingType);
+    if (wty && wty.waterfront) {
+      const wb = B.waterBehind(lot);
+      if (wb) {
+        const pw = 6.5, cu = U.clamp((be.u0 + be.u1) / 2, lu0 + pw / 2, lu1 - pw / 2), pv0 = be.v1 - 0.5;
+        const pv1 = Math.min(pv0 + 80, Math.max(pv0 + 12, wb.start + 14 + rng() * 12));
+        const poly = [world(cu - pw / 2, pv0), world(cu + pw / 2, pv0), world(cu + pw / 2, pv1), world(cu - pw / 2, pv1)];
+        const deck = MB.surfaces.deckLevel({ polygon: poly }, { raised: 1.2 });
+        if (deck != null) {
+          out.pier = { u0: cu - pw / 2, u1: cu + pw / 2, v0: pv0, v1: pv1, polygon: poly, deck, water: deck - 1.2, angle: (Math.atan2(u[1], u[0]) * 180) / Math.PI };
+          // the back wall opens onto the pier: a big garage door where the pier meets it, and a
+          // second one, or a person door, beside it if the wall is wide enough
+          const bw2 = be.u1 - be.u0, dw = Math.min(3.6, bw2 - 2.4);
+          if (dw >= 2.4) {
+            const du = U.clamp(cu, be.u0 + 1 + dw / 2, be.u1 - 1 - dw / 2);
+            out.backBays.push({ u: du, w: dw });
+            const lo = du - dw / 2 - be.u0, hi = be.u1 - (du + dw / 2), sd = hi >= lo ? 1 : -1, room = Math.max(lo, hi);
+            if (room >= dw + 1.6) out.backBays.push({ u: du + sd * (dw + 0.9), w: dw });
+            else if (room >= 2) out.backBays.push({ u: du + sd * (dw / 2 + 0.4 + 0.55), w: 0.95, man: true });
+          }
+          const on = (t, pu, pv, along, l, w, h, color) => { prop(t, pu, pv, along, l, w, h, color); out.props[out.props.length - 1].z = deck; };
+          for (let pv = pv0 + 3; pv < pv1 - 1; pv += 6) for (const sd of [-1, 1]) on('bollard', cu + sd * (pw / 2 - 0.35), pv, false, 0.2, 0.2, 0.45, '#2a2c30');
+          on('traps', cu - pw / 2 + 0.7, Math.min(pv1 - 3, pv0 + 6 + rng() * 8), true, 4, 0.6, 0.42 * (2 + Math.floor(rng() * 2)), '#3f7a4a');
+          on('icebox', cu + pw / 2 - 1.1, pv1 - 2.5, false, 1.6, 0.8, 1.0, '#eef2f4');
+          // a lobster boat tied up alongside, where the pier stands in the water
+          const side = rng() < 0.5 ? 1 : -1, bl = 10 + rng() * 2, bv = Math.max(wb.start + bl / 2 + 2, pv1 - bl / 2 - 1.5);
+          if (bv + bl / 2 <= pv1 + 2) {
+            prop('boat', cu + side * (pw / 2 + 2.1), bv, true, bl, 3.6, 1.5, any(['#f2efe6', '#f2efe6', '#2f6db3', '#2f8a4a', '#c8302a', '#e3a91c']));
+            Object.assign(out.props[out.props.length - 1], { z: deck - 1.2, stand: 'float', style: 'power', bow: 1 });
+          }
+        }
+      }
+    }
     // a workshop keeps a container or two down a side of the building, if there is room
     if (shop && !boat && !fish) {
       const sideGap = laneLo ? gapLo : gapHi, su = laneLo ? be.u0 - 1.4 : be.u1 + 1.4;
@@ -398,6 +434,31 @@
       run.push(q.slice());
     }
     flush();
+    // a fish pier's yard: no fence across the pier, nor out past the shoreline
+    if (out.pier) {
+      const wb = B.waterBehind(lot), pr = out.pier;
+      const keep = (pt) => { const q = local(pt); return !(wb && q[1] > wb.start - 1) && !(q[0] > pr.u0 - 0.4 && q[0] < pr.u1 + 0.4 && q[1] > pr.v0 - 1); };
+      const cut = [];
+      for (const line of out.fences) {
+        let cur = [];
+        for (let i = 0; i < line.length - 1; i++) {
+          const p0 = line[i], p1 = line[i + 1], n = Math.max(1, Math.ceil(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 1));
+          for (let j = i ? 1 : 0; j <= n; j++) {
+            const pt = [p0[0] + ((p1[0] - p0[0]) * j) / n, p0[1] + ((p1[1] - p0[1]) * j) / n];
+            if (keep(pt)) cur.push(pt);
+            else { if (cur.length > 1) cut.push(cur); cur = []; }
+          }
+        }
+        if (cur.length > 1) cut.push(cur);
+      }
+      // (back to corners only: the fence draws a post at every point)
+      const corners = (l) => l.filter((pt, i) => {
+        if (i === 0 || i === l.length - 1) return true;
+        const a2 = l[i - 1], c2 = l[i + 1];
+        return Math.abs((pt[0] - a2[0]) * (c2[1] - pt[1]) - (pt[1] - a2[1]) * (c2[0] - pt[0])) > 0.02;
+      });
+      out.fences = cut.map(corners);
+    }
     if (geo) {
       const p = world((out.gate.u0 + out.gate.u1) / 2, 0), nn = G.nearestOnPoly(geo.poly, p[0], p[1]);
       out.s = geo.cum[nn.i] + (geo.cum[nn.i + 1] - geo.cum[nn.i]) * nn.f;
@@ -529,6 +590,7 @@
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
     if (y.back) out.push({ kind: 'court', polygon: box(y.back.u0, y.back.u1, y.back.v0, y.back.v1) });
+    if (y.pier) out.push({ kind: 'pier', polygon: y.pier.polygon });
     for (const t of y.trailers) out.push({ kind: 'trailer', polygon: box(t.u - 1.3, t.u + 1.3, y.wall.v - 0.5 - t.len, y.wall.v - 0.5) });
     for (const o of y.props) {
       if (o.t === 'tank') {
@@ -553,6 +615,18 @@
     return out;
   };
 
+
+  // For the 3D view: each fish pier as a wooden dock surface (surfaces.js draws its deck and piles)
+  F.pierSurfaces = function () {
+    const out = [];
+    for (const b of D.list('buildings')) {
+      const t = B.type(b.buildingType);
+      if (!t || !t.waterfront) continue;
+      const y = F.yard(b);
+      if (y && y.pier) out.push({ polygon: y.pier.polygon, holes: [], angle: y.pier.angle, _type: { pat: 'plank', color: '#8a6d4b', raised: 1.2 } });
+    }
+    return out;
+  };
 
   // ---- business lots -------------------------------------------------------------------------
 
@@ -844,9 +918,9 @@
           ctx.beginPath();
           V.tracePoly(ctx, sh.polygon);
           ctx.closePath();
-          ctx.fillStyle = sh.kind === 'prop' ? sh.color : sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : sh.kind === 'walk' ? '#b3b0a8' : sh.kind === 'lot' ? '#63666c' : '#5c5f64';
+          ctx.fillStyle = sh.kind === 'prop' ? sh.color : sh.kind === 'pier' ? '#8a6d4b' : sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : sh.kind === 'walk' ? '#b3b0a8' : sh.kind === 'lot' ? '#63666c' : '#5c5f64';
           ctx.fill();
-          if (sh.kind === 'trailer' || sh.kind === 'stall' || sh.kind === 'prop') {
+          if (sh.kind === 'trailer' || sh.kind === 'stall' || sh.kind === 'prop' || sh.kind === 'pier') {
             ctx.strokeStyle = sh.kind === 'stall' ? '#d9d9d2' : '#3a3936';
             ctx.lineWidth = 0.8 / z;
             ctx.stroke();

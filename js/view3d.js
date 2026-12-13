@@ -2196,6 +2196,7 @@
     if (r.sections && !b._sec) hideCovered(wins, winStart, [{ poly: fp, z0, top, r }, ...r.sections.filter((s) => !s.detached).map((s) => ({ poly: ccw(s.footprint), z0: z0 + s.z, top: z0 + s.z + s.height, r: s }))]);
     const yd = !rules && !b._sec && MB.furniture && MB.furniture.yard ? MB.furniture.yard(b) : null;
     if (yd && (yd.docks.length || yd.bays.length || (yd.boatDoors && yd.boatDoors.length))) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
+    if (yd && yd.backBays && yd.backBays.length) backDoors(wins, winStart, fp, r, yd, z0, fh, trim);
     const pd = !rules && !b._sec && MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
     if (pd && pd.window) driveWindow(geo, wins, winStart, pd, z0, trim, col(pd.brand));
     if (!lowDetail && fk !== 'band' && !(B.character(type) === 'office' && r.floors > 6)) windowTrim(geo, wins, winStart, wc, r.wallMaterial, wallCol); // office towers and glass fronts have none
@@ -2418,6 +2419,33 @@
       const d = along(w0 + ((ow - 2.6) * (k + 0.5)) / nwin);
       at(d, z0 + 1.6, 1.5, 1.3, glass, trim, 1, { use: 2 + 0.01 * k });
       if (r.height > 5.2 && r.floors < 2) at(d, z0 + Math.min(r.height - 1.3, 4.4), 1.5, 1.2, glass, trim, 1, { use: 2 + 0.01 * k });
+    }
+  }
+  // A fish house's back wall, where its pier runs out (furniture.js yard: backBays): sectional
+  // garage doors in the trim's paint, and maybe a person door; the windows there go.
+  function backDoors(wins, from, fp, r, yd, z0, fh, trim) {
+    const fd = r.frontDir;
+    const bi = fd ? frontWallOf(fp, [-fd[0], -fd[1]]) : -1;
+    if (bi < 0) return;
+    const a = fp[bi], q = fp[(bi + 1) % fp.length], len = Math.hypot(q[0] - a[0], q[1] - a[1]);
+    const tx = (q[0] - a[0]) / len, ty = (q[1] - a[1]) / len, nx = ty, ny = -tx;
+    const along = (pu) => {
+      const p = yd.world(pu, yd.backV);
+      return (p[0] - a[0]) * tx + (p[1] - a[1]) * ty;
+    };
+    const clear = (d, hw, ztop) => {
+      for (let i = wins.length - 1; i >= from; i--) {
+        const w = wins[i];
+        if (w.nx * nx + w.ny * ny > 0.99 && Math.abs((w.x - a[0]) * nx + (w.y - a[1]) * ny) < 0.3 && w.z - w.h / 2 < ztop && Math.abs((w.x - a[0]) * tx + (w.y - a[1]) * ty - d) < hw + w.w / 2) wins.splice(i, 1);
+      }
+    };
+    const paint = shadeRgb(trim, 0.94), frame = shadeRgb(trim, 0.8); // the trim's paint, so the doors read against any siding
+    for (const bb of yd.backBays) {
+      const d = along(bb.u);
+      if (d - bb.w / 2 < 0.3 || d + bb.w / 2 > len - 0.3) continue;
+      const h = bb.man ? 2.1 : Math.min(fh - 0.6, 3.4);
+      clear(d, bb.w / 2 + 0.25, z0 + h + 0.3);
+      wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z: z0 + h / 2, w: bb.w, h, nx, ny, k: paint, frame, solid: true, role: bb.man ? 2.2 : 2.6 });
     }
   }
   // Sills under the windows and caps over windows and doors: painted boards on a sided wall,
@@ -3818,7 +3846,7 @@
   }
   const TERRACE_UP = 0.12; // a restaurant patio's pavers stand this far up off the lot
   function yardProp(geo, y, o, angV, gz, veh) {
-    const c = y.world(o.u, o.v), g = gz(c), k = col(o.color);
+    const c = y.world(o.u, o.v), g = o.z != null ? o.z : gz(c), k = col(o.color); // (o.z: on a pier's deck, or afloat)
     // which way a vehicle faces: down the lot's depth, or across it (o.along === false) in a stall
     // laid sideways, nose toward o.face (+1 = +u, -1 = -u)
     let angCar = angV;
@@ -4040,7 +4068,7 @@
     if (o.t === 'boat' || o.t === 'frame') {
       const L = o.len, Bm = o.w, H = o.h, st = o.style || 'power', skiff = st === 'skiff', frame = o.t === 'frame';
       const keelD = o.keel ? L * 0.13 + 0.3 : 0;
-      const base = frame ? 0.55 : o.stand === 'trailer' ? 0.62 : o.stand === 'horses' ? 0.78 : o.keel ? keelD + 0.28 : 0.85; // the hull's lowest point, up off the ground
+      const base = frame ? 0.55 : o.stand === 'float' ? -0.3 : o.stand === 'trailer' ? 0.62 : o.stand === 'horses' ? 0.78 : o.keel ? keelD + 0.28 : 0.85; // the hull's lowest point, up off the ground
       const N = 9, tr = skiff ? 0.62 : o.keel ? 0.62 : 0.86; // the transom's share of the beam
       const sec = [];
       for (let i = 0; i <= N; i++) {
@@ -4381,7 +4409,7 @@
   function rebuildSurfaces() {
     dropKind('surface');
     const Sf = MB.surfaces, Spt = MB.sports, fields = Spt ? D.list('sports') : [];
-    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : [])] : [];
+    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : []), ...(MB.furniture && MB.furniture.pierSurfaces ? MB.furniture.pierSurfaces() : [])] : [];
     if (!list.length && !fields.length) return; // pieces with no ground of their own still stand
     const tS = performance.now();
     const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);

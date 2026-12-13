@@ -1,6 +1,6 @@
 # Coastal New England regional pack — plan
 
-Status: **phases A–C built** (2026-12-13); D (fish pier) to do. Second regional pack to get its own buildings, after Old Town Marblehead.
+Status: **all phases built** (A–D, 2026-12-13). Second regional pack to get its own buildings, after Old Town Marblehead.
 
 ## Why this one next
 
@@ -125,3 +125,19 @@ Suggested order, one commit each:
 - `type.odds.cupola` now works for any type, not only homes (the mill's stair tower).
 - Lots: office 18×30 / 20×30 / 26×34, industrial 26×40 / 36×50 / 50×70.
 - Migration 24 → 25 adds the types and lots and re-types offices and works.
+
+## Phase D as built
+
+- Fish pier (`cne-fish-pier`, `fishhouse` character, wharf trade): industrial low/medium/high, but
+  only on lots where the water comes up behind (`type.waterfront`, checked by `B.waterBehind`,
+  which samples the ground past the back of the lot against sea level / water polygons; cached per
+  lot and dropped when water or terrain changes).
+- The yard builds a 6.5 m plank pier on piles from the back of the fish house out over the water
+  (12–80 m, ending about 14–26 m past the shoreline), bollards along both edges, traps and an ice
+  chest on the deck, and a lobster boat floating alongside (`stand: 'float'`, props take `z`).
+- The fish house's back wall, where the pier meets it, gets a sectional garage door in the trim's
+  paint, and a second one or a person door beside it if the wall is wide enough (`yard.backBays`).
+- The pier is drawn by the raised-dock surface code (`F.pierSurfaces()`), and in 2D as a plank
+  strip. The lot fence is trimmed at the shoreline and around the pier.
+- Migration 25 → 26 adds the type and re-types works.
+

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 25;
+  const VERSION = 26;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -75,6 +75,18 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 25 -> 26: Coastal New England's fish pier (a fish house with a wooden pier out over the
+    // water, on industrial lots that run down to it). Works pick their type again.
+    25(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'cne-fish-pier');
+      if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+      if ((w.buildings || []).length && (w.zones || []).some((z) => z.use === 'industrial')) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'industrial'])];
+        w.pendingRelook = true;
+      }
+    },
     // 24 -> 25: Coastal New England's offices (captain's-house offices, shingled professional
     // buildings, brick bank blocks, converted mills) and fisheries (lobster pounds, bait shops,
     // fish processors, cold storage, a cannery); their lot sizes. Offices and works pick again.

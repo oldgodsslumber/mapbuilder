@@ -119,8 +119,54 @@
       });
       if (fits.length) cands = fits;
     }
+    // a type built out over the water (type.waterfront: a fish pier) only where the lot runs down to it
+    if (cands.some((c) => !!(D.get(TYPES, c.v) || {}).waterfront)) {
+      const wet = !!B.waterBehind(lot), keep = cands.filter((c) => wet || !(D.get(TYPES, c.v) || {}).waterfront);
+      if (keep.length) cands = keep;
+    }
     return cands.length ? B.pick(B.rng(seed, 'type'), cands) : types[0].id;
   };
+
+  // Does the water come up to the back of this lot? Looks from the middle of the lot out past its
+  // back line (up to 40 m) for ground under the sea or inside a pond, river or bay drawn as water.
+  // {a, u, v, len, back, start}: the lot's frame (a on the street line, u along it, v into the lot),
+  // its depth, and how far in the water begins; null when it doesn't.
+  const WET = new WeakMap();
+  B.waterBehind = function (lot) {
+    if (!lot || !lot.front || lot.front.length < 2 || !lot.polygon) return null;
+    const c = WET.get(lot.polygon);
+    const tv = MB.terrain ? MB.terrain.version : 0;
+    if (c && c.f === lot.front && c.wv === waterVersion && c.tv === tv) return c.value;
+    const value = findWater(lot);
+    WET.set(lot.polygon, { f: lot.front, wv: waterVersion, tv, value });
+    return value;
+  };
+  let waterVersion = 0;
+  D.on('op', (op) => { if (!op || !op.path || /^water|^terrain/.test(op.path)) waterVersion++; });
+  D.on('load', () => waterVersion++);
+  function findWater(lot) {
+    const Tn = MB.terrain, [a, e] = lot.front, len = G.dist(a[0], a[1], e[0], e[1]);
+    if (len < 4) return null;
+    const u = [(e[0] - a[0]) / len, (e[1] - a[1]) / len];
+    let v = [-u[1], u[0]];
+    const cen = P.centroid(lot.polygon);
+    if ((cen[0] - a[0]) * v[0] + (cen[1] - a[1]) * v[1] < 0) v = [-v[0], -v[1]];
+    let back = 0;
+    for (const p of lot.polygon) back = Math.max(back, (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]);
+    const has = Tn && Tn.exists(), sea = has ? Tn.seaLevel() : -Infinity;
+    const waters = D.list('water').filter((w) => w.polygon && w.polygon.length > 2).map((w) => ({ shape: { polygon: w.polygon, holes: w.holes || [] }, box: G.bbox(w.polygon), level: Tn ? Tn.waterLevel(w) : 0 }));
+    const wet = (x, y) => {
+      let lv = sea, inPoly = false;
+      for (const w of waters) if (x >= w.box[0] && x <= w.box[2] && y >= w.box[1] && y <= w.box[3] && P.inShape(w.shape, x, y)) { lv = Math.max(lv, w.level); inPoly = true; }
+      return has ? Tn.groundAt(x, y) < lv - 0.3 : inPoly;
+    };
+    for (let t = back * 0.6; t <= back + 40; t += 2) {
+      let n = 0;
+      for (const f of [0.3, 0.5, 0.7]) if (wet(a[0] + u[0] * len * f + v[0] * t, a[1] + u[1] * len * f + v[1] * t)) n++;
+      if (n >= 2) return { a, u, v, len, back, start: t };
+    }
+    return null;
+  }
 
   // ---- footprint: the lot's shape drives the building --------------------------------------
 
@@ -652,6 +698,7 @@
     seafood: [['#f2efe6', '#b8233f', '#b8233f'], ['#24407a', '#f2efe6', '#24407a'], ['#c8302a', '#f2efe6', '#c8302a']],
     lobster: [['#f2efe6', '#c8302a', '#c8302a'], ['#c8302a', '#f2efe6', '#24407a']],
     bait: [['#2f4a3a', '#f2efe6', '#2f4a3a'], ['#e3a91c', '#1f2224', '#24407a']],
+    wharf: [['#24407a', '#f2efe6', '#24407a'], ['#f2efe6', '#24407a', '#c8302a']],
     inn: [['#2f4a3a', '#c9a24a', '#2f4a3a'], ['#f2efe6', '#24344a', '#24344a'], ['#24344a', '#c9a24a', '#24344a']],
   };
   B.tradeSign = (b, trade, k) => {
