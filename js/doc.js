@@ -703,6 +703,9 @@
     em.emit('change', { kind: 'history' });
   };
   D.undoLabel = () => (undoStack.length ? undoStack[undoStack.length - 1].label : null);
+  // Every op undo or redo could still apply (read only): data they would bring back, such as a
+  // deleted snapshot's pictures, has to stay within reach (media.js).
+  D.historyOps = () => [...undoStack, ...redoStack].flatMap((e) => e.ops);
   D.canRedo = () => redoStack.length > 0;
   D.undo = function () {
     if (tx || !undoStack.length) return;
