@@ -1,6 +1,6 @@
 # Working boats, rebuilt like the cars
 
-Status: **plan** (2026-12-13). Nothing built yet.
+Status: **plan** (2026-12-13), revised after the research below. Nothing built yet.
 
 The small fishing boats (the lobster boat at the fish pier, the skiffs and dories in Old Town's
 boatyards) are rebuilt with the detail the cars have. Each boat gets a real hull shape, a
@@ -68,9 +68,11 @@ with about 7–9 points a side, from the keel up to the sheer.
 | `beamAt` (optional `[z, share]` list) | how the half-breadth runs down the length; by default a fine entry forward and a full run aft |
 | `deadrise: [bow, mid, stern]` | the angle of the vee: sharp forward, flatter aft |
 | `flare` | how far the topsides lean out above the chine; the flared bow of a Downeast boat |
-| `bilge: 'round' \| 'chine' \| 'flat'` | a round bilge (lobster boat), a hard chine (skiff), or a flat bottom with straight sides (dory) |
+| `bilge: 'round' \| 'chine' \| 'flat'` | a round bilge (lobster boat), a hard chine (skiff), or a flat bottom with straight sides (dory). Hard-chine and flat hulls are flat panels, so they need only 2–3 points a side and stay low poly; only a round bilge needs the full 7–9 |
 | `bow: 'plumb' \| 'raked' \| 'spoon'`, `stemRake` | the stem's profile |
 | `transom: 'flat' \| 'raked' \| 'tombstone' \| 'pointed'`, `transomShare` | the stern; a tombstone is the dory's narrow raked transom, and pointed is a double-ender (peapod) |
+| `rocker` | how much the bottom curves up toward the ends; a dory has a lot, a skiff almost none |
+| `planks: 0 \| n` | lapstrake (clinker) planking: the topsides in n overlapping strakes, each a band with a small step out and a slightly darker lower edge. Low poly without texture: the dory, peapod and wooden boats get it |
 | `keel: 'full' \| 'skeg' \| 'none'` | a full keel running aft to a skeg that protects the propeller, plus a rudder; or a skeg only (skiff) |
 
 Painted as on real boats:
@@ -108,16 +110,40 @@ blue; buoy colour pairs.
 
 | id | Boat | Size | Character |
 |---|---|---|---|
-| `lobster` | Downeast lobster boat | 10–12.5 m, beam ~⅓ of the length | high flared bow, low stern; round bilge; full keel and skeg; wheelhouse forward with an open back; long open cockpit; hauler and davit; mast with radar; traps and buoys |
+| `lobster` | Downeast lobster boat | 10–12.5 m; length about 2.7–3 × beam (a 36 ft Calvin Beal: 11 m × 4.2 m, draft 1.2 m) | high flared bow, low stern; round bilge; full keel and skeg; wheelhouse forward with an open back; long open cockpit; hauler and davit; mast with radar; traps and buoys |
 | `lobster-small` | Small lobster boat, or a lobster skiff with a cuddy | 7–8.5 m | the same lines, shorter; a small cuddy or hardtop; outboard or inboard |
 | `work-skiff` | Outboard work skiff | 5–6.5 m | hard chine, nearly flat aft; open; a centre console or a tiller outboard; a few traps or totes |
-| `dory` | Banks dory | 4.5–6 m | narrow flat bottom, high flared sides, strong sheer, tombstone transom; buff or green outside, grey inside; thwarts and oars |
+| `dory` | Banks dory | 4.5–6.4 m overall on a bottom about ¾ as long (15½ ft on 12, 21 ft on 16); beam about 0.28 × length; depth about 0.5–0.6 m | narrow flat bottom, high flared sides, strong sheer, tombstone transom; buff or green outside, grey inside; thwarts and oars |
 | `peapod` | Peapod (double-ender) | 4–5 m | pointed both ends; round sides; rowed |
 | `tender` | Punt or dinghy tender | 2.5–3.2 m | the boat a fisherman rows out to the mooring in; pram bow or pointed; often tied at the float |
 
 Later, the same module can take over the yard's sailboat, cabin cruiser and winter-wrapped boats,
 so the old inline code can be deleted. Those are a separate phase, because the fishing boats come
 first.
+
+### Variety without new types
+
+Taken from Toon Ship Forge, a Blender generator of low-poly boats:
+
+- **Variation scalar.** Every number in a type's spec has a range. A seeded `variation` from 0 to
+  1 picks within it: 0 gives identical copies; 1 gives the whole range, in proportions, house
+  length, gear and paint. A harbour full of lobster boats then looks like a fleet, not one boat
+  repeated.
+- **Palette themes.** A boat's colours come from a theme: *work* (white or a working colour, red
+  bottom, buoys in two owner colours), *yacht* (white, navy boot stripe), *weathered wood* (paint
+  faded a step, wood greyed). Changing the theme recolours the boat without rebuilding it,
+  because colours are roles (the cars already work this way).
+
+### Keep the water out of the boat
+
+The three.js parametric boat demo found the classic problem: the water plane shows through inside
+an open hull wherever the floor sits below the waterline. Its fix is a mask render of the hull's
+silhouette, which is more than we need.
+
+Here, every floor, cockpit sole and thwart stays at least 5 cm above y = 0. That matches real
+self-bailing decks, and the inside of a dory or skiff is filled up to just above the waterline,
+invisibly. The hull's outside below the waterline is still built, for boats on stands and for
+looking down through clear water.
 
 ### Cheap build and cost
 
@@ -128,6 +154,22 @@ Boatyards hold dozens of boats, so `lite` drops the small parts:
 The full build is used at the pier, the float and in close-up. Target budgets:
 - lobster boat: about 2.5k triangles full, 700 lite;
 - skiff and dory: under 1k full.
+
+## Research (2026-12-13)
+
+| Looked at | What it is | What we take from it |
+|---|---|---|
+| [Parametric Boat with Dynamic Water Masking](https://discourse.threejs.org/t/parametric-boat-with-dynamic-water-masking/88150) (three.js forum) | A JS boat made by bending a flat grid into a hull, with presets (skiff, canoe, patrol, inflatable) set by hull parameters | It confirms the approach of a few numbers bent into a hull. The water-in-the-hull problem gave the floor rule above. Its source (CodePen) couldn't be fetched and has no licence stated: ideas only |
+| [Procedural Boat Collection](https://superhivemarket.com/products/boat-generator) (Blender, GPL) | A realistic small-boat generator with 22 presets in four groups (rowing, sail, motor, work), including a Banks dory and a fishing boat with a wheelhouse | Its hull controls match ours (length, beam, depth, form, deadrise, chines, flare, bow, stern, sheer, **rocker**, **planking**, keel and rudder), which added rocker and lapstrake planking. **Afloat / on the ground** placement settles a boat to its draft. A low-detail switch |
+| [Toon Ship Forge](https://superhivemarket.com/products/toon-ship-forge-lowpoly-cartoon-boat-generator) (Blender, GPL) | A flat-shaded low-poly ship generator, about 1,000–2,500 faces a ship, one 100-colour palette in 26 named part groups | Recolouring is a palette lookup, never a rebuild (our roles); a seeded **variation** scalar; themes; fat rounded rub rails read well at low poly. Our budgets fit its range |
+| [bpyhullgen](https://github.com/edzop/bpyhullgen/wiki) (Blender, no licence) | A hull generator for boats you can really build, from chine curves; every panel is developable (it unrolls flat) | Hard-chine boats are flat panels: a dory or skiff is 2–3 panels a side, naturally low poly. No code taken (no licence) |
+| [Kenney Watercraft Kit](https://kenney.nl/assets/watercraft-kit) (CC0) | About 45 low-poly boats and ships | A style check: simple, chunky, readable from a distance. Ours carry more detail, like our cars do next to Kenney's cars |
+| Downeast boat writing ([Maine Boats](https://maineboats.com/node/3699), [WoodenBoat](https://www.woodenboat.com/node/13567), [Boating](https://boatingmag.com/learning-history-downeasters-at-wesmac-custom-boats/)) and the [Calvin Beal 36](https://frontstreetshipyard.com/calvin-beal-42-2/) spec | What makes a lobster boat look like one | Length about 3 × beam; a long sweeping sheer high forward and **low freeboard aft** for hauling pots; the house **just forward of amidships**; generous deadrise amidships, flattening aft; a full-length keel. Calvin Beal 36: 36 ft × 13 ft 9 in, draft 4 ft |
+| Dory measurements ([Dory Shop](https://doryshop.com/dories), [Atkin's Pemaquid](https://atkin.mysticseaport.org/Sail/Pemaquid.html), [Banks dory](https://en.wikipedia.org/wiki/Banks_dory)) | Real Banks dories | A flat bottom much shorter than the boat, because the ends rake and flare far out; slab sides with strong flare; a narrow tombstone transom; rocker varies with use. Sizes in the types table |
+
+No open-source boat generator in JS turned up that we could use. The useful ones are Blender
+add-ons (GPL), or have no licence. So, as with the cars, we write our own, using their parameter
+lists as a checklist.
 
 ## Where the new boats are used
 
