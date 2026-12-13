@@ -276,11 +276,20 @@
 
   const writeOutline = (b, ring) => D.update(BUILD, b.id, { footprint: ring });
   buildKind.handles = (b) => (b.footprint && b.footprint.length >= 3 ? ringHandles(b.footprint, (r) => writeOutline(b, r), 'building') : []);
+  const placedMover = buildKind.mover; // the rest move about their lot (an offset from where the lot puts them)
   buildKind.mover = function (items) {
     // a hand outline moves by its corners; a design pinned in place (one brought in from the map) by its pin
-    const orig = items.filter((it) => (it.obj.footprint && it.obj.footprint.length >= 3) || (it.obj.pin && it.obj.designId)).map((it) => ({ id: it.id, footprint: it.obj.footprint ? U.clone(it.obj.footprint) : null, pin: it.obj.pin ? U.clone(it.obj.pin) : null }));
-    if (!orig.length) return null;
-    return { apply: (dx, dy) => orig.forEach((o) => D.update(BUILD, o.id, o.footprint ? { footprint: o.footprint.map((p) => [U.r2(p[0] + dx), U.r2(p[1] + dy)]) } : { pin: Object.assign({}, o.pin, { x: U.r2(o.pin.x + dx), y: U.r2(o.pin.y + dy) }) })) };
+    const own = (it) => (it.obj.footprint && it.obj.footprint.length >= 3) || (it.obj.pin && it.obj.designId);
+    const orig = items.filter(own).map((it) => ({ id: it.id, footprint: it.obj.footprint ? U.clone(it.obj.footprint) : null, pin: it.obj.pin ? U.clone(it.obj.pin) : null }));
+    const rest = items.filter((it) => !own(it));
+    const other = rest.length && placedMover ? placedMover.call(this, rest) : null;
+    if (!orig.length) return other;
+    return {
+      apply: (dx, dy, ev) => {
+        orig.forEach((o) => D.update(BUILD, o.id, o.footprint ? { footprint: o.footprint.map((p) => [U.r2(p[0] + dx), U.r2(p[1] + dy)]) } : { pin: Object.assign({}, o.pin, { x: U.r2(o.pin.x + dx), y: U.r2(o.pin.y + dy) }) }));
+        if (other) other.apply(dx, dy, ev);
+      },
+    };
   };
   // Turn a generated building into one with a hand outline (the shape it has now), and back.
   LE.freeze = function (list) {

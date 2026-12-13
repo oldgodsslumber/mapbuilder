@@ -480,6 +480,16 @@
     const area = Math.abs(P.area(polygon)), w = e.u1 - e.u0, d = e.v1 - e.v0;
     return { polygon, area, w, d, ext: e, frame, irregular: n !== 4, front: [-v[0], -v[1]], xf: (p) => [p[0] * cs - p[1] * sn + tx, p[0] * sn + p[1] * cs + ty] };
   };
+  // A placed outline moved by (dx, dy): its polygon, frame, design transform and house parts.
+  function shiftFp(fp, dx, dy) {
+    const mv = (p) => [U.r2(p[0] + dx), U.r2(p[1] + dy)], f = fp.frame;
+    const out = Object.assign({}, fp, { polygon: fp.polygon.map(mv) });
+    if (f) out.frame = Object.assign({}, f, { a: mv(f.a), local: (p) => f.local([p[0] - dx, p[1] - dy]), world: (pu, pv) => mv(f.world(pu, pv)) });
+    if (fp.xf) out.xf = (p) => mv(fp.xf(p));
+    if (fp.parts) out.parts = { main: fp.parts.main.map(mv), low: fp.parts.low.map((l) => Object.assign({}, l, { poly: l.poly.map(mv) })) };
+    if (fp.garage && fp.garage.polygon) out.garage = Object.assign({}, fp.garage, { polygon: fp.garage.polygon.map(mv) });
+    return out;
+  }
   // An outline with the measurements roofs are worked out from, its frame along side `fs`.
   B.framed = function (polygon, fs) {
     const n = polygon.length, fa = polygon[fs % n], fb = polygon[(fs + 1) % n];
@@ -776,7 +786,10 @@
     // (no extra setback rolled for a flush type: it stands at the sidewalk)
     r.setback = has('setback') ? ov.setback : design || type.flush ? 0 : Math.round(B.rng(seed, 'setback')() * 2 * 10) / 10;
     const custom = Array.isArray(b.footprint) && b.footprint.length >= 3 && !(design && b.pin);
-    const fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(design, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback, B.garagePlan(b, type, biome));
+    let fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(design, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback, B.garagePlan(b, type, biome));
+    // moved by hand on its lot (dragged in Select): [east, north] metres from where it would stand
+    const off = Array.isArray(ov.offset) ? ov.offset : null;
+    if (fp && off && (off[0] || off[1])) fp = shiftFp(fp, +off[0] || 0, +off[1] || 0);
     if (custom) {
       r.setback = 0;
       r.custom = true;
@@ -1372,6 +1385,16 @@
     },
     highlight: (ctx, b, color) => b.resolved && b.resolved.footprint.length > 2 && T.strokePoly(ctx, b.resolved.footprint, color === T.COLOR.sel ? V.COLORS.accent : color, 0, 3, true),
     inBox: (bx) => D.list(BUILD).filter((b) => b.resolved && b.resolved.footprint.length > 2 && b.resolved.footprint.every((p) => p[0] >= bx[0] && p[0] <= bx[2] && p[1] >= bx[1] && p[1] <= bx[3])),
+    // Dragging a building moves it about its lot: an `offset` override from where it would stand.
+    mover(items) {
+      const orig = items.map((it) => ({ id: it.id, off: (it.obj.overrides && Array.isArray(it.obj.overrides.offset) && it.obj.overrides.offset) || [0, 0] }));
+      return {
+        apply: (dx, dy) => orig.forEach((o) => {
+          const b = D.get(BUILD, o.id);
+          if (b) D.update(BUILD, o.id, { overrides: Object.assign({}, b.overrides, { offset: [U.r2(o.off[0] + dx), U.r2(o.off[1] + dy)] }), manual: true });
+        }),
+      };
+    },
     remove(b) {
       const lot = D.get(LOTS, b.lot);
       D.remove(BUILD, b.id);
@@ -1397,6 +1420,13 @@
           if (oneDesign) out.push(ui.actions([h('button', { class: 'btn', onclick: () => MB.designer.open(oneDesign.id) }, 'Edit this design…')]));
         }
       }
+      // moved by hand: how far, and a way back
+      const moved = list.filter((b) => b.overrides && Array.isArray(b.overrides.offset) && (b.overrides.offset[0] || b.overrides.offset[1]));
+      if (moved.length) {
+        const o = moved[0].overrides.offset;
+        out.push(ui.readout('Moved', list.length === 1 ? U.r2(Math.hypot(o[0], o[1])) + ' m from its place on the lot' : moved.length + ' of ' + list.length + ' moved'));
+        out.push(ui.actions([h('button', { class: 'btn', title: 'Put it back where the lot places it', onclick: () => D.transact('Move building back', () => moved.forEach((b) => { const ov = Object.assign({}, b.overrides); delete ov.offset; D.update(BUILD, b.id, { overrides: ov }); })) }, 'Back to its place')]));
+      } else if (list.length === 1) out.push(ui.note('Drag the building to move it about its lot.'));
       if (one && !oneDesign && one.resolved && one.resolved.footprint.length >= 3) {
         out.push(ui.actions([h('button', { class: 'btn', id: 'b-to-designer', title: 'Turn this building into a design of its own, as it stands now, and open it in the Building Designer: reshape it, add sections, place its doors and windows. It stays where it is.', onclick: () => {
           const d = B.bringIntoDesigner(one);
