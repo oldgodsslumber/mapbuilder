@@ -7,7 +7,7 @@ Status (2026-12-12): look test approved ("looks fantastic"). Built so far (`js/c
 - garden round shrubs become the pack bush, and bed flowers become pack flowers in the bed's
   colours;
 - lawn grass and clover, kept off anything standing on the ground by a top-down height picture;
-- a 10 m dithered cross-fade at the edge; a "Close-up" button and radius choice (50–200 m) in
+- a 10 m dithered cross-fade at the edge; a "Better GFX" button (first called "Close-up") and radius choice (50–200 m) in
   the 3D bar;
 - greenery the pack lacks is built in `js/shrubgen.js`, in the pack's own way (flat cards with
   the pack's leaf, sprig and flower pictures, laid over the plant's shape): boxwood, rhododendron,

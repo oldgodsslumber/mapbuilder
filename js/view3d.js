@@ -7741,7 +7741,7 @@
       h('div', { class: 'v3-bar' },
         ui.chip('Orbit', !V3.flying, 'Drag to turn around a point · wheel zooms · Shift-drag or middle-drag pans · WASD moves', () => setFly(false)),
         ui.chip('Fly', V3.flying, 'Drag to look · WASD to fly · Q / E down / up · Shift is faster (F)', () => setFly(true)),
-        MB.closeup ? ui.chip('Close-up', MB.closeup.on, 'Close-up detail near the camera: real trees, bushes and grass', () => MB.closeup.toggle()) : null,
+        MB.closeup ? ui.chip('Better GFX', MB.closeup.on, 'Better graphics near the camera: real trees, bushes and grass', () => MB.closeup.toggle()) : null,
         MB.closeup && MB.closeup.on ? ui.select(String(MB.closeup.radius), [['50', '50 m'], ['80', '80 m'], ['120', '120 m'], ['200', '200 m']], (v) => MB.closeup.setRadius(+v), { title: 'How far from the camera close-up detail reaches' }) : null,
         h('button', { class: 'chip', title: 'Move the 3D camera to what the 2D map is showing', onclick: () => { setFly(false); V3.lookAt(V.cam.x, V.cam.y); } }, 'Go to 2D view'),
         MB.walk ? h('button', { class: 'chip', id: 'v3-walk', title: 'Walk the map as a random person: pick where to land, then W A S D and the mouse, like a game', onclick: () => MB.walk.start() }, 'Walk around') : null,
