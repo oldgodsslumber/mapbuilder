@@ -496,6 +496,20 @@
   // A design is its main part plus any number of sections: each has its own outline, floors and
   // roof, and stands on the ground or on top of another part (section.on: '' ground, 'main', or a
   // section id). How high each one starts, in metres above the ground.
+  // A design part may be built as something other than walls and floors (designer.js): 'shelter'
+  // (an open roof on posts, with `benches`) or 'light-tower' (a skeletal iron light tower,
+  // `towerHeight` metres to the top of the lantern). Both stand one storey; the 3D view builds them.
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower']];
+  B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in']];
+  function structureOf(o, part) {
+    o.structure = part.structure;
+    o.floors = 1;
+    if (part.structure === 'light-tower') o.height = U.clamp(part.towerHeight || 32, 12, 80);
+    else {
+      o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
+      o.benches = part.benches || 'none';
+    }
+  }
   B.sectionBase = function (design, sec, seen) {
     if (!sec || !sec.on) return 0;
     seen = seen || new Set();
@@ -774,6 +788,7 @@
     r.floors = has('floors') ? ov.floors : type.tallShare != null && f1 > f0 ? (fr0 < type.tallShare ? f1 : f0 + Math.floor((fr0 - type.tallShare) / (1 - type.tallShare) * (f1 - f0))) : f0 + Math.floor(fr0 * (f1 - f0 + 1));
     if (design) r.floorHeight = design.floorHeight || 3.5;
     r.height = Math.round(r.floors * (r.floorHeight || type.floorHeight || 3.2) * 10) / 10;
+    if (design && design.structure) structureOf(r, design);
     r.wallMaterial = has('wallMaterial') ? ov.wallMaterial : B.pick(B.rng(seed, 'wallMaterial'), design || !B.character(type) || !(type.wallMaterials || []).length ? options(biome.wallMaterials, design ? null : type.wallMaterials, GLOBAL.wallMaterial)
       // a shop, a warehouse, a school: any wall its type allows, leaning to the ones the biome builds in
       : type.wallMaterials.map((v) => ({ v, w: (biome.wallMaterials || []).some((o) => o.v === v) ? 2 : 1 })));
@@ -936,6 +951,7 @@
         if (!B.flatRoof(sroof) && splan.kind === 'skin') o.roofSkin = true;
         if (!B.flatRoof(sroof)) roofOn(o, splan, poly, sroof, sfp);
         if (sc.spire > 0) o.spire = sc.spire;
+        if (sc.structure) structureOf(o, sc);
         o.facades = poly.map((p, i) => facadeOf(B.sideRule(sc, i), r.windowStyle));
         secs.push(o);
       }

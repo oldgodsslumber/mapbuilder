@@ -24,3 +24,10 @@
   anyway). Changes: each model set to its real size and stored as quantised triangle lists;
   textures resized, opaque ones saved as JPEG; foliage and bark recoloured in the app to each
   tree species' colours.
+
+- **Landmark outlines** (`js/landmark-designs.js`: the Devereux Beach café, restrooms and shelter,
+  and Marblehead High School) are traced from OpenStreetMap data,
+  © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the
+  [Open Database Licence](https://opendatacommons.org/licenses/odbl/). Changes: turned and moved
+  into each design's own frame. Heights and details of Marblehead Light follow the U.S. Coast Guard
+  Light List description.

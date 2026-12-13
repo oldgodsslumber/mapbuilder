@@ -280,6 +280,8 @@
     // parked along a side wall and a flagpole out front (furniture.js F.club).
     T({ id: 'golf-clubhouse', name: 'Golf clubhouse', character: 'clubhouse', fills: [], floors: [1, 3], floorHeight: 3.4, setbacks: { front: 20, side: 10, rear: 10 }, maxWidth: 60, maxDepth: 30, roofTypes: ['hip', 'gable', 'cross-gable', 'gambrel'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle', 'wood-siding', 'brick'], yardTrees: [2, 5] }),
     T({ id: 'civic-hospital', name: 'Hospital', character: 'hospital', fills: [], floors: [2, 7], floorHeight: 4.2, setbacks: { front: 22, side: 6, rear: 8 }, maxWidth: 70, maxDepth: 40, roofTypes: ['flat', 'parapet'], windowStyles: ['ribbon', 'small-punched', 'curtain-wall'], wallMaterials: ['concrete', 'brick', 'stone', 'brick-veneer'], yardTrees: [1, 3] }),
+    // a landmark: a design placed by hand that is nothing else (a light tower, a monument); no fills
+    T({ id: 'landmark', name: 'Landmark (placed by hand)', fills: [], floors: [1, 1], floorHeight: 3.5, setbacks: { front: 0, side: 0, rear: 0 }, maxWidth: 60, maxDepth: 60, roofTypes: ['flat'], yardTrees: [0, 0] }),
   ];
 
   // A mansion: the house of an estate-density lot. Wide, two or three tall floors, set well back

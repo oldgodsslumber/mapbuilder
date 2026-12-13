@@ -2071,6 +2071,148 @@
     geo.quad(Dq, D2, C2, C, shadeRgb(k, 0.85));
     geo.quad(C, C2, D2, Dq, shadeRgb(k, 0.85));
   }
+  // ---- open shelters and skeletal light towers (a design part's `structure`) ------------------
+  // The outline's long axis u (along its longest side), v across it, its centre and extents.
+  function frameOf(fp) {
+    let best = 0, u = [1, 0];
+    for (let i = 0; i < fp.length; i++) {
+      const a = fp[i], b = fp[(i + 1) % fp.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l > best) (best = l), (u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]);
+    }
+    const v = [-u[1], u[0]];
+    let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+    for (const p of fp) {
+      const a = p[0] * u[0] + p[1] * u[1], b = p[0] * v[0] + p[1] * v[1];
+      a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b);
+    }
+    const am = (a0 + a1) / 2, bm = (b0 + b1) / 2;
+    return { u, v, c: [u[0] * am + v[0] * bm, u[1] * am + v[1] * bm], L: (a1 - a0) / 2, W: (b1 - b0) / 2, ang: Math.atan2(-u[1], u[0]) };
+  }
+  // map point a along u and b along v from the frame's centre
+  const frAt = (F, a, b) => [F.c[0] + F.u[0] * a + F.v[0] * b, F.c[1] + F.u[1] * a + F.v[1] * b];
+  // A prism (n sides) or a cone between radii r0 and r1, z0 to z1, capped, centred on (cx, cy).
+  function prism(geo, cx, cy, z0, z1, r0, r1, n, k, rot) {
+    const P = (r, i, z) => w3(cx + Math.cos((i / n) * Math.PI * 2 + (rot || 0)) * r, cy + Math.sin((i / n) * Math.PI * 2 + (rot || 0)) * r, z);
+    for (let i = 0; i < n; i++) {
+      geo.quad(P(r0, i, z0), P(r0, i + 1, z0), P(r1, i + 1, z1), P(r1, i, z1), k);
+      if (r1 > 0.001) geo.tri(w3(cx, cy, z1), P(r1, i, z1), P(r1, i + 1, z1), k);
+      geo.tri(w3(cx, cy, z0), P(r0, i + 1, z0), P(r0, i, z0), k);
+    }
+  }
+  const SHELTER = { post: col(0xf2efe6), wood: col(0x8a6a48), iron: col(0x2e3134), pad: col(0xa8a49a) };
+  // An open shelter: a concrete pad, posts round the edge carrying beams and a roof (flat, gable,
+  // hip or shed) that overhangs them, and benches under it. benches: 'facing' (one row at the back
+  // looking out the front), 'facing-back' (the other way), 'back-to-back' (down the middle, looking out both long sides),
+  // 'facing-in' (along both long sides), or 'none'.
+  function shelterGeo(geo, r, fp, z0, roofCol) {
+    const F = frameOf(fp), H = r.height, L = F.L, W = F.W, ang = F.ang, k = SHELTER.post;
+    const box = (a, b, z, ha, hz, hb, kk) => { const p = frAt(F, a, b); geo.box(p[0], z, -p[1], ha, hz, hb, ang, kk); };
+    box(0, 0, z0 - 1.5, L + 0.2, 1.52, W + 0.2, SHELTER.pad); // deep enough to meet sloping ground
+    // posts every ~3.2 m down both long sides (and across the ends when deep)
+    const n = Math.max(1, Math.round((2 * L - 0.6) / 3.2)), pb = W - 0.3;
+    for (let i = 0; i <= n; i++) for (const sb of [-1, 1]) box(-L + 0.3 + ((2 * L - 0.6) * i) / n, sb * pb, z0 + H / 2, 0.11, H / 2, 0.11, k);
+    if (W > 4.5) for (const sa of [-1, 1]) box(sa * (L - 0.3), 0, z0 + H / 2, 0.11, H / 2, 0.11, k);
+    for (const sb of [-1, 1]) box(0, sb * pb, z0 + H - 0.16, L - 0.15, 0.16, 0.1, k);
+    for (const sa of [-1, 1]) box(sa * (L - 0.3), 0, z0 + H - 0.16, 0.1, 0.16, pb, k);
+    // the roof
+    const o = 0.5, RL = L + o, RW = W + o, zE = z0 + H, roof = r.roof || 'flat', R = (a, b, z) => { const p = frAt(F, a, b); return w3(p[0], p[1], z); };
+    if (B.flatRoof(roof)) {
+      box(0, 0, zE + 0.14, RL, 0.14, RW, roofCol);
+      box(0, 0, zE + 0.02, RL - 0.05, 0.03, RW - 0.05, shadeRgb(k, 0.95)); // a pale soffit
+    } else if (roof === 'shed') {
+      const rise = RW * 0.25;
+      geo.quad(R(-RL, RW, zE), R(RL, RW, zE), R(RL, -RW, zE + rise), R(-RL, -RW, zE + rise), roofCol);
+      for (const sa of [-1, 1]) geo.tri(R(sa * RL, RW, zE), R(sa * RL, -RW, zE + rise), R(sa * RL, -RW, zE), shadeRgb(roofCol, 0.9));
+    } else if (roof === 'hip' && RL > RW) {
+      const rise = RW * 0.45, rl = RL - RW;
+      for (const sb of [-1, 1]) geo.quad(R(-RL, sb * RW, zE), R(RL, sb * RW, zE), R(rl, 0, zE + rise), R(-rl, 0, zE + rise), roofCol);
+      for (const sa of [-1, 1]) geo.tri(R(sa * RL, -RW, zE), R(sa * RL, RW, zE), R(sa * rl, 0, zE + rise), shadeRgb(roofCol, 0.92));
+    } else {
+      // a gable, its ridge down the long axis (any other pitched roof is built this way too)
+      const rise = RW * 0.42;
+      for (const sb of [-1, 1]) geo.quad(R(-RL, sb * RW, zE), R(RL, sb * RW, zE), R(RL, 0, zE + rise), R(-RL, 0, zE + rise), roofCol);
+      for (const sa of [-1, 1]) geo.tri(R(sa * RL, -RW, zE), R(sa * RL, RW, zE), R(sa * RL, 0, zE + rise), k);
+    }
+    // benches: 1.8 m long, every 2.4 m; `face` is +1 or -1 along v
+    const fd = r.frontDir || [-F.v[0], -F.v[1]], front = fd[0] * F.v[0] + fd[1] * F.v[1] >= 0 ? 1 : -1;
+    const bench = (a, b, face) => {
+      box(a, b, z0 + 0.45, 0.9, 0.035, 0.21, SHELTER.wood);
+      box(a, b - face * 0.2, z0 + 0.72, 0.9, 0.14, 0.025, SHELTER.wood);
+      for (const s of [-0.75, 0.75]) box(a + s, b, z0 + 0.22, 0.03, 0.22, 0.18, SHELTER.iron);
+    };
+    const rows = r.benches === 'facing' ? [[-front * (W - 0.9), front]] : r.benches === 'facing-back' ? [[front * (W - 0.9), -front]] : r.benches === 'back-to-back' ? [[0.32, 1], [-0.32, -1]] : r.benches === 'facing-in' ? [[W - 0.9, -1], [-(W - 0.9), 1]] : [];
+    const nb = Math.floor((2 * L - 1) / 2.4);
+    for (const [b, face] of rows) for (let i = 0; i < nb; i++) bench(-((nb - 1) * 2.4) / 2 + i * 2.4, b, face);
+  }
+  // A skeletal light tower, after the 1895 iron towers: a central cylinder for the stair, four
+  // corner legs leaning in to the watch room and four shorter ones to the cylinder, on concrete
+  // footings, tied by rings, struts and crossed rods; an eight-sided watch room, a gallery with a
+  // railing, and the lantern. Brown to the gallery, black above.
+  const TOWER = { iron: col(0x5b3b28), black: col(0x1d1e20), glass: col(0xbfe8cf), footing: col(0xa9a69f), lamp: col(0x7dffa8) };
+  function lightTowerGeo(geo, wins, r, fp, z0) {
+    const F = frameOf(fp), H = Math.max(12, r.height), Rb = Math.max(2, Math.min(F.L, F.W) - 0.4), Rt = 1.4, hW = H - 6.6, cr = 0.85;
+    const pt = (a, b, z) => { const p = frAt(F, a, b); return { x: p[0], y: p[1], z }; };
+    const c = frAt(F, 0, 0), rot = Math.atan2(F.u[1], F.u[0]), iron = TOWER.iron, blk = TOWER.black;
+    const Rz = (z) => Rb + ((Rt - Rb) * (z - z0)) / hW; // the corner legs' half width at height z
+    const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+    for (const [sa, sb] of corners) {
+      bar(geo, pt(sa * Rb, sb * Rb, z0), pt(sa * Rt, sb * Rt, z0 + hW), 0.17, iron);
+      const f = frAt(F, sa * Rb, sb * Rb);
+      prism(geo, f[0], f[1], z0 - 0.4, z0 + 0.35, 0.7, 0.6, 10, TOWER.footing);
+    }
+    for (const [sa, sb] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      bar(geo, pt(sa * Rb, sb * Rb, z0), pt(sa * cr, sb * cr, z0 + hW * 0.55), 0.14, iron);
+      const f = frAt(F, sa * Rb, sb * Rb);
+      prism(geo, f[0], f[1], z0 - 0.4, z0 + 0.3, 0.6, 0.5, 10, TOWER.footing);
+    }
+    prism(geo, c[0], c[1], z0, z0 + hW, cr, cr, 14, iron, rot);
+    // rings, struts to the cylinder, and crossed rods on each face between rings
+    const levels = [0, 1, 2, 3, 4, 5].map((i) => z0 + 0.6 + ((hW - 0.6) * i) / 5);
+    for (let li = 0; li < levels.length; li++) {
+      const z = levels[li], R = Rz(z);
+      for (let i = 0; i < 4; i++) {
+        const [sa, sb] = corners[i], [ta, tb] = corners[(i + 1) % 4];
+        bar(geo, pt(sa * R, sb * R, z), pt(ta * R, tb * R, z), 0.08, iron);
+        bar(geo, pt(sa * R, sb * R, z), pt(sa * cr * 0.72, sb * cr * 0.72, z), 0.06, iron);
+        if (li < levels.length - 1) {
+          const z2 = levels[li + 1], R2 = Rz(z2);
+          bar(geo, pt(sa * R, sb * R, z), pt(ta * R2, tb * R2, z2), 0.035, iron);
+          bar(geo, pt(ta * R, tb * R, z), pt(sa * R2, sb * R2, z2), 0.035, iron);
+        }
+      }
+    }
+    // the watch room, its floor wider than it, small windows round it
+    let z = z0 + hW;
+    prism(geo, c[0], c[1], z, z + 0.3, 2.0, 2.0, 8, iron, rot + Math.PI / 8);
+    prism(geo, c[0], c[1], z + 0.3, z + 2.4, 1.7, 1.7, 8, iron, rot + Math.PI / 8);
+    for (let i = 0; i < 8; i += 2) {
+      const a = rot + Math.PI / 8 + (i + 0.5) * (Math.PI / 4), x = c[0] + Math.cos(a) * 1.62, y = c[1] + Math.sin(a) * 1.62;
+      geo.box(x, z + 1.45, -y, 0.06, 0.4, 0.3, Math.atan2(-Math.sin(a), Math.cos(a)), blk);
+    }
+    z += 2.4;
+    // the gallery and its railing (black from here up)
+    prism(geo, c[0], c[1], z, z + 0.18, 2.6, 2.6, 8, blk, rot + Math.PI / 8);
+    const gp = (i, zz) => ({ x: c[0] + Math.cos(rot + Math.PI / 8 + (i * Math.PI) / 4) * 2.5, y: c[1] + Math.sin(rot + Math.PI / 8 + (i * Math.PI) / 4) * 2.5, z: zz });
+    for (let i = 0; i < 8; i++) {
+      bar(geo, gp(i, z + 0.18), gp(i, z + 1.15), 0.035, blk);
+      bar(geo, gp(i, z + 1.15), gp(i + 1, z + 1.15), 0.03, blk);
+      bar(geo, gp(i, z + 0.65), gp(i + 1, z + 0.65), 0.02, blk);
+    }
+    z += 0.18;
+    // the lantern: a low parapet, glazing between thin posts, a cone roof and a ventilator ball
+    prism(geo, c[0], c[1], z, z + 0.8, 1.3, 1.3, 8, blk, rot + Math.PI / 8);
+    z += 0.8;
+    prism(geo, c[0], c[1], z, z + 1.8, 1.18, 1.18, 8, TOWER.glass, rot + Math.PI / 8);
+    prism(geo, c[0], c[1], z + 0.5, z + 1.2, 0.35, 0.35, 8, TOWER.lamp, rot); // the lens
+    for (let i = 0; i < 8; i++) {
+      const a = rot + (i * Math.PI) / 4 + Math.PI / 8, p = { x: c[0] + Math.cos(a) * 1.2, y: c[1] + Math.sin(a) * 1.2 };
+      bar(geo, { x: p.x, y: p.y, z }, { x: p.x, y: p.y, z: z + 1.8 }, 0.04, blk);
+    }
+    z += 1.8;
+    prism(geo, c[0], c[1], z, z + 0.12, 1.42, 1.42, 8, blk, rot + Math.PI / 8);
+    prism(geo, c[0], c[1], z + 0.12, z + 1.1, 1.42, 0.22, 8, blk, rot + Math.PI / 8);
+    prism(geo, c[0], c[1], z + 1.1, z + 1.45, 0.24, 0.2, 8, blk);
+  }
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -2093,8 +2235,11 @@
     // a designed building's other sections: each is built like a building of its own, at its own height
     if (r.sections && !b._sec) {
       // (a detached garage, buildings.js r.massing, stands on its own patch of ground, no foundation)
-      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0 }, s, { sections: null, features: [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 : z0 + s.z);
+      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null }, s, { sections: null, features: [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 : z0 + s.z);
     }
+    // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
+    if (r.structure === 'shelter') return void shelterGeo(geo, r, fp, z0, roofCol);
+    if (r.structure === 'light-tower') return void lightTowerGeo(geo, wins, r, fp, zG);
     let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : lift ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
     if (type.stepBack && r.floors >= 10 && !rules) {
       // towers step in for their upper floors
@@ -2556,7 +2701,7 @@
         }
       }
     }
-    if (r.sections && !b._sec) hideCovered(wins, winStart, [{ poly: fp, z0, top, r }, ...r.sections.filter((s) => !s.detached).map((s) => ({ poly: ccw(s.footprint), z0: z0 + s.z, top: z0 + s.z + s.height, r: s }))]);
+    if (r.sections && !b._sec) hideCovered(wins, winStart, [{ poly: fp, z0, top, r }, ...r.sections.filter((s) => !s.detached && !s.structure).map((s) => ({ poly: ccw(s.footprint), z0: z0 + s.z, top: z0 + s.z + s.height, r: s }))]);
     const yd = !rules && !b._sec && MB.furniture && MB.furniture.yard ? MB.furniture.yard(b) : null;
     if (yd && (yd.docks.length || yd.bays.length || (yd.boatDoors && yd.boatDoors.length))) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
     if (yd && yd.backBays && yd.backBays.length) backDoors(wins, winStart, fp, r, yd, z0, fh, trim);

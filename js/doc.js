@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 28;
+  const VERSION = 29;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -74,6 +74,23 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 28 -> 29: a Landmark building type (hand-placed designs that are nothing else), and in maps
+    // that use the Coastal New England or Old Town Marblehead packs, the Marblehead landmark designs
+    // (landmark-designs.js: Marblehead Light, the Devereux Beach café and shelter, the high school).
+    28(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const t = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'landmark');
+      if (t && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
+      const packs = new Set([w.meta && w.meta.baseBiome, ...(w.biomeRegions || []).map((r) => r.biome)]);
+      if (!packs.has('coastal-new-england') && !packs.has('old-town-marblehead')) return;
+      w.designs = w.designs || [];
+      for (const d of MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns() : []) {
+        if (w.designs.some((x) => x.id === d.id)) continue;
+        if (!lib.buildingTypes.some((x) => x.id === d.buildingType)) d.buildingType = 'landmark'; // (an older map without the type)
+        w.designs.push(d);
+      }
+    },
     // 27 -> 28: rail moves onto heights on points (BRIDGES_PLAN.md phase 3). The old fixed grades
     // become node levels: elevated +8 m, trench -6 m, underground -12 m (underground track is
     // also built as a tunnel throughout). A node between two grades takes the one furthest from

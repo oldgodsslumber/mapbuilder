@@ -941,10 +941,21 @@
         main ? h('div', { class: 'note' }, 'The part the building is placed by. Add a section for a tower, a wing or a smaller top floor.') : null,
         main ? null : row('Name', ui.text(p.name || '', (v) => updPart({ name: v || 'Section' }, 'Rename section'), { id: 'dz-sec-name', spellcheck: false })),
         main ? null : row('Stands on', ui.select(p.on || '', standOptions(d, p), (v) => updPart({ on: v }, 'Move section')), base ? r1(base) + ' m up' : 'the ground'),
+        row('Built as', ui.select(p.structure || '', B.STRUCTURES, (v) => updPart({ structure: v || undefined }, 'Change how the part is built'))),
+        p.structure === 'light-tower' ? [
+          row('Tower height', ui.num(p.towerHeight || 32, { min: 12, max: 80, step: 0.5, title: 'From the ground to the top of the lantern' }, (v) => v != null && updPart({ towerHeight: U.clamp(v, 12, 80) })), 'metres'),
+          h('div', { class: 'note' }, 'An iron skeleton tower: a stair cylinder and eight legs leaning in, a watch room, a gallery and the lantern, brown to the gallery and black above. The outline sets how wide its legs stand.'),
+        ] : p.structure === 'shelter' ? [
+          row('Eaves height', ui.num(fh, { min: 2.4, max: 12, step: 0.1 }, (v) => v != null && updPart({ floorHeight: U.clamp(v, 2.4, 12) })), 'metres'),
+          row('Roof', ui.select(p.roof || 'flat', opts('roofTypes'), (v) => updPart({ roof: v }))),
+          row('Benches', ui.select(p.benches || 'none', B.BENCHES, (v) => updPart({ benches: v }))),
+          h('div', { class: 'note' }, 'A roof on posts with open sides, over a concrete pad. Draw it against a wall of the main part for a porch overhang, or on its own for a shelter. Its roof ridge runs along its longest side.'),
+        ] : [
         row('Floors', ui.num(p.floors, { min: 1, max: 60, step: 1 }, (v) => v != null && updPart({ floors: U.clamp(Math.round(v), 1, 60) }))),
         row('Floor height', ui.num(fh, { min: 2.4, max: 12, step: 0.1 }, (v) => v != null && updPart({ floorHeight: U.clamp(v, 2.4, 12) })), 'metres'),
         row('Roof', ui.select(p.roof || 'flat', opts('roofTypes'), (v) => updPart({ roof: v }))),
-        row('Steeple', ui.num(p.spire || null, { min: 0, max: 80, step: 0.5, placeholder: 'none', title: 'A steeple this many metres tall takes the place of the roof' }, (v) => updPart({ spire: v ? U.clamp(v, 0, 80) : 0 })), 'm tall'),
+        ],
+        p.structure ? null : row('Steeple', ui.num(p.spire || null, { min: 0, max: 80, step: 0.5, placeholder: 'none', title: 'A steeple this many metres tall takes the place of the roof' }, (v) => updPart({ spire: v ? U.clamp(v, 0, 80) : 0 })), 'm tall'),
         carries && !B.flatRoof(p.roof || 'flat') ? h('div', { class: 'note warn' }, 'Another section stands on this one: a flat roof here keeps this roof from poking up through it.') : null,
         !B.flatRoof(p.roof || 'flat') && n !== 4 ? h('div', { class: 'note' }, 'On this outline the roof is built one section per wing. An outline with odd angles gets a simple hip to a point, or a flat roof if it has dents.') : null,
         h('div', { class: 'note' }, 'Change the outline in the Plan view: drag its corners, or pick a shape above the drawing.'),
