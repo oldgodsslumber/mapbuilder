@@ -162,18 +162,19 @@
             vec3 io = instanceMatrix[3].xyz;
             vec2 muv = vec2((io.x - uMaskC.x) / (2.0 * uMaskC.z) + 0.5, (uMaskC.y - io.z) / (2.0 * uMaskC.z) + 0.5);
             // (and not right at the edge of one either: a tuft is wider than its root)
-            float e = 0.3 / (2.0 * uMaskC.z);
+            float e = 0.22 / (2.0 * uMaskC.z);
             for (int k = 0; k < 5; k++) {
               vec2 o = k == 0 ? vec2(0.0) : k == 1 ? vec2(e, 0.0) : k == 2 ? vec2(-e, 0.0) : k == 3 ? vec2(0.0, e) : vec2(0.0, -e);
               vec4 mk = texture2D(uMask, muv + o);
-              if (mk.g > 0.5 && mk.r + uMaskC.w > io.y + 0.012) transformed = vec3(0.0);
+              if (mk.g > 0.5 && (mk.b > 0.5 || mk.r + uMaskC.w > io.y + 0.012)) transformed = vec3(0.0);
             }
             // and the tufts shrink away towards the edge of the patch
-            transformed *= smoothstep(uFade.z, uFade.z * 0.7, distance(io.xz, uFade.xy));
+            transformed *= 1.0 - smoothstep(uFade.z * 0.7, uFade.z, distance(io.xz, uFade.xy));
           }
           #endif`);
       }
     };
+    m.customProgramCacheKey = () => 'close:' + key; // the hook's code is the same for every kind: keep their programs apart
     mats.set(key, m);
     return m;
   }
@@ -325,10 +326,15 @@
           vH = wp.y;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }`,
-      fragmentShader: 'uniform float uBase; varying float vH; void main(){ gl_FragColor = vec4(vH - uBase, 1.0, 0.0, 1.0); }',
+      fragmentShader: 'uniform float uBase; uniform float uPaved; varying float vH; void main(){ gl_FragColor = vec4(vH - uBase, 1.0, uPaved, 1.0); }',
       side: THREE.DoubleSide,
     });
-    return { rt, cam, mat, uBase, uMask: { value: rt.texture }, uMaskC: { value: new THREE.Vector4(0, 0, 1, 0) }, uFade: { value: new THREE.Vector3(0, 0, 0) } };
+    // paving (roads, drives, walks, lot surfaces) lies right on the ground, so it is marked as
+    // covered whatever its height (blue); everything else by how far it stands up (red)
+    const paved = mat.clone();
+    paved.uniforms = { uBase, uPaved: { value: 1 } };
+    mat.uniforms.uPaved = { value: 0 };
+    return { rt, cam, mat, paved, uBase, uMask: { value: rt.texture }, uMaskC: { value: new THREE.Vector4(0, 0, 1, 0) }, uFade: { value: new THREE.Vector3(0, 0, 0) } };
   }
   function drawMask(c, G) {
     const { rt, cam, mat } = mask;
@@ -342,16 +348,29 @@
     const keep = new Set(['roads', 'rail', 'furniture', 'fences', 'buildings'].map((k) => H.groups[k]).filter(Boolean));
     const vis = H.scene.children.map((o) => o.visible);
     H.scene.children.forEach((o) => (o.visible = keep.has(o)));
-    const r = H.renderer, prevT = r.getRenderTarget(), prevC = r.getClearColor(new THREE.Color()), prevA = r.getClearAlpha(), prevO = H.scene.overrideMaterial, prevS = r.shadowMap.autoUpdate;
+    const r = H.renderer, prevT = r.getRenderTarget(), prevC = r.getClearColor(new THREE.Color()), prevA = r.getClearAlpha(), prevS = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false;
-    H.scene.overrideMaterial = mat;
+    // each mesh drawn with the mask's material for the moment (paving or standing), then put back
+    const swapped = [];
+    for (const gr of keep) gr.traverse((o) => {
+      if (!o.isMesh || !o.visible || o.parent === openGroup) return;
+      const pv = gr === H.groups.roads || gr === H.groups.rail || !!o.userData.flat;
+      swapped.push([o, o.material]);
+      o.material = pv ? mask.paved : mat;
+    });
+    // (no sky behind it: the scene's background would fill every empty pixel as "covered")
+    const prevBg = H.scene.background, prevFog = H.scene.fog;
+    H.scene.background = null;
+    H.scene.fog = null;
     r.setRenderTarget(rt);
     r.setClearColor(0x000000, 0);
     r.clear();
     r.render(H.scene, cam);
     r.setRenderTarget(prevT);
     r.setClearColor(prevC, prevA);
-    H.scene.overrideMaterial = prevO;
+    for (const [o, m] of swapped) o.material = m;
+    H.scene.background = prevBg;
+    H.scene.fog = prevFog;
     r.shadowMap.autoUpdate = prevS;
     H.scene.children.forEach((o, i) => (o.visible = vis[i]));
     mask.uMaskC.value.set(c.x, -c.y, G, c.gz);
@@ -375,19 +394,20 @@
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const x = i + hash(i, j, 1), y = j + hash(i, j, 2), d = Math.hypot(x - c.x, y - c.y);
       if (d > R) continue;
-      // tries per square metre: three near the camera, thinning to under one at the edge
-      const p = d < 10 ? 2.6 : 2.6 - ((d - 10) / (R - 10)) * 2.1;
-      for (let k = 0; k < 3; k++) {
-        if (hash(i, j, 3 + k) > p - k) continue;
-        const xx = k ? i + hash(i, j, 9 + k) : x, yy = k ? j + hash(i, j, 12 + k) : y;
+      // tries per square metre: four near the camera, thinning to under one at the edge
+      // (smaller tufts, so more of them)
+      const p = d < 10 ? 4.2 : 4.2 - ((d - 10) / (R - 10)) * 3.4;
+      for (let k = 0; k < 5; k++) {
+        if (hash(i, j, 20 + k) > p - k) continue;
+        const xx = k ? i + hash(i, j, 30 + k) : x, yy = k ? j + hash(i, j, 40 + k) : y;
         const g = H.meshGroundAt(xx, yy), above = g - sea;
         if (above < 1.7 || above > 140) continue;
         const slope = Math.hypot(H.meshGroundAt(xx + 1, yy) - g, H.meshGroundAt(xx, yy + 1) - g);
         if (slope > 0.5) continue;
-        const r = hash(i, j, 5 + k);
+        const r = hash(i, j, 50 + k);
         // clover in patches (a slow wave over the lawn), a little taller grass here and there
         const patch = Math.sin(xx * 0.31 + Math.sin(yy * 0.23) * 2) * Math.sin(yy * 0.27 + Math.sin(xx * 0.19) * 2);
-        const id = d < 14 && patch > 0.55 && r < 0.5 ? 'Clover_1' : r < 0.06 ? 'Grass_Common_Tall' : 'Grass_Common_Short';
+        const id = d < 14 && patch > 0.55 && r < 0.5 ? 'Clover_1' : r < 0.03 ? 'Grass_Common_Tall' : 'Grass_Common_Short';
         if (!picks.has(id)) picks.set(id, []);
         picks.get(id).push([xx, yy, g, r]);
       }
@@ -397,10 +417,10 @@
       for (const part of partsOf(id)) {
         const im = new THREE.InstancedMesh(part.geo, material(part, 'tint', 'grass'), pts.length);
         pts.forEach(([x, y, g, r], n) => {
-          const s = 0.8 + 0.5 * hash(x, y, 7), wide = id === 'Clover_1' ? 1.4 : 1.7;
+          const s = 0.8 + 0.4 * hash(x, y, 7), wide = id === 'Clover_1' ? 1.0 : 1.1;
           q.setFromAxisAngle(up, r * 40);
           ps.set(x, g - 0.02, -y);
-          sc.set(s * wide, s * (id === 'Grass_Common_Short' ? 0.38 + 0.2 * hash(y, x, 8) : 0.7 + 0.3 * hash(y, x, 8)), s * wide);
+          sc.set(s * wide, s * (id === 'Grass_Common_Short' ? 0.28 + 0.14 * hash(y, x, 8) : 0.45 + 0.2 * hash(y, x, 8)), s * wide);
           im.setMatrixAt(n, mtx.compose(ps, q, sc));
           const b = 0.85 + 0.35 * hash(x, y, 11);
           im.setColorAt(n, col.setRGB(LAWN[0] * b, LAWN[1] * b, LAWN[2] * b));
@@ -504,6 +524,7 @@
     if (H) H.refreshHud();
     else if (MB.view3d.closeHost && MB.view3d.ready) MB.view3d.closeHost().refreshHud();
   };
+  C._debug = () => ({ mask }); // for tests
   C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass);
   if (MB.view3d && MB.view3d.frameHooks) MB.view3d.frameHooks.push(tick);
   if (C.on) loadKit();
