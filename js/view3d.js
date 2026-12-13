@@ -451,6 +451,21 @@
       const g = R.geo(sg), dm = R.dims(sg);
       return { id: sg.id, poly: g.poly, half: dm.roadway / 2, box: G.bbox(g.poly, dm.total / 2 + 1) };
     });
+    // the roads whose boxes reach a box, from a grid of 64 m cells (was a scan of every road, per
+    // road and per junction), in road order as the scan gave them
+    const WCELL = 64, wgrid = new Map();
+    const wcells = (bx, fn) => {
+      for (let cx = Math.floor(bx[0] / WCELL); cx <= Math.floor(bx[2] / WCELL); cx++) for (let cy = Math.floor(bx[1] / WCELL); cy <= Math.floor(bx[3] / WCELL); cy++) fn(cx + ',' + cy);
+    };
+    ways.forEach((w, i) => {
+      w.i = i;
+      wcells(w.box, (k) => (wgrid.get(k) || (wgrid.set(k, []), wgrid.get(k))).push(w));
+    });
+    const waysNear = (bx) => {
+      const got = new Set();
+      wcells(bx, (k) => { for (const w of wgrid.get(k) || []) got.add(w); });
+      return [...got].sort((p, q) => p.i - q.i);
+    };
     const frOf = new Map();
     for (const [si, seg] of segs.entries()) {
       const t = R.type(seg), d = R.dims(seg, t), tp = R.taper(seg);
@@ -490,7 +505,7 @@
         // which used to cut a notch out of the sidewalk at the joint)
         const joint = new Set();
         for (const nodeId of [seg.from, seg.to]) { const at = R.segsAt(nodeId); if (at.length === 2) for (const o of at) joint.add(o.id); }
-        const me = ways[si], near = ways.filter((o) => o.id !== seg.id && !joint.has(o.id) && G.boxOverlap(o.box, me.box));
+        const me = ways[si], near = waysNear(me.box).filter((o) => o.id !== seg.id && !joint.has(o.id) && G.boxOverlap(o.box, me.box));
         const fine = near.length ? dense(fr, 1, 22) : fr;
         for (const sgn of [1, -1]) {
           const off = sgn * (d.roadway / 2 + d.verge + d.sidewalk / 2), edge = sgn * (d.roadway / 2 + d.verge);
@@ -607,7 +622,7 @@
         // junctions and wherever another road (a ramp merging in) comes onto that edge
         const joint = new Set();
         for (const nodeId of [seg.from, seg.to]) { const at = R.segsAt(nodeId); if (at.length === 2) for (const o of at) joint.add(o.id); }
-        const me = ways[si], near = ways.filter((o) => o.id !== seg.id && !joint.has(o.id) && G.boxOverlap(o.box, me.box));
+        const me = ways[si], near = waysNear(me.box).filter((o) => o.id !== seg.id && !joint.has(o.id) && G.boxOverlap(o.box, me.box));
         const bk = col(MB.fences ? MB.fences.TYPES.find((ft) => ft.id === 'concrete-barrier').color : 0xbcb8ae);
         for (const sgn of [1, -1]) {
           const off = sgn * (d.total / 2 - 0.35), e = ownAt(off, true);
@@ -657,7 +672,7 @@
       if (arms.some((x) => !x)) continue;
       arms.sort((p, q) => p.ang - q.ang);
       const mine = new Set(arms.map((x) => x.a.seg.id));
-      const near = ways.filter((o) => !mine.has(o.id) && node.x > o.box[0] - 12 && node.x < o.box[2] + 12 && node.y > o.box[1] - 12 && node.y < o.box[3] + 12);
+      const near = waysNear([node.x - 12, node.y - 12, node.x + 12, node.y + 12]).filter((o) => !mine.has(o.id) && node.x > o.box[0] - 12 && node.x < o.box[2] + 12 && node.y > o.box[1] - 12 && node.y < o.box[3] + 12);
       const onRoad = (x, y) => near.some((o) => G.nearestOnPoly(o.poly, x, y).d < o.half + 0.1);
       for (let i = 0; i < arms.length; i++) {
         const A = arms[i], B = arms[(i + 1) % arms.length];
