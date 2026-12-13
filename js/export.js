@@ -256,6 +256,9 @@
     out.greenery = U.clone(w.greenery);
     out.golf = U.clone(w.golf || []); // tee boxes, fairways, greens, rough, bunkers (kind), with each green's pin
     for (const a of out.golf) if (a.kind === 'green' && MB.golf) a.pin = MB.golf.pin(a);
+    // where cars leave the roads to park: every lot, business lot, works yard, driveway and parking
+    // garage, with its entries (road segment, distance along it, side), its driving lanes and spaces
+    out.access = MB.access ? MB.access.list() : [];
 
     // trees: single trees (hand-placed, street, yard) listed one by one; forests, parks and
     // lawns as density areas the engine fills with its own foliage tools
@@ -381,7 +384,9 @@
 
 world.json      The map. Roads, lanes, speed limits, rail, lots, buildings (with their resolved
                 look, so nothing has to be re-rolled), designs, points of interest, single trees,
-                forest density areas, water and the style library.
+                forest density areas, water and the style library. access: every place cars
+                park, with its ways in from the road (segment, distance along it, side), its
+                driving lanes as a node graph and its spaces, for traffic.
 heightmap.png   16-bit greyscale heightmap. See world.json > terrain for size and decoding.
 manifest.json   Every style name the map uses (wall materials, window styles, roof types, tree
                 species, road surfaces...). Map each name to a real asset in the engine.

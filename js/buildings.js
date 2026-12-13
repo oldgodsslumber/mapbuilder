@@ -209,7 +209,19 @@
 
   // 1. lot minus setbacks  2. clipped to the type's maximum size  3. optional notch for an L shape.
   // `garage` (B.garagePlan): {garage: 'attached' | 'detached', bays} a garage built with the house.
+  // On a lot too small or odd for the type's yards and least size, yard goes before the building:
+  // tried again with half the setbacks, then with almost none and no least size, so a house
+  // squeezes in as it would have before (Coastal New England's capes and farmhouses ask for deep
+  // yards and came out with no footprint at all on Marblehead's small corner lots).
   B.computeFootprint = function (lot, type, seed, extraSetback, garage) {
+    const fp = footprintOnce(lot, type, seed, extraSetback, garage);
+    if (fp || !type) return fp;
+    const sb = type.setbacks || { front: 0, side: 0, rear: 0 };
+    const half = Object.assign({}, type, { setbacks: { front: sb.front / 2, side: sb.side / 2, rear: sb.rear / 2 } });
+    const tight = Object.assign({}, type, { setbacks: { front: Math.min(1, sb.front), side: Math.min(0.5, sb.side), rear: Math.min(1, sb.rear) }, minWidth: 0, minDepth: 0, notch: 0, wings: 0, driveway: 0 });
+    return footprintOnce(lot, half, seed, 0, garage) || footprintOnce(lot, tight, seed, 0, null);
+  };
+  function footprintOnce(lot, type, seed, extraSetback, garage) {
     const f = lotFrame(lot);
     const sb = type.setbacks || { front: 0, side: 0, rear: 0 };
     const lotExt = extent(lot.polygon, f);

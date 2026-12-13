@@ -1,6 +1,44 @@
 # Parking lots that join the road
 
-Status: **plan** (2026-12-13). Nothing built yet.
+Status: **built** (2026-12-13): phases A, C and D, in `js/access.js`. Phase B (drawing aprons
+and curb cuts) is **dropped**: the user decided ways in are data for traffic only. Decisions: data
+only; reach 12 m; hand overrides wanted.
+
+## As built
+
+- **`js/access.js`** provides `MB.access.list()`, `.lot(s)`, `.lotEntries(s)`, `.corridor(s, e)`,
+  `.atOf(s, x, y)` and `.summary()`.
+  - Everything is derived and cached per document change.
+  - On Marblehead, the whole list (233 places) builds in about 8 ms.
+- **Painted lots.** The ways in are worked out in three steps:
+  1. Painted paving the lot touches that itself reaches a road within 1.5 m comes first. The
+     clubhouse lot comes in over the asphalt drive painted beside it.
+  2. Otherwise, the run of outline in reach of one turnable road wins. Turnable means not a
+     highway, ramp or roundabout ring. Runs are scored by distance, road rank and length, and
+     kept 10 m clear of junctions.
+  3. A second entry is added when the run spans more than 60 m along the road.
+- **Stalls.** `surfaces.js` leaves out any stall that stands across an entry's corridor: 6.5 m
+  wide, running about 6 m into the lot. The clubhouse lot went from 46 stalls to 43.
+- **Aisle graph.** A 3 m lattice in the lot's frame over drivable ground (inside the lot and not
+  in a stall), with 8-way links. Each stall hooks on from just in front of its mouth, and each
+  entry from its inner point. `unreached` counts the stalls no entry leads to.
+- **Business lots, works yards, driveways and parking garages** report into the same list:
+  - entries carry the road `s` and side, worked out on their frontage road;
+  - lanes come from the hotel loop's in/out;
+  - a yard's loading docks count as `kind: 'dock'` spaces;
+  - a garage's capacity is floor area × floors ÷ 28.
+- **Overrides** are stored as `surface.access: [{at, lanes}] | 'none'`, with `null` meaning
+  worked out. In the panel, for a single selected lot:
+  - each way in is listed with its road and drive length, a Both / In / Out picker and ×;
+  - **Add a way in** waits for one click on the lot's edge (right-click cancels), using
+    `V.pickOnce` in `view.js`;
+  - **No way in** and **Work them out** buttons.
+
+  The selected lot shows its ways in as yellow arrows in 2D.
+- **Export.** `world.json` gains `access`.
+- **Found on the way:** Coastal New England houses on small corner lots came out with no footprint
+  at all. `B.computeFootprint` now retries with half the setbacks, then with almost none, before
+  giving up.
 
 Every parking lot should have a way in from a road, and the map should record it, so that cars
 can drive in and park once traffic is added. Today most lots are joined to a road only by being

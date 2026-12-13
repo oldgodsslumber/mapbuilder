@@ -505,6 +505,10 @@
   let pan = null; // {sx, sy, moved, button}
   let spaceDown = false;
   V.isSpaceDown = () => spaceDown;
+  // the next left click on the map goes to fn({x, y, ...}) instead of the tool; a right click cancels
+  V.pickHook = null;
+  let swallowUp = false;
+  V.pickOnce = (fn) => (V.pickHook = fn);
 
   function evt(e) {
     const r = canvas.getBoundingClientRect();
@@ -524,6 +528,15 @@
         return;
       }
       if (e.button === 0) {
+        // a panel waiting for one click on the map (V.pickOnce) takes it instead of the tool
+        if (V.pickHook) {
+          const f = V.pickHook;
+          V.pickHook = null;
+          swallowUp = true;
+          f(ev);
+          dirty = true;
+          return;
+        }
         const t = MB.tools.current;
         if (t && t.onDown) t.onDown(ev);
         dirty = true;
@@ -554,10 +567,18 @@
         const p = pan;
         pan = null;
         // A right-click that didn't drag cancels the current action, city-builder style.
-        if (p.button === 2 && !p.moved) {
+        if (p.button === 2 && !p.moved && V.pickHook) {
+          V.pickHook = null;
+          MB.bus.emit('pick-cancel');
+        } else if (p.button === 2 && !p.moved) {
           const t = MB.tools.current;
           if (t && t.onCancel) t.onCancel(ev);
         }
+        dirty = true;
+        return;
+      }
+      if (e.button === 0 && swallowUp) {
+        swallowUp = false;
         dirty = true;
         return;
       }

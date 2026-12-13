@@ -949,7 +949,7 @@
       V.worldSpace(ctx);
       for (const bl of D.list('buildings')) {
         const fp = bl.resolved && bl.resolved.footprint;
-        if (!fp || fp[0][0] < b[0] - pad || fp[0][0] > b[2] + pad || fp[0][1] < b[1] - pad || fp[0][1] > b[3] + pad) continue;
+        if (!fp || !fp.length || fp[0][0] < b[0] - pad || fp[0][0] > b[2] + pad || fp[0][1] < b[1] - pad || fp[0][1] > b[3] + pad) continue;
         for (const sh of [...F.yardShapes(bl), ...F.padShapes(bl)]) {
           ctx.beginPath();
           V.tracePoly(ctx, sh.polygon);

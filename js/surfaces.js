@@ -115,7 +115,8 @@
   // bends, wherever there is room for a stall and a driving aisle in front of it; whatever is
   // left in the middle is filled with straight double rows. An edge that meets other paving
   // (a painted driveway, another lot) is left open as the way in.
-  // Returns {lines: [[x0, y0, x1, y1]], spaces: [[x, y, deg]], count}.
+  // Returns {lines: [[x0, y0, x1, y1]], spaces: [[x, y, deg]], count, quads, mouths}. No stall
+  // stands across a way in from the road (access.js).
   const STALL_W = 2.5, STALL_L = 5, EDGE = 0.25, TURN = 6, HARD = { asphalt: 1, concrete: 1, cobble: 1, brick: 1, flag: 1, gravel: 1 };
   const lotCache = new WeakMap(); // polygon -> {key, value}
   let rev = 0;
@@ -161,7 +162,9 @@
     const open = (x, y) => paved.some((o) => P.inShape(o, x, y));
 
     const drivable = (x, y) => inside(x, y) || open(x, y); // an aisle may run on a driveway painted beside the lot
-    const stalls = [], lines = [], spaces = [];
+    // the ways in from the road (access.js): no stall stands across one
+    const ways = MB.access ? MB.access.lotEntries(s).map((e) => MB.access.corridor(s, e)).filter(Boolean) : [];
+    const stalls = [], lines = [], spaces = [], mouths = [];
     let needAisle = true;
     // One stall: f0 -> f1 is its mouth on the aisle (one step long), (nx, ny) points from the
     // mouth to the back, sh slides the back along the row (angled stalls).
@@ -171,6 +174,7 @@
       const q = [f0, f1, b1, b0], cx = (f0[0] + f1[0] + b0[0] + b1[0]) / 4, cy = (f0[1] + f1[1] + b0[1] + b1[1]) / 4;
       if (!inside(cx, cy)) return false;
       for (const p of q) if (!inside(p[0] + (cx - p[0]) * 0.03, p[1] + (cy - p[1]) * 0.03)) return false;
+      for (const w of ways) if (overlap(q, w)) return false;
       // the aisle in front: clear of stalls and inside the lot
       const g0 = [f0[0] + tx * 0.3, f0[1] + ty * 0.3], g1 = [f1[0] - tx * 0.3, f1[1] - ty * 0.3];
       const az = [g0, g1, [g1[0] - nx * aisle, g1[1] - ny * aisle], [g0[0] - nx * aisle, g0[1] - ny * aisle]];
@@ -184,6 +188,7 @@
       }
       stalls.push({ q, az, qb, ab });
       spaces.push([U.r2(cx), U.r2(cy), Math.round((Math.atan2(b0[1] - f0[1], b0[0] - f0[0]) * 180) / Math.PI)]);
+      mouths.push([U.r2((f0[0] + f1[0]) / 2), U.r2((f0[1] + f1[1]) / 2)]);
       for (const [p, e] of [[f0, b0], [f1, b1]]) {
         // neighbours share a line, also round a bend where their sides do not quite meet
         if (lines.some((o) => Math.abs(o[0] - p[0]) + Math.abs(o[1] - p[1]) < 0.7 && Math.abs(o[2] - e[0]) + Math.abs(o[3] - e[1]) < 0.7)) continue;
@@ -267,10 +272,57 @@
       const v = v0 + band + (span - depth) / 2;
       row([toW(u0, v), toW(u1, v)], 1, 0, 1, true, false);
     }
-    const value = { lines, spaces, count: spaces.length };
+    // (quads and mouths: each stall's outline and the middle of its open end, for access.js)
+    const value = { lines, spaces, count: spaces.length, quads: stalls.map((st) => st.q), mouths };
     lotCache.set(s.polygon, { key, value });
     return value;
   };
+
+  // The panel's ways in for one parking lot (access.js): each on its road, how far the drive is,
+  // which way cars may go, and a way to remove it; add one by clicking the lot's edge, turn them
+  // all off, or go back to working them out.
+  function waysIn(s, ui) {
+    const Ac = MB.access, h = U.h, Rd = MB.roads;
+    const place = Ac.lot(s), ents = place.entries;
+    const manual = Array.isArray(s.access), off = s.access === 'none';
+    const setAccess = (v, label) => D.transact(label, () => D.update(S.PATH, s.id, { access: v }));
+    const asManual = () => ents.filter((e) => e.at != null).map((e) => ({ at: e.at, lanes: e.lanes }));
+    const roadName = (e) => {
+      const sg = e.seg && Rd.seg(e.seg);
+      return sg ? (sg.name || Rd.type(sg).name) : 'no road within ' + Ac.REACH + ' m';
+    };
+    const out = [ui.readout('Ways in', off ? 'None (turned off)' : ents.length ? ents.length + (manual ? ' (set by hand)' : ' (worked out)') : 'None: no road within ' + Ac.REACH + ' m')];
+    ents.forEach((e, i) => {
+      const what = roadName(e) + (e.drive != null ? ', ' + Math.round(e.drive) + ' m drive' : '') + (e.via ? ', over painted paving' : '');
+      out.push(h('div', { class: 'field' }, h('span', { title: what }, 'Way in ' + (i + 1)),
+        h('span', { style: { display: 'flex', gap: '4px' } }, ui.select(e.lanes, [['both', 'Both ways'], ['in', 'In only'], ['out', 'Out only']], (v) => {
+          const m = asManual();
+          if (m[i]) m[i].lanes = v;
+          setAccess(m, 'Change way in');
+        }),
+        h('button', { class: 'btn', title: 'Remove this way in', onclick: () => {
+          const m = asManual();
+          m.splice(i, 1);
+          setAccess(m.length ? m : 'none', 'Remove way in');
+        } }, '×'))));
+      out.push(ui.note('From ' + what + '.'));
+    });
+    if (place.unreached) out.push(ui.readout('Spaces no way in reaches', String(place.unreached)));
+    out.push(ui.actions([
+      h('button', { class: 'btn', title: 'Then click the lot\'s edge where cars come in', onclick: () => {
+        ui.toast('Click the lot\'s edge where cars come in from the road (right-click to cancel)');
+        V.pickOnce((ev) => {
+          const hit = Ac.atOf(s, ev.x, ev.y);
+          if (!hit || hit.d > 6) return ui.toast('That is not on the lot\'s edge', 'warn');
+          setAccess(asManual().concat([{ at: hit.at, lanes: 'both' }]), 'Add way in');
+        });
+      } }, 'Add a way in'),
+      manual || off ? h('button', { class: 'btn', onclick: () => setAccess(null, 'Work out ways in') }, 'Work them out') : null,
+      !off ? h('button', { class: 'btn', title: 'Cars cannot drive in (a lot reached on foot)', onclick: () => setAccess('none', 'No way in') }, 'No way in') : null,
+    ].filter(Boolean)));
+    out.push(ui.note('Ways in are where cars turn off the road into the lot, kept for traffic. They are worked out (the edge nearest a street within ' + Ac.REACH + ' m, or painted paving that reaches one) unless you set them here; the selected lot shows them in yellow. Stalls are left out where a way in crosses the first row.'));
+    return out;
+  }
 
   MB.areas.define({
     id: 'surfaces', name: 'Surfaces', order: 24, pickOrder: 43, path: S.PATH, field: 'kind', idPrefix: 'sf', optKey: 'surf', alpha: 0.95, minArea: 0.2, fieldLabel: 'Surface',
@@ -292,6 +344,37 @@
         }
       }
       ctx.stroke();
+      // a selected lot's ways in from the road (access.js): a line from the kerb into the lot, a
+      // dot at the kerb and an arrow the way cars go (both ways: an arrow each way)
+      if (MB.access && MB.sel) {
+        ctx.strokeStyle = ctx.fillStyle = '#ffd23f';
+        ctx.lineWidth = Math.max(0.35, 2 / z);
+        const tri = (p, dx, dy, sz) => {
+          ctx.beginPath();
+          ctx.moveTo(p[0] + dx * sz, p[1] + dy * sz);
+          ctx.lineTo(p[0] - dy * sz * 0.6, p[1] + dx * sz * 0.6);
+          ctx.lineTo(p[0] + dy * sz * 0.6, p[1] - dx * sz * 0.6);
+          ctx.closePath();
+          ctx.fill();
+        };
+        for (const s of D.list(S.PATH)) {
+          if (!S.type(s).parking || !MB.sel.has(MB.sel.key(S.PATH, s.id))) continue;
+          for (const e of MB.access.lotEntries(s)) {
+            const k = e.kerb || e.inner, n = e.inner;
+            const dx = n[0] - k[0], dy = n[1] - k[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+            ctx.beginPath();
+            ctx.moveTo(k[0], k[1]);
+            ctx.lineTo(n[0] + ux * 3, n[1] + uy * 3);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(k[0], k[1], Math.max(0.6, 4 / z), 0, Math.PI * 2);
+            ctx.fill();
+            const sz = Math.max(1.2, 7 / z), tip = [n[0] + ux * 3, n[1] + uy * 3];
+            if (e.lanes !== 'out') tri(tip, ux, uy, sz);
+            if (e.lanes !== 'in') tri([k[0] + ux * 1.5, k[1] + uy * 1.5], -ux, -uy, sz);
+          }
+        }
+      }
       V.screenSpace(ctx);
     },
     inspectExtra(objs) {
@@ -303,6 +386,7 @@
       return [
         lots ? ui.field('Stalls', ui.select(sa.size === 1 ? String([...sa][0]) : '', [...(sa.size === 1 ? [] : [['', 'Mixed']]), ['90', 'Straight in (90°)'], ['60', 'Angled 60°'], ['45', 'Angled 45°']], (v) => v && D.transact('Change stalls', () => objs.forEach((o) => D.update(S.PATH, o.id, { stallAngle: +v }))))) : null,
         lots ? ui.readout('Spaces', String(objs.reduce((n, o) => n + S.parking(o).count, 0))) : null,
+        ...(lots && objs.length === 1 && MB.access ? waysIn(objs[0], ui) : []),
         ui.field(lots ? 'Row direction (°)' : 'Pattern angle (°)', ui.num(shown, { min: 0, max: 179, step: 5 }, (v) => v != null && !isNaN(v) && D.transact('Turn pattern', () => objs.forEach((o) => D.update(S.PATH, o.id, { angle: U.clamp(Math.round(v), 0, 179) }))))),
         ui.note('Surfaces show their texture in the 3D view: boards, joints and stones run along the longest side unless you set an angle. A wooden dock stands on piles just above the water. A quay or wharf is level too, with solid walls down into the water and mooring posts along its edge: paint it across the shoreline. A beach is sand that carries on under the water, darker where it is wet. Every other surface lies on the ground and stops at the water. Roads, sidewalks and driveways are drawn over them.' + (lots ? ' A parking lot stripes itself: stalls line its edges, following them round bends, wherever a stall and a driving aisle fit, and the middle is filled with double rows along the longest side (or the direction set here). An edge that touches a painted driveway or another paved surface is left open as the way in.' : '')),
       ];
