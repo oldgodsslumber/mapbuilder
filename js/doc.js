@@ -10,6 +10,7 @@
   const D = (MB.doc = { world: null, VERSION });
   const em = U.emitter();
   D.on = em.on;
+  D.off = em.off;
 
   // ---- world shape -------------------------------------------------------------------------
 
@@ -68,8 +69,6 @@
     def(w, 'pois', []);
     def(w, 'referenceCards', []);
     def(w, 'snapshots', []);
-    def(w, 'terrain', null);
-    def(w, 'water', []);
     return w;
   }
 
@@ -715,7 +714,7 @@
   D.redo = function () {
     if (tx || !redoStack.length) return;
     const e = redoStack.pop();
-    for (const op of e.ops) apply(op.t === 'add' ? { t: 'add', path: op.path, obj: op.obj } : op);
+    for (const op of e.ops) apply(op);
     undoStack.push(e);
     em.emit('change', { kind: 'redo', label: e.label });
   };

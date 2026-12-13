@@ -22,6 +22,8 @@
 
   // ---- bytes ---------------------------------------------------------------------------------
 
+  // These byte helpers are shared: terrain.js (heightmap PNG) and export.js (engine package zip)
+  // use them too, so there is one copy of each.
   let crcTable = null;
   function crc32(bytes) {
     if (!crcTable) {
@@ -36,7 +38,10 @@
     for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
+  M.crc32 = crc32;
+  // bytes (Uint8Array or Blob part) through a CompressionStream / DecompressionStream -> Uint8Array
   const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  M.through = through;
   const deflate = (bytes) => through(bytes, new CompressionStream('deflate-raw'));
   const inflate = (bytes) => through(bytes, new DecompressionStream('deflate-raw'));
   M.toBase64 = function (bytes) {
@@ -54,13 +59,16 @@
 
   // files: [{path, data: Uint8Array, deflate}] -> Blob. A file asked to be deflated is stored
   // deflated only when that makes it smaller; images and PNGs are stored as they are.
-  M.zip = async function (files) {
+  // opts: {folder: put every path under this folder, type: the Blob's MIME type}.
+  M.zip = async function (files, opts) {
+    opts = opts || {};
+    const folder = opts.folder ? opts.folder + '/' : '';
     const parts = [], central = [];
     let offset = 0;
     const now = new Date();
     const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
     for (const f of files) {
-      const name = enc.encode(f.path), crc = crc32(f.data), size = f.data.length;
+      const name = enc.encode(folder + f.path), crc = crc32(f.data), size = f.data.length;
       let body = f.data, method = 0;
       if (f.deflate && size > 64) {
         const z = await deflate(f.data);
@@ -108,7 +116,7 @@
     end.setUint16(10, files.length, true);
     end.setUint32(12, csize, true);
     end.setUint32(16, offset, true);
-    return new Blob([...parts, ...central, end], { type: M.MIME });
+    return new Blob([...parts, ...central, end], { type: opts.type || M.MIME });
   };
 
   // bytes (Uint8Array of a whole zip) -> Map(path -> Uint8Array). Reads stored and deflated
@@ -176,6 +184,7 @@
   // whenever asked fresh (Save as, Share copy).
   let thumb = null; // {bytes, at}
   const THUMB_EVERY = 120000;
+  MB.doc.on('load', () => (thumb = null)); // another map: its own picture, never the last one's
   async function thumbnail(fresh) {
     if (!fresh && thumb && performance.now() - thumb.at < THUMB_EVERY) return thumb.bytes;
     try {

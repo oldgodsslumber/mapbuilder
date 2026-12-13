@@ -7,12 +7,7 @@
   const A = (MB.areas = { defs: {} });
 
   const shapeOf = (a) => ({ polygon: a.polygon, holes: a.holes || [] });
-  const boxCache = new WeakMap();
-  A.box = function (a) {
-    let b = boxCache.get(a.polygon);
-    if (!b) boxCache.set(a.polygon, (b = G.bbox(a.polygon)));
-    return b;
-  };
+  A.box = (a) => G.boxOf(a.polygon);
   A.hit = (path, x, y) => {
     const list = D.list(path);
     for (let i = list.length - 1; i >= 0; i--) {

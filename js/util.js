@@ -4,7 +4,7 @@
   const U = (MB.util = {});
 
   U.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  U.lerp = (a, b, t) => a + (b - a) * t;
+  U.smoothstep = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)); // 0..1 eased at both ends
   U.r2 = (v) => Math.round(v * 100) / 100; // world coordinates are stored to the centimeter
   U.clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -26,6 +26,10 @@
       on(evt, fn) {
         (map[evt] = map[evt] || []).push(fn);
       },
+      off(evt, fn) {
+        const list = map[evt];
+        if (list) map[evt] = list.filter((f) => f !== fn);
+      },
       emit(evt, arg) {
         const list = map[evt];
         if (list) for (const fn of list.slice()) fn(arg);
@@ -46,7 +50,7 @@
       if (timer) {
         clearTimeout(timer);
         timer = null;
-        fn();
+        return fn();
       }
     };
     wrapped.cancel = function () {

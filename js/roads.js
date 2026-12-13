@@ -87,7 +87,14 @@
   // Only ever widening, so the 2D map can paint it over the road as it is. Returns null, or
   // {at(s) -> {dr, dt}}: metres added to the half roadway and to the half total width at s.
   R.TAPER = 10;
+  const tapers = new Map(); // segment id -> taper (or null), cleared with the junction caches
   R.taper = function (seg) {
+    if (tapers.has(seg.id)) return tapers.get(seg.id);
+    const v = taperOf(seg);
+    tapers.set(seg.id, v);
+    return v;
+  };
+  function taperOf(seg) {
     const d = R.dims(seg), len = R.geo(seg).len, L = Math.min(R.TAPER, len * 0.4), ends = [];
     for (const [nodeId, end] of [[seg.from, 0], [seg.to, 1]]) {
       const at = R.segsAt(nodeId);
@@ -98,7 +105,7 @@
       if (dr > 0.02 || dt > 0.02) ends.push({ end, dr, dt });
     }
     if (!ends.length || L < 1) return null;
-    const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+    const ease = MB.util.smoothstep;
     return {
       L, ends,
       at(s) {
@@ -111,7 +118,7 @@
         return { dr, dt };
       },
     };
-  };
+  }
   // Traffic lanes of a segment: [{dir: 1 (from->to) | -1, index, offset}] where offset is meters
   // to the left of the centerline (negative = right). Index counts outward from the center.
   R.lanes = function (seg) {
@@ -137,9 +144,7 @@
   // street. The street that carries straight on through the junction keeps its centre line and
   // lane lines across the mouth of a side street; a side street's own lines all stop at its edge.
   const junctions = new Map(), trims = new Map();
-  const forget = () => { junctions.clear(); trims.clear(); };
-  D.on('load', forget);
-  D.on('op', (op) => { if (op.path === R.NODES || op.path === R.SEGS || op.path === TYPES) forget(); });
+  const forget = () => { junctions.clear(); trims.clear(); tapers.clear(); };
   const THROUGH = -0.77; // arms within about 40 degrees of straight on can be one street
 
   // The arms of a junction: [{seg, end (0 = its from end, 1 = its to end), dir, half, partner}].
@@ -241,8 +246,9 @@
   const baseGeo = R.geo;
   const rampGeo = new Map();
   const forgetRamps = () => rampGeo.clear();
-  D.on('load', forgetRamps);
-  D.on('op', (op) => { if (op.path === R.NODES || op.path === R.SEGS || op.path === TYPES) forgetRamps(); });
+  // one handler for every road cache: junctions, trims, tapers and ramp geometry
+  D.on('load', () => (forget(), forgetRamps()));
+  D.on('op', (op) => { if (op.path === R.NODES || op.path === R.SEGS || op.path === TYPES) (forget(), forgetRamps()); });
   R.geo = function (seg) {
     if (!R.isRamp(seg)) return baseGeo(seg);
     let g = rampGeo.get(seg.id);

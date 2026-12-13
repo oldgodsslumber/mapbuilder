@@ -78,6 +78,7 @@
       prim.material = matIndex.get(key);
       gMeshes.push({ name: m.name, primitives: [prim] });
       nodes.push({ name: m.name, mesh: gMeshes.length - 1 });
+      const meshNode = nodes.length - 1;
       const gname = m.group || 'map';
       if (!groupNodes.has(gname)) {
         nodes.push({ name: gname, children: [] });
@@ -85,7 +86,7 @@
         root.children.push(nodes.length - 1);
       }
       // the mesh node was pushed just before any new group node
-      nodes[groupNodes.get(gname)].children.push(nodes.findIndex((n) => n.name === m.name && n.mesh === gMeshes.length - 1));
+      nodes[groupNodes.get(gname)].children.push(meshNode);
     }
     const tail = (4 - (offset % 4)) % 4;
     if (tail) {
@@ -161,7 +162,7 @@
     const tm = Tn.exists() ? Tn.meta() : null;
     let heightPng = null;
     if (tm && tm.heightmapPng16) {
-      heightPng = Uint8Array.from(atob(tm.heightmapPng16), (c) => c.charCodeAt(0));
+      heightPng = MB.mappy.fromBase64(tm.heightmapPng16);
       out.terrain = {
         heightmapFile: 'heightmap.png', bitDepth: 16, samples: tm.size, sampleMeters: tm.sampleMeters, originX: tm.originX, originY: tm.originY, sizeMeters: (tm.size - 1) * tm.sampleMeters,
         minHeight: tm.minHeight, maxHeight: tm.maxHeight, seaLevel: tm.seaLevel, realSeaLevel: tm.realSeaLevel || 0, firstRow: 'north',
@@ -445,65 +446,8 @@ Trees
 
   // ---- zip (stored, no compression: the big parts are already compressed or binary) -----------
 
-  let crcTable = null;
-  function crc32(bytes) {
-    if (!crcTable) {
-      crcTable = new Uint32Array(256);
-      for (let n = 0; n < 256; n++) {
-        let c = n;
-        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-        crcTable[n] = c >>> 0;
-      }
-    }
-    let c = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  }
-  Ex.zip = function (files, folder) {
-    const parts = [], central = [];
-    let offset = 0;
-    const now = new Date();
-    const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
-    for (const f of files) {
-      const name = enc.encode((folder ? folder + '/' : '') + f.path), crc = crc32(f.data), size = f.data.length;
-      const lh = new DataView(new ArrayBuffer(30));
-      lh.setUint32(0, 0x04034b50, true);
-      lh.setUint16(4, 20, true);
-      lh.setUint16(6, 0x0800, true); // names are UTF-8
-      lh.setUint16(8, 0, true);
-      lh.setUint16(10, time, true);
-      lh.setUint16(12, date, true);
-      lh.setUint32(14, crc, true);
-      lh.setUint32(18, size, true);
-      lh.setUint32(22, size, true);
-      lh.setUint16(26, name.length, true);
-      parts.push(lh, name, f.data);
-      const ch = new DataView(new ArrayBuffer(46));
-      ch.setUint32(0, 0x02014b50, true);
-      ch.setUint16(4, 20, true);
-      ch.setUint16(6, 20, true);
-      ch.setUint16(8, 0x0800, true);
-      ch.setUint16(10, 0, true);
-      ch.setUint16(12, time, true);
-      ch.setUint16(14, date, true);
-      ch.setUint32(16, crc, true);
-      ch.setUint32(20, size, true);
-      ch.setUint32(24, size, true);
-      ch.setUint16(28, name.length, true);
-      ch.setUint32(42, offset, true);
-      central.push(ch, name);
-      offset += 30 + name.length + size;
-    }
-    let csize = 0;
-    for (const c of central) csize += c.byteLength;
-    const end = new DataView(new ArrayBuffer(22));
-    end.setUint32(0, 0x06054b50, true);
-    end.setUint16(8, files.length, true);
-    end.setUint16(10, files.length, true);
-    end.setUint32(12, csize, true);
-    end.setUint32(16, offset, true);
-    return new Blob([...parts, ...central, end], { type: 'application/zip' });
-  };
+  // The zip writer is mappy.js's; no file here asks to be deflated, so every entry is stored.
+  Ex.zip = (files, folder) => MB.mappy.zip(files.map((f) => ({ path: f.path, data: f.data })), { folder, type: 'application/zip' });
 
   // ---- saving ---------------------------------------------------------------------------------
 
@@ -571,7 +515,7 @@ Trees
         h('div', { class: 'actions' },
           h('button', { class: 'btn primary', id: 'export-zip', onclick: () => run('Building the package', async () => {
             const pk = await Ex.package({ glb: o.glb, forestTrees: o.forestTrees, include });
-            const blob = Ex.zip(pk.files, safeName() + ' export');
+            const blob = await Ex.zip(pk.files, safeName() + ' export');
             download(blob, safeName() + ' export.zip');
             return `Saved ${safeName()} export.zip · ${pk.files.length} files · ${mb(blob.size)}`;
           }) }, 'Download package (.zip)'),
@@ -579,7 +523,11 @@ Trees
             const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
             const pk = await Ex.package({ glb: o.glb, forestTrees: o.forestTrees, include });
             for (const f of pk.files) {
-              const fh = await dir.getFileHandle(f.path, { create: true });
+              // paths such as people/<id>.glb: walk (and make) the sub-folders first
+              const names = f.path.split('/');
+              let at = dir;
+              for (const part of names.slice(0, -1)) at = await at.getDirectoryHandle(part, { create: true });
+              const fh = await at.getFileHandle(names[names.length - 1], { create: true });
               const ws = await fh.createWritable();
               await ws.write(f.data);
               await ws.close();

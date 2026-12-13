@@ -35,8 +35,23 @@
     return { size, lanes: size.lanes, width: w, outer, radius: outer - w / 2, island: Math.max(0.6, outer - w) };
   };
   RB.get = (id) => D.get(RBS, id);
-  RB.ringSegs = (rb) => D.list(R.SEGS).filter((s) => s.roundabout === rb.id);
-  RB.ringNodes = (rb) => D.list(R.NODES).filter((n) => n.roundabout === rb.id);
+  // ring segments and nodes by roundabout id, worked out once until the road graph's membership changes
+  let ringIndex = null;
+  D.on('load', () => (ringIndex = null));
+  D.on('op', (op) => {
+    if ((op.path === R.SEGS || op.path === R.NODES) && (op.t !== 'upd' || 'roundabout' in op.after)) ringIndex = null;
+  });
+  const ringOf = (id) => {
+    if (!ringIndex) {
+      ringIndex = new Map();
+      const slot = (k) => ringIndex.get(k) || (ringIndex.set(k, { segs: [], nodes: [] }), ringIndex.get(k));
+      for (const sg of D.list(R.SEGS)) if (sg.roundabout) slot(sg.roundabout).segs.push(sg);
+      for (const n of D.list(R.NODES)) if (n.roundabout) slot(n.roundabout).nodes.push(n);
+    }
+    return ringIndex.get(id);
+  };
+  RB.ringSegs = (rb) => { const r = ringOf(rb.id); return r ? r.segs.slice() : []; };
+  RB.ringNodes = (rb) => { const r = ringOf(rb.id); return r ? r.nodes.slice() : []; };
   // Roads that join the ring: {node, seg, angle, dir (unit vector leading away from the ring), twoWay}.
   RB.arms = function (rb) {
     const out = [];

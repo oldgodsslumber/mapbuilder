@@ -38,6 +38,12 @@
   UI.chip = (label, on, title, fn, extraClass) => h('button', { class: 'chip' + (on ? ' on' : '') + (extraClass ? ' ' + extraClass : ''), title, onclick: fn }, label);
   // A chip bound to a tool option: clicking sets T.opts[key] = value.
   UI.optChip = (label, key, value, title) => UI.chip(label, T.opts[key] === value, title, () => ((T.opts[key] = value), T.saveOpts()));
+  // form pieces for the library and designer windows
+  UI.row = (label, control, hint) => h('label', { class: 'lib-row' }, h('span', null, label), control, hint ? h('em', null, hint) : null);
+  UI.section = (title, ...kids) => h('div', { class: 'lib-section' }, h('div', { class: 'lib-h' }, title), kids);
+  UI.check = (label, on, fn, id) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!on, id: id || null, onchange: (e) => fn(e.target.checked) }), label);
+  // a vocabulary word as shown: 'six-over-six' → 'six over six', '6over6' → '6 over 6'
+  UI.pretty = (s) => s.replace(/-/g, ' ').replace(/(\d)over(\d)/, '$1 over $2');
   UI.swatch = (color) => h('i', { class: 'swatch', style: { background: color } });
   UI.snapChips = () => [
     UI.chip('Snap', T.opts.snap, 'Snap to nodes and paths (S)', () => ((T.opts.snap = !T.opts.snap), T.saveOpts())),
@@ -77,8 +83,10 @@
       },
     };
     function onKey(e) {
+      // Only the topmost dialog closes on Esc: every open dialog hears the key (they all listen on
+      // window), so a confirm over a designer must not take the designer down with it.
       // (Esc closes an open colour picker first, not the dialog under it)
-      if (e.key === 'Escape' && !(MB.colourPicker && MB.colourPicker.isOpen())) api.close();
+      if (e.key === 'Escape' && $('modal-root').lastElementChild === back && !(MB.colourPicker && MB.colourPicker.isOpen())) api.close();
       e.stopPropagation(); // editor shortcuts stay off while a dialog is open
     }
     window.addEventListener('keydown', onKey, true);
@@ -88,6 +96,26 @@
     return api;
   };
   UI.modalOpen = () => $('modal-root').childElementCount > 0;
+  // Is el (anything inside a dialog) in the topmost dialog? Dialog key handlers act only then.
+  UI.isTopModal = function (el) {
+    const back = el && el.closest ? el.closest('.modal-back') : null;
+    return !!back && $('modal-root').lastElementChild === back;
+  };
+  // Ctrl/Cmd+Z undo, Ctrl+Y / Ctrl+Shift+Z redo, for windows that keep the editor's keys to
+  // themselves. Leaves the keys alone while typing in a box (that undoes the typing). Returns true
+  // when it handled the key; after() then runs so the window can redraw.
+  UI.undoKeys = function (e, after) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return false;
+    const t = e.target;
+    if (t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName || '') || t.isContentEditable)) return false;
+    const k = (e.key || '').toLowerCase();
+    if (k !== 'z' && k !== 'y') return false;
+    e.preventDefault();
+    if (k === 'y' || e.shiftKey) D.redo();
+    else D.undo();
+    if (after) after();
+    return true;
+  };
 
   // Resolves to the chosen option's value, or null if dismissed.
   UI.confirm = function (title, message, options) {

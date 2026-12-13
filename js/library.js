@@ -30,7 +30,10 @@
       n(w.buildings.filter((b) => b.overrides && b.overrides.biome === id).length, 'pinned building');
       n(D.list(pathOf('autoZonePresets')).filter((p) => p.biome === id).length, 'auto-zone preset');
     }
-    if (tab === 'buildingTypes') n(w.buildings.filter((b) => b.buildingType === id).length, 'building');
+    if (tab === 'buildingTypes') {
+      n(w.buildings.filter((b) => b.buildingType === id).length, 'building');
+      n(D.list('designs').filter((d) => d.buildingType === id).length, 'building design');
+    }
     return out;
   }
 
@@ -38,9 +41,7 @@
 
   function update(tab, id, patch, label) {
     D.transact(label || 'Edit ' + TABS.find((t) => t.id === tab).one, () => {
-      D.update(pathOf(tab), id, patch);
-      // Road widths change the room lots have.
-      if (tab === 'roadTypes' && ['lanes', 'laneWidth', 'sidewalk', 'parking', 'parkingStyle', 'median', 'shoulder'].some((k) => k in patch)) Z.regenerate(D.list(Z.ZONES).slice());
+      D.update(pathOf(tab), id, patch); // a road type's new width re-lays its lots in zones.js precommit
     });
     render();
   }
@@ -70,11 +71,8 @@
 
   // ---- form pieces ---------------------------------------------------------------------------
 
-  const row = (label, control, hint) => h('label', { class: 'lib-row' }, h('span', null, label), control, hint ? h('em', null, hint) : null);
-  const section = (title, ...kids) => h('div', { class: 'lib-section' }, h('div', { class: 'lib-h' }, title), kids);
+  const row = ui.row, section = ui.section, check = ui.check, pretty = ui.pretty;
   const num = (item, tab, key, opts, hint, label) => row(label, ui.num(item[key], opts, (v) => v != null && update(tab, item.id, { [key]: U.clamp(v, opts.min, opts.max) })), hint);
-  const check = (label, on, fn) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!on, onchange: (e) => fn(e.target.checked) }), label);
-  const pretty = (s) => s.replace(/-/g, ' ').replace(/(\d)over(\d)/, '$1 over $2');
   const optionsFor = (kind) => (kind === 'treeSpecies' ? Tr.SPECIES.map((s) => [s.id, s.name]) : vocab[kind].map((v) => [v, pretty(v)]));
 
   // A weighted pick list: [{v, w}]. kind 'color' edits colours, anything else picks from a vocabulary.

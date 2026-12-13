@@ -217,7 +217,9 @@
   // and the garden and the 3D view ask for it too). Read only: the result is shared.
   let extrasVersion = 0;
   D.on('load', () => extrasVersion++);
-  D.on('op', () => extrasVersion++);
+  D.on('op', (op) => {
+    if (/^roads\.|^lots$|^styleLibrary\./.test(op.path)) extrasVersion++; // a building's own edits show in its resolved/yard
+  });
   const EXTRAS = new WeakMap();
   // A house in a main part and lower wings (buildings.js r.massing) is built in 3D as its main part
   // with the wings as sections (view3d addBuilding), so its doors, porches and steps stand on the main

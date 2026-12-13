@@ -92,8 +92,10 @@
   });
   D.on('op', (op) => {
     const p = op.path;
-    if (p === 'lots' || p === 'surfaces' || p === 'footpaths' || p === 'roundabouts' || p === R.SEGS || p === R.NODES || p === R.TYPES) blockVersion++;
-    if (p === 'water' || p === 'surfaces' || p === 'sports' || p === 'objects' || p === 'greenery' || p === 'golf' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
+    // sports fields, placed objects and golf areas only block fill trees (offProperty), so they
+    // re-filter the forests rather than grow them again
+    if (p === 'lots' || p === 'surfaces' || p === 'footpaths' || p === 'roundabouts' || p === 'sports' || p === 'objects' || p === 'golf' || p === R.SEGS || p === R.NODES || p === R.TYPES) blockVersion++;
+    if (p === 'water' || p === 'surfaces' || p === 'greenery' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
   });
   function removedSet(source, id) {
     if (!removed) {
@@ -229,7 +231,17 @@
 
   // ---- forest and park fill ----------------------------------------------------------------
 
-  TG.areaOf = (greeneryId) => D.list(AREAS).find((a) => a.greenery === greeneryId);
+  // greenery id -> its tree area, rebuilt when the areas change (they bump `version`)
+  let areaIndex = null, areaIndexKey = '';
+  TG.areaOf = (greeneryId) => {
+    const list = D.list(AREAS), key = version + '|' + list.length;
+    if (!areaIndex || areaIndexKey !== key) {
+      areaIndex = new Map();
+      for (const a of list) if (!areaIndex.has(a.greenery)) areaIndex.set(a.greenery, a); // the first, as find() gave
+      areaIndexKey = key;
+    }
+    return areaIndex.get(greeneryId);
+  };
   // Smooth value noise in 0..1, used to open clearings.
   function noise(x, y, seed) {
     const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
@@ -426,7 +438,8 @@
     if (z >= 0.3 || TG.forceAll) {
       for (const s of D.list(R.SEGS)) {
         if (!R.dims(s).treeSpacing) continue;
-        if (G.boxOverlap(G.bbox(R.geo(s).poly, 12), b)) for (const t of TG.forSeg(s)) out.push(t);
+        const gb = R.geo(s).bbox; // cached with the geometry; padded by 12 m here
+        if (gb[0] - 12 <= b[2] && gb[2] + 12 >= b[0] && gb[1] - 12 <= b[3] && gb[3] + 12 >= b[1]) for (const t of TG.forSeg(s)) out.push(t);
       }
       for (const bd of B.visible(b)) for (const t of TG.forBuilding(bd)) out.push(t);
     }

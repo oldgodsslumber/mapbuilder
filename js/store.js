@@ -99,11 +99,14 @@
       const w = await h.createWritable();
       await w.write(blob);
       await w.close();
-      setStatus(writeAgain ? 'pending' : 'saved', { savedAt: new Date(), error: null, summary: blob.summary });
+      // another file (or a new map) may have been opened while this one was writing: its status is not ours
+      if (S.state.handle === h) setStatus(writeAgain ? 'pending' : 'saved', { savedAt: new Date(), error: null, summary: blob.summary });
     } catch (e) {
       console.warn('File save failed', e);
-      if (e && e.name === 'NotAllowedError') setStatus('needs-permission');
-      else setStatus('error', { error: String((e && e.message) || e) });
+      if (S.state.handle === h) {
+        if (e && e.name === 'NotAllowedError') setStatus('needs-permission');
+        else setStatus('error', { error: String((e && e.message) || e) });
+      }
     }
     writing = false;
     if (writeAgain) {
@@ -287,7 +290,7 @@
       return;
     }
     saveDraft.cancel();
-    saveFile.cancel();
+    await saveFile.flush(); // the last edits to the file that was open still go to it
     D.load(world);
     await S.kvSet('draft', world).catch(() => {});
     S.state.handle = h;
@@ -315,7 +318,7 @@
 
   S.newMap = async function (name) {
     saveDraft.cancel();
-    saveFile.flush();
+    await saveFile.flush();
     const world = D.newWorld(name);
     D.load(world);
     S.state.handle = null;

@@ -11,9 +11,8 @@
   const h = U.h;
   const PATH = VD.PATH;
   const Vz = (MB.vehicleDesigner = {});
-  const r2 = (v) => Math.round(v * 100) / 100;
+  const r2 = U.r2, clone = U.clone;
   const r3 = (v) => Math.round(v * 1000) / 1000;
-  const clone = (o) => JSON.parse(JSON.stringify(o));
 
   // sel: 'body', a part id, or null. draft: an unsaved copy while dragging or sliding.
   const state = { id: null, root: null, modal: null, canvas: null, host3d: null, preview: null, view: 'side', sel: 'body', draft: null, slideBase: null, drag: null, cam: null, picking: false, hover: null, open: { Proportions: true, Front: true, Rear: true } };
@@ -82,9 +81,8 @@
     state.id = vd.id;
     state.sel = vd.body ? 'body' : null;
     state.picking = false;
-    render();
     fit();
-    drawCanvas();
+    render();
   }
   function duplicateDesign(vd) {
     const c = Object.assign(clone(vd), { id: D.uid('vd', PATH), name: vd.name + ' copy' });
@@ -398,7 +396,7 @@
         p.pos = q.pos;
       }
       drawCanvas();
-      refreshPreview();
+      schedulePreview();
     };
     const onUp = () => {
       const g = state.drag;
@@ -428,10 +426,10 @@
   }
   function onKey(e) {
     if (!state.root || !state.root.isConnected) return;
+    if (!ui.isTopModal(state.root)) return; // a dialog over the designer has the keys
     if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
+    if (ui.undoKeys(e, afterHistory)) return;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-    if (mod && k === 'z') { e.preventDefault(); (e.shiftKey ? D.redo : D.undo)(); return afterHistory(); }
-    if (mod && k === 'y') { e.preventDefault(); D.redo(); return afterHistory(); }
     const p = selPart();
     if (!p) return;
     if (mod && k === 'd') { e.preventDefault(); return duplicatePart(p.id); }
@@ -445,7 +443,6 @@
     pos[ax] = r3(pos[ax] + step * dir * sgn);
     changePart(p.id, { pos }, 'Nudge part');
   }
-  const has = (fn) => typeof fn === 'function';
   function afterHistory() {
     if (!cur()) state.id = (VD.list()[0] || {}).id || null;
     if (state.sel !== 'body' && !selPart()) state.sel = cur() && cur().body ? 'body' : null;
@@ -453,10 +450,26 @@
   }
 
   // ---- live 3D view -------------------------------------------------------------------------------
+  // Drags and slider moves ask for the 3D view through here: at most one rebuild per frame.
+  let previewFrame = 0;
+  function schedulePreview() {
+    if (previewFrame) return;
+    previewFrame = requestAnimationFrame(() => {
+      previewFrame = 0;
+      if (state.root && state.root.isConnected) refreshPreview();
+    });
+  }
+  // rebuilt only when the vehicle shown changed (choosing a part or a view re-renders, not this)
+  let previewKey = null, previewOn = null;
   function refreshPreview() {
+    if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
     if (!state.preview) return;
-    const vd = shown();
-    state.preview.set(vd && !state.picking ? vd : null, vd ? { paint: vd.paint, paint2: vd.paint2 } : null);
+    const vd = shown(), show = vd && !state.picking ? vd : null;
+    const key = show ? JSON.stringify(show) : '';
+    if (previewOn === state.preview && previewKey === key) return;
+    previewOn = state.preview;
+    previewKey = key;
+    state.preview.set(show, vd ? { paint: vd.paint, paint2: vd.paint2 } : null);
   }
 
   // ---- the panel on the right ---------------------------------------------------------------------
@@ -482,7 +495,7 @@
         state.draft = Object.assign(clone(cur()), { body: VD.editBody(state.slideBase, c.key, +range.value) });
         box.value = r2(+range.value);
         drawCanvas();
-        refreshPreview();
+        schedulePreview();
       });
       range.addEventListener('change', () => {
         const draft = state.draft;
@@ -603,7 +616,7 @@
     if (vd && state.sel === 'body' && !vd.body) state.sel = null;
     const top = (state.root.querySelector('.dz-settings') || {}).scrollTop || 0;
     const p = vd && selPart();
-    const tab = (id) => ui.chip(VIEWS[id].name, state.view === id, VIEWS[id].tip, () => { state.view = id; state.hover = null; fit(); drawCanvas(); render(); });
+    const tab = (id) => ui.chip(VIEWS[id].name, state.view === id, VIEWS[id].tip, () => { state.view = id; state.hover = null; fit(); render(); });
     const work = state.picking ? picker() : h('div', { class: 'dz-work' },
       h('div', { class: 'lib-head' },
         ui.text(vd.name, (v) => v && upd({ name: v }, 'Rename vehicle'), { class: 'lib-name', spellcheck: false }),
@@ -623,7 +636,7 @@
         h('div', { class: 'dz-pane' }, state.host3d)));
     state.root.replaceChildren(h('div', { class: 'lib-main' },
       h('div', { class: 'lib-list' },
-        items.map((i) => h('button', { class: 'lib-item' + (vd && i.id === vd.id && !state.picking ? ' on' : ''), onclick: () => { state.id = i.id; state.picking = false; state.sel = i.body ? 'body' : null; render(); fit(); drawCanvas(); } }, i.name)),
+        items.map((i) => h('button', { class: 'lib-item' + (vd && i.id === vd.id && !state.picking ? ' on' : ''), onclick: () => { state.id = i.id; state.picking = false; state.sel = i.body ? 'body' : null; fit(); render(); } }, i.name)),
         h('button', { class: 'btn small', onclick: () => ((state.picking = true), render()) }, '+ New vehicle')),
       work,
       vd && !state.picking ? h('div', { class: 'dz-settings' }, p ? partPanel(vd, p) : bodyPanel(vd)) : null));
@@ -644,6 +657,7 @@
     state.picking = !first;
     state.draft = state.drag = state.preview = state.cam = state.slideBase = state.hover = null;
     triCache = { key: null, list: null };
+    previewKey = previewOn = null;
     state.root = h('div', { class: 'designer vehicle-designer' });
     state.canvas = h('canvas', { class: 'dz-canvas' });
     state.host3d = h('div', { class: 'dz-preview' }, h('div', { class: 'dz-preview-hint' }, 'Drag to turn · scroll to zoom'));
@@ -654,7 +668,7 @@
       wide: true,
       buttons: [
         h('button', { class: 'btn', title: 'Undo the last change (Ctrl+Z)', onclick: () => (D.undo(), afterHistory()) }, 'Undo'),
-        has(D.redo) ? h('button', { class: 'btn', title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), afterHistory()) }, 'Redo') : null,
+        h('button', { class: 'btn', title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), afterHistory()) }, 'Redo'),
         h('span', { class: 'dim grow' }, 'Vehicles are saved with the map. Changes show on every placed copy and go into the export.'),
         h('button', { class: 'btn', id: 'vd-place', onclick: () => cur() && place(cur()) }, 'Place on the map'),
         h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done'),
@@ -668,6 +682,7 @@
       closeModal();
       window.removeEventListener('keydown', onKey, true);
       unbind();
+      if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
       if (ro) ro.disconnect();
       if (state.preview) state.preview.dispose();
       state.preview = state.host3d = null;

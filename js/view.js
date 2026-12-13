@@ -377,6 +377,7 @@
     const items = [];
     for (const s of D.list(R.SEGS)) {
       const g = R.geo(s);
+      if (g.bbox[2] + 60 < b[0] || g.bbox[0] - 60 > b[2] || g.bbox[3] + 60 < b[1] || g.bbox[1] - 60 > b[3]) continue; // far off: skip before the type lookups
       const type = R.type(s), dims = R.dims(s, type);
       const pad = dims.total / 2;
       if (g.bbox[2] + pad < b[0] || g.bbox[0] - pad > b[2] || g.bbox[3] + pad < b[1] || g.bbox[1] - pad > b[3]) continue;

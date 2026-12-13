@@ -10,8 +10,7 @@
   const h = U.h;
   const PATH = PD.PATH;
   const Pz = (MB.personDesigner = {});
-  const r2 = (v) => Math.round(v * 100) / 100;
-  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const r2 = U.r2, clone = U.clone;
 
   // draft: an unsaved copy while a slider is held
   const state = { id: null, root: null, modal: null, host3d: null, preview: null, draft: null, picking: false, keep: {} };
@@ -26,7 +25,6 @@
     render();
   }
   const setPart = (pd, slot, id, label) => upd({ parts: Object.assign({}, PD.fitParts(frameOf(pd), pd.parts), { [slot]: id }) }, label);
-  const setColor = (pd, role, hex) => upd({ colors: Object.assign(PD.defaultColors(), pd.colors || {}, { [role]: hex }) }, PD.ROLE_NAMES[role] + ' colour');
   const seed = () => (Math.random() * 4294967296) >>> 0;
 
   function newDesign(frame, random) {
@@ -73,17 +71,32 @@
     T.set('objects');
     ui.toast(`Click the map to place "${pd.name}". [ and ] turn them.`);
   }
-  const has = (fn) => typeof fn === 'function';
   function afterHistory() {
     if (!cur()) state.id = (PD.list()[0] || {}).id || null;
     render();
   }
 
   // ---- live 3D view -----------------------------------------------------------------------------
+  // Sliders and the colour picker ask for the 3D view through here: at most one rebuild per frame.
+  let previewFrame = 0;
+  function schedulePreview() {
+    if (previewFrame) return;
+    previewFrame = requestAnimationFrame(() => {
+      previewFrame = 0;
+      if (state.root && state.root.isConnected) refreshPreview();
+    });
+  }
+  // rebuilt only when the person shown changed
+  let previewKey = null, previewOn = null;
   function refreshPreview() {
+    if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
     if (!state.preview) return;
-    const pd = shown();
-    state.preview.set(pd && !state.picking ? (sinks) => PD.emit(pd, sinks, { x: 0, y: 0, z: 0, ang: 0, s: 1, lod: 0 }) : null);
+    const pd = shown(), show = pd && !state.picking ? pd : null;
+    const key = show ? JSON.stringify(show) : '';
+    if (previewOn === state.preview && previewKey === key) return;
+    previewOn = state.preview;
+    previewKey = key;
+    state.preview.set(show ? (sinks) => PD.emit(show, sinks, { x: 0, y: 0, z: 0, ang: 0, s: 1, lod: 0 }) : null);
   }
 
   // ---- the panel on the right -------------------------------------------------------------------
@@ -94,16 +107,25 @@
     // colours other people on the map already wear for this kind of role (clothes match clothes)
     const kinds = KIND[role] || ['underwear', 'top', 'top2', 'detail', 'outer', 'bottom', 'socks', 'shoes', 'sole'];
     const onMap = () => PD.list().flatMap((d) => kinds.map((k) => (d.colors || {})[k]).filter(Boolean));
+    const id = state.id;
     const preview = (hex) => {
       const base = cur();
       if (!base) return;
       state.draft = Object.assign(clone(base), { colors: Object.assign(PD.defaultColors(), base.colors || {}, { [role]: hex }) });
-      refreshPreview();
+      schedulePreview();
     };
     return MB.colourPicker.chip({
       value: val, groups, onMap, title: (PD.ROLE_NAMES[role] || role) + ' colour',
       onInput: preview,
-      onChange: (hex) => { state.draft = null; setColor(cur(), role, hex); },
+      // (the colour can arrive just after a click elsewhere: it goes to the person it was picked
+      // for, even if that click chose another one)
+      onChange: (hex) => {
+        state.draft = null;
+        const pd = PD.get(id);
+        if (!pd) return render();
+        D.transact(PD.ROLE_NAMES[role] + ' colour', () => D.update(PATH, id, { colors: Object.assign(PD.defaultColors(), pd.colors || {}, { [role]: hex }) }));
+        render();
+      },
       onCancel: () => { if (state.draft) { state.draft = null; refreshPreview(); } },
     });
   }
@@ -143,7 +165,7 @@
     range.addEventListener('input', () => {
       state.draft = Object.assign(clone(cur()), { body: Object.assign({}, cur().body, { height: +range.value }) });
       box.value = r2(+range.value);
-      refreshPreview();
+      schedulePreview();
     });
     range.addEventListener('change', () => {
       const draft = state.draft;
@@ -162,7 +184,7 @@
     range.addEventListener('input', () => {
       state.draft = Object.assign(clone(cur()), { body: set(+range.value) });
       show.textContent = (+range.value > 0 ? '+' : '') + Math.round(+range.value * 100) + '%';
-      refreshPreview();
+      schedulePreview();
     });
     range.addEventListener('change', () => { state.draft = null; upd({ body: set(+range.value) }, label); });
     range.addEventListener('dblclick', () => { state.draft = null; upd({ body: set(0) }, label); });
@@ -236,6 +258,7 @@
     state.id = first ? first.id : null;
     state.picking = !first;
     state.draft = state.preview = null;
+    previewKey = previewOn = null;
     state.root = h('div', { class: 'designer person-designer' });
     state.host3d = h('div', { class: 'dz-preview' }, h('div', { class: 'dz-preview-hint' }, 'Drag to turn · scroll to zoom'));
     const m = (state.modal = ui.modal({
@@ -244,26 +267,25 @@
       wide: true,
       buttons: [
         h('button', { class: 'btn', title: 'Undo the last change (Ctrl+Z)', onclick: () => (D.undo(), afterHistory()) }, 'Undo'),
-        has(D.redo) ? h('button', { class: 'btn', title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), afterHistory()) }, 'Redo') : null,
+        h('button', { class: 'btn', title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), afterHistory()) }, 'Redo'),
         h('span', { class: 'dim grow' }, 'People are saved with the map. Changes show on every placed copy and go into the export.'),
         h('button', { class: 'btn', id: 'pd-place', onclick: () => cur() && place(cur()) }, 'Place on the map'),
         h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done'),
       ],
     }));
     // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) while the window is open: the dialog keeps keys from the map,
-    // so undo and redo are handled here (not while typing in a box: that undoes the typing)
+    // so undo and redo are handled here (not while typing in a box: that undoes the typing), and
+    // not while another dialog sits over this one
     const onKey = (e) => {
-      const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
-      if (!mod || (k !== 'z' && k !== 'y') || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') || e.target.isContentEditable) return;
-      e.preventDefault();
-      if (k === 'y' || e.shiftKey) { if (has(D.redo)) D.redo(); } else D.undo();
-      afterHistory();
+      if (!state.root || !ui.isTopModal(state.root)) return;
+      ui.undoKeys(e, afterHistory);
     };
     window.addEventListener('keydown', onKey, true);
     const closeModal = m.close;
     m.close = () => {
       window.removeEventListener('keydown', onKey, true);
       closeModal();
+      if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
       if (state.preview) state.preview.dispose();
       state.preview = state.host3d = null;
       MB.view.request();

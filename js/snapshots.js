@@ -114,6 +114,10 @@
   // ---- decoded images (per snapshot, kept while the PNG strings are unchanged) ---------------
 
   const decoded = new Map(); // id -> {src, maskSrc, img, maskData, tints: Map}
+  D.on('load', () => decoded.clear()); // another map: none of these pictures are its own
+  D.on('op', (op) => {
+    if (op.path === SNAPS && op.t === 'rem' && op.obj) decoded.delete(op.obj.id); // undo decodes it again
+  });
   async function loadImg(src) {
     const url = await MB.media.url(src); // a media reference, or an older data: URL
     if (!url) throw new Error('This snapshot\'s picture is not in this file or browser.');
@@ -677,7 +681,7 @@
         root.remove();
         window.removeEventListener('keydown', onKey, true);
         window.removeEventListener('resize', onResize);
-        D.off ? D.off('change', onChange) : (api.dead = true);
+        D.off('change', onChange); // the very function added below, so it really comes off
         MB.bus.emit('inspector-live');
       },
       toImage: (x, y) => [st.view.x + x * st.view.k, st.view.y + y * st.view.k],
@@ -692,7 +696,7 @@
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onResize);
-    D.on('change', () => !api.dead && onChange());
+    D.on('change', onChange);
     buildBar();
     await reload(true);
     return api;

@@ -27,12 +27,7 @@
   ];
   Fe.type = (f) => Fe.TYPES.find((t) => t.id === ((f && f.style) || 'picket')) || Fe.TYPES[0];
   Fe.height = (f) => (f && f.height) || Fe.type(f).height;
-  const boxes = new WeakMap();
-  const boxOf = (f) => {
-    let b = boxes.get(f.points);
-    if (!b) boxes.set(f.points, (b = G.bbox(f.points, 3)));
-    return b;
-  };
+  const boxOf = (f) => G.boxOf(f.points, 3);
   Fe.box = boxOf;
   const closed = (f) => f.points.length > 3 && f.points[0][0] === f.points[f.points.length - 1][0] && f.points[0][1] === f.points[f.points.length - 1][1];
 
@@ -176,10 +171,10 @@
       if (!T.opts.snap || ev.alt) return free;
       const out = (bx) => ev.x < bx[0] - r || ev.x > bx[2] + r || ev.y < bx[1] - r || ev.y > bx[3] + r;
       const rings = [];
-      for (const l of D.list('lots')) if (l.polygon && !out(G.bbox(l.polygon))) rings.push([...l.polygon, l.polygon[0]]);
+      for (const l of D.list('lots')) if (l.polygon && !out(G.boxOf(l.polygon))) rings.push([...l.polygon, l.polygon[0]]);
       for (const b of D.list('buildings')) {
         const fp = b.resolved && b.resolved.footprint;
-        if (fp && fp.length > 2 && !out(G.bbox(fp))) rings.push([...fp, fp[0]]);
+        if (fp && fp.length > 2 && !out(G.boxOf(fp))) rings.push([...fp, fp[0]]);
       }
       for (const f of D.list(FENCES)) if (f.points.length > 1 && !out(boxOf(f))) rings.push(f.points);
       // a barrier follows a road: its kerb line and its outer edge (barrier width inside them)
@@ -188,7 +183,7 @@
         let eb = null, ed = r;
         for (const seg of D.list(R.SEGS)) {
           const g = R.geo(seg), dm = R.dims(seg);
-          if (out(G.bbox(g.poly, dm.total / 2 + 1))) continue;
+          if (out(G.boxOf(g.poly, dm.total / 2 + 1))) continue;
           const offs = [dm.roadway / 2 - half, dm.total / 2 - half].filter((o, i, a) => o > 0.5 && (i === 0 || o - a[0] > 0.6));
           for (const o of offs) for (const sg of [1, -1]) {
             const line = G.offsetPoly(g.poly, sg * o), n = G.nearestOnPoly(line, ev.x, ev.y);

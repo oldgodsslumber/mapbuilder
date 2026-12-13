@@ -142,7 +142,27 @@
     }
     return out;
   };
+  // Bounds are asked for per part on every pointer move in the designer, so they are kept per part
+  // object and rebuilt only when the part (or, for a fitted part, the body it fits) changed. The
+  // part's own fields are compared by value (drags move a draft part in place); the body by identity
+  // (body edits always make a new body object).
+  const boundsMemo = new WeakMap(), bodyIds = new WeakMap();
+  let nextBodyId = 1;
+  const bodyId = (body) => {
+    if (!body || typeof body !== 'object') return 0;
+    let id = bodyIds.get(body);
+    if (!id) bodyIds.set(body, (id = nextBodyId++));
+    return id;
+  };
   VD.partBounds = function (part, opts) {
+    const sig = (opts && opts.single ? 's' : 'm') + (part.kind === 'fit' ? bodyId(opts && opts.body) : '') + JSON.stringify(part);
+    const hit = boundsMemo.get(part);
+    if (hit && hit.sig === sig) return Object.assign({}, hit.b);
+    const b = partBoundsOf(part, opts);
+    boundsMemo.set(part, { sig, b });
+    return Object.assign({}, b);
+  };
+  function partBoundsOf(part, opts) {
     const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
     const t = VD.partTris(part, opts);
     for (let i = 0; i < t.length; i += 4) for (let k = 0; k < 3; k++) {
@@ -152,7 +172,7 @@
       if (v[2] < b.z0) b.z0 = v[2]; if (v[2] > b.z1) b.z1 = v[2];
     }
     return b;
-  };
+  }
 
   // ---- building a whole design (cached) -----------------------------------------------------------
   function pack(list) {
@@ -189,7 +209,9 @@
     } catch (e) {
       return lastGood.get(key) || null;
     }
-    if (bodyCache.size > 60) bodyCache.clear();
+    // over the cap the oldest shapes go (a Map keeps insertion order), not the whole cache, so a
+    // slider drag does not throw away the shapes the map is drawing with
+    while (bodyCache.size >= 60) bodyCache.delete(bodyCache.keys().next().value);
     bodyCache.set(json, m);
     lastGood.set(key, m);
     return m;

@@ -67,8 +67,13 @@
 
   let byLot = null;
   D.on('load', () => (byLot = null));
+  // kept up to date in place: the derive loops add and remove buildings while they ask it
   D.on('op', (op) => {
-    if (op.path === BUILD) byLot = null;
+    if (op.path !== BUILD || !byLot) return;
+    if (op.t === 'add') byLot.set(op.obj.lot, op.obj);
+    else if (op.t === 'rem') {
+      if (byLot.get(op.obj.lot) === op.obj) byLot.delete(op.obj.lot);
+    } else if (op.t !== 'upd' || 'lot' in op.after) byLot = null;
   });
   B.onLot = function (lotId) {
     if (!byLot) {
@@ -1010,8 +1015,8 @@
     if (lot.zone) return null;
     const box = G.bbox(resolved.footprint);
     for (const s of D.list(R.SEGS)) {
-      const g = R.geo(s);
-      if (!G.boxOverlap(box, G.bbox(g.poly, R.dims(s).total / 2))) continue;
+      const g = R.geo(s), half = R.dims(s).total / 2, gb = g.bbox;
+      if (gb[2] + half < box[0] || gb[0] - half > box[2] || gb[3] + half < box[1] || gb[1] - half > box[3]) continue;
       if (P.intersect([{ polygon: resolved.footprint }], Z.roadCorridor(s), 0.5).length) return 'overlaps-road';
     }
     return lot.orphaned ? 'orphaned' : null;
@@ -1096,7 +1101,7 @@
     for (const op of ops) {
       if (op.path === LOTS) {
         if (op.t === 'rem') {
-          const b = D.list(BUILD).find((x) => x.lot === op.obj.id);
+          const b = B.onLot(op.obj.id);
           if (b) D.remove(BUILD, b.id);
         } else lotsTouched.add(op.t === 'upd' ? op.id : op.obj.id);
       } else if (op.path === BUILD) {
@@ -1251,12 +1256,7 @@
     glyphCache.set(r, g);
     return g;
   }
-  const boxCache = new WeakMap();
-  function boxOf(r) {
-    let b = boxCache.get(r);
-    if (!b) boxCache.set(r, (b = G.bbox(r.footprint)));
-    return b;
-  }
+  const boxOf = (r) => G.boxOf(r.footprint);
 
   // Paint buildings as coloured footprints with a roof-type glyph.
   B.paint = function (ctx, list, opts) {

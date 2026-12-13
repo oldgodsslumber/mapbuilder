@@ -27,14 +27,17 @@
   const U = MB.util, G = MB.geom, D = MB.doc, P = MB.poly, B = MB.buildings, V = MB.view;
   const Gd = (MB.garden = {});
 
-  let version = 0;
-  D.on('load', () => version++);
+  // version: what one garden depends on (its own building's edits show in its resolved/yard).
+  // fenceVersion: the fences of all gardens together, which also change when any building does.
+  let version = 0, fenceVersion = 0;
+  D.on('load', () => (version++, fenceVersion++));
   D.on('op', (op) => {
-    if (/^roads\.|^lots$|^buildings$|^styleLibrary\.|^surfaces$|^trees$|^water$/.test(op.path)) version++;
+    if (/^roads\.|^lots$|^styleLibrary\.|^surfaces$|^trees$|^water$/.test(op.path)) (version++, fenceVersion++);
+    else if (op.path === 'buildings') fenceVersion++;
   });
   // Reshaping the land moves the shore: work the gardens out again (the 3D fences rebuild on the
   // same event, so the cache has to go at once, not after the brush rests)
-  if (MB.bus) MB.bus.on('terrain', () => version++);
+  if (MB.bus) MB.bus.on('terrain', () => (version++, fenceVersion++));
   // on the beach, a yard short of it, under the sea or in a painted lake, pond or river: no fence,
   // bed or patio there. The beach is the sand the 3D ground shows up to about 0.9 m above the sea
   // (view3d GROUND); a hedge stops about a metre before the sand, unless the lot ends in a steep bank
@@ -434,7 +437,7 @@
   // (one fence between two yards, not two side by side). A fence stops at the water's edge.
   let fenceCache = null;
   Gd.fences = function () {
-    if (fenceCache && fenceCache.version === version) return fenceCache.out;
+    if (fenceCache && fenceCache.version === fenceVersion) return fenceCache.out;
     const out = [], CELL = 20, grid = new Map();
     const cells = (x0, y0, x1, y1, fn) => { for (let cx = Math.floor(Math.min(x0, x1) / CELL); cx <= Math.floor(Math.max(x0, x1) / CELL); cx++) for (let cy = Math.floor(Math.min(y0, y1) / CELL); cy <= Math.floor(Math.max(y0, y1) / CELL); cy++) fn(cx + ',' + cy); };
     // is the piece a-b already fenced, along a line some other garden has?
@@ -491,7 +494,7 @@
         }
       });
     }
-    fenceCache = { version, out };
+    fenceCache = { version: fenceVersion, out };
     return out;
   };
 

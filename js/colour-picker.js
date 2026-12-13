@@ -148,7 +148,10 @@
         else if (e.key === 'ArrowUp') n = kids[j - cols] || allSw[i - j - 1];
         if (n) n.focus();
       };
-      const outside = (e) => { if (!pane.contains(e.target) && !btn.contains(e.target)) close(true); };
+      // A click elsewhere closes the picker at once but sends the colour only when that click is
+      // over: committing re-renders the panel, and doing it on pointerdown would swap the element
+      // under the pointer before its click lands.
+      const outside = (e) => { if (!pane.contains(e.target) && !btn.contains(e.target)) close(true, true); };
       function place() {
         const r = btn.getBoundingClientRect(), pw = pane.offsetWidth, ph = pane.offsetHeight;
         // right edges lined up, below the chip; above it if there's no room below
@@ -157,14 +160,32 @@
         if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 4);
         pane.style.left = left + 'px'; pane.style.top = top + 'px';
       }
-      function close(commit) {
+      function close(commit, afterClick) {
         if (!pane.isConnected) return;
         document.removeEventListener('pointerdown', outside, true);
         window.removeEventListener('keydown', esc, true);
         window.removeEventListener('resize', place);
         pane.remove();
         open = null;
-        if (commit && cur !== start) { remember(cur); o.onChange && o.onChange(cur); }
+        if (commit && cur !== start) {
+          const v = cur;
+          remember(v);
+          if (afterClick) {
+            let sent = false;
+            const send = () => {
+              if (sent) return;
+              sent = true;
+              document.removeEventListener('pointerup', later, true);
+              document.removeEventListener('pointercancel', later, true);
+              o.onChange && o.onChange(v);
+            };
+            // pointerup, then the click, are handled before this timeout runs
+            const later = () => setTimeout(send, 0);
+            document.addEventListener('pointerup', later, true);
+            document.addEventListener('pointercancel', later, true);
+            setTimeout(send, 1500); // in case the pointer never comes up here
+          } else if (o.onChange) o.onChange(v);
+        }
         else if (!commit && cur !== start) { value = start; paint(); o.onCancel ? o.onCancel() : o.onInput && o.onInput(start); }
         else if (o.onCancel) o.onCancel();
         if (document.activeElement === document.body || !document.activeElement) btn.focus();
@@ -182,6 +203,5 @@
     btn.setValue = (v) => { value = norm(v); paint(); };
     return btn;
   };
-  CP.close = () => open && open.close(true);
   CP.isOpen = () => !!open;
 })();

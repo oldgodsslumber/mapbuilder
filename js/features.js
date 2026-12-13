@@ -219,16 +219,20 @@
   Pa.width = (f) => (f && f.width) || Pa.type(f).width;
   // The ground a path takes up, `pad` meters wider on each side.
   Pa.corridor = (f, pad) => (f.points.length > 1 ? MB.poly.buffer(f.points, Pa.width(f) / 2 + (pad || 0)) : []);
-  const pathBox = new WeakMap();
-  const boxOf = (f) => {
-    let b = pathBox.get(f.points);
-    if (!b) pathBox.set(f.points, (b = G.bbox(f.points, 7)));
-    return b;
-  };
+  const boxOf = (f) => G.boxOf(f.points, 7);
   Pa.box = boxOf;
+  // a path's corridor as a lot blocker, buffered once per outline and width (asked per candidate lot)
+  const blockCache = new WeakMap();
+  const blockOf = (f) => {
+    const w = Pa.width(f), c = blockCache.get(f.points);
+    if (c && c.w === w) return c.rings;
+    const rings = Pa.corridor(f, 0.3);
+    blockCache.set(f.points, { w, rings });
+    return rings;
+  };
   MB.zones.blockers.push((box) => {
     const out = [];
-    for (const f of D.list(PATHS)) if (Pa.type(f).carves && G.boxOverlap(box, boxOf(f))) out.push(...Pa.corridor(f, 0.3));
+    for (const f of D.list(PATHS)) if (Pa.type(f).carves && G.boxOverlap(box, boxOf(f))) out.push(...blockOf(f));
     return out;
   });
   MB.zones.dirtyBoxFns.push((op) => {
@@ -247,7 +251,7 @@
       const t = R.type(seg);
       if (t.divided || t.service || t.surface === 'dirt') continue;
       const g = R.geo(seg);
-      if (g.len < 16 || !G.boxOverlap(G.bbox(g.poly, 1), boxOf(f))) continue;
+      if (g.len < 16 || !G.boxOverlap(G.boxOf(g.poly, 1), boxOf(f))) continue;
       for (let i = 0; i < f.points.length - 1; i++) {
         for (let j = 0; j < g.poly.length - 1; j++) {
           const hit = G.segInt(f.points[i], f.points[i + 1], g.poly[j], g.poly[j + 1]);
@@ -393,7 +397,7 @@
       if (roadsOn) {
         for (const seg of D.list(R.SEGS)) {
           const g = R.geo(seg), dm = R.dims(seg), edge = dm.total / 2;
-          if (out(G.bbox(g.poly, edge))) continue;
+          if (out(G.boxOf(g.poly, edge))) continue;
           const n = G.nearestOnPoly(g.poly, ev.x, ev.y);
           if (n.d < 0.01 || n.d > edge + r) continue;
           const i = Math.min(n.i, g.poly.length - 2), tx = g.poly[i + 1][0] - g.poly[i][0], ty = g.poly[i + 1][1] - g.poly[i][1];

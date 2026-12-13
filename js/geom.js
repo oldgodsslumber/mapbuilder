@@ -141,6 +141,14 @@
     return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
   };
 
+  // A ring's bbox, worked out once per ring array (edits replace rings, never change them in place);
+  // `pad` widens a copy. The cached box is shared: read only.
+  const BOXES = new WeakMap();
+  G.boxOf = function (ring, pad) {
+    let b = BOXES.get(ring);
+    if (!b) BOXES.set(ring, (b = G.bbox(ring)));
+    return pad ? [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad] : b;
+  };
   G.boxOverlap = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 
   G.pointInPoly = function (poly, x, y) {

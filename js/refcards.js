@@ -79,20 +79,21 @@
   // card is whole again.
   Ref.holes = (c) => (Array.isArray(c.cutouts) ? c.cutouts.filter((h) => h.ring && h.ring.length >= 3 && D.get(CARDS, h.id)).map((h) => h.ring) : []);
   // outer: how far inside the card's outline (0 or less: outside). hole: how far from the
-  // nearest hole (0: inside one; Infinity: the card has none).
-  Ref.edgeParts = function (c, lx, ly) {
+  // nearest hole (0: inside one; Infinity: the card has none). holes: Ref.holes(c) worked out
+  // once by a caller that samples the card many times (it is rebuilt per call otherwise).
+  Ref.edgeParts = function (c, lx, ly, holes) {
     let outer = Math.min(c.wMeters / 2 - Math.abs(lx), c.hMeters / 2 - Math.abs(ly));
     if (hasShape(c) && outer > 0) outer = inRing(c.shape, lx, ly) ? ringDist(c.shape, lx, ly) : 0;
     let hole = Infinity;
-    if (outer > 0 && c.cutouts) for (const ring of Ref.holes(c)) {
+    if (outer > 0 && c.cutouts) for (const ring of holes || Ref.holes(c)) {
       if (inRing(ring, lx, ly)) return { outer, hole: 0 };
       hole = Math.min(hole, ringDist(ring, lx, ly));
     }
     return { outer, hole };
   };
   // How far inside the card a card-local point is, in real metres (0 or less: outside).
-  Ref.edgeDist = function (c, lx, ly) {
-    const e = Ref.edgeParts(c, lx, ly);
+  Ref.edgeDist = function (c, lx, ly, holes) {
+    const e = Ref.edgeParts(c, lx, ly, holes);
     return e.outer <= 0 ? e.outer : Math.min(e.outer, e.hole);
   };
   Ref.inside = (c, lx, ly) => Ref.edgeDist(c, lx, ly) > 0;
@@ -188,7 +189,10 @@
         rec = await fetchRaster(card, r);
         await S.cacheSet(card.id + ':raster', rec).catch(() => {});
       }
-      r.raster = await createImageBitmap(rec.blob);
+      const bmp = await createImageBitmap(rec.blob);
+      if (Ref.res.get(card.id) !== r) return bmp.close(); // another map was opened meanwhile
+      if (r.raster) r.raster.close(); // a refetch: let the old picture's memory go
+      r.raster = bmp;
       r.rasterState = 'ready';
     } catch (e) {
       console.warn('Reference tiles failed', e);
@@ -237,6 +241,7 @@
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const bmp = await createImageBitmap(await resp.blob());
           c.drawImage(bmp, tx * 256 - x0, ty * 256 - y0);
+          bmp.close(); // drawn into the mosaic; not needed again
           ok++;
         } catch (err) {
           /* leave the tile blank */
@@ -505,6 +510,7 @@
   };
 
   D.on('load', () => {
+    for (const r of Ref.res.values()) if (r.raster) r.raster.close();
     Ref.res.clear();
     Ref.selectedId = null;
   });
@@ -760,12 +766,18 @@
       wide: true,
       buttons: [h('button', { class: 'btn', onclick: () => modal.close() }, 'Cancel'), createBtn],
     });
+    // Every way out (Create, Cancel, Esc: the dialog's own Esc handler calls this same close)
+    // takes the picker's key listener with it.
+    const closeModal = modal.close;
+    modal.close = () => {
+      window.removeEventListener('keydown', onKey, true);
+      closeModal();
+    };
     createBtn.onclick = () => {
       try {
         localStorage.setItem('mb.picker', JSON.stringify(st));
       } catch (e) {}
       modal.close();
-      window.removeEventListener('keydown', onKey, true);
       const card = Ref.create(sel, nameInput.value.trim(), shape);
       MB.tools.set('reference');
       Ref.select(card.id);

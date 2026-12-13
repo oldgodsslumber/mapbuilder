@@ -134,7 +134,13 @@
     waterList = D.list('water').filter((w) => w.polygon && w.polygon.length > 2).map((w) => ({ shape: { polygon: w.polygon, holes: w.holes || [] }, box: G.bbox(w.polygon), level: Tn.waterLevel(w) }));
     stale = true; // trees and placed things may have moved
   }
-  D.on('op', () => { docDirty = true; });
+  D.on('op', () => { docDirty = true; aimKey = null; });
+  // another map: its ground and water are not the last one's, and a walk in progress ends
+  D.on('load', () => {
+    docDirty = true;
+    aimKey = null;
+    if (W.state !== 'off') W.stop();
+  });
   function waterAt(x, y) {
     let lv = Tn.exists() ? Tn.seaLevel() : -Infinity;
     for (const w of waterList || []) if (x >= w.box[0] && x <= w.box[2] && y >= w.box[1] && y <= w.box[3] && P.inShape(w.shape, x, y)) lv = Math.max(lv, w.level);
@@ -154,10 +160,27 @@
     const top = topAt(x, y, z + step);
     return top != null ? Math.max(g, top) : g;
   }
+  // a building's box, its sections included (resolved objects are replaced when they change)
+  const bldBoxes = new WeakMap();
+  function bldBox(r) {
+    let b = bldBoxes.get(r);
+    if (!b) {
+      b = G.bbox(r.footprint);
+      for (const s of r.sections || []) {
+        if (!s.footprint || s.footprint.length <= 2) continue;
+        const sb = G.bbox(s.footprint);
+        b = [Math.min(b[0], sb[0]), Math.min(b[1], sb[1]), Math.max(b[2], sb[2]), Math.max(b[3], sb[3])];
+      }
+      bldBoxes.set(r, b);
+    }
+    return b;
+  }
   function insideBuilding(x, y) {
     for (const b of D.list('buildings')) {
       const r = b.resolved;
       if (!r || !r.footprint || r.footprint.length < 3) continue;
+      const bb = bldBox(r);
+      if (x < bb[0] || x > bb[2] || y < bb[1] || y > bb[3]) continue;
       if (P.inShape({ polygon: r.footprint, holes: [] }, x, y)) return true;
       for (const s of r.sections || []) if (s.footprint && s.footprint.length > 2 && P.inShape({ polygon: s.footprint, holes: [] }, x, y)) return true;
     }
@@ -408,6 +431,7 @@
     saved = Object.assign(v3.camera(), { fly: !!v3.flying }); // before leaving fly mode: stop puts it back
     host.setFly(false);
     docDirty = true;
+    aimKey = null;
     refreshDoc();
     W.state = 'placing';
     setPerson(newPerson());
@@ -482,6 +506,7 @@
       target.ok = false;
       target.why = 'No room to stand here';
       noRoomT = performance.now();
+      aimKey = null; // aim again once the message has had its time
       return;
     }
     spawn({ x: px, y: py, z });
@@ -511,10 +536,16 @@
   };
 
   // ---- placing: the reticle ----------------------------------------------------------------------
+  let aimRay = null, aimNdc = null; // made once (THREE arrives with the 3D view)
   function aim(cx, cy) {
     const el = host.renderer.domElement, r = el.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
-    const ray = new THREE.Raycaster();
+    if (!aimRay) {
+      aimRay = new THREE.Raycaster();
+      aimNdc = new THREE.Vector2();
+    }
+    const ndc = aimNdc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    const ray = aimRay;
+    ray.far = Infinity; // the last aim shortened it
     ray.setFromCamera(ndc, host.camera);
     const o = ray.ray.origin, d = ray.ray.direction;
     const sea = Tn.exists() ? Tn.seaLevel() : -Infinity;
@@ -552,6 +583,15 @@
     return target;
   }
   let aimMeshes = null;
+  // What the last aim saw: pointer, camera and a half-second tick (the 3D scene rebuilds on its
+  // own). The reticle is aimed again only when one of them changed, not every frame.
+  let aimKey = null;
+  function aimKeyNow() {
+    const cam = host.camera, m = cam.matrixWorld.elements, p = cam.projectionMatrix.elements;
+    let k = pointer.x + ',' + pointer.y + ',' + Math.floor(performance.now() / 500);
+    for (let i = 0; i < 16; i++) k += ',' + m[i] + ',' + p[i];
+    return k;
+  }
   function onPointerMove(e) {
     if (W.state === 'placing') pointer = { x: e.clientX, y: e.clientY };
     if (W.state === 'walking' && locked) {
@@ -671,7 +711,13 @@
     if (!host) return;
     refreshDoc();
     if (W.state === 'placing') {
-      if (pointer && performance.now() - noRoomT > 1200) aim(pointer.x, pointer.y);
+      if (pointer && performance.now() - noRoomT > 1200) {
+        const k = aimKeyNow();
+        if (k !== aimKey) {
+          aimKey = k;
+          aim(pointer.x, pointer.y);
+        }
+      }
       if (target) {
         reticle.visible = true;
         reticle.position.set(target.x, target.z + 0.05, -target.y);

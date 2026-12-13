@@ -78,7 +78,7 @@
   // Thicken an open polyline into shapes (round ends and joins).
   P.buffer = function (polyline, r) {
     const co = new C.ClipperOffset(2, 0.25 * SC);
-    co.AddPath(toC(polyline), C.JoinType.jtRound, polyline.length === 1 ? C.EndType.etOpenRound : C.EndType.etOpenRound);
+    co.AddPath(toC(polyline), C.JoinType.jtRound, C.EndType.etOpenRound);
     const tree = new C.PolyTree();
     co.Execute(tree, r * SC);
     return treeToShapes(tree, 0);

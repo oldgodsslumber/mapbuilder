@@ -55,30 +55,52 @@
   };
 
   // Surface, trench and elevated track takes up ground, so lots keep clear of it.
+  // (the track's ground is buffered once per geometry, not once per lot laid out)
+  const railBuf = new WeakMap();
   MB.zones.blockers.push((box) => {
     const out = [];
     for (const s of D.list(Rail.SEGS)) {
       if (s.grade === 'underground' || s.grade === 'street') continue;
-      const g = Rail.geo(s);
-      if (G.boxOverlap(box, G.bbox(g.poly, 5))) out.push(...P.buffer(g.poly, 4.5));
+      const g = Rail.geo(s), b = g.bbox;
+      if (box[2] < b[0] - 5 || box[0] > b[2] + 5 || box[3] < b[1] - 5 || box[1] > b[3] + 5) continue;
+      let buf = railBuf.get(g);
+      if (!buf) railBuf.set(g, (buf = P.buffer(g.poly, 4.5)));
+      out.push(...buf);
     }
     return out;
   });
-  MB.zones.dirtyBoxFor = function (op) {
+  // Track that moves or goes frees the ground it was on: the box covers where it was as well as
+  // where it is. Nodes removed in the same edit (a dead end deleted with its track) are remembered.
+  const goneNodes = new Map();
+  D.on('op', (op) => {
+    if (op.path === Rail.NODES && op.t === 'rem') goneNodes.set(op.obj.id, op.obj);
+  });
+  D.on('change', () => goneNodes.clear());
+  const at = (id) => Rail.node(id) || goneNodes.get(id);
+  const grow = (box, pts) => {
+    for (const p of pts) box = box ? [Math.min(box[0], p[0] - 8), Math.min(box[1], p[1] - 8), Math.max(box[2], p[0] + 8), Math.max(box[3], p[1] + 8)] : [p[0] - 8, p[1] - 8, p[0] + 8, p[1] + 8];
+    return box;
+  };
+  const segPts = (s) => [s.from, s.to].map(at).filter(Boolean).map((n) => [n.x, n.y]).concat(s.curve || []);
+  MB.zones.dirtyBoxFns.push((op) => {
     if (op.path === Rail.SEGS) {
-      const s = op.t === 'upd' ? Rail.seg(op.id) : op.obj;
-      if (s && Rail.node(s.from) && Rail.node(s.to)) return G.bbox(Rail.points(s), 8);
-    } else if (op.path === Rail.NODES && op.t === 'upd') {
-      const n = Rail.node(op.id);
-      let box = [n.x - 8, n.y - 8, n.x + 8, n.y + 8];
-      for (const s of Rail.segsAt(op.id)) {
-        const b = G.bbox(Rail.geo(s).poly, 8);
-        box = [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])];
+      let box = null;
+      if (op.t !== 'upd') box = grow(box, segPts(op.obj));
+      else {
+        const cur = Rail.seg(op.id);
+        if (cur) box = grow(grow(box, segPts(cur)), segPts(Object.assign({}, cur, op.before)));
       }
       return box;
     }
+    if (op.path === Rail.NODES && op.t === 'upd') {
+      const n = Rail.node(op.id);
+      if (!n) return null;
+      let box = grow(null, [[n.x, n.y], [op.before.x != null ? op.before.x : n.x, op.before.y != null ? op.before.y : n.y]]);
+      for (const s of Rail.segsAt(op.id)) box = grow(box, Rail.geo(s).poly);
+      return box;
+    }
     return null;
-  };
+  });
 
   // ---- where rail meets road ----------------------------------------------------------------
   // Derived, never stored: level crossing (surface or street track), bridge (elevated track over
@@ -87,7 +109,8 @@
   let crossings = null;
   D.on('load', () => (crossings = null));
   D.on('op', (op) => {
-    if (op.path.startsWith('roads.') || op.path.startsWith('rail.')) crossings = null;
+    // only the geometry of either network moves a crossing (not markings, lanes or stations)
+    if (op.path === R.NODES || op.path === R.SEGS || op.path === R.TYPES || op.path === Rail.NODES || op.path === Rail.SEGS) crossings = null;
   });
   Rail.crossings = function () {
     if (crossings) return crossings;

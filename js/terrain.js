@@ -16,7 +16,7 @@
   let H = null; // painted heights, row 0 = south
   let meta = null; // D.world.terrain
   Tn.version = 0; // bumps on every height change
-  const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const smooth = U.smoothstep;
 
   Tn.exists = () => !!(meta && H);
   Tn.meta = () => meta;
@@ -90,31 +90,12 @@
   Tn.snapshot = () => H.slice();
   Tn.record = record;
 
-  // -- 16-bit greyscale PNG, so the map stays one file and every engine can read the heightmap
-  const CRC = (() => {
-    const t = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      t[n] = c >>> 0;
-    }
-    return (bytes, start, end) => {
-      let c = 0xffffffff;
-      for (let i = start; i < end; i++) c = t[(c ^ bytes[i]) & 255] ^ (c >>> 8);
-      return (c ^ 0xffffffff) >>> 0;
-    };
-  })();
-  const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
-  function toBase64(bytes) {
-    let s = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    return btoa(s);
-  }
-  function fromBase64(str) {
-    const s = atob(str), out = new Uint8Array(s.length);
-    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-    return out;
-  }
+  // -- 16-bit greyscale PNG, so the map stays one file and every engine can read the heightmap.
+  // CRC32, base64 and the (de)compression pipe are mappy.js's: one shared copy.
+  const CRC = (bytes, start, end) => MB.mappy.crc32(bytes.subarray(start, end));
+  const pipe = (bytes, stream) => MB.mappy.through(bytes, stream);
+  const toBase64 = (bytes) => MB.mappy.toBase64(bytes);
+  const fromBase64 = (str) => MB.mappy.fromBase64(str);
   // values: Uint16Array, row 0 = top of the image.
   Tn.encodePng16 = async function (values, w, hgt) {
     const raw = new Uint8Array(hgt * (1 + w * 2));
@@ -186,7 +167,7 @@
   };
 
   // Heights -> world.terrain.heightmapPng16 (north at the top), with the range needed to read it back.
-  let encodeTimer = null, encoding = null;
+  let encodeTimer = null, encoding = null, loading = false;
   function scheduleEncode() {
     clearTimeout(encodeTimer);
     encodeTimer = setTimeout(() => Tn.flush(), 500);
@@ -194,7 +175,7 @@
   Tn.flush = async function () {
     clearTimeout(encodeTimer);
     encodeTimer = null;
-    if (!Tn.exists()) return;
+    if (loading || !Tn.exists()) return; // mid-load, H is not this map's heights yet
     if (encoding) await encoding;
     const m = meta;
     encoding = (async () => {
@@ -226,25 +207,37 @@
   Tn.saved = () => !encodeTimer && !encoding;
 
   async function load() {
+    // a save still pending from the previous map must not fire into this one
+    clearTimeout(encodeTimer);
+    encodeTimer = null;
+    loading = false;
     meta = D.world && D.world.terrain;
     H = null;
     grade.G = null;
+    grade.pads.clear();
+    dems.clear();
+    blueCache.clear();
     if (!meta) return changedAll();
     const m = meta;
     H = new Float32Array(N * N).fill(BASE);
     if (m.heightmapPng16) {
+      // the range the PNG was written with, read before the await so nothing can change it meanwhile
+      const lo = m.minHeight, hi = m.maxHeight, png = m.heightmapPng16;
+      loading = true;
       try {
-        const img = await Tn.decodePng16(fromBase64(m.heightmapPng16));
+        const img = await Tn.decodePng16(fromBase64(png));
         if (meta !== m) return;
         if (img.w !== N || img.h !== N) throw new Error(`Heightmap is ${img.w}×${img.h}, expected ${N}×${N}`);
-        const k = (m.maxHeight - m.minHeight) / 65535;
+        const k = (hi - lo) / 65535;
         for (let j = 0; j < N; j++) {
           const src = (N - 1 - j) * N, dst = j * N;
-          for (let i = 0; i < N; i++) H[dst + i] = m.minHeight + img.values[src + i] * k;
+          for (let i = 0; i < N; i++) H[dst + i] = lo + img.values[src + i] * k;
         }
       } catch (e) {
         console.error('Could not read the terrain heightmap', e);
         MB.ui && MB.ui.toast('Could not read the terrain in this file: ' + e.message, 'warn');
+      } finally {
+        if (meta === m) loading = false; // otherwise a newer load owns the flag
       }
     }
     changedAll();
@@ -386,6 +379,7 @@
     }
     return r;
   }
+  let smoothScratch = null; // the smooth brush's copy of the heights it reads
   const union = (a, b) => (!a ? b && b.slice() : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 
   // One brush step. amount is meters (raise/lower) or a 0..1 blend (smooth/level).
@@ -400,12 +394,22 @@
       // flat across the middle of the brush, easing out to the ground around it
       r = stamp(x, y, radius, (o, w) => (H[o] += (target - H[o]) * Math.min(1, amount * 4) * smooth(Math.min(1, w / 0.345))));
     } else if (mode === 'smooth') {
-      const src = H.slice(); // small maps: a full copy per step is still well under a millisecond per MB
-      r = stamp(x, y, radius, (o, w, i, j) => {
-        if (i < 1 || j < 1 || i > N - 2 || j > N - 2) return;
-        const avg = (src[o - 1] + src[o + 1] + src[o - N] + src[o + N] + src[o - N - 1] + src[o - N + 1] + src[o + N - 1] + src[o + N + 1]) / 8;
-        H[o] += (avg - H[o]) * Math.min(1, amount * w * 2);
-      });
+      // the heights before this step, over the brushed rectangle plus the one-sample ring its
+      // neighbour averages read, copied into a reused scratch buffer
+      const br = range([x - radius, y - radius, x + radius, y + radius]);
+      if (br) {
+        const i0 = Math.max(0, br[0] - 1), j0 = Math.max(0, br[1] - 1), i1 = Math.min(N - 1, br[2] + 1), j1 = Math.min(N - 1, br[3] + 1);
+        const sw = i1 - i0 + 1, sh = j1 - j0 + 1;
+        if (!smoothScratch || smoothScratch.length < sw * sh) smoothScratch = new Float32Array(sw * sh);
+        const src = smoothScratch;
+        for (let j = 0; j < sh; j++) src.set(H.subarray((j0 + j) * N + i0, (j0 + j) * N + i0 + sw), j * sw);
+        r = stamp(x, y, radius, (o, w, i, j) => {
+          if (i < 1 || j < 1 || i > N - 2 || j > N - 2) return;
+          const q = (j - j0) * sw + (i - i0);
+          const avg = (src[q - 1] + src[q + 1] + src[q - sw] + src[q + sw] + src[q - sw - 1] + src[q - sw + 1] + src[q + sw - 1] + src[q + sw + 1]) / 8;
+          H[o] += (avg - H[o]) * Math.min(1, amount * w * 2);
+        });
+      }
     }
     if (r) changed(r);
     return r;
@@ -568,8 +572,15 @@
   };
   // Height lines over the part of the map on screen: every so many metres above the sea (the
   // gap follows the zoom), each fifth one heavier and numbered, the shoreline in white.
+  // The lines are worked out again only when the heights, the sea or the view change.
+  let contourCache = null; // {key, minor, major, shore, labels}
   function drawContours(ctx) {
     if (!Tn.exists()) return;
+    const key = [Tn.version, meta.seaLevel, meta.sampleMeters, meta.originX, meta.originY, V.cam.x, V.cam.y, V.cam.zoom, V.w, V.h].join();
+    if (!contourCache || contourCache.key !== key) contourCache = Object.assign(contourPaths(), { key });
+    strokeContours(ctx, contourCache);
+  }
+  function contourPaths() {
     const z = V.cam.zoom, b = V.bounds(), c = meta.sampleMeters, sea = meta.seaLevel;
     const iv = z >= 5 ? 0.5 : z >= 2.2 ? 1 : z >= 0.9 ? 2 : z >= 0.4 ? 5 : z >= 0.15 ? 10 : 20;
     const st = Math.max(1, Math.ceil(4 / (z * c)));
@@ -605,6 +616,9 @@
         }
       }
     }
+    return { minor, major, shore, labels };
+  }
+  function strokeContours(ctx, { minor, major, shore, labels }) {
     ctx.lineWidth = 1;
     ctx.strokeStyle = 'rgba(20,24,16,0.34)';
     ctx.stroke(minor);
@@ -776,6 +790,7 @@
     c.width = c.height = 256;
     const cx = c.getContext('2d', { willReadFrequently: true });
     cx.drawImage(bmp, 0, 0);
+    bmp.close(); // drawn: its pixels are read off the canvas below
     return cx.getImageData(0, 0, 256, 256).data;
   };
   Tn.loadDem = async function (card, onProgress) {
@@ -823,7 +838,11 @@
     const res = MB.ref.res.get(card.id);
     for (let t = 0; t < 100 && res && res.rasterState === 'loading'; t++) await new Promise((r) => setTimeout(r, 100));
     if (!res || res.rasterState !== 'ready' || !res.raster) return null;
-    const bmp = res.raster, sc = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+    const bmp = res.raster, bkey = (card.bbox || []).join();
+    // decoded once per card picture; callers mark cells as they flood, so each gets its own copy
+    const had = blueCache.get(card.id);
+    if (had && had.bmp === bmp && had.bbox === bkey) return { blue: had.blue.slice(), W: had.W, Hh: had.Hh };
+    const sc = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
     const W = Math.max(2, Math.round(bmp.width * sc)), Hh = Math.max(2, Math.round(bmp.height * sc));
     const cv = document.createElement('canvas');
     cv.width = W;
@@ -837,7 +856,25 @@
       const r = px[q], g = px[q + 1], b = px[q + 2];
       if (b - r > 30 && g - r > 8 && b >= g - 6) blue[i] = 1;
     }
-    return { blue, W, Hh };
+    blueCache.set(card.id, { bmp, bbox: bkey, blue, W, Hh });
+    return { blue: blue.slice(), W, Hh };
+  }
+  const blueCache = new Map(); // card id -> {bmp, bbox, blue, W, Hh}: the card picture's blue, decoded
+  // 4-neighbour flood fill over a W x Hh grid from `start`, through cells where open(i) holds.
+  // mark(i) is called as a cell is queued (so it is never queued twice), visit(i, x, y) as it is
+  // taken off the stack.
+  function flood(W, Hh, stack, start, open, mark, visit) {
+    let top = 0;
+    stack[top++] = start;
+    mark(start);
+    while (top) {
+      const i = stack[--top], x = i % W, y = (i - x) / W;
+      visit(i, x, y);
+      if (x > 0 && open(i - 1)) { mark(i - 1); stack[top++] = i - 1; }
+      if (x < W - 1 && open(i + 1)) { mark(i + 1); stack[top++] = i + 1; }
+      if (y > 0 && open(i - W)) { mark(i - W); stack[top++] = i - W; }
+      if (y < Hh - 1 && open(i + W)) { mark(i + W); stack[top++] = i + W; }
+    }
   }
   // The real-world height of the water this card should be measured from. By the ocean that is
   // zero, but Chicago's lake is 175 m up and Denver has no sea at all: stamped as they are, the
@@ -863,20 +900,14 @@
     const pic = await cardBlue(card);
     if (pic) {
       const { blue, W, Hh } = pic, stack = new Int32Array(W * Hh), mw = card.wMeters / W, mh = card.hMeters / Hh;
+      const open = (i) => blue[i] === 1, mark = (i) => (blue[i] = 2);
       for (let start = 0; start < blue.length; start++) {
         if (blue[start] !== 1) continue;
-        let top = 0, count = 0;
+        let count = 0;
         const els = [];
-        stack[top++] = start;
-        blue[start] = 2;
-        while (top) {
-          const i = stack[--top], x = i % W, y = (i - x) / W;
+        flood(W, Hh, stack, start, open, mark, (i, x, y) => {
           if ((count++ & 7) === 0) els.push(elAt((x + 0.5) * mw - card.wMeters / 2, card.hMeters / 2 - (y + 0.5) * mh));
-          if (x > 0 && blue[i - 1] === 1) { blue[i - 1] = 2; stack[top++] = i - 1; }
-          if (x < W - 1 && blue[i + 1] === 1) { blue[i + 1] = 2; stack[top++] = i + 1; }
-          if (y > 0 && blue[i - W] === 1) { blue[i - W] = 2; stack[top++] = i - W; }
-          if (y < Hh - 1 && blue[i + W] === 1) { blue[i + W] = 2; stack[top++] = i + W; }
-        }
+        });
         if (count / blue.length >= 0.01) found.push({ level: median(els), share: count / blue.length });
       }
     } else {
@@ -903,42 +934,30 @@
     // Patches of blue: one that reaches real sea level is sea. A pond up a hill, a pool or a
     // blue sign has no ground that low under it and stays land at its real height.
     const seaM = new Uint8Array(W * Hh), stack = new Int32Array(W * Hh), mw = card.wMeters / W, mh = card.hMeters / Hh;
+    const openBlue = (i) => blue[i] === 1, markBlue = (i) => (blue[i] = 2);
     for (let start = 0; start < blue.length; start++) {
       if (blue[start] !== 1) continue;
-      let n = 0, top = 0, low = Infinity;
-      stack[top++] = start;
-      blue[start] = 2;
+      let n = 0, low = Infinity;
       const members = [];
-      while (top) {
-        const i = stack[--top], x = i % W, y = (i - x) / W;
+      flood(W, Hh, stack, start, openBlue, markBlue, (i, x, y) => {
         members.push(i);
         n++;
         if (low > waterBelow && (n & 3) === 1) low = Math.min(low, elAt((x + 0.5) * mw - card.wMeters / 2, card.hMeters / 2 - (y + 0.5) * mh));
-        if (x > 0 && blue[i - 1] === 1) { blue[i - 1] = 2; stack[top++] = i - 1; }
-        if (x < W - 1 && blue[i + 1] === 1) { blue[i + 1] = 2; stack[top++] = i + 1; }
-        if (y > 0 && blue[i - W] === 1) { blue[i - W] = 2; stack[top++] = i - W; }
-        if (y < Hh - 1 && blue[i + W] === 1) { blue[i + W] = 2; stack[top++] = i + W; }
-      }
+      });
       if (n >= 30 && low <= waterBelow) for (let m = 0; m < members.length; m++) seaM[members[m]] = 1;
     }
     // Specks of "land" out in the water are the map's lettering (rock and ledge names), not
     // ground: anything smaller than a house lot that the sea surrounds goes under.
     const seen = new Uint8Array(W * Hh), speck = Math.max(40, Math.round(600 / (mw * mh)));
+    const openLand = (i) => !seaM[i] && !seen[i], markSeen = (i) => (seen[i] = 1);
     for (let start = 0; start < seaM.length; start++) {
       if (seaM[start] || seen[start]) continue;
-      let top = 0, edge = false;
+      let edge = false;
       const members = [];
-      stack[top++] = start;
-      seen[start] = 1;
-      while (top) {
-        const i = stack[--top], x = i % W, y = (i - x) / W;
+      flood(W, Hh, stack, start, openLand, markSeen, (i, x, y) => {
         members.push(i);
         if (x === 0 || y === 0 || x === W - 1 || y === Hh - 1) edge = true;
-        if (x > 0 && !seaM[i - 1] && !seen[i - 1]) { seen[i - 1] = 1; stack[top++] = i - 1; }
-        if (x < W - 1 && !seaM[i + 1] && !seen[i + 1]) { seen[i + 1] = 1; stack[top++] = i + 1; }
-        if (y > 0 && !seaM[i - W] && !seen[i - W]) { seen[i - W] = 1; stack[top++] = i - W; }
-        if (y < Hh - 1 && !seaM[i + W] && !seen[i + W]) { seen[i + W] = 1; stack[top++] = i + W; }
-      }
+      });
       if (!edge && members.length < speck) for (let m = 0; m < members.length; m++) seaM[members[m]] = 1;
     }
     // soften by a pixel so the shore is not a staircase
@@ -1020,14 +1039,14 @@
     list.forEach((a, q) => {
       if (q === mine || !a.elevation) return;
       const placed = Object.assign({}, a, a.elevation.at || {}); // where it was when it was stamped
-      others.push({ c: placed, above: q > mine, box: G.bbox(MB.ref.corners(placed)), feather: Math.min(a.wMeters, a.hMeters) / 2 * 0.12 });
+      others.push({ c: placed, above: q > mine, box: G.bbox(MB.ref.corners(placed)), feather: Math.min(a.wMeters, a.hMeters) / 2 * 0.12, holes: MB.ref.holes(placed) });
     });
     const above = others.filter((a) => a.above);
     const coverAt = (x, y, all) => {
       let k = 0;
       for (const a of all ? others : above) {
         if (x < a.box[0] || x > a.box[2] || y < a.box[1] || y > a.box[3]) continue;
-        const l = MB.ref.toLocal(a.c, x, y), e = MB.ref.edgeDist(a.c, l[0], l[1]);
+        const l = MB.ref.toLocal(a.c, x, y), e = MB.ref.edgeDist(a.c, l[0], l[1], a.holes);
         if (e > 0) k = Math.max(k, smooth(e / a.feather));
         if (k >= 1) break;
       }
@@ -1040,11 +1059,16 @@
     if (card.elevation) {
       const prev = Object.assign({}, card, card.elevation.at || {});
       prevR = range(G.bbox(MB.ref.corners(prev)), 1);
+      const prevHoles = MB.ref.holes(prev), cardHoles = MB.ref.holes(card);
       if (prevR) for (let j = prevR[1]; j <= prevR[3]; j++) {
         for (let i = prevR[0]; i <= prevR[2]; i++) {
           const wx = meta.originX + i * c, wy = meta.originY + j * c;
-          if (MB.ref.edgeParts(prev, ...MB.ref.toLocal(prev, wx, wy)).outer <= 0) continue;
-          if (outside !== 'sea' && MB.ref.edgeParts(card, ...MB.ref.toLocal(card, wx, wy)).outer > 0) continue;
+          const pl = MB.ref.toLocal(prev, wx, wy);
+          if (MB.ref.edgeParts(prev, pl[0], pl[1], prevHoles).outer <= 0) continue;
+          if (outside !== 'sea') {
+            const cl = MB.ref.toLocal(card, wx, wy);
+            if (MB.ref.edgeParts(card, cl[0], cl[1], cardHoles).outer > 0) continue;
+          }
           const cv = others.length ? coverAt(wx, wy, true) : 0;
           if (cv >= 1) continue;
           const idx = j * N + i, target = outside === 'sea' ? floor : BASE;
@@ -1071,9 +1095,10 @@
     // stays sea, so the coastline does not move.
     const bw = r[2] - r[0] + 1, bh = r[3] - r[1] + 1;
     const OUT = new Float32Array(bw * bh), HOLE = new Float32Array(bw * bh), ZR = new Float32Array(bw * bh), WET = new Uint8Array(bw * bh);
+    const holes = MB.ref.holes(card);
     for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
       const [lx, ly] = MB.ref.toLocal(card, meta.originX + (r[0] + i) * c, meta.originY + (r[1] + j) * c);
-      const e = MB.ref.edgeParts(card, lx, ly), b = j * bw + i;
+      const e = MB.ref.edgeParts(card, lx, ly, holes), b = j * bw + i;
       OUT[b] = e.outer;
       HOLE[b] = e.hole;
       if (e.outer <= 0) continue;
@@ -1290,6 +1315,7 @@
   const GRADE_PATHS = new Set(['roads.nodes', 'roads.segments', 'rail.nodes', 'rail.segments', 'buildings', 'styleLibrary.roadTypes']);
   D.on('op', (op) => {
     if (!GRADE_PATHS.has(op.path)) return;
+    if (op.path === 'buildings' && op.t === 'rem' && op.obj) grade.pads.delete(op.obj.id); // a removed building's pad
     const box = gradeBoxFor(op);
     if (box !== 'none') gradeDirty(box);
   });

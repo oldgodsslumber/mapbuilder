@@ -57,10 +57,8 @@
   // A zone is a run: a stretch of one side of a segment, from..to as fractions of the segment's
   // length (missing: the whole side). A side may carry any number of runs; they never overlap.
   Z.runsOn = (segId, side) => D.list(ZONES).filter((z) => z.segment === segId && z.side === side).sort((a, b) => (a.from || 0) - (b.from || 0));
-  Z.zoneAt = (segId, side, f) => Z.runsOn(segId, side).find((z) => f == null || (f >= (z.from || 0) - 1e-6 && f <= (z.to == null ? 1 : z.to) + 1e-6)) || null;
   Z.lotsOf = (zoneId) => D.list(LOTS).filter((l) => l.zone === zoneId);
   const rangeOf = (z) => [z.from == null ? 0 : z.from, z.to == null ? 1 : z.to];
-  Z.rangeOf = rangeOf;
   const EPS = 1e-4;
   const fracs = (f0, f1) => (f0 <= EPS && f1 >= 1 - EPS ? { from: undefined, to: undefined } : { from: Math.round(f0 * 1e5) / 1e5, to: Math.round(f1 * 1e5) / 1e5 });
 
@@ -69,7 +67,7 @@
   Z.CELL = 4;
   Z.cellsOf = function (seg) {
     const g = R.geo(seg), c0 = clearance(seg, seg.from), c1 = clearance(seg, seg.to), L = g.len - c0 - c1;
-    const n = L >= 2 ? Math.max(1, Math.round(L / Z.CELL)) : 0;
+    const n = L >= 6 ? Math.max(1, Math.round(L / Z.CELL)) : 0; // the same 6 m a run needs to lay out (stretch)
     return { len: g.len, c0, L, n, cell: n ? L / n : 0 };
   };
   // Stations s0..s1 widened out to whole cells, as fractions; the first and last cell reach the ends.
@@ -148,7 +146,6 @@
   };
   // Zone (or re-zone) the whole of one side of a segment. side: 1 = left of the segment's direction, -1 = right.
   Z.setZone = (segId, side, use, density, extra) => Z.paint(segId, side, 0, 1, use, density, extra);
-  Z.clearZone = (segId, side) => Z.unpaint(segId, side, 0, 1);
   // Change one run's use, density or regional pack, leaving the rest of its street alone.
   Z.retype = function (zone, patch) {
     const use = patch.use || zone.use, density = patch.density || zone.density;
@@ -230,9 +227,24 @@
     }
   });
   Z.roadCorridor = (seg) => corridor(seg).shapes;
+  // Clearances only change when the roads do: cached per segment end, emptied on any road edit.
+  const clearCache = new Map();
+  D.on('op', (op) => {
+    if (op.path === R.SEGS || op.path === R.NODES || op.path === R.TYPES) {
+      clearCache.clear();
+      if (op.path === R.SEGS && op.t === 'rem') corridorCache.delete(op.obj.id);
+    }
+  });
+  D.on('load', () => clearCache.clear());
 
   // How far lots start from a segment end, so corner lots don't sit in the cross street.
   function clearance(seg, nodeId) {
+    const key = seg.id + '|' + nodeId;
+    let v = clearCache.get(key);
+    if (v === undefined) clearCache.set(key, (v = clearanceOf(seg, nodeId)));
+    return v;
+  }
+  function clearanceOf(seg, nodeId) {
     const others = R.segsAt(nodeId).filter((s) => s !== seg);
     if (!others.length) return 0;
     if (others.length === 1) {
@@ -403,12 +415,7 @@
     return { band, lots };
   }
 
-  const lotBox = new WeakMap();
-  function boxOfLot(l) {
-    let b = lotBox.get(l.polygon);
-    if (!b) lotBox.set(l.polygon, (b = G.bbox(l.polygon)));
-    return b;
-  }
+  const boxOfLot = (l) => G.boxOf(l.polygon);
 
   // Regenerate the lots of the given zones, in order; earlier lots block later ones.
   // `adrift`: lots whose zone has just been removed (its road went, or was replaced by pieces);
@@ -435,10 +442,22 @@
     // the building and everything else chosen for that lot stay with it.
     const frontMid = (f) => [(f[0][0] + f[1][0]) / 2, (f[0][1] + f[1][1]) / 2];
     const pool = new Map(); // old lots of the zones being rebuilt, not yet claimed
-    for (const zone of zones) for (const l of Z.lotsOf(zone.id)) if (l.front && l.front.length === 2) pool.set(l.id, l);
+    const lotsByZone = () => {
+      const m = new Map();
+      for (const l of D.list(LOTS)) if (l.zone) (m.get(l.zone) || m.set(l.zone, []).get(l.zone)).push(l);
+      return m;
+    };
+    let byZone = lotsByZone();
+    for (const zone of zones) for (const l of byZone.get(zone.id) || []) if (l.front && l.front.length === 2) pool.set(l.id, l);
     for (const l of adrift) if (D.get(LOTS, l.id) && l.front && l.front.length === 2) pool.set(l.id, l);
     const lays = new Map(), open = [];
-    const fronts = frontsOf(D.list(ZONES));
+    // only the streets whose lots could reach the region matter for shared backs
+    const fronts = frontsOf(D.list(ZONES).filter((z) => {
+      const sg = R.seg(z.segment);
+      if (!sg) return false;
+      const b = R.geo(sg).bbox, pad = R.dims(sg).total / 2 + (z.depth || 60) + 2;
+      return b[2] + pad >= region[0] && b[0] - pad <= region[2] && b[3] + pad >= region[1] && b[1] - pad <= region[3];
+    }));
     for (const zone of zones) {
       const lay = layout(zone, fronts);
       lays.set(zone.id, lay);
@@ -532,9 +551,10 @@
       }
     }
     // Old lots nothing took over are gone (a manual building may keep its ground: see buildings.js).
+    byZone = lotsByZone();
     for (const zone of zones) {
       if (!D.get(ZONES, zone.id)) continue;
-      for (const l of Z.lotsOf(zone.id)) if (!claimed.has(l.id) && !(Z.beforeRemoveLot && Z.beforeRemoveLot(l))) D.remove(LOTS, l.id);
+      for (const l of byZone.get(zone.id) || []) if (!claimed.has(l.id) && !(Z.beforeRemoveLot && Z.beforeRemoveLot(l))) D.remove(LOTS, l.id);
     }
     for (const l of adrift) {
       const cur = D.get(LOTS, l.id);
@@ -596,6 +616,8 @@
           if (ob) boxes.push(ob);
         }
       } else if (op.path === ZONES) {
+        // a zone's band written by the last layout (regenerate's own output) asks for nothing more
+        if (op.t === 'upd' && Object.keys(op.after).every((k) => k === 'polygon')) continue;
         zoneOps = true;
         const z = op.t === 'upd' ? D.get(ZONES, op.id) : op.obj;
         if (z && z.polygon && z.polygon.length) boxes.push(G.bbox(z.polygon, 2));
@@ -603,8 +625,6 @@
       } else if (op.path === R.TYPES && op.t === 'upd') {
         for (const s of D.list(R.SEGS)) if (s.roadType === op.id) dirtySegs.add(s.id);
       } else {
-        const b = Z.dirtyBoxFor && Z.dirtyBoxFor(op);
-        if (b) boxes.push(b);
         for (const fn of Z.dirtyBoxFns) {
           const fb = fn(op);
           if (fb) boxes.push(fb);
@@ -624,7 +644,8 @@
       adrift.push(...Z.lotsOf(z.id));
       D.remove(ZONES, z.id);
     }
-    for (const id of dirtySegs) {
+    // one ring of neighbours (their corner gaps), not the whole network: loop over a snapshot
+    for (const id of [...dirtySegs]) {
       const s = R.seg(id);
       if (!s) continue;
       boxes.push(G.bbox(R.geo(s).poly, R.dims(s).total / 2 + 2));
@@ -632,7 +653,8 @@
     }
     const dirty = D.list(ZONES).filter((z) => {
       if (dirtySegs.has(z.segment) || dirtyZones.has(z.id)) return true;
-      if (!z.polygon.length) return true;
+      // a zone with no band yet is new (it has a zone op) or too short to lay out: left alone otherwise
+      if (!z.polygon.length) return false;
       const zb = G.bbox(z.polygon);
       return boxes.some((b) => G.boxOverlap(zb, b));
     });
@@ -738,15 +760,20 @@
     path: ZONES, layer: 'zones', order: 40,
     pick(ev) {
       // The zone that owns the ground under the cursor; a zone with no lots is picked by its band.
-      const withLots = new Set();
-      let hit = null;
       for (const l of D.list(LOTS)) {
         if (!l.zone) continue;
-        withLots.add(l.zone);
         const lb = boxOfLot(l);
-        if (!hit && ev.x >= lb[0] && ev.x <= lb[2] && ev.y >= lb[1] && ev.y <= lb[3] && G.pointInPoly(l.polygon, ev.x, ev.y)) hit = D.get(ZONES, l.zone);
+        if (ev.x >= lb[0] && ev.x <= lb[2] && ev.y >= lb[1] && ev.y <= lb[3] && G.pointInPoly(l.polygon, ev.x, ev.y)) {
+          const z = D.get(ZONES, l.zone);
+          if (z) return z;
+        }
       }
-      return hit || D.list(ZONES).find((z) => !withLots.has(z.id) && z.polygon.length > 2 && G.pointInPoly(z.polygon, ev.x, ev.y)) || null;
+      // no lot under the cursor: a zone without lots, by its band
+      const bands = D.list(ZONES).filter((z) => z.polygon.length > 2 && G.pointInPoly(z.polygon, ev.x, ev.y));
+      if (!bands.length) return null;
+      const withLots = new Set();
+      for (const l of D.list(LOTS)) if (l.zone) withLots.add(l.zone);
+      return bands.find((z) => !withLots.has(z.id)) || null;
     },
     highlight(ctx, z, color) {
       const lots = Z.lotsOf(z.id);
@@ -801,6 +828,8 @@
     ['lot', 'Lot', 'Click to put down one lot of this use and density · [ and ] make it narrower or wider'],
   ];
   const lotSpec = (seg) => Z.spec(T.opts.zoneUse, T.opts.zoneDensity, Z.biomeOf(null, seg.id));
+  // what painting here would lay out: the depth of the current use in this street's regional pack
+  const depthOn = (seg) => lotSpec(seg).depth;
   // the cells a single lot takes at station s: the lot's width in whole cells, centred on s
   function lotRange(seg, s) {
     const c = Z.cellsOf(seg);
@@ -811,11 +840,17 @@
   }
   // the street fronts a rectangle takes: for every side, the runs of cells whose lot ground (from the
   // front back to the zone's depth) the rectangle reaches into
+  let boxMemo = null; // the last box asked for, while dragging it is asked every frame
+  D.on('op', () => (boxMemo = null));
   function boxRanges(b) {
-    const out = [], depth = Z.spec(T.opts.zoneUse, T.opts.zoneDensity).depth;
+    const key = b.join(',') + '|' + T.opts.zoneUse + '|' + T.opts.zoneDensity;
+    if (boxMemo && boxMemo.key === key) return boxMemo.out;
+    const out = [];
     for (const seg of D.list(R.SEGS)) {
       if (R.type(seg).ring || seg.roundabout) continue;
-      const g = R.geo(seg), gb = g.bbox, off = R.dims(seg).total / 2 + GAP + 1, reachOut = off + depth;
+      const g = R.geo(seg), gb = g.bbox;
+      if (gb[2] + 320 < b[0] || gb[0] - 320 > b[2] || gb[3] + 320 < b[1] || gb[1] - 320 > b[3]) continue; // nowhere near, before the costlier depth lookup
+      const depth = depthOn(seg), off = R.dims(seg).total / 2 + GAP + 1, reachOut = off + depth;
       if (gb[2] + reachOut < b[0] || gb[0] - reachOut > b[2] || gb[3] + reachOut < b[1] || gb[1] - reachOut > b[3]) continue;
       const c = Z.cellsOf(seg);
       for (const side of [1, -1]) {
@@ -834,6 +869,7 @@
         }
       }
     }
+    boxMemo = { key, out };
     return out;
   }
 
@@ -977,38 +1013,53 @@
       if (!V.mouse.inside && !this.box) return;
       const erase = this.painting ? this.erase : T.opts.zoneErase;
       const col = erase ? V.COLORS.danger : Z.use(T.opts.zoneUse).color;
-      const depth = Z.spec(T.opts.zoneUse, T.opts.zoneDensity).depth;
       V.worldSpace(ctx);
       const z = V.cam.zoom;
       // the cell grid of the streets near the cursor (or inside the box)
       const bx = this.box ? [Math.min(this.box.x0, this.box.x1), Math.min(this.box.y0, this.box.y1), Math.max(this.box.x0, this.box.x1), Math.max(this.box.y0, this.box.y1)] : null;
       const around = bx ? [bx[0] - 20, bx[1] - 20, bx[2] + 20, bx[3] + 20] : [V.mouse.x - 140, V.mouse.y - 140, V.mouse.x + 140, V.mouse.y + 140];
       if (z > 0.6) {
-        ctx.lineWidth = 1 / z;
+        // one path for every cell outline and one per use for the zoned cells, not a path per cell
+        const runsBy = new Map();
+        for (const zn of D.list(ZONES)) {
+          const k = zn.segment + '|' + zn.side;
+          if (!runsBy.has(k)) runsBy.set(k, []);
+          runsBy.get(k).push({ r: rangeOf(zn), use: zn.use });
+        }
+        const all = new Path2D(), byUse = new Map();
         for (const seg of D.list(R.SEGS)) {
           if (R.type(seg).ring || seg.roundabout) continue;
           const g = R.geo(seg), gb = g.bbox;
           if (gb[2] < around[0] || gb[0] > around[2] || gb[3] < around[1] || gb[1] > around[3]) continue;
-          const c = Z.cellsOf(seg), off = R.dims(seg).total / 2 + GAP;
+          const c = Z.cellsOf(seg), off = R.dims(seg).total / 2 + GAP, inner = off + 0.3, outer = off + Math.min(3.4, c.cell - 0.6);
           for (const side of [1, -1]) {
-            const runs = Z.runsOn(seg.id, side);
+            const runs = runsBy.get(seg.id + '|' + side) || [];
             for (let k = 0; k < c.n; k++) {
               const s0 = c.c0 + k * c.cell, s1 = s0 + c.cell, mid = (s0 + s1) / 2 / c.len;
-              const run = runs.find((r) => mid >= rangeOf(r)[0] && mid <= rangeOf(r)[1]);
-              const q = [...sideLine(g, side, s0, s1, off + 0.3), ...sideLine(g, side, s0, s1, off + Math.min(3.4, c.cell - 0.6)).reverse()];
-              ctx.beginPath();
-              P.trace(ctx, { polygon: q });
+              const run = runs.find((q) => mid >= q.r[0] && mid <= q.r[1]);
+              const a = sideLine(g, side, s0, s1, inner), b = sideLine(g, side, s0, s1, outer);
+              const path = new Path2D();
+              path.moveTo(a[0][0], a[0][1]);
+              for (let i = 1; i < a.length; i++) path.lineTo(a[i][0], a[i][1]);
+              for (let i = b.length - 1; i >= 0; i--) path.lineTo(b[i][0], b[i][1]);
+              path.closePath();
+              all.addPath(path);
               if (run) {
-                ctx.fillStyle = Z.use(run.use).color;
-                ctx.globalAlpha = 0.55;
-                ctx.fill();
+                if (!byUse.has(run.use)) byUse.set(run.use, new Path2D());
+                byUse.get(run.use).addPath(path);
               }
-              ctx.strokeStyle = '#ffffff';
-              ctx.globalAlpha = 0.28;
-              ctx.stroke();
             }
           }
         }
+        ctx.globalAlpha = 0.55;
+        for (const [use, path] of byUse) {
+          ctx.fillStyle = Z.use(use).color;
+          ctx.fill(path);
+        }
+        ctx.lineWidth = 1 / z;
+        ctx.strokeStyle = '#ffffff';
+        ctx.globalAlpha = 0.28;
+        ctx.stroke(all);
         ctx.globalAlpha = 1;
       }
       const shade = (seg, side, f, d) => {
@@ -1025,7 +1076,7 @@
         ctx.stroke();
       };
       if (bx) {
-        for (const it of boxRanges(bx)) shade(it.seg, it.side, it.f, erase ? Z.CELL : depth);
+        for (const it of boxRanges(bx)) shade(it.seg, it.side, it.f, erase ? Z.CELL : depthOn(it.seg));
         ctx.globalAlpha = 1;
         ctx.setLineDash([6 / z, 4 / z]);
         ctx.strokeStyle = col;
@@ -1034,6 +1085,7 @@
         ctx.setLineDash([]);
       } else if (this.hover && R.seg(this.hover.seg.id) && T.opts.zoneBrush !== 'box') {
         const f = this.range(this.hover, this.painting && this.last && this.last.seg === this.hover.seg.id ? this.last.s : null);
+        const depth = depthOn(this.hover.seg);
         if (f) for (const side of this.sides(this.hover, this.shift)) shade(this.hover.seg, side, f, erase ? Z.CELL : depth);
         if (f && T.opts.zoneBrush === 'lot' && !erase) {
           // the lot's size, beside it

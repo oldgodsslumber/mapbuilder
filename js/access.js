@@ -20,10 +20,13 @@
   const U = MB.util, D = MB.doc, G = MB.geom, P = MB.poly, R = MB.roads;
   const A = (MB.access = { REACH: 12 });
   const REACH = A.REACH, W2 = 6.5, W1 = 3.5, JUNCTION = 10, SECOND = 60, GRID = 3;
-  const HARD = { asphalt: 1, concrete: 1, cobble: 1, brick: 1, flag: 1, gravel: 1 };
+  const HARD = MB.surfaces.HARD;
   const RANK = { avenue: 4, 'collector-road': 4, 'residential-street': 3, 'one-way-street': 3, alley: 1, 'dirt-road': 1 };
   let rev = 0;
-  D.on('change', () => rev++);
+  // lots and driveways depend on the paving, the roads, the lots and the buildings on them
+  D.on('op', (op) => {
+    if (/^surfaces$|^roads\.|^lots$|^buildings$|^styleLibrary\./.test(op.path)) rev++;
+  });
   D.on('load', () => rev++);
 
   const r2 = (p) => [U.r2(p[0]), U.r2(p[1])];
@@ -32,12 +35,13 @@
   // the roads near a box: [{seg, geo, half, box}]
   function roadsNear(box, reach, onlySeg) {
     const out = [];
-    for (const seg of D.list(R.SEGS)) {
-      if (onlySeg ? seg.id !== onlySeg : !turnable(seg)) continue;
+    const one = onlySeg ? D.get(R.SEGS, onlySeg) : null;
+    for (const seg of onlySeg ? (one ? [one] : []) : D.list(R.SEGS)) {
+      if (!onlySeg && !turnable(seg)) continue;
       const geo = R.geo(seg);
       if (!geo || geo.poly.length < 2) continue;
-      const half = R.dims(seg).roadway / 2, bb = G.bbox(geo.poly, half + reach);
-      if (G.boxOverlap(bb, box)) out.push({ seg, geo, half });
+      const half = R.dims(seg).roadway / 2, gb = geo.bbox, m = half + reach;
+      if (gb[2] + m >= box[0] && gb[0] - m <= box[2] && gb[3] + m >= box[1] && gb[1] - m <= box[3]) out.push({ seg, geo, half });
     }
     return out;
   }
@@ -392,9 +396,5 @@
     all = out;
     allRev = rev;
     return out;
-  };
-  A.summary = () => {
-    const l = A.list();
-    return { places: l.length, spaces: l.reduce((t, p) => t + p.capacity, 0), noWay: l.filter((p) => p.noWay).map((p) => p.id), unreached: l.reduce((t, p) => t + p.unreached, 0) };
   };
 })();

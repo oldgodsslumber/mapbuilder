@@ -65,8 +65,10 @@
     }
     return lvl + t.raised;
   };
-  let decks = null; // [{shape, box, deck}], dropped on every edit
-  D.on('op', () => (decks = null));
+  let decks = null; // [{shape, box, deck}], dropped when a surface, the water or the sea level changes
+  D.on('op', (op) => {
+    if (/^surfaces$|^water$|^terrain$/.test(op.path)) decks = null;
+  });
   D.on('load', () => (decks = null));
   S.decks = function () {
     if (!decks) {
@@ -117,10 +119,13 @@
   // (a painted driveway, another lot) is left open as the way in.
   // Returns {lines: [[x0, y0, x1, y1]], spaces: [[x, y, deg]], count, quads, mouths}. No stall
   // stands across a way in from the road (access.js).
-  const STALL_W = 2.5, STALL_L = 5, EDGE = 0.25, TURN = 6, HARD = { asphalt: 1, concrete: 1, cobble: 1, brick: 1, flag: 1, gravel: 1 };
+  const STALL_W = 2.5, STALL_L = 5, EDGE = 0.25, TURN = 6, HARD = (S.HARD = { asphalt: 1, concrete: 1, cobble: 1, brick: 1, flag: 1, gravel: 1 }); // paving a lot can be driven in from
   const lotCache = new WeakMap(); // polygon -> {key, value}
-  let rev = 0;
-  D.on('change', () => rev++);
+  let rev = 0; // the striping depends on the other paving and on the ways in from the roads (access.js)
+  D.on('op', (op) => {
+    if (/^surfaces$|^roads\.|^lots$/.test(op.path)) rev++;
+  });
+  D.on('load', () => rev++);
   // do two convex quads overlap by more than a sliver?
   const overlap = (A, B) => {
     for (const Q of [A, B]) {

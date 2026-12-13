@@ -12,8 +12,9 @@
   D.on('load', () => (version++, base++));
   D.on('op', (op) => {
     if (/^roads\.|^lots$|^styleLibrary\./.test(op.path)) (version++, base++);
-    else if (op.path === 'buildings') version++;
+    else if (op.path === 'buildings' || /^water|^terrain/.test(op.path)) version++; // water and sea level: the fish pier and the yard's shore
   });
+  if (MB.bus) MB.bus.on('terrain', () => version++);
   F.version = () => version;
 
   // ---- driveways and front walks ---------------------------------------------------------
@@ -399,12 +400,13 @@
         fi = i;
       }
     }
+    const rb = G.bbox(ring, 3), near = D.list('lots').filter((o) => o.id !== lot.id && o.id < lot.id && o.polygon && G.boxOverlap(G.boxOf(o.polygon), rb));
     const shared = (p, q) => {
       const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
       const nx = (q[1] - p[1]) / l, ny = -(q[0] - p[0]) / l; // outward for an anticlockwise ring
       const px = mx + nx * 1.5, py = my + ny * 1.5;
-      for (const o of D.list('lots')) {
-        if (o.id === lot.id || !(o.id < lot.id) || !o.polygon || !G.pointInPoly(o.polygon, px, py)) continue;
+      for (const o of near) {
+        if (!G.pointInPoly(o.polygon, px, py)) continue;
         return F.isYard(B.onLot(o.id));
       }
       return false;

@@ -15,7 +15,7 @@
 // its middle is x metres along the side and z metres above the foot of its part.
 (function () {
   const MB = window.MB;
-  const U = MB.util, D = MB.doc, P = MB.poly, B = MB.buildings, T = MB.tools, ui = MB.ui;
+  const U = MB.util, D = MB.doc, G = MB.geom, P = MB.poly, B = MB.buildings, T = MB.tools, ui = MB.ui;
   const h = U.h;
   const DESIGNS = 'designs';
   const vocab = MB.defaults.vocab;
@@ -30,7 +30,7 @@
     'U-shape': [[-11, -7], [11, -7], [11, 8], [5, 8], [5, 0], [-5, 0], [-5, 8], [-11, 8]],
   };
   const FEATURES = [['cupola', 'Cupola'], ['portico', 'Columned porch at each door'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units']];
-  const pretty = (s) => s.replace(/-/g, ' ').replace(/(\d)over(\d)/, '$1 over $2');
+  const pretty = ui.pretty;
   const opts = (kind) => vocab[kind].map((v) => [v, pretty(v)]);
   const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -121,7 +121,7 @@
     // a smaller copy of the outline it stands on, set in a couple of metres all round
     let fp = null;
     const inner = P.offset([{ polygon: under.footprint }], -Math.min(2.5, Math.sqrt(Math.abs(P.area(under.footprint))) * 0.16));
-    if (inner.length && inner[0].polygon.length >= 3) fp = inner[0].polygon.map((q) => [U.r2(q[0]), U.r2(q[1])]);
+    if (inner.length && inner[0].polygon.length >= 3) fp = P.round(inner[0].polygon);
     if (!fp || !valid(fp)) fp = U.clone(under.footprint);
     if (P.area(fp) < 0) fp.reverse();
     const sec = { id: D.uid('ds', DESIGNS), name: 'Section ' + ((d.sections || []).length + 2), footprint: fp, on: onId, floors: under.floors, floorHeight: fhOf(d, under), roof: under.roof || 'flat', facadeRules: [] };
@@ -184,7 +184,7 @@
     return best;
   }
   function replaceOutline(pts, label) {
-    pts = pts.map((p) => [U.r2(p[0]), U.r2(p[1])]);
+    pts = P.round(pts);
     if (P.area(pts) < 0) pts.reverse();
     if (!valid(pts)) return ui.toast('That outline crosses itself or is too small.', 'warn');
     const main = !state.sec || partOf(cur(), state.sec) === cur();
@@ -568,8 +568,7 @@
   // a small plan in the corner of the wall view: which wall this is; click another to turn to it
   function keyView(p) {
     const box = 84, pad = 10, pts = p.footprint;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const q of pts) (x0 = Math.min(x0, q[0])), (x1 = Math.max(x1, q[0])), (y0 = Math.min(y0, q[1])), (y1 = Math.max(y1, q[1]));
+    const [x0, y0, x1, y1] = G.bbox(pts);
     const s = (box - 16) / Math.max(1, x1 - x0, y1 - y0), cx = pad + box / 2, cy = pad + box / 2;
     return { box, pad, at: (q) => [cx + (q[0] - (x0 + x1) / 2) * s, cy - (q[1] - (y0 + y1) / 2) * s] };
   }
@@ -696,7 +695,7 @@
     }
     fitOpening(o, v.len, v.H);
     drawCanvas();
-    refreshPreview();
+    schedulePreview();
   }
   function bindCanvas(cv) {
     const at = (e) => {
@@ -743,7 +742,7 @@
         state.drag = { slide: true, from: toW(x, y), orig: U.clone(mine.footprint) };
       }
     });
-    window.addEventListener('mousemove', (e) => {
+    function onMove(e) {
       if (!cv.isConnected) return;
       const [x, y] = at(e);
       if (state.drawing) {
@@ -758,9 +757,9 @@
         p.footprint = state.drag.orig.map((q) => [U.r2(q[0] + mv[0]), U.r2(q[1] + mv[1])]);
       } else p.footprint[state.drag.vi] = snap(toW(x, y), e.shiftKey);
       drawCanvas();
-      refreshPreview();
-    });
-    window.addEventListener('mouseup', () => {
+      schedulePreview();
+    }
+    function onUp() {
       if (!state.drag || !cv.isConnected) return;
       const draft = state.draft, was = cur(), g = state.drag;
       state.drag = state.draft = null;
@@ -777,7 +776,9 @@
         return render();
       }
       updPart({ footprint: p.footprint }, g.slide ? 'Move section' : 'Move corner');
-    });
+    }
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
     cv.addEventListener('dblclick', (e) => {
       if (state.mode === 'wall' && !state.drawing) return;
       if (state.drawing) return state.drawing.length > 3 ? (state.drawing.pop(), finishDrawing()) : null;
@@ -798,11 +799,19 @@
       const vi = hitCorner(x, y);
       if (vi >= 0) removeCorner(vi);
     });
+    // the window listeners outlive the canvas unless they are taken off when the designer closes
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
   }
-  // Delete removes the chosen opening; the arrow keys nudge it
+  // Ctrl+Z / Ctrl+Y undo and redo (the dialog keeps the editor's own keys off); Delete removes the
+  // chosen opening; the arrow keys nudge it. Nothing while a dialog sits over the designer.
   function onKey(e) {
     if (!state.root || !state.root.isConnected) return window.removeEventListener('keydown', onKey, true);
+    if (!ui.isTopModal(state.root)) return;
     if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
+    if (ui.undoKeys(e, render)) return;
     if (state.mode !== 'wall' || !state.open || !byHand()) return;
     const o = (B.sideRule(partOf(cur(), state.sec), state.side).openings || []).find((q) => q.id === state.open);
     if (!o) return;
@@ -828,17 +837,39 @@
     b.resolved = B.resolveWith(b, lot, d);
     return { building: b, street: -s };
   };
+  // Drags and nudges ask for the 3D view through here: at most one rebuild per frame.
+  let previewFrame = 0;
+  function schedulePreview() {
+    if (previewFrame) return;
+    previewFrame = requestAnimationFrame(() => {
+      previewFrame = 0;
+      if (state.root && state.root.isConnected) refreshPreview();
+    });
+  }
+  // The 3D building is rebuilt only when what it is built from changed (the design, the biome,
+  // its building type); the chosen-wall mark and the camera turn are redone every time.
+  let previewKey = null, previewPv = null, previewOn = null;
   function refreshPreview() {
+    if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
     const d = shown();
     if (!d || d.footprint.length < 3 || !valid(d.footprint)) {
       state.resolved = null;
+      previewKey = previewPv = null;
       if (state.preview) state.preview.set(null);
       return;
     }
-    const pv = Dz.resolvePreview(d, state.biome);
-    state.resolved = pv.building.resolved;
+    const key = JSON.stringify([d, B.biome(state.biome || D.world.meta.baseBiome) || null, B.type(d.buildingType) || null]);
+    if (key !== previewKey) {
+      previewPv = Dz.resolvePreview(d, state.biome);
+      previewKey = key;
+      previewOn = null; // the 3D view has not got this one yet
+    }
+    state.resolved = previewPv.building.resolved;
     if (!state.preview) return;
-    state.preview.set(pv.building, { street: pv.street });
+    if (previewOn !== state.preview) {
+      state.preview.set(previewPv.building, { street: previewPv.street });
+      previewOn = state.preview;
+    }
     // the chosen wall, marked in blue; the camera turns to it when another wall is chosen
     const r = state.resolved, sec = state.sec ? (r.sections || []).find((s) => s.id === state.sec) : null;
     const poly = sec ? sec.footprint : r.footprint, n = poly ? poly.length : 0;
@@ -846,9 +877,9 @@
     const i = U.clamp(state.side, 0, n - 1), a = poly[i], b = poly[(i + 1) % n];
     const z0 = sec ? sec.z : 0, z1 = z0 + (sec ? sec.height : r.height);
     state.preview.mark({ a, b, z0, z1 });
-    const key = state.id + '|' + state.sec + '|' + i;
-    if (state.faced !== key) {
-      state.faced = key;
+    const faceKey = state.id + '|' + state.sec + '|' + i;
+    if (state.faced !== faceKey) {
+      state.faced = faceKey;
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       state.preview.face((b[1] - a[1]) / l, -(b[0] - a[0]) / l);
     }
@@ -856,9 +887,7 @@
 
   // ---- the settings column -------------------------------------------------------------------
 
-  const row = (label, control, hint) => h('label', { class: 'lib-row' }, h('span', null, label), control, hint ? h('em', null, hint) : null);
-  const section = (title, ...kids) => h('div', { class: 'lib-section' }, h('div', { class: 'lib-h' }, title), kids);
-  const check = (label, on, fn, id) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!on, id: id || null, onchange: (e) => fn(e.target.checked) }), label);
+  const row = ui.row, section = ui.section, check = ui.check;
   function colorRow(d, key, label) {
     const own = d[key] != null, shownCol = own ? d[key] : (state.resolved && state.resolved[key]) || '#888888';
     const input = h('input', { type: 'color', value: shownCol, disabled: !own });
@@ -1059,16 +1088,18 @@
     state.faced = null;
     state.tool = 'move';
     state.open = state.drawing = state.draft = state.drag = state.preview = null;
+    previewKey = previewPv = previewOn = null;
     state.root = h('div', { class: 'designer building-designer' });
     state.canvas = h('canvas', { class: 'dz-canvas' });
     state.host3d = h('div', { class: 'dz-preview' }, h('div', { class: 'dz-preview-hint' }, 'Drag to turn · scroll to zoom'));
-    bindCanvas(state.canvas);
+    const unbindCanvas = bindCanvas(state.canvas);
     const m = (state.modal = ui.modal({
       title: 'Building Designer',
       body: state.root,
       wide: true,
       buttons: [
-        h('button', { class: 'btn', id: 'dz-undo', title: 'Undo the last change', onclick: () => (D.undo(), render()) }, 'Undo'),
+        h('button', { class: 'btn', id: 'dz-undo', title: 'Undo the last change (Ctrl+Z)', onclick: () => (D.undo(), render()) }, 'Undo'),
+        h('button', { class: 'btn', id: 'dz-redo', title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), render()) }, 'Redo'),
         h('span', { class: 'dim grow' }, 'Designs are saved with the map. Changes show on every placed copy.'),
         h('button', { class: 'btn', id: 'dz-place', onclick: () => cur() && place(cur()) }, 'Place on the map'),
         h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done'),
@@ -1081,6 +1112,8 @@
     m.close = () => {
       closeModal();
       window.removeEventListener('keydown', onKey, true);
+      unbindCanvas();
+      if (previewFrame) (cancelAnimationFrame(previewFrame), (previewFrame = 0));
       if (ro) ro.disconnect();
       if (state.preview) state.preview.dispose();
       state.preview = state.host3d = null;

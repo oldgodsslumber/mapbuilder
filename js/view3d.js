@@ -224,7 +224,9 @@
         const a = j * n + i, b = a + 1, d = a + n, e = d + 1;
         idx.push(a, b, e, a, e, d);
       }
-      groundIndex = idx;
+      // One index buffer shared by every chunk (they all have the same grid). Chunks are only
+      // ever disposed all together (no terrain), and three re-uploads the index on next use.
+      groundIndex = new THREE.BufferAttribute(n * n > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1);
     }
     for (let cj = r0; cj <= r1; cj++) {
       for (let ci = c0; ci <= c1; ci++) {
@@ -279,6 +281,13 @@
       const mesh = new THREE.Mesh(sg, waterMat(level));
       mesh.position.y = level;
       groups.water.add(mesh);
+    }
+    // let go of the materials of water levels nothing stands at any more
+    const used = new Set(groups.water.children.map((c) => c.material));
+    for (const [key, m] of waterMats) {
+      if (used.has(m)) continue;
+      m.dispose();
+      waterMats.delete(key);
     }
   }
 
@@ -1581,14 +1590,10 @@
   }
   // Where a building's doors are on the map: [{x, y, nx, ny}], (nx, ny) pointing out of the wall.
   // The same choice addBuilding makes below, so a front walk can lead to the door that is drawn.
-  // The openings one building gets, for checks: [{x, y, z, w, h, nx, ny, solid}] (map metres,
-  // (nx, ny) out of the wall). Builds the building into a scratch geometry.
-  V3.openingsOf = function (b) {
-    const wins = [];
-    addBuilding(new Geo(true, true), wins, b);
-    return wins.map((w) => ({ x: w.x, y: w.y, z: w.z, w: w.w, h: w.h, nx: w.nx, ny: w.ny, solid: !!w.solid }));
-  };
   V3.doors = function (b) {
+    // an estate house is built as its main part (addBuilding: MB.yard.built), so its doors are on
+    // that part's walls. built() returns an already-built view (or a plain building) unchanged.
+    if (MB.yard && MB.yard.built && b && b.resolved && b.resolved.massing) b = MB.yard.built(b);
     const r = b.resolved;
     if (!r || !r.footprint || r.footprint.length < 3) return [];
     const fp = ccw(r.footprint);
@@ -2016,7 +2021,9 @@
     // of one building, so a whole shop is one trade and a whole office one layout.
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
     const dining = chr === 'restaurant' ? restaurantKind(seed, r.biome) : 7;
-    const tradeUse = { antique: 13, boutique: 14, marine: 15, realtor: 16, gifts: 14, gallery: 14, outfitter: 14, chandlery: 15, books: 13, general: 9, icecream: 10, seafood: 11 }[r.trade] || 1;
+    // a shop's trade -> what is behind its ground-floor glass (a single shop, and each shop in a row)
+    const TRADE_USE = { antique: 13, boutique: 14, marine: 15, realtor: 16, gifts: 14, gallery: 14, outfitter: 14, chandlery: 15, books: 13, general: 9, icecream: 10, seafood: 11 };
+    const tradeUse = TRADE_USE[r.trade] || 1;
     const roomUse = (h) => {
       const ground = h < fh * 0.95;
       const u = chr === 'fishhouse' ? (ground ? 3 : 8) : r.trade && (chr === 'shop' || chr === 'shack') ? (ground ? tradeUse : 8) : chr === 'inn' ? (ground ? 7 : 8) : chr === 'bankhall' ? (ground ? 17 : 2) :
@@ -2033,8 +2040,7 @@
     const chain = ['fastfood', 'donut', 'gas', 'convenience', 'pharmacy', 'bank'].includes(chr); // chains keep plain plate glass
     const shopRng = B.rng(seed, 'shopfront'), transom = oldShop && !chain && shopRng() < (r.biome === 'old-town-marblehead' ? 0.5 : 0.3);
     const shopDoorK = oldShop ? col(SHOP_DOOR_PAINT[Math.floor(shopRng() * SHOP_DOOR_PAINT.length)]) : col(0x8b8e94);
-    // a row of shops (r.shops): each shop's ground-floor glass carries its own trade
-    const TRADE_USE = { antique: 13, boutique: 14, marine: 15, realtor: 16 };
+    // a row of shops (r.shops): each shop's ground-floor glass carries its own trade (TRADE_USE above)
     let useOver = null;
     const panesFor = (sp, style) => (sp === WINDOWS.storefront ? (transom ? [0, 0, 1] : null) : PANES[style] || null);
     for (const part of body) {
@@ -2759,6 +2765,14 @@
       groups.trees.remove(m);
       m.dispose();
     }
+    // the near meshes each own a geometry (withClose) sharing treeGeos' buffers plus its own aClose:
+    // unhook the shared buffers first, or disposing would free them for every other chunk too
+    for (const m of ch.near) {
+      const g = m.geometry;
+      for (const nm of Object.keys(g.attributes)) if (nm !== 'aClose') g.deleteAttribute(nm);
+      g.setIndex(null);
+      g.dispose();
+    }
     if (ch.shade) {
       shadeGroup.remove(ch.shade);
       ch.shade.dispose();
@@ -3077,6 +3091,7 @@
   function rebuildFurniture() {
     const tF = performance.now();
     dropKind('paving');
+    dropKind('plants');
     const Fu = MB.furniture;
     if (!Fu) return;
     if (paveSeen !== paveEpoch) {
@@ -4387,6 +4402,14 @@
       g.computeBoundingSphere();
       add(g, objectMat(a));
     }
+    // textures of imported models no longer placed anywhere (each is this view's own copy)
+    const placed = new Set([...textured.keys()].map((a) => a.id));
+    for (const [id, had] of objectMats) {
+      if (placed.has(id)) continue;
+      if (had.mat.map) had.mat.map.dispose();
+      had.mat.dispose();
+      objectMats.delete(id);
+    }
   }
   function rebuildPoles() {
     dropKind('poles');
@@ -5126,7 +5149,10 @@
         did = true;
       }
     }
-    if (did) V3.stats.buildMs = Math.round(performance.now() - t0);
+    if (did) {
+      V3.stats.buildMs = Math.round(performance.now() - t0);
+      shadowDirty = true; // new meshes: their shadow flags are set on the next frame
+    }
     return did;
   }
   V3.sync = sync;
@@ -5141,14 +5167,35 @@
 
   const mats = {};
   let lastT = 0, frames_ = 0, fpsT = 0;
+  // the 3D host's size: w, h as last read, aw, ah as last applied to the renderer
+  const sizeSeen = { host: null, stale: true, w: 1, h: 1, aw: 0, ah: 0, ro: null };
+  if (typeof ResizeObserver === 'function') sizeSeen.ro = new ResizeObserver(() => (sizeSeen.stale = true));
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (V3.mode === 'off' || document.hidden) return;
     const dt = Math.min(0.1, (now - lastT) / 1000 || 0.016);
     lastT = now;
-    const r = host.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), hh = Math.max(1, Math.round(r.height));
-    if (renderer.domElement.clientWidth !== w || renderer.domElement.clientHeight !== hh || V3.resized) {
+    // the host's size is read only after it changed (ResizeObserver), not every frame: reading
+    // it forces the browser to lay the page out again
+    if (sizeSeen.host !== host) {
+      if (sizeSeen.ro) {
+        if (sizeSeen.host) sizeSeen.ro.unobserve(sizeSeen.host);
+        sizeSeen.ro.observe(host);
+      }
+      sizeSeen.host = host;
+      sizeSeen.stale = true;
+    }
+    if (sizeSeen.stale || !sizeSeen.ro || V3.resized) {
+      const r = host.getBoundingClientRect();
+      sizeSeen.stale = false;
+      sizeSeen.w = Math.max(1, Math.round(r.width));
+      sizeSeen.h = Math.max(1, Math.round(r.height));
+    }
+    const w = sizeSeen.w, hh = sizeSeen.h;
+    if (sizeSeen.aw !== w || sizeSeen.ah !== hh || V3.resized) {
       V3.resized = false;
+      sizeSeen.aw = w;
+      sizeSeen.ah = hh;
       renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
       renderer.setSize(w, hh, true);
       camera.aspect = w / hh;
@@ -5277,7 +5324,12 @@
         dead = true;
         api.set(null);
         api.mark(null);
+        // this preview's own materials and shapes (the sheet textures are shared: left alone)
+        for (const o of [mB, mW, markMat, markLine, lawn.material, road.material]) o.dispose();
+        lawn.geometry.dispose();
+        road.geometry.dispose();
         rn.dispose();
+        rn.forceContextLoss(); // give the context back now, not when the browser gets round to it
         rn.domElement.remove();
       },
     };
@@ -5286,6 +5338,8 @@
       drag = { x: e.clientX, y: e.clientY };
       rn.domElement.setPointerCapture(e.pointerId);
     });
+    rn.domElement.addEventListener('pointercancel', () => (drag = null));
+    rn.domElement.addEventListener('lostpointercapture', () => (drag = null));
     rn.domElement.addEventListener('pointermove', (e) => {
       if (!drag) return;
       yaw -= (e.clientX - drag.x) * 0.01;
@@ -5375,10 +5429,20 @@
           radius = Math.max(opts.minRadius || 1.5, Math.hypot(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) / 2);
         }
       },
-      dispose() { dead = true; api.set(null); rn.dispose(); rn.domElement.remove(); },
+      dispose() {
+        dead = true;
+        api.set(null);
+        for (const m of [mPaint, mChrome, mSolid, mGlass, lawn.material]) m.dispose();
+        lawn.geometry.dispose();
+        rn.dispose();
+        rn.forceContextLoss();
+        rn.domElement.remove();
+      },
     };
     let drag = null;
     rn.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; rn.domElement.setPointerCapture(e.pointerId); });
+    rn.domElement.addEventListener('pointercancel', () => (drag = null));
+    rn.domElement.addEventListener('lostpointercapture', () => (drag = null));
     rn.domElement.addEventListener('pointermove', (e) => { if (!drag) return; yaw -= (e.clientX - drag.x) * 0.01; pitch = U.clamp(pitch + (e.clientY - drag.y) * 0.007, 0.02, 1.45); drag = { x: e.clientX, y: e.clientY }; need = true; });
     rn.domElement.addEventListener('pointerup', () => (drag = null));
     rn.domElement.addEventListener('wheel', (e) => { e.preventDefault(); zoom = U.clamp(zoom * (e.deltaY > 0 ? 1.12 : 0.89), 0.35, 4); need = true; }, { passive: false });
@@ -6694,9 +6758,26 @@
   };
   V3.setQuality = function (q) {
     look.quality = q === 'low' ? 'low' : 'high';
+    shadowDirty = true;
     saveLook();
     refreshHud();
   };
+  // Which groups cast and take shadows. The flags are set on their meshes only when marked dirty:
+  // a rebuild in sync(), a quality change, or anything added anywhere under them (the close-up
+  // level and others add meshes of their own), caught by a 'childadded' listener on every node.
+  const SHADOW_GROUPS = [['ground', true, true], ['flat', false, true], ['roads', false, true], ['rail', false, true], ['buildings', true, true], ['furniture', true, true], ['fences', true, true], ['trees', true, true]];
+  let shadowDirty = true;
+  const shadowWatched = new WeakSet();
+  const onShadowChild = (e) => {
+    shadowDirty = true;
+    if (e.child) watchShadows(e.child);
+  };
+  function watchShadows(o) {
+    if (shadowWatched.has(o)) return;
+    shadowWatched.add(o);
+    o.addEventListener('childadded', onShadowChild);
+    for (const c of o.children) watchShadows(c);
+  }
   // The shadow picture covers the part of the map the camera is looking at, and moves in whole
   // steps of its own grid so shadows stay still while the camera glides.
   function updateShadow() {
@@ -6708,15 +6789,27 @@
       scene.traverse((o) => {
         if (o.material && o !== skyMesh) o.material.needsUpdate = true;
       });
+      shadowDirty = true;
     }
-    for (const [k, cast, recv] of [['ground', true, true], ['flat', false, true], ['roads', false, true], ['rail', false, true], ['buildings', true, true], ['furniture', true, true], ['fences', true, true], ['trees', true, true]]) {
-      const g = groups[k];
-      if (!g) continue;
-      g.traverse((o) => {
-        if (!o.isMesh) return;
-        o.castShadow = cast && !o.userData.flat;
-        o.receiveShadow = recv;
-      });
+    // the shadow flags only need setting again when something was added under these groups
+    for (const k of SHADOW_GROUPS) {
+      const g = groups[k[0]];
+      if (g && !shadowWatched.has(g)) {
+        watchShadows(g);
+        shadowDirty = true;
+      }
+    }
+    if (shadowDirty) {
+      shadowDirty = false;
+      for (const [k, cast, recv] of SHADOW_GROUPS) {
+        const g = groups[k];
+        if (!g) continue;
+        g.traverse((o) => {
+          if (!o.isMesh) return;
+          o.castShadow = cast && !o.userData.flat;
+          o.receiveShadow = recv;
+        });
+      }
     }
     if (!on) return;
     const d = dirOf(), cp = camera.position, L = U3.uSun.value;
@@ -6897,6 +6990,9 @@
     const image = document.createElement('canvas'), mask = document.createElement('canvas');
     image.width = mask.width = w;
     image.height = mask.height = hh;
+    // what the mask passes change, put back in finally so a throw cannot leave the view broken
+    const swapped = [];
+    let target = null, bg = null, fog = null, sceneSwapped = false;
     try {
       renderer.setPixelRatio(1);
       renderer.setSize(w, hh, false);
@@ -6908,8 +7004,8 @@
       image.getContext('2d').drawImage(el, 0, 0);
       renderer.shadowMap.autoUpdate = false; // the mask passes below need no shadows
       // mask pass: off-screen, no anti-aliasing, raw colours
-      const target = new THREE.WebGLRenderTarget(w, hh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
-      const swapped = [], maskIds = [];
+      target = new THREE.WebGLRenderTarget(w, hh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+      const maskIds = [];
       scene.traverse((o) => {
         if (!o.isMesh) return;
         swapped.push([o, o.material, o.visible]);
@@ -6918,7 +7014,9 @@
         else o.material = mats.black;
       });
       // one mask per chunk would reuse indices, so render chunk by chunk with an index offset
-      const bg = scene.background, fog = scene.fog;
+      bg = scene.background;
+      fog = scene.fog;
+      sceneSwapped = true;
       scene.background = new THREE.Color(0x000000);
       scene.fog = null;
       const px = new Uint8Array(w * hh * 4), out = new Uint8ClampedArray(w * hh * 4), part = new Uint8Array(w * hh * 4);
@@ -6947,19 +7045,21 @@
         if (used) maskIds.push(...m.userData.ids);
         m.material = mats.black; // it still hides the chunks drawn after it
       }
+      for (let y = 0; y < hh; y++) out.set(px.subarray((hh - 1 - y) * w * 4, (hh - y) * w * 4), y * w * 4); // GL rows run bottom-up
+      mask.getContext('2d').putImageData(new ImageData(out, w, hh), 0, 0);
+      return { image, mask, maskIds, size: { w, h: hh }, camera: camState || saved, aspect: asp };
+    } finally {
       renderer.setRenderTarget(null);
       renderer.shadowMap.autoUpdate = true;
       for (const [o, mat, vis] of swapped) {
         o.material = mat;
         o.visible = vis;
       }
-      scene.background = bg;
-      scene.fog = fog;
-      target.dispose();
-      for (let y = 0; y < hh; y++) out.set(px.subarray((hh - 1 - y) * w * 4, (hh - y) * w * 4), y * w * 4); // GL rows run bottom-up
-      mask.getContext('2d').putImageData(new ImageData(out, w, hh), 0, 0);
-      return { image, mask, maskIds, size: { w, h: hh }, camera: camState || saved, aspect: asp };
-    } finally {
+      if (sceneSwapped) {
+        scene.background = bg;
+        scene.fog = fog;
+      }
+      if (target) target.dispose();
       renderer.setPixelRatio(ratio);
       renderer.setSize(size.x, size.y, true);
       camera.aspect = size.x / size.y;

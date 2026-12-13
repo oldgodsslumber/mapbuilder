@@ -8,19 +8,11 @@
   const U = MB.util, G = MB.geom, P = MB.poly, D = MB.doc, V = MB.view, T = MB.tools, Tn = MB.terrain, Ref = MB.ref;
   const h = U.h;
   const LG = (MB.landgen = {});
-  const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const smooth = U.smoothstep;
 
   // ---- seeded noise --------------------------------------------------------------------------
 
-  function rng(seed) {
-    let a = seed >>> 0;
-    return () => {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
+  const rng = U.mulberry32;
   // 2D gradient noise, about -1..1
   function makeNoise(seed) {
     const r = rng(seed), p = new Uint8Array(512), gx = new Float32Array(256), gy = new Float32Array(256);
@@ -368,13 +360,13 @@
   function coverFn() {
     const cards = LG.stampedCards().map((a) => {
       const placed = Object.assign({}, a, a.elevation.at || {});
-      return { c: placed, box: G.bbox(Ref.corners(placed)), fe: (Math.min(a.wMeters, a.hMeters) / 2) * 0.12 };
+      return { c: placed, box: G.bbox(Ref.corners(placed)), fe: (Math.min(a.wMeters, a.hMeters) / 2) * 0.12, holes: Ref.holes(placed) };
     });
     return (x, y) => {
       let k = 0;
       for (const a of cards) {
         if (x < a.box[0] || x > a.box[2] || y < a.box[1] || y > a.box[3]) continue;
-        const l = Ref.toLocal(a.c, x, y), e = Ref.edgeDist(a.c, l[0], l[1]);
+        const l = Ref.toLocal(a.c, x, y), e = Ref.edgeDist(a.c, l[0], l[1], a.holes);
         if (e > 0) k = Math.max(k, smooth(e / a.fe));
         if (k >= 1) break;
       }
@@ -697,6 +689,12 @@
 
   const PN = 192;
   let pv = { key: null, img: null, res: null };
+  // another map: its drawn area, half-drawn corners and preview were the last map's
+  D.on('load', () => {
+    LG.area = null;
+    LG.drawing = null;
+    pv = { key: null, img: null, res: null };
+  });
   function previewKey(o) {
     return JSON.stringify([o, Tn.exists() ? Tn.version : -1, Tn.exists() ? Tn.extent() : 0]);
   }

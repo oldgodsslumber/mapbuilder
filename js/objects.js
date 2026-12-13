@@ -15,11 +15,47 @@
   const isVD = (id) => VD() && typeof id === 'string' && id.indexOf(VD().PREFIX) === 0;
   const PD = () => MB.personDesigns;
   const isPD = (id) => PD() && typeof id === 'string' && id.indexOf(PD().PREFIX) === 0;
-  O.asset = (o) => (isVD(o.asset) ? VD().asset(o.asset) : null) || (isPD(o.asset) ? PD().asset(o.asset) : null) || (Ve() && Ve().asset(o.asset)) || (MB.assets ? MB.assets.get(o.asset) : null);
+  const lookAsset = (id) => (isVD(id) ? VD().asset(id) : null) || (isPD(id) ? PD().asset(id) : null) || (Ve() && Ve().asset(id)) || (MB.assets ? MB.assets.get(id) : null);
+  // Asset lookups are memoised: a custom vehicle or person is measured (every part triangulated)
+  // to give its size, and the 2D map, picking and the 3D view ask several times per object per
+  // frame. The memo is dropped after every commit, undo or load (an edited design comes back new),
+  // when a design is edited mid-transaction, and when the imported models or the people's kit
+  // finish loading (they fill in after the map is open and say so with no event).
+  const assetMemo = new Map(); // asset id -> asset or null
+  let placeableMemo = null, memoSig = '', memoList = null;
+  const dropMemo = () => {
+    assetMemo.clear();
+    placeableMemo = null;
+  };
+  D.on('change', dropMemo);
+  D.on('op', (op) => {
+    if ((VD() && op.path === VD().PATH) || (PD() && op.path === PD().PATH)) dropMemo();
+  });
+  function checkSig() {
+    const A = MB.assets, sig = (A ? (A.ready ? 1 : 0) + ':' + (A.list ? A.list.length : 0) : '') + ':' + (PD() && PD().ready() ? 1 : 0);
+    if (sig !== memoSig || (A && A.list !== memoList)) {
+      memoSig = sig;
+      memoList = A ? A.list : null;
+      dropMemo();
+    }
+  }
+  O.asset = (o) => {
+    checkSig();
+    const id = o.asset;
+    if (assetMemo.has(id)) return assetMemo.get(id);
+    const a = lookAsset(id);
+    assetMemo.set(id, a);
+    return a;
+  };
   // whether an asset is a vehicle of any kind (built-in or custom design): it gets paint controls
   const isVehicle = (a) => a && (a.vehicle || a.vehicleDesign);
   // everything the tool offers: people, custom vehicle designs, built-in vehicles, then imported models
-  O.placeable = () => [...(PD() ? PD().placeable() : []), ...(VD() ? VD().placeable() : []), ...(Ve() ? Ve().placeable() : []), ...(MB.assets && MB.assets.ready ? MB.assets.placeable() : [])];
+  // (memoised with O.asset above; callers only read the list)
+  O.placeable = () => {
+    checkSig();
+    if (!placeableMemo) placeableMemo = [...(PD() ? PD().placeable() : []), ...(VD() ? VD().placeable() : []), ...(Ve() ? Ve().placeable() : []), ...(MB.assets && MB.assets.ready ? MB.assets.placeable() : [])];
+    return placeableMemo;
+  };
   O.paintOf = (o) => o.paint || (O.asset(o) && O.asset(o).paint) || MB.vehicles.DEFAULT_PAINT;
   O.paint2Of = (o) => o.paint2 || (isVD(o.asset) && VD().get(o.asset.slice(VD().PREFIX.length)) || {}).paint2 || (O.asset(o) && O.asset(o).paint2) || MB.vehicles.DEFAULT_PAINT2;
   O.interiorOf = (o) => o.interior || MB.vehicles.DEFAULT_INTERIOR;

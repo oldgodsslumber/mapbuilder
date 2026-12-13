@@ -357,7 +357,7 @@
     try { at = f.build(F.measure(body), part.style || f.styles[0][0], part.role || f.role, out); } catch (e) { return null; }
     for (let i = 0; i < out.length; i += 4) for (let k = 0; k < 3; k++) { const v = out[i + k]; out[i + k] = [v[0] - at[0], v[1] - at[1], v[2] - at[2]]; }
     hit = { at, tris: out };
-    if (cache.size > 200) cache.clear();
+    while (cache.size >= 200) cache.delete(cache.keys().next().value); // oldest first, not all
     cache.set(key, hit);
     return hit;
   };
