@@ -696,8 +696,10 @@
       if (fp.area > 700 && !B.flatRoof(roof) && (allowed('flat') || allowed('parapet'))) roof = allowed('flat') ? 'flat' : 'parapet'; // very large
       else if (roof === 'gable' && ratio < 1.15 && allowed('hip')) roof = 'hip'; // near-square
     }
+    const picked = roof; // before the outline has its say: a wing piece may still carry it
+    const stately = type.id === 'mansion' || !!type.grand; // a grand house is never left flat-topped by its lot's shape
     if (fp && !B.flatRoof(roof)) {
-      if (!plan || (plan.kind === 'skin' && !has('roof'))) roof = 'flat'; // left to chance, an outline with dents stays flat
+      if (!plan || (plan.kind === 'skin' && !has('roof') && !stately)) roof = 'flat'; // left to chance, an outline with dents stays flat
       else if (plan.kind === 'tent') roof = 'hip'; // odd angles: every wall gets a slope up to one point
       else if (plan.kind === 'skin') {
         roof = 'hip'; // asked for: every wall gets a slope climbing inwards
@@ -726,7 +728,7 @@
     if (fp && fp.parts && !design && !custom && (fp.garage || (!has('floors') && r.floors >= 2))) {
       const piece = (poly, floors, gar) => {
         const pf = B.framed(poly, 0), pl = B.roofPlan(pf), fh = gar ? 2.9 : r.floorHeight || type.floorHeight || 3.2;
-        let pr = B.flatRoof(roof) ? roof : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : roof;
+        let pr = B.flatRoof(picked) ? picked : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : picked;
         if (pl && pl.kind === 'wings' && ['cross-gable', 'mansard'].includes(pr)) pr = pr === 'mansard' ? 'hip' : 'gable';
         if (gar && !B.flatRoof(pr)) pr = pr === 'hip' || pr === 'mansard' || pr === 'pyramid' ? 'hip' : 'gable'; // a garage keeps a plain roof
         const o = { footprint: poly, z: 0, floors, floorHeight: fh, height: Math.round(floors * fh * 10) / 10, roof: pr, ridge: null, roofSpan: 0, roofParts: null, facades: null };

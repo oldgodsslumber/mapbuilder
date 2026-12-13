@@ -119,7 +119,7 @@
     const clear = (pu, pv, pad) => inLot(pu, pv) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35) && !wet(...world(pu, pv));
     const rectClear = (rc, pad) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1], [(rc.u0 + rc.u1) / 2, (rc.v0 + rc.v1) / 2]].every(([pu, pv]) => clear(pu, pv, pad)) && !trees.some((t) => t[0] > rc.u0 - 0.6 && t[0] < rc.u1 + 0.6 && t[1] > rc.v0 - 0.6 && t[1] < rc.v1 + 0.6);
 
-    const biome = r.biome || '', oldTown = biome === 'old-town-marblehead', grand = type.id === 'mansion';
+    const biome = r.biome || '', oldTown = biome === 'old-town-marblehead', grand = type.id === 'mansion' || !!type.grand;
     const party = !!(type.setbacks && type.setbacks.side === 0);
     // a roomy property (yard.js: an estate's lot, a mansion): a bigger deck, a grill station, a fire pit
     const roomy = MB.yard && MB.yard.porches ? !!MB.yard.porches(b).roomy : grand;

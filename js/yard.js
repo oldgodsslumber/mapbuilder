@@ -192,7 +192,7 @@
     const house = Y.isHome(b) && !!r.frontDir && r.floors <= 3;
     const rng = B.rng(b.seed | 0, 'porches');
     const pickW = (pairs) => { let t = rng() * pairs.reduce((s2, q) => s2 + q[1], 0); for (const q of pairs) if ((t -= q[1]) <= 0) return q[0]; return pairs[pairs.length - 1][0]; };
-    const oldTown = r.biome === 'old-town-marblehead', grand = type && type.id === 'mansion';
+    const oldTown = r.biome === 'old-town-marblehead', grand = !!type && (type.id === 'mansion' || !!type.grand);
     if (y.porch && y.porch !== 'none') out.front = y.porch;
     else if (!y.porch && house && (r.features || []).includes('porch'))
       out.front = oldTown ? pickW([['stoop', 6], ['door', 4]]) : grand ? pickW([['door', 3], ['full', 2]]) : pickW([['door', 45], ['full', 35], ['stoop', 20]]);

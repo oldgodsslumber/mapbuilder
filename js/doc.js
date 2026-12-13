@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 21;
+  const VERSION = 22;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -75,6 +75,31 @@
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
   const MIGRATIONS = {
+    // 21 -> 22: the rest of Old Town's zones: merchant mansions (estate), Federal rows and double
+    // houses (high-density homes), offices in Federal houses and brick office blocks; with Old Town
+    // lot sizes for them. Homes and offices pick their type again (only Old Town's change).
+    21(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary(), id = 'old-town-marblehead';
+      for (const tid of ['old-town-mansion', 'old-town-federal-row', 'old-town-double-house', 'old-town-office', 'old-town-brick-block']) {
+        const e = d.buildingTypes.find((x) => x.id === tid);
+        if (e && !lib.buildingTypes.some((x) => x.id === tid)) lib.buildingTypes.push(e);
+      }
+      const nb = d.biomes.find((x) => x.id === id), ob = (lib.biomes || []).find((x) => x.id === id);
+      if (nb && ob) {
+        ob.lots = ob.lots || {};
+        for (const use of ['residential', 'office']) {
+          ob.lots[use] = Object.assign({}, nb.lots[use], ob.lots[use] || {});
+        }
+      }
+      const touched = (w.zones || []).some((z) => (z.use === 'residential' && (z.density === 'estate' || z.density === 'high')) || z.use === 'office');
+      if (touched) w.pendingRelot = true;
+      if ((w.buildings || []).length) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'residential', 'office'])];
+        w.pendingRelook = true;
+      }
+    },
     // 20 -> 21: Old Town's shops and banks stand at the sidewalk (type.flush): no random extra
     // setback, the side setback no longer pulls the front back, paving across a shop row's front.
     20(w) {

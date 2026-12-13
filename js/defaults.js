@@ -230,7 +230,11 @@
     id: 'old-town-marblehead', name: 'Old Town Marblehead', color: '#a8553f',
     wallColors: W('#f2efe6:5,#e8dcc0:4,#d1b060:4,#7c2f2a:3,#5f7a92:3,#c5c8c4:3,#8a9aa3:2,#8f9a7c:2,#6b5644:2,#4f5d48,#b8734f'),
     // house lots here are a fraction of a suburban one: frontage and depth in metres, by density
-    lots: { residential: { low: [14, 28], medium: [10.5, 24] }, commercial: { low: [19, 24], medium: [16.5, 24], high: [21, 26] } },
+    lots: {
+      residential: { estate: [24, 40], low: [14, 28], medium: [10.5, 24], high: [11, 24] },
+      commercial: { low: [19, 24], medium: [16.5, 24], high: [21, 26] },
+      office: { low: [15, 24], medium: [17, 26], high: [21, 28] },
+    },
     wallMaterials: W('clapboard:8,shingle:2,brick'),
     roofTypes: W('gable:6,gambrel:3,saltbox:2,hip:2,cross-gable'), roofColors: W('#3a3d42:3,#4a4640:3,#5a5148:2,#6b5a4c'),
     roofMaterials: W('asphalt-shingle:5,wood-shake:4,slate:2'),
@@ -319,6 +323,19 @@
   buildingTypes.push(
     T({ id: 'old-town-shop', name: 'Shop (Old Town)', character: 'shop', trades: W('antique:3,boutique:3,marine:1.6,realtor:1.6'), unitWidth: 6.5, flush: true, fills: OT('commercial/low:6,commercial/medium:6,commercial/high:5'), floors: [2, 3], tallShare: 0.3, floorHeight: 3.5, setbacks: { front: 0, side: 0.6, rear: 5 }, driveway: 0, minWidth: 13, maxWidth: 24, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'gambrel', 'hip', 'flat'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle', 'brick', 'painted-brick'] }),
     T({ id: 'old-town-bank', name: 'Bank (Old Town)', character: 'bankhall', flush: true, fills: OT('commercial/low:0.35,commercial/medium:0.5,commercial/high:0.7'), floors: [2, 3], tallShare: 0.25, floorHeight: 4.0, setbacks: { front: 1.5, side: 1, rear: 5 }, driveway: 0, minWidth: 12, maxWidth: 15, minDepth: 12, maxDepth: 16, roofTypes: ['hip', 'gable', 'parapet'], windowStyles: ['double-hung-6over6', 'arched'], wallMaterials: ['brick', 'painted-brick', 'stone'] }),
+  );
+  // The rest of Old Town's zones. Estate: the merchant's mansion of the 1760s, square and tall
+  // (three floors under a hip or gambrel roof), close to the lane behind a fence, a garden at the
+  // back. High density: Federal rows of three tall floors in brick or clapboard, wall to wall, and
+  // the three-floor double house of the 1800s that held two families. Offices: a Federal house
+  // turned to offices (a lawyer, an insurer, the harbourmaster's agent) and, at high density, a
+  // brick block of the 1870s with offices over the street.
+  buildingTypes.push(
+    T({ id: 'old-town-mansion', name: 'Merchant mansion (Old Town)', grand: true, fills: OT('residential/estate:1'), floors: [3, 3], floorHeight: 3.3, setbacks: { front: 3, side: 3, rear: 10 }, driveway: 0, minWidth: 14, maxWidth: 19, minDepth: 11, maxDepth: 14, wings: 0.3, roofTypes: ['hip', 'gambrel', 'gable'], windowStyles: ['double-hung-6over6'], wallMaterials: ['clapboard', 'brick'], yardTrees: [2, 5], notch: 0 }),
+    T({ id: 'old-town-federal-row', name: 'Federal row house (Old Town)', rowHouse: true, fills: OT('residential/high:3'), floors: [3, 3], floorHeight: 3.0, setbacks: { front: 0.6, side: 0, rear: 6 }, driveway: 0, maxWidth: 18, maxDepth: 10, roofTypes: ['gable', 'hip'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['brick', 'clapboard'], yardTrees: [0, 1], notch: 0 }),
+    T({ id: 'old-town-double-house', name: 'Double house (Old Town)', fills: OT('residential/high:2'), floors: [3, 3], floorHeight: 2.9, setbacks: { front: 1.2, side: 1, rear: 6 }, driveway: 0, minWidth: 9, maxWidth: 13, maxDepth: 10, roofTypes: ['gable', 'gambrel', 'hip'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle'], yardTrees: [0, 2], notch: 0.2 }),
+    T({ id: 'old-town-office', name: 'Office in a Federal house (Old Town)', character: 'office', fills: OT('office/low:4,office/medium:3,office/high:1'), floors: [2, 3], tallShare: 0.4, floorHeight: 3.1, setbacks: { front: 1.2, side: 1, rear: 5 }, driveway: 0, minWidth: 10, maxWidth: 14, maxDepth: 11, roofTypes: ['hip', 'gable', 'gambrel'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'brick', 'painted-brick'], yardTrees: [0, 1], notch: 0 }),
+    T({ id: 'old-town-brick-block', name: 'Brick office block (Old Town)', character: 'office', flush: true, fills: OT('office/medium:1,office/high:3'), floors: [3, 4], tallShare: 0.35, floorHeight: 3.6, setbacks: { front: 0, side: 0.5, rear: 5 }, driveway: 0, minWidth: 14, maxWidth: 22, maxDepth: 16, roofTypes: ['parapet', 'flat', 'hip'], windowStyles: ['double-hung-2over2', 'double-hung-6over6', 'arched'], wallMaterials: ['brick', 'painted-brick'], yardTrees: [0, 0], notch: 0 }),
   );
   // Commerce by kind. Each stands on its own paved lot (furniture.js F.pad) with parking stalls,
   // entries from the street, a sign and lights; the drive-through kinds keep a lane down one side
