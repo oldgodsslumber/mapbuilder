@@ -1,6 +1,42 @@
 # Working boats, rebuilt like the cars
 
-Status: **plan** (2026-12-13), revised after the research below. Nothing built yet.
+Status: **on hold** (2026-12-13). The user may buy a Blender boat generator instead of us
+writing `boats.js`; see *Option: buy a generator* below. Nothing built yet.
+
+## Option: buy a generator
+
+Two Blender add-ons from the research would make the boats for us:
+
+| Add-on | Price (Dec 2026) | Fits us because | Watch out for |
+|---|---|---|---|
+| [Procedural Boat Collection](https://superhivemarket.com/products/boat-generator) (ZEG, GPL) | $12 personal, $24 commercial, $120 studio; Blender 4.2–5.2 | 22 presets, including a **Banks dory**, a **fishing boat with a wheelhouse**, a jon boat, a panga, a RIB, a rowing dinghy, a centre console, a cabin cruiser and sailboats; real-world metres; afloat or on the ground; a Low detail level; boot stripe, sheer stripe and antifouling paint | It's realistic and PBR-textured, not low poly: the pipeline has to bake it down to flat colours. There's no Downeast lobster boat preset as such; the wheelhouse fishing boat is the nearest |
+| [Toon Ship Forge](https://superhivemarket.com/products/toon-ship-forge-lowpoly-cartoon-boat-generator) (Mega 3D, GPL) | $5 personal, $9 commercial | Flat-shaded low poly already (about 1,000–2,500 faces), one palette, seeded fleets with a variation slider, a fishing function, and a "cartoon style" slider down to realistic proportions | Aimed at ships of every era (galleons, junks, sci-fi), so the cartoon look may not sit with our cars and houses. Needs the slider at 0 |
+
+ZEG, who makes the Procedural Boat Collection, also makes **Cargen** (a realistic car generator,
+$21/$42), and sells both in a "Vehicles Bundle" of 10 generator add-ons (price not checked). Cars
+and boats from one maker would match.
+
+**How a bought generator's boats get into the map.** We already have the route:
+`tools/asset_pipeline.py` (run through Blender) turns any model into a light, flat-coloured GLB
+with a close-up and a far version, a palette of about 8 colours, and a **tint** colour the map
+can repaint. It then adds the model to `assets/catalog.json`. Assets can stand in for a built-in
+prop kind (`--replaces car,van,…`). For boats we would:
+
+1. Generate each boat in the add-on (lobster/fishing boat, dory, skiff, dinghy, cruiser,
+   sailboat), set to Low detail, and export GLB.
+2. Run each through the pipeline with `--length` set to its real length, `--tint` on the hull
+   colour, and `--replaces boat`.
+3. App work, about a day:
+   - add `boat` to the kinds an asset can replace;
+   - pick an asset by the yard boat's style (and length) and scale it to `o.len`;
+   - set its waterline on the water when afloat, and add our stands (jack stands, cradle, trailer,
+     sawhorses) under it on land;
+   - let the hull colour take the boat's own colour, so a yard still has a mix.
+
+What it wouldn't give us that `boats.js` would: shapes that change with the numbers (every copy
+of a type is the same model, scaled), hull colour roles beyond the one tint, gear chosen per boat
+(traps, buoys in owner colours), and a later Boat Designer. Building our own remains the plan
+below if the bought models don't look right once they're through the pipeline.
 
 The small fishing boats (the lobster boat at the fish pier, the skiffs and dories in Old Town's
 boatyards) are rebuilt with the detail the cars have. Each boat gets a real hull shape, a
