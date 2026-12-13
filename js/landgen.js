@@ -117,8 +117,8 @@
     if (!Tn.exists()) return null;
     let vx = 0, vy = 0, wet = 0, all = 0;
     for (const c0 of LG.stampedCards()) {
-      const c = Object.assign({}, c0, c0.elevation.at || {});
-      const fe = (Math.min(c.wMeters, c.hMeters) / 2) * 0.12 + 10; // past the card's soft edge
+      const c = Ref.stampedAt(c0);
+      const fe = Ref.feather(c) + 10; // past the card's soft edge
       for (const p of Ref.rim(c, 96)) {
         const len = Math.hypot(p[0], p[1]) || 1;
         const [x, y] = Ref.toWorld(c, p[0] - (p[0] / len) * fe, p[1] - (p[1] / len) * fe);
@@ -172,16 +172,10 @@
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const x = x0 + i * step, y = y0 + j * step;
         if (!G.pointInPoly(o.area, x, y)) continue;
-        let d = Infinity;
-        for (let q = 0, m = o.area.length; q < m; q++) {
-          const A = o.area[q], B = o.area[(q + 1) % m], dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy || 1;
-          const t = U.clamp(((x - A[0]) * dx + (y - A[1]) * dy) / l2, 0, 1);
-          d = Math.min(d, Math.hypot(x - A[0] - dx * t, y - A[1] - dy * t));
-        }
-        W[j * n + i] = smooth(d / fe);
+        W[j * n + i] = smooth(Ref.ringDist(o.area, x, y) / fe);
       }
     } else if (o.place === 'around') {
-      const cover = coverFn();
+      const cover = Ref.cover(LG.stampedCards());
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) W[j * n + i] = 1 - cover(x0 + i * step, y0 + j * step);
     } else W.fill(1);
     // Around stamped cards the new land carries on from them: their coastline and their heights
@@ -354,24 +348,6 @@
       }
     }
     return d;
-  }
-
-  // Ground stamped by reference cards, 0..1 (1: a card's own ground, fading at its edge).
-  function coverFn() {
-    const cards = LG.stampedCards().map((a) => {
-      const placed = Object.assign({}, a, a.elevation.at || {});
-      return { c: placed, box: G.bbox(Ref.corners(placed)), fe: (Math.min(a.wMeters, a.hMeters) / 2) * 0.12, holes: Ref.holes(placed) };
-    });
-    return (x, y) => {
-      let k = 0;
-      for (const a of cards) {
-        if (x < a.box[0] || x > a.box[2] || y < a.box[1] || y > a.box[3]) continue;
-        const l = Ref.toLocal(a.c, x, y), e = Ref.edgeDist(a.c, l[0], l[1], a.holes);
-        if (e > 0) k = Math.max(k, smooth(e / a.fe));
-        if (k >= 1) break;
-      }
-      return k;
-    };
   }
 
   // ---- lakes and rivers ----------------------------------------------------------------------
@@ -749,7 +725,7 @@
       ctx.closePath();
       ctx.stroke();
     };
-    for (const c of LG.stampedCards()) ring(Ref.outline(c).map((p) => Ref.toWorld(Object.assign({}, c, c.elevation.at || {}), p[0], p[1])), 'rgba(255,255,255,0.55)');
+    for (const c of LG.stampedCards()) ring(Ref.outline(c).map((p) => Ref.toWorld(Ref.stampedAt(c), p[0], p[1])), 'rgba(255,255,255,0.55)');
     if (o.place === 'area' && LG.area) ring(LG.area, '#4cc2ff');
   };
 

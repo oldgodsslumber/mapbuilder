@@ -4,7 +4,7 @@
 // Trace-only: nothing snaps to a card and cards are stripped on engine export.
 (function () {
   const MB = window.MB;
-  const U = MB.util, D = MB.doc, S = MB.store;
+  const U = MB.util, G = MB.geom, D = MB.doc, S = MB.store;
   const CARDS = 'referenceCards';
   const Ref = (MB.ref = { CARDS, res: new Map(), selectedId: null });
 
@@ -74,6 +74,9 @@
     }
     return best;
   }
+  // Shared with terrain (painted water banks) and the land generator (its drawn area): works on
+  // any closed ring in any space, not just card-local.
+  Ref.ringDist = ringDist;
   // Holes where a piece was cut out of the card (card.cutouts: [{id, ring}] in card-local
   // metres). A hole only counts while its piece is still on the map: delete the piece and the
   // card is whole again.
@@ -97,6 +100,32 @@
     return e.outer <= 0 ? e.outer : Math.min(e.outer, e.hole);
   };
   Ref.inside = (c, lx, ly) => Ref.edgeDist(c, lx, ly) > 0;
+
+  // ---- stamped ground ----------------------------------------------------------------------
+  // A stamped card's ground stays where the card sat when it was stamped (elevation.at), even if
+  // the card has moved since: this is the card as it was then.
+  Ref.stampedAt = (c) => Object.assign({}, c, (c.elevation && c.elevation.at) || {});
+  // How far in from a card's edge its stamp fades in: 12% of its half-size, in card metres.
+  Ref.feather = (c) => (Math.min(c.wMeters, c.hMeters) / 2) * 0.12;
+  // Ground the given stamped cards claim, as cover(x, y) -> 0..1 (1: a card's own ground, fading
+  // over its soft edge; 0: outside every card or in a hole). Boxes and holes are worked out once
+  // here because the terrain and the land generator sample this for every cell.
+  Ref.cover = function (cards) {
+    const list = cards.map((a) => {
+      const c = Ref.stampedAt(a);
+      return { c, box: G.bbox(Ref.corners(c)), fe: Ref.feather(a), holes: Ref.holes(c) };
+    });
+    return (x, y) => {
+      let k = 0;
+      for (const a of list) {
+        if (x < a.box[0] || x > a.box[2] || y < a.box[1] || y > a.box[3]) continue;
+        const l = Ref.toLocal(a.c, x, y), e = Ref.edgeDist(a.c, l[0], l[1], a.holes);
+        if (e > 0) k = Math.max(k, U.smoothstep(e / a.fe));
+        if (k >= 1) break;
+      }
+      return k;
+    };
+  };
   // The card's outline in card-local metres: its shape, or the rectangle.
   Ref.outline = (c) => (hasShape(c) ? c.shape : [[-c.wMeters / 2, c.hMeters / 2], [c.wMeters / 2, c.hMeters / 2], [c.wMeters / 2, -c.hMeters / 2], [-c.wMeters / 2, -c.hMeters / 2]]);
   // n points just inside the card's edge, all the way round.

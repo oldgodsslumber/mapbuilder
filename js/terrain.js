@@ -676,18 +676,6 @@
   ];
   Tn.WATER = WATER;
   T.defOpts({ waterDepth: 4 });
-  // Distance from a point to a polygon's edge.
-  function edgeDist(poly, x, y) {
-    let best = Infinity;
-    for (let i = 0, n = poly.length; i < n; i++) {
-      const a = poly[i], b = poly[(i + 1) % n];
-      const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
-      const t = U.clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l2, 0, 1);
-      const d = (x - a[0] - dx * t) ** 2 + (y - a[1] - dy * t) ** 2;
-      if (d < best) best = d;
-    }
-    return Math.sqrt(best);
-  }
   // Water surface height of a painted water body.
   Tn.waterLevel = (w) => ((WATER.find((k) => k.id === w.kind) || {}).sea || w.level == null ? Tn.seaLevel() : w.level);
   // Dig the bed of a painted water body into the terrain: banks slope down to its depth.
@@ -712,8 +700,8 @@
       for (let i = r[0]; i <= r[2]; i++) {
         const x = meta.originX + i * c, y = meta.originY + j * c;
         if (!P.inShape(shape, x, y)) continue;
-        let d = edgeDist(w.polygon, x, y);
-        for (const hole of w.holes || []) d = Math.min(d, edgeDist(hole, x, y));
+        let d = MB.ref.ringDist(w.polygon, x, y);
+        for (const hole of w.holes || []) d = Math.min(d, MB.ref.ringDist(hole, x, y));
         const bed = level - 0.15 - depth * smooth(d / bank), o = j * N + i;
         if (H[o] > bed) {
           H[o] = bed;
@@ -1000,7 +988,7 @@
     const [w, s, e, n] = card.bbox;
     const cx = (lon2x(w, 0) + lon2x(e, 0)) / 2, cy = (lat2y(n, 0) + lat2y(s, 0)) / 2;
     const k = 156543.03392804097 * Math.cos((((s + n) / 2) * Math.PI) / 180), zf = 2 ** dem.z;
-    const hw = card.wMeters / 2, hh = card.hMeters / 2, feather = Math.min(hw, hh) * 0.12, c = meta.sampleMeters, sea = meta.seaLevel;
+    const feather = MB.ref.feather(card), c = meta.sampleMeters, sea = meta.seaLevel;
     const elAt = (lx, ly) => demAt(dem, (cx + lx / k) * zf, (cy - ly / k) * zf) - datum;
     const mask = o.coast === 'heights' ? null : await coastMask(card, elAt, o.waterBelow);
     const before = Tn.snapshot();
@@ -1035,29 +1023,16 @@
     // Cards higher in the stack that are already stamped keep their ground: this stamp goes in
     // underneath them (their soft edges included), so the top card wins wherever cards overlap.
     // A hole never clears another card's stamped ground, whatever its place in the stack.
-    const list = D.list(MB.ref.CARDS), mine = list.indexOf(D.get(MB.ref.CARDS, card.id)), others = [];
-    list.forEach((a, q) => {
-      if (q === mine || !a.elevation) return;
-      const placed = Object.assign({}, a, a.elevation.at || {}); // where it was when it was stamped
-      others.push({ c: placed, above: q > mine, box: G.bbox(MB.ref.corners(placed)), feather: Math.min(a.wMeters, a.hMeters) / 2 * 0.12, holes: MB.ref.holes(placed) });
-    });
-    const above = others.filter((a) => a.above);
-    const coverAt = (x, y, all) => {
-      let k = 0;
-      for (const a of all ? others : above) {
-        if (x < a.box[0] || x > a.box[2] || y < a.box[1] || y > a.box[3]) continue;
-        const l = MB.ref.toLocal(a.c, x, y), e = MB.ref.edgeDist(a.c, l[0], l[1], a.holes);
-        if (e > 0) k = Math.max(k, smooth(e / a.feather));
-        if (k >= 1) break;
-      }
-      return k;
-    };
+    const list = D.list(MB.ref.CARDS), mine = list.indexOf(D.get(MB.ref.CARDS, card.id));
+    const others = list.filter((a, q) => q !== mine && a.elevation), above = list.filter((a, q) => q > mine && a.elevation);
+    const coverAll = MB.ref.cover(others), coverAbove = MB.ref.cover(above);
+    const coverAt = (x, y, all) => (all ? coverAll : coverAbove)(x, y);
     // Stamping a card again first takes away what its last stamp left (where it sat then),
     // except where another card's stamp lies: with open sea around, that ground goes back under
     // the sea; otherwise ground the card has moved off goes back to plain land.
     let prevR = null;
     if (card.elevation) {
-      const prev = Object.assign({}, card, card.elevation.at || {});
+      const prev = MB.ref.stampedAt(card);
       prevR = range(G.bbox(MB.ref.corners(prev)), 1);
       const prevHoles = MB.ref.holes(prev), cardHoles = MB.ref.holes(card);
       if (prevR) for (let j = prevR[1]; j <= prevR[3]; j++) {
@@ -1509,7 +1484,7 @@
           if (Wt[o] >= 1) continue;
           const x = meta.originX + i * c, y = meta.originY + j * c;
           const inside = G.pointInPoly(fp, x, y);
-          const w = inside ? 1 : (1 - smooth(edgeDist(fp, x, y) / margin)) * (1 - Wt[o]);
+          const w = inside ? 1 : (1 - smooth(MB.ref.ringDist(fp, x, y) / margin)) * (1 - Wt[o]);
           if (w <= 0) continue;
           Gd[o] += (z - 0.05 - Gd[o]) * w;
         }
