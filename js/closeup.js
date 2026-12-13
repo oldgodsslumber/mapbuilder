@@ -270,14 +270,21 @@
     const id = i % 2 ? 'Flower_3_Single' : 'Flower_4_Single', m = kit.models[id], s = (f.h + 0.1) / m.h;
     return { id, x: f.x, y: f.y, z: f.z - 0.02, rot: f.rot, sx: s * 0.9, sy: s, colour: (part) => (part.mat === 'Flowers' ? f.color.map((v) => v * 1.5) : STEM) };
   }
+  // every plant the close level draws within R of a point
+  function gather(x, y, R) {
+    const items = H.treesNear(x, y, R).map(treeItem).filter(Boolean);
+    const gd = H.gardenNear(x, y, R);
+    gd.bushes.forEach((b) => items.push(bushItem(b)));
+    if (H.hedgesNear) H.hedgesNear(x, y, R).forEach((e) => items.push(hedgeItem(e)));
+    gd.flowers.forEach((f, i) => items.push(flowerItem(f, i)));
+    return items;
+  }
+  // how a part is drawn: 'plain' (a shrub's leafy core), 'tint' (foliage) or 'bark'
+  const kindOf = (part) => (part.mat === 'core' ? 'plain' : part.foliage ? 'tint' : 'bark');
   function buildTrees(c) {
     clearGroup(treeGroup);
     if (c.r <= 4) return;
-    const R = c.r + MARGIN, items = H.treesNear(c.x, c.y, R).map(treeItem).filter(Boolean);
-    const gd = H.gardenNear(c.x, c.y, R);
-    gd.bushes.forEach((b) => items.push(bushItem(b)));
-    if (H.hedgesNear) H.hedgesNear(c.x, c.y, R).forEach((e) => items.push(hedgeItem(e)));
-    gd.flowers.forEach((f, i) => items.push(flowerItem(f, i)));
+    const R = c.r + MARGIN, items = gather(c.x, c.y, R);
     const byModel = new Map();
     for (const it of items) {
       if (!byModel.has(it.id)) byModel.set(it.id, []);
@@ -287,7 +294,7 @@
     for (const [id, its] of byModel) {
       for (const part of partsOf(id)) {
         // bark is recoloured too (to the species' bark, as the middle level paints it); kept opaque
-        const kind = part.mat === 'core' ? 'plain' : part.foliage ? 'tint' : 'bark';
+        const kind = kindOf(part);
         const im = new THREE.InstancedMesh(part.geo, material(part, kind, 'tree'), its.length);
         if (kind === 'tint') im.customDepthMaterial = depthMat(part);
         its.forEach((it, i) => {
@@ -525,6 +532,25 @@
     else if (MB.view3d.closeHost && MB.view3d.ready) MB.view3d.closeHost().refreshHud();
   };
   C._debug = () => ({ mask }); // for tests
+  // For engines (the Godot cookbook): every plant the close level would draw, anywhere on the map,
+  // and the models they use. host: MB.view3d's closeHost() (from cookbookScene). Each item:
+  // {id, x, y, z (map), rot, sx, sy, sz, colours: one linear colour per part}; each model: its
+  // parts {geo (three BufferGeometry), tex, ntex, kind: plain|tint|bark}. Grass is not included
+  // (it follows the camera; see C.grassRule).
+  C.cookbook = async function (host) {
+    H = host;
+    THREE = host.THREE;
+    await loadKit();
+    const items = gather(0, 0, 1e9), models = {};
+    for (const it of items) if (!models[it.id]) models[it.id] = partsOf(it.id).map((p) => ({ geo: p.geo, tex: p.tex || null, ntex: p.ntex || null, kind: kindOf(p), mat: p.mat || null }));
+    return {
+      items: items.map((it) => ({ id: it.id, x: it.x, y: it.y, z: it.z, rot: it.rot, sx: it.sx, sy: it.sy, sz: it.sz || it.sx, colours: partsOf(it.id).map((p) => it.colour(p)) })),
+      models,
+      radius: C.radius,
+      band: BAND,
+    };
+  };
+  C.cookbookModel = (id) => partsOf(id).map((p) => ({ geo: p.geo, tex: p.tex || null, ntex: p.ntex || null, kind: kindOf(p), mat: p.mat || null }));
   C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass);
   if (MB.view3d && MB.view3d.frameHooks) MB.view3d.frameHooks.push(tick);
   if (C.on) loadKit();

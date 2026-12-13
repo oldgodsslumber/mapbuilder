@@ -7493,15 +7493,21 @@
     renderer.render(post.scene, post.cam);
   }
 
-  async function init() {
+  // headless: a stand-in renderer (the engine cookbook builds the scene without drawing it)
+  async function init(headless) {
     if (V3.ready) return;
     if (V3.loading) return V3.loading;
     V3.loading = (async () => {
-      await loadThree();
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.domElement.tabIndex = 0;
-      renderer.domElement.className = 'v3-canvas';
-      host.prepend(renderer.domElement);
+      if (headless) {
+        threeLoading = threeLoading || Promise.resolve();
+        renderer = headless;
+      } else {
+        await loadThree();
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.domElement.tabIndex = 0;
+        renderer.domElement.className = 'v3-canvas';
+        host.prepend(renderer.domElement);
+      }
       scene = new THREE.Scene();
       const sky = new THREE.Color(0x9fc4e8);
       scene.background = sky;
@@ -7535,6 +7541,10 @@
       mats.black = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
       for (const k of ['ground', 'water', 'roads', 'rail', 'furniture', 'fences', 'buildings', 'windows', 'trees']) scene.add((groups[k] = new THREE.Group()));
       scene.add((shadeGroup = new THREE.Group()));
+      if (headless) {
+        V3.ready = true;
+        return;
+      }
       bindInput(renderer.domElement);
       // start above whatever the 2D view is showing
       V3.lookAt(V.cam.x, V.cam.y, U.clamp(Math.max(V.w, V.h) / V.cam.zoom / 2, 60, 2500), 0, -38);
@@ -7880,6 +7890,19 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     const geo = new Geo(false, true), wins = [];
     addBuilding(geo, wins, b);
     return { pos: geo.pos, col: geo.col, uv: geo.uv, wins };
+  };
+  // The whole 3D scene for engines, built by the editor's own code without drawing it: hand in
+  // three.js and a stand-in renderer (anything that takes property writes). Returns the scene's
+  // groups (ground, water, roads, rail, furniture, fences, buildings, windows, trees), the
+  // materials by name (so an engine can tell which look each mesh takes) and closeHost().
+  V3.cookbookScene = async (three, fakeRenderer) => {
+    if (three && !THREE) (THREE = three), (V3.THREE = three);
+    await init(fakeRenderer);
+    for (let i = 0; i < 8 && V3.pending(); i++) {
+      lastTerrainEdit = 0;
+      sync();
+    }
+    return { groups, shadeGroup, mats, host: V3.closeHost() };
   };
   // What js/walk.js needs from the 3D view (walking around the map as a person).
   V3.walkHost = () => ({

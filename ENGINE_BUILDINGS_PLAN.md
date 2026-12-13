@@ -235,6 +235,21 @@ Also: the export now names window use 12 `pizzeria`. It was exported as `dining`
 
 Still open: interiors (phases 3 and 5, on hold), hooks (4), tiles (6).
 
+**The cookbook (2026-12-13, spike):** instead of the engine rebuilding the look from the data,
+the engine runs the editor's own building code and draws what it makes. In the Godot template,
+`spike/cookbook_node.mjs` loads the editor's scripts into Node, with no browser. The editor's
+hooks for it:
+- `MB.view3d.buildingParts(b)`: one building's arrays.
+- `MB.view3d.cookbookScene(three, fakeRenderer)`: builds the whole 3D view without drawing it.
+  `init()` takes a stand-in renderer for this.
+- `MB.closeup.cookbook(host)` and `cookbookModel(id)`: every close-level plant on the map, and
+  its nature pack model.
+
+Godot gets the editor's ground, roads, yards, fences, furniture, trees, buildings, door and
+window parts, and the close level with its cross-fade. Side-by-side shots with Close-up on match
+the editor closely. Not yet ported: the detail shaders for ground, paving and tree crowns.
+Cookbook buildings don't have opening doors yet.
+
 ## Tests
 
 - **Format:** every Marblehead building has at least one entrance. The front entrance faces the
