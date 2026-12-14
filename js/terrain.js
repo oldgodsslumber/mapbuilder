@@ -47,6 +47,8 @@
   Tn.TILE = TS * FINE;
   let tiles = new Map(); // tileKey(ix, iy) -> Float32Array(TS * TS), row 0 = south
   const tileDirty = new Set(); // tiles changed since they were last encoded for saving
+  const tilePicDirty = new Set(); // tiles whose 2D picture is out of date
+  const tilePics = new Map(); // tileKey -> canvas: a detail tile's 2D picture
   const tileSaved = new Map(); // tileKey -> {png16, min, max} as last encoded
   const tileKey = (ix, iy) => (ix + 32768) * 65536 + (iy + 32768);
   const keyTile = (k) => [Math.floor(k / 65536) - 32768, (k % 65536) - 32768];
@@ -152,6 +154,7 @@
         }
         for (let fj = b0; fj <= b1; fj++) t.set(A.subarray((fj - fj0) * W + a0 - fi0, (fj - fj0) * W + a1 - fi0 + 1), (fj - ty * TS) * TS + a0 - tx * TS);
         tileDirty.add(k);
+        tilePicDirty.add(k);
       }
     }
     // the base samples the window covers take its heights
@@ -229,6 +232,7 @@
           if (v) tiles.set(k, v.slice());
           else tiles.delete(k);
           tileDirty.add(k);
+          tilePicDirty.add(k);
         }
       }
       first = false;
@@ -253,6 +257,7 @@
       if (was) tiles.set(k, was);
       else tiles.delete(k);
       tileDirty.add(k);
+      tilePicDirty.add(k);
     }
   }
   Tn.release = (before) => captures.delete(before);
@@ -500,6 +505,7 @@
   function changedAll() {
     Tn.version++;
     paintDirty(null);
+    tilePics.clear();
     gradeDirty(null);
     MB.bus.emit('terrain', null);
     V.request();
@@ -640,6 +646,34 @@
     pctx.putImageData(img, i0, N - 2 - j1);
     picImage = null;
   }
+  // A detail tile's own picture, a pixel per 2 m sample, coloured and lit as the base picture.
+  function tilePic(k) {
+    let cv = tilePics.get(k);
+    if (cv && !tilePicDirty.has(k)) return cv;
+    tilePicDirty.delete(k);
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.width = cv.height = TS;
+      tilePics.set(k, cv);
+    }
+    const [tx, ty] = keyTile(k), cx = cv.getContext('2d'), img = cx.createImageData(TS, TS), d = img.data, sea = meta.seaLevel, col = [0, 0, 0];
+    const t = tiles.get(k), at = (i, j) => (i < TS && j < TS ? t[j * TS + i] : hget(tx * TS + i, ty * TS + j));
+    for (let j = 0; j < TS; j++) {
+      for (let i = 0; i < TS; i++) {
+        const z = t[j * TS + i];
+        Tn.color(z - sea, col);
+        const dzx = (at(i + 1, j) - z) / FINE, dzy = (at(i, j + 1) - z) / FINE;
+        const shade = z < sea ? 1 + U.clamp((-dzx + dzy) * 0.25, -0.12, 0.12) : 1 + U.clamp((-dzx + dzy) * 1.4, -0.42, 0.34);
+        const q = ((TS - 1 - j) * TS + i) * 4;
+        d[q] = col[0] * shade;
+        d[q + 1] = col[1] * shade;
+        d[q + 2] = col[2] * shade;
+        d[q + 3] = 255;
+      }
+    }
+    cx.putImageData(img, 0, 0);
+    return cv;
+  }
   V.addLayer({
     id: 'terrain', name: 'Terrain', order: 5,
     draw(ctx) {
@@ -650,6 +684,17 @@
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'low';
       ctx.drawImage(pic, sx0, sy0, sx1 - sx0, sy1 - sy0);
+      if (tiles.size) {
+        // detail tiles over the base, those on screen
+        for (const k of tilePics.keys()) if (!tiles.has(k)) tilePics.delete(k);
+        const b = V.bounds(), TW = TS * FINE;
+        for (const k of tiles.keys()) {
+          const [tx, ty] = keyTile(k), x0 = tx * TW, y0 = ty * TW;
+          if (x0 > b[2] || y0 > b[3] || x0 + TW < b[0] || y0 + TW < b[1]) continue;
+          const [ax, ay] = V.w2s(x0, y0 + TW), [bx, by] = V.w2s(x0 + TW, y0);
+          ctx.drawImage(tilePic(k), ax, ay, bx - ax, by - ay);
+        }
+      }
       ctx.strokeStyle = 'rgba(255,255,255,0.25)';
       ctx.lineWidth = 1;
       ctx.setLineDash([6, 6]);
@@ -879,6 +924,7 @@
     strokeContours(ctx, contourCache);
   }
   function contourPaths() {
+    if (tiles.size && V.cam.zoom * meta.sampleMeters > 4) return contourPathsFine();
     const z = V.cam.zoom, b = V.bounds(), c = meta.sampleMeters, sea = meta.seaLevel;
     const iv = z >= 5 ? 0.5 : z >= 2.2 ? 1 : z >= 0.9 ? 2 : z >= 0.4 ? 5 : z >= 0.15 ? 10 : 20;
     const st = Math.max(1, Math.ceil(4 / (z * c)));
@@ -895,6 +941,50 @@
         let L = Math.ceil(lo / iv) * iv;
         if (L >= hi) continue;
         const x0 = meta.originX + i * c, x1 = x0 + st * c;
+        for (let n = 0; L < hi && n < 10; L += iv, n++) {
+          let k = 0;
+          if (za < L !== zb < L) (px[k] = x0 + ((L - za) / (zb - za)) * (x1 - x0)), (py[k++] = y0);
+          if (zb < L !== zc < L) (px[k] = x1), (py[k++] = y0 + ((L - zb) / (zc - zb)) * (y1 - y0));
+          if (zd < L !== zc < L) (px[k] = x0 + ((L - zd) / (zc - zd)) * (x1 - x0)), (py[k++] = y1);
+          if (za < L !== zd < L) (px[k] = x0), (py[k++] = y0 + ((L - za) / (zd - za)) * (y1 - y0));
+          if (k < 2) continue;
+          const idx = Math.round(L / iv), big = idx % 5 === 0, path = idx === 0 ? shore : big ? major : minor;
+          for (let q = 0; q + 1 < k; q += 2) {
+            path.moveTo(ax + px[q] * z, ay - py[q] * z);
+            path.lineTo(ax + px[q + 1] * z, ay - py[q + 1] * z);
+          }
+          if (big && idx !== 0) {
+            const lx = ax + px[0] * z, ly = ay - py[0] * z;
+            if (!labels.some((l) => Math.abs(l[0] - lx) < 150 && Math.abs(l[1] - ly) < 70 && (l[2] === L || Math.abs(l[0] - lx) + Math.abs(l[1] - ly) < 60))) labels.push([lx, ly, L]);
+          }
+        }
+      }
+    }
+    return { minor, major, shore, labels };
+  }
+  // Contours of a detail map zoomed in past its base: traced on the 2 m lattice (every so many
+  // samples, about 4 px apart on screen), the same way as contourPaths.
+  function contourPathsFine() {
+    const z = V.cam.zoom, b = V.bounds(), sea = meta.seaLevel, e = fineExt();
+    const iv = z >= 5 ? 0.5 : z >= 2.2 ? 1 : z >= 0.9 ? 2 : z >= 0.4 ? 5 : z >= 0.15 ? 10 : 20;
+    const st = Math.max(1, Math.ceil(4 / (z * FINE))), cs = st * FINE;
+    const i0 = Math.max(e[0], Math.floor(b[0] / cs) * st), i1 = Math.min(e[2], Math.ceil(b[2] / FINE));
+    const j0 = Math.max(e[1], Math.floor(b[1] / cs) * st), j1 = Math.min(e[3], Math.ceil(b[3] / FINE));
+    const ax = V.w / 2 - V.cam.x * z, ay = V.h / 2 + V.cam.y * z;
+    const minor = new Path2D(), major = new Path2D(), shore = new Path2D(), labels = [];
+    const nI = Math.floor((i1 - i0) / st) + 1, nJ = Math.floor((j1 - j0) / st) + 1;
+    if (nI < 2 || nJ < 2) return { minor, major, shore, labels };
+    const Z = new Float32Array(nI * nJ);
+    for (let J = 0; J < nJ; J++) for (let I = 0; I < nI; I++) Z[J * nI + I] = hget(i0 + I * st, j0 + J * st) - sea;
+    const px = [0, 0, 0, 0], py = [0, 0, 0, 0];
+    for (let J = 0; J + 1 < nJ; J++) {
+      const y0 = (j0 + J * st) * FINE, y1 = y0 + cs;
+      for (let I = 0; I + 1 < nI; I++) {
+        const za = Z[J * nI + I], zb = Z[J * nI + I + 1], zc = Z[(J + 1) * nI + I + 1], zd = Z[(J + 1) * nI + I];
+        const lo = Math.min(za, zb, zc, zd), hi = Math.max(za, zb, zc, zd);
+        let L = Math.ceil(lo / iv) * iv;
+        if (L >= hi) continue;
+        const x0 = (i0 + I * st) * FINE, x1 = x0 + cs;
         for (let n = 0; L < hi && n < 10; L += iv, n++) {
           let k = 0;
           if (za < L !== zb < L) (px[k] = x0 + ((L - za) / (zb - za)) * (x1 - x0)), (py[k++] = y0);
