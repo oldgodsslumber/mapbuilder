@@ -164,6 +164,27 @@ it passes.
   build from phase 2.
 - The live link (editor to engine without re-export) then sends only the tiles an edit touched.
 
+### Phase 4 as built (mapbuilder-godot 96f30f1, 2026-12-13)
+
+- **Package (cookbook version 4):** `bins` lists the files; each array ref is
+  `[offset, count, type, zstd length (0 = raw), bin]`. `cookbook.bin` (bin 0) keeps what is drawn
+  whole (ground, roads, rail, water, surfaces, far-off tree chunks) and every buffer more than one
+  tile uses (a pre-pass counts users per shape). `tiles/<ix>_<iy>.bin` holds a 256 m tile's
+  buildings (by centre), the tiled layers' meshes, other meshes up to 1.5 tiles across (by centre)
+  and its close plants. `tiles["ix,iy"] = {bin, buildings, meshes, close}` in the index.
+- **Godot:** `TileStreamer` builds tiles within 900 m of the player, nearest first, a step at a
+  time (a mesh, a 4k-triangle collision piece, a building, a plant model) within 8 ms a frame, and
+  frees them past 1.3 radii. A tile's bin is read for its build and dropped; only bin-0 meshes are
+  cached. Version 3 packages still build whole.
+- **Numbers:** Marblehead (2 km): 20 tiles, shared bin 7.3 MB, largest tile 1.92 MB, 15.8 MB in
+  all. 8 km detail copy: 20 tiles, shared 8.0 MB, largest tile 1.88 MB, 16.5 MB. Streaming check
+  (300 m reach): 8 of 20 tiles near the start over 89 frames, 885 ms of building, 24 ms the worst
+  frame (one big building or plant model; the merged fence mesh's collision was 45 ms before it
+  was split). Far away, every tile is freed; back again, the same ones return. `test.bat` passes
+  on both; the 8 km copy's walker failures (4 of 40 steep front steps) are the same with v3.
+- **Not yet:** far tiles get no far build (whole layers stay in bin 0, the far trees with them);
+  the live link; per-tile surfaces, roads, rail and water (phase 2b).
+
 ## Order and checks
 
 Phases 1 to 4 in order. Each step ends with:
