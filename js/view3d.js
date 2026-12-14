@@ -5314,6 +5314,45 @@
       return;
     }
     // ---- a farm's things (furniture.js farmyard) ----
+    if (o.t === 'pool') {
+      // an apartment complex's pool: a concrete deck, the water in it, loungers, a fence round
+      const hl = o.len / 2, hw = o.w / 2, deck = col(0xd6d1c6), rail = col(0x2a2c30);
+      geo.box(c[0], g + 0.08, -c[1], hl, 0.08, hw, angV, deck);
+      geo.box(c[0], g + 0.165, -c[1], hl - 2.6, 0.01, hw - 2.8, angV, col(o.color)); // the water
+      geo.box(c[0], g + 0.17, -c[1], hl - 2.4, 0.01, 0.12, angV, col(0x2f6f9a)); // a lane line
+      for (let i = 0; i < 4; i++) {
+        const p = y.world(o.u - hl + 3 + i * 2.2, o.v - hw + 1.2);
+        geo.box(p[0], g + 0.35, -p[1], 0.32, 0.12, 0.95, angV, col(0xf2f1ec)); // the loungers
+      }
+      for (const [du, dv, lu, lv] of [[0, -hw, hl, 0.03], [0, hw, hl, 0.03], [-hl, 0, 0.03, hw], [hl, 0, 0.03, hw]]) {
+        const p = y.world(o.u + du, o.v + dv);
+        geo.box(p[0], g + 1.2, -p[1], lu, 0.03, lv, angV, rail);
+        geo.box(p[0], g + 0.2, -p[1], lu, 0.03, lv, angV, rail);
+      }
+      for (let k = 0; k <= 8; k++) for (const [pu, pv] of [[o.u - hl + (k / 8) * o.len, o.v - hw], [o.u - hl + (k / 8) * o.len, o.v + hw]]) {
+        const p = y.world(pu, pv);
+        geo.box(p[0], g + 0.6, -p[1], 0.03, 0.6, 0.03, angV, rail);
+      }
+      return;
+    }
+    if (o.t === 'carport') {
+      // a carport over a row of stalls: a flat steel roof on posts along both edges
+      const hl = o.len / 2, hw = o.w / 2, n = Math.max(1, Math.round(o.len / 5.4));
+      geo.box(c[0], g + o.h, -c[1], hl, 0.08, hw, angV, k);
+      geo.box(c[0], g + o.h - 0.12, -c[1], hl - 0.1, 0.05, hw - 0.1, angV, shadeRgb(k, 0.8));
+      for (let i = 0; i <= n; i++) for (const sd of [-1, 1]) {
+        const p = y.world(o.u - hl + (i / n) * o.len, o.v + sd * (hw - 0.2));
+        geo.box(p[0], g + o.h / 2, -p[1], 0.07, o.h / 2, 0.07, angV, col(0x8b8e94));
+      }
+      return;
+    }
+    if (o.t === 'mailboxes') {
+      // a cluster mailbox: a block of little doors on a pedestal, under a small roof
+      geo.box(c[0], g + 0.25, -c[1], o.len / 2 - 0.3, 0.25, o.w / 2 - 0.1, angV, col(0x4a4d52));
+      geo.box(c[0], g + 1.05, -c[1], o.len / 2, 0.55, o.w / 2, angV, k);
+      geo.box(c[0], g + 1.66, -c[1], o.len / 2 + 0.08, 0.06, o.w / 2 + 0.08, angV, shadeRgb(k, 0.7));
+      return;
+    }
     if (o.t === 'corral') {
       // a shopping cart corral: a galvanised pipe frame, open at one end, a few carts nested in it
       const hl = o.len / 2, hw = o.w / 2, steelK = col(0x9a9ea4);

@@ -353,9 +353,175 @@
     if (B.flatRoof(r.roof)) r.roofColor = pick(['#8a8d90', '#9a9c9e', '#7a7d80']);
     r.center = { kind, main: be, anchors, pads };
   }
+  // ---- the housing complex ---------------------------------------------------------------------
+
+  // The suburban packs' high density housing on the lot zones.js lays out for it (lot.land
+  // 'complex'). The type's own building stands by the entry: a garden-apartment complex's
+  // clubhouse (its pool beside it) or a townhome community's mail pavilion. A drive (the spine)
+  // runs in from the street beside it, and off it, across the lot:
+  //   apartments: three-storey walk-ups in rows, each pair of rows facing a parking court between
+  //     them (stalls both sides of an aisle, carports over some), lawn between the pairs
+  //   townhomes: private streets, a row of two-storey townhomes facing each from both sides, each
+  //     home its garage and its own driveway, back yards between the streets
+  // The buildings are generated sections (r.sections), each turned to face its court or street.
+  // r.center = {kind, main, spine: {u, w, v1}, paved: [rect], stallRows: [{u0, u1, v0, v1,
+  // carport}], driveways: [{u0, u1, v0, v1, gu}], pool, trees: [{u, v}], lamps: [{u, v}],
+  // homes: [ext]} in the lot's street frame, for furniture.js.
+  const HOME_TONES = ['#d8cdb8', '#c2b59b', '#e6e1d3', '#a9b0b3', '#b9c4cc', '#9aa58f', '#d9c9a8', '#8d9aa5', '#e9dcc0'];
+  function homesComplex(r, lot, fp, type, seed) {
+    r.center = null;
+    if (!lot || lot.land !== 'complex') return;
+    const ch = B.character(type), f = B.frontFrame(lot);
+    if (!f) return;
+    const le = f.ext(lot.polygon), be = f.ext(fp.polygon), rng = B.rng(seed, 'complex');
+    const inner = P.offset([{ polygon: lot.polygon }], -1.5);
+    const fits = (ring) => ring.every((p) => inner.some((sh) => P.inShape(sh, p[0], p[1])));
+    const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
+    const rect = (u0, u1, v0, v1) => ccwRing(P.round([f.world(u0, v0), f.world(u1, v0), f.world(u1, v1), f.world(u0, v1)]));
+    const toStreet = r.frontDir || [-f.v[0], -f.v[1]], away = [-toStreet[0], -toStreet[1]];
+    const pick = (l) => l[Math.floor(rng() * l.length)];
+    const secs = [];
+    const add = (id, name, poly, o) => {
+      if (!fits(poly)) return null;
+      const pf = B.framed(poly, 0), pl = B.roofPlan(pf);
+      let roof = o.roof || 'flat';
+      if (!B.flatRoof(roof)) {
+        if (!pl) roof = 'flat';
+        else if (pl.kind === 'tent' || pl.kind === 'skin') roof = 'hip';
+      }
+      const sec = Object.assign({ id, name, footprint: poly, z: 0, floors: 1, floorHeight: 3, ridge: null, roofSpan: 0, roofParts: null, detached: true, look: 'block', features: [] }, o, { roof });
+      sec.height = Math.round(sec.floors * sec.floorHeight * 10) / 10;
+      if (!B.flatRoof(roof)) roofOn(sec, pl, poly, roof, pf);
+      secs.push(sec);
+      return sec;
+    };
+    const U0 = le.u0 + 8, U1 = le.u1 - 8, V1 = le.v1 - 8;
+    // the spine: in from the street beside the type's own building, on its roomier side
+    const hi = le.u1 - be.u1 >= be.u0 - le.u0, spineW = 7.5, su = hi ? be.u1 + 8 + spineW / 2 : be.u0 - 8 - spineW / 2;
+    const keep = [{ u0: be.u0 - 3, u1: be.u1 + 3, v0: le.v0, v1: be.v1 + 4 }, { u0: su - spineW / 2 - 3, u1: su + spineW / 2 + 3, v0: le.v0, v1: V1 + 8 }];
+    const out = { kind: ch, main: be, spine: { u: su, w: spineW, v1: le.v0 + 20 }, paved: [], stallRows: [], driveways: [], pool: null, trees: [], lamps: [], homes: [] };
+    const roofs = (type.roofTypes && type.roofTypes.length ? type.roofTypes : ['gable']).filter((x) => !B.flatRoof(x));
+    const roofOf = () => (roofs.length ? pick(roofs) : 'gable');
+    const tone = r.wallColor, tones = [tone, pick(HOME_TONES), pick(HOME_TONES)];
+    // where along a band the buildings can go: [u0, u1] runs clear of the clubhouse and the spine
+    const runsAt = (va, vb) => {
+      let runs = [[U0, U1]];
+      for (const k of keep) {
+        if (k.v1 <= va || k.v0 >= vb) continue;
+        runs = runs.flatMap(([a, z]) => (k.u1 <= a || k.u0 >= z ? [[a, z]] : [[a, k.u0], [k.u1, z]].filter(([p, q]) => q - p > 1)));
+      }
+      return runs;
+    };
+    const facing = (dir) => (dir > 0 ? away : toStreet);
+    if (ch === 'apartments') {
+      // the pool: a fenced deck beside the clubhouse, away from the spine
+      const pu0 = hi ? be.u0 - 4 - 18 : be.u1 + 4, pool = { u0: pu0, u1: pu0 + 18, v0: be.v0, v1: be.v0 + 13 };
+      if (pool.u0 > U0 && pool.u1 < U1) {
+        out.pool = pool;
+        keep.push({ u0: pool.u0 - 3, u1: pool.u1 + 3, v0: le.v0, v1: pool.v1 + 4 });
+      }
+      const BD = 14, COURT = 21.8;
+      let v = le.v0 + 12, n = 0;
+      // a row of walk-ups along a band, each 34-46 m long with lawn between, facing dir (+1: away from the street)
+      const row = (va, dir) => {
+        for (const [a, z] of runsAt(va, va + BD)) {
+          let u = a;
+          while (z - u >= 26) {
+            const L = Math.min(z - u, 34 + rng() * 12), poly = rect(u, u + L, va, va + BD);
+            const sec = add('apt-' + n, 'Apartment building', poly, { floors: 3, floorHeight: 2.9, roof: roofOf(), look: 'block', frontDir: facing(dir), wallColor: tones[n % 3], wallMaterial: r.wallMaterial, roofColor: r.roofColor, trimColor: r.trimColor, windowStyle: r.windowStyle });
+            if (sec) {
+              out.homes.push({ u0: u, u1: u + L, v0: va, v1: va + BD });
+              n++;
+            }
+            u += L + 10;
+          }
+        }
+      };
+      const court = (c0) => {
+        const runs = runsAt(c0, c0 + COURT).filter(([a, z]) => z - a > 20);
+        out.paved.push({ u0: U0, u1: U1, v0: c0, v1: c0 + COURT });
+        const carports = rng() < 0.7;
+        for (const [a, z] of runs) {
+          out.stallRows.push({ u0: a, u1: z, v0: c0 + 2, v1: c0 + 7.4, carport: false });
+          out.stallRows.push({ u0: a, u1: z, v0: c0 + 14.4, v1: c0 + 19.8, carport: carports });
+        }
+        for (let u = U0 + 15; u < U1 - 5; u += 36) out.lamps.push({ u, v: c0 + 10.9 });
+        out.spine.v1 = Math.max(out.spine.v1, c0 + COURT);
+      };
+      while (v + 2 * BD + COURT <= V1) {
+        row(v, 1);
+        court(v + BD);
+        row(v + BD + COURT, -1);
+        // lawn trees behind the pair
+        for (let u = U0 + 6; u < U1 - 6; u += 13 + rng() * 6) out.trees.push({ u, v: v + 2 * BD + COURT + 6 + (rng() - 0.5) * 3 });
+        v += 2 * BD + COURT + 13;
+      }
+      if (v + BD + COURT <= V1) {
+        row(v, 1);
+        court(v + BD);
+      }
+    } else {
+      // townhomes: private streets across the lot, a row of homes facing each from both sides
+      const TD = 11, DW = 6.5, ST = 7.5;
+      let v = le.v0 + 12, n = 0;
+      const homesRow = (va, dir, unitTone) => {
+        for (const [a, z] of runsAt(va - 1, va + TD + 1)) {
+          let u = a;
+          while (z - u >= 26) {
+            const units = Math.min(Math.floor((z - u) / 6.8), 4 + Math.floor(rng() * 4)), uw = 6.4 + rng() * 1;
+            if (units < 4) break;
+            const tones3 = [pick(HOME_TONES), pick(HOME_TONES), unitTone];
+            for (let k = 0; k < units; k++) {
+              const u0 = u + k * uw, u1 = u0 + uw, stag = k % 2 ? 0.7 : 0;
+              const fv0 = dir > 0 ? va : va + stag, fv1 = dir > 0 ? va + TD - stag : va + TD;
+              const poly = rect(u0, u1, fv0, fv1), fd = facing(dir), end = k === 0 || k === units - 1;
+              // the garage at alternate ends, so the driveways pair up
+              const gu = k % 2 ? u0 + 1.75 : u1 - 1.75, du = k % 2 ? u1 - 1.3 : u0 + 1.3;
+              const facades = poly.map((p, i) => {
+                const q = poly[(i + 1) % poly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / len, ny = -(q[0] - p[0]) / len, dot = nx * fd[0] + ny * fd[1];
+                const at = (pu) => Math.abs(pu - f.local(p)[0]); // (a point along the front or back, as a distance from this wall's start)
+                if (dot > 0.9) return { windows: 0, spacing: 3, door: null, openings: [{ kind: 'door', door: 'garage', x: at(gu), z: 1.1, w: 2.7, h: 2.2 }, { kind: 'door', door: 'painted', x: at(du), z: 1.15, w: 1, h: 2.3 }, { kind: 'window', x: len * 0.3, z: 3.0 + 1.5, w: 1.2, h: 1.4 }, { kind: 'window', x: len * 0.7, z: 3.0 + 1.5, w: 1.2, h: 1.4 }] };
+                if (dot < -0.9) return { windows: 0, spacing: 3, door: null, openings: [{ kind: 'door', door: 'double-glass', x: len * 0.35, z: 1.15, w: 1.9, h: 2.3 }, { kind: 'window', x: len * 0.78, z: 1.5, w: 1.1, h: 1.3 }, { kind: 'window', x: len * 0.3, z: 4.5, w: 1.1, h: 1.3 }, { kind: 'window', x: len * 0.72, z: 4.5, w: 1.1, h: 1.3 }] };
+                return end ? { windows: 0, spacing: 3, door: null, openings: [{ kind: 'window', x: len * 0.35, z: 1.5, w: 1.1, h: 1.3 }, { kind: 'window', x: len * 0.65, z: 4.5, w: 1.1, h: 1.3 }] } : { windows: 0, spacing: 3, door: null };
+              });
+              const sec = add('home-' + n, 'Townhome', poly, { floors: 2, floorHeight: 3.0, roof: 'gable', look: 'house', frontDir: fd, wallColor: tones3[k % 3], wallMaterial: r.wallMaterial, roofColor: r.roofColor, trimColor: r.trimColor || '#f2efe6', windowStyle: r.windowStyle, facades });
+              if (!sec) continue;
+              n++;
+              out.homes.push({ u0, u1, v0: fv0, v1: fv1 });
+              // its driveway, from the garage to the street
+              out.driveways.push(dir > 0 ? { u0: gu - 1.6, u1: gu + 1.6, v0: fv1, v1: fv1 + DW + stag, gu } : { u0: gu - 1.6, u1: gu + 1.6, v0: fv0 - DW - stag, v1: fv0, gu });
+            }
+            u += units * uw + 8;
+          }
+        }
+      };
+      const street = (s0) => {
+        out.paved.push({ u0: U0, u1: U1, v0: s0, v1: s0 + ST });
+        for (let u = U0 + 10; u < U1 - 5; u += 34) out.lamps.push({ u, v: s0 - 0.6 });
+        out.spine.v1 = Math.max(out.spine.v1, s0 + ST);
+      };
+      while (v + 2 * TD + 2 * DW + ST <= V1) {
+        homesRow(v, 1, tone);
+        street(v + TD + DW);
+        homesRow(v + TD + 2 * DW + ST, -1, tone);
+        // back-yard trees behind the far row
+        for (let u = U0 + 5; u < U1 - 5; u += 11 + rng() * 6) out.trees.push({ u, v: v + 2 * TD + 2 * DW + ST + 6 + (rng() - 0.5) * 2 });
+        v += 2 * TD + 2 * DW + ST + 12;
+      }
+      if (v + TD + DW + ST <= V1) {
+        homesRow(v, 1, tone);
+        street(v + TD + DW);
+      }
+    }
+    // trees along the front lawn, clear of the entry
+    for (let u = U0 + 4; u < U1 - 4; u += 12 + rng() * 5) if (Math.abs(u - su) > spineW / 2 + 4 && (u < be.u0 - 3 || u > be.u1 + 3)) out.trees.push({ u, v: le.v0 + 6 + (rng() - 0.5) * 2 });
+    if (secs.length) r.sections = (r.sections || []).concat(secs);
+    r.center = out;
+  }
   // Does a building type belong on this sort of lot (lot.land, zones.js)? A farm, a shopping centre
   // and a roadside place each have their own types; any other lot takes none of them.
-  B.fitsLand = (t, land) => (land === 'farm' ? !!t.inland : land === 'plaza' || land === 'mall' ? t.spread === land : land === 'stop' ? !!t.roadside : land === 'coast' ? !t.inland && !t.roadside && !t.spread : !t.inland && !t.roadside && !t.spread);
+  // (a shopping centre or housing complex: land names the spread its types carry, plaza, mall, complex)
+  B.fitsLand = (t, land) => (land === 'farm' ? !!t.inland : land === 'stop' ? !!t.roadside : !land || land === 'coast' ? !t.inland && !t.roadside && !t.spread : t.spread === land);
   // Does the water come up to the back of this lot? Looks from the middle of the lot out past its
   // back line (up to 40 m) for ground under the sea or inside a pond, river or bay drawn as water.
   // {a, u, v, len, back, start}: the lot's frame (a on the street line, u along it, v into the lot),
@@ -996,7 +1162,7 @@
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
   const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'northeast-colonial-shop': 'shop', 'northeast-colonial-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
-  B.PADS = ['strip', 'plaza', 'mall', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse']; // on a paved lot of their own (furniture.js F.pad)
+  B.PADS = ['strip', 'plaza', 'mall', 'apartments', 'townhomes', 'walkup', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse']; // on a paved lot of their own (furniture.js F.pad)
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
@@ -1273,6 +1439,7 @@
     }
     if (!design && !custom && fp && B.FARMS.includes(ch)) farmstead(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'plaza' || ch === 'mall')) retailCenter(r, lot, fp, type, seed);
+    if (!design && !custom && fp && (ch === 'apartments' || ch === 'townhomes')) homesComplex(r, lot, fp, type, seed);
     return r;
   };
 

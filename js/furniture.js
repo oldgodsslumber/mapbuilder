@@ -1026,6 +1026,68 @@
     }
     return out;
   }
+  // A housing complex's ground (buildings.js homesComplex): the spine drive in from the street,
+  // the parking courts or private streets off it, stalls with islands at the row ends, carports
+  // over some rows, each townhome's driveway, the pool by the clubhouse, a cluster mailbox, a
+  // monument sign at the entry, lamp posts, lawn trees. The same shape as F.pad's.
+  function homesLot(b, lot, len, world, local, ext) {
+    const c = b.resolved.center;
+    if (!c || !c.main || !c.spine) return null;
+    const main = c.main, sp = c.spine, strip = 2.4;
+    const rng = U.mulberry32(B.hash('homes|' + b.id + '|' + (b.seed | 0)));
+    const any = (l) => l[Math.floor(rng() * l.length)];
+    const out = { world, local, kind: c.kind, brand: '#2f4a3a', strip, loop: null, paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], islands: [], trees: c.trees.slice(), wall: { v: main.v0, u0: main.u0, u1: main.u1, v1: main.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
+    const prop = (t, pu, pv, along, l, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len: l, w, h, color });
+    const geo = frontage(lot, world, len, out);
+    out.paved.push({ u0: sp.u - sp.w / 2, u1: sp.u + sp.w / 2, v0: strip, v1: sp.v1 });
+    for (const r of c.paved) out.paved.push(r);
+    for (const d of c.driveways) out.paved.push({ u0: d.u0, u1: d.u1, v0: d.v0, v1: d.v1 });
+    out.entries.push({ u0: sp.u - 4.5, u1: sp.u + 4.5 });
+    out.walk = { u0: main.u0 - 0.4, u1: main.u1 + 0.4, v0: main.v0 - 1.8, v1: main.v0 };
+    // the stalls: islands at the ends of each row, carports over some
+    const sw = 2.7;
+    for (const r of c.stallRows) {
+      const n = Math.floor((r.u1 - r.u0) / sw);
+      if (n < 4) continue;
+      const u0 = r.u0 + (r.u1 - r.u0 - n * sw) / 2;
+      out.islands.push({ u0: u0 + 0.15, u1: u0 + sw - 0.15, v0: r.v0 + 0.2, v1: r.v1 - 0.2 }, { u0: u0 + (n - 1) * sw + 0.15, u1: u0 + n * sw - 0.15, v0: r.v0 + 0.2, v1: r.v1 - 0.2 });
+      for (let i = 1; i < n - 1; i++) {
+        const s0 = u0 + i * sw;
+        out.stalls.push({ u0: s0, u1: s0 + sw, v0: r.v0, v1: r.v1 });
+        if (rng() < 0.6) prop('car', s0 + sw / 2, (r.v0 + r.v1) / 2 + (rng() - 0.5) * 0.3, true, 4.6, 1.85, 1.5, any(CARS));
+      }
+      if (r.carport) for (let a = u0 + sw; a < u0 + (n - 1) * sw - 8; a += 10 * sw) {
+        const z = Math.min(a + 10 * sw, u0 + (n - 1) * sw);
+        prop('carport', (a + z) / 2, (r.v0 + r.v1) / 2 + 0.3, false, z - a - 0.2, 6.0, 2.6, '#5a5d60');
+      }
+      // a dumpster enclosure at the end of the row, if that end is not on the spine
+      if (Math.abs(r.u1 + 2.2 - sp.u) > sp.w / 2 + 3.5) {
+        prop('enclosure', r.u1 + 2.2, (r.v0 + r.v1) / 2, true, 3.2, 2.8, 1.9, '#9a948a');
+        out.props[out.props.length - 1].open = [-1, 0];
+      }
+    }
+    // a car or two in the townhomes' driveways
+    for (const d of c.driveways) if (rng() < 0.55) prop('car', (d.u0 + d.u1) / 2, (d.v0 + d.v1) / 2, true, 4.6, 1.85, 1.5, any(CARS));
+    if (c.pool) {
+      const p = c.pool;
+      prop('pool', (p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2, false, p.u1 - p.u0, p.v1 - p.v0, 1.2, '#4fa3cf');
+    }
+    // the mailboxes by the clubhouse or pavilion, on the spine's side
+    const mu = sp.u < main.u0 ? main.u0 - 2.2 : main.u1 + 2.2;
+    prop('mailboxes', mu, main.v0 - 3, false, 1.8, 0.6, 1.7, '#5a5348');
+    out.signs.push({ t: 'monument', u: sp.u + (sp.u < (main.u0 + main.u1) / 2 ? -9 : 9), v: strip + 1.4, h: 1.6, panels: 1 });
+    for (const L of c.lamps) out.lights.push({ u: L.u, v: L.v, h: 6 });
+    out.lights.push({ u: sp.u + sp.w / 2 + 0.8, v: strip + 6, h: 6 });
+    if (geo) {
+      const p = world(sp.u, 0), st = R.stationAt(geo, p[0], p[1]);
+      out.s = st.s;
+      out.sU = sp.u;
+      const p2 = world(sp.u + 1, 0);
+      out.dir = R.stationAt(geo, p2[0], p2[1]).s >= out.s ? 1 : -1;
+      out.side = st.side;
+    }
+    return out;
+  }
   function pad(b) {
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
@@ -1037,6 +1099,7 @@
     if (be.v0 < 6) return null; // nothing in front to pave
     const kind = B.character(B.type(b.buildingType));
     if (kind === 'plaza' || kind === 'mall') return center(b, lot, len, world, local, ext);
+    if (kind === 'apartments' || kind === 'townhomes') return homesLot(b, lot, len, world, local, ext);
     const rng = U.mulberry32(B.hash('pad|' + b.id + '|' + (b.seed | 0)));
     const any = (l) => l[Math.floor(rng() * l.length)];
     const lu0 = Math.max(le.u0, 0) + 0.6, lu1 = Math.min(le.u1, len) - 0.6, lv1 = le.v1 - 0.8, strip = 1.8;

@@ -333,14 +333,16 @@
   Z.CENTERS = {
     mall: { depth: 300, min: 240, width: [300, 420], minDepth: 150 },
     plaza: { depth: 150, min: 110, width: [150, 240], minDepth: 70 },
+    // the suburban packs' high density housing: a garden-apartment complex or a townhome community
+    complex: { depth: 150, min: 110, width: [140, 230], minDepth: 80 },
   };
-  Z.STRIP_DEPTH = 50; // a small strip's lot: its shops behind a few rows of parking
+  Z.STRIP_DEPTH = 50; // a small strip's (or walk-up's) lot: the building behind a few rows of parking
   Z.centers = function (zone) {
-    if (!zone || zone.single || zone.use !== 'commercial') return null;
+    if (!zone || zone.single || (zone.use !== 'commercial' && zone.use !== 'residential')) return null;
     const bid = Z.biomeOf(zone);
     if (!bid) return null;
     const out = [];
-    for (const kind of ['mall', 'plaza']) if (D.list('styleLibrary.buildingTypes').some((t) => t.spread === kind && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density))) out.push(Object.assign({ land: kind }, Z.CENTERS[kind]));
+    for (const kind of ['mall', 'plaza', 'complex']) if (D.list('styleLibrary.buildingTypes').some((t) => t.spread === kind && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density))) out.push(Object.assign({ land: kind }, Z.CENTERS[kind]));
     return out.length ? out : null;
   };
   // how far back a zone's lots may reach

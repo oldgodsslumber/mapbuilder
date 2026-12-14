@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 33;
+  const VERSION = 34;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -81,6 +81,20 @@
     return JSON.parse(j);
   };
   const MIGRATIONS = {
+    // 33 -> 34: housing complexes in the suburban packs. High density housing takes runs of lots
+    // as garden-apartment complexes or townhome communities, and a run too short for either
+    // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
+    // types again.
+    33(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const e of MB.defaults.styleLibrary().buildingTypes) if ((e.spread || e.roadside) && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+      if ((w.buildings || []).length && (w.zones || []).some((z) => z.use === 'residential' && z.density === 'high')) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'residential'])];
+        w.pendingRelook = true;
+        w.pendingRelot = true;
+      }
+    },
     // 32 -> 33: shopping centres in the suburban packs (Suburban Midwest, Desert Southwest, Pacific
     // Northwest, Southern / Gulf). Medium density commerce takes runs of lots as grocery-anchored
     // strip plazas, high density as enclosed malls, and a run too short for either becomes a small

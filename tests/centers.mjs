@@ -79,7 +79,7 @@ const mig = await W(() => {
   return { version: m.version, want: D.VERSION, subs: m.styleLibrary.buildingTypes.filter((x) => x.id.startsWith('sub-')).length, retype: m.pendingRetype, relot: m.pendingRelot };
 });
 console.log(JSON.stringify(mig));
-check('old map: shopping centre types added, commerce retyped, lots laid out again', mig.version === mig.want && mig.subs === 3 && (mig.retype || []).includes('commercial') && mig.relot, mig);
+check('old map: shopping centre types added, commerce retyped, lots laid out again', mig.version === mig.want && mig.subs >= 3 && (mig.retype || []).includes('commercial') && mig.relot, mig);
 
 // 3D: a plaza and a mall from above, then up close
 await W(() => MB.view3d.setMode('full'));
