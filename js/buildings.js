@@ -1057,8 +1057,8 @@
   };
   // the point t (0 to 1) of the way along an arc
   B.arcAt = (arc, t) => [arc.C[0] + arc.R * Math.cos(arc.a0 + arc.dir * arc.th * t), arc.C[1] + arc.R * Math.sin(arc.a0 + arc.dir * arc.th * t)];
-  // how many facets a curve is built of: at most 10 degrees and about 2.4 m each, but none under
-  // 1.2 m (room for a window on each)
+  // how many facets a curve is built of: at most 10 degrees and about 2.4 m each, and none under
+  // 1.2 m (room for a window on each) unless the curve is shorter than 2.4 m: it still has two
   B.arcFacets = (arc) => (arc ? U.clamp(Math.max(Math.ceil(arc.th / (Math.PI / 18)), Math.ceil(arc.len / 2.4)), 2, Math.max(2, Math.min(72, Math.floor(arc.len / 1.2)))) : 1);
   B.sideArc = function (p, i) {
     const n = p.footprint.length, r = (p.facadeRules || []).find((x) => x.side === i);
@@ -1133,8 +1133,9 @@
           }
         }
       });
-      // (_curved: a pitched roof over a curve bent in would crumple on the facets: such a part is left flat)
-      const out = Object.assign({}, p, { footprint: pts, facadeRules: rules, _curved: true });
+      // (_curved: a pitched roof over a wall curved IN would crumple on the facets: such a part is
+      // left flat; one only bowed out keeps the roof asked for)
+      const out = Object.assign({}, p, { footprint: pts, facadeRules: rules, _curved: (p.facadeRules || []).some((r) => +r.bulge < 0) });
       if (main) {
         const f = map[U.clamp(d.frontSide | 0, 0, map.length - 1)];
         out.frontSide = f[0] + Math.floor(f[1] / 2);

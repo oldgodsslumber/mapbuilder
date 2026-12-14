@@ -324,11 +324,13 @@
     const bid = Z.biomeOf(zone);
     return !!bid && D.list('styleLibrary.buildingTypes').some((t) => t.inland && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density));
   };
-  // Shopping centres (the suburban packs' medium and high density commerce: building types marked
-  // spread 'plaza' or 'mall' for the zone's pack, use and density) take runs of lots the same
-  // way: a strip plaza (a grocery anchor, a row of shops, parking in front, a pad or two by the
-  // road) or an enclosed mall (department stores at its ends, a ring road, a sea of parking);
-  // where a run is too short, a small strip of shops (type.roadside, lot.land 'stop').
+  // Shopping centres and housing complexes (the suburban packs' medium and high density commerce,
+  // and their high density housing: building types marked spread 'plaza', 'mall' or 'complex'
+  // for the zone's pack, use and density) take runs of lots the same way: a strip plaza (a
+  // grocery anchor, a row of shops, parking in front, a pad or two by the road), an enclosed mall
+  // (department stores at its ends, a ring road, a sea of parking) or a garden apartment or
+  // townhome complex on a private drive; where a run is too short, a small strip of shops or a
+  // walk-up (type.roadside, lot.land 'stop').
   // Tiers are tried biggest first: a high density run too short for a mall may still hold a plaza.
   Z.CENTERS = {
     mall: { depth: 300, min: 240, width: [300, 420], minDepth: 150 },

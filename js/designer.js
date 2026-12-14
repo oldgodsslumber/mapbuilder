@@ -340,7 +340,8 @@
     }
     pts.splice(edge + 1, 0, pt);
     // a wall with hand-placed openings goes back to its rule when it is split in two
-    const rules = (p.facadeRules || []).map((r) => (r.side > edge ? Object.assign({}, r, { side: r.side + 1 }) : r));
+    // (copies: the rule of the side split is changed below, and the live design must stay as it was for Undo)
+    const rules = (p.facadeRules || []).map((r) => Object.assign({}, r, r.side > edge ? { side: r.side + 1 } : null));
     const src = rules.find((r) => r.side === edge);
     if (src) {
       delete src.openings;
@@ -438,7 +439,7 @@
       }
       return out;
     }
-    if (len < 2.2) return out;
+    if (len < ((MB.view3d && MB.view3d.WALL_MIN_DESIGNED) || 1)) return out; // (the 3D view's shortest designed wall)
     const style = sideStyle(d, p, i), spec = WIN()[style] || [1, 1.5, 3];
     const bays = Math.max(1, Math.floor(len / (rule.spacing || spec[2]))), gap = len / bays;
     let doorBay = -1, doorW = 0, doorAt = 0;

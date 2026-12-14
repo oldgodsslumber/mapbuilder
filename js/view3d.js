@@ -2527,6 +2527,10 @@
       if (hid) wins.splice(k, 1);
     }
   }
+  // The shortest wall that gets doors and windows: a designed wall's own rule (a curve's facets
+  // are a metre or two) down to WALL_MIN_DESIGNED, anything else WALL_MIN. (designer.js agrees.)
+  const WALL_MIN = 2.2, WALL_MIN_DESIGNED = 1;
+  V3.WALL_MIN_DESIGNED = WALL_MIN_DESIGNED;
   // Where a building's doors are on the map: [{x, y, nx, ny}], (nx, ny) pointing out of the wall.
   // The same choice addBuilding makes below, so a front walk can lead to the door that is drawn.
   V3.doors = function (b) {
@@ -2560,11 +2564,11 @@
     }
     for (let i = 0; i < fp.length; i++) {
       const rule = rules[i], w = side(i);
-      if (w.len >= 2.2 && rule && rule.openings) {
+      if (w.len >= WALL_MIN_DESIGNED && rule && rule.openings) {
         for (const o of rule.openings) if (o.kind === 'door' && o.z - o.h / 2 < 0.6 && !B.doorType(o.door).car) out.push({ x: w.p[0] + w.tx * o.x, y: w.p[1] + w.ty * o.x, nx: w.ty, ny: -w.tx });
         continue;
       }
-      if (w.len < 2.2 || !rule || rule.door == null || B.doorType(rule.doorType).car) continue;
+      if (w.len < WALL_MIN_DESIGNED || !rule || rule.door == null || B.doorType(rule.doorType).car) continue;
       const sideSpec = rule.windowStyle ? WINDOWS[rule.windowStyle] || spec : spec;
       const bays = Math.max(1, Math.floor(w.len / (rule.spacing || sideSpec[2]))), gap = w.len / bays;
       const bay = U.clamp(Math.floor(rule.door * bays), 0, bays - 1);
@@ -3169,7 +3173,7 @@
       const poly = part.poly, lower = part === body[0];
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], bb = poly[(i + 1) % poly.length], len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
-        if (len < (rules ? 1 : 2.2)) continue; // (a designed curve is facets of a metre or two, each with its own window)
+        if (len < (rules ? WALL_MIN_DESIGNED : WALL_MIN)) continue; // (a designed curve is facets of a metre or two, each with its own window)
         const tx = (bb[0] - a[0]) / len, ty = (bb[1] - a[1]) / len, nx = ty, ny = -tx; // outward for a CCW outline
         const at = (d, z, w, h, k, frame, solid, role, pn) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, role, solid: solid || k === doorK, up: house && z - z0 + (b._lift || 0) > fh * 0.95, use: useOver != null ? useOver : roomUse(z - z0 + (b._lift || 0)), pn });
         const rule = rules && lower ? rules[i] : null;

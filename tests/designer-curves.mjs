@@ -47,6 +47,8 @@ const bul = s.d.facadeRules.filter((r) => r.bulge > 0);
 check('Round is four curved sides', s.d.footprint.length === 4 && bul.length === 4, s.d.facadeRules);
 check('built as a ring of facets, one facade each', s.n >= 24 && s.facades === s.n, { n: s.n, facades: s.facades });
 check('with windows round it and one door', s.windows >= 12 && s.doors === 1, { windows: s.windows, doors: s.doors });
+const walkDoors = await W(() => MB.view3d.doors(MB.designer.resolvePreview(MB.doc.get('designs', MB.designer.state.id)).building).length);
+check('its door is found for the front walk and porch too (V3.doors)', walkDoors === 1, walkDoors);
 await sleep(1500);
 await shot('designer-round.png');
 
@@ -133,4 +135,60 @@ check('the upper part is built with its curve as facets', s.secs.some((x) => x.i
 await page.select('#dz-floor', 'all');
 await sleep(1500);
 await shot('designer-curves-all.png');
+
+// a corner added on a curve, then Undo: the wall comes back as it was, curve and openings and all
+// (on a fresh design: one part, two floors)
+await page.click('#dz-new');
+await sleep(400);
+await chip('Bow front');
+await page.click('#dz-side-0');
+await page.click('#dz-mode-wall');
+await sleep(200);
+await page.click('#dz-hand2');
+await sleep(300);
+await page.click('#dz-mode-plan');
+await sleep(200);
+const before = await W(() => JSON.stringify(MB.doc.get('designs', MB.designer.state.id).facadeRules));
+{
+  const p = await W(() => MB.buildings.arcAt(MB.buildings.sideArc(MB.doc.get('designs', MB.designer.state.id), 0), 0.3));
+  const c = await toScreen(p);
+  await page.mouse.click(c[0], c[1], { count: 2 });
+  await sleep(400);
+}
+const split = await W(() => MB.doc.get('designs', MB.designer.state.id).footprint.length);
+await page.keyboard.down('Control');
+await page.keyboard.press('KeyZ');
+await page.keyboard.up('Control');
+await sleep(300);
+const after = await W(() => JSON.stringify(MB.doc.get('designs', MB.designer.state.id).facadeRules));
+check('Undo of a corner added on a curve brings back its curve and openings', split === 5 && after === before && JSON.parse(before)[0].openings.length > 0, { split, same: after === before });
+
+// the same on floor 2: the part splits there, and the floor below keeps its wall exactly as it was
+await page.select('#dz-floor', '1');
+await sleep(300);
+const below0 = await W(() => JSON.stringify(MB.doc.get('designs', MB.designer.state.id).facadeRules.find((r) => r.side === 0)));
+{
+  const p = await W(() => MB.buildings.arcAt(MB.buildings.sideArc(MB.doc.get('designs', MB.designer.state.id), 0), 0.3));
+  const c = await toScreen(p);
+  await page.mouse.click(c[0], c[1], { count: 2 });
+  await sleep(400);
+}
+const below1 = await W(() => {
+  const d = MB.doc.get('designs', MB.designer.state.id), r = d.facadeRules.find((x) => x.side === 0);
+  return { floors: d.floors, secs: (d.sections || []).length, r: r && JSON.stringify(Object.assign({}, r, { openings: (r.openings || []).filter(() => true) })) };
+});
+const want = JSON.parse(below0);
+want.openings = want.openings.filter((o) => o.z + o.h / 2 <= 4.05); // (floor 1's own: the rest went up)
+check('a corner added on a curve on floor 2 leaves floor 1\'s wall as it was', below1.floors === 1 && below1.secs === 1 && JSON.stringify(JSON.parse(below1.r).bulge) === JSON.stringify(want.bulge) && JSON.parse(below1.r).openings.length === want.openings.length && want.openings.length > 0, { below1, want: { bulge: want.bulge, n: want.openings.length } });
+await page.select('#dz-floor', 'all');
+await sleep(200);
+
+// roofs: an L with a wall bowed out keeps its hip; with a wall bent in it goes flat
+const roofs = await W(() => {
+  const st = MB.designer.state, d = MB.doc.get('designs', st.id);
+  const L = [[-9, -7], [9, -7], [9, 0], [0, 0], [0, 7], [-9, 7]];
+  const roofOf = (bulge) => MB.designer.resolvePreview(Object.assign({}, d, { footprint: L, frontSide: 0, roof: 'hip', sections: [], facadeRules: [{ side: 0, bulge }] })).building.resolved.roof;
+  return { out: roofOf(2), in: roofOf(-2) };
+});
+check('an L bowed out keeps its roof; bent in it goes flat', roofs.out !== 'flat' && roofs.in === 'flat', roofs);
 await t.done();
