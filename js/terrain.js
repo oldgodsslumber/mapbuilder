@@ -35,8 +35,137 @@
     const tx = fx - i, ty = fy - j, o = j * N + i;
     return (A[o] * (1 - tx) + A[o + 1] * tx) * (1 - ty) + (A[o + N] * (1 - tx) + A[o + N + 1] * tx) * ty;
   }
+  // ---- detail tiles --------------------------------------------------------------------------
+  // The base grid is always N×N samples, so a map wider than 2 km keeps one height every 4, 8 or
+  // 16 m. Where the ground is shaped there it also keeps 2 m detail, in 256 m tiles (the map's
+  // tile grid) on a lattice fixed to the world: detail sample (fi, fj) sits at (2 fi, 2 fj). A tile
+  // starts as the base under it. The base always holds the detail's own heights at its samples,
+  // so whatever reads only the base sees the same ground, coarser. On a map of 2 m or finer there
+  // are never any tiles and the base is the whole story.
+  const FINE = 2, TS = 128; // detail spacing (m); samples per tile side: TS * FINE = 256 m
+  Tn.FINE = FINE;
+  Tn.TILE = TS * FINE;
+  let tiles = new Map(); // tileKey(ix, iy) -> Float32Array(TS * TS), row 0 = south
+  const tileKey = (ix, iy) => (ix + 32768) * 65536 + (iy + 32768);
+  const keyTile = (k) => [Math.floor(k / 65536) - 32768, (k % 65536) - 32768];
+  // detail is kept when the base is coarser than it (and lines up with its lattice)
+  const detail = () => !!meta && meta.sampleMeters > FINE && Number.isInteger(meta.sampleMeters / FINE) && Number.isInteger(meta.originX / FINE) && Number.isInteger(meta.originY / FINE);
+  Tn.detail = detail;
+  // the terrain's extent on the detail lattice: [fi0, fj0, fi1, fj1]
+  const fineExt = () => [meta.originX / FINE, meta.originY / FINE, (meta.originX + (N - 1) * meta.sampleMeters) / FINE, (meta.originY + (N - 1) * meta.sampleMeters) / FINE];
+  // painted height at detail sample (fi, fj): its tile's, else the base's
+  function hget(fi, fj) {
+    const t = tiles.get(tileKey(fi >> 7, fj >> 7));
+    return t ? t[((fj & 127) << 7) | (fi & 127)] : sample(H, fi * FINE, fj * FINE);
+  }
+  // bilinear height at (x, y) over the detail lattice, each sample from get(fi, fj)
+  function fineAt(get, x, y) {
+    const e = fineExt();
+    let fx = x / FINE, fy = y / FINE;
+    fx = fx < e[0] ? e[0] : fx > e[2] ? e[2] : fx;
+    fy = fy < e[1] ? e[1] : fy > e[3] ? e[3] : fy;
+    const i = Math.min(e[2] - 1, Math.floor(fx)), j = Math.min(e[3] - 1, Math.floor(fy)), tx = fx - i, ty = fy - j;
+    return (get(i, j) * (1 - tx) + get(i + 1, j) * tx) * (1 - ty) + (get(i, j + 1) * (1 - tx) + get(i + 1, j + 1) * tx) * ty;
+  }
   // Painted terrain height at a world point.
-  Tn.heightAt = (x, y) => sample(H, x, y);
+  Tn.heightAt = (x, y) => {
+    if (!tiles.size) return sample(H, x, y);
+    // away from any tile the detail lattice is the base's own bilinear surface
+    const fi = Math.floor(x / FINE), fj = Math.floor(y / FINE), k = tileKey(fi >> 7, fj >> 7);
+    if (k === tileKey((fi + 1) >> 7, (fj + 1) >> 7) && !tiles.has(k)) return sample(H, x, y);
+    return fineAt(hget, x, y);
+  };
+  Tn.tileCount = () => tiles.size;
+  Tn.tileKeys = () => [...tiles.keys()].map(keyTile);
+
+  // An editing window: the painted heights over a world box as one dense grid, indexed like the
+  // base (A[j * s + i], sample (i, j) at (ox + i c, oy + j c)). On a 2 m (or finer) map it is the
+  // base itself. On a coarser one it is a 2 m copy read from the tiles (or the base where there
+  // are none), and put() writes back what changed. r is the box's index range (with `pad`
+  // samples round it); a detail window also copies `ring` samples round r for neighbour reads.
+  function win(box, pad, ring) {
+    if (!detail()) {
+      const r = range(box, pad);
+      return r && { A: H, s: N, W: N, Hn: N, ox: meta.originX, oy: meta.originY, c: meta.sampleMeters, r, br: r, base: true, range, toBase: (q) => q };
+    }
+    const e = fineExt(), p = (pad || 0) + (ring || 0);
+    const fi0 = Math.max(e[0], Math.floor(box[0] / FINE) - p), fj0 = Math.max(e[1], Math.floor(box[1] / FINE) - p);
+    const fi1 = Math.min(e[2], Math.ceil(box[2] / FINE) + p), fj1 = Math.min(e[3], Math.ceil(box[3] / FINE) + p);
+    if (fi0 > fi1 || fj0 > fj1) return null;
+    const W = fi1 - fi0 + 1, Hn = fj1 - fj0 + 1, A = new Float32Array(W * Hn);
+    readFine(tiles, A, fi0, fj0, W, Hn);
+    const w = { A, orig: A.slice(), s: W, W, Hn, ox: fi0 * FINE, oy: fj0 * FINE, c: FINE, fi0, fj0, base: false };
+    // index range of a world box inside the window
+    w.range = (b, pd) => {
+      const q = pd || 0;
+      const i0 = Math.max(0, Math.floor((b[0] - w.ox) / FINE) - q), j0 = Math.max(0, Math.floor((b[1] - w.oy) / FINE) - q);
+      const i1 = Math.min(W - 1, Math.ceil((b[2] - w.ox) / FINE) + q), j1 = Math.min(Hn - 1, Math.ceil((b[3] - w.oy) / FINE) + q);
+      return i0 > i1 || j0 > j1 ? null : [i0, j0, i1, j1];
+    };
+    const q = pad || 0;
+    w.r = [Math.max(fi0, Math.floor(box[0] / FINE) - q) - fi0, Math.max(fj0, Math.floor(box[1] / FINE) - q) - fj0, Math.min(fi1, Math.ceil(box[2] / FINE) + q) - fi0, Math.min(fj1, Math.ceil(box[3] / FINE) + q) - fj0];
+    if (w.r[0] > w.r[2] || w.r[1] > w.r[3]) return null;
+    // a local index range -> the base range covering it (what changed() and record() take)
+    w.toBase = (q) => range([w.ox + q[0] * FINE, w.oy + q[1] * FINE, w.ox + q[2] * FINE, w.oy + q[3] * FINE]);
+    w.br = w.toBase([0, 0, W - 1, Hn - 1]);
+    return w;
+  }
+  // Fill A (W×Hn, from detail sample (fi0, fj0)) from a tile store, the base where it has none.
+  function readFine(store, A, fi0, fj0, W, Hn) {
+    for (let ty = fj0 >> 7; ty <= (fj0 + Hn - 1) >> 7; ty++) {
+      for (let tx = fi0 >> 7; tx <= (fi0 + W - 1) >> 7; tx++) {
+        const t = store.get(tileKey(tx, ty));
+        const a0 = Math.max(fi0, tx * TS), a1 = Math.min(fi0 + W - 1, tx * TS + TS - 1);
+        const b0 = Math.max(fj0, ty * TS), b1 = Math.min(fj0 + Hn - 1, ty * TS + TS - 1);
+        for (let fj = b0; fj <= b1; fj++) {
+          const o = (fj - fj0) * W - fi0;
+          if (t) A.set(t.subarray((fj - ty * TS) * TS + a0 - tx * TS, (fj - ty * TS) * TS + a1 - tx * TS + 1), o + a0);
+          else for (let fi = a0; fi <= a1; fi++) A[o + fi] = sample(H, fi * FINE, fj * FINE);
+        }
+      }
+    }
+  }
+  // Write a detail window back: every tile where something changed (made from the base when it
+  // is new), then the base samples under the window. Base windows are written in place already.
+  function put(w) {
+    if (w.base) return;
+    const { A, orig, W, Hn, fi0, fj0 } = w;
+    for (let ty = fj0 >> 7; ty <= (fj0 + Hn - 1) >> 7; ty++) {
+      for (let tx = fi0 >> 7; tx <= (fi0 + W - 1) >> 7; tx++) {
+        const a0 = Math.max(fi0, tx * TS), a1 = Math.min(fi0 + W - 1, tx * TS + TS - 1);
+        const b0 = Math.max(fj0, ty * TS), b1 = Math.min(fj0 + Hn - 1, ty * TS + TS - 1);
+        let diff = false;
+        for (let fj = b0; fj <= b1 && !diff; fj++) {
+          const o = (fj - fj0) * W - fi0;
+          for (let fi = a0; fi <= a1; fi++) if (A[o + fi] !== orig[o + fi]) { diff = true; break; }
+        }
+        if (!diff) continue;
+        const k = tileKey(tx, ty);
+        let t = tiles.get(k);
+        keepTile(k, t);
+        if (!t) {
+          t = new Float32Array(TS * TS);
+          for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) t[j * TS + i] = sample(H, (tx * TS + i) * FINE, (ty * TS + j) * FINE);
+          tiles.set(k, t);
+        }
+        for (let fj = b0; fj <= b1; fj++) t.set(A.subarray((fj - fj0) * W + a0 - fi0, (fj - fj0) * W + a1 - fi0 + 1), (fj - ty * TS) * TS + a0 - tx * TS);
+      }
+    }
+    // the base samples the window covers take its heights
+    const e = fineExt(), k = meta.sampleMeters / FINE;
+    const bi0 = Math.ceil((fi0 - e[0]) / k), bi1 = Math.floor((fi0 + W - 1 - e[0]) / k);
+    const bj0 = Math.ceil((fj0 - e[1]) / k), bj1 = Math.floor((fj0 + Hn - 1 - e[1]) / k);
+    for (let j = bj0; j <= bj1; j++) {
+      const row = (e[1] + j * k - fj0) * W - fi0 + e[0];
+      for (let i = bi0; i <= bi1; i++) H[j * N + i] = A[row + i * k];
+    }
+  }
+  // Undo for detail tiles: a snapshot (Tn.snapshot) also keeps each tile as it was the first time
+  // an edit after it touches that tile (null: the tile did not exist yet).
+  const captures = new Map(); // snapshot array -> Map(tileKey -> Float32Array | null)
+  function keepTile(k, t) {
+    for (const cap of captures.values()) if (!cap.has(k)) cap.set(k, t ? t.slice() : null);
+  }
 
   // World box -> clamped index range [i0, j0, i1, j1] (inclusive), or null when outside.
   function range(box, pad) {
@@ -61,9 +190,21 @@
   // Record the difference between `before` (a full copy taken earlier) and the heights now, over
   // index range r, as one undoable step. Heights already hold the new values.
   function record(before, r, label) {
+    // detail tiles the edit touched: as they were and as they are now
+    const cap = captures.get(before);
+    captures.delete(before);
+    const tl = [];
+    if (cap) {
+      for (const [k, was] of cap) {
+        const now = tiles.get(k);
+        if (!now && !was) continue;
+        if (now && was && now.every((v, q) => v === was[q])) continue;
+        tl.push([k, was, now ? now.slice() : null]);
+      }
+    }
     const w = r[2] - r[0] + 1, hh = r[3] - r[1] + 1;
     const delta = new Float32Array(w * hh);
-    let any = false;
+    let any = tl.length > 0;
     for (let j = 0; j < hh; j++) {
       const o = (r[1] + j) * N + r[0];
       for (let i = 0; i < w; i++) {
@@ -80,6 +221,11 @@
           const o = (r[1] + j) * N + r[0];
           for (let i = 0; i < w; i++) H[o + i] += sign * delta[j * w + i];
         }
+        for (const [k, was, now] of tl) {
+          const v = sign > 0 ? now : was;
+          if (v) tiles.set(k, v.slice());
+          else tiles.delete(k);
+        }
       }
       first = false;
       changed(r);
@@ -87,7 +233,34 @@
     D.transact(label, () => D.custom('terrain.heights', () => applyDelta(1), () => applyDelta(-1), boxOf(r)));
     return true;
   }
-  Tn.snapshot = () => H.slice();
+  // A copy of the base heights to record an edit against (or put back); detail tiles the edit
+  // touches are kept as they go (keepTile). Every snapshot ends in record(), restore() or release().
+  Tn.snapshot = () => {
+    const s = H.slice();
+    if (detail()) captures.set(s, new Map());
+    return s;
+  };
+  // Put the heights back as they were at a snapshot, without an undo step.
+  function restore(before) {
+    H.set(before);
+    const cap = captures.get(before);
+    captures.delete(before);
+    if (cap) for (const [k, was] of cap) {
+      if (was) tiles.set(k, was);
+      else tiles.delete(k);
+    }
+  }
+  Tn.release = (before) => captures.delete(before);
+  // The painted height at (x, y) as it was at a snapshot.
+  function beforeAt(before, x, y) {
+    const cap = captures.get(before);
+    if (!cap || !cap.size) return sample(before, x, y);
+    return fineAt((fi, fj) => {
+      const k = tileKey(fi >> 7, fj >> 7);
+      const t = cap.has(k) ? cap.get(k) : tiles.get(k);
+      return t ? t[((fj & 127) << 7) | (fi & 127)] : sample(before, fi * FINE, fj * FINE);
+    }, x, y);
+  }
   Tn.record = record;
 
   // -- 16-bit greyscale PNG, so the map stays one file and every engine can read the heightmap.
@@ -213,6 +386,8 @@
     loading = false;
     meta = D.world && D.world.terrain;
     H = null;
+    tiles = new Map();
+    captures.clear();
     grade.G = null;
     grade.pads.clear();
     dems.clear();
@@ -262,12 +437,14 @@
         D.world.terrain = m;
         meta = m;
         H = arr;
+        tiles = new Map();
         changedAll();
         scheduleEncode();
       }, () => {
         D.world.terrain = null;
         meta = null;
         H = null;
+        tiles = new Map();
         changedAll();
       });
     });
@@ -280,15 +457,53 @@
     const next = { sampleMeters: sizeMeters / (N - 1), originX: -sizeMeters / 2, originY: -sizeMeters / 2 };
     if (next.sampleMeters === old.sampleMeters) return;
     const arr = new Float32Array(N * N);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) arr[j * N + i] = sample(H, next.originX + i * next.sampleMeters, next.originY + j * next.sampleMeters);
-    const set = (a, o) => {
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) arr[j * N + i] = Tn.heightAt(next.originX + i * next.sampleMeters, next.originY + j * next.sampleMeters);
+    const oldTiles = tiles, oldExt = Tn.extent();
+    const newTiles = resizedTiles(arr, next, oldExt);
+    const set = (a, o, t) => {
       H = a;
+      tiles = t;
       Object.assign(meta, { sampleMeters: o.sampleMeters, originX: o.originX, originY: o.originY });
       changedAll();
       scheduleEncode();
     };
-    D.transact('Resize terrain', () => D.custom('terrain', () => set(arr, next), () => set(old.H, old)));
+    D.transact('Resize terrain', () => D.custom('terrain', () => set(arr, next, newTiles), () => set(old.H, old, oldTiles)));
   };
+  // The detail tiles for the terrain resized to `next` (whose new base is `arr`), worked out while
+  // the old terrain is still in place. Tiles already kept carry over; when the base gets coarser,
+  // ground the new base would blur (all of an old 2 m map that is not flat) becomes tiles too.
+  function resizedTiles(arr, next, oldExt) {
+    const out = new Map();
+    const c = next.sampleMeters, x0 = next.originX, y0 = next.originY, x1 = x0 + (N - 1) * c, y1 = y0 + (N - 1) * c;
+    if (!(c > FINE && Number.isInteger(c / FINE) && Number.isInteger(x0 / FINE) && Number.isInteger(y0 / FINE))) return out;
+    const inside = (ix, iy) => ix * Tn.TILE < x1 && (ix + 1) * Tn.TILE > x0 && iy * Tn.TILE < y1 && (iy + 1) * Tn.TILE > y0;
+    for (const [k, t] of tiles) if (inside(...keyTile(k))) out.set(k, t.slice());
+    if (c <= meta.sampleMeters) return out; // the new base is as fine as the old: nothing is lost
+    // the new base's bilinear height
+    const newAt = (x, y) => {
+      const fx = U.clamp((x - x0) / c, 0, N - 1), fy = U.clamp((y - y0) / c, 0, N - 1);
+      const i = Math.min(N - 2, Math.floor(fx)), j = Math.min(N - 2, Math.floor(fy)), tx = fx - i, ty = fy - j, o = j * N + i;
+      return (arr[o] * (1 - tx) + arr[o + 1] * tx) * (1 - ty) + (arr[o + N] * (1 - tx) + arr[o + N + 1] * tx) * ty;
+    };
+    const TW = Tn.TILE;
+    for (let iy = Math.floor(Math.max(y0, oldExt[1]) / TW); iy * TW < Math.min(y1, oldExt[3]); iy++) {
+      for (let ix = Math.floor(Math.max(x0, oldExt[0]) / TW); ix * TW < Math.min(x1, oldExt[2]); ix++) {
+        const k = tileKey(ix, iy);
+        if (out.has(k)) continue;
+        const t = new Float32Array(TS * TS);
+        let differs = false;
+        for (let j = 0; j < TS; j++) {
+          for (let i = 0; i < TS; i++) {
+            const x = (ix * TS + i) * FINE, y = (iy * TS + j) * FINE, z = Tn.heightAt(x, y);
+            t[j * TS + i] = z;
+            if (!differs && Math.abs(z - newAt(x, y)) > 0.01) differs = true;
+          }
+        }
+        if (differs) out.set(k, t);
+      }
+    }
+    return out;
+  }
 
   // ---- 2D picture of the terrain -------------------------------------------------------------
 
@@ -364,73 +579,75 @@
 
   // ---- brushes -------------------------------------------------------------------------------
 
-  // Apply fn(o, weight, i, j) to every sample within `radius` of (x, y); weight eases from 1 at
-  // the center to 0 at the rim. Returns the touched index range.
-  function stamp(x, y, radius, fn) {
-    const r = range([x - radius, y - radius, x + radius, y + radius]);
-    if (!r) return null;
-    const c = meta.sampleMeters;
+  // Apply fn(A, o, weight, i, j) to every sample of window w within `radius` of (x, y); weight
+  // eases from 1 at the center to 0 at the rim.
+  function stampOn(w, x, y, radius, fn) {
+    const { A, s, c, ox, oy, r } = w;
     for (let j = r[1]; j <= r[3]; j++) {
-      const wy = meta.originY + j * c - y;
+      const wy = oy + j * c - y;
       for (let i = r[0]; i <= r[2]; i++) {
-        const wx = meta.originX + i * c - x, d = Math.hypot(wx, wy) / radius;
-        if (d < 1) fn(j * N + i, 0.5 + 0.5 * Math.cos(Math.PI * d), i, j);
+        const wx = ox + i * c - x, d = Math.hypot(wx, wy) / radius;
+        if (d < 1) fn(A, j * s + i, 0.5 + 0.5 * Math.cos(Math.PI * d), i, j);
       }
     }
-    return r;
   }
   let smoothScratch = null; // the smooth brush's copy of the heights it reads
   const union = (a, b) => (!a ? b && b.slice() : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 
-  // One brush step. amount is meters (raise/lower) or a 0..1 blend (smooth/level).
+  // One brush step. amount is meters (raise/lower) or a 0..1 blend (smooth/level). Returns the
+  // base index range it touched.
   Tn.brush = function (mode, x, y, radius, amount, target) {
-    let r;
+    const box = [x - radius, y - radius, x + radius, y + radius];
+    const w = win(box, 0, mode === 'smooth' ? 1 : 0);
+    if (!w) return null;
     if (mode === 'raise' || mode === 'lower') {
       const s = mode === 'raise' ? amount : -amount;
-      r = stamp(x, y, radius, (o, w) => (H[o] += s * w));
+      stampOn(w, x, y, radius, (A, o, wt) => (A[o] += s * wt));
     } else if (mode === 'level') {
-      r = stamp(x, y, radius, (o, w) => (H[o] += (target - H[o]) * Math.min(1, amount * w * 1.6)));
+      stampOn(w, x, y, radius, (A, o, wt) => (A[o] += (target - A[o]) * Math.min(1, amount * wt * 1.6)));
     } else if (mode === 'set') {
       // flat across the middle of the brush, easing out to the ground around it
-      r = stamp(x, y, radius, (o, w) => (H[o] += (target - H[o]) * Math.min(1, amount * 4) * smooth(Math.min(1, w / 0.345))));
+      stampOn(w, x, y, radius, (A, o, wt) => (A[o] += (target - A[o]) * Math.min(1, amount * 4) * smooth(Math.min(1, wt / 0.345))));
     } else if (mode === 'smooth') {
       // the heights before this step, over the brushed rectangle plus the one-sample ring its
       // neighbour averages read, copied into a reused scratch buffer
-      const br = range([x - radius, y - radius, x + radius, y + radius]);
-      if (br) {
-        const i0 = Math.max(0, br[0] - 1), j0 = Math.max(0, br[1] - 1), i1 = Math.min(N - 1, br[2] + 1), j1 = Math.min(N - 1, br[3] + 1);
-        const sw = i1 - i0 + 1, sh = j1 - j0 + 1;
-        if (!smoothScratch || smoothScratch.length < sw * sh) smoothScratch = new Float32Array(sw * sh);
-        const src = smoothScratch;
-        for (let j = 0; j < sh; j++) src.set(H.subarray((j0 + j) * N + i0, (j0 + j) * N + i0 + sw), j * sw);
-        r = stamp(x, y, radius, (o, w, i, j) => {
-          if (i < 1 || j < 1 || i > N - 2 || j > N - 2) return;
-          const q = (j - j0) * sw + (i - i0);
-          const avg = (src[q - 1] + src[q + 1] + src[q - sw] + src[q + sw] + src[q - sw - 1] + src[q - sw + 1] + src[q + sw - 1] + src[q + sw + 1]) / 8;
-          H[o] += (avg - H[o]) * Math.min(1, amount * w * 2);
-        });
-      }
-    }
+      const br = w.r, W = w.W, Hn = w.Hn, sA = w.s;
+      const i0 = Math.max(0, br[0] - 1), j0 = Math.max(0, br[1] - 1), i1 = Math.min(W - 1, br[2] + 1), j1 = Math.min(Hn - 1, br[3] + 1);
+      const sw = i1 - i0 + 1, sh = j1 - j0 + 1;
+      if (!smoothScratch || smoothScratch.length < sw * sh) smoothScratch = new Float32Array(sw * sh);
+      const src = smoothScratch;
+      for (let j = 0; j < sh; j++) src.set(w.A.subarray((j0 + j) * sA + i0, (j0 + j) * sA + i0 + sw), j * sw);
+      stampOn(w, x, y, radius, (A, o, wt, i, j) => {
+        if (i < 1 || j < 1 || i > W - 2 || j > Hn - 2) return;
+        const q = (j - j0) * sw + (i - i0);
+        const avg = (src[q - 1] + src[q + 1] + src[q - sw] + src[q + sw] + src[q - sw - 1] + src[q - sw + 1] + src[q + sw - 1] + src[q + sw + 1]) / 8;
+        A[o] += (avg - A[o]) * Math.min(1, amount * wt * 2);
+      });
+    } else return null;
+    put(w);
+    const r = w.toBase(w.r);
     if (r) changed(r);
     return r;
   };
   // A straight ramp from (ax, ay) to (bx, by), `radius` wide, between the heights at each end.
   Tn.ramp = function (ax, ay, bx, by, radius, za, zb) {
-    const r = range([Math.min(ax, bx) - radius, Math.min(ay, by) - radius, Math.max(ax, bx) + radius, Math.max(ay, by) + radius]);
-    if (!r) return null;
-    const c = meta.sampleMeters, dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
+    const w = win([Math.min(ax, bx) - radius, Math.min(ay, by) - radius, Math.max(ax, bx) + radius, Math.max(ay, by) + radius]);
+    if (!w) return null;
+    const { A, s, c, ox, oy, r } = w, dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
     for (let j = r[1]; j <= r[3]; j++) {
       for (let i = r[0]; i <= r[2]; i++) {
-        const wx = meta.originX + i * c, wy = meta.originY + j * c;
+        const wx = ox + i * c, wy = oy + j * c;
         const t = U.clamp(((wx - ax) * dx + (wy - ay) * dy) / len2, 0, 1);
         const d = Math.hypot(wx - (ax + dx * t), wy - (ay + dy * t)) / radius;
         if (d >= 1) continue;
-        const w = d < 0.6 ? 1 : smooth((1 - d) / 0.4), o = j * N + i;
-        H[o] += (za + (zb - za) * t - H[o]) * w;
+        const wt = d < 0.6 ? 1 : smooth((1 - d) / 0.4), o = j * s + i;
+        A[o] += (za + (zb - za) * t - A[o]) * wt;
       }
     }
-    changed(r);
-    return r;
+    put(w);
+    const br = w.toBase(r);
+    changed(br);
+    return br;
   };
 
   T.defOpts({ terrainMode: 'raise', terrainRadius: 30, terrainStrength: 0.5, terrainHeight: 10, terrainContours: true });
@@ -497,10 +714,10 @@
       cancelAnimationFrame(this.raf);
       if (!s) return;
       if (commit && s.mode === 'slope' && Math.hypot(s.x - s.sx, s.y - s.sy) > 1) s.box = Tn.ramp(s.sx, s.sy, s.x, s.y, T.opts.terrainRadius, s.target, Tn.heightAt(s.x, s.y));
-      if (!s.box) return;
+      if (!s.box) return void Tn.release(s.before);
       if (commit) record(s.before, s.box, { raise: 'Raise terrain', lower: 'Lower terrain', smooth: 'Smooth terrain', level: 'Level terrain', slope: 'Slope terrain', set: 'Set terrain height' }[s.mode]);
       else {
-        H.set(s.before);
+        restore(s.before);
         changed(s.box);
       }
     },
@@ -563,7 +780,7 @@
         const z = Tn.heightAt(this.cur[0], this.cur[1]);
         let text = (z - meta.seaLevel).toFixed(1) + ' m';
         if (s) {
-          const dz = z - sample(s.before, this.cur[0], this.cur[1]);
+          const dz = z - beforeAt(s.before, this.cur[0], this.cur[1]);
           if (Math.abs(dz) >= 0.05) text += '  (' + (dz > 0 ? '+' : '−') + Math.abs(dz).toFixed(1) + ' m)';
         }
         V.label(ctx, text, sx, Math.max(60, sy - T.opts.terrainRadius * V.cam.zoom - 14));
@@ -680,8 +897,9 @@
   Tn.waterLevel = (w) => ((WATER.find((k) => k.id === w.kind) || {}).sea || w.level == null ? Tn.seaLevel() : w.level);
   // Dig the bed of a painted water body into the terrain: banks slope down to its depth.
   function carve(w) {
-    const box = G.bbox(w.polygon), r = range(box, 1);
-    if (!r) return null;
+    const box = G.bbox(w.polygon), wn = win(box, 1);
+    if (!wn) return null;
+    const r = wn.r;
     const kind = WATER.find((k) => k.id === w.kind) || WATER[0];
     let level = meta.seaLevel;
     if (!kind.sea) {
@@ -693,23 +911,25 @@
         D.update('water', w.id, { level: U.r2(level) });
       } else level = w.level;
     }
-    const depth = Math.max(0.5, w.approxDepth || 3), bank = Math.max(meta.sampleMeters * 2, depth * 2.5);
-    const shape = { polygon: w.polygon, holes: w.holes || [] }, c = meta.sampleMeters;
+    const depth = Math.max(0.5, w.approxDepth || 3), bank = Math.max(wn.c * 2, depth * 2.5);
+    const shape = { polygon: w.polygon, holes: w.holes || [] }, { A, s, c, ox, oy } = wn;
     let touched = null;
     for (let j = r[1]; j <= r[3]; j++) {
       for (let i = r[0]; i <= r[2]; i++) {
-        const x = meta.originX + i * c, y = meta.originY + j * c;
+        const x = ox + i * c, y = oy + j * c;
         if (!P.inShape(shape, x, y)) continue;
         let d = MB.ref.ringDist(w.polygon, x, y);
         for (const hole of w.holes || []) d = Math.min(d, MB.ref.ringDist(hole, x, y));
-        const bed = level - 0.15 - depth * smooth(d / bank), o = j * N + i;
-        if (H[o] > bed) {
-          H[o] = bed;
+        const bed = level - 0.15 - depth * smooth(d / bank), o = j * s + i;
+        if (A[o] > bed) {
+          A[o] = bed;
           touched = union(touched, [i, j, i, j]);
         }
       }
     }
-    return touched;
+    if (!touched) return null;
+    put(wn);
+    return wn.toBase(touched);
   }
   D.on('precommit', (live) => {
     const ops = live.slice().filter((op) => op.path === 'water' && (op.t === 'add' || (op.t === 'upd' && ('polygon' in op.after || 'approxDepth' in op.after || 'kind' in op.after))));
@@ -725,6 +945,7 @@
       box = union(box, carve(w));
     }
     if (box) record(before, box, 'Dig water');
+    else Tn.release(before);
   });
   MB.areas.define({
     id: 'water', name: 'Water', order: 22, path: 'water', field: 'kind', idPrefix: 'w', optKey: 'water', alpha: 0.55, fieldLabel: 'Kind',
