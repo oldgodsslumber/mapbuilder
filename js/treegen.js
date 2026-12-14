@@ -140,7 +140,12 @@
     }
     return false;
   }
-  const segCache = new WeakMap(); // keyed by the segment's geometry object
+  let segCache = new WeakMap(); // keyed by the segment's geometry object
+  TG.stats = { streets: 0 }; // (street runs worked out, for tests)
+  TG.forget = () => {
+    segCache = new WeakMap();
+    lotCache = new WeakMap();
+  };
   TG.forSeg = function (seg) {
     const type = R.type(seg);
     const dims = R.dims(seg, type), spacing = dims.treeSpacing;
@@ -149,14 +154,15 @@
     const g = R.geo(seg), side = (seg.walk || '') + '|' + seg.trees + '|' + dims.roadway + (Lv ? '|' + Lv.key(seg) : ''); // the kerb moves with the parking layout
     let c = segCache.get(g);
     const fv = MB.furniture ? MB.furniture.version() : 0;
-    if (c && c.version === version && c.type === type && c.fv === fv && c.side === side) return c.trees;
+    // (the driveways along it: a building edit can move them, on its own road only)
+    const cuts = MB.furniture ? MB.furniture.cutsOn(seg.id) : [], cutSig = cuts.map((w) => w.side + ':' + w.s.toFixed(3)).join(' ');
+    if (c && c.version === version && c.type === type && c.fv === fv && c.side === side && c.cutSig === cutSig) return c.trees;
     // in the grass strip where there is one, near the kerb of a wide sidewalk, else mid-sidewalk
     const off = dims.roadway / 2 + (dims.verge ? dims.verge * 0.5 + 0.08 : seg.walk === 'wide' ? 1.1 : dims.sidewalk ? dims.sidewalk * 0.5 : 1.5);
     const t0 = V.roadTrim(seg, seg.from, g.len) + 3, t1 = V.roadTrim(seg, seg.to, g.len) + 3;
     const usable = g.len - t0 - t1;
     const out = [];
     if (usable > 2) {
-      const cuts = MB.furniture ? MB.furniture.cutsOn(seg.id) : [];
       const walks = D.list(MB.markings.MARKS).filter((m) => m.kind === 'crosswalk' && m.segment === seg.id).map((m) => m.at * g.len);
       const mid = G.polyAt(g.poly, g.cum, g.len / 2);
       const biome = B.biomeAt(mid.x, mid.y);
@@ -181,14 +187,15 @@
         }
       }
     }
-    c = { version, type, fv, side, trees: keep(out, 'road', seg.id) };
+    TG.stats.streets++;
+    c = { version, type, fv, side, cutSig, trees: keep(out, 'road', seg.id) };
     segCache.set(g, c);
     return c.trees;
   };
 
   // ---- yard trees --------------------------------------------------------------------------
 
-  const lotCache = new WeakMap(); // keyed by building.resolved
+  let lotCache = new WeakMap(); // keyed by building.resolved
   TG.forBuilding = function (b) {
     const r = b.resolved;
     if (!r) return [];

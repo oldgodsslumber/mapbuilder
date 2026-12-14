@@ -6,16 +6,28 @@
   const U = MB.util, G = MB.geom, D = MB.doc, V = MB.view, R = MB.roads, B = MB.buildings;
   const F = (MB.furniture = {});
 
-  // version: anything that can change what is dressed. base: the same, leaving out edits to
-  // buildings themselves, which a building's own resolved shape already tells apart.
+  // version: anything that can change what is dressed, but for buildings. base: the same, leaving
+  // out water and terrain. An edit to a building is told apart by its own resolved shape; what
+  // else it reaches (the works yards next door, which share its fence, and the driveway cuts
+  // street trees keep clear of) is let go here, not everything.
   let version = 0, base = 0;
   D.on('load', () => (version++, base++));
   D.on('op', (op) => {
     if (/^roads\.|^lots$|^styleLibrary\./.test(op.path)) (version++, base++);
-    else if (op.path === 'buildings' || /^water|^terrain/.test(op.path)) version++; // water and sea level: the fish pier and the yard's shore
+    else if (/^water|^terrain/.test(op.path)) version++; // water and sea level: the fish pier and the yard's shore
+    else if (op.path === 'buildings') buildingEdited(op);
   });
   if (MB.bus) MB.bus.on('terrain', () => version++);
   F.version = () => version;
+  function buildingEdited(op) {
+    cutsStale = true;
+    const b = op.t === 'upd' ? D.get('buildings', op.id) : op.obj;
+    const lot = b && D.get('lots', b.lot);
+    if (!lot || !lot.polygon) return ycache.clear();
+    const box = G.bbox(lot.polygon, 4);
+    for (const [id, c] of ycache) if (id === b.id || !c.box || G.boxOverlap(c.box, box)) ycache.delete(id);
+  }
+  F.stats = { yards: 0 }; // (layouts worked out, for tests)
 
   // The road a lot fronts: sets out.seg and out.apron (how far the paving runs from the lot line to
   // the kerb, measured at the middle of the street side) and returns the road's geometry, or null.
@@ -147,11 +159,12 @@
   };
   // Where driveways meet a road: [{s, side}], distance along it and which side. Street trees
   // keep clear of these.
-  let cuts = null, cutsVersion = -1;
+  let cuts = null, cutsVersion = -1, cutsStale = true;
   F.cutsOn = function (segId) {
-    if (cutsVersion !== version) {
+    if (cutsVersion !== version || cutsStale) {
       cuts = new Map();
       cutsVersion = version;
+      cutsStale = false;
       for (const b of D.list('buildings')) {
         const y = F.yard(b);
         if (y && y.seg) {
@@ -199,8 +212,9 @@
     const c = ycache.get(b.id);
     // (version, not base: the fence depends on what the neighbours are)
     if (c && c.version === version && c.resolved === b.resolved) return c.value;
-    const value = yard(b);
-    ycache.set(b.id, { version, resolved: b.resolved, value });
+    const value = yard(b), lot = D.get('lots', b.lot);
+    F.stats.yards++;
+    ycache.set(b.id, { version, resolved: b.resolved, value, box: lot && lot.polygon ? G.bbox(lot.polygon, 0) : null });
     if (ycache.size > 20000) ycache.clear();
     return value;
   };
@@ -911,6 +925,11 @@
     return out;
   }
   const pcache = new Map();
+  // forget everything worked out (tests: cached against cold)
+  F.forget = () => {
+    for (const m of [cache, ycache, ccache, pcache]) m.clear();
+    cutsVersion = -1;
+  };
   F.pad = function (b) {
     if (!F.isPad(b)) return null;
     const c = pcache.get(b.id);
