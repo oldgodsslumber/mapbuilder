@@ -1271,8 +1271,61 @@
     f.nx /= l; f.ny /= l;
     return f;
   }
+  // each road's pieces as last built: id -> {sig, fr, pts, geo, tube, lamp} (see rebuildRoads);
+  // let go of when what they stand on may have changed in a way their signature does not see
+  // (the ground under a bridge or causeway, the sea, the regional pack's walls, road types)
+  let roadKeep = new Map();
+  const roadTiles = new Map(); // tile key -> {sig, mesh}: the paved roads drawn, a mesh a tile
+  let roadExtras = []; // the tunnel tubes and lamps, built whole every time
+  const forgetRoads = () => {
+    roadKeep = new Map();
+    for (const t of roadTiles.values()) t.sig = null; // (built again next time; kept on show until then)
+  };
+  // A Geo's triangles by the 256 m tile their middle is in (as tileMeshes): {uid, tris, tiles: key -> {pos, col}}
+  let splitUid = 0;
+  function splitTiles(geo) {
+    const arr = geo.pos, cols = geo.col, n = arr.length / 9, keyOf = new Array(n), count = new Map();
+    for (let t = 0; t < n; t++) {
+      const o = t * 9, k = Math.floor((arr[o] + arr[o + 3] + arr[o + 6]) / 3 / CHUNK) + ',' + Math.floor(-(arr[o + 2] + arr[o + 5] + arr[o + 8]) / 3 / CHUNK);
+      keyOf[t] = k;
+      count.set(k, (count.get(k) || 0) + 1);
+    }
+    const tiles = new Map(), at = new Map();
+    for (const [k, c] of count) tiles.set(k, { pos: new Float32Array(c * 9), col: new Float32Array(c * 9) }), at.set(k, 0);
+    for (let t = 0; t < n; t++) {
+      const k = keyOf[t], ch = tiles.get(k), o = at.get(k);
+      for (let i = 0; i < 9; i++) (ch.pos[o + i] = arr[t * 9 + i]), (ch.col[o + i] = cols[t * 9 + i]);
+      at.set(k, o + 9);
+    }
+    return { uid: ++splitUid, tris: n, tiles };
+  }
+  const chunkHash = (ch) => {
+    let h = ch.pos.length;
+    for (let i = 0; i < ch.pos.length; i++) h = (Math.imul(h, 31) + Math.round(ch.pos[i] * 1000) + Math.round(ch.col[i] * 255) * 7) | 0;
+    return h;
+  };
+  // (tests) the road meshes as built edit by edit against built from scratch: a hash of each
+  V3.roadCheck = () => {
+    const hash = () => {
+      const each = [];
+      let n = 0;
+      groups.roads.traverse((m) => {
+        const pa = m.geometry && m.geometry.getAttribute('position'), ca = m.geometry && m.geometry.getAttribute('color');
+        if (!pa) return;
+        each.push((m.userData.tile || '-') + ':' + chunkHash({ pos: pa.array, col: ca ? ca.array : pa.array }));
+        n += pa.count;
+      });
+      return n + ':' + each.sort().join(' ');
+    };
+    const kept = hash();
+    forgetRoads();
+    for (const [k, t] of roadTiles) groups.roads.remove(t.mesh), t.mesh.geometry.dispose(), roadTiles.delete(k);
+    rebuildRoads();
+    return { kept, fresh: hash() };
+  };
   function rebuildRoads() {
-    clear(groups.roads);
+    for (const m of roadExtras) groups.roads.remove(m), m.geometry.dispose();
+    roadExtras = [];
     const geo = new Geo(), lampGeo = new Geo(), tubeGeo = new Geo();
     tunnelPts = [];
     const vergeCol = col(0x59683a);
@@ -1309,8 +1362,51 @@
       wcells(bx, (k) => { for (const w of wgrid.get(k) || []) got.add(w); });
       return [...got].sort((p, q) => p.i - q.i);
     };
-    const frOf = new Map();
+    const frOf = new Map(), parts = [], tubeParts = [], lampParts = [];
+    // Each road's own pieces are kept from last time while nothing they are worked out from has
+    // changed: the road itself, its type, its outline and height profile, the roads meeting it at
+    // either end, and the roads whose boxes reach it (kerbs and barriers give way to those). Its
+    // place in the list counts too (the lift that keeps overlapping ribbons apart).
+    const selfSigs = new Map();
+    const selfSig = (sg) => {
+      let v = selfSigs.get(sg.id);
+      if (v == null) {
+        const g = R.geo(sg);
+        v = JSON.stringify(sg) + JSON.stringify(R.type(sg)) + JSON.stringify(g.poly) + JSON.stringify(Tn.roadProfile(sg)) + JSON.stringify([R.node(sg.from), R.node(sg.to)]);
+        selfSigs.set(sg.id, v);
+      }
+      return v;
+    };
+    const keptRoads = new Map();
+    let reused = 0;
     for (const [si, seg] of segs.entries()) {
+      const me = ways[si];
+      let sig = (si % 7) + '#' + selfSig(seg);
+      for (const nodeId of [seg.from, seg.to]) for (const o of R.segsAt(nodeId)) if (o.id !== seg.id) sig += '|n' + nodeId + ':' + selfSig(o);
+      for (const o of waysNear(me.box)) if (o.id !== seg.id && G.boxOverlap(o.box, me.box)) sig += '|w' + selfSig(o.seg);
+      const c = roadKeep.get(seg.id);
+      if (c && c.sig === sig) {
+        n++;
+        reused++;
+        frOf.set(seg.id, c.fr);
+        for (const p of c.pts) tunnelPts.push(p);
+        parts.push(c);
+        if (c.tube.count) tubeParts.push(c.tube);
+        if (c.lamp.count) lampParts.push(c.lamp);
+        keptRoads.set(seg.id, c);
+        continue;
+      }
+      const sgeo = new Geo(), stube = new Geo(), slamp = new Geo(), pts0 = tunnelPts.length;
+      oneRoad(si, seg, sgeo, stube, slamp);
+      const k = { sig, fr: frOf.get(seg.id), pts: tunnelPts.slice(pts0), split: splitTiles(sgeo), tube: stube, lamp: slamp };
+      parts.push(k);
+      if (stube.count) tubeParts.push(stube);
+      if (slamp.count) lampParts.push(slamp);
+      keptRoads.set(seg.id, k);
+    }
+    roadKeep = keptRoads;
+    V3.stats.roadsReused = reused;
+    function oneRoad(si, seg, geo, tubeGeo, lampGeo) {
       const t = R.type(seg), d = R.dims(seg, t), tp = R.taper(seg);
       let fr = frames(Tn.roadProfile(seg));
       joinEnds(fr, seg);
@@ -1677,9 +1773,60 @@
         geo.tri(t[2], t[1], t[0], barrier);
       }
     }
-    if (geo.count) for (const m of tileMeshes(geo.build(), mats.paved)) groups.roads.add(m);
+    // One mesh per 256 m tile: the roads' own pieces in road order, then the rest (junction
+    // corners, markings, paths, roundabouts), as tileMeshes would cut the whole. A tile whose
+    // pieces are all the ones it was built from last time keeps its mesh.
+    const rest = splitTiles(geo), want = new Map();
+    let tris = geo.count;
+    const add = (k, id, ch) => {
+      let w = want.get(k);
+      if (!w) want.set(k, (w = { sig: '', chunks: [] }));
+      w.sig += id + ',';
+      w.chunks.push(ch);
+    };
+    for (const e of parts) {
+      for (const [k, ch] of e.split.tiles) add(k, e.split.uid, ch);
+      tris += e.split.tris;
+    }
+    for (const [k, ch] of rest.tiles) add(k, 'r' + chunkHash(ch), ch);
+    let built = 0;
+    for (const [k, t] of roadTiles) if (!want.has(k)) {
+      groups.roads.remove(t.mesh);
+      t.mesh.geometry.dispose();
+      roadTiles.delete(k);
+    }
+    for (const [k, w] of want) {
+      const old = roadTiles.get(k);
+      if (old && old.sig === w.sig) continue;
+      if (old) groups.roads.remove(old.mesh), old.mesh.geometry.dispose();
+      let n3 = 0;
+      for (const ch of w.chunks) n3 += ch.pos.length;
+      const pos = new Float32Array(n3), cl = new Float32Array(n3);
+      let o = 0;
+      for (const ch of w.chunks) pos.set(ch.pos, o), cl.set(ch.col, o), (o += ch.pos.length);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mats.paved);
+      m.userData.tile = k;
+      groups.roads.add(m);
+      roadTiles.set(k, { sig: w.sig, mesh: m });
+      built++;
+    }
+    V3.stats.roadTilesBuilt = built;
+    for (const list of [tubeParts, lampParts]) {
+      const into = list === tubeParts ? tubeGeo : lampGeo;
+      if (list.length) {
+        into.pos = [].concat(...list.map((g) => g.pos), into.pos);
+        into.col = [].concat(...list.map((g) => g.col), into.col);
+      }
+    }
+    const before = groups.roads.children.length;
     addTunnelMeshes(groups.roads, tubeGeo, lampGeo);
-    V3.stats.roadTris = geo.count;
+    roadExtras = groups.roads.children.slice(before);
+    V3.stats.roadTris = tris;
   }
 
   // the tunnel tube glows a little, as if lit by its own lamps: the hill over it shades out the sun
@@ -6853,9 +7000,13 @@
       paveEpoch++;
     }
   }
-  D.on('op', (op) => mark(op));
+  D.on('op', (op) => {
+    if (/^water$|^biomeRegions$|^roundabouts$|^styleLibrary\.|^meta$|^terrain/.test(op.path)) forgetRoads();
+    mark(op);
+  });
   MB.bus.on('trees', () => (dirty.trees = true)); // trees recounted after the land changed
   D.on('load', () => {
+    forgetRoads();
     for (const k in dirty) dirty[k] = true;
     for (const L of Object.values(tileLayers)) L.epoch++;
     tileBumps.clear();
@@ -6864,6 +7015,7 @@
     dirty.groundAll = true;
   });
   MB.bus.on('terrain', (box) => {
+    forgetRoads();
     paveEpoch++;
     dirty.ground = dirty.water = dirty.waterDepth = dirty.furniture = dirty.poles = dirty.fences = dirty.surfaces = dirty.roads = dirty.rail = dirty.buildings = dirty.trees = true;
     if (!box) dirty.groundAll = true;
@@ -6901,7 +7053,9 @@
       for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['furniture', plan('furniture')], ['objects', plan('objects')], ['surfaces', rebuildSurfaces], ['poles', plan('poles')], ['fences', plan('fences')], ['trees', rebuildTrees]]) {
         if (!dirty[k]) continue;
         dirty[k] = false;
+        const t1 = performance.now();
         fn();
+        V3.stats.rebuildMs[k] = (V3.stats.rebuildMs[k] || 0) + performance.now() - t1; // (for tests)
         did = true;
       }
       if (stepTiles(6)) did = true;
@@ -6935,6 +7089,7 @@
   let awakeUntil = 0, lastDraw = 0;
   const camSeen = new Float64Array(18);
   V3.wake = () => (awakeUntil = performance.now() + AWAKE_MS);
+  V3.stats.rebuildMs = {}; // layer -> total ms spent rebuilding it
   V3.stats.draws = 0; // (drawn frames, for tests)
   D.on('op', V3.wake);
   D.on('load', V3.wake);
