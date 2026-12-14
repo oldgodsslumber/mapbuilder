@@ -32,9 +32,11 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const r2 = (v) => Math.round(v * 100) / 100;
 
+  // a piece's two colour roles (the second where its mask says), by slot
+  const ROLE_PAIR = { top: ['top', 'top2'], bottom: ['bottom', 'detail'], shoes: ['shoes', 'sole'], outer: ['outer', 'outer2'], hair: ['hair', 'hair2'] };
   PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['outer', 'Jacket'], ['bottom', 'Bottom'], ['socks', 'Socks'], ['shoes', 'Shoes']];
   // which colour each role uses (hair2 is the hair a shade lighter; eyes never change)
-  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', sole: 'Sole', outer: 'Jacket' };
+  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', sole: 'Sole', outer: 'Jacket', outer2: 'Jacket trim' };
   // slots that are empty unless a piece is picked (the rest fall back to the frame's first piece)
   const OPTIONAL = new Set(['facialHair', 'outer']);
   // a face two pieces share is drawn only for the outer one, in this order
@@ -79,8 +81,14 @@
     if (p.tint) d.tint = Float32Array.from(fromB64(p.tint, Uint8Array), (v) => v / 128);
     else { d.tint = new Float32Array(nt * 3).fill(1); if (p.shade) fromB64(p.shade, Uint8Array).forEach((v, t) => d.tint.fill(v / 128, t * 3, t * 3 + 3)); }
     if (p.uv) d.uv = Float32Array.from(fromB64(p.uv, Uint16Array), (v) => v / 65535);
+    if (p.zone) d.zone = fromB64(p.zone, Uint16Array);
+    if (p.flatSkip) d.flatSkip = fromB64(p.flatSkip, Uint8Array);
     d.morphs = {};
-    for (const [k, s] of Object.entries(p.morphs || {})) { const a = fromB64(s, Int16Array); d.morphs[k] = Float32Array.from(a, (v) => v * K.posUnit); }
+    // int16 in posUnits, or {s: scale, d: int8} (kit 3)
+    for (const [k, s] of Object.entries(p.morphs || {})) {
+      if (typeof s === 'string') d.morphs[k] = Float32Array.from(fromB64(s, Int16Array), (v) => v * K.posUnit);
+      else d.morphs[k] = Float32Array.from(fromB64(s.d, Int8Array), (v) => v * s.s);
+    }
     decoded.set(p, d);
     return d;
   }
@@ -306,6 +314,7 @@
       for (let i = 0; i < d.joints.length; i++) { vj.push(d.joints[i]); vw.push(d.weights[i] / 255); }
       for (let t = 0; t < d.index.length; t += 3) {
         if (skip(slot, d, t / 3)) continue;
+        if (thin(d, t / 3)) continue; // see-through hair cards: not drawn flat
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
         const key = [corner(d.index[t]), corner(d.index[t + 1]), corner(d.index[t + 2])].sort().join('|');
         if (seen.has(key)) continue;
@@ -362,19 +371,23 @@
     if (!PD.ready() || !pd || !K.textures || !THREE) return null;
     const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), s = PD.heightOf(pd) / F.height, pal = PD.palette(pd);
     const ch = PD.chosen(pd, 0), skip = skipper(ch);
-    const vp = [], vj = [], vw = [], vuv = [], byRole = new Map();
+    // groups: the body's parts by colour role, every other piece (with its own textures) as one
+    const vp = [], vj = [], vw = [], vuv = [], vpiece = [], byRole = new Map();
+    let pieceNo = 0;
     for (const { slot, piece } of ch) {
       const d = decode(piece);
       if (!d.uv) continue;
+      pieceNo++;
+      for (let i = 0; i < d.pos.length / 3; i++) vpiece.push(pieceNo);
       const base = vp.length / 3, mp = posOf(d, pd);
       for (let i = 0; i < mp.length; i++) vp.push(mp[i]);
       for (let i = 0; i < d.joints.length; i++) { vj.push(d.joints[i]); vw.push(d.weights[i] / 255); }
       for (let i = 0; i < d.uv.length; i++) vuv.push(d.uv[i]);
       for (let t = 0; t < d.index.length; t += 3) {
         if (skip(slot, d, t / 3)) continue;
-        const r = d.roles[t / 3];
-        if (!byRole.has(r)) byRole.set(r, []);
-        byRole.get(r).push(base + d.index[t], base + d.index[t + 1], base + d.index[t + 2]);
+        const r = d.roles[t / 3], key = piece.tex ? 'piece:' + slot : r;
+        if (!byRole.has(key)) byRole.set(key, { role: r, slot, piece, list: [] });
+        byRole.get(key).list.push(base + d.index[t], base + d.index[t + 1], base + d.index[t + 2]);
       }
     }
     if (!vp.length) return null;
@@ -382,12 +395,12 @@
     // smooth bind-pose normals, welded across uv seams (same position = same normal)
     const N0 = new Float32Array(nv * 3), weld = new Map(), wid = new Int32Array(nv);
     for (let v = 0; v < nv; v++) {
-      const k = Math.round(P[v * 3] * 2e4) + ',' + Math.round(P[v * 3 + 1] * 2e4) + ',' + Math.round(P[v * 3 + 2] * 2e4);
+      const k = vpiece[v] + ':' + Math.round(P[v * 3] * 2e4) + ',' + Math.round(P[v * 3 + 1] * 2e4) + ',' + Math.round(P[v * 3 + 2] * 2e4);
       if (!weld.has(k)) weld.set(k, weld.size);
       wid[v] = weld.get(k);
     }
     const acc = new Float32Array(weld.size * 3), idxAll = [];
-    for (const list of byRole.values()) for (const i of list) idxAll.push(i);
+    for (const gr of byRole.values()) for (const i of gr.list) idxAll.push(i);
     for (let t = 0; t < idxAll.length; t += 3) {
       const a = idxAll[t] * 3, b = idxAll[t + 1] * 3, c = idxAll[t + 2] * 3;
       const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
@@ -400,27 +413,47 @@
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(vuv), 2));
     const index = [], mats = [];
-    const tex = (role) => {
-      const t = K.textures[role];
-      if (!t) return null;
-      if (!texCache.has(t.src)) {
+    // (colour maps are sRGB; masks and normal maps are data)
+    const load = (src, srgb) => {
+      if (!src) return null;
+      if (!texCache.has(src)) {
         const q = [...document.scripts].find((x) => /person-designs\.js/.test(x.src)), v = q && q.src.indexOf('?') > 0 ? q.src.slice(q.src.indexOf('?')) : '';
-        const m = new THREE.TextureLoader().load(t.src + v, () => opts.onLoad && opts.onLoad());
+        const m = new THREE.TextureLoader().load(src + v, () => opts.onLoad && opts.onLoad());
         m.flipY = false;
-        m.colorSpace = THREE.SRGBColorSpace;
+        if (srgb) m.colorSpace = THREE.SRGBColorSpace;
         m.anisotropy = 4;
-        texCache.set(t.src, m);
+        texCache.set(src, m);
       }
-      return texCache.get(t.src);
+      return texCache.get(src);
     };
+    const tex = (role) => (K.textures[role] ? load(K.textures[role].src, true) : null);
     const linHex = (c) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace);
-    for (const [role, list] of byRole) {
+    const over = (c, mean) => linHex([c[0] / mean[0], c[1] / mean[1], c[2] / mean[2]]);
+    for (const { role, slot, piece, list } of byRole.values()) {
       const start = index.length;
       for (const i of list) index.push(i);
       g.addGroup(start, list.length, mats.length);
       const c = pal[role] || pal.top, base = { side: THREE.FrontSide, roughness: 0.75, metalness: 0 };
       let m;
-      if (role === 'skin') {
+      if (piece.tex) {
+        // a garment or hair: its own texture times the chosen colour over the texture's mean; the
+        // mask (where the second colour goes) is mixed in per pixel
+        const T = piece.tex, mean = T.mean || [0.5, 0.5, 0.5], [r1, r2] = ROLE_PAIR[slot] || [role, role];
+        const c1 = pal[r1] || c, c2 = pal[r2] || c1;
+        m = new THREE.MeshStandardMaterial(Object.assign(base, { map: load(T.map, true), color: over(c1, mean), side: THREE.DoubleSide, roughness: slot === 'hair' ? 0.6 : slot === 'shoes' ? 0.55 : 0.88 }));
+        if (T.normal) { m.normalMap = load(T.normal, false); m.normalScale = new THREE.Vector2(T.normalScale || 1, T.normalScale || 1); }
+        if (T.alpha) m.alphaTest = T.alpha;
+        if (T.mask) {
+          const mask = load(T.mask, false), col2 = over(c2, mean);
+          m.onBeforeCompile = (sh) => {
+            sh.uniforms.uMask = { value: mask };
+            sh.uniforms.uColor2 = { value: col2 };
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask; uniform vec3 uColor2;')
+              .replace('#include <map_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, uColor2, step(0.5, texture2D(uMask, vMapUv).r));\n#include <map_fragment>');
+          };
+          m.customProgramCacheKey = () => 'pd-mask';
+        }
+      } else if (role === 'skin') {
         const mean = K.textures.skin.mean || [0.5, 0.35, 0.3];
         m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex('skin'), color: linHex([c[0] / mean[0], c[1] / mean[1], c[2] / mean[2]]), roughness: 0.62 }));
       } else if (role === 'sclera' || role === 'eyes') m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex(role), roughness: 0.25 }));
@@ -481,11 +514,28 @@
     }
     return out;
   }
+  // triangles left out when drawing flat colours (mostly see-through hair cards)
+  const thin = (d, t) => !!d.flatSkip && ((d.flatSkip[t >> 3] >> (t & 7)) & 1) === 1;
   const covers = (bits, t) => !!bits && ((bits[t >> 3] >> (t & 7)) & 1) === 1;
   // Is triangle t of a worn piece hidden? Body triangles under clothes, bottoms above the top's hem
   // (a top's 'coverAbove': bind-pose height), socks inside the shoes (their 'coverBelow').
   const RANK = { outer: 5, top: 4, shoes: 3, bottom: 2, socks: 1 };
   function skipper(chosen) {
+    // kit 3: layers and zones. A piece's triangle is not drawn when a worn piece of a higher layer
+    // hides a zone that all three of its vertices carry (the skin under a shirt, the shirt's hem
+    // under a jacket, the trousers' waist under a sweater).
+    if (chosen.some((c) => c.piece.layer != null)) {
+      const worn = chosen.filter((c) => c.piece.hides).map((c) => ({ layer: c.piece.layer || 0, hides: c.piece.hides }));
+      const layerOf = new Map(chosen.map((c) => [c.slot, c.piece.layer || 0]));
+      return (slot, d, t) => {
+        if (!d.zone || !worn.length) return false;
+        const i = d.index, common = d.zone[i[t * 3]] & d.zone[i[t * 3 + 1]] & d.zone[i[t * 3 + 2]];
+        if (!common) return false;
+        const L = layerOf.get(slot) || 0;
+        for (const w of worn) if (w.layer > L && common & w.hides) return true;
+        return false;
+      };
+    }
     // (the lower of the top's and the jacket's hems)
     const bits = hiddenBody(chosen), cov = chosen.filter((c) => (c.slot === 'top' || c.slot === 'outer') && c.piece.coverAbove).map((c) => c.piece.coverAbove);
     const above = cov.length ? Math.min(...cov) : 0;
@@ -528,7 +578,16 @@
       else p = PD.piece(frame, slot, parts[slot]) || (OPTIONAL.has(slot) || parts[slot] === null ? null : PD.pieces(frame, slot)[0]);
       if (p) out.push({ slot, piece: atLod(p, lod) });
     }
-    return out;
+    // a piece that fills other slots too (a dress: the bottom) takes them; pieces that can't be worn
+    // together (a jacket over a hoodie or a dress): the jacket comes off
+    const taken = new Set();
+    for (const c of out) for (const o of c.piece.occupies || []) taken.add(o);
+    const ids = new Set(out.map((c) => c.piece.id));
+    return out.filter((c) => {
+      if (taken.has(c.slot) && !(c.piece.occupies || []).length) return false;
+      if (c.slot === 'outer') for (const o of out) if (o !== c && ((c.piece.conflicts || []).includes(o.piece.id) || (o.piece.conflicts || []).includes(c.piece.id))) return false;
+      return ids.size > 0;
+    });
   };
   PD.heightOf = (pd) => +(pd.body && pd.body.height) || (PD.frame((pd.body && pd.body.frame) || 'man') || { height: 1.7 }).height;
 
@@ -562,6 +621,7 @@
       }
       for (let t = 0; t < d.index.length; t += 3) {
         if (skip(slot, d, t / 3)) continue;
+        if (thin(d, t / 3)) continue; // see-through hair cards: not drawn flat
         const a = d.index[t], b = d.index[t + 1], c = d.index[t + 2];
         // the same face in two worn pieces (a cuff over the wrist): keep the outer one
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
@@ -596,7 +656,7 @@
     out.lash = hexRgb('#1a1614').map(lin);
     return out;
   };
-  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a', sole: '#e8e6e0', outer: '#3c3e44' });
+  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a', sole: '#e8e6e0', outer: '#3c3e44', outer2: '#26262a' });
 
   // Put one person into a triangle sink {solid}, each with .tri(a, b, c, colour) like
   // MB.vehicles.emit. id: a design id or a design record. o: {x, y, z, ang, s}.
@@ -653,6 +713,8 @@
         const fitted = all.filter((p) => !p.native), own = all.filter((p) => p.native);
         list = fitted.length && (rnd() < 1 / 3 || !own.length) ? fitted : own;
       }
+      // pieces unusual for this body (a man in a dress) only now and then
+      if (list.some((p) => p.rare)) { const usual = list.filter((p) => !p.rare); list = usual.length && rnd() > 0.04 ? usual : list; }
       if (slot === 'facialHair') out.parts[slot] = frame === 'man' && list.length && rnd() < 0.3 ? pick(list).id : null;
       else if (slot === 'outer') out.parts.outer = list.length && rnd() < 0.25 ? pick(list).id : null; // a jacket now and then
       else if (slot === 'hair') out.parts.hair = !list.length || (frame === 'man' && rnd() < 0.1) ? null : pick(list).id; // bald now and then
@@ -682,7 +744,7 @@
       c.detail = pick(PD.CLOTH)[1];
     }
     if (!keep.bottom) c.bottom = pick(BOTTOMS);
-    if (!keep.outer) c.outer = pick(PD.CLOTH)[1];
+    if (!keep.outer) { c.outer = pick(PD.CLOTH)[1]; c.outer2 = rnd() < 0.6 ? '#26262a' : pick(PD.CLOTH)[1]; }
     if (!keep.shoes) (c.shoes = pick(SHOES)), (c.socks = pick(SOCKS)), (c.sole = rnd() < 0.7 ? '#e8e6e0' : pick(SHOES));
     return c;
   };
@@ -736,6 +798,7 @@
       const d = decode(piece), mp = posOf(d, pd);
       for (let t = 0; t < d.index.length; t += 3) {
         if (skip(slot, d, t / 3)) continue;
+        if (thin(d, t / 3)) continue; // see-through hair cards: not drawn flat
         const ids = [d.index[t], d.index[t + 1], d.index[t + 2]];
         const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
         const key = ids.map(corner).sort().join('|');

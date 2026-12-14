@@ -41,6 +41,8 @@ const LOD_TRIS = { 1: 4000, 2: 1200 };
 // MakeHuman's macro ends are mild (its weight_max moves the belly ~2 cm): the slider's +-1 goes this
 // many times as far, so the map can have visibly heavier and thinner people
 const GAIN = { weight: 2.5, muscle: 1.5, breasts: 1 };
+// garments are thin shells: their lighter copies use coarser cells than the body's
+const GARMENT_CELL = 1.7;
 const gainOf = (k) => GAIN[k.replace(/_neg$/, '')] || 1;
 
 // ---- glTF reading ----------------------------------------------------------------------------------
@@ -173,10 +175,10 @@ const FRAMES = {
 };
 
 // ---- mesh parts --------------------------------------------------------------------------------------
-// role per primitive material
+// role per primitive material (the body's own parts)
 const ROLE_OF_MAT = { Skin: 'skin', Eyebrow: 'brow', Eyelash: 'lash', Eye: 'sclera', Iris: 'eyes', Cornea: null, Teeth: null, Tongue: null };
 function meshNodes(g) { const out = []; g.json.nodes.forEach((n, i) => { if (n.mesh != null) out.push(i); }); return out; }
-// every primitive -> {role, pos, nrm, uv, j (body bone index), w, idx, targets: {name: Float32Array}}
+// every primitive -> {role, mat, material, pos, uv, j (body bone index), w, zone, idx, targets: {name: Float32Array}}
 function primsOf(g, roleOverride) {
   const parentG = new Map(); g.json.nodes.forEach((n, i) => (n.children || []).forEach((c) => parentG.set(c, i)));
   const wOf = (i) => { let m = localOf(g.json.nodes[i]); for (let p = parentG.get(i); p != null; p = parentG.get(p)) m = mul(localOf(g.json.nodes[p]), m); return m; };
@@ -186,13 +188,14 @@ function primsOf(g, roleOverride) {
     const names = (mesh.extras && mesh.extras.targetNames) || [];
     const sk = g.json.skins[node.skin], remap = sk.joints.map((jn) => { const b = boneIdx.get(g.json.nodes[jn].name); if (b == null) throw new Error('bone ' + g.json.nodes[jn].name); return b; });
     for (const p of mesh.primitives) {
-      const mat = g.json.materials[p.material].name;
+      const material = g.json.materials[p.material], mat = material.name;
       const role = roleOverride || ROLE_OF_MAT[mat];
       if (role === undefined) throw new Error('material ' + mat);
       if (!role) continue;
       const P = accessor(g, p.attributes.POSITION), n = P.length / 3;
       const T = p.attributes.TEXCOORD_0 != null ? accessor(g, p.attributes.TEXCOORD_0) : new Float32Array(n * 2);
       const J = accessor(g, p.attributes.JOINTS_0, true), W = accessor(g, p.attributes.WEIGHTS_0);
+      const Z = p.attributes._CCZONE != null ? accessor(g, p.attributes._CCZONE, true) : null;
       const idx = Array.from(accessor(g, p.indices, true));
       const xf = (v) => [M[0] * v[0] + M[4] * v[1] + M[8] * v[2] + M[12], M[1] * v[0] + M[5] * v[1] + M[9] * v[2] + M[13], M[2] * v[0] + M[6] * v[1] + M[10] * v[2] + M[14]];
       const xv = (v) => [M[0] * v[0] + M[4] * v[1] + M[8] * v[2], M[1] * v[0] + M[5] * v[1] + M[9] * v[2], M[2] * v[0] + M[6] * v[1] + M[10] * v[2]];
@@ -206,52 +209,98 @@ function primsOf(g, roleOverride) {
       });
       const jj = new Uint8Array(n * 4);
       for (let i = 0; i < n * 4; i++) jj[i] = remap[J[i]];
-      out.push({ role, mat, pos: pos3, uv: T, j: jj, w: W, idx, targets, n });
+      const zone = new Uint16Array(n);
+      if (Z) for (let i = 0; i < n; i++) zone[i] = Math.round(Z[i]);
+      out.push({ role, mat, material, pos: pos3, uv: T, j: jj, w: W, zone, idx, targets, n });
     }
   }
   return out;
 }
 const PARTS_BODY = primsOf(body);
-const UNDER = { man: ['clothing_briefs.glb'], woman: ['clothing_panties.glb', 'clothing_bra.glb'] };
+const CLOTHING = JSON.parse(fs.readFileSync(path.join(SRC, 'clothing.json'), 'utf8'));
+const HAIR = JSON.parse(fs.readFileSync(path.join(SRC, 'hair.json'), 'utf8'));
+const ZONES = CLOTHING.bodyZones;
+const zoneBits = (list) => (list || []).reduce((m, z) => m | (ZONES[z] || 0), 0);
+const itemOf = (id) => CLOTHING.items.find((i) => i.id === id);
+const UNDER = { man: CLOTHING.defaultUnderwear.male.map(itemOf), woman: CLOTHING.defaultUnderwear.female.map(itemOf) };
+// our slots and colour roles (primary, secondary) per CharacterCreator slot
+const SLOT_OF = { top: 'top', bottom: 'bottom', shoes: 'shoes', outerwear: 'outer' };
+const ROLES_OF = { top: ['top', 'top2'], bottom: ['bottom', 'detail'], shoes: ['shoes', 'sole'], outer: ['outer', 'outer2'], hair: ['hair', 'hair2'] };
+// pieces whose mask is left unused (the boots' mask is the shaft, which reads as white socks in the sole colour)
+const NO_MASK = new Set(['boots']);
+// the order the designer lists them in, per frame (the first is the default); 'rare' pieces turn up
+// only now and then in random people of that frame
+const ORDER = {
+  man: { top: ['tshirt', 'shirt', 'hoodie', 'dress'], bottom: ['jeans', 'shorts', 'skirt'], shoes: ['shoes', 'boots'], outer: ['jacket', 'trenchcoat'], hair: ['short02', 'short04', 'afro01', 'bob02', 'ponytail01', 'long01', 'bob01', 'braid01'] },
+  woman: { top: ['tshirt', 'shirt', 'hoodie', 'dress'], bottom: ['jeans', 'skirt', 'shorts'], shoes: ['shoes', 'boots'], outer: ['jacket', 'trenchcoat'], hair: ['long01', 'bob01', 'ponytail01', 'bob02', 'braid01', 'short04', 'afro01', 'short02'] },
+};
+const RARE = { man: ['dress', 'skirt', 'braid01', 'bob01'], woman: [] };
 
 // ---- textures ----------------------------------------------------------------------------------------
 fs.mkdirSync(OUT_ASSETS, { recursive: true });
-const IMG = body.json.images.map((im) => { const v = body.json.bufferViews[im.bufferView]; return { name: im.name, mime: im.mimeType, bytes: body.bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength) }; });
-const texOfMat = (name) => { const m = body.json.materials.find((x) => x.name === name), t = m && m.pbrMetallicRoughness.baseColorTexture; return t ? IMG[body.json.textures[t.index].source] : null; };
-const TEX = {};
-for (const [role, mat] of [['skin', 'Skin'], ['sclera', 'Eye'], ['eyes', 'Iris'], ['brow', 'Eyebrow'], ['lash', 'Eyelash']]) {
-  const im = texOfMat(mat);
-  if (!im) continue;
-  const file = role + (im.mime === 'image/png' ? '.png' : '.jpg');
+const imageOf = (g, texIndex) => { const im = g.json.images[g.json.textures[texIndex].source], v = g.json.bufferViews[im.bufferView]; return { mime: im.mimeType, bytes: g.bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength) }; };
+// write a texture of a glTF into assets/people/<name>.<ext>; returns its served path
+function writeTex(g, texIndex, name) {
+  const im = imageOf(g, texIndex), file = name + (im.mime === 'image/png' ? '.png' : '.jpg');
   fs.writeFileSync(path.join(OUT_ASSETS, file), im.bytes);
-  const m = body.json.materials.find((x) => x.name === mat);
-  TEX[role] = { src: 'assets/people/' + file, alpha: m.alphaMode === 'MASK' || undefined };
+  return 'assets/people/' + file;
 }
-// the skin texture's pixels (downsized) through Python + Pillow, for the baked tints
+const TEX = {};
+for (const [role, matName] of [['skin', 'Skin'], ['sclera', 'Eye'], ['eyes', 'Iris'], ['brow', 'Eyebrow'], ['lash', 'Eyelash']]) {
+  const m = body.json.materials.find((x) => x.name === matName), t = m && m.pbrMetallicRoughness.baseColorTexture;
+  if (!t) continue;
+  TEX[role] = { src: writeTex(body, t.index, role), alpha: m.alphaMode === 'MASK' || undefined };
+}
+// an image's pixels (resized to TW x TW, RGBA) through Python + Pillow, as a bilinear sampler:
+// (u, v) -> [r, g, b (linear), a]; glTF uv: v = 0 at the image top
 const TW = 512;
-const skinPx = execFileSync('python', ['-c', `import sys
-from PIL import Image
-im = Image.open(sys.argv[1]).convert('RGB').resize((${TW}, ${TW}), Image.LANCZOS)
-sys.stdout.buffer.write(im.tobytes())`, path.join(OUT_ASSETS, 'skin.jpg')], { maxBuffer: 64 << 20 });
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-function skinAt(u, v) { // bilinear, linear rgb; glTF uv: v = 0 at the image top
-  const x = Math.max(0, Math.min(TW - 1.001, u * TW - 0.5)), y = Math.max(0, Math.min(TW - 1.001, v * TW - 0.5));
-  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, o = [0, 0, 0];
-  for (const [xx, yy, w] of [[x0, y0, (1 - fx) * (1 - fy)], [x0 + 1, y0, fx * (1 - fy)], [x0, y0 + 1, (1 - fx) * fy], [x0 + 1, y0 + 1, fx * fy]]) {
-    const k = (yy * TW + xx) * 3;
-    for (let c = 0; c < 3; c++) o[c] += lin(skinPx[k + c] / 255) * w;
-  }
+const LIN = Float32Array.from({ length: 256 }, (_, i) => lin(i / 255));
+function sampler(file) {
+  const px = execFileSync('python', ['-c', `import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGBA').resize((${TW}, ${TW}), Image.LANCZOS)
+sys.stdout.buffer.write(im.tobytes())`, path.join(ROOT, file)], { maxBuffer: 64 << 20 });
+  return (u, v) => {
+    u -= Math.floor(u); v -= Math.floor(v);
+    const x = Math.max(0, Math.min(TW - 1.001, u * TW - 0.5)), y = Math.max(0, Math.min(TW - 1.001, v * TW - 0.5));
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, o = [0, 0, 0, 0];
+    for (const [xx, yy, w] of [[x0, y0, (1 - fx) * (1 - fy)], [x0 + 1, y0, fx * (1 - fy)], [x0, y0 + 1, (1 - fx) * fy], [x0 + 1, y0 + 1, fx * fy]]) {
+      const k = (yy * TW + xx) * 4;
+      for (let c = 0; c < 3; c++) o[c] += LIN[px[k + c]] * w;
+      o[3] += (px[k + 3] / 255) * w;
+    }
+    return o;
+  };
+}
+const skinAt = sampler(TEX.skin.src);
+// samples over a triangle: centroid (twice), corners, edge middles
+function triSamples(V, tris, i, f) {
+  const uv = (c) => [V.uv[tris[i * 3 + c] * 2], V.uv[tris[i * 3 + c] * 2 + 1]];
+  const a = uv(0), b = uv(1), c = uv(2), m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  const pts = [m, m, a, b, c, mid(a, b), mid(b, c), mid(c, a)], o = [0, 0, 0, 0];
+  for (const p of pts) { const s = f(p[0], p[1]); for (let k = 0; k < 4; k++) o[k] += s[k] / pts.length; }
   return o;
 }
+// colour per triangle against the mean of the middle tones (not the darkest creases or the
+// brightest highlights) of the triangles picked
+function tintsFrom(V, tris, n, at, pick) {
+  const t = new Float32Array(n * 3).fill(1), samples = [];
+  for (let i = 0; i < n; i++) if (pick(i)) samples.push([i, triSamples(V, tris, i, at)]);
+  if (!samples.length) return { t, mean: [1, 1, 1] };
+  const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const sorted = samples.map((s) => s[1]).sort((a, b) => lum(a) - lum(b)), mid = sorted.slice(Math.floor(sorted.length * 0.2), Math.max(1, Math.floor(sorted.length * 0.8)));
+  const mean = [0, 1, 2].map((k) => Math.max(1e-3, mid.reduce((s, c) => s + c[k], 0) / mid.length));
+  for (const [i, rgb] of samples) for (let k = 0; k < 3; k++) t[i * 3 + k] = Math.min(1.99, rgb[k] / mean[k]);
+  return { t, mean };
+}
 
-// ---- build a frame -----------------------------------------------------------------------------------
-function frameMesh(fid) {
-  const F = FRAMES[fid], inf = influences(F.sliders);
-  const parts = PARTS_BODY.concat(...UNDER[fid].map((f) => primsOf(readGlb(path.join(SRC, f)), 'underwear')));
-  // offsets for a slider setting, relative to the frame's base: per part Float32Array
-  const allNames = new Set(); parts.forEach((p) => Object.keys(p.targets).forEach((k) => allNames.add(k)));
-  const corr = [...allNames].filter((k) => k.startsWith('corr_')).map((k) => { const m = k.slice(5).split('__'); return [k, m[0], m[1]]; });
-  const full = (vals) => { const o = influences(vals); for (const [k, a, b] of corr) o[k] = (o[a] || 0) * (o[b] || 0); return o; };
+// ---- morphs and assembly -----------------------------------------------------------------------------
+const corrList = (() => { const names = new Set(); PARTS_BODY.forEach((p) => Object.keys(p.targets).forEach((k) => names.add(k))); return [...names].filter((k) => k.startsWith('corr_')).map((k) => { const m = k.slice(5).split('__'); return [k, m[0], m[1]]; }); })();
+function morpher(fid) {
+  const F = FRAMES[fid];
+  const full = (vals) => { const o = influences(vals); for (const [k, a, b] of corrList) o[k] = (o[a] || 0) * (o[b] || 0); return o; };
   const infBase = full(F.sliders);
   const deltaOf = (p, w) => { const o = new Float32Array(p.n * 3); for (const [k, x] of Object.entries(w)) { if (!x || !p.targets[k]) continue; const d = p.targets[k]; for (let i = 0; i < o.length; i++) o[i] += d[i] * x; } return o; };
   const diff = (p, vals) => { const a = deltaOf(p, full(vals)), b = deltaOf(p, infBase); for (let i = 0; i < a.length; i++) a[i] -= b[i]; return a; };
@@ -259,101 +308,95 @@ function frameMesh(fid) {
   const morphDefs = { weight: S({ weight: 1 }), weight_neg: S({ weight: -1 }), muscle: S({ muscle: 1 }), muscle_neg: S({ muscle: -1 }) };
   if (fid === 'woman') Object.assign(morphDefs, { breasts: S({ breastSize: 1 }), breasts_neg: S({ breastSize: -1 }) });
   const crossDefs = { 'weight*muscle:pp': [1, 1], 'weight*muscle:pn': [1, -1], 'weight*muscle:np': [-1, 1], 'weight*muscle:nn': [-1, -1] };
-  // gather into one vertex list
-  const V = { pos: [], uv: [], j: [], w: [], morph: {} }, tris = [], roles = [];
-  for (const k of [...Object.keys(morphDefs), ...Object.keys(crossDefs)]) V.morph[k] = [];
+  return { infBase, deltaOf, diff, S, morphDefs, crossDefs };
+}
+// parts -> one vertex list at the frame's base shape, with the slider morphs (cross-correctives
+// only for the body: they add little on clothes and cost space)
+function assemble(fid, parts, withCross) {
+  const M = morpher(fid);
+  const V = { pos: [], uv: [], j: [], w: [], zone: [], morph: {} }, tris = [], roles = [];
+  const keys = [...Object.keys(M.morphDefs), ...(withCross ? Object.keys(M.crossDefs) : [])];
+  for (const k of keys) V.morph[k] = [];
   for (const p of parts) {
-    const base = V.pos.length / 3, b = deltaOf(p, infBase);
+    const base = V.pos.length / 3, b = M.deltaOf(p, M.infBase);
     for (let i = 0; i < p.n; i++) {
       V.pos.push(p.pos[i * 3] + b[i * 3], p.pos[i * 3 + 1] + b[i * 3 + 1], p.pos[i * 3 + 2] + b[i * 3 + 2]);
       V.uv.push(p.uv[i * 2], p.uv[i * 2 + 1]);
+      V.zone.push(p.zone[i]);
       // 4 strongest weights, uint8 summing to 255
       const ws = [0, 1, 2, 3].map((k) => [p.j[i * 4 + k], p.w[i * 4 + k]]).sort((a, c) => c[1] - a[1]);
       const tot = ws.reduce((s, x) => s + x[1], 0) || 1;
-      let q = ws.map((x) => Math.round((x[1] / tot) * 255));
+      const q = ws.map((x) => Math.round((x[1] / tot) * 255));
       q[0] += 255 - q.reduce((s, x) => s + x, 0);
       ws.forEach((x, k) => { V.j.push(q[k] ? x[0] : 0); V.w.push(q[k]); });
     }
-    for (const [k, vals] of Object.entries(morphDefs)) { const d = diff(p, vals), gk = gainOf(k); for (let i = 0; i < d.length; i++) V.morph[k].push(d[i] * gk); }
-    for (const [k, [sw, sm]] of Object.entries(crossDefs)) {
-      const both = diff(p, S({ weight: sw, muscle: sm })), w1 = diff(p, S({ weight: sw })), m1 = diff(p, S({ muscle: sm }));
+    for (const [k, vals] of Object.entries(M.morphDefs)) { const d = M.diff(p, vals), gk = gainOf(k); for (let i = 0; i < d.length; i++) V.morph[k].push(d[i] * gk); }
+    if (withCross) for (const [k, [sw, sm]] of Object.entries(M.crossDefs)) {
+      const both = M.diff(p, M.S({ weight: sw, muscle: sm })), w1 = M.diff(p, M.S({ weight: sw })), m1 = M.diff(p, M.S({ muscle: sm }));
       for (let i = 0; i < both.length; i++) V.morph[k].push(both[i] - w1[i] - m1[i]); // (not boosted: their product runs away)
     }
     for (let t = 0; t < p.idx.length; t += 3) { tris.push(base + p.idx[t], base + p.idx[t + 1], base + p.idx[t + 2]); roles.push(p.role); }
   }
-  // the skeleton follows the frame's morphs (bone heads moved, rotations kept)
-  const heads = restWorld.map((m) => pos(m));
+  return { V, tris, roles };
+}
+// the skeleton follows the frame's morphs (bone heads moved, rotations kept)
+function skeletonOf(fid) {
+  const inf = influences(FRAMES[fid].sliders), heads = restWorld.map((m) => pos(m));
   for (const [k, x] of Object.entries(inf)) { if (!x || !joints.morphs[k]) continue; for (const [bn, d] of Object.entries(joints.morphs[k])) { const i = boneIdx.get(bn); if (i != null) heads[i] = add(heads[i], scl(d, x)); } }
   const world = restWorld.map((m, i) => { const o = m.slice(); o[12] = heads[i][0]; o[13] = heads[i][1]; o[14] = heads[i][2]; return o; });
   const bind = world.map((m, i) => (boneParent[i] < 0 ? m : mul(inv(world[boneParent[i]]), m)));
-  return { V, tris, roles, world, bind };
+  return { world, bind };
+}
+// keep only the triangles keep(i) says, and the vertices they use
+function keepTris(A, keep) {
+  const tris = [], roles = [], map = [];
+  for (let i = 0; i < A.roles.length; i++) if (keep(i)) { tris.push(A.tris[i * 3], A.tris[i * 3 + 1], A.tris[i * 3 + 2]); roles.push(A.roles[i]); map.push(i); }
+  return { V: A.V, tris, roles, map };
 }
 
-// tint per triangle (skin only): texture / its mean, sampled at the centroid and the corners
-function tints(V, tris, roles) {
-  const t = new Float32Array(roles.length * 3).fill(1), samples = [];
-  for (let i = 0; i < roles.length; i++) {
-    if (roles[i] !== 'skin') continue;
-    const uv = (c) => [V.uv[tris[i * 3 + c] * 2], V.uv[tris[i * 3 + c] * 2 + 1]];
-    const a = uv(0), b = uv(1), c = uv(2), m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
-    const s = [skinAt(...m), skinAt(...a), skinAt(...b), skinAt(...c)];
-    const rgb = [0, 1, 2].map((k) => s[0][k] * 0.5 + (s[1][k] + s[2][k] + s[3][k]) / 6);
-    samples.push([i, rgb]);
+// ---- lighter copies ----------------------------------------------------------------------------------
+// vertex clustering: one vertex per grid cell (per role), triangles that collapse dropped
+function clusterAt(V, tris, roles, tint, cell, keep) {
+  const nv = V.pos.length / 3, key = new Map(), of = new Int32Array(nv).fill(-1), used = new Uint8Array(nv), roleOfV = new Array(nv);
+  for (let i = 0; i < roles.length; i++) if (keep(i)) for (let c = 0; c < 3; c++) { used[tris[i * 3 + c]] = 1; roleOfV[tris[i * 3 + c]] = roles[i]; }
+  let n = 0;
+  for (let v = 0; v < nv; v++) {
+    if (!used[v]) continue;
+    const k = roleOfV[v] + ':' + Math.floor(V.pos[v * 3] / cell) + ',' + Math.floor(V.pos[v * 3 + 1] / cell) + ',' + Math.floor(V.pos[v * 3 + 2] / cell);
+    if (!key.has(k)) key.set(k, n++);
+    of[v] = key.get(k);
   }
-  // the mean of the middle tones (not the darkest creases or brightest highlights)
-  const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  const sorted = samples.map((s) => s[1]).sort((a, b) => lum(a) - lum(b)), mid = sorted.slice(Math.floor(sorted.length * 0.2), Math.floor(sorted.length * 0.8));
-  const mean = [0, 1, 2].map((k) => mid.reduce((s, c) => s + c[k], 0) / mid.length);
-  for (const [i, rgb] of samples) for (let k = 0; k < 3; k++) t[i * 3 + k] = Math.min(1.99, rgb[k] / mean[k]);
-  return { t, mean };
+  const out = [], outRoles = [], outTint = [], seen = new Set();
+  for (let i = 0; i < roles.length; i++) {
+    if (!keep(i)) continue;
+    const a = of[tris[i * 3]], b = of[tris[i * 3 + 1]], c = of[tris[i * 3 + 2]];
+    if (a === b || b === c || a === c) continue;
+    const s = [a, b, c].sort((x, y) => x - y).join(',');
+    if (seen.has(s)) continue;
+    seen.add(s);
+    out.push(a, b, c); outRoles.push(roles[i]); outTint.push(tint[i * 3], tint[i * 3 + 1], tint[i * 3 + 2]);
+  }
+  return { count: outRoles.length, cell, of, n, tris: out, roles: outRoles, tint: outTint };
 }
-
-// vertex clustering for the lighter copies: one vertex per grid cell (per role), triangles that
-// collapse dropped. Cell size searched to land near the wanted triangle count.
-function cluster(V, tris, roles, tint, want, keepRoles) {
-  const nv = V.pos.length / 3;
+// cell size searched to land near the wanted triangle count
+function cluster(V, tris, roles, tint, want, keep) {
   let lo = 0.004, hi = 0.2, best = null;
   for (let it = 0; it < 18; it++) {
-    const cell = Math.sqrt(lo * hi), r = clusterAt(cell);
+    const cell = Math.sqrt(lo * hi), r = clusterAt(V, tris, roles, tint, cell, keep);
     if (!best || Math.abs(r.count - want) < Math.abs(best.count - want)) best = r;
     if (r.count > want) lo = cell; else hi = cell;
   }
   return best;
-  function clusterAt(cell) {
-    const key = new Map(), of = new Int32Array(nv).fill(-1);
-    const used = new Uint8Array(nv);
-    for (let i = 0; i < roles.length; i++) if (keepRoles.includes(roles[i])) for (let c = 0; c < 3; c++) used[tris[i * 3 + c]] = 1;
-    const roleOfV = new Array(nv);
-    for (let i = 0; i < roles.length; i++) for (let c = 0; c < 3; c++) roleOfV[tris[i * 3 + c]] = roles[i];
-    let n = 0;
-    for (let v = 0; v < nv; v++) {
-      if (!used[v]) continue;
-      const k = roleOfV[v] + ':' + Math.floor(V.pos[v * 3] / cell) + ',' + Math.floor(V.pos[v * 3 + 1] / cell) + ',' + Math.floor(V.pos[v * 3 + 2] / cell);
-      if (!key.has(k)) key.set(k, n++);
-      of[v] = key.get(k);
-    }
-    const out = [], outRoles = [], outTint = [], seen = new Set();
-    for (let i = 0; i < roles.length; i++) {
-      if (!keepRoles.includes(roles[i])) continue;
-      const a = of[tris[i * 3]], b = of[tris[i * 3 + 1]], c = of[tris[i * 3 + 2]];
-      if (a === b || b === c || a === c) continue;
-      const s = [a, b, c].sort((x, y) => x - y).join(',');
-      if (seen.has(s)) continue;
-      seen.add(s);
-      out.push(a, b, c); outRoles.push(roles[i]); outTint.push(tint[i * 3], tint[i * 3 + 1], tint[i * 3 + 2]);
-    }
-    return { count: outRoles.length, cell, of, n, tris: out, roles: outRoles, tint: outTint };
-  }
 }
-// the clustered vertex data: means of positions / morphs, weights of the member nearest the mean
+// the clustered vertex data: means of positions / morphs, weights and zone of the member nearest the mean
 function clusterVerts(V, r) {
   const nv = V.pos.length / 3, sum = new Float64Array(r.n * 3), cnt = new Float64Array(r.n);
   for (let v = 0; v < nv; v++) { const c = r.of[v]; if (c < 0) continue; cnt[c]++; for (let k = 0; k < 3; k++) sum[c * 3 + k] += V.pos[v * 3 + k]; }
   const P = []; for (let c = 0; c < r.n; c++) for (let k = 0; k < 3; k++) P.push(sum[c * 3 + k] / (cnt[c] || 1));
   const near = new Int32Array(r.n).fill(-1), nd = new Float64Array(r.n).fill(Infinity);
   for (let v = 0; v < nv; v++) { const c = r.of[v]; if (c < 0) continue; const d = (V.pos[v * 3] - P[c * 3]) ** 2 + (V.pos[v * 3 + 1] - P[c * 3 + 1]) ** 2 + (V.pos[v * 3 + 2] - P[c * 3 + 2]) ** 2; if (d < nd[c]) (nd[c] = d), (near[c] = v); }
-  const out = { pos: P, uv: [], j: [], w: [], morph: {} };
-  for (let c = 0; c < r.n; c++) { const v = near[c]; out.uv.push(V.uv[v * 2], V.uv[v * 2 + 1]); for (let k = 0; k < 4; k++) { out.j.push(V.j[v * 4 + k]); out.w.push(V.w[v * 4 + k]); } }
+  const out = { pos: P, uv: [], j: [], w: [], zone: [], morph: {} };
+  for (let c = 0; c < r.n; c++) { const v = near[c]; out.uv.push(V.uv[v * 2], V.uv[v * 2 + 1]); out.zone.push(V.zone[v]); for (let k = 0; k < 4; k++) { out.j.push(V.j[v * 4 + k]); out.w.push(V.w[v * 4 + k]); } }
   for (const [k, arr] of Object.entries(V.morph)) {
     const s = new Float64Array(r.n * 3);
     for (let v = 0; v < nv; v++) { const c = r.of[v]; if (c < 0) continue; for (let q = 0; q < 3; q++) s[c * 3 + q] += arr[v * 3 + q]; }
@@ -363,12 +406,12 @@ function clusterVerts(V, r) {
 }
 // drop vertices no triangle uses
 function compact(V, tris) {
-  const map = new Map(), out = { pos: [], uv: [], j: [], w: [], morph: {} }, idx = [];
+  const map = new Map(), out = { pos: [], uv: [], j: [], w: [], zone: [], morph: {} }, idx = [];
   for (const k of Object.keys(V.morph)) out.morph[k] = [];
   for (const v of tris) {
     if (!map.has(v)) {
       map.set(v, map.size);
-      out.pos.push(V.pos[v * 3], V.pos[v * 3 + 1], V.pos[v * 3 + 2]); out.uv.push(V.uv[v * 2], V.uv[v * 2 + 1]);
+      out.pos.push(V.pos[v * 3], V.pos[v * 3 + 1], V.pos[v * 3 + 2]); out.uv.push(V.uv[v * 2], V.uv[v * 2 + 1]); out.zone.push(V.zone[v]);
       for (let k = 0; k < 4; k++) { out.j.push(V.j[v * 4 + k]); out.w.push(V.w[v * 4 + k]); }
       for (const k of Object.keys(V.morph)) out.morph[k].push(V.morph[k][v * 3], V.morph[k][v * 3 + 1], V.morph[k][v * 3 + 2]);
     }
@@ -380,26 +423,82 @@ function compact(V, tris) {
 // ---- encoding ----------------------------------------------------------------------------------------
 const b64 = (typed) => Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength).toString('base64');
 const i16 = (arr, unit) => Int16Array.from(arr, (x) => Math.max(-32767, Math.min(32767, Math.round(x / unit))));
-const ROLES = ['skin', 'eyes', 'hair', 'hair2', 'top', 'top2', 'detail', 'bottom', 'socks', 'shoes', 'underwear', 'sclera', 'sole', 'outer', 'brow', 'lash'];
-function piece(fid, lod, V, tris, roles, tint, uv) {
+const ROLES = ['skin', 'eyes', 'hair', 'hair2', 'top', 'top2', 'detail', 'bottom', 'socks', 'shoes', 'underwear', 'sclera', 'sole', 'outer', 'brow', 'lash', 'outer2'];
+// meta: {id, slot, frame, name, from, native, layer, hides, occupies, conflicts, rare, tex}
+// extra: {uv: true, flat: per-triangle 1 = not drawn flat (thin hair)}
+function piece(meta, lod, V, tris, roles, tint, extra) {
+  extra = extra || {};
   const n = V.pos.length / 3, box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], V.pos[i * 3 + k]); box[k + 3] = Math.max(box[k + 3], V.pos[i * 3 + k]); }
   if (n > 65535) throw new Error('too many vertices for Uint16 indices: ' + n);
-  const p = {
-    id: fid, slot: 'body', frame: fid, name: FRAMES[fid].name, from: 'MakeHuman base mesh (CC0) via kblood/CharacterCreator output', native: true, lod,
-    verts: n, tris: roles.length, box: box.map((x) => Math.round(x * 1e4) / 1e4),
+  const p = Object.assign({}, meta, {
+    lod, verts: n, tris: roles.length, box: box.map((x) => Math.round(x * 1e4) / 1e4),
     pos: b64(i16(V.pos, POS_UNIT)), joints: b64(Uint8Array.from(V.j)), weights: b64(Uint8Array.from(V.w)),
     index: b64(Uint16Array.from(tris)), roles: b64(Uint8Array.from(roles, (r) => ROLES.indexOf(r))),
     tint: b64(Uint8Array.from(tint, (x) => Math.max(0, Math.min(255, Math.round(x * 128))))),
     morphs: {},
-  };
-  if (uv) p.uv = b64(Uint16Array.from(V.uv, (x) => Math.max(0, Math.min(65535, Math.round(x * 65535)))));
+  });
+  if (!lod) delete p.lod;
+  if (lod) delete p.tex;
+  if (extra.uv) p.uv = b64(Uint16Array.from(V.uv, (x) => Math.max(0, Math.min(65535, Math.round((x - Math.floor(x)) * 65535)))));
+  if (V.zone && V.zone.some((z) => z)) p.zone = b64(Uint16Array.from(V.zone));
+  if (extra.flat && extra.flat.some((f) => f)) { const bits = new Uint8Array((roles.length + 7) >> 3); extra.flat.forEach((f, i) => { if (f) bits[i >> 3] |= 1 << (i & 7); }); p.flatSkip = b64(bits); }
   for (const [k, arr] of Object.entries(V.morph)) {
     let mx = 0; for (const x of arr) mx = Math.max(mx, Math.abs(x));
-    if (mx > 0.0003) p.morphs[k] = b64(i16(arr, POS_UNIT));
+    // int8 with its own scale (max / 127): about half a millimetre per step for the biggest morphs
+    if (mx > 0.0003) p.morphs[k] = { s: +(mx / 127).toPrecision(5), d: b64(Int8Array.from(arr, (x) => Math.round(x / (mx / 127)))) };
   }
   return p;
 }
+const lodOf = (p) => p.lod || 0;
+
+// ---- garments and hair -------------------------------------------------------------------------------
+// written once (textures and their means are the same for both frames)
+const texDone = new Map();
+function garmentTex(id, g, material, isHair) {
+  if (texDone.has(id)) return texDone.get(id);
+  const pbr = material.pbrMetallicRoughness || {}, ex = material.extras || {}, tex = {};
+  if (pbr.baseColorTexture) tex.map = writeTex(g, pbr.baseColorTexture.index, (isHair ? 'hair_' : 'cloth_') + id);
+  if (ex.ccMask && !NO_MASK.has(id)) tex.mask = writeTex(g, ex.ccMask.index, 'cloth_' + id + '_mask');
+  if (material.normalTexture) { tex.normal = writeTex(g, material.normalTexture.index, 'cloth_' + id + '_normal'); tex.normalScale = material.normalTexture.scale || 1; }
+  if (material.alphaMode === 'MASK') tex.alpha = material.alphaCutoff || 0.5;
+  if (ex.tint && ex.tint.lining) tex.lining = 1;
+  const out = { tex, at: tex.map ? sampler(tex.map) : null, mask: tex.mask ? sampler(tex.mask) : null };
+  texDone.set(id, out);
+  return out;
+}
+function wearable(fid, def, minY, cells) {
+  const g = readGlb(path.join(SRC, def.file));
+  const [primary, secondary] = ROLES_OF[def.slot];
+  const parts = primsOf(g, primary);
+  const A = assemble(fid, parts, false);
+  for (let i = 1; i < A.V.pos.length; i += 3) A.V.pos[i] -= minY;
+  const T = garmentTex(def.id, g, parts[0].material, def.slot === 'hair');
+  const n = A.roles.length;
+  // the second colour where the mask says so (sampled over each triangle)
+  if (T.mask) for (let i = 0; i < n; i++) if (triSamples(A.V, A.tris, i, T.mask)[0] > 0.5) A.roles[i] = secondary;
+  // hair cards: triangles mostly see-through are left out of the flat (map) copies
+  const flat = new Uint8Array(n);
+  if (def.slot === 'hair' && T.at) for (let i = 0; i < n; i++) if (triSamples(A.V, A.tris, i, T.at)[3] < 0.45) flat[i] = 1;
+  const { t: tint, mean } = T.at ? tintsFrom(A.V, A.tris, n, T.at, (i) => !flat[i]) : { t: new Float32Array(n * 3).fill(1), mean: [1, 1, 1] };
+  if (!T.tex.mean) T.tex.mean = mean.map((x) => Math.round(x * 1e4) / 1e4);
+  const meta = { id: def.id, slot: def.slot, frame: fid, name: def.name, from: def.from, native: true, layer: def.layer, hides: def.hides || undefined, occupies: def.occupies, conflicts: def.conflicts, rare: RARE[fid].includes(def.id) || undefined, tex: T.tex };
+  const out = [piece(meta, 0, A.V, A.tris, A.roles, tint, { uv: true, flat })];
+  for (const lod of [1, 2]) {
+    const r = clusterAt(A.V, A.tris, A.roles, tint, cells[lod] * GARMENT_CELL, (i) => !flat[i]);
+    if (r.count < 4) continue;
+    const c = compact(clusterVerts(A.V, r), r.tris);
+    out.push(piece(meta, lod, c.V, c.tris, r.roles, r.tint));
+  }
+  return out;
+}
+const WEARABLES = [
+  ...CLOTHING.items.filter((i) => SLOT_OF[i.slot]).map((i) => {
+    const slot = SLOT_OF[i.slot];
+    return { id: i.id, file: i.file, slot, name: i.label.en, from: i.source, layer: i.layer, hides: zoneBits(i.hidesBodyZones), occupies: i.occupies.map((s) => SLOT_OF[s] || s).filter((s) => s !== slot), conflicts: i.conflicts.length ? i.conflicts : undefined };
+  }),
+  ...HAIR.styles.map((h) => ({ id: h.id, file: h.file, slot: 'hair', name: h.label.en, from: h.source, layer: 5 })),
+].map((w) => Object.assign(w, { occupies: w.occupies && w.occupies.length ? w.occupies : undefined }));
 
 // ---- clips -------------------------------------------------------------------------------------------
 global.window = {};
@@ -499,20 +598,27 @@ function clipsFor(fid, world, bind) {
 const kit = {
   format: 'open-world-map-builder/person-kit', version: 3,
   units: "metres; x across (+x = the person's left), y up, z forward (the person faces +z); feet at y = 0",
-  posUnit: POS_UNIT, roles: ROLES, slots: ['body'],
+  posUnit: POS_UNIT, roles: ROLES, slots: ['body', 'hair', 'top', 'bottom', 'shoes', 'outer'],
   morphs: { weight: '+1 heavier, -1 thinner', muscle: '+1 muscular, -1 slim', breasts: '+1 larger, -1 smaller (woman)', 'weight*muscle:pp|pn|np|nn': 'cross-correctives, weighted by the product of the two sliders (p = above 0, n = below)' },
+  layers: 'Each piece has a layer (body 0, shoes 1, bottoms 2, tops 3, outerwear 4, hair 5), a zone bit set per vertex (zone) and the zones it hides (hides): a triangle of a piece is not drawn when a worn piece of a higher layer hides a zone all three of its vertices carry. occupies: the other slots a piece fills (a dress: bottom). conflicts: pieces it cannot be worn with. flatSkip: triangles (bits) left out when drawing flat colours (see-through hair). tex: the textured look (map, mask = where the second colour goes, normal, mean = the map\'s mean linear colour, alpha = cutoff).',
   textures: TEX, frames: {}, pieces: [],
-  credits: 'Body, eyes, eyebrows, eyelashes, skin textures and underwear: MakeHuman system assets (CC0, makehumancommunity.org), as generated by kblood/CharacterCreator (output files CC0-1.0). Converted by tools/person_mh.mjs.',
+  credits: 'Body, eyes, eyebrows, eyelashes, skin textures, underwear, clothes and hair: MakeHuman system assets (CC0, makehumancommunity.org) and CC0 additions, as generated by kblood/CharacterCreator (output files CC0-1.0). Converted by tools/person_mh.mjs.',
 };
 const clipsOut = { format: 'open-world-map-builder/person-clips', version: 3, fps: SRC_CLIPS.fps, kit: 'open-world-map-builder/person-kit@3', posUnit: POS_UNIT, qUnit: Q_UNIT, frames: {}, credits: 'Universal Animation Library by Quaternius (quaternius.com), CC0. Sampled by tools/person_clips.py, retargeted onto the MakeHuman skeleton by tools/person_mh.mjs.' };
 for (const fid of Object.keys(FRAMES)) {
-  const { V, tris, roles, world, bind } = frameMesh(fid);
+  const parts = PARTS_BODY.concat(...UNDER[fid].map((it) => primsOf(readGlb(path.join(SRC, it.file)), 'underwear')));
+  const A0 = assemble(fid, parts, true);
+  // the skin under the underwear (always worn) is never seen: left out
+  const under = UNDER[fid].reduce((m, it) => m | zoneBits(it.hidesBodyZones), 0);
+  const z = A0.V.zone, A = keepTris(A0, (i) => A0.roles[i] !== 'skin' || !(z[A0.tris[i * 3]] & z[A0.tris[i * 3 + 1]] & z[A0.tris[i * 3 + 2]] & under));
+  const C0 = compact(A.V, A.tris), V = C0.V, tris = C0.tris, roles = A.roles;
+  const { world, bind } = skeletonOf(fid);
   // feet on y = 0
   let minY = Infinity; for (let i = 1; i < V.pos.length; i += 3) minY = Math.min(minY, V.pos[i]);
   for (let i = 1; i < V.pos.length; i += 3) V.pos[i] -= minY;
   world.forEach((m) => (m[13] -= minY));
   bind.forEach((m, i) => { if (boneParent[i] < 0) m[13] -= minY; });
-  const { t: tint, mean } = tints(V, tris, roles);
+  const { t: tint, mean } = tintsFrom(V, tris, roles.length, skinAt, (i) => roles[i] === 'skin');
   kit.textures.skin.mean = mean.map((x) => Math.round(x * 1e4) / 1e4);
   const { clips, stand, hipScale } = clipsFor(fid, world, bind);
   clipsOut.frames[fid] = { bones: BONES.length, clips };
@@ -522,16 +628,29 @@ for (const fid of Object.keys(FRAMES)) {
     bones: BONES.map((n, i) => ({ name: n, parent: boneParent[i], bind: bind[i].map((x) => Math.round(x * 1e6) / 1e6), stand: compose(stand[i][1], stand[i][0]).map((x) => Math.round(x * 1e6) / 1e6) })),
     head: boneIdx.get('head'), hips: boneIdx.get('pelvis'), clip: 'Idle_Loop',
   };
-  kit.pieces.push(piece(fid, 0, V, tris, roles, tint, true));
+  const bodyMeta = { id: fid, slot: 'body', frame: fid, name: FRAMES[fid].name, from: 'MakeHuman base mesh (CC0) via kblood/CharacterCreator output', native: true, layer: 0 };
+  kit.pieces.push(piece(bodyMeta, 0, V, tris, roles, tint, { uv: true }));
+  const cells = {};
   for (const lod of [1, 2]) {
-    const r = cluster(V, tris, roles, tint, LOD_TRIS[lod], ['skin', 'underwear', 'sclera', 'eyes']);
-    const CV = clusterVerts(V, r), c = compact(CV, r.tris);
-    kit.pieces.push(piece(fid, lod, c.V, c.tris, r.roles, r.tint, false));
-    console.log(fid, 'lod', lod, 'tris', r.roles.length, 'cell', r.cell.toFixed(4));
+    const r = cluster(V, tris, roles, tint, LOD_TRIS[lod], (i) => ['skin', 'underwear', 'sclera', 'eyes'].includes(roles[i]));
+    cells[lod] = r.cell;
+    const c = compact(clusterVerts(V, r), r.tris);
+    kit.pieces.push(piece(bodyMeta, lod, c.V, c.tris, r.roles, r.tint));
   }
-  console.log(fid, 'lod 0 tris', roles.length, 'verts', V.pos.length / 3, 'height', kit.frames[fid].height, 'hip scale', hipScale.toFixed(3));
+  console.log(fid, 'body tris', roles.length, '/', kit.pieces.filter((p) => p.frame === fid && p.slot === 'body').map((p) => p.tris).join('/'), 'height', kit.frames[fid].height, 'hip scale', hipScale.toFixed(3));
+  // clothes and hair, in the designer's order for this frame
+  const ord = ORDER[fid];
+  const list = WEARABLES.slice().sort((a, b) => (a.slot === b.slot ? ord[a.slot].indexOf(a.id) - ord[b.slot].indexOf(b.id) : 0));
+  for (const def of list) {
+    const ps = wearable(fid, def, minY, cells);
+    kit.pieces.push(...ps);
+    console.log('  ', def.slot.padEnd(6), def.id.padEnd(11), ps.map((p) => p.tris).join('/'));
+  }
 }
+// texture means are filled in by the first frame's pieces; copy them onto the second's
+for (const p of kit.pieces) if (p.tex && texDone.has(p.id)) p.tex = texDone.get(p.id).tex;
 const header = (what, tool) => `// GENERATED by ${tool} - do not edit by hand; re-run the tool instead.\n// ${what}\n`;
-fs.writeFileSync(OUT_KIT, header('The Person Builder\'s bodies (format: see tools/person_mh.mjs and js/person-designs.js).', 'tools/person_mh.mjs') + '(window.MB = window.MB || {}).personKit = ' + JSON.stringify(kit) + ';\n');
+fs.writeFileSync(OUT_KIT, header('The Person Builder\'s bodies, clothes and hair (format: see tools/person_mh.mjs and js/person-designs.js).', 'tools/person_mh.mjs') + '(window.MB = window.MB || {}).personKit = ' + JSON.stringify(kit) + ';\n');
 fs.writeFileSync(OUT_CLIPS, header('Animation clips for the Person Builder\'s bodies (js/person-kit.js), in the kit\'s bone order and space. Loaded on demand.\n//   frames[f].clips[name] = {source, frames, loop, duration (s), r, t, speed (m/s at the kit height), dir, metresPerCycle}\n//     r[bone]: base64 int16 quaternion xyzw * qUnit; 4 numbers = constant, else 4 per frame.\n//     t[bone]: base64 int16 local translation * posUnit metres; 3 numbers = constant, else 3 per frame.', 'tools/person_mh.mjs') + '(window.MB = window.MB || {}).personClips = ' + JSON.stringify(clipsOut) + ';\n');
-console.log('kit', (fs.statSync(OUT_KIT).size / 1e6).toFixed(2), 'MB, clips', (fs.statSync(OUT_CLIPS).size / 1e6).toFixed(2), 'MB');
+let assets = 0; for (const f of fs.readdirSync(OUT_ASSETS)) assets += fs.statSync(path.join(OUT_ASSETS, f)).size;
+console.log('kit', (fs.statSync(OUT_KIT).size / 1e6).toFixed(2), 'MB, clips', (fs.statSync(OUT_CLIPS).size / 1e6).toFixed(2), 'MB, textures', (assets / 1e6).toFixed(2), 'MB');

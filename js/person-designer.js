@@ -137,7 +137,7 @@
     const ids = [...(none ? [null] : []), ...list.map((p) => p.id)];
     const now = (pd.parts && pd.parts[slot] === null) ? null : parts[slot] || null, at = Math.max(0, ids.indexOf(now));
     const step = (d) => setPart(pd, slot, ids[(at + d + ids.length) % ids.length], label);
-    const opts = [...(none ? [['', slot === 'hair' ? 'None (bald)' : slot === 'facialHair' ? 'None' : 'None (underwear)']] : []), ...list.map((p) => [p.id, p.name + (p.native ? '' : ' (fitted)')])];
+    const opts = [...(none ? [['', slot === 'hair' ? 'None (bald)' : slot === 'facialHair' || slot === 'outer' ? 'None' : 'None (underwear)']] : []), ...list.map((p) => [p.id, p.name + (p.native ? '' : ' (fitted)')])];
     const piece = PD.piece(frame, slot, now);
     const roles = now ? PD.pieceRoles(frame, slot, now) : [];
     // (the hair colour has its own row under Body, beside the skin; facial hair uses it too)

@@ -2,8 +2,9 @@
 
 > **2026-12-14: the base body is now MakeHuman (CC0), not Quaternius.** The user found the
 > MakeHuman body from kblood/CharacterCreator "much, much better" and chose it as the base. As
-> built (step 1: body, sliders, animations; clothes and hair are next, from the same project's CC0
-> garment and hair GLBs, which are already fitted to this body and skinned to the same skeleton):
+> built (step 1: body, sliders, animations; step 2, same day: clothes and hair, from the same
+> project's CC0 garment and hair GLBs, which are already fitted to this body and skinned to the
+> same skeleton):
 >
 > - Run `node tools/person_mh.mjs --src "<CharacterCreator>/output"` (needs Python + Pillow for the
 >   skin texture). It writes `js/person-kit.js` (kit format 3), `js/person-clips.js` and
@@ -23,8 +24,19 @@
 >   `tools/ual/skeleton.json` are retargeted per frame: each bone's world turn from the mannequin's
 >   T-pose, applied to the MakeHuman A-pose after lining the bones up (direction; hands and fingers
 >   also by the palm), hips by the hip-height ratio; speeds scaled the same way.
+> - Clothes and hair: 8 hairstyles, t-shirt, shirt, hoodie, jeans, shorts, skirt, dress, shoes,
+>   boots, jacket and trench coat, per frame, with CharacterCreator's own fitting data (`_CCZONE`
+>   vertex zones, layers, `hides`). A body triangle is skipped when a worn piece of a higher layer
+>   hides a zone all three of its corners carry. A dress `occupies` the bottom slot; the jacket
+>   `conflicts` with the hoodie and dress and comes off. Dress, skirt, braid and bob are `rare` on
+>   the man (4% of random rolls). Each piece has a texture (`assets/people/cloth_*`, `hair_*`),
+>   optional normal map and a mask for the second colour (trim, sole); boots have no mask (their
+>   white shafts read as socks). Jackets use their own trim role, `outer2`.
+> - No cloth simulation: dress, skirt and trench coat were made for it and are only skinned here.
+>   Walking is fine; running and sitting flare them into a stiff cone, and a thigh can poke through
+>   mid-stride.
 > - Old saved people keep their sliders and colours; their Quaternius clothes and hair ids no longer
->   exist, so they show in underwear, bald, until clothes and hair come back.
+>   exist, so they get the frame's default hair and outfit.
 >
 > Everything below describes the earlier Quaternius build.
 
