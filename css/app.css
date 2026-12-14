@@ -334,5 +334,6 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 /* Walk around (js/walk.js) */
 .walk-title { align-self: center; padding: 0 8px; font-weight: 600; color: #fff; }
 .walk-why { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); padding: 4px 10px; border-radius: 8px; background: rgba(29, 32, 36, 0.85); color: #fff; font-size: 13px; }
+.walk-prompt { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); padding: 6px 14px; border-radius: 10px; background: rgba(29, 32, 36, 0.85); color: #fff; font-size: 14px; font-weight: 600; pointer-events: none; }
 .walk-lock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 10px; background: rgba(29, 32, 36, 0.8); color: #fff; font-size: 14px; }
 .walk-dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }

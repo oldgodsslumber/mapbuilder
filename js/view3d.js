@@ -5327,6 +5327,7 @@
   // Placed objects (objects.js): flat-coloured models merge into one mesh; each textured model
   // gets one mesh holding all its copies, with its own texture.
   const objectMats = new Map(); // asset -> {image, mat}
+  const hiddenObjs = new Set(); // placed rideables Walk Around has swapped for a live copy (js/ride.js)
   function objectMat(a) {
     const had = objectMats.get(a.id);
     if (had && had.image === a.image) return had.mat;
@@ -5382,6 +5383,7 @@
     if (!O || !AS) return;
     const standAt = objectStander();
     const flat = new Geo(), textured = new Map(), glass = new Geo(), paint = new Geo(), chrome = new Geo();
+    const rides = []; // rideables (scooters): a mesh each, so Walk Around can swap one for a live copy
     for (const o of tileList(O.PATH)) {
       const a = O.asset(o);
       if (!a) continue;
@@ -5401,6 +5403,10 @@
         if (a.rideable) {
           if (o.folded && a.ride.parts.fold) place.tris = AS.posed(a, AS.parkedPose(a, true));
           else place.lod = 1;
+          const buf = { pos: [], uv: [], col: [] };
+          AS.addTextured(buf, a, place);
+          rides.push({ a, buf, id: o.id });
+          continue;
         }
         AS.addTextured(textured.get(a), a, place);
       } else AS.addTo(flat, a, place);
@@ -5409,24 +5415,31 @@
       const mesh = new THREE.Mesh(g, mat);
       mesh.userData.kind = 'objects';
       groups.furniture.add(mesh);
+      return mesh;
     };
     if (flat.count) add(flat.build(), mats.flat);
     if (glass.count) add(glass.build(), vehicleGlassMat());
     if (paint.count) add(paint.build(), vehicleMat('paint'));
     if (chrome.count) add(chrome.build(), vehicleMat('chrome'));
-    for (const [a, buf] of textured) {
+    const texMesh = (a, buf) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
       if (buf.col && buf.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
       g.computeVertexNormals();
       g.computeBoundingSphere();
-      add(g, objectMat(a));
+      return add(g, objectMat(a));
+    };
+    for (const [a, buf] of textured) texMesh(a, buf);
+    for (const r of rides) {
+      const m = texMesh(r.a, r.buf);
+      m.userData.objId = r.id;
+      m.visible = !hiddenObjs.has(r.id);
     }
     // textures of imported models no longer placed anywhere (each is this view's own copy;
     // a tile sees only its own objects, so the tile manager does this for the whole map)
     if (tileNow) return;
-    dropUnplacedObjectMats(new Set([...textured.keys()].map((a) => a.id)));
+    dropUnplacedObjectMats(new Set([...textured.keys(), ...rides.map((r) => r.a)].map((a) => a.id)));
   }
   function dropUnplacedObjectMats(placed) {
     for (const [id, had] of objectMats) {
@@ -8565,9 +8578,17 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     colliders: () => {
       const out = [...buildingChunks.values()].map((ch) => ch.mesh).filter(Boolean);
       // (furniture and fences carry placed unit shapes, InstancedMeshes: walk.js reads each placement)
-      for (const k of ['furniture', 'fences', 'roads', 'rail']) if (groups[k]) groups[k].traverse((o) => { if (o.isMesh) out.push(o); });
+      for (const k of ['furniture', 'fences', 'roads', 'rail']) if (groups[k]) groups[k].traverse((o) => { if (o.isMesh && o.visible) out.push(o); });
       return out;
     },
+    // a placed rideable (a scooter) hidden while its live copy (js/ride.js) stands in; null: show them all
+    hideObject: (id, on) => {
+      if (id == null) hiddenObjs.clear();
+      else if (on) hiddenObjs.add(id);
+      else hiddenObjs.delete(id);
+      groups.furniture.traverse((o) => { if (o.userData.objId != null) o.visible = !hiddenObjs.has(o.userData.objId); });
+    },
+    objectMat,
   });
   V3.debug = () => ({ groups, scene, camera, renderer, buildingChunks, groundChunks, dirty });
 })();

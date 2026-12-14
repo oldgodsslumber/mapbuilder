@@ -448,7 +448,7 @@ def ride_settings(root, part, anchors, extra, me):
     ride = {
         'kind': 'escooter', 'frame': 'glTF: +Y up, +Z forward, +X the rider\'s left; angles right-handed about the axis given',
         'parts': parts, 'lean': {'axis': [0, 0, 1], 'note': 'the whole scooter turns about the line where the tyres touch the ground; positive leans right'}, 'wheelbase': round(wheelbase, 4), 'rider': rider, 'parked': parked,
-        'handling': {'topSpeed': 6.9, 'accel': 2.0, 'brake': 5.0, 'coast': 0.6, 'kerb': 0.12, 'reverse': False},
+        'handling': {'topSpeed': 6.9, 'accel': 2.0, 'brake': 5.0, 'coast': 0.6, 'kerb': 0.15, 'reverse': False},
     }
     return ride, pivots, stand_axis
 

@@ -1,7 +1,7 @@
 # Rideable scooter: plan
 
 Status (2026-12-14): **plan approved with its defaults** (A / D steer, scooters go back when Walk
-Around ends, no falling off). **Steps 1 and 2 built and tested**; steps 3-5 to do.
+Around ends, no falling off). **Steps 1-3 built and tested**; steps 4-5 to do.
 
 > **Step 1 as built** (`tools/scooter_import.py`, about 9 s):
 >
@@ -162,6 +162,56 @@ blender -b --factory-startup -P tools/scooter_import.py -- --addon "<path to sco
 `resolved.model` and `resolved.ride`.
 
 ### 3. Riding it in Walk Around (`js/walk.js`, a new `js/ride.js`)
+
+> **Step 3 as built:**
+>
+> - **`js/ride.js`** (new) holds the scooters for one walk:
+>   - Each placed scooter is drawn in the map until it is touched (E or F). Then the 3D view
+>     hides its copy (`walkHost().hideObject`) and a live copy stands in.
+>   - The live copy is a group with one mesh per part, each placed by `A.partMatrices`. Steering,
+>     spinning wheels, the stand, the fold and the lean change matrices, not vertices.
+>   - The bike model is as planned. The back wheel's contact is the reference point, and the
+>     heading turns at v·tan(bar)/wheelbase. The bar's reach is 40° / (1 + v²/4), so about 3° at
+>     top speed: a 15 m circle with a 17.7° lean.
+>   - S slows to a stop. Held when stopped, it paddles back at up to 0.8 m/s, so you can back
+>     away from a wall. The ride settings' `reverse: false` still means no motor reverse.
+> - **`js/view3d.js`:** each placed rideable is now its own mesh (`userData.objId`), so one can
+>   be hidden. Hidden meshes are left out of the walker's colliders. `walkHost` gains
+>   `hideObject` and `objectMat`.
+> - **`js/walk.js`:**
+>   - E and F go to ride.js. While riding, the tick, the rider's matrix, the first-person eye
+>     and the camera roll come from ride.js.
+>   - The rider is a stand-in until step 4: the idle clip on the deck, no IK.
+>   - The third-person camera swings back behind the scooter 1 s after the mouse stops.
+>   - A prompt at the bottom shows "E: ride · F: fold", "F: unfold", "E: get off", or a refusal.
+>   - Scooters left standing join the collision index. It is rebuilt at once whenever a scooter
+>     is taken, put down or folded.
+>   - `W.goTo(x, y)` for tests and the console.
+> - **Collision:** three circles instead of the planned two: back wheel, deck with the rider
+>   (sliced at body height), front wheel. Pushed more than 25 cm, or still stuck after two goes,
+>   counts as blocked.
+> - **Kerbs (changed from the plan):** the map's own kerbs are 0.14 m (road top +0.03, sidewalk
+>   top +0.17). The 0.12 m allowance couldn't climb them, and a top just above the allowance was
+>   ignored, so the scooter drove *through* the sidewalk. Now:
+>   - The allowance is 0.15 m: the import tool, and the shipped GLB's ride settings (JSON chunk
+>     only; catalogue stamp bumped).
+>   - Any top above the allowance, up to 0.45 m, stops the scooter like a wall. Terrain steeper
+>     than the allowance per step stops it too.
+> - **Tested:** puppeteer (`sc3.mjs`), 20 checks:
+>   - Getting on: the prompt, E mounts, the placed copy is hidden, the stand comes up, the rider
+>     stands on the deck.
+>   - Riding: W 3 s gives 6.0 m/s due north. The left-turn circle's radius is 15.20 m (model
+>     15.20) with a -17.7° lean (atan(v²/rg) -17.7).
+>   - Getting off: E stops, steps off 0.6 m left, the stand goes down (7° lean).
+>   - Kerb: on the road, up onto the sidewalk (+0.14) and on.
+>   - Folding: a folded scooter refuses E ("Unfold it first: F"); F unfolds and folds.
+>   - Wall: head-on into a parked tanker at about 6.9 m/s stops it with a bump. The rider's body
+>     meets the side tank, the front wheel under it. Then S paddles back.
+>   - Ending Walk Around: every placed copy is shown again, no live copies are left and the map
+>     is unchanged.
+>   - No console errors. `sc2` and `mh1` still pass.
+>   - Not tested: a dedicated 0.3 m step. It goes through the same "top above the allowance"
+>     check as the kerb.
 
 **Getting on.**
 - Near an unfolded scooter (within 1.5 m, in front of you) the reticle says **E: ride**.

@@ -46,11 +46,24 @@
   let pose = null, poseA = null, poseB = null, mats = null;
   const anim = { cur: null, prev: null, fade: 1, jump: null };
   let stander = null, waterList = null, docDirty = true;
-  let index = null, indexSig = '', sigT = 0;
+  let index = null, indexSig = '', sigT = 0, rideVer = -1;
+  const Rd = () => MB.ride; // riding a scooter (js/ride.js)
+  const riding = () => !!(Rd() && Rd().riding());
+  // what the walker bumps into: the 3D view's meshes, and scooters left standing (live copies)
+  const colliders = () => (Rd() ? host.colliders().concat(Rd().colliders()) : host.colliders());
 
   const isWalking = () => W.state === 'walking';
   W.active = isWalking;
   W.where = () => ({ x: me.x, y: me.y, z: me.z, ground: me.ground }); // for tests and the console
+  // stand somewhere else at once (tests and the console; not while riding)
+  W.goTo = (x, y, heading) => {
+    if (!isWalking() || (MB.ride && MB.ride.riding())) return false;
+    me.x = x; me.y = y; me.vx = me.vy = me.vz = 0;
+    if (heading != null) me.heading = heading;
+    buildIndex(x, y);
+    me.z = groundAt(x, y, Math.max(me.z, host.meshGroundAt(x, y)) + 1, 2);
+    return true;
+  };
 
   // ---- the person ------------------------------------------------------------------------------
   function newPerson() {
@@ -229,7 +242,7 @@
     };
     const v = new THREE.Vector3(), I4 = new THREE.Matrix4(), IM = new THREE.Matrix4();
     let work = 0;
-    for (const m of host.colliders()) {
+    for (const m of colliders()) {
       const g = m.geometry, pos = g && g.attributes.position;
       if (!pos) continue;
       if (g.boundingBox == null) g.computeBoundingBox();
@@ -306,10 +319,17 @@
   }
   function collidersSig() {
     let s = '';
-    for (const m of host.colliders()) s += m.geometry.uuid.slice(0, 8);
+    for (const m of colliders()) s += m.geometry.uuid.slice(0, 8);
     return s;
   }
   function keepIndex(dt) {
+    // a scooter got on, off, or put down somewhere new: its triangles (or its old place's) are
+    // out of date now, not in a moment
+    if (Rd() && Rd().version() !== rideVer) {
+      rideVer = Rd().version();
+      indexSig = collidersSig();
+      return buildIndex(me.x, me.y);
+    }
     sigT -= dt;
     if (sigT <= 0) {
       sigT = 0.75;
@@ -475,6 +495,7 @@
     keys.clear();
     strafe = false;
     if (document.pointerLockElement) document.exitPointerLock();
+    if (Rd()) Rd().end(); // every scooter back where it was placed
     if (group && group.parent) group.parent.remove(group);
     if (mesh) { group.remove(mesh); mesh.geometry.dispose(); mesh = null; }
     index = null;
@@ -502,6 +523,11 @@
     if (live.textured) live.setGhost(false); else mesh.material = bodyMat;
     mesh.castShadow = true;
     mesh.visible = true;
+    if (Rd()) {
+      Rd().attach({ THREE, host, me, view, keys, groundAt, pushOut, waterAt, offMap, standAt, stander: (x, y) => stander(x, y) });
+      Rd().begin();
+      rideVer = Rd().version();
+    }
     buildIndex(me.x, me.y);
     indexSig = collidersSig();
     me.z = groundAt(me.x, me.y, me.z, STEP);
@@ -626,6 +652,7 @@
       const k = 0.0022 * (set.sens || 1);
       view.yaw += e.movementX * k;
       view.pitch -= e.movementY * k * (set.invert ? -1 : 1);
+      if (e.movementX || e.movementY) view.lookedAt = performance.now();
     }
   }
 
@@ -646,6 +673,9 @@
     // the first Esc frees the mouse (the browser does that); only a later one stops
     if (k === 'escape') { if (!locked && performance.now() - unlockedAt > 400) W.stop(); return; }
     if (k === 'v') return W.setView(set.view === 'first' ? 'third' : 'first');
+    if (k === 'e') { if (Rd()) Rd().use(); return; } // get on / off a scooter
+    if (k === 'f') { if (Rd()) Rd().fold(); return; } // fold / unfold one
+    if (riding() && (k === 'r' || k === ' ')) return; // (no new person, no jumping, while riding)
     if (k === 'r') return W.another();
     if (k === ' ') { jump(); return; }
     keys.add(k);
@@ -720,6 +750,17 @@
     }
     return false;
   }
+  // can the walker stand at (x, y), coming from height z? the height there, or null (getting off a scooter)
+  function standAt(x, y, z) {
+    if (offMap(x, y)) return null;
+    const g = groundAt(x, y, z, STEP);
+    if (g > z + STEP) return null;
+    const [px, py] = pushOut(x, y, RADIUS, SLICES.map((s) => g + s));
+    if (Math.hypot(px - x, py - y) > 0.1) return null;
+    if (rayHit(x, y, g + 0.05, 0, 0, 1, 1.6) < 1.6) return null;
+    if (waterAt(x, y) - g > DEEP) return null;
+    return g;
+  }
   function tryMove(nx, ny, step) {
     // walls and trunks first, then can we stand there?
     let [x, y] = pushOut(nx, ny, RADIUS, SLICES.map((s) => me.z + s));
@@ -764,6 +805,10 @@
     }
     keepIndex(dt);
     view.pitch = U.clamp(view.pitch, set.view === 'first' ? -1.45 : -1.2, set.view === 'first' ? 1.45 : 0.9);
+    if (riding() !== wasRiding) { wasRiding = riding(); host.refreshHud(); } // (the help line)
+    if (riding()) return rideTick(dt);
+    if (Rd()) Rd().idle(dt);
+    showPrompt();
     // what the keys ask for, relative to where you look
     const f = [Math.sin(view.yaw), Math.cos(view.yaw)], rt = [Math.cos(view.yaw), -Math.sin(view.yaw)];
     let mx = 0, my = 0;
@@ -857,12 +902,53 @@
     mesh.position.set(me.x, me.z - rise, -me.y);
     mesh.rotation.y = faceAngle(me.heading);
     mesh.visible = set.view !== 'first';
-    // keep the shadow camera and the orbit state in step with the walker
+    syncCam();
+  };
+  // keep the shadow camera and the orbit state in step with the walker
+  function syncCam() {
     host.cam.yaw = view.yaw;
     host.cam.pitch = view.pitch;
     host.cam.px = me.x; host.cam.pz = -me.y; host.cam.py = me.z + 1.5;
     host.cam.dist = set.view === 'first' ? 2 : Math.max(2, set.arm || 4);
-  };
+  }
+  // on a scooter: ride.js moves it and says where the rider stands (a three.js matrix)
+  function rideTick(dt) {
+    const r = Rd().tick(dt);
+    play('idle', 1); // (the riding stance comes with step 4)
+    animate(dt);
+    drawnRise = 0;
+    if (r.done) {
+      mesh.matrixAutoUpdate = true;
+      mesh.position.set(me.x, me.z, -me.y);
+      mesh.rotation.set(0, faceAngle(me.heading), 0);
+    } else {
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.copy(r.m);
+      mesh.matrixWorldNeedsUpdate = true;
+      // the camera swings back behind the scooter a moment after the mouse stops looking
+      const st = Rd().state().scooters.find((s) => s.live && Math.hypot(s.mid[0] - me.x, s.mid[1] - me.y) < 2);
+      if (st && set.view !== 'first' && performance.now() - (view.lookedAt || 0) > 1000 && Math.abs(st.v) > 0.3) {
+        let dy = Math.atan2(Math.cos(st.hd), Math.sin(st.hd)) - view.yaw;
+        while (dy > Math.PI) dy -= 2 * Math.PI;
+        while (dy < -Math.PI) dy += 2 * Math.PI;
+        view.yaw += dy * Math.min(1, dt * 2.2);
+        view.pitch += (-0.22 - view.pitch) * Math.min(1, dt * 1.5);
+      }
+    }
+    mesh.visible = set.view !== 'first';
+    showPrompt();
+    syncCam();
+  }
+  // what E / F would do here (a scooter near), or why not
+  let promptEl = null, promptText = null, wasRiding = false;
+  function showPrompt() {
+    const t = Rd() ? Rd().prompt() : '';
+    if (!promptEl || !promptEl.isConnected) { promptEl = host.renderer.domElement.parentElement && host.renderer.domElement.parentElement.querySelector('.walk-prompt'); promptText = null; }
+    if (!promptEl || t === promptText) return;
+    promptText = t;
+    promptEl.textContent = t;
+    promptEl.style.display = t ? '' : 'none';
+  }
   // map heading (radians, 0 = east, counter-clockwise) -> three.js rotation.y for a model facing +z
   function faceAngle(hd) {
     // forward after rotation.y = a is (sin a, 0, cos a) in three = (sin a, -cos a) on the map
@@ -881,10 +967,16 @@
       const lx = (Wm[hb] * e[0] + Wm[hb + 4] * e[1] + Wm[hb + 8] * e[2] + Wm[hb + 12]) * s;
       const ly = (Wm[hb + 1] * e[0] + Wm[hb + 5] * e[1] + Wm[hb + 9] * e[2] + Wm[hb + 13]) * s;
       const lz = (Wm[hb + 2] * e[0] + Wm[hb + 6] * e[1] + Wm[hb + 10] * e[2] + Wm[hb + 14]) * s;
-      // the model's local frame -> the world (turned by the body's heading)
-      const a = mesh.rotation.y, cs = Math.cos(a), sn = Math.sin(a);
-      const wx = me.x + lx * cs + lz * sn, wy = me.z - drawnRise + ly, wz = -me.y - lx * sn + lz * cs;
-      camera.position.set(wx + dir[0] * 0.06, wy, wz + dir[2] * 0.06);
+      if (riding()) {
+        // on a scooter the body is placed by its matrix (leaning with it)
+        const p = new THREE.Vector3(lx, ly, lz).applyMatrix4(mesh.matrix);
+        camera.position.set(p.x + dir[0] * 0.06, p.y, p.z + dir[2] * 0.06);
+      } else {
+        // the model's local frame -> the world (turned by the body's heading)
+        const a = mesh.rotation.y, cs = Math.cos(a), sn = Math.sin(a);
+        const wx = me.x + lx * cs + lz * sn, wy = me.z - drawnRise + ly, wz = -me.y - lx * sn + lz * cs;
+        camera.position.set(wx + dir[0] * 0.06, wy, wz + dir[2] * 0.06);
+      }
       camera.near = 0.06;
     } else {
       // over the shoulder: a little up and to the right of the head, pulled in by walls
@@ -906,7 +998,12 @@
       camera.position.set(cx, ch, -cy);
       camera.near = 0.1;
     }
+    // a hard stop on a scooter: a short jolt
+    const bump = Rd() ? Rd().bump() : 0;
+    if (bump > 0) camera.position.y += Math.sin(performance.now() / 22) * 0.05 * bump;
     camera.lookAt(camera.position.x + dir[0], camera.position.y + dir[1], camera.position.z + dir[2]);
+    // first person on a scooter: the view leans with it (positive lean is to the right)
+    if (riding() && set.view === 'first') camera.rotateZ(-Rd().lean() * Math.PI / 180 * 0.7);
     camera.far = 6500;
     camera.updateProjectionMatrix();
     return true;
@@ -932,8 +1029,9 @@
         h('button', { class: 'chip', title: 'Add this person to the map\'s people, to edit or place with the Objects tool', onclick: () => W.keep() }, 'Keep this person'),
         h('button', { class: 'chip', title: 'Back to the orbit camera where you left it (Esc)', onclick: () => W.stop() }, 'Stop walking')),
       set.view === 'first' && locked ? h('div', { class: 'walk-dot' }) : null,
+      h('div', { class: 'walk-prompt', style: 'display:none' }),
       !locked ? h('div', { class: 'walk-lock' }, performance.now() - lockRefusedT < 3000 ? 'The browser needs a moment: click the view again' : 'Click the view to look around with the mouse') : null,
-      h('div', { class: 'v3-help' }, 'Mouse: look · W A S D: walk · Shift: run · Space: jump · V: first / third person · wheel: zoom · hold right button: face the camera · R: another person · Esc: free the mouse, Esc again: stop'),
+      h('div', { class: 'v3-help' }, riding() ? 'On a scooter · W: go · S: brake (stopped: back) · A D: steer · mouse: look · E: get off · V: first / third person · wheel: zoom · Esc: free the mouse, Esc again: stop' : 'Mouse: look · W A S D: walk · Shift: run · Space: jump · E: ride a scooter · F: fold one · V: first / third person · wheel: zoom · hold right button: face the camera · R: another person · Esc: free the mouse, Esc again: stop'),
     ];
   };
 })();
