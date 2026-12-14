@@ -309,8 +309,26 @@
     const t = l2 ? U.clamp(((px - f.ax) * dx + (py - f.ay) * dy) / l2, 0, 1) : 0;
     return Math.hypot(px - f.ax - dx * t, py - f.ay - dy * t);
   }
+  // Farmland (the northeast packs: a pack with building types marked inland for this use and
+  // density). Along such a zone the lots inland are not cut at the usual width: each run of them
+  // becomes one or more farms, FARM_WIDTH wide and up to FARM_DEPTH deep (ground shared halfway
+  // with any street behind), and a run too short for a farm (under FARM_MIN) one roadside place:
+  // a country store, a delivery depot, the last gas before the long road. Lots near water
+  // (buildings.js nearWater, looking from the whole depth a farm would take) keep the usual cut
+  // for the boatyards and fisheries. Each lot records which it is (lot.land: farm | stop | coast).
+  Z.FARM_DEPTH = 180;
+  Z.FARM_MIN = 100;
+  Z.FARM_WIDTH = [120, 200];
+  Z.farmland = function (zone) {
+    if (!zone || zone.single || zone.use !== 'industrial' || zone.density !== 'low') return false;
+    const bid = Z.biomeOf(zone);
+    return !!bid && D.list('styleLibrary.buildingTypes').some((t) => t.inland && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density));
+  };
+  // how far back a zone's lots may reach
+  Z.reachOf = (zone) => (Z.farmland(zone) ? Math.max(zone.depth || 0, Z.FARM_DEPTH) : zone.depth || 60);
   // How deep a lot may reach at station s of its street before the ground belongs to a street behind.
-  function reach(zone, g, s, off, fronts) {
+  function reach(zone, g, s, off, fronts, maxD) {
+    const full = maxD || zone.depth;
     const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * zone.side, ny = p.tx * zone.side;
     const fx = p.x + nx * off, fy = p.y + ny * off;
     const ok = (d) => {
@@ -318,9 +336,9 @@
       for (const f of fronts) if (f.nx * nx + f.ny * ny < -0.3 && distToPiece(x, y, f) < d) return false;
       return true;
     };
-    if (ok(zone.depth)) return zone.depth;
-    let lo = 0, hi = zone.depth;
-    for (let d = 2; d <= zone.depth; d += 2) {
+    if (ok(full)) return full;
+    let lo = 0, hi = full;
+    for (let d = 2; d <= full; d += 2) {
       if (!ok(d)) { hi = d; break; }
       lo = d;
     }
@@ -347,12 +365,13 @@
     const width = Z.spec(zone.use, zone.density, Z.biomeOf(zone)).width;
     const lots = [];
     // only the fronts that could come within reach of this band
-    const bb = G.bbox(band, zone.depth + 2);
+    const farmland = Z.farmland(zone), FD = farmland ? Z.reachOf(zone) : zone.depth;
+    const bb = G.bbox(band, FD + 2);
     const near = (fronts || []).filter((f) => f.zone !== zone.id && Math.max(f.ax, f.bx) >= bb[0] && Math.min(f.ax, f.bx) <= bb[2] && Math.max(f.ay, f.by) >= bb[1] && Math.min(f.ay, f.by) <= bb[3]);
     const depths = new Map();
-    const depthAt = (st) => {
-      const k = Math.round(st * 100);
-      if (!depths.has(k)) depths.set(k, near.length ? reach(zone, g, st, off, near) : zone.depth);
+    const depthAt = (st, dd) => {
+      const k = Math.round(st * 100) + '|' + (dd || zone.depth);
+      if (!depths.has(k)) depths.set(k, near.length ? reach(zone, g, st, off, near, dd) : dd || zone.depth);
       return depths.get(k);
     };
     // Heavy industry now and then takes two lots as one (a distribution center's ground): the
@@ -377,13 +396,44 @@
     }
     const spans = [];
     const pairs = zone.use === 'industrial' && zone.density === 'high' && !zone.single && MB.buildings;
-    for (let k = 0; k < pieces.length; k++) {
+    if (farmland && MB.buildings) {
+      // farmland: near water each piece stays a lot; inland, runs of pieces join into farms
+      const Bd = MB.buildings, quadAt = (a, b, d) => [...line(a, b, off), ...line(a, b, off + d).reverse()];
+      const wet = pieces.map((q) => Bd.nearWater({ polygon: quadAt(q.s0, q.s1, FD) }));
+      for (let k = 0; k < pieces.length; ) {
+        if (wet[k]) {
+          spans.push({ i: pieces[k].i, s0: pieces[k].s0, s1: pieces[k].s1, land: 'coast' });
+          k++;
+          continue;
+        }
+        let e = k;
+        while (e + 1 < pieces.length && !wet[e + 1]) e++;
+        const run = pieces.slice(k, e + 1), len = run[run.length - 1].s1 - run[0].s0;
+        if (len < Z.FARM_MIN) spans.push({ i: run[0].i, s0: run[0].s0, s1: run[run.length - 1].s1, land: 'stop' });
+        else {
+          // farms about FARM_WIDTH wide, the street deciding the width the same way every time
+          const t = (Bd.hash(zone.id + '|farm|' + run[0].i) >>> 0) / 4294967296, want = Z.FARM_WIDTH[0] + t * (Z.FARM_WIDTH[1] - Z.FARM_WIDTH[0]);
+          const n = Math.max(1, Math.min(run.length, Math.round(len / want)));
+          let j = 0;
+          for (let f = 0; f < n; f++) {
+            const end = run[0].s0 + (len * (f + 1)) / n, first = run[j];
+            while (j + 1 < run.length && (f === n - 1 || run[j].s1 < end - 1)) j++;
+            const last = f === n - 1 ? run[run.length - 1] : run[j];
+            spans.push({ i: first.i, s0: first.s0, s1: last.s1, land: 'farm' });
+            j++;
+            if (j >= run.length) break;
+          }
+        }
+        k = e + 1;
+      }
+    }
+    for (let k = 0; k < pieces.length && !(farmland && MB.buildings); k++) {
       const q = pieces[k], big = pairs && k + 1 < pieces.length && (MB.buildings.hash(zone.id + '|big|' + q.i) >>> 0) / 4294967296 < 0.3;
       spans.push({ i: q.i, s0: q.s0, s1: big ? pieces[k + 1].s1 : q.s1, big });
       if (big) k++;
     }
-    for (const { i, s0, s1, big } of spans) {
-      const front = line(s0, s1, off);
+    for (const { i, s0, s1, big, land } of spans) {
+      const front = line(s0, s1, off), dd = land === 'farm' ? FD : zone.depth;
       const probe = sideLine(g, zone.side, (s0 + s1) / 2, (s0 + s1) / 2, off + 2)[0];
       let quad = null;
       if (near.length) {
@@ -392,9 +442,9 @@
         let full = true, sum = 0;
         for (let q = 0; q <= m; q++) {
           st.push(s0 + ((s1 - s0) * q) / m);
-          dp.push(depthAt(st[q]));
+          dp.push(depthAt(st[q], dd));
           sum += dp[q];
-          if (dp[q] < zone.depth) full = false;
+          if (dp[q] < dd) full = false;
         }
         if (!full) {
           if (sum / (m + 1) < MIN_LOT_DEPTH) continue; // too shallow for a house: left as open ground
@@ -410,7 +460,7 @@
           quad = [...fr, ...slim.reverse()];
         }
       }
-      lots.push({ index: i, big, quad: quad || [...front, ...line(s0, s1, off + zone.depth).reverse()], front: [front[0], front[front.length - 1]], probe, squeezed: !!quad, plump: (2 * (s1 - s0) / (big ? 2 : 1) * zone.depth) / ((s1 - s0) / (big ? 2 : 1) + zone.depth) });
+      lots.push({ index: i, big, land, quad: quad || [...front, ...line(s0, s1, off + dd).reverse()], front: [front[0], front[front.length - 1]], probe, squeezed: !!quad, plump: (2 * (s1 - s0) / (big ? 2 : 1) * dd) / ((s1 - s0) / (big ? 2 : 1) + dd) });
     }
     return { band, lots };
   }
@@ -430,7 +480,7 @@
     const grow = (b) => (region = region ? [Math.min(region[0], b[0]), Math.min(region[1], b[1]), Math.max(region[2], b[2]), Math.max(region[3], b[3])] : b.slice());
     for (const zone of zones) {
       const seg = R.seg(zone.segment);
-      if (seg) grow(G.bbox(R.geo(seg).poly, R.dims(seg).total / 2 + (zone.depth || 60) + 20));
+      if (seg) grow(G.bbox(R.geo(seg).poly, R.dims(seg).total / 2 + Z.reachOf(zone) + 20));
     }
     region = region || [0, 0, 0, 0];
     const fixedLots = D.list(LOTS).filter((l) => !dirtyIds.has(l.zone) && !adriftIds.has(l.id) && G.boxOverlap(boxOfLot(l), region));
@@ -455,7 +505,7 @@
     const fronts = frontsOf(D.list(ZONES).filter((z) => {
       const sg = R.seg(z.segment);
       if (!sg) return false;
-      const b = R.geo(sg).bbox, pad = R.dims(sg).total / 2 + (z.depth || 60) + 2;
+      const b = R.geo(sg).bbox, pad = R.dims(sg).total / 2 + Z.reachOf(z) + 2;
       return b[2] + pad >= region[0] && b[0] - pad <= region[2] && b[3] + pad >= region[1] && b[1] - pad <= region[3];
     }));
     for (const zone of zones) {
@@ -538,6 +588,7 @@
         }
         const patch = { polygon, front: P.round(cand.front), frontageSegment: zone.segment, zone: zone.id };
         if (cand.big || (cand.keep && (D.get(LOTS, cand.keep) || {}).big)) patch.big = !!cand.big;
+        if (cand.land || (cand.keep && (D.get(LOTS, cand.keep) || {}).land)) patch.land = cand.land || undefined;
         if (cand.keep && D.get(LOTS, cand.keep)) {
           D.update(LOTS, cand.keep, patch);
           claimed.add(cand.keep);
@@ -664,7 +715,7 @@
     // zone that has gone or changed frees or takes ground from the streets backing onto it
     for (const z of dirty) {
       const zs = R.seg(z.segment);
-      if (zs) more.push(G.bbox(R.geo(zs).poly, R.dims(zs).total / 2 + (z.depth || 40) + 4));
+      if (zs) more.push(G.bbox(R.geo(zs).poly, R.dims(zs).total / 2 + (Z.farmland(z) ? Z.reachOf(z) : z.depth || 40) + 4));
     }
     more.push(...boxes);
     const dirtySet = new Set(dirty);

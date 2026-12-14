@@ -5120,6 +5120,12 @@
       geo.box(c[0], g + o.h + 0.04, -c[1], 0.025, 0.05, 0.025, angV, col(0x4a5a2a));
       return;
     }
+    if (o.t === 'cornrow') {
+      // a row of corn, head high: green stalks, the tassels gold along the top
+      geo.box(c[0], g + o.h * 0.45, -c[1], hx, o.h * 0.45, hz, angV, k);
+      geo.box(c[0], g + o.h * 0.95, -c[1], hx * 0.6, o.h * 0.05, hz, angV, col(0xb8a24a));
+      return;
+    }
     if (o.t === 'bin') {
       // a wooden bulk bin heaped with apples (or a crate of berries)
       geo.box(c[0], g + o.h / 2, -c[1], hx, o.h / 2, hz, angV, col(0x9a7a4c));

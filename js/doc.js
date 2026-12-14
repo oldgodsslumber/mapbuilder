@@ -82,19 +82,22 @@
   };
   const MIGRATIONS = {
     // 31 -> 32: farms in the northeast packs. A low industrial lot near water stays a boatyard or
-    // fishery (those types are marked coast); inland it becomes a farm (apple orchard, pumpkin
-    // patch, Christmas tree farm, berry farm, plant nursery, hay barn). Industry picks again.
+    // fishery (those types are marked coast); inland, runs of lots join into farms (apple orchard,
+    // pumpkin patch, Christmas tree farm, berry farm, plant nursery, hay barn) and a run too short
+    // for one becomes a roadside place (country store, delivery depot, last-stop gas). Lots are
+    // laid out again and industry picks its types again.
     31(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
       const d = MB.defaults.styleLibrary().buildingTypes; // (the current ids: 30 -> 31 has run)
       for (const e of d) {
-        if (e.id.startsWith('farm-') && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+        if ((e.inland || e.roadside) && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
         if (e.coast) for (const x of lib.buildingTypes) if (x.id === e.id && x.coast == null) x.coast = true;
       }
       if ((w.buildings || []).length && (w.zones || []).some((z) => z.use === 'industrial' && z.density === 'low')) {
         w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'industrial'])];
         w.pendingRelook = true;
+        w.pendingRelot = true; // farms take runs of lots: the zones lay their lots out again
       }
     },
     // 30 -> 31: the regional pack called Old Town Marblehead is now Northeast Colonial (it stands

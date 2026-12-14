@@ -37,7 +37,7 @@ harness.
 
 | Test | Covers |
 | --- | --- |
-| `farms` | Northeast low industrial: boatyards and fisheries near water, farms inland (orchard, pumpkins, Christmas trees, berries, nursery, hay), each farm's layout, the old-map migration, 3D screenshots. |
+| `farms` | Northeast low industrial: boatyards and fisheries near water; inland, runs of lots joined into big farms (lanes, fields, crop mixes) and short runs as roadside places; the old-map migration; 3D screenshots. |
 | `kerb-sides` | Sidewalk backs, ends, junction corners and footpath edges have side faces (screenshots). |
 | `pack-rename` | The regional-pack rename migrates old saved maps (run on copies). |
 | `people-base` | Base body in the Person Builder: textured preview, sliders, woman, on the map, walking, export. |

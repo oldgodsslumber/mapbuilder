@@ -124,11 +124,17 @@
       });
       if (fits.length) cands = fits;
     }
-    // In the northeast packs a low industrial lot near water is a boatyard or fishery (type.coast);
-    // inland it is a farm (type.inland): an orchard, a pumpkin patch, a Christmas tree farm...
-    if (zone.density === 'low' && cands.some((c) => { const t = D.get(TYPES, c.v) || {}; return t.coast || t.inland; })) {
-      const near = B.nearWater(lot), keep = cands.filter((c) => { const t = D.get(TYPES, c.v) || {}; return near ? !t.inland : !t.coast; });
-      if (keep.length) cands = keep;
+    // Farmland (the northeast packs' low industry, zones.js Z.farmland): a lot near water is a
+    // boatyard or fishery (type.coast); inland a farm (type.inland: an orchard, a pumpkin patch, a
+    // Christmas tree farm...) on the big lots the zone lays out for them (lot.land 'farm'), or on a
+    // run too short for a farm a roadside place (type.roadside: a country store, a delivery depot,
+    // the last gas before the long road: lot.land 'stop').
+    if (cands.some((c) => { const t = D.get(TYPES, c.v) || {}; return t.coast || t.inland || t.roadside; })) {
+      const land = lot.land || (zone.density === 'low' ? (B.nearWater(lot) ? 'coast' : 'farm') : null);
+      if (land) {
+        const keep = cands.filter((c) => B.fitsLand(D.get(TYPES, c.v) || {}, land));
+        if (keep.length) cands = keep;
+      }
     }
     // a type built out over the water (type.waterfront: a fish pier) only where the lot runs down to it
     if (cands.some((c) => !!(D.get(TYPES, c.v) || {}).waterfront)) {
@@ -138,6 +144,8 @@
     return cands.length ? B.pick(B.rng(seed, 'type'), cands) : types[0].id;
   };
 
+  // Does a building type belong on this sort of farmland lot (lot.land, zones.js)?
+  B.fitsLand = (t, land) => (land === 'farm' ? !!t.inland : land === 'stop' ? !!t.roadside : land === 'coast' ? !t.inland && !t.roadside : true);
   // Does the water come up to the back of this lot? Looks from the middle of the lot out past its
   // back line (up to 40 m) for ground under the sea or inside a pond, river or bay drawn as water.
   // {a, u, v, len, back, start}: the lot's frame (a on the street line, u along it, v into the lot),
@@ -174,12 +182,15 @@
     if (!lot || !lot.polygon || lot.polygon.length < 3) return false;
     const tv = MB.terrain ? MB.terrain.version : 0, c = NEAR.get(lot.polygon);
     if (c && c.wv === waterVersion && c.tv === tv) return c.value;
-    const wet = wetTest(), m = P.centroid(lot.polygon), R = B.NEAR_WATER;
-    let value = lot.polygon.some((p) => wet(p[0], p[1])) || wet(m[0], m[1]);
+    // from the middle and the corners (a deep farm lot's front can be near a pond its middle isn't)
+    const wet = wetTest(), R = B.NEAR_WATER, pl = lot.polygon, step = Math.max(1, Math.ceil(pl.length / 6));
+    const from = [P.centroid(pl)];
+    for (let i = 0; i < pl.length; i += step) from.push(pl[i]);
+    let value = from.some((p) => wet(p[0], p[1]));
     for (let r = 15; !value && r <= R; r += 15) {
-      const n = Math.max(12, Math.round(r / 6));
-      for (let i = 0; i < n && !value; i++) {
-        const a = (i / n) * 2 * Math.PI;
+      const n = Math.max(10, Math.round(r / 8));
+      for (const m of from) for (let i = 0; i < n && !value; i++) {
+        const a = ((i + (r / 15) * 0.37) / n) * 2 * Math.PI;
         if (wet(m[0] + Math.cos(a) * r, m[1] + Math.sin(a) * r)) value = true;
       }
     }
@@ -1247,7 +1258,8 @@
         dirty.add(b.id);
         // a lot that became a double lot, or stopped being one, wants a type made for it
         const ty = B.type(b.buildingType);
-        if (!b.manual && !b.designId && lot.zone && ty && !!ty.bigLot !== !!lot.big) {
+        // and so does a farmland lot that changed what it is (lot.land: farm, roadside stop, coast)
+        if (!b.manual && !b.designId && lot.zone && ty && (!!ty.bigLot !== !!lot.big || (lot.land && !B.fitsLand(ty, lot.land)))) {
           const nt = B.typeFor(lot, b.seed);
           if (nt !== b.buildingType) D.update(BUILD, b.id, { buildingType: nt });
         }
