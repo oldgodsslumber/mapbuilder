@@ -638,10 +638,19 @@
     }
   }
 
+  // whether there is water to see (a pond, a river, or ground below the sea): it ripples, so an idle
+  // view still redraws it a little more often (frame(), IDLE_FPS)
+  let waterShown = false;
   function rebuildWater() {
     clear(groups.water);
+    waterShown = false;
     if (!Tn.exists()) return;
     const e = Tn.extent(), sea = Tn.seaLevel(), size = (e[2] - e[0]) * 3;
+    waterShown = D.list('water').length > 0 || (() => {
+      const H = Tn.heights();
+      for (let i = 0; i < H.length; i++) if (H[i] < sea) return true;
+      return false;
+    })();
     const g = new THREE.PlaneGeometry(size, size);
     g.rotateX(-Math.PI / 2);
     const plane = new THREE.Mesh(g, waterMat(sea));
@@ -6843,6 +6852,28 @@
 
   const mats = {};
   let lastT = 0, frames_ = 0, fpsT = 0;
+  // Drawing only when something changed. Anything happening (the camera moving, the scene being
+  // built, walking, a change to the map, the mouse or keys in use) draws every frame, and keeps on
+  // for a second after; otherwise the view is idle and is drawn only IDLE_FPS times a second, which
+  // still catches anything that changes without telling (a model or texture finishing loading)
+  // and keeps the water moving. V3.wake() asks for full speed again.
+  const IDLE_FPS = { water: 15, dry: 3 }, AWAKE_MS = 1000;
+  let awakeUntil = 0, lastDraw = 0;
+  const camSeen = new Float64Array(18);
+  V3.wake = () => (awakeUntil = performance.now() + AWAKE_MS);
+  V3.stats.draws = 0; // (drawn frames, for tests)
+  D.on('op', V3.wake);
+  D.on('load', V3.wake);
+  for (const ev of ['pointermove', 'pointerdown', 'wheel', 'keydown']) window.addEventListener(ev, V3.wake, { passive: true, capture: true });
+  // the camera as drawn last time; true when it has moved, turned or zoomed since
+  function cameraMoved(w, hh) {
+    const m = camera.matrixWorld.elements;
+    let moved = camSeen[16] !== camera.fov || camSeen[17] !== w * 100000 + hh;
+    for (let i = 0; i < 16; i++) if (camSeen[i] !== m[i]) (moved = true), (camSeen[i] = m[i]);
+    camSeen[16] = camera.fov;
+    camSeen[17] = w * 100000 + hh;
+    return moved;
+  }
   // the 3D host's size: w, h as last read, aw, ah as last applied to the renderer
   const sizeSeen = { host: null, stale: true, w: 1, h: 1, aw: 0, ah: 0, ro: null };
   if (typeof ResizeObserver === 'function') sizeSeen.ro = new ResizeObserver(() => (sizeSeen.stale = true));
@@ -6876,7 +6907,7 @@
       renderer.setSize(w, hh, true);
       camera.aspect = w / hh;
     }
-    sync();
+    const built = sync();
     if (MB.walk && MB.walk.state !== 'off') MB.walk.tick(dt);
     if (!(MB.walk && MB.walk.state === 'walking')) moveKeys(dt);
     applyCamera();
@@ -6888,14 +6919,20 @@
     buildingLod();
     propDetail();
     for (const f of V3.frameHooks) f(dt);
+    camera.updateMatrixWorld();
+    if (cameraMoved(w, hh) || built || (MB.walk && MB.walk.state !== 'off')) V3.wake();
+    const idle = now > awakeUntil;
+    if (idle && now - lastDraw < 1000 / (waterShown ? IDLE_FPS.water : IDLE_FPS.dry)) return;
+    lastDraw = now;
     drawScene();
+    V3.stats.draws++;
     frames_++;
     if (now - fpsT > 500) {
       V3.stats.fps = Math.round((frames_ * 1000) / (now - fpsT));
       frames_ = 0;
       fpsT = now;
       const el = hud && hud.querySelector('.v3-stats');
-      if (el) el.textContent = `${V3.stats.fps} fps · ${(V3.stats.tris / 1000).toFixed(0)}k triangles`;
+      if (el) el.textContent = `${idle ? 'idle' : V3.stats.fps + ' fps'} · ${(V3.stats.tris / 1000).toFixed(0)}k triangles`;
     }
   }
 
