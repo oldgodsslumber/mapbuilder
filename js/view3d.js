@@ -8,6 +8,12 @@
   const h = U.h;
   const V3 = (MB.view3d = { mode: 'off', ready: false, flying: false, stats: { fps: 0, tris: 0, buildMs: 0 } });
   const CHUNK = 256; // meters, for buildings and trees
+  // The tile being built ([ix, iy] on the 256 m grid, the export's tiles.json grid) and the items
+  // that stand in it: the small things' builders (furniture, objects, poles, fences) draw only
+  // those (TILES_AND_INSTANCING_PLAN.md phase 2; see "tiles" below). null: the whole map.
+  let tileNow = null, tileItems = null;
+  const inTile = (x, y) => !tileNow || (Math.floor(x / CHUNK) === tileNow[0] && Math.floor(y / CHUNK) === tileNow[1]);
+  const tileList = (path) => tileItems || D.list(path);
   const TCH = 64; // terrain samples per ground chunk side
   let THREE = null, renderer, scene, camera, host, hud, raf = 0;
   const groups = {};
@@ -3936,7 +3942,7 @@
         flat.quad(P(um, a), P(r.u1, a), P(r.u1, b), P(um, b), k);
       }
     };
-    for (const b of D.list('buildings')) {
+    for (const b of tileList('buildings')) {
       const d = Fu.dress(b);
       if (!d) continue;
       const had = paveCache.get(d);
@@ -4032,7 +4038,7 @@
     const asphalt0 = col(0x5a5957), track0 = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
     const gravel = col(0x8e8676), rut = col(0x6f675a); // a boatyard's ground: crushed stone, rutted where the trailers run
     const black = col(0x1e1f21), steel = col(0x8b8e94), head = col(0xcfd2d6), tyre = col(0x232426), legs = col(0x55585c);
-    for (const b of D.list('buildings')) {
+    for (const b of tileList('buildings')) {
       const y = Fu.yard(b);
       if (!y) continue;
       const asphalt = y.gravel ? gravel : asphalt0, track = y.gravel ? rut : track0;
@@ -4152,7 +4158,7 @@
     const flatParts = [], solidParts = [], plantParts = [];
     gardenRecs = { bushes: [], flowers: [] };
     const mulch = col(0x4a3828), stem = col(0x3f6b32), pot = col(0x9c5a3c), soil = col(0x3a2c22), steel = col(0x2a2b2d), grillK = col(0x1f2022);
-    for (const b of D.list('buildings')) {
+    for (const b of tileList('buildings')) {
       const g = Gd.of(b);
       if (!g) continue;
       let had = gardenCache.get(g);
@@ -4469,7 +4475,7 @@
     solid.inst = {}; // boxes as placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
     const asphalt = col(0x4f5053), line = col(0xe6e4dc), walkK = col(0xb9b5ac), curbK = col(0xa8a49b), steel = col(0x8b8e94), head = col(0xcfd2d6), white = col(0xf2f1ec), dark = col(0x24272b);
-    for (const b of D.list('buildings')) {
+    for (const b of tileList('buildings')) {
       const y = Fu.pad(b);
       if (!y) continue;
       const vx = y.world(0, 1), v0w = y.world(0, 0), angV = Math.atan2(-(vx[0] - v0w[0]), -(vx[1] - v0w[1])), angU = angV + Math.PI / 2;
@@ -4612,7 +4618,7 @@
       for (const o of y.props) yardProp(solid, y, o, angV, gz, vehSinks);
     }
     // a golf clubhouse's carts and flagpole (furniture.js F.club), with or without a lot of its own
-    if (Fu.club) for (const b of D.list('buildings')) {
+    if (Fu.club) for (const b of tileList('buildings')) {
       const y = Fu.club(b);
       if (!y || !y.props.length) continue;
       const vx = y.world(0, 1), v0w = y.world(0, 0), angV = Math.atan2(-(vx[0] - v0w[0]), -(vx[1] - v0w[1]));
@@ -5175,7 +5181,7 @@
     if (!O || !AS) return;
     const standAt = objectStander();
     const flat = new Geo(), textured = new Map(), glass = new Geo(), paint = new Geo(), chrome = new Geo();
-    for (const o of D.list(O.PATH)) {
+    for (const o of tileList(O.PATH)) {
       const a = O.asset(o);
       if (!a) continue;
       const t = ((o.angle || 0) * Math.PI) / 180;
@@ -5208,8 +5214,12 @@
       g.computeBoundingSphere();
       add(g, objectMat(a));
     }
-    // textures of imported models no longer placed anywhere (each is this view's own copy)
-    const placed = new Set([...textured.keys()].map((a) => a.id));
+    // textures of imported models no longer placed anywhere (each is this view's own copy;
+    // a tile sees only its own objects, so the tile manager does this for the whole map)
+    if (tileNow) return;
+    dropUnplacedObjectMats(new Set([...textured.keys()].map((a) => a.id)));
+  }
+  function dropUnplacedObjectMats(placed) {
     for (const [id, had] of objectMats) {
       if (placed.has(id)) continue;
       if (had.mat.map) had.mat.map.dispose();
@@ -5226,11 +5236,12 @@
     const wood = col(0x5a4a3a), steel = col(0x8b8e94), wire = col(0x1c1d20), head = col(0xcfd2d6);
     // poles, their street lights, and the wires strung between them
     const byNode = new Map();
-    for (const seg of D.list(R.SEGS)) {
+    for (const seg of tileList(R.SEGS)) {
       const poles = Fu.polesOn(seg);
       if (!poles.length) continue;
       for (const p of poles) {
         p.z = meshGroundAt(p.x, p.y);
+        if (!inTile(p.x, p.y)) continue; // (its neighbour tile draws it; the wires still need it)
         const ang = Math.atan2(-p.ny, p.nx), hgt = p.wide ? 9 : 8.4, k = p.wide ? steel : wood, r = p.wide ? 0.09 : 0.13;
         solid.box(p.x, p.z + hgt / 2 - 0.2, -p.y, r, hgt / 2 + 0.2, r, ang, k);
         if (p.wires) solid.box(p.x, p.z + hgt - 0.5, -p.y, 1.1, 0.06, 0.07, ang, k); // crossarm, across the road
@@ -5270,7 +5281,7 @@
   // Two sagging wires between a pair of poles, as thin ribbons.
   function span(geo, a, b, k) {
     const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (len < 1) return;
+    if (len < 1 || !inTile((a.x + b.x) / 2, (a.y + b.y) / 2)) return;
     const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len, px = -dy, py = dx, N = 6, sag = Math.min(0.9, len * 0.015);
     for (const side of [-0.95, 0.95]) {
       for (let i = 0; i < N; i++) {
@@ -5585,14 +5596,15 @@
     bloomGeo.anc = []; // a flowering hedge's blooms give way to the close level's flowers (js/closeup.js)
     geo.inst = {}; // pickets, posts, rails: placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
     const steel = col(0x8f949a), stand = objectStander();
-    for (const f of [...D.list(Fe.FENCES), ...(MB.furniture && MB.furniture.yardFences ? MB.furniture.yardFences() : [])]) {
+    for (const f of tileItems || allFences()) {
       if (!f.points || f.points.length < 2) continue;
       const t = Fe.type(f), h = Fe.height(f), k = col(t.color), w = t.width;
       let seed = 0;
       for (let i = 0; i < f.id.length; i++) seed = (seed * 31 + f.id.charCodeAt(i)) % 9973;
       if (t.kind === 'barrier') {
         // one continuous run along the whole line, standing on whatever is under it (a road, a
-        // sidewalk or the ground), mitred at its corners
+        // sidewalk or the ground), mitred at its corners (drawn by the tile of its first point)
+        if (!inTile(f.points[0][0], f.points[0][1])) continue;
         const run = [];
         for (let s = 0; s < f.points.length; s++) {
           const p = f.points[s], a = f.points[Math.max(0, s - 1)], b = f.points[Math.min(f.points.length - 1, s + 1)];
@@ -5625,6 +5637,12 @@
         if (len < 0.05) continue;
         const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = -ty, ny = tx, ang = Math.atan2(-ty, tx);
         const n = Math.max(1, Math.round(len / step));
+        // each stretch is drawn by the tile its middle is in (counting its bays all the same, so
+        // the rough walls' and hedges' wander stays put whichever tile draws it)
+        if (!inTile((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) {
+          idx += n;
+          continue;
+        }
         const st = [];
         for (let i = 0; i <= n; i++) {
           const x = p[0] + ((q[0] - p[0]) * i) / n, y = p[1] + ((q[1] - p[1]) * i) / n;
@@ -5714,6 +5732,199 @@
       groups.fences.add(m);
     }
   }
+
+  // every fence drawn: the map's own and the yards' and gardens' (furniture.js, garden.js)
+  const allFences = () => {
+    const Fe = MB.fences;
+    return Fe ? [...D.list(Fe.FENCES), ...(MB.furniture && MB.furniture.yardFences ? MB.furniture.yardFences() : [])] : [];
+  };
+
+  // ---- tiles: the small things, built near the camera (TILES_AND_INSTANCING_PLAN.md phase 2) ----
+  // Furniture (drives, yards, pads, gardens), placed objects, poles and fences are built one 256 m
+  // tile at a time by their own builders (run with tileNow / tileItems set), into a group of
+  // their own. Only tiles within reach of the camera are built, nearest first, a few milliseconds'
+  // worth a frame; tiles left far behind are let go. An edit rebuilds only the tiles whose
+  // signature changed: the items in the tile and its eight neighbours (a building's garden fence
+  // can reach next door), what was edited elsewhere that they all follow (roads, styles: the
+  // layer's epoch) and terrain changes over the tile.
+  const TILE_REACH = 1100; // metres from the camera to a tile's nearest edge
+  let tileRush = false; // build every wanted tile now, whatever the frame budget (snapshots, exports)
+  V3.allTiles = false; // every tile, whatever the distance (the engine cookbook, the glTF export)
+  const tileBumps = new Map(); // tile key -> terrain changes over it
+  const tKey = (ix, iy) => ix + ',' + iy;
+  const bldKey = (b) => {
+    const fp = b.resolved && b.resolved.footprint;
+    return fp && fp.length >= 3 ? chunkKey(fp[0][0], fp[0][1]) : null; // the buildings' own chunks
+  };
+  // item -> what it looks like, for the signatures: identity where the doc keeps it, else content
+  const idSig = (o) => idOf(o);
+  const fenceSig = (f) => f.id + ':' + (f.style || '') + ':' + (f.height || '') + ':' + f.points.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+  const tileLayers = {
+    furniture: {
+      group: 'furniture', own: /^buildings$/, build: rebuildFurniture,
+      bucket: (add) => { for (const b of D.list('buildings')) { const k = bldKey(b); if (k) add(k, b); } },
+      sig: (b) => idOf(b) + '.' + (b.resolved ? idOf(b.resolved) : 0) + '.' + padOf(b).toFixed(2),
+      recs: () => gardenRecs,
+    },
+    objects: {
+      group: 'furniture', own: /^objects$/, build: rebuildObjects,
+      bucket: (add) => { const O = MB.objects; if (O) for (const o of D.list(O.PATH)) add(chunkKey(o.x, o.y), o); },
+      sig: idSig,
+      planned: () => {
+        // textures of imported models no longer placed anywhere
+        const O = MB.objects;
+        if (O) dropUnplacedObjectMats(new Set(D.list(O.PATH).map((o) => O.asset(o)).filter((a) => a && a.textured).map((a) => a.id)));
+      },
+    },
+    poles: {
+      group: 'furniture', own: /^roads\.segments$/, build: rebuildPoles,
+      // a road's poles, and the wires carried on into the next road, within 80 m of its line
+      bucket: (add) => {
+        for (const seg of D.list(R.SEGS)) {
+          const bb = R.geo(seg).bbox;
+          if (!bb) continue;
+          for (let ix = Math.floor((bb[0] - 80) / CHUNK); ix <= Math.floor((bb[2] + 80) / CHUNK); ix++)
+            for (let iy = Math.floor((bb[1] - 80) / CHUNK); iy <= Math.floor((bb[3] + 80) / CHUNK); iy++) add(tKey(ix, iy), seg);
+        }
+      },
+      sig: idSig,
+    },
+    fences: {
+      // (yard and garden fences change with their building or lot: their content is the signature)
+      group: 'fences', own: /^fences$|^buildings$|^lots$/, build: rebuildFences,
+      // each stretch in the tile its middle is in (a barrier wholly in its first point's)
+      bucket: (add) => {
+        const Fe = MB.fences;
+        for (const f of allFences()) {
+          if (!f.points || f.points.length < 2) continue;
+          if (Fe.type(f).kind === 'barrier') { add(chunkKey(f.points[0][0], f.points[0][1]), f); continue; }
+          const seen = new Set();
+          for (let s = 0; s < f.points.length - 1; s++) {
+            const k = chunkKey((f.points[s][0] + f.points[s + 1][0]) / 2, (f.points[s][1] + f.points[s + 1][1]) / 2);
+            if (!seen.has(k)) seen.add(k), add(k, f);
+          }
+        }
+      },
+      sig: fenceSig,
+      recs: () => hedgeRecs,
+    },
+  };
+  for (const [name, L] of Object.entries(tileLayers)) Object.assign(L, { name, epoch: 0, want: new Map(), built: new Map() });
+  // what a layer wants now: per tile its items and signature
+  function planTiles(L) {
+    const items = new Map(), sigs = new Map();
+    L.bucket((k, o) => {
+      if (!items.has(k)) items.set(k, []), sigs.set(k, []);
+      items.get(k).push(o);
+      sigs.get(k).push(L.sig(o));
+    });
+    const own = new Map([...sigs].map(([k, list]) => [k, list.join('|')]));
+    L.want = new Map();
+    for (const [k, list] of items) {
+      const [ix, iy] = k.split(',').map(Number);
+      let sig = L.epoch + '#' + styleVersion + '#';
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        const n = tKey(ix + dx, iy + dy);
+        sig += (own.get(n) || '') + '/' + (tileBumps.get(n) || 0) + ';';
+      }
+      L.want.set(k, { items: list, sig, ix, iy });
+    }
+    // tiles with nothing in them any more go now
+    for (const k of [...L.built.keys()]) if (!L.want.has(k)) dropTile(L, k);
+    if (L.planned) L.planned();
+  }
+  function dropTile(L, k) {
+    const t = L.built.get(k);
+    if (!t) return;
+    L.built.delete(k);
+    t.group.parent && t.group.parent.remove(t.group);
+    t.group.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.isInstancedMesh) o.dispose();
+    });
+    if (L.name === 'furniture') gardenGen++; // (the close level looks again)
+    else if (L.name === 'fences') hedgeGen++;
+  }
+  function buildTile(L, k, w) {
+    const grp = new THREE.Group(), real = groups[L.group];
+    grp.name = L.name + ':' + k;
+    grp.userData.tile = k;
+    groups[L.group] = grp;
+    tileNow = [w.ix, w.iy];
+    tileItems = w.items;
+    try {
+      L.build();
+    } finally {
+      groups[L.group] = real;
+      tileNow = tileItems = null;
+    }
+    const recs = L.recs ? L.recs() : null;
+    dropTile(L, k);
+    real.add(grp);
+    L.built.set(k, { sig: w.sig, group: grp, recs });
+  }
+  // the tiles that should be built and are not (or are out of date), nearest first
+  function tilesToBuild() {
+    const out = [], cp = camera ? camera.position : null;
+    const cx = cp ? cp.x : 0, cy = cp ? -cp.z : 0, reach = TILE_REACH + (cp ? Math.max(0, cp.y) : 0);
+    for (const L of Object.values(tileLayers)) {
+      for (const [k, w] of L.want) {
+        const dx = Math.max(w.ix * CHUNK - cx, 0, cx - (w.ix + 1) * CHUNK), dy = Math.max(w.iy * CHUNK - cy, 0, cy - (w.iy + 1) * CHUNK), d = Math.hypot(dx, dy);
+        const b = L.built.get(k);
+        if (!V3.allTiles && d > reach) {
+          if (b && d > reach * 1.3 + CHUNK) dropTile(L, k); // far behind now: let it go
+          continue;
+        }
+        if (!b || b.sig !== w.sig) out.push([d, L, k, w]);
+      }
+    }
+    return out.sort((a, b) => a[0] - b[0]);
+  }
+  // build some of them: until the budget is spent (the first tile always)
+  function stepTiles(budgetMs) {
+    const list = tilesToBuild();
+    const t0 = performance.now();
+    for (const [, L, k, w] of list) {
+      buildTile(L, k, w);
+      if (!tileRush && performance.now() - t0 > budgetMs) break;
+    }
+    return list.length > 0;
+  }
+  V3.tileStats = () => Object.fromEntries(Object.values(tileLayers).map((L) => [L.name, { want: L.want.size, built: L.built.size }]));
+  // (tests) each tiled layer built for the whole map at once, against the sum of all its tiles:
+  // triangles and placements, which should agree exactly
+  V3.tileCheck = () => {
+    const count = (root) => {
+      let tris = 0, placed = 0;
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+        if (o.isInstancedMesh) (placed += o.count), (tris += n * o.count);
+        else tris += n;
+      });
+      return { tris, placed };
+    };
+    V3.allTiles = tileRush = true;
+    try {
+      for (const L of Object.values(tileLayers)) planTiles(L);
+      stepTiles(0);
+    } finally {
+      V3.allTiles = tileRush = false;
+    }
+    const out = {};
+    for (const L of Object.values(tileLayers)) {
+      const tiles = { tris: 0, placed: 0 };
+      for (const t of L.built.values()) { const c = count(t.group); tiles.tris += c.tris; tiles.placed += c.placed; }
+      const grp = new THREE.Group(), real = groups[L.group];
+      groups[L.group] = grp;
+      try { L.build(); } finally { groups[L.group] = real; }
+      out[L.name] = { tiles, whole: count(grp) };
+      grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    }
+    return out;
+  };
+  // the close level's garden plants and hedges: whatever the built tiles drew
+  const tileRecs = (name) => [...tileLayers[name].built.values()].map((t) => t.recs).filter(Boolean);
 
   // ---- camera --------------------------------------------------------------------------------
 
@@ -5899,6 +6110,17 @@
     [/^terrain/, ['ground', 'water', 'roads', 'rail', 'buildings', 'trees']],
   ];
   function mark(path) {
+    // which tiled layers this op marks: an op on anything but their own items (a road for the
+    // furniture, a style...) is followed by all their tiles (the layer's epoch)
+    const was = {};
+    for (const k in tileLayers) (was[k] = dirty[k]), (dirty[k] = false);
+    markFlags(path);
+    for (const k in tileLayers) {
+      if (dirty[k] && !tileLayers[k].own.test(path)) tileLayers[k].epoch++;
+      dirty[k] = dirty[k] || was[k];
+    }
+  }
+  function markFlags(path) {
     for (const [re, list] of OP_DIRTY) {
       if (!re.test(path)) continue;
       for (const k of list) {
@@ -5921,6 +6143,8 @@
   MB.bus.on('trees', () => (dirty.trees = true)); // trees recounted after the land changed
   D.on('load', () => {
     for (const k in dirty) dirty[k] = true;
+    for (const L of Object.values(tileLayers)) L.epoch++;
+    tileBumps.clear();
     paveEpoch++;
     dirty.groundAll = true;
   });
@@ -5929,6 +6153,11 @@
     dirty.ground = dirty.water = dirty.waterDepth = dirty.furniture = dirty.poles = dirty.fences = dirty.surfaces = dirty.roads = dirty.rail = dirty.buildings = dirty.trees = true;
     if (!box) dirty.groundAll = true;
     lastTerrainEdit = performance.now();
+    // the tiles under the change (and a little round it) follow it; no box: all of them
+    if (!box) for (const L of Object.values(tileLayers)) L.epoch++;
+    else
+      for (let ix = Math.floor((box[0] - 20) / CHUNK); ix <= Math.floor((box[2] + 20) / CHUNK); ix++)
+        for (let iy = Math.floor((box[1] - 20) / CHUNK); iy <= Math.floor((box[3] + 20) / CHUNK); iy++) tileBumps.set(tKey(ix, iy), (tileBumps.get(tKey(ix, iy)) || 0) + 1);
   });
   let groundBox = null;
   function sync() {
@@ -5951,12 +6180,15 @@
       did = true;
     }
     if (!painting) {
-      for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['furniture', rebuildFurniture], ['objects', rebuildObjects], ['surfaces', rebuildSurfaces], ['poles', rebuildPoles], ['fences', rebuildFences], ['trees', rebuildTrees]]) {
+      // (the tiled layers only work out what they want here; their tiles are built below)
+      const plan = (k) => () => planTiles(tileLayers[k]);
+      for (const [k, fn] of [['waterDepth', rebuildWaterDepth], ['roads', rebuildRoads], ['rail', rebuildRail], ['buildings', rebuildBuildings], ['furniture', plan('furniture')], ['objects', plan('objects')], ['surfaces', rebuildSurfaces], ['poles', plan('poles')], ['fences', plan('fences')], ['trees', rebuildTrees]]) {
         if (!dirty[k]) continue;
         dirty[k] = false;
         fn();
         did = true;
       }
+      if (stepTiles(6)) did = true;
     }
     if (did) {
       V3.stats.buildMs = Math.round(performance.now() - t0);
@@ -5969,8 +6201,10 @@
   V3.redrawProps = () => {
     dirty.furniture = true;
     dirty.objects = true;
+    tileLayers.furniture.epoch++;
+    tileLayers.objects.epoch++;
   };
-  V3.pending = () => Object.values(dirty).some(Boolean);
+  V3.pending = () => Object.values(dirty).some(Boolean) || (THREE && tilesToBuild().length > 0);
 
   // ---- rendering -----------------------------------------------------------------------------
 
@@ -7772,9 +8006,14 @@
       V3.flying = false;
       V3.setCamera(camState);
     }
-    for (let i = 0; i < 4 && V3.pending(); i++) {
-      lastTerrainEdit = 0;
-      sync();
+    tileRush = true;
+    try {
+      for (let i = 0; i < 4 && V3.pending(); i++) {
+        lastTerrainEdit = 0;
+        sync();
+      }
+    } finally {
+      tileRush = false;
     }
     const el = renderer.domElement, size = new THREE.Vector2();
     renderer.getSize(size);
@@ -7925,9 +8164,14 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   // the scene's own space (metres, Y up, east = +X, north = -Z). Used by the glTF exporter.
   V3.exportMeshes = async function (include) {
     await init();
-    for (let i = 0; i < 6 && V3.pending(); i++) {
-      lastTerrainEdit = 0;
-      sync();
+    V3.allTiles = tileRush = true; // the whole map, not just round the camera
+    try {
+      for (let i = 0; i < 6 && V3.pending(); i++) {
+        lastTerrainEdit = 0;
+        sync();
+      }
+    } finally {
+      V3.allTiles = tileRush = false;
     }
     const out = [];
     const m4 = new THREE.Matrix4(), inst = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3(), c3 = new THREE.Color();
@@ -8042,11 +8286,12 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       return out;
     },
     hedgesNear(x, y, r) {
-      return hedgeRecs.filter((p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r);
+      return tileRecs('fences').flat().filter((p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r);
     },
     gardenNear(x, y, r) {
       const near = (p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r;
-      return { bushes: gardenRecs.bushes.filter(near), flowers: gardenRecs.flowers.filter(near) };
+      const recs = tileRecs('furniture');
+      return { bushes: recs.flatMap((g) => g.bushes).filter(near), flowers: recs.flatMap((g) => g.flowers).filter(near) };
     },
     sea: () => (Tn.exists() ? Tn.seaLevel() : -1e5),
   });
@@ -8084,10 +8329,12 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   V3.cookbookScene = async (three, fakeRenderer) => {
     if (three && !THREE) (THREE = three), (V3.THREE = three);
     await init(fakeRenderer);
+    V3.allTiles = tileRush = true; // every tile: the engine streams them itself
     for (let i = 0; i < 8 && V3.pending(); i++) {
       lastTerrainEdit = 0;
       sync();
     }
+    tileRush = false;
     return { groups, shadeGroup, mats, host: V3.closeHost() };
   };
   // What js/walk.js needs from the 3D view (walking around the map as a person).

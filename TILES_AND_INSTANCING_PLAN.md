@@ -118,3 +118,22 @@ zstd-compressed, and Godot decompresses it natively. The package is now 15.7 MB 
 unpacked), against 242 MB at the start, so the 40 MB target is met. Indexing, quantising and
 ground-as-a-grid are no longer needed for size. They come back only if load time or memory
 calls for them.
+
+**2a (2026-12-13).** The small things are tiled: furniture (drives, yards, pads, gardens), placed
+objects, poles and fences.
+- Each layer's own builder runs per tile, with `tileNow` / `tileItems` set:
+  - furniture and objects bucket their items by anchor;
+  - poles bucket each road by its box (+80 m), and draw a pole or wire span only in its own tile;
+  - fences bucket each stretch by its middle (a barrier by its first point).
+- A tile's signature is:
+  - the items in it and its eight neighbours;
+  - the layer's epoch (ops on what it follows: roads, styles);
+  - terrain changes over it.
+- Tiles within 1100 m of the camera (plus its height) are built, nearest first, 6 ms a frame.
+  Tiles past 1.3x that are let go.
+- Exports and the engine cookbook set `V3.allTiles`; snapshots build everything they see at once.
+- `V3.tileCheck()` (tile1.mjs) confirms that all tiles add up to the whole-map build exactly, in
+  triangles and placements, for every layer.
+- Renaming a building rebuilds 3 furniture tiles, not the map (tile2.mjs). Far from the map
+  nothing small is built, and the near tiles come back on return.
+- Still whole-map: surfaces, roads, rail, water. Buildings and trees were already in 256 m chunks.
