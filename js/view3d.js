@@ -4458,7 +4458,22 @@
     return z;
   }
   // Paving is kept per building between rebuilds: an edit to one house leaves the rest alone.
+  // A road edit regrades the ground beside it (and the sidewalk the drive crosses): what is kept
+  // carries the ground round its lot as it stood, and is laid again once that changes.
   let paveCache = new WeakMap(), paveEpoch = 0, paveSeen = -1;
+  function lotGroundSig(b) {
+    const lot = D.get('lots', b.lot);
+    if (!lot || !lot.polygon) return '';
+    const ring = lot.polygon;
+    let t = '', cx = 0, cy = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], c = ring[(i + 1) % ring.length], n = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 5));
+      for (let j = 0; j < n; j++) t += Math.round(meshGroundAt(a[0] + ((c[0] - a[0]) * j) / n, a[1] + ((c[1] - a[1]) * j) / n) * 100) + ',';
+      cx += a[0] / ring.length;
+      cy += a[1] / ring.length;
+    }
+    return t + Math.round(meshGroundAt(cx, cy) * 100);
+  }
   const dropKind = (kind) => {
     for (const c of groups.furniture.children.slice()) {
       if (c.userData.kind !== kind) continue;
@@ -4499,8 +4514,10 @@
     for (const b of tileList('buildings')) {
       const d = Fu.dress(b);
       if (!d) continue;
+      let gs = lotGroundSig(b);
+      if (d.seg) gs += '|' + JSON.stringify(R.dims(d.seg)) + Math.round(roadZNear(d.seg, ...d.world(((d.drive || d.walk || { u0: 0, u1: 0 }).u0 + (d.drive || d.walk || { u0: 0, u1: 0 }).u1) / 2, 0)) * 100);
       const had = paveCache.get(d);
-      if (had) {
+      if (had && had.gs === gs) {
         parts.push(had);
         total += had.pos.length;
         continue;
@@ -4553,8 +4570,9 @@
         }
         pave(d, r, start, r.v1, k, 0.07);
       }
-      const part = { pos: flat.pos, col: flat.col };
+      const part = { pos: flat.pos, col: flat.col, gs };
       paveCache.set(d, part);
+      V3.stats.paved = (V3.stats.paved || 0) + 1; // (for tests)
       parts.push(part);
       total += part.pos.length;
     }
@@ -4800,8 +4818,11 @@
     for (const b of tileList('buildings')) {
       const g = Gd.of(b);
       if (!g) continue;
+      const gs = lotGroundSig(b) + '|' + floorOf(b).toFixed(3);
       let had = gardenCache.get(g);
+      if (had && had.gs !== gs) had = null;
       if (!had) {
+        V3.stats.gardensDrawn = (V3.stats.gardensDrawn || 0) + 1; // (for tests)
         const flat = new Geo(), solid = new Geo(), plant = new Geo(); // plants: bumped into, never stood on (walk.js)
         plant.anc = []; // round shrubs and bed flowers give way to the close level's own (js/closeup.js)
         solid.inst = {}; // boxes and shrubs: one unit shape each, placed (TILES_AND_INSTANCING_PLAN.md)
@@ -5064,7 +5085,7 @@
             for (const [lu, lv] of [[-0.36, -0.24], [0.36, -0.24], [-0.36, 0.24], [0.36, 0.24]]) put(solid, p.u + lu, p.v + lv, 0.035, 0.035, legLow, 0.12, dark, null, base);
           }
         }
-        had = { flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col, inst: solid.inst }, plant: { pos: plant.pos, col: plant.col, anc: plant.anc, inst: plant.inst }, recs };
+        had = { gs, flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col, inst: solid.inst }, plant: { pos: plant.pos, col: plant.col, anc: plant.anc, inst: plant.inst }, recs };
         gardenCache.set(g, had);
       }
       flatParts.push(had.flat);
@@ -6724,9 +6745,11 @@
     groups[L.group] = grp;
     tileNow = [w.ix, w.iy];
     tileItems = w.items;
+    const tb = performance.now();
     try {
       L.build();
     } finally {
+      (V3.stats.tileMsBy = V3.stats.tileMsBy || {})[L.name] = (V3.stats.tileMsBy[L.name] || 0) + performance.now() - tb; // (for tests)
       groups[L.group] = real;
       tileNow = tileItems = null;
     }
@@ -6794,6 +6817,32 @@
       grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     }
     return out;
+  };
+  // (tests) a tiled layer's built tiles against the same tiles built with nothing kept: a hash of each
+  V3.tileFreshCheck = (name) => {
+    const L = tileLayers[name];
+    const hash = () => {
+      const each = [];
+      for (const [k, t] of L.built) t.group.traverse((o) => {
+        if (!o.isMesh) return;
+        const pa = o.geometry.attributes.position, ca = o.geometry.attributes.color;
+        let h = chunkHash({ pos: pa.array, col: ca ? ca.array : pa.array });
+        if (o.isInstancedMesh) h = h * 31 + chunkHash({ pos: o.instanceMatrix.array.subarray(0, o.count * 16), col: o.instanceMatrix.array.subarray(0, o.count * 16) });
+        each.push(k + ':' + (o.userData.kind || '') + ':' + h);
+      });
+      return each.sort().join(' ');
+    };
+    const kept = hash();
+    paveEpoch++;
+    for (const t of L.built.values()) t.sig = null;
+    tileRush = true;
+    try {
+      for (const [k, w] of L.want) if (L.built.has(k)) buildTile(L, k, w);
+    } finally {
+      tileRush = false;
+    }
+    const fresh = hash();
+    return { same: kept === fresh, tiles: L.built.size };
   };
   // the close level's garden plants and hedges: whatever the built tiles drew
   const tileRecs = (name) => [...tileLayers[name].built.values()].map((t) => t.recs).filter(Boolean);
@@ -7075,11 +7124,10 @@
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
     if (/^objects$|^vehicleDesigns$|^personDesigns$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^golf$|^water$/.test(path)) dirty.objects = true;
     if (/^surfaces$|^sports$|^golf$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
-    // anything that can move the ground or a road throws away the kept paving and the poles
-    if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) {
-      dirty.poles = true;
-      paveEpoch++;
-    }
+    // anything that can move the ground or a road redoes the poles; styles and the land throw
+    // away the kept paving and gardens (a road edit only regrades beside it: they check their ground)
+    if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) dirty.poles = true;
+    if (/^styleLibrary\.|^terrain/.test(path)) paveEpoch++;
   }
   D.on('op', (op) => {
     if (/^water$|^biomeRegions$|^roundabouts$|^styleLibrary\.|^meta$|^terrain/.test(op.path)) forgetRoads();

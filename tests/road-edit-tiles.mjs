@@ -42,7 +42,7 @@ const steps = await W(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const n = MB.doc.get('roads.nodes', window.__corner), out = [];
   for (let k = 1; k <= 8; k++) {
-    const k0 = MB.view3d.stats.bldDrawn || 0, m0 = MB.view3d.stats.rebuildMs.buildings || 0, g0 = Object.assign({}, MB.garden.stats), f0 = MB.view3d.stats.rebuildMs.fences || 0, r0 = MB.view3d.stats.rebuildMs.roads || 0, b0 = MB.view3d.stats.tileBuilds || 0, by0 = Object.assign({}, MB.view3d.stats.tileBuildsBy || {}), ops0 = window.__ops || 0;
+    const st0 = { paved: MB.view3d.stats.paved || 0, gd: MB.view3d.stats.gardensDrawn || 0, fm: (MB.view3d.stats.tileMsBy || {}).furniture || 0 }, k0 = MB.view3d.stats.bldDrawn || 0, m0 = MB.view3d.stats.rebuildMs.buildings || 0, g0 = Object.assign({}, MB.garden.stats), f0 = MB.view3d.stats.rebuildMs.fences || 0, r0 = MB.view3d.stats.rebuildMs.roads || 0, b0 = MB.view3d.stats.tileBuilds || 0, by0 = Object.assign({}, MB.view3d.stats.tileBuildsBy || {}), ops0 = window.__ops || 0;
     MB.doc.transact('drag', () => MB.doc.update('roads.nodes', n.id, { y: n.y + 5 }));
     let ms = 0;
     for (let i = 0; i < 400 && MB.view3d.pending(); i++) {
@@ -52,12 +52,12 @@ const steps = await W(async () => {
       await sleep(0);
     }
     const by = MB.view3d.stats.tileBuildsBy || {};
-    out.push({ tiles: (MB.view3d.stats.tileBuilds || 0) - b0, ms: Math.round(ms), by: Object.fromEntries(Object.keys(by).map((k) => [k, by[k] - (by0[k] || 0)])), ops: (window.__ops || 0) - ops0, roadMs: (MB.view3d.stats.rebuildMs.roads || 0) - r0, bldMs: (MB.view3d.stats.rebuildMs.buildings || 0) - m0, bldDrawn: (MB.view3d.stats.bldDrawn || 0) - k0, fenceMs: (MB.view3d.stats.rebuildMs.fences || 0) - f0, gardens: MB.garden.stats.made - g0.made, gardenFences: MB.garden.stats.fenced - g0.fenced, reused: MB.view3d.stats.roadsReused || 0 });
+    out.push({ tiles: (MB.view3d.stats.tileBuilds || 0) - b0, ms: Math.round(ms), by: Object.fromEntries(Object.keys(by).map((k) => [k, by[k] - (by0[k] || 0)])), ops: (window.__ops || 0) - ops0, roadMs: (MB.view3d.stats.rebuildMs.roads || 0) - r0, bldMs: (MB.view3d.stats.rebuildMs.buildings || 0) - m0, bldDrawn: (MB.view3d.stats.bldDrawn || 0) - k0, paved: (MB.view3d.stats.paved || 0) - st0.paved, gardensDrawn: (MB.view3d.stats.gardensDrawn || 0) - st0.gd, furnMs: ((MB.view3d.stats.tileMsBy || {}).furniture || 0) - st0.fm, fenceMs: (MB.view3d.stats.rebuildMs.fences || 0) - f0, gardens: MB.garden.stats.made - g0.made, gardenFences: MB.garden.stats.fenced - g0.fenced, reused: MB.view3d.stats.roadsReused || 0 });
   }
   return out;
 });
 const avg = (k) => steps.reduce((a, s) => a + s[k], 0) / steps.length;
-console.log('per step: tiles', avg('tiles').toFixed(1), 'ms', avg('ms').toFixed(0), 'roads ms', avg('roadMs').toFixed(0), 'reused', avg('reused').toFixed(0), 'fences ms', avg('fenceMs').toFixed(0), 'gardens', avg('gardens').toFixed(0), 'garden fences', avg('gardenFences').toFixed(0), 'buildings ms', avg('bldMs').toFixed(0), 'drawn', avg('bldDrawn').toFixed(0));
+console.log('per step: tiles', avg('tiles').toFixed(1), 'ms', avg('ms').toFixed(0), 'roads ms', avg('roadMs').toFixed(0), 'reused', avg('reused').toFixed(0), 'fences ms', avg('fenceMs').toFixed(0), 'gardens', avg('gardens').toFixed(0), 'garden fences', avg('gardenFences').toFixed(0), 'buildings ms', avg('bldMs').toFixed(0), 'drawn', avg('bldDrawn').toFixed(0), 'furniture tiles ms', avg('furnMs').toFixed(0), 'paved', avg('paved').toFixed(0), 'gardens drawn', avg('gardensDrawn').toFixed(0));
 const built = Object.values(base.tiles).reduce((a, l) => a + l.built, 0);
 check('a road drag rebuilds only the tiles near that road', avg('tiles') < built * 0.4, { perStep: avg('tiles'), built });
 const gardens = await W(() => MB.doc.list('buildings').filter((b) => MB.garden.applies(b)).length);
@@ -71,6 +71,9 @@ const gf = await W(() => {
 check('garden fences worked out edit by edit match a cold recount', gf.same && gf.n > 100, gf);
 const bc = await W(() => { const r = MB.view3d.bldCheck(); return { same: r.same, n: r.kept.split(' ').length }; });
 check('building meshes built edit by edit match a full rebuild', bc.same, bc);
+check('a road drag lays the paving and gardens again only where they changed', avg('paved') < gardens * 0.2 && avg('gardensDrawn') < gardens * 0.2, { paved: avg('paved'), gardens: avg('gardensDrawn'), of: gardens });
+const fc = await W(() => MB.view3d.tileFreshCheck('furniture'));
+check('furniture tiles built edit by edit match the same tiles built with nothing kept', fc.same && fc.tiles > 10, fc);
 const rc = await W(() => MB.view3d.roadCheck());
 check('the road meshes built edit by edit match a full rebuild', rc.kept === rc.fresh, rc);
 const tc = await W(() => MB.view3d.tileCheck());

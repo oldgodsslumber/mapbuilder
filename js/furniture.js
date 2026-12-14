@@ -52,8 +52,12 @@
     if (F.yard(b) || F.pad(b)) return null; // a works yard or a business lot is paved its own way (see F.yard, F.pad)
     const c = cache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved && c.yard === b.yard) return c.value;
-    const value = dress(b);
-    cache.set(b.id, { version: base, resolved: b.resolved, yard: b.yard, value });
+    let value = dress(b);
+    // worked out again (any road or lot edit does that) and just the same: the same object, so what
+    // is kept by it (the 3D paving, the garden) stays
+    const lot = D.get('lots', b.lot), sig = value ? JSON.stringify(value) + JSON.stringify(lot && [lot.polygon, lot.front]) : '';
+    if (c && c.sig === sig && c.resolved === b.resolved) value = c.value;
+    cache.set(b.id, { version: base, resolved: b.resolved, yard: b.yard, value, sig });
     if (cache.size > 20000) cache.clear();
     return value;
   };
