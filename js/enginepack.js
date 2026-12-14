@@ -64,7 +64,8 @@
 
   // ---- the scene's meshes, by tile ------------------------------------------------------------------
   // Every mesh of the scene an engine draws (not the close level's own, not empty ones), with the
-  // tile it goes with: the tile it was built for (view3d's tiled layers), else the tile under its
+  // tile it goes with: the tile it was built for (view3d's tiled layers, or the piece of a layer
+  // cut up by tile: roads, rail, surfaces), else the tile under its
   // middle if it is no bigger than a tile and a half; null for the ground, roads, rail, water and
   // far trees, which are drawn whole. [[group, mesh, tile], ...]
   EP.sceneMeshes = function (THREE, sc, skip) {
@@ -77,7 +78,7 @@
         const g = o.geometry;
         if (!g.getAttribute('position') || !g.getAttribute('position').count) return;
         let tile = null;
-        for (let p = o.parent; p; p = p.parent) if (p.userData && p.userData.tile) { tile = p.userData.tile; break; }
+        for (let p = o; p; p = p.parent) if (p.userData && p.userData.tile) { tile = p.userData.tile; break; } // (a cut-up layer: its own; a tiled layer: its group's)
         if (!tile && !WHOLE.has(gk) && o.userData.lod !== 'far') {
           if (o.isInstancedMesh) o.computeBoundingBox(), BB.copy(o.boundingBox);
           else g.computeBoundingBox(), BB.copy(g.boundingBox);

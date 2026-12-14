@@ -238,3 +238,15 @@ objects, poles and fences.
 - Renaming a building rebuilds 3 furniture tiles, not the map (tile2.mjs). Far from the map
   nothing small is built, and the near tiles come back on return.
 - Still whole-map: surfaces, roads, rail, water. Buildings and trees were already in 256 m chunks.
+
+**2b, first part (2026-12-13).** Roads, rail and surfaces are still built whole, but the finished
+meshes are cut into one per 256 m tile (`tileMeshes` in view3d.js). Each triangle goes whole to the
+tile its middle is in, so nothing drawn changes: the pieces add up exactly (t42split.mjs: 72,202
+road triangles in 16 tiles). Pieces away from an edit come out byte-identical, so the live link
+skips them, and the cookbook puts them in their tiles, so the engine streams roads like
+everything else. On Marblehead:
+- the live link's ground edit went from 12 MB to 4.3 MB;
+- a road edit went from 53 MB to 47 MB; the rest is the buildings and gardens that the road
+  move re-laid.
+
+Still whole: the editor's own rebuild of these layers (its cost), water, and tunnels.

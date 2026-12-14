@@ -26,6 +26,8 @@
   // what the game was last sent
   let sentTiles = new Map(); // tile key -> signature
   let sentWhole = new Map(); // mesh id -> hash
+  const sentParts = new Map(); // tile key -> its parts as sent (what changed, for tests)
+  const sentWhat = new Map(); // part -> what it was
   // caches, so an unchanged thing is never hashed again
   const meshSig = new Map(); // mesh uuid -> { ver, hash, bytes }
   const bld = new Map(); // building id -> { chunk (uuid of its chunk mesh), tile, hash, p, bytes }
@@ -92,12 +94,14 @@
     const T = (k) => tiles.get(k) || (tiles.set(k, { parts: [], bytes: 0, buildings: [] }).get(k));
     const whole = new Map();
     const seen = new Set();
-    for (const [, o, tile] of EP.sceneMeshes(THREE, sc, new Set(EP.SKIP))) {
+    for (const [gk, o, tile] of EP.sceneMeshes(THREE, sc, new Set(EP.SKIP))) {
       const c = meshHash(o);
+      c.what = gk + '/' + ((o.material && o.material.name) || (o.parent && o.parent.name) || '');
       seen.add(o.uuid);
       if (tile) {
         const t = T(tile);
         t.parts.push('m' + c.hash);
+        (t.what || (t.what = {}))['m' + c.hash] = c.what + ' ' + c.bytes;
         t.bytes += c.bytes;
       } else whole.set(o.uuid, c);
     }
@@ -135,12 +139,16 @@
       (byTile.get(k) || byTile.set(k, []).get(k)).push(it);
     }
     for (const [k, list] of byTile) {
+      // (in any order: the editor may list the same plants differently after regrowing them)
+      const each = list.map((it) => {
+        const h = hasher();
+        h.str(it.id);
+        for (const v of [it.x, it.y, it.z, it.rot, it.sx, it.sy, it.sz]) h.num(v);
+        for (const c of it.colours) if (c) for (const v of c) h.num(v);
+        return h.out();
+      }).sort();
       const H = hasher();
-      for (const it of list) {
-        H.str(it.id);
-        for (const v of [it.x, it.y, it.z, it.rot, it.sx, it.sy, it.sz]) H.num(v);
-        for (const c of it.colours) if (c) for (const v of c) H.num(v);
-      }
+      H.str(each.join(','));
       const t = T(k);
       t.parts.push('c' + H.out());
       t.bytes += list.length * 60;
@@ -191,7 +199,18 @@
         // (let the socket drain and the page breathe between big messages)
         while (ws && ws.bufferedAmount > 8e6) await new Promise((r) => setTimeout(r, 20));
       }
+      // (what went, for tests: each changed whole mesh, and per tile the parts that differ)
+      L.stats.detail = {
+        whole: whole.map(([id, b]) => S.whole.get(id).what + ' ' + b),
+        tiles: tiles.map(([k]) => {
+          const t = S.tiles.get(k), wasList = (sentParts.get(k) || '').split('|'), was = new Set(wasList), now = new Set(t ? t.parts : []);
+          const label = (p) => (t && t.what && t.what[p]) || (sentWhat.get(p) || p.slice(0, 14));
+          return k + ': +' + (t ? t.parts.filter((p) => !was.has(p)).map(label).join(', ') : 'gone') + ' / -' + wasList.filter((p) => p && !now.has(p)).map(label).join(', ') + ` (${wasList.length} -> ${t ? t.parts.length : 0} parts)`;
+        }),
+      };
       for (const [k] of tiles) S.tiles.has(k) ? sentTiles.set(k, S.tiles.get(k).sig) : sentTiles.delete(k);
+      for (const [k] of tiles) sentParts.set(k, S.tiles.has(k) ? S.tiles.get(k).sig : '');
+      for (const [k] of tiles) if (S.tiles.has(k) && S.tiles.get(k).what) for (const [p, w] of Object.entries(S.tiles.get(k).what)) sentWhat.set(p, w);
       for (const [id] of whole) sentWhole.set(id, S.whole.get(id).hash);
       for (const id of gone) sentWhole.delete(id);
       L.stats.bytes += bytes;

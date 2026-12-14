@@ -1553,12 +1553,46 @@
         geo.tri(t[2], t[1], t[0], barrier);
       }
     }
-    if (geo.count) groups.roads.add(new THREE.Mesh(geo.build(), mats.paved));
+    if (geo.count) for (const m of tileMeshes(geo.build(), mats.paved)) groups.roads.add(m);
     addTunnelMeshes(groups.roads, tubeGeo, lampGeo);
     V3.stats.roadTris = geo.count;
   }
 
   // the tunnel tube glows a little, as if lit by its own lamps: the hill over it shades out the sun
+  // A built mesh cut into one per 256 m tile (TILES_AND_INSTANCING_PLAN.md phase 2b): each
+  // triangle goes whole to the tile its middle is in, so nothing drawn changes, but an edit
+  // changes only the pieces it reaches (what the live link and the engine cookbook send, a tile
+  // at a time). Each piece carries userData.tile and a copy of `ud`. Indexed geometry stays whole.
+  function tileMeshes(geom, mat, ud) {
+    const pa = geom.getAttribute('position'), one = (g, k) => {
+      const m = new THREE.Mesh(g, mat);
+      Object.assign(m.userData, ud || {});
+      if (k) m.userData.tile = k;
+      return m;
+    };
+    if (geom.index || !pa || pa.count < 3) return [one(geom, null)];
+    const arr = pa.array, n = Math.floor(pa.count / 3), by = new Map();
+    for (let t = 0; t < n; t++) {
+      const o = t * 9, k = Math.floor((arr[o] + arr[o + 3] + arr[o + 6]) / 3 / CHUNK) + ',' + Math.floor(-(arr[o + 2] + arr[o + 5] + arr[o + 8]) / 3 / CHUNK);
+      let l = by.get(k);
+      if (!l) by.set(k, (l = []));
+      l.push(t);
+    }
+    if (by.size === 1) return [one(geom, [...by.keys()][0])];
+    const out = [];
+    for (const [k, list] of by) {
+      const g = new THREE.BufferGeometry();
+      for (const [name, at] of Object.entries(geom.attributes)) {
+        const st = at.itemSize * 3, src = at.array, dst = new src.constructor(list.length * st);
+        list.forEach((t, i) => dst.set(src.subarray(t * st, t * st + st), i * st));
+        g.setAttribute(name, new THREE.BufferAttribute(dst, at.itemSize, at.normalized));
+      }
+      g.computeBoundingSphere();
+      out.push(one(g, k));
+    }
+    geom.dispose();
+    return out;
+  }
   function addTunnelMeshes(group, tubeGeo, lampGeo) {
     if (tubeGeo.count) group.add(new THREE.Mesh(tubeGeo.build(), mats.tube || (mats.tube = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x6a6458, emissiveIntensity: 0.55 }))));
     if (lampGeo.count) group.add(new THREE.Mesh(lampGeo.build(), mats.lamp || (mats.lamp = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))));
@@ -1602,7 +1636,7 @@
         for (const k of [-18, -6, 6, 18]) geo.box(cx + p.tx * k, near.z + 2.3, -(cy + p.ty * k), 0.12, 1.3, 0.12, ang, steel);
       }
     }
-    if (geo.count) groups.rail.add(new THREE.Mesh(geo.build(), mats.flat));
+    if (geo.count) for (const m of tileMeshes(geo.build(), mats.flat)) groups.rail.add(m);
     addTunnelMeshes(groups.rail, tubeGeo, lampGeo);
   }
 
@@ -5713,26 +5747,14 @@
       g.setAttribute('sp', new THREE.Float32BufferAttribute(sp, 3));
       g.computeVertexNormals();
       g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, mats.surface);
-      mesh.userData.flat = true;
-      mesh.userData.kind = 'surface';
-      groups.furniture.add(mesh);
+      for (const mesh of tileMeshes(g, mats.surface, { flat: true, kind: 'surface' })) groups.furniture.add(mesh);
     }
-    if (paint.count) {
-      const mesh = new THREE.Mesh(paint.build(), mats.surfaceLine);
-      mesh.userData.flat = true;
-      mesh.userData.kind = 'surface';
-      groups.furniture.add(mesh);
-    }
+    if (paint.count) for (const mesh of tileMeshes(paint.build(), mats.surfaceLine, { flat: true, kind: 'surface' })) groups.furniture.add(mesh);
     for (const im of placedMeshes(solid.inst, mats.flat)) {
       im.userData.kind = 'surface';
       groups.furniture.add(im);
     }
-    if (solid.count) {
-      const mesh = new THREE.Mesh(solid.build(), mats.flat);
-      mesh.userData.kind = 'surface';
-      groups.furniture.add(mesh);
-    }
+    if (solid.count) for (const mesh of tileMeshes(solid.build(), mats.flat, { kind: 'surface' })) groups.furniture.add(mesh);
     V3.stats.surfaceMs = Math.round(performance.now() - tS);
   }
 
