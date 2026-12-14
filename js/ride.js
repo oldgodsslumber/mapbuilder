@@ -31,6 +31,7 @@
   let flash = null, flashT = 0; // a refusal shown for a moment
   let version = 0; // bumped when a live scooter settles somewhere new (walk.js's collision index)
   let bump = 0; // the camera bump, decaying
+  let carry = null; // the folded scooter strapped to the walker's back
 
   const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -130,7 +131,7 @@
   function place(s) {
     if (!s.live) return;
     const grp = s.live.grp;
-    bodyMatrix(s, grp.matrix);
+    if (s !== carry) bodyMatrix(s, grp.matrix); // (carried: R.carryTick places it on the back)
     grp.matrixWorldNeedsUpdate = true;
     const world = A().partMatrices(s.a, pose(s));
     for (const [name, m] of s.live.meshes) {
@@ -155,7 +156,7 @@
   function nearest() {
     let best = null, bd = REACH;
     for (const s of list) {
-      if (ride && ride.s === s) continue;
+      if ((ride && ride.s === s) || s === carry) continue;
       const [mx, my] = middle(s), d = Math.hypot(mx - ctx.me.x, my - ctx.me.y);
       if (d < bd) { bd = d; best = s; }
     }
@@ -178,17 +179,19 @@
     for (const s of list) drop(s);
     list = [];
     ride = null;
+    carry = null;
     flash = null;
     bump = 0;
     if (ctx && ctx.host && ctx.host.hideObject) ctx.host.hideObject(null);
     version++;
   };
   R.riding = () => !!ride;
+  R.carrying = () => !!carry;
   R.version = () => version;
   // the parts of scooters standing somewhere (not the one ridden): walk.js bumps into them
   R.colliders = () => {
     const out = [];
-    for (const s of list) if (s.live && !(ride && ride.s === s)) for (const m of s.live.meshes.values()) out.push(m);
+    for (const s of list) if (s.live && !(ride && ride.s === s) && s !== carry) for (const m of s.live.meshes.values()) out.push(m);
     return out;
   };
   R.bump = () => bump;
@@ -197,9 +200,10 @@
   R.prompt = function () {
     if (flash) return flash;
     if (ride) return ride.phase === 'ride' ? 'E: get off' : '';
+    if (carry) return 'E: put it down';
     const s = nearest();
     if (!s || s.anim) return '';
-    if (s.folded) return s.a.ride.parts.fold ? 'F: unfold' : '';
+    if (s.folded) return s.a.ride.parts.fold ? 'E: pick up · F: unfold' : '';
     return 'E: ride' + (s.a.ride.parts.fold ? ' · F: fold' : '');
   };
 
@@ -209,10 +213,11 @@
       if (ride.phase === 'ride') ride.phase = 'stop'; // brake to a stop, then step off
       return;
     }
+    if (carry) return putDown();
     const s = nearest();
     if (!s) return;
     if (s.anim) return;
-    if (s.folded) return say('Unfold it first: F');
+    if (s.folded) return pickUp(s);
     take(s);
     const me = ctx.me;
     ride = {
@@ -225,12 +230,90 @@
   // F
   R.fold = function () {
     if (ride) return say('Get off first: E');
+    if (carry) return say('Put it down first: E');
     const s = nearest();
     if (!s || s.anim || !s.a.ride.parts.fold) return;
     take(s);
     s.folded = !s.folded;
     s.anim = { t: 0, steer0: s.steer, fold0: s.fold };
   };
+
+  // ---- carrying a folded scooter on the back -------------------------------------------------------
+  // E by a folded scooter straps it to the walker's back (stand up, upright); E again puts it down
+  // in front of you and unfolds it onto its stand, ready to ride. The pack rides on the upper
+  // spine bone, so it sways with the walk and leans with a run.
+  function pickUp(s) {
+    take(s);
+    carry = s;
+    s.stand = 0;
+    s.lean = 0;
+    s.steer = 0;
+    place(s);
+    version++;
+  }
+  function putDown() {
+    const s = carry, me = ctx.me, f = fwd(me.heading);
+    // in front of you, else to either side; it faces the way you do
+    for (const [ax, ay] of [[f[0], f[1]], [-f[1], f[0]], [f[1], -f[0]]]) {
+      const mx = me.x + ax * 0.75, my = me.y + ay * 0.75;
+      const z = ctx.standAt(mx, my, me.z + 0.2);
+      if (z == null || Math.abs(z - me.z) > 0.5) continue;
+      s.hd = me.heading;
+      s.rx = mx - f[0] * s.L / 2; s.ry = my - f[1] * s.L / 2;
+      s.zR = s.zF = z;
+      s.vzR = s.vzF = 0;
+      s.v = 0;
+      carry = null;
+      s.folded = false; // re-deployed: unfolds onto its stand
+      s.anim = { t: 0, steer0: s.steer, fold0: s.fold, stand0: s.stand, lean0: s.lean };
+      place(s);
+      version++;
+      return;
+    }
+    say('No room to put it down here');
+  }
+  // the pack's place, each frame: the walker's mesh matrix (three.js), its pose's bone matrices
+  const idleSpine = new Map();
+  R.carryTick = function (meshMatrix, mats, frame, scale) {
+    if (!carry || !carry.live || !mats) return;
+    const THREE = ctx.THREE, PD = MB.personDesigns, B = PD.bones(frame), b = B.spine_03 != null ? B.spine_03 : B.spine_02;
+    let idle = idleSpine.get(frame);
+    if (!idle) {
+      const im = PD.poseMatrices(frame, PD.samplePose(frame, 'idle', 0, PD.newPose(frame))).world;
+      idle = new THREE.Matrix4().fromArray(im, b * 16);
+      idleSpine.set(frame, idle);
+    }
+    const s = carry, ext = packExtent(s);
+    const now = new THREE.Matrix4().fromArray(mats.world, b * 16);
+    const m = carry.live.grp.matrix;
+    // in the idle pose (kit units): slung side-on across the back like a guitar, its length up
+    // and tilted a little, its side against the back, the thin bars the only thing standing out.
+    // Model axes -> the person's: z (length) up, y (folded height) across to the right, x (width)
+    // backward.
+    const sp = new THREE.Vector3().setFromMatrixPosition(idle);
+    const sling = new THREE.Matrix4().set(0, -1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0, 1);
+    const packIdle = new THREE.Matrix4().makeTranslation(sp.x, sp.y - 0.15 / scale, sp.z - (0.14 + ext.halfW * s.s) / scale)
+      .multiply(new THREE.Matrix4().makeRotationZ(-15 * deg))
+      .multiply(sling)
+      .multiply(new THREE.Matrix4().makeScale(s.s / scale, s.s / scale, s.s / scale))
+      .multiply(new THREE.Matrix4().makeTranslation(-ext.cx, -ext.cy, -ext.cz));
+    m.copy(meshMatrix).multiply(new THREE.Matrix4().makeScale(scale, scale, scale)).multiply(now).multiply(idle.clone().invert()).multiply(packIdle);
+    carry.live.grp.matrixWorldNeedsUpdate = true;
+  };
+  // the folded, stand-up scooter's extent in its model frame (for strapping it on)
+  const packExtents = new Map();
+  function packExtent(s) {
+    let e = packExtents.get(s.a);
+    if (!e) {
+      const P = A().posed(s.a, { fold: s.a.ride.parts.fold ? s.a.ride.parts.fold.foldedDeg : 0 }).pos;
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); }
+      // (the deck's half-width, not the bars': the bars stand clear of the back anyway)
+      e = { cx: 0, cy: (y0 + y1) / 2, cz: (z0 + z1) / 2, halfW: (s.a.ride.rider && s.a.ride.rider.deckHalfWidth) || 0.07 };
+      packExtents.set(s.a, e);
+    }
+    return e;
+  }
 
   // On foot: folds under way, the refusal fading.
   R.idle = function (dt) {
@@ -242,6 +325,7 @@
       const k = ease(s.anim.t), pk = A().parkedPose(s.a, s.folded);
       s.fold = lerp(s.anim.fold0, pk.fold, k);
       s.steer = lerp(s.anim.steer0, pk.steer, k);
+      if (s.anim.stand0 != null) { s.stand = lerp(s.anim.stand0, pk.stand, k); s.lean = lerp(s.anim.lean0, pk.lean, k); }
       place(s);
       if (s.anim.t >= 1) { s.anim = null; version++; }
     }
@@ -567,6 +651,7 @@
   // for tests and the console
   R.state = () => ({
     riding: !!ride, phase: ride ? ride.phase : null,
+    carrying: carry ? carry.id : null,
     scooters: list.map((s) => ({ id: s.id, x: s.rx, y: s.ry, hd: s.hd, v: s.v, steer: s.steer, lean: s.lean, stand: s.stand, fold: s.fold, folded: s.folded, zR: s.zR, zF: s.zF, live: !!s.live, mid: middle(s) })),
   });
 })();

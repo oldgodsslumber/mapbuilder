@@ -906,6 +906,8 @@
     mesh.position.set(me.x, me.z - rise, -me.y);
     mesh.rotation.y = faceAngle(me.heading);
     mesh.visible = set.view !== 'first';
+    // a folded scooter strapped on the back follows the spine
+    if (Rd() && Rd().carrying()) { mesh.updateMatrix(); Rd().carryTick(mesh.matrix, mats, live.frame, live.scale); }
     syncCam();
   };
   // keep the shadow camera and the orbit state in step with the walker
@@ -1035,7 +1037,7 @@
       set.view === 'first' && locked ? h('div', { class: 'walk-dot' }) : null,
       h('div', { class: 'walk-prompt', style: 'display:none' }),
       !locked ? h('div', { class: 'walk-lock' }, performance.now() - lockRefusedT < 3000 ? 'The browser needs a moment: click the view again' : 'Click the view to look around with the mouse') : null,
-      h('div', { class: 'v3-help' }, riding() ? 'On a scooter · W: go · S: brake (stopped: back) · A D: steer · mouse: look · E: get off · V: first / third person · wheel: zoom · Esc: free the mouse, Esc again: stop' : 'Mouse: look · W A S D: walk · Shift: run · Space: jump · E: ride a scooter · F: fold one · V: first / third person · wheel: zoom · hold right button: face the camera · R: another person · Esc: free the mouse, Esc again: stop'),
+      h('div', { class: 'v3-help' }, riding() ? 'On a scooter · W: go · S: brake (stopped: back) · A D: steer · mouse: look · E: get off · V: first / third person · wheel: zoom · Esc: free the mouse, Esc again: stop' : 'Mouse: look · W A S D: walk · Shift: run · Space: jump · E: ride a scooter (folded: carry it, E again puts it down) · F: fold one · V: first / third person · wheel: zoom · hold right button: face the camera · R: another person · Esc: free the mouse, Esc again: stop'),
     ];
   };
 })();

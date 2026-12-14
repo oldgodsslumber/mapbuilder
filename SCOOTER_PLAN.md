@@ -346,6 +346,27 @@ The animation library has no riding clip, so the stance is made from the idle cl
   is nearest the reticle.
 - The Godot rideable script is a separate step, done after the web version is approved.
 
+### 6. Carrying a folded scooter (added after step 5)
+
+> **As built:**
+>
+> - **Pick up:** on foot by a folded scooter, the prompt says "E: pick up · F: unfold". E straps
+>   it on your back.
+> - **Carrying:**
+>   - It's slung side-on like a guitar: its length up and tilted 15°, its side against the back,
+>     a wheel over the shoulder.
+>   - It rides on the upper spine bone (its turn from the idle pose), so it sways with the walk
+>     and leans with a run.
+>   - F while carrying says "Put it down first: E".
+> - **Put down:** E sets it down 0.75 m in front of you, else to either side ("No room to put it
+>   down here" if neither fits). It faces the way you do and unfolds onto its stand, ready to
+>   ride: E rides it.
+> - A carried scooter is left out of the collision index. Ending Walk Around puts it back where
+>   it was placed, folded.
+> - **Tested:** puppeteer (`sc6.mjs`): the prompts, pick up, the placed copy hidden, the pack on
+>   the back at rest and running, F refused, put down in front (unfolded, stand down), ride it,
+>   the map unchanged after stopping. Screenshots at rest, running and put down.
+
 ## Order and size
 
 | Step | What | Rough size |
