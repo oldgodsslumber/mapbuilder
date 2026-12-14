@@ -3169,7 +3169,7 @@
       const poly = part.poly, lower = part === body[0];
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], bb = poly[(i + 1) % poly.length], len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
-        if (len < 2.2) continue;
+        if (len < (rules ? 1 : 2.2)) continue; // (a designed curve is facets of a metre or two, each with its own window)
         const tx = (bb[0] - a[0]) / len, ty = (bb[1] - a[1]) / len, nx = ty, ny = -tx; // outward for a CCW outline
         const at = (d, z, w, h, k, frame, solid, role, pn) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, role, solid: solid || k === doorK, up: house && z - z0 + (b._lift || 0) > fh * 0.95, use: useOver != null ? useOver : roomUse(z - z0 + (b._lift || 0)), pn });
         const rule = rules && lower ? rules[i] : null;
@@ -3378,9 +3378,11 @@
     const n = poly.length;
     for (let i = 0; i < n; i++) {
       const a = poly[(i + n - 1) % n], c = poly[i], d = poly[(i + 1) % n];
-      if ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0]) <= 0) continue; // an inside corner
-      const la = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      if (la < 0.6 || Math.hypot(d[0] - c[0], d[1] - c[1]) < 0.6) continue;
+      const turn = (c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0]);
+      if (turn <= 0) continue; // an inside corner
+      const la = Math.hypot(c[0] - a[0], c[1] - a[1]), ld = Math.hypot(d[0] - c[0], d[1] - c[1]);
+      if (la < 0.6 || ld < 0.6) continue;
+      if (turn / (la * ld) < 0.34) continue; // (hardly a corner: a joint along a curved wall)
       geo.box(c[0], (za + zb) / 2, -c[1], 0.075, (zb - za) / 2, 0.075, Math.atan2(-(c[1] - a[1]) / la, (c[0] - a[0]) / la), k);
     }
   }
@@ -7004,12 +7006,19 @@
         }
         view.need = true;
         if (!m) return;
-        const l = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) || 1, nx = (m.b[1] - m.a[1]) / l * 0.25, ny = -(m.b[0] - m.a[0]) / l * 0.25;
-        const P3 = (p, z) => new THREE.Vector3(p[0] + nx, z, -(p[1] + ny));
-        const c = [P3(m.a, m.z0), P3(m.b, m.z0), P3(m.b, m.z1), P3(m.a, m.z1)];
-        const g = new THREE.BufferGeometry().setFromPoints([c[0], c[1], c[2], c[0], c[2], c[3]]);
+        // (m.pts, when given: the wall's corners along a curve, each run marked just outside itself)
+        const run = m.pts && m.pts.length > 1 ? m.pts : [m.a, m.b], lo = [], hi = [], tris = [];
+        for (let k = 0; k + 1 < run.length; k++) {
+          const a = run[k], b = run[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = ((b[1] - a[1]) / l) * 0.25, ny = (-(b[0] - a[0]) / l) * 0.25;
+          const P3 = (p, z) => new THREE.Vector3(p[0] + nx, z, -(p[1] + ny));
+          const c = [P3(a, m.z0), P3(b, m.z0), P3(b, m.z1), P3(a, m.z1)];
+          tris.push(c[0], c[1], c[2], c[0], c[2], c[3]);
+          lo.push(c[0], c[1]);
+          hi.push(c[3], c[2]);
+        }
+        const g = new THREE.BufferGeometry().setFromPoints(tris);
         mark = new THREE.Group();
-        mark.add(new THREE.Mesh(g, markMat), new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(c), markLine));
+        mark.add(new THREE.Mesh(g, markMat), new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([...lo, ...hi.reverse()]), markLine));
         mark.renderOrder = 5;
         sc.add(mark);
       },

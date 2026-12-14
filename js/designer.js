@@ -29,6 +29,9 @@
     'L-shape': [[-9, -7], [9, -7], [9, 0], [0, 0], [0, 7], [-9, 7]],
     'T-shape': [[-11, -7], [11, -7], [11, -1], [4, -1], [4, 8], [-4, 8], [-4, -1], [-11, -1]],
     'U-shape': [[-11, -7], [11, -7], [11, 8], [5, 8], [5, 0], [-5, 0], [-5, 8], [-11, 8]],
+    // curved: { pts, bulges: [side, metres] } (a circle is four quarter arcs)
+    Round: { pts: [[0, -8], [8, 0], [0, 8], [-8, 0]], bulges: [0, 1, 2, 3].map((i) => [i, U.r2(8 - 8 / Math.SQRT2)]) },
+    'Bow front': { pts: [[-9, -6], [9, -6], [9, 6], [-9, 6]], bulges: [[0, 2.5]] },
   };
   const FEATURES = [['cupola', 'Cupola'], ['portico', 'Columned porch at each door'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units']];
   const pretty = ui.pretty;
@@ -199,9 +202,18 @@
     if (r.door != null) entry.door = r.door;
     if (r.door != null && r.doorType) entry.doorType = r.doorType;
     if (r.openings) entry.openings = r.openings;
+    if (r.bulge) entry.bulge = U.clamp(Math.round(r.bulge * 100) / 100, -sideChord(p, side) / 2, sideChord(p, side) / 2);
     if (Object.keys(entry).length > 1) rest.push(entry);
     rest.sort((a, b) => a.side - b.side);
     updPart({ facadeRules: rest }, label);
+  }
+
+  // bend a side of the part being worked on (0 straightens it), from the floor shown up
+  function curveSide(side, v) {
+    const p = U.clone(partOf(cur(), state.sec));
+    setBulgeIn(p, side, U.clamp(v, -sideChord(p, side) / 2, sideChord(p, side) / 2));
+    if (!valid(outlinePts(p))) return ui.toast('Bent that far the wall would cross the outline.', 'warn');
+    commitPart({ facadeRules: p.facadeRules }, v ? 'Curve wall' : 'Straighten wall');
   }
 
   // ---- sections ------------------------------------------------------------------------------
@@ -274,7 +286,7 @@
     return best;
   }
   // drawn: clicked out on the drawing, so it stays where it was drawn when it is one floor's
-  function replaceOutline(pts, label, drawn) {
+  function replaceOutline(pts, label, drawn, bulges) {
     pts = P.round(pts);
     if (P.area(pts) < 0) pts.reverse();
     if (!valid(pts)) return ui.toast('That outline crosses itself or is too small.', 'warn');
@@ -282,11 +294,21 @@
     const front = lowestSide(pts);
     state.side = front;
     state.open = null;
-    if (p === d && !split) return upd({ footprint: pts, frontSide: front, facadeRules: [{ side: front, door: 0.5 }] }, label || 'Change outline');
+    // the curved sides of a shape, and the main part's door on its front
+    const rules = (withDoor) => {
+      const out = (bulges || []).map(([side, bulge]) => ({ side, bulge }));
+      if (withDoor) {
+        const f = out.find((r) => r.side === front);
+        if (f) f.door = 0.5;
+        else out.push({ side: front, door: 0.5 });
+      }
+      return out.sort((a, b) => a.side - b.side);
+    };
+    if (p === d && !split) return upd({ footprint: pts, frontSide: front, facadeRules: rules(true) }, label || 'Change outline');
     // a section keeps its place: the new shape is centred where the old one was
     const c0 = P.centroid(p.footprint), c1 = P.centroid(pts);
     const fp = drawn && state.floor != null ? pts : pts.map((q) => [U.r2(q[0] - c1[0] + c0[0]), U.r2(q[1] - c1[1] + c0[1])]);
-    commitPart({ footprint: fp, facadeRules: [] }, label || 'Change outline');
+    commitPart({ footprint: fp, facadeRules: rules(false) }, label || 'Change outline');
   }
   // an outline drawn on an empty floor above the top: a new one-floor section on the part under it
   function addFloorPart(pts) {
@@ -306,8 +328,16 @@
     state.open = null;
     upd(patch, 'Add a floor');
   }
-  function insertCorner(edge, pt) {
-    const d = cur(), p = partOf(d, state.sec), pts = U.clone(p.footprint);
+  // t: how far along the side (0 to 1) the new corner goes; on a curve it goes on the arc
+  function insertCorner(edge, pt, t) {
+    const d = cur(), p = partOf(d, state.sec), pts = U.clone(p.footprint), arc = B.sideArc(p, edge);
+    let halves = null;
+    if (arc) {
+      t = U.clamp(t == null ? 0.5 : t, 0.05, 0.95);
+      pt = B.arcAt(arc, t).map((v) => U.r2(v));
+      const sg = Math.sign(arc.s), sag = (f) => U.r2(sg * arc.R * (1 - Math.cos((arc.th * f) / 2)));
+      halves = [sag(t), sag(1 - t)];
+    }
     pts.splice(edge + 1, 0, pt);
     // a wall with hand-placed openings goes back to its rule when it is split in two
     const rules = (p.facadeRules || []).map((r) => (r.side > edge ? Object.assign({}, r, { side: r.side + 1 }) : r));
@@ -316,6 +346,10 @@
       delete src.openings;
       const copy = Object.assign({}, src, { side: edge + 1 });
       delete copy.door;
+      if (halves) {
+        src.bulge = halves[0];
+        copy.bulge = halves[1];
+      }
       if (Object.keys(copy).length > 1) rules.push(copy);
     }
     rules.sort((a, b) => a.side - b.side);
@@ -329,7 +363,13 @@
     if (p.footprint.length <= 3) return ui.toast('An outline needs at least three corners.');
     const pts = p.footprint.filter((q, i) => i !== vi);
     if (!valid(pts)) return ui.toast('Removing that corner would make the outline cross itself.', 'warn');
-    const rules = (p.facadeRules || []).filter((r) => r.side !== vi).map((r) => (r.side > vi ? Object.assign({}, r, { side: r.side - 1 }) : r));
+    const prev = (vi + p.footprint.length - 1) % p.footprint.length;
+    const rules = (p.facadeRules || []).filter((r) => r.side !== vi).map((r) => {
+      const o = Object.assign({}, r, r.side > vi ? { side: r.side - 1 } : null);
+      if (r.side === prev) delete o.bulge; // (the side that takes in the next one is straight again)
+      return o;
+    }).filter((r) => Object.keys(r).length > 1);
+    if (!valid(B.flatOutline({ footprint: pts, facadeRules: rules }).pts)) return ui.toast('Removing that corner would make the outline cross itself.', 'warn');
     const patch = { footprint: pts, facadeRules: rules };
     if (p === d) {
       let front = d.frontSide;
@@ -353,13 +393,51 @@
     const r = B.sideRule(p, i);
     return r.spacing || (WIN()[sideStyle(d, p, i)] || [1, 1.5, 3])[2];
   }
-  const sideLen = (p, i) => {
+  const sideLen = (p, i) => B.sideLength(p, i); // (along the curve, on a curved side)
+  const sideChord = (p, i) => {
     const a = p.footprint[i], b = p.footprint[(i + 1) % p.footprint.length];
     return Math.hypot(b[0] - a[0], b[1] - a[1]);
   };
+  // the points a side runs through, corner to corner (many along a curve)
+  function sidePts(p, i) {
+    const arc = B.sideArc(p, i), a = p.footprint[i], b = p.footprint[(i + 1) % p.footprint.length];
+    if (!arc) return [a, b];
+    const m = Math.max(12, B.arcFacets(arc) * 2), out = [];
+    for (let j = 0; j <= m; j++) out.push(j === 0 ? a : j === m ? b : B.arcAt(arc, j / m));
+    return out;
+  }
+  const outlinePts = (p) => p.footprint.flatMap((_, i) => sidePts(p, i).slice(0, -1));
+  // the point x metres along a side, and its outward direction there
+  function alongSide(p, i, x) {
+    const arc = B.sideArc(p, i), a = p.footprint[i], b = p.footprint[(i + 1) % p.footprint.length], len = sideLen(p, i) || 1;
+    if (!arc) {
+      const l = sideChord(p, i) || 1, tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l;
+      return { at: [a[0] + tx * x, a[1] + ty * x], n: [ty, -tx] };
+    }
+    const q = B.arcAt(arc, U.clamp(x / len, 0, 1)), sg = Math.sign(arc.s);
+    return { at: q, n: [((q[0] - arc.C[0]) / arc.R) * sg, ((q[1] - arc.C[1]) / arc.R) * sg] };
+  }
   // What the rule puts on a side, written out as openings: the same sums the 3D view does.
   function autoOpenings(d, p, i) {
     const rule = B.sideRule(p, i), len = sideLen(p, i), fh = fhOf(d, p), out = [];
+    const arc = B.sideArc(p, i);
+    if (arc) {
+      // a curve: as the 3D view builds it, a window on every few facets and the door on one (B.arcRows)
+      const m = B.arcFacets(arc), rows = B.arcRows(rule, m, len, B.arcSpacing(d, rule)), fl = rows.fl;
+      const style = sideStyle(d, p, i), spec = WIN()[style] || [1, 1.5, 3];
+      if (rows.door >= 0) {
+        const dt = rule.doorType ? B.doorType(rule.doorType) : null, dh = dt ? Math.min(dt.h, fh - 0.2) : 2.3;
+        out.push({ kind: 'door', door: rule.doorType || 'painted', x: r1(fl * (rows.door + 0.5)), z: dh / 2, w: dt ? Math.min(dt.w, fl - 0.4) : Math.min(1.1, fl - 0.4), h: dh });
+      }
+      const wh = r1(Math.min(spec[1], fh - 0.5)), ww = r1(Math.min(spec[0], fl - 0.35));
+      if (ww >= 0.4) {
+        for (let f = 0; f < p.floors; f++) {
+          const zc = f * fh + (style === 'storefront' ? wh / 2 + 0.35 : fh * 0.55);
+          for (const j of rows.win) if (!(f === 0 && j === rows.door)) out.push({ kind: 'window', x: r1(fl * (j + 0.5)), z: r1(zc), w: ww, h: wh });
+        }
+      }
+      return out;
+    }
     if (len < 2.2) return out;
     const style = sideStyle(d, p, i), spec = WIN()[style] || [1, 1.5, 3];
     const bays = Math.max(1, Math.floor(len / (rule.spacing || spec[2]))), gap = len / bays;
@@ -439,7 +517,7 @@
   function fit() {
     const d = shown();
     const pts = [...(state.drawing || [])];
-    if (d) for (const p of [d, ...(d.sections || [])]) pts.push(...p.footprint);
+    if (d) for (const p of [d, ...(d.sections || [])]) pts.push(...outlinePts(p));
     let x0 = -10, x1 = 10, y0 = -10, y1 = 10;
     for (const p of pts) {
       x0 = Math.min(x0, p[0]);
@@ -533,7 +611,7 @@
       // one floor at a time: the floor under it, in light see-through blue, to draw against
       for (const p of partsAt(d, F - 1)) {
         if (p.footprint.length < 3) continue;
-        trace(p.footprint);
+        trace(outlinePts(p));
         ctx.fillStyle = 'rgba(110,160,230,0.13)';
         ctx.fill();
         ctx.setLineDash([3, 3]);
@@ -555,7 +633,7 @@
       // the other parts, faint, so this one can be lined up against them
       for (const p of [d, ...(d.sections || [])]) {
         if (p === mine || p.footprint.length < 3 || (F != null && !onFloor(d, p, F))) continue;
-        const c = p.footprint.map(toC);
+        const c = outlinePts(p).map(toC);
         ctx.beginPath();
         c.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
         ctx.closePath();
@@ -570,29 +648,31 @@
         ctx.fillStyle = 'rgba(255,255,255,0.38)';
         ctx.fillText(partName(d, p), ct[0], ct[1]);
       }
-      const pts = mine.footprint, n = pts.length, c = pts.map(toC);
+      const pts = mine.footprint, n = pts.length, c = pts.map(toC), flat = outlinePts(mine);
       ctx.beginPath();
-      c.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      flat.map(toC).forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
       ctx.closePath();
-      ctx.fillStyle = selfCrosses(pts) ? 'rgba(228,87,46,0.3)' : 'rgba(201,194,176,0.22)';
+      ctx.fillStyle = selfCrosses(flat) ? 'rgba(228,87,46,0.3)' : 'rgba(201,194,176,0.22)';
       ctx.fill();
       for (let i = 0; i < n; i++) {
-        const a = c[i], b = c[(i + 1) % n], wa = pts[i], wb = pts[(i + 1) % n];
-        const len = Math.hypot(wb[0] - wa[0], wb[1] - wa[1]) || 1, cl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        const tx = (b[0] - a[0]) / cl, ty = (b[1] - a[1]) / cl, nx = -ty, ny = tx; // outward on the canvas (y is flipped)
+        const len = sideLen(mine, i) || 1;
         const sel = i === state.side, front = mine === d && i === d.frontSide;
         ctx.strokeStyle = sel ? '#4da3ff' : front ? '#f2c14e' : '#d8d2c2';
         ctx.lineWidth = sel ? 4 : front ? 3 : 2;
         ctx.beginPath();
-        ctx.moveTo(a[0], a[1]);
-        ctx.lineTo(b[0], b[1]);
+        sidePts(mine, i).map(toC).forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
         ctx.stroke();
+        // a point along the wall on the canvas, and outward from it (the canvas's y is flipped)
+        const onC = (x) => {
+          const s0 = alongSide(mine, i, x), q = toC(s0.at);
+          return [q[0], q[1], s0.n[0], -s0.n[1]];
+        };
         // the windows and doors of the floor shown (the part's first floor for the whole building), as ticks along the wall
         const fh = fhOf(d, mine), f0 = (F == null ? 0 : F - levelOf(d, mine)) * fh;
         for (const o of sideOpenings(d, mine, i)) {
           const mid = o.z - o.h / 2 + Math.min(0.3, o.h / 2);
           if (mid < f0 || mid > f0 + fh) continue;
-          const px = a[0] + tx * (o.x / len) * cl, py = a[1] + ty * (o.x / len) * cl;
+          const [px, py, nx, ny] = onC(o.x);
           if (o.kind === 'door') {
             ctx.fillStyle = '#e4572e';
             ctx.fillRect(px - 4 + nx * 3, py - 4 + ny * 3, 8, 8);
@@ -601,9 +681,22 @@
             ctx.fillRect(px - 2 - nx * 3, py - 2 - ny * 3, 4, 4);
           }
         }
-        const mx = (a[0] + b[0]) / 2 + nx * 16, my = (a[1] + b[1]) / 2 + ny * 16;
+        const [cx, cy, nx, ny] = onC(len / 2);
         ctx.fillStyle = sel ? '#9cc9ff' : front ? '#f2c14e' : 'rgba(255,255,255,0.6)';
-        ctx.fillText((front ? 'FRONT · ' : '') + r1(len) + ' m', mx, my);
+        ctx.fillText((front ? 'FRONT · ' : '') + r1(len) + ' m', cx + nx * 16, cy + ny * 16);
+        if (sel && !state.drawing) {
+          // the bend handle: drag it out or in to curve the wall
+          const bend = !!B.sideArc(mine, i), hx = cx, hy = cy;
+          ctx.save();
+          ctx.translate(hx, hy);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = bend ? '#4da3ff' : '#14171c';
+          ctx.strokeStyle = '#9cc9ff';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(-4.5, -4.5, 9, 9);
+          ctx.strokeRect(-4.5, -4.5, 9, 9);
+          ctx.restore();
+        }
       }
       c.forEach((p) => {
         ctx.beginPath();
@@ -728,7 +821,7 @@
   }
   // a small plan in the corner of the wall view: which wall this is; click another to turn to it
   function keyView(p) {
-    const box = 84, pad = 10, pts = p.footprint;
+    const box = 84, pad = 10, pts = outlinePts(p);
     const [x0, y0, x1, y1] = G.bbox(pts);
     const s = (box - 16) / Math.max(1, x1 - x0, y1 - y0), cx = pad + box / 2, cy = pad + box / 2;
     return { box, pad, at: (q) => [cx + (q[0] - (x0 + x1) / 2) * s, cy - (q[1] - (y0 + y1) / 2) * s] };
@@ -741,12 +834,11 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(k.pad + 0.5, k.pad + 0.5, k.box, k.box);
     for (let i = 0; i < n; i++) {
-      const a = k.at(pts[i]), b = k.at(pts[(i + 1) % n]), on = i === state.side;
+      const on = i === state.side;
       ctx.strokeStyle = on ? '#4da3ff' : p === d && i === d.frontSide ? '#e4572e' : 'rgba(255,255,255,0.5)';
       ctx.lineWidth = on ? 3.5 : 1.5;
       ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
+      sidePts(p, i).map(k.at).forEach((q, j) => (j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
       ctx.stroke();
     }
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
@@ -761,10 +853,13 @@
     if (x < k.pad || y < k.pad || x > k.pad + k.box || y > k.pad + k.box) return -1;
     let best = -1, bd = 10;
     for (let i = 0; i < n; i++) {
-      const a = k.at(p.footprint[i]), b = k.at(p.footprint[(i + 1) % n]);
-      const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1, t = U.clamp(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l2, 0, 1);
-      const dist = Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - y);
-      if (dist < bd) (bd = dist), (best = i);
+      const c = sidePts(p, i).map(k.at);
+      for (let j = 0; j + 1 < c.length; j++) {
+        const a = c[j], b = c[j + 1];
+        const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1, t = U.clamp(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l2, 0, 1);
+        const dist = Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - y);
+        if (dist < bd) (bd = dist), (best = i);
+      }
     }
     return best;
   }
@@ -782,16 +877,46 @@
       return Math.hypot(c[0] - x, c[1] - y) < 9;
     });
   }
+  // the side under the pointer, and how far along it (t, 0 to 1; along the curve on a curved side)
   function hitSideOf(p, x, y) {
     let best = null;
     p.footprint.forEach((q, i) => {
-      const a = toC(q), b = toC(p.footprint[(i + 1) % p.footprint.length]);
-      const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
-      const t = U.clamp(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l2, 0, 1);
-      const dist = Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - y);
-      if (dist < 8 && (!best || dist < best.dist)) best = { i, t, dist };
+      const c = sidePts(p, i).map(toC), seg = [];
+      let total = 0;
+      for (let k = 0; k + 1 < c.length; k++) total += seg[k] = Math.hypot(c[k + 1][0] - c[k][0], c[k + 1][1] - c[k][1]);
+      let run = 0;
+      for (let k = 0; k + 1 < c.length; k++) {
+        const a = c[k], b = c[k + 1], l2 = seg[k] ** 2 || 1;
+        const u = U.clamp(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l2, 0, 1);
+        const dist = Math.hypot(a[0] + (b[0] - a[0]) * u - x, a[1] + (b[1] - a[1]) * u - y);
+        if (dist < 8 && (!best || dist < best.dist)) best = { i, t: (run + seg[k] * u) / (total || 1), dist };
+        run += seg[k];
+      }
     });
     return best;
+  }
+  // the bend handle of the chosen wall, in the middle of it
+  function hitBend(x, y) {
+    const d = cur();
+    if (!d || !editable() || state.mode !== 'plan') return false;
+    const p = partOf(d, state.sec), q = toC(alongSide(p, state.side, sideLen(p, state.side) / 2).at);
+    return Math.hypot(q[0] - x, q[1] - y) < 8;
+  }
+  // a wall's bulge from where its middle is dragged to: metres out from the straight line
+  function bulgeAt(p, i, w, fine) {
+    const a = p.footprint[i], b = p.footprint[(i + 1) % p.footprint.length], c = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = (b[1] - a[1]) / c, ny = -(b[0] - a[0]) / c;
+    let s = (w[0] - (a[0] + b[0]) / 2) * nx + (w[1] - (a[1] + b[1]) / 2) * ny;
+    s = fine ? Math.round(s * 20) / 20 : Math.round(s * 4) / 4;
+    return Math.abs(s) < 0.2 ? 0 : U.clamp(s, -c / 2, c / 2);
+  }
+  function setBulgeIn(p, i, s) {
+    const rules = (p.facadeRules || []).map((r) => Object.assign({}, r));
+    let r = rules.find((x) => x.side === i);
+    if (!r) rules.push((r = { side: i }));
+    if (s) r.bulge = U.r2(s);
+    else delete r.bulge;
+    p.facadeRules = rules.filter((x) => Object.keys(x).length > 1).sort((a, b) => a.side - b.side);
   }
   const hitSide = (x, y) => (cur() && editable() ? hitSideOf(partOf(cur(), state.sec), x, y) : null);
   // an opening under the pointer in the wall view, and which part of it: body, or a handle
@@ -889,6 +1014,11 @@
         state.drag = { vi };
         return;
       }
+      if (hitBend(x, y)) {
+        state.draft = U.clone(cur());
+        state.drag = { bend: state.side };
+        return;
+      }
       const s = hitSide(x, y);
       if (s) {
         if (s.i !== state.side || state.tab !== 'wall') choose(state.sec, s.i, 'wall');
@@ -919,7 +1049,8 @@
       if (!state.drag || !state.draft) return;
       if (state.drag.open) return wallMove(e, x, y);
       const p = partOf(state.draft, state.sec);
-      if (state.drag.slide) {
+      if (state.drag.bend != null) setBulgeIn(p, state.drag.bend, bulgeAt(p, state.drag.bend, toW(x, y), e.shiftKey));
+      else if (state.drag.slide) {
         const w = toW(x, y), mv = snap([w[0] - state.drag.from[0], w[1] - state.drag.from[1]], e.shiftKey);
         p.footprint = state.drag.orig.map((q) => [U.r2(q[0] + mv[0]), U.r2(q[1] + mv[1])]);
       } else p.footprint[state.drag.vi] = snap(toW(x, y), e.shiftKey);
@@ -937,8 +1068,16 @@
         const rule = (p.facadeRules || []).find((r) => r.side === state.side);
         return setOpenings(rule ? rule.openings : [], g.grip === 'move' ? 'Move opening' : 'Resize opening');
       }
+      if (g.bend != null) {
+        if (JSON.stringify(p.facadeRules || []) === JSON.stringify(p0.facadeRules || [])) return render();
+        if (!valid(outlinePts(p))) {
+          ui.toast('Bent that far the wall would cross the outline.', 'warn');
+          return render();
+        }
+        return commitPart({ facadeRules: p.facadeRules }, 'Curve wall');
+      }
       if (JSON.stringify(p.footprint) === JSON.stringify(p0.footprint)) return render();
-      if (!valid(p.footprint) || P.area(p.footprint) < 0) {
+      if (!valid(outlinePts(p)) || P.area(p.footprint) < 0) {
         ui.toast('That would make the outline cross itself.', 'warn');
         return render();
       }
@@ -952,7 +1091,7 @@
       const [x, y] = at(e);
       if (hitCorner(x, y) >= 0) return;
       const s = hitSide(x, y);
-      if (s) insertCorner(s.i, snap(toW(x, y), e.shiftKey));
+      if (s) insertCorner(s.i, snap(toW(x, y), e.shiftKey), s.t);
     });
     cv.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -1058,7 +1197,12 @@
     const r = state.resolved, sec = state.sec ? (r.sections || []).find((s) => s.id === state.sec) : null;
     const poly = sec ? sec.footprint : r.footprint, n = poly ? poly.length : 0;
     if (!n || (state.sec && !sec)) return state.preview.mark(null);
-    const i = U.clamp(state.side, 0, n - 1), a = poly[i], b = poly[(i + 1) % n];
+    // (a curved side is several facets of the built outline: the mark follows them)
+    const pm = partOf(d0, state.sec), fmap = pm && pm.footprint.length ? B.flatOutline(pm).map : null;
+    const [k0, km] = fmap && fmap[state.side] && fmap.length <= n ? fmap[U.clamp(state.side, 0, fmap.length - 1)] : [U.clamp(state.side, 0, n - 1), 1];
+    const i = U.clamp(k0, 0, n - 1), a = poly[i], b = poly[(i + km) % n];
+    const pts = [];
+    for (let j = 0; j <= km; j++) pts.push(poly[(i + j) % n]);
     // (the main part and the parts on it stand up on the foundation; a part standing apart on its own ground)
     const foot = sec && sec.detached ? 0.08 : MB.view3d.foundLift ? MB.view3d.foundLift(previewPv.building) : 0;
     let z0 = foot + (sec ? sec.z : 0), z1 = z0 + (sec ? sec.height : r.height);
@@ -1069,7 +1213,7 @@
       z0 += (state.floor - levelOf(d0, p0)) * fh;
       z1 = z0 + fh;
     }
-    state.preview.mark({ a, b, z0, z1 });
+    state.preview.mark({ a, b, pts, z0, z1 });
     const faceKey = state.id + '|' + state.sec + '|' + i;
     if (state.faced !== faceKey) {
       state.faced = faceKey;
@@ -1159,7 +1303,7 @@
         ],
         p.structure ? null : row('Steeple', ui.num(p.spire || null, { min: 0, max: 80, step: 0.5, placeholder: 'none', title: 'A steeple this many metres tall takes the place of the roof' }, (v) => updPart({ spire: v ? U.clamp(v, 0, 80) : 0 })), 'm tall'),
         carries && !B.flatRoof(p.roof || 'flat') ? h('div', { class: 'note warn' }, 'Another section stands on this one: a flat roof here keeps this roof from poking up through it.') : null,
-        !B.flatRoof(p.roof || 'flat') && n !== 4 ? h('div', { class: 'note' }, 'On this outline the roof is built one section per wing. An outline with odd angles gets a simple hip to a point, or a flat roof if it has dents.') : null,
+        !B.flatRoof(p.roof || 'flat') && n !== 4 ? h('div', { class: 'note' }, 'On this outline the roof is built one section per wing. An outline with odd angles or curves gets a simple hip to a point (a cone on a round one); one with dents, or with a wall curved in, gets a flat roof.') : null,
         h('div', { class: 'note' }, 'Change the outline in the Plan view: drag its corners, or pick a shape above the drawing.'),
         main ? null : h('div', { class: 'dz-sidenav' }, h('button', { class: 'btn small danger', id: 'dz-sec-del', onclick: removeSection }, 'Delete this section'))),
     ];
@@ -1177,6 +1321,8 @@
     };
     return [
       section(`Wall ${side + 1} of ${n} · ${r1(len)} m` + (main && side === d.frontSide ? ' · front' : '') + (main ? '' : ' · ' + partName(d, p)),
+        row('Curve', ui.num(rule.bulge ? r1(rule.bulge) : null, { min: -r1(sideChord(p, side) / 2), max: r1(sideChord(p, side) / 2), step: 0.1, placeholder: 'straight', id: 'dz-curve', title: 'How far the middle of the wall bows out from the straight line; negative bends it in' }, (v) => curveSide(side, v || 0)), 'm out at its middle'),
+        rule.bulge ? h('div', { class: 'note' }, 'At most half the wall’s straight length, ' + r1(sideChord(p, side) / 2) + ' m, which makes a half circle. Drag the diamond in the middle of the wall in the Plan view to bend it by eye.') : null,
         main ? h('div', { class: 'dz-sidenav' }, h('button', { class: 'btn small', id: 'dz-make-front', disabled: side === d.frontSide, title: 'The front faces the street when the design is placed', onclick: () => upd({ frontSide: side }, 'Set front') }, side === d.frontSide ? 'This is the front' : 'Make this the front')) : null,
         h('div', { class: 'lib-h' }, 'Doors and windows'),
         h('div', { class: 'dz-sidenav' },
@@ -1266,7 +1412,7 @@
     const keep = state.root.querySelector('.dz-settings');
     const top = keep ? keep.scrollTop : 0;
     const p = d ? partOf(d, state.sec) : null, hand = p ? !!B.sideRule(p, state.side).openings : false;
-    const shapeChips = Object.keys(SHAPES).map((name) => h('button', { class: 'chip', title: 'Replace this part’s outline with this shape', onclick: () => replaceOutline(U.clone(SHAPES[name]), 'Change outline') }, name));
+    const shapeChips = Object.keys(SHAPES).map((name) => h('button', { class: 'chip', title: 'Replace this part’s outline with this shape', onclick: () => (Array.isArray(SHAPES[name]) ? replaceOutline(U.clone(SHAPES[name]), 'Change outline') : replaceOutline(U.clone(SHAPES[name].pts), 'Change outline', false, SHAPES[name].bulges)) }, name));
     const tab = (id, label, tip) => h('button', { class: 'btn small' + (state.mode === id ? ' on' : ''), id: 'dz-mode-' + id, title: tip, onclick: () => ((state.mode = id), (state.drawing = null), id === 'wall' && (state.tab = 'wall'), render()) }, label);
     const toolChip = (id, label, tip) => h('button', { class: 'chip' + (state.tool === id ? ' on' : ''), id: 'dz-tool-' + id, title: tip, onclick: () => ((state.tool = id), render()) }, label);
     const planTools = state.drawing
@@ -1279,7 +1425,7 @@
     const note = state.drawing ? 'Click each corner in turn; click the first corner again (or Finish) to close the outline. Hold Shift for 10 cm steps.'
       : state.mode === 'wall' ? (hand ? 'Click a door or window to choose it · drag to move · drag the white handles to resize · right-click or Delete removes · arrow keys nudge · Shift for finer steps.' : 'These doors and windows follow the even rows set in the Wall tab. Press Place them by hand to move, add or remove them one by one.')
         : state.floor != null && d && !partsAt(d, state.floor).length ? 'Nothing on this floor yet: press Draw my own and click out its outline over the faint floor below to add it.'
-        : (state.floor != null ? 'Changes here go from this floor up; the part is split at this floor if it starts lower. ' : '') + 'Click a wall to choose it · drag a corner to move it · double-click a wall to add a corner · right-click a corner to remove it' + (p !== d ? ' · drag inside a section to slide it' : '') + '. Blue ticks are windows, red blocks are doors; the chosen wall is blue here and in 3D.';
+        : (state.floor != null ? 'Changes here go from this floor up; the part is split at this floor if it starts lower. ' : '') + 'Click a wall to choose it · drag the diamond in its middle to curve it · drag a corner to move it · double-click a wall to add a corner · right-click a corner to remove it' + (p !== d ? ' · drag inside a section to slide it' : '') + '. Blue ticks are windows, red blocks are doors; the chosen wall is blue here and in 3D.';
     // one bar for choosing what to work on: a part, then one of its walls
     const parts = d ? [d, ...(d.sections || [])] : [];
     const wallChips = p ? p.footprint.map((_, i) => h('button', { class: 'chip small' + (i === state.side ? ' on' : ''), id: 'dz-side-' + i, title: r1(sideLen(p, i)) + ' m' + (p === d && i === d.frontSide ? ' · faces the street' : ''), onclick: () => choose(state.sec, i, 'wall') }, String(i + 1) + (p === d && i === d.frontSide ? ' front' : ''))) : [];

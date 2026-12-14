@@ -407,6 +407,10 @@ already have it resolved, so readers can treat `designs[]` as reference. Fields:
 `setback`, `parking`, `foundation` (metres the ground floor stands up, or `null` for the
 building type's usual). A section's floors start where the part it stands `on` ends; the
 designer's one-floor-at-a-time editing makes ordinary sections, so there is no per-floor record.
+A `facadeRules` entry may carry `bulge`: that side is an arc, its middle that many metres out
+from the straight line between its corners (negative: bent in; at most half the side's length).
+Buildings resolved from a design have every curve already built as short straight facets (about
+2.4 m and 10 degrees each), with a facade rule per facet, so readers never need to handle arcs.
 
 ### access[]: where cars leave the road
 

@@ -1032,7 +1032,116 @@
   B.sideRule = function (design, side) {
     const r = (design.facadeRules || []).find((x) => x.side === side) || {};
     // openings: doors and windows placed by hand on this side, in place of the automatic rows
-    return { windows: r.windows !== false, windowStyle: r.windowStyle || null, spacing: r.spacing || null, door: r.door == null ? null : r.door, doorType: B.DOORS[r.doorType] ? r.doorType : null, openings: Array.isArray(r.openings) ? r.openings : null };
+    // bulge: metres the middle of a curved side stands out from the straight line (curved walls, below)
+    return { windows: r.windows !== false, windowStyle: r.windowStyle || null, spacing: r.spacing || null, door: r.door == null ? null : r.door, doorType: B.DOORS[r.doorType] ? r.doorType : null, openings: Array.isArray(r.openings) ? r.openings : null, bulge: +r.bulge || 0 };
+  };
+
+  // ---- curved walls ------------------------------------------------------------------------
+  // A side of a design's outline may bow out as an arc: its facade rule's `bulge`, the metres the
+  // middle of the wall stands out from the straight line between its corners (negative bends it
+  // in; at most half the side's length, a half circle). The designer draws the arc; everything
+  // else (the 3D view, roofs, the export) gets the curve as short straight facets, from
+  // B.flatDesign, with the wall's doors and windows shared out along them.
+  B.arcOf = function (a, b, s) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], c = Math.hypot(dx, dy);
+    if (!s || c < 0.05) return null;
+    s = U.clamp(s, -c / 2, c / 2);
+    const nx = dy / c, ny = -dx / c; // outward, on an anticlockwise outline
+    const R = (c * c / 4 + s * s) / (2 * Math.abs(s)), sg = Math.sign(s);
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], P = [mid[0] + nx * s, mid[1] + ny * s];
+    const C = [mid[0] + nx * (s - sg * R), mid[1] + ny * (s - sg * R)];
+    const th = 2 * Math.atan2(c / 2, R - Math.abs(s)), a0 = Math.atan2(a[1] - C[1], a[0] - C[0]);
+    // round the way that passes through the bulge
+    const dir = (a[0] - C[0]) * (P[1] - C[1]) - (a[1] - C[1]) * (P[0] - C[0]) > 0 ? 1 : -1;
+    return { C, R, a0, th, dir, len: R * th, s };
+  };
+  // the point t (0 to 1) of the way along an arc
+  B.arcAt = (arc, t) => [arc.C[0] + arc.R * Math.cos(arc.a0 + arc.dir * arc.th * t), arc.C[1] + arc.R * Math.sin(arc.a0 + arc.dir * arc.th * t)];
+  // how many facets a curve is built of: at most 10 degrees and about 2.4 m each, but none under
+  // 1.2 m (room for a window on each)
+  B.arcFacets = (arc) => (arc ? U.clamp(Math.max(Math.ceil(arc.th / (Math.PI / 18)), Math.ceil(arc.len / 2.4)), 2, Math.max(2, Math.min(72, Math.floor(arc.len / 1.2)))) : 1);
+  B.sideArc = function (p, i) {
+    const n = p.footprint.length, r = (p.facadeRules || []).find((x) => x.side === i);
+    return r && +r.bulge ? B.arcOf(p.footprint[i], p.footprint[(i + 1) % n], +r.bulge) : null;
+  };
+  // a side's length: along the curve when it is curved
+  B.sideLength = function (p, i) {
+    const arc = B.sideArc(p, i), a = p.footprint[i], b = p.footprint[(i + 1) % p.footprint.length];
+    return arc ? arc.len : Math.hypot(b[0] - a[0], b[1] - a[1]);
+  };
+  // The outline with its curves as facets: the points, and for each side [its first facet, how many]
+  B.flatOutline = function (p) {
+    const pts = [], map = [], n = p.footprint.length;
+    for (let i = 0; i < n; i++) {
+      const arc = B.sideArc(p, i), m = B.arcFacets(arc);
+      map.push([pts.length, m]);
+      pts.push(p.footprint[i]);
+      for (let j = 1; j < m; j++) pts.push(B.arcAt(arc, j / m).map((v) => Math.round(v * 100) / 100));
+    }
+    return { pts, map };
+  };
+  // A curved wall's even rows: a window on every few facets (as near the spacing as the facets
+  // allow, centred along the wall) and the door on the facet its place falls on.
+  B.arcRows = function (rule, m, len, spacing) {
+    const fl = len / m, k = Math.max(1, Math.round((spacing || 3) / fl)), count = Math.floor((m - 1) / k) + 1, off = Math.floor((m - 1 - (count - 1) * k) / 2);
+    const win = new Set();
+    if (rule.windows) for (let c = 0; c < count; c++) win.add(off + c * k);
+    return { fl, win, door: rule.door == null ? -1 : U.clamp(Math.floor(rule.door * m), 0, m - 1) };
+  };
+  B.arcSpacing = (design, rule) => {
+    const spec = ((MB.view3d && MB.view3d.WINDOWS) || {})[rule.windowStyle || design.windowStyle];
+    return rule.spacing || (spec ? spec[2] : 3);
+  };
+  // A design with every curved side made into facets, each facet with its own rule; a design
+  // without curves comes back as it is.
+  B.flatDesign = function (d) {
+    const curved = (p) => (p.facadeRules || []).some((r) => +r.bulge);
+    if (!d || ![d, ...(d.sections || [])].some(curved)) return d;
+    const flatPart = (p, main) => {
+      if (!curved(p)) return p;
+      const { pts, map } = B.flatOutline(p), rules = [];
+      p.footprint.forEach((_, i) => {
+        const raw = (p.facadeRules || []).find((x) => x.side === i), [k, m] = map[i];
+        if (m === 1) {
+          if (raw) {
+            const o = Object.assign({}, raw, { side: k });
+            delete o.bulge;
+            if (Object.keys(o).length > 1) rules.push(o);
+          }
+          return;
+        }
+        const rule = B.sideRule(p, i), arc = B.sideArc(p, i), fl = arc.len / m;
+        const fc = Math.hypot(pts[(k + 1) % pts.length][0] - pts[k][0], pts[(k + 1) % pts.length][1] - pts[k][1]); // one facet, corner to corner
+        const base = {};
+        if (rule.windowStyle) base.windowStyle = rule.windowStyle;
+        if (rule.doorType) base.doorType = rule.doorType;
+        if (rule.openings) {
+          // placed by hand: each on the facet its middle is on, kept within it
+          const per = Array.from({ length: m }, () => []);
+          for (const o of rule.openings) {
+            const j = U.clamp(Math.floor(o.x / fl), 0, m - 1), w = Math.max(0.4, Math.min(o.w, fc - 0.3));
+            per[j].push(Object.assign({}, o, { w, x: U.clamp((o.x - j * fl) * (fc / fl), w / 2 + 0.15, Math.max(w / 2 + 0.15, fc - w / 2 - 0.15)) }));
+          }
+          per.forEach((list, j) => rules.push(Object.assign({ side: k + j, openings: list }, base)));
+        } else {
+          const rows = B.arcRows(rule, m, arc.len, B.arcSpacing(d, rule));
+          for (let j = 0; j < m; j++) {
+            const o = Object.assign({ side: k + j, spacing: Math.round(fc * 980) / 1000 }, base); // (one window in the middle of the facet)
+            if (!rows.win.has(j)) o.windows = false;
+            if (j === rows.door) o.door = 0.5;
+            rules.push(o);
+          }
+        }
+      });
+      // (_curved: a pitched roof over a curve bent in would crumple on the facets: such a part is left flat)
+      const out = Object.assign({}, p, { footprint: pts, facadeRules: rules, _curved: true });
+      if (main) {
+        const f = map[U.clamp(d.frontSide | 0, 0, map.length - 1)];
+        out.frontSide = f[0] + Math.floor(f[1] / 2);
+      }
+      return out;
+    };
+    return Object.assign({}, flatPart(d, true), { sections: (d.sections || []).map((x) => flatPart(x, false)) });
   };
 
   // ---- resolving a building's look ---------------------------------------------------------
@@ -1226,6 +1335,7 @@
   // one side's facade, written out from a design's side rule so an engine needs nothing else
   const facadeOf = (s, windowStyle) => Object.assign({ windows: s.windows, windowStyle: s.windowStyle || windowStyle, spacing: s.spacing, door: s.door }, s.doorType ? { doorType: s.doorType } : null, s.openings ? { openings: U.clone(s.openings) } : null);
   B.resolveWith = function (b, lot, design) {
+    if (design) design = B.flatDesign(design); // (curved walls as straight facets)
     const type = B.type(b.buildingType);
     const biomeId = B.biomeIdOf(b, lot);
     const biome = B.biome(biomeId);
@@ -1287,7 +1397,7 @@
     // flat-topped by its lot's shape: it gets a hip climbing in from every wall instead
     const stately = type.id === 'mansion' || !!type.grand || !roofOpts.some((o) => B.flatRoof(o.v));
     if (fp && !B.flatRoof(roof)) {
-      if (!plan || (plan.kind === 'skin' && !has('roof') && !stately)) roof = 'flat'; // left to chance, an outline with dents stays flat
+      if (!plan || (plan.kind === 'skin' && ((!has('roof') && !stately) || (design && design._curved)))) roof = 'flat'; // left to chance (or curved in), an outline with dents stays flat
       else if (plan.kind === 'tent') roof = 'hip'; // odd angles: every wall gets a slope up to one point
       else if (plan.kind === 'skin') {
         roof = 'hip'; // asked for: every wall gets a slope climbing inwards
@@ -1421,7 +1531,7 @@
         let sroof = sc.roof || 'flat';
         const splan = B.roofPlan(sfp);
         if (!B.flatRoof(sroof)) {
-          if (!splan) sroof = 'flat';
+          if (!splan || (splan.kind === 'skin' && sc._curved)) sroof = 'flat'; // (a curve bent in: see B.flatDesign)
           else if (splan.kind === 'tent' || splan.kind === 'skin') sroof = 'hip';
         }
         const o = { id: sc.id, name: sc.name || '', footprint: poly, z: Math.round(B.sectionBase(design, sc) * 100) / 100, floors, floorHeight, height: Math.round(floors * floorHeight * 10) / 10, roof: sroof, ridge: null, roofSpan: 0, roofParts: null };
@@ -2057,6 +2167,7 @@
   // A lot made to measure for a design dropped on open ground: the design's outline plus a
   // margin, with its front turned to the nearest road.
   B.freeLot = function (design, x, y) {
+    design = B.flatDesign(design);
     const pts = design.footprint, n = pts.length;
     const fs = U.clamp(design.frontSide | 0, 0, n - 1), a = pts[fs], b = pts[(fs + 1) % n];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
