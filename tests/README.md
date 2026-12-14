@@ -1,0 +1,60 @@
+# Tests
+
+Browser tests for the editor. Each test starts the app's own server (`serve.mjs`), opens it in a
+hidden Chrome through puppeteer-core, drives it, reads internal state (`MB.*`) and prints
+`PASS` / `FAIL` lines. A test fails if any check fails or if the page logs a console error.
+
+## Setup
+
+You need Node 18+ and Google Chrome (or Chromium).
+
+```
+cd tests
+npm install
+```
+
+If Chrome is not in its usual place, set `CHROME` to its path. The server uses port 8443; set
+`MB_TEST_PORT` to change it.
+
+## Running
+
+```
+node run.mjs                  # everything, then a summary (about 5 minutes)
+node run.mjs scooter          # only files whose names start with "scooter"
+node scooter-ride.mjs         # one test
+QUICK=1 node scooter-stance.mjs   # 3 riders instead of 6
+```
+
+Screenshots, browser profiles and exported files go to `tests/out/`, which git ignores. Some
+tests are mostly screenshots for a person to look at; their checks only cover what can be
+measured.
+
+Tests never take pointer lock: the harness stubs `requestPointerLock`, because on Windows a
+hidden browser that locks the pointer traps the real mouse. Keep that stub if you change the
+harness.
+
+## What each test covers
+
+| Test | Covers |
+| --- | --- |
+| `kerb-sides` | Sidewalk backs, ends, junction corners and footpath edges have side faces (screenshots). |
+| `pack-rename` | The regional-pack rename migrates old saved maps (run on copies). |
+| `people-base` | Base body in the Person Builder: textured preview, sliders, woman, on the map, walking, export. |
+| `people-sliders` | Body sliders side by side in the designer, then a real walk. |
+| `people-skin` | Skin colours, pale to deep (screenshots). |
+| `people-clothes` | Outfits and hair in the designer, on the map and walking. |
+| `people-skirts-coats` | Skirts, dress and long coat mid-stride, running and sitting. |
+| `people-gltf-export` | Textured glTF export of several people, compared with the flat export. |
+| `scooter-asset` | The scooter asset loads through the app's asset loader. |
+| `scooter-placed` | Placed scooters stand parked or folded, take a paint colour, export with ride settings. |
+| `scooter-ride` | Riding in Walk Around: get on and off, speed, steering, kerbs, walls, fold, reset. |
+| `scooter-stance` | The rider's IK: hands on the grips and feet on the deck for small to tall riders over a ride with turns. |
+| `scooter-carry` | E picks up a folded scooter onto the back, it follows walking and running, E puts it down unfolded. |
+| `scooter-spawn` | Test phase settings: Walk Around starts with a scooter on your back, and the boosted speed. |
+
+## Known gaps
+
+- Maps are flat test maps: no hills, ramps or slopes under the scooter.
+- Feel is not tested: camera smoothness, mouse look and how riding feels need a person.
+- The stance check is at bone level (hand and foot joints against the grips and deck), not
+  mesh contact, so a hand mesh can still clip through a grip.

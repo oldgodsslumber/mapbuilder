@@ -1,0 +1,12 @@
+{
+  "name": "mapbuilder-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for the Open World Map Builder: puppeteer-core drives a hidden Chrome against the app.",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "26.0.0"
+  }
+}
