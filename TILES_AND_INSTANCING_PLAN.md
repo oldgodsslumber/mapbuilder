@@ -128,6 +128,35 @@ content, so nothing built loses detail.
 Built on branch `terrain-tiles` (worktree `D:/claudecode/mapbuilder-tiles`) and merged when all of
 it passes.
 
+### Phase 3 as built (main, 6ac8be2..73dc1f8, 2026-12-13)
+
+- **Tiles:** `terrain.js` keeps `tiles` (Float32Array 128², row 0 south) on a coarse map
+  (sampleMeters > 2). The base holds the tiles' heights at its own samples (put() writes both).
+  `Tn.heightAt` reads tiles, else the base; `Tn.detail()`, `Tn.tileCount()`, `Tn.fineTiles()`.
+- **Edits through windows:** `win(box, pad, ring)` is the base itself on a 2 m map (all old
+  code paths run unchanged: brushes, ramp, water, grading and the elevation stamp hash the same
+  as before) and a 2 m copy on a coarse one; `put(w, only?)` writes back changed tiles.
+  Undo: a snapshot keeps each tile as it was the first time an edit touches it.
+- **Resize** to a coarser base moves the old 2 m ground into tiles where it differs (Marblehead
+  2 → 8 km: 28 tiles, 65 ms, heights unchanged to 1e-13).
+- **Grading:** the base keeps its pass; detail maps add a 2 m pass per tile that a road, track or
+  building reaches (`gtiles`, over the painted). Pads there take their height from the roads-only
+  ground, so a few differ from the 2 m map's by up to 28 cm; the rest match to 1e-14.
+- **Save:** `terrain.detail.tiles["ix,iy"] = {png16, min, max}`; .mappy packs them as
+  `terrain/detail/ix_iy.png`. Only changed tiles are encoded again. 2 m maps save no detail key.
+- **3D:** base chunks holed under detail tiles, a 4 m chunk per detail tile with its edges
+  snapped to the base's straight edge (seam measured under 1 mm). meshGroundAt and surface
+  cutting follow it. The cookbook carries the chunks to Godot unchanged.
+- **2D:** a 2 m picture per tile over the base picture; contours on the 2 m lattice when zoomed in.
+- **Stamp / generate / export:** the elevation stamp runs on the base and again at 2 m round each
+  existing tile; land generation moves tiles with the base (`Tn.setBase`); the package has
+  `terrain.detail` + `tiles.json terrainDetail` (format revision 2, WORLD_FORMAT_V1.md 5).
+  Godot: `WorldPackage.detail`, `detail_height_at`; test.bat passes on an 8 km package.
+- **Known gaps:** an elevation stamp makes no new tiles (outside existing ones it is base
+  resolution); painting near roads on a detail map costs ~23 ms a frame (2 km: ~5 ms), mostly the
+  2 m regrade and chunk rebuild; the Godot block-out terrain mesh is still the heightmap alone;
+  the largest size is still 16 km (N is fixed, so a bigger one means a 32 m base).
+
 ## Phase 4: tiles in the engine package
 
 - The cookbook writes `cookbook.json` (the index, shared shapes) and one `.bin` per tile.
