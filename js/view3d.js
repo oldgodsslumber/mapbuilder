@@ -3945,7 +3945,70 @@
   const idOf = (o) => uid.get(o) || (uid.set(o, uidNext++), uidNext - 1);
   const chunkKey = (x, y) => Math.floor(x / CHUNK) + ',' + Math.floor(y / CHUNK);
   let winGeo = null;
+  // Buildings as last drawn: id -> {sig, near, far, wins}. The signature is the building's own
+  // (as the chunk's) plus the ground round it, which its foundation, steps and stoops stand on.
+  let bldKeep = new Map();
+  const groundSig = (b) => {
+    const fp = b.resolved.footprint, bb = G.boxOf(fp, 4), pts = [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]], [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2], ...fp];
+    let t = '';
+    for (const p of pts) t += Math.round(meshGroundAt(p[0], p[1]) * 100) + ',';
+    return t;
+  };
+  const bldSig = (b) => idOf(b.resolved) + ':' + b.buildingType + ':' + padOf(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '') + '#' + styleVersion + '#' + Math.round(seaNow() * 100) + '#' + groundSig(b);
+  // One building's triangles, kept as the typed arrays Geo.build would make (its normals worked
+  // out once: each triangle's own, as computeVertexNormals gives unindexed geometry)
+  function packGeo(g) {
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
+    bg.computeVertexNormals();
+    return { pos: bg.getAttribute('position').array, nrm: bg.getAttribute('normal').array, col: new Float32Array(g.col), uv: new Float32Array(g.uv) };
+  }
+  // a chunk's mesh from its buildings in order, numbered from 1 (the bid colour, as Geo.build)
+  function joinPacked(list) {
+    let n = 0;
+    for (const p of list) n += p.pos.length;
+    const pos = new Float32Array(n), nrm = new Float32Array(n), cl = new Float32Array(n), uv = new Float32Array((n / 3) * 2), bid = new Float32Array(n);
+    let o = 0, ou = 0;
+    list.forEach((p, i) => {
+      pos.set(p.pos, o);
+      nrm.set(p.nrm, o);
+      cl.set(p.col, o);
+      uv.set(p.uv, ou);
+      const id = i + 1, r = (id & 255) / 255, gg = ((id >> 8) & 255) / 255, bb = ((id >> 16) & 255) / 255;
+      for (let k = o; k < o + p.pos.length; k += 3) (bid[k] = r), (bid[k + 1] = gg), (bid[k + 2] = bb);
+      o += p.pos.length;
+      ou += p.uv.length;
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('bid', new THREE.BufferAttribute(bid, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    g.computeBoundingSphere();
+    return g;
+  }
+  // (tests) the building meshes as built edit by edit against built from scratch: a hash of each
+  V3.bldCheck = () => {
+    const hash = () => {
+      const each = [];
+      for (const [k, ch] of buildingChunks) for (const m of [ch.mesh, ch.far]) {
+        const g = m.geometry, pa = g.getAttribute('position'), ca = g.getAttribute('color'), ia = g.getAttribute('bid'), ua = g.getAttribute('uv');
+        each.push(k + (m === ch.far ? 'f' : 'n') + ':' + pa.count + ':' + chunkHash({ pos: pa.array, col: ca.array }) + ':' + chunkHash({ pos: ia.array, col: ua.array }) + ':' + ch.wins.length);
+      }
+      return each.sort().join(' ');
+    };
+    const kept = hash();
+    bldKeep = new Map();
+    for (const ch of buildingChunks.values()) ch.sig = null;
+    rebuildBuildings();
+    return { kept, fresh: hash(), same: kept === hash() };
+  };
   function rebuildBuildings() {
+    if (bldKeep.size > 2 * D.list('buildings').length + 100) {
+      const live = new Set(D.list('buildings').map((b) => b.id));
+      for (const id of [...bldKeep.keys()]) if (!live.has(id)) bldKeep.delete(id);
+    }
     const buckets = new Map();
     for (const b of D.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
@@ -3973,26 +4036,32 @@
       let ch = buildingChunks.get(key);
       if (ch && ch.sig === sig) continue;
       if (ch) drop(ch);
-      const geo = new Geo(true, true), wins = [], ids = [];
+      // each building as drawn last time, while it and the ground round it are the same
+      const wins = [], ids = [], nears = [], fars = [];
       for (const b of list) {
         ids.push(b.id);
-        geo.id = ids.length;
-        addBuilding(geo, wins, b);
+        const bs = bldSig(b);
+        let c = bldKeep.get(b.id);
+        if (!c || c.sig !== bs) {
+          const g1 = new Geo(true, true), w1 = [], g2 = new Geo(true, true);
+          addBuilding(g1, w1, b);
+          lowDetail = true;
+          try {
+            addBuilding(g2, [], b);
+          } finally {
+            lowDetail = false;
+          }
+          bldKeep.set(b.id, (c = { sig: bs, near: packGeo(g1), far: packGeo(g2), wins: w1 }));
+          V3.stats.bldDrawn = (V3.stats.bldDrawn || 0) + 1; // (for tests)
+        }
+        nears.push(c.near);
+        fars.push(c.far);
+        for (const w of c.wins) wins.push(w);
       }
-      const mesh = new THREE.Mesh(geo.build(), mats.building);
+      const mesh = new THREE.Mesh(joinPacked(nears), mats.building);
       mesh.userData.ids = ids;
-      // the plain copy for when the chunk is far off (windows are not drawn that far anyway)
-      const geoF = new Geo(true, true);
-      lowDetail = true;
-      try {
-        list.forEach((b, i) => {
-          geoF.id = i + 1;
-          addBuilding(geoF, [], b);
-        });
-      } finally {
-        lowDetail = false;
-      }
-      const far = new THREE.Mesh(geoF.build(), mats.building);
+      // (the plain copy, for when the chunk is far off: windows are not drawn that far anyway)
+      const far = new THREE.Mesh(joinPacked(fars), mats.building);
       far.userData.ids = ids;
       far.userData.lod = 'far';
       far.visible = false;
