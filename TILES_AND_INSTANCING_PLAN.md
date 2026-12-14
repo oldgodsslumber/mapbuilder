@@ -77,6 +77,57 @@ Target: Marblehead under 40 MB, built at least as fast as now.
 - The 2D view draws the terrain picture per tile.
 - Doc records stay world coordinates; nothing else in the format changes.
 
+### Phase 3 design (user's choice, 2026-12-13: "fine where you build")
+
+**Two levels.**
+- **The base** is today's grid: 1025 x 1025 samples over the whole map, at whatever spacing the
+  map size gives (2 m at 2 km, 16 m at 16 km). It keeps its file keys (`heightmapPng16`,
+  `minHeight`, `maxHeight`), so older editors still read it.
+- **Detail tiles** are 2 m samples, 128 a side per 256 m tile, on a world lattice: sample (i, j)
+  is at (2i, 2j).
+  - A tile exists only where something was painted, graded or imported.
+  - It starts as a copy of the base under it.
+  - Saved in `terrain.detail.tiles["ix,iy"]` as `{ png16, min, max }`.
+- **Heights** come from a detail tile where there is one, else the base.
+  - A base at 2 m lies on the same lattice, so old maps read exactly as before. They gain tiles
+    only where they are edited.
+
+**Edits.** An edit works on a dense window:
+1. copy the range out of the tiles and base;
+2. run the existing algorithm (brushes, ramps, water carving) with window-local offsets;
+3. write back only the tiles that changed.
+
+Undo records the window's differences.
+
+**Grading** writes graded tiles (G) only where a road, track or pad changes the ground:
+1. corridors, tile by tile, in road order, as before;
+2. pads, building by building, as before.
+
+A graded tile with no height tile under it reads its heights from the base. The 3D view asks
+`Tn.gradedAt` instead of reading a dense array.
+
+**3D ground.** One chunk per 256 m tile:
+- a 4 m mesh where the tile has detail or the base is 2 m;
+- otherwise the base's own spacing, which matches the base exactly along its edges, so no
+  cracks where fine meets coarse.
+
+`meshGroundAt` follows the same choice.
+
+**Resizing to a coarser base** first turns the old 2 m base into detail tiles where it has
+content, so nothing built loses detail.
+
+**Steps.**
+- 3.1: fields and windows in `terrain.js` (heights, brushes, undo); old maps unchanged.
+- 3.2: grading on tiles.
+- 3.3: save and load of detail tiles.
+- 3.4: the 3D ground, `meshGroundAt`, surfaces and water depth.
+- 3.5: the 2D picture and contours per tile; resize.
+- 3.6: land generation, elevation import and water detection; the export heightmap and the
+  Godot importer.
+
+Built on branch `terrain-tiles` (worktree `D:/claudecode/mapbuilder-tiles`) and merged when all of
+it passes.
+
 ## Phase 4: tiles in the engine package
 
 - The cookbook writes `cookbook.json` (the index, shared shapes) and one `.bin` per tile.
