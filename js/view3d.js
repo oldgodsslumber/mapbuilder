@@ -84,6 +84,18 @@
       this.tri(a, b, c, k);
       this.tri(a, c, d, k);
     }
+    // a triangle wound to face away from point o (so a rounded shape's normals can be smoothed)
+    outTri(a, b, c, k, o) {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const dx = (a[0] + b[0] + c[0]) / 3 - o[0], dy = (a[1] + b[1] + c[1]) / 3 - o[1], dz = (a[2] + b[2] + c[2]) / 3 - o[2];
+      if (nx * dx + ny * dy + nz * dz < 0) this.tri(a, c, b, k);
+      else this.tri(a, b, c, k);
+    }
+    outQuad(a, b, c, d, k, o) {
+      this.outTri(a, b, c, k, o);
+      this.outTri(a, c, d, k, o);
+    }
     // A box from a centre, half sizes and a rotation about the vertical axis.
     box(cx, cy, cz, hx, hy, hz, ang, k) {
       const cs = Math.cos(ang || 0), sn = Math.sin(ang || 0);
@@ -154,9 +166,91 @@
       };
       for (let i = 0; i < seg; i++) g.tri(P(i, 0), P(i + 1, 0), P(i, 1), [0.97, 0.97, 0.97]);
     },
+    // ---- close-range farm things (drawn only near the camera; boxes stand in further off) ----
+    // a pumpkin: eight ribbed lobes, flattened, the top dished in round the stem (radius 1,
+    // height 1, base 0); the creases darker
+    pumpkin: (g) => {
+      const lobes = 8, per = 3, seg = lobes * per, rings = 6;
+      const P = (i, j) => {
+        const a = (i / seg) * Math.PI * 2, t = j / rings, lat = -Math.PI / 2 + t * Math.PI;
+        const crease = i % per === 0 ? 0.84 : 1, rr = Math.pow(Math.cos(lat), 0.7) * crease;
+        // flattened top and bottom, the top drawn down into a dish where the stem goes
+        let z = 0.5 + 0.5 * Math.sin(lat);
+        if (j === rings) z = 0.78;
+        else if (j === 0) z = 0.06;
+        return w3(Math.cos(a) * rr, Math.sin(a) * rr, z);
+      };
+      const shade = (i, j) => (i % per === 0 ? 0.8 : 1) * (0.86 + 0.22 * (j / rings));
+      for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
+        const f = (shade(i, j) + shade(i + 1, j)) / 2;
+        g.outQuad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), [f, f, f], [0, 0.45, 0]);
+      }
+    },
+    // a nursery pot: black plastic, tapered, a lip at the top and the soil in it (radius 1 at the
+    // lip, height 1, base 0)
+    pot: (g) => {
+      const seg = 10, ring = (r, z) => (i) => { const a = (i / seg) * Math.PI * 2; return w3(Math.cos(a) * r, Math.sin(a) * r, z); };
+      const bands = [ring(0.74, 0), ring(0.92, 0.84), ring(1, 0.86), ring(1, 1), ring(0.9, 1), ring(0.9, 0.9)];
+      const shades = [0.85, 1.25, 1.1, 0.95, 0.5];
+      for (let b = 0; b < bands.length - 1; b++) for (let i = 0; i < seg; i++) {
+        const A = bands[b], B = bands[b + 1], f = shades[b];
+        g.quad(A(i), A(i + 1), B(i + 1), B(i), [f, f, f]);
+      }
+      const soil = bands[5];
+      for (let i = 0; i < seg; i++) g.tri(soil(i), soil(i + 1), w3(0, 0, 0.9), [0.45, 0.4, 0.35]);
+    },
+    // a nursery shrub: a lumpy round of leaves, lighter on top (radius 1, height 1, base 0)
+    shrub: (g) => {
+      const seg = 11, rings = 5;
+      const P = (i, j) => {
+        const a = (i / seg) * Math.PI * 2, lat = -0.5 + (j / rings) * (Math.PI / 2 + 0.5);
+        const bump = j === rings ? 1 : 0.88 + 0.12 * Math.sin(i * 2.3 + j * 1.7) * Math.cos(i * 1.1 - j * 2.9), rr = Math.cos(lat) * bump;
+        return w3(Math.cos(a) * rr, Math.sin(a) * rr, 0.32 + 0.68 * Math.sin(lat) * (j === rings ? 1 : bump));
+      };
+      for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
+        const f = 0.74 + 0.4 * ((j + 0.5) / rings) + 0.06 * Math.sin(i * 3.1 + j);
+        g.outQuad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), [f, f, f], [0, 0.35, 0]);
+      }
+      for (let i = 0; i < seg; i++) g.outTri(P(i, rings), P(i + 1, rings), w3(0, 0, 1), [1.14, 1.14, 1.14], [0, 0.35, 0]);
+      for (let i = 0; i < seg; i++) g.outTri(P(i + 1, 0), P(i, 0), w3(0, 0, 0.05), [0.6, 0.6, 0.6], [0, 0.35, 0]);
+    },
+    // a hoop greenhouse: film over round hoops, the ends closed (half width 1, height 1, half
+    // length 1 along three z, base 0)
+    hoop: (g) => {
+      const seg = 14, P = (i, e) => { const a = (i / seg) * Math.PI; return [Math.cos(a), Math.sin(a), e]; };
+      for (let i = 0; i < seg; i++) {
+        const f = 0.9 + 0.12 * Math.sin(((i + 0.5) / seg) * Math.PI);
+        g.outQuad(P(i, -1), P(i + 1, -1), P(i + 1, 1), P(i, 1), [f, f, f], [0, 0, 0]);
+        for (const e of [-1, 1]) g.tri(P(i, e), P(i + 1, e), [0, 0, e], [0.93, 0.93, 0.93]);
+      }
+    },
   };
+  // shapes with rounded surfaces get smooth normals (corners closer than ~50 degrees average)
+  const UNIT_SMOOTH = { pumpkin: 0.5, shrub: 0.3, hoop: 0.7, pot: 0.8 };
+  function smoothNormals(g, cosLimit) {
+    const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), n = pos.count, at = new Map(), out = new Float32Array(n * 3);
+    const key = (i) => Math.round(pos.getX(i) * 1e4) + ',' + Math.round(pos.getY(i) * 1e4) + ',' + Math.round(pos.getZ(i) * 1e4);
+    for (let i = 0; i < n; i++) { const k = key(i); (at.get(k) || at.set(k, []).get(k)).push(i); }
+    for (const list of at.values()) for (const i of list) {
+      let x = 0, y = 0, z = 0;
+      const ax = nor.getX(i), ay = nor.getY(i), az = nor.getZ(i);
+      for (const j of list) {
+        const bx = nor.getX(j), by = nor.getY(j), bz = nor.getZ(j);
+        if (ax * bx + ay * by + az * bz >= cosLimit) x += bx, y += by, z += bz;
+      }
+      const l = Math.hypot(x, y, z) || 1;
+      out[i * 3] = x / l; out[i * 3 + 1] = y / l; out[i * 3 + 2] = z / l;
+    }
+    g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  }
   const unitGeos = {};
-  const unitGeo = (name) => unitGeos[name] || (unitGeos[name] = (() => { const g = new Geo(); UNIT_SHAPES[name](g); return g.build(); })());
+  const unitGeo = (name) => unitGeos[name] || (unitGeos[name] = (() => {
+    const g = new Geo();
+    UNIT_SHAPES[name](g);
+    const b = g.build();
+    if (UNIT_SMOOTH[name]) smoothNormals(b, UNIT_SMOOTH[name]);
+    return b;
+  })());
   V3.unitGeo = unitGeo; // (the engine cookbook writes each once)
   // Put several Geos' placements together: [{ shape: {m, k, anc} }, ...] -> one { shape: ... }
   function mergeInst(list) {
@@ -4244,7 +4338,11 @@
       mesh.userData.kind = 'paving';
       groups.furniture.add(mesh);
     }
-    buildYards(Fu);
+    try {
+      buildYards(Fu);
+    } finally {
+      yardLod = null;
+    }
     buildPads(Fu);
     buildGardens();
     V3.stats.furnitureMs = Math.round(performance.now() - tF);
@@ -4252,10 +4350,77 @@
   // Works yards (furniture.js F.yard): worn asphalt with tyre tracks and oil, a concrete apron
   // along the docks, painted stalls, trailers at the docks with their dock seals and bumpers,
   // floodlights on poles and lamps over the docks. The fence is drawn with the fences.
+  // ---- small things drawn two ways (a farm's pumpkins, a nursery's potted shrubs) ----
+  // Their placements are sorted into PROP_CELL squares; within PROP_NEAR of the camera a square
+  // draws the close-range shapes (UNIT_SHAPES pumpkin, pot, shrub), further off the plain boxes
+  // (propDetail, as buildingLod and treeDetail do for buildings and trees).
+  const PROP_CELL = 24, PROP_NEAR = 60;
+  let yardLod = null; // while buildYards runs: (x, z in three space) -> { near: Geo, far: Geo }
+  const propCells = new Set(); // { near: [meshes], far: [meshes], x, y, z, close }
+  function lodSink() {
+    const cells = new Map();
+    const at = (x, z) => {
+      const ix = Math.floor(x / PROP_CELL), iz = Math.floor(z / PROP_CELL), key = ix + ',' + iz;
+      let c = cells.get(key);
+      if (!c) {
+        c = { near: new Geo(), far: new Geo(), x: (ix + 0.5) * PROP_CELL, z: (iz + 0.5) * PROP_CELL };
+        c.near.inst = {};
+        c.far.inst = {};
+        cells.set(key, c);
+      }
+      return c;
+    };
+    at.cells = cells;
+    return at;
+  }
+  // the squares' meshes into group `grp`, the close ones hidden until propDetail looks
+  function lodMeshes(sink, mat, grp, kind) {
+    for (const c of sink.cells.values()) {
+      const near = placedMeshes(c.near.inst, mat), far = placedMeshes(c.far.inst, mat);
+      let y = 0, ny = 0;
+      for (const L of Object.values(c.near.inst)) for (let i = 7; i < L.m.length; i += 12) y += L.m[i], ny++;
+      const rec = { near, far, x: c.x, y: ny ? y / ny : 0, z: c.z, close: false };
+      for (const m of near) m.visible = false, m.userData.lod = 'near';
+      for (const m of far) m.userData.lod = 'far';
+      for (const m of [...near, ...far]) {
+        m.userData.kind = kind;
+        m.userData.lodAt = [rec.x, rec.z];
+        grp.add(m);
+      }
+      if (near.length) propCells.add(rec);
+    }
+  }
+  function propDetail(full) {
+    const cp = camera.position;
+    for (const c of propCells) {
+      let r = c.near[0];
+      while (r.parent) r = r.parent;
+      if (r !== scene) {
+        propCells.delete(c); // (its tile was rebuilt or dropped)
+        continue;
+      }
+      const close = !!full || Math.hypot(c.x - cp.x, c.y - cp.y, c.z - cp.z) < PROP_NEAR;
+      if (c.close === close) continue;
+      c.close = close;
+      for (const m of c.near) m.visible = close;
+      for (const m of c.far) m.visible = !close;
+    }
+  }
+  V3.propDetail = propDetail;
+  // how many placements of the two-way things are showing, close-range and plain (the tests)
+  V3.propLodCounts = () => {
+    let near = 0, far = 0;
+    for (const c of propCells) {
+      for (const m of c.near) if (m.visible) near += m.count;
+      for (const m of c.far) if (m.visible) far += m.count;
+    }
+    return { near, far };
+  };
   function buildYards(Fu) {
     if (!Fu.yard) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();
     solid.inst = {}; // boxes as placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
+    const lod = (yardLod = lodSink()); // (buildFurniture puts it back to null, however this ends)
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
     const asphalt0 = col(0x5a5957), track0 = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
     const gravel = col(0x8e8676), rut = col(0x6f675a); // a boatyard's ground: crushed stone, rutted where the trailers run
@@ -4355,6 +4520,8 @@
         lamps.box(hq[0], g + hgt - 0.11, -hq[1], 0.36, 0.006, 0.25, angU, [1, 1, 1]);
       }
     }
+    yardLod = null;
+    lodMeshes(lod, mats.flat, groups.furniture, 'paving');
     for (const [geo, mat, flat] of [[pave, mats.yard, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false]]) {
       for (const im of placedMeshes(geo.inst, mat)) {
         im.userData.kind = 'paving';
@@ -5115,10 +5282,23 @@
     }
     // ---- a farm's things (furniture.js farmyard) ----
     if (o.t === 'pumpkin') {
-      // a squat box of a pumpkin, rounder for its narrower top, and a stem
-      geo.box(c[0], g + o.h * 0.35, -c[1], hx, o.h * 0.35, hz, angV, k);
-      geo.box(c[0], g + o.h * 0.8, -c[1], hx * 0.72, o.h * 0.15, hz * 0.72, angV, shadeRgb(k, 0.92));
-      geo.box(c[0], g + o.h + 0.04, -c[1], 0.025, 0.05, 0.025, angV, col(0x4a5a2a));
+      // close by (yardLod), a ribbed pumpkin turned any which way in a couple of vine leaves;
+      // further off, a squat box of one, rounder for its narrower top, and a stem
+      const L = yardLod ? yardLod(c[0], -c[1]) : null, far = L ? L.far : geo;
+      if (L) {
+        const turn = angV + ((o.u * 7.3 + o.v * 3.1) % 6.283), cs = Math.cos(turn), sn = Math.sin(turn), h = o.h * 1.05;
+        L.near.place('pumpkin', [cs * hx * 1.05, 0, -sn * hz * 1.05, c[0], 0, h, 0, g - 0.02, sn * hx * 1.05, 0, cs * hz * 1.05, -c[1]], k);
+        const sx = c[0] + Math.cos(turn * 3) * hx * 0.12, sz = -c[1] + Math.sin(turn * 3) * hz * 0.12;
+        L.near.box(sx, g + h * 0.78 + 0.05, sz, 0.026, 0.06, 0.026, turn, col(0x5d5a2c));
+        L.near.box(sx, g + h * 0.78 + 0.1, sz, 0.034, 0.016, 0.034, turn + 0.6, col(0x6b6236)); // the cut end
+        for (const [da, dd, s] of [[0.9, 1.25, 1], [3.6, 1.15, 0.8]]) {
+          const a = turn + da, r = 0.34 * s, lx = c[0] + Math.cos(a) * hx * dd * 1.4, lz = -c[1] + Math.sin(a) * hz * dd * 1.4;
+          L.near.place('shrub', [Math.cos(a) * r, 0, -Math.sin(a) * r * 0.8, lx, 0, 0.13 * s, 0, g - 0.01, Math.sin(a) * r, 0, Math.cos(a) * r * 0.8, lz], shadeRgb(col(0x45652e), 0.9 + (s - 0.8) * 0.5));
+        }
+      }
+      far.box(c[0], g + o.h * 0.35, -c[1], hx, o.h * 0.35, hz, angV, k);
+      far.box(c[0], g + o.h * 0.8, -c[1], hx * 0.72, o.h * 0.15, hz * 0.72, angV, shadeRgb(k, 0.92));
+      far.box(c[0], g + o.h + 0.04, -c[1], 0.025, 0.05, 0.025, angV, col(0x4a5a2a));
       return;
     }
     if (o.t === 'cornrow') {
@@ -5166,26 +5346,49 @@
       return;
     }
     if (o.t === 'hoophouse') {
-      // a hoop greenhouse: white film over hoops, built up in bands so the round of it shows
-      const hw = o.w / 2, hl = o.len / 2, n = 5, hgt = o.h;
-      for (let i = 0; i < n; i++) {
-        const z0 = (i / n) * hgt, z1 = ((i + 1) / n) * hgt, zm = (z0 + z1) / 2, half = hw * Math.sqrt(Math.max(0.04, 1 - (zm / hgt) ** 2));
-        geo.box(c[0], g + zm, -c[1], half, (z1 - z0) / 2, hl, angV, shadeRgb(k, 0.97 + i * 0.008));
+      // a hoop greenhouse: white film over round hoops, a board along the foot of each side
+      const hw = o.w / 2, hl = o.len / 2, hgt = o.h, cs = Math.cos(angV), sn = Math.sin(angV);
+      if (geo.inst) {
+        geo.place('hoop', [cs * hw, 0, -sn * hl, c[0], 0, hgt, 0, g, sn * hw, 0, cs * hl, -c[1]], k);
+        // the hoops showing through the film, and the base boards
+        const nh = Math.max(2, Math.round(o.len / 1.8)), rib = shadeRgb(k, 0.84);
+        for (let i = 0; i <= nh; i++) {
+          const p = y.world(o.u, o.v - hl + (i / nh) * o.len);
+          geo.place('hoop', [cs * (hw + 0.04), 0, -sn * 0.035, p[0], 0, hgt + 0.04, 0, g, sn * (hw + 0.04), 0, cs * 0.035, -p[1]], rib);
+        }
+        for (const sd of [-1, 1]) {
+          const p = y.world(o.u + sd * (hw - 0.04), o.v);
+          geo.box(p[0], g + 0.15, -p[1], 0.04, 0.15, hl, angV, col(0x7a6248));
+        }
+      } else {
+        for (let i = 0, n = 5; i < n; i++) {
+          const z0 = (i / n) * hgt, z1 = ((i + 1) / n) * hgt, zm = (z0 + z1) / 2, half = hw * Math.sqrt(Math.max(0.04, 1 - (zm / hgt) ** 2));
+          geo.box(c[0], g + zm, -c[1], half, (z1 - z0) / 2, hl, angV, shadeRgb(k, 0.97 + i * 0.008));
+        }
       }
       // the end walls' doors
       for (const e of [-1, 1]) {
         const p = y.world(o.u, o.v + e * (hl + 0.01));
-        geo.box(p[0], g + 1.05, -p[1], 0.7, 1.05, 0.02, angV, col(0x8a8f8a));
+        geo.box(p[0], g + 1.05, -p[1], 0.7, 1.05, 0.04, angV, col(0x55605a));
       }
       return;
     }
     if (o.t === 'pots') {
-      // a row of potted shrubs, black pots with the plants in them
-      const n = Math.max(2, Math.round(o.len / 0.7)), pot = col(0x1e1f21);
+      // a row of potted shrubs, black pots with the plants in them: close by (yardLod) a lipped
+      // pot and a leafy round of a shrub, further off a box in a box
+      const n = Math.max(2, Math.round(o.len / 0.7)), pot = col(0x1e1f21), potNear = col(0x2c2d30);
+      const L = yardLod ? yardLod(c[0], -c[1]) : null, far = L ? L.far : geo;
       for (let i = 0; i < n; i++) for (const sd of [-0.3, 0.3]) {
         const off = -o.len / 2 + (i + 0.5) * (o.len / n), p = o.along ? y.world(o.u + sd, o.v + off) : y.world(o.u + off, o.v + sd);
-        geo.box(p[0], g + 0.15, -p[1], 0.16, 0.15, 0.16, angV, pot);
-        geo.box(p[0], g + 0.3 + (o.h - 0.3) / 2, -p[1], 0.24, (o.h - 0.3) / 2, 0.24, angV, shadeRgb(k, 0.85 + ((i * 7 + (sd > 0 ? 3 : 0)) % 5) * 0.05));
+        const kk = shadeRgb(k, 0.85 + ((i * 7 + (sd > 0 ? 3 : 0)) % 5) * 0.05);
+        if (L) {
+          const t = angV + i * 1.7 + sd * 4, cs = Math.cos(t), sn = Math.sin(t), q = 0.85 + ((i * 5 + (sd > 0 ? 2 : 0)) % 4) * 0.07;
+          L.near.place('pot', [cs * 0.18, 0, -sn * 0.18, p[0], 0, 0.3, 0, g, sn * 0.18, 0, cs * 0.18, -p[1]], potNear);
+          const r = 0.27 * q, hh = (o.h - 0.24) * q;
+          L.near.place('shrub', [cs * r, 0, -sn * r, p[0], 0, hh, 0, g + 0.24, sn * r, 0, cs * r, -p[1]], kk);
+        }
+        far.box(p[0], g + 0.15, -p[1], 0.16, 0.15, 0.16, angV, pot);
+        far.box(p[0], g + 0.3 + (o.h - 0.3) / 2, -p[1], 0.24, (o.h - 0.3) / 2, 0.24, angV, kk);
       }
       return;
     }
@@ -6577,6 +6780,7 @@
     // trees in full only near the camera; beyond that each is a plain blob or cone on a thin trunk
     treeDetail();
     buildingLod();
+    propDetail();
     for (const f of V3.frameHooks) f(dt);
     drawScene();
     frames_++;
@@ -8373,6 +8577,7 @@
       applyCamera();
       for (const ch of buildingChunks.values()) ch.windows.visible = true;
       treeDetail();
+      propDetail();
       drawScene();
       image.getContext('2d').drawImage(el, 0, 0);
       renderer.shadowMap.autoUpdate = false; // the mask passes below need no shadows
@@ -8520,7 +8725,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       if (include && include[k] === false) continue;
       let serial = 0;
       groups[k].traverse((o) => {
-        if (!o.isMesh || o.userData.lod === 'far' || (!o.visible && k !== 'windows' && k !== 'trees' && k !== 'buildings')) return;
+        if (!o.isMesh || o.userData.lod === 'far' || (!o.visible && o.userData.lod !== 'near' && k !== 'windows' && k !== 'trees' && k !== 'buildings')) return;
         const g = o.geometry, pos = g.getAttribute('position');
         if (!pos || !pos.count) return;
         const nor = g.getAttribute('normal'), vcol = o.material.vertexColors ? g.getAttribute('color') : null;

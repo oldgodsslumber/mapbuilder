@@ -139,7 +139,25 @@ for (const k of ['farm-orchard', 'farm-hay']) {
   await sleep(1800);
   await shot('farmstead-' + k.slice(5) + '.png');
 }
+// up close, the pumpkins, potted shrubs and greenhouses are drawn in full; far off, as boxes
+const spot = (id, t) => W(([id, t]) => {
+  const b = MB.doc.get('buildings', id), y = MB.furniture.yard(b), o = y.props.find((p) => p.t === t);
+  return o ? y.world(o.u, o.v) : null;
+}, [id, t]);
+const lodCount = () => W(() => MB.view3d.propLodCounts());
+const close = {};
+for (const [k, t, name, d, pitch] of [['farm-pumpkins', 'pumpkin', 'pumpkins', 7, -28], ['farm-nursery', 'pots', 'pots', 8, -24], ['farm-nursery', 'hoophouse', 'hoophouse', 34, -14]]) {
+  const at = await spot(L[k].id, t);
+  if (!at) continue;
+  await W(([x, y, d, p]) => MB.view3d.lookAt(x, y, d, 200, p), [at[0], at[1], d, pitch]);
+  await sleep(1800);
+  close[name] = await lodCount();
+  await shot('farm-close-' + name + '.png');
+}
 await W(() => MB.view3d.lookAt(0, -700, 520, 180, -42));
 await sleep(2500);
+const farOff = await lodCount();
+console.log('close-range shapes', JSON.stringify(close), 'far off', JSON.stringify(farOff));
+check('pumpkins and potted shrubs drawn in full up close, as boxes far off', close.pumpkins && close.pumpkins.near > 0 && close.pots && close.pots.near > 0 && farOff.near === 0 && farOff.far > 0, { close, farOff });
 await shot('farm-overview.png');
 await t.done();
