@@ -215,10 +215,10 @@
     if (len < 8) return null;
     const be = ext(fp), le = ext(lot.polygon);
     const depth = be.v0; // the court: from the lot line to the building's front wall
-    if (depth < 9 || be.u1 - be.u0 < (B.BOATS.includes(B.character(B.type(b.buildingType))) ? 6 : 10)) return null;
+    if (depth < 9 || be.u1 - be.u0 < (B.BOATS.includes(B.character(B.type(b.buildingType))) || B.FARMS.includes(B.character(B.type(b.buildingType))) ? 5 : 10)) return null;
     const rng = U.mulberry32(B.hash('yard|' + b.id + '|' + (b.seed | 0)));
-    const kind = B.character(B.type(b.buildingType)), boat = B.BOATS.includes(kind), fish = kind === 'fishhouse', shop = kind === 'workshop' || fish || boat;
-    const out = { world, local, kind, boat, boatDoors: [], court: null, lane: null, gate: null, office: 'lo', docks: [], bays: [], backBays: [], backV: be.v1, trailers: [], stalls: [], lights: [], fences: [], props: [], back: null, wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
+    const kind = B.character(B.type(b.buildingType)), boat = B.BOATS.includes(kind), farm = B.FARMS.includes(kind), fish = kind === 'fishhouse', shop = kind === 'workshop' || fish || boat || farm;
+    const out = { world, local, kind, boat, farm, boatDoors: [], court: null, lane: null, gate: null, office: 'lo', docks: [], bays: [], backBays: [], backV: be.v1, trailers: [], stalls: [], lights: [], fences: [], props: [], back: null, wall: { v: be.v0, u0: be.u0, u1: be.u1 }, apron: 0, seg: null, s: 0, side: 1 };
     const prop = (t, pu, pv, along, len, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len, w, h, color });
     const any = (l) => l[Math.floor(rng() * l.length)];
     const geo = frontage(lot, world, len, out);
@@ -231,11 +231,12 @@
     const gw = shop ? Math.min(9, (lu1 - lu0) * 0.5) : Math.min(12, (lu1 - lu0) * 0.4);
     out.gate = laneLo ? { u0: lu0 + 0.5, u1: lu0 + 0.5 + gw } : { u0: lu1 - 0.5 - gw, u1: lu1 - 0.5 };
     if (boat) boatyard(out, b, be, le, lu0, lu1, depth, laneLo, rng, any, prop);
+    if (farm) farmyard(out, lot, be, le, lu0, lu1, laneLo, rng, any, prop);
     // docks along the front wall, clear of the office end and the corners
     const bw = be.u1 - be.u0, officeW = Math.min(10, bw * 0.28);
     const d0 = laneLo ? be.u0 + 1.6 : be.u0 + officeW + 1, d1 = laneLo ? be.u1 - officeW - 1 : be.u1 - 1.6;
-    if (boat) {
-      // (a boatyard's doors and boats are laid out by boatyard())
+    if (boat || farm) {
+      // (a boatyard's doors and boats are laid out by boatyard(), a farm by farmyard())
     } else if (shop) {
       // a workshop: two to four roll-up bays at ground level, with vans and pickups nosed up to some
       const nb = U.clamp(Math.floor((d1 - d0) / 5), 1, 4);
@@ -255,7 +256,7 @@
     if (tl >= 8) for (const du of out.docks) if (rng() < 0.45) out.trailers.push({ u: du, len: tl, color: TRAILERS[Math.floor(rng() * TRAILERS.length)] });
     // staff parking along the street, at the office end, if trailers leave room in front of them
     const room = depth - (out.trailers.length ? tl : 0) - 8;
-    if (room >= 5.6 && !boat) {
+    if (room >= 5.6 && !boat && !farm) {
       const sl = laneLo ? out.gate.u1 + 2 : lu0 + 0.8, sr = laneLo ? lu1 - 0.8 : out.gate.u0 - 2;
       const ns = Math.min(lu1 - lu0 > 110 ? 40 : 18, Math.floor(((sr - sl) * 0.6) / 2.7));
       // (not where a workshop's van stands nosed up to its bay)
@@ -269,7 +270,7 @@
     }
     // by the office end of the wall: a dumpster, and pallets stacked against the wall
     const oEnd = out.office === 'lo' ? be.u0 : be.u1, inward = out.office === 'lo' ? 1 : -1;
-    if (depth > 10 && !boat) {
+    if (depth > 10 && !boat && !farm) {
       prop('dumpster', oEnd + inward * 1.6, be.v0 - 1.3, false, 1.9, 1.7, 1.25, any(['#2f5a3a', '#2f4566', '#3a3d42', '#6b4a2a']));
       const np = fish ? 0 : shop ? 1 + Math.floor(rng() * 3) : Math.floor(rng() * 2);
       for (let i = 0; i < np; i++) prop('pallets', oEnd + inward * (3.6 + i * 1.4), be.v0 - 0.75, false, 1.2, 1.0, 0.5 + Math.floor(rng() * 5) * 0.15, '#a88a5c');
@@ -325,7 +326,7 @@
       }
     }
     // a workshop keeps a container or two down a side of the building, if there is room
-    if (shop && !boat && !fish) {
+    if (shop && !boat && !fish && !farm) {
       const sideGap = laneLo ? gapLo : gapHi, su = laneLo ? be.u0 - 1.4 : be.u1 + 1.4;
       const nc = sideGap >= 3.2 ? Math.min(Math.floor((be.v1 - be.v0) / 6.4), rng() < 0.6 ? 2 : 1) : 0;
       for (let i = 0; i < nc; i++) prop('container', su, be.v0 + 3.3 + i * 6.4, true, 6.06, 2.44, 2.59, any(CONTAINERS));
@@ -343,7 +344,9 @@
       }
     }
     // floodlights at the front corners of the court, and one at the back of the lane
-    if (shop) out.lights.push(laneLo ? { u: lu0 + 0.6, v: 1.2 } : { u: lu1 - 0.6, v: 1.2 });
+    if (farm) {
+      // (no floodlights on a farm)
+    } else if (shop) out.lights.push(laneLo ? { u: lu0 + 0.6, v: 1.2 } : { u: lu1 - 0.6, v: 1.2 });
     else out.lights.push({ u: lu0 + 0.6, v: 1.2 }, { u: lu1 - 0.6, v: 1.2 });
     if (out.back && out.back.v1 - out.back.v0 > 6) out.lights.push({ u: laneLo ? out.back.u1 - 0.6 : out.back.u0 + 0.6, v: out.back.v1 - 0.6 });
     if (out.lane && be.v1 - be.v0 > 25) out.lights.push({ u: laneLo ? lu0 + 0.6 : lu1 - 0.6, v: be.v1 - 2 });
@@ -428,6 +431,154 @@
       out.side = st.side;
     }
     return out;
+  }
+  // A farm (B.FARMS): a farm stand or barn near the road behind a gravel lot with a few cars, a
+  // sign by the gateway, a split-rail fence round it all and the crop filling the rest of the lot:
+  //   out.fields: [{u0, u1, v0, v1, k}] ground strips (k: FIELD), drawn under everything else
+  //   out.crops: [{u, v, species, scale}] trees and bushes in rows (treegen.js draws them as trees)
+  //   props: pumpkins, bins of apples, straw and round bales, a hay wagon, greenhouses, potted shrubs
+  const FIELD = { dirt: '#7a6248', vine: '#5d7a3a', mulch: '#5a4632', hay: '#99955a', stubble: '#85804a', grass: '#6f8f4a', gravel: '#a39d8e' };
+  F.FIELD = FIELD;
+  function farmyard(out, lot, be, le, lu0, lu1, laneLo, rng, any, prop) {
+    const kind = out.kind, world = out.world;
+    // the gravel lot: in front of the stand and a little to each side, the gateway at one end of it
+    const cu0 = Math.max(lu0, be.u0 - 9), cu1 = Math.min(lu1, be.u1 + 9);
+    out.court = { u0: cu0, u1: cu1, v0: 0, v1: be.v0 };
+    out.gravel = true;
+    const gw = Math.min(7, (cu1 - cu0) * 0.4);
+    out.gate = laneLo ? { u0: cu0 + 0.5, u1: cu0 + 0.5 + gw } : { u0: cu1 - 0.5 - gw, u1: cu1 - 0.5 };
+    // cars nosed in along the front of the stand, clear of the gateway
+    const depth = be.v0;
+    if (depth >= 8) for (let s0 = cu0 + 0.8; s0 + 2.7 <= cu1 - 0.8; s0 += 2.8) {
+      const c = s0 + 1.35;
+      if (c > out.gate.u0 - 1.6 && c < out.gate.u1 + 1.6) continue;
+      if (rng() < 0.55) prop(rng() < 0.3 ? 'pickup' : 'car', c, depth - 3.2 - rng() * 0.6, true, rng() < 0.3 ? 5.6 : 4.6, 1.9, 1.55, any(['#d8d8d4', '#2a2c30', '#8e9296', '#6b1f1f', '#2f4566', '#b8b2a4', '#3f4a3e']));
+    }
+    // the farm's sign by the gateway: a board on two posts, facing the road
+    const su = laneLo ? out.gate.u1 + 1.6 : out.gate.u0 - 1.6;
+    prop('farmsign', su, 1.2, false, 2.2, 0.15, 2.2, any(['#7a2a22', '#2f4a3a', '#ece8dc']));
+    // where the crop may go: inside the lot, 2 m in from its edges, behind the gravel lot, and
+    // clear of the building by 3 m
+    const inset = MB.poly.offset([{ polygon: lot.polygon }], -2.2);
+    const inLot = (pu, pv) => {
+      const p = world(pu, pv);
+      return inset.some((sh) => MB.poly.inShape(sh, p[0], p[1]));
+    };
+    const clearOfBuilding = (pu, pv, m) => pu < be.u0 - m || pu > be.u1 + m || pv < be.v0 - m || pv > be.v1 + m;
+    const vStart = be.v0 + 1.5, vEnd = le.v1 - 2.2, uA = lu0 + 1.7, uB = lu1 - 1.7;
+    const ok = (pu, pv, m) => pv >= vStart && pv <= vEnd && inLot(pu, pv) && clearOfBuilding(pu, pv, m == null ? 3 : m);
+    // ground strips: runs along the depth of the lot at pitch du (width w), cut where they leave the crop ground
+    const strips = (du, w, k, u0, u1) => {
+      const out2 = [];
+      for (let cu = (u0 != null ? u0 : uA) + du / 2; cu <= (u1 != null ? u1 : uB) - du / 2 + 0.01; cu += du) {
+        let start = null;
+        for (let pv = vStart; pv <= vEnd + 0.01; pv += 1) {
+          const good = ok(cu - w / 2, pv, 2) && ok(cu + w / 2, pv, 2);
+          if (good && start == null) start = pv;
+          if ((!good || pv + 1 > vEnd + 0.01) && start != null) {
+            const end = good ? pv : pv - 1;
+            if (end - start >= 2) out2.push({ u0: cu - w / 2, u1: cu + w / 2, v0: start, v1: end, k });
+            start = null;
+          }
+        }
+      }
+      return out2;
+    };
+    // rows of plants at pitch du across, dv along; each(u, v, row, i) -> crop or null
+    const rows = (du, dv, m, each) => {
+      let row = 0;
+      for (let cu = uA + du / 2; cu <= uB - du / 2 + 0.01; cu += du, row++) {
+        let i = 0;
+        for (let pv = vStart + dv / 2; pv <= vEnd; pv += dv, i++) if (ok(cu, pv, m)) each(cu, pv, row, i);
+      }
+    };
+    const crops = (out.crops = []);
+    const fields = (out.fields = []);
+    const crop = (pu, pv, species, scale) => crops.push({ u: Math.round(pu * 100) / 100, v: Math.round(pv * 100) / 100, species, scale: Math.round(scale * 100) / 100 });
+    // what stands by the stand: along its front wall, either side of the door
+    const byStand = (t, n, len, w, h, color, gap) => {
+      for (let i = 0; i < n; i++) {
+        const sd = i % 2 ? 1 : -1, k = Math.floor(i / 2), pu = (be.u0 + be.u1) / 2 + sd * (1.8 + k * (len + (gap || 0.4)) + len / 2);
+        if (pu - len / 2 < be.u0 - 3 || pu + len / 2 > be.u1 + 3) continue;
+        prop(t, pu, be.v0 - 0.4 - w / 2, false, len, w, h, color);
+      }
+    };
+    if (kind === 'orchard') {
+      // apple trees 6 m apart across, 4.5 m along the rows, a mown strip under each row
+      fields.push(...strips(6, 2.2, 'grass'));
+      rows(6, 4.5, 3.2, (pu, pv) => crop(pu + (rng() - 0.5) * 0.3, pv + (rng() - 0.5) * 0.3, 'apple', 0.8 + rng() * 0.35));
+      byStand('bin', 2 + Math.floor(rng() * 4), 1.2, 1.2, 0.75, '#b8302a');
+    } else if (kind === 'pumpkins') {
+      // a ploughed field with vine rows down it, pumpkins lying among the vines
+      fields.push(...strips(4, 4, 'dirt'));
+      const vines = strips(2, 1.1, 'vine');
+      fields.push(...vines);
+      for (const vr of vines) for (let pv = vr.v0 + 0.5; pv < vr.v1 - 0.3; pv += 1.1) {
+        if (rng() > 0.45) continue;
+        const sz = 0.32 + rng() * 0.26;
+        prop('pumpkin', (vr.u0 + vr.u1) / 2 + (rng() - 0.5) * 0.9, pv + (rng() - 0.5) * 0.5, false, sz, sz, sz * 0.75, any(['#e07a1f', '#e8862a', '#d96d14', '#e8862a', '#c96512', '#efe6d0']));
+      }
+      // by the stand: pumpkins on straw bales, a hay wagon for the rides out to the field
+      byStand('strawbale', 2 + Math.floor(rng() * 3), 1.0, 0.5, 0.42, '#d6bd73');
+      for (let i = 0; i < 10; i++) {
+        const pu = (be.u0 + be.u1) / 2 + (rng() - 0.5) * (be.u1 - be.u0 + 4), pv = be.v0 - 1.6 - rng() * 2.2;
+        const sz = 0.3 + rng() * 0.25;
+        prop('pumpkin', pu, pv, false, sz, sz, sz * 0.75, any(['#e07a1f', '#e8862a', '#d96d14', '#efe6d0']));
+      }
+      const wu = laneLo ? be.u1 + 5 : be.u0 - 5;
+      if (ok(wu, be.v0 + 3, 1)) prop('wagon', wu, be.v0 + 3, true, 5.2, 2.2, 1.2, '#7a5a3a');
+    } else if (kind === 'treefarm') {
+      // rows of firs, each block of rows planted in a different year: knee-high to ready to cut,
+      // and here and there a stump where one was cut
+      fields.push(...strips(2.6 * 4, 2.6 * 4 - 0.6, 'grass'));
+      const blockAge = [];
+      rows(2.6, 2.4, 2.4, (pu, pv, row) => {
+        const blk = Math.floor(row / 4) * 3 + Math.floor((pv - vStart) / 14);
+        if (blockAge[blk] == null) blockAge[blk] = 0.35 + rng() * 0.95;
+        if (rng() < 0.12) return;
+        crop(pu + (rng() - 0.5) * 0.25, pv + (rng() - 0.5) * 0.25, 'balsam-fir', blockAge[blk] * (0.85 + rng() * 0.3));
+      });
+      const wu = laneLo ? be.u1 + 5 : be.u0 - 5;
+      if (ok(wu, be.v0 + 3, 1)) prop('wagon', wu, be.v0 + 3, true, 5.2, 2.2, 1.2, '#7a5a3a');
+    } else if (kind === 'berries') {
+      // blueberry bushes 1.3 m apart in rows 3 m apart, on strips of mulch
+      fields.push(...strips(3, 1.4, 'mulch'));
+      rows(3, 1.3, 2.4, (pu, pv) => crop(pu + (rng() - 0.5) * 0.15, pv, 'blueberry', 0.85 + rng() * 0.35));
+      byStand('bin', 1 + Math.floor(rng() * 2), 1.0, 0.8, 0.6, '#3a4a8a');
+    } else if (kind === 'nursery') {
+      // gravel over the crop ground; greenhouses down the back, rows of potted shrubs in front of
+      // them, balled saplings in rows wherever is left
+      fields.push(...strips(4, 4, 'gravel'));
+      const hw = 6, hl = Math.min(22, Math.max(10, (vEnd - vStart) * 0.5)), hv = vEnd - hl / 2 - 0.5;
+      const used = [];
+      for (let cu = uA + hw / 2 + 0.5, n = 0; cu <= uB - hw / 2 && n < 3; cu += hw + 2.5) {
+        if (!ok(cu - hw / 2, hv - hl / 2, 2) || !ok(cu + hw / 2, hv + hl / 2, 2) || !ok(cu - hw / 2, hv + hl / 2, 2) || !ok(cu + hw / 2, hv - hl / 2, 2)) continue;
+        prop('hoophouse', cu, hv, true, hl, hw, 3.2, '#eef2ee');
+        used.push([cu - hw / 2 - 1, cu + hw / 2 + 1, hv - hl / 2 - 1.5, hv + hl / 2 + 1]);
+        n++;
+      }
+      const free = (pu, pv) => !used.some((r) => pu > r[0] && pu < r[1] && pv > r[2] && pv < r[3]);
+      rows(2.4, 4.4, 2.4, (pu, pv, row) => {
+        if (!free(pu, pv)) return;
+        if (pv < vStart + 14) prop('pots', pu, pv, true, 4, 1.2, 0.85, any(['#3f6b35', '#4a7a3a', '#5f8f45', '#8fa34a', '#c8526c', '#8f9fd8']));
+        else if (row % 2 === 0) for (const dv of [-1.1, 1.1]) crop(pu, pv + dv, any(['maple', 'birch', 'boxwood', 'rhododendron', 'maple']), 0.3 + rng() * 0.2);
+      });
+    } else if (kind === 'haybarn') {
+      // a mown hay field in windrows, round bales left about it and a row of them by the barn
+      fields.push(...strips(3.5, 3.5, 'hay'));
+      fields.push(...strips(7, 1.2, 'stubble'));
+      let nb = 6 + Math.floor(rng() * 9);
+      for (let t = 0; t < 80 && nb > 0; t++) {
+        const pu = uA + rng() * (uB - uA), pv = vStart + rng() * (vEnd - vStart);
+        if (!ok(pu, pv, 3)) continue;
+        prop('bale', pu, pv, rng() < 0.5, 1.2, 1.5, 1.5, '#c9b273');
+        nb--;
+      }
+      const ru = laneLo ? be.u1 + 2.2 : be.u0 - 2.2;
+      for (let i = 0; i < 4; i++) if (ok(ru, be.v0 + 1 + i * 1.7, 0.5)) prop('bale', ru, be.v0 + 1 + i * 1.7, true, 1.2, 1.5, 1.5, rng() < 0.3 ? '#e8e6de' : '#c9b273');
+      const wu = laneLo ? be.u1 + 6 : be.u0 - 6;
+      if (ok(wu, be.v0 + 4, 1)) prop('wagon', wu, be.v0 + 4, true, 5.2, 2.2, 1.2, '#7a5a3a');
+    }
   }
   // A boatyard (B.BOATS): a tall boat door in the shed's front with a person door beside it, and the
   // gravel yard filled with boats, packed in columns down the lot's depth round a clear way from the
@@ -547,7 +698,9 @@
     const y = F.yard(b);
     if (!y) return [];
     const box = (u0, u1, v0, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)];
-    const out = [{ kind: 'court', polygon: box(y.court.u0, y.court.u1, y.court.v0, y.court.v1) }];
+    const out = [];
+    for (const f of y.fields || []) out.push({ kind: 'field', color: FIELD[f.k] || '#7a8a4a', polygon: box(f.u0, f.u1, f.v0, f.v1) });
+    out.push({ kind: 'court', polygon: box(y.court.u0, y.court.u1, y.court.v0, y.court.v1) });
     if (y.apron > 0.05) out.push({ kind: 'court', polygon: box(y.gate.u0, y.gate.u1, -y.apron, 0) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
@@ -571,7 +724,8 @@
     for (const b of D.list('buildings')) {
       const y = F.yard(b);
       // (a boatyard has a weathered board fence)
-      if (y) y.fences.forEach((points, i) => out.push({ id: 'yard-' + b.id + '-' + i, points, style: y.boat ? 'privacy' : 'chain-link', height: y.boat ? 1.8 : 2.4, yard: true }));
+      // (a farm a split-rail fence)
+      if (y) y.fences.forEach((points, i) => out.push({ id: 'yard-' + b.id + '-' + i, points, style: y.farm ? 'split-rail' : y.boat ? 'privacy' : 'chain-link', height: y.farm ? 1.1 : y.boat ? 1.8 : 2.4, yard: true }));
     }
     if (MB.garden) out.push(...MB.garden.fences()); // home gardens' fences (garden.js)
     return out;
@@ -891,7 +1045,7 @@
           ctx.beginPath();
           V.tracePoly(ctx, sh.polygon);
           ctx.closePath();
-          ctx.fillStyle = sh.kind === 'prop' ? sh.color : sh.kind === 'pier' ? '#8a6d4b' : sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : sh.kind === 'walk' ? '#b3b0a8' : sh.kind === 'lot' ? '#63666c' : '#5c5f64';
+          ctx.fillStyle = sh.kind === 'prop' || sh.kind === 'field' ? sh.color : sh.kind === 'pier' ? '#8a6d4b' : sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : sh.kind === 'walk' ? '#b3b0a8' : sh.kind === 'lot' ? '#63666c' : '#5c5f64';
           ctx.fill();
           if (sh.kind === 'trailer' || sh.kind === 'stall' || sh.kind === 'prop' || sh.kind === 'pier') {
             ctx.strokeStyle = sh.kind === 'stall' ? '#d9d9d2' : '#3a3936';

@@ -124,6 +124,12 @@
       });
       if (fits.length) cands = fits;
     }
+    // In the northeast packs a low industrial lot near water is a boatyard or fishery (type.coast);
+    // inland it is a farm (type.inland): an orchard, a pumpkin patch, a Christmas tree farm...
+    if (zone.density === 'low' && cands.some((c) => { const t = D.get(TYPES, c.v) || {}; return t.coast || t.inland; })) {
+      const near = B.nearWater(lot), keep = cands.filter((c) => { const t = D.get(TYPES, c.v) || {}; return near ? !t.inland : !t.coast; });
+      if (keep.length) cands = keep;
+    }
     // a type built out over the water (type.waterfront: a fish pier) only where the lot runs down to it
     if (cands.some((c) => !!(D.get(TYPES, c.v) || {}).waterfront)) {
       const wet = !!B.waterBehind(lot), keep = cands.filter((c) => wet || !(D.get(TYPES, c.v) || {}).waterfront);
@@ -149,18 +155,43 @@
   let waterVersion = 0;
   D.on('op', (op) => { if (!op || !op.path || /^water|^terrain/.test(op.path)) waterVersion++; });
   D.on('load', () => waterVersion++);
-  function findWater(lot) {
-    const Tn = MB.terrain, { a, u, v, len } = B.frontFrame(lot);
-    if (len < 4) return null;
-    let back = 0;
-    for (const p of lot.polygon) back = Math.max(back, (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]);
-    const has = Tn && Tn.exists(), sea = has ? Tn.seaLevel() : -Infinity;
+  // wet(x, y): is this point under the sea, or inside a pond, river or bay drawn as water?
+  function wetTest() {
+    const Tn = MB.terrain, has = Tn && Tn.exists(), sea = has ? Tn.seaLevel() : -Infinity;
     const waters = D.list('water').filter((w) => w.polygon && w.polygon.length > 2).map((w) => ({ shape: { polygon: w.polygon, holes: w.holes || [] }, box: G.bbox(w.polygon), level: Tn ? Tn.waterLevel(w) : 0 }));
-    const wet = (x, y) => {
+    return (x, y) => {
       let lv = sea, inPoly = false;
       for (const w of waters) if (x >= w.box[0] && x <= w.box[2] && y >= w.box[1] && y <= w.box[3] && P.inShape(w.shape, x, y)) { lv = Math.max(lv, w.level); inPoly = true; }
       return has ? Tn.groundAt(x, y) < lv - 0.3 : inPoly;
     };
+  }
+  // Is there water (sea, pond, river, bay) within NEAR_WATER metres of the lot? Looks out from
+  // the lot's middle and its corners in rings. Decides whether a low industrial lot in the
+  // northeast packs is a boatyard or fishery (type.coast) or a farm (type.inland).
+  B.NEAR_WATER = 150;
+  const NEAR = new WeakMap();
+  B.nearWater = function (lot) {
+    if (!lot || !lot.polygon || lot.polygon.length < 3) return false;
+    const tv = MB.terrain ? MB.terrain.version : 0, c = NEAR.get(lot.polygon);
+    if (c && c.wv === waterVersion && c.tv === tv) return c.value;
+    const wet = wetTest(), m = P.centroid(lot.polygon), R = B.NEAR_WATER;
+    let value = lot.polygon.some((p) => wet(p[0], p[1])) || wet(m[0], m[1]);
+    for (let r = 15; !value && r <= R; r += 15) {
+      const n = Math.max(12, Math.round(r / 6));
+      for (let i = 0; i < n && !value; i++) {
+        const a = (i / n) * 2 * Math.PI;
+        if (wet(m[0] + Math.cos(a) * r, m[1] + Math.sin(a) * r)) value = true;
+      }
+    }
+    NEAR.set(lot.polygon, { wv: waterVersion, tv, value });
+    return value;
+  };
+  function findWater(lot) {
+    const { a, u, v, len } = B.frontFrame(lot);
+    if (len < 4) return null;
+    let back = 0;
+    for (const p of lot.polygon) back = Math.max(back, (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]);
+    const wet = wetTest();
     for (let t = back * 0.6; t <= back + 40; t += 2) {
       let n = 0;
       for (const f of [0.3, 0.5, 0.7]) if (wet(a[0] + u[0] * len * f + v[0] * t, a[1] + u[1] * len * f + v[1] * t)) n++;
@@ -246,9 +277,10 @@
     const chr = B.character(type), works = B.WORKS.includes(chr);
     // A boatyard (B.BOATS) is a workshop's sort of yard, no lane: a repair shop or builder keeps a
     // third of the lot in front for boats on stands, a storage yard most of it, its shed at the back.
-    const boat = B.BOATS.includes(chr), small = chr === 'workshop' || chr === 'fishhouse' || boat;
+    const boat = B.BOATS.includes(chr), farm = B.FARMS.includes(chr), small = chr === 'workshop' || chr === 'fishhouse' || boat || farm;
     const yardy = works && lotDepth >= (small ? 24 : 30);
-    const court = chr === 'boatyard' ? U.clamp(lotDepth * 0.62, 14, 70) : boat ? U.clamp(lotDepth * 0.36, 11, 24) : chr === 'workshop' || chr === 'fishhouse' ? U.clamp(lotDepth * 0.32, 10, 18) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
+    // a farm: its stand or barn near the road behind a gravel lot for a few cars, the crop round and behind it
+    const court = farm ? U.clamp(lotDepth * 0.2, 10, 14) : chr === 'boatyard' ? U.clamp(lotDepth * 0.62, 14, 70) : boat ? U.clamp(lotDepth * 0.36, 11, 24) : chr === 'workshop' || chr === 'fishhouse' ? U.clamp(lotDepth * 0.32, 10, 18) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
     if (yardy) front = Math.max(front, court);
     // On a shallow lot, give up yard before giving up the building.
     const minDepth = Math.min(8, lotDepth * 0.6);
@@ -755,7 +787,11 @@
     return l[Math.floor(B.rng(b.seed | 0, k ? 'sign' + k : 'sign')() * l.length)];
   };
   B.BOATS = ['boatshop', 'boatbuild', 'boatyard']; // Northeast Colonial's boatyards: wooden sheds on gravel yards with boats in them
-  B.WORKS = ['warehouse', 'workshop', 'fishhouse', 'factory', ...B.BOATS]; // the characters that stand in a works yard (furniture.js)
+  // The northeast packs' farms, on inland low industrial lots: a farm stand or barn by the road with
+  // its crop behind (furniture.js farmyard): apple trees, pumpkins, Christmas trees, blueberries,
+  // a nursery's greenhouses and potted shrubs, a hay field with round bales.
+  B.FARMS = ['orchard', 'pumpkins', 'treefarm', 'berries', 'nursery', 'haybarn'];
+  B.WORKS = ['warehouse', 'workshop', 'fishhouse', 'factory', ...B.BOATS, ...B.FARMS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
   // The roof written out over one piece (the building, an estate wing, a design's section): one roof
@@ -816,7 +852,8 @@
     // Brick, stone and log walls come in their own colours; everything else is painted from the biome's palette.
     const MC = MB.defaults.vocab.materialColors;
     const ownColors = MB.defaults.vocab.brickLike.includes(r.wallMaterial) ? (biome.brickColors && biome.brickColors.length ? biome.brickColors : MC.brick) : MC[r.wallMaterial];
-    r.wallColor = has('wallColor') ? ov.wallColor : B.pick(B.rng(seed, 'wallColor'), ownColors || options(biome.wallColors, null, GLOBAL.wallColor));
+    // (a type may keep its own paint: a barn is red or white whatever the pack paints its houses)
+    r.wallColor = has('wallColor') ? ov.wallColor : B.pick(B.rng(seed, 'wallColor'), (!design && type.wallColors && type.wallColors.length ? type.wallColors.map((v) => (typeof v === 'string' ? { v, w: 1 } : v)) : null) || ownColors || options(biome.wallColors, null, GLOBAL.wallColor));
     r.windowStyle = has('windowStyle') ? ov.windowStyle : B.pick(B.rng(seed, 'windowStyle'), options(biome.windowStyles, design ? null : type.windowStyles, GLOBAL.windowStyle));
     r.trimColor = has('trimColor') ? ov.trimColor : B.pick(B.rng(seed, 'trimColor'), options(biome.trimColors, null, GLOBAL.trimColor));
     // Roof: pick from the overlap, then fit it to the footprint.
@@ -937,7 +974,9 @@
     else if (ch === 'restaurant' && fr() < 0.6) feats.push('awnings');
     else if (ch === 'hotel') feats.push('porte-cochere');
     else if (ch === 'warehouse' || ch === 'workshop') feats.push('loading-doors');
-    else if (ch === 'fishhouse') feats.push('loading-doors', 'blade-sign'); // a lobster pound, a bait shop: its sign by the door
+    else if (ch === 'fishhouse') feats.push('loading-doors', 'blade-sign');
+    else if (ch === 'haybarn' || ch === 'treefarm') feats.push('loading-doors'); // a barn's big doors
+    else if (B.FARMS.includes(ch)) feats.push('blade-sign'); // a farm stand: its sign by the door // a lobster pound, a bait shop: its sign by the door
     else if (ch === 'factory') {
       feats.push('loading-doors');
       if (B.flatRoof(roof)) feats.push('roof-monitors'); // rows of north lights along the roof

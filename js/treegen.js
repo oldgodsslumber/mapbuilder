@@ -26,7 +26,11 @@
     { id: 'bramble', name: 'Bush · bramble thicket', color: '#3e6b35', crown: 2, shrub: true },
     { id: 'sagebrush', name: 'Bush · sagebrush', color: '#8f9f7a', crown: 1.3, shrub: true },
     { id: 'creosote', name: 'Bush · creosote', color: '#7a8a4a', crown: 1.7, shrub: true },
-    { id: 'palmetto', name: 'Bush · saw palmetto', color: '#5a8f5a', crown: 1.8, shrub: true }
+    { id: 'palmetto', name: 'Bush · saw palmetto', color: '#5a8f5a', crown: 1.8, shrub: true },
+    // farm crops (furniture.js farmyard), planted in rows; never part of 'Mixed species'
+    { id: 'apple', name: 'Apple tree', color: '#5f8f45', crown: 2.6, crop: true },
+    { id: 'balsam-fir', name: 'Balsam fir (Christmas tree)', color: '#2c5a40', crown: 1.25, crop: true },
+    { id: 'blueberry', name: 'Bush · blueberry', color: '#4a7448', crown: 0.85, shrub: true, crop: true }
   );
 
   // Default fill per greenery kind: trees per 100 m² at density 1 is 2.5.
@@ -192,7 +196,15 @@
     if (c && c.version === version) return c.trees;
     const lot = D.get('lots', b.lot), type = B.type(b.buildingType);
     const out = [];
-    if (lot) {
+    // a farm's crop in its rows (furniture.js farmyard: apple trees, Christmas trees, blueberries,
+    // a nursery's saplings), instead of yard trees
+    const farm = MB.furniture && MB.furniture.yard && B.FARMS.includes(B.character(type)) ? MB.furniture.yard(b) : null;
+    if (lot && farm && farm.crops) {
+      farm.crops.forEach((c, i) => {
+        const p = farm.world(c.u, c.v);
+        out.push({ x: U.r2(p[0]), y: U.r2(p[1]), species: c.species, scale: c.scale, src: { source: 'lot', id: lot.id, index: i } });
+      });
+    } else if (lot) {
       const [n0, n1] = type.yardTrees || [0, 0];
       const rng = U.mulberry32(B.hash('yard|' + b.seed + '|' + b.lot));
       const want = n0 + Math.floor(rng() * (n1 - n0 + 1));

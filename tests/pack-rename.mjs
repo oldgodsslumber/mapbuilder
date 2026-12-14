@@ -40,13 +40,13 @@ const r = await W(() => {
   return out;
 });
 console.log(JSON.stringify(r, null, 1));
-check('fresh map: pack is Northeast Colonial, no old ids', r.freshPack[0] === 'Northeast Colonial' && !r.freshOld && r.freshVersion === 31);
+check('fresh map: pack is Northeast Colonial, no old ids', r.freshPack[0] === 'Northeast Colonial' && !r.freshOld && r.freshVersion === 32);
 const v = r.v30;
 check('v30 map: no old ids or names left', !v.leftover && r.oldCount > 30, v.leftover);
 check('v30 map: zones, regions, base, buildings, designs renamed', v.zone === 'northeast-colonial' && v.region === 'northeast-colonial' && v.base === 'northeast-colonial' && v.b.type === 'northeast-colonial-shop' && v.b.resolved.buildingType === 'northeast-colonial-shop' && v.design === 'northeast-colonial-bank');
 check('v30 map: default names renamed, owner-renamed kept', v.shop === 'Shop (Northeast Colonial)' && v.mansion === 'My captain house' && v.pack[0] === 'Northeast Colonial');
 check('v30 map: no duplicates', v.packs === v.packsFresh && v.types === v.typesFresh && v.preset.length === 1, [v.packs, v.packsFresh, v.types, v.typesFresh, v.preset]);
-check('v1 map: migrates clean', r.v1.version === 31 && !r.v1.leftover && r.v1.ids.join() === 'northeast-colonial' && r.v1.dupIds === 0 && r.v1.types === 8, r.v1);
+check('v1 map: migrates clean', r.v1.version === 32 && !r.v1.leftover && r.v1.ids.join() === 'northeast-colonial' && r.v1.dupIds === 0 && r.v1.types === 8, r.v1);
 // the app on a map with the pack in use: load, zone panel names
 await W(() => { const w = MB.doc.newWorld('rn'); w.meta.baseBiome = 'northeast-colonial'; MB.doc.load(w); });
 await new Promise((res) => setTimeout(res, 800));

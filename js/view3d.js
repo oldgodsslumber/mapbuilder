@@ -2300,7 +2300,7 @@
   // and glass), shop (glazed ground floor only), house, or block (everything else of size).
   function facadeKind(r, type, fp, fh) {
     const ws = r.windowStyle, ch = B.character(type);
-    if (B.BOATS.includes(ch) || ch === 'fishhouse') return 'block'; // a boat shed or a lobster pound is a wooden barn of a building, not a steel shed
+    if (B.BOATS.includes(ch) || B.FARMS.includes(ch) || ch === 'fishhouse') return 'block'; // a boat shed or a lobster pound is a wooden barn of a building, not a steel shed
     if (B.WORKS.includes(ch)) return 'industrial';
     if (ch === 'church') return 'hall';
     if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy' || ch === 'shack') return 'shop';
@@ -3783,7 +3783,7 @@
 
   // ---- trees ---------------------------------------------------------------------------------
 
-  const CONIFER = new Set(['pitch-pine', 'douglas-fir', 'cedar']);
+  const CONIFER = new Set(['pitch-pine', 'douglas-fir', 'cedar', 'balsam-fir']);
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
   let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)
@@ -3912,7 +3912,7 @@
     }
     return k;
   }
-  const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38 };
+  const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38, apple: 0x5a4636 };
   const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' ? 'oak' : t.species === 'birch' ? 'birch' : 'maple');
   const spHashes = new Map();
   function spHash(id) {
@@ -4268,6 +4268,9 @@
       const gz = (p) => meshGroundAt(p[0], p[1]);
       // a rectangle in the lot's frame, laid on the ground in cells of about 3 m
       const sheet = (u0, u1, v0, v1, k, lift) => frameSheet(pave, y.world, u0, u1, v0, v1, k, lift);
+      // a farm's ground (furniture.js farmyard): ploughed earth, vine rows, mulch, hay, gravel; the
+      // mown grass between orchard rows is left to the ground itself
+      for (const f of y.fields || []) if (f.k !== 'grass') sheet(f.u0, f.u1, f.v0, f.v1, col(Fu.FIELD[f.k]), f.k === 'vine' || f.k === 'mulch' || f.k === 'stubble' ? 0.062 : 0.055);
       sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
       if (y.lane) sheet(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1, asphalt, 0.07);
       if (y.back) sheet(y.back.u0, y.back.u1, y.back.v0, y.back.v1, apronK, 0.07);
@@ -5107,6 +5110,87 @@
         at(o.u + su, o.v, 0.04, 0.8, 0.3, 0.35, dk); // the cross brace the benches sit on
         for (const sv of [-0.3, 0.3]) at(o.u + su, o.v + sv, 0.04, 0.04, 0, 0.72, dk);
       }
+      return;
+    }
+    // ---- a farm's things (furniture.js farmyard) ----
+    if (o.t === 'pumpkin') {
+      // a squat box of a pumpkin, rounder for its narrower top, and a stem
+      geo.box(c[0], g + o.h * 0.35, -c[1], hx, o.h * 0.35, hz, angV, k);
+      geo.box(c[0], g + o.h * 0.8, -c[1], hx * 0.72, o.h * 0.15, hz * 0.72, angV, shadeRgb(k, 0.92));
+      geo.box(c[0], g + o.h + 0.04, -c[1], 0.025, 0.05, 0.025, angV, col(0x4a5a2a));
+      return;
+    }
+    if (o.t === 'bin') {
+      // a wooden bulk bin heaped with apples (or a crate of berries)
+      geo.box(c[0], g + o.h / 2, -c[1], hx, o.h / 2, hz, angV, col(0x9a7a4c));
+      geo.box(c[0], g + o.h + 0.03, -c[1], hx - 0.06, 0.06, hz - 0.06, angV, k);
+      return;
+    }
+    if (o.t === 'strawbale') {
+      geo.box(c[0], g + o.h / 2, -c[1], hx, o.h / 2, hz, angV, k);
+      geo.box(c[0], g + o.h / 2, -c[1], hx + 0.01, 0.03, hz + 0.01, angV, shadeRgb(k, 0.7)); // the twine
+      return;
+    }
+    if (o.t === 'bale') {
+      // a round bale on its side: two crossed boxes make the round of it, the face darker
+      const r = o.h / 2, hl = o.len / 2; // (o.along: the bale's axis down the lot's depth)
+      geo.box(c[0], g + r, -c[1], o.along ? r : hl, r * 0.7, o.along ? hl : r, angV, k);
+      geo.box(c[0], g + r, -c[1], o.along ? r * 0.7 : hl, r, o.along ? hl : r * 0.7, angV, shadeRgb(k, 0.93));
+      return;
+    }
+    if (o.t === 'wagon') {
+      // a hay wagon: a flat bed on four wheels with low rails, straw bales for seats
+      const brown = col(0x6a4a2e), tyreK = col(0x232426);
+      part(0, o.len / 2, 0.75, 0.9, k);
+      for (const sd of [-1, 1]) {
+        const p = y.world(o.u + sd * (o.w / 2 - 0.05), o.v);
+        geo.box(p[0], g + 1.05, -p[1], 0.05, 0.15, o.len / 2, angV, brown);
+        for (const e of [-1, 1]) {
+          const w = y.world(o.u + sd * (o.w / 2 - 0.15), o.v + e * (o.len / 2 - 0.8));
+          geo.box(w[0], g + 0.38, -w[1], 0.1, 0.38, 0.38, angV, tyreK);
+        }
+      }
+      for (const e of [-1.3, 0, 1.3]) {
+        const p = y.world(o.u, o.v + e);
+        geo.box(p[0], g + 1.1, -p[1], o.w / 2 - 0.25, 0.2, 0.32, angV, col(0xd6bd73));
+      }
+      const tg = y.world(o.u, o.v - o.len / 2 - 0.8);
+      geo.box(tg[0], g + 0.6, -tg[1], 0.05, 0.05, 0.8, angV, brown); // the tongue
+      return;
+    }
+    if (o.t === 'hoophouse') {
+      // a hoop greenhouse: white film over hoops, built up in bands so the round of it shows
+      const hw = o.w / 2, hl = o.len / 2, n = 5, hgt = o.h;
+      for (let i = 0; i < n; i++) {
+        const z0 = (i / n) * hgt, z1 = ((i + 1) / n) * hgt, zm = (z0 + z1) / 2, half = hw * Math.sqrt(Math.max(0.04, 1 - (zm / hgt) ** 2));
+        geo.box(c[0], g + zm, -c[1], half, (z1 - z0) / 2, hl, angV, shadeRgb(k, 0.97 + i * 0.008));
+      }
+      // the end walls' doors
+      for (const e of [-1, 1]) {
+        const p = y.world(o.u, o.v + e * (hl + 0.01));
+        geo.box(p[0], g + 1.05, -p[1], 0.7, 1.05, 0.02, angV, col(0x8a8f8a));
+      }
+      return;
+    }
+    if (o.t === 'pots') {
+      // a row of potted shrubs, black pots with the plants in them
+      const n = Math.max(2, Math.round(o.len / 0.7)), pot = col(0x1e1f21);
+      for (let i = 0; i < n; i++) for (const sd of [-0.3, 0.3]) {
+        const off = -o.len / 2 + (i + 0.5) * (o.len / n), p = o.along ? y.world(o.u + sd, o.v + off) : y.world(o.u + off, o.v + sd);
+        geo.box(p[0], g + 0.15, -p[1], 0.16, 0.15, 0.16, angV, pot);
+        geo.box(p[0], g + 0.3 + (o.h - 0.3) / 2, -p[1], 0.24, (o.h - 0.3) / 2, 0.24, angV, shadeRgb(k, 0.85 + ((i * 7 + (sd > 0 ? 3 : 0)) % 5) * 0.05));
+      }
+      return;
+    }
+    if (o.t === 'farmsign') {
+      // a painted board on two posts by the road, its lettering a lighter band
+      const posts = col(0x6a5a46), light = k[0] + k[1] + k[2] > 2 ? col(0x7a2a22) : col(0xf2efe6);
+      for (const sd of [-1, 1]) {
+        const p = y.world(o.u + sd * (o.len / 2 - 0.15), o.v);
+        geo.box(p[0], g + o.h / 2, -p[1], 0.06, o.h / 2, 0.06, angV, posts);
+      }
+      geo.box(c[0], g + o.h - 0.45, -c[1], o.len / 2, 0.38, 0.03, angV, k);
+      geo.box(c[0], g + o.h - 0.45, -c[1], o.len / 2 - 0.25, 0.1, 0.035, angV, light);
       return;
     }
     if (o.t === 'traps') {

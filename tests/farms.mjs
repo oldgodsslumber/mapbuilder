@@ -1,0 +1,126 @@
+// Farms in the northeast packs: a low industrial lot near water is a boatyard or fishery, inland it
+// is a farm (apple orchard, pumpkin patch, Christmas tree farm, berry farm, plant nursery, hay barn),
+// each laid out with its crop; old maps pick up the farm types.
+import { boot } from './harness.mjs';
+const t = await boot('farms');
+const { page, open, shot, check } = t;
+const W = (fn, arg) => page.evaluate(fn, arg);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await open();
+await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+
+// a pond north of road A; road B and road C far inland. A's north side and B are Northeast
+// Colonial, A's south side and C Coastal New England.
+await W(() => {
+  const w = MB.doc.newWorld('farms');
+  w.meta.baseBiome = 'northeast-colonial';
+  MB.doc.load(w);
+  MB.doc.transact('map', () => {
+    MB.doc.add('water', { id: MB.doc.uid('w', 'water'), kind: 'pond', polygon: [[-120, 75], [120, 75], [120, 140], [-120, 140]] });
+    const R = MB.roads;
+    R.addRoad({ kind: 'free', x: -110, y: 0 }, { kind: 'free', x: 110, y: 0 }, null, 'residential-street');
+    R.addRoad({ kind: 'free', x: -110, y: -600 }, { kind: 'free', x: 110, y: -600 }, null, 'residential-street');
+    R.addRoad({ kind: 'free', x: -110, y: -1200 }, { kind: 'free', x: 110, y: -1200 }, null, 'residential-street');
+  });
+  const segs = MB.doc.list('roads.segments').slice().sort((a, b) => MB.roads.geo(b).poly[0][1] - MB.roads.geo(a).poly[0][1]);
+  window.__segs = segs.map((s) => s.id); // A, B, C (north to south)
+  MB.doc.transact('zones', () => {
+    for (const side of [1, -1]) {
+      MB.zones.setZone(segs[0].id, side, 'industrial', 'low', { biome: null });
+      MB.zones.setZone(segs[1].id, side, 'industrial', 'low', { biome: 'northeast-colonial' });
+      MB.zones.setZone(segs[2].id, side, 'industrial', 'low', { biome: 'coastal-new-england' });
+    }
+  });
+  // A's south side Coastal New England
+  for (const z of MB.doc.list('zones')) {
+    if (z.segment !== segs[0].id) continue;
+    const lot = MB.doc.list('lots').find((l) => l.zone === z.id);
+    if (lot && MB.poly.centroid(lot.polygon)[1] < 0) MB.zones.retype(z, { biome: 'coastal-new-england' });
+  }
+});
+await sleep(1500);
+const pick = await W(() => {
+  const B = MB.buildings, D = MB.doc, segs = window.__segs;
+  const out = { A: [], B: [], C: [] };
+  for (const b of D.list('buildings')) {
+    const lot = D.get('lots', b.lot), z = lot && D.get('zones', lot.zone);
+    if (!z) continue;
+    const k = ['A', 'B', 'C'][segs.indexOf(z.segment)];
+    const ty = B.type(b.buildingType);
+    out[k].push({ id: b.id, type: b.buildingType, near: B.nearWater(lot), biome: B.biomeIdOf(null, lot), farm: B.FARMS.includes(B.character(ty)), coast: !!ty.coast });
+  }
+  return out;
+});
+const summary = (l) => l.map((x) => x.type).reduce((a, k) => ((a[k] = (a[k] || 0) + 1), a), {});
+console.log('A', JSON.stringify(summary(pick.A)), '\nB', JSON.stringify(summary(pick.B)), '\nC', JSON.stringify(summary(pick.C)));
+check('lots by the pond are near water, inland ones are not', pick.A.length > 4 && pick.A.every((x) => x.near) && pick.B.concat(pick.C).every((x) => !x.near));
+check('near water: boatyards and fisheries, no farms', pick.A.every((x) => x.coast && !x.farm), summary(pick.A));
+check('near water: both packs present (boats north, fish south)', pick.A.some((x) => /boat|northeast-colonial-garage/.test(x.type)) && pick.A.some((x) => x.type.startsWith('cne-')), summary(pick.A));
+check('inland Northeast Colonial: all farms', pick.B.length > 4 && pick.B.every((x) => x.farm), summary(pick.B));
+check('inland Coastal NE: all farms', pick.C.length > 4 && pick.C.every((x) => x.farm), summary(pick.C));
+check('inland: more than one kind of farm', new Set(pick.B.concat(pick.C).map((x) => x.type)).size >= 3, summary(pick.B.concat(pick.C)));
+
+// each farm kind on an inland lot: its layout
+const KINDS = ['farm-orchard', 'farm-pumpkins', 'farm-christmas-trees', 'farm-berries', 'farm-nursery', 'farm-hay'];
+const lay = await W((KINDS) => {
+  const D = MB.doc, F = MB.furniture, TG = MB.treegen, B = MB.buildings, G = MB.geom;
+  const inland = D.list('buildings').filter((b) => { const l = D.get('lots', b.lot); return l && MB.poly.centroid(l.polygon)[1] < -300; });
+  const out = {};
+  D.transact('kinds', () => KINDS.forEach((k, i) => D.update('buildings', inland[i].id, { buildingType: k })));
+  B.relook && B.relook();
+  KINDS.forEach((k, i) => {
+    const b = D.get('buildings', inland[i].id), lot = D.get('lots', b.lot), y = F.yard(b);
+    if (!y) return (out[k] = null);
+    const props = {};
+    for (const o of y.props) props[o.t] = (props[o.t] || 0) + 1;
+    const crops = {};
+    for (const c of y.crops || []) crops[c.species] = (crops[c.species] || 0) + 1;
+    const trees = TG.forBuilding(b);
+    const outside = trees.filter((t) => !G.pointInPoly(lot.polygon, t.x, t.y)).length;
+    const fp = b.resolved.footprint, inBuilding = trees.filter((t) => G.pointInPoly(fp, t.x, t.y)).length;
+    const fields = {};
+    for (const f of y.fields || []) fields[f.k] = (fields[f.k] || 0) + 1;
+    out[k] = { id: b.id, props, crops, fields, trees: trees.length, outside, inBuilding, fences: y.fences.length, char: B.character(B.type(b.buildingType)), wall: b.resolved.wallColor, at: MB.poly.centroid(lot.polygon) };
+  });
+  return out;
+}, KINDS);
+for (const k of KINDS) console.log(k, JSON.stringify(lay[k]));
+const L = lay;
+check('every farm kind gets a yard', KINDS.every((k) => L[k]));
+check('orchard: rows of apple trees and bins by the stand', L['farm-orchard'].crops.apple >= 15 && L['farm-orchard'].props.bin >= 1, L['farm-orchard']);
+check('pumpkin patch: ploughed field, vine rows, lots of pumpkins', L['farm-pumpkins'].props.pumpkin >= 60 && L['farm-pumpkins'].fields.dirt >= 3 && L['farm-pumpkins'].fields.vine >= 5, L['farm-pumpkins']);
+check('Christmas tree farm: many firs', L['farm-christmas-trees'].crops['balsam-fir'] >= 60, L['farm-christmas-trees']);
+check('berry farm: blueberry rows on mulch', L['farm-berries'].crops.blueberry >= 60 && L['farm-berries'].fields.mulch >= 3, L['farm-berries']);
+check('nursery: greenhouses and potted shrubs', L['farm-nursery'].props.hoophouse >= 1 && L['farm-nursery'].props.pots >= 4, L['farm-nursery']);
+check('hay barn: hay field and round bales', L['farm-hay'].props.bale >= 4 && L['farm-hay'].fields.hay >= 3, L['farm-hay']);
+check('crops stay inside their lot and out of the building', KINDS.every((k) => L[k].outside === 0 && L[k].inBuilding === 0), KINDS.map((k) => [L[k].outside, L[k].inBuilding]));
+check('farms have a sign, fences and cars', KINDS.every((k) => L[k].props.farmsign === 1 && L[k].fences >= 1));
+check('barns are painted from their own colours', ['farm-christmas-trees', 'farm-hay'].every((k) => ['#8a2f26', '#7a2a22', '#a0392c', '#ece8dc', '#8a8378'].includes(L[k].wall)), [L['farm-christmas-trees'].wall, L['farm-hay'].wall]);
+
+// an old map (version 31, no farm types) picks them up and retypes its industry
+const mig = await W(() => {
+  const D = MB.doc, w = JSON.parse(JSON.stringify(D.world));
+  w.version = 31;
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((x) => !x.id.startsWith('farm-'));
+  for (const x of w.styleLibrary.buildingTypes) delete x.coast;
+  const m = D.migrate(w);
+  return { version: m.version, farms: m.styleLibrary.buildingTypes.filter((x) => x.id.startsWith('farm-')).length, coast: m.styleLibrary.buildingTypes.filter((x) => x.coast).map((x) => x.id).sort(), retype: m.pendingRetype, relook: m.pendingRelook };
+});
+console.log(JSON.stringify(mig));
+check('old map: farm types added, coast types marked, industry retyped', mig.version === 32 && mig.farms === 6 && mig.coast.length === 7 && (mig.retype || []).includes('industrial') && mig.relook, mig);
+
+// 3D: each farm kind from above
+await W(() => MB.view3d.setMode('full'));
+for (let i = 0; i < 80; i++) { await sleep(400); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+await W(() => MB.view3d.setHour(14));
+await sleep(1500);
+for (const k of KINDS) {
+  const [x, y] = L[k].at;
+  await W(([x, y]) => MB.view3d.lookAt(x, y, 62, 200, -38), [x, y]);
+  await sleep(1800);
+  await shot('farm-' + k.slice(5) + '.png');
+}
+await W(() => MB.view3d.lookAt(0, -600, 300, 180, -45));
+await sleep(2500);
+await shot('farm-overview.png');
+await t.done();

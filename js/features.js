@@ -134,7 +134,7 @@
       D.addItems(TREES, added);
     },
     make(x, y) {
-      const tall = Tr.SPECIES.filter((s) => !s.shrub);
+      const tall = Tr.SPECIES.filter((s) => !s.shrub && !s.crop);
       const sp = T.opts.treeSpecies === 'mixed' ? tall[Math.floor(Math.random() * tall.length)].id : T.opts.treeSpecies;
       return { x: U.r2(x), y: U.r2(y), species: sp, scale: Math.round((0.8 + Math.random() * 0.5) * 100) / 100 };
     },

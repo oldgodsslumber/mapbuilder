@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 31;
+  const VERSION = 32;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -81,6 +81,22 @@
     return JSON.parse(j);
   };
   const MIGRATIONS = {
+    // 31 -> 32: farms in the northeast packs. A low industrial lot near water stays a boatyard or
+    // fishery (those types are marked coast); inland it becomes a farm (apple orchard, pumpkin
+    // patch, Christmas tree farm, berry farm, plant nursery, hay barn). Industry picks again.
+    31(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary().buildingTypes; // (the current ids: 30 -> 31 has run)
+      for (const e of d) {
+        if (e.id.startsWith('farm-') && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+        if (e.coast) for (const x of lib.buildingTypes) if (x.id === e.id && x.coast == null) x.coast = true;
+      }
+      if ((w.buildings || []).length && (w.zones || []).some((z) => z.use === 'industrial' && z.density === 'low')) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'industrial'])];
+        w.pendingRelook = true;
+      }
+    },
     // 30 -> 31: the regional pack called Old Town Marblehead is now Northeast Colonial (it stands
     // for colonial districts across the Northeast, not one town). Every id in the map that names
     // the pack, its building types or its preset takes the new id; names still at their old
