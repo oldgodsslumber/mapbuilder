@@ -72,7 +72,16 @@
   //   skip       scene groups left out (default buildings, windows, water: drawn from `parts`)
   //   opcheck    check the placed door and window designs against the parts drawn in place
   //   log        (text) -> void
-  // Returns { bins: [{ name, bufs, bytes, tile }], index, textures, stats }.
+  // and for the live link:
+  //   only       { tiles: Set of tile keys, whole: Set of mesh ids or 'all' }: pack just these
+  //              (buildings, tile meshes and close plants of those tiles; those whole meshes)
+  //   ids        each scene mesh's entry carries `id` (its three.js uuid, which the editor keeps
+  //              while the mesh lives: a ground chunk refilled in place keeps its id)
+  //   wholeBins  each whole mesh's arrays in a bin of its own ('whole/<id>'), so an engine can let
+  //              one go when it is replaced
+  // Returns { bins: [{ name, bufs, bytes, tile }], index, textures, stats }; with `only`, the
+  // index's `tiles` has every packed tile (empty ones too) and `whole` the ids of the whole meshes
+  // there are now (to find the ones gone).
   EP.pack = async function (opts) {
     const THREE = opts.THREE, log = opts.log || (() => {});
     const compress = opts.compress || null;
@@ -80,6 +89,10 @@
     let cur = 0; // the bin being written
     const binFor = (tile) => {
       if (!tile) return 0;
+      if (tile.startsWith('whole/')) {
+        if (!binOf.has(tile)) binOf.set(tile, bins.length), bins.push({ name: tile, bufs: [], bytes: 0 });
+        return binOf.get(tile);
+      }
       if (!binOf.has(tile)) {
         binOf.set(tile, bins.length);
         bins.push({ name: 'tiles/' + tile.replace(',', '_') + '.bin', bufs: [], bytes: 0, tile });
@@ -166,7 +179,14 @@
     // building the placements of each design it uses, as MultiMesh buffers
     const designs = {};
     let opChecked = 0, opBad = 0;
-    const buildings = opts.parts.map(({ id, p }) => {
+    const only = opts.only || null;
+    const wantTile = (k) => !only || only.tiles.has(k);
+    const wantWhole = (id) => !only || only.whole === 'all' || only.whole.has(id);
+    const buildings = opts.parts.filter(({ id }) => {
+      if (!only) return true;
+      const r = byB.get(id) && byB.get(id).resolved, c = r && r.footprint ? MB.poly.centroid(r.footprint) : null;
+      return c && wantTile(tileOf(+c[0].toFixed(2), +c[1].toFixed(2)));
+    }).map(({ id, p }) => {
       const rec = recOf(id);
       cur = binFor(tileOf(rec.center[0], rec.center[1]));
       const e = Object.assign({ id, wins: p.wins, rec, tile: bins[cur].tile }, godotTris(Float32Array.from(p.pos), null, Float32Array.from(p.col), p.uv ? Float32Array.from(p.uv) : null));
@@ -205,7 +225,7 @@
     const meshes = [];
     const skip = opts.skip || new Set(['buildings', 'windows', 'water']);
     const BB = new THREE.Box3(), I4 = new THREE.Matrix4();
-    const list = [];
+    const list = [], wholeIds = [];
     for (const [gk, grp] of Object.entries(sc.groups)) {
       if (skip.has(gk)) continue;
       grp.updateMatrixWorld(true);
@@ -221,7 +241,9 @@
           BB.applyMatrix4(o.matrixWorld);
           if (!BB.isEmpty() && Math.max(BB.max.x - BB.min.x, BB.max.z - BB.min.z) <= TILE * 1.5) tile = tileOf((BB.min.x + BB.max.x) / 2, -(BB.min.z + BB.max.z) / 2);
         }
-        const bin = binFor(tile);
+        if (!tile) wholeIds.push(o.uuid);
+        if (tile ? !wantTile(tile) : !wantWhole(o.uuid)) return;
+        const bin = binFor(tile || (opts.wholeBins ? 'whole/' + o.uuid : null));
         const dr = g.drawRange, part = dr && (dr.start || dr.count !== Infinity) ? [dr.start, dr.count] : null;
         const gkey = o.userData.shape ? MB.view3d.unitGeo(o.userData.shape).getAttribute('position').array : part ? g.uuid + ':' + part.join(',') : g.getAttribute('position').array;
         for (const key of [gkey, o.isInstancedMesh ? o.instanceMatrix : null]) if (key) (users.get(key) || users.set(key, new Set()).get(key)).add(bin);
@@ -239,6 +261,7 @@
         opacity: m.transparent ? m.opacity : 1, flat: !!o.userData.flat, cast: !!o.castShadow,
       };
       if (tile) e.tile = tile;
+      if (opts.ids) e.id = o.uuid;
       if (o.isInstancedMesh) {
         const an = g.getAttribute('anchor') && g.getAttribute('anchor').isInstancedBufferAttribute ? g.getAttribute('anchor').array : null;
         e.inst = { n: o.count, colors: !!o.instanceColor, custom: !!an, buf: putOnce(multimesh(o.instanceMatrix.array, o.instanceColor && o.instanceColor.array, o.count, an), 'f', o.instanceMatrix) };
@@ -250,7 +273,7 @@
     // the close level's plants: each model once (in the shared bin), the plants by tile
     const cl = await opts.close(sc.host);
     const byId = {};
-    for (const it of cl.items) (byId[it.id] = byId[it.id] || []).push(it);
+    for (const it of cl.items) if (wantTile(tileOf(it.x, it.y))) (byId[it.id] = byId[it.id] || []).push(it);
     const close = { radius: cl.radius, band: cl.band, models: {} }, closeByTile = [];
     const textures = new Set();
     for (const [id, its] of Object.entries(byId)) {
@@ -295,10 +318,38 @@
     const whole = [];
     for (const e of meshes) (e.tile ? tileRec(e.tile).meshes : whole).push(e);
     for (const [k, id, v] of closeByTile) tileRec(k).close[id] = v;
+    if (only) for (const k of only.tiles) tileRec(k);
     const index = { version: 4, layout: 'godot', tileSize: TILE, bins: bins.map((B) => B.name), openings, meshes: whole, close, tiles };
+    if (only) index.whole = wholeIds;
     return {
       bins, index, textures: [...textures],
-      stats: { bytes, rawBytes, buildings: buildings.length, meshes: meshes.length, closePlants: cl.items.length, models: Object.keys(byId).length, tiles: Object.keys(tiles).length },
+      stats: { bytes, rawBytes, buildings: buildings.length, meshes: meshes.length, closePlants: Object.values(byId).reduce((n, a) => n + a.length, 0), models: Object.keys(byId).length, tiles: Object.keys(tiles).length },
     };
+  };
+
+  // ---- live link messages ------------------------------------------------------------------------
+  // One binary WebSocket frame: the JSON's length (4 bytes, little-endian), the JSON, then the
+  // message's bins one after another (`bins` in the JSON gives their lengths). Array refs point
+  // into those bins by their index in the message.
+  EP.frame = function (json, bins) {
+    const lens = bins ? bins.map((B) => B.bytes) : [];
+    const head = new TextEncoder().encode(JSON.stringify(Object.assign({}, json, { bins: lens })));
+    const total = 4 + head.length + lens.reduce((a, b) => a + b, 0);
+    const out = new Uint8Array(total);
+    new DataView(out.buffer).setUint32(0, head.length, true);
+    out.set(head, 4);
+    let at = 4 + head.length;
+    for (const B of bins || []) for (const b of B.bufs) out.set(b, at), (at += b.length);
+    return out;
+  };
+  // A packed scene (EP.pack) as an update: `reset` drops whatever the engine shows first; `gone`
+  // lists whole mesh ids no longer there. Tiles in the index are replaced whole (an empty one
+  // goes).
+  EP.update = function (res, { reset = false, gone = [] } = {}) {
+    const ix = res.index;
+    const whole = {};
+    for (const e of ix.meshes) whole[e.id] = e;
+    for (const id of gone) whole[id] = null;
+    return EP.frame({ type: 'update', reset, tileSize: ix.tileSize, openings: ix.openings, close: ix.close, whole, tiles: ix.tiles }, res.bins);
   };
 })();

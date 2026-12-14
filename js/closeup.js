@@ -266,8 +266,9 @@
   }
   // a flower in a bed: a single flower on its stem, in the bed's colour
   const STEM = [0.05, 0.12, 0.03];
-  function flowerItem(f, i) {
-    const id = i % 2 ? 'Flower_3_Single' : 'Flower_4_Single', m = kit.models[id], s = (f.h + 0.1) / m.h;
+  function flowerItem(f) {
+    // (which of the two by where it stands, so an edit elsewhere never swaps it)
+    const id = Math.abs(Math.sin(f.x * 12.9898 + f.y * 78.233) * 43758.5) % 1 < 0.5 ? 'Flower_3_Single' : 'Flower_4_Single', m = kit.models[id], s = (f.h + 0.1) / m.h;
     return { id, x: f.x, y: f.y, z: f.z - 0.02, rot: f.rot, sx: s * 0.9, sy: s, colour: (part) => (part.mat === 'Flowers' ? f.color.map((v) => v * 1.5) : STEM) };
   }
   // every plant the close level draws within R of a point
@@ -276,7 +277,7 @@
     const gd = H.gardenNear(x, y, R);
     gd.bushes.forEach((b) => items.push(bushItem(b)));
     if (H.hedgesNear) H.hedgesNear(x, y, R).forEach((e) => items.push(hedgeItem(e)));
-    gd.flowers.forEach((f, i) => items.push(flowerItem(f, i)));
+    gd.flowers.forEach((f) => items.push(flowerItem(f)));
     return items;
   }
   // how a part is drawn: 'plain' (a shrub's leafy core), 'tint' (foliage) or 'bark'

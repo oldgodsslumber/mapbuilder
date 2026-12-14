@@ -108,6 +108,25 @@ the ones the game can see.
 4. **End to end.** The editor and Godot open together on a copy of the map. Edit, then take a
    Godot screenshot. Record how long it takes from the edit to the change showing.
 
+## Progress
+
+- **Step 1 done** (mapbuilder ee97d85): `js/enginepack.js`; the cookbook is byte-identical.
+- **Step 2 done**: `addons/world_package/live_link.gd`, `tools/live_check.gd`.
+  - Each whole mesh gets its own bin (`wholeBins`) and carries the editor's uuid (`ids`), so a
+    replaced road or chunk lets its bytes go.
+  - Updates are self-contained: their own bins, door designs (renumbered on arrival) and plant
+    models.
+  - Recorded test: Marblehead, one building taken off. The update is 1 tile, 7 whole meshes
+    changed and 6 gone, 11.4 MB raw, applied in about 20 ms; only that tile is rebuilt. The reset
+    is 123 MB, applied in under 1 s.
+  - Finding what changed by comparing bytes showed two editor quirks. Door designs are numbered in
+    the order first met, so compare them by content. Close-level flowers alternated by their
+    index across the whole map, so one garden removed swapped flowers everywhere; they now pick
+    by position (closeup.js).
+  - Each update keeps its shared-shapes bin (about 4 MB here). Deduping shapes by hash would stop
+    that growth.
+- **Step 3 next**: the editor side.
+
 ## Not in this plan
 
 - Game data that lives only in the engine (scripts on a building) surviving a rebuild. Buildings
