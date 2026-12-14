@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 32;
+  const VERSION = 33;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -81,6 +81,20 @@
     return JSON.parse(j);
   };
   const MIGRATIONS = {
+    // 32 -> 33: shopping centres in the suburban packs (Suburban Midwest, Desert Southwest, Pacific
+    // Northwest, Southern / Gulf). Medium density commerce takes runs of lots as grocery-anchored
+    // strip plazas, high density as enclosed malls, and a run too short for either becomes a small
+    // strip of shops. Lots are laid out again and commerce picks its types again.
+    32(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const e of MB.defaults.styleLibrary().buildingTypes) if ((e.spread || e.roadside) && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+      if ((w.buildings || []).length && (w.zones || []).some((z) => z.use === 'commercial' && (z.density === 'medium' || z.density === 'high'))) {
+        w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'commercial'])];
+        w.pendingRelook = true;
+        w.pendingRelot = true; // shopping centres take runs of lots: the zones lay their lots out again
+      }
+    },
     // 31 -> 32: farms in the northeast packs. A low industrial lot near water stays a boatyard or
     // fishery (those types are marked coast); inland, runs of lots join into farms (apple orchard,
     // pumpkin patch, Christmas tree farm, berry farm, plant nursery, hay barn) and a run too short

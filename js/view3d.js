@@ -2821,7 +2821,7 @@
     // a designed building's other sections: each is built like a building of its own, at its own height
     if (r.sections && !b._sec) {
       // (a detached garage, buildings.js r.massing, stands on its own patch of ground, no foundation)
-      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 : z0 + s.z);
+      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
     if (r.structure === 'shelter' || r.structure === 'light-tower') {
@@ -4343,7 +4343,11 @@
     } finally {
       yardLod = null;
     }
-    buildPads(Fu);
+    try {
+      buildPads(Fu);
+    } finally {
+      yardLod = null;
+    }
     buildGardens();
     V3.stats.furnitureMs = Math.round(performance.now() - tF);
   }
@@ -4354,16 +4358,16 @@
   // Their placements are sorted into PROP_CELL squares; within PROP_NEAR of the camera a square
   // draws the close-range shapes (UNIT_SHAPES pumpkin, pot, shrub), further off the plain boxes
   // (propDetail, as buildingLod and treeDetail do for buildings and trees).
-  const PROP_CELL = 24, PROP_NEAR = 60;
+  const PROP_CELL = 24, PROP_NEAR = 60, CAR_NEAR = 160; // (parked cars: a full car near, a box car beyond)
   let yardLod = null; // while buildYards runs: (x, z in three space) -> { near: Geo, far: Geo }
   const propCells = new Set(); // { near: [meshes], far: [meshes], x, y, z, close }
-  function lodSink() {
+  function lodSink(range) {
     const cells = new Map();
     const at = (x, z) => {
       const ix = Math.floor(x / PROP_CELL), iz = Math.floor(z / PROP_CELL), key = ix + ',' + iz;
       let c = cells.get(key);
       if (!c) {
-        c = { near: new Geo(), far: new Geo(), x: (ix + 0.5) * PROP_CELL, z: (iz + 0.5) * PROP_CELL };
+        c = { near: new Geo(), far: new Geo(), veh: { glass: new Geo(), paint: new Geo(), chrome: new Geo() }, x: (ix + 0.5) * PROP_CELL, z: (iz + 0.5) * PROP_CELL };
         c.near.inst = {};
         c.far.inst = {};
         cells.set(key, c);
@@ -4371,20 +4375,25 @@
       return c;
     };
     at.cells = cells;
+    at.range = range || PROP_NEAR;
     return at;
   }
   // the squares' meshes into group `grp`, the close ones hidden until propDetail looks
   function lodMeshes(sink, mat, grp, kind) {
     for (const c of sink.cells.values()) {
       const near = placedMeshes(c.near.inst, mat), far = placedMeshes(c.far.inst, mat);
+      // (whole cars and the like come as triangles, in the flat material and the cars' own)
+      if (c.near.count) near.push(new THREE.Mesh(c.near.build(), mat));
+      for (const [k, m] of [['glass', vehicleGlassMat()], ['paint', vehicleMat('paint')], ['chrome', vehicleMat('chrome')]]) if (c.veh[k].count) near.push(new THREE.Mesh(c.veh[k].build(), m));
       let y = 0, ny = 0;
-      for (const L of Object.values(c.near.inst)) for (let i = 7; i < L.m.length; i += 12) y += L.m[i], ny++;
-      const rec = { near, far, x: c.x, y: ny ? y / ny : 0, z: c.z, close: false };
+      for (const L of [...Object.values(c.near.inst), ...Object.values(c.far.inst)]) for (let i = 7; i < L.m.length; i += 12) y += L.m[i], ny++;
+      const rec = { near, far, x: c.x, y: ny ? y / ny : 0, z: c.z, range: sink.range, close: false };
       for (const m of near) m.visible = false, m.userData.lod = 'near';
       for (const m of far) m.userData.lod = 'far';
       for (const m of [...near, ...far]) {
         m.userData.kind = kind;
         m.userData.lodAt = [rec.x, rec.z];
+        m.userData.lodRange = rec.range; // (the engine package passes it on: where the two swap)
         grp.add(m);
       }
       if (near.length) propCells.add(rec);
@@ -4399,7 +4408,7 @@
         propCells.delete(c); // (its tile was rebuilt or dropped)
         continue;
       }
-      const close = !!full || Math.hypot(c.x - cp.x, c.y - cp.y, c.z - cp.z) < PROP_NEAR;
+      const close = !!full || Math.hypot(c.x - cp.x, c.y - cp.y, c.z - cp.z) < c.range;
       if (c.close === close) continue;
       c.close = close;
       for (const m of c.near) m.visible = close;
@@ -4411,8 +4420,8 @@
   V3.propLodCounts = () => {
     let near = 0, far = 0;
     for (const c of propCells) {
-      for (const m of c.near) if (m.visible) near += m.count;
-      for (const m of c.far) if (m.visible) far += m.count;
+      for (const m of c.near) if (m.visible) near += m.isInstancedMesh ? m.count : 1; // (a mesh of whole cars counts once)
+      for (const m of c.far) if (m.visible) far += m.isInstancedMesh ? m.count : 1;
     }
     return { near, far };
   };
@@ -4865,6 +4874,7 @@
     if (!Fu.pad) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();
     solid.inst = {}; // boxes as placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
+    const lod = (yardLod = lodSink(CAR_NEAR)); // (the parked cars; buildFurniture puts it back to null)
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
     const asphalt = col(0x4f5053), line = col(0xe6e4dc), walkK = col(0xb9b5ac), curbK = col(0xa8a49b), steel = col(0x8b8e94), head = col(0xcfd2d6), white = col(0xf2f1ec), dark = col(0x24272b);
     for (const b of tileList('buildings')) {
@@ -4893,6 +4903,14 @@
       for (const st of y.stalls) {
         if (st.across) for (const sv of [st.v0, st.v1]) strip(st.u0, st.u1, sv - 0.05, sv + 0.05, line, 0.085);
         else for (const su of [st.u0, st.u1]) strip(su - 0.05, su + 0.05, st.v0, st.v1, line, 0.085);
+      }
+      // a shopping centre's planted islands: a curb round a bed of grass and mulch
+      for (const isl of y.islands || []) {
+        sheet(isl.u0 + 0.15, isl.u1 - 0.15, isl.v0 + 0.15, isl.v1 - 0.15, col(0x6f8a4c), 0.17, solid);
+        for (const [a0, a1, b0, b1] of [[isl.u0, isl.u1, isl.v0, isl.v0 + 0.15], [isl.u0, isl.u1, isl.v1 - 0.15, isl.v1], [isl.u0, isl.u0 + 0.15, isl.v0, isl.v1], [isl.u1 - 0.15, isl.u1, isl.v0, isl.v1]]) {
+          const c = y.world((a0 + a1) / 2, (b0 + b1) / 2);
+          solid.box(c[0], gz(c) + 0.1, -c[1], (a1 - a0) / 2, 0.1, (b1 - b0) / 2, angV, curbK);
+        }
       }
       // a hotel's drop-off loop: one way, in at one end and out at the other, round a curbed island
       if (y.loop) {
@@ -5016,6 +5034,8 @@
       const vx = y.world(0, 1), v0w = y.world(0, 0), angV = Math.atan2(-(vx[0] - v0w[0]), -(vx[1] - v0w[1]));
       for (const o of y.props) yardProp(solid, y, o, angV, (p) => meshGroundAt(p[0], p[1]), vehSinks);
     }
+    yardLod = null;
+    lodMeshes(lod, mats.flat, groups.furniture, 'paving');
     for (const [geo, mat, flat] of [[pave, mats.paved, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false]]) {
       for (const im of placedMeshes(geo.inst, mat)) {
         im.userData.kind = 'paving';
@@ -5122,7 +5142,20 @@
       geo.box(lp[0], g + o.h / 2, -lp[1], 0.08, o.h / 2, 0.3, angV, col(0x55585c)); // a ladder up the side
       return;
     }
-    if (o.t === 'car' && MB.vehicles) {
+    if (o.t === 'car' && MB.vehicles && !o.boxy) {
+      // a parking lot's cars (yardLod): the whole car near the camera, the box car further off
+      const L = yardLod ? yardLod(c[0], -c[1]) : null;
+      if (L) {
+        const keep = yardLod;
+        yardLod = null;
+        try {
+          yardProp(L.near, y, o, angV, gz, L.veh);
+          yardProp(L.far, y, Object.assign({}, o, { boxy: true }), angV, gz, null);
+        } finally {
+          yardLod = keep;
+        }
+        return;
+      }
       const seed = Math.round(o.u * 131 + o.v * 17), vc = MB.vehicles.colours(seed);
       // (o.shape names a particular vehicle, in its own colours: a police cruiser, an ambulance)
       const S = o.shape ? MB.vehicles.get(o.shape) : null;
@@ -5281,6 +5314,27 @@
       return;
     }
     // ---- a farm's things (furniture.js farmyard) ----
+    if (o.t === 'corral') {
+      // a shopping cart corral: a galvanised pipe frame, open at one end, a few carts nested in it
+      const hl = o.len / 2, hw = o.w / 2, steelK = col(0x9a9ea4);
+      for (const sd of [-1, 1]) {
+        const p = y.world(o.u + sd * hw, o.v);
+        for (const zz of [0.45, 1.0]) geo.box(p[0], g + zz, -p[1], 0.03, 0.03, hl, angV, steelK);
+        for (const e of [-1, 0, 1]) {
+          const q = y.world(o.u + sd * hw, o.v + e * (hl - 0.05));
+          geo.box(q[0], g + 0.5, -q[1], 0.03, 0.5, 0.03, angV, steelK);
+        }
+      }
+      const back = y.world(o.u, o.v - hl + 0.05);
+      geo.box(back[0], g + 1.0, -back[1], hw, 0.03, 0.03, angV, steelK);
+      const n = 1 + Math.floor(Math.abs(Math.sin(o.u * 3.7 + o.v)) * 4);
+      for (let i = 0; i < n; i++) {
+        const q = y.world(o.u, o.v - hl + 0.6 + i * 0.32);
+        geo.box(q[0], g + 0.62, -q[1], 0.27, 0.22, 0.42, angV, col(0xb8bcc2)); // the basket
+        geo.box(q[0], g + 0.3, -q[1], 0.25, 0.02, 0.4, angV, col(0x7a7e84)); // the bottom rack
+      }
+      return;
+    }
     if (o.t === 'pumpkin') {
       // close by (yardLod), a ribbed pumpkin turned any which way in a couple of vine leaves;
       // further off, a squat box of one, rounder for its narrower top, and a stem

@@ -116,10 +116,10 @@ const mig = await W(() => {
   w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((x) => !x.id.startsWith('farm-'));
   for (const x of w.styleLibrary.buildingTypes) delete x.coast;
   const m = D.migrate(w);
-  return { version: m.version, farms: m.styleLibrary.buildingTypes.filter((x) => x.id.startsWith('farm-')).length, coast: m.styleLibrary.buildingTypes.filter((x) => x.coast).map((x) => x.id).sort(), retype: m.pendingRetype, relook: m.pendingRelook };
+  return { version: m.version, want: D.VERSION, farms: m.styleLibrary.buildingTypes.filter((x) => x.id.startsWith('farm-')).length, coast: m.styleLibrary.buildingTypes.filter((x) => x.coast).map((x) => x.id).sort(), retype: m.pendingRetype, relook: m.pendingRelook };
 });
 console.log(JSON.stringify(mig));
-check('old map: farm types added, coast types marked, industry retyped', mig.version === 32 && mig.farms === 6 && mig.coast.length === 7 && (mig.retype || []).includes('industrial') && mig.relook, mig);
+check('old map: farm types added, coast types marked, industry retyped', mig.version === mig.want && mig.farms === 6 && mig.coast.length === 7 && (mig.retype || []).includes('industrial') && mig.relook, mig);
 
 // 3D: each farm kind from above
 await W(() => MB.view3d.setMode('full'));

@@ -298,9 +298,12 @@ specified.
 
 `{ id, polygon, front: [[x, y], [x, y]], frontageSegment, zone, name? }`. `front` is the edge
 that faces the street. `zone` is `null` for a lot drawn by hand.
-`land` (optional) marks farmland lots in the northeast packs' low industrial zones: `farm` (a farm
-of several ordinary lots' width, up to 180 m deep), `stop` (a roadside place: country store,
-delivery depot, last-stop gas) or `coast` (near water: boatyards and fisheries).
+`land` (optional) marks lots laid out for something bigger than one ordinary lot: in the
+northeast packs' low industrial zones `farm` (a farm of several ordinary lots' width, up to 180 m
+deep), `stop` (a roadside place: country store, delivery depot, last-stop gas) or `coast` (near
+water: boatyards and fisheries); in the suburban packs' medium and high density commercial zones
+`plaza` (a grocery-anchored strip plaza, up to 150 m deep), `mall` (an enclosed mall, up to 300 m
+deep) or `stop` (a small strip of shops on a run too short for either).
 
 ### buildings[]
 
@@ -337,6 +340,7 @@ plus editor fields.
 | `facades` | per wall, see below; `null` means the generator's default pattern |
 | `massing` | buildings made of parts, see below; `null` for a single block |
 | `sections` | extra parts: a design's sections, or a farm's farmhouse, barn and silo (ids `farmhouse`, `barn`, `silo`). Each is built like a massing piece and may carry its own `wallMaterial`, `wallColor`, `roofColor`, `trimColor`, `windowStyle`, `features` and `look` (`house` or `block`: how to dress its walls); a field it leaves out is the building's. `detached` ones stand on their own ground |
+| `center` | shopping centres only (lots with `land: "plaza"` or `"mall"`): `{ kind, main, anchors: [{ u0, u1, v0, v1, color }], pads: [{ u0, u1, v0, v1, kind, color }] }` in the lot's street frame, the stores and pads being among `sections`; or `null` |
 | `farmstead` | farms only (lots with `land: "farm"`): where the farmhouse and barn stand, `{ side, u0, u1, v0, v1, house, barn }` in the lot's street frame (u along the street, v into the lot), or `null` |
 | `garage` | `{ kind: "attached" \| "detached", bays, polygon, drive }`, or `null` |
 | `shops` | shopfront rows: `[{ trade, door: "left" \| "right" \| …, awning, sign }]` |

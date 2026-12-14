@@ -920,6 +920,112 @@
     if (pcache.size > 20000) pcache.clear();
     return value;
   };
+  // A shopping centre's lot (buildings.js retailCenter: a strip plaza or an enclosed mall with its
+  // anchors and pads): paved from side to side, a drive along the street and down the sides,
+  // entries in from the street, and the parking in double rows across the lot with drive aisles
+  // between, broken by planted islands (a tree in each, a light pole in every other) wherever the
+  // rows meet a building's drive or run long. The buildings keep a fire lane along their fronts,
+  // a ring road round them (a mall) or a truck lane behind (a plaza), and the pads a drive round
+  // them. Cars are thickest near the doors. Shopping cart corrals stand in the rows near the
+  // anchors; pylon signs by the entries. The same shape as F.pad's, with islands and trees:
+  //   islands: [{u0, u1, v0, v1}], trees: [{u, v}]
+  function center(b, lot, len, world, local, ext) {
+    const c = b.resolved.center;
+    if (!c || !c.main) return null;
+    const le = ext(lot.polygon), main = c.main;
+    const rng = U.mulberry32(B.hash('center|' + b.id + '|' + (b.seed | 0)));
+    const any = (l) => l[Math.floor(rng() * l.length)];
+    const lu0 = Math.max(le.u0, 0) + 0.6, lu1 = Math.min(le.u1, len) - 0.6, lv1 = le.v1 - 0.8, strip = 2.4;
+    const out = { world, local, kind: c.kind, brand: c.anchors.length ? c.anchors[0].color : B.brand(b), strip, loop: null, paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], islands: [], trees: [], wall: { v: main.v0, u0: main.u0, u1: main.u1, v1: main.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
+    const prop = (t, pu, pv, along, l, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len: l, w, h, color });
+    const geo = frontage(lot, world, len, out);
+    out.paved.push({ u0: lu0, u1: lu1, v0: strip, v1: lv1 });
+    // the walk along the shop fronts (a plaza's runs on in front of its grocery)
+    const fronts = c.kind === 'plaza' ? [main, ...c.anchors] : [main];
+    out.walk = { u0: Math.min(...fronts.map((e) => e.u0)) - 0.4, u1: Math.max(...fronts.map((e) => e.u1)) + 0.4, v0: main.v0 - 4, v1: main.v0 };
+    // entries in from the street, away from the pads
+    const W2 = lu1 - lu0, ew = 9;
+    for (const t of c.kind === 'mall' ? [0.22, 0.5, 0.78] : [0.3, 0.7]) {
+      let cu = lu0 + W2 * t;
+      for (const pd of c.pads) if (cu > pd.u0 - 8 - ew / 2 && cu < pd.u1 + 8 + ew / 2) cu = cu < (pd.u0 + pd.u1) / 2 ? pd.u0 - 8 - ew / 2 : pd.u1 + 8 + ew / 2;
+      cu = U.clamp(cu, lu0 + ew / 2 + 2, lu1 - ew / 2 - 2);
+      if (!out.entries.some((en) => Math.abs((en.u0 + en.u1) / 2 - cu) < ew * 2)) out.entries.push({ u0: cu - ew / 2, u1: cu + ew / 2 });
+    }
+    // what the parking keeps clear of: each building and the drive round it
+    const keep = [];
+    for (const e of [main, ...c.anchors]) keep.push({ u0: e.u0 - 8, u1: e.u1 + 8, v0: Math.min(e.v0, main.v0) - 4 - 7.5, v1: e.v1 + (c.kind === 'mall' ? 9 : 14) });
+    for (const e of c.pads) keep.push({ u0: e.u0 - 7, u1: e.u1 + 7, v0: e.v0 - 7, v1: e.v1 + 7 });
+    const sw = 2.7, sd = 5.4, aisle = 7.2, edge = 7, every = 16;
+    // the doors, where the cars gather: the middle of each store's front, and the pads
+    const doors = [...fronts.map((e) => [(e.u0 + e.u1) / 2, e.v0]), ...c.anchors.map((e) => [(e.u0 + e.u1) / 2, e.v0 < main.v0 ? e.v0 : e.v1]), ...c.pads.map((e) => [(e.u0 + e.u1) / 2, (e.v0 + e.v1) / 2])];
+    const fill = c.kind === 'mall' ? 0.7 : 0.85;
+    const nearDoor = (pu, pv) => Math.min(...doors.map(([du, dv]) => Math.hypot(du - pu, dv - pv)));
+    const grocery = c.kind === 'plaza' && c.anchors.length ? c.anchors[0] : null;
+    let nIsland = 0;
+    const island = (u0, u1, v0, v1) => {
+      out.islands.push({ u0, u1, v0, v1 });
+      const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+      if (v1 - v0 > 6) out.trees.push({ u: cu, v: cv + (nIsland % 2 ? 2 : -2) });
+      if (nIsland++ % 2 === 0) out.lights.push({ u: cu, v: v1 - v0 > 6 ? cv + (nIsland % 4 < 2 ? -2.5 : 2.5) * -1 : cv, h: 10 });
+    };
+    // double rows across the lot, front to back: two rows of stalls nose to nose, then an aisle
+    for (let va = strip + edge; va + 2 * sd <= lv1 - edge; va += 2 * sd + aisle) {
+      const vb = va + 2 * sd;
+      // the stretches of this band clear of the buildings' ground
+      let runs = [[lu0 + edge, lu1 - edge]];
+      for (const k of keep) {
+        if (k.v1 <= va || k.v0 >= vb) continue;
+        runs = runs.flatMap(([a, z]) => (k.u1 <= a || k.u0 >= z ? [[a, z]] : [[a, k.u0], [k.u1, z]].filter(([p, q]) => q - p > 0.1)));
+      }
+      for (const [a, z] of runs) {
+        const n = Math.floor((z - a) / sw);
+        if (n < 4) continue;
+        const u0r = a + (z - a - n * sw) / 2;
+        for (let i = 0; i < n; i++) {
+          const s0 = u0r + i * sw, s1 = s0 + sw;
+          // an island at each end of the run and every so many stalls along it
+          if (i === 0 || i === n - 1 || (i % every === 0 && n - i > 4)) {
+            island(s0 + 0.15, s1 - 0.15, va + 0.2, vb - 0.2);
+            continue;
+          }
+          for (const [v0, v1] of [[va, va + sd], [va + sd, vb]]) {
+            const cu = (s0 + s1) / 2, cv = (v0 + v1) / 2;
+            // a cart corral now and then in the rows before the grocery or a store
+            if (grocery || c.kind === 'mall') {
+              const near = nearDoor(cu, cv);
+              if (near < 70 && i % every === Math.floor(every / 2) && v0 === va) {
+                prop('corral', cu, cv, true, 4.8, 1.6, 1.05, '#8b8e94');
+                continue;
+              }
+            }
+            out.stalls.push({ u0: s0, u1: s1, v0, v1 });
+            const p = fill * U.clamp(0.95 - nearDoor(cu, cv) / 160, 0.06, 0.92);
+            if (rng() < p) prop('car', cu, cv + (rng() - 0.5) * 0.3, true, 4.6, 1.85, 1.5, any(CARS));
+          }
+        }
+      }
+    }
+    // dumpsters at the back of the shops and the stores
+    for (const e of [main, ...c.anchors]) {
+      if (lv1 - e.v1 < 4) continue;
+      prop('enclosure', e.u1 - 4, e.v1 + 2, false, 3.2, 2.8, 1.9, '#9a948a');
+      out.props[out.props.length - 1].open = [0, 1];
+    }
+    // pylon signs by the entries: the centre's name and its stores' panels
+    const ens = c.kind === 'mall' ? [out.entries[0], out.entries[out.entries.length - 1]] : [out.entries[0]];
+    for (const en of ens) if (en) out.signs.push({ t: 'pylon', u: en.u1 + 4 > lu1 - 2 ? en.u0 - 4 : en.u1 + 4, v: 1.2, h: c.kind === 'mall' ? 13 : 9.5, panels: c.kind === 'mall' ? 3 : 5 });
+    // lights along the street drive too
+    for (let pu = lu0 + 20; pu < lu1 - 10; pu += 45) if (!out.entries.some((en) => pu > en.u0 - 2 && pu < en.u1 + 2)) out.lights.push({ u: pu, v: strip + 0.6, h: 10 });
+    if (geo) {
+      const p = world((lu0 + lu1) / 2, 0), st = R.stationAt(geo, p[0], p[1]);
+      out.s = st.s;
+      out.sU = (lu0 + lu1) / 2;
+      const p2 = world((lu0 + lu1) / 2 + 1, 0);
+      out.dir = R.stationAt(geo, p2[0], p2[1]).s >= out.s ? 1 : -1;
+      out.side = st.side;
+    }
+    return out;
+  }
   function pad(b) {
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
@@ -930,6 +1036,7 @@
     const be = ext(fp.concat(...ground.map((s) => s.footprint))), le = ext(lot.polygon);
     if (be.v0 < 6) return null; // nothing in front to pave
     const kind = B.character(B.type(b.buildingType));
+    if (kind === 'plaza' || kind === 'mall') return center(b, lot, len, world, local, ext);
     const rng = U.mulberry32(B.hash('pad|' + b.id + '|' + (b.seed | 0)));
     const any = (l) => l[Math.floor(rng() * l.length)];
     const lu0 = Math.max(le.u0, 0) + 0.6, lu1 = Math.min(le.u1, len) - 0.6, lv1 = le.v1 - 0.8, strip = 1.8;
@@ -1138,6 +1245,7 @@
     for (const en of y.entries) out.push({ kind: 'lot', polygon: box(en.u0, en.u1, -y.apron, (en.v1 || y.strip) + 0.1) });
     out.push({ kind: 'walk', polygon: box(y.walk.u0, y.walk.u1, y.walk.v0, y.walk.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
+    for (const s of y.islands || []) out.push({ kind: 'field', color: '#7f9a5c', polygon: box(s.u0, s.u1, s.v0, s.v1) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u - y.lane.w / 2, y.lane.u + y.lane.w / 2, y.lane.v0, y.lane.v1) });
     for (const o of y.props) {
       const hu = (o.along ? o.w : o.len) / 2, hv = (o.along ? o.len : o.w) / 2;

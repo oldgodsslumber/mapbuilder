@@ -226,6 +226,11 @@
       // the street, never in the parking or on the entries
       const pad = MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
       if (pad) for (const sh of MB.furniture.padShapes(b)) clear.push(...P.offset([{ polygon: sh.polygon }], 0.5, true));
+      // a shopping centre's planted islands, a tree in each (furniture.js center)
+      if (pad && pad.trees) pad.trees.forEach((t, i) => {
+        const p = pad.world(t.u, t.v);
+        out.push(tree(p[0], p[1], speciesFor(r.biome, rng), rng, 'lot', lot.id, 1000 + i));
+      });
       const flen = lot.front && lot.front.length === 2 ? G.dist(lot.front[0][0], lot.front[0][1], lot.front[1][0], lot.front[1][1]) : 0;
       // where to try: anywhere in the yard, or for a business, along the middle of its street strip
       const spot = () => (pad ? pad.world(rng() * flen, pad.strip * (0.4 + rng() * 0.2)) : [box[0] + rng() * (box[2] - box[0]), box[1] + rng() * (box[3] - box[1])]);

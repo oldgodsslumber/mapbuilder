@@ -129,12 +129,11 @@
     // Christmas tree farm...) on the big lots the zone lays out for them (lot.land 'farm'), or on a
     // run too short for a farm a roadside place (type.roadside: a country store, a delivery depot,
     // the last gas before the long road: lot.land 'stop').
-    if (cands.some((c) => { const t = D.get(TYPES, c.v) || {}; return t.coast || t.inland || t.roadside; })) {
-      const land = lot.land || (zone.density === 'low' ? (B.nearWater(lot) ? 'coast' : 'farm') : null);
-      if (land) {
-        const keep = cands.filter((c) => B.fitsLand(D.get(TYPES, c.v) || {}, land));
-        if (keep.length) cands = keep;
-      }
+    if (cands.some((c) => { const t = D.get(TYPES, c.v) || {}; return t.coast || t.inland || t.roadside || t.spread; })) {
+      const farmish = cands.some((c) => { const t = D.get(TYPES, c.v) || {}; return t.coast || t.inland; });
+      const land = lot.land || (farmish && zone.density === 'low' ? (B.nearWater(lot) ? 'coast' : 'farm') : null);
+      const keep = cands.filter((c) => B.fitsLand(D.get(TYPES, c.v) || {}, land));
+      if (keep.length) cands = keep;
     }
     // a type built out over the water (type.waterfront: a fish pier) only where the lot runs down to it
     if (cands.some((c) => !!(D.get(TYPES, c.v) || {}).waterfront)) {
@@ -227,8 +226,136 @@
     const ext = secs.map((sc) => f.ext(sc.footprint));
     r.farmstead = { side, u0: Math.min(...ext.map((e) => e.u0)), u1: Math.max(...ext.map((e) => e.u1)), v0: Math.min(...ext.map((e) => e.v0)), v1: Math.max(...ext.map((e) => e.v1)), house: house ? f.ext(house.footprint) : null, barn: barn ? f.ext(barn.footprint) : null };
   }
-  // Does a building type belong on this sort of farmland lot (lot.land, zones.js)?
-  B.fitsLand = (t, land) => (land === 'farm' ? !!t.inland : land === 'stop' ? !!t.roadside : land === 'coast' ? !t.inland && !t.roadside : true);
+  // ---- the shopping centre ----------------------------------------------------------------------
+
+  // A strip plaza or an enclosed mall on the lot zones.js lays out for it (lot.land 'plaza' |
+  // 'mall'). The type's own building is the row of shops (a plaza: storefronts with their name
+  // boards, r.shops) or the mall itself (two floors, blank walls, glass entrances). Round it, as
+  // generated sections (r.sections) standing on their own ground:
+  //   anchor: a plaza's grocery store at one end of its shops, a little forward of them; a mall's
+  //     department stores at both ends and often one behind the middle. Tall, blank walled, a
+  //     glass entrance under a raised portal in the store's colour.
+  //   pad: one or more small buildings out by the road (a burger place, a bank, a coffee drive-through),
+  //     each with a band of its own colour round the top.
+  // r.center = {kind, anchors: [ext], pads: [ext], main: ext} (the lot's frame) for furniture.js.
+  B.CENTER = { plazaAnchor: 56, mallAnchor: 70 };
+  const ANCHOR_PAINT = ['#d9d2c3', '#c9bfae', '#b9b2a6', '#e4ded2', '#a8a296', '#cfc6b4'];
+  const STORE_COLORS = ['#c8302a', '#2f6db3', '#2f8a4a', '#24407a', '#b8233f', '#e06a1f', '#6a3a8a', '#1f8a8a', '#3a3d42'];
+  const PAD_KINDS = [{ id: 'burger', w: [12, 15], d: [18, 22], k: ['#c8302a', '#e3a91c'] }, { id: 'bank', w: [12, 15], d: [14, 17], k: ['#24407a', '#2f4a3a'] }, { id: 'coffee', w: [9, 11], d: [11, 13], k: ['#2f8a4a', '#6a3a2a', '#e06a1f'] }, { id: 'tires', w: [16, 20], d: [14, 17], k: ['#3a3d42', '#c8302a'] }];
+  function retailCenter(r, lot, fp, type, seed) {
+    r.center = null;
+    if (!lot || (lot.land !== 'plaza' && lot.land !== 'mall')) return;
+    const kind = lot.land, f = B.frontFrame(lot);
+    if (!f) return;
+    const le = f.ext(lot.polygon), be = f.ext(fp.polygon), rng = B.rng(seed, 'center');
+    const inner = P.offset([{ polygon: lot.polygon }], -2);
+    const fits = (ring) => ring.every((p) => inner.some((sh) => P.inShape(sh, p[0], p[1])));
+    const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
+    const rect = (u0, u1, v0, v1) => ccwRing(P.round([f.world(u0, v0), f.world(u1, v0), f.world(u1, v1), f.world(u0, v1)]));
+    const fd = r.frontDir || [-f.v[0], -f.v[1]];
+    const pick = (l) => l[Math.floor(rng() * l.length)];
+    const secs = [], anchors = [], pads = [], taken = [be];
+    const clear = (e, m) => taken.every((t) => e.u1 + m <= t.u0 || e.u0 - m >= t.u1 || e.v1 + m <= t.v0 || e.v0 - m >= t.v1);
+    // each wall's rule: the side facing the road gets the given openings, the others none (or a back door)
+    const walls = (poly, front, back) => poly.map((p, i) => {
+      const q = poly[(i + 1) % poly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / len, ny = -(q[0] - p[0]) / len, dot = nx * fd[0] + ny * fd[1];
+      if (dot > 0.9) return { windows: 0, spacing: 4, door: null, openings: front(len) };
+      if (dot < -0.9 && back) return { windows: 0, spacing: 4, door: null, openings: back(len) };
+      return { windows: 0, spacing: 4, door: null };
+    });
+    const add = (id, name, poly, o) => {
+      if (!fits(poly)) return null;
+      const sec = Object.assign({ id, name, footprint: poly, z: 0, floors: 1, floorHeight: 3, ridge: null, roofSpan: 0, roofParts: null, detached: true, roof: 'flat', look: 'block', features: [] }, o);
+      sec.height = Math.round(sec.floors * sec.floorHeight * 10) / 10;
+      secs.push(sec);
+      return sec;
+    };
+    // a store's entrance: a raised portal in its colour standing out from the front, glass doors under a glass transom
+    const portal = (id, cu, v0, w, h, color, wallColor) => add(id, 'Entrance', rect(cu - w / 2, cu + w / 2, v0 - 2.4, v0 + 0.3), {
+      floorHeight: h, wallColor: color, wallMaterial: 'stucco', roofColor: '#5a5d60', trimColor: wallColor,
+      facades: walls(rect(cu - w / 2, cu + w / 2, v0 - 2.4, v0 + 0.3), (len) => [{ kind: 'door', door: 'double-glass', x: len / 2 - 1.1, z: 1.15, w: 1.9, h: 2.3 }, { kind: 'door', door: 'double-glass', x: len / 2 + 1.1, z: 1.15, w: 1.9, h: 2.3 }, { kind: 'window', x: len / 2, z: 3.4, w: len - 2.4, h: 1.6 }]),
+    });
+    const anchor = (id, u0, u1, v0, v1, floors, fh) => {
+      const poly = rect(u0, u1, v0, v1), e = { u0, u1, v0, v1 };
+      if (!taken.every((t) => t === be || e.u1 + 0.5 <= t.u0 || e.u0 - 0.5 >= t.u1 || e.v1 + 0.5 <= t.v0 || e.v0 - 0.5 >= t.v1)) return null; // (it may stand against the shops, not another store)
+      const wallColor = pick(ANCHOR_PAINT), color = pick(STORE_COLORS);
+      const sec = add(id, kind === 'plaza' ? 'Grocery store' : 'Department store', poly, {
+        floors, floorHeight: fh, wallColor, wallMaterial: rng() < 0.5 ? 'stucco' : 'brick-veneer', roofColor: '#6a6d70', trimColor: '#e8e4da', windowStyle: 'storefront',
+        facades: walls(poly, (len) => kind === 'plaza' ? [{ kind: 'window', x: len * 0.3, z: 1.6, w: Math.min(14, len * 0.3), h: 2.6 }, { kind: 'window', x: len * 0.7, z: 1.6, w: Math.min(14, len * 0.3), h: 2.6 }] : [], (len) => [{ kind: 'door', door: 'rollup', x: len * 0.3, z: 1.8, w: 3.6, h: 3.6 }, { kind: 'door', door: 'rollup', x: len * 0.3 + 4.5, z: 1.8, w: 3.6, h: 3.6 }, { kind: 'door', door: 'metal', x: len * 0.75, z: 1.1, w: 1, h: 2.2 }]),
+        features: ['ac-units'],
+      });
+      if (!sec) return null;
+      taken.push(e);
+      anchors.push(Object.assign({ color }, e));
+      // its entrance, toward the shops (a plaza) or in the middle of its front (a mall)
+      const cu = kind === 'plaza' ? (u0 + u1) / 2 + (u0 < be.u0 ? 1 : -1) * (u1 - u0) * 0.12 : (u0 + u1) / 2;
+      portal(id + '-entrance', cu, v0, kind === 'plaza' ? 9 : 12, floors * fh + 2.2, color, wallColor);
+      return sec;
+    };
+    if (kind === 'plaza') {
+      // the grocery: at the end the footprint left room for, its front a few metres ahead of the shops
+      const left = be.u0 - le.u0 > le.u1 - be.u1, room = left ? be.u0 - le.u0 - 7 : le.u1 - be.u1 - 7;
+      const aw = Math.min(room, 44 + rng() * 14), v0 = be.v0 - 3, v1 = Math.min(le.v1 - 8, v0 + 46 + rng() * 14);
+      if (aw >= 30 && v1 - v0 >= 30) anchor('anchor', left ? be.u0 - aw : be.u1, left ? be.u0 : be.u1 + aw, v0, v1, 1, 7.2 + rng() * 1.4);
+    } else {
+      // department stores at both ends, the mall's middle at the middle of them; one behind if there is room
+      const md = (be.v0 + be.v1) / 2;
+      for (const sd of [-1, 1]) {
+        const room = sd < 0 ? be.u0 - le.u0 - 10 : le.u1 - be.u1 - 10, aw = Math.min(room, 56 + rng() * 16), ad = 62 + rng() * 18;
+        if (aw < 36) continue;
+        const v0 = Math.max(le.v0 + 30, md - ad / 2), v1 = Math.min(le.v1 - 14, v0 + ad);
+        if (v1 - v0 >= 40) anchor('anchor' + (sd < 0 ? '-a' : '-b'), sd < 0 ? be.u0 - aw : be.u1, sd < 0 ? be.u0 : be.u1 + aw, v0, v1, 2, 6.2 + rng() * 0.8);
+      }
+      const bw = Math.min(be.u1 - be.u0 - 30, 50 + rng() * 15), cu = (be.u0 + be.u1) / 2 + (rng() - 0.5) * 30, bd = 55 + rng() * 15;
+      if (bw >= 40 && le.v1 - 14 - be.v1 >= bd * 0.8) {
+        const v1 = Math.min(le.v1 - 14, be.v1 + bd);
+        const poly = rect(cu - bw / 2, cu + bw / 2, be.v1, v1), wallColor = pick(ANCHOR_PAINT), color = pick(STORE_COLORS);
+        const sec = add('anchor-c', 'Department store', poly, {
+          floors: 2, floorHeight: 6.2 + rng() * 0.8, wallColor, wallMaterial: 'stucco', roofColor: '#6a6d70', trimColor: '#e8e4da', windowStyle: 'storefront',
+          facades: walls(poly, () => [], (len) => [{ kind: 'door', door: 'double-glass', x: len / 2, z: 1.15, w: 1.9, h: 2.3 }, { kind: 'window', x: len / 2, z: 3.6, w: 10, h: 2 }]), features: ['ac-units'],
+        });
+        if (sec) {
+          taken.push({ u0: cu - bw / 2, u1: cu + bw / 2, v0: be.v1, v1 });
+          anchors.push({ color, u0: cu - bw / 2, u1: cu + bw / 2, v0: be.v1, v1 });
+          // its own entrance, out the back to the parking behind
+          const ent = rect(cu - 6, cu + 6, v1 - 0.3, v1 + 2.4);
+          add('anchor-c-entrance', 'Entrance', ent, { floorHeight: sec.height + 2.2, wallColor: color, wallMaterial: 'stucco', roofColor: '#5a5d60', facades: ent.map(() => ({ windows: 0, spacing: 4, door: null })) });
+        }
+      }
+      // the mall itself: blank walls, glass doors at the ends of its front, service doors behind
+      if (r.footprint && r.footprint.length > 2) r.facades = walls(r.footprint, (len) => len < 30 ? [] : [0.18, 0.82].flatMap((t) => [{ kind: 'door', door: 'double-glass', x: len * t, z: 1.15, w: 1.9, h: 2.3 }, { kind: 'window', x: len * t, z: 3.5, w: 5, h: 1.6 }]), (len) => [0.2, 0.5, 0.8].map((t) => ({ kind: 'door', door: 'metal', x: len * t, z: 1.1, w: 1, h: 2.2 })));
+      // the mall's own entrance, in the middle of its front
+      portal('entrance', (be.u0 + be.u1) / 2, be.v0, 16, (r.height || 11) + 3, pick(['#e8e4da', '#c9bfae', '#8a9aa3', '#b9b2a6']), r.wallColor);
+    }
+    // pads out by the road: a burger place, a bank, a coffee drive-through, a tyre shop
+    const nPads = kind === 'plaza' ? 1 + Math.floor(rng() * 2) : 2 + Math.floor(rng() * 3);
+    const spots = kind === 'plaza' ? [0.14, 0.86, 0.5] : [0.1, 0.9, 0.32, 0.68, 0.5];
+    for (let i = 0, made = 0; i < spots.length && made < nPads; i++) {
+      const pk = PAD_KINDS[Math.floor(rng() * PAD_KINDS.length)];
+      const w = pk.w[0] + rng() * (pk.w[1] - pk.w[0]), d = pk.d[0] + rng() * (pk.d[1] - pk.d[0]);
+      const cu = le.u0 + (le.u1 - le.u0) * spots[i], v0 = le.v0 + 12 + rng() * 4, e = { u0: cu - w / 2, u1: cu + w / 2, v0, v1: v0 + d };
+      // clear of the buildings, with room for the parking and the drive between
+      if (!clear(e, 22)) continue;
+      const poly = rect(e.u0, e.u1, e.v0, e.v1), color = pick(pk.k);
+      const sec = add('pad-' + i, pk.id === 'burger' ? 'Burger place' : pk.id === 'bank' ? 'Bank' : pk.id === 'coffee' ? 'Coffee drive-through' : 'Tyre and auto shop', poly, {
+        floors: 1, floorHeight: pk.id === 'tires' ? 5.2 : 4.4, look: pk.id === 'tires' ? 'industrial' : 'shop', wallColor: pick(['#d9d2c3', '#b56b4b', '#c9bfae', '#8a7a65', '#e4ded2']), wallMaterial: pk.id === 'bank' ? 'brick' : 'brick-veneer', roofColor: '#5a5d60', trimColor: '#e8e4da', windowStyle: 'storefront', features: [],
+      });
+      if (!sec) continue;
+      // a band of its colour round the top
+      const band = rect(e.u0 - 0.12, e.u1 + 0.12, e.v0 - 0.12, e.v1 + 0.12);
+      add('pad-' + i + '-band', 'Fascia', band, { z: sec.height - 0.9, floorHeight: 1.1, wallColor: color, wallMaterial: 'stucco', roofColor: '#5a5d60', facades: band.map(() => ({ windows: 0, spacing: 4, door: null })) });
+      taken.push(e);
+      pads.push(Object.assign({ kind: pk.id, color }, e));
+      made++;
+    }
+    if (secs.length) r.sections = (r.sections || []).concat(secs);
+    // a flat roof of grey membrane, whatever the pack's roofs are
+    if (B.flatRoof(r.roof)) r.roofColor = pick(['#8a8d90', '#9a9c9e', '#7a7d80']);
+    r.center = { kind, main: be, anchors, pads };
+  }
+  // Does a building type belong on this sort of lot (lot.land, zones.js)? A farm, a shopping centre
+  // and a roadside place each have their own types; any other lot takes none of them.
+  B.fitsLand = (t, land) => (land === 'farm' ? !!t.inland : land === 'plaza' || land === 'mall' ? t.spread === land : land === 'stop' ? !!t.roadside : land === 'coast' ? !t.inland && !t.roadside && !t.spread : !t.inland && !t.roadside && !t.spread);
   // Does the water come up to the back of this lot? Looks from the middle of the lot out past its
   // back line (up to 40 m) for ground under the sea or inside a pond, river or bay drawn as water.
   // {a, u, v, len, back, start}: the lot's frame (a on the street line, u along it, v into the lot),
@@ -376,6 +503,14 @@
     // a farm: its stand or barn near the road behind a gravel lot for a few cars, the crop round and behind it
     const court = farm ? U.clamp(lotDepth * 0.2, 10, 14) : chr === 'boatyard' ? U.clamp(lotDepth * 0.62, 14, 70) : boat ? U.clamp(lotDepth * 0.36, 11, 24) : chr === 'workshop' || chr === 'fishhouse' ? U.clamp(lotDepth * 0.32, 10, 18) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
     if (yardy) front = Math.max(front, court);
+    // A shopping centre (zones.js Z.centers): a plaza's row of shops stands at the back of its lot
+    // behind the parking, a lane for the trucks behind it; a mall in the middle of its, a ring
+    // road and parking all round. Room is kept beside it for its anchors (retailCenter).
+    const center = chr === 'plaza' || chr === 'mall';
+    if (center) {
+      const md = type.maxDepth || 24;
+      front = chr === 'plaza' ? Math.max(front, lotDepth - rear - md) : Math.max(front, U.clamp((lotDepth - md) * 0.5, 36, 130));
+    }
     // On a shallow lot, give up yard before giving up the building.
     const minDepth = Math.min(8, lotDepth * 0.6);
     if (lotDepth - front - rear < minDepth) {
@@ -399,6 +534,15 @@
     let drive = yardy && !small ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
     const fullW = lotExt.u1 - lotExt.u0 - 2 * side;
     if (drive && fullW - drive < 7) drive = fullW - 7 >= 2.5 ? fullW - 7 : 0;
+    // a shopping centre's anchors: a plaza's grocery at one end, a mall's department stores at both
+    let resL = 0, resR = 0;
+    if (center) {
+      const want = chr === 'plaza' ? B.CENTER.plazaAnchor : B.CENTER.mallAnchor, least = type.minWidth || 40;
+      const k = U.clamp((fullW - least) / (chr === 'plaza' ? want : 2 * want), 0, 1);
+      if (chr === 'mall') resL = resR = want * k;
+      else if (B.rng(seed, 'anchor')() < 0.5) resL = want * k;
+      else resR = want * k;
+    }
     const driveLeft = drive > 0 && B.rng(seed, 'drive')() < 0.5;
     const wingy = type.wings != null ? type.wings : type.id === 'mansion' ? 1 : 0;
     // A garage: an attached one stands beside the house where the driveway strip was (the drive then
@@ -411,10 +555,11 @@
     if (!bays) gk = null;
     const gw = gk ? gwOf(bays) : 0;
     const strip = gk === 'attached' ? gw : drive;
-    const availW = fullW - strip;
+    const availW = fullW - strip - resL - resR;
     const bw = Math.min(availW, maxW);
     const slack = availW - bw;
-    const u0 = lotExt.u0 + side + (driveLeft ? strip : 0) + slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5;
+    // (a plaza's shops run on from its anchor: the slack goes to the far end)
+    const u0 = lotExt.u0 + side + resL + (driveLeft ? strip : 0) + (center ? (chr === 'plaza' ? (resL ? 0 : slack) : slack / 2) : slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5);
     const rect = (ua, ub, va, vb) => ({ polygon: [f.world(ua, va), f.world(ub, va), f.world(ub, vb), f.world(ua, vb)], holes: [] });
     if (v1 - v0 < 3 || bw < 3) return null;
     let shapes = P.intersect(buildable, [rect(u0, u0 + bw, v0, v1)], 8);
@@ -851,7 +996,7 @@
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
   const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'northeast-colonial-shop': 'shop', 'northeast-colonial-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
-  B.PADS = ['strip', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse']; // on a paved lot of their own (furniture.js F.pad)
+  B.PADS = ['strip', 'plaza', 'mall', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse']; // on a paved lot of their own (furniture.js F.pad)
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
@@ -875,6 +1020,17 @@
     bait: [['#2f4a3a', '#f2efe6', '#2f4a3a'], ['#e3a91c', '#1f2224', '#24407a']],
     wharf: [['#24407a', '#f2efe6', '#24407a'], ['#f2efe6', '#24407a', '#c8302a']],
     inn: [['#2f4a3a', '#c9a24a', '#2f4a3a'], ['#f2efe6', '#24344a', '#24344a'], ['#24344a', '#c9a24a', '#24344a']],
+    // a suburban plaza's shops: lit name boards, white or a strong colour
+    salon: [['#f2efe6', '#b8233f', '#b8233f'], ['#1f2224', '#e8c9c0', '#1f2224']],
+    pizza: [['#c8302a', '#f2efe6', '#2f8a4a'], ['#f2efe6', '#c8302a', '#c8302a']],
+    cleaners: [['#24407a', '#f2efe6', '#24407a'], ['#f2efe6', '#2f6db3', '#2f6db3']],
+    nails: [['#f6d2dc', '#6a3a8a', '#e98aa6'], ['#f2efe6', '#b8233f', '#e98aa6']],
+    takeout: [['#e3a91c', '#c8302a', '#c8302a'], ['#c8302a', '#e3a91c', '#c8302a'], ['#f2efe6', '#2f8a4a', '#2f8a4a']],
+    phones: [['#2f6db3', '#f2efe6', '#2f6db3'], ['#e06a1f', '#f2efe6', '#3a3d42']],
+    tax: [['#2f8a4a', '#f2efe6', '#2f8a4a'], ['#f2efe6', '#24407a', '#24407a']],
+    liquor: [['#1f2224', '#e3a91c', '#1f2224'], ['#6a3a2a', '#f2efe6', '#6a3a2a']],
+    cards: [['#1f8a8a', '#f2efe6', '#1f8a8a'], ['#f2efe6', '#6a3a8a', '#6a3a8a']],
+    mattress: [['#24407a', '#f2efe6', '#2f6db3'], ['#f2efe6', '#24407a', '#24407a']],
   };
   B.tradeSign = (b, trade, k) => {
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
@@ -1018,7 +1174,7 @@
     r.trade = trades ? B.pick(tr, trades) : null;
     r.shops = null;
     if (trades && type.unitWidth > 0 && fp && !design) {
-      const n = U.clamp(Math.round(fp.w / type.unitWidth), 1, 4);
+      const n = U.clamp(Math.round(fp.w / type.unitWidth), 1, type.maxUnits || 4);
       r.shops = [];
       for (let k = 0; k < n; k++) {
         let t = k ? B.pick(tr, trades) : r.trade;
@@ -1043,7 +1199,7 @@
     if (ch === 'church') feats.push('steeple');
     else if (ch === 'firehouse') feats.push('engine-bays');
     else if (ch === 'gas') feats.push('pump-canopy');
-    else if (ch === 'strip') feats.push('shop-canopy');
+    else if (ch === 'strip' || ch === 'plaza') feats.push('shop-canopy');
     else if (ch === 'shop' && r.trade) {
       // a shop with a trade (Northeast Colonial's): a sign hanging over the walk, often an awning, no flat canopy
       feats.push('blade-sign');
@@ -1116,6 +1272,7 @@
       if (secs.length) r.sections = secs;
     }
     if (!design && !custom && fp && B.FARMS.includes(ch)) farmstead(r, lot, fp, type, seed);
+    if (!design && !custom && fp && (ch === 'plaza' || ch === 'mall')) retailCenter(r, lot, fp, type, seed);
     return r;
   };
 
@@ -1342,8 +1499,9 @@
         dirty.add(b.id);
         // a lot that became a double lot, or stopped being one, wants a type made for it
         const ty = B.type(b.buildingType);
-        // and so does a farmland lot that changed what it is (lot.land: farm, roadside stop, coast)
-        if (!b.manual && !b.designId && lot.zone && ty && (!!ty.bigLot !== !!lot.big || (lot.land && !B.fitsLand(ty, lot.land)))) {
+        // and so does a farmland or shopping-centre lot that changed what it is (lot.land: farm,
+        // plaza, mall, roadside stop, coast), and a centre's type on a lot that is no longer one
+        if (!b.manual && !b.designId && lot.zone && ty && (!!ty.bigLot !== !!lot.big || (lot.land && !B.fitsLand(ty, lot.land)) || (!lot.land && ty.spread))) {
           const nt = B.typeFor(lot, b.seed);
           if (nt !== b.buildingType) D.update(BUILD, b.id, { buildingType: nt });
         }

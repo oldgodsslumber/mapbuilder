@@ -422,6 +422,20 @@
     T({ id: 'ne-last-stop', name: 'Last-stop gas and store', character: 'gas', roadside: true, fills: NE('industrial/low:2'), floors: [1, 1], floorHeight: 3.8, setbacks: { front: 14, side: 4, rear: 5 }, maxWidth: 14, maxDepth: 10, roofTypes: ['gable'], windowStyles: ['double-hung-2over2', 'storefront'], wallMaterials: ['clapboard', 'shingle'] }),
   );
 
+  // The suburban packs' shopping centres (zones.js Z.centers): medium density commerce is a strip
+  // plaza, a grocery store at one end of a row of shops with a sea of parking in front and a pad
+  // or two by the road; high density an enclosed mall, department stores at its ends, parking
+  // all round; a run of lots too short for either a small strip of shops (roadside).
+  // (buildings.js retailCenter adds the anchors and pads; furniture.js lays out the parking)
+  const SUBURBS = ['suburban-midwest', 'desert-southwest', 'pacific-northwest', 'southern-gulf'];
+  const SUB = (s) => SUBURBS.flatMap((bm) => F(s).map((f) => Object.assign(f, { biome: bm })));
+  const RETAIL = W('salon:2,pizza:2,cleaners,nails:2,takeout:2,phones,tax,liquor,cards,mattress');
+  buildingTypes.push(
+    T({ id: 'sub-plaza', name: 'Strip plaza (grocery-anchored)', character: 'plaza', spread: 'plaza', trades: RETAIL, unitWidth: 8, maxUnits: 16, fills: SUB('commercial/medium:3,commercial/high:1'), floors: [1, 1], floorHeight: 5.4, setbacks: { front: 30, side: 6, rear: 14 }, driveway: 0, minWidth: 60, maxWidth: 120, minDepth: 20, maxDepth: 24, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['brick-veneer', 'stucco', 'fiber-cement'], yardTrees: [0, 0] }),
+    T({ id: 'sub-mall', name: 'Enclosed mall', character: 'mall', spread: 'mall', fills: SUB('commercial/high:3'), floors: [2, 2], floorHeight: 5.6, setbacks: { front: 40, side: 8, rear: 20 }, driveway: 0, minWidth: 110, maxWidth: 200, minDepth: 40, maxDepth: 54, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'brick-veneer', 'concrete'], yardTrees: [0, 0] }),
+    T({ id: 'sub-small-strip', name: 'Small strip of shops', character: 'strip', roadside: true, trades: RETAIL, unitWidth: 7.5, maxUnits: 7, fills: SUB('commercial/medium:1,commercial/high:1'), minLot: [30, 44], floors: [1, 1], floorHeight: 4.6, setbacks: { front: 21, side: 2, rear: 3 }, maxWidth: 60, maxDepth: 17, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['brick-veneer', 'stucco', 'fiber-cement'], yardTrees: [0, 2] }),
+  );
+
   // Commerce by kind. Each stands on its own paved lot (furniture.js F.pad) with parking stalls,
   // entries from the street, a sign and lights; the drive-through kinds keep a lane down one side
   // (the driveway strip) and round the back. minLot: the smallest lot [frontage, depth] it suits.
@@ -460,7 +474,7 @@
       }
     }
   };
-  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop / fish pier'], ['clubhouse', 'Golf clubhouse'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['orchard', 'Apple orchard'], ['pumpkins', 'Pumpkin patch'], ['treefarm', 'Christmas tree farm'], ['berries', 'Berry farm'], ['nursery', 'Plant nursery'], ['haybarn', 'Hay barn'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop / fish pier'], ['clubhouse', 'Golf clubhouse'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['orchard', 'Apple orchard'], ['pumpkins', 'Pumpkin patch'], ['treefarm', 'Christmas tree farm'], ['berries', 'Berry farm'], ['nursery', 'Plant nursery'], ['haybarn', 'Hay barn'], ['plaza', 'Strip plaza (anchored)'], ['mall', 'Enclosed mall'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),

@@ -271,7 +271,7 @@
       const g = o.geometry, m = o.material;
       const e = {
         // a placed unit shape (view3d UNIT_SHAPES) is written once, however many meshes place it
-        group: gk, mat: matName.get(m) || m.type, lod: o.userData.lod || null, geo: o.userData.shape ? geoOf(MB.view3d.unitGeo(o.userData.shape), null) : geoOf(g, part),
+        group: gk, mat: matName.get(m) || m.type, lod: o.userData.lod || null, lodRange: o.userData.lodRange || null, geo: o.userData.shape ? geoOf(MB.view3d.unitGeo(o.userData.shape), null) : geoOf(g, part),
         xf: o.matrixWorld.equals(I4) ? null : Array.from(o.matrixWorld.elements),
         color: m.color ? [m.color.r, m.color.g, m.color.b] : [1, 1, 1], vc: !!m.vertexColors, side: SIDES[m.side] || 'front',
         opacity: m.transparent ? m.opacity : 1, flat: !!o.userData.flat, cast: !!o.castShadow,

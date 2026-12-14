@@ -324,8 +324,31 @@
     const bid = Z.biomeOf(zone);
     return !!bid && D.list('styleLibrary.buildingTypes').some((t) => t.inland && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density));
   };
+  // Shopping centres (the suburban packs' medium and high density commerce: building types marked
+  // spread 'plaza' or 'mall' for the zone's pack, use and density) take runs of lots the same
+  // way: a strip plaza (a grocery anchor, a row of shops, parking in front, a pad or two by the
+  // road) or an enclosed mall (department stores at its ends, a ring road, a sea of parking);
+  // where a run is too short, a small strip of shops (type.roadside, lot.land 'stop').
+  // Tiers are tried biggest first: a high density run too short for a mall may still hold a plaza.
+  Z.CENTERS = {
+    mall: { depth: 300, min: 240, width: [300, 420], minDepth: 150 },
+    plaza: { depth: 150, min: 110, width: [150, 240], minDepth: 70 },
+  };
+  Z.STRIP_DEPTH = 50; // a small strip's lot: its shops behind a few rows of parking
+  Z.centers = function (zone) {
+    if (!zone || zone.single || zone.use !== 'commercial') return null;
+    const bid = Z.biomeOf(zone);
+    if (!bid) return null;
+    const out = [];
+    for (const kind of ['mall', 'plaza']) if (D.list('styleLibrary.buildingTypes').some((t) => t.spread === kind && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density))) out.push(Object.assign({ land: kind }, Z.CENTERS[kind]));
+    return out.length ? out : null;
+  };
   // how far back a zone's lots may reach
-  Z.reachOf = (zone) => (Z.farmland(zone) ? Math.max(zone.depth || 0, Z.FARM_DEPTH) : zone.depth || 60);
+  Z.reachOf = (zone) => {
+    if (Z.farmland(zone)) return Math.max(zone.depth || 0, Z.FARM_DEPTH);
+    const cs = Z.centers(zone);
+    return cs ? Math.max(zone.depth || 0, ...cs.map((c) => c.depth)) : zone.depth || 60;
+  };
   // How deep a lot may reach at station s of its street before the ground belongs to a street behind.
   function reach(zone, g, s, off, fronts, maxD) {
     const full = maxD || zone.depth;
@@ -365,7 +388,7 @@
     const width = Z.spec(zone.use, zone.density, Z.biomeOf(zone)).width;
     const lots = [];
     // only the fronts that could come within reach of this band
-    const farmland = Z.farmland(zone), FD = farmland ? Z.reachOf(zone) : zone.depth;
+    const farmland = Z.farmland(zone), centers = !farmland && MB.buildings ? Z.centers(zone) : null, FD = farmland || centers ? Z.reachOf(zone) : zone.depth;
     const bb = G.bbox(band, FD + 2);
     const near = (fronts || []).filter((f) => f.zone !== zone.id && Math.max(f.ax, f.bx) >= bb[0] && Math.min(f.ax, f.bx) <= bb[2] && Math.max(f.ay, f.by) >= bb[1] && Math.min(f.ay, f.by) <= bb[3]);
     const depths = new Map();
@@ -427,13 +450,49 @@
         k = e + 1;
       }
     }
-    for (let k = 0; k < pieces.length && !(farmland && MB.buildings); k++) {
+    if (centers) {
+      // shopping centres: each run of pieces split into the biggest centres that fit it (as wide
+      // as the street decides, and deep enough where the streets behind leave room), else one
+      // small strip
+      const Bd = MB.buildings, deepAt = (a, b, d) => {
+        let sum = 0;
+        for (let q = 0; q <= 4; q++) sum += depthAt(a + ((b - a) * q) / 4, d);
+        return sum / 5;
+      };
+      const run = pieces, len = run.length ? run[run.length - 1].s1 - run[0].s0 : 0;
+      const fill = (j0, j1) => {
+        // pieces j0..j1 (inclusive) as centres of the first tier that fits, or one strip
+        if (j0 > j1) return;
+        const a = run[j0].s0, b = run[j1].s1, L2 = b - a;
+        for (const c of centers) {
+          if (L2 < c.min) continue;
+          const t = (Bd.hash(zone.id + '|' + c.land + '|' + run[j0].i) >>> 0) / 4294967296, want = c.width[0] + t * (c.width[1] - c.width[0]);
+          const n = Math.max(1, Math.round(L2 / want));
+          const parts = [];
+          let j = j0;
+          for (let f = 0; f < n && j <= j1; f++) {
+            const end = a + (L2 * (f + 1)) / n, first = j;
+            while (j < j1 && (f === n - 1 || run[j].s1 < end - 1)) j++;
+            parts.push([first, f === n - 1 ? j1 : j]);
+            j = (f === n - 1 ? j1 : j) + 1;
+          }
+          // every part long and deep enough for this tier, or try the next
+          if (parts.every(([p0, p1]) => run[p1].s1 - run[p0].s0 >= c.min * 0.9 && deepAt(run[p0].s0, run[p1].s1, c.depth) >= c.minDepth)) {
+            for (const [p0, p1] of parts) spans.push({ i: run[p0].i, s0: run[p0].s0, s1: run[p1].s1, land: c.land });
+            return;
+          }
+        }
+        spans.push({ i: run[j0].i, s0: a, s1: b, land: 'stop' });
+      };
+      if (len > 0) fill(0, run.length - 1);
+    }
+    for (let k = 0; k < pieces.length && !(farmland && MB.buildings) && !centers; k++) {
       const q = pieces[k], big = pairs && k + 1 < pieces.length && (MB.buildings.hash(zone.id + '|big|' + q.i) >>> 0) / 4294967296 < 0.3;
       spans.push({ i: q.i, s0: q.s0, s1: big ? pieces[k + 1].s1 : q.s1, big });
       if (big) k++;
     }
     for (const { i, s0, s1, big, land } of spans) {
-      const front = line(s0, s1, off), dd = land === 'farm' ? FD : zone.depth;
+      const front = line(s0, s1, off), dd = land === 'farm' ? FD : Z.CENTERS[land] ? Math.max(zone.depth, Z.CENTERS[land].depth) : land === 'stop' && centers ? Math.max(zone.depth, Z.STRIP_DEPTH) : zone.depth;
       const probe = sideLine(g, zone.side, (s0 + s1) / 2, (s0 + s1) / 2, off + 2)[0];
       let quad = null;
       if (near.length) {
@@ -715,7 +774,7 @@
     // zone that has gone or changed frees or takes ground from the streets backing onto it
     for (const z of dirty) {
       const zs = R.seg(z.segment);
-      if (zs) more.push(G.bbox(R.geo(zs).poly, R.dims(zs).total / 2 + (Z.farmland(z) ? Z.reachOf(z) : z.depth || 40) + 4));
+      if (zs) more.push(G.bbox(R.geo(zs).poly, R.dims(zs).total / 2 + (Z.farmland(z) || Z.centers(z) ? Z.reachOf(z) : z.depth || 40) + 4));
     }
     more.push(...boxes);
     const dirtySet = new Set(dirty);
