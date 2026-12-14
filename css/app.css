@@ -224,6 +224,8 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .building-designer .dz-settings { width: 372px; }
 .building-designer .dz-settings .lib-row { grid-template-columns: 100px 120px 1fr; }
 .building-designer .dz-tools select { width: auto; max-width: 170px; }
+.dz-floors { align-items: stretch; }
+.building-designer .dz-floors select { margin: 0 -1px; border-radius: 0; position: relative; }
 .building-designer .dz-settings .lib-row.dz-color { grid-template-columns: 100px auto 1fr; }
 
 /* ---- Export (M6) ---- */

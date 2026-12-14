@@ -331,6 +331,7 @@ plus editor fields.
 | `floors`, `floorHeight`, `height` | storeys, metres per storey, wall height |
 | `frontDir` | `[dx, dy]` unit vector the front faces |
 | `setback` | metres back from the lot's front edge |
+| `foundation` | designed buildings only, when the design sets it: metres the ground floor stands up on its foundation wall (0–2.5); without it, houses of up to four floors stand 0.5 m up and anything else on a slab |
 | `wallMaterial`, `wallColor` | style name and `#rrggbb` |
 | `trimColor` | `#rrggbb`, for window frames, corner boards and eaves |
 | `windowStyle` | style name (sizes are in `manifest.windowSizes`) |
@@ -403,7 +404,9 @@ Hand-made building designs, as authored in the Building Designer. Buildings that
 already have it resolved, so readers can treat `designs[]` as reference. Fields: `id`, `name`,
 `footprint` (design-local metres), `frontSide`, `floors`, `floorHeight`, `roof`,
 `roofMaterial`, colours, `windowStyle`, `features`, `facadeRules`, `sections` (extra parts),
-`setback`, `parking`.
+`setback`, `parking`, `foundation` (metres the ground floor stands up, or `null` for the
+building type's usual). A section's floors start where the part it stands `on` ends; the
+designer's one-floor-at-a-time editing makes ordinary sections, so there is no per-floor record.
 
 ### access[]: where cars leave the road
 

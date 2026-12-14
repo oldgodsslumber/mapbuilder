@@ -39,6 +39,7 @@ harness.
 | --- | --- |
 | `centers` | Suburban packs' commerce: runs of lots joined into grocery-anchored strip plazas (medium) and enclosed malls (high) with anchors, pads and parking fields; short runs as small strips; Northeast packs untouched; the old-map migration; 3D screenshots. |
 | `homes` | Suburban packs' high density housing: runs of lots joined into garden apartment complexes (courts of parking, carports, pool, clubhouse) and townhome rows on private streets (one driveway per unit); short runs as walk-ups; medium density and Northeast packs untouched; nothing overlaps or leaves its lot; the old-map migration; 3D screenshots. |
+| `designer-floors` | Building Designer, one floor at a time: floor stepper and 3D cutaway; an outline changed on a higher floor splits the part there, hand-placed openings going with their floors; drawing the empty floor above the top adds one; Undo; the foundation height raising the floor and its door. |
 | `farms` | Northeast low industrial: boatyards and fisheries near water; inland, runs of lots joined into big farms (lanes, fields, crop mixes) and short runs as roadside places; the old-map migration; 3D screenshots, close-range pumpkins and potted shrubs. |
 | `kerb-sides` | Sidewalk backs, ends, junction corners and footpath edges have side faces (screenshots). |
 | `pack-rename` | The regional-pack rename migrates old saved maps (run on copies). |

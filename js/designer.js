@@ -21,7 +21,8 @@
   const vocab = MB.defaults.vocab;
   const Dz = (MB.designer = {});
   // sec: '' for the main part or a section's id. mode: 'plan' (outlines) or 'wall' (one side, face on).
-  const state = { id: null, sec: '', side: 0, mode: 'plan', tab: 'part', faced: null, tool: 'move', doorType: 'painted', open: null, root: null, modal: null, preview: null, draft: null, drawing: null, cursor: null, drag: null, biome: null, resolved: null, canvas: null, host3d: null, view: { cx: 0, cy: 0, s: 10 } };
+  // floor: null for the whole building, or one floor (0 = the ground floor) to work on by itself.
+  const state = { id: null, sec: '', side: 0, floor: null, mode: 'plan', tab: 'part', faced: null, tool: 'move', doorType: 'painted', open: null, root: null, modal: null, preview: null, draft: null, drawing: null, cursor: null, drag: null, biome: null, resolved: null, canvas: null, host3d: null, view: { cx: 0, cy: 0, s: 10 } };
 
   const SHAPES = {
     Rectangle: [[-9, -6], [9, -6], [9, 6], [-9, 6]],
@@ -41,6 +42,55 @@
   const part = () => partOf(shown(), state.sec);
   const partName = (d, p) => (p === d ? 'Main part' : p.name || 'Section');
   const fhOf = (d, p) => p.floorHeight || d.floorHeight || 3.5;
+
+  // ---- floors --------------------------------------------------------------------------------
+  // Floors are counted for the whole building, from the ground up: a part's first floor is the
+  // number of floors under it (the main part, and anything on the ground, start on floor 0). The
+  // Plan view can show one floor at a time, with the floor under it faint beneath; an outline
+  // changed there changes that floor and the ones above it, and the part is split in two where
+  // the change starts.
+  const floorsOf = (p) => (p.structure ? 1 : Math.max(1, p.floors | 0));
+  function levelOf(d, p, seen) {
+    if (!p || p === d || !p.on) return 0;
+    seen = seen || new Set();
+    if (seen.has(p.id)) return 0;
+    seen.add(p.id);
+    const under = p.on === 'main' ? d : (d.sections || []).find((x) => x.id === p.on);
+    return under ? levelOf(d, under, seen) + floorsOf(under) : 0;
+  }
+  const partsOf = (d) => (d ? [d, ...(d.sections || [])] : []);
+  const onFloor = (d, p, f) => f >= levelOf(d, p) && f < levelOf(d, p) + floorsOf(p);
+  const partsAt = (d, f) => partsOf(d).filter((p) => onFloor(d, p, f));
+  // the highest floor anything reaches
+  const topFloor = (d) => Math.max(0, ...partsOf(d).map((p) => levelOf(d, p) + floorsOf(p) - 1));
+  function floorRange(d, p) {
+    const a = levelOf(d, p) + 1, b = a + floorsOf(p) - 1;
+    return a === b ? 'floor ' + a : 'floors ' + a + '–' + b;
+  }
+  // go to a floor (null: the whole building), one above the top to add to it; the part being
+  // worked on becomes one that is there
+  function setFloor(f) {
+    const d = cur();
+    if (!d) return;
+    f = f == null ? null : U.clamp(f, 0, topFloor(d) + 1);
+    state.floor = f;
+    state.open = null;
+    state.drawing = state.cursor = null;
+    if (f != null) {
+      const here = partsAt(d, f);
+      if (here.length && !here.includes(partOf(d, state.sec))) {
+        const p = here[0];
+        state.sec = p === d ? '' : p.id;
+        state.side = p === d ? d.frontSide || 0 : 0;
+      }
+      // an empty floor above the top: drawing its outline adds it
+      if (!here.length) {
+        state.mode = 'plan';
+        state.drawing = [];
+      }
+    }
+    render();
+  }
   function civicType() {
     const types = D.list(B.TYPES);
     return (types.find((t) => (t.fills || []).some((f) => f.use === 'civic')) || types[0]).id;
@@ -65,6 +115,45 @@
     if (!state.sec || partOf(d, state.sec) === d) return upd(patch, label);
     upd({ sections: d.sections.map((s) => (s.id === state.sec ? Object.assign({}, s, patch) : s)) }, label);
   }
+  // Change the part being worked on, from the floor shown up. When that floor is above the part's
+  // first one, the part is split there first: it keeps its floors below with a flat roof, and a new
+  // section standing on it takes the rest with the change (and whatever stood on the part).
+  function splitsAt(d, p) {
+    const f = state.floor;
+    return f != null && !p.structure && f > levelOf(d, p) && f < levelOf(d, p) + floorsOf(p);
+  }
+  function commitPart(patch, label) {
+    const d = cur(), p = partOf(d, state.sec);
+    if (!splitsAt(d, p)) return updPart(patch, label);
+    const k = state.floor - levelOf(d, p), fh = fhOf(d, p), cut = k * fh, eps = 0.05;
+    const r2 = (v) => Math.round(v * 100) / 100;
+    // the walls' doors and windows: those below the cut stay, those above it go up with the new part
+    const below = (rules) => (rules || []).map((r) => (r.openings ? Object.assign({}, r, { openings: r.openings.filter((o) => o.z + o.h / 2 <= cut + eps) }) : r));
+    const above = (rules) => (rules || []).map((r) => {
+      const o = Object.assign({}, r);
+      delete o.door; // (an even-rows door is on a part's first floor: the upper part gets none)
+      delete o.doorType;
+      if (o.openings) o.openings = o.openings.filter((x) => x.z - x.h / 2 >= cut - eps).map((x) => Object.assign({}, x, { z: r2(x.z - cut) }));
+      return o;
+    }).filter((r) => Object.keys(r).length > 1);
+    const sid = D.uid('ds', DESIGNS), pid = p === d ? 'main' : p.id;
+    const look = p === d ? {} : Object.assign({}, p);
+    for (const key of ['id', 'name', 'on', 'footprint', 'floors', 'facadeRules', 'frontSide']) delete look[key];
+    const q = Object.assign(look, {
+      id: sid, name: (p === d ? 'Upper floors' : partName(d, p) + ' upper'), footprint: patch.footprint || U.clone(p.footprint), on: pid,
+      floors: floorsOf(p) - k, floorHeight: fh, roof: p.roof || 'flat', spire: p.spire || 0, facadeRules: above(patch.facadeRules || p.facadeRules),
+    });
+    const lower = { floors: k, roof: B.flatRoof(p.roof || 'flat') ? p.roof || 'flat' : 'flat', spire: 0, facadeRules: below(p.facadeRules) };
+    // whatever stood on the part now stands on its upper floors
+    const restOn = (s) => (s.on === pid ? Object.assign({}, s, { on: sid }) : s);
+    let full;
+    if (p === d) full = Object.assign(lower, { sections: (d.sections || []).map(restOn).concat([q]) });
+    else full = { sections: d.sections.map((s) => (s === p ? Object.assign({}, s, lower) : restOn(s))).concat([q]) };
+    state.sec = sid;
+    state.side = U.clamp(state.side, 0, q.footprint.length - 1);
+    state.open = null;
+    upd(full, label);
+  }
   function add(source) {
     const d = source ? Object.assign(U.clone(source), { id: D.uid('d', DESIGNS), name: source.name + ' copy' }) : fresh();
     D.transact('Add design', () => D.add(DESIGNS, d));
@@ -74,6 +163,7 @@
     state.id = d.id;
     state.sec = '';
     state.side = d.frontSide || 0;
+    state.floor = null;
     state.mode = 'plan';
     state.tab = 'part';
     state.open = state.drawing = null;
@@ -183,20 +273,38 @@
     });
     return best;
   }
-  function replaceOutline(pts, label) {
+  // drawn: clicked out on the drawing, so it stays where it was drawn when it is one floor's
+  function replaceOutline(pts, label, drawn) {
     pts = P.round(pts);
     if (P.area(pts) < 0) pts.reverse();
     if (!valid(pts)) return ui.toast('That outline crosses itself or is too small.', 'warn');
-    const main = !state.sec || partOf(cur(), state.sec) === cur();
+    const d = cur(), p = partOf(d, state.sec), split = splitsAt(d, p);
     const front = lowestSide(pts);
     state.side = front;
     state.open = null;
-    if (main) upd({ footprint: pts, frontSide: front, facadeRules: [{ side: front, door: 0.5 }] }, label || 'Change outline');
-    else {
-      // a section keeps its place: the new shape is centred where the old one was
-      const old = partOf(cur(), state.sec).footprint, c0 = P.centroid(old), c1 = P.centroid(pts);
-      updPart({ footprint: pts.map((p) => [U.r2(p[0] - c1[0] + c0[0]), U.r2(p[1] - c1[1] + c0[1])]), facadeRules: [] }, label || 'Change outline');
-    }
+    if (p === d && !split) return upd({ footprint: pts, frontSide: front, facadeRules: [{ side: front, door: 0.5 }] }, label || 'Change outline');
+    // a section keeps its place: the new shape is centred where the old one was
+    const c0 = P.centroid(p.footprint), c1 = P.centroid(pts);
+    const fp = drawn && state.floor != null ? pts : pts.map((q) => [U.r2(q[0] - c1[0] + c0[0]), U.r2(q[1] - c1[1] + c0[1])]);
+    commitPart({ footprint: fp, facadeRules: [] }, label || 'Change outline');
+  }
+  // an outline drawn on an empty floor above the top: a new one-floor section on the part under it
+  function addFloorPart(pts) {
+    pts = P.round(pts);
+    if (P.area(pts) < 0) pts.reverse();
+    if (!valid(pts)) return ui.toast('That outline crosses itself or is too small.', 'warn');
+    const d = cur(), f = state.floor, unders = partsAt(d, f - 1).filter((p) => !p.structure);
+    if (!unders.length) return ui.toast('There is nothing on the floor below for this floor to stand on.', 'warn');
+    const c = P.centroid(pts), under = unders.find((p) => P.inShape({ polygon: p.footprint, holes: [] }, c[0], c[1])) || unders[0];
+    const sec = { id: D.uid('ds', DESIGNS), name: 'Added floor', footprint: pts, on: under === d ? 'main' : under.id, floors: 1, floorHeight: fhOf(d, under), roof: under.roof || 'flat', facadeRules: [] };
+    // what it stands on gets a flat roof, so nothing pokes up through the new floor
+    const flat = (q) => (B.flatRoof(q.roof || 'flat') ? {} : { roof: 'flat', spire: 0 });
+    const patch = { sections: (d.sections || []).map((s) => (s === under ? Object.assign({}, s, flat(s)) : s)).concat([sec]) };
+    if (under === d) Object.assign(patch, flat(d));
+    state.sec = sec.id;
+    state.side = lowestSide(pts);
+    state.open = null;
+    upd(patch, 'Add a floor');
   }
   function insertCorner(edge, pt) {
     const d = cur(), p = partOf(d, state.sec), pts = U.clone(p.footprint);
@@ -214,7 +322,7 @@
     const patch = { footprint: pts, facadeRules: rules.filter((r) => Object.keys(r).length > 1) };
     if (p === d) patch.frontSide = d.frontSide > edge ? d.frontSide + 1 : d.frontSide;
     state.open = null;
-    updPart(patch, 'Add corner');
+    commitPart(patch, 'Add corner');
   }
   function removeCorner(vi) {
     const d = cur(), p = partOf(d, state.sec);
@@ -231,7 +339,7 @@
     }
     state.side = Math.min(state.side, pts.length - 1);
     state.open = null;
-    updPart(patch, 'Remove corner');
+    commitPart(patch, 'Remove corner');
   }
 
   // ---- walls: the automatic rows, and openings placed by hand ---------------------------------
@@ -346,12 +454,22 @@
   const toW = (x, y) => [state.view.cx + (x - CW / 2) / state.view.s, state.view.cy - (y - CH / 2) / state.view.s];
   const snap = (p, fine) => (fine ? [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10] : [Math.round(p[0] * 2) / 2, Math.round(p[1] * 2) / 2]);
   // the wall view: the selected side seen from outside, its first corner on the left
+  // how far the part's foot stands up on the foundation, as the 3D view builds it (a part on top
+  // of another, or standing apart on its own ground, has none)
+  function liftOf(d, p) {
+    if (p !== d && p.on) return 0;
+    if (!previewPv || !MB.view3d.foundLift) return d.foundation || 0;
+    const r = previewPv.building.resolved, sec = p !== d && (r.sections || []).find((x) => x.id === p.id);
+    return sec && sec.detached ? 0 : MB.view3d.foundLift(previewPv.building);
+  }
   function wallView() {
     const d = shown(), p = part();
-    const len = Math.max(1, sideLen(p, state.side)), fh = fhOf(d, p), H = p.floors * fh;
-    const s = Math.min((CW - 90) / len, (CH - 150) / H);
+    const len = Math.max(1, sideLen(p, state.side)), fh = fhOf(d, p), H = p.floors * fh, lift = liftOf(d, p);
+    const s = Math.min((CW - 90) / len, (CH - 150) / (H + lift));
     // stood in the middle of the drawing, not down at its foot, with room above for the key
-    return { len, fh, H, s, x0: (CW - len * s) / 2, gy: Math.min(CH - 55, Math.max(110 + H * s, (CH + H * s) / 2 + 10)) };
+    // (gy is the wall's foot; the ground is lift below it)
+    const gy = Math.min(CH - 55, Math.max(110 + (H + lift) * s, (CH + (H + lift) * s) / 2 + 10)) - lift * s;
+    return { len, fh, H, s, lift, x0: (CW - len * s) / 2, gy };
   }
   const wallC = (v, x, z) => [v.x0 + x * v.s, v.gy - z * v.s];
   const wallW = (v, cx, cy) => [(cx - v.x0) / v.s, (v.gy - cy) / v.s];
@@ -404,12 +522,39 @@
       }
       ctx.stroke();
     }
-    const d = shown();
-    if (d && !state.drawing) {
+    const d = shown(), F = state.floor;
+    const trace = (pts) => {
+      const c = pts.map(toC);
+      ctx.beginPath();
+      c.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+      ctx.closePath();
+    };
+    if (d && F != null && F > 0) {
+      // one floor at a time: the floor under it, in light see-through blue, to draw against
+      for (const p of partsAt(d, F - 1)) {
+        if (p.footprint.length < 3) continue;
+        trace(p.footprint);
+        ctx.fillStyle = 'rgba(110,160,230,0.13)';
+        ctx.fill();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(140,180,240,0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    if (d) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillText(F == null ? 'All floors' : 'Floor ' + (F + 1) + (partsAt(d, F).length ? '' : ' (new)') + (F > 0 ? ' · floor ' + F + ' faint underneath' : ''), 12, 16);
+      ctx.textAlign = 'center';
+    }
+    const mineHere = d && (F == null || onFloor(d, part(), F));
+    if (d && !state.drawing && mineHere) {
       const mine = part();
       // the other parts, faint, so this one can be lined up against them
       for (const p of [d, ...(d.sections || [])]) {
-        if (p === mine || p.footprint.length < 3) continue;
+        if (p === mine || p.footprint.length < 3 || (F != null && !onFloor(d, p, F))) continue;
         const c = p.footprint.map(toC);
         ctx.beginPath();
         c.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
@@ -442,10 +587,11 @@
         ctx.moveTo(a[0], a[1]);
         ctx.lineTo(b[0], b[1]);
         ctx.stroke();
-        // ground-floor windows and doors, as ticks along the wall
-        const fh = fhOf(d, mine);
+        // the windows and doors of the floor shown (the part's first floor for the whole building), as ticks along the wall
+        const fh = fhOf(d, mine), f0 = (F == null ? 0 : F - levelOf(d, mine)) * fh;
         for (const o of sideOpenings(d, mine, i)) {
-          if (o.z - o.h / 2 > fh) continue;
+          const mid = o.z - o.h / 2 + Math.min(0.3, o.h / 2);
+          if (mid < f0 || mid > f0 + fh) continue;
           const px = a[0] + tx * (o.x / len) * cl, py = a[1] + ty * (o.x / len) * cl;
           if (o.kind === 'door') {
             ctx.fillStyle = '#e4572e';
@@ -494,16 +640,31 @@
   }
   function drawWall(ctx) {
     const d = shown(), p = part(), v = wallView(), hand = !!B.sideRule(p, state.side).openings;
-    const [x0, yTop] = wallC(v, 0, v.H), [x1, yBot] = wallC(v, v.len, 0);
-    // the ground
+    const [x0, yTop] = wallC(v, 0, v.H), [x1, yFoot] = wallC(v, v.len, 0), yBot = yFoot + v.lift * v.s;
+    // the ground, and the foundation wall standing up out of it
     ctx.fillStyle = 'rgba(111,143,90,0.25)';
     ctx.fillRect(0, yBot, CW, CH - yBot);
+    if (v.lift > 0) {
+      ctx.fillStyle = 'rgba(150,146,138,0.55)';
+      ctx.fillRect(x0 - 2, yFoot, x1 - x0 + 4, yBot - yFoot);
+      if (yBot - yFoot >= 11) {
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.fillText('Foundation · ' + r1(v.lift) + ' m', (x0 + x1) / 2, (yFoot + yBot) / 2);
+      }
+    }
     // the wall, one storey at a time
     ctx.fillStyle = 'rgba(201,194,176,0.22)';
-    ctx.fillRect(x0, yTop, x1 - x0, yBot - yTop);
+    ctx.fillRect(x0, yTop, x1 - x0, yFoot - yTop);
     ctx.strokeStyle = 'rgba(255,255,255,0.14)';
     ctx.lineWidth = 1;
     ctx.textAlign = 'right';
+    const lv = levelOf(d, p);
+    if (state.floor != null && onFloor(d, p, state.floor)) {
+      // the floor being worked on
+      const [, ya] = wallC(v, 0, (state.floor - lv + 1) * v.fh), [, yb] = wallC(v, 0, (state.floor - lv) * v.fh);
+      ctx.fillStyle = 'rgba(77,163,255,0.12)';
+      ctx.fillRect(x0, ya, x1 - x0, yb - ya);
+    }
     for (let f = 0; f < p.floors; f++) {
       const y = Math.round(wallC(v, 0, f * v.fh)[1]) + 0.5;
       if (f) {
@@ -512,8 +673,8 @@
         ctx.lineTo(x1, y);
         ctx.stroke();
       }
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.fillText('Floor ' + (f + 1), x0 - 8, wallC(v, 0, (f + 0.5) * v.fh)[1]);
+      ctx.fillStyle = state.floor === lv + f ? '#9cc9ff' : 'rgba(255,255,255,0.45)';
+      ctx.fillText('Floor ' + (lv + f + 1), x0 - 8, wallC(v, 0, (f + 0.5) * v.fh)[1]);
     }
     ctx.textAlign = 'center';
     // a metre scale along the foot of the wall
@@ -526,7 +687,7 @@
     }
     ctx.strokeStyle = '#d8d2c2';
     ctx.lineWidth = 2;
-    ctx.strokeRect(x0, yTop, x1 - x0, yBot - yTop);
+    ctx.strokeRect(x0, yTop, x1 - x0, yFoot - yTop);
     for (const o of sideOpenings(d, p, state.side)) {
       const [ax, ay] = wallC(v, o.x - o.w / 2, o.z + o.h / 2), w = o.w * v.s, hh = o.h * v.s;
       const sel = hand && o.id === state.open;
@@ -608,9 +769,14 @@
     return best;
   }
 
+  // the part being worked on can be changed on the drawing when it is on the floor shown
+  const editable = () => {
+    const d = cur();
+    return !!d && (state.floor == null || onFloor(d, partOf(d, state.sec), state.floor));
+  };
   function hitCorner(x, y) {
     const p = partOf(cur(), state.sec);
-    if (!p) return -1;
+    if (!p || !editable()) return -1;
     return p.footprint.findIndex((q) => {
       const c = toC(q);
       return Math.hypot(c[0] - x, c[1] - y) < 9;
@@ -627,7 +793,7 @@
     });
     return best;
   }
-  const hitSide = (x, y) => (cur() ? hitSideOf(partOf(cur(), state.sec), x, y) : null);
+  const hitSide = (x, y) => (cur() && editable() ? hitSideOf(partOf(cur(), state.sec), x, y) : null);
   // an opening under the pointer in the wall view, and which part of it: body, or a handle
   function hitOpening(x, y) {
     const d = cur(), p = partOf(d, state.sec), v = wallView();
@@ -643,10 +809,11 @@
     return null;
   }
   function finishDrawing() {
-    const pts = state.drawing;
+    const pts = state.drawing, d = cur();
     state.drawing = state.cursor = null;
-    if (pts && pts.length >= 3) replaceOutline(pts, 'Draw outline');
-    else render();
+    if (!pts || pts.length < 3) return render();
+    if (state.floor != null && !partsAt(d, state.floor).length) addFloorPart(pts);
+    else replaceOutline(pts, 'Draw outline', true);
   }
   function wallDown(e, x, y) {
     const ki = hitKey(x, y);
@@ -730,14 +897,14 @@
       // a click on another part's wall picks that part; a drag inside this part slides the whole of it
       const d = cur();
       for (const p of [d, ...(d.sections || [])]) {
-        if (p === partOf(d, state.sec)) continue;
+        if (p === partOf(d, state.sec) || (state.floor != null && !onFloor(d, p, state.floor))) continue;
         const hs = hitSideOf(p, x, y);
         if (hs) {
           return choose(p === d ? '' : p.id, hs.i, 'wall');
         }
       }
       const mine = partOf(d, state.sec);
-      if (mine !== d && P.inShape({ polygon: mine.footprint, holes: [] }, ...toW(x, y))) {
+      if (editable() && (mine !== d || splitsAt(d, mine)) && P.inShape({ polygon: mine.footprint, holes: [] }, ...toW(x, y))) {
         state.draft = U.clone(d);
         state.drag = { slide: true, from: toW(x, y), orig: U.clone(mine.footprint) };
       }
@@ -775,7 +942,7 @@
         ui.toast('That would make the outline cross itself.', 'warn');
         return render();
       }
-      updPart({ footprint: p.footprint }, g.slide ? 'Move section' : 'Move corner');
+      commitPart({ footprint: p.footprint }, g.slide ? 'Move section' : 'Move corner');
     }
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
@@ -811,6 +978,12 @@
     // (the window (MB.ui.designerShell) passes keys on only while it is the top dialog)
     if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
     if (ui.undoKeys(e, render)) return;
+    if ((e.key === 'PageUp' || e.key === 'PageDown') && cur() && !state.drag) {
+      const f = state.floor;
+      if (e.key === 'PageUp') setFloor(f == null ? 0 : f + 1);
+      else if (f != null) setFloor(f ? f - 1 : null);
+      return e.preventDefault();
+    }
     if (state.mode !== 'wall' || !state.open || !byHand()) return;
     const o = (B.sideRule(partOf(cur(), state.sec), state.side).openings || []).find((q) => q.id === state.open);
     if (!o) return;
@@ -842,9 +1015,27 @@
   // The 3D building is rebuilt only when what it is built from changed (the design, the biome,
   // its building type); the chosen-wall mark and the camera turn are redone every time.
   let previewKey = null, previewPv = null, previewOn = null;
+  // The building up to one floor, for the 3D view while that floor is worked on: the parts above
+  // it left off, and those that go higher stopped at it with a flat top.
+  function clipTo(d, f) {
+    if (!d || f == null || f >= topFloor(d)) return d;
+    const lv = new Map(partsOf(d).map((p) => [p, levelOf(d, p)]));
+    const cut = (p) => {
+      const a = lv.get(p);
+      if (p.structure || a + floorsOf(p) - 1 <= f) return p;
+      const floors = f - a + 1, H = floors * fhOf(d, p) + 0.05;
+      return Object.assign({}, p, {
+        floors, roof: B.flatRoof(p.roof || 'flat') ? p.roof || 'flat' : 'flat', spire: 0,
+        facadeRules: (p.facadeRules || []).map((r) => (r.openings ? Object.assign({}, r, { openings: r.openings.filter((o) => o.z + o.h / 2 <= H) }) : r)),
+      });
+    };
+    const out = Object.assign({}, cut(d), { sections: (d.sections || []).filter((x) => lv.get(x) <= f).map(cut) });
+    if (out.floors !== d.floors) out.features = (d.features || []).filter((x) => x === 'portico'); // (a cupola or a chimney sat on the roof cut off)
+    return out;
+  }
   function refreshPreview() {
     if (shell) shell.cancel();
-    const d = shown();
+    const d0 = shown(), d = clipTo(d0, state.floor);
     if (!d || d.footprint.length < 3 || !valid(d.footprint)) {
       state.resolved = null;
       previewKey = previewPv = null;
@@ -868,7 +1059,16 @@
     const poly = sec ? sec.footprint : r.footprint, n = poly ? poly.length : 0;
     if (!n || (state.sec && !sec)) return state.preview.mark(null);
     const i = U.clamp(state.side, 0, n - 1), a = poly[i], b = poly[(i + 1) % n];
-    const z0 = sec ? sec.z : 0, z1 = z0 + (sec ? sec.height : r.height);
+    // (the main part and the parts on it stand up on the foundation; a part standing apart on its own ground)
+    const foot = sec && sec.detached ? 0.08 : MB.view3d.foundLift ? MB.view3d.foundLift(previewPv.building) : 0;
+    let z0 = foot + (sec ? sec.z : 0), z1 = z0 + (sec ? sec.height : r.height);
+    const p0 = partOf(d0, state.sec);
+    if (state.floor != null && onFloor(d0, p0, state.floor)) {
+      // just the floor being worked on
+      const fh = (sec || r).floorHeight || fhOf(d0, p0);
+      z0 += (state.floor - levelOf(d0, p0)) * fh;
+      z1 = z0 + fh;
+    }
     state.preview.mark({ a, b, z0, z1 });
     const faceKey = state.id + '|' + state.sec + '|' + i;
     if (state.faced !== faceKey) {
@@ -919,6 +1119,8 @@
         row('Counts as', ui.select(d.buildingType, D.list(B.TYPES).map((t) => [t.id, t.name]), (v) => upd({ buildingType: v }), { title: 'The building type the game sees' })),
         row('Set back', ui.num(d.setback != null ? d.setback : null, { min: 0, max: 80, step: 0.5, placeholder: 'middle' }, (v) => upd({ setback: v == null ? null : U.clamp(v, 0, 80) }, 'Change setback')), 'm from the street'),
         h('div', { class: 'note' }, 'Leave Set back empty to stand the building in the middle of its lot.'),
+        row('Foundation', ui.num(d.foundation != null ? d.foundation : null, { min: 0, max: 2.5, step: 0.05, placeholder: 'usual', id: 'dz-foundation', title: 'How far the ground floor stands up on its foundation wall' }, (v) => upd({ foundation: v == null ? null : U.clamp(Math.round(v * 100) / 100, 0, 2.5) }, 'Change foundation')), 'm above the ground'),
+        h('div', { class: 'note' }, 'Leave Foundation empty for the usual: a house stands about half a metre up, anything else on a slab. 0 sets it on a slab; higher raises the ground floor, and its doors get steps up to them.'),
         h('div', { class: 'checks wrap' }, check('Parking lot round it', !!d.parking, (on) => upd({ parking: on }, on ? 'Add parking lot' : 'Remove parking lot'), 'dz-parking')),
         h('div', { class: 'checks wrap' }, FEATURES.map(([id, label]) => check(label, (d.features || []).includes(id), (on) => upd({ features: on ? [...(d.features || []), id] : d.features.filter((x) => x !== id) }), 'dz-feat-' + id)))),
       section('Look',
@@ -1031,6 +1233,18 @@
     T.set('building');
     ui.toast(`Click a lot to place "${d.name}", or click open ground to give it a lot of its own.`);
   }
+  // Floor: [▼] [All floors / Floor n] [▲]. One floor at a time shows that floor's outlines, the
+  // one under it faint, and the 3D view cut off above it; one above the top is there to add to.
+  function floorBar(d) {
+    if (!d) return null;
+    const top = topFloor(d), f = state.floor;
+    const choices = [['all', 'All floors']];
+    for (let i = 0; i <= top + 1; i++) choices.push([String(i), 'Floor ' + (i + 1) + (i > top ? ' (new)' : '')]);
+    return h('span', { class: 'seg dz-floors', id: 'dz-floors' },
+      h('button', { class: 'btn small', id: 'dz-floor-down', title: 'The floor below (Page Down)', disabled: f == null, onclick: () => setFloor(f ? f - 1 : null) }, '▼'),
+      ui.select(f == null ? 'all' : String(f), choices, (v) => setFloor(v === 'all' ? null : +v), { id: 'dz-floor', title: 'Work on one floor at a time' }),
+      h('button', { class: 'btn small', id: 'dz-floor-up', title: 'The floor above (Page Up)', disabled: f != null && f > top, onclick: () => setFloor(f == null ? 0 : f + 1) }, '▲'));
+  }
   function render() {
     if (!state.root || !state.root.isConnected) return;
     const items = D.list(DESIGNS);
@@ -1039,6 +1253,12 @@
     if (d) {
       if (partOf(d, state.sec) === d) state.sec = '';
       state.side = U.clamp(state.side, 0, partOf(d, state.sec).footprint.length - 1);
+      if (state.floor != null) {
+        // a part chosen that is not on the floor shown: go to its first floor
+        state.floor = Math.min(state.floor, topFloor(d) + 1);
+        const p = partOf(d, state.sec);
+        if (partsAt(d, state.floor).length && !onFloor(d, p, state.floor)) state.floor = levelOf(d, p);
+      }
     }
     if (!state.drag) state.draft = null;
     fit();
@@ -1058,7 +1278,8 @@
       : [h('button', { class: 'chip', id: 'dz-hand2', title: 'Turn this wall’s rows into separate doors and windows you can move, resize, add and remove', onclick: () => ((state.tab = 'wall'), editByHand()) }, 'Place them by hand')];
     const note = state.drawing ? 'Click each corner in turn; click the first corner again (or Finish) to close the outline. Hold Shift for 10 cm steps.'
       : state.mode === 'wall' ? (hand ? 'Click a door or window to choose it · drag to move · drag the white handles to resize · right-click or Delete removes · arrow keys nudge · Shift for finer steps.' : 'These doors and windows follow the even rows set in the Wall tab. Press Place them by hand to move, add or remove them one by one.')
-        : 'Click a wall to choose it · drag a corner to move it · double-click a wall to add a corner · right-click a corner to remove it' + (p !== d ? ' · drag inside a section to slide it' : '') + '. Blue ticks are windows, red blocks are doors; the chosen wall is blue here and in 3D.';
+        : state.floor != null && d && !partsAt(d, state.floor).length ? 'Nothing on this floor yet: press Draw my own and click out its outline over the faint floor below to add it.'
+        : (state.floor != null ? 'Changes here go from this floor up; the part is split at this floor if it starts lower. ' : '') + 'Click a wall to choose it · drag a corner to move it · double-click a wall to add a corner · right-click a corner to remove it' + (p !== d ? ' · drag inside a section to slide it' : '') + '. Blue ticks are windows, red blocks are doors; the chosen wall is blue here and in 3D.';
     // one bar for choosing what to work on: a part, then one of its walls
     const parts = d ? [d, ...(d.sections || [])] : [];
     const wallChips = p ? p.footprint.map((_, i) => h('button', { class: 'chip small' + (i === state.side ? ' on' : ''), id: 'dz-side-' + i, title: r1(sideLen(p, i)) + ' m' + (p === d && i === d.frontSide ? ' · faces the street' : ''), onclick: () => choose(state.sec, i, 'wall') }, String(i + 1) + (p === d && i === d.frontSide ? ' front' : ''))) : [];
@@ -1075,13 +1296,13 @@
           h('div', { class: 'dz-tools dz-pick', id: 'dz-parts' },
             h('span', { class: 'dz-step' }, 'Part'),
             parts.map((q) => h('button', { class: 'chip' + (q === p ? ' on' : ''), title: q === d ? 'The main part: the one the design is placed by' : 'A section with its own outline, floors and roof', onclick: () => choose(q === d ? '' : q.id, q === d ? d.frontSide : 0, 'part') },
-              partName(d, q) + ' · ' + q.floors + ' fl' + (q !== d && q.on ? ' ↑' : ''))),
+              partName(d, q) + ' · ' + floorRange(d, q) + (q !== d && q.on ? ' ↑' : ''))),
             h('button', { class: 'chip', id: 'dz-add-sec', title: 'Add a section with its own outline and number of floors, on top of the part chosen now. It can be set down on the ground beside it instead.', onclick: addSection }, '+ Section'),
             h('span', { class: 'dz-step' }, 'Wall'),
             wallChips),
           h('div', { class: 'dz-split' },
             h('div', { class: 'dz-pane' },
-              h('div', { class: 'dz-tools' }, h('span', { class: 'seg' }, tab('plan', 'Plan', 'The outlines, seen from above'), tab('wall', 'Wall', 'The chosen wall, face on: place its doors and windows')), h('span', { class: 'dz-gap' }), state.mode === 'wall' && !state.drawing ? wallTools : planTools),
+              h('div', { class: 'dz-tools' }, h('span', { class: 'seg' }, tab('plan', 'Plan', 'The outlines, seen from above'), tab('wall', 'Wall', 'The chosen wall, face on: place its doors and windows')), floorBar(d), h('span', { class: 'dz-gap' }), state.mode === 'wall' && !state.drawing ? wallTools : planTools),
               state.canvas,
               h('div', { class: 'note' }, note)),
             h('div', { class: 'dz-pane' }, state.host3d)))
@@ -1099,6 +1320,7 @@
     const first = cur() || D.list(DESIGNS)[0];
     state.sec = '';
     state.side = first ? first.frontSide : 0;
+    state.floor = null;
     state.mode = 'plan';
     state.tab = 'part';
     state.faced = null;

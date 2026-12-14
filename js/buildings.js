@@ -1410,6 +1410,7 @@
       r.design = design.id;
       r.facades = fp.polygon.map((p, i) => facadeOf(B.sideRule(design, i), r.windowStyle));
       if (design.spire > 0) r.spire = design.spire;
+      if (design.foundation != null) r.foundation = U.clamp(+design.foundation || 0, 0, 2.5); // metres the ground floor stands up
       // the design's other sections, moved with the main outline and written out the same way
       const secs = [];
       for (const sc of design.sections || []) {

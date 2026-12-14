@@ -2576,6 +2576,10 @@
   const FOUND_LIFT = 0.5;
   // which buildings stand on a foundation wall, their floor FOUND_LIFT up: houses of up to four floors
   const onFoundation = (type, r) => !!type && (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
+  // how far the ground floor stands up on its foundation: a design's own height (designer.js), or
+  // FOUND_LIFT for a house and nothing (a slab) for anything else
+  const foundLift = (type, r) => (r && r.foundation != null ? Math.max(0, +r.foundation || 0) : onFoundation(type, r) ? FOUND_LIFT : 0);
+  V3.foundLift = (b) => (b && b.resolved ? foundLift(B.type(b.buildingType), b.resolved) : 0);
   // Set while building the plain far-off copy of a chunk: same shapes, heights and colours, but no
   // trim, overhangs, foundation ledges or steps; nobody can see them from that far.
   let lowDetail = false;
@@ -2813,7 +2817,7 @@
     // A section standing on the ground shares the main part's ground and foundation (a wing of a
     // house is lifted with it); one standing on another part starts where that part ends.
     const groundSec = b._sec && !(b._lift > 0) && b._zG != null;
-    const zG = groundSec ? b._zG : zBase != null ? zBase : padOf(b), lift = groundSec ? b._found : !b._sec && isHouse ? FOUND_LIFT : 0;
+    const zG = groundSec ? b._zG : zBase != null ? zBase : padOf(b), lift = groundSec ? b._found : !b._sec ? foundLift(type, r) : 0;
     const fp = ccw(r.footprint), z0 = zG + lift, fh = r.floorHeight || type.floorHeight || 3.2, winStart = wins.length;
     const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null; // a designed building: one rule per side
     const wallCol = col(r.wallColor), roofCol = col(r.roofColor), trim = col(r.trimColor);
@@ -4180,7 +4184,10 @@
 
   // Height of the drawn ground at a map point: the very triangles of the ground mesh, which is
   // coarser than the terrain itself, so flat things laid on it neither sink nor float.
+  // (a designer preview builds on its own flat ground at 0, not on the map's terrain under the origin)
+  let flatGround = null;
   function meshGroundAt(x, y) {
+    if (flatGround != null) return flatGround;
     if (!Tn.exists()) return Tn.groundAt(x, y);
     if (Tn.detail && Tn.detail()) return meshGroundDetail(x, y);
     const Gd = Tn.graded(), N = Tn.N, m = Tn.meta(), st = Tn.MESH_STEP, cell = m.sampleMeters * st;
@@ -4551,7 +4558,7 @@
   let gardenRecs = { bushes: [], flowers: [] }, gardenGen = 0; // garden plants as drawn, for the close level
   // a house's ground floor, as addBuilding sets it: its pad, lifted onto its foundation
   function floorOf(b) {
-    return padOf(b) + (onFoundation(B.type(b.buildingType), b.resolved) ? FOUND_LIFT : 0);
+    return padOf(b) + foundLift(B.type(b.buildingType), b.resolved);
   }
   function buildGardens() {
     const Gd = MB.garden;
@@ -7023,7 +7030,12 @@
         view.need = true;
         if (!b || !b.resolved || b.resolved.footprint.length < 3) return;
         const geo = new Geo(false, true), wins = [];
-        addBuilding(geo, wins, b, 0);
+        flatGround = 0; // (steps down from a raised door, a detached part's footing)
+        try {
+          addBuilding(geo, wins, b, 0);
+        } finally {
+          flatGround = null;
+        }
         mesh = new THREE.Mesh(geo.build(), mB);
         inst = windowMesh(wins, mW);
         inst.frustumCulled = false;
@@ -8943,7 +8955,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
     const wins = [];
     addBuilding(new Geo(false, false), wins, b);
-    return { wins, lift: onFoundation(B.type(b.buildingType), b.resolved) ? FOUND_LIFT : 0 };
+    return { wins, lift: foundLift(B.type(b.buildingType), b.resolved) };
   };
   // The building "cookbook" for engines (Godot template spike): the editor's own geometry for one
   // building, as plain arrays. pos/col: 3 numbers per corner (three's axes: x east, y up, z south;
