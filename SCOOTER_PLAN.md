@@ -1,7 +1,7 @@
 # Rideable scooter: plan
 
 Status (2026-12-14): **plan approved with its defaults** (A / D steer, scooters go back when Walk
-Around ends, no falling off). **Step 1 built and tested**; steps 2-5 to do.
+Around ends, no falling off). **Steps 1 and 2 built and tested**; steps 3-5 to do.
 
 > **Step 1 as built** (`tools/scooter_import.py`, about 9 s):
 >
@@ -119,6 +119,36 @@ blender -b --factory-startup -P tools/scooter_import.py -- --addon "<path to sco
   passing through the deck.
 
 ### 2. On the map: an object you place
+
+> **Step 2 as built:**
+>
+> - **`js/assets.js`:**
+>   - Keeps a rideable asset's parts (parents first, in their own frames), its `ride` settings
+>     and a per-triangle paint flag sampled from the mask (corners and middle vote).
+>   - `A.partMatrices(a, pose)` and `A.posed(a, pose)` rebuild the close version in any pose:
+>     steer, fold, stand, lean in degrees, wheel spin in radians.
+>   - `A.parkedPose(a, folded)` gives the pose a placed scooter is drawn in.
+>   - The rest pose rebuilt from the parts matches the flat close version exactly.
+> - **The parked pose (corrected in the import tool):**
+>   - The stand's foot pad reaches 3.6 cm past the anchor the add-on gives. Swung fully down
+>     (56.9°), the stand is longer than the gap to the ground, so the scooter would lean *away*
+>     from it.
+>   - The tool now swings it only as far as gives a 7° lean onto it: 36.9°.
+>   - The foot and both tyres touch y = 0.
+> - **3D view:** a placed scooter draws the parked map version, or the close version posed folded
+>   (`o.folded`). Textured objects now carry a colour per corner: white, or the chosen paint over
+>   the texture's mean on the body (`A.paintK`).
+> - **Inspector:** Paint (with "As made") and a Folded box.
+> - **Export:**
+>   - Each placed scooter gets `resolved.ride`, `resolved.paint` and `resolved.folded`.
+>   - The package now carries every imported model placed on the map at `assets/props/<id>.glb`.
+>     Before this, `resolved.model` named a file the package didn't have.
+> - **Tested:** puppeteer (`sc2.mjs`): parts and parents, paint flags, rest = close version,
+>   parked from the parts = the map version, folded height (0.53 m), five placed (as made, red,
+>   folded, folded blue, yellow) with screenshots, inspector fields, export fields and file, no
+>   console errors. The people tests (`mh1`, `mh4`) still pass.
+
+
 
 - The scooter is listed in the Objects tool like the tanker (`js/assets.js` already reads the
   catalogue). It gets a paint picker for the body colour (the mask from step 1.4).

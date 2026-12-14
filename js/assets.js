@@ -120,6 +120,112 @@
     return { pos: tris.pos, col: tris.col, uv: tris.uv, tint, count: n };
   }
 
+  // The part nodes under the asset's root (not the map version), parents first: {name, parent,
+  // t (translation from the parent's pivot), pos and uv in the part's own frame}.
+  function partsOf(g, rootId, skip) {
+    const out = [];
+    const visit = (ni, parent) => {
+      if (skip.has(ni)) return;
+      const n = g.json.nodes[ni];
+      if (n.mesh != null && ni !== rootId) {
+        const one = collect(g, [ni], new Set(n.children || []));
+        // collect() applies the node's own matrix: take its translation back off (part nodes are not turned)
+        const t = n.translation || [0, 0, 0];
+        for (let i = 0; i < one.pos.length; i += 3) { one.pos[i] -= t[0]; one.pos[i + 1] -= t[1]; one.pos[i + 2] -= t[2]; }
+        out.push({ name: n.name, parent: parent, t: t.slice(), pos: one.pos, uv: one.uv });
+      }
+      for (const c of n.children || []) visit(c, n.mesh != null && ni !== rootId ? n.name : parent);
+    };
+    visit(rootId, null);
+    return out;
+  }
+  // An image of the GLB as RGBA pixels: {w, h, d}.
+  async function pixelsOf(g, im) {
+    const bv = g.json.bufferViews[im.bufferView];
+    const bmp = await createImageBitmap(new Blob([new Uint8Array(g.bin, bv.byteOffset || 0, bv.byteLength)], { type: im.mimeType || 'image/png' }));
+    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(bmp, 0, 0);
+    return { w: bmp.width, h: bmp.height, d: cx.getImageData(0, 0, bmp.width, bmp.height).data };
+  }
+  // Per triangle: 1 where the mask's red says body paint, 2 for the second paint, else 0 (the
+  // corners and the middle vote).
+  function paintFlags(uv, n, m) {
+    const out = new Uint8Array(n);
+    const at = (u, v, ch) => {
+      const x = Math.min(m.w - 1, Math.max(0, Math.floor(u * m.w))), y = Math.min(m.h - 1, Math.max(0, Math.floor(v * m.h)));
+      return m.d[(y * m.w + x) * 4 + ch];
+    };
+    for (let t = 0; t < n; t++) {
+      const o = t * 6, cu = (uv[o] + uv[o + 2] + uv[o + 4]) / 3, cv = (uv[o + 1] + uv[o + 3] + uv[o + 5]) / 3;
+      let r = 0, gr = 0;
+      for (const [u, v] of [[cu, cv], [uv[o], uv[o + 1]], [uv[o + 2], uv[o + 3]], [uv[o + 4], uv[o + 5]]]) { r += at(u, v, 0) > 127; gr += at(u, v, 1) > 127; }
+      out[t] = r >= 2 ? 1 : gr >= 2 ? 2 : 0;
+    }
+    return out;
+  }
+  const toS = (x) => { x = Math.max(0, Math.min(1, x)); return Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055)); };
+  const linHex = (c) => '#' + c.map((v) => toS(v).toString(16).padStart(2, '0')).join('');
+  const toLin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  // The colour multiplier for a painted asset's paint triangles: chosen colour over the texture's mean (linear).
+  A.paintK = function (a, hex) {
+    if (!a || !a.paintMean || !hex || !/^#[0-9a-f]{6}$/i.test(hex)) return null;
+    return [0, 1, 2].map((k) => toLin(parseInt(hex.slice(1 + k * 2, 3 + k * 2), 16) / 255) / Math.max(1e-3, a.paintMean[k]));
+  };
+
+  // A rideable asset's close-up version in a pose: {pos, uv, paint, count} in model space.
+  // pose: {steer, fold, stand, lean (degrees), spinF, spinR (radians)}; missing = the rest pose.
+  function rotAxis(ax, ang) {
+    const l = Math.hypot(ax[0], ax[1], ax[2]) || 1, x = ax[0] / l, y = ax[1] / l, z = ax[2] / l, c = Math.cos(ang), s = Math.sin(ang), t = 1 - c;
+    return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1];
+  }
+  const tr = (t) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, t[0], t[1], t[2], 1];
+  A.partMatrices = function (a, pose) {
+    pose = pose || {};
+    const P = a.ride.parts, deg = Math.PI / 180, world = new Map();
+    const turn = {
+      steer: P.steer ? [P.steer.axis, (pose.steer || 0) * deg] : null, fold: P.fold ? [P.fold.axis, (pose.fold || 0) * deg] : null,
+      stand: P.stand ? [P.stand.axis, (pose.stand || 0) * deg] : null,
+      wheel_f: P.wheelF ? [P.wheelF.axis, pose.spinF || 0] : null, wheel_r: P.wheelR ? [P.wheelR.axis, pose.spinR || 0] : null,
+    };
+    const root = rotAxis((a.ride.lean && a.ride.lean.axis) || [0, 0, 1], (pose.lean || 0) * deg);
+    for (const pt of a.parts) {
+      let m = mul(pt.parent ? world.get(pt.parent) : root, tr(pt.t));
+      const r = turn[pt.name];
+      if (r && r[1]) m = mul(m, rotAxis(r[0], r[1]));
+      world.set(pt.name, m);
+    }
+    return world;
+  };
+  A.posed = function (a, pose) {
+    if (!a || !a.rideable) return null;
+    const world = A.partMatrices(a, pose);
+    let n = 0;
+    for (const pt of a.parts) n += pt.pos.length;
+    const pos = new Float32Array(n), uv = new Float32Array((n / 3) * 2), paint = new Uint8Array(n / 9);
+    let o = 0, ou = 0, ot = 0;
+    for (const pt of a.parts) {
+      const m = world.get(pt.name), P = pt.pos;
+      for (let i = 0; i < P.length; i += 3) {
+        const x = P[i], y = P[i + 1], z = P[i + 2];
+        pos[o++] = m[0] * x + m[4] * y + m[8] * z + m[12];
+        pos[o++] = m[1] * x + m[5] * y + m[9] * z + m[13];
+        pos[o++] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      }
+      uv.set(pt.uv, ou);
+      ou += pt.uv.length;
+      if (pt.paint) paint.set(pt.paint, ot);
+      ot += P.length / 9;
+    }
+    return { pos, uv, paint, count: n / 9 };
+  };
+  // The poses a placed rideable asset is drawn in: parked on its stand, or folded as well.
+  A.parkedPose = (a, folded) => {
+    const pk = (a && a.ride && a.ride.parked) || {};
+    const fold = folded && a.ride.parts.fold ? a.ride.parts.fold.foldedDeg : 0;
+    return { steer: folded ? 0 : pk.steerDeg || 0, stand: pk.standDeg || 0, lean: pk.leanDeg || 0, fold };
+  };
+
   async function build(entry, buf) {
     const g = parseGlb(buf), J = g.json;
     const scene = J.scenes[J.scene || 0];
@@ -137,6 +243,18 @@
       const blob = new Blob([new Uint8Array(g.bin, bv.byteOffset || 0, bv.byteLength)], { type: im.mimeType || 'image/png' });
       image = await createImageBitmap(blob);
     }
+    // a rideable asset (tools/scooter_import.py): its moving parts, its ride settings and the mask
+    // of its painted areas, so it can be posed (parked, folded, ridden) and repainted
+    const ride = entry.rideable && ex.ride ? ex.ride : null;
+    let parts = null, mask = null;
+    if (ride) parts = partsOf(g, scene.nodes[0], lodIds);
+    if (ex.maskTexture != null && J.images[ex.maskTexture]) {
+      try { mask = await pixelsOf(g, J.images[ex.maskTexture]); } catch (e) { mask = null; }
+    }
+    if (mask) {
+      for (const L of lods) L.paint = paintFlags(L.uv, L.count, mask);
+      if (parts) for (const pt of parts) pt.paint = paintFlags(pt.uv, pt.pos.length / 9, mask);
+    }
     // extent from the close-up version: y from 0 up, centred on x and z
     const p = lods[0].pos;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -148,6 +266,10 @@
     return {
       id: entry.id, name: entry.name || entry.id, replaces: entry.replaces || [], weight: entry.weight || 1,
       lods, image, textured: !!image, w: x1 - x0, h: y1 - y0, len: z1 - z0, base: y0, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2,
+      file: entry.file, stamp: entry.stamp || 0,
+      rideable: !!(ride && parts && parts.length), ride, parts,
+      paintable: !!mask && !!(ride && ride.paint && ride.paint.mean), paintMean: ride && ride.paint ? ride.paint.mean : null,
+      paint: ride && ride.paint && ride.paint.mean ? linHex(ride.paint.mean) : undefined,
     };
   }
 
@@ -225,14 +347,24 @@
   };
 
   // A copy for a textured mesh: positions and UVs pushed onto plain arrays (pos 9, uv 6 per triangle).
+  // o.tris: triangles to use instead of a detail level ({pos, uv, paint, count}, e.g. A.posed);
+  // o.paintK: the colour multiplier for paint triangles (A.paintK). out.col, when given, gets a
+  // colour per corner (white, or paintK on the paint).
   A.addTextured = function (out, a, o) {
-    const L = a.lods[Math.min(o.lod || 0, a.lods.length - 1)];
+    const L = o.tris || a.lods[Math.min(o.lod || 0, a.lods.length - 1)];
     const cs = Math.cos(o.ang || 0), sn = Math.sin(o.ang || 0), s = o.s || 1, P = L.pos;
     for (let i = 0; i < P.length; i += 3) {
       const x = (P[i] - a.cx) * s, y = (P[i + 1] - a.base) * s, z = (P[i + 2] - a.cz) * s;
       out.pos.push(o.x + x * cs - z * sn, o.y + y, o.z + x * sn + z * cs);
     }
     for (let i = 0; i < L.uv.length; i++) out.uv.push(L.uv[i]);
+    if (out.col) {
+      const K = o.paintK, flags = L.paint;
+      for (let t = 0; t < L.count; t++) {
+        const c = K && flags && flags[t] === 1 ? K : null;
+        for (let k = 0; k < 3; k++) c ? out.col.push(c[0], c[1], c[2]) : out.col.push(1, 1, 1);
+      }
+    }
     return L.count;
   };
   // Assets for the Objects tool: everything in the catalogue (stand-ins can be placed too).

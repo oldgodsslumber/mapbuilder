@@ -418,9 +418,31 @@ def ride_settings(root, part, anchors, extra, me):
     if 'stand' in parts:
         foot = up(anchors['stand_down'])
         parts['stand']['foot'] = gl(foot)
-        # lean about the contact line (the forward axis through the tyres' contact points): the
-        # foot's height to zero. leanDeg turns about glTF +Z (forward), Blender -Y: positive leans right.
-        lean = -math.atan(foot.z / foot.x) if abs(foot.x) > 1e-4 else 0.0
+        # lean about the contact line (the forward axis through the tyres' contact points) until the
+        # stand first touches the ground: its mesh swung down, the corner that meets the ground
+        # first (the anchor marks the stand's end, not its foot pad). leanDeg turns about glTF +Z
+        # (forward), Blender -Y: positive leans right, onto a stand on the right (x < 0).
+        sign = 1 if foot.x < 0 else -1
+        def lean_for(angle):
+            sv = apply(rot_about(pivots['stand'], stand_axis, angle), co[part == 'stand'].astype(np.float64))
+            side = sv[sv[:, 0] * sign < -1e-4]
+            if not len(side):
+                return None
+            return float(np.arctan(side[:, 2] / np.abs(side[:, 0])).min()) * sign  # each corner's lean to the ground
+        # a stand swung all the way down can be longer than the gap to the ground (the scooter would
+        # lean away from it and fall): swing it down only as far as gives a lean of about 7 degrees
+        # onto it
+        down, lean = stand_angle, lean_for(stand_angle)
+        a = stand_angle
+        while lean is not None and lean * sign < math.radians(7) and a > stand_angle * 0.4:
+            a -= math.radians(0.5)
+            la = lean_for(a)
+            if la is None:
+                break
+            down, lean = a, la
+        if lean is None:
+            lean = -math.atan(foot.z / foot.x) if abs(foot.x) > 1e-4 else 0.0
+        parked['standDeg'] = round(math.degrees(down), 1)
         parked['leanDeg'] = round(math.degrees(lean), 2)
     wheelbase = abs(rear.y - front.y)
     ride = {

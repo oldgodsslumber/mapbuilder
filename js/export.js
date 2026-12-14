@@ -241,6 +241,11 @@
         person: a && a.personDesign ? { design: a.personDesign, pose: o.pose || 'stand', facingDeg: o.angle || 0 } : undefined,
         vehicle: a && a.vehicle ? Object.assign({ shape: a.vehicle }, paints) : undefined,
         vehicleDesign: a && a.vehicleDesign ? Object.assign({ design: a.vehicleDesign }, paints) : undefined,
+        // a rideable model (SCOOTER_PLAN.md): its ride settings (the model's extras.ride), the
+        // body paint and whether it stands folded
+        ride: a && a.rideable ? U.clone(a.ride) : undefined,
+        paint: a && a.paintable && !isVeh ? MB.objects.paintOf(o) : undefined,
+        folded: a && a.rideable ? !!o.folded : undefined,
         scale: MB.objects.scaleOf(o), length: sz[0], width: sz[1], height: sz[2], outline: b.outline } });
     });
     out.sports = U.clone(w.sports || []).map((f) => {
@@ -422,6 +427,13 @@ ${hasGlb ? 'blockout.glb    The 3D view as a glTF model, for a quick look at sca
                 pose the map shows) and the animations (Idle, Walk, Run...). The bind pose is
                 a T-pose. Placed people
                 are world.json > objects with resolved.person and resolved.model.
+assets/props/   The imported models placed on the map (resolved.model names them). A rideable
+                one (a scooter) has a node per moving part (body, steer, fold, wheel_f,
+                wheel_r, stand), each on its pivot; its extras.ride, copied to
+                resolved.ride, gives the axes and limits, the rider's places (deck, grips),
+                the parked pose and the handling. resolved.paint is the body colour (the
+                model's mask image, extras.maskTexture: red = paint), resolved.folded
+                whether it stands folded.
 
 Coordinates in the JSON files
   metres; X = east, Y = north, Z = up; origin at the map centre.
@@ -563,6 +575,18 @@ Trees
     if (built.heightPng) files.push({ path: 'heightmap.png', data: built.heightPng });
     for (const f of built.detailPngs || []) files.push(f);
     if (opts.glb) files.push({ path: 'blockout.glb', data: new Uint8Array(await (await Ex.glb(opts.include)).arrayBuffer()) });
+    // the imported models placed on the map (assets/props/<id>.glb, as resolved.model names them)
+    const used = new Map();
+    for (const o of D.world.objects || []) {
+      const a = MB.objects.asset(o);
+      if (a && a.file && !a.vehicle && !a.vehicleDesign && !a.personDesign) used.set(a.id, a);
+    }
+    for (const a of used.values()) {
+      try {
+        const r = await fetch(a.file + (a.stamp ? '?v=' + a.stamp : ''));
+        if (r.ok) files.push({ path: 'assets/props/' + a.id + '.glb', data: new Uint8Array(await r.arrayBuffer()) });
+      } catch (e) { /* the package still names it; the engine can take it from the app's assets */ }
+    }
     const PDm = MB.personDesigns;
     if (PDm && PDm.ready() && (D.world.personDesigns || []).length && PDm.loadClips) await PDm.loadClips(); // walk, run... go into each model
     if (PDm && PDm.ready()) for (const pd of D.world.personDesigns || []) {

@@ -182,6 +182,12 @@
              ui.field('Interior', colourPick(O.interiorOf(objs[0]), INTERIOR_NAMES, (v) => setAll(objs, 'Interior colour', { interior: v }))),
              ...(objs.every((o) => O.asset(o).twoTone) ? [ui.field('Second colour', colourPick(O.paint2Of(objs[0]), PAINT_NAMES, (v) => setAll(objs, 'Second colour', { paint2: v })))] : [])]
           : []),
+        ...(objs.every((o) => { const a = O.asset(o); return a && a.paintable && !isVehicle(a); })
+          ? [ui.field('Paint', colourPick(O.paintOf(objs[0]), [['As made', O.asset(objs[0]).paint], ...PAINT_NAMES], (v) => setAll(objs, 'Paint', { paint: v === O.asset(objs[0]).paint ? undefined : v })))]
+          : []),
+        ...(objs.every((o) => { const a = O.asset(o); return a && a.rideable && a.ride.parts.fold; })
+          ? [ui.check('Folded', !!objs[0].folded, (on) => setAll(objs, on ? 'Fold' : 'Unfold', { folded: on ? true : undefined }), 'obj-folded')]
+          : []),
         objs.length === 1 ? ui.readout('Size', sz[0].toFixed(1) + ' long × ' + sz[1].toFixed(1) + ' wide × ' + sz[2].toFixed(1) + ' m high') : null,
         ui.actions([
           ...(objs.length === 1 && a0 && a0.vehicleDesign && MB.vehicleDesigner ? [U.h('button', { class: 'btn', onclick: () => MB.vehicleDesigner.open(a0.vehicleDesign) }, 'Edit this vehicle…')] : []),

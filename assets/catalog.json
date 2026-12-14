@@ -29,7 +29,7 @@
       "replaces": [],
       "tris": [
         18502,
-        3000
+        2999
       ],
       "size": [
         0.446,
@@ -40,7 +40,7 @@
       "tint": null,
       "palette": null,
       "rideable": true,
-      "stamp": 1797258416
+      "stamp": 1797258805
     }
   ]
 }

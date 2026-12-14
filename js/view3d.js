@@ -5335,7 +5335,8 @@
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     tex.needsUpdate = true;
-    const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
+    // vertex colours: white, or the chosen paint over the texture's own on a painted asset's body
+    const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, vertexColors: true });
     if (had) (had.mat.map && had.mat.map.dispose(), had.mat.dispose());
     objectMats.set(a.id, { image: a.image, mat });
     return mat;
@@ -5393,7 +5394,14 @@
       } else if (a.personDesign && MB.personDesigns) {
         MB.personDesigns.emit(a.personDesign, { solid: flat }, place);
       } else if (a.textured) {
-        if (!textured.has(a)) textured.set(a, { pos: [], uv: [] });
+        if (!textured.has(a)) textured.set(a, { pos: [], uv: [], col: [] });
+        if (a.paintable) place.paintK = AS.paintK(a, O.paintOf(o));
+        // a rideable (a scooter) stands parked on its stand: the map version is posed that way;
+        // folded, its close-up version is posed (folded, on the stand)
+        if (a.rideable) {
+          if (o.folded && a.ride.parts.fold) place.tris = AS.posed(a, AS.parkedPose(a, true));
+          else place.lod = 1;
+        }
         AS.addTextured(textured.get(a), a, place);
       } else AS.addTo(flat, a, place);
     }
@@ -5410,6 +5418,7 @@
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+      if (buf.col && buf.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
       g.computeVertexNormals();
       g.computeBoundingSphere();
       add(g, objectMat(a));
