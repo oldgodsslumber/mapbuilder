@@ -1994,6 +1994,15 @@
     return t ? t[((fj & 127) << 7) | (fi & 127)] : hget(fi, fj);
   }
   Tn.gradeTileCount = () => gtiles.size;
+  // For the 3D ground on a detail map: graded height at detail sample (fi, fj) (call Tn.regrade()
+  // first), and the tiles that have 2 m ground of their own (painted or graded), as "ix,iy".
+  Tn.groundFine = gget;
+  Tn.fineTiles = () => {
+    const out = new Set();
+    for (const k of tiles.keys()) out.add(keyTile(k).join());
+    for (const k of gtiles.keys()) out.add(keyTile(k).join());
+    return out;
+  };
   Tn.gradeVersion = () => grade.version;
   // The world box whose graded ground changed since this was last asked (null = nothing).
   Tn.takeGradeChanges = function () {

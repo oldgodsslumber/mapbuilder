@@ -322,7 +322,144 @@
     }
     return { pos, colr, sum, n };
   }
-  let groundIndex = null;
+  let groundIndex = null, fineIndex = null, groundMode = 'base', fineSet = new Set();
+  // ---- the ground of a map with 2 m detail tiles ----
+  // The base chunks (64 base samples a side, a vertex every other sample) cover the map, with a
+  // hole wherever a 256 m tile has detail; each such tile has its own chunk with a vertex every
+  // 4 m. Every vertex is the graded ground at that point. Along an edge where a detail chunk meets
+  // base ground its in-between vertices sit on the base chunk's straight edge, so nothing cracks.
+  const FINE_STEP = 2; // detail samples between vertices of a detail chunk (4 m)
+  function setChunk(key, pos, colr, index, sum) {
+    let ch = groundChunks.get(key);
+    if (!ch) {
+      ch = { mesh: new THREE.Mesh(new THREE.BufferGeometry(), mats.ground) };
+      groups.ground.add(ch.mesh);
+      groundChunks.set(key, ch);
+    }
+    const g = ch.mesh.geometry, pa = g.getAttribute('position');
+    if (pa && pa.array.length === pos.length) {
+      pa.array.set(pos);
+      pa.needsUpdate = true;
+      const ca = g.getAttribute('color');
+      ca.array.set(colr);
+      ca.needsUpdate = true;
+    } else {
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+    }
+    if (g.index !== index) g.setIndex(index);
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    ch.sum = sum;
+  }
+  function dropChunk(key) {
+    const ch = groundChunks.get(key);
+    if (!ch) return;
+    groups.ground.remove(ch.mesh);
+    ch.mesh.geometry.dispose();
+    groundChunks.delete(key);
+  }
+  function rebuildGroundDetail(box) {
+    Tn.regrade();
+    const N = Tn.N, m = Tn.meta(), c = m.sampleMeters, st = Tn.MESH_STEP, F = Tn.FINE, TW = Tn.TILE, sea = m.seaLevel, per = (N - 1) / TCH;
+    const zAt = (x, y) => Tn.groundFine(Math.round(x / F), Math.round(y / F));
+    const now = Tn.fineTiles(), toggled = [];
+    for (const k of now) if (!fineSet.has(k)) toggled.push(k);
+    for (const k of fineSet) if (!now.has(k)) toggled.push(k);
+    fineSet = now;
+    const tileOf = (x, y) => Math.floor(x / TW) + ',' + Math.floor(y / TW);
+    // which chunks to build: those the box reaches, and round any tile that gained or lost detail
+    const coarse = new Set(), fine = new Set();
+    const cOf = (x, y) => U.clamp(Math.floor((x - m.originX) / c / TCH), 0, per - 1) + ',' + U.clamp(Math.floor((y - m.originY) / c / TCH), 0, per - 1);
+    if (!box) {
+      for (let cj = 0; cj < per; cj++) for (let ci = 0; ci < per; ci++) coarse.add(ci + ',' + cj);
+      for (const k of now) fine.add(k);
+      for (const key of [...groundChunks.keys()]) if (key[0] === 'f' && !now.has(key.slice(1))) dropChunk(key);
+    } else {
+      const span = TCH * c;
+      for (let y = Math.floor((box[1] - m.originY) / span) * span + m.originY; y <= box[3]; y += span) for (let x = Math.floor((box[0] - m.originX) / span) * span + m.originX; x <= box[2]; x += span) coarse.add(cOf(x, y));
+      for (let iy = Math.floor(box[1] / TW); iy <= Math.floor(box[3] / TW); iy++) for (let ix = Math.floor(box[0] / TW); ix <= Math.floor(box[2] / TW); ix++) if (now.has(ix + ',' + iy)) fine.add(ix + ',' + iy);
+      for (const k of toggled) {
+        const [ix, iy] = k.split(',').map(Number);
+        coarse.add(cOf(ix * TW + 1, iy * TW + 1));
+        if (now.has(k)) fine.add(k);
+        else dropChunk('f' + k);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (now.has(ix + dx + ',' + (iy + dy))) fine.add(ix + dx + ',' + (iy + dy));
+      }
+    }
+    const out = [0, 0, 0];
+    // base chunks, holed where tiles have detail
+    const n = TCH / st + 1, cellM = c * st;
+    for (const key of coarse) {
+      const [ci, cj] = key.split(',').map(Number);
+      const pos = new Float32Array(n * n * 3), colr = new Float32Array(n * n * 3), zs = new Float32Array(n * n);
+      let sum = 0;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const x = m.originX + (ci * TCH + i * st) * c, y = m.originY + (cj * TCH + j * st) * c;
+        zs[j * n + i] = zAt(x, y);
+      }
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const q = (j * n + i) * 3, z = zs[j * n + i];
+        pos[q] = m.originX + (ci * TCH + i * st) * c;
+        pos[q + 1] = z;
+        pos[q + 2] = -(m.originY + (cj * TCH + j * st) * c);
+        const zx = i < n - 1 ? zs[j * n + i + 1] : z, zy = j < n - 1 ? zs[(j + 1) * n + i] : z;
+        groundColor(z - sea, Math.hypot(zx - z, zy - z) / cellM, out);
+        colr[q] = out[0];
+        colr[q + 1] = out[1];
+        colr[q + 2] = out[2];
+        sum += z;
+      }
+      const idx = [];
+      for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+        if (now.has(tileOf(pos[(j * n + i) * 3] + cellM / 2, -pos[(j * n + i) * 3 + 2] + cellM / 2))) continue;
+        const a = j * n + i, b = a + 1, d = a + n, e = d + 1;
+        idx.push(a, b, e, a, e, d);
+      }
+      setChunk('c' + key, pos, colr, new THREE.BufferAttribute(new Uint16Array(idx), 1), sum);
+    }
+    // detail chunks
+    const fn = TW / (F * FINE_STEP) + 1, fm = F * FINE_STEP, q = cellM / fm; // q: detail vertices per base cell
+    if (!fineIndex) {
+      const idx = [];
+      for (let j = 0; j < fn - 1; j++) for (let i = 0; i < fn - 1; i++) {
+        const a = j * fn + i, b = a + 1, d = a + fn, e = d + 1;
+        idx.push(a, b, e, a, e, d);
+      }
+      fineIndex = new THREE.BufferAttribute(new Uint16Array(idx), 1);
+    }
+    for (const k of fine) {
+      const [ix, iy] = k.split(',').map(Number), x0 = ix * TW, y0 = iy * TW;
+      const zs = new Float32Array(fn * fn);
+      for (let j = 0; j < fn; j++) for (let i = 0; i < fn; i++) zs[j * fn + i] = Tn.groundFine((ix * TW) / F + i * FINE_STEP, (iy * TW) / F + j * FINE_STEP);
+      // edges against base ground: straight between the base chunk's vertices
+      const snap = (at) => {
+        for (let s0 = 0; s0 < fn - 1; s0 += q) for (let t = 1; t < q; t++) {
+          const a = at(s0), b = at(s0 + q), v = at(s0 + t);
+          zs[v] = zs[a] + ((zs[b] - zs[a]) * t) / q;
+        }
+      };
+      if (!now.has(ix + ',' + (iy - 1))) snap((t) => t);
+      if (!now.has(ix + ',' + (iy + 1))) snap((t) => (fn - 1) * fn + t);
+      if (!now.has(ix - 1 + ',' + iy)) snap((t) => t * fn);
+      if (!now.has(ix + 1 + ',' + iy)) snap((t) => t * fn + fn - 1);
+      const pos = new Float32Array(fn * fn * 3), colr = new Float32Array(fn * fn * 3);
+      let sum = 0;
+      for (let j = 0; j < fn; j++) for (let i = 0; i < fn; i++) {
+        const o = j * fn + i, p = o * 3, z = zs[o];
+        pos[p] = x0 + i * fm;
+        pos[p + 1] = z;
+        pos[p + 2] = -(y0 + j * fm);
+        const zx = i < fn - 1 ? zs[o + 1] : z, zy = j < fn - 1 ? zs[o + fn] : z;
+        groundColor(z - sea, Math.hypot(zx - z, zy - z) / fm, out);
+        colr[p] = out[0];
+        colr[p + 1] = out[1];
+        colr[p + 2] = out[2];
+        sum += z;
+      }
+      setChunk('f' + k, pos, colr, fineIndex, sum);
+    }
+  }
   function rebuildGround(box) {
     if (!Tn.exists()) {
       for (const ch of groundChunks.values()) {
@@ -341,6 +478,19 @@
       return;
     }
     if (groups.flat) groups.flat.visible = false;
+    // a map with 2 m detail tiles builds its ground another way: drop the other kind's chunks
+    const mode = Tn.detail && Tn.detail() ? 'detail' : 'base';
+    if (groundMode !== mode) {
+      for (const ch of groundChunks.values()) {
+        groups.ground.remove(ch.mesh);
+        ch.mesh.geometry.dispose();
+      }
+      groundChunks.clear();
+      fineSet = new Set();
+      groundMode = mode;
+      box = null;
+    }
+    if (mode === 'detail') return rebuildGroundDetail(box);
     const Gd = Tn.graded(), N = Tn.N, m = Tn.meta(), c = m.sampleMeters, per = (N - 1) / TCH;
     let c0 = 0, r0 = 0, c1 = per - 1, r1 = per - 1;
     if (box) {
@@ -3881,12 +4031,27 @@
   // coarser than the terrain itself, so flat things laid on it neither sink nor float.
   function meshGroundAt(x, y) {
     if (!Tn.exists()) return Tn.groundAt(x, y);
+    if (Tn.detail && Tn.detail()) return meshGroundDetail(x, y);
     const Gd = Tn.graded(), N = Tn.N, m = Tn.meta(), st = Tn.MESH_STEP, cell = m.sampleMeters * st;
     const fx = (x - m.originX) / cell, fy = (y - m.originY) / cell;
     const i = Math.floor(fx), j = Math.floor(fy);
     if (i < 0 || j < 0 || (i + 1) * st > N - 1 || (j + 1) * st > N - 1) return Tn.groundAt(x, y);
     const u = fx - i, w = fy - j;
     const za = Gd[j * st * N + i * st], zb = Gd[j * st * N + (i + 1) * st], zd = Gd[(j + 1) * st * N + i * st], ze = Gd[(j + 1) * st * N + (i + 1) * st];
+    return u >= w ? za + (zb - za) * u + (ze - zb) * w : za + (ze - zd) * u + (zd - za) * w;
+  }
+  // meshGroundAt on a detail map: the triangles of the 4 m chunk of a detail tile, else of the base
+  // chunks (their vertices are the graded ground at those points).
+  function meshGroundDetail(x, y) {
+    const e = Tn.extent();
+    if (x < e[0] || y < e[1] || x >= e[2] || y >= e[3]) return Tn.groundAt(x, y);
+    Tn.regrade();
+    const m = Tn.meta(), F = Tn.FINE, TW = Tn.TILE;
+    const fineHere = fineSet.has(Math.floor(x / TW) + ',' + Math.floor(y / TW));
+    const cell = fineHere ? F * FINE_STEP : m.sampleMeters * Tn.MESH_STEP, ox = fineHere ? 0 : m.originX, oy = fineHere ? 0 : m.originY;
+    const fx = (x - ox) / cell, fy = (y - oy) / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, w = fy - j;
+    const z = (a, b) => Tn.groundFine(Math.round((ox + a * cell) / F), Math.round((oy + b * cell) / F));
+    const za = z(i, j), zb = z(i + 1, j), zd = z(i, j + 1), ze = z(i + 1, j + 1);
     return u >= w ? za + (zb - za) * u + (ze - zb) * w : za + (ze - zd) * u + (zd - za) * w;
   }
   // Height of a road's surface beside a map point.
@@ -5308,8 +5473,10 @@
     const tS = performance.now();
     const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);
     solid.inst = {};
-    const has = Tn.exists(), m = has ? Tn.meta() : null, cell = has ? m.sampleMeters * Tn.MESH_STEP : 0;
-    const cells = has ? Math.floor((Tn.N - 1) / Tn.MESH_STEP) : 0;
+    const has = Tn.exists(), m = has ? Tn.meta() : null, det = has && Tn.detail && Tn.detail();
+    // (a detail map is cut on its 4 m lattice: that holds every base triangle's edges too)
+    const cell = !has ? 0 : det ? Tn.FINE * FINE_STEP : m.sampleMeters * Tn.MESH_STEP;
+    const cells = !has ? 0 : det ? Math.floor(((Tn.N - 1) * m.sampleMeters) / cell) : Math.floor((Tn.N - 1) / Tn.MESH_STEP);
     const waters = D.list('water');
     const grounds = fields.map((f) => Spt.build(f)).filter((b) => b.fills.length);
     const covered = (x, y) => grounds.some((b) => x >= b.box[0] && x <= b.box[2] && y >= b.box[1] && y <= b.box[3] && b.fills.some((fl) => P.inShape(fl, x, y)));
