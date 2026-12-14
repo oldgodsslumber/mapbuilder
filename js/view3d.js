@@ -6547,7 +6547,19 @@
   };
   // item -> what it looks like, for the signatures: identity where the doc keeps it, else content
   const idSig = (o) => idOf(o);
-  const fenceSig = (f) => f.id + ':' + (f.style || '') + ':' + (f.height || '') + ':' + f.points.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+  // (a yard's or garden's fence is worked out again as a new record, but on the very same points
+  // array while its yard or garden stands: their text is kept by the array. A drawn fence's points
+  // may be changed in place, so its text is made every time.)
+  const ptsText = new WeakMap();
+  const pointsSig = (pts) => pts.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+  const fenceSig = (f) => {
+    let t;
+    if (f.yard || f.garden) {
+      t = ptsText.get(f.points);
+      if (t == null) ptsText.set(f.points, (t = pointsSig(f.points)));
+    } else t = pointsSig(f.points);
+    return f.id + ':' + (f.style || '') + ':' + (f.height || '') + ':' + t;
+  };
   const tileLayers = {
     furniture: {
       group: 'furniture', own: /^buildings$/, build: rebuildFurniture,

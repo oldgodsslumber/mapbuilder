@@ -27,13 +27,22 @@
   const U = MB.util, G = MB.geom, D = MB.doc, P = MB.poly, B = MB.buildings, V = MB.view;
   const Gd = (MB.garden = {});
 
-  // version: what one garden depends on (its own building's edits show in its resolved/yard).
+  // version: what every garden depends on (styles, the shore and painted water). One garden also
+  // follows its own building (its resolved/yard), its own lot (lotEdits) and its driveway and
+  // front walk (furniture.js dress, which moves with the road): an edit to a road or a lot lets
+  // go of the gardens it reaches, not all of them.
   // fenceVersion: the fences of all gardens together, which also change when any building does.
-  let version = 0, fenceVersion = 0;
-  D.on('load', () => (version++, fenceVersion++));
+  let version = 0, fenceVersion = 0, lotEditN = 0;
+  const lotEdits = new Map(); // lot id -> when it was last edited
+  D.on('load', () => (version++, fenceVersion++, lotEdits.clear()));
   D.on('op', (op) => {
-    if (/^roads\.|^lots$|^styleLibrary\.|^surfaces$|^trees$|^water$/.test(op.path)) (version++, fenceVersion++);
-    else if (op.path === 'buildings') fenceVersion++;
+    if (/^styleLibrary\.|^surfaces$|^trees$|^water$/.test(op.path)) (version++, fenceVersion++);
+    else if (op.path === 'lots') {
+      const id = op.t === 'upd' ? op.id : op.obj && op.obj.id;
+      if (id != null) lotEdits.set(id, ++lotEditN);
+      else version++;
+      fenceVersion++;
+    } else if (op.path === 'buildings' || /^roads\./.test(op.path)) fenceVersion++;
   });
   // Reshaping the land moves the shore: work the gardens out again (the 3D fences rebuild on the
   // same event, so the cache has to go at once, not after the brush rests)
@@ -60,13 +69,22 @@
   Gd.applies = (b) => !!(b && b.lot && MB.yard && MB.yard.isHome(b)) && !(b.yard && b.yard.garden === 'none');
 
   const cache = new Map();
+  Gd.stats = { made: 0, fenced: 0 }; // (gardens and garden fences worked out, for tests)
+  const dressSig = (d) => (d ? JSON.stringify(d, (k, v) => (k === 'seg' ? v && v.id : v)) : '');
   Gd.of = function (b) {
     if (!Gd.applies(b)) return null;
-    const c = cache.get(b.id);
-    if (c && c.version === version && c.resolved === b.resolved && c.yard === b.yard) return c.value;
+    const c = cache.get(b.id), lotEdit = lotEdits.get(b.lot) || 0;
+    const dr = MB.furniture ? MB.furniture.dress(b) : null;
+    if (c && c.version === version && c.resolved === b.resolved && c.yard === b.yard && c.lotEdit === lotEdit) {
+      if (c.dr === dr) return c.value;
+      // the driveway worked out again (any road edit does that): the same as before, the same garden
+      const dj = dressSig(dr);
+      if (dj === c.dj) return (c.dr = dr), c.value;
+    }
     let value = null;
     try { value = make(b); } catch (e) { value = null; }
-    cache.set(b.id, { version, resolved: b.resolved, yard: b.yard, value });
+    Gd.stats.made++;
+    cache.set(b.id, { version, resolved: b.resolved, yard: b.yard, lotEdit, dr, dj: dressSig(dr), value });
     if (cache.size > 20000) cache.clear();
     return value;
   };
@@ -421,11 +439,30 @@
   // the fences of every garden, as ordinary fence records for the fence drawing (2D and 3D)
   // Neighbours share lot lines: where one garden already fences a line, the next leaves it be
   // (one fence between two yards, not two side by side). A fence stops at the water's edge.
-  let fenceCache = null;
+  let fenceCache = null, fenceKeep = new Map(); // building id -> {g, deps, pieces}: its fences as last worked out
+  const uids = new WeakMap();
+  let uidN = 0;
+  const uidOf = (o) => uids.get(o) || (uids.set(o, ++uidN), uidN);
+  // (tests) forget every garden and its fences
+  Gd.forget = () => {
+    cache.clear();
+    fenceKeep = new Map();
+    fenceCache = null;
+  };
   Gd.fences = function () {
     if (fenceCache && fenceCache.version === fenceVersion) return fenceCache.out;
     const out = [], CELL = 20, grid = new Map();
     const cells = (x0, y0, x1, y1, fn) => { for (let cx = Math.floor(Math.min(x0, x1) / CELL); cx <= Math.floor(Math.max(x0, x1) / CELL); cx++) for (let cy = Math.floor(Math.min(y0, y1) / CELL); cy <= Math.floor(Math.max(y0, y1) / CELL); cy++) fn(cx + ',' + cy); };
+    // what a garden fenced, for the neighbours after it
+    const lines = (points, owner, g) => {
+      for (let k = 0; k < points.length - 1; k++) {
+        const a = points[k], c = points[k + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (l < 0.05) continue;
+        const t = { a, l, ux: (c[0] - a[0]) / l, uy: (c[1] - a[1]) / l, owner, g };
+        // (a metre round its box, whichever way it runs)
+        cells(Math.min(a[0], c[0]) - 1, Math.min(a[1], c[1]) - 1, Math.max(a[0], c[0]) + 1, Math.max(a[1], c[1]) + 1, (key) => { if (!grid.has(key)) grid.set(key, []); grid.get(key).push(t); });
+      }
+    };
     // is the piece a-b already fenced, along a line some other garden has?
     const shared = (a, b, owner) => {
       const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
@@ -436,12 +473,29 @@
         return Math.hypot(mx - px, my - py) < 0.4;
       });
     };
+    const kept = new Map();
     for (const b of D.list('buildings')) {
       const g = Gd.of(b);
       if (!g) continue;
+      // Its pieces are those of last time while its garden is the same and so are the gardens
+      // before it whose fence lines reach its own (they may have fenced a line it shares).
+      let deps = '';
+      const seen = new Set();
+      for (const points of g.fences) for (let k = 0; k < points.length - 1; k++) {
+        const a = points[k], c = points[k + 1];
+        cells(a[0], a[1], c[0], c[1], (key) => { for (const t of grid.get(key) || []) if (!seen.has(t.owner)) seen.add(t.owner), (deps += t.owner + ':' + uidOf(t.g) + ' '); });
+      }
+      const was = fenceKeep.get(b.id);
+      const pieces = was && was.g === g && was.deps === deps ? was.pieces : [];
+      kept.set(b.id, { g, deps, pieces });
+      if (pieces !== (was && was.pieces)) Gd.stats.fenced++;
+      const fresh = !was || pieces !== was.pieces;
+      const at = out.length;
+      if (!fresh) out.push(...pieces);
       // a detached garage (buildings.js r.garage) stands in the fence line: the fence stops at its walls
       const dg = b.resolved.garage && b.resolved.garage.kind === 'detached' ? b.resolved.garage.polygon : null;
       g.fences.forEach((points, i) => {
+        if (!fresh) return lines(points, b.id, g);
         // in pieces of about a metre, keeping the ones nobody else has fenced, joined back into runs
         const runs = [];
         let cur = null, lastEnd = null;
@@ -470,16 +524,11 @@
           out.push({ id: 'garden-' + b.id + '-' + i + (m ? '-' + m : ''), points: pts, style: g.fenceStyles[i], garden: true });
           m++;
         }
-        // what this garden fenced, for the neighbours after it
-        for (let k = 0; k < points.length - 1; k++) {
-          const a = points[k], c = points[k + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
-          if (l < 0.05) continue;
-          const t = { a, l, ux: (c[0] - a[0]) / l, uy: (c[1] - a[1]) / l, owner: b.id };
-          // (a metre round its box, whichever way it runs)
-          cells(Math.min(a[0], c[0]) - 1, Math.min(a[1], c[1]) - 1, Math.max(a[0], c[0]) + 1, Math.max(a[1], c[1]) + 1, (key) => { if (!grid.has(key)) grid.set(key, []); grid.get(key).push(t); });
-        }
+        lines(points, b.id, g);
       });
+      if (fresh) for (let k = at; k < out.length; k++) pieces.push(out[k]);
     }
+    fenceKeep = kept;
     fenceCache = { version: fenceVersion, out };
     return out;
   };
