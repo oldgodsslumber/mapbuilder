@@ -787,32 +787,160 @@
     const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
     return { t: [m[12], m[13], m[14]], r: q.map((v) => v / l), s: [sx, sy, sz] };
   }
-  PD.riggedGlb = function (pd) {
-    if (!PD.ready() || !pd) return null;
-    const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), bones = F.bones;
-    const pal = PD.palette(pd), s = PD.heightOf(pd) / F.height;
-    // gather triangles per role in the bind pose (same outer-piece rule as PD.build)
-    const byRole = new Map(), seen = new Set();
-    const ch = PD.chosen(pd), skip = skipper(ch);
+  // The groups a rigged glTF is made of: flat (one per colour role, unindexed, see-through hair cards
+  // left out, as the map draws them) or, with `look` (PD.riggedGlbTextured), textured like the
+  // designer: the body by role, every textured piece as one indexed group with uvs and smooth normals.
+  function glbGroups(pd, look) {
+    const ch = PD.chosen(pd), skip = skipper(ch), groups = new Map();
+    if (!look) {
+      const seen = new Set();
+      for (const { slot, piece } of ch) {
+        const d = decode(piece), mp = posOf(d, pd);
+        for (let t = 0; t < d.index.length; t += 3) {
+          if (skip(slot, d, t / 3)) continue;
+          if (thin(d, t / 3)) continue; // see-through hair cards: not drawn flat
+          const ids = [d.index[t], d.index[t + 1], d.index[t + 2]];
+          const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
+          const key = ids.map(corner).sort().join('|');
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const role = d.roles[t / 3];
+          if (!groups.has(role)) groups.set(role, { name: role, role, pos: [], j: [], w: [] });
+          const g = groups.get(role);
+          for (const i of ids) {
+            g.pos.push(mp[i * 3], mp[i * 3 + 1], mp[i * 3 + 2]);
+            for (let k = 0; k < 4; k++) { g.j.push(d.joints[i * 4 + k]); g.w.push(d.weights[i * 4 + k] / 255); }
+          }
+        }
+      }
+      return [...groups.values()];
+    }
     for (const { slot, piece } of ch) {
-      const d = decode(piece), mp = posOf(d, pd);
-      for (let t = 0; t < d.index.length; t += 3) {
-        if (skip(slot, d, t / 3)) continue;
-        if (thin(d, t / 3)) continue; // see-through hair cards: not drawn flat
-        const ids = [d.index[t], d.index[t + 1], d.index[t + 2]];
-        const corner = (i) => Math.round(d.pos[i * 3] * 1e4) + ',' + Math.round(d.pos[i * 3 + 1] * 1e4) + ',' + Math.round(d.pos[i * 3 + 2] * 1e4);
-        const key = ids.map(corner).sort().join('|');
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const role = d.roles[t / 3];
-        if (!byRole.has(role)) byRole.set(role, { pos: [], j: [], w: [] });
-        const g = byRole.get(role);
-        for (const i of ids) {
-          g.pos.push(mp[i * 3], mp[i * 3 + 1], mp[i * 3 + 2]);
-          for (let k = 0; k < 4; k++) { g.j.push(d.joints[i * 4 + k]); g.w.push(d.weights[i * 4 + k] / 255); }
+      const d = decode(piece);
+      if (!d.uv) continue;
+      const mp = posOf(d, pd), nv = d.pos.length / 3, kept = [];
+      for (let t = 0; t < d.index.length; t += 3) if (!skip(slot, d, t / 3)) kept.push(t);
+      // smooth normals, welded across uv seams (same position = same normal), as the designer draws
+      const weld = new Map(), wid = new Int32Array(nv);
+      for (let v = 0; v < nv; v++) {
+        const k = Math.round(mp[v * 3] * 2e4) + ',' + Math.round(mp[v * 3 + 1] * 2e4) + ',' + Math.round(mp[v * 3 + 2] * 2e4);
+        if (!weld.has(k)) weld.set(k, weld.size);
+        wid[v] = weld.get(k);
+      }
+      const accN = new Float32Array(weld.size * 3);
+      for (const t of kept) {
+        const a = d.index[t] * 3, b = d.index[t + 1] * 3, c = d.index[t + 2] * 3;
+        const ux = mp[b] - mp[a], uy = mp[b + 1] - mp[a + 1], uz = mp[b + 2] - mp[a + 2], wx = mp[c] - mp[a], wy = mp[c + 1] - mp[a + 1], wz = mp[c + 2] - mp[a + 2];
+        const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+        for (let q = 0; q < 3; q++) { const o = wid[d.index[t + q]] * 3; accN[o] += nx; accN[o + 1] += ny; accN[o + 2] += nz; }
+      }
+      for (const t of kept) {
+        const role = d.roles[t / 3], key = piece.tex ? 'piece:' + slot : role;
+        if (!groups.has(key)) groups.set(key, { name: piece.tex ? piece.id || slot : role, role, slot, piece, pos: [], nrm: [], uv: [], j: [], w: [], index: [], remap: new Map() });
+        const g = groups.get(key);
+        for (let q = 0; q < 3; q++) {
+          const i = d.index[t + q], rk = piece.id + ':' + slot + ':' + i;
+          let ni = g.remap.get(rk);
+          if (ni === undefined) {
+            ni = g.pos.length / 3;
+            g.remap.set(rk, ni);
+            const o = wid[i] * 3, l = Math.hypot(accN[o], accN[o + 1], accN[o + 2]) || 1;
+            g.pos.push(mp[i * 3], mp[i * 3 + 1], mp[i * 3 + 2]);
+            g.nrm.push(accN[o] / l, accN[o + 1] / l, accN[o + 2] / l);
+            g.uv.push(d.uv[i * 2], d.uv[i * 2 + 1]);
+            for (let k = 0; k < 4; k++) { g.j.push(d.joints[i * 4 + k]); g.w.push(d.weights[i * 4 + k] / 255); }
+          }
+          g.index.push(ni);
         }
       }
     }
+    return [...groups.values()];
+  }
+
+  // Textures for a textured glTF, baked to the person's colours. glTF has one base colour factor
+  // (at most 1) per material, so the colour over the texture's mean, and the mask's second colour,
+  // go into the image itself: linear(pixel) x colour / mean, as the designer's shader does.
+  const fileCache = new Map();
+  const verQ = () => { const q = typeof document !== 'undefined' && [...document.scripts].find((x) => /person-designs\.js/.test(x.src)); return q && q.src.indexOf('?') > 0 ? q.src.slice(q.src.indexOf('?')) : ''; };
+  function fetchBytes(src) {
+    if (!fileCache.has(src)) fileCache.set(src, fetch(src + verQ()).then((r) => { if (!r.ok) throw new Error(src + ': ' + r.status); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)));
+    return fileCache.get(src);
+  }
+  const mimeOf = (src) => (/\.png$/i.test(src) ? 'image/png' : 'image/jpeg');
+  async function pixelsOf(src, w, h) {
+    const bytes = await fetchBytes(src), bmp = await createImageBitmap(new Blob([bytes], { type: mimeOf(src) }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const cv = document.createElement('canvas');
+    cv.width = w || bmp.width; cv.height = h || bmp.height;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    return { data: cx.getImageData(0, 0, cv.width, cv.height), cv, cx };
+  }
+  const LIN8 = Float32Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  const toS8 = (x) => { x = Math.max(0, Math.min(1, x)); return Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055)); };
+  async function bake(src, maskSrc, c1, c2, mean, keepAlpha) {
+    const { data, cv, cx } = await pixelsOf(src), px = data.data;
+    const mk = maskSrc ? (await pixelsOf(maskSrc, cv.width, cv.height)).data.data : null;
+    const f1 = [0, 1, 2].map((k) => c1[k] / mean[k]), f2 = c2 ? [0, 1, 2].map((k) => c2[k] / mean[k]) : f1;
+    // a LUT per channel and colour: 256 x 6 entries instead of a pow per pixel
+    const lut = [f1, f2].map((f) => [0, 1, 2].map((k) => Uint8Array.from({ length: 256 }, (_, i) => toS8(LIN8[i] * f[k]))));
+    for (let i = 0; i < px.length; i += 4) {
+      const L = lut[mk && mk[i] >= 128 ? 1 : 0];
+      px[i] = L[0][px[i]]; px[i + 1] = L[1][px[i + 1]]; px[i + 2] = L[2][px[i + 2]];
+      if (!keepAlpha) px[i + 3] = 255;
+    }
+    cx.putImageData(data, 0, 0);
+    const type = keepAlpha ? 'image/png' : 'image/jpeg';
+    const blob = await new Promise((res) => cv.toBlob(res, type, 0.92));
+    return { mime: type, bytes: new Uint8Array(await blob.arrayBuffer()) };
+  }
+  // the materials of the textured groups: [{group, mat (glTF material without textures), images: {baseColor, normal}}]
+  async function glbLook(pd, groups) {
+    const K = kit(), pal = PD.palette(pd), out = [];
+    const raw = async (src) => ({ mime: mimeOf(src), bytes: await fetchBytes(src) });
+    for (const g of groups) {
+      const c = pal[g.role] || pal.top || [0.5, 0.5, 0.5], piece = g.piece, slot = g.slot;
+      const mat = { name: g.name, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.85 } }, images = {};
+      if (piece && piece.tex) {
+        const T = piece.tex, mean = T.mean || [0.5, 0.5, 0.5], [r1, r2] = ROLE_PAIR[slot] || [g.role, g.role];
+        const c1 = pal[r1] || c, c2 = pal[r2] || c1;
+        images.baseColor = await bake(T.map, T.mask, c1, T.mask ? c2 : null, mean, !!T.alpha);
+        if (T.normal) { images.normal = await raw(T.normal); mat.normalScale = T.normalScale || 1; }
+        if (T.alpha) { mat.alphaMode = 'MASK'; mat.alphaCutoff = T.alpha; }
+        mat.pbrMetallicRoughness.roughnessFactor = slot === 'hair' ? 0.6 : slot === 'shoes' ? 0.55 : 0.88;
+      } else if (g.role === 'skin' && K.textures.skin) {
+        images.baseColor = await bake(K.textures.skin.src, null, c, null, K.textures.skin.mean || [0.5, 0.35, 0.3], false);
+        mat.doubleSided = false;
+        mat.pbrMetallicRoughness.roughnessFactor = 0.62;
+      } else if ((g.role === 'sclera' || g.role === 'eyes') && K.textures[g.role]) {
+        images.baseColor = await raw(K.textures[g.role].src);
+        mat.doubleSided = false;
+        mat.pbrMetallicRoughness.roughnessFactor = 0.25;
+      } else if ((g.role === 'brow' || g.role === 'lash') && K.textures[g.role]) {
+        images.baseColor = await raw(K.textures[g.role].src);
+        mat.pbrMetallicRoughness.baseColorFactor = [c[0], c[1], c[2], 1];
+        mat.alphaMode = 'MASK'; mat.alphaCutoff = 0.35;
+      } else mat.pbrMetallicRoughness.baseColorFactor = [c[0], c[1], c[2], 1];
+      out.push({ group: g, mat, images });
+    }
+    return out;
+  }
+
+  // A rigged glTF of a person (bind pose T-pose, skeleton, weights, the Stand pose and every loaded
+  // clip). Flat colours per role; PD.riggedGlbTextured adds the textures (browser only).
+  PD.riggedGlb = function (pd) { return glbOf(pd, null); };
+  PD.riggedGlbTextured = async function (pd) {
+    if (!PD.ready() || !pd) return null;
+    const K = kit();
+    if (!K.textures || typeof document === 'undefined' || typeof createImageBitmap === 'undefined') return glbOf(pd, null);
+    const groups = glbGroups(pd, true);
+    if (!groups.length) return glbOf(pd, null);
+    return glbOf(pd, { groups, look: await glbLook(pd, groups) });
+  };
+  function glbOf(pd, look) {
+    if (!PD.ready() || !pd) return null;
+    const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), bones = F.bones;
+    const pal = PD.palette(pd), s = PD.heightOf(pd) / F.height;
+    const groups = look ? look.groups : glbGroups(pd, null);
     const parts = [], views = [], accessors = [];
     let offset = 0;
     const view = (typed, target) => {
@@ -824,18 +952,38 @@
       return views.length - 1;
     };
     const acc = (typed, type, extra) => { accessors.push(Object.assign({ bufferView: view(typed, extra && extra.target), componentType: extra.ct, count: extra.count, type }, extra.more || {})); return accessors.length - 1; };
-    const materials = [], prims = [];
-    for (const [role, g] of byRole) {
+    const materials = [], prims = [], images = [], textures = [], imageOf = new Map();
+    const texOf = (im) => {
+      if (!imageOf.has(im)) {
+        images.push({ bufferView: view(im.bytes), mimeType: im.mime });
+        textures.push({ source: images.length - 1, sampler: 0 });
+        imageOf.set(im, textures.length - 1);
+      }
+      return { index: imageOf.get(im) };
+    };
+    groups.forEach((g, gi) => {
       const n = g.pos.length / 3, pos = new Float32Array(g.pos);
       const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
       for (let i = 0; i < pos.length; i++) { mn[i % 3] = Math.min(mn[i % 3], pos[i]); mx[i % 3] = Math.max(mx[i % 3], pos[i]); }
-      const P = acc(pos, 'VEC3', { ct: 5126, count: n, target: 34962, more: { min: mn, max: mx } });
-      const J = acc(new Uint8Array(g.j), 'VEC4', { ct: 5121, count: n, target: 34962 });
-      const W = acc(new Float32Array(g.w), 'VEC4', { ct: 5126, count: n, target: 34962 });
-      const c = pal[role] || [0.5, 0.5, 0.5];
-      materials.push({ name: role, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [c[0], c[1], c[2], 1], metallicFactor: 0, roughnessFactor: 0.9 } });
-      prims.push({ attributes: { POSITION: P, JOINTS_0: J, WEIGHTS_0: W }, material: materials.length - 1, mode: 4 });
-    }
+      const attributes = { POSITION: acc(pos, 'VEC3', { ct: 5126, count: n, target: 34962, more: { min: mn, max: mx } }) };
+      if (g.nrm) attributes.NORMAL = acc(new Float32Array(g.nrm), 'VEC3', { ct: 5126, count: n, target: 34962 });
+      if (g.uv) attributes.TEXCOORD_0 = acc(new Float32Array(g.uv), 'VEC2', { ct: 5126, count: n, target: 34962 });
+      attributes.JOINTS_0 = acc(new Uint8Array(g.j), 'VEC4', { ct: 5121, count: n, target: 34962 });
+      attributes.WEIGHTS_0 = acc(new Float32Array(g.w), 'VEC4', { ct: 5126, count: n, target: 34962 });
+      const prim = { attributes, material: materials.length, mode: 4 };
+      if (g.index) prim.indices = acc(n > 65535 ? new Uint32Array(g.index) : new Uint16Array(g.index), 'SCALAR', { ct: n > 65535 ? 5125 : 5123, count: g.index.length, target: 34963 });
+      if (look) {
+        const L = look.look[gi], m = clone(L.mat), ns = m.normalScale;
+        delete m.normalScale;
+        if (L.images.baseColor) m.pbrMetallicRoughness.baseColorTexture = texOf(L.images.baseColor);
+        if (L.images.normal) m.normalTexture = Object.assign(texOf(L.images.normal), ns && ns !== 1 ? { scale: ns } : {});
+        materials.push(m);
+      } else {
+        const c = pal[g.role] || [0.5, 0.5, 0.5];
+        materials.push({ name: g.role, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [c[0], c[1], c[2], 1], metallicFactor: 0, roughnessFactor: 0.9 } });
+      }
+      prims.push(prim);
+    });
     // nodes: 0 = the person (carries the height scale), 1 = the mesh, 2.. = bones
     const wb = worlds(frame, 'bind');
     const ibm = new Float32Array(bones.length * 16);
@@ -894,13 +1042,14 @@
     if (tail) { parts.push(new Uint8Array(tail)); offset += tail; }
     const json = {
       asset: { version: '2.0', generator: 'Open World Map Builder · Person Builder' },
-      extras: { personDesign: clone(pd), frame, kit: kit().format + '@' + kit().version, colors: Object.assign(PD.defaultColors(), pd.colors || {}), note: 'Bind pose is a T-pose; the Stand clip is the pose the map shows; the other clips (Idle, Walk, Run...) are in place, extras.speed is the ground speed in m/s at the kit height (scale it by the root scale). Materials are named after colour roles.' },
+      extras: { personDesign: clone(pd), frame, kit: kit().format + '@' + kit().version, colors: Object.assign(PD.defaultColors(), pd.colors || {}), note: 'Bind pose is a T-pose; the Stand clip is the pose the map shows; the other clips (Idle, Walk, Run...) are in place, extras.speed is the ground speed in m/s at the kit height (scale it by the root scale). ' + (look ? 'Materials are named after the piece (textured, colours baked into the image) or the body colour role.' : 'Materials are named after colour roles.') },
       scene: 0, scenes: [{ name: pd.name || 'Person', nodes: [0] }], nodes,
       meshes: [{ name: pd.name || 'Person', primitives: prims }],
       skins: [{ name: frame + ' skeleton', joints: bones.map((_, i) => 2 + i), inverseBindMatrices: IBM, skeleton: 2 }],
       animations,
       materials, accessors, bufferViews: views, buffers: [{ byteLength: offset }],
     };
+    if (images.length) Object.assign(json, { images, textures, samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }] });
     const enc = new TextEncoder();
     let jb = enc.encode(JSON.stringify(json));
     const jpad = (4 - (jb.length % 4)) % 4;

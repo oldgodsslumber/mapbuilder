@@ -19,7 +19,11 @@
 > - Look: the designer and Walk Around draw a textured, smooth-shaded mesh (`PD.textured`: the skin
 >   texture times skin colour / the texture's mean, eye textures, alpha-tested eyebrows and lashes).
 >   The map still draws flat colours (lod 1, ~4,000 triangles; lod 2, ~1,200), with a per-triangle
->   rgb `tint` baked from the skin texture. The rigged glTF export is still flat colours per role.
+>   rgb `tint` baked from the skin texture. The rigged glTF export (`PD.riggedGlbTextured`, used by
+>   the map export) is textured too: smooth normals, uvs, normal maps, alpha-masked hair, brows and
+>   lashes, and each piece's colours baked into its image (glTF has one colour factor, at most 1,
+>   per material, so colour / mean and the mask's second colour can't stay separate).
+>   `PD.riggedGlb` is still the flat version (no browser needed).
 > - Clips: `tools/ual/clips.js` (the Quaternius clips, as `tools/person_clips.py` made them) on
 >   `tools/ual/skeleton.json` are retargeted per frame: each bone's world turn from the mannequin's
 >   T-pose, applied to the MakeHuman A-pose after lining the bones up (direction; hands and fingers

@@ -417,8 +417,10 @@ manifest.json   Every style name the map uses (wall materials, window styles, ro
                 species, road surfaces...). Map each name to a real asset in the engine.
 tiles.json      256 m streaming tiles and what each one holds.
 ${hasGlb ? 'blockout.glb    The 3D view as a glTF model, for a quick look at scale and layout.\n' : ''}people/         One rigged glTF per person design (people/<design id>.glb): skeleton, skin
-                weights, a material per colour role (skin, hair, top...) and a one-frame
-                "Stand" clip, the pose the map shows. The bind pose is a T-pose. Placed people
+                weights, textures with the person's colours baked in (a material per garment
+                or hairstyle, the body's by colour role: skin, eyes...), a "Stand" clip (the
+                pose the map shows) and the animations (Idle, Walk, Run...). The bind pose is
+                a T-pose. Placed people
                 are world.json > objects with resolved.person and resolved.model.
 
 Coordinates in the JSON files
@@ -564,7 +566,7 @@ Trees
     const PDm = MB.personDesigns;
     if (PDm && PDm.ready() && (D.world.personDesigns || []).length && PDm.loadClips) await PDm.loadClips(); // walk, run... go into each model
     if (PDm && PDm.ready()) for (const pd of D.world.personDesigns || []) {
-      const buf = PDm.riggedGlb(pd);
+      const buf = PDm.riggedGlbTextured ? await PDm.riggedGlbTextured(pd) : PDm.riggedGlb(pd);
       if (buf) files.push({ path: 'people/' + pd.id + '.glb', data: new Uint8Array(buf) });
     }
     files.push({ path: 'README.txt', data: enc.encode(README(D.world.meta.name || 'Map', !!opts.glb)) });
