@@ -46,6 +46,8 @@
   Tn.FINE = FINE;
   Tn.TILE = TS * FINE;
   let tiles = new Map(); // tileKey(ix, iy) -> Float32Array(TS * TS), row 0 = south
+  const tileDirty = new Set(); // tiles changed since they were last encoded for saving
+  const tileSaved = new Map(); // tileKey -> {png16, min, max} as last encoded
   const tileKey = (ix, iy) => (ix + 32768) * 65536 + (iy + 32768);
   const keyTile = (k) => [Math.floor(k / 65536) - 32768, (k % 65536) - 32768];
   // detail is kept when the base is coarser than it (and lines up with its lattice)
@@ -149,6 +151,7 @@
           tiles.set(k, t);
         }
         for (let fj = b0; fj <= b1; fj++) t.set(A.subarray((fj - fj0) * W + a0 - fi0, (fj - fj0) * W + a1 - fi0 + 1), (fj - ty * TS) * TS + a0 - tx * TS);
+        tileDirty.add(k);
       }
     }
     // the base samples the window covers take its heights
@@ -225,6 +228,7 @@
           const v = sign > 0 ? now : was;
           if (v) tiles.set(k, v.slice());
           else tiles.delete(k);
+          tileDirty.add(k);
         }
       }
       first = false;
@@ -248,6 +252,7 @@
     if (cap) for (const [k, was] of cap) {
       if (was) tiles.set(k, was);
       else tiles.delete(k);
+      tileDirty.add(k);
     }
   }
   Tn.release = (before) => captures.delete(before);
@@ -366,9 +371,13 @@
       }
       const png = toBase64(await Tn.encodePng16(vals, N, N));
       if (meta !== m) return; // another map was opened meanwhile
+      const det = await encodeTiles();
+      if (meta !== m) return;
       m.heightmapPng16 = png;
       m.minHeight = lo;
       m.maxHeight = hi;
+      if (det) m.detail = det;
+      else delete m.detail;
       D.poke('terrain');
     })();
     try {
@@ -378,6 +387,65 @@
     }
   };
   Tn.saved = () => !encodeTimer && !encoding;
+  // The detail tiles for world.terrain.detail: {tiles: {"ix,iy": {png16, min, max}}}, each a
+  // 128×128 16-bit PNG (north at the top) over its own height range. Only changed tiles are
+  // encoded again. null when there are none.
+  async function encodeTiles() {
+    if (!tiles.size) {
+      tileSaved.clear();
+      tileDirty.clear();
+      return null;
+    }
+    for (const k of [...tileSaved.keys()]) if (!tiles.has(k)) tileSaved.delete(k);
+    const work = [...tiles.keys()].filter((k) => tileDirty.has(k) || !tileSaved.has(k));
+    for (const k of work) tileDirty.delete(k);
+    await Promise.all(work.map(async (k) => {
+      const t = tiles.get(k).slice(); // as it is now: an edit during the await marks it dirty again
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < t.length; i++) {
+        if (t[i] < lo) lo = t[i];
+        if (t[i] > hi) hi = t[i];
+      }
+      lo = Math.floor(lo * 100) / 100;
+      hi = Math.max(lo + 0.5, Math.ceil(hi * 100) / 100);
+      const vals = new Uint16Array(TS * TS), q = 65535 / (hi - lo);
+      for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) vals[j * TS + i] = Math.round((t[(TS - 1 - j) * TS + i] - lo) * q);
+      tileSaved.set(k, { png16: toBase64(await Tn.encodePng16(vals, TS, TS)), min: lo, max: hi });
+    }));
+    const out = {};
+    for (const k of [...tiles.keys()].sort((a, b) => a - b)) {
+      const v = tileSaved.get(k);
+      if (v) out[keyTile(k).join()] = v;
+    }
+    return { tiles: out };
+  }
+  // Read world.terrain.detail back into tiles, then give the base samples under them the tiles'
+  // heights (each was rounded to its own range; the tile is the truth).
+  async function decodeTiles(det) {
+    const list = Object.entries((det && det.tiles) || {});
+    const out = new Map(), saved = new Map();
+    await Promise.all(list.map(async ([name, v]) => {
+      const [ix, iy] = name.split(',').map(Number);
+      if (!Number.isInteger(ix) || !Number.isInteger(iy) || !v || !v.png16) return;
+      const img = await Tn.decodePng16(fromBase64(v.png16));
+      if (img.w !== TS || img.h !== TS) throw new Error(`Detail tile ${name} is ${img.w}×${img.h}, expected ${TS}×${TS}`);
+      const t = new Float32Array(TS * TS), q = (v.max - v.min) / 65535;
+      for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) t[j * TS + i] = v.min + img.values[(TS - 1 - j) * TS + i] * q;
+      const k = tileKey(ix, iy);
+      out.set(k, t);
+      saved.set(k, v);
+    }));
+    return { out, saved };
+  }
+  function baseFromTiles() {
+    const e = fineExt(), k = meta.sampleMeters / FINE;
+    for (const [key, t] of tiles) {
+      const [tx, ty] = keyTile(key);
+      const bi0 = Math.max(0, Math.ceil((tx * TS - e[0]) / k)), bi1 = Math.min(N - 1, Math.floor((tx * TS + TS - 1 - e[0]) / k));
+      const bj0 = Math.max(0, Math.ceil((ty * TS - e[1]) / k)), bj1 = Math.min(N - 1, Math.floor((ty * TS + TS - 1 - e[1]) / k));
+      for (let j = bj0; j <= bj1; j++) for (let i = bi0; i <= bi1; i++) H[j * N + i] = t[(e[1] + j * k - ty * TS) * TS + e[0] + i * k - tx * TS];
+    }
+  }
 
   async function load() {
     // a save still pending from the previous map must not fire into this one
@@ -389,6 +457,8 @@
     tiles = new Map();
     gtiles = new Map();
     captures.clear();
+    tileDirty.clear();
+    tileSaved.clear();
     grade.G = null;
     grade.pads.clear();
     dems.clear();
@@ -408,6 +478,15 @@
         for (let j = 0; j < N; j++) {
           const src = (N - 1 - j) * N, dst = j * N;
           for (let i = 0; i < N; i++) H[dst + i] = lo + img.values[src + i] * k;
+        }
+        if (m.detail && detail()) {
+          const { out, saved } = await decodeTiles(m.detail);
+          if (meta !== m) return;
+          tiles = out;
+          tileDirty.clear();
+          tileSaved.clear();
+          for (const [k, v] of saved) tileSaved.set(k, v);
+          baseFromTiles();
         }
       } catch (e) {
         console.error('Could not read the terrain heightmap', e);
@@ -464,6 +543,7 @@
     const set = (a, o, t) => {
       H = a;
       tiles = t;
+      for (const k of t.keys()) tileDirty.add(k);
       Object.assign(meta, { sampleMeters: o.sampleMeters, originX: o.originX, originY: o.originY });
       changedAll();
       scheduleEncode();

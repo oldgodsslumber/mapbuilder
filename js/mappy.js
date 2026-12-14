@@ -266,6 +266,17 @@
       files.push({ path: TERRAIN_PNG, data: M.fromBase64(w.terrain.heightmapPng16) });
       w.terrain = Object.assign({}, w.terrain, { heightmapPng16: null, heightmapFile: TERRAIN_PNG });
     }
+    // 2 m detail tiles (maps over 2 km): one PNG each beside the heightmap
+    if (w.terrain && w.terrain.detail && w.terrain.detail.tiles) {
+      const tl = {};
+      for (const [name, v] of Object.entries(w.terrain.detail.tiles)) {
+        if (!v || !v.png16) continue;
+        const path = 'terrain/detail/' + name.replace(',', '_') + '.png';
+        files.push({ path, data: M.fromBase64(v.png16) });
+        tl[name] = { file: path, min: v.min, max: v.max };
+      }
+      w.terrain = Object.assign({}, w.terrain, { detail: Object.assign({}, w.terrain.detail, { tiles: tl }) });
+    }
     const thumbBytes = opts.thumbnail === false ? null : await thumbnail(opts.thumbnail === 'fresh');
     if (thumbBytes) files.push({ path: 'thumbnail.png', data: thumbBytes });
     const map = enc.encode(swap.size ? JSON.stringify(w, (k, v) => (typeof v === 'string' && swap.has(v) ? swap.get(v) : v)) : JSON.stringify(w));
@@ -307,6 +318,15 @@
       const png = files.get(world.terrain.heightmapFile);
       world.terrain = Object.assign({}, world.terrain, { heightmapPng16: png ? M.toBase64(png) : null });
       delete world.terrain.heightmapFile;
+    }
+    if (world.terrain && world.terrain.detail && world.terrain.detail.tiles) {
+      const tl = {};
+      for (const [name, v] of Object.entries(world.terrain.detail.tiles)) {
+        const png = v && v.file ? files.get(v.file) : null;
+        if (png) tl[name] = { png16: M.toBase64(png), min: v.min, max: v.max };
+        else if (v && v.png16) tl[name] = v;
+      }
+      world.terrain.detail = Object.assign({}, world.terrain.detail, { tiles: tl });
     }
     return { world, manifest, files };
   };
