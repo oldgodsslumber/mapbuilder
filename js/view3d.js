@@ -2495,7 +2495,7 @@
   }
   // What a sit-down restaurant is inside, for the same building every time: a bar and tables (7),
   // a diner (11) or a pizzeria (12). The Northeast leans to diners.
-  const NE = ['classic-northeast-urban', 'coastal-new-england', 'old-town-marblehead'];
+  const NE = ['classic-northeast-urban', 'coastal-new-england', 'northeast-colonial'];
   function restaurantKind(seed, biome) {
     const t = B.rng(seed, 'cuisine')(), ne = NE.includes(biome);
     return t < (ne ? 0.42 : 0.25) ? 11 : t < (ne ? 0.72 : 0.55) ? 12 : 7;
@@ -2874,7 +2874,7 @@
         const signs = !F('blade-sign') || len < 4 ? [] : bays ? bays.filter((u) => u.s.sign).map((u) => ({ trade: u.trade, k: u.k, o: (u.left ? u.x0 + 0.3 : u.x1 - 0.3) - len / 2, sg: 1 })) : [{ trade: r.trade || 'bank', k: 0, o: Math.max(0, len / 2 - 0.95), sg: (b.seed | 0) % 2 ? 1 : -1 }];
         for (const sgn of signs) {
           // a painted board hanging from an iron bracket over the walk, in its trade's colours
-          // (an Old Town shop, each of a row of shops, or a bank)
+          // (a Northeast Colonial shop, each of a row of shops, or a bank)
           const [boardC, letterC] = B.tradeSign(b, sgn.trade, sgn.k);
           const sg = sgn.sg, o = sgn.o, za = z0 + Math.min(fh, 4.2) + 0.72;
           const at = (out) => [mx + tx * sg * o + nx * out, my + ty * sg * o + ny * out];
@@ -3035,12 +3035,12 @@
     };
     // In a house the rooms upstairs are bedrooms, not living rooms: its upper windows say so.
     const house = (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
-    // An old-fashioned business (in Old Town, or one with sash windows upstairs) has painted wood
+    // An old-fashioned business (in Northeast Colonial, or one with sash windows upstairs) has painted wood
     // doors, and often a transom of small lights over its big shop windows; the rest are plate
     // glass in aluminium. Either way its door is a pair of glass doors.
-    const oldShop = r.biome === 'old-town-marblehead' || !!PANES[r.windowStyle];
+    const oldShop = r.biome === 'northeast-colonial' || !!PANES[r.windowStyle];
     const chain = ['fastfood', 'donut', 'gas', 'convenience', 'pharmacy', 'bank'].includes(chr); // chains keep plain plate glass
-    const shopRng = B.rng(seed, 'shopfront'), transom = oldShop && !chain && shopRng() < (r.biome === 'old-town-marblehead' ? 0.5 : 0.3);
+    const shopRng = B.rng(seed, 'shopfront'), transom = oldShop && !chain && shopRng() < (r.biome === 'northeast-colonial' ? 0.5 : 0.3);
     const shopDoorK = oldShop ? col(SHOP_DOOR_PAINT[Math.floor(shopRng() * SHOP_DOOR_PAINT.length)]) : col(0x8b8e94);
     // a row of shops (r.shops): each shop's ground-floor glass carries its own trade (TRADE_USE above)
     let useOver = null;
@@ -3104,7 +3104,7 @@
         const hasDoor = lower && i === doorI, doorD = hasDoor && spot ? spot.d : len / 2, centred = Math.abs(doorD - len / 2) < 0.3;
         const plan = wallColumns({ len, role, kind, spacing: spec[2], door: hasDoor && centred, party, seed, wall: i });
         const H = part.floors * fh;
-        // A row of shops along the front (Old Town's): between pilasters, each shop is glass from a
+        // A row of shops along the front (Northeast Colonial's): between pilasters, each shop is glass from a
         // low stall riser to its name board, wall to wall, a glass door at one end, a transom of
         // small lights across the top. What is behind each one's glass is its own trade.
         const shopRow = isFront && r.shops && r.shops.length ? shopBays(r.shops, len) : null;
@@ -7102,7 +7102,7 @@
           float use = floor(vWi.z + 0.0005), bv = fract(vWi.z) * 10.0;
           // shops of one trade: 6 fast food, 7 restaurant, 9 shelves only (convenience store, pharmacy),
           // 10 coffee and donuts, 11 diner, 12 pizzeria
-          // Old Town's trades: 13 antiques (trade 8), 14 boutique (clothes, 1), 15 marine supply (9),
+          // Northeast Colonial's trades: 13 antiques (trade 8), 14 boutique (clothes, 1), 15 marine supply (9),
           // 16 realtor (an office with listings in the window), 17 a banking hall (10)
           float realtor = step(15.5, use) * step(use, 16.5);
           float forceTrade = use > 16.5 ? 10.0 : use > 15.5 ? -1.0 : use > 14.5 ? 9.0 : use > 13.5 ? 1.0 : use > 12.5 ? 8.0 :

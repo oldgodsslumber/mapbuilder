@@ -108,7 +108,7 @@
     const clear = (pu, pv, pad) => inLot(pu, pv) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35) && !wet(...world(pu, pv));
     const rectClear = (rc, pad) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1], [(rc.u0 + rc.u1) / 2, (rc.v0 + rc.v1) / 2]].every(([pu, pv]) => clear(pu, pv, pad)) && !trees.some((t) => t[0] > rc.u0 - 0.6 && t[0] < rc.u1 + 0.6 && t[1] > rc.v0 - 0.6 && t[1] < rc.v1 + 0.6);
 
-    const biome = r.biome || '', oldTown = biome === 'old-town-marblehead', grand = type.id === 'mansion' || !!type.grand;
+    const biome = r.biome || '', colonial = biome === 'northeast-colonial', grand = type.id === 'mansion' || !!type.grand;
     const party = !!(type.setbacks && type.setbacks.side === 0);
     // a roomy property (yard.js: an estate's lot, a mansion): a bigger deck, a grill station, a fire pit
     const roomy = MB.yard && MB.yard.porches ? !!MB.yard.porches(b).roomy : grand;
@@ -119,9 +119,9 @@
     // the back yard: the lot line behind a cut across the lot, closed against the house; the cut
     // stays behind the end of the driveway so the fence never crosses it
     const backStyle = grand ? weighted([['hedge-tall', 3], ['brick-wall', 2], ['stone-wall', 2], ['wrought-iron', 1]])
-      : oldTown ? weighted([['privacy', 3], ['picket', 3], ['stone-wall', 1.5], ['hedge-low', 1], ['brick-wall', 1]])
+      : colonial ? weighted([['privacy', 3], ['picket', 3], ['stone-wall', 1.5], ['hedge-low', 1], ['brick-wall', 1]])
         : weighted([['privacy', 5], ['chain-link', 2], ['picket', 1.5], ['split-rail', 1], ['hedge-tall', 1], ['ranch', 0.7]]);
-    if (back > 3 && rng() < (grand ? 0.75 : party ? 0.8 : oldTown ? 0.6 : 0.55)) {
+    if (back > 3 && rng() < (grand ? 0.75 : party ? 0.8 : colonial ? 0.6 : 0.55)) {
       let cut = be.v0 + (be.v1 - be.v0) * (0.35 + rng() * 0.3);
       if (drive) cut = Math.max(cut, drive.v1 + 0.4);
       if (cut < le.v1 - 2.5) {
@@ -141,9 +141,9 @@
       }
     }
     // the street front: low and see-through, broken for the walk and the driveway
-    if (!party && front >= 2.6 && rng() < (grand ? 0.6 : oldTown ? 0.45 : 0.28)) {
+    if (!party && front >= 2.6 && rng() < (grand ? 0.6 : colonial ? 0.45 : 0.28)) {
       const style = grand ? weighted([['stone-wall', 3], ['wrought-iron', 2], ['hedge-low', 2]])
-        : oldTown ? weighted([['picket', 5], ['wrought-iron', 2], ['stone-wall', 1.5], ['hedge-low', 1]])
+        : colonial ? weighted([['picket', 5], ['wrought-iron', 2], ['stone-wall', 1.5], ['hedge-low', 1]])
           : weighted([['picket', 4], ['hedge-low', 2], ['split-rail', 1.5], ['ranch', 1]]);
       const vF = 0.45, gaps = [];
       if (walk) gaps.push([walk.u0 - 0.35, walk.u1 + 0.35]);
@@ -223,7 +223,7 @@
     const bpc = porches.find((pc) => !pc.pa.front), deckBack = !!bpc && bpc.pa.style === 'deck';
     if (back > 4.5 && (deckBack ? roomy && back > bpc.pa.dp + 8 : rng() < (grand ? 0.9 : 0.72))) {
       const set = deckBack ? 'firepit' : weighted([['dining', 5], ['loungers', 2], ['bench', 1], ['firepit', roomy ? 2.5 : 0]]);
-      const mat = set === 'firepit' ? weighted([['flag', 3], ['brick', 2], ['concrete', 1]]) : grand ? weighted([['flag', 3], ['brick', 2], ['deck', 1]]) : oldTown ? weighted([['brick', 3], ['flag', 2], ['deck', 1]]) : weighted([['concrete', 3], ['deck', 3], ['brick', 1.5], ['flag', 1.5]]);
+      const mat = set === 'firepit' ? weighted([['flag', 3], ['brick', 2], ['concrete', 1]]) : grand ? weighted([['flag', 3], ['brick', 2], ['deck', 1]]) : colonial ? weighted([['brick', 3], ['flag', 2], ['deck', 1]]) : weighted([['concrete', 3], ['deck', 3], ['brick', 1.5], ['flag', 1.5]]);
       // the back door (yard.js): the patio is laid where it opens, and nothing stands on its steps
       // (on the walls the house is built with: a house in wings keeps its doors on its main part)
       const bfp = MB.yard && MB.yard.built ? MB.yard.built(b).resolved.footprint : fp;
@@ -310,7 +310,7 @@
     // a border along the back of the lot: flowers with shrubs set into it, in stretches so a yard
     // tree or the patio only breaks the stretch it stands in
     let border = false;
-    if (back > 6 && rng() < (grand ? 0.8 : oldTown ? 0.6 : 0.45)) {
+    if (back > 6 && rng() < (grand ? 0.8 : colonial ? 0.6 : 0.45)) {
       const bv1 = le.v1 - 0.45, bv0 = bv1 - (1.0 + rng() * 0.6), u0 = le.u0 + 0.5, u1 = le.u1 - 0.5;
       const bflowers = [];
       for (let i = 0, n = 2 + Math.floor(rng() * 3); i < n; i++) bflowers.push(pick(FLOWERS));

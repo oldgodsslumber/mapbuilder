@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 30;
+  const VERSION = 31;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -73,7 +73,42 @@
   }
 
   // One function per version bump: MIGRATIONS[1] turns a version-1 world into version 2, and so on.
+  // The default style library as migrations before world version 31 knew it: the pack now called
+  // Northeast Colonial under its old ids (Old Town Marblehead). Migration 30 -> 31 renames them.
+  const legacyLibrary = () => {
+    let j = JSON.stringify(MB.defaults.styleLibrary());
+    for (const [o, n] of Object.entries(MB.defaults.renamed)) j = j.split('"' + n + '"').join('"' + o + '"');
+    return JSON.parse(j);
+  };
   const MIGRATIONS = {
+    // 30 -> 31: the regional pack called Old Town Marblehead is now Northeast Colonial (it stands
+    // for colonial districts across the Northeast, not one town). Every id in the map that names
+    // the pack, its building types or its preset takes the new id; names still at their old
+    // defaults take the new names (names the map's owner changed are kept).
+    30(w) {
+      const R = MB.defaults.renamed, N = MB.defaults.renamedNames;
+      const walk = (o) => {
+        for (const k in o) {
+          const v = o[k];
+          if (typeof v === 'string') { if (R[v]) o[k] = R[v]; }
+          else if (v && typeof v === 'object') walk(v);
+        }
+      };
+      walk(w);
+      const lib = w.styleLibrary;
+      if (!lib) return;
+      for (const key of ['biomes', 'buildingTypes', 'autoZonePresets']) {
+        if (!Array.isArray(lib[key])) continue;
+        const seen = new Set();
+        lib[key] = lib[key].filter((e) => {
+          if (e && N[e.name]) e.name = N[e.name];
+          if (!e || !e.id) return true;
+          if (seen.has(e.id)) return false; // (an entry under the new id was already there)
+          seen.add(e.id);
+          return true;
+        });
+      }
+    },
     // 29 -> 30: the Devereux Beach design is split in three. Its restrooms and bench shelter were
     // sections of the café, so they moved and stood with it (on the café's ground, their pads
     // hanging over the beach). The café keeps its own outline; the restrooms and a smaller picnic
@@ -96,7 +131,7 @@
     28(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const t = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'landmark');
+      const t = legacyLibrary().buildingTypes.find((x) => x.id === 'landmark');
       if (t && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
       const packs = new Set([w.meta && w.meta.baseBiome, ...(w.biomeRegions || []).map((r) => r.biome)]);
       if (!packs.has('coastal-new-england') && !packs.has('old-town-marblehead')) return;
@@ -134,13 +169,13 @@
     26(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'golf-clubhouse');
+      const e = legacyLibrary().buildingTypes.find((x) => x.id === 'golf-clubhouse');
       if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
     },
     25(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'cne-fish-pier');
+      const e = legacyLibrary().buildingTypes.find((x) => x.id === 'cne-fish-pier');
       if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
       if ((w.buildings || []).length && (w.zones || []).some((z) => z.use === 'industrial')) {
         w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'industrial'])];
@@ -153,7 +188,7 @@
     24(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), id = 'coastal-new-england';
+      const d = legacyLibrary(), id = 'coastal-new-england';
       for (const e of d.buildingTypes) {
         if (e.id.startsWith('cne-') && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
       }
@@ -174,7 +209,7 @@
     23(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), id = 'coastal-new-england';
+      const d = legacyLibrary(), id = 'coastal-new-england';
       for (const e of d.buildingTypes) {
         if (e.id.startsWith('cne-') && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
       }
@@ -196,7 +231,7 @@
     22(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), id = 'coastal-new-england';
+      const d = legacyLibrary(), id = 'coastal-new-england';
       for (const e of d.buildingTypes) {
         if (e.id.startsWith('cne-') && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
       }
@@ -223,7 +258,7 @@
     21(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), id = 'old-town-marblehead';
+      const d = legacyLibrary(), id = 'old-town-marblehead';
       for (const tid of ['old-town-mansion', 'old-town-federal-row', 'old-town-double-house', 'old-town-office', 'old-town-brick-block']) {
         const e = d.buildingTypes.find((x) => x.id === tid);
         if (e && !lib.buildingTypes.some((x) => x.id === tid)) lib.buildingTypes.push(e);
@@ -255,7 +290,7 @@
     19(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), id = 'old-town-marblehead';
+      const d = legacyLibrary(), id = 'old-town-marblehead';
       for (const tid of ['old-town-shop', 'old-town-bank']) {
         const e = d.buildingTypes.find((x) => x.id === tid);
         if (e && !lib.buildingTypes.some((x) => x.id === tid)) lib.buildingTypes.push(e);
@@ -284,7 +319,7 @@
       const lib = w.styleLibrary;
       if (lib && Array.isArray(lib.buildingTypes)) {
         for (const id of ['civic-police-station', 'civic-hospital']) {
-          const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === id);
+          const e = legacyLibrary().buildingTypes.find((x) => x.id === id);
           if (e && !lib.buildingTypes.some((x) => x.id === id)) lib.buildingTypes.push(e);
         }
         const fire = lib.buildingTypes.find((x) => x.id === 'civic-fire-station');
@@ -303,7 +338,7 @@
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
       for (const id of ['boat-shop', 'boatbuilder', 'boat-storage', 'old-town-garage']) {
-        const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === id);
+        const e = legacyLibrary().buildingTypes.find((x) => x.id === id);
         if (e && !lib.buildingTypes.some((x) => x.id === id)) lib.buildingTypes.push(e);
       }
       if ((w.buildings || []).length) {
@@ -316,7 +351,7 @@
     16(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'donut-shop');
+      const e = legacyLibrary().buildingTypes.find((x) => x.id === 'donut-shop');
       if (e && !lib.buildingTypes.some((x) => x.id === 'donut-shop')) lib.buildingTypes.push(e);
       if ((w.buildings || []).length) {
         w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'commercial'])];
@@ -326,7 +361,7 @@
     // 15 -> 16: highway ramps, which join a highway along one side.
     15(w) {
       const types = w.styleLibrary && w.styleLibrary.roadTypes;
-      const ramp = MB.defaults.styleLibrary().roadTypes.find((t) => t.id === 'highway-ramp');
+      const ramp = legacyLibrary().roadTypes.find((t) => t.id === 'highway-ramp');
       if (types && ramp && !types.some((t) => t.id === 'highway-ramp')) {
         const at = types.findIndex((t) => t.id === 'highway');
         types.splice(at < 0 ? types.length : at + 1, 0, ramp);
@@ -336,9 +371,9 @@
     // their setback was changed by hand), and roadside hotels join low-density commercial.
     14(w) {
       const types = (w.styleLibrary && w.styleLibrary.buildingTypes) || [];
-      const h = types.find((x) => x.id === 'hotel'), nh = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'hotel');
+      const h = types.find((x) => x.id === 'hotel'), nh = legacyLibrary().buildingTypes.find((x) => x.id === 'hotel');
       if (h && h.setbacks && h.setbacks.front === MB.defaults.hotelBefore.front) Object.assign(h, { setbacks: Object.assign({}, h.setbacks, { front: nh.setbacks.front }), minLot: nh.minLot });
-      const rh = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'roadside-hotel');
+      const rh = legacyLibrary().buildingTypes.find((x) => x.id === 'roadside-hotel');
       if (rh && types.length && !types.some((x) => x.id === 'roadside-hotel')) types.push(rh);
       if ((w.buildings || []).length) {
         w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'commercial'])];
@@ -367,7 +402,7 @@
     12(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary();
+      const d = legacyLibrary();
       for (const id of ['fast-food', 'convenience-store', 'bank', 'pharmacy', 'restaurant', 'hotel', 'parking-garage']) {
         const e = d.buildingTypes.find((x) => x.id === id);
         if (e && !lib.buildingTypes.some((x) => x.id === id)) lib.buildingTypes.push(e);
@@ -391,7 +426,7 @@
     11(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary();
+      const d = legacyLibrary();
       for (const id of ['workshop', 'factory', 'distribution-center']) {
         const e = d.buildingTypes.find((x) => x.id === id);
         if (e && !lib.buildingTypes.some((x) => x.id === id)) lib.buildingTypes.push(e);
@@ -412,11 +447,11 @@
     10(w) {
       const lib = w.styleLibrary;
       if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), id = 'old-town-marblehead';
+      const d = legacyLibrary(), id = 'old-town-marblehead';
       const nb = d.biomes.find((x) => x.id === id), ob = lib.biomes.find((x) => x.id === id);
       if (!nb || !ob) return;
       if (!ob.lots) ob.lots = nb.lots;
-      if ((ob.wallColors || []).map((c) => c.v).join() === MB.defaults.oldTownBefore.wallColors) ob.wallColors = nb.wallColors;
+      if ((ob.wallColors || []).map((c) => c.v).join() === MB.defaults.colonialBefore.wallColors) ob.wallColors = nb.wallColors;
       const nt = d.buildingTypes.find((x) => x.id === 'colonial-house'), ot = lib.buildingTypes.find((x) => x.id === 'colonial-house');
       if (nt && ot && ot.tallShare == null && ot.maxDepth === 10 && ot.setbacks && ot.setbacks.side === 1.5) Object.assign(ot, { tallShare: nt.tallShare, maxDepth: nt.maxDepth, setbacks: nt.setbacks });
       const row = d.buildingTypes.find((x) => x.id === 'colonial-row');
@@ -445,7 +480,7 @@
     },
     // 1 -> 2 (M3): worlds made before biomes and building types existed get the default library.
     1(w) {
-      const seed = MB.defaults.styleLibrary();
+      const seed = legacyLibrary();
       w.styleLibrary = w.styleLibrary || {};
       for (const k of ['biomes', 'buildingTypes', 'autoZonePresets']) {
         if (!w.styleLibrary[k] || !w.styleLibrary[k].length) w.styleLibrary[k] = seed[k];
@@ -488,7 +523,7 @@
     7(w) {
       const lib = w.styleLibrary;
       if (!lib) return;
-      const d = MB.defaults.styleLibrary();
+      const d = legacyLibrary();
       const top = (key, ids) => {
         if (!Array.isArray(lib[key])) return;
         for (const id of ids) {
@@ -509,14 +544,14 @@
     5(w) {
       const types = w.styleLibrary && w.styleLibrary.roadTypes;
       if (types && !types.some((t) => t.id === 'roundabout-ring')) {
-        const ring = MB.defaults.styleLibrary().roadTypes.find((t) => t.id === 'roundabout-ring');
+        const ring = legacyLibrary().roadTypes.find((t) => t.id === 'roundabout-ring');
         if (ring) types.push(ring);
       }
     },
     3(w) {
       const types = w.styleLibrary && w.styleLibrary.roadTypes;
       if (types && !types.some((t) => t.id === 'alley' || (t.service && !t.ring))) {
-        const alley = MB.defaults.styleLibrary().roadTypes.find((t) => t.id === 'alley');
+        const alley = legacyLibrary().roadTypes.find((t) => t.id === 'alley');
         if (alley) types.splice(Math.min(1, types.length), 0, alley);
       }
     },

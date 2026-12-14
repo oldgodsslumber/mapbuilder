@@ -194,10 +194,10 @@
     const porched = house || (!!type && Array.isArray(type.porchKinds) && !!r.frontDir && r.floors <= 3);
     const rng = B.rng(b.seed | 0, 'porches');
     const pickW = (pairs) => { let t = rng() * pairs.reduce((s2, q) => s2 + q[1], 0); for (const q of pairs) if ((t -= q[1]) <= 0) return q[0]; return pairs[pairs.length - 1][0]; };
-    const oldTown = r.biome === 'old-town-marblehead', grand = !!type && (type.id === 'mansion' || !!type.grand);
+    const colonial = r.biome === 'northeast-colonial', grand = !!type && (type.id === 'mansion' || !!type.grand);
     if (y.porch && y.porch !== 'none') out.front = y.porch;
     else if (!y.porch && porched && (r.features || []).includes('porch'))
-      out.front = type && Array.isArray(type.porchKinds) ? pickW(type.porchKinds) : oldTown ? pickW([['stoop', 6], ['door', 4]]) : grand ? pickW([['door', 3], ['full', 2]]) : pickW([['door', 45], ['full', 35], ['stoop', 20]]);
+      out.front = type && Array.isArray(type.porchKinds) ? pickW(type.porchKinds) : colonial ? pickW([['stoop', 6], ['door', 4]]) : grand ? pickW([['door', 3], ['full', 2]]) : pickW([['door', 45], ['full', 35], ['stoop', 20]]);
     const rear = house ? (Y.extraDoors(b, Y.ccw(r.footprint)).find((x) => x.side === 'rear') || null) : null;
     // a roomy property (an estate's lot, a mansion) gets a bigger deck, and gets one more often
     const lot = b.lot && D.get('lots', b.lot);

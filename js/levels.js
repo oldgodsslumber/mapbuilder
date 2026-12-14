@@ -112,7 +112,7 @@
   Lv.HAND_STYLES = new Set(['covered', 'bascule', 'suspension']); // phase 4: never picked by Auto
   Lv.RAILINGS = [['', 'As the style'], ['parapet', 'Concrete parapet'], ['steel', 'Steel rail'], ['stone', 'Stone wall'], ['timber', 'Timber'], ['none', 'None']];
   Lv.STYLE_RAILING = { beam: 'parapet', truss: 'steel', girder: 'steel', arch: 'stone', trestle: 'timber', covered: 'none', bascule: 'steel', suspension: 'steel' };
-  Lv.STONE_PACKS = new Set(['old-town-marblehead', 'coastal-new-england', 'classic-northeast-urban']); // stone arches, stone portals
+  Lv.STONE_PACKS = new Set(['northeast-colonial', 'coastal-new-england', 'classic-northeast-urban']); // stone arches, stone portals
   Lv.TIMBER_PACKS = new Set(['rural-farmland', 'pacific-northwest']);
   const styleName = (id) => (Lv.BRIDGE_STYLES.find((x) => x[0] === id) || [0, id])[1];
   // where along a segment it is a bridge: [{s0, s1, mid: [x, y]}], from its profile

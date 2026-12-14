@@ -38,7 +38,7 @@ of a type is the same model, scaled), hull colour roles beyond the one tint, gea
 (traps, buoys in owner colours), and a later Boat Designer. Building our own remains the plan
 below if the bought models don't look right once they're through the pipeline.
 
-The small fishing boats (the lobster boat at the fish pier, the skiffs and dories in Old Town's
+The small fishing boats (the lobster boat at the fish pier, the skiffs and dories in Northeast Colonial's
 boatyards) are rebuilt with the detail the cars have. Each boat gets a real hull shape, a
 wheelhouse with glass, deck gear and colour roles. They are built the way `vehicles.js` builds
 cars: a short list of measurements per type, made once into triangles, and placed anywhere.
@@ -52,7 +52,7 @@ cars: a short list of measurements per type, made once into triangles, and place
   - `skiff`: an open boat with one seat;
   - `wrap`: shrink-wrapped for winter.
 - **Where boats appear.** They are only placed by the yards:
-  - Old Town's three boatyard types (repair shop, builder, storage yard);
+  - Northeast Colonial's three boatyard types (repair shop, builder, storage yard);
   - the new fish pier (one boat, set to `power`).
 
   You can't place one with the Objects tool, and they aren't in the export as boats.
@@ -211,7 +211,7 @@ lists as a checklist.
 
 1. **Fish pier.** The lobster boat alongside becomes `lobster`. A `tender` or `work-skiff` is
    sometimes tied astern of it or at the float end.
-2. **Old Town boatyards.**
+2. **Northeast Colonial boatyards.**
    - The builder's skiffs and dories on sawhorses become `dory`, `peapod` and `work-skiff`.
    - The storage yard gets lobster boats up on jack stands among the yachts (they're hauled
      every winter in Marblehead).

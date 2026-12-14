@@ -32,7 +32,7 @@
     industrial: { low: [40, 60], medium: [68, 95], high: [130, 170] },
     civic: { low: [36, 42], medium: [40, 46], high: [46, 50] },
   };
-  // A biome may lay out its own lots (Old Town's are a fraction of a suburban one).
+  // A biome may lay out its own lots (Northeast Colonial's are a fraction of a suburban one).
   Z.spec = (use, density, biomeId) => {
     const biome = biomeId && D.get('styleLibrary.biomes', biomeId);
     const own = biome && biome.lots && biome.lots[use] && biome.lots[use][density];

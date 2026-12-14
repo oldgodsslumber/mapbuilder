@@ -69,7 +69,7 @@ and the regional pack.
 | Concrete beam | girders on round or hammerhead piers, concrete parapet | highways, ramps, overpasses |
 | Steel truss | through-truss of girders and diagonals | rail, and older road bridges over rivers |
 | Steel girder | plate girders on steel bents, lattice railing | elevated subway ("the El") |
-| Stone arch | masonry arches, stone parapet | short spans in Old Town and New England packs, footpaths |
+| Stone arch | masonry arches, stone parapet | short spans in Northeast Colonial and New England packs, footpaths |
 | Timber trestle | timber bents and a plank deck | dirt roads, rural packs, old rail |
 | Covered bridge | timber trestle with walls and a roof | rural New England, by hand only |
 | Drawbridge (bascule) | a lifting leaf over a channel, with a control house | harbours, by hand only |
@@ -177,7 +177,7 @@ the bridge through plain two-way nodes into the next segments, so one bridge get
 - a dirt road gets a timber trestle;
 - divided roads, ramps, highways and roads of 4+ lanes get a concrete beam (a truss past 240 m);
 - in the rural and Pacific Northwest regional packs, short bridges (45 m or less) are trestles;
-- in the stone-built regional packs (old-town, coastal New England, classic Northeast urban),
+- in the stone-built regional packs (Northeast Colonial, coastal New England, classic Northeast urban),
   bridges up to 90 m are stone arches, longer ones trusses;
 - anywhere else a beam, or a truss past 160 m.
 The railing follows the style unless set.

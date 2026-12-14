@@ -225,12 +225,12 @@
     },
   ];
 
-  // Old Town Marblehead: one of the largest surviving colonial districts in the country. Wood
-  // houses from the 1600s to early 1800s, crowded onto crooked lanes: clapboard above all, in
+  // Northeast Colonial (modelled on Old Town Marblehead, one of the largest surviving colonial
+  // districts in the country; called that until world version 31). Wood houses from the 1600s to early 1800s, crowded onto crooked lanes: clapboard above all, in
   // the old earth colours (barn red, ochre, colonial blue, sage, cream), steep gable, gambrel
   // and saltbox roofs, small-paned windows, white or cream trim, a little brick for the grand houses.
   biomes.push({
-    id: 'old-town-marblehead', name: 'Old Town Marblehead', color: '#a8553f',
+    id: 'northeast-colonial', name: 'Northeast Colonial', color: '#a8553f',
     wallColors: W('#f2efe6:5,#e8dcc0:4,#d1b060:4,#7c2f2a:3,#5f7a92:3,#c5c8c4:3,#8a9aa3:2,#8f9a7c:2,#6b5644:2,#4f5d48,#b8734f'),
     // house lots here are a fraction of a suburban one: frontage and depth in metres, by density
     lots: {
@@ -289,17 +289,17 @@
   // a stepped side wing (buildings.js wingMassing), not one deep box. Its look comes from the biome.
   buildingTypes.push(T({ id: 'mansion', name: 'Mansion', fills: F('residential/estate:1'), floors: [2, 3], floorHeight: 3.5, setbacks: { front: 14, side: 6, rear: 14 }, driveway: 5, minWidth: 21, maxWidth: 30, minDepth: 12, maxDepth: 17, roofTypes: ['hip', 'gable', 'gambrel', 'mansard', 'cross-gable'], yardTrees: [3, 8], notch: 0.8, wings: 0.9 }));
   // A colonial house: small, tall for its size, tight to the lane, no driveway. It is what
-  // low and medium density residential fills with in Old Town Marblehead, and nowhere else.
+  // low and medium density residential fills with in Northeast Colonial, and nowhere else.
   buildingTypes.push(T({
     id: 'colonial-house', name: 'Colonial house',
-    fills: [{ use: 'residential', density: 'low', w: 4, biome: 'old-town-marblehead' }, { use: 'residential', density: 'medium', w: 4, biome: 'old-town-marblehead' }],
+    fills: [{ use: 'residential', density: 'low', w: 4, biome: 'northeast-colonial' }, { use: 'residential', density: 'medium', w: 4, biome: 'northeast-colonial' }],
     floors: [2, 3], tallShare: 0.15, floorHeight: 2.8, setbacks: { front: 1, side: 1, rear: 6 }, driveway: 0, maxWidth: 12, maxDepth: 7, roofTypes: ['gable', 'gambrel', 'saltbox', 'hip', 'cross-gable'], yardTrees: [0, 2], notch: 0.3,
   }));
   // A colonial row house: wall to wall with its neighbours, eaves to the lane. rowHouse makes
   // the fill come in runs of a few lots, never one house alone with blank side walls.
   buildingTypes.push(T({
     id: 'colonial-row', name: 'Colonial row house', rowHouse: true,
-    fills: [{ use: 'residential', density: 'low', w: 0.6, biome: 'old-town-marblehead' }, { use: 'residential', density: 'medium', w: 1.6, biome: 'old-town-marblehead' }],
+    fills: [{ use: 'residential', density: 'low', w: 0.6, biome: 'northeast-colonial' }, { use: 'residential', density: 'medium', w: 1.6, biome: 'northeast-colonial' }],
     floors: [2, 3], tallShare: 0.3, floorHeight: 2.8, setbacks: { front: 0.8, side: 0, rear: 6 }, driveway: 0, maxWidth: 16, maxDepth: 8, roofTypes: ['gable', 'gambrel'], yardTrees: [0, 1], notch: 0,
   }));
   // Industry by density. Low: workshops with a few roll-up bays and a small yard (a garage, a
@@ -310,19 +310,19 @@
     T({ id: 'factory', name: 'Factory / plant', character: 'factory', fills: F('industrial/high:5,industrial/medium:1'), floors: [2, 4], floorHeight: 5.5, setbacks: { front: 8, side: 5, rear: 14 }, maxWidth: 140, maxDepth: 90, roofTypes: ['flat', 'parapet'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete', 'metal-panel', 'corrugated-metal'] }),
     T({ id: 'distribution-center', name: 'Distribution center', character: 'warehouse', bigLot: true, fills: F('industrial/high:3'), floors: [1, 1], floorHeight: 11, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 200, maxDepth: 120, roofTypes: ['flat', 'parapet'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'concrete'] }),
   );
-  // Old Town Marblehead's working waterfront, which is what its industrial zones fill with: wooden
+  // Northeast Colonial's working waterfront, which is what its industrial zones fill with: wooden
   // gable sheds with tall boat doors to a gravel yard (furniture.js F.yard). A repair shop has
   // hulls up on stands and a sailboat on its cradle; a builder a long shed with lumber stacked and a
   // hull taking shape outside; a storage yard rows of boats on stands and trailers, winter-wrapped
   // ones and a dinghy rack, round a small shed. Garages here are shingled or clapboarded workshops.
-  const OT = (s) => F(s).map((f) => Object.assign(f, { biome: 'old-town-marblehead' }));
+  const OT = (s) => F(s).map((f) => Object.assign(f, { biome: 'northeast-colonial' }));
   buildingTypes.push(
     T({ id: 'boat-shop', name: 'Boat repair shop', character: 'boatshop', fills: OT('industrial/low:4,industrial/medium:4,industrial/high:2'), floors: [1, 1], floorHeight: 6.2, setbacks: { front: 8, side: 2.5, rear: 3 }, driveway: 0, minWidth: 10, maxWidth: 15, minDepth: 15, maxDepth: 24, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
     T({ id: 'boatbuilder', name: 'Wooden boat builder', character: 'boatbuild', fills: OT('industrial/low:2,industrial/medium:3,industrial/high:2'), floors: [1, 1], floorHeight: 5.4, setbacks: { front: 8, side: 2.5, rear: 3 }, driveway: 0, minWidth: 9, maxWidth: 13, minDepth: 20, maxDepth: 32, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
     T({ id: 'boat-storage', name: 'Boat storage yard', character: 'boatyard', fills: OT('industrial/low:3,industrial/medium:4,industrial/high:5'), floors: [1, 1], floorHeight: 4.4, setbacks: { front: 8, side: 2.5, rear: 2.5 }, driveway: 0, minWidth: 8, maxWidth: 12, minDepth: 9, maxDepth: 14, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
-    T({ id: 'old-town-garage', name: 'Garage (Old Town)', character: 'workshop', fills: OT('industrial/low:2,industrial/medium:1'), floors: [1, 1], floorHeight: 4.6, setbacks: { front: 8, side: 2.5, rear: 4 }, driveway: 0, minWidth: 12, maxWidth: 20, minDepth: 10, maxDepth: 16, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard', 'brick'] }),
+    T({ id: 'northeast-colonial-garage', name: 'Garage (Northeast Colonial)', character: 'workshop', fills: OT('industrial/low:2,industrial/medium:1'), floors: [1, 1], floorHeight: 4.6, setbacks: { front: 8, side: 2.5, rear: 4 }, driveway: 0, minWidth: 12, maxWidth: 20, minDepth: 10, maxDepth: 16, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard', 'brick'] }),
   );
-  // Old Town's shops, which are what its commercial zones fill with at every density: a wood or
+  // Northeast Colonial's shops, which are what its commercial zones fill with at every density: a wood or
   // brick block on the sidewalk with flats above and a row of shops along the ground floor, one
   // every `unitWidth` metres or so (two to four). Each shop is glazed wall to wall between
   // pilasters, with its own door, name board, hanging sign and sometimes an awning, and keeps one
@@ -330,21 +330,21 @@
   // decides its colours and what is behind the glass. And the old bank on the corner: brick, tall windows, columns at the door,
   // walk-in only (no drive-through lot).
   buildingTypes.push(
-    T({ id: 'old-town-shop', name: 'Shop (Old Town)', character: 'shop', trades: W('antique:3,boutique:3,marine:1.6,realtor:1.6'), unitWidth: 6.5, flush: true, fills: OT('commercial/low:6,commercial/medium:6,commercial/high:5'), floors: [2, 3], tallShare: 0.3, floorHeight: 3.5, setbacks: { front: 0, side: 0.6, rear: 5 }, driveway: 0, minWidth: 13, maxWidth: 24, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'gambrel', 'hip', 'flat'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle', 'brick', 'painted-brick'] }),
-    T({ id: 'old-town-bank', name: 'Bank (Old Town)', character: 'bankhall', flush: true, fills: OT('commercial/low:0.35,commercial/medium:0.5,commercial/high:0.7'), floors: [2, 3], tallShare: 0.25, floorHeight: 4.0, setbacks: { front: 1.5, side: 1, rear: 5 }, driveway: 0, minWidth: 12, maxWidth: 15, minDepth: 12, maxDepth: 16, roofTypes: ['hip', 'gable', 'parapet'], windowStyles: ['double-hung-6over6', 'arched'], wallMaterials: ['brick', 'painted-brick', 'stone'] }),
+    T({ id: 'northeast-colonial-shop', name: 'Shop (Northeast Colonial)', character: 'shop', trades: W('antique:3,boutique:3,marine:1.6,realtor:1.6'), unitWidth: 6.5, flush: true, fills: OT('commercial/low:6,commercial/medium:6,commercial/high:5'), floors: [2, 3], tallShare: 0.3, floorHeight: 3.5, setbacks: { front: 0, side: 0.6, rear: 5 }, driveway: 0, minWidth: 13, maxWidth: 24, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'gambrel', 'hip', 'flat'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle', 'brick', 'painted-brick'] }),
+    T({ id: 'northeast-colonial-bank', name: 'Bank (Northeast Colonial)', character: 'bankhall', flush: true, fills: OT('commercial/low:0.35,commercial/medium:0.5,commercial/high:0.7'), floors: [2, 3], tallShare: 0.25, floorHeight: 4.0, setbacks: { front: 1.5, side: 1, rear: 5 }, driveway: 0, minWidth: 12, maxWidth: 15, minDepth: 12, maxDepth: 16, roofTypes: ['hip', 'gable', 'parapet'], windowStyles: ['double-hung-6over6', 'arched'], wallMaterials: ['brick', 'painted-brick', 'stone'] }),
   );
-  // The rest of Old Town's zones. Estate: the merchant's mansion of the 1760s, square and tall
+  // The rest of Northeast Colonial's zones. Estate: the merchant's mansion of the 1760s, square and tall
   // (three floors under a hip or gambrel roof), close to the lane behind a fence, a garden at the
   // back. High density: Federal rows of three tall floors in brick or clapboard, wall to wall, and
   // the three-floor double house of the 1800s that held two families. Offices: a Federal house
   // turned to offices (a lawyer, an insurer, the harbourmaster's agent) and, at high density, a
   // brick block of the 1870s with offices over the street.
   buildingTypes.push(
-    T({ id: 'old-town-mansion', name: 'Merchant mansion (Old Town)', grand: true, fills: OT('residential/estate:1'), floors: [3, 3], floorHeight: 3.3, setbacks: { front: 3, side: 3, rear: 10 }, driveway: 0, minWidth: 14, maxWidth: 19, minDepth: 11, maxDepth: 14, wings: 0.3, roofTypes: ['hip', 'gambrel', 'gable'], windowStyles: ['double-hung-6over6'], wallMaterials: ['clapboard', 'brick'], yardTrees: [2, 5], notch: 0 }),
-    T({ id: 'old-town-federal-row', name: 'Federal row house (Old Town)', rowHouse: true, fills: OT('residential/high:3'), floors: [3, 3], floorHeight: 3.0, setbacks: { front: 0.6, side: 0, rear: 6 }, driveway: 0, maxWidth: 18, maxDepth: 10, roofTypes: ['gable', 'hip'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['brick', 'clapboard'], yardTrees: [0, 1], notch: 0 }),
-    T({ id: 'old-town-double-house', name: 'Double house (Old Town)', fills: OT('residential/high:2'), floors: [3, 3], floorHeight: 2.9, setbacks: { front: 1.2, side: 1, rear: 6 }, driveway: 0, minWidth: 9, maxWidth: 13, maxDepth: 10, roofTypes: ['gable', 'gambrel', 'hip'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle'], yardTrees: [0, 2], notch: 0.2 }),
-    T({ id: 'old-town-office', name: 'Office in a Federal house (Old Town)', character: 'office', fills: OT('office/low:4,office/medium:3,office/high:1'), floors: [2, 3], tallShare: 0.4, floorHeight: 3.1, setbacks: { front: 1.2, side: 1, rear: 5 }, driveway: 0, minWidth: 10, maxWidth: 14, maxDepth: 11, roofTypes: ['hip', 'gable', 'gambrel'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'brick', 'painted-brick'], yardTrees: [0, 1], notch: 0 }),
-    T({ id: 'old-town-brick-block', name: 'Brick office block (Old Town)', character: 'office', flush: true, fills: OT('office/medium:1,office/high:3'), floors: [3, 4], tallShare: 0.35, floorHeight: 3.6, setbacks: { front: 0, side: 0.5, rear: 5 }, driveway: 0, minWidth: 14, maxWidth: 22, maxDepth: 16, roofTypes: ['parapet', 'flat', 'hip'], windowStyles: ['double-hung-2over2', 'double-hung-6over6', 'arched'], wallMaterials: ['brick', 'painted-brick'], yardTrees: [0, 0], notch: 0 }),
+    T({ id: 'northeast-colonial-mansion', name: 'Merchant mansion (Northeast Colonial)', grand: true, fills: OT('residential/estate:1'), floors: [3, 3], floorHeight: 3.3, setbacks: { front: 3, side: 3, rear: 10 }, driveway: 0, minWidth: 14, maxWidth: 19, minDepth: 11, maxDepth: 14, wings: 0.3, roofTypes: ['hip', 'gambrel', 'gable'], windowStyles: ['double-hung-6over6'], wallMaterials: ['clapboard', 'brick'], yardTrees: [2, 5], notch: 0 }),
+    T({ id: 'northeast-colonial-federal-row', name: 'Federal row house (Northeast Colonial)', rowHouse: true, fills: OT('residential/high:3'), floors: [3, 3], floorHeight: 3.0, setbacks: { front: 0.6, side: 0, rear: 6 }, driveway: 0, maxWidth: 18, maxDepth: 10, roofTypes: ['gable', 'hip'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['brick', 'clapboard'], yardTrees: [0, 1], notch: 0 }),
+    T({ id: 'northeast-colonial-double-house', name: 'Double house (Northeast Colonial)', fills: OT('residential/high:2'), floors: [3, 3], floorHeight: 2.9, setbacks: { front: 1.2, side: 1, rear: 6 }, driveway: 0, minWidth: 9, maxWidth: 13, maxDepth: 10, roofTypes: ['gable', 'gambrel', 'hip'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'shingle'], yardTrees: [0, 2], notch: 0.2 }),
+    T({ id: 'northeast-colonial-office', name: 'Office in a Federal house (Northeast Colonial)', character: 'office', fills: OT('office/low:4,office/medium:3,office/high:1'), floors: [2, 3], tallShare: 0.4, floorHeight: 3.1, setbacks: { front: 1.2, side: 1, rear: 5 }, driveway: 0, minWidth: 10, maxWidth: 14, maxDepth: 11, roofTypes: ['hip', 'gable', 'gambrel'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'brick', 'painted-brick'], yardTrees: [0, 1], notch: 0 }),
+    T({ id: 'northeast-colonial-brick-block', name: 'Brick office block (Northeast Colonial)', character: 'office', flush: true, fills: OT('office/medium:1,office/high:3'), floors: [3, 4], tallShare: 0.35, floorHeight: 3.6, setbacks: { front: 0, side: 0.5, rear: 5 }, driveway: 0, minWidth: 14, maxWidth: 22, maxDepth: 16, roofTypes: ['parapet', 'flat', 'hip'], windowStyles: ['double-hung-2over2', 'double-hung-6over6', 'arched'], wallMaterials: ['brick', 'painted-brick'], yardTrees: [0, 0], notch: 0 }),
   );
   // Coastal New England's houses: a harbour village of the 1700s to the 1920s, plus postwar Capes.
   // Cape Cods and shingle cottages on the side streets, sea captains' houses (now and then a widow's
@@ -384,7 +384,7 @@
   // Coastal New England's offices and fisheries. Offices: a law or insurance office in a sea
   // captain's house, a shingled professional building, a brick bank and office block, an old
   // textile mill turned into offices (its stair tower the cupola). Industry is the fishing
-  // waterfront, not boatyards (those are Old Town's): lobster pounds and bait shops in small
+  // waterfront, not boatyards (those are Northeast Colonial's): lobster pounds and bait shops in small
   // shingled sheds with traps stacked outside, fish processors and cold storage, a brick cannery.
   buildingTypes.push(
     T({ id: 'cne-captains-office', name: "Office in a captain's house (Coastal NE)", character: 'office', fills: CNE('office/low:5,office/medium:2'), floors: [2, 3], tallShare: 0.4, floorHeight: 3.1, setbacks: { front: 4, side: 2, rear: 6 }, driveway: 3, minWidth: 10, maxWidth: 13, minDepth: 9, maxDepth: 12, roofTypes: ['hip', 'gable'], windowStyles: ['double-hung-6over6'], wallMaterials: ['clapboard', 'shingle'], yardTrees: [0, 2], odds: { porch: 0.4, chimney: 0.8, cupola: 0.2 }, porchKinds: [['door', 3], ['stoop', 2]] }),
@@ -419,7 +419,7 @@
   const hotelBefore = { front: 8 };
   const commerceBefore = { 'corner-shop': 'commercial/low:3,commercial/medium:4', 'strip-retail': 'commercial/low:4,commercial/medium:1', 'gas-station': 'commercial/low:1', workshop: 'industrial/low:6,industrial/medium:1' };
   const industryBefore = { warehouseFills: 'industrial/low:5,industrial/medium:5,industrial/high:5' };
-  const oldTownBefore = { wallColors: '#7c2f2a,#d1b060,#e8dcc0,#f2efe6,#5f7a92,#8f9a7c,#8a9aa3,#6b5644,#4f5d48,#b8734f,#3d4347' };
+  const colonialBefore = { wallColors: '#7c2f2a,#d1b060,#e8dcc0,#f2efe6,#5f7a92,#8f9a7c,#8a9aa3,#6b5644,#4f5d48,#b8734f,#3d4347' };
 
   // What a building type is built as: it decides the pieces only that kind of building has (a
   // steeple, engine bays, a pump canopy...) and, here, the walls, roofs and windows that suit it.
@@ -455,7 +455,7 @@
     { id: 'coastal-res-low', name: 'Coastal New England · residential · low', biome: 'coastal-new-england', use: 'residential', density: 'low' },
     { id: 'coastal-res-medium', name: 'Coastal New England · residential · medium', biome: 'coastal-new-england', use: 'residential', density: 'medium' },
     { id: 'coastal-res-estate', name: 'Coastal New England · residential · estate (mansions)', biome: 'coastal-new-england', use: 'residential', density: 'estate' },
-    { id: 'old-town-res-medium', name: 'Old Town Marblehead · residential · medium', biome: 'old-town-marblehead', use: 'residential', density: 'medium' },
+    { id: 'northeast-colonial-res-medium', name: 'Northeast Colonial · residential · medium', biome: 'northeast-colonial', use: 'residential', density: 'medium' },
     { id: 'coastal-com-low', name: 'Coastal New England · commercial · low', biome: 'coastal-new-england', use: 'commercial', density: 'low' },
     { id: 'downtown-office-high', name: 'Dense downtown · office · high', biome: 'dense-downtown', use: 'office', density: 'high' },
     { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
@@ -465,7 +465,11 @@
   applyLooks(buildingTypes);
 
   MB.defaults = {
-    oldTownBefore,
+    colonialBefore,
+    // the pack once called Old Town Marblehead: its old ids and default names -> the new ones
+    // (doc.js migration 30 -> 31 renames them in saved maps)
+    renamed: {'old-town-marblehead': 'northeast-colonial', 'old-town-garage': 'northeast-colonial-garage', 'old-town-shop': 'northeast-colonial-shop', 'old-town-bank': 'northeast-colonial-bank', 'old-town-mansion': 'northeast-colonial-mansion', 'old-town-federal-row': 'northeast-colonial-federal-row', 'old-town-double-house': 'northeast-colonial-double-house', 'old-town-office': 'northeast-colonial-office', 'old-town-brick-block': 'northeast-colonial-brick-block', 'old-town-res-medium': 'northeast-colonial-res-medium'},
+    renamedNames: {'Old Town Marblehead': 'Northeast Colonial', 'Garage (Old Town)': 'Garage (Northeast Colonial)', 'Shop (Old Town)': 'Shop (Northeast Colonial)', 'Bank (Old Town)': 'Bank (Northeast Colonial)', 'Merchant mansion (Old Town)': 'Merchant mansion (Northeast Colonial)', 'Federal row house (Old Town)': 'Federal row house (Northeast Colonial)', 'Double house (Old Town)': 'Double house (Northeast Colonial)', 'Office in a Federal house (Old Town)': 'Office in a Federal house (Northeast Colonial)', 'Brick office block (Old Town)': 'Brick office block (Northeast Colonial)', 'Old Town Marblehead · residential · medium': 'Northeast Colonial · residential · medium'},
     industryBefore,
     commerceBefore,
     hotelBefore,

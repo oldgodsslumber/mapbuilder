@@ -1,15 +1,15 @@
 # Coastal New England regional pack — plan
 
-Status: **all phases built** (A–D, 2026-12-13). Second regional pack to get its own buildings, after Old Town Marblehead.
+Status: **all phases built** (A–D, 2026-12-13). Second regional pack to get its own buildings, after Northeast Colonial.
 
 ## Why this one next
 
-Coastal New England is the pack that surrounds Old Town on the Marblehead map. Today it only recolours the
+Coastal New England is the pack that surrounds Northeast Colonial on the Marblehead map. Today it only recolours the
 generic buildings, so a harbour town there gets Midwest-style single-family houses, strip retail with 21 m
 parking fronts, and glass office towers. The aim is a town that reads like Kennebunkport, Rockport, Mystic,
-Bar Harbor, Gloucester or Nantucket, while staying clearly separate from Old Town:
+Bar Harbor, Gloucester or Nantucket, while staying clearly separate from Northeast Colonial:
 
-| | Old Town Marblehead | Coastal New England |
+| | Northeast Colonial | Coastal New England |
 |---|---|---|
 | Era | 1600s to early 1800s | 1700s to 1920s, plus postwar Capes |
 | Lots | tiny, crowded, crooked | village lots, real yards, room for porches |
@@ -31,7 +31,7 @@ coastal fill line added. **New** types use the existing building characters unle
 | **Commercial low** | General store (3), seafood shack (3), ice cream stand (1), village shop (3) | new ×4 | Seafood shack = 1 storey, picnic tables, a big sign; general store = porch along the front, gable end to the street |
 | **Commercial medium** | Main Street shop row (5), inn / B&B (2), seafood restaurant (2) | new ×3 | Shop row = 2–3 storeys, flush to the sidewalk, trades: gifts, galleries, outfitters, chandlery; inn = big porch, `portico` |
 | **Commercial high** | Brick Main Street block (4), harbour hotel (2) | new ×2 | Brick block = 3–4 storeys, flat or parapet, shopfronts below; harbour hotel = 3–4 storeys, shingle, long porches (not the generic hotel tower) |
-| **Office low** | Office in a captain's house (5) | new | Same idea as Old Town's office: a house with a sign and a small car park behind |
+| **Office low** | Office in a captain's house (5) | new | Same idea as Northeast Colonial's office: a house with a sign and a small car park behind |
 | **Office medium** | Office in a captain's house (2), shingled professional building (3) | new | 2–3 storeys, shingle, gable, small car park to the side |
 | **Office high** | Brick bank & office block (3), converted mill (2) | new ×2 | Mill = long 3–4 storey brick with a stair tower (`cupola`), the lot's industrial past reused |
 | **Industrial low** | Lobster pound (3), bait & tackle / fish house (3) | new ×2 | Lobster pound = low shed, tanks, crates and traps stacked out front |
@@ -73,7 +73,7 @@ New pieces, smallest first:
 4. **Fish pier**: a pier deck out over the water with a shed on it, on lots that touch water. The largest
    piece; could be deferred and its weight passed to the cannery at first.
 
-## How it gets built (same pattern as Old Town)
+## How it gets built (same pattern as Northeast Colonial)
 
 1. A `CNE()` helper like `OT()`: fills limited to `coastal-new-england`.
 2. Types in `defaults.js`, grouped by use, with a comment on what each one is.
@@ -91,7 +91,7 @@ Suggested order, one commit each:
 
 ## Decisions (2026-12-12)
 
-- Boat types stay unique to Old Town; the coastal pack's industry is fisheries instead.
+- Boat types stay unique to Northeast Colonial; the coastal pack's industry is fisheries instead.
 - Fish pier: build it (phase D).
 - Two- and three-families stay, mostly two-families.
 

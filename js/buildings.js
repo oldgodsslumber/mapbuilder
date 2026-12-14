@@ -88,7 +88,7 @@
     const zone = lot.zone && D.get(Z.ZONES, lot.zone);
     const types = D.list(TYPES);
     if (!zone) return types[0].id;
-    // A fill may name a biome ("colonial houses, but only in Old Town"). Where the lot's biome has
+    // A fill may name a biome ("colonial houses, but only in Northeast Colonial"). Where the lot's biome has
     // fills of its own for this use and density they are the whole choice; otherwise the general ones.
     const biome = B.biomeIdOf(null, lot);
     let cands = [];
@@ -259,7 +259,7 @@
     }
     let side = sb.side;
     if (lotExt.u1 - lotExt.u0 - 2 * side < 5) side = Math.max(0, (lotExt.u1 - lotExt.u0 - 5) / 2);
-    // A flush type (type.flush: Old Town's shops and banks) keeps its side setback off the sides
+    // A flush type (type.flush: Northeast Colonial's shops and banks) keeps its side setback off the sides
     // only, so its front stands on the lot line at the sidewalk, not pulled back by the side's inset.
     const buildable = side > 0.05
       ? type.flush ? P.intersect([{ polygon: lot.polygon, holes: [] }], [{ polygon: [f.world(lotExt.u0 + side, lotExt.v0 - 1), f.world(lotExt.u1 - side, lotExt.v0 - 1), f.world(lotExt.u1 - side, lotExt.v1 - side), f.world(lotExt.u0 + side, lotExt.v1 - side)], holes: [] }], 8) : P.offset([{ polygon: lot.polygon }], -side)
@@ -360,7 +360,7 @@
   };
   const GARAGE_DEPTH = 6.6;
   // Whether a house gets a garage built with it, and how many cars wide: a home with a driveway,
-  // never in a regional pack that builds none (biome garages: 0, as Old Town Marblehead: its houses
+  // never in a regional pack that builds none (biome garages: 0, as Northeast Colonial: its houses
   // stand close on old lots), nor where the yard has a carport or garage chosen by hand. Most are
   // small: a suburban one is mostly one car, an estate's mostly two. The yard's Garage option
   // (none, attached, detached) fixes the kind. Shares by type (type.garages): an estate house
@@ -371,7 +371,7 @@
     const y = b.yard || {};
     if (!type || !(type.driveway > 0) || B.character(type) || y.carport || y.garage === 'none') return null;
     if (!(type.fills || []).some((f) => f.use === 'residential')) return null;
-    if (biome && (biome.garages === 0 || biome.id === 'old-town-marblehead') && !y.garage) return null;
+    if (biome && (biome.garages === 0 || biome.id === 'northeast-colonial') && !y.garage) return null;
     const grand = type.id === 'mansion', share = type.garages || (grand ? { attached: 0.7, detached: 0.22 } : { attached: 0.25, detached: 0.08 });
     const rng = B.rng(b.seed | 0, 'garage'), t = rng(), u = rng();
     const kind = y.garage === 'attached' || y.garage === 'detached' ? y.garage : t < share.attached ? 'attached' : t < share.attached + share.detached ? 'detached' : null;
@@ -724,12 +724,12 @@
     return B.resolveWith(b, lot, B.design(b.designId));
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
-  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'old-town-shop': 'shop', 'old-town-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
+  const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'northeast-colonial-shop': 'shop', 'northeast-colonial-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
   B.PADS = ['strip', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse']; // on a paved lot of their own (furniture.js F.pad)
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
-  // An Old Town shop's painted sign and awning, by its trade: [board, lettering, awning] choices.
+  // A Northeast Colonial shop's painted sign and awning, by its trade: [board, lettering, awning] choices.
   const TRADE_SIGNS = {
     antique: [['#2f4a3a', '#c9a24a', '#2f4a3a'], ['#5a2a26', '#c9a24a', '#5a2a26'], ['#1f2224', '#c9a24a', '#3d3a2c']],
     boutique: [['#e8c9c0', '#2a2d33', '#c97a7a'], ['#b9cfe0', '#24344a', '#5f7a92'], ['#f2efe6', '#2a2d33', '#8f9a7c'], ['#9aa58f', '#f2efe6', '#4f5d48']],
@@ -754,7 +754,7 @@
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
     return l[Math.floor(B.rng(b.seed | 0, k ? 'sign' + k : 'sign')() * l.length)];
   };
-  B.BOATS = ['boatshop', 'boatbuild', 'boatyard']; // Old Town's boatyards: wooden sheds on gravel yards with boats in them
+  B.BOATS = ['boatshop', 'boatbuild', 'boatyard']; // Northeast Colonial's boatyards: wooden sheds on gravel yards with boats in them
   B.WORKS = ['warehouse', 'workshop', 'fishhouse', 'factory', ...B.BOATS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
@@ -879,7 +879,7 @@
     const flatRoof = B.flatRoof(roof);
     r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), null, GLOBAL.roofMaterial));
     r.roofColor = has('roofColor') ? ov.roofColor : B.pick(B.rng(seed, 'roofColor'), (!flatRoof && MC[r.roofMaterial]) || options(biome.roofColors, null, GLOBAL.roofColor));
-    // A shop type with trades (Old Town's) is one of them: antiques, a boutique, a marine supply, a
+    // A shop type with trades (Northeast Colonial's) is one of them: antiques, a boutique, a marine supply, a
     // realtor. With a unitWidth it is a row of shops along the front (r.shops), each its own trade,
     // the next one along never the same as its neighbour where a second pick can help it.
     const AWN = { boutique: 0.6, antique: 0.3, marine: 0.35, realtor: 0.2, gifts: 0.55, gallery: 0.25, outfitter: 0.4, chandlery: 0.3, books: 0.45, general: 0.2, icecream: 0.7, seafood: 0.4 };
@@ -914,7 +914,7 @@
     else if (ch === 'gas') feats.push('pump-canopy');
     else if (ch === 'strip') feats.push('shop-canopy');
     else if (ch === 'shop' && r.trade) {
-      // a shop with a trade (Old Town's): a sign hanging over the walk, often an awning, no flat canopy
+      // a shop with a trade (Northeast Colonial's): a sign hanging over the walk, often an awning, no flat canopy
       feats.push('blade-sign');
       if (!r.shops && fr() < (r.trade === 'boutique' ? 0.65 : AWN[r.trade] || 0.3)) feats.push('awnings');
     }
