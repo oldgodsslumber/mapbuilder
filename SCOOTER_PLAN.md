@@ -367,6 +367,17 @@ The animation library has no riding clip, so the stance is made from the idle cl
 >   the back at rest and running, F refused, put down in front (unfolded, stand down), ride it,
 >   the map unchanged after stopping. Screenshots at rest, running and put down.
 
+### Test phase settings (2026-12-14)
+
+- **Spawn with a scooter:** Walk Around starts with a folded scooter on your back. It is not one
+  of the map's: E puts it down, and it's gone when the walk ends. Turned off with
+  `MB.walk.spawnScooter = false` (the tests do).
+- **Twice as fast:** `BOOST = 2` in `js/ride.js` doubles top speed and acceleration (13.8 m/s,
+  4 m/s²). The bars' reach shrinks with speed / BOOST, so turns keep their size at the same share
+  of top speed: a 15 m circle at full speed, the lean at its 25° cap. The GLB's handling, and so
+  the Godot export, keep the real numbers.
+- Movement runs in steps of at most 10 cm so the faster scooter can't pass through thin walls.
+
 ## Order and size
 
 | Step | What | Rough size |

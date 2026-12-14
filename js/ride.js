@@ -24,6 +24,11 @@
   const BLEND = 0.4, FOLD_TIME = 0.6;
   const LEAN_MAX = 25, WATER = 0.25; // deeper water than this stops a scooter
   const BUMP_SPEED = 3; // a head-on hit faster than this stops dead, with a bump
+  // Test phase: the scooter goes this many times its ride settings' top speed and acceleration
+  // (the model's own handling, and so the Godot export, stay as imported). The bars' reach
+  // shrinks with speed / BOOST, so it turns as it did at the same share of its top speed.
+  const BOOST = 2;
+  R.BOOST = BOOST;
 
   let ctx = null; // from walk.js: THREE, host, me, view, keys, set, mesh(), groundAt, pushOut, ...
   let list = []; // the map's rideables this walk: see take()
@@ -174,6 +179,18 @@
       const a = O.asset(o);
       if (a && a.rideable && a.parts && a.parts.length) list.push(fromObject(o, a));
     }
+  };
+  // Test phase: Walk Around starts with a folded scooter on your back (not one of the map's: it
+  // goes when the walk ends). E puts it down, unfolded and ready to ride.
+  R.giveScooter = function (assetId) {
+    const a = A() && A().get(assetId || 'escooter-folding');
+    if (!ctx || !a || !a.rideable || !a.parts || !a.parts.length || carry || ride) return false;
+    const me = ctx.me, o = { id: 'walk-scooter', asset: a.id, x: me.x, y: me.y, angle: (me.heading * 180) / Math.PI, folded: true };
+    const s = fromObject(o, a);
+    s.own = true;
+    list.push(s);
+    pickUp(s);
+    return true;
   };
   R.end = function () {
     for (const s of list) drop(s);
@@ -348,7 +365,9 @@
       s.steer = lerp(ride.pose0.steer, 0, k);
       if (ride.t >= BLEND) { ride.phase = 'ride'; ride.t = 0; }
     } else if (ride.phase === 'ride' || ride.phase === 'stop') {
-      drive(s, H, P, dt, ride.phase === 'stop');
+      // in steps of at most 10 cm, so a fast scooter can't pass through a thin wall in one frame
+      const n = Math.min(8, Math.max(1, Math.ceil((Math.abs(s.v) * dt) / 0.1)));
+      for (let i = 0; i < n; i++) drive(s, H, P, dt / n, ride.phase === 'stop');
       if (ride.phase === 'stop' && Math.abs(s.v) < 0.05) {
         s.v = 0;
         const spot = stepOff(s);
@@ -407,16 +426,16 @@
 
   // one step of the ride
   function drive(s, H, P, dt, stopping) {
-    const keys = ctx.keys, top = (H.topSpeed || 6) * s.s;
+    const keys = ctx.keys, top = (H.topSpeed || 6) * s.s * BOOST;
     const throttle = !stopping && (keys.has('w') || keys.has('arrowup'));
     const braking = stopping || keys.has('s') || keys.has('arrowdown');
     // speed
-    if (throttle) s.v = Math.min(top, s.v + (H.accel || 2) * dt);
+    if (throttle) s.v = Math.min(top, s.v + (H.accel || 2) * BOOST * dt);
     else if (braking && s.v > 0.01) s.v = Math.max(0, s.v - (H.brake || 5) * (stopping ? 1.4 : 1) * dt);
     else if (braking && !stopping) s.v = Math.max(-0.8, s.v - 1.5 * dt); // stopped: paddle back with a foot
     else s.v = toward(s.v, 0, (H.coast || 0.6) * dt + (s.v < 0 ? 2 * dt : 0));
     // the bars: their reach shrinks with speed
-    const lim = ((P.steer && P.steer.limitDeg) || 40) / (1 + (s.v * s.v) / 4);
+    const vb = s.v / BOOST, lim = ((P.steer && P.steer.limitDeg) || 40) / (1 + (vb * vb) / 4);
     let want = 0;
     if (keys.has('a') || keys.has('arrowleft')) want += lim;
     if (keys.has('d') || keys.has('arrowright')) want -= lim;

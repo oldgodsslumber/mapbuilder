@@ -54,6 +54,8 @@
 
   const isWalking = () => W.state === 'walking';
   W.active = isWalking;
+  // Test phase: every walk starts with a folded scooter on your back (ride.js giveScooter)
+  W.spawnScooter = true;
   W.where = () => ({ x: me.x, y: me.y, z: me.z, ground: me.ground }); // for tests and the console
   // be this person (a person design), and look this way (tests and the console)
   W.be = (p) => { if (W.state === 'off' || !p) return false; setPerson(p); mesh.visible = isWalking(); if (isWalking()) mesh.castShadow = true; return true; };
@@ -537,6 +539,7 @@
     me.z = groundAt(me.x, me.y, me.z, STEP);
     firstSeen = false;
     play('idle');
+    if (W.spawnScooter && Rd()) Rd().giveScooter();
     lockMouse();
     host.refreshHud();
   }
