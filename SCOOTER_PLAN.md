@@ -1,7 +1,7 @@
 # Rideable scooter: plan
 
 Status (2026-12-14): **plan approved with its defaults** (A / D steer, scooters go back when Walk
-Around ends, no falling off). **Steps 1-4 built and tested**; step 5 to do.
+Around ends, no falling off). **Steps 1-5 built and tested.** The Godot riding script is a later, separate step.
 
 > **Step 1 as built** (`tools/scooter_import.py`, about 9 s):
 >
@@ -320,6 +320,22 @@ The animation library has no riding clip, so the stance is made from the idle cl
 - Screenshots from the side and front.
 
 ### 5. Export and Godot (after the web version works)
+
+> **Step 5 as built:**
+>
+> - **Export** (done in step 2): the fields and the GLB in the package.
+> - **`WORLD_FORMAT_V1.md`:** now documents `resolved.paint`, `folded` and `ride`, and section
+>   12 item 6 says props ship.
+> - **Godot template** (`mapbuilder-godot`):
+>   - README section "Rideable props (scooters)": the node tree, axes, signs, frame (+Z
+>     forward: turn it 180° for Godot's −Z), placing it parked, and `js/ride.js` as the
+>     reference.
+>   - `tools/ride_check.gd`, run by `test.bat`, loads the GLB with `GLTFDocument` and passes 12
+>     checks: parts and parents, `extras.ride` readable, wheelbase, steering carries the grips
+>     and front wheel, folding lowers the grips to 0.46 m, and the MSFT_lod map copy isn't
+>     built.
+> - **Still to do in Godot:** placing `objects[]` in the block-out world, and the riding script,
+>   with E as "use what you're looking at".
 
 - **Export:** the placed scooter goes out with `resolved.model`, `resolved.ride` (the settings
   from step 1.6) and `resolved.paint`.

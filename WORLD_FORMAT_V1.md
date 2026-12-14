@@ -477,9 +477,28 @@ safety barrier.
 Things placed by hand: props, vehicles and people.
 
 `{ id, asset, x, y, z, angle, scale, resolved: { name, model, scale, length, width, height,
-outline, vehicle?, vehicleDesign?, person? } }`.
+outline, vehicle?, vehicleDesign?, person?, paint?, folded?, ride? } }`.
 
-- `model` is a path to a glTF in the package, or `null` (section 12, item 6).
+- `model` is a path to a glTF in the package (`assets/props/<id>.glb` for an imported model,
+  shipped in the package), or `null` for built-in vehicles and vehicle designs (section 12,
+  item 6).
+- `paint` (`#rrggbb`) is the chosen body colour of a paintable model: multiply the texture
+  where the model's paint mask is red by `paint / ride.paint.mean`, in linear colour.
+- `ride` marks a rideable model (a folding e-scooter). It is the GLB's `extras.ride`:
+  - `parts`: the nodes that move (`steer`, `fold`, `wheelF`, `wheelR`, `stand`), each with a
+    right-handed `axis` and its limits (`limitDeg`, `foldedDeg`, `downDeg`, `radius`).
+  - `lean.axis`: the whole model leans about the tyres' contact line.
+  - `wheelbase`.
+  - `rider`: the deck's top, front, back and half-width, and the two grips. The grips ride on
+    the part named by `gripsOn`.
+  - `parked`: the pose a placed one stands in (`steerDeg`, `standDeg`, `leanDeg`).
+  - `handling`: `topSpeed`, `accel`, `brake`, `coast` (m/s, m/s²), `kerb` (metres it rolls up)
+    and `reverse`.
+
+  Model frame: +Y up, facing +Z, +X the rider's left. The node tree is
+  `body > steer > (fold, wheel_f)` and `body > (wheel_r, stand)`, each node on its pivot and
+  unturned. The parked map version is linked by `MSFT_lod` and is not in the scene.
+- `folded: true`: a rideable placed folded (the stem down by `parts.fold.foldedDeg`).
 - `vehicle: { shape, paint, interior, paint2? }` is one of the editor's built-in vehicle
   shapes.
 - `vehicleDesign` names a design in `vehicleDesigns[]`.
@@ -573,13 +592,9 @@ change in `js/export.js` unless noted. Numbers are referenced above.
 5. **Angles.** `buildings[].pin.ang` is radians (an editor field, but exported). Either drop
    editor fields (item 7) or convert. Everything else is already degrees anticlockwise from
    east.
-6. **Missing models.**
-   - `objects[].resolved.model` points to `assets/props/<id>.glb`, but the package doesn't
-     include those files.
-   - Built-in vehicles and vehicle designs have no mesh at all, only the editor's shape
-     description.
-
-   Ship a glb for each prop, vehicle shape and vehicle design used, as people already are.
+6. **Missing models.** Imported props now ship at `assets/props/<id>.glb`. Built-in vehicles
+   and vehicle designs still have no mesh, only the editor's shape description: ship a glb for
+   each vehicle shape and vehicle design used, as people already are.
 7. **Editor fields.** Move `seed`, `overrides`, `locked`, `manual`, `flag`, `pin`, `yard` and
    the segment overrides into one `editor: {}` object per record, so the documented part is
    clean.
