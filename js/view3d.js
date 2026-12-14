@@ -6488,6 +6488,8 @@
     else if (L.name === 'fences') hedgeGen++;
   }
   function buildTile(L, k, w) {
+    V3.stats.tileBuilds = (V3.stats.tileBuilds || 0) + 1; // (tests: how many tiles an edit rebuilds)
+    (V3.stats.tileBuildsBy = V3.stats.tileBuildsBy || {})[L.name] = (V3.stats.tileBuildsBy[L.name] || 0) + 1;
     const grp = new THREE.Group(), real = groups[L.group];
     grp.name = L.name + ':' + k;
     grp.userData.tile = k;
@@ -6751,14 +6753,84 @@
     [/^water$/, ['water']],
     [/^terrain/, ['ground', 'water', 'roads', 'rail', 'buildings', 'trees']],
   ];
-  function mark(path) {
-    // which tiled layers this op marks: an op on anything but their own items (a road for the
-    // furniture, a style...) is followed by all their tiles (the layer's epoch)
+  // Where a road edit can reach the tiled layers: every segment it changed (a node moved: those
+  // meeting at it), their outlines before (as last seen) and after, as one box. Their neighbours
+  // change too, but only at the junctions they share, which are inside that box: their outlines
+  // are just noted for next time. null when it cannot say (a segment never seen before
+  // the edit): then the layers follow all their tiles, as for any other edit.
+  const segBox = new Map(); // segment id -> its bbox as last seen
+  let segBoxReady = false;
+  const ROAD_REACH = 80; // metres round a road its poles' wires, lamps and drives may reach
+  function fillSegBoxes() {
+    segBox.clear();
+    for (const seg of D.list(R.SEGS)) {
+      const bb = R.geo(seg).bbox;
+      if (bb) segBox.set(seg.id, bb.slice());
+    }
+    segBoxReady = true;
+  }
+  function roadBox(op) {
+    if (!segBoxReady || (op.path !== R.SEGS && op.path !== R.NODES)) return null;
+    const oid = op.t === 'upd' ? op.id : op.obj && op.obj.id;
+    if (oid == null) return null;
+    const segs = D.list(R.SEGS), ids = new Set();
+    if (op.path === R.SEGS) ids.add(oid);
+    else for (const s of segs) if (s.from === oid || s.to === oid) ids.add(s.id);
+    const ends = new Set(), next = new Set();
+    for (const id of ids) {
+      const s = D.get(R.SEGS, id) || (op.obj && op.obj.id === id ? op.obj : null);
+      if (s) ends.add(s.from), ends.add(s.to);
+    }
+    for (const s of segs) if (!ids.has(s.id) && (ends.has(s.from) || ends.has(s.to))) next.add(s.id);
+    let box = [Infinity, Infinity, -Infinity, -Infinity];
+    const grow = (bb) => bb && (box = [Math.min(box[0], bb[0]), Math.min(box[1], bb[1]), Math.max(box[2], bb[2]), Math.max(box[3], bb[3])]);
+    const note = (id, into) => {
+      const s = D.get(R.SEGS, id), now = s ? R.geo(s).bbox : null, old = segBox.get(id);
+      if (into) {
+        if (!old && !(op.t === 'add' && id === oid)) return false; // (where was it?)
+        grow(old);
+        grow(now);
+      }
+      if (now) segBox.set(id, now.slice());
+      else segBox.delete(id);
+      return true;
+    };
+    for (const id of ids) if (!note(id, true)) return null;
+    for (const id of next) note(id, false);
+    return box[0] <= box[2] ? box : false; // false: it reached nothing (a node with no road yet)
+  }
+  // Where a lot edit can reach them: the lot's outline before and after (a yard, a drive, a
+  // garden fence follows its lot, and the lots are laid out again whenever their road moves)
+  function lotBox(op) {
+    if (op.path !== 'lots') return null;
+    const polys = [];
+    if (op.t === 'upd') {
+      if (op.before && op.before.polygon) polys.push(op.before.polygon);
+      if (op.after && op.after.polygon) polys.push(op.after.polygon);
+      const cur = D.get('lots', op.id);
+      if (cur && cur.polygon) polys.push(cur.polygon);
+    } else if (op.obj && op.obj.polygon) polys.push(op.obj.polygon);
+    if (!polys.length) return null;
+    let box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const poly of polys) for (const p of poly) box = [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])];
+    return box;
+  }
+  // the tiles under a box (and reach round it) follow it: their signatures change
+  function bumpTiles(box, reach) {
+    for (let ix = Math.floor((box[0] - reach) / CHUNK); ix <= Math.floor((box[2] + reach) / CHUNK); ix++)
+      for (let iy = Math.floor((box[1] - reach) / CHUNK); iy <= Math.floor((box[3] + reach) / CHUNK); iy++) tileBumps.set(tKey(ix, iy), (tileBumps.get(tKey(ix, iy)) || 0) + 1);
+  }
+  function mark(op) {
+    const path = op.path;
+    // which tiled layers this op marks: an op on anything but their own items (a style...) is
+    // followed by all their tiles (the layer's epoch); a road edit only by the tiles near it
     const was = {};
     for (const k in tileLayers) (was[k] = dirty[k]), (dirty[k] = false);
     markFlags(path);
+    const near = op.path === 'lots' ? lotBox(op) : roadBox(op);
+    if (near) bumpTiles(near, op.path === 'lots' ? 10 : ROAD_REACH);
     for (const k in tileLayers) {
-      if (dirty[k] && !tileLayers[k].own.test(path)) tileLayers[k].epoch++;
+      if (dirty[k] && !tileLayers[k].own.test(path) && near == null) tileLayers[k].epoch++;
       dirty[k] = dirty[k] || was[k];
     }
   }
@@ -6781,12 +6853,13 @@
       paveEpoch++;
     }
   }
-  D.on('op', (op) => mark(op.path));
+  D.on('op', (op) => mark(op));
   MB.bus.on('trees', () => (dirty.trees = true)); // trees recounted after the land changed
   D.on('load', () => {
     for (const k in dirty) dirty[k] = true;
     for (const L of Object.values(tileLayers)) L.epoch++;
     tileBumps.clear();
+    segBoxReady = false; // (filled again on the next frame: R.geo of every road)
     paveEpoch++;
     dirty.groundAll = true;
   });
@@ -6821,6 +6894,7 @@
       rebuildWater();
       did = true;
     }
+    if (!segBoxReady && !painting) fillSegBoxes(); // (where every road is now, for roadBox)
     if (!painting) {
       // (the tiled layers only work out what they want here; their tiles are built below)
       const plan = (k) => () => planTiles(tileLayers[k]);
