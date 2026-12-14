@@ -51,7 +51,9 @@
   const EYES = '#191514', SCLERA = '#e6e1d8';
   const UNDERWEAR = ['#26262a', '#e8e6e0', '#27365a', '#5e1f26', '#8b8d90', '#3c3e44'];
   // the sliders: name -> [label, frames that have it]
-  PD.SLIDERS = [['muscle', 'Muscle', ['man', 'woman']], ['breasts', 'Breasts', ['woman']]];
+  PD.SLIDERS = [['weight', 'Weight', ['man', 'woman']], ['muscle', 'Muscle', ['man', 'woman']], ['breasts', 'Breasts', ['woman']]];
+  // cross-correctives: a morph weighted by the product of two sliders ('a*b:pn' = a above 0, b below)
+  const CROSS = [['weight', 'muscle']];
   const sliders = (pd) => { const b = pd.body || {}; return PD.SLIDERS.map(([k]) => +b[k] || 0); };
 
   // ---- the kit ----------------------------------------------------------------------------------
@@ -71,7 +73,12 @@
     d = { pos, joints: fromB64(p.joints, Uint8Array), weights: fromB64(p.weights, Uint8Array), index, roles };
     d.roleSet = [...new Set(d.roles)];
     if (p.over) d.over = fromB64(p.over, Uint16Array);
-    d.shade = p.shade ? Float32Array.from(fromB64(p.shade, Uint8Array), (v) => v / 128) : null;
+    // colour per triangle, times the role's colour: 'tint' (rgb, /128, baked from the skin texture),
+    // or the older single brightness 'shade'
+    const nt = index.length / 3;
+    if (p.tint) d.tint = Float32Array.from(fromB64(p.tint, Uint8Array), (v) => v / 128);
+    else { d.tint = new Float32Array(nt * 3).fill(1); if (p.shade) fromB64(p.shade, Uint8Array).forEach((v, t) => d.tint.fill(v / 128, t * 3, t * 3 + 3)); }
+    if (p.uv) d.uv = Float32Array.from(fromB64(p.uv, Uint16Array), (v) => v / 65535);
     d.morphs = {};
     for (const [k, s] of Object.entries(p.morphs || {})) { const a = fromB64(s, Int16Array); d.morphs[k] = Float32Array.from(a, (v) => v * K.posUnit); }
     decoded.set(p, d);
@@ -107,6 +114,12 @@
         const lo = w[i] < 0 && d.morphs[k + '_neg'], dm = lo || d.morphs[k], f = lo ? -w[i] : w[i];
         if (dm && f) for (let j = 0; j < out.length; j++) out[j] += dm[j] * f;
       });
+      for (const [a, b] of CROSS) {
+        const ia = PD.SLIDERS.findIndex((x) => x[0] === a), ib = PD.SLIDERS.findIndex((x) => x[0] === b), wa = w[ia], wb = w[ib];
+        if (!wa || !wb) continue;
+        const dm = d.morphs[a + '*' + b + ':' + (wa > 0 ? 'p' : 'n') + (wb > 0 ? 'p' : 'n')], f = Math.abs(wa * wb);
+        if (dm) for (let j = 0; j < out.length; j++) out[j] += dm[j] * f;
+      }
       if (m.size > 6) m.clear();
       m.set(key, out);
     }
@@ -299,14 +312,14 @@
         seen.add(key);
         tri.push(base + d.index[t], base + d.index[t + 1], base + d.index[t + 2]);
         roles.push(d.roles[t / 3]);
-        shades.push(d.shade ? d.shade[t / 3] : 1);
+        shades.push(d.tint[t], d.tint[t + 1], d.tint[t + 2]);
       }
     }
     const nv = vp.length / 3, nt = roles.length, P = new Float32Array(vp), J = new Uint8Array(vj), Wt = new Float32Array(vw), idx = new Uint32Array(tri);
     const sk = new Float32Array(nv * 3), position = new Float32Array(nt * 9), normal = new Float32Array(nt * 9), color = new Float32Array(nt * 9);
     for (let t = 0; t < nt; t++) {
-      const c = pal[roles[t]] || pal.top, sh = shades[t];
-      for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) color[t * 9 + k * 3 + q] = c[q] * sh;
+      const c = pal[roles[t]] || pal.top;
+      for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) color[t * 9 + k * 3 + q] = c[q] * shades[t * 3 + q];
     }
     const live = { frame, scale: s, count: nt, position, normal, color };
     live.update = function (K) {
@@ -334,6 +347,123 @@
       }
     };
     return live;
+  };
+
+  // A textured, smooth-shaded person for close views (the designer, walking around), when the kit
+  // has uv and textures (kit 3): {frame, scale, mesh, update(skin), setGhost(on), dispose()}.
+  // update(skin) re-skins positions and normals from PD.poseMatrices(...).skin like PD.live; the
+  // mesh is one indexed geometry with a material group per colour role. Skin = the skin texture
+  // times the chosen skin colour over the texture's mean, so every skin tone keeps the detail.
+  // Returns null when the kit has no textures (the caller falls back to PD.live).
+  const texCache = new Map();
+  PD.textured = function (pd, THREE, opts) {
+    opts = opts || {};
+    const K = kit();
+    if (!PD.ready() || !pd || !K.textures || !THREE) return null;
+    const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), s = PD.heightOf(pd) / F.height, pal = PD.palette(pd);
+    const ch = PD.chosen(pd, 0), skip = skipper(ch);
+    const vp = [], vj = [], vw = [], vuv = [], byRole = new Map();
+    for (const { slot, piece } of ch) {
+      const d = decode(piece);
+      if (!d.uv) continue;
+      const base = vp.length / 3, mp = posOf(d, pd);
+      for (let i = 0; i < mp.length; i++) vp.push(mp[i]);
+      for (let i = 0; i < d.joints.length; i++) { vj.push(d.joints[i]); vw.push(d.weights[i] / 255); }
+      for (let i = 0; i < d.uv.length; i++) vuv.push(d.uv[i]);
+      for (let t = 0; t < d.index.length; t += 3) {
+        if (skip(slot, d, t / 3)) continue;
+        const r = d.roles[t / 3];
+        if (!byRole.has(r)) byRole.set(r, []);
+        byRole.get(r).push(base + d.index[t], base + d.index[t + 1], base + d.index[t + 2]);
+      }
+    }
+    if (!vp.length) return null;
+    const nv = vp.length / 3, P = new Float32Array(vp), J = new Uint8Array(vj), Wt = new Float32Array(vw);
+    // smooth bind-pose normals, welded across uv seams (same position = same normal)
+    const N0 = new Float32Array(nv * 3), weld = new Map(), wid = new Int32Array(nv);
+    for (let v = 0; v < nv; v++) {
+      const k = Math.round(P[v * 3] * 2e4) + ',' + Math.round(P[v * 3 + 1] * 2e4) + ',' + Math.round(P[v * 3 + 2] * 2e4);
+      if (!weld.has(k)) weld.set(k, weld.size);
+      wid[v] = weld.get(k);
+    }
+    const acc = new Float32Array(weld.size * 3), idxAll = [];
+    for (const list of byRole.values()) for (const i of list) idxAll.push(i);
+    for (let t = 0; t < idxAll.length; t += 3) {
+      const a = idxAll[t] * 3, b = idxAll[t + 1] * 3, c = idxAll[t + 2] * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
+      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; // area-weighted
+      for (const v of [idxAll[t], idxAll[t + 1], idxAll[t + 2]]) { const o = wid[v] * 3; acc[o] += nx; acc[o + 1] += ny; acc[o + 2] += nz; }
+    }
+    for (let v = 0; v < nv; v++) { const o = wid[v] * 3, l = Math.hypot(acc[o], acc[o + 1], acc[o + 2]) || 1; N0[v * 3] = acc[o] / l; N0[v * 3 + 1] = acc[o + 1] / l; N0[v * 3 + 2] = acc[o + 2] / l; }
+    const g = new THREE.BufferGeometry(), position = new Float32Array(nv * 3), normal = new Float32Array(nv * 3);
+    g.setAttribute('position', new THREE.BufferAttribute(position, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(vuv), 2));
+    const index = [], mats = [];
+    const tex = (role) => {
+      const t = K.textures[role];
+      if (!t) return null;
+      if (!texCache.has(t.src)) {
+        const q = [...document.scripts].find((x) => /person-designs\.js/.test(x.src)), v = q && q.src.indexOf('?') > 0 ? q.src.slice(q.src.indexOf('?')) : '';
+        const m = new THREE.TextureLoader().load(t.src + v, () => opts.onLoad && opts.onLoad());
+        m.flipY = false;
+        m.colorSpace = THREE.SRGBColorSpace;
+        m.anisotropy = 4;
+        texCache.set(t.src, m);
+      }
+      return texCache.get(t.src);
+    };
+    const linHex = (c) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace);
+    for (const [role, list] of byRole) {
+      const start = index.length;
+      for (const i of list) index.push(i);
+      g.addGroup(start, list.length, mats.length);
+      const c = pal[role] || pal.top, base = { side: THREE.FrontSide, roughness: 0.75, metalness: 0 };
+      let m;
+      if (role === 'skin') {
+        const mean = K.textures.skin.mean || [0.5, 0.35, 0.3];
+        m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex('skin'), color: linHex([c[0] / mean[0], c[1] / mean[1], c[2] / mean[2]]), roughness: 0.62 }));
+      } else if (role === 'sclera' || role === 'eyes') m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex(role), roughness: 0.25 }));
+      else if (role === 'brow' || role === 'lash') m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex(role), color: linHex(c), alphaTest: 0.35, transparent: false, side: THREE.DoubleSide }));
+      else m = new THREE.MeshStandardMaterial(Object.assign(base, { color: linHex(c), roughness: 0.85, side: THREE.DoubleSide }));
+      m.userData.role = role;
+      mats.push(m);
+    }
+    g.setIndex(index);
+    const mesh = new THREE.Mesh(g, mats);
+    mesh.frustumCulled = false;
+    const out = { frame, scale: s, mesh, count: index.length / 3, textured: true };
+    out.update = function (Km) {
+      for (let v = 0; v < nv; v++) {
+        const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], nx = N0[v * 3], ny = N0[v * 3 + 1], nz = N0[v * 3 + 2];
+        let ox = 0, oy = 0, oz = 0, px = 0, py = 0, pz = 0;
+        for (let j = 0; j < 4; j++) {
+          const w = Wt[v * 4 + j];
+          if (!w) continue;
+          const m = J[v * 4 + j] * 16;
+          ox += w * (Km[m] * x + Km[m + 4] * y + Km[m + 8] * z + Km[m + 12]);
+          oy += w * (Km[m + 1] * x + Km[m + 5] * y + Km[m + 9] * z + Km[m + 13]);
+          oz += w * (Km[m + 2] * x + Km[m + 6] * y + Km[m + 10] * z + Km[m + 14]);
+          px += w * (Km[m] * nx + Km[m + 4] * ny + Km[m + 8] * nz);
+          py += w * (Km[m + 1] * nx + Km[m + 5] * ny + Km[m + 9] * nz);
+          pz += w * (Km[m + 2] * nx + Km[m + 6] * ny + Km[m + 10] * nz);
+        }
+        position[v * 3] = ox * s; position[v * 3 + 1] = oy * s; position[v * 3 + 2] = oz * s;
+        const l = Math.hypot(px, py, pz) || 1;
+        normal[v * 3] = px / l; normal[v * 3 + 1] = py / l; normal[v * 3 + 2] = pz / l;
+      }
+      g.attributes.position.needsUpdate = true;
+      g.attributes.normal.needsUpdate = true;
+    };
+    out.setGhost = function (on) {
+      for (const m of mats) { m.transparent = !!on; m.opacity = on ? 0.55 : 1; m.depthWrite = !on; m.needsUpdate = true; }
+    };
+    out.dispose = function () { g.dispose(); for (const m of mats) m.dispose(); };
+    // standing pose to begin with
+    const st = PD.skinMatrices(frame, pd.pose || 'stand'), flat = new Float32Array(st.length * 16);
+    st.forEach((m, i) => flat.set(m, i * 16));
+    out.update(flat);
+    return out;
   };
 
   // ---- a design's pieces --------------------------------------------------------------------------
@@ -443,7 +573,7 @@
           for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], posed[i * 3 + k]); box[k + 3] = Math.max(box[k + 3], posed[i * 3 + k]); }
         }
         roles.push(d.roles[t / 3]);
-        shade.push(d.shade ? d.shade[t / 3] : 1);
+        shade.push(d.tint[t], d.tint[t + 1], d.tint[t + 2]);
       }
     }
     const out = { pos: new Float32Array(pos), roles, shade: new Float32Array(shade), count: roles.length, box };
@@ -462,6 +592,8 @@
     out.hair2 = hexRgb(c.hair).map((v) => lin(Math.min(1, v * 1.25 + 0.04)));
     out.eyes = hexRgb(EYES).map(lin);
     out.sclera = hexRgb(SCLERA).map(lin);
+    out.brow = hexRgb(c.hair).map((v) => lin(v * 0.85));
+    out.lash = hexRgb('#1a1614').map(lin);
     return out;
   };
   PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a', sole: '#e8e6e0', outer: '#3c3e44' });
@@ -476,8 +608,8 @@
     const pal = PD.palette(pd), cs = Math.cos(o.ang || 0), sn = Math.sin(o.ang || 0), s = o.s || 1, pos = m.pos;
     const P = (j) => { const x = pos[j] * s, y = pos[j + 1] * s, z = pos[j + 2] * s; return [o.x + x * cs - z * sn, o.y + y, o.z + x * sn + z * cs]; };
     for (let i = 0; i < m.count; i++) {
-      const c = pal[m.roles[i]] || pal.top, sh = m.shade[i];
-      sinks.solid.tri(P(i * 9), P(i * 9 + 3), P(i * 9 + 6), sh === 1 ? c : [c[0] * sh, c[1] * sh, c[2] * sh]);
+      const c = pal[m.roles[i]] || pal.top, s0 = m.shade[i * 3], s1 = m.shade[i * 3 + 1], s2 = m.shade[i * 3 + 2];
+      sinks.solid.tri(P(i * 9), P(i * 9 + 3), P(i * 9 + 6), s0 === 1 && s1 === 1 && s2 === 1 ? c : [c[0] * s0, c[1] * s1, c[2] * s2]);
     }
     return m.count;
   };

@@ -90,7 +90,10 @@
     if (previewOn === state.preview && previewKey === key) return;
     previewOn = state.preview;
     previewKey = key;
-    state.preview.set(show ? (sinks) => PD.emit(show, sinks, { x: 0, y: 0, z: 0, ang: 0, s: 1, lod: 0 }) : null);
+    // the textured person when the kit has textures, else flat-coloured triangles
+    const pv = state.preview, tm = show && pv.setObject && PD.textured ? PD.textured(show, pv.THREE, { onLoad: () => pv.redraw() }) : null;
+    if (tm) pv.setObject(tm.mesh, tm);
+    else pv.set(show ? (sinks) => PD.emit(show, sinks, { x: 0, y: 0, z: 0, ang: 0, s: 1, lod: 0 }) : null);
   }
 
   // ---- the panel on the right -------------------------------------------------------------------
@@ -182,7 +185,7 @@
     });
     range.addEventListener('change', () => { state.draft = null; upd({ body: set(+range.value) }, label); });
     range.addEventListener('dblclick', () => { state.draft = null; upd({ body: set(0) }, label); });
-    const tips = { muscle: 'Slim (left) to muscular (right). Double-click to reset.', breasts: 'Smaller (left) to larger (right). Double-click to reset.' };
+    const tips = { weight: 'Thinner (left) to heavier (right). Double-click to reset.', muscle: 'Slim (left) to muscular (right). Double-click to reset.', breasts: 'Smaller (left) to larger (right). Double-click to reset.' };
     return h('label', { class: 'vd-row', title: tips[key] || '' }, h('span', null, label), h('span', { class: 'vd-slide' }, range, show));
   }
   function panel(pd) {

@@ -60,17 +60,24 @@
     return p;
   }
   function makeMesh(p) {
-    live = PD.live(p);
+    if (mesh) { group.remove(mesh); if (live && live.dispose) live.dispose(); else mesh.geometry.dispose(); }
+    // the textured person (kit 3), else flat-coloured triangles
+    live = PD.textured ? PD.textured(p, THREE) : null;
+    if (!live) live = PD.live(p);
     pose = PD.newPose(live.frame);
     poseA = PD.newPose(live.frame);
     poseB = PD.newPose(live.frame);
     mats = null;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(live.position, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('normal', new THREE.BufferAttribute(live.normal, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('color', new THREE.BufferAttribute(live.color, 3));
-    if (mesh) { group.remove(mesh); mesh.geometry.dispose(); }
-    mesh = new THREE.Mesh(g, W.state === 'placing' ? ghostMat : bodyMat);
+    if (live.textured) {
+      mesh = live.mesh;
+      live.setGhost(W.state === 'placing');
+    } else {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(live.position, 3).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('normal', new THREE.BufferAttribute(live.normal, 3).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('color', new THREE.BufferAttribute(live.color, 3));
+      mesh = new THREE.Mesh(g, W.state === 'placing' ? ghostMat : bodyMat);
+    }
     mesh.frustumCulled = false;
     mesh.castShadow = W.state === 'walking';
     mesh.receiveShadow = true;
@@ -492,7 +499,7 @@
     me.heading = Math.atan2(Math.cos(view.yaw), Math.sin(view.yaw)); // map heading of the view
     W.state = 'walking';
     reticle.visible = false;
-    mesh.material = bodyMat;
+    if (live.textured) live.setGhost(false); else mesh.material = bodyMat;
     mesh.castShadow = true;
     mesh.visible = true;
     buildIndex(me.x, me.y);

@@ -6638,9 +6638,25 @@
     sc.add(lawn);
     let meshes = [];
     const info = { tris: 0 };
+    let obj = null; // a ready-made object shown instead (setObject): {object3d, dispose()}
+    const dropObj = () => { if (obj) { sc.remove(obj.object3d); if (obj.dispose) obj.dispose(); obj = null; } };
     const api = {
-      info, canvas: rn.domElement,
+      info, canvas: rn.domElement, THREE,
+      redraw() { view.need = true; },
+      // show a ready-made three.js object (e.g. a textured person); the preview owns it after this
+      setObject(o3, owner) {
+        api.set(null);
+        if (!o3) return;
+        obj = { object3d: o3, dispose: owner && owner.dispose };
+        sc.add(o3);
+        info.tris = (owner && owner.count) || 0;
+        const bb = new THREE.Box3().setFromObject(o3);
+        view.mid = [(bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2];
+        view.radius = Math.max(opts.minRadius || 1.5, bb.getSize(new THREE.Vector3()).length() / 2);
+        view.need = true;
+      },
       set(vd, paints) {
+        dropObj();
         for (const m of meshes) { sc.remove(m); m.geometry.dispose(); }
         meshes = [];
         info.tris = 0;

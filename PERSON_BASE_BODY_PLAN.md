@@ -1,5 +1,33 @@
 # Person Builder: base bodies, sliders, clothes as layers
 
+> **2026-12-14: the base body is now MakeHuman (CC0), not Quaternius.** The user found the
+> MakeHuman body from kblood/CharacterCreator "much, much better" and chose it as the base. As
+> built (step 1: body, sliders, animations; clothes and hair are next, from the same project's CC0
+> garment and hair GLBs, which are already fitted to this body and skinned to the same skeleton):
+>
+> - Run `node tools/person_mh.mjs --src "<CharacterCreator>/output"` (needs Python + Pillow for the
+>   skin texture). It writes `js/person-kit.js` (kit format 3), `js/person-clips.js` and
+>   `assets/people/*`. It reads only that project's generated CC0 files, none of its GPL code.
+> - One body, two frames: man = gender_male 1, woman = gender_female 1 with the breasts at
+>   their default. Each frame's skeleton is moved to follow its morphs (`base_body.joints.json`).
+>   The body file ships with every morph weight at 1: zero them before using it anywhere else.
+> - Sliders: weight, muscle, breasts (woman), as morph offsets with the frame's correctives baked
+>   in, plus the weight x muscle cross-corrective. MakeHuman's extremes are mild, so weight goes 2.5x
+>   and muscle 1.5x as far; the cross-corrective is NOT boosted (boosted, heavy + muscular
+>   turned into a monster).
+> - Look: the designer and Walk Around draw a textured, smooth-shaded mesh (`PD.textured`: the skin
+>   texture times skin colour / the texture's mean, eye textures, alpha-tested eyebrows and lashes).
+>   The map still draws flat colours (lod 1, ~4,000 triangles; lod 2, ~1,200), with a per-triangle
+>   rgb `tint` baked from the skin texture. The rigged glTF export is still flat colours per role.
+> - Clips: `tools/ual/clips.js` (the Quaternius clips, as `tools/person_clips.py` made them) on
+>   `tools/ual/skeleton.json` are retargeted per frame: each bone's world turn from the mannequin's
+>   T-pose, applied to the MakeHuman A-pose after lining the bones up (direction; hands and fingers
+>   also by the palm), hips by the hip-height ratio; speeds scaled the same way.
+> - Old saved people keep their sliders and colours; their Quaternius clothes and hair ids no longer
+>   exist, so they show in underwear, bald, until clothes and hair come back.
+>
+> Everything below describes the earlier Quaternius build.
+
 Status (2026-12-12): plan agreed; **step 1 (base bodies + sliders) built and tested**; step 2
 (clothing list) is `CLOTHING_PLAN.md`. Replaces the
 "fit Quaternius outfits across frames" approach (shelved on branch `shelve/more-characters`):
