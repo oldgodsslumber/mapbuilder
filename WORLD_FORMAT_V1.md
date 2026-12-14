@@ -352,7 +352,7 @@ plus editor fields.
 | `design` | design id, when built from `designs[]` |
 | `openings` | every door and window, as the editor draws them (revision 1, below) |
 | `entrances` | the ways in, with stable ids (revision 1, below) |
-| `floorsDetail` | each storey: `{ piece, floor, base, height }`, `base` above `groundHeight`. A house's ground floor stands on a foundation, so its `base` is about 0.5 (revision 1) |
+| `floorsDetail` | each storey of every piece (as `openings` counts them, sections included): `{ piece, floor, base, height, section? }`, `base` above `groundHeight`. A house's ground floor stands on a foundation, so its `base` is about 0.5 (revision 1) |
 
 **Openings** (revision 1): every door and window, exactly as the editor's 3D view lays them out.
 `facades` (below) is only the hand-set rules, and is `null` for most generated buildings, so read
@@ -361,7 +361,9 @@ this instead.
 ```jsonc
 { "kind": "window",            // window | door
   "side": "front",             // front | back | side: which way it faces, against resolved.frontDir
-  "piece": 0, "wall": 3,       // massing piece (0 = main, or the whole building without massing) and wall index
+  "piece": 0, "wall": 3,       // piece and wall index: 0 = main (or the whole building without massing), then
+                               // the massing wings, then resolved.sections in order
+  "section": "ds12",           // when the piece is one of resolved.sections: that section's id
   "x": 3.92,                   // metres along that wall from its first corner, to the opening's centre
   "z": 1.55,                   // centre height above groundHeight
   "w": 1.1, "h": 2.1,

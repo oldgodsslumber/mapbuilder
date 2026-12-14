@@ -78,6 +78,26 @@ check('old map: housing complex types added, housing retyped, lots laid out agai
 await W(() => MB.view3d.setMode('full'));
 for (let i = 0; i < 80; i++) { await sleep(400); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
 await W(() => MB.view3d.setHour(15));
+// the engine export: a complex's blocks and rows are sections; their windows and storeys are
+// exported against their own piece (WORLD_FORMAT_V1.md openings / floorsDetail)
+const exp = await W((ids) => ids.filter(Boolean).map((id) => {
+  const b = MB.doc.get('buildings', id), r = b.resolved, gh = MB.terrain.padHeight(b);
+  const o = MB.exporter.openingsOf(b, gh), nSec = (r.sections || []).length, first = r.massing && r.massing.main ? 1 + (r.massing.wings || []).length : 1;
+  const secOpen = o.openings.filter((x) => x.piece != null && x.piece >= first);
+  const homeSec = (r.sections || []).find((s) => /^(apt|home)-/.test(s.id));
+  const homeFloors = homeSec ? o.floorsDetail.filter((f) => f.section === homeSec.id) : [];
+  return {
+    type: b.buildingType, n: o.openings.length, unplaced: o.openings.filter((x) => x.piece == null).length, secOpen: secOpen.length,
+    named: secOpen.every((x) => (r.sections || []).some((s) => s.id === x.section)),
+    maxFloor: Math.max(-1, ...secOpen.map((x) => x.floor)), secFloors: homeSec ? homeSec.floors : 0, homeFloors: homeFloors.length,
+    homeBases: homeFloors.map((f) => f.base), fh: homeSec ? homeSec.floorHeight : 0,
+    fronts: secOpen.filter((x) => x.side === 'front' && x.kind === 'door').length,
+  };
+}), [apts[0] && apts[0].id, towns[0] && towns[0].id]);
+console.log(JSON.stringify(exp));
+check('export: every window and door of a complex is placed on a wall of its own piece', exp.length === 2 && exp.every((e) => e.n > 50 && e.unplaced === 0 && e.secOpen > e.n * 0.8 && e.named), exp);
+check('export: section storeys counted by the section\'s own floor height', exp.every((e) => e.homeFloors === e.secFloors && e.maxFloor === e.secFloors - 1 && Math.abs(e.homeBases[1] - e.homeBases[0] - e.fh) < 0.01), exp.map((e) => [e.secFloors, e.homeFloors, e.maxFloor, e.homeBases]));
+check('export: townhome front doors face their own street', exp[1] && exp[1].fronts >= 8, exp[1] && exp[1].fronts);
 await sleep(1500);
 const view = async (at, d, yaw, pitch, name) => {
   await W(([x, y, d, yaw, pitch]) => MB.view3d.lookAt(x, y, d, yaw, pitch), [at[0], at[1], d, yaw, pitch]);

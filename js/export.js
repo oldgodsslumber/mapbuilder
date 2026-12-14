@@ -498,13 +498,26 @@ Trees
     const V3 = MB.view3d, r = b.resolved;
     const got = V3 && V3.openingsOf ? V3.openingsOf(b) : null;
     if (!got) return { openings: [], entrances: [], floorsDetail: [] };
-    const pieces = r.massing && r.massing.main ? [r.massing.main].concat(r.massing.wings || []) : [r];
+    // the pieces: the main part (or the massing main and its wings), then resolved.sections in order
+    // (a design's parts, a farm's farmhouse and barn, a complex's apartment blocks and townhome rows)
+    const mass = r.massing && r.massing.main ? [r.massing.main].concat(r.massing.wings || []) : [r];
+    const secs = (r.sections || []).filter((s) => s.footprint && s.footprint.length >= 3);
+    const pieces = mass.concat(secs);
     const fd = r.frontDir || [0, 1];
+    // a piece's foot above groundHeight, as view3d addBuilding builds it: a massing piece as before;
+    // a section on the main part's floor (lifted with it onto the foundation) and up its own z, or,
+    // standing apart (detached), on its own ground
+    const baseOf = (pc, pi) => {
+      if (pi < mass.length) return (pc.z || 0) + ((pc.z || 0) ? 0 : got.lift);
+      if (!pc.detached) return got.lift + (pc.z || 0);
+      return Math.min(...pc.footprint.map((q) => MB.terrain.groundAt(q[0], q[1]))) + 0.08 + (pc.z || 0) - groundHeight;
+    };
+    const bases = pieces.map(baseOf);
     // storeys: the ground floor of a house is lifted onto its foundation
     const floorsDetail = [];
     pieces.forEach((pc, pi) => {
-      const fh = pc.floorHeight || r.floorHeight || 3, z = pc.z || 0, base = z + (z ? 0 : got.lift);
-      for (let f = 0; f < (pc.floors || 1); f++) floorsDetail.push({ piece: pi, floor: f, base: r2(base + f * fh), height: r2(fh) });
+      const fh = pc.floorHeight || r.floorHeight || 3;
+      for (let f = 0; f < (pc.floors || 1); f++) floorsDetail.push(Object.assign({ piece: pi, floor: f, base: r2(bases[pi] + f * fh), height: r2(fh) }, pi >= mass.length ? { section: pc.id } : null));
     });
     const walls = [];
     pieces.forEach((pc, pi) => {
@@ -514,7 +527,7 @@ Trees
         const a = fp[i], c = fp[(i + 1) % fp.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
         if (len < 0.05) continue;
         const tx = (c[0] - a[0]) / len, ty = (c[1] - a[1]) / len;
-        walls.push({ pi, i, a, tx, ty, len, nx: ty * sg, ny: -tx * sg, base: (pc.z || 0) + ((pc.z || 0) ? 0 : got.lift), fh: pc.floorHeight || r.floorHeight || 3 });
+        walls.push({ pi, i, a, tx, ty, len, nx: ty * sg, ny: -tx * sg, base: bases[pi], fh: pc.floorHeight || r.floorHeight || 3 });
       }
     });
     const openings = [], entrances = [];
@@ -532,14 +545,17 @@ Trees
         best = { wl, along };
       }
       const z = wn.z - groundHeight;
-      const side = (wn.nx * fd[0] + wn.ny * fd[1]) > 0.7 ? 'front' : (wn.nx * fd[0] + wn.ny * fd[1]) < -0.7 ? 'back' : 'side';
       const wl = best && best.wl, base = wl ? wl.base : got.lift, fh = wl ? wl.fh : r.floorHeight || 3;
+      // front / back against the piece's own front when it has one (a townhome row), else the building's
+      const pfd = (wl && pieces[wl.pi].frontDir) || fd, dot = wn.nx * pfd[0] + wn.ny * pfd[1];
+      const side = dot > 0.7 ? 'front' : dot < -0.7 ? 'back' : 'side';
       const floor = Math.max(0, Math.floor((z - wn.h / 2 - base + 0.3) / fh));
       const u = Math.floor(wn.use || 0);
       const o = {
         kind: door ? 'door' : 'window', side, piece: wl ? wl.pi : null, wall: wl ? wl.i : null, x: wl ? r2(best.along) : null,
         z: r2(z), w: r2(wn.w), h: r2(wn.h), at: [r2(wn.x), r2(wn.y)], facingDeg: r2((Math.atan2(wn.ny, wn.nx) * 180) / Math.PI), floor,
       };
+      if (wl && wl.pi >= mass.length) o.section = pieces[wl.pi].id;
       if (door) o.doorType = (DOOR_TYPES.find(([lim]) => role < lim) || [0, 'plain'])[1];
       else {
         o.use = u === 8 && wn.up ? 'bedroom' : USES[u] || 'none'; // a house's upstairs windows are bedrooms
