@@ -2300,6 +2300,7 @@
   // and glass), shop (glazed ground floor only), house, or block (everything else of size).
   function facadeKind(r, type, fp, fh) {
     const ws = r.windowStyle, ch = B.character(type);
+    if (r.look) return r.look; // a generated section that is its own sort of building (a farmhouse by a farm stand)
     if (B.BOATS.includes(ch) || B.FARMS.includes(ch) || ch === 'fishhouse') return 'block'; // a boat shed or a lobster pound is a wooden barn of a building, not a steel shed
     if (B.WORKS.includes(ch)) return 'industrial';
     if (ch === 'church') return 'hall';
@@ -2726,7 +2727,7 @@
     // a designed building's other sections: each is built like a building of its own, at its own height
     if (r.sections && !b._sec) {
       // (a detached garage, buildings.js r.massing, stands on its own patch of ground, no foundation)
-      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null }, s, { sections: null, features: [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 : z0 + s.z);
+      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
     if (r.structure === 'shelter' || r.structure === 'light-tower') {

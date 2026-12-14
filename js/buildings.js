@@ -144,6 +144,89 @@
     return cands.length ? B.pick(B.rng(seed, 'type'), cands) : types[0].id;
   };
 
+  // ---- the farmstead ----------------------------------------------------------------------------
+
+  // A farm on a farm-sized lot (zones.js: lot.land 'farm') has more than its stand by the road: the
+  // farmhouse, a big barn behind it and often a silo, to one side of the stand (r.farmstead.side:
+  // +1 toward the lot's far end along the street, -1 toward its start; furniture.js keeps the
+  // farm lane and fields on the other side and clear of them). They are generated sections
+  // (r.sections), each with its own walls, roof and windows, standing on their own ground:
+  //   farmhouse: two storeys, clapboard, painted white or yellow, a gable roof and a chimney
+  //   barn: red or weathered board, gambrel or gable, its big doors in the end facing the road
+  //   silo: a round concrete or brick tower with a domed (hipped) cap
+  // A hay barn or Christmas tree farm is already a barn by the road: it gets the farmhouse and silo only.
+  const HOUSE_PAINT = ['#f2efe6', '#f2efe6', '#ece3c8', '#e6dcb2', '#dfe3e2', '#d9c98f'];
+  const BARN_PAINT = ['#8a2f26', '#8a2f26', '#7a2a22', '#a0392c', '#8a8378', '#6f6a60'];
+  function farmstead(r, lot, fp, type, seed) {
+    r.farmstead = null;
+    if (!lot || lot.land !== 'farm') return;
+    const f = B.frontFrame(lot);
+    if (!f) return;
+    const le = f.ext(lot.polygon), be = f.ext(fp.polygon), rng = B.rng(seed, 'farmstead');
+    const inner = P.offset([{ polygon: lot.polygon }], -4);
+    const fits = (ring) => ring.every((p) => inner.some((sh) => P.inShape(sh, p[0], p[1])));
+    // the side with more room
+    const side = le.u1 - be.u1 >= be.u0 - le.u0 ? 1 : -1;
+    const room = side > 0 ? le.u1 - be.u1 : be.u0 - le.u0;
+    if (room < 34) return;
+    const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
+    const rect = (u0, u1, v0, v1) => ccwRing(P.round([f.world(u0, v0), f.world(u1, v0), f.world(u1, v1), f.world(u0, v1)]));
+    const ch = B.character(type), hasBarn = ch !== 'haybarn' && ch !== 'treefarm';
+    const near = side > 0 ? be.u1 : be.u0, at = (d) => near + side * d; // d metres out from the stand's side
+    const secs = [];
+    const add = (id, name, poly, o) => {
+      if (!fits(poly)) return null;
+      const pf = B.framed(poly, 0), pl = B.roofPlan(pf);
+      let roof = o.roof;
+      if (!pl) roof = 'flat';
+      else if (pl.kind === 'tent' || pl.kind === 'skin') roof = 'hip';
+      const sec = Object.assign({ id, name, footprint: poly, z: 0, floors: 1, floorHeight: 3, ridge: null, roofSpan: 0, roofParts: null, detached: true }, o, { roof });
+      sec.height = Math.round(sec.floors * sec.floorHeight * 10) / 10;
+      if (!B.flatRoof(roof)) roofOn(sec, pl, poly, roof, pf);
+      secs.push(sec);
+      return sec;
+    };
+    // the farmhouse: well out from the stand, a short way back from the road, its front to the road
+    const hw = 10 + rng() * 3, hd = 7.5 + rng() * 2, hu = at(14 + rng() * 6), hv0 = le.v0 + 9 + rng() * 4;
+    const hu0 = side > 0 ? hu : hu - hw, hu1 = hu0 + hw;
+    const house = add('farmhouse', 'Farmhouse', rect(hu0, hu1, hv0, hv0 + hd), {
+      floors: 2, floorHeight: 2.9, roof: 'gable', look: 'house', wallMaterial: 'clapboard', wallColor: B.pick(rng, HOUSE_PAINT.map((v) => ({ v, w: 1 }))),
+      roofColor: B.pick(rng, ['#3a3d42', '#2f3134', '#4a4d52', '#5a4a3a'].map((v) => ({ v, w: 1 }))), trimColor: '#f7f5ef', windowStyle: 'double-hung-6over6', features: ['chimney'],
+    });
+    // the barn: behind the house across a barnyard, long side down the lot, doors facing the road
+    let barn = null;
+    if (hasBarn && house) {
+      const bw = 13 + rng() * 4, bd = 20 + rng() * 10, bv0 = hv0 + hd + 14 + rng() * 6, bc = (hu0 + hu1) / 2 + side * (2 + rng() * 4);
+      const poly = rect(bc - bw / 2, bc + bw / 2, bv0, bv0 + bd);
+      // its doors: a big sliding door in the middle of the end that faces the road, a smaller one at the back
+      const fd = r.frontDir || [-f.v[0], -f.v[1]];
+      const facades = poly.map((p, i) => {
+        const q = poly[(i + 1) % poly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / len, ny = -(q[0] - p[0]) / len, dot = nx * fd[0] + ny * fd[1];
+        if (Math.abs(dot) > 0.9) return { windows: 0, spacing: 4, door: null, openings: [{ kind: 'door', door: 'garage', x: len / 2, z: dot > 0 ? 2 : 1.6, w: dot > 0 ? 4.2 : 3.2, h: dot > 0 ? 4 : 3.2 }] };
+        return { windows: Math.max(1, Math.floor(len / 5)), spacing: 5, door: null };
+      });
+      barn = add('barn', 'Barn', poly, {
+        floors: 1, floorHeight: 6.2 + rng() * 1.2, roof: rng() < 0.6 ? 'gambrel' : 'gable', look: 'block', wallMaterial: 'board-and-batten', wallColor: B.pick(rng, BARN_PAINT.map((v) => ({ v, w: 1 }))),
+        roofColor: B.pick(rng, ['#4a4d52', '#6f7477', '#3a3d42', '#7a3a30'].map((v) => ({ v, w: 1 }))), trimColor: '#f2efe6', windowStyle: 'small-punched', facades, features: [],
+      });
+    }
+    // a silo beside the barn, or beside the barn by the road
+    const sb = barn ? f.ext(barn.footprint) : hasBarn ? null : be;
+    if (sb && rng() < (hasBarn ? 0.6 : 0.4)) {
+      const rad = 2.6 + rng() * 0.8, cu = side > 0 ? sb.u1 + rad + 0.4 : sb.u0 - rad - 0.4, cv = sb.v0 + 4 + rng() * 4, ring = [];
+      for (let i = 0; i < 14; i++) ring.push(f.world(cu + Math.cos((i / 14) * 2 * Math.PI) * rad, cv + Math.sin((i / 14) * 2 * Math.PI) * rad));
+      const poly = ccwRing(P.round(ring));
+      add('silo', 'Silo', poly, {
+        floors: 1, floorHeight: 12 + rng() * 6, roof: 'hip', look: 'block', wallMaterial: rng() < 0.6 ? 'concrete' : 'brick', wallColor: B.pick(rng, ['#b9b4a8', '#c9c4b8', '#8a4a3a'].map((v) => ({ v, w: 1 }))),
+        roofColor: B.pick(rng, ['#8b8e94', '#a8aaae', '#4a6a5a', '#7a3a30'].map((v) => ({ v, w: 1 }))), windowStyle: 'small-punched', facades: poly.map(() => ({ windows: 0, spacing: 4, door: null })), features: [],
+      });
+    }
+    if (!secs.length) return;
+    r.sections = (r.sections || []).concat(secs);
+    // what furniture.js keeps clear: the farmstead's ground in the lot's frame, and the side it is on
+    const ext = secs.map((sc) => f.ext(sc.footprint));
+    r.farmstead = { side, u0: Math.min(...ext.map((e) => e.u0)), u1: Math.max(...ext.map((e) => e.u1)), v0: Math.min(...ext.map((e) => e.v0)), v1: Math.max(...ext.map((e) => e.v1)), house: house ? f.ext(house.footprint) : null, barn: barn ? f.ext(barn.footprint) : null };
+  }
   // Does a building type belong on this sort of farmland lot (lot.land, zones.js)?
   B.fitsLand = (t, land) => (land === 'farm' ? !!t.inland : land === 'stop' ? !!t.roadside : land === 'coast' ? !t.inland && !t.roadside : true);
   // Does the water come up to the back of this lot? Looks from the middle of the lot out past its
@@ -985,9 +1068,9 @@
     else if (ch === 'restaurant' && fr() < 0.6) feats.push('awnings');
     else if (ch === 'hotel') feats.push('porte-cochere');
     else if (ch === 'warehouse' || ch === 'workshop') feats.push('loading-doors');
-    else if (ch === 'fishhouse') feats.push('loading-doors', 'blade-sign');
+    else if (ch === 'fishhouse') feats.push('loading-doors', 'blade-sign'); // a lobster pound, a bait shop: its sign by the door
     else if (ch === 'haybarn' || ch === 'treefarm') feats.push('loading-doors'); // a barn's big doors
-    else if (B.FARMS.includes(ch)) feats.push('blade-sign'); // a farm stand: its sign by the door // a lobster pound, a bait shop: its sign by the door
+    else if (B.FARMS.includes(ch)) feats.push('blade-sign'); // a farm stand: its sign by the door
     else if (ch === 'factory') {
       feats.push('loading-doors');
       if (B.flatRoof(roof)) feats.push('roof-monitors'); // rows of north lights along the roof
@@ -1032,6 +1115,7 @@
       }
       if (secs.length) r.sections = secs;
     }
+    if (!design && !custom && fp && B.FARMS.includes(ch)) farmstead(r, lot, fp, type, seed);
     return r;
   };
 

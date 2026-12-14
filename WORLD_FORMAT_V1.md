@@ -298,6 +298,9 @@ specified.
 
 `{ id, polygon, front: [[x, y], [x, y]], frontageSegment, zone, name? }`. `front` is the edge
 that faces the street. `zone` is `null` for a lot drawn by hand.
+`land` (optional) marks farmland lots in the northeast packs' low industrial zones: `farm` (a farm
+of several ordinary lots' width, up to 180 m deep), `stop` (a roadside place: country store,
+delivery depot, last-stop gas) or `coast` (near water: boatyards and fisheries).
 
 ### buildings[]
 
@@ -333,6 +336,8 @@ plus editor fields.
 | `features` | `["porch", "chimney", …]` extras, each a style name |
 | `facades` | per wall, see below; `null` means the generator's default pattern |
 | `massing` | buildings made of parts, see below; `null` for a single block |
+| `sections` | extra parts: a design's sections, or a farm's farmhouse, barn and silo (ids `farmhouse`, `barn`, `silo`). Each is built like a massing piece and may carry its own `wallMaterial`, `wallColor`, `roofColor`, `trimColor`, `windowStyle`, `features` and `look` (`house` or `block`: how to dress its walls); a field it leaves out is the building's. `detached` ones stand on their own ground |
+| `farmstead` | farms only (lots with `land: "farm"`): where the farmhouse and barn stand, `{ side, u0, u1, v0, v1, house, barn }` in the lot's street frame (u along the street, v into the lot), or `null` |
 | `garage` | `{ kind: "attached" \| "detached", bays, polygon, drive }`, or `null` |
 | `shops` | shopfront rows: `[{ trade, door: "left" \| "right" \| …, awning, sign }]` |
 | `trade` | for single shops: what it sells (`realtor`, `antique`, …) |

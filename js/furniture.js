@@ -231,7 +231,7 @@
     const gw = shop ? Math.min(9, (lu1 - lu0) * 0.5) : Math.min(12, (lu1 - lu0) * 0.4);
     out.gate = laneLo ? { u0: lu0 + 0.5, u1: lu0 + 0.5 + gw } : { u0: lu1 - 0.5 - gw, u1: lu1 - 0.5 };
     if (boat) boatyard(out, b, be, le, lu0, lu1, depth, laneLo, rng, any, prop);
-    if (farm) farmyard(out, lot, be, le, lu0, lu1, laneLo, rng, any, prop);
+    if (farm) farmyard(out, b, lot, be, le, lu0, lu1, laneLo, rng, any, prop);
     // docks along the front wall, clear of the office end and the corners
     const bw = be.u1 - be.u0, officeW = Math.min(10, bw * 0.28);
     const d0 = laneLo ? be.u0 + 1.6 : be.u0 + officeW + 1, d1 = laneLo ? be.u1 - officeW - 1 : be.u1 - 1.6;
@@ -382,6 +382,12 @@
     };
     for (let k = 0; k < n; k++) {
       const i = fi < 0 ? k : (fi + k) % n, p = ring[i], q = ring[(i + 1) % n];
+      if (i === fi && out.farm) {
+        // a farm: open to the road (its drives come in where they like), stone walls round the rest
+        flush();
+        run = [q.slice()];
+        continue;
+      }
       if (i === fi) {
         // the street side: fenced either side of the gateway
         const lp = local(p), lq = local(q), du = lq[0] - lp[0] || 1;
@@ -450,8 +456,12 @@
     nursery: { front: [['greenhouses', 1]], second: 'shrubs', rest: [['saplings', 3], ['shrubs', 1], ['greenhouses', 0.5]] },
     haybarn: { front: [['hay', 1]], rest: [['hay', 4], ['corn', 1.5]] },
   };
-  function farmyard(out, lot, be, le, lu0, lu1, laneLo, rng, any, prop) {
+  function farmyard(out, b, lot, be, le, lu0, lu1, laneLo, rng, any, prop) {
     const kind = out.kind, world = out.world;
+    // the farmhouse and barn (buildings.js farmstead) stand to one side: the gateway and the farm
+    // lane go on the other
+    const fs = (b.resolved && b.resolved.farmstead) || null;
+    if (fs) laneLo = fs.side > 0;
     const pickW = (l) => {
       let t = rng() * l.reduce((a, x) => a + x[1], 0);
       for (const x of l) if ((t -= x[1]) <= 0) return x[0];
@@ -480,7 +490,7 @@
       const p = world(pu, pv);
       return inset.some((sh) => MB.poly.inShape(sh, p[0], p[1]));
     };
-    const clearOfBuilding = (pu, pv, m) => pu < be.u0 - m || pu > be.u1 + m || pv < be.v0 - m || pv > be.v1 + m;
+    const clearOfBuilding = (pu, pv, m) => (pu < be.u0 - m || pu > be.u1 + m || pv < be.v0 - m || pv > be.v1 + m) && !(fs && pu > fs.u0 - 8 && pu < fs.u1 + 8 && pv < fs.v1 + 8);
     const vStart = be.v0 + 1.5, vEnd = le.v1 - 2.2, uA = lu0 + 1.7, uB = lu1 - 1.7;
     const ok = (pu, pv, m) => pv >= vStart && pv <= vEnd && inLot(pu, pv) && clearOfBuilding(pu, pv, m == null ? 3 : m);
     const crops = (out.crops = []);
@@ -629,6 +639,27 @@
       }
       const farU = laneLo ? uB - 1.2 : uA + 1.2;
       for (let pv = vStart + 20 + rng() * 10; pv < vEnd - 8; pv += 9 + rng() * 9) if (ok(farU, pv, 2) && rng() < 0.7) crop(farU + (rng() - 0.5), pv, any(['maple', 'oak', 'birch']), 0.85 + rng() * 0.4);
+    }
+    // ---- the farmstead ----
+    if (fs) {
+      // a gravel drive in from the road beside the house, and the barnyard between house and barn
+      const hs = fs.house, bn = fs.barn;
+      const du = fs.side > 0 ? hs.u0 - 3.5 : hs.u1 + 3.5, yv1 = bn ? bn.v0 + 4 : hs.v1 + 10;
+      fields.push({ u0: du - 1.7, u1: du + 1.7, v0: 0.3, v1: yv1, k: 'gravel' });
+      const yu0 = Math.min(fs.u0, du - 1.7) - 3, yu1 = Math.max(fs.u1, du + 1.7) + 3;
+      if (yv1 - hs.v1 > 4) fields.push({ u0: yu0, u1: yu1, v0: hs.v1 + 1.5, v1: yv1, k: 'gravel' });
+      // a pickup by the house, a hay wagon in the barnyard, big old maples shading the house
+      prop('pickup', du, hs.v0 + 2 + rng() * 3, true, 5.6, 1.9, 1.85, any(['#6b1f1f', '#2f4566', '#d8d8d4', '#3f4a3e', '#8e9296']));
+      if (bn) prop('wagon', (yu0 + yu1) / 2 + (rng() - 0.5) * 4, (hs.v1 + bn.v0) / 2, false, 5.2, 2.2, 1.2, '#7a5a3a');
+      for (const [pu, pv] of [[fs.side > 0 ? hs.u1 + 4 : hs.u0 - 4, hs.v0 - 2], [(hs.u0 + hs.u1) / 2 + (rng() - 0.5) * 4, hs.v0 - 5]]) {
+        if (inLot(pu, pv) && pv > 1.5 && rng() < 0.85) crop(pu, pv, any(['maple', 'maple', 'oak', 'elm']), 1.15 + rng() * 0.35);
+      }
+      if (kind === 'haybarn' || kind === 'treefarm') {
+        // (the barn is the building by the road: bales stacked beside it)
+      } else if (bn) for (let i = 0; i < 3; i++) {
+        const pu = fs.side > 0 ? bn.u1 + 2 : bn.u0 - 2, pv = bn.v0 + 3 + i * 1.7;
+        if (inLot(pu, pv)) prop('bale', pu, pv, true, 1.2, 1.5, 1.5, '#c9b273');
+      }
     }
     // ---- by the stand ----
     const byStand = (t, n, len, w, h, color, gap) => {

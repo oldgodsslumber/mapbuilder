@@ -83,10 +83,13 @@ const lay = await W((KINDS) => {
     for (const c of y.crops || []) crops[c.species] = (crops[c.species] || 0) + 1;
     const trees = TG.forBuilding(b);
     const outside = trees.filter((t) => !G.pointInPoly(lot.polygon, t.x, t.y)).length;
-    const fp = b.resolved.footprint, inBuilding = trees.filter((t) => G.pointInPoly(fp, t.x, t.y)).length;
+    const fp = b.resolved.footprint, secs = b.resolved.sections || [];
+    const inBuilding = trees.filter((t) => [fp, ...secs.map((sc) => sc.footprint)].some((ring) => G.pointInPoly(ring, t.x, t.y))).length;
+    const secOut = secs.filter((sc) => sc.footprint.some((p) => !G.pointInPoly(lot.polygon, p[0], p[1]))).length;
+    const secHit = secs.filter((sc) => sc.footprint.some((p) => G.pointInPoly(fp, p[0], p[1]))).length;
     const fields = {};
     for (const f of y.fields || []) fields[f.k] = (fields[f.k] || 0) + 1;
-    out[k] = { id: b.id, props, crops, fields, trees: trees.length, outside, inBuilding, fences: y.fences.length, blocks: (y.blocks || []).map((bk) => bk.crop), char: B.character(B.type(b.buildingType)), wall: b.resolved.wallColor, at: MB.poly.centroid(lot.polygon) };
+    out[k] = { id: b.id, props, crops, fields, trees: trees.length, outside, inBuilding, fences: y.fences.length, blocks: (y.blocks || []).map((bk) => bk.crop), secs: secs.map((sc) => sc.id + ':' + sc.roof + ':' + sc.height), secOut, secHit, char: B.character(B.type(b.buildingType)), wall: b.resolved.wallColor, at: MB.poly.centroid(lot.polygon) };
   });
   return out;
 }, KINDS);
@@ -102,6 +105,8 @@ check('hay barn: hay field and round bales', L['farm-hay'].props.bale >= 4 && L[
 check('crops stay inside their lot and out of the building', KINDS.every((k) => L[k].outside === 0 && L[k].inBuilding === 0), KINDS.map((k) => [L[k].outside, L[k].inBuilding]));
 check('farms have a sign, fences and cars', KINDS.every((k) => L[k].props.farmsign === 1 && L[k].fences >= 1));
 check('farms are split into fields by dirt lanes', KINDS.every((k) => L[k].blocks.length >= 3 && L[k].fields.track >= 1), KINDS.map((k) => L[k].blocks));
+check('farmhouse on every farm; a barn where the stand is not one', KINDS.every((k) => L[k].secs.some((x) => x.startsWith('farmhouse:')) && (['farm-hay', 'farm-christmas-trees'].includes(k) || L[k].secs.some((x) => x.startsWith('barn:')))), KINDS.map((k) => L[k].secs));
+check('farmstead inside its lot, clear of the stand', KINDS.every((k) => L[k].secOut === 0 && L[k].secHit === 0), KINDS.map((k) => [L[k].secOut, L[k].secHit]));
 check('barns are painted from their own colours', ['farm-christmas-trees', 'farm-hay'].every((k) => ['#8a2f26', '#7a2a22', '#a0392c', '#ece8dc', '#8a8378'].includes(L[k].wall)), [L['farm-christmas-trees'].wall, L['farm-hay'].wall]);
 
 // an old map (version 31, no farm types) picks them up and retypes its industry
@@ -126,6 +131,13 @@ for (const k of KINDS) {
   await W(([x, y]) => MB.view3d.lookAt(x, y, 150, 200, -40), [x, y]);
   await sleep(1800);
   await shot('farm-' + k.slice(5) + '.png');
+}
+for (const k of ['farm-orchard', 'farm-hay']) {
+  const fsAt = await W((id) => { const b = MB.doc.get('buildings', id), h = (b.resolved.sections || []).find((x) => x.id === 'farmhouse'); return h ? MB.poly.centroid(h.footprint) : null; }, L[k].id);
+  if (!fsAt) continue;
+  await W(([x, y]) => MB.view3d.lookAt(x, y, 60, 210, -22), fsAt);
+  await sleep(1800);
+  await shot('farmstead-' + k.slice(5) + '.png');
 }
 await W(() => MB.view3d.lookAt(0, -700, 520, 180, -42));
 await sleep(2500);
