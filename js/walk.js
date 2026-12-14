@@ -55,6 +55,9 @@
   const isWalking = () => W.state === 'walking';
   W.active = isWalking;
   W.where = () => ({ x: me.x, y: me.y, z: me.z, ground: me.ground }); // for tests and the console
+  // be this person (a person design), and look this way (tests and the console)
+  W.be = (p) => { if (W.state === 'off' || !p) return false; setPerson(p); mesh.visible = isWalking(); if (isWalking()) mesh.castShadow = true; return true; };
+  W.look = (yaw, pitch) => { view.yaw = yaw; if (pitch != null) view.pitch = pitch; view.lookedAt = performance.now() + 1e9; };
   // stand somewhere else at once (tests and the console; not while riding)
   W.goTo = (x, y, heading) => {
     if (!isWalking() || (MB.ride && MB.ride.riding())) return false;
@@ -120,7 +123,7 @@
     anim.cur = { name, t, rate: rate || 1, dur: inf.duration, loop: inf.loop };
     anim.fade = anim.prev ? 0 : 1;
   }
-  function animate(dt) {
+  function animate(dt, adjust) {
     const fadeTime = anim.cur && (anim.cur.name === 'jump' || anim.cur.name === 'runJump') ? 0.1 : 0.2;
     if (anim.cur) anim.cur.t += dt * anim.cur.rate;
     if (anim.prev) anim.prev.t += dt * anim.prev.rate;
@@ -134,6 +137,7 @@
       pose.set(poseB);
       anim.prev = null;
     }
+    if (adjust) adjust(pose); // (a riding stance bends the clip's pose)
     mats = PD.poseMatrices(live.frame, pose, mats || undefined);
     live.update(mats.skin);
     mesh.geometry.attributes.position.needsUpdate = true;
@@ -914,8 +918,8 @@
   // on a scooter: ride.js moves it and says where the rider stands (a three.js matrix)
   function rideTick(dt) {
     const r = Rd().tick(dt);
-    play('idle', 1); // (the riding stance comes with step 4)
-    animate(dt);
+    play('idle', 1); // the idle clip, bent into the riding stance (ride.js)
+    animate(dt, r.done ? null : (p) => Rd().stance(live.frame, p, live.scale, r.m, view, dt));
     drawnRise = 0;
     if (r.done) {
       mesh.matrixAutoUpdate = true;

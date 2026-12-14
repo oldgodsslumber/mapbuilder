@@ -1,7 +1,7 @@
 # Rideable scooter: plan
 
 Status (2026-12-14): **plan approved with its defaults** (A / D steer, scooters go back when Walk
-Around ends, no falling off). **Steps 1-3 built and tested**; steps 4-5 to do.
+Around ends, no falling off). **Steps 1-4 built and tested**; step 5 to do.
 
 > **Step 1 as built** (`tools/scooter_import.py`, about 9 s):
 >
@@ -265,6 +265,38 @@ folded scooter can't be ridden ("Unfold it first: F").
 - Screenshots at speed, mid-turn (lean) and parked.
 
 ### 4. The rider's stance
+
+> **Step 4 as built:**
+>
+> - **`PD` (person-designs.js), generic for seated people and Godot later:**
+>   - `PD.reach(frame, pose, [a, b, c], target, pole)` is two-bone IK. It works in the person's
+>     model space (kit units, +X the person's left, +Z forward) and turns the two bones' local
+>     rotations in the pose.
+>   - Helpers: `PD.boneAt`, `PD.setTurn`, `PD.turnBy`, `PD.bones(frame)` (indices by name), and
+>     `PD.Q` (quaternion helpers).
+> - **`R.stance` (ride.js), run on the idle clip's pose each frame before skinning
+>   (walk.js `animate(dt, adjust)`):**
+>   1. **Hips:** 4 cm down, with a small sway that grows with speed.
+>   2. **Shoulders:** squared to the bars. The idle clip stands turned, with the right shoulder
+>      10 cm back, and that alone made tall riders fold 34°.
+>   3. **Bend:** tall riders sink (up to 7 cm more) and bend forward (up to 40°, spread over the
+>      three spine joints) until both wrists are in reach. Most riders need none; the 2.04 m man
+>      needs a little.
+>   4. **Feet:** the left foot 7 cm forward of the deck's middle, toes turned 8° in. The right
+>      foot 15 cm back, toes turned 38° out. Leg IK puts the ankles there with the knees forward,
+>      and the soles stay flat.
+>   5. **Hands:** palms close on the grips, fingers forward and down, thumbs in, elbows down and a
+>      little out. The grips are read each frame from the fold part, so the hands follow the bars.
+>   6. **Head:** turns toward where you look (up to 70°, split over neck and head), and lifts back
+>      by most of the bend so the eyes stay on the road.
+>   7. **On and off:** getting on and off blends the stance in and out over 0.4 s.
+> - **Not done:** the fingers keep the idle clip's relaxed curl; they don't wrap the grip.
+> - **Tested** (`sc4.mjs`): man and woman at 0.8×, 1× and 1.18× frame height (1.27 m to 2.04 m).
+>   - Each did a 10 s ride with left and right turns, sampled every 100 ms.
+>   - Bones: the palms land on the grips and the ankles and toes on their deck points within
+>     0.03 mm. That's analytic IK, and it checks the bones, not the skin.
+>   - Screenshots from the side, front, left and behind mid-turn.
+>   - `sc3`, `sc1` and `mh1` still pass.
 
 The animation library has no riding clip, so the stance is made from the idle clip plus reach:
 

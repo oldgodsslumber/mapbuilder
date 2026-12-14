@@ -278,6 +278,86 @@
     }
     return out;
   };
+  // ---- reaching: two-bone IK and turning bones in the model's space ----------------------------
+  // Quaternions are [x, y, z, w]; "world" here is the person's model space (kit units, feet at
+  // y = 0, facing +z, +x the person's left), as poseMatrices' world matrices.
+  const Q = {
+    mul: (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]],
+    conj: (q) => [-q[0], -q[1], -q[2], q[3]],
+    axis: (ax, ang) => { const l = Math.hypot(ax[0], ax[1], ax[2]) || 1, s = Math.sin(ang / 2) / l; return [ax[0] * s, ax[1] * s, ax[2] * s, Math.cos(ang / 2)]; },
+    // the shortest turn taking direction u onto v
+    fromTo: (u, v) => {
+      const lu = Math.hypot(u[0], u[1], u[2]) || 1, lv = Math.hypot(v[0], v[1], v[2]) || 1;
+      const a = [u[0] / lu, u[1] / lu, u[2] / lu], b = [v[0] / lv, v[1] / lv, v[2] / lv], d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      if (d < -0.999999) { const p = Math.abs(a[0]) < 0.9 ? [0, -a[2], a[1]] : [-a[1], a[0], 0]; return Q.axis(p, Math.PI); }
+      const q = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + d], l = Math.hypot(q[0], q[1], q[2], q[3]);
+      return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+    },
+    // from a 3x3 rotation, column-major at m[o]..; columns normalised first (a bone may be scaled)
+    ofMat: (m, o) => {
+      const c = [0, 4, 8].map((k) => { const x = m[o + k], y = m[o + k + 1], z = m[o + k + 2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; });
+      const m00 = c[0][0], m11 = c[1][1], m22 = c[2][2], tr = m00 + m11 + m22;
+      let q;
+      if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; q = [(c[1][2] - c[2][1]) / s, (c[2][0] - c[0][2]) / s, (c[0][1] - c[1][0]) / s, 0.25 * s]; }
+      else if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; q = [0.25 * s, (c[1][0] + c[0][1]) / s, (c[2][0] + c[0][2]) / s, (c[1][2] - c[2][1]) / s]; }
+      else if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; q = [(c[1][0] + c[0][1]) / s, 0.25 * s, (c[2][1] + c[1][2]) / s, (c[2][0] - c[0][2]) / s]; }
+      else { const s = Math.sqrt(1 + m22 - m00 - m11) * 2; q = [(c[2][0] + c[0][2]) / s, (c[2][1] + c[1][2]) / s, 0.25 * s, (c[0][1] - c[1][0]) / s]; }
+      return q;
+    },
+    // [x, y, z] turned by q
+    rot: (q, v) => { const p = Q.mul(Q.mul(q, [v[0], v[1], v[2], 0]), Q.conj(q)); return [p[0], p[1], p[2]]; },
+    // the turn taking one frame (two directions: a main one and a second, made square to it) onto another
+    frames: (f0, s0, f1, s1) => {
+      const q1 = Q.fromTo(f0, f1), s0r = Q.rot(q1, s0);
+      const sq = (s, f) => { const l = Math.hypot(f[0], f[1], f[2]) || 1, n = [f[0] / l, f[1] / l, f[2] / l], d = s[0] * n[0] + s[1] * n[1] + s[2] * n[2]; return [s[0] - n[0] * d, s[1] - n[1] * d, s[2] - n[2] * d]; };
+      const a = sq(s0r, f1), b = sq(s1, f1), la = Math.hypot(a[0], a[1], a[2]), lb = Math.hypot(b[0], b[1], b[2]);
+      if (la < 1e-6 || lb < 1e-6) return q1;
+      const cr = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const ang = Math.atan2((cr[0] * f1[0] + cr[1] * f1[1] + cr[2] * f1[2]) / (Math.hypot(f1[0], f1[1], f1[2]) || 1), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
+      return Q.mul(Q.axis(f1, ang), q1);
+    },
+  };
+  PD.Q = Q;
+  // a bone's place and turn in the model: {p: [x, y, z], q}
+  PD.boneAt = (mats, b) => ({ p: [mats.world[b * 16 + 12], mats.world[b * 16 + 13], mats.world[b * 16 + 14]], q: Q.ofMat(mats.world, b * 16) });
+  // give bone b the model-space turn q (its children follow), by changing its local rotation in pose
+  PD.setTurn = function (frame, pose, mats, b, q) {
+    const par = kit().frames[frame].bones[b].parent;
+    const loc = par < 0 ? q : Q.mul(Q.conj(Q.ofMat(mats.world, par * 16)), q);
+    pose.set(loc, b * 7);
+  };
+  // turn bone b by dq in model space (about its own joint)
+  PD.turnBy = function (frame, pose, mats, b, dq) { PD.setTurn(frame, pose, mats, b, Q.mul(dq, PD.boneAt(mats, b).q)); };
+  // Two-bone IK: turn chain [a, b] (e.g. upper arm, forearm) so the end c (the hand) reaches
+  // target, bending toward pole (model-space points). Changes pose; returns the fresh matrices.
+  // A target out of reach is reached toward as far as the limb goes.
+  PD.reach = function (frame, pose, chain, target, pole, mats) {
+    const [a, b, c] = chain;
+    mats = mats || PD.poseMatrices(frame, pose);
+    const A = PD.boneAt(mats, a).p, B = PD.boneAt(mats, b).p, C = PD.boneAt(mats, c).p;
+    const sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], len = (u) => Math.hypot(u[0], u[1], u[2]);
+    const l1 = len(sub(B, A)), l2 = len(sub(C, B)), dir = sub(target, A), dl = len(dir) || 1e-6;
+    const d = Math.max(Math.abs(l1 - l2) + 1e-4, Math.min(l1 + l2 - 1e-4, dl)), n = [dir[0] / dl, dir[1] / dl, dir[2] / dl];
+    let pv = sub(pole, A), k = pv[0] * n[0] + pv[1] * n[1] + pv[2] * n[2];
+    pv = [pv[0] - n[0] * k, pv[1] - n[1] * k, pv[2] - n[2] * k];
+    let pl = len(pv);
+    if (pl < 1e-6) { pv = sub(B, A); k = pv[0] * n[0] + pv[1] * n[1] + pv[2] * n[2]; pv = [pv[0] - n[0] * k, pv[1] - n[1] * k, pv[2] - n[2] * k]; pl = len(pv) || 1; }
+    const ca = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), sa = Math.sqrt(1 - ca * ca);
+    const B1 = [0, 1, 2].map((i) => A[i] + l1 * (ca * n[i] + (sa * pv[i]) / pl));
+    PD.turnBy(frame, pose, mats, a, Q.fromTo(sub(B, A), sub(B1, A)));
+    mats = PD.poseMatrices(frame, pose, mats);
+    const Bn = PD.boneAt(mats, b).p, Cn = PD.boneAt(mats, c).p;
+    PD.turnBy(frame, pose, mats, b, Q.fromTo(sub(Cn, Bn), sub(target, Bn)));
+    return PD.poseMatrices(frame, pose, mats);
+  };
+  // bone indices by name, per frame
+  const boneIdx = new Map();
+  PD.bones = function (frame) {
+    let m = boneIdx.get(frame);
+    if (!m) { m = {}; kit().frames[frame].bones.forEach((b, i) => { m[b.name] = i; }); boneIdx.set(frame, m); }
+    return m;
+  };
+
   // Where the eyes sit, in the head bone's space (bind pose): for a first-person camera
   const eyeCache = new Map();
   PD.eyeLocal = function (frame) {

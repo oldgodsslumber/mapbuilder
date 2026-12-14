@@ -430,6 +430,140 @@
     return { rx, ry, n: l > 1e-6 ? [px / l, py / l] : null };
   }
 
+  // ---- the rider's stance (step 4) ---------------------------------------------------------------
+  // The kit has no riding clip, so the stance is the idle clip bent into place with PD.reach:
+  // hips a little lower, the left foot forward on the deck and the right one behind and turned
+  // out, the spine bent forward as far as tall riders need to reach, hands on the grips (which
+  // move with the bars), the head turned toward where you look. All in the person's model space
+  // (kit units: the rider's matrix and the person's height scale taken off).
+  const FEET = { // on the deck, metres from the rider's origin (the deck's middle, 3 cm back); yaw: + turns the toes left
+    l: { x: 0.015, z: 0.07, yaw: 8 },
+    r: { x: -0.03, z: -0.15, yaw: -38 },
+  };
+  const HIPS_DOWN = 0.04, SINK = 0.07, SPINE_MAX = 40; // metres (SINK: more, for the tallest); degrees
+  const stanceErr = { hands: 0, feet: 0 }; // the last frame's misses, metres (tests)
+  let stanceT = 0;
+  const idleFeet = new Map(); // frame -> {foot_l: [ankle y, ball y], ...} in the idle clip (kit units)
+  function feetOf(frame) {
+    let f = idleFeet.get(frame);
+    if (!f) {
+      const PD = MB.personDesigns, B = PD.bones(frame), mats = PD.poseMatrices(frame, PD.samplePose(frame, 'idle', 0, PD.newPose(frame)));
+      f = {};
+      for (const side of ['l', 'r']) f[side] = [PD.boneAt(mats, B['foot_' + side]).p[1], PD.boneAt(mats, B['ball_' + side]).p[1]];
+      idleFeet.set(frame, f);
+    }
+    return f;
+  }
+  function gripsWorld(s) {
+    const THREE = ctx.THREE, rd = s.a.ride.rider, on = rd.gripsOn || 'steer';
+    const piv = partPivot(s.a, on), M = bodyMatrix(s).multiply(new THREE.Matrix4().fromArray(A().partMatrices(s.a, pose(s)).get(on)));
+    return [rd.gripLeft, rd.gripRight].map((g) => new THREE.Vector3(g[0] - piv[0], g[1] - piv[1], g[2] - piv[2]).applyMatrix4(M));
+  }
+  // pose: the clip's pose (changed in place); scale: the person's height scale; m: the rider's
+  // matrix this frame; look: {yaw, pitch} of the view (walk.js)
+  R.stance = function (frame, pose, scale, m, look, dt) {
+    if (!ride || !MB.personDesigns.reach) return;
+    const PD = MB.personDesigns, Q = PD.Q, B = PD.bones(frame), s = ride.s, THREE = ctx.THREE;
+    const w = ride.phase === 'mount' ? ease(Math.min(1, ride.t / BLEND)) : ride.phase === 'dismount' ? 1 - ease(Math.min(1, ride.t / BLEND)) : 1;
+    if (w <= 0) return;
+    const base = w < 1 ? Float32Array.from(pose) : null;
+    stanceT += dt || 0;
+    const inv = new THREE.Matrix4().copy(m).invert();
+    const kitOf = (v) => { const p = v.clone().applyMatrix4(inv); return [p.x / scale, p.y / scale, p.z / scale]; };
+    const sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], add = (u, v) => [u[0] + v[0], u[1] + v[1], u[2] + v[2]], len = (u) => Math.hypot(u[0], u[1], u[2]);
+    let mats = PD.poseMatrices(frame, pose);
+    // hips down, with a sway that grows with speed (bumps in the road)
+    const sway = Math.min(1, Math.abs(s.v) / 6);
+    const hipY = pose[B.pelvis * 7 + 5] - (HIPS_DOWN + Math.sin(stanceT * 7.3) * 0.006 * sway) / scale;
+    pose[B.pelvis * 7 + 5] = hipY;
+    mats = PD.poseMatrices(frame, pose, mats);
+    // hands: where the wrists go for the palms to close on the grips, palms down, fingers forward
+    // and down, thumbs in
+    const grips = gripsWorld(s).map(kitOf), bar = sub(grips[0], grips[1]);
+    const fwd = [0, -0.55, 1];
+    const hands = [['l', grips[0], -1], ['r', grips[1], 1]];
+    const handWant = (mats) => hands.map(([side, g, inward]) => {
+      const hb = B['hand_' + side], h = PD.boneAt(mats, hb);
+      const mid = PD.boneAt(mats, B['middle_01_' + side]).p, th = PD.boneAt(mats, B['thumb_01_' + side]).p, pk = PD.boneAt(mats, B['pinky_01_' + side]).p;
+      const dq = Q.frames(sub(mid, h.p), sub(th, pk), fwd, [bar[0] * inward, bar[1] * inward, bar[2] * inward]);
+      const palm = sub([0, 1, 2].map((i) => h.p[i] + (mid[i] - h.p[i]) * 0.8), h.p);
+      const off = Q.rot(dq, palm);
+      return { side, hb, g, q: Q.mul(dq, h.q), wrist: sub(g, off) };
+    });
+    // a tall rider sinks lower and bends forward (spread over the three spine joints) until both
+    // wrists are in reach; the legs are fitted after, to the hips' new height
+    const armLen = (side) => {
+      const u = PD.boneAt(mats, B['upperarm_' + side]).p, l = PD.boneAt(mats, B['lowerarm_' + side]).p, h = PD.boneAt(mats, B['hand_' + side]).p;
+      return len(sub(l, u)) + len(sub(h, l));
+    };
+    const reachL = armLen('l') * 0.96, reachR = armLen('r') * 0.96;
+    const spines = [B.spine_01, B.spine_02, B.spine_03];
+    // first square the shoulders to the bars (the idle clip stands a little turned)
+    {
+      const l = PD.boneAt(mats, B.upperarm_l).p, r = PD.boneAt(mats, B.upperarm_r).p, turn = Math.atan2(l[2] - r[2], l[0] - r[0]) * 0.9;
+      for (const b of spines) {
+        PD.turnBy(frame, pose, mats, b, Q.axis([0, 1, 0], turn / 3));
+        mats = PD.poseMatrices(frame, pose, mats);
+      }
+    }
+    const spine0 = spines.map((b) => Float32Array.from(pose.subarray(b * 7, b * 7 + 4)));
+    let hw = handWant(mats), bent = 0;
+    for (let a = 0; a <= SPINE_MAX; a += 2) {
+      bent = a;
+      spines.forEach((b, i) => pose.set(spine0[i], b * 7));
+      pose[B.pelvis * 7 + 5] = hipY - (SINK * a) / SPINE_MAX / scale;
+      mats = PD.poseMatrices(frame, pose, mats);
+      if (a) for (const b of spines) {
+        PD.turnBy(frame, pose, mats, b, Q.axis([1, 0, 0], (a / 3) * deg));
+        mats = PD.poseMatrices(frame, pose, mats);
+      }
+      hw = handWant(mats);
+      const ok = hw.every((x) => len(sub(x.wrist, PD.boneAt(mats, B['upperarm_' + x.side]).p)) <= (x.side === 'l' ? reachL : reachR));
+      if (ok) break;
+    }
+    // feet: ankles onto the deck, soles flat, toes turned
+    for (const [side, f] of [['l', FEET.l], ['r', FEET.r]]) {
+      const thigh = B['thigh_' + side], calf = B['calf_' + side], foot = B['foot_' + side], ball = B['ball_' + side];
+      const ft = PD.boneAt(mats, foot), bl = PD.boneAt(mats, ball).p, toe = sub(bl, ft.p);
+      const yawNow = Math.atan2(toe[0], toe[2]);
+      const want = Q.mul(Q.axis([0, 1, 0], f.yaw * deg - yawNow), ft.q); // (the clip's feet are flat: only turned)
+      const target = [f.x / scale, feetOf(frame)[side][0], f.z / scale];
+      const hip = PD.boneAt(mats, thigh).p, pole = add(hip, [side === 'l' ? 0.12 : -0.12, 0, 0.6]);
+      mats = PD.reach(frame, pose, [thigh, calf, foot], target, pole, mats);
+      PD.setTurn(frame, pose, mats, foot, want);
+      mats = PD.poseMatrices(frame, pose, mats);
+    }
+    for (const x of hw) {
+      const up = PD.boneAt(mats, B['upperarm_' + x.side]).p;
+      const pole = add(up, [x.side === 'l' ? 0.22 : -0.22, -0.6, -0.15]); // elbows down and a little out
+      mats = PD.reach(frame, pose, [B['upperarm_' + x.side], B['lowerarm_' + x.side], x.hb], x.wrist, pole, mats);
+      PD.setTurn(frame, pose, mats, x.hb, x.q);
+      mats = PD.poseMatrices(frame, pose, mats);
+    }
+    // the head turns toward where you look, within a neck's reach, and lifts back up by most of
+    // the bend so the eyes stay on the road
+    {
+      const viewHd = look ? Math.atan2(Math.cos(look.yaw), Math.sin(look.yaw)) : s.hd;
+      const yaw = clamp(wrap(viewHd - s.hd), -70 * deg, 70 * deg), pitch = (look ? clamp(-(look.pitch + 0.15), -0.35, 0.45) : 0) - bent * deg * 0.8 / 0.6;
+      for (const [bn, k] of [['neck_01', 0.4], ['head', 0.6]]) {
+        PD.turnBy(frame, pose, mats, B[bn], Q.mul(Q.axis([0, 1, 0], yaw * k), Q.axis([1, 0, 0], pitch * k * 0.6)));
+        mats = PD.poseMatrices(frame, pose, mats);
+      }
+    }
+    // how far off it ended up (metres)
+    stanceErr.hands = Math.max(...hw.map((x) => {
+      const h = PD.boneAt(mats, x.hb).p, mid = PD.boneAt(mats, B['middle_01_' + x.side]).p;
+      return len(sub([0, 1, 2].map((i) => h[i] + (mid[i] - h[i]) * 0.8), x.g)) * scale;
+    }));
+    stanceErr.feet = Math.max(...['l', 'r'].map((side) => {
+      const f = FEET[side], p = PD.boneAt(mats, B['foot_' + side]).p, b = PD.boneAt(mats, B['ball_' + side]).p;
+      // the ankle where it should be; the ball (toes) on the deck as in the idle clip
+      return Math.max(Math.hypot(p[0] - f.x / scale, p[1] - feetOf(frame)[side][0], p[2] - f.z / scale), Math.abs(b[1] - feetOf(frame)[side][1])) * scale;
+    }));
+    if (base) PD.blendPose(base, pose, w, pose);
+  };
+  R.stanceErr = () => Object.assign({}, stanceErr);
+
   // for tests and the console
   R.state = () => ({
     riding: !!ride, phase: ride ? ride.phase : null,
