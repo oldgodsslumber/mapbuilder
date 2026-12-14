@@ -172,6 +172,20 @@
         note: 'This is the painted ground. Roads, rail and building pads are graded on top of it in the editor; their heights are given per road point and per building (groundHeight).',
       };
     } else out.terrain = { heightmapFile: null, flatHeight: Tn.BASE, seaLevel: 0, realSeaLevel: 0 };
+    // a map over 2 km: 2 m detail tiles where the ground was shaped, each its own PNG
+    const detailPngs = [];
+    if (tm && tm.detail && tm.detail.tiles && Object.keys(tm.detail.tiles).length) {
+      const list = [];
+      for (const [name, v] of Object.entries(tm.detail.tiles)) {
+        const [ix, iy] = name.split(',').map(Number), file = 'terrain/detail/' + ix + '_' + iy + '.png';
+        detailPngs.push({ path: file, data: MB.mappy.fromBase64(v.png16) });
+        list.push({ ix, iy, file, minHeight: v.min, maxHeight: v.max });
+      }
+      out.terrain.detail = {
+        sampleMeters: Tn.FINE, tileSamples: Tn.TILE / Tn.FINE, tileMeters: Tn.TILE, bitDepth: 16, firstRow: 'north', tiles: list,
+        decode: 'Inside a listed tile its heights replace the heightmap. Pixel (column i, row r) of tile (ix, iy) is the height at x = (ix * tileSamples + i) * sampleMeters, y = (iy * tileSamples + tileSamples - 1 - r) * sampleMeters: minHeight + (pixel / 65535) * (maxHeight - minHeight). The sample at the tile\'s east and north edges belongs to the next tile (or the heightmap).',
+      };
+    }
     out.water = U.clone(w.water);
     out.biomeRegions = U.clone(w.biomeRegions);
 
@@ -373,6 +387,7 @@
       if (!tl.treeCount) tl.treeStart = i;
       tl.treeCount++;
     });
+    for (const d of (out.terrain.detail && out.terrain.detail.tiles) || []) tile(d.ix + '_' + d.iy).terrainDetail = d.file;
     const list = [...tiles.values()].sort((a, b) => a.iy - b.iy || a.ix - b.ix);
     let bounds = null;
     for (const t of list) bounds = bounds ? [Math.min(bounds[0], t.bbox[0]), Math.min(bounds[1], t.bbox[1]), Math.max(bounds[2], t.bbox[2]), Math.max(bounds[3], t.bbox[3])] : t.bbox.slice();
@@ -383,7 +398,7 @@
       tiles: list,
     };
     out.bounds = tiling.bounds;
-    return { world: out, manifest, tiling, heightPng };
+    return { world: out, manifest, tiling, heightPng, detailPngs };
   };
 
   const README = (name, hasGlb) => `${name} - engine package from Open World Map Builder
@@ -395,6 +410,9 @@ world.json      The map. Roads, lanes, speed limits, rail, lots, buildings (with
                 park, with its ways in from the road (segment, distance along it, side), its
                 driving lanes as a node graph and its spaces, for traffic.
 heightmap.png   16-bit greyscale heightmap. See world.json > terrain for size and decoding.
+terrain/detail/ Maps over 2 km only: 2 m heights for each 256 m tile where the ground was
+                shaped (ix_iy.png, 128 x 128, 16-bit). They replace the heightmap inside their
+                tile; world.json > terrain.detail says how to read them.
 manifest.json   Every style name the map uses (wall materials, window styles, roof types, tree
                 species, road surfaces...). Map each name to a real asset in the engine.
 tiles.json      256 m streaming tiles and what each one holds.
@@ -432,7 +450,7 @@ Trees
   // ---- doors, windows, entrances and storeys (ENGINE_BUILDINGS_PLAN.md phase 1) ------------------
   // The 3D view works every opening out (view3d.js addBuilding); the package writes them down, so an
   // engine can cut real holes, hang real doors and know where the ways in are.
-  Ex.FORMAT_REVISION = 1; // 1: buildings gain key, resolved.openings / entrances / floorsDetail; generator
+  Ex.FORMAT_REVISION = 2; // 1: buildings gain key, resolved.openings / entrances / floorsDetail; generator. 2: terrain.detail (2 m tiles), tiles' terrainDetail
   Ex.build_id = () => {
     const el = document.querySelector('script[src*="js/export.js"]');
     const m = el && /[?&]v=([^&]+)/.exec(el.getAttribute('src'));
@@ -541,6 +559,7 @@ Trees
       { path: 'tiles.json', data: enc.encode(JSON.stringify(built.tiling)) },
     ];
     if (built.heightPng) files.push({ path: 'heightmap.png', data: built.heightPng });
+    for (const f of built.detailPngs || []) files.push(f);
     if (opts.glb) files.push({ path: 'blockout.glb', data: new Uint8Array(await (await Ex.glb(opts.include)).arrayBuffer()) });
     const PDm = MB.personDesigns;
     if (PDm && PDm.ready() && (D.world.personDesigns || []).length && PDm.loadClips) await PDm.loadClips(); // walk, run... go into each model

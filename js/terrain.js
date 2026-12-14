@@ -131,11 +131,13 @@
   }
   // Write a detail window back: every tile where something changed (made from the base when it
   // is new), then the base samples under the window. Base windows are written in place already.
-  function put(w) {
+  // only: a set of tile keys to write (and the base under them alone); others are left as they are.
+  function put(w, only) {
     if (w.base) return;
     const { A, orig, W, Hn, fi0, fj0 } = w;
     for (let ty = fj0 >> 7; ty <= (fj0 + Hn - 1) >> 7; ty++) {
       for (let tx = fi0 >> 7; tx <= (fi0 + W - 1) >> 7; tx++) {
+        if (only && !only.has(tileKey(tx, ty))) continue;
         const a0 = Math.max(fi0, tx * TS), a1 = Math.min(fi0 + W - 1, tx * TS + TS - 1);
         const b0 = Math.max(fj0, ty * TS), b1 = Math.min(fj0 + Hn - 1, ty * TS + TS - 1);
         let diff = false;
@@ -163,7 +165,10 @@
     const bj0 = Math.ceil((fj0 - e[1]) / k), bj1 = Math.floor((fj0 + Hn - 1 - e[1]) / k);
     for (let j = bj0; j <= bj1; j++) {
       const row = (e[1] + j * k - fj0) * W - fi0 + e[0];
-      for (let i = bi0; i <= bi1; i++) H[j * N + i] = A[row + i * k];
+      for (let i = bi0; i <= bi1; i++) {
+        if (only && !only.has(tileKey((e[0] + i * k) >> 7, (e[1] + j * k) >> 7))) continue;
+        H[j * N + i] = A[row + i * k];
+      }
     }
   }
   // Undo for detail tiles: a snapshot (Tn.snapshot) also keeps each tile as it was the first time
@@ -261,6 +266,25 @@
     }
   }
   Tn.release = (before) => captures.delete(before);
+  // Replace the base heights with Z (N×N, as land generation makes them). Detail tiles keep
+  // their own shape on top: each moves by however much the base under it moved. Record the
+  // change against a snapshot taken before.
+  Tn.setBase = function (Z) {
+    if (tiles.size) {
+      const old = H.slice();
+      for (const [k, t] of tiles) {
+        keepTile(k, t);
+        const [tx, ty] = keyTile(k);
+        for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) {
+          const x = (tx * TS + i) * FINE, y = (ty * TS + j) * FINE;
+          t[j * TS + i] += sample(Z, x, y) - sample(old, x, y);
+        }
+        tileDirty.add(k);
+        tilePicDirty.add(k);
+      }
+    }
+    H.set(Z);
+  };
   // The painted height at (x, y) as it was at a snapshot.
   function beforeAt(before, x, y) {
     const cap = captures.get(before);
@@ -1410,8 +1434,6 @@
     }
     const floor = sea - o.seaDepth * o.heightScale;
     let lo = Infinity, hi = -Infinity, wet = 0, count = 0, flooded = 0;
-    // ground nobody had shaped before this stamp: the card's edge may fade it to the sea floor
-    const fresh = outside === 'sea' ? new Uint8Array(H.length) : null;
     // Cards higher in the stack that are already stamped keep their ground: this stamp goes in
     // underneath them (their soft edges included), so the top card wins wherever cards overlap.
     // A hole never clears another card's stamped ground, whatever its place in the stack.
@@ -1419,17 +1441,25 @@
     const others = list.filter((a, q) => q !== mine && a.elevation), above = list.filter((a, q) => q > mine && a.elevation);
     const coverAll = MB.ref.cover(others), coverAbove = MB.ref.cover(above);
     const coverAt = (x, y, all) => (all ? coverAll : coverAbove)(x, y);
-    // Stamping a card again first takes away what its last stamp left (where it sat then),
-    // except where another card's stamp lies: with open sea around, that ground goes back under
-    // the sea; otherwise ground the card has moved off goes back to plain land.
-    let prevR = null;
-    if (card.elevation) {
-      const prev = MB.ref.stampedAt(card);
-      prevR = range(G.bbox(MB.ref.corners(prev)), 1);
-      const prevHoles = MB.ref.holes(prev), cardHoles = MB.ref.holes(card);
-      if (prevR) for (let j = prevR[1]; j <= prevR[3]; j++) {
-        for (let i = prevR[0]; i <= prevR[2]; i++) {
-          const wx = meta.originX + i * c, wy = meta.originY + j * c;
+    const cardBox = G.bbox(corners), prev = card.elevation ? MB.ref.stampedAt(card) : null, prevBox = prev ? G.bbox(MB.ref.corners(prev)) : null;
+    const prevHoles = prev ? MB.ref.holes(prev) : null, cardHoles = MB.ref.holes(card);
+    // where a piece was cut out of this card, the card's ground is cleared, not left as it was:
+    // back to plain ground (or sea floor when the card sits in open sea)
+    const cleared = outside === 'sea' ? floor : BASE;
+    const smoothM = Math.max(0, +o.smooth || 0);
+    // The stamp onto one grid w (as win() gives: the base, or a 2 m window round a detail tile).
+    // isBase: the base grid, whose numbers go into the result.
+    const stampOn = (w, isBase) => {
+      const { A, s: S, ox, oy, c } = w;
+      // ground nobody had shaped before this stamp: the card's edge may fade it to the sea floor
+      const fresh = outside === 'sea' ? new Uint8Array(A.length) : null;
+      // Stamping a card again first takes away what its last stamp left (where it sat then),
+      // except where another card's stamp lies: with open sea around, that ground goes back under
+      // the sea; otherwise ground the card has moved off goes back to plain land.
+      const pr = prev ? w.range(prevBox, 1) : null;
+      if (pr) for (let j = pr[1]; j <= pr[3]; j++) {
+        for (let i = pr[0]; i <= pr[2]; i++) {
+          const wx = ox + i * c, wy = oy + j * c;
           const pl = MB.ref.toLocal(prev, wx, wy);
           if (MB.ref.edgeParts(prev, pl[0], pl[1], prevHoles).outer <= 0) continue;
           if (outside !== 'sea') {
@@ -1438,107 +1468,127 @@
           }
           const cv = others.length ? coverAt(wx, wy, true) : 0;
           if (cv >= 1) continue;
-          const idx = j * N + i, target = outside === 'sea' ? floor : BASE;
-          H[idx] += (target - H[idx]) * (1 - cv);
+          const idx = j * S + i, target = outside === 'sea' ? floor : BASE;
+          A[idx] += (target - A[idx]) * (1 - cv);
           if (cv === 0 && fresh) fresh[idx] = 1;
         }
       }
-    }
-    if (outside === 'sea') {
-      // only ground nobody has shaped: anything painted, dug or stamped earlier stays
-      for (let idx = 0; idx < H.length; idx++) {
-        if (H[idx] !== BASE) continue;
-        H[idx] = floor;
-        fresh[idx] = 1;
-        flooded++;
-      }
-    }
-    // where a piece was cut out of this card, the card's ground is cleared, not left as it was:
-    // back to plain ground (or sea floor when the card sits in open sea)
-    const cleared = outside === 'sea' ? floor : BASE;
-    // The card's real heights, read once for every cell it covers. A card shrunk to fit a
-    // compressed map squeezes real hills into little bumps, so they can be smoothed away first:
-    // hills narrower than o.smooth metres (on the map) are blurred out. Land stays land and sea
-    // stays sea, so the coastline does not move.
-    const bw = r[2] - r[0] + 1, bh = r[3] - r[1] + 1;
-    const OUT = new Float32Array(bw * bh), HOLE = new Float32Array(bw * bh), ZR = new Float32Array(bw * bh), WET = new Uint8Array(bw * bh);
-    const holes = MB.ref.holes(card);
-    for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
-      const [lx, ly] = MB.ref.toLocal(card, meta.originX + (r[0] + i) * c, meta.originY + (r[1] + j) * c);
-      const e = MB.ref.edgeParts(card, lx, ly, holes), b = j * bw + i;
-      OUT[b] = e.outer;
-      HOLE[b] = e.hole;
-      if (e.outer <= 0) continue;
-      const rl = real(lx, ly);
-      ZR[b] = sea + rl.el * o.heightScale;
-      WET[b] = rl.wet ? 1 : 0;
-    }
-    const smoothM = Math.max(0, +o.smooth || 0);
-    if (smoothM > 0) {
-      const rad = Math.max(1, Math.round(smoothM / (4 * c)));
-      const M = new Float32Array(bw * bh);
-      for (let b = 0; b < M.length; b++) if (OUT[b] > 0) M[b] = 1;
-      const VS = new Float32Array(bw * bh);
-      for (let b = 0; b < VS.length; b++) VS[b] = ZR[b] * M[b];
-      // three box blurs come close to a gaussian; values and weights blur together, so ground
-      // outside the card never drags the edge down
-      const box = (A) => {
-        const tmp = new Float32Array(A.length);
-        for (let j = 0; j < bh; j++) {
-          let acc = 0;
-          const o0 = j * bw;
-          for (let i = -rad; i < bw; i++) {
-            if (i + rad < bw) acc += A[o0 + i + rad];
-            if (i - rad - 1 >= 0) acc -= A[o0 + i - rad - 1];
-            if (i >= 0) tmp[o0 + i] = acc;
-          }
+      if (outside === 'sea') {
+        // only ground nobody has shaped: anything painted, dug or stamped earlier stays
+        for (let idx = 0; idx < A.length; idx++) {
+          if (A[idx] !== BASE) continue;
+          A[idx] = floor;
+          fresh[idx] = 1;
+          if (isBase) flooded++;
         }
-        for (let i = 0; i < bw; i++) {
-          let acc = 0;
-          for (let j = -rad; j < bh; j++) {
-            if (j + rad < bh) acc += tmp[(j + rad) * bw + i];
-            if (j - rad - 1 >= 0) acc -= tmp[(j - rad - 1) * bw + i];
-            if (j >= 0) A[j * bw + i] = acc;
-          }
-        }
-      };
-      for (let k = 0; k < 3; k++) {
-        box(VS);
-        box(M);
       }
-      const landMin = sea + 0.5 * o.heightScale, seaMax = sea - o.seaDepth * o.heightScale;
-      for (let b = 0; b < ZR.length; b++) {
-        if (OUT[b] <= 0 || M[b] <= 0) continue;
-        const z = VS[b] / M[b];
-        ZR[b] = WET[b] ? Math.min(z, seaMax) : Math.max(z, landMin);
-      }
-    }
-    for (let j = r[1]; j <= r[3]; j++) {
-      for (let i = r[0]; i <= r[2]; i++) {
-        const wx = meta.originX + i * c, wy = meta.originY + j * c;
-        const bi = (j - r[1]) * bw + (i - r[0]);
-        const e = { outer: OUT[bi], hole: HOLE[bi] }; // a card clipped to a shape ends at its outline
+      const r = w.range(cardBox, 1);
+      if (!r) return;
+      // The card's real heights, read once for every cell it covers. A card shrunk to fit a
+      // compressed map squeezes real hills into little bumps, so they can be smoothed away first:
+      // hills narrower than o.smooth metres (on the map) are blurred out. Land stays land and sea
+      // stays sea, so the coastline does not move.
+      const bw = r[2] - r[0] + 1, bh = r[3] - r[1] + 1;
+      const OUT = new Float32Array(bw * bh), HOLE = new Float32Array(bw * bh), ZR = new Float32Array(bw * bh), WET = new Uint8Array(bw * bh);
+      for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
+        const [lx, ly] = MB.ref.toLocal(card, ox + (r[0] + i) * c, oy + (r[1] + j) * c);
+        const e = MB.ref.edgeParts(card, lx, ly, cardHoles), b = j * bw + i;
+        OUT[b] = e.outer;
+        HOLE[b] = e.hole;
         if (e.outer <= 0) continue;
-        const wHole = e.hole === Infinity ? 1 : smooth(e.hole / feather);
-        const free = 1 - (wHole < 1 ? (others.length ? coverAt(wx, wy, true) : 0) : above.length ? coverAt(wx, wy, false) : 0);
-        if (free <= 0) continue;
-        const idx = j * N + i, wOut = smooth(e.outer / feather);
-        let z = cleared;
-        if (wHole > 0) {
-          if (WET[bi]) wet++;
-          const zr = ZR[bi];
-          z = cleared + (zr - cleared) * wHole;
-          if (zr < lo) lo = zr;
-          if (zr > hi) hi = zr;
-          count++;
+        const rl = real(lx, ly);
+        ZR[b] = sea + rl.el * o.heightScale;
+        WET[b] = rl.wet ? 1 : 0;
+      }
+      if (smoothM > 0) {
+        const rad = Math.max(1, Math.round(smoothM / (4 * c)));
+        const M = new Float32Array(bw * bh);
+        for (let b = 0; b < M.length; b++) if (OUT[b] > 0) M[b] = 1;
+        const VS = new Float32Array(bw * bh);
+        for (let b = 0; b < VS.length; b++) VS[b] = ZR[b] * M[b];
+        // three box blurs come close to a gaussian; values and weights blur together, so ground
+        // outside the card never drags the edge down
+        const box = (B) => {
+          const tmp = new Float32Array(B.length);
+          for (let j = 0; j < bh; j++) {
+            let acc = 0;
+            const o0 = j * bw;
+            for (let i = -rad; i < bw; i++) {
+              if (i + rad < bw) acc += B[o0 + i + rad];
+              if (i - rad - 1 >= 0) acc -= B[o0 + i - rad - 1];
+              if (i >= 0) tmp[o0 + i] = acc;
+            }
+          }
+          for (let i = 0; i < bw; i++) {
+            let acc = 0;
+            for (let j = -rad; j < bh; j++) {
+              if (j + rad < bh) acc += tmp[(j + rad) * bw + i];
+              if (j - rad - 1 >= 0) acc -= tmp[(j - rad - 1) * bw + i];
+              if (j >= 0) B[j * bw + i] = acc;
+            }
+          }
+        };
+        for (let k = 0; k < 3; k++) {
+          box(VS);
+          box(M);
         }
-        // with open sea around the card its edge fades to the sea floor where nobody had shaped
-        // the ground; otherwise (and over a neighbour's land) it fades into what was there
-        const wgt = wOut * free;
-        if (fresh && fresh[idx]) H[idx] = z * wgt + Math.min(floor, z) * (1 - wgt);
-        else H[idx] += (z - H[idx]) * wgt;
+        const landMin = sea + 0.5 * o.heightScale, seaMax = sea - o.seaDepth * o.heightScale;
+        for (let b = 0; b < ZR.length; b++) {
+          if (OUT[b] <= 0 || M[b] <= 0) continue;
+          const z = VS[b] / M[b];
+          ZR[b] = WET[b] ? Math.min(z, seaMax) : Math.max(z, landMin);
+        }
+      }
+      for (let j = r[1]; j <= r[3]; j++) {
+        for (let i = r[0]; i <= r[2]; i++) {
+          const wx = ox + i * c, wy = oy + j * c;
+          const bi = (j - r[1]) * bw + (i - r[0]);
+          const e = { outer: OUT[bi], hole: HOLE[bi] }; // a card clipped to a shape ends at its outline
+          if (e.outer <= 0) continue;
+          const wHole = e.hole === Infinity ? 1 : smooth(e.hole / feather);
+          const free = 1 - (wHole < 1 ? (others.length ? coverAt(wx, wy, true) : 0) : above.length ? coverAt(wx, wy, false) : 0);
+          if (free <= 0) continue;
+          const idx = j * S + i, wOut = smooth(e.outer / feather);
+          let z = cleared;
+          if (wHole > 0) {
+            const zr = ZR[bi];
+            z = cleared + (zr - cleared) * wHole;
+            if (isBase) {
+              if (WET[bi]) wet++;
+              if (zr < lo) lo = zr;
+              if (zr > hi) hi = zr;
+              count++;
+            }
+          }
+          // with open sea around the card its edge fades to the sea floor where nobody had shaped
+          // the ground; otherwise (and over a neighbour's land) it fades into what was there
+          const wgt = wOut * free;
+          if (fresh && fresh[idx]) A[idx] = z * wgt + Math.min(floor, z) * (1 - wgt);
+          else A[idx] += (z - A[idx]) * wgt;
+        }
+      }
+    };
+    // the base first; on a detail map then each detail tile the stamp reaches, at 2 m, in a window
+    // wide enough round it that the smoothing sees the same ground
+    const tilesHit = [];
+    if (detail()) {
+      const TW = TS * FINE, reach = outside === 'sea' ? Tn.extent() : prevBox ? union(cardBox, prevBox) : cardBox;
+      for (const k of tiles.keys()) {
+        const [tx, ty] = keyTile(k);
+        if (tx * TW > reach[2] || ty * TW > reach[3] || (tx + 1) * TW < reach[0] || (ty + 1) * TW < reach[1]) continue;
+        tilesHit.push(k);
       }
     }
+    stampOn({ A: H, s: N, W: N, Hn: N, ox: meta.originX, oy: meta.originY, c, range }, true);
+    const blurPad = smoothM > 0 ? 3 * Math.max(1, Math.round(smoothM / (4 * FINE))) + 2 : 2;
+    for (const k of tilesHit) {
+      const [tx, ty] = keyTile(k), TW = TS * FINE;
+      const w = win([tx * TW, ty * TW, tx * TW + TW - FINE, ty * TW + TW - FINE], blurPad);
+      if (!w) continue;
+      stampOn(w, false);
+      put(w, new Set([k]));
+    }
+    let prevR = prevBox ? range(prevBox, 1) : null;
     const rec = outside === 'sea' ? [0, 0, N - 1, N - 1] : prevR ? [Math.min(r[0], prevR[0]), Math.min(r[1], prevR[1]), Math.max(r[2], prevR[2]), Math.max(r[3], prevR[3])] : r;
     const at = { x: card.x, y: card.y, scale: card.scale, rotation: card.rotation };
     D.transact('Import elevation', () => {

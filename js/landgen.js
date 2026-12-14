@@ -635,10 +635,10 @@
     D.begin('Generate land');
     try {
       Tn.ensure();
-      const m = Tn.meta(), N = Tn.N, H = Tn.heights();
+      const m = Tn.meta(), N = Tn.N;
       const before = Tn.snapshot();
       const res = build(o, { n: N, x0: m.originX, y0: m.originY, step: m.sampleMeters }, before);
-      H.set(res.Z);
+      Tn.setBase(res.Z); // (detail tiles, on a map over 2 km, move with the ground under them)
       Tn.record(before, [0, 0, N - 1, N - 1], 'Generate land');
       let lakes = 0, rivers = 0;
       for (const lake of res.lakes) {

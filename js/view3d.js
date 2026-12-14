@@ -416,7 +416,8 @@
         const a = j * n + i, b = a + 1, d = a + n, e = d + 1;
         idx.push(a, b, e, a, e, d);
       }
-      setChunk('c' + key, pos, colr, new THREE.BufferAttribute(new Uint16Array(idx), 1), sum);
+      if (!idx.length) dropChunk('c' + key); // wholly under detail tiles
+      else setChunk('c' + key, pos, colr, new THREE.BufferAttribute(new Uint16Array(idx), 1), sum);
     }
     // detail chunks
     const fn = TW / (F * FINE_STEP) + 1, fm = F * FINE_STEP, q = cellM / fm; // q: detail vertices per base cell

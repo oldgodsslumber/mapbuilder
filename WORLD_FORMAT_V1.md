@@ -30,6 +30,7 @@ A package is a folder, or a zip of one (`<name> export.zip`, entries stored unco
 | `manifest.json` | yes | Every style name the map uses, with counts ([section 9](#9-manifestjson-style-names)). |
 | `tiles.json` | yes | 256 m streaming tiles and what each holds ([section 10](#10-tilesjson-streaming)). |
 | `heightmap.png` | when the map has terrain | 16-bit greyscale heightmap ([section 5](#5-terrain-and-water)). |
+| `terrain/detail/<ix>_<iy>.png` | maps over 2 km with shaped ground | 2 m heights for one 256 m tile, 16-bit greyscale ([section 5](#5-terrain-and-water)). |
 | `blockout.glb` | optional | The editor's 3D view as one glTF, plain shapes at true size. For checking scale; not meant to be the game's geometry. |
 | `people/<design id>.glb` | when the map has person designs | One rigged glTF per person design. |
 | `README.txt` | yes | A short human-readable version of this document. |
@@ -50,7 +51,8 @@ Readers must ignore files they don't know about.
   readers must not branch on it.
 - `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
   building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
-  `generator`.
+  `generator`. Revision 2 added `terrain.detail` (2 m detail tiles on maps over 2 km) and the
+  tiles' `terrainDetail`.
 - `generator: { app, build }` names the editor build that wrote the package, for tracing bugs.
 
 ### Coordinates and units
@@ -159,6 +161,29 @@ trees look like in an area. The data keys still say `biome` (section 12, item 10
   and those win over the heightmap where they differ.
 - A map with no terrain has `heightmapFile: null` and `flatHeight` (the ground height
   everywhere).
+
+#### terrain.detail (revision 2)
+
+The heightmap is always `samples × samples`, so a map wider than 2 km has one height every 4,
+8 or 16 m. Where its ground was shaped (painted, dug, graded, imported) the editor also keeps
+2 m heights, in 256 m tiles on the same grid as `tiles.json`. Missing on maps of 2 km or less.
+
+```jsonc
+"detail": {
+  "sampleMeters": 2, "tileSamples": 128, "tileMeters": 256, "bitDepth": 16, "firstRow": "north",
+  "tiles": [ { "ix": 1, "iy": -2, "file": "terrain/detail/1_-2.png", "minHeight": 3.2, "maxHeight": 11.9 } ]
+}
+```
+
+- Each file is `tileSamples × tileSamples`. Pixel `(col, row)` of tile `(ix, iy)` is the height
+  at `x = (ix * tileSamples + col) * sampleMeters`,
+  `y = (iy * tileSamples + tileSamples - 1 - row) * sampleMeters`, decoded as the heightmap with
+  the tile's own `minHeight` / `maxHeight`.
+- Inside a listed tile these heights replace the heightmap. The samples on a tile's east and
+  north edges belong to the next tile, or to the heightmap where that tile is not listed.
+  Between samples, interpolate bilinearly on the 2 m lattice.
+- The heightmap holds the same heights at its own samples (to 16-bit rounding), so a reader
+  that ignores the tiles sees the same ground, coarser.
 
 ### water[]
 
@@ -512,6 +537,8 @@ The map is cut into square tiles, `tileSizeMeters` (256) on a side.
 - Roads, rail, water and forest areas are listed in every tile they touch.
 - The tile owns trees `world.trees[treeStart .. treeStart + treeCount)`.
 - `terrain.samplesPerTile` gives the heightmap pixels per tile.
+- `terrainDetail` (revision 2), on a tile that has 2 m heights: the path of its file (see
+  `terrain.detail`).
 
 ## 11. The .mappy save file is not this format
 
