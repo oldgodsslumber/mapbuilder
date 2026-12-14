@@ -20,6 +20,27 @@
       "tint": null,
       "palette": null,
       "stamp": 1797007899
+    },
+    {
+      "id": "escooter-folding",
+      "name": "Folding e-scooter",
+      "file": "assets/props/escooter-folding.glb",
+      "preview": "assets/props/escooter-folding.png",
+      "replaces": [],
+      "tris": [
+        18502,
+        3000
+      ],
+      "size": [
+        0.446,
+        1.154,
+        1.06
+      ],
+      "textured": true,
+      "tint": null,
+      "palette": null,
+      "rideable": true,
+      "stamp": 1797258416
     }
   ]
 }

@@ -20,6 +20,12 @@
   follow the morphs, lighter copies made for the map, skin and clothing colour baked per triangle
   from the textures.
 
+- **Folding e-scooter** (`assets/props/escooter-folding.glb`, made by `tools/scooter_import.py`):
+  generated with the Scooter Generator Blender add-on by Zahit Erdem Güzel (bought separately;
+  its GPL-3.0 code is not part of this repo, only the model it builds). Its textures are CC0 1.0:
+  [Poly Haven](https://polyhaven.com) scans and the author's generated sets. Changes: split into
+  its moving parts, its materials baked into one texture set, a lighter parked copy for the map.
+
 - **People's animations** (`js/person-clips.js`): the
   [Universal Animation Library](https://quaternius.com) by [Quaternius](https://quaternius.com),
   released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution
