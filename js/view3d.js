@@ -608,6 +608,19 @@
       geo.quad(w3(a.x + a.nx * oa, a.y + a.ny * oa, a.z + dz0), w3(b.x + b.nx * ob, b.y + b.ny * ob, b.z + dz0), w3(b.x + b.nx * ob, b.y + b.ny * ob, b.z + dz1), w3(a.x + a.nx * oa, a.y + a.ny * oa, a.z + dz1), k);
     }
   }
+  // Faces across a ribbon (from offset o0 to o1, dz0 up to dz1) wherever a kept run of it starts or
+  // stops: the open ends of a sidewalk cut short at a junction, a dead end or a path's ends.
+  function caps(geo, fr, o0, o1, dz0, dz1, k, keep) {
+    const kept = (i) => i >= 0 && i < fr.length - 1 && !(keep && !keep(fr[i], fr[i + 1])) && !hidden(fr[i], fr[i + 1]);
+    for (let i = 0; i < fr.length; i++) {
+      if (kept(i - 1) === kept(i)) continue;
+      const f = fr[i], a = offAt(o0, f), b = offAt(o1, f);
+      geo.quad(w3(f.x + f.nx * a, f.y + f.ny * a, f.z + dz0), w3(f.x + f.nx * b, f.y + f.ny * b, f.z + dz0), w3(f.x + f.nx * b, f.y + f.ny * b, f.z + dz1), w3(f.x + f.nx * a, f.y + f.ny * a, f.z + dz1), k);
+    }
+  }
+  // How far below its top the sides of a raised walk reach, so a dip in the ground beside it
+  // doesn't open a gap under it
+  const WALK_SKIRT = -0.5;
   // A concrete barrier along a run of points P [{x, y, z, nx, ny}] ((nx, ny) the unit normal, z its
   // foot): the safety shape (a low upright kerb, a gentle slope, then a steep face up to a narrow
   // top), h high, in 3 m sections a shade apart, capped at both ends.
@@ -1253,6 +1266,9 @@
           const cl = taperWalk ? (a, b) => (a.dt - a.dr > 0.03 || b.dt - b.dr > 0.03) && clear(a, b) : clear;
           strip(geo, fine, sgn > 0 ? KO(1, d.verge) : TO(-1), sgn > 0 ? TO(1) : KO(-1, d.verge), 0.17, walk, cl);
           side(geo, fine, KO(sgn), 0, 0.17, walk, cl);
+          // the back of the sidewalk, down into the grass, and its ends where it stops
+          side(geo, fine, TO(sgn), WALK_SKIRT, 0.17, walk, cl);
+          caps(geo, fine, KO(sgn), TO(sgn), WALK_SKIRT, 0.17, walk, cl);
           if (d.verge > 0) {
             // a kerb stone, then grass up to the sidewalk
             strip(geo, fine, sgn > 0 ? KO(1) : KO(-1, 0.16), sgn > 0 ? KO(1, 0.16) : KO(-1), 0.17, walk, cl);
@@ -1437,6 +1453,7 @@
           if (onRoad(node.x + Math.cos(an) * rm, node.y + Math.sin(an) * rm)) continue;
           geo.quad(Pt(u0, o0, 0.17), Pt(u1, o1, 0.17), Pt(u1, i1, 0.17), Pt(u0, i0, 0.17), walk);
           geo.quad(Pt(u0, h0, 0), Pt(u1, h1, 0), Pt(u1, h1, 0.17), Pt(u0, h0, 0.17), walk);
+          geo.quad(Pt(u0, o0, WALK_SKIRT), Pt(u1, o1, WALK_SKIRT), Pt(u1, o1, 0.17), Pt(u0, o0, 0.17), walk); // its back, into the grass
           if (i0 - h0 > 0.05 || i1 - h1 > 0.05) geo.quad(Pt(u0, i0, 0.165), Pt(u1, i1, 0.165), Pt(u1, h1, 0.165), Pt(u0, h0, 0.165), vergeCol);
         }
       }
@@ -1506,8 +1523,12 @@
         const p = G.polyAt(f.points, cum, s);
         return { x: p.x, y: p.y, z: Tn.groundAt(p.x, p.y), s };
       });
-      const half = MB.paths.width(f) / 2;
-      strip(geo, frames(prof), -half, half, 0.07 + (n++ % 5) * 0.004, col(SURF[MB.paths.type(f).surface] || SURF.concrete));
+      const half = MB.paths.width(f) / 2, top = 0.07 + (n++ % 5) * 0.004, pc = col(SURF[MB.paths.type(f).surface] || SURF.concrete), pfr = frames(prof);
+      strip(geo, pfr, -half, half, top, pc);
+      // its edges and ends, down into the ground
+      side(geo, pfr, -half, WALK_SKIRT * 0.6, top, pc);
+      side(geo, pfr, half, WALK_SKIRT * 0.6, top, pc);
+      caps(geo, pfr, -half, half, WALK_SKIRT * 0.6, top, pc);
     }
     // Roundabouts: a raised grass island with a kerb, and a small kerbed island parting each two-way arm.
     const RB = MB.roundabouts;
