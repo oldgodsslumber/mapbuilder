@@ -123,9 +123,27 @@ the ones the game can see.
     the order first met, so compare them by content. Close-level flowers alternated by their
     index across the whole map, so one garden removed swapped flowers everywhere; they now pick
     by position (closeup.js).
-  - Each update keeps its shared-shapes bin (about 4 MB here). Deduping shapes by hash would stop
-    that growth.
-- **Step 3 next**: the editor side.
+- **Step 3 done**: `js/livelink.js`, a "Live link" chip in the 3D view's bar,
+  `V3.liveScene()`.
+  - **Changed from the plan:** while linked, the editor keeps every tile built (`V3.allTiles`),
+    instead of building round the game's `focus`. A tile the editor hasn't built isn't an empty
+    one: the close level's garden plants exist only for built tiles. `focus` is still sent, and is
+    shown in the chip's tooltip.
+  - **Finding what changed:** a mesh is hashed only when its geometry is new or refilled (its
+    attributes' versions). A building's parts are made again only when its chunk was rebuilt.
+    Close plants are hashed by tile. Order and the editor's uuids don't count.
+  - Sent in messages of about 24 MB at most.
+- **Step 4 done** (Marblehead copy, headless Chrome and Godot):
+  - Connecting sends 20 tiles and 356 meshes, 144 MB in 6 messages, in about 5 s.
+  - A building off: 1 tile, 7 meshes, 6 gone; 11 MB; about 1 s from the edit to the game.
+  - The ground raised in a field: 5 tiles, 15 meshes, 48 MB, about 2 s. The roads are rebuilt
+    whole whenever the ground changes, so they go too (phase 2b would trim this).
+  - A road node moved: 5 tiles, 25 meshes, 78 MB, about 3 s.
+  - A change that draws nothing different: nothing sent.
+  - The game's memory stays at about 120 MB across edits. Shapes it already has are reused by
+    content, and door designs and plant models are copied out of each message.
+  - Pictures from the game before and after a building is taken off: the building, its hedge, yard
+    trees and garden go, and the ground under its pad is regraded.
 
 ## Not in this plan
 

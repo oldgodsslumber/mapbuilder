@@ -62,6 +62,35 @@
     return out;
   });
 
+  // ---- the scene's meshes, by tile ------------------------------------------------------------------
+  // Every mesh of the scene an engine draws (not the close level's own, not empty ones), with the
+  // tile it goes with: the tile it was built for (view3d's tiled layers), else the tile under its
+  // middle if it is no bigger than a tile and a half; null for the ground, roads, rail, water and
+  // far trees, which are drawn whole. [[group, mesh, tile], ...]
+  EP.sceneMeshes = function (THREE, sc, skip) {
+    const BB = new THREE.Box3(), out = [];
+    for (const [gk, grp] of Object.entries(sc.groups)) {
+      if (skip.has(gk)) continue;
+      grp.updateMatrixWorld(true);
+      grp.traverse((o) => {
+        if (!o.isMesh || (o.isInstancedMesh && !o.count) || o.name === 'close-trees' || (o.parent && /^close-/.test(o.parent.name))) return;
+        const g = o.geometry;
+        if (!g.getAttribute('position') || !g.getAttribute('position').count) return;
+        let tile = null;
+        for (let p = o.parent; p; p = p.parent) if (p.userData && p.userData.tile) { tile = p.userData.tile; break; }
+        if (!tile && !WHOLE.has(gk) && o.userData.lod !== 'far') {
+          if (o.isInstancedMesh) o.computeBoundingBox(), BB.copy(o.boundingBox);
+          else g.computeBoundingBox(), BB.copy(g.boundingBox);
+          BB.applyMatrix4(o.matrixWorld);
+          if (!BB.isEmpty() && Math.max(BB.max.x - BB.min.x, BB.max.z - BB.min.z) <= TILE * 1.5) tile = tileOf((BB.min.x + BB.max.x) / 2, -(BB.min.z + BB.max.z) / 2);
+        }
+        out.push([gk, o, tile]);
+      });
+    }
+    return out;
+  };
+  EP.SKIP = ['buildings', 'windows', 'water']; // drawn from the buildings' own parts (and water by the engine)
+
   // ---- the package -----------------------------------------------------------------------------
   // opts:
   //   THREE      three.js (Box3, Matrix4)
@@ -223,32 +252,18 @@
     const sc = await opts.scene();
     const matName = new Map(Object.entries(sc.mats).map(([k, m]) => [m, k]));
     const meshes = [];
-    const skip = opts.skip || new Set(['buildings', 'windows', 'water']);
-    const BB = new THREE.Box3(), I4 = new THREE.Matrix4();
+    const skip = opts.skip || new Set(EP.SKIP);
+    const I4 = new THREE.Matrix4();
     const list = [], wholeIds = [];
-    for (const [gk, grp] of Object.entries(sc.groups)) {
-      if (skip.has(gk)) continue;
-      grp.updateMatrixWorld(true);
-      grp.traverse((o) => {
-        if (!o.isMesh || (o.isInstancedMesh && !o.count) || o.name === 'close-trees' || (o.parent && /^close-/.test(o.parent.name))) return;
-        const g = o.geometry;
-        if (!g.getAttribute('position') || !g.getAttribute('position').count) return;
-        let tile = null;
-        for (let p = o.parent; p; p = p.parent) if (p.userData && p.userData.tile) { tile = p.userData.tile; break; }
-        if (!tile && !WHOLE.has(gk) && o.userData.lod !== 'far') {
-          if (o.isInstancedMesh) o.computeBoundingBox(), BB.copy(o.boundingBox);
-          else g.computeBoundingBox(), BB.copy(g.boundingBox);
-          BB.applyMatrix4(o.matrixWorld);
-          if (!BB.isEmpty() && Math.max(BB.max.x - BB.min.x, BB.max.z - BB.min.z) <= TILE * 1.5) tile = tileOf((BB.min.x + BB.max.x) / 2, -(BB.min.z + BB.max.z) / 2);
-        }
-        if (!tile) wholeIds.push(o.uuid);
-        if (tile ? !wantTile(tile) : !wantWhole(o.uuid)) return;
-        const bin = binFor(tile || (opts.wholeBins ? 'whole/' + o.uuid : null));
-        const dr = g.drawRange, part = dr && (dr.start || dr.count !== Infinity) ? [dr.start, dr.count] : null;
-        const gkey = o.userData.shape ? MB.view3d.unitGeo(o.userData.shape).getAttribute('position').array : part ? g.uuid + ':' + part.join(',') : g.getAttribute('position').array;
-        for (const key of [gkey, o.isInstancedMesh ? o.instanceMatrix : null]) if (key) (users.get(key) || users.set(key, new Set()).get(key)).add(bin);
-        list.push([gk, o, tile, bin, part]);
-      });
+    for (const [gk, o, tile] of EP.sceneMeshes(THREE, sc, skip)) {
+      const g = o.geometry;
+      if (!tile) wholeIds.push(o.uuid);
+      if (tile ? !wantTile(tile) : !wantWhole(o.uuid)) continue;
+      const bin = binFor(tile || (opts.wholeBins ? 'whole/' + o.uuid : null));
+      const dr = g.drawRange, part = dr && (dr.start || dr.count !== Infinity) ? [dr.start, dr.count] : null;
+      const gkey = o.userData.shape ? MB.view3d.unitGeo(o.userData.shape).getAttribute('position').array : part ? g.uuid + ':' + part.join(',') : g.getAttribute('position').array;
+      for (const key of [gkey, o.isInstancedMesh ? o.instanceMatrix : null]) if (key) (users.get(key) || users.set(key, new Set()).get(key)).add(bin);
+      list.push([gk, o, tile, bin, part]);
     }
     for (const [gk, o, tile, bin, part] of list) {
       cur = bin;

@@ -8288,7 +8288,8 @@
 h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows' }, 'Sun',
           h('input', { type: 'range', min: '6', max: '19', step: '0.25', value: String(look.hour), oninput: (ev) => V3.setHour(ev.target.value) })),
         ui.chip('Shadows', look.quality === 'high', 'Shadows and soft shading in corners. Turn off if the 3D view feels slow.', () => V3.setQuality(look.quality === 'high' ? 'low' : 'high')),
-        h('button', { class: 'chip', id: 'v3-snapshot', title: 'Take a picture from this camera to mark up and export', onclick: () => MB.snapshots.create3d() }, 'Snapshot')),
+        h('button', { class: 'chip', id: 'v3-snapshot', title: 'Take a picture from this camera to mark up and export', onclick: () => MB.snapshots.create3d() }, 'Snapshot'),
+        MB.liveLink ? MB.liveLink.chip() : null),
       h('div', { class: 'v3-stats' }, ''),
       h('div', { class: 'v3-help' }, V3.flying ? 'Drag: look · W A S D: fly · Q / E: down / up · Shift: faster · F: back to orbit' : 'Drag: orbit · right-drag: look · wheel: zoom · Shift-drag: pan · W A S D: move · F: fly · click a building to select it'));
   }
@@ -8505,6 +8506,9 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     tileRush = false;
     return { groups, shadeGroup, mats, host: V3.closeHost() };
   };
+  // The scene as it is now, for the live link (js/livelink.js): the same shape as cookbookScene's,
+  // without building anything.
+  V3.liveScene = () => ({ groups, shadeGroup, mats, host: V3.closeHost() });
   // What js/walk.js needs from the 3D view (walking around the map as a person).
   V3.walkHost = () => ({
     THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,
