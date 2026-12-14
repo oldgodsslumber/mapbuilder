@@ -387,6 +387,7 @@
     meta = D.world && D.world.terrain;
     H = null;
     tiles = new Map();
+    gtiles = new Map();
     captures.clear();
     grade.G = null;
     grade.pads.clear();
@@ -1468,6 +1469,7 @@
   // ---- grading: roads and buildings shape the ground -----------------------------------------
 
   const grade = { G: null, W: null, dirty: null, all: true, pads: new Map(), profiles: new Map(), version: 0 };
+  let gtiles = new Map(); // detail maps: tileKey -> 2 m graded heights, where they differ from the painted
   const BRIDGE_CLEAR = 2.5; // deck height above the water
   Tn.MESH_STEP = 2; // the 3D ground uses every other sample; corridors are widened to match
   function gradeDirty(box) {
@@ -1680,8 +1682,10 @@
 
   // Press a corridor into the graded surface: flat across `half`, easing back to the painted
   // ground over `shoulder`. Bridge spans leave the ground alone.
-  function corridor(prof, half, shoulder, drop, limit) {
-    const Gd = grade.G, Wt = grade.W, Dn = grade.D, c = meta.sampleMeters, reach0 = half + shoulder;
+  // X: the grid it works on, {G, W, D, A (painted heights), s (stride), ox, oy, c, range}: the base
+  // (baseCtx) or a 2 m window round one detail tile.
+  function corridor(prof, half, shoulder, drop, limit, X) {
+    const Gd = X.G, Wt = X.W, Dn = X.D, Hh = X.A, S = X.s, c = X.c, reach0 = half + shoulder;
     for (let k = 0; k < prof.length - 1; k++) {
       const a = prof[k], b = prof[k + 1];
       // an open cut (levels.js) has walls: the ground drops to it over a short shoulder
@@ -1689,14 +1693,14 @@
       if ((a.bridge || a.causeway) && (b.bridge || b.causeway)) continue; // (a causeway's ground stays as stamped)
       if (a.tunnel || b.tunnel) continue; // the ground over a tunnel is left alone
       if ((a.bridge && b.tunnel) || (a.tunnel && b.bridge)) continue;
-      const r = range([Math.min(a.x, b.x) - reach, Math.min(a.y, b.y) - reach, Math.max(a.x, b.x) + reach, Math.max(a.y, b.y) + reach]);
+      const r = X.range([Math.min(a.x, b.x) - reach, Math.min(a.y, b.y) - reach, Math.max(a.x, b.x) + reach, Math.max(a.y, b.y) + reach]);
       if (!r) continue;
       const i0 = Math.max(r[0], limit[0]), j0 = Math.max(r[1], limit[1]), i1 = Math.min(r[2], limit[2]), j1 = Math.min(r[3], limit[3]);
       const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
       for (let j = j0; j <= j1; j++) {
-        const wy = meta.originY + j * c;
+        const wy = X.oy + j * c;
         for (let i = i0; i <= i1; i++) {
-          const wx = meta.originX + i * c;
+          const wx = X.ox + i * c;
           // Height follows the piece's own slope a little past its ends, so a cell beside a
           // joint gets the height of the road next to it, not of the joint.
           const tu = ((wx - a.x) * dx + (wy - a.y) * dy) / l2;
@@ -1704,14 +1708,14 @@
           const tc = U.clamp(tu, 0, 1), t = U.clamp(tu, -0.6, 1.6);
           const d = Math.hypot(wx - a.x - dx * tc, wy - a.y - dy * tc);
           if (d >= reach) continue;
-          const w = d <= half ? 1 : 1 - smooth((d - half) / sh), o = j * N + i;
+          const w = d <= half ? 1 : 1 - smooth((d - half) / sh), o = j * S + i;
           // Where two corridors both claim a cell outright (roads side by side on a slope, or
           // closing on a junction), it goes to the road whose middle is nearer, so neither road
           // is buried under the other's bed.
           if (w < Wt[o] || (w === Wt[o] && d >= Dn[o])) continue;
           Wt[o] = w;
           Dn[o] = d;
-          Gd[o] = H[o] + (a.z + (b.z - a.z) * t - drop - H[o]) * w;
+          Gd[o] = Hh[o] + (a.z + (b.z - a.z) * t - drop - Hh[o]) * w;
         }
       }
     }
@@ -1746,17 +1750,18 @@
       grade.D.fill(1e9, o, e);
     }
     const limBox = boxOf(lim);
+    const X = { G: grade.G, W: grade.W, D: grade.D, A: H, s: N, ox: meta.originX, oy: meta.originY, c, range };
     for (const s of D.list(R.SEGS)) {
       const g = R.geo(s), half = R.dims(s).total / 2;
       if (!G.boxOverlap(G.bbox(g.poly, half + 4 * step), limBox)) continue;
-      corridor(Tn.roadProfile(s), half + step, 2.5 * step, 0.12, lim);
+      corridor(Tn.roadProfile(s), half + step, 2.5 * step, 0.12, lim, X);
     }
     for (const s of D.list(Rail.SEGS)) {
       // (levels.js) raised and sunk track: corridor() leaves its bridges and tunnels alone and
       // gives its cuts a short shoulder, as for roads
       const g = Rail.geo(s), half = Rail.type(s.railType).width / 2 + 1;
       if (!G.boxOverlap(G.bbox(g.poly, half + 4 * step), limBox)) continue;
-      corridor(Tn.railProfile(s), half + step, 2.5 * step, 0.3, lim);
+      corridor(Tn.railProfile(s), half + step, 2.5 * step, 0.3, lim, X);
     }
     // building pads: level ground under each footprint, at the height the lot meets the street
     const Gd = grade.G, Wt = grade.W;
@@ -1787,11 +1792,128 @@
         }
       }
     }
+    if (detail()) regradeFine(limBox);
+    else if (gtiles.size) gtiles.clear();
     grade.version++;
     const out = box ? limBox : Tn.extent();
     grade.out = grade.out ? [Math.min(grade.out[0], out[0]), Math.min(grade.out[1], out[1]), Math.max(grade.out[2], out[2]), Math.max(grade.out[3], out[3])] : out;
     return out;
   };
+  // The 2 m pass on a map with detail tiles: every tile in `limBox` that a road, track or
+  // building reaches is graded again at 2 m in a window round it (wide enough for the footprints
+  // and lot fronts it holds), and kept in gtiles where it differs from the painted ground.
+  // Each pad's height comes from the ground with only the roads pressed in, so a building over a
+  // tile edge gets the same pad in both tiles.
+  function regradeFine(limBox) {
+    const step = FINE * Tn.MESH_STEP, TW = Tn.TILE, e = Tn.extent();
+    const clip = [Math.max(limBox[0], e[0]), Math.max(limBox[1], e[1]), Math.min(limBox[2], e[2]), Math.min(limBox[3], e[3])];
+    if (clip[0] > clip[2] || clip[1] > clip[3]) return;
+    const kx0 = Math.floor(clip[0] / TW), ky0 = Math.floor(clip[1] / TW), kx1 = Math.floor(clip[2] / TW), ky1 = Math.floor(clip[3] / TW);
+    // which tiles a corridor or pad reaches, by their boxes
+    const want = new Map(); // tileKey -> buildings whose pads reach it
+    const add = (bb, b) => {
+      for (let ky = Math.max(ky0, Math.floor(bb[1] / TW)); ky <= Math.min(ky1, Math.floor(bb[3] / TW)); ky++) {
+        for (let kx = Math.max(kx0, Math.floor(bb[0] / TW)); kx <= Math.min(kx1, Math.floor(bb[2] / TW)); kx++) {
+          const k = tileKey(kx, ky);
+          let wv = want.get(k);
+          if (!wv) want.set(k, (wv = []));
+          if (b) wv.push(b);
+        }
+      }
+    };
+    const roads = [], rails = [];
+    for (const s of D.list(R.SEGS)) {
+      const half = R.dims(s).total / 2, bb = G.bbox(R.geo(s).poly, half + 4 * step);
+      roads.push([s, half, bb]);
+      add(bb, null);
+    }
+    for (const s of D.list(Rail.SEGS)) {
+      const half = Rail.type(s.railType).width / 2 + 1, bb = G.bbox(Rail.geo(s).poly, half + 4 * step);
+      rails.push([s, half, bb]);
+      add(bb, null);
+    }
+    for (const b of D.list('buildings')) {
+      const fp = b.resolved && b.resolved.footprint;
+      if (fp && fp.length >= 3) add(G.bbox(fp, 2 * step), b);
+    }
+    // tiles nothing reaches any more go back to the painted ground
+    for (const k of [...gtiles.keys()]) {
+      const [kx, ky] = keyTile(k);
+      if (kx >= kx0 && kx <= kx1 && ky >= ky0 && ky <= ky1 && !want.has(k)) gtiles.delete(k);
+    }
+    const padZ = new Map(); // building id -> pad height, this pass
+    for (const [k, blds] of want) {
+      const [kx, ky] = keyTile(k);
+      let wb = [kx * TW, ky * TW, kx * TW + TW - FINE, ky * TW + TW - FINE];
+      for (const b of blds) {
+        wb = union(wb, G.bbox(b.resolved.footprint, 2 * step));
+        const lot = D.get('lots', b.lot);
+        if (lot && lot.front) wb = union(wb, G.bbox(lot.front, FINE));
+      }
+      const hw = win(wb, 1);
+      if (!hw) continue;
+      const n = hw.A.length, X = { G: hw.A.slice(), W: new Float32Array(n), D: new Float32Array(n).fill(1e9), A: hw.A, s: hw.s, ox: hw.ox, oy: hw.oy, c: FINE, range: hw.range };
+      const lim = [0, 0, hw.W - 1, hw.Hn - 1];
+      // every corridor reaching the window, so the pads' heights read the whole of the roads
+      for (const [s, half, bb] of roads) if (G.boxOverlap(bb, wb)) corridor(Tn.roadProfile(s), half + step, 2.5 * step, 0.12, lim, X);
+      for (const [s, half, bb] of rails) if (G.boxOverlap(bb, wb)) corridor(Tn.railProfile(s), half + step, 2.5 * step, 0.3, lim, X);
+      const Gd = X.G, Wt = X.W;
+      const at = (x, y) => {
+        const fx = U.clamp((x - X.ox) / FINE, 0, hw.W - 1), fy = U.clamp((y - X.oy) / FINE, 0, hw.Hn - 1);
+        const i = Math.min(hw.W - 2, Math.floor(fx)), j = Math.min(hw.Hn - 2, Math.floor(fy)), tx = fx - i, ty = fy - j, o = j * X.s + i;
+        return (Gd[o] * (1 - tx) + Gd[o + 1] * tx) * (1 - ty) + (Gd[o + X.s] * (1 - tx) + Gd[o + X.s + 1] * tx) * ty;
+      };
+      for (const b of blds) {
+        if (padZ.has(b.id)) continue;
+        const fp = b.resolved.footprint;
+        let z = 0;
+        for (const p of fp) z += at(p[0], p[1]);
+        z /= fp.length;
+        const lot = D.get('lots', b.lot);
+        if (lot && lot.front) z = Math.max(z, at((lot.front[0][0] + lot.front[1][0]) / 2, (lot.front[0][1] + lot.front[1][1]) / 2) + 0.1);
+        padZ.set(b.id, Math.max(z, meta.seaLevel + 0.6));
+      }
+      const margin = 2 * step;
+      for (const b of blds) {
+        const fp = b.resolved.footprint, z = padZ.get(b.id), r = hw.range(G.bbox(fp, margin));
+        if (!r) continue;
+        for (let j = r[1]; j <= r[3]; j++) {
+          for (let i = r[0]; i <= r[2]; i++) {
+            const o = j * X.s + i;
+            if (Wt[o] >= 1) continue;
+            const x = X.ox + i * FINE, y = X.oy + j * FINE;
+            const w = G.pointInPoly(fp, x, y) ? 1 : (1 - smooth(MB.ref.ringDist(fp, x, y) / margin)) * (1 - Wt[o]);
+            if (w <= 0) continue;
+            Gd[o] += (z - 0.05 - Gd[o]) * w;
+          }
+        }
+      }
+      // keep the tile's own cells where they differ from the painted ground
+      const t = new Float32Array(TS * TS);
+      let differs = false;
+      for (let j = 0; j < TS; j++) {
+        const fj = ky * TS + j - hw.fj0;
+        for (let i = 0; i < TS; i++) {
+          const fi = kx * TS + i - hw.fi0;
+          if (fi < 0 || fj < 0 || fi >= hw.W || fj >= hw.Hn) t[j * TS + i] = hget(kx * TS + i, ky * TS + j);
+          else {
+            const o = fj * X.s + fi;
+            t[j * TS + i] = Gd[o];
+            if (Gd[o] !== hw.A[o]) differs = true;
+          }
+        }
+      }
+      if (differs) gtiles.set(k, t);
+      else gtiles.delete(k);
+    }
+    for (const [id, z] of padZ) grade.pads.set(id, z);
+  }
+  // graded height at detail sample (fi, fj): its graded tile's, else the painted ground's
+  function gget(fi, fj) {
+    const t = gtiles.get(tileKey(fi >> 7, fj >> 7));
+    return t ? t[((fj & 127) << 7) | (fi & 127)] : hget(fi, fj);
+  }
+  Tn.gradeTileCount = () => gtiles.size;
   Tn.gradeVersion = () => grade.version;
   // The world box whose graded ground changed since this was last asked (null = nothing).
   Tn.takeGradeChanges = function () {
@@ -1805,7 +1927,10 @@
   Tn.groundAt = function (x, y) {
     if (!Tn.exists()) return BASE;
     Tn.regrade();
-    return sample(grade.G, x, y);
+    if (!detail()) return sample(grade.G, x, y);
+    const fi = Math.floor(x / FINE), fj = Math.floor(y / FINE), k = tileKey(fi >> 7, fj >> 7);
+    if (k === tileKey((fi + 1) >> 7, (fj + 1) >> 7) && !gtiles.has(k)) return Tn.heightAt(x, y);
+    return fineAt(gget, x, y);
   };
   Tn.padHeight = function (b) {
     if (!Tn.exists()) return BASE;
