@@ -2002,6 +2002,7 @@
       'brick-veneer'(rng) { courses(rng, H / 32, W / 24, 0, 0.9, 1, 0.74); },
       'painted-brick'(rng) { courses(rng, H / 32, W / 24, 0, 0.97, 1, 0.86); },
       stone(rng) { courses(rng, H / 8, 30, 0.9, 0.82, 1, 0.62); },
+      brownstone(rng) { courses(rng, H / 6, 46, 0.5, 0.9, 1, 0.78); }, // dressed smooth: long, fine-jointed blocks
       fieldstone(rng) {
         rect(0, y0, W, y1 - y0, 0.62);
         for (let gy = y0; gy < y1; gy += 11) for (let gx = 0; gx < W; gx += 16) {
@@ -3054,7 +3055,7 @@
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
       cap(geo, roofPoly, top + 0.12, roofCol);
-      if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol, isHouse);
+      if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol, isHouse && !type.cornice); // (type.cornice: a city row house's heavy cornice)
       peak = top + lip;
       if (r.features.includes('roof-monitors') && !b._sec) roofMonitors(geo, roofPoly, r, top + 0.12, roofCol);
       // a band in the business's colour round the top of the wall
@@ -4242,8 +4243,8 @@
     }
     return k;
   }
-  const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38, apple: 0x5a4636 };
-  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' ? 'oak' : t.species === 'birch' ? 'birch' : 'maple');
+  const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38, apple: 0x5a4636, 'london-plane': 0xa8a08a, 'pin-oak': 0x4f4034, ginkgo: 0x6a5f52 };
+  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' ? 'birch' : 'maple');
   const spHashes = new Map();
   function spHash(id) {
     let h = spHashes.get(id);

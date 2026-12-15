@@ -338,6 +338,10 @@
     // the suburban packs' high density housing: a garden-apartment complex or a townhome community
     complex: { depth: 150, min: 110, width: [140, 230], minDepth: 80 },
   };
+  Z.bigLots = function (zone) {
+    const bid = Z.biomeOf(zone);
+    return !!bid && D.list('styleLibrary.buildingTypes').some((t) => t.bigLot && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density));
+  };
   Z.STRIP_DEPTH = 50; // a small strip's (or walk-up's) lot: the building behind a few rows of parking
   Z.centers = function (zone) {
     if (!zone || zone.single || (zone.use !== 'commercial' && zone.use !== 'residential')) return null;
@@ -422,7 +426,9 @@
       if (pieces.length === 1 && short(pieces[0])) pieces = [];
     }
     const spans = [];
-    const pairs = zone.use === 'industrial' && zone.density === 'high' && !zone.single && MB.buildings;
+    // double lots: high industry (a distribution center), and any zone whose pack has a type made
+    // for one (type.bigLot: the NYC packs' prewar apartment houses)
+    const pairs = !zone.single && MB.buildings && ((zone.use === 'industrial' && zone.density === 'high') || Z.bigLots(zone));
     if (farmland && MB.buildings) {
       // farmland: near water each piece stays a lot; inland, runs of pieces join into farms
       const Bd = MB.buildings, quadAt = (a, b, d) => [...line(a, b, off), ...line(a, b, off + d).reverse()];

@@ -19,6 +19,12 @@
     { id: 'magnolia', name: 'Magnolia', color: '#4d8a5c', crown: 5 },
     { id: 'mesquite', name: 'Mesquite', color: '#8a9a55', crown: 4.5 },
     { id: 'palo-verde', name: 'Palo verde', color: '#a3b34a', crown: 4 },
+    // New York's street trees (the NYC packs)
+    { id: 'london-plane', name: 'London plane', color: '#5f9a4f', crown: 6 },
+    { id: 'pin-oak', name: 'Pin oak', color: '#3f7a3c', crown: 5 },
+    { id: 'ginkgo', name: 'Ginkgo', color: '#8fb85a', crown: 3.4 },
+    { id: 'linden', name: 'Little-leaf linden', color: '#5a9550', crown: 4.2 },
+    { id: 'callery-pear', name: 'Callery pear', color: '#6fa858', crown: 3.6 },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },

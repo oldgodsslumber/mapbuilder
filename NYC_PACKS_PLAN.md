@@ -108,3 +108,21 @@ when much of it went up.
 4. Outer Boroughs: reuses fire escapes, water towers, courtyards and trees from pack 1; adds
    garage-under rows and shops under the elevated line.
 5. Manhattan Towers if a skyline is wanted.
+
+## Phase A as built (2026-12-14)
+
+Built ahead of the time periods foundation, all three packs as data on today's engine
+(save version 35, migration adds them to older maps). Retool when periods land.
+
+- Packs `nyc-brownstone`, `nyc-outer-boroughs`, `nyc-manhattan-towers`: lot sizes, palettes,
+  street trees (London plane, honey locust, pin oak, ginkgo, linden; Callery pear also added to
+  the tree library), 42 building types, a zone preset each.
+- New wall material `brownstone`; new type flag `cornice` (row houses keep the block cornice
+  rather than a house eave).
+- Row houses: no random width or setback, so a run stands wall to wall (about 9 in 10 touch).
+- Double lots now also come up wherever a pack has a `bigLot` type for that zone (prewar
+  apartment houses, garden apartments, department stores), not only high density industrial.
+- Test: tests/nyc-packs.mjs.
+
+Not yet: fire escapes, water towers (B); areaways, courtyard footprints, street wall (C);
+garage-under rows, el shops, semi-detached pairs (D); multiple setbacks, cast-iron fronts (E).

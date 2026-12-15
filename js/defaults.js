@@ -7,7 +7,7 @@
   // Vocabulary the Style Library offers. Names are what gets exported.
   const vocab = {
     wallMaterials: ['clapboard', 'shingle', 'brick', 'stucco', 'vinyl-siding', 'wood-siding', 'stone', 'concrete', 'glass', 'metal-panel', 'adobe',
-      'board-and-batten', 'fiber-cement', 'painted-brick', 'brick-veneer', 'fieldstone', 'log', 'corrugated-metal', 'half-timber'],
+      'board-and-batten', 'fiber-cement', 'painted-brick', 'brick-veneer', 'fieldstone', 'log', 'corrugated-metal', 'half-timber', 'brownstone'],
     roofTypes: ['gable', 'hip', 'flat', 'mansard', 'gambrel', 'shed', 'cross-gable', 'saltbox', 'jerkinhead', 'pyramid', 'butterfly', 'parapet'],
     roofMaterials: ['asphalt-shingle', 'standing-seam-metal', 'slate', 'clay-tile', 'wood-shake', 'membrane'],
     windowStyles: ['double-hung-6over6', 'double-hung-2over2', 'double-hung-1over1', 'casement', 'picture', 'bay', 'storefront', 'curtain-wall', 'ribbon', 'arched', 'industrial-grid', 'small-punched'],
@@ -37,6 +37,8 @@
     log: W('#7a5a3c:3,#8f6a45:2,#5f4630'),
     'clay-tile': W('#b5553c:4,#a8603f:2,#8a4a3a,#c47a4f'),
     'wood-shake': W('#7a6a58:3,#6a6258:2,#8a7a65'),
+    // a dark chocolate-red sandstone, dressed smooth
+    brownstone: W('#5e4034:4,#6a4838:3,#553a30:2,#73503f'),
   };
   vocab.brickLike = ['brick', 'brick-veneer'];
 
@@ -463,6 +465,122 @@
     T({ id: 'roadside-hotel', name: 'Roadside hotel', character: 'hotel', fills: F('commercial/low:1'), minLot: [32, 42], floors: [2, 4], floorHeight: 3.1, setbacks: { front: 18, side: 4.5, rear: 4 }, driveway: 4, minWidth: 20, maxWidth: 40, minDepth: 13, maxDepth: 16, roofTypes: ['flat', 'parapet', 'hip', 'mansard'], windowStyles: ['double-hung-1over1', 'casement', 'small-punched'], wallMaterials: ['stucco', 'fiber-cement', 'brick-veneer', 'brick'] }),
     T({ id: 'parking-garage', name: 'Parking garage', character: 'garage', fills: F('commercial/high:1,office/high:1'), minLot: [26, 28], floors: [4, 7], floorHeight: 3.1, setbacks: { front: 2, side: 1, rear: 2 }, maxWidth: 60, maxDepth: 40, roofTypes: ['flat'], windowStyles: ['ribbon'], wallMaterials: ['concrete'] }),
   );
+  // ---- New York City (NYC_PACKS_PLAN.md) ------------------------------------------------------
+  // Three packs, built wall to wall at the sidewalk: Brownstone & Prewar (row houses on stoops,
+  // tenements, prewar apartment houses), Outer Boroughs (frame houses, brick rows, six-storey
+  // apartment houses, shop rows on the avenues) and Manhattan Towers (cast-iron lofts, setback and
+  // Art Deco towers, postwar slabs). Every zone fills from the pack's own types, so no drive-through
+  // or strip plaza turns up on a Brooklyn avenue.
+  const NYC_TREES = W('london-plane:5,honey-locust:3,pin-oak:2,ginkgo:2,linden:2');
+  biomes.push(
+    {
+      id: 'nyc-brownstone', name: 'NYC Brownstone & Prewar', color: '#7a4a3a',
+      lots: {
+        residential: { estate: [8.5, 30], low: [6.5, 30], medium: [6, 30], high: [12, 30] },
+        commercial: { low: [7.5, 28], medium: [10, 28], high: [30, 40] },
+        office: { low: [12, 30], medium: [18, 32], high: [30, 40] },
+        industrial: { low: [12, 30], medium: [20, 32], high: [30, 45] },
+      },
+      wallColors: W('#e3d9c6:2,#c9bfae:2,#8a8378,#3d4347'),
+      wallMaterials: W('brownstone:5,brick:5,stone:2'),
+      [BRICKS]: W('#8a4a3a:4,#7a3f33:3,#a35f4a:3,#6b3a2e:2,#b08a6a:2,#9a9390'),
+      roofTypes: W('flat:9,mansard'), roofColors: W('#3a3d42:3,#4a4640:2,#2f3134'),
+      roofMaterials: W('membrane:6,slate:2'),
+      windowStyles: W('double-hung-1over1:4,double-hung-2over2:4,arched:2,bay'),
+      trimColors: W('#2a2d33:4,#2f4a3a:2,#5a2f28:2,#e8dcc0:2'),
+      treeSpecies: NYC_TREES,
+    },
+    {
+      id: 'nyc-outer-boroughs', name: 'NYC Outer Boroughs', color: '#b08a5a',
+      lots: {
+        residential: { estate: [16, 36], low: [11, 30], medium: [6.5, 30], high: [30, 36] },
+        commercial: { low: [7.5, 26], medium: [9, 28], high: [20, 30] },
+        office: { low: [12, 30], medium: [18, 30], high: [26, 34] },
+        industrial: { low: [15, 30], medium: [25, 40], high: [40, 60] },
+      },
+      wallColors: W('#e3d9c6:3,#c9c2b0:2,#b9c4cc:2,#e8dcc0:2,#9aa58f,#d8cdb8:2,#8d9aa5'),
+      wallMaterials: W('brick:6,vinyl-siding:3,clapboard:2,half-timber,stucco'),
+      [BRICKS]: W('#b08a6a:4,#a35f4a:3,#8a4a3a:3,#5f4a42:2,#c2a27e:2,#9a9390'),
+      roofTypes: W('flat:5,gable:3,hip:2,cross-gable'), roofColors: W('#3a3d42:3,#5a5148:2,#6a6f73:2,#7a3028'),
+      roofMaterials: W('asphalt-shingle:5,membrane:4,slate'),
+      windowStyles: W('double-hung-1over1:6,picture:2,double-hung-6over6,casement'),
+      trimColors: W('#ffffff:4,#2a2d33:2,#5a2f28,#e8dcc0'),
+      treeSpecies: W('london-plane:4,maple:3,pin-oak:2,callery-pear:2,honey-locust'),
+    },
+    {
+      id: 'nyc-manhattan-towers', name: 'NYC Manhattan Towers', color: '#8a8fa0',
+      lots: {
+        residential: { estate: [10, 30], low: [8, 30], medium: [12, 30], high: [30, 40] },
+        commercial: { low: [8, 30], medium: [12, 32], high: [35, 45] },
+        office: { low: [10, 30], medium: [25, 40], high: [45, 60] },
+        industrial: { low: [12, 30], medium: [20, 35], high: [30, 45] },
+      },
+      wallColors: W('#c9c2b0:3,#a8a39a:2,#8a8378,#e3d9c6:2'),
+      wallMaterials: W('stone:5,brick:4,glass:2,metal-panel'),
+      [BRICKS]: W('#b08a6a:4,#9a9390:3,#8a4a3a:2,#c2a27e:2,#6b3a2e'),
+      roofTypes: W('flat:9,parapet:2'), roofColors: W('#3a3d42:3,#4a4d52:2'),
+      roofMaterials: W('membrane:9,slate'),
+      windowStyles: W('double-hung-1over1:4,double-hung-2over2:2,curtain-wall:2,arched'),
+      trimColors: W('#2a2d33:3,#c9c5bb:3,#3f4a3c'),
+      treeSpecies: W('honey-locust:5,london-plane:3,ginkgo:2'),
+    },
+  );
+  const NYB = (s) => F(s).map((f) => Object.assign(f, { biome: 'nyc-brownstone' }));
+  const NYO = (s) => F(s).map((f) => Object.assign(f, { biome: 'nyc-outer-boroughs' }));
+  const NYT = (s) => F(s).map((f) => Object.assign(f, { biome: 'nyc-manhattan-towers' }));
+  const NYC_SHOPS = W('general:3,pizza:2,cleaners:2,takeout:2,salon:2,liquor,phones,nails,books');
+  // (no minWidth: a row house is as wide as its lot, wall to wall with the next; flush: the whole
+  // row on one building line, none set back a little more than the next)
+  const ROW = { rowHouse: true, flush: true, cornice: true, driveway: 0, yardTrees: [0, 1], notch: 0, roofTypes: ['flat'], porchKinds: [['stoop', 1]], odds: { porch: 1, chimney: 0, dormers: 0 } };
+  buildingTypes.push(
+    // Brownstone & Prewar: row houses on stoops, the garden floor half down; tenements and prewar apartment houses
+    T(Object.assign({ id: 'nyc-brownstone-row', name: 'Brownstone row house (NYC)', fills: NYB('residential/medium:4,residential/low:3'), floors: [4, 4], floorHeight: 3.3, setbacks: { front: 3.5, side: 0, rear: 10 }, maxWidth: 7.5, minDepth: 13, maxDepth: 15, windowStyles: ['double-hung-2over2', 'double-hung-1over1'], wallMaterials: ['brownstone'] }, ROW)),
+    T(Object.assign({ id: 'nyc-italianate-row', name: 'Italianate row house (NYC)', fills: NYB('residential/medium:2,residential/low:2'), floors: [3, 4], tallShare: 0.6, floorHeight: 3.3, setbacks: { front: 3.5, side: 0, rear: 10 }, maxWidth: 7.5, minDepth: 12, maxDepth: 14, windowStyles: ['arched', 'double-hung-2over2'], wallMaterials: ['brownstone', 'brick'] }, ROW)),
+    T(Object.assign({ id: 'nyc-neo-grec-row', name: 'Neo-Grec row house (NYC)', fills: NYB('residential/medium:2,residential/low:1'), floors: [3, 4], tallShare: 0.5, floorHeight: 3.2, setbacks: { front: 3, side: 0, rear: 10 }, maxWidth: 7.5, minDepth: 12, maxDepth: 15, windowStyles: ['double-hung-1over1', 'bay'], wallMaterials: ['brownstone', 'brick'] }, ROW)),
+    T(Object.assign({ id: 'nyc-mansion-row', name: 'Limestone mansion row (NYC)', grand: true, fills: NYB('residential/estate:3'), floors: [5, 5], floorHeight: 3.6, setbacks: { front: 2, side: 0, rear: 10 }, maxWidth: 10, minDepth: 15, maxDepth: 18, windowStyles: ['double-hung-1over1', 'arched'], wallMaterials: ['stone'] }, ROW, { roofTypes: ['flat', 'mansard'], porchKinds: [['stoop', 2], ['door', 1]] })),
+    T({ id: 'nyc-tenement', name: 'Tenement walk-up (NYC)', cornice: true, flush: true, fills: NYB('residential/high:4,residential/medium:1'), floors: [5, 6], tallShare: 0.5, floorHeight: 3.0, setbacks: { front: 0, side: 0, rear: 8 }, driveway: 0, minWidth: 7, maxWidth: 14, minDepth: 16, maxDepth: 22, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'double-hung-2over2'], wallMaterials: ['brick'], yardTrees: [0, 0], notch: 0, porchKinds: [['stoop', 2], ['door', 1]], odds: { porch: 0.8, chimney: 0, dormers: 0 } }),
+    T({ id: 'nyc-prewar-apartments', name: 'Prewar apartment house (NYC)', cornice: true, flush: true, bigLot: true, stepBack: true, fills: NYB('residential/high:3'), floors: [10, 15], floorHeight: 3.2, setbacks: { front: 0, side: 0, rear: 8 }, driveway: 0, minWidth: 20, maxWidth: 30, minDepth: 18, maxDepth: 24, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'double-hung-6over6'], wallMaterials: ['brick', 'stone'], yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]], odds: { porch: 0.6, chimney: 0, dormers: 0 } }),
+    T({ id: 'nyc-corner-store', name: 'Store under a walk-up (NYC)', character: 'shop', trades: NYC_SHOPS, flush: true, cornice: true, fills: NYB('commercial/low:4,commercial/medium:1'), floors: [4, 5], tallShare: 0.5, floorHeight: 3.1, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 6, maxWidth: 9, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'double-hung-2over2'], wallMaterials: ['brick', 'brownstone'] }),
+    T({ id: 'nyc-shop-row', name: 'Shops under apartments (NYC)', character: 'shop', trades: NYC_SHOPS, unitWidth: 6, flush: true, cornice: true, fills: NYB('commercial/medium:4,commercial/low:1'), floors: [4, 6], tallShare: 0.4, floorHeight: 3.1, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 9, maxWidth: 16, minDepth: 15, maxDepth: 20, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'double-hung-2over2'], wallMaterials: ['brick'] }),
+    T({ id: 'nyc-department-store', name: 'Department store block (NYC)', character: 'shop', trades: W('general'), unitWidth: 9, flush: true, cornice: true, fills: NYB('commercial/high:3'), floors: [6, 8], floorHeight: 4.0, setbacks: { front: 0, side: 0, rear: 4 }, driveway: 0, minWidth: 26, maxWidth: 40, minDepth: 24, maxDepth: 34, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'arched'], wallMaterials: ['stone', 'brick'] }),
+    T({ id: 'nyc-loft', name: 'Loft building (NYC)', character: 'office', flush: true, cornice: true, fills: NYB('office/low:3,office/medium:3,office/high:1'), floors: [6, 10], floorHeight: 4.0, setbacks: { front: 0, side: 0, rear: 5 }, driveway: 0, minWidth: 10, maxWidth: 28, minDepth: 18, maxDepth: 28, roofTypes: ['flat'], windowStyles: ['double-hung-2over2', 'industrial-grid'], wallMaterials: ['brick'] }),
+    T({ id: 'nyc-prewar-office', name: 'Prewar office building (NYC)', character: 'office', flush: true, cornice: true, stepBack: true, fills: NYB('office/high:3'), floors: [10, 16], floorHeight: 3.8, setbacks: { front: 0, side: 0, rear: 5 }, driveway: 0, minWidth: 24, maxWidth: 36, minDepth: 20, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['stone', 'brick'] }),
+    T({ id: 'nyc-garage', name: 'Garage and body shop (NYC)', character: 'workshop', flush: true, fills: NYB('industrial/low:3'), floors: [1, 2], tallShare: 0.4, floorHeight: 4.6, setbacks: { front: 0, side: 0, rear: 3 }, driveway: 0, minWidth: 10, maxWidth: 14, minDepth: 18, maxDepth: 26, roofTypes: ['flat', 'parapet'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['brick', 'painted-brick'] }),
+    T({ id: 'nyc-warehouse', name: 'Brick warehouse (NYC)', character: 'warehouse', flush: true, fills: NYB('industrial/medium:3,industrial/low:1'), floors: [3, 5], floorHeight: 4.4, setbacks: { front: 0, side: 0, rear: 4 }, driveway: 0, minWidth: 18, maxWidth: 30, minDepth: 20, maxDepth: 28, roofTypes: ['flat', 'parapet'], windowStyles: ['industrial-grid', 'arched'], wallMaterials: ['brick'] }),
+    T({ id: 'nyc-factory-loft', name: 'Factory loft (NYC)', character: 'factory', flush: true, fills: NYB('industrial/high:3'), floors: [5, 8], floorHeight: 4.4, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 26, maxWidth: 44, minDepth: 26, maxDepth: 38, roofTypes: ['flat'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete'] }),
+
+    // Outer Boroughs: frame houses with drives, brick rows and pairs, six-storey apartment houses, shop rows on the avenues
+    T({ id: 'nyo-tudor-house', name: 'Tudor house (NYC)', grand: true, fills: NYO('residential/estate:3'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 7, side: 3, rear: 9 }, driveway: 3.2, minWidth: 10, maxWidth: 14, minDepth: 9, maxDepth: 12, roofTypes: ['cross-gable', 'gable'], windowStyles: ['casement', 'double-hung-6over6'], wallMaterials: ['half-timber', 'brick', 'stucco'], yardTrees: [1, 3], notch: 0.4, odds: { porch: 0.3, chimney: 0.9, dormers: 0.3 }, porchKinds: [['stoop', 2], ['door', 1]] }),
+    T({ id: 'nyo-frame-house', name: 'Frame house (NYC)', fills: NYO('residential/low:5,residential/estate:1'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 4, side: 1.2, rear: 8 }, driveway: 2.8, minWidth: 6.5, maxWidth: 8.5, minDepth: 11, maxDepth: 14, roofTypes: ['gable', 'hip', 'flat'], windowStyles: ['double-hung-1over1', 'double-hung-2over2'], wallMaterials: ['vinyl-siding', 'clapboard', 'shingle'], yardTrees: [0, 1], notch: 0.2, odds: { porch: 0.85, chimney: 0.2, dormers: 0.2 }, porchKinds: [['full', 3], ['stoop', 2], ['door', 1]] }),
+    T(Object.assign({ id: 'nyo-brick-row', name: 'Attached brick row house (NYC)', fills: NYO('residential/medium:4,residential/low:1'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 4, side: 0, rear: 9 }, maxWidth: 6.5, minDepth: 11, maxDepth: 13, windowStyles: ['double-hung-1over1', 'picture'], wallMaterials: ['brick'] }, ROW, { porchKinds: [['stoop', 3], ['door', 1]] })),
+    T(Object.assign({ id: 'nyo-tudor-row', name: 'Tudor row house (NYC)', fills: NYO('residential/medium:2'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 4.5, side: 0, rear: 9 }, maxWidth: 7, minDepth: 11, maxDepth: 13, windowStyles: ['casement', 'double-hung-6over6'], wallMaterials: ['brick', 'half-timber'] }, ROW, { cornice: false, roofTypes: ['gable', 'cross-gable'] })),
+    T({ id: 'nyo-apartment-house', name: 'Six-storey apartment house (NYC)', cornice: true, flush: true, fills: NYO('residential/high:4'), floors: [6, 6], floorHeight: 3.0, setbacks: { front: 1.5, side: 0, rear: 8 }, driveway: 0, minWidth: 22, maxWidth: 32, minDepth: 18, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'casement'], wallMaterials: ['brick'], yardTrees: [0, 1], notch: 0, porchKinds: [['door', 1]], odds: { porch: 0.7, chimney: 0, dormers: 0 } }),
+    T({ id: 'nyo-garden-apartments', name: 'Garden apartments (NYC)', cornice: true, fills: NYO('residential/high:2'), floors: [4, 4], floorHeight: 3.0, setbacks: { front: 5, side: 2, rear: 8 }, driveway: 0, minWidth: 22, maxWidth: 30, minDepth: 12, maxDepth: 16, roofTypes: ['flat', 'hip'], windowStyles: ['casement', 'double-hung-6over6'], wallMaterials: ['brick'], yardTrees: [2, 4], notch: 0.5, porchKinds: [['door', 1]], odds: { porch: 0.6, chimney: 0, dormers: 0 } }),
+    T({ id: 'nyo-taxpayer', name: 'Taxpayer row of shops (NYC)', character: 'shop', trades: NYC_SHOPS, unitWidth: 6, flush: true, cornice: true, fills: NYO('commercial/low:4,commercial/medium:2'), floors: [1, 2], tallShare: 0.4, floorHeight: 3.6, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 7, maxWidth: 24, minDepth: 14, maxDepth: 20, roofTypes: ['flat', 'parapet'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick', 'stucco'] }),
+    T({ id: 'nyo-diner', name: 'Diner (NYC)', character: 'restaurant', fills: NYO('commercial/low:1,commercial/medium:1'), minLot: [18, 24], floors: [1, 1], floorHeight: 3.8, setbacks: { front: 6, side: 2, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 18, minDepth: 7, maxDepth: 10, roofTypes: ['flat'], windowStyles: ['picture'], wallMaterials: ['metal-panel', 'stucco'] }),
+    T({ id: 'nyo-avenue-block', name: 'Avenue shops and apartments (NYC)', character: 'shop', trades: NYC_SHOPS, unitWidth: 6.5, flush: true, cornice: true, fills: NYO('commercial/medium:3,commercial/high:4'), floors: [2, 4], tallShare: 0.5, floorHeight: 3.2, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 9, maxWidth: 30, minDepth: 14, maxDepth: 22, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick'] }),
+    T({ id: 'nyo-medical-office', name: 'Medical office in a house (NYC)', character: 'office', fills: NYO('office/low:4,office/medium:1'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 4, side: 1.5, rear: 8 }, driveway: 3, minWidth: 8, maxWidth: 11, minDepth: 11, maxDepth: 14, roofTypes: ['gable', 'hip', 'flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick', 'vinyl-siding', 'stucco'], odds: { porch: 0.4 }, porchKinds: [['stoop', 2], ['door', 1]] }),
+    T({ id: 'nyo-professional', name: 'Professional building (NYC)', character: 'office', flush: true, cornice: true, fills: NYO('office/medium:3,office/high:2'), floors: [3, 5], floorHeight: 3.5, setbacks: { front: 1, side: 0, rear: 6 }, driveway: 0, minWidth: 14, maxWidth: 24, minDepth: 16, maxDepth: 22, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'ribbon'], wallMaterials: ['brick', 'stone'] }),
+    T({ id: 'nyo-office-block', name: 'Borough office block (NYC)', character: 'office', flush: true, cornice: true, fills: NYO('office/high:3'), floors: [6, 9], floorHeight: 3.6, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 20, maxWidth: 30, minDepth: 18, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'ribbon'], wallMaterials: ['brick', 'stone'] }),
+    T({ id: 'nyo-auto-repair', name: 'Auto repair row (NYC)', character: 'workshop', fills: NYO('industrial/low:4'), floors: [1, 1], floorHeight: 4.6, setbacks: { front: 4, side: 0, rear: 4 }, driveway: 0, minWidth: 10, maxWidth: 16, minDepth: 14, maxDepth: 20, roofTypes: ['flat', 'parapet'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['brick', 'painted-brick', 'stucco'] }),
+    T({ id: 'nyo-wholesale', name: 'Wholesale warehouse (NYC)', character: 'warehouse', fills: NYO('industrial/medium:3,industrial/low:1'), floors: [1, 2], tallShare: 0.4, floorHeight: 5.5, setbacks: { front: 6, side: 2, rear: 4 }, minWidth: 18, maxWidth: 34, minDepth: 18, maxDepth: 30, roofTypes: ['flat', 'parapet'], windowStyles: ['small-punched', 'industrial-grid'], wallMaterials: ['brick', 'concrete'] }),
+    T({ id: 'nyo-bus-depot', name: 'Bus depot (NYC)', character: 'warehouse', fills: NYO('industrial/high:2'), floors: [1, 1], floorHeight: 8, setbacks: { front: 8, side: 4, rear: 6 }, minWidth: 30, maxWidth: 60, minDepth: 30, maxDepth: 44, roofTypes: ['flat'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete'] }),
+    T({ id: 'nyo-factory', name: 'Borough factory (NYC)', character: 'factory', fills: NYO('industrial/high:3,industrial/medium:1'), floors: [3, 5], floorHeight: 4.6, setbacks: { front: 4, side: 3, rear: 8 }, minWidth: 28, maxWidth: 60, minDepth: 24, maxDepth: 40, roofTypes: ['flat'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete'] }),
+
+    // Manhattan Towers: cast-iron lofts, setback towers, Art Deco crowns, postwar slabs on plazas
+    T({ id: 'nyt-cast-iron-store', name: 'Cast-iron loft store (NYC)', character: 'shop', trades: W('gallery:3,books:2,general:2,outfitter'), unitWidth: 7.5, flush: true, cornice: true, fills: NYT('commercial/low:4,commercial/medium:3'), floors: [5, 6], floorHeight: 4.0, setbacks: { front: 0, side: 0, rear: 5 }, driveway: 0, minWidth: 7.5, maxWidth: 24, minDepth: 20, maxDepth: 28, roofTypes: ['flat'], windowStyles: ['arched', 'double-hung-2over2'], wallMaterials: ['stone', 'painted-brick'] }),
+    T({ id: 'nyt-department-store', name: 'Midtown department store (NYC)', character: 'shop', trades: W('general'), unitWidth: 10, flush: true, cornice: true, fills: NYT('commercial/high:3'), floors: [8, 12], floorHeight: 4.2, setbacks: { front: 0, side: 0, rear: 4 }, driveway: 0, minWidth: 30, maxWidth: 44, minDepth: 28, maxDepth: 40, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'arched'], wallMaterials: ['stone', 'brick'] }),
+    T({ id: 'nyt-hotel', name: 'Grand hotel tower (NYC)', character: 'hotel', flush: true, cornice: true, stepBack: true, fills: NYT('commercial/high:2'), floors: [16, 26], floorHeight: 3.4, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 28, maxWidth: 40, minDepth: 22, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['stone', 'brick'] }),
+    T({ id: 'nyt-cast-iron-loft', name: 'Cast-iron loft (NYC)', character: 'office', flush: true, cornice: true, fills: NYT('office/low:4,industrial/low:2,industrial/medium:1'), floors: [5, 7], floorHeight: 4.2, setbacks: { front: 0, side: 0, rear: 5 }, driveway: 0, minWidth: 8, maxWidth: 26, minDepth: 20, maxDepth: 28, roofTypes: ['flat'], windowStyles: ['arched', 'double-hung-2over2'], wallMaterials: ['stone', 'painted-brick'] }),
+    T({ id: 'nyt-setback-tower', name: 'Setback office tower (NYC)', character: 'office', flush: true, cornice: true, stepBack: true, fills: NYT('office/medium:4,office/high:2'), floors: [14, 26], floorHeight: 3.8, setbacks: { front: 0, side: 0, rear: 5 }, driveway: 0, minWidth: 22, maxWidth: 40, minDepth: 22, maxDepth: 36, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick', 'stone'] }),
+    T({ id: 'nyt-deco-tower', name: 'Art Deco tower (NYC)', character: 'office', flush: true, cornice: true, stepBack: true, fills: NYT('office/high:4'), floors: [30, 60], floorHeight: 3.8, setbacks: { front: 0, side: 0, rear: 5 }, driveway: 0, minWidth: 34, maxWidth: 55, minDepth: 30, maxDepth: 48, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['stone', 'brick'] }),
+    T({ id: 'nyt-postwar-slab', name: 'Postwar office slab on a plaza (NYC)', character: 'office', fills: NYT('office/high:2,office/medium:1'), floors: [22, 40], floorHeight: 3.9, setbacks: { front: 14, side: 6, rear: 6 }, driveway: 0, minWidth: 26, maxWidth: 46, minDepth: 18, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'metal-panel'] }),
+    T({ id: 'nyt-walkup', name: 'Downtown walk-up (NYC)', cornice: true, flush: true, fills: NYT('residential/low:3,residential/estate:1,residential/medium:1'), floors: [4, 6], tallShare: 0.5, floorHeight: 3.0, setbacks: { front: 0, side: 0, rear: 8 }, driveway: 0, minWidth: 7, maxWidth: 10, minDepth: 16, maxDepth: 22, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'double-hung-2over2'], wallMaterials: ['brick'], yardTrees: [0, 0], notch: 0, porchKinds: [['stoop', 2], ['door', 1]], odds: { porch: 0.8, chimney: 0, dormers: 0 } }),
+    T({ id: 'nyt-prewar-apartments', name: 'Prewar apartment house (Manhattan)', cornice: true, flush: true, stepBack: true, fills: NYT('residential/medium:3'), floors: [10, 16], floorHeight: 3.2, setbacks: { front: 0, side: 0, rear: 8 }, driveway: 0, minWidth: 12, maxWidth: 26, minDepth: 18, maxDepth: 24, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'double-hung-6over6'], wallMaterials: ['brick', 'stone'], yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]], odds: { porch: 0.6, chimney: 0, dormers: 0 } }),
+    T({ id: 'nyt-apartment-tower', name: 'Apartment tower (NYC)', cornice: true, flush: true, stepBack: true, fills: NYT('residential/high:3'), floors: [20, 34], floorHeight: 3.1, setbacks: { front: 0, side: 0, rear: 8 }, driveway: 0, minWidth: 26, maxWidth: 38, minDepth: 22, maxDepth: 30, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick', 'stone'], yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]], odds: { porch: 0.5, chimney: 0, dormers: 0 } }),
+    T({ id: 'nyt-garage', name: 'Parking garage (Manhattan)', character: 'garage', flush: true, fills: NYT('industrial/medium:1,industrial/high:1'), floors: [4, 6], floorHeight: 3.1, setbacks: { front: 0, side: 0, rear: 2 }, driveway: 0, minWidth: 20, maxWidth: 34, minDepth: 26, maxDepth: 34, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['brick', 'concrete'] }),
+    T({ id: 'nyt-printing-plant', name: 'Printing plant (NYC)', character: 'factory', flush: true, fills: NYT('industrial/high:3'), floors: [6, 10], floorHeight: 4.6, setbacks: { front: 0, side: 0, rear: 4 }, driveway: 0, minWidth: 28, maxWidth: 44, minDepth: 26, maxDepth: 40, roofTypes: ['flat'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'concrete'] }),
+  );
   const hotelBefore = { front: 8 };
   const commerceBefore = { 'corner-shop': 'commercial/low:3,commercial/medium:4', 'strip-retail': 'commercial/low:4,commercial/medium:1', 'gas-station': 'commercial/low:1', workshop: 'industrial/low:6,industrial/medium:1' };
   const industryBefore = { warehouseFills: 'industrial/low:5,industrial/medium:5,industrial/high:5' };
@@ -505,6 +623,9 @@
     { id: 'northeast-colonial-res-medium', name: 'Northeast Colonial · residential · medium', biome: 'northeast-colonial', use: 'residential', density: 'medium' },
     { id: 'coastal-com-low', name: 'Coastal New England · commercial · low', biome: 'coastal-new-england', use: 'commercial', density: 'low' },
     { id: 'downtown-office-high', name: 'Dense downtown · office · high', biome: 'dense-downtown', use: 'office', density: 'high' },
+    { id: 'nyc-brownstone-res-medium', name: 'NYC Brownstone & Prewar · residential · medium (row houses)', biome: 'nyc-brownstone', use: 'residential', density: 'medium' },
+    { id: 'nyc-outer-res-medium', name: 'NYC Outer Boroughs · residential · medium', biome: 'nyc-outer-boroughs', use: 'residential', density: 'medium' },
+    { id: 'nyc-towers-office-high', name: 'NYC Manhattan Towers · office · high', biome: 'nyc-manhattan-towers', use: 'office', density: 'high' },
     { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
   ];
 
@@ -524,6 +645,7 @@
     applyAdded,
     applyLooks,
     baseBiome: 'coastal-new-england',
+    nycPacks: ['nyc-brownstone', 'nyc-outer-boroughs', 'nyc-manhattan-towers'],
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

@@ -47,7 +47,7 @@ Readers must ignore files they don't know about.
 - Within v1, new data only arrives as **new optional fields or new top-level sections**.
   Readers must ignore keys they don't know. Removing or changing the meaning of a field means
   v2.
-- `worldVersion` is the editor's internal save version (34 today). It's information only;
+- `worldVersion` is the editor's internal save version (35 today). It's information only;
   readers must not branch on it.
 - `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
   building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
@@ -111,7 +111,7 @@ item 4 moves it to the top level.
 {
   "format": "open-world-map-builder/engine-package",
   "formatVersion": 1,
-  "worldVersion": 34,
+  "worldVersion": 35,
   "meta": { "name": "Marblehead", "kind": "area", "created": "2026-12-08",
             "baseBiome": "coastal-new-england", "exported": "2026-12-13T16:05:05.545Z" },
   "coordinates": { "units": "meters", "x": "east", "y": "north", "z": "up",
@@ -133,6 +133,8 @@ Every array may be empty. A reader must cope with any section being empty.
 **"Biome" means regional pack.** The editor's interface calls them *regional packs* (Coastal
 New England, Desert Southwest…): a set of styles that decides what generated buildings and
 trees look like in an area. The data keys still say `biome` (section 12, item 10).
+Since save version 35 the built-in packs include three New York ones (`nyc-brownstone`,
+`nyc-outer-boroughs`, `nyc-manhattan-towers`) and the wall material `brownstone`.
 
 ## 5. Terrain and water
 
@@ -306,6 +308,9 @@ water: boatyards and fisheries); in the suburban packs' medium and high density 
 deep) or `stop` (a small strip of shops on a run too short for either); in their high density
 residential zones `complex` (garden apartments or townhomes on a private drive, up to 150 m deep) or
 `stop` (a small walk-up apartment building).
+`big` (optional, `true`) marks a double lot: two ordinary lots' frontage joined, laid out for a
+building type that needs the room (big works in high density industrial zones, and the New York
+packs' prewar apartment houses, garden apartments and big stores).
 
 ### buildings[]
 
@@ -585,7 +590,7 @@ The map is cut into square tiles, `tileSizeMeters` (256) on a side.
 `.mappy` is the editor's own save: a zip with `manifest.json`, `map.json`, the heightmap,
 pictures and reference-map downloads ([MAPPY_PLAN.md](MAPPY_PLAN.md)). It stores the **inputs**
 (roads, zones, seeds, overrides) and expects the editor's generators to fill in the rest. Its
-inner layout changes whenever the editor needs it to (it is at save version 34).
+inner layout changes whenever the editor needs it to (it is at save version 35).
 
 Readers should use the engine package. The only exception is the live link (roadmap step 4),
 which will define its own messages in terms of this format.

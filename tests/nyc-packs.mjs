@@ -1,0 +1,92 @@
+// The New York City packs (NYC_PACKS_PLAN.md): every zone in each of the three fills from the
+// pack's own building types (no strip plaza, drive-through or farm turns up), row houses come in
+// runs wall to wall, the towers rise, and an older map picks the packs up when it is opened.
+import { boot } from './harness.mjs';
+const t = await boot('nyc-packs');
+const { page, open, shot, check } = t;
+const W = (fn, arg) => page.evaluate(fn, arg);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await open();
+await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+
+const PACKS = ['nyc-brownstone', 'nyc-outer-boroughs', 'nyc-manhattan-towers'];
+const ZONES = [['residential', 'estate'], ['residential', 'low'], ['residential', 'medium'], ['residential', 'high'], ['commercial', 'low'], ['commercial', 'medium'], ['commercial', 'high'], ['office', 'low'], ['office', 'medium'], ['office', 'high'], ['industrial', 'low'], ['industrial', 'medium'], ['industrial', 'high']];
+// one street per zone, 13 to a pack: streets run east-west 140 m apart, packs 600 m apart
+await W(({ PACKS, ZONES }) => {
+  const w = MB.doc.newWorld('nyc');
+  w.meta.baseBiome = 'nyc-brownstone';
+  MB.doc.load(w);
+  const R = MB.roads, streets = [];
+  MB.doc.transact('map', () => {
+    PACKS.forEach((p, pi) => ZONES.forEach((z, zi) => {
+      const x0 = -900 + pi * 600, y = 900 - zi * 140;
+      R.addRoad({ kind: 'free', x: x0, y }, { kind: 'free', x: x0 + 420, y }, null, 'residential-street');
+      streets.push({ pack: p, use: z[0], density: z[1], x: x0 + 210, y });
+    }));
+  });
+  const segs = MB.doc.list('roads.segments');
+  MB.doc.transact('zones', () => {
+    for (const s of streets) {
+      const seg = segs.find((g) => { const p = MB.roads.geo(g).poly; return Math.abs(p[0][1] - s.y) < 1 && Math.abs((p[0][0] + p[p.length - 1][0]) / 2 - s.x) < 1; });
+      s.seg = seg.id;
+      for (const side of [1, -1]) MB.zones.setZone(seg.id, side, s.use, s.density, { biome: s.pack });
+    }
+  });
+  window.__streets = streets;
+}, { PACKS, ZONES });
+await sleep(2500);
+
+const got = await W(() => {
+  const D = MB.doc, B = MB.buildings, out = [];
+  for (const s of window.__streets) {
+    const zs = new Set(D.list('zones').filter((z) => z.segment === s.seg).map((z) => z.id));
+    const bs = D.list('buildings').filter((b) => { const l = D.get('lots', b.lot); return l && zs.has(l.zone); });
+    out.push({
+      pack: s.pack, zone: s.use + '/' + s.density, n: bs.length,
+      types: [...new Set(bs.map((b) => b.buildingType))],
+      own: bs.every((b) => (B.type(b.buildingType).fills || []).some((f) => f.biome === s.pack)),
+      floors: bs.map((b) => b.resolved && b.resolved.floors).filter(Boolean),
+      walls: [...new Set(bs.map((b) => b.resolved && b.resolved.wallMaterial))],
+    });
+  }
+  return out;
+});
+for (const g of got) console.log(g.pack.padEnd(22), g.zone.padEnd(20), String(g.n).padStart(3), g.own ? 'own ' : 'MIXED', g.types.join(', '), '| floors', Math.min(...g.floors) + '-' + Math.max(...g.floors), '|', g.walls.join(','));
+check('every zone of every NYC pack has buildings', got.every((g) => g.n > 0), got.filter((g) => !g.n).map((g) => g.pack + ' ' + g.zone));
+check('every building in an NYC zone is one of the pack\'s own types', got.every((g) => g.own), got.filter((g) => !g.own).map((g) => g.pack + ' ' + g.zone + ': ' + g.types.join(',')));
+const rows = await W(() => MB.doc.list('buildings').filter((b) => ['nyc-brownstone-row', 'nyc-italianate-row', 'nyc-neo-grec-row'].includes(b.buildingType) && b.resolved).map((b) => ({ wall: b.resolved.wallMaterial, floors: b.resolved.floors })));
+check('brownstone row houses are brownstone or brick, four storeys at most', rows.length > 20 && rows.every((r) => (r.wall === 'brownstone' || r.wall === 'brick') && r.floors <= 4), rows.length);
+const prewar = got.find((g) => g.pack === 'nyc-brownstone' && g.zone === 'residential/high');
+check('Brownstone residential high has prewar apartment houses on double lots, as well as tenements', prewar.types.includes('nyc-prewar-apartments') && prewar.types.includes('nyc-tenement'), prewar.types);
+const deco = got.find((g) => g.pack === 'nyc-manhattan-towers' && g.zone === 'office/high');
+check('Manhattan office high has towers of 20 storeys and more', Math.max(...deco.floors) >= 20, deco.floors);
+const sides = await W(() => {
+  // row houses stand wall to wall: neighbours in a run share a side
+  const D = MB.doc, rows = D.list('buildings').filter((b) => MB.buildings.type(b.buildingType).rowHouse && (MB.buildings.type(b.buildingType).fills || []).some((f) => f.biome === 'nyc-brownstone') && b.resolved);
+  let touching = 0;
+  for (const a of rows) if (rows.some((b) => b !== a && a.resolved.footprint.some((p) => b.resolved.footprint.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3)))) touching++;
+  return { rows: rows.length, touching };
+});
+check('brownstone row houses touch their neighbours', sides.rows > 4 && sides.touching / sides.rows > 0.6, sides);
+
+// pictures: each pack's housing streets, and the towers
+await W(() => { MB.view3d.setMode('full'); });
+for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+for (const [name, x, y, d, yaw, pitch] of [['brownstone', -700, 620, 120, 160, -28], ['brownstone-high', -700, 480, 200, 160, -24], ['outer', -100, 620, 120, 160, -28], ['towers', 500, -360, 520, 160, -14], ['brownstone-shops', -700, 200, 140, 160, -24]]) {
+  await W(([x, y, d, yaw, pitch]) => MB.view3d.lookAt(x, y, d, yaw, pitch), [x, y, d, yaw, pitch]);
+  for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(400);
+  await shot('nyc-' + name + '.png');
+}
+
+// an older map opened now picks the packs up
+const mig = await W(() => {
+  const w = MB.doc.newWorld('old');
+  w.version = 34;
+  w.styleLibrary.biomes = w.styleLibrary.biomes.filter((b) => !b.id.startsWith('nyc-'));
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !/^ny[cot]-/.test(t.id));
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w)));
+  return { biomes: m.styleLibrary.biomes.filter((b) => b.id.startsWith('nyc-')).length, types: m.styleLibrary.buildingTypes.filter((t) => /^ny[cot]-/.test(t.id)).length, version: m.version };
+});
+check('a map from before the NYC packs gets all three and their types', mig.biomes === 3 && mig.types > 30, mig);
+await t.done();
