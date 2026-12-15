@@ -33,7 +33,7 @@
     Round: { pts: [[0, -8], [8, 0], [0, 8], [-8, 0]], bulges: [0, 1, 2, 3].map((i) => [i, U.r2(8 - 8 / Math.SQRT2)]) },
     'Bow front': { pts: [[-9, -6], [9, -6], [9, 6], [-9, 6]], bulges: [[0, 2.5]] },
   };
-  const FEATURES = [['cupola', 'Cupola'], ['dome', 'Dome on a drum'], ['gold-dome', 'Gold dome on a drum'], ['great-dome', 'Great dome in a ring of columns'], ['portico', 'Columned porch at each door'], ['pediment', 'Grand portico (with a columned porch)'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units'], ['fire-escape', 'Fire escape'], ['water-tower', 'Water tower'], ['penthouse', 'Penthouse set back on the roof'], ['abat-vent', 'Abat-vent (a pent roof over the ground floor)'], ['deco-crown', 'Art Deco crown'], ['balconies', 'Balconies on every upper floor']];
+  const FEATURES = [['cupola', 'Cupola'], ['dome', 'Dome on a drum'], ['gold-dome', 'Gold dome on a drum'], ['great-dome', 'Great dome in a ring of columns'], ['portico', 'Columned porch at each door'], ['pediment', 'Grand portico (with a columned porch)'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units'], ['fire-escape', 'Fire escape'], ['water-tower', 'Water tower'], ['penthouse', 'Penthouse set back on the roof'], ['abat-vent', 'Abat-vent (a pent roof over the ground floor)'], ['parapet-gables', 'Parapet gable ends'], ['deco-crown', 'Art Deco crown'], ['balconies', 'Balconies on every upper floor']];
   const pretty = ui.pretty;
   const opts = (kind) => vocab[kind].map((v) => [v, pretty(v)]);
   const r1 = (v) => Math.round(v * 10) / 10;
@@ -1301,6 +1301,9 @@
         ] : p.structure === 'water-tower' ? [
           row('Height', ui.num(p.tankHeight || 36, { min: 14, max: 60, step: 0.5, title: 'From the ground to the top of the tank\'s roof' }, (v) => v != null && updPart({ tankHeight: U.clamp(v, 14, 60) })), 'metres'),
           h('div', { class: 'note' }, 'A town water tower: a round steel tank with a cone roof and a catwalk, on four legs splayed in under it, braced, a riser pipe up the middle. The outline sets how wide the legs stand; its walls\' colour paints it.'),
+        ] : p.structure === 'lookout' ? [
+          row('Height', ui.num(p.towerHeight || 22, { min: 10, max: 40, step: 0.5, title: 'From the ground to the top of the cab\'s roof' }, (v) => v != null && updPart({ towerHeight: U.clamp(v, 10, 40) })), 'metres'),
+          h('div', { class: 'note' }, 'A fire lookout: a glassed cab with a catwalk round it and a pyramid roof, on four timber legs splayed in under it, braced every few metres. The outline sets how wide the legs stand; its walls\' colour paints the timber, its trim the cab, its roof colour the roof.'),
         ] : p.structure === 'colonnade' ? [
           row('Height', ui.num(p.colonnadeHeight || 14, { min: 6, max: 30, step: 0.5, title: 'From the ground to the top of the attic' }, (v) => v != null && updPart({ colonnadeHeight: U.clamp(v, 6, 30) })), 'metres'),
           h('div', { class: 'note' }, 'A stepped podium the size of the outline with round columns all round its edge, an entablature and an attic on them, open between the columns. Draw a section inside it for the room the columns stand round.'),

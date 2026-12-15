@@ -93,11 +93,14 @@ Follow-ups:
 - ~~A ground tint per pack: desert ground still renders lawn green, and farmland needs stubble.~~
   Done 2026-12-15: `biome.ground` ('desert', 'dry') picks a colour ramp in view3d (GROUND_RAMPS),
   by the pack at each point, regions included; tests/pack-ground.mjs. The Godot template keeps its own ground.
-- The hacienda courtyard rarely opens.
+- ~~The hacienda courtyard rarely opens.~~ Fixed 2026-12-15 (`type.courtMin`, a detached garage half the time; tests/dsw-hacienda-court.mjs).
 - Landmarks and signature transport for all six packs (listed in each plan's As built). Landmarks
-  done 2026-12-15 except the Northwest's fire lookout: a town water tower (a new `water-tower`
-  structure), an adobe mission, a courthouse with a cupola, a grain elevator, a mill clock tower
-  (tests/pack-landmarks.mjs). Signature transport still to do.
+  done 2026-12-15: a town water tower (a new `water-tower` structure), the Northwest's fire lookout
+  (a new `lookout` structure), an adobe mission, a courthouse with a cupola, a grain elevator, a mill clock tower
+  (tests/pack-landmarks.mjs). Signature transport: Classic Northeast urban's PCC trolley and the
+  Northwest's light rail done 2026-12-15 (tests/transit.mjs), the farmland's grain train the same day
+  (tests/farm-grain-train.mjs); the Northwest's ferry, the Gulf's causeway and ferry and the Midwest's
+  interchange still to do.
 
 ### The newer packs: data rich, gaps in the same places
 
@@ -122,8 +125,8 @@ Common gaps across the new packs:
    Chicago), head houses (Boston), Metro entrances (DC), the streetcar (New Orleans).
 3. ~~**Landmarks:** NYC, Chicago, New Orleans, Northeast Colonial and Coastal New England have none.~~ Done, except Coastal New England (Marblehead's only).
 4. **Plan items listed as still to do** in each plan's As built: ~~Chicago's rear porches, alley
-   garages and Chicago windows~~ (done); New Orleans' ~~French doors~~ (done), rear courtyards, ~~abat-vent~~ (done), ~~corner
-   galleries~~ (done), ~~scored stucco~~ (done); DC's ~~penthouses~~ (done) and ~~chamfered corners~~ (done); Boston's Common.
+   garages and Chicago windows~~ (done); New Orleans' ~~French doors~~ (done), ~~rear courtyards~~ (done), ~~abat-vent~~ (done), ~~corner
+   galleries~~ (done), ~~scored stucco~~ (done), ~~parapet gable ends~~ (done); DC's ~~penthouses~~ (done) and ~~chamfered corners~~ (done); Boston's Common.
 5. ~~**NYC_PACKS_PLAN.md** still says "nothing built"~~ Its status line now points to the As built notes.
 
 ### Recommended order

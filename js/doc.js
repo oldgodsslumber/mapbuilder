@@ -154,7 +154,7 @@
     // (odds.penthouse); abat-vents (odds.abatVent), French doors and scored stucco on the Creole types; Chicago's
     // park fieldhouse among the landmark designs; ground of their own for the Southwest and farmland;
     // New Orleans galleries carried round the corner (type.cornerGallery); Washington's downtown
-    // corners cut on the diagonal (type.cornerChamfer).
+    // corners cut on the diagonal (type.cornerChamfer); Creole courtyard houses (type.rearCourt) and parapet gable ends (odds.parapetGables); the hacienda's court opening more often (type.courtMin); trolleys for Classic Northeast urban, light rail for the Northwest and grain trains for farm country (biome.transit).
     62(w) {
       w.designs = w.designs || [];
       for (const x of everyMapLandmarks()) if (!w.designs.some((y) => y.id === x.id)) w.designs.push(x);
@@ -169,7 +169,10 @@
         if (dt.backPorches != null && t.backPorches == null) t.backPorches = dt.backPorches;
         if (dt.cornerGallery != null && t.cornerGallery == null) t.cornerGallery = dt.cornerGallery; // (New Orleans galleries round a corner)
         if (dt.cornerChamfer != null && t.cornerChamfer == null) t.cornerChamfer = dt.cornerChamfer; // (Washington's cut corners)
-        for (const k of ['penthouse', 'abatVent']) if (dt.odds && dt.odds[k] != null && !(t.odds && t.odds[k] != null)) t.odds = Object.assign({}, t.odds, { [k]: dt.odds[k] });
+        if (dt.rearCourt != null && t.rearCourt == null) t.rearCourt = dt.rearCourt; // (a courtyard behind a carriageway)
+        if (dt.courtMin != null && t.courtMin == null) t.courtMin = dt.courtMin; // (the hacienda's court on a narrower house)
+        if (t.id === 'dsw-hacienda' && t.garages && t.garages.attached === 0.9 && t.garages.detached === 0.05) t.garages = Object.assign({}, dt.garages); // (and its garage stands apart more often)
+        for (const k of ['penthouse', 'abatVent', 'parapetGables']) if (dt.odds && dt.odds[k] != null && !(t.odds && t.odds[k] != null)) t.odds = Object.assign({}, t.odds, { [k]: dt.odds[k] });
         // (French doors and scored stucco only where the type still has its old lists)
         if (OLD[t.id] && (t.windowStyles || []).join(',') === OLD[t.id]) t.windowStyles = dt.windowStyles.slice();
         if (OLD_WALLS[t.id] && (t.wallMaterials || []).join(',') === OLD_WALLS[t.id]) t.wallMaterials = dt.wallMaterials.slice();
@@ -178,6 +181,7 @@
       for (const bm of lib.biomes || []) {
         const db = d.biomes.find((x) => x.id === bm.id);
         if (db && db.ground && bm.ground == null) bm.ground = db.ground;
+        if (db && db.transit && bm.transit == null) bm.transit = JSON.parse(JSON.stringify(db.transit)); // (the Northeast's trolleys, the Northwest's light rail, farm country's grain trains)
       }
       // (and on the Quarter's and the shotguns' lists, which a type's are narrowed from)
       for (const [id, key, v] of [['nola-quarter', 'windowStyles', 'french-door'], ['nola-shotgun', 'windowStyles', 'french-door'], ['nola-quarter', 'wallMaterials', 'scored-stucco']]) {

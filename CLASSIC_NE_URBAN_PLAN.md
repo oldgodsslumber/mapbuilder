@@ -56,7 +56,9 @@ storeys and Providence's 28. The pack stops at 26 storeys and 105 m, a downtown 
 - Migration 57→58 uses `rebuildPack`.
 - **Still to do:**
   - Landmarks: a state capitol dome, a mill-town clock tower, a river dam and canal.
-  - Signature transport: a trolley.
+  - ~~Signature transport: a trolley.~~ Done 2026-12-15: `transit: { streetcar: 'pcc' }`, a cream PCC car
+    with a green belt and a trolley pole on any light-rail line in the pack (view3d TRANSIT_CARS;
+    tests/transit.mjs; migration 62 for older maps).
 
 ## Sources
 

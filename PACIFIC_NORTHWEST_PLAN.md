@@ -56,8 +56,9 @@ podium. Old Portland R5 lots are 50 × 100 ft; houses stay at two storeys and a 
 - 27 `pnw-*` types and 9 recycled generic types.
 - Migration 54→55 uses `rebuildPack`. Only this pack's buildings are retyped.
 - The test is `tests/pacific-northwest.mjs`, built on the shared `tests/lib-rebuilt-pack.mjs`.
-- **Still to do:** landmarks (a fire lookout or a wooden water tower), signature transport (a ferry
-  dock, light rail) and new tree species (western red cedar and bigleaf maple use the generic cedar
+- **Still to do:** ~~landmarks~~ (done, below), signature transport: ~~light rail~~ (done 2026-12-15:
+  `transit: { streetcar: 'max' }`, a white articulated low-floor car with a blue stripe under its
+  pantograph on any light-rail line in the pack; tests/transit.mjs; migration 62), a ferry dock; and new tree species (western red cedar and bigleaf maple use the generic cedar
   and maple).
 
 ## Sources
@@ -66,5 +67,8 @@ podium. Old Portland R5 lots are 50 × 100 ft; houses stay at two storeys and a 
 - Seattle Building Code 510 background (five storeys of wood over a podium since 1982; 85 ft for Type III-A): https://sbcc.wa.gov/sites/default/files/2026-03/Seattle%20Building%20Code%20Section%20510.10%20background.pdf
 - WoodWorks, six-storey wood construction in Seattle: https://www.woodworks.org/wp-content/uploads/presentation_slides-MOKASHI-JALA-BURWELL-New-Code-Allowances-for-Six-Story-Wood-Construction-in-Seattle_combined.pdf
 
-Landmarks (2026-12-15): none of its own yet; the town water tower (`d-town-water-tower`) can stand in
-for a wooden one. Still to do: a fire lookout.
+Landmarks (2026-12-15): the town water tower (`d-town-water-tower`) stands in for a wooden one. A
+fire lookout (`d-pnw-fire-lookout`, part of `MB.defaults.rebuiltLandmarks`, so on every map): the new
+structure `lookout` (view3d `lookoutGeo`; designer row "Fire lookout on a timber tower", `towerHeight`
+10-40 m), a glassed cab with a catwalk and a pyramid roof on four braced timber legs, 22 m to the
+top. Tested in tests/pack-landmarks.mjs.

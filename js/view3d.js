@@ -2045,6 +2045,12 @@
     // New Orleans' Perley Thomas streetcar: olive green, red trim, cream sashes, a clerestory roof and a trolley pole
     perley: { len: 14.6, wid: 2.6, hgt: 3.45, body: 0x2f5636, trim: 0xb8382a, sash: 0xd9c9a0, roof: 0x5a3a30, doors: 2, clerestory: true, pole: true },
     lrv: { len: 28, wid: 2.65, hgt: 3.5, body: 0xecece8, roof: 0x9a9da2, doors: 4, joint: true, pantograph: true },
+    // a Northeast mill city's trolley: a streamlined PCC car, cream with a green belt, a trolley pole
+    pcc: { len: 14.2, wid: 2.7, hgt: 3.25, body: 0xe3d6b0, trim: 0x2f6a45, roof: 0x6f7375, doors: 2, pole: true },
+    // the Northwest's light rail: a white low-floor articulated car with a blue stripe, a pantograph
+    max: { len: 28, wid: 2.65, hgt: 3.5, body: 0xeceae4, trim: 0x2a5fa8, roof: 0x9a9da2, doors: 4, joint: true, pantograph: true },
+    // farm country's grain train: a diesel at the head of a string of covered hoppers (freight lines)
+    hopper: { len: 17.7, wid: 3.1, hgt: 4.3, body: 0xa99c84, roof: 0x8f8879, doors: 0, freight: true, loco: true, locoBody: 0x2b4a6b },
     coach: { len: 26, wid: 3.2, hgt: 4.6, body: 0xb9bdc2, roof: 0x8d9196, doors: 2 },
   };
   Object.assign(V3, { TRANSIT_CARS });
@@ -2077,12 +2083,29 @@
     if (L < 4) return;
     const tx = (b.x - a.x) / L, ty = (b.y - a.y) / L, nx = -ty, ny = tx, ang = Math.atan2(-ty, tx);
     const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, z0 = (a.z + b.z) / 2 + dz, W = st.wid / 2, Hh = st.hgt;
-    const body = col(st.loco && lead ? lineK : st.body), dark = col(0x1d2024), glass = col(0x26323c), roof = col(st.roof);
+    const body = st.loco && lead ? (st.locoBody ? col(st.locoBody) : lineK) : col(st.body), dark = col(0x1d2024), glass = col(0x26323c), roof = col(st.roof);
     const at = (u, v) => [cx + tx * u + nx * v, cy + ty * u + ny * v];
     const box = (u, v, z, hu, hz, hv, k) => { const c = at(u, v); geo.box(c[0], z, -c[1], hu, hz, hv, ang, k); };
     for (const u of [-L / 2 + 2.6, L / 2 - 2.6]) box(u, 0, z0 + 0.45, 1.3, 0.35, W - 0.35, dark); // the bogies
     box(0, 0, z0 + 0.95, L / 2 - 0.4, 0.15, W - 0.2, dark); // the underframe
     box(0, 0, z0 + 1.05 + (Hh - 1.3) / 2, L / 2, (Hh - 1.3) / 2, W, body); // the body
+    if (st.freight) {
+      if (lead) {
+        // the locomotive: a cab at the front, windows round it, a yellow-striped frame, a roof of fans
+        const fu = L / 2 - 2.2;
+        box(fu, 0, z0 + Hh - 1.05, 0.9, 0.42, W + 0.02, glass);
+        box(L / 2 + 0.01, 0, z0 + Hh - 1.05, 0.02, 0.42, W - 0.4, glass);
+        box(0, 0, z0 + 1.25, L / 2, 0.08, W + 0.03, col(0xd9b23a));
+        for (let u = -L / 2 + 2; u < fu - 1.5; u += 2.2) box(u, 0, z0 + Hh + 0.08, 0.7, 0.1, W * 0.5, dark);
+      } else {
+        // a covered hopper: ribs down its sides, a hatch walk along the roof, three chutes under it
+        for (let u = -L / 2 + 0.9; u <= L / 2 - 0.9; u += 1.6) box(u, 0, z0 + 1.05 + (Hh - 1.3) / 2, 0.05, (Hh - 1.3) / 2 - 0.05, W + 0.04, shadeRgb(body, 0.85));
+        box(0, 0, z0 + Hh + 0.05, L / 2 - 0.8, 0.06, 0.35, dark);
+        for (const u of [-L / 3, 0, L / 3]) box(u, 0, z0 + 0.75, 1.2, 0.35, W - 0.5, shadeRgb(body, 0.8));
+      }
+      box(0, 0, z0 + Hh - 0.12, L / 2 - 0.15, 0.08, W - 0.05, roof);
+      return;
+    }
     const wz0 = z0 + 1.95, wz1 = z0 + Math.min(2.85, Hh - 0.55);
     box(0, 0, (wz0 + wz1) / 2, L / 2 - 0.5, (wz1 - wz0) / 2, W + 0.02, st.sash ? col(st.sash) : glass); // the window band
     if (st.sash) for (let u = -L / 2 + 1; u <= L / 2 - 1; u += 0.9) box(u, 0, (wz0 + wz1) / 2 + 0.05, 0.33, (wz1 - wz0) / 2 - 0.12, W + 0.035, glass); // the sashes' glass
@@ -2249,9 +2272,10 @@
     if (k === 'light-rail') return TRANSIT_CARS[tr.streetcar] || TRANSIT_CARS.lrv;
     if (k === 'subway') return TRANSIT_CARS[tr.car] || TRANSIT_CARS.steel;
     if (k === 'commuter') return TRANSIT_CARS.coach;
-    return null; // (freight: none)
+    if (k === 'freight') return tr.freight ? TRANSIT_CARS[tr.freight] || null : null; // (a freight train only where the pack runs one: farm country's grain trains)
+    return null;
   }
-  const carsOf = (st, seg) => (seg.railType === 'light-rail' ? 1 : seg.railType === 'commuter' ? 3 : Math.max(2, Math.floor(56 / st.len)));
+  const carsOf = (st, seg) => (seg.railType === 'light-rail' ? 1 : seg.railType === 'commuter' ? 3 : st.freight ? 10 : Math.max(2, Math.floor(56 / st.len)));
   V3.transitStats = null; // what the last rail build drew: {entrances: [{style}], trains: [{style, cars}], wires} (for tests)
   function rebuildRail() {
     clear(groups.rail);
@@ -3434,6 +3458,50 @@
     lathe(geo, c[0], c[1], [[z0 - 1.2, half * D, base], [z0 + sb * 0.55, half * D, base], [z0 + sb * 0.55, (half - sb * 0.5) * D, base], [zs, (half - sb * 0.5) * D, base], [zs, wb * D]], 4, k, rot);
     lathe(geo, c[0], c[1], [[zs, wb * D], [zp, wt * D], [z0 + H, 0]], 4, k, rot);
   }
+  // A fire lookout (a part's structure 'lookout', `towerHeight` metres to the top of its roof, the
+  // Northwest's): four timber legs splayed in under a glassed cab about 4.5 m square, girts and X
+  // braces between them every 4 m or so, a catwalk with a rail round the cab, a pyramid roof with a
+  // lightning rod. The outline sets how wide the legs stand; the walls' colour paints the timber.
+  function lookoutGeo(geo, r, fp, z0, k, trim, roofCol) {
+    const F = frameOf(fp), H = Math.max(10, r.height), cabH = 2.9, roofH = 1.6, D = Math.SQRT2;
+    const c = F.c, hb = Math.max(2.6, Math.min(F.L, F.W) * 0.95), ht = 2.25, zf = z0 + H - cabH - roofH, zr = zf + cabH;
+    const rot = Math.atan2(F.u[1], F.u[0]) + Math.PI / 4, dark = shadeRgb(k, 0.82);
+    const half = (z) => hb + (ht - 0.25 - hb) * U.clamp((z - z0) / (zf - z0), 0, 1); // (the legs lean in as they rise)
+    const at = (i, h2, z) => [c[0] + h2 * D * Math.cos(rot + (i * Math.PI) / 2), c[1] + h2 * D * Math.sin(rot + (i * Math.PI) / 2), z];
+    for (let i = 0; i < 4; i++) {
+      beam(geo, at(i, hb, z0 - 0.4), at(i, ht - 0.25, zf), 0.32, 0.32, k);
+      lathe(geo, ...at(i, hb, 0).slice(0, 2), [[z0 - 0.5, 0.55], [z0 + 0.3, 0.55]], 4, col(0xa8a49a), rot); // its concrete pier
+    }
+    const n = Math.max(3, Math.round((zf - z0) / 4)), lv = Array.from({ length: n + 1 }, (_, j) => z0 + 0.5 + ((zf - 0.4 - z0 - 0.5) * j) / n);
+    for (const zh of lv.slice(1)) for (let i = 0; i < 4; i++) beam(geo, at(i, half(zh), zh), at(i + 1, half(zh), zh), 0.2, 0.2, dark); // girts
+    if (!lowDetail) for (let j = 0; j < n; j++) for (let i = 0; i < 4; i++) {
+      const za = lv[j], zb = lv[j + 1];
+      beam(geo, at(i, half(za), za), at(i + 1, half(zb), zb), 0.1, 0.1, dark); // X braces
+      beam(geo, at(i + 1, half(za), za), at(i, half(zb), zb), 0.1, 0.1, dark);
+    }
+    // the catwalk round the cab, on the tower's top
+    const R = ht + 0.95;
+    lathe(geo, c[0], c[1], [[zf - 0.28, 0], [zf - 0.28, R * D], [zf, R * D]], 4, dark, rot);
+    if (!lowDetail) {
+      lathe(geo, c[0], c[1], [[zf + 1.0, (R - 0.05) * D], [zf + 1.08, (R - 0.05) * D], [zf + 1.08, (R + 0.03) * D], [zf + 1.0, (R + 0.03) * D], [zf + 1.0, (R - 0.05) * D]], 4, dark, rot);
+      for (let i = 0; i < 4; i++) for (const t of [0, 0.5]) {
+        const p = at(i, R, 0), q = at(i + 1, R, 0), x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t;
+        lathe(geo, x, y, [[zf, 0.06], [zf + 1.06, 0.06]], 4, dark, rot);
+      }
+    }
+    // the cab: a wall to sill height, glass all round above it between corner posts, a head band
+    const glass = col(0x2b3a45);
+    lathe(geo, c[0], c[1], [[zf, ht * D], [zf + 0.95, ht * D]], 4, trim, rot);
+    lathe(geo, c[0], c[1], [[zf + 0.95, (ht - 0.04) * D, glass], [zr - 0.3, (ht - 0.04) * D]], 4, glass, rot);
+    lathe(geo, c[0], c[1], [[zr - 0.3, ht * D], [zr, ht * D]], 4, trim, rot);
+    if (!lowDetail) for (let i = 0; i < 4; i++) for (const t of [0, 1 / 3, 2 / 3]) {
+      const p = at(i, ht + 0.02, 0), q = at(i + 1, ht + 0.02, 0), x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t;
+      lathe(geo, x, y, [[zf + 0.95, 0.07], [zr - 0.3, 0.07]], 4, trim, rot); // the posts between the panes
+    }
+    // the roof: a pyramid out past the walls, its soffit under, and the lightning rod
+    lathe(geo, c[0], c[1], [[zr, ht * D, shadeRgb(trim, 0.8)], [zr, (ht + 0.55) * D], [zr + roofH, 0]], 4, roofCol, rot);
+    lathe(geo, c[0], c[1], [[zr + roofH - 0.1, 0.05], [zr + roofH + 1.2, 0.03]], 4, col(0x3a3d42), rot);
+  }
   // A town water tower (a part's structure 'water-tower', `tankHeight` metres to the top of its
   // roof): four legs splayed in under a round steel tank, two rings of struts and X braces between
   // them, a riser pipe up the middle, a catwalk with a rail round the tank's belly, a cone roof with
@@ -3718,7 +3786,7 @@
       for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
-    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower') {
+    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower' || r.structure === 'lookout') {
       // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
       // every triangle (and window) scaled about the middle of its base, so the lantern, rails and
       // benches keep their proportions
@@ -3731,6 +3799,7 @@
       else if (r.structure === 'obelisk') obeliskGeo(g2, r1, fp1, base, wallCol);
       else if (r.structure === 'colonnade') colonnadeGeo(g2, r1, fp1, base, wallCol, trim);
       else if (r.structure === 'water-tower') waterTowerGeo(g2, r1, fp1, base, wallCol);
+      else if (r.structure === 'lookout') lookoutGeo(g2, r1, fp1, base, wallCol, trim, roofCol);
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
@@ -3849,6 +3918,12 @@
       if (r.features.includes('water-tower') && !b._sec) peak = Math.max(peak, waterTower(geo, b, r, roofPoly, top + 0.12));
       if (r.features.includes('penthouse') && !b._sec) peak = Math.max(peak, penthouse(geo, b, r, roofPoly, top + 0.12, wallCol));
       if (r.features.includes('deco-crown') && !b._sec) peak = Math.max(peak, decoCrown(geo, b, roofPoly, top + lip, wallCol, trim));
+    } else if (r.features.includes('parapet-gables') && r.ridge && !b._sec && parapetGables(geo, b, r, roofPoly, top, peak, wallCol)) {
+      // (the chimneys in the parapets, one at each end of the ridge)
+      if (r.features.includes('chimney')) for (const [e, o] of [[r.ridge[0], r.ridge[1]], [r.ridge[1], r.ridge[0]]]) {
+        const l = Math.hypot(o[0] - e[0], o[1] - e[1]) || 1;
+        chimney(geo, b, r, [e[0] + ((o[0] - e[0]) / l) * 0.45, e[1] + ((o[1] - e[1]) / l) * 0.45], top, peak, wallCol);
+      }
     } else if (r.features.includes('chimney') && r.ridge) {
       const p = [r.ridge[0][0] * 0.7 + r.ridge[1][0] * 0.3, r.ridge[0][1] * 0.7 + r.ridge[1][1] * 0.3];
       chimney(geo, b, r, p, top, peak, wallCol);
@@ -4220,7 +4295,17 @@
         // ---- a generated building ----
         const dot = r.frontDir ? nx * r.frontDir[0] + ny * r.frontDir[1] : 0;
         const isFront = lower && i === frontI, role = isFront || dot > 0.6 ? 'front' : dot < -0.6 ? 'rear' : 'side';
-        const hasDoor = lower && i === doorI, doorD = hasDoor && spot ? spot.d : len / 2, centred = Math.abs(doorD - len / 2) < 0.3;
+        const hasDoor = lower && i === doorI;
+        let doorD = hasDoor && spot ? spot.d : len / 2;
+        const centred = Math.abs(doorD - len / 2) < 0.3;
+        // a courtyard house's carriageway (buildings.js r.carriageway): tall plank gates at one end of
+        // the front, the door moved along clear of them
+        let gate = null;
+        if (isFront && r.carriageway) {
+          const gd = (r.carriageway.at[0] - a[0]) * tx + (r.carriageway.at[1] - a[1]) * ty, gw = r.carriageway.w;
+          if (gd > gw / 2 - 0.1 && gd < len - gw / 2 + 0.1 && Math.abs((r.carriageway.at[0] - a[0]) * nx + (r.carriageway.at[1] - a[1]) * ny) < 0.6) gate = [gd, gw];
+          if (gate && hasDoor && Math.abs(doorD - gd) < gw / 2 + 0.85) doorD = gd < len / 2 ? Math.min(len - 0.7, gd + gw / 2 + 0.85) : Math.max(0.7, gd - gw / 2 - 0.85);
+        }
         const plan = wallColumns({ len, role, kind, spacing: spec[2], door: hasDoor && centred, party, seed, wall: i });
         const H = part.floors * fh;
         // A row of shops along the front (Northeast Colonial's): between pilasters, each shop is glass from a
@@ -4239,6 +4324,12 @@
         }
         // the door, and whatever else stands at ground level on the front
         const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
+        if (gate) {
+          const gh = Math.min(3.6, fh - 0.35);
+          at(gate[0], part.base + gh / 2, gate[1], gh, col(0x5b4330), shadeRgb(trim, 0.9), true, 2.4);
+          wins[wins.length - 1].gate = true; // (down to the ground, no steps: liftedDoors)
+          keepOut.push([gate[0], gate[1] / 2 + 0.45]);
+        }
         if (hasDoor && !shopRow) {
           const big = kind !== 'house' && len > 14, trade = TRADE_DOORS.includes(chr) && len >= 4;
           const dw = trade ? 1.8 : kind === 'hall' ? 1.9 : big ? 1.8 : 1.1, dh = trade ? Math.min(2.4, fh - 0.4) : kind === 'hall' ? Math.min(3.2, fh - 0.6) : big ? 2.4 : 2.1;
@@ -4600,6 +4691,60 @@
   // A Creole front's abat-vent (feature 'abat-vent'): a pent roof the width of the front at the
   // second floor line, sloping out about a metre over the doors, on small brackets, no posts. On a
   // one-storey cottage it sits just under the eave, the roof's front slope kicking out.
+  // Parapet gable ends (feature 'parapet-gables', New Orleans): each gable wall of a side-gabled roof
+  // carried up half a metre past the slopes as a thick wall, straight or stepped, standing out
+  // past the rake of the roof so its overhang ends in it. False when the roof is not one ridge
+  // between two gable walls, or its gables face the street (checked on the first wall, before
+  // anything is drawn).
+  function parapetGables(geo, b, r, fp, top, peak, wallCol) {
+    if (fp.length !== 4 || !r.ridge || !(peak > top + 0.5)) return false;
+    const pr = B.rng(b.seed, 'parapet-gables'), stepped = pr() < 0.35, h = 0.5, inn = 0.25, out = 0.62;
+    const capK = shadeRgb(wallCol, 1.08), sideK = shadeRgb(wallCol, 0.9);
+    for (const e of r.ridge) {
+      // the gable wall the ridge ends on
+      let wi = -1, bd = Infinity;
+      for (let i = 0; i < 4; i++) {
+        const p = fp[i], q = fp[(i + 1) % 4], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        const t = U.clamp(((e[0] - p[0]) * (q[0] - p[0]) + (e[1] - p[1]) * (q[1] - p[1])) / (l * l), 0, 1);
+        const dd = Math.hypot(p[0] + (q[0] - p[0]) * t - e[0], p[1] + (q[1] - p[1]) * t - e[1]);
+        if (dd < bd) { bd = dd; wi = i; }
+      }
+      if (bd > 0.6) return false;
+      const p = fp[wi], q = fp[(wi + 1) % 4], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx; // (outward: the outline runs CCW)
+      if (r.frontDir && Math.abs(nx * r.frontDir[0] + ny * r.frontDir[1]) > 0.5) return false; // (on the side walls only: a gable to the street keeps its eaves)
+      const de = U.clamp((e[0] - p[0]) * tx + (e[1] - p[1]) * ty, 0.5, len - 0.5);
+      const zAt = (d) => top + (peak - top) * (d <= de ? d / de : (len - d) / (len - de));
+      // its outline in the wall's plane: [along, up], from the eave at one end over the ridge to the other
+      let pts = [[0, top - 0.15]];
+      if (stepped) {
+        const n = Math.max(2, Math.round(de / 1.6)), m = Math.max(2, Math.round((len - de) / 1.6));
+        for (let k = 0; k < n; k++) { const d0 = (de * k) / n, d1 = (de * (k + 1)) / n, z = zAt(d1) + h; pts.push([d0, z], [d1, z]); }
+        for (let k = 0; k < m; k++) { const d0 = de + ((len - de) * k) / m, d1 = de + ((len - de) * (k + 1)) / m, z = zAt(d0) + h; pts.push([d0, z], [d1, z]); }
+        pts = pts.filter((pt, i) => !i || Math.abs(pt[0] - pts[i - 1][0]) > 1e-4 || Math.abs(pt[1] - pts[i - 1][1]) > 1e-4);
+      } else pts.push([0, top + h], [de, peak + h], [len, top + h]);
+      pts.push([len, top - 0.15]);
+      const W = (d, z, o) => w3(p[0] + tx * d + nx * o, p[1] + ty * d + ny * o, z);
+      const tris = THREE.ShapeUtils.triangulateShape(pts.map((v) => new THREE.Vector2(v[0], v[1])), []);
+      const mo = (out - inn) / 2;
+      for (const [o, k] of [[out, wallCol], [-inn, sideK]]) {
+        for (const t of tris) {
+          const [a, c, d] = t.map((j) => W(pts[j][0], pts[j][1], o));
+          geo.outTri(a, c, d, k, W(pts[t[0]][0], pts[t[0]][1], mo));
+        }
+      }
+      // round the edges: the tops a lighter coping, the ends the wall's colour (each faced away
+      // from just inside its own edge: a stepped outline is not convex)
+      let A = 0;
+      for (let i = 0; i < pts.length; i++) { const u = pts[i], v = pts[(i + 1) % pts.length]; A += u[0] * v[1] - v[0] * u[1]; }
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [d0, z0] = pts[i], [d1, z1] = pts[i + 1], top2 = i > 0 && i < pts.length - 2;
+        const el = Math.hypot(d1 - d0, z1 - z0) || 1, sg = A > 0 ? 1 : -1, ind = [(d0 + d1) / 2 - (sg * (z1 - z0)) / el * 0.05, (z0 + z1) / 2 + (sg * (d1 - d0)) / el * 0.05];
+        geo.outQuad(W(d0, z0, -inn), W(d1, z1, -inn), W(d1, z1, out), W(d0, z0, out), top2 ? capK : sideK, W(ind[0], ind[1], mo));
+      }
+    }
+    return true;
+  }
   function abatVent(geo, b, r, fp, z0, fh, top, roofCol) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
@@ -5203,9 +5348,9 @@
     for (let i = from; i < wins.length; i++) {
       const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1, bottom = w.z - w.h / 2;
       if (Math.abs(bottom - z0) > 0.3) continue;
-      if (role >= 2.55 && role < 2.7) {
+      if ((role >= 2.55 && role < 2.7) || w.gate) {
         if (!lift) continue;
-        // a garage door: down to the drive
+        // a garage door (or a carriageway's gates): down to the drive
         const nb = zG + 0.03;
         w.h += bottom - nb;
         w.z = nb + w.h / 2;
@@ -7607,7 +7752,7 @@
   function rebuildSurfaces() {
     dropKind('surface');
     const Sf = MB.surfaces, Spt = MB.sports, fields = Spt ? D.list('sports') : [];
-    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : []), ...(MB.furniture && MB.furniture.pierSurfaces ? MB.furniture.pierSurfaces() : [])] : [];
+    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : []), ...(MB.furniture && MB.furniture.pierSurfaces ? MB.furniture.pierSurfaces() : []), ...(MB.furniture && MB.furniture.courtSurfaces ? MB.furniture.courtSurfaces() : [])] : [];
     if (!list.length && !fields.length) return; // pieces with no ground of their own still stand
     const tS = performance.now();
     const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);

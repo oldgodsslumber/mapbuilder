@@ -52,7 +52,10 @@ along the corridors (Camelback, Scottsdale Road, Tempe).
     ground tint for each pack.
   - Landmarks: a mission church and a water tower.
   - Saguaro and agave plants.
-  - The hacienda's courtyard rarely opens: the `court` layout needs wider lots.
+  - ~~The hacienda's courtyard rarely opens: the `court` layout needs wider lots.~~ Fixed 2026-12-15:
+    its attached garage took the width the court needed (18 m). `type.courtMin` (13 m on the
+    hacienda) and a detached garage about half the time: about 40-60% now stand round a court
+    (tests/dsw-hacienda-court.mjs; migration 62 for older maps).
 
 ## Sources
 

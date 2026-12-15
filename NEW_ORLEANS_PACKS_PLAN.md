@@ -549,8 +549,7 @@ Queen Anne villas (bays, turrets), raised center-hall cottages high on piers, al
 fences, brick sidewalks, live oaks. Trees `bald-cypress` and `banana`. Eight presets,
 `MB.defaults.nolaPacks`, migration 50. Test tests/nola-packs.mjs.
 
-Still to do: the rear courtyard and carriageway,
-parapet gable ends, the bracketed front
+Still to do: the bracketed front
 overhang, side galleries, quoins, the streetcar's grass neutral ground, the cemeteries, the
 levee.
 
@@ -585,3 +584,21 @@ townhouse under a double gallery, the grand hotel and the corner store. On a cor
 `B.cornerSide`: a side edge of the lot with another street running along it just outside, giving
 `r.corner`) the iron gallery runs along the side street too, the front one carried round over the
 corner. Migration 62 gives an older map's types the flag. Test tests/nola-corner-gallery.mjs.
+
+Rear courtyards (2026-12-15): `type.rearCourt` (how often) on the courtyard townhouse (0.9) and
+the Creole townhouse (0.35). The house stands at the sidewalk the width of the lot, 8-12 m deep; a
+service wing 4-5.5 m wide runs down one side to the back of the lot, a floor lower (2-3 storeys); the
+courtyard beside it is paved in flagstone or old brick (furniture.js `courtSurfaces`). Plank gates
+3 m wide and up to 3.6 m tall stand in the front on the wing's side (`r.carriageway`), down to the
+sidewalk with no steps; the front door moves clear of them (yard.js Y.door). Not yet: the wing's own
+wooden gallery onto the court, a fountain. Migration 62 gives an older map's types the setting.
+Test tests/nola-rear-court.mjs.
+
+Parapet gable ends (2026-12-15): feature `parapet-gables`, rolled from `odds.parapetGables` on the
+American townhouse (0.7), Greek Revival townhouse (0.6), Creole townhouse and cottage (0.5), two-bay
+cottage, store-house and townhouse offices (0.4), on gable roofs. Each gable wall is carried up half
+a metre past the slopes as a thick wall (view3d `parapetGables`), straight with a coping or (about a
+third) stepped, standing out past the roof's rake; a chimney stands at each end of the ridge in it.
+Only where the gables are side walls: a narrow deep house whose gable faces the street keeps its
+eaves and its one chimney. The designer offers it; migration 62 gives an older map's types the odds.
+Test tests/nola-parapet-gables.mjs.

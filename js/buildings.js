@@ -854,7 +854,7 @@
     if (!shapes.length) return null;
     const mr = B.rng(seed, 'massing');
     const wings = wingy && mr() < wingy ? B.wingMassing(mr, u0, bw, v0, Math.min(lotExt.v1 - rear, v0 + 26) - v0) : null;
-    let parts = null;
+    let parts = null, rearCourt = null;
     if (wings) {
       const built = P.intersect(buildable, P.union(wings.map(([a, b, c, d]) => rect(a, b, c, d)), 8), 8);
       if (built.length) {
@@ -873,12 +873,31 @@
       const cut = rect(left ? u0 - 1 : u0 + bw - nw, left ? u0 + nw : u0 + bw + 1, v1 - nd, v1 + 1);
       const cutShapes = P.diff(shapes, [cut], 8);
       if (cutShapes.length) shapes = cutShapes;
-    } else if (type.court && mr() < type.court && bw >= 18 && v1 - v0 >= 16) {
+    } else if (type.court && mr() < type.court && bw >= (type.courtMin || 18) && v1 - v0 >= 16) {
       // a prewar apartment house round a court open to the street (type.court: how often): a U,
-      // its two wings out to the sidewalk, the entrance at the back of the court
+      // its two wings out to the sidewalk, the entrance at the back of the court (type.courtMin: the
+      // least width it opens on, 18 m unless the type says)
       const cw = bw * (0.3 + mr() * 0.1), cd = (v1 - v0) * (0.4 + mr() * 0.15), cu = u0 + bw / 2;
       const cutShapes = P.diff(shapes, [rect(cu - cw / 2, cu + cw / 2, v0 - 1, v0 + cd)], 8);
       if (cutShapes.length === 1) shapes = cutShapes;
+    } else if (type.rearCourt && mr() < type.rearCourt && bw >= 7.5) {
+      // a New Orleans courtyard house (type.rearCourt: how often): the house at the sidewalk the width
+      // of the lot, a service wing 4-5 m wide down one side to the back, and the courtyard beside the
+      // wing, reached from the street through a carriageway in the house's ground floor on that side
+      const vb = lotExt.v1 - 1, fd = U.clamp((vb - v0) * 0.4, 8, 12), ww = U.clamp(bw * 0.32, 4, 5.5), left = mr() < 0.5;
+      if (vb - v0 - fd >= 8) {
+        const wa = left ? u0 : u0 + bw - ww;
+        const main = P.intersect(buildable, [rect(u0, u0 + bw, v0, v0 + fd)], 8), wing = P.intersect(buildable, [rect(wa, wa + ww, v0 + fd, vb)], 8);
+        const whole = main.length === 1 && wing.length === 1 ? P.union([main[0], wing[0]], 8) : [];
+        if (whole.length === 1) {
+          shapes = whole;
+          parts = { main: P.round(main[0].polygon), low: [{ poly: P.round(wing[0].polygon), court: true }] };
+          const cw = Math.min(3, ww - 0.6), cu = left ? u0 + 0.4 + cw / 2 : u0 + bw - 0.4 - cw / 2;
+          // (the front door in the middle of the front, or beside the gates where they would meet)
+          const mid = u0 + bw / 2, du = Math.abs(mid - cu) < cw / 2 + 0.85 ? cu + (left ? 1 : -1) * (cw / 2 + 0.85) : mid;
+          rearCourt = { gate: f.world(cu, v0).map((v) => U.r2(v)), door: f.world(du, v0).map((v) => U.r2(v)), w: cw, court: P.round(rect(left ? wa + ww : u0, left ? u0 + bw : wa, v0 + fd, vb).polygon) };
+        }
+      }
     }
     shapes.sort((p, q) => P.shapeArea(q) - P.shapeArea(p));
     let house = shapes[0];
@@ -979,6 +998,7 @@
     const w = e.u1 - e.u0, d = e.v1 - e.v0;
     const out = { polygon, area, w, d, ext: e, frame: f, irregular: area / (w * d) < 0.84 || polygon.length > 8 };
     if (parts && shapes.length === 1) out.parts = parts;
+    if (rearCourt && out.parts) out.rearCourt = rearCourt;
     if (camel) out.parts = { main: camel.main, low: [{ poly: camel.back, up: 1 }] };
     if (split) out.parts = { main: split.main, low: [{ poly: split.up, up: 1 }] };
     if (bow) {
@@ -1158,7 +1178,7 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
@@ -1168,6 +1188,7 @@
     else if (part.structure === 'obelisk') o.height = U.clamp(part.obeliskHeight || 40, 8, 130);
     else if (part.structure === 'colonnade') o.height = U.clamp(part.colonnadeHeight || 14, 6, 30);
     else if (part.structure === 'water-tower') o.height = U.clamp(part.tankHeight || 36, 14, 60);
+    else if (part.structure === 'lookout') o.height = U.clamp(part.towerHeight || 22, 10, 40);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';
@@ -1668,6 +1689,7 @@
     // whole outline, which the yard, garden and trees go by.
     r.massing = null;
     r.bowDoor = null;
+    r.carriageway = null;
     r.garage = fp && fp.garage ? fp.garage : null;
     if (fp && fp.parts && !design && !custom && (fp.garage || (!has('floors') && (r.floors >= 2 || fp.parts.low.some((l) => l.bay || l.up))))) { // (a bay even on one floor: a Chicago bungalow's; a camelback's back)
       const piece = (poly, floors, gar, bay, turret) => {
@@ -1707,8 +1729,11 @@
       // (a round or angled bay carried up a floor past the cornice as a turret under a cone or a
       // pyramid, type.turret how often: Washington's Romanesque rows)
       const turret = (l) => !!(l.bay && l.bay !== 'square' && type.turret && B.rng(seed, 'turret')() < type.turret);
-      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => { const tu = turret(l); return Object.assign(piece(l.poly, l.bay ? r.floors + (tu ? 1 : 0) : l.up ? r.floors + l.up : l.floors || Math.max(1, r.floors - 1), l.garage, l.bay, tu), l.bay ? { bay: l.bay } : {}, tu ? { turret: true } : {}); }) };
+      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => { const tu = turret(l); return Object.assign(piece(l.poly, l.bay ? r.floors + (tu ? 1 : 0) : l.up ? r.floors + l.up : l.court ? U.clamp(r.floors - 1, Math.min(2, r.floors), 3) : l.floors || Math.max(1, r.floors - 1), l.garage, l.bay, tu), l.bay ? { bay: l.bay } : {}, tu ? { turret: true } : {}); }) };
       if (fp.bowDoor) r.bowDoor = fp.bowDoor;
+      // (a courtyard house: the carriageway's gates in the front and the courtyard behind, for the
+      // 3D view and the garden)
+      if (fp.rearCourt) r.carriageway = { at: fp.rearCourt.gate, door: fp.rearCourt.door, w: fp.rearCourt.w, court: fp.rearCourt.court };
     }
     const flatRoof = B.flatRoof(roof);
     r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), type.roofMaterials || null, GLOBAL.roofMaterial)); // (a type may keep to its own: type.roofMaterials)
@@ -1773,6 +1798,9 @@
     // a Creole front's abat-vent: a little pent roof over the ground floor's doors at the second
     // floor line, on brackets, no posts (its own roll; never under a gallery or a balcony)
     if (od.abatVent && !feats.includes('iron-gallery') && !feats.includes('iron-balcony') && B.rng(seed, 'abat-vent')() < od.abatVent) feats.push('abat-vent');
+    // parapet gable ends (odds.parapetGables): a side-gabled Creole roof's end walls carried up past
+    // the slopes, straight or stepped, the chimneys in them (its own roll)
+    if (od.parapetGables && roof === 'gable' && B.rng(seed, 'parapet-gables')() < od.parapetGables) feats.push('parapet-gables');
     // an Art Deco tower's stepped crown and mast
     if (od.decoCrown && B.flatRoof(roof) && r.floors >= 20 && fr() < od.decoCrown) feats.push('deco-crown');
     // the pieces only this kind of building has
@@ -1901,7 +1929,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };

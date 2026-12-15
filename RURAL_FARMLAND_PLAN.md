@@ -64,7 +64,9 @@ one tall structure in the pack, and the test caps everything at 32 m.
 - **Still to do:**
   - Landmarks: a courthouse square with a domed courthouse, a water tower with the town name, a
     county fairground.
-  - Signature transport: a grain train on the branch line, combines and pickups.
+  - Signature transport: ~~a grain train on the branch line~~ (done 2026-12-15: `transit: { freight:
+    'hopper' }`, a diesel at the head of ten covered hoppers on any long freight stretch in the pack;
+    tests/farm-grain-train.mjs; migration 62), combines and pickups.
   - A ground tint per pack: stubble and corn rows instead of lawn green.
 
 ## Sources (verified)

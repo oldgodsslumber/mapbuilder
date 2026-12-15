@@ -251,6 +251,13 @@
       footprint: rect(-5, -5, 5, 5), frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat', setback: 8,
       structure: 'water-tower', tankHeight: 32, wallMaterial: 'metal-panel', wallColor: '#d9dde0', facadeRules: [],
     }),
+    // A fire lookout (Pacific Northwest): a glassed cab with a catwalk on a braced timber tower,
+    // 22 m to the top of its roof.
+    Object.assign({}, base, {
+      id: 'd-pnw-fire-lookout', name: 'Fire lookout', buildingType: 'landmark',
+      footprint: rect(-4, -4, 4, 4), frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat', setback: 8,
+      structure: 'lookout', towerHeight: 22, wallMaterial: 'wood-siding', wallColor: '#7a5a3e', trimColor: '#e8e2d2', roofColor: '#4b5d48', facadeRules: [],
+    }),
     // An adobe mission church (Desert Southwest): a long whitewashed adobe nave under a low gable,
     // two square bell towers at its front with pyramid caps, about 20 m to their tips.
     Object.assign({}, base, {
@@ -350,7 +357,7 @@
   MB.defaults.chicagoLandmarks = ['d-chi-water-tower', 'd-chi-black-tower', 'd-chi-museum', 'd-chi-fieldhouse'];
   MB.defaults.nolaLandmarks = ['d-nola-cathedral', 'd-nola-colonial-hall'];
   MB.defaults.colonialLandmarks = ['d-nec-meeting-house', 'd-nec-town-hall'];
-  MB.defaults.rebuiltLandmarks = ['d-town-water-tower', 'd-dsw-mission', 'd-courthouse-square', 'd-rfl-grain-elevator', 'd-cnu-mill-clock-tower'];
+  MB.defaults.rebuiltLandmarks = ['d-town-water-tower', 'd-pnw-fire-lookout', 'd-dsw-mission', 'd-courthouse-square', 'd-rfl-grain-elevator', 'd-cnu-mill-clock-tower'];
   MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks];
   MB.defaults.dcLandmarks = ['d-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
   MB.defaults.bostonLandmarks = ['d-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];

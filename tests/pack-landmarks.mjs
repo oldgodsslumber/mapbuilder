@@ -1,5 +1,5 @@
 // Landmarks for the six packs rebuilt to the guide (PACK_AUDIT.md, js/landmark-designs.js): a town
-// water tower on legs (the new 'water-tower' structure), an adobe mission church, a courthouse with
+// water tower on legs (the new 'water-tower' structure), a fire lookout on a timber tower ('lookout'), an adobe mission church, a courthouse with
 // a cupola, a concrete grain elevator and a brick mill with a clock tower. Every map has them; each
 // stands at its planned height; an older map picks them up (migration 62 -> 63).
 import { boot } from './harness.mjs';
@@ -12,7 +12,7 @@ await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 
 const IDS = await W(() => MB.defaults.rebuiltLandmarks);
-check('five landmark designs', IDS.length === 5, IDS);
+check('six landmark designs', IDS.length === 6, IDS);
 const placed = await W((IDS) => {
   const w = MB.doc.newWorld('landmarks');
   MB.doc.load(w);
@@ -22,7 +22,7 @@ const placed = await W((IDS) => {
     IDS.forEach((id, i) => {
       const d = D.list('designs').find((x) => x.id === id);
       if (!d) return;
-      const lot = Object.assign({ id: D.uid('lot', 'lots') }, B.freeLot(d, -600 + (i % 5) * 260, 300 - Math.floor(i / 5) * 300));
+      const lot = Object.assign({ id: D.uid('lot', 'lots') }, B.freeLot(d, -600 + (i % 6) * 240, 300 - Math.floor(i / 6) * 300));
       D.add('lots', lot);
       B.create(lot, 'landmark', true, d.id);
       const b = B.onLot(lot.id);
@@ -44,9 +44,9 @@ console.log(JSON.stringify(placed.list.map(({ at, fd, ...x }) => x)));
 check('every map has them', placed.missing.length === 0, placed.missing);
 const H = Object.fromEntries(placed.list.map((x) => [x.id, x.h]));
 // heights from the plan (each design's comment): within a few metres
-const WANT = { 'd-town-water-tower': [30, 34], 'd-dsw-mission': [14, 26], 'd-courthouse-square': [10, 22], 'd-rfl-grain-elevator': [36, 40], 'd-cnu-mill-clock-tower': [27, 40] };
+const WANT = { 'd-town-water-tower': [30, 34], 'd-pnw-fire-lookout': [20, 24], 'd-dsw-mission': [14, 26], 'd-courthouse-square': [10, 22], 'd-rfl-grain-elevator': [36, 40], 'd-cnu-mill-clock-tower': [27, 40] };
 const off = Object.entries(WANT).filter(([id, [a, b]]) => !(H[id] >= a && H[id] <= b));
-check('each stands at its planned height', placed.list.length === 5 && off.length === 0, off.map(([id, r]) => [id, H[id], r]));
+check('each stands at its planned height', placed.list.length === 6 && off.length === 0, off.map(([id, r]) => [id, H[id], r]));
 
 const mig = await W(() => {
   const w = MB.doc.newWorld('old');
@@ -56,7 +56,7 @@ const mig = await W(() => {
   const m = MB.doc.migrate(JSON.parse(JSON.stringify(w)));
   return { n: m.designs.filter((d) => ids.includes(d.id)).length, version: m.version };
 });
-check('an older map picks up the new landmark designs', mig.n === 5 && mig.version >= 63, mig);
+check('an older map picks up the new landmark designs', mig.n === 6 && mig.version >= 63, mig);
 
 await W(() => MB.view3d.setMode('full'));
 await settle();

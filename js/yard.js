@@ -48,16 +48,18 @@
       const pf = pairFront(b, fp);
       if (pf) return { i: pf.i, d: pf.atStart ? pf.len - pf.door : pf.door, pair: true };
     }
-    if (!dr && r && r.frontDir && r.bowDoor) {
-      // a bowfront's door, on the flat half of the front beside the bay (buildings.js r.bowDoor)
+    const fixed = r && (r.bowDoor || (r.carriageway && r.carriageway.door));
+    if (!dr && r && r.frontDir && fixed) {
+      // a bowfront's door, on the flat half of the front beside the bay (buildings.js r.bowDoor); a
+      // courtyard house's, clear of its carriageway's gates (r.carriageway.door)
       const sides = Y.sides(fp, r.frontDir);
       let best = null;
       for (let i = 0; i < fp.length; i++) {
         if (sides[i] !== 'front') continue;
         const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
         if (len < 2.2) continue;
-        const d = ((r.bowDoor[0] - p[0]) * (q[0] - p[0]) + (r.bowDoor[1] - p[1]) * (q[1] - p[1])) / len;
-        const off = Math.abs(((r.bowDoor[0] - p[0]) * (q[1] - p[1]) - (r.bowDoor[1] - p[1]) * (q[0] - p[0])) / len);
+        const d = ((fixed[0] - p[0]) * (q[0] - p[0]) + (fixed[1] - p[1]) * (q[1] - p[1])) / len;
+        const off = Math.abs(((fixed[0] - p[0]) * (q[1] - p[1]) - (fixed[1] - p[1]) * (q[0] - p[0])) / len);
         if (d > 0.6 && d < len - 0.6 && (!best || off < best.off)) best = { i, d, off };
       }
       if (best && best.off < 0.5) return { i: best.i, d: best.d };

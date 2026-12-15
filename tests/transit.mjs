@@ -2,7 +2,8 @@
 // an entrance on the nearest sidewalk in their pack's style (New York's stair behind green railings
 // and globes, Boston's head house and T, Washington's canopied escalator and pylon, Chicago's stair
 // and blue sign, a plain one elsewhere); trains stand at surface and elevated stations in the
-// pack's cars (Chicago L cars on the L); New Orleans' Perley Thomas streetcar under a trolley wire;
+// pack's cars (Chicago L cars on the L); New Orleans' Perley Thomas streetcar under a trolley wire,
+// a PCC trolley in Classic Northeast urban, the Northwest's white light-rail car;
 // a train out on a long stretch with no station. Old maps pick the packs' transit up (migration).
 import { boot } from './harness.mjs';
 const t = await boot('transit');
@@ -21,6 +22,8 @@ const STREETS = [
   ['chicago', 'chi-loop', 'commercial', 'medium', 0, 'el'],
   ['nola', 'nola-garden', 'residential', 'low', -300, 'streetcar'],
   ['plain', 'suburban-midwest', 'commercial', 'low', -600, 'under'],
+  ['cnu', 'classic-northeast-urban', 'commercial', 'medium', -900, 'streetcar'],
+  ['pnw', 'pacific-northwest', 'commercial', 'medium', -1200, 'streetcar'],
 ];
 await W((STREETS) => {
   const w = MB.doc.newWorld('transit');
@@ -81,6 +84,7 @@ check('entrances clear of the street trees', clearOf.every((d) => d > 3), clearO
 const trains = ts.trains;
 check('Chicago: L cars standing at the elevated station', trains.some((x) => x.style === 'chicago' && x.at === 'station' && x.cars >= 3), trains);
 check('New Orleans: a Perley Thomas streetcar under a trolley wire', trains.some((x) => x.style === 'perley' && x.cars === 1) && ts.wires >= 1, [trains, ts.wires]);
+check('Classic Northeast urban: a PCC trolley; the Northwest: its light rail', trains.some((x) => x.style === 'pcc' && x.cars === 1) && trains.some((x) => x.style === 'max' && x.cars === 1) && ts.wires >= 3, [trains, ts.wires]);
 check('a commuter train out on a long stretch', trains.some((x) => x.style === 'coach' && x.at === 'line' && x.cars === 3), trains);
 
 // migration: a pack saved without transit picks it up
@@ -90,9 +94,10 @@ const mig = await W(() => {
   for (const b of w.styleLibrary.biomes) delete b.transit;
   const ww = MB.doc.migrate(w);
   const b = ww.styleLibrary.biomes.find((x) => x.id === 'nyc-brownstone'), n = ww.styleLibrary.biomes.find((x) => x.id === 'nola-quarter');
-  return { nyc: b && b.transit, nola: n && n.transit, v: ww.version };
+  const c = ww.styleLibrary.biomes.find((x) => x.id === 'classic-northeast-urban'), p = ww.styleLibrary.biomes.find((x) => x.id === 'pacific-northwest');
+  return { nyc: b && b.transit, nola: n && n.transit, cnu: c && c.transit, pnw: p && p.transit, v: ww.version };
 });
-check('old maps: the city packs pick up their transit', mig.nyc && mig.nyc.entrance === 'nyc' && mig.nola && mig.nola.streetcar === 'perley', mig);
+check('old maps: the city packs pick up their transit', mig.nyc && mig.nyc.entrance === 'nyc' && mig.nola && mig.nola.streetcar === 'perley' && mig.cnu && mig.cnu.streetcar === 'pcc' && mig.pnw && mig.pnw.streetcar === 'max', mig);
 
 for (const [name, y, x, d, yaw, pitch, lift] of [
   // (the entrances stand on the north sidewalks: seen from over the road, looking north)
@@ -101,13 +106,15 @@ for (const [name, y, x, d, yaw, pitch, lift] of [
   ['dc', 300, 0, 12, 20, -16, 1],
   ['chicago', 0, 0, 45, 75, -6, 8],
   ['nola', -300, 0, 22, 60, -10, 1],
+  ['cnu', -900, 0, 22, 60, -10, 1],
+  ['pnw', -1200, 0, 30, 60, -10, 1],
   ['plain', -600, 0, 12, 20, -24, 1],
   ['commuter', -600, 500, 60, 250, -16, 4],
 ]) {
   // stand by the station's entrance (or the train) and look at it
   await W(([name, x, y, d, yaw, pitch, lift]) => {
     const e = MB.view3d.transitStats.entrances.find((q) => Math.abs(q.y - y) < 30);
-    const cx = e && !['chicago', 'nola', 'commuter'].includes(name) ? e.x : x, cy = e && !['chicago', 'nola', 'commuter'].includes(name) ? e.y : y;
+    const cx = e && !['chicago', 'nola', 'cnu', 'pnw', 'commuter'].includes(name) ? e.x : x, cy = e && !['chicago', 'nola', 'cnu', 'pnw', 'commuter'].includes(name) ? e.y : y;
     MB.view3d.lookAt(cx, cy, d, yaw, pitch);
     MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + lift }));
   }, [name, x, y, d, yaw, pitch, lift]);

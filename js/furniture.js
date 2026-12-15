@@ -908,6 +908,19 @@
     return out;
   };
 
+  // A New Orleans courtyard house's court (buildings.js r.carriageway): paved in flagstone or old
+  // brick, wall to wall behind the house
+  F.courtSurfaces = function () {
+    const out = [];
+    for (const b of D.list('buildings')) {
+      const c = b.resolved && b.resolved.carriageway;
+      if (!c || !c.court) continue;
+      const brick = B.rng(b.seed, 'court-paving')() < 0.4;
+      out.push({ polygon: c.court, holes: [], _type: brick ? { pat: 'brick', color: '#94604c' } : { pat: 'flag', color: '#9a958b' } });
+    }
+    return out;
+  };
+
   // ---- business lots -------------------------------------------------------------------------
 
   // A shop, restaurant, bank or gas station back from the street (B.PADS) stands on a paved lot:
