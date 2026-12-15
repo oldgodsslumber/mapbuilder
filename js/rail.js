@@ -99,6 +99,10 @@
       p.ground = gz(p.x, p.y);
       p.z = p.ground + (p.kind === 'terminal' ? Rail.TERMINAL_Z : t.tower);
     }
+    // the base station: the lower of the line's end terminals, where riders come in from the
+    // street, is the bigger building (Rail.terminalSize)
+    const ends = [out[0], out[out.length - 1]].filter((p) => p.kind === 'terminal');
+    if (ends.length) ends.reduce((a, b) => (b.ground < a.ground - 0.5 ? b : a)).base = true;
     // clearance: the straight cable between two supports keeps 8 m over the ground
     for (let pass = 0; pass < 3; pass++) {
       for (let i = 0; i < out.length - 1; i++) {
@@ -114,6 +118,12 @@
       }
     }
     return out;
+  };
+  // A terminal's building, half sizes along and across the line and the height of its eaves:
+  // a base station is longer and wider, two storeys
+  Rail.terminalSize = function (seg, p) {
+    const t = Rail.type(seg.railType), along = t.every ? 9 : 12, across = t.width / 2 + 4.5;
+    return p.base ? { along: along * 1.5, across: across + 2.5, top: Rail.TERMINAL_Z + 6.5 } : { along, across, top: Rail.TERMINAL_Z + 2.4 };
   };
   // the line's end at a node: a terminal (the line stops, or a station is there) or a joint tower
   Rail.aerialEnd = (seg, nodeId) => {
@@ -162,7 +172,10 @@
         // only the towers' feet (and a terminal at each end of the line) take up ground
         if (box[2] < b[0] - 12 || box[0] > b[2] + 12 || box[3] < b[1] - 12 || box[1] > b[3] + 12) continue;
         const sq = (x, y, r) => out.push({ polygon: [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]] });
-        for (const p of Rail.aerialSupports(s)) sq(p.x, p.y, p.kind === 'terminal' ? 11 : 3);
+        for (const p of Rail.aerialSupports(s)) {
+          if (p.kind !== 'terminal') sq(p.x, p.y, 3);
+          else { const z = Rail.terminalSize(s, p); sq(p.x, p.y, Math.max(z.along, z.across) + 1.5); }
+        }
         continue;
       }
       if (box[2] < b[0] - 5 || box[0] > b[2] + 5 || box[3] < b[1] - 5 || box[1] > b[3] + 5) continue;

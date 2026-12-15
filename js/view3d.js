@@ -1873,7 +1873,15 @@
   // tram), sagging a little between them, down into a terminal at each end of the line and at its
   // stations. Gondola cabins hang every so many metres on both cables; a tram runs one big car each
   // way, passing mid-line.
-  const AERIAL = { tower: col(0x8b9198), cable: col(0x2a2c30), cabinGlass: col(0x2c3640), roof: col(0x3f4a40), timber: col(0x6e5638), stone: col(0x9d907c), wheel: col(0x5f6469) };
+  const AERIAL = { tower: col(0x8b9198), cable: col(0x2a2c30), cabinGlass: col(0x2c3640), roof: col(0x3f4a40), timber: col(0x8c6c48), stone: col(0x9d907c), wheel: col(0x5f6469) };
+  // a gable roof over a box: ridge along (tx, ty), half sizes along and across (overhang included),
+  // eaves at ze, the ridge `rise` above them; the gable ends in wall colour
+  function gableRoof(geo, cx, cy, tx, ty, along, across, ze, rise, k, wallK) {
+    const P = (u, v, z) => w3(cx + tx * u - ty * v, cy + ty * u + tx * v, z), o = P(0, 0, ze);
+    const r0 = P(-along, 0, ze + rise), r1 = P(along, 0, ze + rise);
+    for (const sg of [1, -1]) geo.outQuad(P(-along, sg * across, ze), P(along, sg * across, ze), r1, r0, k, o);
+    for (const su of [1, -1]) geo.outTri(P(su * along, across, ze), P(su * along, -across, ze), su > 0 ? r1 : r0, wallK, o);
+  }
   function aerialLine(geo, seg) {
     const t = Rail.type(seg.railType), sup = Rail.aerialSupports(seg), g = Rail.geo(seg), o = t.width / 2, lineCol = col(Rail.colorOf(seg));
     const sag = (L) => L * (t.every ? 0.02 : 0.035);
@@ -1900,14 +1908,22 @@
       const ang = Math.atan2(-p.ty, p.tx), H = p.z - p.ground;
       if (p.kind === 'terminal') {
         // a terminal: a stone base, timber walls, a wide low roof, the bullwheel's housing open to the line
-        const along = t.every ? 9 : 12, across = o + 4.5, base = 2.4, top = Rail.TERMINAL_Z + 2.4;
+        const { along, across, top } = Rail.terminalSize(seg, p), base = 2.4;
         geo.box(p.x, p.ground + base / 2 - 0.5, -p.y, along, base / 2 + 0.5, across, ang, AERIAL.stone);
         geo.box(p.x, p.ground + (base + top) / 2, -p.y, along - 0.3, (top - base) / 2, across - 0.3, ang, AERIAL.timber);
-        geo.box(p.x, p.ground + top + 0.35, -p.y, along + 1.2, 0.35, across + 1.2, ang, AERIAL.roof);
-        geo.box(p.x, p.ground + top + 1.1, -p.y, along * 0.7, 0.4, across * 0.6, ang, AERIAL.roof);
+        gableRoof(geo, p.x, p.y, p.tx, p.ty, along + 1.2, across + 1.4, p.ground + top, across * 0.45, AERIAL.roof, AERIAL.timber);
         // the line's colour along the eaves, and the bullwheels showing at the cable's height
         geo.box(p.x, p.ground + top - 0.25, -p.y, along + 0.02, 0.25, across + 0.02, ang, lineCol);
         for (const sg of [1, -1]) geo.box(p.x - p.ty * o * sg, p.z, -(p.y + p.tx * o * sg), 1.6, 0.25, 1.6, ang, AERIAL.wheel);
+        if (p.base) {
+          // a base station: a band of windows along each side on the upper floor, and a gabled
+          // entrance out of one side with its door
+          for (const sg of [1, -1]) geo.box(p.x - p.ty * (across - 0.15) * sg, p.ground + top - 2.6, -(p.y + p.tx * (across - 0.15) * sg), along * 0.8, 0.8, 0.02, ang, AERIAL.cabinGlass);
+          const ex = p.x - p.ty * (across + 2), ey = p.y + p.tx * (across + 2);
+          geo.box(ex, p.ground + 2.2, -ey, 4, 2.7, 2.2, ang, AERIAL.timber);
+          gableRoof(geo, ex, ey, -p.ty, p.tx, 2.8, 4.6, p.ground + 4.9, 1.8, AERIAL.roof, AERIAL.timber); // its ridge runs out from the hall
+          geo.box(p.x - p.ty * (across + 4.25), p.ground + 1.3, -(p.y + p.tx * (across + 4.25)), 1.2, 1.3, 0.04, ang, AERIAL.cabinGlass);
+        }
         continue;
       }
       if (t.every) {

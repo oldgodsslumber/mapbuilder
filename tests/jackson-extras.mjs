@@ -97,13 +97,18 @@ const arch = await W(() => {
 check('every new map has the Town Square antler arch design', arch.design && arch.structure === 'antler-arch' && arch.structures.includes('antler-arch'), arch);
 check('an older map picks the arch up when opened', arch.migrated && arch.version >= 43, arch);
 
-// place four arches as buildings (by hand, as the designer's Place does) at the corners of a square
+// a Town Square: a park with an arch placed at each corner (each faces out from the park's middle,
+// across the corner), and a walkway with an arch dropped beside it (it straddles the walk)
 const placed = await W(() => {
   const D = MB.doc, d = D.list('designs').find((x) => x.id === 'd-jackson-antler-arch');
   const B = MB.buildings, ids = [];
-  // each on open ground brings its own lot, faced to the street, as the Place building tool does
+  D.transact('square', () => {
+    D.add('greenery', { id: 'g-square', kind: 'park', polygon: [[-580, 190], [-500, 190], [-500, 270], [-580, 270]] });
+    D.add('footpaths', { id: 'fp-walk', pathType: 'walkway', points: [[-620, 300], [-620, 380]] });
+  });
+  // each on open ground brings its own lot, as the Place building tool does
   D.transact('arches', () => {
-    for (const [x, y] of [[-560, 250], [-520, 250], [-520, 210], [-560, 210]]) {
+    for (const [x, y] of [[-575, 265], [-505, 265], [-505, 195], [-575, 195], [-615, 340]]) {
       const lot = Object.assign({ id: D.uid('lot', 'lots') }, B.freeLot(d, x, y));
       D.add('lots', lot);
       B.create(lot, 'landmark', true, d.id);
@@ -112,10 +117,24 @@ const placed = await W(() => {
     }
   });
   const bs = ids.map((id) => D.get('buildings', id)).filter(Boolean);
-  return { n: bs.length, structure: bs.map((b) => b.resolved && b.resolved.structure), h: bs.map((b) => b.resolved && b.resolved.height) };
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return {
+    n: bs.length, structure: bs.map((b) => b.resolved && b.resolved.structure), h: bs.map((b) => b.resolved && b.resolved.height),
+    fd: bs.map((b) => b.resolved.frontDir.map(r2)), at: bs.map((b) => MB.poly.centroid(b.resolved.footprint).map(r2)),
+  };
 });
-console.log('arches placed', placed);
-check('antler arches stand as buildings, built as arches', placed.n === 4 && placed.structure.every((s) => s === 'antler-arch') && placed.h.every((h) => h === 5.5), placed);
+console.log('arches placed', JSON.stringify(placed));
+check('antler arches stand as buildings, built as arches', placed.n === 5 && placed.structure.every((s) => s === 'antler-arch') && placed.h.every((h) => h === 5.5), placed);
+const out = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => [a / Math.SQRT2, b / Math.SQRT2]);
+check('the arches at the park\'s corners face out across the corners', placed.fd.slice(0, 4).every((f, i) => f[0] * out[i][0] + f[1] * out[i][1] > 0.95), placed.fd);
+check('an arch dropped by a walkway straddles it, the walk through its opening', Math.abs(placed.at[4][0] + 620) < 0.6 && Math.abs(placed.fd[4][1]) > 0.98, { at: placed.at[4], fd: placed.fd[4] });
+
+// one base station to each line, at its lower end
+const base = await W(() => MB.doc.list('rail.segments').map((s) => {
+  const sup = MB.rail.aerialSupports(s), b = sup.filter((p) => p.base);
+  return { type: s.railType, n: b.length, low: b.length === 1 && b[0] === sup[0] && sup[0].ground < sup[sup.length - 1].ground, size: b.length ? MB.rail.terminalSize(s, b[0]) : null };
+}));
+check('each line has one base station, the bigger building at its foot', base.every((b) => b.n === 1 && b.low && b.size.top > 10), base);
 
 await W(() => { MB.view3d.setMode('full'); });
 await settle();
@@ -124,7 +143,8 @@ for (const [name, x, y, d, yaw, pitch, lift] of [
   ['gondola-up', 120, 40, 180, 70, -10, 40],
   ['tram', 100, -320, 300, 20, -12, 60],
   ['tram-close', -65, -150, 55, 25, -4, 22],
-  ['arches', -540, 228, 46, 15, -12, 3], ['arch', -540, 210, 13, 12, -5, 1],
+  ['arches', -540, 150, 60, 0, -18, 6], ['arch', -540, 140, 70, 0, -30, 4], ['arch-walk', -620, 340, 16, 20, -6, 1],
+  ['base-station', -480, -150, 45, 210, -12, 4],
 ]) {
   await W(([x, y, d, yaw, pitch, lift]) => {
     MB.view3d.lookAt(x, y, d, yaw, pitch);

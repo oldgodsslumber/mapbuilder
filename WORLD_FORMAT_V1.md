@@ -287,7 +287,9 @@ Aerial lines (`railType` `gondola` or `aerial-tram`, `grade` `aerial`) hang from
 They don't grade the ground and don't cross roads, and node `level` is ignored. Their `centerline`
 follows the ground under the cable. `resolved.aerial` gives the cable:
 `{ cableSpacing, supports: [{ kind, at: [x, y], ground, cableZ }] }`, in order along the segment.
-`kind` is `terminal` (a line's end or a station: a building, the cable 6 m up) or `tower`. The two
+`kind` is `terminal` (a line's end or a station: a building, the cable 6 m up) or `tower`. The
+lower of a segment's two end terminals has `base: true`: the bigger, two-storey station riders
+come in at. The two
 cables run `cableSpacing / 2` either side of the line through `at`, at `cableZ`, sagging between
 supports.
 

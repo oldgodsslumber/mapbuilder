@@ -2284,6 +2284,27 @@
   };
   // A lot made to measure for a design dropped on open ground: the design's outline plus a
   // margin, with its front turned to the nearest road.
+  // where an arch placed near (x, y) goes: {x, y, fx, fy} (fx, fy the way its front faces) or null
+  B.archSpot = function (x, y) {
+    let best = null;
+    for (const f of D.list('footpaths')) {
+      if (!f.points || f.points.length < 2) continue;
+      const n = G.nearestOnPoly(f.points, x, y);
+      if (n.d <= 8 && (!best || n.d < best.d)) {
+        const a = f.points[n.i], b = f.points[n.i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        best = { d: n.d, x: n.x, y: n.y, fx: (b[0] - a[0]) / l, fy: (b[1] - a[1]) / l };
+      }
+    }
+    if (best) return best;
+    for (const g of D.list('greenery')) {
+      if (g.kind !== 'park' || !g.polygon || g.polygon.length < 3) continue;
+      const inside = G.pointInPoly(g.polygon, x, y), edge = G.nearestOnPoly(g.polygon.concat([g.polygon[0]]), x, y);
+      if (!inside && edge.d > 15) continue;
+      const c = P.centroid(g.polygon), d = Math.hypot(x - c[0], y - c[1]);
+      if (d > 0.5) return { x, y, fx: (x - c[0]) / d, fy: (y - c[1]) / d };
+    }
+    return null;
+  };
   B.freeLot = function (design, x, y) {
     design = B.flatDesign(design);
     const pts = design.footprint, n = pts.length;
@@ -2304,6 +2325,11 @@
       fx = (hit.x - x) / hit.d;
       fy = (hit.y - y) / hit.d;
     }
+    // an arch over a walk (structure 'antler-arch') straddles a footpath near it, the walk running
+    // through its opening; else, in or beside a park, it faces out from the park's middle (as at
+    // the corners of Jackson's Town Square); else the street, as any design
+    const arch = design.structure === 'antler-arch' ? B.archSpot(x, y) : null;
+    if (arch) [x, y, fx, fy] = [arch.x, arch.y, arch.fx, arch.fy];
     const m = 2, hw = (u1 - u0) / 2 + m, hd = (v1 - v0) / 2 + m;
     const tw = [-fy, fx], vw = [-fx, -fy];
     const pt = (pu, pv) => [U.r2(x + tw[0] * pu + vw[0] * pv), U.r2(y + tw[1] * pu + vw[1] * pv)];
