@@ -97,6 +97,33 @@ const arch = await W(() => {
 check('every new map has the Town Square antler arch design', arch.design && arch.structure === 'antler-arch' && arch.structures.includes('antler-arch'), arch);
 check('an older map picks the arch up when opened', arch.migrated && arch.version >= 43, arch);
 
+// open-world scale: the traced high school shrinks to 60% in older maps, unless it was edited by hand
+const hs = await W(() => {
+  const fresh = MB.defaults.landmarkDesigns().find((x) => x.id === 'd-marblehead-high-school');
+  const big = (pts) => pts.map(([x, y]) => [x / 0.6, y / 0.6]);
+  const traced = () => {
+    const d = JSON.parse(JSON.stringify(fresh));
+    d.footprint = big(d.footprint);
+    d.footprint[0] = [-9.99, -27.54];
+    d.setback = 20;
+    d.sections[0].footprint = big(d.sections[0].footprint);
+    d.sections[0].footprint[0] = [-10.92, -67.62];
+    return d;
+  };
+  const span = (pts) => Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0]));
+  const run = (d) => {
+    const old = MB.doc.newWorld('old');
+    old.version = 43;
+    old.designs = [d];
+    return MB.doc.migrate(old).designs[0];
+  };
+  const a = run(traced()), edited = traced();
+  edited.footprint[0] = [-9, -27];
+  const b = run(edited);
+  return { fresh: Math.round(span(fresh.footprint)), migrated: Math.round(span(a.footprint)), gym: Math.round(span(a.sections[0].footprint)), setback: a.setback, kept: Math.round(span(b.footprint)) };
+});
+check('the high school is drawn at 60% (about 117 m across), older maps shrink it, an edited one is kept', hs.fresh === 117 && hs.migrated === 117 && hs.gym === 22 && hs.setback === 12 && hs.kept === 195, hs);
+
 // a Town Square: a park with an arch placed at each corner (each faces out from the park's middle,
 // across the corner), and a walkway with an arch dropped beside it (it straddles the walk)
 const placed = await W(() => {

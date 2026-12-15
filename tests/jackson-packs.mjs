@@ -64,7 +64,9 @@ const got = await W(() => {
 for (const g of got) console.log(g.pack.padEnd(10), g.zone.padEnd(20), String(g.n).padStart(4), g.own ? 'own ' : 'MIX ', g.types.join(', '), '| floors', Math.min(...g.floors) + '-' + Math.max(...g.floors));
 check('every zone of every Jackson pack has buildings', got.every((g) => g.n > 0), got.filter((g) => !g.n).map((g) => g.pack + ' ' + g.zone));
 check('every building in a Jackson zone is one of the pack\'s own types', got.every((g) => g.own), got.filter((g) => !g.own).map((g) => g.pack + ' ' + g.zone + ': ' + g.types.join(',')));
-check('Jackson Town stays low: three storeys at most', got.filter((g) => g.pack === 'jh-town').every((g) => Math.max(...g.floors) <= 3), got.map((g) => Math.max(...g.floors)));
+const top = (pack, zone) => Math.max(0, ...got.filter((g) => g.pack === pack && (!zone || g.zone === zone)).flatMap((g) => g.floors));
+check('Jackson Town has four- and five-storey hotels, apartments and offices, and nothing over five', top('jh-town', 'commercial/high') >= 5 && top('jh-town', 'residential/high') >= 4 && top('jh-town', 'office/high') >= 4 && top('jh-town') <= 5, { com: top('jh-town', 'commercial/high'), res: top('jh-town', 'residential/high'), off: top('jh-town', 'office/high') });
+check('Teton Village hotels reach seven storeys or more, condos six or more', top('jh-village', 'commercial/high') >= 7 && top('jh-village', 'residential/high') >= 6, { hotel: top('jh-village', 'commercial/high'), condo: top('jh-village', 'residential/high') });
 
 const west = await W(() => {
   const D = MB.doc, B = MB.buildings, Y = MB.yard, o = { stores: 0, falseFront: 0, boardwalk: 0, touching: 0, cabins: 0, log: 0 };
@@ -118,12 +120,12 @@ const tv = await W(() => {
     const r = b.resolved, t = B.type(b.buildingType);
     if (!r) continue;
     const bal = (r.features || []).includes('balconies');
-    if (!/^jtv-/.test(b.buildingType)) { if (bal) o.stray++; continue; }
+    if (!/^jtv-/.test(b.buildingType)) { if (bal && !['jht-workforce-block', 'jht-resort-hotel', 'jht-office-block'].includes(b.buildingType)) o.stray++; continue; }
     if (['jtv-condo-lodge', 'jtv-slopeside-hotel'].includes(b.buildingType)) { o.lodges++; if (bal) o.balconies++; if (t.stoneBase > 0) o.stone++; if (t.deepEaves) o.eaves++; }
   }
   return o;
 });
-check('Teton Village lodges and hotels have balconies, a stone base and deep eaves; no other pack has balconies', tv.lodges > 5 && tv.balconies / tv.lodges > 0.8 && tv.stone === tv.lodges && tv.eaves === tv.lodges && !tv.stray, tv);
+check('Teton Village lodges and hotels have balconies, a stone base and deep eaves; only Town apartment blocks, resort hotels and office blocks have them elsewhere', tv.lodges > 5 && tv.balconies / tv.lodges > 0.8 && tv.stone === tv.lodges && tv.eaves === tv.lodges && !tv.stray, tv);
 
 const kit = await W(() => {
   const sp = MB.trees.SPECIES.map((s) => s.id);
@@ -168,7 +170,7 @@ for (const [id, name] of [['jtv-slopeside-hotel', 'hotel'], ['jtv-chalet', 'chal
     if (!b) return null;
     // from the front yard, looking up at the front (yaw 0 looks north)
     const r = b.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir, dep = Math.max(...r.footprint.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
-    return [c[0] + fd[0] * dep, c[1] + fd[1] * dep, r.height * 1.3 + 10, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 25, -6, r.height * 0.45];
+    return [c[0] + fd[0] * dep, c[1] + fd[1] * dep, r.height * 1.3 + 10, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 25, -18, r.height * 0.45];
   }, id);
   if (v) views.push([name, ...v]);
 }
@@ -193,4 +195,20 @@ const mig = await W(() => {
   return { biomes: m.styleLibrary.biomes.filter((b) => b.id.startsWith('jh-')).length, types: m.styleLibrary.buildingTypes.filter((t) => /^j(h[a-z]?|tv)-/.test(t.id)).length, presets: m.styleLibrary.autoZonePresets.filter((p) => /^jh-/.test(p.id)).length, version: m.version };
 });
 check('a map from before the Jackson packs gets all three and their types', mig.biomes >= 3 && mig.types >= 38 && mig.presets >= 6 && mig.version >= 42, mig);
+
+// a map saved before Jackson grew taller: types still at their old floor counts take the new ones,
+// a type the user changed keeps theirs, and the new Town types come in
+const tall = await W(() => {
+  const old = MB.doc.newWorld('old');
+  old.version = 44;
+  const types = old.styleLibrary.buildingTypes;
+  const get = (id) => types.find((x) => x.id === id);
+  get('jtv-slopeside-hotel').floors = [5, 6];
+  get('jht-lodge-hotel').floors = [3, 3];
+  get('jtv-condo-lodge').floors = [3, 3];
+  old.styleLibrary.buildingTypes = types.filter((x) => x.id !== 'jht-resort-hotel');
+  const m = MB.doc.migrate(old), t = (id) => m.styleLibrary.buildingTypes.find((x) => x.id === id);
+  return { hotel: t('jtv-slopeside-hotel').floors, lodge: t('jht-lodge-hotel').floors, edited: t('jtv-condo-lodge').floors, resort: !!t('jht-resort-hotel'), version: m.version };
+});
+check('an older map gets the taller Jackson heights, keeps hand-set ones, and gains the new Town types', tall.hotel[1] === 8 && tall.lodge[1] === 4 && tall.edited[1] === 3 && tall.resort && tall.version >= 45, tall);
 await t.done();

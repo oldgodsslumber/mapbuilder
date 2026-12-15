@@ -76,6 +76,12 @@ fireEscape, waterTower), and the flags that make it read right (`streetWall`, `f
 `stoneBase`, `deepEaves`, `cornice`, `foundation`, `areaway`, `court`, `grand`, `wings`,
 `bigLot`/`minLot`, `waterfront`). Businesses get trades with sign colours and shop interiors.
 
+**Heights:** give every pack a real range of heights, from its lowest buildings to its tallest, and
+check the tallest building per zone in the test's zone printout. Even a "low" place has a tall end:
+Jackson's town rules keep downtown low, but it still has four- and five-storey hotels, workforce
+apartment blocks and office blocks, and its ski village has hotels of 6–8 storeys. The first Jackson
+build topped out at 2–3 storeys almost everywhere and had to be raised.
+
 Also every pack needs:
 - the pack entry itself: lots, wall/roof/window/trim palettes, `treeSpecies`, all as `W()` lists;
 - an auto-zone preset (`{id, name, biome, use, density}`) per signature zone, named so the user can

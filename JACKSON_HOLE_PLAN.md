@@ -186,6 +186,13 @@ Better GFX (2026-12-15): terminals are built as buildings (board-and-batten over
 standing-seam roof, doors and windows); within the close radius the towers, cable, cabins and
 antlers are drawn in full detail (CLOSE_DETAIL_PLAN.md, js/close-structures.js).
 
+Taller (2026-12-15, save version 45): the packs were too low, nothing over 2–3 storeys where most
+maps would look. Jackson Town now has a four-storey workforce apartment block, a resort hotel of 4–5
+storeys at the foot of the town hill and a brick-and-timber office block of 3–4; employee housing,
+lodge hotels and Town offices go up a storey. Teton Village condo lodges reach 7 storeys, slopeside
+hotels 8, offices and village shops 4. Valley lodges and apartments reach 3. Migration 44 updates
+types still at their old floor counts and adds the new Town types.
+
 All three packs are built, with their extras.
 
 ## Sources

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 43;
+  const VERSION = 45;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -87,6 +87,42 @@
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 44 -> 45: Jackson grows taller. Types still at the floor counts they were built in take the
+    // new ones (Town hotels, housing and offices to 4, Teton Village hotels to 8, condos to 7), and
+    // the new Town types (workforce apartment block, resort hotel, office block) are added for zones
+    // laid out from now on. Buildings of the changed types are resolved again.
+    44(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const was = { 'jht-employee-housing': [3, 3], 'jht-western-block': [2, 2], 'jht-lodge-hotel': [3, 3], 'jht-timber-office': [2, 2], 'jhv-wilson-apartments': [2, 2], 'jhv-guest-lodge': [2, 2], 'jtv-condo-lodge': [4, 6], 'jtv-slopeside-hotel': [5, 6], 'jtv-village-shops': [2, 3], 'jtv-timber-office': [2, 3], 'jtv-operations': [2, 2] };
+      const touched = new Set(), d = MB.defaults.styleLibrary().buildingTypes;
+      for (const nt of d) {
+        const t = lib.buildingTypes.find((x) => x.id === nt.id);
+        if (!t) {
+          if (['jht-workforce-block', 'jht-resort-hotel', 'jht-office-block'].includes(nt.id) && lib.buildingTypes.some((x) => x.id === 'jht-log-cabin')) lib.buildingTypes.push(nt);
+          continue;
+        }
+        const old = was[nt.id];
+        if (!old || !Array.isArray(t.floors) || t.floors[0] !== old[0] || t.floors[1] !== old[1]) continue;
+        t.floors = nt.floors.slice();
+        if (nt.tallShare != null) t.tallShare = nt.tallShare;
+        if (nt.id === 'jht-timber-office') t.fills = JSON.parse(JSON.stringify(nt.fills));
+        touched.add(t.id);
+      }
+      if ((w.buildings || []).some((b) => touched.has(b.buildingType))) w.pendingRelook = true;
+    },
+    // 43 -> 44: open-world scale. Marblehead High School was traced at true size, too big beside
+    // true-size houses; its design shrinks to 60% (outline, gym wing, setback). Only a design still
+    // at the traced size is changed, so a hand-edited one is left alone. Placed copies follow it.
+    43(w) {
+      const d = (w.designs || []).find((x) => x.id === 'd-marblehead-high-school');
+      const fresh = (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns() : []).find((x) => x.id === d?.id);
+      if (!d || !fresh || !Array.isArray(d.footprint) || !d.footprint[0] || d.footprint[0][0] !== -9.99 || d.footprint[0][1] !== -27.54) return;
+      d.footprint = fresh.footprint;
+      if (d.setback === 20) d.setback = fresh.setback;
+      const gym = (d.sections || []).find((x) => x.id === 'ds-mhs-gym'), fg = fresh.sections.find((x) => x.id === 'ds-mhs-gym');
+      if (gym && fg && Array.isArray(gym.footprint) && gym.footprint[0] && gym.footprint[0][0] === -10.92) gym.footprint = fg.footprint;
+    },
     // 42 -> 43: the Town Square antler arch (a design part built as 'antler-arch'), a landmark
     // design every map has. A map without the Landmark building type gets it too.
     42(w) {
