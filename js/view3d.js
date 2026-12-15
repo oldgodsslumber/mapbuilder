@@ -2065,6 +2065,9 @@
     chicago: { len: 14.6, wid: 2.8, hgt: 3.6, body: 0xbfc3c8, roof: 0x8d9196, doors: 2 }, // an L car
     // New Orleans' Perley Thomas streetcar: olive green, red trim, cream sashes, a clerestory roof and a trolley pole
     perley: { len: 14.6, wid: 2.6, hgt: 3.45, body: 0x2f5636, trim: 0xb8382a, sash: 0xd9c9a0, roof: 0x5a3a30, doors: 2, clerestory: true, pole: true },
+    // San Francisco's cable car: short, maroon with cream sashes and a gold-lined belt, a clerestory
+    // roof, open at the ends, no pole (it grips a cable under the street)
+    cable: { len: 8.6, wid: 2.45, hgt: 3.2, body: 0x7a2228, trim: 0xd9b24a, sash: 0xe8dcc0, roof: 0x4a3a32, doors: 2, clerestory: true },
     lrv: { len: 28, wid: 2.65, hgt: 3.5, body: 0xecece8, roof: 0x9a9da2, doors: 4, joint: true, pantograph: true },
     // a Northeast mill city's trolley: a streamlined PCC car, cream with a green belt, a trolley pole
     pcc: { len: 14.2, wid: 2.7, hgt: 3.25, body: 0xe3d6b0, trim: 0x2f6a45, roof: 0x6f7375, doors: 2, pole: true },
@@ -5791,7 +5794,21 @@
     // a bald cypress a tall narrow spire of soft needles; a banana a short clump of broad leaves
     'bald-cypress': { trunk: 0.9, h: 1.4, w: 0.6 },
     banana: { trunk: 0.9, h: 0.55, w: 0.75 },
+    // the West: a fan palm a tall bare pole with a small tuft; a queen palm shorter and fuller; a
+    // coconut palm tall with a big crown; a jacaranda a low wide purple cloud; a monkeypod a great
+    // flat umbrella on a short trunk; a eucalyptus tall and open; a Monterey cypress dark, broad and
+    // flat-topped; a ficus a dense round head; a plumeria a small open umbrella
+    'fan-palm': { trunk: 2.3, h: 0.7, w: 0.85 },
+    'queen-palm': { trunk: 1.1, h: 1.0, w: 1.0 },
+    'coconut-palm': { trunk: 1.35, h: 0.9, w: 1.1 },
+    jacaranda: { trunk: 0.7, h: 0.75, w: 1.3 },
+    monkeypod: { trunk: 0.55, h: 0.5, w: 1.6 },
+    eucalyptus: { trunk: 1.5, h: 1.25, w: 0.75 },
+    'monterey-cypress': { trunk: 0.6, h: 0.7, w: 1.35 },
+    ficus: { trunk: 0.7, h: 1.0, w: 1.15 },
+    plumeria: { trunk: 0.7, h: 0.65, w: 1.1 },
   };
+  const PALMS = new Set(['palm', 'fan-palm', 'queen-palm', 'coconut-palm']);
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
   let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)
@@ -6002,7 +6019,7 @@
         // no two alike: each tree a little wider or taller, lighter or darker, than its neighbour
         const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1, hv2 = Math.abs(Math.sin(t.x * 39.346 + t.y * 11.135) * 24634.6345) % 1;
         const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, z = z3.get(t);
-        const conifer = CONIFER.has(t.species), palm = t.species === 'palm';
+        const conifer = CONIFER.has(t.species), palm = PALMS.has(t.species);
         const shrub = !!sp.shrub;
         const kind = kindOf.get(t), birch = kind === 'birch', oak = kind === 'oak';
         const form = TREE_FORM[t.species] || {};

@@ -351,14 +351,74 @@
         { id: 'ds-nec-th-tower', name: 'Clock tower', on: '', footprint: rect(-3.5, -14, 3.5, -10), floors: 6, floorHeight: 5, roof: 'hip', spire: 10, facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
       ],
     }),
+    // ---- the West (WEST_PACKS_PLAN.md): generic, in the manner of each city ----
+    // A hilltop observatory (Los Angeles, 1930s Deco): a long white two-storey hall with a great
+    // copper dome over its middle and a smaller domed pavilion at each end.
+    Object.assign({}, base, {
+      id: 'd-la-observatory', name: 'Hilltop observatory with domes', buildingType: 'landmark',
+      footprint: rect(-26, -9, 26, 9), frontSide: 0, floors: 2, floorHeight: 5.2, roof: 'flat', setback: 16,
+      wallMaterial: 'concrete', wallColor: '#ece8de', trimColor: '#d8d2c4', windowStyle: 'small-punched',
+      features: ['dome'],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
+      sections: [
+        { id: 'ds-la-obs-w', name: 'West pavilion', on: '', footprint: rect(-30, -6, -22, 6), floors: 2, floorHeight: 5.6, roof: 'flat', features: ['dome'], facadeRules: [] },
+        { id: 'ds-la-obs-e', name: 'East pavilion', on: '', footprint: rect(22, -6, 30, 6), floors: 2, floorHeight: 5.6, roof: 'flat', features: ['dome'], facadeRules: [] },
+      ],
+    }),
+    // A waterfront ferry terminal (San Francisco, 1890s Beaux-Arts): a long two-storey arcaded
+    // shed in grey sandstone, its clock tower rising from the middle of the front to about 60 m.
+    Object.assign({}, base, {
+      id: 'd-sf-ferry-terminal', name: 'Waterfront ferry terminal with a clock tower', buildingType: 'landmark',
+      footprint: rect(-55, -12, 55, 12), frontSide: 0, floors: 2, floorHeight: 6.0, roof: 'gable', setback: 12,
+      wallMaterial: 'limestone', wallColor: '#d6d0c2', trimColor: '#e8e2d4', roofColor: '#5a5d62', windowStyle: 'arched',
+      facadeRules: [{ side: 0, windows: true }],
+      sections: [
+        { id: 'ds-sf-ft-tower', name: 'Clock tower', on: '', footprint: rect(-5, -16, 5, -6), floors: 9, floorHeight: 5.6, roof: 'pyramid', spire: 6, windowStyle: 'arched', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+      ],
+    }),
+    // A Spanish Colonial museum (San Diego, 1915): a two-storey stucco hall under red tile, its
+    // bell tower carried up in stages to a tiled pyramid at about 48 m.
+    Object.assign({}, base, {
+      id: 'd-sd-bell-tower', name: 'Spanish Colonial museum with a bell tower', buildingType: 'landmark',
+      footprint: rect(-22, -10, 22, 10), frontSide: 0, floors: 2, floorHeight: 6.0, roof: 'gable', setback: 14,
+      wallMaterial: 'stucco', wallColor: '#efe4cf', trimColor: '#c8a878', roofColor: '#b0583a', roofMaterial: 'clay-tile', windowStyle: 'arched',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-sd-bt-tower', name: 'Bell tower', on: '', footprint: rect(14, -14, 22, -6), floors: 7, floorHeight: 6.0, roof: 'pyramid', roofMaterial: 'clay-tile', spire: 4, windowStyle: 'arched', facadeRules: [] },
+      ],
+    }),
+    // A desert resort casino (Las Vegas): a three-storey casino podium with a deep entrance, and a
+    // curved-plan hotel tower stepped up behind it to 34 floors (at about 60% of a real one).
+    Object.assign({}, base, {
+      id: 'd-lv-resort-casino', name: 'Desert resort casino with its tower', buildingType: 'landmark',
+      footprint: rect(-60, -24, 60, 24), frontSide: 0, floors: 3, floorHeight: 6.0, roof: 'flat', setback: 30,
+      wallMaterial: 'stucco', wallColor: '#e8d8bc', trimColor: '#c8a058', windowStyle: 'storefront',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
+      sections: [
+        { id: 'ds-lv-rc-tower', name: 'Hotel tower', on: '', footprint: rect(-40, 6, 40, 24), floors: 34, floorHeight: 3.2, roof: 'flat', windowStyle: 'curtain-wall', wallMaterial: 'glass', facadeRules: [] },
+        { id: 'ds-lv-rc-wing', name: 'Tower wing', on: '', footprint: rect(26, 6, 44, 44), floors: 28, floorHeight: 3.2, roof: 'flat', windowStyle: 'curtain-wall', wallMaterial: 'glass', facadeRules: [] },
+      ],
+    }),
+    // A harbour clock tower (Honolulu, 1920s): a slim ten-storey tower on the pier with a clock face
+    // a side near the top under a pyramid roof and a flagstaff, a low pier shed either side.
+    Object.assign({}, base, {
+      id: 'd-hnl-harbor-tower', name: 'Harbour clock tower', buildingType: 'landmark',
+      footprint: rect(-30, -10, 30, 10), frontSide: 0, floors: 2, floorHeight: 5.0, roof: 'hip', setback: 10,
+      wallMaterial: 'stucco', wallColor: '#f0ead8', trimColor: '#5a8a8a', roofColor: '#3f6a6a', windowStyle: 'arched',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-hnl-ht-tower', name: 'Clock tower', on: '', footprint: rect(-6, -12, 6, 0), floors: 10, floorHeight: 4.4, roof: 'pyramid', spire: 8, windowStyle: 'arched', facadeRules: [] },
+      ],
+    }),
   ];
+  MB.defaults.westLandmarks = ['d-la-observatory', 'd-sf-ferry-terminal', 'd-sd-bell-tower', 'd-lv-resort-casino', 'd-hnl-harbor-tower'];
   // the landmark designs every map starts with (the others come with their packs' maps)
   MB.defaults.nycLandmarks = ['d-nyc-deco-spire', 'd-nyc-cathedral', 'd-nyc-terminal'];
   MB.defaults.chicagoLandmarks = ['d-chi-water-tower', 'd-chi-black-tower', 'd-chi-museum', 'd-chi-fieldhouse'];
   MB.defaults.nolaLandmarks = ['d-nola-cathedral', 'd-nola-colonial-hall'];
   MB.defaults.colonialLandmarks = ['d-nec-meeting-house', 'd-nec-town-hall'];
   MB.defaults.rebuiltLandmarks = ['d-town-water-tower', 'd-pnw-fire-lookout', 'd-dsw-mission', 'd-courthouse-square', 'd-rfl-grain-elevator', 'd-cnu-mill-clock-tower'];
-  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks];
+  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks, ...MB.defaults.westLandmarks];
   MB.defaults.dcLandmarks = ['d-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
   MB.defaults.bostonLandmarks = ['d-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
 })();

@@ -115,6 +115,7 @@ Follow-ups:
 | DC (3 packs) | - | 3 | none (Metro entrances) |
 | Chicago (3 packs) | 1 each, Loop 2 | none | none (the L) |
 | New Orleans (3 packs) | Quarter 3, Shotgun 1, Garden 1 | none | none (streetcar on the neutral ground) |
+| West: LA, SF, San Diego, Las Vegas, Honolulu (10 packs, 2026-12-15) | - (two or more in every zone from the start) | 5 (observatory, ferry terminal, bell tower, resort casino, harbour clock tower) | SF cable car; none yet for LA, San Diego, Las Vegas (monorail), Honolulu (elevated rail) |
 
 Common gaps across the new packs:
 
@@ -150,3 +151,4 @@ Common gaps across the new packs:
    from a type of the same place (Colonial takes the sea captain's mansion, the Quarter its
    cooperage and coffee warehouse...): no pack has a zone with fewer than two types now. Still
    open: the plans' remaining items.
+5. The West Coast, Las Vegas and Honolulu packs (2026-12-15, WEST_PACKS_PLAN.md, migration 63): ten packs built to the guide with two or more types in every zone, the five cities' trees and landmarks, San Francisco's cable car; tests/west-packs.mjs. Review shots of any pack: tests/pack-review.mjs. Still open for them: close-level versions of the new landmarks, a jalousie window, neon signs, the Strip's monorail and Honolulu's elevated rail.

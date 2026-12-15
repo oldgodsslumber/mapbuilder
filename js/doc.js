@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 63;
+  const VERSION = 64;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -149,6 +149,23 @@
     }
   }
   const MIGRATIONS = {
+    // 63 -> 64: the West Coast, Las Vegas and Honolulu packs (LA Flats & Boulevards, LA Downtown &
+    // Wilshire, SF Victorian & Edwardian Rows, SF Downtown & SoMa, San Diego Beach Towns, San Diego
+    // Downtown & Gaslamp, Las Vegas Strip & Downtown, Las Vegas Valley, Honolulu Waikiki & Downtown,
+    // Honolulu Neighbourhoods), their types and presets, and their landmark designs (an observatory,
+    // a ferry terminal, a bell tower, a resort casino, a harbour clock tower). Nothing in the map uses them yet.
+    63(w) {
+      addPacks(w, MB.defaults.westPacks);
+      // the generic and Southwest types the packs recycle (gas station, warehouse, office park...) take their fills
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary(), packs = MB.defaults.westPacks;
+      if (lib && Array.isArray(lib.buildingTypes)) for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (packs.includes(f.biome) && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+      w.designs = w.designs || [];
+      for (const x of everyMapLandmarks()) if (!w.designs.some((y) => y.id === x.id)) w.designs.push(x);
+    },
     // 62 -> 63: garages on the alley behind the Chicago houses (type.alleyGarage) and stacked back
     // porches on the flats (type.backPorches); penthouses on Washington's downtown boxes
     // (odds.penthouse); abat-vents (odds.abatVent), French doors and scored stucco on the Creole types; Chicago's
