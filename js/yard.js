@@ -356,8 +356,11 @@
       const stoop = style === 'stoop', full = style === 'full', open = style === 'deck';
       // an open deck: its own size for each house, wider and deeper on a roomy lot (Y.porches roomy)
       const dr = MB.buildings.rng(b.seed | 0, 'deck'), dw = dr(), dd = dr();
-      const W = stoop ? 1.9 : full ? len - 0.3 : open ? Math.min(len - 0.6, Math.max(3.2, pr.roomy ? 7.5 + dw * 3 : 4.5 + dw * 2)) : Math.min(len - 0.4, Math.max(3.2, Math.min(6.5, len * 0.6)));
-      const dp = open ? Math.round((pr.roomy ? 4 + dd : Y.PORCH_DEPTH.deck - 0.4 + dd * 0.6) * 10) / 10 : Y.PORCH_DEPTH[style] || 2.2, c = full || W >= len - 0.5 ? len / 2 : U.clamp(d, W / 2 + 0.2, len - W / 2 - 0.2);
+      // (a house with a bowfront, buildings.js r.bowDoor: its door is in the middle of the flat
+      // half beside the bay, and a full porch, a three-decker's stack, spans only that half)
+      const bowed = full && front && r.bowDoor;
+      const W = bowed ? Math.min(len - 0.3, 2 * Math.min(d, len - d) - 0.15) : stoop ? 1.9 : full ? len - 0.3 : open ? Math.min(len - 0.6, Math.max(3.2, pr.roomy ? 7.5 + dw * 3 : 4.5 + dw * 2)) : Math.min(len - 0.4, Math.max(3.2, Math.min(6.5, len * 0.6)));
+      const dp = open ? Math.round((pr.roomy ? 4 + dd : Y.PORCH_DEPTH.deck - 0.4 + dd * 0.6) * 10) / 10 : Y.PORCH_DEPTH[style] || 2.2, c = bowed ? d : full || W >= len - 0.5 ? len / 2 : U.clamp(d, W / 2 + 0.2, len - W / 2 - 0.2);
       if (W <= 1.2) return false;
       const deckTop = -0.05;
       box(c, dp / 2, W / 2, dp / 2, 0, deckTop, 'deck', true);

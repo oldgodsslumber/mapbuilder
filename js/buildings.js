@@ -1083,13 +1083,14 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
     o.floors = 1;
     if (part.structure === 'light-tower') o.height = U.clamp(part.towerHeight || 32, 12, 80);
     else if (part.structure === 'antler-arch') o.height = U.clamp(part.archHeight || 5.5, 3, 9);
+    else if (part.structure === 'obelisk') o.height = U.clamp(part.obeliskHeight || 40, 8, 130);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';
@@ -1697,6 +1698,8 @@
         if (!B.flatRoof(sroof) && splan.kind === 'skin') o.roofSkin = true;
         if (!B.flatRoof(sroof)) roofOn(o, splan, poly, sroof, sfp);
         if (sc.spire > 0) o.spire = sc.spire;
+        // (a section's own walls and colours: a meeting house's white wooden steeple stages on a brick tower)
+        for (const k of ['wallMaterial', 'wallColor', 'trimColor', 'roofColor']) if (sc[k]) o[k] = sc[k];
         if (sc.structure) structureOf(o, sc);
         // a part on the ground standing clear of the main part (a shed, a gazebo, a garage across
         // the yard) stands on its own ground like a generated detached garage, not on the main
@@ -1746,7 +1749,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'deco-crown', 'balconies'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'deco-crown', 'balconies'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };

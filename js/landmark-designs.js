@@ -10,6 +10,7 @@
   // buildings stay true size, there are just fewer of them). k scales a traced outline about the origin.
   const scaled = (k, pts) => pts.map(([x, y]) => [Math.round(x * k * 100) / 100, Math.round(y * k * 100) / 100]);
   MB.defaults.HIGH_SCHOOL_SCALE = 0.6;
+  const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   const base = { wallMaterial: null, wallColor: null, roofColor: null, trimColor: null, windowStyle: null, features: [], sections: [], parking: false, landmark: true };
 
   MB.defaults.landmarkDesigns = () => [
@@ -62,7 +63,59 @@
       footprint: [[-3.2,-0.9],[3.2,-0.9],[3.2,0.9],[-3.2,0.9]], frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat',
       structure: 'antler-arch', archHeight: 5.5, setback: 0, facadeRules: [],
     }),
+    // Boston landmarks (the Boston regional packs): generic designs in the manner of the city's
+    // buildings, copied from none. Big civic buildings are drawn at about 60-70% of true size.
+    // A Federal-style statehouse: a red-brick block with a grand white portico, a gold-leafed dome
+    // on a drum and a lantern, lower brick wings either side.
+    Object.assign({}, base, {
+      id: 'd-bos-statehouse', name: 'Gold-domed statehouse', buildingType: 'landmark',
+      footprint: rect(-17, -11, 17, 11), frontSide: 0, floors: 3, floorHeight: 5.2, roof: 'flat', setback: 16,
+      wallMaterial: 'brick', wallColor: '#8a4a3a', trimColor: '#f2efe6', windowStyle: 'double-hung-6over6',
+      features: ['gold-dome', 'portico', 'pediment'],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-bos-sh-west', name: 'West wing', on: '', footprint: rect(-33, -7, -17, 11), floors: 3, floorHeight: 4.6, roof: 'flat', facadeRules: [] },
+        { id: 'ds-bos-sh-east', name: 'East wing', on: '', footprint: rect(17, -7, 33, 11), floors: 3, floorHeight: 4.6, roof: 'flat', facadeRules: [] },
+      ],
+    }),
+    // A granite obelisk on a hilltop square, a battle monument: 67 m in life, drawn at 70%; its
+    // little granite lodge behind it.
+    Object.assign({}, base, {
+      id: 'd-bos-obelisk', name: 'Hilltop granite obelisk', buildingType: 'landmark',
+      footprint: rect(-3.3, -3.3, 3.3, 3.3), frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat',
+      structure: 'obelisk', obeliskHeight: 47, setback: 10, wallMaterial: 'granite', wallColor: '#a8a6a0', facadeRules: [],
+      sections: [
+        { id: 'ds-bos-ob-lodge', name: 'Lodge', on: '', footprint: rect(-4.5, 9, 4.5, 15), floors: 1, floorHeight: 4.2, roof: 'gable', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+      ],
+    }),
+    // A Georgian brick meeting house on an old square: a gabled brick hall, a square brick tower at
+    // its front, and the steeple stacked on it in stages to a tall spire.
+    Object.assign({}, base, {
+      id: 'd-bos-meeting-house', name: 'Brick meeting house', buildingType: 'civic-church',
+      footprint: rect(-8, -9, 8, 15), frontSide: 0, floors: 2, floorHeight: 5, roof: 'gable', setback: 6,
+      wallMaterial: 'brick', wallColor: '#8a4a3a', trimColor: '#f2efe6', roofColor: '#3a3d42', windowStyle: 'arched',
+      facadeRules: [{ side: 0, windows: false }],
+      sections: [
+        { id: 'ds-bos-mh-tower', name: 'Tower', on: '', footprint: rect(-3.2, -15.4, 3.2, -9), floors: 4, floorHeight: 4.6, roof: 'flat', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+        { id: 'ds-bos-mh-belfry', wallMaterial: 'clapboard', wallColor: '#f2efe6', name: 'Belfry', on: 'ds-bos-mh-tower', footprint: rect(-2.5, -14.7, 2.5, -9.7), floors: 1, floorHeight: 4.4, roof: 'flat', facadeRules: [] },
+        { id: 'ds-bos-mh-lantern', wallMaterial: 'clapboard', wallColor: '#f2efe6', name: 'Lantern and spire', on: 'ds-bos-mh-belfry', footprint: rect(-1.8, -14, 1.8, -10.4), floors: 1, floorHeight: 3.6, roof: 'flat', spire: 16, facadeRules: [] },
+      ],
+    }),
+    // A granite market hall: a long two-storey hall (drawn at 60% of true length), a copper dome
+    // over its middle pavilion and a grand portico on its front, a market under one roof.
+    Object.assign({}, base, {
+      id: 'd-bos-market-hall', name: 'Domed market hall', buildingType: 'landmark',
+      footprint: rect(-9, -9, 9, 9), frontSide: 0, floors: 2, floorHeight: 7, roof: 'flat', setback: 10,
+      wallMaterial: 'granite', wallColor: '#a8a6a0', trimColor: '#d8d4ca', roofColor: '#5f7f6f', windowStyle: 'arched',
+      features: ['dome', 'portico', 'pediment'],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
+      sections: [
+        { id: 'ds-bos-mk-west', name: 'West hall', on: '', footprint: rect(-49, -7.5, -9, 7.5), floors: 2, floorHeight: 5, roof: 'gable', facadeRules: [{ side: 0, door: 0.3, doorType: 'glass' }, { side: 3, door: 0.5, doorType: 'double-glass' }] },
+        { id: 'ds-bos-mk-east', name: 'East hall', on: '', footprint: rect(9, -7.5, 49, 7.5), floors: 2, floorHeight: 5, roof: 'gable', facadeRules: [{ side: 0, door: 0.7, doorType: 'glass' }, { side: 1, door: 0.5, doorType: 'double-glass' }] },
+      ],
+    }),
   ];
   // the landmark designs every map starts with (the others come with their packs' maps)
-  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch'];
+  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
+  MB.defaults.bostonLandmarks = ['d-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
 })();

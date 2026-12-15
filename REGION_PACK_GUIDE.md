@@ -173,6 +173,15 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
 - **Keep geometry going into the right mesh**: when a loop switches meshes, keep a handle on the
   plain one.
 - **Type flags gate on `!rules`** in places; a resolved record may need an override (`r.stoneBase`).
+- **Street furniture by pack:** `biome.streetLamps` (`gas` | `acorn`; none = wooden poles, wires and
+  cobra heads) and `biome.sidewalks` (`brick`; none = concrete). A street takes them from the pack its
+  zones build in (`MB.zones.streetPack(segId, side)`), not from the painted region under it: test
+  maps set packs on zones. Add a new lamp kind in view3d `lampPost`.
+- **Bays:** `type.bow` (`round` | `angled` | both) and `type.bowShare` give a full-height bay on part
+  of the front; the door and a full porch move to the flat half beside it. Works with
+  `stackedPorches` (Boston three-deckers).
+- **Test maps change each run:** a check on a few buildings (the top floor of a rare type) is flaky.
+  Check the type's own range and a looser built value.
 
 ## 10. Tests and screenshots
 

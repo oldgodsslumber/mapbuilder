@@ -50,6 +50,14 @@
     const g = R.geo(seg), a = g.poly[0], b = g.poly[g.poly.length - 1];
     return MB.buildings.biomeAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
   };
+  // The regional pack a street belongs to (its lamps, its sidewalks): the one most of the zones
+  // along it (on one side, if given) build in, else the one painted under its middle.
+  Z.streetPack = function (segId, side) {
+    const n = {};
+    for (const z of D.list(ZONES)) if (z.segment === segId && (side == null || z.side === side)) { const k = Z.biomeOf(z); n[k] = (n[k] || 0) + 1; }
+    const best = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+    return best || (side != null ? Z.streetPack(segId) : Z.biomeOf(null, segId));
+  };
   Z.use = (id) => Z.USES.find((u) => u.id === id) || Z.USES[0];
   const GAP = 0.5; // meters between the sidewalk edge and the lot line
   const MIN_LOT_AREA = 60;

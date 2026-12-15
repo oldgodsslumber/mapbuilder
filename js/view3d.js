@@ -1329,7 +1329,7 @@
     const geo = new Geo(), lampGeo = new Geo(), tubeGeo = new Geo();
     tunnelPts = [];
     const vergeCol = col(0x59683a);
-    const walk = col(0xa9adb3), yellow = col(0xd8b548), deckCol = col(0x8f9298), green = col(0x56704a), barrier = col(0x9a9da3), white = col(0xe6e6e0);
+    const walk = col(0xa9adb3), brickWalk = col(0x8e5546), yellow = col(0xd8b548), deckCol = col(0x8f9298), green = col(0x56704a), barrier = col(0x9a9da3), white = col(0xe6e6e0);
     let n = 0;
     // Every road's roadway, so kerbs stop exactly where they would cross another street.
     const segs = D.list(R.SEGS);
@@ -1379,9 +1379,11 @@
     };
     const keptRoads = new Map();
     let reused = 0;
+    // the kind of sidewalk each side of a street has from the regional pack its zones build in (biome.sidewalks)
+    const walkKind = (si, side) => (MB.zones ? (B.biome(MB.zones.streetPack(segs[si].id, side)) || {}).sidewalks || '' : '');
     for (const [si, seg] of segs.entries()) {
       const me = ways[si];
-      let sig = (si % 7) + '#' + selfSig(seg);
+      let sig = (si % 7) + '#' + selfSig(seg) + walkKind(si, 1) + walkKind(si, -1);
       for (const nodeId of [seg.from, seg.to]) for (const o of R.segsAt(nodeId)) if (o.id !== seg.id) sig += '|n' + nodeId + ':' + selfSig(o);
       for (const o of waysNear(me.box)) if (o.id !== seg.id && G.boxOverlap(o.box, me.box)) sig += '|w' + selfSig(o.seg);
       const c = roadKeep.get(seg.id);
@@ -1448,6 +1450,7 @@
         const fine = near.length ? dense(fr, 1, 22) : fr;
         for (const sgn of [1, -1]) {
           const off = sgn * (d.roadway / 2 + d.verge + d.sidewalk / 2), edge = sgn * (d.roadway / 2 + d.verge);
+          const paved = walkKind(si, sgn) === 'brick' ? brickWalk : walk;
           const clear = (a, b) => {
             const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ux = (a.nx + b.nx) / 2, uy = (a.ny + b.ny) / 2;
             const x = mx + ux * off, y = my + uy * off;
@@ -1463,11 +1466,11 @@
             return true;
           };
           const cl = taperWalk ? (a, b) => (a.dt - a.dr > 0.03 || b.dt - b.dr > 0.03) && clear(a, b) : clear;
-          strip(geo, fine, sgn > 0 ? KO(1, d.verge) : TO(-1), sgn > 0 ? TO(1) : KO(-1, d.verge), 0.17, walk, cl);
-          side(geo, fine, KO(sgn), 0, 0.17, walk, cl);
+          strip(geo, fine, sgn > 0 ? KO(1, d.verge) : TO(-1), sgn > 0 ? TO(1) : KO(-1, d.verge), 0.17, paved, cl);
+          side(geo, fine, KO(sgn), 0, 0.17, walk, cl); // (the kerb stays granite)
           // the back of the sidewalk, down into the grass, and its ends where it stops
-          side(geo, fine, TO(sgn), WALK_SKIRT, 0.17, walk, cl);
-          caps(geo, fine, KO(sgn), TO(sgn), WALK_SKIRT, 0.17, walk, cl);
+          side(geo, fine, TO(sgn), WALK_SKIRT, 0.17, paved, cl);
+          caps(geo, fine, KO(sgn), TO(sgn), WALK_SKIRT, 0.17, paved, cl);
           if (d.verge > 0) {
             // a kerb stone, then grass up to the sidewalk
             strip(geo, fine, sgn > 0 ? KO(1) : KO(-1, 0.16), sgn > 0 ? KO(1, 0.16) : KO(-1), 0.17, walk, cl);
@@ -2999,17 +3002,78 @@
   V3.restaurantKind = restaurantKind;
   // A portico on a wall of length len facing (nx, ny): columns the height of the front (up to two
   // floors) and a flat porch roof over the door at (dx, dy), an even count so none stands before it.
-  function portico(geo, dx, dy, tx, ty, nx, ny, len, fh, floors, z0, ang, trim) {
-    const pw = Math.min(len * 0.5, 9) / 2, pd = 1.5, ph = Math.min(fh * Math.min(floors, 2), 7.5) - 0.3;
+  // (ped: a grand portico, feature 'pediment': wider and deeper, its columns up to three floors,
+  // a triangular pediment over them as on a capitol or a bank)
+  function portico(geo, dx, dy, tx, ty, nx, ny, len, fh, floors, z0, ang, trim, ped) {
+    const pw = Math.min(len * (ped ? 0.6 : 0.5), ped ? 20 : 9) / 2, pd = ped ? 2.2 : 1.5, ph = Math.min(fh * Math.min(floors, ped ? 3 : 2), ped ? 13 : 7.5) - 0.3;
     const mx = dx + nx * pd, my = dy + ny * pd;
     geo.box(mx, z0 + ph + 0.3, -my, pw + 0.3, 0.3, pd + 0.2, ang, trim);
     geo.box(mx, z0 + 0.12, -my, pw + 0.3, 0.12, pd + 0.2, ang, shadeRgb(trim, 0.8));
-    let n = Math.max(2, Math.min(6, Math.round(pw)));
-    if (n % 2) n = n < 6 ? n + 1 : n - 1;
+    let n = Math.max(2, Math.min(ped ? 8 : 6, Math.round(pw / (ped ? 1.3 : 1))));
+    if (n % 2) n = n < (ped ? 8 : 6) ? n + 1 : n - 1;
+    const cr = ped ? U.clamp(ph * 0.045, 0.3, 0.5) : 0.24;
     for (let c = 0; c < n; c++) {
       const o = -pw + (2 * pw * c) / (n - 1);
-      geo.box(dx + tx * o + nx * (pd * 2 - 0.3), z0 + ph / 2, -(dy + ty * o + ny * (pd * 2 - 0.3)), 0.24, ph / 2, 0.24, ang, trim);
+      const cx = dx + tx * o + nx * (pd * 2 - 0.3), cy = dy + ty * o + ny * (pd * 2 - 0.3);
+      if (ped) {
+        cyl(geo, cx, cy, z0 + 0.24, z0 + ph, cr, 10, trim); // a round column, a square base and capital
+        geo.box(cx, z0 + 0.4, -cy, cr + 0.12, 0.16, cr + 0.12, ang, trim);
+        geo.box(cx, z0 + ph - 0.14, -cy, cr + 0.14, 0.14, cr + 0.14, ang, trim);
+      } else geo.box(cx, z0 + ph / 2, -cy, 0.24, ph / 2, 0.24, ang, trim);
     }
+    if (!ped) return;
+    // the pediment: a low gable over the columns, its face to the street and its roof back to the wall
+    const zt = z0 + ph + 0.6, hp = Math.min(pw * 0.32, 4.5), out = pd * 2 + 0.2, w = pw + 0.3;
+    const at = (o, d, z) => w3(dx + tx * o + nx * d, dy + ty * o + ny * d, z);
+    const L = at(-w, out, zt), R = at(w, out, zt), A = at(0, out, zt + hp), Lb = at(-w, -0.1, zt), Rb = at(w, -0.1, zt), Ab = at(0, -0.1, zt + hp);
+    const face = shadeRgb(trim, 0.96), roofK = shadeRgb(trim, 0.8);
+    geo.tri(L, R, A, face); geo.tri(L, A, R, face);
+    geo.quad(L, A, Ab, Lb, roofK); geo.quad(L, Lb, Ab, A, roofK);
+    geo.quad(A, R, Rb, Ab, roofK); geo.quad(A, Ab, Rb, R, roofK);
+    const ip = at(0, out + 0.02, zt + hp * 0.35);
+    geo.box(ip[0], ip[1], ip[2], w * 0.42, hp * 0.12, 0.03, ang, shadeRgb(trim, 0.88)); // a plaque in the tympanum
+  }
+  // An upright solid of revolution on map point (x, y): rings [[z, radius], ...] from the bottom up
+  // (a last radius of 0 is a point), n sides, the first corner at angle rot. Domes, drums, obelisks.
+  function lathe(geo, x, y, rings, n, k, rot) {
+    const Q = (i, z, rad) => w3(x + rad * Math.cos((rot || 0) + (i / n) * 2 * Math.PI), y + rad * Math.sin((rot || 0) + (i / n) * 2 * Math.PI), z);
+    for (let j = 0; j < rings.length - 1; j++) {
+      const [za, ra] = rings[j], [zb, rb] = rings[j + 1], kk = rings[j][2] || k;
+      for (let i = 0; i < n; i++) {
+        const sk = i % 2 ? shadeRgb(kk, 0.94) : kk;
+        if (rb === 0) geo.tri(Q(i + 1, za, ra), Q(i + 1, zb, 0), Q(i, za, ra), sk);
+        else geo.quad(Q(i + 1, za, ra), Q(i + 1, zb, rb), Q(i, zb, rb), Q(i, za, ra), sk);
+      }
+    }
+    const [zl, rl] = rings[rings.length - 1];
+    if (rl > 0) for (let i = 0; i < n; i++) geo.tri(w3(x, y, zl), Q(i, zl, rl), Q(i + 1, zl, rl), rings[rings.length - 1][2] || k);
+  }
+  // A dome on a drum standing on the roof at (x, y) from z (feature 'dome' or 'gold-dome'): a drum
+  // with a cornice, a ribbed hemisphere, a lantern with its own little dome. Returns its top.
+  function domeGeo(geo, wins, x, y, z, R, wallK, trimK, domeK) {
+    const hd = R * 0.55, n = 20;
+    lathe(geo, x, y, [[z - 0.5, R + 0.4, trimK], [z + 0.5, R + 0.4, trimK], [z + 0.5, R], [z + hd, R, wallK], [z + hd, R + 0.35, trimK], [z + hd + 0.45, R + 0.35, trimK], [z + hd + 0.45, R]], n, wallK);
+    for (let i = 0; i < 10; i++) {
+      const a = ((i + 0.5) / 10) * 2 * Math.PI, ux = Math.cos(a), uy = Math.sin(a);
+      wins.push({ x: x + ux * (R + 0.02), y: y + uy * (R + 0.02), z: z + 0.5 + (hd - 0.5) * 0.5, w: Math.min(1.6, R * 0.32), h: Math.max(1.2, (hd - 0.5) * 0.55), nx: ux, ny: uy, k: col(0x2a2d33), frame: trimK, solid: true, role: 2.8 });
+    }
+    const zd = z + hd + 0.45, ring = [];
+    for (let k = 0; k <= 8; k++) { const a = (k / 8) * (Math.PI / 2); ring.push([zd + R * 0.92 * Math.sin(a), Math.max(0.0001, R * Math.cos(a)), domeK]); }
+    const rl = R * 0.17, zl = zd + R * 0.92 - 0.1;
+    ring[ring.length - 1][1] = rl * 1.05;
+    lathe(geo, x, y, ring, n, domeK);
+    const hl = Math.max(1.2, R * 0.38);
+    lathe(geo, x, y, [[zl, rl, trimK], [zl + hl, rl, trimK], [zl + hl, rl * 1.3, trimK], [zl + hl + 0.2, rl * 1.3, trimK], [zl + hl + 0.2, rl * 0.9, domeK], [zl + hl + 0.2 + rl * 0.8, rl * 0.5, domeK], [zl + hl + 0.3 + rl * 1.1, 0, domeK]], 10, trimK);
+    return zl + hl + 0.3 + rl * 1.1;
+  }
+  // An obelisk (a part's structure 'obelisk', `obeliskHeight` metres): a stepped stone base, a
+  // square shaft tapering to two thirds of its width, a pyramid on top. The outline sets its base.
+  function obeliskGeo(geo, r, fp, z0, k) {
+    const F = frameOf(fp), H = Math.max(8, r.height), half = Math.max(0.6, Math.min(F.L, F.W)), rot = Math.atan2(F.u[1], F.u[0]) + Math.PI / 4;
+    const c = F.c, sb = half * 0.42, wb = half - sb, wt = wb * 0.67, zs = z0 + sb * 1.1, zp = z0 + H - wt * 1.5;
+    const base = shadeRgb(k, 0.9), D = Math.SQRT2;
+    lathe(geo, c[0], c[1], [[z0 - 1.2, half * D, base], [z0 + sb * 0.55, half * D, base], [z0 + sb * 0.55, (half - sb * 0.5) * D, base], [zs, (half - sb * 0.5) * D, base], [zs, wb * D]], 4, k, rot);
+    lathe(geo, c[0], c[1], [[zs, wb * D], [zp, wt * D], [z0 + H, 0]], 4, k, rot);
   }
   // A fabric shop awning: from P0-P1 on the wall at zA, sloping out to Q0-Q1 at zL, with a valance
   // `drop` deep along its front edge. Points are [x, y] map positions.
@@ -3261,7 +3325,7 @@
       for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
-    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch') {
+    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk') {
       // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
       // every triangle (and window) scaled about the middle of its base, so the lantern, rails and
       // benches keep their proportions
@@ -3271,6 +3335,7 @@
       const fp1 = s === 1 ? fp : fp.map((p) => [c[0] + (p[0] - c[0]) / s, c[1] + (p[1] - c[1]) / s]), r1 = s === 1 ? r : Object.assign({}, r, { height: r.height / s });
       if (r.structure === 'shelter') shelterGeo(g2, r1, fp1, base, roofCol);
       else if (r.structure === 'antler-arch') antlerArchGeo(g2, r1, fp1, base, archSplit ? 'mass' : null); // (the view's antlers: archLayer)
+      else if (r.structure === 'obelisk') obeliskGeo(g2, r1, fp1, base, wallCol);
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
@@ -3416,6 +3481,12 @@
       for (let i = 0; i < 4; i++) geo.tri(q[i], q[(i + 1) % 4], apex, i % 2 ? shadeRgb(roofCol, 0.85) : roofCol);
       peak = yTop + s * 1.5;
     }
+    if (r.features.includes('dome') || r.features.includes('gold-dome')) {
+      // a dome on a drum in the middle of the roof, as wide as the roof allows (gold-leafed, or the roof's own colour)
+      const c = P.centroid(roofPoly), R = U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.2, 2, 16);
+      const domeK = r.features.includes('gold-dome') ? col(0xc9a23a) : roofCol;
+      peak = Math.max(peak || 0, domeGeo(geo, wins, c[0], c[1], top, R, wallCol, trim, domeK));
+    }
     if (type.falseFront && !rules && !b._sec) {
       // a Western false front (type.falseFront): the street wall carried up square past the gable
       // behind it, so the store looks bigger and has room for its name; some step down at the ends
@@ -3526,7 +3597,7 @@
           geo.box(mx + nx * (d / 2), zc, -(my + ny * (d / 2)), hw, 0.14, d / 2, ang, k);
           for (const sg of [-1, 1]) geo.box(mx + tx * sg * (hw - 0.25) + nx * (d - 0.25), (z0 + zc) / 2, -(my + ty * sg * (hw - 0.25) + ny * (d - 0.25)), 0.11, (zc - z0) / 2, 0.11, ang, k);
         }
-        if (F('portico') && len >= 7) portico(geo, mx, my, tx, ty, nx, ny, len, fh, r.floors, z0, ang, trim);
+        if (F('portico') && len >= 7) portico(geo, mx, my, tx, ty, nx, ny, len, fh, r.floors, z0, ang, trim, F('pediment'));
         if (F('entry-tower')) {
           // a square tower in the business's colour at a front corner, standing over the roof
           const s2 = U.clamp(len * 0.14, 1.6, 2.2), sgn = (b.seed | 0) % 2 ? 1 : -1, o = len / 2 - s2 - 0.1;
@@ -3726,7 +3797,7 @@
             doorAt = dd;
             if (dt) door(dd, part.base + Math.min(dt.h, fh - 0.2) / 2, doorW, Math.min(dt.h, fh - 0.2), rule.doorType);
             else at(dd, part.base + 1.15, doorW, 2.3, doorK, null, true, 2.2);
-            if (r.features.includes('portico')) portico(geo, dx, dy, tx, ty, nx, ny, len, fh, part.floors, part.base, Math.atan2(-ty, tx), trim);
+            if (r.features.includes('portico')) portico(geo, dx, dy, tx, ty, nx, ny, len, fh, part.floors, part.base, Math.atan2(-ty, tx), trim, r.features.includes('pediment'));
           }
           if (rule && !rule.windows) continue;
           for (let f = 0; f < part.floors; f++) {
@@ -6818,7 +6889,7 @@
     if (!Fu) return;
     const solid = new Geo(), lamps = new Geo();
     solid.inst = {};
-    const wood = col(0x5a4a3a), steel = col(0x8b8e94), wire = col(0x1c1d20), head = col(0xcfd2d6);
+    const wood = col(0x5a4a3a), steel = col(0x8b8e94), wire = col(0x1c1d20), head = col(0xcfd2d6), iron = col(0x1d1f21);
     // poles, their street lights, and the wires strung between them
     const byNode = new Map();
     for (const seg of tileList(R.SEGS)) {
@@ -6827,6 +6898,7 @@
       for (const p of poles) {
         p.z = meshGroundAt(p.x, p.y);
         if (!inTile(p.x, p.y)) continue; // (its neighbour tile draws it; the wires still need it)
+        if (p.post) { lampPost(solid, lamps, p, iron); continue; }
         const ang = Math.atan2(-p.ny, p.nx), hgt = p.wide ? 9 : 8.4, k = p.wide ? steel : wood, r = p.wide ? 0.09 : 0.13;
         solid.box(p.x, p.z + hgt / 2 - 0.2, -p.y, r, hgt / 2 + 0.2, r, ang, k);
         if (p.wires) solid.box(p.x, p.z + hgt - 0.5, -p.y, 1.1, 0.06, 0.07, ang, k); // crossarm, across the road
@@ -6860,6 +6932,33 @@
       const mesh = new THREE.Mesh(geo.build(), mat);
       mesh.userData.kind = 'poles';
       groups.furniture.add(mesh);
+    }
+  }
+  // A regional pack's own street lamp on a cast-iron post (furniture.js polesOn, biome.streetLamps):
+  // 'gas' a Beacon Hill gas lantern, four glass sides under a little pyramid cap with the
+  // lamplighter's ladder bar below it; 'acorn' a taller fluted post under a glass acorn globe.
+  function lampPost(solid, lamps, p, iron) {
+    const z = p.z, gas = p.post === 'gas';
+    cyl(solid, p.x, p.y, z, z + 0.45, 0.17, 8, iron); // the cast base
+    cyl(solid, p.x, p.y, z + 0.45, z + (gas ? 2.75 : 3.6), gas ? 0.07 : 0.085, 8, iron);
+    if (gas) {
+      const ang = Math.atan2(-p.ny, p.nx), t0 = z + 2.75;
+      solid.box(p.x, t0 - 0.25, -p.y, 0.32, 0.025, 0.025, ang, iron); // the ladder bar
+      solid.box(p.x, t0 + 0.02, -p.y, 0.17, 0.03, 0.17, ang, iron); // the lantern's floor
+      lamps.box(p.x, t0 + 0.34, -p.y, 0.15, 0.3, 0.15, ang, [1, 0.86, 0.6]); // its glass, lit
+      for (const [u, v] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const c = Math.cos(ang), s2 = Math.sin(ang), dx = u * 0.16, dy = v * 0.16;
+        solid.box(p.x + dx * c - dy * s2, t0 + 0.34, -(p.y - dx * s2 - dy * c), 0.018, 0.31, 0.018, ang, iron); // corner bars
+      }
+      solid.box(p.x, t0 + 0.68, -p.y, 0.21, 0.04, 0.21, ang, iron); // the cap's eaves
+      cyl(solid, p.x, p.y, t0 + 0.72, t0 + 0.86, 0.1, 4, iron); // and its crown
+    } else {
+      const t0 = z + 3.6;
+      cyl(solid, p.x, p.y, t0, t0 + 0.08, 0.16, 8, iron); // the globe's collar
+      // the acorn: a glass globe swelling out from the collar and drawing in to a point under the cap
+      for (const [za, zb, rad] of [[0.08, 0.18, 0.13], [0.18, 0.3, 0.18], [0.3, 0.48, 0.2], [0.48, 0.6, 0.16], [0.6, 0.68, 0.1]]) cyl(lamps, p.x, p.y, t0 + za, t0 + zb, rad, 10, [1, 0.92, 0.75]);
+      cyl(solid, p.x, p.y, t0 + 0.68, t0 + 0.78, 0.12, 8, iron); // its cap
+      cyl(solid, p.x, p.y, t0 + 0.78, t0 + 0.98, 0.03, 6, iron); // and finial
     }
   }
   const B_hash = (n) => ((Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) >>> 7);
@@ -7738,6 +7837,7 @@
     [/^styleLibrary\.(buildingTypes|biomes)$/, ['buildings', 'trees', 'style']],
     [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^golf$|^biomeRegions$|^meta$|^surfaces$|^sports$|^objects$|^water$/, ['trees']],
     [/^water$/, ['water']],
+    [/^biomeRegions$/, ['roads']], // (a pack's own sidewalks: brick, say)
     [/^terrain/, ['ground', 'water', 'roads', 'rail', 'buildings', 'trees']],
   ];
   // Where a road edit can reach the tiled layers: every segment it changed (a node moved: those
@@ -7836,7 +7936,8 @@
     if (/^surfaces$|^sports$|^golf$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road redoes the poles; styles and the land throw
     // away the kept paving and gardens (a road edit only regrades beside it: they check their ground)
-    if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain/.test(path)) dirty.poles = true;
+    // (and repainting the packs: a pack can have street lamps of its own, furniture.js polesOn)
+    if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain|^biomeRegions$|^meta$/.test(path)) dirty.poles = true;
     if (/^styleLibrary\.|^terrain/.test(path)) paveEpoch++;
   }
   D.on('op', (op) => {

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 46;
+  const VERSION = 48;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -87,6 +87,26 @@
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 47 -> 48: the Boston landmark designs (a gold-domed statehouse, a granite obelisk, a brick
+    // meeting house, a domed market hall), every map's, as the antler arch.
+    47(w) {
+      MIGRATIONS[42](w);
+    },
+    // 46 -> 47: Boston's three-deckers get their bay beside the porch stack, and the Brick Rows and
+    // Downtown packs their gas and acorn lamps on cast-iron posts and brick sidewalks.
+    46(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary();
+      for (const id of ['btd-three-decker', 'btd-queen-anne-decker', 'btd-two-decker']) {
+        const t = lib.buildingTypes.find((x) => x.id === id), dt = d.buildingTypes.find((x) => x.id === id);
+        if (t && dt && t.bow == null) Object.assign(t, { bow: dt.bow, bowShare: dt.bowShare });
+      }
+      for (const id of ['bos-brick-rows', 'bos-downtown']) {
+        const b = lib.biomes.find((x) => x.id === id), db = d.biomes.find((x) => x.id === id);
+        if (b && db && b.streetLamps == null) Object.assign(b, { streetLamps: db.streetLamps, sidewalks: db.sidewalks });
+      }
+    },
     // 45 -> 46: the Boston packs (Brick Rows, Three-Deckers, Downtown & Waterfront), their building
     // types and auto-zone presets, the same way as the Jackson packs. Nothing in the map uses them yet.
     45(w) {

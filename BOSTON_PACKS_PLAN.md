@@ -1,6 +1,6 @@
 # Boston regional packs — plan
 
-Status: **phase A built (2026-12-15)**, engine work in progress; see As built at the end. Written to REGION_PACK_GUIDE.md. Meant to sit
+Status: **phases A and B built (2026-12-15)**, landmarks next; see As built at the end. Written to REGION_PACK_GUIDE.md. Meant to sit
 on the time periods foundation (TIME_PERIODS_PLAN.md), so every type carries construction years.
 
 Generic to the architecture: no real buildings or businesses are named or modelled. Landmarks are
@@ -449,3 +449,23 @@ Back Bay streets (residential low) are the Back Bay rows behind 6 m gardens; Sou
 (residential medium) the bowfront and flat-front rows and Greek Revival rows on 3 m; Beacon Hill's
 rows on the sidewalk line went to Downtown's residential medium with the North End walk-ups and the
 Federal rows. The pattern sheet is painted at 2x where the graphics card takes a texture that tall.
+
+Phase B (2026-12-15, save version 47): three-deckers (and Queen Anne and two-deckers) get their bay
+up one side of the front, the porch stack beside it on the flat half (yard.js narrows a full porch
+to the flat half when the house has `r.bowDoor`). Street lamps and brick sidewalks are set on the
+pack, not the road type: `biome.streetLamps` (`gas` | `acorn`) and `biome.sidewalks` (`brick`).
+A street takes them from the pack most of the zones along it build in (`MB.zones.streetPack`,
+sidewalks side by side), so a street through two packs is right on each side. Brick Rows: gas
+lanterns on cast-iron posts every 26 m down both sides and no wooden poles or wires; Downtown: acorn
+globes; Three-Deckers keep wooden poles, wires and cobra heads. Migration 46.
+
+Landmarks (2026-12-15, save version 48): four designs every map has (`MB.defaults.bostonLandmarks`,
+migration 47): a **gold-domed statehouse** (brick, 34 m front, three tall floors, a grand portico
+under a pediment, the gold dome on a drum with a lantern, brick wings), a **hilltop granite
+obelisk** (47 m, 70% of true, with its lodge), a **brick meeting house** (gabled hall, brick tower,
+white clapboard belfry and lantern stages under a 16 m spire) and a **domed market hall** (granite,
+98 m long at 60%, copper dome over the middle pavilion, portico). New engine pieces, reusable by
+other packs: features `dome` / `gold-dome` (view3d `domeGeo`) and `pediment` (a grand `portico`),
+the `obelisk` part structure (`obeliskHeight`), design sections with their own wall material and
+colours, and a `lathe` helper. Still to do from the plan: the Common, subway head houses and
+portals, the elevated lines and highway, the Romanesque church, the ballpark and campuses.
