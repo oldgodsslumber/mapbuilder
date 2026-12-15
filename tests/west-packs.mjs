@@ -141,6 +141,6 @@ const mig = await W(() => {
     landmarks: m.designs.filter((x) => /^d-(la|sf|sd|lv|hnl)-/.test(x.id)).length,
   };
 });
-check('an older map gets the ten packs, their types (recycled ones too) and the landmarks', mig.version === 64 && mig.packs === 10 && mig.types === mig.want && mig.gas >= 4 && mig.landmarks === 5, mig);
+check('an older map gets the ten packs, their types (recycled ones too) and the landmarks', mig.version >= 64 && mig.packs === 10 && mig.types === mig.want && mig.gas >= 4 && mig.landmarks === 5, mig);
 
 await t.done();

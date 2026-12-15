@@ -71,3 +71,25 @@ phases then take the next numbers in build order.
 - Some heights rest on secondary sources: Japan's slant-plane and coverage figures, Shitamachi
   ward caps, Naha's citywide heights, the Onna resort limits. Worth checking against the Building
   Standards Act text before the tests hard-code them.
+
+## As built
+
+**J0, part 1: traffic, menus, streets, poles (save version 65, `?v=300`).**
+- `world.meta.driveSide` (Map panel: "Traffic keeps: Right / Left"); `R.driveSide()` and `R.keep()`
+  (+1 / -1) in roads.js. Mirrored: two-way lane offsets, one-side parking and the lane shift, angle
+  stall lean, stop lines (`M.stopSpan`), the stop-line tool, default turn lanes (the turn across
+  traffic is the inner lane's), roundabouts (`RB.CIRCULATION` is a getter; rings are built and laid
+  out clockwise and turned round when the setting changes), ramp merges, the steering wheel
+  (`MB.vehicles.rhd()`), the export (`roads.driveSide`, roundabouts' `trafficSide`). No new map
+  defaults to left yet; the Tokyo packs will offer the switch when one becomes the base pack.
+- `place(region, city, ids, country)` and `PACK_REGIONS.Japan` (nine regions north to south).
+- Road types `jp-roji` (2 m concrete footway lane, no poles), `jp-lane` (3 m lane + 0.5 m shoulders
+  = 4 m with white edge lines), `jp-street` (2 × 2.75 m + 0.25 m shoulders = 6 m, white dashed
+  centre line via `centerColor`), `jp-arterial` (4 × 3.25 m, 2 m median, 3.5 m sidewalks).
+  `B.narrowRoadSetback(lot)` keeps buildings 2 m from the centre of any road under 4 m.
+- `biome.poles: 'jp-concrete'`: 12.5 m concrete poles every 30 m down one side on the lot edge,
+  a striped guard sleeve, address plate, two crossarms with insulators (three 6.6 kV wires), a
+  transformer pair on one pole in four, the low-voltage pair and telecom bundle below, an LED arm
+  on every other pole, and a drop wire from the nearest pole to every building on the street.
+  Lamp `jp-tall` (slim steel, flat LED head) for streets with buried cables.
+- Tests: tests/drive-side.mjs, tests/jp-streets.mjs.

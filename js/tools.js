@@ -910,7 +910,7 @@
         const d0 = R.dims(segs[0]);
         const spaces = segs.reduce((a, s) => a + R.parkCount(s), 0);
         out.push(ui.readout('Kerbside parking', segs.length === 1 ? parkText(d0) + (spaces ? ' · about ' + spaces + ' spaces' : '') : spaces ? 'About ' + spaces + ' spaces' : 'None'));
-        if (segs.length === 1 && d0.parkSides === 1) out.push(ui.note('Parking is on the right-hand side of the way the road runs. Reverse direction puts it on the other side.'));
+        if (segs.length === 1 && d0.parkSides === 1) out.push(ui.note('Parking is on the ' + R.driveSide() + '-hand side of the way the road runs. Reverse direction puts it on the other side.'));
         out.push(ui.readout('Width', d0.roadway.toFixed(1) + ' m' + (d0.sidewalk ? ' + ' + d0.sidewalk.toFixed(1) + ' m sidewalks' + (d0.verge ? ' behind grass' : '') : '')));
       }
       out.push(ui.readout('Length', U.fmtLen(segs.reduce((a, s) => a + R.geo(s).len, 0))));

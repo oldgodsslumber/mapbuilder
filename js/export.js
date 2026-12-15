@@ -201,6 +201,9 @@
       for (const [from, to] of M.connections(n.id)) connections.push({ node: n.id, from, to: [...to], edited: custom.has(from) });
     }
     out.roads = {
+      // which side traffic keeps to: lane offsets, one-side parking, ring circulation and ramp
+      // merges already follow it; an engine reads a lane's side from its offset
+      driveSide: R.driveSide(),
       nodes: w.roads.nodes.map((n) => Object.assign({}, n, { z: zAt(n.x, n.y), segments: R.segsAt(n.id).map((s) => s.id) })),
       segments: w.roads.segments.map((s) => {
         const t = R.type(s), d = R.dims(s, t), prof = Tn.roadProfile(s);
@@ -223,7 +226,7 @@
       return {
         id: rb.id, name: rb.name || null, size: sh.size.id, center: [rb.x, rb.y, zAt(rb.x, rb.y)],
         outerDiameter: sh.size.d, ringRadius: r2(sh.radius), ringWidth: r2(sh.width), ringLanes: sh.lanes, islandRadius: r2(sh.island), island: 'grass',
-        circulation: RBm.CIRCULATION, trafficSide: 'right',
+        circulation: RBm.CIRCULATION, trafficSide: R.driveSide(),
         ringSegments: RBm.ringSegs(rb).map((s) => s.id), ringNodes: RBm.ringNodes(rb).map((n) => n.id),
         arms: RBm.arms(rb).map((a) => ({ segment: a.seg.id, node: a.node.id, bearing: r2((Math.atan2(a.dir[1], a.dir[0]) * 180) / Math.PI), twoWay: a.twoWay, entersHere: a.twoWay || a.seg.to === a.node.id, exitsHere: a.twoWay || a.seg.from === a.node.id, yield: true, splitterIsland: a.twoWay })),
       };

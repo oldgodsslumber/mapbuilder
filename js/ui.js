@@ -583,6 +583,8 @@
     return [
       UI.title('Map'),
       UI.field('Kind', UI.select(m.kind, [['area', 'Single area'], ['region', 'Region of several towns']], (v) => D.transact('Change map kind', () => D.update('meta', null, { kind: v })))),
+      UI.field('Traffic keeps', UI.select(R.driveSide(), [['right', 'Right (US, Europe)'], ['left', 'Left (Japan, UK)']], (v) => D.transact('Change driving side', () => D.update('meta', null, { driveSide: v === 'left' ? 'left' : null })))),
+      R.driveSide() === 'left' ? UI.note('Lanes, one-side parking, stop lines, turn lanes and roundabouts all run the left-hand way, and cars are right-hand drive.') : null,
       UI.readout('Roads', w.roads.segments.length + ' segments · ' + U.fmtLen(R.totalLength())),
       count('Rail segments', w.rail.segments.length),
       count('Stations', w.rail.stations.length),

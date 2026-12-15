@@ -17,8 +17,11 @@
     { id: 'xl', name: 'Very large', d: 72, lanes: 2 },
   ];
   RB.size = (id) => RB.SIZES.find((s) => s.id === id) || RB.SIZES[1];
-  // Traffic drives on the right, so the ring runs counter-clockwise seen from above.
-  RB.CIRCULATION = 'counterclockwise';
+  // Traffic driving on the right runs round the ring counter-clockwise seen from above; on the
+  // left (world.meta.driveSide 'left', as in Japan), clockwise. Rings are laid out that way and
+  // turned round when the setting changes.
+  Object.defineProperty(RB, 'CIRCULATION', { get: () => (R.keep() < 0 ? 'clockwise' : 'counterclockwise'), enumerable: true });
+  const cw = () => R.keep() < 0;
   const RING_TYPE = {
     id: RING, name: 'Roundabout ring', surface: 'asphalt', lanes: 1, lanesMin: 1, lanesMax: 2, oneWay: true, laneWidth: 4.2,
     sidewalk: 0, parking: 'none', median: 0, shoulder: 0, centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 15,
@@ -100,7 +103,9 @@
       const k = (4 / 3) * Math.tan(sweep / 4) * r;
       const pa = at(a.a), pb = at(b.a);
       const c1 = [pa[0] - Math.sin(a.a) * k, pa[1] + Math.cos(a.a) * k], c2 = [pb[0] + Math.sin(b.a) * k, pb[1] - Math.cos(b.a) * k];
-      D.add(R.SEGS, { id: D.uid('s', R.SEGS), from: a.id, to: b.id, curve: [[U.r2(c1[0]), U.r2(c1[1])], [U.r2(c2[0]), U.r2(c2[1])]], roadType: RING, lanes: sh.lanes === type.lanes ? null : sh.lanes, speedLimitMph: null, roundabout: rb.id });
+      // the same arc either way round: clockwise runs it from b back to a
+      const rev = cw(), curve = [[U.r2(c1[0]), U.r2(c1[1])], [U.r2(c2[0]), U.r2(c2[1])]];
+      D.add(R.SEGS, { id: D.uid('s', R.SEGS), from: rev ? b.id : a.id, to: rev ? a.id : b.id, curve: rev ? [curve[1], curve[0]] : curve, roadType: RING, lanes: sh.lanes === type.lanes ? null : sh.lanes, speedLimitMph: null, roundabout: rb.id });
     }
   }
   // The ring as its segments in driving order, or null when it is not one closed loop.
@@ -122,6 +127,15 @@
     return cur === segs[0] ? out : null;
   }
   RB.intact = (rb) => !!loop(rb);
+  // Does an intact ring run against the way traffic circulates? (Its arcs are each under a half
+  // turn, so the first one's sweep tells which way round it goes.)
+  function wrongWay(rb) {
+    const lp = loop(rb);
+    if (!lp) return false;
+    const a = R.node(lp[0].from), b = R.node(lp[0].to);
+    const ccw = norm(Math.atan2(b.y - rb.y, b.x - rb.x) - Math.atan2(a.y - rb.y, a.x - rb.x)) < Math.PI;
+    return ccw === cw();
+  }
   function arc(rb, r, a0, a1) {
     let sweep = norm(a1 - a0);
     if (sweep < 1e-6) sweep = Math.PI * 2;
@@ -143,11 +157,12 @@
     if (lp) {
       let total = 0;
       const arcs = lp.map((sg) => {
-        const a = arc(rb, r, angles.get(sg.from), angles.get(sg.to));
-        total += a.sweep;
-        return a;
+        if (!cw()) return arc(rb, r, angles.get(sg.from), angles.get(sg.to));
+        const a = arc(rb, r, angles.get(sg.to), angles.get(sg.from));
+        return { sweep: a.sweep, curve: [a.curve[1], a.curve[0]] };
       });
-      // exactly once round, counter-clockwise
+      for (const a of arcs) total += a.sweep;
+      // exactly once round, the way traffic circulates (a ring the other way round adds up to more)
       if (Math.abs(total - Math.PI * 2) < 1e-3) {
         for (const n of nodes) D.update(R.NODES, n.id, { x: U.r2(rb.x + Math.cos(angles.get(n.id)) * r), y: U.r2(rb.y + Math.sin(angles.get(n.id)) * r) });
         lp.forEach((sg, i) => D.update(R.SEGS, sg.id, { curve: arcs[i].curve, roadType: RING, lanes: sh.lanes === type.lanes ? null : sh.lanes }));
@@ -363,6 +378,8 @@
       // its lane width sets the ring's size: bring every ring back in step
       if (live.some((op) => op.path === R.TYPES && (op.id === RING || (op.obj && op.obj.id === RING)))) for (const rb of D.list(RBS)) relayout(rb);
     }
+    // the map's drive side changed: rings running the old way round are laid out again
+    if (live.some((op) => op.path === 'meta')) for (const rb of D.list(RBS)) if (wrongWay(rb)) relayout(rb, { rebuild: true });
     if (!live.some((op) => op.path === R.SEGS || op.path === R.NODES || op.path === RBS)) return;
     const used = new Set(), tagged = new Map(); // node id -> roundabout id it should carry
     for (const sg of D.list(R.SEGS)) {

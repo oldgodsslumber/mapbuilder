@@ -22,6 +22,14 @@
     const p = G.polyAt(g.poly, g.cum, U.clamp(at, 0, 1) * g.len);
     return { x: p.x, y: p.y, tx: p.tx, ty: p.ty, nx: -p.ty, ny: p.tx };
   }
+  // Where a stop line runs across the road, [from, to] metres left of the centre line: the whole
+  // road on a one-way, else the half traffic in direction `dir` keeps to (dir 1 the right half
+  // driving on the right, the left half driving on the left).
+  M.stopSpan = function (t, half, dir) {
+    if (t.oneWay) return [-half, half];
+    const sd = -dir * R.keep(), m = (t.median || 0) / 2;
+    return sd < 0 ? [-half, -m] : [m, half];
+  };
   M.anchor = function (m) {
     const seg = R.seg(m.segment);
     if (!seg) return null;
@@ -31,7 +39,7 @@
       const lane = R.lanes(seg).find((l) => l.dir === m.dir && l.index === m.lane);
       off = lane ? lane.offset : 0;
     } else if (m.kind === 'parking') off = m.side * (R.dims(seg).roadway / 2 - 1.1);
-    else if (m.kind === 'stop-line' && !R.type(seg).oneWay) off = (-m.dir * R.dims(seg).roadway) / 4;
+    else if (m.kind === 'stop-line' && !R.type(seg).oneWay) off = (-m.dir * R.keep() * R.dims(seg).roadway) / 4;
     return [f.x + f.nx * off, f.y + f.ny * off];
   };
 
@@ -56,9 +64,7 @@
       ctx.setLineDash([]);
     } else if (m.kind === 'stop-line') {
       const f = frame(seg, m.at);
-      // Traffic in direction `dir` keeps to the right: dir 1 uses the right half of the road.
-      const a = t.oneWay ? -half : m.dir === 1 ? -half : (t.median || 0) / 2;
-      const b = t.oneWay ? half : m.dir === 1 ? -(t.median || 0) / 2 : half;
+      const [a, b] = M.stopSpan(t, half, m.dir);
       ctx.beginPath();
       ctx.moveTo(f.x + f.nx * a, f.y + f.ny * a);
       ctx.lineTo(f.x + f.nx * b, f.y + f.ny * b);
@@ -237,7 +243,8 @@
   M.lanesAt = lanesAt;
 
   // Default turn permissions: a single approach lane may go anywhere; with several, the inner
-  // lane turns left, the outer lane turns right, and all may go straight on.
+  // lane turns left, the outer lane turns right, and all may go straight on (mirrored where
+  // traffic drives on the left: on a two-way road the inner lane is then the right-hand one).
   function defaultTargets(inLane, all) {
     const group = all.ins.filter((l) => l.seg === inLane.seg);
     const outs = all.outs.filter((o) => o.seg !== inLane.seg);
@@ -250,8 +257,9 @@
     const k = group.length, i = inLane.lane.index;
     const hasStraight = outs.some((o) => cls(o) === 'straight');
     const allow = new Set(hasStraight ? ['straight'] : []);
-    if (i === 0) allow.add('left');
-    if (i === k - 1) allow.add('right');
+    const inner = !R.type(inLane.seg).oneWay && R.keep() < 0 ? 'right' : 'left', outer = inner === 'left' ? 'right' : 'left';
+    if (i === 0) allow.add(inner);
+    if (i === k - 1) allow.add(outer);
     if (!hasStraight && i > 0 && i < k - 1) {
       allow.add('left');
       allow.add('right');
@@ -301,7 +309,7 @@
       const seg = hit.seg, at = Math.round((hit.s / (R.geo(seg).len || 1)) * 1000) / 1000;
       const kind = T.opts.markKind, oneWay = R.type(seg).oneWay;
       if (kind === 'crosswalk') return { kind: 'crosswalk', segment: seg.id, at };
-      if (kind === 'stop') return { kind: 'stop-line', segment: seg.id, at, dir: oneWay ? 1 : hit.side < 0 ? 1 : -1 };
+      if (kind === 'stop') return { kind: 'stop-line', segment: seg.id, at, dir: oneWay ? 1 : hit.side * R.keep() < 0 ? 1 : -1 };
       if (kind === 'arrow') {
         const off = hit.side * hit.d;
         let best = null;

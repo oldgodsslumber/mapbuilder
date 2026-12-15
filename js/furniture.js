@@ -1481,12 +1481,14 @@
 
   // ---- utility poles ---------------------------------------------------------------------
 
-  // Poles along a road: [{x, y, nx, ny, s, lamp, wires, wide, post}] where (nx, ny) points from the pole
-  // across the road. Ordinary streets get wooden poles down one side carrying wires and a
-  // street light on every other one; wide roads get light poles down both sides.
+  // Poles along a road: [{x, y, nx, ny, s, lamp, wires, wide, post, jp, i}] where (nx, ny) points
+  // from the pole across the road. Ordinary streets get wooden poles down one side carrying wires
+  // and a street light on every other one; wide roads get light poles down both sides. A pack with
+  // Japanese poles (biome.poles 'jp-concrete') gets tall concrete poles closer together, on the lot
+  // edge where the street has no sidewalk, every one of them wired (p.jp; i counts along the street).
   F.polesOn = function (seg) {
     const t = R.type(seg);
-    if (t.service || t.ring || t.surface === 'dirt') return [];
+    if (t.service || t.ring || t.surface === 'dirt' || t.noCars) return [];
     const g = R.geo(seg), d = R.dims(seg, t);
     const t0 = V.roadTrim(seg, seg.from, g.len) + 5, t1 = V.roadTrim(seg, seg.to, g.len) + 5;
     const usable = g.len - t0 - t1;
@@ -1494,10 +1496,12 @@
     const wide = d.lanes >= 4 || (t.median || 0) > 0 || !!t.divided;
     // a regional pack with lamps of its own (biome.streetLamps: 'gas' | 'acorn'): on its ordinary
     // streets, cast-iron lamp posts at the kerb down both sides and no wooden poles or wires
-    const post = !wide && MB.zones && B ? (B.biome(MB.zones.streetPack(seg.id)) || {}).streetLamps || null : null;
-    const both = wide || !!post, spacing = wide ? 48 : post ? 26 : 42;
+    const pack = MB.zones && B ? B.biome(MB.zones.streetPack(seg.id)) || {} : {};
+    const jp = !wide && pack.poles === 'jp-concrete';
+    const post = !wide && !jp ? pack.streetLamps || null : null;
+    const both = wide || !!post, spacing = wide ? 48 : post ? 26 : jp ? 30 : 42;
     const n = Math.max(1, Math.round(usable / spacing));
-    const off = d.roadway / 2 + (post ? (d.sidewalk > 0 ? d.verge + 0.45 : 0.9) : d.verge > 0 || seg.walk === 'wide' ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : 1.3);
+    const off = d.roadway / 2 + (post ? (d.sidewalk > 0 ? d.verge + 0.45 : 0.9) : d.verge > 0 || seg.walk === 'wide' ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : jp ? 0.3 : 1.3);
     const cuts = F.cutsOn(seg.id);
     const onGround = MB.levels && MB.levels.groundTest(seg); // none on bridges, in cuts or tunnels
     // nor on another road's asphalt (a ramp running in alongside a highway, say)
@@ -1521,7 +1525,7 @@
         if (both && side > 0 && n > 1 && i % 2 === 1) continue;
         const nx = -p.ty * side, ny = p.tx * side;
         if (others.length && onRoad(p.x + nx * off, p.y + ny * off)) continue;
-        out.push({ x: p.x + nx * off, y: p.y + ny * off, nx: -nx, ny: -ny, s, lamp: both || i % 2 === 0, wires: !both, wide, post });
+        out.push({ x: p.x + nx * off, y: p.y + ny * off, nx: -nx, ny: -ny, s, lamp: both || i % 2 === 0, wires: !both, wide, post, jp, i });
       }
     }
     return out;

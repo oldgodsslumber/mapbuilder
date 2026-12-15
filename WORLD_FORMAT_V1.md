@@ -101,9 +101,12 @@ should ignore them**; the `resolved` object holds the answer they lead to.
 
 ### Traffic side
 
-The lane model is right-hand traffic: vehicles keep right, and roundabouts circulate
-anticlockwise. Today this is stated only on roundabouts (`trafficSide: "right"`); section 12,
-item 4 moves it to the top level.
+A map drives on the right unless `meta.driveSide` is `"left"` (Japan; set in the editor's Map
+panel). `roads.driveSide` states it for every export: `"right"` or `"left"`. Lane offsets already
+follow it (direction 1 of a two-way road is on the right half driving on the right, the left half
+driving on the left), and so do one-side parking (`laneShift` is signed, metres to the left),
+roundabout circulation (`circulation`: `"counterclockwise"` or `"clockwise"`, and `trafficSide` on
+each roundabout), and ramp merges. Built-in cars are right-hand drive on a left-hand map.
 
 ## 4. world.json: top level
 
@@ -595,8 +598,13 @@ mesh, material or prefab:
   `place: {country, region, city}`, where the editor files it in its menus (a library pack without
   one is filed by its id; an unfiled pack of the user's own goes under "Your own packs"). It only
   sorts menus and changes nothing on the map;
+  `poles: "jp-concrete"` gives the pack's streets Japanese concrete utility poles (three tiers of
+  wire, transformers, drop wires to buildings); `streetLamps` gains `"jp-tall"`;
 - `buildingTypes`: sizes, floors, setbacks, fill rules;
-- `roadTypes`: the default widths, lanes and speed limit behind each `roadType`;
+- `roadTypes`: the default widths, lanes and speed limit behind each `roadType`. Japanese types
+  (`jp-roji`, `jp-lane`, `jp-street`, `jp-arterial`) have no sidewalk but are zoned streets;
+  `centerColor: "white"` paints the centre line white (default yellow); `noCars: true` (the roji)
+  is a footway lane; a road under 4 m keeps buildings 2 m from its centre line;
 - `autoZonePresets`.
 
 Readers need it only for display names and road-type defaults; the generation rules in it are
@@ -645,7 +653,7 @@ change in `js/export.js` unless noted. Numbers are referenced above.
    its own bridge. Make `z` the road surface and add `groundZ`.
 3. **Winding.** Write every polygon anticlockwise (outer) and clockwise (holes), and say so
    here.
-4. **Traffic side.** Add `trafficSide: "right"` to `coordinates`.
+4. **Traffic side.** Done in another form: `roads.driveSide` (section 3, Traffic side).
 5. **Angles.** `buildings[].pin.ang` is radians (an editor field, but exported). Either drop
    editor fields (item 7) or convert. Everything else is already degrees anticlockwise from
    east.

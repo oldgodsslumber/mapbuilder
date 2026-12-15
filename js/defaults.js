@@ -136,6 +136,34 @@
       centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 10,
       service: true, // lots back onto it; Auto-zone skips it, the Zoning tool can still zone it
     },
+    // Japan (JAPAN_FOUNDATION_PLAN.md): narrow streets with no sidewalk that lots front and
+    // auto-zone fills (unlike the alley); white edge lines on the shoulders, white centre lines
+    // (centerColor), and a roji under 4 m keeps its buildings 2 m from its centre line
+    // (B.narrowRoadSetback).
+    {
+      id: 'jp-roji', name: 'Roji (Japanese footway lane, 2 m)', surface: 'concrete',
+      lanes: 1, lanesMin: 1, lanesMax: 1, oneWay: false, laneWidth: 2.0,
+      sidewalk: 0, parking: 'none', median: 0, shoulder: 0,
+      centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 5, noCars: true,
+    },
+    {
+      id: 'jp-lane', name: 'Japanese lane (4 m, edge lines)', surface: 'asphalt',
+      lanes: 1, lanesMin: 1, lanesMax: 1, oneWay: false, laneWidth: 3.0,
+      sidewalk: 0, parking: 'none', median: 0, shoulder: 0.5,
+      centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 20,
+    },
+    {
+      id: 'jp-street', name: 'Japanese street (6 m)', surface: 'asphalt',
+      lanes: 2, lanesMin: 2, lanesMax: 2, oneWay: false, laneWidth: 2.75,
+      sidewalk: 0, parking: 'none', median: 0, shoulder: 0.25,
+      centerLine: 'dashed', centerColor: 'white', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 20,
+    },
+    {
+      id: 'jp-arterial', name: 'Japanese arterial (4 lanes, planted median)', surface: 'asphalt',
+      lanes: 4, lanesMin: 4, lanesMax: 6, oneWay: false, laneWidth: 3.25,
+      sidewalk: 3.5, parking: 'none', median: 2.0, shoulder: 0.5,
+      centerLine: 'none', turnLanes: true, streetTreeSpacing: 10, speedLimitMph: 30,
+    },
     {
       id: 'residential-street', name: 'Residential street', surface: 'asphalt',
       lanes: 2, lanesMin: 2, lanesMax: 2, oneWay: false, laneWidth: 3.0,
@@ -2289,12 +2317,14 @@
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
   // listed in PACK_REGIONS order, packs without a city first, then by city.
-  const US = 'United States';
+  const US = 'United States', JP = 'Japan';
   const PACK_REGIONS = {
     [US]: ['Nationwide', 'New England', 'Mid-Atlantic', 'Midwest', 'South', 'Mountain West', 'Southwest', 'West Coast', 'Hawaii'],
+    // Japan's regions north to south; the Tokyo packs file under Kanto, Okinawa's under Okinawa
+    [JP]: ['Hokkaido', 'Tohoku', 'Kanto', 'Chubu', 'Kansai', 'Chugoku', 'Shikoku', 'Kyushu', 'Okinawa'],
   };
   const packPlaces = {};
-  const place = (region, city, ids) => ids.forEach((id) => (packPlaces[id] = { country: US, region, city: city || '' }));
+  const place = (region, city, ids, country = US) => ids.forEach((id) => (packPlaces[id] = { country, region, city: city || '' }));
   place('Nationwide', '', ['dense-downtown', 'rural-farmland']);
   place('New England', '', ['coastal-new-england', 'northeast-colonial']);
   place('New England', 'Boston', ['bos-brick-rows', 'bos-three-deckers', 'bos-downtown']);

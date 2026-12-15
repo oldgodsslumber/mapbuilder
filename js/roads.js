@@ -28,13 +28,14 @@
     const out = { lines: [], count: 0 };
     if (!d.parkSides || (!range && s1 - s0 < 3)) return out;
     const P = R.PARK[d.parkStyle], half = d.roadway / 2;
-    for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) {
+    const K = R.keep();
+    for (const sgn of d.parkSides === 2 ? [1, -1] : [-K]) {
       if (range) {
         [s0, s1] = range(sgn);
         if (s1 - s0 < 3) continue;
       }
       // cars nose in the way traffic on that side is going
-      const lean = P.lean * d.parkW * (t.oneWay || sgn < 0 ? 1 : -1);
+      const lean = P.lean * d.parkW * (t.oneWay || sgn * K < 0 ? 1 : -1);
       const a0 = s0 + Math.max(0, -lean), a1 = s1 - Math.max(0, lean), n = Math.floor((a1 - a0) / P.pitch);
       if (n < 1) continue;
       const start = a0 + (a1 - a0 - n * P.pitch) / 2;
@@ -50,14 +51,20 @@
   };
 
   R.type = (seg) => D.get(TYPES, seg.roadType) || FALLBACK_TYPE;
+  // Which side traffic keeps to, map-wide (world.meta.driveSide: 'right', the default, or 'left'
+  // as in Japan). R.keep() is +1 driving on the right, -1 on the left: everything that puts a
+  // direction of travel, one-side parking or a ring's turn on a side multiplies by it.
+  R.driveSide = () => (D.world && D.world.meta && D.world.meta.driveSide === 'left' ? 'left' : 'right');
+  R.keep = () => (R.driveSide() === 'left' ? -1 : 1);
 
   // Cross-section of a segment in meters.
   R.dims = function (seg, type) {
     const t = type || R.type(seg);
     const lanes = seg && seg.lanes != null ? seg.lanes : t.lanes;
     // Parking: the road type says which sides and how (t.parkingStyle); a road can lay it out its
-    // own way (seg.park: 'parallel', 'angled', 'perp' or 'none'). With one side, it is the right-hand
-    // side going from -> to, and the travel lanes sit off-centre by `shift` to make room.
+    // own way (seg.park: 'parallel', 'angled', 'perp' or 'none'). With one side, it is the kerb
+    // traffic keeps to going from -> to (the right, or the left where traffic drives on the left),
+    // and the travel lanes sit off-centre by `shift` (metres to the left) to make room.
     let parkSides = t.parking === 'both' ? 2 : t.parking === 'one' ? 1 : 0, parkStyle = R.PARK[t.parkingStyle] ? t.parkingStyle : 'parallel';
     const pmode = (!t.ring && seg && seg.park) || null;
     if (pmode === 'none') parkSides = 0;
@@ -65,7 +72,7 @@
     const travel = lanes * t.laneWidth + (t.median || 0);
     const PK = R.PARK[parkStyle], parkW = parkSides ? PK.w : 0;
     const parkGap = parkSides ? Math.max(PK.gap, (PK.clear - travel) / parkSides) : 0;
-    const parking = parkSides * (parkW + parkGap), shift = parkSides === 1 ? (parkW + parkGap) / 2 : 0;
+    const parking = parkSides * (parkW + parkGap), shift = parkSides === 1 ? (R.keep() * (parkW + parkGap)) / 2 : 0;
     const roadway = travel + parking + 2 * (t.shoulder || 0);
     // The roadside can be set per road, over what the road type says: seg.walk is 'none', 'wide'
     // or 'verge' (a strip of grass between the kerb and the sidewalk); seg.trees is false for no
@@ -130,7 +137,7 @@
   // Traffic lanes of a segment: [{dir: 1 (from->to) | -1, index, offset}] where offset is meters
   // to the left of the centerline (negative = right). Index counts outward from the center.
   R.lanes = function (seg) {
-    const t = R.type(seg), d = R.dims(seg, t);
+    const t = R.type(seg), d = R.dims(seg, t), K = R.keep(); // direction 1 keeps to its side of the centre line
     const out = [];
     if (t.oneWay) {
       for (let i = 0; i < d.lanes; i++) out.push({ dir: 1, index: i, offset: d.shift + (d.lanes / 2 - i - 0.5) * t.laneWidth });
@@ -140,7 +147,7 @@
       const per = Math.floor(d.lanes / 2);
       for (let i = 0; i < per; i++) {
         const off = (t.median || 0) / 2 + (i + 0.5) * t.laneWidth;
-        out.push({ dir: 1, index: i, offset: d.shift - off }, { dir: -1, index: i, offset: d.shift + off });
+        out.push({ dir: 1, index: i, offset: d.shift - K * off }, { dir: -1, index: i, offset: d.shift + K * off });
       }
     }
     return out;
@@ -246,8 +253,8 @@
         if (!best || dot > best.dot) best = { hw: o, dot, ux, uy };
       }
     }
-    const shift = R.dims(best.hw).roadway / 2 - R.dims(seg).roadway / 2;
-    // right of the highway's direction (ux, uy) is (uy, -ux)
+    const shift = R.keep() * (R.dims(best.hw).roadway / 2 - R.dims(seg).roadway / 2);
+    // right of the highway's direction (ux, uy) is (uy, -ux); driving on the left, ramps join the left edge
     return { hw: best.hw, x: n.x, y: n.y, ux: best.ux, uy: best.uy, ox: best.uy * shift, oy: -best.ux * shift };
   };
   R.mergeNode = (nodeId) => R.segsAt(nodeId).some((s) => R.isRamp(s)) && R.segsAt(nodeId).some((s) => R.type(s).divided);
@@ -256,7 +263,7 @@
   const forgetRamps = () => rampGeo.clear();
   // one handler for every road cache: junctions, trims, tapers and ramp geometry
   D.on('load', () => (forget(), forgetRamps()));
-  D.on('op', (op) => { if (op.path === R.NODES || op.path === R.SEGS || op.path === TYPES) (forget(), forgetRamps()); });
+  D.on('op', (op) => { if (op.path === R.NODES || op.path === R.SEGS || op.path === TYPES || op.path === 'meta') (forget(), forgetRamps()); });
   R.geo = function (seg) {
     if (!R.isRamp(seg)) return baseGeo(seg);
     let g = rampGeo.get(seg.id);

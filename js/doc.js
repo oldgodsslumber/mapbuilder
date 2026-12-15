@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 64;
+  const VERSION = 65;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -154,6 +154,17 @@
     // Downtown & Gaslamp, Las Vegas Strip & Downtown, Las Vegas Valley, Honolulu Waikiki & Downtown,
     // Honolulu Neighbourhoods), their types and presets, and their landmark designs (an observatory,
     // a ferry terminal, a bell tower, a resort casino, a harbour clock tower). Nothing in the map uses them yet.
+    // 64 -> 65: the Japan foundation (JAPAN_FOUNDATION_PLAN.md): driving on the left as a map
+    // setting (meta.driveSide; absent = the right, so nothing changes here), the Japanese road
+    // types (roji, lane, street, arterial) before the residential street, white centre lines
+    // (roadType.centerColor), Japanese concrete poles (biome.poles) and the 'jp-tall' lamp.
+    64(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary(), rts = lib && lib.roadTypes;
+      if (!Array.isArray(rts)) return;
+      const at = rts.findIndex((t) => t.id === 'residential-street');
+      const add = d.roadTypes.filter((t) => /^jp-/.test(t.id) && !rts.some((x) => x.id === t.id)).map((t) => JSON.parse(JSON.stringify(t)));
+      rts.splice(at >= 0 ? at : rts.length, 0, ...add);
+    },
     63(w) {
       addPacks(w, MB.defaults.westPacks);
       // the generic and Southwest types the packs recycle (gas station, warehouse, office park...) take their fills

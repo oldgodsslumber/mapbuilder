@@ -656,7 +656,7 @@
     // the steering wheel, on the driver's (+x) side: a ring tilted back toward the driver, three
     // spokes, a hub and the column into the dash
     if (!lite) {
-      const tilt = 0.45, C = [Math.min(0.36, hw0 - 0.45) + (W > 1 ? 0.25 : 0), yB + 0.15, Math.min(S.shield - 0.52, glassZ(yB + 0.32) - 0.12)], Rw = 0.17, tube = 0.022, n = 12;
+      const tilt = 0.45, C = [(Ve.rhd() ? -1 : 1) * (Math.min(0.36, hw0 - 0.45) + (W > 1 ? 0.25 : 0)), yB + 0.15, Math.min(S.shield - 0.52, glassZ(yB + 0.32) - 0.12)], Rw = 0.17, tube = 0.022, n = 12;
       const vv = [0, Math.cos(tilt), Math.sin(tilt)], nn = [0, -Math.sin(tilt), Math.cos(tilt)];
       const P = (r, a, d) => [C[0] + r * Math.cos(a), C[1] + vv[1] * r * Math.sin(a) + nn[1] * d, C[2] + vv[2] * r * Math.sin(a) + nn[2] * d];
       const seg = (r0, r1, a0, a1, d0, d1) => hexa([P(r0, a0, d0), P(r0, a1, d0), P(r1, a1, d0), P(r1, a0, d0), P(r0, a0, d1), P(r0, a1, d1), P(r1, a1, d1), P(r1, a0, d1)], 'trim');
@@ -889,10 +889,12 @@
   // Build any spec, not just a built-in one (the Vehicle Designer edits a copy of a type's
   // measurements). Not cached here: the caller keys its own cache on the spec.
   Ve.make = (S, lite) => make(S, !!lite);
+  // right-hand drive: the steering wheel on the other side, where traffic drives on the left
+  Ve.rhd = () => !!(MB.doc && MB.doc.world && MB.doc.world.meta && MB.doc.world.meta.driveSide === 'left');
   Ve.shape = function (id, lite) {
     const S = Ve.get(id);
     if (!S) return null;
-    const key = lite ? id + ':lite' : id;
+    const key = lite ? id + ':lite' : id + (Ve.rhd() ? ':rhd' : '');
     let m = cache.get(key);
     if (!m) cache.set(key, (m = make(S, !!lite)));
     return m;

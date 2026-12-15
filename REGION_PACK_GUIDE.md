@@ -183,6 +183,13 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   wooden poles, wires and cobra heads) and `biome.sidewalks` (`brick`; none = concrete). A street takes them from the pack its
   zones build in (`MB.zones.streetPack(segId, side)`), not from the painted region under it: test
   maps set packs on zones. Add a new lamp kind in view3d `lampPost`.
+- **Japan foundation** (JAPAN_FOUNDATION_PLAN.md): `world.meta.driveSide: 'left'` (a map setting,
+  not a pack's) mirrors lanes, one-side parking, stop lines, turn lanes, roundabouts and ramps, and
+  makes cars right-hand drive: test with `R.keep()` (+1 right, -1 left). Road types `jp-roji`,
+  `jp-lane`, `jp-street`, `jp-arterial`; `roadType.centerColor: 'white'`; `B.narrowRoadSetback`
+  (2 m from the centre of a road under 4 m); `biome.poles: 'jp-concrete'` (concrete poles, three
+  wire tiers, transformers, drop wires); lamp `jp-tall`. Packs file with
+  `place(region, city, ids, 'Japan')`.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

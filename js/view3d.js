@@ -1581,11 +1581,12 @@
             }
           }
         } else if (d.lanes >= 2 && t.centerLine && t.centerLine !== 'none') {
+          const cl = t.centerColor === 'white' ? white : yellow; // white centre lines in Japan; yellow where overtaking is banned
           if (t.centerLine === 'double') {
             const mid = keep(sh, true);
-            strip(geo, pf, sh + 0.1, sh + 0.24, pz, yellow, mid);
-            strip(geo, pf, sh - 0.24, sh - 0.1, pz, yellow, mid);
-          } else strip(geo, pf, sh - 0.08, sh + 0.08, pz, yellow, t.centerLine === 'dashed' ? dashed(sh, false) : keep(sh, true));
+            strip(geo, pf, sh + 0.1, sh + 0.24, pz, cl, mid);
+            strip(geo, pf, sh - 0.24, sh - 0.1, pz, cl, mid);
+          } else strip(geo, pf, sh - 0.08, sh + 0.08, pz, cl, t.centerLine === 'dashed' ? dashed(sh, false) : keep(sh, true));
         }
         const perSide = Math.max(1, Math.floor(d.lanes / 2));
         for (let i = 1; i < perSide; i++) {
@@ -1604,7 +1605,7 @@
       }
       // kerbside parking: a line along parallel spaces, a line between slanted or perpendicular ones
       if (d.parkSides && d.parkStyle === 'parallel') {
-        for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) {
+        for (const sgn of d.parkSides === 2 ? [1, -1] : [-R.keep()]) {
           const o = sgn * (d.roadway / 2 - d.parkW);
           strip(geo, pf, tp ? (f) => o + sgn * f.dr - 0.06 : o - 0.06, tp ? (f) => o + sgn * f.dr + 0.06 : o + 0.06, pz, white, keep(o, false));
         }
@@ -1730,8 +1731,7 @@
         for (let o = -half; o < half - 0.2; o += 1.1) rect(s - 1.5, s + 1.5, o, Math.min(half, o + 0.55));
       } else if (m.kind === 'stop-line') {
         const s = m.at * len;
-        const a = t.oneWay ? -half : m.dir === 1 ? -half : (t.median || 0) / 2;
-        const b = t.oneWay ? half : m.dir === 1 ? -(t.median || 0) / 2 : half;
+        const [a, b] = MB.markings.stopSpan(t, half, m.dir);
         rect(s - 0.25, s + 0.25, a, b);
       } else if (m.kind === 'arrow') {
         const lane = R.lanes(seg).find((l) => l.dir === m.dir && l.index === m.lane);
@@ -7909,6 +7909,7 @@
     const wood = col(0x5a4a3a), steel = col(0x8b8e94), wire = col(0x1c1d20), head = col(0xcfd2d6), iron = col(0x1d1f21);
     // poles, their street lights, and the wires strung between them
     const byNode = new Map();
+    let lotsBySeg = null; // (Japanese poles: the built lots along each street, for the drop wires)
     for (const seg of tileList(R.SEGS)) {
       const poles = Fu.polesOn(seg);
       if (!poles.length) continue;
@@ -7916,6 +7917,7 @@
         p.z = meshGroundAt(p.x, p.y);
         if (!inTile(p.x, p.y)) continue; // (its neighbour tile draws it; the wires still need it)
         if (p.post) { lampPost(solid, lamps, p, iron); continue; }
+        if (p.jp) { jpPole(solid, lamps, p); continue; }
         const ang = Math.atan2(-p.ny, p.nx), hgt = p.wide ? 9 : 8.4, k = p.wide ? steel : wood, r = p.wide ? 0.09 : 0.13;
         solid.box(p.x, p.z + hgt / 2 - 0.2, -p.y, r, hgt / 2 + 0.2, r, ang, k);
         if (p.wires) solid.box(p.x, p.z + hgt - 0.5, -p.y, 1.1, 0.06, 0.07, ang, k); // crossarm, across the road
@@ -7928,7 +7930,11 @@
         }
       }
       const wired = poles.filter((p) => p.wires);
-      for (let i = 0; i < wired.length - 1; i++) span(solid, wired[i], wired[i + 1], wire);
+      for (let i = 0; i < wired.length - 1; i++) span(solid, wired[i], wired[i + 1], wire, wired[i].jp ? JP_WIRES : undefined);
+      if (wired.length && wired[0].jp) {
+        if (!lotsBySeg) lotsBySeg = jpLots();
+        dropWires(solid, wired, lotsBySeg.get(seg.id) || [], wire);
+      }
       if (wired.length) {
         for (const [nodeId, p] of [[seg.from, wired[0]], [seg.to, wired[wired.length - 1]]]) {
           if (!byNode.has(nodeId)) byNode.set(nodeId, []);
@@ -7938,7 +7944,7 @@
     }
     // carry the wires on from one road into the next where they meet
     for (const list of byNode.values()) {
-      for (let i = 1; i < list.length; i++) if (Math.hypot(list[i].x - list[0].x, list[i].y - list[0].y) < 75) span(solid, list[0], list[i], wire);
+      for (let i = 1; i < list.length; i++) if (Math.hypot(list[i].x - list[0].x, list[i].y - list[0].y) < 75) span(solid, list[0], list[i], wire, list[0].jp && list[i].jp ? JP_WIRES : undefined);
     }
     for (const [geo, mat] of [[solid, mats.flat], [lamps, mats.lamp]]) {
       for (const im of placedMeshes(geo.inst, mat)) {
@@ -7955,9 +7961,22 @@
   // 'gas' a Beacon Hill gas lantern, four glass sides under a little pyramid cap with the
   // lamplighter's ladder bar below it; 'acorn' a taller fluted post under a glass acorn globe;
   // 'globe' a round white globe on a slim post; 'cobra' a tall galvanised steel pole with an arm
-  // reaching out over the street to a cobra head, and no wires (they run in the alleys).
+  // reaching out over the street to a cobra head, and no wires (they run in the alleys); 'jp-tall'
+  // a slim steel pole with a flat LED head (Japan, cables underground).
   function lampPost(solid, lamps, p, iron) {
     const z = p.z, gas = p.post === 'gas';
+    if (p.post === 'jp-tall') {
+      // Japan where the cables are buried: a slim grey steel pole about 10 m tall, curving out at
+      // the top into a flat LED head over the road
+      const steel = col(0x9a9ea3), ang = Math.atan2(-p.ny, p.nx), hgt = 9.8, reach = 1.6;
+      cyl(solid, p.x, p.y, z, z + 0.6, 0.13, 8, steel);
+      cyl(solid, p.x, p.y, z + 0.6, z + hgt, 0.075, 8, steel);
+      solid.box(p.x + p.nx * (reach / 2), z + hgt + 0.05, -(p.y + p.ny * (reach / 2)), reach / 2, 0.04, 0.04, ang, steel);
+      const hx = p.x + p.nx * reach, hy = p.y + p.ny * reach;
+      solid.box(hx, z + hgt, -hy, 0.4, 0.04, 0.16, ang, col(0xc9ccd0));
+      lamps.box(hx, z + hgt - 0.05, -hy, 0.34, 0.01, 0.12, ang, [0.95, 0.98, 1]);
+      return;
+    }
     if (p.post === 'cobra') {
       const steel = col(0x8b8e94), head = col(0xcfd2d6), ang = Math.atan2(-p.ny, p.nx), hgt = 8.6, reach = 2.4;
       cyl(solid, p.x, p.y, z, z + 0.5, 0.16, 8, steel); // the base
@@ -7999,20 +8018,102 @@
     }
   }
   const B_hash = (n) => ((Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) >>> 7);
-  // Two sagging wires between a pair of poles, as thin ribbons.
-  function span(geo, a, b, k) {
+  // Sagging wires between a pair of poles, as thin ribbons. tiers: [[height, [sideways offsets],
+  // thickness, sag scale]]; the American line is two wires off the crossarm ends.
+  const US_WIRES = [[7.95, [-0.95, 0.95], 0.05, 1]];
+  // a Japanese concrete pole's lines (jpPole): three 6.6 kV wires off the top crossarm, the
+  // low-voltage pair below the transformers, and the fat black telecom bundle lowest, slackest
+  const JP_WIRES = [[11.95, [-0.72, 0, 0.72], 0.035, 0.8], [9.35, [-0.28, 0.28], 0.045, 1.1], [7.05, [0.1], 0.09, 1.6]];
+  function span(geo, a, b, k, tiers) {
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     if (len < 1 || !inTile((a.x + b.x) / 2, (a.y + b.y) / 2)) return;
-    const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len, px = -dy, py = dx, N = 6, sag = Math.min(0.9, len * 0.015);
-    for (const side of [-0.95, 0.95]) {
+    const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len, px = -dy, py = dx, N = 6, sag0 = Math.min(0.9, len * 0.015);
+    for (const [h, sides, th, sk] of tiers || US_WIRES) {
+      const sag = sag0 * sk;
+      for (const side of sides) {
+        for (let i = 0; i < N; i++) {
+          const P = (t) => {
+            const z = a.z + (b.z - a.z) * t + h - sag * 4 * t * (1 - t);
+            return [a.x + (b.x - a.x) * t + px * side, a.y + (b.y - a.y) * t + py * side, z];
+          };
+          const p = P(i / N), q = P((i + 1) / N), hw = th / 2;
+          geo.quad(w3(p[0], p[1], p[2]), w3(q[0], q[1], q[2]), w3(q[0], q[1], q[2] + th), w3(p[0], p[1], p[2] + th), k);
+          geo.quad(w3(p[0] - px * hw, p[1] - py * hw, p[2]), w3(q[0] - px * hw, q[1] - py * hw, q[2]), w3(q[0] + px * hw, q[1] + py * hw, q[2]), w3(p[0] + px * hw, p[1] + py * hw, p[2]), k);
+        }
+      }
+    }
+  }
+  // A Japanese concrete utility pole (biome.poles 'jp-concrete', furniture.js polesOn): a grey
+  // tapered shaft about 12.5 m tall with a yellow-and-black striped guard sleeve at its foot and a
+  // small address plate; two crossarms at the top with white insulators carrying the 6.6 kV
+  // lines; on one pole in four a pair of grey transformer cans hung behind it; the low-voltage rack
+  // and the telecom bundle's clamp below; on every other pole an LED street light on a short arm
+  // reaching over the lane.
+  function jpPole(solid, lamps, p) {
+    const z = p.z, ang = Math.atan2(-p.ny, p.nx), con = col(0xa3a39d), dark = col(0x2a2b2d), steel = col(0x7f8388);
+    const yel = col(0xe6c12e), ins = col(0xe9e9e4);
+    cyl(solid, p.x, p.y, z, z + 6.5, 0.17, 8, con);
+    cyl(solid, p.x, p.y, z + 6.5, z + 12.5, 0.135, 8, con, con);
+    for (let k = 0; k < 4; k++) cyl(solid, p.x, p.y, z + 0.25 + k * 0.45, z + 0.25 + k * 0.45 + 0.45, 0.185, 8, k % 2 ? dark : yel); // the striped sleeve
+    solid.box(p.x + p.nx * 0.19, z + 2.6, -(p.y + p.ny * 0.19), 0.015, 0.2, 0.09, ang, col(0x2f5f9a)); // address plate
+    const ax = -p.ny, ay = p.nx; // along the street
+    // the top arms: across the street's line, so the three wires sit side by side
+    for (const h of [12.1, 11.6]) {
+      solid.box(p.x, z + h, -p.y, 0.95, 0.05, 0.05, ang, steel);
+      for (const o of [-0.72, 0, 0.72]) solid.box(p.x + p.nx * o, z + h + 0.1, -(p.y + p.ny * o), 0.05, 0.08, 0.05, ang, ins);
+    }
+    if (p.i % 4 === 1) {
+      // transformers: two cans on a bracket behind the pole (the side away from the street)
+      for (const o of [-0.45, 0.45]) cyl(solid, p.x - p.nx * 0.5 + ax * o, p.y - p.ny * 0.5 + ay * o, z + 9.7, z + 10.9, 0.27, 8, col(0x8e959a), col(0x7a8085));
+      solid.box(p.x - p.nx * 0.25, z + 10.3, -(p.y - p.ny * 0.25), 0.25, 0.05, 0.6, ang, steel);
+    }
+    solid.box(p.x, z + 9.45, -p.y, 0.4, 0.04, 0.04, ang, steel); // the low-voltage rack
+    solid.box(p.x, z + 7.15, -p.y, 0.16, 0.12, 0.12, ang, dark); // the telecom clamp and closure
+    if (p.lamp) {
+      const reach = 1.4, ah = 6.6;
+      solid.box(p.x + p.nx * (reach / 2), z + ah, -(p.y + p.ny * (reach / 2)), reach / 2, 0.035, 0.035, ang, steel);
+      const hx = p.x + p.nx * reach, hy = p.y + p.ny * reach;
+      solid.box(hx, z + ah - 0.03, -hy, 0.22, 0.05, 0.1, ang, col(0xd9dbde));
+      lamps.box(hx, z + ah - 0.09, -hy, 0.18, 0.012, 0.08, ang, [0.95, 0.98, 1]);
+    }
+  }
+  // The built lots along each street, for drop wires: seg id -> [{lot, b}]
+  function jpLots() {
+    const out = new Map(), zones = new Map();
+    for (const zn of D.list('zones')) if (zn.segment) zones.set(zn.id, zn.segment);
+    for (const lot of D.list('lots')) {
+      const sid = zones.get(lot.zone), b = sid && lot.front && lot.front.length >= 2 && B.onLot(lot.id);
+      if (!b) continue;
+      if (!out.has(sid)) out.set(sid, []);
+      out.get(sid).push({ lot, b });
+    }
+    return out;
+  }
+  // Drop wires: a slack service line from the nearest pole to every building along the street,
+  // fixed under its eaves a little way in from the lot front (Japan's street-wire tangle).
+  function dropWires(geo, poles, lots, k) {
+    for (const { lot, b } of lots) {
+      const f = lot.front, mx = (f[0][0] + f[1][0]) / 2, my = (f[0][1] + f[1][1]) / 2;
+      let cx = 0, cy = 0;
+      for (const q of lot.polygon) (cx += q[0]), (cy += q[1]);
+      cx /= lot.polygon.length;
+      cy /= lot.polygon.length;
+      const dl = Math.hypot(cx - mx, cy - my) || 1, type = B.type(b.buildingType) || {};
+      const inset = Math.min(6, ((type.setbacks && type.setbacks.front) || 0) + B.narrowRoadSetback(lot) + 0.3);
+      const tx = mx + ((cx - mx) / dl) * inset, ty = my + ((cy - my) / dl) * inset;
+      let best = null, bd = 32;
+      for (const p of poles) {
+        const dd = Math.hypot(p.x - tx, p.y - ty);
+        if (dd < bd) (bd = dd), (best = p);
+      }
+      if (!best || !inTile((best.x + tx) / 2, (best.y + ty) / 2)) continue;
+      const a = [best.x, best.y, best.z + 9.3], e = [tx, ty, meshGroundAt(tx, ty) + 4.6], N = 5, sag = Math.min(0.8, bd * 0.04);
+      const len = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, px = -(e[1] - a[1]) / len, py = (e[0] - a[0]) / len;
       for (let i = 0; i < N; i++) {
-        const P = (t) => {
-          const z = a.z + (b.z - a.z) * t + 7.95 - sag * 4 * t * (1 - t);
-          return [a.x + (b.x - a.x) * t + px * side, a.y + (b.y - a.y) * t + py * side, z];
-        };
+        const P = (t) => [a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t, a[2] + (e[2] - a[2]) * t - sag * 4 * t * (1 - t)];
         const p = P(i / N), q = P((i + 1) / N);
-        geo.quad(w3(p[0], p[1], p[2]), w3(q[0], q[1], q[2]), w3(q[0], q[1], q[2] + 0.05), w3(p[0], p[1], p[2] + 0.05), k);
-        geo.quad(w3(p[0] - px * 0.025, p[1] - py * 0.025, p[2]), w3(q[0] - px * 0.025, q[1] - py * 0.025, q[2]), w3(q[0] + px * 0.025, q[1] + py * 0.025, q[2]), w3(p[0] + px * 0.025, p[1] + py * 0.025, p[2]), k);
+        geo.quad(w3(p[0], p[1], p[2]), w3(q[0], q[1], q[2]), w3(q[0], q[1], q[2] + 0.03), w3(p[0], p[1], p[2] + 0.03), k);
+        geo.quad(w3(p[0] - px * 0.015, p[1] - py * 0.015, p[2]), w3(q[0] - px * 0.015, q[1] - py * 0.015, q[2]), w3(q[0] + px * 0.015, q[1] + py * 0.015, q[2]), w3(p[0] + px * 0.015, p[1] + py * 0.015, p[2]), k);
       }
     }
   }

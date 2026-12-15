@@ -766,6 +766,16 @@
   };
   // a type whose porches are only ever stoops (type.porchKinds): it gets them however tall it is
   B.stoopsOnly = (type) => !!type && Array.isArray(type.porchKinds) && type.porchKinds.length > 0 && type.porchKinds.every((k) => k[0] === 'stoop');
+  // A road narrower than 4 m (a Japanese roji or old lane): the building stands 2 m from its centre
+  // line whatever its type's front yard (Japan's Building Standards Act art. 42-2, the "2-go
+  // road" setback), so the lane can be widened to 4 m in time. Metres back from the lot front.
+  B.narrowRoadSetback = function (lot) {
+    const Z = MB.zones, R = MB.roads, zone = lot && lot.zone && Z && D.get(Z.ZONES, lot.zone);
+    const seg = zone && zone.segment && R && R.seg(zone.segment);
+    if (!seg) return 0;
+    const d = R.dims(seg);
+    return d.total < 4 ? Math.max(0, 2 - d.total / 2) : 0;
+  };
   B.computeFootprint = function (lot, type, seed, extraSetback, garage) {
     const fp = footprintOnce(lot, type, seed, extraSetback, garage);
     if (fp || !type) return fp;
@@ -779,7 +789,7 @@
     const sb = type.setbacks || { front: 0, side: 0, rear: 0 };
     const lotExt = extent(lot.polygon, f);
     const lotDepth = lotExt.v1 - lotExt.v0;
-    let front = sb.front + (extraSetback || 0), rear = sb.rear;
+    let front = Math.max(sb.front + (extraSetback || 0), B.narrowRoadSetback(lot)), rear = sb.rear;
     // A warehouse or works stands back from the street behind a truck court, with a lane down one
     // side (furniture.js lays out the yard in the room this leaves).
     // A workshop keeps a smaller yard and no lane; a factory a shallower court and its tank

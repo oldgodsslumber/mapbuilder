@@ -300,11 +300,12 @@
     } else {
       const perSide = Math.max(1, Math.floor(d.lanes / 2));
       if (!t.median && d.lanes >= 2) {
+        const cl = t.centerColor === 'white' ? COLORS.white : COLORS.yellow;
         if (t.centerLine === 'double') {
-          line(0.15, COLORS.yellow, 0.12, null, false, true);
-          line(-0.15, COLORS.yellow, 0.12, null, false, true);
-        } else if (t.centerLine === 'solid') line(0, COLORS.yellow, 0.15, null, false, true);
-        else if (t.centerLine === 'dashed') line(0, COLORS.yellow, 0.15, DASH, false, true);
+          line(0.15, cl, 0.12, null, false, true);
+          line(-0.15, cl, 0.12, null, false, true);
+        } else if (t.centerLine === 'solid') line(0, cl, 0.15, null, false, true);
+        else if (t.centerLine === 'dashed') line(0, cl, 0.15, DASH, false, true);
       }
       for (let i = 1; i < perSide; i++) {
         line(t.median / 2 + i * lw, COLORS.white, 0.15, DASH, false, true);
@@ -317,7 +318,7 @@
     }
     if (d.parkSides && d.parkStyle === 'parallel') {
       // parallel parking: one line between the lane and the parked cars
-      if (!t.shoulder) for (const sgn of d.parkSides === 2 ? [1, -1] : [-1]) line(sgn * (d.roadway / 2 - d.parkW), COLORS.white, 0.12, null, true, false, true);
+      if (!t.shoulder) for (const sgn of d.parkSides === 2 ? [1, -1] : [-R.keep()]) line(sgn * (d.roadway / 2 - d.parkW), COLORS.white, 0.12, null, true, false, true);
     } else if (d.parkSides) {
       // slanted and perpendicular parking: a line between every two spaces
       const t0 = it.trim0 || 0, t1 = it.trim1 || 0;
