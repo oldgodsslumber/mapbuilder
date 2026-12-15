@@ -153,6 +153,15 @@ with the next store's, timber posts and a shed roof. A store sits 3 m back so it
 the gap to the sidewalk. Log walls show crossed, saddle-notched log ends at the corners. Not yet:
 the Town Square's antler arches.
 
+Step 3 (2026-12-14, save version 41): Valley Ranch & Homestead (`jh-valley`, types `jhv-*`). Two
+new farm kinds (B.RANCHES): `ranch` and `duderanch`, on low industrial land laid out as farms
+(joined runs of lots). buildings.js farmstead builds them in logs under standing-seam metal: a
+ranch house, a log barn with a lean-to shed down each long side, no silo; a dude ranch's house is a
+lodge with a row of guest cabins beside it. furniture.js: a `pasture` crop (thin grass and
+sagebrush) beside hay meadows, buck-and-rail fences all round, cottonwoods and willows along the
+back instead of a New England tree line. (The plan put dude ranches in commercial high; they are
+farms here because they need the farm layout. Commercial high is a guest lodge.)
+
 ## Sources
 
 - Town of Jackson, Design Criteria and Land Development Regulations (Town Square zone intent):

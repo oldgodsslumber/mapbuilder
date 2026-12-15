@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 
-const PACKS = ['jh-town'];
+const PACKS = ['jh-town', 'jh-valley'];
 const ZONES = [['residential', 'estate'], ['residential', 'low'], ['residential', 'medium'], ['residential', 'high'], ['commercial', 'low'], ['commercial', 'medium'], ['commercial', 'high'], ['office', 'low'], ['office', 'medium'], ['office', 'high'], ['industrial', 'low'], ['industrial', 'medium'], ['industrial', 'high']];
 // one street per zone: streets run east-west 140 m apart
 await W(({ PACKS, ZONES }) => {
@@ -20,7 +20,8 @@ await W(({ PACKS, ZONES }) => {
   const R = MB.roads, streets = [];
   MB.doc.transact('map', () => {
     PACKS.forEach((p, pi) => ZONES.forEach((z, zi) => {
-      const x0 = -300 + pi * 600, y = 900 - zi * 140;
+      // (ranches are farms, 180 m deep: the valley's low industrial street stands off on its own)
+      const farm = p === 'jh-valley' && z[0] === 'industrial' && z[1] === 'low', x0 = farm ? 100 : -300 + pi * 600, y = farm ? -1500 : 900 - zi * 140;
       R.addRoad({ kind: 'free', x: x0, y }, { kind: 'free', x: x0 + 420, y }, null, 'residential-street');
       streets.push({ pack: p, use: z[0], density: z[1], x: x0 + 210, y });
     }));
@@ -58,9 +59,9 @@ const got = await W(() => {
   return out;
 });
 for (const g of got) console.log(g.pack.padEnd(10), g.zone.padEnd(20), String(g.n).padStart(4), g.own ? 'own ' : 'MIX ', g.types.join(', '), '| floors', Math.min(...g.floors) + '-' + Math.max(...g.floors));
-check('every zone of Jackson Town has buildings', got.every((g) => g.n > 0), got.filter((g) => !g.n).map((g) => g.zone));
-check('every building in a Jackson Town zone is one of the pack\'s own types', got.every((g) => g.own), got.filter((g) => !g.own).map((g) => g.zone + ': ' + g.types.join(',')));
-check('Jackson Town stays low: three storeys at most', got.every((g) => Math.max(...g.floors) <= 3), got.map((g) => Math.max(...g.floors)));
+check('every zone of every Jackson pack has buildings', got.every((g) => g.n > 0), got.filter((g) => !g.n).map((g) => g.pack + ' ' + g.zone));
+check('every building in a Jackson zone is one of the pack\'s own types', got.every((g) => g.own), got.filter((g) => !g.own).map((g) => g.pack + ' ' + g.zone + ': ' + g.types.join(',')));
+check('Jackson Town stays low: three storeys at most', got.filter((g) => g.pack === 'jh-town').every((g) => Math.max(...g.floors) <= 3), got.map((g) => Math.max(...g.floors)));
 
 const west = await W(() => {
   const D = MB.doc, B = MB.buildings, Y = MB.yard, o = { stores: 0, falseFront: 0, boardwalk: 0, touching: 0, cabins: 0, log: 0 };
@@ -78,6 +79,34 @@ const west = await W(() => {
 check('the Western stores have false fronts and covered boardwalks', west.stores > 20 && west.boardwalk / west.stores > 0.9, west);
 check('the Western stores stand wall to wall', west.touching / west.stores > 0.75, west);
 check('the cabins are log', west.cabins > 5 && west.log === west.cabins, west);
+
+// the valley's ranches: a log house, a log barn with a lean-to down each side, buck-and-rail fences,
+// sagebrush pasture; dude ranches a lodge and a row of guest cabins
+const ranch = await W(() => {
+  const D = MB.doc, o = { ranches: 0, leanTos: 0, logHouse: 0, dude: 0, cabins: 0, silos: 0, sage: 0, fences: [] };
+  for (const b of D.list('buildings')) {
+    const r = b.resolved;
+    if (!r || !['jhv-ranch', 'jhv-dude-ranch'].includes(b.buildingType) || !r.farmstead) continue;
+    const secs = r.sections || [], house = secs.find((x) => x.id === 'farmhouse');
+    if (secs.some((x) => x.id === 'silo')) o.silos++;
+    if (b.buildingType === 'jhv-ranch') {
+      o.ranches++;
+      if (secs.filter((x) => /^lean-to/.test(x.id)).length === 2) o.leanTos++;
+      if (house && house.wallMaterial === 'log') o.logHouse++;
+    } else {
+      o.dude++;
+      if (secs.filter((x) => /^cabin-/.test(x.id)).length >= 3) o.cabins++;
+    }
+    const y = MB.furniture.yard(b);
+    if (y && (y.crops || []).some((c) => c.species === 'sagebrush')) o.sage++;
+  }
+  const ids = D.list('buildings').filter((b) => ['jhv-ranch', 'jhv-dude-ranch'].includes(b.buildingType)).map((b) => 'yard-' + b.id + '-');
+  o.fences = [...new Set(MB.furniture.yardFences().filter((f) => ids.some((p) => f.id.startsWith(p))).map((f) => f.style))];
+  return o;
+});
+check('valley ranches have a log house and a barn with lean-tos, and no silo', ranch.ranches > 0 && ranch.leanTos / ranch.ranches > 0.7 && ranch.logHouse === ranch.ranches && !ranch.silos, ranch);
+check('dude ranches have a row of guest cabins', ranch.dude > 0 && ranch.cabins / ranch.dude > 0.7, ranch);
+check('ranches graze sagebrush pasture inside buck-and-rail', ranch.sage > 0 && ranch.fences.length === 1 && ranch.fences[0] === 'buck-and-rail', ranch);
 
 const kit = await W(() => {
   const sp = MB.trees.SPECIES.map((s) => s.id);
@@ -100,6 +129,15 @@ check('the buck-and-rail fence is a fence design', kit.fence, kit);
 await W(() => { MB.view3d.setMode('full'); });
 for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
 const views = [['cabins', -90, 760, 70, 160, -24], ['town', -90, 340, 220, 160, -22], ['fence', -240, -1010, 26, 10, -10, 1]];
+for (const id of ['jhv-ranch', 'jhv-dude-ranch']) {
+  const v = await W((id) => {
+    const b = MB.doc.list('buildings').find((x) => x.buildingType === id && x.resolved && x.resolved.farmstead && (x.resolved.sections || []).length >= 3);
+    if (!b) return null;
+    const hs = b.resolved.sections.find((x) => x.id === 'farmhouse') || b.resolved.sections[0], c = MB.poly.centroid(hs.footprint), fd = b.resolved.frontDir;
+    return [c[0] - fd[0] * 14, c[1] - fd[1] * 14, 85, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 30, -30];
+  }, id);
+  if (v) views.push([id === 'jhv-ranch' ? 'ranch' : 'dude-ranch', ...v]);
+}
 const store = await W(() => {
   const b = MB.doc.list('buildings').find((x) => x.buildingType === 'jht-false-front' && x.resolved && x.resolved.frontDir && MB.yard.porches(x).front === 'boardwalk');
   if (!b) return null;
@@ -127,5 +165,5 @@ const mig = await W(() => {
   const m = MB.doc.migrate(JSON.parse(JSON.stringify(w)));
   return { biomes: m.styleLibrary.biomes.filter((b) => b.id.startsWith('jh-')).length, types: m.styleLibrary.buildingTypes.filter((t) => /^jh[a-z]?-/.test(t.id)).length, presets: m.styleLibrary.autoZonePresets.filter((p) => /^jh-/.test(p.id)).length, version: m.version };
 });
-check('a map from before the Jackson packs gets Jackson Town and its types', mig.biomes >= 1 && mig.types >= 14 && mig.presets >= 2 && mig.version >= 40, mig);
+check('a map from before the Jackson packs gets both packs and their types', mig.biomes >= 2 && mig.types >= 28 && mig.presets >= 4 && mig.version >= 41, mig);
 await t.done();

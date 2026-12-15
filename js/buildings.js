@@ -201,7 +201,14 @@
     // the farmhouse: well out from the stand, a short way back from the road, its front to the road
     const hw = 10 + rng() * 3, hd = 7.5 + rng() * 2, hu = at(14 + rng() * 6), hv0 = le.v0 + 9 + rng() * 4;
     const hu0 = side > 0 ? hu : hu - hw, hu1 = hu0 + hw;
-    const house = add('farmhouse', 'Farmhouse', rect(hu0, hu1, hv0, hv0 + hd), {
+    // (a Western ranch: everything in logs under standing-seam metal; a dude ranch's house is its
+    // lodge, bigger, with the guests' cabins in a row beside it)
+    const west = B.RANCHES.includes(ch), dude = ch === 'duderanch';
+    const LOGS = ['#7a5a3c', '#8f6a45', '#6e4f3a', '#5f4630'], TIN = ['#3f5a48', '#7a4a38', '#3a3d42', '#5a5148', '#8a8f93'];
+    const house = add('farmhouse', dude ? 'Lodge' : west ? 'Ranch house' : 'Farmhouse', dude ? rect(hu0 - 3, hu1 + 3, hv0, hv0 + hd + 3) : rect(hu0, hu1, hv0, hv0 + hd), west ? {
+      floors: dude ? 2 : 1 + (rng() < 0.5 ? 1 : 0), floorHeight: 3, roof: dude ? 'cross-gable' : 'gable', look: 'house', wallMaterial: 'log', wallColor: B.pick(rng, LOGS.map((v) => ({ v, w: 1 }))),
+      roofColor: B.pick(rng, TIN.map((v) => ({ v, w: 1 }))), roofMaterial: 'standing-seam-metal', trimColor: '#4a3a2c', windowStyle: 'double-hung-1over1', features: ['chimney'],
+    } : {
       floors: 2, floorHeight: 2.9, roof: 'gable', look: 'house', wallMaterial: 'clapboard', wallColor: B.pick(rng, HOUSE_PAINT.map((v) => ({ v, w: 1 }))),
       roofColor: B.pick(rng, ['#3a3d42', '#2f3134', '#4a4d52', '#5a4a3a'].map((v) => ({ v, w: 1 }))), trimColor: '#f7f5ef', windowStyle: 'double-hung-6over6', features: ['chimney'],
     });
@@ -217,14 +224,40 @@
         if (Math.abs(dot) > 0.9) return { windows: 0, spacing: 4, door: null, openings: [{ kind: 'door', door: 'garage', x: len / 2, z: dot > 0 ? 2 : 1.6, w: dot > 0 ? 4.2 : 3.2, h: dot > 0 ? 4 : 3.2 }] };
         return { windows: Math.max(1, Math.floor(len / 5)), spacing: 5, door: null };
       });
-      barn = add('barn', 'Barn', poly, {
+      barn = add('barn', 'Barn', poly, west ? {
+        floors: 1, floorHeight: 6 + rng() * 1, roof: 'gable', look: 'block', wallMaterial: rng() < 0.6 ? 'log' : 'board-and-batten', wallColor: B.pick(rng, ['#7a5a3c', '#6e5a48', '#8a7a66', '#5f4630'].map((v) => ({ v, w: 1 }))),
+        roofColor: B.pick(rng, ['#6f7477', '#8a8f93', '#7a4a38', '#5a5148'].map((v) => ({ v, w: 1 }))), roofMaterial: rng() < 0.7 ? 'standing-seam-metal' : 'wood-shake', trimColor: '#4a3a2c', windowStyle: 'small-punched', facades, features: [],
+      } : {
         floors: 1, floorHeight: 6.2 + rng() * 1.2, roof: rng() < 0.6 ? 'gambrel' : 'gable', look: 'block', wallMaterial: 'board-and-batten', wallColor: B.pick(rng, BARN_PAINT.map((v) => ({ v, w: 1 }))),
         roofColor: B.pick(rng, ['#4a4d52', '#6f7477', '#3a3d42', '#7a3a30'].map((v) => ({ v, w: 1 }))), trimColor: '#f2efe6', windowStyle: 'small-punched', facades, features: [],
       });
+      // a Western barn's lean-to sheds: a low wide roof down each long side (Mormon Row's barns)
+      if (barn && west) {
+        const lw = 4.5 + rng() * 1.5, lv0 = bv0 + 1, lv1 = bv0 + bd - 1;
+        for (const [u0, u1, nm] of [[bc - bw / 2 - lw, bc - bw / 2, 'lean-to-a'], [bc + bw / 2, bc + bw / 2 + lw, 'lean-to-b']]) {
+          const lp = rect(u0, u1, lv0, lv1);
+          add(nm, 'Lean-to shed', lp, {
+            floors: 1, floorHeight: 3.2, roof: 'shed', look: 'block', wallMaterial: 'board-and-batten', wallColor: barn.wallColor, roofColor: barn.roofColor, roofMaterial: barn.roofMaterial,
+            trimColor: '#4a3a2c', windowStyle: 'small-punched', facades: lp.map(() => ({ windows: 0, spacing: 4, door: null })), features: [],
+          });
+        }
+      }
+    }
+    // a dude ranch's guest cabins: small log cabins in a row out from the lodge, along the lane
+    if (dude && house) {
+      const n = 5 + Math.floor(rng() * 4), cw = 5.5, cd = 6.5, gap = 6, cv = hv0 + 2;
+      for (let i = 0; i < n; i++) {
+        const cu0 = side > 0 ? hu1 + 8 + i * (cw + gap) : hu0 - 8 - (i + 1) * cw - i * gap;
+        const cp = rect(cu0, cu0 + cw, cv, cv + cd);
+        add('cabin-' + i, 'Guest cabin', cp, {
+          floors: 1, floorHeight: 2.8, roof: 'gable', look: 'house', wallMaterial: 'log', wallColor: B.pick(rng, LOGS.map((v) => ({ v, w: 1 }))),
+          roofColor: house.roofColor, roofMaterial: 'standing-seam-metal', trimColor: '#4a3a2c', windowStyle: 'double-hung-1over1', features: rng() < 0.5 ? ['chimney'] : [],
+        });
+      }
     }
     // a silo beside the barn, or beside the barn by the road
     const sb = barn ? f.ext(barn.footprint) : hasBarn ? null : be;
-    if (sb && rng() < (hasBarn ? 0.6 : 0.4)) {
+    if (sb && !west && rng() < (hasBarn ? 0.6 : 0.4)) {
       const rad = 2.6 + rng() * 0.8, cu = side > 0 ? sb.u1 + rad + 0.4 : sb.u0 - rad - 0.4, cv = sb.v0 + 4 + rng() * 4, ring = [];
       for (let i = 0; i < 14; i++) ring.push(f.world(cu + Math.cos((i / 14) * 2 * Math.PI) * rad, cv + Math.sin((i / 14) * 2 * Math.PI) * rad));
       const poly = ccwRing(P.round(ring));
@@ -1381,7 +1414,8 @@
   // The northeast packs' farms, on inland low industrial lots: a farm stand or barn by the road with
   // its crop behind (furniture.js farmyard): apple trees, pumpkins, Christmas trees, blueberries,
   // a nursery's greenhouses and potted shrubs, a hay field with round bales.
-  B.FARMS = ['orchard', 'pumpkins', 'treefarm', 'berries', 'nursery', 'haybarn'];
+  B.FARMS = ['orchard', 'pumpkins', 'treefarm', 'berries', 'nursery', 'haybarn', 'ranch', 'duderanch'];
+  B.RANCHES = ['ranch', 'duderanch']; // the West's: log buildings, pasture and hay, buck-and-rail fences
   B.WORKS = ['warehouse', 'workshop', 'fishhouse', 'factory', ...B.BOATS, ...B.FARMS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.

@@ -629,6 +629,48 @@
     T({ id: 'jht-metal-shop', name: 'Metal shop and garage (Jackson)', character: 'workshop', fills: JHT('industrial/low:4,industrial/medium:2'), floors: [1, 1], floorHeight: 5, setbacks: { front: 6, side: 3, rear: 4 }, driveway: 0, minWidth: 12, maxWidth: 20, minDepth: 12, maxDepth: 18, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'metal-panel', 'board-and-batten'] }),
     T({ id: 'jht-lumber-yard', name: 'Lumber yard shed (Jackson)', character: 'warehouse', fills: JHT('industrial/medium:3,industrial/high:3'), floors: [1, 1], floorHeight: 6, setbacks: { front: 8, side: 4, rear: 4 }, minWidth: 20, maxWidth: 40, minDepth: 14, maxDepth: 24, roofTypes: ['gable', 'shed'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'board-and-batten'] }),
   );
+  // Valley Ranch & Homestead: the open valley between the town and the mountains. Homestead cabins
+  // and mountain-modern estates set far back on big lots; ranches and dude ranches as farms (low
+  // industrial land, joined runs of lots: log house or lodge, log barn with lean-tos, guest
+  // cabins, hay meadows and sagebrush pasture inside buck-and-rail); a trading post, a café, gas
+  // and feed by the road; equipment yards and metal barns.
+  biomes.push({
+    id: 'jh-valley', name: 'Valley Ranch & Homestead', color: '#9a9a6a',
+    lots: {
+      residential: { estate: [60, 90], low: [40, 70], medium: [25, 45], high: [30, 45] },
+      commercial: { low: [25, 40], medium: [30, 45], high: [40, 60] },
+      office: { low: [20, 40], medium: [25, 40], high: [30, 45] },
+      industrial: { low: [40, 60], medium: [40, 60], high: [50, 70] },
+    },
+    wallColors: W('#8a6a4a:3,#a08262:2,#6e5a48:2,#8a7a66:2,#7a4a38'),
+    wallMaterials: W('log:4,board-and-batten:4,wood-siding:2,fieldstone'),
+    [BRICKS]: W('#8a4a3a:2,#7a3f33'),
+    roofTypes: W('gable:6,cross-gable:2,shed'), roofColors: W('#3f5a48:3,#7a4a38:3,#6f7477:2,#5a5148:2'),
+    roofMaterials: W('standing-seam-metal:7,wood-shake:2,asphalt-shingle'),
+    windowStyles: W('double-hung-1over1:3,casement:2,picture:2'),
+    trimColors: W('#4a3a2c:4,#5a2f28:2,#2f4a3a'),
+    treeSpecies: W('narrowleaf-cottonwood:3,quaking-aspen:3,willow:2,lodgepole-pine:1,douglas-fir:1'),
+    shrubSpecies: W('sagebrush:6,willow:1'),
+  });
+  const JHV = (s) => F(s).map((f) => Object.assign(f, { biome: 'jh-valley' }));
+  buildingTypes.push(
+    T({ id: 'jhv-homestead', name: 'Homestead cabin (Valley)', fills: JHV('residential/low:4'), floors: [1, 2], tallShare: 0.3, floorHeight: 2.9, setbacks: { front: 18, side: 8, rear: 12 }, driveway: 3, minWidth: 7, maxWidth: 11, minDepth: 7, maxDepth: 10, roofTypes: ['gable'], windowStyles: ['double-hung-1over1'], wallMaterials: ['log'], yardTrees: [0, 2], notch: 0.3, porchKinds: [['full', 2], ['door', 1]], odds: { porch: 0.7, chimney: 0.8 } }),
+    T({ id: 'jhv-ranch-house', name: 'Ranch house (Valley)', fills: JHV('residential/low:2,residential/medium:4'), floors: [1, 1], floorHeight: 2.9, setbacks: { front: 12, side: 5, rear: 10 }, driveway: 3.2, minWidth: 12, maxWidth: 18, minDepth: 8, maxDepth: 11, roofTypes: ['gable', 'cross-gable'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['board-and-batten', 'log', 'wood-siding'], yardTrees: [1, 3], notch: 0.5, porchKinds: [['full', 1], ['door', 2]], odds: { porch: 0.5, chimney: 0.6 } }),
+    T({ id: 'jhv-mountain-modern', name: 'Mountain-modern estate (Valley)', grand: true, fills: JHV('residential/estate:4'), floors: [1, 2], tallShare: 0.6, floorHeight: 3.4, setbacks: { front: 30, side: 10, rear: 15 }, driveway: 4, minWidth: 22, maxWidth: 34, minDepth: 12, maxDepth: 18, wings: 0.9, roofTypes: ['cross-gable', 'gable', 'shed'], windowStyles: ['picture', 'curtain-wall'], wallMaterials: ['fieldstone', 'board-and-batten', 'log'], yardTrees: [2, 5], notch: 0.7, porchKinds: [['door', 1]], odds: { porch: 0.5, chimney: 0.95 } }),
+    T({ id: 'jhv-wilson-apartments', name: 'Village apartments (Valley)', fills: JHV('residential/high:4'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 8, side: 4, rear: 8 }, driveway: 0, minWidth: 18, maxWidth: 28, minDepth: 11, maxDepth: 14, roofTypes: ['gable'], windowStyles: ['double-hung-1over1', 'casement'], wallMaterials: ['wood-siding', 'board-and-batten'], yardTrees: [1, 3], porchKinds: [['door', 1]], odds: { porch: 0.6, chimney: 0 } }),
+    T({ id: 'jhv-trading-post', name: 'Trading post (Valley)', character: 'shop', trades: W('general:3,outfitter:2,gifts'), falseFront: true, fills: JHV('commercial/low:4,commercial/medium:2'), floors: [1, 2], tallShare: 0.4, floorHeight: 3.6, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 0, minWidth: 10, maxWidth: 16, minDepth: 14, maxDepth: 20, roofTypes: ['gable'], windowStyles: ['double-hung-2over2'], wallMaterials: ['log', 'board-and-batten'], porchKinds: [['boardwalk', 1]], odds: { porch: 1, chimney: 0.5 } }),
+    T({ id: 'jhv-cafe', name: 'Roadside café (Valley)', character: 'restaurant', fills: JHV('commercial/low:2,commercial/medium:2'), floors: [1, 1], floorHeight: 3.4, setbacks: { front: 14, side: 4, rear: 6 }, driveway: 0, minWidth: 10, maxWidth: 16, minDepth: 10, maxDepth: 14, roofTypes: ['gable'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['log', 'board-and-batten'], porchKinds: [['full', 1]], odds: { porch: 0.8, chimney: 0.4 } }),
+    T({ id: 'jhv-gas-feed', name: 'Gas and feed (Valley)', character: 'gas', roadside: true, fills: JHV('commercial/low:1,industrial/low:2'), floors: [1, 1], floorHeight: 3.8, setbacks: { front: 14, side: 4, rear: 5 }, maxWidth: 14, maxDepth: 10, roofTypes: ['gable'], windowStyles: ['double-hung-2over2', 'storefront'], wallMaterials: ['board-and-batten', 'log'] }),
+    T({ id: 'jhv-feed-store', name: 'Feed and tack store (Valley)', character: 'shop', trades: W('general'), roadside: true, fills: JHV('industrial/low:2,commercial/medium:1'), floors: [1, 1], floorHeight: 4.2, setbacks: { front: 10, side: 3, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 18, minDepth: 12, maxDepth: 18, roofTypes: ['gable'], windowStyles: ['small-punched', 'double-hung-2over2'], wallMaterials: ['board-and-batten', 'corrugated-metal'], porchKinds: [['full', 1]], odds: { porch: 0.8 } }),
+    T({ id: 'jhv-guest-lodge', name: 'Guest lodge (Valley)', character: 'hotel', fills: JHV('commercial/high:3,commercial/medium:1'), floors: [2, 2], floorHeight: 3.1, setbacks: { front: 14, side: 5, rear: 10 }, driveway: 4, minWidth: 24, maxWidth: 40, minDepth: 12, maxDepth: 18, wings: 0.6, roofTypes: ['cross-gable', 'gable'], windowStyles: ['double-hung-1over1', 'casement'], wallMaterials: ['log', 'fieldstone'], yardTrees: [2, 4], notch: 0.5, porchKinds: [['full', 1]], odds: { porch: 0.9, chimney: 0.95 } }),
+    T({ id: 'jhv-log-office', name: 'Office in a log house (Valley)', character: 'office', fills: JHV('office/low:4,office/medium:3,office/high:2'), floors: [1, 2], tallShare: 0.5, floorHeight: 3.0, setbacks: { front: 10, side: 4, rear: 8 }, driveway: 3, minWidth: 9, maxWidth: 16, minDepth: 9, maxDepth: 13, roofTypes: ['gable', 'cross-gable'], windowStyles: ['double-hung-1over1', 'casement'], wallMaterials: ['log', 'board-and-batten'], yardTrees: [1, 3], porchKinds: [['full', 2], ['door', 1]], odds: { porch: 0.7, chimney: 0.6 } }),
+    // ranches (B.RANCHES; buildings.js farmstead, furniture.js farmyard): by the road a pole hay shed
+    // or a dude ranch's office cabin; the house or lodge, the barn and the cabins out to one side
+    T({ id: 'jhv-ranch', name: 'Cattle ranch (Valley)', character: 'ranch', inland: true, fills: JHV('industrial/low:5'), floors: [1, 1], floorHeight: 5.5, setbacks: { front: 10, side: 3, rear: 3 }, driveway: 0, minWidth: 12, maxWidth: 16, minDepth: 8, maxDepth: 11, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['board-and-batten', 'log'], wallColors: ['#7a5a3c', '#6e5a48', '#8a7a66'] }),
+    T({ id: 'jhv-dude-ranch', name: 'Dude ranch (Valley)', character: 'duderanch', inland: true, fills: JHV('industrial/low:3'), floors: [1, 1], floorHeight: 3.2, setbacks: { front: 10, side: 3, rear: 3 }, driveway: 0, minWidth: 7, maxWidth: 10, minDepth: 6, maxDepth: 8, roofTypes: ['gable'], windowStyles: ['double-hung-1over1'], wallMaterials: ['log'], wallColors: ['#7a5a3c', '#8f6a45', '#6e4f3a'] }),
+    T({ id: 'jhv-equipment-yard', name: 'Ranch equipment yard (Valley)', character: 'workshop', fills: JHV('industrial/medium:4,industrial/high:1'), floors: [1, 1], floorHeight: 5.5, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 0, minWidth: 14, maxWidth: 24, minDepth: 12, maxDepth: 20, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
+    T({ id: 'jhv-metal-barn', name: 'Metal barn (Valley)', character: 'warehouse', fills: JHV('industrial/high:4,industrial/medium:2'), floors: [1, 1], floorHeight: 6.5, setbacks: { front: 12, side: 5, rear: 6 }, minWidth: 20, maxWidth: 40, minDepth: 16, maxDepth: 28, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
+  );
   const hotelBefore = { front: 8 };
   const commerceBefore = { 'corner-shop': 'commercial/low:3,commercial/medium:4', 'strip-retail': 'commercial/low:4,commercial/medium:1', 'gas-station': 'commercial/low:1', workshop: 'industrial/low:6,industrial/medium:1' };
   const industryBefore = { warehouseFills: 'industrial/low:5,industrial/medium:5,industrial/high:5' };
@@ -676,6 +718,8 @@
     { id: 'nyc-towers-office-high', name: 'NYC Manhattan Towers · office · high', biome: 'nyc-manhattan-towers', use: 'office', density: 'high' },
     { id: 'jh-town-com-low', name: 'Jackson Town · commercial · low (Western storefronts)', biome: 'jh-town', use: 'commercial', density: 'low' },
     { id: 'jh-town-res-low', name: 'Jackson Town · residential · low (log cabins)', biome: 'jh-town', use: 'residential', density: 'low' },
+    { id: 'jh-valley-ind-low', name: 'Valley Ranch & Homestead · industrial · low (ranches)', biome: 'jh-valley', use: 'industrial', density: 'low' },
+    { id: 'jh-valley-res-estate', name: 'Valley Ranch & Homestead · residential · estate', biome: 'jh-valley', use: 'residential', density: 'estate' },
     { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
   ];
 
@@ -696,7 +740,7 @@
     applyLooks,
     baseBiome: 'coastal-new-england',
     nycPacks: ['nyc-brownstone', 'nyc-outer-boroughs', 'nyc-manhattan-towers'],
-    jacksonPacks: ['jh-town'],
+    jacksonPacks: ['jh-town', 'jh-valley'],
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

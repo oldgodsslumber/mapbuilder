@@ -483,6 +483,9 @@
     berries: { front: [['blueberries', 1]], rest: [['blueberries', 3], ['strawberries', 2], ['apples', 1]] },
     nursery: { front: [['greenhouses', 1]], second: 'shrubs', rest: [['saplings', 3], ['shrubs', 1], ['greenhouses', 0.5]] },
     haybarn: { front: [['hay', 1]], rest: [['hay', 4], ['corn', 1.5]] },
+    // a Western ranch: hay meadows and sagebrush pasture
+    ranch: { front: [['pasture', 1]], rest: [['hay', 3], ['pasture', 3]] },
+    duderanch: { front: [['pasture', 1]], rest: [['pasture', 4], ['hay', 1]] },
   };
   function farmyard(out, b, lot, be, le, lu0, lu1, laneLo, rng, any, prop) {
     const kind = out.kind, world = out.world;
@@ -624,6 +627,14 @@
           prop('bale', pu, pv, rng() < 0.5, 1.2, 1.5, 1.5, '#c9b273');
           nb--;
         }
+      } else if (c === 'pasture') {
+        // open range grazing: grass gone thin among clumps of sagebrush
+        fields.push(...strips(b, 8, 8, 'grass'));
+        const n = Math.round(((b.u1 - b.u0) * (b.v1 - b.v0)) / 45);
+        for (let t = 0; t < n; t++) {
+          const pu = b.u0 + 1 + rng() * (b.u1 - b.u0 - 2), pv = b.v0 + 1 + rng() * (b.v1 - b.v0 - 2);
+          if (ok(pu, pv, 2)) crop(pu, pv, 'sagebrush', 0.7 + rng() * 0.6);
+        }
       } else if (c === 'firs' || c === 'cleared') {
         // balsam firs, each field planted in a different year: knee-high to ready to cut, a stump
         // here and there; a cleared field replanted with seedlings
@@ -660,7 +671,15 @@
       }
     }
     // a line of trees along the back and the far side, as along any old New England field edge
-    if (big) {
+    // (out West the valley floor is bare: a few cottonwoods and willows along the back, where a
+    // creek would run)
+    const west = B.RANCHES.includes(kind);
+    if (big && west) {
+      for (let pu = uA + 2 + rng() * 10; pu < uB - 2; pu += 9 + rng() * 14) {
+        const pv = vEnd - 1.2 - rng() * 2.5;
+        if (ok(pu, pv, 2) && rng() < 0.6) crop(pu, pv, any(['narrowleaf-cottonwood', 'willow', 'willow', 'quaking-aspen']), 0.9 + rng() * 0.4);
+      }
+    } else if (big) {
       for (let pu = uA + 2 + rng() * 4; pu < uB - 2; pu += 6 + rng() * 5) {
         const pv = vEnd - 1.2 - rng() * 1.5;
         if (ok(pu, pv, 2)) crop(pu, pv, any(['maple', 'oak', 'maple', 'birch', 'oak']), 0.9 + rng() * 0.4);
@@ -680,7 +699,7 @@
       prop('pickup', du, hs.v0 + 2 + rng() * 3, true, 5.6, 1.9, 1.85, any(['#6b1f1f', '#2f4566', '#d8d8d4', '#3f4a3e', '#8e9296']));
       if (bn) prop('wagon', (yu0 + yu1) / 2 + (rng() - 0.5) * 4, (hs.v1 + bn.v0) / 2, false, 5.2, 2.2, 1.2, '#7a5a3a');
       for (const [pu, pv] of [[fs.side > 0 ? hs.u1 + 4 : hs.u0 - 4, hs.v0 - 2], [(hs.u0 + hs.u1) / 2 + (rng() - 0.5) * 4, hs.v0 - 5]]) {
-        if (inLot(pu, pv) && pv > 1.5 && rng() < 0.85) crop(pu, pv, any(['maple', 'maple', 'oak', 'elm']), 1.15 + rng() * 0.35);
+        if (inLot(pu, pv) && pv > 1.5 && rng() < 0.85) crop(pu, pv, any(west ? ['narrowleaf-cottonwood', 'quaking-aspen', 'blue-spruce'] : ['maple', 'maple', 'oak', 'elm']), 1.15 + rng() * 0.35);
       }
       if (kind === 'haybarn' || kind === 'treefarm') {
         // (the barn is the building by the road: bales stacked beside it)
@@ -861,13 +880,15 @@
       // (a boatyard has a weathered board fence)
       // (a farm a split-rail fence)
       // (a farm: split rail along the road, an old dry stone wall round the fields)
+      // (a Western ranch: buck-and-rail all round)
       const farmStyle = (points) => {
+        if (B.RANCHES.includes(y.kind)) return 'buck-and-rail';
         const m = points[Math.floor((points.length - 1) / 2)], n = points[Math.floor((points.length - 1) / 2) + 1] || m;
         return y.local([(m[0] + n[0]) / 2, (m[1] + n[1]) / 2])[1] < 2 ? 'split-rail' : 'stone-wall';
       };
       if (y) y.fences.forEach((points, i) => {
         const style = y.farm ? farmStyle(points) : y.boat ? 'privacy' : 'chain-link';
-        out.push({ id: 'yard-' + b.id + '-' + i, points, style, height: style === 'split-rail' ? 1.1 : style === 'stone-wall' ? 0.9 : y.boat ? 1.8 : 2.4, yard: true });
+        out.push({ id: 'yard-' + b.id + '-' + i, points, style, height: style === 'buck-and-rail' ? 1.15 : style === 'split-rail' ? 1.1 : style === 'stone-wall' ? 0.9 : y.boat ? 1.8 : 2.4, yard: true });
       });
     }
     if (MB.garden) out.push(...MB.garden.fences()); // home gardens' fences (garden.js)
