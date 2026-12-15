@@ -164,7 +164,8 @@
     // houses too; a brownstone's front garden has a low iron fence now and then)
     // (Boston: the brick rows' front gardens are behind low cast iron, nearly always; the
     // three-deckers' small yards behind chain-link or a low wall)
-    const bbr = biome === 'bos-brick-rows', btd = biome === 'bos-three-deckers';
+    // (Washington rows: a low iron fence round almost every front yard, on public land the city calls the parking)
+    const bbr = biome === 'bos-brick-rows' || biome === 'dc-rowhouse', btd = biome === 'bos-three-deckers';
     const nyo = biome === 'nyc-outer-boroughs' || btd, nyb = biome === 'nyc-brownstone' || bbr;
     if ((!party || nyo || nyb) && front >= 2.6 && rng() < (bbr ? 0.9 : nyo ? 0.7 : nyb ? 0.45 : grand ? 0.6 : colonial ? 0.45 : 0.28)) {
       const style = btd ? weighted([['chain-link', 5], ['stone-wall', 2], ['wrought-iron', 1]]) : nyo ? weighted([['chain-link', 4], ['wrought-iron', 4], ['hedge-low', 1]]) : nyb ? 'wrought-iron'

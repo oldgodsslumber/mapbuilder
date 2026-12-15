@@ -38,6 +38,15 @@
     { id: 'saucer-magnolia', name: 'Saucer magnolia', color: '#6f9a58', crown: 3.2 },
     { id: 'ailanthus', name: 'Ailanthus', color: '#7aa055', crown: 3.6 },
     { id: 'zelkova', name: 'Japanese zelkova', color: '#5f9a4f', crown: 4.4 },
+    // Washington (the DC packs)
+    { id: 'willow-oak', name: 'Willow oak', color: '#4f7f45', crown: 6 },
+    { id: 'yoshino-cherry', name: 'Yoshino cherry', color: '#e8c3cf', crown: 3.6 },
+    { id: 'crape-myrtle', name: 'Crape myrtle', color: '#c86a8a', crown: 2.2 },
+    // Chicago (the Chicago packs)
+    { id: 'green-ash', name: 'Green ash', color: '#5a8f48', crown: 4.4 },
+    { id: 'silver-maple', name: 'Silver maple', color: '#7aa868', crown: 6 },
+    { id: 'hackberry', name: 'Hackberry', color: '#5f8a4c', crown: 4.6 },
+    { id: 'bur-oak', name: 'Bur oak', color: '#46703c', crown: 6.5 },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },

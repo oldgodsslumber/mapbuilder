@@ -47,7 +47,7 @@ Readers must ignore files they don't know about.
 - Within v1, new data only arrives as **new optional fields or new top-level sections**.
   Readers must ignore keys they don't know. Removing or changing the meaning of a field means
   v2.
-- `worldVersion` is the editor's internal save version (48 today). It's information only;
+- `worldVersion` is the editor's internal save version (50 today). It's information only;
   readers must not branch on it.
 - `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
   building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
@@ -111,7 +111,7 @@ item 4 moves it to the top level.
 {
   "format": "open-world-map-builder/engine-package",
   "formatVersion": 1,
-  "worldVersion": 48,
+  "worldVersion": 50,
   "meta": { "name": "Marblehead", "kind": "area", "created": "2026-12-08",
             "baseBiome": "coastal-new-england", "exported": "2026-12-13T16:05:05.545Z" },
   "coordinates": { "units": "meters", "x": "east", "y": "north", "z": "up",
@@ -354,7 +354,7 @@ plus editor fields.
 | `ridge` | `[[x, y], [x, y]]` the ridge line for ridged roofs, or `null` |
 | `roofSpan` | metres across the roof, perpendicular to the ridge |
 | `roofParts` | for L, T and U plans: `[{ quad: 4 points, ridge: 2 points }]`, one roof piece per wing |
-| `features` | `["porch", "chimney", …]` extras, each a style name. `fire-escape` is an iron fire escape down the front wall (a balcony at each floor above the ground one, stairs between them, a drop ladder under the lowest); `water-tower` a wooden water tank on a steel stand toward the back of a flat roof; `deco-crown` an Art Deco tower's crown, a few short stepped blocks above the roof and a mast; `balconies` a timber balcony at every floor above the ground on the front and back walls; `dome` / `gold-dome` a dome on a drum with a lantern in the middle of the roof (the roof's colour, or gold leaf); `pediment` makes the `portico` a grand one, wider, its round columns up to three floors under a triangular pediment |
+| `features` | `["porch", "chimney", …]` extras, each a style name. `fire-escape` is an iron fire escape down the front wall (a balcony at each floor above the ground one, stairs between them, a drop ladder under the lowest); `water-tower` a wooden water tank on a steel stand toward the back of a flat roof; `deco-crown` an Art Deco tower's crown, a few short stepped blocks above the roof and a mast; `balconies` a timber balcony at every floor above the ground on the front and back walls; `dome` / `gold-dome` a dome on a drum with a lantern in the middle of the roof (the roof's colour, or gold leaf); `great-dome` a dome filling most of its roof, its drum ringed by columns; `pediment` makes the `portico` a grand one, wider, its round columns up to three floors under a triangular pediment |
 | `facades` | per wall, see below; `null` means the generator's default pattern |
 | `massing` | buildings made of parts, see below; `null` for a single block |
 | `sections` | extra parts: a design's sections, or a farm's farmhouse, barn and silo (ids `farmhouse`, `barn`, `silo`). Each is built like a massing piece and may carry its own `wallMaterial`, `wallColor`, `roofColor`, `trimColor`, `windowStyle`, `features` and `look` (`house` or `block`: how to dress its walls); a field it leaves out is the building's. `detached` ones stand on their own ground |

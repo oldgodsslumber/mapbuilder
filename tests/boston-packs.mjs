@@ -193,7 +193,7 @@ const mig2 = await W(() => {
   for (const t of w.styleLibrary.buildingTypes) if (/^btd-/.test(t.id)) { delete t.bow; delete t.bowShare; }
   for (const b of w.styleLibrary.biomes) if (/^bos-/.test(b.id)) { delete b.streetLamps; delete b.sidewalks; }
   const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), lib = m.styleLibrary;
-  return { bowed: lib.buildingTypes.filter((t) => /^btd-/.test(t.id) && t.bow).map((t) => t.id), lamps: lib.biomes.filter((b) => b.streetLamps).map((b) => b.id + ':' + b.streetLamps + ':' + b.sidewalks), version: m.version };
+  return { bowed: lib.buildingTypes.filter((t) => /^btd-/.test(t.id) && t.bow).map((t) => t.id), lamps: lib.biomes.filter((b) => /^bos-/.test(b.id) && b.streetLamps).map((b) => b.id + ':' + b.streetLamps + ':' + b.sidewalks), version: m.version };
 });
 check('a map from the first Boston packs gets the three-decker bays, the lamps and brick sidewalks', mig2.bowed.length === 3 && mig2.lamps.length === 2 && mig2.version >= 47, mig2);
 

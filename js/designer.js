@@ -33,7 +33,7 @@
     Round: { pts: [[0, -8], [8, 0], [0, 8], [-8, 0]], bulges: [0, 1, 2, 3].map((i) => [i, U.r2(8 - 8 / Math.SQRT2)]) },
     'Bow front': { pts: [[-9, -6], [9, -6], [9, 6], [-9, 6]], bulges: [[0, 2.5]] },
   };
-  const FEATURES = [['cupola', 'Cupola'], ['dome', 'Dome on a drum'], ['gold-dome', 'Gold dome on a drum'], ['portico', 'Columned porch at each door'], ['pediment', 'Grand portico (with a columned porch)'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units'], ['fire-escape', 'Fire escape'], ['water-tower', 'Water tower'], ['deco-crown', 'Art Deco crown'], ['balconies', 'Balconies on every upper floor']];
+  const FEATURES = [['cupola', 'Cupola'], ['dome', 'Dome on a drum'], ['gold-dome', 'Gold dome on a drum'], ['great-dome', 'Great dome in a ring of columns'], ['portico', 'Columned porch at each door'], ['pediment', 'Grand portico (with a columned porch)'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units'], ['fire-escape', 'Fire escape'], ['water-tower', 'Water tower'], ['deco-crown', 'Art Deco crown'], ['balconies', 'Balconies on every upper floor']];
   const pretty = ui.pretty;
   const opts = (kind) => vocab[kind].map((v) => [v, pretty(v)]);
   const r1 = (v) => Math.round(v * 10) / 10;
@@ -1298,6 +1298,9 @@
         ] : p.structure === 'obelisk' ? [
           row('Height', ui.num(p.obeliskHeight || 40, { min: 8, max: 130, step: 0.5, title: 'From the ground to the tip' }, (v) => v != null && updPart({ obeliskHeight: U.clamp(v, 8, 130) })), 'metres'),
           h('div', { class: 'note' }, 'A stone obelisk on a stepped base: a square shaft tapering to a pyramid at the top. The outline sets the width of its base; its walls set the stone.'),
+        ] : p.structure === 'colonnade' ? [
+          row('Height', ui.num(p.colonnadeHeight || 14, { min: 6, max: 30, step: 0.5, title: 'From the ground to the top of the attic' }, (v) => v != null && updPart({ colonnadeHeight: U.clamp(v, 6, 30) })), 'metres'),
+          h('div', { class: 'note' }, 'A stepped podium the size of the outline with round columns all round its edge, an entablature and an attic on them, open between the columns. Draw a section inside it for the room the columns stand round.'),
         ] : p.structure === 'shelter' ? [
           row('Eaves height', ui.num(fh, { min: 2.4, max: 12, step: 0.1 }, (v) => v != null && updPart({ floorHeight: U.clamp(v, 2.4, 12) })), 'metres'),
           row('Roof', ui.select(p.roof || 'flat', opts('roofTypes'), (v) => updPart({ roof: v }))),

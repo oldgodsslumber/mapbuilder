@@ -856,7 +856,7 @@
     }
     shapes.sort((p, q) => P.shapeArea(q) - P.shapeArea(p));
     let house = shapes[0];
-    // A bowfront (type.bow: 'round' | 'angled' or a list of both, type.bowShare how often): a bay
+    // A bowfront (type.bow: 'round' | 'angled' | 'square' or a list of them, type.bowShare how often): a bay
     // the full height of the front on about half the house's width, standing about a metre proud of
     // the wall into the front garden, as Boston's South End and Back Bay rows have house after house.
     // Built as a part of its own (r.massing) at the house's full height under a flat top; the door
@@ -868,6 +868,7 @@
       const ua = right ? u0 + bw - pier - bwid : u0 + pier, ub = ua + bwid, dp = Math.min(1.25, front - 0.4);
       const pts = [[ub, v0 + 0.03]];
       if (kind === 'angled') pts.push([ub, v0], [ub - dp * 0.9, v0 - dp], [ua + dp * 0.9, v0 - dp], [ua, v0]);
+      else if (kind === 'square') pts.push([ub, v0], [ub, v0 - dp], [ua, v0 - dp], [ua, v0]); // (a Washington projecting bay)
       else {
         // facets of a metre and a quarter or so, each with its window: about three to five round a bow
         const nf = U.clamp(Math.floor((Math.PI * (bwid / 2 + dp)) / 2 / 1.2), 3, 6);
@@ -1083,7 +1084,7 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
@@ -1091,6 +1092,7 @@
     if (part.structure === 'light-tower') o.height = U.clamp(part.towerHeight || 32, 12, 80);
     else if (part.structure === 'antler-arch') o.height = U.clamp(part.archHeight || 5.5, 3, 9);
     else if (part.structure === 'obelisk') o.height = U.clamp(part.obeliskHeight || 40, 8, 130);
+    else if (part.structure === 'colonnade') o.height = U.clamp(part.colonnadeHeight || 14, 6, 30);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';
@@ -1555,10 +1557,10 @@
     r.massing = null;
     r.bowDoor = null;
     r.garage = fp && fp.garage ? fp.garage : null;
-    if (fp && fp.parts && !design && !custom && (fp.garage || (!has('floors') && r.floors >= 2))) {
-      const piece = (poly, floors, gar, bay) => {
+    if (fp && fp.parts && !design && !custom && (fp.garage || (!has('floors') && (r.floors >= 2 || fp.parts.low.some((l) => l.bay))))) { // (a bay even on one floor: a Chicago bungalow's)
+      const piece = (poly, floors, gar, bay, turret) => {
         const pf = B.framed(poly, 0), pl = B.roofPlan(pf), fh = gar ? 2.9 : r.floorHeight || type.floorHeight || 3.2;
-        let pr = bay ? 'flat' : B.flatRoof(picked) ? picked : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : picked;
+        let pr = bay ? (turret && pl ? 'hip' : 'flat') : B.flatRoof(picked) ? picked : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : picked;
         if (pl && pl.kind === 'wings' && ['cross-gable', 'mansard'].includes(pr)) pr = pr === 'mansard' ? 'hip' : 'gable';
         if (gar && !B.flatRoof(pr)) pr = pr === 'hip' || pr === 'mansard' || pr === 'pyramid' ? 'hip' : 'gable'; // a garage keeps a plain roof
         const o = { footprint: poly, z: 0, floors, floorHeight: fh, height: Math.round(floors * fh * 10) / 10, roof: pr, ridge: null, roofSpan: 0, roofParts: null, facades: null };
@@ -1587,7 +1589,10 @@
         if (!B.flatRoof(pr)) roofOn(o, pl, poly, pr, pf);
         return o;
       };
-      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => Object.assign(piece(l.poly, l.bay ? r.floors : l.floors || Math.max(1, r.floors - 1), l.garage, l.bay), l.bay ? { bay: l.bay } : {})) };
+      // (a round or angled bay carried up a floor past the cornice as a turret under a cone or a
+      // pyramid, type.turret how often: Washington's Romanesque rows)
+      const turret = (l) => !!(l.bay && l.bay !== 'square' && type.turret && B.rng(seed, 'turret')() < type.turret);
+      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => { const tu = turret(l); return Object.assign(piece(l.poly, l.bay ? r.floors + (tu ? 1 : 0) : l.floors || Math.max(1, r.floors - 1), l.garage, l.bay, tu), l.bay ? { bay: l.bay } : {}, tu ? { turret: true } : {}); }) };
       if (fp.bowDoor) r.bowDoor = fp.bowDoor;
     }
     const flatRoof = B.flatRoof(roof);
@@ -1609,6 +1614,17 @@
         r.shops.push({ trade: t, door: tr() < 0.5 ? 'left' : 'right', awning: tr() < (AWN[t] || 0.3), sign: tr() < 0.8 });
       }
     }
+    // New Orleans: a house up on brick piers (type.piers [min, max] metres, the floor's height, with
+    // lattice between them), and shutters beside the windows (type.shutters 'louvered' | 'batten' |
+    // 'mixed': batten on the ground floor, louvered above; type.shutterShare how often), coloured
+    // from the pack's shutterColors
+    r.piers = false;
+    if (Array.isArray(type.piers) && !design && !has('foundation')) {
+      r.foundation = Math.round((type.piers[0] + B.rng(seed, 'piers')() * (type.piers[1] - type.piers[0])) * 100) / 100;
+      r.piers = true;
+    }
+    r.shutters = type.shutters && !design && B.rng(seed, 'shutters')() < (type.shutterShare != null ? type.shutterShare : 1) ? type.shutters : null;
+    r.shutterColor = r.shutters ? B.pick(B.rng(seed, 'shutterColor'), options(biome.shutterColors, null, '#2f4a3a')) : null;
     // Small seeded variations.
     const fr = B.rng(seed, 'features');
     const feats = [];
@@ -1628,6 +1644,14 @@
     if (od.waterTower && B.flatRoof(roof) && r.floors >= 5 && fr() < od.waterTower) feats.push('water-tower');
     // a mountain lodge's balconies on every upper floor
     if (od.balconies && r.floors >= 2 && fr() < od.balconies) feats.push('balconies');
+    // New Orleans iron: a roofed gallery over the sidewalk on iron columns at the kerb, one deck or
+    // two (type.ironGallery 'single' | 'double', odds.ironGallery how often: r.galleryDecks), or else
+    // a shallow iron balcony across the front at the second floor (odds.ironBalcony)
+    r.galleryDecks = 0;
+    if (type.ironGallery && r.floors >= 2 && fr() < (od.ironGallery != null ? od.ironGallery : 1)) {
+      feats.push('iron-gallery');
+      r.galleryDecks = type.ironGallery === 'double' && r.floors >= 3 ? 2 : 1;
+    } else if (od.ironBalcony && r.floors >= 2 && fr() < od.ironBalcony) feats.push('iron-balcony');
     // an Art Deco tower's stepped crown and mast
     if (od.decoCrown && B.flatRoof(roof) && r.floors >= 20 && fr() < od.decoCrown) feats.push('deco-crown');
     // the pieces only this kind of building has
@@ -1700,6 +1724,7 @@
         if (sc.spire > 0) o.spire = sc.spire;
         // (a section's own walls and colours: a meeting house's white wooden steeple stages on a brick tower)
         for (const k of ['wallMaterial', 'wallColor', 'trimColor', 'roofColor']) if (sc[k]) o[k] = sc[k];
+        if (sc.features && sc.features.length) o.features = sc.features.slice(); // (a rotunda's dome)
         if (sc.structure) structureOf(o, sc);
         // a part on the ground standing clear of the main part (a shed, a gazebo, a garage across
         // the yard) stands on its own ground like a generated detached garage, not on the main
@@ -1749,7 +1774,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'deco-crown', 'balconies'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'deco-crown', 'balconies', 'iron-balcony'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };

@@ -1,6 +1,6 @@
 # Washington, DC regional packs — plan
 
-Status: **recommendations, nothing built** (2026-12-15). To be shown to the user before any work
+Status: **phase A built (2026-12-15)**, engine work next; see As built at the end. To be shown to the user before any work
 starts. Written to sit on the time periods foundation (TIME_PERIODS_PLAN.md), so every type is dated.
 
 Washington has three built landscapes a short walk apart: the red-brick rowhouse neighbourhoods
@@ -402,3 +402,31 @@ Each step: data, engine work, save version + migration, `?v=` bump, test, screen
 - USDA Forest Service, DC forest health highlights 2024 (most common street trees): https://www.fs.usda.gov/foresthealth/docs/fhh/DC_FHH_2024.pdf
 - DC open data, Urban Forestry street trees: https://catalog.data.gov/dataset/urban-forestry-street-trees
 - DDOT, Public Realm Design Manual (sidewalks, tree boxes, lamps): https://ddot.dc.gov/sites/default/files/dc/sites/ddot/publication/attachments/ddot_public_realm_design_manual_2011.pdf
+
+## As built
+
+Phase A (2026-12-15, save version 49): all three packs as data, 80 building types (`dcr-*`,
+`dcd-*`, `dcf-*`), every zone filled. Rows 2-3 storeys on an English basement behind 4 m front
+yards with low iron fences; most bay-front rows carry a projecting bay up the full front (the
+bowfront mechanism from the Boston packs with a new `square` kind beside `angled` and `round`).
+Downtown stops at the height limit by its floor ranges: offices, hotels and mixed-use blocks 11-12
+floors x 3.3 m = 39.6 m, residential mid-rises 9 x 3.0 m; the retained-front office steps back 6 m
+above its third floor. Federal City in the new `limestone` wall material under red clay-tile hip
+and mansard roofs, its departmental blocks round a court and 90-130 m long (about 50-60% of
+true). Trees `willow-oak`, `yoshino-cherry`, `crape-myrtle`. Globe lamps on posts (`biome.streetLamps:
+'globe'`) in all three packs and brick sidewalks in Rowhouse and Downtown. Seven presets,
+`MB.defaults.dcPacks`, migration 48. Test tests/dc-packs.mjs.
+
+Changes from the plan: one building line per zone, so the Federal rows went to Federal City's
+residential medium with the alley cottages (on the sidewalk line) and the porch-front rows stand on
+the same 4 m line as the bay fronts. No height-cap engine yet: the floor ranges keep under it.
+
+Turrets and landmarks (2026-12-15): `type.turret` (how often) carries a round or angled bay up a
+floor past the cornice under a cone or pyramid (Romanesque rows 45%, mansions 80%, bay fronts 15%).
+Three landmark designs every map has (`MB.defaults.dcLandmarks`, with migration 48): a **great
+domed hall** (white marble, 92 m across, a pedimented portico, a rotunda section carrying the new
+`great-dome` feature: a big dome on a drum ringed by columns), a **temple memorial** (the new
+`colonnade` part structure: a stepped podium with round columns all round, entablature and attic,
+the room inside as a section) and a 100 m **marble obelisk** (60%). Design sections can now carry
+their own `features`. Still to do: the penthouse, chamfered corners, the colossal colonnade on
+federal types, closed courts, pilotis, Metro entrances, circles with statues, triangle parks.

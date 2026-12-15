@@ -2170,6 +2170,32 @@
         courses(rng, H / 5, 50, 0.45, 0.88, 1, 0.6);
         for (let i = 0; i < 9000; i++) rect(rng() * W, y0 + rng() * (y1 - y0), 0.5, 0.5, rng() < 0.5 ? 0.78 + rng() * 0.08 : 1);
       },
+      // limestone ashlar: big smooth pale blocks, the joints barely darker, a faint fossil mottle
+      limestone(rng) {
+        courses(rng, H / 6, 56, 0.5, 0.93, 1, 0.8);
+        for (let i = 0; i < 2600; i++) rect(rng() * W, y0 + rng() * (y1 - y0), 1 + rng() * 2, 1, 0.94 + rng() * 0.05);
+      },
+      // Chicago greystone: limestone laid rock-faced, so every block is rough-split, lit on its
+      // top edge and shadowed under, in short courses with strongly varied tones
+      greystone(rng) {
+        const ch = H / 9;
+        courses(rng, ch, 26, 0.8, 0.7, 1, 0.5);
+        for (let y = Math.floor(y0 / ch) * ch; y < y1; y += ch) { rect(0, y + 1, W, 1, 1.08); rect(0, y + ch - 2, W, 1.5, 0.66); }
+        for (let i = 0; i < 7000; i++) rect(rng() * W, y0 + rng() * (y1 - y0), 1 + rng() * 2, 1, 0.72 + rng() * 0.3);
+      },
+      // glazed terra-cotta: a fine even grid of blocks in near-white glaze, thin pale joints, the
+      // glaze catching the light at the top of each block
+      'terra-cotta'(rng) {
+        const ch = H / 14, bw = W / 12;
+        for (let y = Math.floor(y0 / ch) * ch; y < y1; y += ch) {
+          for (let x = 0; x < W; x += bw) {
+            rect(x, y, bw, ch, 0.93 + rng() * 0.05);
+            rect(x, y + 1, bw, 1.5, 1.04);
+            rect(x, y, 1, ch, 0.8);
+          }
+          rect(0, y, W, 1, 0.8);
+        }
+      },
       // rubble set in dark mortar: irregular stones, each shaded from the top left with a shadow
       // under it, grain inside and the odd crack; read as relief, the normal map makes them stand proud
       fieldstone(rng) {
@@ -3050,8 +3076,18 @@
   }
   // A dome on a drum standing on the roof at (x, y) from z (feature 'dome' or 'gold-dome'): a drum
   // with a cornice, a ribbed hemisphere, a lantern with its own little dome. Returns its top.
-  function domeGeo(geo, wins, x, y, z, R, wallK, trimK, domeK) {
-    const hd = R * 0.55, n = 20;
+  function domeGeo(geo, wins, x, y, z, R, wallK, trimK, domeK, great) {
+    const hd = R * (great ? 0.75 : 0.55), n = great ? 28 : 20;
+    if (great) {
+      // the peristyle: columns round the drum on a ring of steps, under the drum's cornice
+      lathe(geo, x, y, [[z - 0.3, R + 2.2, trimK], [z + 0.6, R + 2.2, trimK], [z + 0.6, R]], n, trimK);
+      const nc = Math.max(12, Math.round((2 * Math.PI * (R + 1.4)) / 2.6)), cr = U.clamp(R * 0.045, 0.3, 0.7);
+      for (let i = 0; i < nc; i++) {
+        const a = (i / nc) * 2 * Math.PI, cx = x + Math.cos(a) * (R + 1.4), cy = y + Math.sin(a) * (R + 1.4);
+        cyl(geo, cx, cy, z + 0.6, z + hd, cr, 8, trimK);
+      }
+      lathe(geo, x, y, [[z + hd, R + 2.2, trimK], [z + hd + 0.7, R + 2.2, trimK], [z + hd + 0.7, R]], n, trimK);
+    }
     lathe(geo, x, y, [[z - 0.5, R + 0.4, trimK], [z + 0.5, R + 0.4, trimK], [z + 0.5, R], [z + hd, R, wallK], [z + hd, R + 0.35, trimK], [z + hd + 0.45, R + 0.35, trimK], [z + hd + 0.45, R]], n, wallK);
     for (let i = 0; i < 10; i++) {
       const a = ((i + 0.5) / 10) * 2 * Math.PI, ux = Math.cos(a), uy = Math.sin(a);
@@ -3065,6 +3101,25 @@
     const hl = Math.max(1.2, R * 0.38);
     lathe(geo, x, y, [[zl, rl, trimK], [zl + hl, rl, trimK], [zl + hl, rl * 1.3, trimK], [zl + hl + 0.2, rl * 1.3, trimK], [zl + hl + 0.2, rl * 0.9, domeK], [zl + hl + 0.2 + rl * 0.8, rl * 0.5, domeK], [zl + hl + 0.3 + rl * 1.1, 0, domeK]], 10, trimK);
     return zl + hl + 0.3 + rl * 1.1;
+  }
+  // A colonnade (a part's structure 'colonnade', `colonnadeHeight` metres to the top of its attic):
+  // a stepped podium the size of the outline, round columns all the way round its edge, an
+  // entablature on them and a plain attic over it, open between the columns: a temple memorial's
+  // peristyle, with whatever room stands inside it as a section of its own.
+  function colonnadeGeo(geo, r, fp, z0, k, trimK) {
+    const F = frameOf(fp), H = Math.max(6, r.height), L = F.L, W = F.W, ang = F.ang;
+    const box = (a, b, z, ha, hz, hb, kk) => { const p = frAt(F, a, b); geo.box(p[0], z, -p[1], ha, hz, hb, ang, kk); };
+    const step = 0.45, ns = 4, zp = z0 + step * ns; // the podium: four steps up from the ground
+    for (let i = 0; i < ns; i++) box(0, 0, z0 + step * i + step / 2 - (i ? 0 : 1), L - i * 0.6, step / 2 + (i ? 0 : 1), W - i * 0.6, shadeRgb(k, 0.92 + i * 0.02));
+    const hc = H * 0.72, cr = U.clamp(hc * 0.06, 0.4, 0.9), ia = L - ns * 0.6 - cr - 0.3, ib = W - ns * 0.6 - cr - 0.3;
+    const sp = cr * 4.4, na = Math.max(2, Math.round((2 * ia) / sp)), nb = Math.max(2, Math.round((2 * ib) / sp));
+    const col1 = (a, b) => { const p = frAt(F, a, b); cyl(geo, p[0], p[1], zp, zp + hc, cr, 12, trimK); box(a, b, zp + hc - 0.2, cr + 0.15, 0.2, cr + 0.15, trimK); box(a, b, zp + 0.15, cr + 0.12, 0.15, cr + 0.12, trimK); };
+    for (let i = 0; i <= na; i++) for (const sb of [-1, 1]) col1(-ia + (2 * ia * i) / na, sb * ib);
+    for (let j = 1; j < nb; j++) for (const sa of [-1, 1]) col1(sa * ia, -ib + (2 * ib * j) / nb);
+    const ze = zp + hc, he = H - hc - step * ns;
+    box(0, 0, ze + he * 0.2, ia + cr + 0.4, he * 0.2, ib + cr + 0.4, trimK); // the entablature
+    box(0, 0, ze + he * 0.4 + 0.1, ia + cr + 0.6, 0.1, ib + cr + 0.6, shadeRgb(trimK, 0.9)); // its cornice
+    box(0, 0, ze + he * 0.7 + 0.2, ia + cr - 0.2, he * 0.3, ib + cr - 0.2, k); // the attic
   }
   // An obelisk (a part's structure 'obelisk', `obeliskHeight` metres): a stepped stone base, a
   // square shaft tapering to two thirds of its width, a pyramid on top. The outline sets its base.
@@ -3325,7 +3380,7 @@
       for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
-    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk') {
+    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade') {
       // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
       // every triangle (and window) scaled about the middle of its base, so the lantern, rails and
       // benches keep their proportions
@@ -3336,6 +3391,7 @@
       if (r.structure === 'shelter') shelterGeo(g2, r1, fp1, base, roofCol);
       else if (r.structure === 'antler-arch') antlerArchGeo(g2, r1, fp1, base, archSplit ? 'mass' : null); // (the view's antlers: archLayer)
       else if (r.structure === 'obelisk') obeliskGeo(g2, r1, fp1, base, wallCol);
+      else if (r.structure === 'colonnade') colonnadeGeo(g2, r1, fp1, base, wallCol, trim);
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
@@ -3481,11 +3537,12 @@
       for (let i = 0; i < 4; i++) geo.tri(q[i], q[(i + 1) % 4], apex, i % 2 ? shadeRgb(roofCol, 0.85) : roofCol);
       peak = yTop + s * 1.5;
     }
-    if (r.features.includes('dome') || r.features.includes('gold-dome')) {
-      // a dome on a drum in the middle of the roof, as wide as the roof allows (gold-leafed, or the roof's own colour)
-      const c = P.centroid(roofPoly), R = U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.2, 2, 16);
+    if (r.features.includes('dome') || r.features.includes('gold-dome') || r.features.includes('great-dome')) {
+      // a dome on a drum in the middle of the roof, as wide as the roof allows (gold-leafed, or the
+      // roof's own colour); a great dome fills most of its roof and stands its drum in a ring of columns
+      const great = r.features.includes('great-dome'), c = P.centroid(roofPoly), R = U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * (great ? 0.42 : 0.2), 2, great ? 24 : 16);
       const domeK = r.features.includes('gold-dome') ? col(0xc9a23a) : roofCol;
-      peak = Math.max(peak || 0, domeGeo(geo, wins, c[0], c[1], top, R, wallCol, trim, domeK));
+      peak = Math.max(peak || 0, domeGeo(geo, wins, c[0], c[1], top, R, wallCol, trim, domeK, great));
     }
     if (type.falseFront && !rules && !b._sec) {
       // a Western false front (type.falseFront): the street wall carried up square past the gable
@@ -3979,7 +4036,7 @@
     }
   }
   // What a wall is made of, as far as its trim goes: painted boards, masonry, or glass and metal panels
-  const MASONRY_RE = /brick|stone|adobe|stucco|concrete/, GLASSY_RE = /glass|metal/;
+  const MASONRY_RE = /brick|stone|adobe|stucco|concrete|granite|terra/, GLASSY_RE = /glass|metal/;
   const wallClass = (m) => (GLASSY_RE.test(m || '') ? 'glass' : MASONRY_RE.test(m || '') ? 'masonry' : 'siding');
   const STONE_TRIM = '#b9b3a7';
   // a flat band a little proud of the wall, all the way round, with a ledge on top and under it
@@ -4879,6 +4936,17 @@
     'saucer-magnolia': { trunk: 0.45, h: 0.75, w: 1.15 },
     ailanthus: { trunk: 1.4, h: 0.85, w: 0.8 },
     zelkova: { trunk: 1.25, h: 1.1, w: 0.9 },
+    // a willow oak tall and broad on a long trunk; a Yoshino cherry low and spreading in blossom;
+    // a crape myrtle a small upright clump in flower
+    'willow-oak': { trunk: 1.3, h: 1.2, w: 1.1 },
+    'yoshino-cherry': { trunk: 0.5, h: 0.7, w: 1.3 },
+    'crape-myrtle': { trunk: 0.7, h: 0.85, w: 0.75 },
+    // a green ash upright and open; a silver maple tall and ragged, spreading wide; a hackberry
+    // a rounded elm-like crown; a bur oak massive and broad on a short thick trunk
+    'green-ash': { trunk: 1.1, h: 1.05, w: 0.85 },
+    'silver-maple': { trunk: 1.15, h: 1.25, w: 1.2 },
+    hackberry: { trunk: 1.0, h: 1.0, w: 1.0 },
+    'bur-oak': { trunk: 0.75, h: 1.05, w: 1.35 },
   };
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
@@ -6936,9 +7004,23 @@
   }
   // A regional pack's own street lamp on a cast-iron post (furniture.js polesOn, biome.streetLamps):
   // 'gas' a Beacon Hill gas lantern, four glass sides under a little pyramid cap with the
-  // lamplighter's ladder bar below it; 'acorn' a taller fluted post under a glass acorn globe.
+  // lamplighter's ladder bar below it; 'acorn' a taller fluted post under a glass acorn globe;
+  // 'globe' a round white globe on a slim post; 'cobra' a tall galvanised steel pole with an arm
+  // reaching out over the street to a cobra head, and no wires (they run in the alleys).
   function lampPost(solid, lamps, p, iron) {
     const z = p.z, gas = p.post === 'gas';
+    if (p.post === 'cobra') {
+      const steel = col(0x8b8e94), head = col(0xcfd2d6), ang = Math.atan2(-p.ny, p.nx), hgt = 8.6, reach = 2.4;
+      cyl(solid, p.x, p.y, z, z + 0.5, 0.16, 8, steel); // the base
+      cyl(solid, p.x, p.y, z + 0.5, z + hgt, 0.1, 8, steel); // the shaft
+      // the arm: rising out from the shaft and levelling off over the road
+      solid.box(p.x + p.nx * 0.45, z + hgt - 0.35, -(p.y + p.ny * 0.45), 0.45, 0.05, 0.05, ang, steel);
+      solid.box(p.x + p.nx * (0.9 + (reach - 0.9) / 2), z + hgt - 0.12, -(p.y + p.ny * (0.9 + (reach - 0.9) / 2)), (reach - 0.9) / 2, 0.045, 0.045, ang, steel);
+      const hx = p.x + p.nx * reach, hy = p.y + p.ny * reach;
+      solid.box(hx, z + hgt - 0.14, -hy, 0.36, 0.08, 0.18, ang, head);
+      lamps.box(hx, z + hgt - 0.23, -hy, 0.27, 0.015, 0.13, ang, [1, 0.88, 0.62]);
+      return;
+    }
     cyl(solid, p.x, p.y, z, z + 0.45, 0.17, 8, iron); // the cast base
     cyl(solid, p.x, p.y, z + 0.45, z + (gas ? 2.75 : 3.6), gas ? 0.07 : 0.085, 8, iron);
     if (gas) {
@@ -6952,6 +7034,12 @@
       }
       solid.box(p.x, t0 + 0.68, -p.y, 0.21, 0.04, 0.21, ang, iron); // the cap's eaves
       cyl(solid, p.x, p.y, t0 + 0.72, t0 + 0.86, 0.1, 4, iron); // and its crown
+    } else if (p.post === 'globe') {
+      // a Washington post-top lamp: one round white globe on a slim fluted post
+      const t0 = z + 3.6, ring = [];
+      cyl(solid, p.x, p.y, t0, t0 + 0.1, 0.13, 8, iron);
+      for (let k = 0; k <= 6; k++) { const a = -Math.PI / 2 + (k / 6) * Math.PI; ring.push([t0 + 0.1 + 0.26 + 0.26 * Math.sin(a), Math.max(0.03, 0.26 * Math.cos(a))]); }
+      lathe(lamps, p.x, p.y, ring, 12, [1, 0.95, 0.85]);
     } else {
       const t0 = z + 3.6;
       cyl(solid, p.x, p.y, t0, t0 + 0.08, 0.16, 8, iron); // the globe's collar

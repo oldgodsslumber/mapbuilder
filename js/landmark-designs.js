@@ -114,8 +114,43 @@
         { id: 'ds-bos-mk-east', name: 'East hall', on: '', footprint: rect(9, -7.5, 49, 7.5), floors: 2, floorHeight: 5, roof: 'gable', facadeRules: [{ side: 0, door: 0.7, doorType: 'glass' }, { side: 1, door: 0.5, doorType: 'double-glass' }] },
       ],
     }),
+    // Washington landmarks (the DC packs): generic designs in the manner of the federal city,
+    // copied from none, the big ones at 50-75% of true size.
+    // A great domed hall (a legislature, a museum or a library): a white marble block with a
+    // pedimented portico, lower wings either side, and a rotunda carrying a great dome ringed by
+    // columns, about 90 m across.
+    Object.assign({}, base, {
+      id: 'd-dc-domed-hall', name: 'Great domed hall', buildingType: 'landmark',
+      footprint: rect(-20, -16, 20, 16), frontSide: 0, floors: 3, floorHeight: 6, roof: 'flat', setback: 30,
+      wallMaterial: 'limestone', wallColor: '#ece8de', trimColor: '#f4f1ea', roofColor: '#e8e4da', windowStyle: 'arched',
+      features: ['portico', 'pediment'],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-dc-dh-rotunda', name: 'Rotunda', on: 'main', footprint: rect(-12, -10, 12, 14), floors: 1, floorHeight: 6, roof: 'flat', features: ['great-dome'], facadeRules: [] },
+        { id: 'ds-dc-dh-west', name: 'West wing', on: '', footprint: rect(-46, -12, -20, 12), floors: 3, floorHeight: 5.4, roof: 'flat', facadeRules: [] },
+        { id: 'ds-dc-dh-east', name: 'East wing', on: '', footprint: rect(20, -12, 46, 12), floors: 3, floorHeight: 5.4, roof: 'flat', facadeRules: [] },
+      ],
+    }),
+    // A temple memorial: a peristyle of columns on a stepped podium round a single room, at about
+    // 75% of true size.
+    Object.assign({}, base, {
+      id: 'd-dc-temple-memorial', name: 'Temple memorial', buildingType: 'landmark',
+      footprint: rect(-26, -17, 26, 17), frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat',
+      structure: 'colonnade', colonnadeHeight: 17, setback: 20, wallMaterial: 'limestone', wallColor: '#ece8de', trimColor: '#f4f1ea', facadeRules: [],
+      sections: [
+        { id: 'ds-dc-tm-room', name: 'Room', on: '', footprint: rect(-14, -7, 14, 9), floors: 1, floorHeight: 15, roof: 'flat', facadeRules: [{ side: 0, windows: false }, { side: 1, windows: false }, { side: 2, windows: false }, { side: 3, windows: false }] },
+      ],
+    }),
+    // A marble obelisk monument: a plain shaft with a pyramid tip, 100 m (the real kind is near
+    // 170 m: drawn at 60%).
+    Object.assign({}, base, {
+      id: 'd-dc-obelisk', name: 'Marble obelisk monument', buildingType: 'landmark',
+      footprint: rect(-6, -6, 6, 6), frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat',
+      structure: 'obelisk', obeliskHeight: 100, setback: 30, wallMaterial: 'limestone', wallColor: '#ece8de', facadeRules: [],
+    }),
   ];
   // the landmark designs every map starts with (the others come with their packs' maps)
-  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
+  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
+  MB.defaults.dcLandmarks = ['d-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
   MB.defaults.bostonLandmarks = ['d-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
 })();

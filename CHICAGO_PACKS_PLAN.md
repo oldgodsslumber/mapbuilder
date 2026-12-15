@@ -1,6 +1,6 @@
 # Chicago regional packs — plan
 
-Status: **recommendations, nothing built (2026-12-15)**. Meant to be built on the time periods
+Status: **phase A built (2026-12-15)**, see As built at the end. Meant to be built on the time periods
 foundation (TIME_PERIODS_PLAN.md) when it lands, so every type below carries construction years;
 until then it can go in as data on today's engine, as the NYC and Jackson packs did.
 
@@ -457,3 +457,23 @@ Every new structure gets a close-level version (CLOSE_DETAIL_PLAN.md, js/close-s
   https://architecture.org/online-resources/stories-of-chicago/goose-islands-past-and-future
 - City of Chicago, Armitage-Halsted District (store-and-flats, bays, pressed-metal cornices):
   https://www.chicago.gov/content/dam/city/depts/zlup/Historic_Preservation/Publications/Armitage_Halsted_District.pdf
+
+## As built
+
+Phase A (2026-12-15, save version 50): all three packs as data, 82 building types (`chf-*`,
+`chb-*`, `chl-*`), every zone filled. Flats and cottages stand apart across 1.2 m gangways (side
+setback 0.6, no street wall) behind 4.5-5 m front yards, on raised basements with stoops; most
+greystone two-flats and three-flats and many brick ones carry an angled bay up the front, and the
+Queen Anne and greystone houses some turrets. The bungalow belt is one-storey brick hip-roof
+bungalows on 9 m lots with an angled (or square) front bay: bays now build on one-storey houses too
+(buildings.js massing). Two new wall materials: `greystone` (limestone laid rock-faced, short
+rough courses lit on top) and `terra-cotta` (a fine even grid of glazed cream blocks); both count
+as masonry for trim. The Loop: Chicago School offices round a light court, loft-stores with
+cast-iron fronts, base-and-tower skyscrapers stepped back with Art Deco crowns (32-44 floors), a
+steel-and-glass slab on a plaza and a glass supertall (60-80 floors, 280 m). Trees `green-ash`,
+`silver-maple`, `hackberry`, `bur-oak`. A new street lamp kind `cobra` (biome.streetLamps): a
+galvanised steel pole with an arm out to a cobra head, no wires, in all three packs (the wires run
+in the alleys). Eight presets, `MB.defaults.chicagoPacks`, migration 49. Test tests/chicago-packs.mjs.
+
+Still to do: stacked rear porches, alley garages on the alley, the Chicago window, the elevated
+railway and its stations, park fieldhouses, the landmarks.
