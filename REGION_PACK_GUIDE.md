@@ -261,5 +261,6 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
 - [ ] Better GFX: real buildings, close-level versions of every new structure, close screenshots
 - [ ] New materials painted at good resolution
 - [ ] Save version + migration, `?v=` bump, WORLD_FORMAT updated
+- [ ] Each pack filed under its country, region and city in `packPlaces` (defaults.js), a new region or country added to `PACK_REGIONS`, so the pack menus group it
 - [ ] Test file + README row, screenshots looked at, full suite passes
 - [ ] Docs updated, committed and pushed

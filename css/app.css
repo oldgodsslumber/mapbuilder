@@ -136,6 +136,13 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .lib-item { text-align: left; background: none; border: 1px solid transparent; color: var(--text); padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px; font: inherit; }
 .lib-item:hover { background: rgba(255, 255, 255, 0.05); }
 .lib-item.on { border-color: var(--accent); background: rgba(77, 163, 255, 0.12); }
+.lib-group { display: flex; flex-direction: column; gap: 3px; }
+.lib-group + .lib-group { margin-top: 2px; }
+.lib-group-h { text-align: left; background: none; border: none; color: var(--muted); padding: 6px 4px 3px; cursor: pointer; display: flex; align-items: center; gap: 6px; font: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.lib-group-h:hover { color: var(--text); }
+.lib-group-h em { margin-left: auto; font-style: normal; font-weight: 400; opacity: 0.7; }
+.lib-fold { width: 10px; }
+.lib-group .lib-item { padding-left: 18px; }
 .lib-edit { flex: 1; overflow: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 12px; }
 .lib-head { display: flex; gap: 8px; align-items: center; }
 .lib-name { flex: 1; font-size: 15px; font-weight: 600; }

@@ -2285,6 +2285,63 @@
   also('lv-strip', [['gas-station', 'commercial/low:1'], ['fast-food', 'commercial/low:1'], ['convenience-store', 'commercial/low:1'], ['warehouse', 'industrial/low:1'], ['distribution-center', 'industrial/high:2']]);
   also('lv-valley', [['dsw-desert-contemporary', 'residential/estate:1'], ['dsw-stucco-walkup', 'residential/high:1'], ['gas-station', 'commercial/low:2'], ['fast-food', 'commercial/low:2'], ['convenience-store', 'commercial/low:1'], ['bank', 'commercial/low:1,commercial/medium:1'], ['pharmacy', 'commercial/medium:1'], ['dsw-professional-office', 'office/low:1'], ['dsw-office-park', 'office/medium:2,office/high:1'], ['dsw-tire-shop', 'industrial/low:1'], ['warehouse', 'industrial/medium:1'], ['distribution-center', 'industrial/high:3']]);
   also('hnl-neighborhoods', [['hnw-harbor-warehouse', 'industrial/medium:2,industrial/high:2'], ['hnw-cannery', 'industrial/high:2'], ['bank', 'commercial/high:1']]);
+  // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
+  // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
+  // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
+  // listed in PACK_REGIONS order, packs without a city first, then by city.
+  const US = 'United States';
+  const PACK_REGIONS = {
+    [US]: ['Nationwide', 'New England', 'Mid-Atlantic', 'Midwest', 'South', 'Mountain West', 'Southwest', 'West Coast', 'Hawaii'],
+  };
+  const packPlaces = {};
+  const place = (region, city, ids) => ids.forEach((id) => (packPlaces[id] = { country: US, region, city: city || '' }));
+  place('Nationwide', '', ['dense-downtown', 'rural-farmland']);
+  place('New England', '', ['coastal-new-england', 'northeast-colonial']);
+  place('New England', 'Boston', ['bos-brick-rows', 'bos-three-deckers', 'bos-downtown']);
+  place('Mid-Atlantic', '', ['classic-northeast-urban']);
+  place('Mid-Atlantic', 'New York City', ['nyc-brownstone', 'nyc-outer-boroughs', 'nyc-manhattan-towers']);
+  place('Mid-Atlantic', 'Washington, DC', ['dc-rowhouse', 'dc-downtown', 'dc-federal']);
+  place('Midwest', '', ['suburban-midwest']);
+  place('Midwest', 'Chicago', ['chi-flats', 'chi-bungalow', 'chi-loop']);
+  place('South', '', ['southern-gulf']);
+  place('South', 'New Orleans', ['nola-quarter', 'nola-shotgun', 'nola-garden']);
+  place('Mountain West', 'Jackson Hole', ['jh-town', 'jh-valley', 'jh-village']);
+  place('Southwest', '', ['desert-southwest']);
+  place('Southwest', 'Las Vegas', ['lv-strip', 'lv-valley']);
+  place('West Coast', '', ['pacific-northwest']);
+  place('West Coast', 'Los Angeles', ['la-flats', 'la-downtown']);
+  place('West Coast', 'San Francisco', ['sf-rows', 'sf-downtown']);
+  place('West Coast', 'San Diego', ['sd-beach', 'sd-downtown']);
+  place('Hawaii', 'Honolulu', ['hnl-waikiki', 'hnl-neighborhoods']);
+  const OWN = { country: '', region: 'Your own packs', city: '' };
+  const packPlace = (b) => {
+    const own = b && b.place, def = b && packPlaces[b.id];
+    if (own && own.region) return { country: own.country || '', region: own.region, city: own.city || '' };
+    return def ? Object.assign({}, def) : Object.assign({}, OWN);
+  };
+  // packs -> [{country, region, label, packs: [biome]}], in display order. label is the region,
+  // prefixed with its country once the library holds packs from more than one country.
+  function packGroups(list) {
+    const countries = Object.keys(PACK_REGIONS);
+    const groups = new Map();
+    for (const b of list) {
+      const pl = packPlace(b), key = pl.country + '|' + pl.region;
+      if (!groups.has(key)) groups.set(key, { country: pl.country, region: pl.region, packs: [] });
+      groups.get(key).packs.push({ biome: b, city: pl.city });
+    }
+    const cRank = (c) => (c === '' ? 1e6 : countries.includes(c) ? countries.indexOf(c) : countries.length + c.charCodeAt(0));
+    const rRank = (g) => { const r = PACK_REGIONS[g.country] || []; return r.includes(g.region) ? r.indexOf(g.region) : r.length; };
+    const out = [...groups.values()].sort((a, b) => cRank(a.country) - cRank(b.country) || a.country.localeCompare(b.country) || rRank(a) - rRank(b) || a.region.localeCompare(b.region));
+    const many = new Set(out.map((g) => g.country).filter(Boolean)).size > 1;
+    for (const g of out) {
+      const cities = [];
+      g.packs.forEach((p) => p.city && !cities.includes(p.city) && cities.push(p.city));
+      g.packs = g.packs.filter((p) => !p.city).concat(...cities.map((c) => g.packs.filter((p) => p.city === c)));
+      g.label = many && g.country ? g.country + ' · ' + g.region : g.region;
+    }
+    return out;
+  }
+
   const autoZonePresets = [
     { id: 'ne-urban-res-medium', name: 'Classic Northeast urban · residential · medium', biome: 'classic-northeast-urban', use: 'residential', density: 'medium' },
     { id: 'ne-urban-res-high', name: 'Classic Northeast urban · residential · high', biome: 'classic-northeast-urban', use: 'residential', density: 'high' },
@@ -2396,6 +2453,10 @@
     dcPacks: ['dc-rowhouse', 'dc-downtown', 'dc-federal'],
     chicagoPacks: ['chi-flats', 'chi-bungalow', 'chi-loop'],
     nolaPacks: ['nola-quarter', 'nola-shotgun', 'nola-garden'],
+    PACK_REGIONS,
+    packPlaces,
+    packPlace,
+    packGroups,
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });

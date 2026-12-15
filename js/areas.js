@@ -224,9 +224,26 @@
       },
       subbar() {
         const ui = MB.ui;
-        return [
+        const kindChip = (k) => ui.chip([ui.swatch(k.color), k.name], curKind().id === k.id && !T.opts[ok + 'Erase'], (k.group ? k.group + ' · ' : '') + k.name, () => ((T.opts[ok + 'Kind'] = k.id), (T.opts[ok + 'Erase'] = false), T.saveOpts()));
+        const kindChips = () => {
+          const kinds = def.kinds(), groups = [...new Set(kinds.map((k) => k.group || ''))];
+          // a long grouped list (def.groupPick: the regional packs) shows one group at a time, the
+          // group of the kind in hand; choosing another group from the menu takes up its first kind
+          if (def.groupPick && groups.length > 1) {
+            const open = curKind().group || '';
+            const pick = (g) => {
+              const first = kinds.find((k) => (k.group || '') === g);
+              if (first) T.opts[ok + 'Kind'] = first.id;
+              T.opts[ok + 'Erase'] = false;
+              T.saveOpts();
+            };
+            return [ui.group(ui.select(open, groups.map((g) => [g, g || 'Other']), pick, { title: def.groupLabel || 'Group', class: 'group-pick' }), kinds.filter((k) => (k.group || '') === open).map(kindChip))];
+          }
           // kinds that name a group get a block of chips each, so a long list wraps tidily
-          ...[...new Set(def.kinds().map((k) => k.group || ''))].map((g) => ui.group(def.kinds().filter((k) => (k.group || '') === g).map((k) => ui.chip([ui.swatch(k.color), k.name], curKind().id === k.id && !T.opts[ok + 'Erase'], (k.group ? k.group + ' · ' : '') + k.name, () => ((T.opts[ok + 'Kind'] = k.id), (T.opts[ok + 'Erase'] = false), T.saveOpts()))))),
+          return groups.map((g) => ui.group(kinds.filter((k) => (k.group || '') === g).map(kindChip)));
+        };
+        return [
+          ...kindChips(),
           ui.group(ui.optChip('Brush', ok + 'Mode', 'brush', 'Paint with a round brush'), ui.optChip('Polygon', ok + 'Mode', 'polygon', 'Click out a polygon'), ui.chip('Erase', T.opts[ok + 'Erase'], 'Erase instead of paint (or hold Shift)', () => ((T.opts[ok + 'Erase'] = !T.opts[ok + 'Erase']), T.saveOpts()))),
           T.opts[ok + 'Mode'] === 'brush' ? ui.optSlider('Size', 'brushRadius', def.tool.brushMin || 2, 200, 1, (v) => v * 2 + ' m') : null,
           ...(def.tool.subbarExtra ? def.tool.subbarExtra() : []),

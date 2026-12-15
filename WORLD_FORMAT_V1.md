@@ -591,7 +591,10 @@ mesh, material or prefab:
 **styleLibrary** (in `world.json`) is the editor's full catalogue:
 - `biomes`: regional packs with their palettes. A palette entry whose `v` starts with `@`
   (`{"v": "@red-brick", "w": 4}`) names a shared material in `sharedPalettes` and stands for all
-  its colours at that weight, shared out as the palette weights them;
+  its colours at that weight, shared out as the palette weights them. A pack may carry
+  `place: {country, region, city}`, where the editor files it in its menus (a library pack without
+  one is filed by its id; an unfiled pack of the user's own goes under "Your own packs"). It only
+  sorts menus and changes nothing on the map;
 - `buildingTypes`: sizes, floors, setbacks, fill rules;
 - `roadTypes`: the default widths, lanes and speed limit behind each `roadType`;
 - `autoZonePresets`.

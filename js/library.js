@@ -15,7 +15,7 @@
     { id: 'autoZonePresets', name: 'Auto-zone presets', one: 'preset', prefix: 'preset-' },
   ];
   const pathOf = (tab) => 'styleLibrary.' + tab;
-  const state = { tab: 'roadTypes', id: null, modal: null, root: null };
+  const state = { tab: 'roadTypes', id: null, modal: null, root: null, folded: {}, shown: {} };
 
   // ---- what uses an entry (so deleting can't leave the map pointing at nothing) --------------
 
@@ -54,6 +54,7 @@
   function add(tab, source) {
     const def = TABS.find((t) => t.id === tab);
     const item = source ? Object.assign(U.clone(source), { name: source.name + ' copy' }) : fresh(tab);
+    if (tab === 'biomes' && source && !item.place) item.place = MB.defaults.packPlace(source); // a copy files where its source does
     item.id = D.uid(def.prefix, pathOf(tab));
     D.transact('Add ' + def.one, () => D.add(pathOf(tab), item));
     state.id = item.id;
@@ -217,6 +218,18 @@
       color.addEventListener('change', () => update(tab, b.id, { color: color.value }));
       return [
         section('Map', row('Region tint', color, 'colour of this pack\'s regions on the map')),
+        (() => {
+          // where the pack is filed in every pack picker: country > region > city
+          const pl = MB.defaults.packPlace(b);
+          const setPlace = (k, v) => update(tab, b.id, { place: Object.assign({}, pl, { [k]: v }) }, 'Change where the pack is filed');
+          const regions = [...new Set([...Object.values(MB.defaults.PACK_REGIONS).flat(), ...D.list(pathOf('biomes')).map((x) => MB.defaults.packPlace(x).region)])];
+          const list = h('datalist', { id: 'pack-regions' }, regions.map((r) => h('option', { value: r })));
+          return section('Filed under',
+            h('div', { class: 'note' }, 'Where this pack sits in the pack menus and lists, grouped by region.'),
+            row('Country', ui.text(pl.country, (v) => setPlace('country', v), { placeholder: 'United States' })),
+            row('Region', (() => { const t = ui.text(pl.region, (v) => v && setPlace('region', v)); t.setAttribute('list', 'pack-regions'); return t; })()), list,
+            row('City', ui.text(pl.city, (v) => setPlace('city', v), { placeholder: 'none: a region-wide pack' })));
+        })(),
         h('div', { class: 'lib-cols' },
           weighted(tab, b, 'wallColors', 'color', 'Wall colours'),
           weighted(tab, b, 'roofColors', 'color', 'Roof colours'),
@@ -267,7 +280,7 @@
           h('div', { class: 'wlist' }, fills.map((f, i) => h('div', { class: 'wrow' },
             ui.select(f.use, Z.pickUses(f.use), (v) => setFill(i, { use: v })),
             ui.select(f.density, Z.DENSITIES.map((d) => [d, d + ' density']), (v) => setFill(i, { density: v })),
-            ui.select(f.biome || '', [['', 'any regional pack'], ...D.list('styleLibrary.biomes').map((b) => [b.id, 'only ' + b.name])], (v) => setFill(i, { biome: v || undefined })),
+            ui.select(f.biome || '', [['', 'any regional pack'], ...ui.packOptions(D.list('styleLibrary.biomes'), (b) => 'only ' + b.name)], (v) => setFill(i, { biome: v || undefined })),
             ui.num(f.w, { min: 1, max: 20, step: 1, title: 'Weight' }, (v) => setFill(i, { w: U.clamp(Math.round(v || 1), 1, 20) })),
             h('button', { class: 'mini', title: 'Remove', onclick: () => set({ fills: fills.filter((x, j) => j !== i) }) }, '×')))),
           h('button', { class: 'btn small', onclick: () => set({ fills: [...fills, { use: 'residential', density: 'low', w: 1 }] }) }, '+ Add')),
@@ -283,7 +296,7 @@
       const set = (patch) => update(tab, p.id, patch);
       return [
         section('What new roads get',
-          row('Regional pack', ui.select(p.biome || '', [['', 'Whatever regional pack is under the road'], ...D.list(pathOf('biomes')).map((b) => [b.id, b.name])], (v) => set({ biome: v || null }))),
+          row('Regional pack', ui.select(p.biome || '', [['', 'Whatever regional pack is under the road'], ...ui.packOptions(D.list(pathOf('biomes')))], (v) => set({ biome: v || null }))),
           row('Zone use', ui.select(p.use, Z.pickUses(p.use), (v) => set({ use: v }))),
           row('Density', ui.select(p.density, Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)]), (v) => set({ density: v })))),
         h('div', { class: 'note' }, 'Turn on Auto-zone in the Road tool and pick a preset: each road you draw zones both sides and fills with buildings in one step.'),
@@ -292,6 +305,25 @@
   };
 
   // ---- the window ----------------------------------------------------------------------------
+
+  // The list beside the editor. Regional packs and auto-zone presets come grouped by region under
+  // headers that fold; a tab opens with only the group holding the selected entry unfolded.
+  function listOf(tab, items, cur, swatchOf) {
+    const item = (i) => h('button', { class: 'lib-item' + (cur && i.id === cur.id ? ' on' : ''), onclick: () => ((state.id = i.id), render()) }, swatchOf(i), i.name);
+    const groups = tab === 'biomes' ? MB.defaults.packGroups(items).map((g) => ({ label: g.label, items: g.packs.map((p) => p.biome) }))
+      : tab === 'autoZonePresets' ? ui.groupByPack(items, (p) => p.biome) : null;
+    if (!groups || groups.length < 2) return items.map(item);
+    const folded = (state.folded[tab] = state.folded[tab] || new Set(groups.filter((g) => !g.items.includes(cur)).map((g) => g.label)));
+    // a newly selected entry (picked elsewhere, added, duplicated) unfolds its group
+    if (cur && state.shown[tab] !== cur.id) groups.forEach((g) => g.items.includes(cur) && folded.delete(g.label));
+    state.shown[tab] = cur && cur.id;
+    return groups.map((g) => {
+      const shut = folded.has(g.label);
+      return h('div', { class: 'lib-group' + (shut ? ' shut' : '') },
+        h('button', { class: 'lib-group-h', title: shut ? 'Show' : 'Hide', onclick: () => (shut ? folded.delete(g.label) : folded.add(g.label), render()) }, h('span', { class: 'lib-fold' }, shut ? '▸' : '▾'), h('span', { class: 'lib-group-name' }, g.label), h('em', null, String(g.items.length))),
+        shut ? null : g.items.map(item));
+    });
+  }
 
   function render() {
     if (!state.root || !state.root.isConnected) return;
@@ -306,7 +338,7 @@
       h('div', { class: 'lib-tabs' }, TABS.map((t) => h('button', { class: 'chip' + (t.id === tab ? ' on' : ''), onclick: () => ((state.tab = t.id), (state.id = null), render()) }, t.name))),
       h('div', { class: 'lib-main' },
         h('div', { class: 'lib-list' },
-          items.map((i) => h('button', { class: 'lib-item' + (cur && i.id === cur.id ? ' on' : ''), onclick: () => ((state.id = i.id), render()) }, swatchOf(i), i.name)),
+          listOf(tab, items, cur, swatchOf),
           h('button', { class: 'btn small', onclick: () => add(tab) }, '+ New ' + def.one)),
         cur ? h('div', { class: 'lib-edit' },
           h('div', { class: 'lib-head' },

@@ -1275,7 +1275,7 @@
         colorRow(d, 'wallColor', 'Wall colour'),
         colorRow(d, 'roofColor', 'Roof colour'),
         colorRow(d, 'trimColor', 'Trim colour'),
-        row('Preview in', ui.select(state.biome || D.world.meta.baseBiome, D.list(B.BIOMES).map((x) => [x.id, x.name]), (v) => ((state.biome = v), render())), 'regional pack')),
+        row('Preview in', ui.select(state.biome || D.world.meta.baseBiome, MB.ui.packOptions(D.list(B.BIOMES)), (v) => ((state.biome = v), render())), 'regional pack')),
       res ? h('div', { class: 'note' }, `${Math.round(Math.abs(P.area(d.footprint)))} m² main footprint · ${1 + (d.sections || []).length} part${(d.sections || []).length ? 's' : ''} · ${r1(Math.max(d.floors * fhOf(d, d), ...(d.sections || []).map((s) => B.sectionBase(d, s) + s.floors * fhOf(d, s))))} m to the highest eaves`) : null,
     ];
   }

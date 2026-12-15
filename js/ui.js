@@ -33,8 +33,31 @@
     return h('input', Object.assign({ type: 'number', value: value == null ? '' : value, onchange: (e) => onchange(e.target.value === '' ? null : +e.target.value) }, opts || {}));
   };
   UI.text = (value, onchange, opts) => h('input', Object.assign({ type: 'text', value: value || '', onchange: (e) => onchange(e.target.value.trim()) }, opts || {}));
-  UI.select = (value, options, onchange, attrs) =>
-    h('select', Object.assign({ onchange: (e) => onchange(e.target.value) }, attrs || {}), options.map((o) => (Array.isArray(o) ? o : [o, o])).map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
+  // options: [value, label] pairs or bare values; an entry {group, options} becomes an <optgroup>
+  UI.select = (value, options, onchange, attrs) => {
+    const opt = (o) => {
+      if (o && !Array.isArray(o) && typeof o === 'object') return h('optgroup', { label: o.group }, o.options.map(opt));
+      const [v, label] = Array.isArray(o) ? o : [o, o];
+      return h('option', { value: v, selected: v === value }, label);
+    };
+    return h('select', Object.assign({ onchange: (e) => onchange(e.target.value) }, attrs || {}), options.map(opt));
+  };
+  // A list of regional packs as select options, one optgroup per region (MB.defaults.packGroups).
+  // label(biome) words each option; the pack's own name by default.
+  // Anything tied to a regional pack (auto-zone presets: item.biome), grouped as its pack is:
+  // -> [{label, items}], items with no pack first under anyLabel, in the packs' display order.
+  UI.groupByPack = (items, biomeOf, anyLabel) => {
+    const packs = MB.doc.list('styleLibrary.biomes'), at = new Map();
+    MB.defaults.packGroups(packs).forEach((g, gi) => g.packs.forEach((p, pi) => at.set(p.biome.id, [gi, pi, g.label])));
+    const out = new Map();
+    const key = (it) => { const b = biomeOf(it); return !b ? [-1, 0, anyLabel || 'Any regional pack'] : at.get(b) || [1e6, 0, 'Other']; };
+    items.map((it, i) => [key(it), i, it]).sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1] || a[1] - b[1]).forEach(([k, , it]) => {
+      if (!out.has(k[2])) out.set(k[2], []);
+      out.get(k[2]).push(it);
+    });
+    return [...out].map(([label, its]) => ({ label, items: its }));
+  };
+  UI.packOptions = (packs, label) => MB.defaults.packGroups(packs).map((g) => ({ group: g.label, options: g.packs.map((p) => [p.biome.id, label ? label(p.biome) : p.biome.name]) }));
   UI.chip = (label, on, title, fn, extraClass) => h('button', { class: 'chip' + (on ? ' on' : '') + (extraClass ? ' ' + extraClass : ''), title, onclick: fn }, label);
   // A chip bound to a tool option: clicking sets T.opts[key] = value.
   UI.optChip = (label, key, value, title) => UI.chip(label, T.opts[key] === value, title, () => ((T.opts[key] = value), T.saveOpts()));

@@ -2451,7 +2451,7 @@
       const biomes = new Set(list.map((b) => b.resolved && b.resolved.biome));
       const biomeLocked = list.every((b) => b.overrides && b.overrides.biome);
       out.push(h('div', { class: 'field prop' }, h('span', null, 'Regional pack'), h('span', { class: 'propctl' },
-        ui.select(biomes.size === 1 ? [...biomes][0] : '', [...(biomes.size === 1 ? [] : [['', 'Mixed']]), ...D.list(BIOMES).map((b) => [b.id, b.name])], (v) => v && B.setOverride(list, 'biome', v)),
+        ui.select(biomes.size === 1 ? [...biomes][0] : '', [...(biomes.size === 1 ? [] : [['', 'Mixed']]), ...ui.packOptions(D.list(BIOMES))], (v) => v && B.setOverride(list, 'biome', v)),
         h('button', { class: 'mini' + (biomeLocked ? ' on' : ''), title: biomeLocked ? 'Set by hand. Click to inherit the regional pack from the zone or region again.' : 'Inherited from the zone or regional pack region. Click to pin it.', html: ui.icon(biomeLocked ? 'lock' : 'unlock', 16), onclick: () => B.setLock(list, 'biome', !biomeLocked) }))));
       if (one) out.push(ui.field('Seed', ui.num(one.seed, { min: 0, step: 1 }, (v) => v != null && D.transact('Set seed', () => D.update(BUILD, one.id, { seed: Math.round(v) })))));
       out.push(ui.actions([h('button', { class: 'btn primary', title: 'Roll a new seed: new colour, windows, roof, floors and setback. Locked properties stay. (R)', onclick: () => B.randomize(list) }, 'Randomize (R)'), ui.deleteBtn()]));
@@ -2497,7 +2497,7 @@
         const set = (patch) => D.transact('Change zone', () => Z.retype(zone, patch));
         out.push(ui.field('Zone use', ui.select(zone.use, Z.pickUses(zone.use), (v) => set({ use: v }))));
         out.push(ui.field('Density', ui.select(zone.density, Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)]), (v) => set({ density: v }))));
-        out.push(ui.field('Zone regional pack', ui.select(zone.biome || '', [['', 'From the regional pack region'], ...D.list(BIOMES).map((x) => [x.id, x.name])], (v) => set({ biome: v || null }))));
+        out.push(ui.field('Zone regional pack', ui.select(zone.biome || '', [['', 'From the regional pack region'], ...MB.ui.packOptions(D.list(BIOMES))], (v) => set({ biome: v || null }))));
         out.push(ui.note(zone.single ? 'A single lot: it keeps its own size and use, whatever is zoned beside it.' : 'Zone settings apply to every lot in this stretch of zoning along the street.'));
         if (!zone.single) out.push(ui.actions([h('button', { class: 'btn', title: 'Give this lot a zone of its own: it keeps its size, and you can set its use and density apart from its neighbours', onclick: () => D.transact('Make single lot', () => Z.makeSingle(l)) }, 'Make this a single lot')]));
       }
@@ -2758,7 +2758,9 @@
 
   MB.areas.define({
     id: 'biomes', name: 'Regional packs', order: 15, path: 'biomeRegions', field: 'biome', idPrefix: 'b', optKey: 'biome', alpha: 0.2, fieldLabel: 'Regional pack',
-    kinds: () => D.list(BIOMES).map((b) => ({ id: b.id, name: b.name, color: b.color, edge: b.color })),
+    // one region of packs at a time in the brush's bar, chosen from a menu (areas.js groupPick)
+    groupPick: true, groupLabel: 'Region',
+    kinds: () => MB.defaults.packGroups(D.list(BIOMES)).flatMap((g) => g.packs.map(({ biome: b }) => ({ id: b.id, name: b.name, color: b.color, edge: b.color, group: g.label }))),
     make: (biome) => ({ biome }),
     tool: {
       id: 'biome', name: 'Regional pack brush', short: 'Region', key: 'i', group: 'nature',
@@ -2767,7 +2769,7 @@
         const ui = MB.ui;
         return [
           ui.title('Regional packs'),
-          ui.field('Everywhere else', ui.select(D.world.meta.baseBiome, D.list(BIOMES).map((b) => [b.id, b.name]), (v) => D.transact('Change base regional pack', () => D.update('meta', null, { baseBiome: v })))),
+          ui.field('Everywhere else', ui.select(D.world.meta.baseBiome, ui.packOptions(D.list(BIOMES)), (v) => D.transact('Change base regional pack', () => D.update('meta', null, { baseBiome: v })))),
           ui.note('Every point belongs to exactly one regional pack: a painted region, or the base pack where nothing is painted. Buildings and trees take their look from it unless a zone or the building itself overrides it.'),
         ];
       },
@@ -2796,7 +2798,7 @@
       ...baseSubbar.call(this),
       ui.group(
         ui.chip('Auto-zone', T.opts.autoZone, 'Zone both sides of each new road and fill the lots with buildings', () => ((T.opts.autoZone = !T.opts.autoZone), T.saveOpts())),
-        T.opts.autoZone && p ? ui.select(p.id, presets.map((x) => [x.id, x.name]), (v) => ((T.opts.autoZonePreset = v), T.saveOpts())) : null),
+        T.opts.autoZone && p ? ui.select(p.id, ui.groupByPack(presets, (x) => x.biome).map((g) => ({ group: g.label, options: g.items.map((x) => [x.id, x.name]) })), (v) => ((T.opts.autoZonePreset = v), T.saveOpts())) : null),
     ];
   };
 })();
