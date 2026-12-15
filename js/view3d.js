@@ -3064,6 +3064,7 @@
         const c = P.centroid(roofPoly);
         geo.box(c[0], top + 0.7, -c[1], 1.1, 0.6, 0.8, 0.3, col(0x9aa0a6));
       }
+      if (r.features.includes('water-tower') && !b._sec) peak = Math.max(peak, waterTower(geo, b, r, roofPoly, top + 0.12));
     } else if (r.features.includes('chimney') && r.ridge) {
       const p = [r.ridge[0][0] * 0.7 + r.ridge[1][0] * 0.3, r.ridge[0][1] * 0.7 + r.ridge[1][1] * 0.3];
       chimney(geo, b, r, p, top, peak, wallCol);
@@ -3226,6 +3227,7 @@
         }
       }
     }
+    if (r.features.includes('fire-escape') && !b._sec) fireEscapes(geo, b, r, fp, z0, fh, top);
     // porches, awnings, carports and garages chosen in the building's yard options (yard.js)
     const ex = MB.yard && !b._sec ? MB.yard.extras(b) : null;
     porchCovers.set(b, ex ? ex.covers : null);
@@ -3546,6 +3548,112 @@
       if (turn / (la * ld) < 0.34) continue; // (hardly a corner: a joint along a curved wall)
       geo.box(c[0], (za + zb) / 2, -c[1], 0.075, (zb - za) / 2, 0.075, Math.atan2(-(c[1] - a[1]) / la, (c[0] - a[0]) / la), k);
     }
+  }
+  // A New York walk-up's iron fire escape on the front wall: a balcony at every floor above the
+  // ground one, stairs zigzagging between them and a drop ladder hanging under the lowest. One on a
+  // narrow front, two on a wide one. Far off (lowDetail) just the balconies.
+  const IRON = [[0x1f2124, 5], [0x2b3a30, 2], [0x3b2a26, 1], [0x3a3d42, 1]];
+  function fireEscapes(geo, b, r, fp, z0, fh, top) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 5) return;
+    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
+    const rng = B.rng(b.seed, 'fire-escape'), k = col(B.pick(rng, IRON.map(([v, w]) => ({ v, w }))));
+    const n = len >= 18 ? 2 : 1, W = Math.min(4.8, len * (n === 2 ? 0.3 : 0.55)), D = 1.1, rail = 0.95, bar = 0.025;
+    const at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d]; // u along the wall, d out from it
+    const box = (u, d, z, hu, hz, hd) => {
+      const c = at(u, d);
+      geo.box(c[0], z, -c[1], hu, hz, hd, ang, k);
+    };
+    const ribbon = (a, b2, c, d) => {
+      // a flight of stairs: a slanted strip seen from both sides
+      geo.quad(a, b2, c, d, k);
+      geo.quad(a, d, c, b2, k);
+    };
+    for (let e = 0; e < n; e++) {
+      const mid = n === 2 ? len * (e ? 0.72 : 0.28) : len * (0.38 + rng() * 0.24);
+      const u0 = mid - W / 2, u1 = mid + W / 2;
+      const levels = [];
+      for (let f = 1; f < r.floors; f++) {
+        const zf = z0 + f * fh - 0.06;
+        if (zf > top - 1.6) break;
+        levels.push(zf);
+      }
+      levels.forEach((zf, i) => {
+        box(mid, D / 2 + 0.02, zf, W / 2, 0.04, D / 2); // the balcony floor
+        if (lowDetail) return;
+        box(mid, D - 0.01, zf + rail, W / 2, bar, bar); // top rail along the front
+        box(mid, D - 0.01, zf + rail * 0.5, W / 2, bar * 0.8, bar * 0.8); // middle rail
+        for (const u of [u0 + bar, u1 - bar]) {
+          box(u, D / 2 + 0.02, zf + rail, bar, bar, D / 2); // top rail at each end
+          box(u, D - 0.01, zf + rail / 2, bar, rail / 2, bar); // corner post
+        }
+        // a few balusters along the front, so it reads as railing and not a pipe
+        const nb = Math.max(2, Math.round(W / 0.6));
+        for (let j = 1; j < nb; j++) box(u0 + (W * j) / nb, D - 0.01, zf + rail / 2, 0.012, rail / 2, 0.012);
+        const up = levels[i + 1];
+        if (up != null) {
+          // stairs up to the next balcony along the outer half, turning back each floor
+          const fwd = i % 2 === 0, ua = fwd ? u0 + 0.35 : u1 - 0.35, ub = fwd ? u1 - 0.35 : u0 + 0.35;
+          const w = (u, d, z) => {
+            const c = at(u, d);
+            return [c[0], z, -c[1]];
+          };
+          ribbon(w(ua, D * 0.5, zf + 0.04), w(ub, D * 0.5, up), w(ub, D - 0.08, up), w(ua, D - 0.08, zf + 0.04));
+        }
+      });
+      if (levels.length && !lowDetail) {
+        // the drop ladder hung under the lowest balcony, its foot well clear of the sidewalk
+        const zl = levels[0], ub = u1 - 0.45, zb = Math.max(z0 + 2.4, zl - 2.4);
+        for (const s of [-0.22, 0.22]) box(ub + s, D * 0.75, (zl + zb) / 2, bar, (zl - zb) / 2, bar);
+        for (let z = zb + 0.3; z < zl - 0.1; z += 0.35) box(ub, D * 0.75, z, 0.22, 0.012, 0.012);
+      }
+    }
+  }
+  // A rooftop water tank: a cedar barrel bound with steel hoops under a cone roof, on a steel stand,
+  // toward the back of the roof. Returns the height of its tip.
+  const CEDAR = [[0x6e5a45, 3], [0x7d6a52, 2], [0x5e4e3e, 2], [0x8a7a66, 1]];
+  function waterTower(geo, b, r, poly, zr) {
+    const rng = B.rng(b.seed, 'water-tower'), wood = col(B.pick(rng, CEDAR.map(([v, w]) => ({ v, w }))));
+    const steel = col(0x2a2c30), size = Math.sqrt(Math.abs(P.area(poly)));
+    const rad = U.clamp(size * 0.09, 1.5, 2.6) * (0.9 + rng() * 0.2), hb = rad * (1.7 + rng() * 0.4), stand = 2.4 + rng() * 1.6;
+    const c0 = P.centroid(poly), fd = r.frontDir || [0, 0], side = [-fd[1], fd[0]], sv = (rng() - 0.5) * size * 0.4;
+    const inside = (x, y) => {
+      let s = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) s = !s;
+      }
+      return s;
+    };
+    // back from the middle, clear of the edge by the tank's size; else the middle of the roof
+    let c = c0;
+    for (const back of [0.28, 0.18, 0.08]) {
+      const t = [c0[0] - fd[0] * size * back + side[0] * sv, c0[1] - fd[1] * size * back + side[1] * sv];
+      if ([0, 1, 2, 3].every((a) => inside(t[0] + Math.cos(a * 1.571) * (rad + 0.6), t[1] + Math.sin(a * 1.571) * (rad + 0.6)))) {
+        c = t;
+        break;
+      }
+    }
+    const zt = zr + stand, zb = zt + hb;
+    for (let a = 0; a < 4; a++) {
+      const ox = Math.cos(a * 1.571 + 0.785) * rad * 0.75, oy = Math.sin(a * 1.571 + 0.785) * rad * 0.75;
+      geo.box(c[0] + ox, (zr + zt) / 2, -(c[1] + oy), 0.1, stand / 2, 0.1, 0, steel); // a leg
+    }
+    if (!lowDetail) {
+      for (const s of [-1, 1]) geo.box(c[0], zr + stand * 0.45, -c[1], rad * 0.75 * 1.414, 0.04, 0.04, s * 0.785, steel); // ties across the legs
+    }
+    cyl(geo, c[0], c[1], zt - 0.18, zt, rad + 0.25, 12, steel, steel); // the deck it sits on
+    cyl(geo, c[0], c[1], zt, zb, rad, 14, wood, null);
+    if (!lowDetail) for (let h = 0.15; h < 1; h += 0.28) cyl(geo, c[0], c[1], zt + hb * h, zt + hb * h + 0.07, rad + 0.03, 14, steel, null); // hoops
+    // the cone roof, with a little lip past the barrel
+    const ro = rad + 0.12, apex = w3(c[0], c[1], zb + rad * 0.55), m = 14, roofK = shadeRgb(wood, 0.82);
+    for (let i = 0; i < m; i++) {
+      const a0 = (i / m) * 2 * Math.PI, a1 = ((i + 1) / m) * 2 * Math.PI;
+      geo.tri(w3(c[0] + ro * Math.cos(a1), c[1] - ro * Math.sin(a1), zb), w3(c[0] + ro * Math.cos(a0), c[1] - ro * Math.sin(a0), zb), apex, i % 2 ? shadeRgb(roofK, 0.94) : roofK);
+    }
+    return zb + rad * 0.55 + 0.4;
   }
   // the top of a flat-roofed wall: a deep cornice on masonry and boards, a slim metal coping on
   // glass and panels and a plain one on warehouses

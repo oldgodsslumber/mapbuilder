@@ -68,12 +68,46 @@ const sides = await W(() => {
   return { rows: rows.length, touching };
 });
 check('brownstone row houses touch their neighbours', sides.rows > 4 && sides.touching / sides.rows > 0.6, sides);
+const feats = await W(() => {
+  const by = {}, stray = [];
+  for (const b of MB.doc.list('buildings')) {
+    if (!b.resolved) continue;
+    const f = b.resolved.features || [], e = (by[b.buildingType] = by[b.buildingType] || { n: 0, fe: 0, wt: 0 });
+    e.n++;
+    if (f.includes('fire-escape')) e.fe++;
+    if (f.includes('water-tower')) e.wt++;
+    if ((f.includes('fire-escape') || f.includes('water-tower')) && !/^ny[cot]-/.test(b.buildingType)) stray.push(b.buildingType);
+    if (f.includes('fire-escape') && b.resolved.floors < 4) stray.push(b.buildingType + ' low');
+  }
+  return { by, stray };
+});
+const share = (id, k) => (feats.by[id] ? feats.by[id][k] / feats.by[id].n : 0);
+check('most tenements have a fire escape down the front', share('nyc-tenement', 'fe') > 0.7, feats.by['nyc-tenement']);
+check('most prewar apartment houses have a water tower', share('nyc-prewar-apartments', 'wt') > 0.6 && share('nyt-prewar-apartments', 'wt') > 0.6, [feats.by['nyc-prewar-apartments'], feats.by['nyt-prewar-apartments']]);
+check('row houses and Outer Boroughs houses have neither', ['nyc-brownstone-row', 'nyo-tudor-house', 'nyo-brick-row'].every((id) => !feats.by[id] || (!feats.by[id].fe && !feats.by[id].wt)));
+check('no fire escape or water tower outside the New York types, nor a fire escape under four storeys', !feats.stray.length, feats.stray.slice(0, 5));
 
 // pictures: each pack's housing streets, and the towers
 await W(() => { MB.view3d.setMode('full'); });
 for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
-for (const [name, x, y, d, yaw, pitch] of [['brownstone', -700, 620, 120, 160, -28], ['brownstone-high', -700, 480, 200, 160, -24], ['outer', -100, 620, 120, 160, -28], ['towers', 500, -360, 520, 160, -14], ['brownstone-shops', -700, 200, 140, 160, -24]]) {
-  await W(([x, y, d, yaw, pitch]) => MB.view3d.lookAt(x, y, d, yaw, pitch), [x, y, d, yaw, pitch]);
+for (const [name, x, y, d, yaw, pitch, lift] of [['brownstone', -700, 620, 120, 160, -28], ['brownstone-high', -700, 480, 200, 160, -24], ['outer', -100, 620, 120, 160, -28], ['towers', 500, -360, 520, 160, -14], ['brownstone-shops', -700, 200, 140, 160, -24], ['water-towers', -760, 480, 90, 200, -30], ...(await W(() => {
+  // close up on the fronts of tenements with fire escapes, seen from across the street at a slant
+  // (yaw 0 looks north)
+  const D = MB.doc, out = [];
+  for (const b of D.list('buildings')) {
+    const r = b.resolved;
+    if (out.length >= 2 || !r || !['nyc-tenement', 'nyt-walkup'].includes(b.buildingType) || !(r.features || []).includes('fire-escape') || !r.frontDir) continue;
+    if (out.length && out[0][0] === b.buildingType) continue;
+    const c = MB.poly.centroid(r.footprint), fd = r.frontDir, yaw = (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 25;
+    const fp = r.footprint, dep = Math.max(...fp.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
+    out.push([b.buildingType, c[0] + fd[0] * dep, c[1] + fd[1] * dep, 13, yaw, -4, 9]);
+  }
+  return out.map((o, i) => ['fire-escapes' + (i ? '-b' : '')].concat(o.slice(1)));
+}))]) {
+  await W(([x, y, d, yaw, pitch, lift]) => {
+    MB.view3d.lookAt(x, y, d, yaw, pitch);
+    if (lift) MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + lift })); // pivot up the wall
+  }, [x, y, d, yaw, pitch, lift]);
   for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
   await sleep(400);
   await shot('nyc-' + name + '.png');
@@ -89,4 +123,15 @@ const mig = await W(() => {
   return { biomes: m.styleLibrary.biomes.filter((b) => b.id.startsWith('nyc-')).length, types: m.styleLibrary.buildingTypes.filter((t) => /^ny[cot]-/.test(t.id)).length, version: m.version };
 });
 check('a map from before the NYC packs gets all three and their types', mig.biomes === 3 && mig.types > 30, mig);
+// a map saved with the packs but before fire escapes takes the odds, unless a type set its own
+const mig2 = await W(() => {
+  const w = MB.doc.newWorld('old35');
+  w.version = 35;
+  for (const t of w.styleLibrary.buildingTypes) if (t.odds) { delete t.odds.fireEscape; delete t.odds.waterTower; }
+  w.styleLibrary.buildingTypes.find((t) => t.id === 'nyt-walkup').odds.fireEscape = 0.1; // set by hand
+  w.buildings = [{ id: 'b1', buildingType: 'nyc-tenement', lot: 'x', seed: 1 }];
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), T = (id) => m.styleLibrary.buildingTypes.find((t) => t.id === id).odds;
+  return { tenement: T('nyc-tenement'), walkup: T('nyt-walkup').fireEscape, row: T('nyc-brownstone-row'), relook: !!m.pendingRelook, version: m.version };
+});
+check('a map from before fire escapes gets their odds and looks again', mig2.tenement.fireEscape === 0.9 && mig2.tenement.waterTower === 0.35 && mig2.walkup === 0.1 && mig2.row.fireEscape == null && mig2.relook && mig2.version === 36, mig2);
 await t.done();

@@ -1471,6 +1471,10 @@
     if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < (od.dormers != null ? od.dormers : 0.3) && (residential || od.dormers != null)) feats.push('dormers');
     if (B.flatRoof(roof) && fr() < 0.6) feats.push('ac-units');
     if (od.cupola && !B.flatRoof(roof) && fr() < od.cupola) feats.push('cupola'); // (a mill's stair tower too)
+    // a New York walk-up's iron fire escape down the front, and a wooden water tank on the roof of
+    // anything tall enough to need its own water pressure (odds only types that have them set)
+    if (od.fireEscape && r.floors >= 4 && fr() < od.fireEscape) feats.push('fire-escape');
+    if (od.waterTower && B.flatRoof(roof) && r.floors >= 5 && fr() < od.waterTower) feats.push('water-tower');
     // the pieces only this kind of building has
     const ch = B.character(type);
     if (ch === 'church') feats.push('steeple');
@@ -1588,7 +1592,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'portico', 'chimney', 'ac-units'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };

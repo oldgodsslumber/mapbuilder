@@ -124,5 +124,11 @@ Built ahead of the time periods foundation, all three packs as data on today's e
   apartment houses, garden apartments, department stores), not only high density industrial.
 - Test: tests/nyc-packs.mjs.
 
-Not yet: fire escapes, water towers (B); areaways, courtyard footprints, street wall (C);
+Phase B (2026-12-14, save version 36): features `fire-escape` (front wall, a balcony per floor
+above the ground one, zigzag stairs, drop ladder; two on a front of 18 m or more; balconies only
+far off) and `water-tower` (cedar tank, hoops, cone roof, steel stand, toward the back of a flat
+roof). Rolled from type odds `fireEscape` (4+ floors) and `waterTower` (flat roof, 5+ floors), set
+on 21 New York types; the designer can tick either. Migration 35 gives saved maps the odds.
+
+Not yet: areaways, courtyard footprints, street wall (C);
 garage-under rows, el shops, semi-detached pairs (D); multiple setbacks, cast-iron fronts (E).

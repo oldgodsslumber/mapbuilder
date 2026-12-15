@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 35;
+  const VERSION = 36;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -85,6 +85,25 @@
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 35 -> 36: fire escapes and rooftop water towers. The New York types still as they were built
+    // in take the new odds (odds.fireEscape, odds.waterTower), unless they already set their own.
+    // Buildings of those types are resolved again so they get them.
+    35(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const touched = new Set();
+      for (const d of MB.defaults.styleLibrary().buildingTypes) {
+        const o = d.odds || {};
+        if (o.fireEscape == null && o.waterTower == null) continue;
+        const t = lib.buildingTypes.find((x) => x.id === d.id);
+        if (!t) continue;
+        t.odds = Object.assign({}, t.odds || {});
+        if (o.fireEscape != null && t.odds.fireEscape == null) t.odds.fireEscape = o.fireEscape;
+        if (o.waterTower != null && t.odds.waterTower == null) t.odds.waterTower = o.waterTower;
+        touched.add(t.id);
+      }
+      if ((w.buildings || []).some((b) => touched.has(b.buildingType))) w.pendingRelook = true;
+    },
     // 34 -> 35: the New York City packs (NYC Brownstone & Prewar, NYC Outer Boroughs, NYC Manhattan
     // Towers) and their building types, street trees and auto-zone presets. Nothing in the map uses
     // them yet, so nothing is laid out again.
