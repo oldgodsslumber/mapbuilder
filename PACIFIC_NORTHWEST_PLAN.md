@@ -58,7 +58,14 @@ podium. Old Portland R5 lots are 50 × 100 ft; houses stay at two storeys and a 
 - The test is `tests/pacific-northwest.mjs`, built on the shared `tests/lib-rebuilt-pack.mjs`.
 - **Still to do:** ~~landmarks~~ (done, below), signature transport: ~~light rail~~ (done 2026-12-15:
   `transit: { streetcar: 'max' }`, a white articulated low-floor car with a blue stripe under its
-  pantograph on any light-rail line in the pack; tests/transit.mjs; migration 62), a ferry dock; and new tree species (western red cedar and bigleaf maple use the generic cedar
+  pantograph on any light-rail line in the pack; tests/transit.mjs; migration 62), ~~a ferry dock~~
+  (done 2026-12-15: the `pnw-ferry-terminal` type, industrial medium and high, `waterfront` so it
+  comes up only where the lot runs down to the water, and `ferry`: its yard's pier is a 14 m car
+  slip out 12 m past the shore with two timber dolphins a side at its mouth and a double-ended
+  ferry, 68 x 17 m, in it (white, a green band, black below the waterline, the car deck walled and
+  open at both ends, a passenger cabin with a window band, a sun deck, a wheelhouse at each end, a
+  funnel), drawn when there is water for all of it (furniture.js, view3d yardProp `ferry` and
+  `dolphin`); migration 62 adds the type to maps with the pack; tests/pnw-ferry.mjs); and new tree species (western red cedar and bigleaf maple use the generic cedar
   and maple).
 
 ## Sources

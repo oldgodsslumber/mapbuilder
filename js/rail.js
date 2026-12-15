@@ -451,6 +451,8 @@
           D.transact('Change rail type', () => segs.forEach((s) => D.update(Rail.SEGS, s.id, { railType: v, grade: t.aerial ? 'aerial' : s.grade === 'street' && t.grades.includes('street') ? 'street' : 'surface' })));
         })),
         street ? ui.field('Runs', ui.select(running.size === 1 ? [...running][0] : '', [...(running.size === 1 ? [] : [['', 'Mixed']]), ['surface', 'On its own track'], ['street', 'Along the street']], (v) => v && upd('Change how the track runs', { grade: v }))) : null,
+        // (in the street: set in paving, or in the grass of a wide median: New Orleans' neutral ground)
+        street && segs.every((s) => s.grade === 'street') ? ui.field('Track bed', ui.select(one('trackbed') === undefined ? '?' : one('trackbed') || '', [...(one('trackbed') === undefined ? [['?', 'Mixed']] : []), ['', 'By the road (grass down a wide median)'], ['grass', 'Grass'], ['paved', 'Paved']], (v) => v !== '?' && upd('Change the track bed', { trackbed: v || null }))) : null,
         ui.field('Line', ui.select(one('line') === undefined ? '?' : one('line') || '', [...(one('line') === undefined ? [['?', 'Mixed']] : []), ['', 'No line'], ...D.list(LINES).map((l) => [l.id, l.name])], (v) => v !== '?' && upd('Assign line', { line: v || null }))),
         ui.readout('Length', U.fmtLen(segs.reduce((a, s) => a + Rail.geo(s).len, 0))),
         ...(segs.every((s) => s.grade === 'street' || Rail.aerial(s)) ? [] : MB.levels.segFields(segs.filter((s) => s.grade !== 'street' && !Rail.aerial(s)), Rail, presets)),

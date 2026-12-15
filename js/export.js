@@ -260,7 +260,7 @@
     });
     out.fences = U.clone(w.fences || []).map((f) => {
       const ft = MB.fences.type(f);
-      return Object.assign(f, { style: ft.id, heights: f.points.map((p) => zAt(p[0], p[1])), resolved: { style: ft.id, name: ft.name, group: ft.group, kind: ft.kind, height: MB.fences.height(f), width: ft.width, length: r2(G.polyLen(f.points)) } });
+      return Object.assign(f, { style: ft.id, heights: f.points.map((p) => zAt(p[0], p[1])), resolved: { style: ft.id, name: ft.name, group: ft.group, kind: ft.kind, height: MB.fences.height(f), width: ft.width, length: r2(G.polyLen(f.points)), ...(ft.id === 'floodwall' && MB.fences.floodgates ? { floodgates: MB.fences.floodgates(f).gates } : {}) } });
     });
     out.rail = {
       nodes: w.rail.nodes.map((n) => Object.assign({}, n)),
@@ -278,11 +278,23 @@
       Object.assign(o.resolved, Ex.openingsOf(b, gh)); // openings, entrances, floorsDetail (ENGINE_BUILDINGS_PLAN.md phase 1)
       return o;
     });
+    // the parks' fieldhouses (parks.js 'fieldhouse' layout): worked out, not stored, but buildings all
+    // the same, so written with the others; `park` names the greenery, `designId` the design
+    if (MB.parks) for (const { g, L } of MB.parks.all()) {
+      const b = L.building;
+      if (!b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) continue;
+      const c = P.centroid(b.resolved.footprint), gh = r2(Tn.padHeight(b));
+      const o = Object.assign(U.clone({ id: b.id, seed: b.seed, buildingType: b.buildingType, resolved: b.resolved }), { designId: 'd-chi-fieldhouse', park: g.id, key: Ex.buildingKey(b, keys), groundHeight: gh, center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
+      Object.assign(o.resolved, Ex.openingsOf(b, gh));
+      out.buildings.push(o);
+    }
     out.designs = U.clone(w.designs);
     out.vehicleDesigns = U.clone(w.vehicleDesigns || []);
     out.personDesigns = U.clone(w.personDesigns || []).map((pd) => Object.assign(pd, { model: 'people/' + pd.id + '.glb' }));
     out.pois = w.pois.map((p) => Object.assign(U.clone(p), { z: zAt(p.x, p.y), tile: tileKey(p.x, p.y) }));
     out.greenery = U.clone(w.greenery);
+    // (a park's layout as laid out: its pack's when none was chosen, none when Open was: parks.js kindOf)
+    if (MB.parks) for (const g of out.greenery) if (g.kind === 'park') { const k = MB.parks.kindOf(g); if (k) g.layout = k; else delete g.layout; }
     out.golf = U.clone(w.golf || []); // tee boxes, fairways, greens, rough, bunkers (kind), with each green's pin
     for (const a of out.golf) if (a.kind === 'green' && MB.golf) a.pin = MB.golf.pin(a);
     // where cars leave the roads to park: every lot, business lot, works yard, driveway and parking

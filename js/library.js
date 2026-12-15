@@ -196,7 +196,8 @@
           num(t, tab, 'sidewalk', { min: 0, max: 8, step: 0.1 }, 'm each side · 0 for none', 'Sidewalk'),
           row('Street parking', ui.select(t.parking, [['none', 'None'], ['one', 'One side'], ['both', 'Both sides']], (v) => set({ parking: v }))),
           row('Parking layout', ui.select(t.parkingStyle || 'parallel', R.PARK_STYLES, (v) => set({ parkingStyle: v })), 'parallel takes 2.4 m a side; slanted about 6 m and perpendicular about 6.2 m, with room to back out'),
-          num(t, tab, 'median', { min: 0, max: 12, step: 0.5 }, 'm · 0 for none', 'Median'),
+          num(t, tab, 'median', { min: 0, max: 24, step: 0.5 }, 'm · 0 for none', 'Median'),
+          (t.median || 0) >= 6 ? row('Median trees', check('Rows of trees down the median (a neutral ground)', !!t.medianTrees, (on) => set({ medianTrees: on ? 11 : null }))) : null,
           num(t, tab, 'shoulder', { min: 0, max: 5, step: 0.5 }, 'm each side', 'Shoulder'),
           row('Divided', check('Barrier between directions (highway)', t.divided, (on) => set({ divided: on })))),
         section('Character',
@@ -204,7 +205,9 @@
           num(t, tab, 'speedLimitMph', { min: 5, max: 85, step: 5 }, 'mph · segments may override', 'Speed limit'),
           row('Alley', check('Service road: no street lights or crosswalks, and Auto-zone skips it (zone it by hand for alley housing)', !!t.service, (on) => set({ service: on }))),
           row('Street trees', check('Line the street with trees', t.streetTreeSpacing != null, (on) => set({ streetTreeSpacing: on ? 12 : null }))),
-          t.streetTreeSpacing != null ? num(t, tab, 'streetTreeSpacing', { min: 4, max: 60, step: 1 }, 'm between trees', 'Tree spacing') : null),
+          t.streetTreeSpacing != null ? num(t, tab, 'streetTreeSpacing', { min: 4, max: 60, step: 1 }, 'm between trees', 'Tree spacing') : null,
+          row('Levee', check('Runs on a grassed earth bank, the ground graded up to it about 1 in 3', !!t.levee, (on) => set({ levee: on ? { height: 6, slope: 3 } : null }))),
+          t.levee ? row('Levee height', ui.select(String(t.levee.height), [['3', '3 m'], ['4.5', '4.5 m'], ['6', '6 m'], ['8', '8 m']], (v) => set({ levee: Object.assign({}, t.levee, { height: +v }) }))) : null),
       ];
     },
 

@@ -549,9 +549,8 @@ Queen Anne villas (bays, turrets), raised center-hall cottages high on piers, al
 fences, brick sidewalks, live oaks. Trees `bald-cypress` and `banana`. Eight presets,
 `MB.defaults.nolaPacks`, migration 50. Test tests/nola-packs.mjs.
 
-Still to do: the bracketed front
-overhang, side galleries, quoins, the streetcar's grass neutral ground, the cemeteries, the
-levee.
+Still to do: ~~the bracketed front
+overhang~~ (done, below), ~~side galleries~~ (done, below), ~~quoins~~ (done, below), ~~the streetcar's grass neutral ground~~ (done, below), ~~the cemeteries~~ (done, below), ~~the levee~~ (done, below).
 
 Later (2026-12-15): close-level iron lace, railings, columns and shutters (js/close-city.js); the
 Perley Thomas streetcar under a trolley wire with sign-post stops (`biome.transit.streetcar`);
@@ -602,3 +601,78 @@ third) stepped, standing out past the roof's rake; a chimney stands at each end 
 Only where the gables are side walls: a narrow deep house whose gable faces the street keeps its
 eaves and its one chimney. The designer offers it; migration 62 gives an older map's types the odds.
 Test tests/nola-parapet-gables.mjs.
+
+Quoins (2026-12-15): feature `quoins`, rolled from `odds.quoins` on the single, double, side-hall,
+camelback and Eastlake shotguns and the shotgun office (0.3-0.45). Raised blocks up both front
+corners from the floor to the eave, long and short in turn, wrapping onto the side walls, in a light
+shade of the trim (view3d `quoins`). The designer offers it; migration 62 gives an older map's types
+the odds. Test tests/nola-shotgun-trim.mjs.
+
+Bracketed front overhang (2026-12-15): feature `front-overhang`, rolled from `odds.frontOverhang` on
+the single and double shotguns (0.6), the camelback and the shotgun office (0.5). The front roof
+carried out 1.4 m at the eave the width of the front, a soffit and fascia in the trim colour, on
+three or four big painted brackets (an arm, a brace, a scroll and a drop), no posts (view3d
+`frontOverhang`). Under it the porch is only steps (yard.js Y.porches). The Eastlake version is a
+porch on posts with a spindle frieze (below). The designer offers it; migration 62 gives older
+maps' types the odds. Test tests/nola-shotgun-trim.mjs.
+
+Side gallery (2026-12-15): type flag `sideGallery` on the side-hall shotgun. The footprint leaves a
+1.4 m strip down one side (opposite the drive, if there is one) and pushes the house against it;
+`r.sideGallery = {dir, w}` names the wall. view3d `sideGallery` draws a deck at floor height the
+length of that wall, posts every 2.4 m on brick piers, a pent roof out from the eave with a ceiling
+and fascia, a frieze rail and a baluster railing. Migration 62 copies the flag. Test
+tests/nola-shotgun-trim.mjs (every gallery has its strip on the lot; a shot).
+
+Neutral ground (2026-12-15): road type `neutral-ground` ("Boulevard with neutral ground"), two
+carriageways of two lanes either side of a 14 m grass median, 2.4 m sidewalks; `type.medianTrees`
+(11 m) plants a row of trees down each side of the median, 1.9 m in from its kerbs (treegen
+forSeg), clear of a track down the middle. Street-running track lying down a median 6 m or wider is
+drawn with its rails set in turf at the median's height (view3d `grassBed`); a rail segment's
+`trackbed` ('grass' or 'paved', in the rail inspector) overrides. Migration 62 adds the road type
+after the avenue. Not yet: crossings cut through the median at the cross streets.
+Test tests/nola-neutral-ground.mjs.
+
+Streetcar barn (2026-12-15, tests/nola-streetcar-barn.mjs): a lot type `nsg-streetcar-barn` in the
+Shotgun pack's industrial medium (`carBarn: true`): a one-storey brick shed 7.2 m to the eaves, its
+narrow end to the street, a short apron in front of it (6–10 m) and no truck drive down its side.
+Across its front, a door for each track every 5.4 m, tall and dark green under a stepped round head
+(feature `car-bays`, view3d). It is as long as the zone is deep: about 20 by 30 m on the pack's usual
+lots, up to 70 m on a deeper zone. Migration 62 adds the type to maps that have the pack.
+
+Eastlake spindle frieze (2026-12-15): type flag `porchFrieze` on the Eastlake double and the
+side-hall shotgun. Under the front edge of each porch roof (yard.js extras roofs): a top and bottom
+rail, turned spindles every 14 cm between (close and middle levels), and a sawn bracket down onto
+the post at each end (view3d, with the porch roofs). Migration 62 copies the flag. Test
+tests/nola-shotgun-trim.mjs.
+
+Cemeteries (2026-12-15): a park layout, like Boston's Common (any park, `g.layout: 'cemetery'`,
+"Cemetery of above-ground tombs" in its inspector; js/parks.js). From the outline: wall vaults round
+the block (a fence of the new style `oven-wall`: a plastered wall 2.6 m thick and 3 m high, with
+three tiers of marble tablets on its inner face, some plastered over), one gate in the middle of the
+longest side between plastered piers with urns, its iron leaves swung in; inside, on crushed shell,
+rows of tombs back to back facing 2.4 m aisles: family tombs (2-3 m wide, 2.2-3.5 m tall, whitewashed
+to grey, a plinth darker with damp, a gable pediment to the front, a marble tablet, a cross or an
+urn, an iron fence round a few), society tombs (7-9 m wide, through both rows, vault tablets on both
+faces, a figure on a pedestal), coping graves (a low kerb with earth or grass and a headstone). An
+avenue in from the gate and one across the middle stay clear. No trees. True size: a 120 x 85 m
+block holds about 390. Not a part kind yet: the designer cannot place single tombs. Test
+tests/nola-cemetery.mjs.
+
+Levee and floodwall (2026-12-15): road type `levee` ("Levee (crest path on a grassed bank)"), a
+3.6 m crest path with 1.2 m shoulders, a service road (Auto-zone skips it, no lights). Its type's
+`levee: {height: 6, slope: 3}` lifts the road's profile that far over the ground all along
+(terrain.js `leveeOf`), ramping down 1 in 8 where it meets a road that is not levee, and widens its
+graded shoulder to height x slope, so the ground rises to the crest in grassed banks about 1 in 3.
+The Style Library sets the height (3, 4.5, 6 or 8 m) or makes any road type a levee. Fence style
+`floodwall`: a concrete I-wall 2.6 m high, 0.45 m thick, with a cap, drawn along a crest or on its
+own. Migration 62 adds the road type after the neutral ground. Not yet: wharves on the river side.
+Test tests/nola-levee.mjs.
+
+Floodgates (2026-12-15, fences.js `Fe.floodgates`, tests/nola-floodgate.mjs): where a road or a rail
+line crosses a floodwall, the wall stops for it: the roadway and a metre each side, or the track's
+5 m and a metre each side, wider where it crosses at a slant (by 1/sin of the angle, at most three
+times). Crossings that overlap make one opening. Each opening has a concrete jamb at both ends, a
+pair of rails set across it in the wall's line, and the steel gate panel rolled clear: ribbed,
+on two wheel trucks, standing on its own rails beside the wall just past the opening (view3d
+rebuildFences). Nothing is stored: a wall moved or a road redrawn opens where it now crosses. The
+export writes each floodwall's openings in `resolved.floodgates`.

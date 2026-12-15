@@ -154,7 +154,7 @@
     // (odds.penthouse); abat-vents (odds.abatVent), French doors and scored stucco on the Creole types; Chicago's
     // park fieldhouse among the landmark designs; ground of their own for the Southwest and farmland;
     // New Orleans galleries carried round the corner (type.cornerGallery); Washington's downtown
-    // corners cut on the diagonal (type.cornerChamfer); Creole courtyard houses (type.rearCourt) and parapet gable ends (odds.parapetGables); the hacienda's court opening more often (type.courtMin); trolleys for Classic Northeast urban, light rail for the Northwest and grain trains for farm country (biome.transit).
+    // corners cut on the diagonal (type.cornerChamfer); Creole courtyard houses (type.rearCourt) and parapet gable ends (odds.parapetGables); the hacienda's court opening more often (type.courtMin); trolleys for Classic Northeast urban, light rail for the Northwest and grain trains for farm country (biome.transit); quoins and bracketed front overhangs on the shotguns (odds.quoins, odds.frontOverhang); the side-hall shotgun's side gallery (type.sideGallery); Eastlake spindle friezes (type.porchFrieze); the boulevard with a neutral ground (road type 'neutral-ground', type.medianTrees) and the levee (road type 'levee', type.levee); the Northwest's ferry terminal and the Gulf's ferry landing (type.ferry).
     62(w) {
       w.designs = w.designs || [];
       for (const x of everyMapLandmarks()) if (!w.designs.some((y) => y.id === x.id)) w.designs.push(x);
@@ -170,12 +170,32 @@
         if (dt.cornerGallery != null && t.cornerGallery == null) t.cornerGallery = dt.cornerGallery; // (New Orleans galleries round a corner)
         if (dt.cornerChamfer != null && t.cornerChamfer == null) t.cornerChamfer = dt.cornerChamfer; // (Washington's cut corners)
         if (dt.rearCourt != null && t.rearCourt == null) t.rearCourt = dt.rearCourt; // (a courtyard behind a carriageway)
+        if (dt.sideGallery != null && t.sideGallery == null) t.sideGallery = dt.sideGallery; // (a side-hall shotgun's gallery)
+        if (dt.porchFrieze != null && t.porchFrieze == null) t.porchFrieze = dt.porchFrieze; // (an Eastlake porch's spindle frieze)
         if (dt.courtMin != null && t.courtMin == null) t.courtMin = dt.courtMin; // (the hacienda's court on a narrower house)
         if (t.id === 'dsw-hacienda' && t.garages && t.garages.attached === 0.9 && t.garages.detached === 0.05) t.garages = Object.assign({}, dt.garages); // (and its garage stands apart more often)
-        for (const k of ['penthouse', 'abatVent', 'parapetGables']) if (dt.odds && dt.odds[k] != null && !(t.odds && t.odds[k] != null)) t.odds = Object.assign({}, t.odds, { [k]: dt.odds[k] });
+        for (const k of ['penthouse', 'abatVent', 'parapetGables', 'quoins', 'frontOverhang']) if (dt.odds && dt.odds[k] != null && !(t.odds && t.odds[k] != null)) t.odds = Object.assign({}, t.odds, { [k]: dt.odds[k] });
         // (French doors and scored stucco only where the type still has its old lists)
         if (OLD[t.id] && (t.windowStyles || []).join(',') === OLD[t.id]) t.windowStyles = dt.windowStyles.slice();
         if (OLD_WALLS[t.id] && (t.wallMaterials || []).join(',') === OLD_WALLS[t.id]) t.wallMaterials = dt.wallMaterials.slice();
+      }
+      // new types for packs the map already has (the Northwest's ferry terminal, the Gulf's ferry
+      // landing and shrimp dock, New Orleans' streetcar barn)
+      for (const id of ['pnw-ferry-terminal', 'sgf-ferry-landing', 'sgf-shrimp-dock', 'nsg-streetcar-barn']) {
+        const dt = d.buildingTypes.find((t) => t.id === id);
+        if (!dt || lib.buildingTypes.some((t) => t.id === id) || !(dt.fills || []).some((f) => (lib.biomes || []).some((bm) => bm.id === f.biome))) continue;
+        lib.buildingTypes.push(JSON.parse(JSON.stringify(dt)));
+      }
+      // the boulevard with a neutral ground (a streetcar's grass median), after the avenue
+      const rts = lib.roadTypes;
+      if (Array.isArray(rts) && !rts.some((t) => t.id === 'neutral-ground')) {
+        const ng = d.roadTypes.find((t) => t.id === 'neutral-ground'), ai = rts.findIndex((t) => t.id === 'avenue');
+        if (ng) rts.splice(ai >= 0 ? ai + 1 : rts.length, 0, JSON.parse(JSON.stringify(ng)));
+      }
+      // and the levee after it
+      if (Array.isArray(rts) && !rts.some((t) => t.id === 'levee')) {
+        const lv = d.roadTypes.find((t) => t.id === 'levee'), ai = rts.findIndex((t) => t.id === 'neutral-ground');
+        if (lv) rts.splice(ai >= 0 ? ai + 1 : rts.length, 0, JSON.parse(JSON.stringify(lv)));
       }
       // the packs with ground of their own (biome.ground: the Southwest's sand, farm country's stubble)
       for (const bm of lib.biomes || []) {

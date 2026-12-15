@@ -1145,6 +1145,27 @@
         }
       }
       abutments(geo, rf, half, under, BCOL.timberDark, b);
+    } else if (style === 'causeway') {
+      // a Gulf causeway: a long low trestle of precast concrete, a flat slab on two beams on pile
+      // bents every 25 m (three square piles driven into the bed, a cap beam across)
+      const k = BCOL.concrete, slab = 0.45, depth = 1.3, bw = half * 0.55;
+      for (const sg of [1, -1]) side(geo, rf, sg * half, -slab, 0.05, k);
+      strip(geo, rf, -half, half, -slab, shadeRgb(k, 0.9));
+      for (const sg of [1, -1]) {
+        side(geo, rf, sg * bw + 0.35, -depth, -slab, shadeRgb(k, 0.92));
+        side(geo, rf, sg * bw - 0.35, -depth, -slab, shadeRgb(k, 0.92));
+        strip(geo, rf, sg * bw - 0.35, sg * bw + 0.35, -depth, shadeRgb(k, 0.85));
+      }
+      for (const s of stations(s0, s1, 25)) {
+        const f = frameAt(rf, s), cap = f.z - depth - 0.35, ang = angOf(f);
+        geo.box(f.x, cap, -f.y, half + 0.3, 0.35, 0.6, ang, k);
+        for (const o of [-half * 0.7, 0, half * 0.7]) {
+          const p = fAt(f, o, 0), g = groundBelow(f, o) - 1.5;
+          if (cap - 0.35 > g) geo.box(p.x, (cap - 0.35 + g) / 2, -p.y, 0.3, (cap - 0.35 - g) / 2, 0.3, ang, shadeRgb(k, 0.95));
+        }
+        V3.causewayBents = (V3.causewayBents || 0) + 1;
+      }
+      abutments(geo, rf, half, depth, k, b);
     } else {
       // concrete beam: a slab on a box girder, hammerhead piers about every 32 m
       const k = BCOL.concrete, slab = 0.6, depth = 2.0, gw = half * 0.62;
@@ -2140,6 +2161,29 @@
   }
   // A streetcar line's trolley wire: a contact wire 5.6 m over the rails, hung from arms on poles
   // at the side every 30 m or so.
+  // Is this street track in a neutral ground: seg.trackbed, else most of it lies down the middle
+  // of a road with a median 6 m or wider (well in from its kerbs)?
+  function grassBed(seg) {
+    if (seg.trackbed) return seg.trackbed === 'grass';
+    const R = MB.roads, g = Rail.geo(seg);
+    if (!R || !g || !g.len) return false;
+    const wide = D.list(R.SEGS).filter((s) => (R.type(s).median || 0) >= 6);
+    if (!wide.length) return false;
+    let hits = 0;
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      const p = G.polyAt(g.poly, g.cum, (g.len * (i + 0.5)) / n);
+      for (const s of wide) {
+        const rg = R.geo(s), b = rg.bbox, m = R.type(s).median;
+        if (p.x < b[0] - m || p.x > b[2] + m || p.y < b[1] - m || p.y > b[3] + m) continue;
+        if (G.nearestOnPoly(rg.poly, p.x, p.y).d < m / 2 - 1.5) {
+          hits++;
+          break;
+        }
+      }
+    }
+    return hits >= 3;
+  }
   function trolleyWire(geo, prof, dz, half) {
     const wire = col(0x232528), pole = col(0x3a3f3a);
     for (let i = 0; i + 1 < prof.length; i++) {
@@ -2294,17 +2338,24 @@
       }
       const type = Rail.type(seg.railType), fr = frames(Tn.railProfile(seg)), half = type.width / 2, deckHalf = half + 0.6;
       const street = seg.grade === 'street', onBridge = (a, b) => a.bridge || b.bridge;
+      // street track down a wide grass median (New Orleans' neutral ground) is set in the turf, up
+      // at the median's height: seg.trackbed 'grass' or 'paved' says so, else it goes by the road
+      const turf = street && grassBed(seg), dzR = street ? (turf ? 0.24 : 0.06) : 0.28;
+      if (turf) {
+        strip(geo, fr, -half, half, 0.2, col(0x56704a));
+        tstats.turf = (tstats.turf || 0) + 1;
+      }
       if (!street) {
         strip(geo, fr, -half, half, 0.1, ballast, (a, b) => !onBridge(a, b));
         if (fr.some((f) => f.bridge)) strip(geo, fr, -deckHalf, deckHalf, 0.06, concrete, onBridge);
         // a floor slab out to the walls of a cut or tunnel (the ballast is narrower)
         if (fr.some((f) => f.cut || f.tunnel)) strip(geo, fr, -deckHalf - 0.3, deckHalf + 0.3, 0.03, shadeRgb(concrete, 0.8), (a, b) => a.cut || b.cut || a.tunnel || b.tunnel);
       }
-      for (const o of [-0.72, 0.72]) strip(geo, fr, o - 0.07, o + 0.07, street ? 0.06 : 0.28, steel);
-      strip(geo, fr, -0.2, 0.2, street ? 0.05 : 0.12, col(Rail.colorOf(seg)));
+      for (const o of [-0.72, 0.72]) strip(geo, fr, o - 0.07, o + 0.07, dzR, steel);
+      if (!turf) strip(geo, fr, -0.2, 0.2, street ? 0.05 : 0.12, col(Rail.colorOf(seg)));
       {
         // signature transport: a streetcar line's wire; a train out on a long stretch with no station
-        const prof = Tn.railProfile(seg), dz = street ? 0.06 : 0.28, len = prof[prof.length - 1].s;
+        const prof = Tn.railProfile(seg), dz = dzR, len = prof[prof.length - 1].s;
         if (seg.railType === 'light-rail') {
           trolleyWire(geo, prof, dz, half);
           tstats.wires++;
@@ -2354,7 +2405,7 @@
       const cs = carStyleAt(seg, p.x, p.y);
       if (cs) {
         const prof2 = Tn.railProfile(seg), street2 = seg.grade === 'street';
-        railTrain(geo, prof2, st.at * Rail.geo(seg).len, carsOf(cs, seg), street2 ? 0.06 : 0.28, cs, lineCol);
+        railTrain(geo, prof2, st.at * Rail.geo(seg).len, carsOf(cs, seg), street2 ? (grassBed(seg) ? 0.24 : 0.06) : 0.28, cs, lineCol);
         tstats.trains.push({ style: Object.keys(TRANSIT_CARS).find((k) => TRANSIT_CARS[k] === cs), cars: carsOf(cs, seg), at: 'station' });
       }
     }
@@ -2381,6 +2432,7 @@
     buildGen++; // (the close level's doors and windows follow)
   }
   let railWins = []; // the windows and doors of aerial terminals, as drawn
+  let parkWins = []; // the windows and doors of the parks' fieldhouses, as drawn
   let aerialRecs = { towers: [], cabins: [], cables: [] }; // aerial lines' parts, for the close level
 
   // ---- buildings -----------------------------------------------------------------------------
@@ -4125,6 +4177,9 @@
     if (r.features.includes('iron-gallery') && !b._sec) ironGallery(geo, b, r, fp, z0, zG, fh, top, roofCol);
     if (r.features.includes('iron-balcony') && !b._sec) ironBalcony(geo, b, r, fp, z0, fh, top);
     if (r.features.includes('abat-vent') && !b._sec) abatVent(geo, b, r, fp, z0, fh, top, roofCol);
+    if (r.features.includes('quoins') && !b._sec && !lowDetail) quoins(geo, r, fp, z0, top, trim);
+    if (r.features.includes('front-overhang') && !b._sec) frontOverhang(geo, r, fp, top, roofCol, trim);
+    if (r.sideGallery && !b._sec) sideGallery(geo, r, fp, zG, z0, top, roofCol, trim);
     // porches, awnings, carports and garages chosen in the building's yard options (yard.js)
     const ex = MB.yard && !b._sec ? MB.yard.extras(b) : null;
     porchCovers.set(b, ex ? ex.covers : null);
@@ -4181,6 +4236,30 @@
         for (const [i, j] of [[1, 2], [2, 3], [3, 0]]) {
           geo.quad(dn[i], dn[j], up[j], up[i], trim);
           geo.quad(dn[i], up[i], up[j], dn[j], trim);
+        }
+        // an Eastlake porch (type.porchFrieze, New Orleans): a spindle frieze hung under the front
+        // edge between the posts, a rail top and bottom and turned spindles close between, sawn
+        // brackets down onto the posts at its ends
+        if (type.porchFrieze && !b._sec) {
+          const a = p2, c = p3, l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+          if (l > 1.5) {
+            const tx = (c[0] - a[0]) / l, ty = (c[1] - a[1]) / l, ang = Math.atan2(-ty, tx), zt = z0 + rf.lo - 0.04, zb = zt - 0.42;
+            const back = [p1[0] - p2[0], p1[1] - p2[1]], bl = Math.hypot(back[0], back[1]) || 1, ix = (back[0] / bl) * 0.12, iy = (back[1] / bl) * 0.12;
+            const at = (u) => [a[0] + tx * u + ix, a[1] + ty * u + iy];
+            const m = at(l / 2);
+            geo.box(m[0], zt - 0.03, -m[1], l / 2 - 0.15, 0.035, 0.04, ang, trim);
+            geo.box(m[0], zb, -m[1], l / 2 - 0.15, 0.03, 0.035, ang, trim);
+            const n = lowDetail ? 0 : Math.floor((l - 0.4) / 0.14);
+            for (let i = 1; i < n; i++) {
+              const q = at(0.2 + ((l - 0.4) * i) / n);
+              geo.box(q[0], (zt + zb) / 2 - 0.015, -q[1], 0.018, (zt - zb) / 2 - 0.035, 0.018, ang, trim);
+            }
+            for (const [u, s] of [[0.2, 1], [l - 0.2, -1]]) {
+              const q0 = at(u), q1 = at(u + s * 0.45);
+              beam(geo, [q0[0], q0[1], zb - 0.5], [q1[0], q1[1], zb - 0.02], 0.07, 0.05, trim); // a bracket
+            }
+            V3.friezes = (V3.friezes || 0) + 1; // (a running count, for tests)
+          }
         }
       }
       for (const o of ex.awnings) {
@@ -4336,8 +4415,13 @@
           if (trade) at(doorD, part.base + dh / 2, dw, dh, col(0x26323e), shopDoorK, false, 1.75);
           else at(doorD, part.base + dh / 2, dw, dh, doorK);
           keepOut.push([doorD, dw / 2 + 0.45]);
-          const bays = r.features.includes('engine-bays');
-          if (bays) {
+          const bays = r.features.includes('engine-bays'), cars = r.features.includes('car-bays');
+          if (cars) {
+            // a streetcar barn (type.carBarn): a door for each track, 5.4 m apart, all across its front
+            plan.gates = [];
+            const n = Math.max(1, Math.floor((len - 1.6) / 5.4));
+            for (let j = 0; j < n; j++) plan.gates.push((j - (n - 1) / 2) * 5.4);
+          } else if (bays) {
             // a fire station: engine doors either side of the way in (one beside it where the front is narrow)
             plan.gates = [];
             if (len >= 11.5) {
@@ -4347,8 +4431,15 @@
           }
           for (const o of plan.gates) {
             // loading and engine-house doors: tall, wide and plain
-            const gh = Math.min(fh - 0.7, bays ? 4.3 : 4), gw = bays ? 3.6 : Math.min(3.6, len * 0.2);
-            if (bays) at(len / 2 + o, part.base + gh / 2, gw, gh, col(0xa8302a), col(0x8a2620), true, 2.6);
+            const gh = Math.min(fh - (cars ? 1.6 : 0.7), cars ? 4.9 : bays ? 4.3 : 4), gw = cars ? 3.9 : bays ? 3.6 : Math.min(3.6, len * 0.2);
+            if (cars) {
+              // a tall door under a round arch (stepped in), dark green
+              const dk = col(0x2f4a3a), fk = col(0x24382c);
+              at(len / 2 + o, part.base + gh / 2, gw, gh, dk, fk, true, 2.4);
+              at(len / 2 + o, part.base + gh + 0.3, gw * 0.84, 0.6, dk, null, true, 2.4);
+              at(len / 2 + o, part.base + gh + 0.75, gw * 0.55, 0.3, dk, null, true, 2.4);
+              V3.carBays = (V3.carBays || 0) + 1;
+            } else if (bays) at(len / 2 + o, part.base + gh / 2, gw, gh, col(0xa8302a), col(0x8a2620), true, 2.6);
             else at(len / 2 + o, part.base + gh / 2, gw, gh, col(0xb4b8bc), col(0x8f9498), true, 2.8);
             keepOut.push([len / 2 + o, gw / 2 + 0.4]);
           }
@@ -4744,6 +4835,82 @@
       }
     }
     return true;
+  }
+  // Quoins (feature 'quoins', New Orleans shotguns): raised blocks up both front corners, long and
+  // short in turn, wrapping round onto the side walls, in a lighter shade of the trim.
+  function quoins(geo, r, fp, z0, top, trim) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 3) return;
+    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, k = shadeRgb(trim, 1.05);
+    const angT = Math.atan2(-ty, tx), angN = Math.atan2(-ny, nx), bh = 0.26, step = 0.33, out = 0.045;
+    for (const [c, s] of [[p, 1], [q, -1]]) {
+      let i = 0;
+      for (let z = z0 + 0.25; z + bh < top - 0.15; z += step, i++) {
+        const lf = i % 2 ? 0.32 : 0.6, ls = i % 2 ? 0.6 : 0.32; // (along the front, along the side)
+        // on the front face, in from the corner; on the side face, back from it
+        geo.box(c[0] + tx * s * (lf / 2) + nx * out, z + bh / 2, -(c[1] + ty * s * (lf / 2) + ny * out), lf / 2, bh / 2, out, angT, k);
+        geo.box(c[0] - nx * (ls / 2) - tx * s * out, z + bh / 2, -(c[1] - ny * (ls / 2) - ty * s * out), ls / 2, bh / 2, out, angN, k);
+      }
+    }
+  }
+  // A shotgun's bracketed front overhang (feature 'front-overhang', New Orleans): the front roof
+  // carried out about 1.4 m at the eave over the steps, no posts, on big painted brackets: an arm
+  // under it and a brace up from the wall, a drop at the end.
+  function frontOverhang(geo, r, fp, top, roofCol, trim) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const { len, at, box } = wallFrame(geo, fp, fi, roofCol);
+    if (len < 3) return;
+    const D = 1.4, zw = top - 0.02, ze = zw - 0.32, u0 = -0.15, u1 = len + 0.15;
+    const a = at(u0, 0.02), c = at(u1, 0.02), d = at(u1, D), e = at(u0, D);
+    geo.quad(w3(a[0], a[1], zw), w3(c[0], c[1], zw), w3(d[0], d[1], ze), w3(e[0], e[1], ze), roofCol);
+    geo.quad(w3(e[0], e[1], ze - 0.06), w3(d[0], d[1], ze - 0.06), w3(c[0], c[1], zw - 0.06), w3(a[0], a[1], zw - 0.06), shadeRgb(trim, 0.85)); // its soffit
+    box((u0 + u1) / 2, D - 0.01, ze - 0.1, (u1 - u0) / 2, 0.12, 0.03, trim); // the fascia
+    // (the ends closed, so it reads as a roof, not a sheet)
+    for (const u of [u0, u1]) {
+      const p0 = at(u, 0.02), p1 = at(u, D);
+      geo.quad(w3(p0[0], p0[1], zw - 0.06), w3(p1[0], p1[1], ze - 0.06), w3(p1[0], p1[1], ze), w3(p0[0], p0[1], zw), trim);
+      geo.quad(w3(p0[0], p0[1], zw), w3(p1[0], p1[1], ze), w3(p1[0], p1[1], ze - 0.06), w3(p0[0], p0[1], zw - 0.06), trim);
+    }
+    if (lowDetail) return;
+    const m = len > 7 ? 3 : 2, k = trim;
+    for (let j = 0; j <= m; j++) {
+      const u = 0.25 + ((len - 0.5) * j) / m, p0 = at(u, 0.04), p1 = at(u, D * 0.82), pm = at(u, D * 0.12);
+      const zArm = zw - 0.06 - (zw - ze) * 0.82 - 0.07; // (just under the soffit at the arm's end)
+      beam(geo, [p0[0], p0[1], zw - 0.14], [p1[0], p1[1], zArm], 0.09, 0.12, k); // the arm
+      beam(geo, [p0[0], p0[1], zw - 1.05], [p1[0], p1[1], zArm - 0.05], 0.08, 0.1, k); // the brace
+      beam(geo, [p0[0], p0[1], zw - 1.15], [p0[0], p0[1], zw - 0.1], 0.1, 0.12, k); // its back against the wall
+      beam(geo, [pm[0], pm[1], zw - 0.7], [pm[0], pm[1], zw - 0.18], 0.06, 0.1, k); // a scroll's upright
+      const pd = at(u, D * 0.82);
+      beam(geo, [pd[0], pd[1], zArm - 0.02], [pd[0], pd[1], zArm - 0.32], 0.1, 0.1, k); // the drop
+    }
+  }
+  // A side-hall shotgun's side gallery (r.sideGallery, New Orleans): a long porch down one side
+  // wall in the strip the footprint left for it, at floor height on posts; a pent roof out from the
+  // eave, a rail of turned balusters, piers under the deck.
+  function sideGallery(geo, r, fp, zG, z0, top, roofCol, trim) {
+    const g = r.sideGallery, fi = frontWallOf(fp, g.dir);
+    if (fi < 0) return;
+    const { len, at, box } = wallFrame(geo, fp, fi, trim);
+    if (len < 4) return;
+    const D = (g.w || 1.4) - 0.05, zf = z0, zw = top - 0.05, ze = Math.max(zf + 2.5, zw - 0.45), u0 = 0.05, u1 = len - 0.05;
+    const deck = shadeRgb(trim, 0.7), mid = (u0 + u1) / 2, hw = (u1 - u0) / 2;
+    box(mid, D / 2, zf - 0.06, hw, 0.06, D / 2, deck); // the deck
+    const a = at(u0 - 0.1, 0.02), c = at(u1 + 0.1, 0.02), d = at(u1 + 0.1, D + 0.2), e = at(u0 - 0.1, D + 0.2);
+    geo.quad(w3(a[0], a[1], zw), w3(c[0], c[1], zw), w3(d[0], d[1], ze), w3(e[0], e[1], ze), roofCol);
+    geo.quad(w3(e[0], e[1], ze - 0.05), w3(d[0], d[1], ze - 0.05), w3(c[0], c[1], zw - 0.05), w3(a[0], a[1], zw - 0.05), shadeRgb(trim, 0.85)); // its ceiling
+    box(mid, D + 0.18, ze - 0.08, hw + 0.1, 0.1, 0.03, trim); // the fascia
+    const m = Math.max(2, Math.round((u1 - u0) / 2.4));
+    for (let j = 0; j <= m; j++) {
+      const u = u0 + 0.08 + ((u1 - u0 - 0.16) * j) / m;
+      box(u, D - 0.1, (zf + ze) / 2, 0.07, (ze - zf) / 2, 0.07, trim); // a post
+      if (zf - zG > 0.2) box(u, D - 0.1, (zG - 0.3 + zf - 0.12) / 2, 0.16, (zf - 0.12 - zG + 0.3) / 2, 0.16, col(0x8a4a3a)); // its brick pier
+    }
+    if (lowDetail) return;
+    box(mid, D - 0.1, ze - 0.25, hw, 0.05, 0.03, trim); // a frieze rail under the roof
+    deckRailing(box, u0 + 0.15, u1 - 0.15, D - 0.1, zf, 0.9, 0.16, 0.025, D, trim);
   }
   function abatVent(geo, b, r, fp, z0, fh, top, roofCol) {
     const fi = frontWallOf(fp, r.frontDir);
@@ -6876,6 +7043,7 @@
     return kind === 'chrome' ? mats.carChrome : mats.carPaint;
   }
   const TERRACE_UP = 0.12; // a restaurant patio's pavers stand this far up off the lot
+  V3.ferryStats = { ferries: 0, dolphins: 0 }; // (a running count of what yardProp drew, for tests)
   function yardProp(geo, y, o, angV, gz, veh) {
     const c = y.world(o.u, o.v), g = o.z != null ? o.z : gz(c), k = col(o.color); // (o.z: on a pier's deck, or afloat)
     // which way a vehicle faces: down the lot's depth, or across it (o.along === false) in a stall
@@ -7313,6 +7481,73 @@
         geo.quad([A[0] + a1[0], A[1] + a1[1], A[2] + a1[2]], [A[0] + b1[0], A[1] + b1[1], A[2] + b1[2]], [Bq[0] + b1[0], Bq[1] + b1[1], Bq[2] + b1[2]], [Bq[0] + a1[0], Bq[1] + a1[1], Bq[2] + a1[2]], kk);
       }
     };
+    if (o.t === 'dolphin') {
+      // a dolphin at a ferry slip's mouth: a cluster of tarred timber piles bound at the top
+      const r = o.w / 2, wood = col(0x4a3d30);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 6) * Math.PI * 2, rr = i === 6 ? 0 : r * 0.62, p = y.world(o.u + Math.cos(a) * rr, o.v + Math.sin(a) * rr);
+        cyl(geo, p[0], p[1], g - 2, g + o.h - (i === 6 ? 0 : 0.3), 0.2, 6, wood);
+      }
+      cyl(geo, c[0], c[1], g + o.h - 1.2, g + o.h - 0.7, r * 0.85, 8, col(0x2a2c30)); // the wire lashing
+      V3.ferryStats.dolphins++;
+      return;
+    }
+    if (o.t === 'ferry') {
+      // a double-ended car ferry (the Northwest's): a white hull with a green band, black below
+      // the waterline; the car deck walled along its sides and open at both ends; a passenger
+      // cabin above with a band of windows, a sun deck, a wheelhouse at each end, a funnel
+      const L = o.len, Wd = o.w, green = col(0x0b6b45), white = col(0xf2f1ec), dark = col(0x1f2b33), black = col(0x1a1d1f);
+      const N = 16, hbOf = (l) => (Wd / 2) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(l) / (L / 2), 6)), 0.5);
+      const bands = [[-2.4, 0.3, black], [0.3, 1.5, white], [1.5, 2.3, o.style === 'gulf' ? col(0x2f5a8a) : green]];
+      for (let i = 0; i < N; i++) {
+        const l0 = -L / 2 + (L * i) / N, l1 = -L / 2 + (L * (i + 1)) / N, h0 = hbOf(l0), h1 = hbOf(l1);
+        for (const sd of [-1, 1]) for (const [z0, z1, kk] of bands) {
+          const A = P3(l0, sd * h0, z0), Bq = P3(l1, sd * h1, z0), C = P3(l1, sd * h1, z1), Dq = P3(l0, sd * h0, z1);
+          geo.quad(A, Bq, C, Dq, kk);
+          geo.quad(A, Dq, C, Bq, kk);
+        }
+        // the car deck
+        geo.quad(P3(l0, -h0, 2.3), P3(l1, -h1, 2.3), P3(l1, h1, 2.3), P3(l0, h0, 2.3), col(0x5a5e62));
+        geo.quad(P3(l0, -h0, 2.3), P3(l0, h0, 2.3), P3(l1, h1, 2.3), P3(l1, -h1, 2.3), col(0x5a5e62));
+      }
+      // boxes in the ferry's frame: l along it, s across, z0..z1
+      const bx = (l, s2, z0, z1, hl, hs, kk) => { const p = y.world(o.u + s2, o.v + l); geo.box(p[0], g + (z0 + z1) / 2, -p[1], hs, (z1 - z0) / 2, hl, angV, kk); };
+      const cd = L * 0.4, cs = Wd / 2 - 0.6;
+      if (o.style === 'gulf') {
+        // the Gulf's: an open car deck with low bulwarks, a wheelhouse up on a tower to one side,
+        // a mast on it; a blue band in place of the green
+        for (const sd of [-1, 1]) bx(0, sd * cs, 2.3, 3.4, L * 0.44, 0.2, white); // the bulwarks
+        const ts = cs - 1.6;
+        bx(0, ts, 2.3, 7.2, 4, 1.4, white); // the tower
+        bx(0, ts, 7.2, 9.0, 3, 2.2, white); // the wheelhouse
+        bx(0, ts, 7.9, 8.6, 3.03, 2.23, dark);
+        bx(0, ts, 9.0, 11.5, 0.12, 0.12, dark); // the mast
+        if (!lowDetail) for (const e of [-1, 1]) bar(e * L * 0.44, -cs, 3.6, e * L * 0.44, cs, 3.6, 0.05, white); // chains across the ends
+        V3.ferryStats.ferries++;
+        V3.ferryStats.gulf = (V3.ferryStats.gulf || 0) + 1;
+        return;
+      }
+      for (const sd of [-1, 1]) bx(0, sd * cs, 2.3, 6.3, cd, 0.25, white); // the car deck's side walls
+      bx(0, 0, 6.2, 6.5, cd, cs + 0.25, white); // the deck over the cars
+      bx(0, 0, 6.5, 9.2, L * 0.32, cs - 0.9, white); // the passenger cabin
+      bx(0, 0, 7.4, 8.5, L * 0.32 + 0.03, cs - 0.87, dark); // its windows
+      bx(0, 0, 9.2, 9.45, L * 0.34, cs - 0.4, white); // the sun deck
+      for (const sd of [-1, 1]) {
+        bx(sd * L * 0.27, 0, 9.45, 11.3, 1.6, 4.2, white); // a wheelhouse at each end
+        bx(sd * L * 0.27, 0, 10.2, 10.9, 1.63, 4.23, dark);
+      }
+      bx(0, 0, 9.45, 12.4, 1.3, 1.8, white); // the funnel
+      bx(0, 0, 12.4, 13.0, 1.33, 1.83, black);
+      if (!lowDetail) {
+        // the rails round the sun deck and the car deck's open ends
+        for (const sd of [-1, 1]) {
+          bar(-L * 0.34, sd * (cs - 0.4), 9.45 + 1, L * 0.34, sd * (cs - 0.4), 9.45 + 1, 0.04, white);
+          for (const e of [-1, 1]) bar(e * cd, -cs, 3.3, e * cd, cs, 3.3, 0.05, white);
+        }
+      }
+      V3.ferryStats.ferries++;
+      return;
+    }
     if (o.t === 'boat' || o.t === 'frame') {
       const L = o.len, Bm = o.w, H = o.h, st = o.style || 'power', skiff = st === 'skiff', frame = o.t === 'frame';
       const keelD = o.keel ? L * 0.13 + 0.3 : 0;
@@ -7396,7 +7631,27 @@
           const c2 = y.world(o.u, o.v + bowS * (l0 + l1) / 2);
           geo.box(c2[0], g + dz + hz / 2, -c2[1], hw, hz / 2, Math.abs(l1 - l0) / 2, angV, kk);
         };
-        if (st === 'sail') {
+        if (st === 'trawler') {
+          // a Gulf shrimp trawler: the wheelhouse forward with a band of windows, a mast just aft
+          // of it with two outrigger booms raised in a V, a net bag hanging from each tip, stays
+          // from the masthead; an A-frame gallows at the stern
+          const white = col(0xf4f2ec), dark = col(0x2a3038), steel = col(0x8a8f94), net = col(0x2f4a3a);
+          cab(L * 0.12, L * 0.36, Bm * 0.33, 2.5, white);
+          const wc = y.world(o.u, o.v + bowS * L * 0.24);
+          geo.box(wc[0], g + dz + 1.85, -wc[1], Bm * 0.335, 0.32, L * 0.122, angV, dark); // the windows
+          cab(L * 0.14, L * 0.34, Bm * 0.36, 0.12, white); // (and up on the roof)
+          const ml = L * 0.06, mz = dz + 9;
+          bar(ml, 0, dz, ml, 0, mz, 0.13, white);
+          for (const sd of [-1, 1]) {
+            const tip = [ml, sd * 5.4, dz + 10.2];
+            bar(ml, sd * 0.25, dz + 1.4, tip[0], tip[1], tip[2], 0.09, steel); // the boom, raised
+            if (!lowDetail) bar(ml, 0, mz, tip[0], tip[1], tip[2], 0.025, dark); // a stay to its tip
+            bar(tip[0], tip[1], tip[2], tip[0] - 0.4, tip[1] * 0.92, tip[2] - 3.6, 0.32, net); // the net bag
+            bar(-L * 0.42, sd * Bm * 0.32, dz, -L * 0.42, sd * Bm * 0.26, dz + 3.2, 0.1, steel); // the gallows' legs
+          }
+          bar(-L * 0.42, -Bm * 0.27, dz + 3.2, -L * 0.42, Bm * 0.27, dz + 3.2, 0.1, steel);
+          V3.ferryStats.trawlers = (V3.ferryStats.trawlers || 0) + 1;
+        } else if (st === 'sail') {
           cab(-L * 0.12, L * 0.2, Bm * 0.3, 0.5, deckK);
           const c2 = y.world(o.u, o.v + bowS * L * 0.04);
           geo.box(c2[0], g + dz + 0.33, -c2[1], Bm * 0.305, 0.07, L * 0.12, angV, col(0x2a3038)); // the ports
@@ -7745,14 +8000,298 @@
     }
   }
 
+  // A laid-out park's pieces (parks.js): the bandstand on the plaza, the pond in its granite rim,
+  // the equestrian statue on its plinth. (Its paths are gravel surfaces, its fence a fence.)
+  V3.parkStats = null; // {bandstands, ponds, statues} the last build drew (for tests)
+  function parkPieces(geo) {
+    const st = (V3.parkStats = { bandstands: 0, ponds: 0, statues: 0, frogPonds: 0, lagoons: 0, bridges: 0, beds: 0, terraces: 0, fieldhouses: 0 });
+    if (!MB.parks) return;
+    const white = col(0xece8de), granite = col(0xa9a59b), roofK = col(0x4f6b5a), bronze = col(0x3f5a4c);
+    const POND = { frog: [col(0x7fb3c2), col(0xcfcbc0), 0.22, 1.1], lagoon: [col(0x4a6e6a), granite, 0.25, 0.5] }; // water, rim, rim height, rim width
+    const FLOWERS = [0xc8323a, 0xe8b23a, 0xf2efe6, 0xd0629a, 0x8a5ac0, 0xe0703a].map(col);
+    for (const { L } of MB.parks.all()) {
+      // a fieldhouse's terrace (parks.js fieldhouse): a stone platform out from its front wall, a
+      // balustrade with piers round its three open sides, steps down through the middle of the front
+      if (L.terrace) {
+        const [e0, e1, f1, f0] = L.terrace.poly, nIn = L.terrace.dir, tW = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]) || 1;
+        const tD = Math.hypot(f0[0] - e0[0], f0[1] - e0[1]), ang = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]);
+        const cx = (e0[0] + e1[0] + f0[0] + f1[0]) / 4, cy = (e0[1] + e1[1] + f0[1] + f1[1]) / 4;
+        const gs = [e0, e1, f0, f1, [cx, cy]].map((q) => meshGroundAt(q[0], q[1])), zTop = Math.max(...gs) + 0.7, zBot = Math.min(...gs) - 0.3;
+        const stone = col(0xb7b0a2), lime = col(0xd9d2c3);
+        geo.box(cx, (zTop + zBot) / 2, -cy, tW / 2, (zTop - zBot) / 2, tD / 2, -ang, stone);
+        const wall = (p, q) => {
+          const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (l < 0.3) return;
+          geo.box((p[0] + q[0]) / 2, zTop + 0.45, -(p[1] + q[1]) / 2, l / 2, 0.45, 0.14, -Math.atan2(q[1] - p[1], q[0] - p[0]), lime);
+          if (!lowDetail) geo.box((p[0] + q[0]) / 2, zTop + 0.95, -(p[1] + q[1]) / 2, l / 2 + 0.1, 0.06, 0.22, -Math.atan2(q[1] - p[1], q[0] - p[0]), lime);
+        };
+        const lerp = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], gap = Math.min(2.6, tW * 0.15) / tW;
+        wall(e1, f1);
+        wall(f0, e0);
+        wall(f1, lerp(f1, f0, 0.5 - gap));
+        wall(lerp(f1, f0, 0.5 + gap), f0);
+        for (const q of [f0, f1, lerp(f1, f0, 0.5 - gap), lerp(f1, f0, 0.5 + gap)]) geo.box(q[0], zTop + 0.6, -q[1], 0.32, 0.6, 0.32, -ang, lime);
+        // the steps: down from the terrace to the path, each 0.45 m deep
+        const sm = lerp(f0, f1, 0.5), gF = meshGroundAt(sm[0] + nIn[0] * 1.5, sm[1] + nIn[1] * 1.5), nSt = Math.max(2, Math.ceil((zTop - gF) / 0.17));
+        for (let k = 0; k < nSt && k < 8; k++) {
+          const zt = zTop - ((k + 1) * (zTop - gF)) / (nSt + 1), d = 0.45 * (k + 0.5);
+          geo.box(sm[0] + nIn[0] * d, (zt + gF - 0.2) / 2, -(sm[1] + nIn[1] * d), gap * tW, (zt - gF + 0.2) / 2, 0.225, -ang, stone);
+        }
+        st.terraces++;
+      }
+      if (L.bandstand) {
+      // the bandstand: an octagon on a granite base, eight posts and a rail, a bell-curved roof
+      const [bx, by] = L.bandstand.c, R = L.bandstand.r, zb = meshGroundAt(bx, by), rot = Math.PI / 8;
+      lathe(geo, bx, by, [[zb - 0.4, R + 0.45, granite], [zb + 0.9, R + 0.45, white], [zb + 0.9, R + 0.3, white], [zb + 1.05, R + 0.3]], 8, white, rot);
+      for (let i = 0; i < 8; i++) {
+        const t = rot + (i / 8) * Math.PI * 2;
+        cyl(geo, bx + Math.cos(t) * R, by + Math.sin(t) * R, zb + 1.05, zb + 4.0, 0.11, 6, white);
+      }
+      if (!lowDetail) lathe(geo, bx, by, [[zb + 1.8, R - 0.06], [zb + 1.9, R - 0.06], [zb + 1.9, R + 0.06], [zb + 1.8, R + 0.06], [zb + 1.8, R - 0.06]], 8, white, rot);
+      lathe(geo, bx, by, [[zb + 3.9, R * 0.9, white], [zb + 3.9, R + 0.55, white], [zb + 4.25, R + 0.55], [zb + 5.3, R * 0.5], [zb + 6.1, 0.3], [zb + 6.6, 0.06], [zb + 6.6, 0]], 8, roofK, rot);
+      st.bandstands++;
+      }
+      // the pond: water level with its lowest bank, a rim round it: the common's frog pond a
+      // shallow paddling pool in a wide pale concrete rim, the garden's lagoon a narrow granite edge
+      let zLag = null;
+      if (L.pond) {
+        const ring = L.pond.poly, [cx, cy] = L.pond.c, k = ring.length, [water, rimK, rimH, rimW] = POND[L.pond.kind] || POND.lagoon;
+        const zw = Math.min(...ring.map((p) => meshGroundAt(p[0], p[1]))) + 0.06, top = zw + rimH;
+        zLag = zw;
+        const below = w3(cx, cy, zw - 5);
+        for (let i = 0; i < k; i++) geo.outTri(w3(cx, cy, zw), w3(ring[i][0], ring[i][1], zw), w3(ring[(i + 1) % k][0], ring[(i + 1) % k][1], zw), water, below);
+        // (out from the bank square to it, so a long lagoon's rim keeps its width)
+        const out = (i, d) => {
+          const p = ring[i], a = ring[(i + k - 1) % k], b = ring[(i + 1) % k], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
+          return [p[0] + (ty / l) * d, p[1] - (tx / l) * d];
+        };
+        for (let i = 0; i < k; i++) {
+          const j = (i + 1) % k, a = ring[i], b = ring[j], ao = out(i, rimW), bo = out(j, rimW);
+          const q = (p0, p1, z0, z1) => { const A = w3(p0[0], p0[1], z0), B = w3(p1[0], p1[1], z0), C = w3(p1[0], p1[1], z1), Dd = w3(p0[0], p0[1], z1); geo.quad(A, B, C, Dd, rimK); geo.quad(A, Dd, C, B, rimK); };
+          q(a, b, zw - 0.1, top); // the inner face
+          q(ao, bo, Math.min(meshGroundAt(ao[0], ao[1]), zw) - 0.2, top); // the outer face
+          const A = w3(a[0], a[1], top), B = w3(b[0], b[1], top), C = w3(bo[0], bo[1], top), Dd = w3(ao[0], ao[1], top);
+          geo.quad(A, B, C, Dd, shadeRgb(rimK, 1.06));
+          geo.quad(A, Dd, C, B, shadeRgb(rimK, 1.06));
+        }
+        st.ponds++;
+        if (L.pond.kind === 'frog') st.frogPonds++;
+        if (L.pond.kind === 'lagoon') st.lagoons++;
+      }
+      // the garden's footbridge over the lagoon's waist: a deck rising in a shallow arch from bank
+      // to bank on two granite piers, granite abutments, iron railings both sides
+      if (L.bridge) {
+        const [ax, ay] = L.bridge.a, [bx2, by2] = L.bridge.b, len = Math.hypot(bx2 - ax, by2 - ay) || 1, ux = (bx2 - ax) / len, uy = (by2 - ay) / len, nx = -uy, ny = ux;
+        const hw = L.bridge.w / 2, zA = meshGroundAt(ax, ay), zB = meshGroundAt(bx2, by2), zw = zLag != null ? zLag : Math.min(zA, zB);
+        const rise = Math.min(1.4, len * 0.08), N = 10, iron = col(0x2b2f2c), deck = col(0xb9b3a4);
+        const M3 = (q) => [q[0], -q[2], q[1]]; // (a three position back to map x, y, height)
+        const P3 = (t, o, dz) => { const zt = zA + (zB - zA) * t + rise * Math.sin(Math.PI * t) + 0.25; return w3(ax + ux * len * t + nx * o, ay + uy * len * t + ny * o, zt + dz); };
+        for (let i = 0; i < N; i++) {
+          const t0 = i / N, t1 = (i + 1) / N;
+          geo.quad(P3(t0, -hw, 0), P3(t1, -hw, 0), P3(t1, hw, 0), P3(t0, hw, 0), deck); // the deck
+          geo.quad(P3(t0, hw, -0.45), P3(t1, hw, -0.45), P3(t1, -hw, -0.45), P3(t0, -hw, -0.45), shadeRgb(granite, 0.85)); // its underside
+          for (const s of [-1, 1]) {
+            const o = s * hw;
+            geo.quad(P3(t0, o, -0.45), P3(t1, o, -0.45), P3(t1, o, 0), P3(t0, o, 0), granite); // the fascia
+            geo.quad(P3(t0, o, 0), P3(t1, o, 0), P3(t1, o, -0.45), P3(t0, o, -0.45), granite);
+            beam(geo, M3(P3(t0, o * 0.97, 1.05)), M3(P3(t1, o * 0.97, 1.05)), 0.09, 0.09, iron); // the handrail
+            beam(geo, M3(P3(t0, o * 0.97, 0.2)), M3(P3(t1, o * 0.97, 0.2)), 0.06, 0.06, iron); // and the bottom rail
+            beam(geo, M3(P3(t0, o * 0.97, 0)), M3(P3(t0, o * 0.97, 1.1)), 0.1, 0.1, iron); // a post
+            if (i === N - 1) beam(geo, M3(P3(1, o * 0.97, 0)), M3(P3(1, o * 0.97, 1.1)), 0.1, 0.1, iron);
+            if (!lowDetail) for (let k2 = 1; k2 < 4; k2++) {
+              const tt = t0 + ((t1 - t0) * k2) / 4;
+              beam(geo, M3(P3(tt, o * 0.97, 0)), M3(P3(tt, o * 0.97, 1.05)), 0.035, 0.035, iron); // balusters
+            }
+          }
+        }
+        for (const t of [0.33, 0.67]) {
+          // a pier: from the lagoon's bed up under the deck
+          const zt = P3(t, 0, -0.45)[1], px = ax + ux * len * t, py = ay + uy * len * t;
+          geo.box(px, (zw - 0.8 + zt) / 2, -py, 0.55, (zt - zw + 0.8) / 2, hw + 0.25, Math.atan2(-uy, ux), granite);
+        }
+        for (const [t, z0] of [[0, zA], [1, zB]]) {
+          const px = ax + ux * len * t, py = ay + uy * len * t;
+          geo.box(px, z0 + 0.1, -py, 0.9, 0.5, hw + 0.4, Math.atan2(-uy, ux), granite); // the abutments
+        }
+        st.bridges++;
+      }
+      // flower beds: an edged mound of soil, close-planted with clumps of colour
+      for (const bd of L.beds || []) {
+        const ring = bd.poly, k = ring.length, [cx, cy] = bd.c, zg = meshGroundAt(cx, cy), top = zg + 0.18;
+        const soil = col(0x5a4232), below = w3(cx, cy, zg - 1);
+        for (let i = 0; i < k; i++) {
+          const a = ring[i], b = ring[(i + 1) % k];
+          geo.outTri(w3(cx, cy, top + 0.08), w3(a[0], a[1], top), w3(b[0], b[1], top), soil, below);
+          geo.quad(w3(a[0], a[1], zg - 0.1), w3(b[0], b[1], zg - 0.1), w3(b[0], b[1], top), w3(a[0], a[1], top), col(0xd6d2c6)); // its edging
+        }
+        if (!lowDetail) {
+          const rng = U.mulberry32(B.hash('bed|' + bd.c.join(','))), k0 = FLOWERS[Math.floor(rng() * FLOWERS.length)], k1 = FLOWERS[Math.floor(rng() * FLOWERS.length)];
+          const n = Math.round(bd.rx * bd.ry * 2.2), cr = Math.cos(bd.rot), sr = Math.sin(bd.rot);
+          for (let i = 0; i < n; i++) {
+            const t = rng() * Math.PI * 2, rr = Math.sqrt(rng()) * 0.82, lx = Math.cos(t) * bd.rx * rr, ly = Math.sin(t) * bd.ry * rr;
+            const x = cx + lx * cr - ly * sr, y = cy + lx * sr + ly * cr, inner = rr < 0.5;
+            geo.box(x, top + 0.2, -y, 0.22, 0.16, 0.22, rng() * 3, inner ? k0 : k1);
+          }
+        }
+        st.beds++;
+      }
+      if (L.kind === 'cemetery') cemeteryPieces(geo, L, st);
+      // the statue: a rider on a horse in bronze on a granite plinth, facing down the path
+      if (L.statue) {
+        const [sx, sy] = L.statue.c, [dx, dy] = L.statue.dir, nx = -dy, ny = dx, ang = Math.atan2(-dy, dx), zs = meshGroundAt(sx, sy);
+        const at = (u, v) => [sx + dx * u + nx * v, sy + dy * u + ny * v];
+        const box = (u, v, z, hu, hz, hv, k) => { const c = at(u, v); geo.box(c[0], z, -c[1], hu, hz, hv, ang, k); };
+        box(0, 0, zs + 0.15, 2.9, 0.3, 1.6, granite); // the step
+        box(0, 0, zs + 1.4, 2.5, 1.0, 1.25, granite); // the die
+        box(0, 0, zs + 2.5, 2.65, 0.12, 1.38, shadeRgb(granite, 1.08)); // its cap
+        const zp = zs + 2.62;
+        for (const [u, v] of [[0.85, 0.28], [0.85, -0.28], [-0.8, 0.28], [-0.8, -0.28]]) box(u, v, zp + 0.55, 0.09, 0.55, 0.09, bronze); // the legs
+        box(0, 0, zp + 1.42, 1.05, 0.4, 0.36, bronze); // the body
+        const n0 = at(0.95, 0), n1 = at(1.45, 0);
+        beam(geo, [n0[0], n0[1], zp + 1.6], [n1[0], n1[1], zp + 2.35], 0.32, 0.36, bronze); // the neck
+        box(1.62, 0, zp + 2.3, 0.32, 0.16, 0.13, bronze); // the head
+        const t0 = at(-1.0, 0), t1 = at(-1.35, 0);
+        beam(geo, [t0[0], t0[1], zp + 1.6], [t1[0], t1[1], zp + 0.9], 0.12, 0.12, bronze); // the tail
+        box(-0.1, 0, zp + 2.2, 0.2, 0.42, 0.26, bronze); // the rider
+        box(-0.08, 0, zp + 2.78, 0.12, 0.14, 0.11, bronze);
+        for (const v of [0.3, -0.3]) box(-0.05, v, zp + 1.6, 0.12, 0.35, 0.07, bronze); // the rider's legs down the flanks
+        st.statues++;
+      }
+    }
+  }
+  // A New Orleans cemetery (parks.js cemetery layout): the tombs, the gate, and the tablets of the
+  // wall vaults on the inner face of the walls (the walls themselves are fences, style 'oven-wall').
+  function cemeteryPieces(geo, L, st) {
+    Object.assign(st, { tombs: 0, society: 0, coping: 0, tablets: 0, gates: 0 });
+    const marble = col(0xf3f1ea), iron = col(0x22252a), earth = col(0x5c5040), turf = col(0x5f7a48);
+    const WASH = [0xeeebe3, 0xe4e0d6, 0xd6d1c6, 0xc8c3b8, 0xb9b4a9].map(col);
+    const dsided = (a, b, c, d, k) => { geo.quad(a, b, c, d, k); geo.quad(a, d, c, b, k); };
+    for (const t of L.tombs) {
+      const rng = U.mulberry32(t.seed), [cx, cy] = t.c, [fx, fy] = t.face, tx = -fy, ty = fx, ang = Math.atan2(-ty, tx), zg = meshGroundAt(cx, cy) - 0.02;
+      const at = (u, v) => [cx + tx * u + fx * v, cy + ty * u + fy * v]; // u along the row, v out of the front
+      const box = (u, v, z, hu, hz, hv, k) => { const p = at(u, v); geo.box(p[0], z, -p[1], hu, hz, hv, ang, k); };
+      const hw = t.w / 2, hd = t.d / 2, wash = WASH[Math.floor(rng() * WASH.length)];
+      if (t.kind === 'coping') {
+        // a coping grave: a low plastered kerb, earth and grass inside
+        for (const s of [-1, 1]) {
+          box(s * (hw - 0.07), 0, zg + t.h / 2, 0.07, t.h / 2 + 0.05, hd, wash);
+          box(0, s * (hd - 0.07), zg + t.h / 2, hw - 0.14, t.h / 2 + 0.05, 0.07, wash);
+        }
+        box(0, 0, zg + t.h - 0.1, hw - 0.14, 0.04, hd - 0.14, rng() < 0.5 ? turf : earth);
+        if (!lowDetail) box(0, hd - 0.4, zg + t.h + 0.35, 0.3, 0.35, 0.05, marble); // a headstone tablet at its head
+        st.coping++;
+        continue;
+      }
+      const soc = t.kind === 'society', zE = zg + t.h - (soc ? 1.1 : 0.55), zR = zg + t.h;
+      box(0, 0, zg + 0.15, hw + 0.12, 0.17, hd + 0.12, shadeRgb(wash, 0.78)); // the plinth, darker with damp
+      box(0, 0, (zg + 0.3 + zE) / 2, hw, (zE - zg - 0.3) / 2, hd, wash); // the body
+      box(0, 0, zE + 0.07, hw + 0.1, 0.08, hd + 0.1, shadeRgb(wash, 1.04)); // the cornice
+      // a gable roof, its pediment to the front: the ridge runs front to back
+      const z1 = zE + 0.15, pts = (v) => [at(-hw - 0.05, v), at(0, v), at(hw + 0.05, v)];
+      const F = pts(hd + 0.08), Bk = pts(-hd - 0.08);
+      const P = (p, z) => w3(p[0], p[1], z);
+      dsided(P(F[0], z1), P(F[1], zR), P(Bk[1], zR), P(Bk[0], z1), wash);
+      dsided(P(F[2], z1), P(Bk[2], z1), P(Bk[1], zR), P(F[1], zR), wash);
+      geo.tri(P(F[0], z1), P(F[2], z1), P(F[1], zR), shadeRgb(wash, 1.03));
+      geo.tri(P(F[2], z1), P(F[0], z1), P(F[1], zR), shadeRgb(wash, 1.03));
+      geo.tri(P(Bk[0], z1), P(Bk[1], zR), P(Bk[2], z1), wash);
+      geo.tri(P(Bk[2], z1), P(Bk[1], zR), P(Bk[0], z1), wash);
+      if (soc) {
+        // a society tomb: rows of vaults across its front and back, a figure on top
+        const cols = Math.max(2, Math.floor((t.w - 0.6) / 0.95)), rows = 3;
+        for (const s of [1, -1]) for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+          const u = -hw + 0.3 + ((t.w - 0.6) * (i + 0.5)) / cols, z = zg + 0.55 + j * ((zE - zg - 0.75) / rows);
+          box(u, s * (hd + 0.02), z + 0.3, 0.38, 0.3, 0.025, (i + j) % 3 ? marble : shadeRgb(marble, 0.86));
+        }
+        box(0, 0, zR + 0.6, 0.35, 0.6, 0.35, shadeRgb(wash, 0.95)); // the figure's pedestal
+        box(0, 0, zR + 1.6, 0.22, 0.45, 0.16, marble); // the figure
+        box(0, 0, zR + 2.15, 0.12, 0.12, 0.12, marble);
+        st.society++;
+      } else {
+        // a family tomb: a marble tablet on the front, a cross or an urn at the peak
+        box(0, hd + 0.025, (zg + 0.5 + zE) / 2, Math.min(hw * 0.55, 0.7), (zE - zg - 0.75) / 2, 0.025, marble);
+        if (!lowDetail) {
+          const r = rng(), top = at(0, hd - 0.05);
+          if (r < 0.5) {
+            box(0, hd - 0.05, zR + 0.45, 0.05, 0.45, 0.05, marble); // a cross
+            box(0, hd - 0.05, zR + 0.62, 0.22, 0.05, 0.05, marble);
+          } else if (r < 0.8) {
+            cyl(geo, top[0], top[1], zR - 0.05, zR + 0.12, 0.12, 8, marble); // an urn
+            cyl(geo, top[0], top[1], zR + 0.12, zR + 0.45, 0.18, 8, marble);
+          }
+          if (rng() < 0.15) {
+            // an iron fence round the front of it
+            const o = 0.55;
+            for (const [u0, v0, u1, v1] of [[-hw - o, hd + o, hw + o, hd + o], [-hw - o, -hd, -hw - o, hd + o], [hw + o, -hd, hw + o, hd + o]]) {
+              const p0 = at(u0, v0), p1 = at(u1, v1);
+              beam(geo, [p0[0], p0[1], zg + 0.9], [p1[0], p1[1], zg + 0.9], 0.04, 0.04, iron);
+              beam(geo, [p0[0], p0[1], zg + 0.15], [p1[0], p1[1], zg + 0.15], 0.04, 0.04, iron);
+              const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), n = Math.round(l / 0.25);
+              for (let i = 0; i <= n; i++) {
+                const q = [p0[0] + ((p1[0] - p0[0]) * i) / n, p0[1] + ((p1[1] - p0[1]) * i) / n];
+                beam(geo, [q[0], q[1], zg], [q[0], q[1], zg + 1.0], 0.025, 0.025, iron);
+              }
+            }
+          }
+        }
+      }
+      st.tombs++;
+    }
+    // the gate: two plastered piers with caps, the iron leaves swung open inwards
+    if (L.gate) {
+      const [gx, gy] = L.gate.c, [dx, dy] = L.gate.dir, tx = -dy, ty = dx, hw = L.gate.w / 2, ang = Math.atan2(-ty, tx), zg = meshGroundAt(gx, gy);
+      const wash = col(0xe2ddd2);
+      for (const s of [-1, 1]) {
+        const px = gx + tx * s * (hw + 0.5), py = gy + ty * s * (hw + 0.5);
+        geo.box(px, zg + 1.75, -py, 0.5, 1.85, 1.35, ang, wash);
+        geo.box(px, zg + 3.7, -py, 0.6, 0.12, 1.45, ang, shadeRgb(wash, 0.9));
+        cyl(geo, px, py, zg + 3.8, zg + 4.3, 0.25, 8, shadeRgb(wash, 1.05)); // an urn on the cap
+        // a leaf, swung 70 degrees in
+        const hx = gx + tx * s * hw, hy = gy + ty * s * hw, a = 1.22, lx = -tx * s * Math.cos(a) + dx * Math.sin(a), ly = -ty * s * Math.cos(a) + dy * Math.sin(a);
+        const ex = hx + lx * hw, ey = hy + ly * hw;
+        for (const z of [0.15, 1.2, 2.3]) beam(geo, [hx, hy, zg + z], [ex, ey, zg + z], 0.05, 0.05, iron);
+        const n = lowDetail ? 4 : 14;
+        for (let i = 0; i <= n; i++) {
+          const q = [hx + (ex - hx) * (i / n), hy + (ey - hy) * (i / n)];
+          beam(geo, [q[0], q[1], zg + 0.05], [q[0], q[1], zg + 2.45], 0.03, 0.03, iron);
+        }
+      }
+      st.gates++;
+    }
+    // the wall vaults' tablets: three tiers along the inner face, sealed ones plastered over
+    if (!lowDetail) {
+      const ring = L.walls;
+      for (const run of ring) {
+        for (let i = 0; i + 1 < run.length; i++) {
+          const p = run[i], q = run[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (l < 1.2) continue;
+          const tx = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l;
+          // the inner face: the side towards the tombs
+          let nx = -ty, ny = tx;
+          const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+          if (Math.hypot(mx + nx * 3 - L.c[0], my + ny * 3 - L.c[1]) > Math.hypot(mx - nx * 3 - L.c[0], my - ny * 3 - L.c[1])) (nx = -nx), (ny = -ny);
+          const ang = Math.atan2(-ty, tx), n = Math.floor((l - 0.6) / 0.92), rng = U.mulberry32(Math.round(p[0] * 31 + p[1] * 17));
+          for (let k = 0; k < n; k++) {
+            const u = 0.3 + ((l - 0.6) * (k + 0.5)) / n, x = p[0] + tx * u + nx * 1.32, y = p[1] + ty * u + ny * 1.32, zg = meshGroundAt(x, y);
+            for (let j = 0; j < 3; j++) {
+              const r = rng();
+              geo.box(x, zg + 0.62 + j * 0.86, -y, 0.38, 0.34, 0.025, ang, r < 0.6 ? marble : r < 0.85 ? shadeRgb(marble, 0.82) : col(0xc9c3b6));
+              st.tablets++;
+            }
+          }
+        }
+      }
+    }
+  }
   // ---- painted surfaces: docks, gravel, paving, mud ----------------------------------------------
 
   // Each surface is cut along the triangles of the ground mesh, so it lies exactly on the drawn
   // ground. A dock is level instead, just above the water, with a rim and piles under it.
   function rebuildSurfaces() {
     dropKind('surface');
+    V3.parkStats = { bandstands: 0, ponds: 0, statues: 0 }; // (parkPieces counts again, if anything is left to build)
     const Sf = MB.surfaces, Spt = MB.sports, fields = Spt ? D.list('sports') : [];
-    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : []), ...(MB.furniture && MB.furniture.pierSurfaces ? MB.furniture.pierSurfaces() : []), ...(MB.furniture && MB.furniture.courtSurfaces ? MB.furniture.courtSurfaces() : [])] : [];
+    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : []), ...(MB.furniture && MB.furniture.pierSurfaces ? MB.furniture.pierSurfaces() : []), ...(MB.furniture && MB.furniture.courtSurfaces ? MB.furniture.courtSurfaces() : []), ...(MB.parks ? MB.parks.surfaces() : [])] : [];
     if (!list.length && !fields.length) return; // pieces with no ground of their own still stand
     const tS = performance.now();
     const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);
@@ -7989,6 +8528,31 @@
         solid.box(s.x, g0 + (s.z0 + s.z1) / 2, -s.y, s.hx, (s.z1 - s.z0) / 2, s.hy, -s.ang, col(hex(s.color)));
       }
     }
+    parkPieces(solid);
+    // the parks' fieldhouses (parks.js fieldhouse), built as buildings with their windows, like an
+    // aerial line's terminals
+    parkWins = [];
+    if (MB.parks) {
+      const tg = new Geo(true, true);
+      for (const { L } of MB.parks.all()) {
+        const b = L.building;
+        if (!b || !b.resolved) continue;
+        let low = Infinity;
+        for (const q of b.resolved.footprint) low = Math.min(low, meshGroundAt(q[0], q[1]));
+        addBuilding(tg, parkWins, b, Number.isFinite(low) ? low : 0);
+        V3.parkStats.fieldhouses = (V3.parkStats.fieldhouses || 0) + 1;
+      }
+      if (tg.count) {
+        const m = new THREE.Mesh(tg.build(), mats.building);
+        m.castShadow = m.receiveShadow = true;
+        m.userData.kind = 'surface';
+        groups.furniture.add(m);
+        const inst = windowMesh(parkWins, mats.window);
+        inst.frustumCulled = false;
+        inst.userData.kind = 'surface';
+        groups.furniture.add(inst);
+      }
+    }
     if (pos.length) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -8035,7 +8599,21 @@
     bloomGeo.anc = []; // a flowering hedge's blooms give way to the close level's flowers (js/closeup.js)
     geo.inst = {}; // pickets, posts, rails: placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
     const steel = col(0x8f949a), stand = objectStander(), beamBar = beam;
+    // a floodwall a road or rail line crosses: the wall in runs between the openings, the
+    // floodgates drawn after (fences.js Fe.floodgates)
+    const items = [], gateList = [];
     for (const f of tileItems || allFences()) {
+      if (Fe.floodgates && f.style === 'floodwall' && f.points && f.points.length >= 2) {
+        const fg = Fe.floodgates(f);
+        if (fg.gates.length) {
+          fg.runs.forEach((r, k) => items.push(Object.assign({}, f, { id: f.id + '~' + k, points: r })));
+          for (const g of fg.gates) gateList.push({ g, f });
+          continue;
+        }
+      }
+      items.push(f);
+    }
+    for (const f of items) {
       if (!f.points || f.points.length < 2) continue;
       const t = Fe.type(f), h = Fe.height(f), k = col(t.color), w = t.width;
       let seed = 0;
@@ -8171,6 +8749,39 @@
         else if (!lastSeg) geo.box(E.x, E.z + h / 2 - 0.05, -E.y, (w * 0.86) / 2, h / 2 + 0.05, (w * 0.86) / 2, ang, k);
       }
     }
+    // the floodgates: a concrete jamb each side of the opening, a pair of rails set across it in the
+    // wall's line, and the steel gate panel rolled clear, standing beside the wall past the opening
+    // on its wheels, ribbed on its faces
+    if (!tileItems) V3.floodgates = 0;
+    else V3.floodgates = V3.floodgates || 0;
+    for (const { g, f } of gateList) {
+      if (!inTile(g.p[0], g.p[1])) continue;
+      const t = Fe.type(f), h = Fe.height(f), w = t.width, [tx, ty] = g.t, nx = -ty, ny = tx, ang = Math.atan2(-ty, tx);
+      const conc = col(t.color), gateK = col(0x5b636b), railK = col(0x3a3d40), half = g.w / 2;
+      const pt = (sa, off) => [g.p[0] + tx * sa + nx * off, g.p[1] + ty * sa + ny * off];
+      for (const sd of [-1, 1]) {
+        const q = pt(sd * (half + 0.45), 0), z = meshGroundAt(q[0], q[1]);
+        geo.box(q[0], z + (h + 0.5) / 2 - 0.1, -q[1], 0.45, (h + 0.5) / 2 + 0.1, w / 2 + 0.2, ang, conc);
+      }
+      const pOff = w / 2 + 0.55, pMid = half + 0.9 + half;
+      for (const off of [-0.32, 0.32]) {
+        const c0 = pt(0, off), z = meshGroundAt(c0[0], c0[1]);
+        geo.box(c0[0], z + 0.02, -c0[1], half + 0.9, 0.05, 0.05, ang, railK); // across the opening
+        const c1 = pt(pMid, pOff + off), z1 = meshGroundAt(c1[0], c1[1]);
+        geo.box(c1[0], z1 + 0.02, -c1[1], half + 0.6, 0.05, 0.05, ang, railK); // under the panel
+      }
+      const pc = pt(pMid, pOff), zp = meshGroundAt(pc[0], pc[1]);
+      geo.box(pc[0], zp + 0.25 + (h - 0.15) / 2, -pc[1], half + 0.3, (h - 0.15) / 2, 0.18, ang, gateK);
+      for (const sd of [-1, 1]) { const wq = pt(pMid + sd * (half - 0.4), pOff), zw = meshGroundAt(wq[0], wq[1]); geo.box(wq[0], zw + 0.2, -wq[1], 0.25, 0.2, 0.22, ang, railK); } // the wheels' trucks
+      if (!lowDetail) {
+        const nr = Math.max(2, Math.round(g.w / 1.5));
+        for (let i = 0; i <= nr; i++) for (const sd of [-1, 1]) {
+          const rq = pt(pMid - half - 0.3 + ((g.w + 0.6) * i) / nr, pOff + sd * 0.21);
+          geo.box(rq[0], zp + 0.25 + (h - 0.15) / 2, -rq[1], 0.06, (h - 0.15) / 2, 0.04, ang, shadeRgb(gateK, 0.86));
+        }
+      }
+      V3.floodgates++;
+    }
     if (geo.count) groups.fences.add(new THREE.Mesh(geo.build(), mats.flat));
     for (const im of placedMeshes(geo.inst, mats.flat)) groups.fences.add(im);
     if (bloomGeo.count) {
@@ -8189,7 +8800,7 @@
   // every fence drawn: the map's own and the yards' and gardens' (furniture.js, garden.js)
   const allFences = () => {
     const Fe = MB.fences;
-    return Fe ? [...D.list(Fe.FENCES), ...(MB.furniture && MB.furniture.yardFences ? MB.furniture.yardFences() : [])] : [];
+    return Fe ? [...D.list(Fe.FENCES), ...(MB.furniture && MB.furniture.yardFences ? MB.furniture.yardFences() : []), ...(MB.parks ? MB.parks.fences() : [])] : [];
   };
 
   // ---- tiles: the small things, built near the camera (TILES_AND_INSTANCING_PLAN.md phase 2) ----
@@ -8594,7 +9205,7 @@
   // ---- keeping the scene in step with the world ----------------------------------------------
 
   const OP_DIRTY = [
-    [/^roads\.(nodes|segments)$|^styleLibrary\.roadTypes$/, ['roads', 'trees', 'buildings']],
+    [/^roads\.(nodes|segments)$|^styleLibrary\.roadTypes$/, ['roads', 'trees', 'buildings', 'rail']], // (rail: track set in a neutral ground's grass)
     [/^rail\./, ['rail']],
     [/^footpaths$|^roundabouts$/, ['roads', 'trees']],
     [/^roads\.markings$/, ['trees']],
@@ -8602,6 +9213,7 @@
     [/^styleLibrary\.(buildingTypes|biomes)$/, ['buildings', 'trees', 'style']],
     [/^trees$|^treeAreas$|^treeRemovals$|^greenery$|^golf$|^biomeRegions$|^meta$|^surfaces$|^sports$|^objects$|^water$/, ['trees']],
     [/^water$/, ['water']],
+    [/^greenery$/, ['fences']], // (a park's layout: its fence)
     [/^biomeRegions$/, ['roads']], // (a pack's own sidewalks: brick, say)
     [/^terrain/, ['ground', 'water', 'roads', 'rail', 'buildings', 'trees']],
   ];
@@ -8706,7 +9318,7 @@
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
     if (/^objects$|^vehicleDesigns$|^personDesigns$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^golf$|^water$/.test(path)) dirty.objects = true;
-    if (/^surfaces$|^sports$|^golf$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
+    if (/^surfaces$|^sports$|^golf$|^greenery$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road redoes the poles; styles and the land throw
     // away the kept paving and gardens (a road edit only regrades beside it: they check their ground)
     // (and repainting the packs: a pack can have street lamps of its own, furniture.js polesOn)
@@ -10942,6 +11554,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
         for (const w of ch.wins) out.push(w);
       }
       for (const w of railWins) if (Math.hypot(w.x - x, w.y - y) < r + CHUNK) out.push(w);
+      for (const w of parkWins) if (Math.hypot(w.x - x, w.y - y) < r + CHUNK) out.push(w);
       return out;
     },
     // the city pieces near a point, as recorded while their buildings were drawn (js/close-city.js)

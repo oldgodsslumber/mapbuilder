@@ -469,4 +469,25 @@ other packs: features `dome` / `gold-dome` (view3d `domeGeo`) and `pediment` (a 
 the `obelisk` part structure (`obeliskHeight`), design sections with their own wall material and
 colours, and a `lathe` helper. Subway head houses (with the T sign) and the cars came with the
 city packs' transport (2026-12-15, `biome.transit`, tests/transit.mjs). Still to do from the plan:
-the Common, portals, the elevated lines and highway, the Romanesque church, the ballpark and campuses.
+~~the Common~~ (done, below), portals, the elevated lines and highway, the Romanesque church, the ballpark and campuses.
+
+The Common (2026-12-15): a park layout, not a design. Any park (greenery kind `park`) can be given
+the layout "Town common" in its inspector (`g.layout: 'common'`, js/parks.js). From its outline:
+a cast-iron fence a metre in from the edge with a gate at the middle of each long side and each
+sharp corner (up to eight), gravel paths from the gates to a round plaza in the middle with an
+octagonal bandstand, a pond with a granite rim in the widest gap between two paths, a bronze rider
+on a granite plinth beside the longest path. Trees keep off the paths, plaza and pond. True size; a
+park under about 50 x 50 m stays open. Drawn in view3d `parkPieces` (with the surfaces) and the
+fences; the 2D map shows the fence, not yet the paths; the Godot template does not build it yet.
+Test tests/park-common.mjs.
+
+The frog pond and the public garden (2026-12-15): the common's pond is now a frog pond, a shallow
+paddling pool of pale water in a wide concrete rim. A second layout, "Public garden"
+(`g.layout: 'garden'`): the same fence and gates; a lagoon down the park's long axis (the main
+axis of its outline), up to 150 m long, pinched to under half its width at the waist; a footbridge
+over the waist on two granite piers, a shallow arch with granite fascias, iron posts and rails; a
+gravel path round the lagoon 3.5 m off its granite edge, paths in from each gate to it and over the
+bridge; oval flower beds (an edged mound of soil planted in two colours) beside the gate paths and
+at the lagoon's ends; the statue beside the longest path in. Trees keep off the water, paths and
+beds. A park needs about 80 x 50 m for it. Test tests/park-common.mjs (both layouts). Not yet: swan
+boats, the willows along the lagoon (the pack's own tree mix stands in).

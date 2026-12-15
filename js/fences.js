@@ -20,6 +20,11 @@
     { id: 'stone-wall', group: 'Walls', name: 'Dry stone wall', kind: 'wall', height: 0.9, width: 0.55, color: '#8d8a83', map: '#8d8a83', rough: 0.14 },
     // the Southwest's back-yard wall: grey or tan concrete block with a cap, six feet tall
     { id: 'block-wall', group: 'Walls', name: 'Concrete block wall', kind: 'wall', height: 1.85, width: 0.2, color: '#c2b29a', map: '#c2b29a', cap: '#a8977e' },
+    // a New Orleans cemetery's wall vaults ("ovens"): tiers of burial niches in a thick plastered
+    // wall round the block (parks.js cemetery layout; view3d draws the tablets on its inner face)
+    { id: 'oven-wall', group: 'Walls', name: 'Wall vaults (cemetery ovens)', kind: 'wall', height: 3.0, width: 2.6, color: '#e2ddd2', map: '#cfc9bb', cap: '#b9b2a4' },
+    // a floodwall (New Orleans): a concrete I-wall on a levee or standing alone, a thick cap
+    { id: 'floodwall', group: 'Walls', name: 'Floodwall (concrete)', kind: 'wall', height: 2.6, width: 0.45, color: '#b7b3aa', map: '#9b978e', cap: '#a19d94' },
     { id: 'brick-wall', group: 'Walls', name: 'Brick wall', kind: 'wall', height: 1.8, width: 0.26, color: '#8a4b3c', map: '#8a4b3c', cap: '#c9c4b8' },
     // a concrete highway barrier (the safety-shaped kind): hip high, in 3 m sections; highways get
     // them along both edges by themselves (view3d), and drawn by hand it snaps to a road's edges
@@ -33,6 +38,73 @@
   Fe.height = (f) => (f && f.height) || Fe.type(f).height;
   const boxOf = (f) => G.boxOf(f.points, 3);
   Fe.box = boxOf;
+  // A floodwall's floodgates (NEW_ORLEANS_PACKS_PLAN.md "Levee and floodwall"): where a road or a
+  // rail line crosses the wall, the wall stops for it, the road's width and a metre either side
+  // (more where it crosses at a slant), and a steel gate panel stands rolled to one side on rails
+  // (view3d draws the panel). Returns {runs: [[points]], gates: [{p, t, w, kind}]}: the wall in runs
+  // between the openings, and each opening's middle, the wall's direction there, its width and
+  // whether a road or the rail crosses; gates [] and the one run where nothing crosses.
+  Fe.floodgates = function (f) {
+    const pts = f.points || [], out = { runs: [pts], gates: [] };
+    if (Fe.type(f).id !== 'floodwall' || pts.length < 2) return out;
+    const R = MB.roads, Rail = MB.rail, lines = [];
+    if (R) for (const s of D.list('roads.segments')) { const g = R.geo(s); if (g && g.poly) lines.push({ poly: g.poly, w: R.dims(s).roadway, kind: 'road' }); }
+    if (Rail && Rail.geo) for (const s of D.list('rail.segments')) { const g = Rail.geo(s); if (g && g.poly) lines.push({ poly: g.poly, w: 5, kind: 'rail' }); }
+    // every crossing: how far along the wall, its width along the wall, and what crosses
+    const cuts = [];
+    let s0 = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (L < 0.05) continue;
+      const tx = (q[0] - p[0]) / L, ty = (q[1] - p[1]) / L;
+      for (const ln of lines) {
+        for (let j = 0; j < ln.poly.length - 1; j++) {
+          const a = ln.poly[j], b = ln.poly[j + 1], dx = b[0] - a[0], dy = b[1] - a[1], den = tx * dy - ty * dx;
+          if (Math.abs(den) < 1e-6) continue; // (running along it)
+          const ax = a[0] - p[0], ay = a[1] - p[1], u = (ax * dy - ay * dx) / den, v = (ax * ty - ay * tx) / den;
+          if (u < 0 || u > L || v < 0 || v > 1) continue;
+          const sin = Math.abs(den) / (Math.hypot(dx, dy) || 1), w = Math.min((ln.w + 2) / Math.max(sin, 0.35), ln.w * 3 + 6);
+          cuts.push({ s: s0 + u, w, kind: ln.kind, p: [p[0] + tx * u, p[1] + ty * u], t: [tx, ty] });
+        }
+      }
+      s0 += L;
+    }
+    if (!cuts.length) return out;
+    cuts.sort((a, b) => a.s - b.s);
+    // overlapping openings become one
+    const ivs = [];
+    for (const c of cuts) {
+      const a = c.s - c.w / 2, b = c.s + c.w / 2, last = ivs[ivs.length - 1];
+      if (last && a <= last.b + 0.5) { last.b = Math.max(last.b, b); last.kinds.add(c.kind); } else ivs.push({ a, b, kinds: new Set([c.kind]), t: c.t });
+    }
+    // the point `s` metres along the wall, and its direction there
+    const along = (s) => {
+      let acc = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p = pts[i], q = pts[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (s <= acc + L || i === pts.length - 2) { const k = L ? U.clamp((s - acc) / L, 0, 1) : 0; return { x: [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], i }; }
+        acc += L;
+      }
+      return { x: pts[pts.length - 1].slice(), i: pts.length - 2 };
+    };
+    // the runs between: from each opening's end to the next one's start, with the corners between
+    const total = s0, runs = [];
+    let from = 0;
+    const cum = [0];
+    for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+    const runOf = (a, b) => {
+      if (b - a < 0.6) return;
+      const A = along(a), Bq = along(b), r = [A.x];
+      for (let i = A.i + 1; i <= Bq.i; i++) if (cum[i] > a + 0.05 && cum[i] < b - 0.05) r.push(pts[i].slice());
+      r.push(Bq.x);
+      runs.push(r.map((q) => q.map((v) => U.r2(v))));
+    };
+    for (const iv of ivs) { runOf(from, Math.max(from, iv.a)); from = Math.max(from, iv.b); }
+    runOf(from, total);
+    out.runs = runs;
+    out.gates = ivs.map((iv) => ({ p: along((iv.a + iv.b) / 2).x.map((v) => U.r2(v)), t: iv.t.map((v) => U.r2(v)), w: U.r2(Math.min(iv.b, total) - Math.max(iv.a, 0)), kind: iv.kinds.has('road') ? 'road' : 'rail', a: U.r2(Math.max(iv.a, 0)), b: U.r2(Math.min(iv.b, total)) }));
+    return out;
+  };
   const closed = (f) => f.points.length > 3 && f.points[0][0] === f.points[f.points.length - 1][0] && f.points[0][1] === f.points[f.points.length - 1][1];
 
   // How one is drawn on the map: solid things at their true width, open fences as a thin line
@@ -94,6 +166,7 @@
       for (const f of D.list(FENCES)) if (f.points.length > 1 && G.boxOverlap(boxOf(f), b)) paint(ctx, f, z);
       // the fences round works yards (furniture.js), worked out rather than stored
       if (MB.furniture && MB.furniture.yardFences) for (const f of MB.furniture.yardFences()) if (G.boxOverlap(boxOf(f), b)) paint(ctx, f, z);
+      if (MB.parks) for (const f of MB.parks.fences()) if (G.boxOverlap(boxOf(f), b)) paint(ctx, f, z); // (a park's, parks.js)
       V.screenSpace(ctx);
     },
   });

@@ -47,8 +47,8 @@ along the energy corridors.
   recycled with Gulf fills, not copied, so improving them improves both packs.
 - Migration 56→57 uses `rebuildPack`.
 - **Still to do:**
-  - Landmarks: a water tower, a shrimp-boat harbour and a courthouse square.
-  - Signature transport: a causeway and a ferry.
+  - ~~Landmarks: a water tower, a shrimp-boat harbour and a courthouse square.~~ Done 2026-12-15, below.
+  - ~~Signature transport: a causeway and a ferry.~~ Done 2026-12-15, below.
   - Refinery tanks and flare stacks for the chemical plant.
 
 ## Sources
@@ -59,4 +59,23 @@ along the energy corridors.
 - Louisiana folklife guide, house types (Kniffen's shotgun definition): https://www.louisianafolklife.org/LT/Virtual_Books/Guide_to_State/newton.html
 
 Landmarks (2026-12-15, js/landmark-designs.js, every map has them, tests/pack-landmarks.mjs): the town water tower (`d-town-water-tower`) and a courthouse with a cupola for the square
-(`d-courthouse-square`). Still to do: the shrimp-boat harbour, the causeway and ferry.
+(`d-courthouse-square`).
+
+Shrimp-boat harbour (2026-12-15, tests/gulf-shrimp-dock.mjs): a lot type `sgf-shrimp-dock`
+(industrial low and medium, `waterfront: true, shrimp: true`) comes up where a lot runs down to the
+water: a plank shed with an 8 m dock out from behind it past the shore, heavier bollards, ice chests
+and net bins, and up to two shrimp trawlers a side tied up where the dock stands in water, bows out
+(furniture.js). A trawler is about 20 m (GTA scale for 20–25 m): a white hull, the wheelhouse
+forward with a band of windows, a mast just aft with two outrigger booms raised in a V and a net bag
+hanging from each tip, an A-frame gallows at the stern (view3d boat style `trawler`). A row of docks
+along a bayou makes the harbour. Migration 62 adds the type to maps that have the pack.
+
+Causeway and ferry (2026-12-15): a road across a lake or bay more than 300 m in a Gulf or New
+Orleans pack is built as a causeway (bridge style `causeway`, levels.js autoStyle and
+`Lv.CAUSEWAY_PACKS`; any bridge can be set to it): a long low trestle of precast concrete, a flat
+slab on two beams on pile bents every 25 m (three square piles, a cap beam), a parapet. The ferry
+landing (`sgf-ferry-landing`, industrial low and medium, `waterfront`, `ferry: 'gulf'`) comes up
+only where the lot runs down to the water; its slip (furniture.js, as the Northwest's) holds a
+42 x 13 m ferry with an open car deck behind low bulwarks, a wheelhouse up on a tower to one side,
+a mast, a blue band (view3d yardProp `ferry`, style `gulf`). Migration 62 adds the type to maps
+with the pack. Test tests/gulf-causeway.mjs.

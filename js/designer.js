@@ -33,7 +33,7 @@
     Round: { pts: [[0, -8], [8, 0], [0, 8], [-8, 0]], bulges: [0, 1, 2, 3].map((i) => [i, U.r2(8 - 8 / Math.SQRT2)]) },
     'Bow front': { pts: [[-9, -6], [9, -6], [9, 6], [-9, 6]], bulges: [[0, 2.5]] },
   };
-  const FEATURES = [['cupola', 'Cupola'], ['dome', 'Dome on a drum'], ['gold-dome', 'Gold dome on a drum'], ['great-dome', 'Great dome in a ring of columns'], ['portico', 'Columned porch at each door'], ['pediment', 'Grand portico (with a columned porch)'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units'], ['fire-escape', 'Fire escape'], ['water-tower', 'Water tower'], ['penthouse', 'Penthouse set back on the roof'], ['abat-vent', 'Abat-vent (a pent roof over the ground floor)'], ['parapet-gables', 'Parapet gable ends'], ['deco-crown', 'Art Deco crown'], ['balconies', 'Balconies on every upper floor']];
+  const FEATURES = [['cupola', 'Cupola'], ['dome', 'Dome on a drum'], ['gold-dome', 'Gold dome on a drum'], ['great-dome', 'Great dome in a ring of columns'], ['portico', 'Columned porch at each door'], ['pediment', 'Grand portico (with a columned porch)'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units'], ['fire-escape', 'Fire escape'], ['water-tower', 'Water tower'], ['penthouse', 'Penthouse set back on the roof'], ['abat-vent', 'Abat-vent (a pent roof over the ground floor)'], ['parapet-gables', 'Parapet gable ends'], ['quoins', 'Quoins at the front corners'], ['front-overhang', 'Bracketed front overhang'], ['deco-crown', 'Art Deco crown'], ['balconies', 'Balconies on every upper floor']];
   const pretty = ui.pretty;
   const opts = (kind) => vocab[kind].map((v) => [v, pretty(v)]);
   const r1 = (v) => Math.round(v * 10) / 10;

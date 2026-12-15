@@ -99,8 +99,9 @@ Follow-ups:
   (a new `lookout` structure), an adobe mission, a courthouse with a cupola, a grain elevator, a mill clock tower
   (tests/pack-landmarks.mjs). Signature transport: Classic Northeast urban's PCC trolley and the
   Northwest's light rail done 2026-12-15 (tests/transit.mjs), the farmland's grain train the same day
-  (tests/farm-grain-train.mjs); the Northwest's ferry, the Gulf's causeway and ferry and the Midwest's
-  interchange still to do.
+  (tests/farm-grain-train.mjs); the Northwest's ferry the same day (tests/pnw-ferry.mjs), the Gulf's causeway and ferry too
+  (tests/gulf-causeway.mjs), and its shrimp-boat harbour (tests/gulf-shrimp-dock.mjs); the Midwest's diamond interchange
+  the same day (tests/midwest-interchange.mjs).
 
 ### The newer packs: data rich, gaps in the same places
 
@@ -126,7 +127,7 @@ Common gaps across the new packs:
 3. ~~**Landmarks:** NYC, Chicago, New Orleans, Northeast Colonial and Coastal New England have none.~~ Done, except Coastal New England (Marblehead's only).
 4. **Plan items listed as still to do** in each plan's As built: ~~Chicago's rear porches, alley
    garages and Chicago windows~~ (done); New Orleans' ~~French doors~~ (done), ~~rear courtyards~~ (done), ~~abat-vent~~ (done), ~~corner
-   galleries~~ (done), ~~scored stucco~~ (done), ~~parapet gable ends~~ (done); DC's ~~penthouses~~ (done) and ~~chamfered corners~~ (done); Boston's Common.
+   galleries~~ (done), ~~scored stucco~~ (done), ~~parapet gable ends~~ (done), ~~quoins~~, ~~bracketed front overhangs~~ and ~~side galleries~~, ~~Eastlake friezes~~, ~~the neutral ground~~ and ~~cemeteries~~ and ~~the levee and floodwall~~ (done), ~~a streetcar barn~~ (done, tests/nola-streetcar-barn.mjs), ~~floodgates~~ (done, tests/nola-floodgate.mjs); DC's ~~penthouses~~ (done) and ~~chamfered corners~~ (done); ~~Boston's Common~~ (done, a park layout), ~~the frog pond and public garden~~ (done, a second layout); Chicago's ~~fieldhouse terrace and a fieldhouse on each park~~ (done, a park layout every Chicago park takes, tests/chicago-fieldhouse.mjs).
 5. ~~**NYC_PACKS_PLAN.md** still says "nothing built"~~ Its status line now points to the As built notes.
 
 ### Recommended order

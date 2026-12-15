@@ -323,9 +323,12 @@
     const wty = B.type(b.buildingType);
     if (wty && wty.waterfront) {
       const wb = B.waterBehind(lot);
+      // (a ferry terminal's (type.ferry) is the slip: a wide trestle for the cars out past the
+      // shore, timber dolphins at its mouth, the ferry in it, bow to the ramp)
+      const ferry = !!wty.ferry, shrimp = !ferry && !!wty.shrimp;
       if (wb) {
-        const pw = 6.5, cu = U.clamp((be.u0 + be.u1) / 2, lu0 + pw / 2, lu1 - pw / 2), pv0 = be.v1 - 0.5;
-        const pv1 = Math.min(pv0 + 80, Math.max(pv0 + 12, wb.start + 14 + rng() * 12));
+        const pw = ferry ? 14 : shrimp ? 8 : 6.5, cu = U.clamp((be.u0 + be.u1) / 2, lu0 + pw / 2, lu1 - pw / 2), pv0 = be.v1 - 0.5;
+        const pv1 = ferry ? Math.min(pv0 + 90, Math.max(pv0 + 16, wb.start + 12)) : shrimp ? Math.min(pv0 + 80, Math.max(pv0 + 16, wb.start + 30)) : Math.min(pv0 + 80, Math.max(pv0 + 12, wb.start + 14 + rng() * 12));
         const poly = [world(cu - pw / 2, pv0), world(cu + pw / 2, pv0), world(cu + pw / 2, pv1), world(cu - pw / 2, pv1)];
         const deck = MB.surfaces.deckLevel({ polygon: poly }, { raised: 1.2 });
         if (deck != null) {
@@ -341,7 +344,40 @@
             else if (room >= 2) out.backBays.push({ u: du + sd * (dw / 2 + 0.4 + 0.55), w: 0.95, man: true });
           }
           const on = (t, pu, pv, along, l, w, h, color) => { prop(t, pu, pv, along, l, w, h, color); out.props[out.props.length - 1].z = deck; };
-          for (let pv = pv0 + 3; pv < pv1 - 1; pv += 6) for (const sd of [-1, 1]) on('bollard', cu + sd * (pw / 2 - 0.35), pv, false, 0.2, 0.2, 0.45, '#2a2c30');
+          if (ferry) {
+            // the ferry: double-ended, about 68 x 17 m (GTA scale), in the slip if there is water
+            // for all of it; two dolphins a side at the slip's mouth
+            const gulf = wty.ferry === 'gulf', FL = gulf ? 42 : 68, FW = gulf ? 13 : 17, fv = pv1 + FL / 2 + 0.5;
+            const wetEnd = B.wetAt(...world(cu, pv1 + FL)) && B.wetAt(...world(cu, fv));
+            for (const sd of [-1, 1]) for (const dv of [1.5, 12]) {
+              prop('dolphin', cu + sd * (FW / 2 + 1.6), pv1 + dv, false, 2.4, 2.4, 5.2, '#5b4b3a');
+              Object.assign(out.props[out.props.length - 1], { z: deck - 3.2 });
+            }
+            if (wetEnd) {
+              prop('ferry', cu, fv, true, FL, FW, gulf ? 9 : 13, '#f2f1ec');
+              Object.assign(out.props[out.props.length - 1], { z: deck - 1.2, stand: 'float', style: gulf ? 'gulf' : 'pnw' });
+            }
+            for (let pv = pv0 + 4; pv < pv1 - 2; pv += 8) for (const sd of [-1, 1]) on('bollard', cu + sd * (pw / 2 - 0.4), pv, false, 0.3, 0.3, 0.9, '#d8c94a'); // (painted posts along the car lanes)
+          }
+          if (shrimp) {
+            // a shrimp dock (type.shrimp): trawlers about 20 m long (GTA scale for 20-25 m) tied up
+            // along both sides where the dock stands in water, bows out; ice chests and net bins on
+            // the deck; heavier bollards
+            const TL = 20, TW = 6;
+            for (const sd of [-1, 1]) for (let k = 0; k < 2; k++) {
+              const bv = pv1 - TL / 2 - 1 - k * (TL + 2.5);
+              if (bv - TL / 2 < wb.start + 1) break;
+              if (!B.wetAt(...world(cu + sd * (pw / 2 + TW / 2 + 0.6), bv)) || !B.wetAt(...world(cu + sd * (pw / 2 + TW / 2 + 0.6), bv - TL / 2))) continue;
+              prop('boat', cu + sd * (pw / 2 + TW / 2 + 0.6), bv, true, TL, TW, 2.1, any(['#f2efe6', '#f2efe6', '#f2efe6', '#e8e2c8', '#cfe0e8']));
+              Object.assign(out.props[out.props.length - 1], { z: deck - 1.2, stand: 'float', style: 'trawler', bow: 1, side: sd });
+            }
+            for (let pv = pv0 + 3; pv < pv1 - 1; pv += 7) for (const sd of [-1, 1]) on('bollard', cu + sd * (pw / 2 - 0.4), pv, false, 0.35, 0.35, 0.6, '#2a2c30');
+            on('icebox', cu - pw / 2 + 1.4, pv0 + 5, false, 1.8, 1.0, 1.1, '#eef2f4');
+            on('icebox', cu + pw / 2 - 1.4, pv0 + 9, false, 1.8, 1.0, 1.1, '#e8eef0');
+            on('traps', cu + pw / 2 - 1.0, Math.min(pv1 - 4, pv0 + 16), true, 3, 1.2, 0.9, '#2f5a4a'); // (net bins)
+          }
+          if (!ferry && !shrimp) for (let pv = pv0 + 3; pv < pv1 - 1; pv += 6) for (const sd of [-1, 1]) on('bollard', cu + sd * (pw / 2 - 0.35), pv, false, 0.2, 0.2, 0.45, '#2a2c30');
+          if (!ferry && !shrimp) {
           on('traps', cu - pw / 2 + 0.7, Math.min(pv1 - 3, pv0 + 6 + rng() * 8), true, 4, 0.6, 0.42 * (2 + Math.floor(rng() * 2)), '#3f7a4a');
           on('icebox', cu + pw / 2 - 1.1, pv1 - 2.5, false, 1.6, 0.8, 1.0, '#eef2f4');
           // a lobster boat tied up alongside, where the pier stands in the water
@@ -349,6 +385,7 @@
           if (bv + bl / 2 <= pv1 + 2) {
             prop('boat', cu + side * (pw / 2 + 2.1), bv, true, bl, 3.6, 1.5, any(['#f2efe6', '#f2efe6', '#2f6db3', '#2f8a4a', '#c8302a', '#e3a91c']));
             Object.assign(out.props[out.props.length - 1], { z: deck - 1.2, stand: 'float', style: 'power', bow: 1 });
+          }
           }
         }
       }

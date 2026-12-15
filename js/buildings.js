@@ -490,7 +490,15 @@
     const facing = (dir) => (dir > 0 ? away : toStreet);
     if (ch === 'apartments') {
       // the pool: a fenced deck beside the clubhouse, away from the spine
-      const pu0 = hi ? be.u0 - 4 - 18 : be.u1 + 4, pool = { u0: pu0, u1: pu0 + 18, v0: be.v0, v1: be.v0 + 13 };
+      // (a narrow complex with no room there: behind the clubhouse instead, clear of the spine)
+      const pu0 = hi ? be.u0 - 4 - 18 : be.u1 + 4;
+      let pool = { u0: pu0, u1: pu0 + 18, v0: be.v0, v1: be.v0 + 13 };
+      if (!(pool.u0 > U0 && pool.u1 < U1)) {
+        const mid = (be.u0 + be.u1) / 2, lim = hi ? su - spineW / 2 - 4 : su + spineW / 2 + 4;
+        const bu0 = hi ? Math.min(mid - 9, lim - 18) : Math.max(mid - 9, lim);
+        pool = { u0: bu0, u1: bu0 + 18, v0: be.v1 + 5, v1: be.v1 + 18 };
+        if (pool.v1 > V1) pool = { u0: -1e9, u1: -1e9 };
+      }
       if (pool.u0 > U0 && pool.u1 < U1) {
         out.pool = pool;
         keep.push({ u0: pool.u0 - 3, u1: pool.u1 + 3, v0: le.v0, v1: pool.v1 + 4 });
@@ -783,7 +791,7 @@
     const boat = B.BOATS.includes(chr), farm = B.FARMS.includes(chr), small = chr === 'workshop' || chr === 'fishhouse' || boat || farm;
     const yardy = works && lotDepth >= (small ? 24 : 30);
     // a farm: its stand or barn near the road behind a gravel lot for a few cars, the crop round and behind it
-    const court = farm ? U.clamp(lotDepth * 0.2, 10, 14) : chr === 'boatyard' ? U.clamp(lotDepth * 0.62, 14, 70) : boat ? U.clamp(lotDepth * 0.36, 11, 24) : chr === 'workshop' || chr === 'fishhouse' ? U.clamp(lotDepth * 0.32, 10, 18) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
+    const court = farm ? U.clamp(lotDepth * 0.2, 10, 14) : chr === 'boatyard' ? U.clamp(lotDepth * 0.62, 14, 70) : boat ? U.clamp(lotDepth * 0.36, 11, 24) : chr === 'workshop' || chr === 'fishhouse' ? U.clamp(lotDepth * 0.32, 10, 18) : type.carBarn ? U.clamp(lotDepth * 0.12, 6, 10) : type.bigLot ? U.clamp(lotDepth * 0.26, 30, 46) : chr === 'factory' ? U.clamp(lotDepth * 0.32, 14, 36) : U.clamp(lotDepth * 0.4, 14, 40);
     if (yardy) front = Math.max(front, court);
     // A shopping centre (zones.js Z.centers): a plaza's row of shops stands at the back of its lot
     // behind the parking, a lane for the trucks behind it; a mall in the middle of its, a ring
@@ -815,7 +823,8 @@
     const maxW = type.streetWall ? Infinity : type.minWidth ? Math.min(type.maxWidth, type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth)) : type.maxWidth;
     const v0 = lotExt.v0 + front, v1 = Math.min(lotExt.v1 - rear, v0 + maxD);
     // A driveway strip is kept clear down one side of the house when the lot is wide enough.
-    let drive = yardy && !small ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
+    // (a streetcar barn, type.carBarn, none: its tracks come in through the doors in its front)
+    let drive = yardy && !small && !type.carBarn ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
     const fullW = lotExt.u1 - lotExt.u0 - 2 * side;
     if (drive && fullW - drive < 7) drive = fullW - 7 >= 2.5 ? fullW - 7 : 0;
     // a shopping centre's anchors: a plaza's grocery at one end, a mall's department stores at both
@@ -843,11 +852,14 @@
     if (!bays) gk = null;
     const gw = gk ? gwOf(bays) : 0;
     const strip = gk === 'attached' ? gw : drive;
-    const availW = fullW - strip - resL - resR;
+    // a side gallery (type.sideGallery, New Orleans' side-hall shotgun): a strip 1.4 m wide kept down
+    // one side of the house for the gallery, the side away from any drive
+    const galW = type.sideGallery && fullW - strip >= 5.6 ? 1.4 : 0, galLeft = galW ? (drive > 0 ? !driveLeft : B.rng(seed, 'side-gallery')() < 0.5) : false;
+    const availW = fullW - strip - resL - resR - galW;
     const bw = Math.min(availW, maxW);
     const slack = availW - bw;
     // (a plaza's shops run on from its anchor: the slack goes to the far end)
-    const u0 = lotExt.u0 + side + resL + (driveLeft ? strip : 0) + (pair ? (pair > 0 ? slack : 0) : center ? (chr === 'plaza' ? (resL ? 0 : slack) : slack / 2) : slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5);
+    const u0 = lotExt.u0 + side + resL + (driveLeft ? strip : 0) + (galLeft ? galW : 0) + (galW ? (galLeft ? 0 : slack) : pair ? (pair > 0 ? slack : 0) : center ? (chr === 'plaza' ? (resL ? 0 : slack) : slack / 2) : slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5);
     const rect = (ua, ub, va, vb) => ({ polygon: [f.world(ua, va), f.world(ub, va), f.world(ub, vb), f.world(ua, vb)], holes: [] });
     if (v1 - v0 < 3 || bw < 3) return null;
     let shapes = P.intersect(buildable, [rect(u0, u0 + bw, v0, v1)], 8);
@@ -999,6 +1011,8 @@
     const out = { polygon, area, w, d, ext: e, frame: f, irregular: area / (w * d) < 0.84 || polygon.length > 8 };
     if (parts && shapes.length === 1) out.parts = parts;
     if (rearCourt && out.parts) out.rearCourt = rearCourt;
+    // (the gallery's side: the way out from the house's side wall, in the map)
+    if (galW) out.sideGallery = { dir: (galLeft ? [-f.u[0], -f.u[1]] : [f.u[0], f.u[1]]).map((v) => U.r2(v)), w: galW };
     if (camel) out.parts = { main: camel.main, low: [{ poly: camel.back, up: 1 }] };
     if (split) out.parts = { main: split.main, low: [{ poly: split.up, up: 1 }] };
     if (bow) {
@@ -1690,6 +1704,7 @@
     r.massing = null;
     r.bowDoor = null;
     r.carriageway = null;
+    r.sideGallery = fp && fp.sideGallery ? fp.sideGallery : null; // (a side-hall shotgun's gallery: view3d sideGallery)
     r.garage = fp && fp.garage ? fp.garage : null;
     if (fp && fp.parts && !design && !custom && (fp.garage || (!has('floors') && (r.floors >= 2 || fp.parts.low.some((l) => l.bay || l.up))))) { // (a bay even on one floor: a Chicago bungalow's; a camelback's back)
       const piece = (poly, floors, gar, bay, turret) => {
@@ -1801,12 +1816,18 @@
     // parapet gable ends (odds.parapetGables): a side-gabled Creole roof's end walls carried up past
     // the slopes, straight or stepped, the chimneys in them (its own roll)
     if (od.parapetGables && roof === 'gable' && B.rng(seed, 'parapet-gables')() < od.parapetGables) feats.push('parapet-gables');
+    // a bracketed front overhang over the steps (odds.frontOverhang: New Orleans shotguns; the porch
+    // then a stoop under it, yard.js Y.porches)
+    if (od.frontOverhang && r.floors <= 2 && B.rng(seed, 'front-overhang')() < od.frontOverhang) feats.push('front-overhang');
+    // quoins up the front corners (odds.quoins: New Orleans shotguns)
+    if (od.quoins && B.rng(seed, 'quoins')() < od.quoins) feats.push('quoins');
     // an Art Deco tower's stepped crown and mast
     if (od.decoCrown && B.flatRoof(roof) && r.floors >= 20 && fr() < od.decoCrown) feats.push('deco-crown');
     // the pieces only this kind of building has
     const ch = B.character(type);
     if (ch === 'church') feats.push('steeple');
     else if (ch === 'firehouse') feats.push('engine-bays');
+    else if (type.carBarn) feats.push('car-bays'); // a streetcar barn: a row of arched car doors across its front (view3d)
     else if (ch === 'gas') feats.push('pump-canopy');
     else if (ch === 'strip' || ch === 'plaza') feats.push('shop-canopy');
     else if (ch === 'shop' && r.trade) {
@@ -1929,7 +1950,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables', 'quoins', 'front-overhang'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };

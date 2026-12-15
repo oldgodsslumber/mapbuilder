@@ -181,7 +181,9 @@
   TG.forSeg = function (seg) {
     const type = R.type(seg);
     const dims = R.dims(seg, type), spacing = dims.treeSpacing;
-    if (!spacing) return [];
+    // a wide median's own rows of trees (type.medianTrees, a spacing: New Orleans' neutral ground)
+    const medSp = type.medianTrees && (type.median || 0) >= 6 && seg.trees !== false ? type.medianTrees : 0;
+    if (!spacing && !medSp) return [];
     const Lv = MB.levels;
     const g = R.geo(seg), side = (seg.walk || '') + '|' + seg.trees + '|' + dims.roadway + (Lv ? '|' + Lv.key(seg) : ''); // the kerb moves with the parking layout
     let c = segCache.get(g);
@@ -199,20 +201,24 @@
       const mid = G.polyAt(g.poly, g.cum, g.len / 2);
       const biome = B.biomeAt(mid.x, mid.y);
       const rng = U.mulberry32(B.hash('street|' + seg.id));
-      const n = Math.max(1, Math.floor(usable / spacing));
+      const n = spacing ? Math.max(1, Math.floor(usable / spacing)) : 0;
       const onGround = Lv && Lv.groundTest(seg); // none on bridges, in cuts or over tunnels
       let index = 0;
-      for (const side of [1, -1]) {
+      const rows = [];
+      if (spacing) for (const side of [1, -1]) rows.push({ side, off, n });
+      // (the median's rows in from its kerbs, clear of a track down the middle)
+      if (medSp) for (const side of [1, -1]) rows.push({ side, off: type.median / 2 - 1.9, n: Math.max(1, Math.floor(usable / medSp)), med: true });
+      for (const { side, off, n, med } of rows) {
         for (let i = 0; i < n; i++, index++) {
-          const s = t0 + (usable * (i + 0.5)) / n + (rng() - 0.5) * spacing * 0.2;
+          const s = t0 + (usable * (i + 0.5)) / n + (rng() - 0.5) * (med ? medSp : spacing) * 0.2;
           const species = speciesFor(biome, rng, type.streetTreeSpecies);
           const tr = (() => {
-            const p = G.polyAt(g.poly, g.cum, s);
-            return tree(p.x - p.ty * side * off, p.y + p.tx * side * off, species, rng, 'road', seg.id, index);
+            const p = G.polyAt(g.poly, g.cum, s), o = med ? side * off + (dims.shift || 0) : side * off;
+            return tree(p.x - p.ty * o, p.y + p.tx * o, species, rng, 'road', seg.id, index);
           })();
           if (onGround && !onGround(s)) continue;
           if (walks.some((w) => Math.abs(w - s) < 4)) continue; // keep crosswalks clear
-          if (cuts.some((w) => w.side === side && Math.abs(w.s - s) < 3.5)) continue; // and driveways
+          if (!med && cuts.some((w) => w.side === side && Math.abs(w.s - s) < 3.5)) continue; // and driveways
           if (inOtherRoad(seg, tr)) continue; // sharp corners and wide junctions
           if (wet(tr.x, tr.y)) continue;
           out.push(tr);
@@ -403,7 +409,7 @@
     const def = FILL[g.kind];
     if (!ta && !def) return [];
     let c = areaCache.get(g.id);
-    if (c && c.polygon === g.polygon && c.version === version && c.kind === g.kind) {
+    if (c && c.polygon === g.polygon && c.version === version && c.kind === g.kind && c.layout === (MB.parks ? MB.parks.kindOf(g) : g.layout || null)) {
       if (c.blockVersion !== blockVersion) {
         c.trees = offProperty(g, c.raw);
         c.blockVersion = blockVersion;
@@ -413,6 +419,7 @@
     const density = ta ? ta.density : def.density, clearings = ta && ta.clearings != null ? ta.clearings : def ? def.clearings : 0;
     const seed = ta ? ta.seed : B.hash(g.id) % 100000;
     const out = [];
+    const parkL = MB.parks && g.kind === 'park' ? MB.parks.layout(g) : null; // (its paths, plaza, pond, fieldhouse: parks.js)
     if (density > 0.001) {
       const cell = Math.sqrt(100 / (density * MAX_PER_100));
       const box = G.bbox(g.polygon), shape = { polygon: g.polygon, holes: g.holes || [] };
@@ -429,6 +436,7 @@
             const x = (c0 + cx + 0.15 + rng() * 0.7) * cell, y = (r0 + cy + 0.15 + rng() * 0.7) * cell;
             if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
             if (!P.inShape(shape, x, y) || wet(x, y)) continue;
+            if (parkL && MB.parks.clearOf(parkL, x, y)) continue; // (a park's paths, plaza and pond: parks.js)
             out.push(tree(x, y, speciesFor(biome, rng, ta && ta.species), rng, 'area', g.id, index));
           }
         }
@@ -455,6 +463,7 @@
             if (roll > top * 3.6 * n * n) continue;
             if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
             if (!P.inShape(shape, x, y) || wet(x, y)) continue;
+            if (parkL && MB.parks.clearOf(parkL, x, y)) continue;
             const t = tree(x, y, B.pick(rng, mix), rng, 'under', g.id, cy * cols + cx);
             t.scale = Math.round((0.7 + rng() * 0.7) * 100) / 100;
             low.push(t);
@@ -464,7 +473,7 @@
     }
     // bushes first, so the map draws the tree crowns over them
     const raw = keep(low, 'under', g.id).concat(keep(out, 'area', g.id));
-    c = { polygon: g.polygon, version, kind: g.kind, raw, blockVersion, trees: offProperty(g, raw) };
+    c = { polygon: g.polygon, version, kind: g.kind, layout: MB.parks ? MB.parks.kindOf(g) : g.layout || null, raw, blockVersion, trees: offProperty(g, raw) };
     areaCache.set(g.id, c);
     return c.trees;
   };
@@ -496,7 +505,7 @@
     const z = V.cam.zoom;
     if (z >= 0.3 || TG.forceAll) {
       for (const s of D.list(R.SEGS)) {
-        if (!R.dims(s).treeSpacing) continue;
+        if (!R.dims(s).treeSpacing && !R.type(s).medianTrees) continue;
         const gb = R.geo(s).bbox; // cached with the geometry; padded by 12 m here
         if (gb[0] - 12 <= b[2] && gb[2] + 12 >= b[0] && gb[1] - 12 <= b[3] && gb[3] + 12 >= b[1]) for (const t of TG.forSeg(s)) out.push(t);
       }

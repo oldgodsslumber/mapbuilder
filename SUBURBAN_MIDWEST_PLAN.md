@@ -77,8 +77,7 @@ The test (`tests/suburban-midwest.mjs`) checks every row.
   are retyped (`pendingRetypeBiomes`).
 - **Differences from the plan:** the plaza-only commercial streets meant no big box was ever built,
   so `centerShare` was added. Split-level and attached-garage widths also needed new flags.
-- **Not done yet:** landmarks (water tower, grain elevator at the edge of town) and a signature
-  transport piece (interstate interchange).
+- **Done since:** landmarks and the interchange, 2026-12-15 (below).
 
 ## Sources
 
@@ -88,4 +87,9 @@ The test (`tests/suburban-midwest.mjs`) checks every row.
 - History Colorado, split level: https://historycolorado.org/node/3843
 
 Landmarks (2026-12-15, js/landmark-designs.js, every map has them, tests/pack-landmarks.mjs): a town water tower on legs (`d-town-water-tower`, the new `water-tower` structure, 32 m). The grain
-elevator is farm country's (`d-rfl-grain-elevator`), placeable here too. Still to do: the interchange.
+elevator is farm country's (`d-rfl-grain-elevator`), placeable here too.
+
+Interchange (2026-12-15, js/levels.js `Lv.makeDiamond`, tests/midwest-interchange.mjs): select the
+node where a road crosses a highway and press "Diamond interchange" in its fields. The road is lifted
+onto its own node on a bridge at level 6, and four highway ramps go in, one per quadrant: off-ramps
+before the bridge and on-ramps after it, for right-hand traffic.

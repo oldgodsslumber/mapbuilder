@@ -501,4 +501,15 @@ each level, and beside them a stair of two flights a floor, out to a landing and
 Park fieldhouse (2026-12-15): landmark design `d-chi-fieldhouse` (true size, every map has it):
 two storeys of brown brick under a hipped red tile roof, a tall gymnasium wing under its own hip.
 Placed by hand on a park like any design; migration 62 gives an older map the design. Test
-tests/city-landmarks.mjs. Not yet: a terrace, and one placed on each park automatically.
+tests/city-landmarks.mjs.
+
+Fieldhouse on each park (2026-12-15, js/parks.js layout `fieldhouse`, tests/chicago-fieldhouse.mjs):
+a park in a Chicago pack (chi-flats, chi-bungalow, chi-loop) that was never given a layout takes
+this one (`MB.parks.PACK_LAYOUTS`); Open in the park's Layout field turns it off (stored as
+`layout: 'open'`), and any park can choose it. The fieldhouse design stands back from one of the
+park's longest sides, its front to the park, and a stone terrace 9 m deep runs across that front,
+raised 0.7 m with a balustrade, corner piers and steps down through the middle. Concrete paths run
+from the steps to a small plaza and from there out to the edges, none through the building; there
+is no fence, and trees keep off all of it. Like an aerial terminal, the building is worked out from
+the outline and the design every time, not stored; the export writes it among the buildings with
+`park` and `designId`. A park smaller than about 80 by 70 m stays open.

@@ -109,10 +109,10 @@
   // ---- bridge styles (BRIDGES_PLAN.md phase 2) -----------------------------------------------
   // A segment may carry bridgeStyle and railing ('' / missing = Auto). Auto picks from the longest
   // bridge stretch, the road type and the regional pack where the bridge stands.
-  Lv.BRIDGE_STYLES = [['', 'Auto'], ['beam', 'Concrete beam'], ['truss', 'Steel truss'], ['girder', 'Steel girder'], ['arch', 'Stone arch'], ['trestle', 'Timber trestle'], ['covered', 'Covered bridge'], ['bascule', 'Drawbridge (bascule)'], ['suspension', 'Suspension']];
+  Lv.BRIDGE_STYLES = [['', 'Auto'], ['beam', 'Concrete beam'], ['truss', 'Steel truss'], ['girder', 'Steel girder'], ['arch', 'Stone arch'], ['trestle', 'Timber trestle'], ['causeway', 'Causeway (low concrete trestle)'], ['covered', 'Covered bridge'], ['bascule', 'Drawbridge (bascule)'], ['suspension', 'Suspension']];
   Lv.HAND_STYLES = new Set(['covered', 'bascule', 'suspension']); // phase 4: never picked by Auto
   Lv.RAILINGS = [['', 'As the style'], ['parapet', 'Concrete parapet'], ['steel', 'Steel rail'], ['stone', 'Stone wall'], ['timber', 'Timber'], ['none', 'None']];
-  Lv.STYLE_RAILING = { beam: 'parapet', truss: 'steel', girder: 'steel', arch: 'stone', trestle: 'timber', covered: 'none', bascule: 'steel', suspension: 'steel' };
+  Lv.STYLE_RAILING = { beam: 'parapet', truss: 'steel', girder: 'steel', arch: 'stone', trestle: 'timber', causeway: 'parapet', covered: 'none', bascule: 'steel', suspension: 'steel' };
   Lv.STONE_PACKS = new Set(['northeast-colonial', 'coastal-new-england', 'classic-northeast-urban']); // stone arches, stone portals
   Lv.TIMBER_PACKS = new Set(['rural-farmland', 'pacific-northwest']);
   const styleName = (id) => (Lv.BRIDGE_STYLES.find((x) => x[0] === id) || [0, id])[1];
@@ -159,6 +159,7 @@
     return { before, total: before + (run.s1 - run.s0) + after };
   };
   Lv.bridgeSpan = (seg, run, graph) => Lv.bridgeExtent(seg, run, graph).total;
+  Lv.CAUSEWAY_PACKS = new Set(['southern-gulf', 'nola-quarter', 'nola-shotgun', 'nola-garden']);
   Lv.packAt = (x, y) => (MB.buildings && MB.buildings.biomeAt ? MB.buildings.biomeAt(x, y) : '') || '';
   Lv.autoStyle = (seg, run, graph) => {
     const span = run ? Lv.bridgeSpan(seg, run, graph) : 0, pack = run ? Lv.packAt(run.mid[0], run.mid[1]) : '';
@@ -174,6 +175,8 @@
     }
     const t = R.type(seg), d = R.dims(seg, t);
     if (t.surface === 'dirt') return 'trestle';
+    // the Gulf's and New Orleans' long low crossings over a lake or bay: a causeway
+    if (span > 300 && Lv.CAUSEWAY_PACKS.has(pack)) return 'causeway';
     if (t.divided || t.ramp || t.id === 'highway' || d.lanes >= 4) return span > 240 ? 'truss' : 'beam';
     if (Lv.TIMBER_PACKS.has(pack) && span <= 45) return 'trestle';
     if (Lv.STONE_PACKS.has(pack)) return span <= 90 ? 'arch' : 'truss';
@@ -236,6 +239,53 @@
     return true;
   };
 
+  // A diamond interchange where a road crosses a highway (the Midwest's signature transport): the
+  // road lifted over the highway as Make overpass does, and four one-way ramps (road type
+  // 'highway-ramp'), one in each quarter: on each side of the highway an off-ramp leaving the
+  // carriageway on that side before the bridge and an on-ramp joining it after (traffic drives on
+  // the right), each from a point on the highway `along` metres out to one on the road `out`
+  // metres from the middle. GTA scale: about three quarters of a real diamond's. Returns the ramp
+  // segment ids, or null when the crossing is not a highway and a road running straight through.
+  Lv.diamondPairs = function (nodeId) {
+    const pairs = Lv.crossingPairs(nodeId);
+    if (!pairs) return null;
+    const hi = pairs.findIndex((p) => p.every((s) => R.type(s).divided)), ri = 1 - hi;
+    if (hi < 0 || pairs[ri].some((s) => R.type(s).divided || R.type(s).ramp)) return null;
+    return { hwy: pairs[hi], road: pairs[ri], roadIndex: ri };
+  };
+  Lv.makeDiamond = function (nodeId, o) {
+    o = o || {};
+    const dp = Lv.diamondPairs(nodeId), n = R.node(nodeId);
+    if (!dp || !D.get('styleLibrary.roadTypes', 'highway-ramp')) return null;
+    // the way out along an arm, and the point `d` out along it (short arms shorten the diamond)
+    const arm = (s) => {
+      const g = R.geo(s), from = s.from === nodeId;
+      return { len: g.len, at: (d) => G.polyAt(g.poly, g.cum, from ? Math.min(d, g.len) : Math.max(0, g.len - d)) };
+    };
+    const hA = dp.hwy.map(arm), rA = dp.road.map(arm);
+    const along = Math.min(o.along || 230, ...hA.map((a) => a.len - 25)), out = Math.min(o.out || 60, ...rA.map((a) => a.len - 20));
+    if (along < 80 || out < 25) return null;
+    const unit = (p) => { const l = Math.hypot(p.x - n.x, p.y - n.y) || 1; return [(p.x - n.x) / l, (p.y - n.y) / l]; };
+    const ids = [];
+    D.transact('Make diamond interchange', () => {
+      // the road over: its arms onto a node of their own, lifted
+      const up = D.uid('n', R.NODES);
+      D.add(R.NODES, { id: up, x: n.x, y: n.y, level: Math.max(Lv.OVERPASS, Lv.of(n) + Lv.OVERPASS) });
+      for (const s of dp.road) D.update(R.SEGS, s.id, s.from === nodeId ? { from: up } : { to: up });
+      const sp = Lv.splitProps(R);
+      for (let hi = 0; hi < 2; hi++) for (let ri = 0; ri < 2; ri++) {
+        const H = hA[hi].at(along), Q = rA[ri].at(out), hd = unit(H), rd = unit(Q);
+        // on this side of the highway (rd), traffic runs so that its right is rd: t = (-rd.y, rd.x)
+        const t = [-rd[1], rd[0]], downstream = hd[0] * t[0] + hd[1] * t[1] > 0;
+        const a = { kind: 'seg', x: downstream ? Q.x : H.x, y: downstream ? Q.y : H.y }, b = { kind: 'seg', x: downstream ? H.x : Q.x, y: downstream ? H.y : Q.y };
+        const ctrl = R.rampCtrl ? R.rampCtrl(a, b, 'highway-ramp') : null;
+        const res = R.addPath(a, b, ctrl, { roadType: 'highway-ramp', lanes: null, speedLimitMph: null }, { splitProps: sp, passes: Lv.passesFor(R) });
+        if (res && res.segIds) ids.push(...res.segIds);
+      }
+    });
+    return ids;
+  };
+
   // ---- inspector pieces (tools.js) -----------------------------------------------------------
 
   // Height controls for a junction or road node.
@@ -256,6 +306,7 @@
       const name = (pair) => pair[0].name || pair[1].name || R.type(pair[0]).name.toLowerCase();
       out.push(ui.note('Two roads cross straight through here. Make one go over the other, with no junction:'));
       out.push(ui.actions(pairs.map((pair, i) => h('button', { class: 'btn', title: 'Lift this road ' + Lv.OVERPASS + ' m over the other; the roads beyond become its ramps', onclick: () => Lv.makeOverpass(n.id, i) }, 'Lift the ' + name(pair) + ' over'))));
+      if (Lv.diamondPairs(n.id)) out.push(ui.actions([h('button', { class: 'btn', title: 'Lift the road over the highway and add an on-ramp and an off-ramp on each side', onclick: () => { if (!Lv.makeDiamond(n.id)) MB.ui.toast('Not enough room: the highway needs about 250 m each way and the road 80 m.'); } }, 'Diamond interchange')]));
     }
     return out;
   };

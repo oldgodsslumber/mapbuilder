@@ -284,6 +284,10 @@ the ground, as for roads) and an optional segment `structure`; the centre line z
 it. `lines` (named services) and `stations` are passed through as stored; their shape is not yet
 specified.
 
+A street-running segment may carry `trackbed`: `grass` (rails set in turf, the bed at the median's
+height, about 0.2 m up) or `paved`. Without it the editor goes by the road: track lying down the
+middle of a median 6 m or wider (road type `neutral-ground`, New Orleans) is drawn in grass.
+
 Aerial lines (`railType` `gondola` or `aerial-tram`, `grade` `aerial`) hang from a cable on towers.
 They don't grade the ground and don't cross roads, and node `level` is ignored. Their `centerline`
 follows the ground under the cable. `resolved.aerial` gives the cable:
@@ -482,8 +486,13 @@ reader can match the density.
 
 ### greenery[]
 
-`{ id, kind, polygon, holes? }` with `kind` one of `park`, `lawn`, `forest`, `farmland`. This is
-the ground cover itself; its trees are the forest area of the same `greenery` id.
+`{ id, kind, polygon, holes?, layout? }` with `kind` one of `park`, `lawn`, `forest`, `farmland`. This is
+the ground cover itself; its trees are the forest area of the same `greenery` id. A park's `layout`
+(optional) is `common`, `garden`, `cemetery` or `fieldhouse`, written as laid out (a Chicago pack's park takes `fieldhouse` when none was chosen; `open` and none mean no layout): the editor lays it out from the outline (js/parks.js
+`MB.parks.layout`). `common`: an iron fence with gates, gravel paths from the gates to a plaza with a
+bandstand, a frog pond, a statue. `garden`: the fence and gates, a lagoon with a footbridge, a path
+round it, flower beds, a statue. `cemetery`: wall vaults round it with one gate, rows of above-ground
+tombs on crushed shell, no trees. `fieldhouse`: the park district's fieldhouse with a terrace, paths to a plaza and out to the edges; the fieldhouse itself is written in `buildings[]` with `park` (this greenery's id) and `designId`. The pieces are not written out; a reader that wants them works them out the same way or ignores the field.
 
 ### golf[]
 
@@ -510,7 +519,10 @@ scale, outline, lines: [{ points, width, closed }] } }`.
 
 `{ id, points, style, heights, resolved: { style, name, group, kind, height, width, length } }`.
 `points` is a polyline and `heights` the ground z at each point. `kind: "barrier"` is a road
-safety barrier.
+safety barrier. A `floodwall` also has `resolved.floodgates`: `[{ p, t, w, kind, a, b }]`, one for each
+place a road or rail line crosses it, where the wall stops: `p` the opening's middle, `t` the wall's
+direction there, `w` its width, `kind` `road` or `rail`, `a` and `b` its start and end in metres
+along the wall. The editor draws a steel gate panel rolled clear beside each opening.
 
 ### objects[]
 

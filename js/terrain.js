@@ -1875,8 +1875,27 @@
   Tn.roadProfile = function (seg) {
     Tn.regrade();
     let p = grade.profiles.get(seg.id);
-    if (!p) grade.profiles.set(seg.id, (p = profileOf(R.geo(seg).poly, 0, sharedGround(seg), R.dims(seg).total / 2, roadEnds(seg))));
+    if (!p) {
+      p = profileOf(R.geo(seg).poly, 0, sharedGround(seg), R.dims(seg).total / 2, roadEnds(seg));
+      const lv = R.type(seg).levee;
+      if (lv && lv.height > 0) p = leveeOf(seg, p, lv.height);
+      grade.profiles.set(seg.id, p);
+    }
     return p;
+  };
+  // A levee (road type `levee: {height, slope}`, New Orleans): its crest rides `height` above the
+  // ground all along, and where it meets a road that is not levee it ramps down to it (1 in 8).
+  // The banks are the corridor's shoulder (regrade: height x slope wide).
+  function leveeOf(seg, p, H) {
+    const len = p[p.length - 1].s || 1, ramp = Math.min(H * 8, len / 2.2);
+    const meets = (nodeId) => R.segsAt(nodeId).some((o) => o.id !== seg.id && !R.type(o).levee);
+    const ta = meets(seg.from), tb = meets(seg.to);
+    return p.map((q) => Object.assign({}, q, { z: q.z + H * (ta ? smooth(q.s / ramp) : 1) * (tb ? smooth((len - q.s) / ramp) : 1), levee: true }));
+  }
+  // how wide a road's graded shoulder is: a levee's banks, else a few mesh steps
+  const shoulderOf = (s, step) => {
+    const lv = R.type(s).levee;
+    return lv && lv.height > 0 ? Math.max(2.5 * step, lv.height * (lv.slope || 3)) : 2.5 * step;
   };
   // A road's end heights, and whether it is raised or sunk anywhere (levels.js).
   function roadEnds(seg) {
@@ -1972,9 +1991,9 @@
     const limBox = boxOf(lim);
     const X = { G: grade.G, W: grade.W, D: grade.D, A: H, s: N, ox: meta.originX, oy: meta.originY, c, range };
     for (const s of D.list(R.SEGS)) {
-      const g = R.geo(s), half = R.dims(s).total / 2;
-      if (!G.boxOverlap(G.bbox(g.poly, half + 4 * step), limBox)) continue;
-      corridor(Tn.roadProfile(s), half + step, 2.5 * step, 0.12, lim, X);
+      const g = R.geo(s), half = R.dims(s).total / 2, sh = shoulderOf(s, step);
+      if (!G.boxOverlap(G.bbox(g.poly, half + 1.5 * step + sh), limBox)) continue;
+      corridor(Tn.roadProfile(s), half + step, sh, 0.12, lim, X);
     }
     for (const s of D.list(Rail.SEGS)) {
       // (levels.js) raised and sunk track: corridor() leaves its bridges and tunnels alone and
@@ -2044,8 +2063,8 @@
     };
     const roads = [], rails = [];
     for (const s of D.list(R.SEGS)) {
-      const half = R.dims(s).total / 2, bb = G.bbox(R.geo(s).poly, half + 4 * step);
-      roads.push([s, half, bb]);
+      const half = R.dims(s).total / 2, sh = shoulderOf(s, step), bb = G.bbox(R.geo(s).poly, half + 1.5 * step + sh);
+      roads.push([s, half, bb, sh]);
       add(bb, null);
     }
     for (const s of D.list(Rail.SEGS)) {
@@ -2077,7 +2096,7 @@
       const n = hw.A.length, X = { G: hw.A.slice(), W: new Float32Array(n), D: new Float32Array(n).fill(1e9), A: hw.A, s: hw.s, ox: hw.ox, oy: hw.oy, c: FINE, range: hw.range };
       const lim = [0, 0, hw.W - 1, hw.Hn - 1];
       // every corridor reaching the window, so the pads' heights read the whole of the roads
-      for (const [s, half, bb] of roads) if (G.boxOverlap(bb, wb)) corridor(Tn.roadProfile(s), half + step, 2.5 * step, 0.12, lim, X);
+      for (const [s, half, bb, sh] of roads) if (G.boxOverlap(bb, wb)) corridor(Tn.roadProfile(s), half + step, sh, 0.12, lim, X);
       for (const [s, half, bb] of rails) if (G.boxOverlap(bb, wb)) corridor(Tn.railProfile(s), half + step, 2.5 * step, 0.3, lim, X);
       const Gd = X.G, Wt = X.W;
       const at = (x, y) => {
