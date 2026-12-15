@@ -33,6 +33,11 @@
     { id: 'quaking-aspen', name: 'Quaking aspen', color: '#8fbf5a', crown: 3 },
     { id: 'narrowleaf-cottonwood', name: 'Narrowleaf cottonwood', color: '#78a855', crown: 4 },
     { id: 'willow', name: 'Bush · willow', color: '#7a9a5a', crown: 2.2, shrub: true },
+    // Boston (the Boston packs)
+    { id: 'norway-maple', name: 'Norway maple', color: '#2f6a3a', crown: 5 },
+    { id: 'saucer-magnolia', name: 'Saucer magnolia', color: '#6f9a58', crown: 3.2 },
+    { id: 'ailanthus', name: 'Ailanthus', color: '#7aa055', crown: 3.6 },
+    { id: 'zelkova', name: 'Japanese zelkova', color: '#5f9a4f', crown: 4.4 },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },

@@ -69,3 +69,4 @@ harness.
 - Feel is not tested: camera smoothness, mouse look and how riding feels need a person.
 - The stance check is at bone level (hand and foot joints against the grips and deck), not
   mesh contact, so a hand mesh can still clip through a grip.
+| boston-packs | The Boston packs: every zone of Brick Rows, Three-Deckers and Downtown & Waterfront builds the pack's own types at real heights; rows wall to wall; three-deckers with stacked porches; iron and chain-link front fences; granite; the new trees; migration. Shots `boston-*`. |

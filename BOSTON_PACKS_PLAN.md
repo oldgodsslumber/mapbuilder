@@ -1,6 +1,6 @@
 # Boston regional packs — plan
 
-Status: **recommendations, nothing built (2026-12-15)**. Written to REGION_PACK_GUIDE.md. Meant to sit
+Status: **phase A built (2026-12-15)**, engine work in progress; see As built at the end. Written to REGION_PACK_GUIDE.md. Meant to sit
 on the time periods foundation (TIME_PERIODS_PLAN.md), so every type carries construction years.
 
 Generic to the architecture: no real buildings or businesses are named or modelled. Landmarks are
@@ -434,3 +434,18 @@ inside the close radius (guide section 7):
 - City of Boston, Future Deckers: https://boston.gov/departments/new-urban-mechanics/housing-innovation-lab/future-deckers
 - City of Boston, urban forest and street tree inventory: https://boston.gov/urban-forestry
 - City of Boston, caring for Boston's urban forest: https://www.boston.gov/departments/parks-and-recreation/caring-bostons-urban-forest
+
+## As built
+
+Phase A (2026-12-15, save version 46): all three packs as data on today's engine, 81 building types
+(`bbr-*`, `btd-*`, `bdt-*`), every zone filled at real heights (rows 4-5 storeys, apartment hotels
+6-8, three-deckers 3, North End tenements 5-6, downtown towers to 45). The `granite` wall material
+(big dressed blocks, a salt-and-pepper grain). Trees `norway-maple`, `saucer-magnolia`, `ailanthus`,
+`zelkova`. Brick Rows front gardens behind iron, three-decker yards behind chain-link or a low wall.
+Seven auto-zone presets, `MB.defaults.bostonPacks`, migration 45. Test tests/boston-packs.mjs.
+
+Changes from the plan: each zone keeps one building line, so a street of rows stays wall to wall.
+Back Bay streets (residential low) are the Back Bay rows behind 6 m gardens; South End streets
+(residential medium) the bowfront and flat-front rows and Greek Revival rows on 3 m; Beacon Hill's
+rows on the sidewalk line went to Downtown's residential medium with the North End walk-ups and the
+Federal rows. The pattern sheet is painted at 2x where the graphics card takes a texture that tall.

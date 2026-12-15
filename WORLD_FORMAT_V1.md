@@ -47,7 +47,7 @@ Readers must ignore files they don't know about.
 - Within v1, new data only arrives as **new optional fields or new top-level sections**.
   Readers must ignore keys they don't know. Removing or changing the meaning of a field means
   v2.
-- `worldVersion` is the editor's internal save version (45 today). It's information only;
+- `worldVersion` is the editor's internal save version (46 today). It's information only;
   readers must not branch on it.
 - `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
   building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
@@ -111,7 +111,7 @@ item 4 moves it to the top level.
 {
   "format": "open-world-map-builder/engine-package",
   "formatVersion": 1,
-  "worldVersion": 45,
+  "worldVersion": 46,
   "meta": { "name": "Marblehead", "kind": "area", "created": "2026-12-08",
             "baseBiome": "coastal-new-england", "exported": "2026-12-13T16:05:05.545Z" },
   "coordinates": { "units": "meters", "x": "east", "y": "north", "z": "up",

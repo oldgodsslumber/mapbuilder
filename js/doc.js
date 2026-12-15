@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 45;
+  const VERSION = 46;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -87,6 +87,16 @@
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 45 -> 46: the Boston packs (Brick Rows, Three-Deckers, Downtown & Waterfront), their building
+    // types and auto-zone presets, the same way as the Jackson packs. Nothing in the map uses them yet.
+    45(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary(), packs = MB.defaults.bostonPacks;
+      for (const b of d.biomes) if (packs.includes(b.id) && !lib.biomes.some((x) => x.id === b.id)) lib.biomes.push(b);
+      for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
+      if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+    },
     // 44 -> 45: Jackson grows taller. Types still at the floor counts they were built in take the
     // new ones (Town hotels, housing and offices to 4, Teton Village hotels to 8, condos to 7), and
     // the new Town types (workforce apartment block, resort hotel, office block) are added for zones

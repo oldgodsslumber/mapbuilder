@@ -856,10 +856,36 @@
     }
     shapes.sort((p, q) => P.shapeArea(q) - P.shapeArea(p));
     let house = shapes[0];
+    // A bowfront (type.bow: 'round' | 'angled' or a list of both, type.bowShare how often): a bay
+    // the full height of the front on about half the house's width, standing about a metre proud of
+    // the wall into the front garden, as Boston's South End and Back Bay rows have house after house.
+    // Built as a part of its own (r.massing) at the house's full height under a flat top; the door
+    // goes on the flat half (r.bowDoor, yard.js Y.door).
+    let bow = null;
+    if (type.bow && !wings && !parts && shapes.length === 1 && !(house.holes && house.holes.length) && bw >= 5.2 && front >= 1.6 && B.rng(seed, 'bow')() < (type.bowShare != null ? type.bowShare : 1)) {
+      const kind = Array.isArray(type.bow) ? type.bow[Math.floor(B.rng(seed, 'bow-kind')() * type.bow.length)] : type.bow;
+      const bwid = Math.min(bw * 0.56, 4.8), pier = 0.35, right = B.rng(seed, 'bow-side')() < 0.7;
+      const ua = right ? u0 + bw - pier - bwid : u0 + pier, ub = ua + bwid, dp = Math.min(1.25, front - 0.4);
+      const pts = [[ub, v0 + 0.03]];
+      if (kind === 'angled') pts.push([ub, v0], [ub - dp * 0.9, v0 - dp], [ua + dp * 0.9, v0 - dp], [ua, v0]);
+      else {
+        // facets of a metre and a quarter or so, each with its window: about three to five round a bow
+        const nf = U.clamp(Math.floor((Math.PI * (bwid / 2 + dp)) / 2 / 1.2), 3, 6);
+        for (let k = 0; k <= nf; k++) { const t = k / nf; pts.push([ub - (bwid * (1 - Math.cos(Math.PI * t))) / 2, v0 - dp * Math.sin(Math.PI * t)]); }
+      }
+      pts.push([ua, v0 + 0.03]);
+      let bayPoly = P.round(pts.map(([pu, pv]) => f.world(pu, pv)));
+      if (P.area(bayPoly) < 0) bayPoly = bayPoly.slice().reverse();
+      const whole = P.union([house, { polygon: bayPoly, holes: [] }], 8);
+      if (whole.length === 1) {
+        bow = { kind, poly: bayPoly, door: f.world(right ? (u0 + ua) / 2 : (ub + u0 + bw) / 2, v0).map((v) => U.r2(v)) };
+        house = { main: P.round(house.polygon), shape: whole[0] };
+      }
+    }
     // the garage, as a piece of its own (r.massing): one floor, its doors to the street
     let gpoly = null;
     const gr = B.rng(seed, 'garage-place'), ccwOf = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
-    if (gk === 'attached') {
+    if (gk === 'attached' && !bow) {
       // beside the house on the drive side, set back from its front (an estate's further)
       const gs = wingy ? 2 + gr() * 3 : 0.6 + gr() * 1.6, he = extent(house.polygon, f), gv0 = he.v0 + gs, gv1 = Math.min(gv0 + GARAGE_DEPTH, lotExt.v1 - rear * 0.5);
       if (gv1 - gv0 >= 5.6) {
@@ -870,7 +896,7 @@
           house = { main: P.round(house.polygon), shape: whole[0] };
         }
       }
-    } else if (gk === 'detached') {
+    } else if (gk === 'detached' && !bow) {
       // behind the house, at the end of the driveway: its inner wall in line with the house's side,
       // so the drive (furniture.js, down beside the house) meets its doors; pushed in behind the
       // house where it is wider than the strip, but never nearer the lot's side than a metre or so
@@ -889,6 +915,10 @@
     const w = e.u1 - e.u0, d = e.v1 - e.v0;
     const out = { polygon, area, w, d, ext: e, frame: f, irregular: area / (w * d) < 0.84 || polygon.length > 8 };
     if (parts && shapes.length === 1) out.parts = parts;
+    if (bow) {
+      out.parts = { main: house.main, low: [{ poly: bow.poly, bay: bow.kind }] };
+      out.bowDoor = bow.door;
+    }
     if (gpoly) {
       const gd = { poly: gpoly, floors: 1, garage: { bays, attached: gk === 'attached' } };
       if (!out.parts) out.parts = { main: house.main || polygon, low: [] };
@@ -1027,6 +1057,7 @@
     if (fp.xf) out.xf = (p) => mv(fp.xf(p));
     if (fp.parts) out.parts = { main: fp.parts.main.map(mv), low: fp.parts.low.map((l) => Object.assign({}, l, { poly: l.poly.map(mv) })) };
     if (fp.garage && fp.garage.polygon) out.garage = Object.assign({}, fp.garage, { polygon: fp.garage.polygon.map(mv) });
+    if (fp.bowDoor) out.bowDoor = mv(fp.bowDoor);
     return out;
   }
   B.SCALE_MIN = 0.25;
@@ -1521,11 +1552,12 @@
     // own floors and roof, for the 3D view to build like a design's sections. r.footprint stays the
     // whole outline, which the yard, garden and trees go by.
     r.massing = null;
+    r.bowDoor = null;
     r.garage = fp && fp.garage ? fp.garage : null;
     if (fp && fp.parts && !design && !custom && (fp.garage || (!has('floors') && r.floors >= 2))) {
-      const piece = (poly, floors, gar) => {
+      const piece = (poly, floors, gar, bay) => {
         const pf = B.framed(poly, 0), pl = B.roofPlan(pf), fh = gar ? 2.9 : r.floorHeight || type.floorHeight || 3.2;
-        let pr = B.flatRoof(picked) ? picked : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : picked;
+        let pr = bay ? 'flat' : B.flatRoof(picked) ? picked : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : picked;
         if (pl && pl.kind === 'wings' && ['cross-gable', 'mansard'].includes(pr)) pr = pr === 'mansard' ? 'hip' : 'gable';
         if (gar && !B.flatRoof(pr)) pr = pr === 'hip' || pr === 'mansard' || pr === 'pyramid' ? 'hip' : 'gable'; // a garage keeps a plain roof
         const o = { footprint: poly, z: 0, floors, floorHeight: fh, height: Math.round(floors * fh * 10) / 10, roof: pr, ridge: null, roofSpan: 0, roofParts: null, facades: null };
@@ -1543,10 +1575,19 @@
           });
           if (!gar.attached) o.detached = true;
         }
+        if (bay) {
+          // a bay: a window on every facet facing out, none on the side against the house
+          o.facades = poly.map((p, i) => {
+            const q = poly[(i + 1) % poly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+            const inner = G.pointInPoly(fp.parts.main, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); // (the side along the house, just inside its wall)
+            return { windows: !inner && len >= 0.9, windowStyle: null, spacing: Math.round(len * 980) / 1000, door: null, doorType: null, openings: null, bulge: 0 };
+          });
+        }
         if (!B.flatRoof(pr)) roofOn(o, pl, poly, pr, pf);
         return o;
       };
-      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => piece(l.poly, l.floors || Math.max(1, r.floors - 1), l.garage)) };
+      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => Object.assign(piece(l.poly, l.bay ? r.floors : l.floors || Math.max(1, r.floors - 1), l.garage, l.bay), l.bay ? { bay: l.bay } : {})) };
+      if (fp.bowDoor) r.bowDoor = fp.bowDoor;
     }
     const flatRoof = B.flatRoof(roof);
     r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), null, GLOBAL.roofMaterial));

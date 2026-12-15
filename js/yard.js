@@ -48,6 +48,20 @@
       const pf = pairFront(b, fp);
       if (pf) return { i: pf.i, d: pf.atStart ? pf.len - pf.door : pf.door, pair: true };
     }
+    if (!dr && r && r.frontDir && r.bowDoor) {
+      // a bowfront's door, on the flat half of the front beside the bay (buildings.js r.bowDoor)
+      const sides = Y.sides(fp, r.frontDir);
+      let best = null;
+      for (let i = 0; i < fp.length; i++) {
+        if (sides[i] !== 'front') continue;
+        const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (len < 2.2) continue;
+        const d = ((r.bowDoor[0] - p[0]) * (q[0] - p[0]) + (r.bowDoor[1] - p[1]) * (q[1] - p[1])) / len;
+        const off = Math.abs(((r.bowDoor[0] - p[0]) * (q[1] - p[1]) - (r.bowDoor[1] - p[1]) * (q[0] - p[0])) / len);
+        if (d > 0.6 && d < len - 0.6 && (!best || off < best.off)) best = { i, d, off };
+      }
+      if (best && best.off < 0.5) return { i: best.i, d: best.d };
+    }
     if (!dr || !r || !r.frontDir) return null;
     const sides = Y.sides(fp, r.frontDir);
     let best = -1, bl = 2.2;

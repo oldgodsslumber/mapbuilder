@@ -162,9 +162,12 @@
     // the street front: low and see-through, broken for the walk and the driveway
     // (New York: the Outer Boroughs fence their small front yards in chain-link and wrought iron, row
     // houses too; a brownstone's front garden has a low iron fence now and then)
-    const nyo = biome === 'nyc-outer-boroughs', nyb = biome === 'nyc-brownstone';
-    if ((!party || nyo || nyb) && front >= 2.6 && rng() < (nyo ? 0.7 : nyb ? 0.45 : grand ? 0.6 : colonial ? 0.45 : 0.28)) {
-      const style = nyo ? weighted([['chain-link', 4], ['wrought-iron', 4], ['hedge-low', 1]]) : nyb ? 'wrought-iron'
+    // (Boston: the brick rows' front gardens are behind low cast iron, nearly always; the
+    // three-deckers' small yards behind chain-link or a low wall)
+    const bbr = biome === 'bos-brick-rows', btd = biome === 'bos-three-deckers';
+    const nyo = biome === 'nyc-outer-boroughs' || btd, nyb = biome === 'nyc-brownstone' || bbr;
+    if ((!party || nyo || nyb) && front >= 2.6 && rng() < (bbr ? 0.9 : nyo ? 0.7 : nyb ? 0.45 : grand ? 0.6 : colonial ? 0.45 : 0.28)) {
+      const style = btd ? weighted([['chain-link', 5], ['stone-wall', 2], ['wrought-iron', 1]]) : nyo ? weighted([['chain-link', 4], ['wrought-iron', 4], ['hedge-low', 1]]) : nyb ? 'wrought-iron'
         : grand ? weighted([['stone-wall', 3], ['wrought-iron', 2], ['hedge-low', 2]])
         : colonial ? weighted([['picket', 5], ['wrought-iron', 2], ['stone-wall', 1.5], ['hedge-low', 1]])
           : weighted([['picket', 4], ['hedge-low', 2], ['split-rail', 1.5], ['ranch', 1]]);

@@ -2087,8 +2087,10 @@
   // by the wall or roof colour. A row is 6.4 m wide (it repeats sideways) and one storey tall.
   // These are stand-ins that tell materials apart at a glance; the engine maps names to real ones.
   const SHEET_W = 256, ROW_H = 128, GUT = 8, PITCH = ROW_H + GUT * 2, TILE_M = 6.4;
-  // painted at SHEET_S times these units (painters work in the base units) so close up reads sharp
-  const SHEET_S = 2;
+  // painted at sheetScale() times these units (painters work in the base units) so close up reads
+  // sharp: twice where the graphics card takes a texture that tall, else once
+  let SHEET_S = 0;
+  const sheetScale = () => SHEET_S || (SHEET_S = SHEET_H * 2 <= Math.max(8192, (renderer && renderer.capabilities && renderer.capabilities.maxTextureSize) || 0) ? 2 : 1);
   const SHEET_ROWS = ['plain', ...MB.defaults.vocab.wallMaterials, ...MB.defaults.vocab.roofMaterials];
   const SHEET_H = SHEET_ROWS.length * PITCH;
   const PLAIN_V = 1 - (GUT + ROW_H / 2) / SHEET_H;
@@ -2100,8 +2102,9 @@
   V3.sheetRows = SHEET_ROWS;
   function paintSheet() {
     const cv = document.createElement('canvas');
-    cv.width = SHEET_W * SHEET_S;
-    cv.height = SHEET_H * SHEET_S;
+    const S = sheetScale();
+    cv.width = SHEET_W * S;
+    cv.height = SHEET_H * S;
     const ctx = cv.getContext('2d');
     const W = SHEET_W, H = ROW_H, y0 = -GUT, y1 = H + GUT;
     const grey = (v) => {
@@ -2159,6 +2162,11 @@
       'painted-brick'(rng) { courses(rng, H / 32, W / 24, 0, 0.97, 1, 0.86); },
       stone(rng) { courses(rng, H / 8, 30, 0.9, 0.82, 1, 0.62); },
       brownstone(rng) { courses(rng, H / 6, 46, 0.5, 0.9, 1, 0.78); }, // dressed smooth: long, fine-jointed blocks
+      // Quincy granite: big dressed ashlar, thin dark joints, a fine salt-and-pepper grain
+      granite(rng) {
+        courses(rng, H / 5, 50, 0.45, 0.88, 1, 0.6);
+        for (let i = 0; i < 9000; i++) rect(rng() * W, y0 + rng() * (y1 - y0), 0.5, 0.5, rng() < 0.5 ? 0.78 + rng() * 0.08 : 1);
+      },
       // rubble set in dark mortar: irregular stones, each shaded from the top left with a shadow
       // under it, grain inside and the odd crack; read as relief, the normal map makes them stand proud
       fieldstone(rng) {
@@ -2295,7 +2303,7 @@
     };
     SHEET_ROWS.forEach((name, i) => {
       ctx.save();
-      ctx.scale(SHEET_S, SHEET_S);
+      ctx.scale(S, S);
       ctx.beginPath();
       ctx.rect(0, i * PITCH, W, PITCH);
       ctx.clip();
@@ -2330,7 +2338,7 @@
     const cv = document.createElement('canvas');
     cv.width = w;
     cv.height = hh;
-    const ctx = cv.getContext('2d'), img = ctx.createImageData(w, hh), out = img.data, K = 5 * Math.sqrt(SHEET_S);
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(w, hh), out = img.data, K = 5 * Math.sqrt(sheetScale());
     const at = (x, y) => Hm[Math.max(0, Math.min(hh - 1, y)) * w + ((x + w) % w)]; // tiles sideways, not up and down
     for (let y = 0; y < hh; y++) {
       for (let x = 0; x < w; x++) {
@@ -4794,6 +4802,12 @@
     'quaking-aspen': { trunk: 1.1, h: 0.95, w: 0.78 },
     'narrowleaf-cottonwood': { trunk: 1.1, h: 1.25, w: 0.72 },
     willow: { h: 1.1, w: 1.2 },
+    // a Norway maple: a dense dark round crown on a short trunk; a saucer magnolia low and wide;
+    // an ailanthus leggy and thin; a zelkova a vase on a tall trunk
+    'norway-maple': { trunk: 0.8, h: 0.95, w: 1.1 },
+    'saucer-magnolia': { trunk: 0.45, h: 0.75, w: 1.15 },
+    ailanthus: { trunk: 1.4, h: 0.85, w: 0.8 },
+    zelkova: { trunk: 1.25, h: 1.1, w: 0.9 },
   };
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
