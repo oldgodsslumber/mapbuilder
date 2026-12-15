@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 41;
+  const VERSION = 42;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -85,6 +85,10 @@
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 41 -> 42: the Teton Village pack (chalets, condo lodges, slopeside hotels), the same way.
+    41(w) {
+      MIGRATIONS[39](w);
+    },
     // 40 -> 41: the Valley Ranch & Homestead pack (ranches, dude ranches, homesteads), the same way.
     40(w) {
       MIGRATIONS[39](w);

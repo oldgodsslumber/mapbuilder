@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 
-const PACKS = ['jh-town', 'jh-valley'];
+const PACKS = ['jh-town', 'jh-valley', 'jh-village'];
 const ZONES = [['residential', 'estate'], ['residential', 'low'], ['residential', 'medium'], ['residential', 'high'], ['commercial', 'low'], ['commercial', 'medium'], ['commercial', 'high'], ['office', 'low'], ['office', 'medium'], ['office', 'high'], ['industrial', 'low'], ['industrial', 'medium'], ['industrial', 'high']];
 // one street per zone: streets run east-west 140 m apart
 await W(({ PACKS, ZONES }) => {
@@ -21,9 +21,12 @@ await W(({ PACKS, ZONES }) => {
   MB.doc.transact('map', () => {
     PACKS.forEach((p, pi) => ZONES.forEach((z, zi) => {
       // (ranches are farms, 180 m deep: the valley's low industrial street stands off on its own)
-      const farm = p === 'jh-valley' && z[0] === 'industrial' && z[1] === 'low', x0 = farm ? 100 : -300 + pi * 600, y = farm ? -1500 : 900 - zi * 140;
-      R.addRoad({ kind: 'free', x: x0, y }, { kind: 'free', x: x0 + 420, y }, null, 'residential-street');
-      streets.push({ pack: p, use: z[0], density: z[1], x: x0 + 210, y });
+      // (two of them, so both kinds of ranch turn up)
+      const farm = p === 'jh-valley' && z[0] === 'industrial' && z[1] === 'low', x0 = farm ? 100 : -300 + pi * 600;
+      for (const y of farm ? [-1500, -2100] : [900 - zi * 140]) {
+        R.addRoad({ kind: 'free', x: x0, y }, { kind: 'free', x: x0 + 420, y }, null, 'residential-street');
+        streets.push({ pack: p, use: z[0], density: z[1], x: x0 + 210, y });
+      }
     }));
   });
   const segs = MB.doc.list('roads.segments');
@@ -108,6 +111,20 @@ check('valley ranches have a log house and a barn with lean-tos, and no silo', r
 check('dude ranches have a row of guest cabins', ranch.dude > 0 && ranch.cabins / ranch.dude > 0.7, ranch);
 check('ranches graze sagebrush pasture inside buck-and-rail', ranch.sage > 0 && ranch.fences.length === 1 && ranch.fences[0] === 'buck-and-rail', ranch);
 
+// Teton Village: balconies up the lodges and hotels, a stone base under the timber, deep eaves
+const tv = await W(() => {
+  const D = MB.doc, B = MB.buildings, o = { lodges: 0, balconies: 0, stone: 0, eaves: 0, stray: 0 };
+  for (const b of D.list('buildings')) {
+    const r = b.resolved, t = B.type(b.buildingType);
+    if (!r) continue;
+    const bal = (r.features || []).includes('balconies');
+    if (!/^jtv-/.test(b.buildingType)) { if (bal) o.stray++; continue; }
+    if (['jtv-condo-lodge', 'jtv-slopeside-hotel'].includes(b.buildingType)) { o.lodges++; if (bal) o.balconies++; if (t.stoneBase > 0) o.stone++; if (t.deepEaves) o.eaves++; }
+  }
+  return o;
+});
+check('Teton Village lodges and hotels have balconies, a stone base and deep eaves; no other pack has balconies', tv.lodges > 5 && tv.balconies / tv.lodges > 0.8 && tv.stone === tv.lodges && tv.eaves === tv.lodges && !tv.stray, tv);
+
 const kit = await W(() => {
   const sp = MB.trees.SPECIES.map((s) => s.id);
   const pack = MB.defaults.styleLibrary().biomes.find((b) => b.id === 'jh-town');
@@ -145,6 +162,16 @@ const store = await W(() => {
   return [c[0] + fd[0] * (dep + 3), c[1] + fd[1] * (dep + 3), 26, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 30, -8, 3];
 });
 if (store) views.push(['main-street', ...store]);
+for (const [id, name] of [['jtv-slopeside-hotel', 'hotel'], ['jtv-chalet', 'chalets']]) {
+  const v = await W((id) => {
+    const b = MB.doc.list('buildings').find((x) => x.buildingType === id && x.resolved && x.resolved.frontDir && (x.resolved.features || []).includes('balconies'));
+    if (!b) return null;
+    // from the front yard, looking up at the front (yaw 0 looks north)
+    const r = b.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir, dep = Math.max(...r.footprint.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
+    return [c[0] + fd[0] * dep, c[1] + fd[1] * dep, r.height * 1.3 + 10, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 25, -6, r.height * 0.45];
+  }, id);
+  if (v) views.push([name, ...v]);
+}
 for (const [name, x, y, d, yaw, pitch, lift] of views) {
   await W(([x, y, d, yaw, pitch, lift]) => {
     MB.view3d.lookAt(x, y, d, yaw, pitch);
@@ -160,10 +187,10 @@ const mig = await W(() => {
   const w = MB.doc.newWorld('old');
   w.version = 39;
   w.styleLibrary.biomes = w.styleLibrary.biomes.filter((b) => !b.id.startsWith('jh-'));
-  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !/^jh[a-z]?-/.test(t.id));
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !/^j(h[a-z]?|tv)-/.test(t.id));
   w.styleLibrary.autoZonePresets = (w.styleLibrary.autoZonePresets || []).filter((p) => !/^jh-/.test(p.id));
   const m = MB.doc.migrate(JSON.parse(JSON.stringify(w)));
-  return { biomes: m.styleLibrary.biomes.filter((b) => b.id.startsWith('jh-')).length, types: m.styleLibrary.buildingTypes.filter((t) => /^jh[a-z]?-/.test(t.id)).length, presets: m.styleLibrary.autoZonePresets.filter((p) => /^jh-/.test(p.id)).length, version: m.version };
+  return { biomes: m.styleLibrary.biomes.filter((b) => b.id.startsWith('jh-')).length, types: m.styleLibrary.buildingTypes.filter((t) => /^j(h[a-z]?|tv)-/.test(t.id)).length, presets: m.styleLibrary.autoZonePresets.filter((p) => /^jh-/.test(p.id)).length, version: m.version };
 });
-check('a map from before the Jackson packs gets both packs and their types', mig.biomes >= 2 && mig.types >= 28 && mig.presets >= 4 && mig.version >= 41, mig);
+check('a map from before the Jackson packs gets all three and their types', mig.biomes >= 3 && mig.types >= 38 && mig.presets >= 6 && mig.version >= 42, mig);
 await t.done();

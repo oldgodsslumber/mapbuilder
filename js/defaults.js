@@ -671,6 +671,43 @@
     T({ id: 'jhv-equipment-yard', name: 'Ranch equipment yard (Valley)', character: 'workshop', fills: JHV('industrial/medium:4,industrial/high:1'), floors: [1, 1], floorHeight: 5.5, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 0, minWidth: 14, maxWidth: 24, minDepth: 12, maxDepth: 20, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
     T({ id: 'jhv-metal-barn', name: 'Metal barn (Valley)', character: 'warehouse', fills: JHV('industrial/high:4,industrial/medium:2'), floors: [1, 1], floorHeight: 6.5, setbacks: { front: 12, side: 5, rear: 6 }, minWidth: 20, maxWidth: 40, minDepth: 16, maxDepth: 28, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
   );
+  // Teton Village: the ski base village. Hotels and condo lodges packed round the plaza at the foot
+  // of the lifts, chalets and big timber homes up the slope. A stone base a storey or two high under
+  // cedar and timber (type.stoneBase), deep eaves on heavy brackets (type.deepEaves), balconies on
+  // every upper floor (odds.balconies). Lodgepole, spruce and subalpine fir, aspen in clumps.
+  biomes.push({
+    id: 'jh-village', name: 'Teton Village', color: '#5f6f5a',
+    lots: {
+      residential: { estate: [60, 80], low: [25, 40], medium: [8, 30], high: [40, 50] },
+      commercial: { low: [12, 30], medium: [30, 45], high: [50, 70] },
+      office: { low: [20, 35], medium: [25, 40], high: [30, 45] },
+      industrial: { low: [30, 45], medium: [40, 60], high: [50, 70] },
+    },
+    wallColors: W('#7a5f48:3,#8a6a4a:2,#6a5341:2,#a08262:2,#e8dcc0,#4a4d52'),
+    wallMaterials: W('wood-siding:4,board-and-batten:3,log:2,stucco'),
+    [BRICKS]: W('#8a4a3a'),
+    roofTypes: W('gable:6,cross-gable:3'), roofColors: W('#3a3d42:4,#5a5148:2,#3f5a48:2,#7a4a38'),
+    roofMaterials: W('standing-seam-metal:6,asphalt-shingle:2,wood-shake:2'),
+    windowStyles: W('casement:3,picture:3,double-hung-1over1:2'),
+    trimColors: W('#4a3a2c:4,#2a2d33:2,#5a2f28,#2f4a3a'),
+    treeSpecies: W('lodgepole-pine:3,engelmann-spruce:3,subalpine-fir:3,quaking-aspen:2'),
+    shrubSpecies: W('huckleberry:3,willow:2,sagebrush:1'),
+  });
+  const JTV = (s) => F(s).map((f) => Object.assign(f, { biome: 'jh-village' }));
+  // a lodge's look: a stone base, cedar above, deep bracketed eaves
+  const LODGE = { stoneBase: 1, deepEaves: true, roofTypes: ['gable', 'cross-gable'], windowStyles: ['casement', 'picture'], wallMaterials: ['wood-siding', 'board-and-batten', 'log'] };
+  buildingTypes.push(
+    T(Object.assign({ id: 'jtv-chalet', name: 'Chalet (Teton Village)', fills: JTV('residential/low:4,residential/estate:1'), floors: [2, 3], tallShare: 0.4, floorHeight: 2.9, setbacks: { front: 6, side: 3, rear: 8 }, driveway: 3.2, minWidth: 9, maxWidth: 13, minDepth: 10, maxDepth: 13, yardTrees: [2, 4], notch: 0.2, porchKinds: [['door', 1]], odds: { porch: 0.6, chimney: 0.8, balconies: 0.85 } }, LODGE, { roofTypes: ['gable'], wallMaterials: ['wood-siding', 'stucco', 'board-and-batten'] })),
+    T(Object.assign({ id: 'jtv-mountain-home', name: 'Timber and stone mountain home (Teton Village)', grand: true, fills: JTV('residential/estate:4'), floors: [2, 2], floorHeight: 3.3, setbacks: { front: 12, side: 6, rear: 12 }, driveway: 4, minWidth: 18, maxWidth: 28, minDepth: 12, maxDepth: 16, wings: 0.8, yardTrees: [3, 6], notch: 0.6, porchKinds: [['door', 1]], odds: { porch: 0.6, chimney: 0.95, balconies: 0.5 } }, LODGE)),
+    T(Object.assign({ id: 'jtv-townhomes', name: 'Ski-in townhome row (Teton Village)', streetWall: true, rowHouse: true, flush: true, fills: JTV('residential/medium:4'), floors: [3, 3], floorHeight: 2.9, setbacks: { front: 5, side: 0, rear: 8 }, driveway: 0, maxWidth: 8, minDepth: 12, maxDepth: 14, yardTrees: [0, 1], notch: 0, porchKinds: [['stoop', 1]], odds: { porch: 0.8, chimney: 0.6, balconies: 0.8 } }, LODGE, { roofTypes: ['gable'] })),
+    T(Object.assign({ id: 'jtv-condo-lodge', name: 'Condo lodge (Teton Village)', fills: JTV('residential/high:4'), floors: [4, 6], floorHeight: 3.0, setbacks: { front: 6, side: 4, rear: 8 }, driveway: 0, minWidth: 26, maxWidth: 40, minDepth: 14, maxDepth: 20, yardTrees: [1, 3], notch: 0.4, porchKinds: [['door', 1]], odds: { porch: 0.5, chimney: 0.5, balconies: 0.95 } }, LODGE)),
+    T(Object.assign({ id: 'jtv-slopeside-hotel', name: 'Slopeside hotel (Teton Village)', character: 'hotel', fills: JTV('commercial/high:4,commercial/medium:1'), floors: [5, 6], floorHeight: 3.2, setbacks: { front: 6, side: 4, rear: 8 }, driveway: 4, minWidth: 34, maxWidth: 56, minDepth: 16, maxDepth: 22, wings: 0.6, notch: 0.4, odds: { chimney: 0.6, balconies: 0.95 } }, LODGE, { stoneBase: 2 })),
+    T(Object.assign({ id: 'jtv-village-shops', name: 'Village shops and lodging (Teton Village)', character: 'shop', trades: W('outfitter:5,gallery:2,gifts:2,icecream'), unitWidth: 8, streetWall: true, flush: true, fills: JTV('commercial/low:4,commercial/medium:4'), floors: [2, 3], tallShare: 0.5, floorHeight: 3.3, setbacks: { front: 3, side: 0, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 30, minDepth: 14, maxDepth: 20, odds: { chimney: 0.3, balconies: 0.7 } }, LODGE)),
+    T(Object.assign({ id: 'jtv-timber-office', name: 'Timber office (Teton Village)', character: 'office', fills: JTV('office/low:4,office/medium:3,office/high:2'), floors: [2, 3], tallShare: 0.4, floorHeight: 3.3, setbacks: { front: 5, side: 3, rear: 6 }, driveway: 0, minWidth: 14, maxWidth: 26, minDepth: 12, maxDepth: 18, yardTrees: [1, 2], odds: { balconies: 0.3 } }, LODGE)),
+    T({ id: 'jtv-operations', name: 'Resort operations building (Teton Village)', character: 'office', fills: JTV('office/high:2,office/medium:1'), floors: [2, 2], floorHeight: 3.6, setbacks: { front: 6, side: 4, rear: 6 }, driveway: 0, minWidth: 20, maxWidth: 34, minDepth: 14, maxDepth: 20, roofTypes: ['gable'], windowStyles: ['picture', 'small-punched'], wallMaterials: ['metal-panel', 'board-and-batten'], stoneBase: 1 }),
+    T({ id: 'jtv-maintenance', name: 'Maintenance garage (Teton Village)', character: 'workshop', fills: JTV('industrial/low:4,industrial/medium:2'), floors: [1, 1], floorHeight: 6, setbacks: { front: 8, side: 4, rear: 4 }, driveway: 0, minWidth: 16, maxWidth: 28, minDepth: 14, maxDepth: 20, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
+    T({ id: 'jtv-snowcat-barn', name: 'Snowcat barn (Teton Village)', character: 'warehouse', fills: JTV('industrial/medium:3,industrial/high:4'), floors: [1, 1], floorHeight: 7.5, setbacks: { front: 10, side: 5, rear: 6 }, minWidth: 24, maxWidth: 44, minDepth: 18, maxDepth: 30, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
+  );
   const hotelBefore = { front: 8 };
   const commerceBefore = { 'corner-shop': 'commercial/low:3,commercial/medium:4', 'strip-retail': 'commercial/low:4,commercial/medium:1', 'gas-station': 'commercial/low:1', workshop: 'industrial/low:6,industrial/medium:1' };
   const industryBefore = { warehouseFills: 'industrial/low:5,industrial/medium:5,industrial/high:5' };
@@ -720,6 +757,8 @@
     { id: 'jh-town-res-low', name: 'Jackson Town · residential · low (log cabins)', biome: 'jh-town', use: 'residential', density: 'low' },
     { id: 'jh-valley-ind-low', name: 'Valley Ranch & Homestead · industrial · low (ranches)', biome: 'jh-valley', use: 'industrial', density: 'low' },
     { id: 'jh-valley-res-estate', name: 'Valley Ranch & Homestead · residential · estate', biome: 'jh-valley', use: 'residential', density: 'estate' },
+    { id: 'jh-village-res-high', name: 'Teton Village · residential · high (condo lodges)', biome: 'jh-village', use: 'residential', density: 'high' },
+    { id: 'jh-village-com-high', name: 'Teton Village · commercial · high (slopeside hotels)', biome: 'jh-village', use: 'commercial', density: 'high' },
     { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
   ];
 
@@ -740,7 +779,7 @@
     applyLooks,
     baseBiome: 'coastal-new-england',
     nycPacks: ['nyc-brownstone', 'nyc-outer-boroughs', 'nyc-manhattan-towers'],
-    jacksonPacks: ['jh-town', 'jh-valley'],
+    jacksonPacks: ['jh-town', 'jh-valley', 'jh-village'],
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

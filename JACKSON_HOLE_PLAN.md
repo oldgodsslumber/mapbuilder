@@ -162,6 +162,16 @@ sagebrush) beside hay meadows, buck-and-rail fences all round, cottonwoods and w
 back instead of a New England tree line. (The plan put dude ranches in commercial high; they are
 farms here because they need the farm layout. Commercial high is a guest lodge.)
 
+Step 4 (2026-12-14, save version 42): Teton Village (`jh-village`, types `jtv-*`). The feature
+`balconies` (odds.balconies): a plank ledge on timber braces with a timber rail at every floor
+above the ground, on the front and back walls. type.stoneBase: the lowest floors in fieldstone
+under the timber, a cap along the top of it. type.deepEaves: a 1.1 m overhang on heavy timber
+braces. Chalets, timber-and-stone mountain homes, ski-in townhome rows, condo lodges of 4-6
+storeys, slopeside hotels on a two-storey stone base, village shops with lodging above, offices,
+maintenance garages and snowcat barns. Not yet: the tram or gondola line.
+
+All three packs are built.
+
 ## Sources
 
 - Town of Jackson, Design Criteria and Land Development Regulations (Town Square zone intent):

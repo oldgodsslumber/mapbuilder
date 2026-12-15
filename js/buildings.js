@@ -245,11 +245,15 @@
     }
     // a dude ranch's guest cabins: small log cabins in a row out from the lodge, along the lane
     if (dude && house) {
-      const n = 5 + Math.floor(rng() * 4), cw = 5.5, cd = 6.5, gap = 6, cv = hv0 + 2;
-      for (let i = 0; i < n; i++) {
-        const cu0 = side > 0 ? hu1 + 8 + i * (cw + gap) : hu0 - 8 - (i + 1) * cw - i * gap;
-        const cp = rect(cu0, cu0 + cw, cv, cv + cd);
-        add('cabin-' + i, 'Guest cabin', cp, {
+      // (where the row runs out of room, the rest go back down the lot in a column from its start)
+      const n = 5 + Math.floor(rng() * 4), cw = 5.5, cd = 6.5, gap = 6, cv = hv0 + 2, slots = [];
+      for (let i = 0; i < 12; i++) slots.push([side > 0 ? hu1 + 8 + i * (cw + gap) : hu0 - 8 - (i + 1) * cw - i * gap, cv]);
+      for (let k = 1; k < 10; k++) slots.push([side > 0 ? hu1 + 8 : hu0 - 8 - cw, cv + k * (cd + gap)]);
+      for (let i = 0, j = 0; i < n && j < slots.length; j++) {
+        const [cu0, cv0] = slots[j], cp = rect(cu0, cu0 + cw, cv0, cv0 + cd);
+        const clash = secs.some((sc) => { const e = f.ext(sc.footprint); return cu0 < e.u1 + 2 && cu0 + cw > e.u0 - 2 && cv0 < e.v1 + 2 && cv0 + cd > e.v0 - 2; });
+        if (clash || !fits(cp)) continue;
+        add('cabin-' + i++, 'Guest cabin', cp, {
           floors: 1, floorHeight: 2.8, roof: 'gable', look: 'house', wallMaterial: 'log', wallColor: B.pick(rng, LOGS.map((v) => ({ v, w: 1 }))),
           roofColor: house.roofColor, roofMaterial: 'standing-seam-metal', trimColor: '#4a3a2c', windowStyle: 'double-hung-1over1', features: rng() < 0.5 ? ['chimney'] : [],
         });
@@ -1577,6 +1581,8 @@
     // anything tall enough to need its own water pressure (odds only types that have them set)
     if (od.fireEscape && r.floors >= 4 && fr() < od.fireEscape) feats.push('fire-escape');
     if (od.waterTower && B.flatRoof(roof) && r.floors >= 5 && fr() < od.waterTower) feats.push('water-tower');
+    // a mountain lodge's balconies on every upper floor
+    if (od.balconies && r.floors >= 2 && fr() < od.balconies) feats.push('balconies');
     // an Art Deco tower's stepped crown and mast
     if (od.decoCrown && B.flatRoof(roof) && r.floors >= 20 && fr() < od.decoCrown) feats.push('deco-crown');
     // the pieces only this kind of building has
@@ -1696,7 +1702,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'deco-crown'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'deco-crown', 'balconies'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };

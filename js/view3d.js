@@ -3039,7 +3039,17 @@
       }
     }
     const sidingRow = rowV(r.wallMaterial);
-    for (const part of body) walls(geo, part.poly, part.a, part.b, wallCol, { row: sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
+    // a stone base (type.stoneBase: floors of it) under timber: the lowest floors in fieldstone
+    const stoneN = !rules && type.stoneBase > 0 && wc !== 'masonry' ? Math.min(type.stoneBase, r.floors - 1) : 0;
+    const stoneK = stoneN ? col(B.pick(B.rng(b.seed, 'stone-base'), [{ v: 0x9a9282, w: 3 }, { v: 0x857c6c, w: 2 }, { v: 0xb3aa98, w: 1 }])) : null;
+    for (const part of body) {
+      if (stoneN && part === body[0] && part.floors > stoneN) {
+        const zs = part.base + stoneN * fh;
+        walls(geo, part.poly, part.a, zs, stoneK, { row: rowV('fieldstone'), base: part.base, floors: stoneN, fh });
+        walls(geo, part.poly, zs, part.b, wallCol, { row: sidingRow, base: zs, floors: Math.max(1, part.floors - stoneN), fh });
+        if (!lowDetail) band(geo, part.poly, zs - 0.05, zs + 0.1, 0.06, shadeRgb(stoneK, 0.85)); // its cap
+      } else walls(geo, part.poly, part.a, part.b, wallCol, { row: sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
+    }
     if (fk === 'garage' && !lowDetail) garageDecks(geo, fp, z0, r.floors, fh, wallCol);
     if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, fp, zG, z0, lift, trim, fh, wc, fk || (storefront ? 'shop' : null));
     if (!lowDetail) {
@@ -3052,7 +3062,7 @@
     const roofPoly = body[body.length - 1].poly;
     const lastPart = body[body.length - 1];
     roofCtx = lowDetail ? null : {
-      outline3: roofPoly.map((q) => [q[0], -q[1]]), trim, o: fk === 'industrial' ? 0.18 : U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.035, 0.3, 0.55),
+      outline3: roofPoly.map((q) => [q[0], -q[1]]), trim, o: type.deepEaves ? 1.1 : fk === 'industrial' ? 0.18 : U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.035, 0.3, 0.55),
       skin: { row: sidingRow, base: lastPart.base, fh },
     };
     // A warehouse or works with a pitched roof is a steel shed: a low slope in metal, a tight eave.
@@ -3070,6 +3080,19 @@
       roofCap = Infinity;
     }
     if (peak !== false && !lowDetail && wc === 'siding' && !/log/.test(r.wallMaterial || '') && !(r.spire > 0)) band(geo, roofPoly, top - 0.32, top - 0.07, 0.03, trim); // the frieze board under the eaves
+    if (peak !== false && type.deepEaves && !lowDetail && !rules) {
+      // deep eaves on heavy timber brackets: a brace out from the wall under the overhang every few metres
+      const bk = shadeRgb(trim, 0.8);
+      for (let i = 0; i < roofPoly.length; i++) {
+        const p = roofPoly[i], q = roofPoly[(i + 1) % roofPoly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (len < 3) continue;
+        const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, m = Math.max(1, Math.round(len / 2.8));
+        for (let j = 0; j <= m; j++) {
+          const d = 0.4 + ((len - 0.8) * j) / m, ax = p[0] + tx * d, ay = p[1] + ty * d;
+          beam(geo, [ax, ay, top - 1.2], [ax + nx * 0.95, ay + ny * 0.95, top - 0.08], 0.16, 0.16, bk);
+        }
+      }
+    }
     if (peak === false) {
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
@@ -3275,6 +3298,7 @@
       }
     }
     if (r.features.includes('fire-escape') && !b._sec) fireEscapes(geo, b, r, fp, z0, fh, top);
+    if (r.features.includes('balconies') && !b._sec) balconies(geo, b, r, fp, z0, fh, top, trim);
     // porches, awnings, carports and garages chosen in the building's yard options (yard.js)
     const ex = MB.yard && !b._sec ? MB.yard.extras(b) : null;
     porchCovers.set(b, ex ? ex.covers : null);
@@ -3659,6 +3683,41 @@
   // ground one, stairs zigzagging between them and a drop ladder hanging under the lowest. One on a
   // narrow front, two on a wide one. Far off (lowDetail) just the balconies.
   const IRON = [[0x1f2124, 5], [0x2b3a30, 2], [0x3b2a26, 1], [0x3a3d42, 1]];
+  // A mountain lodge's balconies (feature 'balconies'): on the front and back walls, one at every
+  // floor above the ground, nearly the width of the wall: a plank ledge on timber brackets with a
+  // timber rail and square balusters.
+  function balconies(geo, b, r, fp, z0, fh, top, trim) {
+    const rng = B.rng(b.seed, 'balconies'), wood = col(B.pick(rng, [{ v: 0x6a5341, w: 3 }, { v: 0x7a5f48, w: 2 }, { v: 0x4a3a2c, w: 1 }]));
+    const fd = r.frontDir || [0, 0], D = 1.5, rail = 1.05;
+    for (let i = 0; i < fp.length; i++) {
+      const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (len < 4) continue;
+      const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, dot = nx * fd[0] + ny * fd[1];
+      if (Math.abs(dot) < 0.7) continue; // the front and the back
+      const ang = Math.atan2(-ty, tx), at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d];
+      const box = (u, d, z, hu, hz, hd, k) => {
+        const c = at(u, d);
+        geo.box(c[0], z, -c[1], hu, hz, hd, ang, k || wood);
+      };
+      const u0 = 0.6, u1 = len - 0.6, W = u1 - u0, mid = len / 2;
+      for (let f = 1; f < r.floors; f++) {
+        const zf = z0 + f * fh - 0.08;
+        if (zf > top - 1.4) break;
+        box(mid, D / 2, zf, W / 2, 0.08, D / 2); // the ledge
+        if (lowDetail) continue;
+        box(mid, D - 0.05, zf + rail, W / 2, 0.06, 0.06); // the top rail
+        box(mid, D - 0.05, zf + 0.18, W / 2, 0.04, 0.04);
+        for (const u of [u0 + 0.06, u1 - 0.06]) box(u, D / 2, zf + rail, 0.06, 0.06, D / 2);
+        const nb = Math.max(2, Math.round(W / 0.35));
+        for (let j = 0; j <= nb; j++) box(u0 + 0.06 + ((W - 0.12) * j) / nb, D - 0.05, zf + rail / 2 + 0.05, 0.035, rail / 2 - 0.05, 0.035);
+        for (let j = 0, m = Math.max(2, Math.round(W / 2.4)); j <= m; j++) {
+          // a bracket under the ledge: a diagonal brace back to the wall
+          const u = u0 + 0.2 + ((W - 0.4) * j) / m, a = at(u, 0.05), c = at(u, D - 0.15);
+          beam(geo, [a[0], a[1], zf - 0.9], [c[0], c[1], zf - 0.1], 0.12, 0.12, wood);
+        }
+      }
+    }
+  }
   function fireEscapes(geo, b, r, fp, z0, fh, top) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
