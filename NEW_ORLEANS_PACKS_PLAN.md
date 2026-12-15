@@ -1,6 +1,6 @@
 # New Orleans regional packs — plan
 
-Status: **recommendations, nothing built** (2026-12-15). Written to be built on today's engine,
+Status: **phase A built** (2026-12-15), see As built at the end. Written to be built on today's engine,
 with construction years on every type so the time periods work (TIME_PERIODS_PLAN.md) can date them
 later, as the NYC packs were.
 
@@ -516,3 +516,40 @@ nola-extras.mjs) and a README row, as in the guide.
   https://richcampanella.com/wp-content/uploads/2020/02/article_Campanella_Preservation-in-Print_2014_June_A-Forest-of-Masts.pdf
 - History of the New Orleans flood protection system (floodwalls after 1965):
   https://web.mst.edu/rogersda/levees/History%20New%20Orleans%20Flood%20Control-Rogers.pdf
+
+## As built
+
+Phase A (2026-12-15, save version 51): the first three packs as data, 80 building types (`nfq-*`,
+`nsg-*`, `ngd-*`), every zone filled; pack 4 (CBD) not built. New engine work:
+
+- **Iron gallery** (`type.ironGallery: 'single' | 'double'`, odds `ironGallery`; resolved feature
+  `iron-gallery` with `r.galleryDecks`): over the sidewalk the full width of the front, a deck at
+  each floor above the ground on slim iron columns 2.7 m out, close-barred railings, a band of iron
+  lace under each deck and under the metal roof. Doesn't turn corners yet.
+- **Iron balcony** (odds `ironBalcony`, feature `iron-balcony`): 1 m deep across the second floor,
+  sometimes the third too, on small iron brackets.
+- **Shutters** (`type.shutters: 'louvered' | 'batten' | 'mixed'`, `type.shutterShare`, the pack's
+  `shutterColors`; resolved `r.shutters`, `r.shutterColor`): a leaf folded open each side of every
+  window; louvered leaves show slats, batten ones are plain and darker; mixed is batten on the
+  ground floor.
+- **Piers** (`type.piers: [min, max]`, resolved `r.piers` and `r.foundation`): brick piers at every
+  corner and every 2 m or so round the walls, a lattice skirt set back between them. Shotguns
+  0.6-1.0 m, raised center-hall cottages 1.5-2.4 m.
+- **Camelback** (`type.camelback: [min, max]` share of the depth): the back part of the house a
+  storey higher under its own roof (a massing part with `up: 1`).
+- `type.roofMaterials` keeps a type to its own roof materials (clay tile on the low-rises).
+
+Quarter: wall to wall at the sidewalk, stucco in earth colours and soft brick, slate roofs,
+shutters on nearly everything (mixed), townhouses with iron balconies, shop townhouses and hotels
+under double galleries, corner store-houses under single ones, gas lamps. Shotgun neighbourhoods:
+single shotguns 4.6-5.6 m wide and 15-20 m deep, doubles, camelbacks and Craftsman shotguns on
+piers in strong colours with louvered shutters, corner stores under a gallery, wooden poles and
+wires. Garden District: Greek Revival mansions under double galleries set 9 m back, Italianate and
+Queen Anne villas (bays, turrets), raised center-hall cottages high on piers, all behind iron
+fences, brick sidewalks, live oaks. Trees `bald-cypress` and `banana`. Eight presets,
+`MB.defaults.nolaPacks`, migration 50. Test tests/nola-packs.mjs.
+
+Still to do: French doors and fanlights, the rear courtyard and carriageway, the abat-vent,
+parapet gable ends, scored stucco, corner galleries round both fronts, the bracketed front
+overhang, side galleries, quoins, the streetcar on a grass neutral ground, the cemeteries, the
+levee, the landmarks.

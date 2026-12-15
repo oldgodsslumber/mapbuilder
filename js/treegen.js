@@ -47,6 +47,9 @@
     { id: 'silver-maple', name: 'Silver maple', color: '#7aa868', crown: 6 },
     { id: 'hackberry', name: 'Hackberry', color: '#5f8a4c', crown: 4.6 },
     { id: 'bur-oak', name: 'Bur oak', color: '#46703c', crown: 6.5 },
+    // New Orleans (the NOLA packs)
+    { id: 'bald-cypress', name: 'Bald cypress', color: '#5f8a4a', crown: 3.4 },
+    { id: 'banana', name: 'Banana', color: '#8fc05a', crown: 1.8 },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },

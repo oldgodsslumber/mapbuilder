@@ -883,6 +883,19 @@
         house = { main: P.round(house.polygon), shape: whole[0] };
       }
     }
+    // A camelback (type.camelback [min, max], the share of the depth; type.camelbackShare how often):
+    // a New Orleans shotgun whose back part goes up a floor under its own roof, so from the street
+    // the low front house has a second storey rising behind it. Two parts (r.massing), the back
+    // one a floor taller (up: 1).
+    let camel = null;
+    if (Array.isArray(type.camelback) && !bow && !wings && !parts && shapes.length === 1 && !(house.holes && house.holes.length)) {
+      const he = extent(house.polygon, f), dep = he.v1 - he.v0, cr = B.rng(seed, 'camelback');
+      if (dep >= 10 && cr() < (type.camelbackShare != null ? type.camelbackShare : 1)) {
+        const vc = he.v1 - dep * (type.camelback[0] + cr() * (type.camelback[1] - type.camelback[0]));
+        const cf = P.intersect([house], [rect(he.u0 - 1, he.u1 + 1, he.v0 - 1, vc)], 8), cb = P.intersect([house], [rect(he.u0 - 1, he.u1 + 1, vc, he.v1 + 1)], 8);
+        if (cf.length === 1 && cb.length === 1) camel = { main: P.round(cf[0].polygon), back: P.round(cb[0].polygon) };
+      }
+    }
     // the garage, as a piece of its own (r.massing): one floor, its doors to the street
     let gpoly = null;
     const gr = B.rng(seed, 'garage-place'), ccwOf = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
@@ -916,6 +929,7 @@
     const w = e.u1 - e.u0, d = e.v1 - e.v0;
     const out = { polygon, area, w, d, ext: e, frame: f, irregular: area / (w * d) < 0.84 || polygon.length > 8 };
     if (parts && shapes.length === 1) out.parts = parts;
+    if (camel) out.parts = { main: camel.main, low: [{ poly: camel.back, up: 1 }] };
     if (bow) {
       out.parts = { main: house.main, low: [{ poly: bow.poly, bay: bow.kind }] };
       out.bowDoor = bow.door;
@@ -1557,7 +1571,7 @@
     r.massing = null;
     r.bowDoor = null;
     r.garage = fp && fp.garage ? fp.garage : null;
-    if (fp && fp.parts && !design && !custom && (fp.garage || (!has('floors') && (r.floors >= 2 || fp.parts.low.some((l) => l.bay))))) { // (a bay even on one floor: a Chicago bungalow's)
+    if (fp && fp.parts && !design && !custom && (fp.garage || (!has('floors') && (r.floors >= 2 || fp.parts.low.some((l) => l.bay || l.up))))) { // (a bay even on one floor: a Chicago bungalow's; a camelback's back)
       const piece = (poly, floors, gar, bay, turret) => {
         const pf = B.framed(poly, 0), pl = B.roofPlan(pf), fh = gar ? 2.9 : r.floorHeight || type.floorHeight || 3.2;
         let pr = bay ? (turret && pl ? 'hip' : 'flat') : B.flatRoof(picked) ? picked : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : picked;
@@ -1592,11 +1606,11 @@
       // (a round or angled bay carried up a floor past the cornice as a turret under a cone or a
       // pyramid, type.turret how often: Washington's Romanesque rows)
       const turret = (l) => !!(l.bay && l.bay !== 'square' && type.turret && B.rng(seed, 'turret')() < type.turret);
-      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => { const tu = turret(l); return Object.assign(piece(l.poly, l.bay ? r.floors + (tu ? 1 : 0) : l.floors || Math.max(1, r.floors - 1), l.garage, l.bay, tu), l.bay ? { bay: l.bay } : {}, tu ? { turret: true } : {}); }) };
+      r.massing = { main: piece(fp.parts.main, r.floors), wings: fp.parts.low.map((l) => { const tu = turret(l); return Object.assign(piece(l.poly, l.bay ? r.floors + (tu ? 1 : 0) : l.up ? r.floors + l.up : l.floors || Math.max(1, r.floors - 1), l.garage, l.bay, tu), l.bay ? { bay: l.bay } : {}, tu ? { turret: true } : {}); }) };
       if (fp.bowDoor) r.bowDoor = fp.bowDoor;
     }
     const flatRoof = B.flatRoof(roof);
-    r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), null, GLOBAL.roofMaterial));
+    r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), type.roofMaterials || null, GLOBAL.roofMaterial)); // (a type may keep to its own: type.roofMaterials)
     r.roofColor = has('roofColor') ? ov.roofColor : B.pick(B.rng(seed, 'roofColor'), (!flatRoof && MC[r.roofMaterial]) || options(biome.roofColors, null, GLOBAL.roofColor));
     // A shop type with trades (Northeast Colonial's) is one of them: antiques, a boutique, a marine supply, a
     // realtor. With a unitWidth it is a row of shops along the front (r.shops), each its own trade,

@@ -35,6 +35,12 @@ What to find, for each pack:
 - **Street trees and wild trees** by species, with what they look like (lodgepole: tall bare pole,
   short narrow crown; aspen: white bark, in clumps). Check which exist in the tree library; plan the
   missing ones.
+- **Heights, checked, every time.** The real height limits (a height act, zoning caps, a design
+  code) and the typical storeys for each pack and zone, with sources: Jackson's low town, DC's
+  130 ft / 90 ft caps, Chicago's 2-3 storey flats against the Loop's towers. Write them into the plan
+  as a table, set every type's `floors` x `floorHeight` inside them, and make the pack's test check
+  them: the tallest building per zone at or under the cap, and the common storeys in range. A pack
+  that came out too low (Jackson, before its fix) or too high is caught here, not by the user.
 - **Lot sizes** from the real platting (feet → metres), then see section 5: we scale them down.
 - **Every building type, by zone** (section 4), with construction years for time periods.
 - **The icons:** landmarks, transport, signature props, the one thing a local would say is missing.
@@ -173,13 +179,21 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
 - **Keep geometry going into the right mesh**: when a loop switches meshes, keep a handle on the
   plain one.
 - **Type flags gate on `!rules`** in places; a resolved record may need an override (`r.stoneBase`).
-- **Street furniture by pack:** `biome.streetLamps` (`gas` | `acorn`; none = wooden poles, wires and
-  cobra heads) and `biome.sidewalks` (`brick`; none = concrete). A street takes them from the pack its
+- **Street furniture by pack:** `biome.streetLamps` (`gas` | `acorn` | `globe` | `cobra`; none =
+  wooden poles, wires and cobra heads) and `biome.sidewalks` (`brick`; none = concrete). A street takes them from the pack its
   zones build in (`MB.zones.streetPack(segId, side)`), not from the painted region under it: test
   maps set packs on zones. Add a new lamp kind in view3d `lampPost`.
 - **Bays:** `type.bow` (`round` | `angled` | both) and `type.bowShare` give a full-height bay on part
   of the front; the door and a full porch move to the flat half beside it. Works with
-  `stackedPorches` (Boston three-deckers).
+  `stackedPorches` (Boston three-deckers). `square` (DC) is a third kind; `type.turret` carries a
+  round or angled bay a floor up under a cone. Bays build on one-storey houses too (Chicago bungalows).
+- **Other flags from the city packs:** `piers: [min, max]` (the floor up on brick piers with lattice
+  between, New Orleans), `shutters` (`louvered` | `batten` | `mixed`, with `shutterShare` and the
+  pack's `shutterColors`), `ironGallery` (`single` | `double`: a roofed iron gallery over the
+  sidewalk on columns at the kerb; odds `ironGallery`), odds `ironBalcony` (a shallow iron balcony at
+  the second floor), `camelback: [min, max]` (the back part a storey higher), `type.roofMaterials`
+  (a type's own roof materials, intersected with the pack's). Wall materials added: `granite`,
+  `limestone`, `greystone`, `terra-cotta`.
 - **Test maps change each run:** a check on a few buildings (the top floor of a rare type) is flaky.
   Check the type's own range and a looser built value.
 
@@ -211,6 +225,7 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
 
 - [ ] Research written into a plan with sources; shown to the user
 - [ ] All 13 zones covered, 2–3 types each, construction years noted
+- [ ] Real height limits and typical storeys researched per pack and zone; types sized inside them; the test checks them
 - [ ] Ordinary buildings and lots at real size; big single buildings (schools, stadiums, airports) at 50–75%
 - [ ] Palettes, street trees (new species added to the tree library), fences
 - [ ] Small details: porches, bases, eaves, roof clutter, balconies, signs, street wall

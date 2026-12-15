@@ -3701,6 +3701,8 @@
     }
     if (r.features.includes('fire-escape') && !b._sec) fireEscapes(geo, b, r, fp, z0, fh, top);
     if (r.features.includes('balconies') && !b._sec) balconies(geo, b, r, fp, z0, fh, top, trim);
+    if (r.features.includes('iron-gallery') && !b._sec) ironGallery(geo, b, r, fp, z0, zG, fh, top, roofCol);
+    if (r.features.includes('iron-balcony') && !b._sec) ironBalcony(geo, b, r, fp, z0, fh, top);
     // porches, awnings, carports and garages chosen in the building's yard options (yard.js)
     const ex = MB.yard && !b._sec ? MB.yard.extras(b) : null;
     porchCovers.set(b, ex ? ex.covers : null);
@@ -3985,6 +3987,7 @@
     const pd = !rules && !b._sec && MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
     if (pd && pd.window) driveWindow(geo, wins, winStart, pd, z0, trim, col(pd.brand));
     if (!lowDetail && fk !== 'band' && !(B.character(type) === 'office' && r.floors > 6)) windowTrim(geo, wins, winStart, wc, r.wallMaterial, wallCol); // office towers and glass fronts have none
+    if (!lowDetail && r.shutters) shutters(geo, wins, winStart, r, z0, fh);
     // (any building: a shop's level pad on a sloping street leaves its door above the sidewalk too)
     if (!lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
   }
@@ -4000,6 +4003,7 @@
     // an office's glass, plain concrete under a warehouse.
     // (a house's foundation and water table stop at its floor, under the door sills: above the
     // floor they ran across the bottom of every door)
+    if (r.piers && lift > 0) return piers(geo, b, r, fp, zG, z0, trim);
     const water = lift > 0 && !/brick|stone|stucco|adobe|concrete|glass|metal/.test(r.wallMaterial || '');
     let kind = lift > 0 && r1 < 0.6 ? 'granite' : 'concrete', zTop = lift > 0 ? (water ? z0 - 0.18 : z0) : z0 + 0.14, k;
     if (lift > 0) k = col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
@@ -4117,6 +4121,117 @@
           const u = u0 + 0.2 + ((W - 0.4) * j) / m, a = at(u, 0.05), c = at(u, D - 0.15);
           beam(geo, [a[0], a[1], zf - 0.9], [c[0], c[1], zf - 0.1], 0.12, 0.12, wood);
         }
+      }
+    }
+  }
+  // New Orleans: a house up on brick piers (r.piers): a pier at every corner and every two metres or
+  // so round the walls, and between them a lattice skirt set back a little, in the trim colour
+  // darkened by the shadow under the house; a sill board over it all.
+  function piers(geo, b, r, fp, zG, z0, trim) {
+    const brick = col(B.pick(B.rng(b.seed || b.id, 'piers'), [{ v: 0x8a4a3a, w: 3 }, { v: 0x9a5a44, w: 2 }, { v: 0x7a6a5e, w: 1 }]));
+    const zb = zG - 0.6;
+    for (let i = 0; i < fp.length; i++) {
+      const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (len < 0.3) continue;
+      const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, ang = Math.atan2(-ty, tx), n = Math.max(1, Math.round(len / 2.2));
+      for (let k = 0; k < n; k++) {
+        const u = (len * k) / n, x = p[0] + tx * u, y = p[1] + ty * u;
+        geo.box(x, (zb + z0) / 2, -y, 0.2, (z0 - zb) / 2, 0.2, ang, brick);
+      }
+    }
+    if (lowDetail) return;
+    const inner = P.offset([{ polygon: fp }], -0.1);
+    if (inner.length && inner[0].polygon.length >= 3) walls(geo, ccw(inner[0].polygon), zb, z0 - 0.05, shadeRgb(trim, 0.45));
+    const out = P.offset([{ polygon: fp }], 0.04);
+    if (out.length && out[0].polygon.length >= 3) walls(geo, ccw(out[0].polygon), z0 - 0.12, z0 + 0.06, shadeRgb(trim, 0.95));
+  }
+  // Shutters (r.shutters): a leaf folded open each side of every window, half its width, standing
+  // just proud of the wall, in the shutter colour. Louvered ones show their slats as a few rails;
+  // board-and-batten ones are plain and a shade darker; 'mixed' is batten on the ground floor and
+  // louvered above.
+  function shutters(geo, wins, from, r, z0, fh) {
+    const k = col(r.shutterColor || '#2f4a3a'), dark = shadeRgb(k, 0.8), slat = shadeRgb(k, 0.72);
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+      if (role >= 1.45 || w.w > 1.9 || w.h < 0.8) continue;
+      const ground = w.z < z0 + fh, batten = r.shutters === 'batten' || (r.shutters === 'mixed' && ground);
+      const ang = Math.atan2(w.nx, w.ny), tx = -w.ny, ty = w.nx, lw = w.w / 2 + 0.02, h = w.h / 2 + 0.06;
+      for (const sd of [-1, 1]) {
+        const u = sd * (w.w / 2 + 0.1 + lw / 2), x = w.x + tx * u + w.nx * 0.05, y = w.y + ty * u + w.ny * 0.05;
+        geo.box(x, w.z, -y, lw / 2, h, 0.025, ang, batten ? dark : k);
+        if (batten) continue;
+        for (const f of [-0.55, 0, 0.55]) geo.box(x + w.nx * 0.02, w.z + f * h, -(y + w.ny * 0.02), lw / 2, 0.025, 0.012, ang, slat);
+      }
+    }
+  }
+  // A New Orleans iron gallery (feature 'iron-gallery', r.galleryDecks one or two): over the
+  // sidewalk the full width of the front, a deck at each floor above the ground carried on slim
+  // iron columns out near the kerb, an iron railing of close bars on each deck, a band of iron lace
+  // under each deck and under the roof, and a metal roof over the top deck.
+  function ironGallery(geo, b, r, fp, z0, zG, fh, top, roofK) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 3) return;
+    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
+    const iron = col(B.pick(B.rng(b.seed, 'iron'), IRON.map(([v, w]) => ({ v, w })))), deckK = col(0x6a6256);
+    const D = 2.7, decks = Math.max(1, r.galleryDecks || 1), roofZ = Math.min(top - 0.1, z0 + (decks + 1) * fh - 0.25);
+    const at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d];
+    const box = (u, d, z, hu, hz, hd, k) => { const c = at(u, d); geo.box(c[0], z, -c[1], hu, hz, hd, ang, k || iron); };
+    const mid = len / 2, hw = len / 2;
+    // the columns, from the sidewalk to the roof
+    const nc = Math.max(2, Math.round(len / 3.2) + 1);
+    for (let j = 0; j < nc; j++) {
+      const u = 0.12 + ((len - 0.24) * j) / (nc - 1);
+      box(u, D - 0.12, (zG + roofZ) / 2, 0.06, (roofZ - zG) / 2, 0.06);
+    }
+    for (let f = 1; f <= decks; f++) {
+      const zf = z0 + f * fh - 0.1;
+      if (zf > roofZ - 1.5) break;
+      box(mid, D / 2, zf, hw, 0.09, D / 2, deckK); // the deck
+      box(mid, D - 0.08, zf - 0.32, hw, 0.22, 0.015); // the lace under it
+      if (lowDetail) continue;
+      box(mid, D - 0.1, zf + 1.0, hw, 0.04, 0.05); // the railing's top rail
+      box(mid, D - 0.1, zf + 0.15, hw, 0.03, 0.03);
+      const nb = Math.max(4, Math.round(len / 0.16));
+      for (let j = 0; j <= nb; j++) box(0.1 + ((len - 0.2) * j) / nb, D - 0.1, zf + 0.57, 0.012, 0.43, 0.012);
+      for (const u of [0.1, len - 0.1]) {
+        box(u, D / 2, zf + 1.0, 0.03, 0.04, D / 2); // the end rails, back to the wall
+        for (let j = 1; j < 14; j++) box(u, (D * j) / 14, zf + 0.57, 0.012, 0.43, 0.012);
+      }
+    }
+    box(mid, D / 2, roofZ, hw + 0.05, 0.06, D / 2 + 0.05, roofK || col(0x5a5d62)); // the roof
+    box(mid, D, roofZ - 0.05, hw + 0.05, 0.1, 0.03); // its iron edge
+    box(mid, D - 0.08, roofZ - 0.35, hw, 0.22, 0.015); // and the lace under it
+  }
+  // A shallow iron balcony across the front at the second floor (feature 'iron-balcony'): no roof
+  // and no posts, a slab on small iron brackets with a railing of close bars.
+  function ironBalcony(geo, b, r, fp, z0, fh, top) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 3) return;
+    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
+    const iron = col(B.pick(B.rng(b.seed, 'iron'), IRON.map(([v, w]) => ({ v, w }))));
+    const D = 1.0, at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d];
+    const box = (u, d, z, hu, hz, hd, k) => { const c = at(u, d); geo.box(c[0], z, -c[1], hu, hz, hd, ang, k || iron); };
+    const u0 = 0.3, u1 = len - 0.3, W = u1 - u0, mid = len / 2;
+    const levels = r.floors >= 3 && B.rng(b.seed, 'iron-balcony')() < 0.4 ? 2 : 1;
+    for (let f = 1; f <= levels; f++) {
+      const zf = z0 + f * fh - 0.08;
+      if (zf > top - 1.4) break;
+      box(mid, D / 2, zf, W / 2, 0.07, D / 2, shadeRgb(iron, 1.3));
+      if (lowDetail) continue;
+      box(mid, D - 0.05, zf + 1.0, W / 2, 0.035, 0.04);
+      const nb = Math.max(4, Math.round(W / 0.16));
+      for (let j = 0; j <= nb; j++) box(u0 + (W * j) / nb, D - 0.05, zf + 0.53, 0.012, 0.45, 0.012);
+      for (const u of [u0, u1]) {
+        box(u, D / 2, zf + 1.0, 0.03, 0.035, D / 2);
+        for (let j = 1; j < 6; j++) box(u, (D * j) / 6, zf + 0.53, 0.012, 0.45, 0.012);
+      }
+      for (let j = 0, m = Math.max(2, Math.round(W / 1.6)); j <= m; j++) {
+        const u = u0 + 0.1 + ((W - 0.2) * j) / m, a = at(u, 0.02), c = at(u, D * 0.7);
+        beam(geo, [a[0], a[1], zf - 0.5], [c[0], c[1], zf - 0.06], 0.04, 0.04, iron);
       }
     }
   }
@@ -4947,6 +5062,9 @@
     'silver-maple': { trunk: 1.15, h: 1.25, w: 1.2 },
     hackberry: { trunk: 1.0, h: 1.0, w: 1.0 },
     'bur-oak': { trunk: 0.75, h: 1.05, w: 1.35 },
+    // a bald cypress a tall narrow spire of soft needles; a banana a short clump of broad leaves
+    'bald-cypress': { trunk: 0.9, h: 1.4, w: 0.6 },
+    banana: { trunk: 0.9, h: 0.55, w: 0.75 },
   };
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
