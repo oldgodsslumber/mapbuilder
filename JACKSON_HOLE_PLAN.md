@@ -193,6 +193,13 @@ lodge hotels and Town offices go up a storey. Teton Village condo lodges reach 7
 hotels 8, offices and village shops 4. Valley lodges and apartments reach 3. Migration 44 updates
 types still at their old floor counts and adds the new Town types.
 
+Thin zones (2026-12-15, save version 62): every zone has two types or more. New `jht-duplex` (the
+plan's duplex, Town and Valley residential medium), `jht-road-shop` (a county road shop, Town
+industrial), `jtv-cabin-condos` (three-storey condo cabins with balconies) and `jtv-ski-shop` (ski
+rental). The Valley recycles the Town's employee housing, motel and offices; the Town takes the
+Village's maintenance garage. Not built: the propane depot (it needs a horizontal tank prop).
+Migration 61; tests/thin-zones.mjs.
+
 All three packs are built, with their extras.
 
 ## Sources

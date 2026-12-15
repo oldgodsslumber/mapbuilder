@@ -2331,12 +2331,13 @@
 
   const WINDOWS = {
     'double-hung-6over6': [1.0, 1.5, 3.0], 'double-hung-2over2': [1.0, 1.6, 3.0], 'double-hung-1over1': [1.0, 1.5, 3.0], casement: [0.9, 1.3, 2.8], picture: [1.9, 1.4, 3.6],
-    bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], 'small-punched': [0.8, 0.9, 2.6],
+    bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], chicago: [2.6, 1.8, 3.5], 'small-punched': [0.8, 0.9, 2.6],
   };
   const ccw = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
   // Glazing bars the window shader draws: [panes across, panes up in each sash, transom]. A sash
-  // style shows its panes; a shopfront with a transom has [lights across the big glass, 0, 1].
-  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0] };
+  // style shows its panes; a shopfront with a transom has [lights across the big glass, 0, 1]; a
+  // Chicago window (a big fixed pane between two narrow sashes, the Chicago School's bay) [1, 1, 2].
+  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
   const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
@@ -4224,7 +4225,7 @@
           const pn = panesFor(sp, r.windowStyle);
           for (const d of plan.cols) {
             if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
-            at(d, zc, ww, wh, glass, null, false, undefined, pn && pn[2] ? [ww > 2.2 ? 2 : 1, 0, 1] : pn);
+            at(d, zc, ww, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [ww > 2.2 ? 2 : 1, 0, 1] : pn);
           }
         }
         if (castFront && role === 'front' && !lowDetail && plan.cols.length) {
@@ -9743,6 +9744,12 @@
           }
           // the bar across a sash window
           float rail = (1.0 - gb) * step(1.05, S.y) * step(abs(p.y), 0.028);
+          // a Chicago window (vWp.z 2): mullions a fifth in from each side, the middle pane fixed
+          // (no meeting rail), the narrow sashes either side with theirs
+          if (vWp.z > 1.5 && gdoor < 0.5) {
+            float sx = S.x * 0.28;
+            rail = max(rail * step(sx, abs(p.x)), step(abs(abs(p.x) - sx), max(0.035, px * 0.6)));
+          }
           // glazing bars: a sash's small panes (vWp.x across, vWp.y up each sash) ...
           if (vWp.z < 0.5 && (vWp.x > 1.5 || vWp.y > 1.5) && gdoor < 0.5) {
             float sy = S.y * 0.5, ly = p.y < 0.0 ? p.y + sy : p.y;
@@ -9753,7 +9760,7 @@
           }
           // ... or a shop window's transom: a bar across near the top, small lights above it,
           // and the big glass below split into vWp.x lights
-          if (vWp.z > 0.5 && gdoor < 0.5) {
+          if (vWp.z > 0.5 && vWp.z < 1.5 && gdoor < 0.5) {
             float ty0 = S.y * 0.5 - min(0.6, S.y * 0.24), above = step(ty0, p.y);
             float nT = max(2.0, floor(S.x / 0.42));
             float bT = abs(fract((p.x / S.x + 0.5) * nT + 0.5) - 0.5) * S.x / nT;

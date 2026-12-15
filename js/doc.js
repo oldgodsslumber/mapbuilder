@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 61;
+  const VERSION = 62;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -130,7 +130,42 @@
       w.pendingRelot = true;
     }
   }
+  // A pack's thin zones filled: the defaults' new types for it are added and the types it already
+  // has take any zone fills they gained (the defaults' entry for that pack, use and density). Built
+  // buildings keep their types; new lots pick from the fuller lists.
+  function fillZones(w, ids) {
+    const lib = w.styleLibrary;
+    if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
+    const d = MB.defaults.styleLibrary();
+    const key = (f) => f.biome + '|' + f.use + '/' + f.density;
+    for (const t of d.buildingTypes) {
+      const mine = (t.fills || []).filter((f) => ids.includes(f.biome) && lib.biomes.some((b) => b.id === f.biome));
+      if (!mine.length) continue;
+      const have = lib.buildingTypes.find((x) => x.id === t.id);
+      if (!have) { lib.buildingTypes.push(Object.assign({}, t, { fills: (t.fills || []).filter((f) => !f.biome || lib.biomes.some((b) => b.id === f.biome)) })); continue; }
+      const got = new Set((have.fills || []).map(key));
+      const add = mine.filter((f) => !got.has(key(f)));
+      if (add.length) have.fills = (have.fills || []).concat(add.map((f) => Object.assign({}, f)));
+    }
+  }
   const MIGRATIONS = {
+    // 61 -> 62: thin zones filled (PACK_AUDIT step 4). New York and Jackson: a carriage house, a
+    // savings bank, self-storage, white-brick apartments, a mountain duplex, a county road shop,
+    // condo cabins, a ski shop, and types recycled between each city's three packs. Colonial,
+    // Boston Brick Rows, Chicago and New Orleans: a type of the same place recycled. The Chicago
+    // window on the Chicago School types.
+    61(w) {
+      fillZones(w, ['nyc-brownstone', 'nyc-outer-boroughs', 'nyc-manhattan-towers', 'jh-town', 'jh-valley', 'jh-village', 'northeast-colonial', 'bos-brick-rows', 'chi-flats', 'chi-bungalow', 'chi-loop', 'nola-quarter', 'nola-shotgun', 'nola-garden']);
+      // and the Chicago window (a fixed pane between two narrow sashes) on the Chicago School types
+      // still at their old window styles
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      const OLD = { 'chl-chicago-school-office': 'double-hung-1over1,bay', 'chl-state-street-store': 'double-hung-1over1', 'chl-loft-store': 'double-hung-1over1,arched', 'chf-terra-cotta-block': 'storefront,double-hung-1over1' };
+      if (lib && Array.isArray(lib.buildingTypes)) for (const t of lib.buildingTypes) {
+        if (!OLD[t.id] || (t.windowStyles || []).join(',') !== OLD[t.id]) continue;
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (dt) t.windowStyles = dt.windowStyles.slice();
+      }
+    },
     // 60 -> 61: landmark designs for New York (a Deco spire tower, a Gothic cathedral, a terminal),
     // Chicago (a castellated water tower, a black bundled-tube tower, an art museum), New Orleans (a
     // triple-spired cathedral, a colonial hall) and old New England (a meeting house, a town hall),

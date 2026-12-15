@@ -170,8 +170,18 @@
     // as painted (view3d windowDetail): a sash's meeting rail, and glazing bars
     const use = w.use || 0, com = use > 0.5 && use < 7.5;
     const sash = !com && w.h >= 1.05;
-    if (sash) box(m, F, -W / 2 + 0.05, W / 2 - 0.05, -0.035, 0.035, DG, DG + 0.035, trim);
     const pn = w.pn;
+    if (pn && pn[2] > 1.5) {
+      // a Chicago window: two mullions, the narrow sashes either side with their meeting rails
+      const sx = W * 0.28, t = 0.07;
+      for (const s of [-1, 1]) {
+        box(m, F, s * sx - t / 2, s * sx + t / 2, -Hh + 0.05, Hh - 0.05, DG, DG + 0.04, trim);
+        const a = s < 0 ? -W / 2 + 0.05 : sx + t / 2, b = s < 0 ? -sx - t / 2 : W / 2 - 0.05;
+        box(m, F, a, b, -0.035, 0.035, DG, DG + 0.035, trim);
+      }
+      return;
+    }
+    if (sash) box(m, F, -W / 2 + 0.05, W / 2 - 0.05, -0.035, 0.035, DG, DG + 0.035, trim);
     if (pn && pn[2] < 0.5 && (pn[0] > 1.5 || pn[1] > 1.5)) {
       const nx = Math.max(1, Math.round(pn[0])), ny = Math.max(1, Math.round(pn[1])), t = 0.022;
       for (let i = 1; i < nx; i++) {
@@ -192,7 +202,7 @@
     const role = w.role != null ? w.role : w.solid ? 2.2 : 1;
     if (role > 2.65) return null; // shutters, boat-shed doors, signs: as they are
     if (role >= 1.45) return 'door';
-    return Math.max(w.w, w.h) < 2.3 ? 'window' : null;
+    return Math.max(w.w, w.h) < 2.3 || (w.pn && w.pn[2] > 1.5) ? 'window' : null;
   };
   const roleOf = (w) => (w.role != null ? w.role : w.solid ? 2.2 : 1);
 
@@ -241,7 +251,7 @@
       const role = w.role != null ? w.role : w.solid ? 2.2 : 1;
       if (role > 2.65) continue; // shutters, boat-shed doors, signs: as they are
       if (role >= 1.45) door(m, w, role);
-      else if (Math.max(w.w, w.h) < 2.3) windowParts(m, w);
+      else if (Math.max(w.w, w.h) < 2.3 || (w.pn && w.pn[2] > 1.5)) windowParts(m, w); // (a Chicago window is wide, but has its mullions)
     }
     return m.count ? m.build(THREE) : null;
   };

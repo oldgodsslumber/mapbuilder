@@ -1,6 +1,6 @@
 # New York City regional packs — plan
 
-Status: **recommendations, nothing built** (2026-12-14). Parked until the user picks it up. Meant to be
+Status: **phases A–D and thin zones built** (2026-12-14/15), see the As built notes at the end. Meant to be
 built on the time periods foundation (TIME_PERIODS_PLAN.md), so every piece is dated from the start
 and one pack serves a 1920s game and a modern map alike.
 
@@ -159,3 +159,11 @@ the full height of the wall, an entablature across each floor, and tall wide sas
 mostly cream and stone.
 
 All five phases are built.
+
+Thin zones (2026-12-15, save version 62): every zone of the three packs has two types or more. New
+`nyc-carriage-house` (a mews carriage house turned home, Brownstone and Manhattan estate and low),
+`nyc-savings-bank` (a columned limestone banking hall, commercial high and office low in all three),
+`nyc-self-storage` (an old warehouse turned storage, industrial) and `nyt-white-brick` (postwar
+white-brick apartments set back behind a lawn, Manhattan residential high). Manhattan's low zones
+recycle Brownstone's corner stores, shop rows, lofts, garages, mansion and Italianate rows.
+Migration 61; tests/thin-zones.mjs.

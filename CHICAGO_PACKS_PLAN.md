@@ -480,5 +480,9 @@ Later (2026-12-15): the L's cars stand at elevated stations and run the long str
 water tower (47 m), the black stepped tower (312 m with its antennas) and the columned museum
 (tests/city-landmarks.mjs).
 
-Still to do: stacked rear porches, alley garages on the alley, the Chicago window, park
-fieldhouses.
+The Chicago window (2026-12-15, save version 62): window style `chicago`, a big fixed pane between
+two narrow sashes (2.6 × 1.8 m, panes [1, 1, 2]): the shader paints its two mullions and the
+sashes' meeting rails, the close level builds them. On the Chicago School offices, State Street
+and loft stores and terra-cotta blocks (tests/chicago-window.mjs).
+
+Still to do: stacked rear porches, alley garages on the alley, park fieldhouses.

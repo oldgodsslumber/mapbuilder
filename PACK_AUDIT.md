@@ -117,9 +117,9 @@ Common gaps across the new packs:
    Chicago), head houses (Boston), Metro entrances (DC), the streetcar (New Orleans).
 3. ~~**Landmarks:** NYC, Chicago, New Orleans, Northeast Colonial and Coastal New England have none.~~ Done, except Coastal New England (Marblehead's only).
 4. **Plan items listed as still to do** in each plan's As built: Chicago's rear porches, alley
-   garages and Chicago windows; New Orleans' French doors, rear courtyards, abat-vent, corner
+   garages ~~and Chicago windows~~ (done); New Orleans' French doors, rear courtyards, abat-vent, corner
    galleries, scored stucco; DC's penthouses and chamfered corners; Boston's Common.
-5. **NYC_PACKS_PLAN.md** still says "nothing built"; it needs its As built written.
+5. ~~**NYC_PACKS_PLAN.md** still says "nothing built"~~ Its status line now points to the As built notes.
 
 ### Recommended order
 
@@ -133,4 +133,10 @@ Common gaps across the new packs:
    every map, migration 60): NYC's Deco spire, cathedral and terminal; Chicago's water tower,
    black tower and museum; New Orleans' cathedral and colonial hall; the Colonial meeting house
    and town hall (tests/city-landmarks.mjs). Coastal New England keeps its Marblehead pair.
-4. Fill the thin zones in NYC and Jackson, and the plans' remaining items.
+4. ~~Fill the thin zones in NYC and Jackson~~ (done 2026-12-15, migration 61: a carriage house,
+   a savings bank, self-storage, white-brick apartments, a mountain duplex, a county road shop,
+   condo cabins, a ski shop, the rest recycled between each city's packs; every zone of the six
+   has two types or more; tests/thin-zones.mjs). The other packs' thin zones filled the same day
+   from a type of the same place (Colonial takes the sea captain's mansion, the Quarter its
+   cooperage and coffee warehouse...): no pack has a zone with fewer than two types now. Still
+   open: the plans' remaining items.
