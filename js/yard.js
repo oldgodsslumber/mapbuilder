@@ -191,7 +191,8 @@
     // (automatic porches only on homes of up to three floors)
     const house = Y.isHome(b) && !!r.frontDir && r.floors <= 3;
     // a business that asks for porches (type.porchKinds: an inn, a general store) gets a front one
-    const porched = house || (!!type && Array.isArray(type.porchKinds) && !!r.frontDir && r.floors <= 3);
+    // (and one whose porches are all stoops, at any height: B.stoopsOnly)
+    const porched = house || (!!type && Array.isArray(type.porchKinds) && !!r.frontDir && (r.floors <= 3 || MB.buildings.stoopsOnly(type)));
     const rng = B.rng(b.seed | 0, 'porches');
     const pickW = (pairs) => { let t = rng() * pairs.reduce((s2, q) => s2 + q[1], 0); for (const q of pairs) if ((t -= q[1]) <= 0) return q[0]; return pairs[pairs.length - 1][0]; };
     const colonial = r.biome === 'northeast-colonial', grand = !!type && (type.id === 'mansion' || !!type.grand);
@@ -291,7 +292,14 @@
       const dpnt = at(d, 0);
       out.covers.push({ x: dpnt[0], y: dpnt[1] });
       out.outlines.push({ kind: 'porch', polygon: [at(c - W / 2, 0), at(c + W / 2, 0), at(c + W / 2, dp), at(c - W / 2, dp)] });
-      out.porchAreas.push({ a, tx, ty, nx, ny, c, W, dp, d, style, front: !!front, deckTop });
+      // a New York row house's areaway (type.areaway): the sunken yard beside its stoop, on the side
+      // with more room, {s0, s1} along the wall and D out from it (view3d draws it, the garden keeps off it)
+      let area = null;
+      if (stoop && front && type && type.areaway) {
+        const roomR = len - (c + W / 2), roomL = c - W / 2, right = roomR >= roomL;
+        if (Math.max(roomR, roomL) >= 1.6) area = { s0: right ? c + W / 2 + 0.05 : 0.08, s1: right ? len - 0.08 : c - W / 2 - 0.05, D: Math.min(2.1, dp + 0.9), right };
+      }
+      out.porchAreas.push({ a, tx, ty, nx, ny, c, W, dp, d, style, front: !!front, deckTop, area });
       if (stoop) return false;
       // a guard rail along the deck's open edges: a handrail and a bottom rail with slim balusters
       // between them, a stout post at each corner, a gap where the steps go down

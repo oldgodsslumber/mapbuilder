@@ -47,7 +47,7 @@ Readers must ignore files they don't know about.
 - Within v1, new data only arrives as **new optional fields or new top-level sections**.
   Readers must ignore keys they don't know. Removing or changing the meaning of a field means
   v2.
-- `worldVersion` is the editor's internal save version (36 today). It's information only;
+- `worldVersion` is the editor's internal save version (37 today). It's information only;
   readers must not branch on it.
 - `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
   building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
@@ -111,7 +111,7 @@ item 4 moves it to the top level.
 {
   "format": "open-world-map-builder/engine-package",
   "formatVersion": 1,
-  "worldVersion": 36,
+  "worldVersion": 37,
   "meta": { "name": "Marblehead", "kind": "area", "created": "2026-12-08",
             "baseBiome": "coastal-new-england", "exported": "2026-12-13T16:05:05.545Z" },
   "coordinates": { "units": "meters", "x": "east", "y": "north", "z": "up",
@@ -590,7 +590,7 @@ The map is cut into square tiles, `tileSizeMeters` (256) on a side.
 `.mappy` is the editor's own save: a zip with `manifest.json`, `map.json`, the heightmap,
 pictures and reference-map downloads ([MAPPY_PLAN.md](MAPPY_PLAN.md)). It stores the **inputs**
 (roads, zones, seeds, overrides) and expects the editor's generators to fill in the rest. Its
-inner layout changes whenever the editor needs it to (it is at save version 36).
+inner layout changes whenever the editor needs it to (it is at save version 37).
 
 Readers should use the engine package. The only exception is the live link (roadmap step 4),
 which will define its own messages in terms of this format.

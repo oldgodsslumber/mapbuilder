@@ -120,6 +120,7 @@
     const porches = (ex ? ex.porchAreas : []).map((pa) => {
       const at = (s2, o) => local([pa.a[0] + pa.tx * s2 + pa.nx * o, pa.a[1] + pa.ty * s2 + pa.ny * o]);
       const q = [at(pa.c - pa.W / 2, 0), at(pa.c + pa.W / 2, 0), at(pa.c + pa.W / 2, pa.dp + 1.1), at(pa.c - pa.W / 2, pa.dp + 1.1)];
+      if (pa.area) q.push(at(pa.area.s0, 0), at(pa.area.s1, pa.area.D + 0.2)); // (and its areaway)
       return { pa, at, u0: Math.min(...q.map((p) => p[0])), u1: Math.max(...q.map((p) => p[0])), v0: Math.min(...q.map((p) => p[1])), v1: Math.max(...q.map((p) => p[1])) };
     });
     const onPorch = (pu, pv, pad) => porches.some((pc) => pu > pc.u0 - pad && pu < pc.u1 + pad && pv > pc.v0 - pad && pv < pc.v1 + pad);

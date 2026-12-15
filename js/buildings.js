@@ -642,6 +642,8 @@
   // tried again with half the setbacks, then with almost none and no least size, so a house
   // squeezes in as it would have before (Coastal New England's capes and farmhouses ask for deep
   // yards and came out with no footprint at all on Marblehead's small corner lots).
+  // a type whose porches are only ever stoops (type.porchKinds): it gets them however tall it is
+  B.stoopsOnly = (type) => !!type && Array.isArray(type.porchKinds) && type.porchKinds.length > 0 && type.porchKinds.every((k) => k[0] === 'stoop');
   B.computeFootprint = function (lot, type, seed, extraSetback, garage) {
     const fp = footprintOnce(lot, type, seed, extraSetback, garage);
     if (fp || !type) return fp;
@@ -694,7 +696,9 @@
     if (!buildable.length) return null;
     // a type with a minimum size comes in sizes between that and its maximum, picked per building
     const sz = B.rng(seed, 'size'), maxD = type.minDepth ? Math.min(type.maxDepth, type.minDepth + sz() * Math.max(0, type.maxDepth - type.minDepth)) : type.maxDepth;
-    const maxW = type.minWidth ? Math.min(type.maxWidth, type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth)) : type.maxWidth;
+    // (a street-wall type, type.streetWall: New York's blocks, fills its lot from side to side so a
+    // block front runs on with no gaps)
+    const maxW = type.streetWall ? Infinity : type.minWidth ? Math.min(type.maxWidth, type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth)) : type.maxWidth;
     const v0 = lotExt.v0 + front, v1 = Math.min(lotExt.v1 - rear, v0 + maxD);
     // A driveway strip is kept clear down one side of the house when the lot is wide enough.
     let drive = yardy && !small ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
@@ -751,6 +755,12 @@
       const cut = rect(left ? u0 - 1 : u0 + bw - nw, left ? u0 + nw : u0 + bw + 1, v1 - nd, v1 + 1);
       const cutShapes = P.diff(shapes, [cut], 8);
       if (cutShapes.length) shapes = cutShapes;
+    } else if (type.court && mr() < type.court && bw >= 18 && v1 - v0 >= 16) {
+      // a prewar apartment house round a court open to the street (type.court: how often): a U,
+      // its two wings out to the sidewalk, the entrance at the back of the court
+      const cw = bw * (0.3 + mr() * 0.1), cd = (v1 - v0) * (0.4 + mr() * 0.15), cu = u0 + bw / 2;
+      const cutShapes = P.diff(shapes, [rect(cu - cw / 2, cu + cw / 2, v0 - 1, v0 + cd)], 8);
+      if (cutShapes.length === 1) shapes = cutShapes;
     }
     shapes.sort((p, q) => P.shapeArea(q) - P.shapeArea(p));
     let house = shapes[0];
@@ -1466,7 +1476,8 @@
     // a type may set its own odds (type.odds): a Cape nearly always has its chimney, a captain's
     // house now and then a widow's walk (the cupola)
     const od = type.odds || {};
-    if ((residential || od.porch != null) && r.floors <= 3 && fr() < (od.porch != null ? od.porch : 0.45)) feats.push('porch');
+    // (a type whose porches are all stoops, B.stoopsOnly: a city row house's or tenement's front steps, at any height)
+    if ((residential || od.porch != null) && (r.floors <= 3 || B.stoopsOnly(type)) && fr() < (od.porch != null ? od.porch : 0.45)) feats.push('porch');
     if ((residential || od.chimney != null) && r.floors <= 3 && roof !== 'flat' && fr() < (od.chimney != null ? od.chimney : 0.5)) feats.push('chimney');
     if ((roof === 'gable' || roof === 'gambrel') && r.floors <= 3 && fr() < (od.dormers != null ? od.dormers : 0.3) && (residential || od.dormers != null)) feats.push('dormers');
     if (B.flatRoof(roof) && fr() < 0.6) feats.push('ac-units');

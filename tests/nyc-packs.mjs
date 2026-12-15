@@ -86,6 +86,30 @@ check('most tenements have a fire escape down the front', share('nyc-tenement', 
 check('most prewar apartment houses have a water tower', share('nyc-prewar-apartments', 'wt') > 0.6 && share('nyt-prewar-apartments', 'wt') > 0.6, [feats.by['nyc-prewar-apartments'], feats.by['nyt-prewar-apartments']]);
 check('row houses and Outer Boroughs houses have neither', ['nyc-brownstone-row', 'nyo-tudor-house', 'nyo-brick-row'].every((id) => !feats.by[id] || (!feats.by[id].fe && !feats.by[id].wt)));
 check('no fire escape or water tower outside the New York types, nor a fire escape under four storeys', !feats.stray.length, feats.stray.slice(0, 5));
+// phase C: the street wall, high stoops with areaways, courts
+const wallC = await W(() => {
+  const D = MB.doc, B = MB.buildings, P = MB.poly;
+  const bs = D.list('buildings').filter((b) => b.resolved && B.type(b.buildingType).streetWall);
+  let full = 0, touching = 0;
+  for (const b of bs) {
+    // its front as wide as its lot's street side
+    const lot = D.get('lots', b.lot), f = B.frontFrame(lot);
+    if (!f) continue;
+    const e = f.ext(b.resolved.footprint), le = f.ext(lot.polygon);
+    if (e.u1 - e.u0 > le.u1 - le.u0 - 0.3) full++;
+    if (bs.some((o) => o !== b && b.resolved.footprint.some((p) => o.resolved.footprint.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3)))) touching++;
+  }
+  const pre = D.list('buildings').filter((b) => b.resolved && /prewar-apartments/.test(b.buildingType));
+  const courts = pre.filter((b) => b.resolved.footprint.length >= 8).length;
+  const rows = D.list('buildings').filter((b) => b.resolved && b.buildingType === 'nyc-brownstone-row');
+  const lifts = [...new Set(rows.map((b) => MB.view3d.foundLift(b)))];
+  const stoops = rows.filter((b) => MB.yard.extras(b).porchAreas.some((a) => a.front && a.style === 'stoop')).length;
+  return { n: bs.length, full, touching, pre: pre.length, courts, rows: rows.length, lifts, stoops };
+});
+check('street-wall buildings fill their lots side to side', wallC.n > 100 && wallC.full / wallC.n > 0.9, wallC);
+check('street-wall buildings stand wall to wall', wallC.touching / wallC.n > 0.85, wallC);
+check('some prewar apartment houses are a U round a court, not all', wallC.courts > 0 && wallC.courts < wallC.pre, wallC);
+check('brownstone row houses stand on a 1.5 m high stoop', wallC.lifts.length === 1 && wallC.lifts[0] === 1.5 && wallC.stoops / wallC.rows > 0.9, wallC);
 
 // pictures: each pack's housing streets, and the towers
 await W(() => { MB.view3d.setMode('full'); });
@@ -102,7 +126,18 @@ for (const [name, x, y, d, yaw, pitch, lift] of [['brownstone', -700, 620, 120, 
     const fp = r.footprint, dep = Math.max(...fp.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
     out.push([b.buildingType, c[0] + fd[0] * dep, c[1] + fd[1] * dep, 13, yaw, -4, 9]);
   }
-  return out.map((o, i) => ['fire-escapes' + (i ? '-b' : '')].concat(o.slice(1)));
+  // and a brownstone's stoop and areaway, and a prewar court from above
+  const row = D.list('buildings').find((b) => b.buildingType === 'nyc-brownstone-row' && b.resolved && b.resolved.frontDir);
+  if (row) {
+    const r = row.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir, dep = Math.max(...r.footprint.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
+    out.push(['row', c[0] + fd[0] * (dep + 1.5), c[1] + fd[1] * (dep + 1.5), 9, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 30, -12, 1.5]);
+  }
+  const court = D.list('buildings').find((b) => /prewar-apartments/.test(b.buildingType) && b.resolved && b.resolved.footprint.length >= 8);
+  if (court) {
+    const r = court.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir;
+    out.push(['court', c[0], c[1], 90, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI, -45, 0]);
+  }
+  return out.map((o, i) => [o[0] === 'row' ? 'areaway' : o[0] === 'court' ? 'court' : 'fire-escapes' + (i ? '-b' : '')].concat(o.slice(1)));
 }))]) {
   await W(([x, y, d, yaw, pitch, lift]) => {
     MB.view3d.lookAt(x, y, d, yaw, pitch);
@@ -133,5 +168,17 @@ const mig2 = await W(() => {
   const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), T = (id) => m.styleLibrary.buildingTypes.find((t) => t.id === id).odds;
   return { tenement: T('nyc-tenement'), walkup: T('nyt-walkup').fireEscape, row: T('nyc-brownstone-row'), relook: !!m.pendingRelook, version: m.version };
 });
-check('a map from before fire escapes gets their odds and looks again', mig2.tenement.fireEscape === 0.9 && mig2.tenement.waterTower === 0.35 && mig2.walkup === 0.1 && mig2.row.fireEscape == null && mig2.relook && mig2.version === 36, mig2);
+// a map saved before the street wall takes the new fields, unless a type set its own
+const mig3 = await W(() => {
+  const w = MB.doc.newWorld('old36');
+  w.version = 36;
+  for (const t of w.styleLibrary.buildingTypes) for (const k of ['streetWall', 'foundation', 'areaway', 'court']) delete t[k];
+  w.styleLibrary.buildingTypes.find((t) => t.id === 'nyc-italianate-row').foundation = 0.6; // set by hand
+  w.buildings = [{ id: 'b1', buildingType: 'nyc-brownstone-row', lot: 'x', seed: 1 }];
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), T = (id) => m.styleLibrary.buildingTypes.find((t) => t.id === id);
+  const row = T('nyc-brownstone-row'), it = T('nyc-italianate-row'), pre = T('nyc-prewar-apartments'), house = T('nyo-tudor-house');
+  return { row: [row.streetWall, row.foundation, row.areaway], italianate: it.foundation, court: pre.court, house: house.streetWall == null, relook: !!m.pendingRelook, version: m.version };
+});
+check('a map from before the street wall gets the new fields and looks again', mig3.row.join() === 'true,1.5,true' && mig3.italianate === 0.6 && mig3.court === 0.6 && mig3.house && mig3.relook && mig3.version === 37, mig3);
+check('a map from before fire escapes gets their odds and looks again', mig2.tenement.fireEscape === 0.9 && mig2.tenement.waterTower === 0.35 && mig2.walkup === 0.1 && mig2.row.fireEscape == null && mig2.relook && mig2.version === 37, mig2);
 await t.done();

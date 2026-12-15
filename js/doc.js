@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 36;
+  const VERSION = 37;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -85,6 +85,30 @@
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 36 -> 37: New York's street wall, high stoops and courts. The New York types take the new
+    // fields (streetWall: fill the lot side to side; foundation: the high stoop's height; areaway;
+    // court: how often a prewar apartment house is a U round a court), unless they already set them.
+    // Buildings of those types are resolved again, so their footprints fill their lots.
+    36(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const touched = new Set();
+      for (const d of MB.defaults.styleLibrary().buildingTypes) {
+        if (!/^ny[cot]-/.test(d.id)) continue;
+        const t = lib.buildingTypes.find((x) => x.id === d.id);
+        if (!t) continue;
+        for (const k of ['streetWall', 'foundation', 'areaway', 'court']) if (d[k] != null && t[k] == null) {
+          t[k] = d[k];
+          touched.add(t.id);
+        }
+        // tenements and walk-ups now have only stoops (front steps at any height), if not changed by hand
+        if (JSON.stringify(t.porchKinds) === '[["stoop",2],["door",1]]' && JSON.stringify(d.porchKinds) === '[["stoop",1]]') {
+          t.porchKinds = d.porchKinds.map((k) => k.slice());
+          touched.add(t.id);
+        }
+      }
+      if ((w.buildings || []).some((b) => touched.has(b.buildingType))) w.pendingRelook = true;
+    },
     // 35 -> 36: fire escapes and rooftop water towers. The New York types still as they were built
     // in take the new odds (odds.fireEscape, odds.waterTower), unless they already set their own.
     // Buildings of those types are resolved again so they get them.

@@ -130,5 +130,14 @@ far off) and `water-tower` (cedar tank, hoops, cone roof, steel stand, toward th
 roof). Rolled from type odds `fireEscape` (4+ floors) and `waterTower` (flat roof, 5+ floors), set
 on 21 New York types; the designer can tick either. Migration 35 gives saved maps the odds.
 
-Not yet: areaways, courtyard footprints, street wall (C);
+Phase C (2026-12-14, save version 37): type flags `streetWall` (fill the lot side to side: 30 New
+York types), `foundation` (a type's own floor height: brownstone rows 1.5 m, the high stoop, with
+the garden level in the house's own stone), `areaway` (yard.js works out the sunken yard beside the
+stoop, view3d draws its curb, railing and garden windows and the stoop's iron handrails, the garden
+keeps off it), `court` (a prewar apartment house as a U round a court open to the street, on fronts
+of 18 m or more). Types whose porches are only stoops (B.stoopsOnly) now get them at any height, so
+4-storey brownstones and tenements have their steps. The ground isn't dug out for the areaway: a
+dark floor stands in for the hollow.
+
+Not yet:
 garage-under rows, el shops, semi-detached pairs (D); multiple setbacks, cast-iron fronts (E).

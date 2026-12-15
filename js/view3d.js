@@ -2739,7 +2739,8 @@
   const onFoundation = (type, r) => !!type && (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
   // how far the ground floor stands up on its foundation: a design's own height (designer.js), or
   // FOUND_LIFT for a house and nothing (a slab) for anything else
-  const foundLift = (type, r) => (r && r.foundation != null ? Math.max(0, +r.foundation || 0) : onFoundation(type, r) ? FOUND_LIFT : 0);
+  // (type.foundation: a type's own height, a New York row house's high stoop over its garden level)
+  const foundLift = (type, r) => (r && r.foundation != null ? Math.max(0, +r.foundation || 0) : type && type.foundation != null ? Math.max(0, +type.foundation || 0) : onFoundation(type, r) ? FOUND_LIFT : 0);
   V3.foundLift = (b) => (b && b.resolved ? foundLift(B.type(b.buildingType), b.resolved) : 0);
   // Set while building the plain far-off copy of a chunk: same shapes, heights and colours, but no
   // trim, overhangs, foundation ledges or steps; nobody can see them from that far.
@@ -3234,7 +3235,8 @@
     if (ex) {
       // a porch floor in the trim colour, unless the trim is dark: then painted porch grey
       const dark = trim[0] * 0.3 + trim[1] * 0.59 + trim[2] * 0.11 < 0.06; // (linear colour: about a quarter grey)
-      const tone = { trim, roof: roofCol, wall: wallCol, deck: dark ? col(0x8e8a82) : shadeRgb(trim, 0.78) };
+      // (a New York row house's stoop is the house's own stone)
+      const tone = { trim, roof: roofCol, wall: wallCol, deck: type.areaway ? shadeRgb(wallCol, 0.92) : dark ? col(0x8e8a82) : shadeRgb(trim, 0.78) };
       for (const o of ex.boxes) {
         const g0 = o.ground ? meshGroundAt(o.x, o.y) + 0.07 : z0;
         if (o.footing) {
@@ -3260,7 +3262,8 @@
         }
         geo.box(o.x, g0 + (o.z0 + o.z1) / 2, -o.y, o.hx, (o.z1 - o.z0) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
       }
-      if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z, st.open ? { tread: tone.deck, rail: trim } : null);
+      if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z, st.open ? { tread: tone.deck, rail: trim } : null, type.areaway ? tone.deck : null);
+      if (type.areaway && !lowDetail) areaways(geo, wins, b, ex, z0, zG, lift, trim);
       for (const rf of ex.roofs) {
         // a porch roof: shingled on top, a painted ceiling under it, a fascia round its edges
         const T = 0.13, [p0, p1, p2, p3] = rf.pts, zs = [rf.hi, rf.hi, rf.lo, rf.lo];
@@ -3503,7 +3506,14 @@
       zTop = z0 + (fk === 'shop' ? 0.3 : fk === 'industrial' ? 0.5 : fk === 'hall' ? 0.6 : glassy ? 0.3 : fk ? 0.42 : 0.14);
       k = glassy ? col('#55575a') : col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
     }
-    const row = FOUND[kind][0];
+    let row = FOUND[kind][0];
+    // a garden level (a type with an areaway): the house's own stone, a shade darker, not a
+    // foundation wall
+    const ty = B.type(b.buildingType);
+    if (lift >= 0.9 && ty && ty.areaway && r.wallColor) {
+      k = shadeRgb(col(r.wallColor), 0.86);
+      row = r.wallMaterial || row;
+    }
     if (lowDetail) {
       // far off: the same grey band, flush with the wall, no pattern, ledge or trim board
       walls(geo, fp, zG - 1.6, lift > 0 ? z0 : zTop, k);
@@ -3907,8 +3917,61 @@
   }
   // Steps down from a landing at height top, out from (x, y) along (nx, ny), hw half wide.
   const seaNow = () => (Tn.exists() ? Tn.seaLevel() : -1e9);
-  function stepsDown(geo, x, y, nx, ny, hw, top, wood) {
-    const stepK = col('#a3a09a'), ang = Math.atan2(nx, ny);
+  // A New York row house's front (type.areaway): iron handrails down both sides of the high stoop,
+  // and beside it the areaway, the sunken yard in front of the garden level behind a stone curb and
+  // an iron railing, with the garden level's windows looking into it. The ground isn't dug out:
+  // the pit's floor is a dark paving that reads as the shadowed hollow from the street.
+  const AREA_IRON = col(0x1d1f22);
+  function areaways(geo, wins, b, ex, z0, zG, lift, trim) {
+    const iron = AREA_IRON, curbK = col(0x8a8680), pitK = col(0x2f2d2b);
+    for (const pa of ex.porchAreas) {
+      if (!pa.front || pa.style !== 'stoop') continue;
+      const { a, tx, ty, nx, ny, c, W, dp, d } = pa, ang = Math.atan2(ty, tx);
+      const at = (s, o) => [a[0] + tx * s + nx * o, a[1] + ty * s + ny * o];
+      const box = (s, o, hs, ho, za, zb, k) => {
+        const p = at(s, o);
+        geo.box(p[0], (za + zb) / 2, -p[1], hs, (zb - za) / 2, ho, -ang, k);
+      };
+      const top = z0 + pa.deckTop, rise = top - zG;
+      // the stoop's handrails: along the landing, then down the flight to a newel post at its foot
+      const n = Math.max(1, Math.min(12, Math.round(rise / 0.18))), run = 0.3 * n, foot = dp + run;
+      for (const sg of [-1, 1]) {
+        const s = d + sg * 0.8, A = at(s, 0.1), Bp = at(s, dp), Cp = at(s, foot - 0.1);
+        beam(geo, [A[0], A[1], top + 0.9], [Bp[0], Bp[1], top + 0.9], 0.05, 0.05, iron);
+        beam(geo, [Bp[0], Bp[1], top + 0.9], [Cp[0], Cp[1], zG + 0.95], 0.05, 0.05, iron);
+        box(s, foot - 0.1, 0.07, 0.07, zG, zG + 1.05, iron); // the newel post
+        box(s, foot - 0.1, 0.1, 0.1, zG + 1.05, zG + 1.12, iron);
+        for (let i = 1; i < n; i++) {
+          const o = dp + 0.3 * i - 0.15, zt = top - (rise * i) / (n + 1);
+          box(s, o, 0.012, 0.012, zt, zt + 0.9, iron); // a baluster on each step
+        }
+      }
+      // the areaway (yard.js works out where: pa.area)
+      if (!pa.area) continue;
+      const { s0, s1, D, right } = pa.area, sm = (s0 + s1) / 2, hw = (s1 - s0) / 2;
+      box(sm, D / 2, hw, D / 2, zG - 0.05, zG + 0.03, pitK); // the hollow, in shadow
+      // the stone curb along the front and the far end, the railing on it
+      const cz = zG + 0.25, far = right ? s1 - 0.1 : s0 + 0.1;
+      box(sm, D - 0.1, hw, 0.12, zG - 0.05, cz, curbK);
+      box(far, D / 2, 0.12, D / 2 - 0.2, zG - 0.05, cz, curbK);
+      box(sm, D - 0.1, hw, 0.03, cz + 0.85, cz + 0.9, iron); // top rail
+      box(sm, D - 0.1, hw, 0.02, cz + 0.06, cz + 0.1, iron); // bottom rail
+      box(far, D / 2, 0.03, D / 2 - 0.2, cz + 0.85, cz + 0.9, iron);
+      box(far, D / 2, 0.02, D / 2 - 0.2, cz + 0.06, cz + 0.1, iron);
+      for (const [ps, po] of [[s0 + 0.05, D - 0.1], [s1 - 0.05, D - 0.1], [far, 0.15]]) box(ps, po, 0.05, 0.05, cz, cz + 1.0, iron); // posts
+      const nb = Math.max(2, Math.round((s1 - s0) / 0.16));
+      for (let i = 1; i < nb; i++) box(s0 + ((s1 - s0) * i) / nb, D - 0.1, 0.011, 0.011, cz + 0.1, cz + 0.85, iron);
+      for (let i = 1, m = Math.max(2, Math.round((D - 0.3) / 0.16)); i < m; i++) box(far, 0.15 + ((D - 0.35) * i) / m, 0.011, 0.011, cz + 0.1, cz + 0.85, iron);
+      // the garden level's windows, looking into the areaway
+      const nw = Math.max(1, Math.min(2, Math.floor((s1 - s0) / 1.7))), wh = Math.min(1.2, lift - 0.35);
+      if (wh > 0.5) for (let i = 0; i < nw; i++) {
+        const p = at(s0 + ((s1 - s0) * (i + 0.5)) / nw, 0.06); // (out past the garden level's stone face)
+        wins.push({ x: p[0], y: p[1], z: zG + 0.15 + wh / 2, w: 0.95, h: wh, nx, ny, k: col(0x26323e), frame: trim, solid: false, role: 1, use: 1.5 });
+      }
+    }
+  }
+  function stepsDown(geo, x, y, nx, ny, hw, top, wood, stone) {
+    const stepK = stone || col('#a3a09a'), ang = Math.atan2(nx, ny);
     const tread = 0.3, flight = footOfFlight((d) => meshGroundAt(x + nx * d, y + ny * d), top, 0.5, 0, tread, 12, 1);
     const g = flight.g, rise = top - g;
     if (rise < 0.08 || g < seaNow() + 0.05) return; // (no steps down into the water)
