@@ -116,9 +116,9 @@ Common gaps across the new packs:
 2. **Signature transport** is missing in every city: subway entrances and the elevated line (NYC,
    Chicago), head houses (Boston), Metro entrances (DC), the streetcar (New Orleans).
 3. ~~**Landmarks:** NYC, Chicago, New Orleans, Northeast Colonial and Coastal New England have none.~~ Done, except Coastal New England (Marblehead's only).
-4. **Plan items listed as still to do** in each plan's As built: Chicago's rear porches, alley
-   garages ~~and Chicago windows~~ (done); New Orleans' French doors, rear courtyards, abat-vent, corner
-   galleries, scored stucco; DC's penthouses and chamfered corners; Boston's Common.
+4. **Plan items listed as still to do** in each plan's As built: ~~Chicago's rear porches, alley
+   garages and Chicago windows~~ (done); New Orleans' ~~French doors~~ (done), rear courtyards, ~~abat-vent~~ (done), corner
+   galleries, scored stucco; DC's ~~penthouses~~ (done) and chamfered corners; Boston's Common.
 5. ~~**NYC_PACKS_PLAN.md** still says "nothing built"~~ Its status line now points to the As built notes.
 
 ### Recommended order

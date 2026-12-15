@@ -714,7 +714,7 @@
   }
 
   // 1. lot minus setbacks  2. clipped to the type's maximum size  3. optional notch for an L shape.
-  // `garage` (B.garagePlan): {garage: 'attached' | 'detached', bays} a garage built with the house.
+  // `garage` (B.garagePlan): {garage: 'attached' | 'detached' | 'alley', bays} a garage built with the house.
   // On a lot too small or odd for the type's yards and least size, yard goes before the building:
   // tried again with half the setbacks, then with almost none and no least size, so a house
   // squeezes in as it would have before (Coastal New England's capes and farmhouses ask for deep
@@ -836,7 +836,8 @@
     // runs straight up to its doors), if the house keeps its least width; a detached one stands
     // behind the house at the end of the driveway, on the lot's side, if the lot is deep enough.
     // 3.1 m a bay; 6.6 m deep. See GARAGE_DEPTH.
-    let gk = drive > 0 && !yardy && garage ? garage.garage : null, bays = gk ? garage.bays : 0;
+    // (an alley garage, type.alleyGarage, needs no driveway: it stands at the back lot line)
+    let gk = !yardy && garage && (drive > 0 || garage.garage === 'alley') ? garage.garage : null, bays = gk ? garage.bays : 0;
     const gwOf = (n) => n * 3.1 + 0.5, houseMin = wingy ? 16 : 7.5;
     if (gk === 'attached') while (bays > 0 && fullW - gwOf(bays) < houseMin) bays--;
     if (!bays) gk = null;
@@ -960,6 +961,16 @@
       const yardEdge = P.offset([{ polygon: lot.polygon }], -1);
       const gp = gv1 <= lotExt.v1 - 1.5 && yardEdge.length ? P.intersect(yardEdge, [rect(ga[0], ga[1], gv0, gv1)], 4) : [];
       if (gp.length === 1 && P.shapeArea(gp[0]) > gw * GARAGE_DEPTH * 0.97) gpoly = ccwOf(P.round(gp[0].polygon));
+    } else if (gk === 'alley') {
+      // on the alley (Chicago): at the back lot line, to one side, its doors to the alley; at least
+      // 3 m of yard between it and the house, the back porches' stair coming down in it
+      const he = extent(house.shape ? house.shape.polygon : house.polygon, f), gv1 = lotExt.v1 - 0.4, gv0 = gv1 - GARAGE_DEPTH; // (a bowfront's house is its whole shape)
+      while (bays > 1 && gwOf(bays) > lotExt.u1 - lotExt.u0 - 1.2) bays--;
+      const gw2 = gwOf(bays), left = gr() < 0.5;
+      const ga = left ? [lotExt.u0 + 0.5, lotExt.u0 + 0.5 + gw2] : [lotExt.u1 - 0.5 - gw2, lotExt.u1 - 0.5];
+      const yardEdge = P.offset([{ polygon: lot.polygon }], -0.35);
+      const gp = gv0 >= he.v1 + 3 && yardEdge.length ? P.intersect(yardEdge, [rect(ga[0], ga[1], gv0, gv1)], 4) : [];
+      if (gp.length === 1 && P.shapeArea(gp[0]) > gw2 * GARAGE_DEPTH * 0.9) gpoly = ccwOf(P.round(gp[0].polygon));
     }
     const polygon = P.round(house.shape ? house.shape.polygon : house.polygon);
     const area = Math.abs(P.area(polygon));
@@ -975,10 +986,10 @@
       out.bowDoor = bow.door;
     }
     if (gpoly) {
-      const gd = { poly: gpoly, floors: 1, garage: { bays, attached: gk === 'attached' } };
+      const gd = { poly: gpoly, floors: 1, garage: { bays, attached: gk === 'attached', alley: gk === 'alley' } };
       if (!out.parts) out.parts = { main: house.main || polygon, low: [] };
       out.parts.low.push(gd);
-      out.garage = { kind: gk, bays, polygon: gpoly, drive: driveLeft ? 'low' : 'high' };
+      out.garage = { kind: gk, bays, polygon: gpoly, drive: gk === 'alley' ? null : driveLeft ? 'low' : 'high' };
     }
     return out;
   };
@@ -993,6 +1004,12 @@
   // detached.
   B.garagePlan = function (b, type, biome) {
     const y = b.yard || {};
+    // a Chicago house's garage is on the alley out back (type.alleyGarage: how often), no driveway
+    if (type && type.alleyGarage && !B.character(type) && !y.carport && y.garage !== 'none') {
+      const ar = B.rng(b.seed | 0, 'alley-garage');
+      if (ar() < type.alleyGarage) return { garage: 'alley', bays: ar() < 0.55 ? 2 : 1 };
+      return null;
+    }
     if (!type || !(type.driveway > 0) || B.character(type) || y.carport || y.garage === 'none') return null;
     if (!(type.fills || []).some((f) => f.use === 'residential')) return null;
     if (biome && (biome.garages === 0 || biome.id === 'northeast-colonial') && !y.garage) return null;
@@ -1623,10 +1640,13 @@
         const o = { footprint: poly, z: 0, floors, floorHeight: fh, height: Math.round(floors * fh * 10) / 10, roof: pr, ridge: null, roofSpan: 0, roofParts: null, facades: null };
         if (gar) {
           // its doors on the side that faces the street, a window in each other wall it shows
-          const fd = r.frontDir || [0, -1];
+          // (from the lot's frame: r.frontDir is only set further down, and a garage read before it
+          // took every lot as facing south)
+          const fd = fp && fp.frame ? [-fp.frame.v[0], -fp.frame.v[1]] : r.frontDir || [0, -1];
           o.facades = poly.map((p, i) => {
             const q = poly[(i + 1) % poly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / len, ny = -(q[0] - p[0]) / len;
-            if (nx * fd[0] + ny * fd[1] > 0.9 && len >= gar.bays * 2.9) {
+            // (an alley garage's doors face the other way: onto the alley behind)
+            if ((gar.alley ? -1 : 1) * (nx * fd[0] + ny * fd[1]) > 0.9 && len >= gar.bays * 2.9) {
               const pair = gar.bays === 2 && B.rng(seed, 'garage-door')() < 0.5;
               const doors = pair ? [{ x: len / 2, w: 4.9 }] : Array.from({ length: gar.bays }, (_, k) => ({ x: len / 2 + (k - (gar.bays - 1) / 2) * 3.1, w: 2.6 }));
               return { windows: 0, spacing: 3, door: null, openings: doors.map((d) => ({ kind: 'door', door: pair ? 'garage-double' : 'garage', x: d.x, z: 1.1, w: d.w, h: 2.2 })) };
@@ -1699,6 +1719,9 @@
     // anything tall enough to need its own water pressure (odds only types that have them set)
     if (od.fireEscape && r.floors >= 4 && fr() < od.fireEscape) feats.push('fire-escape');
     if (od.waterTower && B.flatRoof(roof) && r.floors >= 5 && fr() < od.waterTower) feats.push('water-tower');
+    // Washington's penthouse: a storey of glass or metal panel set back on the flat roof (its own
+    // roll, so the rolls after it stay where they were for buildings already on a map)
+    if (od.penthouse && B.flatRoof(roof) && r.floors >= 6 && B.rng(seed, 'penthouse-roll')() < od.penthouse) feats.push('penthouse');
     // a mountain lodge's balconies on every upper floor
     if (od.balconies && r.floors >= 2 && fr() < od.balconies) feats.push('balconies');
     // New Orleans iron: a roofed gallery over the sidewalk on iron columns at the kerb, one deck or
@@ -1709,6 +1732,9 @@
       feats.push('iron-gallery');
       r.galleryDecks = type.ironGallery === 'double' && r.floors >= 3 ? 2 : 1;
     } else if (od.ironBalcony && r.floors >= 2 && fr() < od.ironBalcony) feats.push('iron-balcony');
+    // a Creole front's abat-vent: a little pent roof over the ground floor's doors at the second
+    // floor line, on brackets, no posts (its own roll; never under a gallery or a balcony)
+    if (od.abatVent && !feats.includes('iron-gallery') && !feats.includes('iron-balcony') && B.rng(seed, 'abat-vent')() < od.abatVent) feats.push('abat-vent');
     // an Art Deco tower's stepped crown and mast
     if (od.decoCrown && B.flatRoof(roof) && r.floors >= 20 && fr() < od.decoCrown) feats.push('deco-crown');
     // the pieces only this kind of building has
@@ -1831,7 +1857,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'deco-crown', 'balconies', 'iron-balcony'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };

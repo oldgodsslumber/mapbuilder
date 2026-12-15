@@ -485,4 +485,17 @@ two narrow sashes (2.6 × 1.8 m, panes [1, 1, 2]): the shader paints its two mul
 sashes' meeting rails, the close level builds them. On the Chicago School offices, State Street
 and loft stores and terra-cotta blocks (tests/chicago-window.mjs).
 
-Still to do: stacked rear porches, alley garages on the alley, park fieldhouses.
+Garages on the alley (2026-12-15, save version 63): `type.alleyGarage` (how often) on the Flats'
+and the Bungalow Belt's houses and flats. A one- or two-car garage stands at the back lot line to
+one side, 3 m of yard or more between it and the house, its doors on the alley, no driveway; the
+back fence stops short of its doors. (Fixed on the way: every garage read the house's front before
+it was set and put its doors on the south wall; garages on lots facing any other way now face
+their street.) tests/alley-garages.mjs.
+
+Stacked back porches (2026-12-15): `type.backPorches: 'stacked'` (`backPorchShare`, default 0.8)
+on the two-flats, three-flats and the Bungalow Belt's two-flats. Back porch kind `stack` (yard.js,
+also in the yard's Back porch list): an open porch on every floor across the back, grey-painted
+or bare treated wood, square posts the full height to a flat roof over the top one, a rail round
+each level, and beside them a stair of two flights a floor, out to a landing and back.
+
+Still to do: park fieldhouses.

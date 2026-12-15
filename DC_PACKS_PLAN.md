@@ -428,5 +428,13 @@ domed hall** (white marble, 92 m across, a pedimented portico, a rotunda section
 `great-dome` feature: a big dome on a drum ringed by columns), a **temple memorial** (the new
 `colonnade` part structure: a stepped podium with round columns all round, entablature and attic,
 the room inside as a section) and a 100 m **marble obelisk** (60%). Design sections can now carry
-their own `features`. Still to do: the penthouse, chamfered corners, the colossal colonnade on
-federal types, closed courts, pilotis, Metro entrances, circles with statues, triangle parks.
+their own `features`.
+
+Penthouses (2026-12-15, save version 63): feature `penthouse` (`odds.penthouse` on eight Downtown
+boxes, rolled only for types that set it; the designer's feature list has it too). One storey of
+4.2-5.4 m on a flat roof of six floors or more, set back from every edge by its own height or more,
+skipped where that leaves under 40 m²; glass between thin mullions under a metal coping, or metal
+panel with louvre bands. Metro entrances came with the transit work. tests/dc-penthouse.mjs.
+
+Still to do: chamfered corners, the colossal colonnade on federal types, closed courts, pilotis,
+circles with statues, triangle parks.

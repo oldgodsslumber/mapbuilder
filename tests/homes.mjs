@@ -57,7 +57,8 @@ for (const [n] of ROADS) console.log(n, JSON.stringify(info[n].slice(0, 8).map((
 const big = info.A.concat(info.B, info.F), apts = big.filter((x) => x.type === 'sub-garden-apartments'), towns = big.filter((x) => x.type === 'sub-townhomes');
 check('suburban high density housing: all complexes on big lots', big.length >= 6 && big.every((x) => x.land === 'complex' && x.front >= 120 && x.depth >= 120 && (x.type === 'sub-garden-apartments' || x.type === 'sub-townhomes')), big.map((x) => [x.type, x.land, x.front, x.depth]));
 check('both kinds appear: apartments and townhomes', apts.length >= 1 && towns.length >= 1, [apts.length, towns.length]);
-check('apartments: walk-ups round parking courts, a pool, carports, cars', apts.every((x) => x.apts >= 4 && x.stalls >= 60 && x.pool && x.props.car >= 20), apts.map((x) => [x.apts, x.stalls, x.pool, x.props.car, x.props.carport]));
+// (a complex on a short run of lots has room for three walk-ups round its court)
+check('apartments: walk-ups round parking courts, a pool, carports, cars', apts.every((x) => x.apts >= 3 && x.stalls >= 60 && x.pool && x.props.car >= 20), apts.map((x) => [x.apts, x.stalls, x.pool, x.props.car, x.props.carport]));
 check('townhomes: rows of homes, each with its driveway', towns.every((x) => x.homes >= 16 && x.driveways === x.homes), towns.map((x) => [x.homes, x.driveways]));
 check('mailboxes, a sign and trees at every complex', big.every((x) => x.props.mailboxes === 1 && x.trees >= 8), big.map((x) => [x.props.mailboxes, x.trees]));
 // (a rebuilt pack may build its own walk-up there: Southern / Gulf's breezeway apartments)

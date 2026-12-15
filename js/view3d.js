@@ -2331,13 +2331,14 @@
 
   const WINDOWS = {
     'double-hung-6over6': [1.0, 1.5, 3.0], 'double-hung-2over2': [1.0, 1.6, 3.0], 'double-hung-1over1': [1.0, 1.5, 3.0], casement: [0.9, 1.3, 2.8], picture: [1.9, 1.4, 3.6],
-    bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], chicago: [2.6, 1.8, 3.5], 'small-punched': [0.8, 0.9, 2.6],
+    bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], chicago: [2.6, 1.8, 3.5], 'small-punched': [0.8, 0.9, 2.6], 'french-door': [1.2, 2.5, 2.8],
   };
   const ccw = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
   // Glazing bars the window shader draws: [panes across, panes up in each sash, transom]. A sash
   // style shows its panes; a shopfront with a transom has [lights across the big glass, 0, 1]; a
-  // Chicago window (a big fixed pane between two narrow sashes, the Chicago School's bay) [1, 1, 2].
-  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2] };
+  // Chicago window (a big fixed pane between two narrow sashes, the Chicago School's bay) [1, 1, 2];
+  // a pair of French doors (floor to fanlight, a panel at the foot) [lights across, lights up, 3].
+  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
   const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
@@ -3768,6 +3769,7 @@
         geo.box(c[0], top + 0.7, -c[1], 1.1, 0.6, 0.8, 0.3, col(0x9aa0a6));
       }
       if (r.features.includes('water-tower') && !b._sec) peak = Math.max(peak, waterTower(geo, b, r, roofPoly, top + 0.12));
+      if (r.features.includes('penthouse') && !b._sec) peak = Math.max(peak, penthouse(geo, b, r, roofPoly, top + 0.12, wallCol));
       if (r.features.includes('deco-crown') && !b._sec) peak = Math.max(peak, decoCrown(geo, b, roofPoly, top + lip, wallCol, trim));
     } else if (r.features.includes('chimney') && r.ridge) {
       const p = [r.ridge[0][0] * 0.7 + r.ridge[1][0] * 0.3, r.ridge[0][1] * 0.7 + r.ridge[1][1] * 0.3];
@@ -3969,6 +3971,7 @@
     if (r.features.includes('balconies') && !b._sec) balconies(geo, b, r, fp, z0, fh, top, trim);
     if (r.features.includes('iron-gallery') && !b._sec) ironGallery(geo, b, r, fp, z0, zG, fh, top, roofCol);
     if (r.features.includes('iron-balcony') && !b._sec) ironBalcony(geo, b, r, fp, z0, fh, top);
+    if (r.features.includes('abat-vent') && !b._sec) abatVent(geo, b, r, fp, z0, fh, top, roofCol);
     // porches, awnings, carports and garages chosen in the building's yard options (yard.js)
     const ex = MB.yard && !b._sec ? MB.yard.extras(b) : null;
     porchCovers.set(b, ex ? ex.covers : null);
@@ -4128,7 +4131,7 @@
           for (let f = 0; f < part.floors; f++) {
             const wh = Math.min(sideSpec[1], fh - 0.5), ww = Math.min(sideSpec[0], gap - 0.35);
             if (ww < 0.4) continue;
-            const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + 0.35 : fh * 0.55);
+            const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + 0.35 : sideSpec === WINDOWS['french-door'] ? wh / 2 + 0.04 : fh * 0.55);
             for (let k = 0; k < bays; k++) {
               if (f === 0 && lower && doorBay >= 0 && (k === doorBay || Math.abs(gap * (k + 0.5) - doorAt) < (doorW + ww) / 2 + 0.25)) continue; // a wide door takes its neighbours' place
               at(gap * (k + 0.5), zc, ww, wh, sideGlass, null, false, undefined, panesFor(sideSpec, (rule && rule.windowStyle) || r.windowStyle));
@@ -4213,7 +4216,7 @@
             }
             continue;
           }
-          if (ground && (kind === 'shop' || ((shopfront || TRADE_FRONTS.includes(chr)) && role === 'front') || (kind === 'band' && role === 'front' && part.floors >= 6))) sp = WINDOWS.storefront;
+          if (ground && (kind === 'shop' || (((shopfront && spec !== WINDOWS['french-door']) || TRADE_FRONTS.includes(chr)) && role === 'front') || (kind === 'band' && role === 'front' && part.floors >= 6))) sp = WINDOWS.storefront;
           else if (kind === 'shop') continue; // a shop's upper wall is its sign band
           // a cast-iron front (type.castIron) is nearly all glass: tall wide sash between its columns
           const cf = castFront && role === 'front' && sp !== WINDOWS.storefront;
@@ -4221,6 +4224,7 @@
           if (ww < 0.4) continue;
           if (cf) zc = part.base + f * fh + 0.55 + wh / 2;
           else if (sp === WINDOWS.storefront) zc = part.base + f * fh + wh / 2 + 0.35;
+          else if (sp === WINDOWS['french-door']) zc = part.base + f * fh + wh / 2 + 0.04; // French doors stand on the floor
           else if (B.BOATS.includes(chr) && f === 0) zc = part.base + Math.min(fh * 0.55, 1.0 + wh / 2); // a shed's windows at eye height, not up under its tall eaves
           const pn = panesFor(sp, r.windowStyle);
           for (const d of plan.cols) {
@@ -4510,6 +4514,25 @@
       }
     }
   }
+  // A Creole front's abat-vent (feature 'abat-vent'): a pent roof the width of the front at the
+  // second floor line, sloping out about a metre over the doors, on small brackets, no posts. On a
+  // one-storey cottage it sits just under the eave, the roof's front slope kicking out.
+  function abatVent(geo, b, r, fp, z0, fh, top, roofCol) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const { len, at, box } = wallFrame(geo, fp, fi, roofCol);
+    if (len < 3) return;
+    const D = 0.95, zw = Math.min(z0 + fh + 0.2, top - 0.05), ze = zw - 0.4, u0 = 0.04, u1 = len - 0.04;
+    const a = at(u0, 0.02), c = at(u1, 0.02), d = at(u1, D), e = at(u0, D);
+    geo.quad(w3(a[0], a[1], zw), w3(c[0], c[1], zw), w3(d[0], d[1], ze), w3(e[0], e[1], ze), roofCol);
+    geo.quad(w3(e[0], e[1], ze - 0.05), w3(d[0], d[1], ze - 0.05), w3(c[0], c[1], zw - 0.05), w3(a[0], a[1], zw - 0.05), shadeRgb(roofCol, 0.62)); // its underside
+    box((u0 + u1) / 2, D - 0.01, ze - 0.07, (u1 - u0) / 2, 0.09, 0.025, shadeRgb(roofCol, 0.8)); // the fascia
+    if (lowDetail) return;
+    for (let j = 0, m = Math.max(2, Math.round((u1 - u0) / 1.6)); j <= m; j++) {
+      const u = u0 + 0.12 + ((u1 - u0 - 0.24) * j) / m, p0 = at(u, 0.02), p1 = at(u, D * 0.8);
+      beam(geo, [p0[0], p0[1], zw - 0.55], [p1[0], p1[1], ze - 0.06], 0.035, 0.035, shadeRgb(roofCol, 0.7)); // a bracket
+    }
+  }
   function fireEscapes(geo, b, r, fp, z0, fh, top) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
@@ -4599,6 +4622,38 @@
     cyl(geo, c[0], c[1], z + mh * 0.3, z + mh * 0.55, 0.55, 10, metal, metal);
     cyl(geo, c[0], c[1], z + mh * 0.55, z + mh, 0.18, 6, metal, metal);
     return z + mh;
+  }
+  // A penthouse (Washington's boxes): one storey, 4.2-5.4 m, set back from every edge of the roof
+  // by at least its own height; a glass one (a band of dark glass between thin mullions, a metal
+  // coping) or a metal-panel one with louvre bands. None on a roof too small for it. Returns its top.
+  function penthouse(geo, b, r, poly, zr, wallCol) {
+    const rng = B.rng(b.seed, 'penthouse'), h = 4.2 + rng() * 1.2;
+    const inner = P.offset([{ polygon: poly }], -Math.max(h, 4.5));
+    if (!inner.length || inner[0].polygon.length < 3 || Math.abs(P.area(inner[0].polygon)) < 40) return zr;
+    const p = ccw(inner[0].polygon), glass = r.wallMaterial === 'glass' || rng() < 0.45;
+    const panel = col(B.pick(rng, [{ v: 0xb9bcbf, w: 3 }, { v: 0x8e9398, w: 2 }, { v: 0xd8d4c8, w: 1 }])), glassK = col(0x3d5566), metal = col(0xc9ccd1);
+    walls(geo, p, zr - 0.05, zr + h, glass ? glassK : panel);
+    if (!lowDetail) {
+      for (let j = 0; j < p.length; j++) {
+        const q0 = p[j], q1 = p[(j + 1) % p.length], len = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
+        if (len < 1.5) continue;
+        const tx = (q1[0] - q0[0]) / len, ty = (q1[1] - q0[1]) / len, ang = Math.atan2(-ty, tx), n = Math.max(1, Math.round(len / 1.5));
+        if (glass) {
+          // mullions every metre and a half, a transom bar near the top
+          for (let m = 1; m < n; m++) {
+            const d = (len * m) / n;
+            geo.box(q0[0] + tx * d + ty * 0.03, zr + h / 2, -(q0[1] + ty * d - tx * 0.03), 0.04, h / 2, 0.03, ang, metal);
+          }
+          geo.box((q0[0] + q1[0]) / 2 + ty * 0.03, zr + h - 0.9, -((q0[1] + q1[1]) / 2 - tx * 0.03), len / 2, 0.03, 0.03, ang, metal);
+        } else {
+          // louvre bands round the plant room
+          for (let z = zr + 1.0; z < zr + h - 0.6; z += 0.22) geo.box((q0[0] + q1[0]) / 2 + ty * 0.03, z, -((q0[1] + q1[1]) / 2 - tx * 0.03), len / 2 - 0.3, 0.035, 0.03, ang, shadeRgb(panel, 0.72));
+        }
+      }
+      band(geo, p, zr + h - 0.25, zr + h + 0.05, 0.05, glass ? metal : shadeRgb(panel, 0.85)); // the coping
+    }
+    cap(geo, p, zr + h, glass ? shadeRgb(metal, 0.8) : shadeRgb(panel, 0.9));
+    return zr + h + 0.05;
   }
   function waterTower(geo, b, r, poly, zr) {
     const rng = B.rng(b.seed, 'water-tower'), wood = col(B.pick(rng, CEDAR.map(([v, w]) => ({ v, w }))));
@@ -9746,7 +9801,7 @@
           float rail = (1.0 - gb) * step(1.05, S.y) * step(abs(p.y), 0.028);
           // a Chicago window (vWp.z 2): mullions a fifth in from each side, the middle pane fixed
           // (no meeting rail), the narrow sashes either side with theirs
-          if (vWp.z > 1.5 && gdoor < 0.5) {
+          if (vWp.z > 1.5 && vWp.z < 2.5 && gdoor < 0.5) {
             float sx = S.x * 0.28;
             rail = max(rail * step(sx, abs(p.x)), step(abs(abs(p.x) - sx), max(0.035, px * 0.6)));
           }
@@ -9757,6 +9812,15 @@
             float by2 = abs(fract(ly / sy * max(vWp.y, 1.0) + 0.5) - 0.5) * sy / max(vWp.y, 1.0);
             float mb = max(0.016, px * 0.55); // never thinner than about a pixel, or far windows lose their panes
             rail = max(rail, max(step(bx, mb), step(by2, mb)));
+          }
+          // ... or a pair of French doors (vWp.z 3): a stile up the middle, a fanlight over a bar at
+          // the top, a solid panel at the foot, and lights between (vWp.x across, vWp.y up)
+          if (vWp.z > 2.5 && gdoor < 0.5) {
+            float tf = S.y * 0.5 - min(0.45, S.y * 0.18), pb = -S.y * 0.5 + min(0.5, S.y * 0.2), mb = max(0.018, px * 0.55);
+            float bx = abs(fract((p.x / S.x + 0.5) * max(vWp.x, 1.0) + 0.5) - 0.5) * S.x / max(vWp.x, 1.0);
+            float by = abs(fract((p.y - pb) / (tf - pb) * max(vWp.y, 1.0) + 0.5) - 0.5) * (tf - pb) / max(vWp.y, 1.0);
+            float mid = step(pb, p.y) * step(p.y, tf);
+            rail = max(max(step(abs(p.x), max(0.045, px * 0.6)), step(abs(p.y - tf), max(0.04, px * 0.6))), max(step(p.y, pb), mid * max(step(bx, mb), step(by, mb))));
           }
           // ... or a shop window's transom: a bar across near the top, small lights above it,
           // and the big glass below split into vWp.x lights

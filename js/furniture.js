@@ -1402,7 +1402,7 @@
         }
         // a detached garage built with the house (buildings.js r.garage), in its roof colour
         const dg = bl.resolved && bl.resolved.garage;
-        if (dg && dg.kind === 'detached') {
+        if (dg && dg.kind !== 'attached') {
           ctx.beginPath();
           V.tracePoly(ctx, dg.polygon);
           ctx.closePath();

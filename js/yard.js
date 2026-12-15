@@ -235,7 +235,8 @@
   // library gives a porch (the 'porch' feature) gets one at its front door, in a kind that suits
   // it; some houses get a landing, an open deck or a little roofed porch at the back door too.
   // y.porch / y.backPorch: null (automatic) | 'none' | 'stoop' | 'door' | 'full' (front only) |
-  // 'deck' (back only: no roof, a guard rail). -> {front, back, rear (the back door), roomy}
+  // 'deck' (back only: no roof, a guard rail) | 'stack' (back only: Chicago's porch on every floor
+  // and its stair, type.backPorches 'stacked'). -> {front, back, rear (the back door), roomy}
   Y.porches = function (b) {
     b = Y.built(b);
     const y = b.yard || {}, r = b.resolved, out = { front: null, back: null };
@@ -257,7 +258,8 @@
     const lot = b.lot && D.get('lots', b.lot);
     out.roomy = !!grand || (!!lot && !!lot.polygon && Math.abs(P.area(lot.polygon)) >= 1400);
     const roll = rng();
-    if (y.backPorch && y.backPorch !== 'none') out.back = rear ? (y.backPorch === 'full' ? 'door' : y.backPorch) : null;
+    if (y.backPorch && y.backPorch !== 'none') out.back = rear ? (y.backPorch === 'full' ? 'door' : y.backPorch === 'stack' && r.floors < 2 ? 'deck' : y.backPorch) : null;
+    else if (!y.backPorch && rear && type && type.backPorches === 'stacked' && r.floors >= 2 && roll < (type.backPorchShare != null ? type.backPorchShare : 0.8)) out.back = 'stack';
     else if (!y.backPorch && rear) {
       const [deck, door, stoop] = out.roomy ? [0.55, 0.67, 0.82] : [0.25, 0.37, 0.62];
       out.back = roll < deck ? 'deck' : roll < door ? 'door' : roll < stoop ? 'stoop' : null;
@@ -266,7 +268,7 @@
     return out;
   };
   // How far each kind of porch reaches out from its wall (an open deck: 3-3.6 m, 4-5 m on a roomy lot).
-  Y.PORCH_DEPTH = { stoop: 1.2, door: 2.2, full: 2.4, deck: 3.4, boardwalk: 3.0 };
+  Y.PORCH_DEPTH = { stoop: 1.2, door: 2.2, full: 2.4, deck: 3.4, boardwalk: 3.0, stack: 2.4 };
   // Worked out once per building until anything in the map changes (the map draws it every frame,
   // and the garden and the 3D view ask for it too). Read only: the result is shared.
   let extrasVersion = 0;
@@ -351,6 +353,78 @@
         }
         box(len / 2, dpb - 0.14, len / 2, 0.11, top - 0.24, top, timber); // the beam along the front
         out.roofs.push({ pts: [at(0, 0), at(len, 0), at(len, dpb + 0.25), at(0, dpb + 0.25)], hi: top + 0.45, lo: top - 0.02 });
+        return true;
+      }
+      if (style === 'stack') {
+        // Chicago's stacked back porches (type.backPorches 'stacked'): an open wooden porch on every
+        // floor across the back, square posts the full height to a flat roof over the top one, a
+        // rail round each level, and beside them a stair zigzagging down: two flights a floor,
+        // out from the wall to a landing and back, then off the lowest porch to the yard
+        const pr2 = MB.buildings.rng(b.seed | 0, 'back-porch'), wood = pr2() < 0.55 ? '#8f8b82' : '#a8916a';
+        const levels = Math.max(2, Math.min(r.floors | 0, 3)), dp = 2.4, sw = 1.9;
+        const W = Math.min(len - sw - 0.4, Math.max(3.2, Math.min(5.2, len * 0.55)));
+        if (W < 2.6) return false;
+        // the stair on the side with more room
+        const roomR = len - (d + W / 2), right = roomR >= d - W / 2;
+        const c = right ? U.clamp(d, W / 2 + 0.2, len - W / 2 - sw - 0.2) : U.clamp(d, W / 2 + sw + 0.2, len - W / 2 - 0.2);
+        const sL = c - W / 2, sR = c + W / 2, top = (levels - 1) * fh + Math.min(2.5, fh - 0.4);
+        const deckTop = -0.05;
+        // the decks: the lowest on posts down to the ground, the rest hung between the posts
+        box(c, dp / 2, W / 2, dp / 2, 0, deckTop, wood, true);
+        for (let k = 1; k < levels; k++) box(c, dp / 2, W / 2, dp / 2, k * fh - 0.22, k * fh - 0.04, wood);
+        // posts: the corners, the middle on a wide one, against the wall too
+        const ps = [sL + 0.08, sR - 0.08];
+        if (W > 4) ps.push(c);
+        for (const s2 of ps) for (const o of [0.12, dp - 0.08]) box(s2, o, 0.07, 0.07, deckTop, top, wood);
+        // the roof over the top porch: flat, a fascia board round its edge
+        box(c, dp / 2 + 0.1, W / 2 + 0.15, dp / 2 + 0.15, top, top + 0.14, wood);
+        out.roofs.push({ pts: [at(sL - 0.15, 0), at(sR + 0.15, 0), at(sR + 0.15, dp + 0.25), at(sL - 0.15, dp + 0.25)], hi: top + 0.16, lo: top + 0.1 });
+        // a rail round every level: handrail, bottom rail and balusters, open where the stair meets it
+        const rail = (L, s0, o0, s1, o1) => {
+          const l = Math.hypot(s1 - s0, o1 - o0), alongS = Math.abs(s1 - s0) >= Math.abs(o1 - o0), ms = (s0 + s1) / 2, mo = (o0 + o1) / 2;
+          if (l < 0.25) return;
+          box(ms, mo, alongS ? l / 2 : 0.045, alongS ? 0.045 : l / 2, L + 0.9, L + 0.98, wood);
+          box(ms, mo, alongS ? l / 2 : 0.03, alongS ? 0.03 : l / 2, L + 0.06, L + 0.12, wood);
+          const nb = Math.round(l / 0.13);
+          for (let i = 1; i < nb; i++) box(s0 + ((s1 - s0) * i) / nb, o0 + ((o1 - o0) * i) / nb, 0.02, 0.02, L + 0.12, L + 0.9, wood);
+        };
+        const sideIn = right ? sR - 0.06 : sL + 0.06, sideOut = right ? sL + 0.06 : sR - 0.06;
+        for (let k = 0; k < levels; k++) {
+          const L = k === 0 ? deckTop : k * fh - 0.04;
+          rail(L, sL + 0.06, dp - 0.06, sR - 0.06, dp - 0.06);
+          rail(L, sideOut, 0.06, sideOut, dp - 0.06);
+          // the stair side: open by the wall, where the flight comes up
+          rail(L, sideIn, 1.1, sideIn, dp - 0.06);
+        }
+        // the stair: in its bay beside the porches, a flight out to a landing and one back up
+        const sb = right ? sR + 0.05 : sL - 0.05 - sw, fw = (sw - 0.1) / 2, rise = 0.19;
+        const flight = (s0, oFrom, oTo, z0, z1) => {
+          const n = Math.max(3, Math.round((z1 - z0) / rise));
+          for (let i = 0; i < n; i++) {
+            const t0 = i / n, t1 = (i + 1) / n, o = oFrom + (oTo - oFrom) * (t0 + t1) / 2, zt = z0 + (z1 - z0) * t1;
+            box(s0 + fw / 2, o, fw / 2, Math.abs(oTo - oFrom) / n / 2 + 0.01, zt - 0.05, zt, wood); // a tread
+          }
+          // its stringers, and a handrail on the open side
+          const mo = (oFrom + oTo) / 2, ho = Math.abs(oTo - oFrom) / 2;
+          for (const e of [s0 + 0.03, s0 + fw - 0.03]) box(e, mo, 0.03, ho, Math.min(z0, z1) + 0.0, Math.max(z0, z1) - 0.05, wood);
+        };
+        const oIn = 0.4, oOut = dp - 0.55;
+        for (let k = 0; k < levels - 1; k++) {
+          const L0 = k === 0 ? deckTop : k * fh - 0.04, L1 = (k + 1) * fh - 0.04, mid = (L0 + L1) / 2;
+          // (the flight off level k leaves from beside the porch by the wall, out to the landing)
+          const sA = right ? sb : sb + fw + 0.1, sB = right ? sb + fw + 0.1 : sb;
+          flight(sA, oIn, oOut, L0, mid);
+          box(sb + sw / 2, dp - 0.3, sw / 2, 0.3, mid - 0.12, mid, wood); // the landing
+          for (const s2 of [sb + 0.06, sb + sw - 0.06]) box(s2, dp - 0.06, 0.06, 0.06, deckTop, mid + 1.0, wood); // its posts
+          flight(sB, oOut, oIn, mid, L1);
+          box(sB + fw / 2, oIn / 2, fw / 2, oIn / 2, L1 - 0.12, L1, wood); // the top step onto the porch
+        }
+        // down off the lowest porch to the yard
+        const sp = at(c, dp);
+        out.steps.push({ x: sp[0], y: sp[1], nx, ny, hw: 0.75, z: deckTop, open: true });
+        out.covers.push({ x: at(d, 0)[0], y: at(d, 0)[1] });
+        out.outlines.push({ kind: 'porch', polygon: [at(Math.min(sL, sb), 0), at(Math.max(sR, sb + sw), 0), at(Math.max(sR, sb + sw), dp), at(Math.min(sL, sb), dp)] });
+        out.porchAreas.push({ a, tx, ty, nx, ny, c, W, dp, d, style, front: false, deckTop, area: null, stack: levels });
         return true;
       }
       const stoop = style === 'stoop', full = style === 'full', open = style === 'deck';
@@ -526,7 +600,7 @@
     out.push(ui.field('Porch', ui.select(y.porch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['door', 'Porch at the door'], ['full', 'Porch across the front'], ['boardwalk', 'Covered boardwalk']], (v) => set(b, { porch: v || null }, 'Change porch'))));
     if (!custom && r.frontDir) {
       out.push(ui.field('Back & side doors', ui.select(y.doors || '', [['', 'Automatic'], ['back', 'A back door'], ['both', 'A back door and a side door'], ['none', 'None']], (v) => set(b, { doors: v || null }, 'Change doors'))));
-      if (y.doors !== 'none') out.push(ui.field('Back porch', ui.select(y.backPorch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['deck', 'An open deck'], ['door', 'Porch at the door']], (v) => set(b, { backPorch: v || null }, 'Change back porch'))));
+      if (y.doors !== 'none') out.push(ui.field('Back porch', ui.select(y.backPorch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['deck', 'An open deck'], ['door', 'Porch at the door'], ['stack', 'A porch on every floor, with a stair']], (v) => set(b, { backPorch: v || null }, 'Change back porch'))));
     }
     out.push(ui.field('Awning', ui.select(y.awning || '', [['', 'None'], ['door', 'Over the door'], ['front', 'Across the front']], (v) => set(b, { awning: v || null }, 'Change awning'))));
     if (y.awning) out.push(ui.field('Awning colour', ui.select(y.awningColor || Y.AWNINGS[0][0], Y.AWNINGS, (v) => set(b, { awningColor: v }, 'Change awning'))));

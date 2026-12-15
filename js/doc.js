@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 62;
+  const VERSION = 63;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -149,6 +149,29 @@
     }
   }
   const MIGRATIONS = {
+    // 62 -> 63: garages on the alley behind the Chicago houses (type.alleyGarage) and stacked back
+    // porches on the flats (type.backPorches); penthouses on Washington's downtown boxes
+    // (odds.penthouse); abat-vents (odds.abatVent) and French doors on the Creole types.
+    62(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const OLD = { 'nfq-creole-cottage': 'double-hung-6over6', 'nfq-two-bay-cottage': 'double-hung-6over6', 'nfq-creole-townhouse': 'double-hung-6over6,arched', 'nfq-courtyard-mansion': 'double-hung-6over6,arched', 'nsg-creole-cottage': 'double-hung-6over6', 'nfq-creole-bar': 'double-hung-6over6', 'nfq-townhouse-offices': 'double-hung-6over6' };
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt) continue;
+        if (dt.alleyGarage != null && t.alleyGarage == null) t.alleyGarage = dt.alleyGarage;
+        if (dt.backPorches != null && t.backPorches == null) t.backPorches = dt.backPorches;
+        for (const k of ['penthouse', 'abatVent']) if (dt.odds && dt.odds[k] != null && !(t.odds && t.odds[k] != null)) t.odds = Object.assign({}, t.odds, { [k]: dt.odds[k] });
+        // (French doors only where the type still has its old window styles)
+        if (OLD[t.id] && (t.windowStyles || []).join(',') === OLD[t.id]) t.windowStyles = dt.windowStyles.slice();
+      }
+      // (and on the Quarter's and the shotguns' lists, which a type's styles are narrowed from)
+      for (const id of ['nola-quarter', 'nola-shotgun']) {
+        const bm = (lib.biomes || []).find((x) => x.id === id), db = d.biomes.find((x) => x.id === id);
+        const fdw = db && (db.windowStyles || []).find((o) => o.v === 'french-door');
+        if (bm && fdw && Array.isArray(bm.windowStyles) && !bm.windowStyles.some((o) => o.v === 'french-door')) bm.windowStyles.push(Object.assign({}, fdw));
+      }
+    },
     // 61 -> 62: thin zones filled (PACK_AUDIT step 4). New York and Jackson: a carriage house, a
     // savings bank, self-storage, white-brick apartments, a mountain duplex, a county road shop,
     // condo cabins, a ski shop, and types recycled between each city's three packs. Colonial,

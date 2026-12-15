@@ -171,6 +171,18 @@
     const use = w.use || 0, com = use > 0.5 && use < 7.5;
     const sash = !com && w.h >= 1.05;
     const pn = w.pn;
+    if (pn && pn[2] > 2.5) {
+      // a pair of French doors: a stile up the middle, a fanlight bar, a panel at the foot, glazing
+      // bars between
+      const tf = Hh - Math.min(0.45, w.h * 0.18), pb = -Hh + Math.min(0.5, w.h * 0.2), t = 0.022;
+      box(m, F, -0.04, 0.04, -Hh + 0.05, Hh - 0.05, DG, DG + 0.04, trim);
+      box(m, F, -W / 2 + 0.05, W / 2 - 0.05, tf - 0.035, tf + 0.035, DG, DG + 0.035, trim);
+      box(m, F, -W / 2 + 0.05, W / 2 - 0.05, -Hh + 0.05, pb, DG, DG + 0.03, trim);
+      const nx = Math.max(1, Math.round(pn[0])), ny = Math.max(1, Math.round(pn[1]));
+      for (let i = 1; i < nx; i++) if (i * 2 !== nx) { const u = -W / 2 + (W * i) / nx; box(m, F, u - t / 2, u + t / 2, pb, tf, DG, DG + 0.018, trim); }
+      for (let j = 1; j < ny; j++) { const v = pb + ((tf - pb) * j) / ny; box(m, F, -W / 2 + 0.05, W / 2 - 0.05, v - t / 2, v + t / 2, DG, DG + 0.018, trim); }
+      return;
+    }
     if (pn && pn[2] > 1.5) {
       // a Chicago window: two mullions, the narrow sashes either side with their meeting rails
       const sx = W * 0.28, t = 0.07;
@@ -202,7 +214,7 @@
     const role = w.role != null ? w.role : w.solid ? 2.2 : 1;
     if (role > 2.65) return null; // shutters, boat-shed doors, signs: as they are
     if (role >= 1.45) return 'door';
-    return Math.max(w.w, w.h) < 2.3 || (w.pn && w.pn[2] > 1.5) ? 'window' : null;
+    return Math.max(w.w, w.h) < 2.3 || (w.pn && w.pn[2] > 1.5) ? 'window' : null; // (a Chicago window or French doors: big, but with their bars)
   };
   const roleOf = (w) => (w.role != null ? w.role : w.solid ? 2.2 : 1);
 

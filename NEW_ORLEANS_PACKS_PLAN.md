@@ -549,7 +549,7 @@ Queen Anne villas (bays, turrets), raised center-hall cottages high on piers, al
 fences, brick sidewalks, live oaks. Trees `bald-cypress` and `banana`. Eight presets,
 `MB.defaults.nolaPacks`, migration 50. Test tests/nola-packs.mjs.
 
-Still to do: French doors and fanlights, the rear courtyard and carriageway, the abat-vent,
+Still to do: the rear courtyard and carriageway,
 parapet gable ends, scored stucco, corner galleries round both fronts, the bracketed front
 overhang, side galleries, quoins, the streetcar's grass neutral ground, the cemeteries, the
 levee.
@@ -558,3 +558,18 @@ Later (2026-12-15): close-level iron lace, railings, columns and shutters (js/cl
 Perley Thomas streetcar under a trolley wire with sign-post stops (`biome.transit.streetcar`);
 two landmarks on every map, the triple-spired cathedral (40 m) and the colonial hall (20 m)
 (tests/city-landmarks.mjs).
+
+Abat-vent (2026-12-15): feature `abat-vent`, rolled from `odds.abatVent` (not a type flag) on the
+Creole townhouse, store-house, bar and townhouse offices (only when no iron balcony or gallery was
+rolled) and on the two Creole cottages. A pent roof the width of the front on small brackets, about
+1 m deep: at the second floor line on a townhouse, just under the eave on a cottage. The cottages
+now take steps and a landing at the door, not a roofed porch (new maps). The designer offers it;
+migration 62 gives an older map's types the odds. Test tests/nola-abat-vent.mjs.
+
+French doors (2026-12-15): window style `french-door` (1.2 x 2.5 m, standing on the floor; panes
+code [4, 4, 3]: a stile up the middle, a fanlight over a bar, a panel at the foot, lights between),
+in the Quarter's and the shotguns' window lists and on the Creole cottages, townhouses, the
+courtyard townhouse, the bar and the townhouse offices. On a house built to the sidewalk they take
+the place of the shop glass a flush front otherwise gets. Close level (js/openings.js) and the Godot
+template draw the same bars. Migration 62 gives an older map's types and packs the style where
+they still have their old lists. Test tests/nola-french-doors.mjs.
