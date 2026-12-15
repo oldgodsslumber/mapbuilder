@@ -85,14 +85,22 @@ Also every pack needs:
 - farm-style uses (ranches, dude ranches, fish piers) built on the farm or waterfront paths, not
   squeezed into ordinary lots.
 
-## 5. Lot sizes: a choice, not a rule
+## 5. Scale: open-world game scale
 
-Lot sizes are a judgement per pack, not a fixed rule. Maps are often built at a reduced scale, so
-real platted sizes can be too big. Equally, a pack can use real sizes when that suits it. Research
-the real sizes, compare them with the existing packs' lots (residential low around 15 × 45,
-commercial low 9–22 frontage, industrial up to 50 × 70), and put the proposed sizes in the plan for
-the user to decide. When the Jackson lots came up, the user kept the smaller ones ("we often operate
-at a reduced scale"); that was one decision, not a standing rule.
+Maps are built at open-world game scale (the scale of a Grand Theft Auto map). That does **not**
+mean smaller buildings:
+
+- **Ordinary buildings are their real size**, with real lot spacing: houses, shops, offices,
+  apartment blocks, barns. Research the real platted lot sizes and use them.
+- **There are fewer of them.** The space is compressed by having fewer buildings in it, not by
+  shrinking them. A neighbourhood has far fewer houses than the real one, each at its true size.
+- **Big single buildings are scaled down**, typically to **50–75% of true size**: high schools,
+  stadiums, airports, hospitals, malls, big factories, campuses. Marblehead High School was built
+  at its true size from OpenStreetMap and that is too big next to true-size houses. When a landmark
+  design is traced from a real outline, scale the big ones down; leave small landmarks (a
+  lighthouse, a café, an antler arch) at true size.
+- Some other specific buildings may take a little less footprint; that is a per-building call,
+  not a blanket rule. Note the choice in the plan.
 
 ## 6. The small things
 
@@ -188,7 +196,7 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
 
 - [ ] Research written into a plan with sources; shown to the user
 - [ ] All 13 zones covered, 2–3 types each, construction years noted
-- [ ] Lot sizes proposed in the plan (real vs reduced scale) and agreed with the user
+- [ ] Ordinary buildings and lots at real size; big single buildings (schools, stadiums, airports) at 50–75%
 - [ ] Palettes, street trees (new species added to the tree library), fences
 - [ ] Small details: porches, bases, eaves, roof clutter, balconies, signs, street wall
 - [ ] Landmarks as ready-made designs in every map, easy to place

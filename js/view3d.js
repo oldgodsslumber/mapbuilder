@@ -2087,6 +2087,8 @@
   // by the wall or roof colour. A row is 6.4 m wide (it repeats sideways) and one storey tall.
   // These are stand-ins that tell materials apart at a glance; the engine maps names to real ones.
   const SHEET_W = 256, ROW_H = 128, GUT = 8, PITCH = ROW_H + GUT * 2, TILE_M = 6.4;
+  // painted at SHEET_S times these units (painters work in the base units) so close up reads sharp
+  const SHEET_S = 2;
   const SHEET_ROWS = ['plain', ...MB.defaults.vocab.wallMaterials, ...MB.defaults.vocab.roofMaterials];
   const SHEET_H = SHEET_ROWS.length * PITCH;
   const PLAIN_V = 1 - (GUT + ROW_H / 2) / SHEET_H;
@@ -2098,8 +2100,8 @@
   V3.sheetRows = SHEET_ROWS;
   function paintSheet() {
     const cv = document.createElement('canvas');
-    cv.width = SHEET_W;
-    cv.height = SHEET_H;
+    cv.width = SHEET_W * SHEET_S;
+    cv.height = SHEET_H * SHEET_S;
     const ctx = cv.getContext('2d');
     const W = SHEET_W, H = ROW_H, y0 = -GUT, y1 = H + GUT;
     const grey = (v) => {
@@ -2157,15 +2159,64 @@
       'painted-brick'(rng) { courses(rng, H / 32, W / 24, 0, 0.97, 1, 0.86); },
       stone(rng) { courses(rng, H / 8, 30, 0.9, 0.82, 1, 0.62); },
       brownstone(rng) { courses(rng, H / 6, 46, 0.5, 0.9, 1, 0.78); }, // dressed smooth: long, fine-jointed blocks
+      // rubble set in dark mortar: irregular stones, each shaded from the top left with a shadow
+      // under it, grain inside and the odd crack; read as relief, the normal map makes them stand proud
       fieldstone(rng) {
-        rect(0, y0, W, y1 - y0, 0.62);
-        for (let gy = y0; gy < y1; gy += 11) for (let gx = 0; gx < W; gx += 16) {
-          const cx = gx + 8 + (rng() - 0.5) * 7, cy = gy + 5.5 + (rng() - 0.5) * 4, rx = 5.5 + rng() * 2.6, ry = 3.6 + rng() * 1.8;
-          ctx.fillStyle = grey(0.82 + rng() * 0.18);
-          for (const dx of [0, W, -W]) {
+        rect(0, y0, W, y1 - y0, 0.5);
+        speckle(rng, 900, 0.42, 0.58);
+        const stone = (cx, cy, rx, ry, rot, tone) => {
+          const n = 7 + Math.floor(rng() * 4), pts = [];
+          for (let k = 0; k < n; k++) {
+            const a = (k / n) * Math.PI * 2 + (rng() - 0.5) * 0.5, r = 0.8 + rng() * 0.28;
+            // flatter faces: pull the points toward a squarer outline
+            const sq = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+            pts.push([Math.cos(a) * rx * r * Math.min(sq, 1.25), Math.sin(a) * ry * r * Math.min(sq, 1.25)]);
+          }
+          const c = Math.cos(rot), sn = Math.sin(rot);
+          const path = (ox, oy, k) => {
             ctx.beginPath();
-            ctx.ellipse(cx + dx, cy, rx, ry, (rng() - 0.5) * 0.6, 0, Math.PI * 2);
+            pts.forEach(([px, py], j) => {
+              const x = cx + ox + (px * c - py * sn) * k, y = cy + oy + (px * sn + py * c) * k;
+              j ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+            });
+            ctx.closePath();
+          };
+          for (const dx of [0, W, -W]) {
+            if (cx + dx < -rx - 2 || cx + dx > W + rx + 2) continue;
+            ctx.fillStyle = grey(0.3);
+            path(dx + 0.7, 0.9, 1.04);
             ctx.fill();
+            const g = ctx.createRadialGradient(cx + dx - rx * 0.35, cy - ry * 0.4, 0.5, cx + dx, cy, Math.max(rx, ry) * 1.1);
+            g.addColorStop(0, grey(tone + 0.1));
+            g.addColorStop(0.6, grey(tone));
+            g.addColorStop(1, grey(tone - 0.16));
+            ctx.fillStyle = g;
+            path(dx, 0, 1);
+            ctx.fill();
+            ctx.save();
+            path(dx, 0, 1);
+            ctx.clip();
+            for (let k = 0; k < rx * ry * 0.5; k++) rect(cx + dx + (rng() - 0.5) * rx * 2, cy + (rng() - 0.5) * ry * 2, 0.5, 0.5, tone + (rng() - 0.5) * 0.18);
+            if (rng() < 0.18) {
+              ctx.strokeStyle = grey(tone - 0.22);
+              ctx.lineWidth = 0.4;
+              ctx.beginPath();
+              let x = cx + dx + (rng() - 0.5) * rx, y = cy - ry;
+              ctx.moveTo(x, y);
+              for (let j = 0; j < 3; j++) ctx.lineTo((x += (rng() - 0.5) * rx * 0.6), (y += ry * 0.7));
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        };
+        // loose courses: stones of varied size packed along each, the odd small one filling a gap
+        for (let gy = y0 - 6; gy < y1 + 6; gy += 11 + rng() * 4) {
+          let x = rng() * 10;
+          while (x < W) {
+            const rx = 5.5 + rng() * 7, ry = 3.8 + rng() * 2.6;
+            stone(x + rx, gy + ry * 0.9 + (rng() - 0.5) * 2, rx, ry, (rng() - 0.5) * 0.5, 0.74 + rng() * 0.22);
+            if (rng() < 0.3) stone(x + rx * 2 + 1, gy + 1 + rng() * 6, 1.6 + rng() * 1.4, 1.3 + rng(), rng() * 3, 0.7 + rng() * 0.2);
+            x += rx * 2 + 0.2 + rng() * 1.2;
           }
         }
       },
@@ -2244,6 +2295,7 @@
     };
     SHEET_ROWS.forEach((name, i) => {
       ctx.save();
+      ctx.scale(SHEET_S, SHEET_S);
       ctx.beginPath();
       ctx.rect(0, i * PITCH, W, PITCH);
       ctx.clip();
@@ -2278,7 +2330,7 @@
     const cv = document.createElement('canvas');
     cv.width = w;
     cv.height = hh;
-    const ctx = cv.getContext('2d'), img = ctx.createImageData(w, hh), out = img.data, K = 5;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(w, hh), out = img.data, K = 5 * Math.sqrt(SHEET_S);
     const at = (x, y) => Hm[Math.max(0, Math.min(hh - 1, y)) * w + ((x + w) % w)]; // tiles sideways, not up and down
     for (let y = 0; y < hh; y++) {
       for (let x = 0; x < w; x++) {
