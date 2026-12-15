@@ -1852,7 +1852,9 @@
     else if (ch === 'pharmacy' || ch === 'bigbox') feats.push('fascia', 'entrance-canopy');
     else if (ch === 'bank') feats.push('entrance-canopy');
     else if (ch === 'restaurant' && fr() < 0.6) feats.push('awnings');
-    else if (ch === 'hotel') feats.push('porte-cochere');
+    // a hotel's porte-cochere reaches 8.4 m out over its drive: only where the front yard has room for it; a
+    // hotel built to the sidewalk keeps just its sign on the roof (it used to stand its canopy in the street)
+    else if (ch === 'hotel') feats.push(!type.streetWall && !type.flush && ((type.setbacks && type.setbacks.front) || 0) + (r.setback || 0) >= 8 ? 'porte-cochere' : 'roof-sign');
     else if (ch === 'warehouse' || ch === 'workshop') feats.push('loading-doors');
     else if (ch === 'fishhouse') feats.push('loading-doors', 'blade-sign'); // a lobster pound, a bait shop: its sign by the door
     else if (ch === 'haybarn' || ch === 'treefarm') feats.push('loading-doors'); // a barn's big doors

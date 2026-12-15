@@ -4153,7 +4153,7 @@
           const g0 = meshGroundAt(cx, cy) + 0.05;
           for (const sg of [-1, 1]) geo.box(mx + tx * sg * (hw - 0.4) + nx * (d - 0.4), (g0 + zc) / 2, -(my + ty * sg * (hw - 0.4) + ny * (d - 0.4)), 0.25, (zc - g0) / 2, 0.25, ang, trim);
         }
-        if (F('porte-cochere') && B.flatRoof(r.roof) && !lowDetail) {
+        if ((F('porte-cochere') || F('roof-sign')) && B.flatRoof(r.roof) && !lowDetail) {
           // the hotel's sign along the front of the roof, on a frame
           const sw2 = Math.min(len * 0.32, 9), zr = top + (r.roof === 'parapet' ? 1.1 : 0.45), sx = mx - nx * 0.8, sy = my - ny * 0.8;
           geo.box(sx, zr + 0.5, -sy, sw2 * 0.9, 0.5, 0.06, ang, col(0x3a3d42));

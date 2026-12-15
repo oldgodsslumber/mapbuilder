@@ -124,3 +124,4 @@ Honolulu's elevated rail; the Strip's monorail. Listed in PACK_AUDIT.md.
 - Honolulu's "double-pitched" hip roofs are plain hips.
 - Save version 64 (migration 63): adds the packs, their types and presets, the recycled types' new fills, and the five landmarks.
 - tests/west-packs.mjs. The review shots: tests/pack-review.mjs (not in the suite).
+- Fix found in the review shots: a hotel built to the sidewalk (streetWall, flush, or under 8 m of front yard) no longer stands its porte-cochere in the street; it keeps only the sign on its roof (feature `roof-sign`). This was true of every pack's street-wall hotels.

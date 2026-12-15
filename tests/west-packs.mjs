@@ -95,6 +95,19 @@ check('the San Francisco rows carry their bays', sfLow.bays / sfLow.n > 0.6, sfL
 const hnLow = got.find((g) => g.pack === 'hnl-neighborhoods' && g.zone === 'residential/low');
 check('Honolulu\'s plantation houses stand on posts', hnLow.houses > 3 && hnLow.piers >= hnLow.houses, hnLow);
 
+// a hotel at the sidewalk keeps its porte-cochere's canopy out of the street (only its roof sign)
+const pc = await W(() => {
+  const o = { wall: 0, wallCanopy: 0, yard: 0, yardCanopy: 0 };
+  for (const b of MB.doc.list('buildings')) {
+    const t = MB.buildings.type(b.buildingType), r = b.resolved;
+    if (!r || t.character !== 'hotel') continue;
+    const wall = t.streetWall || t.flush, can = r.features.includes('porte-cochere');
+    if (wall) { o.wall++; if (can) o.wallCanopy++; } else { o.yard++; if (can) o.yardCanopy++; }
+  }
+  return o;
+});
+check('no hotel built to the sidewalk stands its porte-cochere in the street; set-back hotels keep theirs', pc.wall > 5 && !pc.wallCanopy && pc.yardCanopy > 0, pc);
+
 // the trees, the cable car, the landmarks
 const extra = await W(() => {
   const want = ['fan-palm', 'queen-palm', 'coconut-palm', 'jacaranda', 'monkeypod', 'eucalyptus', 'monterey-cypress', 'ficus', 'plumeria'];
