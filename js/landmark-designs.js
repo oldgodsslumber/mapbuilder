@@ -48,5 +48,16 @@
         { id: 'ds-mhs-gym', name: 'Gymnasium', on: 'main', footprint: [[-10.92,-67.62],[2.2,-67.64],[2.16,-77.82],[24.96,-77.86],[25.12,-40.42],[-10.2,-40.4]], floors: 1, floorHeight: 4.6, roof: 'flat', facadeRules: [] },
       ],
     }),
+    // An antler arch, as at each corner of the Town Square in Jackson, Wyoming (George Washington
+    // Memorial Park, the first put up in 1960): elk antlers shed on the National Elk Refuge, piled
+    // into an arch over the walk into the park. Size a fair guess: about 5.5 m high, an opening
+    // about 3.8 m wide.
+    Object.assign({}, base, {
+      id: 'd-jackson-antler-arch', name: 'Town Square antler arch', buildingType: 'landmark',
+      footprint: [[-3.2,-0.9],[3.2,-0.9],[3.2,0.9],[-3.2,0.9]], frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat',
+      structure: 'antler-arch', archHeight: 5.5, setback: 0, facadeRules: [],
+    }),
   ];
+  // the landmark designs every map starts with (the others come with their packs' maps)
+  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch'];
 })();

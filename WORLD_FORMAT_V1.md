@@ -47,7 +47,7 @@ Readers must ignore files they don't know about.
 - Within v1, new data only arrives as **new optional fields or new top-level sections**.
   Readers must ignore keys they don't know. Removing or changing the meaning of a field means
   v2.
-- `worldVersion` is the editor's internal save version (42 today). It's information only;
+- `worldVersion` is the editor's internal save version (43 today). It's information only;
   readers must not branch on it.
 - `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
   building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
@@ -111,7 +111,7 @@ item 4 moves it to the top level.
 {
   "format": "open-world-map-builder/engine-package",
   "formatVersion": 1,
-  "worldVersion": 42,
+  "worldVersion": 43,
   "meta": { "name": "Marblehead", "kind": "area", "created": "2026-12-08",
             "baseBiome": "coastal-new-england", "exported": "2026-12-13T16:05:05.545Z" },
   "coordinates": { "units": "meters", "x": "east", "y": "north", "z": "up",
@@ -282,6 +282,14 @@ track). Elevated, trench and underground track is now set by node `level` (metre
 the ground, as for roads) and an optional segment `structure`; the centre line z already includes
 it. `lines` (named services) and `stations` are passed through as stored; their shape is not yet
 specified.
+
+Aerial lines (`railType` `gondola` or `aerial-tram`, `grade` `aerial`) hang from a cable on towers.
+They don't grade the ground and don't cross roads, and node `level` is ignored. Their `centerline`
+follows the ground under the cable. `resolved.aerial` gives the cable:
+`{ cableSpacing, supports: [{ kind, at: [x, y], ground, cableZ }] }`, in order along the segment.
+`kind` is `terminal` (a line's end or a station: a building, the cable 6 m up) or `tower`. The two
+cables run `cableSpacing / 2` either side of the line through `at`, at `cableZ`, sagging between
+supports.
 
 ## 7. Zones, lots, buildings and access
 

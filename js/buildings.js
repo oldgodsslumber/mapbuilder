@@ -1049,13 +1049,16 @@
   // section id). How high each one starts, in metres above the ground.
   // A design part may be built as something other than walls and floors (designer.js): 'shelter'
   // (an open roof on posts, with `benches`) or 'light-tower' (a skeletal iron light tower,
-  // `towerHeight` metres to the top of the lantern). Both stand one storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower']];
+  // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
+  // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
+  // storey; the 3D view builds them.
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
     o.floors = 1;
     if (part.structure === 'light-tower') o.height = U.clamp(part.towerHeight || 32, 12, 80);
+    else if (part.structure === 'antler-arch') o.height = U.clamp(part.archHeight || 5.5, 3, 9);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';

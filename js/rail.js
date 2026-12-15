@@ -15,6 +15,12 @@
     { id: 'subway', name: 'Subway', grades: ['underground', 'surface', 'elevated'], color: '#e0714a', width: 3.6 },
     { id: 'light-rail', name: 'Light rail / streetcar', grades: ['street', 'surface'], color: '#4fb37a', width: 3 },
     { id: 'freight', name: 'Freight', grades: ['surface'], color: '#9a8a78', width: 4.2 },
+    // Aerial lines (JACKSON_HOLE_PLAN.md): a cable on towers, the cabins hanging from it. They pass
+    // over everything: no graded ground, no crossings, lots keep clear only of the towers.
+    //   span: the most between towers; tower: how tall one stands; cabin: [length, width, height];
+    //   every: metres between cabins on each cable (0: one big cabin each way, as a tram has)
+    { id: 'gondola', name: 'Gondola', grades: ['aerial'], color: '#d24b3c', width: 6, aerial: true, span: 110, tower: 14, cabin: [2.2, 2, 2.3], every: 45 },
+    { id: 'aerial-tram', name: 'Aerial tram', grades: ['aerial'], color: '#d8a12a', width: 9, aerial: true, span: 420, tower: 30, cabin: [7, 4.2, 3.4], every: 0 },
   ];
   Rail.GRADES = {
     underground: { name: 'Underground', z: -12 },
@@ -22,6 +28,7 @@
     surface: { name: 'Surface', z: 0 },
     street: { name: 'Street-running', z: 0 },
     elevated: { name: 'Elevated', z: 8 },
+    aerial: { name: 'Aerial (on towers)', z: 0 },
   };
   // Heights (levels.js, BRIDGES_PLAN.md phase 3): track nodes carry `level` like road nodes. The
   // old grades are now presets for that height; a segment's own `grade` is only 'street'
@@ -35,6 +42,7 @@
   // [{poly, grade}]: the track in pieces by how each is built
   Rail.pieces = function (seg) {
     const g = Rail.geo(seg);
+    if (Rail.aerial(seg)) return [{ poly: g.poly, grade: 'aerial' }];
     if (!leveled(seg)) return [{ poly: g.poly, grade: seg.grade === 'street' ? 'street' : 'surface' }];
     const out = [];
     let cur = null;
@@ -50,17 +58,68 @@
   };
   // how the track is built `s` metres along it
   Rail.gradeAt = function (seg, s) {
+    if (Rail.aerial(seg)) return 'aerial';
     if (!leveled(seg)) return seg.grade === 'street' ? 'street' : 'surface';
     const prof = MB.terrain.railProfile(seg), len = prof[prof.length - 1].s || 1;
     return gradeOfSample(prof[Math.round(U.clamp(s / len, 0, 1) * (prof.length - 1))]);
   };
   // the whole segment underground (built as a tunnel, or both ends deep)? Cheap: no terrain needed.
   Rail.buried = (seg) => {
-    if (seg.grade === 'street' || !Lvl()) return false;
+    if (seg.grade === 'street' || !Lvl() || Rail.aerial(seg)) return false;
     const a = Lvl().of(Rail.node(seg.from)), b = Lvl().of(Rail.node(seg.to));
     return seg.structure === 'tunnel' || (a <= -Lvl().TUNNEL && b <= -Lvl().TUNNEL);
   };
   Rail.type = (id) => Rail.TYPES.find((t) => t.id === id) || Rail.TYPES[0];
+  Rail.aerial = (seg) => !!(seg && Rail.type(seg.railType).aerial);
+  // Where the cable is held up along one segment, in order: [{x, y, s, tx, ty, ground, z, kind}],
+  // kind 'terminal' (a line's end or a station: the cable comes down into a building, 6 m up),
+  // 'tower' (between, or at a joint where the line turns). z is the cable's height there. A span that
+  // would pass under 8 m of the ground below it lifts the towers at its ends.
+  Rail.TERMINAL_Z = 6;
+  Rail.aerialSupports = function (seg) {
+    const t = Rail.type(seg.railType), g = Rail.geo(seg), Tn = MB.terrain;
+    const gz = (x, y) => (Tn && Tn.exists && Tn.exists() ? Tn.heightAt(x, y) : 0);
+    const at = (s0, kind) => {
+      const p = G.polyAt(g.poly, g.cum, s0);
+      return { x: p.x, y: p.y, s: s0, tx: p.tx, ty: p.ty, kind };
+    };
+    const stops = D.list(STATIONS).filter((st) => st.segment === seg.id).map((st) => st.at * g.len).filter((v) => v > 15 && v < g.len - 15);
+    const sup = [at(0, Rail.aerialEnd(seg, seg.from) === 'terminal' ? 'terminal' : 'tower'), at(g.len, Rail.aerialEnd(seg, seg.to) === 'terminal' ? 'terminal' : 'tower')];
+    for (const v of stops) sup.push(at(v, 'terminal'));
+    sup.sort((p, q) => p.s - q.s);
+    // towers in each run between terminals, no more than a span apart
+    const out = [];
+    for (let i = 0; i < sup.length - 1; i++) {
+      const a = sup[i], b = sup[i + 1], L = b.s - a.s, n = Math.max(1, Math.ceil(L / t.span));
+      out.push(a);
+      for (let k = 1; k < n; k++) out.push(at(a.s + (L * k) / n, 'tower'));
+    }
+    out.push(sup[sup.length - 1]);
+    for (const p of out) {
+      p.ground = gz(p.x, p.y);
+      p.z = p.ground + (p.kind === 'terminal' ? Rail.TERMINAL_Z : t.tower);
+    }
+    // clearance: the straight cable between two supports keeps 8 m over the ground
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < out.length - 1; i++) {
+        const a = out[i], b = out[i + 1];
+        let need = 0;
+        for (let k = 1; k < 8; k++) {
+          const f = k / 8, p = G.polyAt(g.poly, g.cum, a.s + (b.s - a.s) * f), line = a.z + (b.z - a.z) * f;
+          // near a terminal the cable is meant to come down
+          const nearEnd = (a.kind === 'terminal' && f < 0.2) || (b.kind === 'terminal' && f > 0.8);
+          if (!nearEnd) need = Math.max(need, gz(p.x, p.y) + 8 - line);
+        }
+        if (need > 0.1) for (const q of [a, b]) if (q.kind === 'tower') q.z += need;
+      }
+    }
+    return out;
+  };
+  // the line's end at a node: a terminal (the line stops, or a station is there) or a joint tower
+  Rail.aerialEnd = (seg, nodeId) => {
+    const others = Rail.segsAt(nodeId).filter((s) => s.id !== seg.id && Rail.aerial(s));
+    return others.length ? 'joint' : 'terminal';
+  };
   Rail.line = (id) => (id ? D.get(LINES, id) : null);
   Rail.colorOf = (seg) => (Rail.line(seg.line) || {}).color || Rail.type(seg.railType).color;
 
@@ -99,6 +158,13 @@
     for (const s of D.list(Rail.SEGS)) {
       if (s.grade === 'street' || Rail.buried(s)) continue;
       const g = Rail.geo(s), b = g.bbox;
+      if (Rail.aerial(s)) {
+        // only the towers' feet (and a terminal at each end of the line) take up ground
+        if (box[2] < b[0] - 12 || box[0] > b[2] + 12 || box[3] < b[1] - 12 || box[1] > b[3] + 12) continue;
+        const sq = (x, y, r) => out.push({ polygon: [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]] });
+        for (const p of Rail.aerialSupports(s)) sq(p.x, p.y, p.kind === 'terminal' ? 11 : 3);
+        continue;
+      }
       if (box[2] < b[0] - 5 || box[0] > b[2] + 5 || box[3] < b[1] - 5 || box[1] > b[3] + 5) continue;
       let buf = railBuf.get(g);
       if (!buf) railBuf.set(g, (buf = P.buffer(g.poly, 4.5)));
@@ -153,7 +219,7 @@
     if (crossings) return crossings;
     crossings = [];
     for (const rs of D.list(Rail.SEGS)) {
-      if (Rail.buried(rs)) continue;
+      if (Rail.buried(rs) || Rail.aerial(rs)) continue; // (an aerial line passes over)
       const rg = Rail.geo(rs), Lv = Lvl();
       for (const s of D.list(R.SEGS)) {
         const g = R.geo(s);
@@ -204,6 +270,13 @@
         stroke(one, Math.max(w * 0.7, px(2.5)), it.color, [px(9), px(6)], 'butt');
         continue;
       }
+      if (it.grade === 'aerial') {
+        // the two cables, thin, with a dash of cabins along them
+        stroke(one, Math.max(px(3.5), it.type.width * 0.5), '#15171a');
+        stroke(one, Math.max(px(1.6), it.type.width * 0.25), it.color);
+        stroke(one, Math.max(px(3), it.type.width * 0.4), it.color, [px(2), px(16)], 'butt');
+        continue;
+      }
       if (it.grade === 'elevated') stroke(one, w + Math.max(3, px(5)), '#aab0b8'); // viaduct deck
       else if (it.grade === 'trench') stroke(one, w + Math.max(4, px(6)), '#101214'); // cutting
       stroke(one, w + px(2.5), '#15171a');
@@ -228,7 +301,7 @@
         for (const pc of Rail.pieces(s)) items.push({ poly: pc.poly, type, grade: pc.grade, color });
       }
       // lowest first, so elevated track draws over surface track
-      const rank = { underground: 0, trench: 1, surface: 2, street: 2, elevated: 3 };
+      const rank = { underground: 0, trench: 1, surface: 2, street: 2, elevated: 3, aerial: 4 };
       items.sort((p, q) => rank[p.grade] - rank[q.grade]);
       Rail.paint(ctx, items);
       if (z >= 0.5 && V.layer('roads').visible) {
@@ -362,12 +435,13 @@
         ui.field('Type', ui.select(one('railType') || '', [...(type ? [] : [['', 'Mixed']]), ...Rail.TYPES.map((t) => [t.id, t.name])], (v) => {
           if (!v) return;
           const t = Rail.type(v);
-          D.transact('Change rail type', () => segs.forEach((s) => D.update(Rail.SEGS, s.id, { railType: v, grade: s.grade === 'street' && t.grades.includes('street') ? 'street' : 'surface' })));
+          D.transact('Change rail type', () => segs.forEach((s) => D.update(Rail.SEGS, s.id, { railType: v, grade: t.aerial ? 'aerial' : s.grade === 'street' && t.grades.includes('street') ? 'street' : 'surface' })));
         })),
         street ? ui.field('Runs', ui.select(running.size === 1 ? [...running][0] : '', [...(running.size === 1 ? [] : [['', 'Mixed']]), ['surface', 'On its own track'], ['street', 'Along the street']], (v) => v && upd('Change how the track runs', { grade: v }))) : null,
         ui.field('Line', ui.select(one('line') === undefined ? '?' : one('line') || '', [...(one('line') === undefined ? [['?', 'Mixed']] : []), ['', 'No line'], ...D.list(LINES).map((l) => [l.id, l.name])], (v) => v !== '?' && upd('Assign line', { line: v || null }))),
         ui.readout('Length', U.fmtLen(segs.reduce((a, s) => a + Rail.geo(s).len, 0))),
-        ...(segs.every((s) => s.grade === 'street') ? [] : MB.levels.segFields(segs.filter((s) => s.grade !== 'street'), Rail, presets)),
+        ...(segs.every((s) => s.grade === 'street' || Rail.aerial(s)) ? [] : MB.levels.segFields(segs.filter((s) => s.grade !== 'street' && !Rail.aerial(s)), Rail, presets)),
+        segs.some((s) => Rail.aerial(s)) ? ui.note('An aerial line rides a cable on towers over whatever is below. Lots keep clear of its towers and its terminals; a station on it is drawn as a terminal.') : null,
         ui.actions([
           h('button', { class: 'btn', onclick: () => D.transact('Reverse track', () => segs.forEach((s) => Rail.reverse(s))) }, 'Reverse direction'),
           segs.some((s) => s.curve && s.curve.length) ? h('button', { class: 'btn', onclick: () => upd('Straighten track', { curve: [] }) }, 'Straighten') : null,

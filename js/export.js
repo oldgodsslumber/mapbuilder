@@ -262,7 +262,8 @@
     });
     out.rail = {
       nodes: w.rail.nodes.map((n) => Object.assign({}, n)),
-      segments: w.rail.segments.map((s) => Object.assign(U.clone(s), { resolved: { centerline: Tn.railProfile(s).map((p) => [r2(p.x), r2(p.y), r2(p.z)]), length: r2(Rail.geo(s).len) } })),
+      // an aerial line's centerline runs along the ground under it; its cable is given by its supports
+      segments: w.rail.segments.map((s) => Object.assign(U.clone(s), { resolved: Object.assign({ centerline: Tn.railProfile(s).map((p) => [r2(p.x), r2(p.y), r2(p.z)]), length: r2(Rail.geo(s).len) }, Rail.aerial(s) ? { aerial: { cableSpacing: Rail.type(s.railType).width, supports: Rail.aerialSupports(s).map((p) => ({ kind: p.kind, at: [r2(p.x), r2(p.y)], ground: r2(p.ground), cableZ: r2(p.z) })) } } : {}) })),
       lines: U.clone(w.rail.lines), stations: U.clone(w.rail.stations),
     };
     out.zones = U.clone(w.zones);

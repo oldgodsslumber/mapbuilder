@@ -170,7 +170,19 @@ braces. Chalets, timber-and-stone mountain homes, ski-in townhome rows, condo lo
 storeys, slopeside hotels on a two-storey stone base, village shops with lodging above, offices,
 maintenance garages and snowcat barns. Not yet: the tram or gondola line.
 
-All three packs are built.
+Step 5 (2026-12-15, save version 43): the extras. Aerial lines: two new rail types, `gondola`
+(a steel tube tower at most every 110 m, cabins every 45 m on each cable) and `aerial-tram` (tall
+four-legged lattice towers up to 420 m apart, one big car each way). Their grade is `aerial`: the
+cable hangs from towers over whatever is below, so the ground isn't graded under it, it crosses no
+roads, node heights are ignored, and lots keep clear only of its towers and terminals.
+Rail.aerialSupports lays out the terminals (each end of a line, and every station on it: the cable
+comes down 6 m up into a building with a stone base, timber walls and a wide roof) and the towers
+between, lifting towers until the cable keeps 8 m over the ground. The export gives the supports as
+`resolved.aerial`. The Town Square antler arch: a design part can be built as `antler-arch` (shed elk
+antlers piled into a round arch over a walk), and the ready-made design "Town Square antler arch"
+(5.5 m high, a 3.8 m opening) is in every map. Place four of them at the corners of a park.
+
+All three packs are built, with their extras.
 
 ## Sources
 

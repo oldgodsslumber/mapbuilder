@@ -1868,6 +1868,87 @@
     if (tubeGeo.count) group.add(new THREE.Mesh(tubeGeo.build(), mats.tube || (mats.tube = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x6a6458, emissiveIntensity: 0.55 }))));
     if (lampGeo.count) group.add(new THREE.Mesh(lampGeo.build(), mats.lamp || (mats.lamp = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))));
   }
+  // An aerial line (rail type aerial: gondola, aerial tram; JACKSON_HOLE_PLAN.md). Two cables
+  // ride sheaves on steel towers (a single tube for a gondola, a tapered four-legged lattice for a
+  // tram), sagging a little between them, down into a terminal at each end of the line and at its
+  // stations. Gondola cabins hang every so many metres on both cables; a tram runs one big car each
+  // way, passing mid-line.
+  const AERIAL = { tower: col(0x8b9198), cable: col(0x2a2c30), cabinGlass: col(0x2c3640), roof: col(0x3f4a40), timber: col(0x6e5638), stone: col(0x9d907c), wheel: col(0x5f6469) };
+  function aerialLine(geo, seg) {
+    const t = Rail.type(seg.railType), sup = Rail.aerialSupports(seg), g = Rail.geo(seg), o = t.width / 2, lineCol = col(Rail.colorOf(seg));
+    const sag = (L) => L * (t.every ? 0.02 : 0.035);
+    // the cable on side sg, `s` metres along the segment: [x, y, z]
+    const cableAt = (s0, sg) => {
+      let i = 0;
+      while (i < sup.length - 2 && s0 > sup[i + 1].s) i++;
+      const a = sup[i], b = sup[i + 1], L = b.s - a.s || 1, f = U.clamp((s0 - a.s) / L, 0, 1), p = G.polyAt(g.poly, g.cum, s0);
+      return [p.x - p.ty * o * sg, p.y + p.tx * o * sg, a.z + (b.z - a.z) * f - 4 * sag(L) * f * (1 - f)];
+    };
+    // the cables: each span in short straight pieces along its curve
+    for (let i = 0; i < sup.length - 1; i++) {
+      const a = sup[i], b = sup[i + 1], n = Math.max(2, Math.min(16, Math.ceil((b.s - a.s) / 12)));
+      for (const sg of [1, -1]) {
+        let prev = cableAt(a.s, sg);
+        for (let k = 1; k <= n; k++) {
+          const q = cableAt(a.s + ((b.s - a.s) * k) / n, sg);
+          beam(geo, prev, q, 0.14, 0.14, AERIAL.cable);
+          prev = q;
+        }
+      }
+    }
+    for (const p of sup) {
+      const ang = Math.atan2(-p.ty, p.tx), H = p.z - p.ground;
+      if (p.kind === 'terminal') {
+        // a terminal: a stone base, timber walls, a wide low roof, the bullwheel's housing open to the line
+        const along = t.every ? 9 : 12, across = o + 4.5, base = 2.4, top = Rail.TERMINAL_Z + 2.4;
+        geo.box(p.x, p.ground + base / 2 - 0.5, -p.y, along, base / 2 + 0.5, across, ang, AERIAL.stone);
+        geo.box(p.x, p.ground + (base + top) / 2, -p.y, along - 0.3, (top - base) / 2, across - 0.3, ang, AERIAL.timber);
+        geo.box(p.x, p.ground + top + 0.35, -p.y, along + 1.2, 0.35, across + 1.2, ang, AERIAL.roof);
+        geo.box(p.x, p.ground + top + 1.1, -p.y, along * 0.7, 0.4, across * 0.6, ang, AERIAL.roof);
+        // the line's colour along the eaves, and the bullwheels showing at the cable's height
+        geo.box(p.x, p.ground + top - 0.25, -p.y, along + 0.02, 0.25, across + 0.02, ang, lineCol);
+        for (const sg of [1, -1]) geo.box(p.x - p.ty * o * sg, p.z, -(p.y + p.tx * o * sg), 1.6, 0.25, 1.6, ang, AERIAL.wheel);
+        continue;
+      }
+      if (t.every) {
+        // a gondola tower: one steel tube, a crossarm, a sheave train under each cable
+        geo.box(p.x, p.ground + (H - 0.6) / 2, -p.y, 0.5, (H - 0.6) / 2 + 0.3, 0.5, ang, AERIAL.tower);
+        geo.box(p.x, p.ground - 0.2, -p.y, 1.2, 0.5, 1.2, ang, AERIAL.stone); // the footing
+        geo.box(p.x, p.z - 0.6, -p.y, 0.35, 0.3, o + 0.6, ang, AERIAL.tower);
+        for (const sg of [1, -1]) geo.box(p.x - p.ty * o * sg, p.z - 0.2, -(p.y + p.tx * o * sg), 1.8, 0.18, 0.22, ang, AERIAL.wheel);
+      } else {
+        // a tram tower: four legs leaning in from a wide base to the head, braced across
+        const bw = Math.max(3, H * 0.16), tw = 1.2, legs = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+        const pt = (u, v, z) => [p.x + p.tx * u - p.ty * v, p.y + p.ty * u + p.tx * v, z];
+        for (const [su, sv] of legs) beam(geo, pt(su * bw, sv * bw, p.ground - 0.5), pt(su * tw, sv * tw, p.z - 1), 0.4, 0.4, AERIAL.tower);
+        for (const f of [0.3, 0.6]) {
+          const w = bw + (tw - bw) * f, z = p.ground + (p.z - 1 - p.ground) * f;
+          for (const [a, b] of [[[1, 1], [1, -1]], [[-1, 1], [-1, -1]], [[1, 1], [-1, 1]], [[1, -1], [-1, -1]]]) beam(geo, pt(a[0] * w, a[1] * w, z), pt(b[0] * w, b[1] * w, z), 0.22, 0.22, AERIAL.tower);
+        }
+        geo.box(p.x, p.z - 0.9, -p.y, tw + 0.3, 0.35, o + 1, ang, AERIAL.tower); // the head across both cables
+        for (const sg of [1, -1]) geo.box(p.x - p.ty * o * sg, p.z - 0.3, -(p.y + p.tx * o * sg), 2.6, 0.3, 0.3, ang, AERIAL.wheel); // saddles
+      }
+    }
+    // the cabins
+    const [cl, cw, ch] = t.cabin, hang = t.every ? 1.6 : 3.2;
+    const cabin = (s0, sg) => {
+      const c = cableAt(s0, sg), p = G.polyAt(g.poly, g.cum, s0), ang = Math.atan2(-p.ty, p.tx), zt = c[2] - hang;
+      geo.box(c[0], c[2] - hang / 2, -c[1], 0.06, hang / 2, 0.06, ang, AERIAL.cable); // the hanger
+      if (!t.every) geo.box(c[0], c[2] - 0.2, -c[1], 1.6, 0.3, 0.35, ang, AERIAL.wheel); // the carriage on the cable
+      geo.box(c[0], zt - 0.12, -c[1], cl * 0.35, 0.12, cw * 0.35, ang, AERIAL.roof); // the roof
+      geo.box(c[0], zt - 0.24 - ch * 0.22, -c[1], cl / 2 + 0.02, ch * 0.22, cw / 2 + 0.02, ang, AERIAL.cabinGlass); // the window band
+      geo.box(c[0], zt - 0.24 - ch * 0.5 - ch * 0.22, -c[1], cl / 2, ch * 0.28 + 0.01, cw / 2, ang, lineCol);
+    };
+    const end0 = sup[0].kind === 'terminal' ? 12 : 0, end1 = g.len - (sup[sup.length - 1].kind === 'terminal' ? 12 : 0);
+    const inStation = (s0) => sup.some((p) => p.kind === 'terminal' && Math.abs(p.s - s0) < 12);
+    if (t.every) {
+      for (const sg of [1, -1]) for (let s0 = end0 + (sg > 0 ? 0 : t.every / 2); s0 < end1; s0 += t.every) if (!inStation(s0)) cabin(s0, sg);
+    } else if (end1 - end0 > 40) {
+      // the two cars, one each way: placed where they pass, a little either side of the middle
+      cabin(end0 + (end1 - end0) * 0.38, 1);
+      cabin(end0 + (end1 - end0) * 0.62, -1);
+    }
+  }
   function rebuildRail() {
     clear(groups.rail);
     const geo = new Geo(), tubeGeo = new Geo(), lampGeo = new Geo(), Lv = MB.levels;
@@ -1876,6 +1957,10 @@
     // (levels.js, BRIDGES_PLAN.md phase 3) track follows its nodes' heights: bridges in their
     // styles, cuts with walls and portals, tunnels inside a lit tube, as roads
     for (const seg of D.list(Rail.SEGS)) {
+      if (Rail.aerial(seg)) {
+        aerialLine(geo, seg);
+        continue;
+      }
       const type = Rail.type(seg.railType), fr = frames(Tn.railProfile(seg)), half = type.width / 2, deckHalf = half + 0.6;
       const street = seg.grade === 'street', onBridge = (a, b) => a.bridge || b.bridge;
       if (!street) {
@@ -1896,7 +1981,7 @@
     }
     for (const st of D.list('rail.stations')) {
       const p = Rail.stationPos(st), seg = Rail.seg(st.segment);
-      if (!p || !seg || Rail.gradeAt(seg, st.at * Rail.geo(seg).len) === 'underground') continue;
+      if (!p || !seg || Rail.aerial(seg) || Rail.gradeAt(seg, st.at * Rail.geo(seg).len) === 'underground') continue; // (an aerial line's stations are its terminals)
       const prof = Tn.railProfile(seg);
       const near = prof.reduce((best, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? q : best));
       const ang = Math.atan2(-p.ty, p.tx), nx = -p.ty, ny = p.tx, off = Rail.type(seg.railType).width / 2 + 2.2, lineCol = col(Rail.colorOf(seg));
@@ -2901,6 +2986,57 @@
   // footings, tied by rings, struts and crossed rods; an eight-sided watch room, a gallery with a
   // railing, and the lantern. Brown to the gallery, black above.
   const TOWER = { iron: col(0x5b3b28), black: col(0x1d1e20), glass: col(0xbfe8cf), footing: col(0xa9a69f), lamp: col(0x7dffa8) };
+  // An antler arch (structure 'antler-arch'): shed elk antlers piled into a round arch over a walk.
+  // Two legs and a half-ring of rough mass across the outline's long side, as thick as its short
+  // side, bristling with tines pointing every which way, in the bone, tan and grey of old antler.
+  const ANTLER = [col(0xd9ccb0), col(0xc4b190), col(0xa8977a), col(0x8f8270), col(0xe6dcc6), col(0x7b6a55)];
+  function antlerArchGeo(geo, r, fp, z0) {
+    const F = frameOf(fp), H = Math.max(3, r.height), L = F.L, W = Math.max(0.4, F.W), leg = Math.min(1.3, L * 0.4);
+    const Ri = L - leg, Ro = L, spring = Math.max(0.8, H - Ro); // the ring springs from the legs' tops
+    let seed = Math.abs(Math.round(F.c[0] * 7.31 + F.c[1] * 3.17)) + 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const P = (u, v, z) => { const p = frAt(F, u, v); return w3(p[0], p[1], z0 + z); };
+    const mass = col(0xb4a68c);
+    // a solid between two (u, z) sections, inner and outer, the full thickness across
+    const solid = (a0, a1, b0, b1, k) => {
+      // a0/a1: inner and outer [u, z] of the first section, b0/b1 of the second
+      const q = [[a0, -W], [a1, -W], [b1, -W], [b0, -W], [a0, W], [a1, W], [b1, W], [b0, W]].map(([p, v]) => P(p[0], v, p[1]));
+      const o = P((a0[0] + a1[0] + b0[0] + b1[0]) / 4, 0, (a0[1] + a1[1] + b0[1] + b1[1]) / 4);
+      geo.outQuad(q[0], q[1], q[2], q[3], k, o); geo.outQuad(q[4], q[5], q[6], q[7], k, o);
+      geo.outQuad(q[0], q[1], q[5], q[4], k, o); geo.outQuad(q[1], q[2], q[6], q[5], k, o);
+      geo.outQuad(q[2], q[3], q[7], q[6], k, o); geo.outQuad(q[3], q[0], q[4], q[7], k, o);
+    };
+    // the legs (a little splayed at the foot), then the ring in sectors
+    for (const sg of [1, -1]) solid([sg * (Ri - 0.15), -0.3], [sg * (Ro + 0.25), -0.3], [sg * Ri, spring], [sg * Ro, spring], shadeRgb(mass, 0.95));
+    const n = 12, ring = (t) => [Math.cos(t), Math.sin(t)];
+    for (let i = 0; i < n; i++) {
+      const t0 = (Math.PI * i) / n, t1 = (Math.PI * (i + 1)) / n, [c0, s0] = ring(t0), [c1, s1] = ring(t1);
+      const bulge = 0.12 * Math.sin(i * 2.3); // a pile, not a cut stone: its edge wanders a little
+      solid([Ri * c0, spring + Ri * s0], [(Ro + bulge) * c0, spring + (Ro + bulge) * s0], [Ri * c1, spring + Ri * s1], [(Ro + bulge) * c1, spring + (Ro + bulge) * s1], shadeRgb(mass, 0.9 + 0.12 * rnd()));
+    }
+    // the antlers: tines sticking out of every face of the pile
+    const tine = (u, v, z, du, dv, dz) => {
+      const len = 0.25 + rnd() * 0.55, l = Math.hypot(du, dv, dz) || 1, k = ANTLER[Math.floor(rnd() * ANTLER.length)];
+      const a = frAt(F, u, v), b = frAt(F, u + (du / l) * len, v + (dv / l) * len);
+      bar(geo, { x: a[0], y: a[1], z: z0 + z }, { x: b[0], y: b[1], z: z0 + z + (dz / l) * len }, 0.035 + rnd() * 0.03, k);
+    };
+    const per = Math.round((Math.PI * Ro + 2 * spring) * W * 26); // about 26 to a square metre of face
+    for (let i = 0; i < per; i++) {
+      // a point on the pile's middle line, then out to one of its faces
+      const f = rnd(), along = Math.PI * Ro + 2 * spring, d = f * along, rm = (Ri + Ro) / 2;
+      let u, z, nu, nz;
+      if (d < spring) [u, z, nu, nz] = [rm, d, 1, 0];
+      else if (d > along - spring) [u, z, nu, nz] = [-rm, along - d, -1, 0];
+      else { const t = (d - spring) / Ro; [u, z, nu, nz] = [rm * Math.cos(t), spring + rm * Math.sin(t), Math.cos(t), Math.sin(t)]; }
+      const face = rnd(), half = (Ro - Ri) / 2 + 0.05;
+      let v = (rnd() * 2 - 1) * W, du = rnd() - 0.5, dv = rnd() - 0.5, dz = rnd() - 0.4;
+      if (face < 0.35) { u += nu * half; z += nz * half; du += nu * 1.2; dz += nz * 1.2; } // the outside of the arch
+      else if (face < 0.55) { u -= nu * half; z -= nz * half; du -= nu * 1.2; dz -= nz * 1.2; } // under it
+      else { const s = face < 0.775 ? 1 : -1; v = s * (W + 0.03); dv += s * 1.2; u += nu * (rnd() - 0.5) * 2 * half; z += nz * (rnd() - 0.5) * 2 * half; } // the two faces
+      if (z < 0.05) continue;
+      tine(u, v, z, du, dv, dz);
+    }
+  }
   function lightTowerGeo(geo, wins, r, fp, z0) {
     const F = frameOf(fp), H = Math.max(12, r.height), Rb = Math.max(2, Math.min(F.L, F.W) - 0.4), Rt = 1.4, hW = H - 6.6, cr = 0.85;
     const pt = (a, b, z) => { const p = frAt(F, a, b); return { x: p[0], y: p[1], z }; };
@@ -2990,7 +3126,7 @@
       for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
-    if (r.structure === 'shelter' || r.structure === 'light-tower') {
+    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch') {
       // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
       // every triangle (and window) scaled about the middle of its base, so the lantern, rails and
       // benches keep their proportions
@@ -2999,6 +3135,7 @@
       const g2 = s === 1 ? geo : new Geo(), w0 = wins.length;
       const fp1 = s === 1 ? fp : fp.map((p) => [c[0] + (p[0] - c[0]) / s, c[1] + (p[1] - c[1]) / s]), r1 = s === 1 ? r : Object.assign({}, r, { height: r.height / s });
       if (r.structure === 'shelter') shelterGeo(g2, r1, fp1, base, roofCol);
+      else if (r.structure === 'antler-arch') antlerArchGeo(g2, r1, fp1, base);
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];

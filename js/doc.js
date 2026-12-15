@@ -4,7 +4,9 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 42;
+  const VERSION = 43;
+  // landmark designs (landmark-designs.js) every map has, as the civic ones
+  const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -19,7 +21,7 @@
       version: VERSION,
       meta: { name: name || 'Untitled map', kind: 'area', sizeMeters: null, created: new Date().toISOString().slice(0, 10) },
       styleLibrary: MB.defaults.styleLibrary(),
-      designs: MB.defaults.civicDesigns ? MB.defaults.civicDesigns() : [],
+      designs: (MB.defaults.civicDesigns ? MB.defaults.civicDesigns() : []).concat(everyMapLandmarks()),
     });
   };
 
@@ -85,6 +87,17 @@
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 42 -> 43: the Town Square antler arch (a design part built as 'antler-arch'), a landmark
+    // design every map has. A map without the Landmark building type gets it too.
+    42(w) {
+      w.designs = w.designs || [];
+      const lib = w.styleLibrary, types = lib && Array.isArray(lib.buildingTypes) ? lib.buildingTypes : null;
+      if (types && !types.some((x) => x.id === 'landmark')) {
+        const t = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'landmark');
+        if (t) types.push(t);
+      }
+      for (const d of everyMapLandmarks()) if (!w.designs.some((x) => x.id === d.id)) w.designs.push(d);
+    },
     // 41 -> 42: the Teton Village pack (chalets, condo lodges, slopeside hotels), the same way.
     41(w) {
       MIGRATIONS[39](w);
@@ -811,7 +824,7 @@
       try {
         em.emit('precommit', tx.ops);
       } catch (e) {
-        console.error('Derive step failed', e);
+        console.error('Derive step failed', e, e && e.stack);
       }
     }
     const t = tx;

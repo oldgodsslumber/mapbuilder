@@ -33,6 +33,7 @@
   // Does a segment of `graph` leave the ground's own line? (either end raised or sunk, or forced)
   Lv.leveled = (seg, graph) => {
     graph = graph || R;
+    if (isRail(graph) && graph.aerial(seg)) return false; // an aerial line hangs from its towers
     return !!(seg && (seg.structure || Lv.of(graph.node(seg.from)) || Lv.of(graph.node(seg.to))));
   };
   Lv.text = (v) => (!v ? 'On the ground' : (v > 0 ? '+' : '−') + U.r2(Math.abs(v)) + ' m');

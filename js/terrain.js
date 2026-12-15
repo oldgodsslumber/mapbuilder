@@ -1979,6 +1979,7 @@
     for (const s of D.list(Rail.SEGS)) {
       // (levels.js) raised and sunk track: corridor() leaves its bridges and tunnels alone and
       // gives its cuts a short shoulder, as for roads
+      if (Rail.aerial(s)) continue; // a cable on towers leaves the ground as it is
       const g = Rail.geo(s), half = Rail.type(s.railType).width / 2 + 1;
       if (!G.boxOverlap(G.bbox(g.poly, half + 4 * step), limBox)) continue;
       corridor(Tn.railProfile(s), half + step, 2.5 * step, 0.3, lim, X);
@@ -2048,6 +2049,7 @@
       add(bb, null);
     }
     for (const s of D.list(Rail.SEGS)) {
+      if (Rail.aerial(s)) continue;
       const half = Rail.type(s.railType).width / 2 + 1, bb = G.bbox(Rail.geo(s).poly, half + 4 * step);
       rails.push([s, half, bb]);
       add(bb, null);
