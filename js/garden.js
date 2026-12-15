@@ -159,17 +159,13 @@
         }
       }
     }
-    // the street front: low and see-through, broken for the walk and the driveway
-    // (New York: the Outer Boroughs fence their small front yards in chain-link and wrought iron, row
-    // houses too; a brownstone's front garden has a low iron fence now and then)
-    // (Boston: the brick rows' front gardens are behind low cast iron, nearly always; the
-    // three-deckers' small yards behind chain-link or a low wall)
-    // (Washington rows: a low iron fence round almost every front yard, on public land the city calls the parking)
-    // (New Orleans: the Garden District's houses behind iron fences, nearly all of them)
-    const bbr = biome === 'bos-brick-rows' || biome === 'dc-rowhouse' || biome === 'nola-garden', btd = biome === 'bos-three-deckers';
-    const nyo = biome === 'nyc-outer-boroughs' || btd, nyb = biome === 'nyc-brownstone' || bbr;
-    if ((!party || nyo || nyb) && front >= 2.6 && rng() < (bbr ? 0.9 : nyo ? 0.7 : nyb ? 0.45 : grand ? 0.6 : colonial ? 0.45 : 0.28)) {
-      const style = btd ? weighted([['chain-link', 5], ['stone-wall', 2], ['wrought-iron', 1]]) : nyo ? weighted([['chain-link', 4], ['wrought-iron', 4], ['hedge-low', 1]]) : nyb ? 'wrought-iron'
+    // the street front: low and see-through, broken for the walk and the driveway. A regional pack
+    // may fence its front yards its own way (biome.frontFence: {share, styles: [[style, weight]]},
+    // row houses included): New York's and Boston's rows, Washington's, the Garden District's iron,
+    // the three-deckers' chain-link.
+    const ff = (MB.buildings && MB.buildings.biome(biome)) ? MB.buildings.biome(biome).frontFence : null;
+    if ((!party || ff) && front >= 2.6 && rng() < (ff ? ff.share : grand ? 0.6 : colonial ? 0.45 : 0.28)) {
+      const style = ff ? (ff.styles.length === 1 ? ff.styles[0][0] : weighted(ff.styles))
         : grand ? weighted([['stone-wall', 3], ['wrought-iron', 2], ['hedge-low', 2]])
         : colonial ? weighted([['picket', 5], ['wrought-iron', 2], ['stone-wall', 1.5], ['hedge-low', 1]])
           : weighted([['picket', 4], ['hedge-low', 2], ['split-rail', 1.5], ['ranch', 1]]);

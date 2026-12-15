@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 51;
+  const VERSION = 52;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -82,40 +82,48 @@
     for (const [o, n] of Object.entries(MB.defaults.renamed)) j = j.split('"' + n + '"').join('"' + o + '"');
     return JSON.parse(j);
   };
+  // A city's regional packs, as the defaults have them, added to a saved map's style library: the
+  // packs, every building type that fills one of them, their auto-zone presets. Nothing already
+  // there is touched (the map's own edits stay).
+  function addPacks(w, packs) {
+    const lib = w.styleLibrary;
+    if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
+    const d = MB.defaults.styleLibrary();
+    for (const b of d.biomes) if (packs.includes(b.id) && !lib.biomes.some((x) => x.id === b.id)) lib.biomes.push(b);
+    for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
+    if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+  }
   const MIGRATIONS = {
     // 33 -> 34: housing complexes in the suburban packs. High density housing takes runs of lots
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 51 -> 52: how a pack fences its front yards moved from code into the pack (biome.frontFence):
+    // the New York, Boston, Washington and Garden District packs saved before take the defaults'.
+    51(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes)) return;
+      const d = MB.defaults.styleLibrary();
+      for (const db of d.biomes) {
+        if (!db.frontFence) continue;
+        const b = lib.biomes.find((x) => x.id === db.id);
+        if (b && b.frontFence == null) b.frontFence = db.frontFence;
+      }
+    },
     // 50 -> 51: the New Orleans packs (French Quarter, Shotgun Neighbourhoods, Garden District &
     // Uptown), their building types and auto-zone presets. Nothing in the map uses them yet.
     50(w) {
-      const lib = w.styleLibrary;
-      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), packs = MB.defaults.nolaPacks;
-      for (const b of d.biomes) if (packs.includes(b.id) && !lib.biomes.some((x) => x.id === b.id)) lib.biomes.push(b);
-      for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
-      if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+      addPacks(w, MB.defaults.nolaPacks);
     },
     // 49 -> 50: the Chicago packs (Chicago Flats, Chicago Bungalow Belt, Chicago Loop & Lakefront),
     // their building types and auto-zone presets. Nothing in the map uses them yet.
     49(w) {
-      const lib = w.styleLibrary;
-      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), packs = MB.defaults.chicagoPacks;
-      for (const b of d.biomes) if (packs.includes(b.id) && !lib.biomes.some((x) => x.id === b.id)) lib.biomes.push(b);
-      for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
-      if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+      addPacks(w, MB.defaults.chicagoPacks);
     },
     // 48 -> 49: the DC packs (DC Rowhouse, DC Downtown, DC Federal City), their building types
     // and auto-zone presets, as the Boston packs. Nothing in the map uses them yet.
     48(w) {
-      const lib = w.styleLibrary;
-      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), packs = MB.defaults.dcPacks;
-      for (const b of d.biomes) if (packs.includes(b.id) && !lib.biomes.some((x) => x.id === b.id)) lib.biomes.push(b);
-      for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
-      if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+      addPacks(w, MB.defaults.dcPacks);
       MIGRATIONS[42](w); // and the DC landmark designs (a great domed hall, a temple memorial, an obelisk)
     },
     // 47 -> 48: the Boston landmark designs (a gold-domed statehouse, a granite obelisk, a brick
@@ -141,12 +149,7 @@
     // 45 -> 46: the Boston packs (Brick Rows, Three-Deckers, Downtown & Waterfront), their building
     // types and auto-zone presets, the same way as the Jackson packs. Nothing in the map uses them yet.
     45(w) {
-      const lib = w.styleLibrary;
-      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), packs = MB.defaults.bostonPacks;
-      for (const b of d.biomes) if (packs.includes(b.id) && !lib.biomes.some((x) => x.id === b.id)) lib.biomes.push(b);
-      for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
-      if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+      addPacks(w, MB.defaults.bostonPacks);
     },
     // 44 -> 45: Jackson grows taller. Types still at the floor counts they were built in take the
     // new ones (Town hotels, housing and offices to 4, Teton Village hotels to 8, condos to 7), and
@@ -206,12 +209,7 @@
     // 39 -> 40: the Jackson Hole packs (Jackson Town first), their building types and auto-zone
     // presets. Nothing in the map uses them yet, so nothing is laid out again.
     39(w) {
-      const lib = w.styleLibrary;
-      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), packs = MB.defaults.jacksonPacks;
-      for (const b of d.biomes) if (packs.includes(b.id) && !lib.biomes.some((x) => x.id === b.id)) lib.biomes.push(b);
-      for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
-      if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+      addPacks(w, MB.defaults.jacksonPacks);
     },
     // 38 -> 39: Manhattan's stepped towers, Art Deco crowns and cast-iron fronts. The New York types
     // as they were built in take the new fields (tiers, castIron, odds.decoCrown) where they have
@@ -289,12 +287,7 @@
     // Towers) and their building types, street trees and auto-zone presets. Nothing in the map uses
     // them yet, so nothing is laid out again.
     34(w) {
-      const lib = w.styleLibrary;
-      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
-      const d = MB.defaults.styleLibrary(), packs = MB.defaults.nycPacks;
-      for (const b of d.biomes) if (packs.includes(b.id) && !lib.biomes.some((x) => x.id === b.id)) lib.biomes.push(b);
-      for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
-      if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+      addPacks(w, MB.defaults.nycPacks);
     },
     33(w) {
       const lib = w.styleLibrary;

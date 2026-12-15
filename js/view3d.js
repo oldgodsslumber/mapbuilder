@@ -4089,6 +4089,30 @@
   // ground one, stairs zigzagging between them and a drop ladder hanging under the lowest. One on a
   // narrow front, two on a wide one. Far off (lowDetail) just the balconies.
   const IRON = [[0x1f2124, 5], [0x2b3a30, 2], [0x3b2a26, 1], [0x3a3d42, 1]];
+  // One wall of a footprint as a frame of its own: u along it from corner i, d out from it.
+  // box(u, d, z, hu, hz, hd, k) puts a box there turned with the wall (k defaults to k0).
+  function wallFrame(geo, fp, i, k0) {
+    const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
+    const at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d];
+    const box = (u, d, z, hu, hz, hd, k) => { const c = at(u, d); geo.box(c[0], z, -c[1], hu, hz, hd, ang, k || k0); };
+    return { p, len, tx, ty, nx, ny, ang, at, box };
+  }
+  // A railing along a balcony or gallery front from u0 to u1, d out from the wall, its deck at z: a
+  // top rail h up, a bottom rail, close bars (gap apart, half-thick bar), and the same back to the
+  // wall at both ends (depth D). Timber balconies give a thicker bar and a wider gap.
+  function deckRailing(box, u0, u1, d, z, h, gap, bar, D, k) {
+    const W = u1 - u0, mid = (u0 + u1) / 2;
+    box(mid, d, z + h, W / 2, 0.04, 0.05, k);
+    box(mid, d, z + 0.15, W / 2, 0.03, 0.03, k);
+    const nb = Math.max(4, Math.round(W / gap));
+    for (let j = 0; j <= nb; j++) box(u0 + (W * j) / nb, d, z + h / 2 + 0.07, bar, h / 2 - 0.07, bar, k);
+    for (const u of [u0, u1]) {
+      box(u, D / 2, z + h, 0.03, 0.04, D / 2, k);
+      const ns = Math.max(2, Math.round(D / gap));
+      for (let j = 1; j < ns; j++) box(u, (D * j) / ns, z + h / 2 + 0.07, bar, h / 2 - 0.07, bar, k);
+    }
+  }
   // A mountain lodge's balconies (feature 'balconies'): on the front and back walls, one at every
   // floor above the ground, nearly the width of the wall: a plank ledge on timber brackets with a
   // timber rail and square balusters.
@@ -4096,30 +4120,20 @@
     const rng = B.rng(b.seed, 'balconies'), wood = col(B.pick(rng, [{ v: 0x6a5341, w: 3 }, { v: 0x7a5f48, w: 2 }, { v: 0x4a3a2c, w: 1 }]));
     const fd = r.frontDir || [0, 0], D = 1.5, rail = 1.05;
     for (let i = 0; i < fp.length; i++) {
-      const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const fr = wallFrame(geo, fp, i, wood), { len, nx, ny, box, at } = fr;
       if (len < 4) continue;
-      const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, dot = nx * fd[0] + ny * fd[1];
-      if (Math.abs(dot) < 0.7) continue; // the front and the back
-      const ang = Math.atan2(-ty, tx), at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d];
-      const box = (u, d, z, hu, hz, hd, k) => {
-        const c = at(u, d);
-        geo.box(c[0], z, -c[1], hu, hz, hd, ang, k || wood);
-      };
+      if (Math.abs(nx * fd[0] + ny * fd[1]) < 0.7) continue; // the front and the back
       const u0 = 0.6, u1 = len - 0.6, W = u1 - u0, mid = len / 2;
       for (let f = 1; f < r.floors; f++) {
         const zf = z0 + f * fh - 0.08;
         if (zf > top - 1.4) break;
         box(mid, D / 2, zf, W / 2, 0.08, D / 2); // the ledge
         if (lowDetail) continue;
-        box(mid, D - 0.05, zf + rail, W / 2, 0.06, 0.06); // the top rail
-        box(mid, D - 0.05, zf + 0.18, W / 2, 0.04, 0.04);
-        for (const u of [u0 + 0.06, u1 - 0.06]) box(u, D / 2, zf + rail, 0.06, 0.06, D / 2);
-        const nb = Math.max(2, Math.round(W / 0.35));
-        for (let j = 0; j <= nb; j++) box(u0 + 0.06 + ((W - 0.12) * j) / nb, D - 0.05, zf + rail / 2 + 0.05, 0.035, rail / 2 - 0.05, 0.035);
+        deckRailing(box, u0 + 0.06, u1 - 0.06, D - 0.05, zf, rail, 0.35, 0.035, D, wood);
         for (let j = 0, m = Math.max(2, Math.round(W / 2.4)); j <= m; j++) {
           // a bracket under the ledge: a diagonal brace back to the wall
-          const u = u0 + 0.2 + ((W - 0.4) * j) / m, a = at(u, 0.05), c = at(u, D - 0.15);
-          beam(geo, [a[0], a[1], zf - 0.9], [c[0], c[1], zf - 0.1], 0.12, 0.12, wood);
+          const u = u0 + 0.2 + ((W - 0.4) * j) / m, a2 = at(u, 0.05), c = at(u, D - 0.15);
+          beam(geo, [a2[0], a2[1], zf - 0.9], [c[0], c[1], zf - 0.1], 0.12, 0.12, wood);
         }
       }
     }
@@ -4171,34 +4185,20 @@
   function ironGallery(geo, b, r, fp, z0, zG, fh, top, roofK) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
-    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (len < 3) return;
-    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
     const iron = col(B.pick(B.rng(b.seed, 'iron'), IRON.map(([v, w]) => ({ v, w })))), deckK = col(0x6a6256);
+    const { len, box } = wallFrame(geo, fp, fi, iron);
+    if (len < 3) return;
     const D = 2.7, decks = Math.max(1, r.galleryDecks || 1), roofZ = Math.min(top - 0.1, z0 + (decks + 1) * fh - 0.25);
-    const at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d];
-    const box = (u, d, z, hu, hz, hd, k) => { const c = at(u, d); geo.box(c[0], z, -c[1], hu, hz, hd, ang, k || iron); };
     const mid = len / 2, hw = len / 2;
     // the columns, from the sidewalk to the roof
     const nc = Math.max(2, Math.round(len / 3.2) + 1);
-    for (let j = 0; j < nc; j++) {
-      const u = 0.12 + ((len - 0.24) * j) / (nc - 1);
-      box(u, D - 0.12, (zG + roofZ) / 2, 0.06, (roofZ - zG) / 2, 0.06);
-    }
+    for (let j = 0; j < nc; j++) box(0.12 + ((len - 0.24) * j) / (nc - 1), D - 0.12, (zG + roofZ) / 2, 0.06, (roofZ - zG) / 2, 0.06);
     for (let f = 1; f <= decks; f++) {
       const zf = z0 + f * fh - 0.1;
       if (zf > roofZ - 1.5) break;
       box(mid, D / 2, zf, hw, 0.09, D / 2, deckK); // the deck
       box(mid, D - 0.08, zf - 0.32, hw, 0.22, 0.015); // the lace under it
-      if (lowDetail) continue;
-      box(mid, D - 0.1, zf + 1.0, hw, 0.04, 0.05); // the railing's top rail
-      box(mid, D - 0.1, zf + 0.15, hw, 0.03, 0.03);
-      const nb = Math.max(4, Math.round(len / 0.16));
-      for (let j = 0; j <= nb; j++) box(0.1 + ((len - 0.2) * j) / nb, D - 0.1, zf + 0.57, 0.012, 0.43, 0.012);
-      for (const u of [0.1, len - 0.1]) {
-        box(u, D / 2, zf + 1.0, 0.03, 0.04, D / 2); // the end rails, back to the wall
-        for (let j = 1; j < 14; j++) box(u, (D * j) / 14, zf + 0.57, 0.012, 0.43, 0.012);
-      }
+      if (!lowDetail) deckRailing(box, 0.1, len - 0.1, D - 0.1, zf, 1.0, 0.16, 0.012, D, iron);
     }
     box(mid, D / 2, roofZ, hw + 0.05, 0.06, D / 2 + 0.05, roofK || col(0x5a5d62)); // the roof
     box(mid, D, roofZ - 0.05, hw + 0.05, 0.1, 0.03); // its iron edge
@@ -4209,26 +4209,17 @@
   function ironBalcony(geo, b, r, fp, z0, fh, top) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
-    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (len < 3) return;
-    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
     const iron = col(B.pick(B.rng(b.seed, 'iron'), IRON.map(([v, w]) => ({ v, w }))));
-    const D = 1.0, at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d];
-    const box = (u, d, z, hu, hz, hd, k) => { const c = at(u, d); geo.box(c[0], z, -c[1], hu, hz, hd, ang, k || iron); };
-    const u0 = 0.3, u1 = len - 0.3, W = u1 - u0, mid = len / 2;
+    const { len, box, at } = wallFrame(geo, fp, fi, iron);
+    if (len < 3) return;
+    const D = 1.0, u0 = 0.3, u1 = len - 0.3, W = u1 - u0, mid = len / 2;
     const levels = r.floors >= 3 && B.rng(b.seed, 'iron-balcony')() < 0.4 ? 2 : 1;
     for (let f = 1; f <= levels; f++) {
       const zf = z0 + f * fh - 0.08;
       if (zf > top - 1.4) break;
       box(mid, D / 2, zf, W / 2, 0.07, D / 2, shadeRgb(iron, 1.3));
       if (lowDetail) continue;
-      box(mid, D - 0.05, zf + 1.0, W / 2, 0.035, 0.04);
-      const nb = Math.max(4, Math.round(W / 0.16));
-      for (let j = 0; j <= nb; j++) box(u0 + (W * j) / nb, D - 0.05, zf + 0.53, 0.012, 0.45, 0.012);
-      for (const u of [u0, u1]) {
-        box(u, D / 2, zf + 1.0, 0.03, 0.035, D / 2);
-        for (let j = 1; j < 6; j++) box(u, (D * j) / 6, zf + 0.53, 0.012, 0.45, 0.012);
-      }
+      deckRailing(box, u0, u1, D - 0.05, zf, 0.98, 0.16, 0.012, D, iron);
       for (let j = 0, m = Math.max(2, Math.round(W / 1.6)); j <= m; j++) {
         const u = u0 + 0.1 + ((W - 0.2) * j) / m, a = at(u, 0.02), c = at(u, D * 0.7);
         beam(geo, [a[0], a[1], zf - 0.5], [c[0], c[1], zf - 0.06], 0.04, 0.04, iron);
@@ -4238,16 +4229,10 @@
   function fireEscapes(geo, b, r, fp, z0, fh, top) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
-    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (len < 5) return;
-    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
     const rng = B.rng(b.seed, 'fire-escape'), k = col(B.pick(rng, IRON.map(([v, w]) => ({ v, w }))));
+    const { p, len, tx, ty, nx, ny, ang, at, box } = wallFrame(geo, fp, fi, k); // u along the wall, d out from it
+    if (len < 5) return;
     const n = len >= 18 ? 2 : 1, W = Math.min(4.8, len * (n === 2 ? 0.3 : 0.55)), D = 1.1, rail = 0.95, bar = 0.025;
-    const at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d]; // u along the wall, d out from it
-    const box = (u, d, z, hu, hz, hd) => {
-      const c = at(u, d);
-      geo.box(c[0], z, -c[1], hu, hz, hd, ang, k);
-    };
     const ribbon = (a, b2, c, d) => {
       // a flight of stairs: a slanted strip seen from both sides
       geo.quad(a, b2, c, d, k);

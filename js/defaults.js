@@ -265,6 +265,8 @@
     const [use, density] = ud.split('/');
     return { use, density, w: w ? +w : 1 };
   });
+  // a regional pack's fills: F's list with every entry kept to the pack
+  const PF = (biome) => (s) => F(s).map((f) => Object.assign(f, { biome }));
   const T = (o) => Object.assign({ floorHeight: 3.2, wallMaterials: null, roofTypes: null, windowStyles: null, yardTrees: [0, 0], notch: 0, stepBack: false }, o);
   const buildingTypes = [
     T({ id: 'single-family', name: 'Single-family house', fills: F('residential/low:6,residential/medium:3'), floors: [1, 2], floorHeight: 3.0, setbacks: { front: 7, side: 2.5, rear: 9 }, driveway: 3.5, maxWidth: 15, maxDepth: 12, roofTypes: ['gable', 'hip', 'gambrel', 'flat', 'shed'], yardTrees: [0, 3], notch: 0.35 }),
@@ -325,7 +327,7 @@
   // hulls up on stands and a sailboat on its cradle; a builder a long shed with lumber stacked and a
   // hull taking shape outside; a storage yard rows of boats on stands and trailers, winter-wrapped
   // ones and a dinghy rack, round a small shed. Garages here are shingled or clapboarded workshops.
-  const OT = (s) => F(s).map((f) => Object.assign(f, { biome: 'northeast-colonial' }));
+  const OT = PF('northeast-colonial');
   buildingTypes.push(
     T({ id: 'boat-shop', name: 'Boat repair shop', character: 'boatshop', coast: true, fills: OT('industrial/low:4,industrial/medium:4,industrial/high:2'), floors: [1, 1], floorHeight: 6.2, setbacks: { front: 8, side: 2.5, rear: 3 }, driveway: 0, minWidth: 10, maxWidth: 15, minDepth: 15, maxDepth: 24, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
     T({ id: 'boatbuilder', name: 'Wooden boat builder', character: 'boatbuild', coast: true, fills: OT('industrial/low:2,industrial/medium:3,industrial/high:2'), floors: [1, 1], floorHeight: 5.4, setbacks: { front: 8, side: 2.5, rear: 3 }, driveway: 0, minWidth: 9, maxWidth: 13, minDepth: 20, maxDepth: 32, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['shingle', 'clapboard'] }),
@@ -360,7 +362,7 @@
   // Cape Cods and shingle cottages on the side streets, sea captains' houses (now and then a widow's
   // walk, the cupola) on the better ones, big Shingle Style summer "cottages" on the estates, and in
   // the denser parts the two- and three-family houses (gable end to the street, a porch on every floor).
-  const CNE = (s) => F(s).map((f) => Object.assign(f, { biome: 'coastal-new-england' }));
+  const CNE = PF('coastal-new-england');
   buildingTypes.push(
     T({ id: 'cne-shingle-estate', name: 'Shingle Style cottage (Coastal NE)', grand: true, fills: CNE('residential/estate:3'), floors: [2, 3], tallShare: 0.4, floorHeight: 3.2, setbacks: { front: 12, side: 6, rear: 14 }, driveway: 4, minWidth: 20, maxWidth: 28, minDepth: 12, maxDepth: 16, wings: 0.8, roofTypes: ['gambrel', 'cross-gable', 'gable'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['shingle'], yardTrees: [3, 7], notch: 0.5, odds: { porch: 0.95, chimney: 0.9, dormers: 0.6 }, porchKinds: [['full', 4], ['door', 1]] }),
     T({ id: 'cne-captains-mansion', name: "Sea captain's mansion (Coastal NE)", grand: true, fills: CNE('residential/estate:2'), floors: [2, 3], tallShare: 0.6, floorHeight: 3.4, setbacks: { front: 9, side: 5, rear: 12 }, driveway: 4, minWidth: 15, maxWidth: 20, minDepth: 12, maxDepth: 15, wings: 0.5, roofTypes: ['hip', 'gable'], windowStyles: ['double-hung-6over6'], wallMaterials: ['clapboard', 'brick'], yardTrees: [2, 5], notch: 0, odds: { porch: 0.5, chimney: 0.95, cupola: 0.6 }, porchKinds: [['door', 3], ['full', 1]] }),
@@ -483,6 +485,7 @@
   biomes.push(
     {
       id: 'nyc-brownstone', name: 'NYC Brownstone & Prewar', color: '#7a4a3a',
+      frontFence: { share: 0.45, styles: [['wrought-iron', 1]] },
       lots: {
         residential: { estate: [8.5, 30], low: [6.5, 30], medium: [6, 30], high: [12, 30] },
         commercial: { low: [7.5, 28], medium: [10, 28], high: [30, 40] },
@@ -500,6 +503,7 @@
     },
     {
       id: 'nyc-outer-boroughs', name: 'NYC Outer Boroughs', color: '#b08a5a',
+      frontFence: { share: 0.7, styles: [['chain-link', 4], ['wrought-iron', 4], ['hedge-low', 1]] },
       lots: {
         residential: { estate: [16, 36], low: [11, 30], medium: [6.5, 30], high: [30, 36] },
         commercial: { low: [7.5, 26], medium: [9, 28], high: [20, 30] },
@@ -533,9 +537,9 @@
       treeSpecies: W('honey-locust:5,london-plane:3,ginkgo:2'),
     },
   );
-  const NYB = (s) => F(s).map((f) => Object.assign(f, { biome: 'nyc-brownstone' }));
-  const NYO = (s) => F(s).map((f) => Object.assign(f, { biome: 'nyc-outer-boroughs' }));
-  const NYT = (s) => F(s).map((f) => Object.assign(f, { biome: 'nyc-manhattan-towers' }));
+  const NYB = PF('nyc-brownstone');
+  const NYO = PF('nyc-outer-boroughs');
+  const NYT = PF('nyc-manhattan-towers');
   const NYC_SHOPS = W('general:3,pizza:2,cleaners:2,takeout:2,salon:2,liquor,phones,nails,books');
   // (no minWidth: a row house is as wide as its lot, wall to wall with the next; flush: the whole
   // row on one building line, none set back a little more than the next)
@@ -616,7 +620,7 @@
     trimColors: W('#4a3a2c:3,#5a2f28:2,#2f4a3a:2,#8a6a4a:2'),
     treeSpecies: W('blue-spruce:3,narrowleaf-cottonwood:3,quaking-aspen:3,lodgepole-pine:1'),
   });
-  const JHT = (s) => F(s).map((f) => Object.assign(f, { biome: 'jh-town' }));
+  const JHT = PF('jh-town');
   const JH_SHOPS = W('gallery:4,outfitter:4,general:2,gifts:3,books,icecream');
   // a Western store (falseFront: the street wall carried up square past the gable; a covered
   // boardwalk across its front, wall to wall with the next store's)
@@ -665,7 +669,7 @@
     treeSpecies: W('narrowleaf-cottonwood:3,quaking-aspen:3,willow:2,lodgepole-pine:1,douglas-fir:1'),
     shrubSpecies: W('sagebrush:6,willow:1'),
   });
-  const JHV = (s) => F(s).map((f) => Object.assign(f, { biome: 'jh-valley' }));
+  const JHV = PF('jh-valley');
   buildingTypes.push(
     T({ id: 'jhv-homestead', name: 'Homestead cabin (Valley)', fills: JHV('residential/low:4'), floors: [1, 2], tallShare: 0.3, floorHeight: 2.9, setbacks: { front: 18, side: 8, rear: 12 }, driveway: 3, minWidth: 7, maxWidth: 11, minDepth: 7, maxDepth: 10, roofTypes: ['gable'], windowStyles: ['double-hung-1over1'], wallMaterials: ['log'], yardTrees: [0, 2], notch: 0.3, porchKinds: [['full', 2], ['door', 1]], odds: { porch: 0.7, chimney: 0.8 } }),
     T({ id: 'jhv-ranch-house', name: 'Ranch house (Valley)', fills: JHV('residential/low:2,residential/medium:4'), floors: [1, 1], floorHeight: 2.9, setbacks: { front: 12, side: 5, rear: 10 }, driveway: 3.2, minWidth: 12, maxWidth: 18, minDepth: 8, maxDepth: 11, roofTypes: ['gable', 'cross-gable'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['board-and-batten', 'log', 'wood-siding'], yardTrees: [1, 3], notch: 0.5, porchKinds: [['full', 1], ['door', 2]], odds: { porch: 0.5, chimney: 0.6 } }),
@@ -706,7 +710,7 @@
     treeSpecies: W('lodgepole-pine:3,engelmann-spruce:3,subalpine-fir:3,quaking-aspen:2'),
     shrubSpecies: W('huckleberry:3,willow:2,sagebrush:1'),
   });
-  const JTV = (s) => F(s).map((f) => Object.assign(f, { biome: 'jh-village' }));
+  const JTV = PF('jh-village');
   // a lodge's look: a stone base, cedar above, deep bracketed eaves
   const LODGE = { stoneBase: 1, deepEaves: true, roofTypes: ['gable', 'cross-gable'], windowStyles: ['casement', 'picture'], wallMaterials: ['wood-siding', 'board-and-batten', 'log'] };
   buildingTypes.push(
@@ -763,6 +767,7 @@
   biomes.push(
     {
       id: 'bos-brick-rows', name: 'Boston Brick Rows', color: '#8a4a3a',
+      frontFence: { share: 0.9, styles: [['wrought-iron', 1]] },
       lots: {
         residential: { estate: [12, 34], low: [7.6, 34], medium: [6.5, 27], high: [15, 34] },
         commercial: { low: [7.6, 27], medium: [8, 30], high: [24, 34] },
@@ -782,6 +787,7 @@
     },
     {
       id: 'bos-three-deckers', name: 'Boston Three-Deckers', color: '#a9b89a',
+      frontFence: { share: 0.7, styles: [['chain-link', 5], ['stone-wall', 2], ['wrought-iron', 1]] },
       lots: {
         residential: { estate: [20, 40], low: [12, 30], medium: [12, 30], high: [30, 36] },
         commercial: { low: [9, 24], medium: [15, 28], high: [24, 32] },
@@ -816,9 +822,9 @@
       streetLamps: 'acorn', sidewalks: 'brick',
     },
   );
-  const BBR = (s) => F(s).map((f) => Object.assign(f, { biome: 'bos-brick-rows' }));
-  const BTD = (s) => F(s).map((f) => Object.assign(f, { biome: 'bos-three-deckers' }));
-  const BDT = (s) => F(s).map((f) => Object.assign(f, { biome: 'bos-downtown' }));
+  const BBR = PF('bos-brick-rows');
+  const BTD = PF('bos-three-deckers');
+  const BDT = PF('bos-downtown');
   const BOS_SHOPS = W('general:3,gallery:2,books:2,gifts:2,salon,liquor,cleaners');
   const DECKER_SHOPS = W('general:3,pizza:2,takeout:2,cleaners:2,liquor,salon,nails');
   const NORTH_END_SHOPS = W('pizza:3,takeout:2,general:2,icecream:2,seafood');
@@ -920,6 +926,7 @@
   biomes.push(
     {
       id: 'dc-rowhouse', name: 'DC Rowhouse', color: '#9a3f33',
+      frontFence: { share: 0.9, styles: [['wrought-iron', 1]] },
       lots: {
         residential: { estate: [18, 40], low: [15, 40], medium: [6, 30], high: [36, 40] },
         commercial: { low: [6, 30], medium: [8, 30], high: [28, 36] },
@@ -974,9 +981,9 @@
       streetLamps: 'globe',
     },
   );
-  const DCR = (s) => F(s).map((f) => Object.assign(f, { biome: 'dc-rowhouse' }));
-  const DCD = (s) => F(s).map((f) => Object.assign(f, { biome: 'dc-downtown' }));
-  const DCF = (s) => F(s).map((f) => Object.assign(f, { biome: 'dc-federal' }));
+  const DCR = PF('dc-rowhouse');
+  const DCD = PF('dc-downtown');
+  const DCF = PF('dc-federal');
   const DC_SHOPS = W('general:3,takeout:2,cleaners:2,salon:2,liquor,books,gallery');
   // a Washington row: wall to wall behind a front yard (the public "parking"), an English basement
   // half sunk, a low stoop, a projecting bay up one side of most fronts
@@ -1134,9 +1141,9 @@
       streetLamps: 'cobra',
     },
   );
-  const CHF = (s) => F(s).map((f) => Object.assign(f, { biome: 'chi-flats' }));
-  const CHB = (s) => F(s).map((f) => Object.assign(f, { biome: 'chi-bungalow' }));
-  const CHL = (s) => F(s).map((f) => Object.assign(f, { biome: 'chi-loop' }));
+  const CHF = PF('chi-flats');
+  const CHB = PF('chi-bungalow');
+  const CHL = PF('chi-loop');
   const CHI_SHOPS = W('general:4,liquor:3,takeout:2,cleaners:2,salon:2,pizza,tax');
   // a Chicago flat: standing alone across a gangway (no street wall), behind a front yard, on a
   // raised basement with stairs up to the first floor
@@ -1278,6 +1285,7 @@
     },
     {
       id: 'nola-garden', name: 'NOLA Garden District & Uptown', color: '#5a8a5a',
+      frontFence: { share: 0.9, styles: [['wrought-iron', 1]] },
       lots: {
         residential: { estate: [30, 45], low: [15, 37], medium: [12, 37], high: [18, 37] },
         commercial: { low: [9, 30], medium: [12, 30], high: [40, 50] },
@@ -1296,9 +1304,9 @@
       sidewalks: 'brick',
     },
   );
-  const NFQ = (s) => F(s).map((f) => Object.assign(f, { biome: 'nola-quarter' }));
-  const NSG = (s) => F(s).map((f) => Object.assign(f, { biome: 'nola-shotgun' }));
-  const NGD = (s) => F(s).map((f) => Object.assign(f, { biome: 'nola-garden' }));
+  const NFQ = PF('nola-quarter');
+  const NSG = PF('nola-shotgun');
+  const NGD = PF('nola-garden');
   const NOLA_SHOPS = W('gifts:3,antique:3,gallery:2,books,icecream,boutique');
   const NOLA_CORNER = W('general:4,takeout:2,cleaners,liquor');
   // the Quarter: wall to wall at the sidewalk, no yards, shutters on everything
