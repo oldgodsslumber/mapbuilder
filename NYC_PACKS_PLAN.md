@@ -1,0 +1,110 @@
+# New York City regional packs — plan
+
+Status: **recommendations, nothing built** (2026-12-14). Parked until the user picks it up. Meant to be
+built on the time periods foundation (TIME_PERIODS_PLAN.md), so every piece is dated from the start
+and one pack serves a 1920s game and a modern map alike.
+
+Generic to the architecture: no real buildings or businesses are named or modelled.
+
+## What the engine already has
+
+Row houses (`rowHouse`), stoops, cornices, mansard roofs, upper floors set back (`stepBack`),
+walk-ups, shopfronts, awnings, elevated track (levels.js). Missing: fire escapes, rooftop water
+towers, cast-iron fronts, courtyard (U and E) footprints, areaways, garage-under row houses, shops
+under an elevated line.
+
+## 1. NYC Brownstone & Prewar (first)
+
+Rowhouse-and-apartment New York: Park Slope, Harlem, the Upper West Side, the Village. The most
+recognisable look, unlike any pack there now, and at its height in the 1920s and 30s.
+
+**Look**
+- Walls: brownstone (new wall material: dark chocolate-red sandstone), red and orange brick,
+  limestone; buff and grey brick for the prewar blocks.
+- Roofs: almost all flat behind a heavy cornice; some mansards on Second Empire rows.
+- Windows: tall 1-over-1 and 2-over-2 sashes, arched heads on Italianate rows, bays on Neo-Grec
+  and Queen Anne rows.
+- Trim: dark painted cornices (black, deep green, oxblood); cream or brownstone lintels.
+- Street trees: London plane, honey locust, pin oak, ginkgo, little-leaf linden (plane, ginkgo
+  and linden are new species); elm before about 1970.
+
+**Lots (frontage × depth, m):** row house 6 × 30 (20 × 100 ft); walk-up 7.5–15 frontage; prewar
+apartment block 30–60 frontage.
+
+**Buildings by zone** (years are construction periods)
+
+| Zone | Buildings |
+|---|---|
+| Residential medium | Brownstone row house, 4 storeys on a high stoop, garden level half down (1850–1890); Italianate row house, arched windows, bracketed cornice (1850–1875); Neo-Grec row house, angular lintels, some bays (1870–1890) |
+| Residential high | Tenement walk-up, 5–6 storeys, fire escapes on the front, a shop below half the time (1870–1930; the 1901 law version from 1901); prewar elevator apartments, 9–15 storeys, limestone base, top floors set back, a water tower (1905–1940) |
+| Residential estate | Mansion row, 5 storeys, limestone, wider lots (1885–1915) |
+| Commercial low and medium | Corner store under a walk-up; shop row under apartments with awnings (roll-down gates from mid-century), trades: deli, laundry, pizza, dry cleaner, hardware (trades dated) |
+| Commercial high | Department-store block, 6–8 storeys (1890–1930) |
+| Office | Loft building, 6–10 storeys, big windows, freight doors on the side street (1880–1930) |
+| Industrial | Brick warehouse with loading bays; garage or body shop (1910 on); self-storage in a converted warehouse (1980 on) |
+
+**Engine work**
+- Fire escapes: ladders and balconies on walk-up fronts.
+- Rooftop water towers on taller buildings.
+- Areaways: the sunken garden-level entry beside the stoop, behind an iron railing.
+- Courtyard footprints for prewar apartment blocks.
+- Street-wall rule: the whole block flush to the sidewalk with no side gaps, for every type in the
+  pack (row houses already do this).
+
+## 2. Outer Boroughs (second)
+
+Queens, the Bronx, Staten Island, south Brooklyn: lower, car-oriented. Pairs with pack 1 at their
+edge. With time periods it grows: in the 1920s much of it was mid-boom, new garden apartments
+beside frame houses with empty lots and old farms at the edge; garage-under rows and siding come
+after the war.
+
+**Look**
+- Walls: tan, brown and red brick; aluminium (1945 on) and vinyl (1960 on) siding; some stucco;
+  Tudor half-timbering on a share of houses (new wall material).
+- Roofs: flat on brick rows, gable and hip on detached houses.
+- Windows: 1-over-1 replacements, picture windows (postwar), awnings over windows.
+- Front yards: small, behind chain-link or wrought iron; paved front gardens on some.
+- Street trees: London plane, maple, pin oak; Callery pear from the 1960s.
+
+**Lots (m):** attached rows 5.5 × 30, semi-detached 7.5 × 30, detached 10–12 × 30, garden
+apartments 60–90 frontage.
+
+**Buildings by zone**
+
+| Zone | Buildings |
+|---|---|
+| Residential low | Detached frame house, 2 storeys, porch or stoop, drive to a garage behind (1900 on) |
+| Residential medium | Attached brick row with a garage under it, drive down to it, living floors above (1945 on); semi-detached two-family, pairs sharing a wall, Tudor gables on some (1920–1960) |
+| Residential high | Six-storey brick apartment building with a courtyard, fire escapes and a water tower (1920–1960); garden apartments, 3–4 storeys round a planted court (1917–1940) |
+| Commercial low and medium | Taxpayer row, 1–2 storey shops, apartments over some (1920 on); diner (1930 on); car wash (1950 on) |
+| Commercial high | Avenue shopping block, 2–4 storeys |
+| Office | Medical office in a converted house; 3–5 storey professional building |
+| Industrial | Auto-repair row (1920 on), wholesale warehouse, bus depot |
+
+**Engine work**
+- Attached houses with a garage under them, and the shared driveway (furniture rules of its own).
+- An elevated subway over a commercial strip: shops facing the street under the track, pillars
+  along the kerb.
+- Tudor half-timbering as a wall material.
+- Front-yard fences: chain-link and wrought iron on short frontages.
+
+## 3. Manhattan Towers (optional, later)
+
+The current Dense downtown pack is generic glass; New York's core is not. The 1920s and 30s are
+when much of it went up.
+
+- Setback towers: the 1916 zoning envelope, stepping back as they rise (1916–1961).
+- Art Deco towers: limestone or brick, a crown at the top (1925–1940).
+- Cast-iron loft blocks: 5–6 storeys, columned fronts (1850–1890).
+- Postwar office slabs with plazas at the base (1958 on).
+- Engine work: cast-iron fronts, and several stepped setbacks at set heights (one setback today).
+
+## Order
+
+1. Time periods foundation (TIME_PERIODS_PLAN.md, steps 1–2).
+2. Brownstone & Prewar: most of what it needs exists; new work is fire escapes, water towers,
+   areaways, courtyards, brownstone.
+3. Period streets (TIME_PERIODS_PLAN.md step 4).
+4. Outer Boroughs: reuses fire escapes, water towers, courtyards and trees from pack 1; adds
+   garage-under rows and shops under the elevated line.
+5. Manhattan Towers if a skyline is wanted.
