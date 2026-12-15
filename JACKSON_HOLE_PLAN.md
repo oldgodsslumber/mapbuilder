@@ -182,6 +182,10 @@ between, lifting towers until the cable keeps 8 m over the ground. The export gi
 antlers piled into a round arch over a walk), and the ready-made design "Town Square antler arch"
 (5.5 m high, a 3.8 m opening) is in every map. Place four of them at the corners of a park.
 
+Better GFX (2026-12-15): terminals are built as buildings (board-and-batten over fieldstone,
+standing-seam roof, doors and windows); within the close radius the towers, cable, cabins and
+antlers are drawn in full detail (CLOSE_DETAIL_PLAN.md, js/close-structures.js).
+
 All three packs are built, with their extras.
 
 ## Sources

@@ -1,0 +1,200 @@
+# Building a regional pack — guidebook
+
+Read this before planning or building any new regional pack. It collects what the Coastal New
+England, New York and Jackson Hole packs taught: the research to do, how much detail a pack needs,
+the small things that make a place read as itself, and the engine, test and Better GFX work that got
+asked for later because it wasn't done the first time. Do it all up front.
+
+Words: say "regional pack" to the user, never "biome". The data keys are still `biome*`
+(`styleLibrary.biomes`, `biome:` on types and presets).
+
+## 1. The order of work
+
+1. **Research** (section 2). Write the findings into a plan file, `<REGION>_PACK_PLAN.md`, in the
+   format of section 3.
+2. **Show the plan** to the user before building: the zone table, the lot sizes, the engine work,
+   the order. Changes are cheap here and expensive later.
+3. **Build in phases**, one pack or one block of zones per phase. Each phase is: data, engine work,
+   migration, test, screenshots, suite, push.
+4. **Extras last but not forgotten**: the landmarks, the transport, the signature props. A place's
+   icons (antler arches, the tram, a water tower, a fish pier) are what the user checks first.
+5. **Better GFX pass** for everything new (section 7). Not optional: the user will look at it up close.
+
+## 2. Research
+
+What to find, for each pack:
+
+- **Distinct built landscapes.** A region is usually two or three looks a few miles apart (Jackson:
+  Western town square, ski village, ranch valley; New York: brownstone rows, outer boroughs,
+  towers). Each becomes its own pack, paired at their edges.
+- **Why it looks that way.** Zoning and design rules (Jackson's town code keeps buildings low and
+  requires covered boardwalks), climate (steep metal roofs to shed snow, stone bases), materials to
+  hand, building eras. The rule behind a look tells you which flags to set.
+- **The palette:** wall materials and colours, roof forms, roof materials and colours, window
+  styles, trim colours. Real colour ranges, weighted by how common they are.
+- **Street trees and wild trees** by species, with what they look like (lodgepole: tall bare pole,
+  short narrow crown; aspen: white bark, in clumps). Check which exist in the tree library; plan the
+  missing ones.
+- **Lot sizes** from the real platting (feet → metres), then see section 5: we scale them down.
+- **Every building type, by zone** (section 4), with construction years for time periods.
+- **The icons:** landmarks, transport, signature props, the one thing a local would say is missing.
+- **Fences, surfaces, street furniture** (buck-and-rail, boardwalks, picket fences, areaways).
+- **Sources:** list them at the end of the plan with URLs. Prefer government planning pages, NPS
+  and state historic surveys, design guidelines. Name no real businesses; model no real buildings.
+  Generic to the architecture.
+
+## 3. Plan format
+
+Copy the shape of JACKSON_HOLE_PLAN.md and NYC_PACKS_PLAN.md:
+
+- One paragraph: what the region is and why no existing pack covers it.
+- **What the engine already has**: materials, roofs, trees, features, flags you can reuse. Grep
+  defaults.js and view3d.js; don't assume.
+- Per pack: **Look** (walls, roofs, windows, trim, street trees), **Lots**, **Buildings by zone**
+  (a table covering every zone), **Engine work** (new flags, features, props, materials).
+- **Trees to add**, **Time periods** (which buildings exist when), **Order**, **Sources**.
+- After building, an **As built** section per step: save version, new flags and what they do,
+  anything that differs from the plan and why (dude ranches went in as farms because they needed the
+  farm layout).
+
+## 4. Level of detail: cover every zone
+
+A pack has to fill all 13 zones, with at least two or three types per zone so a street doesn't
+repeat:
+
+| Use | Densities |
+|---|---|
+| residential | estate, low, medium, high |
+| commercial | low, medium, high |
+| office | low, medium, high |
+| industrial | low, medium, high |
+
+For each type set, in `T()`: fills (with the pack's fill helper, e.g. `JHT('residential/low:4')`),
+floors and `tallShare`, `floorHeight`, setbacks, min/max width and depth, roof types, window styles,
+wall materials, `yardTrees`, porch kinds, odds (porch, chimney, dormers, cupola, balconies,
+fireEscape, waterTower), and the flags that make it read right (`streetWall`, `flush`, `falseFront`,
+`stoneBase`, `deepEaves`, `cornice`, `foundation`, `areaway`, `court`, `grand`, `wings`,
+`bigLot`/`minLot`, `waterfront`). Businesses get trades with sign colours and shop interiors.
+
+Also every pack needs:
+- the pack entry itself: lots, wall/roof/window/trim palettes, `treeSpecies`, all as `W()` lists;
+- an auto-zone preset (`{id, name, biome, use, density}`) per signature zone, named so the user can
+  find it ("Jackson Town · commercial · low (Western storefronts)");
+- membership in the region's defaults list (`MB.defaults.jacksonPacks` and the like);
+- big types gated by `minLot` so they only land on big lots and stay uncommon;
+- farm-style uses (ranches, dude ranches, fish piers) built on the farm or waterfront paths, not
+  squeezed into ordinary lots.
+
+## 5. Lot sizes: a choice, not a rule
+
+Lot sizes are a judgement per pack, not a fixed rule. Maps are often built at a reduced scale, so
+real platted sizes can be too big. Equally, a pack can use real sizes when that suits it. Research
+the real sizes, compare them with the existing packs' lots (residential low around 15 × 45,
+commercial low 9–22 frontage, industrial up to 50 × 70), and put the proposed sizes in the plan for
+the user to decide. When the Jackson lots came up, the user kept the smaller ones ("we often operate
+at a reduced scale"); that was one decision, not a standing rule.
+
+## 6. The small things
+
+These are what make a pack read as the place. Each one was a later request when it was missing:
+
+- **Front of the building:** porches and their kind (boardwalk, stoop, stacked porches), stoops
+  with iron handrails, areaways, false fronts with a cap moulding, cornices, awnings, shopfront glass.
+- **Base and eaves:** stone bases (`stoneBase`) with a cap; deep eaves on timber braces; foundations
+  that lift the ground floor.
+- **Walls that read as their material:** log ends crossed and notched at the corners, brownstone,
+  board-and-batten, shingle. A new wall material needs its own painter in the pattern sheet, drawn
+  at good resolution (section 8).
+- **Roof clutter:** chimneys, dormers, cupolas, water towers, steep standing-seam metal.
+- **Upper floors:** balconies, fire escapes, outside stairs on employee housing.
+- **Street wall:** shop runs wall to wall with no gaps (`streetWall`, `flush`), a continuous covered
+  boardwalk.
+- **Yards:** the right fence (buck-and-rail, picket, iron railing), yard trees by species, props
+  (lobster traps, buoy boards, hay, pallets), the right pasture or garden.
+- **Signs:** hanging signs on inns and fish houses, a big sign on the saloon.
+- **Landmarks** that every map gets: build them as ready-made designs in landmark-designs.js and add
+  them to `MB.defaults.everyMapLandmarks` with a migration, so old maps get them too. Make them
+  easy to place correctly (the antler arch snaps to a footpath and faces into the park:
+  `B.archSpot`, `B.freeLot(design, x, y, face)`).
+- **Transport and infrastructure** the region is known for (tram, gondola, elevated line, pier).
+  Think through how it meets everything else: grading, road crossings, lots, export, live link.
+
+## 7. Better GFX is part of the job
+
+Low-level boxes are fine for the middle level, but the user checks the close level and said the
+Jackson tram, gondola, terminals and antlers "don't make the cut for better graphics". For every new
+structure, prop or landmark:
+
+- **Real buildings, not boxes.** If a structure is a building (a lift terminal, a station), build it
+  as one through `B.freeLot` + `B.resolveWith` with a pack building type, so it gets walls of the
+  right material, a stone base, a proper roof, doors and windows.
+- **A close-level version.** In the middle level, give the low version anchors (`geo.anc`,
+  `geo.anchor`) so it folds away inside the close radius; then draw the detailed one in
+  js/close-structures.js (or closeup.js) with the dithered close materials. Detail to aim for:
+  footings and bolted plates, tapered tubes, flanges, ladders, catwalks with railings, sheave
+  wheels, grips and arms, rounded bodies with window bands and mullions, corner posts, door seams.
+  Organic things (antlers) as many varied instanced pieces, dense enough that no core shows.
+- **Export and live link get the full thing.** Anything split for the close level must stay whole
+  in export, live link and the designer (the `archSplit` flag pattern).
+- **Clickable things keep working.** A new mesh without a `bid` attribute must not break picking.
+- **Take close screenshots** of each (`gfx-*` shots) and look at them before calling it done.
+
+## 8. Textures
+
+The pattern sheet (`paintSheet` in view3d.js) is where wall and roof materials are painted, and the
+normal map comes from it. A material that looks fine from far reads low-res up close (the user
+flagged the fieldstone). Paint new materials with real structure: irregular stones with mortar,
+shading and a highlight, grain, cracks; wrap at the tile edges. Check them at the close level.
+
+## 9. Engine, data and versions
+
+- **Save version** (`VERSION` in doc.js): bump it for every phase that adds types, lots, flags or
+  landmarks, and add a migration so saved maps get the new pack data (reuse the pattern in the
+  existing migrations: add types and lots, re-type buildings, add landmarks).
+- **Cache bust:** bump `?v=` on every script tag in index.html whenever any JS changes. A new JS
+  file gets its own script tag in the right order.
+- **WORLD_FORMAT_V1.md:** update it for anything that shows in the export (new resolved fields,
+  `worldVersion`).
+- **Derive blockers return `{polygon}`**, not bare rings (a bare ring crashed P.diff).
+- **Keep geometry going into the right mesh**: when a loop switches meshes, keep a handle on the
+  plain one.
+- **Type flags gate on `!rules`** in places; a resolved record may need an override (`r.stoneBase`).
+
+## 10. Tests and screenshots
+
+- Each pack or extra gets a test in tests/ (see nyc-packs.mjs, jackson-extras.mjs) and a row in
+  tests/README.md. Check: every zone gets buildings of the pack, lots match, flags show up,
+  landmarks are placed and facing right, migrations run on an old map, Better GFX close structures
+  exist.
+- **Screenshots** go to tests/out/. Take them at angles that show the thing (not edge-on: open-ground
+  arches faced the wrong way until shot properly). Look at every one. Show the user the signature
+  shots.
+- Pitfalls:
+  - Farms need a lone street long enough for the farm depth (FARM_DEPTH 180).
+  - One test per port at a time (`MB_TEST_PORT`, default 8443); never run a test next to the suite on
+    the same port.
+  - Don't edit JS while the suite runs.
+  - Stub `requestPointerLock` in every harness (it traps the user's real cursor).
+  - A test that fails once in the suite but passes alone several times is flaky; re-run the suite.
+- **Full suite** (`cd tests && node run.mjs`) must pass before pushing.
+
+## 11. Docs and push
+
+- Update the plan's **As built**, CLOSE_DETAIL_PLAN.md for close-level work, WORLD_FORMAT_V1.md for
+  export changes, tests/README.md for tests.
+- When the suite passes, commit and push to main (oldgodsslumber/mapbuilder) without asking.
+
+## 12. Checklist
+
+- [ ] Research written into a plan with sources; shown to the user
+- [ ] All 13 zones covered, 2–3 types each, construction years noted
+- [ ] Lot sizes proposed in the plan (real vs reduced scale) and agreed with the user
+- [ ] Palettes, street trees (new species added to the tree library), fences
+- [ ] Small details: porches, bases, eaves, roof clutter, balconies, signs, street wall
+- [ ] Landmarks as ready-made designs in every map, easy to place
+- [ ] Signature transport or infrastructure, with grading, crossings, lots, export thought through
+- [ ] Better GFX: real buildings, close-level versions of every new structure, close screenshots
+- [ ] New materials painted at good resolution
+- [ ] Save version + migration, `?v=` bump, WORLD_FORMAT updated
+- [ ] Test file + README row, screenshots looked at, full suite passes
+- [ ] Docs updated, committed and pushed

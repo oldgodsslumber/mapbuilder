@@ -1882,7 +1882,36 @@
     for (const sg of [1, -1]) geo.outQuad(P(-along, sg * across, ze), P(along, sg * across, ze), r1, r0, k, o);
     for (const su of [1, -1]) geo.outTri(P(su * along, across, ze), P(su * along, -across, ze), su > 0 ? r1 : r0, wallK, o);
   }
-  function aerialLine(geo, seg) {
+  // A terminal as a building (built by addBuilding, as any other): board-and-batten over a
+  // fieldstone base, a standing-seam gable roof with deep eaves (the Teton Village timber office's
+  // look, where the map has that type), the ridge along the line, a door and windows on its long
+  // sides, none on the ends the cable runs into. A base station is two storeys with a gabled
+  // entrance out of the front.
+  function terminalBuilding(seg, p) {
+    const { along, across, top } = Rail.terminalSize(seg, p), t = Rail.type(seg.railType);
+    const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const design = {
+      id: 'term', footprint: rect(-along, -across, along, across), frontSide: 0, floors: 2, floorHeight: top / 2, roof: 'gable', setback: 0,
+      roofMaterial: 'standing-seam-metal', wallMaterial: 'board-and-batten', wallColor: '#7a5a3c', roofColor: '#3f4a40', trimColor: '#2f2a24', windowStyle: 'casement', features: [],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }, { side: 1, windows: false }, { side: 2, door: 0.3 }, { side: 3, windows: false }],
+      sections: p.base ? [{ id: 'entry', name: 'Entrance', on: '', footprint: rect(-4.5, -across - 4.5, 4.5, -across + 0.2), floors: 1, floorHeight: 4.6, roof: 'gable', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }, { side: 1, windows: false }, { side: 3, windows: false }] }] : [],
+    };
+    // the front (side 0, the door) faces out of the line's right-hand side
+    const nx = p.ty, ny = -p.tx, lot = Object.assign({ id: 'term-lot' }, B.freeLot(design, p.x, p.y, [-nx, -ny]));
+    const type = B.type('jtv-timber-office').id === 'jtv-timber-office' ? 'jtv-timber-office' : 'landmark';
+    const b = { id: 'term-' + seg.id + '-' + Math.round(p.s), seed: seg.id + ':' + Math.round(p.s), buildingType: type };
+    b.resolved = B.resolveWith(b, lot, design);
+    if (b.resolved) Object.assign(b.resolved, { features: [], stoneBase: 1 });
+    let low = Infinity;
+    for (const q of (b.resolved && b.resolved.footprint) || []) low = Math.min(low, Tn.heightAt(q[0], q[1]));
+    b._ground = Number.isFinite(low) ? low : p.ground;
+    b._line = t.id;
+    return b;
+  }
+  // geo: the plain rail mesh (the terminals' bays); ag: the parts that give way to the close level
+  // (js/closeup.js) by their anchors: cable, towers, cabins. Each is recorded in aerialRecs for it.
+  function aerialLine(geo, ag, seg, terminals) {
+    const kind = Rail.type(seg.railType).every ? 'gondola' : 'tram', at = (x, y) => (ag.anchor = [x, -y]), plain = geo;
     const t = Rail.type(seg.railType), sup = Rail.aerialSupports(seg), g = Rail.geo(seg), o = t.width / 2, lineCol = col(Rail.colorOf(seg));
     const sag = (L) => L * (t.every ? 0.02 : 0.035);
     // the cable on side sg, `s` metres along the segment: [x, y, z]
@@ -1897,35 +1926,31 @@
       const a = sup[i], b = sup[i + 1], n = Math.max(2, Math.min(16, Math.ceil((b.s - a.s) / 12)));
       for (const sg of [1, -1]) {
         let prev = cableAt(a.s, sg);
+        const pts = [prev], m = Math.max(n * 3, 8);
         for (let k = 1; k <= n; k++) {
           const q = cableAt(a.s + ((b.s - a.s) * k) / n, sg);
-          beam(geo, prev, q, 0.14, 0.14, AERIAL.cable);
+          at((prev[0] + q[0]) / 2, (prev[1] + q[1]) / 2);
+          beam(ag, prev, q, 0.14, 0.14, AERIAL.cable);
           prev = q;
         }
+        for (let k = 1; k <= m; k++) pts.push(cableAt(a.s + ((b.s - a.s) * k) / m, sg));
+        aerialRecs.cables.push({ kind, pts });
       }
     }
     for (const p of sup) {
       const ang = Math.atan2(-p.ty, p.tx), H = p.z - p.ground;
       if (p.kind === 'terminal') {
-        // a terminal: a stone base, timber walls, a wide low roof, the bullwheel's housing open to the line
-        const { along, across, top } = Rail.terminalSize(seg, p), base = 2.4;
-        geo.box(p.x, p.ground + base / 2 - 0.5, -p.y, along, base / 2 + 0.5, across, ang, AERIAL.stone);
-        geo.box(p.x, p.ground + (base + top) / 2, -p.y, along - 0.3, (top - base) / 2, across - 0.3, ang, AERIAL.timber);
-        gableRoof(geo, p.x, p.y, p.tx, p.ty, along + 1.2, across + 1.4, p.ground + top, across * 0.45, AERIAL.roof, AERIAL.timber);
-        // the line's colour along the eaves, and the bullwheels showing at the cable's height
-        geo.box(p.x, p.ground + top - 0.25, -p.y, along + 0.02, 0.25, across + 0.02, ang, lineCol);
-        for (const sg of [1, -1]) geo.box(p.x - p.ty * o * sg, p.z, -(p.y + p.tx * o * sg), 1.6, 0.25, 1.6, ang, AERIAL.wheel);
-        if (p.base) {
-          // a base station: a band of windows along each side on the upper floor, and a gabled
-          // entrance out of one side with its door
-          for (const sg of [1, -1]) geo.box(p.x - p.ty * (across - 0.15) * sg, p.ground + top - 2.6, -(p.y + p.tx * (across - 0.15) * sg), along * 0.8, 0.8, 0.02, ang, AERIAL.cabinGlass);
-          const ex = p.x - p.ty * (across + 2), ey = p.y + p.tx * (across + 2);
-          geo.box(ex, p.ground + 2.2, -ey, 4, 2.7, 2.2, ang, AERIAL.timber);
-          gableRoof(geo, ex, ey, -p.ty, p.tx, 2.8, 4.6, p.ground + 4.9, 1.8, AERIAL.roof, AERIAL.timber); // its ridge runs out from the hall
-          geo.box(p.x - p.ty * (across + 4.25), p.ground + 1.3, -(p.y + p.tx * (across + 4.25)), 1.2, 1.3, 0.04, ang, AERIAL.cabinGlass);
-        }
+        // a terminal is a building (terminalBuilding): here, only the dark bays the cable runs into
+        // at each end and the bullwheels in them
+        const { along } = Rail.terminalSize(seg, p);
+        for (const su of [1, -1]) plain.box(p.x + p.tx * (along + 0.05) * su, p.z, -(p.y + p.ty * (along + 0.05) * su), 0.06, 1.6, o + 1.6, ang, AERIAL.cabinGlass);
+        for (const sg of [1, -1]) plain.box(p.x - p.ty * o * sg, p.z, -(p.y + p.tx * o * sg), 1.6, 0.25, 1.6, ang, AERIAL.wheel);
+        terminals.push(terminalBuilding(seg, p));
         continue;
       }
+      at(p.x, p.y);
+      aerialRecs.towers.push({ kind, x: p.x, y: p.y, ground: p.ground, z: p.z, tx: p.tx, ty: p.ty, o });
+      geo = ag;
       if (t.every) {
         // a gondola tower: one steel tube, a crossarm, a sheave train under each cable
         geo.box(p.x, p.ground + (H - 0.6) / 2, -p.y, 0.5, (H - 0.6) / 2 + 0.3, 0.5, ang, AERIAL.tower);
@@ -1947,8 +1972,13 @@
     }
     // the cabins
     const [cl, cw, ch] = t.cabin, hang = t.every ? 1.6 : 3.2;
+    geo = ag;
     const cabin = (s0, sg) => {
       const c = cableAt(s0, sg), p = G.polyAt(g.poly, g.cum, s0), ang = Math.atan2(-p.ty, p.tx), zt = c[2] - hang;
+      // (the cable's slope there, so the close level's grip sits along it)
+      const c2 = cableAt(Math.min(g.len, s0 + 1), sg), slope = c2[2] - c[2];
+      at(c[0], c[1]);
+      aerialRecs.cabins.push({ kind, x: c[0], y: c[1], z: c[2], tx: p.tx, ty: p.ty, nx: -p.ty * sg, ny: p.tx * sg, slope, color: lineCol, size: t.cabin, hang });
       geo.box(c[0], c[2] - hang / 2, -c[1], 0.06, hang / 2, 0.06, ang, AERIAL.cable); // the hanger
       if (!t.every) geo.box(c[0], c[2] - 0.2, -c[1], 1.6, 0.3, 0.35, ang, AERIAL.wheel); // the carriage on the cable
       geo.box(c[0], zt - 0.12, -c[1], cl * 0.35, 0.12, cw * 0.35, ang, AERIAL.roof); // the roof
@@ -1967,14 +1997,16 @@
   }
   function rebuildRail() {
     clear(groups.rail);
-    const geo = new Geo(), tubeGeo = new Geo(), lampGeo = new Geo(), Lv = MB.levels;
+    const geo = new Geo(), tubeGeo = new Geo(), lampGeo = new Geo(), Lv = MB.levels, terminals = [], ageo = new Geo();
+    ageo.anc = [];
+    aerialRecs = { towers: [], cabins: [], cables: [] };
     railTunnelPts = [];
     const ballast = col(0x6b6257), steel = col(0x2c2f34), concrete = col(0x9a9da3);
     // (levels.js, BRIDGES_PLAN.md phase 3) track follows its nodes' heights: bridges in their
     // styles, cuts with walls and portals, tunnels inside a lit tube, as roads
     for (const seg of D.list(Rail.SEGS)) {
       if (Rail.aerial(seg)) {
-        aerialLine(geo, seg);
+        aerialLine(geo, ageo, seg, terminals);
         continue;
       }
       const type = Rail.type(seg.railType), fr = frames(Tn.railProfile(seg)), half = type.width / 2, deckHalf = half + 0.6;
@@ -2010,7 +2042,28 @@
     }
     if (geo.count) for (const m of tileMeshes(geo.build(), mats.flat)) groups.rail.add(m);
     addTunnelMeshes(groups.rail, tubeGeo, lampGeo);
+    if (ageo.count) {
+      const m = new THREE.Mesh(ageo.build(), mats.plant);
+      m.customDepthMaterial = mats.plantDepth;
+      m.castShadow = m.receiveShadow = true;
+      groups.rail.add(m);
+    }
+    // aerial lines' terminals, built as buildings, with their windows
+    railWins = [];
+    if (terminals.length) {
+      const tg = new Geo(true, true);
+      for (const b of terminals) if (b.resolved) addBuilding(tg, railWins, b, b._ground);
+      if (tg.count) {
+        groups.rail.add(new THREE.Mesh(tg.build(), mats.building));
+        const inst = windowMesh(railWins, mats.window);
+        inst.frustumCulled = false;
+        groups.rail.add(inst);
+      }
+    }
+    buildGen++; // (the close level's doors and windows follow)
   }
+  let railWins = []; // the windows and doors of aerial terminals, as drawn
+  let aerialRecs = { towers: [], cabins: [], cables: [] }; // aerial lines' parts, for the close level
 
   // ---- buildings -----------------------------------------------------------------------------
 
@@ -3006,13 +3059,18 @@
   // Two legs and a half-ring of rough mass across the outline's long side, as thick as its short
   // side, bristling with tines pointing every which way, in the bone, tan and grey of old antler.
   const ANTLER = [col(0xd9ccb0), col(0xc4b190), col(0xa8977a), col(0x8f8270), col(0xe6dcc6), col(0x7b6a55)];
-  function antlerArchGeo(geo, r, fp, z0) {
-    const F = frameOf(fp), H = Math.max(3, r.height), L = F.L, W = Math.max(0.4, F.W), leg = Math.min(1.3, L * 0.4);
-    const Ri = L - leg, Ro = L, spring = Math.max(0.8, H - Ro); // the ring springs from the legs' tops
+  // part: 'mass' (the pile, drawn with the building), 'tines' (the middle level's antlers, which give
+  // way to the close level's: archLayer) or both
+  const archDims = (fp, height) => {
+    const F = frameOf(fp), H = Math.max(3, height), L = F.L, W = Math.max(0.4, F.W), leg = Math.min(1.3, L * 0.4);
+    return { F, H, L, W, Ri: L - leg, Ro: L, spring: Math.max(0.8, H - L) }; // the ring springs from the legs' tops
+  };
+  function antlerArchGeo(geo, r, fp, z0, part) {
+    const { F, H, L, W, Ri, Ro, spring } = archDims(fp, r.height);
     let seed = Math.abs(Math.round(F.c[0] * 7.31 + F.c[1] * 3.17)) + 11;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const P = (u, v, z) => { const p = frAt(F, u, v); return w3(p[0], p[1], z0 + z); };
-    const mass = col(0xb4a68c);
+    const mass = col(0x7d6e58); // (the shadowy inside of the pile, the antlers lighter over it)
     // a solid between two (u, z) sections, inner and outer, the full thickness across
     const solid = (a0, a1, b0, b1, k) => {
       // a0/a1: inner and outer [u, z] of the first section, b0/b1 of the second
@@ -3023,13 +3081,14 @@
       geo.outQuad(q[2], q[3], q[7], q[6], k, o); geo.outQuad(q[3], q[0], q[4], q[7], k, o);
     };
     // the legs (a little splayed at the foot), then the ring in sectors
-    for (const sg of [1, -1]) solid([sg * (Ri - 0.15), -0.3], [sg * (Ro + 0.25), -0.3], [sg * Ri, spring], [sg * Ro, spring], shadeRgb(mass, 0.95));
+    if (part !== 'tines') for (const sg of [1, -1]) solid([sg * (Ri - 0.15), -0.3], [sg * (Ro + 0.25), -0.3], [sg * Ri, spring], [sg * Ro, spring], shadeRgb(mass, 0.95));
     const n = 12, ring = (t) => [Math.cos(t), Math.sin(t)];
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < (part === 'tines' ? 0 : n); i++) {
       const t0 = (Math.PI * i) / n, t1 = (Math.PI * (i + 1)) / n, [c0, s0] = ring(t0), [c1, s1] = ring(t1);
       const bulge = 0.12 * Math.sin(i * 2.3); // a pile, not a cut stone: its edge wanders a little
       solid([Ri * c0, spring + Ri * s0], [(Ro + bulge) * c0, spring + (Ro + bulge) * s0], [Ri * c1, spring + Ri * s1], [(Ro + bulge) * c1, spring + (Ro + bulge) * s1], shadeRgb(mass, 0.9 + 0.12 * rnd()));
     }
+    if (part === 'mass') return;
     // the antlers: tines sticking out of every face of the pile
     const tine = (u, v, z, du, dv, dz) => {
       const len = 0.25 + rnd() * 0.55, l = Math.hypot(du, dv, dz) || 1, k = ANTLER[Math.floor(rnd() * ANTLER.length)];
@@ -3151,7 +3210,7 @@
       const g2 = s === 1 ? geo : new Geo(), w0 = wins.length;
       const fp1 = s === 1 ? fp : fp.map((p) => [c[0] + (p[0] - c[0]) / s, c[1] + (p[1] - c[1]) / s]), r1 = s === 1 ? r : Object.assign({}, r, { height: r.height / s });
       if (r.structure === 'shelter') shelterGeo(g2, r1, fp1, base, roofCol);
-      else if (r.structure === 'antler-arch') antlerArchGeo(g2, r1, fp1, base);
+      else if (r.structure === 'antler-arch') antlerArchGeo(g2, r1, fp1, base, archSplit ? 'mass' : null); // (the view's antlers: archLayer)
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
@@ -3193,7 +3252,9 @@
     }
     const sidingRow = rowV(r.wallMaterial);
     // a stone base (type.stoneBase: floors of it) under timber: the lowest floors in fieldstone
-    const stoneN = !rules && type.stoneBase > 0 && wc !== 'masonry' ? Math.min(type.stoneBase, r.floors - 1) : 0;
+    // (a design sets its own walls, so takes none, unless its record asks: r.stoneBase, an aerial terminal's)
+    const sbN = r.stoneBase != null ? r.stoneBase : !rules ? type.stoneBase : 0;
+    const stoneN = sbN > 0 && wc !== 'masonry' ? Math.min(sbN, r.floors - 1) : 0;
     const stoneK = stoneN ? col(B.pick(B.rng(b.seed, 'stone-base'), [{ v: 0x9a9282, w: 3 }, { v: 0x857c6c, w: 2 }, { v: 0xb3aa98, w: 1 }])) : null;
     for (const part of body) {
       if (stoneN && part === body[0] && part.floors > stoneN) {
@@ -4559,12 +4620,14 @@
         let c = bldKeep.get(b.id);
         if (!c || c.sig !== bs) {
           const g1 = new Geo(true, true), w1 = [], g2 = new Geo(true, true);
-          addBuilding(g1, w1, b);
-          lowDetail = true;
+          archSplit = true;
           try {
+            addBuilding(g1, w1, b);
+            lowDetail = true;
             addBuilding(g2, [], b);
           } finally {
             lowDetail = false;
+            archSplit = false;
           }
           bldKeep.set(b.id, (c = { sig: bs, near: packGeo(g1), far: packGeo(g2), wins: w1 }));
           V3.stats.bldDrawn = (V3.stats.bldDrawn || 0) + 1; // (for tests)
@@ -4590,6 +4653,45 @@
       groups.buildings.add(far);
       groups.windows.add(inst);
     }
+    archLayer();
+  }
+  // The antler arches' antlers (antlerArchGeo 'tines'), one mesh for the map, drawn apart from the
+  // buildings so they give way to the close level's real antlers (js/closeup.js) by their anchors;
+  // archRecs: each arch's shape, for the close level.
+  let archMesh = null, archSig = '', archRecs = [];
+  let archSplit = false; // set while the view builds its chunks: an arch's antlers are left to archLayer (the export, live link and designer get them whole)
+  function archLayer() {
+    const list = D.list('buildings').filter((b) => b.resolved && b.resolved.structure === 'antler-arch' && b.resolved.footprint && b.resolved.footprint.length >= 3);
+    const sig = list.map((b) => b.id + ':' + JSON.stringify(b.resolved.footprint) + ':' + b.resolved.height + ':' + padOf(b).toFixed(2) + ':' + (b.resolved.scale || 1)).join('|');
+    if (sig === archSig) return;
+    archSig = sig;
+    if (archMesh) {
+      groups.buildings.remove(archMesh);
+      archMesh.geometry.dispose();
+      archMesh = null;
+    }
+    archRecs = [];
+    const geo = new Geo();
+    geo.anc = [];
+    for (const b of list) {
+      const r = b.resolved, fp = ccw(r.footprint), base = padOf(b), s = r.scale && r.scale !== 1 ? r.scale : 1;
+      const c = fp.reduce((a, p) => [a[0] + p[0] / fp.length, a[1] + p[1] / fp.length], [0, 0]);
+      const fp1 = s === 1 ? fp : fp.map((p) => [c[0] + (p[0] - c[0]) / s, c[1] + (p[1] - c[1]) / s]), r1 = s === 1 ? r : Object.assign({}, r, { height: r.height / s });
+      const g2 = new Geo();
+      antlerArchGeo(g2, r1, fp1, base, 'tines');
+      geo.anchor = [c[0], -c[1]];
+      const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
+      for (let i = 0; i < P.length; i += 9) geo.tri(at(i), at(i + 3), at(i + 6), [K[i], K[i + 1], K[i + 2]]);
+      const d = archDims(fp1, r1.height);
+      archRecs.push({ id: b.id, x: c[0], y: c[1], z0: base, u: d.F.u, v: d.F.v, c: [c[0] + (d.F.c[0] - c[0]) * s, c[1] + (d.F.c[1] - c[1]) * s], s, W: d.W * s, Ri: d.Ri * s, Ro: d.Ro * s, spring: d.spring * s, seed: b.id });
+    }
+    if (geo.count) {
+      archMesh = new THREE.Mesh(geo.build(), mats.plant);
+      archMesh.customDepthMaterial = mats.plantDepth;
+      archMesh.castShadow = archMesh.receiveShadow = true;
+      groups.buildings.add(archMesh);
+    }
+    buildGen++;
   }
   let buildGen = 0; // bumped whenever a chunk of buildings is rebuilt (the close level's doors and windows follow it)
   // windows: a frame rectangle and a pane in front of it, instanced
@@ -7548,7 +7650,7 @@
     const r = renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObjects(groups.buildings.children.filter((m) => m.visible), false)[0];
+    const hit = ray.intersectObjects(groups.buildings.children.filter((m) => m.visible && m.geometry && m.geometry.getAttribute('bid')), false)[0];
     if (!hit) return;
     const bid = hit.object.geometry.getAttribute('bid'), i = hit.face.a;
     const n = Math.round(bid.getX(i) * 255) | (Math.round(bid.getY(i) * 255) << 8) | (Math.round(bid.getZ(i) * 255) << 16);
@@ -9884,8 +9986,19 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
         if (!ch.wins || !ch.mesh || !ch.mesh.visible || Math.hypot(ch.cx - x, ch.cy - y) > r + CHUNK) continue;
         for (const w of ch.wins) out.push(w);
       }
+      for (const w of railWins) if (Math.hypot(w.x - x, w.y - y) < r + CHUNK) out.push(w);
       return out;
     },
+    // aerial lines' towers, cabins and cable spans, and antler arches, near a point (the close level
+    // draws its own; the middle level's give way by their anchors)
+    aerialNear(x, y, r) {
+      const near = (p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r;
+      return {
+        towers: aerialRecs.towers.filter(near), cabins: aerialRecs.cabins.filter(near),
+        cables: aerialRecs.cables.filter((c) => c.pts.some((q) => Math.hypot(q[0] - x, q[1] - y) < r)),
+      };
+    },
+    archesNear: (x, y, r) => archRecs.filter((a) => Math.hypot(a.x - x, a.y - y) < r + 10),
     hedgesNear(x, y, r) {
       return tileRecs('fences').flat().filter((p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r);
     },

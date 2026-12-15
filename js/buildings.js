@@ -2305,7 +2305,8 @@
     }
     return null;
   };
-  B.freeLot = function (design, x, y) {
+  // face: [fx, fy], the way the front must face (else the nearest street's, or an arch's spot)
+  B.freeLot = function (design, x, y, face) {
     design = B.flatDesign(design);
     const pts = design.footprint, n = pts.length;
     const fs = U.clamp(design.frontSide | 0, 0, n - 1), a = pts[fs], b = pts[(fs + 1) % n];
@@ -2328,8 +2329,9 @@
     // an arch over a walk (structure 'antler-arch') straddles a footpath near it, the walk running
     // through its opening; else, in or beside a park, it faces out from the park's middle (as at
     // the corners of Jackson's Town Square); else the street, as any design
-    const arch = design.structure === 'antler-arch' ? B.archSpot(x, y) : null;
+    const arch = !face && design.structure === 'antler-arch' ? B.archSpot(x, y) : null;
     if (arch) [x, y, fx, fy] = [arch.x, arch.y, arch.fx, arch.fy];
+    if (face) [fx, fy] = face;
     const m = 2, hw = (u1 - u0) / 2 + m, hd = (v1 - v0) / 2 + m;
     const tw = [-fy, fx], vw = [-fx, -fy];
     const pt = (pu, pv) => [U.r2(x + tw[0] * pu + vw[0] * pv), U.r2(y + tw[1] * pu + vw[1] * pv)];

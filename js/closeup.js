@@ -474,6 +474,18 @@
     openGroup.add(mesh);
   }
 
+  // ---- aerial lines and antler arches (js/close-structures.js) ---------------------------------------
+  let structGroup = null;
+  function buildStructures(c) {
+    for (const m of [...structGroup.children]) {
+      structGroup.remove(m);
+      m.geometry.dispose(); // (the antler shapes are kept: they are made once)
+      if (m.isInstancedMesh) m.dispose();
+    }
+    if (c.r <= 4 || !MB.closeStructures) return;
+    for (const m of MB.closeStructures.build(THREE, H, c.x, c.y, c.r + MARGIN)) structGroup.add(m);
+  }
+
   // ---- each frame --------------------------------------------------------------------------------
   function ensure() {
     if (H) return true;
@@ -489,6 +501,9 @@
     openGroup = new THREE.Group();
     openGroup.name = 'close-openings';
     H.groups.buildings.add(openGroup);
+    structGroup = new THREE.Group();
+    structGroup.name = 'close-structures';
+    H.scene.add(structGroup);
     mask = makeMask();
     return true;
   }
@@ -504,6 +519,7 @@
       lastVer = ver;
       buildTrees(c);
       buildOpenings(c);
+      buildStructures(c);
       H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
     }
     if (!lastGrass || Math.hypot(c.x - lastGrass.x, c.y - lastGrass.y) > 4 || Math.abs(Math.min(C.grassR, c.r) - Math.min(C.grassR, lastGrass.r)) > 3) {
@@ -527,6 +543,7 @@
       clearGroup(treeGroup);
       clearGroup(grassGroup);
       for (const m of [...openGroup.children]) { openGroup.remove(m); m.geometry.dispose(); }
+      buildStructures({ r: 0 });
       H.U3.uClose.value.set(0, 0, 0);
     }
     if (H) H.refreshHud();

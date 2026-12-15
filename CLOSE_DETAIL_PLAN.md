@@ -26,6 +26,15 @@ Status (2026-12-12): look test approved ("looks fantastic"). Built so far (`js/c
   stiles, the sash's meeting rail and glazing bars. About 20k triangles in a Marblehead street.
   Not done: house numbers, storm doors, shop "OPEN" signs.
 
+- aerial lines and antler arches (`js/close-structures.js`, 2026-12-15): the middle level's
+  towers, cabins, cable and antler tines carry anchors and give way; the close level draws a
+  tapered gondola tube tower (footing, bolted plate, ladder, crossarm, catwalk, sheave trains of
+  lined wheels), a round-tube tram lattice (X-braced panels, saddles, railed catwalk), the cable as
+  a smooth rope, rounded cabins and tram cars with window bands, and arches as a tangle of real
+  elk antlers (six shapes, instanced, about 17 to a square metre) over a darker core. Terminals
+  are real buildings at every distance (view3d terminalBuilding), so their doors and windows get
+  the close level's detail like any other.
+
 Still to do: ground cover beyond lawns (step 4), furniture (6), street and
 lot details (7), people `lod0` (people are merged into the objects mesh, so they need an anchor
 like the garden plants). Dead trees are only a test switch

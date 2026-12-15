@@ -153,4 +153,30 @@ for (const [name, x, y, d, yaw, pitch, lift] of [
   await settle();
   await shot('jackson-' + name + '.png');
 }
+// Better GFX: the close level draws its own towers, cable, cabins and antlers
+const gfx = await W(async () => {
+  await MB.closeup.toggle(true);
+  return !!MB.closeStructures;
+});
+check('the close level has its aerial and arch builders', gfx);
+const counts = { tower: 0 };
+for (const [name, x, y, d, yaw, pitch, lift] of [
+  ['gfx-gondola-tower', -395, 120, 22, 25, -4, 9],
+  ['gfx-gondola-cabin', -440, 120, 12, 20, -2, 11],
+  ['gfx-tram-tower', -93, -150, 30, 25, -6, 22],
+  ['gfx-tram-car', -40, -150, 16, 20, -2, 24],
+  ['gfx-arch', -620, 340, 9, 20, -6, 1],
+  ['gfx-arch-close', -620, 340, 4.5, 35, -10, 0.5],
+]) {
+  await W(([x, y, d, yaw, pitch, lift]) => {
+    MB.view3d.lookAt(x, y, d, yaw, pitch);
+    if (lift) MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + lift }));
+  }, [x, y, d, yaw, pitch, lift]);
+  for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending() && MB.closeup.ready())) break; }
+  await sleep(800);
+  const n = await W(() => { const g = MB.view3d.closeHost().scene.getObjectByName('close-structures'); return g ? g.children.length : -1; });
+  if (n > 0) counts.tower++;
+  await shot('jackson-' + name + '.png');
+}
+check('Better GFX draws close structures where the camera is near them', counts.tower >= 5, counts);
 await t.done();
