@@ -23,6 +23,13 @@ await W(({ PACKS, ZONES }) => {
       R.addRoad({ kind: 'free', x: x0, y }, { kind: 'free', x: x0 + 420, y }, null, 'residential-street');
       streets.push({ pack: p, use: z[0], density: z[1], x: x0 + 210, y });
     }));
+    // an Outer Boroughs shopping avenue with the El over it
+    R.addRoad({ kind: 'free', x: -300, y: -960 }, { kind: 'free', x: 120, y: -960 }, null, 'avenue');
+    streets.push({ pack: 'nyc-outer-boroughs', use: 'commercial', density: 'medium', x: -90, y: -960, el: true });
+  });
+  MB.doc.transact('el', () => {
+    const Lv = MB.levels;
+    MB.rail.addPath({ kind: 'free', x: -330, y: -960 }, { kind: 'free', x: 150, y: -960 }, null, { railType: 'subway', grade: 'surface', line: null }, { nodeProps: { level: 8 }, splitProps: Lv.splitProps(MB.rail), passes: Lv.passesFor(MB.rail) });
   });
   const segs = MB.doc.list('roads.segments');
   MB.doc.transact('zones', () => {
@@ -109,12 +116,50 @@ const wallC = await W(() => {
 check('street-wall buildings fill their lots side to side', wallC.n > 100 && wallC.full / wallC.n > 0.9, wallC);
 check('street-wall buildings stand wall to wall', wallC.touching / wallC.n > 0.85, wallC);
 check('some prewar apartment houses are a U round a court, not all', wallC.courts > 0 && wallC.courts < wallC.pre, wallC);
-check('brownstone row houses stand on a 1.5 m high stoop', wallC.lifts.length === 1 && wallC.lifts[0] === 1.5 && wallC.stoops / wallC.rows > 0.9, wallC);
+// phase D: semi-detached pairs, garage-under rows, the El, front fences
+const phD = await W(() => {
+  const D = MB.doc, B = MB.buildings, Y = MB.yard, F = MB.furniture;
+  const touch = (a, b) => a.resolved.footprint.some((p) => b.resolved.footprint.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3));
+  const semis = D.list('buildings').filter((b) => b.resolved && b.buildingType === 'nyo-semi-detached');
+  const paired = semis.filter((b) => B.pairSide(D.get('lots', b.lot)) !== 0);
+  const semiTouch = paired.filter((b) => semis.some((o) => o !== b && touch(b, o))).length;
+  const semiDoors = paired.filter((b) => { const s = Y.door(b, Y.ccw(b.resolved.footprint)); return s && s.pair; }).length;
+  const semiDrives = paired.filter((b) => { const d = F.dress(b); return d && d.drive; }).length;
+  const gr = D.list('buildings').filter((b) => b.resolved && b.buildingType === 'nyo-garage-row');
+  const withGarage = gr.filter((b) => Y.garageUnder(b, Y.ccw(b.resolved.footprint))).length;
+  const aprons = gr.filter((b) => { const d = F.dress(b); return d && d.drive && d.drive.under; }).length;
+  // a pair's garages side by side: the two aprons meet
+  let met = 0;
+  for (const b of gr) {
+    const d = F.dress(b), lot = D.get('lots', b.lot);
+    if (!d || !d.drive || !d.drive.under) continue;
+    const mid = d.world((d.drive.u0 + d.drive.u1) / 2, 0.5);
+    for (const o of gr) {
+      if (o === b) continue;
+      const e = F.dress(o);
+      if (!e || !e.drive || !e.drive.under) continue;
+      const om = e.world((e.drive.u0 + e.drive.u1) / 2, 0.5);
+      if (Math.hypot(mid[0] - om[0], mid[1] - om[1]) < 3.4) { met++; break; }
+    }
+  }
+  const el = D.list('rail.segments').filter((s) => s.railType === 'subway');
+  const g = el.length ? MB.rail.geo(el[0]) : null;
+  const elStyle = g ? MB.levels.autoStyle(el[0], { s0: 0, s1: g.len, mid: [g.poly[0][0] + 200, g.poly[0][1]] }, MB.rail) : null;
+  const elSt = window.__streets.find((s) => s.el), zs = new Set(D.list('zones').filter((z) => z.segment === elSt.seg).map((z) => z.id));
+  const shops = D.list('buildings').filter((b) => { const l = D.get('lots', b.lot); return l && zs.has(l.zone); }).length;
+  const fences = D.list('buildings').filter((b) => b.resolved && /^nyo-/.test(b.buildingType)).map((b) => (MB.garden.of(b) || {}).fenceStyles || []).flat();
+  return { semis: semis.length, paired: paired.length, semiTouch, semiDoors, semiDrives, rows: gr.length, withGarage, aprons, met, el: el.length, elStyle, shops, fences: [...new Set(fences)] };
+});
+check('semi-detached houses stand in pairs against each other, doors at the outer ends, drives down the outer sides', phD.paired > 10 && phD.semiTouch / phD.paired > 0.8 && phD.semiDoors === phD.paired && phD.semiDrives / phD.paired > 0.8, phD);
+check('garage-under rows have their garage and an apron, and a pair\'s aprons meet', phD.rows > 10 && phD.withGarage / phD.rows > 0.8 && phD.aprons / phD.rows > 0.8 && phD.met / phD.aprons > 0.8, phD);
+check('the El over the avenue is a steel girder viaduct however long, and the shops still line the avenue', phD.el > 0 && phD.elStyle === 'girder' && phD.shops > 20, phD);
+check('Outer Boroughs front yards have chain-link and wrought iron fences', phD.fences.includes('chain-link') && phD.fences.includes('wrought-iron'), phD.fences);
+check('brownstone row houses stand on a 1.5 m high stoop',wallC.lifts.length === 1 && wallC.lifts[0] === 1.5 && wallC.stoops / wallC.rows > 0.9, wallC);
 
 // pictures: each pack's housing streets, and the towers
 await W(() => { MB.view3d.setMode('full'); });
 for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
-for (const [name, x, y, d, yaw, pitch, lift] of [['brownstone', -700, 620, 120, 160, -28], ['brownstone-high', -700, 480, 200, 160, -24], ['outer', -100, 620, 120, 160, -28], ['towers', 500, -360, 520, 160, -14], ['brownstone-shops', -700, 200, 140, 160, -24], ['water-towers', -760, 480, 90, 200, -30], ...(await W(() => {
+for (const [name, x, y, d, yaw, pitch, lift] of [['brownstone', -700, 620, 120, 160, -28], ['brownstone-high', -700, 480, 200, 160, -24], ['outer', -100, 620, 120, 160, -28], ['towers', 500, -360, 520, 160, -14], ['brownstone-shops', -700, 200, 140, 160, -24], ['water-towers', -760, 480, 90, 200, -30], ['el', -170, -946, 30, 80, 10, 2], ['semis', -90, 765, 45, 170, -28], ...(await W(() => {
   // close up on the fronts of tenements with fire escapes, seen from across the street at a slant
   // (yaw 0 looks north)
   const D = MB.doc, out = [];
@@ -132,12 +177,17 @@ for (const [name, x, y, d, yaw, pitch, lift] of [['brownstone', -700, 620, 120, 
     const r = row.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir, dep = Math.max(...r.footprint.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
     out.push(['row', c[0] + fd[0] * (dep + 1.5), c[1] + fd[1] * (dep + 1.5), 9, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 30, -12, 1.5]);
   }
+  const gr = D.list('buildings').find((b) => b.buildingType === 'nyo-garage-row' && b.resolved && b.resolved.frontDir && MB.yard.garageUnder(b, MB.yard.ccw(b.resolved.footprint)));
+  if (gr) {
+    const r = gr.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir, dep = Math.max(...r.footprint.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
+    out.push(['garage', c[0] + fd[0] * (dep + 3), c[1] + fd[1] * (dep + 3), 14, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 20, -10, 1]);
+  }
   const court = D.list('buildings').find((b) => /prewar-apartments/.test(b.buildingType) && b.resolved && b.resolved.footprint.length >= 8);
   if (court) {
     const r = court.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir;
     out.push(['court', c[0], c[1], 90, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI, -45, 0]);
   }
-  return out.map((o, i) => [o[0] === 'row' ? 'areaway' : o[0] === 'court' ? 'court' : 'fire-escapes' + (i ? '-b' : '')].concat(o.slice(1)));
+  return out.map((o, i) => [o[0] === 'row' ? 'areaway' : o[0] === 'court' ? 'court' : o[0] === 'garage' ? 'garage-rows' : 'fire-escapes' + (i ? '-b' : '')].concat(o.slice(1)));
 }))]) {
   await W(([x, y, d, yaw, pitch, lift]) => {
     MB.view3d.lookAt(x, y, d, yaw, pitch);
@@ -179,6 +229,6 @@ const mig3 = await W(() => {
   const row = T('nyc-brownstone-row'), it = T('nyc-italianate-row'), pre = T('nyc-prewar-apartments'), house = T('nyo-tudor-house');
   return { row: [row.streetWall, row.foundation, row.areaway], italianate: it.foundation, court: pre.court, house: house.streetWall == null, relook: !!m.pendingRelook, version: m.version };
 });
-check('a map from before the street wall gets the new fields and looks again', mig3.row.join() === 'true,1.5,true' && mig3.italianate === 0.6 && mig3.court === 0.6 && mig3.house && mig3.relook && mig3.version === 37, mig3);
-check('a map from before fire escapes gets their odds and looks again', mig2.tenement.fireEscape === 0.9 && mig2.tenement.waterTower === 0.35 && mig2.walkup === 0.1 && mig2.row.fireEscape == null && mig2.relook && mig2.version === 37, mig2);
+check('a map from before the street wall gets the new fields and looks again', mig3.row.join() === 'true,1.5,true' && mig3.italianate === 0.6 && mig3.court === 0.6 && mig3.house && mig3.relook && mig3.version >= 37, mig3);
+check('a map from before fire escapes gets their odds and looks again', mig2.tenement.fireEscape === 0.9 && mig2.tenement.waterTower === 0.35 && mig2.walkup === 0.1 && mig2.row.fireEscape == null && mig2.relook && mig2.version >= 37, mig2);
 await t.done();

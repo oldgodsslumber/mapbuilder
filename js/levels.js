@@ -163,7 +163,9 @@
     const span = run ? Lv.bridgeSpan(seg, run, graph) : 0, pack = run ? Lv.packAt(run.mid[0], run.mid[1]) : '';
     if (isRail(graph)) {
       // the El for subways; old stone viaducts in the stone-built packs; trusses over long gaps
-      if (seg.railType === 'subway') return span > 120 ? 'truss' : 'girder';
+      // (an El runs on girders however long it is down an avenue: a truss only for a long crossing
+      // whose middle is over water)
+      if (seg.railType === 'subway') return span > 120 && run && MB.buildings && MB.buildings.wetAt && MB.buildings.wetAt(run.mid[0], run.mid[1]) ? 'truss' : 'girder';
       if (seg.railType === 'light-rail') return span > 160 ? 'truss' : 'beam';
       if (Lv.TIMBER_PACKS.has(pack) && seg.railType === 'freight' && span <= 60) return 'trestle';
       if (Lv.STONE_PACKS.has(pack) && span <= 120) return 'arch';

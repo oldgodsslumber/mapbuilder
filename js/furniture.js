@@ -93,6 +93,16 @@
       }
       if (r && r.u1 - r.u0 >= 2.3 && inLot(r)) out.drive = r;
     }
+    // A garage under a row house (type.garageUnder, yard.js Y.garageUnder): a paved apron straight
+    // in from the street to its door; a pair's two aprons meet as one
+    if (!out.drive && type.garageUnder && MB.yard && MB.yard.garageUnder && be.v0 > 1) {
+      const cf = MB.yard.ccw(fp), g = MB.yard.garageUnder(b, cf);
+      if (g) {
+        const p = cf[g.i], q = cf[(g.i + 1) % cf.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        const us = [g.s0, g.s1].map((s) => local([p[0] + ((q[0] - p[0]) * s) / l, p[1] + ((q[1] - p[1]) * s) / l])[0]);
+        out.drive = { u0: Math.min(...us) - 0.15, u1: Math.max(...us) + 0.15, v0: 0, v1: be.v0, under: true };
+      }
+    }
     if (!out.drive && want > 0 && be.v0 > -0.5) {
       const gapL = be.u0 - le.u0, gapR = le.u1 - be.u1, left = forced ? (yard.drive === 'left') === lowIsLeft : gapL >= gapR;
       const w = Math.min(yard.driveWidth || want - 0.5, (left ? gapL : gapR) - 0.6);

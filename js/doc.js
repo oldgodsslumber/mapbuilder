@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 37;
+  const VERSION = 38;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -85,6 +85,13 @@
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 37 -> 38: the Outer Boroughs' garage-under rows and semi-detached houses (types nyo-garage-row
+    // and nyo-semi-detached), for zones laid out from now on; the buildings already there stay.
+    37(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of MB.defaults.styleLibrary().buildingTypes) if (['nyo-garage-row', 'nyo-semi-detached'].includes(t.id) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
+    },
     // 36 -> 37: New York's street wall, high stoops and courts. The New York types take the new
     // fields (streetWall: fill the lot side to side; foundation: the high stoop's height; areaway;
     // court: how often a prewar apartment house is a U round a court), unless they already set them.

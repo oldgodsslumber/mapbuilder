@@ -3264,6 +3264,16 @@
       }
       if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z, st.open ? { tread: tone.deck, rail: trim } : null, type.areaway ? tone.deck : null);
       if (type.areaway && !lowDetail) areaways(geo, wins, b, ex, z0, zG, lift, trim);
+      if (type.garageUnder) {
+        // a garage under the house (yard.js Y.garageUnder): a sectional door in the raised ground
+        // floor's wall, from the apron up into the floor above it
+        const g = MB.yard.garageUnder(b, fp);
+        if (g) {
+          const p = fp[g.i], q = fp[(g.i + 1) % fp.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l, sm = (g.s0 + g.s1) / 2, h = 2.15;
+          const paint = col(['#e9e6df', '#e9e6df', '#6b5240', '#8a8f94'][(b.seed >>> 0) % 4]);
+          wins.push({ x: p[0] + tx * sm + ty * 0.06, y: p[1] + ty * sm - tx * 0.06, z: zG + 0.03 + h / 2, w: g.s1 - g.s0, h, nx: ty, ny: -tx, k: paint, frame: trim, solid: true, role: 2.6 });
+        }
+      }
       for (const rf of ex.roofs) {
         // a porch roof: shingled on top, a painted ceiling under it, a fascia round its edges
         const T = 0.13, [p0, p1, p2, p3] = rf.pts, zs = [rf.hi, rf.hi, rf.lo, rf.lo];
@@ -3507,10 +3517,10 @@
       k = glassy ? col('#55575a') : col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
     }
     let row = FOUND[kind][0];
-    // a garden level (a type with an areaway): the house's own stone, a shade darker, not a
-    // foundation wall
+    // a garden level (a type with an areaway) or a garage under the house: the house's own stone or
+    // brick, a shade darker, not a foundation wall
     const ty = B.type(b.buildingType);
-    if (lift >= 0.9 && ty && ty.areaway && r.wallColor) {
+    if (lift >= 0.9 && ty && (ty.areaway || ty.garageUnder) && r.wallColor) {
       k = shadeRgb(col(r.wallColor), 0.86);
       row = r.wallMaterial || row;
     }

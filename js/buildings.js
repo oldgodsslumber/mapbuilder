@@ -106,8 +106,21 @@
     const rows = cands.filter(isRow);
     if (rows.length && rows.length < cands.length) {
       const sum = (l) => l.reduce((a, c) => a + c.w, 0), c = P.centroid(lot.polygon);
-      const stretch = (B.hash(zone.id + '|row|' + Math.floor(c[0] / 34) + '|' + Math.floor(c[1] / 34)) >>> 0) / 4294967296;
+      // (where houses come in pairs, B.pairIndex, a stretch is two whole pairs, never half of one)
+      const pk = cands.some((c2) => { const t = D.get(TYPES, c2.v) || {}; return t.semi || t.garageUnder; }) ? B.pairIndex(lot) : -1;
+      const stretch = pk >= 0 ? B.rng(zone.id + '|row|p' + (pk >> 1), 'stretch')() : (B.hash(zone.id + '|row|' + Math.floor(c[0] / 34) + '|' + Math.floor(c[1] / 34)) >>> 0) / 4294967296;
       cands = stretch < sum(rows) / sum(cands) ? rows : cands.filter((c2) => !isRow(c2));
+    }
+    // Houses built in pairs (type.semi, type.garageUnder) go up two at a time: the pair of lots
+    // (B.pairIndex), not the building's seed, decides whether they are, and a lot with no partner
+    // (the odd one at the end of a run) never is.
+    const isPaired = (c) => { const t = D.get(TYPES, c.v) || {}; return !!(t.semi || t.garageUnder); };
+    const paired = cands.filter(isPaired);
+    if (paired.length) {
+      const k = B.pairIndex(lot), sum = (l) => l.reduce((a, c) => a + c.w, 0);
+      const rest = cands.filter((c2) => !isPaired(c2));
+      if (k < 0) cands = rest.length ? rest : cands;
+      else if (rest.length) cands = B.rng(zone.id + '|pair|' + k, 'pair')() < sum(paired) / sum(cands) ? paired : rest;
     }
     if (!cands.length) for (const t of types) for (const f of t.fills || []) if (f.use === zone.use && !f.biome) cands.push({ v: t.id, w: f.w });
     // a double lot (zones.js) is for the types made for one (bigLot), and only it is
@@ -549,6 +562,8 @@
       return has ? Tn.groundAt(x, y) < lv - 0.3 : inPoly;
     };
   }
+  // is the point in water (the sea below sea level, or a pond, river or bay drawn on the map)
+  B.wetAt = (x, y) => wetTest()(x, y);
   // Is there water (sea, pond, river, bay) within NEAR_WATER metres of the lot? Looks out from
   // the lot's middle and its corners in rings. Decides whether a low industrial lot in the
   // northeast packs is a boatyard or fishery (type.coast) or a farm (type.inland).
@@ -642,6 +657,43 @@
   // tried again with half the setbacks, then with almost none and no least size, so a house
   // squeezes in as it would have before (Coastal New England's capes and farmhouses ask for deep
   // yards and came out with no footprint at all on Marblehead's small corner lots).
+  // Which way a lot's partner lies, for houses built in pairs (type.semi: semi-detached houses
+  // sharing a wall; type.garageUnder: rows whose garages sit side by side behind one apron): the
+  // lots of a zone are counted along their street, first and second a pair, third and fourth the
+  // next. +1: the partner is toward the lot's high u (B.frontFrame), -1: toward its low u, 0: no
+  // partner known (a lot drawn by hand, the odd one at the end of a run).
+  const PAIRS = new Map(); // zone id -> {rank: Map(lot id -> {i, along, last})}
+  D.on('load', () => PAIRS.clear());
+  D.on('op', (op) => { if (op.path === LOTS) PAIRS.clear(); }); // (any lot laid out again, added or gone)
+  B.pairSide = function (lot) {
+    const Z = MB.zones, R = MB.roads, zone = lot && lot.zone && Z && D.get(Z.ZONES, lot.zone);
+    const seg = zone && zone.segment && R && R.seg(zone.segment);
+    if (!seg || !lot.front || lot.front.length < 2) return 0;
+    const geo = R.geo(seg), mid = (l) => [(l.front[0][0] + l.front[1][0]) / 2, (l.front[0][1] + l.front[1][1]) / 2];
+    let c = PAIRS.get(zone.id);
+    if (!c || !c.rank.has(lot.id)) {
+      const lots = D.list('lots').filter((l) => l.zone === zone.id && l.front && l.front.length >= 2);
+      const st = lots.map((l) => ({ l, s: R.stationAt(geo, ...mid(l)).s })).sort((p, q) => p.s - q.s);
+      c = { rank: new Map() };
+      st.forEach((e, i) => {
+        // does the lot's own u run the same way as the street?
+        const a = G.polyAt(geo.poly, geo.cum, e.s), f = e.l.front, len = Math.hypot(f[1][0] - f[0][0], f[1][1] - f[0][1]) || 1;
+        const along = ((f[1][0] - f[0][0]) * a.tx + (f[1][1] - f[0][1]) * a.ty) / len > 0;
+        c.rank.set(e.l.id, { i, along, last: i === st.length - 1 });
+      });
+      PAIRS.set(zone.id, c);
+    }
+    const e = c.rank.get(lot.id);
+    if (!e || (e.last && e.i % 2 === 0)) return 0;
+    const ahead = e.i % 2 === 0; // the partner is further along the street
+    return ahead === e.along ? 1 : -1;
+  };
+  // which pair along its street a lot is in (0, 1, 2...), or -1 with no partner (B.pairSide)
+  B.pairIndex = function (lot) {
+    if (!B.pairSide(lot)) return -1;
+    const c = PAIRS.get(lot.zone), e = c && c.rank.get(lot.id);
+    return e ? e.i >> 1 : -1;
+  };
   // a type whose porches are only ever stoops (type.porchKinds): it gets them however tall it is
   B.stoopsOnly = (type) => !!type && Array.isArray(type.porchKinds) && type.porchKinds.length > 0 && type.porchKinds.every((k) => k[0] === 'stoop');
   B.computeFootprint = function (lot, type, seed, extraSetback, garage) {
@@ -713,7 +765,10 @@
       else if (B.rng(seed, 'anchor')() < 0.5) resL = want * k;
       else resR = want * k;
     }
-    const driveLeft = drive > 0 && B.rng(seed, 'drive')() < 0.5;
+    // a semi-detached house (type.semi) stands against its partner's wall, its driveway down the
+    // other side (B.pairSide: +1, the partner toward high u)
+    const pair = type.semi ? B.pairSide(lot) : 0;
+    const driveLeft = drive > 0 && (pair ? pair > 0 : B.rng(seed, 'drive')() < 0.5);
     const wingy = type.wings != null ? type.wings : type.id === 'mansion' ? 1 : 0;
     // A garage: an attached one stands beside the house where the driveway strip was (the drive then
     // runs straight up to its doors), if the house keeps its least width; a detached one stands
@@ -729,7 +784,7 @@
     const bw = Math.min(availW, maxW);
     const slack = availW - bw;
     // (a plaza's shops run on from its anchor: the slack goes to the far end)
-    const u0 = lotExt.u0 + side + resL + (driveLeft ? strip : 0) + (center ? (chr === 'plaza' ? (resL ? 0 : slack) : slack / 2) : slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5);
+    const u0 = lotExt.u0 + side + resL + (driveLeft ? strip : 0) + (pair ? (pair > 0 ? slack : 0) : center ? (chr === 'plaza' ? (resL ? 0 : slack) : slack / 2) : slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5);
     const rect = (ua, ub, va, vb) => ({ polygon: [f.world(ua, va), f.world(ub, va), f.world(ub, vb), f.world(ua, vb)], holes: [] });
     if (v1 - v0 < 3 || bw < 3) return null;
     let shapes = P.intersect(buildable, [rect(u0, u0 + bw, v0, v1)], 8);
@@ -1359,7 +1414,9 @@
     const r = {};
     r.biome = biome.id;
     // (no extra setback rolled for a flush type: it stands at the sidewalk)
-    r.setback = has('setback') ? ov.setback : design || type.flush ? 0 : Math.round(B.rng(seed, 'setback')() * 2 * 10) / 10;
+    // (a house built in pairs, type.semi: the pair shares one, so the two halves line up)
+    const pairK = type.semi && lot ? B.pairIndex(lot) : -1;
+    r.setback = has('setback') ? ov.setback : design || type.flush ? 0 : Math.round(B.rng(pairK >= 0 ? lot.zone + '|pair|' + pairK : seed, 'setback')() * 2 * 10) / 10;
     const custom = Array.isArray(b.footprint) && b.footprint.length >= 3 && !(design && b.pin);
     // a shelter or light tower made bigger or smaller on the map (Scale): its design outline is
     // scaled before it is placed, so it still sits on the lot the way the design says
@@ -1395,7 +1452,7 @@
     r.trimColor = has('trimColor') ? ov.trimColor : B.pick(B.rng(seed, 'trimColor'), options(biome.trimColors, null, GLOBAL.trimColor));
     // Roof: pick from the overlap, then fit it to the footprint.
     const roofOpts = options(biome.roofTypes, type.roofTypes, GLOBAL.roof);
-    let roof = has('roof') ? ov.roof : B.pick(B.rng(seed, 'roof'), roofOpts);
+    let roof = has('roof') ? ov.roof : B.pick(B.rng(pairK >= 0 ? lot.zone + '|pair|' + pairK : seed, 'roof'), roofOpts); // (a semi-detached pair: one roof shape for both)
     const plan = fp ? B.roofPlan(fp) : null;
     if (!has('roof') && fp) {
       const allowed = (t) => roofOpts.some((o) => o.v === t);

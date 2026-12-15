@@ -42,6 +42,12 @@
   // The wall a hand-placed door is on and how far along it: {i, d}, or null to leave it be.
   Y.door = function (b, fp) {
     const dr = b.yard && b.yard.door, r = b.resolved;
+    if (!dr && r && r.frontDir) {
+      // a house built in pairs (type.semi, type.garageUnder): its front door toward the end away
+      // from its partner, so the two doors stand apart and the shared wall (or the garages) between
+      const pf = pairFront(b, fp);
+      if (pf) return { i: pf.i, d: pf.atStart ? pf.len - pf.door : pf.door, pair: true };
+    }
     if (!dr || !r || !r.frontDir) return null;
     const sides = Y.sides(fp, r.frontDir);
     let best = -1, bl = 2.2;
@@ -54,6 +60,39 @@
     }
     if (best < 0) return null;
     return { i: best, d: U.clamp((dr.t == null ? 0.5 : dr.t) * bl, 0.9, bl - 0.9) };
+  };
+  // A paired house's front (Y.door, Y.garageUnder): its front wall i (of fp) and len, atStart
+  // (the partner lies at the wall's start, fp[i]; else at its end), and door: how far the front door
+  // stands from the end away from the partner. Null if it isn't a paired type or has no partner.
+  function pairFront(b, fp) {
+    const B = MB.buildings, type = B.type(b.buildingType), r = b.resolved;
+    if (!type || !(type.semi || type.garageUnder) || !r.frontDir) return null;
+    const lot = b.lot && D.get('lots', b.lot), side = lot ? B.pairSide(lot) : 0, f = lot && B.frontFrame(lot);
+    if (!side || !f) return null;
+    const sides = Y.sides(fp, r.frontDir);
+    let i = -1, len = 0;
+    for (let k = 0; k < fp.length; k++) {
+      const q = fp[(k + 1) % fp.length], l = Math.hypot(q[0] - fp[k][0], q[1] - fp[k][1]);
+      if (sides[k] === 'front' && l > len) {
+        i = k;
+        len = l;
+      }
+    }
+    if (i < 0 || len < 4) return null;
+    const p = fp[i], q = fp[(i + 1) % fp.length];
+    // the wall runs with the lot's u, or against it; the partner is at its far end when they agree
+    const withU = (q[0] - p[0]) * f.u[0] + (q[1] - p[1]) * f.u[1] > 0, atEnd = withU === side > 0;
+    return { i, len, atStart: !atEnd, door: Math.min(1.25, len * 0.2) };
+  }
+  // A garage under a paired row house (type.garageUnder): its door on the front wall at the
+  // partner's end, so two garages stand side by side behind one apron. {i, s0, s1} along wall i of
+  // fp, or null.
+  Y.garageUnder = function (b, fp) {
+    const pf = pairFront(b, fp);
+    if (!pf) return null;
+    const w = Math.min(2.7, pf.len - 3.2);
+    if (w < 2.3) return null;
+    return pf.atStart ? { i: pf.i, s0: 0.15, s1: 0.15 + w } : { i: pf.i, s0: pf.len - 0.15 - w, s1: pf.len - 0.15 };
   };
   // A house's other ways out: a back door onto the yard and, on some houses, a side door near the
   // back corner (the kitchen door by the drive). [{i, d, side: 'rear' | 'left' | 'right', glass}],

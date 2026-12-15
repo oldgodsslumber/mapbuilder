@@ -160,8 +160,12 @@
       }
     }
     // the street front: low and see-through, broken for the walk and the driveway
-    if (!party && front >= 2.6 && rng() < (grand ? 0.6 : colonial ? 0.45 : 0.28)) {
-      const style = grand ? weighted([['stone-wall', 3], ['wrought-iron', 2], ['hedge-low', 2]])
+    // (New York: the Outer Boroughs fence their small front yards in chain-link and wrought iron, row
+    // houses too; a brownstone's front garden has a low iron fence now and then)
+    const nyo = biome === 'nyc-outer-boroughs', nyb = biome === 'nyc-brownstone';
+    if ((!party || nyo || nyb) && front >= 2.6 && rng() < (nyo ? 0.7 : nyb ? 0.45 : grand ? 0.6 : colonial ? 0.45 : 0.28)) {
+      const style = nyo ? weighted([['chain-link', 4], ['wrought-iron', 4], ['hedge-low', 1]]) : nyb ? 'wrought-iron'
+        : grand ? weighted([['stone-wall', 3], ['wrought-iron', 2], ['hedge-low', 2]])
         : colonial ? weighted([['picket', 5], ['wrought-iron', 2], ['stone-wall', 1.5], ['hedge-low', 1]])
           : weighted([['picket', 4], ['hedge-low', 2], ['split-rail', 1.5], ['ranch', 1]]);
       const vF = 0.45, gaps = [];

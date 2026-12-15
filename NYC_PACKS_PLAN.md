@@ -139,5 +139,15 @@ of 18 m or more). Types whose porches are only stoops (B.stoopsOnly) now get the
 4-storey brownstones and tenements have their steps. The ground isn't dug out for the areaway: a
 dark floor stands in for the hollow.
 
+Phase D (2026-12-14, save version 38): houses built in pairs. B.pairSide / B.pairIndex count a
+zone's lots along their street in twos; typeFor decides paired types a pair at a time (never the
+odd lot at the end). `nyo-semi-detached` (type.semi): against its partner's wall, one shared front
+setback and roof shape, drive down the outer side, front door at the outer end. `nyo-garage-row`
+(type.garageUnder, foundation 1.4): the garage door at the partner's end (yard.js Y.garageUnder),
+one apron for the pair (furniture.js), the stoop at the outer end, the garage level in the house's
+brick. Outer Boroughs front yards fenced in chain-link and wrought iron (rows too); brownstones
+now and then a low iron fence. The El: a subway viaduct stays steel girders however long it runs
+down an avenue (a truss only for a long crossing over water); shops line the avenue under it.
+
 Not yet:
 garage-under rows, el shops, semi-detached pairs (D); multiple setbacks, cast-iron fronts (E).
