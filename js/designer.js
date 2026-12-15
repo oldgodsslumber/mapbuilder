@@ -1298,6 +1298,9 @@
         ] : p.structure === 'obelisk' ? [
           row('Height', ui.num(p.obeliskHeight || 40, { min: 8, max: 130, step: 0.5, title: 'From the ground to the tip' }, (v) => v != null && updPart({ obeliskHeight: U.clamp(v, 8, 130) })), 'metres'),
           h('div', { class: 'note' }, 'A stone obelisk on a stepped base: a square shaft tapering to a pyramid at the top. The outline sets the width of its base; its walls set the stone.'),
+        ] : p.structure === 'water-tower' ? [
+          row('Height', ui.num(p.tankHeight || 36, { min: 14, max: 60, step: 0.5, title: 'From the ground to the top of the tank\'s roof' }, (v) => v != null && updPart({ tankHeight: U.clamp(v, 14, 60) })), 'metres'),
+          h('div', { class: 'note' }, 'A town water tower: a round steel tank with a cone roof and a catwalk, on four legs splayed in under it, braced, a riser pipe up the middle. The outline sets how wide the legs stand; its walls\' colour paints it.'),
         ] : p.structure === 'colonnade' ? [
           row('Height', ui.num(p.colonnadeHeight || 14, { min: 6, max: 30, step: 0.5, title: 'From the ground to the top of the attic' }, (v) => v != null && updPart({ colonnadeHeight: U.clamp(v, 6, 30) })), 'metres'),
           h('div', { class: 'note' }, 'A stepped podium the size of the outline with round columns all round its edge, an entablature and an attic on them, open between the columns. Draw a section inside it for the room the columns stand round.'),

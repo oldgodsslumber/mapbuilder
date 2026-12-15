@@ -550,7 +550,7 @@ fences, brick sidewalks, live oaks. Trees `bald-cypress` and `banana`. Eight pre
 `MB.defaults.nolaPacks`, migration 50. Test tests/nola-packs.mjs.
 
 Still to do: the rear courtyard and carriageway,
-parapet gable ends, scored stucco, corner galleries round both fronts, the bracketed front
+parapet gable ends, the bracketed front
 overhang, side galleries, quoins, the streetcar's grass neutral ground, the cemeteries, the
 levee.
 
@@ -573,3 +573,15 @@ courtyard townhouse, the bar and the townhouse offices. On a house built to the 
 the place of the shop glass a flush front otherwise gets. Close level (js/openings.js) and the Godot
 template draw the same bars. Migration 62 gives an older map's types and packs the style where
 they still have their old lists. Test tests/nola-french-doors.mjs.
+
+Scored stucco (2026-12-15): wall material `scored-stucco` (smooth render lined into long staggered
+blocks), in the Quarter's list and on the courtyard townhouse, Creole townhouse, store-house and
+Greek Revival bank. The Godot template draws it as stucco. Migration 62 gives an older map's types
+and the Quarter's list the material where they still have their old lists. Checked in
+tests/nola-french-doors.mjs (with a shot).
+
+Corner galleries (2026-12-15): `type.cornerGallery` on the gallery store-house, the shop
+townhouse under a double gallery, the grand hotel and the corner store. On a corner lot (buildings.js
+`B.cornerSide`: a side edge of the lot with another street running along it just outside, giving
+`r.corner`) the iron gallery runs along the side street too, the front one carried round over the
+corner. Migration 62 gives an older map's types the flag. Test tests/nola-corner-gallery.mjs.

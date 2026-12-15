@@ -482,6 +482,22 @@
     }
   }
 
+  // ---- high city pieces (Art Deco crowns: js/close-city.js buildHigh) -------------------------------
+  // by distance from the camera itself (the rest of the close level is centred on the ground under
+  // it), rebuilt when the camera has moved a few metres; no fade at the edge (they are small at R)
+  let highGroup = null, highMat = null, lastHigh = null;
+  function buildHigh(p) {
+    for (const m of [...highGroup.children]) { highGroup.remove(m); m.geometry.dispose(); }
+    lastHigh = p;
+    if (!p || !MB.closeCity || !MB.closeCity.buildHigh) return;
+    const g = MB.closeCity.buildHigh(THREE, H, p.x, p.y, p.z, C.radius + MARGIN);
+    if (!g) return;
+    if (!highMat) highMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new THREE.Mesh(g, highMat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    highGroup.add(mesh);
+  }
+
   // ---- aerial lines and antler arches (js/close-structures.js) ---------------------------------------
   let structGroup = null;
   function buildStructures(c) {
@@ -509,6 +525,9 @@
     openGroup = new THREE.Group();
     openGroup.name = 'close-openings';
     H.groups.buildings.add(openGroup);
+    highGroup = new THREE.Group();
+    highGroup.name = 'close-high';
+    H.groups.buildings.add(highGroup);
     structGroup = new THREE.Group();
     structGroup.name = 'close-structures';
     H.scene.add(structGroup);
@@ -522,6 +541,8 @@
     // the swap follows the camera every frame; the set of close trees only needs rebuilding when
     // the camera has gone further than the margin they were gathered with
     H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
+    const cp = H.camera.position, hp = { x: cp.x, y: -cp.z, z: cp.y };
+    if (stale || !lastHigh || Math.hypot(hp.x - lastHigh.x, hp.y - lastHigh.y, hp.z - lastHigh.z) > MARGIN - 1) buildHigh(hp);
     if (stale) {
       lastTree = c;
       lastVer = ver;
@@ -535,7 +556,7 @@
       buildGrass(c);
     }
   }
-  C.refresh = () => { lastTree = lastGrass = null; };
+  C.refresh = () => { lastTree = lastGrass = lastHigh = null; };
   C.setRadius = (r) => {
     C.radius = r;
     try { localStorage.setItem('mb.close.radius', String(r)); } catch (e) { /* private mode */ }
@@ -552,6 +573,7 @@
       clearGroup(grassGroup);
       for (const m of [...openGroup.children]) { openGroup.remove(m); m.geometry.dispose(); }
       buildStructures({ r: 0 });
+      buildHigh(null);
       H.U3.uClose.value.set(0, 0, 0);
     }
     if (H) H.refreshHud();

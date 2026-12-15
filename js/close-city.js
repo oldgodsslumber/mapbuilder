@@ -14,6 +14,8 @@
 //   - street lamps (biome.streetLamps): fluted posts and moulded bases, the gas lantern's muntins and
 //     finial, the acorn's cage ribs and finial, the globe's collar; the cobra head's lens rim;
 //   - wooden utility poles: insulators on the crossarm, its two braces, and a transformer can on some;
+//   - Art Deco crowns: fluted piers between the slit windows of each setback, a chevron frieze in
+//     the crown's metal under its band;
 //   - bays: a band at each floor line, corner boards on a sided angled bay; turrets their shingle
 //     courses up the cone and a finial (collar, ball, spike) at the apex.
 // The building pieces come from view3d (closeHost().cityNear: records made while each building was
@@ -339,15 +341,59 @@
     lathe(m, c[0], c[1], [[r.apex + 0.3, 0.025], [r.apex + 0.75, 0.004]], 6, fk);
   }
 
-  const DRAW = { lace, rail, column, shutter, pilaster, bay };
+  // an Art Deco crown's face (view3d decoCrown): a fluted pier between each pair of slit windows,
+  // standing from just over the setback to the metal band, and a zigzag chevron frieze in the
+  // band's metal just under it
+  function deco(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], up = [0, 0, 1], k = o.col, L = o.len;
+    const at = (u, v, d) => [o.x + t[0] * u + n[0] * d, o.y + t[1] * u + n[1] * d, v];
+    const z0 = o.z + 0.15, z1 = o.z + o.h - 0.42;
+    if (z1 - z0 > 0.6) for (let j = 0; j < o.slits; j++) {
+      const u = -L / 2 + (L * (j + 0.5)) / o.slits;
+      obox(m, at(u, (z0 + z1) / 2, 0.05), up, (z1 - z0) / 2, t, 0.14, n, 0.05, shade(k, 1.04)); // the pier
+      for (const fu of [-0.06, 0, 0.06]) obox(m, at(u + fu, (z0 + z1) / 2, 0.101), up, (z1 - z0) / 2 - 0.08, t, 0.012, n, 0.003, shade(k, 0.7), true); // its flutes
+      obox(m, at(u, z0 + 0.06, 0.06), t, 0.18, up, 0.06, n, 0.07, shade(k, 0.92)); // and a stepped foot
+    }
+    const zc = o.z + o.h - 0.55, a = 0.12, per = 0.5, nz = Math.max(2, Math.round((L - 0.2) / per));
+    for (let j = 0; j < nz; j++) {
+      const u0 = -L / 2 + 0.1 + ((L - 0.2) * j) / nz, u1 = -L / 2 + 0.1 + ((L - 0.2) * (j + 1)) / nz, um = (u0 + u1) / 2;
+      bar(m, at(u0, zc + a, 0.04), at(um, zc - a, 0.04), n, 0.022, 0.025, o.metal);
+      bar(m, at(um, zc - a, 0.04), at(u1, zc + a, 0.04), n, 0.022, 0.025, o.metal);
+    }
+  }
+
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
   const FINE = { lace: 50, rail: 50, shutter: 40, bay: 60 };
+  // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come
+  // with CC.buildHigh, by their distance from the camera itself, so they show when you fly by them
+  const HIGH = { deco: true };
+  const geometry = (THREE, m) => {
+    if (!m.count) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(m.nrm, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(m.col, 3));
+    g.computeBoundingSphere();
+    return g;
+  };
+  CC.buildHigh = function (THREE, H, x, y, z, R) {
+    const m = new Mesh(), st = (CC.highStats = { tris: 0 });
+    if (H.cityNear) for (const o of H.cityNear(x, y, R)) {
+      if (!HIGH[o.k] || Math.hypot(o.x - x, o.y - y, o.z + o.h / 2 - z) > R) continue;
+      DRAW[o.k](m, o);
+      st[o.k] = (st[o.k] || 0) + 1;
+    }
+    st.tris = m.count;
+    return geometry(THREE, m);
+  };
+  CC.highStats = null;
   CC.build = function (THREE, H, x, y, R) {
     const m = new Mesh(), st = (CC.stats = { tris: 0 });
     const count = (k) => (st[k] = (st[k] || 0) + 1);
     if (H.cityNear) for (const o of H.cityNear(x, y, R)) {
       const f = DRAW[o.k];
-      if (!f || Math.hypot(o.x - x, o.y - y) > Math.min(R, FINE[o.k] || R)) continue;
+      if (!f || HIGH[o.k] || Math.hypot(o.x - x, o.y - y) > Math.min(R, FINE[o.k] || R)) continue;
       f(m, o);
       count(o.k);
       if (o.k === 'bay' && o.roof) count('turret');
@@ -367,14 +413,8 @@
       }
     }
     st.tris = m.count;
-    if (!m.count) return null;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(m.nrm, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(m.col, 3));
-    g.computeBoundingSphere();
-    return g;
+    return geometry(THREE, m);
   };
   CC.stats = null; // what the last build drew: {tris, lace, rail, column, shutter, pilaster, 'lamp-gas', pole, ...}
-  CC._test = { lace, rail, column, shutter, pilaster, lamp, pole, Mesh };
+  CC._test = { lace, rail, column, shutter, pilaster, deco, lamp, pole, Mesh };
 })();

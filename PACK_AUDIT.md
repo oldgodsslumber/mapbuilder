@@ -90,9 +90,14 @@ New engine flags made for this work: `splitLevel`, `garageBays`, `garages`, `cen
 
 Follow-ups:
 
-- A ground tint per pack: desert ground still renders lawn green, and farmland needs stubble.
+- ~~A ground tint per pack: desert ground still renders lawn green, and farmland needs stubble.~~
+  Done 2026-12-15: `biome.ground` ('desert', 'dry') picks a colour ramp in view3d (GROUND_RAMPS),
+  by the pack at each point, regions included; tests/pack-ground.mjs. The Godot template keeps its own ground.
 - The hacienda courtyard rarely opens.
-- Landmarks and signature transport for all six packs (listed in each plan's As built).
+- Landmarks and signature transport for all six packs (listed in each plan's As built). Landmarks
+  done 2026-12-15 except the Northwest's fire lookout: a town water tower (a new `water-tower`
+  structure), an adobe mission, a courthouse with a cupola, a grain elevator, a mill clock tower
+  (tests/pack-landmarks.mjs). Signature transport still to do.
 
 ### The newer packs: data rich, gaps in the same places
 
@@ -117,16 +122,17 @@ Common gaps across the new packs:
    Chicago), head houses (Boston), Metro entrances (DC), the streetcar (New Orleans).
 3. ~~**Landmarks:** NYC, Chicago, New Orleans, Northeast Colonial and Coastal New England have none.~~ Done, except Coastal New England (Marblehead's only).
 4. **Plan items listed as still to do** in each plan's As built: ~~Chicago's rear porches, alley
-   garages and Chicago windows~~ (done); New Orleans' ~~French doors~~ (done), rear courtyards, ~~abat-vent~~ (done), corner
-   galleries, scored stucco; DC's ~~penthouses~~ (done) and chamfered corners; Boston's Common.
+   garages and Chicago windows~~ (done); New Orleans' ~~French doors~~ (done), rear courtyards, ~~abat-vent~~ (done), ~~corner
+   galleries~~ (done), ~~scored stucco~~ (done); DC's ~~penthouses~~ (done) and ~~chamfered corners~~ (done); Boston's Common.
 5. ~~**NYC_PACKS_PLAN.md** still says "nothing built"~~ Its status line now points to the As built notes.
 
 ### Recommended order
 
 1. ~~Rebuild the six older packs to the guide~~ (done, versions 53–59).
 2. ~~Close-level versions of the new city pieces~~: galleries, railings, columns, shutters,
-   cast-iron pilasters, lamps, poles, bays and turrets done (js/close-city.js); Deco crowns left
-   (they are seen from afar).
+   cast-iron pilasters, lamps, poles, bays and turrets done (js/close-city.js); Deco crowns too
+   (2026-12-15: fluted piers and a chevron frieze, drawn by distance from the camera itself, as
+   they are high up: close-city.js buildHigh).
 3. Signature transport per city (done 2026-12-15, `biome.transit`: subway entrances in each
    city's style, its cars standing at stations, New Orleans' Perley Thomas streetcar under a
    trolley wire; tests/transit.mjs). Landmarks done the same day (js/landmark-designs.js, on

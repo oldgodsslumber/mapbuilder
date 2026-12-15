@@ -231,6 +231,69 @@
       features: ['portico', 'pediment'],
       facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
     }),
+    // A park-district fieldhouse (1905-1930, true size): two storeys of brown brick under a hipped
+    // red tile roof, a tall gymnasium wing at one end under its own hip, about 13 m to the ridge.
+    Object.assign({}, base, {
+      id: 'd-chi-fieldhouse', name: 'Park fieldhouse', buildingType: 'landmark',
+      footprint: rect(-15, -8, 13, 8), frontSide: 0, floors: 2, floorHeight: 4.2, roof: 'hip', setback: 10,
+      wallMaterial: 'brick', wallColor: '#8a5440', trimColor: '#e0d8c4', roofColor: '#a2553a', windowStyle: 'double-hung-6over6',
+      features: ['chimney'],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-chi-fh-gym', name: 'Gymnasium', on: '', footprint: rect(13, -6, 29, 12), floors: 1, floorHeight: 7.5, roof: 'hip', windowStyle: 'arched', facadeRules: [] },
+      ],
+    }),
+    // Landmarks for the six packs rebuilt to the guide (their plans' "still to do"), the same way.
+    // A town water tower on legs (Suburban Midwest, Southern / Gulf, farm country): a round steel
+    // tank 32 m up to its roof, at about 75% of a real one.
+    Object.assign({}, base, {
+      id: 'd-town-water-tower', name: 'Town water tower', buildingType: 'landmark',
+      footprint: rect(-5, -5, 5, 5), frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat', setback: 8,
+      structure: 'water-tower', tankHeight: 32, wallMaterial: 'metal-panel', wallColor: '#d9dde0', facadeRules: [],
+    }),
+    // An adobe mission church (Desert Southwest): a long whitewashed adobe nave under a low gable,
+    // two square bell towers at its front with pyramid caps, about 20 m to their tips.
+    Object.assign({}, base, {
+      id: 'd-dsw-mission', name: 'Adobe mission church', buildingType: 'civic-church',
+      footprint: rect(-8, -4, 8, 26), frontSide: 0, floors: 1, floorHeight: 9, roof: 'gable', setback: 14,
+      wallMaterial: 'adobe', wallColor: '#e6d6bc', trimColor: '#6a4a30', roofColor: '#9a5a3a', windowStyle: 'small-punched',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-dsw-ms-west', name: 'West bell tower', on: '', footprint: rect(-10, -8, -4, -2), floors: 3, floorHeight: 5, roof: 'pyramid', facadeRules: [0, 1, 2, 3].map((side) => ({ side, windows: false })) },
+        { id: 'ds-dsw-ms-east', name: 'East bell tower', on: '', footprint: rect(4, -8, 10, -2), floors: 3, floorHeight: 5, roof: 'pyramid', facadeRules: [0, 1, 2, 3].map((side) => ({ side, windows: false })) },
+      ],
+    }),
+    // A Greek Revival courthouse on the square (Southern / Gulf, farm country): two tall storeys of
+    // white stucco over a raised base, a pedimented portico, a cupola on the hip.
+    Object.assign({}, base, {
+      id: 'd-courthouse-square', name: 'Courthouse with a cupola', buildingType: 'landmark',
+      footprint: rect(-18, -12, 18, 12), frontSide: 0, floors: 2, floorHeight: 5.5, roof: 'hip', setback: 20,
+      wallMaterial: 'stucco', wallColor: '#f0ece2', trimColor: '#f6f4ee', roofColor: '#5a5f63', windowStyle: 'double-hung-6over6',
+      features: ['portico', 'pediment', 'cupola'],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+    }),
+    // A concrete grain elevator by the tracks (farm country): four silos in a row, 30 m, and a
+    // headhouse over them to 38 m, at about 70% of a real terminal.
+    Object.assign({}, base, {
+      id: 'd-rfl-grain-elevator', name: 'Concrete grain elevator', buildingType: 'landmark',
+      footprint: rect(-14, -4.5, 14, 4.5), frontSide: 0, floors: 1, floorHeight: 6, roof: 'flat', setback: 10,
+      wallMaterial: 'concrete', wallColor: '#cfcabd', trimColor: '#cfcabd', windowStyle: 'small-punched', facadeRules: [{ side: 0, windows: false }],
+      sections: [
+        ...[-10.5, -3.5, 3.5, 10.5].map((x, i) => ({ id: 'ds-rfl-ge-silo' + i, name: 'Silo', on: '', footprint: Array.from({ length: 12 }, (_, k) => [Math.round((x + 3.5 * Math.cos((k / 12) * Math.PI * 2)) * 100) / 100, Math.round(3.5 * Math.sin((k / 12) * Math.PI * 2) * 100) / 100]), floors: 1, floorHeight: 30, roof: 'flat', facadeRules: [] })),
+        { id: 'ds-rfl-ge-head', name: 'Headhouse', on: 'ds-rfl-ge-silo1', footprint: rect(-6, -3, 6, 3), floors: 2, floorHeight: 4, roof: 'gable', facadeRules: [] },
+      ],
+    }),
+    // A mill with a clock tower (Classic Northeast urban): four storeys of brick, a square tower at
+    // its middle carried up to a pyramid cap, about 36 m.
+    Object.assign({}, base, {
+      id: 'd-cnu-mill-clock-tower', name: 'Brick mill with a clock tower', buildingType: 'landmark',
+      footprint: rect(-30, -9, 30, 9), frontSide: 0, floors: 4, floorHeight: 4.2, roof: 'flat', setback: 6,
+      wallMaterial: 'brick', wallColor: '#8e4a36', trimColor: '#d8cfbe', windowStyle: 'arched',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-cnu-mc-tower', name: 'Clock tower', on: '', footprint: rect(-4, -12, 4, -6), floors: 6, floorHeight: 4.6, roof: 'pyramid', spire: 4, facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+      ],
+    }),
     // New Orleans landmarks (the New Orleans packs), the same way.
     // A white triple-spired cathedral on the square: a stuccoed nave, a tall central tower and two
     // lower ones at the front, the central spire 40 m (true size).
@@ -284,10 +347,11 @@
   ];
   // the landmark designs every map starts with (the others come with their packs' maps)
   MB.defaults.nycLandmarks = ['d-nyc-deco-spire', 'd-nyc-cathedral', 'd-nyc-terminal'];
-  MB.defaults.chicagoLandmarks = ['d-chi-water-tower', 'd-chi-black-tower', 'd-chi-museum'];
+  MB.defaults.chicagoLandmarks = ['d-chi-water-tower', 'd-chi-black-tower', 'd-chi-museum', 'd-chi-fieldhouse'];
   MB.defaults.nolaLandmarks = ['d-nola-cathedral', 'd-nola-colonial-hall'];
   MB.defaults.colonialLandmarks = ['d-nec-meeting-house', 'd-nec-town-hall'];
-  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks];
+  MB.defaults.rebuiltLandmarks = ['d-town-water-tower', 'd-dsw-mission', 'd-courthouse-square', 'd-rfl-grain-elevator', 'd-cnu-mill-clock-tower'];
+  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks];
   MB.defaults.dcLandmarks = ['d-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
   MB.defaults.bostonLandmarks = ['d-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
 })();

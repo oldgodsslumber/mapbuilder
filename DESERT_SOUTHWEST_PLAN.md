@@ -60,3 +60,6 @@ along the corridors (Camelback, Scottsdale Road, Tempe).
 - Barrio Libre National Register nomination (row houses on the street line, flat roofs, canales through parapets): https://npgallery.nps.gov/NRHP/GetAsset/NRHP/78000565_text
 - Barrio Viejo, SAH Archipedia: https://sah-archipedia.org/node/7934
 - Guide to Tucson Historic Neighborhoods (University of Arizona CAPLA): https://capla.arizona.edu/sites/default/files/Guide%20to%20Tucson%20Historic%20Neighborhoods-Final.pdf
+
+Landmarks (2026-12-15, js/landmark-designs.js, every map has them, tests/pack-landmarks.mjs): an adobe mission church with two bell towers (`d-dsw-mission`, 20 m) and the town water tower
+(`d-town-water-tower`).

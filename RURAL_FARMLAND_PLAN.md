@@ -79,3 +79,8 @@ one tall structure in the pack, and the test caps everything at 32 m.
   - [ASCE, Peavey–Haglin elevator](https://asce.org/about-civil-engineering/history-and-heritage/historic-landmarks/peavey-haglin-concrete-grain-elevator)
   - [Encyclopedia of the Great Plains, grain elevators](https://plainshumanities.unl.edu/encyclopedia/doc/egp.arc.026.html)
   - [Our Grandfathers' Grain Elevators](https://ourgrandfathersgrainelevators.com/page/26)
+
+Landmarks (2026-12-15, js/landmark-designs.js, every map has them, tests/pack-landmarks.mjs): a concrete grain elevator by the tracks (`d-rfl-grain-elevator`: four silos to 30 m, a headhouse
+to 38 m), the courthouse with a cupola (`d-courthouse-square`) and the town water tower
+(`d-town-water-tower`). The ground tint is done too (`biome.ground: 'dry'`). Still to do: the
+fairground, the grain train.

@@ -365,21 +365,43 @@
   // dry shore sand, then grass that gets drier and thinner uphill, heath, bare rock, snow. The 2D
   // map keeps its own height colours (Tn.color); those are a map key, not ground.
   const GROUND = [[0, 150, 138, 108], [0.6, 166, 153, 120], [1.1, 118, 120, 78], [1.7, 74, 100, 46], [25, 79, 101, 49], [70, 100, 104, 62], [140, 104, 98, 76], [260, 116, 112, 104], [420, 226, 228, 232]];
-  function groundRamp(above, out) {
+  // A regional pack can have ground of its own (biome.ground): the Southwest's sand and caliche with
+  // scrub thinning uphill, farm country's summer grass and stubble. Same heights as GROUND.
+  const GROUND_RAMPS = {
+    grass: GROUND,
+    desert: [[0, 168, 150, 118], [0.6, 186, 166, 128], [1.1, 180, 158, 118], [1.7, 172, 150, 108], [25, 164, 142, 102], [70, 152, 130, 96], [140, 140, 120, 94], [260, 128, 116, 104], [420, 226, 228, 232]],
+    dry: [[0, 150, 138, 108], [0.6, 166, 153, 120], [1.1, 142, 134, 82], [1.7, 132, 124, 68], [25, 126, 120, 66], [70, 112, 112, 66], [140, 104, 98, 76], [260, 116, 112, 104], [420, 226, 228, 232]],
+  };
+  // which ramp at a point: the pack there (B.biomeAt); worked out once per rebuild (groundCtx)
+  let groundCtx = null;
+  function groundRampAt(x, y) {
+    if (!groundCtx) {
+      const regions = D.list('biomeRegions').filter((r) => r.polygon && r.polygon.length >= 3), rampOf = (id) => GROUND_RAMPS[(B.biome(id) || {}).ground] || GROUND;
+      groundCtx = { base: rampOf(D.world.meta.baseBiome), regions: regions.map((r) => ({ poly: r.polygon, ramp: rampOf(r.biome) })), any: regions.some((r) => rampOf(r.biome) !== rampOf(D.world.meta.baseBiome)) };
+    }
+    if (!groundCtx.any) return groundCtx.base;
+    for (let i = groundCtx.regions.length - 1; i >= 0; i--) if (G.pointInPoly(groundCtx.regions[i].poly, x, y)) return groundCtx.regions[i].ramp;
+    return groundCtx.base;
+  }
+  // what decides the ground's colours, to see when a pack or region edit changes them
+  const groundLookSig = () => JSON.stringify([D.world.meta.baseBiome, D.list('biomeRegions').map((r) => [r.biome, r.polygon]), D.list('styleLibrary.biomes').map((b) => [b.id, b.ground || ''])]);
+  let lastGroundSig = null;
+  function groundRamp(above, out, ramp = GROUND) {
+    const GROUND = ramp;
     let k = 1;
     while (k < GROUND.length - 1 && GROUND[k][0] < above) k++;
     const a = GROUND[k - 1], b = GROUND[k], t = U.clamp((above - a[0]) / (b[0] - a[0]), 0, 1);
     for (let i = 0; i < 3; i++) out[i] = a[i + 1] + (b[i + 1] - a[i + 1]) * t;
     return out;
   }
-  function groundColor(above, slope, out) {
+  function groundColor(above, slope, out, ramp) {
     if (above < 0) {
       const t = Math.min(1, -above / 10);
       out[0] = 0.62 - 0.3 * t;
       out[1] = 0.58 - 0.26 * t;
       out[2] = 0.44 - 0.14 * t;
     } else {
-      groundRamp(above, tmpCol);
+      groundRamp(above, tmpCol, ramp);
       out[0] = tmpCol[0] / 255;
       out[1] = tmpCol[1] / 255;
       out[2] = tmpCol[2] / 255;
@@ -407,7 +429,7 @@
         pos[q + 1] = z;
         pos[q + 2] = -(m.originY + gj * c);
         const zx = Gd[gj * N + Math.min(N - 1, gi + st)], zy = Gd[Math.min(N - 1, gj + st) * N + gi];
-        groundColor(z - sea, Math.hypot(zx - z, zy - z) / (c * st), out);
+        groundColor(z - sea, Math.hypot(zx - z, zy - z) / (c * st), out, groundRampAt(pos[q], -pos[q + 2]));
         colr[q] = out[0];
         colr[q + 1] = out[1];
         colr[q + 2] = out[2];
@@ -498,7 +520,7 @@
         pos[q + 1] = z;
         pos[q + 2] = -(m.originY + (cj * TCH + j * st) * c);
         const zx = i < n - 1 ? zs[j * n + i + 1] : z, zy = j < n - 1 ? zs[(j + 1) * n + i] : z;
-        groundColor(z - sea, Math.hypot(zx - z, zy - z) / cellM, out);
+        groundColor(z - sea, Math.hypot(zx - z, zy - z) / cellM, out, groundRampAt(pos[q], -pos[q + 2]));
         colr[q] = out[0];
         colr[q + 1] = out[1];
         colr[q + 2] = out[2];
@@ -546,7 +568,7 @@
         pos[p + 1] = z;
         pos[p + 2] = -(y0 + j * fm);
         const zx = i < fn - 1 ? zs[o + 1] : z, zy = j < fn - 1 ? zs[o + fn] : z;
-        groundColor(z - sea, Math.hypot(zx - z, zy - z) / fm, out);
+        groundColor(z - sea, Math.hypot(zx - z, zy - z) / fm, out, groundRampAt(pos[p], -pos[p + 2]));
         colr[p] = out[0];
         colr[p + 1] = out[1];
         colr[p + 2] = out[2];
@@ -555,7 +577,14 @@
       setChunk('f' + k, pos, colr, fineIndex, sum);
     }
   }
+  let groundLook = 0, groundLookWas = null; // (bumped when the packs' ground changes: chunks repaint)
   function rebuildGround(box) {
+    groundCtx = null;
+    const look = groundLookSig();
+    if (look !== groundLookWas) {
+      groundLookWas = look;
+      groundLook++;
+    }
     if (!Tn.exists()) {
       for (const ch of groundChunks.values()) {
         groups.ground.remove(ch.mesh);
@@ -569,6 +598,9 @@
         groups.flat.position.y = Tn.BASE - 0.05;
         scene.add(groups.flat);
       }
+      // (the base pack's ground, a little darker, as the grass one always was)
+      const fr = groundRampAt(0, 0), fk = fr === GROUND ? [86, 98, 54] : groundRamp(4, [0, 0, 0], fr).map((v) => v * 0.92);
+      groups.flat.material.color.setRGB(...col(fk.map((v) => v / 255)));
       groups.flat.visible = true;
       return;
     }
@@ -608,7 +640,7 @@
       for (let ci = c0; ci <= c1; ci++) {
         const key = ci + ',' + cj, data = buildGroundChunk(ci, cj, Gd);
         let ch = groundChunks.get(key);
-        if (ch && ch.sum === data.sum && ch.cell === c && ch.sea === m.seaLevel) continue;
+        if (ch && ch.sum === data.sum && ch.cell === c && ch.sea === m.seaLevel && ch.look === groundLook) continue;
         if (!ch) {
           const g = new THREE.BufferGeometry();
           g.setIndex(groundIndex);
@@ -633,7 +665,7 @@
         // takes a shadow at all.
         g.computeVertexNormals();
         g.computeBoundingSphere();
-        Object.assign(ch, { sum: data.sum, cell: c, sea: m.seaLevel });
+        Object.assign(ch, { sum: data.sum, cell: c, sea: m.seaLevel, look: groundLook });
       }
     }
   }
@@ -2457,6 +2489,17 @@
           rect(0, y, W, 1, 0.8);
         }
       },
+      // scored stucco (New Orleans): smooth render lined to look like cut stone, long blocks in
+      // courses with thin shallow joints, a little lighter just under each
+      'scored-stucco'(rng) {
+        speckle(rng, 2600, 0.9, 0.99);
+        const ch = H / 5, bw = W / 4;
+        for (let y = Math.floor(y0 / ch) * ch, i = 0; y < y1; y += ch, i++) {
+          rect(0, y, W, 1.2, 0.8);
+          rect(0, y + 1.2, W, 1, 1.03);
+          for (let x = (i % 2) * (bw / 2); x < W; x += bw) rect(x, y, 1.2, ch, 0.82);
+        }
+      },
       // rubble set in dark mortar: irregular stones, each shaded from the top left with a shadow
       // under it, grain inside and the odd crack; read as relief, the normal map makes them stand proud
       fieldstone(rng) {
@@ -3391,6 +3434,40 @@
     lathe(geo, c[0], c[1], [[z0 - 1.2, half * D, base], [z0 + sb * 0.55, half * D, base], [z0 + sb * 0.55, (half - sb * 0.5) * D, base], [zs, (half - sb * 0.5) * D, base], [zs, wb * D]], 4, k, rot);
     lathe(geo, c[0], c[1], [[zs, wb * D], [zp, wt * D], [z0 + H, 0]], 4, k, rot);
   }
+  // A town water tower (a part's structure 'water-tower', `tankHeight` metres to the top of its
+  // roof): four legs splayed in under a round steel tank, two rings of struts and X braces between
+  // them, a riser pipe up the middle, a catwalk with a rail round the tank's belly, a cone roof with
+  // a vent cap. The outline sets how wide the legs stand; the walls' colour paints it.
+  function waterTowerGeo(geo, r, fp, z0, k) {
+    const F = frameOf(fp), H = Math.max(14, r.height), c = F.c, rl = Math.max(2.5, Math.min(F.L, F.W) * 0.95); // (F.L, F.W: half the outline)
+    const rt = Math.max(4, rl * 1.35), roof = rt * 0.4, zr = z0 + H - roof, ze = zr - rt * 0.55, zb = ze - rt * 0.75, legTop = ze - rt * 0.15;
+    const dark = shadeRgb(k, 0.8), rot = Math.atan2(F.u[1], F.u[0]) + Math.PI / 4;
+    const at = (a, rad, z) => [c[0] + rad * Math.cos(rot + a), c[1] + rad * Math.sin(rot + a), z];
+    const legR = (z) => rl + (rt * 0.72 - rl) * ((z - z0) / (legTop - z0)); // the legs lean in as they rise
+    for (let i = 0; i < 4; i++) beam(geo, at((i * Math.PI) / 2, rl, z0 - 0.5), at((i * Math.PI) / 2, rt * 0.72, legTop), 0.45, 0.45, k);
+    for (let i = 0; i < 4; i++) lathe(geo, ...at((i * Math.PI) / 2, rl, 0).slice(0, 2), [[z0 - 0.5, 0.7], [z0 + 0.4, 0.7], [z0 + 0.4, 0]], 6, shadeRgb(k, 0.7)); // its footing
+    const rings = [z0 + (legTop - z0) * 0.36, z0 + (legTop - z0) * 0.7];
+    for (const zh of rings) for (let i = 0; i < 4; i++) beam(geo, at((i * Math.PI) / 2, legR(zh), zh), at(((i + 1) * Math.PI) / 2, legR(zh), zh), 0.22, 0.22, dark);
+    if (!lowDetail) {
+      const lv = [z0 + 0.6, ...rings, legTop - 0.4];
+      for (let j = 0; j + 1 < lv.length; j++) for (let i = 0; i < 4; i++) {
+        const a0 = (i * Math.PI) / 2, a1 = ((i + 1) * Math.PI) / 2, za = lv[j], zb2 = lv[j + 1];
+        beam(geo, at(a0, legR(za), za), at(a1, legR(zb2), zb2), 0.07, 0.07, dark); // X braces
+        beam(geo, at(a1, legR(za), za), at(a0, legR(zb2), zb2), 0.07, 0.07, dark);
+      }
+    }
+    lathe(geo, c[0], c[1], [[z0 - 0.2, 0.75], [zb + 0.3, 0.75]], 10, k); // the riser
+    // the tank: a rounded bottom, straight sides, then the cone roof and its cap
+    const tank = [[zb, 0.6], [zb + rt * 0.18, rt * 0.62], [zb + rt * 0.4, rt * 0.88], [ze - rt * 0.1, rt], [ze + rt * 0.35, rt], [zr, rt * 1.02], [zr + roof * 0.8, rt * 0.22], [zr + roof * 0.8, 0.6], [zr + roof, 0.6], [zr + roof + 0.05, 0]];
+    lathe(geo, c[0], c[1], tank, 24, k);
+    // the catwalk round its belly, a rail on posts
+    const zc = ze - rt * 0.1, rc = rt + 0.9;
+    lathe(geo, c[0], c[1], [[zc - 0.12, rt * 0.98], [zc - 0.12, rc], [zc, rc], [zc, rt * 0.98]], 24, dark);
+    if (!lowDetail) {
+      lathe(geo, c[0], c[1], [[zc + 1.0, rc - 0.04], [zc + 1.08, rc - 0.04], [zc + 1.08, rc + 0.04], [zc + 1.0, rc + 0.04], [zc + 1.0, rc - 0.04]], 24, dark);
+      for (let i = 0; i < 16; i++) { const p = at((i / 16) * Math.PI * 2, rc, 0); lathe(geo, p[0], p[1], [[zc, 0.04], [zc + 1.05, 0.04]], 4, dark); }
+    }
+  }
   // A fabric shop awning: from P0-P1 on the wall at zA, sloping out to Q0-Q1 at zL, with a valance
   // `drop` deep along its front edge. Points are [x, y] map positions.
   function shopAwning(geo, P0, P1, Q0, Q1, zA, zL, drop, k) {
@@ -3641,7 +3718,7 @@
       for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
-    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade') {
+    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower') {
       // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
       // every triangle (and window) scaled about the middle of its base, so the lantern, rails and
       // benches keep their proportions
@@ -3653,6 +3730,7 @@
       else if (r.structure === 'antler-arch') antlerArchGeo(g2, r1, fp1, base, archSplit ? 'mass' : null); // (the view's antlers: archLayer)
       else if (r.structure === 'obelisk') obeliskGeo(g2, r1, fp1, base, wallCol);
       else if (r.structure === 'colonnade') colonnadeGeo(g2, r1, fp1, base, wallCol, trim);
+      else if (r.structure === 'water-tower') waterTowerGeo(g2, r1, fp1, base, wallCol);
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
@@ -4461,19 +4539,24 @@
   // sidewalk the full width of the front, a deck at each floor above the ground carried on slim
   // iron columns out near the kerb, an iron railing of close bars on each deck, a band of iron lace
   // under each deck and under the roof, and a metal roof over the top deck.
-  function ironGallery(geo, b, r, fp, z0, zG, fh, top, roofK) {
-    const fi = frontWallOf(fp, r.frontDir);
+  // On a corner lot of a type with cornerGallery (r.corner, buildings.js cornerSide) it runs along
+  // the side street too, the front one carried on round the corner over the gap between them.
+  function ironGallery(geo, b, r, fp, z0, zG, fh, top, roofK, side) {
+    const fi = frontWallOf(fp, side ? r.corner : r.frontDir);
     if (fi < 0) return;
     const iron = col(B.pick(B.rng(b.seed, 'iron'), IRON.map(([v, w]) => ({ v, w })))), deckK = col(0x6a6256);
-    const { len, box, at, nx, ny } = wallFrame(geo, fp, fi, iron);
-    if (len < 3) return;
-    const run = (u0, u1, d, z, h, kind) => { const a = at(u0, d), b2 = at(u1, d); cityRec({ k: kind, x: (a[0] + b2[0]) / 2, y: (a[1] + b2[1]) / 2, a, b: b2, z, h, n: [nx, ny], col: iron }); };
+    const { len: L0, box, at, nx, ny, tx, ty } = wallFrame(geo, fp, fi, iron);
+    if (L0 < 3) return;
     const D = 2.7, decks = Math.max(1, r.galleryDecks || 1), roofZ = Math.min(top - 0.1, z0 + (decks + 1) * fh - 0.25);
-    const mid = len / 2, hw = len / 2;
+    // (the front's gallery, on a corner, reaches D past the wall at the corner's end)
+    const toCorner = !side && r.corner ? r.corner[0] * tx + r.corner[1] * ty : 0, e0 = toCorner < -0.5 ? D : 0, e1 = toCorner > 0.5 ? D : 0;
+    const u0 = -e0, run = (a0, a1, d, z, h, kind) => { const a = at(u0 + a0, d), b2 = at(u0 + a1, d); cityRec({ k: kind, x: (a[0] + b2[0]) / 2, y: (a[1] + b2[1]) / 2, a, b: b2, z, h, n: [nx, ny], col: iron }); };
+    const W = L0 + e0 + e1, mid = u0 + W / 2, hw = W / 2;
+    if (!side && r.corner) ironGallery(geo, b, r, fp, z0, zG, fh, top, roofK, true);
     // the columns, from the sidewalk to the roof
-    const nc = Math.max(2, Math.round(len / 3.2) + 1);
+    const nc = Math.max(2, Math.round(W / 3.2) + 1);
     for (let j = 0; j < nc; j++) {
-      const u = 0.12 + ((len - 0.24) * j) / (nc - 1), c = at(u, D - 0.12);
+      const u = u0 + 0.12 + ((W - 0.24) * j) / (nc - 1), c = at(u, D - 0.12);
       box(u, D - 0.12, (zG + roofZ) / 2, 0.06, (roofZ - zG) / 2, 0.06);
       cityRec({ k: 'column', x: c[0], y: c[1], z0: zG, z1: roofZ, r: 0.06, col: iron });
     }
@@ -4482,14 +4565,14 @@
       if (zf > roofZ - 1.5) break;
       box(mid, D / 2, zf, hw, 0.09, D / 2, deckK); // the deck
       box(mid, D - 0.08, zf - 0.32, hw, 0.22, 0.015); // the lace under it
-      run(0.02, len - 0.02, D - 0.08, zf - 0.32, 0.22, 'lace');
-      if (!lowDetail) deckRailing(box, 0.1, len - 0.1, D - 0.1, zf, 1.0, 0.16, 0.012, D, iron);
-      run(0.1, len - 0.1, D - 0.1, zf, 1.0, 'rail');
+      run(0.02, W - 0.02, D - 0.08, zf - 0.32, 0.22, 'lace');
+      if (!lowDetail) deckRailing(box, u0 + 0.1, u0 + W - 0.1, D - 0.1, zf, 1.0, 0.16, 0.012, D, iron);
+      run(0.1, W - 0.1, D - 0.1, zf, 1.0, 'rail');
     }
     box(mid, D / 2, roofZ, hw + 0.05, 0.06, D / 2 + 0.05, roofK || col(0x5a5d62)); // the roof
     box(mid, D, roofZ - 0.05, hw + 0.05, 0.1, 0.03); // its iron edge
     box(mid, D - 0.08, roofZ - 0.35, hw, 0.22, 0.015); // and the lace under it
-    run(0.02, len - 0.02, D - 0.08, roofZ - 0.35, 0.22, 'lace');
+    run(0.02, W - 0.02, D - 0.08, roofZ - 0.35, 0.22, 'lace');
   }
   // A shallow iron balcony across the front at the second floor (feature 'iron-balcony'): no roof
   // and no posts, a slab on small iron brackets with a railing of close bars.
@@ -4611,6 +4694,8 @@
             const d = (len * m) / n;
             geo.box(q0[0] + tx * d + ty * 0.04, z + h * 0.45, -(q0[1] + ty * d - tx * 0.04), 0.32, h * 0.32, 0.03, ang, shadeRgb(k, 0.55));
           }
+          // (the close level: fluted piers between the slits, a chevron frieze under the band)
+          cityRec({ k: 'deco', x: q0[0] + tx * len / 2, y: q0[1] + ty * len / 2, t: [tx, ty], n: [ty, -tx], len, slits: n, z, h, col: k, metal });
         }
         band(geo, p, z + h - 0.35, z + h, 0.06, metal);
       }
@@ -8465,6 +8550,14 @@
       }
     }
     if (/^roads\.|^rail\.|^buildings$|^lots$|^styleLibrary\.roadTypes$/.test(path)) dirty.ground = true;
+    // (a pack with ground of its own (biome.ground) painted on or off: all the ground follows)
+    if (/^biomeRegions$|^meta$|^styleLibrary\.biomes$/.test(path)) {
+      const sig = groundLookSig();
+      if (sig !== lastGroundSig) {
+        lastGroundSig = sig;
+        dirty.ground = dirty.groundAll = true;
+      }
+    }
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
     if (/^objects$|^vehicleDesigns$|^personDesigns$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^golf$|^water$/.test(path)) dirty.objects = true;

@@ -65,3 +65,6 @@ podium. Old Portland R5 lots are 50 × 100 ft; houses stay at two storeys and a 
 - Portland Chapter 33.110 Single-Dwelling Zones (R5 etc.; height in Table 110-9): https://www.portland.gov/sites/default/files/code/110-sd-zone.pdf
 - Seattle Building Code 510 background (five storeys of wood over a podium since 1982; 85 ft for Type III-A): https://sbcc.wa.gov/sites/default/files/2026-03/Seattle%20Building%20Code%20Section%20510.10%20background.pdf
 - WoodWorks, six-storey wood construction in Seattle: https://www.woodworks.org/wp-content/uploads/presentation_slides-MOKASHI-JALA-BURWELL-New-Code-Allowances-for-Six-Story-Wood-Construction-in-Seattle_combined.pdf
+
+Landmarks (2026-12-15): none of its own yet; the town water tower (`d-town-water-tower`) can stand in
+for a wooden one. Still to do: a fire lookout.

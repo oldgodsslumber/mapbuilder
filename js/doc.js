@@ -151,25 +151,39 @@
   const MIGRATIONS = {
     // 62 -> 63: garages on the alley behind the Chicago houses (type.alleyGarage) and stacked back
     // porches on the flats (type.backPorches); penthouses on Washington's downtown boxes
-    // (odds.penthouse); abat-vents (odds.abatVent) and French doors on the Creole types.
+    // (odds.penthouse); abat-vents (odds.abatVent), French doors and scored stucco on the Creole types; Chicago's
+    // park fieldhouse among the landmark designs; ground of their own for the Southwest and farmland;
+    // New Orleans galleries carried round the corner (type.cornerGallery); Washington's downtown
+    // corners cut on the diagonal (type.cornerChamfer).
     62(w) {
+      w.designs = w.designs || [];
+      for (const x of everyMapLandmarks()) if (!w.designs.some((y) => y.id === x.id)) w.designs.push(x);
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
       const OLD = { 'nfq-creole-cottage': 'double-hung-6over6', 'nfq-two-bay-cottage': 'double-hung-6over6', 'nfq-creole-townhouse': 'double-hung-6over6,arched', 'nfq-courtyard-mansion': 'double-hung-6over6,arched', 'nsg-creole-cottage': 'double-hung-6over6', 'nfq-creole-bar': 'double-hung-6over6', 'nfq-townhouse-offices': 'double-hung-6over6' };
+      const OLD_WALLS = { 'nfq-courtyard-mansion': 'stucco,stucco,brick', 'nfq-creole-townhouse': 'stucco', 'nfq-greek-bank': 'granite,stone,stucco', 'nfq-store-house': 'stucco,brick' };
       for (const t of lib.buildingTypes) {
         const dt = d.buildingTypes.find((x) => x.id === t.id);
         if (!dt) continue;
         if (dt.alleyGarage != null && t.alleyGarage == null) t.alleyGarage = dt.alleyGarage;
         if (dt.backPorches != null && t.backPorches == null) t.backPorches = dt.backPorches;
+        if (dt.cornerGallery != null && t.cornerGallery == null) t.cornerGallery = dt.cornerGallery; // (New Orleans galleries round a corner)
+        if (dt.cornerChamfer != null && t.cornerChamfer == null) t.cornerChamfer = dt.cornerChamfer; // (Washington's cut corners)
         for (const k of ['penthouse', 'abatVent']) if (dt.odds && dt.odds[k] != null && !(t.odds && t.odds[k] != null)) t.odds = Object.assign({}, t.odds, { [k]: dt.odds[k] });
-        // (French doors only where the type still has its old window styles)
+        // (French doors and scored stucco only where the type still has its old lists)
         if (OLD[t.id] && (t.windowStyles || []).join(',') === OLD[t.id]) t.windowStyles = dt.windowStyles.slice();
+        if (OLD_WALLS[t.id] && (t.wallMaterials || []).join(',') === OLD_WALLS[t.id]) t.wallMaterials = dt.wallMaterials.slice();
       }
-      // (and on the Quarter's and the shotguns' lists, which a type's styles are narrowed from)
-      for (const id of ['nola-quarter', 'nola-shotgun']) {
+      // the packs with ground of their own (biome.ground: the Southwest's sand, farm country's stubble)
+      for (const bm of lib.biomes || []) {
+        const db = d.biomes.find((x) => x.id === bm.id);
+        if (db && db.ground && bm.ground == null) bm.ground = db.ground;
+      }
+      // (and on the Quarter's and the shotguns' lists, which a type's are narrowed from)
+      for (const [id, key, v] of [['nola-quarter', 'windowStyles', 'french-door'], ['nola-shotgun', 'windowStyles', 'french-door'], ['nola-quarter', 'wallMaterials', 'scored-stucco']]) {
         const bm = (lib.biomes || []).find((x) => x.id === id), db = d.biomes.find((x) => x.id === id);
-        const fdw = db && (db.windowStyles || []).find((o) => o.v === 'french-door');
-        if (bm && fdw && Array.isArray(bm.windowStyles) && !bm.windowStyles.some((o) => o.v === 'french-door')) bm.windowStyles.push(Object.assign({}, fdw));
+        const add = db && (db[key] || []).find((o) => o.v === v);
+        if (bm && add && Array.isArray(bm[key]) && !bm[key].some((o) => o.v === v)) bm[key].push(Object.assign({}, add));
       }
     },
     // 61 -> 62: thin zones filled (PACK_AUDIT step 4). New York and Jackson: a carriage house, a

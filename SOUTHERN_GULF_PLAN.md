@@ -57,3 +57,6 @@ along the energy corridors.
 - FEMA P-550, Recommended Residential Construction for Coastal Areas: https://www.fema.gov/sites/default/files/documents/fema_p550-recommended-residential-construction-coastal-areas.pdf
 - Louisiana Architecture Handbook, French Creole (Creole and Acadian cottages, raised houses): https://www.crt.la.gov/cultural-development/historic-preservation/education/louisiana-architecture-handbook-on-styles/french-creole/index
 - Louisiana folklife guide, house types (Kniffen's shotgun definition): https://www.louisianafolklife.org/LT/Virtual_Books/Guide_to_State/newton.html
+
+Landmarks (2026-12-15, js/landmark-designs.js, every map has them, tests/pack-landmarks.mjs): the town water tower (`d-town-water-tower`) and a courthouse with a cupola for the square
+(`d-courthouse-square`). Still to do: the shrimp-boat harbour, the causeway and ferry.

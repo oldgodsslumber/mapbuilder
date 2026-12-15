@@ -1,7 +1,7 @@
 // The close level's city pieces (js/close-city.js, CLOSE_DETAIL_PLAN.md): with Better GFX on,
 // near the camera, the New Orleans galleries' iron lace, railings and columns, shutters, NYC's
 // cast-iron pilasters, the packs' street lamps (gas, acorn, globe, cobra) and the wooden poles'
-// crossarm hardware get fine parts laid over the middle level's. Records come from the buildings as
+// crossarm hardware, and the Art Deco crowns' piers and chevrons, get fine parts laid over the middle level's. Records come from the buildings as
 // drawn; lamps and poles from furniture.js polesOn. Within a triangle budget.
 import { boot } from './harness.mjs';
 const t = await boot('close-city');
@@ -22,6 +22,7 @@ const STREETS = [
   ['colonial', 'northeast-colonial', 'residential', 'low'],
   ['suburb', 'suburban-midwest', 'commercial', 'low'],
   ['deckers', 'bos-three-deckers', 'residential', 'medium'],
+  ['deco', 'nyc-manhattan-towers', 'office', 'high'],
 ];
 await W((STREETS) => {
   const w = MB.doc.newWorld('close-city');
@@ -84,6 +85,7 @@ for (const [name, street, kind, d, pitch] of [
   ['pole', 'colonial', 'pole', 6, 30],
   ['bay', 'deckers', 'bay', 7, 6],
   ['turret', 'dc', 'turret', 9, 22],
+  ['deco-crown', 'deco', 'deco', 14, 8],
 ]) {
   const i = STREETS.findIndex((s) => s[0] === street), y0 = 900 - i * 300;
   await W(([y0]) => MB.view3d.lookAt(0, y0, 40, 0, -30), [y0]); // (its chunks at full detail first)
@@ -102,7 +104,7 @@ for (const [name, street, kind, d, pitch] of [
       // (a bay's longest edge is the one against the house: it faces the opposite way)
       const bayN = (q) => { const fp = q.fp; let best = null; for (let i = 0; i < fp.length; i++) { const p0 = fp[i], p1 = fp[(i + 1) % fp.length], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (!best || l > best.l) best = { l, n: [(p1[1] - p0[1]) / l, -(p1[0] - p0[0]) / l] }; } return [-best.n[0], -best.n[1]]; };
       if (o && o.k === 'bay') { const nb = bayN(o); p = { x: o.x, y: o.y, z: o.roof ? o.roof.zE : o.z0 + o.fh * 1.5, nx: nb[0], ny: nb[1] }; }
-      else if (o) p = { x: o.x, y: o.y, z: o.k === 'pilaster' ? o.z0 + 2.5 : o.k === 'rail' ? o.z + 0.6 : o.z, nx: o.n[0], ny: o.n[1] };
+      else if (o) p = { x: o.x, y: o.y, z: o.k === 'pilaster' ? o.z0 + 2.5 : o.k === 'rail' ? o.z + 0.6 : o.k === 'deco' ? o.z + o.h * 0.5 : o.z, nx: o.n[0], ny: o.n[1] };
     }
     if (!p) return false;
     H.groups.trees.visible = false; // (street trees stand in front of everything here: the shot is of the piece)
@@ -113,6 +115,7 @@ for (const [name, street, kind, d, pitch] of [
   if (!ok) console.log('no', kind, 'on', street);
   await settle();
   await shot('close-city-' + name + '-close.png');
+  if (kind === 'deco') { const hs = await W(() => Object.assign({}, MB.closeCity.highStats)); check('Art Deco crowns: piers and chevrons when the camera is up by them', (hs.deco || 0) >= 2, hs); }
   await W(() => { MB.view3d.closeHost().groups.trees.visible = true; });
 }
 check('no errors on the page', t.errors.length === 0, t.errors.slice(0, 3));

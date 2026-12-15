@@ -436,5 +436,11 @@ boxes, rolled only for types that set it; the designer's feature list has it too
 skipped where that leaves under 40 m²; glass between thin mullions under a metal coping, or metal
 panel with louvre bands. Metro entrances came with the transit work. tests/dc-penthouse.mjs.
 
-Still to do: chamfered corners, the colossal colonnade on federal types, closed courts, pilotis,
+Still to do: the colossal colonnade on federal types, closed courts, pilotis,
 circles with statues, triangle parks.
+
+Chamfered corners (2026-12-15, save version 63): `type.cornerChamfer` (3.5 m) on six flat-roofed
+Downtown types. On a corner lot (buildings.js `B.cornerSide`: another street along a side of the
+lot) the footprint corner nearest the crossing is cut on the diagonal (`r.chamfer`, up to a quarter
+of each wall), and the cut face gets its own windows. Migration 62 gives an older map's types the
+setting. Test tests/dc-chamfer.mjs.

@@ -1158,7 +1158,7 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
@@ -1167,6 +1167,7 @@
     else if (part.structure === 'antler-arch') o.height = U.clamp(part.archHeight || 5.5, 3, 9);
     else if (part.structure === 'obelisk') o.height = U.clamp(part.obeliskHeight || 40, 8, 130);
     else if (part.structure === 'colonnade') o.height = U.clamp(part.colonnadeHeight || 14, 6, 30);
+    else if (part.structure === 'water-tower') o.height = U.clamp(part.tankHeight || 36, 14, 60);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';
@@ -1549,6 +1550,26 @@
   }
   // one side's facade, written out from a design's side rule so an engine needs nothing else
   const facadeOf = (s, windowStyle) => Object.assign({ windows: s.windows, windowStyle: s.windowStyle || windowStyle, spacing: s.spacing, door: s.door }, s.doorType ? { doorType: s.doorType } : null, s.openings ? { openings: U.clone(s.openings) } : null);
+  // A corner lot's side on a second street: the outward direction [x, y] of the lot's side edge that
+  // has another street (not its own, running along that edge) just outside it, or null.
+  B.cornerSide = function (lot, frontDir) {
+    const poly = lot && lot.polygon;
+    if (!poly || poly.length < 3 || !R.hitSegment) return null;
+    const ccw = P.area(poly) > 0, own = new Set(lot.frontageSegment ? [lot.frontageSegment] : []);
+    let best = null;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], c = poly[(i + 1) % poly.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (l < 4) continue;
+      const tx = (c[0] - a[0]) / l, ty = (c[1] - a[1]) / l, n = ccw ? [ty, -tx] : [-ty, tx];
+      if (Math.abs(n[0] * frontDir[0] + n[1] * frontDir[1]) > 0.5) continue; // (the front and the back)
+      const m = [(a[0] + c[0]) / 2 + n[0] * 1.5, (a[1] + c[1]) / 2 + n[1] * 1.5], hit = R.hitSegment(m[0], m[1], 4, true, own);
+      if (!hit) continue;
+      const g = R.geo(hit.seg), k = Math.max(0, Math.min(g.poly.length - 2, G.nearestOnPoly(g.poly, hit.x, hit.y).i)), p0 = g.poly[k], p1 = g.poly[k + 1], sl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+      if (Math.abs(((p1[0] - p0[0]) * tx + (p1[1] - p0[1]) * ty) / sl) < 0.7) continue; // (it must run along the side)
+      if (!best || hit.d < best.d) best = { d: hit.d, n: [Math.round(n[0] * 1000) / 1000, Math.round(n[1] * 1000) / 1000] };
+    }
+    return best ? best.n : null;
+  };
   B.resolveWith = function (b, lot, design) {
     if (design) design = B.flatDesign(design); // (curved walls as straight facets)
     const type = B.type(b.buildingType);
@@ -1579,6 +1600,23 @@
     if (custom) {
       r.setback = 0;
       r.custom = true;
+    }
+    // a corner lot's corner cut on the diagonal (type.cornerChamfer metres, Washington's flat-roofed
+    // downtown boxes, the L'Enfant plan's corners): the footprint corner nearest the crossing
+    if (fp && !design && !custom && type.cornerChamfer > 0 && lot && (type.roofTypes || ['flat']).every((x) => B.flatRoof(x))) {
+      const fd = [-fp.frame.v[0], -fp.frame.v[1]], cs = B.cornerSide(lot, fd);
+      if (cs) {
+        const pg = fp.polygon, n = pg.length;
+        let vi = 0, best = -Infinity;
+        for (let i = 0; i < n; i++) { const s = pg[i][0] * (fd[0] + cs[0]) + pg[i][1] * (fd[1] + cs[1]); if (s > best) (best = s), (vi = i); }
+        const v = pg[vi], a = pg[(vi + n - 1) % n], c = pg[(vi + 1) % n], la = Math.hypot(a[0] - v[0], a[1] - v[1]), lc = Math.hypot(c[0] - v[0], c[1] - v[1]);
+        const k = Math.min(type.cornerChamfer, la * 0.25, lc * 0.25);
+        if (k > 0.8) {
+          const cut = pg.slice(0, vi).concat([[U.r2(v[0] + ((a[0] - v[0]) * k) / la), U.r2(v[1] + ((a[1] - v[1]) * k) / la)], [U.r2(v[0] + ((c[0] - v[0]) * k) / lc), U.r2(v[1] + ((c[1] - v[1]) * k) / lc)]], pg.slice(vi + 1));
+          fp = Object.assign({}, fp, { polygon: cut });
+          r.chamfer = k;
+        }
+      }
     }
     r.footprint = fp ? fp.polygon : [];
     const [f0, f1] = type.floors || [1, 2];
@@ -1782,6 +1820,12 @@
     }
     r.features = design ? (design.features || []).filter((x) => !(x === 'chimney' && B.flatRoof(roof))) : feats;
     r.frontDir = fp ? [Math.round(-fp.frame.v[0] * 1000) / 1000, Math.round(-fp.frame.v[1] * 1000) / 1000] : null; // the way the front door faces
+    // a corner lot's side street (type.cornerGallery: New Orleans galleries wrap round the corner):
+    // r.corner, the way the side wall on that street faces
+    if (!design && type.cornerGallery && feats.includes('iron-gallery') && r.frontDir && lot) {
+      const cs = B.cornerSide(lot, r.frontDir);
+      if (cs) r.corner = cs;
+    }
     if (design && fp && !custom) {
       // facade rules, one per side of the footprint, written out so an engine needs nothing else
       r.design = design.id;

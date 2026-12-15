@@ -62,3 +62,6 @@ storeys and Providence's 28. The pack stops at 26 storeys and 105 m, a downtown 
 
 - Hartford "perfect six" houses (Hartford Preservation Alliance): https://www.hartfordpreservation.org/
 - Lowell National Historical Park, the mills and boarding houses: https://www.nps.gov/lowe/
+
+Landmarks (2026-12-15, js/landmark-designs.js, every map has them, tests/pack-landmarks.mjs): a brick mill with a clock tower (`d-cnu-mill-clock-tower`, 36 m). Still to do: the capitol dome
+(Boston's gold-domed statehouse, `d-bos-statehouse`, can stand in), the dam and canal, the trolley.

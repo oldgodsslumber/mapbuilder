@@ -498,4 +498,7 @@ also in the yard's Back porch list): an open porch on every floor across the bac
 or bare treated wood, square posts the full height to a flat roof over the top one, a rail round
 each level, and beside them a stair of two flights a floor, out to a landing and back.
 
-Still to do: park fieldhouses.
+Park fieldhouse (2026-12-15): landmark design `d-chi-fieldhouse` (true size, every map has it):
+two storeys of brown brick under a hipped red tile roof, a tall gymnasium wing under its own hip.
+Placed by hand on a park like any design; migration 62 gives an older map the design. Test
+tests/city-landmarks.mjs. Not yet: a terrace, and one placed on each park automatically.

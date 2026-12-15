@@ -86,3 +86,6 @@ The test (`tests/suburban-midwest.mjs`) checks every row.
 - Split level, Pennsylvania suburbs field guide: https://www.phmc.state.pa.us/portal/communities/pa-suburbs/field-guide/split-level.html
 - Indiana DNR, postwar suburbs reference guide: https://www.in.gov/dnr/historic-preservation/files/hp-Postwar-Ref_Guide-Suburbs.PDF
 - History Colorado, split level: https://historycolorado.org/node/3843
+
+Landmarks (2026-12-15, js/landmark-designs.js, every map has them, tests/pack-landmarks.mjs): a town water tower on legs (`d-town-water-tower`, the new `water-tower` structure, 32 m). The grain
+elevator is farm country's (`d-rfl-grain-elevator`), placeable here too. Still to do: the interchange.
