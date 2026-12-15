@@ -475,5 +475,10 @@ steel-and-glass slab on a plaza and a glass supertall (60-80 floors, 280 m). Tre
 galvanised steel pole with an arm out to a cobra head, no wires, in all three packs (the wires run
 in the alleys). Eight presets, `MB.defaults.chicagoPacks`, migration 49. Test tests/chicago-packs.mjs.
 
-Still to do: stacked rear porches, alley garages on the alley, the Chicago window, the elevated
-railway and its stations, park fieldhouses, the landmarks.
+Later (2026-12-15): the L's cars stand at elevated stations and run the long stretches
+(`biome.transit.car: 'chicago'`, tests/transit.mjs); three landmarks on every map, the castellated
+water tower (47 m), the black stepped tower (312 m with its antennas) and the columned museum
+(tests/city-landmarks.mjs).
+
+Still to do: stacked rear porches, alley garages on the alley, the Chicago window, park
+fieldhouses.

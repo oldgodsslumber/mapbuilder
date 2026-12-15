@@ -137,10 +137,14 @@
     // ---- fences ----
     // the back yard: the lot line behind a cut across the lot, closed against the house; the cut
     // stays behind the end of the driveway so the fence never crosses it
-    const backStyle = grand ? weighted([['hedge-tall', 3], ['brick-wall', 2], ['stone-wall', 2], ['wrought-iron', 1]])
+    // (a regional pack may wall its back yards its own way, biome.backFence: {share, styles}: the
+    // Desert Southwest's block walls round every yard)
+    const bf = MB.buildings && MB.buildings.biome(biome) ? MB.buildings.biome(biome).backFence : null;
+    const backStyle = bf && bf.styles && !grand ? weighted(bf.styles)
+      : grand ? weighted([['hedge-tall', 3], ['brick-wall', 2], ['stone-wall', 2], ['wrought-iron', 1]])
       : colonial ? weighted([['privacy', 3], ['picket', 3], ['stone-wall', 1.5], ['hedge-low', 1], ['brick-wall', 1]])
         : weighted([['privacy', 5], ['chain-link', 2], ['picket', 1.5], ['split-rail', 1], ['hedge-tall', 1], ['ranch', 0.7]]);
-    if (back > 3 && rng() < (grand ? 0.75 : party ? 0.8 : colonial ? 0.6 : 0.55)) {
+    if (back > 3 && rng() < (bf && bf.share != null ? bf.share : grand ? 0.75 : party ? 0.8 : colonial ? 0.6 : 0.55)) {
       let cut = be.v0 + (be.v1 - be.v0) * (0.35 + rng() * 0.3);
       if (drive) cut = Math.max(cut, drive.v1 + 0.4);
       if (cut < le.v1 - 2.5) {

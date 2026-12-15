@@ -31,7 +31,7 @@
   // Some materials bring their own colours: a brick wall is brick-coloured unless it is painted.
   // (A biome's "Brick colours" list replaces the brick entry.)
   vocab.materialColors = {
-    brick: W('#8a4a3a:4,#7a3f33:3,#a35f4a:3,#6b3a2e:2,#b08a6a:2,#5f4a42,#9a9390'),
+    brick: W('@red-brick:12,@buff-brick:2,@dark-brick,@grey-brick'),
     stone: W('#a8a39a:3,#8f8a80:2,#c2bcae:2,#77736c'),
     fieldstone: W('#9a9282:3,#857c6c:2,#b3aa98'),
     log: W('#7a5a3c:3,#8f6a45:2,#5f4630'),
@@ -50,19 +50,48 @@
   };
   vocab.brickLike = ['brick', 'brick-veneer'];
 
+  // Shared materials. A colour list anywhere (a pack's wall, brick, roof, trim or shutter colours, a
+  // material's own colours above, a type's paint) may name one of these as '@name' with a weight,
+  // and it stands for the whole palette at that weight (B.pick expands it each time a building is
+  // built). They live here, not in the saved map, so improving red brick improves it in every pack
+  // and every saved map that uses it. A pack lists its own colours only where no shared one fits.
+  // Every material colour above is one too ('@limestone', '@clay-tile').
+  const palettes = Object.assign({}, vocab.materialColors, {
+    // bricks: the common American red; the brighter, harder red of Washington and Chicago; the
+    // soft orange-red local brick of New Orleans; buff and yellow; dark brown; grey
+    'red-brick': W('#8a4a3a:4,#7a3f33:3,#a35f4a:3,#6b3a2e:2'),
+    'bright-red-brick': W('#9a3a2e:4,#8a3a2e:3,#a8442f:2,#7f3328:2,#7a3328:2,#b5603f:2,#9a5a3a'),
+    'soft-brick': W('#b8603e:4,#c4704a:3,#a85a3e:3,#d08a5e'),
+    'buff-brick': W('#b08a6a:3,#c2a27e:2,#c9a46a:2,#c9a27e'),
+    'dark-brick': W('#5f4a42:2,#6b4a3a:2'),
+    'grey-brick': W('#9a9390'),
+    // roofs seen from the street: slate and dark membrane; asphalt shingle browns and greys; tin
+    // and standing-seam metal
+    slate: W('#3a3d42:3,#4a4d52:2,#2f3134,#4f5a66'),
+    asphalt: W('#55504a:3,#4a4640:3,#5a5148:2,#3f4246:2,#6a5d50,#7a6f62'),
+    tin: W('#6a6f73:3,#5a5d62:3,#7a7d80:2,#7d8386'),
+    // trim: white and cream paint; black and charcoal; the heritage greens and oxbloods; stone
+    'white-trim': W('#ffffff:5,#f0e8d8:2,#f1ece0:2,#e8dcc0'),
+    'dark-trim': W('#1f2226:3,#2a2d33:3,#3a3d42'),
+    'heritage-trim': W('#2f4a3a:3,#5a2f28:2,#5a2a24'),
+    'stone-trim': W('#c9c5bb:3,#c9c4b8:2,#8a8d92'),
+    // shutters: the deep greens
+    'shutter-green': W('#2f4a3a:6,#1f2e26:3'),
+  });
+
   // What this version added to the built-in biomes and building types. Kept apart from the
   // original lists so a map made earlier can be given exactly these additions when it is opened.
   const BRICKS = 'brickColors';
   const added = {
     biomes: {
-      'classic-northeast-urban': { wallColors: '#6b3a2e,#d8d2c4,#4f5a52', wallMaterials: 'brick-veneer:2,painted-brick:2,fiber-cement', roofTypes: 'parapet:2,cross-gable', roofColors: '#2f3134,#6a6f73', roofMaterials: 'asphalt-shingle:5,membrane:3,slate:2,standing-seam-metal', [BRICKS]: '#8a4a3a:4,#7a3f33:4,#6b3a2e:3,#a35f4a:2,#5f4a42' },
-      'coastal-new-england': { wallColors: '#e3d9c6,#8fa3ad,#5f7a6a,#c7b299,#3f4f4a,#e3cf8a', wallMaterials: 'board-and-batten:2,fiber-cement:2,painted-brick', roofTypes: 'saltbox:2,cross-gable:2,jerkinhead', roofColors: '#2f3336,#7a6a58,#6f7477', roofMaterials: 'asphalt-shingle:6,wood-shake:3,slate,standing-seam-metal', [BRICKS]: '#8a4a3a:4,#7a3f33:3,#a35f4a:2,#6b3a2e' },
-      'suburban-midwest': { wallColors: '#9aa58f,#b9c4cc,#7d8a94,#e9dcc0,#6f5f52,#a4583f', wallMaterials: 'fiber-cement:3,brick-veneer:3,board-and-batten,stone', roofTypes: 'cross-gable:3,jerkinhead', roofColors: '#2f3134,#7a6f62,#4f4a52', roofMaterials: 'asphalt-shingle:9,standing-seam-metal', [BRICKS]: '#8a4a3a:3,#a35f4a:3,#b08a6a:3,#5f4a42:2,#9a9390' },
-      'desert-southwest': { wallColors: '#e3c9a8,#cfa98a,#f3ead9,#9c7a5e', wallMaterials: 'painted-brick,fieldstone', roofTypes: 'parapet:4,pyramid', roofColors: '#a8603f,#d8c7a8', roofMaterials: 'clay-tile:6,membrane:4,standing-seam-metal', [BRICKS]: '#b08a6a:4,#a35f4a:2,#c9a27e:2' },
-      'pacific-northwest': { wallColors: '#3f4f45,#93886f,#55626b,#2f3a3d,#b9b3a2', wallMaterials: 'board-and-batten:2,fiber-cement:2,log,fieldstone', roofTypes: 'cross-gable:2,saltbox,butterfly', roofColors: '#55585c,#3f4a3f', roofMaterials: 'asphalt-shingle:5,standing-seam-metal:4,wood-shake:2', [BRICKS]: '#7a3f33:3,#5f4a42:3,#8a4a3a:2,#9a9390' },
-      'southern-gulf': { wallColors: '#f6e9d2,#d7e6ec,#f0d9d0,#cfe0c4,#e9e2f0,#e3cf8a', wallMaterials: 'painted-brick:2,fiber-cement:2,board-and-batten', roofTypes: 'cross-gable:2,pyramid,jerkinhead', roofColors: '#7d8386,#9a5a48,#3f4246', roofMaterials: 'asphalt-shingle:5,standing-seam-metal:4,clay-tile', [BRICKS]: '#8a4a3a:4,#a35f4a:3,#b08a6a:2,#7a3f33' },
-      'dense-downtown': { wallMaterials: 'brick-veneer,corrugated-metal', roofTypes: 'parapet:5', roofMaterials: 'membrane:9,standing-seam-metal', [BRICKS]: '#8a4a3a:4,#6b3a2e:3,#b08a6a:2,#9a9390:2,#5f4a42' },
-      'rural-farmland': { wallColors: '#8a3a30,#e9e4d6,#6f7f6a,#a9a08a', wallMaterials: 'board-and-batten:3,corrugated-metal:2,log,fieldstone', roofTypes: 'saltbox,cross-gable', roofColors: '#8a8f93,#4a4d52,#3f5a48', roofMaterials: 'standing-seam-metal:5,asphalt-shingle:4,wood-shake', [BRICKS]: '#8a4a3a:4,#7a3f33:3,#a35f4a:2' },
+      'classic-northeast-urban': { wallColors: '#6b3a2e,#d8d2c4,#4f5a52', wallMaterials: 'brick-veneer:2,painted-brick:2,fiber-cement', roofTypes: 'parapet:2,cross-gable', roofColors: '#2f3134,#6a6f73', roofMaterials: 'asphalt-shingle:5,membrane:3,slate:2,standing-seam-metal', [BRICKS]: '@red-brick:13,@dark-brick' },
+      'coastal-new-england': { wallColors: '#e3d9c6,#8fa3ad,#5f7a6a,#c7b299,#3f4f4a,#e3cf8a', wallMaterials: 'board-and-batten:2,fiber-cement:2,painted-brick', roofTypes: 'saltbox:2,cross-gable:2,jerkinhead', roofColors: '#2f3336,#7a6a58,#6f7477', roofMaterials: 'asphalt-shingle:6,wood-shake:3,slate,standing-seam-metal', [BRICKS]: '@red-brick:10' },
+      'suburban-midwest': { wallColors: '#9aa58f,#b9c4cc,#7d8a94,#e9dcc0,#6f5f52,#a4583f', wallMaterials: 'fiber-cement:3,brick-veneer:3,board-and-batten,stone', roofTypes: 'cross-gable:3,jerkinhead', roofColors: '#2f3134,#7a6f62,#4f4a52', roofMaterials: 'asphalt-shingle:9,standing-seam-metal', [BRICKS]: '@red-brick:6,@buff-brick:3,@dark-brick:2,@grey-brick' },
+      'desert-southwest': { wallColors: '#e3c9a8,#cfa98a,#f3ead9,#9c7a5e', wallMaterials: 'painted-brick,fieldstone', roofTypes: 'parapet:4,pyramid', roofColors: '#a8603f,#d8c7a8', roofMaterials: 'clay-tile:6,membrane:4,standing-seam-metal', [BRICKS]: '@red-brick:2,@buff-brick:6' },
+      'pacific-northwest': { wallColors: '#3f4f45,#93886f,#55626b,#2f3a3d,#b9b3a2', wallMaterials: 'board-and-batten:2,fiber-cement:2,log,fieldstone', roofTypes: 'cross-gable:2,saltbox,butterfly', roofColors: '#55585c,#3f4a3f', roofMaterials: 'asphalt-shingle:5,standing-seam-metal:4,wood-shake:2', [BRICKS]: '@red-brick:5,@dark-brick:3,@grey-brick' },
+      'southern-gulf': { wallColors: '#f6e9d2,#d7e6ec,#f0d9d0,#cfe0c4,#e9e2f0,#e3cf8a', wallMaterials: 'painted-brick:2,fiber-cement:2,board-and-batten', roofTypes: 'cross-gable:2,pyramid,jerkinhead', roofColors: '#7d8386,#9a5a48,#3f4246', roofMaterials: 'asphalt-shingle:5,standing-seam-metal:4,clay-tile', [BRICKS]: '@red-brick:8,@buff-brick:2' },
+      'dense-downtown': { wallMaterials: 'brick-veneer,corrugated-metal', roofTypes: 'parapet:5', roofMaterials: 'membrane:9,standing-seam-metal', [BRICKS]: '@red-brick:7,@buff-brick:2,@dark-brick,@grey-brick:2' },
+      'rural-farmland': { wallColors: '#8a3a30,#e9e4d6,#6f7f6a,#a9a08a', wallMaterials: 'board-and-batten:3,corrugated-metal:2,log,fieldstone', roofTypes: 'saltbox,cross-gable', roofColors: '#8a8f93,#4a4d52,#3f5a48', roofMaterials: 'standing-seam-metal:5,asphalt-shingle:4,wood-shake', [BRICKS]: '@red-brick:9' },
     },
     // roof types a building type may now also use (only where it restricts roofs at all)
     typeRoofs: {
@@ -159,13 +188,27 @@
   // color = tint used for the biome region on the map.
   const biomes = [
     {
+      // Classic Northeast urban (CLASSIC_NE_URBAN_PLAN.md): the old mill and insurance cities of
+      // southern New England and upstate New York (Hartford, Providence, Worcester, Springfield,
+      // Lowell, Albany). Three-deckers and brick "perfect sixes" on 40 ft lots, Italianate brick
+      // rows, Main Street blocks with cornices, long brick textile mills by the river, and a
+      // downtown of limestone insurance towers. The Boston three-decker types are recycled.
       id: 'classic-northeast-urban', name: 'Classic Northeast urban', color: '#b0603e',
+      lots: {
+        residential: { estate: [24, 42], low: [13, 30], medium: [12, 30], high: [24, 34] },
+        commercial: { low: [9, 24], medium: [14, 28], high: [24, 34] },
+        office: { low: [12, 30], medium: [18, 30], high: [28, 38] },
+        industrial: { low: [18, 34], medium: [30, 44], high: [72, 56] },
+      },
       wallColors: W('#8a4a3a:4,#7a3f33:3,#a35f4a:2,#c9c2b0:2,#8f9a9c,#b9a57c,#5d6b77'),
       wallMaterials: W('brick:5,clapboard:3,vinyl-siding:2,stone'),
-      roofTypes: W('flat:5,gable:2,mansard:2,hip'), roofColors: W('#3a3d42:3,#4a4640:2,#5a5148'),
+      [BRICKS]: W('@red-brick:6,@dark-brick:2,@buff-brick'),
+      roofTypes: W('flat:5,gable:2,mansard:2,hip'), roofColors: W('@slate:4,@asphalt:3,#6a6f73,#2f3134'),
+      roofMaterials: W('asphalt-shingle:5,slate:3,membrane:2'),
       windowStyles: W('double-hung-2over2:4,double-hung-1over1:3,bay:2,arched'),
-      trimColors: W('#f1ece0:3,#2a2d33:2,#5a2f28'),
-      treeSpecies: W('maple:3,honey-locust:3,oak:2,elm:2'),
+      trimColors: W('#f1ece0:3,@dark-trim:2,#5a2f28,@white-trim'),
+      treeSpecies: W('maple:3,honey-locust:3,oak:2,elm:2,norway-maple:2,london-plane,linden'),
+      frontFence: { share: 0.55, styles: [['chain-link', 4], ['wrought-iron', 2], ['picket', 1]] },
     },
     {
       id: 'coastal-new-england', name: 'Coastal New England', color: '#5f8fb0',
@@ -180,40 +223,107 @@
       treeSpecies: W('maple:3,oak:3,pitch-pine:2,birch:2'),
     },
     {
+      // Suburban Midwest (SUBURBAN_MIDWEST_PLAN.md): the postwar-to-now suburbs of Columbus,
+      // Indianapolis, Kansas City, the Twin Cities and the Chicago collar counties. Vinyl and brick
+      // veneer over wood frame, low asphalt roofs, an attached garage on almost every house; ranches,
+      // split-levels and two-storey 1990s houses on 70-80 ft lots, older foursquares and bungalows
+      // on 50 ft lots in the inner ring; strip plazas, big boxes and office parks on the arterials.
+      // Nothing much above five storeys but the odd office tower at an interchange.
       id: 'suburban-midwest', name: 'Suburban Midwest', color: '#b3a26a',
-      wallColors: W('#d8cdb8:4,#c2b59b:3,#a9b0b3:2,#e6e1d3:2,#8d9aa5,#b56b4b:2'),
-      wallMaterials: W('vinyl-siding:5,brick:3,wood-siding'),
-      roofTypes: W('gable:5,hip:5'), roofColors: W('#55504a:3,#3f4246:2,#6a5d50'),
+      lots: {
+        residential: { estate: [36, 60], low: [21, 40], medium: [15, 38], high: [30, 45] },
+        commercial: { low: [42, 55], medium: [56, 80], high: [64, 90] },
+        office: { low: [30, 40], medium: [50, 60], high: [70, 90] },
+        industrial: { low: [30, 50], medium: [60, 80], high: [100, 130] },
+      },
+      wallColors: W('#d8cdb8:4,#c2b59b:3,#a9b0b3:2,#e6e1d3:2,#8d9aa5,#b56b4b:2,#6f7a6a,#3f4a52'),
+      wallMaterials: W('vinyl-siding:6,brick-veneer:3,brick:2,fiber-cement:2,wood-siding'),
+      [BRICKS]: W('@red-brick:5,@buff-brick:3,@soft-brick:2,@dark-brick:2'),
+      roofTypes: W('gable:5,hip:5'), roofColors: W('@asphalt:7,#2f3134,#4f4a52,#7a6f62'),
+      roofMaterials: W('asphalt-shingle:9,standing-seam-metal'),
       windowStyles: W('double-hung-1over1:5,picture:3,casement:2'),
-      trimColors: W('#ffffff:4,#e8e0d0:2,#4a4038'),
-      treeSpecies: W('maple:4,oak:3,elm:2,honey-locust:2,cottonwood'),
+      trimColors: W('@white-trim:4,#e8e0d0:2,#4a4038,@dark-trim'),
+      shutterColors: W('@shutter-green:2,@dark-trim:3,#5a2f28,#3f4a5a'),
+      treeSpecies: W('maple:3,silver-maple:3,green-ash:2,honey-locust:3,bur-oak:2,callery-pear:2,norway-maple,hackberry,oak,cottonwood'),
+      frontFence: { share: 0.06, styles: [['split-rail', 2], ['picket', 2], ['hedge-low', 1]] },
+      streetLamps: 'cobra',
+      // about half the commercial street sides are plazas and malls; the rest big boxes, hotels, pads
+      centerShare: 0.5,
     },
     {
+      // Desert Southwest (DESERT_SOUTHWEST_PLAN.md): the suburbs of Phoenix, Tucson, Albuquerque and
+      // Las Vegas. Stucco in the earth tans over wood frame and block, red clay tile on low hips and
+      // gables, flat parapet roofs in the Pueblo and Territorial manner; one-storey ranches and
+      // two-storey tract houses with two- and three-car garages behind a six-foot block wall round
+      // every back yard; xeriscaped front yards, no fence in front.
       id: 'desert-southwest', name: 'Desert Southwest', color: '#d08a4a',
-      wallColors: W('#d9b99b:4,#c9a27e:3,#e8d9c0:3,#b88a6a:2,#f0e6d6:2,#a86f52'),
-      wallMaterials: W('stucco:7,adobe:3'),
-      roofTypes: W('flat:6,hip:3,gable'), roofColors: W('#b5553c:4,#c9b79c:3,#8a4a3a'),
-      windowStyles: W('casement:4,picture:3,small-punched:3,arched:2'),
-      trimColors: W('#6b4a35:3,#2f6f73:2,#f0e6d6'),
-      treeSpecies: W('mesquite:4,palo-verde:4,palm:2'),
+      lots: {
+        residential: { estate: [34, 55], low: [18, 34], medium: [14, 28], high: [30, 45] },
+        commercial: { low: [42, 55], medium: [56, 80], high: [64, 90] },
+        office: { low: [30, 40], medium: [50, 60], high: [70, 90] },
+        industrial: { low: [30, 50], medium: [60, 80], high: [100, 130] },
+      },
+      wallColors: W('#d9b99b:4,#c9a27e:3,#e8d9c0:3,#b88a6a:2,#f0e6d6:2,#a86f52,#c2b29a:2'),
+      wallMaterials: W('stucco:8,adobe:2,brick-veneer,stone'),
+      roofTypes: W('hip:5,flat:4,gable:3'), roofColors: W('@clay-tile:5,#c9b79c:2,#8a4a3a,@asphalt'),
+      roofMaterials: W('clay-tile:7,asphalt-shingle:2,standing-seam-metal'),
+      windowStyles: W('casement:3,picture:3,double-hung-1over1:2,small-punched:2,arched:2'),
+      trimColors: W('#6b4a35:3,#2f6f73:2,#f0e6d6,@white-trim'),
+      treeSpecies: W('mesquite:4,palo-verde:4,palm:3,crape-myrtle,live-oak'),
+      backFence: { share: 0.92, styles: [['block-wall', 1]] },
+      streetLamps: 'cobra',
+      centerShare: 0.5,
     },
     {
+      // Pacific Northwest (PACIFIC_NORTHWEST_PLAN.md): the suburbs and streetcar neighbourhoods of
+      // Portland, Seattle's Eastside and Tacoma. Painted wood and fibre-cement siding in the
+      // rain-forest greys, greens and browns, cedar shingle, low gables and shed roofs under the
+      // firs; Craftsman bungalows and foursquares on 50 ft lots, ramblers and split-entries in the
+      // postwar plats, skinny three-storey townhouses and five-over-one apartments in the centres.
       id: 'pacific-northwest', name: 'Pacific Northwest', color: '#3f7a66',
-      wallColors: W('#5a6b5d:3,#6f7a7d:3,#3d4a52:2,#8a7a65:2,#a8a59a:2,#4f5d48,#7a4b3a'),
-      wallMaterials: W('wood-siding:6,shingle:3,stucco'),
-      roofTypes: W('gable:6,shed:2,hip:2'), roofColors: W('#3a3d40:3,#4b4a45:2,#2f3a35'),
+      lots: {
+        residential: { estate: [30, 55], low: [18, 34], medium: [15, 30], high: [30, 40] },
+        commercial: { low: [36, 46], medium: [50, 70], high: [60, 85] },
+        office: { low: [24, 34], medium: [50, 60], high: [70, 90] },
+        industrial: { low: [30, 50], medium: [60, 80], high: [100, 130] },
+      },
+      wallColors: W('#5a6b5d:3,#6f7a7d:3,#3d4a52:2,#8a7a65:2,#a8a59a:2,#4f5d48,#7a4b3a,#d8d4c6:2,#2f3a3d'),
+      wallMaterials: W('wood-siding:5,fiber-cement:4,shingle:3,board-and-batten:2,stucco,brick-veneer'),
+      [BRICKS]: W('@red-brick:4,@dark-brick:3,@grey-brick'),
+      roofTypes: W('gable:6,shed:2,hip:2'), roofColors: W('@asphalt:3,#3a3d40:3,#4b4a45:2,#2f3a35'),
+      roofMaterials: W('asphalt-shingle:7,standing-seam-metal:2,wood-shake'),
       windowStyles: W('casement:4,picture:4,double-hung-1over1:2'),
-      trimColors: W('#e8e4d8:3,#2a2d33:2,#8a5a3a'),
-      treeSpecies: W('douglas-fir:5,cedar:3,maple:2'),
+      trimColors: W('#e8e4d8:3,@white-trim:2,@dark-trim:2,#8a5a3a'),
+      treeSpecies: W('douglas-fir:5,cedar:3,maple:3,yoshino-cherry,callery-pear,norway-maple,willow'),
+      frontFence: { share: 0.12, styles: [['picket', 2], ['hedge-low', 3], ['split-rail', 1]] },
+      streetLamps: 'cobra',
+      centerShare: 0.45,
     },
     {
+      // Southern / Gulf (SOUTHERN_GULF_PLAN.md): the Gulf South's suburbs and small towns, from
+      // Houston and Baton Rouge to Mobile and the Florida Panhandle. Brick-veneer ranches and
+      // two-storeys on slab, Acadian cottages under steep roofs with deep porches, raised houses on
+      // piers above the floods, shotguns and Creole cottages in the old towns; tin and shingle roofs
+      // under live oaks; nothing tall but an office tower in an energy corridor.
       id: 'southern-gulf', name: 'Southern / Gulf', color: '#c9a7c9',
-      wallColors: W('#f4f1e8:4,#f0e2c0:2,#c9dfe0:2,#e8c9c0:2,#b9d2b5,#dcd0e8'),
-      wallMaterials: W('clapboard:5,brick:3,stucco:2'),
-      roofTypes: W('hip:6,gable:3,flat'), roofColors: W('#6a6f73:3,#4a4d52:2,#8a4a3a'),
-      windowStyles: W('double-hung-6over6:4,double-hung-2over2:4,arched'),
-      trimColors: W('#ffffff:5,#2f4a3a,#2a2d33'),
-      treeSpecies: W('live-oak:5,magnolia:3,palm:3'),
+      lots: {
+        residential: { estate: [36, 60], low: [20, 38], medium: [12, 34], high: [30, 45] },
+        commercial: { low: [40, 52], medium: [56, 80], high: [64, 90] },
+        office: { low: [26, 36], medium: [50, 60], high: [70, 90] },
+        industrial: { low: [30, 50], medium: [60, 80], high: [100, 130] },
+      },
+      wallColors: W('#f4f1e8:4,#f0e2c0:2,#c9dfe0:2,#e8c9c0:2,#b9d2b5,#dcd0e8,#e8e0cc:2'),
+      wallMaterials: W('brick-veneer:4,clapboard:4,fiber-cement:2,brick:2,stucco'),
+      [BRICKS]: W('@red-brick:6,@soft-brick:3,@buff-brick:2,@dark-brick'),
+      roofTypes: W('hip:6,gable:4,flat'), roofColors: W('@tin:4,@asphalt:3,#8a4a3a,#3f4246'),
+      roofMaterials: W('asphalt-shingle:6,standing-seam-metal:4'),
+      windowStyles: W('double-hung-6over6:3,double-hung-2over2:3,double-hung-1over1:3,arched'),
+      trimColors: W('@white-trim:5,@heritage-trim,@dark-trim'),
+      shutterColors: W('@shutter-green:3,@dark-trim:2,#3f5a6a,#ffffff'),
+      treeSpecies: W('live-oak:5,magnolia:3,palm:2,crape-myrtle:3,bald-cypress,willow-oak:2'),
+      frontFence: { share: 0.12, styles: [['picket', 2], ['chain-link', 2], ['wrought-iron', 1], ['hedge-low', 1]] },
+      streetLamps: 'cobra',
+      centerShare: 0.5,
     },
     {
       id: 'dense-downtown', name: 'Dense downtown', color: '#7f8fa3',
@@ -225,13 +335,27 @@
       treeSpecies: W('honey-locust:5,maple:2'),
     },
     {
+      // Rural farmland (RURAL_FARMLAND_PLAN.md): the Corn Belt and the Plains' farm country and its
+      // small towns. White clapboard I-houses and foursquares on the farmsteads, ranches and
+      // manufactured homes along the section roads, a two-storey brick Main Street with a bank and an
+      // opera house, the co-op's grain elevator by the tracks, implement dealers and Quonset huts;
+      // wooden poles and wires down every road.
       id: 'rural-farmland', name: 'Rural farmland', color: '#8fa35a',
+      lots: {
+        residential: { estate: [60, 90], low: [40, 70], medium: [16, 42], high: [30, 40] },
+        commercial: { low: [40, 50], medium: [8, 36], high: [20, 36] },
+        office: { low: [16, 36], medium: [20, 36], high: [30, 40] },
+        industrial: { low: [60, 120], medium: [60, 80], high: [100, 130] },
+      },
       wallColors: W('#f2efe6:5,#7c2f2a:3,#c9c2b0:2,#d9c98f,#8f9a8c'),
-      wallMaterials: W('clapboard:5,wood-siding:3,metal-panel:2'),
-      roofTypes: W('gable:6,gambrel:3,shed'), roofColors: W('#5a5550:3,#7a7f83:2,#6b3a30'),
-      windowStyles: W('double-hung-2over2:5,double-hung-6over6:3,casement:2'),
-      trimColors: W('#ffffff:5,#7c2f2a,#2a2d33'),
-      treeSpecies: W('oak:4,maple:3,cottonwood:2,elm'),
+      wallMaterials: W('clapboard:5,vinyl-siding:3,wood-siding:2,metal-panel:2,brick'),
+      [BRICKS]: W('@red-brick:6,@buff-brick:2,@dark-brick'),
+      roofTypes: W('gable:6,gambrel:3,hip:2,shed'), roofColors: W('@asphalt:3,@tin:2,#6b3a30'),
+      roofMaterials: W('asphalt-shingle:6,standing-seam-metal:4'),
+      windowStyles: W('double-hung-2over2:5,double-hung-6over6:3,double-hung-1over1:3,casement'),
+      trimColors: W('@white-trim:5,#7c2f2a,@dark-trim'),
+      treeSpecies: W('oak:4,maple:3,cottonwood:3,elm,bur-oak:2,hackberry,green-ash,silver-maple'),
+      frontFence: { share: 0.12, styles: [['picket', 2], ['ranch', 2], ['chain-link', 1]] },
     },
   ];
 
@@ -249,11 +373,11 @@
       office: { low: [15, 24], medium: [17, 26], high: [21, 28] },
     },
     wallMaterials: W('clapboard:8,shingle:2,brick'),
-    roofTypes: W('gable:6,gambrel:3,saltbox:2,hip:2,cross-gable'), roofColors: W('#3a3d42:3,#4a4640:3,#5a5148:2,#6b5a4c'),
+    roofTypes: W('gable:6,gambrel:3,saltbox:2,hip:2,cross-gable'), roofColors: W('@asphalt:5,#3a3d42:3,#6b5a4c'),
     roofMaterials: W('asphalt-shingle:5,wood-shake:4,slate:2'),
-    [BRICKS]: W('#7a3f33:4,#8a4a3a:3,#6b3a2e:2'),
+    [BRICKS]: W('@red-brick:9'),
     windowStyles: W('double-hung-6over6:8,double-hung-2over2:2'),
-    trimColors: W('#ffffff:4,#f1ece0:3,#2f4a3a,#2a2d33'),
+    trimColors: W('@white-trim:7,#2f4a3a,#2a2d33'),
     treeSpecies: W('maple:3,elm:3,oak:2,honey-locust'),
   });
 
@@ -485,6 +609,7 @@
   biomes.push(
     {
       id: 'nyc-brownstone', name: 'NYC Brownstone & Prewar', color: '#7a4a3a',
+      transit: { entrance: 'nyc', car: 'nyc' }, // (its subway entrances and cars: view3d TRANSIT)
       frontFence: { share: 0.45, styles: [['wrought-iron', 1]] },
       lots: {
         residential: { estate: [8.5, 30], low: [6.5, 30], medium: [6, 30], high: [12, 30] },
@@ -494,15 +619,16 @@
       },
       wallColors: W('#e3d9c6:2,#c9bfae:2,#8a8378,#3d4347'),
       wallMaterials: W('brownstone:5,brick:5,stone:2'),
-      [BRICKS]: W('#8a4a3a:4,#7a3f33:3,#a35f4a:3,#6b3a2e:2,#b08a6a:2,#9a9390'),
-      roofTypes: W('flat:9,mansard'), roofColors: W('#3a3d42:3,#4a4640:2,#2f3134'),
+      [BRICKS]: W('@buff-brick:2,@red-brick:12,@grey-brick'),
+      roofTypes: W('flat:9,mansard'), roofColors: W('@slate:4,#4a4640:2'),
       roofMaterials: W('membrane:6,slate:2'),
       windowStyles: W('double-hung-1over1:4,double-hung-2over2:4,arched:2,bay'),
-      trimColors: W('#2a2d33:4,#2f4a3a:2,#5a2f28:2,#e8dcc0:2'),
+      trimColors: W('@heritage-trim:4,#2a2d33:4,#e8dcc0:2'),
       treeSpecies: NYC_TREES,
     },
     {
       id: 'nyc-outer-boroughs', name: 'NYC Outer Boroughs', color: '#b08a5a',
+      transit: { entrance: 'nyc', car: 'nyc' }, // (its subway entrances and cars: view3d TRANSIT)
       frontFence: { share: 0.7, styles: [['chain-link', 4], ['wrought-iron', 4], ['hedge-low', 1]] },
       lots: {
         residential: { estate: [16, 36], low: [11, 30], medium: [6.5, 30], high: [30, 36] },
@@ -512,15 +638,16 @@
       },
       wallColors: W('#e3d9c6:3,#c9c2b0:2,#b9c4cc:2,#e8dcc0:2,#9aa58f,#d8cdb8:2,#8d9aa5'),
       wallMaterials: W('brick:6,vinyl-siding:3,clapboard:2,half-timber,stucco'),
-      [BRICKS]: W('#b08a6a:4,#a35f4a:3,#8a4a3a:3,#5f4a42:2,#c2a27e:2,#9a9390'),
+      [BRICKS]: W('@dark-brick:2,@red-brick:6,@buff-brick:6,@grey-brick'),
       roofTypes: W('flat:5,gable:3,hip:2,cross-gable'), roofColors: W('#3a3d42:3,#5a5148:2,#6a6f73:2,#7a3028'),
       roofMaterials: W('asphalt-shingle:5,membrane:4,slate'),
       windowStyles: W('double-hung-1over1:6,picture:2,double-hung-6over6,casement'),
-      trimColors: W('#ffffff:4,#2a2d33:2,#5a2f28,#e8dcc0'),
+      trimColors: W('@white-trim:5,#2a2d33:2,#5a2f28'),
       treeSpecies: W('london-plane:4,maple:3,pin-oak:2,callery-pear:2,honey-locust'),
     },
     {
       id: 'nyc-manhattan-towers', name: 'NYC Manhattan Towers', color: '#8a8fa0',
+      transit: { entrance: 'nyc', car: 'nyc' }, // (its subway entrances and cars: view3d TRANSIT)
       lots: {
         residential: { estate: [10, 30], low: [8, 30], medium: [12, 30], high: [30, 40] },
         commercial: { low: [8, 30], medium: [12, 32], high: [35, 45] },
@@ -529,8 +656,8 @@
       },
       wallColors: W('#c9c2b0:3,#a8a39a:2,#8a8378,#e3d9c6:2'),
       wallMaterials: W('stone:5,brick:4,glass:2,metal-panel'),
-      [BRICKS]: W('#b08a6a:4,#9a9390:3,#8a4a3a:2,#c2a27e:2,#6b3a2e'),
-      roofTypes: W('flat:9,parapet:2'), roofColors: W('#3a3d42:3,#4a4d52:2'),
+      [BRICKS]: W('@red-brick:3,@buff-brick:6,@grey-brick:3'),
+      roofTypes: W('flat:9,parapet:2'), roofColors: W('@slate:5'),
       roofMaterials: W('membrane:9,slate'),
       windowStyles: W('double-hung-1over1:4,double-hung-2over2:2,curtain-wall:2,arched'),
       trimColors: W('#2a2d33:3,#c9c5bb:3,#3f4a3c'),
@@ -613,11 +740,11 @@
     },
     wallColors: W('#8a6a4a:3,#a08262:2,#6e4f3a:2,#7a4a38:2,#8c8a80:2,#c2b59b'),
     wallMaterials: W('board-and-batten:4,log:3,wood-siding:3,fieldstone,brick'),
-    [BRICKS]: W('#8a4a3a:3,#7a3f33:2,#a35f4a'),
+    [BRICKS]: W('@red-brick:6'),
     roofTypes: W('gable:6,cross-gable:2,shed'), roofColors: W('#3f5a48:3,#7a4a38:2,#3a3d42:2,#5a5148:2'),
     roofMaterials: W('standing-seam-metal:7,asphalt-shingle:2,wood-shake'),
     windowStyles: W('double-hung-1over1:3,double-hung-2over2:3,casement:2,picture'),
-    trimColors: W('#4a3a2c:3,#5a2f28:2,#2f4a3a:2,#8a6a4a:2'),
+    trimColors: W('@heritage-trim:4,#4a3a2c:3,#8a6a4a:2'),
     treeSpecies: W('blue-spruce:3,narrowleaf-cottonwood:3,quaking-aspen:3,lodgepole-pine:1'),
   });
   const JHT = PF('jh-town');
@@ -661,11 +788,11 @@
     },
     wallColors: W('#8a6a4a:3,#a08262:2,#6e5a48:2,#8a7a66:2,#7a4a38'),
     wallMaterials: W('log:4,board-and-batten:4,wood-siding:2,fieldstone'),
-    [BRICKS]: W('#8a4a3a:2,#7a3f33'),
+    [BRICKS]: W('@red-brick:3'),
     roofTypes: W('gable:6,cross-gable:2,shed'), roofColors: W('#3f5a48:3,#7a4a38:3,#6f7477:2,#5a5148:2'),
     roofMaterials: W('standing-seam-metal:7,wood-shake:2,asphalt-shingle'),
     windowStyles: W('double-hung-1over1:3,casement:2,picture:2'),
-    trimColors: W('#4a3a2c:4,#5a2f28:2,#2f4a3a'),
+    trimColors: W('@heritage-trim:3,#4a3a2c:4'),
     treeSpecies: W('narrowleaf-cottonwood:3,quaking-aspen:3,willow:2,lodgepole-pine:1,douglas-fir:1'),
     shrubSpecies: W('sagebrush:6,willow:1'),
   });
@@ -702,11 +829,11 @@
     },
     wallColors: W('#7a5f48:3,#8a6a4a:2,#6a5341:2,#a08262:2,#e8dcc0,#4a4d52'),
     wallMaterials: W('wood-siding:4,board-and-batten:3,log:2,stucco'),
-    [BRICKS]: W('#8a4a3a'),
+    [BRICKS]: W('@red-brick'),
     roofTypes: W('gable:6,cross-gable:3'), roofColors: W('#3a3d42:4,#5a5148:2,#3f5a48:2,#7a4a38'),
     roofMaterials: W('standing-seam-metal:6,asphalt-shingle:2,wood-shake:2'),
     windowStyles: W('casement:3,picture:3,double-hung-1over1:2'),
-    trimColors: W('#4a3a2c:4,#2a2d33:2,#5a2f28,#2f4a3a'),
+    trimColors: W('@heritage-trim:2,#4a3a2c:4,#2a2d33:2'),
     treeSpecies: W('lodgepole-pine:3,engelmann-spruce:3,subalpine-fir:3,quaking-aspen:2'),
     shrubSpecies: W('huckleberry:3,willow:2,sagebrush:1'),
   });
@@ -748,7 +875,7 @@
       }
     }
   };
-  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop / fish pier'], ['clubhouse', 'Golf clubhouse'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['orchard', 'Apple orchard'], ['pumpkins', 'Pumpkin patch'], ['treefarm', 'Christmas tree farm'], ['berries', 'Berry farm'], ['nursery', 'Plant nursery'], ['haybarn', 'Hay barn'], ['plaza', 'Strip plaza (anchored)'], ['mall', 'Enclosed mall'], ['apartments', 'Garden-apartment complex'], ['townhomes', 'Townhome community'], ['walkup', 'Walk-up apartments'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop / fish pier'], ['clubhouse', 'Golf clubhouse'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['orchard', 'Apple orchard'], ['pumpkins', 'Pumpkin patch'], ['treefarm', 'Christmas tree farm'], ['berries', 'Berry farm'], ['nursery', 'Plant nursery'], ['haybarn', 'Hay barn'], ['plaza', 'Strip plaza (anchored)'], ['mall', 'Enclosed mall'], ['apartments', 'Garden-apartment complex'], ['townhomes', 'Townhome community'], ['walkup', 'Walk-up apartments'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['bigbox', 'Big-box store'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),
@@ -767,6 +894,7 @@
   biomes.push(
     {
       id: 'bos-brick-rows', name: 'Boston Brick Rows', color: '#8a4a3a',
+      transit: { entrance: 'boston', car: 'boston' }, // (its subway entrances and cars: view3d TRANSIT)
       frontFence: { share: 0.9, styles: [['wrought-iron', 1]] },
       lots: {
         residential: { estate: [12, 34], low: [7.6, 34], medium: [6.5, 27], high: [15, 34] },
@@ -776,17 +904,18 @@
       },
       wallColors: W('#e3d9c6:2,#c9bfae:2,#8a8378'),
       wallMaterials: W('brick:9,brownstone:2,stone'),
-      [BRICKS]: W('#8a4a3a:4,#7a3f33:4,#9a5440:2,#6b3a2e:2,#b08a6a'),
-      roofTypes: W('mansard:5,flat:4,gable'), roofColors: W('#3a3d42:3,#4a4d52:2,#4f5d6b:2'),
+      [BRICKS]: W('@buff-brick,@red-brick:10,#9a5440:2'),
+      roofTypes: W('mansard:5,flat:4,gable'), roofColors: W('@slate:5,#4f5d6b:2'),
       roofMaterials: W('slate:7,membrane:3'),
       windowStyles: W('double-hung-2over2:4,double-hung-6over6:3,arched:2,bay'),
-      trimColors: W('#1f2226:4,#2f4a3a:2,#ffffff:2,#e8dcc0'),
+      trimColors: W('@white-trim:3,#1f2226:4,#2f4a3a:2'),
       treeSpecies: W('honey-locust:4,callery-pear:2,linden:2,london-plane:2,elm,saucer-magnolia'),
       // gas lamps on cast-iron posts instead of wooden poles and wires, and brick sidewalks
       streetLamps: 'gas', sidewalks: 'brick',
     },
     {
       id: 'bos-three-deckers', name: 'Boston Three-Deckers', color: '#a9b89a',
+      transit: { entrance: 'boston', car: 'boston' }, // (its subway entrances and cars: view3d TRANSIT)
       frontFence: { share: 0.7, styles: [['chain-link', 5], ['stone-wall', 2], ['wrought-iron', 1]] },
       lots: {
         residential: { estate: [20, 40], low: [12, 30], medium: [12, 30], high: [30, 36] },
@@ -796,15 +925,16 @@
       },
       wallColors: W('#f2efe6:3,#c9c9c2:3,#e8dfb0:2,#a9b89a:2,#8fa3b8:2,#c2b08a:2,#b8bdc0'),
       wallMaterials: W('clapboard:5,vinyl-siding:4,shingle:2,brick:2'),
-      [BRICKS]: W('#8a4a3a:3,#a35f4a:2,#b08a6a:2,#7a3f33'),
+      [BRICKS]: W('@buff-brick:2,@red-brick:6'),
       roofTypes: W('flat:6,gable:3,hip:2'), roofColors: W('#3a3d42:3,#5a5148:2,#6a6f73:2'),
       roofMaterials: W('membrane:5,asphalt-shingle:5'),
       windowStyles: W('double-hung-1over1:5,double-hung-2over2:3'),
-      trimColors: W('#ffffff:6,#2a2d33,#e8dcc0'),
+      trimColors: W('@white-trim:7,#2a2d33'),
       treeSpecies: W('norway-maple:4,linden:2,honey-locust:2,callery-pear:2,maple'),
     },
     {
       id: 'bos-downtown', name: 'Boston Downtown & Waterfront', color: '#9a9390',
+      transit: { entrance: 'boston', car: 'boston' }, // (its subway entrances and cars: view3d TRANSIT)
       lots: {
         residential: { estate: [20, 30], low: [7, 14], medium: [8, 20], high: [10, 22] },
         commercial: { low: [7, 16], medium: [15, 25], high: [30, 40] },
@@ -813,11 +943,11 @@
       },
       wallColors: W('#c9c2b0:3,#a8a39a:2,#e3d9c6:2'),
       wallMaterials: W('brick:5,granite:3,stone:2,brownstone'),
-      [BRICKS]: W('#8a4a3a:4,#7a3f33:3,#b08a6a:2,#9a5440:2,#6b3a2e'),
-      roofTypes: W('flat:8,mansard:2,gable'), roofColors: W('#3a3d42:3,#4a4d52:2,#4f6a5a'),
+      [BRICKS]: W('@buff-brick:2,@red-brick:8,#9a5440:2'),
+      roofTypes: W('flat:8,mansard:2,gable'), roofColors: W('@slate:5,#4f6a5a'),
       roofMaterials: W('membrane:7,slate:2'),
       windowStyles: W('double-hung-2over2:3,double-hung-1over1:3,arched:2,industrial-grid:2,curtain-wall'),
-      trimColors: W('#2a2d33:3,#2f4a3a:2,#c9c5bb:2,#5a2f28'),
+      trimColors: W('@heritage-trim:3,#2a2d33:3,#c9c5bb:2'),
       treeSpecies: W('honey-locust:3,linden:2,london-plane:2,zelkova:2'),
       streetLamps: 'acorn', sidewalks: 'brick',
     },
@@ -926,6 +1056,7 @@
   biomes.push(
     {
       id: 'dc-rowhouse', name: 'DC Rowhouse', color: '#9a3f33',
+      transit: { entrance: 'dc', car: 'dc' }, // (its subway entrances and cars: view3d TRANSIT)
       frontFence: { share: 0.9, styles: [['wrought-iron', 1]] },
       lots: {
         residential: { estate: [18, 40], low: [15, 40], medium: [6, 30], high: [36, 40] },
@@ -935,17 +1066,18 @@
       },
       wallColors: W('#e3d9c6:2,#d8cdb0:2,#c9bfae'),
       wallMaterials: W('brick:9,brownstone:2,painted-brick:2,stone'),
-      [BRICKS]: W('#9a3a2e:5,#a8442f:3,#7f3328:3,#b5603f:2,#c9a46a'),
+      [BRICKS]: W('@buff-brick,@bright-red-brick:13'),
       roofTypes: W('flat:7,mansard:2,gable'), roofColors: W('#3a3d42:3,#4a4555:2,#5a4a52'),
       roofMaterials: W('membrane:6,slate:4'),
       windowStyles: W('double-hung-1over1:4,double-hung-2over2:4,arched:2,bay'),
-      trimColors: W('#1f2226:4,#2f4a3a:2,#5a2a24:2,#ffffff:2,#e8dcc0'),
+      trimColors: W('@white-trim:3,@heritage-trim:4,#1f2226:4'),
       treeSpecies: W('willow-oak:4,maple:3,pin-oak:2,zelkova:2,elm,linden,london-plane,ginkgo,crape-myrtle,magnolia'),
       // post-top globe lamps and brick sidewalks
       streetLamps: 'globe', sidewalks: 'brick',
     },
     {
       id: 'dc-downtown', name: 'DC Downtown', color: '#a8a39a',
+      transit: { entrance: 'dc', car: 'dc' }, // (its subway entrances and cars: view3d TRANSIT)
       lots: {
         residential: { estate: [16, 35], low: [6, 30], medium: [24, 40], high: [45, 50] },
         commercial: { low: [8, 30], medium: [24, 40], high: [50, 60] },
@@ -954,7 +1086,7 @@
       },
       wallColors: W('#d8d3c6:3,#c9c4b8:3,#b8b2a4:2,#e2ddd0:2'),
       wallMaterials: W('concrete:5,glass:4,limestone:3,brick:3,metal-panel'),
-      [BRICKS]: W('#9a3a2e:3,#c9a46a:3,#8a4a3a:2,#b5603f'),
+      [BRICKS]: W('@red-brick:2,@buff-brick:3,@bright-red-brick:4'),
       roofTypes: W('flat:10'), roofColors: W('#3a3d42:3,#5a5d62:2'),
       roofMaterials: W('membrane:10'),
       windowStyles: W('small-punched:4,curtain-wall:3,ribbon:2,double-hung-1over1:2'),
@@ -964,6 +1096,7 @@
     },
     {
       id: 'dc-federal', name: 'DC Federal City', color: '#d8d0bc',
+      transit: { entrance: 'dc', car: 'dc' }, // (its subway entrances and cars: view3d TRANSIT)
       lots: {
         residential: { estate: [40, 60], low: [6, 25], medium: [5, 20], high: [50, 60] },
         commercial: { low: [12, 20], medium: [30, 40], high: [60, 70] },
@@ -972,7 +1105,7 @@
       },
       wallColors: W('#e2dac6:3,#d8d0bc:3,#c9c4b8:2'),
       wallMaterials: W('limestone:7,concrete:3,brick:2,stone'),
-      [BRICKS]: W('#9a3a2e:3,#8a4a3a:2,#b5603f:2'),
+      [BRICKS]: W('@red-brick:2,@bright-red-brick:5'),
       roofTypes: W('hip:4,mansard:3,flat:4'), roofColors: W('#a8553a:5,#9a4a32:3,#3a3d42:2'),
       roofMaterials: W('clay-tile:6,membrane:4'),
       windowStyles: W('double-hung-6over6:3,arched:2,small-punched:2,ribbon:2,double-hung-1over1:2'),
@@ -1087,6 +1220,7 @@
   biomes.push(
     {
       id: 'chi-flats', name: 'Chicago Flats', color: '#b9b2a2',
+      transit: { entrance: 'chicago', car: 'chicago' }, // (its subway entrances and cars: view3d TRANSIT)
       lots: {
         residential: { estate: [15.2, 38], low: [7.6, 38], medium: [7.6, 38], high: [36, 38] },
         commercial: { low: [7.6, 30], medium: [15, 30], high: [30, 38] },
@@ -1095,17 +1229,18 @@
       },
       wallColors: W('#e8e0cc:2,#d9d2c0:2,#c9c4b8'),
       wallMaterials: W('brick:7,greystone:4,clapboard:2,vinyl-siding'),
-      [BRICKS]: W('#8a3a2e:4,#7a3328:3,#6b4a3a:3,#9a5a3a:2,#c9a46a:2'),
-      roofTypes: W('flat:8,gable:3'), roofColors: W('#3a3d42:3,#4a4d52:2,#5a4a42'),
+      [BRICKS]: W('@buff-brick:2,@dark-brick:3,@bright-red-brick:9'),
+      roofTypes: W('flat:8,gable:3'), roofColors: W('@slate:5,#5a4a42'),
       roofMaterials: W('membrane:7,asphalt-shingle:3'),
       windowStyles: W('double-hung-1over1:6,arched:2,bay'),
-      trimColors: W('#1f2226:3,#2f4a3a:2,#5a2a24:2,#3a3d42:2,#f2efe6'),
+      trimColors: W('@dark-trim:5,@heritage-trim:4,#f2efe6'),
       treeSpecies: W('honey-locust:4,silver-maple:3,maple:3,green-ash:3,linden:2,hackberry:2,elm'),
       // cobra heads on steel poles down the streets; the wires run in the alleys
       streetLamps: 'cobra',
     },
     {
       id: 'chi-bungalow', name: 'Chicago Bungalow Belt', color: '#8a4a3a',
+      transit: { entrance: 'chicago', car: 'chicago' }, // (its subway entrances and cars: view3d TRANSIT)
       lots: {
         residential: { estate: [23, 45], low: [9.1, 38], medium: [7.6, 38], high: [30, 38] },
         commercial: { low: [7.6, 30], medium: [15, 30], high: [45, 60] },
@@ -1114,16 +1249,17 @@
       },
       wallColors: W('#e8e0cc:2,#d9cfb8:2,#b8bdc0'),
       wallMaterials: W('brick:9,stucco,vinyl-siding'),
-      [BRICKS]: W('#7a3328:4,#6b4a3a:3,#8a4a3a:3,#c9a46a:2,#a86a3a:2'),
+      [BRICKS]: W('@bright-red-brick:4,@red-brick:3,@buff-brick:2,@dark-brick:3,#a86a3a:2'),
       roofTypes: W('hip:7,gable:2,flat:2'), roofColors: W('#4a3a2e:3,#3a4a3a:2,#6a3a2e:2,#5a5d62:2'),
       roofMaterials: W('asphalt-shingle:8,membrane:2'),
       windowStyles: W('double-hung-1over1:5,casement:2,picture:2,bay'),
-      trimColors: W('#4a3a2e:3,#2f4a3a:2,#e8dcc0:2,#ffffff'),
+      trimColors: W('@white-trim:3,#4a3a2e:3,#2f4a3a:2'),
       treeSpecies: W('silver-maple:4,maple:3,honey-locust:3,green-ash:3,linden,callery-pear,bur-oak'),
       streetLamps: 'cobra',
     },
     {
       id: 'chi-loop', name: 'Chicago Loop & Lakefront', color: '#c9c2b0',
+      transit: { entrance: 'chicago', car: 'chicago' }, // (its subway entrances and cars: view3d TRANSIT)
       lots: {
         residential: { estate: [12, 38], low: [6, 30], medium: [15, 38], high: [40, 50] },
         commercial: { low: [8, 30], medium: [20, 40], high: [60, 60] },
@@ -1132,7 +1268,7 @@
       },
       wallColors: W('#e8e2d2:3,#d8d0bc:2,#c9c4b8:2'),
       wallMaterials: W('terra-cotta:4,brick:4,stone:3,glass:4,greystone'),
-      [BRICKS]: W('#8a3a2e:3,#6b4a3a:3,#9a5a3a:2,#c9a46a:2'),
+      [BRICKS]: W('@buff-brick:2,@dark-brick:3,@bright-red-brick:5'),
       roofTypes: W('flat:10'), roofColors: W('#3a3d42:3,#5a5d62:2'),
       roofMaterials: W('membrane:10'),
       windowStyles: W('double-hung-1over1:4,curtain-wall:4,arched:2,ribbon:2'),
@@ -1246,6 +1382,7 @@
   biomes.push(
     {
       id: 'nola-quarter', name: 'NOLA French Quarter', color: '#d9a066',
+      transit: { streetcar: 'perley' }, // (its streetcars: olive-green Perley Thomas cars under a trolley wire)
       lots: {
         residential: { estate: [18, 30], low: [9, 24], medium: [8.5, 26], high: [24, 30] },
         commercial: { low: [9, 22], medium: [10, 26], high: [30, 36] },
@@ -1255,17 +1392,18 @@
       // lime-washed stucco in earth and mineral colours
       wallColors: W('#d9a066:3,#e8d2a8:3,#f0e2c4:2,#e0a088:2,#d8a0a0:2,#c87a5a,#ecd98a:2,#a8b08a,#9aa8b0'),
       wallMaterials: W('stucco:6,brick:3,clapboard:2'),
-      [BRICKS]: W('#b8603e:4,#c4704a:3,#a85a3e:2,#d08a5e'),
+      [BRICKS]: W('@soft-brick:10'),
       roofTypes: W('gable:4,hip:4,flat:2'), roofColors: W('#4f5a66:4,#5a5f66:2,#a8603f:2,#6a6e72'),
       roofMaterials: W('slate:6,clay-tile:2,standing-seam-metal:2'),
       windowStyles: W('double-hung-6over6:5,arched:2,double-hung-2over2:2'),
-      trimColors: W('#f0e8d8:4,#2f4a3a:3,#1f2226:2,#e8dcc0'),
-      shutterColors: W('#2f4a3a:6,#1f2e26:3,#5a2a24,#4a3a2e,#4a5a6a'),
+      trimColors: W('@white-trim:5,#2f4a3a:3,#1f2226:2'),
+      shutterColors: W('@shutter-green:9,#5a2a24,#4a3a2e,#4a5a6a'),
       treeSpecies: W('crape-myrtle:3,banana:3,palm:2,magnolia,live-oak'),
       streetLamps: 'gas',
     },
     {
       id: 'nola-shotgun', name: 'NOLA Shotgun Neighbourhoods', color: '#9a7ab0',
+      transit: { streetcar: 'perley' }, // (its streetcars: olive-green Perley Thomas cars under a trolley wire)
       lots: {
         residential: { estate: [18, 37], low: [7.6, 37], medium: [10.5, 37], high: [10.5, 37] },
         commercial: { low: [9, 20], medium: [9, 30], high: [30, 40] },
@@ -1275,16 +1413,17 @@
       // weatherboard in strong colours: butter yellow, lavender, turquoise, coral, mint, salmon, sky
       wallColors: W('#f0d270:3,#b8a0d0:3,#6ac0c0:2,#f08a70:2,#a8e0b8:2,#f0a888:2,#90c0e8:2,#f4f0e6:2,#e88aa8'),
       wallMaterials: W('clapboard:5,wood-siding:4,stucco,shingle'),
-      [BRICKS]: W('#a85a3e:3,#8a4a3a:2,#c4704a'),
-      roofTypes: W('hip:5,gable:4'), roofColors: W('#5a5d62:3,#7a7d80:2,#4f5a66:2,#6a4a3a'),
+      [BRICKS]: W('@red-brick:2,@soft-brick:4'),
+      roofTypes: W('hip:5,gable:4'), roofColors: W('@tin:5,#4f5a66:2,#6a4a3a'),
       roofMaterials: W('asphalt-shingle:4,standing-seam-metal:4,slate'),
       windowStyles: W('double-hung-2over2:6,double-hung-6over6:2,arched'),
-      trimColors: W('#ffffff:5,#f0e8d8:2,#2f4a3a,#5a3a6a,#3a5a6a'),
-      shutterColors: W('#2f4a3a:3,#ffffff:2,#3a5a6a:2,#5a6a4a,#1f2e26,#7a3a4a'),
+      trimColors: W('@white-trim:7,#2f4a3a,#5a3a6a,#3a5a6a'),
+      shutterColors: W('@shutter-green:4,#ffffff:2,#3a5a6a:2,#5a6a4a,#7a3a4a'),
       treeSpecies: W('crape-myrtle:5,live-oak:2,banana:3,bald-cypress,hackberry,palm'),
     },
     {
       id: 'nola-garden', name: 'NOLA Garden District & Uptown', color: '#5a8a5a',
+      transit: { streetcar: 'perley' }, // (its streetcars: olive-green Perley Thomas cars under a trolley wire)
       frontFence: { share: 0.9, styles: [['wrought-iron', 1]] },
       lots: {
         residential: { estate: [30, 45], low: [15, 37], medium: [12, 37], high: [18, 37] },
@@ -1294,11 +1433,11 @@
       },
       wallColors: W('#f4f0e6:5,#e8e4da:3,#d8d8d0:2,#f0d890:2,#b8c8a8:2,#f0d0c8,#d8c8b0'),
       wallMaterials: W('clapboard:6,wood-siding:2,stucco:2,shingle,brick'),
-      [BRICKS]: W('#a85a3e:3,#8a4a3a:2'),
+      [BRICKS]: W('@soft-brick:3,@red-brick:2'),
       roofTypes: W('hip:6,gable:3,cross-gable:2'), roofColors: W('#4f5a66:4,#5a5d62:2,#6a4a3a,#a8603f'),
       roofMaterials: W('slate:5,standing-seam-metal:3,asphalt-shingle:2,clay-tile'),
       windowStyles: W('double-hung-6over6:4,double-hung-2over2:4,bay'),
-      trimColors: W('#ffffff:6,#f0e8d8:2,#2f4a3a:2'),
+      trimColors: W('@white-trim:8,#2f4a3a:2'),
       shutterColors: W('#2f4a3a:6,#1f2226:2,#ffffff,#4a5a4a'),
       treeSpecies: W('live-oak:6,magnolia:3,crape-myrtle:3,palm,banana'),
       sidewalks: 'brick',
@@ -1400,6 +1539,252 @@
     T({ id: 'ngd-cotton-warehouse', name: 'Cotton warehouse a block long (New Orleans)', cornice: true, character: 'warehouse', fills: NGD('industrial/high:3'), floors: [2, 3], floorHeight: 5.0, setbacks: { front: 2, side: 2, rear: 4 }, driveway: 0, minWidth: 40, maxWidth: 56, minDepth: 30, maxDepth: 50, roofTypes: ['flat', 'gable'], windowStyles: ['arched'], wallMaterials: ['brick'], shutters: 'batten' }),
     T({ id: 'ngd-wharf-shed', name: 'Uptown wharf shed (New Orleans)', character: 'warehouse', fills: NGD('industrial/high:2'), floors: [1, 1], floorHeight: 8.0, setbacks: { front: 4, side: 2, rear: 4 }, driveway: 6, minWidth: 40, maxWidth: 56, minDepth: 18, maxDepth: 26, roofTypes: ['gable', 'flat'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
   );
+  // Suburban Midwest (SUBURBAN_MIDWEST_PLAN.md): its own types for every zone. The suburban
+  // strip it shares with the other American packs (gas stations, fast food, drug stores) is
+  // recycled, not copied: those generic types take a fill in this pack too (also()).
+  const SMW = PF('suburban-midwest');
+  const also = (biome, list) => { for (const [id, s] of list) { const t = buildingTypes.find((x) => x.id === id); if (t) t.fills = t.fills.concat(PF(biome)(s)); } };
+  // most Midwest houses since the 1950s have an attached garage, two cars wide from the 1970s on
+  const SMW_HOUSE = { driveway: 3.5, yardTrees: [1, 3], notch: 0.25 };
+  buildingTypes.push(
+    // residential estate: executive houses on half-acre to acre lots (1990s-now)
+    T(Object.assign({ id: 'smw-executive-colonial', name: 'Executive two-storey house (Midwest)', grand: true, fills: SMW('residential/estate:4'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 15, side: 5, rear: 15 }, minWidth: 15, maxWidth: 21, minDepth: 10, maxDepth: 13, wings: 0.5, roofTypes: ['hip', 'cross-gable'], windowStyles: ['double-hung-1over1', 'picture'], wallMaterials: ['brick-veneer', 'vinyl-siding', 'fiber-cement'], garages: { attached: 0.95, detached: 0 }, garageBays: [0, 1, 2], shutters: 'louvered', shutterShare: 0.5, odds: { porch: 1, chimney: 0.6, dormers: 0.2 } }, SMW_HOUSE, { porchKinds: [['door', 2], ['full', 1]] })),
+    T(Object.assign({ id: 'smw-modern-farmhouse', name: 'Modern farmhouse (Midwest)', grand: true, fills: SMW('residential/estate:2'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 15, side: 5, rear: 15 }, minWidth: 14, maxWidth: 19, minDepth: 10, maxDepth: 12, wings: 0.4, roofTypes: ['gable', 'cross-gable'], roofMaterials: ['standing-seam-metal', 'asphalt-shingle'], windowStyles: ['casement', 'double-hung-1over1'], wallMaterials: ['board-and-batten', 'fiber-cement'], wallColors: W('#f2efe6:4,#ffffff:2,#2f3134'), trimColors: W('@dark-trim'), garages: { attached: 0.9, detached: 0.05 }, garageBays: [0, 2, 1], odds: { porch: 1, chimney: 0.4, dormers: 0.2 } }, SMW_HOUSE, { porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'smw-estate-ranch', name: 'Sprawling brick ranch (Midwest)', grand: true, fills: SMW('residential/estate:2'), floors: [1, 1], floorHeight: 3.0, setbacks: { front: 15, side: 5, rear: 15 }, minWidth: 18, maxWidth: 26, minDepth: 11, maxDepth: 14, wings: 0.6, roofTypes: ['hip'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['brick', 'stone'], garages: { attached: 1, detached: 0 }, garageBays: [0, 1, 1], odds: { porch: 1, chimney: 0.8 } }, SMW_HOUSE, { porchKinds: [['door', 1]] })),
+    // residential low: the subdivision houses (1950s ranches to 2000s two-storeys)
+    T(Object.assign({ id: 'smw-ranch', name: 'Ranch house (Midwest)', fills: SMW('residential/low:5'), floors: [1, 1], floorHeight: 2.8, setbacks: { front: 9, side: 2.5, rear: 12 }, minWidth: 12, maxWidth: 17, minDepth: 8, maxDepth: 10.5, roofTypes: ['hip', 'gable'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['brick', 'vinyl-siding', 'brick-veneer'], garages: { attached: 0.65, detached: 0.15 }, garageBays: [3, 3, 0], shutters: 'louvered', shutterShare: 0.4, odds: { porch: 1, chimney: 0.5 } }, SMW_HOUSE, { porchKinds: [['stoop', 2], ['door', 1]] })),
+    T(Object.assign({ id: 'smw-split-level', name: 'Split-level house (Midwest)', splitLevel: 1, fills: SMW('residential/low:3'), floors: [1, 1], floorHeight: 2.8, setbacks: { front: 9, side: 2.5, rear: 12 }, minWidth: 12, maxWidth: 16, minDepth: 8, maxDepth: 10, roofTypes: ['gable', 'hip'], windowStyles: ['double-hung-1over1', 'picture'], wallMaterials: ['vinyl-siding', 'brick-veneer', 'wood-siding'], garages: { attached: 0.7, detached: 0.05 }, garageBays: [1, 2, 0], shutters: 'louvered', shutterShare: 0.4, odds: { porch: 1, chimney: 0.3 } }, SMW_HOUSE, { notch: 0, porchKinds: [['stoop', 1]] })),
+    T(Object.assign({ id: 'smw-two-storey', name: 'Two-storey subdivision house (Midwest)', fills: SMW('residential/low:4'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 9, side: 2.5, rear: 12 }, minWidth: 10.5, maxWidth: 13.5, minDepth: 9, maxDepth: 11, roofTypes: ['gable', 'cross-gable', 'hip'], windowStyles: ['double-hung-1over1'], wallMaterials: ['vinyl-siding', 'brick-veneer', 'fiber-cement'], garages: { attached: 0.95, detached: 0 }, garageBays: [0, 3, 1], shutters: 'louvered', shutterShare: 0.5, odds: { porch: 1, chimney: 0.3, dormers: 0.1 } }, SMW_HOUSE, { porchKinds: [['door', 2], ['full', 1]] })),
+    T(Object.assign({ id: 'smw-cape-cod', name: 'Postwar Cape Cod (Midwest)', fills: SMW('residential/low:2,residential/medium:1'), floors: [1, 1], floorHeight: 2.9, setbacks: { front: 8, side: 2.5, rear: 12 }, minWidth: 8.5, maxWidth: 10.5, minDepth: 7.5, maxDepth: 9, roofTypes: ['gable'], windowStyles: ['double-hung-1over1', 'double-hung-6over6'], wallMaterials: ['vinyl-siding', 'clapboard', 'brick'], garages: { attached: 0.15, detached: 0.45 }, garageBays: [3, 1, 0], shutters: 'louvered', shutterShare: 0.6, odds: { porch: 1, chimney: 0.6, dormers: 0.9 } }, SMW_HOUSE, { porchKinds: [['stoop', 2], ['door', 1]] })),
+    // residential medium: the inner-ring streets of 50 ft lots (1905-1930) and the duplexes
+    T(Object.assign({ id: 'smw-foursquare', name: 'American foursquare (Midwest)', foundation: 0.9, fills: SMW('residential/medium:3'), floors: [2, 2], floorHeight: 3.1, setbacks: { front: 7, side: 1.8, rear: 12 }, minWidth: 8.5, maxWidth: 9.5, minDepth: 9, maxDepth: 10.5, roofTypes: ['hip'], windowStyles: ['double-hung-1over1', 'double-hung-2over2'], wallMaterials: ['clapboard', 'vinyl-siding', 'brick', 'stucco'], garages: { attached: 0, detached: 0.6 }, garageBays: [2, 1, 0], odds: { porch: 1, chimney: 0.6, dormers: 0.85 } }, SMW_HOUSE, { notch: 0, porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'smw-craftsman-bungalow', name: 'Craftsman bungalow (Midwest)', deepEaves: true, foundation: 0.8, fills: SMW('residential/medium:3'), floors: [1, 1], floorHeight: 3.1, setbacks: { front: 7, side: 1.8, rear: 12 }, minWidth: 8, maxWidth: 10, minDepth: 11, maxDepth: 14, roofTypes: ['gable'], windowStyles: ['double-hung-1over1', 'casement'], wallMaterials: ['clapboard', 'shingle', 'brick', 'stucco'], garages: { attached: 0, detached: 0.55 }, garageBays: [2, 1, 0], odds: { porch: 1, chimney: 0.7, dormers: 0.6 } }, SMW_HOUSE, { notch: 0, porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'smw-ranch-duplex', name: 'Ranch duplex (Midwest)', semi: true, fills: SMW('residential/medium:2'), floors: [1, 1], floorHeight: 2.8, setbacks: { front: 8, side: 2.5, rear: 12 }, minWidth: 8, maxWidth: 10, minDepth: 9, maxDepth: 11, roofTypes: ['hip', 'gable'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['brick', 'vinyl-siding'], garages: { attached: 0.8, detached: 0 }, garageBays: [3, 1, 0], odds: { porch: 1, chimney: 0.1 } }, SMW_HOUSE, { porchKinds: [['stoop', 1]] })),
+    // residential high: (the shared complexes, sub-*) and the newer four-storey apartments
+    T({ id: 'smw-four-storey-apartments', name: 'Four-storey apartment building (Midwest)', character: 'walkup', roadside: true, fills: SMW('residential/high:1'), minLot: [40, 44], floors: [4, 4], floorHeight: 3.0, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 0, minWidth: 30, maxWidth: 48, minDepth: 18, maxDepth: 21, roofTypes: ['flat', 'parapet'], windowStyles: ['casement', 'picture'], wallMaterials: ['fiber-cement', 'brick-veneer'], yardTrees: [1, 2], odds: { balconies: 0.8 } }),
+    // commercial low: the arterial pads
+    T({ id: 'smw-custard-stand', name: 'Frozen custard stand (Midwest)', character: 'shack', fills: SMW('commercial/low:2'), minLot: [30, 40], floors: [1, 1], floorHeight: 3.8, setbacks: { front: 16, side: 3, rear: 6 }, driveway: 4.2, minWidth: 9, maxWidth: 13, minDepth: 8, maxDepth: 11, roofTypes: ['flat', 'parapet', 'mansard'], windowStyles: ['storefront'], wallMaterials: ['brick-veneer', 'stone', 'fiber-cement'] }),
+    T({ id: 'smw-family-restaurant', name: 'Family restaurant / supper club (Midwest)', character: 'restaurant', fills: SMW('commercial/low:2,commercial/medium:1'), minLot: [40, 50], floors: [1, 1], floorHeight: 4.2, setbacks: { front: 20, side: 3, rear: 5 }, minWidth: 16, maxWidth: 24, minDepth: 14, maxDepth: 20, roofTypes: ['hip', 'mansard', 'gable'], windowStyles: ['picture', 'bay'], wallMaterials: ['brick', 'stone', 'wood-siding'], yardTrees: [0, 2] }),
+    T({ id: 'smw-sports-bar', name: 'Neighbourhood tavern and grill (Midwest)', character: 'restaurant', fills: SMW('commercial/low:2'), minLot: [36, 44], floors: [1, 1], floorHeight: 4.4, setbacks: { front: 16, side: 2, rear: 5 }, minWidth: 12, maxWidth: 18, minDepth: 14, maxDepth: 20, roofTypes: ['flat', 'parapet', 'gable'], windowStyles: ['storefront', 'small-punched'], wallMaterials: ['brick', 'brick-veneer', 'wood-siding'] }),
+    T({ id: 'smw-tire-and-auto', name: 'Tire and auto service (Midwest)', character: 'workshop', fills: SMW('commercial/low:2,industrial/low:1'), minLot: [36, 44], floors: [1, 1], floorHeight: 5.0, setbacks: { front: 14, side: 3, rear: 5 }, driveway: 0, minWidth: 16, maxWidth: 22, minDepth: 10, maxDepth: 14, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront', 'industrial-grid'], wallMaterials: ['brick-veneer', 'metal-panel', 'concrete'] }),
+    // commercial medium and high: big boxes beside the plazas and malls; the interchange hotels
+    T({ id: 'smw-big-box', name: 'Big-box store (Midwest)', character: 'bigbox', fills: SMW('commercial/medium:2,commercial/high:2'), minLot: [56, 76], floors: [1, 1], floorHeight: 7.5, setbacks: { front: 24, side: 5, rear: 8 }, driveway: 0, minWidth: 40, maxWidth: 54, minDepth: 34, maxDepth: 46, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['concrete', 'brick-veneer', 'metal-panel'] }),
+    T({ id: 'smw-interstate-hotel', name: 'Interstate hotel (Midwest)', character: 'hotel', fills: SMW('commercial/high:2,commercial/medium:1'), minLot: [40, 50], floors: [4, 5], floorHeight: 3.0, setbacks: { front: 16, side: 4, rear: 6 }, driveway: 4, minWidth: 34, maxWidth: 50, minDepth: 17, maxDepth: 20, roofTypes: ['flat', 'parapet'], windowStyles: ['casement', 'small-punched'], wallMaterials: ['fiber-cement', 'stucco', 'brick-veneer'] }),
+    // office low: the single-storey professional buildings on the arterials (1960s-now)
+    T({ id: 'smw-dental-office', name: 'Brick medical / dental office (Midwest)', character: 'office', fills: SMW('office/low:3'), floors: [1, 1], floorHeight: 3.6, setbacks: { front: 10, side: 3, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 18, minDepth: 10, maxDepth: 14, roofTypes: ['hip', 'gable'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['brick', 'brick-veneer', 'stone'], yardTrees: [1, 2] }),
+    T({ id: 'smw-office-condos', name: 'Office condominiums (Midwest)', character: 'office', fills: SMW('office/low:2'), floors: [1, 1], floorHeight: 3.6, setbacks: { front: 10, side: 3, rear: 6 }, driveway: 0, minWidth: 22, maxWidth: 34, minDepth: 12, maxDepth: 14, roofTypes: ['hip', 'gable'], windowStyles: ['picture', 'storefront'], wallMaterials: ['brick-veneer', 'fiber-cement'], yardTrees: [1, 2] }),
+    // office medium: the office park (1970s-2000s) and the flex buildings
+    T({ id: 'smw-office-park', name: 'Office-park building (Midwest)', character: 'office', fills: SMW('office/medium:4,office/high:1'), floors: [2, 3], floorHeight: 3.9, setbacks: { front: 20, side: 8, rear: 10 }, driveway: 0, minWidth: 30, maxWidth: 44, minDepth: 20, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['ribbon', 'curtain-wall'], wallMaterials: ['brick-veneer', 'glass', 'concrete'], yardTrees: [2, 4] }),
+    T({ id: 'smw-medical-office', name: 'Medical office building (Midwest)', character: 'office', fills: SMW('office/medium:2'), floors: [2, 3], floorHeight: 4.0, setbacks: { front: 18, side: 6, rear: 8 }, driveway: 0, minWidth: 26, maxWidth: 36, minDepth: 20, maxDepth: 26, roofTypes: ['flat', 'parapet'], windowStyles: ['ribbon', 'picture'], wallMaterials: ['brick', 'stone', 'glass'], yardTrees: [1, 3] }),
+    T({ id: 'smw-flex-building', name: 'Flex / R&D building (Midwest)', character: 'office', fills: SMW('office/medium:2,industrial/medium:1'), floors: [1, 1], floorHeight: 5.6, setbacks: { front: 16, side: 6, rear: 10 }, driveway: 0, minWidth: 40, maxWidth: 58, minDepth: 24, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['storefront', 'ribbon'], wallMaterials: ['concrete', 'brick-veneer'] }),
+    // office high: the corporate campus and the odd tower at an interchange (1970s-now)
+    T({ id: 'smw-corporate-hq', name: 'Corporate headquarters (Midwest)', character: 'office', fills: SMW('office/high:4'), floors: [4, 6], floorHeight: 4.0, setbacks: { front: 30, side: 12, rear: 14 }, driveway: 0, minWidth: 44, maxWidth: 64, minDepth: 24, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'stone', 'concrete'], yardTrees: [3, 6] }),
+    T({ id: 'smw-interchange-tower', name: 'Office tower at an interchange (Midwest)', character: 'office', fills: SMW('office/high:1'), floors: [8, 12], floorHeight: 3.9, setbacks: { front: 24, side: 10, rear: 12 }, driveway: 0, minWidth: 30, maxWidth: 40, minDepth: 24, maxDepth: 30, roofTypes: ['flat'], windowStyles: ['curtain-wall'], wallMaterials: ['glass'], yardTrees: [2, 4] }),
+    // industrial low: pole barns, block shops and self-storage
+    T({ id: 'smw-pole-building', name: 'Steel pole building (Midwest)', character: 'workshop', fills: SMW('industrial/low:4'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 10, side: 3, rear: 5 }, driveway: 0, minWidth: 15, maxWidth: 24, minDepth: 12, maxDepth: 18, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'corrugated-metal'] }),
+    T({ id: 'smw-block-shop', name: 'Concrete-block contractor shop (Midwest)', character: 'workshop', fills: SMW('industrial/low:2'), floors: [1, 1], floorHeight: 4.6, setbacks: { front: 10, side: 3, rear: 5 }, driveway: 0, minWidth: 14, maxWidth: 22, minDepth: 16, maxDepth: 24, roofTypes: ['flat'], windowStyles: ['small-punched', 'industrial-grid'], wallMaterials: ['concrete', 'painted-brick'] }),
+    T({ id: 'smw-self-storage', name: 'Self-storage row (Midwest)', character: 'workshop', fills: SMW('industrial/low:2'), floors: [1, 1], floorHeight: 3.2, setbacks: { front: 8, side: 2, rear: 4 }, driveway: 6, minWidth: 24, maxWidth: 40, minDepth: 7, maxDepth: 9, roofTypes: ['flat', 'gable'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel'] }),
+    // industrial medium: tilt-up light industrial (1980s-now) and the metal machine shop
+    T({ id: 'smw-tilt-up', name: 'Tilt-up light-industrial building (Midwest)', character: 'warehouse', fills: SMW('industrial/medium:4'), floors: [1, 1], floorHeight: 8.5, setbacks: { front: 14, side: 6, rear: 10 }, driveway: 6, minWidth: 40, maxWidth: 60, minDepth: 30, maxDepth: 44, roofTypes: ['flat'], windowStyles: ['storefront', 'industrial-grid'], wallMaterials: ['concrete'] }),
+    T({ id: 'smw-machine-shop', name: 'Metal-building machine shop (Midwest)', character: 'factory', fills: SMW('industrial/medium:2'), floors: [1, 1], floorHeight: 6.5, setbacks: { front: 12, side: 5, rear: 8 }, driveway: 6, minWidth: 24, maxWidth: 36, minDepth: 20, maxDepth: 30, roofTypes: ['gable'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['metal-panel'] }),
+    // industrial high: the food plant (and the shared distribution centre)
+    T({ id: 'smw-food-plant', name: 'Food-processing plant (Midwest)', character: 'factory', fills: SMW('industrial/high:3'), floors: [1, 2], floorHeight: 6.5, setbacks: { front: 14, side: 8, rear: 10 }, driveway: 8, minWidth: 50, maxWidth: 80, minDepth: 40, maxDepth: 60, roofTypes: ['flat'], windowStyles: ['industrial-grid', 'ribbon'], wallMaterials: ['concrete', 'metal-panel', 'brick'], odds: { waterTower: 0.25 } }),
+  );
+  also('suburban-midwest', [['gas-station', 'commercial/low:2'], ['fast-food', 'commercial/low:3,commercial/medium:1'], ['convenience-store', 'commercial/low:2'], ['bank', 'commercial/low:1,commercial/medium:1'], ['pharmacy', 'commercial/low:1,commercial/medium:1'], ['strip-retail', 'commercial/low:2'], ['roadside-hotel', 'commercial/low:1'], ['restaurant', 'commercial/medium:1'], ['distribution-center', 'industrial/high:3'], ['warehouse', 'industrial/medium:1,industrial/high:1']]);
+  // Pacific Northwest (PACIFIC_NORTHWEST_PLAN.md): its own types for every zone, the strip pads
+  // recycled
+  const PNW = PF('pacific-northwest');
+  const PNW_HOUSE = { driveway: 3.2, yardTrees: [1, 3], notch: 0.2 };
+  buildingTypes.push(
+    // residential estate: Northwest contemporary and lodge houses under the firs (1960s-now)
+    T(Object.assign({ id: 'pnw-contemporary', name: 'Northwest contemporary house', grand: true, deepEaves: true, fills: PNW('residential/estate:3'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 14, side: 5, rear: 14 }, minWidth: 14, maxWidth: 20, minDepth: 10, maxDepth: 13, wings: 0.6, roofTypes: ['shed', 'gable'], windowStyles: ['picture', 'casement'], wallMaterials: ['wood-siding', 'board-and-batten', 'fiber-cement'], garages: { attached: 0.9, detached: 0 }, garageBays: [0, 2, 1], odds: { porch: 1, chimney: 0.6 } }, PNW_HOUSE, { yardTrees: [3, 6], porchKinds: [['deck', 1], ['door', 1]] })),
+    T(Object.assign({ id: 'pnw-lodge-house', name: 'Lodge-style Craftsman estate (Northwest)', grand: true, deepEaves: true, fills: PNW('residential/estate:2'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 14, side: 5, rear: 14 }, minWidth: 15, maxWidth: 20, minDepth: 11, maxDepth: 13, wings: 0.5, roofTypes: ['gable', 'cross-gable'], windowStyles: ['casement', 'double-hung-1over1'], wallMaterials: ['shingle', 'wood-siding', 'stone'], garages: { attached: 0.9, detached: 0.05 }, garageBays: [0, 1, 1], odds: { porch: 1, chimney: 0.9, dormers: 0.3 } }, PNW_HOUSE, { yardTrees: [3, 6], porchKinds: [['full', 1]] })),
+    // residential low: the postwar plats (ramblers, split-entries) and the new two-storeys
+    T(Object.assign({ id: 'pnw-rambler', name: 'Rambler (Northwest)', fills: PNW('residential/low:4'), floors: [1, 1], floorHeight: 2.8, setbacks: { front: 7, side: 2, rear: 10 }, minWidth: 11, maxWidth: 15, minDepth: 8, maxDepth: 10, roofTypes: ['gable', 'hip'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['wood-siding', 'brick-veneer', 'fiber-cement'], garages: { attached: 0.55, detached: 0.1 }, garageBays: [3, 2, 0], odds: { porch: 1, chimney: 0.6 } }, PNW_HOUSE, { porchKinds: [['stoop', 2], ['door', 1]] })),
+    T(Object.assign({ id: 'pnw-split-entry', name: 'Split-entry house (Northwest)', splitLevel: 1, fills: PNW('residential/low:3'), floors: [1, 1], floorHeight: 2.8, setbacks: { front: 7, side: 2, rear: 10 }, minWidth: 11, maxWidth: 14, minDepth: 8, maxDepth: 10, roofTypes: ['gable'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['wood-siding', 'fiber-cement'], garages: { attached: 0.75, detached: 0 }, garageBays: [1, 2, 0], odds: { porch: 1, chimney: 0.4 } }, PNW_HOUSE, { notch: 0, porchKinds: [['stoop', 1]] })),
+    T(Object.assign({ id: 'pnw-craftsman-two-storey', name: 'New Craftsman-style two-storey (Northwest)', deepEaves: true, fills: PNW('residential/low:4'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 6, side: 1.8, rear: 9 }, minWidth: 9.5, maxWidth: 12, minDepth: 10, maxDepth: 12, roofTypes: ['gable', 'cross-gable'], windowStyles: ['double-hung-1over1', 'casement'], wallMaterials: ['fiber-cement', 'shingle', 'board-and-batten'], garages: { attached: 0.9, detached: 0 }, garageBays: [1, 4, 0], odds: { porch: 1, chimney: 0.2, dormers: 0.2 } }, PNW_HOUSE, { porchKinds: [['full', 2], ['door', 1]] })),
+    // residential medium: the streetcar neighbourhoods (1905-1935) and the infill
+    T(Object.assign({ id: 'pnw-craftsman-bungalow', name: 'Craftsman bungalow (Northwest)', deepEaves: true, foundation: 1.0, fills: PNW('residential/medium:4'), floors: [1, 1], floorHeight: 3.1, setbacks: { front: 5, side: 1.5, rear: 10 }, minWidth: 8, maxWidth: 10, minDepth: 11, maxDepth: 14, roofTypes: ['gable'], windowStyles: ['double-hung-1over1', 'casement'], wallMaterials: ['wood-siding', 'shingle', 'clapboard'], garages: { attached: 0, detached: 0.5 }, garageBays: [3, 1, 0], odds: { porch: 1, chimney: 0.7, dormers: 0.6 } }, PNW_HOUSE, { notch: 0, porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'pnw-old-foursquare', name: 'Old Portland / Seattle box (Northwest)', foundation: 1.1, fills: PNW('residential/medium:3'), floors: [2, 2], floorHeight: 3.1, setbacks: { front: 5, side: 1.5, rear: 10 }, minWidth: 8.5, maxWidth: 9.5, minDepth: 9, maxDepth: 11, roofTypes: ['hip'], windowStyles: ['double-hung-1over1'], wallMaterials: ['wood-siding', 'shingle', 'clapboard'], garages: { attached: 0, detached: 0.45 }, garageBays: [3, 1, 0], odds: { porch: 1, chimney: 0.6, dormers: 0.85 } }, PNW_HOUSE, { notch: 0, porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'pnw-skinny-house', name: 'Skinny infill house (Northwest)', fills: PNW('residential/medium:2'), floors: [3, 3], floorHeight: 2.9, setbacks: { front: 4, side: 1.5, rear: 8 }, minWidth: 5, maxWidth: 6.5, minDepth: 12, maxDepth: 15, roofTypes: ['shed', 'gable'], windowStyles: ['casement', 'picture'], wallMaterials: ['fiber-cement', 'board-and-batten', 'metal-panel'], garages: { attached: 0, detached: 0 }, odds: { porch: 1, chimney: 0 } }, PNW_HOUSE, { notch: 0, driveway: 0, porchKinds: [['stoop', 1]] })),
+    // residential high: (the shared complexes) and the five-over-one apartments
+    T({ id: 'pnw-five-over-one', name: 'Five-over-one apartments (Northwest)', character: 'walkup', roadside: true, fills: PNW('residential/high:2'), minLot: [40, 38], floors: [6, 6], floorHeight: 3.0, setbacks: { front: 4, side: 3, rear: 5 }, driveway: 0, minWidth: 32, maxWidth: 50, minDepth: 20, maxDepth: 24, roofTypes: ['flat'], windowStyles: ['casement', 'picture'], wallMaterials: ['fiber-cement', 'metal-panel', 'brick-veneer'], yardTrees: [1, 2], odds: { balconies: 0.9 } }),
+    // commercial low: the drive-through espresso stand, the brewpub, the teriyaki strip
+    T({ id: 'pnw-espresso-stand', name: 'Drive-through espresso stand (Northwest)', character: 'donut', fills: PNW('commercial/low:3,commercial/medium:1'), minLot: [24, 30], floors: [1, 1], floorHeight: 3.2, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 4, minWidth: 4.5, maxWidth: 6, minDepth: 4, maxDepth: 5, roofTypes: ['flat', 'shed', 'gable'], windowStyles: ['storefront'], wallMaterials: ['wood-siding', 'board-and-batten', 'metal-panel'] }),
+    T({ id: 'pnw-brewpub', name: 'Brewpub (Northwest)', character: 'restaurant', fills: PNW('commercial/low:2,commercial/medium:1'), minLot: [36, 44], floors: [1, 2], floorHeight: 4.6, setbacks: { front: 12, side: 3, rear: 5 }, minWidth: 14, maxWidth: 22, minDepth: 16, maxDepth: 22, roofTypes: ['gable', 'shed'], windowStyles: ['storefront', 'industrial-grid'], wallMaterials: ['wood-siding', 'corrugated-metal', 'brick'], yardTrees: [0, 2] }),
+    // commercial medium and high: mixed-use blocks in the town centres (2005-now)
+    T({ id: 'pnw-mixed-use', name: 'Mixed-use apartments over shops (Northwest)', character: 'shop', trades: W('general:2,takeout:2,salon,phones,cleaners'), fills: PNW('commercial/medium:2,commercial/high:2'), minLot: [40, 40], floors: [4, 5], floorHeight: 3.2, setbacks: { front: 2, side: 2, rear: 6 }, driveway: 0, minWidth: 30, maxWidth: 48, minDepth: 20, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['storefront', 'casement'], wallMaterials: ['fiber-cement', 'metal-panel', 'brick-veneer'], odds: { balconies: 0.8 } }),
+    T({ id: 'pnw-big-box', name: 'Big-box store (Northwest)', character: 'bigbox', fills: PNW('commercial/medium:1,commercial/high:2'), minLot: [56, 76], floors: [1, 1], floorHeight: 7.5, setbacks: { front: 24, side: 5, rear: 8 }, driveway: 0, minWidth: 40, maxWidth: 54, minDepth: 34, maxDepth: 46, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['concrete', 'metal-panel', 'wood-siding'] }),
+    T({ id: 'pnw-hotel', name: 'Suburban hotel (Northwest)', character: 'hotel', fills: PNW('commercial/high:1'), minLot: [40, 50], floors: [4, 6], floorHeight: 3.0, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 4, minWidth: 34, maxWidth: 48, minDepth: 17, maxDepth: 20, roofTypes: ['flat'], windowStyles: ['casement', 'picture'], wallMaterials: ['fiber-cement', 'metal-panel'] }),
+    // office low: the bungalow turned office and the low wood office building
+    T({ id: 'pnw-house-office', name: 'Bungalow turned office (Northwest)', character: 'office', deepEaves: true, foundation: 0.9, fills: PNW('office/low:3'), floors: [1, 1], floorHeight: 3.1, setbacks: { front: 5, side: 1.5, rear: 8 }, driveway: 0, minWidth: 8, maxWidth: 10, minDepth: 11, maxDepth: 14, roofTypes: ['gable'], windowStyles: ['double-hung-1over1'], wallMaterials: ['wood-siding', 'shingle'], porchKinds: [['full', 1]], yardTrees: [1, 2] }),
+    T({ id: 'pnw-wood-office', name: 'Low wood-and-glass office (Northwest)', character: 'office', deepEaves: true, fills: PNW('office/low:2'), floors: [1, 2], floorHeight: 3.6, setbacks: { front: 8, side: 3, rear: 6 }, driveway: 0, minWidth: 16, maxWidth: 26, minDepth: 12, maxDepth: 16, roofTypes: ['shed', 'gable', 'flat'], windowStyles: ['picture', 'ribbon'], wallMaterials: ['wood-siding', 'board-and-batten', 'glass'], yardTrees: [2, 4] }),
+    // office medium and high: the tech office parks and campuses (1980s-now)
+    T({ id: 'pnw-tech-park', name: 'Tech office-park building (Northwest)', character: 'office', fills: PNW('office/medium:4,office/high:1'), floors: [2, 4], floorHeight: 4.0, setbacks: { front: 18, side: 8, rear: 10 }, driveway: 0, minWidth: 30, maxWidth: 46, minDepth: 20, maxDepth: 28, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'metal-panel', 'wood-siding'], yardTrees: [3, 6] }),
+    T({ id: 'pnw-medical-office', name: 'Medical office building (Northwest)', character: 'office', fills: PNW('office/medium:2'), floors: [2, 3], floorHeight: 4.0, setbacks: { front: 16, side: 6, rear: 8 }, driveway: 0, minWidth: 26, maxWidth: 36, minDepth: 20, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['ribbon', 'picture'], wallMaterials: ['brick', 'glass', 'fiber-cement'], yardTrees: [2, 4] }),
+    T({ id: 'pnw-tech-campus', name: 'Tech campus building (Northwest)', character: 'office', fills: PNW('office/high:4'), floors: [4, 6], floorHeight: 4.0, setbacks: { front: 26, side: 12, rear: 14 }, driveway: 0, minWidth: 40, maxWidth: 60, minDepth: 24, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['curtain-wall'], wallMaterials: ['glass', 'wood-siding', 'concrete'], yardTrees: [4, 8] }),
+    T({ id: 'pnw-midrise-office', name: 'Glass mid-rise office (Northwest)', character: 'office', fills: PNW('office/high:1'), floors: [7, 10], floorHeight: 3.9, setbacks: { front: 16, side: 8, rear: 10 }, driveway: 0, minWidth: 30, maxWidth: 40, minDepth: 24, maxDepth: 30, roofTypes: ['flat'], windowStyles: ['curtain-wall'], wallMaterials: ['glass'], yardTrees: [2, 4] }),
+    // industrial low: pole buildings, lumber yards and the craft brewery
+    T({ id: 'pnw-pole-building', name: 'Steel pole building (Northwest)', character: 'workshop', fills: PNW('industrial/low:3'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 10, side: 3, rear: 5 }, driveway: 0, minWidth: 15, maxWidth: 24, minDepth: 12, maxDepth: 18, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'corrugated-metal'] }),
+    T({ id: 'pnw-lumber-yard', name: 'Lumber yard shed (Northwest)', character: 'warehouse', fills: PNW('industrial/low:2,industrial/medium:1'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 6, minWidth: 20, maxWidth: 34, minDepth: 12, maxDepth: 18, roofTypes: ['shed', 'gable'], windowStyles: ['industrial-grid'], wallMaterials: ['wood-siding', 'corrugated-metal'] }),
+    T({ id: 'pnw-craft-brewery', name: 'Production brewery (Northwest)', character: 'factory', fills: PNW('industrial/low:2,industrial/medium:1'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 8, side: 3, rear: 6 }, driveway: 4, minWidth: 18, maxWidth: 28, minDepth: 20, maxDepth: 30, roofTypes: ['gable', 'flat'], windowStyles: ['industrial-grid', 'storefront'], wallMaterials: ['corrugated-metal', 'concrete', 'brick'] }),
+    // industrial medium and high: valley tilt-ups, the plywood mill, the aircraft hangar plant
+    T({ id: 'pnw-tilt-up', name: 'Valley tilt-up warehouse (Northwest)', character: 'warehouse', fills: PNW('industrial/medium:4,industrial/high:1'), floors: [1, 1], floorHeight: 9.0, setbacks: { front: 14, side: 6, rear: 10 }, driveway: 6, minWidth: 40, maxWidth: 60, minDepth: 30, maxDepth: 44, roofTypes: ['flat'], windowStyles: ['storefront', 'industrial-grid'], wallMaterials: ['concrete'] }),
+    T({ id: 'pnw-plywood-mill', name: 'Plywood and lumber mill (Northwest)', character: 'factory', fills: PNW('industrial/high:3'), floors: [1, 2], floorHeight: 7.0, setbacks: { front: 14, side: 8, rear: 10 }, driveway: 8, minWidth: 50, maxWidth: 80, minDepth: 30, maxDepth: 50, roofTypes: ['gable', 'shed'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal', 'wood-siding'], odds: { waterTower: 0.2 } }),
+    T({ id: 'pnw-assembly-hangar', name: 'Aircraft assembly hangar (Northwest)', character: 'factory', fills: PNW('industrial/high:1'), floors: [1, 1], floorHeight: 18.0, setbacks: { front: 16, side: 10, rear: 12 }, driveway: 8, minWidth: 60, maxWidth: 90, minDepth: 45, maxDepth: 70, roofTypes: ['flat'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel'] }),
+  );
+  also('pacific-northwest', [['gas-station', 'commercial/low:2'], ['fast-food', 'commercial/low:2,commercial/medium:1'], ['convenience-store', 'commercial/low:2'], ['bank', 'commercial/low:1,commercial/medium:1'], ['pharmacy', 'commercial/low:1,commercial/medium:1'], ['strip-retail', 'commercial/low:2'], ['restaurant', 'commercial/low:1,commercial/medium:1'], ['distribution-center', 'industrial/high:3'], ['warehouse', 'industrial/medium:1']]);
+  // Desert Southwest (DESERT_SOUTHWEST_PLAN.md): its own types for every zone, the strip pads
+  // recycled
+  const DSW = PF('desert-southwest');
+  const DSW_HOUSE = { driveway: 3.6, yardTrees: [0, 2], notch: 0.3 };
+  const TILE = ['clay-tile'];
+  buildingTypes.push(
+    // residential estate: the hacienda round its courtyard, the Pueblo Revival house, the desert
+    // contemporary (1980s-now, foothill lots)
+    T(Object.assign({ id: 'dsw-hacienda', name: 'Spanish Colonial hacienda (Southwest)', grand: true, court: 0.6, fills: DSW('residential/estate:3'), floors: [1, 1], floorHeight: 3.4, setbacks: { front: 14, side: 5, rear: 14 }, minWidth: 18, maxWidth: 26, minDepth: 16, maxDepth: 22, roofTypes: ['hip', 'gable'], roofMaterials: TILE, windowStyles: ['arched', 'casement'], wallMaterials: ['stucco'], garages: { attached: 0.9, detached: 0.05 }, garageBays: [0, 1, 2], odds: { porch: 1, chimney: 0.7 } }, DSW_HOUSE, { notch: 0, porchKinds: [['full', 1], ['door', 1]] })),
+    T(Object.assign({ id: 'dsw-pueblo-revival', name: 'Pueblo Revival house (Southwest)', grand: true, fills: DSW('residential/estate:2,residential/low:1'), floors: [1, 2], floorHeight: 3.2, setbacks: { front: 12, side: 4, rear: 12 }, minWidth: 14, maxWidth: 22, minDepth: 11, maxDepth: 16, wings: 0.6, roofTypes: ['parapet'], windowStyles: ['casement', 'small-punched'], wallMaterials: ['adobe', 'stucco'], wallColors: W('#c9a27e:3,#b88a6a:3,#a86f52:2,#d9b99b'), trimColors: W('#2f6f73:2,#6b4a35:2'), garages: { attached: 0.85, detached: 0.05 }, garageBays: [0, 2, 1], odds: { porch: 1, chimney: 0.9 } }, DSW_HOUSE, { porchKinds: [['full', 1], ['door', 1]] })),
+    T(Object.assign({ id: 'dsw-desert-contemporary', name: 'Desert contemporary house (Southwest)', grand: true, deepEaves: true, fills: DSW('residential/estate:2'), floors: [1, 2], floorHeight: 3.3, setbacks: { front: 14, side: 5, rear: 14 }, minWidth: 16, maxWidth: 24, minDepth: 11, maxDepth: 15, wings: 0.6, roofTypes: ['flat', 'shed'], windowStyles: ['picture', 'casement'], wallMaterials: ['stucco', 'stone', 'metal-panel'], wallColors: W('#e8d9c0:2,#c2b29a:2,#6f6a62,#f0e6d6'), trimColors: W('@dark-trim'), garages: { attached: 0.95, detached: 0 }, garageBays: [0, 1, 2], odds: { porch: 1, chimney: 0.4 } }, DSW_HOUSE, { porchKinds: [['deck', 1], ['door', 1]] })),
+    // residential low: the tract houses (1955-now)
+    T(Object.assign({ id: 'dsw-tile-ranch', name: 'Stucco ranch under tile (Southwest)', fills: DSW('residential/low:5'), floors: [1, 1], floorHeight: 3.0, setbacks: { front: 7, side: 1.8, rear: 9 }, minWidth: 12, maxWidth: 16, minDepth: 10, maxDepth: 13, roofTypes: ['hip', 'gable'], roofMaterials: TILE, windowStyles: ['double-hung-1over1', 'picture', 'arched'], wallMaterials: ['stucco'], garages: { attached: 0.95, detached: 0 }, garageBays: [0, 3, 1], odds: { porch: 1, chimney: 0.3 } }, DSW_HOUSE, { porchKinds: [['door', 2], ['stoop', 1]] })),
+    T(Object.assign({ id: 'dsw-two-storey-tract', name: 'Two-storey stucco tract house (Southwest)', fills: DSW('residential/low:3'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 6, side: 1.6, rear: 8 }, minWidth: 10.5, maxWidth: 13.5, minDepth: 10, maxDepth: 12, roofTypes: ['hip', 'gable'], roofMaterials: TILE, windowStyles: ['double-hung-1over1', 'picture'], wallMaterials: ['stucco'], garages: { attached: 1, detached: 0 }, garageBays: [0, 3, 1], odds: { porch: 1, chimney: 0.1 } }, DSW_HOUSE, { porchKinds: [['door', 2], ['stoop', 1]] })),
+    T(Object.assign({ id: 'dsw-block-ranch', name: 'Painted block ranch (Southwest)', fills: DSW('residential/low:2,residential/medium:1'), floors: [1, 1], floorHeight: 2.8, setbacks: { front: 8, side: 2, rear: 10 }, minWidth: 11, maxWidth: 15, minDepth: 8, maxDepth: 10, roofTypes: ['gable', 'hip', 'flat'], roofMaterials: ['asphalt-shingle', 'membrane'], windowStyles: ['double-hung-1over1', 'picture'], wallMaterials: ['painted-brick', 'concrete'], garages: { attached: 0.5, detached: 0 }, garageBays: [3, 1, 0], odds: { porch: 1, chimney: 0.4 } }, DSW_HOUSE, { porchKinds: [['stoop', 1], ['full', 1]] })),
+    // residential medium: the old barrios' row houses and the patio homes
+    T({ id: 'dsw-sonoran-row', name: 'Sonoran row house (Southwest)', streetWall: true, flush: true, rowHouse: true, fills: DSW('residential/medium:3'), floors: [1, 1], floorHeight: 3.8, setbacks: { front: 0, side: 0, rear: 8 }, driveway: 0, minWidth: 7, maxWidth: 10, minDepth: 10, maxDepth: 14, roofTypes: ['parapet'], windowStyles: ['casement', 'small-punched'], wallMaterials: ['adobe', 'stucco'], wallColors: W('#e3a27a:2,#d9b99b:2,#7fa8a0,#e8c46a,#c98a8a,#f0e6d6'), trimColors: W('#2f6f73:2,#6b4a35,@white-trim'), yardTrees: [0, 1], notch: 0, porchKinds: [['stoop', 1]] }),
+    T(Object.assign({ id: 'dsw-patio-home', name: 'Patio home (Southwest)', fills: DSW('residential/medium:3'), floors: [1, 1], floorHeight: 3.0, setbacks: { front: 5, side: 1.5, rear: 6 }, minWidth: 9, maxWidth: 11, minDepth: 12, maxDepth: 15, roofTypes: ['hip', 'flat'], roofMaterials: TILE, windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['stucco'], garages: { attached: 0.9, detached: 0 }, garageBays: [1, 3, 0], odds: { porch: 1, chimney: 0 } }, DSW_HOUSE, { notch: 0, porchKinds: [['door', 1]] })),
+    T(Object.assign({ id: 'dsw-casita-duplex', name: 'Casita duplex (Southwest)', semi: true, fills: DSW('residential/medium:2'), floors: [1, 1], floorHeight: 3.0, setbacks: { front: 6, side: 2, rear: 8 }, minWidth: 8, maxWidth: 10, minDepth: 9, maxDepth: 11, roofTypes: ['parapet', 'flat'], windowStyles: ['casement', 'small-punched'], wallMaterials: ['stucco'], garages: { attached: 0.5, detached: 0 }, garageBays: [3, 1, 0], odds: { porch: 1, chimney: 0 } }, DSW_HOUSE, { porchKinds: [['door', 1]] })),
+    // residential high: (the shared complexes) and a three-storey stucco walk-up
+    T({ id: 'dsw-stucco-walkup', name: 'Stucco walk-up apartments (Southwest)', character: 'walkup', roadside: true, fills: DSW('residential/high:1'), minLot: [36, 40], floors: [3, 3], floorHeight: 3.0, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 0, minWidth: 26, maxWidth: 40, minDepth: 16, maxDepth: 20, roofTypes: ['hip', 'parapet'], roofMaterials: TILE, windowStyles: ['casement', 'picture'], wallMaterials: ['stucco'], yardTrees: [1, 2], odds: { balconies: 0.8 } }),
+    // commercial low: taco shops and Mexican restaurants beside the chains
+    T({ id: 'dsw-taco-shop', name: 'Taco shop (Southwest)', character: 'restaurant', fills: DSW('commercial/low:3,commercial/medium:1'), minLot: [30, 40], floors: [1, 1], floorHeight: 3.8, setbacks: { front: 14, side: 2, rear: 5 }, minWidth: 9, maxWidth: 13, minDepth: 10, maxDepth: 14, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'painted-brick'], wallColors: W('#e8c46a,#e3a27a,#7fa8a0,#f0e6d6:2,#c98a8a') }),
+    T({ id: 'dsw-mission-restaurant', name: 'Mission-style restaurant (Southwest)', character: 'restaurant', fills: DSW('commercial/low:2,commercial/medium:1'), minLot: [40, 50], floors: [1, 1], floorHeight: 4.4, setbacks: { front: 18, side: 3, rear: 5 }, minWidth: 14, maxWidth: 22, minDepth: 14, maxDepth: 20, roofTypes: ['hip', 'gable', 'parapet'], roofMaterials: TILE, windowStyles: ['arched', 'picture'], wallMaterials: ['stucco', 'adobe'], yardTrees: [1, 2] }),
+    T({ id: 'dsw-tire-shop', name: 'Tire and auto shop (Southwest)', character: 'workshop', fills: DSW('commercial/low:1,industrial/low:1'), minLot: [36, 44], floors: [1, 1], floorHeight: 5.0, setbacks: { front: 14, side: 3, rear: 5 }, driveway: 0, minWidth: 16, maxWidth: 22, minDepth: 10, maxDepth: 14, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront', 'industrial-grid'], wallMaterials: ['stucco', 'concrete'] }),
+    // commercial medium and high: big boxes, the resort hotel
+    T({ id: 'dsw-big-box', name: 'Big-box store (Southwest)', character: 'bigbox', fills: DSW('commercial/medium:2,commercial/high:2'), minLot: [56, 76], floors: [1, 1], floorHeight: 7.5, setbacks: { front: 24, side: 5, rear: 8 }, driveway: 0, minWidth: 40, maxWidth: 54, minDepth: 34, maxDepth: 46, roofTypes: ['parapet', 'flat'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'concrete'] }),
+    T({ id: 'dsw-resort-hotel', name: 'Resort hotel (Southwest)', character: 'hotel', fills: DSW('commercial/high:2,commercial/medium:1'), minLot: [44, 60], floors: [3, 4], floorHeight: 3.2, setbacks: { front: 18, side: 6, rear: 8 }, driveway: 4, wings: 0.7, minWidth: 34, maxWidth: 52, minDepth: 18, maxDepth: 28, roofTypes: ['hip', 'parapet'], roofMaterials: TILE, windowStyles: ['arched', 'casement'], wallMaterials: ['stucco'], yardTrees: [2, 4], odds: { balconies: 0.7 } }),
+    // office low and medium: stucco professional offices, office parks, medical
+    T({ id: 'dsw-professional-office', name: 'Stucco professional office (Southwest)', character: 'office', fills: DSW('office/low:3'), floors: [1, 1], floorHeight: 3.6, setbacks: { front: 10, side: 3, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 20, minDepth: 10, maxDepth: 14, roofTypes: ['hip', 'parapet'], roofMaterials: TILE, windowStyles: ['picture', 'arched'], wallMaterials: ['stucco'], yardTrees: [1, 2] }),
+    T({ id: 'dsw-adobe-office', name: 'Territorial adobe office (Southwest)', character: 'office', fills: DSW('office/low:2'), floors: [1, 1], floorHeight: 3.6, setbacks: { front: 6, side: 2, rear: 6 }, driveway: 0, minWidth: 10, maxWidth: 16, minDepth: 10, maxDepth: 14, roofTypes: ['parapet'], windowStyles: ['double-hung-6over6', 'small-punched'], wallMaterials: ['adobe'], porchKinds: [['full', 1]], yardTrees: [0, 2] }),
+    T({ id: 'dsw-office-park', name: 'Stucco office-park building (Southwest)', character: 'office', fills: DSW('office/medium:4,office/high:1'), floors: [2, 3], floorHeight: 4.0, setbacks: { front: 20, side: 8, rear: 10 }, driveway: 0, minWidth: 30, maxWidth: 44, minDepth: 20, maxDepth: 26, roofTypes: ['flat', 'parapet'], windowStyles: ['ribbon', 'curtain-wall'], wallMaterials: ['stucco', 'glass', 'stone'], yardTrees: [1, 3] }),
+    T({ id: 'dsw-medical-office', name: 'Medical office building (Southwest)', character: 'office', fills: DSW('office/medium:2'), floors: [2, 3], floorHeight: 4.0, setbacks: { front: 18, side: 6, rear: 8 }, driveway: 0, minWidth: 26, maxWidth: 36, minDepth: 20, maxDepth: 26, roofTypes: ['flat', 'parapet'], windowStyles: ['ribbon', 'picture'], wallMaterials: ['stucco', 'stone', 'glass'], yardTrees: [1, 2] }),
+    // office high: the corridor mid-rises (1970s-now)
+    T({ id: 'dsw-corridor-midrise', name: 'Glass and stone corridor office (Southwest)', character: 'office', fills: DSW('office/high:4'), floors: [4, 8], floorHeight: 4.0, setbacks: { front: 20, side: 10, rear: 12 }, driveway: 0, minWidth: 34, maxWidth: 50, minDepth: 24, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'stone', 'stucco'], yardTrees: [2, 4] }),
+    T({ id: 'dsw-corridor-tower', name: 'Corridor office tower (Southwest)', character: 'office', fills: DSW('office/high:1'), floors: [10, 14], floorHeight: 3.9, setbacks: { front: 20, side: 10, rear: 12 }, driveway: 0, minWidth: 30, maxWidth: 40, minDepth: 24, maxDepth: 30, roofTypes: ['flat'], windowStyles: ['curtain-wall'], wallMaterials: ['glass', 'stone'], yardTrees: [2, 4] }),
+    // industrial low: block shops, steel buildings, self-storage
+    T({ id: 'dsw-block-shop', name: 'Block-wall contractor shop (Southwest)', character: 'workshop', fills: DSW('industrial/low:3'), floors: [1, 1], floorHeight: 4.6, setbacks: { front: 10, side: 3, rear: 5 }, driveway: 0, minWidth: 14, maxWidth: 22, minDepth: 16, maxDepth: 24, roofTypes: ['flat'], windowStyles: ['small-punched', 'industrial-grid'], wallMaterials: ['concrete', 'stucco'] }),
+    T({ id: 'dsw-steel-building', name: 'Steel building (Southwest)', character: 'workshop', fills: DSW('industrial/low:2'), floors: [1, 1], floorHeight: 5.2, setbacks: { front: 10, side: 3, rear: 5 }, driveway: 0, minWidth: 15, maxWidth: 24, minDepth: 12, maxDepth: 18, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel'] }),
+    T({ id: 'dsw-self-storage', name: 'Stucco self-storage (Southwest)', character: 'workshop', fills: DSW('industrial/low:2'), floors: [1, 2], floorHeight: 3.2, setbacks: { front: 8, side: 2, rear: 4 }, driveway: 6, minWidth: 24, maxWidth: 40, minDepth: 8, maxDepth: 14, roofTypes: ['flat', 'parapet'], windowStyles: ['small-punched'], wallMaterials: ['stucco', 'metal-panel'] }),
+    // industrial medium and high: tilt-ups, the data centre, the chip fab
+    T({ id: 'dsw-tilt-up', name: 'Tilt-up warehouse (Southwest)', character: 'warehouse', fills: DSW('industrial/medium:4,industrial/high:1'), floors: [1, 1], floorHeight: 9.0, setbacks: { front: 14, side: 6, rear: 10 }, driveway: 6, minWidth: 40, maxWidth: 60, minDepth: 30, maxDepth: 44, roofTypes: ['flat'], windowStyles: ['storefront', 'industrial-grid'], wallMaterials: ['concrete'] }),
+    T({ id: 'dsw-data-center', name: 'Data centre (Southwest)', character: 'factory', fills: DSW('industrial/medium:1,industrial/high:2'), floors: [1, 2], floorHeight: 7.0, setbacks: { front: 20, side: 10, rear: 12 }, driveway: 6, minWidth: 50, maxWidth: 80, minDepth: 30, maxDepth: 50, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['concrete', 'metal-panel'] }),
+    T({ id: 'dsw-chip-fab', name: 'Semiconductor fab (Southwest)', character: 'factory', fills: DSW('industrial/high:2'), floors: [2, 2], floorHeight: 9.0, setbacks: { front: 24, side: 12, rear: 14 }, driveway: 8, minWidth: 60, maxWidth: 90, minDepth: 45, maxDepth: 65, roofTypes: ['flat'], windowStyles: ['ribbon', 'small-punched'], wallMaterials: ['metal-panel', 'concrete'] }),
+  );
+  also('desert-southwest', [['gas-station', 'commercial/low:2'], ['fast-food', 'commercial/low:3,commercial/medium:1'], ['convenience-store', 'commercial/low:2'], ['bank', 'commercial/low:1,commercial/medium:1'], ['pharmacy', 'commercial/low:1,commercial/medium:1'], ['strip-retail', 'commercial/low:2'], ['roadside-hotel', 'commercial/low:1'], ['distribution-center', 'industrial/high:2'], ['warehouse', 'industrial/medium:1']]);
+  // Southern / Gulf (SOUTHERN_GULF_PLAN.md): its own types for every zone; the New Orleans
+  // shotguns, Creole cottages and corner stores and the strip pads recycled
+  const SGF = PF('southern-gulf');
+  const SGF_HOUSE = { driveway: 3.5, yardTrees: [1, 3], notch: 0.25 };
+  buildingTypes.push(
+    // residential estate: Greek Revival and Acadian estates, the coastal house on stilts
+    T(Object.assign({ id: 'sgf-greek-revival', name: 'Greek Revival house (Gulf)', grand: true, foundation: 1.0, fills: SGF('residential/estate:3'), floors: [2, 2], floorHeight: 3.6, setbacks: { front: 16, side: 6, rear: 14 }, minWidth: 15, maxWidth: 20, minDepth: 12, maxDepth: 15, roofTypes: ['hip', 'gable'], windowStyles: ['double-hung-6over6'], wallMaterials: ['clapboard', 'brick', 'stucco'], wallColors: W('#f4f1e8:4,#f0e2c0'), shutters: 'louvered', shutterShare: 0.9, garages: { attached: 0.1, detached: 0.6 }, garageBays: [0, 1, 1], odds: { porch: 1, chimney: 0.9, dormers: 0.3 } }, SGF_HOUSE, { yardTrees: [3, 6], porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'sgf-acadian-estate', name: 'Acadian-style estate (Gulf)', grand: true, foundation: 0.6, fills: SGF('residential/estate:2'), floors: [1, 2], floorHeight: 3.2, setbacks: { front: 16, side: 6, rear: 14 }, minWidth: 16, maxWidth: 22, minDepth: 11, maxDepth: 14, wings: 0.5, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'double-hung-1over1'], wallMaterials: ['brick', 'brick-veneer', 'clapboard'], shutters: 'louvered', shutterShare: 0.8, garages: { attached: 0.8, detached: 0.1 }, garageBays: [0, 1, 1], odds: { porch: 1, chimney: 0.8, dormers: 0.8 } }, SGF_HOUSE, { yardTrees: [3, 6], porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'sgf-stilt-house', name: 'Coastal house on stilts (Gulf)', grand: true, piers: [2.4, 3.2], fills: SGF('residential/estate:2,residential/low:1'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 10, side: 3, rear: 10 }, minWidth: 10, maxWidth: 14, minDepth: 11, maxDepth: 14, roofTypes: ['hip', 'gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['double-hung-1over1', 'picture'], wallMaterials: ['fiber-cement', 'clapboard'], wallColors: W('#c9dfe0:2,#f4f1e8:2,#e8c9c0,#f0e2c0,#b9d2b5,#dcd0e8'), shutters: 'batten', shutterShare: 0.5, garages: { attached: 0, detached: 0 }, odds: { porch: 1, chimney: 0, balconies: 0.8 } }, SGF_HOUSE, { porchKinds: [['full', 1]] })),
+    // residential low: the slab-on-grade subdivisions (1955-now) and the Acadian cottage
+    T(Object.assign({ id: 'sgf-brick-ranch', name: 'Brick ranch (Gulf)', fills: SGF('residential/low:5'), floors: [1, 1], floorHeight: 2.9, setbacks: { front: 8, side: 2, rear: 10 }, minWidth: 13, maxWidth: 18, minDepth: 10, maxDepth: 13, roofTypes: ['hip', 'gable'], windowStyles: ['double-hung-1over1', 'double-hung-6over6'], wallMaterials: ['brick-veneer', 'brick'], shutters: 'louvered', shutterShare: 0.6, garages: { attached: 0.8, detached: 0.05 }, garageBays: [1, 4, 0], odds: { porch: 1, chimney: 0.5 } }, SGF_HOUSE, { porchKinds: [['door', 2], ['full', 1]] })),
+    T(Object.assign({ id: 'sgf-acadian-cottage', name: 'Acadian cottage (Gulf)', foundation: 0.6, fills: SGF('residential/low:3'), floors: [1, 1], floorHeight: 3.2, setbacks: { front: 8, side: 2, rear: 10 }, minWidth: 11, maxWidth: 15, minDepth: 10, maxDepth: 12, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'double-hung-1over1'], wallMaterials: ['brick-veneer', 'fiber-cement', 'clapboard'], shutters: 'louvered', shutterShare: 0.7, garages: { attached: 0.6, detached: 0.15 }, garageBays: [1, 2, 0], odds: { porch: 1, chimney: 0.6, dormers: 0.9 } }, SGF_HOUSE, { porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'sgf-two-storey-brick', name: 'Two-storey brick-front house (Gulf)', fills: SGF('residential/low:3'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 7, side: 1.6, rear: 9 }, minWidth: 10.5, maxWidth: 13.5, minDepth: 10, maxDepth: 12, roofTypes: ['hip', 'gable', 'cross-gable'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick-veneer', 'fiber-cement'], shutters: 'louvered', shutterShare: 0.5, garages: { attached: 0.95, detached: 0 }, garageBays: [0, 4, 1], odds: { porch: 1, chimney: 0.3 } }, SGF_HOUSE, { porchKinds: [['door', 2], ['full', 1]] })),
+    // residential medium: the old town's raised cottages (and the recycled shotguns)
+    T(Object.assign({ id: 'sgf-raised-cottage', name: 'Raised cottage on piers (Gulf)', piers: [0.9, 1.4], fills: SGF('residential/medium:3'), floors: [1, 1], floorHeight: 3.5, setbacks: { front: 5, side: 1.5, rear: 9 }, minWidth: 9, maxWidth: 12, minDepth: 11, maxDepth: 14, roofTypes: ['hip', 'gable'], roofMaterials: ['standing-seam-metal', 'asphalt-shingle'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['clapboard', 'wood-siding'], shutters: 'louvered', shutterShare: 0.6, garages: { attached: 0, detached: 0.3 }, garageBays: [1, 0, 0], odds: { porch: 1, chimney: 0.5 } }, SGF_HOUSE, { notch: 0, porchKinds: [['full', 1]] })),
+    // residential high: (the shared complexes) and the breezeway apartments
+    T({ id: 'sgf-breezeway-apartments', name: 'Breezeway apartments (Gulf)', character: 'walkup', roadside: true, fills: SGF('residential/high:1'), minLot: [36, 40], floors: [2, 3], floorHeight: 3.0, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 0, minWidth: 26, maxWidth: 40, minDepth: 14, maxDepth: 18, roofTypes: ['hip', 'gable'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick-veneer', 'fiber-cement'], yardTrees: [1, 2], odds: { balconies: 0.6 } }),
+    // commercial low: the seafood shack, the barbecue joint, the snowball stand
+    T({ id: 'sgf-seafood-shack', name: 'Seafood restaurant (Gulf)', character: 'restaurant', piers: [0.8, 1.4], fills: SGF('commercial/low:2,commercial/medium:1'), minLot: [36, 44], floors: [1, 1], floorHeight: 3.8, setbacks: { front: 14, side: 3, rear: 5 }, minWidth: 12, maxWidth: 18, minDepth: 12, maxDepth: 18, roofTypes: ['gable', 'hip'], roofMaterials: ['standing-seam-metal'], windowStyles: ['double-hung-1over1', 'storefront'], wallMaterials: ['wood-siding', 'board-and-batten'], porchKinds: [['full', 1]], yardTrees: [0, 2] }),
+    T({ id: 'sgf-barbecue-joint', name: 'Barbecue joint (Gulf)', character: 'restaurant', fills: SGF('commercial/low:2'), minLot: [34, 40], floors: [1, 1], floorHeight: 3.8, setbacks: { front: 12, side: 3, rear: 5 }, minWidth: 10, maxWidth: 16, minDepth: 12, maxDepth: 16, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['storefront', 'small-punched'], wallMaterials: ['corrugated-metal', 'wood-siding', 'painted-brick'], porchKinds: [['full', 1]] }),
+    T({ id: 'sgf-snowball-stand', name: 'Snowball stand (Gulf)', character: 'shack', fills: SGF('commercial/low:2'), minLot: [24, 30], floors: [1, 1], floorHeight: 3.2, setbacks: { front: 10, side: 4, rear: 6 }, minWidth: 4.5, maxWidth: 6.5, minDepth: 4, maxDepth: 5.5, roofTypes: ['gable', 'shed'], windowStyles: ['storefront'], wallMaterials: ['wood-siding'], wallColors: W('#e8c9c0,#c9dfe0,#f0e2c0,#dcd0e8,#b9d2b5') }),
+    // commercial medium and high: big boxes and hotels by the interstate
+    T({ id: 'sgf-big-box', name: 'Big-box store (Gulf)', character: 'bigbox', fills: SGF('commercial/medium:2,commercial/high:2'), minLot: [56, 76], floors: [1, 1], floorHeight: 7.5, setbacks: { front: 24, side: 5, rear: 8 }, driveway: 0, minWidth: 40, maxWidth: 54, minDepth: 34, maxDepth: 46, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['concrete', 'brick-veneer'] }),
+    T({ id: 'sgf-interstate-hotel', name: 'Interstate hotel (Gulf)', character: 'hotel', fills: SGF('commercial/high:2,commercial/medium:1'), minLot: [40, 50], floors: [4, 5], floorHeight: 3.0, setbacks: { front: 16, side: 4, rear: 6 }, driveway: 4, minWidth: 34, maxWidth: 50, minDepth: 17, maxDepth: 20, roofTypes: ['flat', 'parapet'], windowStyles: ['casement', 'small-punched'], wallMaterials: ['stucco', 'brick-veneer', 'fiber-cement'] }),
+    // office low and medium: the brick office, the cottage law office, office parks
+    T({ id: 'sgf-brick-office', name: 'Colonial brick office (Gulf)', character: 'office', fills: SGF('office/low:3'), floors: [1, 2], floorHeight: 3.5, setbacks: { front: 10, side: 3, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 18, minDepth: 10, maxDepth: 14, roofTypes: ['hip', 'gable'], windowStyles: ['double-hung-6over6'], wallMaterials: ['brick', 'brick-veneer'], shutters: 'louvered', shutterShare: 0.9, yardTrees: [1, 3] }),
+    T({ id: 'sgf-cottage-office', name: 'Raised cottage turned law office (Gulf)', character: 'office', piers: [0.9, 1.3], fills: SGF('office/low:2'), floors: [1, 1], floorHeight: 3.5, setbacks: { front: 5, side: 1.5, rear: 8 }, driveway: 0, minWidth: 9, maxWidth: 12, minDepth: 11, maxDepth: 14, roofTypes: ['hip'], windowStyles: ['double-hung-6over6'], wallMaterials: ['clapboard'], shutters: 'louvered', shutterShare: 0.8, porchKinds: [['full', 1]], yardTrees: [1, 2] }),
+    T({ id: 'sgf-office-park', name: 'Office-park building (Gulf)', character: 'office', fills: SGF('office/medium:4,office/high:1'), floors: [2, 4], floorHeight: 3.9, setbacks: { front: 20, side: 8, rear: 10 }, driveway: 0, minWidth: 30, maxWidth: 44, minDepth: 20, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['ribbon', 'curtain-wall'], wallMaterials: ['brick-veneer', 'glass', 'concrete'], yardTrees: [2, 4] }),
+    T({ id: 'sgf-medical-office', name: 'Medical office building (Gulf)', character: 'office', fills: SGF('office/medium:2'), floors: [2, 3], floorHeight: 4.0, setbacks: { front: 18, side: 6, rear: 8 }, driveway: 0, minWidth: 26, maxWidth: 36, minDepth: 20, maxDepth: 26, roofTypes: ['flat', 'hip'], windowStyles: ['ribbon', 'picture'], wallMaterials: ['brick', 'glass'], yardTrees: [1, 3] }),
+    // office high: the energy-corridor towers (1975-now)
+    T({ id: 'sgf-corridor-tower', name: 'Energy-corridor office tower (Gulf)', character: 'office', fills: SGF('office/high:3'), floors: [8, 16], floorHeight: 3.9, setbacks: { front: 20, side: 10, rear: 12 }, driveway: 0, minWidth: 30, maxWidth: 42, minDepth: 24, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['curtain-wall'], wallMaterials: ['glass', 'stone'], yardTrees: [2, 4] }),
+    T({ id: 'sgf-corporate-campus', name: 'Corporate campus building (Gulf)', character: 'office', fills: SGF('office/high:2'), floors: [4, 6], floorHeight: 4.0, setbacks: { front: 26, side: 12, rear: 14 }, driveway: 0, minWidth: 44, maxWidth: 64, minDepth: 24, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'concrete', 'brick'], yardTrees: [3, 6] }),
+    // industrial: metal buildings, boat works, the shrimp dock, the chemical plant
+    T({ id: 'sgf-metal-building', name: 'Metal building (Gulf)', character: 'workshop', fills: SGF('industrial/low:4'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 10, side: 3, rear: 5 }, driveway: 0, minWidth: 15, maxWidth: 24, minDepth: 12, maxDepth: 18, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'corrugated-metal'] }),
+    T({ id: 'sgf-boat-works', name: 'Boat works (Gulf)', character: 'boatshop', fills: SGF('industrial/low:2,industrial/medium:1'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 6, minWidth: 18, maxWidth: 28, minDepth: 18, maxDepth: 28, roofTypes: ['gable'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
+    T({ id: 'sgf-tilt-up', name: 'Tilt-up warehouse (Gulf)', character: 'warehouse', fills: SGF('industrial/medium:4,industrial/high:1'), floors: [1, 1], floorHeight: 9.0, setbacks: { front: 14, side: 6, rear: 10 }, driveway: 6, minWidth: 40, maxWidth: 60, minDepth: 30, maxDepth: 44, roofTypes: ['flat'], windowStyles: ['storefront', 'industrial-grid'], wallMaterials: ['concrete'] }),
+    T({ id: 'sgf-seafood-plant', name: 'Seafood processing plant (Gulf)', character: 'fishhouse', fills: SGF('industrial/medium:2'), floors: [1, 1], floorHeight: 5.5, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 6, minWidth: 24, maxWidth: 36, minDepth: 18, maxDepth: 28, roofTypes: ['gable', 'flat'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['metal-panel', 'concrete'] }),
+    T({ id: 'sgf-chemical-plant', name: 'Chemical plant buildings (Gulf)', character: 'factory', fills: SGF('industrial/high:3'), floors: [2, 3], floorHeight: 6.0, setbacks: { front: 16, side: 10, rear: 12 }, driveway: 8, minWidth: 50, maxWidth: 80, minDepth: 34, maxDepth: 54, roofTypes: ['flat'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['metal-panel', 'concrete'], odds: { waterTower: 0.4 } }),
+    T({ id: 'sgf-fabrication-shed', name: 'Shipyard fabrication shed (Gulf)', character: 'factory', fills: SGF('industrial/high:2'), floors: [1, 1], floorHeight: 16.0, setbacks: { front: 14, side: 8, rear: 10 }, driveway: 8, minWidth: 50, maxWidth: 80, minDepth: 30, maxDepth: 50, roofTypes: ['gable'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal'] }),
+  );
+  also('southern-gulf', [['nsg-single-shotgun', 'residential/medium:3'], ['nsg-double-shotgun', 'residential/medium:2'], ['nsg-creole-cottage', 'residential/medium:1'], ['ngd-raised-center-hall', 'residential/low:1,residential/estate:1'], ['nsg-corner-store', 'commercial/low:2'], ['nsg-corner-bar', 'commercial/low:1'], ['gas-station', 'commercial/low:2'], ['fast-food', 'commercial/low:3,commercial/medium:1'], ['convenience-store', 'commercial/low:2'], ['bank', 'commercial/low:1,commercial/medium:1'], ['pharmacy', 'commercial/low:1,commercial/medium:1'], ['strip-retail', 'commercial/low:2'], ['distribution-center', 'industrial/high:2'], ['warehouse', 'industrial/medium:1']]);
+  // Classic Northeast urban (CLASSIC_NE_URBAN_PLAN.md): the mill and insurance city's own types
+  // for every zone; the Boston three-deckers, corner stores and works recycled beside them
+  const CNU = PF('classic-northeast-urban');
+  buildingTypes.push(
+    T({ id: 'cnu-italianate-villa', name: 'Italianate villa (Northeast city)', grand: true, deepEaves: true, foundation: 0.9, fills: CNU('residential/estate:3'), floors: [2, 3], floorHeight: 3.4, setbacks: { front: 8, side: 3, rear: 12 }, driveway: 3, minWidth: 11, maxWidth: 15, minDepth: 12, maxDepth: 15, roofTypes: ['hip'], windowStyles: ['double-hung-2over2', 'arched'], wallMaterials: ['brick', 'clapboard'], yardTrees: [2, 4], notch: 0.3, porchKinds: [['full', 1], ['door', 1]], odds: { porch: 1, chimney: 0.8 } }),
+    T({ id: 'cnu-mill-duplex', name: 'Brick mill-housing double (Northeast city)', semi: true, cornice: true, foundation: 0.6, fills: CNU('residential/low:3'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 3, side: 1.2, rear: 9 }, driveway: 0, minWidth: 6, maxWidth: 7.5, minDepth: 9, maxDepth: 11, roofTypes: ['gable'], windowStyles: ['double-hung-6over6', 'double-hung-2over2'], wallMaterials: ['brick'], yardTrees: [0, 1], notch: 0, porchKinds: [['stoop', 1]] }),
+    T({ id: 'cnu-perfect-six', name: 'Brick "perfect six" (Northeast city)', stackedPorches: true, cornice: true, foundation: 0.9, fills: CNU('residential/medium:3,residential/high:1'), floors: [3, 3], floorHeight: 3.0, setbacks: { front: 4, side: 1.4, rear: 8 }, driveway: 2.6, minWidth: 9, maxWidth: 11, minDepth: 15, maxDepth: 19, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'double-hung-2over2'], wallMaterials: ['brick'], yardTrees: [0, 1], notch: 0, porchKinds: [['full', 1]], odds: { porch: 1 } }),
+    T({ id: 'cnu-italianate-row', name: 'Italianate brick row (Northeast city)', rowHouse: true, streetWall: true, flush: true, cornice: true, foundation: 1.0, fills: CNU('residential/medium:2'), floors: [3, 3], floorHeight: 3.2, setbacks: { front: 2, side: 0, rear: 8 }, driveway: 0, maxWidth: 6.5, minDepth: 11, maxDepth: 14, roofTypes: ['flat'], windowStyles: ['double-hung-2over2', 'arched'], wallMaterials: ['brick'], yardTrees: [0, 1], notch: 0, porchKinds: [['stoop', 1]] }),
+    T({ id: 'cnu-apartment-block', name: 'Brick apartment block (Northeast city)', cornice: true, foundation: 0.8, fills: CNU('residential/high:3'), floors: [4, 6], floorHeight: 3.0, setbacks: { front: 3, side: 1, rear: 8 }, driveway: 0, minWidth: 18, maxWidth: 30, minDepth: 18, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick'], yardTrees: [0, 1], notch: 0, porchKinds: [['stoop', 1]] }),
+    T({ id: 'cnu-main-street-block', name: 'Main Street commercial block (Northeast city)', streetWall: true, flush: true, cornice: true, character: 'shop', trades: W('general:2,cleaners,salon,takeout,tax,phones,liquor'), unitWidth: 7, fills: CNU('commercial/medium:4,commercial/low:1'), floors: [3, 4], floorHeight: 3.5, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 26, minDepth: 16, maxDepth: 24, roofTypes: ['flat'], windowStyles: ['double-hung-2over2', 'arched'], wallMaterials: ['brick', 'stone'] }),
+    T({ id: 'cnu-department-store', name: 'Downtown department store (Northeast city)', streetWall: true, flush: true, cornice: true, character: 'shop', trades: W('general'), fills: CNU('commercial/high:3'), floors: [5, 7], floorHeight: 4.0, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 24, maxWidth: 34, minDepth: 26, maxDepth: 34, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'storefront'], wallMaterials: ['brick', 'terra-cotta', 'limestone'] }),
+    T({ id: 'cnu-railroad-hotel', name: 'Railroad hotel (Northeast city)', streetWall: true, flush: true, cornice: true, character: 'hotel', fills: CNU('commercial/high:2'), floors: [6, 9], floorHeight: 3.4, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 22, maxWidth: 32, minDepth: 18, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick', 'limestone'] }),
+    T({ id: 'cnu-savings-bank', name: 'Classical savings bank (Northeast city)', streetWall: true, flush: true, cornice: true, stoneBase: 1, character: 'office', fills: CNU('office/medium:3,office/low:1'), floors: [2, 2], floorHeight: 5.0, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 14, maxWidth: 20, minDepth: 18, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['arched'], wallMaterials: ['limestone', 'granite'] }),
+    T({ id: 'cnu-insurance-tower', name: 'Limestone insurance tower (Northeast city)', streetWall: true, flush: true, cornice: true, stoneBase: 1, character: 'office', fills: CNU('office/high:4,office/medium:1'), floors: [10, 18], floorHeight: 3.8, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 24, maxWidth: 32, minDepth: 24, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['limestone', 'granite'], odds: { decoCrown: 0.35 } }),
+    T({ id: 'cnu-modern-tower', name: 'Modern office tower (Northeast city)', character: 'office', fills: CNU('office/high:2'), floors: [16, 26], floorHeight: 3.8, setbacks: { front: 6, side: 3, rear: 6 }, driveway: 0, minWidth: 28, maxWidth: 36, minDepth: 26, maxDepth: 34, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'concrete', 'granite'] }),
+    T({ id: 'cnu-machine-shop', name: 'Brick sawtooth machine shop (Northeast city)', character: 'factory', fills: CNU('industrial/medium:3,industrial/low:1'), floors: [1, 2], floorHeight: 5.2, setbacks: { front: 2, side: 1, rear: 4 }, driveway: 4, minWidth: 18, maxWidth: 30, minDepth: 20, maxDepth: 34, roofTypes: ['shed', 'flat'], windowStyles: ['industrial-grid', 'arched'], wallMaterials: ['brick'] }),
+    T({ id: 'cnu-textile-mill', name: 'Brick textile mill (Northeast city)', character: 'factory', cornice: true, fills: CNU('industrial/high:4'), floors: [4, 5], floorHeight: 4.0, setbacks: { front: 4, side: 3, rear: 6 }, driveway: 0, minWidth: 50, maxWidth: 66, minDepth: 16, maxDepth: 20, roofTypes: ['gable', 'flat'], windowStyles: ['industrial-grid', 'double-hung-2over2'], wallMaterials: ['brick'], odds: { waterTower: 0.3 } }),
+    T({ id: 'cnu-arms-works', name: 'Brick arms and tool works (Northeast city)', character: 'factory', cornice: true, fills: CNU('industrial/high:2,industrial/medium:1'), floors: [3, 4], floorHeight: 4.2, setbacks: { front: 4, side: 2, rear: 6 }, driveway: 4, minWidth: 30, maxWidth: 44, minDepth: 22, maxDepth: 30, roofTypes: ['flat', 'gable'], windowStyles: ['industrial-grid', 'arched'], wallMaterials: ['brick'] }),
+  );
+  also('classic-northeast-urban', [['btd-queen-anne-house', 'residential/estate:2'], ['btd-colonial-revival', 'residential/estate:1,residential/low:1'], ['btd-workers-cottage', 'residential/low:3'], ['btd-mansard-cottage', 'residential/low:2'], ['btd-two-decker', 'residential/low:1,residential/medium:2'], ['btd-three-decker', 'residential/medium:5,residential/high:1'], ['btd-six-family', 'residential/high:2'], ['btd-courtyard-apartments', 'residential/high:2'], ['btd-corner-store', 'commercial/low:4'], ['btd-taxpayer', 'commercial/low:2,commercial/medium:1'], ['btd-diner', 'commercial/low:1,commercial/medium:1'], ['btd-theatre-block', 'commercial/high:2'], ['btd-house-office', 'office/low:3'], ['btd-professional', 'office/low:2,office/medium:2'], ['btd-corner-bank', 'office/medium:1'], ['btd-exchange', 'office/high:2'], ['btd-body-shop', 'industrial/low:3'], ['btd-coal-yard', 'industrial/low:1'], ['btd-bottling-plant', 'industrial/medium:2'], ['btd-brewery', 'industrial/high:2']]);
+  // Rural farmland (RURAL_FARMLAND_PLAN.md): the farm country's own types for every zone; the
+  // northeast packs' hay barns, orchards and farm stands, country stores and last-stop gas recycled
+  const RFL = PF('rural-farmland');
+  const RFL_HOUSE = { driveway: 3.4, yardTrees: [2, 5], notch: 0.3 };
+  buildingTypes.push(
+    // residential estate and low: the farmsteads and the houses along the section roads
+    T(Object.assign({ id: 'rfl-victorian-farmhouse', name: 'Victorian farmhouse (farm country)', grand: true, foundation: 0.8, fills: RFL('residential/estate:3'), floors: [2, 2], floorHeight: 3.2, setbacks: { front: 20, side: 10, rear: 20 }, minWidth: 11, maxWidth: 15, minDepth: 10, maxDepth: 14, wings: 0.6, roofTypes: ['cross-gable', 'gable'], windowStyles: ['double-hung-2over2'], wallMaterials: ['clapboard', 'vinyl-siding'], wallColors: W('#f2efe6:5,#e6dcb2,#dfe3e2'), garages: { attached: 0, detached: 0.7 }, garageBays: [1, 2, 0], odds: { porch: 1, chimney: 0.7, dormers: 0.2 } }, RFL_HOUSE, { porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'rfl-brick-farmhouse', name: 'Brick Italianate farmhouse (farm country)', grand: true, foundation: 0.8, fills: RFL('residential/estate:2'), floors: [2, 2], floorHeight: 3.3, setbacks: { front: 20, side: 10, rear: 20 }, minWidth: 11, maxWidth: 14, minDepth: 10, maxDepth: 13, wings: 0.4, roofTypes: ['hip', 'gable'], windowStyles: ['double-hung-2over2', 'arched'], wallMaterials: ['brick'], garages: { attached: 0, detached: 0.7 }, garageBays: [1, 2, 0], odds: { porch: 1, chimney: 0.9 } }, RFL_HOUSE, { porchKinds: [['full', 1], ['door', 1]] })),
+    T(Object.assign({ id: 'rfl-i-house', name: 'I-house (farm country)', foundation: 0.6, fills: RFL('residential/low:3,residential/estate:1'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 16, side: 8, rear: 16 }, minWidth: 11, maxWidth: 14, minDepth: 6, maxDepth: 7.5, roofTypes: ['gable'], windowStyles: ['double-hung-2over2', 'double-hung-6over6'], wallMaterials: ['clapboard', 'vinyl-siding'], wallColors: W('#f2efe6:6,#e6dcb2'), garages: { attached: 0, detached: 0.6 }, garageBays: [1, 2, 0], odds: { porch: 1, chimney: 0.8 } }, RFL_HOUSE, { notch: 0.6, porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'rfl-rural-ranch', name: 'Rural ranch house (farm country)', fills: RFL('residential/low:4'), floors: [1, 1], floorHeight: 2.8, setbacks: { front: 16, side: 8, rear: 16 }, minWidth: 13, maxWidth: 18, minDepth: 8, maxDepth: 10.5, roofTypes: ['gable', 'hip'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['vinyl-siding', 'brick', 'wood-siding'], garages: { attached: 0.7, detached: 0.15 }, garageBays: [1, 3, 0], odds: { porch: 1, chimney: 0.4 } }, RFL_HOUSE, { porchKinds: [['stoop', 1], ['door', 1]] })),
+    T(Object.assign({ id: 'rfl-manufactured-home', name: 'Manufactured home (farm country)', fills: RFL('residential/low:2,residential/medium:1'), floors: [1, 1], floorHeight: 2.6, setbacks: { front: 14, side: 6, rear: 14 }, minWidth: 4.3, maxWidth: 4.9, minDepth: 18, maxDepth: 22, roofTypes: ['gable'], windowStyles: ['double-hung-1over1'], wallMaterials: ['vinyl-siding', 'metal-panel'], wallColors: W('#f2efe6:3,#c9c2b0:2,#a9b0b3,#d9c98f'), garages: { attached: 0, detached: 0.2 }, garageBays: [1, 0, 0], odds: { porch: 1, chimney: 0 } }, RFL_HOUSE, { notch: 0, porchKinds: [['deck', 1], ['stoop', 1]] })),
+    // residential medium: the town's streets (1880-1930)
+    T(Object.assign({ id: 'rfl-gable-front', name: 'Gable-front-and-wing house (farm town)', foundation: 0.7, fills: RFL('residential/medium:4'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 7, side: 2.5, rear: 14 }, minWidth: 8, maxWidth: 11, minDepth: 10, maxDepth: 13, roofTypes: ['cross-gable', 'gable'], windowStyles: ['double-hung-2over2', 'double-hung-1over1'], wallMaterials: ['clapboard', 'vinyl-siding'], garages: { attached: 0, detached: 0.6 }, garageBays: [2, 1, 0], odds: { porch: 1, chimney: 0.5 } }, RFL_HOUSE, { porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'rfl-town-foursquare', name: 'Foursquare (farm town)', foundation: 0.9, fills: RFL('residential/medium:3'), floors: [2, 2], floorHeight: 3.1, setbacks: { front: 7, side: 2.5, rear: 14 }, minWidth: 8.5, maxWidth: 9.5, minDepth: 9, maxDepth: 10.5, roofTypes: ['hip'], windowStyles: ['double-hung-1over1'], wallMaterials: ['clapboard', 'vinyl-siding', 'brick'], garages: { attached: 0, detached: 0.6 }, garageBays: [2, 1, 0], odds: { porch: 1, chimney: 0.6, dormers: 0.85 } }, RFL_HOUSE, { notch: 0, porchKinds: [['full', 1]] })),
+    T(Object.assign({ id: 'rfl-town-bungalow', name: 'Bungalow (farm town)', deepEaves: true, foundation: 0.7, fills: RFL('residential/medium:2'), floors: [1, 1], floorHeight: 3.0, setbacks: { front: 7, side: 2.5, rear: 14 }, minWidth: 8, maxWidth: 10, minDepth: 11, maxDepth: 13, roofTypes: ['gable'], windowStyles: ['double-hung-1over1'], wallMaterials: ['clapboard', 'stucco', 'vinyl-siding'], garages: { attached: 0, detached: 0.5 }, garageBays: [2, 1, 0], odds: { porch: 1, chimney: 0.6, dormers: 0.5 } }, RFL_HOUSE, { notch: 0, porchKinds: [['full', 1]] })),
+    // residential high: the town's few apartments
+    T({ id: 'rfl-senior-apartments', name: 'Senior apartments (farm town)', fills: RFL('residential/high:3'), floors: [1, 1], floorHeight: 3.0, setbacks: { front: 8, side: 3, rear: 8 }, driveway: 0, minWidth: 22, maxWidth: 34, minDepth: 10, maxDepth: 13, roofTypes: ['gable', 'hip'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick', 'vinyl-siding'], yardTrees: [1, 2], notch: 0, porchKinds: [['door', 1]] }),
+    T({ id: 'rfl-eight-plex', name: 'Two-storey eight-plex (farm town)', fills: RFL('residential/high:2'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 8, side: 3, rear: 8 }, driveway: 0, minWidth: 18, maxWidth: 24, minDepth: 10, maxDepth: 12, roofTypes: ['gable', 'hip'], windowStyles: ['double-hung-1over1'], wallMaterials: ['vinyl-siding', 'brick'], yardTrees: [0, 2], notch: 0, porchKinds: [['stoop', 1]] }),
+    // commercial low: the highway's edge of town
+    T({ id: 'rfl-town-cafe', name: 'Town café (farm country)', character: 'restaurant', fills: RFL('commercial/low:2'), minLot: [24, 30], floors: [1, 1], floorHeight: 3.8, setbacks: { front: 12, side: 3, rear: 5 }, minWidth: 10, maxWidth: 14, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'flat'], windowStyles: ['storefront', 'picture'], wallMaterials: ['wood-siding', 'metal-panel', 'brick'] }),
+    T({ id: 'rfl-dollar-store', name: 'Discount variety store (farm country)', character: 'shop', trades: W('general'), fills: RFL('commercial/low:2'), minLot: [36, 44], floors: [1, 1], floorHeight: 4.6, setbacks: { front: 16, side: 3, rear: 5 }, minWidth: 16, maxWidth: 22, minDepth: 24, maxDepth: 30, roofTypes: ['gable', 'flat'], windowStyles: ['storefront'], wallMaterials: ['metal-panel'] }),
+    T({ id: 'rfl-implement-dealer', name: 'Farm implement dealer', character: 'workshop', roadside: true, fills: RFL('commercial/low:2,industrial/low:2'), minLot: [40, 50], floors: [1, 1], floorHeight: 6.5, setbacks: { front: 20, side: 4, rear: 6 }, driveway: 0, minWidth: 24, maxWidth: 34, minDepth: 16, maxDepth: 24, roofTypes: ['gable'], windowStyles: ['storefront', 'industrial-grid'], wallMaterials: ['metal-panel'] }),
+    // commercial medium and high: Main Street (1880-1920)
+    T({ id: 'rfl-main-street-block', name: 'Main Street brick block (farm town)', streetWall: true, flush: true, cornice: true, character: 'shop', trades: W('general:3,cleaners,salon,takeout,tax,cards'), fills: RFL('commercial/medium:5,commercial/high:2'), floors: [2, 2], floorHeight: 3.6, setbacks: { front: 0, side: 0, rear: 8 }, driveway: 0, minWidth: 7, maxWidth: 10, minDepth: 18, maxDepth: 28, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'arched'], wallMaterials: ['brick'] }),
+    T({ id: 'rfl-false-front', name: 'Frame false-front store (farm town)', streetWall: true, flush: true, character: 'shop', trades: W('general:3,cards'), fills: RFL('commercial/medium:2,commercial/low:1'), floors: [1, 2], floorHeight: 3.6, setbacks: { front: 0, side: 0, rear: 8 }, driveway: 0, minWidth: 6, maxWidth: 9, minDepth: 14, maxDepth: 22, roofTypes: ['gable'], windowStyles: ['storefront', 'double-hung-2over2'], wallMaterials: ['clapboard', 'wood-siding'] }),
+    T({ id: 'rfl-opera-house', name: 'Opera house block (farm town)', streetWall: true, flush: true, cornice: true, character: 'hall', fills: RFL('commercial/high:2,commercial/medium:1'), floors: [3, 3], floorHeight: 4.0, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 14, maxWidth: 22, minDepth: 24, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['arched', 'double-hung-1over1'], wallMaterials: ['brick'] }),
+    T({ id: 'rfl-county-hotel', name: 'Brick county-seat hotel (farm town)', streetWall: true, flush: true, cornice: true, character: 'hotel', fills: RFL('commercial/high:2'), floors: [3, 3], floorHeight: 3.4, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 16, maxWidth: 24, minDepth: 18, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['brick'] }),
+    T({ id: 'rfl-town-bank', name: 'Stone-front town bank (farm town)', streetWall: true, flush: true, cornice: true, stoneBase: 1, character: 'bankhall', fills: RFL('commercial/medium:1,office/medium:2'), floors: [1, 2], floorHeight: 4.4, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 8, maxWidth: 12, minDepth: 18, maxDepth: 24, roofTypes: ['flat'], windowStyles: ['arched'], wallMaterials: ['limestone', 'brick'] }),
+    // office: insurance and the vet on the highway, the co-op and county offices in town
+    T({ id: 'rfl-insurance-office', name: 'Insurance and farm office (farm country)', character: 'office', fills: RFL('office/low:3'), floors: [1, 1], floorHeight: 3.4, setbacks: { front: 8, side: 3, rear: 6 }, driveway: 0, minWidth: 10, maxWidth: 15, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'hip', 'flat'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['brick', 'vinyl-siding'], yardTrees: [0, 2] }),
+    T({ id: 'rfl-vet-clinic', name: 'Large-animal vet clinic (farm country)', character: 'office', fills: RFL('office/low:2'), floors: [1, 1], floorHeight: 4.2, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 0, minWidth: 14, maxWidth: 22, minDepth: 14, maxDepth: 20, roofTypes: ['gable'], windowStyles: ['picture', 'industrial-grid'], wallMaterials: ['metal-panel', 'brick'] }),
+    T({ id: 'rfl-co-op-office', name: 'Farmers’ co-op office (farm town)', character: 'office', fills: RFL('office/medium:3'), floors: [1, 2], floorHeight: 3.6, setbacks: { front: 8, side: 3, rear: 6 }, driveway: 0, minWidth: 14, maxWidth: 22, minDepth: 12, maxDepth: 18, roofTypes: ['flat', 'gable'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['brick', 'metal-panel'] }),
+    T({ id: 'rfl-county-building', name: 'County office building (farm town)', character: 'office', cornice: true, fills: RFL('office/high:3,office/medium:1'), floors: [2, 3], floorHeight: 3.8, setbacks: { front: 10, side: 4, rear: 8 }, driveway: 0, minWidth: 20, maxWidth: 30, minDepth: 16, maxDepth: 22, roofTypes: ['flat'], windowStyles: ['double-hung-1over1', 'ribbon'], wallMaterials: ['brick', 'limestone'], yardTrees: [1, 3] }),
+    T({ id: 'rfl-clinic', name: 'Rural hospital and clinic (farm town)', character: 'office', fills: RFL('office/high:2'), floors: [1, 2], floorHeight: 4.2, setbacks: { front: 16, side: 6, rear: 8 }, driveway: 0, wings: 0.6, minWidth: 30, maxWidth: 44, minDepth: 18, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['ribbon', 'picture'], wallMaterials: ['brick', 'concrete'], yardTrees: [1, 3] }),
+    // industrial low: the grain farm (the shared farms beside it) and the Quonset shop
+    T({ id: 'rfl-grain-farm', name: 'Grain farm with machine shed', character: 'haybarn', inland: true, fills: RFL('industrial/low:4'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 10, side: 3, rear: 3 }, driveway: 0, minWidth: 16, maxWidth: 24, minDepth: 12, maxDepth: 16, roofTypes: ['gable'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel'], wallColors: W('#a9afb3:3,#c9c2b0:2,#8a2f26,#d6d3c8') }),
+    T({ id: 'rfl-quonset-shop', name: 'Quonset shop (farm country)', character: 'workshop', roadside: true, fills: RFL('industrial/low:2,industrial/medium:1'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 16, minDepth: 18, maxDepth: 28, roofTypes: ['gambrel'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal'] }),
+    // industrial medium and high: the co-op by the tracks, the plants
+    T({ id: 'rfl-feed-mill', name: 'Co-op feed mill (farm town)', character: 'factory', fills: RFL('industrial/medium:3'), floors: [2, 3], floorHeight: 5.0, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 6, minWidth: 14, maxWidth: 22, minDepth: 14, maxDepth: 20, roofTypes: ['gable', 'shed'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
+    T({ id: 'rfl-grain-elevator', name: 'Concrete grain elevator (farm town)', character: 'factory', fills: RFL('industrial/medium:2,industrial/high:2'), floors: [1, 1], floorHeight: 26.0, setbacks: { front: 12, side: 6, rear: 8 }, driveway: 6, minWidth: 22, maxWidth: 32, minDepth: 9, maxDepth: 12, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['concrete'] }),
+    T({ id: 'rfl-ethanol-plant', name: 'Ethanol plant (farm country)', character: 'factory', fills: RFL('industrial/high:3'), floors: [2, 3], floorHeight: 7.0, setbacks: { front: 16, side: 10, rear: 12 }, driveway: 8, minWidth: 40, maxWidth: 60, minDepth: 26, maxDepth: 40, roofTypes: ['flat', 'gable'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'concrete'], odds: { waterTower: 0.3 } }),
+    T({ id: 'rfl-meat-plant', name: 'Meat-packing plant (farm country)', character: 'factory', fills: RFL('industrial/high:2'), floors: [1, 2], floorHeight: 6.0, setbacks: { front: 16, side: 10, rear: 12 }, driveway: 8, minWidth: 50, maxWidth: 80, minDepth: 34, maxDepth: 50, roofTypes: ['flat'], windowStyles: ['small-punched', 'ribbon'], wallMaterials: ['metal-panel', 'concrete'] }),
+  );
+  also('rural-farmland', [['farm-hay', 'industrial/low:3'], ['farm-orchard', 'industrial/low:1'], ['farm-pumpkins', 'industrial/low:1'], ['farm-berries', 'industrial/low:0.5'], ['ne-country-store', 'industrial/low:2,commercial/low:1'], ['ne-last-stop', 'industrial/low:1'], ['gas-station', 'commercial/low:2'], ['convenience-store', 'commercial/low:1'], ['fast-food', 'commercial/low:1'], ['warehouse', 'industrial/medium:1']]);
   const autoZonePresets = [
     { id: 'ne-urban-res-medium', name: 'Classic Northeast urban · residential · medium', biome: 'classic-northeast-urban', use: 'residential', density: 'medium' },
     { id: 'ne-urban-res-high', name: 'Classic Northeast urban · residential · high', biome: 'classic-northeast-urban', use: 'residential', density: 'high' },
@@ -1449,6 +1834,21 @@
     { id: 'nola-shotgun-com-low', name: 'NOLA Shotgun Neighbourhoods · commercial · low (corner stores and bars)', biome: 'nola-shotgun', use: 'commercial', density: 'low' },
     { id: 'nola-garden-res-estate', name: 'NOLA Garden District · residential · estate (galleried mansions)', biome: 'nola-garden', use: 'residential', density: 'estate' },
     { id: 'nola-garden-res-low', name: 'NOLA Garden District · residential · low (raised cottages)', biome: 'nola-garden', use: 'residential', density: 'low' },
+    { id: 'smw-res-low', name: 'Suburban Midwest · residential · low (ranches, split-levels, two-storeys)', biome: 'suburban-midwest', use: 'residential', density: 'low' },
+    { id: 'smw-res-medium', name: 'Suburban Midwest · residential · medium (foursquares and bungalows)', biome: 'suburban-midwest', use: 'residential', density: 'medium' },
+    { id: 'smw-office-medium', name: 'Suburban Midwest · office · medium (office park)', biome: 'suburban-midwest', use: 'office', density: 'medium' },
+    { id: 'pnw-res-medium', name: 'Pacific Northwest · residential · medium (Craftsman bungalows)', biome: 'pacific-northwest', use: 'residential', density: 'medium' },
+    { id: 'pnw-res-low', name: 'Pacific Northwest · residential · low (ramblers and split-entries)', biome: 'pacific-northwest', use: 'residential', density: 'low' },
+    { id: 'pnw-office-high', name: 'Pacific Northwest · office · high (tech campus)', biome: 'pacific-northwest', use: 'office', density: 'high' },
+    { id: 'dsw-res-low', name: 'Desert Southwest · residential · low (tile ranches and tract houses)', biome: 'desert-southwest', use: 'residential', density: 'low' },
+    { id: 'dsw-res-medium', name: 'Desert Southwest · residential · medium (Sonoran rows and patio homes)', biome: 'desert-southwest', use: 'residential', density: 'medium' },
+    { id: 'dsw-res-estate', name: 'Desert Southwest · residential · estate (haciendas)', biome: 'desert-southwest', use: 'residential', density: 'estate' },
+    { id: 'sgf-res-low', name: 'Southern / Gulf · residential · low (brick ranches and Acadian cottages)', biome: 'southern-gulf', use: 'residential', density: 'low' },
+    { id: 'sgf-res-medium', name: 'Southern / Gulf · residential · medium (raised cottages and shotguns)', biome: 'southern-gulf', use: 'residential', density: 'medium' },
+    { id: 'sgf-res-estate', name: 'Southern / Gulf · residential · estate (Greek Revival, houses on stilts)', biome: 'southern-gulf', use: 'residential', density: 'estate' },
+    { id: 'rfl-res-low', name: 'Rural farmland · residential · low (I-houses, ranches, manufactured homes)', biome: 'rural-farmland', use: 'residential', density: 'low' },
+    { id: 'rfl-com-medium', name: 'Rural farmland · commercial · medium (Main Street)', biome: 'rural-farmland', use: 'commercial', density: 'medium' },
+    { id: 'rfl-ind-low', name: 'Rural farmland · industrial · low (farms)', biome: 'rural-farmland', use: 'industrial', density: 'low' },
     { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
   ];
 
@@ -1457,6 +1857,7 @@
 
   MB.defaults = {
     colonialBefore,
+    palettes,
     // the pack once called Old Town Marblehead: its old ids and default names -> the new ones
     // (doc.js migration 30 -> 31 renames them in saved maps)
     renamed: {'old-town-marblehead': 'northeast-colonial', 'old-town-garage': 'northeast-colonial-garage', 'old-town-shop': 'northeast-colonial-shop', 'old-town-bank': 'northeast-colonial-bank', 'old-town-mansion': 'northeast-colonial-mansion', 'old-town-federal-row': 'northeast-colonial-federal-row', 'old-town-double-house': 'northeast-colonial-double-house', 'old-town-office': 'northeast-colonial-office', 'old-town-brick-block': 'northeast-colonial-brick-block', 'old-town-res-medium': 'northeast-colonial-res-medium'},

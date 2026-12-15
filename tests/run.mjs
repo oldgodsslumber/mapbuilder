@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { here } from './harness.mjs';
 
-const all = fs.readdirSync(here).filter((f) => f.endsWith('.mjs') && !['harness.mjs', 'run.mjs'].includes(f)).sort();
+const all = fs.readdirSync(here).filter((f) => f.endsWith('.mjs') && !['harness.mjs', 'run.mjs'].includes(f) && !f.startsWith('lib-')).sort(); // (lib-*.mjs: shared test code)
 const want = process.argv.slice(2);
 const tests = want.length ? all.filter((f) => want.some((w) => f.startsWith(w))) : all;
 const rows = [];

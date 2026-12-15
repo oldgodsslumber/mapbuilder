@@ -1340,7 +1340,7 @@
       prop('icebox', side, be.v0 - 0.5, false, 1.6, 0.8, 1.3, '#eef2f4');
       if (kind === 'convenience') prop('propane', side + 2.0, be.v0 - 0.5, false, 1.3, 0.8, 1.7, '#e8e8e4');
     }
-    if (kind === 'convenience' || kind === 'fastfood' || kind === 'donut' || kind === 'pharmacy') for (let pu = out.walk.u0 + 1; pu < out.walk.u1 - 0.5; pu += 2.4) prop('bollard', pu, out.walk.v0 + 0.15, false, 0.2, 0.2, 1.0, '#e3b21c');
+    if (kind === 'convenience' || kind === 'fastfood' || kind === 'donut' || kind === 'pharmacy' || kind === 'bigbox') for (let pu = out.walk.u0 + 1; pu < out.walk.u1 - 0.5; pu += 2.4) prop('bollard', pu, out.walk.v0 + 0.15, false, 0.2, 0.2, 1.0, '#e3b21c');
     if (geo) {
       const p = world((lu0 + lu1) / 2, 0), st = R.stationAt(geo, p[0], p[1]);
       out.s = st.s;

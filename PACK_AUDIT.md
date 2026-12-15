@@ -29,6 +29,16 @@ cost each pack its own look, so they stay.
   the same railing. Now `wallFrame()` and `deckRailing()` in view3d.js, shared by the timber
   balconies, iron balconies, iron galleries and fire escapes.
 
+- **Shared materials** (added after the audit, at the user's request): the packs' brick, roof,
+  trim and shutter colours now name shared palettes (`MB.defaults.palettes`: red brick, bright red,
+  soft New Orleans brick, buff, dark, grey; slate, asphalt, tin; white, dark, heritage and stone
+  trim; shutter green; every material colour). 54 lists converted automatically, keeping a pack's
+  own colour only where no shared one held it. They are expanded when a building is built, so
+  improving red brick improves every pack and every saved map that names it. Saved maps move over
+  (migration 52) unless a list was given colours of its own. The Style Library shows them as named
+  materials with a colour strip and has a "+ Shared material" button; the export writes
+  `sharedPalettes`. Test tests/shared-materials.mjs.
+
 Left as they are, with the reason:
 
 - **Wall painters** already share `courses()`; each material is a few lines of parameters.
@@ -55,8 +65,34 @@ trees, small details, landmarks, signature transport, the close (Better GFX) lev
 | Classic Northeast Urban | 0 | palette only over generic types |
 | Rural Farmland | 0 | palette only; farms are their own system |
 
-These were made before the pack guide. They look like any suburb in a different paint. Each needs
+These were made before the pack guide. They looked like any suburb in a different paint. Each needed
 the full treatment the city packs got: research, a type per zone, signature details.
+
+**Done (2026-12-15, save versions 53–59):** all six were rebuilt to the guide, with a plan doc
+each (SUBURBAN_MIDWEST_PLAN, PACIFIC_NORTHWEST_PLAN, DESERT_SOUTHWEST_PLAN, SOUTHERN_GULF_PLAN,
+CLASSIC_NE_URBAN_PLAN, RURAL_FARMLAND_PLAN).
+
+| Pack | Own types | Notes |
+|---|---|---|
+| Suburban Midwest | 30 `smw-*` | |
+| Pacific Northwest | 27 `pnw-*` | |
+| Desert Southwest | 27 `dsw-*` | |
+| Southern / Gulf | 26 `sgf-*` | recycles the New Orleans shotguns, Creole cottage and corner store/bar |
+| Classic NE Urban | 14 `cnu-*` | recycles 20 Boston Three-Decker types |
+| Rural Farmland | about 30 `rfl-*` | recycles the New England farm and roadside types |
+
+Each pack has its own lots, its palettes now name the shared materials, and it has its own tree,
+fence and lamp data.
+
+New engine flags made for this work: `splitLevel`, `garageBays`, `garages`, `centerShare`, the
+`bigbox` character, `backFence` and the `block-wall` fence. Saved maps move over through
+`rebuildPack`, which retypes only that pack's buildings.
+
+Follow-ups:
+
+- A ground tint per pack: desert ground still renders lawn green, and farmland needs stubble.
+- The hacienda courtyard rarely opens.
+- Landmarks and signature transport for all six packs (listed in each plan's As built).
 
 ### The newer packs: data rich, gaps in the same places
 
@@ -79,7 +115,7 @@ Common gaps across the new packs:
    the middle level. CLOSE_DETAIL_PLAN steps 6-7 (furniture, street and lot details) are not built.
 2. **Signature transport** is missing in every city: subway entrances and the elevated line (NYC,
    Chicago), head houses (Boston), Metro entrances (DC), the streetcar (New Orleans).
-3. **Landmarks:** NYC, Chicago, New Orleans, Northeast Colonial and Coastal New England have none.
+3. ~~**Landmarks:** NYC, Chicago, New Orleans, Northeast Colonial and Coastal New England have none.~~ Done, except Coastal New England (Marblehead's only).
 4. **Plan items listed as still to do** in each plan's As built: Chicago's rear porches, alley
    garages and Chicago windows; New Orleans' French doors, rear courtyards, abat-vent, corner
    galleries, scored stucco; DC's penthouses and chamfered corners; Boston's Common.
@@ -87,8 +123,14 @@ Common gaps across the new packs:
 
 ### Recommended order
 
-1. Rebuild the six older packs to the guide (they are what most maps use; start with Suburban
-   Midwest and Pacific Northwest, then Desert Southwest, Southern / Gulf, Classic NE Urban, Rural).
-2. Close-level versions of the new city pieces (galleries, shutters, lamps, bays and turrets).
-3. Signature transport per city, then the missing landmarks.
+1. ~~Rebuild the six older packs to the guide~~ (done, versions 53–59).
+2. ~~Close-level versions of the new city pieces~~: galleries, railings, columns, shutters,
+   cast-iron pilasters, lamps, poles, bays and turrets done (js/close-city.js); Deco crowns left
+   (they are seen from afar).
+3. Signature transport per city (done 2026-12-15, `biome.transit`: subway entrances in each
+   city's style, its cars standing at stations, New Orleans' Perley Thomas streetcar under a
+   trolley wire; tests/transit.mjs). Landmarks done the same day (js/landmark-designs.js, on
+   every map, migration 60): NYC's Deco spire, cathedral and terminal; Chicago's water tower,
+   black tower and museum; New Orleans' cathedral and colonial hall; the Colonial meeting house
+   and town hall (tests/city-landmarks.mjs). Coastal New England keeps its Marblehead pair.
 4. Fill the thin zones in NYC and Jackson, and the plans' remaining items.

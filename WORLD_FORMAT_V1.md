@@ -47,7 +47,7 @@ Readers must ignore files they don't know about.
 - Within v1, new data only arrives as **new optional fields or new top-level sections**.
   Readers must ignore keys they don't know. Removing or changing the meaning of a field means
   v2.
-- `worldVersion` is the editor's internal save version (52 today). It's information only;
+- `worldVersion` is the editor's internal save version (61 today). It's information only;
   readers must not branch on it.
 - `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
   building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
@@ -111,13 +111,14 @@ item 4 moves it to the top level.
 {
   "format": "open-world-map-builder/engine-package",
   "formatVersion": 1,
-  "worldVersion": 52,
+  "worldVersion": 61,
   "meta": { "name": "Marblehead", "kind": "area", "created": "2026-12-08",
             "baseBiome": "coastal-new-england", "exported": "2026-12-13T16:05:05.545Z" },
   "coordinates": { "units": "meters", "x": "east", "y": "north", "z": "up",
                    "origin": "map centre", "angles": "degrees, anticlockwise from east" },
   "bounds": [-768, -768, 768, 512],      // [minX, minY, maxX, maxY] of all tiles
   "styleLibrary": { ... },               // section 9
+  "sharedPalettes": { "red-brick": [{ "v": "#8a4a3a", "w": 4 }, ...], ... }, // section 9
   "terrain": { ... }, "water": [ ... ], "biomeRegions": [ ... ],                  // section 5
   "roads": { ... }, "roundabouts": [ ... ], "footpaths": [ ... ], "rail": { ... }, // section 6
   "zones": [ ... ], "lots": [ ... ], "buildings": [ ... ], "designs": [ ... ],    // section 7
@@ -576,7 +577,9 @@ mesh, material or prefab:
 - `uses: 0` means the name appears only inside a forest species mix.
 
 **styleLibrary** (in `world.json`) is the editor's full catalogue:
-- `biomes`: regional packs with their palettes;
+- `biomes`: regional packs with their palettes. A palette entry whose `v` starts with `@`
+  (`{"v": "@red-brick", "w": 4}`) names a shared material in `sharedPalettes` and stands for all
+  its colours at that weight, shared out as the palette weights them;
 - `buildingTypes`: sizes, floors, setbacks, fill rules;
 - `roadTypes`: the default widths, lanes and speed limit behind each `roadType`;
 - `autoZonePresets`.

@@ -158,6 +158,8 @@
       meta: Object.assign({}, w.meta, { exported: new Date().toISOString() }),
       coordinates: { units: 'meters', x: 'east', y: 'north', z: 'up', origin: 'map centre', angles: 'degrees, anticlockwise from east' },
       styleLibrary: U.clone(w.styleLibrary),
+      // the shared materials the packs' colour lists name as '@name' (resolved buildings carry plain colours)
+      sharedPalettes: U.clone(MB.defaults.palettes || {}),
     };
 
     // terrain: the heightmap goes out as its own file

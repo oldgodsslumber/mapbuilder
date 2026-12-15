@@ -1998,6 +1998,229 @@
       cabin(end0 + (end1 - end0) * 0.62, -1);
     }
   }
+  // ---- signature transport (PACK_AUDIT.md step 3) --------------------------------------------------
+  // A pack names its own in biome.transit: {entrance, car, streetcar}. Subway stations under the
+  // street get an entrance on the nearest sidewalk in the pack's style; trains stand at the other
+  // stations (and one runs on any long stretch between them); streetcar lines get a trolley wire.
+  // Elsewhere the plain ones: a stair under a line-coloured pylon, steel cars, a modern light-rail car.
+  const TRANSIT_CARS = {
+    // len, wid, hgt in metres; doors a side
+    steel: { len: 20, wid: 3.0, hgt: 3.6, body: 0xb9bdc2, roof: 0x8d9196, doors: 4 },
+    nyc: { len: 18.4, wid: 3.05, hgt: 3.65, body: 0xb9bdc2, roof: 0x7d8186, doors: 4 }, // a stainless R-car
+    boston: { len: 21, wid: 3.05, hgt: 3.6, body: 0xc4c7cb, roof: 0x8d9196, doors: 3 },
+    dc: { len: 22.9, wid: 3.1, hgt: 3.6, body: 0xa8a297, roof: 0x5e5a52, doors: 3 }, // Metro's bronze-grey cars
+    chicago: { len: 14.6, wid: 2.8, hgt: 3.6, body: 0xbfc3c8, roof: 0x8d9196, doors: 2 }, // an L car
+    // New Orleans' Perley Thomas streetcar: olive green, red trim, cream sashes, a clerestory roof and a trolley pole
+    perley: { len: 14.6, wid: 2.6, hgt: 3.45, body: 0x2f5636, trim: 0xb8382a, sash: 0xd9c9a0, roof: 0x5a3a30, doors: 2, clerestory: true, pole: true },
+    lrv: { len: 28, wid: 2.65, hgt: 3.5, body: 0xecece8, roof: 0x9a9da2, doors: 4, joint: true, pantograph: true },
+    coach: { len: 26, wid: 3.2, hgt: 4.6, body: 0xb9bdc2, roof: 0x8d9196, doors: 2 },
+  };
+  Object.assign(V3, { TRANSIT_CARS });
+  // the pack's transit where a point stands: the pack of the nearest street (as its lamps), else of the lot there
+  const transitOf = (x, y) => {
+    let best = null, bd = 60;
+    if (MB.zones && MB.zones.streetPack) for (const seg of D.list(R.SEGS)) {
+      const g = R.geo(seg);
+      if (!g || g.bbox[0] > x + bd || g.bbox[2] < x - bd || g.bbox[1] > y + bd || g.bbox[3] < y - bd) continue;
+      const d = G.nearestOnPoly(g.poly, x, y).d;
+      if (d < bd) (bd = d), (best = seg);
+    }
+    const id = (best && MB.zones.streetPack(best.id)) || (MB.levels ? MB.levels.packAt(x, y) : ''), bm = id && B.biome(id);
+    return (bm && bm.transit) || {};
+  };
+  // a point on a track's profile at s along it
+  function profAt(prof, s) {
+    let i = 0;
+    while (i < prof.length - 2 && prof[i + 1].s < s) i++;
+    const a = prof[i], b = prof[i + 1] || a, f = b.s > a.s ? U.clamp((s - a.s) / (b.s - a.s), 0, 1) : 0;
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, tunnel: a.tunnel && b.tunnel };
+  }
+  // One car from s0 to s1 along the track (rail top dz above the profile): its body, a window band,
+  // a stripe in the line's colour, doors, a roof, bogies; a streetcar's clerestory and trolley pole,
+  // a light-rail car's pantograph and joint; the first coach of a commuter train is its locomotive.
+  function railCar(geo, prof, s0, s1, dz, st, lineK, lead) {
+    const a = profAt(prof, s0), b = profAt(prof, s1);
+    if (a.tunnel || b.tunnel) return;
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (L < 4) return;
+    const tx = (b.x - a.x) / L, ty = (b.y - a.y) / L, nx = -ty, ny = tx, ang = Math.atan2(-ty, tx);
+    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, z0 = (a.z + b.z) / 2 + dz, W = st.wid / 2, Hh = st.hgt;
+    const body = col(st.loco && lead ? lineK : st.body), dark = col(0x1d2024), glass = col(0x26323c), roof = col(st.roof);
+    const at = (u, v) => [cx + tx * u + nx * v, cy + ty * u + ny * v];
+    const box = (u, v, z, hu, hz, hv, k) => { const c = at(u, v); geo.box(c[0], z, -c[1], hu, hz, hv, ang, k); };
+    for (const u of [-L / 2 + 2.6, L / 2 - 2.6]) box(u, 0, z0 + 0.45, 1.3, 0.35, W - 0.35, dark); // the bogies
+    box(0, 0, z0 + 0.95, L / 2 - 0.4, 0.15, W - 0.2, dark); // the underframe
+    box(0, 0, z0 + 1.05 + (Hh - 1.3) / 2, L / 2, (Hh - 1.3) / 2, W, body); // the body
+    const wz0 = z0 + 1.95, wz1 = z0 + Math.min(2.85, Hh - 0.55);
+    box(0, 0, (wz0 + wz1) / 2, L / 2 - 0.5, (wz1 - wz0) / 2, W + 0.02, st.sash ? col(st.sash) : glass); // the window band
+    if (st.sash) for (let u = -L / 2 + 1; u <= L / 2 - 1; u += 0.9) box(u, 0, (wz0 + wz1) / 2 + 0.05, 0.33, (wz1 - wz0) / 2 - 0.12, W + 0.035, glass); // the sashes' glass
+    box(0, 0, wz0 - 0.22, L / 2 - 0.1, 0.07, W + 0.03, col(st.trim || lineK)); // a stripe
+    if (st.trim) box(0, 0, z0 + 1.2, L / 2, 0.06, W + 0.03, col(st.trim));
+    for (const s of [-1, 1]) box(s * (L / 2 + 0.01), 0, (wz0 + wz1) / 2, 0.02, (wz1 - wz0) / 2, W - 0.35, glass); // the end windows
+    for (let d = 0; d < st.doors; d++) {
+      const u = -L / 2 + (L * (d + 0.5)) / st.doors;
+      for (const s of [-1, 1]) box(u, s * (W + 0.03), z0 + 1.1 + (Hh - 1.75) / 2, 0.65, (Hh - 1.75) / 2, 0.02, shadeRgb(body, 0.78)); // a door each side
+    }
+    box(0, 0, z0 + Hh - 0.2, L / 2 - 0.15, 0.12, W - 0.08, roof);
+    if (st.clerestory) box(0, 0, z0 + Hh + 0.05, L / 2 - 1.6, 0.18, W * 0.45, roof);
+    if (st.joint) box(0, 0, z0 + 1.05 + (Hh - 1.3) / 2, 0.35, (Hh - 1.3) / 2 - 0.05, W + 0.04, dark);
+    const wireZ = z0 + 5.6;
+    if (st.pole) {
+      // the trolley pole: from a base on the roof at the back, sloping up to the wire
+      const p0 = at(-L / 2 + 2.2, 0), p1 = at(-L / 2 + 6.4, 0);
+      beam(geo, [p0[0], p0[1], z0 + Hh + 0.25], [p1[0], p1[1], wireZ - 0.05], 0.07, 0.07, dark);
+    }
+    if (st.pantograph) {
+      const p0 = at(-1.2, 0), p1 = at(0, 0), p2 = at(1.2, 0);
+      beam(geo, [p0[0], p0[1], z0 + Hh], [p1[0], p1[1], wireZ - 0.1], 0.05, 0.05, dark);
+      beam(geo, [p2[0], p2[1], z0 + Hh], [p1[0], p1[1], wireZ - 0.1], 0.05, 0.05, dark);
+      box(0, 0, wireZ - 0.08, 0.15, 0.03, 0.8, dark);
+    }
+  }
+  // a train of n cars standing with its middle at s (gaps of 0.9 m between cars)
+  function railTrain(geo, prof, s, n, dz, st, lineK) {
+    const total = n * st.len + (n - 1) * 0.9, end = prof[prof.length - 1].s;
+    let s0 = U.clamp(s - total / 2, 0, Math.max(0, end - total));
+    for (let i = 0; i < n; i++, s0 += st.len + 0.9) railCar(geo, prof, s0, Math.min(end, s0 + st.len), dz, st, lineK, i === 0);
+  }
+  // A streetcar line's trolley wire: a contact wire 5.6 m over the rails, hung from arms on poles
+  // at the side every 30 m or so.
+  function trolleyWire(geo, prof, dz, half) {
+    const wire = col(0x232528), pole = col(0x3a3f3a);
+    for (let i = 0; i + 1 < prof.length; i++) {
+      const a = prof[i], b = prof[i + 1];
+      if (a.tunnel || b.tunnel) continue;
+      beam(geo, [a.x, a.y, a.z + dz + 5.6], [b.x, b.y, b.z + dz + 5.6], 0.025, 0.025, wire);
+    }
+    const end = prof[prof.length - 1].s;
+    for (let s = 12; s < end - 6; s += 30) {
+      const p = profAt(prof, s), q = profAt(prof, Math.min(end, s + 1));
+      if (p.tunnel) continue;
+      const l = Math.hypot(q.x - p.x, q.y - p.y) || 1, nx = -(q.y - p.y) / l, ny = (q.x - p.x) / l, o = half + 1.4;
+      const px = p.x + nx * o, py = p.y + ny * o, zg = p.z;
+      cyl(geo, px, py, zg, zg + 6.6, 0.09, 6, pole);
+      beam(geo, [px, py, zg + 6.1], [p.x, p.y, zg + dz + 5.75], 0.05, 0.05, pole); // the arm reaching over
+      beam(geo, [px, py, zg + 6.5], [p.x, p.y, zg + dz + 5.75], 0.02, 0.02, wire); // and its stay
+    }
+  }
+  // An underground station's entrance on the nearest sidewalk, in its pack's style:
+  //   nyc: a stair down through the sidewalk behind green iron railings, two green globe lamps at its head;
+  //   boston: a small head house (granite base, dark glass, a green copper hip roof) and the round T sign;
+  //   dc: an escalator well under a curved bronze-and-glass canopy, granite parapets, the brown pylon
+  //       with the lines' colour bands;
+  //   chicago: a stair behind dark railings under a blue sign post;
+  //   else: a stair behind steel railings under a pylon in the line's colour.
+  function stationEntrance(geo, lamps, st, p, lineK) {
+    let best = null;
+    for (const seg of D.list(R.SEGS)) {
+      const g = R.geo(seg);
+      if (!g || g.bbox[0] > p.x + 80 || g.bbox[2] < p.x - 80 || g.bbox[1] > p.y + 80 || g.bbox[3] < p.y - 80) continue;
+      const q = G.nearestOnPoly(g.poly, p.x, p.y);
+      if (!best || q.d < best.q.d) best = { seg, q, g };
+    }
+    if (!best || best.q.d > 70) return null;
+    const { seg, q, g } = best, d = R.dims(seg);
+    const sq = g.cum[q.i] + q.f * ((g.cum[q.i + 1] || g.cum[q.i]) - g.cum[q.i]), at = G.polyAt(g.poly, g.cum, U.clamp(sq, 0, g.len));
+    let nx = -at.ty, ny = at.tx;
+    if ((p.x - at.x) * nx + (p.y - at.y) * ny < 0) (nx = -nx), (ny = -ny);
+    const walk = Math.max(2.2, d.sidewalk || 0), off = d.roadway / 2 + (d.verge || 0) + walk / 2 + 0.1;
+    // along the sidewalk to the nearest spot clear of its street trees and lamp posts
+    const clear = [...(TG && TG.forSeg ? TG.forSeg(seg) : []), ...(MB.furniture ? MB.furniture.polesOn(seg) : [])];
+    let slide = 0;
+    for (const k of [0, 3, -3, 6, -6, 9, -9, 12, -12, 15, -15]) {
+      const cx = at.x + nx * off + at.tx * k, cy = at.y + ny * off + at.ty * k;
+      if (clear.every((o) => Math.hypot(o.x - cx, o.y - cy) > 3.4)) { slide = k; break; }
+    }
+    const x = at.x + nx * off + at.tx * slide, y = at.y + ny * off + at.ty * slide, z = meshGroundAt(x, y) + 0.02, tx = at.tx, ty = at.ty, ang = Math.atan2(-ty, tx);
+    const style = transitOf(x, y).entrance || 'plain';
+    const P = (u, v) => [x + tx * u + nx * v, y + ty * u + ny * v];
+    const box = (u, v, zc, hu, hz, hv, k) => { const c = P(u, v); geo.box(c[0], zc, -c[1], hu, hz, hv, ang, k); };
+    const hole = col(0x111214), step = col(0x6f7275);
+    const stair = (len, wid, railK, railH) => {
+      // the well: a dark opening with steps going down into it, railings round three sides
+      box(0, 0, z + 0.005, len / 2, 0.005, wid / 2, hole);
+      for (let i = 0; i < 6; i++) box(-len / 2 + 0.35 + i * (len / 6), 0, z + 0.012, 0.03, 0.004, wid / 2 - 0.08, step);
+      for (const v of [-wid / 2, wid / 2]) {
+        box(0, v, z + railH, len / 2, 0.03, 0.03, railK);
+        for (let u = -len / 2; u <= len / 2 + 0.01; u += 0.5) box(u, v, z + railH / 2, 0.025, railH / 2, 0.025, railK);
+      }
+      box(len / 2, 0, z + railH, 0.03, 0.03, wid / 2, railK); // across the far end (the near end is the way in)
+      for (let w = -wid / 2; w <= wid / 2 + 0.01; w += 0.5) box(len / 2, w, z + railH / 2, 0.025, railH / 2, 0.025, railK);
+    };
+    if (style === 'nyc') {
+      const green = col(0x2f4a36);
+      stair(4.4, 1.7, green, 1.05);
+      for (const v of [-0.85, 0.85]) {
+        const c = P(-2.2, v);
+        cyl(geo, c[0], c[1], z, z + 2.1, 0.05, 6, green); // a lamp post at the stair's head
+        lathe(lamps, c[0], c[1], [[z + 2.1, 0.03], [z + 2.18, 0.15], [z + 2.33, 0.17], [z + 2.48, 0.12], [z + 2.55, 0.03]], 10, [0.06, 0.42, 0.12]); // its green globe, lit
+      }
+    } else if (style === 'boston') {
+      const granite = col(0x9a978f), glassK = col(0x2c3640), copper = col(0x5f8a72);
+      box(0, 0, z + 0.45, 2.8, 0.45, 1.7, granite);
+      box(0, 0, z + 0.9 + 1.2, 2.7, 1.2, 1.6, glassK);
+      for (const u of [-2.7, -0.9, 0.9, 2.7]) for (const v of [-1.6, 1.6]) box(u, v, z + 2.1, 0.06, 1.2, 0.06, col(0x2e3432));
+      const c = P(0, 0), r0 = 3.2, r1 = 1.9;
+      // the hip roof: four slopes up to a short ridge
+      const corners = [P(-r0, -r1 - 0.2), P(r0, -r1 - 0.2), P(r0, r1 + 0.2), P(-r0, r1 + 0.2)], zr = z + 3.3, zt = z + 4.3;
+      const ridge = [P(-1.2, 0), P(1.2, 0)];
+      geo.quad(w3(corners[0][0], corners[0][1], zr), w3(corners[1][0], corners[1][1], zr), w3(ridge[1][0], ridge[1][1], zt), w3(ridge[0][0], ridge[0][1], zt), copper);
+      geo.quad(w3(corners[2][0], corners[2][1], zr), w3(corners[3][0], corners[3][1], zr), w3(ridge[0][0], ridge[0][1], zt), w3(ridge[1][0], ridge[1][1], zt), shadeRgb(copper, 0.88));
+      geo.tri(w3(corners[1][0], corners[1][1], zr), w3(corners[2][0], corners[2][1], zr), w3(ridge[1][0], ridge[1][1], zt), shadeRgb(copper, 0.94));
+      geo.tri(w3(corners[3][0], corners[3][1], zr), w3(corners[0][0], corners[0][1], zr), w3(ridge[0][0], ridge[0][1], zt), shadeRgb(copper, 0.94));
+      box(0, 0, zr - 0.06, r0, 0.08, r1 + 0.2, col(0x3a4440)); // the eaves
+      const sp = P(4, 0);
+      cyl(geo, sp[0], sp[1], z, z + 3.2, 0.05, 6, col(0x2a2c2e)); // the T sign: a white disc, black ring
+      geo.box(sp[0], z + 3.55, -sp[1], 0.42, 0.42, 0.03, ang + Math.PI / 2, col(0x1a1b1c));
+      geo.box(sp[0], z + 3.55, -sp[1], 0.35, 0.35, 0.045, ang + Math.PI / 2, col(0xf2f2ee));
+      geo.box(sp[0], z + 3.7, -sp[1], 0.2, 0.05, 0.055, ang + Math.PI / 2, col(0x1a1b1c));
+      geo.box(sp[0], z + 3.5, -sp[1], 0.05, 0.2, 0.055, ang + Math.PI / 2, col(0x1a1b1c));
+      void c;
+    } else if (style === 'dc') {
+      const granite = col(0x8f8a82), bronze = col(0x6b5a40), brown = col(0x4a3426), glassK = col(0x33404a);
+      box(0, 0, z + 0.005, 4.5, 0.005, 1.6, hole);
+      for (let i = 0; i < 10; i++) box(-4.2 + i * 0.9, 0, z + 0.012, 0.03, 0.004, 1.45, step);
+      for (const v of [-1.75, 1.75]) box(0, v, z + 0.45, 4.6, 0.45, 0.18, granite); // the parapets
+      // the canopy: a barrel of bronze ribs and glass over the well
+      for (let i = 0; i <= 6; i++) {
+        const a0 = (i / 6) * Math.PI, a1 = ((i + 1) / 6) * Math.PI, v0 = Math.cos(a0) * 1.75, v1 = Math.cos(a1) * 1.75, h0 = z + 2.2 + Math.sin(a0) * 1.1, h1 = z + 2.2 + Math.sin(a1) * 1.1;
+        if (i < 6) {
+          const A = P(-4.4, v0), Bq = P(4.4, v0), C = P(4.4, v1), Dq = P(-4.4, v1);
+          geo.quad(w3(A[0], A[1], h0), w3(Bq[0], Bq[1], h0), w3(C[0], C[1], h1), w3(Dq[0], Dq[1], h1), glassK);
+          geo.quad(w3(A[0], A[1], h0), w3(Dq[0], Dq[1], h1), w3(C[0], C[1], h1), w3(Bq[0], Bq[1], h0), glassK);
+        }
+        const e0 = P(-4.45, v0), e1 = P(4.45, v0);
+        beam(geo, [e0[0], e0[1], h0], [e1[0], e1[1], h0], 0.06, 0.06, bronze);
+      }
+      for (const u of [-4.4, 0, 4.4]) for (let i = 0; i < 6; i++) {
+        const a0 = (i / 6) * Math.PI, a1 = ((i + 1) / 6) * Math.PI, c0 = P(u, Math.cos(a0) * 1.75), c1 = P(u, Math.cos(a1) * 1.75);
+        beam(geo, [c0[0], c0[1], z + 2.2 + Math.sin(a0) * 1.1], [c1[0], c1[1], z + 2.2 + Math.sin(a1) * 1.1], 0.08, 0.08, bronze);
+      }
+      for (const u of [-4.4, 4.4]) for (const v of [-1.75, 1.75]) box(u, v, z + 0.9 + 0.65, 0.06, 0.65, 0.06, bronze);
+      // the pylon: a tall brown post with the lines' colour bands under a white M plate
+      const pp = P(-6, 0.4);
+      geo.box(pp[0], z + 2.1, -pp[1], 0.28, 2.1, 0.28, ang, brown);
+      geo.box(pp[0], z + 3.85, -pp[1], 0.3, 0.22, 0.3, ang, col(0xf0eee8));
+      geo.box(pp[0], z + 3.45, -pp[1], 0.3, 0.08, 0.3, ang, lineK);
+    } else {
+      const chi = style === 'chicago', railK = col(chi ? 0x2a2d30 : 0x8a8e93);
+      stair(4.2, 1.7, railK, 1.05);
+      const sp = P(-2.8, 1.2);
+      cyl(geo, sp[0], sp[1], z, z + 2.8, 0.05, 6, railK);
+      geo.box(sp[0], z + 3.1, -sp[1], 0.45, 0.32, 0.04, ang, chi ? col(0x1f5aa8) : lineK); // the sign
+    }
+    return { style, x, y };
+  }
+  // the cars a line runs where a point stands: by its kind and the pack there
+  function carStyleAt(seg, x, y) {
+    const tr = transitOf(x, y), k = seg.railType;
+    if (k === 'light-rail') return TRANSIT_CARS[tr.streetcar] || TRANSIT_CARS.lrv;
+    if (k === 'subway') return TRANSIT_CARS[tr.car] || TRANSIT_CARS.steel;
+    if (k === 'commuter') return TRANSIT_CARS.coach;
+    return null; // (freight: none)
+  }
+  const carsOf = (st, seg) => (seg.railType === 'light-rail' ? 1 : seg.railType === 'commuter' ? 3 : Math.max(2, Math.floor(56 / st.len)));
+  V3.transitStats = null; // what the last rail build drew: {entrances: [{style}], trains: [{style, cars}], wires} (for tests)
   function rebuildRail() {
     clear(groups.rail);
     const geo = new Geo(), tubeGeo = new Geo(), lampGeo = new Geo(), Lv = MB.levels, terminals = [], ageo = new Geo();
@@ -2005,6 +2228,7 @@
     aerialRecs = { towers: [], cabins: [], cables: [] };
     railTunnelPts = [];
     const ballast = col(0x6b6257), steel = col(0x2c2f34), concrete = col(0x9a9da3);
+    const tstats = (V3.transitStats = { entrances: [], trains: [], wires: 0 });
     // (levels.js, BRIDGES_PLAN.md phase 3) track follows its nodes' heights: bridges in their
     // styles, cuts with walls and portals, tunnels inside a lit tube, as roads
     for (const seg of D.list(Rail.SEGS)) {
@@ -2022,6 +2246,20 @@
       }
       for (const o of [-0.72, 0.72]) strip(geo, fr, o - 0.07, o + 0.07, street ? 0.06 : 0.28, steel);
       strip(geo, fr, -0.2, 0.2, street ? 0.05 : 0.12, col(Rail.colorOf(seg)));
+      {
+        // signature transport: a streetcar line's wire; a train out on a long stretch with no station
+        const prof = Tn.railProfile(seg), dz = street ? 0.06 : 0.28, len = prof[prof.length - 1].s;
+        if (seg.railType === 'light-rail') {
+          trolleyWire(geo, prof, dz, half);
+          tstats.wires++;
+        }
+        const stOn = D.list('rail.stations').filter((x) => x.segment === seg.id);
+        const mid = profAt(prof, len / 2), cs = len > 250 && !stOn.length && !mid.tunnel ? carStyleAt(seg, mid.x, mid.y) : null;
+        if (cs) {
+          railTrain(geo, prof, len / 2, carsOf(cs, seg), dz, cs, col(Rail.colorOf(seg)));
+          tstats.trains.push({ style: Object.keys(TRANSIT_CARS).find((k) => TRANSIT_CARS[k] === cs), cars: carsOf(cs, seg), at: 'line' });
+        }
+      }
       if (street) continue;
       if (fr.some((f) => f.bridge)) bridges(geo, fr, deckHalf, seg, Rail);
       if (fr.some((f) => f.cut || f.tunnel)) {
@@ -2032,15 +2270,36 @@
     }
     for (const st of D.list('rail.stations')) {
       const p = Rail.stationPos(st), seg = Rail.seg(st.segment);
-      if (!p || !seg || Rail.aerial(seg) || Rail.gradeAt(seg, st.at * Rail.geo(seg).len) === 'underground') continue; // (an aerial line's stations are its terminals)
+      if (!p || !seg || Rail.aerial(seg)) continue; // (an aerial line's stations are its terminals)
+      if (Rail.gradeAt(seg, st.at * Rail.geo(seg).len) === 'underground') {
+        // under the street: its entrance up on the nearest sidewalk
+        const e = stationEntrance(geo, lampGeo, st, p, col(Rail.colorOf(seg)));
+        if (e) tstats.entrances.push(e);
+        continue;
+      }
       const prof = Tn.railProfile(seg);
       const near = prof.reduce((best, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? q : best));
       const ang = Math.atan2(-p.ty, p.tx), nx = -p.ty, ny = p.tx, off = Rail.type(seg.railType).width / 2 + 2.2, lineCol = col(Rail.colorOf(seg));
-      for (const sgn of [1, -1]) {
+      if (seg.grade === 'street') {
+        // a streetcar stop in the street: no platform, a stop sign on a post at each kerb's edge of the track
+        for (const sgn of [1, -1]) {
+          const cx = p.x + nx * (off + 0.4) * sgn, cy = p.y + ny * (off + 0.4) * sgn;
+          cyl(geo, cx, cy, near.z, near.z + 2.6, 0.04, 6, steel);
+          geo.box(cx, near.z + 2.35, -cy, 0.02, 0.28, 0.24, ang, lineCol);
+          geo.box(cx, near.z + 2.35, -cy, 0.025, 0.2, 0.18, ang, col(0xf2f2ee));
+        }
+      } else for (const sgn of [1, -1]) {
         const cx = p.x + nx * off * sgn, cy = p.y + ny * off * sgn;
         geo.box(cx, near.z + 0.5, -cy, 30, 0.5, 1.8, ang, concrete);
         geo.box(cx, near.z + 3.6, -cy, 22, 0.12, 2, ang, lineCol);
         for (const k of [-18, -6, 6, 18]) geo.box(cx + p.tx * k, near.z + 2.3, -(cy + p.ty * k), 0.12, 1.3, 0.12, ang, steel);
+      }
+      // a train standing at the platform
+      const cs = carStyleAt(seg, p.x, p.y);
+      if (cs) {
+        const prof2 = Tn.railProfile(seg), street2 = seg.grade === 'street';
+        railTrain(geo, prof2, st.at * Rail.geo(seg).len, carsOf(cs, seg), street2 ? 0.06 : 0.28, cs, lineCol);
+        tstats.trains.push({ style: Object.keys(TRANSIT_CARS).find((k) => TRANSIT_CARS[k] === cs), cars: carsOf(cs, seg), at: 'station' });
       }
     }
     if (geo.count) for (const m of tileMeshes(geo.build(), mats.flat)) groups.rail.add(m);
@@ -2079,9 +2338,9 @@
   // style shows its panes; a shopfront with a transom has [lights across the big glass, 0, 1].
   const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
-  const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
+  const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
-  const TRADE_FRONTS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'restaurant'];
+  const TRADE_FRONTS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant'];
   // The painted wood of an old shop door: deep green, oxblood, navy, black.
   const SHOP_DOOR_PAINT = [0x2f4a3a, 0x5a2a26, 0x263446, 0x1f2224, 0x3d3a2c];
 
@@ -2798,7 +3057,7 @@
     if (B.BOATS.includes(ch) || B.FARMS.includes(ch) || ch === 'fishhouse') return 'block'; // a boat shed or a lobster pound is a wooden barn of a building, not a steel shed
     if (B.WORKS.includes(ch)) return 'industrial';
     if (ch === 'church') return 'hall';
-    if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy' || ch === 'shack') return 'shop';
+    if (ch === 'strip' || ch === 'gas' || ch === 'fastfood' || ch === 'donut' || ch === 'convenience' || ch === 'pharmacy' || ch === 'bigbox' || ch === 'shack') return 'shop';
     if (ch === 'inn') return 'house'; // an inn: a big house, with its sign out front
     if (ch === 'garage') return 'garage';
     if (ch === 'bankhall') return 'house'; // an old bank: a Federal front, its windows in bays either side of the door
@@ -3474,6 +3733,12 @@
       roofPitch = 1;
       roofCap = Infinity;
     }
+    if (b._sec && r.bay) {
+      // a bay or turret (a wing of r.massing) for the close level: floor bands, corner boards, the
+      // turret's shingle courses and finial (js/close-city.js)
+      const c = P.centroid(fp);
+      cityRec({ k: 'bay', x: c[0], y: c[1], fp, z0, top, fh, floors: r.floors || 1, siding: wc === 'siding', round: r.bay === 'round', col: trim, roof: r.turret && peak !== false && peak > top + 0.5 ? { poly: roofPoly, zE: top, apex: peak, col: roofCol } : null });
+    }
     if (peak !== false && !lowDetail && wc === 'siding' && !/log/.test(r.wallMaterial || '') && !(r.spire > 0)) band(geo, roofPoly, top - 0.32, top - 0.07, 0.03, trim); // the frieze board under the eaves
     if (peak !== false && type.deepEaves && !lowDetail && !rules) {
       // deep eaves on heavy timber brackets: a brace out from the wall under the overhang every few metres
@@ -3799,7 +4064,7 @@
     const roomUse = (h) => {
       const ground = h < fh * 0.95;
       const u = chr === 'fishhouse' ? (ground ? 3 : 8) : r.trade && (chr === 'shop' || chr === 'shack') ? (ground ? tradeUse : 8) : chr === 'inn' ? (ground ? 7 : 8) : chr === 'bankhall' ? (ground ? 17 : 2) :
-        chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
+        chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' || chr === 'bigbox' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
         chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' || chr === 'police' || chr === 'hospital' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
       return u + bfrac;
     };
@@ -3809,7 +4074,7 @@
     // doors, and often a transom of small lights over its big shop windows; the rest are plate
     // glass in aluminium. Either way its door is a pair of glass doors.
     const oldShop = r.biome === 'northeast-colonial' || !!PANES[r.windowStyle];
-    const chain = ['fastfood', 'donut', 'gas', 'convenience', 'pharmacy', 'bank'].includes(chr); // chains keep plain plate glass
+    const chain = ['fastfood', 'donut', 'gas', 'convenience', 'pharmacy', 'bigbox', 'bank'].includes(chr); // chains keep plain plate glass
     const shopRng = B.rng(seed, 'shopfront'), transom = oldShop && !chain && shopRng() < (r.biome === 'northeast-colonial' ? 0.5 : 0.3);
     const shopDoorK = oldShop ? col(SHOP_DOOR_PAINT[Math.floor(shopRng() * SHOP_DOOR_PAINT.length)]) : col(0x8b8e94);
     // a row of shops (r.shops): each shop's ground-floor glass carries its own trade (TRADE_USE above)
@@ -3972,6 +4237,9 @@
             const d = U.clamp(d0, 0.25, len - 0.25);
             geo.box(a[0] + tx * d + ox, part.base + H / 2, -(a[1] + ty * d + oy), 0.22, H / 2, 0.12, ang, castK);
             geo.box(a[0] + tx * d + ox * 1.4, part.base + 0.3, -(a[1] + ty * d + oy * 1.4), 0.3, 0.3, 0.16, ang, shadeRgb(castK, 0.85)); // its plinth
+            const zs = [];
+            for (let f = 1; f <= part.floors; f++) zs.push(part.base + f * fh - (f === part.floors ? 0.2 : 0.3) - (f === 1 ? 0.3 : 0.2));
+            cityRec({ k: 'pilaster', x: a[0] + tx * d + ox, y: a[1] + ty * d + oy, z0: part.base + 0.6, zs, t: [tx, ty], n: [nx, ny], w: 0.22, d: 0.12, col: castK });
           }
           for (let f = 1; f <= part.floors; f++) {
             const zf = part.base + f * fh - (f === part.floors ? 0.2 : 0.3);
@@ -4089,6 +4357,11 @@
   // ground one, stairs zigzagging between them and a drop ladder hanging under the lowest. One on a
   // narrow front, two on a wide one. Far off (lowDetail) just the balconies.
   const IRON = [[0x1f2124, 5], [0x2b3a30, 2], [0x3b2a26, 1], [0x3a3d42, 1]];
+  // The close level's city pieces (js/close-city.js): while a building is drawn at full detail its
+  // iron lace, railings, iron columns, shutters and cast-iron pilasters are recorded here (map
+  // coordinates), and the close level lays their fine parts over them near the camera.
+  let cityOut = null;
+  const cityRec = (o) => { if (cityOut && !lowDetail) cityOut.push(o); };
   // One wall of a footprint as a frame of its own: u along it from corner i, d out from it.
   // box(u, d, z, hu, hz, hd, k) puts a box there turned with the wall (k defaults to k0).
   function wallFrame(geo, fp, i, k0) {
@@ -4173,6 +4446,7 @@
       for (const sd of [-1, 1]) {
         const u = sd * (w.w / 2 + 0.1 + lw / 2), x = w.x + tx * u + w.nx * 0.05, y = w.y + ty * u + w.ny * 0.05;
         geo.box(x, w.z, -y, lw / 2, h, 0.025, ang, batten ? dark : k);
+        cityRec({ k: 'shutter', x, y, z: w.z, t: [tx, ty], n: [w.nx, w.ny], w: lw, h, sd, batten, col: batten ? dark : k });
         if (batten) continue;
         for (const f of [-0.55, 0, 0.55]) geo.box(x + w.nx * 0.02, w.z + f * h, -(y + w.ny * 0.02), lw / 2, 0.025, 0.012, ang, slat);
       }
@@ -4186,23 +4460,31 @@
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
     const iron = col(B.pick(B.rng(b.seed, 'iron'), IRON.map(([v, w]) => ({ v, w })))), deckK = col(0x6a6256);
-    const { len, box } = wallFrame(geo, fp, fi, iron);
+    const { len, box, at, nx, ny } = wallFrame(geo, fp, fi, iron);
     if (len < 3) return;
+    const run = (u0, u1, d, z, h, kind) => { const a = at(u0, d), b2 = at(u1, d); cityRec({ k: kind, x: (a[0] + b2[0]) / 2, y: (a[1] + b2[1]) / 2, a, b: b2, z, h, n: [nx, ny], col: iron }); };
     const D = 2.7, decks = Math.max(1, r.galleryDecks || 1), roofZ = Math.min(top - 0.1, z0 + (decks + 1) * fh - 0.25);
     const mid = len / 2, hw = len / 2;
     // the columns, from the sidewalk to the roof
     const nc = Math.max(2, Math.round(len / 3.2) + 1);
-    for (let j = 0; j < nc; j++) box(0.12 + ((len - 0.24) * j) / (nc - 1), D - 0.12, (zG + roofZ) / 2, 0.06, (roofZ - zG) / 2, 0.06);
+    for (let j = 0; j < nc; j++) {
+      const u = 0.12 + ((len - 0.24) * j) / (nc - 1), c = at(u, D - 0.12);
+      box(u, D - 0.12, (zG + roofZ) / 2, 0.06, (roofZ - zG) / 2, 0.06);
+      cityRec({ k: 'column', x: c[0], y: c[1], z0: zG, z1: roofZ, r: 0.06, col: iron });
+    }
     for (let f = 1; f <= decks; f++) {
       const zf = z0 + f * fh - 0.1;
       if (zf > roofZ - 1.5) break;
       box(mid, D / 2, zf, hw, 0.09, D / 2, deckK); // the deck
       box(mid, D - 0.08, zf - 0.32, hw, 0.22, 0.015); // the lace under it
+      run(0.02, len - 0.02, D - 0.08, zf - 0.32, 0.22, 'lace');
       if (!lowDetail) deckRailing(box, 0.1, len - 0.1, D - 0.1, zf, 1.0, 0.16, 0.012, D, iron);
+      run(0.1, len - 0.1, D - 0.1, zf, 1.0, 'rail');
     }
     box(mid, D / 2, roofZ, hw + 0.05, 0.06, D / 2 + 0.05, roofK || col(0x5a5d62)); // the roof
     box(mid, D, roofZ - 0.05, hw + 0.05, 0.1, 0.03); // its iron edge
     box(mid, D - 0.08, roofZ - 0.35, hw, 0.22, 0.015); // and the lace under it
+    run(0.02, len - 0.02, D - 0.08, roofZ - 0.35, 0.22, 'lace');
   }
   // A shallow iron balcony across the front at the second floor (feature 'iron-balcony'): no roof
   // and no posts, a slab on small iron brackets with a railing of close bars.
@@ -4210,7 +4492,7 @@
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
     const iron = col(B.pick(B.rng(b.seed, 'iron'), IRON.map(([v, w]) => ({ v, w }))));
-    const { len, box, at } = wallFrame(geo, fp, fi, iron);
+    const { len, box, at, nx, ny } = wallFrame(geo, fp, fi, iron);
     if (len < 3) return;
     const D = 1.0, u0 = 0.3, u1 = len - 0.3, W = u1 - u0, mid = len / 2;
     const levels = r.floors >= 3 && B.rng(b.seed, 'iron-balcony')() < 0.4 ? 2 : 1;
@@ -4220,6 +4502,7 @@
       box(mid, D / 2, zf, W / 2, 0.07, D / 2, shadeRgb(iron, 1.3));
       if (lowDetail) continue;
       deckRailing(box, u0, u1, D - 0.05, zf, 0.98, 0.16, 0.012, D, iron);
+      { const a = at(u0, D - 0.05), c2 = at(u1, D - 0.05); cityRec({ k: 'rail', x: (a[0] + c2[0]) / 2, y: (a[1] + c2[1]) / 2, a, b: c2, z: zf, h: 0.98, n: [nx, ny], col: iron }); }
       for (let j = 0, m = Math.max(2, Math.round(W / 1.6)); j <= m; j++) {
         const u = u0 + 0.1 + ((W - 0.2) * j) / m, a = at(u, 0.02), c = at(u, D * 0.7);
         beam(geo, [a[0], a[1], zf - 0.5], [c[0], c[1], zf - 0.06], 0.04, 0.04, iron);
@@ -4901,7 +5184,7 @@
       if (ch && ch.sig === sig) continue;
       if (ch) drop(ch);
       // each building as drawn last time, while it and the ground round it are the same
-      const wins = [], ids = [], nears = [], fars = [];
+      const wins = [], ids = [], nears = [], fars = [], city = [];
       for (const b of list) {
         ids.push(b.id);
         const bs = bldSig(b);
@@ -4909,20 +5192,25 @@
         if (!c || c.sig !== bs) {
           const g1 = new Geo(true, true), w1 = [], g2 = new Geo(true, true);
           archSplit = true;
+          let c1 = [];
           try {
+            cityOut = c1;
             addBuilding(g1, w1, b);
+            cityOut = null;
             lowDetail = true;
             addBuilding(g2, [], b);
           } finally {
             lowDetail = false;
             archSplit = false;
+            cityOut = null;
           }
-          bldKeep.set(b.id, (c = { sig: bs, near: packGeo(g1), far: packGeo(g2), wins: w1 }));
+          bldKeep.set(b.id, (c = { sig: bs, near: packGeo(g1), far: packGeo(g2), wins: w1, city: c1 }));
           V3.stats.bldDrawn = (V3.stats.bldDrawn || 0) + 1; // (for tests)
         }
         nears.push(c.near);
         fars.push(c.far);
         for (const w of c.wins) wins.push(w);
+        for (const o of c.city || []) city.push(o);
       }
       const mesh = new THREE.Mesh(joinPacked(nears), mats.building);
       mesh.userData.ids = ids;
@@ -4934,7 +5222,7 @@
       const inst = windowMesh(wins, mats.window);
       const [kx, ky] = key.split(',').map(Number);
       inst.frustumCulled = false;
-      ch = { sig, mesh, far, windows: inst, wins, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
+      ch = { sig, mesh, far, windows: inst, wins, city, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
       buildingChunks.set(key, ch);
       buildGen++;
       groups.buildings.add(mesh);
@@ -10345,6 +10633,15 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
         for (const w of ch.wins) out.push(w);
       }
       for (const w of railWins) if (Math.hypot(w.x - x, w.y - y) < r + CHUNK) out.push(w);
+      return out;
+    },
+    // the city pieces near a point, as recorded while their buildings were drawn (js/close-city.js)
+    cityNear(x, y, r) {
+      const out = [];
+      for (const ch of buildingChunks.values()) {
+        if (!ch.city || !ch.mesh || !ch.mesh.visible || Math.hypot(ch.cx - x, ch.cy - y) > r + CHUNK) continue;
+        for (const o of ch.city) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o); // (a run is placed by its middle)
+      }
       return out;
     },
     // aerial lines' towers, cabins and cable spans, and antler arches, near a point (the close level

@@ -37,7 +37,32 @@
   };
   // An independent stream per property, so locking one property never changes another's roll.
   B.rng = (seed, salt) => U.mulberry32(B.hash(seed + '|' + salt));
+  // A shared material named in a colour list ('@red-brick': MB.defaults.palettes) stands for all of
+  // its colours, sharing its weight between them as the palette weights them. Shared palettes live
+  // in the defaults, not the map, so a better red brick shows up in every pack and saved map that
+  // names it. Lists are expanded once and kept (by identity).
+  let expandedLists = new WeakMap();
+  // after a shared palette is changed in place (an editor of shared materials, a test): drop what was expanded
+  B.palettesChanged = () => { expandedLists = new WeakMap(); };
+  B.expand = function (list, depth = 0) {
+    if (!Array.isArray(list) || !list.some((o) => o && typeof o.v === 'string' && o.v[0] === '@')) return list;
+    const known = expandedLists.get(list);
+    if (known && known.n === list.length) return known.res; // (a list changed in place starts again)
+    const pals = (MB.defaults && MB.defaults.palettes) || {}, out = [];
+    for (const o of list) {
+      if (!(typeof o.v === 'string' && o.v[0] === '@')) { out.push(o); continue; }
+      const pal = depth < 4 ? B.expand(pals[o.v.slice(1)], depth + 1) : null;
+      if (!Array.isArray(pal) || !pal.length) continue; // (a name nobody has: left out)
+      const tot = pal.reduce((t, p) => t + (p.w || 1), 0);
+      for (const p of pal) out.push({ v: p.v, w: ((o.w || 1) * (p.w || 1)) / tot });
+    }
+    const res = out.length ? out : list.filter((o) => !(typeof o.v === 'string' && o.v[0] === '@'));
+    expandedLists.set(list, { n: list.length, res });
+    return res;
+  };
   B.pick = function (rng, list) {
+    list = B.expand(list);
+    if (!list || !list.length) return undefined;
     let total = 0;
     for (const o of list) total += o.w || 1;
     let r = rng() * total;
@@ -896,6 +921,20 @@
         if (cf.length === 1 && cb.length === 1) camel = { main: P.round(cf[0].polygon), back: P.round(cb[0].polygon) };
       }
     }
+    // A split-level (type.splitLevel, how often): the house in two halves side by side, the one
+    // away from the drive a floor taller under its own roof, the way the 1960s Midwest built them
+    // (the upper bedrooms over the garage-level den, the living floor beside them). Two parts
+    // (r.massing), the taller one up: 1.
+    let split = null;
+    if (type.splitLevel && !bow && !wings && !parts && !camel && shapes.length === 1 && !(house.holes && house.holes.length)) {
+      const he = extent(house.polygon, f), wid = he.u1 - he.u0, sr = B.rng(seed, 'split');
+      if (wid >= 7.5 && sr() < type.splitLevel) {
+        const uc = driveLeft ? he.u0 + wid * (0.42 + sr() * 0.14) : he.u1 - wid * (0.42 + sr() * 0.14);
+        const lo = P.intersect([house], [driveLeft ? rect(he.u0 - 1, uc, he.v0 - 1, he.v1 + 1) : rect(uc, he.u1 + 1, he.v0 - 1, he.v1 + 1)], 8);
+        const hi = P.intersect([house], [driveLeft ? rect(uc, he.u1 + 1, he.v0 - 1, he.v1 + 1) : rect(he.u0 - 1, uc, he.v0 - 1, he.v1 + 1)], 8);
+        if (lo.length === 1 && hi.length === 1) split = { main: P.round(lo[0].polygon), up: P.round(hi[0].polygon) };
+      }
+    }
     // the garage, as a piece of its own (r.massing): one floor, its doors to the street
     let gpoly = null;
     const gr = B.rng(seed, 'garage-place'), ccwOf = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
@@ -930,6 +969,7 @@
     const out = { polygon, area, w, d, ext: e, frame: f, irregular: area / (w * d) < 0.84 || polygon.length > 8 };
     if (parts && shapes.length === 1) out.parts = parts;
     if (camel) out.parts = { main: camel.main, low: [{ poly: camel.back, up: 1 }] };
+    if (split) out.parts = { main: split.main, low: [{ poly: split.up, up: 1 }] };
     if (bow) {
       out.parts = { main: house.main, low: [{ poly: bow.poly, bay: bow.kind }] };
       out.bowDoor = bow.door;
@@ -960,6 +1000,9 @@
     const rng = B.rng(b.seed | 0, 'garage'), t = rng(), u = rng();
     const kind = y.garage === 'attached' || y.garage === 'detached' ? y.garage : t < share.attached ? 'attached' : t < share.attached + share.detached ? 'detached' : null;
     if (!kind) return null;
+    // (type.garageBays: the shares of one, two and three cars wide, where a pack's houses differ)
+    const gb = Array.isArray(type.garageBays) ? type.garageBays : null;
+    if (gb) { const sum = gb.reduce((a, x) => a + x, 0) || 1; return { garage: kind, bays: u < gb[0] / sum ? 1 : u < (gb[0] + gb[1]) / sum ? 2 : 3 }; }
     return { garage: kind, bays: grand ? (u < 0.65 ? 2 : u < 0.88 ? 3 : 1) : u < 0.72 ? 1 : 2 };
   };
 
@@ -1425,7 +1468,7 @@
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
   const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'northeast-colonial-shop': 'shop', 'northeast-colonial-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
-  B.PADS = ['strip', 'plaza', 'mall', 'apartments', 'townhomes', 'walkup', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse']; // on a paved lot of their own (furniture.js F.pad)
+  B.PADS = ['strip', 'plaza', 'mall', 'apartments', 'townhomes', 'walkup', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'bigbox', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse']; // on a paved lot of their own (furniture.js F.pad)
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
@@ -1693,7 +1736,7 @@
     else if (ch === 'convenience') feats.push('shop-canopy', 'fascia');
     else if (ch === 'fastfood') feats.push('fascia', 'entry-tower');
     else if (ch === 'donut') feats.push('fascia');
-    else if (ch === 'pharmacy') feats.push('fascia', 'entrance-canopy');
+    else if (ch === 'pharmacy' || ch === 'bigbox') feats.push('fascia', 'entrance-canopy');
     else if (ch === 'bank') feats.push('entrance-canopy');
     else if (ch === 'restaurant' && fr() < 0.6) feats.push('awnings');
     else if (ch === 'hotel') feats.push('porte-cochere');
@@ -2026,12 +2069,14 @@
       delete D.world.pendingRelook;
       // a newer version may bring new building types for some uses: buildings the map filled in
       // itself (not ones set by hand) pick their type again from the zone
-      const retype = D.world.pendingRetype;
+      const retype = D.world.pendingRetype, only = D.world.pendingRetypeBiomes;
       delete D.world.pendingRetype;
+      delete D.world.pendingRetypeBiomes;
       if (Array.isArray(retype)) {
         for (const b of D.list(BUILD).slice()) {
           const lot = D.get(LOTS, b.lot), zone = lot && lot.zone && D.get(Z.ZONES, lot.zone);
           if (b.manual || b.designId || !zone || !retype.includes(zone.use)) continue;
+          if (Array.isArray(only) && !only.includes(B.biomeIdOf(b, lot))) continue; // (a rebuilt pack's buildings only)
           const ty = B.typeFor(lot, b.seed);
           if (ty !== b.buildingType) D.update(BUILD, b.id, { buildingType: ty });
         }

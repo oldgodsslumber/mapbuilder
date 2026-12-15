@@ -467,5 +467,6 @@ white clapboard belfry and lantern stages under a 16 m spire) and a **domed mark
 98 m long at 60%, copper dome over the middle pavilion, portico). New engine pieces, reusable by
 other packs: features `dome` / `gold-dome` (view3d `domeGeo`) and `pediment` (a grand `portico`),
 the `obelisk` part structure (`obeliskHeight`), design sections with their own wall material and
-colours, and a `lathe` helper. Still to do from the plan: the Common, subway head houses and
-portals, the elevated lines and highway, the Romanesque church, the ballpark and campuses.
+colours, and a `lathe` helper. Subway head houses (with the T sign) and the cars came with the
+city packs' transport (2026-12-15, `biome.transit`, tests/transit.mjs). Still to do from the plan:
+the Common, portals, the elevated lines and highway, the Romanesque church, the ballpark and campuses.

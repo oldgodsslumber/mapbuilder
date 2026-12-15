@@ -1,4 +1,6 @@
-// Landmark designs from real places, for maps of Marblehead and the Coastal New England packs:
+// Landmark designs: from real places for maps of Marblehead and the Coastal New England packs, and
+// generic ones in the manner of Boston, Washington, New York, Chicago, New Orleans and old New
+// England for their packs. Marblehead's:
 // Marblehead Light, the beach café at Devereux Beach, its restrooms and its picnic shelter (three
 // designs, each placed as a building of its own) and Marblehead High School. Outlines are traced from OpenStreetMap (© OpenStreetMap
 // contributors, ODbL), turned so the side facing the street is the front, in metres around each
@@ -148,9 +150,144 @@
       footprint: rect(-6, -6, 6, 6), frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat',
       structure: 'obelisk', obeliskHeight: 100, setback: 30, wallMaterial: 'limestone', wallColor: '#ece8de', facadeRules: [],
     }),
+    // New York landmarks (the NYC packs): generic designs in the manner of the city's, copied from
+    // none; big ones at about 60-66% of true size.
+    // An Art Deco spire tower: a limestone base block, a shaft set back over it, a crown of stepped
+    // metal arches and a needle spire, 210 m (the real kind is about 320 m).
+    Object.assign({}, base, {
+      id: 'd-nyc-deco-spire', name: 'Art Deco spire tower', buildingType: 'landmark',
+      footprint: rect(-21, -21, 21, 21), frontSide: 0, floors: 18, floorHeight: 4, roof: 'flat', setback: 0,
+      wallMaterial: 'stone', wallColor: '#d4d0c6', trimColor: '#c9ccd1', windowStyle: 'double-hung-1over1',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
+      sections: [
+        { id: 'ds-nyc-ds-shaft', name: 'Shaft', on: 'main', footprint: rect(-15, -15, 15, 15), floors: 22, floorHeight: 3.9, roof: 'flat', facadeRules: [] },
+        { id: 'ds-nyc-ds-crown', name: 'Crown and spire', on: 'ds-nyc-ds-shaft', footprint: rect(-9, -9, 9, 9), floors: 6, floorHeight: 3.8, roof: 'flat', features: ['deco-crown'], spire: 30, facadeRules: [] },
+      ],
+    }),
+    // A twin-spired Gothic cathedral: a limestone nave and transept under steep slate roofs, two
+    // towers at the front carrying spires to 60 m (about 60% of the real kind's 100 m).
+    Object.assign({}, base, {
+      id: 'd-nyc-cathedral', name: 'Twin-spired Gothic cathedral', buildingType: 'civic-church',
+      footprint: rect(-14, -24, 14, 40), frontSide: 0, floors: 2, floorHeight: 9, roof: 'gable', setback: 8,
+      wallMaterial: 'limestone', wallColor: '#e2ddd0', trimColor: '#d6d0c2', roofColor: '#4a4f52', windowStyle: 'arched',
+      facadeRules: [{ side: 0, windows: false }],
+      sections: [
+        { id: 'ds-nyc-ct-porch', name: 'Front', on: '', footprint: rect(-5, -30, 5, -24), floors: 3, floorHeight: 7, roof: 'gable', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+        { id: 'ds-nyc-ct-west', name: 'West tower', on: '', footprint: rect(-14, -32, -5, -24), floors: 4, floorHeight: 8, roof: 'flat', spire: 28, facadeRules: [] },
+        { id: 'ds-nyc-ct-east', name: 'East tower', on: '', footprint: rect(5, -32, 14, -24), floors: 4, floorHeight: 8, roof: 'flat', spire: 28, facadeRules: [] },
+        { id: 'ds-nyc-ct-transept', name: 'Transept', on: '', footprint: rect(-24, 14, 24, 26), floors: 2, floorHeight: 9, roof: 'gable', facadeRules: [] },
+      ],
+    }),
+    // A Beaux-Arts railroad terminal: a long limestone front of three great arched windows behind a
+    // pedimented portico, the concourse's vault rising behind it.
+    Object.assign({}, base, {
+      id: 'd-nyc-terminal', name: 'Beaux-Arts railroad terminal', buildingType: 'landmark',
+      footprint: rect(-40, -22, 40, 22), frontSide: 0, floors: 3, floorHeight: 7, roof: 'flat', setback: 6,
+      wallMaterial: 'limestone', wallColor: '#e4dfd2', trimColor: '#efebe2', windowStyle: 'arched',
+      features: ['portico', 'pediment'],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
+      sections: [
+        { id: 'ds-nyc-tm-vault', name: 'Concourse', on: 'main', footprint: rect(-30, -12, 30, 16), floors: 1, floorHeight: 6, roof: 'gable', facadeRules: [] },
+      ],
+    }),
+    // Chicago landmarks (the Chicago packs), the same way.
+    // A castellated Gothic water tower in yellow limestone: a square base with a pinnacle at each
+    // corner, a slim shaft up from it and a cupola on top, 47 m (true size: it is small).
+    Object.assign({}, base, {
+      id: 'd-chi-water-tower', name: 'Castellated water tower', buildingType: 'landmark',
+      footprint: rect(-6, -6, 6, 6), frontSide: 0, floors: 2, floorHeight: 5.5, roof: 'flat', setback: 10,
+      wallMaterial: 'limestone', wallColor: '#d9c9a0', trimColor: '#cdbd94', windowStyle: 'arched',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-chi-wt-shaft', name: 'Shaft', on: 'main', footprint: rect(-3, -3, 3, 3), floors: 1, floorHeight: 24, roof: 'flat', facadeRules: [{ side: 0, windows: false }, { side: 1, windows: false }, { side: 2, windows: false }, { side: 3, windows: false }] },
+        { id: 'ds-chi-wt-cupola', name: 'Cupola', on: 'ds-chi-wt-shaft', footprint: rect(-2, -2, 2, 2), floors: 1, floorHeight: 4, roof: 'flat', spire: 8, facadeRules: [] },
+        { id: 'ds-chi-wt-p1', name: 'Pinnacle', on: 'main', footprint: rect(4.4, 4.4, 6, 6), floors: 1, floorHeight: 3.5, roof: 'flat', spire: 3, facadeRules: [] },
+        { id: 'ds-chi-wt-p2', name: 'Pinnacle', on: 'main', footprint: rect(-6, 4.4, -4.4, 6), floors: 1, floorHeight: 3.5, roof: 'flat', spire: 3, facadeRules: [] },
+        { id: 'ds-chi-wt-p3', name: 'Pinnacle', on: 'main', footprint: rect(-6, -6, -4.4, -4.4), floors: 1, floorHeight: 3.5, roof: 'flat', spire: 3, facadeRules: [] },
+        { id: 'ds-chi-wt-p4', name: 'Pinnacle', on: 'main', footprint: rect(4.4, -6, 6, -4.4), floors: 1, floorHeight: 3.5, roof: 'flat', spire: 3, facadeRules: [] },
+      ],
+    }),
+    // A black bundled-tube skyscraper: nine square tubes ending at different heights, two antennas
+    // on the top, 265 m to the roof (about 60% of the real kind's 442 m).
+    Object.assign({}, base, {
+      id: 'd-chi-black-tower', name: 'Black bundled-tube tower', buildingType: 'landmark',
+      footprint: rect(-21, -21, 21, 21), frontSide: 0, floors: 30, floorHeight: 3.9, roof: 'flat', setback: 6,
+      wallMaterial: 'metal-panel', wallColor: '#26282c', trimColor: '#1d1f22', windowStyle: 'curtain-wall',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
+      sections: [
+        { id: 'ds-chi-bt-a', name: 'Tubes to 156 m', on: 'main', footprint: rect(-21, -7, 7, 21), floors: 10, floorHeight: 3.9, roof: 'flat', facadeRules: [] },
+        { id: 'ds-chi-bt-b', name: 'Tubes to 187 m', on: 'main', footprint: rect(-7, -21, 21, 7), floors: 18, floorHeight: 3.9, roof: 'flat', facadeRules: [] },
+        { id: 'ds-chi-bt-c', name: 'Tubes to 242 m', on: 'ds-chi-bt-b', footprint: rect(-7, -7, 21, 7), floors: 14, floorHeight: 3.9, roof: 'flat', facadeRules: [] },
+        { id: 'ds-chi-bt-d', name: 'Top tube', on: 'ds-chi-bt-c', footprint: rect(-7, -7, 7, 7), floors: 6, floorHeight: 3.9, roof: 'flat', facadeRules: [] },
+        { id: 'ds-chi-bt-ant1', name: 'Antenna', on: 'ds-chi-bt-d', footprint: rect(-4.5, -1, -2.5, 1), floors: 1, floorHeight: 2, roof: 'flat', spire: 45, facadeRules: [] },
+        { id: 'ds-chi-bt-ant2', name: 'Antenna', on: 'ds-chi-bt-d', footprint: rect(2.5, -1, 4.5, 1), floors: 1, floorHeight: 2, roof: 'flat', spire: 40, facadeRules: [] },
+      ],
+    }),
+    // A Beaux-Arts art museum on the lakefront: a long limestone block with a pedimented portico.
+    Object.assign({}, base, {
+      id: 'd-chi-museum', name: 'Beaux-Arts art museum', buildingType: 'landmark',
+      footprint: rect(-30, -14, 30, 14), frontSide: 0, floors: 2, floorHeight: 7, roof: 'flat', setback: 18,
+      wallMaterial: 'limestone', wallColor: '#cfcac0', trimColor: '#e2ded4', windowStyle: 'arched',
+      features: ['portico', 'pediment'],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+    }),
+    // New Orleans landmarks (the New Orleans packs), the same way.
+    // A white triple-spired cathedral on the square: a stuccoed nave, a tall central tower and two
+    // lower ones at the front, the central spire 40 m (true size).
+    Object.assign({}, base, {
+      id: 'd-nola-cathedral', name: 'Triple-spired cathedral', buildingType: 'civic-church',
+      footprint: rect(-12, -14, 12, 30), frontSide: 0, floors: 2, floorHeight: 8, roof: 'gable', setback: 14,
+      wallMaterial: 'stucco', wallColor: '#f2efe6', trimColor: '#e6e0d2', roofColor: '#4a4f52', windowStyle: 'arched',
+      facadeRules: [{ side: 0, windows: false }],
+      sections: [
+        { id: 'ds-nola-ct-centre', name: 'Central tower', on: '', footprint: rect(-4, -20, 4, -14), floors: 4, floorHeight: 6.4, roof: 'flat', spire: 14, facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+        { id: 'ds-nola-ct-west', name: 'West tower', on: '', footprint: rect(-12, -19, -6, -14), floors: 3, floorHeight: 6, roof: 'flat', spire: 8, facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+        { id: 'ds-nola-ct-east', name: 'East tower', on: '', footprint: rect(6, -19, 12, -14), floors: 3, floorHeight: 6, roof: 'flat', spire: 8, facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+      ],
+    }),
+    // A Spanish colonial hall beside it: two storeys of stucco under a mansard roof, a small cupola
+    // on the ridge.
+    Object.assign({}, base, {
+      id: 'd-nola-colonial-hall', name: 'Colonial hall with a cupola', buildingType: 'landmark',
+      footprint: rect(-24, -10, 24, 10), frontSide: 0, floors: 2, floorHeight: 6, roof: 'mansard', setback: 4,
+      wallMaterial: 'stucco', wallColor: '#e8dfc8', trimColor: '#f2efe6', roofColor: '#4a4f52', windowStyle: 'arched',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-nola-ch-cupola', name: 'Cupola', on: 'main', footprint: rect(-3, -3, 3, 3), floors: 1, floorHeight: 4, roof: 'flat', spire: 4, wallMaterial: 'clapboard', wallColor: '#f2efe6', facadeRules: [] },
+      ],
+    }),
+    // Northeast Colonial landmarks (the Northeast Colonial and Classic Northeast packs).
+    // A white clapboard meeting house on the green: a gabled hall, a square tower at its front, a
+    // belfry and a lantern under a slim spire.
+    Object.assign({}, base, {
+      id: 'd-nec-meeting-house', name: 'White steepled meeting house', buildingType: 'civic-church',
+      footprint: rect(-9, -8, 9, 14), frontSide: 0, floors: 2, floorHeight: 4.6, roof: 'gable', setback: 10,
+      wallMaterial: 'clapboard', wallColor: '#f2efe6', trimColor: '#ffffff', roofColor: '#3a3d42', windowStyle: 'double-hung-6over6',
+      facadeRules: [{ side: 0, windows: false }],
+      sections: [
+        { id: 'ds-nec-mh-tower', name: 'Tower', on: '', footprint: rect(-3, -13, 3, -8), floors: 2, floorHeight: 4.6, roof: 'flat', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+        { id: 'ds-nec-mh-belfry', name: 'Belfry', on: 'ds-nec-mh-tower', footprint: rect(-2.4, -12.4, 2.4, -8.6), floors: 1, floorHeight: 3.6, roof: 'flat', facadeRules: [] },
+        { id: 'ds-nec-mh-lantern', name: 'Lantern and spire', on: 'ds-nec-mh-belfry', footprint: rect(-1.6, -11.6, 1.6, -9.4), floors: 1, floorHeight: 3, roof: 'flat', spire: 14, facadeRules: [] },
+      ],
+    }),
+    // A brick town hall with a clock tower: three storeys under a hip roof, the tower at its front
+    // carried up to 30 m and capped with a short spire.
+    Object.assign({}, base, {
+      id: 'd-nec-town-hall', name: 'Brick town hall with a clock tower', buildingType: 'landmark',
+      footprint: rect(-14, -10, 14, 10), frontSide: 0, floors: 3, floorHeight: 4.6, roof: 'hip', setback: 10,
+      wallMaterial: 'brick', wallColor: '#8a4a3a', trimColor: '#e6dfcf', roofColor: '#3a3d42', windowStyle: 'arched',
+      facadeRules: [{ side: 0, windows: false }],
+      sections: [
+        { id: 'ds-nec-th-tower', name: 'Clock tower', on: '', footprint: rect(-3.5, -14, 3.5, -10), floors: 6, floorHeight: 5, roof: 'hip', spire: 10, facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+      ],
+    }),
   ];
   // the landmark designs every map starts with (the others come with their packs' maps)
-  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
+  MB.defaults.nycLandmarks = ['d-nyc-deco-spire', 'd-nyc-cathedral', 'd-nyc-terminal'];
+  MB.defaults.chicagoLandmarks = ['d-chi-water-tower', 'd-chi-black-tower', 'd-chi-museum'];
+  MB.defaults.nolaLandmarks = ['d-nola-cathedral', 'd-nola-colonial-hall'];
+  MB.defaults.colonialLandmarks = ['d-nec-meeting-house', 'd-nec-town-hall'];
+  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks];
   MB.defaults.dcLandmarks = ['d-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
   MB.defaults.bostonLandmarks = ['d-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
 })();

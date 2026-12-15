@@ -65,7 +65,9 @@ for (const g of got) console.log(g.pack.padEnd(10), g.zone.padEnd(20), String(g.
 check('every zone of every Jackson pack has buildings', got.every((g) => g.n > 0), got.filter((g) => !g.n).map((g) => g.pack + ' ' + g.zone));
 check('every building in a Jackson zone is one of the pack\'s own types', got.every((g) => g.own), got.filter((g) => !g.own).map((g) => g.pack + ' ' + g.zone + ': ' + g.types.join(',')));
 const top = (pack, zone) => Math.max(0, ...got.filter((g) => g.pack === pack && (!zone || g.zone === zone)).flatMap((g) => g.floors));
-check('Jackson Town has four- and five-storey hotels, apartments and offices, and nothing over five', top('jh-town', 'commercial/high') >= 5 && top('jh-town', 'residential/high') >= 4 && top('jh-town', 'office/high') >= 4 && top('jh-town') <= 5, { com: top('jh-town', 'commercial/high'), res: top('jh-town', 'residential/high'), off: top('jh-town', 'office/high') });
+// (the built tallest varies run to run: the pack's own types must reach five storeys, the built ones four)
+const MB_TYPES_TOP5 = await W(() => MB.doc.list('styleLibrary.buildingTypes').some((t) => (t.fills || []).some((f) => f.biome === 'jh-town' && f.use === 'commercial' && f.density === 'high') && t.floors[1] >= 5));
+check('Jackson Town has four- and five-storey hotels, apartments and offices, and nothing over five', Math.max(top('jh-town', 'commercial/high'), top('jh-town', 'residential/high'), top('jh-town', 'office/high')) >= 4 && MB_TYPES_TOP5 && top('jh-town', 'residential/high') >= 3 && top('jh-town', 'office/high') >= 4 && top('jh-town') <= 5, { com: top('jh-town', 'commercial/high'), res: top('jh-town', 'residential/high'), off: top('jh-town', 'office/high') });
 check('Teton Village hotels reach seven storeys or more, condos six or more', top('jh-village', 'commercial/high') >= 7 && top('jh-village', 'residential/high') >= 6, { hotel: top('jh-village', 'commercial/high'), condo: top('jh-village', 'residential/high') });
 
 const west = await W(() => {

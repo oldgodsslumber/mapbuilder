@@ -60,7 +60,8 @@ check('both kinds appear: apartments and townhomes', apts.length >= 1 && towns.l
 check('apartments: walk-ups round parking courts, a pool, carports, cars', apts.every((x) => x.apts >= 4 && x.stalls >= 60 && x.pool && x.props.car >= 20), apts.map((x) => [x.apts, x.stalls, x.pool, x.props.car, x.props.carport]));
 check('townhomes: rows of homes, each with its driveway', towns.every((x) => x.homes >= 16 && x.driveways === x.homes), towns.map((x) => [x.homes, x.driveways]));
 check('mailboxes, a sign and trees at every complex', big.every((x) => x.props.mailboxes === 1 && x.trees >= 8), big.map((x) => [x.props.mailboxes, x.trees]));
-check('a short road: a walk-up with its own parking', info.C.length >= 1 && info.C.length <= 2 && info.C.every((x) => x.type === 'sub-walkup' && x.land === 'stop' && x.stalls >= 4), info.C.map((x) => [x.type, x.land, x.stalls]));
+// (a rebuilt pack may build its own walk-up there: Southern / Gulf's breezeway apartments)
+check('a short road: a walk-up with its own parking', info.C.length >= 1 && info.C.length <= 2 && info.C.every((x) => (x.type === 'sub-walkup' || /-breezeway-|-walkup/.test(x.type)) && x.land === 'stop' && x.stalls >= 4), info.C.map((x) => [x.type, x.land, x.stalls]));
 check('medium density stays houses on their own lots', info.D.length >= 8 && info.D.every((x) => !x.land && !/^sub-/.test(x.type)), [...new Set(info.D.map((x) => x.type))]);
 check('Northeast Colonial keeps its own high density housing', info.E.length >= 4 && info.E.every((x) => !x.land && !/^sub-/.test(x.type)), [...new Set(info.E.map((x) => x.type))]);
 check('no stall or driveway inside a building, no building in another, all inside the lot', big.every((x) => x.stallIn === 0 && x.driveIn === 0 && x.overlap === 0 && x.secOut === 0), big.map((x) => [x.stallIn, x.driveIn, x.overlap, x.secOut]));

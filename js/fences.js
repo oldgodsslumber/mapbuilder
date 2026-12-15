@@ -18,6 +18,8 @@
     { id: 'chain-link', group: 'Fences', name: 'Chain link', kind: 'mesh', height: 1.5, width: 0.06, post: 3, color: '#9aa0a6', map: '#9aa0a6' },
     { id: 'wrought-iron', group: 'Fences', name: 'Wrought iron', kind: 'bars', height: 1.4, width: 0.06, post: 2.4, color: '#1d1f22', map: '#2a2c30' },
     { id: 'stone-wall', group: 'Walls', name: 'Dry stone wall', kind: 'wall', height: 0.9, width: 0.55, color: '#8d8a83', map: '#8d8a83', rough: 0.14 },
+    // the Southwest's back-yard wall: grey or tan concrete block with a cap, six feet tall
+    { id: 'block-wall', group: 'Walls', name: 'Concrete block wall', kind: 'wall', height: 1.85, width: 0.2, color: '#c2b29a', map: '#c2b29a', cap: '#a8977e' },
     { id: 'brick-wall', group: 'Walls', name: 'Brick wall', kind: 'wall', height: 1.8, width: 0.26, color: '#8a4b3c', map: '#8a4b3c', cap: '#c9c4b8' },
     // a concrete highway barrier (the safety-shaped kind): hip high, in 3 m sections; highways get
     // them along both edges by themselves (view3d), and drawn by hand it snaps to a road's edges

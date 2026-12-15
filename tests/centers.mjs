@@ -18,6 +18,9 @@ const ROADS = [['A', 0, 300, 'suburban-midwest', 'medium'], ['B', -1000, 450, 'd
 await W((ROADS) => {
   const w = MB.doc.newWorld('centers');
   w.meta.baseBiome = 'suburban-midwest';
+  // every commercial street side a centre here (the packs keep some as ordinary lots, biome.centerShare:
+  // the rebuilt packs' own tests check those)
+  for (const b of w.styleLibrary.biomes) if (b.centerShare != null) b.centerShare = 1;
   MB.doc.load(w);
   MB.doc.transact('map', () => {
     for (const [, y, half] of ROADS) MB.roads.addRoad({ kind: 'free', x: -half, y }, { kind: 'free', x: half, y }, null, 'avenue');
@@ -56,12 +59,14 @@ const info = await W((names) => {
 }, ROADS.map((r) => r[0]));
 for (const [n] of ROADS) console.log(n, JSON.stringify(info[n].map(({ at, secs, ...x }) => x)));
 const A = info.A, Bm = info.B, C = info.C, Dn = info.D, E = info.E;
-check('suburban medium commerce: all plazas on big lots', A.length >= 2 && A.every((x) => x.type === 'sub-plaza' && x.land === 'plaza' && x.front >= 130 && x.depth >= 120), A.map((x) => [x.type, x.land, x.front, x.depth]));
+// a plaza's front is at least Z.CENTERS.plaza.min (110 m, less a metre of measuring); a run's last lot may fall short of 150
+check('suburban medium commerce: all plazas on big lots', A.length >= 2 && A.every((x) => x.type === 'sub-plaza' && x.land === 'plaza' && x.front >= 108 && x.depth >= 120), A.map((x) => [x.type, x.land, x.front, x.depth]));
 check('Pacific Northwest medium commerce: plazas too', E.length >= 2 && E.every((x) => x.type === 'sub-plaza'), E.map((x) => x.type));
 check('plaza: a grocery anchor, a pad by the road, a row of shops', A.concat(E).every((x) => x.anchors === 1 && x.pads >= 1 && x.shops >= 6), A.concat(E).map((x) => [x.anchors, x.pads, x.shops]));
 check('plaza: a parking field with islands, trees, lights and cars', A.concat(E).every((x) => x.stalls >= 150 && x.islands >= 6 && x.trees >= 4 && x.props.car >= 40 && x.entries === 2), A.concat(E).map((x) => [x.stalls, x.islands, x.trees, x.props.car]));
 check('plaza: cart corrals near the grocery', A.concat(E).every((x) => x.props.corral >= 1), A.concat(E).map((x) => x.props.corral));
-check('suburban high commerce: enclosed malls on very big lots', Bm.length >= 2 && Bm.every((x) => x.type === 'sub-mall' && x.land === 'mall' && x.front >= 270 && x.depth >= 200), Bm.map((x) => [x.type, x.land, x.front, x.depth]));
+// a mall's front is at least Z.CENTERS.mall.min (240 m); a run's last lot may fall short of the 300 m width
+check('suburban high commerce: enclosed malls on very big lots', Bm.length >= 2 && Bm.every((x) => x.type === 'sub-mall' && x.land === 'mall' && x.front >= 240 && x.depth >= 200), Bm.map((x) => [x.type, x.land, x.front, x.depth]));
 check('mall: department stores at its ends, pads by the road', Bm.every((x) => x.anchors >= 2 && x.pads >= 2), Bm.map((x) => [x.anchors, x.pads, x.secs]));
 check('mall: a sea of parking with three entries', Bm.every((x) => x.stalls >= 600 && x.entries === 3 && x.islands >= 20), Bm.map((x) => [x.stalls, x.entries, x.islands]));
 check('a short road: a small strip of shops', C.length >= 1 && C.length <= 2 && C.every((x) => x.type === 'sub-small-strip' && x.land === 'stop'), C.map((x) => [x.type, x.land, x.front]));

@@ -82,7 +82,14 @@
     const total = list.reduce((s, e) => s + e.w, 0) || 1;
     const rows = list.map((e, i) => {
       let control;
-      if (kind === 'color') {
+      if (kind === 'color' && typeof e.v === 'string' && e.v[0] === '@') {
+        // a shared material (MB.defaults.palettes): pick which, and see its colours
+        const pals = Object.keys(MB.defaults.palettes || {}).sort().map((k) => ['@' + k, pretty(k)]);
+        const sel = ui.select(e.v, pals, (v) => set(list.map((x, j) => (j === i ? { v, w: x.w } : x))));
+        const strip = h('span', { class: 'palstrip', title: 'Shared material: improving it improves every pack that uses it' },
+          (B.expand([{ v: e.v, w: 1 }]) || []).map((c) => h('span', { style: 'display:inline-block;width:10px;height:14px;background:' + c.v })));
+        control = h('span', {}, sel, strip);
+      } else if (kind === 'color') {
         control = h('input', { type: 'color', value: e.v });
         control.addEventListener('change', () => set(list.map((x, j) => (j === i ? { v: control.value, w: x.w } : x))));
       } else control = ui.select(e.v, optionsFor(kind), (v) => set(list.map((x, j) => (j === i ? { v, w: x.w } : x))));
@@ -97,7 +104,9 @@
       const v = kind === 'color' ? '#888888' : opts.find((o) => !list.some((e) => e.v === o)) || opts[0];
       set([...list, { v, w: 1 }]);
     };
-    return section(title, hint ? h('div', { class: 'note' }, hint) : null, h('div', { class: 'wlist' }, rows), h('button', { class: 'btn small', onclick: addOne }, '+ Add'));
+    const addShared = () => set([...list, { v: '@' + Object.keys(MB.defaults.palettes || { 'red-brick': 1 })[0], w: 1 }]);
+    return section(title, hint ? h('div', { class: 'note' }, hint) : null, h('div', { class: 'wlist' }, rows), h('button', { class: 'btn small', onclick: addOne }, '+ Add'),
+      kind === 'color' && MB.defaults.palettes ? h('button', { class: 'btn small', title: 'A shared material (red brick, slate, white trim…): improving it improves every pack that uses it', onclick: addShared }, '+ Shared material') : null);
   }
 
   // An "allowed" list on a building type: null = whatever the biome offers.
@@ -213,6 +222,7 @@
           weighted(tab, b, 'roofTypes', 'roofTypes', 'Roof types'),
           weighted(tab, b, 'roofMaterials', 'roofMaterials', 'Roof materials', 'Flat roofs always get a membrane.'),
           weighted(tab, b, 'brickColors', 'color', 'Brick colours', 'Used for brick and brick veneer walls instead of the wall colours.'),
+          weighted(tab, b, 'shutterColors', 'color', 'Shutter colours', 'Used where a building type has shutters.'),
           weighted(tab, b, 'windowStyles', 'windowStyles', 'Window styles'),
           weighted(tab, b, 'treeSpecies', 'treeSpecies', 'Tree species')),
         h('div', { class: 'note' }, 'The number is a weight: a 4 is picked four times as often as a 1. Names are what gets exported; the engine maps them to real materials and models.'),

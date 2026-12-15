@@ -183,10 +183,28 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   wooden poles, wires and cobra heads) and `biome.sidewalks` (`brick`; none = concrete). A street takes them from the pack its
   zones build in (`MB.zones.streetPack(segId, side)`), not from the painted region under it: test
   maps set packs on zones. Add a new lamp kind in view3d `lampPost`.
+- **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
+  underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
+  house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain
+  stair under a line-coloured pylon). `car` styles the subway cars standing at stations (`nyc`,
+  `boston`, `dc`, `chicago`; none = `steel`), `streetcar` the light-rail cars (`perley`; none =
+  `lrv`). Cars are view3d `TRANSIT_CARS` (length, width, height, colours, doors, clerestory,
+  trolley pole, pantograph); add one there and name it here. The pack is the nearest street's.
+  Light-rail lines get a trolley wire; a long stretch with no station gets a train out on it.
 - **Bays:** `type.bow` (`round` | `angled` | both) and `type.bowShare` give a full-height bay on part
   of the front; the door and a full porch move to the flat half beside it. Works with
   `stackedPorches` (Boston three-deckers). `square` (DC) is a third kind; `type.turret` carries a
   round or angled bay a floor up under a cone. Bays build on one-storey houses too (Chicago bungalows).
+- **Recycle shared materials and assets; make new ones only when necessary.** Colours: a pack's
+  brick, roof, trim and shutter lists name the shared palettes in `MB.defaults.palettes`
+  (`'@red-brick:4'`, `@bright-red-brick`, `@soft-brick`, `@buff-brick`, `@dark-brick`,
+  `@grey-brick`, `@slate`, `@asphalt`, `@tin`, `@white-trim`, `@dark-trim`, `@heritage-trim`,
+  `@stone-trim`, `@shutter-green`, and every material colour such as `@limestone`). List a plain
+  colour only where the place really differs (DC's hard red is its own family for that reason). A
+  new family that two packs would share goes into the library, not into both packs. Improving a
+  shared palette improves every pack and every saved map that names it. The same goes for
+  everything else named: wall materials and their painted textures, roof materials, trees, fences,
+  lamp kinds, features. Reuse before adding, and add to the shared set, not to one pack.
 - **Other flags from the city packs:** `piers: [min, max]` (the floor up on brick piers with lattice
   between, New Orleans), `shutters` (`louvered` | `batten` | `mixed`, with `shutterShare` and the
   pack's `shutterColors`), `ironGallery` (`single` | `double`: a roofed iron gallery over the
@@ -194,6 +212,15 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   the second floor), `camelback: [min, max]` (the back part a storey higher), `type.roofMaterials`
   (a type's own roof materials, intersected with the pack's). Wall materials added: `granite`,
   `limestone`, `greystone`, `terra-cotta`.
+- **From the Suburban Midwest rebuild:** `splitLevel` (how often: the house in two halves, the
+  half away from the drive a floor up), `garageBays: [one, two, three]` (shares of attached-garage
+  widths), `garages: {attached, detached}`, `biome.centerShare` (the share of a pack's commercial
+  street sides that become plazas and malls; the rest stay ordinary lots for big boxes, hotels and
+  pads), character `bigbox` (a big box on its own paved pad with fascia and entrance canopy).
+- **Rebuilding an older pack:** recycle the generic strip types (gas, fast food, drug store,
+  distribution centre) with `also(pack, [[id, 'use/density:w']])` rather than copying them, and
+  migrate with `rebuildPack(w, id)` in doc.js: it replaces the pack's fields, adds its types and
+  recycled fills, and retypes only that pack's buildings (`pendingRetypeBiomes`).
 - **Test maps change each run:** a check on a few buildings (the top floor of a rare type) is flaky.
   Check the type's own range and a looser built value.
 
@@ -227,7 +254,7 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
 - [ ] All 13 zones covered, 2–3 types each, construction years noted
 - [ ] Real height limits and typical storeys researched per pack and zone; types sized inside them; the test checks them
 - [ ] Ordinary buildings and lots at real size; big single buildings (schools, stadiums, airports) at 50–75%
-- [ ] Palettes, street trees (new species added to the tree library), fences
+- [ ] Palettes from the shared materials first (own colours only where needed), street trees (new species added to the tree library), fences
 - [ ] Small details: porches, bases, eaves, roof clutter, balconies, signs, street wall
 - [ ] Landmarks as ready-made designs in every map, easy to place
 - [ ] Signature transport or infrastructure, with grading, crossings, lots, export thought through

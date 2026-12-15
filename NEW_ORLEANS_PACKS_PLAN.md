@@ -551,5 +551,10 @@ fences, brick sidewalks, live oaks. Trees `bald-cypress` and `banana`. Eight pre
 
 Still to do: French doors and fanlights, the rear courtyard and carriageway, the abat-vent,
 parapet gable ends, scored stucco, corner galleries round both fronts, the bracketed front
-overhang, side galleries, quoins, the streetcar on a grass neutral ground, the cemeteries, the
-levee, the landmarks.
+overhang, side galleries, quoins, the streetcar's grass neutral ground, the cemeteries, the
+levee.
+
+Later (2026-12-15): close-level iron lace, railings, columns and shutters (js/close-city.js); the
+Perley Thomas streetcar under a trolley wire with sign-post stops (`biome.transit.streetcar`);
+two landmarks on every map, the triple-spired cathedral (40 m) and the colonial hall (20 m)
+(tests/city-landmarks.mjs).

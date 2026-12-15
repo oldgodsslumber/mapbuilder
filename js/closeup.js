@@ -464,14 +464,22 @@
       openGroup.remove(m);
       m.geometry.dispose();
     }
-    if (c.r <= 4 || !MB.openings || !H.openingsNear) return;
-    const R = c.r + MARGIN, g = MB.openings.build(THREE, H.openingsNear(c.x, c.y, R), c.x, c.y, R);
-    if (!g) return;
-    if (!openMats) openMats = { m: fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true })), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
-    const mesh = new THREE.Mesh(g, openMats.m);
-    mesh.customDepthMaterial = openMats.d;
-    mesh.castShadow = mesh.receiveShadow = true;
-    openGroup.add(mesh);
+    if (c.r <= 4) return;
+    const R = c.r + MARGIN;
+    // the doors and windows (js/openings.js), and the city pieces: iron lace, railings and columns,
+    // shutters, cast-iron pilasters, street lamps and pole hardware (js/close-city.js)
+    const gs = [
+      MB.openings && H.openingsNear ? MB.openings.build(THREE, H.openingsNear(c.x, c.y, R), c.x, c.y, R) : null,
+      MB.closeCity ? MB.closeCity.build(THREE, H, c.x, c.y, R) : null,
+    ];
+    for (const g of gs) {
+      if (!g) continue;
+      if (!openMats) openMats = { m: fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true })), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
+      const mesh = new THREE.Mesh(g, openMats.m);
+      mesh.customDepthMaterial = openMats.d;
+      mesh.castShadow = mesh.receiveShadow = true;
+      openGroup.add(mesh);
+    }
   }
 
   // ---- aerial lines and antler arches (js/close-structures.js) ---------------------------------------

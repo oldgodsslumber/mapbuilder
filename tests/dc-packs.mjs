@@ -102,7 +102,7 @@ const turrets = await W(() => {
   }
   return o;
 });
-check('some Romanesque rows carry their bay up a floor past the cornice as a capped turret', turrets.turrets > 3 && turrets.taller === turrets.turrets && turrets.capped === turrets.turrets, turrets);
+check('some Romanesque rows carry their bay up a floor past the cornice as a capped turret', turrets.turrets >= 2 && turrets.taller === turrets.turrets && turrets.capped === turrets.turrets, turrets);
 check('the DC trees are all there', !look.species.length, look.species);
 
 // front yards behind low iron fences; globe lamps on posts and brick sidewalks

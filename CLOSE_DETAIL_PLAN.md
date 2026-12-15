@@ -35,8 +35,23 @@ Status (2026-12-12): look test approved ("looks fantastic"). Built so far (`js/c
   are real buildings at every distance (view3d terminalBuilding), so their doors and windows get
   the close level's detail like any other.
 
-Still to do: ground cover beyond lawns (step 4), furniture (6), street and
-lot details (7), people `lod0` (people are merged into the objects mesh, so they need an anchor
+- the city packs' pieces (`js/close-city.js`, 2026-12-15): laid over the middle level, nothing
+  hidden; buildings record the pieces as they are drawn (view3d `cityRec`, `closeHost().cityNear`).
+  New Orleans iron lace as open scrollwork (a ring and two C-scrolls a bay, a drop under, beaded
+  rails); iron railings get a frieze of rings, arches over the bottom rail and newel posts with
+  balls; gallery columns a moulded base, flutes, a collar and a flared capital; louvered shutters
+  real slanted slats in their stiles and rails, batten shutters boards, a Z brace and strap hinges,
+  both hinges and a shutter dog; cast-iron pilasters flutes, capitals with volutes and dentils; the
+  packs' street lamps fluted posts and moulded bases, the gas lantern's muntins and finial, the
+  acorn's cage ribs, the cobra head's lens rim; wooden poles insulators, crossarm braces and a
+  transformer can on some; bays a band at every floor line and corner boards on sided angled
+  bays; turrets shingle courses up the cone and a finial (collar, ball, spike). Scrollwork is flat
+  two-sided ribbon; lace, railings, shutters and bays only within 50 / 50 / 40 / 60 m. About
+  190k triangles at 80 m in a French Quarter street. Test tests/close-city.mjs. Not done: Art Deco
+  crowns (seen from afar), balconies' timber railings, fish-scale (rather than straight) courses.
+
+Still to do: ground cover beyond lawns (step 4), furniture (6), the rest of street and
+lot details (7: fences, kerbs, hydrants), people `lod0` (people are merged into the objects mesh, so they need an anchor
 like the garden plants). Dead trees are only a test switch
 (`MB.closeup.test.dead`) so far.
 

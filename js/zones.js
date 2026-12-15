@@ -355,6 +355,10 @@
     if (!zone || zone.single || (zone.use !== 'commercial' && zone.use !== 'residential')) return null;
     const bid = Z.biomeOf(zone);
     if (!bid) return null;
+    // a pack may keep some of its commercial streets as ordinary lots (biome.centerShare, the share
+    // of street sides that become centres): Suburban Midwest's big boxes, hotels and pads
+    const bm = D.get('styleLibrary.biomes', bid);
+    if (zone.use === 'commercial' && bm && bm.centerShare != null && MB.buildings && (MB.buildings.hash(zone.id + '|centres') >>> 0) / 4294967296 >= bm.centerShare) return null;
     const out = [];
     for (const kind of ['mall', 'plaza', 'complex']) if (D.list('styleLibrary.buildingTypes').some((t) => t.spread === kind && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density))) out.push(Object.assign({ land: kind }, Z.CENTERS[kind]));
     return out.length ? out : null;

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 52;
+  const VERSION = 61;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -93,11 +93,125 @@
     for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
     if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
   }
+  // Whether a saved map builds in any of these packs (its base pack, a zone's, a painted region's).
+  function usesPacks(w, packs) {
+    if (w.meta && packs.includes(w.meta.baseBiome)) return true;
+    for (const k of Object.keys(w)) {
+      if (k === 'styleLibrary' || k === 'meta') continue;
+      const s = JSON.stringify(w[k]);
+      if (s && packs.some((p) => s.includes('"' + p + '"'))) return true;
+    }
+    return false;
+  }
+  // A rebuilt pack (one of the older ones given its own types in every zone): the pack's new
+  // fields (lots, palettes, lamps, fences) replace the old ones, its new types are added, the
+  // shared types it recycles take its fills, and buildings in it pick their type again on lots laid
+  // out again (pendingRetypeBiomes keeps the other packs' buildings as they were).
+  function rebuildPack(w, id) {
+    const lib = w.styleLibrary;
+    if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
+    const d = MB.defaults.styleLibrary(), db = d.biomes.find((x) => x.id === id), b = lib.biomes.find((x) => x.id === id);
+    if (!db) return;
+    if (!b) lib.biomes.push(db);
+    else for (const k of ['lots', 'wallColors', 'wallMaterials', 'brickColors', 'roofTypes', 'roofColors', 'roofMaterials', 'windowStyles', 'trimColors', 'shutterColors', 'treeSpecies', 'frontFence', 'backFence', 'streetLamps', 'sidewalks', 'centerShare', 'transit']) if (db[k] !== undefined) b[k] = db[k];
+    for (const t of d.buildingTypes) {
+      const mine = (t.fills || []).filter((f) => f.biome === id);
+      if (!mine.length) continue;
+      const have = lib.buildingTypes.find((x) => x.id === t.id);
+      if (!have) lib.buildingTypes.push(t);
+      else if (!(have.fills || []).some((f) => f.biome === id)) have.fills = (have.fills || []).concat(mine);
+    }
+    if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (p.biome === id && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+    if ((w.buildings || []).length && usesPacks(w, [id])) {
+      // (an older migration already retyping every pack's buildings keeps doing so)
+      if (!w.pendingRetype || w.pendingRetypeBiomes) w.pendingRetypeBiomes = [...new Set([...(w.pendingRetypeBiomes || []), id])];
+      w.pendingRetype = [...new Set([...(w.pendingRetype || []), 'residential', 'commercial', 'office', 'industrial'])];
+      w.pendingRelook = true;
+      w.pendingRelot = true;
+    }
+  }
   const MIGRATIONS = {
+    // 60 -> 61: landmark designs for New York (a Deco spire tower, a Gothic cathedral, a terminal),
+    // Chicago (a castellated water tower, a black bundled-tube tower, an art museum), New Orleans (a
+    // triple-spired cathedral, a colonial hall) and old New England (a meeting house, a town hall),
+    // designs every map has.
+    60(w) {
+      MIGRATIONS[42](w);
+    },
+    // 59 -> 60: the city packs' signature transport (biome.transit): New York, Boston, Washington
+    // and Chicago subway entrances and cars, New Orleans' streetcars. Packs saved before take the
+    // defaults'.
+    59(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes)) return;
+      const d = MB.defaults.styleLibrary();
+      for (const db of d.biomes) {
+        if (!db.transit) continue;
+        const b = lib.biomes.find((x) => x.id === db.id);
+        if (b && b.transit == null) b.transit = JSON.parse(JSON.stringify(db.transit));
+      }
+    },
+    // 58 -> 59: Rural farmland given its own types (RURAL_FARMLAND_PLAN.md): farmhouses, I-houses,
+    // manufactured homes, Main Street blocks and opera houses, grain farms and elevators, ethanol
+    // plants; the northeast packs' hay barns, orchards and country stores recycled.
+    58(w) {
+      rebuildPack(w, 'rural-farmland');
+    },
+    // 57 -> 58: Classic Northeast urban given its own types (CLASSIC_NE_URBAN_PLAN.md): perfect
+    // sixes, Italianate rows and villas, Main Street blocks, insurance towers, textile mills; the
+    // Boston three-deckers, corner stores and works recycled.
+    57(w) {
+      rebuildPack(w, 'classic-northeast-urban');
+    },
+    // 56 -> 57: Southern / Gulf rebuilt (SOUTHERN_GULF_PLAN.md): Greek Revival and Acadian houses,
+    // houses on stilts, brick ranches, raised cottages, seafood and barbecue joints, energy-corridor
+    // towers, boat works and chemical plants; the New Orleans shotguns and corner stores and the
+    // strip pads recycled.
+    56(w) {
+      rebuildPack(w, 'southern-gulf');
+    },
+    // 55 -> 56: Desert Southwest rebuilt (DESERT_SOUTHWEST_PLAN.md): haciendas, Pueblo Revival,
+    // tile ranches, Sonoran rows, taco shops, resort hotels, corridor offices, data centres and
+    // fabs; block walls round the back yards (biome.backFence); the strip pads recycled.
+    55(w) {
+      rebuildPack(w, 'desert-southwest');
+    },
+    // 54 -> 55: Pacific Northwest rebuilt (PACIFIC_NORTHWEST_PLAN.md): Craftsman bungalows and
+    // Portland boxes, ramblers and split-entries, skinny infill, five-over-ones, espresso stands,
+    // brewpubs, tech campuses, valley tilt-ups and mills; the strip pads recycled.
+    54(w) {
+      rebuildPack(w, 'pacific-northwest');
+    },
+    // 53 -> 54: Suburban Midwest rebuilt (SUBURBAN_MIDWEST_PLAN.md): its own types in every zone
+    // (ranches, split-levels, foursquares, office parks, tilt-ups...), real lot sizes, shared
+    // palettes, cobra-head lamps; the generic strip pads (gas, fast food, drug store) recycled.
+    53(w) {
+      rebuildPack(w, 'suburban-midwest');
+    },
     // 33 -> 34: housing complexes in the suburban packs. High density housing takes runs of lots
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 52 -> 53: shared materials. The packs' brick, roof, trim and shutter colours now name shared
+    // palettes ('@red-brick', MB.defaults.palettes) where they can, so improving one improves every
+    // pack. A saved pack's list takes the defaults' new one when every colour in it is one the new
+    // one already has (it was never given a colour of its own); a list with its own colours stays.
+    52(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes) || !MB.buildings || !MB.buildings.expand) return;
+      const d = MB.defaults.styleLibrary();
+      for (const db of d.biomes) {
+        const b = lib.biomes.find((x) => x.id === db.id);
+        if (!b) continue;
+        for (const f of ['brickColors', 'roofColors', 'trimColors', 'shutterColors']) {
+          const nw = db[f], old = b[f];
+          if (!Array.isArray(nw) || !nw.some((o) => typeof o.v === 'string' && o.v[0] === '@')) continue;
+          if (!Array.isArray(old) || old.some((o) => typeof o.v === 'string' && o.v[0] === '@')) continue;
+          const has = new Set(MB.buildings.expand(nw).map((o) => o.v));
+          if (old.every((o) => has.has(o.v))) b[f] = nw;
+        }
+      }
+    },
     // 51 -> 52: how a pack fences its front yards moved from code into the pack (biome.frontFence):
     // the New York, Boston, Washington and Garden District packs saved before take the defaults'.
     51(w) {
