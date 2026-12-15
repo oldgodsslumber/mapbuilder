@@ -25,6 +25,14 @@
     { id: 'ginkgo', name: 'Ginkgo', color: '#8fb85a', crown: 3.4 },
     { id: 'linden', name: 'Little-leaf linden', color: '#5a9550', crown: 4.2 },
     { id: 'callery-pear', name: 'Callery pear', color: '#6fa858', crown: 3.6 },
+    // the Rocky Mountain West (the Jackson Hole packs)
+    { id: 'lodgepole-pine', name: 'Lodgepole pine', color: '#2f5a3e', crown: 2.6 },
+    { id: 'engelmann-spruce', name: 'Engelmann spruce', color: '#2a5244', crown: 3.4 },
+    { id: 'blue-spruce', name: 'Blue spruce', color: '#5f8a8a', crown: 3.2 },
+    { id: 'subalpine-fir', name: 'Subalpine fir', color: '#28503c', crown: 2.4 },
+    { id: 'quaking-aspen', name: 'Quaking aspen', color: '#8fbf5a', crown: 3 },
+    { id: 'narrowleaf-cottonwood', name: 'Narrowleaf cottonwood', color: '#78a855', crown: 4 },
+    { id: 'willow', name: 'Bush · willow', color: '#7a9a5a', crown: 2.2, shrub: true },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },
@@ -55,6 +63,7 @@
     const mix = (...list) => list.map(([v, w]) => ({ v, w }));
     if (has('mesquite') || has('palo-verde')) return mix(['sagebrush', 4], ['creosote', 3]);
     if (has('live-oak') || has('magnolia')) return mix(['palmetto', 4], ['fern', 3], ['bramble', 1]);
+    if (has('lodgepole-pine') || has('engelmann-spruce') || has('quaking-aspen')) return mix(['sagebrush', 3], ['huckleberry', 3], ['willow', 1]);
     if (has('douglas-fir') || has('cedar')) return mix(['fern', 5], ['huckleberry', 3], ['bramble', 1]);
     return mix(['fern', 4], ['mountain-laurel', 2], ['huckleberry', 2], ['bramble', 2]);
   };

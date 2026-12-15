@@ -252,7 +252,7 @@
     return out;
   };
   // How far each kind of porch reaches out from its wall (an open deck: 3-3.6 m, 4-5 m on a roomy lot).
-  Y.PORCH_DEPTH = { stoop: 1.2, door: 2.2, full: 2.4, deck: 3.4 };
+  Y.PORCH_DEPTH = { stoop: 1.2, door: 2.2, full: 2.4, deck: 3.4, boardwalk: 3.0 };
   // Worked out once per building until anything in the map changes (the map draws it every frame,
   // and the garden and the 3D view ask for it too). Read only: the result is shared.
   let extrasVersion = 0;
@@ -318,6 +318,27 @@
         const p = at(s2, o);
         out.boxes.push({ x: p[0], y: p[1], z0, z1, hx, hy, ang, color, footing: !!footing });
       };
+      if (style === 'boardwalk') {
+        // a Western covered boardwalk: plank floor the width of the front, wall to wall so it runs
+        // on into the next store's, rough timber posts at its edge carrying a plain shed roof
+        const dpb = Y.PORCH_DEPTH.boardwalk, deckTop = -0.05, plank = '#8a7058', timber = '#6a5341';
+        box(len / 2, dpb / 2, len / 2, dpb / 2, 0, deckTop, plank, true);
+        const sp = at(d, dpb);
+        out.steps.push({ x: sp[0], y: sp[1], nx, ny, hw: 0.9, z: deckTop });
+        const dpnt = at(d, 0);
+        out.covers.push({ x: dpnt[0], y: dpnt[1] });
+        out.outlines.push({ kind: 'porch', polygon: [at(0, 0), at(len, 0), at(len, dpb), at(0, dpb)] });
+        out.porchAreas.push({ a, tx, ty, nx, ny, c: len / 2, W: len, dp: dpb, d, style, front: !!front, deckTop, area: null });
+        const top = Math.min(3.2, fh - 0.25), n = Math.max(2, Math.round(len / 3.2) + 1);
+        for (let i = 0; i < n; i++) {
+          const s2 = 0.12 + ((len - 0.24) * i) / (n - 1);
+          if (Math.abs(s2 - d) < 1) continue; // never a post in front of the door
+          box(s2, dpb - 0.14, 0.1, 0.1, deckTop, top - 0.2, timber);
+        }
+        box(len / 2, dpb - 0.14, len / 2, 0.11, top - 0.24, top, timber); // the beam along the front
+        out.roofs.push({ pts: [at(0, 0), at(len, 0), at(len, dpb + 0.25), at(0, dpb + 0.25)], hi: top + 0.45, lo: top - 0.02 });
+        return true;
+      }
       const stoop = style === 'stoop', full = style === 'full', open = style === 'deck';
       // an open deck: its own size for each house, wider and deeper on a roomy lot (Y.porches roomy)
       const dr = MB.buildings.rng(b.seed | 0, 'deck'), dw = dr(), dd = dr();
@@ -485,7 +506,7 @@
         })))));
       }
     }
-    out.push(ui.field('Porch', ui.select(y.porch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['door', 'Porch at the door'], ['full', 'Porch across the front']], (v) => set(b, { porch: v || null }, 'Change porch'))));
+    out.push(ui.field('Porch', ui.select(y.porch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['door', 'Porch at the door'], ['full', 'Porch across the front'], ['boardwalk', 'Covered boardwalk']], (v) => set(b, { porch: v || null }, 'Change porch'))));
     if (!custom && r.frontDir) {
       out.push(ui.field('Back & side doors', ui.select(y.doors || '', [['', 'Automatic'], ['back', 'A back door'], ['both', 'A back door and a side door'], ['none', 'None']], (v) => set(b, { doors: v || null }, 'Change doors'))));
       if (y.doors !== 'none') out.push(ui.field('Back porch', ui.select(y.backPorch || '', [['', 'Automatic'], ['none', 'None'], ['stoop', 'Steps and a landing'], ['deck', 'An open deck'], ['door', 'Porch at the door']], (v) => set(b, { backPorch: v || null }, 'Change back porch'))));

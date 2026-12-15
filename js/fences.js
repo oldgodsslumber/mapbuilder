@@ -12,6 +12,8 @@
     { id: 'picket', group: 'Fences', name: 'Picket fence', kind: 'picket', height: 1.0, width: 0.1, post: 2.4, color: '#f1efe8', map: '#e9e6dc' },
     { id: 'privacy', group: 'Fences', name: 'Board fence', kind: 'board', height: 1.8, width: 0.12, post: 2.4, color: '#9a7a55', map: '#8f7350' },
     { id: 'split-rail', group: 'Fences', name: 'Split rail', kind: 'rail', height: 1.1, width: 0.14, post: 3, rails: 2, color: '#8a7a66', map: '#8a7a66' },
+    // the West's buck-and-rail: X-legged bucks with rails along them, standing on the ground (no post holes)
+    { id: 'buck-and-rail', group: 'Fences', name: 'Buck and rail', kind: 'buck', height: 1.15, width: 1.3, post: 3.2, color: '#8b7d6b', map: '#8b7d6b' },
     { id: 'ranch', group: 'Fences', name: 'Ranch rail (white)', kind: 'rail', height: 1.3, width: 0.12, post: 2.6, rails: 3, color: '#eeeeea', map: '#e4e4de' },
     { id: 'chain-link', group: 'Fences', name: 'Chain link', kind: 'mesh', height: 1.5, width: 0.06, post: 3, color: '#9aa0a6', map: '#9aa0a6' },
     { id: 'wrought-iron', group: 'Fences', name: 'Wrought iron', kind: 'bars', height: 1.4, width: 0.06, post: 2.4, color: '#1d1f22', map: '#2a2c30' },

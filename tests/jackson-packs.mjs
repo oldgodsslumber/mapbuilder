@@ -1,0 +1,131 @@
+// The Jackson Hole packs (JACKSON_HOLE_PLAN.md). Jackson Town: every zone builds only the pack's
+// own types; the Western stores have false fronts and covered boardwalks, wall to wall; the
+// cabins are log. The Rocky Mountain trees and the buck-and-rail fence. An older map picks the
+// pack up when it is opened.
+import { boot } from './harness.mjs';
+const t = await boot('jackson-packs');
+const { page, open, shot, check } = t;
+const W = (fn, arg) => page.evaluate(fn, arg);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await open();
+await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+
+const PACKS = ['jh-town'];
+const ZONES = [['residential', 'estate'], ['residential', 'low'], ['residential', 'medium'], ['residential', 'high'], ['commercial', 'low'], ['commercial', 'medium'], ['commercial', 'high'], ['office', 'low'], ['office', 'medium'], ['office', 'high'], ['industrial', 'low'], ['industrial', 'medium'], ['industrial', 'high']];
+// one street per zone: streets run east-west 140 m apart
+await W(({ PACKS, ZONES }) => {
+  const w = MB.doc.newWorld('jackson');
+  w.meta.baseBiome = 'jh-town';
+  MB.doc.load(w);
+  const R = MB.roads, streets = [];
+  MB.doc.transact('map', () => {
+    PACKS.forEach((p, pi) => ZONES.forEach((z, zi) => {
+      const x0 = -300 + pi * 600, y = 900 - zi * 140;
+      R.addRoad({ kind: 'free', x: x0, y }, { kind: 'free', x: x0 + 420, y }, null, 'residential-street');
+      streets.push({ pack: p, use: z[0], density: z[1], x: x0 + 210, y });
+    }));
+  });
+  const segs = MB.doc.list('roads.segments');
+  MB.doc.transact('zones', () => {
+    for (const s of streets) {
+      const seg = segs.find((g) => { const p = MB.roads.geo(g).poly; return Math.abs(p[0][1] - s.y) < 1 && Math.abs((p[0][0] + p[p.length - 1][0]) / 2 - s.x) < 1; });
+      s.seg = seg.id;
+      for (const side of [1, -1]) MB.zones.setZone(seg.id, side, s.use, s.density, { biome: s.pack });
+    }
+  });
+  // a buck-and-rail fence along a field south of the streets, and a stand of the new trees by it
+  MB.doc.transact('fence', () => {
+    MB.doc.add('fences', { id: 'fe-buck', points: [[-300, -1000], [-200, -1000], [-150, -1040]], style: 'buck-and-rail' });
+    const sp = ['lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir', 'quaking-aspen', 'narrowleaf-cottonwood', 'willow'];
+    sp.forEach((s, i) => { for (let j = 0; j < 3; j++) MB.doc.add('trees', { id: 'tr-' + s + j, x: -296 + i * 13 + j * 3.5, y: -1012 - j * 4, species: s }); });
+  });
+  window.__streets = streets;
+}, { PACKS, ZONES });
+await sleep(2500);
+
+const got = await W(() => {
+  const D = MB.doc, B = MB.buildings, out = [];
+  for (const s of window.__streets) {
+    const zs = new Set(D.list('zones').filter((z) => z.segment === s.seg).map((z) => z.id));
+    const bs = D.list('buildings').filter((b) => { const l = D.get('lots', b.lot); return l && zs.has(l.zone); });
+    out.push({
+      pack: s.pack, zone: s.use + '/' + s.density, n: bs.length,
+      types: [...new Set(bs.map((b) => b.buildingType))],
+      own: bs.every((b) => (B.type(b.buildingType).fills || []).some((f) => f.biome === s.pack)),
+      floors: bs.map((b) => b.resolved && b.resolved.floors).filter(Boolean),
+    });
+  }
+  return out;
+});
+for (const g of got) console.log(g.pack.padEnd(10), g.zone.padEnd(20), String(g.n).padStart(4), g.own ? 'own ' : 'MIX ', g.types.join(', '), '| floors', Math.min(...g.floors) + '-' + Math.max(...g.floors));
+check('every zone of Jackson Town has buildings', got.every((g) => g.n > 0), got.filter((g) => !g.n).map((g) => g.zone));
+check('every building in a Jackson Town zone is one of the pack\'s own types', got.every((g) => g.own), got.filter((g) => !g.own).map((g) => g.zone + ': ' + g.types.join(',')));
+check('Jackson Town stays low: three storeys at most', got.every((g) => Math.max(...g.floors) <= 3), got.map((g) => Math.max(...g.floors)));
+
+const west = await W(() => {
+  const D = MB.doc, B = MB.buildings, Y = MB.yard, o = { stores: 0, falseFront: 0, boardwalk: 0, touching: 0, cabins: 0, log: 0 };
+  const stores = D.list('buildings').filter((b) => B.type(b.buildingType).falseFront && b.resolved);
+  for (const b of stores) {
+    o.stores++;
+    o.falseFront++;
+    if (Y.porches(b).front === 'boardwalk') o.boardwalk++;
+    const fp = b.resolved.footprint;
+    if (D.list('buildings').some((c) => c !== b && c.resolved && B.type(c.buildingType).streetWall && c.resolved.footprint.some((p) => fp.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3)))) o.touching++;
+  }
+  for (const b of D.list('buildings')) if (b.buildingType === 'jht-log-cabin' && b.resolved) { o.cabins++; if (b.resolved.wallMaterial === 'log') o.log++; }
+  return o;
+});
+check('the Western stores have false fronts and covered boardwalks', west.stores > 20 && west.boardwalk / west.stores > 0.9, west);
+check('the Western stores stand wall to wall', west.touching / west.stores > 0.75, west);
+check('the cabins are log', west.cabins > 5 && west.log === west.cabins, west);
+
+const kit = await W(() => {
+  const sp = MB.trees.SPECIES.map((s) => s.id);
+  const pack = MB.defaults.styleLibrary().biomes.find((b) => b.id === 'jh-town');
+  MB.treegen.forceAll = true;
+  let street;
+  try { street = MB.treegen.inBox([-400, -100, 300, 1000]).filter((t) => t.src && t.src.source === 'road'); } finally { MB.treegen.forceAll = false; }
+  return {
+    species: ['lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir', 'quaking-aspen', 'narrowleaf-cottonwood', 'willow'].filter((s) => !sp.includes(s)),
+    packTrees: pack.treeSpecies.map((x) => x.v),
+    streetSpecies: [...new Set(street.map((t) => t.species))],
+    fence: !!MB.fences.TYPES.find((f) => f.id === 'buck-and-rail' && f.kind === 'buck'),
+  };
+});
+check('the Rocky Mountain trees are all there', !kit.species.length, kit.species);
+check('Jackson Town plants its own street trees', kit.streetSpecies.length > 0 && kit.streetSpecies.every((s) => kit.packTrees.includes(s)), kit);
+check('the buck-and-rail fence is a fence design', kit.fence, kit);
+
+// pictures: the Western main street, the cabins, and the fence with the trees
+await W(() => { MB.view3d.setMode('full'); });
+for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+const views = [['cabins', -90, 760, 70, 160, -24], ['town', -90, 340, 220, 160, -22], ['fence', -240, -1010, 26, 10, -10, 1]];
+const store = await W(() => {
+  const b = MB.doc.list('buildings').find((x) => x.buildingType === 'jht-false-front' && x.resolved && x.resolved.frontDir && MB.yard.porches(x).front === 'boardwalk');
+  if (!b) return null;
+  const r = b.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir, dep = Math.max(...r.footprint.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
+  return [c[0] + fd[0] * (dep + 3), c[1] + fd[1] * (dep + 3), 26, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 30, -8, 3];
+});
+if (store) views.push(['main-street', ...store]);
+for (const [name, x, y, d, yaw, pitch, lift] of views) {
+  await W(([x, y, d, yaw, pitch, lift]) => {
+    MB.view3d.lookAt(x, y, d, yaw, pitch);
+    if (lift) MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + lift }));
+  }, [x, y, d, yaw, pitch, lift]);
+  for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(400);
+  await shot('jackson-' + name + '.png');
+}
+
+// an older map opened now picks the pack up
+const mig = await W(() => {
+  const w = MB.doc.newWorld('old');
+  w.version = 39;
+  w.styleLibrary.biomes = w.styleLibrary.biomes.filter((b) => !b.id.startsWith('jh-'));
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !/^jh[a-z]?-/.test(t.id));
+  w.styleLibrary.autoZonePresets = (w.styleLibrary.autoZonePresets || []).filter((p) => !/^jh-/.test(p.id));
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w)));
+  return { biomes: m.styleLibrary.biomes.filter((b) => b.id.startsWith('jh-')).length, types: m.styleLibrary.buildingTypes.filter((t) => /^jh[a-z]?-/.test(t.id)).length, presets: m.styleLibrary.autoZonePresets.filter((p) => /^jh-/.test(p.id)).length, version: m.version };
+});
+check('a map from before the Jackson packs gets Jackson Town and its types', mig.biomes >= 1 && mig.types >= 14 && mig.presets >= 2 && mig.version >= 40, mig);
+await t.done();

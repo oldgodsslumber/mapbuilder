@@ -243,6 +243,12 @@
             row('L-shaped', ui.num(Math.round((t.notch || 0) * 100), { min: 0, max: 100, step: 5 }, (v) => set({ notch: U.clamp(v || 0, 0, 100) / 100 })), '% of buildings get a corner notch'),
             row('Built as', ui.select(MB.buildings.character(t), MB.defaults.vocab.characters, (v) => set({ character: v }))),
             row('Tower', check('Step the upper floors back', t.stepBack, (on) => set({ stepBack: on }))),
+            t.stepBack ? row('Setbacks', ui.num(Array.isArray(t.tiers) && t.tiers.length ? t.tiers.length : 1, { min: 1, max: 5, step: 1 }, (v) => {
+              // n setbacks, spread evenly up the top two thirds of the tower
+              const n = U.clamp(Math.round(v || 1), 1, 5);
+              set({ tiers: n === 1 ? null : Array.from({ length: n }, (_, i) => [Math.round((0.3 + (0.58 * i) / (n - 1)) * 100) / 100, 3]) });
+            }), 'steps in a tower of ten floors or more') : null,
+            row('Cast-iron front', check('Columns and tall glass up the street front', !!t.castIron, (on) => set({ castIron: on }))),
             pair('yardTrees', { min: 0, max: 12, step: 1 }, 'fewest / most per lot', 'Yard trees'))),
         section('Auto-fill', h('div', { class: 'note' }, 'Zones that fill with this type. A zone picks among every type listed for its use and density, by weight. A fill tied to one regional pack takes over there: where a pack has fills of its own, only those are used.'),
           h('div', { class: 'wlist' }, fills.map((f, i) => h('div', { class: 'wrow' },

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 38;
+  const VERSION = 40;
   const HISTORY_LIMIT = 300;
 
   const D = (MB.doc = { world: null, VERSION });
@@ -85,6 +85,38 @@
     // as garden-apartment complexes or townhome communities, and a run too short for either
     // becomes a walk-up with its own parking lot. Lots are laid out again and housing picks its
     // types again.
+    // 39 -> 40: the Jackson Hole packs (Jackson Town first), their building types and auto-zone
+    // presets. Nothing in the map uses them yet, so nothing is laid out again.
+    39(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes) || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary(), packs = MB.defaults.jacksonPacks;
+      for (const b of d.biomes) if (packs.includes(b.id) && !lib.biomes.some((x) => x.id === b.id)) lib.biomes.push(b);
+      for (const t of d.buildingTypes) if ((t.fills || []).some((f) => packs.includes(f.biome)) && !lib.buildingTypes.some((x) => x.id === t.id)) lib.buildingTypes.push(t);
+      if (Array.isArray(lib.autoZonePresets)) for (const p of d.autoZonePresets) if (packs.includes(p.biome) && !lib.autoZonePresets.some((x) => x.id === p.id)) lib.autoZonePresets.push(p);
+    },
+    // 38 -> 39: Manhattan's stepped towers, Art Deco crowns and cast-iron fronts. The New York types
+    // as they were built in take the new fields (tiers, castIron, odds.decoCrown) where they have
+    // none of their own, and buildings of those types are resolved again.
+    38(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const touched = new Set();
+      for (const d of MB.defaults.styleLibrary().buildingTypes) {
+        if (!/^ny[cot]-/.test(d.id)) continue;
+        const t = lib.buildingTypes.find((x) => x.id === d.id);
+        if (!t) continue;
+        for (const k of ['tiers', 'castIron']) if (d[k] != null && t[k] == null) {
+          t[k] = JSON.parse(JSON.stringify(d[k]));
+          touched.add(t.id);
+        }
+        if (d.odds && d.odds.decoCrown != null && !(t.odds && t.odds.decoCrown != null)) {
+          t.odds = Object.assign({}, t.odds || {}, { decoCrown: d.odds.decoCrown });
+          touched.add(t.id);
+        }
+      }
+      if ((w.buildings || []).some((b) => touched.has(b.buildingType))) w.pendingRelook = true;
+    },
     // 37 -> 38: the Outer Boroughs' garage-under rows and semi-detached houses (types nyo-garage-row
     // and nyo-semi-detached), for zones laid out from now on; the buildings already there stay.
     37(w) {

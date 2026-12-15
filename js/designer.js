@@ -33,7 +33,7 @@
     Round: { pts: [[0, -8], [8, 0], [0, 8], [-8, 0]], bulges: [0, 1, 2, 3].map((i) => [i, U.r2(8 - 8 / Math.SQRT2)]) },
     'Bow front': { pts: [[-9, -6], [9, -6], [9, 6], [-9, 6]], bulges: [[0, 2.5]] },
   };
-  const FEATURES = [['cupola', 'Cupola'], ['portico', 'Columned porch at each door'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units'], ['fire-escape', 'Fire escape'], ['water-tower', 'Water tower']];
+  const FEATURES = [['cupola', 'Cupola'], ['portico', 'Columned porch at each door'], ['chimney', 'Chimney'], ['ac-units', 'Rooftop units'], ['fire-escape', 'Fire escape'], ['water-tower', 'Water tower'], ['deco-crown', 'Art Deco crown']];
   const pretty = ui.pretty;
   const opts = (kind) => vocab[kind].map((v) => [v, pretty(v)]);
   const r1 = (v) => Math.round(v * 10) / 10;

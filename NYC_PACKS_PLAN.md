@@ -149,5 +149,13 @@ brick. Outer Boroughs front yards fenced in chain-link and wrought iron (rows to
 now and then a low iron fence. The El: a subway viaduct stays steel girders however long it runs
 down an avenue (a truss only for a long crossing over water); shops line the avenue under it.
 
-Not yet:
-garage-under rows, el shops, semi-detached pairs (D); multiple setbacks, cast-iron fronts (E).
+Phase E (2026-12-14, save version 39): Manhattan's skyline. type.tiers is a list of [fraction of
+the floors, inset in metres], one setback each, for a tower with stepBack on (plain stepBack is one
+step at 60%); `nyt-setback-tower` steps three times, `nyt-deco-tower` four. The Style Library sets
+the number of setbacks. The `deco-crown` feature (odds.decoCrown, Deco towers 0.9): three or four
+more short blocks above the roof, slit windows up their faces and a metal band round each, and a
+mast. type.castIron (the cast-iron store and loft): the street front is a column between every bay
+the full height of the wall, an entablature across each floor, and tall wide sash between, painted
+mostly cream and stone.
+
+All five phases are built.

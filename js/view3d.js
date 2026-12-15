@@ -3011,14 +3011,31 @@
       return;
     }
     let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : lift ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
-    if (type.stepBack && r.floors >= 10 && !rules) {
-      // towers step in for their upper floors
-      const cut = Math.round(r.floors * 0.6), inner = P.offset([{ polygon: fp }], -Math.min(4, Math.sqrt(Math.abs(P.area(fp))) * 0.14));
-      if (inner.length && inner[0].polygon.length >= 3) {
+    // Towers step in for their upper floors: type.tiers is [[fraction of the floors, inset in metres], ...],
+    // one setback per entry (a 1916-zoning wedding cake), when type.stepBack is on; without tiers
+    // it is one step at 60%.
+    const tiers = !rules && r.floors >= 10 && type.stepBack ? (Array.isArray(type.tiers) && type.tiers.length ? type.tiers : [[0.6, 4]]) : null;
+    if (tiers) {
+      let poly = fp, from = 0, base = z0;
+      const parts = [];
+      for (const [frac, inset] of tiers.slice().sort((x, y) => x[0] - y[0])) {
+        const cut = Math.round(r.floors * frac);
+        if (cut <= from || cut >= r.floors) continue;
+        const step = Math.min(inset, Math.sqrt(Math.abs(P.area(poly))) * 0.14);
+        if (step < 0.5) break;
+        const inner = P.offset([{ polygon: poly }], -step);
+        if (!inner.length || inner[0].polygon.length < 3 || Math.abs(P.area(inner[0].polygon)) < 60) break;
         const zc = z0 + cut * fh;
-        cap(geo, fp, zc, shadeRgb(roofCol, 0.9));
-        if (!lowDetail) cornice(geo, fp, zc, 'glass', 'band', trim); // a slim coping along the setback
-        body = [{ poly: fp, a: z0 - 1.6, b: zc, floors: cut, base: z0 }, { poly: ccw(inner[0].polygon), a: zc, b: top, floors: r.floors - cut, base: zc }];
+        cap(geo, poly, zc, shadeRgb(roofCol, 0.9));
+        if (!lowDetail) cornice(geo, poly, zc, 'glass', 'band', trim); // a slim coping along the setback
+        parts.push({ poly, a: parts.length ? base : body[0].a, b: zc, floors: cut - from, base });
+        poly = ccw(inner[0].polygon);
+        from = cut;
+        base = zc;
+      }
+      if (parts.length) {
+        parts.push({ poly, a: base, b: top, floors: r.floors - from, base });
+        body = parts;
       }
     }
     const sidingRow = rowV(r.wallMaterial);
@@ -3028,6 +3045,7 @@
     if (!lowDetail) {
       // clapboard and shingle get corner boards; shops and blocks of two storeys or more a belt
       // course where the ground floor ends
+      if (wc === 'siding' && /log/.test(r.wallMaterial || '')) for (const part of body) logCorners(geo, part.poly, part !== body[0] ? part.a : lift ? z0 + 0.24 : z0 + 0.1, part.b - 0.05, shadeRgb(wallCol, 0.92));
       if (wc === 'siding' && !/log/.test(r.wallMaterial || '')) for (const part of body) cornerBoards(geo, part.poly, part !== body[0] || (b._sec && b._lift > 0) ? part.a : lift ? z0 + 0.24 : z0 + 0.4, part.b - 0.02, trim);
       if ((fk === 'shop' || fk === 'block' || storefront) && r.floors >= 2 && wc !== 'glass') band(geo, body[0].poly, z0 + fh - 0.08, z0 + fh + 0.12, 0.045, wc === 'masonry' ? col(STONE_TRIM) : trim);
     }
@@ -3066,6 +3084,7 @@
         geo.box(c[0], top + 0.7, -c[1], 1.1, 0.6, 0.8, 0.3, col(0x9aa0a6));
       }
       if (r.features.includes('water-tower') && !b._sec) peak = Math.max(peak, waterTower(geo, b, r, roofPoly, top + 0.12));
+      if (r.features.includes('deco-crown') && !b._sec) peak = Math.max(peak, decoCrown(geo, b, roofPoly, top + lip, wallCol, trim));
     } else if (r.features.includes('chimney') && r.ridge) {
       const p = [r.ridge[0][0] * 0.7 + r.ridge[1][0] * 0.3, r.ridge[0][1] * 0.7 + r.ridge[1][1] * 0.3];
       chimney(geo, b, r, p, top, peak, wallCol);
@@ -3099,6 +3118,33 @@
       const q = [pc(-o, -o), pc(o, -o), pc(o, o), pc(-o, o)], apex = [c[0], yTop + s * 1.5, -c[1]];
       for (let i = 0; i < 4; i++) geo.tri(q[i], q[(i + 1) % 4], apex, i % 2 ? shadeRgb(roofCol, 0.85) : roofCol);
       peak = yTop + s * 1.5;
+    }
+    if (type.falseFront && !rules && !b._sec) {
+      // a Western false front (type.falseFront): the street wall carried up square past the gable
+      // behind it, so the store looks bigger and has room for its name; some step down at the ends
+      const fi = frontWallOf(fp, r.frontDir);
+      if (fi >= 0) {
+        const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
+        const fr = B.rng(b.seed, 'false-front'), zt = Math.max(peak, top + 1.6) + 0.5 + fr() * 0.6, stepped = fr() < 0.4 && len > 7;
+        const at = (d, o) => [p[0] + tx * d + nx * o, p[1] + ty * d + ny * o];
+        const slabK = shadeRgb(wallCol, 0.97);
+        const put = (d0, d1, za, zb, o, hd, k) => {
+          const c = at((d0 + d1) / 2, o);
+          geo.box(c[0], (za + zb) / 2, -c[1], (d1 - d0) / 2, (zb - za) / 2, hd, ang, k);
+        };
+        const sh = stepped ? Math.min(2.2, len * 0.2) : 0, zs = zt - (stepped ? 0.8 : 0);
+        // (thick enough to stand out past the gable's eave, which would otherwise poke through it)
+        put(sh, len - sh, top - 0.05, zt, 0.32, 0.36, slabK);
+        if (stepped) for (const [d0, d1] of [[0, sh], [len - sh, len]]) put(d0, d1, top - 0.05, zs, 0.32, 0.36, slabK);
+        if (!lowDetail) {
+          // a cap moulding along the top of each part, and a board across where the store's name goes
+          put(sh - 0.1, len - sh + 0.1, zt - 0.06, zt + 0.16, 0.38, 0.42, trim);
+          if (stepped) for (const [d0, d1] of [[-0.08, sh + 0.04], [len - sh - 0.04, len + 0.08]]) put(d0, d1, zs - 0.06, zs + 0.14, 0.38, 0.42, trim);
+          put(Math.max(0.4, sh * 0.6), len - Math.max(0.4, sh * 0.6), top + 0.3, top + 0.42, 0.7, 0.05, trim);
+        }
+        peak = Math.max(peak, zt + 0.16);
+      }
     }
     if (!rules && !b._sec) {
       const fi = frontWallOf(fp, r.frontDir);
@@ -3340,6 +3386,8 @@
     const shopDoorK = oldShop ? col(SHOP_DOOR_PAINT[Math.floor(shopRng() * SHOP_DOOR_PAINT.length)]) : col(0x8b8e94);
     // a row of shops (r.shops): each shop's ground-floor glass carries its own trade (TRADE_USE above)
     let useOver = null;
+    // a cast-iron front's paint: mostly the cream and stone it was cast to look like
+    const castFront = !rules && !!type.castIron, castK = castFront ? col(B.pick(B.rng(b.seed, 'cast-iron'), [{ v: 0xe6dfcc, w: 3 }, { v: 0xd2cdc2, w: 2 }, { v: 0xd8cab0, w: 2 }, { v: 0x4e5a4c, w: 1 }, { v: 0x3a3c40, w: 1 }])) : null;
     const panesFor = (sp, style) => (sp === WINDOWS.storefront ? (transom ? [0, 0, 1] : null) : PANES[style] || null);
     for (const part of body) {
       const poly = part.poly, lower = part === body[0];
@@ -3473,14 +3521,33 @@
           }
           if (ground && (kind === 'shop' || ((shopfront || TRADE_FRONTS.includes(chr)) && role === 'front') || (kind === 'band' && role === 'front' && part.floors >= 6))) sp = WINDOWS.storefront;
           else if (kind === 'shop') continue; // a shop's upper wall is its sign band
-          const wh = Math.min(sp[1], fh - 0.5), ww = Math.min(sp[0], plan.pitch - 0.35);
+          // a cast-iron front (type.castIron) is nearly all glass: tall wide sash between its columns
+          const cf = castFront && role === 'front' && sp !== WINDOWS.storefront;
+          const wh = cf ? fh - 1.2 : Math.min(sp[1], fh - 0.5), ww = cf ? Math.max(Math.min(sp[0], plan.pitch - 0.35), Math.min(plan.pitch - 0.7, 2.4)) : Math.min(sp[0], plan.pitch - 0.35);
           if (ww < 0.4) continue;
-          if (sp === WINDOWS.storefront) zc = part.base + f * fh + wh / 2 + 0.35;
+          if (cf) zc = part.base + f * fh + 0.55 + wh / 2;
+          else if (sp === WINDOWS.storefront) zc = part.base + f * fh + wh / 2 + 0.35;
           else if (B.BOATS.includes(chr) && f === 0) zc = part.base + Math.min(fh * 0.55, 1.0 + wh / 2); // a shed's windows at eye height, not up under its tall eaves
           const pn = panesFor(sp, r.windowStyle);
           for (const d of plan.cols) {
             if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
             at(d, zc, ww, wh, glass, null, false, undefined, pn && pn[2] ? [ww > 2.2 ? 2 : 1, 0, 1] : pn);
+          }
+        }
+        if (castFront && role === 'front' && !lowDetail && plan.cols.length) {
+          // the cast-iron front itself: a column between each bay, the full height of the wall, and an
+          // entablature across at every floor
+          const ang = Math.atan2(-ty, tx), ox = nx * 0.12, oy = ny * 0.12, pitch = plan.pitch;
+          const stops = [plan.cols[0] - pitch / 2];
+          for (let k = 0; k < plan.cols.length; k++) stops.push(k + 1 < plan.cols.length ? (plan.cols[k] + plan.cols[k + 1]) / 2 : plan.cols[k] + pitch / 2);
+          for (const d0 of stops) {
+            const d = U.clamp(d0, 0.25, len - 0.25);
+            geo.box(a[0] + tx * d + ox, part.base + H / 2, -(a[1] + ty * d + oy), 0.22, H / 2, 0.12, ang, castK);
+            geo.box(a[0] + tx * d + ox * 1.4, part.base + 0.3, -(a[1] + ty * d + oy * 1.4), 0.3, 0.3, 0.16, ang, shadeRgb(castK, 0.85)); // its plinth
+          }
+          for (let f = 1; f <= part.floors; f++) {
+            const zf = part.base + f * fh - (f === part.floors ? 0.2 : 0.3);
+            geo.box(a[0] + tx * len / 2 + ox, zf, -(a[1] + ty * len / 2 + oy), len / 2, f === 1 ? 0.3 : 0.2, 0.13, ang, shadeRgb(castK, 0.95));
           }
         }
       }
@@ -3556,6 +3623,25 @@
     capRing(geo, ring, poly, za, shadeRgb(k, 0.78));
   }
   // a board down each outside corner of a sided wall
+  // A log building's corners: the logs of each wall run on past the corner, the two walls' logs
+  // crossing a half-log apart (saddle-notched), the ends showing their lighter cut grain.
+  function logCorners(geo, poly, za, zb, k) {
+    if (zb - za < 0.5) return;
+    const n = poly.length, lh = 0.3, end = shadeRgb(k, 1.25);
+    for (let i = 0; i < n; i++) {
+      const a = poly[(i + n - 1) % n], c = poly[i], d = poly[(i + 1) % n];
+      const turn = (c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0]);
+      if (turn <= 0) continue;
+      const la = Math.hypot(c[0] - a[0], c[1] - a[1]), ld = Math.hypot(d[0] - c[0], d[1] - c[1]);
+      if (la < 1.5 || ld < 1.5 || turn / (la * ld) < 0.34) continue;
+      const ux = (c[0] - a[0]) / la, uy = (c[1] - a[1]) / la, vx = (c[0] - d[0]) / ld, vy = (c[1] - d[1]) / ld;
+      for (let z = za + lh / 2, j = 0; z < zb - lh * 0.4; z += lh / 2, j++) {
+        const [dx, dy] = j % 2 ? [vx, vy] : [ux, uy];
+        geo.box(c[0] + dx * 0.16, z, -(c[1] + dy * 0.16), 0.3, lh * 0.42, 0.15, Math.atan2(-dy, dx), k);
+        geo.box(c[0] + dx * 0.465, z, -(c[1] + dy * 0.465), 0.01, lh * 0.38, 0.13, Math.atan2(-dy, dx), end); // the cut end
+      }
+    }
+  }
   function cornerBoards(geo, poly, za, zb, k) {
     if (zb - za < 0.5) return;
     const n = poly.length;
@@ -3634,6 +3720,41 @@
   // A rooftop water tank: a cedar barrel bound with steel hoops under a cone roof, on a steel stand,
   // toward the back of the roof. Returns the height of its tip.
   const CEDAR = [[0x6e5a45, 3], [0x7d6a52, 2], [0x5e4e3e, 2], [0x8a7a66, 1]];
+  // An Art Deco tower's crown: a few more setbacks, each a short block with slit windows up its
+  // faces and a bright metal band at the top, and a mast to finish. Returns the top of the mast.
+  function decoCrown(geo, b, poly, zr, wallCol, trim) {
+    const rng = B.rng(b.seed, 'deco-crown'), metal = col(B.pick(rng, [{ v: 0xc9ccd1, w: 3 }, { v: 0xb08d57, w: 1 }]));
+    let p = poly, z = zr;
+    const steps = 3 + (rng() < 0.5 ? 1 : 0);
+    for (let i = 0; i < steps; i++) {
+      const size = Math.sqrt(Math.abs(P.area(p)));
+      const inner = P.offset([{ polygon: p }], -Math.max(1, size * 0.17));
+      if (!inner.length || inner[0].polygon.length < 3 || Math.abs(P.area(inner[0].polygon)) < 9) break;
+      p = ccw(inner[0].polygon);
+      const h = (2.6 + rng() * 1.6) * (1 - i * 0.12), k = i % 2 ? shadeRgb(wallCol, 0.94) : wallCol;
+      walls(geo, p, z - 0.05, z + h, k);
+      if (!lowDetail) {
+        // tall dark slits up each face: the crown's narrow windows between its piers
+        for (let j = 0; j < p.length; j++) {
+          const q0 = p[j], q1 = p[(j + 1) % p.length], len = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
+          if (len < 2) continue;
+          const tx = (q1[0] - q0[0]) / len, ty = (q1[1] - q0[1]) / len, ang = Math.atan2(-ty, tx), n = Math.max(1, Math.floor(len / 1.6));
+          for (let m = 1; m < n; m++) {
+            const d = (len * m) / n;
+            geo.box(q0[0] + tx * d + ty * 0.04, z + h * 0.45, -(q0[1] + ty * d - tx * 0.04), 0.32, h * 0.32, 0.03, ang, shadeRgb(k, 0.55));
+          }
+        }
+        band(geo, p, z + h - 0.35, z + h, 0.06, metal);
+      }
+      cap(geo, p, z + h, shadeRgb(wallCol, 0.9));
+      z += h;
+    }
+    const c = P.centroid(p), mh = 7 + rng() * 9;
+    cyl(geo, c[0], c[1], z, z + mh * 0.3, 0.95, 10, metal, metal); // the mast's drum
+    cyl(geo, c[0], c[1], z + mh * 0.3, z + mh * 0.55, 0.55, 10, metal, metal);
+    cyl(geo, c[0], c[1], z + mh * 0.55, z + mh, 0.18, 6, metal, metal);
+    return z + mh;
+  }
   function waterTower(geo, b, r, poly, zr) {
     const rng = B.rng(b.seed, 'water-tower'), wood = col(B.pick(rng, CEDAR.map(([v, w]) => ({ v, w }))));
     const steel = col(0x2a2c30), size = Math.sqrt(Math.abs(P.area(poly)));
@@ -4295,7 +4416,19 @@
 
   // ---- trees ---------------------------------------------------------------------------------
 
-  const CONIFER = new Set(['pitch-pine', 'douglas-fir', 'cedar', 'balsam-fir']);
+  const CONIFER = new Set(['pitch-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir']);
+  // species drawn as one of the shared crowns but in their own proportions: trunk (how much of the
+  // trunk is bare, times the usual), h (crown height) and w (crown width), each times the usual.
+  // A lodgepole is a tall bare pole with a short narrow crown; a subalpine fir a narrow spire.
+  const TREE_FORM = {
+    'lodgepole-pine': { trunk: 2.6, h: 0.75, w: 0.62 },
+    'subalpine-fir': { trunk: 0.4, h: 1.35, w: 0.55 },
+    'engelmann-spruce': { trunk: 0.6, h: 1.2, w: 0.78 },
+    'blue-spruce': { trunk: 0.5, h: 1.05, w: 0.95 },
+    'quaking-aspen': { trunk: 1.1, h: 0.95, w: 0.78 },
+    'narrowleaf-cottonwood': { trunk: 1.1, h: 1.25, w: 0.72 },
+    willow: { h: 1.1, w: 1.2 },
+  };
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
   let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)
@@ -4424,8 +4557,8 @@
     }
     return k;
   }
-  const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38, apple: 0x5a4636, 'london-plane': 0xa8a08a, 'pin-oak': 0x4f4034, ginkgo: 0x6a5f52 };
-  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' ? 'birch' : 'maple');
+  const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38, apple: 0x5a4636, 'london-plane': 0xa8a08a, 'pin-oak': 0x4f4034, ginkgo: 0x6a5f52, 'quaking-aspen': 0xd9dccd, 'lodgepole-pine': 0x7a5a44, 'narrowleaf-cottonwood': 0x766a5c };
+  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' || t.species === 'quaking-aspen' ? 'birch' : 'maple');
   const spHashes = new Map();
   function spHash(id) {
     let h = spHashes.get(id);
@@ -4509,9 +4642,10 @@
         const conifer = CONIFER.has(t.species), palm = t.species === 'palm';
         const shrub = !!sp.shrub;
         const kind = kindOf.get(t), birch = kind === 'birch', oak = kind === 'oak';
-        const trunkH = shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55;
-        const crownH = (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
-        const crownW = crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv);
+        const form = TREE_FORM[t.species] || {};
+        const trunkH = (form.trunk || 1) * (shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55);
+        const crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
+        const crownW = (form.w || 1) * crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv);
         q.setFromAxisAngle(yAxis, (t.x * 12.9898 + t.y * 78.233) % 6.283);
         ps.set(t.x, z - 0.1, -t.y);
         const tw = shrub ? 0.4 : Math.max(1, crown * 0.28) * (birch ? 0.6 : oak ? 1.2 : 1), bark = barks[t.species] || barkDef;
@@ -6633,8 +6767,8 @@
 
   // A straight piece between two ground points: `wb` wide at the bottom, `wt` at the top, from
   // a0 (b0) to a1 (b1) metres above the ground at its A (B) end. A and B are {x, y, z}.
-  function slab(geo, A, B, nx, ny, wb, wt, a0, a1, b0, b1, k, kTop, caps) {
-    const P = (p, side, w, hgt) => w3(p.x + nx * side * (w / 2), p.y + ny * side * (w / 2), p.z + hgt);
+  function slab(geo, A, B, nx, ny, wb, wt, a0, a1, b0, b1, k, kTop, caps, off = 0) {
+    const P = (p, side, w, hgt) => w3(p.x + nx * (side * (w / 2) + off), p.y + ny * (side * (w / 2) + off), p.z + hgt);
     for (const s of [1, -1]) geo.quad(P(A, s, wb, a0), P(B, s, wb, b0), P(B, s, wt, b1), P(A, s, wt, a1), k);
     geo.quad(P(A, 1, wt, a1), P(B, 1, wt, b1), P(B, -1, wt, b1), P(A, -1, wt, a1), kTop || k);
     if (caps) {
@@ -6656,7 +6790,7 @@
     const geo = new Geo(), mesh = new Geo(), bloomGeo = new Geo();
     bloomGeo.anc = []; // a flowering hedge's blooms give way to the close level's flowers (js/closeup.js)
     geo.inst = {}; // pickets, posts, rails: placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
-    const steel = col(0x8f949a), stand = objectStander();
+    const steel = col(0x8f949a), stand = objectStander(), beamBar = beam;
     for (const f of tileItems || allFences()) {
       if (!f.points || f.points.length < 2) continue;
       const t = Fe.type(f), h = Fe.height(f), k = col(t.color), w = t.width;
@@ -6713,6 +6847,7 @@
         const at = (A, B, u, off, hgt) => w3(A.x + (B.x - A.x) * u + nx * off, A.y + (B.y - A.y) * u + ny * off, A.z + (B.z - A.z) * u + hgt);
         const post = (A, half, hgt, kk) => geo.box(A.x, A.z + hgt / 2 - 0.1, -A.y, half, hgt / 2 + 0.1, half, ang, kk);
         const beam = (A, B, hc, thick, deep, kk) => slab(geo, A, B, nx, ny, thick, thick, hc - deep / 2, hc + deep / 2, hc - deep / 2, hc + deep / 2, kk);
+        const beam3 = (a, b, wd, ht, kk) => beamBar(geo, a, b, wd, ht, kk);
         for (let i = 0; i < n; i++, idx++) {
           const A = st[i], B = st[i + 1], bay = len / n;
           if (solid) {
@@ -6757,6 +6892,17 @@
             const rails = t.rails || 2;
             for (let j = 0; j < rails; j++) beam(A, B, h * (0.32 + (0.6 * j) / Math.max(1, rails - 1)), 0.06, 0.11, shadeRgb(k, 0.92 + (j % 2) * 0.1));
             post(A, 0.075, h + 0.05, shadeRgb(k, 0.85));
+          } else if (t.kind === 'buck') {
+            // buck-and-rail (the West's fence where posts can't be dug in): at each bay an X of two
+            // leaning legs across the line, and rails along one side of the legs, the top one in the
+            // crotch of the X
+            const X = (P0, off, hgt) => [P0.x + nx * off, P0.y + ny * off, P0.z + hgt];
+            const kl = shadeRgb(k, 0.86);
+            beam3(X(A, 0.62, 0), X(A, -0.3, h + 0.28), 0.1, 0.1, kl);
+            beam3(X(A, -0.62, 0), X(A, 0.3, h + 0.28), 0.1, 0.1, kl);
+            for (const [off, hc] of [[0, h * 0.97], [0.3, h * 0.66], [0.45, h * 0.4], [0.56, h * 0.16]]) {
+              slab(geo, A, B, nx, ny, 0.06, 0.06, hc - 0.05, hc + 0.05, hc - 0.05, hc + 0.05, shadeRgb(k, 0.94 + (idx % 2) * 0.08), null, false, off);
+            }
           } else if (t.kind === 'mesh') {
             beam(A, B, h, 0.04, 0.04, steel);
             post(A, 0.03, h + 0.04, steel);
@@ -6775,7 +6921,9 @@
         }
         // the far end: a last post for an open fence, a filled corner for a wall or hedge
         const E = st[n], lastSeg = s === f.points.length - 2;
-        if (!solid) post(E, t.kind === 'mesh' ? 0.03 : t.kind === 'bars' ? 0.04 : 0.06, h + 0.1, t.kind === 'mesh' ? steel : shadeRgb(k, 0.85));
+        if (t.kind === 'buck') {
+          if (lastSeg) for (const sd of [1, -1]) beamBar(geo, [E.x + nx * 0.62 * sd, E.y + ny * 0.62 * sd, E.z], [E.x - nx * 0.3 * sd, E.y - ny * 0.3 * sd, E.z + h + 0.28], 0.1, 0.1, shadeRgb(k, 0.86));
+        } else if (!solid) post(E, t.kind === 'mesh' ? 0.03 : t.kind === 'bars' ? 0.04 : 0.06, h + 0.1, t.kind === 'mesh' ? steel : shadeRgb(k, 0.85));
         else if (!lastSeg) geo.box(E.x, E.z + h / 2 - 0.05, -E.y, (w * 0.86) / 2, h / 2 + 0.05, (w * 0.86) / 2, ang, k);
       }
     }

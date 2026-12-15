@@ -138,6 +138,21 @@ show homesteads, dude ranches and a small Western town, with no ski village.
 3. Valley Ranch & Homestead: barns with lean-tos, ranch and dude-ranch layouts.
 4. Teton Village: balconies, deep-eave gables, stone bases; the tram later.
 
+## As built
+
+Step 1 (2026-12-14): the trees and the fence. New species lodgepole-pine, engelmann-spruce,
+blue-spruce, subalpine-fir, quaking-aspen, narrowleaf-cottonwood and willow (a bush). They share the
+existing crowns, drawn in their own proportions (view3d TREE_FORM): a lodgepole is a tall bare pole
+with a short narrow crown, a subalpine fir a narrow spire, an aspen white-barked. The
+`buck-and-rail` fence (kind `buck`): an X of leaning legs at each bay, rails along one side of them.
+
+Step 2 (2026-12-14, save version 40): Jackson Town (`jh-town`, types `jht-*`). type.falseFront:
+the street wall is carried up square past the gable behind it, a cap moulding on top, some stepped
+down at the ends. Porch kind `boardwalk`: a plank floor the full width of the front, wall to wall
+with the next store's, timber posts and a shed roof. A store sits 3 m back so its boardwalk fills
+the gap to the sidewalk. Log walls show crossed, saddle-notched log ends at the corners. Not yet:
+the Town Square's antler arches.
+
 ## Sources
 
 - Town of Jackson, Design Criteria and Land Development Regulations (Town Square zone intent):

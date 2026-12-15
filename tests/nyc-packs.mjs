@@ -156,6 +156,23 @@ check('the El over the avenue is a steel girder viaduct however long, and the sh
 check('Outer Boroughs front yards have chain-link and wrought iron fences', phD.fences.includes('chain-link') && phD.fences.includes('wrought-iron'), phD.fences);
 check('brownstone row houses stand on a 1.5 m high stoop',wallC.lifts.length === 1 && wallC.lifts[0] === 1.5 && wallC.stoops / wallC.rows > 0.9, wallC);
 
+// phase E: Art Deco towers wear their crowns, and the cast-iron types their fronts
+const phE = await W(() => {
+  const D = MB.doc, B = MB.buildings, o = { deco: 0, crowned: 0, setback: 0, castIron: 0, castTypes: 0, strayCrown: 0 };
+  for (const b of D.list('buildings')) {
+    const r = b.resolved, t = B.type(b.buildingType);
+    if (!r) continue;
+    const crown = (r.features || []).includes('deco-crown');
+    if (b.buildingType === 'nyt-deco-tower') { o.deco++; if (crown) o.crowned++; }
+    else if (crown) o.strayCrown++;
+    if (b.buildingType === 'nyt-setback-tower') o.setback++;
+    if (/cast-iron/.test(b.buildingType)) { o.castTypes++; if (t.castIron) o.castIron++; }
+  }
+  return o;
+});
+check('Art Deco towers wear a stepped crown, and nothing else does', phE.deco > 0 && phE.crowned / phE.deco > 0.6 && !phE.strayCrown, phE);
+check('the cast-iron lofts and stores have cast-iron fronts', phE.castTypes > 0 && phE.castIron === phE.castTypes, phE);
+
 // pictures: each pack's housing streets, and the towers
 await W(() => { MB.view3d.setMode('full'); });
 for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
@@ -187,7 +204,20 @@ for (const [name, x, y, d, yaw, pitch, lift] of [['brownstone', -700, 620, 120, 
     const r = court.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir;
     out.push(['court', c[0], c[1], 90, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI, -45, 0]);
   }
-  return out.map((o, i) => [o[0] === 'row' ? 'areaway' : o[0] === 'court' ? 'court' : o[0] === 'garage' ? 'garage-rows' : 'fire-escapes' + (i ? '-b' : '')].concat(o.slice(1)));
+  // phase E: a crowned Deco tower seen whole, a setback tower, and a cast-iron front up close
+  for (const [id, name] of [['nyt-deco-tower', 'deco'], ['nyt-setback-tower', 'setback']]) {
+    const tw = D.list('buildings').filter((b) => b.buildingType === id && b.resolved && b.resolved.frontDir && (id !== 'nyt-deco-tower' || b.resolved.features.includes('deco-crown'))).sort((a, b) => b.resolved.height - a.resolved.height)[0];
+    if (!tw) continue;
+    const r = tw.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir;
+    out.push([name, c[0], c[1], name === 'deco' ? r.height * 1.7 + 30 : r.height * 2.6 + 60, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 35, name === 'deco' ? -12 : -24, r.height * (name === 'deco' ? 0.55 : 0.4)]);
+  }
+  const ci = D.list('buildings').find((b) => /cast-iron/.test(b.buildingType) && b.resolved && b.resolved.frontDir && b.resolved.footprint.length === 4);
+  if (ci) {
+    const r = ci.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir, dep = Math.max(...r.footprint.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
+    out.push(['cast-iron', c[0] + fd[0] * dep, c[1] + fd[1] * dep, 22, (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI + 25, -2, 10]);
+  }
+  const named = ['deco', 'setback', 'cast-iron'];
+  return out.map((o, i) => [named.includes(o[0]) ? o[0] : o[0] === 'row' ? 'areaway' : o[0] === 'court' ? 'court' : o[0] === 'garage' ? 'garage-rows' : 'fire-escapes' + (i ? '-b' : '')].concat(o.slice(1)));
 }))]) {
   await W(([x, y, d, yaw, pitch, lift]) => {
     MB.view3d.lookAt(x, y, d, yaw, pitch);
@@ -229,6 +259,17 @@ const mig3 = await W(() => {
   const row = T('nyc-brownstone-row'), it = T('nyc-italianate-row'), pre = T('nyc-prewar-apartments'), house = T('nyo-tudor-house');
   return { row: [row.streetWall, row.foundation, row.areaway], italianate: it.foundation, court: pre.court, house: house.streetWall == null, relook: !!m.pendingRelook, version: m.version };
 });
+// a map saved before Manhattan's crowns and cast iron takes the new fields, unless set by hand
+const mig4 = await W(() => {
+  const w = MB.doc.newWorld('old38');
+  w.version = 38;
+  for (const t of w.styleLibrary.buildingTypes) { delete t.tiers; delete t.castIron; if (t.odds) delete t.odds.decoCrown; }
+  w.styleLibrary.buildingTypes.find((t) => t.id === 'nyt-setback-tower').tiers = [[0.5, 2]]; // set by hand
+  w.buildings = [{ id: 'b1', buildingType: 'nyt-deco-tower', lot: 'x', seed: 1 }];
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), T = (id) => m.styleLibrary.buildingTypes.find((t) => t.id === id);
+  return { deco: [T('nyt-deco-tower').tiers.length, T('nyt-deco-tower').odds.decoCrown], setback: T('nyt-setback-tower').tiers.length, cast: !!T('nyt-cast-iron-loft').castIron, office: T('office-tower').tiers == null, relook: !!m.pendingRelook, version: m.version };
+});
+check('a map from before the Deco crowns gets tiers, crowns and cast-iron fronts and looks again', mig4.deco.join() === '4,0.9' && mig4.setback === 1 && mig4.cast && mig4.office && mig4.relook && mig4.version >= 39, mig4);
 check('a map from before the street wall gets the new fields and looks again', mig3.row.join() === 'true,1.5,true' && mig3.italianate === 0.6 && mig3.court === 0.6 && mig3.house && mig3.relook && mig3.version >= 37, mig3);
 check('a map from before fire escapes gets their odds and looks again', mig2.tenement.fireEscape === 0.9 && mig2.tenement.waterTower === 0.35 && mig2.walkup === 0.1 && mig2.row.fireEscape == null && mig2.relook && mig2.version >= 37, mig2);
 await t.done();
