@@ -93,3 +93,23 @@ phases then take the next numbers in build order.
   on every other pole, and a drop wire from the nearest pole to every building on the street.
   Lamp `jp-tall` (slim steel, flat LED head) for streets with buried cables.
 - Tests: tests/drive-side.mjs, tests/jp-streets.mjs.
+
+**J0, part 2: materials (no save version change: vocabulary and palettes aren't saved; `?v=301`).**
+- Shared palettes `@ibushi`, `@glazed-kawara`, `@jp-tile`, `@jp-siding`, `@mortar`, `@galvalume`,
+  `@copper-patina`, `@ryukyu-red`.
+- Wall materials (pattern-sheet painters, own colours): `tile-cladding` (fine mosaic courses, pale
+  joints; masonry class), `alc-panel` (600 mm boards; masonry class), `copper-front` (diagonal
+  pressed squares, rain streaks), `weathered-concrete` (rain streaks, tie holes).
+- Roof materials: `kawara` (S-wave rows, a deep shadow under each course; colours `@ibushi` and
+  `@glazed-kawara`), `ryukyu-tile` (pans between raised covers in mortar ribs; `@ryukyu-red`). The
+  sheet multiplies by the roof colour, so the mortar reads as a paler red, not white: a close-level
+  piece can add true white ribs when the Okinawa villages are built.
+- Roof type `irimoya` (view3d quadRoof): a hip to half the rise, then the long slopes run on to a
+  ridge whose ends stand as small gables set in from the hip ends; on wings and garages it falls
+  back to a hip.
+- Window `sliding-sash` ([1.65 × 1.15 m every 3.2 m], panes `[1, 1, 4]`): the shader draws the
+  meeting stiles up the middle and no rail; the close level (openings.js) the pair of stiles.
+- Still to come in J0: rolling shutters, props and features (vending machines, bike racks, curve
+  mirrors, pots, wall AC, laundry, noren, chōchin, vertical signs), kei cars, the shared `jp-`
+  building types. They land with Tokyo phase 1, where the first pack uses them.
+- Test: tests/jp-materials.mjs.

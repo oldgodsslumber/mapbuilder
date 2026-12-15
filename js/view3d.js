@@ -2443,13 +2443,16 @@
   const WINDOWS = {
     'double-hung-6over6': [1.0, 1.5, 3.0], 'double-hung-2over2': [1.0, 1.6, 3.0], 'double-hung-1over1': [1.0, 1.5, 3.0], casement: [0.9, 1.3, 2.8], picture: [1.9, 1.4, 3.6],
     bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], chicago: [2.6, 1.8, 3.5], 'small-punched': [0.8, 0.9, 2.6], 'french-door': [1.2, 2.5, 2.8],
+    // Japan's aluminium sliding window: wide and low, two leaves
+    'sliding-sash': [1.65, 1.15, 3.2],
   };
   const ccw = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
   // Glazing bars the window shader draws: [panes across, panes up in each sash, transom]. A sash
   // style shows its panes; a shopfront with a transom has [lights across the big glass, 0, 1]; a
   // Chicago window (a big fixed pane between two narrow sashes, the Chicago School's bay) [1, 1, 2];
   // a pair of French doors (floor to fanlight, a panel at the foot) [lights across, lights up, 3].
-  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3] };
+  // A Japanese sliding window [1, 1, 4]: two leaves meeting at a stile up the middle, no rail across.
+  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], 'sliding-sash': [1, 1, 4] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
   const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
@@ -2641,6 +2644,40 @@
         }
       },
       stucco(rng) { speckle(rng, 2600, 0.88, 0.98); },
+      // Japanese mosaic tile (45 x 95 mm): fine courses of small tiles, each its own tone, with pale
+      // joints, the kind clad on mansions from the 1970s on
+      'tile-cladding'(rng) { courses(rng, H / 56, W / 64, 0.05, 0.8, 1, 1.02); },
+      // ALC panels: 600 mm wide autoclaved-concrete boards standing up the wall, thin joints, a
+      // faint pitted grain
+      'alc-panel'(rng) {
+        speckle(rng, 2200, 0.9, 0.98);
+        for (let x = 0; x < W; x += W / 10.67) { rect(x, y0, 1, y1 - y0, 0.72); rect(x + 1, y0, 1, y1 - y0, 0.97); }
+      },
+      // pressed copper sheet (doban) on an old shop front: small squares laid on the diagonal,
+      // each a slightly different patina, with pale streaks where rain runs down
+      'copper-front'(rng) {
+        const s = 9;
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(Math.PI / 4);
+        for (let y = -W; y < W; y += s) for (let x = -W; x < W; x += s) {
+          rect(x, y, s, s, 0.78 + rng() * 0.2);
+          rect(x, y, s, 0.8, 0.62);
+          rect(x, y, 0.8, s, 0.62);
+        }
+        ctx.restore();
+        for (let i = 0; i < 40; i++) { const x = rng() * W; rect(x, y0 + rng() * 20, 1 + rng() * 2, 30 + rng() * 80, 1); }
+      },
+      // weathered concrete: board-formed render gone grey, dark rain streaks running down from the
+      // top of the wall and the form-tie holes
+      'weathered-concrete'(rng) {
+        speckle(rng, 1400, 0.86, 0.98);
+        for (let i = 0; i < 46; i++) {
+          const x = rng() * W, len = 20 + rng() * 90, w = 1 + rng() * 3, v = 0.62 + rng() * 0.2;
+          for (let k = 0; k < len; k += 2) rect(x + (rng() - 0.5), y0 + k, w * (1 - k / len), 2, v + (k / len) * 0.25);
+        }
+        for (let x = 16; x < W; x += 32) for (const y of [24, H - 24]) rect(x, y, 2, 2, 0.6);
+      },
       adobe(rng) {
         speckle(rng, 2200, 0.86, 0.98);
         for (let y = y0; y < y1; y += H / 4) rect(0, y + rng() * 6, W, 2, 0.93);
@@ -2708,6 +2745,33 @@
         }
       },
       'wood-shake'(rng) { courses(rng, H / 12, 9, 0.9, 0.72, 1, 0.55); },
+      // Japanese san-gawara (J-tile): rows of shallow S-waves running up the slope, each wave lit on
+      // one flank and shaded on the other, and a deep shadow under every course's lapped edge
+      kawara(rng) {
+        const P = 13, ch = 11;
+        for (let x = 0; x < W; x++) {
+          const t = (x % P) / P, v = 0.66 + 0.34 * Math.pow(Math.sin(t * Math.PI), 0.7) - (t > 0.75 ? 0.12 : 0);
+          rect(x, y0, 1, y1 - y0, v);
+        }
+        for (let y = Math.floor(y0 / ch) * ch; y < y1; y += ch) {
+          rect(0, y, W, 1.6, 0.42);
+          rect(0, y + 1.6, W, 1, 0.58);
+          for (let x = 0; x < W; x += P) rect(x + P * 0.5, y + 2, 2, 2, 0.95 + rng() * 0.05); // the round lip of each tile
+        }
+      },
+      // Okinawan red tile: wide pan tiles between raised cover tiles, every cover bedded in a rib of
+      // white lime mortar either side (lightest in the sheet, so it reads paler than the red)
+      'ryukyu-tile'(rng) {
+        const P = 16;
+        for (let x = 0; x < W; x += P) {
+          rect(x, y0, P, y1 - y0, 0.7);
+          rect(x + 3, y0, P - 9, y1 - y0, 0.76);
+          rect(x + P - 6, y0, 1.5, y1 - y0, 1); // mortar
+          rect(x + P - 4.5, y0, 3, y1 - y0, 0.86); // the cover tile
+          rect(x + P - 1.5, y0, 1.5, y1 - y0, 1); // mortar
+        }
+        for (let y = Math.floor(y0 / 14) * 14; y < y1; y += 14) rect(0, y, W, 1.2, 0.55 + rng() * 0.08);
+      },
       membrane(rng) {
         speckle(rng, 700, 0.93, 0.99);
         for (let x = 0; x < W; x += 64) rect(x, y0, 1, y1 - y0, 0.9);
@@ -3001,6 +3065,25 @@
       }
       return top;
     }
+    if (kind === 'irimoya') {
+      // Japanese hip-and-gable: a hip roof below; above a break line the long slopes run on up to a
+      // ridge whose ends stand as small vertical gables, set in from the hip ends (temples,
+      // shrines, old farmhouses and the odd postwar house)
+      const rise = roofRise(span, 0.36), top = zE + rise, t = 0.5, kz = zE + rise * t;
+      const ax = [(e1[0] - e0[0]) / (len || 1), (e1[1] - e0[1]) / (len || 1)], d = Math.min((span / 2) * t, len * 0.3);
+      const mv = (p, k) => [p[0] + ax[0] * k, p[1] + ax[1] * k];
+      const kL0 = mv(lerp2(L0, e0, t), d), kR0 = mv(lerp2(R0, e0, t), d), kL1 = mv(lerp2(L1, e1, t), -d), kR1 = mv(lerp2(R1, e1, t), -d);
+      const g0 = mv(e0, d), g1 = mv(e1, -d);
+      rq(P3(L0, zE), P3(kL0, kz), P3(kL1, kz), P3(L1, zE), roofCol);
+      rq(P3(kL0, kz), P3(g0, top), P3(g1, top), P3(kL1, kz), roofCol);
+      rq(P3(R1, zE), P3(kR1, kz), P3(kR0, kz), P3(R0, zE), roofCol);
+      rq(P3(kR1, kz), P3(g1, top), P3(g0, top), P3(kR0, kz), roofCol);
+      rq(P3(R0, zE), P3(kR0, kz), P3(kL0, kz), P3(L0, zE), roof2);
+      rq(P3(L1, zE), P3(kL1, kz), P3(kR1, kz), P3(R1, zE), roof2);
+      wt(P3(kR0, kz), P3(g0, top), P3(kL0, kz));
+      wt(P3(kL1, kz), P3(g1, top), P3(kR1, kz));
+      return top;
+    }
     if (kind === 'hip' || kind === 'pyramid') {
       const top = zE + roofRise(span, kind === 'pyramid' ? 0.36 : 0.3), inset = kind === 'pyramid' ? len / 2 : Math.min(span / 2, len / 2);
       const h0 = lerp2(e0, e1, inset / (len || 1)), h1 = lerp2(e1, e0, inset / (len || 1));
@@ -3046,7 +3129,7 @@
     const row = rowV(r.roofMaterial || 'asphalt-shingle');
     if (r.roofParts && r.roofParts.length) {
       // simpler shapes stand in on wings; where sections overlap they cut into each other as valleys
-      const kind = ['cross-gable', 'saltbox', 'butterfly', 'shed'].includes(r.roof) ? 'gable' : r.roof === 'mansard' || r.roof === 'pyramid' ? 'hip' : r.roof;
+      const kind = ['cross-gable', 'saltbox', 'butterfly', 'shed'].includes(r.roof) ? 'gable' : r.roof === 'mansard' || r.roof === 'pyramid' || r.roof === 'irimoya' ? 'hip' : r.roof;
       let peak = false;
       for (const part of r.roofParts) {
         const p = quadRoof(geo, kind, ccw(part.quad), part.ridge, zE, wallCol, roofCol, row);
@@ -4312,7 +4395,7 @@
     // An old-fashioned business (in Northeast Colonial, or one with sash windows upstairs) has painted wood
     // doors, and often a transom of small lights over its big shop windows; the rest are plate
     // glass in aluminium. Either way its door is a pair of glass doors.
-    const oldShop = r.biome === 'northeast-colonial' || !!PANES[r.windowStyle];
+    const oldShop = r.biome === 'northeast-colonial' || (!!PANES[r.windowStyle] && r.windowStyle !== 'sliding-sash');
     const chain = ['fastfood', 'donut', 'gas', 'convenience', 'pharmacy', 'bigbox', 'bank'].includes(chr); // chains keep plain plate glass
     const shopRng = B.rng(seed, 'shopfront'), transom = oldShop && !chain && shopRng() < (r.biome === 'northeast-colonial' ? 0.5 : 0.3);
     const shopDoorK = oldShop ? col(SHOP_DOOR_PAINT[Math.floor(shopRng() * SHOP_DOOR_PAINT.length)]) : col(0x8b8e94);
@@ -4576,7 +4659,7 @@
     }
   }
   // What a wall is made of, as far as its trim goes: painted boards, masonry, or glass and metal panels
-  const MASONRY_RE = /brick|stone|adobe|stucco|concrete|granite|terra/, GLASSY_RE = /glass|metal/;
+  const MASONRY_RE = /brick|stone|adobe|stucco|concrete|granite|terra|tile-cladding|alc-panel/, GLASSY_RE = /glass|metal/;
   const wallClass = (m) => (GLASSY_RE.test(m || '') ? 'glass' : MASONRY_RE.test(m || '') ? 'masonry' : 'siding');
   const STONE_TRIM = '#b9b3a7';
   // a flat band a little proud of the wall, all the way round, with a ledge on top and under it
@@ -10773,6 +10856,8 @@
             float sx = S.x * 0.28;
             rail = max(rail * step(sx, abs(p.x)), step(abs(abs(p.x) - sx), max(0.035, px * 0.6)));
           }
+          // a Japanese sliding window (vWp.z 4): the two leaves' meeting stiles up the middle, no rail
+          if (vWp.z > 3.5 && gdoor < 0.5) rail = step(abs(p.x), max(0.035, px * 0.6));
           // glazing bars: a sash's small panes (vWp.x across, vWp.y up each sash) ...
           if (vWp.z < 0.5 && (vWp.x > 1.5 || vWp.y > 1.5) && gdoor < 0.5) {
             float sy = S.y * 0.5, ly = p.y < 0.0 ? p.y + sy : p.y;
@@ -10783,7 +10868,7 @@
           }
           // ... or a pair of French doors (vWp.z 3): a stile up the middle, a fanlight over a bar at
           // the top, a solid panel at the foot, and lights between (vWp.x across, vWp.y up)
-          if (vWp.z > 2.5 && gdoor < 0.5) {
+          if (vWp.z > 2.5 && vWp.z < 3.5 && gdoor < 0.5) {
             float tf = S.y * 0.5 - min(0.45, S.y * 0.18), pb = -S.y * 0.5 + min(0.5, S.y * 0.2), mb = max(0.018, px * 0.55);
             float bx = abs(fract((p.x / S.x + 0.5) * max(vWp.x, 1.0) + 0.5) - 0.5) * S.x / max(vWp.x, 1.0);
             float by = abs(fract((p.y - pb) / (tf - pb) * max(vWp.y, 1.0) + 0.5) - 0.5) * (tf - pb) / max(vWp.y, 1.0);

@@ -543,7 +543,7 @@
   };
 
   // What the map knows about a real building, turned into this app's vocabulary.
-  const ROOFS = { gabled: 'gable', hipped: 'hip', flat: 'flat', pyramidal: 'pyramid', gambrel: 'gambrel', mansard: 'mansard', skillion: 'shed', saltbox: 'saltbox', 'half-hipped': 'jerkinhead', 'cross_gabled': 'cross-gable', lean_to: 'shed' };
+  const ROOFS = { gabled: 'gable', hipped: 'hip', flat: 'flat', pyramidal: 'pyramid', gambrel: 'gambrel', mansard: 'mansard', skillion: 'shed', saltbox: 'saltbox', 'half-hipped': 'jerkinhead', 'hipped-and-gabled': 'irimoya', 'cross_gabled': 'cross-gable', lean_to: 'shed' };
   const WALLS = { brick: ['brick', 'brick-veneer', 'painted-brick'], wood: ['clapboard', 'wood-siding', 'board-and-batten'], timber_framing: ['wood-siding', 'clapboard'], stone: ['stone', 'fieldstone'], concrete: ['concrete'], glass: ['glass'], metal: ['metal-panel', 'corrugated-metal'], steel: ['metal-panel', 'corrugated-metal'], plaster: ['stucco'], stucco: ['stucco'], vinyl: ['vinyl-siding'], adobe: ['adobe'], cement_block: ['concrete'], sandstone: ['stone'], limestone: ['stone'], masonry: ['brick', 'stone'] };
   const ROOFMATS = { roof_tiles: ['clay-tile'], tile: ['clay-tile'], slate: ['slate'], metal: ['standing-seam-metal'], metal_sheet: ['standing-seam-metal'], copper: ['standing-seam-metal'], asphalt_shingle: ['asphalt-shingle'], asphalt: ['asphalt-shingle'], tar_paper: ['membrane'], concrete: ['membrane'], gravel: ['membrane'], wood: ['wood-shake'], thatch: ['wood-shake'] };
   const vocabHas = (list, id) => (MB.defaults.vocab[list] || []).some((v) => (Array.isArray(v) ? v[0] : v) === id);

@@ -358,7 +358,7 @@ plus editor fields.
 | `wallMaterial`, `wallColor` | style name and `#rrggbb` |
 | `trimColor` | `#rrggbb`, for window frames, corner boards and eaves |
 | `windowStyle` | style name (sizes are in `manifest.windowSizes`) |
-| `roof`, `roofMaterial`, `roofColor` | roof type (`gable`, `hip`, `flat`, `mansard`, …), material, colour |
+| `roof`, `roofMaterial`, `roofColor` | roof type (`gable`, `hip`, `flat`, `mansard`, …, `irimoya`: Japanese hip-and-gable, a hip below a break line and small gables over it), material (Japan adds `kawara`, J-tile, and `ryukyu-tile`, red tile in white mortar), colour. Japanese walls: `tile-cladding`, `alc-panel`, `copper-front`, `weathered-concrete`; window `sliding-sash` (two aluminium leaves; `panes` `[1, 1, 4]`) |
 | `ridge` | `[[x, y], [x, y]]` the ridge line for ridged roofs, or `null` |
 | `roofSpan` | metres across the roof, perpendicular to the ridge |
 | `roofParts` | for L, T and U plans: `[{ quad: 4 points, ridge: 2 points }]`, one roof piece per wing |

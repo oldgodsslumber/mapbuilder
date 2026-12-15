@@ -171,6 +171,12 @@
     const use = w.use || 0, com = use > 0.5 && use < 7.5;
     const sash = !com && w.h >= 1.05;
     const pn = w.pn;
+    if (pn && pn[2] > 3.5) {
+      // a Japanese aluminium sliding window: two leaves, their meeting stiles side by side up the middle
+      box(m, F, -0.05, 0.05, -Hh + 0.05, Hh - 0.05, DG, DG + 0.05, trim);
+      box(m, F, -0.005, 0.005, -Hh + 0.05, Hh - 0.05, DG + 0.05, DG + 0.06, shade(trim, 0.8));
+      return;
+    }
     if (pn && pn[2] > 2.5) {
       // a pair of French doors: a stile up the middle, a fanlight bar, a panel at the foot, glazing
       // bars between

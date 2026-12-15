@@ -1721,7 +1721,7 @@
         const pf = B.framed(poly, 0), pl = B.roofPlan(pf), fh = gar ? 2.9 : r.floorHeight || type.floorHeight || 3.2;
         let pr = bay ? (turret && pl ? 'hip' : 'flat') : B.flatRoof(picked) ? picked : !pl ? 'flat' : pl.kind === 'tent' || pl.kind === 'skin' ? 'hip' : picked;
         if (pl && pl.kind === 'wings' && ['cross-gable', 'mansard'].includes(pr)) pr = pr === 'mansard' ? 'hip' : 'gable';
-        if (gar && !B.flatRoof(pr)) pr = pr === 'hip' || pr === 'mansard' || pr === 'pyramid' ? 'hip' : 'gable'; // a garage keeps a plain roof
+        if (gar && !B.flatRoof(pr)) pr = pr === 'hip' || pr === 'mansard' || pr === 'pyramid' || pr === 'irimoya' ? 'hip' : 'gable'; // a garage keeps a plain roof
         const o = { footprint: poly, z: 0, floors, floorHeight: fh, height: Math.round(floors * fh * 10) / 10, roof: pr, ridge: null, roofSpan: 0, roofParts: null, facades: null };
         if (gar) {
           // its doors on the side that faces the street, a window in each other wall it shows
@@ -2248,7 +2248,7 @@
       const l = G.dist(a[0], a[1], b[0], b[1]);
       const span = q.length === 4 ? shortSide(q) : r.roofSpan;
       // on wings the simpler shapes stand in, the same way the 3D view builds them
-      const kind = wings && ['cross-gable', 'saltbox', 'butterfly', 'shed'].includes(r.roof) ? 'gable' : wings && (r.roof === 'mansard' || r.roof === 'pyramid') ? 'hip' : r.roof;
+      const kind = wings && ['cross-gable', 'saltbox', 'butterfly', 'shed'].includes(r.roof) ? 'gable' : wings && (r.roof === 'mansard' || r.roof === 'pyramid' || r.roof === 'irimoya') ? 'hip' : r.roof;
       let nx = 0, ny = 0;
       if (l > 0.01) {
         nx = -(b[1] - a[1]) / l;
@@ -2264,7 +2264,7 @@
         g.lines.push([a, b], [m, [m[0] + (nx * sgn * span) / 2, m[1] + (ny * sgn * span) / 2]]);
       } else if (kind === 'gambrel') g.lines.push([a, b], off(span / 4), off(-span / 4));
       else if (kind === 'shed') g.lines.push(off(span * 0.38));
-      else if (kind === 'hip' || kind === 'pyramid') {
+      else if (kind === 'hip' || kind === 'pyramid' || kind === 'irimoya') {
         if (l > 0.5) g.lines.push([a, b]);
         if (l <= 0.5) for (const c of q) g.lines.push([a, c]);
         else {

@@ -7,10 +7,13 @@
   // Vocabulary the Style Library offers. Names are what gets exported.
   const vocab = {
     wallMaterials: ['clapboard', 'shingle', 'brick', 'stucco', 'vinyl-siding', 'wood-siding', 'stone', 'concrete', 'glass', 'metal-panel', 'adobe',
-      'board-and-batten', 'fiber-cement', 'painted-brick', 'brick-veneer', 'fieldstone', 'log', 'corrugated-metal', 'half-timber', 'brownstone', 'granite', 'limestone', 'greystone', 'terra-cotta', 'scored-stucco'],
-    roofTypes: ['gable', 'hip', 'flat', 'mansard', 'gambrel', 'shed', 'cross-gable', 'saltbox', 'jerkinhead', 'pyramid', 'butterfly', 'parapet'],
-    roofMaterials: ['asphalt-shingle', 'standing-seam-metal', 'slate', 'clay-tile', 'wood-shake', 'membrane'],
-    windowStyles: ['double-hung-6over6', 'double-hung-2over2', 'double-hung-1over1', 'casement', 'picture', 'bay', 'storefront', 'curtain-wall', 'ribbon', 'arched', 'industrial-grid', 'small-punched', 'chicago', 'french-door'],
+      'board-and-batten', 'fiber-cement', 'painted-brick', 'brick-veneer', 'fieldstone', 'log', 'corrugated-metal', 'half-timber', 'brownstone', 'granite', 'limestone', 'greystone', 'terra-cotta', 'scored-stucco',
+      // Japan (JAPAN_FOUNDATION_PLAN.md): small mosaic tile on mansions, autoclaved concrete panels,
+      // the pressed copper fronts of old shops, rain-streaked concrete (Okinawa)
+      'tile-cladding', 'alc-panel', 'copper-front', 'weathered-concrete'],
+    roofTypes: ['gable', 'hip', 'flat', 'mansard', 'gambrel', 'shed', 'cross-gable', 'saltbox', 'jerkinhead', 'pyramid', 'butterfly', 'parapet', 'irimoya'],
+    roofMaterials: ['asphalt-shingle', 'standing-seam-metal', 'slate', 'clay-tile', 'wood-shake', 'membrane', 'kawara', 'ryukyu-tile'],
+    windowStyles: ['double-hung-6over6', 'double-hung-2over2', 'double-hung-1over1', 'casement', 'picture', 'bay', 'storefront', 'curtain-wall', 'ribbon', 'arched', 'industrial-grid', 'small-punched', 'chicago', 'french-door', 'sliding-sash'],
     surfaces: ['asphalt', 'dirt', 'concrete', 'cobblestone'],
   };
 
@@ -77,6 +80,17 @@
     'stone-trim': W('#c9c5bb:3,#c9c4b8:2,#8a8d92'),
     // shutters: the deep greens
     'shutter-green': W('#2f4a3a:6,#1f2e26:3'),
+    // Japan (JAPAN_FOUNDATION_PLAN.md): smoked silver-grey kawara; glazed kawara in blue-black,
+    // brown and the odd deep blue; the 45 x 95 mm mosaic tile of mansions; ceramic siding; old
+    // mortar render; galvalume metal; copper gone to patina; Okinawa's red tile
+    ibushi: W('#5c6066:4,#6b6f75:3,#4f5358:2,#777b80'),
+    'glazed-kawara': W('#2f3338:4,#4a3f38:2,#2c3a4f:2,#5a4a3e'),
+    'jp-tile': W('#c9b9a0:4,#a8927a:3,#8a7a6a:2,#d8d2c6:2,#6f6a64'),
+    'jp-siding': W('#e6e0d2:4,#f0ece4:3,#bdb7aa:2,#c8b8a0:2,#8a8580'),
+    mortar: W('#c4c0b6:3,#b0aa9e:3,#d6cfbf:2,#9a958a'),
+    galvalume: W('#9aa0a4:3,#4a4e52:3,#2e3134:2,#5a4a40'),
+    'copper-patina': W('#5f8f7a:3,#6f9a85:2,#4f7a68:2,#8a6a4a'),
+    'ryukyu-red': W('#b8553a:4,#a84a34:3,#c4664a:2,#9a4030'),
   });
 
   // What this version added to the built-in biomes and building types. Kept apart from the
@@ -954,6 +968,13 @@
   vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop / fish pier'], ['clubhouse', 'Golf clubhouse'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['orchard', 'Apple orchard'], ['pumpkins', 'Pumpkin patch'], ['treefarm', 'Christmas tree farm'], ['berries', 'Berry farm'], ['nursery', 'Plant nursery'], ['haybarn', 'Hay barn'], ['plaza', 'Strip plaza (anchored)'], ['mall', 'Enclosed mall'], ['apartments', 'Garden-apartment complex'], ['townhomes', 'Townhome community'], ['walkup', 'Walk-up apartments'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['bigbox', 'Big-box store'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
+    // Japan: the tile, panel and copper walls and both tile roofs come in their own colours
+    'tile-cladding': W('@jp-tile'),
+    'alc-panel': W('#d8d4ca:3,#c9c5bb:2,#e4e0d6:2,#b8b4aa'),
+    'copper-front': W('@copper-patina'),
+    'weathered-concrete': W('#b4b1aa:3,#a6a39c:3,#c2beb4:2,#9a978f'),
+    kawara: W('@ibushi:3,@glazed-kawara:2'),
+    'ryukyu-tile': W('@ryukyu-red'),
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),
     'metal-panel': W('#b9bec2:3,#9aa3aa:2,#d6d3c8:2,#7f8a8f,#5f7384,#c9c2ae'),
     'corrugated-metal': W('#a9afb3:3,#8f979c:2,#c4c0b2:2,#5f6f66,#7a4a40,#6f7f8f'),
