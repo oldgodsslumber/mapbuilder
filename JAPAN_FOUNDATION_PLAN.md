@@ -1,0 +1,73 @@
+# Japan foundation — shared work for the Tokyo, Okinawa and rural Japan packs
+
+TOKYO_PACKS_PLAN.md and OKINAWA_PACKS_PLAN.md were researched side by side, and each lists a
+"phase 0" of Japan-wide work. This file is the single copy of that phase: it is built once, before
+either city, and both plans point here. Where the two plans named the same thing differently, the
+name chosen here wins.
+
+## Names settled
+
+| Thing | Tokyo plan said | Okinawa plan said | Settled |
+|---|---|---|---|
+| Traffic side setting | `meta.driveSide` | `meta.trafficSide` | **`meta.driveSide: 'right' \| 'left'`**, default `right` (no old map changes). The export keeps writing `trafficSide` from it (export.js). |
+| Country in the menus | `place(region, city, ids, country = US)` | same | **same**; `const JP = 'Japan'`, `PACK_REGIONS[JP] = ['Kanto', 'Okinawa']`, rural regions appended later (e.g. 'Chubu', 'Tohoku', 'Kyushu') |
+| Tokyo region / city | Kanto / Tokyo | — | **Kanto / Tokyo** |
+| Okinawa region / cities | — | Okinawa / Naha, Central Okinawa, none | **as proposed** |
+| Japan-wide type prefix | `jp-` | `jp-` | **`jp-`** |
+| Lamps | `poles: 'jp-concrete'` pack key | `jp-pole`, `jp-tall` lamp kinds | **pack key `poles: 'jp-concrete'`** (the utility line, wires, transformers, drops) plus **lamp kinds `jp-pole`** (a lamp arm on the concrete pole) and **`jp-tall`** (steel lamp, buried cables) in `lampPost` |
+| Sliding windows | `sliding-sash` | `sliding` | **`sliding-sash`** |
+| Rolling shutters | — | `shutters: 'rolling'` | **`shutters: 'rolling'`** (shop fronts in both cities) |
+| Narrow lane | 4 m lane with edge lines | `jp-lane` 4 m | **`jp-lane`**; plus Tokyo's roji 2 m (`jp-roji`), 6 m street (`jp-street`) and arterial (`jp-arterial`) |
+| Covered shopping street | arcade streets (Shitamachi) | footpath type `arcade` | **footpath type `arcade`**, built in the foundation since both cities use it |
+| Red Okinawan tile | — | roof material `ryukyu-tile` | a **second roof material** beside Tokyo's `kawara`, sharing its painter (wave rows) with white mortar ribs and its own palette |
+| Monorail | Bayside "guideway" | straddle `monorail` | **Okinawa builds `monorail`** (rail type, `monorail-beam`, `TRANSIT_CARS.monorail` with `straddle`); Tokyo's bayside line reuses it |
+
+## The foundation phase (J0), built first
+
+1. **Left-hand traffic** (`meta.driveSide`): lane offsets in `R.lanes`, lane arrows and 3D
+   markings, turn lanes and connections, roundabout circulation, one-side and angle parking, ramp
+   merges, bus stops, the driver's side of vehicles, export. The map offers to switch when a
+   Japanese pack becomes the base pack. Test: tests/drive-side.mjs, plus a left-hand case in
+   tests/kerb-sides.mjs.
+2. **Menus**: `place(..., country)`, `PACK_REGIONS[JP]`; labels become "Japan · Kanto" once the
+   library holds both countries (already handled by `packGroups`).
+3. **Streets**: `jp-roji`, `jp-lane`, `jp-street`, `jp-arterial` road types (lanes without a
+   service flag, so lots face them and auto-zone uses them), the 2 m-from-centre setback on roads
+   under 4 m, Japanese markings (white lines, yellow no-overtaking centre, ladder crossings,
+   inverted-triangle stop sign), paver sidewalks, the `arcade` footpath.
+4. **Poles and lamps**: `poles: 'jp-concrete'` and lamp kinds `jp-pole` and `jp-tall`.
+5. **Materials and palettes** (Tokyo plan, "The look"): `@ibushi`, `@glazed-kawara`, `@jp-tile`,
+   `@jp-siding`, `@mortar`, `@galvalume`, `@copper-patina`; walls `tile-cladding`, `alc-panel`,
+   `copper-front`, `weathered-concrete`; roofs `kawara`, `ryukyu-tile`; roof type `irimoya`;
+   window `sliding-sash`; `shutters: 'rolling'`. Each painted at good resolution.
+6. **Props and features**: vending machines, bicycle parking, curve mirrors, street pot plants,
+   wall AC units, balcony laundry, noren and chōchin, vertical signboards, kei cars and Japanese
+   vans and small trucks as vehicle designs.
+7. **Shared `jp-` building types**: `jp-koban`, `jp-konbini`, `jp-shrine-small`, `jp-temple`,
+   `jp-station-small`, `jp-viaduct-shop`, `jp-school` (at 50–75%), `jp-pachinko`,
+   `jp-coin-parking`, `jp-parking-tower`. The city packs recycle them with `also()`.
+8. **Trees used by both**: none overlap fully. Tokyo's (zelkova, ginkgo, somei-yoshino cherry,
+   camphor, black pine, Japanese maple) come with Tokyo phase 1; Okinawa's subtropical set with
+   Okinawa phase 1.
+
+Save version: one bump for J0 (adds the shared types, materials and palettes to old maps). The city
+phases then take the next numbers in build order.
+
+## Build order
+
+1. **J0 foundation** (this file).
+2. **Tokyo**, phases 1–7 of TOKYO_PACKS_PLAN.md (Residential Wards → Shitamachi → Station Fronts →
+   Business Core → Bayside → landmarks and transport → Better GFX).
+3. **Okinawa**, phases 1–7 of OKINAWA_PACKS_PLAN.md (Concrete Towns → Naha → monorail → Villages →
+   Base Towns & Resort Coast → landmarks → Better GFX).
+4. **Rural Japan**: the six packs sketched at the end of TOKYO_PACKS_PLAN.md, researched next.
+
+## Open questions for the user
+
+- Tama new towns go to the rural/roadside series, not a sixth Tokyo pack (Tokyo plan).
+- Trains at map scale: 6 cars rather than 10–15 (Tokyo plan).
+- The lattice broadcast tower at 75% (about 250 m) (Tokyo plan).
+- The coast pack pairs base towns with resort hotels; the bases themselves are left out (Okinawa plan).
+- Some heights rest on secondary sources: Japan's slant-plane and coverage figures, Shitamachi
+  ward caps, Naha's citywide heights, the Onna resort limits. Worth checking against the Building
+  Standards Act text before the tests hard-code them.
