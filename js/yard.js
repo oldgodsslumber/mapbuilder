@@ -370,7 +370,7 @@
     // roofs: [{pts: [4 corners: wall left, wall right, front right, front left], hi, lo}] a sloped
     //   porch roof, its underside hi above the floor at the wall and lo at the front edge
     // porchAreas: [{a, tx, ty, nx, ny, c, W, dp, d, style, front, deckTop}] for the garden (furniture)
-    const out = { boxes: [], awnings: [], doors: [], outlines: [], steps: [], covers: [], roofs: [], porchAreas: [] };
+    const out = { boxes: [], beams: [], awnings: [], doors: [], outlines: [], steps: [], covers: [], roofs: [], porchAreas: [] };
     const fh = r.floorHeight || 3;
     const fp = Y.ccw(r.footprint);
     // the wall a door stands on, and where along it
@@ -390,10 +390,12 @@
     const porch = (w, style, front) => {
       const { a, len, tx, ty, d } = w, nx = ty, ny = -tx, ang = Math.atan2(ty, tx);
       const at = (s2, o) => [a[0] + tx * s2 + nx * o, a[1] + ty * s2 + ny * o];
-      const box = (s2, o, hx, hy, z0, z1, color, footing) => {
+      const box = (s2, o, hx, hy, z0, z1, color, footing, down) => {
         const p = at(s2, o);
-        out.boxes.push({ x: p[0], y: p[1], z0, z1, hx, hy, ang, color, footing: !!footing });
+        out.boxes.push({ x: p[0], y: p[1], z0, z1, hx, hy, ang, color, footing: !!footing, down: !!down });
       };
+      // a sloped member (a stair's stringer or handrail) from one point to another, w wide, h deep
+      const beam = (s0, o0, z0, s1, o1, z1, w, h, color) => out.beams.push({ a: [...at(s0, o0), z0], b: [...at(s1, o1), z1], w, h, color });
       if (style === 'boardwalk') {
         // a Western covered boardwalk: plank floor the width of the front, wall to wall so it runs
         // on into the next store's, rough timber posts at its edge carrying a plain shed roof
@@ -456,35 +458,58 @@
           // the stair side: open by the wall, where the flight comes up
           rail(L, sideIn, 1.1, sideIn, dp - 0.06);
         }
-        // the stair: in its bay beside the porches, a flight out to a landing and one back up
+        // the stair: in its bay beside the porches, a flight out to a landing and one back up. Each
+        // flight: open treads on two sloped stringers, a sloped handrail on its open side on square
+        // balusters. A platform the width of the bay at every porch level joins the porch to the
+        // flights; the landings' and platforms' posts run down to the ground (the house may stand up
+        // on its foundation: the lowest platform is built up from the ground like the porch deck)
         const sb = right ? sR + 0.05 : sL - 0.05 - sw, fw = (sw - 0.1) / 2, rise = 0.19;
+        const outerOf = (s0) => (Math.abs(s0 - sb) < 0.01 ? s0 + 0.035 : s0 + fw - 0.035);
         const flight = (s0, oFrom, oTo, z0, z1) => {
-          const n = Math.max(3, Math.round((z1 - z0) / rise));
+          const n = Math.max(3, Math.round((z1 - z0) / rise)), run = (oTo - oFrom) / n;
           for (let i = 0; i < n; i++) {
-            const t0 = i / n, t1 = (i + 1) / n, o = oFrom + (oTo - oFrom) * (t0 + t1) / 2, zt = z0 + (z1 - z0) * t1;
-            box(s0 + fw / 2, o, fw / 2, Math.abs(oTo - oFrom) / n / 2 + 0.01, zt - 0.05, zt, wood); // a tread
+            const o = oFrom + run * (i + 0.5), zt = z0 + ((z1 - z0) * (i + 1)) / (n + 1);
+            box(s0 + fw / 2, o, fw / 2 - 0.04, Math.abs(run) / 2 + 0.02, zt - 0.04, zt, wood); // a tread
           }
-          // its stringers, and a handrail on the open side
-          const mo = (oFrom + oTo) / 2, ho = Math.abs(oTo - oFrom) / 2;
-          for (const e of [s0 + 0.03, s0 + fw - 0.03]) box(e, mo, 0.03, ho, Math.min(z0, z1) + 0.0, Math.max(z0, z1) - 0.05, wood);
+          for (const e of [s0 + 0.035, s0 + fw - 0.035]) beam(e, oFrom - run * 0.3, z0 - 0.12, e, oTo + run * 0.3, z1 - 0.12, 0.05, 0.24, wood); // its stringers
+          const e = outerOf(s0);
+          beam(e, oFrom, z0 + 0.95, e, oTo, z1 + 0.95, 0.06, 0.06, wood); // the handrail
+          for (let i = 0; i <= n; i += 2) { const o = oFrom + run * i, zb = z0 + ((z1 - z0) * i) / (n + 1); box(e, o, 0.02, 0.02, zb, zb + 0.95, wood); } // its balusters
         };
-        const oIn = 0.4, oOut = dp - 0.55;
+        const oIn = 0.45, oOut = dp - 0.6, outerS = right ? sb + sw - 0.06 : sb + 0.06;
+        let topPost = deckTop;
+        for (let k = 0; k < levels; k++) {
+          const L = k === 0 ? deckTop : k * fh - 0.04;
+          if (k === 0) {
+            // the bottom floor's landing: the whole bay, built up from the ground beside the lowest
+            // porch, a rail along its open side, steps down off its front to the yard
+            box(sb + sw / 2, dp / 2, sw / 2, dp / 2, 0, deckTop, wood, true);
+            rail(deckTop, outerS, 0.06, outerS, dp - 0.06);
+            const sp = at(sb + sw / 2, dp);
+            out.steps.push({ x: sp[0], y: sp[1], nx, ny, hw: sw / 2 - 0.15, z: deckTop, open: true });
+          } else box(sb + sw / 2, oIn / 2, sw / 2, oIn / 2, L - 0.14, L, wood); // the platform off this porch
+          if (k > 0) rail(L, outerS, 0.06, outerS, oIn); // (its open side)
+          topPost = L + 1.0;
+        }
         for (let k = 0; k < levels - 1; k++) {
           const L0 = k === 0 ? deckTop : k * fh - 0.04, L1 = (k + 1) * fh - 0.04, mid = (L0 + L1) / 2;
           // (the flight off level k leaves from beside the porch by the wall, out to the landing)
           const sA = right ? sb : sb + fw + 0.1, sB = right ? sb + fw + 0.1 : sb;
           flight(sA, oIn, oOut, L0, mid);
-          box(sb + sw / 2, dp - 0.3, sw / 2, 0.3, mid - 0.12, mid, wood); // the landing
-          for (const s2 of [sb + 0.06, sb + sw - 0.06]) box(s2, dp - 0.06, 0.06, 0.06, deckTop, mid + 1.0, wood); // its posts
+          box(sb + sw / 2, dp - 0.3, sw / 2, 0.3, mid - 0.14, mid, wood); // the landing
+          rail(mid, sb + 0.06, dp - 0.06, sb + sw - 0.06, dp - 0.06); // its rail round the outside
+          rail(mid, outerS, oOut, outerS, dp - 0.06);
           flight(sB, oOut, oIn, mid, L1);
-          box(sB + fw / 2, oIn / 2, fw / 2, oIn / 2, L1 - 0.12, L1, wood); // the top step onto the porch
         }
+        // the posts: the landings' outer corners and the platforms' outer corner, ground to top rail
+        for (const s2 of [sb + 0.06, sb + sw - 0.06]) box(s2, dp - 0.06, 0.06, 0.06, 0, topPost - (levels > 1 ? fh / 2 : 0), wood, false, true);
+        box(outerS, oIn - 0.06, 0.06, 0.06, 0, topPost, wood, false, true);
         // down off the lowest porch to the yard
         const sp = at(c, dp);
         out.steps.push({ x: sp[0], y: sp[1], nx, ny, hw: 0.75, z: deckTop, open: true });
         out.covers.push({ x: at(d, 0)[0], y: at(d, 0)[1] });
         out.outlines.push({ kind: 'porch', polygon: [at(Math.min(sL, sb), 0), at(Math.max(sR, sb + sw), 0), at(Math.max(sR, sb + sw), dp), at(Math.min(sL, sb), dp)] });
-        out.porchAreas.push({ a, tx, ty, nx, ny, c, W, dp, d, style, front: false, deckTop, area: null, stack: levels });
+        out.porchAreas.push({ a, tx, ty, nx, ny, c, W, dp, d, style, front: false, deckTop, area: null, stack: levels, stair: { s0: sb, w: sw, right } });
         return true;
       }
       const stoop = style === 'stoop', full = style === 'full', open = style === 'deck';

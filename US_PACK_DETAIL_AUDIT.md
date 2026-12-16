@@ -78,7 +78,8 @@ a small table, the way HYDRANT and GOOGIE already work.
 
 Also fixed on the way: every street prop (hydrants, boxes, signals, bags) stood at the bare
 ground under the sidewalk, about 15 cm down in it; they now stand on its raised top (view3d
-walkAt, the close host's standAt).
+walkAt, the close host's standAt). Front walks and drive ramps were bare sheets over the lawn and looked
+like they floated; they now have edges down into the ground (view3d pave, rampSides).
 
 - **Brownstone (`nyc-brownstone`)**
   - Stoops have rails now, but the doors are plain slabs. They need double doors with a
@@ -121,18 +122,28 @@ walkAt, the close host's standAt).
 
 - **`bos-brick-rows`**
   - The gas lamps exist already.
-  - Brick sidewalks need a herringbone pattern at the close level, not a flat colour.
+  - Brick sidewalks need a herringbone pattern at the close level, not a flat colour. *(Done:
+    the paved shader lays every brick walk in herringbone, each brick its own tone, the mortar
+    fading out with distance; every pack's brick walks get it.)*
   - Doors and front steps: black iron boot scrapers by the steps, and window boxes on the
-    bow-front rows.
+    bow-front rows. *(Done: a scraper beside the foot of most stoops; window boxes under some upper
+    windows of the brick rows, never under an AC unit, planted with flowers and trailing ivy
+    close up (close-props 'winbox').)*
   - Corners: `post` signals, blue-and-white name blades.
 - **`bos-three-deckers`**
   - Three-decker porches need stacked porch railings and laundry lines between the back
-    porches.
+    porches. *(Done: the deckers got Chicago's stacked back porches (save 83). Their stair was
+    rebuilt for both cities: sloped stringers and handrails, a platform joining every porch
+    level, landings with rails, posts down to the ground. Pulley clotheslines run from every
+    level to a pole in the yard, clear of trees, the patio and the garage, with washing on most
+    (close-props 'clothesline'; the line and washing show from afar too).)*
   - Chain-link and picket fronts.
   - Corners: stop signs (all-way).
 - **`bos-downtown`**
   - Acorn lamps exist already.
-  - The granite curbs need to be shown at the close level.
+  - The granite curbs need to be shown at the close level. *(Done: kerbstones in every Boston
+    and New York pack and northeast-colonial: separate stones, each its own grey, joints on the
+    top and face.)*
   - The T head houses are done.
   - Corners: `post` signals.
 

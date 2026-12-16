@@ -5455,10 +5455,17 @@
           } else if (zf > zb) geo.box(o.x, (zb + zf) / 2, -o.y, o.hx - 0.04, (zf - zb) / 2, o.hy - 0.04, -o.ang, shadeRgb(k, 0.25));
           continue;
         }
+        if (o.down) { // (a post from the ground up)
+          const gz = meshGroundAt(o.x, o.y) - 0.1, zt = z0 + o.z1;
+          if (zt > gz) geo.box(o.x, (gz + zt) / 2, -o.y, o.hx, (zt - gz) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
+          continue;
+        }
         geo.box(o.x, g0 + (o.z0 + o.z1) / 2, -o.y, o.hx, (o.z1 - o.z0) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
       }
+      for (const o of ex.beams || []) beam(geo, [o.a[0], o.a[1], z0 + o.a[2]], [o.b[0], o.b[1], z0 + o.b[2]], o.w, o.h, tone[o.color] || col(hex(o.color))); // (a stair's stringers and handrails)
       if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z, st.open ? { tread: tone.deck, rail: trim } : null, type.areaway ? tone.deck : null, b);
       if (type.areaway && !lowDetail) areaways(geo, wins, b, ex, z0, zG, lift, trim);
+      if (type.backPorches === 'stacked' && !lowDetail) clotheslines(geo, b, ex, z0);
       if (type.garageUnder) {
         // a garage under the house (yard.js Y.garageUnder): a sectional door in the raised ground
         // floor's wall, from the apron up into the floor above it
@@ -5906,6 +5913,7 @@
     if (!b._sec && !lowDetail && !B.leftHandPack(B.biome(r.biome))) {
       usFront(geo, b, r, fp, wins, winStart, z0, fh);
       windowAcs(geo, b, r, fp, wins, winStart, z0, fh);
+      windowBoxes(geo, b, r, fp, wins, winStart, z0, fh);
     }
     if (!b._sec) {
       const ws = wins.slice(winStart).filter((w) => w.use != null);
@@ -6815,6 +6823,28 @@
   // Window air conditioners in an older city's walk-ups and row houses: a unit sitting on the sill of
   // some of the upstairs windows of the flats, half out over the street, never behind a fire escape.
   const WINAC_RE = /^(nyc-brownstone|nyc-outer|bos-|chi-flats|dc-rowhouse|classic-northeast|nola-|southern-gulf|dense-downtown)/;
+  // Window boxes on Boston's brick rows: under some of the front's upper windows (never one with an
+  // AC unit in it), a painted wooden box on two brackets, full of flowers and trailing ivy. A plain
+  // box with a band of leaves from afar; the close level plants it (close-props.js winbox).
+  const WINBOX_RE = /^bos-brick/, WINBOX_PAINT = [0x2a3a2c, 0x1e2022, 0xe8e4da, 0x6a3a2a, 0x3a4a5a];
+  function windowBoxes(geo, b, r, fp, wins, from, z0, fh) {
+    if (!WINBOX_RE.test(r.biome || '') || !(r.floors >= 2)) return;
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(null, fp, fi), paint = col(WINBOX_PAINT[(b.seed >>> 0) % WINBOX_PAINT.length]), leaf = col(0x3d6a35);
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i];
+      if (w.solid || w._ac || (w.role != null && w.role >= 1.45) || w.nx * F.nx + w.ny * F.ny < 0.7) continue;
+      const bottom = w.z - w.h / 2;
+      if (bottom - z0 < fh * 0.8 || bottom - z0 > fh * 2.8 || w.w < 0.6 || w.w > 1.7) continue;
+      if ((B.hash('wb|' + Math.round(w.x * 2) + ',' + Math.round(w.y * 2) + ',' + Math.round(w.z)) >>> 0) % 10 >= 4) continue;
+      const T = [-w.ny, w.nx], ang = Math.atan2(-T[1], T[0]), cx = w.x + w.nx * 0.2, cy = w.y + w.ny * 0.2, hw = w.w / 2 + 0.06, zb = bottom - 0.27;
+      const fg = foldGeo(geo, cx, cy);
+      fg.box(cx, zb + 0.09, -cy, hw, 0.09, 0.1, ang, paint); // the box
+      fg.box(cx, zb + 0.2, -cy, hw - 0.02, 0.04, 0.08, ang, leaf); // what grows in it
+      cityRec({ k: 'winbox', x: cx, y: cy, z: zb, t: T, n: [w.nx, w.ny], hw, col: paint, s: (B.hash('wbs|' + Math.round(w.x * 2) + ',' + Math.round(w.y * 2)) >>> 0) % 1000 });
+    }
+  }
   function windowAcs(geo, b, r, fp, wins, from, z0, fh) {
     if (!WINAC_RE.test(r.biome || '') || !(r.floors >= 2)) return;
     const rng = B.rng(b.seed, 'window-ac'), esc = escOut && escOut.b === b ? escOut : null, eF = esc ? wallFrame(null, fp, esc.fi) : null;
@@ -6832,6 +6862,7 @@
       const T = [-w.ny, w.nx], ang = Math.atan2(-T[1], T[0]), cx = w.x + w.nx * 0.1, cy = w.y + w.ny * 0.1, k = col(rng() < 0.75 ? 0xe2e0da : 0xc8c6c0);
       foldGeo(geo, cx, cy).box(cx, bottom + 0.21, -cy, 0.31, 0.2, 0.3, ang, k);
       cityRec({ k: 'winac', x: w.x, y: w.y, z: bottom, t: T, n: [w.nx, w.ny], ww: w.w, col: k, s: Math.floor(rng() * 1000) });
+      w._ac = true; // (no window box under it: windowBoxes)
       n++;
     }
   }
@@ -8046,6 +8077,13 @@
           steps.push([q[0], q[1], zt]);
         }
         cityRec({ k: 'stoop-rail', x: mid[0], y: mid[1], A: [A[0], A[1], top], B: [Bp[0], Bp[1], top], C: [Cp[0], Cp[1], zG], steps, n: [nx, ny], t: [tx, ty], side: sg, col: iron });
+        // a Boston stoop's iron boot scraper, outside the newel post on one side: two posts with ball
+        // tops and the blade between them, a hand's height off the walk
+        if (sg === (B.hash('bs|' + Math.round(a[0]) + ',' + Math.round(a[1])) & 1 ? 1 : -1) && /^bos-/.test(b.resolved.biome || '') && !(pa.area && foot - 0.5 < pa.area.D + 0.3)) {
+          const ss = s + sg * 0.32, so = foot - 0.5; // (beside the bottom step, on the lot: the stoop's foot can reach the lot line)
+          for (const e of [-0.13, 0.13]) { box(ss, so + e, 0.012, 0.012, zG, zG + 0.24, iron); box(ss, so + e, 0.022, 0.022, zG + 0.24, zG + 0.28, iron); }
+          box(ss, so, 0.004, 0.13, zG + 0.08, zG + 0.11, iron); // the blade
+        }
       }
       // the areaway (yard.js works out where: pa.area)
       if (!pa.area) continue;
@@ -8111,6 +8149,80 @@
         const p = at(s0 + ((s1 - s0) * (i + 0.5)) / nw, 0.06); // (out past the garden level's stone face)
         wins.push({ x: p[0], y: p[1], z: zG + 0.15 + wh / 2, w: 0.95, h: wh, nx, ny, k: col(0x26323e), frame: trim, solid: false, role: 1, use: 1.5 });
       }
+    }
+  }
+  // Stacked back porches (type.backPorches 'stacked': Chicago's flats, Boston's deckers): from a
+  // corner post of every level a pulley line out to one tall pole in the yard, each lower at the
+  // pole than at the porch, washing pegged on some. The pole and the washing here; the close level
+  // draws the lines, their pulleys and the washing in full (close-props.js clothesline).
+  const CLOTH_US = [0xf2f0ea, 0xe8e4d8, 0x8aa6c8, 0x3a5a8a, 0xc85a4a, 0xe8c85a, 0x6a8a5a, 0xd8a0b0, 0x2a2c30];
+  function clotheslines(geo, b, ex, z0) {
+    const r = b.resolved, fh = r.floorHeight || 3, lot = b.lot && D.get('lots', b.lot);
+    if (!lot || !lot.polygon) return;
+    const gar = r.garage && r.garage.kind !== 'attached' && r.garage.polygon ? r.garage.polygon : null;
+    let walls = null, obst = null; // (everything standing on the lot: the house's own back wing, a second building; what the line keeps clear of)
+    for (const pa of ex.porchAreas) {
+      if (pa.front || !pa.stack) continue;
+      walls = walls || D.list('buildings').filter((o) => o.lot === b.lot && o.resolved && o.resolved.footprint).map((o) => o.resolved.footprint);
+      const { a, tx, ty, nx, ny, c, W, dp } = pa, h = B.hash('cl|' + Math.round(a[0] + tx * c) + ',' + Math.round(a[1] + ty * c)) >>> 0;
+      if (h % 5 === 0) continue; // (not every house hangs its washing out)
+      const side = h & 2 ? 1 : -1, s = c + side * (W / 2 - 0.12);
+      const x0 = a[0] + tx * s + nx * (dp - 0.06), y0 = a[1] + ty * s + ny * (dp - 0.06);
+      // (the line runs out into the yard at a slant, the first way that is clear of the yard's trees,
+      // its patio's umbrella and table, a big shrub; the pole short of the lot line and the garage)
+      if (!obst) {
+        obst = (MB.treegen ? MB.treegen.within(x0, y0, 20) : []).map((t) => ({ x: t.x, y: t.y, r: 2.4 * (t.scale || 1) }));
+        const gd = MB.garden && MB.garden.of(b);
+        if (gd) for (const q of gd.props || []) {
+          if (q.porch != null || q.u == null || !/^(umbrella|table|chair|lounger|bench|adirondack|grill|biggrill|firepit|bush|shed|planter)$/.test(q.t) || (q.t === 'bush' && (q.h || 0) < 1)) continue;
+          const w = gd.world(q.u, q.v);
+          obst.push({ x: w[0], y: w[1], r: q.t === 'umbrella' ? q.r || 1.3 : q.t === 'shed' ? Math.max(q.w || 2, q.d || 2) * 0.75 : q.r || 0.6 });
+        }
+      }
+      let ux = 0, uy = 0, L = 0;
+      for (const sk of [0.22, -0.22, 0.5, 0, -0.5]) {
+        const dx = nx + tx * sk * side, dy = ny + ty * sk * side, dl = Math.hypot(dx, dy), vx = dx / dl, vy = dy / dl;
+        let room = 0;
+        for (let d = 0.5; d <= 16; d += 0.25) {
+          const qx = x0 + vx * d, qy = y0 + vy * d;
+          if (!G.pointInPoly(lot.polygon, qx, qy) || (gar && (G.pointInPoly(gar, qx, qy) || G.nearestOnPoly(gar, qx, qy).d < 1.2))) break;
+          if (d > 1 && walls.some((fp) => G.pointInPoly(fp, qx, qy) || G.nearestOnPoly(fp, qx, qy).d < 0.6)) break;
+          room = d;
+        }
+        const l = Math.min(9, room - 0.8);
+        if (l < 3.5) continue;
+        if (obst.some((o) => G.nearestOnPoly([[x0, y0], [x0 + vx * l, y0 + vy * l]], o.x, o.y).d < o.r + 0.4)) continue;
+        ux = vx, uy = vy, L = l;
+        break;
+      }
+      if (!L) continue;
+      const px = x0 + ux * L, py = y0 + uy * L, g = meshGroundAt(px, py), lines = [];
+      const lv = (k) => z0 + (k === 0 ? -0.05 : k * fh - 0.04);
+      const top = g + 2.6 + (pa.stack - 1) * 1.5 + 0.5, ang = Math.atan2(-uy, ux);
+      geo.box(px, (g + top) / 2, -py, 0.08, (top - g) / 2, 0.08, ang, col(0x6a5a48)); // the pole
+      geo.box(px, top - 0.25, -py, 0.06, 0.04, 0.45, ang, col(0x6a5a48)); // its crossarm
+      for (let k = 0; k < pa.stack; k++) {
+        const A = [x0, y0, lv(k) + 1.45], Bp = [px, py, g + 2.6 + k * 1.5], items = [];
+        if ((h >> (3 + k)) & 1 || k === 0) {
+          let f = 0.12 + ((h >> (6 + k)) % 5) * 0.02;
+          for (let i = 0; i < 7 && f < 0.88; i++) {
+            const hh = (B.hash('cli|' + h + '|' + k + '|' + i) >>> 0) / 4294967296, kind = hh < 0.25 ? 'sheet' : hh < 0.6 ? 'shirt' : hh < 0.85 ? 'towel' : 'pants';
+            const w = kind === 'sheet' ? 0.75 : kind === 'shirt' ? 0.28 : kind === 'towel' ? 0.32 : 0.2, ht = kind === 'sheet' ? 0.95 : kind === 'shirt' ? 0.6 : kind === 'towel' ? 0.5 : 0.85;
+            const fw = w / L, fc = f + fw;
+            if (fc + fw > 0.9) break;
+            items.push({ f: fc, w, h: ht, k: col(CLOTH_US[Math.floor(hh * 97) % CLOTH_US.length]), kind });
+            // (from afar a flat patch of colour hanging off the line; the close level hangs the real thing)
+            const q = [A[0] + (Bp[0] - A[0]) * fc, A[1] + (Bp[1] - A[1]) * fc], zl = A[2] + (Bp[2] - A[2]) * fc - Math.sin(Math.PI * fc) * L * 0.025;
+            foldGeo(geo, q[0], q[1]).box(q[0], zl - ht / 2, -q[1], w, ht / 2, 0.01, ang, items[items.length - 1].k);
+            f = fc + fw + 0.03 + ((hh * 13) % 1) * 0.05;
+          }
+        }
+        { const mx = (A[0] + Bp[0]) / 2, my = (A[1] + Bp[1]) / 2, fg = foldGeo(geo, mx, my), sag = L * 0.025; // (the line itself from afar, in two runs with a sag)
+          const M = [mx, my, (A[2] + Bp[2]) / 2 - sag];
+          beam(fg, A, M, 0.014, 0.014, col(0xd8d6d0)); beam(fg, M, Bp, 0.014, 0.014, col(0xd8d6d0)); }
+        lines.push({ a: A, b: Bp, items });
+      }
+      cityRec({ k: 'clothesline', x: (x0 + px) / 2, y: (y0 + py) / 2, lines, L });
     }
   }
   function stepsDown(geo, x, y, nx, ny, hw, top, wood, stone, b) {
@@ -8984,11 +9096,24 @@
         const p = d.world(u, v);
         return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + lift);
       };
-      const um = (r.u0 + r.u1) / 2;
+      const um = (r.u0 + r.u1) / 2, ks = k.map((c) => c * 0.72);
+      // (its edges down into the ground: a slab laid on the lawn, not a sheet floating over it)
+      const Pz = (u, v, z) => { const p = d.world(u, v); return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + z); };
+      const edge = (q0, q1, q2, q3) => { flat.quad(q0, q1, q2, q3, ks); flat.quad(q0, q3, q2, q1, ks); };
       for (let i = 0; i < n; i++) {
         const a = v0 + ((v1 - v0) * i) / n, b = v0 + ((v1 - v0) * (i + 1)) / n;
         flat.quad(P(r.u0, a), P(um, a), P(um, b), P(r.u0, b), k);
         flat.quad(P(um, a), P(r.u1, a), P(r.u1, b), P(um, b), k);
+        for (const u of [r.u0, r.u1]) edge(Pz(u, a, -0.06), Pz(u, b, -0.06), Pz(u, b, lift), Pz(u, a, lift));
+      }
+      edge(Pz(r.u0, v1, -0.06), Pz(r.u1, v1, -0.06), Pz(r.u1, v1, lift), Pz(r.u0, v1, lift));
+    };
+    // the sides under a ramp from the sidewalk's height down onto the lot (z: its top at the sidewalk)
+    const rampSides = (d, r, v0, v1, z, k) => {
+      const ks = k.map((c) => c * 0.72), Pg = (u, v, dz) => { const p = d.world(u, v); return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + dz); };
+      for (const u of [r.u0, r.u1]) {
+        const p0 = d.world(u, v0), q0 = w3(p0[0], p0[1], z), q1 = Pg(u, v1, 0.07), g0 = Pg(u, v0, -0.06), g1 = Pg(u, v1, -0.06);
+        flat.quad(g0, g1, q1, q0, ks); flat.quad(g0, q0, q1, g1, ks);
       }
     };
     for (const b of tileList('buildings')) {
@@ -9034,6 +9159,7 @@
               curbLip(flat, A, r.u0, r.u1, [-ap[0], -ap[1]], top, rz, k);
             }
             flat.quad(A(r.u0, 0, top), A(r.u1, 0, top), G1(r.u1, ramp), G1(r.u0, ramp), k);
+            rampSides(d, r, 0, ramp, top, k);
             start = ramp;
           } else {
             // the walk starts at the back of the sidewalk (or the road's edge) and eases down to the
@@ -9045,6 +9171,7 @@
               continue;
             }
             flat.quad(A(r.u0, -ap[0], top), A(r.u1, -ap[1], top), G1(r.u1, ramp), G1(r.u0, ramp), k);
+            rampSides(d, { u0: r.u0, u1: r.u1 }, -Math.max(ap[0], ap[1]), ramp, top, k);
             start = ramp;
           }
         }
@@ -14727,6 +14854,26 @@
           c *= 1.0 + conc * ((nBig - 0.5) * 0.62 + (nMid - 0.5) * 0.34 * fineK + (nFine - 0.5) * 0.22 * fineK);
           c *= 1.0 - conc * smoothstep(0.62, 0.76, pnoise(pp * 0.45 + 17.0)) * 0.22;
           c = mix(c, c * vec3(0.92, 0.88, 0.80), conc * smoothstep(0.50, 0.78, pnoise(pp * 0.31 + 9.0)) * 0.95);
+          ${worn ? '' : `{
+            // a brick sidewalk (brickWalk's red, and nothing else that colour): laid herringbone in
+            // 20 x 10 cm bricks, each its own tone, in grey mortar; fading to the flat colour far off.
+            // Cells of 10 cm: (i - j) mod 4 = 0, 1 a brick lying along x, 3, 2 one standing along z.
+            float rg = c.r / max(c.g, 0.001), gb = c.g / max(c.b, 0.001);
+            float brickK = step(2.2, rg) * step(rg, 4.2) * step(1.1, gb) * step(gb, 2.0) * step(0.12, c.r) * step(c.r, 0.5) * smoothstep(45.0, 15.0, pd);
+            if (brickK > 0.0) {
+              vec2 bq = pp / 0.1, bg = floor(bq), bf = fract(bq);
+              int di = int(mod(bg.x - bg.y, 4.0) + 0.5);
+              float be = 1.0;
+              if (di != 1) be = min(be, bf.x);
+              if (di != 0) be = min(be, 1.0 - bf.x);
+              if (di != 3) be = min(be, 1.0 - bf.y);
+              if (di != 2) be = min(be, bf.y);
+              vec2 bs = bg - (di == 1 ? vec2(1.0, 0.0) : di == 2 ? vec2(0.0, 1.0) : vec2(0.0));
+              float tone = phash(bs * 0.37 + 3.1);
+              c *= mix(1.0, 0.82 + tone * 0.34, brickK);
+              c = mix(c, vec3(0.22, 0.21, 0.19), brickK * (1.0 - smoothstep(0.04, 0.1 + pd * 0.004, be)) * 0.85 * smoothstep(26.0, 9.0, pd)); // (the mortar first: thin lines shimmer far off)
+            }
+          }`}
           ${worn ? `{
             // dust and sun: paler, warmer, unevenly
             c = mix(c, c * vec3(1.16, 1.12, 1.05), asph * smoothstep(0.35, 0.8, pnoise(pp * 0.05 + 3.0)));

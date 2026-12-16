@@ -1808,7 +1808,62 @@
     rbox(m, add(add(o.rail, n, -0.03), UP, -0.04), t, 0.02, n, 0.009, UP, 0.025, 0.003, lin(0xb08a3a)); // the padlock at the railing
     ring(m, add(add(o.rail, n, -0.03), UP, -0.005), t, 0.014, 0.003, 6, lin(0x8c9196)); // its shackle
   }
-  const DRAW = { shopname, hatch, siamese, areacans, doorcanopy: canopy, flagpole, shed, dinersign, winsign, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, 'stoop-rail': stoopRail };
+  // a back porch's pulley clotheslines (view3d.js clotheslines): for each line a pulley on a bracket at
+  // the porch post and one on the pole, the loop of line between them (the lower run sagging more),
+  // and the washing pegged along the upper run: sheets, shirts with their sleeves, towels, trousers
+  function clothesline(m, o) {
+    const lineK = lin(0xe8e6e0), steel = lin(0x6a6e72), pegK = lin(0xc8b48a);
+    for (const ln of o.lines) {
+      const A = ln.a, Bp = ln.b, d = sub(Bp, A), L = Math.hypot(d[0], d[1], d[2]), u = unit([d[0], d[1], 0]), side = unit(cross(u, UP));
+      const on = (f, dz, sag) => add(add(A, d, f), UP, dz - Math.sin(Math.PI * f) * L * sag);
+      for (const [end, dir] of [[A, 1], [Bp, -1]]) {
+        ring(m, add(end, UP, -0.06), side, 0.05, 0.008, 8, steel); // the pulley wheel
+        tube(m, add(end, UP, 0.0), add(add(end, UP, 0.06), u, -dir * 0.12), 0.01, 5, steel); // its bracket
+      }
+      for (const [dz, sag] of [[0, 0.025], [-0.12, 0.04]]) {
+        const n = 10;
+        for (let i = 0; i < n; i++) tube(m, on(i / n, dz, sag), on((i + 1) / n, dz, sag), 0.0035, 4, lineK, 0.0035, [false, false]); // a run of the line
+      }
+      for (const it of ln.items) {
+        const c = on(it.f, 0, 0.025), k = it.k, k2 = shade(k, 0.88), hw = it.w;
+        const P = (a, z, s = 0) => add(add(add(c, u, a), UP, z), side, s);
+        if (it.kind === 'sheet' || it.kind === 'towel') {
+          rbox(m, P(0, -it.h / 2), u, hw, side, 0.004, UP, it.h / 2, 0, k); // hanging straight down from the line
+          if (it.kind === 'towel') rbox(m, P(0, -it.h + 0.03, 0.005), u, hw, side, 0.002, UP, 0.02, 0, k2); // its hem band
+        } else if (it.kind === 'shirt') {
+          rbox(m, P(0, -0.04 - it.h / 2), u, hw, side, 0.006, UP, it.h / 2, 0, k); // upside down by its tail
+          for (const s of [-1, 1]) rbox(m, P(s * (hw + 0.05), -0.04 - it.h + 0.16, 0.004), u, 0.05, side, 0.005, UP, 0.15, 0, k2); // its sleeves hanging
+        } else {
+          for (const s of [-1, 1]) rbox(m, P(s * hw * 0.5, -it.h / 2), u, hw * 0.48, side, 0.006, UP, it.h / 2, 0, s > 0 ? k : k2); // the legs, pegged by the cuffs
+        }
+        for (const s of [-1, 1]) rbox(m, P(s * (hw - 0.03), -0.01), u, 0.006, side, 0.008, UP, 0.03, 0, pegK); // the pegs
+      }
+    }
+  }
+  // a window box (view3d.js windowBoxes): the painted box with a raised panel on its front, an iron
+  // bracket under each end, dark soil, a mound of leaves with flowers in two colours, ivy trailing
+  // down over the front
+  const BLOOMS = [0xd8303a, 0xf2f0ea, 0xe0457b, 0xf2c230, 0xb34fd1, 0xe8692c, 0x6f7fe0];
+  function winbox(m, o) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { box, P } = F, k = o.col, hw = o.hw, leaf = lin(0x3d6a35), leaf2 = lin(0x557f3e), soil = lin(0x3a2c22), iron = lin(0x1e2022);
+    box(0, 0, 0.09, hw, 0.1, 0.09, 0.006, k); // the box
+    box(0, 0.101, 0.09, hw - 0.05, 0.004, 0.05, 0.003, shade(k, 1.08)); // its front panel
+    box(0, 0, 0.175, hw - 0.02, 0.085, 0.006, 0, soil);
+    for (const e of [-hw + 0.08, hw - 0.08]) { box(e, -0.04, -0.03, 0.012, 0.06, 0.03, 0, iron); box(e, 0.02, -0.06, 0.012, 0.012, 0.012, 0, iron); } // the brackets
+    const h1 = (q) => hash1(o.s * 0.37 + q * 1.31), c1 = lin(BLOOMS[o.s % BLOOMS.length]), c2 = lin(BLOOMS[(o.s >> 3) % BLOOMS.length]);
+    const n = Math.max(6, Math.round(hw * 16));
+    for (let i = 0; i < n; i++) {
+      const u = -hw + 0.05 + ((2 * hw - 0.1) * (i + 0.5)) / n, d = (h1(i) - 0.5) * 0.12, ht = 0.08 + h1(i + 40) * 0.12;
+      box(u, d, 0.17 + ht / 2, 0.055, 0.05, ht / 2, 0.025, i % 3 ? leaf : leaf2); // a clump of leaves
+      box(u + 0.03, d - 0.03, 0.17 + ht * 0.4, 0.04, 0.04, ht * 0.4, 0.02, i % 2 ? leaf2 : leaf); // and one beside it
+      for (let j = 0; j < 2; j++) if (h1(i * 3 + j + 80) < 0.75) box(u + (h1(i + 9 + j) - 0.5) * 0.08, d + (h1(i + 19 + j) - 0.5) * 0.06 + 0.02, 0.18 + ht * (0.8 + j * 0.25), 0.026, 0.026, 0.02, 0.012, h1(i + 120 + j) < 0.6 ? c1 : c2); // its flowers
+    }
+    for (let i = 0; i < 4; i++) {
+      const u0 = -hw + 0.08 + h1(i + 200) * (2 * hw - 0.16), l = 0.14 + h1(i + 210) * 0.24, nl = Math.round(l / 0.04);
+      for (let j = 0; j < nl; j++) box(u0 + (j % 2 ? 0.018 : -0.018), 0.108 + (j % 2) * 0.004, 0.17 - j * 0.04, 0.022, 0.006, 0.02, 0.008, j % 3 ? leaf2 : leaf); // ivy trailing down the front, leaf by leaf
+    }
+  }
+  const DRAW = { shopname, hatch, siamese, areacans, clothesline, winbox, doorcanopy: canopy, flagpole, shed, dinersign, winsign, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, 'stoop-rail': stoopRail };
   const STREET = { hydrant, trash, newsbox, mailbox, meter, bags };
   // a tree pit's guard (New York's packs): a post at each corner, a top rail round the four sides
   // with a row of hoops under it, open on the kerb side on some
@@ -1881,6 +1936,7 @@
     // (flat on the walk's drawn top: view3d draws it 0.17 over the road, standAt stands things 0.15)
     const Vw = MB.view, Gm = MB.geom, FLAT = H.standAt ? 0.024 : 0.004;
     const SLATE = [0x5e6874, 0x6e7680, 0x7a8086, 0x8a8c8e, 0x7c7266, 0x666a70];
+    const GRANITE = [0x9a9a96, 0x8e8f8c, 0xa6a39c, 0x8a8682, 0x9e9c98], GRANITE_RE = /^(bos-|nyc-|northeast-)/; // (kerbs cut from New England granite)
     if (Rd && Vw && Vw.roadTrim && MB.zones && MB.buildings && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
       const g = Rd.geo(seg), bb = g.bbox;
       if (!bb || bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8) continue;
@@ -1918,6 +1974,24 @@
           m.quad([a0[0] - T[0], a0[1] - T[1], z0], [a0[0] + T[0], a0[1] + T[1], z0], [a1[0] + T[0], a1[1] + T[1], z1], [a1[0] - T[0], a1[1] - T[1], z1], UP, jk);
         }
         count('joint');
+      }
+      // New England's and New York's granite kerbs: long stones laid end to end, each its own grey,
+      // the joints between them showing on the top and down the face to the road
+      if (GRANITE_RE.test(pk.id || '')) for (let st = t0 + 0.3; st < t1 - 0.3; ) {
+        const l = Math.min(t1 - 0.3 - st, 1.4 + hash(st, seg.id.length, 11) * 0.9);
+        if (l < 0.3) break;
+        const pm = Gm.polyAt(g.poly, g.cum, st + l / 2);
+        if (Math.hypot(pm.x - x, pm.y - y) <= R) for (const sd of [1, -1]) {
+          const k = lin(GRANITE[Math.floor(hash(st, sd, 13) * GRANITE.length)]).map((v) => v * (0.94 + hash(st, sd, 15) * 0.12));
+          const q = (e, s2) => { const pp = Gm.polyAt(g.poly, g.cum, s2); return [pp.x + pp.ty * sd * e, pp.y - pp.tx * sd * e]; };
+          const ef = dm.roadway / 2 - 0.004, eb = dm.roadway / 2 + 0.165, sa = st + 0.006, sb = st + l - 0.006;
+          const A = q(ef, sa), Bq = q(eb, sa), C = q(eb, sb), Dq = q(ef, sb), za = walk(A[0], A[1]) + FLAT - 0.001, zd = walk(Dq[0], Dq[1]) + FLAT - 0.001;
+          m.quad([A[0], A[1], za], [Bq[0], Bq[1], za], [C[0], C[1], zd], [Dq[0], Dq[1], zd], UP, k); // its top
+          const out = [pm.ty * sd, -pm.tx * sd, 0];
+          m.quad([A[0], A[1], za - 0.185], [A[0], A[1], za], [Dq[0], Dq[1], zd], [Dq[0], Dq[1], zd - 0.185], out, shade(k, 0.9)); // its face
+        }
+        st += l;
+        count('kerbstone');
       }
       // the ramps: at each end that meets a junction, both kerbs, just back from where its paving ends
       for (const [end, nodeId] of [[0, seg.from], [1, seg.to]]) {
