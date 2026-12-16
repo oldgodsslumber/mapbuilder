@@ -842,7 +842,7 @@ TIME_PERIODS_PLAN.md is not built; years are given per type for when it lands. T
 Each phase: data, engine work, migration, test, screenshots, suite, push (REGION_PACK_GUIDE.md
 section 1). Save versions follow whatever is current when building (80 today).
 
-1. **Satoyama Farm Villages** (save 84; 81 went to New York's lamps, 82 to its slate sidewalks, 83 to Boston's back porches). Data for `rj-satoyama`; engine: `type.roofPitch`,
+1. **Satoyama Farm Villages** (save 85; 81 went to New York's lamps, 82 to its slate sidewalks, 83 to Boston's back porches, 84 to the French Quarter's brick banquettes). Data for `rj-satoyama`; engine: `type.roofPitch`,
    `kayabuki` + `@kaya` + its painter, tin-over-thatch colours, crop `rice` and character
    `paddy` (flat fields, levees, channels, one season), `farmYard`, `gatehouse`, fence
    `stone-terrace`, `biome.channels`, `hinomi` + `fire-shed`, ground `paddy`, trees sugi, hinoki,
@@ -856,27 +856,27 @@ section 1). Save versions follow whatever is current when building (80 today).
 1b. **Terraced paddies** (no save version if no new types: a farm option). Terrain grading per
    field on a slope, risers as banks or `stone-terrace`; tests/rj-terraces.mjs on a sloped test
    map. Can be deferred if it proves heavy; flat paddies stand alone.
-2. **Castle & Post Towns** (save 85). Data for `rj-oldtown`; engine: `kuro-shikkui`, `namako`,
+2. **Castle & Post Towns** (save 86). Data for `rj-oldtown`; engine: `kuro-shikkui`, `namako`,
    `mushiko`, `lowUpper`, `overhang`, `udatsu`, `heavyRidge`, `kuroita-bei`, `jp-lantern`, props
    `sakabayashi` and fire buckets, trees weeping cherry and weeping willow; the gravel street
    surface. Test tests/rj-oldtown.mjs (the 10.5 m sub-cap on historic types; street wall
    continuous on commercial low; mushiko on machiya).
-3. **Snow Country** (save 86). Data for `rj-snow`; engine: `snowBase`, `snowStair`, `snowStops`,
+3. **Snow Country** (save 87). Data for `rj-snow`; engine: `snowBase`, `snowStair`, `snowStops`,
    `windLobby`, `sidewalkCanopy: 'gangi'`, `gableWindows`, `orient`, props `car-shelter`,
    `oil-tank`, salt dome, fence `snow-fence`, `arrowPoles`, `meltPipes`, `snowBanks` (a pack
    option, default off: the user's choice), the
    `snowShed` road flag, trees larch, Sakhalin fir, beech. Test tests/rj-snow.mjs (gassho at
    near 60°; raised bases under 1.8 m; gangi continuous along a gangi street; arrow poles placed;
    snow sheds clear of poles).
-4. **Fishing Port Towns** (save 87). Data for `rj-port`; engine: `boathouse`, `tetrapod`,
+4. **Fishing Port Towns** (save 88). Data for `rj-port`; engine: `boathouse`, `tetrapod`,
    `jp-stair-lane`, port props, `ice-chute`, black pine windbreak on coast types; boats: a
    simple Japanese FRP fishing boat drawn inline (white hull, sheer, small wheelhouse aft, mast
    and lamps) as yard boat `jp-fishing` (the user's choice; BOATS_PLAN.md can replace it later). Test tests/rj-port.mjs (funaya on the water edge
    with a boat inside; tetrapods on breakwater lines; market shed on the quay).
-5. **Onsen Towns** (save 88). Data for `rj-onsen`; engine: `steam`, `ashiyu`, `crownRoof`,
+5. **Onsen Towns** (save 89). Data for `rj-onsen`; engine: `steam`, `ashiyu`, `crownRoof`,
    `karahafu`, `woodBalcony`, river-side `waterfront` placing, ropeway station type. Test
    tests/rj-onsen.mjs (wooden ryokan ≤ 15 m; slab ryokan only on `minLot`; steam present).
-5b. **Regional Roadside Town** (save 89). Data for `rj-roadside`: the `jp-roadside-*` types
+5b. **Regional Roadside Town** (save 90). Data for `rj-roadside`: the `jp-roadside-*` types
    fill its commercial zones; its own `rjr-` types fill housing, offices and industry (siding
    houses with carports, prefectural blocks, machinery dealer, self-storage, logistics sheds,
    batting centre). Test tests/rj-roadside.mjs (big car parks on every roadside type; every zone
@@ -885,7 +885,7 @@ section 1). Save versions follow whatever is current when building (80 today).
    90). `TRANSIT_CARS['jp-dmu']` with `diesel`, passing loops, `rj-station-wood`, `rj-halt`,
    snow sheds over track, export. Test tests/rj-local-line.mjs (one track, loop at a flagged
    station, crossings `jp`, no overhead).
-7. **Landmarks** (save 91): castle keep, village shrine, gassho house, hot-water field, fire
+7. **Landmarks** (save 92): castle keep, village shrine, gassho house, hot-water field, fire
    lookout, wooden station, breakwater lighthouse; `ruralJapanLandmarks` with a migration.
    tests/rj-landmarks.mjs (placed, facing right; the shrine snaps to a footpath up its steps).
 8. **Better GFX pass**: close versions of everything in the Better GFX list; new close tree

@@ -279,6 +279,38 @@
       }
       return { parts: [lf], h: 1.2, w: 1.8, crown: [0, 1.2, 0.9] };
     },
+    // elephant ears (colocasia, New Orleans' gardens): a clump of long stalks rising and leaning out
+    // from the ground, each ending in a great heart-shaped leaf hung tip down (1.6 m across, 1.4 high)
+    Gen_ElephantEar(rand) {
+      const st = new Part(R.leafLong, 'Leaves'), lf = new Part(R.leafHeart, 'Leaves');
+      const n = 9;
+      for (let k = 0; k < n; k++) {
+        const th = (k / n) * Math.PI * 2 + rand() * 0.5, lean = 0.25 + rand() * 0.35, H = 0.75 + rand() * 0.55;
+        const tip = [Math.cos(th) * lean * H, H, Math.sin(th) * lean * H], side = [-Math.sin(th), 0, Math.cos(th)];
+        // the stalk: a narrow strip from the ground to the leaf
+        const spine = [], wid = [];
+        for (let i = 0; i <= 4; i++) { const t = i / 4; spine.push([tip[0] * t * t, H * t, tip[2] * t * t]); wid.push(0.045 - t * 0.02); }
+        st.strip(R.leafLong, spine, wid, side, () => norm([Math.cos(th), 0.4, Math.sin(th)]));
+        // the leaf: hung from the stalk's top, its blade tipped down and out, about 0.6 m long
+        const L = 0.5 + rand() * 0.3, down = 0.55 + rand() * 0.35, dir = norm([Math.cos(th) * (1 - down), -down, Math.sin(th) * (1 - down)]);
+        const face = norm([Math.cos(th) * down, 1 - down * 0.5, Math.sin(th) * down]), mid = [tip[0] + dir[0] * L * 0.45, tip[1] + dir[1] * L * 0.45, tip[2] + dir[2] * L * 0.45];
+        leafCard(lf, R.leafHeart, mid, dir, face, L * 0.85, L, face);
+      }
+      return { parts: [st, lf], h: 1.4, w: 1.6, crown: [0, 1.4, 0.8] };
+    },
+    // a sago palm (cycad): a short shaggy trunk under a stiff rosette of glossy feather fronds arching
+    // out level and a little up (1.8 m across, 1.1 high)
+    Gen_Sago(rand) {
+      const tr = new Part(R.bark, 'Bark', false), fr = new Part(R.frond, 'Leaves');
+      tube(tr, [[0, -0.05, 0], [0, 0.2, 0], [0, 0.42, 0]], [0.2, 0.18, 0.15], 8, 0.4);
+      for (let k = 0; k < 18; k++) {
+        const th = k * 2.399963 + rand() * 0.2, rise = 0.15 + rand() * 0.45, L = 0.8 + rand() * 0.25, side = [-Math.sin(th), 0, Math.cos(th)];
+        const spine = [], wid = [];
+        for (let i = 0; i <= 6; i++) { const s = i / 6; spine.push([Math.cos(th) * L * s, 0.42 + rise * s * 1.4 - s * s * 0.35, Math.sin(th) * L * s]); wid.push(0.3 * Math.sin(Math.PI * Math.min(0.95, s * 0.85 + 0.1))); }
+        fr.strip(R.frond, spine, wid, side, () => norm([Math.cos(th) * 0.3, 1, Math.sin(th) * 0.3]));
+      }
+      return { parts: [tr, fr], h: 1.1, w: 1.8, crown: [0.3, 1.1, 0.9] };
+    },
     // a palm: a ringed, slightly leaning trunk, a crown of long drooping fronds (crown 2.8 m across)
     Gen_Palm(rand) {
       const tr = new Part(R.bark, 'Bark', false), fr = new Part(R.frond, 'Leaves');

@@ -1863,7 +1863,158 @@
       for (let j = 0; j < nl; j++) box(u0 + (j % 2 ? 0.018 : -0.018), 0.108 + (j % 2) * 0.004, 0.17 - j * 0.04, 0.022, 0.006, 0.02, 0.008, j % 3 ? leaf2 : leaf); // ivy trailing down the front, leaf by leaf
     }
   }
-  const DRAW = { shopname, hatch, siamese, areacans, clothesline, winbox, doorcanopy: canopy, flagpole, shed, dinersign, winsign, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, 'stoop-rail': stoopRail };
+  // a New Orleans gallery's life (view3d.js galleryLife), in the gallery's frame (u along the front,
+  // d out from the wall): Boston ferns in wire baskets hung on three chains from the deck or roof
+  // above, fronds arching out and down; clay and glazed pots by the railing with a leafy plant or a
+  // spiky one; and bunting in purple, green and gold swagged off the railing, or a banner hung down it
+  const FESTIVE = [0x6a2a8a, 0x2a7a3a, 0xe0b02a];
+  function gallerylife(m, o) {
+    const F = frame([o.a[0], o.a[1], 0], o.t, o.n).use(m), { box, P } = F, D = o.D;
+    const fern = lin(0x4f8a3a), fern2 = lin(0x3c7030), wire = lin(0x2a2c2e), moss = lin(0x5a4a32);
+    const h1 = (s, q) => hash1(s * 0.731 + q * 1.37);
+    o.hangs.forEach((hg, hi) => {
+      const top = P(hg.u, D - 0.45, hg.z), bz = hg.z - 0.62, c = P(hg.u, D - 0.45, bz);
+      revolve(m, c, UP, [[-0.14, 0.001], [-0.12, 0.12], [-0.05, 0.19], [0.04, 0.21]], 10, moss, [false, false]); // the moss-lined wire basket
+      ring(m, add(c, UP, 0.04), UP, 0.21, 0.006, 12, wire); // its rim
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; tube(m, add(add(add(c, UP, 0.04), F.T, Math.cos(a) * 0.2), F.N, Math.sin(a) * 0.2), top, 0.004, 4, wire); } // its three chains
+      tube(m, add(top, UP, -0.01), add(top, UP, 0.02), 0.012, 5, wire); // the hook
+      revolve(m, add(c, UP, 0.03), UP, [[0, 0.2], [0.08, 0.2], [0.16, 0.14], [0.2, 0.001]], 10, fern2, [false, false]); // the crown
+      const nf = 26;
+      for (let i = 0; i < nf; i++) { // fronds out from the crown, arching and drooping: flat blades, leaflets either side
+        const a = (i / nf) * Math.PI * 2 + h1(hi, i), L = 0.4 + h1(hi, i + 30) * 0.35, dir = add(F.T.map((x) => x * Math.cos(a)), F.N.map((x) => x * Math.sin(a)));
+        const sd = unit(cross(dir, UP)), up0 = 0.12 + (i % 3) * 0.04, k = (i + hi) % 3 ? fern : fern2;
+        let p = add(c, UP, up0);
+        for (let j = 0; j < 5; j++) {
+          const q = add(add(p, dir, L / 5), UP, 0.07 - j * 0.1 * (1 + h1(hi, i + 60))), w = 0.06 - j * 0.01, mdl = add(add(p, sub(q, p), 0.5), UP, 0);
+          const nrm = unit(cross(sub(q, p), sd));
+          m.quad(add(p, sd, -w), add(p, sd, w), add(q, sd, w * 0.8), add(q, sd, -w * 0.8), nrm, k);
+          m.quad(add(p, sd, w), add(p, sd, -w), add(q, sd, -w * 0.8), add(q, sd, w * 0.8), nrm.map((x) => -x), shade(k, 0.8));
+          void mdl;
+          p = q;
+        }
+      }
+    });
+    for (const pt of o.pots) {
+      const c = P(pt.u, D - 0.35, pt.z), k = pt.k;
+      revolve(m, c, UP, [[0, 0.11], [0.26, 0.15], [0.28, 0.17], [0.32, 0.17], [0.32, 0.001]], 10, k, [true, false]); // the pot and its lip
+      if (pt.s % 3) {
+        for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.04 + h1(pt.s, i) * 0.08; rbox(m, add(add(add(c, UP, 0.42 + h1(pt.s, i + 9) * 0.18), F.T, Math.cos(a) * r), F.N, Math.sin(a) * r), F.T, 0.08, F.N, 0.07, UP, 0.07, 0.03, i % 2 ? fern : fern2); } // a leafy plant
+      } else {
+        for (let i = 0; i < 9; i++) { const a = i * 2.4; tube(m, add(c, UP, 0.3), add(add(add(c, UP, 0.62 + h1(pt.s, i) * 0.2), F.T, Math.cos(a) * 0.18), F.N, Math.sin(a) * 0.18), 0.02, 3, fern2, 0.004); } // a spiky one
+      }
+    }
+    for (const fl of o.flags) {
+      if (fl.kind === 'bunting') { // three half-round swags in the three colours, a rosette where they meet
+        for (let i = 0; i < 3; i++) {
+          const u0 = fl.u - 0.75 + i * 0.5, k = lin(FESTIVE[(i + fl.s) % 3]), n = 6;
+          for (let j = 0; j < n; j++) {
+            const a0 = (j / n) * Math.PI, a1 = ((j + 1) / n) * Math.PI;
+            const A = P(u0 + 0.25 - Math.cos(a0) * 0.25, D + 0.03, fl.z + 1.0 - Math.sin(a0) * 0.28), Bq = P(u0 + 0.25 - Math.cos(a1) * 0.25, D + 0.03, fl.z + 1.0 - Math.sin(a1) * 0.28);
+            m.quad(add(A, UP, 0.02), add(Bq, UP, 0.02), add(P(u0 + 0.25 - Math.cos(a1) * 0.2, D + 0.03, fl.z + 1.0), UP, 0), add(P(u0 + 0.25 - Math.cos(a0) * 0.2, D + 0.03, fl.z + 1.0), UP, 0), F.N, k);
+          }
+          ring(m, P(u0, D + 0.04, fl.z + 0.98), F.N, 0.05, 0.02, 8, lin(FESTIVE[(i + fl.s + 2) % 3]));
+        }
+      } else { // a banner in three bands tied to the top rail
+        for (let i = 0; i < 3; i++) box(fl.u, D + 0.03, fl.z + 0.98 - 0.16 - i * 0.3, 0.3, 0.004, 0.15, 0, lin(FESTIVE[(i + fl.s) % 3]));
+        for (const s of [-1, 1]) tube(m, P(fl.u + s * 0.27, D + 0.03, fl.z + 0.98), P(fl.u + s * 0.27, D - 0.08, fl.z + 1.0), 0.006, 4, lin(0xe8e4da)); // its ties
+      }
+    }
+  }
+  // a Quarter gas lantern (view3d.js quarterLanterns), z at its foot: a copper body of four glass
+  // sides between corner posts, a flared cap with a smoke bell and a ring on top, a bottom pan, the
+  // gas flame lit inside, and the scrolled iron bracket back to the wall
+  function gaslantern(m, o) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { box, P } = F, cu = lin(0x3f6a5a), cu2 = lin(0x2f5446), iron = lin(0x1e2022), glass = lin(0xe8dcb8), flame = lin(0xffc860);
+    box(0, 0, -0.08, 0.1, 0.1, 0.03, 0.01, cu2); // the bottom pan
+    revolve(m, P(0, 0, -0.11), UP, [[0, 0.001], [0.03, 0.06], [0.04, 0.001]], 8, cu2, [false, false]); // its finial
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(a * 0.115, b * 0.115, 0.13, 0.012, 0.012, 0.19, 0, cu); // the corner posts
+    for (const [du, dd, hu, hd] of [[0, -0.115, 0.1, 0.003], [0, 0.115, 0.1, 0.003], [-0.115, 0, 0.003, 0.1], [0.115, 0, 0.003, 0.1]]) box(du, dd, 0.13, hu, hd, 0.18, 0, glass); // the glass
+    box(0, 0, -0.04, 0.12, 0.12, 0.012, 0, cu); box(0, 0, 0.31, 0.12, 0.12, 0.012, 0, cu); // the frame's rails
+    revolve(m, P(0, 0, 0.32), UP, [[0, 0.17], [0.02, 0.17], [0.1, 0.07], [0.16, 0.05], [0.2, 0.06], [0.23, 0.001]], 4, cu, [true, false], Math.PI / 4, Math.PI / 4 + Math.PI * 2); // the flared cap and smoke bell
+    ring(m, P(0, 0, 0.6), F.T, 0.04, 0.008, 8, cu2); // the ring
+    tube(m, P(0, 0, 0.02), P(0, 0, 0.1), 0.012, 6, iron); // the burner
+    for (const s of [-1, 1]) revolve(m, P(s * 0.025, 0, 0.1), UP, [[0, 0.001], [0.04, 0.022], [0.09, 0.001]], 6, flame, [false, false]); // its two flames
+    tube(m, P(0, 0, 0.42), P(0, -0.4, 0.42), 0.014, 6, iron); // the bracket arm
+    tube(m, P(0, -0.4, 0.12), P(0, -0.4, 0.5), 0.014, 6, iron); // its plate post on the wall
+    for (let i = 0; i < 8; i++) { const a0 = (i / 8) * Math.PI * 1.6, a1 = ((i + 1) / 8) * Math.PI * 1.6, r0 = 0.11 - i * 0.008, r1 = 0.11 - (i + 1) * 0.008; tube(m, P(0, -0.3 + Math.cos(a0) * r0 * 0.9, 0.3 + Math.sin(a0) * r0), P(0, -0.3 + Math.cos(a1) * r1 * 0.9, 0.3 + Math.sin(a1) * r1), 0.008, 4, iron); } // the scroll under the arm
+  }
+  // a shotgun's front overhang close up (view3d.js frontOverhang): in each bracket a sawn scroll
+  // filling the angle between the arm and the brace (a big C-scroll, a spiral, two roundels and a
+  // teardrop), a turned drop under the arm's end; and a spindle frieze under the eave, top and
+  // bottom rails with turned spindles between, stopping short of the brackets
+  function gingerbread(m, o) {
+    const F = frame([o.a[0], o.a[1], 0], o.t, o.n).use(m), { box, P } = F, k = o.col, D = o.D, zw = o.zw, ze = o.ze, len = o.len;
+    const zArm = zw - 0.06 - (zw - ze) * 0.82 - 0.07, dE = D * 0.82;
+    const armZ = (d) => zw - 0.14 + ((zArm - (zw - 0.14)) * (d - 0.04)) / (dE - 0.04), braceZ = (d) => zw - 1.05 + ((zArm - 0.05 - (zw - 1.05)) * (d - 0.04)) / (dE - 0.04);
+    const curve = (u, pts, r) => { for (let i = 0; i + 1 < pts.length; i++) tube(m, P(u, pts[i][0], pts[i][1]), P(u, pts[i + 1][0], pts[i + 1][1]), r, 4, k); };
+    for (let j = 0; j <= o.m; j++) {
+      const u = 0.25 + ((len - 0.5) * j) / o.m;
+      // the C-scroll, from low on the wall out and up under the arm
+      const cs = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * 1.1 + (i / 10) * Math.PI * 1.2; cs.push([0.42 + Math.cos(a) * 0.3, armZ(0.42) - 0.42 + Math.sin(a) * 0.3]); }
+      curve(u, cs, 0.032);
+      // a spiral out at the arm's end, winding in
+      const sp = [], c0 = [dE - 0.28, (armZ(dE - 0.28) + braceZ(dE - 0.28)) / 2 + 0.02]; for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI * 3, r = 0.13 * (1 - i / 19); sp.push([c0[0] + Math.cos(a) * r, c0[1] + Math.sin(a) * r]); }
+      curve(u, sp, 0.026);
+      for (const [d, z, r] of [[0.2, armZ(0.2) - 0.16, 0.07], [0.66, armZ(0.66) - 0.13, 0.05]]) ring(m, P(u, d, z), F.T, r, 0.022, 10, k); // roundels
+      revolve(m, P(u, 0.14, braceZ(0.14) + 0.18), F.T, [[-0.02, 0.001], [-0.01, 0.06], [0.01, 0.05], [0.02, 0.001]], 8, k); // a teardrop boss
+      revolve(m, P(u, dE, zArm - 0.62), UP, [[0, 0.001], [0.05, 0.05], [0.12, 0.035], [0.2, 0.055], [0.3, 0.04], [0.3, 0.001]], 8, k, [false, false]); // the turned drop's pendant
+    }
+    // the spindle frieze between the brackets
+    const zt = ze - 0.24, zb = zt - 0.3, d = D - 0.07;
+    for (let j = 0; j < o.m; j++) {
+      const a0 = 0.25 + ((len - 0.5) * j) / o.m + 0.12, a1 = 0.25 + ((len - 0.5) * (j + 1)) / o.m - 0.12;
+      if (a1 - a0 < 0.4) continue;
+      box((a0 + a1) / 2, d, zt, (a1 - a0) / 2, 0.025, 0.03, 0, k); box((a0 + a1) / 2, d, zb, (a1 - a0) / 2, 0.025, 0.03, 0, k); // the rails
+      const n = Math.max(2, Math.round((a1 - a0) / 0.12));
+      for (let i = 1; i < n; i++) revolve(m, P(a0 + ((a1 - a0) * i) / n, d, zb + 0.03), UP, [[0, 0.012], [0.06, 0.012], [0.09, 0.024], [0.12, 0.012], [0.21, 0.012], [0.24, 0.001]], 6, k, [false, false]); // a turned spindle
+    }
+  }
+  // the lattice skirt between a raised house's piers (view3d.js piers): slats crossed at 45 degrees
+  // in a diamond grid, laid in two layers, round every wall of the footprint
+  function lattice(m, o) {
+    const k = o.col, k2 = shade(k, 0.85), zb = o.zb, zt = o.zt, H = zt - zb;
+    if (H < 0.15) return;
+    for (const r of o.runs) {
+      const dx = r.b[0] - r.a[0], dy = r.b[1] - r.a[1], L = Math.hypot(dx, dy), t = [dx / L, dy / L, 0], n = [dy / L, -dx / L, 0];
+      const at = (u, z, off) => [r.a[0] + t[0] * u + n[0] * off, r.a[1] + t[1] * u + n[1] * off, z];
+      const sp = 0.17;
+      for (const [dir, off, kk] of [[1, 0.012, k], [-1, 0.022, k2]]) {
+        for (let c = -H; c < L; c += sp) { // slat on u = c + dir... : u - dir*(z-zb) = c
+          let u0 = c, z0 = 0, u1 = c + H, z1 = H;
+          if (dir < 0) { u0 = c + H; u1 = c; }
+          // clip to 0..L along u
+          const clip = (ua, za, ub, zb2) => { if (ua < 0) { za += ((0 - ua) * (zb2 - za)) / (ub - ua); ua = 0; } if (ua > L) { za += ((L - ua) * (zb2 - za)) / (ub - ua); ua = L; } return [ua, za]; };
+          [u0, z0] = clip(u0, z0, u1, z1); [u1, z1] = clip(u1, z1, u0, z0);
+          if (Math.hypot(u1 - u0, z1 - z0) < 0.05) continue;
+          const w = 0.022, A = at(u0, zb + z0, off), Bq = at(u1, zb + z1, off), sdir = unit(sub(Bq, A)), side = cross(sdir, n);
+          m.quad(add(A, side, -w), add(Bq, side, -w), add(Bq, side, w), add(A, side, w), n, kk);
+        }
+      }
+      for (const z of [zb + 0.02, zt - 0.03]) { const A = at(0, z, 0.03), Bq = at(L, z, 0.03); rbox(m, add(add(A, sub(Bq, A), 0.5), UP, 0), t, L / 2, n, 0.012, UP, 0.03, k); } // the frame rails
+    }
+  }
+  // a Quarter carriageway's gates close up (view3d.js carriageGate), x/y on the gates' face: the
+  // seams between the planks, a rail across each leaf top, middle and foot, rows of iron studs, long
+  // strap hinges from the outer edges, a ring pull on each leaf, and on some a wicket door cut into
+  // one leaf with its own frame, hinges and latch
+  function carriagegate(m, o) {
+    const F = frame([o.x, o.y, 0], o.t, o.n).use(m), { box, P } = F, k = o.col, dk = shade(k, 0.7), iron = lin(0x1c1d1f), hw = o.hw, z0 = o.z0, top = o.zs - 0.09, H = top - z0;
+    for (const sd of [-1, 1]) {
+      const c = sd * hw / 2, w = hw / 2 - 0.015;
+      for (let i = 1; i < 6; i++) box(c - w + (2 * w * i) / 6, 0.002, z0 + H / 2, 0.006, 0.002, H / 2 - 0.02, 0, dk); // the seams
+      for (const f of [0.08, 0.5, 0.92]) box(c, 0.012, z0 + H * f, w - 0.04, 0.012, 0.08, 0.005, shade(k, 1.06)); // the rails
+      for (const f of [0.08, 0.5, 0.92]) for (let i = 0; i < 6; i++) revolve(m, P(c - w + 0.08 + ((2 * w - 0.16) * i) / 5, 0.026, z0 + H * f), F.N, [[0, 0.014], [0.008, 0.01], [0.012, 0.001]], 6, iron, [true, false]); // studs along them
+      for (const f of [0.16, 0.5, 0.84]) { box(sd * (hw - 0.02) - sd * 0.32, 0.03, z0 + H * f, 0.32, 0.004, 0.025, 0.003, iron); revolve(m, P(sd * (hw - 0.02) - sd * 0.64, 0.03, z0 + H * f), F.N, [[0, 0.03], [0.006, 0.001]], 8, iron, [true, false]); } // strap hinges with their spear ends
+      ring(m, P(sd * 0.12, 0.05, z0 + 1.15), F.N, 0.06, 0.009, 12, iron); revolve(m, P(sd * 0.12, 0.03, z0 + 1.21), F.N, [[0, 0.03], [0.02, 0.02], [0.025, 0.001]], 8, iron, [true, false]); // a ring pull on its boss
+    }
+    if (o.wicket) { // the wicket door, in one leaf
+      const c = o.wicket * hw / 2, ww = 0.42, wh = 1.95;
+      for (const [du, dz, hu, hz] of [[-ww, wh / 2, 0.025, wh / 2], [ww, wh / 2, 0.025, wh / 2], [0, wh, ww + 0.025, 0.025]]) box(c + du, 0.02, z0 + 0.06 + dz, hu, 0.02, hz, 0.004, shade(k, 0.82));
+      for (const f of [0.2, 0.8]) box(c - ww + 0.12, 0.03, z0 + 0.06 + wh * f, 0.12, 0.004, 0.02, 0.003, iron);
+      box(c + ww - 0.08, 0.03, z0 + 1.0, 0.03, 0.006, 0.06, 0.004, lin(0xb08a3a)); // its latch
+    }
+  }
+  const DRAW = { shopname, carriagegate, gaslantern, gingerbread, lattice, hatch, siamese, areacans, clothesline, winbox, gallerylife, doorcanopy: canopy, flagpole, shed, dinersign, winsign, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, 'stoop-rail': stoopRail };
   const STREET = { hydrant, trash, newsbox, mailbox, meter, bags };
   // a tree pit's guard (New York's packs): a post at each corner, a top rail round the four sides
   // with a row of hoops under it, open on the kerb side on some
@@ -1893,6 +2044,7 @@
   };
   CP.build = function (THREE, H, x, y, R) {
     const m = new Mesh(), st = (CP.stats = { tris: 0 });
+    CP.nameTiles = []; // (where the New Orleans name tiles went, with the way their text faces)
     const walk = H.standAt || H.meshGroundAt; // (the sidewalk's raised top)
     const count = (k) => (st[k] = (st[k] || 0) + 1);
     // (the whole radius: the middle level's own have folded away all the way out to it)
@@ -1930,11 +2082,96 @@
         count('tree-guard');
       }
     }
+    // the Gulf's live oaks and cypresses close up: Spanish moss hanging in grey-green beards from
+    // the underside of the crown; and in New Orleans Carnival beads thrown up from the parades,
+    // looped over the low limbs in purple, green and gold (and the odd red and silver strand)
+    if (H.treesNear && MB.buildings && MB.buildings.biomeAt) {
+      const mossK = [lin(0xa4aa98), lin(0x949c88), lin(0xb4b8a8)], BEAD = [0x7a2a9a, 0x2a8a3a, 0xe0b020, 0x7a2a9a, 0x2a8a3a, 0xe0b020, 0xc82a2a, 0xc8ccd0].map(lin);
+      for (const t of H.treesNear(x, y, R)) {
+        if (t.species !== 'live-oak' && t.species !== 'bald-cypress') continue;
+        const pid = MB.buildings.biomeAt(t.x, t.y) || '';
+        if (!/^(nola-|southern-gulf)/.test(pid)) continue;
+        const rw = t.crownW / 2, zc = t.z + t.trunkH, h = (q) => hash(t.x + q * 0.37, t.y - q * 0.71, 17);
+        const n = Math.round(rw * (t.species === 'live-oak' ? 6 : 3));
+        for (let i = 0; i < n; i++) {
+          // a beard: hung from up inside the leaves (the kit crown is clumpy, so only well in from its
+          // edge and high in it, where its top is lost among them), a cluster of thin pale strands of
+          // different lengths draping below the canopy, each tapering and swaying a little as it falls
+          const a = h(i) * Math.PI * 2, r = rw * (0.15 + 0.32 * Math.sqrt(h(i + 50))), z = zc + t.crownH * (0.32 + 0.16 * h(i + 90));
+          const top = [t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, z], L = 1.6 + h(i + 130) * 1.8, ns = 6 + Math.floor(h(i + 140) * 5);
+          for (let s2 = 0; s2 < ns; s2++) {
+            const hs = (q) => h(i * 31 + s2 * 7 + q), ba = hs(1) * Math.PI * 2, spread = 0.04 + hs(2) * 0.16, Ls = L * (0.55 + 0.45 * hs(3)), k = mossK[Math.floor(hs(4) * 3)];
+            const seg = 6, side = [Math.cos(ba + 1.57), Math.sin(ba + 1.57), 0], out = [Math.cos(ba), Math.sin(ba), 0];
+            let p = add(top, out, spread * 0.3);
+            for (let j = 0; j < seg; j++) {
+              const f = (j + 1) / seg, sway = Math.sin(f * 5 + hs(5) * 6) * 0.05 * f;
+              const q = add(add(add(top, out, spread * (0.3 + 0.7 * Math.sqrt(f))), side, sway), UP, -Ls * f);
+              const w0 = 0.022 * (1 - j / seg) + 0.004, w1 = 0.022 * (1 - f) + 0.004;
+              const nr = unit(cross(side, sub(q, p)));
+              m.quad(add(p, side, -w0), add(p, side, w0), add(q, side, w1), add(q, side, -w1), nr, k);
+              m.quad(add(p, side, w0), add(p, side, -w0), add(q, side, -w1), add(q, side, w1), nr.map((v) => -v), shade(k, 0.85));
+              p = q;
+            }
+          }
+          count('moss');
+        }
+        if (/^nola-/.test(pid) && t.species === 'live-oak' && h(400) < 0.6) {
+          const nb = 4 + Math.floor(h(401) * 6);
+          for (let i = 0; i < nb; i++) {
+            const a = h(i + 410) * Math.PI * 2, r = rw * (0.3 + 0.45 * h(i + 420)), z = zc + 0.1 + t.crownH * 0.12 * h(i + 430), sp = 0.25 + h(i + 440) * 0.3, drop = 0.4 + h(i + 450) * 0.7;
+            const c = [t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, z], tg = [-Math.sin(a), Math.cos(a), 0], k = BEAD[Math.floor(h(i + 460) * BEAD.length)];
+            const nbd = Math.round((sp * 2 + drop * 2) / 0.045);
+            for (let j = 0; j <= nbd; j++) {
+              const u = j / nbd, q = add(add(c, tg, (u - 0.5) * 2 * sp), UP, -Math.sin(Math.PI * u) * drop);
+              rbox(m, q, tg, 0.014, [Math.cos(a), Math.sin(a), 0], 0.014, UP, 0.014, 0.008, k); // a bead
+            }
+            count('beads');
+          }
+        }
+      }
+    }
+    // and beads caught on New Orleans' wrought-iron front fences: a few strands slung over the top
+    // rail here and there, hanging down both faces
+    if (MB.furniture && MB.furniture.yardFences && MB.buildings && MB.buildings.biomeAt) {
+      const BEADF = [0x7a2a9a, 0x2a8a3a, 0xe0b020, 0xc82a2a, 0xc8ccd0].map(lin);
+      for (const f of MB.furniture.yardFences()) {
+        if (f.style !== 'wrought-iron' || !f.points || f.points.length < 2) continue;
+        const p0 = f.points[0];
+        if (Math.abs(p0[0] - x) > R + 30 || Math.abs(p0[1] - y) > R + 30 || !/^nola-/.test(MB.buildings.biomeAt(p0[0], p0[1]) || '')) continue;
+        const fh = f.height && f.height < 2 ? f.height : 1.4;
+        for (let i = 0; i + 1 < f.points.length; i++) {
+          const a = f.points[i], b2 = f.points[i + 1], L = Math.hypot(b2[0] - a[0], b2[1] - a[1]);
+          if (L < 0.6) continue;
+          const tg = [(b2[0] - a[0]) / L, (b2[1] - a[1]) / L, 0], nn = [tg[1], -tg[0], 0];
+          for (let s0 = 0.3; s0 < L - 0.3; s0 += 1.1) {
+            const hb = hash(a[0] + s0 * tg[0], a[1] + s0 * tg[1], 23);
+            if (hb > 0.3) continue;
+            const px = a[0] + tg[0] * s0, py = a[1] + tg[1] * s0;
+            if (Math.hypot(px - x, py - y) > R) continue;
+            const top = [px, py, H.meshGroundAt(px, py) + fh + 0.02], ns = 1 + Math.floor(hb * 10);
+            for (let k = 0; k < ns; k++) {
+              const kk = BEADF[Math.floor(hash(px, py + k, 29) * BEADF.length)], off = (k - (ns - 1) / 2) * 0.05;
+              for (const side of [1, -1]) { // down each face, a loop swinging out a little
+                const drop = 0.25 + hash(px + side, py + k, 31) * 0.35, nb = Math.round(drop * 2 / 0.045);
+                for (let j = 0; j <= nb; j++) {
+                  const u = j / nb, q = add(add(add(top, tg, off + (u - 0.5) * 0.18), nn, side * (0.03 + Math.sin(Math.PI * u) * 0.04)), UP, -Math.sin(Math.PI * u) * drop);
+                  rbox(m, q, tg, 0.013, nn, 0.013, UP, 0.013, 0.007, kk);
+                }
+              }
+              count('fencebeads');
+            }
+          }
+        }
+      }
+    }
     // an American sidewalk close up: its scored joints across the walk every metre and a half, and
     // at every corner a curb ramp's yellow warning pad (rows of truncated domes) facing each
     // crossing (US_PACK_DETAIL_AUDIT.md shared 5)
     // (flat on the walk's drawn top: view3d draws it 0.17 over the road, standAt stands things 0.15)
     const Vw = MB.view, Gm = MB.geom, FLAT = H.standAt ? 0.024 : 0.004;
+    // (the street furniture on the walks near by, for the New Orleans name tiles to keep clear of: gathered once)
+    let tilePropsL = null;
+    const tileProps = () => tilePropsL || (tilePropsL = [...(Fu && Fu.streetPropsOn && Rd ? MB.doc.list(Rd.SEGS || 'roads.segments').filter((q) => { const bb = Rd.geo(q).bbox; return bb && !(bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8); }).flatMap((q) => Fu.streetPropsOn(q)) : [])]);
     const SLATE = [0x5e6874, 0x6e7680, 0x7a8086, 0x8a8c8e, 0x7c7266, 0x666a70];
     const GRANITE = [0x9a9a96, 0x8e8f8c, 0xa6a39c, 0x8a8682, 0x9e9c98], GRANITE_RE = /^(bos-|nyc-|northeast-)/; // (kerbs cut from New England granite)
     if (Rd && Vw && Vw.roadTrim && MB.zones && MB.buildings && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
@@ -2005,11 +2242,34 @@
           const out = nn.map((v) => v * sd);
           let c0 = [p.x + out[0] * (dm.roadway / 2 + 0.42), p.y + out[1] * (dm.roadway / 2 + 0.42)];
           // (clear of a signal or sign post there: on along the kerb, away from the crossing)
-          if (cps.some((o) => Math.hypot(o.x - c0[0], o.y - c0[1]) < (o.r || 0.3) + 0.7)) { const sh = (end ? -1 : 1) * 1.5; c0 = [c0[0] + tt[0] * sh, c0[1] + tt[1] * sh]; }
+          let rs = 0; // (how far the ramp moved along)
+          if (cps.some((o) => Math.hypot(o.x - c0[0], o.y - c0[1]) < (o.r || 0.3) + 0.7)) { const sh = (end ? -1 : 1) * 1.5; rs = sh; c0 = [c0[0] + tt[0] * sh, c0[1] + tt[1] * sh]; }
           const c = [c0[0], c0[1], walk(c0[0], c0[1]) + FLAT + 0.002];
           rbox(m, c, tt, 0.6, out, 0.3, UP, 0.004, 0, yk); // the pad
           for (let i = 0; i < 20; i++) for (let j = 0; j < 9; j++) rbox(m, add(add(add(c, tt, -0.56 + i * 0.059 + (j % 2) * 0.029), out, -0.26 + j * 0.065), UP, 0.007), tt, 0.011, out, 0.011, UP, 0.004, 0.003, yd); // its domes
           count('ramp');
+          // New Orleans: the street's name set into the walk in tile past the ramp, blue letters on
+          // white in a blue border, read from the walk facing the street
+          if (/^nola-/.test(pk.id || '') && Fu && Fu.signName && dm.sidewalk > 1.4) {
+            const e = dm.roadway / 2 + Math.min(0.85, dm.sidewalk / 2), name0 = String(Fu.signName(seg) || ''), hl0 = Math.min(0.95, 0.3 + name0.length * 0.065);
+            let s2 = st + rs + (end ? -1 : 1) * (0.6 + hl0 + 0.35); // (past the ramp's pad, away from the crossing)
+            for (let tries = 0; tries < 4; tries++) { // (clear of the signal, sign and lamp posts there)
+              const pp = Gm.polyAt(g.poly, g.cum, s2), q0 = [pp.x + out[0] * e, pp.y + out[1] * e];
+              if (!cps.some((o) => Math.hypot(o.x - q0[0], o.y - q0[1]) < (o.r || 0.3) + 1.2) && !tileProps().some((o) => Math.hypot(o.x - q0[0], o.y - q0[1]) < hl0 + 0.45)) break;
+              s2 += end ? -1.0 : 1.0;
+            }
+            const p2 = Gm.polyAt(g.poly, g.cum, s2), tc = [p2.x + out[0] * e, p2.y + out[1] * e], c2 = [tc[0], tc[1], walk(tc[0], tc[1]) + FLAT + 0.001], name = String(Fu.signName(seg) || '').toUpperCase();
+            if (name && s2 > t0 && s2 < t1) {
+              const hl = Math.min(0.95, 0.3 + name.length * 0.065), bl = lin(0x2a4f9a), wh = lin(0xeeeae0);
+              rbox(m, c2, tt, hl + 0.06, out, 0.22, UP, 0.002, 0, bl); // the border
+              rbox(m, add(c2, UP, 0.0015), tt, hl, out, 0.16, UP, 0.002, 0, wh); // the white field
+              for (let i = -Math.floor(hl / 0.08); i <= Math.floor(hl / 0.08); i++) rbox(m, add(add(c2, tt, i * 0.08), UP, 0.0034), tt, 0.002, out, 0.16, UP, 0.0002, 0, lin(0xc8c4b8)); // the grout between the tiles
+              const fwd = out.map((v) => -v), right = [fwd[1], -fwd[0], 0];
+              paintText(m, add(c2, UP, 0.004), right, fwd, UP, name, 0.17, bl, 2 * hl - 0.1);
+              CP.nameTiles.push({ x: c2[0], y: c2[1], fwd: [fwd[0], fwd[1]], name });
+              count('nametile');
+            }
+          }
         }
       }
     }

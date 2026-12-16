@@ -5900,12 +5900,14 @@
     if (yd && yd.backBays && yd.backBays.length) backDoors(wins, winStart, fp, r, yd, z0, fh, trim);
     const pd = !rules && !b._sec && MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
     if (pd && pd.window) driveWindow(geo, wins, winStart, pd, z0, trim, col(pd.brand));
+    if (!b._sec && CARRIAGE[type.id]) carriageGate(geo, b, r, fp, wins, winStart, z0, zG, fh, trim, wallCol); // (before the trim and shutters: it takes the place of the openings it covers)
     if (!lowDetail && fk !== 'band' && !(B.character(type) === 'office' && r.floors > 6)) windowTrim(geo, wins, winStart, wc, r.wallMaterial, wallCol); // office towers and glass fronts have none
     if (!lowDetail && r.shutters) shutters(geo, wins, winStart, r, z0, fh);
     // (any building: a shop's level pad on a sloping street leaves its door above the sidewalk too)
     if (!lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
     if (!b._sec && r.features.includes('awnings') && !shedOn(b, r)) frontAwning(geo, b, r, fp, wins, winStart, z0, fh);
     if (!b._sec) shitamachiFront(geo, b, r, fp, wins, winStart, z0, zG);
+    if (!b._sec && !lowDetail && /^nfq-/.test(type.id)) quarterLanterns(geo, b, r, fp, wins, winStart, z0);
     // (after the windows and doors, so the units and their ducts keep clear of every opening)
     if (r.features.includes('wall-ac') && !b._sec && !lowDetail) wallAc(geo, b, r, fp, z0, fh, top, zG, wins, winStart);
     if (type.id === 'nyo-diner' && !b._sec && !lowDetail) dinerFront(geo, b, r, fp, z0, fh, top, wins, winStart);
@@ -6137,7 +6139,18 @@
     }
     if (lowDetail) return;
     const inner = P.offset([{ polygon: fp }], -0.1);
-    if (inner.length && inner[0].polygon.length >= 3) walls(geo, ccw(inner[0].polygon), zb, z0 - 0.05, shadeRgb(trim, 0.45));
+    if (inner.length && inner[0].polygon.length >= 3) {
+      const ip = ccw(inner[0].polygon);
+      walls(geo, ip, zb, z0 - 0.05, shadeRgb(trim, 0.45));
+      // (close up the skirt shows as lattice, crossed slats in the trim colour between the piers: close-props.js lattice)
+      const runs = [];
+      for (let i = 0; i < ip.length; i++) {
+        const p = ip[i], q = ip[(i + 1) % ip.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (len > 0.8) runs.push({ a: p, b: q, n: Math.max(1, Math.round(len / 2.2)) });
+      }
+      const c = P.centroid(fp);
+      cityRec({ k: 'lattice', x: c[0], y: c[1], runs, zb: Math.max(zb, zG - 0.02), zt: z0 - 0.12, col: shadeRgb(trim, 0.92) });
+    }
     const out = P.offset([{ polygon: fp }], 0.04);
     if (out.length && out[0].polygon.length >= 3) walls(geo, ccw(out[0].polygon), z0 - 0.12, z0 + 0.06, shadeRgb(trim, 0.95));
   }
@@ -6173,18 +6186,44 @@
   }
   function shutters(geo, wins, from, r, z0, fh) {
     if (r.shutters === 'rolling') return rollingShutters(geo, wins, from, r);
-    const k = col(r.shutterColor || '#2f4a3a'), dark = shadeRgb(k, 0.8), slat = shadeRgb(k, 0.72);
+    const k = col(r.shutterColor || '#2f4a3a'), dark = shadeRgb(k, 0.8), slat = shadeRgb(k, 0.72), fpS = r.footprint && r.footprint.length > 2 ? ccw(r.footprint) : null, quoinWall = fpS && r.features && r.features.includes('quoins') ? frontWallOf(fpS, r.frontDir) : -1;
     for (let i = from; i < wins.length; i++) {
       const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
       if (role >= 1.45 || w.w > 1.9 || w.h < 0.8) continue;
       const ground = w.z < z0 + fh, batten = r.shutters === 'batten' || (r.shutters === 'mixed' && ground);
       const ang = Math.atan2(w.nx, w.ny), tx = -w.ny, ty = w.nx, lw = w.w / 2 + 0.02, h = w.h / 2 + 0.06;
+      // (a leaf folded open stops short of the next opening and its trim, a door's above all, and of the
+      // wall's end; the pair narrowed alike to the room the tighter side has, or left off where that is too little)
+      const inner = w.w / 2 + 0.1;
+      const room = (sd) => {
+        let outer = inner + lw;
+        for (let j = from; j < wins.length; j++) {
+          const o = wins[j];
+          if (j === i || o.nx * w.nx + o.ny * w.ny < 0.95 || Math.abs((o.x - w.x) * w.nx + (o.y - w.y) * w.ny) > 0.3 || Math.abs(o.z - w.z) > o.h / 2 + h) continue;
+          const ou = ((o.x - w.x) * tx + (o.y - w.y) * ty) * sd, near = ou - o.w / 2 - 0.14;
+          if (ou > 0 && near < outer) outer = near;
+        }
+        // (and short of the wall's end: its corner board)
+        if (fpS) for (let e = 0; e < fpS.length; e++) {
+          const p = fpS[e], q = fpS[(e + 1) % fpS.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (L < 0.5) continue;
+          const ex = (q[0] - p[0]) / L, ey = (q[1] - p[1]) / L;
+          if (ey * w.nx - ex * w.ny < 0.95 || Math.abs((w.x - p[0]) * ey - (w.y - p[1]) * ex) > 0.35) continue; // (this window's wall)
+          const wu = (w.x - p[0]) * ex + (w.y - p[1]) * ey, dirU = sd * (ex * tx + ey * ty) > 0 ? L - wu : wu;
+          if (wu < -0.2 || wu > L + 0.2) continue; // (another stretch of wall in line with it)
+          outer = Math.min(outer, dirU - (e === quoinWall ? 0.68 : 0.16)); // (inside the quoins up a shotgun's front corners: quoins)
+          break;
+        }
+        return outer - inner;
+      };
+      const lwi = Math.min(room(-1), room(1));
+      if (lwi < 0.25) continue;
       for (const sd of [-1, 1]) {
-        const u = sd * (w.w / 2 + 0.1 + lw / 2), x = w.x + tx * u + w.nx * 0.05, y = w.y + ty * u + w.ny * 0.05;
-        geo.box(x, w.z, -y, lw / 2, h, 0.025, ang, batten ? dark : k);
-        cityRec({ k: 'shutter', x, y, z: w.z, t: [tx, ty], n: [w.nx, w.ny], w: lw, h, sd, batten, col: batten ? dark : k });
+        const u = sd * (inner + lwi / 2), x = w.x + tx * u + w.nx * 0.05, y = w.y + ty * u + w.ny * 0.05;
+        geo.box(x, w.z, -y, lwi / 2, h, 0.025, ang, batten ? dark : k);
+        cityRec({ k: 'shutter', x, y, z: w.z, t: [tx, ty], n: [w.nx, w.ny], w: lwi, h, sd, batten, col: batten ? dark : k });
         if (batten) continue;
-        for (const f of [-0.55, 0, 0.55]) geo.box(x + w.nx * 0.02, w.z + f * h, -(y + w.ny * 0.02), lw / 2, 0.025, 0.012, ang, slat);
+        for (const f of [-0.55, 0, 0.55]) geo.box(x + w.nx * 0.02, w.z + f * h, -(y + w.ny * 0.02), lwi / 2, 0.025, 0.012, ang, slat);
       }
     }
   }
@@ -6243,6 +6282,47 @@
     box(mid, D, roofZ - 0.05, hw + 0.05, 0.1, 0.03); // its iron edge
     box(mid, D - 0.08, roofZ - 0.35, hw, 0.22, 0.015); // and the lace under it
     run(0.02, W - 0.02, D - 0.08, roofZ - 0.35, 0.22, 'lace');
+    if (!lowDetail) galleryLife(geo, b, at, nx, ny, tx, ty, u0, W, D, nc, z0, fh, decks, roofZ);
+  }
+  // What lives on a New Orleans gallery: a fern in a hanging basket in most bays under the deck or
+  // roof above, pots along the deck by the railing, and on a few galleries purple, green and gold
+  // bunting swagged off the railing or a banner hung down it. A green ball, a pot and a patch of
+  // colour from afar; the close level draws them (close-props.js gallerylife).
+  const POT_K = [0xa8603f, 0xb87050, 0x8a8478, 0x3a4a5a, 0xe8e4da];
+  function galleryLife(geo, b, at, nx, ny, tx, ty, u0, W, D, nc, z0, fh, decks, roofZ) {
+    const lr = B.rng(b.seed, 'gallery-life'), hangs = [], pots = [], flags = [], zs = [];
+    for (let f = 1; f <= decks; f++) { const zf = z0 + f * fh - 0.1; if (zf > roofZ - 1.5) break; zs.push(zf); }
+    const festive = lr() < 0.3, ang = Math.atan2(-ty, tx), leaf = col(0x4a7a3a), m = at(u0 + W / 2, D / 2), fg = foldGeo(geo, m[0], m[1]);
+    // (every piece folds at the record's anchor, so the whole gallery's life swaps in at once)
+    if (zs.length && zs[0] - z0 > 3.4) for (let j = 0; j < nc - 1; j++) if (lr() < 0.45) { // and over the sidewalk, under the lowest deck
+      const u = u0 + 0.12 + ((W - 0.24) * (j + 0.5)) / (nc - 1), over = zs[0] - 0.09, p = at(u, D - 0.45);
+      hangs.push({ u, z: over });
+      fg.box(p[0], over - 0.62, -p[1], 0.3, 0.2, 0.3, ang, leaf);
+    }
+    zs.forEach((zf, i) => {
+      const over = i + 1 < zs.length ? zs[i + 1] - 0.09 : roofZ - 0.06;
+      for (let j = 0; j < nc - 1; j++) {
+        const u = u0 + 0.12 + ((W - 0.24) * (j + 0.5)) / (nc - 1);
+        if (lr() < 0.6) {
+          hangs.push({ u, z: over });
+          const p = at(u, D - 0.45);
+          fg.box(p[0], over - 0.62, -p[1], 0.3, 0.2, 0.3, ang, leaf);
+        }
+        if (lr() < 0.55) {
+          const pu = u + (lr() - 0.5) * 1.4, k = POT_K[Math.floor(lr() * POT_K.length)], p = at(pu, D - 0.35);
+          pots.push({ u: pu, z: zf + 0.09, k: col(k), s: Math.floor(lr() * 1000) });
+          fg.box(p[0], zf + 0.09 + 0.3, -p[1], 0.18, 0.3, 0.18, ang, leaf);
+        }
+        if (festive && (j + i) % 2 === 0) {
+          const kind = lr() < 0.65 ? 'bunting' : 'banner', p = at(u, D + 0.02);
+          flags.push({ u, z: zf, kind, s: Math.floor(lr() * 1000) });
+          fg.box(p[0], zf + (kind === 'bunting' ? 0.7 : 0.45), -p[1], kind === 'bunting' ? 0.75 : 0.3, kind === 'bunting' ? 0.25 : 0.5, 0.01, ang, col(kind === 'bunting' ? 0x6a2a8a : 0x2a7a3a));
+        }
+      }
+    });
+    if (!hangs.length && !pots.length && !flags.length) return;
+    const a = at(0, 0);
+    cityRec({ k: 'gallerylife', x: m[0], y: m[1], a, t: [tx, ty], n: [nx, ny], D, hangs, pots, flags });
   }
   // A shallow iron balcony across the front at the second floor (feature 'iron-balcony'): no roof
   // and no posts, a slab on small iron brackets with a railing of close bars.
@@ -6374,6 +6454,9 @@
       const pd = at(u, D * 0.82);
       beam(geo, [pd[0], pd[1], zArm - 0.02], [pd[0], pd[1], zArm - 0.32], 0.1, 0.1, k); // the drop
     }
+    // (close up: the sawn scrollwork in each bracket and a spindle frieze under the eave: close-props.js gingerbread)
+    const mc = at(len / 2, D / 2), F0 = wallFrame(null, fp, fi);
+    cityRec({ k: 'gingerbread', x: mc[0], y: mc[1], a: at(0, 0), t: [F0.tx, F0.ty], n: [F0.nx, F0.ny], len, D, zw, ze, m, col: k });
   }
   // A side-hall shotgun's side gallery (r.sideGallery, New Orleans): a long porch down one side
   // wall in the strip the footprint left for it, at floor height on posts; a pent roof out from the
@@ -6899,6 +6982,81 @@
   // an izakaya's red paper lanterns (feature 'chochin') on brackets either side of it; and pots of
   // plants (feature 'roji-pots') out on the lane along the front wall, clear of the doors, where the
   // house stands at its lot line (a house set back has a front garden instead, garden.js).
+  // A Quarter carriageway (porte cochère, the CARRIAGE types, a share of them): at one end of the
+  // ground floor front, clear of the front door, a tall opening through to the courtyard behind, its
+  // head a shallow arch with a fanlight of radiating bars over a pair of plank gates hung on strap
+  // hinges, a wicket door cut in one, in a plain stucco surround with a keystone. It takes the place
+  // of the ground-floor windows it covers. The close level draws the planks, studs, hinges and
+  // rings (close-props.js carriagegate).
+  const CARRIAGE = { 'nfq-courtyard-mansion': 0.75, 'nfq-creole-townhouse': 0.6, 'nfq-greek-townhouse': 0.35, 'nfq-american-townhouse': 0.35, 'nfq-courtyard-apartments': 0.5 };
+  const GATE_K = [0x3a4a3a, 0x4a3a2c, 0x2a3a4a, 0x5a2a24, 0x3f5a52];
+  function carriageGate(geo, b, r, fp, wins, from, z0, zG, fh, trim, wallCol) {
+    const rng = B.rng(b.seed, 'carriage');
+    if (rng() > CARRIAGE[b.buildingType] || z0 - zG > 0.65) return; // (the floor up a flight of steps: no carriage could get in; the Quarter's half-metre plinth is fine, the passage ramps down to the street)
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi), hw = 1.15, H = Math.min(fh - 0.35 + (z0 - zG), 3.6), zg = zG + 0.02;
+    if (F.len < 6.5 || H < 2.9) return;
+    const front = (w) => w.nx * F.nx + w.ny * F.ny > 0.95 && Math.abs((w.x - F.p[0]) * F.nx + (w.y - F.p[1]) * F.ny) < 0.3 && w.z - w.h / 2 < z0 + fh * 0.6;
+    const uOf = (w) => (w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty, isDoor = (w) => { const role = w.role != null ? w.role : w.solid ? 2.2 : 1; return role >= 1.45 && role <= 2.45; };
+    // (the end without the front door in the way; either, by chance, where both are clear)
+    // (it opens on the sidewalk, never on to a porch or the door's step and its railing)
+    const ex = MB.yard && MB.yard.extras ? MB.yard.extras(b) : null, porches = ex ? ex.porchAreas.filter((pa) => pa.front).map((pa) => { const c = [pa.a[0] + pa.tx * pa.c, pa.a[1] + pa.ty * pa.c]; return { u: (c[0] - F.p[0]) * F.tx + (c[1] - F.p[1]) * F.ty, hw: pa.W / 2 }; }) : [];
+    const ends = [0.55 + hw, F.len - 0.55 - hw].filter((u) => !wins.slice(from).some((w) => front(w) && isDoor(w) && Math.abs(uOf(w) - u) < hw + w.w / 2 + 0.3) && !porches.some((pa) => Math.abs(pa.u - u) < hw + pa.hw + 0.2));
+    if (!ends.length) return;
+    const u = ends.length > 1 ? ends[rng() < 0.5 ? 0 : 1] : ends[0];
+    for (let i = wins.length - 1; i >= from; i--) if (front(wins[i]) && Math.abs(uOf(wins[i]) - u) < hw + wins[i].w / 2 + 0.25) wins.splice(i, 1);
+    const surround = shadeRgb(wallCol, 1.08), gk = col(GATE_K[Math.floor(rng() * GATE_K.length)]), dark = col(0x1a1c1e), rise = 0.35, zs = zg + H - rise; // (the arch's springing)
+    // the surround: a flat band up each side and round the arch, a keystone at its crown
+    for (const sd of [-1, 1]) F.box(u + sd * (hw + 0.12), 0.04, zg + (zs - zg) / 2, 0.12, (zs - zg) / 2, 0.04, surround);
+    const NA = 8, arc = (f) => { const a = Math.PI * (1 - f); return [u + Math.cos(a) * hw, zs + Math.sin(a) * rise]; };
+    for (let j = 0; j < NA; j++) {
+      const [ua, za] = arc(j / NA), [ub, zb] = arc((j + 1) / NA), P3 = (uu, zz, d) => { const c = F.at(uu, d); return w3(c[0], c[1], zz); };
+      const o = P3((ua + ub) / 2, (za + zb) / 2 + 0.12, -1); // (behind the wall: the faces wind away from it)
+      const A = P3(ua, za, 0.08), Bq = P3(ub, zb, 0.08), C = P3(ub, zb + 0.24, 0.08), D = P3(ua, za + 0.24, 0.08);
+      geo.outTri(A, Bq, C, surround, o); geo.outTri(A, C, D, surround, o); // the band's face
+      const A0 = P3(ua, za, 0), B0 = P3(ub, zb, 0);
+      geo.outTri(A0, B0, Bq, shadeRgb(surround, 0.85), P3((ua + ub) / 2, (za + zb) / 2 + 0.5, 0.04)); geo.outTri(A0, Bq, A, shadeRgb(surround, 0.85), P3((ua + ub) / 2, (za + zb) / 2 + 0.5, 0.04)); // its soffit
+    }
+    F.box(u, 0.06, zg + H + 0.08, 0.13, 0.2, 0.06, shadeRgb(surround, 1.05)); // the keystone
+    // the fanlight: dark glass under the arch with radiating bars, a transom bar under it
+    F.box(u, 0.01, zs + rise * 0.45, hw - 0.02, rise * 0.45, 0.01, dark);
+    F.box(u, 0.035, zs - 0.04, hw, 0.05, 0.03, gk);
+    for (let j = 1; j < 6; j++) { const a = Math.PI * (j / 6), c = F.at(u + Math.cos(a) * hw * 0.48, 0.025); geo.box(c[0], zs + Math.sin(a) * rise * 0.48, -c[1], 0.02, rise * 0.48, 0.015, F.ang, gk); }
+    // the two plank gates, a hair apart, and their frame
+    for (const sd of [-1, 1]) F.box(u + sd * hw / 2, 0.03, zg + (zs - 0.09 - zg) / 2, hw / 2 - 0.004, (zs - 0.09 - zg) / 2, 0.03, gk);
+    for (const sd of [-1, 1]) F.box(u + sd * (hw - 0.03), 0.045, zg + (zs - zg) / 2, 0.04, (zs - zg) / 2, 0.035, shadeRgb(gk, 0.85));
+    F.box(u, 0.07, zg + (zs - 0.09 - zg) / 2, 0.035, (zs - 0.09 - zg) / 2, 0.012, shadeRgb(gk, 0.9)); // the meeting stile over the join
+    const m = F.at(u, 0.06);
+    cityRec({ k: 'carriagegate', x: m[0], y: m[1], z0: zg, zs, hw, t: [F.tx, F.ty], n: [F.nx, F.ny], col: gk, wicket: rng() < 0.6 ? (rng() < 0.5 ? -1 : 1) : 0 });
+  }
+  // The Quarter's copper gas lanterns (the nfq- types): beside the front door, or on a wide front
+  // beside two of them, a lantern on a scrolled iron bracket out from the wall, its flame burning
+  // day and night. A box and a lit pane from afar; the close level draws it (close-props.js gaslantern).
+  function quarterLanterns(geo, b, r, fp, wins, from, z0) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi), rng = B.rng(b.seed, 'gas-lantern'), doors = [];
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+      if (role < 1.45 || role > 2.45 || Math.abs(w.z - w.h / 2 - z0) > 0.35 || w.nx * F.nx + w.ny * F.ny < 0.9) continue;
+      doors.push({ u: (w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty, w: w.w, top: w.z + w.h / 2 });
+    }
+    if (!doors.length || rng() < 0.25 || r.features.includes('awnings')) return; // (an awning's front has no room for one)
+    doors.sort((p, q) => p.u - q.u);
+    const pick = F.len > 9 && doors.length > 2 ? [doors[0], doors[doors.length - 1]] : [doors[Math.floor(rng() * doors.length)]];
+    const iron = col(0x1e2022), copper = col(0x3f6a5a);
+    for (const dr of pick) {
+      const sd = dr.u > F.len / 2 ? 1 : -1, u = dr.u + sd * (dr.w / 2 + 0.32), z = Math.max(z0 + 2.3, dr.top + 0.05);
+      if (u < 0.3 || u > F.len - 0.3) continue;
+      // (clear of the neighbouring openings)
+      if (wins.slice(from).some((w) => Math.abs(w.z - z) < w.h / 2 + 0.4 && Math.abs((w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty - u) < w.w / 2 + 0.2 && w.nx * F.nx + w.ny * F.ny > 0.9)) continue;
+      F.box(u, 0.22, z + 0.42, 0.02, 0.02, 0.22, iron); // the bracket out from the wall
+      const c = F.at(u, 0.4), fg = foldGeo(geo, c[0], c[1]);
+      fg.box(c[0], z + 0.1, -c[1], 0.11, 0.24, 0.11, F.ang, copper);
+      cityRec({ k: 'gaslantern', x: c[0], y: c[1], z, t: [F.tx, F.ty], n: [F.nx, F.ny] });
+    }
+  }
   const NOREN = [0x24344a, 0x24344a, 0x5a3a26, 0x8a2a20, 0x2a2620, 0xe8e0cc];
   function shitamachiFront(geo, b, r, fp, wins, from, z0, zG) {
     const feats = r.features, noren = feats.includes('noren'), chochin = feats.includes('chochin'), pots = feats.includes('roji-pots');
@@ -9436,6 +9594,7 @@
         solid.inst = {}; // boxes and shrubs: one unit shape each, placed (TILES_AND_INSTANCING_PLAN.md)
         plant.inst = {};
         const recs = { bushes: [], flowers: [] };
+        const lotG = D.get('lots', b.lot), nola = !!lotG && /^nola-/.test(B.biomeIdOf(b, lotG) || ''); // (New Orleans' gardens grow their own plants close up: js/closeup.js)
         const at = (pu, pv) => g.world(pu, pv);
         const gz = (pu, pv) => { const p = at(pu, pv); return meshGroundAt(p[0], p[1]); };
         const o0 = at(0, 0);
@@ -9498,7 +9657,7 @@
         const ball = (pu, pv, r, h, k, cone, base) => {
           const c = at(pu, pv), z0 = base != null ? base : lowAt(pu, pv, r * 0.8) - 0.03, seg = 7, rings = cone ? 1 : 3;
           plant.anchor = cone ? null : [c[0], -c[1]];
-          recs.bushes.push({ x: c[0], y: c[1], z: z0, r, h, color: k, cone: !!cone }); // a cone stays, under the close level's skin
+          recs.bushes.push({ x: c[0], y: c[1], z: z0, r, h, color: k, cone: !!cone, nola }); // a cone stays, under the close level's skin
           if (plant.inst) {
             // the unit ball or cone (UNIT_SHAPES), sized and set in place
             if (cone) plant.place('cone', [r, 0, 0, c[0], 0, h, 0, z0 + 0.05, 0, 0, r, -c[1]], k);
@@ -9561,7 +9720,7 @@
               put(plant, fu, fv, 0.05, 0.05, 0.04, 0.08 + hh - 0.06, stem);
               put(plant, fu, fv, 0.07, 0.07, 0.08 + hh - 0.07, 0.08 + hh, fk);
               plant.anchor = null;
-              recs.flowers.push({ x: fp[0], y: fp[1], z: gz(fu, fv) + 0.08, h: hh, color: fk, rot: rr() * 6.283 });
+              recs.flowers.push({ x: fp[0], y: fp[1], z: gz(fu, fv) + 0.08, h: hh, color: fk, rot: rr() * 6.283, nola });
             }
             continue;
           }

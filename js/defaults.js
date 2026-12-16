@@ -1531,6 +1531,7 @@
       shutterColors: W('@shutter-green:9,#5a2a24,#4a3a2e,#4a5a6a'),
       treeSpecies: W('crape-myrtle:3,banana:3,palm:2,magnolia,live-oak'),
       streetLamps: 'gas',
+      sidewalks: 'brick', // (the banquettes)
     },
     {
       id: 'nola-shotgun', name: 'NOLA Shotgun Neighbourhoods', color: '#9a7ab0',

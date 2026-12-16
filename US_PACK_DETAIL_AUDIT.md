@@ -188,6 +188,8 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
   - The blue-and-white tile street names set in the sidewalk at each corner.
   - Shutters on the ground-floor French doors (exist? check), and a carriage gate (porte
     cochère door) on some.
+  - Copper gas lanterns on brackets beside the doors.
+  - Brick banquettes (the sidewalks).
 - **`nola-shotgun`**
   - Shotguns have their porches. They need brackets under the eaves (gingerbread), and the
     house raised on brick piers with lattice between them.
@@ -195,7 +197,47 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
 - **`nola-garden`**
   - The iron fences exist.
   - The live oaks need moss (a hanging Spanish-moss texture card).
+  - Carnival beads caught in the oaks.
   - The streetcar is trains (out of scope).
+
+**Done (save 84, test `nola-detail`, shots `gfx-nolad-*`):**
+- Galleries (view3d `galleryLife`, close `gallerylife`): ferns in moss-lined wire baskets on three
+  chains under each deck and roof (and over the sidewalk under the lowest deck); clay and glazed
+  pots by the railing, leafy or spiky; on about a third of galleries purple, green and gold
+  bunting swagged off the railing, or a three-band banner tied to it.
+- Copper gas lanterns (`quarterLanterns`, close `gaslantern`) beside the front door of the
+  `nfq-` types (two on a wide front), on a scrolled iron bracket, the flame lit; none on awning
+  fronts, none against another opening.
+- Street-name tiles (close level, every `nola-` walk): blue letters on white in a blue border,
+  grouted, set past each corner's curb ramp and clear of the posts and street furniture.
+- Brick banquettes: `nola-quarter` `sidewalks: 'brick'` (migration 83 to 84), laid in herringbone
+  like Boston's.
+- Shotgun overhangs (`frontOverhang`, close `gingerbread`): sawn scrollwork in each bracket
+  (C-scroll, spiral, roundels, a boss), a turned pendant on the drop, and a spindle frieze under
+  the eave between the brackets.
+- Lattice skirts (`piers`, close `lattice`): diamond lattice in two layers in the trim colour
+  between the piers, with frame rails, on every raised house in New Orleans.
+- Spanish moss (close level): pale beards of thin tapering strands, hung from inside the crown
+  and draping below it, on live oaks and bald cypresses in the `nola-` packs and `southern-gulf`.
+- Carnival beads (close level): purple, green and gold strands (some red and silver) looped over
+  the low limbs of most live oaks in the `nola-` packs.
+- Shutters (every pack): a leaf now stops short of the next door or window and its trim, the
+  wall's end, and a shotgun's quoins. A pair narrows alike to the tighter side's room, or is
+  left off when that is under 0.25 m.
+
+- Carriage gates (`carriageGate`, close `carriagegate`): on a share of the Quarter's courtyard
+  townhouses, Creole and Greek townhouses and courtyard apartments, a 2.3 m carriageway at one end
+  of the front, clear of the front door and its step, with a shallow arch, keystone, barred
+  fanlight and plank gates (seams, rails, studs, strap hinges, ring pulls, a wicket on some). It
+  replaces the ground-floor openings it covers, and stands on the sidewalk under the half-metre
+  plinth.
+- Beads on the wrought-iron front fences (close level): strands slung over the top rail here and
+  there, down both faces.
+- The ground-floor French doors already get shutters (they count as windows).
+- Garden plants (close level, every `nola-` garden): shrubs become azaleas in bloom (pink,
+  magenta, white, coral), sago palms, elephant ears, saw palmetto and ferns; beds become mostly
+  ferns and elephant ears with flowers between. Two new models in shrubgen.js: `Gen_ElephantEar`,
+  `Gen_Sago`.
 
 ## Southern Gulf (`southern-gulf`)
 

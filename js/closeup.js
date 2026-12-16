@@ -253,8 +253,24 @@
   // a garden's shrub (view3d buildGardens ball). Round: the pack bush or, for about a third, a
   // clipped boxwood ball, at the shrub's size and colour. Cone: the middle level's cone stays (as
   // the core) and a skin of needle sprigs is laid over it.
+  // New Orleans' garden shrubs: azaleas in bloom (pink, magenta, white, coral), sago palms, elephant
+  // ears, saw palmetto and ferns, picked by where each stands
+  const AZALEA = [[0.85, 0.2, 0.5], [0.7, 0.08, 0.35], [0.95, 0.9, 0.92], [0.95, 0.4, 0.4], [0.9, 0.45, 0.7]];
+  const NOLA_SHRUB = [['Gen_Rhododendron', 4], ['Gen_Sago', 2], ['Gen_ElephantEar', 3], ['Gen_Palmetto', 1], ['Fern_1', 2]];
+  const hpick = (x, y, s) => Math.abs(Math.sin(x * 12.9898 + y * 78.233 + s * 37.719) * 43758.5453) % 1;
+  function nolaPlant(x, y, z, h, w, rot, leaf, list, s) {
+    const tot = list.reduce((a, e) => a + e[1], 0);
+    let r = hpick(x, y, s) * tot, id = list[0][0];
+    for (const [i, wt] of list) { if (r < wt) { id = i; break; } r -= wt; }
+    const m = meta(id);
+    if (!m) return null;
+    const cr = m.crown || [0, m.h, m.w / 2], sy = h / cr[1], sx = Math.min(sy * 1.4, Math.max(sy * 0.7, w / 2 / cr[2]));
+    const bloom = AZALEA[Math.floor(hpick(x, y, s + 5) * AZALEA.length)], lk = id === 'Gen_ElephantEar' ? [0.05, 0.16, 0.035] : id === 'Gen_Sago' ? [0.06, 0.2, 0.05] : leaf;
+    return { id, x, y, z, rot, sx, sy, colour: (part) => (part.mat === 'Flowers' ? bloom : !part.foliage ? [0.55, 0.42, 0.3] : part.mat === 'core' ? lk.map((v) => v * 0.9) : lk) };
+  }
   function bushItem(b) {
     const k = b.color.map((v) => v * 0.95), rot = (b.x * 3.7 + b.y * 1.3) % 6.283;
+    if (b.nola && !b.cone) { const it = nolaPlant(b.x, b.y, b.z + 0.02, Math.max(0.8, b.h * 1.1), b.r * 2.2, rot, k, NOLA_SHRUB, 1); if (it) return it; }
     if (b.cone) return { id: 'Gen_ConeShell', x: b.x, y: b.y, z: b.z + 0.05, rot, sx: b.r, sy: b.h, colour: () => k };
     const box = Math.abs(Math.sin(b.x * 7.31 + b.y * 3.17) * 437.5) % 1 < 0.35, id = box ? 'Gen_Boxwood' : 'Bush_Common', cr = meta(id).crown;
     return { id, x: b.x, y: b.y, z: b.z + 0.02, rot, sx: (b.r * (box ? 1.02 : 1.1)) / cr[2], sy: (b.h * (box ? 1 : 1.05)) / cr[1],
@@ -267,7 +283,13 @@
   }
   // a flower in a bed: a single flower on its stem, in the bed's colour
   const STEM = [0.05, 0.12, 0.03];
+  // in New Orleans a bed is mostly greenery: ferns and elephant ears, with flowers between
   function flowerItem(f) {
+    if (f.nola) {
+      const r = hpick(f.x, f.y, 9);
+      if (r < 0.43) return nolaPlant(f.x, f.y, f.z - 0.06, 0.55 + hpick(f.x, f.y, 3) * 0.25, 0.7, f.rot, [0.06, 0.18, 0.04], [['Fern_1', 1]], 2);
+      if (r < 0.72) return nolaPlant(f.x, f.y, f.z - 0.06, 0.8 + hpick(f.x, f.y, 4) * 0.4, 0.9, f.rot, [0.05, 0.16, 0.035], [['Gen_ElephantEar', 1]], 2);
+    }
     // (which of the two by where it stands, so an edit elsewhere never swaps it)
     const id = Math.abs(Math.sin(f.x * 12.9898 + f.y * 78.233) * 43758.5) % 1 < 0.5 ? 'Flower_3_Single' : 'Flower_4_Single', m = kit.models[id], s = (f.h + 0.1) / m.h;
     return { id, x: f.x, y: f.y, z: f.z - 0.02, rot: f.rot, sx: s * 0.9, sy: s, colour: (part) => (part.mat === 'Flowers' ? f.color.map((v) => v * 1.5) : STEM) };
