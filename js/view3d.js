@@ -2359,13 +2359,26 @@
   // One car from s0 to s1 along the track (rail top dz above the profile): its body, a window band,
   // a stripe in the line's colour, doors, a roof, bogies; a streetcar's clerestory and trolley pole,
   // a light-rail car's pantograph and joint; the first coach of a commuter train is its locomotive.
-  function railCar(geo, prof, s0, s1, dz, st, lineK, lead, off = 0, idx = 0) {
+  // (a passenger car folds away near the camera, by its anchor in railFold, the rail build's
+  // anchored geometry, and the close level draws its own: js/close-props.js 'car')
+  let railFold = null;
+  function railCar(geo, prof, s0, s1, dz, st, lineK, lead, off = 0, idx = 0, tail = false) {
     const a = profAt(prof, s0), b = profAt(prof, s1);
     if (a.tunnel || b.tunnel) return;
     const L = Math.hypot(b.x - a.x, b.y - a.y);
     if (L < 4) return;
     const tx = (b.x - a.x) / L, ty = (b.y - a.y) / L, nx = -ty, ny = tx, ang = Math.atan2(-ty, tx);
     const cx = (a.x + b.x) / 2 + nx * off, cy = (a.y + b.y) / 2 + ny * off, z0 = (a.z + b.z) / 2 + dz, W = st.wid / 2, Hh = st.hgt; // (off: the track's centre, across the line)
+    if (railFold && !lowDetail && !st.freight && !st.straddle) {
+      railFold.anchor = [cx, -cy];
+      const body = col(st.body);
+      railCity.push({ k: 'car', x: cx, y: cy, z0, t: [tx, ty], L, W, H: Hh, body, roof: col(st.roof), stripe: col(st.trim || lineK), trim: st.trim ? col(st.trim) : null, sash: st.sash ? col(st.sash) : null, doors: st.doors, clerestory: !!st.clerestory, pole: !!st.pole, joint: !!st.joint, panto: !!(st.pantograph && (st.pantograph !== 'alternate' || idx % 2 === 1)), cabA: lead, cabB: tail, idx });
+      try { railCarBody(railFold, L, tx, ty, nx, ny, ang, cx, cy, z0, W, Hh, st, lineK, lead, idx); } finally { railFold.anchor = null; }
+      return;
+    }
+    railCarBody(geo, L, tx, ty, nx, ny, ang, cx, cy, z0, W, Hh, st, lineK, lead, idx);
+  }
+  function railCarBody(geo, L, tx, ty, nx, ny, ang, cx, cy, z0, W, Hh, st, lineK, lead, idx) {
     const body = st.loco && lead ? (st.locoBody ? col(st.locoBody) : lineK) : col(st.body), dark = col(0x1d2024), glass = col(0x26323c), roof = col(st.roof);
     const at = (u, v) => [cx + tx * u + nx * v, cy + ty * u + ny * v];
     const box = (u, v, z, hu, hz, hv, k) => { const c = at(u, v); geo.box(c[0], z, -c[1], hu, hz, hv, ang, k); };
@@ -2426,7 +2439,7 @@
     const total = trainLen(st, n), end = prof[prof.length - 1].s;
     let s0 = U.clamp(s - total / 2, 0, Math.max(0, end - total));
     const from = s0;
-    for (let i = 0; i < n; i++, s0 += st.len + 0.9) railCar(geo, prof, s0, Math.min(end, s0 + st.len), dz, st, lineK, i === 0, off, i);
+    for (let i = 0; i < n; i++, s0 += st.len + 0.9) railCar(geo, prof, s0, Math.min(end, s0 + st.len), dz, st, lineK, i === 0, off, i, i === n - 1);
     return [from, Math.min(end, from + total)];
   }
   const trainLen = (st, n) => n * st.len + (n - 1) * 0.9;
@@ -2758,9 +2771,16 @@
       beam(geo, [a.x + a.nx * mo, a.y + a.ny * mo, a.z + zt], [b.x + b.nx * mo, b.y + b.ny * mo, b.z + zt], 0.03, 0.03, wire);
     }
     for (const p of ps) {
+      // (each portal folds away near the camera: the close level draws its own, close-props.js portal)
+      const g0 = geo;
+      geo = railFold || g0;
+      if (railFold) railFold.anchor = [p.x, -p.y];
+      railCity.push({ k: 'portal', x: p.x, y: p.y, z: p.z, n: [p.nx, p.ny], mo, tracks: tracks.slice(), zc, zm, zb, zt });
       for (const sg of [1, -1]) cyl(geo, p.x + p.nx * mo * sg, p.y + p.ny * mo * sg, p.z - 0.2, p.z + zt + 0.1, 0.13, 8, steelK);
       beam(geo, [p.x - p.nx * mo, p.y - p.ny * mo, p.z + zb], [p.x + p.nx * mo, p.y + p.ny * mo, p.z + zb], 0.14, 0.24, steelK); // the beam
       for (const o of tracks) beam(geo, [p.x + p.nx * o, p.y + p.ny * o, p.z + zb - 0.12], [p.x + p.nx * o, p.y + p.ny * o, p.z + zc + 0.02], 0.04, 0.04, steelK); // a dropper
+      if (railFold) railFold.anchor = null;
+      geo = g0;
     }
     return ps.length;
   }
@@ -2771,8 +2791,10 @@
   // a yellow "crossing ahead" diamond out along the road. 'us': concrete panels, the white crossbuck,
   // red lamps on a crossarm, a red-and-white arm, the round yellow advance sign. Arms are drawn
   // raised; the export says how each lowers.
-  function levelCrossings(geo, tstats) {
-    const blk = col(0x1b1c1e), yel = col(0xe5bd1c), red = col(0xd42a1f), wht = col(0xf0efea), grey = col(0x8e9296);
+  // (posts, arms and signs go into fgeo, anchored, so the close level's own take their place:
+  // js/close-props.js; panels and stop lines stay in geo)
+  function levelCrossings(geo, tstats, fgeo) {
+    const road = geo, blk = col(0x1b1c1e), yel = col(0xe5bd1c), red = col(0xd42a1f), wht = col(0xf0efea), grey = col(0x8e9296);
     tstats.crossings = [];
     for (const c of Rail.crossings()) {
       if (c.kind !== 'level') continue;
@@ -2788,8 +2810,9 @@
         const za = zAt(a[0], a[1]) + 0.115, zb = zAt(b[0], b[1]) + 0.115;
         geo.quad(w3(a[0] - nx, a[1] - ny, za), w3(b[0] - nx, b[1] - ny, zb), w3(b[0] + nx, b[1] + ny, zb), w3(a[0] + nx, a[1] + ny, za), wht);
       }
+      const anchorAt = (x, y) => { if (fgeo) fgeo.anchor = [x, -y]; return fgeo || road; };
       for (const pt of L.posts) {
-        const g = standAt(pt.x, pt.y), f = pt.face, ang = Math.atan2(f[0], f[1]), hx = -f[1], hy = f[0];
+        const geo = anchorAt(pt.x, pt.y), g = standAt(pt.x, pt.y), f = pt.face, ang = Math.atan2(f[0], f[1]), hx = -f[1], hy = f[0];
         const at = (u, o) => [pt.x + hx * u + f[0] * o, pt.y + hy * u + f[1] * o];
         const box = (u, o, z, sx, sz, so, k) => { const q = at(u, o); geo.box(q[0], g + z, -q[1], sx, sz, so, ang, k); };
         cyl(geo, pt.x, pt.y, g, g + (jp ? 3.6 : 3.7), 0.07, 8, jp ? grey : wht);
@@ -2820,18 +2843,19 @@
       }
       // the gate arms, standing up from their boxes
       for (const a of L.arms) {
-        const g = standAt(a.x, a.y), ang = Math.atan2(a.dir[0], a.dir[1]);
+        const geo = anchorAt(a.x, a.y), g = standAt(a.x, a.y), ang = Math.atan2(a.dir[0], a.dir[1]);
         geo.box(a.x, g + 0.55, -a.y, 0.22, 0.55, 0.28, ang, jp ? blk : grey);
         if (jp) geo.box(a.x, g + 0.7, -a.y, 0.225, 0.08, 0.285, ang, yel);
         const n = Math.max(3, Math.round(a.length / 0.5));
         for (let k = 0; k < n; k++) cyl(geo, a.x, a.y, g + 1.1 + (a.length * k) / n, g + 1.1 + (a.length * (k + 1)) / n, 0.065, 8, k % 2 ? (jp ? blk : red) : jp ? yel : wht);
       }
       for (const sg of L.signs) {
-        const g = standAt(sg.x, sg.y), ang = Math.atan2(sg.face[0], sg.face[1]);
+        const geo = anchorAt(sg.x, sg.y), g = standAt(sg.x, sg.y), ang = Math.atan2(sg.face[0], sg.face[1]);
         cyl(geo, sg.x, sg.y, g, g + 2.3, 0.04, 6, grey);
         geo.box(sg.x + sg.face[0] * 0.05, g + 2.3, -(sg.y + sg.face[1] * 0.05), 0.34, 0.34, 0.015, ang, blk);
         geo.box(sg.x + sg.face[0] * 0.07, g + 2.3, -(sg.y + sg.face[1] * 0.07), 0.3, 0.3, 0.01, ang, yel);
       }
+      if (fgeo) fgeo.anchor = null;
       tstats.crossings.push({ style: L.style, posts: L.posts.length, arms: L.arms.length, signs: L.signs.length, z: z0 });
     }
   }
@@ -2839,8 +2863,10 @@
   function rebuildRail() {
     clear(groups.rail);
     railCity.length = 0;
+    railTracks.length = 0;
     const geo = new Geo(), tubeGeo = new Geo(), lampGeo = new Geo(), Lv = MB.levels, terminals = [], ageo = new Geo();
     ageo.anc = [];
+    railFold = ageo;
     aerialRecs = { towers: [], cabins: [], cables: [] };
     railTunnelPts = [];
     const ballast = col(0x6b6257), steel = col(0x2c2f34), concrete = col(0x9a9da3);
@@ -2878,8 +2904,12 @@
       }
       for (const c of tracks) {
         if (spec.sleepers && !street) sleepers(geo, fr, c, gh + 0.45, col(0xa7a49c), xings);
-        for (const o of [c - gh, c + gh]) strip(geo, fr, o - 0.07, o + 0.07, dzR, steel);
+        // (off the street, a rail is drawn as its head, 7 cm wide: the close level's own rails
+        // (close-props.js track) lay their web and foot under it)
+        const rw = street ? 0.07 : 0.035;
+        for (const o of [c - gh, c + gh]) strip(geo, fr, o - rw, o + rw, dzR, steel);
       }
+      if (!street) railTracks.push({ pts: fr.map((f) => ({ x: f.x, y: f.y, z: f.z, nx: f.nx, ny: f.ny, t: !!f.tunnel })), tracks, gh, dz: dzR, sleepers: !!spec.sleepers, xings, slab: col(0xa7a49c), bed: half, steel });
       // the line's colour down the middle of the track (on sleepers, a thin line between the tracks)
       if (!turf && !spec.sleepers) strip(geo, fr, -0.2, 0.2, street ? 0.05 : 0.12, col(Rail.colorOf(seg)));
       {
@@ -2910,7 +2940,7 @@
       }
       if (fr.some((f) => f.tunnel)) tunnelTube(tubeGeo, lampGeo, fr, deckHalf, railTunnelPts);
     }
-    levelCrossings(geo, tstats);
+    levelCrossings(geo, tstats, ageo);
     for (const st of D.list('rail.stations')) {
       const p = Rail.stationPos(st), seg = Rail.seg(st.segment);
       if (!p || !seg || Rail.aerial(seg)) continue; // (an aerial line's stations are its terminals)
@@ -2971,6 +3001,27 @@
         if (!street2) tstats.spans.push({ seg: seg.id, span, station: st.id });
         tstats.trains.push({ style: styleName(cs), cars: carsOf(cs, seg), at: 'station' });
       }
+      // its departure signals beyond the platforms' ends (Rail.stationSignals), folding away for the
+      // close level's own (js/close-props.js 'signal')
+      if (L) {
+        const prof3 = Tn.railProfile(seg);
+        for (const q of Rail.stationSignals(st)) {
+          const zb = profAt(prof3, q.s).z, g3 = ageo, f = q.face, ang2 = Math.atan2(f[0], f[1]), jp = q.style === 'jp';
+          const lamps = jp ? 4 : 3, lit = jp ? [1, 3, 0][Math.floor(Math.abs(Math.sin((q.x + q.y) * 12.9898)) * 3)] : [0, 2][Math.floor(Math.abs(Math.sin((q.x + q.y) * 7.1)) * 2)];
+          g3.anchor = [q.x, -q.y];
+          cyl(g3, q.x, q.y, zb, zb + 5.4, 0.09, 8, col(0x8a8e92));
+          const hz = zb + 4.6, hx = q.x + f[0] * 0.15, hy = q.y + f[1] * 0.15;
+          g3.box(hx, hz, -hy, 0.22, lamps * 0.17 + 0.06, 0.06, ang2, col(0x1b1c1e));
+          const K = jp ? [0xe8b020, 0x30c060, 0xe8b020, 0xe03020] : [0x30c060, 0xe8b020, 0xe03020];
+          for (let j = 0; j < lamps; j++) {
+            const zz = hz + (lamps - 1) * 0.17 - j * 0.34;
+            g3.box(hx + f[0] * 0.07, zz, -(hy + f[1] * 0.07), 0.1, 0.1, 0.01, ang2, j === lit ? col(K[j]) : shadeRgb(col(K[j]), 0.25));
+          }
+          g3.anchor = null;
+          railCity.push({ k: 'signal', x: q.x, y: q.y, g: zb, face: f, style: q.style, lamps, lit, side: Math.sign(q.o - q.track) || 1 });
+          tstats.signals = (tstats.signals || 0) + 1;
+        }
+      }
     }
     // aerial lines' terminals and stations' buildings, built as buildings, with their windows (a
     // station's door canopy and name board are rail geometry, put where its door was drawn)
@@ -2990,6 +3041,7 @@
     }
     if (geo.count) for (const m of tileMeshes(geo.build(), mats.flat)) groups.rail.add(m);
     addTunnelMeshes(groups.rail, tubeGeo, lampGeo);
+    railFold = null;
     if (ageo.count) {
       const m = new THREE.Mesh(ageo.build(), mats.plant);
       m.customDepthMaterial = mats.plantDepth;
@@ -3008,6 +3060,7 @@
   // the close level's pieces (js/close-city.js) the rail build makes: station buildings' (as cityOut
   // gathers them in a chunk); the viaduct's own (its gadoshita lanterns, k 'chochin') by segment
   const railCity = [];
+  const railTracks = []; // each line's frames and tracks, for the close level's rails and sleepers (close-props.js track)
   let parkWins = []; // the windows and doors of the parks' fieldhouses, as drawn
   let aerialRecs = { towers: [], cabins: [], cables: [] }; // aerial lines' parts, for the close level
 
@@ -5212,20 +5265,23 @@
           const sg = sgn.sg, o = sgn.o, za = z0 + Math.min(fh, 4.2) + 0.72;
           const at = (out) => [mx + tx * sg * o + nx * out, my + ty * sg * o + ny * out];
           const iron = col(0x1c1d1f), ph = 0.33, pw = 0.42, zc = za - 0.09 - ph;
+          // (near the camera the close level draws the whole sign: js/close-props.js 'blade')
+          const cb = at(0.72), geo2 = foldGeo(geo, cb[0], cb[1]);
+          if (!lowDetail) { const w0 = at(0); cityRec({ k: 'blade', x: cb[0], y: cb[1], wx: w0[0], wy: w0[1], z: za, t: [tx * sg, ty * sg], n: [nx, ny], board: col(boardC), letter: col(letterC), s: b.seed | 0 }); }
           let c = at(0.64);
-          geo.box(c[0], za, -c[1], 0.022, 0.022, 0.64, ang, iron); // the arm
+          geo2.box(c[0], za, -c[1], 0.022, 0.022, 0.64, ang, iron); // the arm
           c = at(0.42);
-          geo.box(c[0], za - 0.2, -c[1], 0.018, 0.018, 0.012, ang, iron); // its brace, down to the wall
+          geo2.box(c[0], za - 0.2, -c[1], 0.018, 0.018, 0.012, ang, iron); // its brace, down to the wall
           c = at(0.04);
-          geo.box(c[0], za - 0.12, -c[1], 0.05, 0.18, 0.04, ang, iron); // the plate on the wall
+          geo2.box(c[0], za - 0.12, -c[1], 0.05, 0.18, 0.04, ang, iron); // the plate on the wall
           c = at(0.72);
-          geo.box(c[0], zc, -c[1], 0.03, ph, pw, ang, col(letterC)); // the board, edged in the lettering's colour
-          geo.box(c[0], zc, -c[1], 0.04, ph - 0.045, pw - 0.045, ang, col(boardC));
-          geo.box(c[0], zc + 0.08, -c[1], 0.046, 0.05, pw * 0.62, ang, col(letterC)); // two lines of lettering
-          geo.box(c[0], zc - 0.1, -c[1], 0.046, 0.032, pw * 0.42, ang, col(letterC));
+          geo2.box(c[0], zc, -c[1], 0.03, ph, pw, ang, col(letterC)); // the board, edged in the lettering's colour
+          geo2.box(c[0], zc, -c[1], 0.04, ph - 0.045, pw - 0.045, ang, col(boardC));
+          geo2.box(c[0], zc + 0.08, -c[1], 0.046, 0.05, pw * 0.62, ang, col(letterC)); // two lines of lettering
+          geo2.box(c[0], zc - 0.1, -c[1], 0.046, 0.032, pw * 0.42, ang, col(letterC));
           for (const s of [-1, 1]) {
             const h = at(0.72 + s * (pw - 0.07));
-            geo.box(h[0], za - 0.055, -h[1], 0.008, 0.045, 0.008, ang, iron); // the rings it hangs from
+            geo2.box(h[0], za - 0.055, -h[1], 0.008, 0.045, 0.008, ang, iron); // the rings it hangs from
           }
         }
         if (F('entrance-canopy')) {
@@ -5569,6 +5625,14 @@
             // a sliding entry door of two leaves, a grid of small lights in dark wood, under a canopy
             at(doorD, part.base + 1.0, 1.6, 2.0, glass, trim, false, 1.5, [4, 3, 0]);
             hisashi(doorD, 2.2, part.base + 2.3);
+          } else if (!rules && house && wstyle === 'sliding-sash' && B.leftHandPack(B.biome(r.biome))) {
+            // a modern Japanese house's genkan door (openings.js genkan): aluminium, most a hinged
+            // door with a tall frosted light down its hinge side and a long pull, some a pair of
+            // sliding leaves; a dark bronze, wood-grain brown, champagne or black finish
+            const gr = B.rng(b.seed, 'genkan'), slide = gr() < 0.3;
+            const gk = col(B.pick(gr, [{ v: 0x4a3c30, w: 3 }, { v: 0x6b4a30, w: 2 }, { v: 0xb9ac92, w: 2 }, { v: 0x2a2a2c, w: 2 }, { v: 0x8a8d90, w: 1 }]));
+            const gw = slide ? 1.65 : 0.92, gh = Math.min(2.25, fh - 0.4);
+            at(doorD, part.base + gh / 2, gw, gh, gk, shadeRgb(gk, 0.85), true, 2.0, [0, 0, slide ? 6 : 5]);
           } else at(doorD, part.base + dh / 2, dw, dh, doorK);
           keepOut.push([doorD, (jpTradF ? 0.8 : dw / 2) + 0.45]);
           const bays = r.features.includes('engine-bays'), cars = r.features.includes('car-bays');
@@ -5821,6 +5885,12 @@
   let stepsOut = null;
   const stepsRec = (o) => { if (stepsOut && !lowDetail) stepsOut.push(o); };
   const cityRec = (o) => { if (cityOut && !lowDetail) cityOut.push(o); };
+  // Pieces the close level draws in full (js/close-props.js: vending machines, wall air
+  // conditioners): while a building is drawn at full detail they go into foldOut, a geometry whose
+  // corners carry the piece's anchor, and give way inside the close radius (mats.plant). The far
+  // copy, export and the designer draw them into the building's own geometry as before.
+  let foldOut = null;
+  const foldGeo = (geo, x, y) => { if (!foldOut || lowDetail) return geo; foldOut.anchor = [x, -y]; return foldOut; };
   const mid2 = (a, b) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }); // (a run's record is found by its middle)
   // One wall of a footprint as a frame of its own: u along it from corner i, d out from it.
   // box(u, d, z, hu, hz, hd, k) puts a box there turned with the wall (k defaults to k0).
@@ -5831,6 +5901,8 @@
     const box = (u, d, z, hu, hz, hd, k) => { const c = at(u, d); geo.box(c[0], z, -c[1], hu, hz, hd, ang, k || k0); };
     return { p, len, tx, ty, nx, ny, ang, at, box };
   }
+  // the same frame's box drawing into another geometry (a fold geometry: foldGeo)
+  const frameBox = (g, fr, k0) => (u, d, z, hu, hz, hd, k) => { const c = fr.at(u, d); g.box(c[0], z, -c[1], hu, hz, hd, fr.ang, k || k0); };
   // A railing along a balcony or gallery front from u0 to u1, d out from the wall, its deck at z: a
   // top rail h up, a bottom rail, close bars (gap apart, half-thick bar), and the same back to the
   // wall at both ends (depth D). Timber balconies give a thicker bar and a wider gap.
@@ -5899,21 +5971,23 @@
   // Rolling typhoon shutters (r.shutters 'rolling', Okinawa and Japan): an aluminium box over each
   // window and shopfront with guide rails down its sides, the shutter drawn part way down on some
   // and closed on a few, its slats as ribs.
-  function rollingShutters(geo, wins, from, r) {
+  function rollingShutters(geo0, wins, from, r) {
     const k = col(r.shutterColor || '#b9bcbf'), box = shadeRgb(k, 1.04), slat = shadeRgb(k, 0.86);
     for (let i = from; i < wins.length; i++) {
       const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
       if (role >= 1.45 || w.w > 3.4 || w.h < 0.6 || w.w < 0.5) continue;
+      w.roll = true; // (openings.js: no grille or hood over it)
       const ang = Math.atan2(w.nx, w.ny), tx = -w.ny, ty = w.nx, hw = w.w / 2 + 0.05, top = w.z + w.h / 2;
       const at = (u, d) => [w.x + tx * u + w.nx * d, w.y + ty * u + w.ny * d];
+      const geo = foldGeo(geo0, w.x, w.y); // (the close level draws its own: close-props.js shutterRoll)
       let q = at(0, 0.12);
       geo.box(q[0], top + 0.13, -q[1], hw + 0.04, 0.13, 0.12, ang, box); // the box
-      for (const sd of [-1, 1]) { q = at(sd * hw, 0.04); geo.box(q[0], w.z, -q[1], 0.025, w.h / 2, 0.04, ang, slat); } // the rails
+      for (const sd of [-1, 1]) { q = at(sd * hw, 0.065); geo.box(q[0], w.z, -q[1], 0.025, w.h / 2, 0.065, ang, slat); } // the rails (deep enough to carry the curtain in front of the glass and its frame)
       const hv = Math.abs(Math.sin(w.x * 3.17 + w.y * 7.31 + w.z * 1.7) * 4375.5) % 1;
       const down = hv < 0.12 ? 1 : hv < 0.4 ? 0.15 + hv : 0; // how far down
       if (down > 0) {
         const h = w.h * down;
-        q = at(0, 0.05);
+        q = at(0, 0.11);
         geo.box(q[0], top - h / 2, -q[1], hw - 0.02, h / 2, 0.012, ang, k);
         if (!lowDetail) for (let z = top - 0.12; z > top - h + 0.05; z -= 0.12) geo.box(q[0], z, -q[1], hw - 0.03, 0.008, 0.016, ang, slat);
       }
@@ -6225,9 +6299,12 @@
     return !lot || !lot.polygon || pts.every((p) => G.pointInPoly(lot.polygon, p[0], p[1]));
   }
   // An outdoor AC unit, its back to the wall: a pale box with a dark round-ish fan grille on the face.
-  function acUnit(box, u, d, z, k) {
-    box(u, d + 0.15, z + 0.3, 0.4, 0.3, 0.15, k || col(AC_WHITE));
+  // (an outdoor AC unit: its casing and fan grille; the close level draws its own, js/close-props.js)
+  function acUnit(geo, fr, u, d, z, k) {
+    const c = fr.at(u, d + 0.15), g = foldGeo(geo, c[0], c[1]), box = frameBox(g, fr), kk = k || col(AC_WHITE);
+    box(u, d + 0.15, z + 0.3, 0.4, 0.3, 0.15, kk);
     box(u - 0.08, d + 0.305, z + 0.3, 0.2, 0.2, 0.01, col(0x5a5c5e));
+    cityRec({ k: 'ac', x: c[0], y: c[1], z, t: [fr.tx, fr.ty], n: [fr.nx, fr.ny], col: kk, s: Math.round((u + z) * 100) });
   }
   // A mansion's balconies (feature 'jp-balconies'): a concrete slab across the front at every floor
   // above the ground, a solid parapet panel with a metal rail on it, a fire-escape divider between
@@ -6238,7 +6315,7 @@
     const rng = B.rng(b.seed, 'jp-balconies');
     const panel = col(B.pick(rng, [{ v: 0xd8d6d0, w: 3 }, { v: 0xa9b4b8, w: 2 }, { v: 0x6a6e72, w: 1 }]));
     const slab = shadeRgb(wallCol, 1.04), rail = col(0x8a8e92);
-    const { len, at, box } = wallFrame(geo, fp, fi, slab);
+    const FR = wallFrame(geo, fp, fi, slab), { len, at, box } = FR;
     if (len < 4) return;
     const D = 1.25, H = 1.05, u0 = 0.15, u1 = len - 0.15, flats = Math.max(1, Math.round(len / 6.5)), fw = (u1 - u0) / flats;
     const laundry = r.features.includes('laundry');
@@ -6257,7 +6334,7 @@
       for (let k = 0; k < flats; k++) {
         const a = u0 + k * fw, frng = B.rng(b.seed, 'flat' + f + '|' + k);
         if (k) box(a, d0 + D / 2, zf + 1.1, 0.02, 1.0, D / 2 - 0.05, col(0xe0ded6)); // the divider
-        acUnit(box, a + (frng() < 0.5 ? 0.6 : fw - 0.6), d0, zf + 0.1);
+        acUnit(geo, FR, a + (frng() < 0.5 ? 0.6 : fw - 0.6), d0, zf + 0.1);
         if (laundry && frng() < 0.6 && sNext === s0) {
           const zp = zf + 1.8, ua = a + 0.9, ub = a + fw - 1.4;
           if (ub - ua < 1) continue;
@@ -6339,10 +6416,11 @@
       if (rng() < 0.35) continue;
       const u = 0.7 + rng() * (len - 1.4), up = r.floors >= 2 && rng() < 0.5, za = up ? z0 + fh + 0.2 : zG + 0.02;
       if (!onOwnLot(b, [fr.at(u - 0.45, 0.4), fr.at(u + 0.55, 0.4)])) continue; // (a shared wall, or no room)
-      acUnit(box, u, 0.02, za);
+      acUnit(geo, fr, u, 0.02, za);
       if (up) box(u, 0.2, za - 0.05, 0.42, 0.03, 0.2, col(0x6a6e72)); // its bracket
-      const zt = Math.min(top - 0.5, z0 + (up ? 1.8 : 1) * fh + 0.4);
-      box(u + 0.5, 0.06, (za + 0.4 + zt) / 2, 0.05, (zt - za - 0.4) / 2, 0.05, duct);
+      const zt = Math.min(top - 0.5, z0 + (up ? 1.8 : 1) * fh + 0.4), dc = fr.at(u + 0.5, 0.06);
+      frameBox(foldGeo(geo, dc[0], dc[1]), fr)(u + 0.5, 0.06, (za + 0.4 + zt) / 2, 0.05, (zt - za - 0.4) / 2, 0.05, duct);
+      cityRec({ k: 'duct', x: dc[0], y: dc[1], z0: za + 0.4, z1: zt, t: [fr.tx, fr.ty], n: [fr.nx, fr.ny], col: duct });
       n--;
     }
   }
@@ -6897,16 +6975,22 @@
     if (!onOwnLot(b, ends.map((u) => fr.at(u, d0 + 0.85)))) return; // no room in front of it on its lot
     for (let j = 0; j < n; j++) {
       const u = left ? 0.6 + j * 1.05 : len - 0.6 - j * 1.05, k = col(BODY[Math.floor(rng() * BODY.length)]);
+      // (near the camera the close level draws the whole machine: js/close-props.js)
+      const c = fr.at(u, d0 + 0.78), box = frameBox(foldGeo(geo, c[0], c[1]), fr, col(0xe8e8e4));
       box(u, d0 + 0.4, z0 + 0.92, 0.5, 0.92, 0.38, k);
       if (lowDetail) continue;
-      { const c = fr.at(u, d0 + 0.78); cityRec({ k: 'vending', x: c[0], y: c[1], z: z0, t: [fr.tx, fr.ty], n: [fr.nx, fr.ny], col: k, i: j }); } // (its buttons, cans and slots close up)
+      cityRec({ k: 'vending', x: c[0], y: c[1], z: z0, t: [fr.tx, fr.ty], n: [fr.nx, fr.ny], col: k, i: j, d: d0 + 0.78 - 0.02 });
       box(u - 0.05, d0 + 0.79, z0 + 1.35, 0.4, 0.38, 0.01, col(0xf4f0d8)); // the lit display
       for (let row = 0; row < 3; row++) box(u - 0.05, d0 + 0.8, z0 + 1.07 + row * 0.24, 0.38, 0.02, 0.01, col([0xc83a32, 0x2f5fa8, 0xe3a91c][row])); // rows of cans
       box(u + 0.3, d0 + 0.79, z0 + 0.95, 0.08, 0.12, 0.01, col(0x2a2c30)); // the coin slot
       box(u - 0.05, d0 + 0.79, z0 + 0.3, 0.36, 0.1, 0.01, col(0x1d1e20)); // the drop
     }
     const ub = left ? 0.6 + n * 1.05 - 0.2 : len - 0.6 - n * 1.05 + 0.2;
-    if (!lowDetail) cyl(geo, at3(fp, fi, ub, d0 + 0.35)[0], at3(fp, fi, ub, d0 + 0.35)[1], z0, z0 + 0.8, 0.22, 8, col(0x2f5fa8), col(0x6a6e72));
+    if (!lowDetail) {
+      const q = at3(fp, fi, ub, d0 + 0.35);
+      cyl(foldGeo(geo, q[0], q[1]), q[0], q[1], z0, z0 + 0.8, 0.22, 8, col(0x2f5fa8), col(0x6a6e72));
+      cityRec({ k: 'can-bin', x: q[0], y: q[1], z: z0, t: [fr.tx, fr.ty], n: [fr.nx, fr.ny] });
+    }
   }
   const at3 = (fp, i, u, d) => wallFrame(null, fp, i).at(u, d);
   // A Tokyo station front's signs (TOKYO_PACKS_PLAN.md phase 3) (sign faces go in wins as solid
@@ -7789,6 +7873,7 @@
       }
       groups.windows.remove(ch.windows);
       ch.windows.dispose();
+      if (ch.fold) { groups.buildings.remove(ch.fold); ch.fold.geometry.dispose(); }
     };
     for (const [key, ch] of buildingChunks) {
       if (buckets.has(key)) continue;
@@ -7802,21 +7887,24 @@
       if (ch && ch.sig === sig) continue;
       if (ch) drop(ch);
       // each building as drawn last time, while it and the ground round it are the same
-      const wins = [], ids = [], nears = [], fars = [], city = [];
+      const wins = [], ids = [], nears = [], fars = [], city = [], folds = [];
       for (const b of list) {
         ids.push(b.id);
         const bs = bldSig(b);
         let c = bldKeep.get(b.id);
         if (!c || c.sig !== bs) {
-          const g1 = new Geo(true, true), w1 = [], g2 = new Geo(true, true);
+          const g1 = new Geo(true, true), w1 = [], g2 = new Geo(true, true), f1 = new Geo();
+          f1.anc = [];
           archSplit = true;
           let c1 = [], s1 = [];
           try {
             cityOut = c1;
             stepsOut = s1;
+            foldOut = f1;
             addBuilding(g1, w1, b);
             cityOut = null;
             stepsOut = null;
+            foldOut = null;
             lowDetail = true;
             addBuilding(g2, [], b);
           } finally {
@@ -7824,14 +7912,16 @@
             archSplit = false;
             cityOut = null;
             stepsOut = null;
+            foldOut = null;
           }
-          bldKeep.set(b.id, (c = { sig: bs, near: packGeo(g1), far: packGeo(g2), wins: w1, city: c1, steps: s1 }));
+          bldKeep.set(b.id, (c = { sig: bs, near: packGeo(g1), far: packGeo(g2), wins: w1, city: c1, steps: s1, fold: f1.count ? { pos: f1.pos, col: f1.col, anc: f1.anc } : null }));
           V3.stats.bldDrawn = (V3.stats.bldDrawn || 0) + 1; // (for tests)
         }
         nears.push(c.near);
         fars.push(c.far);
         for (const w of c.wins) wins.push(w);
         for (const o of c.city || []) city.push(o);
+        if (c.fold) folds.push(c.fold);
       }
       const mesh = new THREE.Mesh(joinPacked(nears), mats.building);
       mesh.userData.ids = ids;
@@ -7843,7 +7933,18 @@
       const inst = windowMesh(wins, mats.window);
       const [kx, ky] = key.split(',').map(Number);
       inst.frustumCulled = false;
-      ch = { sig, mesh, far, windows: inst, wins, city, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
+      let fold = null;
+      if (folds.length) {
+        const fg = new Geo();
+        fg.anc = [];
+        for (const f of folds) { for (const v of f.pos) fg.pos.push(v); for (const v of f.col) fg.col.push(v); for (const v of f.anc) fg.anc.push(v); }
+        fold = new THREE.Mesh(fg.build(), mats.plant);
+        fold.customDepthMaterial = mats.plantDepth;
+        fold.castShadow = fold.receiveShadow = true;
+        fold.visible = mesh.visible;
+        groups.buildings.add(fold);
+      }
+      ch = { sig, mesh, far, fold, windows: inst, wins, city, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
       buildingChunks.set(key, ch);
       buildGen++;
       groups.buildings.add(mesh);
@@ -13441,8 +13542,28 @@
           // a plain flat door: a kick plate and a lever handle
           vec2 S = vWs, p = vWuv * S;
           float fy = p.y + S.y * 0.5;
-          vec3 c = diffuseColor.rgb * (1.0 + 0.12 * step(fy, 0.22));
-          if (abs(p.x - (S.x * 0.5 - 0.11)) < 0.05 && abs(fy - 1.02) < 0.022) c = vec3(0.2);
+          vec3 c = diffuseColor.rgb;
+          vec3 frost = vec3(0.78, 0.8, 0.8) * (0.85 + 0.15 * smoothstep(0.0, 1.0, fy / S.y));
+          if (vWp.z > 5.5) {
+            // a Japanese sliding genkan door (openings.js genkan): two leaves meeting in the middle,
+            // each frosted glass behind bars across, a frame round each leaf
+            float lx = abs(p.x), lw = S.x * 0.5, ex = min(lx, lw - lx), ey = min(fy, S.y - fy);
+            float fr = step(0.06, ex) * step(0.07, ey);
+            c = mix(c, frost, fr);
+            c *= 1.0 - 0.35 * fr * step(abs(fract(fy / 0.3) - 0.5), 0.05);
+            c *= 1.0 - 0.5 * step(lx, 0.01);
+          } else if (vWp.z > 4.5) {
+            // a Japanese hinged genkan door: a tall frosted light down its hinge side, grooves across,
+            // a long pull bar on the lock side
+            float hx = p.x + S.x * 0.5;
+            float lt = step(0.08, hx) * step(hx, 0.24) * step(0.15, fy) * step(fy, S.y - 0.15);
+            c *= 1.0 - 0.18 * step(abs(fract(fy / 0.15) - 0.5), 0.03) * step(0.3, hx);
+            c = mix(c, frost, lt);
+            if (abs(p.x - (S.x * 0.5 - 0.12)) < 0.018 && abs(fy - 1.1) < 0.42) c = vec3(0.7, 0.71, 0.72);
+          } else {
+            c *= 1.0 + 0.12 * step(fy, 0.22);
+            if (abs(p.x - (S.x * 0.5 - 0.11)) < 0.05 && abs(fy - 1.02) < 0.022) c = vec3(0.2);
+          }
           diffuseColor.rgb = c;
         }`);
     };
@@ -13951,6 +14072,7 @@
       ch.close = close;
       ch.mesh.visible = close;
       ch.far.visible = !close;
+      if (ch.fold) ch.fold.visible = close;
     }
   }
   function treeDetail() {
@@ -14254,6 +14376,8 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       return out;
     },
     // the city pieces near a point, as recorded while their buildings were drawn (js/close-city.js)
+    // every line's track (close-props.js track: real rails and sleepers over the middle level's)
+    tracksNear() { return railTracks; },
     cityNear(x, y, r) {
       const out = [];
       for (const ch of buildingChunks.values()) {

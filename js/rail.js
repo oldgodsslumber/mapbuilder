@@ -458,6 +458,24 @@
     }
     return out;
   }
+  // A station's departure signals: one per track beyond each end of the platforms, for the trains
+  // leaving that way, on the side traffic keeps to (a train running +t keeps to the track on its
+  // keep side; a single track has one each way), facing the trains coming up to it, 6 m past the
+  // platform's end and clear of level crossings. [{x, y, s, o, track, dir, face, style}]
+  Rail.stationSignals = function (st) {
+    const seg = Rail.seg(st.segment), L = Rail.stationLayout(st);
+    if (!seg || !L) return [];
+    const g = Rail.geo(seg), spec = Rail.spec(seg), keep = R.keep(), tr = Rail.transitAt(L.x, L.y);
+    const xs = Rail.crossingsOn(seg).map((q) => q.s), offs = Rail.trackOffsets(spec), out = [];
+    for (const c of offs) for (const d of [1, -1]) {
+      if (offs.length > 1 && d !== -keep * Math.sign(c || -keep)) continue;
+      const s = L.s + d * (L.half + 6);
+      if (s < 3 || s > g.len - 3 || xs.some((x) => Math.abs(x - s) < 12)) continue;
+      const p = G.polyAt(g.poly, g.cum, s), side = -d * keep, o = c + side * 1.75, nx = -p.ty, ny = p.tx;
+      out.push({ x: U.r2(p.x + nx * o), y: U.r2(p.y + ny * o), s: U.r2(s), o: U.r2(o), track: c, dir: d, face: [U.r2(-p.tx * d), U.r2(-p.ty * d)], style: tr.crossing === 'jp' ? 'jp' : 'us' });
+    }
+    return out;
+  };
   // the centres of a line's tracks, across it (0 for one track)
   Rail.trackOffsets = (spec) => Array.from({ length: spec.tracks }, (_, k) => (k - (spec.tracks - 1) / 2) * Rail.TRACK_SPACING);
   // half the width of the ballast bed

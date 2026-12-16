@@ -861,7 +861,7 @@
     }
   }
 
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, vending, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation };
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
   const FINE = { lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come
@@ -912,17 +912,7 @@
         }
       }
     }
-    // level crossings' fittings (Japanese style)
-    const Rl = MB.rail;
-    if (Rl && Rl.crossings && Rl.crossingLayout) {
-      const ground = (px, py) => (MB.surfaces && MB.surfaces.standAt ? MB.surfaces.standAt(px, py) : H.meshGroundAt(px, py));
-      for (const c of Rl.crossings()) {
-        if (c.kind !== 'level') continue;
-        const L = Rl.crossingLayout(c);
-        if (!L || Math.hypot(L.x - x, L.y - y) > R) continue;
-        if (crossing(m, L, ground)) count('crossing-jp');
-      }
-    }
+    // (vending machines and level crossings: whole models in js/close-props.js)
     st.tris = m.count;
     return geometry(THREE, m);
   };

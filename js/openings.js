@@ -83,7 +83,65 @@
   // out of the wall, the door or glass at 0.07
   const FR = 0.11, DF = 0.04, DG = 0.07;
 
+  // A modern Japanese house's genkan door (view3d marks it pn [0, 0, 5] hinged or 6 sliding, role 2):
+  // a slim aluminium frame, no casing or cornice. The hinged door has ribbed panels across, a tall
+  // frosted light down its hinge side, a long pull bar, two lock cylinders (every genkan has two) and
+  // a spy hole; the sliding door two leaves, the front one proud, each frosted glass behind bars across
+  // over a solid kick panel, a finger pull and a lock on each meeting stile. Beside it on the wall the
+  // intercom with its camera, and the family's name plate.
+  const FROST = [0.56, 0.59, 0.6];
+  function genkan(m, w, F) {
+    const W = w.w, Hh = w.h / 2, k = w.k, fk = w.frame, fy = (y) => -Hh + y, D0 = DG + 0.002;
+    const sd = hash(w.x, w.y, 5), metal = sd < 0.6 ? [0.66, 0.67, 0.69] : BLACK;
+    ring(m, F, -W / 2 - 0.06, W / 2 + 0.06, -Hh - 0.01, Hh + 0.06, 0.06, DF, DG + 0.03, fk); // the frame
+    box(m, F, -W / 2 - 0.06, W / 2 + 0.06, -Hh - 0.02, -Hh + 0.015, 0, DG + 0.06, [0.6, 0.61, 0.62]); // the sill
+    if (w.pn[2] > 5.5) {
+      const lw = W / 2 + 0.02;
+      for (const [u0, d0] of [[-W / 2, D0], [W / 2 - lw, D0 + 0.032]]) {
+        const u1 = u0 + lw;
+        ring(m, F, u0, u1, -Hh + 0.01, Hh, 0.06, d0, d0 + 0.03, shade(k, 0.95));
+        box(m, F, u0 + 0.06, u1 - 0.06, -Hh + 0.07, fy(0.36), d0, d0 + 0.022, k); // the kick panel
+        box(m, F, u0 + 0.06, u1 - 0.06, fy(0.36), fy(0.4), d0, d0 + 0.026, shade(k, 0.9));
+        box(m, F, u0 + 0.06, u1 - 0.06, fy(0.4), Hh - 0.06, d0, d0 + 0.004, FROST);
+        for (let y = 0.7; y < w.h - 0.15; y += 0.3) box(m, F, u0 + 0.06, u1 - 0.06, fy(y) - 0.008, fy(y) + 0.008, d0 + 0.004, d0 + 0.02, shade(k, 1.05));
+        // the finger pull on its meeting stile, and its lock
+        const mu = u0 < 0 ? u1 - 0.03 : u0 + 0.03;
+        box(m, F, mu - 0.012, mu + 0.012, fy(0.85), fy(1.15), d0 + 0.03, d0 + 0.036, BLACK);
+        knob(m, F, mu, fy(1.3), 0.014, d0 + 0.03, d0 + 0.04, metal, 8);
+      }
+    } else {
+      const hx = (x) => -W / 2 + x;
+      // ribbed panels across the leaf (the light's side left for the glass)
+      box(m, F, hx(0.3), W / 2 - 0.05, fy(0.1), Hh - 0.1, D0, D0 + 0.004, shade(k, 0.7)); // (the grooves' backing)
+      for (let y = 0.1; y < w.h - 0.2; y += 0.15) box(m, F, hx(0.3), W / 2 - 0.05, fy(y) + 0.006, fy(Math.min(y + 0.15, w.h - 0.1)) - 0.006, D0 + 0.004, D0 + 0.012, shade(k, 1.03));
+      box(m, F, hx(0.05), hx(0.3), -Hh + 0.05, Hh - 0.05, D0, D0 + 0.006, k);
+      // the frosted light in its bead, glazing bars across it on some
+      ring(m, F, hx(0.07), hx(0.25), fy(0.14), Hh - 0.14, 0.02, D0 + 0.006, D0 + 0.022, shade(k, 0.85));
+      box(m, F, hx(0.09), hx(0.23), fy(0.16), Hh - 0.16, D0 + 0.006, D0 + 0.01, FROST);
+      if (sd > 0.35) for (let y = 0.5; y < w.h - 0.3; y += 0.4) box(m, F, hx(0.09), hx(0.23), fy(y) - 0.006, fy(y) + 0.006, D0 + 0.01, D0 + 0.016, shade(k, 0.85));
+      // the pull bar on two standoffs
+      const pu = W / 2 - 0.12;
+      for (const v of [0.72, 1.48]) knob(m, F, pu, fy(v), 0.011, D0 + 0.006, D0 + 0.06, metal, 6, false);
+      box(m, F, pu - 0.014, pu + 0.014, fy(0.66), fy(1.54), D0 + 0.06, D0 + 0.088, metal);
+      // two locks, each a rose with a key slot, and the spy hole
+      for (const v of [0.9, 1.32]) {
+        knob(m, F, W / 2 - 0.055, fy(v), 0.02, D0 + 0.006, D0 + 0.018, metal, 10);
+        box(m, F, W / 2 - 0.058, W / 2 - 0.052, fy(v) - 0.009, fy(v) + 0.009, D0 + 0.018, D0 + 0.02, BLACK);
+      }
+      knob(m, F, 0.05, fy(1.5), 0.012, D0 + 0.006, D0 + 0.016, metal, 8);
+    }
+    // the intercom on the wall by the lock side: a camera lens over the call button; the name plate over it
+    const iu = W / 2 + 0.06 + 0.3, ik = [0.86, 0.86, 0.84];
+    box(m, F, iu - 0.055, iu + 0.055, fy(1.32), fy(1.5), 0, 0.03, ik);
+    knob(m, F, iu, fy(1.46), 0.014, 0.03, 0.036, BLACK, 10);
+    box(m, F, iu - 0.03, iu + 0.03, fy(1.36), fy(1.4), 0.03, 0.036, [0.55, 0.6, 0.65]);
+    const nk = sd < 0.5 ? [0.3, 0.3, 0.3] : [0.72, 0.6, 0.44];
+    box(m, F, iu - 0.06, iu + 0.06, fy(1.58), fy(1.8), 0, 0.02, nk);
+    for (let i = 0; i < 2; i++) box(m, F, iu - 0.008, iu + 0.008, fy(1.74 - i * 0.07) - 0.025, fy(1.74 - i * 0.07) + 0.022, 0.02, 0.024, sd < 0.5 ? [0.85, 0.85, 0.82] : BLACK);
+  }
+
   function door(m, w, r, F = frameOf(w)) {
+    if (w.pn && w.pn[2] > 4.5) return genkan(m, w, F);
     const W = w.w, Hh = w.h / 2, sd = hash(w.x, w.y, 1), sd2 = hash(w.x, w.y, 2), sd3 = hash(w.x, w.y, 3);
     const hw = sd < 0.5 ? BRASS : sd < 0.8 ? BLACK : NICKEL, trim = w.frame, k = w.k;
     const fy = (y) => -Hh + y; // height above the door's foot
@@ -159,8 +217,55 @@
     }
   }
 
+  // A Japanese aluminium sliding window (pn [1, 1, 4]): no sill or cornice, an aluminium frame in
+  // the wall and a drip flashing under it; two leaves in their own tracks, the right one proud, their
+  // meeting stiles overlapping up the middle with the crescent lock on them; on most an insect screen
+  // in the outer track over one half; on ground-floor windows often a grille of bars on brackets
+  // (mengoshi), and over some a little aluminium hood (kiriyoke).
+  function slidingWindow(m, w, F) {
+    const W = w.w, Hh = w.h / 2, fk = w.frame, sd = hash(w.x, w.y, 7), sd2 = hash(w.x, w.y, 8);
+    const lk = shade(fk, 1.08), dark = [0.16, 0.17, 0.18];
+    ring(m, F, -W / 2 - 0.05, W / 2 + 0.05, -Hh - 0.05, Hh + 0.05, 0.055, DF, DG + 0.01, fk); // the frame
+    box(m, F, -W / 2 - 0.08, W / 2 + 0.08, -Hh - 0.09, -Hh - 0.05, 0, 0.075, shade(fk, 0.95)); // the flashing
+    box(m, F, -W / 2 - 0.08, W / 2 + 0.08, -Hh - 0.1, -Hh - 0.09, 0.05, 0.075, shade(fk, 0.8));
+    box(m, F, -W / 2, W / 2, -Hh - 0.005, -Hh + 0.012, DG, DG + (w.roll ? 0.03 : 0.075), shade(fk, 0.9)); // the track (shallow under a rolling shutter's curtain)
+    const lw = W / 2 + 0.02;
+    for (const [u0, d0] of [[-W / 2, DG], [W / 2 - lw, DG + 0.028]]) {
+      const u1 = u0 + lw;
+      ring(m, F, u0, u1, -Hh, Hh, 0.04, d0, d0 + 0.026, lk);
+      const mu = u0 < 0 ? u1 - 0.04 : u0; // its meeting stile, a little wider
+      box(m, F, mu, mu + 0.04, -Hh + 0.04, Hh - 0.04, d0, d0 + 0.03, lk);
+    }
+    // the crescent lock on the meeting stiles, its keeper on the other
+    box(m, F, -0.005, 0.04, -0.03, 0.03, DG + 0.054, DG + 0.066, [0.7, 0.71, 0.72]);
+    knob(m, F, 0.0, 0.0, 0.016, DG + 0.066, DG + 0.074, [0.7, 0.71, 0.72], 8);
+    // the screen over one half, in its own frame, the mesh as fine dark wires
+    if (sd < 0.7 && !w.roll) {
+      const s0 = sd < 0.35 ? -W / 2 : 0, s1 = s0 + W / 2, d0 = DG + 0.058;
+      ring(m, F, s0, s1, -Hh + 0.005, Hh - 0.005, 0.025, d0, d0 + 0.015, dark);
+      for (let v = -Hh + 0.08; v < Hh - 0.05; v += 0.07) box(m, F, s0 + 0.025, s1 - 0.025, v - 0.0015, v + 0.0015, d0 + 0.004, d0 + 0.006, dark);
+    }
+    if (w.roll) {
+      // (a rolling shutter's box and rails are over this one: nothing more)
+    } else if (!w.up && sd2 < 0.5) {
+      // a grille of vertical bars between rails, on four brackets
+      const g0 = DG + 0.1, gk = shade(fk, 1.12), u0 = -W / 2 - 0.04, u1 = W / 2 + 0.04;
+      for (const u of [u0 + 0.03, u1 - 0.03]) for (const v of [-Hh + 0.02, Hh - 0.02]) box(m, F, u - 0.015, u + 0.015, v - 0.02, v + 0.02, 0, g0 + 0.02, gk);
+      for (const v of [-Hh + 0.02, Hh - 0.02]) box(m, F, u0, u1, v - 0.025, v + 0.025, g0, g0 + 0.03, gk);
+      const n = Math.max(3, Math.round((u1 - u0) / 0.11));
+      for (let i = 1; i < n; i++) { const u = u0 + ((u1 - u0) * i) / n; box(m, F, u - 0.011, u + 0.011, -Hh + 0.045, Hh - 0.045, g0 + 0.004, g0 + 0.026, gk); }
+    } else if (sd2 > 0.65) {
+      // the hood: a shallow sloping aluminium canopy on two end plates
+      const hk = shade(fk, 0.98), t = Hh + 0.08;
+      box(m, F, -W / 2 - 0.12, W / 2 + 0.12, t, t + 0.025, 0, 0.32, hk);
+      box(m, F, -W / 2 - 0.12, W / 2 + 0.12, t - 0.05, t, 0.3, 0.32, shade(hk, 0.9));
+      for (const u of [-W / 2 - 0.12, W / 2 + 0.1]) box(m, F, u, u + 0.02, t - 0.12, t, 0, 0.3, shade(hk, 0.85));
+    }
+  }
+
   function windowParts(m, w, F = frameOf(w)) {
     const W = w.w, Hh = w.h / 2, trim = w.frame;
+    if (w.pn && w.pn[2] > 3.5) return slidingWindow(m, w, F);
     // the sill under the frame, standing out from the wall, and a cap over it
     box(m, F, -W / 2 - FR - 0.06, W / 2 + FR + 0.06, -Hh - FR - 0.05, -Hh - FR + 0.005, 0, 0.12, shade(trim, 0.96));
     box(m, F, -W / 2 - FR - 0.04, W / 2 + FR + 0.04, Hh + FR - 0.01, Hh + FR + 0.06, 0, 0.085, trim);
@@ -171,12 +276,6 @@
     const use = w.use || 0, com = use > 0.5 && use < 7.5;
     const sash = !com && w.h >= 1.05;
     const pn = w.pn;
-    if (pn && pn[2] > 3.5) {
-      // a Japanese aluminium sliding window: two leaves, their meeting stiles side by side up the middle
-      box(m, F, -0.05, 0.05, -Hh + 0.05, Hh - 0.05, DG, DG + 0.05, trim);
-      box(m, F, -0.005, 0.005, -Hh + 0.05, Hh - 0.05, DG + 0.05, DG + 0.06, shade(trim, 0.8));
-      return;
-    }
     if (pn && pn[2] > 2.5) {
       // a pair of French doors: a stile up the middle, a fanlight bar, a panel at the foot, glazing
       // bars between

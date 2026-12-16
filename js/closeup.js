@@ -473,6 +473,7 @@
     const gs = [
       MB.openings && H.openingsNear ? MB.openings.build(THREE, H.openingsNear(c.x, c.y, R), c.x, c.y, R) : null,
       MB.closeCity ? MB.closeCity.build(THREE, H, c.x, c.y, R) : null,
+      MB.closeProps ? MB.closeProps.build(THREE, H, c.x, c.y, R) : null,
     ];
     for (const g of gs) {
       if (!g) continue;

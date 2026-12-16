@@ -86,7 +86,8 @@ const stand = async (x, y, d, yaw, pitch, dz = 0) => {
     if (dz) MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + dz }));
   }, [x, y, d, yaw, pitch, dz]);
   await settle();
-  return W(() => Object.assign({}, MB.closeCity.stats));
+  // (the whole props, vending machines and crossings, come from js/close-props.js)
+  return W(() => { const a = MB.closeCity.stats || {}, b = MB.closeProps.stats || {}; return Object.assign({}, a, b, { tris: (a.tris || 0) + (b.tris || 0) }); });
 };
 const seen = {};
 seen.tiles = await stand(10, 14, 22, 200, -18, 4);

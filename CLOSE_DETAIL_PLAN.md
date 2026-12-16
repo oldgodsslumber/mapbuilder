@@ -222,12 +222,24 @@ level adds, per door, from the same record (position, size, normal, colour):
 
 The garage, loading bay and car doors (`B.doorType(..).car`) get panel lines and handles.
 
+Japanese houses (built 2026-12): a modern Japanese house (sliding-sash windows, a pack filed under
+Japan) gets a genkan door instead (view3d marks it pn [0, 0, 5] hinged or 6 sliding, role 2, and
+the window shader paints it at the middle level): aluminium in bronze, wood-grain, champagne or
+black; the hinged one ribbed with a frosted light down its hinge side, a long pull bar, two lock
+cylinders and a spy hole; the sliding one two leaves of barred frosted glass over kick panels. The
+intercom and the family's name plate on the wall beside it.
+
 ### 5. Windows (light touch)
 
 - Real sills and drip caps, frames with depth, and muntins as geometry instead of painted lines,
   only within the close radius.
 - Shutters gain louvres and hinges where the building has shutters.
 - The interior shader is untouched.
+
+Japanese aluminium sliding windows (pn [1, 1, 4]) have no sill or cornice: an aluminium frame and
+drip flashing, two leaves in their tracks with the crescent lock, an insect screen over one half on
+most, and on ground-floor windows a bar grille (mengoshi) or over some a small hood (kiriyoke).
+Under a rolling shutter (w.roll) the screen, grille and hood are left off.
 
 ### 6. Porch, patio and garden furniture
 
@@ -251,6 +263,16 @@ Each fine piece fits inside its middle version's box, so the swap can't move or 
 - Utility poles: cross-arms, insulators and a transformer can.
 - Kerbs: stone or concrete joints; storm drains at corners.
 - Hydrants, mailboxes, street signs and lamp posts get their fine shapes, where those props exist.
+
+Japanese street and railway props (js/close-props.js, built 2026-12): each one's middle version
+is drawn into a fold mesh (buildings: `foldGeo`; the rail build: `railFold`), anchored, so it folds
+away inside the radius and the close level's own takes its place, drawn out to the full radius.
+Vending machines and can bins, AC units and ducts, blade signs, rolling shutters (a plain block
+beyond 20 m), level crossings, passenger cars, departure signals (Rail.stationSignals) and the
+overhead portals are records (`cityRec`, `railCity`); the track is not folded: the middle level
+draws each rail as its 7 cm head and the sleepers as flat slabs, and the close level lays the rail's
+web and foot, 3D sleepers with their clips (a plain block beyond 30 m) and a ballast bed exactly
+over them (`closeHost().tracksNear()`).
 
 ### 8. People
 

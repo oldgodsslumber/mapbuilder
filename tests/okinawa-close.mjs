@@ -83,6 +83,28 @@ const g = setup['d-oki-arch-gate'], f = setup['d-oki-ferris-wheel'], yawOf = (o,
 seen.gate = await look(g.at[0], g.at[1], 14, yawOf(g, 20), -6, 0, 'arch-gate');
 seen.wheel = await look(f.at[0], f.at[1], 40, yawOf(f, 15), 4, 0, 'ferris-wheel');
 seen.station = await look(0, -300, 34, 160, -8, 4, 'monorail');
+// a rolling shutter drawn part way or all the way down, close (js/close-props.js shutterRoll)
+let sr = null;
+for (const [x, y] of [[10, 914], [10, 588], [10, 314]]) {
+  await W(([x, y]) => MB.view3d.lookAt(x, y, 16, 200, -4), [x, y]);
+  await settle();
+  sr = await W(([x, y]) => MB.view3d.closeHost().cityNear(x, y, 200).filter((q) => q.k === 'shutter-roll' && q.down > 0.3 && q.z < 6).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] || null, [x, y]);
+  if (sr) break;
+}
+check('a rolling shutter drawn down', !!sr, sr && { down: sr.down, w: sr.w, h: sr.h });
+if (sr) {
+  await W(([o]) => { MB.view3d.lookAt(o.x, o.y, 0, 0, 0); }, [sr]);
+  await settle();
+  await W(([o]) => {
+    const d = 3, yaw = (Math.atan2(-(o.n[0] + o.t[0] * 0.4), -(o.n[1] + o.t[1] * 0.4)) * 180) / Math.PI;
+    MB.view3d.lookAt(o.x, o.y, d, yaw, -4);
+    MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: o.z + 0.3 }));
+  }, [sr]);
+  await settle();
+  const ps = await W(() => Object.assign({}, MB.closeProps.stats));
+  check('the close level draws the shutter', (ps['shutter-roll'] || 0) >= 1, ps);
+  await shot('okinawa-close-shutter.png');
+}
 const sum = (k) => Object.values(seen).reduce((a, s) => a + (s[k] || 0), 0);
 check('roof water tanks close up', sum('tank') >= 2, Object.fromEntries(Object.entries(seen).map(([k, s]) => [k, s.tank || 0])));
 check('shisa close up', sum('shisa') >= 1, Object.fromEntries(Object.entries(seen).map(([k, s]) => [k, s.shisa || 0])));
