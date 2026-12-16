@@ -198,7 +198,7 @@
   const SPECIES = {
     boxwood: ['Gen_Boxwood'], rhododendron: ['Gen_Rhododendron'], 'mountain-laurel': ['Gen_Laurel'],
     hydrangea: ['Gen_Hydrangea'], rose: ['Gen_Rose'], forsythia: ['Gen_Forsythia'],
-    sagebrush: ['Gen_Sage'], creosote: ['Gen_Creosote'], palmetto: ['Gen_Palmetto'], palm: ['Gen_Palm'], 'fan-palm': ['Gen_Palm'], 'queen-palm': ['Gen_Palm'], 'coconut-palm': ['Gen_Palm'], cycad: ['Gen_Palm'], pandanus: ['Gen_Palm'],
+    sagebrush: ['Gen_Sage'], creosote: ['Gen_Creosote'], palmetto: ['Gen_Palmetto'], palm: ['Gen_Palm'], 'fan-palm': ['Gen_Palm'], 'queen-palm': ['Gen_Palm'], 'coconut-palm': ['Gen_Palm'], cycad: ['Gen_Palm'], pandanus: ['Gen_Pandanus'], gajumaru: ['Gen_Gajumaru'],
     hibiscus: ['Gen_Rhododendron'], bougainvillea: ['Gen_Rose'],
     fern: ['Fern_1'], huckleberry: ['Bush_Common'], bramble: ['Bush_Common'],
     mesquite: TWISTED, 'live-oak': TWISTED, 'palo-verde': ['CommonTree_3', 'CommonTree_4'],
@@ -292,6 +292,7 @@
       if (!byModel.has(it.id)) byModel.set(it.id, []);
       byModel.get(it.id).push(it);
     }
+    C.drawn = Object.fromEntries([...byModel].map(([id, its]) => [id, its.length])); // (which models the last build drew, how many: for tests)
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     for (const [id, its] of byModel) {
       for (const part of partsOf(id)) {

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 79;
+  const VERSION = 80;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -187,6 +187,11 @@
     // villas and condos with pools as odds.pool, the used-car lot as character 'carlot', a fuel
     // depot's tanks as odds.storageTanks), presets, and the shared types it recycles taking its
     // fills. The base-fence is a fence style. Nothing in the map uses them yet.
+    // 79 -> 80: the five Okinawa landmark designs (OKINAWA_PACKS_PLAN.md phase 6: gusuku walls and
+    // a red hall, a stone arched gate, a cape lighthouse, a market hall, a seaside Ferris wheel)
+    79(w) {
+      if (Array.isArray(w.designs)) for (const x of everyMapLandmarks()) if ((MB.defaults.okinawaLandmarks || []).includes(x.id) && !w.designs.some((y) => y.id === x.id)) w.designs.push(x);
+    },
     78(w) {
       addPacks(w, MB.defaults.okinawaPacks);
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary();

@@ -17,7 +17,10 @@
 //   - Art Deco crowns: fluted piers between the slit windows of each setback, a chevron frieze in
 //     the crown's metal under its band;
 //   - bays: a band at each floor line, corner boards on a sided angled bay; turrets their shingle
-//     courses up the cone and a finial (collar, ball, spike) at the apex.
+//     courses up the cone and a finial (collar, ball, spike) at the apex;
+//   - Okinawa: roof water tanks' ribs, valves and plates; shisa faces and mane curls; breeze blocks'
+//     own pattern in every cell; an amahaji's post stones and brackets; the arched gate's coursing
+//     and mortar; the Ferris wheel's gondolas and bulbs; the monorail's piers and stations.
 // The building pieces come from view3d (closeHost().cityNear: records made while each building was
 // drawn); poles and lamps from furniture.js polesOn, like the middle level.
 // MB.closeCity.build(THREE, host, x, y, R) returns one BufferGeometry (vertex colours) or null.
@@ -690,9 +693,177 @@
     return L.posts.length;
   }
 
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, vending, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot };
+  // ---- Okinawa (OKINAWA_PACKS_PLAN.md phase 7) --------------------------------------------------
+  // a water tank (view3d waterTank; o.z the top of its stand): moulded ribs round the drum, a bolt
+  // ring round the lid's cap, the float valve's inlet pipe over the shoulder and down, a vent
+  // mushroom, and a maker's plate on the side
+  function tank(m, o) {
+    const k = o.col, r = o.rad, zt = o.z, h = o.h, grey = lin(0x8a8e92), plate = lin(0xf2f2ee);
+    for (let f = 0.14; f < 0.92; f += 0.13) cyl(m, o.x, o.y, zt + h * f, zt + h * f + 0.022, r + 0.012, 16, shade(k, 1.07)); // a rib
+    const zl = zt + h + r * 0.22, zc = zt + h + r * 0.32;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; obox(m, [o.x + Math.cos(a) * r * 0.29, o.y + Math.sin(a) * r * 0.29, zc - 0.03], [Math.cos(a), Math.sin(a), 0], 0.015, [-Math.sin(a), Math.cos(a), 0], 0.015, UP, 0.02, shade(k, 0.7)); } // the cap's bolts
+    obox(m, [o.x, o.y, zc + 0.02], [1, 0, 0], r * 0.14, [0, 1, 0], 0.012, UP, 0.012, shade(k, 0.8)); // its handle
+    const px = o.x + r * 0.62, py = o.y - r * 0.2;
+    lathe(m, px, py, [[zl - 0.05, 0.035], [zl + 0.12, 0.035], [zl + 0.12, 0.05], [zl + 0.16, 0.05]], 6, grey); // the inlet's union on the lid
+    bar(m, [px, py, zl + 0.14], [o.x + r + 0.12, py, zl + 0.14], UP, 0.025, 0.025, grey); // the pipe out over the shoulder
+    bar(m, [o.x + r + 0.12, py, zl + 0.16], [o.x + r + 0.12, py, zt - 0.6], [1, 0, 0], 0.025, 0.025, grey); // and down
+    obox(m, [o.x + r + 0.12, py, zt + h * 0.4], [1, 0, 0], 0.05, [0, 1, 0], 0.05, UP, 0.05, lin(0x2a5aa8)); // a valve's handwheel housing
+    lathe(m, o.x - r * 0.5, o.y + r * 0.3, [[zl - 0.05, 0.03], [zl + 0.18, 0.03], [zl + 0.18, 0.08], [zl + 0.24, 0.05], [zl + 0.26, 0.001]], 6, shade(k, 0.9)); // the vent
+    const n = [Math.cos(0.6), Math.sin(0.6), 0], t = [-n[1], n[0], 0], c = [o.x + n[0] * (r + 0.01), o.y + n[1] * (r + 0.01), zt + h * 0.55];
+    obox(m, c, n, 0.006, t, r * 0.32, UP, h * 0.1, plate); // the maker's plate
+    obox(m, add(c, n, 0.004), n, 0.004, t, r * 0.3, UP, h * 0.025, lin(0x2a5aa8)); // its band
+  }
+  // a shisa (view3d shisaGeo: o at its plinth, fd the way it faces, s its height): eyes, brows,
+  // nose and teeth, curls round the mane, a curled flame of a tail, a ball under one forepaw
+  function shisa(m, o) {
+    const s = o.s, k = o.col, dk = shade(k, 0.72), f = [o.fd[0], o.fd[1], 0], sd = [-o.fd[1], o.fd[0], 0], white = lin(0xf2eee4), blk = lin(0x1e1c1a);
+    const P = (a, b, z) => [o.x + f[0] * a + sd[0] * b, o.y + f[1] * a + sd[1] * b, o.z + z];
+    const bl = (a, b, z, r, kk) => { const q = P(a, b, z); ball(m, q[0], q[1], q[2], r, kk); };
+    for (const e of [-1, 1]) {
+      bl(s * 0.325, e * s * 0.09, s * 0.75, s * 0.05, white); // an eye, bulging
+      bl(s * 0.36, e * s * 0.09, s * 0.75, s * 0.025, blk); // its pupil
+      obox(m, P(s * 0.33, e * s * 0.09, s * 0.81), f, s * 0.03, sd, s * 0.06, UP, s * 0.018, dk); // its brow
+      obox(m, P(s * 0.345, e * s * 0.06, s * 0.6), f, s * 0.012, sd, s * 0.018, UP, s * 0.03, white); // a fang
+    }
+    bl(s * 0.34, 0, s * 0.67, s * 0.045, dk); // the nose
+    // curls round the mane: a ring of knobs in the mane's colour
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, b = Math.cos(a) * s * 0.26, z = s * 0.7 + Math.sin(a) * s * 0.21;
+      bl(s * 0.2, b, z, s * 0.05, shade(dk, 0.9 + (i % 2) * 0.1));
+    }
+    for (let i = 0; i < 4; i++) bl(-s * (0.28 + i * 0.02), 0, s * (0.48 + i * 0.09), s * (0.07 - i * 0.012), dk); // the tail, curling up like a flame
+    bl(s * 0.27, -s * 0.13, s * 0.18, s * 0.07, shade(k, 1.08)); // the ball under the forepaw
+  }
+  // breeze blocks (view3d hanaPanel: a, b along the screen at the webs' plane, z0..z1, n out): each
+  // 0.2 m cell gets the block's own pattern, a diamond of webs round a hole
+  function hana(m, o) {
+    const t = unit([o.b[0] - o.a[0], o.b[1] - o.a[1], 0]), L = Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]), n = [o.n[0], o.n[1], 0];
+    const nu = Math.max(2, Math.round(L / 0.2)), nz = Math.max(2, Math.round((o.z1 - o.z0) / 0.2));
+    if (nu * nz > 2400) return;
+    const k = shade(o.col, 0.97), cu = L / nu, cz = (o.z1 - o.z0) / nz, r = Math.min(cu, cz) * 0.34;
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nz; j++) {
+      const u = (i + 0.5) * cu, z = o.z0 + (j + 0.5) * cz, c = [o.a[0] + t[0] * u, o.a[1] + t[1] * u, z];
+      const q = [add(c, t, r), add(c, UP, r), add(c, t, -r), add(c, UP, -r)];
+      for (let e = 0; e < 4; e++) bar(m, q[e], q[(e + 1) % 4], n, 0.014, 0.04, k, true);
+    }
+  }
+  // an amahaji (view3d amahaji): a squat coral stone under each post, rafter tails along the eave,
+  // a white mortar flashing where the eave meets the wall
+  function amahaji(m, o) {
+    const t = unit([o.b[0] - o.a[0], o.b[1] - o.a[1], 0]), L = Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]), n = [o.n[0], o.n[1], 0];
+    const at = (u, d, z) => [o.a[0] + t[0] * u + n[0] * d, o.a[1] + t[1] * u + n[1] * d, z], D = o.d, stone = lin(0xcfc6ae), timber = lin(0x4a3a2c);
+    const np = Math.max(2, Math.round(L / 1.8));
+    for (let i = 0; i <= np; i++) {
+      const u = 0.15 + ((L - 0.3) * i) / np;
+      if (o.du != null && Math.abs(u - o.du) < 0.9) continue;
+      obox(m, at(u, D - 0.15, o.z0 + 0.1), t, 0.15, n, 0.15, UP, 0.1, shade(stone, 0.95 + (i % 3) * 0.04)); // the post's stone
+      for (const e of [-1, 1]) bar(m, at(u, D - 0.15, o.zLo - 0.35), at(u + e * 0.4, D - 0.15, o.zLo + 0.02), n, 0.035, 0.05, timber); // its brackets
+    }
+    for (let u = 0.3; u < L; u += 0.6) obox(m, at(u, D + 0.12, o.zLo - 0.1), t, 0.04, n, 0.12, UP, 0.04, shade(timber, 1.15)); // a rafter tail
+    bar(m, at(-0.2, 0.05, o.zHi + 0.05), at(L + 0.2, 0.05, o.zHi + 0.05), UP, 0.07, 0.05, lin(0xe8e4dc)); // the flashing
+  }
+  // the stone arched gate (view3d archGateGeo): the coral-stone coursing over both faces, the
+  // joints staggered course to course and kept out of the arch, and white mortar along the roof's
+  // hips and ridge with ribs down its slopes
+  function archGate(m, o) {
+    const u = [o.u[0], o.u[1], 0], v = [-o.u[1], o.u[0], 0], k = o.col, jk = shade(k, 0.7), white = lin(0xe8e4dc), aw = o.aw, zs = o.z0 + 3;
+    const P = (a, b, z) => [o.c[0] + u[0] * a + v[0] * b, o.c[1] + u[1] * a + v[1] * b, z];
+    const pier = aw + 3, end = pier + o.wing, Hp = o.z0 + o.H, Hw = o.z0 + o.H * 0.85;
+    const open = (a, z) => Math.abs(a) < aw && z < zs + Math.sqrt(Math.max(0, aw * aw - a * a)); // in the arch
+    for (const sg of [-1, 1]) {
+      const nf = [v[0] * sg, v[1] * sg, 0], dOf = (a) => sg * (Math.abs(a) > pier ? o.T / 2 - 0.1 + 0.006 : o.T / 2 + 0.006);
+      let row = 0;
+      for (let z = o.z0 + 0.42; z < Hp - 0.05; z += 0.42, row++) {
+        // the course line, broken by the arch
+        const lim = z < zs ? aw : z < zs + aw ? Math.sqrt(aw * aw - (z - zs) * (z - zs)) : 0;
+        const runs = lim > 0 ? [[-pier, -lim], [lim, pier]] : [[-pier, pier]];
+        if (z < Hw) runs.push([-end, -pier], [pier, end]);
+        for (const [a0, a1] of runs) if (a1 - a0 > 0.05) bar(m, P(a0, dOf((a0 + a1) / 2), z), P(a1, dOf((a0 + a1) / 2), z), nf, 0.012, 0.004, jk, true);
+        // the joints up the course below this line, staggered
+        for (let a = -end + (row % 2 ? 0.45 : 0.05); a < end; a += 0.9) {
+          const zm = z - 0.21;
+          if (open(a, z) || open(a, z - 0.42) || (Math.abs(a) > pier && z > Hw)) continue;
+          bar(m, P(a, dOf(a), z - 0.42), P(a, dOf(a), z), nf, 0.012, 0.004, jk, true);
+        }
+      }
+    }
+    // the roof (hipRect: hl, hw at z, rise, ridge half length)
+    const hl = aw + 2.0, hw = o.T / 2 + 0.9, zr0 = Hp + 0.5, rise = 1.3, rg = aw * 0.6, zr = zr0 + rise;
+    bar(m, P(-rg, 0, zr + 0.05), P(rg, 0, zr + 0.05), UP, 0.1, 0.07, white); // the ridge
+    for (const a of [-1, 1]) for (const b of [-1, 1]) bar(m, P(a * hl, b * hw, zr0 + 0.05), P(a * rg, 0, zr + 0.05), UP, 0.07, 0.05, white); // a hip
+    for (let a = -hl + 0.3; a < hl - 0.1; a += 0.3) for (const b of [-1, 1]) {
+      const bt = Math.abs(a) <= rg ? 0 : (hw * (Math.abs(a) - rg)) / (hl - rg), zt = zr0 + rise * (1 - bt / hw);
+      if (hw - bt < 0.15) continue;
+      bar(m, P(a, b * hw, zr0 + 0.03), P(a, b * bt, zt + 0.03), unit([v[0] * b * rise, v[1] * b * rise, hw]), 0.02, 0.025, white); // a mortar rib
+    }
+  }
+  // the seaside Ferris wheel (view3d ferrisWheelGeo): each gondola's window mullions, its door, a
+  // domed roof and the hanger's arms, and a bulb at every point round both rims
+  function ferrisWheel(m, o) {
+    const u = [o.u[0], o.u[1], 0], v = [-o.u[1], o.u[0], 0], R = o.R, zh = o.zh, steel = lin(0xd8dde2), bulb = lin(0xfff2c0), dark = lin(0x2a3440);
+    const P = (a, b, z) => [o.c[0] + u[0] * a + v[0] * b, o.c[1] + u[1] * a + v[1] * b, z];
+    for (let i = 0; i < 48; i++) {
+      const t = (i / 48) * Math.PI * 2;
+      for (const b of [-o.gap, o.gap]) { const q = P(Math.cos(t) * (R + 0.4), b, zh + Math.sin(t) * (R + 0.4)); obox(m, q, u, 0.12, v, 0.12, UP, 0.12, bulb); }
+    }
+    for (let i = 0; i < 24; i++) {
+      const t = (i / 24) * Math.PI * 2, pa = Math.cos(t) * R, pz = zh + Math.sin(t) * R, zc = pz - 2.1;
+      for (const e of [-1, 1]) bar(m, P(pa, e * 0.7, pz), P(pa, e * 0.9, pz - 1.05), u, 0.04, 0.04, steel); // the hanger's arms
+      lathe(m, ...P(pa, 0, 0).slice(0, 2), [[zc + 0.95, 0.95], [zc + 1.15, 0.7], [zc + 1.25, 0.001]], 8, steel); // the domed roof
+      for (const e of [-1, 1]) {
+        for (const w of [-0.5, 0, 0.5]) obox(m, P(pa + w, e * 1.13, zc + 0.2), u, 0.02, v, 0.01, UP, 0.42, steel); // mullions along the sides
+        for (const w of [-0.55, 0, 0.55]) obox(m, P(pa + e * 1.03, w, zc + 0.2), u, 0.01, v, 0.02, UP, 0.42, steel); // and the ends
+      }
+      obox(m, P(pa, 1.135, zc - 0.25), u, 0.36, v, 0.005, UP, 0.62, dark); // the door's outline (its shadow line)
+      obox(m, P(pa, 1.14, zc - 0.25), u, 0.32, v, 0.005, UP, 0.58, shade(lin(0xf4f2ea), 0.95)); // the door
+    }
+  }
+  // a monorail pier (view3d monorailLine): a bearing under each beam on the cap, the beams' joint
+  // lines over the pier, a downpipe down the column with its clamps, the pier's number plate
+  function monoPier(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [-o.t[1], o.t[0], 0], steel = lin(0x4a4e52), pad = lin(0x2a2a2a), jk = lin(0x6a6862);
+    const P = (a, b, z) => [o.x + t[0] * a + n[0] * b, o.y + t[1] * a + n[1] * b, z];
+    for (const c of o.tracks) {
+      obox(m, P(0, c, o.cap + 0.05), t, 0.4, n, 0.32, UP, 0.05, steel); // the bearing's sole plate
+      obox(m, P(0, c, o.cap + 0.13), t, 0.3, n, 0.24, UP, 0.03, pad); // its pad
+      for (const e of [-1, 1]) obox(m, P(0, c + e * (o.hw + 0.004), o.cap + o.deep / 2), t, 0.012, n, 0.004, UP, o.deep / 2, jk); // the joint line on each side
+      obox(m, P(0, c, o.cap + o.deep + 0.004), t, 0.3, n, o.hw * 0.9, UP, 0.004, lin(0x8a8e92)); // the finger plate on top
+    }
+    const px = P(0, 0.95, 0);
+    cyl(m, px[0], px[1], o.g + 0.1, o.cap - 1.7, 0.07, 6, lin(0x7a7e82)); // the downpipe
+    for (let z = o.g + 1.2; z < o.cap - 1.9; z += 1.6) obox(m, P(0, 0.9, z), t, 0.11, n, 0.05, UP, 0.025, steel); // a clamp
+    obox(m, P(-0.706, 0, o.g + 2.6), t, 0.006, n, 0.18, UP, 0.12, lin(0xf0efe8)); // the number plate
+    obox(m, P(-0.712, 0, o.g + 2.6), t, 0.004, n, 0.11, UP, 0.03, lin(0x2a3a6a)); // its number
+  }
+  // a monorail station (view3d monorailStation): the platform screen doors' frames, benches down
+  // each platform, a name board in the line's colour hanging at each end, gutters on the roof's
+  // edges, mullions in the concourse's windows
+  function monoStation(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], steel = lin(0x6f787d), white = lin(0xf2f2ee), seat = lin(0x3a6a9a);
+    const P = (a, b, z) => [o.x + t[0] * a + n[0] * b, o.y + t[1] * a + n[1] * b, z], f = o.floor, half = o.half;
+    for (const sg of [1, -1]) {
+      const nf = [n[0] * sg, n[1] * sg, 0];
+      for (let a = -half + 0.5; a <= half - 0.5; a += 1.75) obox(m, P(a, sg * (o.pIn + 0.05), f + 0.68), t, 0.05, n, 0.06, UP, 0.68, steel); // a screen door's post
+      obox(m, P(0, sg * (o.pIn + 0.05), f + 1.38), t, half - 0.5, n, 0.07, UP, 0.04, steel); // their top rail
+      for (let a = -half + 6; a <= half - 6; a += 9) {
+        obox(m, P(a, sg * (o.pOut - 0.6), f + 0.44), t, 0.9, n, 0.2, UP, 0.03, seat); // a bench's seat
+        obox(m, P(a, sg * (o.pOut - 0.42), f + 0.7), t, 0.9, n, 0.03, UP, 0.22, seat); // its back
+        for (const e of [-0.75, 0.75]) obox(m, P(a + e, sg * (o.pOut - 0.55), f + 0.2), t, 0.03, n, 0.15, UP, 0.2, steel); // its legs
+      }
+      for (const e of [-1, 1]) {
+        const a = e * (half - 2);
+        obox(m, P(a, sg * (o.pIn + 1.4), f + 3.0), t, 0.04, n, 0.9, UP, 0.28, white); // a name board
+        obox(m, P(a, sg * (o.pIn + 1.4), f + 2.78), t, 0.045, n, 0.9, UP, 0.05, o.line); // its band in the line's colour
+        for (const w of [-0.6, 0.6]) bar(m, P(a, sg * (o.pIn + 1.4 + w), f + 3.28), P(a, sg * (o.pIn + 1.4 + w), f + 4.45), t, 0.012, 0.012, steel); // its hangers
+      }
+      bar(m, P(-half - 0.4, sg * (o.pOut + 0.62), f + 4.52), P(half + 0.4, sg * (o.pOut + 0.62), f + 4.52), nf, 0.08, 0.06, steel); // the gutter
+      for (let a = -half + 1.5; a < half; a += 1.5) obox(m, P(a, sg * (o.pOut + 0.05), o.cBot + 1.6), t, 0.03, n, 0.01, UP, 0.9, steel); // a concourse mullion
+    }
+  }
+
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, vending, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
-  const FINE = { lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50 };
+  const FINE = { lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come
   // with CC.buildHigh, by their distance from the camera itself, so they show when you fly by them
   const HIGH = { deco: true };
@@ -756,5 +927,5 @@
     return geometry(THREE, m);
   };
   CC.stats = null; // what the last build drew: {tris, lace, rail, column, shutter, pilaster, 'lamp-gas', pole, ...}
-  CC._test = { lace, rail, column, shutter, pilaster, deco, lamp, pole, Mesh, kawara, vending, kanban, floorsign, chochin, torii, viaCol, truckRamp, concourse, entranceTokyo, latticeFoot, jpPole, crossing };
+  CC._test = { lace, rail, column, shutter, pilaster, deco, lamp, pole, Mesh, kawara, vending, kanban, floorsign, chochin, torii, viaCol, truckRamp, concourse, entranceTokyo, latticeFoot, jpPole, crossing, tank, shisa, hana, amahaji, archGate, ferrisWheel, monoPier, monoStation };
 })();

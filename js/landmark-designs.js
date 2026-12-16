@@ -487,7 +487,61 @@
         { id: 'ds-tky-tt-s3', name: 'South tower, crown', on: 'ds-tky-tt-s2', footprint: rect(17, -7, 33, 7), floors: 3, floorHeight: 4, roof: 'flat', facadeRules: [] },
       ],
     }),
+    // Okinawa landmarks (OKINAWA_PACKS_PLAN.md phase 6): generic designs in the manner of the
+    // island's, copied from none.
+    // A gusuku castle hall: curving battered coral-limestone walls with horned corners round a
+    // courtyard, a gateway in the front wall, and a red two-storey hall
+    // under red Ryukyu tile on a stone platform at the back (about 60%). The gateway is a stone arch
+    // ('arch-gate') standing in the wall's gap.
+    Object.assign({}, base, {
+      id: 'd-oki-castle-hall', name: 'Gusuku walls and red hall', buildingType: 'landmark',
+      footprint: rect(-30, -24, 30, 24), frontSide: 0, floors: 1, floorHeight: 7, roof: 'flat', setback: 10,
+      structure: 'gusuku-wall', wallMaterial: 'stone', wallColor: '#cfc3a4', facadeRules: [],
+      sections: [
+        { id: 'ds-oki-ch-platform', name: 'Stone platform', on: '', footprint: rect(-17, 2, 17, 18), floors: 1, floorHeight: 1.6, roof: 'flat', wallMaterial: 'stone', wallColor: '#cfc3a4', facadeRules: [] },
+        { id: 'ds-oki-ch-hall', name: 'Main hall', on: 'ds-oki-ch-platform', footprint: rect(-14, 4, 14, 16), floors: 2, floorHeight: 4.6, roof: 'irimoya', roofMaterial: 'ryukyu-tile', wallMaterial: 'jp-plaster-timber', wallColor: '#b8302a', trimColor: '#e8c050', roofColor: '#b5482f', windowStyle: 'jp-lattice', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+        { id: 'ds-oki-ch-porch', name: 'Front porch', on: 'ds-oki-ch-platform', footprint: rect(-5, 1.5, 5, 4), floors: 1, floorHeight: 4.2, roof: 'gable', roofMaterial: 'ryukyu-tile', wallMaterial: 'jp-plaster-timber', wallColor: '#b8302a', roofColor: '#b5482f', windowStyle: 'jp-lattice', facadeRules: [] },
+        { id: 'ds-oki-ch-gate', name: 'Arched gateway', on: '', footprint: rect(-4.5, -25.2, 4.5, -22.8), floors: 1, floorHeight: 7.6, roof: 'flat', structure: 'arch-gate', wallMaterial: 'stone', wallColor: '#cfc3a4', roofColor: '#b5482f', facadeRules: [] },
+      ],
+    }),
+    // A stone arched gate: a coral-stone wall with a round-headed arch through it and a little
+    // red-tile roof on top, true size.
+    Object.assign({}, base, {
+      id: 'd-oki-arch-gate', name: 'Stone arched gate', buildingType: 'landmark',
+      footprint: rect(-9, -1, 9, 1), frontSide: 0, floors: 1, floorHeight: 6, roof: 'flat', setback: 6,
+      structure: 'arch-gate', wallMaterial: 'stone', wallColor: '#cdbf9e', roofColor: '#b5482f', facadeRules: [],
+    }),
+    // A cape lighthouse: a white tapered tower 24 m to its red cap, with a flat-roofed keeper's
+    // building at its foot (true size).
+    Object.assign({}, base, {
+      id: 'd-oki-lighthouse', name: 'Cape lighthouse', buildingType: 'landmark',
+      footprint: rect(-3.5, -3.5, 3.5, 3.5), frontSide: 0, floors: 1, floorHeight: 24, roof: 'flat', setback: 8,
+      structure: 'lighthouse', wallMaterial: 'stucco', wallColor: '#f4f2ec', facadeRules: [],
+      sections: [
+        { id: 'ds-oki-lh-keeper', name: "Keeper's building", on: '', footprint: rect(5, -4, 15, 3), floors: 1, floorHeight: 3.4, roof: 'flat', wallMaterial: 'stucco', wallColor: '#f4f2ec', trimColor: '#2a6aa8', windowStyle: 'small-punched', facadeRules: [{ side: 0, door: 0.3, doorType: 'metal' }] },
+      ],
+    }),
+    // A public market hall: a plain two-storey concrete block, stalls on the ground floor behind
+    // shutters, eating counters upstairs, a canopy along the street.
+    Object.assign({}, base, {
+      id: 'd-oki-market-hall', name: 'Public market hall', buildingType: 'landmark',
+      footprint: rect(-20, -12, 20, 12), frontSide: 0, floors: 2, floorHeight: 4.6, roof: 'flat', setback: 2,
+      wallMaterial: 'concrete', wallColor: '#d8d2c4', trimColor: '#5a8a9a', windowStyle: 'storefront',
+      features: ['awning'], facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
+    }),
+    // A seaside amusement corner: a Ferris wheel 60 m high (60%) beside a shopping podium with a
+    // little clock tower, the kind of thing at the back of a resort town's harbour.
+    Object.assign({}, base, {
+      id: 'd-oki-ferris-wheel', name: 'Seaside Ferris wheel', buildingType: 'landmark',
+      footprint: rect(-24, -10, 24, 10), frontSide: 0, floors: 1, floorHeight: 60, roof: 'flat', setback: 14,
+      structure: 'ferris-wheel', wallMaterial: 'metal-panel', wallColor: '#e8eef2', facadeRules: [],
+      sections: [
+        { id: 'ds-oki-fw-podium', name: 'Shopping podium', on: '', footprint: rect(-34, 14, 34, 34), floors: 2, floorHeight: 5, roof: 'flat', wallMaterial: 'stucco', wallColor: '#f0e2c8', trimColor: '#2a8ab0', windowStyle: 'storefront', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }] },
+        { id: 'ds-oki-fw-clock', name: 'Clock tower', on: 'ds-oki-fw-podium', footprint: rect(24, 16, 30, 22), floors: 3, floorHeight: 4, roof: 'pyramid', spire: 3, wallMaterial: 'stucco', wallColor: '#f0e2c8', windowStyle: 'small-punched', features: ['clock'], facadeRules: [] },
+      ],
+    }),
   ];
+  MB.defaults.okinawaLandmarks = ['d-oki-castle-hall', 'd-oki-arch-gate', 'd-oki-lighthouse', 'd-oki-market-hall', 'd-oki-ferris-wheel'];
   MB.defaults.westLandmarks = ['d-la-observatory', 'd-sf-ferry-terminal', 'd-sd-bell-tower', 'd-lv-resort-casino', 'd-hnl-harbor-tower'];
   MB.defaults.tokyoLandmarks = ['d-tky-lattice-tower', 'd-tky-temple-gate', 'd-tky-forest-shrine', 'd-tky-brick-station', 'd-tky-castle-moat', 'd-tky-twin-towers'];
   // the landmark designs every map starts with (the others come with their packs' maps)
@@ -496,7 +550,7 @@
   MB.defaults.nolaLandmarks = ['d-nola-cathedral', 'd-nola-colonial-hall'];
   MB.defaults.colonialLandmarks = ['d-nec-meeting-house', 'd-nec-town-hall'];
   MB.defaults.rebuiltLandmarks = ['d-town-water-tower', 'd-pnw-fire-lookout', 'd-dsw-mission', 'd-courthouse-square', 'd-rfl-grain-elevator', 'd-cnu-mill-clock-tower'];
-  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks, ...MB.defaults.westLandmarks, ...MB.defaults.tokyoLandmarks];
+  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks, ...MB.defaults.westLandmarks, ...MB.defaults.tokyoLandmarks, ...MB.defaults.okinawaLandmarks];
   MB.defaults.dcLandmarks = ['d-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
   MB.defaults.bostonLandmarks = ['d-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
 })();

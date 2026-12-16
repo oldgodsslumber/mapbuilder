@@ -1210,7 +1210,7 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall'], ['gusuku-wall', 'Curving gusuku castle wall'], ['arch-gate', 'Stone arched gate'], ['lighthouse', 'Lighthouse'], ['ferris-wheel', 'Ferris wheel']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
@@ -1227,6 +1227,11 @@
     else if (part.structure === 'torii') o.height = U.clamp(part.floorHeight || 10, 3, 20);
     else if (part.structure === 'temple-gate') o.height = U.clamp(part.floorHeight || 20, 10, 28);
     else if (part.structure === 'ishigaki') o.height = U.clamp(part.floorHeight || 10, 2, 24);
+    // Okinawa (phase 6): a gusuku wall, an arched gate, a lighthouse, a Ferris wheel: as high as the part's floor height
+    else if (part.structure === 'gusuku-wall') o.height = U.clamp(part.floorHeight || 7, 2, 16);
+    else if (part.structure === 'arch-gate') o.height = U.clamp(part.floorHeight || 6, 4.5, 12);
+    else if (part.structure === 'lighthouse') o.height = U.clamp(part.floorHeight || 24, 10, 60);
+    else if (part.structure === 'ferris-wheel') o.height = U.clamp(part.floorHeight || 60, 12, 120);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';
@@ -2720,7 +2725,7 @@
     // an arch over a walk (structure 'antler-arch') straddles a footpath near it, the walk running
     // through its opening; else, in or beside a park, it faces out from the park's middle (as at
     // the corners of Jackson's Town Square); else the street, as any design
-    const arch = !face && design.structure === 'antler-arch' ? B.archSpot(x, y) : null;
+    const arch = !face && (design.structure === 'antler-arch' || design.structure === 'arch-gate') ? B.archSpot(x, y) : null;
     if (arch) [x, y, fx, fy] = [arch.x, arch.y, arch.fx, arch.fy];
     if (face) [fx, fy] = face;
     const m = 2, hw = (u1 - u0) / 2 + m, hd = (v1 - v0) / 2 + m;

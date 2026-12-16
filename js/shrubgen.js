@@ -1,6 +1,7 @@
 // Close-up greenery the nature pack doesn't have (CLOSE_DETAIL_PLAN.md): clipped cones, boxwood
 // balls, rhododendron, mountain laurel, hydrangea, roses, forsythia, sagebrush, creosote, saw
-// palmetto, palms, and the leafy skin of a hedge. Built here, in the pack's own way, from the
+// palmetto, palms, the gajumaru with its aerial roots, the pandanus on its stilts, and the leafy
+// skin of a hedge. Built here, in the pack's own way, from the
 // pack's own pictures: flat cards, each carrying a painted leaf cluster, needle sprig, leaf or
 // flower, scattered over the plant's shape. A model comes out in js/closeup.js's form:
 // {h, w, crown: [y0, y1, r], parts: [{geo, tex, foliage, mat}]}, normals already set (out from the
@@ -111,6 +112,25 @@
   // an ellipsoid crown's surface: centre c, radii; returns [point, outward normal]
   const onEllipsoid = (c, rx, ry, rz, d, k = 1) => [[c[0] + d[0] * rx * k, c[1] + d[1] * ry * k, c[2] + d[2] * rz * k], norm([d[0] / rx, d[1] / ry, d[2] / rz])];
   const jitterDir = (n, rand, s) => norm([n[0] + (rand() - 0.5) * s, n[1] + (rand() - 0.5) * s, n[2] + (rand() - 0.5) * s]);
+
+  // a bark tube along a spine of points, radius per point, `sides` round; bark repeats every vs metres up
+  function tube(part, pts, rads, sides, vs) {
+    const n0 = part.pos.length / 3;
+    let along = 0;
+    pts.forEach((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], t = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+      const ref = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], e1 = norm(cross(t, ref)), e2 = cross(e1, t);
+      if (i) along += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]);
+      for (let k = 0; k <= sides; k++) {
+        const th = (k / sides) * Math.PI * 2, d = [e1[0] * Math.cos(th) + e2[0] * Math.sin(th), e1[1] * Math.cos(th) + e2[1] * Math.sin(th), e1[2] * Math.cos(th) + e2[2] * Math.sin(th)];
+        part.vert([p[0] + d[0] * rads[i], p[1] + d[1] * rads[i], p[2] + d[2] * rads[i]], d, k / sides, along / vs);
+      }
+    });
+    for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < sides; k++) {
+      const a = n0 + i * (sides + 1) + k, b = a + sides + 1;
+      part.idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
 
   // ---- the plants ---------------------------------------------------------------------------------
   const MAKERS = {
@@ -289,6 +309,82 @@
         fr.strip(R.frond, spine, wid, side, () => norm([Math.cos(th) * 0.4, 1, Math.sin(th) * 0.4]));
       }
       return { parts: [tr, fr], h: H + 0.6, w: 5, crown: [H - 1.6, H + 0.6, 2.5] };
+    },
+    // a gajumaru (banyan, Okinawa): a few stems fused into one fluted trunk with buttresses at the
+    // foot, limbs spreading out under a low, wide, dense dome, and a curtain of aerial roots hanging
+    // from the limbs, some down to the ground, where they thicken into props (9 m across, 7 high)
+    Gen_Gajumaru(rand) {
+      const tr = new Part(R.bark, 'Bark', false), core = new Part(R.cluster, 'core'), lf = new Part(R.cluster, 'Leaves');
+      const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      const curve = (a, b, c, n) => { const out = []; for (let i = 0; i <= n; i++) { const t = i / n; out.push(lerp(lerp(a, b, t), lerp(b, c, t), t)); } return out; };
+      const limbs = [];
+      for (let k = 0; k < 5; k++) {
+        const th = (k / 5) * Math.PI * 2 + rand() * 0.5, c = Math.cos(th), sn = Math.sin(th);
+        const foot = [c * 0.45, -0.1, sn * 0.45], mid = [c * 0.35, 1.8, sn * 0.35], fork = [c * 1.2, 3.3 + rand() * 0.4, sn * 1.2];
+        tube(tr, curve(foot, mid, fork, 6), [0.42, 0.36, 0.32, 0.3, 0.27, 0.24, 0.21], 7, 0.6);
+        // the limb on out under the crown, and a lesser one off it
+        const tip = [c * (3.3 + rand() * 0.6), 4.3 + rand() * 0.5, sn * (3.3 + rand() * 0.6)];
+        tube(tr, curve(fork, [c * 2.2, 4.1, sn * 2.2], tip, 5), [0.21, 0.17, 0.14, 0.11, 0.08, 0.05], 6, 0.6);
+        const t2 = th + (rand() - 0.5) * 1.2, tip2 = [Math.cos(t2) * 2.8, 5.0 + rand() * 0.5, Math.sin(t2) * 2.8];
+        tube(tr, curve(fork, [Math.cos(t2) * 1.6, 4.4, Math.sin(t2) * 1.6], tip2, 4), [0.15, 0.11, 0.08, 0.06, 0.04], 5, 0.6);
+        limbs.push(curve(fork, [c * 2.2, 4.1, sn * 2.2], tip, 8), curve(fork, [Math.cos(t2) * 1.6, 4.4, Math.sin(t2) * 1.6], tip2, 8));
+      }
+      // buttresses: thin flared flutes at the foot between the stems
+      for (let k = 0; k < 7; k++) {
+        const th = (k / 7) * Math.PI * 2 + 0.3, c = Math.cos(th), sn = Math.sin(th);
+        tube(tr, [[c * 1.3, -0.1, sn * 1.3], [c * 0.9, 0.25, sn * 0.9], [c * 0.55, 0.9, sn * 0.55], [c * 0.4, 1.5, sn * 0.4]], [0.07, 0.11, 0.13, 0.1], 5, 0.6);
+      }
+      // the aerial roots: hanging from points along the limbs; about one in five down to the ground
+      for (let i = 0; i < 64; i++) {
+        const L = limbs[i % limbs.length], p = L[2 + Math.floor(rand() * (L.length - 3))];
+        const ground = rand() < 0.2, end = ground ? -0.1 : p[1] - 0.8 - rand() * (p[1] - 1.2);
+        const sway = [(rand() - 0.5) * 0.4, 0, (rand() - 0.5) * 0.4], n = ground ? 6 : 4, pts = [], rr = [];
+        const r0 = ground ? 0.05 + rand() * 0.05 : 0.012 + rand() * 0.016;
+        for (let j = 0; j <= n; j++) {
+          const t = j / n;
+          pts.push([p[0] + sway[0] * Math.sin(t * 3), p[1] + (end - p[1]) * t, p[2] + sway[2] * Math.sin(t * 3)]);
+          rr.push(ground ? r0 * (0.6 + 0.6 * t) : r0 * (1 - 0.5 * t));
+        }
+        tube(tr, pts, rr, ground ? 5 : 3, 0.3);
+      }
+      // the crown: a low, wide dome, dense, on a plain leafy core
+      const c = [0, 5.3, 0];
+      core.blob(c, 4.0, 1.5, 4.0, 14);
+      for (const d of sphereDirs(900, rand, -0.5)) {
+        const [p, n] = onEllipsoid(c, 4.5, 1.75, 4.5, d, 0.85 + rand() * 0.2);
+        lf.card(R.cluster, p, jitterDir(n, rand, 0.9), 0.75, 0.75, rand() * 6.28, n);
+      }
+      return { parts: [tr, core, lf], h: 7.1, w: 9.2, crown: [0, 7.1, 4.6] };
+    },
+    // a pandanus (screw pine): a forking trunk raised on a cone of stilt roots, each branch ending in
+    // a spiral rosette of long, arching sword leaves (3.6 m across, 4.6 high)
+    Gen_Pandanus(rand) {
+      const tr = new Part(R.bark, 'Bark', false), lf = new Part(R.leafLong, 'Leaves');
+      const lean = [(rand() - 0.5) * 0.5, 0, (rand() - 0.5) * 0.5];
+      const base = [0, 1.1, 0], fork = [lean[0], 2.6, lean[2]];
+      tube(tr, [base, [lean[0] * 0.5, 1.85, lean[2] * 0.5], fork], [0.15, 0.13, 0.12], 7, 0.5);
+      // the stilt roots: straight props from the trunk's foot out and down to the ground
+      for (let k = 0; k < 9; k++) {
+        const th = (k / 9) * Math.PI * 2 + rand() * 0.4, z0 = 0.5 + rand() * 0.9, out = 0.55 + rand() * 0.55;
+        tube(tr, [[Math.cos(th) * 0.1, z0, Math.sin(th) * 0.1], [Math.cos(th) * out * 0.55, z0 * 0.45, Math.sin(th) * out * 0.55], [Math.cos(th) * out, -0.1, Math.sin(th) * out]], [0.045, 0.04, 0.035], 4, 0.4);
+      }
+      // the branches and their rosettes
+      const nb = 4 + Math.floor(rand() * 2);
+      for (let b = 0; b < nb; b++) {
+        const th = (b / nb) * Math.PI * 2 + rand() * 0.5, reach = 0.9 + rand() * 0.4;
+        const tip = [fork[0] + Math.cos(th) * reach, 3.6 + rand() * 0.5, fork[2] + Math.sin(th) * reach];
+        tube(tr, [fork, [fork[0] + Math.cos(th) * reach * 0.5, 3.0, fork[2] + Math.sin(th) * reach * 0.5], tip], [0.09, 0.07, 0.06], 5, 0.5);
+        for (let j = 0; j < 34; j++) {
+          const a = j * 2.399963, up = 0.1 + (j / 34) * 0.85, L = 1.6 + rand() * 0.5, spine = [], wid = [];
+          for (let i = 0; i <= 5; i++) {
+            const t = i / 5;
+            spine.push([tip[0] + Math.cos(a) * L * t * (1 - up * 0.4), tip[1] + L * t * up - t * t * L * 0.65, tip[2] + Math.sin(a) * L * t * (1 - up * 0.4)]);
+            wid.push(0.16 * Math.sin(Math.PI * Math.min(0.92, t * 0.85 + 0.12)));
+          }
+          lf.strip(R.leafLong, spine, wid, [-Math.sin(a), 0, Math.cos(a)], () => norm([Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3]));
+        }
+      }
+      return { parts: [tr, lf], h: 4.6, w: 3.6, crown: [2.4, 4.6, 1.8] };
     },
     // the leafy skin of a hedge bay: a unit box (1 long in x, 1 wide in z, 1 high) of clusters,
     // drawn over the middle level's box; scaled to each bay (js/closeup.js)

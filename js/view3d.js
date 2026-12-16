@@ -2455,6 +2455,7 @@
       geo.box(p.x, (capTop - 1.7 + g) / 2, -p.y, 0.7, (capTop - 1.7 - g) / 2, 0.85, ang, MONO.pier); // the column
       geo.box(p.x, g + 0.03, -p.y, 1.3, 0.05, 1.4, ang, shadeRgb(MONO.pier, 0.85)); // its footing, flush with the road
       piers.push({ seg: seg.id, x: p.x, y: p.y, s: p.s, cap: U.r2(capTop), ground: U.r2(g) });
+      if (!lowDetail) railCity.push({ k: 'mono-pier', x: p.x, y: p.y, t: [p.tx, p.ty], cap: capTop, g, deep: Bm.deep, hw, tracks }); // (its bearings, joints and downpipe close up)
     }
     // a train out on a long stretch with no station
     const len = prof[prof.length - 1].s, stOn = D.list('rail.stations').filter((x) => x.segment === seg.id);
@@ -2515,6 +2516,7 @@
       stairs.push({ x: U.r2(foot[0]), y: U.r2(foot[1]), walk: U.r2(walk) });
     }
     const m = (tstats.monorail = tstats.monorail || { beams: 0, piers: [], stations: [] });
+    if (!lowDetail) railCity.push({ k: 'mono-station', x: L.x, y: L.y, t: [L.tx, L.ty], n: [nx, ny], half, pIn, pOut, floor, cBot, line: lineK }); // (its doors, benches and boards close up)
     m.stations.push({ st: st.id, x: L.x, y: L.y, floor: U.r2(floor - g), concourse: U.r2(cBot - g), half: U.r2(half), pIn: U.r2(pIn), stairs });
     if (cs) {
       const span = railTrain(geo, prof, s, cars, MONO_DZ, cs, lineK, tracks[0]);
@@ -4422,6 +4424,122 @@
     const T = ring(prof.length - 1);
     geo.quad(P3(...T[0]), P3(...T[1]), P3(...T[2]), P3(...T[3]), shadeRgb(k, 1.08)); // the top
   }
+  // ---- Okinawa landmarks' structures (OKINAWA_PACKS_PLAN.md phase 6) ---------------------------
+  // A gusuku wall (structure 'gusuku-wall', its floor height tall): coral limestone round the
+  // outline, its corners rounded and swept up into horns, battered (2.4 m thick at the foot, 1.4 m
+  // at the rounded top), a gateway gap in the middle of the front side. The walls' colour is the stone.
+  function gusukuWallGeo(geo, r, fp, z0, k) {
+    const F = frameOf(fp), H = Math.max(2, r.height), rc = Math.min(F.L, F.W) * 0.35, tb = 2.4, tt = 1.4;
+    // the front: the gateway is cut where the outline's front side has its middle
+    const fi = frontWallOf(fp, r.frontDir), gm = fi >= 0 ? [(fp[fi][0] + fp[(fi + 1) % fp.length][0]) / 2, (fp[fi][1] + fp[(fi + 1) % fp.length][1]) / 2] : null, GAP = 6;
+    // round the rounded rectangle (half sizes inset by half the foot), every 1.5 m or so
+    const hl = F.L - tb / 2, hw = F.W - tb / 2, pts = [];
+    const corners = [[hl - rc, hw - rc, 0], [-(hl - rc), hw - rc, Math.PI / 2], [-(hl - rc), -(hw - rc), Math.PI], [hl - rc, -(hw - rc), Math.PI * 1.5]];
+    for (let c = 0; c < 4; c++) {
+      const [ca, cb, a0] = corners[c], [na, nb, n0] = corners[(c + 1) % 4];
+      for (let i = 0; i <= 6; i++) { const t = a0 + (i / 6) * (Math.PI / 2); pts.push({ a: ca + Math.cos(t) * rc, b: cb + Math.sin(t) * rc, na: Math.cos(t), nb: Math.sin(t), horn: Math.sin((i / 6) * Math.PI) }); }
+      const ea = ca + Math.cos(a0 + Math.PI / 2) * rc, eb = cb + Math.sin(a0 + Math.PI / 2) * rc, sa = na + Math.cos(n0) * rc, sb = nb + Math.sin(n0) * rc;
+      const L = Math.hypot(sa - ea, sb - eb), n = Math.max(1, Math.round(L / 1.6)), nn = [Math.cos(a0 + Math.PI / 2), Math.sin(a0 + Math.PI / 2)];
+      for (let i = 1; i < n; i++) pts.push({ a: ea + ((sa - ea) * i) / n, b: eb + ((sb - eb) * i) / n, na: nn[0], nb: nn[1], horn: 0 });
+    }
+    const P3 = (a, b, h) => w3(...tkAt(F, a, b, h).slice(0, 2), h);
+    const zAt = (q) => meshGroundAt(...tkAt(F, q.a, q.b, 0).slice(0, 2)) - 0.4;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      if (gm) { const m = tkAt(F, (p.a + q.a) / 2, (p.b + q.b) / 2, 0); if (Math.hypot(m[0] - gm[0], m[1] - gm[1]) < GAP / 2) continue; }
+      const hp = z0 + H * (1 + 0.18 * p.horn), hq = z0 + H * (1 + 0.18 * q.horn), zp = Math.min(z0 - 0.4, zAt(p)), zq = Math.min(z0 - 0.4, zAt(q));
+      const o = (x, f) => [x.a + x.na * f, x.b + x.nb * f];
+      const kk = shadeRgb(k, 0.92 + ((i * 7) % 5) * 0.03);
+      geo.quad(P3(...o(p, tb / 2), zp), P3(...o(q, tb / 2), zq), P3(...o(q, tt / 2), hq), P3(...o(p, tt / 2), hp), kk); // the outer face, battered
+      geo.quad(P3(...o(q, -tb / 2), zq), P3(...o(p, -tb / 2), zp), P3(...o(p, -tt / 2), hp), P3(...o(q, -tt / 2), hq), shadeRgb(kk, 0.9)); // the inner face
+      geo.quad(P3(...o(p, tt / 2), hp), P3(...o(q, tt / 2), hq), P3(...o(q, 0), hq + 0.3), P3(...o(p, 0), hp + 0.3), shadeRgb(kk, 1.06)); // the rounded top
+      geo.quad(P3(...o(p, 0), hp + 0.3), P3(...o(q, 0), hq + 0.3), P3(...o(q, -tt / 2), hq), P3(...o(p, -tt / 2), hp), shadeRgb(kk, 1.02));
+      // the ends at the gateway: square faces
+      const nxt = pts[(i + 2) % pts.length], prv = pts[(i - 1 + pts.length) % pts.length];
+      const cut = (x, y) => { if (!gm) return false; const m = tkAt(F, (x.a + y.a) / 2, (x.b + y.b) / 2, 0); return Math.hypot(m[0] - gm[0], m[1] - gm[1]) < GAP / 2; };
+      if (cut(q, nxt)) geo.quad(P3(...o(q, tb / 2), zq), P3(...o(q, -tb / 2), zq), P3(...o(q, -tt / 2), hq), P3(...o(q, tt / 2), hq), shadeRgb(kk, 0.85));
+      if (cut(prv, p)) geo.quad(P3(...o(p, -tb / 2), zp), P3(...o(p, tb / 2), zp), P3(...o(p, tt / 2), hp), P3(...o(p, -tt / 2), hp), shadeRgb(kk, 0.85));
+    }
+  }
+  // A stone arched gate (structure 'arch-gate'): a coral-stone wall along the outline's long side,
+  // its ends bent back, a round-headed arch through its middle (3.6 m wide, springing at 3 m), voussoirs
+  // round the arch, and a small red-tile hip roof over the gateway. The walls' colour is the stone,
+  // the roof's the tile.
+  function archGateGeo(geo, r, fp, z0, k, roofK) {
+    const F = frameOf(fp), H = Math.max(4.5, r.height), T = Math.max(1.6, F.W * 2), aw = 1.8, zs = z0 + 3.0, ang = F.ang;
+    const box = (a, b, z, ha, hz, hb, kk) => { const p = tkAt(F, a, b, 0); geo.box(p[0], z, -p[1], ha, hz, hb, ang, kk); };
+    const zb = z0 - 0.6, wing = Math.max(2, F.L - aw - 3);
+    // the piers either side of the arch and the wall on to the bend
+    for (const sd of [-1, 1]) {
+      box(sd * (aw + 1.5), 0, (zb + z0 + H) / 2, 1.5, (z0 + H - zb) / 2, T / 2, k);
+      box(sd * (aw + 3 + wing / 2), 0, (zb + z0 + H * 0.85) / 2, wing / 2, (z0 + H * 0.85 - zb) / 2, T / 2 - 0.1, shadeRgb(k, 0.95));
+    }
+    // over the arch: slices from the arch's curve up to the top of the wall
+    const n = lowDetail ? 6 : 14;
+    for (let i = 0; i < n; i++) {
+      const a0 = -aw + (2 * aw * i) / n, a1 = -aw + (2 * aw * (i + 1)) / n, am = (a0 + a1) / 2, zc = zs + Math.sqrt(Math.max(0, aw * aw - am * am));
+      box(am, 0, (zc + z0 + H) / 2, (a1 - a0) / 2 + 0.01, (z0 + H - zc) / 2, T / 2, k);
+      box(am, 0, zc + 0.02, (a1 - a0) / 2 + 0.01, 0.02, T / 2 - 0.02, shadeRgb(k, 0.7)); // the soffit, in shadow
+    }
+    // voussoirs: a ring of darker dressed stones round the arch on both faces
+    if (!lowDetail) for (let i = 0; i <= 10; i++) {
+      const t = Math.PI - (i / 10) * Math.PI, va = Math.cos(t) * (aw + 0.25), vz = zs + Math.sin(t) * (aw + 0.25);
+      for (const sd of [-1, 1]) box(va, sd * (T / 2 + 0.03), vz, 0.22, 0.22, 0.04, shadeRgb(k, 0.82 + (i % 2) * 0.08));
+    }
+    // the little roof over the gateway on the wall top
+    box(0, 0, z0 + H + 0.25, aw + 1.2, 0.25, T / 2 + 0.2, shadeRgb(k, 1.05));
+    hipRect(geo, F, aw + 2.0, T / 2 + 0.9, z0 + H + 0.5, 1.3, aw * 0.6, roofK);
+    cityRec({ k: 'arch-gate', x: F.c[0], y: F.c[1], c: F.c, u: F.u, z0, H, aw, T, wing, col: k });
+  }
+  // A seaside lighthouse (structure 'lighthouse', the height to the top of its cap): a white tapered
+  // concrete tower, a gallery with a rail at the top, the lantern room glazed in a thin frame with a
+  // light glowing in it, a red cap and vent ball.
+  function lighthouseGeo(geo, wins, r, fp, z0, k) {
+    const F = frameOf(fp), H = Math.max(10, r.height), R0 = Math.min(F.L, F.W) * 0.62, R1 = R0 * 0.72, c = F.c;
+    const zg = z0 + H - 4.2, red = col(0xc0302a), dark = col(0x2a2e34);
+    lathe(geo, c[0], c[1], [[z0 - 0.6, R0 + 0.5], [z0 + 0.4, R0 + 0.5], [z0 + 0.4, R0], [zg, R1], [zg, 0]], 20, k); // the tower on its plinth
+    if (!lowDetail) for (let j = 1; j <= 3; j++) { const zw = z0 + ((zg - z0) * j) / 4, rr = R0 + (R1 - R0) * (j / 4); wins.push({ x: c[0] + F.v[0] * -(rr + 0.02), y: c[1] + F.v[1] * -(rr + 0.02), z: zw, w: 0.5, h: 0.8, nx: -F.v[0], ny: -F.v[1], k: col(0x2a3040), frame: k, solid: true, role: 0 }); } // small windows up the stair
+    lathe(geo, c[0], c[1], [[zg, R1 + 1.0], [zg + 0.25, R1 + 1.0], [zg + 0.25, 0]], 20, shadeRgb(k, 0.92)); // the gallery floor
+    for (let i = 0; i < 16; i++) { const t = (i / 16) * Math.PI * 2; lathe(geo, c[0] + Math.cos(t) * (R1 + 0.95), c[1] + Math.sin(t) * (R1 + 0.95), [[zg + 0.25, 0.04], [zg + 1.25, 0.04]], 4, dark); }
+    lathe(geo, c[0], c[1], [[zg + 1.2, R1 + 0.98], [zg + 1.28, R1 + 0.98], [zg + 1.28, R1 + 0.9], [zg + 1.2, R1 + 0.9], [zg + 1.2, R1 + 0.98]], 20, dark); // the rail
+    const lr = R1 * 0.75, zl = zg + 0.25;
+    lathe(geo, c[0], c[1], [[zl, lr], [zl + 0.6, lr]], 12, shadeRgb(k, 0.9)); // the lantern's base
+    lathe(geo, c[0], c[1], [[zl + 0.6, lr], [zl + 2.4, lr]], 12, col(0x8ab4c8)); // the glazing
+    lathe(geo, c[0], c[1], [[zl + 0.9, lr * 0.4], [zl + 2.0, lr * 0.4]], 8, col(0xfff2b0)); // the lamp
+    for (let i = 0; i < 8; i++) { const t = (i / 8) * Math.PI * 2; beam(geo, [c[0] + Math.cos(t) * lr, c[1] + Math.sin(t) * lr, zl + 0.6], [c[0] + Math.cos(t) * lr + 0.001, c[1] + Math.sin(t) * lr, zl + 2.4], 0.06, 0.06, dark); }
+    lathe(geo, c[0], c[1], [[zl + 2.4, lr + 0.15], [zl + 2.55, lr + 0.15], [zl + 3.3, 0.3], [zl + 3.3, 0]], 12, red); // the cap
+    lathe(geo, c[0], c[1], [[zl + 3.3, 0.06], [zl + 3.6, 0.06], [zl + 3.6, 0.2], [zl + 3.85, 0.2], [zl + 3.95, 0]], 8, red); // the vent ball
+  }
+  // A Ferris wheel (structure 'ferris-wheel', its height to the top of the rim): the wheel in the
+  // plane of the outline's long side, a rim of two rings braced together, spokes from the hub, a
+  // gondola hanging under each of 24 points, on two A-frames of tapered legs either side. The walls'
+  // colour paints the steel.
+  function ferrisWheelGeo(geo, r, fp, z0, k) {
+    const F = frameOf(fp), H = Math.max(12, r.height), R = (H - 4.5) / 2, zh = z0 + 4.5 + R, gap = Math.max(1.2, Math.min(F.W * 0.5, R * 0.12));
+    const W3 = (a, b, z) => [...tkAt(F, a, b, 0).slice(0, 2), z];
+    const n = lowDetail ? 24 : 48, white = col(0xf2f0ea), GK = [0xe8402a, 0xf0c020, 0x2a8ad8, 0x3ab07a, 0xe86aa8, 0xf4f2ea].map(col);
+    const rim = (i, rad, b) => W3(Math.cos((i / n) * Math.PI * 2) * rad, b, zh + Math.sin((i / n) * Math.PI * 2) * rad);
+    for (const b of [-gap, gap]) for (let i = 0; i < n; i++) beam(geo, rim(i, R, b), rim(i + 1, R, b), 0.35, 0.35, k); // the two rings
+    if (!lowDetail) for (let i = 0; i < n; i += 2) beam(geo, rim(i, R, -gap), rim(i, R, gap), 0.12, 0.12, white); // ties across
+    for (const b of [-gap, gap]) for (let i = 0; i < n; i += lowDetail ? 2 : 4) beam(geo, W3(0, b * 0.4, zh), rim(i, R, b), 0.1, 0.1, white); // the spokes
+    lathe(geo, ...W3(0, 0, 0).slice(0, 2), [[zh - 1.2, 0], [zh - 1.2, 1.2], [zh + 1.2, 1.2], [zh + 1.2, 0]], 12, shadeRgb(k, 0.8)); // the hub (a drum)
+    // the A-frames: two legs either side, splayed along the wheel's plane, out to footings
+    const foot = R * 0.55, side = gap + 2.2;
+    for (const b of [-side, side]) for (const a of [-foot, foot]) beam(geo, W3(a, b, z0 - 0.3), W3(0, b * 0.55, zh), 0.6, 0.6, k);
+    const tb = (R * 0.5 + 0.3) / (zh - z0 + 0.3); // (the brace halfway up meets the legs where they are at that height)
+    for (const b of [-side, side]) beam(geo, W3(-foot * (1 - tb), b * (1 - 0.45 * tb), z0 + R * 0.5), W3(foot * (1 - tb), b * (1 - 0.45 * tb), z0 + R * 0.5), 0.3, 0.3, k);
+    beam(geo, W3(0, -side * 0.55, zh), W3(0, side * 0.55, zh), 0.5, 0.5, shadeRgb(k, 0.7)); // the axle
+    // the gondolas: a closed cabin hanging under each point, windows round it
+    const ng = 24;
+    for (let i = 0; i < ng; i++) {
+      const t = (i / ng) * Math.PI * 2, pa = Math.cos(t) * R, pz = zh + Math.sin(t) * R, kk = GK[i % GK.length];
+      const p = W3(pa, 0, 0);
+      geo.box(p[0], pz - 1.0, -p[1], 0.9, 0.05, 1.0, F.ang, shadeRgb(kk, 0.7)); // its hanger bar
+      geo.box(p[0], pz - 2.1, -p[1], 1.0, 0.95, 1.1, F.ang, kk); // the cabin
+      if (!lowDetail) geo.box(p[0], pz - 1.9, -p[1], 1.02, 0.4, 1.12, F.ang, col(0x2a3440)); // its window band
+    }
+    cityRec({ k: 'ferris-wheel', x: F.c[0], y: F.c[1], c: F.c, u: F.u, z0, R, zh, gap });
+  }
   // A town water tower (a part's structure 'water-tower', `tankHeight` metres to the top of its
   // roof): four legs splayed in under a round steel tank, two rings of struts and X braces between
   // them, a riser pipe up the middle, a catwalk with a rail round the tank's belly, a cone roof with
@@ -4707,7 +4825,7 @@
   }
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
-  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki']); // (phase 6 landmarks' structures)
+  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel']); // (the Tokyo and Okinawa landmarks' structures)
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -4752,6 +4870,10 @@
       else if (r.structure === 'torii') toriiGeo(g2, r1, fp1, base, wallCol, roofCol);
       else if (r.structure === 'temple-gate') templeGateGeo(g2, r1, fp1, base, wallCol, trim, roofCol);
       else if (r.structure === 'ishigaki') ishigakiGeo(g2, r1, fp1, base, wallCol);
+      else if (r.structure === 'gusuku-wall') gusukuWallGeo(g2, r1, fp1, base, wallCol);
+      else if (r.structure === 'arch-gate') archGateGeo(g2, r1, fp1, base, wallCol, roofCol);
+      else if (r.structure === 'lighthouse') lighthouseGeo(g2, wins, r1, fp1, base, wallCol);
+      else if (r.structure === 'ferris-wheel') ferrisWheelGeo(g2, r1, fp1, base, wallCol);
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
@@ -5699,6 +5821,7 @@
   let stepsOut = null;
   const stepsRec = (o) => { if (stepsOut && !lowDetail) stepsOut.push(o); };
   const cityRec = (o) => { if (cityOut && !lowDetail) cityOut.push(o); };
+  const mid2 = (a, b) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }); // (a run's record is found by its middle)
   // One wall of a footprint as a frame of its own: u along it from corner i, d out from it.
   // box(u, d, z, hu, hz, hd, k) puts a box there turned with the wall (k defaults to k0).
   function wallFrame(geo, fp, i, k0) {
@@ -6509,13 +6632,13 @@
     if (r.floors >= 2 && !r.features.includes('outside-stair')) {
       const w = U.clamp(F.len * 0.22, 1.6, 2.8), left = rng() < 0.5, u0 = left ? 0.5 : F.len - 0.5 - w;
       hanaPanel(F, u0, u0 + w, 0.12, z0 + fh * 0.9, Math.min(top - 0.3, z0 + fh * r.floors - 0.3), k);
-      cityRec({ k: 'hana', a: F.at(u0, 0.12), b: F.at(u0 + w, 0.12), z0: z0 + fh * 0.9, z1: Math.min(top - 0.3, z0 + fh * r.floors - 0.3), n: [F.nx, F.ny], col: k });
+      cityRec({ k: 'hana', ...mid2(F.at(u0, 0.12), F.at(u0 + w, 0.12)), a: F.at(u0, 0.12), b: F.at(u0 + w, 0.12), z0: z0 + fh * 0.9, z1: Math.min(top - 0.3, z0 + fh * r.floors - 0.3), n: [F.nx, F.ny], col: k });
     }
     // a parapet's front: a stretch of it in breeze block
     if (r.roof === 'parapet') {
       const a = F.len * 0.25, c = F.len * 0.75;
       hanaPanel(F, a, c, 0.03, top + 0.25, top + 0.95, k);
-      cityRec({ k: 'hana', a: F.at(a, 0.03), b: F.at(c, 0.03), z0: top + 0.25, z1: top + 0.95, n: [F.nx, F.ny], col: k });
+      cityRec({ k: 'hana', ...mid2(F.at(a, 0.03), F.at(c, 0.03)), a: F.at(a, 0.03), b: F.at(c, 0.03), z0: top + 0.25, z1: top + 0.95, n: [F.nx, F.ny], col: k });
     }
   }
   // A main street's canopy (feature 'sidewalk-canopy', Naha): a concrete slab cantilevered 2.4 m out
@@ -6529,7 +6652,7 @@
     F.box(F.len / 2, D / 2, (zb + zt) / 2, F.len / 2, (zt - zb) / 2, D / 2);
     F.box(F.len / 2, D - 0.04, zb + 0.02, F.len / 2, 0.22, 0.05, shadeRgb(wallCol, 0.82)); // the fascia
     if (!lowDetail) for (let u = 1; u < F.len - 0.5; u += 2.2) F.box(u, D * 0.55, zb - 0.01, 0.25, 0.01, 0.08, col(0xf4f0e0)); // soffit lights
-    cityRec({ k: 'canopy', a: F.at(0, 0), b: F.at(F.len, 0), d: D, zb, zt, n: [F.nx, F.ny], col: shadeRgb(wallCol, 0.96) });
+    cityRec({ k: 'canopy', ...mid2(F.at(0, 0), F.at(F.len, 0)), a: F.at(0, 0), b: F.at(F.len, 0), d: D, zb, zt, n: [F.nx, F.ny], col: shadeRgb(wallCol, 0.96) });
   }
   // Okinawan modernism's sun screens (r.sunScreen): 'fins' an egg-crate of deep concrete fins up
   // every long wall above the ground floor, an eyebrow slab at each floor; 'hana-block' a skin of
@@ -6545,7 +6668,7 @@
       hanaPanel(F, 0.3, F.len - 0.3, 0.6, z0 + fh, zt, k);
       for (const u of [0.3, F.len - 0.3]) F.box(u, 0.3, (z0 + fh + zt) / 2, 0.06, (zt - z0 - fh) / 2, 0.3, k);
       for (let f = 1; f < r.floors; f++) F.box(F.len / 2, 0.3, z0 + f * fh - 0.05, F.len / 2 - 0.3, 0.06, 0.3, k); // ties at each floor
-      cityRec({ k: 'hana', a: F.at(0.3, 0.6), b: F.at(F.len - 0.3, 0.6), z0: z0 + fh, z1: zt, n: [F.nx, F.ny], col: k });
+      cityRec({ k: 'hana', ...mid2(F.at(0.3, 0.6), F.at(F.len - 0.3, 0.6)), a: F.at(0.3, 0.6), b: F.at(F.len - 0.3, 0.6), z0: z0 + fh, z1: zt, n: [F.nx, F.ny], col: k });
       return;
     }
     const sb = (B.type(b.buildingType) || {}).setbacks || {}, fd = r.frontDir || [0, 1];
@@ -6585,7 +6708,7 @@
     }
     F.box(um, D / 2, zt + 0.06, (ub - ua) / 2 + 0.06, 0.08, D / 2 + 0.06, shadeRgb(k, 0.92)); // its roof
     hanaPanel(F, ua + 0.1, ub - 0.1, D, z0 + 0.9, zt - 0.2, shadeRgb(k, 1.04));
-    cityRec({ k: 'hana', a: F.at(ua + 0.1, D), b: F.at(ub - 0.1, D), z0: z0 + 0.9, z1: zt - 0.2, n: [F.nx, F.ny], col: shadeRgb(k, 1.04) });
+    cityRec({ k: 'hana', ...mid2(F.at(ua + 0.1, D), F.at(ub - 0.1, D)), a: F.at(ua + 0.1, D), b: F.at(ub - 0.1, D), z0: z0 + 0.9, z1: zt - 0.2, n: [F.nx, F.ny], col: shadeRgb(k, 1.04) });
   }
   // Where an outside stair stands (the front wall's index, its stretch along it, which end, how far
   // out), for the yard and the cars to keep clear; null without one.
@@ -6610,7 +6733,7 @@
     geo.quad(P(-0.2, 0, zHi), P(F.len + 0.2, 0, zHi), P(F.len + 0.2, D + 0.2, zLo), P(-0.2, D + 0.2, zLo), tile);
     geo.quad(P(-0.2, 0, zHi - 0.06), P(-0.2, D + 0.2, zLo - 0.06), P(F.len + 0.2, D + 0.2, zLo - 0.06), P(F.len + 0.2, 0, zHi - 0.06), shadeRgb(timber, 1.2)); // the soffit boards
     for (let u = 0.6; u < F.len; u += 1.2) { beam(geo, [F.at(u, 0)[0], F.at(u, 0)[1], zHi + 0.03], [F.at(u, D + 0.2)[0], F.at(u, D + 0.2)[1], zLo + 0.03], 0.07, 0.05, col(0xe8e4dc)); } // white mortar ribs
-    cityRec({ k: 'amahaji', a: F.at(0, 0), b: F.at(F.len, 0), d: D, zHi, zLo, n: [F.nx, F.ny] });
+    cityRec({ k: 'amahaji', ...mid2(F.at(0, 0), F.at(F.len, 0)), a: F.at(0, 0), b: F.at(F.len, 0), d: D, zHi, zLo, z0, du, n: [F.nx, F.ny] });
   }
   // A pottery's climbing kiln (feature 'climbing-kiln'): a row of chambers stepping up the yard
   // behind the workshop from a firebox at the bottom to a chimney at the top, each chamber a low brick
@@ -6683,7 +6806,7 @@
     const pu = U.clamp(du + (du < F.len / 2 ? 1.0 : -1.0), 0.4, F.len - 0.4), pk = B.character(B.type(b.buildingType)) === 'restaurant' && rng() < 0.6 ? 0xc8302a : 0x2a5ab0;
     face(pu, 0.04, z0 + 1.85, 0.42, 0.42, pk, 0xf4f2ea);
     neons.set(b.id, { w, h, z: zc, placard: pk });
-    cityRec({ k: 'neon', a: F.at(u - w / 2, 0.2), b: F.at(u + w / 2, 0.2), z0: zc - h / 2, z1: zc + h / 2, n: [F.nx, F.ny] });
+    cityRec({ k: 'neon', ...mid2(F.at(u - w / 2, 0.2), F.at(u + w / 2, 0.2)), a: F.at(u - w / 2, 0.2), b: F.at(u + w / 2, 0.2), z0: zc - h / 2, z1: zc + h / 2, n: [F.nx, F.ny] });
   }
   // A fuel depot's storage tanks (feature 'storage-tanks'): two to six round steel tanks with
   // shallow cone roofs, a spiral stair up the side of each, standing in a bunded yard (a low
