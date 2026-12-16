@@ -1550,14 +1550,23 @@
     const box = G.bbox(g.poly, off + 2);
     const others = D.list(R.SEGS).filter((o) => o.id !== seg.id && G.boxOverlap(box, R.geo(o).bbox));
     const onRoad = (x, y) => others.some((o) => G.nearestOnPoly(R.geo(o).poly, x, y).d < R.dims(o).roadway / 2 + 0.6);
+    // nor under an elevated line's deck (the Tokyo viaduct is 6-8 m up: a pole would go into it);
+    // the wires break there and take up again beyond it
+    const decks = MB.rail ? D.list('rail.segments').filter((r) => { const rg = MB.rail.geo(r); return rg && G.boxOverlap(box, G.bbox(rg.poly, MB.rail.bedHalf(r) + 3)) && MB.levels && MB.levels.bridgeRuns(r, MB.rail).length; }) : [];
+    const underDeck = (x, y) => decks.some((r) => {
+      const rg = MB.rail.geo(r), q = G.nearestOnPoly(rg.poly, x, y);
+      if (q.d > MB.rail.bedHalf(r) + 2.4) return false;
+      const along = rg.cum ? rg.cum[q.i] + q.f * (rg.cum[q.i + 1] - rg.cum[q.i]) : 0;
+      return MB.rail.gradeAt(r, along) === 'elevated';
+    });
     const out = [];
     for (let i = 0; i < n; i++) {
       const s0 = t0 + (usable * (i + 0.5)) / n, p0 = G.polyAt(g.poly, g.cum, s0);
       // a pole never stands in a driveway: it steps along the street to the nearest clear spot
       const side0 = -p0.ty * 0.34 + p0.tx * 0.94 >= 0 ? 1 : -1;
-      const blocked = (q) => cuts.some((c) => (both || c.side === side0) && Math.abs(c.s - q) < 2.6);
+      const blocked = (q) => cuts.some((c) => (both || c.side === side0) && Math.abs(c.s - q) < 2.6) || (decks.length && (() => { const pq = G.polyAt(g.poly, g.cum, q); return underDeck(pq.x, pq.y) || underDeck(pq.x - pq.ty * off, pq.y + pq.tx * off) || underDeck(pq.x + pq.ty * off, pq.y - pq.tx * off); })());
       let s = s0;
-      for (let k = 1; k <= 8 && blocked(s); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, t0, g.len - t1);
+      for (let k = 1; k <= 14 && blocked(s); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, t0, g.len - t1);
       if (blocked(s) || (onGround && !onGround(s))) continue;
       const p = G.polyAt(g.poly, g.cum, s);
       // one side of the street for the whole neighbourhood, whichever way a segment was drawn
@@ -1569,6 +1578,11 @@
         if (others.length && onRoad(p.x + nx * off, p.y + ny * off)) continue;
         out.push({ x: p.x + nx * off, y: p.y + ny * off, nx: -nx, ny: -ny, s, lamp: both || i % 2 === 0, wires: !both, wide, post, jp, i });
       }
+    }
+    // (view3d strings no wire to a pole across a deck from the one before: p.breakBefore)
+    if (decks.length) for (let i = 1; i < out.length; i++) {
+      const a = out[i - 1], b = out[i];
+      for (let u = 0.1; u < 0.95; u += 0.1) if (underDeck(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u)) { b.breakBefore = true; break; }
     }
     return out;
   };

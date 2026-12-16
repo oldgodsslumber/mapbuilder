@@ -210,6 +210,9 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   Tokyo phase 3a (Station Fronts) added the feature odds `floorSigns`, `tateKanban` (kept clear
   of poles; V3.signBoards lists them for tests), `bigFascia`, `roofSign`, and `biome.sidewalks:
   'pavers'` (a yellow tactile strip). The 3D view has no night: hours run 6–19.
+  Phase 3b added `odds.screen` (a 16:9 video screen high on the front at the corner end, on
+  types of 4+ floors; on a stepped tower it goes on the podium) and the scramble crossing, a road
+  node's `scramble` set with the marking tool (markings.js M.scramble).
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain
@@ -228,6 +231,11 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   with a forecourt and ticket gates: give it `fills: []` so zoning never builds it). Lots keep off
   platforms and the station building (`Rail.stationLayout().keepOut`). Run the clash audit's rail
   checks (train on a road, building or lot on the line, crossing posts, masts, station clashes).
+  `viaduct` (phase 3b) names the bridge style its elevated lines take on Auto (`jp-rc`: a concrete
+  rigid frame, columns every 10 m kept off roads, track and water, the deck spanning over them;
+  a long crossing over water is still a truss). With `jp-rc` the bays over open, level ground with
+  3–10 m under the beams are closed in as shops (gadoshita; V3.gadoshita lists them); street
+  poles keep out from under the deck and their wires break across it.
 - **Bays:** `type.bow` (`round` | `angled` | both) and `type.bowShare` give a full-height bay on part
   of the front; the door and a full porch move to the flat half beside it. Works with
   `stackedPorches` (Boston three-deckers). `square` (DC) is a third kind; `type.turret` carries a

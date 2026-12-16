@@ -109,10 +109,10 @@
   // ---- bridge styles (BRIDGES_PLAN.md phase 2) -----------------------------------------------
   // A segment may carry bridgeStyle and railing ('' / missing = Auto). Auto picks from the longest
   // bridge stretch, the road type and the regional pack where the bridge stands.
-  Lv.BRIDGE_STYLES = [['', 'Auto'], ['beam', 'Concrete beam'], ['truss', 'Steel truss'], ['girder', 'Steel girder'], ['arch', 'Stone arch'], ['trestle', 'Timber trestle'], ['causeway', 'Causeway (low concrete trestle)'], ['covered', 'Covered bridge'], ['bascule', 'Drawbridge (bascule)'], ['suspension', 'Suspension']];
+  Lv.BRIDGE_STYLES = [['', 'Auto'], ['beam', 'Concrete beam'], ['truss', 'Steel truss'], ['girder', 'Steel girder'], ['jp-rc', 'Concrete rigid-frame viaduct'], ['arch', 'Stone arch'], ['trestle', 'Timber trestle'], ['causeway', 'Causeway (low concrete trestle)'], ['covered', 'Covered bridge'], ['bascule', 'Drawbridge (bascule)'], ['suspension', 'Suspension']];
   Lv.HAND_STYLES = new Set(['covered', 'bascule', 'suspension']); // phase 4: never picked by Auto
   Lv.RAILINGS = [['', 'As the style'], ['parapet', 'Concrete parapet'], ['steel', 'Steel rail'], ['stone', 'Stone wall'], ['timber', 'Timber'], ['none', 'None']];
-  Lv.STYLE_RAILING = { beam: 'parapet', truss: 'steel', girder: 'steel', arch: 'stone', trestle: 'timber', causeway: 'parapet', covered: 'none', bascule: 'steel', suspension: 'steel' };
+  Lv.STYLE_RAILING = { beam: 'parapet', truss: 'steel', girder: 'steel', 'jp-rc': 'parapet', arch: 'stone', trestle: 'timber', causeway: 'parapet', covered: 'none', bascule: 'steel', suspension: 'steel' };
   Lv.STONE_PACKS = new Set(['northeast-colonial', 'coastal-new-england', 'classic-northeast-urban']); // stone arches, stone portals
   Lv.TIMBER_PACKS = new Set(['rural-farmland', 'pacific-northwest']);
   const styleName = (id) => (Lv.BRIDGE_STYLES.find((x) => x[0] === id) || [0, id])[1];
@@ -167,6 +167,10 @@
       // the El for subways; old stone viaducts in the stone-built packs; trusses over long gaps
       // (an El runs on girders however long it is down an avenue: a truss only for a long crossing
       // whose middle is over water)
+      // a pack's own viaduct (Tokyo's: concrete rigid frames, transit.viaduct), but a truss for a
+      // long crossing over water
+      const tv = MB.rail && MB.rail.transitAt && run ? MB.rail.transitAt(run.mid[0], run.mid[1]).viaduct : null;
+      if (tv && seg.railType !== 'light-rail') return span > 120 && MB.buildings && MB.buildings.wetAt && MB.buildings.wetAt(run.mid[0], run.mid[1]) ? 'truss' : tv;
       if (seg.railType === 'subway') return span > 120 && run && MB.buildings && MB.buildings.wetAt && MB.buildings.wetAt(run.mid[0], run.mid[1]) ? 'truss' : 'girder';
       if (seg.railType === 'light-rail') return span > 160 ? 'truss' : 'beam';
       if (Lv.TIMBER_PACKS.has(pack) && seg.railType === 'freight' && span <= 60) return 'trestle';
@@ -187,7 +191,7 @@
     if (!run) run = Lv.bridgeRuns(seg, graph).sort((p, q) => q.s1 - q.s0 - (p.s1 - p.s0))[0];
     const auto = Lv.autoStyle(seg, run, graph), style = seg.bridgeStyle || auto;
     // track gets steel railings on any style but stone
-    const rail = isRail(graph) ? (style === 'arch' ? 'stone' : style === 'trestle' ? 'timber' : style === 'covered' ? 'none' : 'steel') : null;
+    const rail = isRail(graph) ? (style === 'arch' ? 'stone' : style === 'jp-rc' ? 'parapet' : style === 'trestle' ? 'timber' : style === 'covered' ? 'none' : 'steel') : null;
     return { style, railing: seg.railing || rail || Lv.STYLE_RAILING[style] || 'parapet', auto: !seg.bridgeStyle, styleAuto: auto };
   };
   Lv.styleName = styleName;

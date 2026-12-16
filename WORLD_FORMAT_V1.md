@@ -210,6 +210,12 @@ readers need these only to dress things the package doesn't list one by one.
 `{ id, x, y, z, segments: [segment ids] }`. Junctions and road ends. `z` is the painted ground
 there, **not** the road surface (section 12, item 2); use the segment's `centerline` heights.
 
+A junction may be a **scramble crossing** (`scramble: true`, Tokyo): every arm has a zebra just
+outside the junction and a stop line behind it, and where four arms meet two diagonal zebras run
+corner to corner across the middle; all ways are walked at once while traffic waits. The export
+adds `scrambleLayout: { walks: [{ a, b, width, diagonal }], stopLines: [{ a, b }] }` (map metres;
+a walk crosses from `a` to `b`, its stripes `width` long across that line).
+
 ### roads.segments[]
 
 The stored fields: `{ id, from, to, curve, roadType, lanes, speedLimitMph, walk, park, trees }`.
@@ -286,6 +292,13 @@ track). Elevated, trench and underground track is now set by node `level` (metre
 the ground, as for roads) and an optional segment `structure`; the centre line z already includes
 it. `lines` (named services) and `stations` are passed through as stored; their shape is not yet
 specified.
+
+A raised stretch is drawn in the segment's `bridgeStyle` (stored, or Auto from its pack). In the
+Tokyo packs (save version 71) Auto is `jp-rc`, a concrete rigid-frame viaduct: square columns in
+pairs about every 10 m (never on a road, track or water below), cross beams, a deck on deep edge
+beams with a concrete parapet. Its bays over open level ground are closed in as single-storey
+shops (gadoshita: an izakaya with a noren and lantern, a glass shopfront or a shutter, every so
+often an open passage), drawn with the viaduct; they are not buildings or lots in the export.
 
 Since save version 68 a segment's pack can say how its line is built (a regional pack's
 `transit`, for now only Tokyo's). Such a segment's `resolved` also carries:
@@ -393,7 +406,7 @@ platforms' height.
 | `ridge` | `[[x, y], [x, y]]` the ridge line for ridged roofs, or `null` |
 | `roofSpan` | metres across the roof, perpendicular to the ridge |
 | `roofParts` | for L, T and U plans: `[{ quad: 4 points, ridge: 2 points }]`, one roof piece per wing |
-| `features` | `["porch", "chimney", …]` extras, each a style name. `fire-escape` is an iron fire escape down the front wall (a balcony at each floor above the ground one, stairs between them, a drop ladder under the lowest); `water-tower` a wooden water tank on a steel stand toward the back of a flat roof; `deco-crown` an Art Deco tower's crown, a few short stepped blocks above the roof and a mast; `balconies` a timber balcony at every floor above the ground on the front and back walls; `dome` / `gold-dome` a dome on a drum with a lantern in the middle of the roof (the roof's colour, or gold leaf); `great-dome` a dome filling most of its roof, its drum ringed by columns; `pediment` makes the `portico` a grand one, wider, its round columns up to three floors under a triangular pediment; `iron-gallery` a roofed iron gallery over the sidewalk the width of the front, on columns about 2.7 m out (`galleryDecks` decks); `iron-balcony` a shallow iron balcony across the front at the second floor; `porte-cochere` a hotel's canopy 8.4 m out over its drive on two columns, with its sign on the roof; `roof-sign` that sign alone (a hotel built to the sidewalk); Japan: `jp-balconies` concrete balconies across the front with solid parapets, a divider and an AC unit per flat, `laundry` washing on poles on them, `wall-ac` AC units on the side and back walls, `outside-gallery` an apato's steel walkway at each upper floor with a stair at one end, `vending` vending machines at the front, `bike-rack` bicycles at the front, `noren` split cloth curtains over the front doors, `chochin` red paper lanterns either side of the front door, `roji-pots` pots and plants along the front at the foot of the wall, `drying-deck` a steel drying deck with washing over the front of the roof; `smokestack` (on a factory, or a bathhouse's slimmer boiler stack); `floor-signs` a sign box on the front of every upper floor, `tate-kanban` a tall sign board standing out from the front near one end, `big-fascia` a lit band across the front over the ground floor, `roof-sign` a sign on a frame along the front of a flat roof |
+| `features` | `["porch", "chimney", …]` extras, each a style name. `fire-escape` is an iron fire escape down the front wall (a balcony at each floor above the ground one, stairs between them, a drop ladder under the lowest); `water-tower` a wooden water tank on a steel stand toward the back of a flat roof; `deco-crown` an Art Deco tower's crown, a few short stepped blocks above the roof and a mast; `balconies` a timber balcony at every floor above the ground on the front and back walls; `dome` / `gold-dome` a dome on a drum with a lantern in the middle of the roof (the roof's colour, or gold leaf); `great-dome` a dome filling most of its roof, its drum ringed by columns; `pediment` makes the `portico` a grand one, wider, its round columns up to three floors under a triangular pediment; `iron-gallery` a roofed iron gallery over the sidewalk the width of the front, on columns about 2.7 m out (`galleryDecks` decks); `iron-balcony` a shallow iron balcony across the front at the second floor; `porte-cochere` a hotel's canopy 8.4 m out over its drive on two columns, with its sign on the roof; `roof-sign` that sign alone (a hotel built to the sidewalk); Japan: `jp-balconies` concrete balconies across the front with solid parapets, a divider and an AC unit per flat, `laundry` washing on poles on them, `wall-ac` AC units on the side and back walls, `outside-gallery` an apato's steel walkway at each upper floor with a stair at one end, `vending` vending machines at the front, `bike-rack` bicycles at the front, `noren` split cloth curtains over the front doors, `chochin` red paper lanterns either side of the front door, `roji-pots` pots and plants along the front at the foot of the wall, `drying-deck` a steel drying deck with washing over the front of the roof; `smokestack` (on a factory, or a bathhouse's slimmer boiler stack); `floor-signs` a sign box on the front of every upper floor, `tate-kanban` a tall sign board standing out from the front near one end, `big-fascia` a lit band across the front over the ground floor, `roof-sign` a sign on a frame along the front of a flat roof; `screen` a big 16:9 video screen high on the front at its corner end (on a stepped tower, on the podium) |
 | `galleryDecks` | with `iron-gallery`: 1 or 2, the floors it has a deck at above the ground |
 | `slant` | Japan's road slant plane, or null: `[[floors, inset], ...]`; from that many floors up the front face stands `inset` metres behind the footprint's front wall (the footprint's other walls run straight up), a flat terrace on each step |
 | `piers` | true when the floor stands on brick piers with lattice between (`foundation` is their height) |

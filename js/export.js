@@ -213,7 +213,13 @@
       // which side traffic keeps to: lane offsets, one-side parking, ring circulation and ramp
       // merges already follow it; an engine reads a lane's side from its offset
       driveSide: R.driveSide(),
-      nodes: w.roads.nodes.map((n) => Object.assign({}, n, { z: zAt(n.x, n.y), segments: R.segsAt(n.id).map((s) => s.id) })),
+      nodes: w.roads.nodes.map((n) => {
+        const o = Object.assign({}, n, { z: zAt(n.x, n.y), segments: R.segsAt(n.id).map((s) => s.id) });
+        // a scramble crossing's walks (a -> b is the way across, w the zebra's width) and stop lines
+        const sc = n.scramble && M.scramble ? M.scramble(n.id) : null, pt = (p) => [r2(p[0]), r2(p[1])];
+        if (sc) o.scrambleLayout = { walks: sc.walks.map((k) => ({ a: pt(k.a), b: pt(k.b), width: k.w, diagonal: !!k.diagonal })), stopLines: sc.stops.map((k) => ({ a: pt(k.a), b: pt(k.b) })) };
+        return o;
+      }),
       segments: w.roads.segments.map((s) => {
         const t = R.type(s), d = R.dims(s, t), prof = Tn.roadProfile(s);
         return Object.assign(U.clone(s), {

@@ -908,8 +908,27 @@ d. narrow gauge for Tokyo.
      out American plazas and malls; the station plaza comes with 3b); the `jp-avenue` lamp is the
      foundation's wide-road light pole; "lit at night" is not drawn (the 3D view's hours stop at
      19:00). Test: tests/tokyo-ekimae.mjs.
-   - **3b next**: the `jp-rc` viaduct with gādoshita shops, the station plaza, the scramble
-     crossing and the video screens.
+   - **3b built** (save version 71, ?v=327): `biome.transit.viaduct: 'jp-rc'` on all three Tokyo
+     packs makes Auto pick the concrete rigid-frame viaduct for their elevated lines (a truss still
+     for a long crossing over water): paired square columns about every 10 m, moved or left out
+     where they would stand on a road, track or water, cross beams, deep edge beams, a drainpipe on
+     every other column. Gādoshita: its bays over open level ground (3–10 m under the beams) are
+     closed in as izakaya (noren, red lantern), glass-fronted shops or shuttered units with a sign
+     band, about one in six left open as a passage, an end wall where a run of shops stops.
+     Street poles keep out from under any elevated deck and the wires break across it
+     (`p.breakBefore`). The scramble crossing is a road node's `scramble` (the Markings tool's
+     "Scramble crossing": click a junction of three or more roads; again to take it off):
+     zebras across every arm just outside the corners, a stop line behind each, two diagonals
+     corner to corner where four arms meet; drawn in 2D and 3D, exported as the node's
+     `scrambleLayout`. `odds.screen`: a 16:9 video screen in a dark frame high on the front at the
+     end nearer the junction, with a picture and caption band lit on it (fashion tower 0.7,
+     terminal tower 0.5, terminal and big store 0.4, zakkyo 0.12). Fixed on the way: every
+     station-front sign (and the screen) stops at the top of the front face, so none hangs in the
+     air before a stepped-back tower or above the slant plane's first step. Differs from the plan:
+     the shops under the viaduct are drawn with it, not laid out as lots (`viaductLots`), so they
+     are not buildings in the export; the station plaza and bus rotary are left to the existing
+     roundabout tools (no new code); the screens are a feature on the big types, not tied to a
+     scramble node. Test: tests/tokyo-station.mjs.
 4. **Tokyo Business Core**: J7 (podium towers), 31 m blocks; the red-brick station and moat.
 5. **Tokyo Bayside & Works**: machi-kōba, logistics with truck ramps, tower mansions, danchi,
    the guideway.

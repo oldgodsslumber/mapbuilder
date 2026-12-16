@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 70;
+  const VERSION = 71;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -170,6 +170,22 @@
     // takes biome.transit (six-car commuter trains on two narrow-gauge tracks, overhead portals, a
     // line fence, Japanese level crossings, a small station building type). Lines, crossings and
     // stations' platforms are derived, so nothing else moves.
+    // 70 -> 71: Tokyo phase 3b: the Tokyo packs' elevated lines are concrete rigid-frame viaducts
+    // (biome.transit.viaduct 'jp-rc', with shops under them), and the station fronts' department
+    // stores, fashion towers, electronics stores and some zakkyo carry a video screen (odds.screen).
+    // A key the map already has is left alone.
+    70(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib) return;
+      for (const b of lib.biomes || []) {
+        const db = d.biomes.find((x) => x.id === b.id);
+        if (db && db.transit && db.transit.viaduct && b.transit && b.transit.viaduct === undefined) b.transit.viaduct = db.transit.viaduct;
+      }
+      for (const t of lib.buildingTypes || []) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (dt && dt.odds && dt.odds.screen != null && !(t.odds && t.odds.screen != null)) t.odds = Object.assign({}, t.odds, { screen: dt.odds.screen });
+      }
+    },
     // 69 -> 70: the third Tokyo pack (TOKYO_PACKS_PLAN.md phase 3a): Tokyo Station Fronts, its
     // types and presets, and the shared types it recycles taking its fills. Nothing in the map uses
     // them yet.

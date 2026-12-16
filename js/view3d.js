@@ -968,6 +968,8 @@
         }
       }
       abutments(geo, rf, half, depth, BCOL.concrete, b);
+    } else if (style === 'jp-rc') {
+      jpViaduct(geo, rf, half, b);
     } else if (style === 'covered') {
       // a covered bridge: a timber deck on stone abutments (and a stone pier about every 40 m),
       // closed in by board walls with an open strip under the eaves, under a shingled gable roof
@@ -1186,8 +1188,125 @@
     }
     railing(geo, rf, half, b.railing);
   }
+  // ---- the Japanese concrete viaduct (TOKYO_PACKS_PLAN.md phase 3b) --------------------------
+  // A rigid frame: a deck slab on deep edge beams, a cross beam over each pair of square columns
+  // about every 10 m (none stood on a road, track or water below: the deck spans over them), a
+  // drainpipe down every other column. Where an elevated line in a pack with this viaduct
+  // (biome.transit.viaduct) runs over open, level ground with 3-10 m under the beams, its bays are
+  // closed in as shops, gadoshita: an izakaya with a noren and lanterns, a glass-fronted shop, a
+  // shuttered unit, every so often a bay left open as a passage; a sign band over each front.
+  const VIA = { k: col(0xb3b0a6), soffit: col(0x8e8b83), pipe: col(0x5a5e62), wall: col(0xc9c1ae), glass: col(0x2c3640), wood: col(0x7a5a3a), shutter: col(0xa3a7a9), rib: col(0x7f8486), noren: col(0x23345a), lantern: col(0xd6402e), frame: col(0x3a3d42) };
+  const gadoshita = new Map(); // seg id -> its bays closed in (V3.gadoshita: tests)
+  V3.gadoshita = () => [...gadoshita.entries()].filter(([id]) => D.get('rail.segments', id)).flatMap(([, v]) => v);
+  const alongPoly = (poly, n) => { let s = 0; for (let i = 0; i < n.i; i++) s += Math.hypot(poly[i + 1][0] - poly[i][0], poly[i + 1][1] - poly[i][1]); return s + n.f * Math.hypot(poly[n.i + 1][0] - poly[n.i][0], poly[n.i + 1][1] - poly[n.i][1]); };
+  function viaBlocked(x, y, pad, b) {
+    for (const s of D.list(R.SEGS)) {
+      const g = R.geo(s), half = R.dims(s).total / 2 + pad;
+      if (!g || g.bbox[0] > x + half || g.bbox[2] < x - half || g.bbox[1] > y + half || g.bbox[3] < y - half) continue;
+      if (G.nearestOnPoly(g.poly, x, y).d < half) return 'road';
+    }
+    for (const s of D.list('rail.segments')) {
+      if (b.seg && s.id === b.seg.id) continue;
+      const g = Rail.geo(s);
+      if (!g || g.bbox[0] > x + 6 || g.bbox[2] < x - 6 || g.bbox[1] > y + 6 || g.bbox[3] < y - 6) continue;
+      const n = G.nearestOnPoly(g.poly, x, y);
+      if (n.d < Rail.bedHalf(s) + pad && Rail.gradeAt(s, alongPoly(g.poly, n)) !== 'elevated') return 'rail';
+    }
+    if (B.wetAt && B.wetAt(x, y)) return 'water';
+    return '';
+  }
+  function jpViaduct(geo, rf, half, b) {
+    const s0 = rf[0].s, s1 = rf[rf.length - 1].s, k = VIA.k, slab = 0.6, depth = 1.4, co = half - 0.7, cw = 0.42;
+    side(geo, rf, half, -depth, 0.05, k);
+    side(geo, rf, -half, -depth, 0.05, k);
+    for (const sg of [1, -1]) side(geo, rf, sg * (half - 0.55), -depth, -slab, k);
+    strip(geo, rf, -half + 0.55, half - 0.55, -slab, VIA.soffit);
+    strip(geo, rf, half - 0.55, half, -depth, VIA.soffit);
+    strip(geo, rf, -half, -half + 0.55, -depth, VIA.soffit);
+    // the columns, about every 10 m, moved off or left out where they would stand on something
+    const cols = [];
+    for (const s of stations(s0, s1, 10)) {
+      let at = null;
+      for (const ds of [0, 1.5, -1.5, 3, -3]) {
+        const f = frameAt(rf, U.clamp(s + ds, s0 + 1, s1 - 1));
+        if ([1, -1].every((sg) => !viaBlocked(f.x + f.nx * sg * co, f.y + f.ny * sg * co, 0.8, b))) { at = f; break; }
+      }
+      if (at && (!cols.length || at.s - cols[cols.length - 1].s > 5)) cols.push(at);
+    }
+    cols.forEach((f, ci) => {
+      const ang = angOf(f), capTop = f.z - slab, capBot = f.z - depth;
+      geo.box(f.x, (capTop + capBot) / 2, -f.y, half - 0.02, (capTop - capBot) / 2, 0.45, ang, k); // the cross beam
+      for (const sg of [1, -1]) {
+        const x = f.x + f.nx * sg * co, y = f.y + f.ny * sg * co, g = Tn.heightAt(x, y) - 0.3;
+        if (capBot - g < 0.4) continue;
+        geo.box(x, (capBot + g) / 2, -y, cw, (capBot - g) / 2, cw, ang, k);
+        if (ci % 2 === 0) geo.box(f.x + f.nx * sg * (co + cw + 0.07), (capBot + g) / 2, -(f.y + f.ny * sg * (co + cw + 0.07)), 0.07, (capBot - g) / 2, 0.07, ang, VIA.pipe);
+      }
+    });
+    abutments(geo, rf, half, depth, k, b);
+    // gadoshita: the bays between columns, closed in as shops
+    const tr = b.rail && Rail.transitAt ? Rail.transitAt(frameAt(rf, (s0 + s1) / 2).x, frameAt(rf, (s0 + s1) / 2).y) : {};
+    if (!b.rail || !b.seg || tr.viaduct !== 'jp-rc') return;
+    const bays = [];
+    for (let i = 0; i < cols.length - 1; i++) {
+      const fa = cols[i], fb = cols[i + 1];
+      if (fb.s - fa.s > 14) { bays.push(null); continue; } // (a long span over something)
+      const fm = frameAt(rf, (fa.s + fb.s) / 2), soff = Math.min(fa.z, fb.z) - depth;
+      const gs = [fa, fm, fb].flatMap((f) => [1, -1].map((sg) => Tn.heightAt(f.x + f.nx * sg * co, f.y + f.ny * sg * co)));
+      const g = Math.max(...gs), H = soff - g;
+      const pts = [fm].flatMap((f) => [0, 1, -1].map((sg) => [f.x + f.nx * sg * (half - 0.4), f.y + f.ny * sg * (half - 0.4)]));
+      const ok = H >= 3 && H <= 10 && g - Math.min(...gs) < 0.8 && pts.every((p) => !viaBlocked(p[0], p[1], 1.0, b));
+      if (!ok) { bays.push(null); continue; }
+      const rng = B.rng((b.seg ? b.seg.id : 'v') + ':' + Math.round(fa.s), 'gadoshita'), u = rng();
+      bays.push({ fa, fb, g, soff, kind: u < 0.16 ? 'open' : u < 0.48 ? 'izakaya' : u < 0.78 ? 'shop' : 'shutter', rng });
+    }
+    const filled = (bay) => bay && bay.kind !== 'open';
+    bays.forEach((bay, i) => {
+      if (!filled(bay)) return;
+      const { fa, fb, g, soff, kind, rng } = bay, fo = half - 0.45, pick = () => col(JSIGN[Math.floor(rng() * JSIGN.length)]);
+      const u0 = fa.s + cw + 0.02, u1 = fb.s - cw - 0.02, um = (u0 + u1) / 2, hl = (u1 - u0) / 2, fm = frameAt(rf, um), ang = angOf(fm);
+      const P = (sg, o) => [fm.x + fm.nx * sg * o, fm.y + fm.ny * sg * o];
+      const zf = g + 2.6, zb = Math.min(soff, g + 3.3);
+      const signs = [];
+      for (const sg of [1, -1]) {
+        let c = P(sg, fo);
+        if (soff > zb + 0.05) geo.box(c[0], (zb + soff) / 2, -c[1], 0.08, (soff - zb) / 2, hl, ang, VIA.wall); // wall up to the beams
+        c = P(sg, fo + 0.06);
+        const sk = pick();
+        geo.box(c[0], (zf + zb) / 2, -c[1], 0.08, (zb - zf) / 2, hl, ang, sk); // the sign band
+        signs.push(sk);
+        c = P(sg, fo + 0.2);
+        geo.box(c[0], zf - 0.05, -c[1], 0.12, 0.05, hl + 0.02, ang, VIA.frame); // the head of the front
+        if (kind === 'shutter') {
+          c = P(sg, fo);
+          geo.box(c[0], (g + zf) / 2, -c[1], 0.06, (zf - g) / 2, hl, ang, VIA.shutter);
+          for (let z = g + 0.35; z < zf - 0.1; z += 0.45) { c = P(sg, fo + 0.07); geo.box(c[0], z, -c[1], 0.02, 0.025, hl, ang, VIA.rib); }
+        } else {
+          c = P(sg, fo - 0.25);
+          geo.box(c[0], (g + zf) / 2, -c[1], 0.05, (zf - g) / 2, hl, ang, kind === 'izakaya' ? VIA.wood : VIA.glass);
+          for (const e of [-1, 1]) { const q = frameAt(rf, um + e * (hl - 0.05)), qc = [q.x + q.nx * sg * (fo - 0.1), q.y + q.ny * sg * (fo - 0.1)]; geo.box(qc[0], (g + zf) / 2, -qc[1], 0.15, (zf - g) / 2, 0.05, ang, VIA.frame); }
+          if (kind === 'izakaya') {
+            // the noren over the door, a red lantern beside it
+            const du = um + (rng() - 0.5) * Math.max(0, hl * 2 - 2.4), q = frameAt(rf, du), nc = [q.x + q.nx * sg * (fo - 0.1), q.y + q.ny * sg * (fo - 0.1)];
+            geo.box(nc[0], zf - 0.45, -nc[1], 0.02, 0.4, 0.65, ang, VIA.noren);
+            const lq = frameAt(rf, du + 1.0), lc = [lq.x + lq.nx * sg * (fo + 0.12), lq.y + lq.ny * sg * (fo + 0.12)];
+            geo.box(lc[0], zf - 0.4, -lc[1], 0.17, 0.26, 0.17, ang, VIA.lantern);
+          }
+        }
+      }
+      // an end wall across, against a bay left open (or the end of the run)
+      for (const [e, fr2] of [[-1, fa], [1, fb]]) {
+        if (filled(bays[i + e])) continue;
+        const q = frameAt(rf, e < 0 ? u0 - 0.04 : u1 + 0.04);
+        geo.box(q.x, (g + soff) / 2, -q.y, fo, (soff - g) / 2, 0.06, angOf(q), VIA.wall);
+      }
+      if (!gadoshita.has(b.seg.id)) gadoshita.set(b.seg.id, []);
+      gadoshita.get(b.seg.id).push({ kind, a: [fa.x, fa.y], b: [fb.x, fb.y], g, soff, half: fo + 0.2, signs: signs.length });
+    });
+  }
   // Every bridge stretch of one road segment, each in its own style.
   function bridges(geo, fr, half, seg, graph) {
+    if (graph === Rail) gadoshita.delete(seg.id);
     for (let i = 0; i < fr.length; i++) {
       if (!fr[i].bridge) continue;
       let j = i;
@@ -1199,6 +1318,7 @@
         // an end that is the segment's own end, still on the bridge, carries on into the next segment
         b.openA = i === 0 && fr[0].bridge;
         b.openB = j === fr.length - 1 && fr[j].bridge;
+        b.seg = seg; b.rail = graph === Rail;
         // where this stretch lies in the whole bridge (towers, a drawbridge's opening)
         if (MB.levels && MB.levels.HAND_STYLES && MB.levels.HAND_STYLES.has(b.style)) Object.assign(b, MB.levels.bridgeExtent(seg, { s0: rf[0].s, s1: rf[rf.length - 1].s }, graph));
         bridgeRun(geo, rf, half, b);
@@ -1762,6 +1882,20 @@
         }
         const steps = Math.max(1, Math.ceil((s1 - s0) / 2));
         for (let i = 0; i < steps; i++) rect(s0 + ((s1 - s0) * i) / steps, s0 + ((s1 - s0) * (i + 1)) / steps, o1 - 0.07, o1 + 0.07);
+      }
+    }
+    // Scramble crossings (markings.js M.scramble): the zebras and stop lines, at the junction's height
+    if (MK && MK.scramble) for (const nd of D.list(R.NODES)) {
+      if (!nd.scramble) continue;
+      const L = MK.scramble(nd.id);
+      if (!L) continue;
+      const zs = R.junction(nd.id).map((a) => { const fr = frOf.get(a.seg.id); return fr ? fr[a.end ? fr.length - 1 : 0].z : null; }).filter((z) => z != null);
+      if (!zs.length) continue;
+      const z = zs.reduce((s, v) => s + v, 0) / zs.length + 0.086;
+      for (const wk of L.walks) for (const q of MK.zebra(wk)) geo.quad(...q.map((p) => w3(p[0], p[1], z + (wk.diagonal ? 0.003 : 0))), white);
+      for (const st of L.stops) {
+        const l = Math.hypot(st.b[0] - st.a[0], st.b[1] - st.a[1]) || 1, ux = (st.b[0] - st.a[0]) / l, uy = (st.b[1] - st.a[1]) / l, vx = -uy * 0.25, vy = ux * 0.25;
+        geo.quad(w3(st.a[0] - vx, st.a[1] - vy, z), w3(st.b[0] - vx, st.b[1] - vy, z), w3(st.b[0] + vx, st.b[1] + vy, z), w3(st.a[0] + vx, st.a[1] + vy, z), white);
       }
     }
     // Pedestrian paths: a ribbon at the path's width laid on the ground.
@@ -4573,7 +4707,7 @@
     if (r.features.includes('vending') && !b._sec) vendingMachines(geo, b, r, fp, zG);
     if (r.features.includes('bike-rack') && !b._sec && !lowDetail) bikeRack(geo, b, r, fp, zG);
     if (r.features.includes('drying-deck') && !b._sec) dryingDeck(geo, b, r, fp, top);
-    if (!b._sec && (r.features.includes('floor-signs') || r.features.includes('tate-kanban') || r.features.includes('big-fascia'))) jpSigns(geo, wins, b, r, fp, z0, fh, top);
+    if (!b._sec && (r.features.includes('floor-signs') || r.features.includes('tate-kanban') || r.features.includes('big-fascia') || r.features.includes('screen'))) jpSigns(geo, wins, b, r, fp, z0, fh, Math.min(top, body[0].b)); // (up the front face as far as it runs: not past a setback or the slant plane's first step)
     // a car nosed in to a Japanese house's car bay or on its paved front (type.carportUnder,
     // type.frontPad: furniture.js dress d.drive): a kei wagon most often, a hatchback where it fits
     if ((type.carportUnder || type.frontPad) && !b._sec && !lowDetail && MB.vehicles && MB.furniture) parkedAtHome(geo, b, type, zG);
@@ -5716,6 +5850,8 @@
   //   'big-fascia'   a pachinko parlour's front: a lit band across the whole front over the ground
   //                  floor, a bright border round it.
   const signBoards = new Map();
+  const screens = new Map(); // building id -> its video screen {w, h, z, end, at} (V3.screens: tests)
+  V3.screens = () => [...screens.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
   V3.signBoards = () => [...signBoards.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
   const JSIGN = [0xd8302a, 0xf0c020, 0x2a6ab8, 0xf4f2ea, 0x2a2c30, 0x3a9a5a, 0xe86a20, 0xc83a8a, 0x1aa0b0, 0xf4f2ea];
   function jpSigns(geo, wins, b, r, fp, z0, fh, top) {
@@ -5747,6 +5883,34 @@
       const a0 = F.at(uT, out0), a1 = F.at(uT, out1);
       signBoards.set(b.id, { a: a0, b: a1, z0: z1, z1: z2 }); // (V3.signBoards: tests check them against poles)
     }
+    // a big video screen high on the front (feature 'screen'): at the end of the front nearer the
+    // street's junction (the corner a scramble crossing is on), else the end the board is not at;
+    // 16:9, in a dark frame, a picture and a caption band lit on it
+    let scr = null;
+    if (feats.includes('screen') && nF >= 4 && F.len >= 7) {
+      let sEnd = tate ? 1 - end : 0;
+      if (!tate && seg) {
+        const nodes = [seg.from, seg.to].map((id) => R.node(id)).filter((n) => n && R.segsAt(n.id).length >= 3);
+        const a0 = F.at(0, 0), a1 = F.at(F.len, 0), dn = (c) => Math.min(...nodes.map((n) => Math.hypot(n.x - c[0], n.y - c[1])));
+        if (nodes.length) sEnd = dn(a1) < dn(a0) ? 1 : 0;
+      }
+      const zA = z0 + fh * 2 + 0.3, zB = zTop - 0.4;
+      let w = Math.min(F.len - 1.4, 5 + rng() * 8), h = w * 0.5625;
+      if (h > zB - zA) { h = zB - zA; w = h / 0.5625; }
+      if (h >= 2.4 && w >= 4) {
+        const u = sEnd ? F.len - 0.7 - w / 2 : 0.7 + w / 2, zc = zB - h / 2;
+        F.box(u, 0.12, zc, w / 2 + 0.25, h / 2 + 0.25, 0.12, col(0x1e2024));
+        const SCR = [0x3ab0e8, 0xf04a7a, 0xf0d040, 0x6ad06a, 0xf4f2ea, 0xe86a20, 0x8a5ad8];
+        const sk = () => SCR[Math.floor(rng() * SCR.length)];
+        face(u, 0.26, zc, w, h, F.nx, F.ny, sk(), 0x101214);
+        // the picture on it: a block to one side and a caption band across the foot
+        const pw = w * (0.35 + rng() * 0.2), side = rng() < 0.5 ? -1 : 1;
+        face(u + side * (w / 2 - pw / 2 - w * 0.05), 0.3, zc + h * 0.08, pw, h * 0.62, F.nx, F.ny, sk(), sk());
+        face(u, 0.3, zc - h * 0.36, w * 0.9, h * 0.14, F.nx, F.ny, sk(), sk());
+        scr = { u0: u - w / 2 - 0.4, u1: u + w / 2 + 0.4, z0: zc - h / 2 - 0.4, z1: zc + h / 2 + 0.4 };
+        screens.set(b.id, { w, h, z: zc, end: sEnd, at: F.at(u, 0.26), nx: F.nx, ny: F.ny });
+      }
+    }
     if (feats.includes('floor-signs')) {
       for (let f = 1; f < nF; f++) {
         const zc = z0 + fh * f + fh * 0.8;
@@ -5757,6 +5921,7 @@
         const lo = tate && !end ? 1.3 : 0.4, hi = tate && end ? F.len - 1.3 : F.len - 0.4;
         if (hi - lo < w) continue;
         const u = lo + w / 2 + rng() * (hi - lo - w), kk = pick();
+        if (scr && zc + 0.4 > scr.z0 && zc - 0.4 < scr.z1 && u + w / 2 > scr.u0 && u - w / 2 < scr.u1) continue; // (not over the screen)
         F.box(u, 0.06, zc, w / 2, 0.36, 0.06, steel);
         face(u, 0.09, zc, w - 0.1, 0.62, F.nx, F.ny, kk, kk === 0xf4f2ea ? 0xd8302a : 0xf4f2ea);
       }
@@ -9047,7 +9212,7 @@
         }
       }
       const wired = poles.filter((p) => p.wires);
-      for (let i = 0; i < wired.length - 1; i++) span(solid, wired[i], wired[i + 1], wire, wired[i].jp ? JP_WIRES : undefined);
+      for (let i = 0; i < wired.length - 1; i++) if (!wired[i + 1].breakBefore) span(solid, wired[i], wired[i + 1], wire, wired[i].jp ? JP_WIRES : undefined);
       if (wired.length && wired[0].jp) {
         if (!lotsBySeg) lotsBySeg = jpLots();
         dropWires(solid, wired, lotsBySeg.get(seg.id) || [], wire);

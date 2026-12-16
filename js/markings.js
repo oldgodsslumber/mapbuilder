@@ -130,6 +130,71 @@
   }
   M.paint = paintMark;
 
+  // ---- the scramble crossing (TOKYO_PACKS_PLAN.md phase 3b) ---------------------------------
+  // A junction's node.scramble: a zebra across every arm just outside the junction, a stop line
+  // behind each, and where four arms meet two diagonal zebras corner to corner across the middle.
+  // M.scramble(nodeId) -> {walks: [{a, b, w}], stops: [{a, b}], diagonals} in map metres or null;
+  // a walk's stripes lie across a->b (you walk from a to b), 0.55 m wide every 1.1 m, w long.
+  M.scramble = function (nodeId, force) {
+    const node = R.node(nodeId);
+    if (!node || !(node.scramble || force)) return null;
+    const arms = R.junction(nodeId).filter((a) => !R.isRamp(a.seg));
+    if (arms.length < 3) return null;
+    arms.sort((p, q) => Math.atan2(p.dir[1], p.dir[0]) - Math.atan2(q.dir[1], q.dir[0]));
+    const left = (a) => [-a.dir[1], a.dir[0]];
+    // the corner between arm i and the next one round: arm i's left kerb meets the next one's right
+    const corner = (A, Bm) => {
+      const la = left(A), lb = left(Bm), p = [node.x + la[0] * A.half, node.y + la[1] * A.half], q = [node.x - lb[0] * Bm.half, node.y - lb[1] * Bm.half];
+      const den = A.dir[0] * Bm.dir[1] - A.dir[1] * Bm.dir[0];
+      if (Math.abs(den) < 1e-3) return p; // (straight on: no corner to speak of)
+      const tt = ((q[0] - p[0]) * Bm.dir[1] - (q[1] - p[1]) * Bm.dir[0]) / den;
+      return [p[0] + A.dir[0] * tt, p[1] + A.dir[1] * tt];
+    };
+    const cs = arms.map((A, i) => corner(A, arms[(i + 1) % arms.length]));
+    const out = { walks: [], stops: [], diagonals: 0 };
+    arms.forEach((A, i) => {
+      const g = R.geo(A.seg), la = left(A);
+      const reach = (c) => (c[0] - node.x) * A.dir[0] + (c[1] - node.y) * A.dir[1];
+      const s = Math.max(0, reach(cs[i]), reach(cs[(i - 1 + arms.length) % arms.length])) + 2.2;
+      if (s + 4 > g.len) return;
+      const p = [node.x + A.dir[0] * s, node.y + A.dir[1] * s];
+      out.walks.push({ a: [p[0] - la[0] * A.half, p[1] - la[1] * A.half], b: [p[0] + la[0] * A.half, p[1] + la[1] * A.half], w: 3, seg: A.seg.id });
+      // the stop line, on the half traffic comes in on (in the segment's own frame)
+      const t = R.type(A.seg), ss = A.end ? g.len - (s + 2.6) : s + 2.6, f = G.polyAt(g.poly, g.cum, ss), dir = A.end ? 1 : -1;
+      const [o0, o1] = M.stopSpan(t, A.half, dir), nx = -f.ty, ny = f.tx;
+      out.stops.push({ a: [f.x + nx * o0, f.y + ny * o0], b: [f.x + nx * o1, f.y + ny * o1] });
+    });
+    if (arms.length === 4) for (const [i, j] of [[0, 2], [1, 3]]) {
+      const a = cs[i], b = cs[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 8) continue;
+      const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, inset = 1.6;
+      out.walks.push({ a: [a[0] + ux * inset, a[1] + uy * inset], b: [b[0] - ux * inset, b[1] - uy * inset], w: 3, diagonal: true });
+      out.diagonals++;
+    }
+    return out;
+  };
+  // the zebra of one walk as quads [[x, y] x 4]: stripes across a->b
+  M.zebra = function (wk) {
+    const l = Math.hypot(wk.b[0] - wk.a[0], wk.b[1] - wk.a[1]), ux = (wk.b[0] - wk.a[0]) / (l || 1), uy = (wk.b[1] - wk.a[1]) / (l || 1), vx = -uy * wk.w / 2, vy = ux * wk.w / 2, out = [];
+    const n = Math.max(1, Math.floor((l + 0.55) / 1.1)), t0 = (l - (n * 1.1 - 0.55)) / 2;
+    for (let k = 0; k < n; k++) {
+      const s0 = t0 + k * 1.1, s1 = s0 + 0.55, P = (s, sg) => [wk.a[0] + ux * s + vx * sg, wk.a[1] + uy * s + vy * sg];
+      out.push([P(s0, -1), P(s1, -1), P(s1, 1), P(s0, 1)]);
+    }
+    return out;
+  };
+  function paintScramble(ctx, nodeId, color, force) {
+    const L = M.scramble(nodeId, force);
+    if (!L) return;
+    ctx.fillStyle = color || V.COLORS.white;
+    ctx.strokeStyle = color || V.COLORS.white;
+    for (const wk of L.walks) for (const q of M.zebra(wk)) { ctx.beginPath(); q.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); }
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([]);
+    for (const st of L.stops) { ctx.beginPath(); ctx.moveTo(st.a[0], st.a[1]); ctx.lineTo(st.b[0], st.b[1]); ctx.stroke(); }
+  }
+  M.paintScramble = paintScramble;
+
   V.addLayer({
     id: 'markings', name: 'Markings', order: 65,
     draw(ctx) {
@@ -141,6 +206,7 @@
         if (!seg || !G.boxOverlap(G.bbox(R.geo(seg).poly, 12), b)) continue;
         paintMark(ctx, m);
       }
+      for (const nd of D.list(R.NODES)) if (nd.scramble && nd.x > b[0] - 30 && nd.x < b[2] + 30 && nd.y > b[1] - 30 && nd.y < b[3] + 30) paintScramble(ctx, nd.id);
       V.screenSpace(ctx);
     },
   });
@@ -299,6 +365,7 @@
         speed: 'Click a road to set its speed limit · Shift+click returns it to the road type default',
         lanes: this.node ? 'Click an arriving lane (dot), then click leaving lanes (squares) to allow or forbid them' : 'Click an intersection to edit which lanes connect through it',
         erase: 'Click a marking to remove it',
+        scramble: 'Click an intersection to paint a scramble crossing over it (zebras on every arm and corner to corner); click it again to take it off',
       }[T.opts.markKind];
     },
     pickSeg(ev) {
@@ -353,6 +420,7 @@
       this.shift = ev.shift;
       if (kind === 'erase') this.hover = { mark: this.pickMark(ev) };
       else if (kind === 'lanes') this.hover = { lane: this.laneHit(ev), node: V.editable('roads') ? R.hitNode(ev.x, ev.y, 14 / V.cam.zoom) : null };
+      else if (kind === 'scramble') this.hover = { node: V.editable('roads') ? R.hitNode(ev.x, ev.y, 14 / V.cam.zoom) : null };
       else this.hover = { hit: this.pickSeg(ev) };
       if (this.drag && this.hover.hit && this.hover.hit.seg.id === this.drag.seg) this.drag.to = this.hover.hit.s / (R.geo(this.hover.hit.seg).len || 1);
     },
@@ -362,6 +430,12 @@
       if (kind === 'erase') {
         const m = this.pickMark(ev);
         if (m) D.transact('Remove marking', () => D.remove(MARKS, m.id));
+        return;
+      }
+      if (kind === 'scramble') {
+        const n = V.editable('roads') ? R.hitNode(ev.x, ev.y, 14 / V.cam.zoom) : null;
+        if (!n || R.segsAt(n.id).length < 3) return MB.ui.toast('Pick an intersection where three or more roads meet.');
+        D.transact(n.scramble ? 'Remove scramble crossing' : 'Paint scramble crossing', () => D.update(R.NODES, n.id, { scramble: n.scramble ? null : true }));
         return;
       }
       if (kind === 'lanes') {
@@ -420,7 +494,7 @@
     },
     subbar() {
       const ui = MB.ui;
-      const kinds = [['crosswalk', 'Crosswalk'], ['stop', 'Stop line'], ['arrow', 'Turn arrow'], ['parking', 'Parking'], ['speed', 'Speed limit'], ['lanes', 'Lane connections'], ['erase', 'Erase']];
+      const kinds = [['crosswalk', 'Crosswalk'], ['scramble', 'Scramble crossing'], ['stop', 'Stop line'], ['arrow', 'Turn arrow'], ['parking', 'Parking'], ['speed', 'Speed limit'], ['lanes', 'Lane connections'], ['erase', 'Erase']];
       const out = [ui.group(kinds.map(([id, name]) => ui.optChip(name, 'markKind', id, name)))];
       if (T.opts.markKind === 'arrow') out.push(ui.group(M.ARROWS.map((a) => ui.optChip(a.glyph, 'markArrow', a.id, a.name))));
       if (T.opts.markKind === 'speed') out.push(ui.group([15, 20, 25, 30, 35, 45, 55, 65].map((v) => ui.optChip(String(v), 'markSpeed', v, v + ' mph'))));
@@ -469,6 +543,18 @@
         if (h.mark && D.get(MARKS, h.mark.id)) {
           V.worldSpace(ctx);
           paintMark(ctx, h.mark, V.COLORS.danger);
+          V.screenSpace(ctx);
+        }
+        return;
+      }
+      if (kind === 'scramble') {
+        T.drawNodes(ctx, R, 'roads');
+        const n = h.node && R.node(h.node.id);
+        if (n && R.segsAt(n.id).length >= 3) {
+          V.worldSpace(ctx);
+          ctx.globalAlpha = 0.75;
+          paintScramble(ctx, n.id, n.scramble ? V.COLORS.danger : V.COLORS.accent, true);
+          ctx.globalAlpha = 1;
           V.screenSpace(ctx);
         }
         return;
