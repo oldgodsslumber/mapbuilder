@@ -1623,6 +1623,103 @@
     }
     return out;
   };
+  // American street furniture (US_CLOSE_DETAIL_PLAN.md phase B): what stands on a sidewalk in any
+  // pack that is not Japanese. [{k, x, y, nx, ny, s, side, i}], (nx, ny) pointing from the piece
+  // to the road. k:
+  //   'hydrant'  at the kerb near each corner, then every ~100 m, alternating sides (any street
+  //              with a sidewalk or a grass strip);
+  //   'trash'    a can at the kerb end of each corner of a shopping or office side;
+  //   'newsbox'  a cluster of two to four boxes at one corner of a shopping side (n, seed: their
+  //              colours), their fronts to the sidewalk;
+  //   'mailbox'  a blue collection box at the other corner of some shopping sides;
+  //   'meter'    parking meters every 6.5 m along the kerb of a shopping side with parking.
+  // Nothing in a driveway, at a utility pole, a lamp post or a street tree, on a bridge, under a
+  // monorail station or on another road's carriageway.
+  const propCache = new Map();
+  F.streetPropsOn = function (seg) {
+    const t = R.type(seg);
+    if (t.service || t.ring || t.surface === 'dirt' || t.noCars) return [];
+    const pack = MB.zones && B ? B.biome(MB.zones.streetPack(seg.id)) || {} : {};
+    if (B && B.leftHandPack && B.leftHandPack(pack)) return []; // (the Japanese packs have their own)
+    const d = R.dims(seg, t);
+    if (!(d.sidewalk > 0 || d.verge > 0)) return [];
+    const g = R.geo(seg);
+    const zs = D.list('zones').filter((z) => z.segment === seg.id);
+    const sig = version + '|' + d.roadway + '|' + d.sidewalk + '|' + d.verge + '|' + (pack.id || '') + '|' + zs.map((z) => z.use + z.side + (z.from || 0) + (z.to || 1)).join(',');
+    const c = propCache.get(seg.id);
+    if (c && c.g === g && c.t === t && c.sig === sig) return c.out;
+    const out = streetProps(seg, t, d, g, zs, pack.id || '');
+    propCache.set(seg.id, { g, t, sig, out });
+    return out;
+  };
+  // a hydrant's paint by city: [body, bonnet and caps] (red with a white top, nationwide)
+  const HYDRANT = [[/^nyc-/, 0x8f9498, 0x2c3a2e], [/^sf-/, 0xe8e4d8, 0x3a6ab8], [/^(la-|sd-|lv-|hnl-|desert-)/, 0xe0b62a, 0xe0b62a], [/^chi-/, 0xc23a2c, 0xe0b62a], [/^dc-/, 0xc23a2c, 0xa8aaa6]];
+  function streetProps(seg, t, d, g, zs, packId) {
+    const hyd = (HYDRANT.find(([re]) => re.test(packId)) || [0, 0xc0302a, 0xece8e0]).slice(1);
+    const t0 = V.roadTrim(seg, seg.from, g.len) + 3.5, t1 = g.len - (V.roadTrim(seg, seg.to, g.len) + 3.5);
+    if (t1 - t0 < 4) return [];
+    const rng = U.mulberry32(B.hash('street-props|' + seg.id));
+    const kerb = d.roadway / 2, walkIn = kerb + d.verge; // (the sidewalk starts at walkIn)
+    const shopSide = (side) => {
+      const own = zs.filter((z) => z.side === side);
+      return own.length > 0 && own.filter((z) => z.use === 'commercial' || z.use === 'office').length * 2 >= own.length;
+    };
+    const cuts = F.cutsOn(seg.id);
+    const poles = F.polesOn(seg), trees = MB.treegen && MB.treegen.forSeg ? MB.treegen.forSeg(seg) : [];
+    const onGround = MB.levels && MB.levels.groundTest(seg);
+    const box = G.bbox(g.poly, d.total / 2 + 2);
+    const others = D.list(R.SEGS).filter((o) => o.id !== seg.id && G.boxOverlap(box, R.geo(o).bbox));
+    const onRoad = (x, y) => others.some((o) => G.nearestOnPoly(R.geo(o).poly, x, y).d < R.dims(o).roadway / 2 + 0.8);
+    const monoKeep = MB.rail && MB.rail.monorailStation ? D.list('rail.stations').map((st) => MB.rail.monorailStation(st)).filter(Boolean).flatMap((L) => L.keepOut) : [];
+    const out = [];
+    // a spot at s on a side, off metres from the centre line, if it is clear (r: the piece's reach)
+    const place = (k, s, side, off, r, extra) => {
+      if (s < t0 || s > t1) return null;
+      if (cuts.some((c) => c.side === side && Math.abs(c.s - s) < 2.4 + r)) return null;
+      if (onGround && !onGround(s)) return null;
+      const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * side, ny = p.tx * side, x = p.x + nx * off, y = p.y + ny * off;
+      if (poles.some((q) => Math.hypot(q.x - x, q.y - y) < 0.7 + r)) return null;
+      if (trees.some((q) => Math.hypot(q.x - x, q.y - y) < 0.75 + r)) return null;
+      if (out.some((q) => Math.hypot(q.x - x, q.y - y) < (q.r || 0.3) + r + 0.15)) return null;
+      if (others.length && onRoad(x, y)) return null;
+      if (monoKeep.some((pg) => G.pointInPoly(pg, x, y))) return null;
+      const o = Object.assign({ k, x, y, nx: -nx, ny: -ny, s, side, r, tx: p.tx * side, ty: p.ty * side }, extra || {});
+      out.push(o);
+      return o;
+    };
+    // slid along the street (by up to `reach` metres, away from the corner) to the nearest clear spot
+    const slide = (k, s, side, off, r, dir, reach, extra) => {
+      for (let j = 0; j <= reach; j += 0.6) { const o = place(k, s + dir * j, side, off, r, extra); if (o) return o; }
+      return null;
+    };
+    const hydOff = kerb + (d.verge > 0 ? Math.min(0.7, d.verge * 0.5) : 0.55);
+    const binOff = walkIn + (d.verge > 0 ? 0.45 : 0.6);
+    // the hydrants: one at a corner, then down the street every ~100 m, side to side
+    const side0 = rng() < 0.5 ? 1 : -1, nH = Math.max(1, Math.round((t1 - t0) / 100));
+    for (let i = 0; i < nH; i++) {
+      const s = nH === 1 ? t0 + 1.5 : t0 + 1.5 + ((t1 - t0 - 3) * i) / (nH - 1);
+      slide('hydrant', s, i % 2 ? -side0 : side0, hydOff, 0.3, i === nH - 1 && nH > 1 ? -1 : 1, 12, { body: hyd[0], cap: hyd[1] });
+    }
+    for (const side of [1, -1]) {
+      if (!shopSide(side)) continue;
+      // a can at each corner
+      slide('trash', t0 + 0.6, side, binOff, 0.33, 1, 10);
+      slide('trash', t1 - 0.6, side, binOff, 0.33, -1, 10);
+      // the newspaper boxes at one corner, the mailbox at the other
+      const lo = rng() < 0.5, n = 2 + Math.floor(rng() * 3);
+      // (at the other corner if this one is crowded)
+      const nseed = Math.floor(rng() * 1e6);
+      if (t1 - t0 > 16 && !slide('newsbox', lo ? t0 + 3.2 : t1 - 3.2, side, binOff + 0.05, 0.3 + n * 0.27, lo ? 1 : -1, 14, { n, seed: nseed })) slide('newsbox', lo ? t1 - 3.2 : t0 + 3.2, side, binOff + 0.05, 0.3 + n * 0.27, lo ? -1 : 1, 14, { n, seed: nseed });
+      if (t1 - t0 > 24 && rng() < 0.6) slide('mailbox', lo ? t1 - 3.4 : t0 + 3.4, side, binOff, 0.36, lo ? -1 : 1, 8);
+      // meters along the kerb where cars park on this side
+      // (both sides: with parking down one only, which side it is turns on the way traffic keeps)
+      if (d.parkSides === 2 && d.parkStyle === 'parallel' && t1 - t0 > 20) {
+        let i = 0;
+        for (let s = t0 + 7; s < t1 - 7; s += 6.5) place('meter', s, side, kerb + 0.42, 0.14, { i: i++ });
+      }
+    }
+    return out;
+  }
   // Ishiganto (Okinawa): where a street ends at a T, a small inscribed stone set in the wall or the
   // lot's edge across the road from it, facing straight down the street that ends there (spirits
   // travel in straight lines and break on it). Only where the stem street's pack has

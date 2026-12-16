@@ -1067,7 +1067,231 @@
     }
   }
 
-  const DRAW = { vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry };
+  // ---- American street furniture (furniture.js streetPropsOn) ----------------------------------------
+  // o: {x, y, z (the ground), nx, ny (to the road), tx, ty (along it), ...}
+  const sFrame = (m, o) => frame([o.x, o.y, o.z], [o.tx, o.ty], [o.nx, o.ny]).use(m);
+  // a fire hydrant: the flange and its bolts, the barrel with a ring top and bottom, the bonnet with
+  // the pentagon operating nut, two hose nozzles at the sides and the big pumper nozzle to the road,
+  // each with its cap, nut and chain
+  function hydrant(m, o) {
+    const F = sFrame(m, o), { P, T, N } = F, k = lin(o.body), kc = lin(o.cap), iron = lin(0x3a3c3e);
+    revolve(m, P(0, 0, 0), UP, [[0, 0.17], [0.05, 0.17], [0.05, 0.13], [0.07, 0.12]], 16, shade(k, 0.85), [false, true]); // the flange
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; tube(m, P(Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0.05), P(Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0.07), 0.012, 6, iron); }
+    revolve(m, P(0, 0, 0.07), UP, [[0, 0.115], [0.04, 0.115], [0.045, 0.105], [0.4, 0.1], [0.405, 0.12], [0.44, 0.12]], 16, k, [false, false]); // the barrel
+    revolve(m, P(0, 0, 0.51), UP, [[0, 0.125], [0.03, 0.125], [0.06, 0.11], [0.1, 0.075], [0.13, 0.03], [0.135, 0.001]], 16, kc, [true, false]); // the bonnet
+    tube(m, P(0, 0, 0.62), P(0, 0, 0.68), 0.03, 5, kc); // the operating nut
+    const nozzle = (dir, r, len, z) => {
+      const a = add(P(0, 0, z), dir, 0.08), b = add(a, dir, len);
+      tube(m, a, b, r, 12, k, r, [false, false]);
+      tube(m, b, add(b, dir, 0.012), r + 0.012, 12, shade(k, 0.9)); // its collar
+      revolve(m, add(b, dir, 0.012), dir, [[0, r + 0.008], [0.05, r + 0.008], [0.055, r - 0.01]], 12, kc, [false, true]); // the cap
+      tube(m, add(b, dir, 0.065), add(b, dir, 0.085), r * 0.5, 5, kc); // its nut
+      // the chain hanging from the cap to the barrel
+      const c0 = add(add(b, dir, 0.02), UP, -r), c1 = add(add(P(0, 0, z - 0.1), dir, 0.1), UP, 0);
+      for (let j = 0; j < 4; j++) { const q = add(add(c0, sub(c1, c0), j / 4), UP, -0.03 * Math.sin((j / 4) * Math.PI)); ring(m, q, unit(cross(dir, UP)), 0.01, 0.0025, 6, iron); }
+    };
+    nozzle(T, 0.04, 0.06, 0.38);
+    nozzle(T.map((x) => -x), 0.04, 0.06, 0.38);
+    nozzle(N, 0.06, 0.05, 0.34);
+  }
+  // a city litter can: a domed lid with its slot, a ring of steel slats round a dark liner, hoops
+  function trash(m, o) {
+    const F = sFrame(m, o), { P, N } = F, k = lin(0x2a4232), dk = lin(0x141816);
+    revolve(m, P(0, 0, 0), UP, [[0, 0.24], [0.06, 0.25], [0.84, 0.25]], 14, dk, [false, false]); // the liner
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2, r = [Math.cos(a), Math.sin(a), 0], t = [-Math.sin(a), Math.cos(a), 0];
+      rbox(m, add(P(0, 0, 0.45), r, 0.275), t, 0.022, r, 0.006, UP, 0.4, 0.002, k); // a slat
+    }
+    for (const z of [0.06, 0.45, 0.84]) revolve(m, P(0, 0, z - 0.02), UP, [[0, 0.29], [0.04, 0.29]], 18, shade(k, 1.1), [false, false]); // the hoops
+    revolve(m, P(0, 0, 0.86), UP, [[0, 0.3], [0.03, 0.3], [0.1, 0.25], [0.16, 0.14], [0.19, 0.001]], 18, k, [true, false]); // the lid
+    rbox(m, add(P(0, 0, 0.93), N, -0.22), [-N[1], N[0], 0], 0.12, unit([-N[0], -N[1], 0.9]), 0.004, unit(cross([-N[1], N[0], 0], [-N[0], -N[1], 0.9])), 0.045, 0.01, dk); // the slot
+    tube(m, P(0, 0, 1.05), P(0, 0, 1.08), 0.03, 8, shade(k, 1.1)); // the knob
+  }
+  // newspaper and free-paper boxes side by side, fronts to the sidewalk: each on its pedestal, a
+  // sloped top, a window with the paper behind it, the coin box, the handle, a coloured header
+  const NEWSK = [0xc23a2c, 0x2f5fa8, 0xe8e4d8, 0x3a8a4a, 0xe0b62a, 0x2a2c30, 0xd8742a].map(lin);
+  function newsbox(m, o) {
+    const F = sFrame(m, o), { box } = F, steel = lin(0x6a6e72), paper = lin(0xe8e4da), glass = lin(0x1e2a30);
+    for (let j = 0; j < o.n; j++) {
+      const u = (j - (o.n - 1) / 2) * 0.52, k = NEWSK[(o.seed + j * 3) % NEWSK.length], tall = (o.seed + j) % 3 === 0;
+      const h = tall ? 0.62 : 0.48, zb = 0.34;
+      box(u, 0, zb + h / 2, 0.23, 0.2, h / 2, 0.012, k); // the body
+      box(u, 0.03, zb + h + 0.03, 0.235, 0.17, 0.03, 0.01, shade(k, 0.85)); // the sloped top (stepped)
+      box(u, -0.2, zb + h - 0.06, 0.2, 0.006, 0.045, 0.003, shade(k, 0.7)); // the header band
+      box(u, -0.202, zb + h * 0.48, 0.18, 0.004, h * 0.26, 0.004, glass); // the window
+      box(u - 0.02, -0.198, zb + h * 0.46, 0.13, 0.003, h * 0.2, 0, paper); // the paper behind it
+      for (let l = 0; l < 4; l++) box(u - 0.02, -0.2, zb + h * 0.56 - l * 0.035, 0.1, 0.002, 0.006, 0, lin(0x6a6a6a)); // its headline
+      box(u + 0.15, -0.205, zb + h - 0.13, 0.05, 0.012, 0.05, 0.006, steel); // the coin box
+      box(u, -0.215, zb + 0.06, 0.08, 0.012, 0.012, 0.006, steel); // the pull handle
+      box(u, 0, zb - 0.015, 0.2, 0.17, 0.015, 0.004, steel); // the plate under it
+      tube(m, F.P(u, 0, 0), F.P(u, 0, zb - 0.03), 0.035, 8, steel); // the pedestal
+      box(u, 0, 0.012, 0.13, 0.13, 0.012, 0.004, steel); // its foot
+    }
+  }
+  // a blue collection box: four legs, the box with its rounded top, the pull-down chute, a placard
+  function mailbox(m, o) {
+    const F = sFrame(m, o), { P, T, N, box } = F, k = lin(0x23438a), dk = lin(0x1c2024), white = lin(0xe8e6e0);
+    for (const u of [-0.21, 0.21]) for (const d of [-0.19, 0.19]) box(u, d, 0.1, 0.03, 0.03, 0.1, 0.006, dk); // the legs
+    box(0, 0, 0.6, 0.26, 0.24, 0.4, 0.015, k); // the box
+    revolve(m, P(-0.26, 0, 1.0), T, [[0, 0.24], [0.52, 0.24]], 12, k, [false, false], Math.PI, Math.PI * 2); // the rounded top (basis(T)'s v points down)
+    for (const s of [-1, 1]) for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI, b = ((i + 1) / 12) * Math.PI;
+      m.tri(P(s * 0.26, 0, 1.0), P(s * 0.26, Math.cos(a) * 0.24, 1.0 + Math.sin(a) * 0.24), P(s * 0.26, Math.cos(b) * 0.24, 1.0 + Math.sin(b) * 0.24), T.map((x) => x * s), shade(k, 0.94)); // its end
+    }
+    box(0, -0.245, 0.95, 0.18, 0.02, 0.08, 0.01, shade(k, 0.85)); // the chute's pull-down door
+    box(0, -0.27, 0.98, 0.06, 0.012, 0.012, 0.006, dk); // its handle
+    box(0, -0.245, 0.62, 0.14, 0.004, 0.09, 0.004, white); // the placard
+    for (let l = 0; l < 3; l++) box(0, -0.25, 0.66 - l * 0.035, 0.1, 0.002, 0.006, 0, lin(0x606468));
+    box(0, -0.245, 0.3, 0.2, 0.004, 0.12, 0.006, shade(k, 0.8)); // the collection door
+    tube(m, add(P(0.12, -0.25, 0.3), N, 0), add(P(0.12, -0.27, 0.3), N, 0), 0.018, 8, lin(0xb8bcc0)); // its lock
+  }
+  // a parking meter: the post, the head's housing with its domed windows both ways, coin slot,
+  // card slot and the little display
+  function meter(m, o) {
+    const F = sFrame(m, o), { P, N, box } = F, grey = lin(0x5a5e62), head = lin(0x6e747c), glass = lin(0x2a3640);
+    tube(m, P(0, 0, 0), P(0, 0, 1.02), 0.032, 10, grey);
+    revolve(m, P(0, 0, 0), UP, [[0, 0.07], [0.03, 0.06], [0.05, 0.035]], 10, grey, [false, true]); // its foot
+    box(0, 0, 1.06, 0.06, 0.06, 0.04, 0.01, grey); // the collar
+    box(0, 0, 1.24, 0.1, 0.075, 0.15, 0.03, head); // the housing
+    revolve(m, P(0, 0, 1.38), UP, [[0, 0.09], [0.04, 0.07], [0.06, 0.001]], 12, head, [false, false]); // the cap
+    for (const s of [-1, 1]) {
+      const c = add(P(0, 0, 1.3), N, s * 0.078);
+      revolve(m, c, N.map((x) => x * s), [[0, 0.06], [0.015, 0.055], [0.025, 0.03], [0.028, 0.001]], 12, glass, [false, false]); // a domed window
+      box(0.04, s * 0.078, 1.17, 0.025, 0.006, 0.012, 0.002, lin(0x1a1c1e)); // the coin slot
+      box(-0.035, s * 0.078, 1.17, 0.03, 0.006, 0.008, 0.002, lin(0x1a1c1e)); // the card slot
+      box(0, s * 0.077, 1.12, 0.045, 0.004, 0.02, 0, lin(0x8ab88a)); // the display
+    }
+    if (o.i % 4 === 1) box(0, -0.085, 1.3, 0.05, 0.002, 0.04, 0, lin(0xd83a2a)); // an expired flag
+  }
+
+  // ---- American fronts (view3d.js usFront, windowAcs, roofUnits) ------------------------------------
+  // a sidewalk A-frame: two framed boards leaning together, hinged at the top, their faces to the
+  // passers-by (along the wall), a chalkboard or a white board with lines of lettering on each
+  function aframe(m, o) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { P, T, N } = F, r = (j) => hash1(o.seed + j * 7.13);
+    const wood = lin(r(1) < 0.6 ? 0x6a4a30 : 0x1e2022), chalk = r(2) < 0.7, slate = chalk ? lin(0x1e2824) : lin(0xf0eee8); // (a chalkboard, or a white board in marker)
+    const CH = [0xf2f0e8, 0xf2d24a, 0xf28a8a, 0x8ad0f2, 0xa8e08a].map(lin), H = 0.92, spread = 0.2;
+    for (const s of [-1, 1]) {
+      const top = P(0, 0, H), foot = P(s * spread, 0, 0), up = unit(sub(top, foot)), nrm = unit(cross(N, up)), out = nrm[0] * T[0] * s + nrm[1] * T[1] * s < 0 ? nrm.map((x) => -x) : nrm;
+      const C = add(foot, sub(top, foot), 0.5), L = Math.hypot(...sub(top, foot)) / 2;
+      // the frame: two stiles and the rails
+      for (const e of [-1, 1]) rbox(m, add(C, N, e * 0.27), N, 0.025, up, L, out, 0.014, 0.004, wood);
+      for (const e of [-1, 1]) rbox(m, add(C, up, e * (L - 0.03)), N, 0.25, up, 0.03, out, 0.014, 0.004, wood);
+      const face = add(C, out, 0.006);
+      rbox(m, add(face, up, 0.02), N, 0.245, up, L - 0.07, out, 0.004, 0, slate); // the board
+      // the lettering: a header line, then lines of smaller words, a price or a doodle
+      const lines = 3 + Math.floor(r(3 + s) * 3);
+      for (let l = 0; l < lines; l++) {
+        const k = l === 0 ? (chalk ? CH[1 + Math.floor(r(4 + s) * 4)] : lin(0xc83a32)) : chalk ? CH[0] : lin(0x2a2c30), w = l === 0 ? 0.18 : 0.08 + r(5 + l + s) * 0.1;
+        rbox(m, add(add(face, out, 0.006), up, L - 0.16 - l * 0.1), N, w, up, l === 0 ? 0.022 : 0.011, out, 0.002, 0, k);
+      }
+      if (r(9 + s) < 0.5) ring(m, add(add(add(face, out, 0.006), up, -L + 0.2), N, 0.12), out, 0.05, 0.006, 10, CH[2]); // a doodle
+    }
+    tube(m, P(0, -0.27, H), P(0, 0.27, H), 0.012, 6, lin(0x6a6e72)); // the hinge
+    for (const e of [-1, 1]) tube(m, P(-spread * 0.45, e * 0.27, 0.42), P(spread * 0.45, e * 0.27, 0.42), 0.004, 4, lin(0x8a8e92)); // the stays
+  }
+  // a cafe's bistro table and its two chairs: a round top on a pedestal and foot, cane-coloured seats
+  // on bent legs, the backs a hoop with slats; a cup, a little vase or a menu card on some tables
+  function cafe(m, o) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { P, T, N } = F, r = (j) => hash1(o.seed + j * 5.71);
+    const metal = lin(r(1) < 0.5 ? 0x1e2022 : 0x3a4a3a), top = lin(r(2) < 0.5 ? 0xece8e0 : 0x8a8e92), cane = lin(r(3) < 0.5 ? 0xb88a58 : 0x8a5a3a);
+    revolve(m, P(0, 0, 0), UP, [[0, 0.22], [0.02, 0.2], [0.05, 0.05], [0.7, 0.03], [0.72, 0.06]], 14, metal, [false, false]); // the foot and pedestal
+    revolve(m, P(0, 0, 0.72), UP, [[0, 0.3], [0.03, 0.3]], 20, top, [true, true]); // the top
+    if (r(4) < 0.4) { revolve(m, P(0.06, 0.05, 0.75), UP, [[0, 0.03], [0.07, 0.04]], 10, lin(0xf4f2ea), [true, false]); revolve(m, P(0.06, 0.05, 0.75), UP, [[0, 0.06], [0.006, 0.06]], 12, lin(0xf4f2ea), [true, true]); } // a cup and saucer
+    else if (r(4) < 0.7) { revolve(m, P(-0.05, 0, 0.75), UP, [[0, 0.025], [0.08, 0.03], [0.12, 0.012], [0.14, 0.015]], 8, lin(0x8ab0c8), [true, false]); tube(m, P(-0.05, 0, 0.85), P(-0.04, 0.01, 0.95), 0.004, 4, lin(0x3a6a2a)); disc(m, P(-0.04, 0.01, 0.95), UP, 0.02, 6, lin(0xd84a4a)); } // a little vase
+    for (const s of [-1, 1]) {
+      const c = P(s * 0.55, 0, 0), cu = (u, d, z) => add(add(add(c, T, u * s), N, d), UP, z);
+      revolve(m, cu(0, 0, 0.44), UP, [[0, 0.2], [0.035, 0.2]], 16, cane, [true, true]); // the seat
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
+        tube(m, cu(ca * 0.15, sa * 0.15, 0.44), cu(ca * 0.2, sa * 0.2, 0), 0.012, 5, metal); // a leg
+      }
+      ring(m, cu(0, 0, 0.18), UP, 0.17, 0.007, 12, metal); // the leg ring
+      // the back: a hoop behind the seat, three slats down to it
+      for (let i = 0; i <= 8; i++) {
+        const a0 = Math.PI * (0.2 + (0.6 * i) / 8), a1 = Math.PI * (0.2 + (0.6 * (i + 1)) / 8);
+        if (i < 8) tube(m, cu(Math.sin(a0) * 0.2, Math.cos(a0) * 0.2, 0.84), cu(Math.sin(a1) * 0.2, Math.cos(a1) * 0.2, 0.84), 0.012, 5, metal);
+      }
+      for (const a of [0.2, 0.8]) tube(m, cu(Math.sin(Math.PI * a) * 0.2, Math.cos(Math.PI * a) * 0.2, 0.84), cu(Math.sin(Math.PI * a) * 0.19, Math.cos(Math.PI * a) * 0.19, 0.44), 0.012, 5, metal);
+      for (const a of [0.38, 0.5, 0.62]) rbox(m, cu(Math.sin(Math.PI * a) * 0.2, Math.cos(Math.PI * a) * 0.2, 0.64), unit(add(T.map((x) => x * Math.cos(Math.PI * a) * -s), N.map((x) => x * Math.sin(Math.PI * a)))), 0.025, unit(add(T.map((x) => x * Math.sin(Math.PI * a) * s), N.map((x) => x * Math.cos(Math.PI * a)))), 0.006, UP, 0.18, 0.003, cane);
+    }
+  }
+  // a window air conditioner from the street: its back half out over the sill, the condenser fins
+  // in a frame, louvred sides, the ribbed top; the pleated side panels filling the sash either side,
+  // the sash pulled down on it, the bracket under it; a drip stain down the wall below on some
+  function winac(m, o) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { box } = F, k = o.col, dark = lin(0x3a3c3e), fin = lin(0x7a7e80);
+    box(0, 0.09, 0.21, 0.31, 0.29, 0.2, 0.012, k); // the case
+    box(0, 0.382, 0.21, 0.27, 0.004, 0.16, 0.003, dark); // the coil's well
+    for (let j = 0; j < 22; j++) box(-0.26 + j * 0.0248, 0.386, 0.21, 0.004, 0.004, 0.155, 0, fin); // the fins
+    for (let j = 0; j < 3; j++) box(0, 0.388, 0.1 + j * 0.11, 0.27, 0.004, 0.004, 0, shade(k, 0.85)); // the guard bars
+    for (const s of [-1, 1]) for (let j = 0; j < 6; j++) box(s * 0.312, 0.08 + j * 0.05, 0.27, 0.004, 0.018, 0.006, 0, shade(k, 0.7)); // side louvres
+    for (let j = 0; j < 4; j++) box(0, 0.08 + j * 0.07, 0.412, 0.29, 0.012, 0.003, 0, shade(k, 1.05)); // the ribs on top
+    // the pleated panels out to the window's jambs, the sash rail resting on top
+    const half = Math.max(0.33, (o.ww || 0.8) / 2 - 0.02);
+    if (half > 0.34) for (const s of [-1, 1]) {
+      const u0 = s * 0.31, u1 = s * half, n = Math.max(2, Math.round(Math.abs(u1 - u0) / 0.035));
+      for (let j = 0; j < n; j++) box(u0 + ((u1 - u0) * (j + 0.5)) / n, -0.02 + (j % 2) * 0.008, 0.2, Math.abs(u1 - u0) / n / 2, 0.006, 0.19, 0, lin(j % 2 ? 0xe8e6e0 : 0xd0cec8));
+    }
+    box(0, -0.03, 0.43, half, 0.025, 0.025, 0.004, lin(0xe8e4dc)); // the sash's bottom rail
+    for (const s of [-1, 1]) {
+      // the bracket: a strut from the wall up under the case's outer edge, a rail along under it
+      const a = F.P(s * 0.24, 0.0, -0.32), b = F.P(s * 0.24, 0.32, -0.005);
+      tube(m, a, b, 0.012, 4, dark);
+      box(s * 0.24, 0.17, -0.01, 0.015, 0.17, 0.008, 0, dark);
+    }
+    if (o.s % 3 === 0) box(0.2, 0.002, -0.5, 0.05, 0.002, 0.45, 0, shade(lin(0x6a6050), 0.8)); // a drip stain
+  }
+  // a rooftop unit: on its curb; a packaged unit has the condenser coil down one long side behind a
+  // guard, two fans on top at that end, service panels with handles, the fresh-air hood at the other
+  // end, the conduit and the yellow gas pipe down to the roof; a condensing unit is a cube of coils
+  // with one big fan on top
+  function rtu(m, o) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { P, T, N, box } = F, k = o.col, dark = lin(0x2a2c2e), fin = lin(0x6a6e70);
+    const fan = (u, d, z, R) => {
+      const c = P(u, d, z);
+      disc(m, add(c, UP, 0.004), UP, R, 18, lin(0x161718));
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + (o.s || 0), rr = add(T.map((x) => x * Math.cos(a)), N.map((x) => x * Math.sin(a))); rbox(m, add(add(c, UP, 0.03), rr, R * 0.5), rr, R * 0.4, unit(cross(UP, rr)), R * 0.18, UP, 0.004, 0, lin(0x8a8e92)); }
+      for (const f of [0.35, 0.6, 0.85, 1]) ring(m, add(c, UP, 0.05), UP, R * f, 0.005, 18, shade(k, 0.6));
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4, rr = add(T.map((x) => x * Math.cos(a)), N.map((x) => x * Math.sin(a))); tube(m, add(add(c, UP, 0.05), rr, 0.04), add(add(c, UP, 0.05), rr, R), 0.005, 4, shade(k, 0.6)); }
+      revolve(m, c, UP, [[0, R + 0.02], [0.05, R + 0.02]], 18, shade(k, 0.9), [false, false]); // its shroud
+    };
+    if (o.kind === 'cond') {
+      box(0, 0, 0.08, 0.66, 0.66, 0.08, 0.01, dark); // the curb
+      box(0, 0, 0.62, 0.6, 0.6, 0.46, 0.02, k);
+      for (const [a, b] of [[T, N], [N, T]]) for (const s of [-1, 1]) {
+        const c = add(P(0, 0, 0.6), b, s * 0.602);
+        rbox(m, c, a, 0.5, b, 0.004, UP, 0.36, 0, dark);
+        for (let j = 0; j < 26; j++) rbox(m, add(add(c, b, s * 0.004), a, -0.48 + j * 0.0384), a, 0.004, b, 0.003, UP, 0.35, 0, fin);
+      }
+      fan(0, 0, 1.08, 0.42);
+      return;
+    }
+    box(0, 0, 0.08, 0.95, 0.68, 0.08, 0.01, dark); // the curb
+    box(0, 0, 0.61, 0.85, 0.6, 0.45, 0.02, k); // the cabinet
+    box(0, 0, 1.075, 0.86, 0.61, 0.015, 0.006, shade(k, 1.05)); // the top's lip
+    // the coil down the long side at the condenser end, behind a wire guard
+    box(0.35, 0.602, 0.6, 0.45, 0.004, 0.36, 0, dark);
+    for (let j = 0; j < 30; j++) box(-0.08 + j * 0.029, 0.606, 0.6, 0.004, 0.003, 0.35, 0, fin);
+    for (let j = 0; j < 5; j++) box(0.35, 0.612, 0.3 + j * 0.15, 0.45, 0.003, 0.003, 0, shade(k, 0.7));
+    fan(0.42, 0.26, 1.09, 0.28);
+    fan(0.42, -0.3, 1.09, 0.28);
+    // the service panels with their handles, on the other long side and the end
+    for (const u of [-0.6, -0.15, 0.3]) { box(u, -0.602, 0.6, 0.2, 0.004, 0.38, 0.003, shade(k, 0.95)); box(u + 0.14, -0.612, 0.6, 0.012, 0.01, 0.05, 0.004, lin(0x8a8e92)); }
+    // the fresh-air hood at the far end: a slanted cover with louvres
+    const h0 = P(-0.87, 0, 0.75);
+    rbox(m, add(h0, T, -0.1), T, 0.1, N, 0.4, UP, 0.18, 0.01, shade(k, 0.9));
+    for (let j = 0; j < 4; j++) rbox(m, add(add(h0, T, -0.205), UP, -0.12 + j * 0.08), T, 0.004, N, 0.36, UP, 0.012, 0, dark);
+    // the conduit and the gas pipe: down the cabinet's side, across the roof on blocks
+    tube(m, P(-0.5, -0.61, 0.85), P(-0.5, -0.61, 0.16), 0.014, 6, lin(0x8a8e92));
+    const g0 = P(-0.3, -0.63, 0.5), g1 = P(-0.3, -0.63, 0.06), g2 = P(-0.3, -1.6, 0.06);
+    tube(m, g0, g1, 0.02, 6, lin(0xe0b62a));
+    tube(m, g1, g2, 0.02, 6, lin(0xe0b62a));
+    for (const d of [-1.0, -1.5]) box(-0.3, d, 0.02, 0.06, 0.08, 0.02, 0.006, lin(0x3a3a3a)); // its blocks
+  }
+
+  const DRAW = { vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu };
+  const STREET = { hydrant, trash, newsbox, mailbox, meter };
   const geometry = (THREE, m) => {
     if (!m.count) return null;
     const g = new THREE.BufferGeometry();
@@ -1087,6 +1311,17 @@
       f(m, o, Math.hypot(o.x - x, o.y - y));
       count(o.k);
     }
+    // an American street's hydrants, cans, news boxes, mailboxes and meters
+    const Fu = MB.furniture, Rd = MB.roads;
+    if (Fu && Fu.streetPropsOn && Rd && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
+      const bb = Rd.geo(seg).bbox;
+      if (!bb || bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8) continue;
+      for (const o of Fu.streetPropsOn(seg)) {
+        if (Math.hypot(o.x - x, o.y - y) > R) continue;
+        STREET[o.k](m, Object.assign({ z: H.meshGroundAt(o.x, o.y) }, o));
+        count(o.k);
+      }
+    }
     if (H.platformsNear) for (const o of H.platformsNear()) if (platform(m, o, x, y, R)) count('platform');
     if (H.tracksNear) for (const T of H.tracksNear()) { const n = track(m, T, x, y, R); if (n) st.sleepers = (st.sleepers || 0) + n; }
     const Rl = MB.rail;
@@ -1103,5 +1338,5 @@
     return geometry(THREE, m);
   };
   CP.stats = null;
-  CP._test = { Mesh, rbox, revolve, tube, disc, ring, prism, vending, canBin, ac, crossing, car, signal, blade, duct, track, portal };
+  CP._test = { hydrant, trash, newsbox, mailbox, meter, Mesh, rbox, revolve, tube, disc, ring, prism, vending, canBin, ac, crossing, car, signal, blade, duct, track, portal };
 })();
