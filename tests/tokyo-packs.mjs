@@ -266,8 +266,9 @@ const mig = await W(() => {
     types: lib.buildingTypes.filter((t) => (t.fills || []).some((f) => packs.includes(f.biome))).length,
     want: d.buildingTypes.filter((t) => (t.fills || []).some((f) => packs.includes(f.biome))).length,
     presets: lib.autoZonePresets.filter((p) => packs.includes(p.biome)).length,
+    wantPresets: d.autoZonePresets.filter((p) => packs.includes(p.biome)).length, wantPacks: packs.length,
   };
 });
-check('an older map gets the Tokyo packs, their types (the recycled warehouse too) and presets', mig.version >= 66 && mig.packs === 2 && mig.types === mig.want && mig.presets === 8, mig);
+check('an older map gets the Tokyo packs, their types (the recycled warehouse too) and presets', mig.version >= 66 && mig.packs === mig.wantPacks && mig.types === mig.want && mig.presets === mig.wantPresets, mig);
 
 await t.done();

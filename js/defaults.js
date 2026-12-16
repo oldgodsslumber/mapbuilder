@@ -2530,6 +2530,86 @@
   );
   // shared with Residential: the police box, the clinic, the recycled warehouse
   also('tky-shitamachi', [['jp-konbini', 'commercial/low:1'], ['jp-koban', 'office/low:1,commercial/low:0.5'], ['tkr-clinic', 'commercial/medium:1'], ['warehouse', 'industrial/high:1']]);
+  // ---- Tokyo Station Fronts (TOKYO_PACKS_PLAN.md phase 3) ----
+  // The sub-centres round the big terminals: a forest of narrow 6-12 storey buildings on the old
+  // plots, each a different height and colour, every floor of a mixed-tenant (zakkyo) building a
+  // different bar, clinic, karaoke or restaurant with its own sign, tall sign boards up the corners
+  // (tate-kanban), alleys of tiny two-storey bars under lanterns (yokocho), pachinko parlours,
+  // department-store terminals and the glass towers of the redevelopments. Heights under the
+  // plan's cap table. Generic: no real building, brand or business.
+  biomes.push({
+    id: 'tky-ekimae', name: 'Tokyo Station Fronts', color: '#c8a0a8',
+    lots: {
+      residential: { estate: [14, 20], low: [7, 13], medium: [10, 16], high: [40, 45] },
+      commercial: { low: [5, 15], medium: [9, 18], high: [40, 45] },
+      office: { low: [7, 15], medium: [12, 20], high: [45, 50] },
+      industrial: { low: [8, 15], medium: [15, 20], high: [25, 30] },
+    },
+    wallColors: W('@jp-tile:4,#ecebe6:3,#8a8d90:2,#2a2c2e:1.5,#c84a3a:0.4,#e3b52a:0.4,#2f6db3:0.4'),
+    wallMaterials: W('tile-cladding:4,metal-panel:3,glass:3,concrete:2,alc-panel:2,stucco,fiber-cement,jp-plaster-timber:0.3,jp-cedar-board:0.3'),
+    roofTypes: W('flat:9,shed,gable:0.5,irimoya:0.2'), roofColors: W('@galvalume:2,#3a3d42:2,@ibushi'),
+    roofMaterials: W('membrane:6,standing-seam-metal:2,kawara'),
+    windowStyles: W('sliding-sash:3,ribbon:3,curtain-wall:3,small-punched:2,storefront:1.5,jp-lattice:0.3'),
+    trimColors: W('#9aa0a4:3,@dark-trim:2,#2a2c2e:2'),
+    treeSpecies: W('ginkgo:3,zelkova:3,london-plane:2,hanamizuki'),
+    frontFence: { share: 0.1, styles: [['block-wall-low', 2], ['hedge-ikegaki', 1]] },
+    backFence: { share: 0.4, styles: [['block-wall', 2]] },
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    // grey interlocking pavers with a yellow tactile strip
+    sidewalks: 'pavers',
+    transit: { commuter: 'jp-private', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', platform: 132, station: 'jp-station-small' },
+  });
+  const TKE = PF('tky-ekimae');
+  // a building to the street wall to wall, as every station-front block is
+  const EROW = { streetWall: true, flush: true, setbacks: { front: 0, side: 0, rear: 1 }, driveway: 0, yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]] };
+  const TKE_BARS = W('izakaya:3,ramen:2,karaoke:2,takeout,salon,phones');
+  buildingTypes.push(
+    // residential estate: the old garden house left behind the station, the design-apartment house
+    T(Object.assign({ id: 'tke-garden-house', jpGarden: 'traditional', name: 'Old garden house behind the station (Tokyo)', fills: TKE('residential/estate:3'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 3, side: 1.5, rear: 4 }, minWidth: 9, maxWidth: 11, minDepth: 9, maxDepth: 11, roofTypes: ['irimoya', 'hip'], roofMaterials: ['kawara'], windowStyles: ['jp-lattice', 'jp-shoji', 'sliding-sash'], wallMaterials: ['jp-plaster-timber', 'stucco'], trimColors: W('#4a3a30:2,@dark-trim'), frontFence: { share: 1, styles: [['hedge-ikegaki', 2], ['block-wall-low', 1]] } }, JHOUSE, { yardTrees: [1, 2], odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.6 } })),
+    T(Object.assign({ id: 'tke-design-flats', name: 'Small design-apartment house (Tokyo)', fills: TKE('residential/estate:2'), floors: [3, 3], floorHeight: 3.0, setbacks: { front: 2, side: 1, rear: 2 }, minWidth: 9, maxWidth: 11, minDepth: 10, maxDepth: 12, roofTypes: ['flat'], windowStyles: ['picture', 'ribbon'], wallMaterials: ['concrete', 'metal-panel'], wallColors: W('#c9c7c2:3,#ecebe6,#3a3c3e') }, JBLOCK, { odds: { wallAc: 0.8, bikeRack: 0.5 } })),
+    // residential low: the three-storey house on a back lane (the skinny house and the apato are recycled)
+    T(Object.assign({ id: 'tke-backlane-house', name: 'Three-storey house on a back lane (Tokyo)', fills: TKE('residential/low:4'), floors: [3, 3], floorHeight: 2.9, setbacks: { front: 0.5, side: 0.5, rear: 1 }, minWidth: 5.5, maxWidth: 6.5, minDepth: 8, maxDepth: 11, roofTypes: ['flat', 'shed'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'stucco', 'alc-panel'] }, JHOUSE, { setbacks: { front: 0.5, side: 0.5, rear: 1 }, frontPad: false, odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.9, bikeRack: 0.4, dryingDeck: 0.2 } })),
+    // residential medium: the one-room mansion, flats over shops
+    T(Object.assign({ id: 'tke-one-room', name: 'One-room mansion (Station Fronts)', slant: { road: 1.25 }, fills: TKE('residential/medium:4'), floors: [5, 10], floorHeight: 3.0, minWidth: 7, maxWidth: 9, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], windowStyles: ['sliding-sash'], wallMaterials: ['tile-cladding', 'alc-panel'], wallColors: W('@jp-tile:3,#ecebe6:2,#8a8d90') }, JBLOCK, { setbacks: { front: 0.5, side: 0.5, rear: 1 }, odds: { jpBalconies: 1, laundry: 0.6, bikeRack: 0.8, wallAc: 0.5 } })),
+    T(Object.assign({ id: 'tke-flats-over-shops', name: 'Flats over shops (Station Fronts)', slant: { road: 1.5 }, character: 'shop', trades: TKE_BARS, unitWidth: 5, fills: TKE('residential/medium:2,commercial/medium:0.5'), floors: [6, 12], floorHeight: 3.0, minWidth: 9, maxWidth: 10, minDepth: 13, maxDepth: 16, roofTypes: ['flat'], windowStyles: ['sliding-sash', 'storefront'], wallMaterials: ['tile-cladding', 'concrete'] }, EROW, { odds: { jpBalconies: 1, laundry: 0.5, floorSigns: 0.4, wallAc: 0.5 } })),
+    // residential high: the tower mansion over its shop podium (the arterial mansion is recycled)
+    T(Object.assign({ id: 'tke-tower-mansion', name: 'Tower mansion over a shop podium (Tokyo)', bigLot: true, minLot: [36, 40], stepBack: true, tiers: [[0.1, 4]], fills: TKE('residential/high:3'), floors: [30, 45], floorHeight: 3.2, setbacks: { front: 3, side: 3, rear: 4 }, minWidth: 28, maxWidth: 34, minDepth: 28, maxDepth: 34, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'sliding-sash'], wallMaterials: ['concrete', 'glass', 'tile-cladding'], wallColors: W('#d8d4ca:3,#ecebe6:2,#8a8d90') }, { driveway: 0, yardTrees: [2, 4], notch: 0, porchKinds: [['door', 1]], odds: { jpBalconies: 1, laundry: 0 } })),
+    // commercial low: the pencil building, the yokocho bar row, the ramen shop
+    T(Object.assign({ id: 'tke-pencil', name: 'Pencil building (Station Fronts)', character: 'shop', trades: TKE_BARS, fills: TKE('commercial/low:5,commercial/medium:1'), floors: [5, 6], floorHeight: 3.4, minWidth: 5, maxWidth: 7, minDepth: 11, maxDepth: 14, roofTypes: ['flat'], windowStyles: ['sliding-sash', 'small-punched', 'storefront'], wallMaterials: ['tile-cladding', 'metal-panel', 'alc-panel'] }, EROW, { odds: { floorSigns: 0.95, tateKanban: 0.85, wallAc: 0.9, roofSign: 0.3 } })),
+    T(Object.assign({ id: 'tke-yokocho', name: 'Yokocho bar row (Tokyo)', character: 'restaurant', trades: W('izakaya:3,ramen'), rowHouse: true, fills: TKE('commercial/low:3'), floors: [2, 2], floorHeight: 2.6, minWidth: 3, maxWidth: 4, minDepth: 7, maxDepth: 9, roofTypes: ['shed', 'gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['jp-lattice', 'small-punched'], wallMaterials: ['corrugated-metal', 'jp-cedar-board', 'stucco'], wallColors: W('#3a3430:2,#8a8f93,#5a4a3a,@mortar') }, EROW, { odds: { noren: 1, chochin: 0.9, wallAc: 0.5 } })),
+    T(Object.assign({ id: 'tke-ramen', name: 'Ramen and standing-soba shop (Tokyo)', character: 'restaurant', trades: W('ramen'), fills: TKE('commercial/low:2'), floors: [2, 3], floorHeight: 3.2, minWidth: 5, maxWidth: 6.5, minDepth: 10, maxDepth: 13, roofTypes: ['flat'], windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['tile-cladding', 'stucco'] }, EROW, { odds: { noren: 1, vending: 0.5, wallAc: 0.8 } })),
+    // commercial medium: the zakkyo building, the taller pencil, the pachinko parlour, the business hotel
+    T(Object.assign({ id: 'tke-zakkyo', name: 'Mixed-tenant (zakkyo) building (Tokyo)', slant: { road: 1.5 }, character: 'shop', trades: TKE_BARS, fills: TKE('commercial/medium:5'), floors: [7, 12], floorHeight: 3.4, minWidth: 8, maxWidth: 12, minDepth: 13, maxDepth: 17, roofTypes: ['flat'], windowStyles: ['sliding-sash', 'ribbon', 'storefront'], wallMaterials: ['tile-cladding', 'metal-panel', 'concrete'] }, EROW, { odds: { floorSigns: 1, tateKanban: 0.9, wallAc: 0.8, roofSign: 0.4 } })),
+    T(Object.assign({ id: 'tke-tall-pencil', name: 'Tall pencil building (Station Fronts)', character: 'shop', trades: TKE_BARS, fills: TKE('commercial/medium:3'), floors: [7, 10], floorHeight: 3.4, minWidth: 6, maxWidth: 8, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], windowStyles: ['sliding-sash', 'small-punched', 'storefront'], wallMaterials: ['tile-cladding', 'metal-panel', 'alc-panel', 'glass'] }, EROW, { odds: { floorSigns: 0.95, tateKanban: 0.9, wallAc: 0.9, roofSign: 0.3 } })),
+    T(Object.assign({ id: 'tke-pachinko', name: 'Pachinko parlour (Tokyo)', character: 'shop', trades: W('pachinko'), bigLot: true, fills: TKE('commercial/medium:1.2'), floors: [2, 3], floorHeight: 4.5, minWidth: 16, maxWidth: 18, minDepth: 16, maxDepth: 20, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'tile-cladding'], wallColors: W('#ecebe6:2,#2a2c2e,#c84a3a') }, EROW, { odds: { bigFascia: 1, roofSign: 0.9, bikeRack: 0.6 } })),
+    T(Object.assign({ id: 'tke-business-hotel', name: 'Business hotel (Station Fronts)', character: 'hotel', fills: TKE('commercial/medium:1.5'), floors: [9, 12], floorHeight: 3.0, minWidth: 9, maxWidth: 11, minDepth: 15, maxDepth: 18, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['tile-cladding', 'alc-panel'], wallColors: W('#ecebe6:2,@jp-tile:2,#8a8d90') }, EROW)),
+    // commercial high: the department-store terminal (low, and with its tower), the big discount store, the glass fashion tower
+    T(Object.assign({ id: 'tke-terminal', name: 'Department-store terminal (Tokyo)', character: 'shop', trades: W('fashion:2,general'), bigLot: true, fills: TKE('commercial/high:3'), floors: [8, 12], floorHeight: 4.6, setbacks: { front: 2, side: 0, rear: 2 }, minWidth: 30, maxWidth: 36, minDepth: 26, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['ribbon', 'storefront', 'small-punched'], wallMaterials: ['stone', 'tile-cladding'], wallColors: W('#d8d0c0:3,@jp-tile:2,#b8b0a0') }, EROW, { setbacks: { front: 2, side: 0, rear: 2 }, odds: { roofSign: 1 } })),
+    T(Object.assign({ id: 'tke-terminal-tower', name: 'Terminal with an office and hotel tower (Tokyo)', character: 'shop', trades: W('fashion:2,general'), bigLot: true, minLot: [36, 40], stepBack: true, tiers: [[0.25, 6]], fills: TKE('commercial/high:1.5'), floors: [30, 45], floorHeight: 4.2, setbacks: { front: 2, side: 0, rear: 2 }, minWidth: 30, maxWidth: 36, minDepth: 26, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'stone', 'tile-cladding'] }, EROW, { setbacks: { front: 2, side: 0, rear: 2 } })),
+    T(Object.assign({ id: 'tke-big-store', name: 'Electronics and discount store (Tokyo)', character: 'shop', trades: W('electronics'), bigLot: true, fills: TKE('commercial/high:2'), floors: [7, 9], floorHeight: 4.2, minWidth: 22, maxWidth: 28, minDepth: 22, maxDepth: 28, roofTypes: ['flat'], windowStyles: ['small-punched', 'storefront'], wallMaterials: ['metal-panel', 'tile-cladding'] }, EROW, { odds: { floorSigns: 1, tateKanban: 0.8, bigFascia: 0.7, roofSign: 1 } })),
+    T(Object.assign({ id: 'tke-fashion-tower', name: 'Glass shopping tower (Tokyo)', character: 'shop', trades: W('fashion'), bigLot: true, fills: TKE('commercial/high:2'), floors: [10, 14], floorHeight: 4.4, minWidth: 22, maxWidth: 28, minDepth: 22, maxDepth: 28, roofTypes: ['flat'], windowStyles: ['curtain-wall'], wallMaterials: ['glass'] }, EROW, { odds: { roofSign: 0.6 } })),
+    // office low: the small office over a shop (the koban is shared)
+    T(Object.assign({ id: 'tke-small-office', name: 'Small office over a shop (Station Fronts)', character: 'office', fills: TKE('office/low:4'), floors: [5, 8], floorHeight: 3.4, minWidth: 6, maxWidth: 8, minDepth: 11, maxDepth: 14, roofTypes: ['flat'], windowStyles: ['sliding-sash', 'ribbon', 'storefront'], wallMaterials: ['tile-cladding', 'metal-panel'] }, EROW, { odds: { floorSigns: 0.6, tateKanban: 0.3, wallAc: 0.8 } })),
+    // office medium: the mid-rise office, the cram school and clinic tower
+    T(Object.assign({ id: 'tke-office', name: 'Mid-rise office (Station Fronts)', character: 'office', slant: { road: 1.5 }, fills: TKE('office/medium:4'), floors: [9, 13], floorHeight: 3.8, minWidth: 11, maxWidth: 16, minDepth: 15, maxDepth: 19, roofTypes: ['flat'], windowStyles: ['ribbon', 'curtain-wall'], wallMaterials: ['metal-panel', 'glass', 'tile-cladding'] }, EROW, { odds: { roofSign: 0.3 } })),
+    T(Object.assign({ id: 'tke-juku', name: 'Cram school and clinic tower (Tokyo)', character: 'office', fills: TKE('office/medium:2'), floors: [7, 10], floorHeight: 3.4, minWidth: 8, maxWidth: 10, minDepth: 13, maxDepth: 16, roofTypes: ['flat'], windowStyles: ['ribbon', 'sliding-sash'], wallMaterials: ['tile-cladding', 'alc-panel'] }, EROW, { odds: { floorSigns: 1, tateKanban: 0.6, roofSign: 0.5 } })),
+    // office high: the superblock office tower, the tower with a hotel on top
+    T(Object.assign({ id: 'tke-office-tower', name: 'Superblock office tower (Tokyo)', character: 'office', bigLot: true, minLot: [40, 45], fills: TKE('office/high:3'), floors: [30, 52], floorHeight: 4.2, setbacks: { front: 8, side: 5, rear: 6 }, minWidth: 30, maxWidth: 36, minDepth: 28, maxDepth: 34, roofTypes: ['flat'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'stone'], wallColors: W('#8a9aa8:2,#b8b4aa:2,#3a4a58,#d8d4ca'), yardTrees: [4, 8] }, { driveway: 0, notch: 0, porchKinds: [['door', 1]] })),
+    T(Object.assign({ id: 'tke-hotel-tower', name: 'Tower with a hotel on top (Tokyo)', character: 'hotel', bigLot: true, minLot: [40, 45], fills: TKE('office/high:2'), floors: [30, 45], floorHeight: 4.0, setbacks: { front: 8, side: 5, rear: 6 }, minWidth: 30, maxWidth: 34, minDepth: 26, maxDepth: 32, roofTypes: ['flat'], windowStyles: ['curtain-wall'], wallMaterials: ['glass', 'stone'], yardTrees: [3, 6] }, { driveway: 0, notch: 0, porchKinds: [['door', 1]] })),
+    // industrial low: the delivery depot in a back street (the car repair garage is recycled)
+    T(Object.assign({ id: 'tke-depot', name: 'Delivery depot in a back street (Tokyo)', character: 'warehouse', fills: TKE('industrial/low:4'), floors: [1, 2], floorHeight: 4.0, setbacks: { front: 2, side: 0.5, rear: 1 }, minWidth: 7, maxWidth: 9, minDepth: 10, maxDepth: 13, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'concrete'] }, JBLOCK, { setbacks: { front: 2, side: 0.5, rear: 1 } })),
+    // industrial medium: the multi-storey car park, the substation / telephone exchange
+    T(Object.assign({ id: 'tke-car-park', name: 'Multi-storey car park (Tokyo)', character: 'warehouse', fills: TKE('industrial/medium:3'), floors: [4, 5], floorHeight: 3.0, setbacks: { front: 2, side: 1, rear: 1 }, minWidth: 14, maxWidth: 16, minDepth: 16, maxDepth: 19, roofTypes: ['flat'], windowStyles: ['ribbon'], wallMaterials: ['concrete'], wallColors: W('#b8b4aa:2,#c9c5bb') }, JBLOCK, { setbacks: { front: 2, side: 1, rear: 1 }, odds: { roofSign: 0.5 } })),
+    T(Object.assign({ id: 'tke-exchange', name: 'Substation and telephone exchange (Tokyo)', character: 'warehouse', fills: TKE('industrial/medium:2'), floors: [3, 4], floorHeight: 4.5, setbacks: { front: 3, side: 1, rear: 2 }, minWidth: 14, maxWidth: 16, minDepth: 15, maxDepth: 18, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['tile-cladding', 'concrete'], wallColors: W('#c9b9a0:2,#b8b4aa') }, JBLOCK, { setbacks: { front: 3, side: 1, rear: 2 } })),
+    // industrial high: the district heating plant, the goods shed, the mechanical parking tower
+    T(Object.assign({ id: 'tke-heating-plant', name: 'District heating plant (Tokyo)', character: 'factory', fills: TKE('industrial/high:2'), floors: [3, 6], floorHeight: 5.0, setbacks: { front: 4, side: 2, rear: 3 }, minWidth: 18, maxWidth: 22, minDepth: 18, maxDepth: 24, roofTypes: ['flat'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['metal-panel', 'concrete'] }, JBLOCK, { setbacks: { front: 4, side: 2, rear: 3 }, odds: { smokestack: 1 } })),
+    T(Object.assign({ id: 'tke-goods-shed', name: 'Rail goods shed (Tokyo)', character: 'warehouse', fills: TKE('industrial/high:2'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 3, side: 2, rear: 2 }, minWidth: 20, maxWidth: 24, minDepth: 12, maxDepth: 15, roofTypes: ['gable', 'flat'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal', 'brick'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 2 } })),
+    T(Object.assign({ id: 'tke-parking-tower', name: 'Mechanical parking tower (Tokyo)', character: 'warehouse', fills: TKE('industrial/high:1.5'), floors: [6, 8], floorHeight: 2.4, setbacks: { front: 2, side: 1, rear: 1 }, minWidth: 7, maxWidth: 8, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel'], wallColors: W('#c9c5bb:2,#8a8d90') }, JBLOCK, { setbacks: { front: 2, side: 1, rear: 1 }, odds: { roofSign: 0.6 } })),
+  );
+  // shared with the other Tokyo packs: the skinny house, the apato, the arterial mansion, the
+  // police box, the convenience store, the clinic, the car repair garage
+  also('tky-ekimae', [['tkr-kyosho', 'residential/low:2'], ['tkr-apato', 'residential/low:1'], ['tkr-arterial-mansion', 'residential/high:2'], ['jp-koban', 'office/low:1'], ['jp-konbini', 'commercial/low:1.5'], ['tkr-clinic', 'office/low:0.5'], ['tkr-garage', 'industrial/low:2']]);
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
@@ -2560,7 +2640,7 @@
   place('West Coast', 'San Francisco', ['sf-rows', 'sf-downtown']);
   place('West Coast', 'San Diego', ['sd-beach', 'sd-downtown']);
   place('Hawaii', 'Honolulu', ['hnl-waikiki', 'hnl-neighborhoods']);
-  place('Kanto', 'Tokyo', ['tky-residential', 'tky-shitamachi'], JP);
+  place('Kanto', 'Tokyo', ['tky-residential', 'tky-shitamachi', 'tky-ekimae'], JP);
   const OWN = { country: '', region: 'Your own packs', city: '' };
   const packPlace = (b) => {
     const own = b && b.place, def = b && packPlaces[b.id];
@@ -2683,6 +2763,10 @@
     { id: 'tks-com-low', name: 'Tokyo Shitamachi · commercial · low (signboard shophouses)', biome: 'tky-shitamachi', use: 'commercial', density: 'low' },
     { id: 'tks-com-medium', name: 'Tokyo Shitamachi · commercial · medium (covered shopping street)', biome: 'tky-shitamachi', use: 'commercial', density: 'medium' },
     { id: 'tks-ind-low', name: 'Tokyo Shitamachi · industrial · low (family workshops)', biome: 'tky-shitamachi', use: 'industrial', density: 'low' },
+    { id: 'tke-com-low', name: 'Tokyo Station Fronts · commercial · low (pencil buildings and yokocho)', biome: 'tky-ekimae', use: 'commercial', density: 'low' },
+    { id: 'tke-com-medium', name: 'Tokyo Station Fronts · commercial · medium (zakkyo buildings)', biome: 'tky-ekimae', use: 'commercial', density: 'medium' },
+    { id: 'tke-com-high', name: 'Tokyo Station Fronts · commercial · high (department-store terminals)', biome: 'tky-ekimae', use: 'commercial', density: 'high' },
+    { id: 'tke-off-high', name: 'Tokyo Station Fronts · office · high (superblock towers)', biome: 'tky-ekimae', use: 'office', density: 'high' },
     { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
   ];
 
@@ -2714,7 +2798,7 @@
     packPlace,
     packGroups,
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
-    tokyoPacks: ['tky-residential', 'tky-shitamachi'],
+    tokyoPacks: ['tky-residential', 'tky-shitamachi', 'tky-ekimae'],
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

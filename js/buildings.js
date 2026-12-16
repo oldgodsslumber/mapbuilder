@@ -1583,6 +1583,12 @@
     greengrocer: [['#2f6a3a', '#f2efe6', '#2f6a3a'], ['#e3a91c', '#2f6a3a', '#2f6a3a']],
     sento: [['#24344a', '#f2efe6', '#24344a'], ['#8a2a20', '#f2efe6', '#8a2a20']],
     izakaya: [['#8a2a20', '#f2e8d0', '#8a2a20'], ['#2a2620', '#e3a91c', '#2a2620']],
+    // the station fronts: bright plastic boards
+    ramen: [['#c8302a', '#f4f2ea', '#c8302a'], ['#f0c020', '#2a2620', '#c8302a'], ['#2a2620', '#f4f2ea', '#2a2620']],
+    pachinko: [['#e8302a', '#f0d020', '#e8302a'], ['#1a50b0', '#f4f2ea', '#e8302a'], ['#f0c020', '#c8302a', '#1a50b0']],
+    karaoke: [['#c83a8a', '#f4f2ea', '#c83a8a'], ['#2a2c30', '#f0c020', '#2a6ab8']],
+    electronics: [['#f0c020', '#c8302a', '#2a2c30'], ['#1a50b0', '#f4f2ea', '#c8302a'], ['#c8302a', '#f4f2ea', '#f0c020']],
+    fashion: [['#2a2c30', '#f4f2ea', '#2a2c30'], ['#f4f2ea', '#2a2c30', '#c8a0a0']],
   };
   B.tradeSign = (b, trade, k) => {
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
@@ -1872,6 +1878,13 @@
     if (od.chochin && roll('chochin') < od.chochin) feats.push('chochin');
     if (od.rojiPots && roll('roji-pots') < od.rojiPots) feats.push('roji-pots');
     if (od.dryingDeck && r.floors >= 2 && roll('drying-deck') < od.dryingDeck) feats.push('drying-deck');
+    // the station fronts (tky-ekimae): a lit sign box on every upper floor, each a different
+    // tenant's; a tall sign board standing out from the front near a corner, tenants' panels stacked
+    // up it (tate-kanban); a pachinko parlour's huge lit fascia; a sign on a frame on the roof
+    if (od.floorSigns && r.floors >= 2 && roll('floor-signs') < od.floorSigns) feats.push('floor-signs');
+    if (od.tateKanban && r.floors >= 3 && roll('tate-kanban') < od.tateKanban) feats.push('tate-kanban');
+    if (od.bigFascia && roll('big-fascia') < od.bigFascia) feats.push('big-fascia');
+    if (od.roofSign && roll('roof-sign') < od.roofSign) feats.push('roof-sign');
     // New Orleans iron: a roofed gallery over the sidewalk on iron columns at the kerb, one deck or
     // two (type.ironGallery 'single' | 'double', odds.ironGallery how often: r.galleryDecks), or else
     // a shallow iron balcony across the front at the second floor (odds.ironBalcony)
@@ -2025,7 +2038,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables', 'quoins', 'front-overhang', 'jp-balconies', 'laundry', 'wall-ac', 'outside-gallery', 'vending', 'bike-rack', 'noren', 'chochin', 'roji-pots', 'drying-deck'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables', 'quoins', 'front-overhang', 'jp-balconies', 'laundry', 'wall-ac', 'outside-gallery', 'vending', 'bike-rack', 'noren', 'chochin', 'roji-pots', 'drying-deck', 'floor-signs', 'tate-kanban', 'big-fascia', 'roof-sign'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };

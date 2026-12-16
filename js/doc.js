@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 69;
+  const VERSION = 70;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -170,6 +170,19 @@
     // takes biome.transit (six-car commuter trains on two narrow-gauge tracks, overhead portals, a
     // line fence, Japanese level crossings, a small station building type). Lines, crossings and
     // stations' platforms are derived, so nothing else moves.
+    // 69 -> 70: the third Tokyo pack (TOKYO_PACKS_PLAN.md phase 3a): Tokyo Station Fronts, its
+    // types and presets, and the shared types it recycles taking its fills. Nothing in the map uses
+    // them yet.
+    69(w) {
+      addPacks(w, MB.defaults.tokyoPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'tky-ekimae' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+    },
     // 68 -> 69: the second Tokyo pack (TOKYO_PACKS_PLAN.md phase 2): Tokyo Shitamachi Lanes, its
     // types and presets, the shared types it recycles taking its fills, and the covered shopping
     // street road type (jp-shotengai). Nothing in the map uses them yet.

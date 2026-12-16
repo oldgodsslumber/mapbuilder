@@ -207,6 +207,9 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   and styles, over the pack's), the `temple-wall` fence (`capRoof`: a tiled cap) and the
   `jp-shotengai` road type (`roadType.arcade`: an arcade roof over the street, view3d
   `arcadeRoof`; `noCars`, so no poles).
+  Tokyo phase 3a (Station Fronts) added the feature odds `floorSigns`, `tateKanban` (kept clear
+  of poles; V3.signBoards lists them for tests), `bigFascia`, `roofSign`, and `biome.sidewalks:
+  'pavers'` (a yellow tactile strip). The 3D view has no night: hours run 6–19.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

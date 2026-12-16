@@ -891,6 +891,25 @@ d. narrow gauge for Tokyo.
      meters, the canal `waterfront` share for the brick warehouse. Test: tests/tokyo-shitamachi.mjs.
 3. **Tokyo Station Fronts**: pencils and zakkyo with `tate-kanban` and `floor-signs`, yokochō,
    pachinko, terminals; the `jp-rc` viaduct and gādoshita shops; the scramble crossing.
+   - **3a built** (save version 70, ?v=326): the pack, its 30 `tke-` types plus the recycled
+     skinny house, apato, arterial mansion, koban, convenience store, clinic and car repair garage,
+     four presets, filed under Japan > Kanto > Tokyo. New: `odds.floorSigns` (a sign box on the
+     front of every upper floor, each a different tenant's colours), `odds.tateKanban` (a tall
+     sign board standing 0.25–1.15 m out from the front near one end, from the first floor to near
+     the roof, a tenant's panel per floor on both faces; it takes whichever end is clear of the
+     street's poles, or is left off), `odds.bigFascia` (a pachinko parlour's lit band across the
+     front), `odds.roofSign` (the hotel's roof sign on any flat-roofed type), `biome.sidewalks:
+     'pavers'` (grey pavers with a yellow tactile strip 0.75 m in from the kerb); trades ramen,
+     pachinko, karaoke, electronics, fashion. Differs from the plan: pencils are 5–6 storeys in
+     commercial low (the cap table's 6 / 24 m) and a `tke-tall-pencil` of 7–10 storeys fills
+     commercial medium; the department-store terminal is two types (`tke-terminal` 8–12 floors,
+     `tke-terminal-tower` 30–45 with the tower stepped back); the mechanical parking tower went to
+     industrial high (its 6–8 storeys are over the low and medium caps); no `centerShare` (it lays
+     out American plazas and malls; the station plaza comes with 3b); the `jp-avenue` lamp is the
+     foundation's wide-road light pole; "lit at night" is not drawn (the 3D view's hours stop at
+     19:00). Test: tests/tokyo-ekimae.mjs.
+   - **3b next**: the `jp-rc` viaduct with gādoshita shops, the station plaza, the scramble
+     crossing and the video screens.
 4. **Tokyo Business Core**: J7 (podium towers), 31 m blocks; the red-brick station and moat.
 5. **Tokyo Bayside & Works**: machi-kōba, logistics with truck ramps, tower mansions, danchi,
    the guideway.

@@ -1382,7 +1382,7 @@
     const geo = new Geo(), lampGeo = new Geo(), tubeGeo = new Geo();
     tunnelPts = [];
     const vergeCol = col(0x59683a);
-    const walk = col(0xa9adb3), brickWalk = col(0x8e5546), yellow = col(0xd8b548), deckCol = col(0x8f9298), green = col(0x56704a), barrier = col(0x9a9da3), white = col(0xe6e6e0);
+    const walk = col(0xa9adb3), brickWalk = col(0x8e5546), paverWalk = col(0x9c9d9a), tactile = col(0xe0b62a), yellow = col(0xd8b548), deckCol = col(0x8f9298), green = col(0x56704a), barrier = col(0x9a9da3), white = col(0xe6e6e0);
     let n = 0;
     // Every road's roadway, so kerbs stop exactly where they would cross another street.
     const segs = D.list(R.SEGS);
@@ -1503,7 +1503,7 @@
         const fine = near.length ? dense(fr, 1, 22) : fr;
         for (const sgn of [1, -1]) {
           const off = sgn * (d.roadway / 2 + d.verge + d.sidewalk / 2), edge = sgn * (d.roadway / 2 + d.verge);
-          const paved = walkKind(si, sgn) === 'brick' ? brickWalk : walk;
+          const wk = walkKind(si, sgn), paved = wk === 'brick' ? brickWalk : wk === 'pavers' ? paverWalk : walk;
           const clear = (a, b) => {
             const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ux = (a.nx + b.nx) / 2, uy = (a.ny + b.ny) / 2;
             const x = mx + ux * off, y = my + uy * off;
@@ -1524,6 +1524,8 @@
           // the back of the sidewalk, down into the grass, and its ends where it stops
           side(geo, fine, TO(sgn), WALK_SKIRT, 0.17, paved, cl);
           caps(geo, fine, KO(sgn), TO(sgn), WALK_SKIRT, 0.17, paved, cl);
+          // (Japanese pavers: a yellow tactile strip along the walk, 0.3 m wide, 0.75 m in from the kerb)
+          if (wk === 'pavers' && d.sidewalk >= 2) strip(geo, fine, sgn > 0 ? KO(1, d.verge + 0.75) : KO(-1, d.verge + 1.05), sgn > 0 ? KO(1, d.verge + 1.05) : KO(-1, d.verge + 0.75), 0.173, tactile, cl);
           if (d.verge > 0) {
             // a kerb stone, then grass up to the sidewalk
             strip(geo, fine, sgn > 0 ? KO(1) : KO(-1, 0.16), sgn > 0 ? KO(1, 0.16) : KO(-1), 0.17, walk, cl);
@@ -4571,6 +4573,7 @@
     if (r.features.includes('vending') && !b._sec) vendingMachines(geo, b, r, fp, zG);
     if (r.features.includes('bike-rack') && !b._sec && !lowDetail) bikeRack(geo, b, r, fp, zG);
     if (r.features.includes('drying-deck') && !b._sec) dryingDeck(geo, b, r, fp, top);
+    if (!b._sec && (r.features.includes('floor-signs') || r.features.includes('tate-kanban') || r.features.includes('big-fascia'))) jpSigns(geo, wins, b, r, fp, z0, fh, top);
     // a car nosed in to a Japanese house's car bay or on its paved front (type.carportUnder,
     // type.frontPad: furniture.js dress d.drive): a kei wagon most often, a hatchback where it fits
     if ((type.carportUnder || type.frontPad) && !b._sec && !lowDetail && MB.vehicles && MB.furniture) parkedAtHome(geo, b, type, zG);
@@ -5704,6 +5707,68 @@
     if (!lowDetail) cyl(geo, at3(fp, fi, ub, d0 + 0.35)[0], at3(fp, fi, ub, d0 + 0.35)[1], z0, z0 + 0.8, 0.22, 8, col(0x2f5fa8), col(0x6a6e72));
   }
   const at3 = (fp, i, u, d) => wallFrame(null, fp, i).at(u, d);
+  // A Tokyo station front's signs (TOKYO_PACKS_PLAN.md phase 3) (sign faces go in wins as solid
+  // role-3 panels, like a hotel's roof sign):
+  //   'floor-signs'  a sign box on the front of every floor above the ground one, near its top,
+  //                  each floor a different tenant's colours;
+  //   'tate-kanban'  a tall board standing out from the front near one end, from the first floor
+  //                  up to near the roof, its tenants' panels stacked up both faces, on a steel frame;
+  //   'big-fascia'   a pachinko parlour's front: a lit band across the whole front over the ground
+  //                  floor, a bright border round it.
+  const signBoards = new Map();
+  V3.signBoards = () => [...signBoards.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
+  const JSIGN = [0xd8302a, 0xf0c020, 0x2a6ab8, 0xf4f2ea, 0x2a2c30, 0x3a9a5a, 0xe86a20, 0xc83a8a, 0x1aa0b0, 0xf4f2ea];
+  function jpSigns(geo, wins, b, r, fp, z0, fh, top) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi), rng = B.rng(b.seed, 'jp-signs'), feats = r.features, steel = col(0x3a3d42);
+    const pick = () => JSIGN[Math.floor(rng() * JSIGN.length)];
+    const face = (u, d, z, w, h, nx, ny, k, frame) => { const c = F.at(u, d); wins.push({ x: c[0], y: c[1], z, w, h, nx, ny, k: col(k), frame: col(frame), solid: true, role: 3 }); };
+    const nF = Math.max(1, r.floors), zTop = Math.min(top - 0.25, z0 + fh * nF - 0.15);
+    // the board stands out over the street: at whichever end is clear of the street's poles
+    const lot = D.get('lots', b.lot), zone = lot && lot.zone && D.get('zones', lot.zone), seg = zone && R.seg(zone.segment);
+    const poles = seg && MB.furniture ? MB.furniture.polesOn(seg) : [];
+    const clearAt = (u) => { const c = F.at(u, 0.7); return !poles.some((q) => Math.hypot(q.x - c[0], q.y - c[1]) < 1.2); };
+    let end = rng() < 0.5 ? 0 : 1;
+    if (!clearAt(end ? F.len - 0.5 : 0.5)) end = 1 - end;
+    const uT = end ? F.len - 0.5 : 0.5;
+    const tate = feats.includes('tate-kanban') && F.len >= 4 && nF >= 3 && clearAt(uT);
+    if (tate) {
+      const z1 = z0 + fh + 0.2, z2 = zTop, out0 = 0.25, out1 = 1.15, dm = (out0 + out1) / 2, hd = (out1 - out0) / 2;
+      F.box(uT, dm, (z1 + z2) / 2, 0.08, (z2 - z1) / 2, hd + 0.04, steel); // the board's body
+      F.box(uT, 0.12, z1 + 0.3, 0.05, 0.05, 0.13, steel); // its brackets to the wall
+      F.box(uT, 0.12, z2 - 0.3, 0.05, 0.05, 0.13, steel);
+      const n = Math.max(2, nF - 1), ph = (z2 - z1) / n;
+      for (let k = 0; k < n; k++) {
+        const kk = pick(), fr = rng() < 0.5 ? 0x2a2c30 : 0xf4f2ea, zc = z1 + ph * (k + 0.5);
+        for (const sd of [-1, 1]) face(uT + sd * 0.05, dm, zc, hd * 2 - 0.08, ph - 0.12, F.tx * sd, F.ty * sd, kk, fr);
+      }
+      F.box(uT, dm, z2 + 0.06, 0.1, 0.06, hd + 0.06, steel); // a cap
+      const a0 = F.at(uT, out0), a1 = F.at(uT, out1);
+      signBoards.set(b.id, { a: a0, b: a1, z0: z1, z1: z2 }); // (V3.signBoards: tests check them against poles)
+    }
+    if (feats.includes('floor-signs')) {
+      for (let f = 1; f < nF; f++) {
+        const zc = z0 + fh * f + fh * 0.8;
+        if (zc + 0.3 > zTop) break;
+        const w = Math.min(F.len - 1.6, 1.2 + rng() * 1.4);
+        if (w < 0.8) continue;
+        // (clear of the tate-kanban's end)
+        const lo = tate && !end ? 1.3 : 0.4, hi = tate && end ? F.len - 1.3 : F.len - 0.4;
+        if (hi - lo < w) continue;
+        const u = lo + w / 2 + rng() * (hi - lo - w), kk = pick();
+        F.box(u, 0.06, zc, w / 2, 0.36, 0.06, steel);
+        face(u, 0.09, zc, w - 0.1, 0.62, F.nx, F.ny, kk, kk === 0xf4f2ea ? 0xd8302a : 0xf4f2ea);
+      }
+    }
+    if (feats.includes('big-fascia')) {
+      const zb = z0 + fh * 0.75, zt = Math.min(zTop, z0 + fh * Math.min(nF, 2) - 0.3), kk = rng() < 0.5 ? 0xe8302a : 0x1a50b0;
+      if (zt - zb > 1) {
+        F.box(F.len / 2, 0.15, (zb + zt) / 2, F.len / 2 - 0.1, (zt - zb) / 2 + 0.12, 0.15, col(0xf0c020));
+        face(F.len / 2, 0.27, (zb + zt) / 2, F.len - 0.6, zt - zb - 0.15, F.nx, F.ny, kk, 0xf0d020);
+      }
+    }
+  }
   // Bicycles parked at the front (feature 'bike-rack'), where furniture.js dress lays them out
   // (d.bikes, in the lot's frame: v toward the house): each nose to the house, or one behind
   // another along it where the front is shallow. A Japanese city bike (mamachari): 26" wheels

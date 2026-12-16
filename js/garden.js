@@ -630,7 +630,8 @@
         // as near the house as it fits: out past the veranda and the back door's steps, or shorter
         // and to one side of them
         let len = Math.min(3.4, hu1 - hu0), lu = (hu0 + hu1) / 2, lv = null;
-        const fits = (cu, cv, cl) => cl > 1.4 && cv < yv1 - 0.35 && okAt(cu - cl / 2, cv, 0.25, 0.1) && okAt(cu + cl / 2, cv, 0.25, 0.1) && free(cu - cl / 2 - 0.2, cu + cl / 2 + 0.2, cv - 0.35, cv + 0.35);
+        // (and no tree anywhere along the line, not only at its two stands)
+        const fits = (cu, cv, cl) => cl > 1.4 && cv < yv1 - 0.35 && okAt(cu - cl / 2, cv, 0.25, 0.1) && okAt(cu + cl / 2, cv, 0.25, 0.1) && free(cu - cl / 2 - 0.2, cu + cl / 2 + 0.2, cv - 0.35, cv + 0.35) && !trees.some((q) => q[0] > cu - cl / 2 - 0.6 && q[0] < cu + cl / 2 + 0.6 && Math.abs(q[1] - cv) < 0.7);
         for (const dv of [0.9, 1.3, 1.8, 2.4]) {
           const cv = be.v1 + dv + (ver ? 0.7 : 0);
           if (fits(lu, cv, len)) { lv = cv; break; }
