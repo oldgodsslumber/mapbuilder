@@ -451,7 +451,7 @@ rows, few signs, underground passages to the station, a moat and stone walls at 
 | Residential estate | **Embassy-style villa in a walled garden** (`tkm-walled-villa`): 2–3 × 3.4, render or stone, hip slate roof, `grand`, 1925–1980 (Bancho/Azabu edge). **Prewar concrete apartment house** (`tkm-dojunkai`, 1926–1934 style): 3 × 3.0, painted concrete, flat, a court (`court`), small windows. |
 | Residential low | **Company housing block** (`tkm-shataku`): 4–6 × 2.9, painted concrete, balconies, 1955–1985. Recycle `tkm-dojunkai`. |
 | Residential medium | **Postwar apartment slab** (`tkm-apartment-slab`): 8–12 × 3.0, white tile, 1965 on. **Serviced residence** (`tkm-serviced`): 10–12 × 3.1, glass and stone, 2000 on. |
-| Residential high | **Luxury residential tower** (`tkm-residence-tower`): 30–45 × 3.4, glass, a hotel-like podium, `minLot`, 2000 on. |
+| Residential high | **Luxury residential tower** (`tkm-residence-tower`): 30–45 × 3.4, glass, a hotel-like podium, `minLot`, 2000 on. Recycle the Station Fronts tower mansion (`tke-tower-mansion`). |
 | Commercial low | **Ground-floor arcade in a 31 m block** (`tkm-arcade-block`): 8 × 3.8 (30.4 m), `streetWall`, granite, `cornice` at 31 m, shops at street level, 1920–1970. **Station-side kiosk row under the viaduct** (shared with `tke-` gādoshita, Transport). |
 | Commercial medium | **Hotel in a 31 m block** (`tkm-classic-hotel`): 8–9 × 3.45, `character: 'hotel'`, stone, 1920–1970. **Shopping arcade over the moat edge**: 4–6 × 4.0, 1960 on. |
 | Commercial high | **Department store on the main street** (`tkm-dept-store`): 8 × 3.8, granite, `cornice`, at 70%, 1930 on. **Podium-tower mixed use** (`tkm-podium-tower-shops`): 30–40 × 4.2 above a 31 m podium (`podium: 31`, J7), shops in the podium, 2002 on. |
@@ -930,8 +930,45 @@ d. narrow gauge for Tokyo.
      roundabout tools (no new code); the screens are a feature on the big types, not tied to a
      scramble node. Test: tests/tokyo-station.mjs.
 4. **Tokyo Business Core**: J7 (podium towers), 31 m blocks; the red-brick station and moat.
+   - **4 built** (save version 72, ?v=328): `tky-marunouchi` with 25 own types and five recycled
+     (station-front ramen bar and car park, the convenience store, the koban, and the tower
+     mansion as a second residential-high type), three presets, filed under Japan > Kanto > Tokyo.
+     J7 is `type.podium` (metres, rounded to whole storeys of the type's floor height),
+     `podiumInset` (default 6), `podiumAll` (set back from every face, not only the front),
+     `podiumMaterials`, `podiumWindows`: on a building of 10+ floors buildings.js resolves
+     `r.podium = {floors, inset, all, wallMaterial, wallColor, windowStyle}` and view3d builds it
+     as two parts, the podium the full footprint in its own stone and windows up to the cut with a
+     roof cap there, the tower the footprint clipped `inset` behind the front wall (or offset in
+     on all sides) above it (V3.podiums lists the cuts for tests). The 31 m blocks are 8 × 3.8 m
+     or 9 × 3.45 m with a cornice, so the street line lands at 30.4–31.1 m; the office podiums top
+     out at 30.8 m, the shopping podiums at 29.4 m (7 × 4.2). Differs from the plan: the lamp is
+     the foundation's `jp-tall` (no new `jp-avenue` lamp); the residential tower's podium is 13 m
+     (4 floors) and set back on every side; the business hotel is not recycled (its storeys break
+     the 9-floor commercial-medium cap); the kiosk row under the viaduct is the 3b gādoshita, not a
+     type; the red-brick station, moat and stone walls wait for landmarks (phase 6). Test:
+     tests/tokyo-business.mjs.
 5. **Tokyo Bayside & Works**: machi-kōba, logistics with truck ramps, tower mansions, danchi,
    the guideway.
+   - **5 built** (save version 73, ?v=328): `tky-bayside` with 22 own types and six recycled
+     (the skinny house, the danchi walk-up and the apato, the convenience store, the pachinko
+     parlour, the koban), three presets, filed under Japan > Kanto > Tokyo, concrete poles. New:
+     `odds.truckRamp` (feature `truck-ramp`): the logistics centre gives up the end of its front
+     (up to 30 m, the building's depth) to a round concrete ramp climbing one turn a floor round a
+     solid core, from the street to the roof, a parapet on its rim and columns at a quarter turn
+     (view3d `truckRamp`, V3.truckRamps for tests). The machi-kōba stand wall to wall on the lane
+     (`streetWall`, `flush`, 6–7 m wide); the sawtooth factory is a `factory` with no stack, so
+     it takes the existing north-light `roof-monitors` (no new `sawtooth` roof type); the
+     incinerator has its stack; the tower mansion stands on a 3-storey podium (J7, `podiumAll`).
+     Differs from the plan: a second office-high type, the bayside hotel tower (20–28 × 4.0),
+     since every Tokyo office tower already built is over the 135 m cap; the waterfront shopping
+     building is a `shop` (the `mall` character lays out an American mall and its parking); the
+     fishing-village house and the shipyard shed are not `waterfront` (that keeps a type to lots
+     running into the water, so they would never build on dry land); no `japanese-black-pine`
+     (it reads as a fir; plane, zelkova, camphor and cherry); the lamp stays the concrete pole's
+     own (no `jp-avenue`); the danchi slab's galleries are balconies (the apato's
+     `outside-gallery` is a two-storey steel walkway); the guideway transit waits for transport
+     extras (phase 6); the trailers at the docks still line the whole front, the ramp's end too.
+     Test: tests/tokyo-bayside.mjs.
 6. **Landmarks and transport extras** (lattice tower, temple gate, forest shrine, twin towers;
    `tokyo` subway entrances, the Japanese train cars, elevated stations), each with its close-level
    version.

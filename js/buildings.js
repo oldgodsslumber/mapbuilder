@@ -1729,6 +1729,18 @@
     // (a type may keep its own paint: a barn is red or white whatever the pack paints its houses)
     r.wallColor = has('wallColor') ? ov.wallColor : B.pick(B.rng(seed, 'wallColor'), (!design && type.wallColors && type.wallColors.length ? type.wallColors.map((v) => (typeof v === 'string' ? { v, w: 1 } : v)) : null) || ownColors || options(biome.wallColors, null, GLOBAL.wallColor));
     r.windowStyle = has('windowStyle') ? ov.windowStyle : B.pick(B.rng(seed, 'windowStyle'), options(biome.windowStyles, design ? null : type.windowStyles, GLOBAL.windowStyle));
+    // A podium tower (TOKYO_PACKS_PLAN.md J7, type.podium: metres): flush to the street up to the
+    // podium height, rounded to whole floors, in its own stone and windows; the tower set back above
+    // it (view3d builds the cut, r.podium: {floors, inset, all, wallMaterial, wallColor, windowStyle})
+    if (!design && type.podium > 0 && r.floors >= 10) {
+      const pf = Math.round(type.podium / (r.height / r.floors)), prng = B.rng(seed, 'podium');
+      if (pf >= 2 && pf < r.floors - 1) {
+        const pm = (type.podiumMaterials || [])[Math.floor(prng() * (type.podiumMaterials || []).length)] || r.wallMaterial;
+        const pc = MC[pm] ? B.pick(prng, MC[pm]) : r.wallColor;
+        const pw = (type.podiumWindows || [])[Math.floor(prng() * (type.podiumWindows || []).length)] || r.windowStyle;
+        r.podium = { floors: pf, inset: type.podiumInset || 6, all: !!type.podiumAll, wallMaterial: pm, wallColor: pc, windowStyle: pw };
+      }
+    }
     // (a type may keep its own trim, type.trimColors: a traditional Japanese house's dark wood)
     r.trimColor = has('trimColor') ? ov.trimColor : B.pick(B.rng(seed, 'trimColor'), !design && type.trimColors && type.trimColors.length ? type.trimColors.map((v) => (typeof v === 'string' ? { v, w: 1 } : v)) : options(biome.trimColors, null, GLOBAL.trimColor));
     // Roof: pick from the overlap, then fit it to the footprint.
@@ -1887,6 +1899,7 @@
     if (od.roofSign && roll('roof-sign') < od.roofSign) feats.push('roof-sign');
     // a big video screen high on the front, at the corner end (phase 3b: the scramble crossings)
     if (od.screen && r.floors >= 4 && roll('screen') < od.screen) feats.push('screen');
+    if (od.truckRamp && r.floors >= 3 && roll('truck-ramp') < od.truckRamp) feats.push('truck-ramp'); // a logistics centre's spiral ramp at one end (view3d truckRamp)
     // New Orleans iron: a roofed gallery over the sidewalk on iron columns at the kerb, one deck or
     // two (type.ironGallery 'single' | 'double', odds.ironGallery how often: r.galleryDecks), or else
     // a shallow iron balcony across the front at the second floor (odds.ironBalcony)
@@ -2040,7 +2053,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables', 'quoins', 'front-overhang', 'jp-balconies', 'laundry', 'wall-ac', 'outside-gallery', 'vending', 'bike-rack', 'noren', 'chochin', 'roji-pots', 'drying-deck', 'floor-signs', 'tate-kanban', 'big-fascia', 'roof-sign', 'screen'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables', 'quoins', 'front-overhang', 'jp-balconies', 'laundry', 'wall-ac', 'outside-gallery', 'vending', 'bike-rack', 'noren', 'chochin', 'roji-pots', 'drying-deck', 'floor-signs', 'tate-kanban', 'big-fascia', 'roof-sign', 'screen', 'truck-ramp'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };

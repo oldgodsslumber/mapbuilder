@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 71;
+  const VERSION = 73;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -170,6 +170,32 @@
     // takes biome.transit (six-car commuter trains on two narrow-gauge tracks, overhead portals, a
     // line fence, Japanese level crossings, a small station building type). Lines, crossings and
     // stations' platforms are derived, so nothing else moves.
+    // 72 -> 73: the fifth Tokyo pack (TOKYO_PACKS_PLAN.md phase 5): Tokyo Bayside & Works, its types
+    // (the logistics centre carries odds.truckRamp), presets, and the shared types it recycles
+    // taking its fills. Nothing in the map uses them yet.
+    72(w) {
+      addPacks(w, MB.defaults.tokyoPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'tky-bayside' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+    },
+    // 71 -> 72: the fourth Tokyo pack (TOKYO_PACKS_PLAN.md phase 4): Tokyo Business Core, its types
+    // (the podium towers carry type.podium) and presets, and the shared types it recycles taking
+    // its fills. Nothing in the map uses them yet.
+    71(w) {
+      addPacks(w, MB.defaults.tokyoPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'tky-marunouchi' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+    },
     // 70 -> 71: Tokyo phase 3b: the Tokyo packs' elevated lines are concrete rigid-frame viaducts
     // (biome.transit.viaduct 'jp-rc', with shops under them), and the station fronts' department
     // stores, fashion towers, electronics stores and some zakkyo carry a video screen (odds.screen).

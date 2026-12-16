@@ -118,6 +118,6 @@ const mig = await W(() => {
   const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), lib = m.styleLibrary;
   return { version: m.version, viaducts: lib.biomes.filter((b) => b.transit && b.transit.viaduct === 'jp-rc').map((b) => b.id), screens: lib.buildingTypes.filter((t) => t.odds && t.odds.screen).map((t) => t.id) };
 });
-check('an older map picks up the viaduct and the screens', mig.version >= 71 && mig.viaducts.length === 3 && mig.screens.length === 5, mig);
+check('an older map picks up the viaduct and the screens', mig.version >= 71 && ['tky-residential', 'tky-shitamachi', 'tky-ekimae'].every((id) => mig.viaducts.includes(id)) && ['tke-zakkyo', 'tke-terminal', 'tke-terminal-tower', 'tke-big-store', 'tke-fashion-tower'].every((id) => mig.screens.includes(id)), mig); // (packs added since come with theirs)
 
 await t.done();

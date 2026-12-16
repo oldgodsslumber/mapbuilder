@@ -4314,6 +4314,31 @@
     prism(geo, c[0], c[1], z + 0.12, z + 1.1, 1.42, 0.22, 8, blk, rot + Math.PI / 8);
     prism(geo, c[0], c[1], z + 1.1, z + 1.45, 0.24, 0.2, 8, blk);
   }
+  const rampsAt = new Map(); // building id -> its spiral truck ramp {x, y, r, top} (V3.truckRamps: tests)
+  V3.truckRamps = () => [...rampsAt.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
+  // A spiral truck ramp (feature truck-ramp) round (x, y): a sloping concrete deck from radius 4 to
+  // R climbing one turn a floor from z0 to top, its underside, a parapet on its rim, a solid round
+  // core, columns at the rim every quarter turn
+  function truckRamp(geo, x, y, R, z0, top, floors, k) {
+    const r0 = 4.2, n = 28, turns = Math.max(1, floors), H = top - z0, th = 0.7, par = 1.1;
+    const P3 = (a, rr, z) => w3(x + rr * Math.cos(a), y - rr * Math.sin(a), z);
+    const dq = (a1, b1, c1, d1, kk) => { geo.quad(a1, b1, c1, d1, kk); geo.quad(d1, c1, b1, a1, kk); };
+    const deck = k, under = shadeRgb(k, 0.72), edge = shadeRgb(k, 0.86), rim = shadeRgb(k, 1.06);
+    for (let i = 0; i < turns * n; i++) {
+      const a0 = (i / n) * 2 * Math.PI, a1 = ((i + 1) / n) * 2 * Math.PI, z0a = z0 + 0.3 + (H - 0.3) * i / (turns * n), z1a = z0 + 0.3 + (H - 0.3) * (i + 1) / (turns * n);
+      dq(P3(a0, r0, z0a), P3(a0, R, z0a), P3(a1, R, z1a), P3(a1, r0, z1a), deck);
+      if (z0a - th > z0 + 0.05) dq(P3(a0, r0, z0a - th), P3(a1, r0, z1a - th), P3(a1, R, z1a - th), P3(a0, R, z0a - th), under);
+      dq(P3(a0, R, Math.max(z0, z0a - th)), P3(a1, R, Math.max(z0, z1a - th)), P3(a1, R, z1a + par), P3(a0, R, z0a + par), edge);
+      dq(P3(a0, R, z0a + par), P3(a1, R, z1a + par), P3(a1, R - 0.25, z1a + par), P3(a0, R - 0.25, z0a + par), rim);
+    }
+    cyl(geo, x, y, z0, top + 1.2, r0, 20, shadeRgb(k, 0.95), shadeRgb(k, 0.8));
+    for (let j = 0; j < 4; j++) {
+      const a = (j / 4) * Math.PI * 2 + Math.PI / 4, zt = z0 + 0.3 + (H - 0.3) * (turns - 1 + j / 4 + 1 / 8) / turns - th;
+      if (zt > z0 + 2) cyl(geo, x + (R - 0.6) * Math.cos(a), y - (R - 0.6) * Math.sin(a), z0, zt, 0.4, 8, edge, null);
+    }
+  }
+  const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
+  V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -4392,6 +4417,46 @@
         body = parts;
       }
     }
+    // A podium tower (buildings.js r.podium, J7): flush to the street up to the podium's floors in
+    // its own stone and windows, a stone cornice along its top; the tower above stands back
+    // r.podium.inset from the front (from every face when r.podium.all)
+    if (r.podium && !rules && body.length === 1 && r.podium.floors < r.floors) {
+      const pd = r.podium, zc = z0 + pd.floors * fh;
+      let inner = null;
+      if (pd.all) { const o = P.offset([{ polygon: fp }], -pd.inset); inner = o.length && o[0].polygon.length >= 3 ? ccw(o[0].polygon) : null; }
+      else {
+        const fi = frontWallOf(fp, r.frontDir);
+        if (fi >= 0) { const p0 = fp[fi], p1 = fp[(fi + 1) % fp.length], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1; inner = clipBehind(fp, p0, (p1[1] - p0[1]) / l, -(p1[0] - p0[0]) / l, pd.inset); }
+      }
+      if (inner && Math.abs(P.area(inner)) > 150) {
+        const pk = col(hex(pd.wallColor || r.wallColor)), pwc = wallClass(pd.wallMaterial);
+        cap(geo, fp, zc, shadeRgb(roofCol, 0.9));
+        podiums.set(b.id, { z: zc - z0, inner: Math.abs(P.area(inner)), outer: Math.abs(P.area(fp)) });
+        body = [
+          { poly: fp, a: body[0].a, b: zc, floors: pd.floors, base: z0, wallCol: pk, row: rowV(pd.wallMaterial), style: pd.windowStyle, podium: { wc: pwc, mat: pd.wallMaterial } },
+          { poly: inner, a: zc, b: top, floors: r.floors - pd.floors, base: zc },
+        ];
+      }
+    }
+    // A logistics centre's spiral truck ramp (feature truck-ramp): the building gives up the end of
+    // its front nearer the footprint's second front corner, and a round concrete ramp climbs there
+    // one turn a floor, from the street to the roof, a parapet on its rim, round a solid core
+    if (r.features.includes('truck-ramp') && !rules && body.length === 1 && !b._sec) {
+      const fi = frontWallOf(fp, r.frontDir);
+      if (fi >= 0) {
+        const p0 = fp[fi], p1 = fp[(fi + 1) % fp.length], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+        const ux = (p1[0] - p0[0]) / len, uy = (p1[1] - p0[1]) / len, ix = -uy, iy = ux;
+        let dep = 0;
+        for (const q of fp) dep = Math.max(dep, (q[0] - p0[0]) * ix + (q[1] - p0[1]) * iy);
+        const D = Math.min(dep, 30), kept = len - D > 20 && D > 18 ? clipBehind(fp, p1, ux, uy, D) : null;
+        if (kept && Math.abs(P.area(kept)) > 300) {
+          body = [Object.assign({}, body[0], { poly: kept })];
+          const cx = p1[0] - ux * D / 2 + ix * D / 2, cy = p1[1] - uy * D / 2 + iy * D / 2;
+          truckRamp(geo, cx, cy, D / 2 - 0.4, z0, top, r.floors, col(0xb4b0a6));
+          rampsAt.set(b.id, { x: cx, y: cy, r: D / 2 - 0.4, top: top - z0 });
+        }
+      }
+    }
     // Japan's road slant plane (buildings.js r.slant): the front face steps back storey by storey,
     // a terrace on each step; the other faces run straight up
     const slantFi = r.slant && !rules && body.length === 1 ? frontWallOf(fp, r.frontDir) : -1;
@@ -4429,7 +4494,9 @@
         walls(geo, part.poly, part.a, zs, stoneK, { row: rowV('fieldstone'), base: part.base, floors: stoneN, fh });
         walls(geo, part.poly, zs, part.b, wallCol, { row: sidingRow, base: zs, floors: Math.max(1, part.floors - stoneN), fh });
         if (!lowDetail) band(geo, part.poly, zs - 0.05, zs + 0.1, 0.06, shadeRgb(stoneK, 0.85)); // its cap
-      } else walls(geo, part.poly, part.a, part.b, wallCol, { row: sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
+      } else walls(geo, part.poly, part.a, part.b, part.wallCol || wallCol, { row: part.row || sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
+      // (a podium's stone cornice along its top, under the tower)
+      if (part.podium && !lowDetail) cornice(geo, part.poly, part.b, part.podium.wc, fk, trim, part.podium.mat, part.wallCol);
     }
     if (fk === 'garage' && !lowDetail) garageDecks(geo, fp, z0, r.floors, fh, wallCol);
     if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, fp, zG, z0, lift, trim, fh, wc, fk || (storefront ? 'shop' : null));
@@ -4868,7 +4935,9 @@
     // a cast-iron front's paint: mostly the cream and stone it was cast to look like
     const castFront = !rules && !!type.castIron, castK = castFront ? col(B.pick(B.rng(b.seed, 'cast-iron'), [{ v: 0xe6dfcc, w: 3 }, { v: 0xd2cdc2, w: 2 }, { v: 0xd8cab0, w: 2 }, { v: 0x4e5a4c, w: 1 }, { v: 0x3a3c40, w: 1 }])) : null;
     const panesFor = (sp, style) => (sp === WINDOWS.storefront ? (transom ? [0, 0, 1] : null) : PANES[style] || null);
+    const specAll = spec; // (a podium has its own windows: part.style)
     for (const part of body) {
+      const spec = part.style ? WINDOWS[part.style] || specAll : specAll, wstyle = part.style || r.windowStyle;
       const poly = part.poly, lower = part === body[0];
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], bb = poly[(i + 1) % poly.length], len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
@@ -4925,7 +4994,7 @@
             const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + 0.35 : sideSpec === WINDOWS['french-door'] ? wh / 2 + 0.04 : fh * 0.55);
             for (let k = 0; k < bays; k++) {
               if (f === 0 && lower && doorBay >= 0 && (k === doorBay || Math.abs(gap * (k + 0.5) - doorAt) < (doorW + ww) / 2 + 0.25)) continue; // a wide door takes its neighbours' place
-              at(gap * (k + 0.5), zc, ww, wh, sideGlass, null, false, undefined, panesFor(sideSpec, (rule && rule.windowStyle) || r.windowStyle));
+              at(gap * (k + 0.5), zc, ww, wh, sideGlass, null, false, undefined, panesFor(sideSpec, (rule && rule.windowStyle) || wstyle));
             }
           }
           continue;
@@ -5054,7 +5123,7 @@
           else if (sp === WINDOWS.storefront) zc = part.base + f * fh + wh / 2 + 0.35;
           else if (sp === WINDOWS['french-door']) zc = part.base + f * fh + wh / 2 + 0.04; // French doors stand on the floor
           else if (B.BOATS.includes(chr) && f === 0) zc = part.base + Math.min(fh * 0.55, 1.0 + wh / 2); // a shed's windows at eye height, not up under its tall eaves
-          const pn = panesFor(sp, r.windowStyle);
+          const pn = panesFor(sp, wstyle);
           for (const d of plan.cols) {
             if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
             at(d, zc, ww, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [ww > 2.2 ? 2 : 1, 0, 1] : pn);

@@ -213,6 +213,12 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   Phase 3b added `odds.screen` (a 16:9 video screen high on the front at the corner end, on
   types of 4+ floors; on a stepped tower it goes on the podium) and the scramble crossing, a road
   node's `scramble` set with the marking tool (markings.js M.scramble).
+  Phase 4 (Business Core) added the podium tower (J7): `type.podium` (metres; whole storeys of
+  the type's floor height, on buildings of 10+ floors), `podiumInset` (metres the tower stands
+  behind the podium's front, default 6), `podiumAll` (set back from every face),
+  `podiumMaterials` and `podiumWindows` (the podium's own stone and windows; r.podium).
+  Phase 5 (Bayside) added `odds.truckRamp` (feature `truck-ramp`: a spiral truck ramp in the end
+  of the front of a building of 3+ floors, one turn a floor to the roof).
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain
