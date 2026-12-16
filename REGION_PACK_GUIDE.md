@@ -219,10 +219,41 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   `podiumMaterials` and `podiumWindows` (the podium's own stone and windows; r.podium).
   Phase 5 (Bayside) added `odds.truckRamp` (feature `truck-ramp`: a spiral truck ramp in the end
   of the front of a building of 3+ floors, one turn a floor to the roof).
+  `biome.trucks` (`'jp'` | `'jp-port'`): the trucks a pack's yards dock (furniture.js yard). Default
+  is the American 14.6 m trailer, which is far too big for Japan (2.5 m wide, 3.8 m high limits):
+  `'jp'` gives cab-over 10-tonne (12 m) and 4-tonne (8.4 m) wing trucks, `'jp-port'` adds 40 ft
+  container chassis behind cab-over tractors (16.4 m). Set it for any pack outside North America
+  with the right local trucks (the user caught the US rigs in Tokyo).
   Phase 6 added `transit.concourse` (a station's glazed concourse over the tracks), the `tokyo`
   subway entrance, the cars `jp-commuter`, `tokyo-metro`, `agt` (a car style's own `cars` sets the
   train's length on any kind of line), and the part structures `lattice-tower`, `torii`,
   `temple-gate`, `ishigaki` for landmark designs.
+- **Okinawa** (OKINAWA_PACKS_PLAN.md) phase 1 added, for any typhoon or island pack:
+  `odds.roofTank` (feature `roof-tank`: one to three water tanks on a steel stand at the back of a
+  flat roof, any height, `type.tanks` [min, max] how many, default [1, 2]; on a stand on the ground
+  behind a house with a pitched roof), `odds.shisa` (a clay lion on the parapet or the ridge),
+  `odds.hanaBlock` (breeze-block screens over the stair bay and along a parapet), `odds.roofTerrace`
+  (stair hut, pipe rail, laundry, pots), `odds.rebarStubs` (rebar up from the columns, flat roofs of
+  1-3 floors), `odds.outsideStair` (a screened concrete stair tower at the front corner away from
+  the door; the yard, the car pad and yard trees keep clear of it: `MB.view3d.outsideStair`);
+  `type.shutters: 'rolling'` (aluminium roll shutters, some down); the `jalousie` window; fences
+  `hana-block-wall` (a fence type's `hana`: the share of its height that is open screen) and
+  `hedge-hibiscus`; `biome.gateShisa` (how often a walled front gets a pair of shisa on its
+  gateposts, garden.js) and `biome.ishiganto` (a stone where a street ends at a T, furniture.js
+  `F.ishiganto`). Painted concrete is the `stucco` material (it takes the pack's paints); bare
+  `concrete` and `weathered-concrete` come in their own greys.
+  Phase 2 (Naha) added `odds.sidewalkCanopy` (feature `sidewalk-canopy`: a concrete slab 2.4 m out
+  over the pavement at first-floor height, the pedestrian shelter of a typhoon city's shop streets;
+  a shop under it gets no fabric awning), `type.sunScreen` (`'fins'` egg-crate on the front, and on
+  the sides only with room; `'hana-block'` a breeze-block skin off the front; or a list to pick
+  from, `type.sunScreenShare` how many), the `coral-stone` wall material, and fences `coral-wall`
+  (1.5 m rough coral stone) and `hinpun` (the free-standing screen wall inside a gate, drawn as a
+  fence line halfway between the gate and the door, `type.odds.hinpun`). A gate shisa keeps off
+  the drive and the bicycles' spot. Phase 3 added the `monorail` rail type (Rail.TYPES: a beam per
+  track on T-piers every ~21 m, `Rail.monorailPiers`, slid clear of cross streets; preset 10 m;
+  passes over roads with no crossings; cars `TRANSIT_CARS.monorail`, a pack may name its own in
+  `transit.monorail`; stations straddle the street with walkways and stairs to the pavements,
+  `Rail.monorailStation`). Covered shopping arcades are the road type `arcade` (from Tokyo).
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

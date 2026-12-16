@@ -164,6 +164,7 @@
   Lv.autoStyle = (seg, run, graph) => {
     const span = run ? Lv.bridgeSpan(seg, run, graph) : 0, pack = run ? Lv.packAt(run.mid[0], run.mid[1]) : '';
     if (isRail(graph)) {
+      if (seg.railType === 'monorail') return 'monorail-beam'; // (its own beams and piers: view3d monorailLine)
       // the El for subways; old stone viaducts in the stone-built packs; trusses over long gaps
       // (an El runs on girders however long it is down an avenue: a truss only for a long crossing
       // whose middle is over water)
@@ -191,7 +192,7 @@
     if (!run) run = Lv.bridgeRuns(seg, graph).sort((p, q) => q.s1 - q.s0 - (p.s1 - p.s0))[0];
     const auto = Lv.autoStyle(seg, run, graph), style = seg.bridgeStyle || auto;
     // track gets steel railings on any style but stone
-    const rail = isRail(graph) ? (style === 'arch' ? 'stone' : style === 'jp-rc' ? 'parapet' : style === 'trestle' ? 'timber' : style === 'covered' ? 'none' : 'steel') : null;
+    const rail = isRail(graph) ? (style === 'monorail-beam' ? 'none' : style === 'arch' ? 'stone' : style === 'jp-rc' ? 'parapet' : style === 'trestle' ? 'timber' : style === 'covered' ? 'none' : 'steel') : null;
     return { style, railing: seg.railing || rail || Lv.STYLE_RAILING[style] || 'parapet', auto: !seg.bridgeStyle, styleAuto: auto };
   };
   Lv.styleName = styleName;

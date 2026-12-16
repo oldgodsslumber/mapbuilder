@@ -11,6 +11,8 @@
       // Japan (JAPAN_FOUNDATION_PLAN.md): small mosaic tile on mansions, autoclaved concrete panels,
       // the pressed copper fronts of old shops, rain-streaked concrete (Okinawa)
       'tile-cladding', 'alc-panel', 'copper-front', 'weathered-concrete',
+      // Okinawa's coral limestone walls (Shuri, the villages)
+      'coral-stone',
       // a traditional Japanese house: white plaster between dark timber posts over a cedar-board
       // base (shikkui and koshi-ita), and dark cedar boarding all over (shitami-ita, yakisugi)
       'jp-plaster-timber', 'jp-cedar-board'],
@@ -19,7 +21,9 @@
     windowStyles: ['double-hung-6over6', 'double-hung-2over2', 'double-hung-1over1', 'casement', 'picture', 'bay', 'storefront', 'curtain-wall', 'ribbon', 'arched', 'industrial-grid', 'small-punched', 'chicago', 'french-door', 'sliding-sash',
       // a traditional Japanese house's windows: a close wooden lattice (koshi), a grid of small
       // lights in a wooden frame like a shoji's
-      'jp-lattice', 'jp-shoji'],
+      'jp-lattice', 'jp-shoji',
+      // Okinawa's narrow frame of glass louvres
+      'jalousie'],
     surfaces: ['asphalt', 'dirt', 'concrete', 'cobblestone'],
   };
 
@@ -991,6 +995,7 @@
     'alc-panel': W('#d8d4ca:3,#c9c5bb:2,#e4e0d6:2,#b8b4aa'),
     'copper-front': W('@copper-patina'),
     'weathered-concrete': W('#b4b1aa:3,#a6a39c:3,#c2beb4:2,#9a978f'),
+    'coral-stone': W('#f2ecdc:3,#ece4d0:2,#f8f2e4:2,#ddd6c2'),
     kawara: W('@ibushi:3,@glazed-kawara:2'),
     'ryukyu-tile': W('@ryukyu-red'),
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),
@@ -2383,6 +2388,7 @@
     // an older house (type.jpGarden)
     garden: 'japanese',
     poles: 'jp-concrete',
+    trucks: 'jp', // (yards: cab-over wing trucks at the docks, furniture.js yard)
     // its private railway (TOKYO_PACKS_PLAN.md phase 1b, rail.js Rail.spec): six-car painted commuter
     // trains on two narrow-gauge tracks on concrete sleepers, steel portals and wires over them, a
     // mesh fence along the bed, Japanese level crossings
@@ -2474,6 +2480,7 @@
     backFence: { share: 0.7, styles: [['block-wall', 2], ['bamboo-fence', 1]] },
     garden: 'japanese',
     poles: 'jp-concrete',
+    trucks: 'jp', // (yards: cab-over wing trucks at the docks, furniture.js yard)
     // its shopping streets: lily-of-the-valley lamps on both kerbs (furniture.js polesOn)
     shopLamps: 'suzuran',
     // the one streetcar line left (the Toden): a single 13 m car, cream with a coloured band;
@@ -2556,6 +2563,7 @@
     backFence: { share: 0.4, styles: [['block-wall', 2]] },
     garden: 'japanese',
     poles: 'jp-concrete',
+    trucks: 'jp', // (yards: cab-over wing trucks at the docks, furniture.js yard)
     // grey interlocking pavers with a yellow tactile strip
     sidewalks: 'pavers',
     transit: { entrance: 'tokyo', car: 'tokyo-metro', commuter: 'jp-commuter', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small', concourse: true },
@@ -2637,6 +2645,7 @@
     // the cables are buried here: tall slim steel lamps down both sides, no poles or wires
     streetLamps: 'jp-tall',
     sidewalks: 'pavers',
+    trucks: 'jp',
     transit: { entrance: 'tokyo', car: 'tokyo-metro', commuter: 'jp-commuter', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small', concourse: true },
   });
   const TKM = PF('tky-marunouchi');
@@ -2708,6 +2717,7 @@
     backFence: { share: 0.4, styles: [['block-wall', 2]] },
     garden: 'japanese',
     poles: 'jp-concrete',
+    trucks: 'jp-port', // (yards: cab-over wing trucks, and 40 ft container chassis behind cab-over tractors)
     transit: { entrance: 'tokyo', car: 'tokyo-metro', streetcar: 'agt', commuter: 'jp-commuter', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small', concourse: true },
   });
   const TKB = PF('tky-bayside');
@@ -2751,6 +2761,177 @@
   // shared: the skinny house, the danchi walk-up and the apato, the convenience store, the
   // pachinko parlour, the police box
   also('tky-bayside', [['tkr-kyosho', 'residential/low:2'], ['tkr-danchi', 'residential/medium:3'], ['tkr-apato', 'residential/medium:1.5'], ['jp-konbini', 'commercial/low:2'], ['tke-pachinko', 'commercial/medium:1.5'], ['jp-koban', 'office/low:1']]);
+
+  // ---- Okinawa (OKINAWA_PACKS_PLAN.md): Okinawa Concrete Towns first ----
+  // The typhoon-built town fabric of the main island outside the old centres: flat-roofed
+  // reinforced-concrete houses painted white and cream, each with its water tanks on the roof,
+  // breeze-block (hana-block) screens and garden walls, rolling shutters, a shisa on the gatepost
+  // or the ridge; owner-over-rental blocks with an open stair up the front; red-tile hips on the
+  // newer houses; the corner store, the soba shop, the trunk road's drive-ins and shopping centres.
+  // Heights under the plan's cap table (tests/okinawa-packs.mjs). Generic: no real building,
+  // brand or business.
+  biomes.push({
+    id: 'oki-town', name: 'Okinawa Concrete Towns', color: '#e8e0c8',
+    lots: {
+      residential: { estate: [22, 28], low: [13, 18], medium: [14, 20], high: [24, 30] },
+      commercial: { low: [10, 18], medium: [12, 20], high: [40, 50] },
+      office: { low: [12, 20], medium: [18, 26], high: [30, 36] },
+      industrial: { low: [18, 26], medium: [28, 36], high: [44, 56] },
+    },
+    // painted concrete (render, 'stucco', takes these paints): white and warm white most, cream,
+    // pale grey, pale yellow, salmon, mint, sky blue; bare and rain-streaked concrete in their own greys
+    wallColors: W('#f2f0ea:6,#ece6d8:4,#e8dcc0:3,#d8d8d2:3,#ede0a8:2,#e8c4b0:2,#cfe3d4:2,#c8dce4:2'),
+    wallMaterials: W('stucco:7,weathered-concrete:3,concrete:1.5,tile-cladding:1'),
+    // flat roofs with parapets, the slab painted grey, green or heat-shield white; red tile on the hips
+    roofTypes: W('parapet:6,flat:3,hip:3'), roofColors: W('#9a9890:3,#6f8f7a:2,#e8e8e4:2'),
+    roofMaterials: W('membrane:7,ryukyu-tile:3'),
+    windowStyles: W('sliding-sash:7,jalousie:2,picture'),
+    // aluminium frames: silver, white, bronze
+    trimColors: W('#b9bcbf:5,#f0eee8:2,#5a4a3a:2'),
+    treeSpecies: W('deigo:3,tropical-almond:3,fan-palm:3,ryukyu-pine:2,gajumaru:2,monkeypod,cycad'),
+    shrubSpecies: W('hibiscus:4,bougainvillea:3,palmetto'),
+    frontFence: { share: 0.8, styles: [['hana-block-wall', 4], ['block-wall-low', 2], ['hedge-hibiscus', 1]] },
+    backFence: { share: 0.7, styles: [['block-wall', 1]] },
+    garages: 0, // (carports on a concrete apron, never garages)
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    trucks: 'jp',
+    gateShisa: 0.6, // (a pair of shisa on the gateposts of a walled front, garden.js)
+    ishiganto: true, // (a stone plaque where a road ends at a T, furniture.js)
+  });
+  const OKT = PF('oki-town');
+  // a concrete house: a paved apron at the front for the car, a door, water tanks on the roof
+  const OKHOUSE = { driveway: 0, frontPad: true, backPorches: 'none', yardTrees: [0, 1], notch: 0, porchKinds: [['door', 1]], odds: { porch: 0, chimney: 0, dormers: 0, roofTank: 0.9, shisa: 0.5, wallAc: 0.7 } };
+  // a shop street: built to the line, wall to wall, roll shutters
+  const OKWALL = { streetWall: true, flush: true, setbacks: { front: 0, side: 0, rear: 4 }, driveway: 0, yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]], shutters: 'rolling' };
+  // a block of flats or offices set back on its own lot
+  const OKBLOCK = { driveway: 0, yardTrees: [0, 1], notch: 0, porchKinds: [['door', 1]] };
+  const NOPORCH = { porch: 0, chimney: 0, dormers: 0 };
+  const OKI_SHOPS = W('general:4,liquor,takeout,soba,salon,phones');
+  const OKC = ['stucco', 'weathered-concrete'];
+  buildingTypes.push(
+    // residential estate: the red-tile villa, the landowner's courtyard house
+    T(Object.assign({ id: 'okt-tile-villa', name: 'Red-tile concrete villa (Okinawa)', grand: true, wings: 0.5, deepEaves: true, fills: OKT('residential/estate:3'), floors: [2, 2], floorHeight: 3.1, setbacks: { front: 6, side: 2, rear: 6 }, minWidth: 12, maxWidth: 16, minDepth: 10, maxDepth: 13, roofTypes: ['hip'], roofMaterials: ['ryukyu-tile'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['stucco'] }, OKHOUSE, { yardTrees: [1, 3], odds: { porch: 0, chimney: 0, dormers: 0, shisa: 1, roofTank: 0.5, wallAc: 0.6 } })),
+    T(Object.assign({ id: 'okt-court-house', name: "Landowner's courtyard house (Okinawa)", court: 0.7, fills: OKT('residential/estate:2'), floors: [1, 2], floorHeight: 3.0, setbacks: { front: 7, side: 2.5, rear: 6 }, minWidth: 12, maxWidth: 16, minDepth: 12, maxDepth: 15, roofTypes: ['parapet', 'flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jalousie'], wallMaterials: OKC }, OKHOUSE, { yardTrees: [1, 3], odds: { porch: 0, chimney: 0, dormers: 0, roofTank: 0.9, roofTerrace: 0.6, shisa: 0.7, wallAc: 0.6 } })),
+    // residential low: the slab house, the two-storey concrete house, the red-tile house
+    T(Object.assign({ id: 'okt-slab-house', name: 'Concrete-block slab house (Okinawa)', fills: OKT('residential/low:3'), floors: [1, 1], floorHeight: 3.0, setbacks: { front: 4, side: 1, rear: 3 }, minWidth: 8, maxWidth: 10, minDepth: 8, maxDepth: 11, roofTypes: ['flat', 'parapet'], roofMaterials: ['membrane'], windowStyles: ['jalousie', 'sliding-sash'], wallMaterials: ['weathered-concrete', 'weathered-concrete', 'stucco'] }, OKHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, roofTank: 0.95, rebarStubs: 0.35, hanaBlock: 0.5, shisa: 0.4, wallAc: 0.6 } })),
+    T(Object.assign({ id: 'okt-rc-house', name: 'Two-storey concrete house with tanks on the roof (Okinawa)', shutters: 'rolling', shutterShare: 0.6, fills: OKT('residential/low:5'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 4, side: 1, rear: 3 }, minWidth: 8, maxWidth: 10.5, minDepth: 8, maxDepth: 11, roofTypes: ['parapet', 'flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'sliding-sash', 'jalousie'], wallMaterials: ['stucco', 'stucco', 'weathered-concrete', 'tile-cladding'] }, OKHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, roofTank: 0.9, roofTerrace: 0.5, rebarStubs: 0.3, outsideStair: 0.3, shisa: 0.4, wallAc: 0.8 } })),
+    T(Object.assign({ id: 'okt-tile-house', name: 'Concrete house under a red-tile hip (Okinawa)', fills: OKT('residential/low:3,residential/estate:1'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 4.5, side: 1.2, rear: 3 }, minWidth: 8, maxWidth: 10, minDepth: 8, maxDepth: 10.5, roofTypes: ['hip'], roofMaterials: ['ryukyu-tile'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco'] }, OKHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, shisa: 0.9, roofTank: 0.4, wallAc: 0.8 } })),
+    // residential medium: the owner-over-rental block, a pair of terrace rentals
+    T(Object.assign({ id: 'okt-owner-rental', name: 'Owner-over-rental block with an open stair (Okinawa)', tanks: [2, 3], shutters: 'rolling', shutterShare: 0.5, fills: OKT('residential/medium:4'), floors: [3, 4], floorHeight: 2.9, setbacks: { front: 3, side: 1, rear: 3 }, minWidth: 10, maxWidth: 12, minDepth: 11, maxDepth: 14, roofTypes: ['parapet', 'flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jalousie'], wallMaterials: ['stucco', 'stucco', 'weathered-concrete'] }, OKBLOCK, { odds: { ...NOPORCH, outsideStair: 0.9, hanaBlock: 0.9, roofTank: 1, rebarStubs: 0.25, roofTerrace: 0.7, jpBalconies: 0.6, laundry: 0.6, shisa: 0.3, wallAc: 0.8 } })),
+    T(Object.assign({ id: 'okt-rental-pair', name: 'Pair of two-storey terrace rentals (Okinawa)', semi: true, fills: OKT('residential/medium:2'), floors: [2, 2], floorHeight: 2.8, setbacks: { front: 3, side: 0, rear: 3 }, minWidth: 5.5, maxWidth: 7, minDepth: 8, maxDepth: 10, roofTypes: ['flat', 'parapet'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jalousie'], wallMaterials: ['stucco', 'weathered-concrete'] }, OKHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, roofTank: 1, rebarStubs: 0.3, wallAc: 0.8 } })),
+    // residential high: walk-up apartments, the mansion slab, prefectural housing
+    T(Object.assign({ id: 'okt-walkup', name: 'Walk-up apartments (Okinawa)', tanks: [2, 3], shutters: 'rolling', shutterShare: 0.5, fills: OKT('residential/high:3,residential/medium:1'), floors: [4, 5], floorHeight: 2.9, setbacks: { front: 4, side: 2, rear: 4 }, minWidth: 16, maxWidth: 20, minDepth: 10, maxDepth: 12, roofTypes: ['parapet', 'flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jalousie'], wallMaterials: ['stucco', 'weathered-concrete'] }, OKBLOCK, { odds: { ...NOPORCH, hanaBlock: 1, jpBalconies: 0.8, laundry: 0.7, roofTank: 1, wallAc: 0.6 } })),
+    T(Object.assign({ id: 'okt-mansion', name: 'Mansion slab on the trunk road (Okinawa)', tallShare: 0.3, minLot: [24, 30], fills: OKT('residential/high:3'), floors: [8, 14], floorHeight: 2.95, setbacks: { front: 6, side: 3, rear: 5 }, minWidth: 16, maxWidth: 18, minDepth: 12, maxDepth: 16, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco', 'tile-cladding'] }, OKBLOCK, { odds: { ...NOPORCH, jpBalconies: 1, laundry: 0.5, roofTank: 0.5, roofSign: 0.3 } })),
+    T(Object.assign({ id: 'okt-public-housing', name: 'Prefectural housing block (Okinawa)', bigLot: true, tanks: [2, 3], fills: OKT('residential/high:2'), floors: [4, 5], floorHeight: 2.8, setbacks: { front: 6, side: 4, rear: 6 }, minWidth: 24, maxWidth: 28, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jalousie'], wallMaterials: ['weathered-concrete', 'stucco'] }, OKBLOCK, { yardTrees: [2, 4], odds: { ...NOPORCH, outsideStair: 0.6, jpBalconies: 0.8, laundry: 0.8, roofTank: 1, hanaBlock: 0.5 } })),
+    // commercial low: the corner store, the soba shop (and the convenience store, shared)
+    T(Object.assign({ id: 'okt-corner-store', name: 'Concrete corner store (Okinawa)', character: 'shop', trades: OKI_SHOPS, shutters: 'rolling', fills: OKT('commercial/low:4'), floors: [1, 2], floorHeight: 3.6, setbacks: { front: 0.5, side: 0.5, rear: 3 }, minWidth: 7, maxWidth: 9, minDepth: 9, maxDepth: 13, roofTypes: ['parapet', 'flat'], roofMaterials: ['membrane'], windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['stucco', 'weathered-concrete'] }, OKBLOCK, { odds: { frontOverhang: 0.7, vending: 1, roofTank: 0.8, rebarStubs: 0.2 } })),
+    T(Object.assign({ id: 'okt-soba-shop', name: 'Okinawa soba shop (Okinawa)', character: 'restaurant', fills: OKT('commercial/low:3'), floors: [1, 1], floorHeight: 3.6, setbacks: { front: 3, side: 1, rear: 4 }, minWidth: 7, maxWidth: 8, minDepth: 9, maxDepth: 11, roofTypes: ['flat', 'hip'], roofMaterials: ['membrane', 'ryukyu-tile'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['stucco'] }, OKBLOCK, { odds: { noren: 0.9, shisa: 0.5, roofTank: 0.6, vending: 0.3 } })),
+    // commercial medium: the shop-house, the drive-in (and the pachinko hall, shared)
+    T(Object.assign({ id: 'okt-shop-house', name: 'Shop-house with two floors of flats (Okinawa)', character: 'shop', trades: OKI_SHOPS, unitWidth: 6, fills: OKT('commercial/medium:4,commercial/low:1'), floors: [3, 3], floorHeight: 3.4, minWidth: 7, maxWidth: 12, minDepth: 12, maxDepth: 15, roofTypes: ['parapet', 'flat'], roofMaterials: ['membrane'], windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['stucco', 'weathered-concrete', 'tile-cladding'] }, OKWALL, { odds: { hanaBlock: 0.5, roofTank: 1, rebarStubs: 0.2, wallAc: 0.6, vending: 0.3 } })),
+    T(Object.assign({ id: 'okt-drive-in', name: 'Drive-in diner on the trunk road (Okinawa)', character: 'restaurant', roadside: true, bigLot: true, fills: OKT('commercial/medium:2'), floors: [1, 1], floorHeight: 4.2, setbacks: { front: 6, side: 2, rear: 2 }, minWidth: 12, maxWidth: 16, minDepth: 9, maxDepth: 12, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['picture', 'storefront'], wallMaterials: ['stucco', 'metal-panel'], wallColors: W('#f2f0ea:2,#e8c4b0,#c8dce4') }, OKBLOCK, { odds: { frontOverhang: 0.9, roofSign: 0.6 } })),
+    // commercial high: the shopping centre, the business hotel, the car dealer
+    T(Object.assign({ id: 'okt-shopping-center', name: 'Roadside shopping centre (Okinawa)', character: 'bigbox', roadside: true, minLot: [40, 50], fills: OKT('commercial/high:3'), floors: [1, 2], floorHeight: 5.0, setbacks: { front: 12, side: 3, rear: 4 }, minWidth: 30, maxWidth: 36, minDepth: 26, maxDepth: 32, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront'], wallMaterials: ['metal-panel', 'stucco'] }, OKBLOCK)),
+    T(Object.assign({ id: 'okt-business-hotel', name: 'Business hotel slab (Okinawa)', character: 'hotel', fills: OKT('commercial/high:3'), floors: [8, 11], floorHeight: 3.0, setbacks: { front: 4, side: 2, rear: 4 }, minWidth: 12, maxWidth: 16, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'ribbon'], wallMaterials: ['stucco', 'tile-cladding'] }, OKBLOCK, { odds: { roofSign: 0.8, roofTank: 0.3 } })),
+    T(Object.assign({ id: 'okt-car-dealer', name: 'Car dealer and showroom (Okinawa)', character: 'shop', trades: W('general'), roadside: true, fills: OKT('commercial/high:2'), floors: [1, 2], floorHeight: 5.0, setbacks: { front: 14, side: 3, rear: 6 }, minWidth: 18, maxWidth: 26, minDepth: 14, maxDepth: 20, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront', 'curtain-wall'], wallMaterials: ['glass', 'metal-panel'] }, OKBLOCK)),
+    // office low: the house turned office, the farm co-op branch (and the police box, shared)
+    T(Object.assign({ id: 'okt-house-office', name: 'Concrete house turned office (Okinawa)', character: 'office', fills: OKT('office/low:3'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 4, side: 1, rear: 3 }, minWidth: 8, maxWidth: 10, minDepth: 8, maxDepth: 11, roofTypes: ['parapet', 'flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: OKC }, OKHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, roofTank: 0.9, shisa: 0.3, wallAc: 0.8 } })),
+    T(Object.assign({ id: 'okt-coop-office', name: 'Farm co-op branch office (Okinawa)', character: 'office', bigLot: true, fills: OKT('office/low:2'), floors: [2, 2], floorHeight: 3.6, setbacks: { front: 6, side: 2, rear: 5 }, minWidth: 12, maxWidth: 16, minDepth: 10, maxDepth: 13, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: OKC }, OKBLOCK, { odds: { roofTank: 0.7, hanaBlock: 0.4 } })),
+    // office medium: the concrete office block, the clinic
+    T(Object.assign({ id: 'okt-office-block', name: 'Concrete office block with breeze-block screens (Okinawa)', character: 'office', fills: OKT('office/medium:4'), floors: [4, 6], floorHeight: 3.7, setbacks: { front: 4, side: 2, rear: 4 }, minWidth: 12, maxWidth: 14, minDepth: 12, maxDepth: 16, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'sliding-sash'], wallMaterials: ['stucco', 'weathered-concrete', 'concrete'] }, OKBLOCK, { odds: { hanaBlock: 0.6, roofTank: 0.6 } })),
+    T(Object.assign({ id: 'okt-clinic', name: 'Clinic block (Okinawa)', character: 'office', fills: OKT('office/medium:3,commercial/medium:1'), floors: [3, 4], floorHeight: 3.6, setbacks: { front: 5, side: 2, rear: 5 }, minWidth: 10, maxWidth: 14, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['picture', 'sliding-sash'], wallMaterials: ['stucco', 'tile-cladding'] }, OKBLOCK, { odds: { roofTank: 0.6, wallAc: 0.6 } })),
+    // office high: the civic office under deep eaves, the regional office tower
+    T(Object.assign({ id: 'okt-civic-office', name: 'Civic office under deep eaves (Okinawa)', character: 'office', deepEaves: true, fills: OKT('office/high:2'), floors: [5, 8], floorHeight: 3.8, setbacks: { front: 8, side: 4, rear: 6 }, minWidth: 18, maxWidth: 22, minDepth: 16, maxDepth: 22, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: ['concrete', 'stucco'] }, OKBLOCK, { yardTrees: [2, 4] })),
+    T(Object.assign({ id: 'okt-office-tower', name: 'Regional office tower (Okinawa)', character: 'office', minLot: [30, 36], fills: OKT('office/high:3'), floors: [9, 12], floorHeight: 3.7, setbacks: { front: 6, side: 4, rear: 5 }, minWidth: 20, maxWidth: 22, minDepth: 18, maxDepth: 24, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'curtain-wall'], wallMaterials: ['glass', 'metal-panel', 'stucco'] }, OKBLOCK)),
+    // industrial: the auto shop, the block works (and the Quonset, shared), the warehouse, the
+    // town distillery, the food plant
+    T(Object.assign({ id: 'okt-auto-shop', name: 'Auto repair shop under roll shutters (Okinawa)', character: 'workshop', shutters: 'rolling', fills: OKT('industrial/low:3'), floors: [1, 1], floorHeight: 4.8, setbacks: { front: 5, side: 1.5, rear: 4 }, minWidth: 10, maxWidth: 16, minDepth: 12, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['industrial-grid'], wallMaterials: ['concrete', 'weathered-concrete'] }, OKBLOCK, { odds: { roofTank: 0.5 } })),
+    T(Object.assign({ id: 'okt-block-works', name: 'Concrete block works (Okinawa)', character: 'workshop', fills: OKT('industrial/low:2'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 6, side: 2, rear: 4 }, minWidth: 10, maxWidth: 14, minDepth: 12, maxDepth: 16, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal', 'membrane'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal', 'concrete'] }, OKBLOCK)),
+    T(Object.assign({ id: 'okt-warehouse', name: 'Concrete warehouse (Okinawa)', character: 'warehouse', fills: OKT('industrial/medium:3'), floors: [1, 2], floorHeight: 6.0, setbacks: { front: 6, side: 3, rear: 4 }, minWidth: 18, maxWidth: 24, minDepth: 20, maxDepth: 26, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['industrial-grid'], wallMaterials: ['concrete', 'weathered-concrete'] }, OKBLOCK)),
+    T(Object.assign({ id: 'okt-distillery', name: 'Town distillery (Okinawa)', character: 'factory', fills: OKT('industrial/medium:2'), floors: [2, 2], floorHeight: 5.0, setbacks: { front: 6, side: 3, rear: 5 }, minWidth: 16, maxWidth: 22, minDepth: 18, maxDepth: 24, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['industrial-grid', 'sliding-sash'], wallMaterials: ['stucco', 'weathered-concrete'] }, OKBLOCK, { odds: { smokestack: 0.3, roofTank: 0.8 } })),
+    T(Object.assign({ id: 'okt-factory', name: 'Food and drinks plant (Okinawa)', character: 'factory', fills: OKT('industrial/high:3'), floors: [2, 3], floorHeight: 5.5, setbacks: { front: 8, side: 5, rear: 10 }, minWidth: 30, maxWidth: 40, minDepth: 26, maxDepth: 36, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['industrial-grid'], wallMaterials: ['concrete', 'metal-panel'] }, OKBLOCK, { odds: { smokestack: 0.4 } })),
+  );
+  // shared: the convenience store, the pachinko hall, the police box, the Quonset workshop, the
+  // harbour warehouse and the distribution centre
+  also('oki-town', [['jp-konbini', 'commercial/low:2'], ['tke-pachinko', 'commercial/medium:1'], ['jp-koban', 'office/low:1'], ['hnn-quonset', 'industrial/low:2'], ['hnw-harbor-warehouse', 'industrial/high:1.5'], ['distribution-center', 'industrial/high:1.5']]);
+  // ---- Okinawa: Naha City & Arcades (OKINAWA_PACKS_PLAN.md phase 2) ----
+  // The prefectural capital: the main shopping street with its canopies and blade signs, the
+  // covered market arcades off it, mid-rise concrete apartment slabs, the new town's towers, the
+  // port; Shuri's walled red-tile houses on the hill as its estate zone (under Shuri's 10 m
+  // scenic cap). Shop streets get tall steel lamps and no wires (biome.shopLamps); the lanes keep
+  // their concrete poles. Generic: no real building, brand or business.
+  biomes.push({
+    id: 'oki-naha', name: 'Naha City & Arcades', color: '#c04a3a',
+    lots: {
+      residential: { estate: [20, 26], low: [7, 15], medium: [12, 18], high: [24, 30] },
+      commercial: { low: [6, 14], medium: [10, 20], high: [36, 44] },
+      office: { low: [10, 18], medium: [18, 25], high: [30, 36] },
+      industrial: { low: [16, 24], medium: [26, 36], high: [40, 55] },
+    },
+    wallColors: W('#f2f0ea:5,#ece6d8:4,#e8dcc0:3,#d8d8d2:3,#ede0a8,#e8c4b0,#c8dce4'),
+    wallMaterials: W('stucco:6,weathered-concrete:2,concrete:1,tile-cladding:2,glass:2,metal-panel,coral-stone'),
+    roofTypes: W('flat:6,parapet:3,hip:1'), roofColors: W('#9a9890:3,#6f8f7a:2,#e8e8e4:2'),
+    roofMaterials: W('membrane:8,ryukyu-tile:2'),
+    windowStyles: W('sliding-sash:6,ribbon:2,storefront,jalousie,curtain-wall'),
+    trimColors: W('#b9bcbf:5,#f0eee8:2,#5a4a3a:2'),
+    treeSpecies: W('fan-palm:4,deigo:3,tropical-almond:3,ryukyu-pine:2,gajumaru:2,coconut-palm'),
+    shrubSpecies: W('hibiscus:4,bougainvillea:3'),
+    frontFence: { share: 0.6, styles: [['hana-block-wall', 3], ['block-wall-low', 2], ['coral-wall', 1], ['hedge-hibiscus', 1]] },
+    backFence: { share: 0.7, styles: [['block-wall', 1]] },
+    garages: 0,
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    shopLamps: 'jp-tall', // (the shopping streets: tall steel lamps, the cables buried)
+    sidewalks: 'pavers',
+    trucks: 'jp',
+    gateShisa: 0.6,
+    ishiganto: true,
+  });
+  const OKN = PF('oki-naha');
+  // a Shuri house: one storey of dark boards under a Ryukyu-tile hip with deep eaves and a front
+  // verandah, a coral wall all round, the hinpun inside the gate, a shisa on the ridge
+  const OKTILE = { deepEaves: true, driveway: 0, backPorches: 'none', yardTrees: [1, 2], notch: 0, porchKinds: [['full', 1]], frontFence: { share: 1, styles: [['coral-wall', 1]] }, trimColors: W('#3a2e24:3,#4a3a2c:2') };
+  const NAHA_SHOPS = W('gifts:3,general:2,boutique,takeout,soba,izakaya');
+  buildingTypes.push(
+    // residential estate: the Shuri house, the hillside villa
+    T(Object.assign({ id: 'okn-shuri-house', name: 'Shuri walled house under red tile (Okinawa)', fills: OKN('residential/estate:3'), floors: [1, 1], floorHeight: 3.2, setbacks: { front: 5, side: 3, rear: 6 }, minWidth: 10, maxWidth: 13, minDepth: 9, maxDepth: 12, roofTypes: ['hip'], roofMaterials: ['ryukyu-tile'], windowStyles: ['jp-lattice', 'sliding-sash'], wallMaterials: ['jp-cedar-board', 'stucco'] }, OKTILE, { odds: { porch: 1, chimney: 0, dormers: 0, hinpun: 0.8, shisa: 1, roofTank: 0.4 } })),
+    T(Object.assign({ id: 'okn-hill-villa', name: 'Hillside concrete villa with a roof terrace (Okinawa)', fills: OKN('residential/estate:2'), floors: [2, 3], floorHeight: 3.0, setbacks: { front: 6, side: 2.5, rear: 6 }, minWidth: 11, maxWidth: 14, minDepth: 9, maxDepth: 12, roofTypes: ['flat', 'parapet'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['stucco'] }, OKHOUSE, { yardTrees: [1, 3], odds: { porch: 0, chimney: 0, dormers: 0, roofTerrace: 0.8, roofTank: 0.8, shisa: 0.5, wallAc: 0.7 } })),
+    // residential low: the narrow townhouse over its car bay, the Shuri concrete house
+    T(Object.assign({ id: 'okn-townhouse', name: 'Narrow three-storey townhouse over a car bay (Okinawa)', carportUnder: true, foundation: 0, shutters: 'rolling', shutterShare: 0.6, fills: OKN('residential/low:4,residential/medium:1'), floors: [3, 3], floorHeight: 2.9, setbacks: { front: 1, side: 0.5, rear: 2 }, minWidth: 5, maxWidth: 6.2, minDepth: 9, maxDepth: 12, roofTypes: ['flat', 'parapet'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jalousie'], wallMaterials: ['stucco', 'tile-cladding', 'weathered-concrete'] }, OKHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, roofTank: 1, rebarStubs: 0.2, wallAc: 0.8 } })),
+    T(Object.assign({ id: 'okn-shuri-rc', name: 'Shuri concrete house behind a coral wall (Okinawa)', bigLot: true, fills: OKN('residential/low:2'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 3, side: 1, rear: 3 }, minWidth: 8, maxWidth: 11, minDepth: 8, maxDepth: 9.5, roofTypes: ['hip', 'hip', 'flat'], roofMaterials: ['ryukyu-tile'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco'], frontFence: { share: 0.8, styles: [['coral-wall', 2], ['hana-block-wall', 1]] } }, OKHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, roofTank: 0.7, shisa: 0.8, wallAc: 0.7 } })),
+    // residential medium: the tighter owner-over-rental block, a walk-up
+    T(Object.assign({ id: 'okn-owner-rental', name: 'Four-storey owner-over-rental block (Naha)', tanks: [2, 3], shutters: 'rolling', shutterShare: 0.5, fills: OKN('residential/medium:4'), floors: [4, 4], floorHeight: 2.9, setbacks: { front: 2, side: 0.5, rear: 3 }, minWidth: 9, maxWidth: 11, minDepth: 11, maxDepth: 13, roofTypes: ['parapet', 'flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jalousie'], wallMaterials: ['stucco', 'weathered-concrete', 'tile-cladding'] }, OKBLOCK, { odds: { ...NOPORCH, outsideStair: 0.8, hanaBlock: 0.8, roofTank: 1, rebarStubs: 0.2, roofTerrace: 0.6, jpBalconies: 0.6, laundry: 0.6, wallAc: 0.8 } })),
+    T(Object.assign({ id: 'okn-walkup', name: 'Walk-up apartments on a double lot (Naha)', bigLot: true, tanks: [2, 3], shutters: 'rolling', shutterShare: 0.5, fills: OKN('residential/medium:2,residential/high:1'), floors: [4, 5], floorHeight: 2.9, setbacks: { front: 3, side: 1.5, rear: 3 }, minWidth: 14, maxWidth: 18, minDepth: 10, maxDepth: 12, roofTypes: ['parapet', 'flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jalousie'], wallMaterials: ['stucco', 'weathered-concrete'] }, OKBLOCK, { odds: { ...NOPORCH, hanaBlock: 1, jpBalconies: 0.8, laundry: 0.7, roofTank: 1, wallAc: 0.6 } })),
+    // residential high: the apartment slab, the new town's condo tower, public housing
+    T(Object.assign({ id: 'okn-slab', name: 'Apartment slab (Naha)', tallShare: 0.4, fills: OKN('residential/high:4'), floors: [7, 14], floorHeight: 2.95, setbacks: { front: 5, side: 3, rear: 5 }, minWidth: 16, maxWidth: 18, minDepth: 12, maxDepth: 16, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco', 'tile-cladding', 'weathered-concrete'] }, OKBLOCK, { odds: { ...NOPORCH, jpBalconies: 1, laundry: 0.6, roofTank: 0.6, roofSign: 0.3 } })),
+    T(Object.assign({ id: 'okn-condo-tower', name: 'New-town condo tower (Naha)', tallShare: 0.2, bigLot: true, minLot: [34, 30], fills: OKN('residential/high:2'), floors: [18, 30], floorHeight: 3.0, setbacks: { front: 6, side: 5, rear: 6 }, minWidth: 20, maxWidth: 24, minDepth: 16, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'curtain-wall'], wallMaterials: ['stucco', 'tile-cladding', 'glass'] }, OKBLOCK, { odds: { ...NOPORCH, jpBalconies: 1, laundry: 0.2 } })),
+    T(Object.assign({ id: 'okn-public-housing', name: 'Public housing slab with stair towers (Naha)', bigLot: true, tanks: [2, 3], fills: OKN('residential/high:2'), floors: [6, 11], floorHeight: 2.85, setbacks: { front: 6, side: 4, rear: 6 }, minWidth: 24, maxWidth: 30, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jalousie'], wallMaterials: ['weathered-concrete', 'stucco'] }, OKBLOCK, { yardTrees: [2, 4], odds: { ...NOPORCH, outsideStair: 0.7, jpBalconies: 0.9, laundry: 0.8, roofTank: 0.8 } })),
+    // commercial low: the arcade shop row, the izakaya (and the convenience store, shared)
+    T(Object.assign({ id: 'okn-arcade-shop', name: 'Arcade shop with rooms over (Naha)', character: 'shop', trades: NAHA_SHOPS, unitWidth: 4.5, fills: OKN('commercial/low:4'), floors: [2, 3], floorHeight: 3.4, minWidth: 4.5, maxWidth: 6, minDepth: 10, maxDepth: 12, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['stucco', 'tile-cladding', 'weathered-concrete'] }, OKWALL, { setbacks: { front: 0, side: 0, rear: 3 }, odds: { floorSigns: 0.4, roofTank: 0.7, rebarStubs: 0.2 } })),
+    T(Object.assign({ id: 'okn-izakaya', name: 'Izakaya and bar under lanterns (Naha)', character: 'restaurant', trades: W('izakaya'), fills: OKN('commercial/low:3'), floors: [2, 2], floorHeight: 3.3, minWidth: 4.5, maxWidth: 6, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'jp-lattice'], wallMaterials: ['stucco', 'weathered-concrete', 'jp-cedar-board'] }, OKWALL, { setbacks: { front: 0, side: 0, rear: 3 }, odds: { noren: 0.7, chochin: 0.9, floorSigns: 0.5, roofTank: 0.6 } })),
+    // commercial medium: the main street's shop blocks under their canopies, the shop under offices
+    T(Object.assign({ id: 'okn-main-street', name: 'Main-street shop block under a canopy (Naha)', character: 'shop', trades: NAHA_SHOPS, unitWidth: 6, tallShare: 0.3, fills: OKN('commercial/medium:4'), floors: [4, 8], floorHeight: 3.4, minWidth: 8, maxWidth: 10, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront', 'sliding-sash', 'ribbon'], wallMaterials: ['tile-cladding', 'stucco', 'metal-panel'] }, OKWALL, { odds: { sidewalkCanopy: 1, tateKanban: 0.7, floorSigns: 0.7, roofSign: 0.4, roofTank: 0.4 } })),
+    T(Object.assign({ id: 'okn-shop-office', name: 'Shop under offices (Naha)', character: 'shop', trades: NAHA_SHOPS, unitWidth: 8, fills: OKN('commercial/medium:3,office/low:1'), floors: [4, 6], floorHeight: 3.5, minWidth: 8, maxWidth: 10, minDepth: 13, maxDepth: 17, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'storefront'], wallMaterials: ['tile-cladding', 'stucco', 'concrete'] }, OKWALL, { odds: { sidewalkCanopy: 0.5, floorSigns: 0.6, roofTank: 0.4 } })),
+    // commercial high: the department store, the tourist hotel, the new town's mall
+    T(Object.assign({ id: 'okn-department-store', name: 'Department store on the main street (Naha)', character: 'shop', trades: W('general'), unitWidth: 12, minLot: [36, 44], fills: OKN('commercial/high:2'), floors: [7, 9], floorHeight: 4.4, minWidth: 26, maxWidth: 32, minDepth: 26, maxDepth: 34, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront', 'small-punched'], wallMaterials: ['tile-cladding', 'metal-panel', 'stone'] }, OKWALL, { setbacks: { front: 0, side: 0, rear: 5 }, odds: { roofSign: 1, sidewalkCanopy: 0.6 } })),
+    T(Object.assign({ id: 'okn-hotel', name: 'Tourist hotel slab (Naha)', character: 'hotel', fills: OKN('commercial/high:3'), floors: [10, 14], floorHeight: 3.1, setbacks: { front: 4, side: 2, rear: 5 }, minWidth: 16, maxWidth: 22, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'ribbon'], wallMaterials: ['stucco', 'tile-cladding'] }, OKBLOCK, { odds: { jpBalconies: 0.5, roofSign: 0.6 } })),
+    T(Object.assign({ id: 'okn-mall', name: 'New-town shopping mall (Naha)', character: 'mall', minLot: [36, 44], fills: OKN('commercial/high:2'), floors: [3, 4], floorHeight: 5.0, setbacks: { front: 8, side: 3, rear: 6 }, minWidth: 28, maxWidth: 32, minDepth: 26, maxDepth: 30, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['curtain-wall', 'storefront'], wallMaterials: ['glass', 'metal-panel', 'stucco'] }, OKBLOCK)),
+    // office low: the small office over a shop (and the police box, shared)
+    T(Object.assign({ id: 'okn-office-over-shop', name: 'Small office over a shop (Naha)', character: 'office', fills: OKN('office/low:4'), floors: [3, 4], floorHeight: 3.5, minWidth: 7, maxWidth: 10, minDepth: 12, maxDepth: 14, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'sliding-sash'], wallMaterials: ['tile-cladding', 'stucco'] }, OKWALL, { setbacks: { front: 0, side: 0, rear: 3 }, odds: { floorSigns: 0.6, roofTank: 0.6 } })),
+    // office medium: the concrete office with sun screens, the bank branch
+    T(Object.assign({ id: 'okn-office-block', name: 'Concrete office with sun screens (Naha)', character: 'office', sunScreen: ['fins', 'hana-block'], fills: OKN('office/medium:4'), floors: [6, 9], floorHeight: 3.7, setbacks: { front: 3, side: 1.5, rear: 4 }, minWidth: 13, maxWidth: 15, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'sliding-sash'], wallMaterials: ['concrete', 'stucco', 'weathered-concrete'] }, OKBLOCK, { odds: { roofTank: 0.4 } })),
+    T(Object.assign({ id: 'okn-bank', name: 'Stone-clad bank branch (Naha)', character: 'bankhall', fills: OKN('office/medium:2,commercial/medium:1'), floors: [3, 5], floorHeight: 4.0, setbacks: { front: 3, side: 2, rear: 4 }, minWidth: 12, maxWidth: 14, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'picture'], wallMaterials: ['stone', 'granite'] }, OKBLOCK)),
+    // office high: the civic tower on its podium, the new town's office tower
+    T(Object.assign({ id: 'okn-civic-tower', name: 'Civic tower with deep eaves and fins (Naha)', character: 'office', bigLot: true, deepEaves: true, sunScreen: 'fins', fills: OKN('office/high:2'), floors: [12, 15], floorHeight: 4.0, setbacks: { front: 10, side: 6, rear: 8 }, minWidth: 22, maxWidth: 28, minDepth: 16, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: ['concrete', 'stucco'] }, OKBLOCK, { yardTrees: [2, 4] })),
+    T(Object.assign({ id: 'okn-office-tower', name: 'New-town office tower (Naha)', character: 'office', fills: OKN('office/high:3'), floors: [14, 20], floorHeight: 3.9, setbacks: { front: 8, side: 5, rear: 6 }, minWidth: 18, maxWidth: 20, minDepth: 18, maxDepth: 22, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['curtain-wall', 'ribbon'], wallMaterials: ['glass', 'metal-panel'] }, OKBLOCK)),
+    // industrial: the port workshop, the printing works, the cold store, the bus depot
+    T(Object.assign({ id: 'okn-port-shop', name: 'Port workshop (Naha)', character: 'workshop', shutters: 'rolling', fills: OKN('industrial/low:3'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 5, side: 2, rear: 4 }, minWidth: 10, maxWidth: 12, minDepth: 12, maxDepth: 16, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal', 'concrete'] }, OKBLOCK)),
+    T(Object.assign({ id: 'okn-printworks', name: 'Printing works (Naha)', character: 'workshop', fills: OKN('industrial/low:2,industrial/medium:1'), floors: [2, 3], floorHeight: 4.0, setbacks: { front: 3, side: 1, rear: 4 }, minWidth: 12, maxWidth: 14, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['industrial-grid', 'ribbon'], wallMaterials: ['concrete', 'weathered-concrete'] }, OKBLOCK, { odds: { roofTank: 0.6 } })),
+    T(Object.assign({ id: 'okn-cold-store', name: 'Cold store (Naha)', character: 'warehouse', fills: OKN('industrial/medium:3'), floors: [3, 4], floorHeight: 5.0, setbacks: { front: 6, side: 3, rear: 5 }, minWidth: 18, maxWidth: 20, minDepth: 20, maxDepth: 24, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel'] }, OKBLOCK)),
+    T(Object.assign({ id: 'okn-bus-depot', name: 'Bus depot sheds (Naha)', character: 'warehouse', fills: OKN('industrial/high:3'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 10, side: 4, rear: 6 }, minWidth: 28, maxWidth: 32, minDepth: 30, maxDepth: 36, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['concrete', 'corrugated-metal'] }, OKBLOCK)),
+  );
+  // shared: the convenience store, the police box, the harbour warehouse, the distribution centre
+  also('oki-naha', [['jp-konbini', 'commercial/low:1'], ['jp-koban', 'office/low:1'], ['hnw-harbor-warehouse', 'industrial/high:2'], ['distribution-center', 'industrial/high:1']]);
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
@@ -2782,6 +2963,8 @@
   place('West Coast', 'San Diego', ['sd-beach', 'sd-downtown']);
   place('Hawaii', 'Honolulu', ['hnl-waikiki', 'hnl-neighborhoods']);
   place('Kanto', 'Tokyo', ['tky-residential', 'tky-shitamachi', 'tky-ekimae', 'tky-marunouchi', 'tky-bayside'], JP);
+  place('Okinawa', 'Central Okinawa', ['oki-town'], JP);
+  place('Okinawa', 'Naha', ['oki-naha'], JP);
   const OWN = { country: '', region: 'Your own packs', city: '' };
   const packPlace = (b) => {
     const own = b && b.place, def = b && packPlaces[b.id];
@@ -2914,6 +3097,11 @@
     { id: 'tke-com-medium', name: 'Tokyo Station Fronts · commercial · medium (zakkyo buildings)', biome: 'tky-ekimae', use: 'commercial', density: 'medium' },
     { id: 'tke-com-high', name: 'Tokyo Station Fronts · commercial · high (department-store terminals)', biome: 'tky-ekimae', use: 'commercial', density: 'high' },
     { id: 'tke-off-high', name: 'Tokyo Station Fronts · office · high (superblock towers)', biome: 'tky-ekimae', use: 'office', density: 'high' },
+    { id: 'okt-res-low', name: 'Okinawa Concrete Towns · residential · low (flat-roof concrete houses)', biome: 'oki-town', use: 'residential', density: 'low' },
+    { id: 'okt-res-medium', name: 'Okinawa Concrete Towns · residential · medium (owner-over-rental blocks)', biome: 'oki-town', use: 'residential', density: 'medium' },
+    { id: 'okn-com-medium', name: 'Naha City & Arcades · commercial · medium (main-street shop blocks)', biome: 'oki-naha', use: 'commercial', density: 'medium' },
+    { id: 'okn-com-low', name: 'Naha City & Arcades · commercial · low (arcade shops)', biome: 'oki-naha', use: 'commercial', density: 'low' },
+    { id: 'okn-res-high', name: 'Naha City & Arcades · residential · high (apartment slabs)', biome: 'oki-naha', use: 'residential', density: 'high' },
     { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
   ];
 
@@ -2946,6 +3134,7 @@
     packGroups,
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
     tokyoPacks: ['tky-residential', 'tky-shitamachi', 'tky-ekimae', 'tky-marunouchi', 'tky-bayside'],
+    okinawaPacks: ['oki-town', 'oki-naha'],
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

@@ -198,15 +198,16 @@
   const SPECIES = {
     boxwood: ['Gen_Boxwood'], rhododendron: ['Gen_Rhododendron'], 'mountain-laurel': ['Gen_Laurel'],
     hydrangea: ['Gen_Hydrangea'], rose: ['Gen_Rose'], forsythia: ['Gen_Forsythia'],
-    sagebrush: ['Gen_Sage'], creosote: ['Gen_Creosote'], palmetto: ['Gen_Palmetto'], palm: ['Gen_Palm'], 'fan-palm': ['Gen_Palm'], 'queen-palm': ['Gen_Palm'], 'coconut-palm': ['Gen_Palm'],
+    sagebrush: ['Gen_Sage'], creosote: ['Gen_Creosote'], palmetto: ['Gen_Palmetto'], palm: ['Gen_Palm'], 'fan-palm': ['Gen_Palm'], 'queen-palm': ['Gen_Palm'], 'coconut-palm': ['Gen_Palm'], cycad: ['Gen_Palm'],
+    hibiscus: ['Gen_Rhododendron'], bougainvillea: ['Gen_Rose'],
     fern: ['Fern_1'], huckleberry: ['Bush_Common'], bramble: ['Bush_Common'],
     mesquite: TWISTED, 'live-oak': TWISTED, 'palo-verde': ['CommonTree_3', 'CommonTree_4'],
   };
   // the flowers of a flowering bush: its own colour (from the species), or set here where the
   // species colour is its leaves
-  const BLOOM = { forsythia: [0.95, 0.62, 0.03], rhododendron: [0.75, 0.16, 0.36], 'mountain-laurel': [0.95, 0.62, 0.72] };
-  const GREEN_SPECIES = new Set(['rhododendron', 'mountain-laurel']); // species whose own colour is their leaves
-  const FLOWERING = new Set(['hydrangea', 'rose', 'forsythia', 'rhododendron', 'mountain-laurel']);
+  const BLOOM = { forsythia: [0.95, 0.62, 0.03], rhododendron: [0.75, 0.16, 0.36], 'mountain-laurel': [0.95, 0.62, 0.72], hibiscus: [0.78, 0.1, 0.12] };
+  const GREEN_SPECIES = new Set(['rhododendron', 'mountain-laurel', 'hibiscus']); // species whose own colour is their leaves
+  const FLOWERING = new Set(['hydrangea', 'rose', 'forsythia', 'rhododendron', 'mountain-laurel', 'hibiscus', 'bougainvillea']);
   const pick = (list, t) => list[Math.floor(t.hv * 997) % list.length];
   function modelFor(t) {
     if (C.test.dead && t.kind !== 'shrub') return 'DeadTree_' + (1 + (Math.floor(t.hv * 991) % 5));

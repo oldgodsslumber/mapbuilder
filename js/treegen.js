@@ -67,6 +67,14 @@
     { id: 'japanese-black-pine', name: 'Japanese black pine (pruned)', color: '#2f5a3a', crown: 2.4 },
     { id: 'japanese-maple', name: 'Japanese maple', color: '#b8483a', crown: 2.4 },
     { id: 'camphor', name: 'Camphor tree', color: '#4f8a3f', crown: 6 },
+    // Okinawa (the Okinawa packs): the coral tree in scarlet flower, the tropical almond's flat
+    // tiers, the old wide banyan with its aerial roots, the leaning flat-topped Ryukyu pine, and
+    // the stubby cycad by gates and tombs
+    { id: 'deigo', name: 'Coral tree (deigo)', color: '#a8603e', crown: 4.5 },
+    { id: 'tropical-almond', name: 'Tropical almond', color: '#5a8f45', crown: 5 },
+    { id: 'gajumaru', name: 'Banyan (gajumaru)', color: '#3a6f3f', crown: 6 },
+    { id: 'ryukyu-pine', name: 'Ryukyu pine', color: '#3a5f3a', crown: 4.5 },
+    { id: 'cycad', name: 'Cycad (sotetsu)', color: '#4f7a3a', crown: 1.6 },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },
@@ -75,6 +83,10 @@
     { id: 'sagebrush', name: 'Bush · sagebrush', color: '#8f9f7a', crown: 1.3, shrub: true },
     { id: 'creosote', name: 'Bush · creosote', color: '#7a8a4a', crown: 1.7, shrub: true },
     { id: 'palmetto', name: 'Bush · saw palmetto', color: '#5a8f5a', crown: 1.8, shrub: true },
+    // Okinawa's hedges and wall-tops: hibiscus (green, red flowers at the close level) and
+    // bougainvillea (a magenta mass)
+    { id: 'hibiscus', name: 'Bush · hibiscus', color: '#3f7238', crown: 1.4, shrub: true },
+    { id: 'bougainvillea', name: 'Bush · bougainvillea', color: '#b8407a', crown: 1.8, shrub: true },
     // farm crops (furniture.js farmyard), planted in rows; never part of 'Mixed species'
     { id: 'apple', name: 'Apple tree', color: '#5f8f45', crown: 2.6, crop: true },
     { id: 'balsam-fir', name: 'Balsam fir (Christmas tree)', color: '#2c5a40', crown: 1.25, crop: true },
@@ -148,7 +160,7 @@
     // sports fields, placed objects and golf areas only block fill trees (offProperty), so they
     // re-filter the forests rather than grow them again
     if (p === 'lots' || p === 'surfaces' || p === 'footpaths' || p === 'roundabouts' || p === 'sports' || p === 'objects' || p === 'golf' || p === R.SEGS || p === R.NODES || p === R.TYPES) blockVersion++;
-    if (p === 'water' || p === 'surfaces' || p === 'greenery' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
+    if (p === 'water' || p === 'surfaces' || p === 'greenery' || p === 'rail.stations' || p === REMOVALS || p === AREAS || p === 'biomeRegions' || p === 'meta' || p === MB.markings.MARKS || p.startsWith('styleLibrary.')) bump();
   });
   function removedSet(source, id) {
     if (!removed) {
@@ -279,6 +291,8 @@
       const rng = U.mulberry32(B.hash('street|' + seg.id));
       const n = spacing ? Math.max(1, Math.floor(usable / spacing)) : 0;
       const onGround = Lv && Lv.groundTest(seg); // none on bridges, in cuts or over tunnels
+      // (none under a monorail station, its walkways or stairs: rail.js Rail.monorailStation)
+      const monoKeep = MB.rail && MB.rail.monorailStation ? D.list('rail.stations').map((st) => MB.rail.monorailStation(st)).filter(Boolean).flatMap((L) => L.keepOut) : [];
       let index = 0;
       const rows = [];
       if (spacing) for (const side of [1, -1]) rows.push({ side, off, n });
@@ -296,6 +310,7 @@
           if (walks.some((w) => Math.abs(w - s) < 4)) continue; // keep crosswalks clear
           if (!med && cuts.some((w) => w.side === side && Math.abs(w.s - s) < 3.5)) continue; // and driveways
           if (inOtherRoad(seg, tr)) continue; // sharp corners and wide junctions
+          if (monoKeep.some((k) => G.pointInPoly(k, tr.x, tr.y))) continue;
           if (wet(tr.x, tr.y)) continue;
           if (!offWalls(tr, walls.near)) continue; // (a crown through a shop front or a row house)
           out.push(tr);
@@ -369,7 +384,11 @@
       const ring = [...lot.polygon, lot.polygon[0]], foot = r.footprint.length > 2 ? [...r.footprint, r.footprint[0]] : null;
       const garageRing = r.garage && r.garage.kind === 'detached' ? [...r.garage.polygon, r.garage.polygon[0]] : null;
       const crownR = MB.view3d && MB.view3d.crownRadius ? MB.view3d.crownRadius : (t) => (Tr.species(t.species).crown * (t.scale || 1) * 1.35) / 2;
-      const room = (x, y) => Math.min(G.nearestOnPoly(ring, x, y).d, foot ? G.nearestOnPoly(foot, x, y).d / 0.8 : Infinity, garageRing ? G.nearestOnPoly(garageRing, x, y).d / 0.8 : Infinity);
+      // (Okinawa: an open stair up the front corner and a water tank out back count as walls)
+      const ost = MB.view3d && MB.view3d.outsideStair ? MB.view3d.outsideStair(b) : null, stairRing = ost ? [...ost.quad, ost.quad[0]] : null;
+      const gtk = MB.view3d && MB.view3d.groundTank ? MB.view3d.groundTank(b) : null;
+      const room = (x, y) => Math.min(G.nearestOnPoly(ring, x, y).d, foot ? G.nearestOnPoly(foot, x, y).d / 0.8 : Infinity, garageRing ? G.nearestOnPoly(garageRing, x, y).d / 0.8 : Infinity,
+        stairRing ? (G.pointInPoly(ost.quad, x, y) ? 0 : G.nearestOnPoly(stairRing, x, y).d / 0.8) : Infinity, gtk ? Math.max(0, Math.hypot(x - gtk.x, y - gtk.y) - gtk.r) / 0.8 : Infinity);
       for (let i = 0, tries = 0; i < want && tries < want * 14; tries++) {
         const [x, y] = spot();
         if (!inYard(x, y) || clear.some((s) => P.inShape(s, x, y))) continue;

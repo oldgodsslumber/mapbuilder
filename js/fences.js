@@ -38,6 +38,14 @@
     // a temple's wall (Japan, tsuiji-bei): white plaster over a stone footing, chest-and-head high,
     // under a little roof of grey tiles on both sides (capRoof)
     { id: 'temple-wall', group: 'Walls', name: 'Temple wall, tile-capped (Japan)', kind: 'wall', height: 2.0, width: 0.4, color: '#ece6d8', map: '#d8d0c0', cap: '#4f5358', capRoof: true },
+    // Okinawa's garden wall: painted concrete block, a band of open breeze blocks (hana-block) along
+    // its top half (hana: the share of the height that is open screen), a cap over it
+    { id: 'hana-block-wall', group: 'Walls', name: 'Breeze-block wall (Okinawa)', kind: 'wall', height: 1.4, width: 0.15, color: '#e6e2d8', map: '#dcd8cc', cap: '#cfcbc0', hana: 0.42 },
+    // a coral-stone wall (Okinawa, ishigaki of nozura-zumi): pale grey-white rounded limestone,
+    // about 1.5 m, thick, its top uneven
+    { id: 'coral-wall', group: 'Walls', name: 'Coral-stone wall (Okinawa)', kind: 'wall', height: 1.5, width: 0.55, color: '#d4cdb8', map: '#c8c0aa', rough: 0.12 },
+    // a hinpun: the free-standing screen wall just inside an Okinawan gateway (garden.js draws it)
+    { id: 'hinpun', group: 'Walls', name: 'Hinpun screen wall (Okinawa)', kind: 'wall', height: 1.7, width: 0.35, color: '#d8d2c0', map: '#c8c0aa', cap: '#c2bba6' },
     { id: 'brick-wall', group: 'Walls', name: 'Brick wall', kind: 'wall', height: 1.8, width: 0.26, color: '#8a4b3c', map: '#8a4b3c', cap: '#c9c4b8' },
     // a concrete highway barrier (the safety-shaped kind): hip high, in 3 m sections; highways get
     // them along both edges by themselves (view3d), and drawn by hand it snaps to a road's edges
@@ -45,6 +53,8 @@
     { id: 'hedge-low', group: 'Hedges', name: 'Low clipped hedge', kind: 'hedge', height: 0.8, width: 0.7, color: '#3f7a3a', map: '#3f7a3a' },
     // a Japanese house's hedge (ikegaki): dark holly or podocarpus clipped tall, narrow and even
     { id: 'hedge-ikegaki', group: 'Hedges', name: 'Holly hedge (Japan)', kind: 'hedge', height: 1.6, width: 0.6, color: '#2f4d2e', map: '#2f4d2e' },
+    // Okinawa's hibiscus hedge: glossy green flecked with red flowers
+    { id: 'hedge-hibiscus', group: 'Hedges', name: 'Hibiscus hedge (Okinawa)', kind: 'hedge', height: 1.3, width: 0.8, color: '#3a6f36', map: '#3a6f36', bloom: '#c8323c', rough: 0.12 },
     { id: 'hedge-tall', group: 'Hedges', name: 'Tall privet hedge', kind: 'hedge', height: 2.1, width: 1.0, color: '#2f6a35', map: '#2f6a35' },
     { id: 'hedge-wild', group: 'Hedges', name: 'Wild hedgerow', kind: 'hedge', height: 1.7, width: 1.5, color: '#4c7a3a', map: '#4c7a3a', rough: 0.45 },
     { id: 'hedge-flower', group: 'Hedges', name: 'Flowering hedge', kind: 'hedge', height: 1.3, width: 1.0, color: '#4a8440', map: '#4a8440', bloom: '#e9a9c4', rough: 0.15 },

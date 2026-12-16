@@ -248,6 +248,29 @@
         if (t1 - s > 1.2) runFence(s, t1);
         s = Math.max(s, g1);
       }
+      // Okinawa: a hinpun, the screen wall standing free just inside the gateway, square across the
+      // walk halfway to the door (type.odds.hinpun; its own roll)
+      const hod = (type.odds || {}).hinpun;
+      if (walk && hod && be.v0 - le.v0 >= 3.6 && MB.buildings.rng(b.seed, 'hinpun')() < hod) {
+        const hu = (walk.u0 + walk.u1) / 2, f = frontAt(hu), hv = f == null ? null : (f + vF + be.v0) / 2;
+        if (hv != null && inLot(hu - 1.7, hv) && inLot(hu + 1.7, hv)) {
+          fences.push([world(hu - 1.6, hv), world(hu + 1.6, hv)].map((p) => [U.r2(p[0]), U.r2(p[1])]));
+          fenceStyles.push('hinpun');
+        }
+      }
+      // Okinawa: a pair of shisa on square gateposts either side of the walk through a front wall
+      // (biome.gateShisa: how often), one mouth open, one shut; its own roll
+      const bio = MB.buildings && MB.buildings.biome ? MB.buildings.biome(biome) : null, ft = MB.fences ? MB.fences.TYPES.find((x) => x.id === style) : null;
+      if (walk && bio && bio.gateShisa && ft && ft.kind === 'wall' && MB.buildings.rng(b.seed, 'gate-shisa')() < bio.gateShisa) {
+        const sr = MB.buildings.rng(b.seed, 'gate-shisa-look'), SK = ['#b0583a', '#b0583a', '#c08a3a', '#8e8b84', '#4a5a6a'], color = SK[Math.floor(sr() * SK.length)];
+        for (const gu of [walk.u0 - 0.3, walk.u1 + 0.3]) {
+          const f = frontAt(gu);
+          // (never on the drive or the bicycles' spot: a car-bay house's gate opens on its paving)
+          const onPave = (rc) => rc && gu > rc.u0 - 0.35 && gu < rc.u1 + 0.35 && f + vF > (rc.v0 || 0) - 0.35 && f + vF < rc.v1 + 0.35;
+          if (f == null || !inLot(gu, f + vF) || onPave(drive) || onPave(dr && dr.bikes)) continue;
+          props.push({ t: 'shisa', u: gu, v: f + vF, h: ft.height, post: ft.cap || ft.color, color, open: sr() < 0.5 });
+        }
+      }
     }
 
     if (jpStyle) {
@@ -493,6 +516,10 @@
       const taken = []; // [u0, u1, v0, v1] of what is placed, so nothing stands on anything else
       const free = (u0, u1, v0, v1) => !taken.some((t) => u0 < t[1] && u1 > t[0] && v0 < t[3] && v1 > t[2]);
       const take = (u0, u1, v0, v1) => taken.push([u0, u1, v0, v1]);
+      // (Okinawa: a water tank on its stand behind the house, an open stair up the front corner)
+      const gtk = MB.view3d && MB.view3d.groundTank ? MB.view3d.groundTank(b) : null, ost = MB.view3d && MB.view3d.outsideStair ? MB.view3d.outsideStair(b) : null;
+      if (gtk) { const q = local([gtk.x, gtk.y]); take(q[0] - gtk.r - 0.3, q[0] + gtk.r + 0.3, q[1] - gtk.r - 0.3, q[1] + gtk.r + 0.3); }
+      if (ost) { const qs = ost.quad.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); take(Math.min(...us) - 0.2, Math.max(...us) + 0.2, Math.min(...vs) - 0.2, Math.max(...vs) + 0.2); }
       const okAt = (pu, pv, r, pad) => clear(pu, pv, pad != null ? pad : 0.1) && !nearTree(pu, pv, r + 0.3) && clear(pu - r, pv - r, 0.05) && clear(pu + r, pv + r, 0.05) && free(pu - r, pu + r, pv - r, pv + r);
       const pot = (pu, pv, small) => {
         const r0 = (small ? 0.11 : 0.13) + rng() * 0.09, h = r0 * 1.6 + rng() * 0.2;

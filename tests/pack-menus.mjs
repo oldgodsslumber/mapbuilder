@@ -15,7 +15,7 @@ const groups = await W(() => MB.defaults.packGroups(MB.doc.list('styleLibrary.bi
 const labels = groups.map((g) => g[0]);
 // (with packs from more than one country the labels carry the country: the US regions first, in
 // order, then Japan's)
-const want = ['Nationwide', 'New England', 'Mid-Atlantic', 'Midwest', 'South', 'Mountain West', 'Southwest', 'West Coast', 'Hawaii'].map((r) => 'United States · ' + r).concat(['Japan · Kanto']);
+const want = ['Nationwide', 'New England', 'Mid-Atlantic', 'Midwest', 'South', 'Mountain West', 'Southwest', 'West Coast', 'Hawaii'].map((r) => 'United States · ' + r).concat(['Japan · Kanto', 'Japan · Okinawa']);
 check('the packs group under the US regions, in order, then Japan\'s', JSON.stringify(labels) === JSON.stringify(want), labels);
 const all = await W(() => MB.doc.list('styleLibrary.biomes').length);
 check('every pack is filed somewhere, once', groups.reduce((n, g) => n + g[1].length, 0) === all && !labels.includes('Your own packs'), { all, groups });

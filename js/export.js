@@ -132,6 +132,8 @@
   // {tracks: {count, gauge, offsets}, sleepers, overhead: {style, portals: [{at, z, normal, mastOffset}]}}
   Ex.railBuild = function (s) {
     const Rail = MB.rail, sp = Rail.spec(s), r2 = U.r2;
+    // a straddle-beam monorail: its beams (one per track, top = the centreline's height) and piers
+    if (Rail.monorail(s)) return { tracks: { count: sp.tracks, offsets: Rail.trackOffsets(sp).map(r2) }, monorail: { beam: { width: Rail.BEAM.wide, depth: Rail.BEAM.deep }, piers: Rail.monorailPiers(s).map((p) => ({ at: [p.x, p.y], s: p.s, tangent: [r2(p.tx), r2(p.ty)] })) } };
     if (sp.tracks === 1 && !sp.overhead && !sp.sleepers && sp.gauge === 1.435) return {};
     const o = { tracks: { count: sp.tracks, gauge: sp.gauge, offsets: Rail.trackOffsets(sp).map(r2) }, bedHalfWidth: r2(Rail.bedHalf(s, sp)), sleepers: sp.sleepers };
     if (sp.overhead) o.overhead = { style: sp.overhead, contactHeight: 5.1, portals: Rail.portals(s, sp).map((p) => ({ at: [r2(p.x), r2(p.y)], z: r2(p.z), normal: [r2(p.nx), r2(p.ny)], mastOffset: r2(p.mast) })) };

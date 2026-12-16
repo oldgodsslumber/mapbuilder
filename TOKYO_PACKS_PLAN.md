@@ -1014,6 +1014,11 @@ d. narrow gauge for Tokyo.
    bolts, gussets). Differs from the plan: the trains (`jp-commuter`, `tokyo-metro`, `agt`) get no
    close-level parts yet (no train has any); the overhead wires keep the middle level's (they are
    thin already). Test: tests/tokyo-gfx.mjs (`gfx-tky-*` shots).
+   After review (the user: the dock trailers looked far too big for Japan): `biome.trucks` 'jp' on
+   every Tokyo pack, 'jp-port' on Bayside: cab-over wing trucks (10 t, 12 m; 4 t, 8.4 m) and 40 ft
+   container chassis instead of the 14.6 m US trailer (view3d jpTruck; save v75). Vending machines
+   now give way to the bicycles parked along a front. Tests: tokyo-bayside (trucks, migration),
+   tokyo-gfx (vending/bikes).
 
 Each phase: data, engine work, migration, test (tests/tokyo-packs.mjs, rows in tests/README.md,
 checking every zone builds the pack's types, lots match, the cap table holds, flags show), review

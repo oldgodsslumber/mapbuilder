@@ -140,6 +140,17 @@ await settle();
 const vm = await near('vending');
 if (vm) await look('vending', vm.x, vm.y, vm.z + 1.2, vm.n[0], vm.n[1], 3.2, -4);
 check('a vending machine found to look at', !!vm, vm);
+// no vending machine stands among the bicycles parked along a front
+const vb = await W(() => {
+  const H = MB.view3d.closeHost(), G = MB.geom, vms = H.cityNear(0, -400, 400).filter((q) => q.k === 'vending'), bad = [];
+  const bikes = MB.doc.list('buildings').map((b) => { const d = MB.furniture.dress(b), k = d && d.bikes; return k ? [[k.u0, k.v0], [k.u1, k.v0], [k.u1, k.v1], [k.u0, k.v1]].map(([u, v]) => d.world(u, v)) : null; }).filter(Boolean);
+  for (const o of vms) {
+    const at = (u, d) => [o.x + o.t[0] * u - o.n[0] * d, o.y + o.t[1] * u - o.n[1] * d], q = [at(-0.5, 0), at(0.5, 0), at(0.5, 0.78), at(-0.5, 0.78)];
+    for (const bq of bikes) if (q.some((p) => G.pointInPoly(bq, p[0], p[1])) || bq.some((p) => G.pointInPoly(q, p[0], p[1]))) bad.push([o.x, o.y]);
+  }
+  return { n: vms.length, bad };
+});
+check('no vending machine stands among the parked bicycles', vb.bad.length === 0, vb);
 // a concrete pole's head
 const pl = await W(() => {
   const segs = MB.doc.list('roads.segments').filter((s) => Math.abs(MB.roads.geo(s).poly[0][1]) < 1);

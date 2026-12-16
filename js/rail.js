@@ -20,6 +20,10 @@
     //   span: the most between towers; tower: how tall one stands; cabin: [length, width, height];
     //   every: metres between cabins on each cable (0: one big cabin each way, as a tram has)
     { id: 'gondola', name: 'Gondola', grades: ['aerial'], color: '#d24b3c', width: 6, aerial: true, span: 110, tower: 14, cabin: [2.2, 2, 2.3], every: 45 },
+    // A straddle-beam monorail (OKINAWA_PACKS_PLAN.md phase 3, Naha): a concrete beam per track on
+    // T-shaped piers about every 21 m, about 10 m up, usually down an avenue's median. It passes over
+    // the roads with no crossings; lots keep clear only of a narrow band under the beams.
+    { id: 'monorail', name: 'Monorail', grades: ['monorail'], color: '#c0282d', width: 3.2, monorail: true, span: 21 },
     { id: 'aerial-tram', name: 'Aerial tram', grades: ['aerial'], color: '#d8a12a', width: 9, aerial: true, span: 420, tower: 30, cabin: [7, 4.2, 3.4], every: 0 },
   ];
   Rail.GRADES = {
@@ -29,11 +33,12 @@
     street: { name: 'Street-running', z: 0 },
     elevated: { name: 'Elevated', z: 8 },
     aerial: { name: 'Aerial (on towers)', z: 0 },
+    monorail: { name: 'On its beam', z: 10 },
   };
   // Heights (levels.js, BRIDGES_PLAN.md phase 3): track nodes carry `level` like road nodes. The
   // old grades are now presets for that height; a segment's own `grade` is only 'street'
   // (street-running, sharing the road) or 'surface' (its own track, at whatever height).
-  Rail.PRESETS = { surface: 0, elevated: 8, trench: -6, underground: -12 };
+  Rail.PRESETS = { surface: 0, elevated: 8, trench: -6, underground: -12, monorail: 10 };
   const Lvl = () => MB.levels;
   // How a stretch of track is built: 'underground' (tunnel), 'elevated' (bridge), 'trench' (cut),
   // 'surface' or 'street', from its profile.
@@ -71,6 +76,50 @@
   };
   Rail.type = (id) => Rail.TYPES.find((t) => t.id === id) || Rail.TYPES[0];
   Rail.aerial = (seg) => !!(seg && Rail.type(seg.railType).aerial);
+  Rail.monorail = (seg) => !!(seg && Rail.type(seg.railType).monorail);
+  // A monorail's piers along one segment, in order: [{x, y, s, tx, ty}]. About every `span` metres,
+  // evenly; one at each end node unless another monorail segment there has a smaller id (it takes
+  // that pier). A pier that would stand in a road crossing the line's path is slid along to clear it
+  // (a pier stands in a median, not across the traffic).
+  Rail.BEAM = { wide: 0.85, deep: 1.5 }; // the beam's section, metres
+  const pierCache = new Map(); // (by segment, until a road or track moves)
+  D.on('load', () => pierCache.clear());
+  D.on('op', (op) => { if (op.path === R.NODES || op.path === R.SEGS || op.path === Rail.NODES || op.path === Rail.SEGS) pierCache.clear(); });
+  Rail.monorailPiers = function (seg) {
+    const g = Rail.geo(seg);
+    if (!g || !Rail.monorail(seg)) return [];
+    const hit = pierCache.get(seg.id);
+    if (hit) return hit;
+    const span = Rail.type(seg.railType).span || 21, n = Math.max(1, Math.ceil(g.len / span)), out = [];
+    const ownsEnd = (nodeId) => !Rail.segsAt(nodeId).some((o) => o.id !== seg.id && Rail.monorail(o) && o.id < seg.id);
+    const across = (x, y, tx, ty) => {
+      // a road under the point that runs across the line (not along it, as a median does)
+      for (const r of D.list(R.SEGS)) {
+        const rg = R.geo(r);
+        if (x < rg.bbox[0] - 30 || x > rg.bbox[2] + 30 || y < rg.bbox[1] - 30 || y > rg.bbox[3] + 30) continue;
+        const q = G.nearestOnPoly(rg.poly, x, y), d = R.dims(r, R.type(r));
+        if (q.d > d.roadway / 2 + 0.6) continue;
+        const a = rg.poly[Math.max(0, q.i)], b = rg.poly[Math.min(rg.poly.length - 1, q.i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        if (Math.abs(((b[0] - a[0]) * tx + (b[1] - a[1]) * ty) / l) < 0.85) return true;
+      }
+      return false;
+    };
+    for (let k = 0; k <= n; k++) {
+      if (k === 0 && !ownsEnd(seg.from)) continue;
+      if (k === n && !ownsEnd(seg.to)) continue;
+      let s = (g.len * k) / n;
+      if (k > 0 && k < n) {
+        for (const d of [0, 3, -3, 6, -6, 9, -9, 12, -12]) {
+          const q = G.polyAt(g.poly, g.cum, U.clamp(s + d, 1, g.len - 1));
+          if (!across(q.x, q.y, q.tx, q.ty)) { s = U.clamp(s + d, 1, g.len - 1); break; }
+        }
+      }
+      const q = G.polyAt(g.poly, g.cum, s);
+      out.push({ x: U.r2(q.x), y: U.r2(q.y), s: U.r2(s), tx: q.tx, ty: q.ty });
+    }
+    pierCache.set(seg.id, out);
+    return out;
+  };
   // Where the cable is held up along one segment, in order: [{x, y, s, tx, ty, ground, z, kind}],
   // kind 'terminal' (a line's end or a station: the cable comes down into a building, 6 m up),
   // 'tower' (between, or at a joint where the line turns). z is the cable's height there. A span that
@@ -179,6 +228,14 @@
         continue;
       }
       if (box[2] < b[0] - 5 || box[0] > b[2] + 5 || box[3] < b[1] - 5 || box[1] > b[3] + 5) continue;
+      if (Rail.monorail(s)) {
+        // up on its beams: only a band under them (a building there would run into the beam)
+        const w = Rail.bedHalf(s) + 1;
+        let c = railBuf.get(g);
+        if (!c || c.w !== w) railBuf.set(g, (c = { w, buf: P.buffer(g.poly, w) }));
+        out.push(...c.buf);
+        continue;
+      }
       // (as wide as its bed: two tracks are 3.8 m wider than one, Rail.spec)
       const w = 4.5 + (Rail.bedHalf(s) - Rail.type(s.railType).width / 2);
       let c = railBuf.get(g);
@@ -249,7 +306,7 @@
     if (crossings) return crossings;
     crossings = [];
     for (const rs of D.list(Rail.SEGS)) {
-      if (Rail.buried(rs) || Rail.aerial(rs)) continue; // (an aerial line passes over)
+      if (Rail.buried(rs) || Rail.aerial(rs) || Rail.monorail(rs)) continue; // (an aerial line or a monorail passes over)
       const rg = Rail.geo(rs), Lv = Lvl();
       for (const s of D.list(R.SEGS)) {
         const g = R.geo(s);
@@ -297,9 +354,38 @@
   // {tracks, gauge, overhead, fence, sleepers}: a commuter line takes its pack's (at its middle)
   Rail.spec = function (seg) {
     const plain = { tracks: 1, gauge: 1.435, overhead: null, fence: false, sleepers: false };
+    if (seg && Rail.monorail(seg)) return Object.assign(plain, { tracks: 2, gauge: 0 }); // (a beam each way)
     if (!seg || seg.railType !== 'commuter' || seg.grade === 'street') return plain;
     const g = Rail.geo(seg), mid = G.polyAt(g.poly, g.cum, g.len / 2), tr = Rail.transitAt(mid.x, mid.y);
     return { tracks: Math.max(1, Math.min(4, tr.tracks || 1)), gauge: tr.gauge || 1.435, overhead: tr.overhead || null, fence: !!tr.lineFence, sleepers: !!tr.sleepers };
+  };
+  // A monorail station laid out (view3d monorailStation, street trees): it straddles the street up
+  // on the beams, a platform outside each beam. A walkway at the concourse's floor runs out from
+  // each side (from opposite ends) over the carriageway to the middle of the pavement, where a
+  // stair comes down along it, away from the station. Without a street under it, the walkway runs
+  // 4 m out. {seg, x, y, tx, ty, nx, ny, half, pIn, pOut, walk, stairs: [{side, a, dir}],
+  // keepOut: [poly] (the station, its walkways and stairs, a margin round them: no street tree)}
+  Rail.MONO_STAIR_RUN = 9; // (the most a stair runs along the pavement, for the keep-outs)
+  Rail.monorailStation = function (st) {
+    const seg = Rail.seg(st.segment), p = Rail.stationPos(st);
+    if (!seg || !p || !Rail.monorail(seg)) return null;
+    const spec = Rail.spec(seg), tracks = Rail.trackOffsets(spec), train = (Rail.trainLength && Rail.trainLength(seg, p.x, p.y)) || 30;
+    const half = train / 2 + 3, pIn = Math.max(...tracks.map(Math.abs)) + 1.49 + 0.08, pOut = pIn + 3.2, tx = p.tx, ty = p.ty, nx = -ty, ny = tx;
+    let walk = pOut + 4;
+    const r = R.hitSegment(p.x, p.y, 2, true);
+    if (r) {
+      const rg = R.geo(r.seg), q = G.polyAt(rg.poly, rg.cum, r.s), d = R.dims(r.seg, R.type(r.seg));
+      if (Math.abs(q.tx * tx + q.ty * ty) > 0.85) walk = Math.max(pOut + 1.5, d.roadway / 2 + (d.verge || 0) + (d.sidewalk ? d.sidewalk / 2 : 1));
+    }
+    const W = (a, o) => [U.r2(p.x + tx * a + nx * o), U.r2(p.y + ty * a + ny * o)];
+    const rect = (a0, a1, o0, o1) => [W(a0, o0), W(a1, o0), W(a1, o1), W(a0, o1)];
+    const stairs = [1, -1].map((sg) => ({ side: sg, a: sg * (half - 2.5), dir: sg }));
+    const keepOut = [rect(-half - 1.5, half + 1.5, -pOut - 1.5, pOut + 1.5)];
+    for (const q of stairs) {
+      keepOut.push(rect(q.a - 2.6, q.a + 2.6, q.side * pOut, q.side * (walk + 2)));
+      keepOut.push(rect(Math.min(q.a, q.a + q.dir * Rail.MONO_STAIR_RUN) - 2, Math.max(q.a, q.a + q.dir * Rail.MONO_STAIR_RUN) + 2, q.side * (walk - 2), q.side * (walk + 2)));
+    }
+    return { seg: seg.id, x: p.x, y: p.y, tx, ty, nx, ny, half, pIn, pOut, walk, stairs, keepOut };
   };
   // half a station's platform length: as long as the train that stops there and 3 m more at each
   // end (Rail.trainLength, set by the 3D view), at least its pack's (transit.platform) or 30 m.
@@ -332,7 +418,7 @@
   };
   function stationLayout(st) {
     const seg = Rail.seg(st.segment), p = Rail.stationPos(st);
-    if (!seg || !p || seg.grade === 'street' || Rail.aerial(seg)) return null;
+    if (!seg || !p || seg.grade === 'street' || Rail.aerial(seg) || Rail.monorail(seg)) return null; // (a monorail's station straddles the street up on the beams: view3d monorailStation)
     const g = Rail.geo(seg), s = st.at * g.len;
     if (Rail.gradeAt(seg, s) === 'underground') return null;
     const spec = Rail.spec(seg), tr = Rail.transitAt(p.x, p.y), half = Rail.platformHalf(st), off = Rail.bedHalf(seg, spec) + 2.2, width = 3.6;
@@ -758,7 +844,7 @@
   T.defOpts({ railType: 'commuter', railGrade: 'surface', railLine: null });
   const curType = () => Rail.type(T.opts.railType);
   // 'street' or 'surface': the old grade chips other than these set the height instead (railTool.level)
-  const curGrade = () => (T.opts.railGrade === 'street' && curType().grades.includes('street') ? 'street' : curType().grades.includes('surface') ? 'surface' : curType().grades[0]);
+  const curGrade = () => (T.opts.railGrade === 'street' && curType().grades.includes('street') ? 'street' : curType().grades.includes('surface') || curType().monorail ? 'surface' : curType().grades[0]); // (a monorail is 'surface' track at its preset height)
   let railTool = null;
   const curLine = () => Rail.line(T.opts.railLine);
 
@@ -788,6 +874,7 @@
       const setType = (t) => {
         T.opts.railType = t.id;
         if (!t.grades.includes(T.opts.railGrade)) T.opts.railGrade = t.grades[0];
+        if (t.monorail && railTool) railTool.level = Rail.PRESETS.monorail; // (up on its beams from the first point)
         T.saveOpts();
       };
       const line = curLine();

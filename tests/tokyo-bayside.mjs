@@ -98,7 +98,9 @@ check('the machi-koba machine shops stand wall to wall on their lane (most gaps 
 const F = (f) => got.flatMap((g) => g.feats[f]);
 const logi = got.find((g) => g.zone === 'industrial/high').types.includes('tkb-logistics');
 check('the logistics centres carry a spiral truck ramp', logi && F('truck-ramp').length > 0 && F('truck-ramp').every((t) => t === 'tkb-logistics'), F('truck-ramp'));
-check('the sawtooth factories have their north-light roofs, the incinerators their stacks', F('roof-monitors').includes('tkb-sawtooth') && F('smokestack').includes('tkb-incinerator'), { saw: F('roof-monitors'), stack: F('smokestack') });
+// (an incinerator is a rare pick: when the street builds one it has its stack; the plating works always have theirs)
+const incs = got.flatMap((g) => g.types).filter((t) => t === 'tkb-incinerator').length;
+check('the sawtooth factories have their north-light roofs, the incinerators and plating works their stacks', F('roof-monitors').includes('tkb-sawtooth') && (incs === 0 || F('smokestack').includes('tkb-incinerator')) && F('smokestack').length > 0, { saw: F('roof-monitors'), stack: F('smokestack') });
 const pods = got.find((g) => g.zone === 'residential/high').podiums;
 check('the tower mansions stand on a podium', pods.length > 0 && pods.every((p) => p >= 2 && p <= 4), pods);
 
@@ -112,6 +114,18 @@ const ramp = await W(() => {
   return { drawn: rs.length, want: want.length, out: rs.filter((r) => { const fp = MB.doc.get('buildings', r.id).resolved.footprint; return [0, 1, 2, 3].some((k) => !inside([r.x + Math.cos(k * Math.PI / 2) * (r.r - 0.3), r.y + Math.sin(k * Math.PI / 2) * (r.r - 0.3)], fp)); }).length, rs: rs.map((r) => ({ r: +r.r.toFixed(1), top: +r.top.toFixed(1) })) };
 });
 check('the 3D view builds every truck ramp, inside its building\'s footprint and up to the roof', ramp.want > 0 && ramp.drawn === ramp.want && !ramp.out && ramp.rs.every((r) => r.r >= 9 && r.top >= 23), ramp);
+// Japanese trucks at the docks: cab-over wing trucks and container chassis, never a 53 ft US rig
+const trucks = await W(() => {
+  const out = { kinds: {}, plain: 0, long: 0 };
+  for (const b of MB.doc.list('buildings')) {
+    const y = MB.furniture.yard(b);
+    if (!y) continue;
+    for (const t of y.trailers) { if (!t.kind) out.plain++; else out.kinds[t.kind] = (out.kinds[t.kind] || 0) + 1; if (t.len > 16.5) out.long++; }
+  }
+  return out;
+});
+console.log('trucks', JSON.stringify(trucks));
+check('the yards\' docks have Japanese trucks: wing trucks and container chassis, none longer than 16.5 m', trucks.plain === 0 && trucks.long === 0 && (trucks.kinds.wing10 || 0) + (trucks.kinds.wing4 || 0) >= 2 && (trucks.kinds.chassis40 || 0) >= 1, trucks);
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 20 && clashOk(clash), clashBad(clash));
@@ -130,6 +144,20 @@ const focus = async (type, dist, pitch, turn = 25) => {
   return true;
 };
 if (await focus('tkb-logistics', 110, -20, 35)) await shot('bayside-logistics.png');
+// down at a loading court, by a docked truck
+const dock = await W(() => {
+  for (const b of MB.doc.list('buildings')) {
+    const y = MB.furniture.yard(b);
+    const t = y && y.trailers.find((q) => q.kind === 'wing10') || (y && y.trailers.find((q) => q.kind));
+    if (t) { const c = y.world(t.u + 6, y.wall.v - 0.5 - t.len - 6), d = y.world(t.u, y.wall.v - 0.5 - t.len / 2); return { c, d }; }
+  }
+  return null;
+});
+if (dock) {
+  await W(({ c, d }) => { MB.view3d.lookAt(d[0], d[1], 18, Math.atan2(c[0] - d[0], c[1] - d[1]) * 180 / Math.PI + 180, -14); }, dock);
+  await settle(); await sleep(900);
+  await shot('bayside-trucks.png');
+}
 if (await focus('tkb-machi-koba', 55, -30, 195)) await shot('bayside-koba.png');
 if (await focus('tkb-sawtooth', 60, -22, 40)) await shot('bayside-sawtooth.png');
 if (await focus('tkb-incinerator', 120, -14, 35)) await shot('bayside-incinerator.png');
@@ -152,5 +180,14 @@ const mig = await W(() => {
   return { version: m.version, pack: lib.biomes.some((b) => b.id === PACK), types: fills(lib), want: fills(d), presets: lib.autoZonePresets.filter((p) => p.biome === PACK).length };
 });
 check('an older map gets the pack, its types (the recycled ones too) and presets', mig.version >= 73 && mig.pack && mig.types === mig.want && mig.presets === 3, mig);
+// and a v74 map's Tokyo packs pick up their trucks (migration 74 -> 75)
+const mig2 = await W(() => {
+  const w = MB.doc.newWorld('old');
+  w.version = 74;
+  for (const b of w.styleLibrary.biomes) delete b.trucks;
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), get = (id) => (m.styleLibrary.biomes.find((b) => b.id === id) || {}).trucks;
+  return { version: m.version, bay: get('tky-bayside'), res: get('tky-residential'), us: get('suburban-midwest') || null };
+});
+check('an older map\'s Tokyo packs get Japanese trucks (the port\'s with container chassis), no other pack', mig2.version >= 75 && mig2.bay === 'jp-port' && mig2.res === 'jp' && mig2.us === null, mig2);
 
 await t.done();

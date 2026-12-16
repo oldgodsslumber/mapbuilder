@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 74;
+  const VERSION = 77;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -176,6 +176,44 @@
     // line, and the bay's guideway cars on its light rail ('agt'). A key the map already has is
     // left alone, but for the commuter car the packs all shared before ('jp-private'). And the six
     // Tokyo landmark designs.
+    // 74 -> 75: Japanese trucks at the yards' docks (biome.trucks 'jp' | 'jp-port' on the Tokyo
+    // packs; furniture.js yard): the packs pick the key up from the defaults
+    // 76 -> 77: the second Okinawa pack (OKINAWA_PACKS_PLAN.md phase 2): Naha City & Arcades, its
+    // types (main-street canopies as odds.sidewalkCanopy, type.sunScreen fins or breeze-block
+    // skins, Shuri houses behind coral walls with a hinpun), presets, and the shared types it
+    // recycles taking its fills. Nothing in the map uses them yet.
+    76(w) {
+      addPacks(w, MB.defaults.okinawaPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'oki-naha' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+    },
+    // 75 -> 76: the first Okinawa pack (OKINAWA_PACKS_PLAN.md phase 1): Okinawa Concrete Towns,
+    // its types (water tanks, shisa, breeze-block screens, roof terraces, rebar stubs and outside
+    // stairs as odds; rolling shutters; jalousie windows), presets, and the shared types it
+    // recycles taking its fills. Nothing in the map uses them yet.
+    75(w) {
+      addPacks(w, MB.defaults.okinawaPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'oki-town' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+    },
+    74(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib) return;
+      for (const b of lib.biomes || []) {
+        const db = d.biomes.find((x) => x.id === b.id);
+        if (db && db.trucks && b.trucks === undefined && (MB.defaults.tokyoPacks || []).includes(b.id)) b.trucks = db.trucks;
+      }
+    },
     73(w) {
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
       if (!lib) return;

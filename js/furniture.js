@@ -116,8 +116,14 @@
       // of a sliding door, view3d liftedDoors, and a margin)
       const w = Math.min(2.8, be.u1 - be.u0 - 0.6), fdoors = (MB.view3d && MB.view3d.doors ? MB.view3d.doors(b) : []).filter((dr) => -(dr.nx * v[0] + dr.ny * v[1]) > 0.3).map((dr) => local([dr.x, dr.y])[0]);
       const du = fdoors.length ? fdoors[0] : null, left = du == null ? (b.seed >>> 0) % 2 === 0 : du > (be.u0 + be.u1) / 2;
-      const r = left ? { u0: be.u0 + 0.1, u1: be.u0 + 0.1 + w, v0: 0, v1: be.v0 } : { u0: be.u1 - 0.1 - w, u1: be.u1 - 0.1, v0: 0, v1: be.v0 };
-      if (w >= 2.3 && (du == null || du < r.u0 - 1.25 || du > r.u1 + 1.25)) out.drive = r;
+      const pad = (lf) => (lf ? { u0: be.u0 + 0.1, u1: be.u0 + 0.1 + w, v0: 0, v1: be.v0 } : { u0: be.u1 - 0.1 - w, u1: be.u1 - 0.1, v0: 0, v1: be.v0 });
+      // (never in front of an open stair up the front corner, Okinawa: view3d outsideStair; the
+      // other end then, or no paved front)
+      const ost = MB.view3d && MB.view3d.outsideStair ? MB.view3d.outsideStair(b) : null, su = ost ? ost.quad.map((p) => local(p)[0]) : null;
+      const offStair = (q) => !su || q.u1 < Math.min(...su) - 0.3 || q.u0 > Math.max(...su) + 0.3;
+      let r = pad(left);
+      if (!offStair(r)) r = pad(!left);
+      if (w >= 2.3 && offStair(r) && (du == null || du < r.u0 - 1.25 || du > r.u1 + 1.25)) out.drive = r;
     }
     if (!out.drive && want > 0 && be.v0 > -0.5) {
       const gapL = be.u0 - le.u0, gapR = le.u1 - be.u1, left = forced ? (yard.drive === 'left') === lowIsLeft : gapL >= gapR;
@@ -273,6 +279,8 @@
   const CARS = ['#d8d8d4', '#2a2c30', '#8e9296', '#6b1f1f', '#2f4566', '#b8b2a4', '#3f4a3e', '#c9c9c4'];
   const VANS = ['#f0f0ec', '#f0f0ec', '#e8e8e4', '#c9ccd0', '#2f4f7a', '#8a2f2a', '#3d4a3a'];
   const CONTAINERS = ['#8a3a2e', '#2f5a7a', '#5f6f4a', '#a8702f', '#6f7378', '#2f6b5f', '#7a2f3a'];
+  const JP_BODIES = ['#c8ccd0', '#c8ccd0', '#d8dadc', '#eeeeea', '#eeeeea', '#b8bcc0']; // (aluminium wing bodies, white vans)
+  const JP_CABS = ['#eeeeea', '#eeeeea', '#e8e8e4', '#2f5f9a', '#3a7a4a', '#d8c23a', '#8a2f2a', '#5a8ab8'];
   const TRAILERS = ['#e8e8e4', '#e8e8e4', '#dcdcd6', '#c9ccd0', '#e8e8e4', '#8a2f2a', '#2f4f7a', '#d9d4c3'];
   function yard(b) {
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
@@ -317,9 +325,26 @@
       const nd = Math.min(kind === 'factory' ? 6 : bw > 90 ? 28 : 14, Math.floor((d1 - d0) / 4.3));
       for (let i = 0; i < nd; i++) out.docks.push(d0 + (d1 - d0) * ((i + 0.5) / nd));
     }
-    // trailers backed up to some docks, if the court is deep enough to swing a truck in
-    const tl = Math.min(14.6, depth - 6);
-    if (tl >= 8) for (const du of out.docks) if (rng() < 0.45) out.trailers.push({ u: du, len: tl, color: TRAILERS[Math.floor(rng() * TRAILERS.length)] });
+    // trailers backed up to some docks, if the court is deep enough to swing a truck in. A pack
+    // with Japanese trucks (biome.trucks 'jp'): rigid cab-over trucks instead, within Japan's 2.5 m
+    // width and 3.8 m height: 10-tonne wing trucks (12 m) and 4-tonne ones (8.4 m); 'jp-port' adds
+    // 40 ft container chassis behind cab-over tractors (16.4 m). Each kind: t.kind, t.cab colour.
+    const zone = lot.zone && D.get('zones', lot.zone), pk = (MB.zones && B.biome(MB.zones.biomeOf(zone, zone && zone.segment))) || {};
+    const jpT = /^jp/.test(pk.trucks || ''), room0 = depth - 6;
+    let tl = Math.min(14.6, room0);
+    if (jpT) {
+      tl = 0;
+      const kinds = [['wing10', 12.0], ['wing10', 12.0], ['wing4', 8.4]].concat(pk.trucks === 'jp-port' ? [['chassis40', 16.4], ['chassis40', 16.4]] : []);
+      for (const du of out.docks) {
+        if (rng() >= 0.45) continue;
+        let pick = any(kinds);
+        if (pick[1] > room0) pick = kinds.filter((q) => q[1] <= room0).sort((p, q) => q[1] - p[1])[0];
+        if (!pick) continue;
+        const kind = pick[0];
+        out.trailers.push({ u: du, len: pick[1], kind, color: kind === 'chassis40' ? any(CONTAINERS) : any(JP_BODIES), cab: any(JP_CABS) });
+        tl = Math.max(tl, pick[1]);
+      }
+    } else if (tl >= 8) for (const du of out.docks) if (rng() < 0.45) out.trailers.push({ u: du, len: tl, color: TRAILERS[Math.floor(rng() * TRAILERS.length)] });
     // staff parking along the street, at the office end, if trailers leave room in front of them
     const room = depth - (out.trailers.length ? tl : 0) - 8;
     if (room >= 5.6 && !boat && !farm) {
@@ -1583,6 +1608,25 @@
     if (decks.length) for (let i = 1; i < out.length; i++) {
       const a = out[i - 1], b = out[i];
       for (let u = 0.1; u < 0.95; u += 0.1) if (underDeck(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u)) { b.breakBefore = true; break; }
+    }
+    return out;
+  };
+  // Ishiganto (Okinawa): where a street ends at a T, a small inscribed stone set in the wall or the
+  // lot's edge across the road from it, facing straight down the street that ends there (spirits
+  // travel in straight lines and break on it). Only where the stem street's pack has
+  // biome.ishiganto. [{x, y, nx, ny}], (nx, ny) the way its face looks.
+  F.ishiganto = function () {
+    const out = [];
+    for (const nd of D.list(R.NODES)) {
+      const arms = R.junction(nd.id);
+      if (arms.length !== 3) continue;
+      const stem = arms.filter((a) => !a.partner);
+      if (stem.length !== 1) continue;
+      const st = stem[0], thru = arms.find((a) => a.partner);
+      const pack = MB.zones && B ? B.biome(MB.zones.streetPack(st.seg.id)) || {} : {};
+      if (!pack.ishiganto || R.type(st.seg).noCars) continue;
+      const dm = R.dims(thru.seg), off = dm.roadway / 2 + (dm.sidewalk || 0) + (dm.verge || 0) + 0.12;
+      out.push({ x: nd.x - st.dir[0] * off, y: nd.y - st.dir[1] * off, nx: st.dir[0], ny: st.dir[1], node: nd.id });
     }
     return out;
   };

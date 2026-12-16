@@ -2338,6 +2338,10 @@
     // the bay's rubber-tyred guideway (phase 6, on a Tokyo Bayside light-rail line): short rounded
     // white cars with wide windows, six to a set, no pantograph (it takes power from the guideway)
     agt: { len: 9, wid: 2.5, hgt: 3.3, body: 0xf2f2ee, trim: 0x2f8fc8, roof: 0xd8dadc, doors: 2, cars: 6 },
+    // Naha's straddle-beam monorail (OKINAWA_PACKS_PLAN.md phase 3): two-car sets of 14.7 m cars
+    // 2.98 m wide, grey above and red below, a dark skirt down over the beam hiding the rubber tyres
+    // (`straddle`: no bogies, it rides the beam, view3d monorailLine)
+    monorail: { len: 14.7, wid: 2.98, hgt: 3.4, body: 0xc9cdd1, trim: 0xc0282d, roof: 0x8d9196, doors: 2, straddle: true, cars: 2 },
     'jp-private': { len: 20, wid: 2.8, hgt: 4.0, body: 0xe9e4d6, bodies: [0xe9e4d6, 0xf1f1ee, 0xc9cdd2, 0x3d6fa8], roof: 0x9a9da2, doors: 4, pantograph: 'alternate', cars: 6 },
   };
   Object.assign(V3, { TRANSIT_CARS });
@@ -2365,8 +2369,14 @@
     const body = st.loco && lead ? (st.locoBody ? col(st.locoBody) : lineK) : col(st.body), dark = col(0x1d2024), glass = col(0x26323c), roof = col(st.roof);
     const at = (u, v) => [cx + tx * u + nx * v, cy + ty * u + ny * v];
     const box = (u, v, z, hu, hz, hv, k) => { const c = at(u, v); geo.box(c[0], z, -c[1], hu, hz, hv, ang, k); };
-    for (const u of [-L / 2 + 2.6, L / 2 - 2.6]) box(u, 0, z0 + 0.45, 1.3, 0.35, W - 0.35, dark); // the bogies
-    box(0, 0, z0 + 0.95, L / 2 - 0.4, 0.15, W - 0.2, dark); // the underframe
+    if (st.straddle) {
+      // a monorail car: a skirt 1.6 m down from the floor over both sides of the beam, the body red below the windows
+      box(0, 0, z0 + 0.25, L / 2 - 0.25, 0.8, W - 0.06, col(0x2a2c30));
+      box(0, 0, z0 + 1.5, L / 2 + 0.01, 0.45, W + 0.01, col(st.trim || st.body));
+    } else {
+      for (const u of [-L / 2 + 2.6, L / 2 - 2.6]) box(u, 0, z0 + 0.45, 1.3, 0.35, W - 0.35, dark); // the bogies
+      box(0, 0, z0 + 0.95, L / 2 - 0.4, 0.15, W - 0.2, dark); // the underframe
+    }
     box(0, 0, z0 + 1.05 + (Hh - 1.3) / 2, L / 2, (Hh - 1.3) / 2, W, body); // the body
     if (st.freight) {
       if (lead) {
@@ -2420,6 +2430,99 @@
     return [from, Math.min(end, from + total)];
   }
   const trainLen = (st, n) => n * st.len + (n - 1) * 0.9;
+  // ---- the monorail (OKINAWA_PACKS_PLAN.md phase 3) --------------------------------------------------
+  // A straddle-beam line: a concrete beam per track (Rail.BEAM, its top the track's height), on
+  // T-shaped piers (Rail.monorailPiers): a column in the median, a cap across under both beams. A car
+  // stands with its floor 0.25 m over the beam (MONO_DZ: the car's rail-top datum, railCar's z0).
+  const MONO = { beam: col(0xb4b2aa), pier: col(0xa9a79f), roof: col(0xe6e6e2), wall: col(0xd8d6ce), glass: col(0x5a7482), steel: col(0x6f787d), yellow: col(0xe2b81f) };
+  const MONO_DZ = -0.8;
+  function monorailLine(geo, seg, tstats) {
+    const prof = Tn.railProfile(seg), fr = frames(prof), spec = Rail.spec(seg), tracks = Rail.trackOffsets(spec), Bm = Rail.BEAM, hw = Bm.wide / 2, k = MONO.beam;
+    for (const c of tracks) {
+      side(geo, fr, c + hw, -Bm.deep, 0, k);
+      side(geo, fr, c - hw, -Bm.deep, 0, k);
+      strip(geo, fr, c - hw, c + hw, 0, shadeRgb(k, 1.06));
+      strip(geo, fr, c - hw, c + hw, -Bm.deep, shadeRgb(k, 0.78));
+      caps(geo, fr, c - hw, c + hw, -Bm.deep, 0, k);
+    }
+    const reach = Math.max(...tracks.map(Math.abs)) + hw + 0.45;
+    const piers = [];
+    for (const p of Rail.monorailPiers(seg)) {
+      const q = profAt(prof, p.s), g = Tn.heightAt(p.x, p.y), capTop = q.z - Bm.deep, ang = Math.atan2(-p.ty, p.tx);
+      if (capTop - g < 1.6) continue; // (down where the beam meets the ground: no pier)
+      geo.box(p.x, capTop - 0.6, -p.y, 0.8, 0.6, reach, ang, MONO.pier); // the cap, across under the beams
+      geo.box(p.x, capTop - 1.45, -p.y, 0.75, 0.25, Math.min(reach, 1.6), ang, shadeRgb(MONO.pier, 0.94)); // a haunch under it
+      geo.box(p.x, (capTop - 1.7 + g) / 2, -p.y, 0.7, (capTop - 1.7 - g) / 2, 0.85, ang, MONO.pier); // the column
+      geo.box(p.x, g + 0.03, -p.y, 1.3, 0.05, 1.4, ang, shadeRgb(MONO.pier, 0.85)); // its footing, flush with the road
+      piers.push({ seg: seg.id, x: p.x, y: p.y, s: p.s, cap: U.r2(capTop), ground: U.r2(g) });
+    }
+    // a train out on a long stretch with no station
+    const len = prof[prof.length - 1].s, stOn = D.list('rail.stations').filter((x) => x.segment === seg.id);
+    const mid = profAt(prof, len / 2), cs = len > 120 && !stOn.length ? carStyleAt(seg, mid.x, mid.y) : null;
+    if (cs) {
+      const span = railTrain(geo, prof, len / 2, carsOf(cs, seg), MONO_DZ, cs, col(Rail.colorOf(seg)), tracks[tracks.length - 1]);
+      tstats.spans.push({ seg: seg.id, span });
+      tstats.trains.push({ style: styleName(cs), cars: carsOf(cs, seg), at: 'line', s: len / 2, seg: seg.id });
+    }
+    const m = (tstats.monorail = tstats.monorail || { beams: 0, piers: [], stations: [] });
+    m.beams += tracks.length;
+    m.piers.push(...piers);
+  }
+  // A monorail station, straddling the street up on the beams: a platform outside each beam under
+  // one long roof, the concourse box under the platforms (open down the middle where the cars'
+  // skirts ride the beams), two columns in the median, and a stair down each side to the pavement.
+  function monorailStation(geo, st, p, seg, tstats) {
+    const L = Rail.monorailStation(st);
+    if (!L) return;
+    const prof = Tn.railProfile(seg), s = st.at * Rail.geo(seg).len, q = profAt(prof, s), tracks = Rail.trackOffsets(Rail.spec(seg)), lineK = col(Rail.colorOf(seg));
+    const cs = carStyleAt(seg, p.x, p.y), cars = cs ? carsOf(cs, seg) : 2, { half, pIn, pOut, walk } = L, pw = pOut - pIn;
+    const nx = L.nx, ny = L.ny, ang = Math.atan2(-L.ty, L.tx), tz = q.z, floor = tz + MONO_DZ + 1.05;
+    const at = (a, o) => [L.x + L.tx * a + nx * o, L.y + L.ty * a + ny * o];
+    const box = (a, o, z, ha, hz, ho, k) => { const c = at(a, o); geo.box(c[0], z, -c[1], ha, hz, ho, ang, k); };
+    const mid = tz - Rail.BEAM.deep - 0.15, cBot = mid - 4.0, g = Tn.heightAt(L.x, L.y);
+    if (cBot - g < 2.5) return; // (too low for a concourse under it)
+    for (const sg of [1, -1]) {
+      box(0, sg * (pIn + pw / 2), (floor + cBot) / 2, half, (floor - cBot) / 2, pw / 2, MONO.wall); // the platform block, down to the concourse's floor
+      box(0, sg * (pIn + 0.3), floor + 0.005, half - 0.5, 0.01, 0.15, MONO.yellow); // the tactile strip
+      box(0, sg * (pIn + 0.05), floor + 0.65, half - 0.5, 0.65, 0.03, MONO.glass); // platform screen doors' glass
+      box(0, sg * (pOut - 0.05), floor + 1.6, half, 1.6, 0.04, MONO.glass); // the glazed outer wall
+      box(0, sg * (pOut + 0.02), (floor + cBot) / 2 + 0.6, half + 0.02, 0.45, 0.02, lineK); // a band in the line's colour
+      box(0, sg * (pOut + 0.02), cBot + 1.6, half + 0.02, 0.9, 0.025, MONO.glass); // the concourse's windows
+      for (let a = -half + 3; a <= half - 3 + 0.01; a += (2 * half - 6) / Math.max(1, Math.round((2 * half - 6) / 10))) box(a, sg * (pOut - 0.45), floor + 2.3, 0.15, 2.3, 0.15, MONO.steel); // the roof's columns
+      box(0, sg * (pOut + 0.55), floor + 4.45, half, 0.3, 0.06, lineK); // the roof's fascia
+    }
+    box(0, 0, (mid + cBot) / 2, half, (mid - cBot) / 2, pIn, MONO.wall); // the concourse under the trackway
+    box(0, 0, floor + 4.65, half + 0.4, 0.16, pOut + 0.6, MONO.roof); // the roof
+    box(0, 0, floor + 4.9, half - 1, 0.1, pOut * 0.55, MONO.roof); // a raised spine
+    for (const a of [-half + 5, half - 5]) box(a, 0, (cBot + g) / 2, 1.1, (cBot - g) / 2, 1.0, MONO.pier); // the columns in the median
+    // each side's walkway out over the carriageway at the concourse's floor, then a stair down along the pavement
+    const stairs = [];
+    for (const qs of L.stairs) {
+      const sg = qs.side, a = qs.a, wo = (pOut + walk) / 2, wh = (walk - pOut) / 2 + 0.7, gw = Tn.heightAt(...at(a, sg * walk));
+      box(a, sg * wo, cBot - 0.25, 1.2, 0.25, wh, MONO.wall); // the walkway's deck
+      for (const e of [-1, 1]) box(a + e * 1.15, sg * wo, cBot + 0.55, 0.05, 0.55, wh, MONO.glass); // its glass sides
+      box(a, sg * wo, cBot + 2.6, 1.3, 0.08, wh, MONO.roof); // its roof
+      const H = cBot - gw, n = Math.max(4, Math.round(H / 0.17)), run = Math.min(0.29, (Rail.MONO_STAIR_RUN - 1.2) / n), wdt = 0.75;
+      for (let i = 0; i < n; i++) {
+        const u = a + qs.dir * (1.2 + run * (i + 0.5)), z = cBot - (H * (i + 1)) / n, zb = Math.max(gw, z - 0.6);
+        box(u, sg * walk, (z + zb) / 2, run / 2, Math.max(0.04, (z - zb) / 2), wdt, MONO.wall);
+      }
+      for (const e of [-1, 1]) {
+        const c0 = at(a + qs.dir * 1.2, sg * walk + e * (wdt + 0.05)), c1 = at(a + qs.dir * (1.2 + run * n), sg * walk + e * (wdt + 0.05));
+        beam(geo, [c0[0], c0[1], cBot + 0.95], [c1[0], c1[1], gw + 0.95], 0.06, 0.06, MONO.steel); // the handrails
+      }
+      const foot = at(a + qs.dir * (1.2 + run * n), sg * walk);
+      stairs.push({ x: U.r2(foot[0]), y: U.r2(foot[1]), walk: U.r2(walk) });
+    }
+    const m = (tstats.monorail = tstats.monorail || { beams: 0, piers: [], stations: [] });
+    m.stations.push({ st: st.id, x: L.x, y: L.y, floor: U.r2(floor - g), concourse: U.r2(cBot - g), half: U.r2(half), pIn: U.r2(pIn), stairs });
+    if (cs) {
+      const span = railTrain(geo, prof, s, cars, MONO_DZ, cs, lineK, tracks[0]);
+      tstats.spans.push({ seg: seg.id, span, station: st.id });
+      tstats.trains.push({ style: styleName(cs), cars, at: 'station' });
+    }
+  }
+
   // A streetcar line's trolley wire: a contact wire 5.6 m over the rails, hung from arms on poles
   // at the side every 30 m or so.
   // Is this street track in a neutral ground: seg.trackbed, else most of it lies down the middle
@@ -2598,6 +2701,7 @@
   function carStyleAt(seg, x, y) {
     const tr = transitOf(x, y), k = seg.railType;
     if (k === 'light-rail') return TRANSIT_CARS[tr.streetcar] || TRANSIT_CARS.lrv;
+    if (k === 'monorail') return TRANSIT_CARS[tr.monorail] || TRANSIT_CARS.monorail;
     if (k === 'subway') {
       const st = TRANSIT_CARS[tr.car] || TRANSIT_CARS.steel;
       return st.bodies ? Object.assign({}, st, { id: tr.car, body: st.bodies[B.hash('body|' + (seg.line || seg.id)) % st.bodies.length] }) : st;
@@ -2746,6 +2850,10 @@
         aerialLine(geo, ageo, seg, terminals);
         continue;
       }
+      if (Rail.monorail(seg)) {
+        monorailLine(geo, seg, tstats);
+        continue;
+      }
       // (Rail.spec: a commuter line in a Tokyo pack is two narrow-gauge tracks on one wider bed,
       // on concrete sleepers, under steel portals)
       const spec = Rail.spec(seg), tracks = Rail.trackOffsets(spec), gh = spec.gauge / 2;
@@ -2804,6 +2912,10 @@
     for (const st of D.list('rail.stations')) {
       const p = Rail.stationPos(st), seg = Rail.seg(st.segment);
       if (!p || !seg || Rail.aerial(seg)) continue; // (an aerial line's stations are its terminals)
+      if (Rail.monorail(seg)) {
+        monorailStation(geo, st, p, seg, tstats);
+        continue;
+      }
       if (Rail.gradeAt(seg, st.at * Rail.geo(seg).len) === 'underground') {
         // under the street: its entrance up on the nearest sidewalk
         const e = stationEntrance(geo, lampGeo, st, p, col(Rail.colorOf(seg)));
@@ -2906,6 +3018,8 @@
     'sliding-sash': [1.65, 1.15, 3.2],
     // a traditional Japanese house's: a close wooden lattice (koshi), a shoji-like grid of small lights
     'jp-lattice': [1.7, 1.2, 3.0], 'jp-shoji': [1.6, 1.15, 3.0],
+    // a jalousie: a narrow frame of horizontal glass louvres (Okinawa's stair halls and bathrooms)
+    jalousie: [0.75, 1.05, 2.9],
   };
   const ccw = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
   // Glazing bars the window shader draws: [panes across, panes up in each sash, transom]. A sash
@@ -2914,7 +3028,7 @@
   // a pair of French doors (floor to fanlight, a panel at the foot) [lights across, lights up, 3].
   // A Japanese sliding window [1, 1, 4]: two leaves meeting at a stile up the middle, no rail across.
   // A lattice window [9, 1, 0]: close upright bars; a shoji-like window [4, 2, 0]: a grid of small lights.
-  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], 'sliding-sash': [1, 1, 4], 'jp-lattice': [9, 1, 0], 'jp-shoji': [4, 2, 0] };
+  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], 'sliding-sash': [1, 1, 4], 'jp-lattice': [9, 1, 0], 'jp-shoji': [4, 2, 0], jalousie: [1, 4, 0] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
   const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
@@ -3139,6 +3253,12 @@
           for (let k = 0; k < len; k += 2) rect(x + (rng() - 0.5), y0 + k, w * (1 - k / len), 2, v + (k / len) * 0.25);
         }
         for (let x = 16; x < W; x += 32) for (const y of [24, H - 24]) rect(x, y, 2, 2, 0.6);
+      },
+      // Okinawa's coral limestone (nozura-zumi): rounded, irregular pale blocks packed in loose
+      // courses, deep joints, the stone pitted with dark pores
+      'coral-stone'(rng) {
+        paint.fieldstone(rng);
+        for (let i = 0; i < 900; i++) { const x = rng() * W, y = y0 + rng() * (y1 - y0); rect(x, y, 0.8 + rng() * 1.4, 0.8 + rng() * 1.2, 0.38 + rng() * 0.2); }
       },
       adobe(rng) {
         speckle(rng, 2200, 0.86, 0.98);
@@ -4819,7 +4939,8 @@
       if (r.features.includes('roof-monitors') && !b._sec) roofMonitors(geo, roofPoly, r, top + 0.12, roofCol);
       // a band in the business's colour round the top of the wall
       if (r.features.includes('fascia') && !b._sec) band(geo, roofPoly, top - 0.75, top + lip + 0.06, 0.1, col(B.brand(b)));
-      if (r.features.includes('ac-units')) {
+      if (!b._sec && ['roof-tank', 'roof-terrace', 'rebar-stubs', 'shisa'].some((f) => r.features.includes(f))) peak = Math.max(peak, okinawaRoof(geo, b, r, roofPoly, top + 0.12, top + lip, wallCol));
+      if (r.features.includes('ac-units') && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace')) {
         const c = P.centroid(roofPoly);
         geo.box(c[0], top + 0.7, -c[1], 1.1, 0.6, 0.8, 0.3, col(0x9aa0a6));
       }
@@ -4835,6 +4956,11 @@
     } else if (r.features.includes('chimney') && r.ridge) {
       const p = [r.ridge[0][0] * 0.7 + r.ridge[1][0] * 0.3, r.ridge[0][1] * 0.7 + r.ridge[1][1] * 0.3];
       chimney(geo, b, r, p, top, peak, wallCol);
+    }
+    // Okinawa on a pitched roof: a shisa up on the ridge; the house's water tank on a stand out back
+    if (!B.flatRoof(r.roof) && typeof peak === 'number' && peak > top + 0.3 && !b._sec) {
+      if (r.features.includes('shisa')) ridgeShisa(geo, b, r, roofPoly, peak);
+      if (r.features.includes('roof-tank')) groundTank(geo, b, r, fp);
     }
     if (r.features.includes('smokestack') && !b._sec) {
       // a stack rising from near the back corner of the works, banded near the top
@@ -4950,7 +5076,7 @@
             geo.box(c[0], zb, -c[1], hw * 0.55, Math.min(0.07, hb * 0.35), 0.06, ang, col(letterC));
             c = along(mid, 0.05);
             geo.box(c[0], z0 + 0.25, -c[1], hw, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); // the stall riser under the glass
-            if (u.s.awning) {
+            if (u.s.awning && !r.features.includes('sidewalk-canopy')) {
               const d = 1.15, zA = z0 + top + 0.02, a0 = u.x0 + 0.05, a1 = u.x1 - 0.05;
               shopAwning(geo, along(a0, 0.1), along(a1, 0.1), along(a0, d), along(a1, d), zA, zA - 0.62, 0.24, col(awnC));
             }
@@ -5037,6 +5163,10 @@
     if (r.features.includes('vending') && !b._sec) vendingMachines(geo, b, r, fp, zG);
     if (r.features.includes('bike-rack') && !b._sec && !lowDetail) bikeRack(geo, b, r, fp, zG);
     if (r.features.includes('drying-deck') && !b._sec) dryingDeck(geo, b, r, fp, top);
+    if (r.features.includes('outside-stair') && !b._sec) outsideStair(geo, b, r, fp, z0, fh, top, zG, wallCol);
+    if (r.features.includes('hana-block') && !b._sec) hanaScreens(geo, b, r, fp, z0, fh, top, wallCol);
+    if (r.features.includes('sidewalk-canopy') && !b._sec) sidewalkCanopy(geo, b, r, fp, z0, fh, wallCol);
+    if (r.sunScreen && !b._sec) sunScreen(geo, b, r, fp, z0, fh, top, wallCol);
     if (!b._sec && (r.features.includes('floor-signs') || r.features.includes('tate-kanban') || r.features.includes('big-fascia') || r.features.includes('screen'))) jpSigns(geo, wins, b, r, fp, z0, fh, Math.min(top, body[0].b)); // (up the front face as far as it runs: not past a setback or the slant plane's first step)
     // a car nosed in to a Japanese house's car bay or on its paved front (type.carportUnder,
     // type.frontPad: furniture.js dress d.drive): a kei wagon most often, a hatchback where it fits
@@ -5189,7 +5319,7 @@
     // An old-fashioned business (in Northeast Colonial, or one with sash windows upstairs) has painted wood
     // doors, and often a transom of small lights over its big shop windows; the rest are plate
     // glass in aluminium. Either way its door is a pair of glass doors.
-    const oldShop = r.biome === 'northeast-colonial' || (!!PANES[r.windowStyle] && r.windowStyle !== 'sliding-sash');
+    const oldShop = r.biome === 'northeast-colonial' || (!!PANES[r.windowStyle] && r.windowStyle !== 'sliding-sash' && r.windowStyle !== 'jalousie');
     const chain = ['fastfood', 'donut', 'gas', 'convenience', 'pharmacy', 'bigbox', 'bank'].includes(chr); // chains keep plain plate glass
     const shopRng = B.rng(seed, 'shopfront'), transom = oldShop && !chain && shopRng() < (r.biome === 'northeast-colonial' ? 0.5 : 0.3);
     const shopDoorK = oldShop ? col(SHOP_DOOR_PAINT[Math.floor(shopRng() * SHOP_DOOR_PAINT.length)]) : col(0x8b8e94);
@@ -5639,7 +5769,32 @@
   // just proud of the wall, in the shutter colour. Louvered ones show their slats as a few rails;
   // board-and-batten ones are plain and a shade darker; 'mixed' is batten on the ground floor and
   // louvered above.
+  // Rolling typhoon shutters (r.shutters 'rolling', Okinawa and Japan): an aluminium box over each
+  // window and shopfront with guide rails down its sides, the shutter drawn part way down on some
+  // and closed on a few, its slats as ribs.
+  function rollingShutters(geo, wins, from, r) {
+    const k = col(r.shutterColor || '#b9bcbf'), box = shadeRgb(k, 1.04), slat = shadeRgb(k, 0.86);
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+      if (role >= 1.45 || w.w > 3.4 || w.h < 0.6 || w.w < 0.5) continue;
+      const ang = Math.atan2(w.nx, w.ny), tx = -w.ny, ty = w.nx, hw = w.w / 2 + 0.05, top = w.z + w.h / 2;
+      const at = (u, d) => [w.x + tx * u + w.nx * d, w.y + ty * u + w.ny * d];
+      let q = at(0, 0.12);
+      geo.box(q[0], top + 0.13, -q[1], hw + 0.04, 0.13, 0.12, ang, box); // the box
+      for (const sd of [-1, 1]) { q = at(sd * hw, 0.04); geo.box(q[0], w.z, -q[1], 0.025, w.h / 2, 0.04, ang, slat); } // the rails
+      const hv = Math.abs(Math.sin(w.x * 3.17 + w.y * 7.31 + w.z * 1.7) * 4375.5) % 1;
+      const down = hv < 0.12 ? 1 : hv < 0.4 ? 0.15 + hv : 0; // how far down
+      if (down > 0) {
+        const h = w.h * down;
+        q = at(0, 0.05);
+        geo.box(q[0], top - h / 2, -q[1], hw - 0.02, h / 2, 0.012, ang, k);
+        if (!lowDetail) for (let z = top - 0.12; z > top - h + 0.05; z -= 0.12) geo.box(q[0], z, -q[1], hw - 0.03, 0.008, 0.016, ang, slat);
+      }
+      cityRec({ k: 'shutter-roll', x: w.x, y: w.y, z: w.z, t: [tx, ty], n: [w.nx, w.ny], w: w.w, h: w.h, down, col: k });
+    }
+  }
   function shutters(geo, wins, from, r, z0, fh) {
+    if (r.shutters === 'rolling') return rollingShutters(geo, wins, from, r);
     const k = col(r.shutterColor || '#2f4a3a'), dark = shadeRgb(k, 0.8), slat = shadeRgb(k, 0.72);
     for (let i = from; i < wins.length; i++) {
       const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
@@ -6149,6 +6304,301 @@
       }
     }
   }
+  // ---- Okinawa (OKINAWA_PACKS_PLAN.md phase 1) -------------------------------------------------
+  // A flat roof's frame: its middle, the front and side directions, how far it runs each way, and
+  // whether a point stands on it clear of the edge by m metres.
+  function roofFrame(poly, fd0) {
+    const c = P.centroid(poly), fd = fd0 && (fd0[0] || fd0[1]) ? fd0 : [0, 1], sd = [-fd[1], fd[0]];
+    let f0 = Infinity, f1 = -Infinity, s0 = Infinity, s1 = -Infinity;
+    for (const p of poly) {
+      const f = (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1], s = (p[0] - c[0]) * sd[0] + (p[1] - c[1]) * sd[1];
+      f0 = Math.min(f0, f); f1 = Math.max(f1, f); s0 = Math.min(s0, s); s1 = Math.max(s1, s);
+    }
+    const at = (f, s) => [c[0] + fd[0] * f + sd[0] * s, c[1] + fd[1] * f + sd[1] * s];
+    const on = (q, m) => [[m, 0], [-m, 0], [0, m], [0, -m], [m * 0.7, m * 0.7], [-m * 0.7, m * 0.7], [m * 0.7, -m * 0.7], [-m * 0.7, -m * 0.7]].every(([a, b2]) => G.pointInPoly(poly, q[0] + a, q[1] + b2));
+    const ang = Math.atan2(-sd[1], sd[0]); // (a box turned with the roof: its x along the side direction)
+    return { c, fd, sd, f0, f1, s0, s1, at, on, ang };
+  }
+  const TANK_K = [{ v: 0xc9cdd0, w: 3 }, { v: 0xe8ebe8, w: 2 }, { v: 0x3f6fa8, w: 1.5 }, { v: 0xd8d0b0, w: 0.5 }];
+  // One water tank (feature 'roof-tank'): an upright cylinder (stainless or fibreglass, white or
+  // blue) with a domed lid, on a steel angle stand, a pipe down from its foot. Returns its top.
+  function waterTank(geo, x, y, z, rad, h, stand, k, ang) {
+    const steel = col(0x6a6e72);
+    for (let a = 0; a < 4; a++) {
+      const ox = Math.cos(ang + a * 1.571 + 0.785) * rad * 0.8, oy = Math.sin(ang + a * 1.571 + 0.785) * rad * 0.8;
+      geo.box(x + ox, z + stand / 2, -(y + oy), 0.035, stand / 2, 0.035, ang, steel);
+    }
+    geo.box(x, z + stand - 0.04, -y, rad * 0.95, 0.04, rad * 0.95, ang, steel); // the stand's top frame
+    const zt = z + stand;
+    cyl(geo, x, y, zt, zt + h, rad, 12, k, null);
+    if (!lowDetail) for (const f of [0.3, 0.68]) cyl(geo, x, y, zt + h * f, zt + h * f + 0.05, rad + 0.015, 12, shadeRgb(k, 0.9), null); // the seams
+    cyl(geo, x, y, zt + h, zt + h + rad * 0.22, rad * 0.98, 12, shadeRgb(k, 1.04), shadeRgb(k, 1.08)); // the lid
+    cyl(geo, x, y, zt + h + rad * 0.22, zt + h + rad * 0.32, rad * 0.25, 8, shadeRgb(k, 0.95), shadeRgb(k, 0.95)); // its cap
+    if (!lowDetail) geo.box(x + Math.cos(ang) * rad * 0.6, z + (stand + 0.15) / 2, -(y + Math.sin(ang) * rad * 0.6), 0.03, (stand + 0.15) / 2, 0.03, ang, col(0x9a9ea2)); // the pipe
+    cityRec({ k: 'tank', x, y, z: zt, rad, h, col: k });
+    return zt + h + rad * 0.32;
+  }
+  // The things on an Okinawan flat roof: the water tanks (feature 'roof-tank') at the back, the
+  // stair hut, rail, laundry poles and pots of a roof used as a terrace (feature 'roof-terrace'),
+  // rebar left sticking up from the columns for the next storey (feature 'rebar-stubs'), a shisa
+  // on the parapet over the front (feature 'shisa'). zr: the roof deck; zl: the parapet's top.
+  // Returns the highest point drawn.
+  function okinawaRoof(geo, b, r, poly, zr, zl, wallCol) {
+    const F = (f) => r.features.includes(f), type = B.type(b.buildingType) || {}, fr = roofFrame(poly, r.frontDir);
+    const rng = B.rng(b.seed, 'oki-roof');
+    let peak = zl;
+    const box = (f, s, z, hs, hz, hf, k) => { const q = fr.at(f, s); geo.box(q[0], z, -q[1], hs, hz, hf, fr.ang, k); };
+    // the stair hut: a concrete box at a back corner with a steel door toward the front
+    let hut = null;
+    if (F('roof-terrace') && fr.f1 - fr.f0 > 6 && fr.s1 - fr.s0 > 5) {
+      const hs = 1.15, hf = 1.25, hh = 2.3, f = fr.f0 + hf + 0.35, s = rng() < 0.5 ? fr.s0 + hs + 0.35 : fr.s1 - hs - 0.35;
+      if (fr.on(fr.at(f, s), 0.3)) {
+        hut = { f, s, hs, hf, top: zr + hh };
+        box(f, s, zr + hh / 2, hs, hh / 2, hf, wallCol);
+        box(f, s, zr + hh + 0.06, hs + 0.08, 0.06, hf + 0.08, shadeRgb(wallCol, 0.9));
+        box(f + hf + 0.01, s, zr + 1.0, 0.42, 1.0, 0.02, col(0x8a8e92)); // the door
+        peak = Math.max(peak, zr + hh + 0.12);
+      }
+      // a pipe rail round a low parapet
+      if (zl - zr < 0.9 && !lowDetail) {
+        const rail = col(0xb9bcbf), zt = zr + 1.1;
+        for (let i = 0; i < poly.length; i++) {
+          const p = poly[i], q = poly[(i + 1) % poly.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (L < 0.5) continue;
+          beam(geo, [p[0], p[1], zt], [q[0], q[1], zt], 0.04, 0.04, rail);
+          for (let j = 0, m = Math.max(1, Math.round(L / 1.8)); j < m; j++) { const u = j / m; beam(geo, [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, zl], [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, zt], 0.03, 0.03, rail); }
+        }
+      }
+      // two laundry stands across the middle, washing on most days; pots along the front
+      if (!lowDetail) {
+        const CLOTH = [0xf2f0ea, 0xf2f0ea, 0x8fb0d0, 0xe8b0b8, 0xd8c070, 0x5a6a8a, 0xb8d0a8], pole = col(0xc9ccd0), hw = Math.min(1.6, (fr.s1 - fr.s0) / 2 - 1);
+        const fm = (fr.f0 + fr.f1) / 2 + 0.6;
+        if (hw > 0.8) {
+          for (const ss of [-hw, hw]) box(fm, ss, zr + 0.85, 0.03, 0.85, 0.03, pole);
+          box(fm, 0, zr + 1.65, hw, 0.015, 0.015, pole);
+          if (rng() < 0.75) for (let s = -hw + 0.2; s < hw - 0.3; s += 0.42 + rng() * 0.3) {
+            const w = 0.3 + rng() * 0.2, h = 0.4 + rng() * 0.35;
+            box(fm, s + w / 2, zr + 1.65 - h / 2, w / 2, h / 2, 0.006, col(CLOTH[Math.floor(rng() * CLOTH.length)]));
+          }
+        }
+        for (let s = fr.s0 + 0.6; s < fr.s1 - 0.6; s += 0.7 + rng() * 0.9) {
+          const q = fr.at(fr.f1 - 0.45, s);
+          if (!fr.on(q, 0.2)) continue;
+          cyl(geo, q[0], q[1], zr, zr + 0.3, 0.16, 8, col(rng() < 0.6 ? 0xa8583c : 0x5a5e62), null);
+          cyl(geo, q[0], q[1], zr + 0.3, zr + 0.65 + rng() * 0.4, 0.22, 7, col(rng() < 0.3 ? 0x4a7a3c : 0x3a6a36), col(0x4a8040));
+        }
+      }
+    }
+    // the water tanks: one to three in a row along the back, or up on the stair hut's roof
+    if (F('roof-tank')) {
+      const tk = Array.isArray(type.tanks) ? type.tanks : [1, 2], n = tk[0] + Math.floor(rng() * (tk[1] - tk[0] + 1));
+      const k = col(B.pick(rng, TANK_K)), rad = 0.5 + rng() * 0.25, h = 1.1 + rng() * 0.5;
+      if (hut && rng() < 0.55) {
+        peak = Math.max(peak, waterTank(geo, ...fr.at(hut.f, hut.s), hut.top + 0.12, Math.min(rad, hut.hs - 0.1), h, 0.35, k, fr.ang));
+      } else {
+        const side = hut ? (hut.s < 0 ? 1 : -1) : rng() < 0.5 ? 1 : -1;
+        let s = side > 0 ? fr.s1 - rad - 0.45 : fr.s0 + rad + 0.45;
+        const f = fr.f0 + rad + 0.45;
+        for (let i = 0, put = 0; i < n + 2 && put < n; i++, s -= side * (2 * rad + 0.35)) {
+          const q = fr.at(f, s);
+          if (!fr.on(q, rad + 0.25)) continue;
+          if (hut && Math.abs(s - hut.s) < hut.hs + rad + 0.3 && Math.abs(f - hut.f) < hut.hf + rad + 0.3) continue;
+          peak = Math.max(peak, waterTank(geo, q[0], q[1], zr + 0.1, rad, h, 0.7 + rng() * 0.5, k, fr.ang));
+          put++;
+        }
+      }
+    }
+    // rebar stubs: clusters of four rusty bars up from the parapet at the corners and every few
+    // metres along the walls (where the columns are)
+    if (F('rebar-stubs') && !lowDetail) {
+      const rust = col(0x6a4632), rr = B.rng(b.seed, 'rebar');
+      const stub = (x, y) => {
+        for (const [a, c] of [[-0.09, -0.09], [0.09, -0.09], [0.09, 0.09], [-0.09, 0.09]]) {
+          const h = 0.45 + rr() * 0.5;
+          geo.box(x + a, zl + h / 2, -(y + c), 0.012, h / 2, 0.012, 0, rust);
+        }
+      };
+      const pc = P.centroid(poly), pts = poly.map((p) => { const dx = pc[0] - p[0], dy = pc[1] - p[1], l = Math.hypot(dx, dy) || 1; return [p[0] + (dx / l) * 0.25, p[1] + (dy / l) * 0.25]; });
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i], q = pts[(i + 1) % pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        stub(p[0], p[1]);
+        for (let j = 1, m = Math.floor(L / 3.8); j <= m; j++) if (L / (m + 1) > 2.5) stub(p[0] + ((q[0] - p[0]) * j) / (m + 1), p[1] + ((q[1] - p[1]) * j) / (m + 1));
+      }
+      peak = Math.max(peak, zl + 1.0);
+    }
+    // a shisa on the parapet over the front, at its middle
+    if (F('shisa')) {
+      const q = fr.at(fr.f1 - 0.12, (rng() - 0.5) * (fr.s1 - fr.s0) * 0.3);
+      shisaGeo(geo, q[0], q[1], zl, fr.fd, 0.42, B.rng(b.seed, 'shisa'));
+    }
+    return peak;
+  }
+  const SHISA_K = [{ v: 0xb0583a, w: 4 }, { v: 0xc08a3a, w: 1.5 }, { v: 0x8e8b84, w: 1.5 }, { v: 0x4a5a6a, w: 0.8 }, { v: 0xe0d8c8, w: 0.6 }];
+  // A shisa: a squat clay lion sitting up on a little plinth, its big head turned out (fd), a mane
+  // and a curled tail; s its height in metres. Glazed terracotta most often, ochre, grey stone.
+  function shisaGeo(geo, x, y, z, fd, s, rng, k0) {
+    const k = k0 != null ? k0 : col(B.pick(rng, SHISA_K)), dk = shadeRgb(k, 0.78), ang = Math.atan2(-fd[1], fd[0]);
+    const P3 = (f, sd, zz) => [x + fd[0] * f - fd[1] * sd, y + fd[1] * f + fd[0] * sd, zz];
+    const bx = (f, sd, zz, hf, hs, hz, kk) => { const q = P3(f, sd, zz); geo.box(q[0], q[2], -q[1], hf, hz, hs, ang, kk); };
+    bx(0, 0, z + s * 0.06, s * 0.3, s * 0.26, s * 0.06, shadeRgb(k, 0.9)); // the plinth
+    bx(-s * 0.05, 0, z + s * 0.32, s * 0.22, s * 0.18, s * 0.2, k); // the body, sitting up
+    bx(s * 0.12, 0, z + s * 0.68, s * 0.2, s * 0.22, s * 0.18, k); // the head
+    bx(s * 0.08, 0, z + s * 0.7, s * 0.16, s * 0.27, s * 0.2, dk); // the mane round it
+    bx(s * 0.3, 0, z + s * 0.6, s * 0.05, s * 0.14, s * 0.05, shadeRgb(k, 0.55)); // the mouth
+    bx(-s * 0.26, 0, z + s * 0.52, s * 0.06, s * 0.08, s * 0.1, dk); // the tail curled up the back
+    for (const sd of [-1, 1]) bx(s * 0.16, sd * s * 0.12, z + s * 0.22, s * 0.07, s * 0.05, s * 0.14, k); // the forelegs
+    cityRec({ k: 'shisa', x, y, z, fd, s, col: k });
+  }
+  // A shisa up on a pitched roof (feature 'shisa' on tile): on the ridge's middle, facing the front.
+  function ridgeShisa(geo, b, r, roofPoly, peak) {
+    const c = r.ridge ? [(r.ridge[0][0] + r.ridge[1][0]) / 2, (r.ridge[0][1] + r.ridge[1][1]) / 2] : P.centroid(roofPoly);
+    shisaGeo(geo, c[0], c[1], peak - 0.05, r.frontDir && (r.frontDir[0] || r.frontDir[1]) ? r.frontDir : [0, 1], 0.5, B.rng(b.seed, 'shisa'));
+  }
+  // A tank on a steel stand on the ground behind a house with a pitched roof (feature 'roof-tank'
+  // where there is no flat roof to stand it on): against the back wall, near one end.
+  function groundTank(geo, b, r, fp) {
+    const fd = r.frontDir || [0, 1];
+    let bi = -1, best = 0.2;
+    for (let i = 0; i < fp.length; i++) {
+      const p = fp[i], q = fp[(i + 1) % fp.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / L, ny = -(q[0] - p[0]) / L, d = -(nx * fd[0] + ny * fd[1]);
+      if (d > best && L > 3) { best = d; bi = i; }
+    }
+    if (bi < 0) return;
+    const rng = B.rng(b.seed, 'oki-roof'), F = wallFrame(null, fp, bi), u = rng() < 0.5 ? 1.2 : F.len - 1.2, rad = 0.55 + rng() * 0.15, q = F.at(u, rad + 0.25);
+    waterTank(geo, q[0], q[1], meshGroundAt(q[0], q[1]) - 0.02, rad, 1.2 + rng() * 0.3, 1.5 + rng() * 0.5, col(B.pick(rng, TANK_K)), F.ang);
+  }
+  // Where a ground tank stands (groundTank, the same rolls), for the yard to keep clear: its middle
+  // and radius; null without one.
+  V3.groundTank = function (b) {
+    const r = b && b.resolved;
+    if (!r || !r.footprint || !(r.features || []).includes('roof-tank') || B.flatRoof(r.roof)) return null;
+    const fp = ccw(r.footprint), fd = r.frontDir || [0, 1];
+    let bi = -1, best = 0.2;
+    for (let i = 0; i < fp.length; i++) {
+      const p = fp[i], q = fp[(i + 1) % fp.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / L, ny = -(q[0] - p[0]) / L, d = -(nx * fd[0] + ny * fd[1]);
+      if (d > best && L > 3) { best = d; bi = i; }
+    }
+    if (bi < 0) return null;
+    const rng = B.rng(b.seed, 'oki-roof'), F = wallFrame(null, fp, bi), u = rng() < 0.5 ? 1.2 : F.len - 1.2, rad = 0.55 + rng() * 0.15, q = F.at(u, rad + 0.25);
+    return { x: q[0], y: q[1], r: rad + 0.15 };
+  };
+  // A panel of breeze blocks (hana-block): a frame of block webs every 0.2 m over a dark backing,
+  // u0..u1 along a wall frame, d out from the wall, z0..z1. Far off, a pale pattern panel.
+  function hanaPanel(F, u0, u1, d, z0, z1, k) {
+    const W = (u1 - u0) / 2, H = (z1 - z0) / 2, um = (u0 + u1) / 2, zm = (z0 + z1) / 2;
+    F.box(um, d - 0.06, zm, W, H, 0.01, col(0x2a2c2e)); // the dark behind
+    for (const zz of [z0, z1]) F.box(um, d, zz, W + 0.04, 0.05, 0.09, k); // frame top and foot
+    for (const uu of [u0, u1]) F.box(uu, d, zm, 0.05, H, 0.09, k); // and sides
+    if (lowDetail) { F.box(um, d, zm, W, H, 0.02, shadeRgb(k, 0.82)); return; }
+    const nu = Math.max(2, Math.round((u1 - u0) / 0.2)), nz = Math.max(2, Math.round((z1 - z0) / 0.2));
+    for (let i = 1; i < nu; i++) F.box(u0 + ((u1 - u0) * i) / nu, d, zm, 0.02, H, 0.08, k);
+    for (let j = 1; j < nz; j++) F.box(um, d, z0 + ((z1 - z0) * j) / nz, W, 0.02, 0.08, k);
+  }
+  // The breeze-block screens on an Okinawan front (feature 'hana-block'): over the stair bay at
+  // one end of the front, a screen the height of the upper floors, standing off the wall; and on a
+  // flat roof a band of it along the parapet's front. (An outside stair's screen is its own.)
+  function hanaScreens(geo, b, r, fp, z0, fh, top, wallCol) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi, wallCol), rng = B.rng(b.seed, 'hana-block'), k = shadeRgb(wallCol, 1.04);
+    if (F.len < 6) return;
+    if (r.floors >= 2 && !r.features.includes('outside-stair')) {
+      const w = U.clamp(F.len * 0.22, 1.6, 2.8), left = rng() < 0.5, u0 = left ? 0.5 : F.len - 0.5 - w;
+      hanaPanel(F, u0, u0 + w, 0.12, z0 + fh * 0.9, Math.min(top - 0.3, z0 + fh * r.floors - 0.3), k);
+      cityRec({ k: 'hana', a: F.at(u0, 0.12), b: F.at(u0 + w, 0.12), z0: z0 + fh * 0.9, z1: Math.min(top - 0.3, z0 + fh * r.floors - 0.3), n: [F.nx, F.ny], col: k });
+    }
+    // a parapet's front: a stretch of it in breeze block
+    if (r.roof === 'parapet') {
+      const a = F.len * 0.25, c = F.len * 0.75;
+      hanaPanel(F, a, c, 0.03, top + 0.25, top + 0.95, k);
+      cityRec({ k: 'hana', a: F.at(a, 0.03), b: F.at(c, 0.03), z0: top + 0.25, z1: top + 0.95, n: [F.nx, F.ny], col: k });
+    }
+  }
+  // A main street's canopy (feature 'sidewalk-canopy', Naha): a concrete slab cantilevered 2.4 m out
+  // over the pavement the length of the front at the first floor's line, a fascia band at its
+  // edge and a row of lights in its soffit; the shop signs stay under it, the blade signs above.
+  function sidewalkCanopy(geo, b, r, fp, z0, fh, wallCol) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi, shadeRgb(wallCol, 0.96)), D = 2.4, zb = z0 + fh - 0.1, zt = z0 + fh + 0.15;
+    if (F.len < 3) return;
+    F.box(F.len / 2, D / 2, (zb + zt) / 2, F.len / 2, (zt - zb) / 2, D / 2);
+    F.box(F.len / 2, D - 0.04, zb + 0.02, F.len / 2, 0.22, 0.05, shadeRgb(wallCol, 0.82)); // the fascia
+    if (!lowDetail) for (let u = 1; u < F.len - 0.5; u += 2.2) F.box(u, D * 0.55, zb - 0.01, 0.25, 0.01, 0.08, col(0xf4f0e0)); // soffit lights
+    cityRec({ k: 'canopy', a: F.at(0, 0), b: F.at(F.len, 0), d: D, zb, zt, n: [F.nx, F.ny], col: shadeRgb(wallCol, 0.96) });
+  }
+  // Okinawan modernism's sun screens (r.sunScreen): 'fins' an egg-crate of deep concrete fins up
+  // every long wall above the ground floor, an eyebrow slab at each floor; 'hana-block' a skin of
+  // breeze block standing 0.6 m off the front from the first floor to the roof, tied back at its ends.
+  function sunScreen(geo, b, r, fp, z0, fh, top, wallCol) {
+    const k = shadeRgb(wallCol, 1.03), zt = Math.min(top - 0.1, z0 + fh * r.floors - 0.05);
+    if (r.floors < 2 || zt < z0 + fh + 1) return;
+    if (r.sunScreen === 'hana-block') {
+      const fi = frontWallOf(fp, r.frontDir);
+      if (fi < 0) return;
+      const F = wallFrame(geo, fp, fi, k);
+      if (F.len < 5) return;
+      hanaPanel(F, 0.3, F.len - 0.3, 0.6, z0 + fh, zt, k);
+      for (const u of [0.3, F.len - 0.3]) F.box(u, 0.3, (z0 + fh + zt) / 2, 0.06, (zt - z0 - fh) / 2, 0.3, k);
+      for (let f = 1; f < r.floors; f++) F.box(F.len / 2, 0.3, z0 + f * fh - 0.05, F.len / 2 - 0.3, 0.06, 0.3, k); // ties at each floor
+      cityRec({ k: 'hana', a: F.at(0.3, 0.6), b: F.at(F.len - 0.3, 0.6), z0: z0 + fh, z1: zt, n: [F.nx, F.ny], col: k });
+      return;
+    }
+    const sb = (B.type(b.buildingType) || {}).setbacks || {}, fd = r.frontDir || [0, 1];
+    for (let i = 0; i < fp.length; i++) {
+      const F = wallFrame(geo, fp, i, k), dn = F.nx * fd[0] + F.ny * fd[1];
+      if (F.len < 4) continue;
+      if (dn < 0.7 && (dn < -0.7 ? (sb.rear || 0) < 1.2 : (sb.side || 0) < 1.2)) continue; // (not into a neighbour's wall)
+      const n = Math.max(2, Math.round(F.len / 1.4));
+      for (let j = 0; j <= n; j++) F.box(0.06 + ((F.len - 0.12) * j) / n, 0.28, (z0 + fh + zt) / 2, 0.06, (zt - z0 - fh) / 2, 0.28);
+      for (let f = 1; f <= r.floors; f++) { const z = Math.min(zt, z0 + f * fh - 0.05); F.box(F.len / 2, 0.28, z, F.len / 2, 0.06, 0.28); }
+    }
+  }
+  // An open concrete stair up the front corner of an Okinawan block (feature 'outside-stair'): a
+  // tower 2.6 m along the front and 1.9 m out, a half landing and a landing at every floor, the
+  // flights showing through a screen of breeze blocks on the street face and solid at the side.
+  function outsideStair(geo, b, r, fp, z0, fh, top, zG, wallCol) {
+    const g = V3.outsideStair(b);
+    if (!g) return;
+    const F = wallFrame(geo, fp, g.fi, wallCol), k = wallCol, slab = shadeRgb(wallCol, 0.86), ua = g.u0, ub = g.u1, um = (ua + ub) / 2, D = g.reach, zt = Math.min(top, z0 + fh * r.floors);
+    // the side and the corner posts, solid
+    F.box(g.left ? ua : ub, D / 2, (zG + zt) / 2, 0.08, (zt - zG) / 2, D / 2, k);
+    F.box(g.left ? ub : ua, D - 0.08, (zG + zt) / 2, 0.08, (zt - zG) / 2, 0.08, k);
+    for (let f = 1; f < r.floors; f++) {
+      const zf = z0 + f * fh;
+      if (zf > zt - 0.5) break;
+      F.box(um, D / 2, zf - 0.08, (ub - ua) / 2, 0.08, D / 2, slab); // the landing at the floor
+      F.box(um, D / 2, zf - fh / 2 - 0.08, (ub - ua) / 2, 0.08, 0.45, slab); // the half landing at the front
+      if (!lowDetail) {
+        // the two flights, as sloped slabs either side of the middle
+        const lo = zf - fh, hf = zf - fh / 2;
+        for (const [d0, d1, za, zb] of [[0.2, D - 0.95, lo, hf], [D - 0.95, 0.2, hf, zf]]) {
+          const s = (za === lo) === g.left ? [ua + 0.1, um - 0.02] : [um + 0.02, ub - 0.1];
+          const P3 = (u, d, z) => { const q = F.at(u, d); return [q[0], z, -q[1]]; };
+          geo.quad(P3(s[0], d0, za), P3(s[1], d0, za), P3(s[1], d1, zb), P3(s[0], d1, zb), slab);
+        }
+      }
+    }
+    F.box(um, D / 2, zt + 0.06, (ub - ua) / 2 + 0.06, 0.08, D / 2 + 0.06, shadeRgb(k, 0.92)); // its roof
+    hanaPanel(F, ua + 0.1, ub - 0.1, D, z0 + 0.9, zt - 0.2, shadeRgb(k, 1.04));
+    cityRec({ k: 'hana', a: F.at(ua + 0.1, D), b: F.at(ub - 0.1, D), z0: z0 + 0.9, z1: zt - 0.2, n: [F.nx, F.ny], col: shadeRgb(k, 1.04) });
+  }
+  // Where an outside stair stands (the front wall's index, its stretch along it, which end, how far
+  // out), for the yard and the cars to keep clear; null without one.
+  V3.outsideStair = function (b) {
+    const r = b && b.resolved;
+    if (!r || !r.footprint || r.footprint.length < 3 || !(r.features || []).includes('outside-stair') || !(r.floors >= 2)) return null;
+    const fp = ccw(r.footprint), fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return null;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 6) return null;
+    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, reach = 1.9;
+    // at the end of the front away from the front door (seeded where there is none)
+    const dr = (V3.doors ? V3.doors(b) : []).find((d) => d.nx * nx + d.ny * ny > 0.7), du = dr ? (dr.x - p[0]) * tx + (dr.y - p[1]) * ty : null;
+    const left = du != null ? du > len / 2 : B.rng(b.seed, 'outside-stair')() < 0.5, w = 2.6, u0 = left ? 0 : len - w;
+    const at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d];
+    return { fi, left, u0, u1: u0 + w, reach, quad: [at(u0, 0), at(u0 + w, 0), at(u0 + w, reach), at(u0, reach)] };
+  };
   // Vending machines (feature 'vending'): one to three against the front wall at one end, facing
   // the street, a bright lit panel of drinks above the slot, a can bin beside them.
   function vendingMachines(geo, b, r, fp, z0) { // (z0: the ground in front)
@@ -6156,9 +6606,24 @@
     if (fi < 0) return;
     const rng = B.rng(b.seed, 'vending'), { len, box } = wallFrame(geo, fp, fi, col(0xe8e8e4));
     if (len < 3) return;
-    const n = 1 + Math.floor(rng() * Math.min(3, (len - 1.5) / 1.1)), left = rng() < 0.5, d0 = -slantInset(r, 0);
+    let n = 1 + Math.floor(rng() * Math.min(3, (len - 1.5) / 1.1)), left = rng() < 0.5;
+    const d0 = -slantInset(r, 0);
     const BODY = [0xe8e8e4, 0xc83a32, 0x2f5fa8, 0xe8e8e4, 0x3a8a4a, 0x2a2c30];
-    const fr = wallFrame(null, fp, fi), ends = left ? [0.1, 0.6 + (n - 1) * 1.05 + 0.5] : [len - 0.1, len - 0.6 - (n - 1) * 1.05 - 0.5];
+    const fr = wallFrame(null, fp, fi), span = (lf, nn) => (lf ? [0.1, 0.6 + (nn - 1) * 1.05 + 0.5] : [len - 0.1, len - 0.6 - (nn - 1) * 1.05 - 0.5]);
+    // clear of the bicycles parked along the front (furniture.js dress): the other end, or fewer
+    const dr = MB.furniture && MB.furniture.dress ? MB.furniture.dress(b) : null, bk = dr && dr.bikes;
+    const bikeQ = bk ? [[bk.u0, bk.v0], [bk.u1, bk.v0], [bk.u1, bk.v1], [bk.u0, bk.v1]].map(([u, v]) => dr.world(u, v)) : null;
+    const clear = (lf, nn) => {
+      if (!bikeQ) return true;
+      const e = span(lf, nn), q = [fr.at(e[0], d0 - 0.05), fr.at(e[1], d0 - 0.05), fr.at(e[1], d0 + 0.9), fr.at(e[0], d0 + 0.9)];
+      return !q.some((p) => G.pointInPoly(bikeQ, p[0], p[1])) && !bikeQ.some((p) => G.pointInPoly(q, p[0], p[1]));
+    };
+    const tries = [];
+    for (let nn = n; nn >= 1; nn--) tries.push([left, nn], [!left, nn]);
+    const ok = tries.find(([lf, nn]) => clear(lf, nn));
+    if (!ok) return;
+    [left, n] = ok;
+    const ends = span(left, n);
     if (!onOwnLot(b, ends.map((u) => fr.at(u, d0 + 0.85)))) return; // no room in front of it on its lot
     for (let j = 0; j < n; j++) {
       const u = left ? 0.6 + j * 1.05 : len - 0.6 - j * 1.05, k = col(BODY[Math.floor(rng() * BODY.length)]);
@@ -7192,7 +7657,7 @@
 
   // ---- trees ---------------------------------------------------------------------------------
 
-  const CONIFER = new Set(['pitch-pine', 'japanese-black-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir']);
+  const CONIFER = new Set(['pitch-pine', 'japanese-black-pine', 'ryukyu-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir']);
   // species drawn as one of the shared crowns but in their own proportions: trunk (how much of the
   // trunk is bare, times the usual), h (crown height) and w (crown width), each times the usual.
   // A lodgepole is a tall bare pole with a short narrow crown; a subalpine fir a narrow spire.
@@ -7245,12 +7710,20 @@
     'japanese-black-pine': { trunk: 0.9, h: 0.55, w: 1.4 },
     'japanese-maple': { trunk: 0.45, h: 0.65, w: 1.25 },
     camphor: { trunk: 0.7, h: 1.05, w: 1.2 },
+    // Okinawa: a deigo a spreading crown; a tropical almond wide and flat on a taller trunk; a
+    // gajumaru low, very wide and dense; a Ryukyu pine a flat umbrella on a long leaning trunk; a
+    // cycad a stubby trunk under a stiff rosette (drawn as a short palm)
+    deigo: { trunk: 0.7, h: 0.7, w: 1.3 },
+    'tropical-almond': { trunk: 0.9, h: 0.6, w: 1.4 },
+    gajumaru: { trunk: 0.6, h: 0.8, w: 1.5 },
+    'ryukyu-pine': { trunk: 1.2, h: 0.45, w: 1.5 },
+    cycad: { trunk: 0.25, h: 0.9, w: 1.0 },
   };
   // The widest a tree's crown is drawn, half of it, in metres (crownW below at its widest: an oak's
   // 1.12, the hv spread's 1.08): yard trees keep this much clear of the lot line and the walls.
   V3.crownRadius = (t) => ((TREE_FORM[t.species] || {}).w || 1) * Tr.species(t.species).crown * (t.scale || 1) * 1.12 * 1.08 / 2;
 
-  const PALMS = new Set(['palm', 'fan-palm', 'queen-palm', 'coconut-palm']);
+  const PALMS = new Set(['palm', 'fan-palm', 'queen-palm', 'coconut-palm', 'cycad']);
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
   let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)
@@ -7380,7 +7853,7 @@
     return k;
   }
   const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38, apple: 0x5a4636, 'london-plane': 0xa8a08a, 'pin-oak': 0x4f4034, ginkgo: 0x6a5f52, 'quaking-aspen': 0xd9dccd, 'lodgepole-pine': 0x7a5a44, 'narrowleaf-cottonwood': 0x766a5c };
-  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' || t.species === 'japanese-black-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' || t.species === 'quaking-aspen' ? 'birch' : 'maple');
+  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' || t.species === 'japanese-black-pine' || t.species === 'ryukyu-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' || t.species === 'quaking-aspen' ? 'birch' : 'maple');
   const spHashes = new Map();
   function spHash(id) {
     let h = spHashes.get(id);
@@ -7903,6 +8376,7 @@
       });
       // trailers backed up to the docks: a box on a running gear at the back, legs at the front
       for (const t of y.trailers) {
+        if (t.kind) { jpTruck(solid, y, t, angV, gz, tyre); continue; }
         const vc = y.wall.v - 0.5 - t.len / 2, c = y.world(t.u, vc), g = gz(c), k = col(t.color);
         solid.box(c[0], g + 1.25 + 1.4, -c[1], 1.28, 1.4, t.len / 2, angV, k);
         const rw = y.world(t.u, y.wall.v - 0.5 - 2.3), gr = gz(rw);
@@ -8106,6 +8580,13 @@
           const base = fixed != null ? fixed : gz(p.u, p.v) + (paved ? 0.06 : 0), legLow = fixed != null ? 0 : -0.1;
           const fr = p.fur ? col(hex(p.fur.frame)) : steel, seat = p.fur ? col(hex(p.fur.seat)) : steel;
           const P = (pu, pv, z) => { const q = at(pu, pv); return w3(q[0], q[1], base + z); };
+          if (p.t === 'shisa') {
+            // a gatepost a little over the wall, a shisa sitting on it looking out to the street (-v)
+            const c = at(p.u, p.v), f = at(p.u, p.v - 1), gb = meshGroundAt(c[0], c[1]) - 0.03;
+            put(solid, p.u, p.v, 0.2, 0.2, -0.05, p.h + 0.14, col(hex(p.post)), null, gb);
+            shisaGeo(solid, c[0], c[1], gb + p.h + 0.14, [f[0] - c[0], f[1] - c[1]], 0.36, null, col(hex(p.color)));
+            continue;
+          }
           if (p.t === 'table') {
             const c = at(p.u, p.v);
             if (p.round) cyl(solid, c[0], c[1], base + 0.7, base + 0.74, p.r, 12, fr, fr);
@@ -8637,6 +9118,44 @@
   }
   const TERRACE_UP = 0.12; // a restaurant patio's pavers stand this far up off the lot
   V3.ferryStats = { ferries: 0, dolphins: 0 }; // (a running count of what yardProp drew, for tests)
+  // A Japanese truck backed up to a dock (furniture.js yard, biome.trucks 'jp'): a flat-fronted
+  // cab-over cab and, behind it, an aluminium wing body (its gull-wing sides' hinge seams along the
+  // roof edges, a few ribs) on a 10-tonne (12 m) or 4-tonne (8.4 m) chassis; or ('chassis40') a
+  // 40 ft container on a skeletal chassis behind a cab-over tractor. All within 2.5 m wide, 3.8 m
+  // high (the container 3.9). b(from, to, z0, z1, hw, k): a box from..to metres out from the dock.
+  function jpTruck(geo, y, t, angV, gz, tyre) {
+    const v0 = y.wall.v - 0.5, g = gz(y.world(t.u, v0 - t.len / 2)), body = col(t.color), cab = col(t.cab || '#eeeeea');
+    const glass = col(0x1e2a33), dark = col(0x2a2b2d), seam = col(0x6a6e72), frame = col(0x3a3c3e);
+    const b = (from, to, z0, z1, hw, k) => { const c = y.world(t.u, v0 - (from + to) / 2); geo.box(c[0], g + (z0 + z1) / 2, -c[1], hw, (z1 - z0) / 2, (to - from) / 2, angV, k); };
+    const wheels = (at, hw) => { for (const a of at) b(a - 0.5, a + 0.5, 0, 1.0, hw, tyre); };
+    const cabOver = (from, to, z0, z1, hw) => {
+      b(from, to, z0, z1, hw, cab); // the cab
+      b(to - 0.01, to + 0.02, z0 + (z1 - z0) * 0.5, z1 - 0.2, hw - 0.12, glass); // the windscreen
+      for (const s of [-1, 1]) { const c = y.world(t.u + s * (hw + 0.005), v0 - (from + to) / 2 - 0.15); geo.box(c[0], g + z0 + (z1 - z0) * 0.68, -c[1], 0.01, (z1 - z0) * 0.17, (to - from) * 0.3, angV, glass); } // the door windows
+      b(to - 0.05, to + 0.12, z0 - 0.05, z0 + 0.35, hw + 0.02, dark); // the bumper
+      b(to - 0.02, to + 0.03, z0 + 0.45, z0 + 0.75, hw - 0.35, shadeRgb(cab, 0.8)); // the grille
+    };
+    if (t.kind === 'chassis40') {
+      b(0, 12.2, 1.3, 3.89, 1.22, body); // the container
+      for (let r = 0.6; r < 12.2; r += 0.6) b(r - 0.02, r + 0.02, 1.35, 3.84, 1.235, shadeRgb(body, 0.85)); // its corrugations
+      b(0.2, 12.0, 0.95, 1.3, 0.5, frame); // the chassis's rails
+      wheels([1.5, 2.8], 1.22);
+      for (const s of [-0.9, 0.9]) { const c = y.world(t.u + s, v0 - 10.4); geo.box(c[0], g + 0.5, -c[1], 0.07, 0.5, 0.07, angV, frame); } // landing legs (up)
+      b(10.8, 14.4, 0.6, 1.0, 0.55, frame); // the tractor's frame under the box
+      wheels([11.8, 13.1, 15.4], 1.2);
+      cabOver(14.3, 16.4, 0.65, 3.25, 1.24);
+      return;
+    }
+    const big = t.kind === 'wing10', bl = big ? 9.6 : 6.2, zb = big ? 1.15 : 1.0, zt = big ? 3.75 : 3.2, hw = big ? 1.245 : 1.1;
+    b(0, bl, zb, zt, hw, body); // the wing body
+    for (const s of [-1, 1]) { const c = y.world(t.u + s * (hw - 0.02), v0 - bl / 2); geo.box(c[0], g + zt + 0.005, -c[1], 0.03, 0.012, bl / 2, angV, seam); } // the wings' hinge seams
+    b(0, bl, zt, zt + 0.012, 0.03, seam); // the roof's middle seam
+    for (let r = bl / 4; r < bl - 0.1; r += bl / 4) b(r - 0.03, r + 0.03, zb, zt + 0.01, hw + 0.01, shadeRgb(body, 0.88)); // ribs
+    b(bl, bl + 0.4, zb, zt - 0.1, hw - 0.1, shadeRgb(body, 0.75)); // the front bulkhead
+    b(0.3, t.len - 0.4, 0.55, zb, 0.45, frame); // the chassis
+    wheels(big ? [1.6, 2.9, t.len - 1.2] : [1.4, t.len - 1.1], hw);
+    cabOver(bl + 0.3, t.len, 0.5, big ? 3.05 : 2.75, big ? 1.22 : 1.08);
+  }
   function yardProp(geo, y, o, angV, gz, veh) {
     const c = y.world(o.u, o.v), g = o.z != null ? o.z : gz(c), k = col(o.color); // (o.z: on a pier's deck, or afloat)
     // which way a vehicle faces: down the lot's depth, or across it (o.along === false) in a stall
@@ -9516,6 +10035,14 @@
       prev = p;
     }
   }
+  // An ishiganto (furniture.js F.ishiganto): a grey stone slab 0.6 m wide and 0.9 m high, its face
+  // to the street that ends here, a dark inscribed panel on it, a cap; set in the wall or the edge.
+  function ishigantoGeo(geo, st) {
+    const t = [-st.ny, st.nx], ang = Math.atan2(-t[1], t[0]), z = meshGroundAt(st.x, st.y) - 0.05, sk = col(0x9a978f);
+    geo.box(st.x, z + 0.48, -st.y, 0.3, 0.48, 0.08, ang, sk);
+    geo.box(st.x + st.nx * 0.085, z + 0.5, -(st.y + st.ny * 0.085), 0.2, 0.3, 0.008, ang, col(0x4a4844));
+    geo.box(st.x, z + 0.99, -st.y, 0.33, 0.04, 0.1, ang, shadeRgb(sk, 0.9));
+  }
   function rebuildPoles() {
     dropKind('poles');
     const Fu = MB.furniture;
@@ -9524,6 +10051,8 @@
     solid.inst = {};
     const wood = col(0x5a4a3a), steel = col(0x8b8e94), wire = col(0x1c1d20), head = col(0xcfd2d6), iron = col(0x1d1f21);
     // poles, their street lights, and the wires strung between them
+    // (Okinawa: the ishiganto stones where a street ends at a T)
+    if (Fu.ishiganto) for (const st of Fu.ishiganto()) if (inTile(st.x, st.y)) ishigantoGeo(solid, st);
     const byNode = new Map();
     let lotsBySeg = null; // (Japanese poles: the built lots along each street, for the drop wires)
     for (const seg of tileList(R.SEGS)) {
@@ -10446,6 +10975,20 @@
                   bloomGeo.box(c[0], c[1], c[2], 0.1, 0.1, 0.1, ang, bl);
                 }
               }
+            } else if (t.hana) {
+              // a solid block wall up to the screen, then a band of open breeze blocks: thin
+              // block webs every 0.2 m and a rail through the middle, so the band shows two rows of
+              // square holes; the cap over it
+              const fa = ha * (1 - t.hana), fb = hb * (1 - t.hana);
+              slab(geo, A, B, nx, ny, w, w, 0, fa, 0, fb, kk, shadeRgb(kk, 1.08), true);
+              const mA = (ha + fa) / 2, mB = (hb + fb) / 2;
+              slab(geo, A, B, nx, ny, w, w, mA - 0.025, mA + 0.025, mB - 0.025, mB + 0.025, kk, shadeRgb(kk, 1.08), true);
+              const m = Math.max(2, Math.round(bay / 0.2));
+              if (!lowDetail) for (let j = 0; j < m; j++) {
+                const u = (j + 0.5) / m, P = { x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u, z: A.z + (B.z - A.z) * u }, hf = fa + (fb - fa) * u, ht = ha + (hb - ha) * u;
+                geo.box(P.x, P.z + (hf + ht) / 2, -P.y, 0.018, (ht - hf) / 2, w / 2, ang, shadeRgb(kk, 0.94));
+              }
+              if (t.cap) slab(geo, A, B, nx, ny, w + 0.06, w + 0.06, ha, ha + 0.07, hb, hb + 0.07, col(t.cap), null, true);
             } else {
               slab(geo, A, B, nx, ny, w, w * (t.rough ? 0.8 : 1), 0, ha, 0, hb, kk, shadeRgb(kk, 1.08), true);
               // (a temple wall's cap is a small tiled roof, eaves out over both faces)

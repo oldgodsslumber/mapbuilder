@@ -344,6 +344,15 @@ come in at. The two
 cables run `cableSpacing / 2` either side of the line through `at`, at `cableZ`, sagging between
 supports.
 
+A monorail (`railType` `monorail`, Naha's straddle-beam line) rides concrete beams, one per track,
+usually about 10 m up (node `level`, preset 10). It makes no level crossings with the roads under it,
+and lots keep clear only of a narrow band under the beams. Its `centerline` z is the top of the
+beams. `resolved.tracks` gives the beams' offsets across the line (two tracks, ±1.9 m), and
+`resolved.monorail` gives `{ beam: { width, depth }, piers: [{ at: [x, y], s, tangent }] }`. A pier
+is a T: a column standing on the ground at `at` and a cap across under both beams. Its bridge style
+is `monorail-beam`. A station on a monorail straddles the street up on the beams: a platform outside
+each beam with a concourse under them. It has no `stationLayout` building.
+
 ## 7. Zones, lots, buildings and access
 
 ### zones[]

@@ -1595,6 +1595,8 @@
     karaoke: [['#c83a8a', '#f4f2ea', '#c83a8a'], ['#2a2c30', '#f0c020', '#2a6ab8']],
     electronics: [['#f0c020', '#c8302a', '#2a2c30'], ['#1a50b0', '#f4f2ea', '#c8302a'], ['#c8302a', '#f4f2ea', '#f0c020']],
     fashion: [['#2a2c30', '#f4f2ea', '#2a2c30'], ['#f4f2ea', '#2a2c30', '#c8a0a0']],
+    // Okinawa: the soba shop's white board with indigo letters and a red mark
+    soba: [['#f2efe6', '#24407a', '#c8302a'], ['#24407a', '#f2efe6', '#24407a']],
   };
   B.tradeSign = (b, trade, k) => {
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
@@ -1856,7 +1858,14 @@
       r.piers = true;
     }
     r.shutters = type.shutters && !design && B.rng(seed, 'shutters')() < (type.shutterShare != null ? type.shutterShare : 1) ? type.shutters : null;
-    r.shutterColor = r.shutters ? B.pick(B.rng(seed, 'shutterColor'), options(biome.shutterColors, null, '#2f4a3a')) : null;
+    // Okinawan modernism's sun screens (type.sunScreen 'fins' | 'hana-block', or a list to pick
+    // from; type.sunScreenShare how often): deep concrete fins up the walls, or a skin of breeze
+    // block over the front
+    {
+      const ss = type.sunScreen, sr = B.rng(seed, 'sun-screen');
+      r.sunScreen = ss && !design && sr() < (type.sunScreenShare != null ? type.sunScreenShare : 1) ? (Array.isArray(ss) ? ss[Math.floor(sr() * ss.length)] : ss) : null;
+    }
+    r.shutterColor = r.shutters ? B.pick(B.rng(seed, 'shutterColor'), options(biome.shutterColors, null, r.shutters === 'rolling' ? '#b9bcbf' : '#2f4a3a')) : null;
     // Small seeded variations.
     const fr = B.rng(seed, 'features');
     const feats = [];
@@ -1906,6 +1915,18 @@
     // a big video screen high on the front, at the corner end (phase 3b: the scramble crossings)
     if (od.screen && r.floors >= 4 && roll('screen') < od.screen) feats.push('screen');
     if (od.truckRamp && r.floors >= 3 && roll('truck-ramp') < od.truckRamp) feats.push('truck-ramp'); // a logistics centre's spiral ramp at one end (view3d truckRamp)
+    // Okinawa (OKINAWA_PACKS_PLAN.md): water tanks on the roof (on a stand behind a house with a
+    // pitched roof), a shisa on the parapet or the ridge, breeze-block screens on the front, a flat
+    // roof used as a terrace, rebar left standing for the next storey, an open stair up the front
+    // corner behind a breeze-block screen
+    if (od.roofTank && roll('roof-tank') < od.roofTank) feats.push('roof-tank');
+    if (od.shisa && roll('shisa') < od.shisa) feats.push('shisa');
+    if (od.hanaBlock && roll('hana-block') < od.hanaBlock) feats.push('hana-block');
+    if (od.roofTerrace && B.flatRoof(roof) && roll('roof-terrace') < od.roofTerrace) feats.push('roof-terrace');
+    if (od.rebarStubs && B.flatRoof(roof) && r.floors <= 3 && roll('rebar-stubs') < od.rebarStubs) feats.push('rebar-stubs');
+    if (od.outsideStair && r.floors >= 2 && roll('outside-stair') < od.outsideStair) feats.push('outside-stair');
+    // a main street's canopy: a concrete slab cantilevered out over the pavement at the first floor
+    if (od.sidewalkCanopy && r.floors >= 2 && roll('sidewalk-canopy') < od.sidewalkCanopy) feats.push('sidewalk-canopy');
     // New Orleans iron: a roofed gallery over the sidewalk on iron columns at the kerb, one deck or
     // two (type.ironGallery 'single' | 'double', odds.ironGallery how often: r.galleryDecks), or else
     // a shallow iron balcony across the front at the second floor (odds.ironBalcony)
