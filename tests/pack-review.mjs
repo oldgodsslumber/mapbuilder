@@ -1,8 +1,9 @@
 // Review shots of regional packs (not part of the suite: run it by hand after building a pack).
 // For each pack it lays out a small neighbourhood on its own map: an avenue of shops between
 // side streets of houses, flats and apartments, an office street and a works street, all zoned in
-// that pack. It then takes two shots in the full 3D view, an aerial and one from the avenue, into
-// tests/out/review/<pack>.png and <pack>-street.png, and writes tests/out/review/index.html to
+// that pack. It then takes three shots in the full 3D view, an aerial, one from the avenue and one
+// close up on its sidewalk (Better GFX), into tests/out/review/<pack>.png, <pack>-street.png and
+// <pack>-close.png, and writes tests/out/review/index.html to
 // look through them.
 //   node pack-review.mjs                  the West Coast, Las Vegas and Honolulu packs
 //   node pack-review.mjs la-flats sf-rows the packs named
@@ -78,6 +79,34 @@ for (const pack of packs) {
   await W(() => MB.view3d.lookAt(-110, -4, 34, 86, -5));
   await settle();
   await page.screenshot({ path: path.join(DIR, pack + '-street.png'), clip });
+  // close up (Better GFX): on the avenue's sidewalk by a piece of its street furniture (or partway
+  // along), looking along the shop fronts at eye height
+  await W(() => {
+    MB.closeup.toggle(true);
+    const F = MB.furniture, av = MB.doc.list('roads.segments').filter((s) => Math.abs(MB.roads.geo(s).poly[0][1]) < 1);
+    const o = av.flatMap((s) => (F.streetPropsOn ? F.streetPropsOn(s) : [])).filter((q) => q.k !== 'hydrant' && q.y < 0 && q.x < 0).sort((a, b) => Math.abs(a.x + 90) - Math.abs(b.x + 90))[0];
+    const x = o ? o.x : -90, y = o ? o.y : -12, nx = o ? o.nx : 0, ny = o ? o.ny : 1;
+    // (from the kerb side, looking past it at the fronts and along the street)
+    MB.view3d.lookAt(x, y, 7, (Math.atan2(-nx, -ny) * 180) / Math.PI + 55, -4);
+    const c = MB.view3d.camera();
+    MB.view3d.setCamera(Object.assign(c, { z: MB.view3d.closeHost().meshGroundAt(x, y) + 1.2 }));
+  });
+  for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending() && MB.closeup.ready())) break; }
+  await sleep(900);
+  await page.screenshot({ path: path.join(DIR, pack + '-close.png'), clip });
+  // and the homes: on the north side of the second street (houses and flats), looking along the fronts
+  await W(() => {
+    const F = MB.furniture, st = MB.doc.list('roads.segments').filter((s) => Math.abs(MB.roads.geo(s).poly[0][1] - 120) < 1);
+    const o = st.flatMap((s) => (F.streetPropsOn ? F.streetPropsOn(s) : [])).filter((q) => q.x < 0 && q.y > 120).sort((a, b) => Math.abs(a.x + 120) - Math.abs(b.x + 120))[0];
+    const x = o ? o.x : -120, y = o ? o.y : 126, nx = o ? o.nx : 0, ny = o ? o.ny : -1;
+    MB.view3d.lookAt(x, y, 9, (Math.atan2(-nx, -ny) * 180) / Math.PI + 50, -6);
+    const c = MB.view3d.camera();
+    MB.view3d.setCamera(Object.assign(c, { z: MB.view3d.closeHost().meshGroundAt(x, y) + 1.6 }));
+  });
+  for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending() && MB.closeup.ready())) break; }
+  await sleep(900);
+  await page.screenshot({ path: path.join(DIR, pack + '-homes.png'), clip });
+  await W(() => MB.closeup.toggle(false));
   console.log(pack.padEnd(20), String(count).padStart(5), 'buildings', n, 'segments');
   done.push({ pack, name: names[pack] || pack, count });
   await W(() => MB.view3d.setMode('off'));
@@ -86,7 +115,7 @@ const html = `<!doctype html><meta charset="utf-8"><title>Regional pack review</
 <style>body{font:14px system-ui;background:#1c1d20;color:#e8e6e1;margin:24px}h2{margin:28px 0 8px;font-weight:600}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row img{width:calc(50% - 5px);min-width:420px;border-radius:4px}small{color:#9a9890}</style>
 <h1>Regional pack review</h1><p>${new Date().toISOString().slice(0, 16).replace('T', ' ')} · an aerial over a sample neighbourhood (avenue of shops in the middle, houses north, offices, apartments and works south) and a shot from the avenue.</p>
-${done.map((d) => `<h2>${d.name} <small>${d.pack} · ${d.count} buildings</small></h2><div class="row"><img src="${d.pack}.png"><img src="${d.pack}-street.png"></div>`).join('\n')}`;
+${done.map((d) => `<h2>${d.name} <small>${d.pack} · ${d.count} buildings</small></h2><div class="row"><img src="${d.pack}.png"><img src="${d.pack}-street.png"><img src="${d.pack}-close.png"><img src="${d.pack}-homes.png"></div>`).join('\n')}`;
 fs.writeFileSync(path.join(DIR, 'index.html'), html);
 check('every pack reviewed has buildings', done.every((d) => d.count > 40), done.filter((d) => d.count <= 40));
 await t.done();

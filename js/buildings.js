@@ -1609,6 +1609,28 @@
     surplus: [['#4a5a3a', '#e8dcc0', '#4a5a3a'], ['#e8dcc0', '#3a4a2a', '#3a4a2a']],
     dive: [['#1a7ab0', '#f4f2ea', '#f0c020'], ['#f4f2ea', '#1a7ab0', '#1a7ab0']],
   };
+  // A shop's name on its board (US_PACK_DETAIL_AUDIT.md shared 2): the trade's own word, often under
+  // a made-up owner's name or a plain word before it; never a real business. The same every time for
+  // one shop.
+  const TRADE_WORDS = {
+    antique: ['ANTIQUES', 'CURIOS', 'ANTIQUES & ART'], boutique: ['BOUTIQUE', 'CLOTHING', 'STYLE'], marine: ['MARINE SUPPLY', 'MARINE'], realtor: ['REALTY', 'REAL ESTATE'],
+    bank: ['SAVINGS BANK', 'TRUST CO'], gifts: ['GIFTS', 'GIFT SHOP'], gallery: ['GALLERY', 'FINE ART'], outfitter: ['OUTFITTERS'], chandlery: ['CHANDLERY'],
+    books: ['BOOKS', 'BOOKSHOP', 'USED BOOKS'], general: ['GENERAL STORE', 'DRY GOODS', 'HARDWARE'], icecream: ['ICE CREAM', 'CREAMERY'], seafood: ['SEAFOOD', 'FISH MARKET'],
+    lobster: ['LOBSTERS', 'LOBSTER POUND'], bait: ['BAIT & TACKLE'], wharf: ['WHARF'], inn: ['INN'], salon: ['HAIR SALON', 'BARBER', 'HAIR & BEAUTY'], pizza: ['PIZZA', 'PIZZERIA'],
+    cleaners: ['CLEANERS', 'DRY CLEANING', 'LAUNDROMAT'], nails: ['NAILS', 'NAIL SPA'], takeout: ['DELI & GROCERY', 'TAKE OUT', 'CHINESE FOOD', 'GRILL', 'BAGELS', 'BAKERY'],
+    phones: ['WIRELESS', 'PHONES & REPAIR'], tax: ['TAX SERVICE', 'INSURANCE'], liquor: ['LIQUORS', 'WINE & SPIRITS'], cards: ['CARDS & GIFTS', 'PARTY'], mattress: ['MATTRESS'],
+    diner: ['DINER'], bar: ['BAR', 'TAVERN'], tattoo: ['TATTOO'], surplus: ['SURPLUS'], dive: ['DIVE SHOP'], pharmacy: ['PHARMACY', 'DRUGS'], florist: ['FLOWERS', 'FLORIST'],
+    eatery: ['CAFE', 'RESTAURANT', 'KITCHEN', 'BISTRO', 'GRILL', 'TRATTORIA', 'COFFEE'], hardware: ['HARDWARE'], shoes: ['SHOES', 'SHOE REPAIR'], jewelry: ['JEWELERS'], optician: ['OPTICAL'], laundry: ['LAUNDROMAT'], bakery: ['BAKERY'], deli: ['DELI'],
+  };
+  const OWNERS = ["ROSA'S", "TONY'S", "MAY'S", "SAL'S", "LEE'S", "JOE'S", "ANNA'S", "NICK'S", "KIM'S", "RAY'S", "LUCY'S", "GUS'S", "DOT'S", "MARIA'S", "OMAR'S", "PAT'S"];
+  const PLAIN = ['CORNER', 'CITY', 'STAR', 'GOLDEN', 'UNION', 'PARK', 'MAIN ST', 'NEW', 'FAMILY', 'ROYAL', 'EMPIRE', 'GARDEN'];
+  B.shopName = (b, trade, k) => {
+    const rng = B.rng(b.seed | 0, 'shop-name' + (k || '')), words = TRADE_WORDS[trade] || ['SHOP', 'STORE', 'GOODS'];
+    const w = words[Math.floor(rng() * words.length)], r = rng();
+    const pre = r < 0.42 ? OWNERS[Math.floor(rng() * OWNERS.length)] : r < 0.62 ? PLAIN[Math.floor(rng() * PLAIN.length)] : '';
+    const name = pre && pre.length + w.length < 19 ? pre + ' ' + w : w;
+    return name;
+  };
   B.tradeSign = (b, trade, k) => {
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
     return l[Math.floor(B.rng(b.seed | 0, k ? 'sign' + k : 'sign')() * l.length)];

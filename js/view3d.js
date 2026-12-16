@@ -4639,11 +4639,11 @@
   // A fabric shop awning: from P0-P1 on the wall at zA, sloping out to Q0-Q1 at zL, with a valance
   // `drop` deep along its front edge. Points are [x, y] map positions.
   // (it folds away near the camera: the close level draws its own, close-props.js awning)
-  function shopAwning(geo0, P0, P1, Q0, Q1, zA, zL, drop, k) {
+  function shopAwning(geo0, P0, P1, Q0, Q1, zA, zL, drop, k, name) {
     const mx = (P0[0] + P1[0] + Q0[0] + Q1[0]) / 4, my = (P0[1] + P1[1] + Q0[1] + Q1[1]) / 4, geo = foldGeo(geo0, mx, my);
     if (geo !== geo0) {
       const L = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) || 1, D = Math.hypot(Q0[0] - P0[0], Q0[1] - P0[1]) || 1;
-      cityRec({ k: 'awning', x: mx, y: my, a: P0, t: [(P1[0] - P0[0]) / L, (P1[1] - P0[1]) / L], n: [(Q0[0] - P0[0]) / D, (Q0[1] - P0[1]) / D], L, D, zA, zL, drop, col: k });
+      cityRec({ k: 'awning', x: mx, y: my, a: P0, t: [(P1[0] - P0[0]) / L, (P1[1] - P0[1]) / L], n: [(Q0[0] - P0[0]) / D, (Q0[1] - P0[1]) / D], L, D, zA, zL, drop, col: k, name: name || null });
     }
     const A = w3(P0[0], P0[1], zA), Bq = w3(P1[0], P1[1], zA), C = w3(Q1[0], Q1[1], zL), Dq = w3(Q0[0], Q0[1], zL);
     geo.quad(A, Dq, C, Bq, k);
@@ -5258,18 +5258,20 @@
             const cb = along(x, 0.1);
             geo.box(cb[0], z0 + 0.25, -cb[1], PILASTER / 2 + 0.04, 0.25, 0.1, ang, shadeRgb(trim, 0.85)); // its base
           }
+          const lettered = !lowDetail && !B.leftHandPack(B.biome(r.biome)); // (the close level letters an American board: js/close-props.js 'shopname')
           for (const u of bays) {
             const [boardC, letterC, awnC] = B.tradeSign(b, u.trade, u.k);
             const mid = (u.x0 + u.x1) / 2, hw = (u.x1 - u.x0) / 2, zb = (z0 + top + zt) / 2 + 0.02, hb = (zt - z0 - top) / 2 - 0.02;
             let c = along(mid, 0.06);
             geo.box(c[0], zb, -c[1], hw, hb, 0.06, ang, col(boardC));
             c = along(mid, 0.075);
-            geo.box(c[0], zb, -c[1], hw * 0.55, Math.min(0.07, hb * 0.35), 0.06, ang, col(letterC));
+            (lettered ? foldGeo(geo, c[0], c[1]) : geo).box(c[0], zb, -c[1], hw * 0.55, Math.min(0.07, hb * 0.35), 0.06, ang, col(letterC));
+            if (lettered) { const f = along(mid, 0.121); cityRec({ k: 'shopname', x: f[0], y: f[1], z: zb, t: [tx, ty], n: [nx, ny], w: hw * 2, h: hb * 2, letter: col(letterC), name: B.shopName(b, u.trade, u.k) }); }
             c = along(mid, 0.05);
             geo.box(c[0], z0 + 0.25, -c[1], hw, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); // the stall riser under the glass
             if (u.s.awning && !r.features.includes('sidewalk-canopy')) {
               const d = 1.15, zA = z0 + top + 0.02, a0 = u.x0 + 0.05, a1 = u.x1 - 0.05;
-              shopAwning(geo, along(a0, 0.1), along(a1, 0.1), along(a0, d), along(a1, d), zA, zA - 0.62, 0.24, col(awnC));
+              shopAwning(geo, along(a0, 0.1), along(a1, 0.1), along(a0, d), along(a1, d), zA, zA - 0.62, 0.24, col(awnC), lettered ? B.shopName(b, u.trade, u.k) : null);
             }
           }
         }
@@ -5283,7 +5285,7 @@
           const iron = col(0x1c1d1f), ph = 0.33, pw = 0.42, zc = za - 0.09 - ph;
           // (near the camera the close level draws the whole sign: js/close-props.js 'blade')
           const cb = at(0.72), geo2 = foldGeo(geo, cb[0], cb[1]);
-          if (!lowDetail) { const w0 = at(0); cityRec({ k: 'blade', x: cb[0], y: cb[1], wx: w0[0], wy: w0[1], z: za, t: [tx * sg, ty * sg], n: [nx, ny], board: col(boardC), letter: col(letterC), s: b.seed | 0 }); }
+          if (!lowDetail) { const w0 = at(0); cityRec({ k: 'blade', x: cb[0], y: cb[1], wx: w0[0], wy: w0[1], z: za, t: [tx * sg, ty * sg], n: [nx, ny], board: col(boardC), letter: col(letterC), s: b.seed | 0, name: B.leftHandPack(B.biome(r.biome)) ? null : B.shopName(b, sgn.trade, sgn.k) }); }
           let c = at(0.64);
           geo2.box(c[0], za, -c[1], 0.022, 0.022, 0.64, ang, iron); // the arm
           c = at(0.42);
@@ -5856,7 +5858,7 @@
     if (za > upper - 0.1) za = Math.max(top + 0.12, upper - 0.1); // (squeezed between the door and the window over it)
     const zt = z0 + za, k = col(r.trade ? B.tradeSign(b, r.trade)[2] : B.brand(b)), d = 1.2;
     const P0 = [p[0] + tx * 0.6, p[1] + ty * 0.6], P1 = [q[0] - tx * 0.6, q[1] - ty * 0.6];
-    shopAwning(geo, P0, P1, [P0[0] + nx * d, P0[1] + ny * d], [P1[0] + nx * d, P1[1] + ny * d], zt, zt - 0.7, 0.25, k);
+    shopAwning(geo, P0, P1, [P0[0] + nx * d, P0[1] + ny * d], [P1[0] + nx * d, P1[1] + ny * d], zt, zt - 0.7, 0.25, k, B.leftHandPack(B.biome(r.biome)) ? null : B.shopName(b, r.trade || 'eatery'));
     awningZ.set(r, za); // (the lanterns hang under it: shitamachiFront)
     awningFit.set(r, { za, top }); // (V3.awningOf: tests check it clears the openings)
   }
@@ -6104,6 +6106,23 @@
   // under each deck and under the roof, and a metal roof over the top deck.
   // On a corner lot of a type with cornerGallery (r.corner, buildings.js cornerSide) it runs along
   // the side street too, the front one carried on round the corner over the gap between them.
+  // Where a building's iron gallery columns stand on the sidewalk ([[x, y]]), as ironGallery puts
+  // them (furniture.js streetPropsOn keeps the street furniture clear of them)
+  V3.galleryPosts = function (b) {
+    const r = b && b.resolved;
+    if (!r || !r.footprint || r.footprint.length < 3 || !(r.features || []).includes('iron-gallery')) return [];
+    const fp = ccw(r.footprint), out = [];
+    for (const side of r.corner ? [false, true] : [false]) {
+      const fi = frontWallOf(fp, side ? r.corner : r.frontDir);
+      if (fi < 0) continue;
+      const F = wallFrame(null, fp, fi);
+      if (F.len < 3) continue;
+      const D = 2.7, toCorner = !side && r.corner ? r.corner[0] * F.tx + r.corner[1] * F.ty : 0, e0 = toCorner < -0.5 ? D : 0, e1 = toCorner > 0.5 ? D : 0;
+      const W = F.len + e0 + e1, nc = Math.max(2, Math.round(W / 3.2) + 1);
+      for (let j = 0; j < nc; j++) out.push(F.at(-e0 + 0.12 + ((W - 0.24) * j) / (nc - 1), D - 0.12));
+    }
+    return out;
+  };
   function ironGallery(geo, b, r, fp, z0, zG, fh, top, roofK, side) {
     const fi = frontWallOf(fp, side ? r.corner : r.frontDir);
     if (fi < 0) return;
@@ -6559,7 +6578,7 @@
     const mid = F.at(F.len / 2, 0.01);
     if (roomOut(b, mid[0], mid[1], F.nx, F.ny, 0.2) > 0.35) return; // (set back: a front yard or a parking lot, not a sidewalk)
     const g = R.geo(seg), dm = R.dims(seg);
-    const props = MB.furniture.streetPropsOn(seg), fixed = [...MB.furniture.polesOn(seg), ...(TG && TG.forSeg ? TG.forSeg(seg) : [])];
+    const props = [...MB.furniture.streetPropsOn(seg), ...(MB.furniture.cornerProps ? MB.furniture.cornerProps().all.filter((o) => Math.abs(o.x - mid[0]) < 60 && Math.abs(o.y - mid[1]) < 60) : [])], fixed = [...MB.furniture.polesOn(seg), ...(TG && TG.forSeg ? TG.forSeg(seg) : [])];
     const rng = B.rng(b.seed, 'us-front'), placed = [];
     const clearAt = (c, rad, kerb, depth = rad) => {
       if (G.nearestOnPoly(g.poly, c[0], c[1]).d < dm.roadway / 2 + kerb + depth) return false;
@@ -7810,16 +7829,22 @@
       const top = z0 + pa.deckTop, rise = top - zG;
       // the stoop's handrails: along the landing, then down the flight to a newel post at its foot
       const n = Math.max(1, Math.min(12, Math.round(rise / 0.18))), run = 0.3 * n, foot = dp + run;
+      // (near the camera they fold away and close-props.js stoopRail draws them in wrought iron)
       for (const sg of [-1, 1]) {
-        const s = d + sg * 0.8, A = at(s, 0.1), Bp = at(s, dp), Cp = at(s, foot - 0.1);
-        beam(geo, [A[0], A[1], top + 0.9], [Bp[0], Bp[1], top + 0.9], 0.05, 0.05, iron);
-        beam(geo, [Bp[0], Bp[1], top + 0.9], [Cp[0], Cp[1], zG + 0.95], 0.05, 0.05, iron);
-        box(s, foot - 0.1, 0.07, 0.07, zG, zG + 1.05, iron); // the newel post
-        box(s, foot - 0.1, 0.1, 0.1, zG + 1.05, zG + 1.12, iron);
+        const s = d + sg * 0.8, A = at(s, 0.1), Bp = at(s, dp), Cp = at(s, foot - 0.1), mid = at(s, (dp + foot) / 2);
+        const fg = foldGeo(geo, mid[0], mid[1]), fbox = (s2, o, hs, ho, za, zb, k) => { const p = at(s2, o); fg.box(p[0], (za + zb) / 2, -p[1], hs, (zb - za) / 2, ho, -ang, k); };
+        beam(fg, [A[0], A[1], top + 0.9], [Bp[0], Bp[1], top + 0.9], 0.05, 0.05, iron);
+        beam(fg, [Bp[0], Bp[1], top + 0.9], [Cp[0], Cp[1], zG + 0.95], 0.05, 0.05, iron);
+        fbox(s, foot - 0.1, 0.07, 0.07, zG, zG + 1.05, iron); // the newel post
+        fbox(s, foot - 0.1, 0.1, 0.1, zG + 1.05, zG + 1.12, iron);
+        const steps = [];
         for (let i = 1; i < n; i++) {
           const o = dp + 0.3 * i - 0.15, zt = top - (rise * i) / (n + 1);
-          box(s, o, 0.012, 0.012, zt, zt + 0.9, iron); // a baluster on each step
+          fbox(s, o, 0.012, 0.012, zt, zt + 0.9, iron); // a baluster on each step
+          const q = at(s, o);
+          steps.push([q[0], q[1], zt]);
         }
+        cityRec({ k: 'stoop-rail', x: mid[0], y: mid[1], A: [A[0], A[1], top], B: [Bp[0], Bp[1], top], C: [Cp[0], Cp[1], zG], steps, n: [nx, ny], t: [tx, ty], side: sg, col: iron });
       }
       // the areaway (yard.js works out where: pa.area)
       if (!pa.area) continue;
@@ -7837,6 +7862,8 @@
       const nb = Math.max(2, Math.round((s1 - s0) / 0.16));
       for (let i = 1; i < nb; i++) box(s0 + ((s1 - s0) * i) / nb, D - 0.1, 0.011, 0.011, cz + 0.1, cz + 0.85, iron);
       for (let i = 1, m = Math.max(2, Math.round((D - 0.3) / 0.16)); i < m; i++) box(far, 0.15 + ((D - 0.35) * i) / m, 0.011, 0.011, cz + 0.1, cz + 0.85, iron);
+      // (close up, the iron frieze and finials along it: close-city.js rail)
+      { const ra = at(s0 + 0.05, D - 0.1), rb = at(s1 - 0.05, D - 0.1); cityRec({ k: 'rail', x: (ra[0] + rb[0]) / 2, y: (ra[1] + rb[1]) / 2, a: ra, b: rb, z: cz, h: 0.88, n: [nx, ny], col: iron }); }
       // the garden level's windows, looking into the areaway
       const nw = Math.max(1, Math.min(2, Math.floor((s1 - s0) / 1.7))), wh = Math.min(1.2, lift - 0.35);
       if (wh > 0.5) for (let i = 0; i < nw; i++) {
@@ -9511,6 +9538,10 @@
     if (!Fu.pad) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();
     solid.inst = {}; // boxes as placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
+    // (a mid-century roadside sign folds away near the camera: close-props.js googie draws it whole)
+    const gfold = new Geo();
+    gfold.anc = [];
+    gfold.inst = {};
     const lod = (yardLod = lodSink(CAR_NEAR)); // (the parked cars; buildFurniture puts it back to null)
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
     const asphalt = col(0x4f5053), line = col(0xe6e4dc), walkK = col(0xb9b5ac), curbK = col(0xa8a49b), steel = col(0x8b8e94), head = col(0xcfd2d6), white = col(0xf2f1ec), dark = col(0x24272b);
@@ -9626,6 +9657,12 @@
       // the sign
       for (const sg of y.signs) {
         const p = y.world(sg.u, sg.v), g = gz(p), k = col(y.brand);
+        if (sg.t === 'googie') {
+          gfold.anchor = [p[0], -p[1]];
+          googieGeo(lowDetail ? solid : gfold, y, sg, g);
+          gfold.anchor = null;
+          continue;
+        }
         if (sg.t === 'monument') {
           solid.box(p[0], g + 0.25, -p[1], 1.5, 0.25, 0.45, angV, col(0xa8a39a));
           solid.box(p[0], g + 0.5 + 0.6, -p[1], 1.35, 0.6, 0.28, angV, k);
@@ -9673,19 +9710,39 @@
     }
     yardLod = null;
     lodMeshes(lod, mats.flat, groups.furniture, 'paving');
-    for (const [geo, mat, flat] of [[pave, mats.paved, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false]]) {
+    for (const [geo, mat, flat] of [[pave, mats.paved, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false], [gfold, mats.plant, false]]) {
       for (const im of placedMeshes(geo.inst, mat)) {
         im.userData.kind = 'paving';
+        if (mat === mats.plant) im.customDepthMaterial = mats.plantDepth;
         groups.furniture.add(im);
       }
       if (!geo.count) continue;
       const g = geo.build();
       if (!g.attributes.normal) g.computeVertexNormals();
       const mesh = new THREE.Mesh(g, mat);
+      if (mat === mats.plant) mesh.customDepthMaterial = mats.plantDepth;
       mesh.userData.kind = 'paving';
       if (flat) mesh.userData.flat = true;
       groups.furniture.add(mesh);
     }
+  }
+  // A mid-century roadside sign (furniture.js pad signs t 'googie'), plain: the pylon, the board
+  // across it (its faces to the traffic both ways), the star or the arrow, the vacancy box. y.world
+  // is the lot's frame (u along the street, v into the lot); the board runs along v.
+  const GOOGIE_K = [0x3ab0a8, 0xe85a8a, 0xf0a030, 0x4a8ad8, 0xe8e4d8];
+  function googieSign(sg) {
+    const r = (j) => { const x = Math.sin((sg.seed + j * 13.7) * 91.7) * 43758.5453; return x - Math.floor(x); };
+    return { post: GOOGIE_K[Math.floor(r(1) * GOOGIE_K.length)], board: GOOGIE_K[Math.floor(r(2) * GOOGIE_K.length)], z0: sg.h * 0.52, z1: sg.h * 0.84, r };
+  }
+  function googieGeo(geo, y, sg, g) {
+    const S = googieSign(sg), e0 = y.world(0, 0), eu = y.world(1, 0), ang = Math.atan2(-(eu[1] - e0[1]), eu[0] - e0[0]);
+    const box = (dv, z, hu, hz, hv, k) => { const c = y.world(sg.u, sg.v + dv); geo.box(c[0], z, -c[1], hu, hz, hv, ang, col(k)); };
+    box(1.0, g + S.z0 / 2, 0.22, S.z0 / 2, 0.35, S.post); // the pylon up to the board
+    box(1.0, g + (S.z0 + sg.h) / 2, 0.16, (sg.h - S.z0) / 2, 0.22, S.post); // and on up past it
+    box(1.2, g + (S.z0 + S.z1) / 2, 0.22, (S.z1 - S.z0) / 2, 2.1, S.board); // the board
+    if (sg.style === 'star') box(1.0, g + sg.h + 0.5, 0.1, 0.6, 0.6, 0xf2e070);
+    if (sg.style === 'arrow') box(0.1, g + S.z0 - 0.6, 0.15, 0.3, 1.5, 0xf2e070);
+    if (sg.hotel) box(1.6, g + S.z0 - 1.6, 0.18, 0.4, 1.0, 0x2a2c30); // the vacancy box
   }
   // One yard prop (furniture.js F.yard props), u/v in the lot's frame; vehicles face the building.
   const VEHICLES = new Set(['car', 'van', 'pickup', 'box-truck']);
@@ -10690,6 +10747,43 @@
       for (let j = 0; j < o.n; j++) box((j - (o.n - 1) / 2) * 0.52, 0, z + 0.5, 0.24, 0.5, 0.22, col(NEWS[(o.seed + j * 3) % NEWS.length]));
     }
   }
+  // A street corner's signal or sign at the middle level (furniture.js cornerProps): the plain shape,
+  // the close level draws the rest (js/close-props.js tsig, tspan, stop). o.(tx, ty) the way its
+  // faces look, o.(nx, ny) the arm's reach over the road; z the ground.
+  function cornerPropGeo(geo, o, z) {
+    const T = [o.tx || 1, o.ty || 0], Nr = [o.nx || 0, o.ny || 1], ang = Math.atan2(-T[1], T[0]);
+    const at = (a, b) => [o.x + T[0] * a + Nr[0] * b, o.y + T[1] * a + Nr[1] * b];
+    const box = (a, b, zc, ht, hz, hn, k) => { const c = at(a, b); geo.box(c[0], zc, -c[1], ht, hz, hn, ang, k); };
+    const pole = col(o.pole || 0x8a8e92), head = col(o.head || 0x2a2c2e), lens = col(0x3a3020);
+    const headBox = (a, b, zc) => { box(a, b, zc, 0.16, 0.48, 0.17, head); box(a + 0.17, b, zc + 0.3, 0.01, 0.09, 0.09, col(0xd83a2a)); box(a + 0.17, b, zc - 0.3, 0.01, 0.09, 0.09, col(0x3ac87a)); box(a + 0.17, b, zc, 0.01, 0.09, 0.09, lens); };
+    if (o.k === 'tsig') {
+      const h = o.style === 'mast' ? 6.6 : o.style === 'nyc' ? 5.6 : 4.4;
+      cyl(geo, o.x, o.y, z, z + h, o.style === 'post' ? 0.07 : 0.12, 8, pole, pole);
+      if (o.arm) {
+        box(0, o.arm / 2, z + h - 0.35, 0.07, 0.07, o.arm / 2, pole); // the arm
+        for (const u of o.heads) headBox(0.05, u, z + h - 0.95);
+        if (o.style === 'mast' && o.name) box(0, Math.min(o.arm - 0.5, o.arm * 0.55), z + h - 0.1, 0.02, 0.2, 0.9, col(o.blade)); // the street's name on the arm
+      }
+      if (o.style !== 'mast') headBox(0.22, 0, z + h - 1.0); // a head on the pole
+      box(0.02, 0.17, z + 2.7, 0.14, 0.17, 0.14, head); // the walk signal, across the street
+      if (o.topNames) { box(0, 0, z + h + 0.18, 0.02, 0.1, 0.55, col(o.blade)); box(0, 0, z + h + 0.42, 0.55, 0.1, 0.02, col(o.blade)); }
+    } else if (o.k === 'tspan' || o.k === 'tspan-pole') {
+      cyl(geo, o.x, o.y, z, z + 7.8, 0.14, 7, pole, pole);
+      if (o.k === 'tspan') {
+        const [ax, ay] = o.a, [bx, by] = o.b, mx = (ax + bx) / 2, my = (ay + by) / 2, l = Math.hypot(bx - ax, by - ay) || 1, wa = Math.atan2(-(by - ay), bx - ax);
+        geo.box(mx, z + 6.75, -my, l / 2, 0.012, 0.012, wa, col(0x1c1d20)); // the span wire
+        for (const hd of o.heads) {
+          const a = Math.atan2(-hd.fy, hd.fx);
+          geo.box(hd.x, z + 6.45, -hd.y, 0.01, 0.3, 0.01, a, col(0x1c1d20)); // its hanger
+          geo.box(hd.x, z + 5.75, -hd.y, 0.16, 0.42, 0.17, a, head);
+        }
+      }
+    } else if (o.k === 'stop') {
+      cyl(geo, o.x, o.y, z, z + 2.45, 0.035, 6, o.post === 'wood' ? col(0x6a5640) : col(0x8a8e92));
+      box(0.05, 0, z + 2.15, 0.012, 0.36, 0.36, col(0xc8282a)); // the sign
+      if (o.names && o.names.length) { box(0, 0, z + 2.66, 0.02, 0.09, 0.5, col(o.blade)); box(0, 0, z + 2.86, 0.5, 0.09, 0.02, col(o.blade)); }
+    }
+  }
   function rebuildPoles() {
     dropKind('poles');
     const Fu = MB.furniture;
@@ -10703,6 +10797,14 @@
     // poles, their street lights, and the wires strung between them
     // (Okinawa: the ishiganto stones where a street ends at a T)
     if (Fu.ishiganto) for (const st of Fu.ishiganto()) if (inTile(st.x, st.y)) ishigantoGeo(solid, st);
+    // the signals, stop signs and name blades at the corners (furniture.js cornerProps), folding away
+    // near the camera for the close level's own
+    if (Fu.cornerProps) for (const o of Fu.cornerProps().all) {
+      if (!inTile(o.x, o.y)) continue;
+      pfold.anchor = [o.x, -o.y];
+      cornerPropGeo(lowDetail ? solid : pfold, o, meshGroundAt(o.x, o.y));
+      pfold.anchor = null;
+    }
     const byNode = new Map();
     let lotsBySeg = null; // (Japanese poles: the built lots along each street, for the drop wires)
     for (const seg of tileList(R.SEGS)) {
@@ -10807,6 +10909,24 @@
       const hx = p.x + p.nx * reach, hy = p.y + p.ny * reach;
       solid.box(hx, z + hgt, -hy, 0.4, 0.04, 0.16, ang, col(0xc9ccd0));
       lamps.box(hx, z + hgt - 0.05, -hy, 0.34, 0.01, 0.12, ang, [0.95, 0.98, 1]);
+      return;
+    }
+    if (p.post === 'crook') {
+      // a New York bishop's crook: a fluted cast-iron post about 4.6 m, curling over at the top
+      // into a shepherd's crook out over the kerb, a teardrop lantern hanging from its tip
+      const k = col(0x2c3a32), H = 4.6, R0 = 0.42, cx = p.x + p.nx * R0, cy = p.y + p.ny * R0;
+      cyl(solid, p.x, p.y, z, z + 0.55, 0.18, 8, k); // the base
+      cyl(solid, p.x, p.y, z + 0.55, z + H, 0.075, 8, k);
+      let q = { x: p.x, y: p.y, z: z + H };
+      for (let i = 1; i <= 8; i++) {
+        const a = Math.PI - (i / 8) * Math.PI * 1.15, r = { x: cx + p.nx * Math.cos(a) * R0, y: cy + p.ny * Math.cos(a) * R0, z: z + H + Math.sin(a) * R0 };
+        bar(solid, q, r, 0.045, k);
+        q = r;
+      }
+      const hx = q.x, hy = q.y, hz = q.z;
+      bar(solid, q, { x: hx, y: hy, z: hz - 0.2 }, 0.03, k);
+      cyl(solid, hx, hy, hz - 0.32, hz - 0.2, 0.16, 8, k, k); // the lantern's hood
+      lathe(lamps, hx, hy, [[hz - 0.75, 0.04], [hz - 0.62, 0.13], [hz - 0.42, 0.15], [hz - 0.32, 0.1]], 10, [1, 0.9, 0.7]);
       return;
     }
     if (p.post === 'cobra') {

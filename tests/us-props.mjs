@@ -35,7 +35,7 @@ for (let i = 0; i < STREETS.length; i += 2) { await W((y) => MB.view3d.lookAt(0,
 const got = await W((STREETS) => {
   const D = MB.doc, R = MB.roads, F = MB.furniture, G = MB.geom, TG = MB.treegen;
   const per = [], bad = { onRoad: [], inBuilding: [], atPole: [], atTree: [], inDrive: [], overlap: [] };
-  const all = [];
+  const all = [], cols = D.list('buildings').flatMap((b) => MB.view3d.galleryPosts(b));
   STREETS.forEach(([p, u], i) => {
     const segs = D.list(R.SEGS).filter((s) => Math.abs(R.geo(s).poly[0][1] + i * 90) < 1);
     const n = {};
@@ -46,6 +46,7 @@ const got = await W((STREETS) => {
         all.push(o);
         for (const q of D.list(R.SEGS)) if (G.nearestOnPoly(R.geo(q).poly, o.x, o.y).d < R.dims(q).roadway / 2 + 0.15) bad.onRoad.push(p + ' ' + o.k);
         if (poles.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < 0.6)) bad.atPole.push(p + ' ' + o.k);
+        if (cols.some((q) => Math.hypot(q[0] - o.x, q[1] - o.y) < 0.4)) bad.atPole.push(p + ' ' + o.k + ' at a gallery column');
         if (trees.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < 0.6)) bad.atTree.push(p + ' ' + o.k);
         if (cuts.some((c) => c.side === o.side && Math.abs(c.s - o.s) < 2.2)) bad.inDrive.push(p + ' ' + o.k);
       }

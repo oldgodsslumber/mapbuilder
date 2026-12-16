@@ -677,6 +677,13 @@
     rbox(m, P(oc, zc), t, 0.03, n, pw, UP, ph, 0.012, o.letter); // the edge
     for (const sd of [-1, 1]) {
       rbox(m, add(P(oc, zc), t, sd * 0.024), t, 0.012, n, pw - 0.045, UP, ph - 0.045, 0.01, o.board); // each face's panel
+      if (o.name) {
+        // its name, painted: the words over two lines where it is long
+        const out = t.map((v) => v * sd), right = cross(out.map((v) => -v), UP), ws = o.name.split(' ');
+        const lines = ws.length > 1 && o.name.length > 9 ? [ws.slice(0, Math.ceil(ws.length / 2)).join(' '), ws.slice(Math.ceil(ws.length / 2)).join(' ')] : [o.name];
+        lines.forEach((ln, i) => paintText(m, add(P(oc, zc + (lines.length > 1 ? (i ? -0.1 : 0.1) : 0)), t, sd * 0.037), right, UP, out, ln, lines.length > 1 ? 0.12 : 0.17, o.letter, pw * 2 - 0.16));
+        continue;
+      }
       // its lettering: two lines of characters, raised
       const rows = [[zc + 0.08, 4, 0.055], [zc - 0.1, 3, 0.04]];
       for (const [zz, nch, hh] of rows) for (let j = 0; j < nch; j++) {
@@ -919,7 +926,10 @@
     // the valance, its hem and the shop's name
     box(L / 2, D + 0.004, zL - o.drop / 2, L / 2, 0.006, o.drop / 2, 0.003, shade(k, 0.95));
     box(L / 2, D + 0.012, zL - o.drop + 0.025, L / 2 - 0.02, 0.002, 0.012, 0, pale);
-    if (near) {
+    if (near && o.name) {
+      // an American shop's name across it
+      paintText(m, P(L / 2, D + 0.012, zL - o.drop * 0.47), cross(F.N.map((v) => -v), UP), UP, F.N, o.name, Math.min(0.15, o.drop * 0.55), pale, L - 0.3);
+    } else if (near) {
       // each letter a few brush strokes (a kanji's look, not a word), from the awning's own hash
       const n = Math.min(7, Math.max(2, Math.floor(L / 0.5))), lw = Math.min(0.12, o.drop * 0.5), zc = zL - o.drop * 0.45;
       for (let i = 0; i < n; i++) {
@@ -1290,7 +1300,317 @@
     for (const d of [-1.0, -1.5]) box(-0.3, d, 0.02, 0.06, 0.08, 0.02, 0.006, lin(0x3a3a3a)); // its blocks
   }
 
-  const DRAW = { vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu };
+  // ---- mid-century roadside signs (furniture.js pad signs t 'googie', view3d.js googieGeo) -----------
+  // neon tube lettering: each letter strokes on a 0.6 x 1 grid
+  const STROKES = {
+    A: [[[0, 0], [0.3, 1], [0.6, 0]], [[0.12, 0.4], [0.48, 0.4]]],
+    C: [[[0.6, 0.85], [0.45, 1], [0.15, 1], [0, 0.8], [0, 0.2], [0.15, 0], [0.45, 0], [0.6, 0.15]]],
+    D: [[[0, 0], [0, 1], [0.35, 1], [0.6, 0.75], [0.6, 0.25], [0.35, 0], [0, 0]]],
+    E: [[[0.6, 1], [0, 1], [0, 0], [0.6, 0]], [[0, 0.5], [0.45, 0.5]]],
+    I: [[[0.3, 0], [0.3, 1]]],
+    L: [[[0, 1], [0, 0], [0.6, 0]]],
+    M: [[[0, 0], [0, 1], [0.3, 0.5], [0.6, 1], [0.6, 0]]],
+    N: [[[0, 0], [0, 1], [0.6, 0], [0.6, 1]]],
+    O: [[[0.15, 0], [0.45, 0], [0.6, 0.2], [0.6, 0.8], [0.45, 1], [0.15, 1], [0, 0.8], [0, 0.2], [0.15, 0]]],
+    P: [[[0, 0], [0, 1], [0.45, 1], [0.6, 0.85], [0.6, 0.65], [0.45, 0.5], [0, 0.5]]],
+    R: [[[0, 0], [0, 1], [0.45, 1], [0.6, 0.85], [0.6, 0.65], [0.45, 0.5], [0, 0.5]], [[0.3, 0.5], [0.6, 0]]],
+    S: [[[0.6, 0.85], [0.45, 1], [0.15, 1], [0, 0.85], [0, 0.65], [0.15, 0.5], [0.45, 0.5], [0.6, 0.35], [0.6, 0.15], [0.45, 0], [0.15, 0], [0, 0.15]]],
+    T: [[[0, 1], [0.6, 1]], [[0.3, 1], [0.3, 0]]],
+    U: [[[0, 1], [0, 0.2], [0.15, 0], [0.45, 0], [0.6, 0.2], [0.6, 1]]],
+    V: [[[0, 1], [0.3, 0], [0.6, 1]]],
+    Y: [[[0, 1], [0.3, 0.5], [0.6, 1]], [[0.3, 0.5], [0.3, 0]]],
+  };
+  // a word in tubes on a face: centred at u = uc, base z0, letter height h, facing out along `out`
+  // (d: how far out from the frame's middle plane); reads left to right for a viewer facing it
+  function neonWord(m, F, word, uc, z0, h, d, out, k, r = 0.03) {
+    const right = cross(out.map((x) => -x), UP), dir = right[0] * F.T[0] + right[1] * F.T[1] >= 0 ? 1 : -1;
+    const adv = 0.82 * h, w = word.length * adv - 0.22 * h;
+    const at = (u, z) => add(add(F.P(u, 0, z), F.N, 0), out, d);
+    let x = -w / 2;
+    for (const ch of word) {
+      for (const st of STROKES[ch] || []) for (let i = 0; i + 1 < st.length; i++) {
+        const a = st[i], b = st[i + 1];
+        tube(m, at(uc + dir * (x + a[0] * h), z0 + a[1] * h), at(uc + dir * (x + b[0] * h), z0 + b[1] * h), r, 5, k);
+      }
+      x += adv;
+    }
+  }
+  const GK = [0x3ab0a8, 0xe85a8a, 0xf0a030, 0x4a8ad8, 0xe8e4d8].map(lin), NEON = [0xff4a6a, 0x5ad8ff, 0xfff0a0, 0x8aff8a, 0xff8a3a].map(lin), BULB = lin(0xfff2c8);
+  // o: {x, y, z, T (along the board: into the lot), N (the faces), h, style, hotel, word, seed}
+  function googie(m, o) {
+    const F = frame([o.x, o.y, o.z], o.T, o.N).use(m), { P, T, N, box } = F;
+    const r = (j) => { const x = Math.sin((o.seed + j * 13.7) * 91.7) * 43758.5453; return x - Math.floor(x); };
+    const post = GK[Math.floor(r(1) * GK.length)], board = GK[Math.floor(r(2) * GK.length)], z0 = o.h * 0.52, z1 = o.h * 0.84, neon = NEON[Math.floor(r(3) * NEON.length)];
+    const steel = lin(0x8a8e92), dark = lin(0x22262a);
+    // the pylon: a flat slab on its footing to the board, a slimmer mast on up past it
+    box(1.0, 0, 0.15, 0.55, 0.4, 0.15, 0.02, lin(0x9a968e));
+    box(1.0, 0, z0 / 2, 0.35, 0.22, z0 / 2, 0.06, post);
+    box(1.0, 0, (z0 + o.h) / 2, 0.22, 0.16, (o.h - z0) / 2, 0.05, post);
+    for (let j = 0; j < 4; j++) box(1.0, 0, 0.8 + j * (z0 - 1.4) / 3, 0.36, 0.23, 0.04, 0.01, shade(post, 0.8)); // the slab's bands
+    // the board, its lip, bulbs round the edge on both faces, the word in tubes
+    const bh = (z1 - z0) / 2, bc = (z0 + z1) / 2;
+    box(1.2, 0, bc, 2.1, 0.2, bh, 0.12, board);
+    for (const s of [-1, 1]) {
+      const out = N.map((x) => x * s);
+      box(1.2, s * 0.21, bc, 2.0, 0.012, bh - 0.12, 0.004, shade(board, 0.78)); // the face's panel
+      const per = [];
+      for (let u = -0.85; u <= 3.25; u += 0.26) per.push([u, z0 + 0.1], [u, z1 - 0.1]);
+      for (let z = z0 + 0.36; z < z1 - 0.2; z += 0.26) per.push([-0.85, z], [3.25, z]);
+      per.forEach(([u, z], i) => revolve(m, add(P(u, s * 0.2, z), out, 0.0), out, [[0, 0.035], [0.03, 0.04], [0.06, 0.001]], 6, i % 3 ? BULB : lin(0xffd27a), [false, false]));
+      const word = o.word, lh = Math.min((z1 - z0) * 0.5, 3.7 / (word.length * 0.82));
+      neonWord(m, F, word, 1.2, bc - lh / 2, lh, 0.23, out, neon, 0.035);
+    }
+    if (o.style === 'star') {
+      // an atomic starburst on the mast: rays of two lengths, a ball, bulbs at the tips; rings below
+      const c = P(1.0, 0, o.h + 0.7);
+      revolve(m, c, UP, [[-0.18, 0.001], [-0.15, 0.1], [0, 0.18], [0.15, 0.1], [0.18, 0.001]], 10, lin(0xf2e070), [false, false]);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2, L = i % 2 ? 0.55 : 0.95, d = add(T.map((x) => x * Math.cos(a)), UP.map((x) => x * Math.sin(a)));
+        tube(m, c, add(c, d, L), 0.05, 5, lin(0xf2e070), 0.012);
+        revolve(m, add(c, d, L), d, [[0, 0.05], [0.05, 0.001]], 6, BULB, [true, false]);
+      }
+      for (const [z, R] of [[z1 + 0.5, 0.5], [z1 + 0.9, 0.38]]) ring(m, P(1.0, 0, z), UP, R, 0.03, 16, neon);
+    } else if (o.style === 'arrow') {
+      // a bent arrow out along under the board and down to the drive, bulbs along it, a red tube round it
+      const yk = lin(0xf2e070), za = z0 - 0.55;
+      box(1.0, 0, za, 2.0, 0.12, 0.22, 0.05, yk);
+      box(-0.8, 0, za - 0.65, 0.22, 0.12, 0.7, 0.05, yk);
+      const tip = [P(-1.3, 0, za - 1.25), P(-0.3, 0, za - 1.25), P(-0.8, 0, za - 2.0)];
+      prism(m, tip.map((p) => add(p, N, -0.12)), N, 0.24, yk);
+      for (const s of [-1, 1]) for (let u = 2.8; u > -0.6; u -= 0.28) revolve(m, P(u, s * 0.13, za), N.map((x) => x * s), [[0, 0.035], [0.03, 0.04], [0.06, 0.001]], 6, BULB, [false, false]);
+      for (const s of [-1, 1]) { tube(m, P(3.0, s * 0.13, za + 0.24), P(-1.02, s * 0.13, za + 0.24), 0.025, 5, lin(0xff4a4a)); tube(m, P(-1.02, s * 0.13, za + 0.24), P(-1.02, s * 0.13, za - 1.25), 0.025, 5, lin(0xff4a4a)); }
+    } else {
+      // a cloud panel over the board with a second word
+      const cz = z1 + 0.75;
+      box(1.4, 0, cz, 1.3, 0.16, 0.5, 0.42, lin(0xf2eee2));
+      for (const s of [-1, 1]) neonWord(m, F, o.hotel ? 'TV POOL' : 'OPEN', 1.4, cz - 0.22, 0.44, 0.18, N.map((x) => x * s), lin(0xff4a6a), 0.025);
+    }
+    if (o.hotel) {
+      // the vacancy box under the board on its own brackets
+      const vz = z0 - 1.6;
+      box(1.6, 0, vz, 1.05, 0.16, 0.36, 0.03, dark);
+      for (const u of [1.0, 2.2]) tube(m, P(u, 0, vz + 0.36), P(u, 0, z0), 0.025, 5, steel);
+      for (const s of [-1, 1]) neonWord(m, F, 'VACANCY', 1.6, vz - 0.17, 0.32, 0.17, N.map((x) => x * s), lin(0x8aff8a), 0.022);
+    }
+    // the conduit up the slab's back edge
+    tube(m, P(1.36, 0, 0.3), P(1.36, 0, z0), 0.025, 5, steel);
+  }
+  // ---- a New York stoop's wrought-iron handrail (view3d.js areaways) -------------------------------
+  // o: {A, B (the landing, deck top), C (the foot, the ground), steps: [[x, y, tread z]], col}: a
+  // moulded rail along the landing and down the flight, collared balusters on every step and along
+  // the landing, the newel post at the foot with its urn and ball, the rail's end curled into it
+  function stoopRail(m, o) {
+    const k = shade(o.col, 1.15), A = o.A, B = o.B, C = o.C;
+    const rA = [A[0], A[1], A[2] + 0.9], rB = [B[0], B[1], B[2] + 0.9], rC = [C[0], C[1], C[2] + 0.95];
+    for (const [a, b] of [[rA, rB], [rB, rC]]) { tube(m, a, b, 0.026, 8, k); tube(m, add(a, UP, -0.045), add(b, UP, -0.045), 0.009, 5, k); } // the rail, the bar under it
+    const bal = (x, y, z0, z1) => {
+      const b0 = [x, y, z0], b1 = [x, y, z1];
+      tube(m, b0, b1, 0.011, 6, k);
+      for (const f of [0.18, 0.55]) revolve(m, add(b0, UP, (z1 - z0) * f), UP, [[0, 0.012], [0.02, 0.022], [0.04, 0.012]], 6, k, [false, false]); // its collars
+      revolve(m, b0, UP, [[0, 0.03], [0.02, 0.025], [0.04, 0.012]], 6, k, [false, false]); // its foot
+    };
+    // along the landing
+    const lL = Math.hypot(B[0] - A[0], B[1] - A[1]), nl = Math.max(1, Math.round(lL / 0.14));
+    for (let i = 0; i <= nl; i++) { const f = i / nl; bal(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2], A[2] + 0.86); }
+    // down the flight: one on each step up to the slope of the rail
+    const run = Math.hypot(C[0] - B[0], C[1] - B[1]) || 1;
+    for (const [x, y, z] of o.steps) {
+      const f = Math.min(1, Math.hypot(x - B[0], y - B[1]) / run), zr = rB[2] + (rC[2] - rB[2]) * f - 0.05;
+      bal(x, y, z, zr);
+    }
+    // the newel: a square-ish base, a turned shaft, an urn and a ball
+    revolve(m, [C[0], C[1], C[2]], UP, [[0, 0.09], [0.05, 0.09], [0.07, 0.06], [0.75, 0.045], [0.8, 0.07], [0.88, 0.09], [0.96, 0.06], [1.0, 0.03], [1.04, 0.05], [1.1, 0.05], [1.14, 0.001]], 10, k, [true, false]);
+    // the rail's end: a volute curling round over the newel
+    const dir = unit([C[0] - B[0], C[1] - B[1], 0]), side = unit(cross(dir, UP));
+    const c0 = add([C[0], C[1], C[2] + 0.95], dir, -0.06);
+    for (let i = 0; i < 10; i++) {
+      const a0 = (i / 10) * Math.PI * 1.6, a1 = ((i + 1) / 10) * Math.PI * 1.6, r0 = 0.09 - i * 0.006, r1 = 0.09 - (i + 1) * 0.006;
+      const p0 = add(add(c0, side, Math.cos(a0) * r0 - 0.09), dir, Math.sin(a0) * r0), p1 = add(add(c0, side, Math.cos(a1) * r1 - 0.09), dir, Math.sin(a1) * r1);
+      tube(m, add(p0, side, 0.09), add(p1, side, 0.09), 0.018, 6, k);
+    }
+  }
+  const PAD_WORD = { hotel: 'MOTEL', fastfood: 'DRIVE IN', donut: 'DONUTS', shack: 'EAT' };
+
+  // ---- painted lettering (US_PACK_DETAIL_AUDIT.md, shared 2) ----------------------------------------
+  // A block font for flat signs: each character strokes on a 0.6 x 1 grid (the neon font's letters,
+  // the rest of the alphabet, the digits and a little punctuation), drawn as thin raised bars.
+  const FONT = Object.assign({}, STROKES, {
+    B: [[[0, 0], [0, 1], [0.42, 1], [0.56, 0.88], [0.56, 0.62], [0.42, 0.5], [0, 0.5]], [[0.42, 0.5], [0.6, 0.38], [0.6, 0.12], [0.45, 0], [0, 0]]],
+    F: [[[0.6, 1], [0, 1], [0, 0]], [[0, 0.5], [0.45, 0.5]]],
+    G: [[[0.6, 0.85], [0.45, 1], [0.15, 1], [0, 0.8], [0, 0.2], [0.15, 0], [0.45, 0], [0.6, 0.15], [0.6, 0.45], [0.32, 0.45]]],
+    H: [[[0, 0], [0, 1]], [[0.6, 0], [0.6, 1]], [[0, 0.5], [0.6, 0.5]]],
+    J: [[[0.6, 1], [0.6, 0.2], [0.45, 0], [0.15, 0], [0, 0.2]]],
+    K: [[[0, 0], [0, 1]], [[0.6, 1], [0, 0.42]], [[0.18, 0.58], [0.6, 0]]],
+    Q: [[[0.15, 0], [0.45, 0], [0.6, 0.2], [0.6, 0.8], [0.45, 1], [0.15, 1], [0, 0.8], [0, 0.2], [0.15, 0]], [[0.36, 0.25], [0.62, -0.05]]],
+    W: [[[0, 1], [0.12, 0], [0.3, 0.55], [0.48, 0], [0.6, 1]]],
+    X: [[[0, 0], [0.6, 1]], [[0, 1], [0.6, 0]]],
+    Z: [[[0, 1], [0.6, 1], [0, 0], [0.6, 0]]],
+    0: [[[0.15, 0], [0.45, 0], [0.6, 0.2], [0.6, 0.8], [0.45, 1], [0.15, 1], [0, 0.8], [0, 0.2], [0.15, 0]]],
+    1: [[[0.12, 0.8], [0.32, 1], [0.32, 0]], [[0.1, 0], [0.54, 0]]],
+    2: [[[0, 0.8], [0.15, 1], [0.45, 1], [0.6, 0.8], [0.6, 0.6], [0, 0], [0.6, 0]]],
+    3: [[[0, 0.85], [0.15, 1], [0.45, 1], [0.6, 0.85], [0.6, 0.62], [0.45, 0.5], [0.2, 0.5]], [[0.45, 0.5], [0.6, 0.38], [0.6, 0.15], [0.45, 0], [0.15, 0], [0, 0.15]]],
+    4: [[[0.45, 0], [0.45, 1], [0, 0.32], [0.6, 0.32]]],
+    5: [[[0.6, 1], [0.05, 1], [0, 0.55], [0.42, 0.6], [0.6, 0.42], [0.6, 0.15], [0.45, 0], [0.15, 0], [0, 0.12]]],
+    6: [[[0.55, 0.95], [0.3, 1], [0.1, 0.85], [0, 0.55], [0, 0.18], [0.15, 0], [0.45, 0], [0.6, 0.18], [0.6, 0.38], [0.45, 0.55], [0.15, 0.55], [0, 0.4]]],
+    7: [[[0, 1], [0.6, 1], [0.22, 0]]],
+    8: [[[0.3, 0.5], [0.08, 0.62], [0.08, 0.88], [0.22, 1], [0.38, 1], [0.52, 0.88], [0.52, 0.62], [0.3, 0.5], [0.04, 0.36], [0.04, 0.12], [0.18, 0], [0.42, 0], [0.56, 0.12], [0.56, 0.36], [0.3, 0.5]]],
+    9: [[[0.6, 0.45], [0.45, 0.45], [0.15, 0.45], [0, 0.62], [0, 0.85], [0.15, 1], [0.45, 1], [0.6, 0.82], [0.6, 0.4], [0.5, 0.12], [0.3, 0], [0.05, 0.05]]],
+    '&': [[[0.6, 0], [0.12, 0.62], [0.12, 0.88], [0.26, 1], [0.4, 0.88], [0.4, 0.7], [0, 0.32], [0, 0.12], [0.14, 0], [0.38, 0], [0.6, 0.3]]],
+    "'": [[[0.3, 1], [0.24, 0.72]]],
+    '.': [[[0.26, 0], [0.34, 0], [0.34, 0.08], [0.26, 0.08], [0.26, 0]]],
+    '-': [[[0.1, 0.48], [0.5, 0.48]]],
+  });
+  // a line of text painted on a face: centred at c, reading along `right`, `up` the letters' up,
+  // `out` the face's normal; cap height h (shrunk to fit maxW); bars `wt` of the height thick
+  function paintText(m, c, right, up, out, text, h, k, maxW = 1e9, wt = 0.15) {
+    const adv = (ch) => (ch === ' ' ? 0.5 : ch === 'I' || ch === '1' || ch === "'" || ch === '.' ? 0.5 : 0.82);
+    let w = 0;
+    for (const ch of text) w += adv(ch);
+    w -= 0.22;
+    if (w * h > maxW) h = maxW / w;
+    const t = h * wt, base = add(c, up, -h / 2);
+    let x = (-w * h) / 2;
+    for (const ch of text) {
+      const nar = adv(ch) === 0.5 && ch !== ' ', dx = nar ? -0.14 * h : 0;
+      for (const st of FONT[ch] || []) for (let i = 0; i + 1 < st.length; i++) {
+        const a = st[i], b = st[i + 1];
+        const pa = add(add(base, right, x + dx + a[0] * h), up, a[1] * h), pb = add(add(base, right, x + dx + b[0] * h), up, b[1] * h);
+        const d = sub(pb, pa), l = Math.hypot(d[0], d[1], d[2]);
+        if (l < 1e-6) continue;
+        const ax = [d[0] / l, d[1] / l, d[2] / l], side = unit(cross(out, ax));
+        rbox(m, add(add(pa, d, 0.5), out, 0.002), ax, l / 2 + t / 2, side, t / 2, out, 0.002, 0, k);
+      }
+      x += adv(ch) * h;
+    }
+  }
+
+  // ---- street corners (furniture.js cornerProps) -----------------------------------------------------
+  // a signal head: the housing with a visor over each lens (red, amber, green; one of them lit), a
+  // black backplate with a yellow edge in the West; c its middle, f the way it faces
+  function sigHead(m, c, f, k, lit, plate) {
+    const s = unit(cross(UP, f)), lens = [lin(0xff3a2a), lin(0xffb028), lin(0x3aff9a)], dim = (q) => shade(q, 0.12);
+    rbox(m, c, f, 0.15, s, 0.165, UP, 0.48, 0.03, k); // the housing
+    if (plate) { rbox(m, add(c, f, -0.17), f, 0.012, s, 0.3, UP, 0.62, 0.02, lin(0x1a1b1d)); rbox(m, add(c, f, -0.175), f, 0.006, s, 0.32, UP, 0.64, 0.02, lin(0xe0b62a)); }
+    for (let i = 0; i < 3; i++) {
+      const z = 0.31 - i * 0.31, lc = add(add(c, f, 0.152), UP, z);
+      disc(m, lc, f, 0.1, 14, i === lit ? lens[i] : dim(lens[i])); // the lens
+      revolve(m, add(lc, f, 0.002), f, [[0, 0.115], [0.02, 0.12], [0.2, 0.12]], 12, k, [false, false], Math.PI, Math.PI * 2); // its visor (the top half: basis(f)'s v points down)
+    }
+  }
+  // a walk signal: the box, its hand or walker
+  function walkSig(m, c, f, k) {
+    const s = unit(cross(UP, f));
+    rbox(m, c, f, 0.12, s, 0.17, UP, 0.17, 0.02, k);
+    rbox(m, add(c, f, 0.122), f, 0.004, s, 0.13, UP, 0.13, 0, lin(0x101112));
+    rbox(m, add(add(c, f, 0.125), s, -0.05), f, 0.003, s, 0.04, UP, 0.06, 0.01, lin(0xf08a2a)); // the hand, lit
+  }
+  // a street-name blade: a rounded board with the name both faces (h its cap height), an end cap
+  function nameBlade(m, c, ax, name, k, ink, len) {
+    const nrm = unit(cross(UP, ax));
+    rbox(m, c, ax, len / 2, nrm, 0.012, UP, 0.11, 0.02, k);
+    rbox(m, c, ax, len / 2 - 0.02, nrm, 0.014, UP, 0.09, 0.01, ink); // the reflective border
+    rbox(m, c, ax, len / 2 - 0.035, nrm, 0.016, UP, 0.075, 0.01, k);
+    for (const sd of [1, -1]) { const out = nrm.map((v) => v * sd); paintText(m, add(c, nrm, sd * 0.017), cross(out.map((v) => -v), UP), UP, out, name, 0.1, ink, len - 0.14); }
+  }
+  function tsig(m, o) {
+    const T = unit([o.tx, o.ty, 0]), Nr = unit([o.nx, o.ny, 0]), P = (a, b, z) => [o.x + T[0] * a + Nr[0] * b, o.y + T[1] * a + Nr[1] * b, o.z + z];
+    const pole = lin(o.pole), head = lin(o.head), h = o.style === 'mast' ? 6.6 : o.style === 'nyc' ? 5.6 : 4.4, lit = (o.node ? o.node.length : 0) % 3 === 1 ? 1 : (o.node || '').length % 2 ? 0 : 2;
+    if (o.style === 'nyc') {
+      // the city's octagonal steel pole on a fluted base
+      revolve(m, P(0, 0, 0), UP, [[0, 0.22], [0.08, 0.22], [0.12, 0.18], [0.75, 0.15], [0.8, 0.13], [h, 0.1]], 8, pole, [false, true]);
+    } else {
+      revolve(m, P(0, 0, 0), UP, [[0, 0.24], [0.02, 0.24], [0.04, 0.2], [0.06, 0.2]], 12, lin(0x8a8a86), [false, true]); // the base plate
+      tube(m, P(0, 0, 0.05), P(0, 0, h), o.style === 'post' ? 0.075 : 0.13, 12, pole, o.style === 'post' ? 0.065 : 0.1);
+      tube(m, P(0, 0, h), P(0, 0, h + 0.06), o.style === 'post' ? 0.08 : 0.12, 12, shade(pole, 0.9)); // the cap
+    }
+    if (o.arm) {
+      const zA = h - 0.35;
+      tube(m, P(0, 0.1, zA), P(0, o.arm, zA - 0.2), 0.07, 10, pole, 0.045); // the mast arm, tapering
+      tube(m, P(0, 0.1, zA - 0.9), P(0, Math.min(1.6, o.arm * 0.4), zA - 0.08), 0.03, 6, pole); // its strut
+      for (const u of o.heads) {
+        const zc = zA - 0.2 * (u / o.arm) - 0.75;
+        tube(m, P(0, u, zA - 0.2 * (u / o.arm)), P(0, u, zc + 0.48), 0.025, 6, pole); // the hanger
+        sigHead(m, P(0.05, u, zc), T, head, lit, o.style === 'mast');
+      }
+      if (o.style === 'mast' && o.name) {
+        const u = Math.min(o.arm - 0.6, o.arm * 0.55), c = P(0, u, zA - 0.2 * (u / o.arm) + 0.32);
+        const len = Math.min(2.2, 0.32 + o.name.length * 0.15);
+        rbox(m, c, Nr, len / 2, T, 0.02, UP, 0.2, 0.02, lin(o.blade));
+        rbox(m, add(c, T, 0.022), Nr, len / 2 - 0.03, T, 0.002, UP, 0.17, 0, lin(o.letter));
+        rbox(m, add(c, T, 0.024), Nr, len / 2 - 0.05, T, 0.002, UP, 0.15, 0, lin(o.blade));
+        paintText(m, add(c, T, 0.027), cross(T.map((v) => -v), UP), UP, T, o.name, 0.17, lin(o.letter), len - 0.2);
+        tube(m, P(0, u - len / 2 + 0.1, zA - 0.18), P(0, u - len / 2 + 0.1, zA + 0.12), 0.012, 5, pole); // its clamps
+        tube(m, P(0, u + len / 2 - 0.1, zA - 0.18), P(0, u + len / 2 - 0.1, zA + 0.12), 0.012, 5, pole);
+      }
+    }
+    if (o.style !== 'mast') {
+      // a head on the pole itself, on a bracket, at the traffic
+      tube(m, P(0, 0, h - 1.0), P(0.2, 0, h - 1.0), 0.03, 6, pole);
+      sigHead(m, P(0.36, 0, h - 1.0), T, head, lit, false);
+    }
+    // the walk signals, one across each street the corner faces
+    tube(m, P(0, 0, 2.7), P(0, 0.12, 2.7), 0.025, 6, pole);
+    walkSig(m, P(0, 0.24, 2.7), Nr, head);
+    tube(m, P(0, 0, 2.4), P(-0.12, 0, 2.4), 0.025, 6, pole);
+    walkSig(m, P(-0.24, 0, 2.4), T.map((v) => -v), head);
+    // the push button
+    rbox(m, P(0.08, 0.1, 1.05), T, 0.03, Nr, 0.05, UP, 0.08, 0.01, lin(0xe0b62a));
+    if (o.topNames && o.topNames.length === 2) {
+      nameBlade(m, P(0, 0, h + 0.25), Nr, o.topNames[0], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.topNames[0].length * 0.085));
+      nameBlade(m, P(0, 0, h + 0.5), T, o.topNames[1], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.topNames[1].length * 0.085));
+      tube(m, P(0, 0, h), P(0, 0, h + 0.62), 0.03, 6, pole);
+    }
+  }
+  function tspanPole(m, o) {
+    const pole = lin(o.pole || 0x5a4a3a);
+    tube(m, [o.x, o.y, o.z], [o.x, o.y, o.z + 7.8], 0.15, 9, pole, 0.12);
+    tube(m, [o.x, o.y, o.z + 6.7], [o.x, o.y, o.z + 6.8], 0.17, 9, lin(0x5a5c5e)); // the span clamp
+  }
+  function tspan(m, o) {
+    tspanPole(m, o);
+    const [ax, ay] = o.a, [bx, by] = o.b, wire = lin(0x1c1d20), head = lin(o.head || 0xd8b02a), z0 = o.z;
+    const wz = (f) => z0 + 6.75 - Math.sin(f * Math.PI) * 0.45; // the wire's sag
+    const n = 16;
+    for (let i = 0; i < n; i++) tube(m, [ax + (bx - ax) * (i / n), ay + (by - ay) * (i / n), wz(i / n)], [ax + (bx - ax) * ((i + 1) / n), ay + (by - ay) * ((i + 1) / n), wz((i + 1) / n)], 0.01, 4, wire);
+    const L = Math.hypot(bx - ax, by - ay) || 1;
+    for (const hd of o.heads) {
+      const f = Math.min(1, Math.max(0, ((hd.x - ax) * (bx - ax) + (hd.y - ay) * (by - ay)) / (L * L))), zw = wz(f);
+      tube(m, [hd.x, hd.y, zw], [hd.x, hd.y, zw - 0.35], 0.02, 5, wire);
+      sigHead(m, [hd.x, hd.y, zw - 0.35 - 0.5], unit([hd.fx, hd.fy, 0]), head, (hd.x * 7) % 3 < 1 ? 0 : 2, false);
+    }
+  }
+  // a stop sign: the octagon (white border, red face, STOP both readable from the front; the back
+  // plain galvanised), "ALL WAY" under it at an all-way stop, the name blades on top of one
+  function stop(m, o) {
+    const T = unit([o.tx, o.ty, 0]), S = unit(cross(UP, T)), base = [o.x, o.y, o.z], wood = o.post === 'wood';
+    const postK = wood ? lin(0x6a5640) : lin(0x8a8e92);
+    if (wood) rbox(m, add(base, UP, 1.3), T, 0.05, S, 0.05, UP, 1.3, 0.01, postK);
+    else { rbox(m, add(base, UP, 1.3), T, 0.025, S, 0.025, UP, 1.3, 0.004, postK); for (let i = 1; i < 26; i++) rbox(m, add(add(base, UP, i * 0.1), T, 0.026), T, 0.001, S, 0.006, UP, 0.01, 0, lin(0x3a3c3e)); } // (the holes up the channel post)
+    const c = add(add(base, UP, 2.15), T, 0.05), oct = (r) => Array.from({ length: 8 }, (_, i) => { const a = Math.PI / 8 + (i * Math.PI) / 4; return add(add(c, S, Math.cos(a) * r), UP, Math.sin(a) * r); });
+    const face = (r, k, dz) => { const p = oct(r).map((q) => add(q, T, dz)), cc = add(c, T, dz); for (let i = 0; i < 8; i++) m.tri(cc, p[i], p[(i + 1) % 8], T, k); };
+    face(0.38, lin(0xf4f2ea), 0.004); face(0.35, lin(0xc8282a), 0.007);
+    const back = oct(0.38); for (let i = 0; i < 8; i++) m.tri(c, back[(i + 1) % 8], back[i], T.map((v) => -v), lin(0x9a9ea2));
+    paintText(m, add(c, T, 0.008), S, UP, T, 'STOP', 0.21, lin(0xf4f2ea), 0.56, 0.17);
+    if (o.allway) {
+      const pc = add(add(base, UP, 1.66), T, 0.05);
+      rbox(m, pc, S, 0.23, T, 0.006, UP, 0.07, 0.01, lin(0xc8282a));
+      paintText(m, add(pc, T, 0.008), S, UP, T, 'ALL WAY', 0.07, lin(0xf4f2ea), 0.4);
+    }
+    if (o.names && o.names.length === 2) {
+      rbox(m, add(base, UP, 2.7), T, 0.02, S, 0.02, UP, 0.2, 0.004, postK);
+      nameBlade(m, add(base, UP, 2.66), S, o.names[0], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.names[0].length * 0.085));
+      nameBlade(m, add(base, UP, 2.88), T, o.names[1], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.names[1].length * 0.085));
+    }
+  }
+  const CORNER = { tsig, tspan, 'tspan-pole': tspanPole, stop };
+  // a shop's name painted on its board (view3d.js shop bays): o at the board's face, t along it, n out
+  function shopname(m, o) {
+    const n = [o.n[0], o.n[1], 0], t = [o.t[0], o.t[1], 0], c = [o.x, o.y, o.z];
+    paintText(m, add(c, n, 0.004), cross(n.map((v) => -v), UP), UP, n, o.name, Math.min(0.42, o.h * 0.5), o.letter, o.w * 0.84);
+    void t;
+  }
+
+  const DRAW = { shopname, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, 'stoop-rail': stoopRail };
   const STREET = { hydrant, trash, newsbox, mailbox, meter };
   const geometry = (THREE, m) => {
     if (!m.count) return null;
@@ -1322,6 +1642,28 @@
         count(o.k);
       }
     }
+    // the signals, stop signs and name blades at the street corners
+    if (Fu && Fu.cornerProps) for (const o of Fu.cornerProps().all) {
+      if (Math.hypot(o.x - x, o.y - y) > R || !CORNER[o.k]) continue;
+      CORNER[o.k](m, Object.assign({}, o, { z: H.meshGroundAt(o.x, o.y) }));
+      count(o.k);
+    }
+    // the mid-century roadside signs by the business lots near the camera
+    if (Fu && Fu.pad && MB.doc) for (const b of MB.doc.list('buildings')) {
+      const fp = b.resolved && b.resolved.footprint;
+      if (!fp || Math.abs(fp[0][0] - x) > R + 80 || Math.abs(fp[0][1] - y) > R + 80) continue;
+      const pd = Fu.pad(b);
+      if (!pd) continue;
+      for (const sg of pd.signs) {
+        if (sg.t !== 'googie') continue;
+        const p = pd.world(sg.u, sg.v);
+        if (Math.hypot(p[0] - x, p[1] - y) > R) continue;
+        const e0 = pd.world(0, 0), eu = pd.world(1, 0), ev = pd.world(0, 1);
+        const T = unit([ev[0] - e0[0], ev[1] - e0[1], 0]), N = unit([eu[0] - e0[0], eu[1] - e0[1], 0]);
+        googie(m, Object.assign({ x: p[0], y: p[1], z: H.meshGroundAt(p[0], p[1]), T, N, word: PAD_WORD[pd.kind] || 'EAT' }, sg));
+        count('googie');
+      }
+    }
     if (H.platformsNear) for (const o of H.platformsNear()) if (platform(m, o, x, y, R)) count('platform');
     if (H.tracksNear) for (const T of H.tracksNear()) { const n = track(m, T, x, y, R); if (n) st.sleepers = (st.sleepers || 0) + n; }
     const Rl = MB.rail;
@@ -1338,5 +1680,5 @@
     return geometry(THREE, m);
   };
   CP.stats = null;
-  CP._test = { hydrant, trash, newsbox, mailbox, meter, Mesh, rbox, revolve, tube, disc, ring, prism, vending, canBin, ac, crossing, car, signal, blade, duct, track, portal };
+  CP._test = { paintText, tsig, tspan, stop, FONT, googie, neonWord, hydrant, trash, newsbox, mailbox, meter, Mesh, rbox, revolve, tube, disc, ring, prism, vending, canBin, ac, crossing, car, signal, blade, duct, track, portal };
 })();

@@ -235,6 +235,25 @@
   // a street lamp post (furniture.js polesOn, biome.streetLamps), as the middle level draws it
   function lamp(m, p, z) {
     const iron = lin(0x1d1f21), k = shade(iron, 1.2);
+    if (p.post === 'crook') {
+      // the bishop's crook close up: the base's mouldings, flutes up the post, a collar where the
+      // crook springs, a scroll in the crook's curl and the lantern's ribs and finial
+      const g = lin(0x2c3a32), H = 4.6, R0 = 0.42, n = [p.nx, p.ny, 0], t = [-p.ny, p.nx, 0];
+      lathe(m, p.x, p.y, [[z + 0.55, 0.18], [z + 0.6, 0.15], [z + 0.72, 0.11], [z + 0.76, 0.12], [z + 0.8, 0.095]], 10, g);
+      flutes(m, p.x, p.y, z + 0.85, z + H - 0.3, 0.075, 8, g);
+      cyl(m, p.x, p.y, z + H - 0.28, z + H - 0.2, 0.1, 10, g);
+      const cx = p.x + p.nx * R0, cy = p.y + p.ny * R0, sc = [];
+      for (let i = 0; i <= 10; i++) { const a = Math.PI * 0.95 - (i / 10) * Math.PI * 1.6, r = 0.2 - i * 0.012; sc.push([cx + p.nx * Math.cos(a) * r, cy + p.ny * Math.cos(a) * r, z + H + Math.sin(a) * r]); }
+      for (let i = 0; i + 1 < sc.length; i++) bar(m, sc[i], sc[i + 1], t, 0.012, 0.012, g); // the scroll in the curl
+      const a1 = Math.PI - Math.PI * 1.15, hx = cx + p.nx * Math.cos(a1) * R0, hy = cy + p.ny * Math.cos(a1) * R0, hz = z + H + Math.sin(a1) * R0;
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a), prof = [[-0.74, 0.045], [-0.62, 0.135], [-0.42, 0.155], [-0.32, 0.105]];
+        for (let j = 0; j + 1 < prof.length; j++) bar(m, [hx + c * prof[j][1], hy + s * prof[j][1], hz + prof[j][0]], [hx + c * prof[j + 1][1], hy + s * prof[j + 1][1], hz + prof[j + 1][0]], [c, s, 0], 0.007, 0.007, g); // the lantern's ribs
+      }
+      ball(m, hx, hy, hz - 0.78, 0.03, g); // the drop finial
+      void n;
+      return;
+    }
     if (p.post === 'cobra') {
       const steel = lin(0x8b8e94), hx = p.x + p.nx * 2.4, hy = p.y + p.ny * 2.4;
       obox(m, [p.x - p.nx * 0.1, p.y - p.ny * 0.1, z + 0.75], [0, 0, 1], 0.09, [-p.ny, p.nx, 0], 0.035, [p.nx, p.ny, 0], 0.07, shade(steel, 0.9)); // the hand-hole cover

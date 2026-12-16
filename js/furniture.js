@@ -10,17 +10,21 @@
   // out water and terrain. An edit to a building is told apart by its own resolved shape; what
   // else it reaches (the works yards next door, which share its fence, and the driveway cuts
   // street trees keep clear of) is let go here, not everything.
-  let version = 0, base = 0;
-  D.on('load', () => (version++, base++));
+  let version = 0, base = 0, zver = 0; // (zver: the zones, which set each street's pack)
+  D.on('load', () => (version++, base++, zver++, (galleryPts = null)));
   D.on('op', (op) => {
+    if (/^zones/.test(op.path)) zver++;
     if (/^roads\.|^lots$|^styleLibrary\./.test(op.path)) (version++, base++);
     else if (/^water|^terrain/.test(op.path)) version++; // water and sea level: the fish pier and the yard's shore
     else if (op.path === 'buildings') buildingEdited(op);
   });
   if (MB.bus) MB.bus.on('terrain', () => version++);
   F.version = () => version;
+  let bver = 0; // (buildings: their driveways move the corner furniture)
   function buildingEdited(op) {
+    bver++;
     cutsStale = true;
+    galleryPts = null;
     const b = op.t === 'upd' ? D.get('buildings', op.id) : op.obj;
     const lot = b && D.get('lots', b.lot);
     if (!lot || !lot.polygon) return ycache.clear();
@@ -1039,6 +1043,7 @@
   //    lights: [{u, v, h}], props, wall: {v, u0, u1, v1}, apron, seg, s, sU, side}
   // (a design has one only if it asks for it: design.parking, as the premade police stations,
   // fire stations and hospitals do)
+  const GOOGIE = /^(lv-|la-|desert-southwest|sd-)/;
   F.isPad = (b) => !!b && (b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))));
   // the stand-out colour of a public building's sign
   const LOT_CARS = ['#f4f2ec', '#f4f2ec', '#c8ccd0', '#1e2124', '#b8202a', '#2a5aa8', '#e8c43a', '#3a7a4a', '#8a8f96', '#f0f0ea'];
@@ -1453,9 +1458,14 @@
     }
     // the sign, by the street at the corner away from the entry
     const eu = (out.entries[0].u0 + out.entries[0].u1) / 2, su = eu > (lu0 + lu1) / 2 ? lu0 + 1.6 : lu1 - 1.6;
+    // (the Southwest and the West Coast's motels and drive-ins: a tall mid-century sign of their own,
+    // view3d.js googieSign and close-props.js googie; style 'arrow', 'star' or 'board')
+    const gPack = GOOGIE.test((b.resolved && b.resolved.biome) || '');
+    const googie = gPack && (kind === 'hotel' || ((kind === 'fastfood' || kind === 'donut' || kind === 'shack') && rng() < 0.6));
+    if (googie) out.signs.push({ t: 'googie', u: su + (su < (lu0 + lu1) / 2 ? 1.8 : -1.8), v: 0, h: kind === 'hotel' ? 10 + rng() * 3 : 7.5 + rng() * 2, style: ['arrow', 'star', 'board'][Math.floor(rng() * 3)], hotel: kind === 'hotel', seed: Math.floor(rng() * 1e6) });
     if (kind === 'hotel' && !out.signs.length) out.signs.push({ t: 'monument', u: (lu0 + lu1) / 2, v: 0.9, h: 1.6, panels: 1 });
     const tall = kind === 'fastfood' || kind === 'donut' || kind === 'gas' || kind === 'strip';
-    if (kind !== 'hotel') out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'donut' ? 6 + rng() * 2 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
+    if (kind !== 'hotel' && !googie) out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'donut' ? 6 + rng() * 2 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
     // lights: at the front corners of the lot, and one at the back
     out.lights.push({ u: lu0 + 0.5, v: strip + 0.4, h: 7.5 }, { u: lu1 - 0.5, v: strip + 0.4, h: 7.5 });
     if (lv1 - be.v1 > 3) out.lights.push({ u: out.lane && out.lane.side === 'lo' ? lu1 - 0.5 : lu0 + 0.5, v: lv1 - 0.4, h: 7.5 });
@@ -1636,6 +1646,16 @@
   // Nothing in a driveway, at a utility pole, a lamp post or a street tree, on a bridge, under a
   // monorail station or on another road's carriageway.
   const propCache = new Map();
+  // New Orleans' iron gallery columns along the kerbs, from the 3D view's own layout of them (view3d.js
+  // V3.galleryPosts); worked out again when a building changes
+  let galleryPts = null, galleryGen = 0;
+  const galleryPosts = () => {
+    if (galleryPts) return galleryPts;
+    galleryGen++;
+    const V3 = MB.view3d;
+    galleryPts = V3 && V3.galleryPosts ? D.list('buildings').flatMap((b) => V3.galleryPosts(b)) : [];
+    return galleryPts;
+  };
   F.streetPropsOn = function (seg) {
     const t = R.type(seg);
     if (t.service || t.ring || t.surface === 'dirt' || t.noCars) return [];
@@ -1645,7 +1665,8 @@
     if (!(d.sidewalk > 0 || d.verge > 0)) return [];
     const g = R.geo(seg);
     const zs = D.list('zones').filter((z) => z.segment === seg.id);
-    const sig = version + '|' + d.roadway + '|' + d.sidewalk + '|' + d.verge + '|' + (pack.id || '') + '|' + zs.map((z) => z.use + z.side + (z.from || 0) + (z.to || 1)).join(',');
+    galleryPosts();
+    const sig = version + '|' + zver + '|' + galleryGen + '|' + d.roadway + '|' + d.sidewalk + '|' + d.verge + '|' + (pack.id || '') + '|' + zs.map((z) => z.use + z.side + (z.from || 0) + (z.to || 1)).join(',');
     const c = propCache.get(seg.id);
     if (c && c.g === g && c.t === t && c.sig === sig) return c.out;
     const out = streetProps(seg, t, d, g, zs, pack.id || '');
@@ -1671,6 +1692,8 @@
     const others = D.list(R.SEGS).filter((o) => o.id !== seg.id && G.boxOverlap(box, R.geo(o).bbox));
     const onRoad = (x, y) => others.some((o) => G.nearestOnPoly(R.geo(o).poly, x, y).d < R.dims(o).roadway / 2 + 0.8);
     const monoKeep = MB.rail && MB.rail.monorailStation ? D.list('rail.stations').map((st) => MB.rail.monorailStation(st)).filter(Boolean).flatMap((L) => L.keepOut) : [];
+    const cols = galleryPosts().filter((q) => q[0] > box[0] && q[0] < box[2] && q[1] > box[1] && q[1] < box[3]);
+    const corner = F.cornerPropsOn(seg.id);
     const out = [];
     // a spot at s on a side, off metres from the centre line, if it is clear (r: the piece's reach)
     const place = (k, s, side, off, r, extra) => {
@@ -1679,10 +1702,12 @@
       if (onGround && !onGround(s)) return null;
       const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * side, ny = p.tx * side, x = p.x + nx * off, y = p.y + ny * off;
       if (poles.some((q) => Math.hypot(q.x - x, q.y - y) < 0.7 + r)) return null;
-      if (trees.some((q) => Math.hypot(q.x - x, q.y - y) < 0.75 + r)) return null;
+      if (trees.some((q) => Math.hypot(q.x - x, q.y - y) < 1.0 + r)) return null; // (and its tree pit)
+      if (cols.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.5 + r)) return null;
       if (out.some((q) => Math.hypot(q.x - x, q.y - y) < (q.r || 0.3) + r + 0.15)) return null;
       if (others.length && onRoad(x, y)) return null;
       if (monoKeep.some((pg) => G.pointInPoly(pg, x, y))) return null;
+      if (corner.some((q) => Math.hypot(q.x - x, q.y - y) < (q.r || 0.3) + r + 0.2)) return null; // (the signals and signs at the corners)
       const o = Object.assign({ k, x, y, nx: -nx, ny: -ny, s, side, r, tx: p.tx * side, ty: p.ty * side }, extra || {});
       out.push(o);
       return o;
@@ -1739,4 +1764,185 @@
     }
     return out;
   };
+
+  // ---- intersections (US_PACK_DETAIL_AUDIT.md, shared 1) -------------------------------------------
+  // What stands at an American street corner: traffic signals, stop signs and the street-name blades.
+  // Nothing is stored; it follows from the road classes meeting at each junction:
+  //   two or more arms a collector or bigger                 -> signals on every approach;
+  //   a small street meeting a bigger one                    -> a stop sign on the small one;
+  //   small streets only: four or more arms -> all-way stop (the West: two-way, the longer street
+  //   through); a T -> a stop sign on the stem.
+  // Manhattan and the brownstone blocks signal every crossing. Items (each carries `node`, `seg`):
+  //   {k: 'tsig', style, x, y (the pole's foot), nx, ny (the arm's reach, over the road), tx, ty (the
+  //    way the heads face: at the traffic coming), arm (m), heads: [m along the arm], name, pole,
+  //    head, blade, letter}      a signal pole (style 'mast' | 'nyc' | 'post');
+  //   {k: 'tspan', x, y, a, b (the two poles), heads: [{x, y, fx, fy}], pole, head}  a span wire
+  //    over the junction between two wooden poles at opposite corners, a head to each approach;
+  //   {k: 'stop', x, y, tx, ty (the face's way), nx, ny, allway, names: [] | [a, b], blade, letter}.
+  // A signal or stop pole stands at the kerb on the right of the traffic it serves: a signal at the
+  // far side of the junction (over the lanes leaving it), a stop sign at the near side.
+  const SIG_STYLE = [[/^nyc-/, 'nyc'], [/^(la-|sd-|lv-|hnl-|desert-|pacific-)/, 'mast'], [/^(southern-gulf|nola-|suburban-midwest|rural-|chi-bungalow)/, 'span']];
+  // paint: [pole, head housing, blade, blade lettering]
+  const SIG_PAINT = [[/^jh-/, 0x4a3a2c, 0x2a2c2e, 0x5a3e28, 0xf0e8d8], [/^(bos-|dc-|northeast-colonial|coastal-|classic-)/, 0x1e2022, 0x1e2022, 0x1f5a3a, 0xf4f2ea], [/^nyc-/, 0x6a6e70, 0x2a2c2e, 0x1f6a3e, 0xf4f2ea], [/^(southern-gulf|nola-|suburban-midwest|rural-|chi-bungalow)/, 0x5a4a3a, 0xd8b02a, 0x1f6a3e, 0xf4f2ea]];
+  const SIG_DEFAULT = [0x8a8e92, 0x2a2c2e, 0x1f6a3e, 0xf4f2ea];
+  const BOS_BLADE = [0x1f4a8a, 0xf4f2ea];
+  const roadRank = (seg) => {
+    const t = R.type(seg);
+    if (t.service || t.ring || t.surface === 'dirt' || t.noCars) return -1; // (not an arm: an alley, a lane)
+    if (t.ramp || t.divided || (t.speedLimitMph || 25) >= 50) return 9; // a highway: no corner furniture
+    if (seg.roadType === 'avenue' || seg.roadType === 'neutral-ground' || (t.speedLimitMph || 25) >= 35 || (t.lanes || 2) >= 4) return 2;
+    if (seg.roadType === 'collector-road' || (t.speedLimitMph || 25) >= 30) return 1;
+    return 0;
+  };
+  // a name for a street's signs: its own, else one made up from the street's id (never stored)
+  const NAME_BASE = ['OAK', 'MAPLE', 'ELM', 'CEDAR', 'PINE', 'WALNUT', 'CHESTNUT', 'HIGH', 'CHURCH', 'MILL', 'PARK', 'LAKE', 'HILL', 'WASHINGTON', 'LINCOLN', 'JEFFERSON', 'FRANKLIN', 'MADISON', 'GRANT', 'UNION', 'SPRING', 'WATER', 'BRIDGE', 'MARKET', 'LOCUST', 'SCHOOL', 'PROSPECT', 'GROVE', 'WILLOW', 'CHERRY'];
+  const NAME_REGION = [[/^(la-|sd-|lv-|desert-)/, ['PALM', 'VISTA', 'MESA', 'SIERRA', 'CANYON', 'LOMA', 'ALTA', 'DEL MAR', 'SUNRISE', 'ROSA']], [/^hnl-/, ['KAMEA', 'LANAI', 'MAKANI', 'PUALI', 'LOKELE', 'NALU']], [/^(southern-gulf|nola-)/, ['MAGNOLIA', 'PECAN', 'CYPRESS', 'BAYOU', 'CONTI', 'LAUREL']], [/^jh-/, ['ELK', 'ASPEN', 'ANTLER', 'BRONCO', 'SAGE', 'COTTONWOOD']], [/^pacific-/, ['FIR', 'ALDER', 'HEMLOCK', 'CASCADE', 'SPRUCE', 'RAINIER']]];
+  const ORD = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH');
+  const signNames = new Map();
+  let namesVer = -1;
+  F.signName = function (seg) {
+    if (seg.name) return String(seg.name).toUpperCase().slice(0, 22);
+    if (namesVer !== version) { signNames.clear(); namesVer = version; }
+    if (signNames.has(seg.id)) return signNames.get(seg.id);
+    const chain = MB.names && MB.names.street ? MB.names.street(seg) : [seg];
+    const key = chain.map((s) => s.id).sort()[0], h = B.hash('sign-name|' + key) >>> 0;
+    const pack = MB.zones && B ? B.biome(MB.zones.streetPack(seg.id)) || {} : {}, pid = pack.id || '';
+    const rank = roadRank(seg);
+    let name;
+    if (/^nyc-(manhattan|brownstone)/.test(pid)) name = rank >= 2 ? ORD(1 + (h % 11)) + ' AV' : (h & 1 ? 'W ' : 'E ') + (10 + (h % 110)) + ' ST';
+    else {
+      const reg = NAME_REGION.find(([re]) => re.test(pid)), pool = reg && h % 3 ? reg[1] : NAME_BASE;
+      const base = pool[(h >>> 3) % pool.length];
+      name = base + ' ' + (seg.roadType === 'neutral-ground' ? 'BLVD' : rank >= 2 ? 'AVE' : rank === 1 ? ((h >>> 7) & 1 ? 'RD' : 'AVE') : ((h >>> 9) % 5 ? 'ST' : 'PL'));
+    }
+    for (const s of chain) signNames.set(s.id, name);
+    return name;
+  };
+  let cornerCache = null, cornerKey = '';
+  F.cornerProps = function () {
+    const key = version + '|' + zver + '|' + galleryGen + '|' + bver;
+    if (cornerCache && cornerKey === key) return cornerCache;
+    galleryPosts();
+    const all = [], bySeg = new Map();
+    for (const nd of D.list(R.NODES)) for (const o of cornersAt(nd)) {
+      all.push(o);
+      if (!bySeg.has(o.seg)) bySeg.set(o.seg, []);
+      bySeg.get(o.seg).push(o);
+    }
+    cornerCache = { all, bySeg };
+    cornerKey = key;
+    return cornerCache;
+  };
+  F.cornerPropsOn = (segId) => F.cornerProps().bySeg.get(segId) || [];
+  function cornersAt(nd) {
+    const arms = R.junction(nd.id).filter((a) => roadRank(a.seg) >= 0);
+    if (arms.length < 3 || arms.some((a) => roadRank(a.seg) > 2)) return [];
+    if (R.node(nd.id) && R.node(nd.id).roundabout) return [];
+    const top = arms.reduce((m, a) => (roadRank(a.seg) > roadRank(m.seg) ? a : m), arms[0]);
+    const pack = MB.zones && B ? B.biome(MB.zones.streetPack(top.seg.id)) || {} : {}, pid = pack.id || '';
+    if (B.leftHandPack && B.leftHandPack(pack)) return []; // (Japan keeps its own corners)
+    if (!arms.every((a) => { const d = R.dims(a.seg); return d.sidewalk > 0 || d.verge > 0; })) return [];
+    const ranks = arms.map((a) => roadRank(a.seg)), hi = Math.max(...ranks);
+    const style = (SIG_STYLE.find(([re]) => re.test(pid)) || [0, 'post'])[1];
+    const paint = (SIG_PAINT.find(([re]) => re.test(pid)) || [0, ...SIG_DEFAULT]).slice(1);
+    const [bladeK, letterK] = /^bos-/.test(pid) ? BOS_BLADE : [paint[2], paint[3]];
+    const west = style === 'mast';
+    let control;
+    // (a street through the junction is two arms: count streets, not arms)
+    const bigStreets = arms.filter((a) => roadRank(a.seg) >= 1 && !(a.partner && arms.indexOf(a.partner) < arms.indexOf(a) && roadRank(a.partner.seg) >= 1)).length;
+    if (bigStreets >= 2 || /^nyc-(manhattan|brownstone)/.test(pid)) control = 'signal';
+    else if (hi > 0) control = 'stop-minor';
+    else if (arms.length >= 4 && !west) control = 'allway';
+    else control = 'stop-minor';
+    // which arms stop: the smaller streets; with small streets only, the T's stem or (two-way) the
+    // shorter street's pair
+    let stops = [];
+    if (control === 'allway') stops = arms.slice();
+    else if (control === 'stop-minor') {
+      if (hi > 0) stops = arms.filter((a) => roadRank(a.seg) < hi);
+      else {
+        const stems = arms.filter((a) => !a.partner);
+        if (stems.length && stems.length < arms.length) stops = stems;
+        else {
+          const len = (a) => (MB.names && MB.names.street ? MB.names.street(a.seg) : [a.seg]).reduce((s, q) => s + R.geo(q).len, 0);
+          const thru = arms.reduce((m, a) => (len(a) > len(m) ? a : m), arms[0]);
+          stops = arms.filter((a) => a !== thru && a !== thru.partner);
+        }
+      }
+    }
+    const out = [];
+    // the kerbside spot on an arm `back` metres out from where the junction's paving ends, on the
+    // right of traffic going `away` from the node (true) or toward it (false); null if nothing clear
+    const spot = (a, away, back, r) => {
+      const seg = a.seg, g = R.geo(seg), d = R.dims(seg);
+      const trim = V.roadTrim(seg, a.end ? seg.to : seg.from, g.len);
+      const cuts = F.cutsOn(seg.id), poles = F.polesOn(seg), trees = MB.treegen && MB.treegen.forSeg ? MB.treegen.forSeg(seg) : [];
+      const onGround = MB.levels && MB.levels.groundTest(seg);
+      for (let j = 0; j <= 7; j += 0.5) {
+        const dist = trim + back + j;
+        if (dist > g.len / 2 - 1) return null;
+        const st = a.end ? g.len - dist : dist, p = G.polyAt(g.poly, g.cum, st);
+        const dir = a.end ? [-p.tx, -p.ty] : [p.tx, p.ty]; // along the arm, away from the node
+        const v = away ? dir : [-dir[0], -dir[1]], right = [v[1], -v[0]];
+        const off = d.roadway / 2 + (d.verge > 0 ? Math.min(0.7, d.verge * 0.5) : 0.5);
+        const x = p.x + right[0] * off, y = p.y + right[1] * off;
+        const sideOf = right[0] * -p.ty + right[1] * p.tx > 0 ? 1 : -1; // (the zone side it is on)
+        if (cuts.some((c) => c.side === sideOf && Math.abs(c.s - st) < 2.4 + r)) continue;
+        if (onGround && !onGround(st)) continue;
+        if (poles.some((q) => Math.hypot(q.x - x, q.y - y) < 0.8 + r)) continue;
+        if (trees.some((q) => Math.hypot(q.x - x, q.y - y) < 1.1 + r)) continue;
+        if (galleryPts.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.5 + r)) continue;
+        if (out.some((q) => Math.hypot(q.x - x, q.y - y) < 0.6 + r)) continue;
+        if (D.list(R.SEGS).some((o) => o.id !== seg.id && !arms.some((b) => b.seg.id === o.id) && G.boxOverlap([x - 1, y - 1, x + 1, y + 1], R.geo(o).bbox) && G.nearestOnPoly(R.geo(o).poly, x, y).d < R.dims(o).roadway / 2 + 0.6)) continue;
+        return { x, y, v, right, d, p, seg };
+      }
+      return null;
+    };
+    // the street a pole's blade names: the arm most nearly across the one it stands by
+    const across = (a) => arms.reduce((m, b) => (Math.abs(b.dir[0] * a.dir[0] + b.dir[1] * a.dir[1]) < Math.abs(m.dir[0] * a.dir[0] + m.dir[1] * a.dir[1]) ? b : m), arms.find((b) => b !== a) || a);
+    if (control === 'signal' && style === 'span') {
+      // a span wire corner to corner over the junction, a head hanging from it to each approach
+      // (the first pair of opposite corners with room for both poles)
+      let a0 = null, a1 = null, A = null, Bp = null;
+      for (const p of arms) {
+        const q = p.partner || arms.find((x) => x !== p && Math.abs(x.dir[0] * p.dir[0] + x.dir[1] * p.dir[1]) < 0.5);
+        if (!q) continue;
+        A = spot(p, false, 1.4, 0.3);
+        Bp = A && spot(q, false, 1.4, 0.3);
+        if (A && Bp) { a0 = p; a1 = q; break; }
+      }
+      if (A && Bp) {
+        const heads = [], mx = (A.x + Bp.x) / 2, my = (A.y + Bp.y) / 2, wl = Math.hypot(Bp.x - A.x, Bp.y - A.y) || 1, wx = (Bp.x - A.x) / wl, wy = (Bp.y - A.y) / wl;
+        arms.forEach((a, i) => { const u = (i - (arms.length - 1) / 2) * 1.3; heads.push({ x: mx + wx * u, y: my + wy * u, fx: a.dir[0], fy: a.dir[1] }); });
+        out.push({ k: 'tspan', node: nd.id, seg: a0.seg.id, x: A.x, y: A.y, a: [A.x, A.y], b: [Bp.x, Bp.y], heads, pole: paint[0], head: paint[1], r: 0.25 });
+        out.push({ k: 'tspan-pole', node: nd.id, seg: a1.seg.id, x: Bp.x, y: Bp.y, pole: paint[0], r: 0.25 });
+      }
+    } else if (control === 'signal') {
+      for (const a of arms) {
+        // the pole for traffic coming in along a: at the far side, beside the arm it leaves by
+        const exit = a.partner || null;
+        const S = exit ? spot(exit, true, 1.2, 0.3) : spot(a, false, 1.2, 0.3);
+        if (!S) continue;
+        const lanesW = R.type(S.seg).oneWay ? S.d.roadway : S.d.roadway / 2, kerbGap = Math.hypot(S.x - S.p.x, S.y - S.p.y) - S.d.roadway / 2;
+        const arm = style === 'mast' ? U.clamp(kerbGap + lanesW - 0.6, 3.5, 12) : style === 'nyc' ? 2.6 : 0;
+        const heads = [];
+        if (arm) {
+          const nL = Math.max(1, Math.round(lanesW / 3.3));
+          for (let i = 0; i < nL; i++) heads.push(Math.min(arm - 0.3, kerbGap + 3.3 * (i + 0.5)));
+        }
+        const cross = across(exit || a);
+        out.push({ k: 'tsig', node: nd.id, seg: S.seg.id, style, x: S.x, y: S.y, nx: -S.right[0], ny: -S.right[1], tx: -S.v[0], ty: -S.v[1], arm, heads, name: F.signName(cross.seg), pole: paint[0], head: paint[1], blade: bladeK, letter: letterK, r: 0.3, topNames: style !== 'mast' && !out.some((q) => q.k === 'tsig') ? [F.signName((exit || a).seg), F.signName(cross.seg)] : null });
+      }
+    } else {
+      let named = false;
+      for (const a of stops) {
+        const S = spot(a, false, 1.0, 0.25);
+        if (!S) continue;
+        const names = named ? [] : [F.signName(a.seg), F.signName(across(a).seg)];
+        named = true;
+        out.push({ k: 'stop', node: nd.id, seg: S.seg.id, x: S.x, y: S.y, tx: -S.v[0], ty: -S.v[1], nx: -S.right[0], ny: -S.right[1], allway: control === 'allway' ? arms.length : 0, names, blade: bladeK, letter: letterK, post: /^(jh-valley|rural-)/.test(pid) ? 'wood' : 'steel', r: 0.25 });
+      }
+    }
+    return out;
+  }
 })();

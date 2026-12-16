@@ -706,6 +706,7 @@
   biomes.push(
     {
       id: 'nyc-brownstone', name: 'NYC Brownstone & Prewar', color: '#7a4a3a',
+      streetLamps: 'crook', // (bishop's crook lamp posts down the side streets: view3d lampPost)
       transit: { entrance: 'nyc', car: 'nyc' }, // (its subway entrances and cars: view3d TRANSIT)
       frontFence: { share: 0.45, styles: [['wrought-iron', 1]] },
       lots: {
@@ -744,6 +745,7 @@
     },
     {
       id: 'nyc-manhattan-towers', name: 'NYC Manhattan Towers', color: '#8a8fa0',
+      streetLamps: 'cobra', // (the city's steel poles and cobra heads; no wires overhead)
       transit: { entrance: 'nyc', car: 'nyc' }, // (its subway entrances and cars: view3d TRANSIT)
       lots: {
         residential: { estate: [10, 30], low: [8, 30], medium: [12, 30], high: [30, 40] },

@@ -81,7 +81,23 @@ tables (New Orleans, SF, San Diego, Boston, NYC shop streets); window AC units i
 (NYC, Boston, Chicago, DC rows); rooftop units on flat commercial roofs. Generic shapes only, no
 real brands. Test tests/us-props.mjs (records, budget, clash audit, `gfx-usp-*` shots).
 
-## Phase C: each pack's signature pieces, close up
+## Phase C: each pack's signature pieces, close up - DONE (tests/us-signature.mjs)
+
+Built: mid-century roadside signs for the motels, drive-ins, donut shops and shacks of the Las
+Vegas, Los Angeles, Southwest and San Diego packs (furniture.js pad signs t 'googie': a pylon, a
+board with bulb borders and its word in neon tubes from a small stroke font, MOTEL / DRIVE IN /
+DONUTS / EAT, then a starburst with rings, a bent arrow down to the drive, or a cloud panel; a
+VACANCY box on motels; plain at the middle level, folded, whole in close-props.js googie). New
+York stoops' handrails in wrought iron close up (view3d.js areaways records 'stoop-rail':
+collared balusters, the turned newel with urn and ball, the curled rail end; the areaway railings
+get close-city.js rail's frieze). Street furniture keeps clear of New Orleans gallery columns
+(V3.galleryPosts). tests/pack-review.mjs takes a third, close-up shot on each pack's avenue
+sidewalk (<pack>-close.png). Already close before this pass: SF bays (close-city bay), New
+Orleans lace, rails, columns and shutters, palms (nature kit). Left for later: Honolulu jalousie
+and lanai rail close models, Chicago back-porch stacks (the packs have none yet), Okinawa's bar
+neon close model.
+
+Original plan:
 
 Pieces only one series has, drawn close: Las Vegas neon and marquee signs (bulb borders, the tube
 letters), LA Googie signs and palms close, SF bay windows' sashes and the cable-car-street
