@@ -4,6 +4,7 @@
 // are narrow and deep, up on brick piers, some camelbacks; the Garden District's raised cottages
 // and galleried mansions behind iron fences; gas lamps in the Quarter; the new trees; migration.
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 const t = await boot('nola-packs');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -144,6 +145,11 @@ const lamps = await W(() => {
   return o;
 });
 check('gas lamps in the Quarter; wooden poles and wires down the shotgun streets', lamps['nola-quarter'] && lamps['nola-quarter'].gas > 5 && !lamps['nola-quarter'].wires && lamps['nola-shotgun'] && lamps['nola-shotgun'].wires > 5, lamps);
+
+// nothing drawn passes through anything else (lib-clash.mjs)
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clashBad(clash)));
+check('nothing drawn passes through anything else (tree crowns, garden props, steps, fences)', clash.houses > 10 && clashOk(clash), clashBad(clash));
 
 // an older map opened now picks the packs up
 const mig = await W(() => {

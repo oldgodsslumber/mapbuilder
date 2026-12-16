@@ -161,7 +161,10 @@
       // (and clear of an apato's outside stair, which comes down along the front: view3d galleryStair)
       const st = MB.view3d && MB.view3d.galleryStair ? MB.view3d.galleryStair(b) : null;
       const stair = st ? { u0: Math.min(local(st.a)[0], local(st.c)[0]), u1: Math.max(local(st.a)[0], local(st.c)[0]) } : null;
-      for (const r of [out.drive, out.walk, stair]) if (r) free = free.flatMap(([a, c]) => [[a, Math.min(c, r.u0 - 0.3)], [Math.max(a, r.u1 + 0.3), c]]).filter(([a, c]) => c - a > 0.5);
+      // (and off the front steps, which run wider than the walk: up to 1.1 m either side of a
+      // sliding entry door, view3d liftedDoors)
+      const dq = door ? local([door.x, door.y])[0] : null, steps = dq != null ? { u0: dq - 1.15, u1: dq + 1.15 } : null; // (the 0.3 m kept round each below)
+      for (const r of [out.drive, out.walk, stair, steps]) if (r) free = free.flatMap(([a, c]) => [[a, Math.min(c, r.u0 - 0.3)], [Math.max(a, r.u1 + 0.3), c]]).filter(([a, c]) => c - a > 0.5);
       free.sort((p, q) => q[1] - q[0] - (p[1] - p[0]));
       const want = 3 + Math.floor(B.rng(b.seed, 'bike-count')() * 5);
       if (free.length) {

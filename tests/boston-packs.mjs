@@ -4,6 +4,7 @@
 // behind iron, three-decker yards behind chain-link; granite is a wall material; the new street
 // trees are there. An older map picks the packs up when it is opened.
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 const t = await boot('boston-packs');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -174,6 +175,11 @@ const fences = await W(() => {
 });
 const share = (o, k) => (o[k] || 0) / Math.max(1, Object.values(o).reduce((a, b) => a + b, 0));
 check('front gardens on the brick rows are fenced in iron, three-decker yards mostly in chain-link', share(fences.bbr, 'wrought-iron') > 0.4 && share(fences.btd, 'chain-link') > 0.3, fences);
+
+// nothing drawn passes through anything else (lib-clash.mjs)
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clashBad(clash)));
+check('nothing drawn passes through anything else (tree crowns, garden props, steps, fences)', clash.houses > 10 && clashOk(clash), clashBad(clash));
 
 // an older map opened now picks the packs up
 const mig = await W(() => {

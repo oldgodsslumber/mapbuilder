@@ -143,6 +143,32 @@
   // house (seeded), so the garden can lay its patio out at the back door. b.yard.doors: null
   // (automatic) | 'back' (back door only) | 'both' (back and side) | 'none'.
   const HOME_DOORS = new WeakMap();
+  // Every flight of steps a building draws, as zones on the map: [{x, y, nx, ny, hw, reach}], out
+  // from the door (view3d liftedDoors: a landing and a tread per 0.18 m of the floor's lift, up to
+  // 1.2 m either side of a double door), from the back and side doors added here, and from each
+  // porch's edge (its deck height on top of the floor's lift). Gardens and yard trees keep off them.
+  Y.stepZones = function (b) {
+    const out = [], V3 = MB.view3d;
+    if (!b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return out;
+    const lift = V3 && V3.foundLift ? V3.foundLift(b) : 0.5, dreach = 0.75 + 0.3 * Math.round((lift + 0.15) / 0.18);
+    for (const d of V3 && V3.doors ? V3.doors(b) : []) out.push({ x: d.x, y: d.y, nx: d.nx, ny: d.ny, hw: 1.35, reach: dreach });
+    const bb = Y.built ? Y.built(b) : b, cfp = Y.ccw(bb.resolved.footprint);
+    // a house built as a main part and wings (buildings.js r.massing; a split-level's two halves):
+    // each wing draws its own doors and steps, up from its own floor (view3d addBuilding sections)
+    for (const sct of bb.resolved.sections || []) {
+      if (sct.detached || !sct.footprint || sct.footprint.length < 3 || !V3 || !V3.doors) continue;
+      const wing = { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, resolved: Object.assign({}, bb.resolved, sct, { sections: null, massing: null, features: sct.features || [] }) };
+      const wr = 0.75 + 0.3 * Math.round((lift + (sct.z || 0) + 0.15) / 0.18);
+      for (const d of V3.doors(wing)) out.push({ x: d.x, y: d.y, nx: d.nx, ny: d.ny, hw: 1.35, reach: wr });
+    }
+    for (const xd of Y.extraDoors(b, cfp)) {
+      const p0 = cfp[xd.i], p1 = cfp[(xd.i + 1) % cfp.length], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1, tx = (p1[0] - p0[0]) / len, ty = (p1[1] - p0[1]) / len;
+      out.push({ x: p0[0] + tx * xd.d, y: p0[1] + ty * xd.d, nx: ty, ny: -tx, hw: 1.0, reach: dreach }); // (out of a counter-clockwise wall)
+    }
+    const ex = Y.extras(b);
+    for (const st of ex ? ex.steps : []) out.push({ x: st.x, y: st.y, nx: st.nx, ny: st.ny, hw: st.hw + 0.1, reach: 0.3 + 0.3 * Math.round((lift + (st.z || 0)) / 0.18) });
+    return out;
+  };
   Y.extraDoors = function (b, fp) {
     const r = b.resolved, B = MB.buildings;
     if (!Y.isHome(b) || !r.frontDir || !fp || fp.length < 3) return [];

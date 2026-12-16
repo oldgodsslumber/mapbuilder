@@ -98,12 +98,39 @@
     }
     let value = null;
     try { value = make(b); } catch (e) { value = null; }
+    if (value) try { value.props = offSteps(b, value); } catch (e) { /* (keep the garden as made) */ }
     Gd.stats.made++;
     cache.set(b.id, { version, resolved: b.resolved, yard: b.yard, lotEdit, dr, dj: dressSig(dr), value });
     if (cache.size > 20000) cache.clear();
     return value;
   };
 
+  // Nothing stands on a flight of steps: every door's (view3d liftedDoors: up to 1.1 m either side
+  // of the door, about 1.8 m out) and every porch's (yard.js extras steps). A last pass over what
+  // make() laid out, whichever way it was planned.
+  function offSteps(b, g) {
+    const zones = MB.yard && MB.yard.stepZones ? MB.yard.stepZones(b) : []; // (yard.js: doors, back and side doors, porches)
+    const on = (x, y, m) => zones.some((z) => {
+      const dx = x - z.x, dy = y - z.y, s = dx * -z.ny + dy * z.nx, o = dx * z.nx + dy * z.ny;
+      return Math.abs(s) < z.hw + m && o > -0.2 && o < z.reach + m;
+    });
+    // and nothing lands on another thing: a bush on a bush, a pot in a chair (an umbrella's canopy
+    // stands over its table and chairs; shrubs may touch in a clump)
+    const kept = [];
+    return g.props.filter((p) => {
+      if (p.u == null || p.v == null || p.t === 'patio' || p.t === 'bed' || p.porch != null) return true;
+      const [x, y] = g.world(p.u, p.v), r = p.t === 'potstand' ? (p.w || 0.6) / 2 : p.r || 0.25;
+      if (on(x, y, r * 0.5)) return false;
+      if (p.t !== 'umbrella') {
+        for (const q of kept) {
+          const both = p.t === 'bush' && q.t === 'bush';
+          if (Math.hypot(p.u - q.u, p.v - q.v) < (r + q.rr) * (both ? 0.3 : 0.55)) return false;
+        }
+        kept.push({ u: p.u, v: p.v, t: p.t, rr: r });
+      }
+      return true;
+    });
+  }
   function make(b) {
     const r = b.resolved, fp = r.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2 || !lot.polygon) return null;
@@ -465,7 +492,7 @@
       const taken = []; // [u0, u1, v0, v1] of what is placed, so nothing stands on anything else
       const free = (u0, u1, v0, v1) => !taken.some((t) => u0 < t[1] && u1 > t[0] && v0 < t[3] && v1 > t[2]);
       const take = (u0, u1, v0, v1) => taken.push([u0, u1, v0, v1]);
-      const okAt = (pu, pv, r, pad) => clear(pu, pv, pad != null ? pad : 0.1) && clear(pu - r, pv - r, 0.05) && clear(pu + r, pv + r, 0.05) && free(pu - r, pu + r, pv - r, pv + r);
+      const okAt = (pu, pv, r, pad) => clear(pu, pv, pad != null ? pad : 0.1) && !nearTree(pu, pv, r + 0.3) && clear(pu - r, pv - r, 0.05) && clear(pu + r, pv + r, 0.05) && free(pu - r, pu + r, pv - r, pv + r);
       const pot = (pu, pv, small) => {
         const r0 = (small ? 0.11 : 0.13) + rng() * 0.09, h = r0 * 1.6 + rng() * 0.2;
         props.push({ t: 'pot', u: pu, v: pv, r: r0, h, pot: pick(JP_POTS), color: pick(JP_LEAF), bloom: rng() < 0.35 ? pick(JP_BLOOM) : null });
@@ -483,7 +510,7 @@
         const pv = be.v0 - 0.48;
         // a stepped plant stand against the wall, its two shelves of small pots; else pots in a row
         const sw = 0.9 + rng() * 0.5, su = pu + side * (sw / 2 - 0.1), stand = rng() < 0.4;
-        if (stand && okAt(su - sw / 2 + 0.1, be.v0 - 0.4, 0.15, 0.1) && okAt(su + sw / 2 - 0.1, be.v0 - 0.4, 0.15, 0.1) && !onRect(drive, su, be.v0 - 0.4, sw / 2 + 0.2)) {
+        if (stand && okAt(su - sw / 2 + 0.1, be.v0 - 0.4, 0.25, 0.1) && okAt(su + sw / 2 - 0.1, be.v0 - 0.4, 0.25, 0.1) && !onRect(drive, su, be.v0 - 0.4, sw / 2 + 0.2)) {
           const pots = [];
           for (const tier of [0, 1]) for (let o = -sw / 2 + 0.14; o < sw / 2 - 0.1; o += 0.22 + rng() * 0.06) pots.push({ o, tier, r: 0.08 + rng() * 0.03, pot: pick(JP_POTS), color: pick(JP_LEAF), bloom: rng() < 0.4 ? pick(JP_BLOOM) : null });
           props.push({ t: 'potstand', u: su, v: be.v0 - 0.42, w: sw, pots });

@@ -4,6 +4,7 @@
 // split-levels and attached garages two cars wide; cobra-head lamps. An older map picks it up and
 // only its own buildings pick their type again.
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 const t = await boot('suburban-midwest');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -101,6 +102,11 @@ const lamps = await W(() => {
   return k;
 });
 check('the streets have cobra-head lamps on steel poles', lamps.cobra > 20 && !lamps.wood, lamps);
+
+// nothing drawn passes through anything else (lib-clash.mjs)
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clashBad(clash)));
+check('nothing drawn passes through anything else (tree crowns, garden props, steps, fences)', clash.houses > 10 && clashOk(clash), clashBad(clash));
 
 // an older map: the pack takes its new fields and types; only its buildings pick their type again
 const mig = await W(() => {

@@ -3,6 +3,7 @@
 // cabins are log. The Rocky Mountain trees and the buck-and-rail fence. An older map picks the
 // pack up when it is opened.
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 const t = await boot('jackson-packs');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -185,6 +186,11 @@ for (const [name, x, y, d, yaw, pitch, lift] of views) {
   await sleep(400);
   await shot('jackson-' + name + '.png');
 }
+
+// nothing drawn passes through anything else (lib-clash.mjs)
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clashBad(clash)));
+check('nothing drawn passes through anything else (tree crowns, garden props, steps, fences)', clash.houses > 10 && clashOk(clash), clashBad(clash));
 
 // an older map opened now picks the pack up
 const mig = await W(() => {

@@ -3444,6 +3444,7 @@
   V3.WALL_MIN_DESIGNED = WALL_MIN_DESIGNED;
   // Where a building's doors are on the map: [{x, y, nx, ny}], (nx, ny) pointing out of the wall.
   // The same choice addBuilding makes below, so a front walk can lead to the door that is drawn.
+  V3.stepsOf = (id) => { const c = bldKeep.get(id); return c ? c.steps || [] : []; };
   V3.doors = function (b) {
     // an estate house is built as its main part (addBuilding: MB.yard.built), so its doors are on
     // that part's walls. built() returns an already-built view (or a plain building) unchanged.
@@ -4390,7 +4391,7 @@
         }
         geo.box(o.x, g0 + (o.z0 + o.z1) / 2, -o.y, o.hx, (o.z1 - o.z0) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
       }
-      if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z, st.open ? { tread: tone.deck, rail: trim } : null, type.areaway ? tone.deck : null);
+      if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z, st.open ? { tread: tone.deck, rail: trim } : null, type.areaway ? tone.deck : null, b);
       if (type.areaway && !lowDetail) areaways(geo, wins, b, ex, z0, zG, lift, trim);
       if (type.garageUnder) {
         // a garage under the house (yard.js Y.garageUnder): a sectional door in the raised ground
@@ -4828,6 +4829,10 @@
   // iron lace, railings, iron columns, shutters and cast-iron pilasters are recorded here (map
   // coordinates), and the close level lays their fine parts over them near the camera.
   let cityOut = null;
+  // the flights of steps a building's near version drew, as outlines on the map, kept with it
+  // (V3.stepsOf, for the clash tests): [{x, y, nx, ny, hw, reach}] from the door or deck edge out
+  let stepsOut = null;
+  const stepsRec = (o) => { if (stepsOut && !lowDetail) stepsOut.push(o); };
   const cityRec = (o) => { if (cityOut && !lowDetail) cityOut.push(o); };
   // One wall of a footprint as a frame of its own: u along it from corner i, d out from it.
   // box(u, d, z, hu, hz, hd, k) puts a box there turned with the wall (k defaults to k0).
@@ -5803,16 +5808,22 @@
       }
     }
   }
-  function stepsDown(geo, x, y, nx, ny, hw, top, wood, stone) {
+  function stepsDown(geo, x, y, nx, ny, hw, top, wood, stone, b) {
     const stepK = stone || col('#a3a09a'), ang = Math.atan2(nx, ny);
     const tread = 0.3, flight = footOfFlight((d) => meshGroundAt(x + nx * d, y + ny * d), top, 0.5, 0, tread, 12, 1);
     const g = flight.g, rise = top - g;
     if (rise < 0.08 || g < seaNow() + 0.05) return; // (no steps down into the water)
     if (wood && rise > 0.9 && woodStairs(geo, x, y, nx, ny, hw, top, wood, ang)) return;
-    const n = flight.n;
+    let n = flight.n, tr = tread;
+    // on the building's own lot (b given): shallower treads, then fewer and steeper steps, to the
+    // room there is; a porch built to the sidewalk (under half a metre) comes down on to it
+    const room0 = b ? roomOut(b, x, y, nx, ny, hw) : Infinity, room = room0 < 0.5 ? Infinity : room0;
+    if (tr * n > room) tr = Math.max(0.22, room / n);
+    if (tr * n > room) n = Math.max(1, Math.floor(room / tr));
+    stepsRec({ x, y, nx, ny, hw, reach: tr * n });
     for (let s = 1; s <= n; s++) {
       // step s down from the landing: its top, and how far it reaches out from the landing's edge
-      const zt = top - (rise * s) / (n + 1), d = tread * s;
+      const zt = top - (rise * s) / (n + 1), d = tr * s;
       // down to the lowest ground under its outer edge, so on falling ground no step hangs over a gap
       const gb = Math.min(g, lowAcross(x + nx * d, y + ny * d, nx, ny, hw)) - 0.1;
       geo.box(x + nx * (d / 2), (zt + gb) / 2, -(y + ny * (d / 2)), hw, (zt - gb) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
@@ -5912,6 +5923,17 @@
     drawFlight(geo, best.x0, best.y0, best.dx, best.dy, hw, top, best.f, wood);
     return true;
   }
+  // How far out from a door (x, y, facing nx, ny) a flight hw half wide stays on the building's own
+  // lot, up to 3 m (a building without a lot: 3 m)
+  function roomOut(b, x, y, nx, ny, hw) {
+    const lot = b.lot && D.get('lots', b.lot);
+    if (!lot || !lot.polygon) return 3;
+    const tx = -ny, ty = nx;
+    for (let d = 0.05; d <= 3; d += 0.05) {
+      for (const s of [-hw, 0, hw]) if (!G.pointInPoly(lot.polygon, x + nx * d + tx * s, y + ny * d + ty * s)) return d - 0.05;
+    }
+    return 3;
+  }
   function liftedDoors(geo, b, wins, from, zG, z0, lift) {
     // a door a porch stands at needs no steps of its own; a designed section's porch covers all
     const porch = b._porch;
@@ -5933,11 +5955,22 @@
       // the flight is sized to the ground where it ends, not just outside the door: on falling
       // ground that is lower, and sized from the door the last step would be knee-high
       const flight = footOfFlight((d) => meshGroundAt(w.x + w.nx * d, w.y + w.ny * d), z0, 0.8, 0.55, tread, 10);
-      const g = flight.g, rise = z0 - g, n = flight.n;
+      const g = flight.g, rise = z0 - g;
+      let n = flight.n;
       if (rise < 0.08 || g < seaNow() + 0.05) continue; // a door over the water gets no steps down into it
+      // a house close to the street (or the neighbour) keeps its steps on its own lot: a shorter
+      // landing, then shallower treads, then fewer and steeper steps, to the room there is
+      // (a row house built to the sidewalk, under half a metre out, keeps its full flight on to the
+      // sidewalk, as a city's front steps come down)
+      let land = 0.55, tr = tread;
+      const room0 = roomOut(b, w.x, w.y, w.nx, w.ny, hw), room = room0 < 0.5 ? Infinity : room0;
+      if (land + tr * n > room) land = Math.max(0.15, room - tr * n);
+      if (land + tr * n > room) tr = Math.max(0.22, (room - land) / n);
+      if (land + tr * n > room) n = Math.max(1, Math.floor((room - land) / tr));
+      stepsRec({ x: w.x, y: w.y, nx: w.nx, ny: w.ny, hw, reach: land + tr * n });
       for (let s = 0; s < n; s++) {
         // step s, counted from the door: its top, and how far it reaches out
-        const zt = z0 - 0.02 - (rise * s) / n, d = 0.55 + tread * (s + 1);
+        const zt = z0 - 0.02 - (rise * s) / n, d = land + tr * (s + 1);
         const gb = Math.min(g, lowAcross(w.x + w.nx * d, w.y + w.ny * d, w.nx, w.ny, hw)) - 0.1;
         geo.box(w.x + w.nx * (d / 2), (zt + gb) / 2, -(w.y + w.ny * (d / 2)), hw, (zt - gb) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
       }
@@ -6050,19 +6083,22 @@
         if (!c || c.sig !== bs) {
           const g1 = new Geo(true, true), w1 = [], g2 = new Geo(true, true);
           archSplit = true;
-          let c1 = [];
+          let c1 = [], s1 = [];
           try {
             cityOut = c1;
+            stepsOut = s1;
             addBuilding(g1, w1, b);
             cityOut = null;
+            stepsOut = null;
             lowDetail = true;
             addBuilding(g2, [], b);
           } finally {
             lowDetail = false;
             archSplit = false;
             cityOut = null;
+            stepsOut = null;
           }
-          bldKeep.set(b.id, (c = { sig: bs, near: packGeo(g1), far: packGeo(g2), wins: w1, city: c1 }));
+          bldKeep.set(b.id, (c = { sig: bs, near: packGeo(g1), far: packGeo(g2), wins: w1, city: c1, steps: s1 }));
           V3.stats.bldDrawn = (V3.stats.bldDrawn || 0) + 1; // (for tests)
         }
         nears.push(c.near);

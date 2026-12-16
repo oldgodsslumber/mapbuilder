@@ -1,38 +1,146 @@
-// Shared clash audit: measures what is drawn, not where it is anchored. A yard tree's crown (at the
-// width the 3D view draws it, MB.view3d.crownRadius) stays over its own lot and off the walls; a
-// garden prop's centre and radius sit inside the lot and outside the house. Run it on any map with
-// houses built.
-//   const a = await clashAudit(page, '^tkr-');   // optional RegExp source over building types
-//   check('no tree crown crosses a fence or a wall, no garden prop sits in a house', clashOk(a), a);
+// Shared clash audit: measures what is drawn, not where it is anchored. Run it on any map with
+// houses built, after the 3D view has drawn them (the front steps are recorded as drawn).
+//   const a = await clashAudit(page);            // optional RegExp source over building types
+//   check('nothing drawn passes through anything else', clashOk(a), a);
+// What it checks, each a list of examples and a count (…N):
+//   crownOverLot   a yard tree's crown (MB.view3d.crownRadius, the width it is drawn) past its lot line
+//   crownInWall    a yard tree's crown into its own house
+//   streetCrown    a street tree's crown into a building's wall
+//   propOutLot     a garden prop out of its lot
+//   propInHouse    a garden prop inside its house
+//   propOnPaving   a garden prop on the driveway, the front walk or where the bicycles stand
+//   propOverlap    two garden props in each other
+//   trunkInProp    a yard tree's trunk through a garden prop
+//   stepsOutLot    a flight of front steps past the lot line (into the street or next door)
+//   stepsOnDrive   front steps down on to the driveway or parking pad
+//   stepsBlocked   a garden prop, a tree or the bicycles on the steps
+//   fenceInHouse   a fence through a house
+//   houseInHouse   one building's footprint in another's
 export async function clashAudit(page, typeRe) {
-  return page.evaluate((src) => {
-    const D = MB.doc, G = MB.geom, B = MB.buildings, re = src ? new RegExp(src) : null;
-    const out = { trees: 0, props: 0, crownOverLot: [], crownInWall: [], propOutLot: [], propInHouse: [] };
+  // the steps are recorded when the 3D view draws a building: draw them all first, then put the
+  // view back as it was
+  const was = await page.evaluate(() => MB.view3d.mode);
+  if (was !== 'full') await page.evaluate(() => MB.view3d.setMode('full'));
+  for (let i = 0; i < 150; i++) { await new Promise((r) => setTimeout(r, 400)); if (await page.evaluate(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  const res = await page.evaluate((src) => {
+    const D = MB.doc, G = MB.geom, B = MB.buildings, V3 = MB.view3d, TG = MB.treegen, re = src ? new RegExp(src) : null;
+    const K = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse'];
+    const out = { houses: 0, trees: 0, props: 0, steps: 0, fences: 0, streetTrees: 0 };
+    for (const k of K) out[k] = [];
     const ring = (p) => [...p, p[0]];
-    for (const b of D.list('buildings')) {
+    const ins = (poly, x, y, m) => G.pointInPoly(poly, x, y) && G.nearestOnPoly(ring(poly), x, y).d > m; // inside by more than m
+    const inRect = (rc, pu, pv, pad) => rc && pu > rc.u0 + pad && pu < rc.u1 - pad && pv > (rc.v0 || 0) + pad && pv < rc.v1 - pad;
+    const blds = D.list('buildings').filter((b) => b.resolved && b.resolved.footprint && b.resolved.footprint.length > 2);
+    // footprints in a 20 m grid, for the street trees, fences and buildings against each other
+    const CELL = 20, grid = new Map();
+    const cellsOf = (bx, fn) => { for (let cx = Math.floor(bx[0] / CELL); cx <= Math.floor(bx[2] / CELL); cx++) for (let cy = Math.floor(bx[1] / CELL); cy <= Math.floor(bx[3] / CELL); cy++) fn(cx + ',' + cy); };
+    for (const b of blds) { const bx = G.bbox(b.resolved.footprint); cellsOf(bx, (k) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(b); }); }
+    const near = (x, y, r) => { const s = new Set(); cellsOf([x - r, y - r, x + r, y + r], (k) => (grid.get(k) || []).forEach((b) => s.add(b))); return [...s]; };
+    const tag = (b) => b.buildingType;
+    for (const b of blds) {
       const r = b.resolved, lot = b.lot && D.get('lots', b.lot);
-      if (!r || !lot || !lot.polygon || (re && !re.test(b.buildingType))) continue;
-      if (MB.furniture.pad && MB.furniture.pad(b)) continue; // a business's street trees may lean over the sidewalk
-      const lr = ring(lot.polygon), fr = r.footprint.length > 2 ? ring(r.footprint) : null;
-      for (const t of MB.treegen.forBuilding(b)) {
-        if (t.src.source !== 'lot' || t.src.index >= 1000) continue; // (not a farm crop or a centre's islands)
-        if (MB.furniture.yard && B.FARMS.includes(B.character(B.type(b.buildingType)))) break;
+      if (!lot || !lot.polygon || !lot.front || lot.front.length < 2 || (re && !re.test(b.buildingType))) continue;
+      const pad = MB.furniture.pad && MB.furniture.pad(b), farm = B.FARMS.includes(B.character(B.type(b.buildingType)));
+      const lr = ring(lot.polygon), fr = ring(r.footprint), fp = r.footprint;
+      const fF = B.frontFrame(lot), loc = (p) => fF.local(p);
+      const dr = MB.furniture.dress(b), g = MB.garden && MB.garden.applies(b) ? MB.garden.of(b) : null;
+      if (g) out.houses++;
+      // yard trees
+      const trees = pad || farm ? [] : TG.forBuilding(b).filter((t) => t.src.source === 'lot' && t.src.index < 1000);
+      for (const t of trees) {
         out.trees++;
-        const cr = MB.view3d.crownRadius(t), dl = G.nearestOnPoly(lr, t.x, t.y).d, dw = fr ? G.nearestOnPoly(fr, t.x, t.y).d : Infinity;
-        if (cr > dl + 0.05) out.crownOverLot.push(`${b.buildingType} ${t.species} r${cr.toFixed(2)} lot ${dl.toFixed(2)}`);
-        if (cr * 0.8 > dw + 0.05) out.crownInWall.push(`${b.buildingType} ${t.species} r${cr.toFixed(2)} wall ${dw.toFixed(2)}`);
+        const cr = V3.crownRadius(t), dl = G.nearestOnPoly(lr, t.x, t.y).d, dw = G.nearestOnPoly(fr, t.x, t.y).d;
+        if (cr > dl + 0.05) out.crownOverLot.push(`${tag(b)} ${t.species} r${cr.toFixed(2)} lot ${dl.toFixed(2)}`);
+        if (cr * 0.8 > dw + 0.05) out.crownInWall.push(`${tag(b)} ${t.species} r${cr.toFixed(2)} wall ${dw.toFixed(2)}`);
       }
-      const g = MB.garden && MB.garden.applies(b) ? MB.garden.of(b) : null;
-      if (g) for (const p of g.props) {
-        if (p.u == null || p.v == null || p.t === 'patio' || p.porch != null) continue;
+      // garden props
+      const props = g ? g.props.filter((p) => p.u != null && p.v != null && p.t !== 'patio' && p.t !== 'bed' && p.porch == null) : [];
+      const rad = (p) => (p.t === 'potstand' ? (p.w || 0.6) / 2 : p.r || 0.2);
+      for (const p of props) {
         out.props++;
-        const [x, y] = g.world(p.u, p.v), rad = p.t === 'potstand' ? (p.w || 0.6) / 2 : p.r || 0.2;
-        if (!G.pointInPoly(lot.polygon, x, y) || G.nearestOnPoly(lr, x, y).d < rad * 0.5 - 0.05) out.propOutLot.push(`${b.buildingType} ${p.t}`);
-        if (G.pointInPoly(r.footprint, x, y) || (fr && G.nearestOnPoly(fr, x, y).d < rad * 0.5 - 0.05)) out.propInHouse.push(`${b.buildingType} ${p.t}`);
+        const [x, y] = g.world(p.u, p.v), pr = rad(p);
+        // (a pot stand is long and thin: its own corners)
+        const outLot = p.t === 'potstand' ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([a, c]) => { const q = g.world(p.u + (a * p.w) / 2, p.v + c * 0.2); return !G.pointInPoly(lot.polygon, q[0], q[1]); })
+          : !G.pointInPoly(lot.polygon, x, y) || G.nearestOnPoly(lr, x, y).d < pr * 0.5 - 0.05;
+        if (outLot) out.propOutLot.push(`${tag(b)} ${p.t}`);
+        if (G.pointInPoly(fp, x, y) || G.nearestOnPoly(fr, x, y).d < pr * 0.5 - 0.05) out.propInHouse.push(`${tag(b)} ${p.t}`);
+        if (dr && (inRect(dr.drive, p.u, p.v, -pr * 0.3) || inRect(dr.walk, p.u, p.v, -pr * 0.3) || inRect(dr.bikes, p.u, p.v, -pr * 0.3))) out.propOnPaving.push(`${tag(b)} ${p.t}`);
+        for (const t of trees) if (Math.hypot(t.x - x, t.y - y) < pr * 0.7 + 0.15) out.trunkInProp.push(`${tag(b)} ${t.species} in ${p.t}`);
+      }
+      for (let i = 0; i < props.length; i++) for (let j = i + 1; j < props.length; j++) {
+        const a = props[i], c = props[j], pair = [a.t, c.t].sort().join('+');
+        if (a.t === 'umbrella' || c.t === 'umbrella') continue; // (its canopy stands over the table and chairs)
+        // (shrubs may grow into a clump: only one bush on top of another counts)
+        if (Math.hypot(a.u - c.u, a.v - c.v) < (rad(a) + rad(c)) * (pair === 'bush+bush' ? 0.3 : 0.55)) out.propOverlap.push(`${tag(b)} ${a.t}+${c.t}`);
+      }
+      // front steps as drawn
+      for (const st of V3.stepsOf(b.id)) {
+        out.steps++;
+        const tx = -st.ny, ty = st.nx, R0 = st.reach;
+        const at = (s, o) => [st.x + st.nx * o + tx * s, st.y + st.ny * o + ty * s];
+        const corners = [at(-st.hw, 0.1), at(st.hw, 0.1), at(st.hw, R0), at(-st.hw, R0)];
+        // (a row house built to the sidewalk brings its steps down on to it, as a city's do)
+        // (measured as view3d roomOut does: out in 5 cm steps along the middle and both edges)
+        let room = 3;
+        for (let d = 0.05; d <= 3 && room === 3; d += 0.05) for (const s0 of [-st.hw, 0, st.hw]) if (!G.pointInPoly(lot.polygon, st.x + st.nx * d + tx * s0, st.y + st.ny * d + ty * s0)) { room = d - 0.05; break; }
+        const atLine = room < 0.5;
+        if (!atLine && corners.some((q) => !G.pointInPoly(lot.polygon, q[0], q[1]) && G.nearestOnPoly(lr, q[0], q[1]).d > 0.1)) out.stepsOutLot.push(`${tag(b)} reach ${R0.toFixed(2)}`);
+        const lc = corners.map(loc), su0 = Math.min(...lc.map((q) => q[0])), su1 = Math.max(...lc.map((q) => q[0])), sv0 = Math.min(...lc.map((q) => q[1])), sv1 = Math.max(...lc.map((q) => q[1]));
+        const hit = (rc, m) => rc && su0 < rc.u1 - m && su1 > rc.u0 + m && sv0 < rc.v1 - m && sv1 > (rc.v0 || 0) + m;
+        // (a side door's steps down on to the driveway are how American houses are built: front steps only)
+        const front = -(st.nx * fF.v[0] + st.ny * fF.v[1]) > 0.5;
+        if (front && dr && hit(dr.drive, 0.05) && !dr.drive.under) out.stepsOnDrive.push(`${tag(b)} steps ${su0.toFixed(1)}-${su1.toFixed(1)} drive ${dr.drive.u0.toFixed(1)}-${dr.drive.u1.toFixed(1)}`);
+        if (dr && hit(dr.bikes, 0.05)) out.stepsBlocked.push(`${tag(b)} bikes`);
+        // (in the steps' own frame: along the flight and out from the door)
+        const onSteps = (x, y, m) => { const dx = x - st.x, dy = y - st.y, s = dx * tx + dy * ty, o = dx * st.nx + dy * st.ny; return Math.abs(s) < st.hw + m && o > 0.1 - m && o < R0 + m; };
+        const why = () => { // (which door the flight is at: the nearest of the doors the garden knows, for fixing)
+          const ds = V3.doors(b).map((d) => Math.hypot(d.x - st.x, d.y - st.y));
+          const bb = MB.yard.built ? MB.yard.built(b) : b, cf = MB.yard.ccw(bb.resolved.footprint);
+          const xs = MB.yard.extraDoors(b, cf).map((xd) => { const p0 = cf[xd.i], p1 = cf[(xd.i + 1) % cf.length], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1; return Math.hypot(p0[0] + ((p1[0] - p0[0]) * xd.d) / l - st.x, p0[1] + ((p1[1] - p0[1]) * xd.d) / l - st.y); });
+          const ps = (MB.yard.extras(b) || { steps: [] }).steps.map((q) => Math.hypot(q.x - st.x, q.y - st.y));
+          const secs = (b.resolved.sections || []).length;
+          return `xdoor ${xs.length ? Math.min(...xs).toFixed(1) : '-'} pstep ${ps.length ? Math.min(...ps).toFixed(1) : '-'} secs ${secs} massing ${!!b.resolved.massing} door ${ds.length ? Math.min(...ds).toFixed(1) : '-'} reach ${R0.toFixed(1)} hw ${st.hw.toFixed(1)} porch ${(MB.yard.extras(b) || { steps: [] }).steps.length}`;
+        };
+        for (const p of props) { const [x, y] = g.world(p.u, p.v); if (onSteps(x, y, rad(p) * 0.5)) out.stepsBlocked.push(`${tag(b)} ${p.t} (${why()})`); }
+        for (const t of trees) if (onSteps(t.x, t.y, 0.3)) out.stepsBlocked.push(`${tag(b)} tree (${why()})`);
+      }
+      // other buildings in this one
+      for (const o of near(...G.centroid ? [G.centroid(fp)[0], G.centroid(fp)[1], 40] : [fp[0][0], fp[0][1], 40])) {
+        if (o === b || o.id < b.id) continue;
+        const of = o.resolved.footprint;
+        if (of.some((q) => ins(fp, q[0], q[1], 0.2)) || fp.some((q) => ins(of, q[0], q[1], 0.2))) out.houseInHouse.push(`${tag(b)} / ${tag(o)}`);
       }
     }
-    for (const k of ['crownOverLot', 'crownInWall', 'propOutLot', 'propInHouse']) { out[k + 'N'] = out[k].length; out[k] = out[k].slice(0, 8); }
+    // street trees against walls
+    for (const s of D.list(MB.roads.SEGS)) for (const t of TG.forSeg(s)) {
+      out.streetTrees++;
+      const cr = V3.crownRadius(t);
+      for (const b of near(t.x, t.y, cr + 1)) {
+        const fp = b.resolved.footprint, d = G.pointInPoly(fp, t.x, t.y) ? -1 : G.nearestOnPoly(ring(fp), t.x, t.y).d;
+        if (cr * 0.8 > d + 0.05) { out.streetCrown.push(`${t.species} r${cr.toFixed(2)} wall ${d.toFixed(2)} ${tag(b)}`); break; }
+      }
+    }
+    // fences through houses (lot fences and the gardens' own)
+    const fences = [...D.list('fences'), ...(MB.garden ? MB.garden.fences() : [])];
+    for (const f of fences) {
+      const pts = f.points || [];
+      out.fences++;
+      let bad = null;
+      for (let k = 0; k < pts.length - 1 && !bad; k++) {
+        const a = pts[k], c = pts[k + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.ceil(l / 0.3));
+        for (let i = 0; i <= n && !bad; i++) {
+          const x = a[0] + ((c[0] - a[0]) * i) / n, y = a[1] + ((c[1] - a[1]) * i) / n;
+          for (const b of near(x, y, 1)) if (ins(b.resolved.footprint, x, y, 0.15)) { bad = `${f.style} through ${tag(b)}`; break; }
+        }
+      }
+      if (bad) out.fenceInHouse.push(bad);
+    }
+    for (const k of K) { out[k + 'N'] = out[k].length; out[k] = [...new Set(out[k])].slice(0, 6); }
     return out;
   }, typeRe ? String(typeRe) : null);
+  if (was !== 'full') await page.evaluate((m) => MB.view3d.setMode(m), was);
+  return res;
 }
-export const clashOk = (a) => !a.crownOverLotN && !a.crownInWallN && !a.propOutLotN && !a.propInHouseN;
+const KEYS = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse'];
+export const clashOk = (a) => KEYS.every((k) => !a[k + 'N']);
+export const clashBad = (a) => Object.fromEntries(KEYS.filter((k) => a[k + 'N']).map((k) => [k, [a[k + 'N'], a[k]]]));

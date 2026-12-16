@@ -195,6 +195,64 @@
     segCache = new WeakMap();
     lotCache = new WeakMap();
   };
+  // The buildings whose walls stand near a box (their resolved views), and a signature of them: a
+  // street tree's crown keeps off those walls, and the trees are worked out again when they change.
+  const fpBox = new WeakMap(), fpId = new WeakMap();
+  let fpNext = 1;
+  // (buildings in 20 m cells by their lots, rebuilt when a building or a lot is added, moved or
+  // removed; the 2D view asks for street trees every frame)
+  let wallGrid = null, wallGridVer = -1, wallVer = 0;
+  D.on('op', (op) => { if (op.path === 'buildings' || op.path === 'lots') wallVer++; });
+  D.on('load', () => wallVer++);
+  const WCELL = 20;
+  function wallCells(box, fn) {
+    for (let cx = Math.floor(box[0] / WCELL); cx <= Math.floor(box[2] / WCELL); cx++) for (let cy = Math.floor(box[1] / WCELL); cy <= Math.floor(box[3] / WCELL); cy++) fn(cx + ',' + cy);
+  }
+  function wallsNear(box) {
+    if (!wallGrid || wallGridVer !== wallVer) {
+      wallGrid = new Map();
+      wallGridVer = wallVer;
+      for (const b of D.list('buildings')) {
+        const lot = b.lot && D.get('lots', b.lot), poly = lot && lot.polygon ? lot.polygon : b.resolved && b.resolved.footprint;
+        if (!poly || poly.length < 3) continue;
+        wallCells(G.bbox(poly, 1), (k) => { if (!wallGrid.has(k)) wallGrid.set(k, []); wallGrid.get(k).push(b); });
+      }
+    }
+    const near = [], seen = new Set();
+    let sig = '';
+    const list = [];
+    wallCells(box, (k) => { for (const b of wallGrid.get(k) || []) if (!seen.has(b)) seen.add(b), list.push(b); });
+    for (const b of list) {
+      const r = b.resolved;
+      if (!r || !r.footprint || r.footprint.length < 3) continue;
+      let bb = fpBox.get(r);
+      if (!bb) fpBox.set(r, (bb = G.bbox(r.footprint)));
+      if (!G.boxOverlap(bb, box)) continue;
+      near.push(r);
+      let id = fpId.get(r);
+      if (!id) fpId.set(r, (id = fpNext++));
+      sig += id + ',';
+    }
+    return { near, sig };
+  }
+  // A tree's crown kept off the walls near it: drawn smaller where a wall is close (its crown no
+  // nearer than 0.8 of its radius to the wall, as a yard tree's), down to 0.6 of the species; or
+  // left out (null)
+  function offWalls(t, near) {
+    const crownR = MB.view3d && MB.view3d.crownRadius;
+    if (!crownR) return t;
+    let d = Infinity;
+    for (const r of near) {
+      if (G.pointInPoly(r.footprint, t.x, t.y)) return null;
+      d = Math.min(d, G.nearestOnPoly([...r.footprint, r.footprint[0]], t.x, t.y).d);
+    }
+    const R0 = crownR(t);
+    if (R0 * 0.8 <= d) return t;
+    const s = (t.scale * d) / (0.8 * R0);
+    if (s < 0.6) return null;
+    t.scale = Math.floor(s * 100) / 100;
+    return t;
+  }
   TG.forSeg = function (seg) {
     const type = R.type(seg);
     const dims = R.dims(seg, type), spacing = dims.treeSpacing;
@@ -207,7 +265,8 @@
     const fv = MB.furniture ? MB.furniture.version() : 0;
     // (the driveways along it: a building edit can move them, on its own road only)
     const cuts = MB.furniture ? MB.furniture.cutsOn(seg.id) : [], cutSig = cuts.map((w) => w.side + ':' + w.s.toFixed(3)).join(' ');
-    if (c && c.version === version && c.type === type && c.fv === fv && c.side === side && c.cutSig === cutSig) return c.trees;
+    const dm0 = R.dims(seg, type), walls = wallsNear(G.bbox(g.poly, dm0.total / 2 + 10));
+    if (c && c.version === version && c.type === type && c.fv === fv && c.side === side && c.cutSig === cutSig && c.wallSig === walls.sig) return c.trees;
     // in the grass strip where there is one, near the kerb of a wide sidewalk, else mid-sidewalk
     const off = dims.roadway / 2 + (dims.verge ? dims.verge * 0.5 + 0.08 : seg.walk === 'wide' ? 1.1 : dims.sidewalk ? dims.sidewalk * 0.5 : 1.5);
     const t0 = V.roadTrim(seg, seg.from, g.len) + 3, t1 = V.roadTrim(seg, seg.to, g.len) + 3;
@@ -238,12 +297,13 @@
           if (!med && cuts.some((w) => w.side === side && Math.abs(w.s - s) < 3.5)) continue; // and driveways
           if (inOtherRoad(seg, tr)) continue; // sharp corners and wide junctions
           if (wet(tr.x, tr.y)) continue;
+          if (!offWalls(tr, walls.near)) continue; // (a crown through a shop front or a row house)
           out.push(tr);
         }
       }
     }
     TG.stats.streets++;
-    c = { version, type, fv, side, cutSig, trees: keep(out, 'road', seg.id) };
+    c = { version, type, fv, side, cutSig, wallSig: walls.sig, trees: keep(out, 'road', seg.id) };
     segCache.set(g, c);
     return c.trees;
   };
@@ -283,6 +343,12 @@
       for (const pa of ex ? ex.porchAreas : []) {
         const at = (s2, o) => [pa.a[0] + pa.tx * s2 + pa.nx * o, pa.a[1] + pa.ty * s2 + pa.ny * o], s0 = pa.c - pa.W / 2 - 1.2, s1 = pa.c + pa.W / 2 + 1.2, o1 = pa.dp + 2.5;
         clear.push({ polygon: [at(s0, -0.5), at(s1, -0.5), at(s1, o1), at(s0, o1)] });
+      }
+      // nor on any flight of steps (yard.js stepZones: doors, back and side doors, porches), with
+      // half a metre round it
+      for (const z of MB.yard && MB.yard.stepZones ? MB.yard.stepZones(b) : []) {
+        const tx = -z.ny, ty = z.nx, at = (s2, o) => [z.x + tx * s2 + z.nx * o, z.y + ty * s2 + z.ny * o];
+        clear.push({ polygon: [at(-z.hw - 0.5, -0.3), at(z.hw + 0.5, -0.3), at(z.hw + 0.5, z.reach + 0.5), at(-z.hw - 0.5, z.reach + 0.5)] });
       }
       // a business on a paved lot (furniture.js F.pad): its trees stand in the planted strip along
       // the street, never in the parking or on the entries

@@ -2,6 +2,7 @@
 // pack's own building types (no strip plaza, drive-through or farm turns up), row houses come in
 // runs wall to wall, the towers rise, and an older map picks the packs up when it is opened.
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 const t = await boot('nyc-packs');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -227,6 +228,11 @@ for (const [name, x, y, d, yaw, pitch, lift] of [['brownstone', -700, 620, 120, 
   await sleep(400);
   await shot('nyc-' + name + '.png');
 }
+
+// nothing drawn passes through anything else (lib-clash.mjs)
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clashBad(clash)));
+check('nothing drawn passes through anything else (tree crowns, garden props, steps, fences)', clash.houses > 10 && clashOk(clash), clashBad(clash));
 
 // an older map opened now picks the packs up
 const mig = await W(() => {

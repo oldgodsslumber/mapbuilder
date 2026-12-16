@@ -6,7 +6,7 @@
 // stand wall to wall with bays; Honolulu's plantation houses stand on posts; the new trees and
 // landmarks are there; an older map picks the packs up (migration 63 -> 64).
 import { boot } from './harness.mjs';
-import { clashAudit, clashOk } from './lib-clash.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 const t = await boot('west-packs');
 const { page, open, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -99,7 +99,7 @@ check('Honolulu\'s plantation houses stand on posts', hnLow.houses > 3 && hnLow.
 // what is drawn stays where it belongs (lib-clash.mjs)
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
-check('no yard tree crown crosses a fence or a wall, no garden prop stands in a house or out of its lot', clash.trees > 20 && clashOk(clash), clash);
+check('nothing drawn passes through anything else (tree crowns, garden props, steps, fences)', clash.trees > 20 && clashOk(clash), clashBad(clash));
 
 // a hotel at the sidewalk keeps its porte-cochere's canopy out of the street (only its roof sign)
 const pc = await W(() => {

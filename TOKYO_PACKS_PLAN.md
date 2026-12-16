@@ -758,6 +758,71 @@ close-level versions (Better GFX):
 - **1990 on**: skinny three-storey houses (1987 rule), siding everywhere, tower mansions (1997 on),
   podium towers (2002 on), logistics centres, data centres.
 
+## Phase 1b plan: the private railway (draft, for approval)
+
+**Today** (probe on a Tokyo map, 2026-12-15): a commuter line in a Tokyo pack draws as a single
+track (standard gauge, a line-coloured stripe down the middle) with the American three-car
+`coach` on it, no overhead wires, no line fence; a level crossing is only a 2D marker, nothing in
+3D; and the train placed out on the line can stand across a road. Lots keep 4.5 m off the track
+(rail.js blocker), so houses on a road beside the line already back onto it.
+
+**What 1b builds** (all keyed by the pack, so American packs keep their look unless noted):
+
+1. **The train**: `TRANSIT_CARS['jp-private']`, 20 m × 2.8 m × 4.0 m, four doors a side, a
+   pantograph on alternate cars, a painted body (cream, white, silver or blue, seeded per line)
+   with a window band and the line's colour as a stripe. New `biome.transit.commuter` picks the
+   car for commuter lines (`carsOf` today always gives `coach`); Tokyo's packs say `jp-private`.
+   Six cars at a station and out on the line (GTA scale; a real one is 8–10).
+2. **Two tracks**: `biome.transit.tracks` (Tokyo 2; default 1) draws a commuter line as two
+   tracks 3.8 m apart on one wider ballast bed (about 9 m), with concrete sleepers at the close
+   level; `biome.transit.gauge` (Tokyo 1.067 m, the narrow gauge most Tokyo private lines use;
+   default 1.435). No new segment field and no migration of lines: the pack decides, so an old
+   Tokyo map gets it on load. The lot blocker widens to the bed.
+3. **Overhead line** (`biome.transit.overhead: 'jp'`): a steel portal over both tracks every
+   ~40 m (two pipe masts and a beam, typical spacing, assumed), drop arms, the contact wire
+   about 5.1 m over the rail with its messenger above, a feeder along the mast tops. American
+   commuter lines stay unwired (diesel).
+4. **Line fence**: a grey mesh fence (the `chain-link` kind) along both sides of the bed, broken
+   at crossings and stations; houses back onto it.
+5. **Level crossings in 3D (fumikiri)**, from `Rail.crossings()` kind `level`, styled by
+   `biome.transit.crossing`:
+   - `jp`: on each approach, on the side traffic keeps to, a warning post about 3.6 m tall with a
+     yellow-and-black striped foot, the yellow-and-black X sign on top, two red lamps back to
+     back, a direction-arrow box and a bell housing; a gate machine with a yellow-and-black
+     striped arm across the approach lane. Lanes under 4 m (`jp-lane`, `jp-roji`) get the posts
+     but no arms. Dark rubber or concrete panels across the road over the bed; a stop line on
+     each approach (Japan stops before every crossing); a yellow "crossing ahead" diamond sign
+     about 30 m out.
+   - `us` (proposed in the same pass, since US crossings show nothing today either): crossbuck
+     posts with flashing lights and a white-and-red striped gate arm.
+   - Arms drawn **raised** (traffic flows; no train moves in the editor); export carries each
+     arm's pivot, direction and length so an engine can lower it.
+   - The line fence and overhead portals keep clear of the road; no train stands across a road
+     (also fixes American maps).
+   - Close level: lamp hoods, striped arms, sign boards, the bell.
+6. **Small station** (`jp-station-small`): two side platforms either side of the double track,
+   six cars long, a canopy over the middle third, yellow tactile strips, and a small ground-level
+   station building at one end built as a real building (`B.freeLot` + a pack type) with ticket
+   gates in its doorway. The bridge (hashigami) station over the tracks waits for phase 6.
+7. **Export / live link**: a `crossings` list in WORLD_FORMAT v1 (additive: position, rail and
+   road ids, style, posts, arms); the track's `tracks`, `gauge` and overhead portals in
+   `rail.segments[].resolved`. The Godot cookbook shows them through the editor's own view; the
+   blockout fallback draws the posts.
+8. **Clash audit** (tests/lib-clash.mjs) grows: no train across a road, no lot or building inside
+   the line fence, no crossing post on the road or in a building, no overhead mast in a building.
+
+**Tests**: tests/tokyo-rail.mjs: crossings have posts and arms (none on narrow lanes, posts on
+the keep-left side), six-car `jp-private` trains, two tracks at the narrow gauge, portals every
+~40 m, no train across a road, an American map's crossings in the `us` style, the export lists
+the crossings; the clash audit on a Tokyo map with a line; close shots `gfx-fumikiri`,
+`gfx-jp-private`. Save version 68: the migration fills `biome.transit` on old Tokyo maps.
+
+**Decisions for approval**:
+- a. Arms raised by default (recommended), or lowered as in a photo?
+- b. Give American packs real crossings in the same pass (recommended), or Japan only?
+- c. Ground-level station now, bridge station in phase 6 (recommended), or the bridge station now?
+- d. Narrow gauge for Tokyo (recommended; visible only close up)?
+
 ## Order
 
 0. **Japan foundation**: built once for Tokyo, Okinawa and rural Japan; see JAPAN_FOUNDATION_PLAN.md,

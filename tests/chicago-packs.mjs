@@ -4,6 +4,7 @@
 // terra-cotta are wall materials; the Loop rises to base-and-tower skyscrapers and a supertall;
 // cobra-head lamps on steel poles with no wires; the new trees. An older map picks the packs up.
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 const t = await boot('chicago-packs');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -111,6 +112,11 @@ const lamps = await W(() => {
   return o;
 });
 check('Chicago streets have cobra-head lamps on steel poles and no wooden poles or wires', PACKS.every((p) => lamps[p] && lamps[p].cobra > 5 && !lamps[p].wood && !lamps[p].wires), lamps);
+
+// nothing drawn passes through anything else (lib-clash.mjs)
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clashBad(clash)));
+check('nothing drawn passes through anything else (tree crowns, garden props, steps, fences)', clash.houses > 10 && clashOk(clash), clashBad(clash));
 
 // an older map opened now picks the packs up
 const mig = await W(() => {

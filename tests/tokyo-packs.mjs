@@ -8,7 +8,7 @@
 // error; the yards are Japanese (no patio sets or porches; laundry, sheds, pots, gravel; lanterns
 // behind the older houses); an older map picks the pack up (migration 65 -> 66 -> 67).
 import { boot } from './harness.mjs';
-import { clashAudit, clashOk } from './lib-clash.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 const t = await boot('tokyo-packs');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -160,7 +160,7 @@ check('the laundry works has no smokestack', !yards.stacks, yards.stacks);
 // what is drawn stays where it belongs: no tree crown through a fence or a wall, no prop in a house
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
-check('no yard tree crown crosses a fence or a wall, no garden prop stands in a house or out of its lot', clash.trees > 10 && clash.props > 100 && clashOk(clash), clash);
+check('nothing drawn passes through anything else (lib-clash.mjs)', clash.trees > 10 && clash.props > 100 && clash.steps > 50 && clashOk(clash), clashBad(clash));
 // traditional houses: plaster and timber or cedar boards, lattice or shoji windows, dark wood trim;
 // no white trim anywhere in the pack
 const trad = await W(() => {

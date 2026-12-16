@@ -4,6 +4,7 @@
 // the height limit (39.6 m); limestone is a wall material and the federal blocks are built in it;
 // globe lamps and brick sidewalks; the new trees. An older map picks the packs up when it is opened.
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 const t = await boot('dc-packs');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -132,6 +133,11 @@ const lamps = await W(() => {
 });
 check('DC streets have globe lamps on posts and no wooden poles or wires', PACKS.every((p) => lamps[p] && lamps[p].globe > 5 && !lamps[p].wood && !lamps[p].wires), lamps);
 check('the rowhouse and downtown packs pave their sidewalks in brick', await W(() => ['dc-rowhouse', 'dc-downtown'].every((id) => MB.buildings.biome(id).sidewalks === 'brick')));
+
+// nothing drawn passes through anything else (lib-clash.mjs)
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clashBad(clash)));
+check('nothing drawn passes through anything else (tree crowns, garden props, steps, fences)', clash.houses > 10 && clashOk(clash), clashBad(clash));
 
 // an older map opened now picks the packs up
 const mig = await W(() => {
