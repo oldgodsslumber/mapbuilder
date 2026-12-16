@@ -179,6 +179,7 @@
       // the fences round works yards (furniture.js), worked out rather than stored
       if (MB.furniture && MB.furniture.yardFences) for (const f of MB.furniture.yardFences()) if (G.boxOverlap(boxOf(f), b)) paint(ctx, f, z);
       if (MB.parks) for (const f of MB.parks.fences()) if (G.boxOverlap(boxOf(f), b)) paint(ctx, f, z); // (a park's, parks.js)
+      if (MB.rail && MB.rail.lineFences) for (const f of MB.rail.lineFences()) if (G.boxOverlap(boxOf(f), b)) paint(ctx, f, z); // (along a fenced line, rail.js)
       V.screenSpace(ctx);
     },
   });

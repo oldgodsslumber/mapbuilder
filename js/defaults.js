@@ -2375,6 +2375,10 @@
     // an older house (type.jpGarden)
     garden: 'japanese',
     poles: 'jp-concrete',
+    // its private railway (TOKYO_PACKS_PLAN.md phase 1b, rail.js Rail.spec): six-car painted commuter
+    // trains on two narrow-gauge tracks on concrete sleepers, steel portals and wires over them, a
+    // mesh fence along the bed, Japanese level crossings
+    transit: { commuter: 'jp-private', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', platform: 132, station: 'jp-station-small' },
   });
   const TKR = PF('tky-residential');
   // a little detached house: a paved front for one car nose-in (type.frontPad), a hand's width each side, a plain door
@@ -2417,6 +2421,9 @@
     T(Object.assign({ id: 'tkr-shop-mansion', name: 'Mansion over a two-storey shop base (Tokyo)', slant: { road: 1.5 }, character: 'shop', trades: TKY_SHOPS, unitWidth: 6, fills: TKR('commercial/high:3'), floors: [6, 9], floorHeight: 3.0, minWidth: 14, maxWidth: 18, minDepth: 14, maxDepth: 20, roofTypes: ['flat'], windowStyles: ['sliding-sash', 'storefront'], wallMaterials: ['tile-cladding'] }, JROW, { setbacks: { front: 0.5, side: 0, rear: 2 }, odds: { jpBalconies: 1, laundry: 0.7, bikeRack: 0.6 } })),
     // office low: a house turned office, the police box
     T(Object.assign({ id: 'tkr-house-office', name: 'House turned office (Tokyo)', character: 'office', fills: TKR('office/low:4'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 3, side: 0.6, rear: 1 }, minWidth: 6, maxWidth: 7.5, minDepth: 7, maxDepth: 10, roofTypes: ['gable', 'flat', 'shed'], roofMaterials: ['slate', 'standing-seam-metal'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['fiber-cement', 'stucco'] }, JHOUSE)),
+    // a small ground-level station building (rail.js Rail.stationLayout): placed by the railway at a
+    // platform's end, never by zoning (no fills); ticket gates at its door onto the platform
+    T(Object.assign({ id: 'jp-station-small', name: 'Small station building (Japan)', character: 'office', fills: [], floors: [1, 1], floorHeight: 4.2, setbacks: { front: 0, side: 0, rear: 0 }, minWidth: 16, maxWidth: 16, minDepth: 7, maxDepth: 7, roofTypes: ['flat'], roofMaterials: ['standing-seam-metal'], windowStyles: ['picture'], wallMaterials: ['tile-cladding'], wallColors: W('#e8e2d4:2,#f0ece4') }, JBLOCK)),
     T(Object.assign({ id: 'jp-koban', name: 'Police box (koban)', character: 'office', fills: TKR('office/low:1,commercial/low:1'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 1.5, side: 1, rear: 2 }, minWidth: 5, maxWidth: 6, minDepth: 5, maxDepth: 6.5, roofTypes: ['flat', 'gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['picture'], wallMaterials: ['tile-cladding', 'concrete'], wallColors: W('#e8e2d4:2,#c9b8a0,#f0ece4') }, JBLOCK)),
     // office medium
     T(Object.assign({ id: 'tkr-office', name: 'Small office block (Tokyo)', character: 'office', slant: { road: 1.25 }, fills: TKR('office/medium:4'), floors: [4, 6], floorHeight: 3.5, minWidth: 9, maxWidth: 11, minDepth: 11, maxDepth: 15, roofTypes: ['flat'], windowStyles: ['ribbon', 'picture'], wallMaterials: ['tile-cladding', 'alc-panel', 'metal-panel'] }, JBLOCK, { odds: { wallAc: 0.8, vending: 0.2 } })),

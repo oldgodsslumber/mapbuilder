@@ -128,6 +128,15 @@
     }
     return new Blob(out, { type: 'model/gltf-binary' });
   };
+  // How a rail segment is built, from its pack (Rail.spec): {} for a plain one-track line, else
+  // {tracks: {count, gauge, offsets}, sleepers, overhead: {style, portals: [{at, z, normal, mastOffset}]}}
+  Ex.railBuild = function (s) {
+    const Rail = MB.rail, sp = Rail.spec(s), r2 = U.r2;
+    if (sp.tracks === 1 && !sp.overhead && !sp.sleepers && sp.gauge === 1.435) return {};
+    const o = { tracks: { count: sp.tracks, gauge: sp.gauge, offsets: Rail.trackOffsets(sp).map(r2) }, bedHalfWidth: r2(Rail.bedHalf(s, sp)), sleepers: sp.sleepers };
+    if (sp.overhead) o.overhead = { style: sp.overhead, contactHeight: 5.1, portals: Rail.portals(s, sp).map((p) => ({ at: [r2(p.x), r2(p.y)], z: r2(p.z), normal: [r2(p.nx), r2(p.ny)], mastOffset: r2(p.mast) })) };
+    return o;
+  };
   // The 3D view as a .glb. include: {ground, water, roads, rail, buildings, windows, trees} (false leaves one out)
   Ex.glb = async function (include) {
     const meshes = await MB.view3d.exportMeshes(include);
@@ -268,8 +277,13 @@
     out.rail = {
       nodes: w.rail.nodes.map((n) => Object.assign({}, n)),
       // an aerial line's centerline runs along the ground under it; its cable is given by its supports
-      segments: w.rail.segments.map((s) => Object.assign(U.clone(s), { resolved: Object.assign({ centerline: Tn.railProfile(s).map((p) => [r2(p.x), r2(p.y), r2(p.z)]), length: r2(Rail.geo(s).len) }, Rail.aerial(s) ? { aerial: { cableSpacing: Rail.type(s.railType).width, supports: Rail.aerialSupports(s).map((p) => Object.assign({ kind: p.kind, at: [r2(p.x), r2(p.y)], ground: r2(p.ground), cableZ: r2(p.z) }, p.base ? { base: true } : {})) } } : {}) })),
-      lines: U.clone(w.rail.lines), stations: U.clone(w.rail.stations),
+      segments: w.rail.segments.map((s) => Object.assign(U.clone(s), { resolved: Object.assign({ centerline: Tn.railProfile(s).map((p) => [r2(p.x), r2(p.y), r2(p.z)]), length: r2(Rail.geo(s).len) }, Ex.railBuild(s), Rail.aerial(s) ? { aerial: { cableSpacing: Rail.type(s.railType).width, supports: Rail.aerialSupports(s).map((p) => Object.assign({ kind: p.kind, at: [r2(p.x), r2(p.y)], ground: r2(p.ground), cableZ: r2(p.z) }, p.base ? { base: true } : {})) } } : {}) })),
+      lines: U.clone(w.rail.lines),
+      // (since save v68) a surface station's platforms, and its building and ticket gates where its pack builds one
+      stations: U.clone(w.rail.stations).map((st) => { const L = Rail.stationLayout(st); return L ? Object.assign(st, { resolved: Object.assign({ platformHalfLength: r2(L.half), platforms: L.platforms }, L.building ? { building: { type: L.building.type, center: [r2(L.building.x), r2(L.building.y)], footprint: L.building.footprint, face: L.building.face, floorHeight: 1.0, forecourt: L.building.forecourt }, gates: L.gates.map((g) => [g.x, g.y]) } : {}) }) : st; }),
+      // (since save v68) every level crossing laid out, and the mesh fence a pack runs along its lines
+      crossings: Rail.crossings().filter((c) => c.kind === 'level').map((c) => Rail.crossingLayout(c)).filter(Boolean).map((L) => ({ rail: L.rail, road: L.road, at: [r2(L.x), r2(L.y)], style: L.style, reach: L.reach, panel: L.panel, stopLines: L.stopLines, posts: L.posts.map((p) => ({ at: [p.x, p.y], face: p.face })), arms: L.arms.map((a) => ({ at: [a.x, a.y], dir: a.dir, length: a.length, raised: true })), signs: L.signs.map((g) => ({ at: [g.x, g.y], face: g.face, kind: g.kind })) })),
+      lineFences: Rail.lineFences().map((f) => ({ rail: f.segment, points: f.points, style: f.style, height: f.height })),
     };
     out.zones = U.clone(w.zones);
     out.lots = U.clone(w.lots);
@@ -288,6 +302,16 @@
       if (!b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) continue;
       const c = P.centroid(b.resolved.footprint), gh = r2(Tn.padHeight(b));
       const o = Object.assign(U.clone({ id: b.id, seed: b.seed, buildingType: b.buildingType, resolved: b.resolved }), { designId: 'd-chi-fieldhouse', park: g.id, key: Ex.buildingKey(b, keys), groundHeight: gh, center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
+      Object.assign(o.resolved, Ex.openingsOf(b, gh));
+      out.buildings.push(o);
+    }
+    // stations' buildings (rail.js Rail.stationLayout, where the pack builds one): worked out, not
+    // stored, written with the others; `station` names the station, the design is inline
+    if (MB.view3d && MB.view3d.stationBuildingFor) for (const st of w.rail.stations) {
+      const b = MB.view3d.stationBuildingFor(st);
+      if (!b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) continue;
+      const c = P.centroid(b.resolved.footprint), gh = r2(b._ground);
+      const o = Object.assign(U.clone({ id: b.id, seed: b.seed, buildingType: b.buildingType, resolved: b.resolved }), { station: st.id, key: Ex.buildingKey(b, keys), groundHeight: gh, center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
       Object.assign(o.resolved, Ex.openingsOf(b, gh));
       out.buildings.push(o);
     }

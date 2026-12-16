@@ -16,6 +16,12 @@
 //   stepsBlocked   a garden prop, a tree or the bicycles on the steps
 //   fenceInHouse   a fence through a house
 //   houseInHouse   one building's footprint in another's
+//   trainOnRoad    a train drawn standing across a level crossing
+//   onLine         a building or a lot on a surface line's track bed (or a building at its fence)
+//   postOnRoad     a level-crossing post or barrier pivot on a road's carriageway
+//   postInBuilding a level-crossing post inside a building
+//   mastInBuilding an overhead portal's mast inside a building
+//   stationClash   a station's building or platforms in a building, or a lot on its platforms
 export async function clashAudit(page, typeRe) {
   // the steps are recorded when the 3D view draws a building: draw them all first, then put the
   // view back as it was
@@ -24,8 +30,8 @@ export async function clashAudit(page, typeRe) {
   for (let i = 0; i < 150; i++) { await new Promise((r) => setTimeout(r, 400)); if (await page.evaluate(() => MB.view3d.ready && !MB.view3d.pending())) break; }
   const res = await page.evaluate((src) => {
     const D = MB.doc, G = MB.geom, B = MB.buildings, V3 = MB.view3d, TG = MB.treegen, re = src ? new RegExp(src) : null;
-    const K = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse'];
-    const out = { houses: 0, trees: 0, props: 0, steps: 0, fences: 0, streetTrees: 0 };
+    const K = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse', 'trainOnRoad', 'onLine', 'postOnRoad', 'postInBuilding', 'mastInBuilding', 'stationClash'];
+    const out = { houses: 0, trees: 0, props: 0, steps: 0, fences: 0, streetTrees: 0, railSegs: 0, crossings: 0, masts: 0, stations: 0 };
     for (const k of K) out[k] = [];
     const ring = (p) => [...p, p[0]];
     const ins = (poly, x, y, m) => G.pointInPoly(poly, x, y) && G.nearestOnPoly(ring(poly), x, y).d > m; // inside by more than m
@@ -135,12 +141,74 @@ export async function clashAudit(page, typeRe) {
       }
       if (bad) out.fenceInHouse.push(bad);
     }
+    // ---- the railway (TOKYO_PACKS_PLAN.md phase 1b) ----
+    const Rail = MB.rail, R = MB.roads, inAny = (x, y, m) => near(x, y, 2).find((b) => ins(b.resolved.footprint, x, y, m));
+    const lots = D.list('lots').filter((l) => l.polygon && l.polygon.length > 2);
+    for (const seg of D.list(Rail.SEGS)) {
+      if (seg.grade === 'street' || Rail.aerial(seg) || Rail.buried(seg)) continue;
+      out.railSegs++;
+      const g = Rail.geo(seg), spec = Rail.spec(seg), half = Rail.bedHalf(seg, spec), lim = spec.fence ? half + 0.9 : half;
+      const surf = (x, y) => { const n = G.nearestOnPoly(g.poly, x, y); return n.d < lim && Rail.gradeAt(seg, g.cum[n.i] + n.f * ((g.cum[n.i + 1] || g.cum[n.i]) - g.cum[n.i])) === 'surface' ? n.d : null; };
+      // buildings: a corner within the bed (and its fence), or the track through its footprint
+      const bx = [g.bbox[0] - lim, g.bbox[1] - lim, g.bbox[2] + lim, g.bbox[3] + lim], seen = new Set();
+      cellsOf(bx, (k) => (grid.get(k) || []).forEach((b) => seen.add(b)));
+      for (const b of seen) {
+        const fp = b.resolved.footprint;
+        let hit = fp.some((q) => surf(q[0], q[1]) != null);
+        for (let s = 0; s <= g.len && !hit; s += 2) { const p = G.polyAt(g.poly, g.cum, s); if (G.pointInPoly(fp, p.x, p.y) && Rail.gradeAt(seg, s) === 'surface') hit = true; }
+        if (hit) out.onLine.push(`${tag(b)} on ${seg.id}`);
+      }
+      for (const l of lots) if (G.boxOverlap(G.bbox(l.polygon), bx) && l.polygon.some((q) => { const d = surf(q[0], q[1]); return d != null && d < half - 0.05; })) out.onLine.push(`lot ${l.id} on ${seg.id}`);
+      // the overhead's masts
+      for (const p of Rail.portals(seg, spec)) for (const sg of [1, -1]) {
+        out.masts++;
+        const x = p.x + p.nx * p.mast * sg, y = p.y + p.ny * p.mast * sg, b = inAny(x, y, -0.25);
+        if (b) out.mastInBuilding.push(`${seg.id} s${Math.round(p.s)} in ${tag(b)}`);
+      }
+    }
+    // trains standing across a level crossing (as drawn: V3.transitStats.spans)
+    for (const sp of (V3.transitStats && V3.transitStats.spans) || []) {
+      const seg = Rail.seg(sp.seg);
+      if (!seg) continue;
+      for (const q of Rail.crossingsOn(seg)) { const dm = R.dims(R.seg(q.c.road)); if (q.s > sp.span[0] - dm.roadway / 2 && q.s < sp.span[1] + dm.roadway / 2) out.trainOnRoad.push(`${sp.station ? 'station ' + sp.station : 'line'} train on ${seg.id} over ${q.c.road}`); }
+    }
+    // level crossings' posts and arms
+    for (const c of Rail.crossings()) {
+      if (c.kind !== 'level') continue;
+      const L = Rail.crossingLayout(c);
+      if (!L) continue;
+      out.crossings++;
+      for (const p of [...L.posts, ...L.arms]) {
+        for (const s of D.list(R.SEGS)) {
+          const rg = R.geo(s);
+          if (p.x < rg.bbox[0] - 30 || p.x > rg.bbox[2] + 30 || p.y < rg.bbox[1] - 30 || p.y > rg.bbox[3] + 30) continue;
+          if (G.nearestOnPoly(rg.poly, p.x, p.y).d < R.dims(s).roadway / 2 - 0.05) { out.postOnRoad.push(`${L.style} on ${s.id}`); break; }
+        }
+        const b = inAny(p.x, p.y, -0.2);
+        if (b) out.postInBuilding.push(`${L.style} in ${tag(b)}`);
+      }
+    }
+    // stations: their building and platforms against buildings, lots off the platforms
+    for (const st of D.list(Rail.STATIONS)) {
+      const L = Rail.stationLayout(st);
+      if (!L) continue;
+      out.stations++;
+      const mine = [...L.platforms, ...(L.building ? [L.building.footprint] : [])];
+      for (const pg of mine) {
+        const c = G.centroid ? G.centroid(pg) : pg[0];
+        for (const b of near(c[0], c[1], L.half + 10)) {
+          const fp = b.resolved.footprint;
+          if (fp.some((q) => ins(pg, q[0], q[1], 0.1)) || pg.some((q) => ins(fp, q[0], q[1], 0.1))) out.stationClash.push(`${st.id} / ${tag(b)}`);
+        }
+      }
+      for (const l of lots) for (const pg of L.platforms) if (l.polygon.some((q) => ins(pg, q[0], q[1], 0.1))) out.stationClash.push(`${st.id} platform / lot ${l.id}`);
+    }
     for (const k of K) { out[k + 'N'] = out[k].length; out[k] = [...new Set(out[k])].slice(0, 6); }
     return out;
   }, typeRe ? String(typeRe) : null);
   if (was !== 'full') await page.evaluate((m) => MB.view3d.setMode(m), was);
   return res;
 }
-const KEYS = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse'];
+const KEYS = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse', 'trainOnRoad', 'onLine', 'postOnRoad', 'postInBuilding', 'mastInBuilding', 'stationClash'];
 export const clashOk = (a) => KEYS.every((k) => !a[k + 'N']);
 export const clashBad = (a) => Object.fromEntries(KEYS.filter((k) => a[k + 'N']).map((k) => [k, [a[k + 'N'], a[k]]]));

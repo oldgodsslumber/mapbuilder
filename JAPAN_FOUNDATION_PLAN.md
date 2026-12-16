@@ -171,3 +171,14 @@ phases then take the next numbers in build order.
 - A Japanese base pack (`B.leftHandPack`: filed under Japan) offers "Switch traffic to the left"
   in the regional-pack brush while the map keeps right. It is offered, never switched by itself.
 - Test: tests/tokyo-packs.mjs.
+
+### As built, part 4 (with Tokyo phase 1b, save version 68)
+
+- `biome.transit` grew the keys that say how a commuter line is built: `commuter`, `tracks`,
+  `gauge`, `sleepers`, `overhead`, `lineFence`, `crossing`, `platform`, `station`
+  (REGION_PACK_GUIDE.md lists them). Okinawa and rural Japan can reuse them: rural Japan's
+  single-track lines are `tracks: 1` with the same crossings (`crossing: 'jp'`), the same
+  narrow gauge and the same station building.
+- The `jp-station-small` building type is shared (no fills; the railway places it).
+- Level crossings are styled `jp` or `us`; every American pack now draws crossbucks with lamps and
+  a raised arm where a line meets a road at grade.

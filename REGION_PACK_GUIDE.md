@@ -208,6 +208,16 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   `lrv`). Cars are view3d `TRANSIT_CARS` (length, width, height, colours, doors, clerestory,
   trolley pole, pantograph); add one there and name it here. The pack is the nearest street's.
   Light-rail lines get a trolley wire; a long stretch with no station gets a train out on it.
+  How a commuter line is built (Tokyo, phase 1b) is in the same object: `commuter` (the car,
+  `jp-private`: 20 m, six to a train via the car's `cars`), `tracks` (1–4, 3.8 m apart), `gauge`
+  (1.067 narrow, 1.435 standard), `sleepers` (concrete sleepers on ballast, a tactile strip on
+  platforms), `overhead` (`jp`: steel portals every 40 m, none over a road), `lineFence` (mesh
+  fence both sides, open at crossings and platforms), `crossing` (`jp` striped posts, lamps, X
+  sign and raised arms; none = `us` crossbucks), `platform` (minimum platform length, m; a platform
+  is always as long as its train + 6 m), `station` (a building type placed at a platform's end
+  with a forecourt and ticket gates: give it `fills: []` so zoning never builds it). Lots keep off
+  platforms and the station building (`Rail.stationLayout().keepOut`). Run the clash audit's rail
+  checks (train on a road, building or lot on the line, crossing posts, masts, station clashes).
 - **Bays:** `type.bow` (`round` | `angled` | both) and `type.bowShare` give a full-height bay on part
   of the front; the door and a full porch move to the flat half beside it. Works with
   `stackedPorches` (Boston three-deckers). `square` (DC) is a third kind; `type.turret` carries a

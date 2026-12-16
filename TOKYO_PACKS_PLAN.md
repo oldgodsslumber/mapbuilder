@@ -758,7 +758,7 @@ close-level versions (Better GFX):
 - **1990 on**: skinny three-storey houses (1987 rule), siding everywhere, tower mansions (1997 on),
   podium towers (2002 on), logistics centres, data centres.
 
-## Phase 1b plan: the private railway (draft, for approval)
+## Phase 1b plan: the private railway (approved)
 
 **Today** (probe on a Tokyo map, 2026-12-15): a commuter line in a Tokyo pack draws as a single
 track (standard gauge, a line-coloured stripe down the middle) with the American three-car
@@ -817,11 +817,36 @@ the keep-left side), six-car `jp-private` trains, two tracks at the narrow gauge
 the crossings; the clash audit on a Tokyo map with a line; close shots `gfx-fumikiri`,
 `gfx-jp-private`. Save version 68: the migration fills `biome.transit` on old Tokyo maps.
 
-**Decisions for approval**:
-- a. Arms raised by default (recommended), or lowered as in a photo?
-- b. Give American packs real crossings in the same pass (recommended), or Japan only?
-- c. Ground-level station now, bridge station in phase 6 (recommended), or the bridge station now?
-- d. Narrow gauge for Tokyo (recommended; visible only close up)?
+**Decisions (approved 2026-12-15)**: a. arms drawn raised; b. American packs get real crossings
+(`us` style) in the same pass; c. a ground-level station now, the bridge station in phase 6;
+d. narrow gauge for Tokyo.
+
+**As built (1b, save version 68, ?v=324)**:
+- rail.js: `Rail.transitAt`, `Rail.spec(seg)` (`{tracks, gauge, overhead, fence, sleepers}`, from
+  the pack at the segment's middle; commuter, non-street lines only), `Rail.trackOffsets`,
+  `Rail.bedHalf`, `Rail.crossingsOn`, `Rail.trainSpot` (a train 6 m clear of every crossing),
+  `Rail.portals` (shared by the 3D view, export and audit), `Rail.lineFences()` (drawn with the
+  map's fences in 2D and 3D, not stored), `Rail.crossingLayout(c)` (posts, arms, signs, panel, stop
+  lines; the 3D view, export and audit read it), `Rail.platformHalf` (the train's length + 6 m,
+  at least `transit.platform` or 30 m: view3d sets `Rail.trainLength`) and
+  `Rail.stationLayout(st)` (platforms, the building's footprint, forecourt and gates, `keepOut`).
+  The lot blocker widens to the bed and keeps lots off platforms and the station building; a
+  station added or moved re-lays the lots along its track.
+- The station building (`jp-station-small`, `fills: []`) stands behind a platform at the end with
+  the shortest walk to a road, front away from the line, floor at platform height on a
+  foundation (steps down), a paved forecourt to the road, a flat canopy over the front door and a
+  name board with the line's colour. Built by view3d (`V3.stationBuildingFor`) and written by the
+  export into `buildings[]` with `station`. Ticket gates: four cabinets on the platform at its back
+  door.
+- Crossing detail (lamp hoods, the bell, sign boards, striped arms) is drawn in the main 3D view,
+  not a separate close level.
+- Export: `rail.segments[].resolved.{tracks, bedHalfWidth, sleepers, overhead}`,
+  `rail.crossings`, `rail.lineFences`, `rail.stations[].resolved`; WORLD_FORMAT_V1.md documents them.
+- Not done in 1b: the Godot blockout fallback drawing posts (the cookbook shows the editor's own
+  view, so crossings appear there). A segment with a station gets no train out on the line (as
+  before: the station's train stands at the platform).
+- Tests: tests/tokyo-rail.mjs (shots `tokyo-rail-*`); lib-clash.mjs's rail checks run wherever the
+  audit runs.
 
 ## Order
 

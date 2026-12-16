@@ -287,6 +287,32 @@ the ground, as for roads) and an optional segment `structure`; the centre line z
 it. `lines` (named services) and `stations` are passed through as stored; their shape is not yet
 specified.
 
+Since save version 68 a segment's pack can say how its line is built (a regional pack's
+`transit`, for now only Tokyo's). Such a segment's `resolved` also carries:
+`tracks: { count, gauge, offsets }` (offsets: each track's centre, metres left of the centre
+line), `bedHalfWidth`, `sleepers` (true: rails on concrete sleepers in ballast), and, under an
+overhead line, `overhead: { style, contactHeight, portals: [{ at: [x, y], z, normal: [x, y],
+mastOffset }] }`: a steel portal over the tracks, a mast `mastOffset` metres each side along
+`normal`, the contact wire `contactHeight` metres over each track. A plain one-track line has none
+of these keys.
+
+`rail.crossings` (save v68) lists every level crossing, laid out:
+`{ rail, road, at, style, reach, panel, stopLines, posts, arms, signs }`. `style` is `jp` (striped
+posts with an X sign, two lamps each way, a bell, striped arms) or `us` (crossbuck posts).
+`panel` is the four corners of the crossing deck; `stopLines` `[[a, b]]`; `posts` and `signs`
+`{ at, face }` (face: the unit direction the lamps or sign look, toward oncoming traffic; a sign
+has `kind`, `jp-crossing-ahead` or `us-rxr`); `arms` `{ at, dir, length, raised }`: the pivot,
+the way the arm lowers across its lane, drawn raised. A Japanese lane under 4 m wide has no arms.
+A surface station (not a street stop, not underground) carries, since save v68,
+`resolved: { platformHalfLength, platforms: [poly, poly] }`: two side platforms, 1 m high, as long
+as the train that stops there. Where its pack builds one (Tokyo) it also has
+`building: { type, center, footprint, face, floorHeight, forecourt }` (a one-storey station building
+behind a platform at one end, its front `face` away from the line, its floor `floorHeight` metres
+up at the platforms' height, `forecourt` the paving from its front to the road or null) and
+`gates: [[x, y]]`, the ticket gate cabinets on the platform at its back door.
+`rail.lineFences` `[{ rail, points, style, height }]` is the mesh fence a pack runs along both sides
+of its lines, open at crossings and stations. It is not in the top-level `fences`.
+
 A street-running segment may carry `trackbed`: `grass` (rails set in turf, the bed at the median's
 height, about 0.2 m up) or `paved`. Without it the editor goes by the road: track lying down the
 middle of a median 6 m or wider (road type `neutral-ground`, New Orleans) is drawn in grass.
@@ -334,6 +360,11 @@ packs' prewar apartment houses, garden apartments and big stores).
 
 Top level: `{ id, key, lot, buildingType, designId, groundHeight, center: [x, y], tile, resolved }`,
 plus editor fields.
+
+A few buildings are worked out rather than stored, and have no `lot`: a park's fieldhouse (with
+`park`, see greenery) and, since save v68, a station's building (with `station`, the
+`rail.stations` id; its design is inline in `resolved`). Its floor stands on a foundation at the
+platforms' height.
 
 - `key` (revision 1) stays the same as long as the building stands on the same lot, even when the
   editor lays the zone out again and the `id` changes. It is made from the lot's street-front

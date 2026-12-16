@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 67;
+  const VERSION = 68;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -166,6 +166,23 @@
     // front fences take the bronze aluminium fence and the holly hedge, the laundry works loses its smokestack, and the
     // skinny house over a car bay stands at grade (foundation 0) on a lot wide enough for door and
     // bay. Keys the map already has are left alone.
+    // 67 -> 68: Tokyo Residential Wards' private railway (TOKYO_PACKS_PLAN.md phase 1b): the pack
+    // takes biome.transit (six-car commuter trains on two narrow-gauge tracks, overhead portals, a
+    // line fence, Japanese level crossings, a small station building type). Lines, crossings and
+    // stations' platforms are derived, so nothing else moves.
+    67(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib) return;
+      for (const b of lib.biomes || []) {
+        const db = d.biomes.find((x) => x.id === b.id);
+        if (db && b.id === 'tky-residential' && b.transit === undefined && db.transit) b.transit = JSON.parse(JSON.stringify(db.transit));
+      }
+      // and the small station building the railway puts at a platform's end
+      if (Array.isArray(lib.buildingTypes) && (lib.biomes || []).some((b) => b.id === 'tky-residential') && !lib.buildingTypes.some((x) => x.id === 'jp-station-small')) {
+        const dt = d.buildingTypes.find((x) => x.id === 'jp-station-small');
+        if (dt) lib.buildingTypes.push(JSON.parse(JSON.stringify(dt)));
+      }
+    },
     66(w) {
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
       if (!lib) return;

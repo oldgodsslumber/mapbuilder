@@ -179,9 +179,17 @@
         continue;
       }
       if (box[2] < b[0] - 5 || box[0] > b[2] + 5 || box[3] < b[1] - 5 || box[1] > b[3] + 5) continue;
-      let buf = railBuf.get(g);
-      if (!buf) railBuf.set(g, (buf = P.buffer(g.poly, 4.5)));
-      out.push(...buf);
+      // (as wide as its bed: two tracks are 3.8 m wider than one, Rail.spec)
+      const w = 4.5 + (Rail.bedHalf(s) - Rail.type(s.railType).width / 2);
+      let c = railBuf.get(g);
+      if (!c || c.w !== w) railBuf.set(g, (c = { w, buf: P.buffer(g.poly, w) }));
+      out.push(...c.buf);
+    }
+    // a station's platforms and its building, with a metre and a half round them
+    for (const st of D.list(STATIONS)) {
+      const L = Rail.stationLayout(st);
+      if (!L || Math.abs(L.x - (box[0] + box[2]) / 2) > (box[2] - box[0]) / 2 + L.half + 20 || Math.abs(L.y - (box[1] + box[3]) / 2) > (box[3] - box[1]) / 2 + L.half + 20) continue;
+      for (const pg of L.keepOut) out.push({ polygon: pg });
     }
     return out;
   });
@@ -214,6 +222,15 @@
       let box = grow(null, [[n.x, n.y], [op.before.x != null ? op.before.x : n.x, op.before.y != null ? op.before.y : n.y]]);
       for (const s of Rail.segsAt(op.id)) box = grow(box, Rail.geo(s).poly);
       return box;
+    }
+    // a station added, moved or gone: its platforms and building take or free ground along its track
+    if (op.path === STATIONS) {
+      let box = null;
+      for (const st of [op.obj, op.t === 'upd' ? Object.assign({}, D.get(STATIONS, op.id), op.before) : null, op.t === 'upd' ? D.get(STATIONS, op.id) : null]) {
+        const seg = st && Rail.seg(st.segment);
+        if (seg) box = grow(box, Rail.geo(seg).poly.map((p) => [p[0], p[1]]));
+      }
+      return box && [box[0] - 15, box[1] - 15, box[2] + 15, box[3] + 15];
     }
     return null;
   });
@@ -256,6 +273,209 @@
     }
     return crossings;
   };
+
+  // ---- how a line is built, from its pack (TOKYO_PACKS_PLAN.md phase 1b) ----------------------
+  // A pack's biome.transit: {commuter (the car), tracks, gauge, overhead, lineFence, sleepers,
+  // crossing, platform (metres, a station's platforms), station (the building type at one end)}. Tokyo's: six-car 'jp-private' trains on two narrow-gauge tracks under steel
+  // portals, a mesh fence along the bed, 'jp' crossings; elsewhere one standard-gauge track, no
+  // wires, no fence, 'us' crossings.
+
+  // the pack's transit where a point stands: the pack of the nearest street (as its lamps), else
+  // of the lot there
+  Rail.transitAt = function (x, y) {
+    let best = null, bd = 60;
+    if (MB.zones && MB.zones.streetPack) for (const seg of D.list(R.SEGS)) {
+      const g = R.geo(seg);
+      if (!g || g.bbox[0] > x + bd || g.bbox[2] < x - bd || g.bbox[1] > y + bd || g.bbox[3] < y - bd) continue;
+      const d = G.nearestOnPoly(g.poly, x, y).d;
+      if (d < bd) (bd = d), (best = seg);
+    }
+    const id = (best && MB.zones.streetPack(best.id)) || (Lvl() ? Lvl().packAt(x, y) : ''), bm = id && MB.buildings.biome(id);
+    return (bm && bm.transit) || {};
+  };
+  Rail.TRACK_SPACING = 3.8; // metres between two tracks' centres
+  // {tracks, gauge, overhead, fence, sleepers}: a commuter line takes its pack's (at its middle)
+  Rail.spec = function (seg) {
+    const plain = { tracks: 1, gauge: 1.435, overhead: null, fence: false, sleepers: false };
+    if (!seg || seg.railType !== 'commuter' || seg.grade === 'street') return plain;
+    const g = Rail.geo(seg), mid = G.polyAt(g.poly, g.cum, g.len / 2), tr = Rail.transitAt(mid.x, mid.y);
+    return { tracks: Math.max(1, Math.min(4, tr.tracks || 1)), gauge: tr.gauge || 1.435, overhead: tr.overhead || null, fence: !!tr.lineFence, sleepers: !!tr.sleepers };
+  };
+  // half a station's platform length: as long as the train that stops there and 3 m more at each
+  // end (Rail.trainLength, set by the 3D view), at least its pack's (transit.platform) or 30 m.
+  // The line fence stays open along it; lots keep off it (stationLayout).
+  Rail.platformHalf = function (st) {
+    const p = Rail.stationPos(st), seg = Rail.seg(st.segment), tr = p ? Rail.transitAt(p.x, p.y) : {};
+    const train = p && seg && seg.grade !== 'street' && Rail.trainLength ? Rail.trainLength(seg, p.x, p.y) : 0;
+    return Math.max(tr.platform ? tr.platform / 2 : 30, train ? train / 2 + 3 : 0);
+  };
+  // A surface station laid out (the 3D view, lot blockers, the export, the clash audit): null for
+  // street stops, underground and aerial stations.
+  //   {seg, s, x, y, tx, ty, nx, ny, half (platform half length), off (platform centre from the
+  //    line's centre), width, platforms: [poly], building: null | {type, x, y, along, across,
+  //    face: [x, y] (its front, away from the line), footprint: [poly], back: [x, y] (the door onto
+  //    the platform), forecourt: null | poly (paving from its front out to the road)}, gates: [{x, y}] (ticket gate cabinets on the platform at the building's door),
+  //    keepOut: [poly] (where lots may not go: the platforms and building, with room round them)}
+  // The building (biome.transit.station) stands behind one platform at the end nearer a road.
+  Rail.STATION_BLD = { along: 8, across: 3.5 };
+  // (cached per station until a road, track, station or zone changes: lot layout asks often)
+  const layoutCache = new Map();
+  D.on('op', (op) => { if (op.path !== 'lots' && op.path !== 'buildings') layoutCache.clear(); }); // (not on lots and buildings: lot layout writes those)
+  D.on('load', () => layoutCache.clear());
+  Rail.stationLayout = function (st) {
+    const key = st.id + '|' + st.segment + '|' + st.at;
+    if (!layoutCache.has(key)) layoutCache.set(key, stationLayout(st));
+    return layoutCache.get(key);
+  };
+  function stationLayout(st) {
+    const seg = Rail.seg(st.segment), p = Rail.stationPos(st);
+    if (!seg || !p || seg.grade === 'street' || Rail.aerial(seg)) return null;
+    const g = Rail.geo(seg), s = st.at * g.len;
+    if (Rail.gradeAt(seg, s) === 'underground') return null;
+    const spec = Rail.spec(seg), tr = Rail.transitAt(p.x, p.y), half = Rail.platformHalf(st), off = Rail.bedHalf(seg, spec) + 2.2, width = 3.6;
+    const tx = p.tx, ty = p.ty, nx = -ty, ny = tx;
+    const W = (a, o) => [U.r2(p.x + tx * a + nx * o), U.r2(p.y + ty * a + ny * o)]; // a along the line, o to its left
+    const rect = (a0, a1, o0, o1) => [W(a0, o0), W(a1, o0), W(a1, o1), W(a0, o1)];
+    const out = { seg: seg.id, s, x: p.x, y: p.y, tx, ty, nx, ny, half, off, width, platforms: [1, -1].map((sg) => rect(-half, half, sg * (off - width / 2), sg * (off + width / 2))), building: null, gates: [] };
+    out.keepOut = [1, -1].map((sg) => rect(-half - 1.5, half + 1.5, sg * (off - width / 2), sg * (off + width / 2 + 1.5)));
+    if (tr.station) {
+      const B0 = Rail.STATION_BLD, ends = [];
+      // each end of each platform: the one with the shortest walk out of its front to a road takes
+      // the building, and a paved forecourt runs from its front to that road
+      for (const end of [1, -1]) for (const side of [1, -1]) {
+        const a = end * (half - B0.along - 2), o = side * (off + width / 2 + 0.2 + B0.across), c = W(a, o);
+        let d = 1e9;
+        for (let k = 0; k <= 40; k++) { const q = W(a, o + side * (B0.across + k)); if (R.hitSegment(q[0], q[1], 0, true)) { d = k; break; } }
+        ends.push({ end, side, a, o, c, d });
+      }
+      ends.sort((q, r) => q.d - r.d || r.end - q.end || r.side - q.side);
+      const e = ends[0], sd = e.side, fc = e.d < 1e9 ? e.d : 0;
+      out.building = { type: tr.station, x: e.c[0], y: e.c[1], along: B0.along, across: B0.across, side: sd, end: e.end, face: [U.r2(nx * sd), U.r2(ny * sd)], footprint: rect(e.a - B0.along, e.a + B0.along, e.o - B0.across, e.o + B0.across), back: W(e.a, sd * (off + width / 2 + 0.2)), forecourt: fc > 0.5 ? rect(e.a - B0.along - 1, e.a + B0.along + 1, e.o + sd * B0.across, e.o + sd * (B0.across + fc + 0.5)) : null };
+      out.keepOut.push(rect(e.a - B0.along - 2, e.a + B0.along + 2, e.o - sd * (B0.across + 2), e.o + sd * (B0.across + Math.max(2, fc + 1))));
+      // four gate cabinets across the door, on the platform's back half
+      for (let k = 0; k < 4; k++) { const q = W(e.a + (k - 1.5) * 1.1, sd * (off + width / 2 - 0.75)); out.gates.push({ x: q[0], y: q[1] }); }
+    }
+    return out;
+  }
+  // the centres of a line's tracks, across it (0 for one track)
+  Rail.trackOffsets = (spec) => Array.from({ length: spec.tracks }, (_, k) => (k - (spec.tracks - 1) / 2) * Rail.TRACK_SPACING);
+  // half the width of the ballast bed
+  Rail.bedHalf = (seg, spec) => Rail.type(seg.railType).width / 2 + ((spec || Rail.spec(seg)).tracks - 1) * (Rail.TRACK_SPACING / 2);
+  // where along a segment it crosses roads at grade: [{s, c}] (c: the crossing)
+  Rail.crossingsOn = function (seg) {
+    const g = Rail.geo(seg), out = [];
+    for (const c of Rail.crossings()) {
+      if (c.rail !== seg.id || c.kind !== 'level') continue;
+      const n = G.nearestOnPoly(g.poly, c.x, c.y);
+      out.push({ s: g.cum[n.i] + n.f * ((g.cum[n.i + 1] || g.cum[n.i]) - g.cum[n.i]), c });
+    }
+    return out;
+  };
+  // Where a train `total` metres long can stand on the segment, its middle as near `want` as it
+  // can with every level crossing clear by 6 m (no train across a road): s, or null
+  Rail.trainSpot = function (seg, want, total) {
+    const len = Rail.geo(seg).len, xs = Rail.crossingsOn(seg).map((q) => q.s);
+    if (len < total + 2) return null;
+    const ok = (s) => s - total / 2 >= 0 && s + total / 2 <= len && xs.every((x) => Math.abs(x - s) > total / 2 + 6);
+    for (let d = 0; d <= len; d += 5) for (const s of [want + d, want - d]) if (ok(s)) return s;
+    return null;
+  };
+
+  // The overhead's portals (biome.transit.overhead): one every 40 m from 6 m in, none within 9 m of
+  // a level crossing (not over a road) nor in a tunnel. [{s, x, y, z, nx, ny, mast}] (n: the unit
+  // normal to the left; mast: how far each side of the centre line its two masts stand)
+  Rail.portals = function (seg, spec) {
+    spec = spec || Rail.spec(seg);
+    if (!spec.overhead) return [];
+    const prof = MB.terrain.railProfile(seg), cum = [0];
+    for (let i = 1; i < prof.length; i++) cum.push(cum[i - 1] + Math.hypot(prof[i].x - prof[i - 1].x, prof[i].y - prof[i - 1].y));
+    const len = cum[cum.length - 1], xs = Rail.crossingsOn(seg).map((q) => q.s), mast = Rail.bedHalf(seg, spec) + 0.45, out = [];
+    for (let s = 6; s < len - 4; s += 40) {
+      if (xs.some((x) => Math.abs(x - s) < 9)) continue;
+      let i = 0;
+      while (i < prof.length - 2 && cum[i + 1] < s) i++;
+      const a = prof[i], b = prof[i + 1];
+      if (a.tunnel || b.tunnel) continue;
+      const f = cum[i + 1] > cum[i] ? U.clamp((s - cum[i]) / (cum[i + 1] - cum[i]), 0, 1) : 0, l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      out.push({ s, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, nx: -(b.y - a.y) / l, ny: (b.x - a.x) / l, mast });
+    }
+    return out;
+  };
+
+  // The mesh fence along a line whose pack fences it (biome.transit.lineFence): both sides of the
+  // bed on the ground (not on bridges, in cuts or tunnels), open at level crossings and stations.
+  // As fence records, drawn with the map's fences: [{id, points, style, height, rail}]
+  let lineFenceCache = null;
+  D.on('change', () => (lineFenceCache = null));
+  D.on('load', () => (lineFenceCache = null));
+  Rail.lineFences = function () {
+    if (lineFenceCache) return lineFenceCache;
+    const out = [];
+    for (const seg of D.list(Rail.SEGS)) {
+      const spec = Rail.spec(seg);
+      if (!spec.fence || Rail.buried(seg)) continue;
+      const g = Rail.geo(seg), off = Rail.bedHalf(seg, spec) + 0.9;
+      // open where a road crosses (its whole width and 1.5 m more) and along a station's platforms
+      const gaps = Rail.crossingsOn(seg).map((q) => { const dm = R.dims(R.seg(q.c.road)); return [q.s - dm.total / 2 - 1.5, q.s + dm.total / 2 + 1.5]; });
+      for (const st of D.list(STATIONS)) if (st.segment === seg.id) { const h = Rail.platformHalf(st) + 3; gaps.push([st.at * g.len - h, st.at * g.len + h]); }
+      const open = (s) => gaps.some(([a, b]) => s > a && s < b) || Rail.gradeAt(seg, s) !== 'surface';
+      for (const side of [1, -1]) {
+        let run = [];
+        const flush = () => { if (run.length > 1) out.push({ id: 'rail-' + seg.id + '-' + side + '-' + out.length, points: run, style: 'chain-link', height: 1.8, rail: true, segment: seg.id }); run = []; };
+        const n = Math.max(2, Math.ceil(g.len / 4));
+        for (let i = 0; i <= n; i++) {
+          const s = (g.len * i) / n, p = G.polyAt(g.poly, g.cum, s);
+          if (open(s)) { flush(); continue; }
+          run.push([U.r2(p.x - p.ty * off * side), U.r2(p.y + p.tx * off * side)]);
+        }
+        flush();
+      }
+    }
+    lineFenceCache = out;
+    return out;
+  };
+
+  // A level crossing laid out (for the 3D view, the export and the tests), in its pack's style
+  // (biome.transit.crossing: 'jp', else 'us'):
+  //   {style, x, y, rail, road, reach (how far the road's width runs along the track), panel: [4 corners], stopLines: [[a, b]], posts: [{x, y, face}],
+  //    arms: [{x, y, dir, length}], signs: [{x, y, face, kind}]}
+  // face: the unit direction the post's lamps and sign look (toward the traffic coming); arms
+  // pivot at their post's gate box, drawn raised, and `dir` is the way each lowers across its lane.
+  // A Japanese crossing on a lane under 4 m wide has posts but no arms.
+  Rail.crossingLayout = function (c) {
+    const seg = R.seg(c.road), rs = Rail.seg(c.rail);
+    if (!seg || !rs) return null;
+    const rg = R.geo(seg), lg = Rail.geo(rs), dm = R.dims(seg);
+    const rn = G.nearestOnPoly(rg.poly, c.x, c.y), ln = G.nearestOnPoly(lg.poly, c.x, c.y);
+    const ra = rg.poly[Math.min(rn.i, rg.poly.length - 2)], rb = rg.poly[Math.min(rn.i, rg.poly.length - 2) + 1];
+    const la = lg.poly[Math.min(ln.i, lg.poly.length - 2)], lb = lg.poly[Math.min(ln.i, lg.poly.length - 2) + 1];
+    const rl = Math.hypot(rb[0] - ra[0], rb[1] - ra[1]) || 1, ll = Math.hypot(lb[0] - la[0], lb[1] - la[1]) || 1;
+    const t = [(rb[0] - ra[0]) / rl, (rb[1] - ra[1]) / rl], q = [(lb[0] - la[0]) / ll, (lb[1] - la[1]) / ll];
+    const sin = Math.max(0.35, Math.abs(t[0] * q[1] - t[1] * q[0]));
+    const tr = Rail.transitAt(c.x, c.y), style = tr.crossing === 'jp' ? 'jp' : 'us';
+    const spec = Rail.spec(rs), hb = Rail.bedHalf(rs, spec) + 0.4, W = dm.roadway / 2;
+    // the bed's half length along the road, and the road's half width along the track
+    const along = hb / sin, across = W / sin;
+    const P = (a, b) => [U.r2(c.x + q[0] * a + t[0] * b), U.r2(c.y + q[1] * a + t[1] * b)]; // a along the track, b along the road
+    const out = { style, x: c.x, y: c.y, rail: c.rail, road: c.road, reach: U.r2(across), panel: [P(-across, -along), P(across, -along), P(across, along), P(-across, along)], stopLines: [], posts: [], arms: [], signs: [] };
+    const keep = R.keep(), lane = style === 'jp' && dm.roadway < 4 ? 0 : 1;
+    // each approach: coming along the road toward the crossing from either side
+    for (const dir of [1, -1]) {
+      const a = [t[0] * dir, t[1] * dir]; // the way the traffic comes
+      const side = [a[1] * keep, -a[0] * keep]; // its own side of the road (the right, or the left where traffic keeps left)
+      const at = (back, o) => [U.r2(c.x - a[0] * back + side[0] * o), U.r2(c.y - a[1] * back + side[1] * o)];
+      const back = along + 1.2; // (the posts stand just clear of the bed)
+      out.stopLines.push([at(back + 2.2, 0), at(back + 2.2, W - 0.3)]);
+      const face = [U.r2(-a[0]), U.r2(-a[1])];
+      out.posts.push({ ...xy(at(back, W + 0.55)), face });
+      // (an arm a little nearer the track than its post)
+      if (lane) out.arms.push({ ...xy(at(back - 0.75, W + 0.3)), dir: [U.r2(-side[0]), U.r2(-side[1])], length: U.r2(Math.max(2.4, W - 0.2)) });
+      const sR = rg.cum[rn.i] + rn.f * ((rg.cum[rn.i + 1] || rg.cum[rn.i]) - rg.cum[rn.i]), room = dir > 0 ? sR : rg.len - sR; // (the road this side of the crossing)
+      if (room > back + 34) out.signs.push({ ...xy(at(back + 30, W + 0.6)), face, kind: style === 'jp' ? 'jp-crossing-ahead' : 'us-rxr' });
+    }
+    return out;
+  };
+  const xy = (p) => ({ x: p[0], y: p[1] });
 
   // ---- drawing -----------------------------------------------------------------------------
 
