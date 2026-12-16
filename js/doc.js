@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 77;
+  const VERSION = 79;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -182,6 +182,39 @@
     // types (main-street canopies as odds.sidewalkCanopy, type.sunScreen fins or breeze-block
     // skins, Shuri houses behind coral walls with a hinpun), presets, and the shared types it
     // recycles taking its fills. Nothing in the map uses them yet.
+    // 78 -> 79: the fourth Okinawa pack (OKINAWA_PACKS_PLAN.md phase 5): Okinawa Base Towns &
+    // Resort Coast, its types (foreign houses on lawns, A-sign bars with neon as odds.neon, resort
+    // villas and condos with pools as odds.pool, the used-car lot as character 'carlot', a fuel
+    // depot's tanks as odds.storageTanks), presets, and the shared types it recycles taking its
+    // fills. The base-fence is a fence style. Nothing in the map uses them yet.
+    78(w) {
+      addPacks(w, MB.defaults.okinawaPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'oki-coast' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+    },
+    // 77 -> 78: the third Okinawa pack (OKINAWA_PACKS_PLAN.md phase 4): Ryukyu Villages, its types
+    // (kitchen houses, the amahaji eave, fukugi windbreaks, a pottery's climbing kiln), presets,
+    // the shared types it recycles taking its fills, and the coral-sand lane road type.
+    77(w) {
+      addPacks(w, MB.defaults.okinawaPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib) return;
+      if (Array.isArray(lib.buildingTypes)) for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'oki-village' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+      const rts = lib.roadTypes;
+      if (Array.isArray(rts) && !rts.some((x) => x.id === 'sand-lane')) {
+        const rt = d.roadTypes.find((x) => x.id === 'sand-lane'), at = rts.findIndex((x) => x.id === 'jp-lane');
+        if (rt) rts.splice(at >= 0 ? at : rts.length, 0, JSON.parse(JSON.stringify(rt)));
+      }
+    },
     76(w) {
       addPacks(w, MB.defaults.okinawaPacks);
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary();

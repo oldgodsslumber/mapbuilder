@@ -586,6 +586,8 @@
     // a Western ranch: hay meadows and sagebrush pasture
     ranch: { front: [['pasture', 1]], rest: [['hay', 3], ['pasture', 3]] },
     duderanch: { front: [['pasture', 1]], rest: [['pasture', 4], ['hay', 1]] },
+    // an Okinawa village's cane farm (OKINAWA_PACKS_PLAN.md phase 4): sugarcane to the edge
+    canefield: { front: [['cane', 1]], rest: [['cane', 1]] },
   };
   function farmyard(out, b, lot, be, le, lu0, lu1, laneLo, rng, any, prop) {
     const kind = out.kind, world = out.world;
@@ -716,6 +718,10 @@
         // corn in rows 0.9 m apart, head high, on ploughed ground
         fields.push(...strips(b, 4, 4, 'dirt'));
         for (const r of strips(b, 0.9, 0.45, null)) prop('cornrow', (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2, true, r.v1 - r.v0, 0.45, 2.1 + rng() * 0.3, '#6f8a3a');
+      } else if (c === 'cane') {
+        // sugarcane in rows 1.2 m apart, 2.5-4 m tall, on red earth, a cut strip here and there
+        fields.push(...strips(b, 5, 5, 'dirt'));
+        for (const r of strips(b, 1.2, 0.6, null)) prop('cornrow', (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2, true, r.v1 - r.v0, 0.6, 2.6 + rng() * 1.2, rng() < 0.85 ? '#7a9a48' : '#a8a85a');
       } else if (c === 'hay') {
         // a mown hay field in windrows, round bales left about it
         fields.push(...strips(b, 3.5, 3.5, 'hay'));
@@ -801,7 +807,7 @@
       for (const [pu, pv] of [[fs.side > 0 ? hs.u1 + 4 : hs.u0 - 4, hs.v0 - 2], [(hs.u0 + hs.u1) / 2 + (rng() - 0.5) * 4, hs.v0 - 5]]) {
         if (inLot(pu, pv) && pv > 1.5 && rng() < 0.85) crop(pu, pv, any(west ? ['narrowleaf-cottonwood', 'quaking-aspen', 'blue-spruce'] : ['maple', 'maple', 'oak', 'elm']), 1.15 + rng() * 0.35);
       }
-      if (kind === 'haybarn' || kind === 'treefarm') {
+      if (kind === 'haybarn' || kind === 'treefarm' || kind === 'canefield') {
         // (the barn is the building by the road: bales stacked beside it)
       } else if (bn) for (let i = 0; i < 3; i++) {
         const pu = fs.side > 0 ? bn.u1 + 2 : bn.u0 - 2, pv = bn.v0 + 3 + i * 1.7;
@@ -1035,6 +1041,7 @@
   // fire stations and hospitals do)
   F.isPad = (b) => !!b && (b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))));
   // the stand-out colour of a public building's sign
+  const LOT_CARS = ['#f4f2ec', '#f4f2ec', '#c8ccd0', '#1e2124', '#b8202a', '#2a5aa8', '#e8c43a', '#3a7a4a', '#8a8f96', '#f0f0ea'];
   const CIVIC_SIGN = { police: '#1f3f6e', hospital: '#1d5fa6', firehouse: '#a8302a', clubhouse: '#2f5a3a' };
   // A golf clubhouse (character 'clubhouse'): golf carts parked side by side along one end wall,
   // nosed in, and a flagpole out front. Laid out from the building itself, not the lot, so it is
@@ -1314,6 +1321,8 @@
       const cu = out.lane ? (out.lane.side === 'hi' ? lu0 + W * 0.3 : lu0 + W * 0.7) : lu0 + W * (rng() < 0.5 ? 0.3 : 0.7);
       out.entries.push({ u0: Math.max(lu0, cu - ew / 2), u1: Math.min(lu1, cu + ew / 2) });
     }
+    // (a used-car lot's entry is a single gate, 5.2 m)
+    if (kind === 'carlot') for (const en of out.entries) { const m = (en.u0 + en.u1) / 2; en.u0 = m - 2.6; en.u1 = m + 2.6; }
     const sw = 2.7, sd = 5.4, aisle = 6.4, front = be.v0 - 1.8 - strip;
     // what is set out before the parking, which the stalls then keep clear of: the drive-through
     // lane, a restaurant's patio, the dumpster enclosure
@@ -1388,29 +1397,32 @@
         const s0 = ua + (ub - ua - n * sw) / 2 + i * sw;
         if ((skip && skip(s0, s0 + sw)) || hit(s0, s0 + sw, v0, v1)) continue;
         out.stalls.push({ u0: s0, u1: s0 + sw, v0, v1 });
-        if (rng() < 0.55) prop('car', s0 + sw / 2, (v0 + v1) / 2 + (rng() - 0.5) * 0.3, true, 4.6, 1.85, 1.5, any(CARS));
+        if (rng() < (kind === 'carlot' ? 0.95 : 0.55)) prop('car', s0 + sw / 2, (v0 + v1) / 2 + (rng() - 0.5) * 0.3, true, 4.6, 1.85, 1.5, any(kind === 'carlot' ? LOT_CARS : CARS)); // (a used-car lot: nearly full, brighter paint)
       }
     };
     const door = (be.u0 + be.u1) / 2, laneBlock = (s0, s1) => out.lane && Math.abs((s0 + s1) / 2 - out.lane.u) < out.lane.w / 2 + 1.4;
     const gas = kind === 'gas' || kind === 'firehouse'; // (nothing parks on a fire station's apron)
     if (kind === 'hotel' && lv1 - be.v1 >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1); // guest parking out back
-    if (!gas && kind !== 'hotel' && front >= sd + aisle) row(Math.max(lu0, be.u0 - (out.lane ? 0 : 6)), Math.min(lu1, be.u1 + (out.lane ? 0 : 6)), be.v0 - 1.8 - sd, be.v0 - 1.8, (s0, s1) => (s0 < door + 1.2 && s1 > door - 1.2) || laneBlock(s0, s1));
-    if (kind !== 'hotel' && front >= 2 * sd + aisle) row(lu0 + 0.5, lu1 - 0.5, strip + 0.2, strip + 0.2 + sd, (s0, s1) => out.entries.some((en) => s0 < en.u1 + 0.5 && s1 > en.u0 - 0.5) || laneBlock(s0, s1) || (gas && s0 < be.u1 + 4 && s1 > be.u0 - 4));
+    // a used-car lot (character 'carlot'): the whole apron packed with rows of cars nosed to the
+    // street, back to back, a walk left to the office door and the entry kept clear
+    if (kind === 'carlot') for (let v = strip + 0.2; v + sd <= be.v0 - 1.8 + 0.01; v += sd + 0.6) row(lu0 + 0.5, lu1 - 0.5, v, v + sd, (s0, s1) => out.entries.some((en) => s0 < en.u1 + 0.5 && s1 > en.u0 - 0.5) || (v + sd > be.v0 - 3 && s0 < door + 1.2 && s1 > door - 1.2));
+    if (!gas && kind !== 'hotel' && kind !== 'carlot' && front >= sd + aisle) row(Math.max(lu0, be.u0 - (out.lane ? 0 : 6)), Math.min(lu1, be.u1 + (out.lane ? 0 : 6)), be.v0 - 1.8 - sd, be.v0 - 1.8, (s0, s1) => (s0 < door + 1.2 && s1 > door - 1.2) || laneBlock(s0, s1));
+    if (kind !== 'hotel' && kind !== 'carlot' && front >= 2 * sd + aisle) row(lu0 + 0.5, lu1 - 0.5, strip + 0.2, strip + 0.2 + sd, (s0, s1) => out.entries.some((en) => s0 < en.u1 + 0.5 && s1 > en.u0 - 0.5) || laneBlock(s0, s1) || (gas && s0 < be.u1 + 4 && s1 > be.u0 - 4));
     const behind = out.lane ? out.lane.v1 + out.lane.w / 2 : be.v1; // (the lane's run round the back)
     if (kind !== 'hotel' && kind !== 'gas' && lv1 - behind >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1);
     // side stalls on a side without the lane, if there is room for them and an aisle (on the
     // patio's side, only if the patio leaves that room)
     for (const hi of [false, true]) {
       const gap = hi ? gapHi : gapLo;
-      if (gap < sd + aisle || (out.lane && (out.lane.side === 'hi') === hi)) continue;
+      if (gap < sd + (kind === 'carlot' ? 0.4 : aisle) || (out.lane && (out.lane.side === 'hi') === hi)) continue; // (a used-car lot packs them down its sides too)
       if (patioSide && patioSide.hi === hi && !patioSide.keepsStalls) continue;
       const u0 = hi ? lu1 - sd : lu0, n = Math.floor((be.v1 - be.v0 - 1) / sw);
       for (let i = 0; i < n; i++) {
         const v0s = be.v0 + 0.5 + i * sw;
         if (hit(u0, u0 + sd, v0s, v0s + sw)) continue;
         out.stalls.push({ u0, u1: u0 + sd, v0: v0s, v1: v0s + sw, across: true });
-        if (rng() < 0.5) {
-          prop('car', u0 + sd / 2, v0s + sw / 2, false, 4.6, 1.85, 1.5, any(CARS));
+        if (rng() < (kind === 'carlot' ? 0.95 : 0.5)) {
+          prop('car', u0 + sd / 2, v0s + sw / 2, false, 4.6, 1.85, 1.5, any(kind === 'carlot' ? LOT_CARS : CARS));
           out.props[out.props.length - 1].face = hi ? 1 : -1; // nosed in toward the lot's edge
         }
       }

@@ -16,6 +16,7 @@
 //     {t: 'table', u, v, r, round}, {t: 'chair' | 'lounger' | 'bench', u, v, ang}
 //     {t: 'umbrella', u, v, r, color}, {t: 'grill' | 'biggrill', u, v}, {t: 'planter', u, v, color}
 //     {t: 'firepit', u, v, r}, {t: 'adirondack', u, v, ang, color} (a lawn chair)
+//     {t: 'pool', u0, u1, v0, v1} (a swimming pool, its coping round it: type.odds.pool)
 //     on a porch: {t: 'rocker' | 'armchair' | 'sidetable' | 'porchbench', u, v, ang, porch}; an open
 //       back deck carries a dining set, a grill and lawn chairs. porch is the index into yard
 //       extras' porchAreas, and a piece with it stands on the porch floor, not the ground
@@ -167,7 +168,8 @@
     });
     const onPorch = (pu, pv, pad) => porches.some((pc) => pu > pc.u0 - pad && pu < pc.u1 + pad && pv > pc.v0 - pad && pv < pc.v1 + pad);
     // (rad: a plant's radius: most of it stays over the lot too, not only its centre)
-    const clear = (pu, pv, pad, rad) => inLot(pu, pv) && (!rad || [[rad, 0], [-rad, 0], [0, rad], [0, -rad]].every(([du, dv]) => inLot(pu + du * 0.6, pv + dv * 0.6))) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35) && !wet(...world(pu, pv));
+    let pool = null; // (a swimming pool out back, once laid: everything after keeps off it)
+    const clear = (pu, pv, pad, rad) => !(pool && pu > pool.u0 - 0.8 && pu < pool.u1 + 0.8 && pv > pool.v0 - 0.8 && pv < pool.v1 + 0.8) && inLot(pu, pv) && (!rad || [[rad, 0], [-rad, 0], [0, rad], [0, -rad]].every(([du, dv]) => inLot(pu + du * 0.6, pv + dv * 0.6))) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35) && !wet(...world(pu, pv));
     const rectClear = (rc, pad) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1], [(rc.u0 + rc.u1) / 2, (rc.v0 + rc.v1) / 2]].every(([pu, pv]) => clear(pu, pv, pad)) && !trees.some((t) => t[0] > rc.u0 - 0.6 && t[0] < rc.u1 + 0.6 && t[1] > rc.v0 - 0.6 && t[1] < rc.v1 + 0.6);
 
     const biome = r.biome || '', colonial = biome === 'northeast-colonial', grand = type.id === 'mansion' || !!type.grand;
@@ -322,6 +324,27 @@
       if (clear(cu, cv, 0.5, rr) && !nearTree(cu, cv, 1.5)) props.push({ t: 'bush', u: cu, v: cv, r: rr, h: rr * (rng() < 0.4 ? 2.8 : 1.6), shape: rng() < 0.4 ? 'cone' : 'round', color: pick(SHRUBS) });
     }
 
+    // a swimming pool out back (type.odds.pool: a resort villa's, a condo's, now and then a foreign
+    // house's): toward the far end of the back yard, clear of the trees (their trunks 1.2 m off its
+    // edge), a pair of loungers on its house side; the patio and beds then keep off it
+    const pod = (type.odds || {}).pool;
+    if (pod && back > 7 && MB.buildings.rng(b.seed, 'pool')() < pod) {
+      const pw0 = Math.min(be.u1 - be.u0 - 1, 9 + rng() * 3), pd0 = Math.min(back - 4, 4 + rng() * 1.5), cu = (be.u0 + be.u1) / 2;
+      const treeOff = (rc) => trees.every((t) => Math.max(rc.u0 - t[0], 0, t[0] - rc.u1) + Math.max(rc.v0 - t[1], 0, t[1] - rc.v1) > 1.2);
+      // (a smaller pool where the trees leave less room)
+      search: for (const k of [1, 0.7]) for (const pv1 of [le.v1 - 1.6, le.v1 - 3, le.v1 - 4.5]) for (const du of [0, -2, 2, -4, 4, -6, 6]) {
+        const pw = pw0 * k, pd = Math.max(3, pd0 * k);
+        const rc = { t: 'pool', u0: cu + du - pw / 2, u1: cu + du + pw / 2, v0: pv1 - pd, v1: pv1 };
+        if (pw < 5 || pd < 3 || rc.v0 < be.v1 + 2.5 || !treeOff(rc) || !rectClear({ u0: rc.u0 - 0.6, u1: rc.u1 + 0.6, v0: rc.v0 - 0.6, v1: rc.v1 + 0.6 }, 0.2)) continue;
+        pool = rc;
+        props.push(rc);
+        for (const lu of [rc.u0 + 1.0, rc.u0 + 2.4]) {
+          const lv = rc.v0 - 1.5;
+          if (clear(lu, lv, 0.3, 1) && !nearTree(lu, lv, 1.2)) props.push({ t: 'lounger', u: lu, v: lv, ang: 0 });
+        }
+        break search;
+      }
+    }
     // ---- out back: a patio with furniture ----
     // A back deck (yard.js porches 'deck') carries the dining set itself (see the porches below):
     // then only a roomy property gets a patio too, round a fire pit out on the lawn.
@@ -434,7 +457,7 @@
     // shrubs along the back fence
     if (fences.length && back > 3 && !border) for (let k = 0, n = 1 + Math.floor(rng() * 4); k < n; k++) {
       const su = le.u0 + 1 + rng() * Math.max(0, le.u1 - le.u0 - 2), sv = le.v1 - 1.0 - rng() * 0.6, rr = 0.45 + rng() * 0.4;
-      if (clear(su, sv, 0.5, rr) && !nearTree(su, sv, 1.5) && !props.some((p) => p.t === 'patio' && onRect(p, su, sv, 0.6))) props.push({ t: 'bush', u: su, v: sv, r: rr, h: rr * 1.5, shape: 'round', color: pick(SHRUBS) });
+      if (clear(su, sv, 0.5, rr) && !nearTree(su, sv, 1.5) && !props.some((p) => (p.t === 'patio' || p.t === 'pool') && onRect(p, su, sv, 0.6))) props.push({ t: 'bush', u: su, v: sv, r: rr, h: rr * 1.5, shape: 'round', color: pick(SHRUBS) });
     }
     // ---- on the porches: a rocking chair or two, a chair and a side table, a bench ----
     porches.forEach((pc, pi) => {
@@ -531,6 +554,8 @@
       // about 1.5 m out): nothing is set on them or hard against them
       const fdoor = (MB.view3d && MB.view3d.doors ? MB.view3d.doors(b) : []).filter((d2) => -(d2.nx * v[0] + d2.ny * v[1]) > 0.3).map((d2) => local([d2.x, d2.y]))[0];
       if (fdoor) take(fdoor[0] - 1.0, fdoor[0] + 1.0, fdoor[1] - 1.8, fdoor[1] + 0.2);
+      // (the amahaji's eave and posts along the front wall, view3d V3.AMAHAJI out)
+      if ((b.resolved.features || []).includes('amahaji')) take(be.u0 - 0.3, be.u1 + 0.3, be.v0 - (MB.view3d ? MB.view3d.AMAHAJI || 1.8 : 1.8) - 0.3, be.v0);
       // ---- the front: potted plants along the wall beside the door, on the side away from the car ----
       if (walk && front > 0.6 && rng() < 0.8) {
         const wm = fdoor ? fdoor[0] : (walk.u0 + walk.u1) / 2, side = drive ? ((drive.u0 + drive.u1) / 2 > wm ? -1 : 1) : rng() < 0.5 ? -1 : 1;
@@ -650,6 +675,21 @@
             take(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 1.2, sv + d / 2 + 0.4);
             break;
           }
+        }
+      }
+      // a village house's kitchen house (type.kitchenHouse, the toora): a smaller red-tile building
+      // on the west side of the main house, beside it where the side yard is wide enough, else in
+      // the west corner out back; it dodges the windbreak's trunks
+      if (type.kitchenHouse && MB.buildings.rng(b.seed, 'toora')() < type.kitchenHouse) {
+        const o0 = world(0, 0), o1 = world(1, 0), west = o1[0] - o0[0] < 0 ? 1 : -1, w = 3.4, d = 4.2, h = 2.5;
+        const fits = (su, sv) => sv - d / 2 > be.v0 && [[su - w / 2, sv - d / 2], [su + w / 2, sv - d / 2], [su + w / 2, sv + d / 2], [su - w / 2, sv + d / 2]].every(([cu, cv]) => inLot(cu, cv) && !inHouse(cu, cv)) && free(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 0.4, sv + d / 2 + 0.4) && !trees.some((q) => q[0] > su - w / 2 - 1.5 && q[0] < su + w / 2 + 1.5 && q[1] > sv - d / 2 - 1.5 && q[1] < sv + d / 2 + 1.5);
+        const cands = [];
+        for (let k = 0; k <= 6; k++) cands.push([west > 0 ? be.u1 + 0.7 + w / 2 + k * 0.4 : be.u0 - 0.7 - w / 2 - k * 0.4, (be.v0 + be.v1) / 2 + 0.5]);
+        for (let k = 0; k <= 8; k++) for (const dv of [0, 0.8, 1.6]) cands.push([west > 0 ? yu1 - w / 2 - 0.3 - k * 0.5 : yu0 + w / 2 + 0.3 + k * 0.5, be.v1 + 1.2 + d / 2 + dv]);
+        const at2 = cands.find(([su, sv]) => fits(su, sv));
+        if (at2) {
+          props.push({ t: 'toora', u: at2[0], v: at2[1], w, d, h });
+          take(at2[0] - w / 2 - 0.4, at2[0] + w / 2 + 0.4, at2[1] - d / 2 - 0.6, at2[1] + d / 2 + 0.4);
         }
       }
       // laundry: two stands and two poles along the back of the house, washing on most days

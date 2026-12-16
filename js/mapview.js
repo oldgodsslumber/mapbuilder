@@ -43,7 +43,7 @@
   const LABEL_AT = { dirt: 0.5, service: 0.5, local: 0.45, secondary: 0.3, primary: 0.18, highway: 0.1 };
   MV.roadClass = function (seg) {
     const t = R.type(seg);
-    if (t.surface === 'dirt') return 'dirt';
+    if (t.surface === 'dirt' || t.surface === 'coral-sand') return 'dirt';
     if (t.ring) return 'local';
     if (t.ramp) return 'highway';
     if (t.service) return 'service';

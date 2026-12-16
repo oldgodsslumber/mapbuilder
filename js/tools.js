@@ -839,7 +839,7 @@
       const ui = MB.ui, h = U.h, cur = roadType();
       const types = ui.group(D.list(R.TYPES).filter((t) => !t.ring).map((t) =>
         h('button', { class: 'chip road' + (t.id === cur.id ? ' on' : ''), title: describeType(t), onclick: () => ((T.opts.roadType = t.id), T.saveOpts()) },
-          h('i', { style: { background: t.surface === 'dirt' ? V.COLORS.dirt : t.divided ? V.COLORS.highway : V.COLORS.asphalt, height: Math.round(U.clamp(R.dims(null, t).roadway / 2.2, 3, 14)) + 'px' } }), t.name)));
+          h('i', { style: { background: t.surface === 'dirt' ? V.COLORS.dirt : t.surface === 'coral-sand' ? V.COLORS.coralSand : t.divided ? V.COLORS.highway : V.COLORS.asphalt, height: Math.round(U.clamp(R.dims(null, t).roadway / 2.2, 3, 14)) + 'px' } }), t.name)));
       // how the roadside is laid out, for the roads drawn next
       const pick = (key, list, tip) => h('label', { class: 'dim', title: tip, style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, { roadWalk: 'Sidewalks', roadPark: 'Parking', roadTrees: 'Trees' }[key],
         ui.select(T.opts[key] || '', list, (v) => ((T.opts[key] = v || ''), T.saveOpts())));

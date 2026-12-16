@@ -16,6 +16,9 @@
     { id: 'buck-and-rail', group: 'Fences', name: 'Buck and rail', kind: 'buck', height: 1.15, width: 1.3, post: 3.2, color: '#8b7d6b', map: '#8b7d6b' },
     { id: 'ranch', group: 'Fences', name: 'Ranch rail (white)', kind: 'rail', height: 1.3, width: 0.12, post: 2.6, rails: 3, color: '#eeeeea', map: '#e4e4de' },
     { id: 'chain-link', group: 'Fences', name: 'Chain link', kind: 'mesh', height: 1.5, width: 0.06, post: 3, color: '#9aa0a6', map: '#9aa0a6' },
+    // a base fence (Okinawa): chain link 2.7 m high, an arm at each post leaning out at 45 degrees
+    // carrying three strands of barbed wire (outrigger)
+    { id: 'base-fence', group: 'Fences', name: 'Base fence with barbed wire (Okinawa)', kind: 'mesh', height: 2.7, width: 0.06, post: 3, color: '#8f969c', map: '#8f969c', outrigger: true },
     { id: 'wrought-iron', group: 'Fences', name: 'Wrought iron', kind: 'bars', height: 1.4, width: 0.06, post: 2.4, color: '#1d1f22', map: '#2a2c30' },
     // an aluminium fence on a house front (Japan): flat slats close together between a broad flat
     // top rail and a bottom rail, square posts, silver; waist high, no points

@@ -550,11 +550,11 @@ reader can match the density.
 
 `{ id, kind, polygon, holes?, layout? }` with `kind` one of `park`, `lawn`, `forest`, `farmland`. This is
 the ground cover itself; its trees are the forest area of the same `greenery` id. A park's `layout`
-(optional) is `common`, `garden`, `cemetery` or `fieldhouse`, written as laid out (a Chicago pack's park takes `fieldhouse` when none was chosen; `open` and none mean no layout): the editor lays it out from the outline (js/parks.js
+(optional) is `common`, `garden`, `cemetery`, `fieldhouse` or `tombs`, written as laid out (a Chicago pack's park takes `fieldhouse` when none was chosen; `open` and none mean no layout): the editor lays it out from the outline (js/parks.js
 `MB.parks.layout`). `common`: an iron fence with gates, gravel paths from the gates to a plaza with a
 bandstand, a frog pond, a statue. `garden`: the fence and gates, a lagoon with a footbridge, a path
 round it, flower beds, a statue. `cemetery`: wall vaults round it with one gate, rows of above-ground
-tombs on crushed shell, no trees. `fieldhouse`: the park district's fieldhouse with a terrace, paths to a plaza and out to the edges; the fieldhouse itself is written in `buildings[]` with `park` (this greenery's id) and `designId`. The pieces are not written out; a reader that wants them works them out the same way or ignores the field.
+tombs on crushed shell, no trees. `tombs`: Okinawan turtleback and gabled family tombs spread over it, each with a walled forecourt, facing downhill (out to the nearest edge on flat ground), trees between. `fieldhouse`: the park district's fieldhouse with a terrace, paths to a plaza and out to the edges; the fieldhouse itself is written in `buildings[]` with `park` (this greenery's id) and `designId`. The pieces are not written out; a reader that wants them works them out the same way or ignores the field.
 
 ### golf[]
 
@@ -582,7 +582,7 @@ scale, outline, lines: [{ points, width, closed }] } }`.
 `{ id, points, style, heights, resolved: { style, name, group, kind, height, width, length } }`.
 `points` is a polyline and `heights` the ground z at each point. `kind: "barrier"` is a road
 safety barrier; `alu` a Japanese aluminium fence (flat slats close together under a broad flat top
-rail); `bamboo` a split-bamboo garden fence (upright strips held by three horizontal battens). A `floodwall` also has `resolved.floodgates`: `[{ p, t, w, kind, a, b }]`, one for each
+rail); `bamboo` a split-bamboo garden fence (upright strips held by three horizontal battens). The `base-fence` style (Okinawa) is `mesh` 2.7 m high with an arm at each post leaning out 0.42 m at 45 degrees carrying three strands of barbed wire. A `floodwall` also has `resolved.floodgates`: `[{ p, t, w, kind, a, b }]`, one for each
 place a road or rail line crosses it, where the wall stops: `p` the opening's middle, `t` the wall's
 direction there, `w` its width, `kind` `road` or `rail`, `a` and `b` its start and end in metres
 along the wall. The editor draws a steel gate panel rolled clear beside each opening.
@@ -662,7 +662,7 @@ mesh, material or prefab:
   wire, transformers, drop wires to buildings); `streetLamps` gains `"jp-tall"`;
 - `buildingTypes`: sizes, floors, setbacks, fill rules;
 - `roadTypes`: the default widths, lanes and speed limit behind each `roadType`. Japanese types
-  (`jp-roji`, `jp-lane`, `jp-street`, `jp-arterial`) have no sidewalk but are zoned streets;
+  (`jp-roji`, `jp-lane`, `jp-street`, `jp-arterial`, and Okinawa's `sand-lane`, 4 m of `coral-sand`) have no sidewalk but are zoned streets;
   `centerColor: "white"` paints the centre line white (default yellow); `noCars: true` (the roji)
   is a footway lane; a road under 4 m keeps buildings 2 m from its centre line; `arcade: true`
   (`jp-shotengai`, a covered shopping street) has an arcade roof over it: columns at both edges

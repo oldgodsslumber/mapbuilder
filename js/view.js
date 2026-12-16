@@ -7,7 +7,7 @@
 
   const COLORS = {
     land: '#252a27', gridMinor: 'rgba(255,255,255,0.035)', gridMajor: 'rgba(255,255,255,0.08)', axis: 'rgba(255,255,255,0.16)',
-    casing: '#15171a', asphalt: '#565b63', highway: '#646a76', dirt: '#7d6a4e', sidewalk: '#8e918c',
+    casing: '#15171a', asphalt: '#565b63', highway: '#646a76', dirt: '#7d6a4e', coralSand: '#cfc8b2', sidewalk: '#8e918c',
     median: '#45543f', kerb: '#a9adb3', verge: '#4f6a45', barrier: '#8e918c', yellow: '#d8b548', white: '#dfe2e6', accent: '#4cc2ff', danger: '#ff5d5d',
   };
   V.COLORS = COLORS;
@@ -135,7 +135,7 @@
   }
   V.tracePoly = tracePoly;
 
-  const surfaceColor = (t) => (t.surface === 'dirt' ? COLORS.dirt : t.divided || t.ramp ? COLORS.highway : COLORS.asphalt);
+  const surfaceColor = (t) => (t.surface === 'dirt' ? COLORS.dirt : t.surface === 'coral-sand' ? COLORS.coralSand : t.divided || t.ramp ? COLORS.highway : COLORS.asphalt);
 
   // Draw a list of road items [{geo, type, dims, trim0, trim1, oneWay}] the way the map shows
   // them. Used for real roads and for the road tool's ghost preview.

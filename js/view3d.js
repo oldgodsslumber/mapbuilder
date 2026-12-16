@@ -711,7 +711,7 @@
 
   // ---- roads and rail ------------------------------------------------------------------------
 
-  const SURF = { asphalt: 0x48494b, dirt: 0x8a7350, concrete: 0x8d9096, cobblestone: 0x6f6a66 };
+  const SURF = { asphalt: 0x48494b, dirt: 0x8a7350, concrete: 0x8d9096, cobblestone: 0x6f6a66, 'coral-sand': 0xd6cfbc };
   // Frames along a profile: position plus the unit vector pointing left of travel.
   function frames(prof) {
     const out = [];
@@ -5167,6 +5167,10 @@
     if (r.features.includes('hana-block') && !b._sec) hanaScreens(geo, b, r, fp, z0, fh, top, wallCol);
     if (r.features.includes('sidewalk-canopy') && !b._sec) sidewalkCanopy(geo, b, r, fp, z0, fh, wallCol);
     if (r.sunScreen && !b._sec) sunScreen(geo, b, r, fp, z0, fh, top, wallCol);
+    if (r.features.includes('amahaji') && !b._sec) amahaji(geo, b, r, fp, z0, fh);
+    if (r.features.includes('climbing-kiln') && !b._sec) climbingKiln(geo, b, r, fp, zG);
+    if (r.features.includes('neon') && !b._sec) neonSign(geo, wins, b, r, fp, z0, fh);
+    if (r.features.includes('storage-tanks') && !b._sec) storageTanks(geo, b);
     if (!b._sec && (r.features.includes('floor-signs') || r.features.includes('tate-kanban') || r.features.includes('big-fascia') || r.features.includes('screen'))) jpSigns(geo, wins, b, r, fp, z0, fh, Math.min(top, body[0].b)); // (up the front face as far as it runs: not past a setback or the slant plane's first step)
     // a car nosed in to a Japanese house's car bay or on its paved front (type.carportUnder,
     // type.frontPad: furniture.js dress d.drive): a kei wagon most often, a hatchback where it fits
@@ -6585,6 +6589,149 @@
   }
   // Where an outside stair stands (the front wall's index, its stretch along it, which end, how far
   // out), for the yard and the cars to keep clear; null without one.
+  // The amahaji (feature 'amahaji', the villages): a deep eave of red tile along the front on timber
+  // posts, 1.8 m out, its low edge at 2.3 m, a beam along the posts; no post in front of the door.
+  V3.AMAHAJI = 1.8;
+  function amahaji(geo, b, r, fp, z0, fh) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const timber = col(0x4a3a2c), tile = r.roofMaterial === 'ryukyu-tile' && r.roofColor ? col(r.roofColor) : col(0xb5482f), F = wallFrame(geo, fp, fi, timber), D = V3.AMAHAJI;
+    if (F.len < 4) return;
+    const zHi = z0 + Math.min(fh, 3.2) - 0.15, zLo = z0 + 2.3, dr = (V3.doors ? V3.doors(b) : []).find((d) => d.nx * F.nx + d.ny * F.ny > 0.7);
+    const du = dr ? (dr.x - F.p[0]) * F.tx + (dr.y - F.p[1]) * F.ty : null;
+    const n = Math.max(2, Math.round(F.len / 1.8));
+    for (let i = 0; i <= n; i++) {
+      const u = 0.15 + ((F.len - 0.3) * i) / n;
+      if (du != null && Math.abs(u - du) < 0.9) continue;
+      F.box(u, D - 0.15, (z0 + zLo) / 2, 0.07, (zLo - z0) / 2, 0.07, timber); // a post
+    }
+    F.box(F.len / 2, D - 0.15, zLo + 0.08, F.len / 2, 0.08, 0.07, timber); // the beam along the posts
+    const P = (u, d, z) => { const q = F.at(u, d); return w3(q[0], q[1], z); };
+    geo.quad(P(-0.2, 0, zHi), P(F.len + 0.2, 0, zHi), P(F.len + 0.2, D + 0.2, zLo), P(-0.2, D + 0.2, zLo), tile);
+    geo.quad(P(-0.2, 0, zHi - 0.06), P(-0.2, D + 0.2, zLo - 0.06), P(F.len + 0.2, D + 0.2, zLo - 0.06), P(F.len + 0.2, 0, zHi - 0.06), shadeRgb(timber, 1.2)); // the soffit boards
+    for (let u = 0.6; u < F.len; u += 1.2) { beam(geo, [F.at(u, 0)[0], F.at(u, 0)[1], zHi + 0.03], [F.at(u, D + 0.2)[0], F.at(u, D + 0.2)[1], zLo + 0.03], 0.07, 0.05, col(0xe8e4dc)); } // white mortar ribs
+    cityRec({ k: 'amahaji', a: F.at(0, 0), b: F.at(F.len, 0), d: D, zHi, zLo, n: [F.nx, F.ny] });
+  }
+  // A pottery's climbing kiln (feature 'climbing-kiln'): a row of chambers stepping up the yard
+  // behind the workshop from a firebox at the bottom to a chimney at the top, each chamber a low brick
+  // vault under its own little red-tile roof.
+  V3.climbingKiln = function (b) {
+    const r = b && b.resolved;
+    if (!r || !r.footprint || !(r.features || []).includes('climbing-kiln')) return null;
+    const fp = ccw(r.footprint), fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return null;
+    const bi = (fi + 2) % fp.length, p = fp[bi], q = fp[(bi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 5) return null;
+    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx;
+    const at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d], u = len / 2, n = 5, cl = 1.5, w = 1.6;
+    return { at, u, n, cl, w, nx, ny, tx, ty, quad: [at(u - w, 0.3), at(u + w, 0.3), at(u + w, 0.6 + n * cl + 1.2), at(u - w, 0.6 + n * cl + 1.2)] };
+  };
+  function climbingKiln(geo, b, r, fp, zG) {
+    const K = V3.climbingKiln(b);
+    if (!K) return;
+    const brick = col(0x9a5a3a), tile = col(0xb5482f), dark = col(0x2a2420), ang = Math.atan2(-K.ny, K.nx);
+    const box = (d, z, hd, hz, hw, k) => { const c = K.at(K.u, d); geo.box(c[0], z, -c[1], hd, hz, hw, ang, k); };
+    for (let i = 0; i < K.n; i++) {
+      const d = 0.6 + K.cl * (i + 0.5), z = zG + i * 0.35;
+      box(d, z + 0.6, K.cl / 2 - 0.04, 0.6, K.w / 2, brick); // the chamber
+      box(d, z + 1.32, K.cl / 2 + 0.05, 0.12, K.w / 2 + 0.25, tile); // its roof
+      box(d - K.cl / 2 + 0.3, z + 0.35, 0.2, 0.3, K.w / 2 + 0.01, dark); // a stoking hole in the side
+    }
+    box(0.4, zG + 0.45, 0.3, 0.45, K.w / 2 - 0.1, brick); // the firebox
+    const top = 0.6 + K.n * K.cl + 0.4;
+    box(top, zG + K.n * 0.35 + 1.6, 0.35, 1.6, 0.35, brick); // the chimney
+  }
+  // A bar's neon (feature 'neon', the base towns' gate streets): a dark board over the ground floor
+  // with bright tubes on it, an outline and strokes like lettering, and beside the door the small
+  // square licence placard the bars and restaurants carried (blue for a bar, red for a restaurant)
+  const NEON = [0xff4fa8, 0x3ae8f0, 0xf8e040, 0x7aff6a, 0xff6a3a, 0xc86aff];
+  const neons = new Map(); // building id -> its neon board {w, h, z} (V3.neons: tests)
+  V3.neons = () => [...neons.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
+  function neonSign(geo, wins, b, r, fp, z0, fh) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi), rng = B.rng(b.seed, 'neon');
+    if (F.len < 4) return;
+    const face = (u, d, z, w, h, k, frame) => { const c = F.at(u, d); wins.push({ x: c[0], y: c[1], z, w, h, nx: F.nx, ny: F.ny, k: col(k), frame: col(frame), solid: true, role: 3 }); };
+    const w = Math.min(F.len - 1.2, 2.6 + rng() * 2.6), h = 0.9 + rng() * 0.4, u = F.len / 2 + (rng() - 0.5) * (F.len - w - 1.2) * 0.6;
+    const zc = z0 + Math.min(fh, 3.6) + h / 2 + 0.05, kA = NEON[Math.floor(rng() * NEON.length)], kB = NEON[Math.floor(rng() * NEON.length)];
+    F.box(u, 0.12, zc, w / 2 + 0.08, h / 2 + 0.08, 0.12, col(0x15161a)); // the board
+    for (const sd of [-1, 1]) F.box(u + sd * (w / 2 - 0.3), 0.15, zc, 0.04, 0.04, 0.15, col(0x3a3d42)); // (its standoff brackets)
+    // (a tube: a straight run along the face, upright, level or slanting, standing 0.3 m out)
+    const tube = (u0, z0t, u1, z1t, k) => {
+      const kk = col(k), du = u1 - u0, dz = z1t - z0t;
+      if (Math.abs(du) < 0.01) return F.box(u0, 0.3, (z0t + z1t) / 2, 0.03, Math.abs(dz) / 2 + 0.03, 0.03, kk);
+      if (Math.abs(dz) < 0.01) return F.box((u0 + u1) / 2, 0.3, z0t, Math.abs(du) / 2 + 0.03, 0.03, 0.03, kk);
+      const n = Math.max(2, Math.round(Math.hypot(du, dz) / 0.06));
+      for (let i = 0; i < n; i++) F.box(u0 + (du * (i + 0.5)) / n, 0.3, z0t + (dz * (i + 0.5)) / n, Math.abs(du) / n / 2 + 0.03, Math.abs(dz) / n / 2 + 0.03, 0.03, kk);
+    };
+    const L = u - w / 2 + 0.12, R = u + w / 2 - 0.12, T = zc + h / 2 - 0.12, Bt = zc - h / 2 + 0.12;
+    tube(L, Bt, R, Bt, kA); tube(L, T, R, T, kA); tube(L, Bt, L, T, kA); tube(R, Bt, R, T, kA); // the outline
+    // the lettering: a run of strokes, each glyph two or three tubes
+    const n = Math.max(3, Math.floor((R - L - 0.3) / 0.42));
+    for (let i = 0; i < n; i++) {
+      const g0 = L + 0.2 + i * ((R - L - 0.4) / n), g1 = g0 + ((R - L - 0.4) / n) * 0.7, gl = Bt + 0.12, gt = T - 0.12, gm = (gl + gt) / 2;
+      tube(g0, gl, g0, gt, kB);
+      const k2 = Math.floor(rng() * 4);
+      if (k2 === 0) tube(g0, gt, g1, gt, kB), tube(g0, gm, g1, gm, kB);
+      else if (k2 === 1) tube(g0, gl, g1, gl, kB), tube(g1, gl, g1, gt, kB);
+      else if (k2 === 2) tube(g0, gt, g1, gl, kB);
+      else tube(g0, gm, g1, gt, kB), tube(g1, gl, g1, gt, kB);
+    }
+    // the licence placard beside the door (the door is in the middle of the shopfront, or the end)
+    const dr = (V3.doors ? V3.doors(b) : []).find((d) => d.nx * F.nx + d.ny * F.ny > 0.7), du = dr ? (dr.x - F.p[0]) * F.tx + (dr.y - F.p[1]) * F.ty : F.len / 2;
+    const pu = U.clamp(du + (du < F.len / 2 ? 1.0 : -1.0), 0.4, F.len - 0.4), pk = B.character(B.type(b.buildingType)) === 'restaurant' && rng() < 0.6 ? 0xc8302a : 0x2a5ab0;
+    face(pu, 0.04, z0 + 1.85, 0.42, 0.42, pk, 0xf4f2ea);
+    neons.set(b.id, { w, h, z: zc, placard: pk });
+    cityRec({ k: 'neon', a: F.at(u - w / 2, 0.2), b: F.at(u + w / 2, 0.2), z0: zc - h / 2, z1: zc + h / 2, n: [F.nx, F.ny] });
+  }
+  // A fuel depot's storage tanks (feature 'storage-tanks'): two to six round steel tanks with
+  // shallow cone roofs, a spiral stair up the side of each, standing in a bunded yard (a low
+  // concrete wall round them) behind the office on its lot. (Laid out in the lot's frame, so they
+  // stay on the lot; trees keep off the bund: treegen.)
+  V3.storageTanks = function (b) {
+    const r = b && b.resolved;
+    if (!r || !r.footprint || !(r.features || []).includes('storage-tanks')) return null;
+    const lot = D.get('lots', b.lot);
+    if (!lot || !lot.front || lot.front.length < 2) return null;
+    const { local, world, ext } = B.frontFrame(lot), be = ext(r.footprint), le = ext(lot.polygon);
+    const u0 = le.u0 + 3, u1 = le.u1 - 3, v0 = be.v1 + 4, v1 = le.v1 - 3, W = u1 - u0, Dp = v1 - v0;
+    if (W < 12 || Dp < 12) return null;
+    const rng = B.rng(b.seed, 'storage-tanks'), Dm = Math.min(16, Dp - 2, 9 + rng() * 6), n = Math.max(1, Math.min(4, Math.floor((W + 3) / (Dm + 3))));
+    const rows = Dp >= 2 * Dm + 5 ? 2 : 1, tanks = [], gap = (W - n * Dm) / (n + 1);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+      const c = world(u0 + gap + Dm / 2 + i * (Dm + gap), v0 + 1 + Dm / 2 + j * (Dm + 3));
+      tanks.push({ x: c[0], y: c[1], r: Dm / 2, h: 8 + rng() * 5 });
+    }
+    const bund = [world(u0, v0), world(u1, v0), world(u1, v0 + 2 + rows * Dm + (rows - 1) * 3), world(u0, v0 + 2 + rows * Dm + (rows - 1) * 3)];
+    return { tanks, bund };
+  };
+  function storageTanks(geo, b) {
+    const S = V3.storageTanks(b);
+    if (!S) return;
+    const steel = col(0xe8e8e4), band = col(0xb8bcc0), concrete = col(0xb5b1a8), rail = col(0xd8a830);
+    const zs = S.bund.map((q) => meshGroundAt(q[0], q[1])), zb = Math.min(...zs);
+    for (let i = 0; i < 4; i++) {
+      const p = S.bund[i], q = S.bund[(i + 1) % 4], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      geo.box((p[0] + q[0]) / 2, zb + 0.4, -(p[1] + q[1]) / 2, l / 2 + 0.15, 0.9, 0.15, -Math.atan2(q[1] - p[1], q[0] - p[0]), concrete); // the bund wall
+    }
+    for (const t of S.tanks) {
+      const z0 = meshGroundAt(t.x, t.y) - 0.1;
+      cyl(geo, t.x, t.y, z0, z0 + 0.4, t.r + 0.3, 24, concrete); // its ring footing
+      cyl(geo, t.x, t.y, z0 + 0.4, z0 + t.h, t.r, 24, steel);
+      if (!lowDetail) for (let k = 1; k < 4; k++) cyl(geo, t.x, t.y, z0 + (t.h * k) / 4 - 0.06, z0 + (t.h * k) / 4 + 0.06, t.r + 0.03, 24, band);
+      lathe(geo, t.x, t.y, [[z0 + t.h, t.r + 0.05], [z0 + t.h + t.r * 0.18, 0.5], [z0 + t.h + t.r * 0.18 + 0.1, 0]], 24, steel); // the cone roof
+      // the stair: a run of steps winding up a quarter of the way round, a rail round the roof edge
+      if (!lowDetail) {
+        const a0 = Math.atan2(S.bund[0][1] - t.y, S.bund[0][0] - t.x), m = Math.max(8, Math.round(t.h / 0.6));
+        for (let k = 0; k < m; k++) {
+          const a = a0 + (k / m) * Math.PI * 0.6, z = z0 + 0.4 + ((t.h - 0.4) * k) / m, rr = t.r + 0.45;
+          geo.box(t.x + Math.cos(a) * rr, z, -(t.y + Math.sin(a) * rr), 0.45, 0.04, 0.3, -a + Math.PI / 2, rail);
+        }
+      }
+    }
+  }
+
   V3.outsideStair = function (b) {
     const r = b && b.resolved;
     if (!r || !r.footprint || r.footprint.length < 3 || !(r.features || []).includes('outside-stair') || !(r.floors >= 2)) return null;
@@ -7718,12 +7865,15 @@
     gajumaru: { trunk: 0.6, h: 0.8, w: 1.5 },
     'ryukyu-pine': { trunk: 1.2, h: 0.45, w: 1.5 },
     cycad: { trunk: 0.25, h: 0.9, w: 1.0 },
+    // the villages: a fukugi a tall narrow dense column; a pandanus a low spiky rosette (drawn as a palm)
+    fukugi: { trunk: 0.45, h: 1.6, w: 0.55 },
+    pandanus: { trunk: 0.45, h: 0.8, w: 1.0 },
   };
   // The widest a tree's crown is drawn, half of it, in metres (crownW below at its widest: an oak's
   // 1.12, the hv spread's 1.08): yard trees keep this much clear of the lot line and the walls.
   V3.crownRadius = (t) => ((TREE_FORM[t.species] || {}).w || 1) * Tr.species(t.species).crown * (t.scale || 1) * 1.12 * 1.08 / 2;
 
-  const PALMS = new Set(['palm', 'fan-palm', 'queen-palm', 'coconut-palm', 'cycad']);
+  const PALMS = new Set(['palm', 'fan-palm', 'queen-palm', 'coconut-palm', 'cycad', 'pandanus']);
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
   let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)
@@ -8571,6 +8721,16 @@
             continue;
           }
           if (p.t === 'bush') { ball(p.u, p.v, p.r, p.h, col(hex(p.color)), p.shape === 'cone'); continue; }
+          if (p.t === 'pool') {
+            // a swimming pool: level at its highest corner, a pale coping round it, the water inset
+            const cs = [[p.u0, p.v0], [p.u1, p.v0], [p.u1, p.v1], [p.u0, p.v1]], zs = cs.map(([pu, pv]) => gz(pu, pv)), zt = Math.max(...zs) + 0.14, zl = Math.min(...zs) - 0.1;
+            const a0 = at(0, 0), a1 = at(1, 0), pang = Math.atan2(-(a1[1] - a0[1]), a1[0] - a0[0]), c = at((p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2);
+            solid.box(c[0], (zt + zl) / 2, -c[1], (p.u1 - p.u0) / 2 + 0.45, (zt - zl) / 2, (p.v1 - p.v0) / 2 + 0.45, pang, col(0xe4e0d6));
+            const W = (pu, pv) => { const q = at(pu, pv); return w3(q[0], q[1], zt + 0.01); };
+            flat.quad(W(p.u0, p.v0), W(p.u1, p.v0), W(p.u1, p.v1), W(p.u0, p.v1), col(0x3fa8d8));
+            flat.quad(W(p.u0, p.v1), W(p.u1, p.v1), W(p.u1, p.v0), W(p.u0, p.v0), col(0x3fa8d8));
+            continue;
+          }
           // furniture: everything of one piece stands on one base, the deck's boards or the paving
           // at its middle; legs run a little below it so they meet a sloping patio
           const dk = decks.find((d) => onRc(d.rc, p.u, p.v));
@@ -8771,6 +8931,21 @@
               put(solid, p.u + sd * (p.w / 4), p.v - p.d / 2 - 0.006, p.w / 4 - 0.025, 0.006, 0.14, p.h - 0.1, dk, null, base);
               put(solid, p.u + sd * 0.07, p.v - p.d / 2 - 0.02, 0.012, 0.012, p.h * 0.45, p.h * 0.6, col(0x3a3b3d), null, base);
             }
+          } else if (p.t === 'toora') {
+            // a village kitchen house: dark timber walls on a coral-stone footing, a sliding door and
+            // a window toward the main house, a low red-tile hip with white mortar along its hips
+            const wood = col(0x5a4636), stone = col(0xcfc6ae), dk = col(0x2a2420), tileK = col(0xb5482f), mortar = col(0xe8e4dc), z0 = lowAt(p.u, p.v, Math.max(p.w, p.d) / 2) - 0.05;
+            put(solid, p.u, p.v, p.w / 2, p.d / 2, 0, 0.45, stone, null, z0);
+            put(solid, p.u, p.v, p.w / 2 - 0.05, p.d / 2 - 0.05, 0.45, p.h, wood, null, z0);
+            put(solid, p.u - p.w / 4, p.v - p.d / 2 - 0.02, 0.6, 0.03, 0.5, 2.2, dk, null, z0); // the sliding door
+            put(solid, p.u + p.w / 4, p.v - p.d / 2 - 0.02, 0.45, 0.03, 1.2, 1.9, col(0x3a4652), null, z0); // a window
+            const ze = z0 + p.h, rise = 1.0, eu = p.w / 2 + 0.5, ev = p.d / 2 + 0.5, rv = ev - eu, R = (pu, pv, z) => { const q = at(pu, pv); return w3(q[0], q[1], z); };
+            // the hip: a ridge along v, two long slopes and two triangular ends
+            for (const su of [-1, 1]) panel(R(p.u + su * eu, p.v - ev, ze - 0.05), R(p.u + su * eu, p.v + ev, ze - 0.05), R(p.u, p.v + rv, ze + rise), R(p.u, p.v - rv, ze + rise), tileK);
+            for (const sv of [-1, 1]) panel(R(p.u - eu, p.v + sv * ev, ze - 0.05), R(p.u + eu, p.v + sv * ev, ze - 0.05), R(p.u, p.v + sv * rv, ze + rise), R(p.u, p.v + sv * rv, ze + rise), tileK);
+            const hip = (a0, a1) => { const q0 = at(a0[0], a0[1]), q1 = at(a1[0], a1[1]); beam(solid, [q0[0], q0[1], a0[2] + 0.04], [q1[0], q1[1], a1[2] + 0.04], 0.1, 0.07, mortar); };
+            hip([p.u, p.v - rv, ze + rise], [p.u, p.v + rv, ze + rise]);
+            for (const su of [-1, 1]) for (const sv of [-1, 1]) hip([p.u + su * eu, p.v + sv * ev, ze - 0.05], [p.u, p.v + sv * rv, ze + rise]);
           } else if (p.t === 'kura') {
             // a merchant's storehouse: thick white plaster walls on a footing of dark tiles to waist
             // height, a band between the storeys, a heavy dark door with a deep frame on the face toward
@@ -10421,6 +10596,7 @@
         st.beds++;
       }
       if (L.kind === 'cemetery') cemeteryPieces(geo, L, st);
+      if (L.kind === 'tombs') okinawaTombs(geo, L, st);
       // the statue: a rider on a horse in bronze on a granite plinth, facing down the path
       if (L.statue) {
         const [sx, sy] = L.statue.c, [dx, dy] = L.statue.dir, nx = -dy, ny = dx, ang = Math.atan2(-dy, dx), zs = meshGroundAt(sx, sy);
@@ -10444,6 +10620,68 @@
       }
     }
   }
+  // Okinawan family tombs (parks.js 'tombs'): the forecourt levelled at the door's ground and paved,
+  // low stone walls round it with a gap in the front, the tomb's front wall with an arched stone
+  // door slab, and behind it either a turtleback (a low body under a curved shell) or a gabled
+  // vault house; all in weathered grey-white stone, an incense stone before the door.
+  function okinawaTombs(geo, L, st) {
+    for (const k of ['okTombs', 'turtle', 'gable', 'forecourts']) st[k] = st[k] || 0; // (summed over the parks)
+    const STONE = [0xd2cdc2, 0xc4bfb3, 0xb5b0a4, 0xcbc4b4].map(col), door = col(0x8a8478), pave = col(0xd6cfbc), dark = col(0x6e6a62);
+    const dsided = (a, b, c, d, k) => { geo.quad(a, b, c, d, k); geo.quad(a, d, c, b, k); };
+    for (const t of L.okTombs) {
+      const rng = U.mulberry32(t.seed), [cx, cy] = t.c, [fx, fy] = t.face, tx = -fy, ty = fx, ang = Math.atan2(-ty, tx);
+      const at = (u, v) => [cx + tx * u + fx * v, cy + ty * u + fy * v];
+      const box = (u, v, z0, z1, hu, hv, k) => { const p = at(u, v); geo.box(p[0], (z0 + z1) / 2, -p[1], hu, (z1 - z0) / 2, hv, ang, k); };
+      const stone = STONE[Math.floor(rng() * STONE.length)], hw = t.w / 2, d = t.d, fc = t.fc;
+      const gs = t.foot.map((q) => meshGroundAt(q[0], q[1])), zLow = Math.min(...gs) - 0.3;
+      const zF = meshGroundAt(...at(0, fc * 0.5)); // (the forecourt's level)
+      // the forecourt: a paved platform, walls 1 m over it round three sides, a gap in the front
+      box(0, fc / 2, zLow, zF + 0.06, hw + 0.3, fc / 2, pave);
+      const wh = zF + 0.95 + rng() * 0.25, gap = 0.8;
+      for (const s of [-1, 1]) {
+        box(s * hw, fc / 2, zLow, wh, 0.25, fc / 2, stone); // the side walls
+        box(s * (hw + gap) / 2, fc - 0.25, zLow, wh, (hw - gap) / 2, 0.25, stone); // the front wall each side of the gap
+        if (!lowDetail) box(s * hw, fc / 2, wh, wh + 0.06, 0.3, fc / 2 + 0.04, shadeRgb(stone, 1.06)); // copings
+      }
+      st.forecourts++;
+      // the front wall of the tomb, across the whole width, and the arched door slab in its middle
+      const zT = zF + t.h * (t.kind === 'turtle' ? 0.72 : 0.85);
+      box(0, -0.25, zLow, zT, hw + 0.3, 0.3, stone);
+      if (t.kind === 'turtle') box(0, -0.25, zT, zT + 0.35, hw * 0.45, 0.3, stone); // (the brow over the door, the shell's front)
+      box(0, 0.07, zF + 0.06, zF + 1.0, 0.5, 0.04, door);
+      box(0, 0.07, zF + 1.0, zF + 1.18, 0.38, 0.04, door); // (the arch, stepped)
+      box(0, 0.07, zF + 1.18, zF + 1.28, 0.22, 0.04, door);
+      box(0, 1.1, zF + 0.06, zF + 0.36, 0.3, 0.2, dark); // the incense stone
+      // the body behind
+      const zB = Math.max(zF + 0.9, ...[at(-hw, -d), at(hw, -d)].map((q) => meshGroundAt(q[0], q[1]) + 0.4));
+      if (t.kind === 'turtle') {
+        const a = hw - 0.4, b = (d - 0.6) / 2, vc = -0.55 - b, hs = Math.max(0.9, zF + t.h - zB);
+        box(0, vc, zLow, zB, a + 0.2, b + 0.2, stone); // the base round the shell
+        // the shell: a half ellipsoid over the vault, rings out from the crown
+        const NR = lowDetail ? 4 : 7, NT = lowDetail ? 12 : 22, pt = (r, k) => {
+          const th = (k / NT) * Math.PI * 2, p = at(Math.cos(th) * a * r, vc + Math.sin(th) * b * r);
+          return w3(p[0], p[1], zB + hs * Math.sqrt(Math.max(0, 1 - r * r)));
+        };
+        for (let i = 0; i < NR; i++) for (let k = 0; k < NT; k++) {
+          const r0 = i / NR, r1 = (i + 1) / NR, sh = shadeRgb(stone, 1.04 - 0.08 * r1);
+          dsided(pt(r0, k), pt(r1, k), pt(r1, k + 1), pt(r0, k + 1), sh);
+        }
+        st.turtle++;
+      } else {
+        // a gabled vault house: walls to the eaves, the ridge running back from the front
+        const zE = zF + t.h * 0.85, zR = zF + t.h + 0.6, v0 = -0.55, v1 = -d;
+        box(0, (v0 + v1) / 2, zLow, zE, hw - 0.2, (v0 - v1) / 2, stone);
+        const P = (u, v, z) => { const p = at(u, v); return w3(p[0], p[1], z); };
+        const e = hw;
+        dsided(P(-e, v0 + 0.25, zE), P(0, v0 + 0.25, zR), P(0, v1 - 0.15, zR), P(-e, v1 - 0.15, zE), shadeRgb(stone, 0.95));
+        dsided(P(e, v0 + 0.25, zE), P(e, v1 - 0.15, zE), P(0, v1 - 0.15, zR), P(0, v0 + 0.25, zR), shadeRgb(stone, 0.95));
+        for (const v of [v0 + 0.25, v1 - 0.15]) { geo.tri(P(-e, v, zE), P(e, v, zE), P(0, v, zR), stone); geo.tri(P(e, v, zE), P(-e, v, zE), P(0, v, zR), stone); }
+        st.gable++;
+      }
+      st.okTombs++;
+    }
+  }
+
   // A New Orleans cemetery (parks.js cemetery layout): the tombs, the gate, and the tablets of the
   // wall vaults on the inner face of the walls (the walls themselves are fences, style 'oven-wall').
   function cemeteryPieces(geo, L, st) {
@@ -11030,6 +11268,13 @@
             beam(A, B, h, 0.04, 0.04, steel);
             post(A, 0.03, h + 0.04, steel);
             mesh.quad(at(A, B, 0, 0, 0.04), at(A, B, 1, 0, 0.04), at(A, B, 1, 0, h), at(A, B, 0, 0, h), k);
+            if (t.outrigger) {
+              // (a base fence: the arm leaning out at each post, three strands of barbed wire along them)
+              const X = (P0, off, hgt) => [P0.x + nx * off, P0.y + ny * off, P0.z + hgt];
+              beam3(X(A, 0, h), X(A, 0.42, h + 0.42), 0.035, 0.035, steel);
+              if (s === f.points.length - 2 && i === n - 1) beam3(X(B, 0, h), X(B, 0.42, h + 0.42), 0.035, 0.035, steel);
+              for (const o of [0.14, 0.28, 0.42]) beam3(X(A, o, h + o), X(B, o, h + o), 0.014, 0.014, col(0x5c6166));
+            }
           } else if (t.kind === 'alu') {
             // flat slats on edge, 0.07 m wide with 0.035 m gaps, between a broad top rail and a
             // bottom rail; square posts a shade darker

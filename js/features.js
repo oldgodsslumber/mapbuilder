@@ -249,7 +249,7 @@
     let made = 0;
     for (const seg of D.list(R.SEGS)) {
       const t = R.type(seg);
-      if (t.divided || t.service || t.surface === 'dirt') continue;
+      if (t.divided || t.service || t.surface === 'dirt' || t.surface === 'coral-sand') continue;
       const g = R.geo(seg);
       if (g.len < 16 || !G.boxOverlap(G.boxOf(g.poly, 1), boxOf(f))) continue;
       for (let i = 0; i < f.points.length - 1; i++) {

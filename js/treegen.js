@@ -75,6 +75,10 @@
     { id: 'gajumaru', name: 'Banyan (gajumaru)', color: '#3a6f3f', crown: 6 },
     { id: 'ryukyu-pine', name: 'Ryukyu pine', color: '#3a5f3a', crown: 4.5 },
     { id: 'cycad', name: 'Cycad (sotetsu)', color: '#4f7a3a', crown: 1.6 },
+    // the villages (phase 4): the fukugi, a tall narrow dark evergreen planted in rows inside every
+    // compound wall against the typhoons; the pandanus (screw pine) at the beach on its stilt roots
+    { id: 'fukugi', name: 'Fukugi (windbreak tree)', color: '#2f5a34', crown: 3.2 },
+    { id: 'pandanus', name: 'Pandanus (screw pine)', color: '#5f8a45', crown: 2.6 },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },
@@ -387,8 +391,38 @@
       // (Okinawa: an open stair up the front corner and a water tank out back count as walls)
       const ost = MB.view3d && MB.view3d.outsideStair ? MB.view3d.outsideStair(b) : null, stairRing = ost ? [...ost.quad, ost.quad[0]] : null;
       const gtk = MB.view3d && MB.view3d.groundTank ? MB.view3d.groundTank(b) : null;
+      // (a fuel depot's tank yard, its bund wall counting as a wall too)
+      const stk = MB.view3d && MB.view3d.storageTanks ? MB.view3d.storageTanks(b) : null, bundRing = stk ? [...stk.bund, stk.bund[0]] : null;
       const room = (x, y) => Math.min(G.nearestOnPoly(ring, x, y).d, foot ? G.nearestOnPoly(foot, x, y).d / 0.8 : Infinity, garageRing ? G.nearestOnPoly(garageRing, x, y).d / 0.8 : Infinity,
-        stairRing ? (G.pointInPoly(ost.quad, x, y) ? 0 : G.nearestOnPoly(stairRing, x, y).d / 0.8) : Infinity, gtk ? Math.max(0, Math.hypot(x - gtk.x, y - gtk.y) - gtk.r) / 0.8 : Infinity);
+        stairRing ? (G.pointInPoly(ost.quad, x, y) ? 0 : G.nearestOnPoly(stairRing, x, y).d / 0.8) : Infinity, gtk ? Math.max(0, Math.hypot(x - gtk.x, y - gtk.y) - gtk.r) / 0.8 : Infinity,
+        bundRing ? (G.pointInPoly(stk.bund, x, y) ? 0 : G.nearestOnPoly(bundRing, x, y).d / 0.8) : Infinity);
+      // a village compound's windbreak (biome.windbreak {species, share, spacing}): a row of fukugi
+      // inside the side and back walls, each crown inside the lot, clear of the house and paving
+      const wb = !pad && B.biome(r.biome).windbreak;
+      if (wb && U.mulberry32(B.hash('windbreak|' + b.seed + '|' + b.lot))() < (wb.share == null ? 1 : wb.share)) {
+        const wr = U.mulberry32(B.hash('windbreak-row|' + b.seed + '|' + b.lot)), sp = wb.spacing || 2.5, poly = lot.polygon, fr = lot.front && lot.front.length === 2 ? lot.front : null;
+        const isFront = (a, c) => fr && [a, c].every((q) => fr.some((f) => Math.hypot(f[0] - q[0], f[1] - q[1]) < 0.6));
+        let k = 0;
+        for (let e = 0; e < poly.length; e++) {
+          const a = poly[e], c = poly[(e + 1) % poly.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+          if (L < sp || isFront(a, c)) continue;
+          const tx = (c[0] - a[0]) / L, ty = (c[1] - a[1]) / L;
+          for (let u = sp / 2; u < L - sp / 4; u += sp) {
+            const t = tree(0, 0, wb.species || 'fukugi', wr, 'lot', lot.id, 500 + k++);
+            t.scale = Math.round((0.85 + wr() * 0.25) * 100) / 100;
+            const R0 = crownR(t) + 0.15;
+            // (inward: whichever side of the edge is in the lot)
+            let x = a[0] + tx * u - ty * R0, y = a[1] + ty * u + tx * R0;
+            if (!G.pointInPoly(poly, x, y)) { x = a[0] + tx * u + ty * R0; y = a[1] + ty * u - tx * R0; }
+            if (!G.pointInPoly(poly, x, y) || clear.some((s) => P.inShape(s, x, y))) continue;
+            if (room(x, y) < R0 - 0.1 || out.some((q) => Math.hypot(q.x - x, q.y - y) < sp * 0.8)) continue;
+            if (wet(x, y) || MB.areas.hit('surfaces', x, y)) continue;
+            t.x = U.r2(x);
+            t.y = U.r2(y);
+            out.push(t);
+          }
+        }
+      }
       for (let i = 0, tries = 0; i < want && tries < want * 14; tries++) {
         const [x, y] = spot();
         if (!inYard(x, y) || clear.some((s) => P.inShape(s, x, y))) continue;

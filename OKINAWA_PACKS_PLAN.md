@@ -12,7 +12,7 @@ the base towns, with 1960s "foreign houses" on lawns, bar streets with English s
 hotels. All of it uses Japanese planning rules and road furniture, and the traffic drives on the
 **left**.
 
-Status: **phases 1-3 built** (2026-12-16; the monorail: tests/okinawa-monorail.mjs, no save version needed (a new rail type); save version 77: Naha City & Arcades, tests/okinawa-naha.mjs; save version 76: Okinawa Concrete Towns, tests/okinawa-packs.mjs; the gajumaru's aerial roots, the close-level tanks and shisa come in phase 7). Plan written 2026-12-15. Written alongside TOKYO_PACKS_PLAN.md. Items marked
+Status: **phases 1-5 built** (2026-12-16; save version 79: Base Towns & Resort Coast, tests/okinawa-coast.mjs (no US-plated cars: number plates are not modelled); save version 78: Ryukyu Villages, tests/okinawa-village.mjs, and the tomb park layout, tests/okinawa-tombs.mjs; the monorail: tests/okinawa-monorail.mjs, no save version needed (a new rail type); save version 77: Naha City & Arcades, tests/okinawa-naha.mjs; save version 76: Okinawa Concrete Towns, tests/okinawa-packs.mjs; the gajumaru's aerial roots, the close-level tanks and shisa come in phase 7). Plan written 2026-12-15. Written alongside TOKYO_PACKS_PLAN.md. Items marked
 **(shared with Tokyo)** are Japan-wide engine work that both plans need. They are listed here so
 this plan is complete, and the two plans settle who builds them before either starts. Generic
 throughout: no real buildings, no businesses. Places are named only as research references.

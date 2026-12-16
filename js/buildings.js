@@ -208,7 +208,7 @@
     if (room < 34) return;
     const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
     const rect = (u0, u1, v0, v1) => ccwRing(P.round([f.world(u0, v0), f.world(u1, v0), f.world(u1, v1), f.world(u0, v1)]));
-    const ch = B.character(type), hasBarn = ch !== 'haybarn' && ch !== 'treefarm';
+    const ch = B.character(type), hasBarn = ch !== 'haybarn' && ch !== 'treefarm' && ch !== 'canefield';
     const near = side > 0 ? be.u1 : be.u0, at = (d) => near + side * d; // d metres out from the stand's side
     const secs = [];
     const add = (id, name, poly, o) => {
@@ -1545,7 +1545,7 @@
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
   const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'northeast-colonial-shop': 'shop', 'northeast-colonial-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
-  B.PADS = ['strip', 'plaza', 'mall', 'apartments', 'townhomes', 'walkup', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'bigbox', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse']; // on a paved lot of their own (furniture.js F.pad)
+  B.PADS = ['strip', 'plaza', 'mall', 'apartments', 'townhomes', 'walkup', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'bigbox', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse', 'carlot']; // on a paved lot of their own (furniture.js F.pad)
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
@@ -1597,6 +1597,12 @@
     fashion: [['#2a2c30', '#f4f2ea', '#2a2c30'], ['#f4f2ea', '#2a2c30', '#c8a0a0']],
     // Okinawa: the soba shop's white board with indigo letters and a red mark
     soba: [['#f2efe6', '#24407a', '#c8302a'], ['#24407a', '#f2efe6', '#24407a']],
+    // Okinawa's base towns: English boards on the gate streets, the bars' dark with bright letters
+    bar: [['#1a1c22', '#ff4fa8', '#2a5ab0'], ['#2a5ab0', '#f4f2ea', '#1a1c22'], ['#1a1c22', '#3ae8f0', '#c8302a']],
+    diner: [['#c8302a', '#f4f2ea', '#f0c020'], ['#f4f2ea', '#c8302a', '#2a5ab0'], ['#2a8a8a', '#f4f2ea', '#c8302a']],
+    tattoo: [['#1a1c22', '#e8dcc0', '#8a2a20'], ['#1a1c22', '#c8302a', '#1a1c22']],
+    surplus: [['#4a5a3a', '#e8dcc0', '#4a5a3a'], ['#e8dcc0', '#3a4a2a', '#3a4a2a']],
+    dive: [['#1a7ab0', '#f4f2ea', '#f0c020'], ['#f4f2ea', '#1a7ab0', '#1a7ab0']],
   };
   B.tradeSign = (b, trade, k) => {
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
@@ -1606,7 +1612,7 @@
   // The northeast packs' farms, on inland low industrial lots: a farm stand or barn by the road with
   // its crop behind (furniture.js farmyard): apple trees, pumpkins, Christmas trees, blueberries,
   // a nursery's greenhouses and potted shrubs, a hay field with round bales.
-  B.FARMS = ['orchard', 'pumpkins', 'treefarm', 'berries', 'nursery', 'haybarn', 'ranch', 'duderanch'];
+  B.FARMS = ['orchard', 'pumpkins', 'treefarm', 'berries', 'nursery', 'haybarn', 'ranch', 'duderanch', 'canefield'];
   B.RANCHES = ['ranch', 'duderanch']; // the West's: log buildings, pasture and hay, buck-and-rail fences
   B.WORKS = ['warehouse', 'workshop', 'fishhouse', 'factory', ...B.BOATS, ...B.FARMS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
@@ -1927,6 +1933,14 @@
     if (od.outsideStair && r.floors >= 2 && roll('outside-stair') < od.outsideStair) feats.push('outside-stair');
     // a main street's canopy: a concrete slab cantilevered out over the pavement at the first floor
     if (od.sidewalkCanopy && r.floors >= 2 && roll('sidewalk-canopy') < od.sidewalkCanopy) feats.push('sidewalk-canopy');
+    // the villages (phase 4): the amahaji, a deep tiled eave on posts along the front of a one- or
+    // two-storey house; a pottery's climbing kiln stepping up behind its workshop
+    if (od.amahaji && r.floors <= 2 && roll('amahaji') < od.amahaji) feats.push('amahaji');
+    if (od.climbingKiln && roll('climbing-kiln') < od.climbingKiln) feats.push('climbing-kiln');
+    // the base towns (phase 5): a bar's neon sign over the door with its licence placard; a fuel
+    // depot's storage tanks inside a bund on the lot behind the office
+    if (od.neon && roll('neon') < od.neon) feats.push('neon');
+    if (od.storageTanks && roll('storage-tanks') < od.storageTanks) feats.push('storage-tanks');
     // New Orleans iron: a roofed gallery over the sidewalk on iron columns at the kerb, one deck or
     // two (type.ironGallery 'single' | 'double', odds.ironGallery how often: r.galleryDecks), or else
     // a shallow iron balcony across the front at the second floor (odds.ironBalcony)
@@ -1982,7 +1996,7 @@
     else if (ch === 'hotel') feats.push(!type.streetWall && !type.flush && ((type.setbacks && type.setbacks.front) || 0) + (r.setback || 0) >= 8 ? 'porte-cochere' : 'roof-sign');
     else if (ch === 'warehouse' || ch === 'workshop') feats.push('loading-doors');
     else if (ch === 'fishhouse') feats.push('loading-doors', 'blade-sign'); // a lobster pound, a bait shop: its sign by the door
-    else if (ch === 'haybarn' || ch === 'treefarm') feats.push('loading-doors'); // a barn's big doors
+    else if (ch === 'haybarn' || ch === 'treefarm' || ch === 'canefield') feats.push('loading-doors'); // a barn's big doors
     else if (B.FARMS.includes(ch)) feats.push('blade-sign'); // a farm stand: its sign by the door
     else if (ch === 'factory') {
       feats.push('loading-doors');

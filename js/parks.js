@@ -14,12 +14,16 @@
 //   of burial niches) round the block with one gate in the middle of its longest side; inside, on
 //   crushed shell, rows of family tombs back to back facing narrow aisles, a few society tombs,
 //   low coping graves; a main avenue in from the gate and a cross avenue. No trees.
+//   'tombs': Okinawan hillside family tombs (OKINAWA_PACKS_PLAN.md). Turtleback tombs
+//   (kamekobaka: a low curved shell over the vault) and gabled tombs (hafubaka), 5-10 m wide, each
+//   with a walled forecourt in front and an arched stone door, facing downhill (out to the nearest
+//   edge on flat ground), spread out over the park rather than in rows; trees grow between them.
 // The view (view3d rebuildSurfaces) draws the paths as gravel surfaces and the pieces; the fences
 // come with the others (view3d allFences); trees keep off the paths, plaza and pond (treegen).
 (function () {
   const U = MB.util, G = MB.geom, D = MB.doc, P = MB.poly;
   const Pk = (MB.parks = {});
-  Pk.LAYOUTS = [['', 'Open (trees only)'], ['common', 'Town common: fence, paths, bandstand, frog pond, statue'], ['garden', 'Public garden: fence, lagoon and footbridge, flower beds, statue'], ['cemetery', 'Cemetery of above-ground tombs (New Orleans)'], ['fieldhouse', 'Neighbourhood park: fieldhouse and terrace, paths (Chicago)']];
+  Pk.LAYOUTS = [['', 'Open (trees only)'], ['common', 'Town common: fence, paths, bandstand, frog pond, statue'], ['garden', 'Public garden: fence, lagoon and footbridge, flower beds, statue'], ['cemetery', 'Cemetery of above-ground tombs (New Orleans)'], ['fieldhouse', 'Neighbourhood park: fieldhouse and terrace, paths (Chicago)'], ['tombs', 'Hillside family tombs (Okinawa)']];
   const PATH_W = 3.4, GATE_W = 4.6, MIN_AREA = 2500;
   const cache = new WeakMap(); // greenery -> {polygon, layout, out}
   // a park never given a layout takes its regional pack's: every park in a Chicago pack gets a
@@ -40,9 +44,10 @@
     const kind = Pk.kindOf(g);
     if (!kind) return null;
     const c0 = cache.get(g), des = kind === 'fieldhouse' && MB.buildings ? MB.buildings.design(FIELDHOUSE) : null;
-    if (c0 && c0.polygon === g.polygon && c0.layout === kind && c0.des === des) return c0.out;
-    const out = kind === 'common' ? common(g) : kind === 'garden' ? garden(g) : kind === 'cemetery' ? cemetery(g) : kind === 'fieldhouse' ? fieldhouse(g, des) : null;
-    cache.set(g, { polygon: g.polygon, layout: kind, des, out });
+    const tv = kind === 'tombs' && MB.terrain ? MB.terrain.version : 0; // (the tombs face downhill)
+    if (c0 && c0.polygon === g.polygon && c0.layout === kind && c0.des === des && c0.tv === tv) return c0.out;
+    const out = kind === 'common' ? common(g) : kind === 'garden' ? garden(g) : kind === 'cemetery' ? cemetery(g) : kind === 'fieldhouse' ? fieldhouse(g, des) : kind === 'tombs' ? tombs(g) : null;
+    cache.set(g, { polygon: g.polygon, layout: kind, des, tv, out });
     return out;
   };
   Pk.all = () => D.list('greenery').map((g) => ({ g, L: Pk.layout(g) })).filter((x) => x.L);
@@ -354,6 +359,47 @@
     };
   }
 
+  // Okinawan family tombs: each a tomb (u across its front, v out of the front) and a walled
+  // forecourt before it; placed by darts thrown at the park, kept apart and 3 m in from the edge
+  function tombs(g) {
+    const F = frame(g);
+    if (!F) return null;
+    const { ring, shape, edgeD, area } = F;
+    const rng = U.mulberry32(MB.buildings.hash('tombs|' + g.id));
+    const Tn = MB.terrain, hAt = (x, y) => (Tn && Tn.heightAt ? Tn.heightAt(x, y) : 0);
+    const box = G.bbox(ring), placed = [], out = [];
+    const tries = Math.min(600, Math.round(area / 25));
+    for (let i = 0; i < tries && placed.length < 40; i++) {
+      const x = box[0] + rng() * (box[2] - box[0]), y = box[1] + rng() * (box[3] - box[1]);
+      if (!P.inShape(shape, x, y)) continue;
+      // downhill, or out to the nearest edge where the ground is flat
+      const gx = hAt(x + 3, y) - hAt(x - 3, y), gy = hAt(x, y + 3) - hAt(x, y - 3), gl = Math.hypot(gx, gy);
+      let f;
+      if (gl / 6 > 0.03) f = [-gx / gl, -gy / gl];
+      else {
+        const n = G.nearestOnPoly(ring.concat([ring[0]]), x, y), l = Math.hypot(n.x - x, n.y - y) || 1;
+        f = [(n.x - x) / l, (n.y - y) / l];
+      }
+      const kind = rng() < 0.65 ? 'turtle' : 'gable';
+      const w = kind === 'turtle' ? 7 + rng() * 3 : 5.5 + rng() * 2.5, d = kind === 'turtle' ? 5 + rng() * 1.5 : 4 + rng() * 1.2;
+      const fc = 3.5 + rng() * 2.5, h = kind === 'turtle' ? 2.3 + rng() * 0.7 : 2.0 + rng() * 0.6;
+      const t = [-f[1], f[0]], at = (u, v) => [x + t[0] * u + f[0] * v, y + t[1] * u + f[1] * v];
+      const hw = w / 2 + 0.3, foot = [at(-hw, -d), at(hw, -d), at(hw, fc), at(-hw, fc)];
+      if (!foot.every((q) => P.inShape(shape, q[0], q[1]) && edgeD(q[0], q[1]) > 3)) continue;
+      const mid = at(0, (fc - d) / 2), r = Math.hypot(hw, (d + fc) / 2);
+      if (placed.some((q) => Math.hypot(q.c[0] - mid[0], q.c[1] - mid[1]) < q.r + r + 2.5)) continue;
+      placed.push({ c: mid, r });
+      out.push({ kind, c: [U.r2(x), U.r2(y)], face: [U.r2(f[0]), U.r2(f[1])], w: U.r2(w), d: U.r2(d), fc: U.r2(fc), h: U.r2(h), seed: Math.floor(rng() * 1e6), foot: foot.map((q) => [U.r2(q[0]), U.r2(q[1])]) });
+    }
+    if (out.length < 2) return null;
+    return {
+      kind: 'tombs', c: F.c.map((v) => U.r2(v)), plazaR: 0, bandstand: null, pond: null, statue: null, beds: [], bridge: null,
+      // (the forecourts are its paths, so the map shows them and the view's surfaces pass draws the pieces)
+      paths: out.map((q) => { const [fx, fy] = q.face, tx = -fy, ty = fx, hw = q.w / 2 + 0.3, at = (u, v) => [U.r2(q.c[0] + tx * u + fx * v), U.r2(q.c[1] + ty * u + fy * v)]; return { polygon: [at(-hw, 0), at(hw, 0), at(hw, q.fc), at(-hw, q.fc)], holes: [] }; }),
+      pathColor: '#d6cfbc', gates: [], fence: [], walls: [], lines: [], okTombs: out, blocks: out.map((q) => q.foot),
+    };
+  }
+
   // A Chicago neighbourhood park (CHICAGO_PACKS_PLAN.md "Park fieldhouse"): the park district's
   // fieldhouse (landmark design d-chi-fieldhouse, true size) stands back from the park's longest
   // side, its front to the park, a raised stone terrace across its front with a balustrade and
@@ -478,6 +524,7 @@
       if (kind && !L) rows.push(ui.note('Too small or too narrow for this layout: it needs about 50 × 50 m.'));
       else if (kind === 'common') rows.push(ui.note('An iron fence with a gate where each path comes in, gravel paths to a bandstand in the middle, a frog pond and a statue where there is room.'));
       else if (kind === 'cemetery') rows.push(ui.note('Wall vaults round the block with a gate in the longest side; rows of whitewashed family tombs back to back along shell aisles, a few society tombs, low coping graves; an avenue in from the gate and one across.'));
+      else if (kind === 'tombs') rows.push(ui.note('Turtleback and gabled family tombs spread over the park, each with a walled forecourt and a stone door, facing downhill (out to the nearest edge where it is flat); trees grow between them. It needs about 50 \u00d7 50 m.'));
       else if (kind === 'fieldhouse') rows.push(ui.note('The park district\u2019s fieldhouse back from the longest side, a stone terrace with a balustrade across its front, concrete paths from its steps to a plaza and out to the edges. It needs about 80 \u00d7 70 m.'));
       else if (kind === 'garden') rows.push(ui.note('An iron fence and gates, a lagoon down the middle with a footbridge over its waist, a path round it, flower beds beside the paths and a statue.'));
       return rows.concat(out);
