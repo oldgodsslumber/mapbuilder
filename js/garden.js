@@ -216,9 +216,10 @@
     // may fence its front yards its own way (biome.frontFence: {share, styles: [[style, weight]]},
     // row houses included): New York's and Boston's rows, Washington's, the Garden District's iron,
     // the three-deckers' chain-link.
-    const ff = (MB.buildings && MB.buildings.biome(biome)) ? MB.buildings.biome(biome).frontFence : null;
+    // (a type may have its own: a temple's plastered wall, type.frontFence, wins over the pack's)
+    const ff = type.frontFence || ((MB.buildings && MB.buildings.biome(biome)) ? MB.buildings.biome(biome).frontFence : null);
     if ((!party || ff) && front >= 2.6 && rng() < (ff ? ff.share : grand ? 0.6 : colonial ? 0.45 : 0.28)) {
-      const style = jpTrad && rng() < 0.55 ? 'hedge-ikegaki' : ff ? (ff.styles.length === 1 ? ff.styles[0][0] : weighted(ff.styles))
+      const style = jpTrad && !type.frontFence && rng() < 0.55 ? 'hedge-ikegaki' : ff ? (ff.styles.length === 1 ? ff.styles[0][0] : weighted(ff.styles))
         : grand ? weighted([['stone-wall', 3], ['wrought-iron', 2], ['hedge-low', 2]])
         : colonial ? weighted([['picket', 5], ['wrought-iron', 2], ['stone-wall', 1.5], ['hedge-low', 1]])
           : weighted([['picket', 4], ['hedge-low', 2], ['split-rail', 1.5], ['ranch', 1]]);
@@ -509,8 +510,10 @@
         let pu = side > 0 ? Math.max(walk.u1, wm + 1.0) + 0.4 : Math.min(walk.u0, wm - 1.0) - 0.4;
         const pv = be.v0 - 0.48;
         // a stepped plant stand against the wall, its two shelves of small pots; else pots in a row
-        const sw = 0.9 + rng() * 0.5, su = pu + side * (sw / 2 - 0.1), stand = rng() < 0.4;
-        if (stand && okAt(su - sw / 2 + 0.1, be.v0 - 0.4, 0.25, 0.1) && okAt(su + sw / 2 - 0.1, be.v0 - 0.4, 0.25, 0.1) && !onRect(drive, su, be.v0 - 0.4, sw / 2 + 0.2)) {
+        // (a narrower stand where the wide one won't fit)
+        const stand = rng() < 0.4, sw0 = 0.9 + rng() * 0.5, fits = (w2) => { const u2 = pu + side * (w2 / 2 - 0.1); return okAt(u2 - w2 / 2 + 0.1, be.v0 - 0.4, 0.25, 0.1) && okAt(u2 + w2 / 2 - 0.1, be.v0 - 0.4, 0.25, 0.1) && !onRect(drive, u2, be.v0 - 0.4, w2 / 2 + 0.2); };
+        const sw = stand ? [sw0, 0.7].find(fits) : null, su = sw ? pu + side * (sw / 2 - 0.1) : 0;
+        if (sw) {
           const pots = [];
           for (const tier of [0, 1]) for (let o = -sw / 2 + 0.14; o < sw / 2 - 0.1; o += 0.22 + rng() * 0.06) pots.push({ o, tier, r: 0.08 + rng() * 0.03, pot: pick(JP_POTS), color: pick(JP_LEAF), bloom: rng() < 0.4 ? pick(JP_BLOOM) : null });
           props.push({ t: 'potstand', u: su, v: be.v0 - 0.42, w: sw, pots });
@@ -605,6 +608,21 @@
           ver = { t: 'patio', u0: e0, u1: e1, v0: be.v1 - 0.05, v1: be.v1 + 0.9, mat: 'engawa', lift: 0.25 };
           props.push(ver);
           take(e0, e1, be.v1 - 0.2, be.v1 + 1.0);
+        }
+      }
+      // a merchant's storehouse (type.kura): a two-storey plastered kura in a back corner, its door
+      // toward the house, first in the yard so the rest plants round it
+      if (type.kura && back > 6) {
+        const w = 3.6, d = 4.2, h = 5.4, right = rng() < 0.5;
+        for (const r2 of [right, !right]) {
+          const su = r2 ? yu1 - w / 2 - 0.2 : yu0 + w / 2 + 0.2, sv = yv1 - d / 2 - 0.2;
+          if (sv - d / 2 < be.v1 + 1.6) break;
+          const corners = [[su - w / 2, sv - d / 2], [su + w / 2, sv - d / 2], [su + w / 2, sv + d / 2], [su - w / 2, sv + d / 2]];
+          if (corners.every(([cu, cv]) => okAt(cu, cv, 0.1, 0.05)) && free(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 1.2, sv + d / 2 + 0.4) && !trees.some((q) => q[0] > su - w / 2 - 0.6 && q[0] < su + w / 2 + 0.6 && q[1] > sv - d / 2 - 0.6 && q[1] < sv + d / 2 + 0.6)) {
+            props.push({ t: 'kura', u: su, v: sv, w, d, h });
+            take(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 1.2, sv + d / 2 + 0.4);
+            break;
+          }
         }
       }
       // laundry: two stands and two poles along the back of the house, washing on most days

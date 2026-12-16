@@ -200,11 +200,18 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   type its own trim (a weighted list that replaces the pack's `trimColors`, not filtered by it);
   drop white from the pack's list if white trim looks wrong there. New wall materials and window styles
   must be in the pack's lists too, or `options()` drops them from every type.
+  Tokyo phase 2 (Shitamachi) added `biome.shopLamps` (a lamp kind, `suzuran`, for streets whose
+  zones are mostly commercial; the rest keep `poles`/`streetLamps`), the feature odds `noren`,
+  `chochin`, `rojiPots`, `dryingDeck`, `odds.smokestack` on any character (not only factories),
+  `type.kura` (a storehouse in the back yard), `type.frontFence` (a type's own front fence share
+  and styles, over the pack's), the `temple-wall` fence (`capRoof`: a tiled cap) and the
+  `jp-shotengai` road type (`roadType.arcade`: an arcade roof over the street, view3d
+  `arcadeRoof`; `noCars`, so no poles).
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain
   stair under a line-coloured pylon). `car` styles the subway cars standing at stations (`nyc`,
-  `boston`, `dc`, `chicago`; none = `steel`), `streetcar` the light-rail cars (`perley`; none =
+  `boston`, `dc`, `chicago`; none = `steel`), `streetcar` the light-rail cars (`perley`, `pcc`, `max`, `cable`, `toden`; none =
   `lrv`). Cars are view3d `TRANSIT_CARS` (length, width, height, colours, doors, clerestory,
   trolley pole, pantograph); add one there and name it here. The pack is the nearest street's.
   Light-rail lines get a trolley wire; a long stretch with no station gets a train out on it.

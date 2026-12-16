@@ -182,6 +182,14 @@
       sidewalk: 0, parking: 'none', median: 0, shoulder: 0.25,
       centerLine: 'dashed', centerColor: 'white', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 20,
     },
+    // a covered shopping street (shotengai, Tokyo phase 2): 6 m of paving under a pitched arcade
+    // roof on steel columns at both edges (view3d arcadeRoof), no cars, shops front both sides
+    {
+      id: 'jp-shotengai', name: 'Covered shopping street (Japan, 6 m arcade)', surface: 'concrete',
+      lanes: 1, lanesMin: 1, lanesMax: 1, oneWay: false, laneWidth: 6.0,
+      sidewalk: 0, parking: 'none', median: 0, shoulder: 0,
+      centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 5, noCars: true, arcade: true,
+    },
     {
       id: 'jp-arterial', name: 'Japanese arterial (4 lanes, planted median)', surface: 'asphalt',
       lanes: 4, lanesMin: 4, lanesMax: 6, oneWay: false, laneWidth: 3.25,
@@ -2439,6 +2447,89 @@
     T(Object.assign({ id: 'tkr-rail-depot', name: 'Private railway depot shed (Tokyo)', character: 'warehouse', fills: TKR('industrial/high:3'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 3, side: 2, rear: 2 }, minWidth: 18, maxWidth: 20, minDepth: 24, maxDepth: 28, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 2 } }))
   );
   also('tky-residential', [['warehouse', 'industrial/high:2']]);
+  // ---- Tokyo Shitamachi Lanes (TOKYO_PACKS_PLAN.md phase 2) ----
+  // The old low city east of the palace: temple town, wooden lanes, row houses on a reclaimed
+  // island, the back streets. Two-storey wooden houses wall to wall on lanes of 2-4 m, shophouses
+  // behind mortar or copper signboard fronts, covered shopping streets, temples behind plastered
+  // walls, the bathhouse with its chimney, the family workshop under the flat. Pots of plants on the
+  // lane in front of every door, a drying deck on the roof. Heights under the plan's cap table
+  // (narrow lanes cap floor area, so the lanes stay two or three storeys; the mansions line the
+  // main roads). Generic: no real building, brand or business.
+  biomes.push({
+    id: 'tky-shitamachi', name: 'Tokyo Shitamachi Lanes', color: '#b8a888',
+    lots: {
+      residential: { estate: [16, 22], low: [6, 12], medium: [4.5, 13.5], high: [15, 20] },
+      commercial: { low: [5.4, 13], medium: [6, 14], high: [15, 22] },
+      office: { low: [6, 13], medium: [9, 16], high: [15, 22] },
+      industrial: { low: [7, 14], medium: [12, 20], high: [24, 30] },
+    },
+    wallColors: W('@mortar:4,@jp-siding:4,#3a3430:2,#8a8f93'),
+    wallMaterials: W('fiber-cement:4,stucco:4,corrugated-metal:2,wood-siding:2,copper-front,tile-cladding,jp-cedar-board:1.5,jp-plaster-timber,brick:0.5,concrete:0.5'),
+    roofTypes: W('gable:5,shed:2,flat:2,irimoya'), roofColors: W('@ibushi:5,@galvalume:3,#3a3d42'),
+    roofMaterials: W('kawara:5,standing-seam-metal:3,slate,membrane'),
+    windowStyles: W('sliding-sash:7,small-punched:2,storefront,jp-lattice:1.5,jp-shoji'),
+    trimColors: W('@dark-trim:3,#9aa0a4:3,#4a3a30:2'),
+    treeSpecies: W('yoshino-cherry:3,ginkgo:2,zelkova,london-plane,japanese-maple:2'),
+    frontFence: { share: 0.3, styles: [['block-wall-low', 3], ['hedge-ikegaki', 1], ['bamboo-fence', 1]] },
+    backFence: { share: 0.7, styles: [['block-wall', 2], ['bamboo-fence', 1]] },
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    // its shopping streets: lily-of-the-valley lamps on both kerbs (furniture.js polesOn)
+    shopLamps: 'suzuran',
+    // the one streetcar line left (the Toden): a single 13 m car, cream with a coloured band;
+    // a private line across it built as Residential's (rail.js Rail.spec)
+    transit: { streetcar: 'toden', commuter: 'jp-private', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', platform: 132, station: 'jp-station-small' },
+  });
+  const TKS = PF('tky-shitamachi');
+  // a little house on a lane: no front yard to speak of, pots on the lane at the door
+  const SHOUSE = { driveway: 0, backPorches: 'none', yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]], odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.9, rojiPots: 0.85, dryingDeck: 0.3, bikeRack: 0.3 } };
+  // a shop or workshop built to the lane wall to wall, the family living above
+  const SKROW = { streetWall: true, flush: true, setbacks: { front: 0, side: 0, rear: 1.5 }, driveway: 0, yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]] };
+  const TKS_SHOPS = W('sembei:2,tofu:2,sake:2,rice,greengrocer:2,general:2,takeout,salon');
+  buildingTypes.push(
+    // residential estate: the merchant's house with its storehouse, the temple residence
+    T(Object.assign({ id: 'tks-merchant-house', jpGarden: 'traditional', kura: true, name: "Merchant's house with a storehouse (Tokyo)", fills: TKS('residential/estate:3'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 1.5, side: 1, rear: 7 }, minWidth: 9, maxWidth: 12, minDepth: 8, maxDepth: 10, roofTypes: ['irimoya', 'gable'], roofMaterials: ['kawara'], windowStyles: ['jp-lattice', 'jp-shoji'], wallMaterials: ['jp-plaster-timber', 'jp-cedar-board', 'stucco'], trimColors: JTRIM, frontFence: { share: 0.6, styles: [['bamboo-fence', 1]] } }, SHOUSE, { yardTrees: [1, 2], odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.5, rojiPots: 0.6 } })),
+    T(Object.assign({ id: 'tks-temple-house', jpGarden: 'traditional', name: 'Temple residence behind its wall (Tokyo)', deepEaves: true, fills: TKS('residential/estate:2'), floors: [1, 2], floorHeight: 3.0, setbacks: { front: 4, side: 2, rear: 4 }, minWidth: 10, maxWidth: 12, minDepth: 9, maxDepth: 11, roofTypes: ['irimoya'], roofMaterials: ['kawara'], windowStyles: ['jp-shoji', 'jp-lattice'], wallMaterials: ['jp-plaster-timber', 'jp-cedar-board'], trimColors: JTRIM, frontFence: { share: 1, styles: [['temple-wall', 1]] } }, SHOUSE, { yardTrees: [2, 3], odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.2 } })),
+    // residential low: the wooden house on the lane, the skinny rebuild
+    T(Object.assign({ id: 'tks-wooden-house', name: 'Two-storey wooden house on a lane (Tokyo)', foundation: 0.4, fills: TKS('residential/low:6,residential/estate:1'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 0, side: 0.5, rear: 1 }, minWidth: 5, maxWidth: 6, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'shed'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['sliding-sash', 'jp-lattice'], wallMaterials: ['fiber-cement', 'stucco', 'jp-cedar-board'] }, SHOUSE)),
+    T(Object.assign({ id: 'tks-rebuild', name: 'Skinny three-storey rebuild (Tokyo)', carportUnder: true, foundation: 0, fills: TKS('residential/low:3,residential/medium:1'), floors: [3, 3], floorHeight: 2.9, setbacks: { front: 0.5, side: 0.4, rear: 0.8 }, minWidth: 4.8, maxWidth: 5.6, minDepth: 8, maxDepth: 10, roofTypes: ['flat', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'alc-panel'] }, SHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.9, rojiPots: 0.5, jpBalconies: 0.6, laundry: 0.9 } })),
+    // residential medium: row houses on the roji, the mortar row, the wooden apato
+    T(Object.assign({ id: 'tks-nagaya', name: 'Row house (nagaya) on a roji (Tokyo)', rowHouse: true, fills: TKS('residential/medium:5'), floors: [2, 2], floorHeight: 2.8, minWidth: 3.6, maxWidth: 4.5, minDepth: 8, maxDepth: 10, roofTypes: ['gable'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['sliding-sash', 'jp-lattice'], wallMaterials: ['jp-cedar-board', 'fiber-cement', 'stucco'] }, SHOUSE, SKROW, { odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.6, rojiPots: 0.95, dryingDeck: 0.35, bikeRack: 0.4 } })),
+    T(Object.assign({ id: 'tks-mortar-row', name: 'Mortar-fronted row (Tokyo)', rowHouse: true, fills: TKS('residential/medium:3'), floors: [2, 2], floorHeight: 2.8, minWidth: 3.6, maxWidth: 4.5, minDepth: 8, maxDepth: 10, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco', 'corrugated-metal'], wallColors: W('@mortar:4,#8a8f93:2') }, SHOUSE, SKROW, { odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.7, rojiPots: 0.9, dryingDeck: 0.4, bikeRack: 0.4 } })),
+    T(Object.assign({ id: 'tks-apato', name: 'Wooden apato with an open stair (Shitamachi)', bigLot: true, fills: TKS('residential/medium:2'), floors: [2, 2], floorHeight: 2.8, setbacks: { front: 1, side: 0.6, rear: 1 }, minWidth: 8, maxWidth: 11, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal', 'kawara'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'wood-siding'] }, SHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, outsideGallery: 1, wallAc: 0.9, bikeRack: 0.8, rojiPots: 0.4 } })),
+    // residential high: the main-road mansion, the public housing block
+    T(Object.assign({ id: 'tks-mansion', name: 'Main-road mansion (Shitamachi)', slant: { road: 1.25 }, character: 'shop', trades: TKS_SHOPS, unitWidth: 6, fills: TKS('residential/high:4'), floors: [7, 11], floorHeight: 3.0, minWidth: 13, maxWidth: 14.5, minDepth: 13, maxDepth: 18, roofTypes: ['flat'], windowStyles: ['sliding-sash', 'storefront'], wallMaterials: ['tile-cladding'], wallColors: W('@jp-tile:4,#e8e2d4') }, JBLOCK, { setbacks: { front: 0.5, side: 0.5, rear: 1.5 }, odds: { jpBalconies: 1, laundry: 0.85, bikeRack: 0.7 } })),
+    T(Object.assign({ id: 'tks-toei', name: 'Public housing block (Shitamachi)', bigLot: true, fills: TKS('residential/high:2'), floors: [5, 8], floorHeight: 2.9, setbacks: { front: 3, side: 2, rear: 3 }, minWidth: 13, maxWidth: 14.5, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], windowStyles: ['sliding-sash'], wallMaterials: ['concrete'], wallColors: W('#e8e2d4:3,#d8d0c0:2,#d0c8b8') }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 3 }, yardTrees: [1, 2], odds: { jpBalconies: 1, laundry: 0.9, bikeRack: 0.9 } })),
+    // commercial low: the signboard shophouse, the corner shop, the bathhouse
+    T(Object.assign({ id: 'tks-kanban-shop', name: 'Shophouse behind a signboard front (Tokyo)', character: 'shop', trades: TKS_SHOPS, falseFront: true, cornice: true, fills: TKS('commercial/low:5'), floors: [2, 3], floorHeight: 3.0, minWidth: 4.5, maxWidth: 5.4, minDepth: 9, maxDepth: 11, roofTypes: ['gable'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['copper-front', 'stucco'], wallColors: W('@mortar:2') }, SKROW, { odds: { noren: 0.7, rojiPots: 0.4, bikeRack: 0.4 } })),
+    T(Object.assign({ id: 'tks-corner-shop', name: 'Corner sweet shop and tobacco stand (Tokyo)', character: 'shop', trades: W('general:2,sembei'), fills: TKS('commercial/low:2'), floors: [2, 2], floorHeight: 2.9, minWidth: 5, maxWidth: 5.4, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal', 'kawara'], windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['fiber-cement', 'stucco'] }, SKROW, { odds: { vending: 0.9, noren: 0.3, rojiPots: 0.5 } })),
+    T(Object.assign({ id: 'tks-sento', name: 'Neighbourhood bathhouse (sento) (Tokyo)', character: 'shop', trades: W('sento'), bigLot: true, fills: TKS('commercial/low:0.5,residential/medium:0.12'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 2, side: 1, rear: 2 }, minWidth: 11, maxWidth: 13, minDepth: 12, maxDepth: 14, roofTypes: ['irimoya'], roofMaterials: ['kawara'], windowStyles: ['small-punched'], wallMaterials: ['stucco', 'jp-cedar-board'], trimColors: JTRIM, deepEaves: true }, JBLOCK, { setbacks: { front: 2, side: 1, rear: 2 }, odds: { smokestack: 1, noren: 1, bikeRack: 0.9 } })),
+    // commercial medium: the covered shopping street, the izakaya, the clinic (recycled)
+    T(Object.assign({ id: 'tks-shotengai', name: 'Covered shopping street shop (Tokyo)', character: 'shop', trades: TKS_SHOPS, unitWidth: 5.5, fills: TKS('commercial/medium:5'), floors: [2, 4], floorHeight: 3.2, minWidth: 5.4, maxWidth: 6, minDepth: 10, maxDepth: 12, roofTypes: ['flat', 'gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['fiber-cement', 'tile-cladding', 'stucco', 'copper-front'] }, SKROW, { odds: { noren: 0.4, bikeRack: 0.6, vending: 0.15 } })),
+    T(Object.assign({ id: 'tks-izakaya', name: 'Izakaya house with lanterns (Tokyo)', character: 'restaurant', trades: W('izakaya'), fills: TKS('commercial/medium:2,commercial/low:1'), floors: [2, 2], floorHeight: 3.0, minWidth: 4.5, maxWidth: 5.4, minDepth: 9, maxDepth: 11, roofTypes: ['gable'], roofMaterials: ['kawara'], windowStyles: ['jp-lattice', 'sliding-sash'], wallMaterials: ['jp-cedar-board', 'stucco'], trimColors: JTRIM }, SKROW, { odds: { noren: 1, chochin: 1, rojiPots: 0.4 } })),
+    // commercial high: shops under a mansion, the small business hotel
+    T(Object.assign({ id: 'tks-shop-mansion', name: 'Shops under a mansion (Shitamachi)', slant: { road: 1.5 }, character: 'shop', trades: TKS_SHOPS, unitWidth: 5.5, fills: TKS('commercial/high:3'), floors: [6, 9], floorHeight: 3.0, minWidth: 13, maxWidth: 15, minDepth: 14, maxDepth: 19, roofTypes: ['flat'], windowStyles: ['sliding-sash', 'storefront'], wallMaterials: ['tile-cladding'] }, SKROW, { setbacks: { front: 0.5, side: 0, rear: 2 }, odds: { jpBalconies: 1, laundry: 0.7, bikeRack: 0.6 } })),
+    T(Object.assign({ id: 'tks-business-hotel', name: 'Small business hotel (Shitamachi)', character: 'hotel', fills: TKS('commercial/high:2'), floors: [5, 8], floorHeight: 3.0, minWidth: 10, maxWidth: 12, minDepth: 13, maxDepth: 16, roofTypes: ['flat'], windowStyles: ['small-punched', 'sliding-sash'], wallMaterials: ['tile-cladding', 'concrete'] }, JBLOCK, { setbacks: { front: 1, side: 0.5, rear: 1.5 }, odds: { vending: 0.4 } })),
+    // office low: the workshop-house turned office (the koban is shared)
+    T(Object.assign({ id: 'tks-shop-office', name: 'Workshop-house turned office (Tokyo)', character: 'office', fills: TKS('office/low:4'), floors: [2, 3], floorHeight: 3.0, minWidth: 5, maxWidth: 6, minDepth: 9, maxDepth: 12, roofTypes: ['flat', 'shed', 'gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['corrugated-metal', 'stucco', 'fiber-cement'] }, SKROW, { odds: { rojiPots: 0.5, bikeRack: 0.4, wallAc: 0.7 } })),
+    // office medium: the pencil office, the credit-union branch
+    T(Object.assign({ id: 'tks-pencil-office', name: 'Pencil office building (Shitamachi)', character: 'office', slant: { road: 1.25 }, fills: TKS('office/medium:4'), floors: [4, 6], floorHeight: 3.4, minWidth: 6.5, maxWidth: 8, minDepth: 11, maxDepth: 14, roofTypes: ['flat'], windowStyles: ['picture', 'ribbon'], wallMaterials: ['tile-cladding', 'alc-panel', 'metal-panel'] }, JBLOCK, { setbacks: { front: 0.5, side: 0.3, rear: 1 }, odds: { wallAc: 0.8 } })),
+    T(Object.assign({ id: 'tks-shinkin', name: 'Credit-union branch (Shitamachi)', character: 'office', fills: TKS('office/medium:2,commercial/medium:0.5'), floors: [3, 4], floorHeight: 3.4, minWidth: 9, maxWidth: 11, minDepth: 11, maxDepth: 14, roofTypes: ['flat'], windowStyles: ['storefront', 'ribbon'], wallMaterials: ['stone', 'tile-cladding'] }, JBLOCK)),
+    // office high: the ward branch office, the main-road office
+    T(Object.assign({ id: 'tks-ward-office', name: 'Ward branch office (Shitamachi)', character: 'office', fills: TKS('office/high:2'), floors: [7, 10], floorHeight: 3.6, setbacks: { front: 4, side: 2, rear: 3 }, minWidth: 13, maxWidth: 14.5, minDepth: 13, maxDepth: 16, roofTypes: ['flat'], windowStyles: ['ribbon'], wallMaterials: ['concrete'] }, JBLOCK, { setbacks: { front: 4, side: 2, rear: 3 }, yardTrees: [1, 2], odds: { bikeRack: 1, vending: 0.5 } })),
+    T(Object.assign({ id: 'tks-main-road-office', name: 'Mid-rise office on the main road (Shitamachi)', character: 'office', fills: TKS('office/high:3'), floors: [8, 10], floorHeight: 3.6, minWidth: 13, maxWidth: 14.5, minDepth: 13, maxDepth: 18, roofTypes: ['flat'], windowStyles: ['ribbon', 'curtain-wall'], wallMaterials: ['tile-cladding', 'metal-panel'] }, JBLOCK, { setbacks: { front: 1, side: 0.5, rear: 1.5 }, odds: { vending: 0.3 } })),
+    // industrial low: the family workshop (machi-koba), the print shop
+    T(Object.assign({ id: 'tks-machi-koba', name: 'Family workshop under the flat (machi-koba) (Tokyo)', character: 'workshop', fills: TKS('industrial/low:5'), floors: [2, 3], floorHeight: 3.6, minWidth: 5.5, maxWidth: 7, minDepth: 10, maxDepth: 12, roofTypes: ['gable', 'shed', 'flat'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid', 'sliding-sash'], wallMaterials: ['corrugated-metal', 'stucco'], wallColors: W('#8a8f93:2,@mortar:2,#5a5e62') }, SKROW, { odds: { rojiPots: 0.4, wallAc: 0.6, dryingDeck: 0.2 } })),
+    T(Object.assign({ id: 'tks-print-shop', name: 'Printing and bookbinding shop (Tokyo)', character: 'workshop', fills: TKS('industrial/low:2'), floors: [2, 3], floorHeight: 3.6, minWidth: 5.5, maxWidth: 7, minDepth: 10, maxDepth: 12, roofTypes: ['flat'], windowStyles: ['industrial-grid', 'sliding-sash'], wallMaterials: ['alc-panel', 'stucco'] }, SKROW, { odds: { wallAc: 0.7, bikeRack: 0.5 } })),
+    // industrial medium: the small factory shed, the shoe works
+    T(Object.assign({ id: 'tks-factory-shed', name: 'Small factory shed (Shitamachi)', character: 'factory', fills: TKS('industrial/medium:4'), floors: [1, 2], floorHeight: 4.5, setbacks: { front: 2, side: 0.5, rear: 1 }, minWidth: 10, maxWidth: 12, minDepth: 14, maxDepth: 17, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal'] }, JBLOCK, { setbacks: { front: 2, side: 0.5, rear: 1 }, odds: { smokestack: 0 } })),
+    T(Object.assign({ id: 'tks-shoe-works', name: 'Leather and shoe works (Shitamachi)', character: 'factory', fills: TKS('industrial/medium:2'), floors: [3, 4], floorHeight: 3.4, minWidth: 10, maxWidth: 12, minDepth: 13, maxDepth: 16, roofTypes: ['flat'], windowStyles: ['small-punched', 'industrial-grid'], wallMaterials: ['concrete', 'alc-panel'] }, JBLOCK, { odds: { wallAc: 0.8, smokestack: 0 } })),
+    // industrial high: the brick riverside warehouse, the concrete warehouse (and the recycled one)
+    T(Object.assign({ id: 'tks-brick-warehouse', name: 'Brick riverside warehouse (Tokyo)', character: 'warehouse', fills: TKS('industrial/high:2'), floors: [2, 3], floorHeight: 4.5, setbacks: { front: 3, side: 2, rear: 2 }, minWidth: 18, maxWidth: 20, minDepth: 20, maxDepth: 26, roofTypes: ['gable'], roofMaterials: ['slate', 'standing-seam-metal'], windowStyles: ['arched', 'industrial-grid'], wallMaterials: ['brick'], wallColors: W('@red-brick:3,@dark-brick') }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 2 } })),
+    T(Object.assign({ id: 'tks-warehouse', name: 'Concrete warehouse (Shitamachi)', character: 'warehouse', fills: TKS('industrial/high:3'), floors: [4, 5], floorHeight: 4.2, setbacks: { front: 3, side: 2, rear: 2 }, minWidth: 18, maxWidth: 20, minDepth: 20, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['concrete', 'metal-panel'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 2 } }))
+  );
+  // shared with Residential: the police box, the clinic, the recycled warehouse
+  also('tky-shitamachi', [['jp-konbini', 'commercial/low:1'], ['jp-koban', 'office/low:1,commercial/low:0.5'], ['tkr-clinic', 'commercial/medium:1'], ['warehouse', 'industrial/high:1']]);
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
@@ -2469,7 +2560,7 @@
   place('West Coast', 'San Francisco', ['sf-rows', 'sf-downtown']);
   place('West Coast', 'San Diego', ['sd-beach', 'sd-downtown']);
   place('Hawaii', 'Honolulu', ['hnl-waikiki', 'hnl-neighborhoods']);
-  place('Kanto', 'Tokyo', ['tky-residential'], JP);
+  place('Kanto', 'Tokyo', ['tky-residential', 'tky-shitamachi'], JP);
   const OWN = { country: '', region: 'Your own packs', city: '' };
   const packPlace = (b) => {
     const own = b && b.place, def = b && packPlaces[b.id];
@@ -2588,6 +2679,10 @@
     { id: 'tkr-res-medium', name: 'Tokyo Residential · residential · medium (apato and skinny houses)', biome: 'tky-residential', use: 'residential', density: 'medium' },
     { id: 'tkr-res-high', name: 'Tokyo Residential · residential · high (tiled mansions)', biome: 'tky-residential', use: 'residential', density: 'high' },
     { id: 'tkr-com-low', name: 'Tokyo Residential · commercial · low (station shopping street)', biome: 'tky-residential', use: 'commercial', density: 'low' },
+    { id: 'tks-res-medium', name: 'Tokyo Shitamachi · residential · medium (row houses on roji)', biome: 'tky-shitamachi', use: 'residential', density: 'medium' },
+    { id: 'tks-com-low', name: 'Tokyo Shitamachi · commercial · low (signboard shophouses)', biome: 'tky-shitamachi', use: 'commercial', density: 'low' },
+    { id: 'tks-com-medium', name: 'Tokyo Shitamachi · commercial · medium (covered shopping street)', biome: 'tky-shitamachi', use: 'commercial', density: 'medium' },
+    { id: 'tks-ind-low', name: 'Tokyo Shitamachi · industrial · low (family workshops)', biome: 'tky-shitamachi', use: 'industrial', density: 'low' },
     { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
   ];
 
@@ -2619,7 +2714,7 @@
     packPlace,
     packGroups,
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
-    tokyoPacks: ['tky-residential'],
+    tokyoPacks: ['tky-residential', 'tky-shitamachi'],
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

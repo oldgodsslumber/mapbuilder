@@ -35,6 +35,9 @@
     { id: 'floodwall', group: 'Walls', name: 'Floodwall (concrete)', kind: 'wall', height: 2.6, width: 0.45, color: '#b7b3aa', map: '#9b978e', cap: '#a19d94' },
     // Tokyo's front-garden wall: grey concrete block, chest high, a cap course
     { id: 'block-wall-low', group: 'Walls', name: 'Low block wall (Japan)', kind: 'wall', height: 1.2, width: 0.15, color: '#b9b8b2', map: '#b9b8b2', cap: '#9a9993' },
+    // a temple's wall (Japan, tsuiji-bei): white plaster over a stone footing, chest-and-head high,
+    // under a little roof of grey tiles on both sides (capRoof)
+    { id: 'temple-wall', group: 'Walls', name: 'Temple wall, tile-capped (Japan)', kind: 'wall', height: 2.0, width: 0.4, color: '#ece6d8', map: '#d8d0c0', cap: '#4f5358', capRoof: true },
     { id: 'brick-wall', group: 'Walls', name: 'Brick wall', kind: 'wall', height: 1.8, width: 0.26, color: '#8a4b3c', map: '#8a4b3c', cap: '#c9c4b8' },
     // a concrete highway barrier (the safety-shaped kind): hip high, in 3 m sections; highways get
     // them along both edges by themselves (view3d), and drawn by hand it snaps to a road's edges

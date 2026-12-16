@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 68;
+  const VERSION = 69;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -170,6 +170,24 @@
     // takes biome.transit (six-car commuter trains on two narrow-gauge tracks, overhead portals, a
     // line fence, Japanese level crossings, a small station building type). Lines, crossings and
     // stations' platforms are derived, so nothing else moves.
+    // 68 -> 69: the second Tokyo pack (TOKYO_PACKS_PLAN.md phase 2): Tokyo Shitamachi Lanes, its
+    // types and presets, the shared types it recycles taking its fills, and the covered shopping
+    // street road type (jp-shotengai). Nothing in the map uses them yet.
+    68(w) {
+      addPacks(w, MB.defaults.tokyoPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib) return;
+      if (Array.isArray(lib.buildingTypes)) for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'tky-shitamachi' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+      const rts = lib.roadTypes;
+      if (Array.isArray(rts) && !rts.some((x) => x.id === 'jp-shotengai')) {
+        const rt = d.roadTypes.find((x) => x.id === 'jp-shotengai'), at = rts.findIndex((x) => x.id === 'jp-arterial');
+        if (rt) rts.splice(at >= 0 ? at : rts.length, 0, JSON.parse(JSON.stringify(rt)));
+      }
+    },
     67(w) {
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
       if (!lib) return;
@@ -225,7 +243,7 @@
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary(), rts = lib && lib.roadTypes;
       if (!Array.isArray(rts)) return;
       const at = rts.findIndex((t) => t.id === 'residential-street');
-      const add = d.roadTypes.filter((t) => /^jp-/.test(t.id) && !rts.some((x) => x.id === t.id)).map((t) => JSON.parse(JSON.stringify(t)));
+      const add = d.roadTypes.filter((t) => ['jp-roji', 'jp-lane', 'jp-street', 'jp-arterial'].includes(t.id) && !rts.some((x) => x.id === t.id)) // (the four of 64; the covered shopping street came in 68).map((t) => JSON.parse(JSON.stringify(t)));
       rts.splice(at >= 0 ? at : rts.length, 0, ...add);
     },
     63(w) {

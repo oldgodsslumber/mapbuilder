@@ -61,7 +61,7 @@ export async function clashAudit(page, typeRe) {
       }
       // garden props
       const props = g ? g.props.filter((p) => p.u != null && p.v != null && p.t !== 'patio' && p.t !== 'bed' && p.porch == null) : [];
-      const rad = (p) => (p.t === 'potstand' ? (p.w || 0.6) / 2 : p.r || 0.2);
+      const rad = (p) => (p.t === 'potstand' ? (p.w || 0.6) / 2 : (p.t === 'kura' || p.t === 'shed') && p.w ? Math.min(p.w, p.d || p.w) / 2 : p.r || 0.2);
       for (const p of props) {
         out.props++;
         const [x, y] = g.world(p.u, p.v), pr = rad(p);

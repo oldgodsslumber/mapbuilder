@@ -112,11 +112,12 @@
     // the street to the house, at one end of its front (seeded), where a lawn would be; only where a
     // kei car (3.4 m) fits
     if (!out.drive && type.frontPad && yard.drive !== 'none' && be.v0 >= 3.7) {
-      // at the end of the front away from the door, never across its steps (1 m either side of it)
+      // at the end of the front away from the door, never across its steps (up to 1.1 m either side
+      // of a sliding door, view3d liftedDoors, and a margin)
       const w = Math.min(2.8, be.u1 - be.u0 - 0.6), fdoors = (MB.view3d && MB.view3d.doors ? MB.view3d.doors(b) : []).filter((dr) => -(dr.nx * v[0] + dr.ny * v[1]) > 0.3).map((dr) => local([dr.x, dr.y])[0]);
       const du = fdoors.length ? fdoors[0] : null, left = du == null ? (b.seed >>> 0) % 2 === 0 : du > (be.u0 + be.u1) / 2;
       const r = left ? { u0: be.u0 + 0.1, u1: be.u0 + 0.1 + w, v0: 0, v1: be.v0 } : { u0: be.u1 - 0.1 - w, u1: be.u1 - 0.1, v0: 0, v1: be.v0 };
-      if (w >= 2.3 && (du == null || du < r.u0 - 1 || du > r.u1 + 1)) out.drive = r;
+      if (w >= 2.3 && (du == null || du < r.u0 - 1.25 || du > r.u1 + 1.25)) out.drive = r;
     }
     if (!out.drive && want > 0 && be.v0 > -0.5) {
       const gapL = be.u0 - le.u0, gapR = le.u1 - be.u1, left = forced ? (yard.drive === 'left') === lowIsLeft : gapL >= gapR;
@@ -1534,8 +1535,12 @@
     // a regional pack with lamps of its own (biome.streetLamps: 'gas' | 'acorn'): on its ordinary
     // streets, cast-iron lamp posts at the kerb down both sides and no wooden poles or wires
     const pack = MB.zones && B ? B.biome(MB.zones.streetPack(seg.id)) || {} : {};
-    const jp = !wide && pack.poles === 'jp-concrete';
-    const post = !wide && !jp ? pack.streetLamps || null : null;
+    // (a pack's shopping streets may have their own lamps instead: biome.shopLamps, Tokyo's old low
+    // city's lily-of-the-valley lamps, where most of the street's zones are commercial)
+    const zs = pack.shopLamps && !wide ? D.list('zones').filter((z) => z.segment === seg.id) : [];
+    const shop = zs.length && zs.filter((z) => z.use === 'commercial').length * 2 > zs.length ? pack.shopLamps : null;
+    const jp = !wide && !shop && pack.poles === 'jp-concrete';
+    const post = !wide && !jp ? shop || pack.streetLamps || null : null;
     const both = wide || !!post, spacing = wide ? 48 : post ? 26 : jp ? 30 : 42;
     const n = Math.max(1, Math.round(usable / spacing));
     const off = d.roadway / 2 + (post ? (d.sidewalk > 0 ? d.verge + 0.45 : 0.9) : d.verge > 0 || seg.walk === 'wide' ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : jp ? 0.3 : 1.3);

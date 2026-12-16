@@ -870,9 +870,25 @@ d. narrow gauge for Tokyo.
      `jp-cedar-board` walls, `jp-lattice` and `jp-shoji` windows, a sliding entry door under a
      tiled hisashi, dark-wood `type.trimColors`, the new `tkr-wooden-house`). Left out for now: coin parking (a furniture-only
      type), the north-side slant, the kei truck, the shrine/temple/station/school shared types.
-   - **1b next**: the private-railway look and the 3D level crossing.
+   - **1b built** (save version 68): the private-railway look and the 3D level crossing.
 2. **Tokyo Shitamachi Lanes**: J6 (small lots), roji, row houses, kanban kenchiku, arcade streets,
    sento, `copper-front`; the Toden streetcar.
+   - **Built** (save version 69, ?v=325): the pack, its 29 `tks-` types plus the recycled koban,
+     clinic and warehouse, four presets, filed under Japan > Kanto > Tokyo. Row houses on 4.5 × 13.5
+     lots (J6 is still not built: `MIN_LOT_AREA` keeps the 3.6 × 10 lot out). New: `odds.noren`
+     (cloth over shop doors), `odds.chochin` (red lanterns either side of an izakaya door),
+     `odds.rojiPots` (pots and plants along a house front built to the lane; none where vending,
+     bicycles or a front garden stand), `odds.dryingDeck` (a steel deck with washing over the
+     front of the roof); `type.kura` (a white storehouse in a back corner of the yard);
+     `type.frontFence` (a type's own front fence, over the pack's); the `temple-wall` fence (a
+     plastered wall under a tiled cap, `capRoof`); `odds.smokestack` on a non-factory (the
+     bathhouse's slimmer, lower boiler stack); `biome.shopLamps: 'suzuran'` (a street where most
+     zones are commercial gets lily-of-the-valley lamps instead of poles); the `jp-shotengai` road
+     type (6 m, no cars, `arcade: true`: steel columns every 6 m, trusses, a closed pitched roof
+     6.8–8 m with a raised ridge vent, lamps under the ridge); the `toden` streetcar (13 m, cream
+     and rose, pantograph) via `transit.streetcar`. The hotel is `tks-business-hotel`, not
+     `tks-ryokan-hotel`. Left out: J6 itself, signs over each arcade shop, drain-pipes and gas
+     meters, the canal `waterfront` share for the brick warehouse. Test: tests/tokyo-shitamachi.mjs.
 3. **Tokyo Station Fronts**: pencils and zakkyo with `tate-kanban` and `floor-signs`, yokochō,
    pachinko, terminals; the `jp-rc` viaduct and gādoshita shops; the scramble crossing.
 4. **Tokyo Business Core**: J7 (podium towers), 31 m blocks; the red-brick station and moat.

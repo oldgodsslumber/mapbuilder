@@ -1574,6 +1574,15 @@
     liquor: [['#1f2224', '#e3a91c', '#1f2224'], ['#6a3a2a', '#f2efe6', '#6a3a2a']],
     cards: [['#1f8a8a', '#f2efe6', '#1f8a8a'], ['#f2efe6', '#6a3a8a', '#6a3a8a']],
     mattress: [['#24407a', '#f2efe6', '#2f6db3'], ['#f2efe6', '#24407a', '#24407a']],
+    // Tokyo's old low city (tky-shitamachi): rice crackers, tofu, sake, rice, greens, the bathhouse,
+    // the izakaya; boards in indigo, brown, red and cream like the noren under them
+    sembei: [['#5a3a26', '#f2e8d0', '#5a3a26'], ['#f2e8d0', '#8a2a20', '#8a2a20']],
+    tofu: [['#f2efe6', '#24344a', '#24344a'], ['#24344a', '#f2efe6', '#24344a']],
+    sake: [['#2a2620', '#e8dcc0', '#2a2620'], ['#7a2a22', '#f2e8d0', '#7a2a22']],
+    rice: [['#f2efe6', '#5a3a26', '#5a3a26'], ['#3a4a2a', '#f2efe6', '#3a4a2a']],
+    greengrocer: [['#2f6a3a', '#f2efe6', '#2f6a3a'], ['#e3a91c', '#2f6a3a', '#2f6a3a']],
+    sento: [['#24344a', '#f2efe6', '#24344a'], ['#8a2a20', '#f2efe6', '#8a2a20']],
+    izakaya: [['#8a2a20', '#f2e8d0', '#8a2a20'], ['#2a2620', '#e3a91c', '#2a2620']],
   };
   B.tradeSign = (b, trade, k) => {
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
@@ -1856,6 +1865,13 @@
     if (od.outsideGallery && r.floors >= 2 && roll('outside-gallery') < od.outsideGallery) feats.push('outside-gallery');
     if (od.vending && roll('vending') < od.vending) feats.push('vending');
     if (od.bikeRack && roll('bike-rack') < od.bikeRack) feats.push('bike-rack');
+    // the old low city (tky-shitamachi): a shop's noren over its door, red paper lanterns either
+    // side of an izakaya's, pots of plants out on the lane along the front, a steel drying deck on
+    // the roof
+    if (od.noren && roll('noren') < od.noren) feats.push('noren');
+    if (od.chochin && roll('chochin') < od.chochin) feats.push('chochin');
+    if (od.rojiPots && roll('roji-pots') < od.rojiPots) feats.push('roji-pots');
+    if (od.dryingDeck && r.floors >= 2 && roll('drying-deck') < od.dryingDeck) feats.push('drying-deck');
     // New Orleans iron: a roofed gallery over the sidewalk on iron columns at the kerb, one deck or
     // two (type.ironGallery 'single' | 'double', odds.ironGallery how often: r.galleryDecks), or else
     // a shallow iron balcony across the front at the second floor (odds.ironBalcony)
@@ -1919,6 +1935,8 @@
       // (type.odds.smokestack: a works that burns nothing, a Tokyo laundry, says 0)
       if (fr() < (type.odds && type.odds.smokestack != null ? type.odds.smokestack : 0.75)) feats.push('smokestack');
     }
+    // (and a works that isn't a factory may burn something too: a Tokyo bathhouse's boiler stack)
+    if (ch !== 'factory' && type.odds && type.odds.smokestack > 0 && fr() < type.odds.smokestack) feats.push('smokestack');
     else if (ch === 'school') feats.push('entrance-canopy');
     else if (ch === 'hall') {
       feats.push('portico');
@@ -2007,7 +2025,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables', 'quoins', 'front-overhang', 'jp-balconies', 'laundry', 'wall-ac', 'outside-gallery', 'vending', 'bike-rack'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables', 'quoins', 'front-overhang', 'jp-balconies', 'laundry', 'wall-ac', 'outside-gallery', 'vending', 'bike-rack', 'noren', 'chochin', 'roji-pots', 'drying-deck'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };
