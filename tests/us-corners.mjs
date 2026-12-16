@@ -86,7 +86,7 @@ check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(Obje
 
 // close up
 await W(() => MB.closeup.toggle(true));
-const drawn = {};
+const drawn = {}, ramps = {};
 for (const [pack, k, dist, h, pitch] of [['la-flats', 'tsig', 9, 1.6, 12], ['nyc-outer-boroughs', 'tsig', 6, 1.6, 10], ['southern-gulf', 'tspan', 12, 1.6, 14], ['bos-brick-rows', 'stop', 3.2, 1.6, 4], ['jh-town', 'stop', 3.2, 1.6, 4], ['bos-brick-rows', 'tsig', 5, 1.6, 8]]) {
   const i = PACKS.indexOf(pack), [x0, y0] = ORIGIN(i);
   const o = await W(([k, x0, y0]) => MB.furniture.cornerProps().all.filter((o) => o.k === k && Math.hypot(o.x - (x0 + 75), o.y - (y0 - 75)) < 220).sort((a, b) => (b.names ? b.names.length : 0) - (a.names ? a.names.length : 0))[0] || null, [k, x0, y0]);
@@ -102,8 +102,23 @@ for (const [pack, k, dist, h, pitch] of [['la-flats', 'tsig', 9, 1.6, 12], ['nyc
   await settle();
   const st = await W(() => MB.closeProps.stats || {});
   drawn[pack + ' ' + k] = st[k] || 0;
+  ramps[pack + ' ' + k] = [st.ramp || 0, st.joint || 0];
   await shot('gfx-usc-' + pack + '-' + k + '.png');
 }
+{
+  // a corner from above: the ramps' pads and the joints
+  const i = PACKS.indexOf('la-flats'), [x0, y0] = ORIGIN(i);
+  const pad = await W(([x0, y0]) => {
+    const R = MB.roads, nd = MB.doc.list('roads.nodes').filter((n) => R.junction(n.id).length >= 4).sort((a, b) => Math.hypot(a.x - x0, a.y - y0) - Math.hypot(b.x - x0, b.y - y0))[0];
+    return nd ? { x: nd.x, y: nd.y } : null;
+  }, [x0, y0]);
+  if (pad) {
+    await W((o) => { MB.view3d.lookAt(o.x, o.y, 16, 35, -55); }, pad);
+    await settle();
+    await shot('gfx-usc-ramp.png');
+  }
+}
+check('curb ramps with warning pads at the corners, joints scored across the walks', Object.values(ramps).length >= 5 && Object.entries(ramps).every(([k, [r, j]]) => r >= 2 && (j >= 10 || /^bos-brick/.test(k))), ramps); // (a brick walk has no scored joints)
 check('the close level draws them whole', Object.values(drawn).length >= 5 && Object.values(drawn).every((v) => v >= 1), drawn);
 
 // shop lettering (US_PACK_DETAIL_AUDIT.md shared 2): every American shop board and blade sign

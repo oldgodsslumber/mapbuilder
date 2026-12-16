@@ -1155,6 +1155,18 @@
     box(0, -0.245, 0.3, 0.2, 0.004, 0.12, 0.006, shade(k, 0.8)); // the collection door
     tube(m, add(P(0.12, -0.25, 0.3), N, 0), add(P(0.12, -0.27, 0.3), N, 0), 0.018, 8, lin(0xb8bcc0)); // its lock
   }
+  // New York's kerbside rubbish: a heap of tied bags, black and clear (paper showing through), each a
+  // lumpy round sack with its knotted neck, the later ones lying on the first
+  function bags(m, o) {
+    const F = sFrame(m, o), { P } = F, h1 = (i, q) => { const v = Math.sin((o.seed % 9973) * 0.13 + i * 7.31 + q * 3.7) * 43758.5; return v - Math.floor(v); };
+    for (let j = 0; j < o.n; j++) {
+      const a = (o.seed * 0.37 + j * 2.4) % 6.283, rr = 0.12 + ((o.seed >> j) % 5) * 0.06, top = j > 3;
+      const c = P(Math.cos(a) * rr, Math.sin(a) * rr * 0.7, top ? 0.42 : 0), clear = j % 3 === 2;
+      const k = clear ? lin(0xb8bcbc) : lin(0x18191b), s = 0.82 + h1(j, 1) * 0.4, tilt = unit([(h1(j, 2) - 0.5) * 0.6, (h1(j, 3) - 0.5) * 0.6, 1]);
+      revolve(m, c, tilt, [[0, 0.04 * s], [0.06, 0.2 * s], [0.18, 0.25 * s], [0.32, 0.22 * s], [0.42, 0.12 * s], [0.47, 0.03], [0.53, 0.035], [0.56, 0.001]], 9, k, [true, false], h1(j, 4) * 6, h1(j, 4) * 6 + Math.PI * 2);
+      if (clear) revolve(m, add(c, tilt, 0.08), tilt, [[0, 0.17 * s], [0.2, 0.2 * s]], 7, lin(0xe8e0c8), [false, true]); // what shows through it
+    }
+  }
   // a parking meter: the post, the head's housing with its domed windows both ways, coin slot,
   // card slot and the little display
   function meter(m, o) {
@@ -1328,7 +1340,7 @@
     const at = (u, z) => add(add(F.P(u, 0, z), F.N, 0), out, d);
     let x = -w / 2;
     for (const ch of word) {
-      for (const st of STROKES[ch] || []) for (let i = 0; i + 1 < st.length; i++) {
+      for (const st of FONT[ch] || []) for (let i = 0; i + 1 < st.length; i++) { // (the whole sign font: FONT, below)
         const a = st[i], b = st[i + 1];
         tube(m, at(uc + dir * (x + a[0] * h), z0 + a[1] * h), at(uc + dir * (x + b[0] * h), z0 + b[1] * h), r, 5, k);
       }
@@ -1602,7 +1614,158 @@
       nameBlade(m, add(base, UP, 2.88), T, o.names[1], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.names[1].length * 0.085));
     }
   }
-  const CORNER = { tsig, tspan, 'tspan-pole': tspanPole, stop };
+  // a Manhattan newsstand: a green steel kiosk with a raised roof, the front propped open over a
+  // counter, papers stacked on it and magazines clipped up the racks in rows, its name over the
+  // opening and the candy-and-soda board on its ends; a ribbed back to the kerb
+  function newsstand(m, o) {
+    const T = unit([o.tx, o.ty, 0]), N = unit([o.nx, o.ny, 0]), c = [o.x, o.y, o.z];
+    const green = lin(0x2e5a3a), dk = lin(0x1e3a26), cream = lin(0xe8e0c8), at = (a, b, z) => add(add(add(c, T, a), N, b), UP, z);
+    rbox(m, at(0, -0.1, 1.2), T, 1.3, N, 0.52, UP, 1.2, 0.02, green); // the body
+    rbox(m, at(0, 0.5, 0.5), T, 1.3, N, 0.12, UP, 0.5, 0.01, green); // the counter's front
+    rbox(m, at(0, 0.5, 1.02), T, 1.34, N, 0.16, UP, 0.025, 0.01, dk); // the counter top
+    rbox(m, at(0, 0.0, 2.47), T, 1.44, N, 0.78, UP, 0.07, 0.02, dk); // the roof
+    rbox(m, at(0, 0.0, 2.56), T, 1.2, N, 0.55, UP, 0.03, 0.01, dk);
+    for (const sd of [-1, 1]) rbox(m, at(sd * 1.28, 0.5, 1.75), T, 0.03, N, 0.12, UP, 0.7, 0.008, green); // the opening's jambs
+    // the propped flap over the opening
+    const hinge = at(0, 0.62, 2.38), tip = add(add(hinge, N, 0.5), UP, 0.12);
+    rbox(m, add(add(hinge, N, 0.25), UP, 0.06), T, 1.26, unit(sub(tip, hinge)), 0.26, unit(cross(T, unit(sub(tip, hinge)))), 0.012, 0.005, green);
+    for (const sd of [-1, 1]) tube(m, at(sd * 1.15, 0.6, 1.8), add(tip, T, sd * 1.15), 0.008, 4, dk);
+    // the magazines up the racks inside the opening, the papers on the counter
+    const mags = [0xc83a2a, 0xe8c040, 0x3a6ac8, 0xe8e4dc, 0x2a2a2a, 0xd86a9a, 0x6ab84a, 0xe88a2a];
+    let h = (o.x * 7 + o.y * 13) | 0;
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) {
+      h = (h * 1103515245 + 12345) & 0x7fffffff;
+      rbox(m, at(-1.08 + i * 0.27, 0.44 - r * 0.02, 1.25 + r * 0.27), T, 0.1, N, 0.008, UP, 0.12, 0, lin(mags[h % mags.length]));
+    }
+    for (let i = 0; i < 5; i++) rbox(m, at(-0.9 + i * 0.45, 0.52, 1.075 + (i % 2) * 0.02), T, 0.17, N, 0.13, UP, 0.03 + (i % 2) * 0.02, 0.004, lin(0xd8d4c8)); // the papers
+    // the name over the opening, the boards on the ends, ribs down the back
+    rbox(m, at(0, 0.63, 2.25), T, 1.2, N, 0.006, UP, 0.09, 0, cream);
+    paintText(m, at(0, 0.64, 2.25), cross(N.map((v) => -v), UP), UP, N, 'NEWS  CANDY  SODA', 0.11, dk, 2.3);
+    for (const sd of [-1, 1]) {
+      const out = T.map((v) => v * sd);
+      rbox(m, at(sd * 1.31, -0.1, 1.7), N, 0.4, out, 0.006, UP, 0.3, 0, cream);
+      paintText(m, at(sd * 1.318, -0.1, 1.82), cross(out.map((v) => -v), UP), UP, out, 'LOTTO', 0.12, lin(0xc8282a), 0.7);
+      paintText(m, at(sd * 1.318, -0.1, 1.58), cross(out.map((v) => -v), UP), UP, out, 'MAGAZINES', 0.08, dk, 0.75);
+    }
+    for (let i = 0; i < 12; i++) rbox(m, at(-1.2 + i * 0.218, -0.63, 1.2), T, 0.02, N, 0.01, UP, 1.1, 0, shade(green, 1.15)); // the back's ribs
+  }
+  const CORNER = { tsig, tspan, 'tspan-pole': tspanPole, stop, newsstand };
+  // a cellar's steel doors flush in the sidewalk (New York): two leaves of diamond plate in an angle
+  // frame, their hinges and the lifting rings
+  function hatch(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], c = [o.x, o.y, o.z], steel = lin(0x6a6e70), dk = lin(0x3a3c3e);
+    rbox(m, c, t, 0.62, n, 0.52, UP, 0.006, 0.004, dk); // the angle frame
+    for (const sd of [-1, 1]) {
+      const lc = add(c, t, sd * 0.3);
+      rbox(m, add(lc, UP, 0.004), t, 0.285, n, 0.48, UP, 0.004, 0.003, steel); // a leaf
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) { const d1 = unit((i + j) % 2 ? add(t, n, 1) : sub(t, n)); rbox(m, add(add(add(lc, t, -0.24 + i * 0.096), n, -0.42 + j * 0.105), UP, 0.009), d1, 0.026, unit(cross(UP, d1)), 0.009, UP, 0.002, 0, shade(steel, 1.12)); } // the treads, crossed in turn
+      for (const d of [-0.3, 0.3]) rbox(m, add(add(c, t, sd * 0.585), n, d), t, 0.025, n, 0.06, UP, 0.01, 0.004, dk); // its hinges
+      ring(m, add(add(lc, t, -sd * 0.2), UP, 0.012), UP, 0.035, 0.006, 8, dk); // its lifting ring
+    }
+  }
+  // a fire-department connection: the brass Y on its wall plate, two capped inlets on chains
+  function siamese(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], c = [o.x, o.y, o.z], brass = lin(o.red ? 0xb83a2a : 0xb8923a), dk = lin(0x6a5228);
+    disc(m, add(c, n, 0.005), n, 0.12, 12, shade(brass, 0.8)); // the plate
+    tube(m, add(c, n, 0.005), add(c, n, 0.14), 0.05, 10, brass); // the stem
+    for (const sd of [-1, 1]) {
+      const a = add(c, n, 0.14), b = add(add(c, n, 0.26), t, sd * 0.11);
+      tube(m, a, b, 0.04, 10, brass);
+      const cd = unit(sub(b, a));
+      revolve(m, b, cd, [[0, 0.055], [0.05, 0.055], [0.055, 0.04]], 10, shade(brass, 1.1), [false, true]); // the cap
+      const cl = add(add(b, cd, 0.03), UP, -0.06);
+      for (let j = 0; j < 4; j++) ring(m, add(add(cl, UP, -j * 0.025), n, -j * 0.02), t, 0.01, 0.003, 6, dk); // its chain
+    }
+    paintText(m, add(add(c, n, 0.007), UP, 0.08), cross(n.map((v) => -v), UP), UP, n, 'STANDPIPE', 0.018, dk, 0.2);
+  }
+  // a diner's roof sign: a steel box on two legs, a white border round a dark blue face, DINER in
+  // red neon on it (both faces), a chrome cap along its top
+  function dinersign(m, o) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { box, N } = F, w = o.w, steel = lin(0x8a8e92);
+    for (const sd of [-1, 1]) { box(sd * w * 0.35, 0, 0.3, 0.05, 0.05, 0.3, 0.01, steel); box(sd * w * 0.35, 0, 0.01, 0.12, 0.12, 0.01, 0, steel); }
+    box(0, 0, 1.1, w / 2, 0.08, 0.5, 0.02, lin(0xf0eee6)); // the border
+    for (const sd of [-1, 1]) {
+      box(0, sd * 0.081, 1.1, w / 2 - 0.08, 0.002, 0.42, 0, lin(0x1e2e4e)); // the face
+      neonWord(m, F, 'DINER', 0, 0.82, 0.56, 0.11, N.map((v) => v * sd), lin(0xff4a3a), 0.022);
+    }
+    box(0, 0, 1.63, w / 2 + 0.04, 0.1, 0.03, 0.01, lin(0xd8dce0)); // the cap
+  }
+  // a corner store's window signs (view3d shop bays 'winsign'): a neon word hung inside the glass on
+  // its dark backing (COLD BEER, OPEN, LOTTO), and a printed ATM card stuck on the pane
+  function winsign(m, o) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { box, N } = F;
+    const NEON_K = [0xff4a3a, 0x3ab0ff, 0xffd040, 0x5aff7a].map(lin);
+    o.words.forEach((wd, i) => {
+      const u = o.us[i], h = wd.length > 5 ? 0.11 : 0.14, wdt = wd.length * 0.82 * h + 0.12;
+      box(u, 0.082, 0.08, wdt / 2, 0.004, h / 2 + 0.06, 0.002, lin(0x15161a)); // its backing (on the glass, 0.07 out: the room behind is painted)
+      neonWord(m, F, wd, u, 0.08 - h / 2, h, 0.096, N, NEON_K[(o.s + i) % NEON_K.length], 0.008);
+    });
+    if (o.atm != null) {
+      box(o.atm, 0.074, -0.25, 0.09, 0.002, 0.06, 0, lin(0xf0f0ec));
+      paintText(m, F.P(o.atm, 0.077, -0.25), cross(N.map((v) => -v), UP), UP, N, 'ATM', 0.07, lin(0x1a4aa8), 0.16);
+    }
+  }
+  // a doorman's canopy (Manhattan): a fabric barrel on a frame from the door to the kerb, a valance
+  // with the address on its front and sides, two brass poles with their bases, a carpet under it
+  function canopy(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], c = [o.x, o.y, o.z], w = o.w, dp = o.depth, k = o.awn, brass = lin(0xc8a24a), dk = shade(k, 0.6);
+    const at = (a, b, z) => add(add(add(c, t, a), n, b), UP, z), cream = lin(0xf0e8d0);
+    for (let i = 0; i < 8; i++) { // the barrel top, a strip at a time
+      const a0 = (Math.PI * i) / 8, a1 = (Math.PI * (i + 1)) / 8, p = (a) => [Math.cos(a) * w, 2.72 + Math.sin(a) * 0.32];
+      const [u0, z0] = p(a0), [u1, z1] = p(a1), nr = unit(add(t.map((v) => v * (Math.cos((a0 + a1) / 2))), UP, Math.sin((a0 + a1) / 2)));
+      m.quad(at(u0, 0, z0), at(u1, 0, z1), at(u1, dp, z1), at(u0, dp, z0), nr, k);
+      m.quad(at(u0, 0, z0 - 0.01), at(u0, dp, z0 - 0.01), at(u1, dp, z1 - 0.01), at(u1, 0, z1 - 0.01), nr.map((v) => -v), dk);
+      m.quad(at(u0, dp, z0), at(u1, dp, z1), at(u1, dp, 2.72), at(u0, dp, 2.72), n, k); // its end
+    }
+    rbox(m, at(0, dp, 2.6), t, w + 0.01, n, 0.012, UP, 0.13, 0.004, k); // the valance across the end
+    for (const sd of [-1, 1]) rbox(m, at(sd * (w + 0.005), dp / 2, 2.6), t, 0.012, n, dp / 2, UP, 0.13, 0.004, k);
+    paintText(m, at(0, dp + 0.014, 2.6), cross(n.map((v) => -v), UP), UP, n, o.num, 0.16, cream, w * 1.6);
+    for (const sd of [-1, 1]) { const out = t.map((v) => v * sd); paintText(m, at(sd * (w + 0.018), dp / 2, 2.6), cross(out.map((v) => -v), UP), UP, out, o.num, 0.15, cream, dp * 0.8); }
+    for (let j = 0.6; j < dp; j += 0.9) { const ring0 = []; for (let i = 0; i <= 8; i++) { const a = (Math.PI * i) / 8; ring0.push(at(Math.cos(a) * (w - 0.02), j, 2.72 + Math.sin(a) * 0.3)); } for (let i = 0; i < 8; i++) tube(m, ring0[i], ring0[i + 1], 0.008, 4, brass); } // the frame's hoops under it
+    for (const sd of [-1, 1]) {
+      const b0 = at(sd * (w - 0.05), dp - 0.05, 0);
+      tube(m, b0, add(b0, UP, 2.72), 0.028, 10, brass); // a pole
+      revolve(m, b0, UP, [[0, 0.09], [0.05, 0.09], [0.1, 0.05], [0.16, 0.035]], 12, brass, [false, true]); // its base
+      revolve(m, add(b0, UP, 2.72), UP, [[0, 0.04], [0.06, 0.03]], 10, brass, [true, true]); // its cap
+      tube(m, at(sd * (w - 0.05), 0, 2.45), add(b0, UP, 2.45), 0.012, 6, brass); // a rail along the side
+    }
+    rbox(m, at(0, dp / 2, 0.006), t, w - 0.2, n, dp / 2, UP, 0.006, 0.002, shade(k, 0.8)); // the carpet
+  }
+  // a hotel's flagpole: angled up off the wall over the door, the flag hanging from it
+  function flagpole(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], c = [o.x, o.y, o.z];
+    const dir = unit(add(n.map((v) => v * Math.cos(0.6)), UP, Math.sin(0.6))), tip = add(c, dir, 1.9);
+    rbox(m, c, t, 0.06, n, 0.02, UP, 0.1, 0.01, lin(0x8a8e92)); // the bracket
+    tube(m, c, tip, 0.022, 8, lin(0xe0e0d8));
+    revolve(m, tip, dir, [[0, 0.035], [0.04, 0.03], [0.06, 0]], 8, lin(0xc8a24a), [false, false]); // the ball
+    const k = lin(o.c), a0 = add(c, dir, 0.5), a1 = add(c, dir, 1.75), dn = 1.1;
+    const wave = (p, f) => add(p, t, Math.sin(f * 5) * 0.06);
+    for (let i = 0; i < 6; i++) { // the flag, hanging in folds
+      const f0 = i / 6, f1 = (i + 1) / 6, p0 = add(a0, sub(a1, a0), f0), p1 = add(a0, sub(a1, a0), f1);
+      const q0 = wave(p0, f0), q1 = wave(p1, f1), r0 = add(q0, UP, -dn), r1 = add(q1, UP, -dn);
+      m.quad(q0, q1, r1, r0, t, k); m.quad(q0, r0, r1, q1, t.map((v) => -v), shade(k, 0.85));
+    }
+  }
+  // a sidewalk shed: steel posts painted green on the outer edge, a beam over them, the plywood
+  // deck and its parapet (POST NO BILLS stencilled on it), lights under the deck
+  function shed(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], c = [o.x, o.y, o.z], dp = o.depth, L = o.len, H = o.hd || 3.05;
+    const green = lin(0x2e5a3a), dk = lin(0x1e3a26), at = (a, b, z) => add(add(add(c, t, a), n, b), UP, z);
+    rbox(m, at(L / 2, dp / 2, H), t, L / 2 - 0.1, n, dp / 2, UP, 0.06, 0.01, green); // the deck
+    rbox(m, at(L / 2, dp - 0.08, H - 0.15), t, L / 2 - 0.1, n, 0.08, UP, 0.09, 0.01, dk); // the beam
+    rbox(m, at(L / 2, 0.08, H - 0.15), t, L / 2 - 0.1, n, 0.06, UP, 0.09, 0.01, dk); // its ledger on the wall
+    for (let j = 0.5; j < L - 0.3; j += 1.2) rbox(m, at(j, dp / 2, H - 0.11), t, 0.04, n, dp / 2 - 0.1, UP, 0.05, 0.005, dk); // the joists
+    rbox(m, at(L / 2, dp - 0.02, H + 0.55), t, L / 2 - 0.1, n, 0.02, UP, 0.45, 0.005, green); // the parapet
+    const out = n, right = cross(out.map((v) => -v), UP);
+    for (let j = 2; j < L - 1.5; j += 4.8) paintText(m, at(j, dp + 0.002, H + 0.55), right, UP, out, 'POST NO BILLS', 0.1, lin(0xe8e4dc), 2.2);
+    for (const u of o.posts) {
+      const p = at(u, dp - 0.08, 0);
+      rbox(m, add(p, UP, H / 2 - 0.05), t, 0.05, n, 0.05, UP, H / 2 - 0.05, 0.006, green);
+      rbox(m, add(p, UP, 0.01), t, 0.1, n, 0.1, UP, 0.01, 0.002, dk); // its base plate
+      rbox(m, add(p, UP, H - 0.29), unit(add(t, UP, 1)), 0.25, n, 0.02, unit(sub(UP, t)), 0.02, 0, green); // a knee brace
+    }
+    for (let j = 1.2; j < L - 0.5; j += 2.4) { rbox(m, at(j, dp / 2, H - 0.22), t, 0.3, n, 0.04, UP, 0.015, 0.004, lin(0xfff4d8)); } // the lights
+  }
   // a shop's name painted on its board (view3d.js shop bays): o at the board's face, t along it, n out
   function shopname(m, o) {
     const n = [o.n[0], o.n[1], 0], t = [o.t[0], o.t[1], 0], c = [o.x, o.y, o.z];
@@ -1610,8 +1773,60 @@
     void t;
   }
 
-  const DRAW = { shopname, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, 'stoop-rail': stoopRail };
-  const STREET = { hydrant, trash, newsbox, mailbox, meter };
+  // two galvanized cans in a brownstone's areaway (view3d.js areaways): ribbed bodies, domed lids with
+  // a bail handle, side handles, a chain through both handles to the railing so nobody walks off with them
+  function areacans(m, o) {
+    const zinc = lin(0x9aa0a4), dk = lin(0x6c7176), chainK = lin(0x55595d), t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0];
+    const holds = [];
+    o.cans.forEach((p, i) => {
+      const c = [p.x, p.y, o.z], k = shade(zinc, 0.92 + 0.12 * (((o.s >> i) & 3) / 3));
+      revolve(m, c, UP, [[0, 0.22], [0.02, 0.23], [0.14, 0.235], [0.15, 0.25], [0.17, 0.235], [0.36, 0.24], [0.37, 0.255], [0.39, 0.24], [0.58, 0.245], [0.59, 0.26], [0.61, 0.245], [0.74, 0.25], [0.76, 0.255]], 16, k, [false, false]); // the body and its ribs
+      const lz = 0.76 + (i && o.s % 3 === 0 ? 0.03 : 0); // (one lid left sitting a little high)
+      revolve(m, add(c, UP, lz), UP, [[0, 0.275], [0.04, 0.275], [0.05, 0.25], [0.1, 0.17], [0.12, 0.001]], 16, shade(k, 1.06), [true, false]); // the lid
+      const ha = add(add(c, UP, lz + 0.12), t, -0.07), hb = add(add(c, UP, lz + 0.12), t, 0.07);
+      tube(m, add(ha, UP, -0.01), add(ha, UP, 0.04), 0.008, 5, dk);
+      tube(m, add(hb, UP, -0.01), add(hb, UP, 0.04), 0.008, 5, dk);
+      tube(m, add(ha, UP, 0.04), add(hb, UP, 0.04), 0.01, 6, dk); // its bail handle
+      for (const sd of [-1, 1]) {
+        const h0 = add(add(c, UP, 0.62), t, sd * 0.25), h1 = add(h0, t, sd * 0.04);
+        tube(m, add(h0, UP, 0.04), add(h1, UP, 0.04), 0.008, 5, dk);
+        tube(m, add(h0, UP, -0.04), add(h1, UP, -0.04), 0.008, 5, dk);
+        tube(m, add(h1, UP, -0.04), add(h1, UP, 0.04), 0.01, 6, dk); // a side handle
+        if (sd > 0) holds.push(h1);
+      }
+    });
+    // the chain: through the first can's handle, the second's, then up to the railing, sagging between
+    const pts = [holds[0], holds[1], o.rail];
+    for (let j = 0; j + 1 < pts.length; j++) {
+      const a = pts[j], b = pts[j + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), nl = Math.max(3, Math.round(L / 0.035));
+      for (let i = 0; i < nl; i++) {
+        const u = (i + 0.5) / nl, q = add(add(a, sub(b, a), u), UP, -Math.sin(Math.PI * u) * L * 0.12);
+        const dir = unit(sub(b, a)), side = i % 2 ? UP : unit(cross(dir, UP));
+        ring(m, q, side, 0.014, 0.0035, 6, chainK); // a link, turned a quarter to the last
+      }
+    }
+    rbox(m, add(add(o.rail, n, -0.03), UP, -0.04), t, 0.02, n, 0.009, UP, 0.025, 0.003, lin(0xb08a3a)); // the padlock at the railing
+    ring(m, add(add(o.rail, n, -0.03), UP, -0.005), t, 0.014, 0.003, 6, lin(0x8c9196)); // its shackle
+  }
+  const DRAW = { shopname, hatch, siamese, areacans, doorcanopy: canopy, flagpole, shed, dinersign, winsign, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, 'stoop-rail': stoopRail };
+  const STREET = { hydrant, trash, newsbox, mailbox, meter, bags };
+  // a tree pit's guard (New York's packs): a post at each corner, a top rail round the four sides
+  // with a row of hoops under it, open on the kerb side on some
+  const GUARD_RE = /^nyc-(brownstone|manhattan)/;
+  function treeGuard(m, c, t, half, openKerb) {
+    const n = unit(cross(UP, t)), k = lin(0x1c1e1f), h = 0.46, e = half - 0.04;
+    const corner = (a, b) => add(add(c, t, a), n, b);
+    const sides = [[[-e, -e], [e, -e]], [[e, -e], [e, e]], [[e, e], [-e, e]], [[-e, e], [-e, -e]]];
+    for (const [a, b] of sides.map((sd) => sd[0])) { const p = corner(a, b); tube(m, p, add(p, UP, h + 0.02), 0.018, 6, k); }
+    sides.forEach(([[a0, b0], [a1, b1]], si) => {
+      if (openKerb && si === 0) return; // (one side left open on some)
+      const p0 = corner(a0, b0), p1 = corner(a1, b1);
+      tube(m, add(p0, UP, h), add(p1, UP, h), 0.012, 5, k);
+      tube(m, add(p0, UP, 0.12), add(p1, UP, 0.12), 0.008, 4, k);
+      const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), nh = Math.max(2, Math.round(len / 0.16)), dir = unit(sub(p1, p0)), nrm = unit(cross(UP, dir));
+      for (let j = 0; j < nh; j++) { const q = add(add(p0, dir, (j + 0.5) * (len / nh)), UP, h - 0.1); ring(m, q, nrm, 0.07, 0.006, 6, k); } // the hoops
+    });
+  }
   const geometry = (THREE, m) => {
     if (!m.count) return null;
     const g = new THREE.BufferGeometry();
@@ -1623,6 +1838,7 @@
   };
   CP.build = function (THREE, H, x, y, R) {
     const m = new Mesh(), st = (CP.stats = { tris: 0 });
+    const walk = H.standAt || H.meshGroundAt; // (the sidewalk's raised top)
     const count = (k) => (st[k] = (st[k] || 0) + 1);
     // (the whole radius: the middle level's own have folded away all the way out to it)
     if (H.cityNear) for (const o of H.cityNear(x, y, R)) {
@@ -1638,14 +1854,95 @@
       if (!bb || bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8) continue;
       for (const o of Fu.streetPropsOn(seg)) {
         if (Math.hypot(o.x - x, o.y - y) > R) continue;
-        STREET[o.k](m, Object.assign({ z: H.meshGroundAt(o.x, o.y) }, o));
+        STREET[o.k](m, Object.assign({ z: walk(o.x, o.y) }, o));
         count(o.k);
+      }
+    }
+    // New York's street trees: a low iron guard round each pit (its posts, a top rail with hoops)
+    const TG = MB.treegen;
+    if (TG && TG.forSeg && Rd && MB.zones && MB.buildings && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
+      const bb = Rd.geo(seg).bbox;
+      if (!bb || bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8) continue;
+      const pk = MB.buildings.biome(MB.zones.streetPack(seg.id)) || {};
+      if (!GUARD_RE.test(pk.id || '')) continue;
+      const dm = Rd.dims(seg), sw = dm.verge > 0 ? 0 : dm.sidewalk;
+      if (sw <= 0.9) continue;
+      const half = Math.min(1.5, sw - 0.3) / 2, g = Rd.geo(seg);
+      for (const tr of TG.forSeg(seg)) {
+        if (Math.hypot(tr.x - x, tr.y - y) > R) continue;
+        const q = MB.geom.nearestOnPoly(g.poly, tr.x, tr.y), i = Math.min(g.poly.length - 2, q.i), a = g.poly[i], b2 = g.poly[i + 1], l = Math.hypot(b2[0] - a[0], b2[1] - a[1]) || 1;
+        treeGuard(m, [tr.x, tr.y, walk(tr.x, tr.y)], [(b2[0] - a[0]) / l, (b2[1] - a[1]) / l, 0], half, (tr.x * 3 + tr.y) % 2 < 1);
+        count('tree-guard');
+      }
+    }
+    // an American sidewalk close up: its scored joints across the walk every metre and a half, and
+    // at every corner a curb ramp's yellow warning pad (rows of truncated domes) facing each
+    // crossing (US_PACK_DETAIL_AUDIT.md shared 5)
+    // (flat on the walk's drawn top: view3d draws it 0.17 over the road, standAt stands things 0.15)
+    const Vw = MB.view, Gm = MB.geom, FLAT = H.standAt ? 0.024 : 0.004;
+    const SLATE = [0x5e6874, 0x6e7680, 0x7a8086, 0x8a8c8e, 0x7c7266, 0x666a70];
+    if (Rd && Vw && Vw.roadTrim && MB.zones && MB.buildings && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
+      const g = Rd.geo(seg), bb = g.bbox;
+      if (!bb || bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8) continue;
+      const dm = Rd.dims(seg);
+      if (!(dm.sidewalk > 0.9) || dm.verge > 0) continue;
+      const pk = MB.buildings.biome(MB.zones.streetPack(seg.id)) || {};
+      if (MB.buildings.leftHandPack && MB.buildings.leftHandPack(pk)) continue;
+      const t0 = Vw.roadTrim(seg, seg.from, g.len), t1 = g.len - Vw.roadTrim(seg, seg.to, g.len), e0 = dm.roadway / 2 + 0.18, e1 = dm.roadway / 2 + dm.sidewalk - 0.05;
+      const jk = lin(pk.sidewalks === 'slate' ? 0x4a4e52 : 0x8a8a86), yk = lin(0xd8b02a), yd = lin(0xe8c440), slate = pk.sidewalks === 'slate';
+      // (slate flags: irregular lengths, a joint down the middle of a wide walk, each flag a shade
+      // of its own; brick and pavers keep their own pattern)
+      const sStep = (st) => (slate ? 0.9 + hash(st, seg.id.length, 3) * 0.8 : 1.5);
+      const pits = slate && MB.treegen && MB.treegen.forSeg ? MB.treegen.forSeg(seg) : [];
+      if (pk.sidewalks !== 'brick' && pk.sidewalks !== 'pavers') for (let st = t0 + 0.8; st < t1 - 0.8; st += sStep(st)) {
+        if (slate) {
+          const p = Gm.polyAt(g.poly, g.cum, st), nn = [p.ty, -p.tx, 0], l = sStep(st);
+          if (Math.hypot(p.x - x, p.y - y) <= R) for (const sd of [1, -1]) {
+            const em = (e0 + e1) / 2, half = dm.sidewalk > 2 ? [[e0, em - 0.01], [em + 0.01, e1]] : [[e0, e1]];
+            half.forEach(([a, b2], hi) => {
+              const f = 0.88 + hash(st + hi, sd, 7) * 0.24, k = lin(SLATE[Math.floor(hash(st + hi, sd, 9) * SLATE.length)]).map((v) => v * f); // (bluestone runs blue-grey to rust)
+              const q = (e, s2) => { const pp = Gm.polyAt(g.poly, g.cum, Math.min(t1 - 0.8, s2)); return [pp.x + pp.ty * sd * e, pp.y - pp.tx * sd * e]; };
+              const A = q(a, st + 0.01), Bq = q(b2, st + 0.01), C = q(b2, st + l - 0.01), Dq = q(a, st + l - 0.01), zz = walk(A[0], A[1]) + FLAT - 0.002;
+              const cx = (A[0] + C[0]) / 2, cy = (A[1] + C[1]) / 2;
+              if (pits.some((t) => Math.abs((t.x - cx) * p.tx + (t.y - cy) * p.ty) < l / 2 + 0.75 && Math.abs((t.x - cx) * nn[0] + (t.y - cy) * nn[1]) < (b2 - a) / 2 + 0.75)) return; // (not over a tree's pit)
+              m.quad([A[0], A[1], zz], [Bq[0], Bq[1], zz], [C[0], C[1], zz], [Dq[0], Dq[1], zz], UP, k); // a flag
+            });
+          }
+        }
+
+        const p = Gm.polyAt(g.poly, g.cum, st), nn = [p.ty, -p.tx, 0];
+        if (Math.hypot(p.x - x, p.y - y) > R) continue;
+        for (const sd of [1, -1]) {
+          const a0 = [p.x + nn[0] * sd * e0, p.y + nn[1] * sd * e0], a1 = [p.x + nn[0] * sd * e1, p.y + nn[1] * sd * e1];
+          const z0 = walk(a0[0], a0[1]) + FLAT, z1 = walk(a1[0], a1[1]) + FLAT, T = [p.tx * 0.01, p.ty * 0.01, 0];
+          m.quad([a0[0] - T[0], a0[1] - T[1], z0], [a0[0] + T[0], a0[1] + T[1], z0], [a1[0] + T[0], a1[1] + T[1], z1], [a1[0] - T[0], a1[1] - T[1], z1], UP, jk);
+        }
+        count('joint');
+      }
+      // the ramps: at each end that meets a junction, both kerbs, just back from where its paving ends
+      for (const [end, nodeId] of [[0, seg.from], [1, seg.to]]) {
+        if (!Rd.junction || Rd.junction(nodeId).length < 3) continue;
+        const st = end ? t1 - 1.0 : t0 + 1.0;
+        if (st < 0.5 || st > g.len - 0.5) continue;
+        const p = Gm.polyAt(g.poly, g.cum, st), tt = [p.tx, p.ty, 0], nn = [p.ty, -p.tx, 0];
+        if (Math.hypot(p.x - x, p.y - y) > R) continue;
+        const cps = Fu && Fu.cornerPropsOn ? Fu.cornerPropsOn(seg.id) : [];
+        for (const sd of [1, -1]) {
+          const out = nn.map((v) => v * sd);
+          let c0 = [p.x + out[0] * (dm.roadway / 2 + 0.42), p.y + out[1] * (dm.roadway / 2 + 0.42)];
+          // (clear of a signal or sign post there: on along the kerb, away from the crossing)
+          if (cps.some((o) => Math.hypot(o.x - c0[0], o.y - c0[1]) < (o.r || 0.3) + 0.7)) { const sh = (end ? -1 : 1) * 1.5; c0 = [c0[0] + tt[0] * sh, c0[1] + tt[1] * sh]; }
+          const c = [c0[0], c0[1], walk(c0[0], c0[1]) + FLAT + 0.002];
+          rbox(m, c, tt, 0.6, out, 0.3, UP, 0.004, 0, yk); // the pad
+          for (let i = 0; i < 20; i++) for (let j = 0; j < 9; j++) rbox(m, add(add(add(c, tt, -0.56 + i * 0.059 + (j % 2) * 0.029), out, -0.26 + j * 0.065), UP, 0.007), tt, 0.011, out, 0.011, UP, 0.004, 0.003, yd); // its domes
+          count('ramp');
+        }
       }
     }
     // the signals, stop signs and name blades at the street corners
     if (Fu && Fu.cornerProps) for (const o of Fu.cornerProps().all) {
       if (Math.hypot(o.x - x, o.y - y) > R || !CORNER[o.k]) continue;
-      CORNER[o.k](m, Object.assign({}, o, { z: H.meshGroundAt(o.x, o.y) }));
+      CORNER[o.k](m, Object.assign({}, o, { z: walk(o.x, o.y) }));
       count(o.k);
     }
     // the mid-century roadside signs by the business lots near the camera

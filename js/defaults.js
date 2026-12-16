@@ -707,6 +707,7 @@
     {
       id: 'nyc-brownstone', name: 'NYC Brownstone & Prewar', color: '#7a4a3a',
       streetLamps: 'crook', // (bishop's crook lamp posts down the side streets: view3d lampPost)
+      sidewalks: 'slate', // (bluestone flags: view3d slateWalk, the close level their joints)
       transit: { entrance: 'nyc', car: 'nyc' }, // (its subway entrances and cars: view3d TRANSIT)
       frontFence: { share: 0.45, styles: [['wrought-iron', 1]] },
       lots: {

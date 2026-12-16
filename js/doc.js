@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 81;
+  const VERSION = 82;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -191,6 +191,13 @@
     // a red hall, a stone arched gate, a cape lighthouse, a market hall, a seaside Ferris wheel)
     // 80 -> 81: New York's lamps (US_PACK_DETAIL_AUDIT.md): bishop's crooks down the brownstone
     // streets, the city's steel cobra-head poles in Manhattan, where both had wooden poles and wires
+    // 81 -> 82: the brownstone streets' sidewalks are bluestone slate flags
+    81(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.biomes)) return;
+      const b = lib.biomes.find((x) => x.id === 'nyc-brownstone'), db = d.biomes.find((x) => x.id === 'nyc-brownstone');
+      if (b && db && b.sidewalks == null) b.sidewalks = db.sidewalks;
+    },
     80(w) {
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
       if (!lib || !Array.isArray(lib.biomes)) return;

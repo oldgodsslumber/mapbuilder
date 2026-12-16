@@ -1743,6 +1743,15 @@
         for (let s = t0 + 7; s < t1 - 7; s += 6.5) place('meter', s, side, kerb + 0.42, 0.14, { i: i++ });
       }
     }
+    // New York: the night's rubbish out at the kerb, black and clear bags heaped in front of every
+    // few buildings (both sides of any street with buildings on it)
+    if (/^nyc-/.test(packId)) for (const side of [1, -1]) {
+      if (!zs.some((z) => z.side === side && z.use !== 'industrial')) continue;
+      for (let s = t0 + 9 + rng() * 6; s < t1 - 6; s += 16 + rng() * 14) {
+        const n = 3 + Math.floor(rng() * 5);
+        slide('bags', s, side, binOff + 0.1, 0.45 + n * 0.08, 1, 6, { n, seed: Math.floor(rng() * 1e6) });
+      }
+    }
     return out;
   }
   // Ishiganto (Okinawa): where a street ends at a T, a small inscribed stone set in the wall or the
@@ -1941,6 +1950,17 @@
         const names = named ? [] : [F.signName(a.seg), F.signName(across(a).seg)];
         named = true;
         out.push({ k: 'stop', node: nd.id, seg: S.seg.id, x: S.x, y: S.y, tx: -S.v[0], ty: -S.v[1], nx: -S.right[0], ny: -S.right[1], allway: control === 'allway' ? arms.length : 0, names, blade: bladeK, letter: letterK, post: /^(jh-valley|rural-)/.test(pid) ? 'wood' : 'steel', r: 0.25 });
+      }
+    }
+    // a newsstand on some of Manhattan's avenue corners: a green steel kiosk at the kerb a few metres
+    // back from the crossing, its counter facing the walk
+    if (/^nyc-manhattan/.test(pid) && control === 'signal' && (B.hash('news|' + Math.round(nd.x) + ',' + Math.round(nd.y)) >>> 0) % 3 < 2) {
+      for (const a of arms.filter((x) => roadRank(x.seg) >= 1)) {
+        if (R.dims(a.seg).sidewalk < 3) continue; // (an avenue's walk: room to stand at its counter)
+        const S = spot(a, true, 4.5, 1.5) || spot(a, false, 4.5, 1.5);
+        if (!S) continue;
+        out.push({ k: 'newsstand', node: nd.id, seg: S.seg.id, x: S.x + S.right[0] * 0.55, y: S.y + S.right[1] * 0.55, tx: S.v[0], ty: S.v[1], nx: S.right[0], ny: S.right[1], r: 1.6 });
+        break;
       }
     }
     return out;

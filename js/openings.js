@@ -165,6 +165,7 @@
         knob(m, F, pu, fy(1.22), 0.012, D0 + 0.02, D0 + 0.07, ALU, 6, false);
         box(m, F, pu - 0.016, pu + 0.016, fy(0.84), fy(1.26), D0 + 0.07, D0 + 0.1, ALU);
       }
+      if (shopUse(w) && w.h > 1.9) decals(m, w, F, true, pair); // (a shop's door)
       return;
     }
     if (r > 2.1 && r < 2.5) {
@@ -215,6 +216,38 @@
       knob(m, F, 0, fy(0.7), 0.025, D0, D0 + 0.015, NICKEL, 8);
       box(m, F, -W / 2, W / 2, fy(0), fy(0.035), D0, D0 + 0.02, BLACK);
     }
+  }
+
+  // What a shop sticks on its glass (US_PACK_DETAIL_AUDIT.md shared 3): on the door the hours card
+  // and a row of card-accepted stickers; on the big windows a poster or two, some sale cards along
+  // the foot of the glass. Flat on the outside of the pane, each from the opening's own seed.
+  const POSTER = [[0.75, 0.12, 0.08], [0.9, 0.62, 0.1], [0.08, 0.3, 0.6], [0.06, 0.4, 0.15], [0.85, 0.85, 0.8], [0.55, 0.1, 0.45]];
+  const WHITE = [0.86, 0.86, 0.84];
+  // (the room behind is a shop's: not an office, a store room, a school, a church, a home, a bank's
+  // hall or a lobby; view3d roomUse's numbers)
+  const NOT_SHOP = new Set([0, 2, 3, 4, 5, 8, 17, 49]);
+  const shopUse = (w) => w.use != null && !NOT_SHOP.has(Math.floor(w.use + 0.0005));
+  function decals(m, w, F, onDoor, pair) {
+    const W = w.w, Hh = w.h / 2, d0 = DG + 0.003, d1 = DG + 0.005, fy = (y) => -Hh + y;
+    if (onDoor) {
+      const u = pair ? 0.32 : -W / 2 + 0.26, v = fy(1.5);
+      if (v + 0.12 > Hh - 0.1) return;
+      box(m, F, u - 0.08, u + 0.08, v - 0.11, v + 0.11, d0, d1, WHITE); // the hours card
+      box(m, F, u - 0.06, u + 0.06, v + 0.07, v + 0.085, d1, d1 + 0.001, BLACK);
+      for (let j = 0; j < 5; j++) box(m, F, u - 0.06, u + 0.06 - (j % 2) * 0.03, v + 0.035 - j * 0.03, v + 0.042 - j * 0.03, d1, d1 + 0.001, shade(BLACK, 4));
+      for (let i = 0; i < 3; i++) box(m, F, u - 0.08 + i * 0.058, u - 0.03 + i * 0.058, fy(1.27), fy(1.305), d0, d1, POSTER[(i * 2 + Math.floor(hash(w.x, w.y, 9) * 6)) % 6]); // the card stickers
+      return;
+    }
+    const n = hash(w.x, w.y, 11) < 0.35 ? 0 : hash(w.x, w.y, 12) < 0.6 ? 1 : 2;
+    for (let i = 0; i < n; i++) {
+      const pw = 0.24 + hash(w.x, w.y, 13 + i) * 0.1, ph = pw * 1.35, u = -W / 2 + 0.3 + pw + (W - 0.6 - pw * 2) * (n === 1 ? hash(w.x, w.y, 15) : i ? 0.85 : 0.1), v = fy(0.9 + ph);
+      if (v + ph > Hh - 0.08 || W < pw * 2 + 0.6) continue;
+      const k = POSTER[Math.floor(hash(w.x, w.y, 17 + i) * 6)];
+      box(m, F, u - pw, u + pw, v - ph, v + ph, d0, d1, WHITE); // its margin
+      box(m, F, u - pw + 0.025, u + pw - 0.025, v - ph + 0.025, v + ph * 0.25, d1, d1 + 0.001, k); // the picture
+      box(m, F, u - pw + 0.04, u + pw - 0.04, v + ph * 0.45, v + ph * 0.7, d1, d1 + 0.001, shade(k, 0.6)); // its heading
+    }
+    if (hash(w.x, w.y, 21) < 0.5) for (let i = 0; i < 3; i++) { const u = -W / 2 + 0.25 + i * 0.32; if (u + 0.12 > W / 2 - 0.1) break; box(m, F, u, u + 0.24, fy(0.12), fy(0.42), d0, d1, i % 2 ? [0.9, 0.75, 0.1] : [0.8, 0.12, 0.1]); } // the sale cards
   }
 
   // A Japanese aluminium sliding window (pn [1, 1, 4]): no sill or cornice, an aluminium frame in
@@ -369,6 +402,7 @@
       if (role > 2.65) continue; // shutters, boat-shed doors, signs: as they are
       if (role >= 1.45) door(m, w, role);
       else if (Math.max(w.w, w.h) < 2.3 || (w.pn && w.pn[2] > 1.5)) windowParts(m, w); // (a Chicago window is wide, but has its mullions)
+      else if (shopUse(w) && !w.up && w.w >= 1.4) decals(m, w, frameOf(w), false); // (a shop's big glass)
     }
     return m.count ? m.build(THREE) : null;
   };

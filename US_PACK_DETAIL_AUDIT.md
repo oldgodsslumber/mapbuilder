@@ -51,6 +51,12 @@ a small table, the way HYDRANT and GOOGIE already work.
    - Roll-down security gates are missing too. Reuse the Japanese shutter roll from
      close-city.js: half-open on some shops, the gate box over the sign on all of them in
      NYC/Chicago/LA.
+   - *Done:* roll-down gates in the NYC, Chicago, LA and dense-downtown packs (view3d shop bays,
+     the close level's shutterRoll; never under an awning; the box sits under the name board,
+     not over its letters). Hours card and card stickers on shop doors, posters and sale cards
+     on the big glass (openings.js decals). Bulkhead panels with a cap under the shop glass
+     (view3d shop bays; the old shops' transom lights were already there). Window signs laid
+     along the glass beside the door, never over its post.
 
 4. **Lamp heads per pack.**
    - Six packs have no lamp style and fall back to wooden poles with cobra heads: the 3 NYC
@@ -64,31 +70,50 @@ a small table, the way HYDRANT and GOOGIE already work.
      detectable-warning tiles.
    - Corner ramps with yellow tiles are shared (all packs), along with joint lines drawn at
      the close level.
+   - *Done:* yellow warning pads at every corner, both kerbs of each arm, moved clear of a
+     signal or sign post; scored joints across the walk every 1.5 m (close-props.js). The ramp
+     is not sloped yet: the kerb mesh would need a cut.
 
 ## New York City
 
+Also fixed on the way: every street prop (hydrants, boxes, signals, bags) stood at the bare
+ground under the sidewalk, about 15 cm down in it; they now stand on its raised top (view3d
+walkAt, the close host's standAt).
+
 - **Brownstone (`nyc-brownstone`)**
   - Stoops have rails now, but the doors are plain slabs. They need double doors with a
-    transom, an arched head on the Italianate rows, and a vestibule.
-  - Areaway gates under the stoop.
+    transom, an arched head on the Italianate rows, and a vestibule. *(Double doors, transom
+    and a stone hood on consoles done. Italianate rows: a round-headed stone arch with a keystone
+    and imposts over a fanlight. Every brownstone door stands between deep stone reveals, as if
+    in its vestibule; the wall itself is not cut back.)*
+  - Areaway gates under the stoop. *(Done: a gate in the railing at the stoop's end, posts
+    with ball caps, a picket leaf with spear points and a latch.)*
   - Garbage cans chained in the areaway, and curbside trash bags on collection streets.
-  - Iron tree guards round the street trees.
+    *(Bags done: furniture.js 'bags', every New York pack. Cans done: two galvanized cans
+    behind the railing on most areaways, chained and padlocked to it (close-props 'areacans').)*
+  - Iron tree guards round the street trees. *(Done: close-props.js treeGuard.)*
   - Lamps: bishop's crook. Sidewalk: grey slate flags (new 'slate' sidewalk).
   - Corners: signals on the lamppost (`nyc`), green blades.
 - **Outer boroughs (`nyc-outer-boroughs`)**
   - Corner stores need a bodega awning (the name on the valance), a roll-down gate, a deli
-    sign and an ATM sticker; this reuses the lettering.
+    sign and an ATM sticker; this reuses the lettering. *(Done: gates; neon COLD BEER / OPEN /
+    LOTTO in the glass and an ATM card ('winsign') at delis, take-outs, liquor stores and
+    pharmacies in the big-city packs.)*
   - Chain-link fronts already exist.
-  - Diners need chrome trim and the name in neon (reuse googie neonWord).
+  - Diners need chrome trim and the name in neon (reuse googie neonWord). *(Done: dinerFront's
+    stainless bands, cut at the doors, and the DINER roof sign in neon; its awning says DINER.)*
   - The el (elevated train) is out of scope (trains come from a pack).
   - Corners: `nyc` signals.
 - **Manhattan (`nyc-manhattan-towers`)**
   - Building entrances: doorman canopies to the curb on prewar apartments and hotels (poles,
-    the address on the valance) and flagpoles over the hotel doors.
+    the address on the valance) and flagpoles over the hotel doors. *(Done: view3d usFront
+    'canopy', 'flagpole'.)*
   - Siamese standpipes and cellar hatches (steel doors in the sidewalk) on the
-    commercial frontage.
-  - Sidewalk sheds (green plywood scaffolds) on about 1 in 12 street walls.
-  - Newsstand kiosks on avenue corners.
+    commercial frontage. *(Done: 'siamese' on every downtown's tall fronts, 'hatch' in New York.)*
+  - Sidewalk sheds (green plywood scaffolds) on about 1 in 12 street walls. *(Done: 'shed'; a
+    third of the candidate walls, most of which lose it to street trees or a canopy.)*
+  - Newsstand kiosks on avenue corners. *(Done: cornerProps 'newsstand', avenues only: a
+    collector's 2.4 m walk leaves no room at the counter.)*
   - Corners: the `nyc` signal pole.
   - The test street's grass median is the review's road type, not the pack's.
 
