@@ -189,7 +189,10 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   `jp-lane`, `jp-street`, `jp-arterial`; `roadType.centerColor: 'white'`; `B.narrowRoadSetback`
   (2 m from the centre of a road under 4 m); `biome.poles: 'jp-concrete'` (concrete poles, three
   wire tiers, transformers, drop wires); lamp `jp-tall`. Packs file with
-  `place(region, city, ids, 'Japan')`.
+  `place(region, city, ids, 'Japan')`. Tokyo phase 1a added `type.slant` (road slant plane steps),
+  `carportUnder`, `frontPad`, the feature odds `jpBalconies`, `laundry`, `wallAc`,
+  `outsideGallery`, `vending`, `bikeRack`, the `block-wall-low` and `aluminium-fence` fences and
+  the kei wagon (JAPAN_FOUNDATION_PLAN.md, as built part 3).
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

@@ -113,3 +113,34 @@ phases then take the next numbers in build order.
   mirrors, pots, wall AC, laundry, noren, chōchin, vertical signs), kei cars, the shared `jp-`
   building types. They land with Tokyo phase 1, where the first pack uses them.
 - Test: tests/jp-materials.mjs.
+
+### As built, part 3 (with Tokyo phase 1a, save version 66)
+
+- Road slant plane (J5, road side only): type `slant: { road: 1.25 | 1.5 }`. buildings.js works
+  out `r.slant` = `[[floors below the step, inset m], ...]` from the fronting road's full width
+  (`B.frontRoadWidth`) plus twice the front setback: each floor that breaks the plane steps the
+  front face back (to the next half metre); past three steps, or once a step would leave a building
+  under 5 m deep, the floors stop. view3d clips the footprint behind the front wall
+  (`clipBehind`) for each step and caps each terrace. The north-side slant is not built yet:
+  houses that would get it use shed roofs.
+- Building features, each from a type odds key and its own seeded roll: `jp-balconies`
+  (`odds.jpBalconies`: concrete slabs across the front, solid parapet panels with a rail, a divider
+  and an AC unit for every flat; skipped on a slant terrace), `laundry` (`odds.laundry`, needs the
+  balconies: washing on two poles), `wall-ac` (`odds.wallAc`: AC units on the side and back walls
+  with their ducts), `outside-gallery` (`odds.outsideGallery`: an apato's steel walkway at every
+  upper floor and a stair up at one end), `vending` (`odds.vending`: one to three machines against
+  the front and a can bin), `bike-rack` (`odds.bikeRack`: three to seven bicycles at the front).
+- `type.carportUnder`: a skinny house's open car bay at one end of its front wall
+  (`MB.yard.carportUnder`), with a paved apron in from the street. `type.frontPad`: a car's width
+  of concrete in front of a house where a lawn would be (furniture.js `dress`).
+- Fences `block-wall-low` (1.2 m grey block, a cap course) and `aluminium-fence` (bars, 1.15 m).
+- Trees `hanamizuki`, `trident-maple`, `japanese-black-pine` (drawn as a pine), `japanese-maple`,
+  `camphor`.
+- Vehicle `kei-wagon` (3.4 × 1.48 × 1.75 m). Parked cars on a map that keeps left draw from
+  `Ve.PARKED_JP` (half kei wagons); the kei truck is still to come.
+- Shared types so far: `jp-konbini` (a one-storey glass-fronted shop on a double lot) and `jp-koban`.
+  `jp-shrine-small`, `jp-temple`, `jp-station-small`, `jp-school` and the rolling shutters, curve
+  mirrors, pots, noren, chōchin and vertical signs come with the packs that need them.
+- A Japanese base pack (`B.leftHandPack`: filed under Japan) offers "Switch traffic to the left"
+  in the regional-pack brush while the map keeps right. It is offered, never switched by itself.
+- Test: tests/tokyo-packs.mjs.

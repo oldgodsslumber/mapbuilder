@@ -76,6 +76,21 @@
       lights: 'rect', lightY: 0.8, lightX: 0.6, bumper: [0.42, 0.62], tail: [0.86, 1.02], tailX: 0.56,
     },
     {
+      // a Japanese kei wagon: the 3.4 x 1.48 m box of the kei rules, a stub bonnet, a tall glassy
+      // cabin standing straight up at the back, small wheels at the corners
+      id: 'kei-wagon', name: 'Kei wagon', bumperRole: 'paint',
+      round: 0.06, cornerF: 0.16, cornerR: 0.05, crown: 0.01, rake: 0.05,
+      len: 3.395, wid: 1.475, hgt: 1.75,
+      wheelR: 0.28, wheelW: 0.17, axleF: 1.2, axleR: -1.22, archHalf: 0.36,
+      sill: 0.26, arch: 0.66, nose: 0.8, belt: 0.98,
+      shield: 1.05, shieldTop: 0.42, roofBack: -1.64, hatchBase: -1.68, tumble: 0.08,
+      pillarA: 0.08,
+      windows: [[null, [0.36, 0.32]], [[0.22, 0.2], [-0.62, -0.62]], [[-0.72, -0.72], [-1.55, -1.5]]],
+      seams: [1.0, 0.3, 0.2, -0.66], handles: [0.36, -0.58],
+      seats: { front: 0.05, rear: -0.85 },
+      lights: 'rect', lightY: 0.7, lightX: 0.5, bumper: [0.3, 0.46], tail: [0.7, 1.05], tailX: 0.6,
+    },
+    {
       // square and upright: flat bonnet, near-upright screen, slotted grille, big black flares,
       // round lamps, a spare wheel on the back
       id: 'jeep', name: 'Jeep',
@@ -934,7 +949,12 @@
 
   // A seeded body for a parked car.
   Ve.PARKED = ['hatchback', 'sedan', 'sedan', 'suv'];
-  Ve.parkedShape = (seed) => Ve.PARKED[Math.abs(Math.floor(Math.sin(seed * 3.7 + 1.3) * 1e4)) % Ve.PARKED.length];
+  // where traffic keeps left (a Japanese map: world.meta.driveSide) a third and more are kei wagons
+  Ve.PARKED_JP = ['kei-wagon', 'kei-wagon', 'hatchback', 'kei-wagon', 'sedan', 'hatchback', 'kei-wagon', 'suv'];
+  Ve.parkedShape = (seed) => {
+    const list = MB.roads && MB.roads.driveSide && MB.roads.driveSide() === 'left' ? Ve.PARKED_JP : Ve.PARKED;
+    return list[Math.abs(Math.floor(Math.sin(seed * 3.7 + 1.3) * 1e4)) % list.length];
+  };
   // A seeded pick of paint and interior for a parked car.
   Ve.colours = function (seed) {
     const h = (n) => {

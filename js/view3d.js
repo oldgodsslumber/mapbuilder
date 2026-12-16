@@ -3228,6 +3228,28 @@
   // ---- how a generated building's walls are composed ------------------------------------------
 
   // The wall the front door is on: the one facing the street most squarely; of equals, the longest.
+  // The part of the anticlockwise outline fp that lies at least d behind the line through p with
+  // outward normal (nx, ny): a half-plane clip. Anticlockwise, or null when nothing is left.
+  function clipBehind(fp, p, nx, ny, d) {
+    const side = (q) => (q[0] - p[0]) * nx + (q[1] - p[1]) * ny + d; // <= 0 is kept
+    const out = [];
+    for (let i = 0; i < fp.length; i++) {
+      const a = fp[i], c = fp[(i + 1) % fp.length], sa = side(a), sc = side(c);
+      if (sa <= 0) out.push(a);
+      if ((sa < 0 && sc > 0) || (sa > 0 && sc < 0)) {
+        const t = sa / (sa - sc);
+        out.push([a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]);
+      }
+    }
+    return out.length >= 3 ? ccw(out) : null;
+  }
+  // How far the front face of a building stepped back by the road slant plane stands behind its
+  // footprint's front wall at floor f (0 = the ground floor).
+  const slantInset = (r, f) => {
+    let d = 0;
+    for (const [cut, inset] of r.slant || []) if (f >= cut) d = inset;
+    return d;
+  };
   function frontWallOf(fp, fd) {
     if (!fd) return -1;
     let best = -1, bd = 0.5, bl = 0;
@@ -3977,6 +3999,31 @@
         body = parts;
       }
     }
+    // Japan's road slant plane (buildings.js r.slant): the front face steps back storey by storey,
+    // a terrace on each step; the other faces run straight up
+    const slantFi = r.slant && !rules && body.length === 1 ? frontWallOf(fp, r.frontDir) : -1;
+    if (slantFi >= 0) {
+      const p0 = fp[slantFi], p1 = fp[(slantFi + 1) % fp.length], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+      const nx = (p1[1] - p0[1]) / l, ny = -(p1[0] - p0[0]) / l;
+      const parts = [];
+      let poly = fp, from = 0, base = z0;
+      for (const [cut, inset] of r.slant) {
+        if (cut <= from || cut >= r.floors) continue;
+        const inner = clipBehind(fp, p0, nx, ny, inset);
+        if (!inner || Math.abs(P.area(inner)) < 25) break;
+        const zc = z0 + cut * fh;
+        cap(geo, poly, zc, shadeRgb(roofCol, 0.9));
+        if (!lowDetail) cornice(geo, poly, zc, 'glass', 'band', trim); // a slim coping along the terrace
+        parts.push({ poly, a: parts.length ? base : body[0].a, b: zc, floors: cut - from, base });
+        poly = inner;
+        from = cut;
+        base = zc;
+      }
+      if (parts.length) {
+        parts.push({ poly, a: base, b: top, floors: r.floors - from, base });
+        body = parts;
+      }
+    }
     const sidingRow = rowV(r.wallMaterial);
     // a stone base (type.stoneBase: floors of it) under timber: the lowest floors in fieldstone
     // (a design sets its own walls, so takes none, unless its record asks: r.stoneBase, an aerial terminal's)
@@ -4263,6 +4310,27 @@
     if (r.features.includes('iron-gallery') && !b._sec) ironGallery(geo, b, r, fp, z0, zG, fh, top, roofCol);
     if (r.features.includes('iron-balcony') && !b._sec) ironBalcony(geo, b, r, fp, z0, fh, top);
     if (r.features.includes('abat-vent') && !b._sec) abatVent(geo, b, r, fp, z0, fh, top, roofCol);
+    if (r.features.includes('jp-balconies') && !b._sec) jpBalconies(geo, b, r, fp, z0, fh, top, wallCol);
+    if (r.features.includes('outside-gallery') && !b._sec) outsideGallery(geo, b, r, fp, z0, fh, top);
+    if (r.features.includes('wall-ac') && !b._sec && !lowDetail) wallAc(geo, b, r, fp, z0, fh, top, zG);
+    if (r.features.includes('vending') && !b._sec) vendingMachines(geo, b, r, fp, zG);
+    if (r.features.includes('bike-rack') && !b._sec && !lowDetail) bikeRack(geo, b, r, fp, zG);
+    // a car nosed in to a Japanese house's car bay or on its paved front (type.carportUnder,
+    // type.frontPad: furniture.js dress d.drive): a kei wagon most often, a hatchback where it fits
+    if ((type.carportUnder || type.frontPad) && !b._sec && !lowDetail && MB.vehicles && MB.furniture) parkedAtHome(geo, b, type, zG);
+    if (type.carportUnder && !b._sec && MB.yard && MB.yard.carportUnder) {
+      // a skinny house's car bay under its first floor (yard.js Y.carportUnder): a dark open bay,
+      // a lintel over it
+      const g = MB.yard.carportUnder(b, fp);
+      if (g) {
+        const h = Math.min(2.3, fh - 0.3), zb = z0 - (lift ? lift : 0), dark = col(0x1d1e20), ang = Math.atan2(-(g.c[1] - g.a[1]), g.c[0] - g.a[0]);
+        const out = (p, d) => [p[0] + g.nx * d, p[1] + g.ny * d], a = out(g.a, 0.03), c = out(g.c, 0.03);
+        geo.quad(w3(a[0], a[1], zb), w3(c[0], c[1], zb), w3(c[0], c[1], zb + h), w3(a[0], a[1], zb + h), dark);
+        const m = out([(g.a[0] + g.c[0]) / 2, (g.a[1] + g.c[1]) / 2], 0.06);
+        geo.box(m[0], zb + h + 0.06, -m[1], g.w / 2 + 0.05, 0.07, 0.06, ang, trim); // the lintel
+        for (const e of [g.a, g.c]) { const q = out(e, 0.06); geo.box(q[0], zb + h / 2, -q[1], 0.06, h / 2, 0.06, ang, trim); }
+      }
+    }
     if (r.features.includes('quoins') && !b._sec && !lowDetail) quoins(geo, r, fp, z0, top, trim);
     if (r.features.includes('front-overhang') && !b._sec) frontOverhang(geo, r, fp, top, roofCol, trim);
     if (r.sideGallery && !b._sec) sideGallery(geo, r, fp, zG, z0, top, roofCol, trim);
@@ -4495,6 +4563,11 @@
           wins[wins.length - 1].gate = true; // (down to the ground, no steps: liftedDoors)
           keepOut.push([gate[0], gate[1] / 2 + 0.45]);
         }
+        if (isFront && type.carportUnder && !b._sec && MB.yard && MB.yard.carportUnder) {
+          // a skinny house's car bay (yard.js Y.carportUnder): no ground-floor window in it
+          const cb = MB.yard.carportUnder(b, fp);
+          if (cb && cb.i === i) keepOut.push([(cb.s0 + cb.s1) / 2, cb.w / 2 + 0.3]);
+        }
         if (hasDoor && !shopRow) {
           const big = kind !== 'house' && len > 14, trade = TRADE_DOORS.includes(chr) && len >= 4;
           const dw = trade ? 1.8 : kind === 'hall' ? 1.9 : big ? 1.8 : 1.1, dh = trade ? Math.min(2.4, fh - 0.4) : kind === 'hall' ? Math.min(3.2, fh - 0.6) : big ? 2.4 : 2.1;
@@ -4633,6 +4706,9 @@
       k = glassy ? col('#55575a') : col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
     }
     let row = FOUND[kind][0];
+    // a skinny house over a car bay (type.carportUnder) stands on the ground: no band across the
+    // bay's mouth for the car to climb, only the footing flush with the ground
+    if (lift <= 0 && B.type(b.buildingType) && B.type(b.buildingType).carportUnder) zTop = z0 + 0.01;
     // a garden level (a type with an areaway) or a garage under the house: the house's own stone or
     // brick, a shade darker, not a foundation wall
     const ty = B.type(b.buildingType);
@@ -5064,6 +5140,192 @@
         for (const s of [-0.22, 0.22]) box(ub + s, D * 0.75, (zl + zb) / 2, bar, (zl - zb) / 2, bar);
         for (let z = zb + 0.3; z < zl - 0.1; z += 0.35) box(ub, D * 0.75, z, 0.22, 0.012, 0.012);
       }
+    }
+  }
+  // ---- Japan (the Tokyo packs) ----
+  function parkedAtHome(geo, b, type, zG) {
+    const d = MB.furniture.dress(b), dr = d && d.drive;
+    if (!dr) return;
+    const rng = B.rng(b.seed, 'home-car');
+    if (rng() > (type.carportUnder ? 0.85 : 0.7)) return;
+    const depth = dr.v1 - dr.v0, under = !!type.carportUnder;
+    const shape = !under && depth >= 4.4 && rng() < 0.35 ? 'hatchback' : 'kei-wagon', S = MB.vehicles.get(shape);
+    if (!S || (!under && depth < S.len + 0.3)) return;
+    // nose to the house: in under the floor by half its length in a bay, up to the wall on a pad
+    const vc = under ? dr.v1 + 0.2 : dr.v1 - 0.25 - S.len / 2, um = (dr.u0 + dr.u1) / 2;
+    const c = d.world(um, vc), f0 = d.world(um, 0), f1 = d.world(um, 1), fx = f1[0] - f0[0], fy = f1[1] - f0[1];
+    const vcl = MB.vehicles.colours(b.seed), pal = Object.assign({}, vehPal(vcl.paint, vcl.interior));
+    pal.glass = pal.glassDark;
+    MB.vehicles.emit(shape, { solid: geo, glass: geo, paint: geo, chrome: geo }, pal, { x: c[0], y: zG, z: -c[1], ang: Math.atan2(-fx, -fy), lite: true });
+  }
+  const AC_WHITE = 0xe6e4de;
+  // Whether every point given ([x, y] on the map) lies on the building's own lot: what stands in
+  // front of or beside a house (bicycles, vending machines, AC units) never pokes into the street or
+  // the neighbour's wall. A building without a lot says yes.
+  function onOwnLot(b, pts) {
+    const lot = b.lot && D.get('lots', b.lot);
+    return !lot || !lot.polygon || pts.every((p) => G.pointInPoly(lot.polygon, p[0], p[1]));
+  }
+  // An outdoor AC unit, its back to the wall: a pale box with a dark round-ish fan grille on the face.
+  function acUnit(box, u, d, z, k) {
+    box(u, d + 0.15, z + 0.3, 0.4, 0.3, 0.15, k || col(AC_WHITE));
+    box(u - 0.08, d + 0.305, z + 0.3, 0.2, 0.2, 0.01, col(0x5a5c5e));
+  }
+  // A mansion's balconies (feature 'jp-balconies'): a concrete slab across the front at every floor
+  // above the ground, a solid parapet panel with a metal rail on it, a fire-escape divider between
+  // flats, an AC unit on every flat's slab and (feature 'laundry') washing on two poles.
+  function jpBalconies(geo, b, r, fp, z0, fh, top, wallCol) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const rng = B.rng(b.seed, 'jp-balconies');
+    const panel = col(B.pick(rng, [{ v: 0xd8d6d0, w: 3 }, { v: 0xa9b4b8, w: 2 }, { v: 0x6a6e72, w: 1 }]));
+    const slab = shadeRgb(wallCol, 1.04), rail = col(0x8a8e92);
+    const { len, at, box } = wallFrame(geo, fp, fi, slab);
+    if (len < 4) return;
+    const D = 1.25, H = 1.05, u0 = 0.15, u1 = len - 0.15, flats = Math.max(1, Math.round(len / 6.5)), fw = (u1 - u0) / flats;
+    const laundry = r.features.includes('laundry');
+    const CLOTH = [0xf2f0ea, 0xf2f0ea, 0x8fb0d0, 0xe8b0b8, 0xd8c070, 0x5a6a8a, 0xb8d0a8];
+    for (let f = 1; f < r.floors; f++) {
+      const zf = z0 + f * fh - 0.1;
+      if (zf > top - 1.2) break;
+      const s0 = slantInset(r, f), sNext = slantInset(r, f + 1); // (a stepped front: on the terrace)
+      if (s0 !== slantInset(r, f - 1)) continue; // the terrace of a step stands in for the balcony
+      const d0 = -s0;
+      box((u0 + u1) / 2, d0 + D / 2, zf, (u1 - u0) / 2, 0.1, D / 2); // the slab
+      box((u0 + u1) / 2, d0 + D - 0.04, zf + H / 2, (u1 - u0) / 2, H / 2, 0.04, panel); // the parapet panel
+      if (lowDetail) continue;
+      box((u0 + u1) / 2, d0 + D - 0.04, zf + H + 0.03, (u1 - u0) / 2, 0.03, 0.06, rail);
+      for (const u of [u0, u1]) box(u, d0 + D / 2, zf + H / 2, 0.04, H / 2, D / 2, panel); // the ends
+      for (let k = 0; k < flats; k++) {
+        const a = u0 + k * fw, frng = B.rng(b.seed, 'flat' + f + '|' + k);
+        if (k) box(a, d0 + D / 2, zf + 1.1, 0.02, 1.0, D / 2 - 0.05, col(0xe0ded6)); // the divider
+        acUnit(box, a + (frng() < 0.5 ? 0.6 : fw - 0.6), d0, zf + 0.1);
+        if (laundry && frng() < 0.6 && sNext === s0) {
+          const zp = zf + 1.8, ua = a + 0.9, ub = a + fw - 1.4;
+          if (ub - ua < 1) continue;
+          box((ua + ub) / 2, d0 + D - 0.35, zp, (ub - ua) / 2, 0.015, 0.015, rail); // the pole
+          for (let u = ua + 0.2, guard = 0; u < ub - 0.3 && guard++ < 8; u += 0.45 + frng() * 0.4) {
+            const w = 0.18 + frng() * 0.22, h = 0.45 + frng() * 0.4;
+            box(u + w, d0 + D - 0.35, zp - h / 2, w, h / 2, 0.01, col(CLOTH[Math.floor(frng() * CLOTH.length)]));
+            u += w * 2;
+          }
+        }
+      }
+    }
+  }
+  // A wooden apato's open walkway (feature 'outside-gallery'): a steel deck along the front at each
+  // upper floor with a bar railing, on thin posts, and a steel stair up at one end.
+  function outsideGallery(geo, b, r, fp, z0, fh, top) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const rng = B.rng(b.seed, 'outside-gallery'), k = col(B.pick(rng, [{ v: 0x5a5e62, w: 3 }, { v: 0x7a4a3a, w: 1 }, { v: 0xd8d6d0, w: 2 }]));
+    const { len, at, box } = wallFrame(geo, fp, fi, k);
+    if (len < 5) return;
+    const D = 1.1, rail = 1.0, stairW = 0.9, left = rng() < 0.5;
+    const u0 = 0.05, u1 = len - 0.05;
+    for (let f = 1; f < r.floors; f++) {
+      const zf = z0 + f * fh - 0.06;
+      if (zf > top - 1.4) break;
+      box((u0 + u1) / 2, D / 2, zf, (u1 - u0) / 2, 0.05, D / 2); // the deck
+      if (lowDetail) continue;
+      deckRailing(box, u0, u1, D - 0.03, zf, rail, 0.14, 0.012, D, k);
+      for (let j = 0, m = Math.max(1, Math.round(len / 3.6)); j <= m; j++) {
+        const u = u0 + 0.05 + ((u1 - u0 - 0.1) * j) / m;
+        box(u, D - 0.06, (z0 + zf) / 2, 0.04, (zf - z0) / 2, 0.04); // a post to the ground
+      }
+      if (f === 1) {
+        // the stair: up from the ground beside the walkway's end, along the front
+        const run = Math.min(len * 0.6, (zf - z0) * 1.25), ua = left ? u0 + run : u1 - run, ub = left ? u0 : u1;
+        const w = (u, d, z) => {
+          const c = at(u, d);
+          return [c[0], z, -c[1]];
+        };
+        const s0 = D + 0.05, s1 = D + 0.05 + stairW;
+        geo.quad(w(ua, s0, z0 + 0.02), w(ub, s0, zf), w(ub, s1, zf), w(ua, s1, z0 + 0.02), k);
+        geo.quad(w(ua, s0, z0 + 0.02), w(ua, s1, z0 + 0.02), w(ub, s1, zf), w(ub, s0, zf), k);
+        box(ub, (s0 + s1) / 2, zf, 0.5, 0.05, stairW / 2 + 0.05); // its landing
+        const n = 6;
+        for (let j = 0; j <= n; j++) {
+          const u = ua + ((ub - ua) * j) / n, z = z0 + ((zf - z0) * j) / n;
+          box(u, s1, z + rail / 2, 0.012, rail / 2, 0.012); // the stair rail's bars
+        }
+        beam(geo, [at(ua, s1)[0], at(ua, s1)[1], z0 + rail], [at(ub, s1)[0], at(ub, s1)[1], zf + rail], 0.03, 0.03, k);
+      }
+    }
+  }
+  // AC units on a house (feature 'wall-ac'): one or two on the ground against the side or back
+  // walls, another on a bracket up the wall, each with its pipe duct climbing to its room.
+  function wallAc(geo, b, r, fp, z0, fh, top, zG) {
+    const rng = B.rng(b.seed, 'wall-ac'), fd = r.frontDir || [0, 0], duct = col(0xdedcd4);
+    let n = 1 + Math.floor(rng() * Math.min(3, r.floors + 1));
+    for (let i = 0; i < fp.length && n > 0; i++) {
+      const fr = wallFrame(geo, fp, i, col(AC_WHITE)), { len, nx, ny, box } = fr;
+      if (len < 2.5 || nx * fd[0] + ny * fd[1] > 0.7) continue; // never on the front
+      if (rng() < 0.35) continue;
+      const u = 0.7 + rng() * (len - 1.4), up = r.floors >= 2 && rng() < 0.5, za = up ? z0 + fh + 0.2 : zG + 0.02;
+      if (!onOwnLot(b, [fr.at(u - 0.45, 0.4), fr.at(u + 0.55, 0.4)])) continue; // (a shared wall, or no room)
+      acUnit(box, u, 0.02, za);
+      if (up) box(u, 0.2, za - 0.05, 0.42, 0.03, 0.2, col(0x6a6e72)); // its bracket
+      const zt = Math.min(top - 0.5, z0 + (up ? 1.8 : 1) * fh + 0.4);
+      box(u + 0.5, 0.06, (za + 0.4 + zt) / 2, 0.05, (zt - za - 0.4) / 2, 0.05, duct);
+      n--;
+    }
+  }
+  // Vending machines (feature 'vending'): one to three against the front wall at one end, facing
+  // the street, a bright lit panel of drinks above the slot, a can bin beside them.
+  function vendingMachines(geo, b, r, fp, z0) { // (z0: the ground in front)
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const rng = B.rng(b.seed, 'vending'), { len, box } = wallFrame(geo, fp, fi, col(0xe8e8e4));
+    if (len < 3) return;
+    const n = 1 + Math.floor(rng() * Math.min(3, (len - 1.5) / 1.1)), left = rng() < 0.5, d0 = -slantInset(r, 0);
+    const BODY = [0xe8e8e4, 0xc83a32, 0x2f5fa8, 0xe8e8e4, 0x3a8a4a, 0x2a2c30];
+    const fr = wallFrame(null, fp, fi), ends = left ? [0.1, 0.6 + (n - 1) * 1.05 + 0.5] : [len - 0.1, len - 0.6 - (n - 1) * 1.05 - 0.5];
+    if (!onOwnLot(b, ends.map((u) => fr.at(u, d0 + 0.85)))) return; // no room in front of it on its lot
+    for (let j = 0; j < n; j++) {
+      const u = left ? 0.6 + j * 1.05 : len - 0.6 - j * 1.05, k = col(BODY[Math.floor(rng() * BODY.length)]);
+      box(u, d0 + 0.4, z0 + 0.92, 0.5, 0.92, 0.38, k);
+      if (lowDetail) continue;
+      box(u - 0.05, d0 + 0.79, z0 + 1.35, 0.4, 0.38, 0.01, col(0xf4f0d8)); // the lit display
+      for (let row = 0; row < 3; row++) box(u - 0.05, d0 + 0.8, z0 + 1.07 + row * 0.24, 0.38, 0.02, 0.01, col([0xc83a32, 0x2f5fa8, 0xe3a91c][row])); // rows of cans
+      box(u + 0.3, d0 + 0.79, z0 + 0.95, 0.08, 0.12, 0.01, col(0x2a2c30)); // the coin slot
+      box(u - 0.05, d0 + 0.79, z0 + 0.3, 0.36, 0.1, 0.01, col(0x1d1e20)); // the drop
+    }
+    const ub = left ? 0.6 + n * 1.05 - 0.2 : len - 0.6 - n * 1.05 + 0.2;
+    if (!lowDetail) cyl(geo, at3(fp, fi, ub, d0 + 0.35)[0], at3(fp, fi, ub, d0 + 0.35)[1], z0, z0 + 0.8, 0.22, 8, col(0x2f5fa8), col(0x6a6e72));
+  }
+  const at3 = (fp, i, u, d) => wallFrame(null, fp, i).at(u, d);
+  // Bicycles parked at the front (feature 'bike-rack'), where furniture.js dress lays them out
+  // (d.bikes, in the lot's frame: v toward the house): each two thin wheels and a frame, nose to the
+  // house, or one behind another along it where the front is shallow.
+  function bikeRack(geo, b, r, fp, z0) {
+    const d = MB.furniture && MB.furniture.dress(b), k0 = d && d.bikes;
+    if (!k0) return;
+    const rng = B.rng(b.seed, 'bike-rack');
+    const PAINT = [0xc0c4c8, 0x2a2c30, 0xd84a3a, 0xf0ece0, 0x3a6aa8, 0x8a9a5a];
+    const step = k0.along ? 1.9 : 0.6;
+    for (let j = 0; j < k0.n; j++) {
+      const k = col(PAINT[Math.floor(rng() * PAINT.length)]), tire = col(0x1e1f21), R = 0.33;
+      // a point dd along the bike (0 the front wheel) at height z
+      const bp = (dd, z) => {
+        const c = k0.along ? d.world(k0.u0 + j * step + 0.45 + dd, (k0.v0 + k0.v1) / 2) : d.world(k0.u0 + j * step + 0.3, k0.v1 - 0.35 - dd);
+        return [c[0], c[1], z0 + z];
+      };
+      for (const dw of [0, 1.05]) {
+        const pts = [];
+        for (let s2 = 0; s2 <= 8; s2++) {
+          const a2 = (s2 / 8) * Math.PI * 2;
+          pts.push(bp(dw + Math.cos(a2) * R, R + Math.sin(a2) * R));
+        }
+        for (let s2 = 0; s2 < 8; s2++) beam(geo, pts[s2], pts[s2 + 1], 0.025, 0.035, tire);
+      }
+      const p = bp;
+      beam(geo, p(0, R), p(0.55, 0.85), 0.03, 0.03, k); // fork and down tube
+      beam(geo, p(0.55, 0.85), p(1.05, R), 0.03, 0.03, k);
+      beam(geo, p(0.55, 0.85), p(0.75, 0.95), 0.03, 0.03, k); // to the saddle
+      beam(geo, p(0.05, 0.95), p(-0.05, 0.95), 0.25, 0.03, col(0x3a3c40)); // the handlebar
+      beam(geo, p(0.72, 0.98), p(0.85, 0.98), 0.1, 0.05, col(0x2a2c30)); // the saddle
+      if (rng() < 0.6) beam(geo, p(-0.12, 0.75), p(0.1, 0.75), 0.3, 0.2, col(0xa8acb0)); // a front basket
     }
   }
   // A rooftop water tank: a cedar barrel bound with steel hoops under a cone roof, on a steel stand,
@@ -5845,7 +6107,7 @@
 
   // ---- trees ---------------------------------------------------------------------------------
 
-  const CONIFER = new Set(['pitch-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir']);
+  const CONIFER = new Set(['pitch-pine', 'japanese-black-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir']);
   // species drawn as one of the shared crowns but in their own proportions: trunk (how much of the
   // trunk is bare, times the usual), h (crown height) and w (crown width), each times the usual.
   // A lodgepole is a tall bare pole with a short narrow crown; a subalpine fir a narrow spire.
@@ -5890,6 +6152,14 @@
     'monterey-cypress': { trunk: 0.6, h: 0.7, w: 1.35 },
     ficus: { trunk: 0.7, h: 1.0, w: 1.15 },
     plumeria: { trunk: 0.7, h: 0.65, w: 1.1 },
+    // Tokyo: a dogwood a small round head in flower; a trident maple upright; a pruned black pine
+    // low, flat and wide on a leaning trunk; a Japanese maple a low red umbrella; a camphor a great
+    // dense dome
+    hanamizuki: { trunk: 0.6, h: 0.75, w: 1.0 },
+    'trident-maple': { trunk: 1.0, h: 1.0, w: 0.9 },
+    'japanese-black-pine': { trunk: 0.9, h: 0.55, w: 1.4 },
+    'japanese-maple': { trunk: 0.45, h: 0.65, w: 1.25 },
+    camphor: { trunk: 0.7, h: 1.05, w: 1.2 },
   };
   const PALMS = new Set(['palm', 'fan-palm', 'queen-palm', 'coconut-palm']);
   let treeGeos = null;
@@ -6021,7 +6291,7 @@
     return k;
   }
   const BARK = { maple: 0x6a5a4c, oak: 0x4f4034, birch: 0xd8d5ca, 'pitch-pine': 0x6b4a38, apple: 0x5a4636, 'london-plane': 0xa8a08a, 'pin-oak': 0x4f4034, ginkgo: 0x6a5f52, 'quaking-aspen': 0xd9dccd, 'lodgepole-pine': 0x7a5a44, 'narrowleaf-cottonwood': 0x766a5c };
-  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' || t.species === 'quaking-aspen' ? 'birch' : 'maple');
+  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' || t.species === 'japanese-black-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' || t.species === 'quaking-aspen' ? 'birch' : 'maple');
   const spHashes = new Map();
   function spHash(id) {
     let h = spHashes.get(id);

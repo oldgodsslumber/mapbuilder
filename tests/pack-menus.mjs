@@ -13,11 +13,13 @@ await open();
 // the grouping itself
 const groups = await W(() => MB.defaults.packGroups(MB.doc.list('styleLibrary.biomes')).map((g) => [g.label, g.packs.map((p) => p.biome.id)]));
 const labels = groups.map((g) => g[0]);
-const want = ['Nationwide', 'New England', 'Mid-Atlantic', 'Midwest', 'South', 'Mountain West', 'Southwest', 'West Coast', 'Hawaii'];
-check('the packs group under the US regions, in order', JSON.stringify(labels) === JSON.stringify(want), labels);
+// (with packs from more than one country the labels carry the country: the US regions first, in
+// order, then Japan's)
+const want = ['Nationwide', 'New England', 'Mid-Atlantic', 'Midwest', 'South', 'Mountain West', 'Southwest', 'West Coast', 'Hawaii'].map((r) => 'United States · ' + r).concat(['Japan · Kanto']);
+check('the packs group under the US regions, in order, then Japan\'s', JSON.stringify(labels) === JSON.stringify(want), labels);
 const all = await W(() => MB.doc.list('styleLibrary.biomes').length);
 check('every pack is filed somewhere, once', groups.reduce((n, g) => n + g[1].length, 0) === all && !labels.includes('Your own packs'), { all, groups });
-const wc = groups.find((g) => g[0] === 'West Coast')[1];
+const wc = groups.find((g) => g[0] === 'United States · West Coast')[1];
 check('a region lists its region-wide packs first, then city by city', wc[0] === 'pacific-northwest' && wc.indexOf('la-flats') < wc.indexOf('sf-rows') && wc.indexOf('sf-rows') < wc.indexOf('sd-beach'), wc);
 
 // the base pack menu in the brush's inspector, and the brush's bar
@@ -41,7 +43,7 @@ check('the brush bar offers a region menu and only that region\'s packs', brush.
 // choosing Hawaii in the bar takes up a Honolulu pack and shows the two Honolulu chips
 await W(() => {
   const pick = document.querySelector('#subbar select.group-pick');
-  pick.value = 'Hawaii';
+  pick.value = 'United States · Hawaii';
   pick.dispatchEvent(new Event('change'));
 });
 await sleep(300);
@@ -50,7 +52,7 @@ const hi = await W(() => ({
   open: document.querySelector('#subbar select.group-pick').value,
   chips: [...document.querySelectorAll('#subbar .chip')].filter((c) => c.querySelector('.swatch')).map((c) => c.textContent),
 }));
-check('picking a region switches the brush to its first pack', hi.kind === 'hnl-waikiki' && hi.open === 'Hawaii' && hi.chips.length === 2 && hi.chips.every((c) => c.startsWith('Honolulu')), hi);
+check('picking a region switches the brush to its first pack', hi.kind === 'hnl-waikiki' && hi.open === 'United States · Hawaii' && hi.chips.length === 2 && hi.chips.every((c) => c.startsWith('Honolulu')), hi);
 await shot('pack-menus-brush.png');
 
 // the Style Library: folding region headers; only the selected pack's region open
@@ -60,10 +62,10 @@ const lib = await W(() => {
   const gs = [...document.querySelectorAll('.lib-list .lib-group')];
   return { groups: gs.length, open: gs.filter((g) => !g.classList.contains('shut')).map((g) => g.querySelector('.lib-group-name').textContent), items: document.querySelectorAll('.lib-list .lib-item').length };
 });
-check('the library lists packs under region headers, the selected pack\'s region unfolded', lib.groups === want.length && lib.open.length === 1 && lib.open[0].startsWith('Midwest') && lib.items === 4, lib);
+check('the library lists packs under region headers, the selected pack\'s region unfolded', lib.groups === want.length && lib.open.length === 1 && lib.open[0] === 'United States · Midwest' && lib.items === 4, lib);
 await shot('pack-menus-library.png');
 // unfold West Coast
-await W(() => [...document.querySelectorAll('.lib-group-name')].find((b) => b.textContent === 'West Coast').click());
+await W(() => [...document.querySelectorAll('.lib-group-name')].find((b) => b.textContent === 'United States · West Coast').click());
 await sleep(200);
 const items2 = await W(() => document.querySelectorAll('.lib-list .lib-item').length);
 check('a region header unfolds its packs', items2 === 4 + 7, items2);
@@ -72,7 +74,7 @@ check('a region header unfolds its packs', items2 === 4 + 7, items2);
 await W(() => {
   MB.doc.transact('t', () => MB.doc.update('styleLibrary.biomes', 'dense-downtown', { place: { country: 'United States', region: 'Midwest', city: '' } }));
 });
-const moved = await W(() => MB.defaults.packGroups(MB.doc.list('styleLibrary.biomes')).find((g) => g.label === 'Midwest').packs.map((p) => p.biome.id));
+const moved = await W(() => MB.defaults.packGroups(MB.doc.list('styleLibrary.biomes')).find((g) => g.label === 'United States · Midwest').packs.map((p) => p.biome.id));
 check('a pack\'s own place refiles it', moved.includes('dense-downtown'), moved);
 await W(() => [...document.querySelectorAll('.lib-head .btn')].find((b) => b.textContent === 'Duplicate').click());
 await sleep(200);

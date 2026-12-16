@@ -769,6 +769,13 @@ close-level versions (Better GFX):
 1. **Tokyo Residential Wards**: the biggest share of the city and the most foundation reuse; adds
    J5 (slant steps), the carport-under house, `block-wall-low`, the private-railway look and the
    3D level crossing.
+   - **1a built** (save version 66): the pack, its 30 types (29 `tkr-`/`jp-` plus the recycled
+     warehouse), presets and filing; J5 on the road side; the carport-under house and the paved
+     house front; balconies with laundry, wall AC, apato walkways, vending machines and bicycles;
+     the new fences, trees and the kei wagon; the left-hand offer. As built: JAPAN_FOUNDATION_PLAN.md
+     part 3. Left out for now: coin parking (a furniture-only type), the north-side slant, parked
+     cars in house fronts, the kei truck, the shrine/temple/station/school shared types.
+   - **1b next**: the private-railway look and the 3D level crossing.
 2. **Tokyo Shitamachi Lanes**: J6 (small lots), roji, row houses, kanban kenchiku, arcade streets,
    sento, `copper-front`; the Toden streetcar.
 3. **Tokyo Station Fronts**: pencils and zakkyo with `tate-kanban` and `floor-signs`, yokochō,

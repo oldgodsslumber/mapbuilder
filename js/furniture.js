@@ -95,13 +95,28 @@
     }
     // A garage under a row house (type.garageUnder, yard.js Y.garageUnder): a paved apron straight
     // in from the street to its door; a pair's two aprons meet as one
-    if (!out.drive && type.garageUnder && MB.yard && MB.yard.garageUnder && be.v0 > 1) {
-      const cf = MB.yard.ccw(fp), g = MB.yard.garageUnder(b, cf);
+    if (!out.drive && (type.garageUnder || type.carportUnder) && MB.yard && MB.yard.garageUnder && be.v0 > (type.carportUnder ? 0.4 : 1)) {
+      const cf = MB.yard.ccw(fp), cp = type.carportUnder ? MB.yard.carportUnder(b, cf) : null;
+      if (cp) {
+        const us = [cp.a, cp.c].map((p) => local(p)[0]);
+        out.drive = { u0: Math.min(...us) - 0.15, u1: Math.max(...us) + 0.15, v0: 0, v1: be.v0, under: true };
+      }
+      const g = cp || type.carportUnder ? null : MB.yard.garageUnder(b, cf);
       if (g) {
         const p = cf[g.i], q = cf[(g.i + 1) % cf.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
         const us = [g.s0, g.s1].map((s) => local([p[0] + ((q[0] - p[0]) * s) / l, p[1] + ((q[1] - p[1]) * s) / l])[0]);
         out.drive = { u0: Math.min(...us) - 0.15, u1: Math.max(...us) + 0.15, v0: 0, v1: be.v0, under: true };
       }
+    }
+    // A Japanese house's paved front (type.frontPad): one car's width of concrete straight in from
+    // the street to the house, at one end of its front (seeded), where a lawn would be; only where a
+    // kei car (3.4 m) fits
+    if (!out.drive && type.frontPad && yard.drive !== 'none' && be.v0 >= 3.7) {
+      // at the end of the front away from the door, never across its steps (1 m either side of it)
+      const w = Math.min(2.8, be.u1 - be.u0 - 0.6), fdoors = (MB.view3d && MB.view3d.doors ? MB.view3d.doors(b) : []).filter((dr) => -(dr.nx * v[0] + dr.ny * v[1]) > 0.3).map((dr) => local([dr.x, dr.y])[0]);
+      const du = fdoors.length ? fdoors[0] : null, left = du == null ? (b.seed >>> 0) % 2 === 0 : du > (be.u0 + be.u1) / 2;
+      const r = left ? { u0: be.u0 + 0.1, u1: be.u0 + 0.1 + w, v0: 0, v1: be.v0 } : { u0: be.u1 - 0.1 - w, u1: be.u1 - 0.1, v0: 0, v1: be.v0 };
+      if (w >= 2.3 && (du == null || du < r.u0 - 1 || du > r.u1 + 1)) out.drive = r;
     }
     if (!out.drive && want > 0 && be.v0 > -0.5) {
       const gapL = be.u0 - le.u0, gapR = le.u1 - be.u1, left = forced ? (yard.drive === 'left') === lowIsLeft : gapL >= gapR;
@@ -134,6 +149,22 @@
         // keep it off the driveway: where they would overlap, the driveway already reaches the street
         const clash = out.drive && r.u1 > out.drive.u0 && r.u0 < out.drive.u1;
         if (!clash && inLot(r)) out.walk = r;
+      }
+    }
+    // Bicycles at the front (feature 'bike-rack', Japan): along the front of the house on the lot,
+    // clear of the driveway and the walk, nose-in where there is 1.9 m to the street, else parked
+    // along the wall one behind the other, else none. The garden plants round them.
+    const feats = b.resolved.features || [];
+    if (feats.includes('bike-rack') && be.v0 > 0.8) {
+      const nose = be.v0 >= 1.9, depth = nose ? 1.55 : 0.6, step = nose ? 0.6 : 1.9;
+      let free = [[Math.max(be.u0, le.u0) + 0.2, Math.min(be.u1, le.u1) - 0.2]];
+      for (const r of [out.drive, out.walk]) if (r) free = free.flatMap(([a, c]) => [[a, Math.min(c, r.u0 - 0.3)], [Math.max(a, r.u1 + 0.3), c]]).filter(([a, c]) => c - a > 0.5);
+      free.sort((p, q) => q[1] - q[0] - (p[1] - p[0]));
+      const want = 3 + Math.floor(B.rng(b.seed, 'bike-count')() * 5);
+      if (free.length) {
+        const [a, c] = free[0], n = Math.min(want, Math.floor((c - a) / step));
+        const r = { u0: a, u1: a + n * step, v0: be.v0 - 0.15 - depth, v1: be.v0 - 0.15, along: !nose, n };
+        if (n >= (nose ? 2 : 1) && inLot(r)) out.bikes = r;
       }
     }
     if (!out.drive && !out.walk) return null;

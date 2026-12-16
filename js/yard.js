@@ -48,6 +48,12 @@
       const pf = pairFront(b, fp);
       if (pf) return { i: pf.i, d: pf.atStart ? pf.len - pf.door : pf.door, pair: true };
     }
+    if (!dr && r && r.frontDir) {
+      // a skinny house over a car bay (Y.carportUnder): the door in the middle of the wall beside
+      // the bay, never in it
+      const cp = Y.carportUnder(b, fp);
+      if (cp) return { i: cp.i, d: cp.s0 < 0.5 ? (cp.s1 + cp.len) / 2 : cp.s0 / 2, bay: true };
+    }
     const fixed = r && (r.bowDoor || (r.carriageway && r.carriageway.door));
     if (!dr && r && r.frontDir && fixed) {
       // a bowfront's door, on the flat half of the front beside the bay (buildings.js r.bowDoor); a
@@ -109,6 +115,27 @@
     const w = Math.min(2.7, pf.len - 3.2);
     if (w < 2.3) return null;
     return pf.atStart ? { i: pf.i, s0: 0.15, s1: 0.15 + w } : { i: pf.i, s0: pf.len - 0.15 - w, s1: pf.len - 0.15 };
+  };
+  // A car bay cut under the first floor of a skinny house (type.carportUnder, Tokyo): open to the
+  // street, no door, at one end of the front wall (seeded). {i, s0, s1} along wall i of fp, or null.
+  // (worked out on the outline turned anticlockwise, whichever way fp runs; a and c are the bay's
+  // ends on the ground and n its outward normal, so every caller puts it in the same place)
+  Y.carportUnder = function (b, fp0) {
+    const B = MB.buildings, type = B.type(b.buildingType), r = b.resolved;
+    if (!type || !type.carportUnder || !r || !r.frontDir || !fp0 || fp0.length < 3) return null;
+    const fp = Y.ccw(fp0);
+    const sides = Y.sides(fp, r.frontDir);
+    let i = -1, len = 0;
+    for (let k = 0; k < fp.length; k++) {
+      const q = fp[(k + 1) % fp.length], l = Math.hypot(q[0] - fp[k][0], q[1] - fp[k][1]);
+      if (sides[k] === 'front' && l > len) (i = k), (len = l);
+    }
+    // (the rest of the wall, at least 1.9 m, takes the front door and its steps: Y.door)
+    const w = Math.min(2.8, len - 2.3);
+    if (i < 0 || w < 2.4) return null;
+    const s0 = (b.seed >>> 0) % 2 ? 0.2 : len - 0.2 - w, s1 = s0 + w;
+    const p = fp[i], q = fp[(i + 1) % fp.length], tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len;
+    return { a: [p[0] + tx * s0, p[1] + ty * s0], c: [p[0] + tx * s1, p[1] + ty * s1], nx: ty, ny: -tx, w, i, s0, s1, len };
   };
   // A house's other ways out: a back door onto the yard and, on some houses, a side door near the
   // back corner (the kitchen door by the drive). [{i, d, side: 'rear' | 'left' | 'right', glass}],

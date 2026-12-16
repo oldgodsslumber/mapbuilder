@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 65;
+  const VERSION = 66;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -158,6 +158,17 @@
     // setting (meta.driveSide; absent = the right, so nothing changes here), the Japanese road
     // types (roji, lane, street, arterial) before the residential street, white centre lines
     // (roadType.centerColor), Japanese concrete poles (biome.poles) and the 'jp-tall' lamp.
+    // 65 -> 66: the first Tokyo pack (TOKYO_PACKS_PLAN.md): Tokyo Residential Wards, its types and
+    // presets, and the shared warehouse taking its fills. Nothing in the map uses it yet.
+    65(w) {
+      addPacks(w, MB.defaults.tokyoPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary(), packs = MB.defaults.tokyoPacks;
+      if (lib && Array.isArray(lib.buildingTypes)) for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (packs.includes(f.biome) && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
+    },
     64(w) {
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary(), rts = lib && lib.roadTypes;
       if (!Array.isArray(rts)) return;

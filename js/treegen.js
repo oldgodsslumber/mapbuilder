@@ -60,6 +60,13 @@
     { id: 'monterey-cypress', name: 'Monterey cypress', color: '#2f5a42', crown: 5 },
     { id: 'ficus', name: 'Ficus', color: '#3f7a45', crown: 4.6 },
     { id: 'plumeria', name: 'Plumeria', color: '#7aa860', crown: 2.6 },
+    // Tokyo (the Tokyo packs): street dogwoods and trident maples, and the garden trees by the
+    // gate: a pruned black pine, a Japanese maple, a camphor
+    { id: 'hanamizuki', name: 'Flowering dogwood (hanamizuki)', color: '#d9b8c4', crown: 2.6 },
+    { id: 'trident-maple', name: 'Trident maple', color: '#6f9a4a', crown: 3.4 },
+    { id: 'japanese-black-pine', name: 'Japanese black pine (pruned)', color: '#2f5a3a', crown: 2.4 },
+    { id: 'japanese-maple', name: 'Japanese maple', color: '#b8483a', crown: 2.4 },
+    { id: 'camphor', name: 'Camphor tree', color: '#4f8a3f', crown: 6 },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },

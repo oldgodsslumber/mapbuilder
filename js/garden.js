@@ -113,7 +113,7 @@
     const inLot = (pu, pv) => inLotW(world(pu, pv));
     const inHouse = (pu, pv) => { const p = world(pu, pv); return near.some((s) => P.inShape(s, p[0], p[1])); };
     const onRect = (rc, pu, pv, pad) => rc && pu > rc.u0 - pad && pu < rc.u1 + pad && pv > (rc.v0 != null ? rc.v0 : 0) - pad && pv < rc.v1 + pad;
-    const onPaving = (pu, pv, pad) => onRect(drive, pu, pv, pad) || onRect(walk, pu, pv, pad);
+    const onPaving = (pu, pv, pad) => onRect(drive, pu, pv, pad) || onRect(walk, pu, pv, pad) || onRect(dr && dr.bikes, pu, pv, pad + 0.3); // (and where the bicycles stand)
     const nearTree = (pu, pv, d) => trees.some((t) => Math.hypot(t[0] - pu, t[1] - pv) < d);
     // porches (yard.js), in the lot's frame: nothing is planted on one
     const ex = MB.yard && MB.yard.extras ? MB.yard.extras(b) : null;

@@ -776,6 +776,14 @@
     const d = R.dims(seg);
     return d.total < 4 ? Math.max(0, 2 - d.total / 2) : 0;
   };
+  // Whether a regional pack comes from a country that drives on the left (filed under Japan).
+  B.leftHandPack = (b) => !!b && (MB.defaults.packPlace(b) || {}).country === 'Japan';
+  // The full width of the road a lot faces (carriageway, medians and sidewalks), or 0.
+  B.frontRoadWidth = function (lot) {
+    const Z = MB.zones, R = MB.roads, zone = lot && lot.zone && Z && D.get(Z.ZONES, lot.zone);
+    const seg = zone && zone.segment && R && R.seg(zone.segment);
+    return seg ? R.dims(seg).total : 0;
+  };
   B.computeFootprint = function (lot, type, seed, extraSetback, garage) {
     const fp = footprintOnce(lot, type, seed, extraSetback, garage);
     if (fp || !type) return fp;
@@ -1671,6 +1679,31 @@
     if (design) r.floorHeight = design.floorHeight || 3.5;
     r.height = Math.round(r.floors * (r.floorHeight || type.floorHeight || 3.2) * 10) / 10;
     if (design && design.structure) structureOf(r, design);
+    // Japan's road slant plane (type.slant.road, 1.25 or 1.5; TOKYO_PACKS_PLAN.md J5): nothing may
+    // rise above a line climbing that steeply from the far side of the road (the road's width plus
+    // the setback counted on both sides). The floors that break it step back on the front face, one
+    // storey at a time (r.slant: [[floors below the step, inset in metres], ...]); past three steps,
+    // or once a step would leave too shallow a building, the floors stop.
+    r.slant = null;
+    if (!design && !custom && fp && type.slant && type.slant.road > 0 && !has('floors')) {
+      const fh = r.floorHeight || type.floorHeight || 3.2, k = type.slant.road;
+      const d0 = B.frontRoadWidth(lot) + 2 * Math.max((type.setbacks || {}).front || 0, B.narrowRoadSetback(lot));
+      const steps = [];
+      for (let f = 1; f <= r.floors; f++) {
+        const need = (f * fh) / k - d0;
+        if (need <= 0) continue;
+        const inset = Math.ceil(need * 2) / 2;
+        if (steps.length && steps[steps.length - 1][1] === inset) continue;
+        if (steps.length >= 3 || inset > (fp.d || 0) - 5 || f === 1) {
+          r.floors = Math.max(1, f - 1);
+          break;
+        }
+        steps.push([f - 1, inset]);
+      }
+      if (steps.length) r.slant = steps.filter((st) => st[0] < r.floors);
+      if (r.slant && !r.slant.length) r.slant = null;
+      r.height = Math.round(r.floors * fh * 10) / 10;
+    }
     if (scale !== 1) (r.scale = scale), (r.height = Math.round(r.height * scale * 10) / 10);
     r.wallMaterial = has('wallMaterial') ? ov.wallMaterial : B.pick(B.rng(seed, 'wallMaterial'), design || !B.character(type) || !(type.wallMaterials || []).length ? options(biome.wallMaterials, design ? null : type.wallMaterials, GLOBAL.wallMaterial)
       // a shop, a warehouse, a school: any wall its type allows, leaning to the ones the biome builds in
@@ -1812,6 +1845,16 @@
     if (od.penthouse && B.flatRoof(roof) && r.floors >= 6 && B.rng(seed, 'penthouse-roll')() < od.penthouse) feats.push('penthouse');
     // a mountain lodge's balconies on every upper floor
     if (od.balconies && r.floors >= 2 && fr() < od.balconies) feats.push('balconies');
+    // Japan (the Tokyo packs; each its own roll, so older buildings keep theirs): concrete
+    // balconies across the front with laundry poles and an AC unit each; AC units on a house's
+    // walls; an apato's open walkway and steel stair; vending machines and bicycles at the front
+    const roll = (k) => B.rng(seed, k)();
+    if (od.jpBalconies && r.floors >= 2 && roll('jp-balconies') < od.jpBalconies) feats.push('jp-balconies');
+    if (od.laundry && feats.includes('jp-balconies') && roll('laundry') < od.laundry) feats.push('laundry');
+    if (od.wallAc && roll('wall-ac') < od.wallAc) feats.push('wall-ac');
+    if (od.outsideGallery && r.floors >= 2 && roll('outside-gallery') < od.outsideGallery) feats.push('outside-gallery');
+    if (od.vending && roll('vending') < od.vending) feats.push('vending');
+    if (od.bikeRack && roll('bike-rack') < od.bikeRack) feats.push('bike-rack');
     // New Orleans iron: a roofed gallery over the sidewalk on iron columns at the kerb, one deck or
     // two (type.ironGallery 'single' | 'double', odds.ironGallery how often: r.galleryDecks), or else
     // a shallow iron balcony across the front at the second floor (odds.ironBalcony)
@@ -1962,7 +2005,7 @@
     const design = {
       id: D.uid('d', DESIGNS), name: (lot && lot.name) || type.name || 'Building', footprint, frontSide: front, floors: r.floors, floorHeight: r.floorHeight || type.floorHeight || 3.2,
       roof: r.roof, roofMaterial: flat ? null : r.roofMaterial || null, buildingType: b.buildingType, wallMaterial: r.wallMaterial || null, wallColor: r.wallColor || null, roofColor: r.roofColor || null, trimColor: r.trimColor || null,
-      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables', 'quoins', 'front-overhang'].includes(x)), facadeRules: rules, sections: [],
+      windowStyle: r.windowStyle || null, features: (r.features || []).filter((x) => ['cupola', 'dome', 'gold-dome', 'great-dome', 'pediment', 'portico', 'chimney', 'ac-units', 'fire-escape', 'water-tower', 'penthouse', 'deco-crown', 'balconies', 'iron-balcony', 'abat-vent', 'parapet-gables', 'quoins', 'front-overhang', 'jp-balconies', 'laundry', 'wall-ac', 'outside-gallery', 'vending', 'bike-rack'].includes(x)), facadeRules: rules, sections: [],
     };
     return { design, pin: { x: U.r2(c[0]), y: U.r2(c[1]), ang: -al } };
   };
@@ -2781,6 +2824,11 @@
           ui.title('Regional packs'),
           ui.field('Everywhere else', ui.select(D.world.meta.baseBiome, ui.packOptions(D.list(BIOMES)), (v) => D.transact('Change base regional pack', () => D.update('meta', null, { baseBiome: v })))),
           ui.note('Every point belongs to exactly one regional pack: a painted region, or the base pack where nothing is painted. Buildings and trees take their look from it unless a zone or the building itself overrides it.'),
+          // a base pack from a country that drives on the left (Japan), on a map still keeping right:
+          // offer the switch (the map's own setting, so it is offered, never made)
+          B.leftHandPack(B.biome(D.world.meta.baseBiome)) && MB.roads.driveSide() !== 'left'
+            ? ui.actions([ui.note('Traffic in this pack\'s country keeps to the left.'), Object.assign(document.createElement('button'), { className: 'btn', id: 'drive-left-offer', textContent: 'Switch traffic to the left', onclick: () => D.transact('Change driving side', () => D.update('meta', null, { driveSide: 'left' })) })])
+            : null,
         ];
       },
     },
