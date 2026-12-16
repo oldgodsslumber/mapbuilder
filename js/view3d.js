@@ -3881,6 +3881,36 @@
         if (uv) geo.quadT(A, Bq, C, Dq, kk, [uv[0], uv[2]], [uv[1], uv[2]], [uv[1], uv[3]], [uv[0], uv[3]]);
         else geo.quad(A, Bq, C, Dq, kk);
       };
+      // (siding.hole {a, c, z1}: an opening in this wall from the bottom up to z1 between a and c, a
+      // dingbat's carport: the wall drawn round it)
+      const hole = siding && siding.hole, el = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const onEdge = (p) => Math.abs(((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / el) < 0.05;
+      if (hole && onEdge(hole.a) && onEdge(hole.c)) {
+        const fr = (p) => ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (el * el);
+        const f0 = Math.max(0, Math.min(fr(hole.a), fr(hole.c))), f1 = Math.min(1, Math.max(fr(hole.a), fr(hole.c)));
+        const P2 = (f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        const u0 = run / TILE_M, u1 = (run + el) / TILE_M;
+        run += el;
+        const piece = (fa, fb, za, zb, uv) => {
+          if (fb - fa < 1e-4 || zb - za < 0.005) return;
+          const pa = P2(fa), pb = P2(fb), A = w3(pa[0], pa[1], za), Bq = w3(pb[0], pb[1], za), C = w3(pb[0], pb[1], zb), Dq = w3(pa[0], pa[1], zb);
+          if (uv && geo.uv) { const ua = uv[0] + (uv[1] - uv[0]) * fa, ub = uv[0] + (uv[1] - uv[0]) * fb, va = uv[2] + (uv[3] - uv[2]) * ((za - uv[4]) / (uv[5] - uv[4])), vb = uv[2] + (uv[3] - uv[2]) * ((zb - uv[4]) / (uv[5] - uv[4])); geo.quadT(A, Bq, C, Dq, kk, [ua, va], [ub, va], [ub, vb], [ua, vb]); }
+          else geo.quad(A, Bq, C, Dq, kk);
+        };
+        const band2 = (za, zb, uv) => {
+          piece(0, f0, za, zb, uv); piece(f1, 1, za, zb, uv);
+          if (zb > hole.z1) piece(f0, f1, Math.max(za, hole.z1), zb, uv && [uv[0], uv[1], uv[2], uv[3], uv[4], uv[5]]);
+        };
+        if (!siding.row) band2(z0, z1, null);
+        else {
+          if (siding.base > z0 + 0.01) band2(z0, siding.base, null);
+          for (let f = 0; f < siding.floors; f++) {
+            const za = siding.base + f * siding.fh, zb = f === siding.floors - 1 ? z1 : za + siding.fh;
+            if (zb > za + 0.01) band2(za, zb, [u0, u1, siding.row[0], siding.row[1], za, zb]);
+          }
+        }
+        continue;
+      }
       if (!siding || !geo.uv) q(z0, z1);
       else {
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]), u0 = run / TILE_M, u1 = (run + len) / TILE_M;
@@ -5052,6 +5082,9 @@
       }
     }
     const sidingRow = rowV(r.wallMaterial);
+    // (an LA dingbat's carport: an opening in the front wall's ground floor, the bays behind it: dingbatFront)
+    const tuckG = type.tuckUnder && !b._sec && !lowDetail && MB.yard && MB.yard.carportUnder ? MB.yard.carportUnder(b, fp) : null;
+    const tuckHole = tuckG ? { a: tuckG.a, c: tuckG.c, z1: z0 + Math.min(2.3, fh - 0.3) } : null;
     // a stone base (type.stoneBase: floors of it) under timber: the lowest floors in fieldstone
     // (a design sets its own walls, so takes none, unless its record asks: r.stoneBase, an aerial terminal's)
     const sbN = r.stoneBase != null ? r.stoneBase : !rules ? type.stoneBase : 0;
@@ -5063,7 +5096,7 @@
         walls(geo, part.poly, part.a, zs, stoneK, { row: rowV('fieldstone'), base: part.base, floors: stoneN, fh });
         walls(geo, part.poly, zs, part.b, wallCol, { row: sidingRow, base: zs, floors: Math.max(1, part.floors - stoneN), fh });
         if (!lowDetail) band(geo, part.poly, zs - 0.05, zs + 0.1, 0.06, shadeRgb(stoneK, 0.85)); // its cap
-      } else walls(geo, part.poly, part.a, part.b, part.wallCol || wallCol, { row: part.row || sidingRow, base: part.base, floors: Math.max(1, part.floors), fh });
+      } else walls(geo, part.poly, part.a, part.b, part.wallCol || wallCol, { row: part.row || sidingRow, base: part.base, floors: Math.max(1, part.floors), fh, hole: part === body[0] ? tuckHole : null });
       // (a podium's stone cornice along its top, under the tower)
       if (part.podium && !lowDetail) cornice(geo, part.poly, part.b, part.podium.wc, fk, trim, part.podium.mat, part.wallCol);
     }
@@ -5408,14 +5441,14 @@
     // a car nosed in to a Japanese house's car bay or on its paved front (type.carportUnder,
     // type.frontPad: furniture.js dress d.drive): a kei wagon most often, a hatchback where it fits
     if ((type.carportUnder || type.frontPad) && !b._sec && !lowDetail && MB.vehicles && MB.furniture) parkedAtHome(geo, b, type, zG);
-    if (type.carportUnder && !b._sec && MB.yard && MB.yard.carportUnder) {
+    if ((type.carportUnder || type.tuckUnder) && !b._sec && MB.yard && MB.yard.carportUnder) {
       // a skinny house's car bay under its first floor (yard.js Y.carportUnder): a dark open bay,
       // a lintel over it
       const g = MB.yard.carportUnder(b, fp);
       if (g) {
         const h = Math.min(2.3, fh - 0.3), zb = z0 - (lift ? lift : 0), dark = col(0x1d1e20), ang = Math.atan2(-(g.c[1] - g.a[1]), g.c[0] - g.a[0]);
         const out = (p, d) => [p[0] + g.nx * d, p[1] + g.ny * d], a = out(g.a, 0.03), c = out(g.c, 0.03);
-        geo.quad(w3(a[0], a[1], zb), w3(c[0], c[1], zb), w3(c[0], c[1], zb + h), w3(a[0], a[1], zb + h), dark);
+        if (!(g.tuck && !lowDetail)) geo.quad(w3(a[0], a[1], zb), w3(c[0], c[1], zb), w3(c[0], c[1], zb + h), w3(a[0], a[1], zb + h), dark); // (a dingbat's is open: dingbatFront)
         const m = out([(g.a[0] + g.c[0]) / 2, (g.a[1] + g.c[1]) / 2], 0.06);
         geo.box(m[0], zb + h + 0.06, -m[1], g.w / 2 + 0.05, 0.07, 0.06, ang, trim); // the lintel
         for (const e of [g.a, g.c]) { const q = out(e, 0.06); geo.box(q[0], zb + h / 2, -q[1], 0.06, h / 2, 0.06, ang, trim); }
@@ -5460,10 +5493,22 @@
           if (zt > gz) geo.box(o.x, (gz + zt) / 2, -o.y, o.hx, (zt - gz) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
           continue;
         }
+        if (o.taper) { // (a Craftsman column: narrower at its head, o.taper of its foot)
+          const cs = Math.cos(o.ang), sn = Math.sin(o.ang), k = tone[o.color] || col(hex(o.color)), za = g0 + o.z0, zb2 = g0 + o.z1;
+          const ring4 = (f, z) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a2, b2]) => w3(o.x + cs * o.hx * f * a2 - sn * o.hy * f * b2, o.y + sn * o.hx * f * a2 + cs * o.hy * f * b2, z));
+          const A = ring4(1, za), Bt = ring4(o.taper, zb2), ctr = w3(o.x, o.y, (za + zb2) / 2);
+          for (let i = 0; i < 4; i++) geo.outQuad(A[i], A[(i + 1) % 4], Bt[(i + 1) % 4], Bt[i], k, ctr);
+          continue;
+        }
         geo.box(o.x, g0 + (o.z0 + o.z1) / 2, -o.y, o.hx, (o.z1 - o.z0) / 2, o.hy, -o.ang, tone[o.color] || col(hex(o.color)));
       }
       for (const o of ex.beams || []) beam(geo, [o.a[0], o.a[1], z0 + o.a[2]], [o.b[0], o.b[1], z0 + o.b[2]], o.w, o.h, tone[o.color] || col(hex(o.color))); // (a stair's stringers and handrails)
-      if (!lowDetail) for (const st of ex.steps) stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z, st.open ? { tread: tone.deck, rail: trim } : null, type.areaway ? tone.deck : null, b);
+      // (a Chicago bungalow's or brick flat's stoop: brick cheek walls up both sides, a limestone coping)
+      const cheekT = GANGWAY_RE.test(type.id) && !/frame/.test(type.id) && /brick|greystone|stone/.test(r.wallMaterial || '');
+      if (!lowDetail) for (const st of ex.steps) {
+        const pa = cheekT && ex.porchAreas.find((q) => q.front && q.style === 'stoop' && Math.abs(q.c - q.d) < 0.05 && Math.hypot(q.a[0] + q.tx * q.d + q.nx * q.dp - st.x, q.a[1] + q.ty * q.d + q.ny * q.dp - st.y) < 0.05);
+        stepsDown(geo, st.x, st.y, st.nx, st.ny, st.hw, z0 + st.z, st.open ? { tread: tone.deck, rail: trim } : null, type.areaway ? tone.deck : pa ? col(0xb9b4a8) : null, b, pa ? { k: wallCol, back: pa.dp, half: pa.W / 2, mat: r.wallMaterial } : null);
+      }
       if (type.areaway && !lowDetail) areaways(geo, wins, b, ex, z0, zG, lift, trim);
       if (type.backPorches === 'stacked' && !lowDetail) clotheslines(geo, b, ex, z0);
       if (type.garageUnder) {
@@ -5731,7 +5776,7 @@
           wins[wins.length - 1].gate = true; // (down to the ground, no steps: liftedDoors)
           keepOut.push([gate[0], gate[1] / 2 + 0.45]);
         }
-        if (isFront && type.carportUnder && !b._sec && MB.yard && MB.yard.carportUnder) {
+        if (isFront && (type.carportUnder || type.tuckUnder) && !b._sec && MB.yard && MB.yard.carportUnder) {
           // a skinny house's car bay (yard.js Y.carportUnder): no ground-floor window in it
           const cb = MB.yard.carportUnder(b, fp);
           if (cb && cb.i === i) keepOut.push([(cb.s0 + cb.s1) / 2, cb.w / 2 + 0.3]);
@@ -5900,14 +5945,19 @@
     if (yd && yd.backBays && yd.backBays.length) backDoors(wins, winStart, fp, r, yd, z0, fh, trim);
     const pd = !rules && !b._sec && MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
     if (pd && pd.window) driveWindow(geo, wins, winStart, pd, z0, trim, col(pd.brand));
+    if (!b._sec && !lowDetail && GANGWAY_RE.test(type.id)) gardenWells(geo, b, r, fp, wins, winStart, z0, zG, fh, trim);
     if (!b._sec && CARRIAGE[type.id]) carriageGate(geo, b, r, fp, wins, winStart, z0, zG, fh, trim, wallCol); // (before the trim and shutters: it takes the place of the openings it covers)
     if (!lowDetail && fk !== 'band' && !(B.character(type) === 'office' && r.floors > 6)) windowTrim(geo, wins, winStart, wc, r.wallMaterial, wallCol); // office towers and glass fronts have none
     if (!lowDetail && r.shutters) shutters(geo, wins, winStart, r, z0, fh);
+    if (!b._sec && !lowDetail && SILL_RE.test(type.id)) limestoneCourses(geo, b, r, fp, wins, winStart, z0, zG, fh);
     // (any building: a shop's level pad on a sloping street leaves its door above the sidewalk too)
     if (!lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
     if (!b._sec && r.features.includes('awnings') && !shedOn(b, r)) frontAwning(geo, b, r, fp, wins, winStart, z0, fh);
     if (!b._sec) shitamachiFront(geo, b, r, fp, wins, winStart, z0, zG);
     if (!b._sec && !lowDetail && /^nfq-/.test(type.id)) quarterLanterns(geo, b, r, fp, wins, winStart, z0);
+    if (!b._sec && !lowDetail && GANGWAY_RE.test(type.id)) gangwayGate(geo, b, r, fp, zG);
+    if (!b._sec && !lowDetail && SPANISH_RE.test(type.id)) spanishFront(geo, b, r, fp, wins, winStart, z0, fh, top, peak);
+    if (!b._sec && !lowDetail && type.tuckUnder && MB.yard && MB.yard.carportUnder) { const g = MB.yard.carportUnder(b, fp); if (g) dingbatFront(geo, b, r, g, z0 - (lift || 0), Math.min(2.3, fh - 0.3), fh, top, wins, winStart, trim, wallCol); }
     // (after the windows and doors, so the units and their ducts keep clear of every opening)
     if (r.features.includes('wall-ac') && !b._sec && !lowDetail) wallAc(geo, b, r, fp, z0, fh, top, zG, wins, winStart);
     if (type.id === 'nyo-diner' && !b._sec && !lowDetail) dinerFront(geo, b, r, fp, z0, fh, top, wins, winStart);
@@ -5979,7 +6029,7 @@
     let row = FOUND[kind][0];
     // a skinny house over a car bay (type.carportUnder) stands on the ground: no band across the
     // bay's mouth for the car to climb, only the footing flush with the ground
-    if (lift <= 0 && B.type(b.buildingType) && B.type(b.buildingType).carportUnder) zTop = z0 + 0.01;
+    if (lift <= 0 && B.type(b.buildingType) && (B.type(b.buildingType).carportUnder || B.type(b.buildingType).tuckUnder)) zTop = z0 + 0.01;
     // a garden level (a type with an areaway) or a garage under the house: the house's own stone or
     // brick, a shade darker, not a foundation wall
     const ty = B.type(b.buildingType);
@@ -6878,6 +6928,77 @@
         }
       }
     }
+    // The Loop's office buildings and hotels: a bronze revolving door at the main entrance, its drum
+    // half out on the sidewalk, curved glass to either side, under a flat bronze marquee cantilevered
+    // off the wall with the address on its fascia. Plain geometry; the close level adds the wings'
+    // push bars, the drum's fluted crown and the marquee's lettering and soffit lights (revolver).
+    if (/^chi-loop/.test(pk) && r.floors >= 6 && !shaded && /office|hotel|shop/.test(B.character(B.type(b.buildingType)) || '')) {
+      const dr = entries.filter((q) => !q.shop).sort((a, b2) => b2.w - a.w)[0] || entries.sort((a, b2) => b2.w - a.w)[0];
+      const Rd = 1.0, cw = Rd + 0.9, depth = Math.min(1.8, kerbAt(dr.u) - 1.2);
+      if (dr && depth > 1.3 && dr.u > cw && dr.u < F.len - cw) {
+        shaded = true;
+        const c = F.at(dr.u, 0.05), z = walkTop(F.at(dr.u, 0.8)), bronze = col(0x6a4a2a), glass = col(0x2c3a42), fg = geo;
+        cyl(fg, c[0], c[1], z + 2.35, z + 2.7, Rd + 0.04, 20, bronze, bronze); // the drum's crown
+        cyl(fg, c[0], c[1], z, z + 0.03, Rd + 0.04, 20, bronze, bronze); // its floor ring
+        cyl(fg, c[0], c[1], z, z + 2.35, 0.05, 8, bronze, bronze); // the spindle
+        const ang0 = Math.atan2(F.ny, F.nx), P3 = (a, rad, zz) => w3(c[0] + Math.cos(a) * rad, c[1] + Math.sin(a) * rad, zz);
+        for (const side of [-1, 1]) { // the curved glass either side (the openings face out and in)
+          const a0 = ang0 + side * Math.PI / 2 - 0.65, n = 6;
+          for (let i = 0; i < n; i++) {
+            const a1 = a0 + (1.3 * i) / n, a2 = a0 + (1.3 * (i + 1)) / n;
+            fg.quad(P3(a1, Rd, z + 0.03), P3(a2, Rd, z + 0.03), P3(a2, Rd, z + 2.35), P3(a1, Rd, z + 2.35), glass);
+            fg.quad(P3(a2, Rd, z + 0.03), P3(a1, Rd, z + 0.03), P3(a1, Rd, z + 2.35), P3(a2, Rd, z + 2.35), glass);
+          }
+          for (const a of [a0, a0 + 1.3]) { const q = [c[0] + Math.cos(a) * Rd, c[1] + Math.sin(a) * Rd]; geo.box(q[0], z + 1.18, -q[1], 0.04, 1.17, 0.04, -a, bronze); } // the jambs
+        }
+        for (let i = 0; i < 4; i++) { // the four wings, turned a little
+          const a = ang0 + Math.PI / 4 + 0.2 + (i * Math.PI) / 2, q = [c[0] + Math.cos(a) * Rd / 2, c[1] + Math.sin(a) * Rd / 2];
+          geo.box(q[0], z + 1.19, -q[1], Rd / 2 - 0.03, 1.12, 0.015, -a, glass);
+          geo.box(q[0], z + 2.28, -q[1], Rd / 2 - 0.03, 0.05, 0.03, -a, bronze);
+          geo.box(q[0], z + 0.1, -q[1], Rd / 2 - 0.03, 0.07, 0.03, -a, bronze);
+        }
+        frameBox(geo, F)(dr.u, depth / 2, z + 3.3, cw, 0.16, depth / 2, bronze); // the marquee
+        frameBox(geo, F)(dr.u, depth / 2, z + 3.13, cw - 0.05, 0.012, depth / 2 - 0.05, col(0xe8dcc0)); // its lit soffit
+        for (let j = 0; j <= depth; j += 0.7) { const q = F.at(dr.u, j); placed.push([q[0], q[1], cw]); }
+        cityRec({ k: 'revolver', x: c[0], y: c[1], z, t: [F.tx, F.ty], n: [F.nx, F.ny], R: Rd, cw, depth, num: String(10 + ((b.seed >>> 0) % 190) * 2), hotel: /hotel/.test(b.buildingType || '') });
+      }
+    }
+    // A movie palace (any pack's): a marquee over the sidewalk at its doors, letter boards on its
+    // three faces, chaser bulbs round them and a lit soffit; a tall blade up the front with the
+    // theatre's made-up name; a ticket booth under it. Plain geometry here; the close level adds the
+    // bulbs, the titles and the name, and the booth's glass and brass (close-props.js marquee).
+    if (/movie|theat/.test(b.buildingType || '') && !shaded) {
+      const dr = entries.slice().sort((a, b2) => b2.w - a.w)[0], mw = Math.min(F.len / 2 - 0.6, 5.5);
+      let depth = Math.min(3.4, kerbAt(dr.u) - 1.0);
+      for (const t of TG && TG.forSeg ? TG.forSeg(seg) : []) { // (short of the street trees' crowns; a palm's is far over it)
+        if (/palm(?!etto)/i.test(t.species || '')) continue;
+        const u = (t.x - F.p[0]) * F.tx + (t.y - F.p[1]) * F.ty, d = (t.x - F.p[0]) * F.nx + (t.y - F.p[1]) * F.ny;
+        if (Math.abs(u - dr.u) < mw + V3.crownRadius(t) + 0.3 && d > 0) depth = Math.min(depth, d - V3.crownRadius(t) - 0.3);
+      }
+      const uc = U.clamp(dr.u, mw + 0.3, F.len - mw - 0.3), top = z0 + r.floors * (r.floorHeight || 4);
+      if (depth >= 1.6 && mw >= 2.5) {
+        shaded = true;
+        const z = walkTop(F.at(uc, 0.8)), zb = z + 3.5, H = 1.5, k = col(0xe8dcc0), trimK = col(0x8a2a24), fb = frameBox(geo, F);
+        fb(uc, depth / 2, zb + H / 2, mw, H / 2, depth / 2, k); // the marquee
+        fb(uc, depth / 2, zb + H + 0.06, mw + 0.08, 0.06, depth / 2 + 0.08, trimK); // its cap
+        fb(uc, depth / 2, zb - 0.02, mw - 0.05, 0.02, depth / 2 - 0.05, col(0xfff0c8)); // the lit soffit
+        // the blade: out from the wall over the marquee, up the front
+        const bz0 = zb + H + 0.6, bz1 = Math.min(top - 0.6, bz0 + 11), bw = 1.5;
+        if (bz1 - bz0 > 4) {
+          fb(uc, bw / 2 + 0.15, (bz0 + bz1) / 2, 0.22, (bz1 - bz0) / 2, bw / 2, trimK);
+          for (const z2 of [bz0 + 1, bz1 - 1]) fb(uc, 0.08, z2, 0.06, 0.06, 0.08, col(0x3a3a3a)); // its brackets
+        }
+        // the ticket booth, out on the sidewalk under the marquee's middle
+        // (beside the doors, never in front of them)
+        let bu = null;
+        for (const sd of [1, -1]) { const u = dr.u + sd * (dr.w / 2 + 1.05); if (bu == null && Math.abs(u - uc) < mw - 0.8 && !doorAt(u, 0.75) && clearAt(F.at(u, 1.0), 0.75, 0.9, 0.6)) bu = u; }
+        const bc = bu != null ? F.at(bu, 1.0) : null, bk = bu != null;
+        if (bk) { cyl(geo, bc[0], bc[1], z, z + 1.0, 0.72, 8, col(0x9a7a3a), col(0x9a7a3a)); cyl(geo, bc[0], bc[1], z + 1.0, z + 2.2, 0.64, 8, col(0x2c3a42), col(0x2c3a42)); cyl(geo, bc[0], bc[1], z + 2.2, z + 2.45, 0.76, 8, col(0x9a7a3a), col(0x6a4a2a)); }
+        for (let j = 0; j <= depth; j += 0.7) { const q = F.at(uc, j); placed.push([q[0], q[1], mw]); }
+        const sr = B.rng(b.seed, 'marquee');
+        cityRec({ k: 'marquee', x: F.at(uc, 0)[0], y: F.at(uc, 0)[1], z, zb, H, mw, depth, t: [F.tx, F.ty], n: [F.nx, F.ny], blade: bz1 - bz0 > 4 ? [bz0, bz1, bw] : null, booth: bk ? bu - uc : null, name: MARQUEE_NAMES[Math.floor(sr() * MARQUEE_NAMES.length)], shows: [0, 1, 2].map(() => MARQUEE_SHOWS[Math.floor(sr() * MARQUEE_SHOWS.length)]), trim: trimK });
+      }
+    }
     // New York's shops: steel cellar doors in the sidewalk before the front, between the doors
     if (/^nyc-/.test(pk) && doors.some((q) => q.use !== 0 && q.use !== 8) && F.len > 4.5 && rng() < 0.7) {
       for (let tries = 0; tries < 6; tries++) {
@@ -7029,6 +7150,200 @@
     F.box(u, 0.07, zg + (zs - 0.09 - zg) / 2, 0.035, (zs - 0.09 - zg) / 2, 0.012, shadeRgb(gk, 0.9)); // the meeting stile over the join
     const m = F.at(u, 0.06);
     cityRec({ k: 'carriagegate', x: m[0], y: m[1], z0: zg, zs, hw, t: [F.tx, F.ty], n: [F.nx, F.ny], col: gk, wicket: rng() < 0.6 ? (rng() < 0.5 ? -1 : 1) : 0 });
+  }
+  // How far a ray from c0 the way dir runs before it meets another building's wall (up to max)
+  function gapAcross(b, c0, dir, max) {
+    let best = max;
+    for (const o of D.list('buildings')) {
+      if (o === b || !o.resolved || !o.resolved.footprint) continue;
+      const q = o.resolved.footprint;
+      if (Math.abs(q[0][0] - c0[0]) > 40 || Math.abs(q[0][1] - c0[1]) > 40) continue;
+      for (let i = 0; i < q.length; i++) {
+        const a = q[i], e = q[(i + 1) % q.length], ex = e[0] - a[0], ey = e[1] - a[1], den = dir[0] * ey - dir[1] * ex;
+        if (Math.abs(den) < 1e-6) continue;
+        const t = ((a[0] - c0[0]) * ey - (a[1] - c0[1]) * ex) / den, s2 = ((a[0] - c0[0]) * dir[1] - (a[1] - c0[1]) * dir[0]) / den;
+        if (t > 0.02 && t < best && s2 >= 0 && s2 <= 1) best = t;
+      }
+    }
+    return best;
+  }
+  // A Spanish Revival house's front (LA's bungalows, duplexes, estates, courtyard apartments):
+  // wrought-iron grilles over the ground floor's front windows, a black iron lantern by the door
+  // (the Quarter's lantern, in iron), three clay pipes let into each gable as its attic vents, and on
+  // a flat roof clay spouts (canales) out through the parapet. The close level draws the grilles'
+  // collars, scrolls and finials and the pipes' rims (grille, gaslantern iron, claypipes).
+  const SPANISH_RE = /^la[fd]-(spanish-bungalow|spanish-duplex|spanish-estate|courtyard-apartments)$/;
+  function spanishFront(geo, b, r, fp, wins, from, z0, fh, top, peak) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi), iron = col(0x1c1d1f), rng = B.rng(b.seed, 'spanish'), doors = [];
+    const n0 = wins.length;
+    for (let i = from; i < n0; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+      if (w.nx * F.nx + w.ny * F.ny < 0.9) continue;
+      const u = (w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty;
+      if (role >= 1.45 && role <= 2.45 && Math.abs(w.z - w.h / 2 - z0) < 0.35) { doors.push({ u, w: w.w, top: w.z + w.h / 2 }); continue; }
+      if (role >= 1.45 || w.z - z0 > fh || w.w > 2.4 || w.h < 0.6) continue;
+      // the grille: bars about 0.12 apart, a rail top, middle and bottom
+      const bars = Math.max(3, Math.round(w.w / 0.12)), c = [w.x, w.y], ang = F.ang;
+      for (let k = 0; k < bars; k++) { const uu = -w.w / 2 + ((k + 0.5) * w.w) / bars, q = [c[0] + F.tx * uu + F.nx * 0.09, c[1] + F.ty * uu + F.ny * 0.09]; geo.box(q[0], w.z, -q[1], 0.008, w.h / 2 + 0.02, 0.008, ang, iron); }
+      for (const dz of [-w.h / 2, 0, w.h / 2]) { const q = [c[0] + F.nx * 0.09, c[1] + F.ny * 0.09]; geo.box(q[0], w.z + dz, -q[1], w.w / 2 + 0.03, 0.012, 0.01, ang, iron); }
+      for (const sd of [-1, 1]) { const q = [c[0] + F.tx * sd * (w.w / 2 + 0.03) + F.nx * 0.05, c[1] + F.ty * sd * (w.w / 2 + 0.03) + F.ny * 0.05]; geo.box(q[0], w.z, -q[1], 0.01, w.h / 2, 0.05, ang, iron); } // its side straps back to the wall
+      cityRec({ k: 'grille', x: c[0], y: c[1], z: w.z, w: w.w, h: w.h, bars, t: [F.tx, F.ty], n: [F.nx, F.ny] });
+    }
+    // the lantern beside the door, clear of the openings
+    for (const dr of doors.slice(0, 1)) {
+      const sd = rng() < 0.5 ? 1 : -1, u = dr.u + sd * (dr.w / 2 + 0.32), z = dr.top - 0.35;
+      if (u < 0.3 || u > F.len - 0.3) continue;
+      if (wins.slice(from).some((w) => Math.abs(w.z - z) < w.h / 2 + 0.4 && Math.abs((w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty - u) < w.w / 2 + 0.2 && w.nx * F.nx + w.ny * F.ny > 0.9)) continue;
+      const c = F.at(u, 0.4), fg = foldGeo(geo, c[0], c[1]);
+      F.box(u, 0.22, z + 0.42, 0.02, 0.02, 0.22, iron);
+      fg.box(c[0], z + 0.1, -c[1], 0.11, 0.24, 0.11, F.ang, col(0x2a2420));
+      cityRec({ k: 'gaslantern', x: c[0], y: c[1], z, t: [F.tx, F.ty], n: [F.nx, F.ny], iron: true });
+    }
+    // the gables' clay pipes (r.ridge: each end of the ridge on a gable wall)
+    if (r.ridge && peak > top + 1.0 && fp.length === 4) for (const e of r.ridge) {
+      let wi = -1, bd = Infinity;
+      for (let i = 0; i < 4; i++) { const p = fp[i], q = fp[(i + 1) % 4], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, t = U.clamp(((e[0] - p[0]) * (q[0] - p[0]) + (e[1] - p[1]) * (q[1] - p[1])) / (l * l), 0, 1), dd = Math.hypot(p[0] + (q[0] - p[0]) * t - e[0], p[1] + (q[1] - p[1]) * t - e[1]); if (dd < bd) { bd = dd; wi = i; } }
+      if (bd > 0.6) continue;
+      const G2 = wallFrame(geo, fp, wi), de = (e[0] - G2.p[0]) * G2.tx + (e[1] - G2.p[1]) * G2.ty, z = top + (peak - top) * 0.42, c = G2.at(de, 0.0);
+      cityRec({ k: 'claypipes', x: c[0], y: c[1], z, t: [G2.tx, G2.ty], n: [G2.nx, G2.ny] });
+    }
+    // a flat roof's canales: two or three clay spouts out through the front parapet
+    if (B.flatRoof(r.roof) && F.len > 5) {
+      const n = F.len > 10 ? 3 : 2;
+      for (let k = 0; k < n; k++) {
+        const u = (F.len * (k + 0.5)) / n;
+        if (wins.slice(from).some((w) => Math.abs(w.z - top) < w.h / 2 + 0.5 && Math.abs((w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty - u) < w.w / 2 + 0.3)) continue;
+        F.box(u, 0.25, top + 0.2, 0.09, 0.07, 0.3, col(0xb0603a));
+      }
+    }
+  }
+  // An LA dingbat's street front (type.tuckUnder, the bays from yard.js Y.carportUnder): slim steel
+  // posts between the bays, the bays' ceiling, a deep stucco fascia over them with the building's
+  // made-up name across it, and on the wall above, clear of the windows, a starburst. The close
+  // level letters the name in script-like tubes and draws the starburst's rays and balls (dingbat).
+  const DINGBAT_NAMES = ['THE CAPRI', 'THE BALI HAI', 'LANAI', 'THE MONTEREY', 'THE SAHARA', 'CASA LINDA', 'THE VAGABOND', 'THE CORAL', 'THE SATELLITE', 'THE SEA BREEZE', 'TIKI GARDENS', 'THE LARIAT'];
+  function dingbatFront(geo, b, r, g, zb, h, fh, top, wins, from, trim, wallCol) {
+    const tx = (g.c[0] - g.a[0]) / g.w, ty = (g.c[1] - g.a[1]) / g.w, ang = Math.atan2(-ty, tx), at = (u, d) => [g.a[0] + tx * u + g.nx * d, g.a[1] + ty * u + g.ny * d];
+    const steel = col(0x3a3c3e), rng = B.rng(b.seed, 'dingbat');
+    for (let k = 1; k < g.bays; k++) { const q = at(k * 2.7, 0.08); geo.box(q[0], zb + h / 2, -q[1], 0.05, h / 2, 0.05, ang, steel); } // the posts between the bays
+    // the carport behind the opening: its back wall, its ends, its ceiling, its slab (faces inward)
+    const fpw = ccw(r.footprint), deep = Math.max(3, Math.min(5.8, Math.max(...fpw.map((p) => -((p[0] - g.a[0]) * g.nx + (p[1] - g.a[1]) * g.ny))) - 3));
+    const C = (u, d, z) => { const q = at(u, d); return w3(q[0], q[1], z); }, inK = shadeRgb(wallCol, 0.7);
+    geo.outQuad(C(0, -deep, zb), C(g.w, -deep, zb), C(g.w, -deep, zb + h), C(0, -deep, zb + h), inK, C(g.w / 2, -deep - 5, zb + h / 2)); // the back wall
+    geo.outQuad(C(0, 0, zb), C(0, -deep, zb), C(0, -deep, zb + h), C(0, 0, zb + h), shadeRgb(inK, 0.9), C(-5, -deep / 2, zb + h / 2)); // the ends
+    geo.outQuad(C(g.w, 0, zb), C(g.w, -deep, zb), C(g.w, -deep, zb + h), C(g.w, 0, zb + h), shadeRgb(inK, 0.9), C(g.w + 5, -deep / 2, zb + h / 2));
+    geo.outQuad(C(0, 0, zb + h), C(g.w, 0, zb + h), C(g.w, -deep, zb + h), C(0, -deep, zb + h), shadeRgb(inK, 0.8), C(g.w / 2, -deep / 2, zb + h + 5)); // the ceiling
+    geo.outQuad(C(0, 0, zb + 0.02), C(g.w, 0, zb + 0.02), C(g.w, -deep, zb + 0.02), C(0, -deep, zb + 0.02), col(0x9a968e), C(g.w / 2, -deep / 2, zb - 5)); // the slab
+    for (let k = 0; k < g.bays; k++) { const q = at(k * 2.7 + 1.35, -deep + 0.4); geo.box(q[0], zb + 0.08, -q[1], 0.7, 0.06, 0.1, ang, col(0xb8b4aa)); } // a wheel stop in each bay
+    const zf0 = zb + h + 0.13, zf1 = Math.min(zb + fh - 0.05, zf0 + 0.5), mf = at(g.w / 2, 0.09);
+    if (zf1 - zf0 > 0.25) geo.box(mf[0], (zf0 + zf1) / 2, -mf[1], g.w / 2 + 0.05, (zf1 - zf0) / 2, 0.09, ang, shadeRgb(wallCol, 1.04)); // the fascia
+    // the starburst: on the wall above the fascia, where no window is near
+    let star = null;
+    for (const u of [g.w * 0.5, g.w * 0.25, g.w * 0.75, g.w * 0.1, g.w * 0.9]) {
+      const c = at(u, 0.02), z = zb + fh + 1.3;
+      if (z + 0.8 > top) break;
+      if (wins.slice(from).some((w) => Math.hypot(w.x - c[0], w.y - c[1]) < 0.75 + w.w / 2 && Math.abs(w.z - z) < 0.8 + w.h / 2)) continue;
+      star = [c[0], c[1], z]; break;
+    }
+    if (star) geo.box(star[0] + g.nx * 0.03, star[2], -(star[1] + g.ny * 0.03), 0.1, 0.1, 0.03, ang, col(0xd8b040)); // its hub (the rays are the close level's)
+    cityRec({ k: 'dingbat', x: mf[0], y: mf[1], z: (zf0 + zf1) / 2, t: [tx, ty], n: [g.nx, g.ny], w: g.w, fz: [zf0, zf1], name: DINGBAT_NAMES[Math.floor(rng() * DINGBAT_NAMES.length)], ink: [0xd84a6a, 0x2a8aa8, 0xd8a030, 0x3a5a9a][Math.floor(rng() * 4)], star });
+  }
+  // a movie palace's made-up name (its blade) and the made-up titles on its marquee
+  const MARQUEE_NAMES = ['VELMONT', 'SOLANA', 'ESTRELLA', 'MARLOWE', 'AVALINE', 'CORONEL', 'BELLAIRE', 'MIRADOR', 'LUMIERE', 'TALISMAN'];
+  const MARQUEE_SHOWS = ['THE GLASS HARBOR', 'MIDNIGHT ON MAIN', 'A STAR IN JUNE', 'THE COPPER KEY', 'RIVERS OF GOLD', 'LAST TRAIN WEST', 'SKYLARK SUMMER', 'THE PAPER MOON CLUB', 'NIGHT OF THE TIDES', 'STARS OVER MAIN', 'DOUBLE FEATURE TONITE', 'THE SILVER CANYON'];
+  // A Chicago bungalow's or brick flat's limestone: a sill course, one band of stone at the first
+  // floor's window sills right round the house (broken where a door or a taller opening comes down
+  // through it), and a water table, a stone band on top of the raised base. After the trim: the
+  // windows' own sills sit on the course.
+  const SILL_RE = /^ch[fb]-(brick-two-flat|three-flat|brick-cottage|bungalow|belt-two-flat|brick-georgian|greystone-house|greystone-two-flat)$/;
+  function limestoneCourses(geo, b, r, fp, wins, from, z0, zG, fh) {
+    const stone = col(0xcfc8b6), grey = /grey/.test(r.wallMaterial || ''), ring = [...fp, fp[0]];
+    const first = [];
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i];
+      if ((w.role != null ? w.role : w.solid ? 2.2 : 1) < 1.45 && w.z > z0 && w.z - z0 < fh && w.w <= 2.4 && G.nearestOnPoly(ring, w.x, w.y).d < 0.25) first.push(w.z - w.h / 2 - 0.14);
+    }
+    first.sort((a, b2) => a - b2);
+    const zs = first.length >= 2 ? first[Math.floor(first.length / 2)] : null;
+    if (zs !== null && !grey) cityRec({ k: 'sillcourse', x: P.centroid(fp)[0], y: P.centroid(fp)[1], z: zs }); // (no close drawing: what the tests look for)
+    for (let i = 0; i < fp.length; i++) {
+      const F = wallFrame(geo, fp, i, stone);
+      if (F.len < 0.6) continue;
+      if (z0 - zG > 0.4) F.box(F.len / 2, 0.06, z0 - 0.07, F.len / 2 + 0.06, 0.07, 0.04); // the water table
+      if (zs === null || grey) continue; // (a greystone's whole front is the stone already)
+      // the openings on this wall that the course runs into
+      const cuts = [];
+      for (let j = from; j < wins.length; j++) {
+        const w = wins[j], du = (w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty, dn = (w.x - F.p[0]) * F.nx + (w.y - F.p[1]) * F.ny;
+        if (Math.abs(dn) > 0.3 || du < -0.3 || du > F.len + 0.3) continue;
+        const pad = (w.role != null ? w.role : w.solid ? 2.2 : 1) >= 1.45 ? 0.45 : 0.12; // (wide of a door: clear of a stoop's cheek walls)
+        if (w.z - w.h / 2 < zs - 0.02 && w.z + w.h / 2 > zs - 0.1) cuts.push([du - w.w / 2 - pad, du + w.w / 2 + pad]);
+      }
+      cuts.sort((a, b2) => a[0] - b2[0]);
+      let u = -0.04;
+      for (const [c0, c1] of [...cuts, [F.len + 0.04, F.len + 0.04]]) {
+        if (c0 - u > 0.15) F.box((u + Math.min(c0, F.len + 0.04)) / 2, 0.035, zs, (Math.min(c0, F.len + 0.04) - u) / 2, 0.055, 0.035);
+        u = Math.max(u, c1);
+      }
+    }
+  }
+  // A Chicago flat's garden apartment (a GANGWAY_RE type up a metre or more): under each first-floor
+  // window on the front and the sides, a garden window low in the stone base with a half-round well of
+  // galvanised corrugated steel round it, gravel in the bottom; none in front of the stoop, none on a
+  // side too tight for one. The close level adds the corrugations and a rolled rim (close-props.js
+  // windowwell). Before the trim: the garden windows get frames like the rest.
+  function gardenWells(geo, b, r, fp, wins, from, z0, zG, fh, trim) {
+    if (z0 - zG < 1.0) return; // (head and lintel under the floor's water table: no room in a lower base)
+    const ex = MB.yard && MB.yard.extras ? MB.yard.extras(b) : null, steps = ex ? ex.steps : [], ring = [...fp, fp[0]];
+    const steel = col(0x9ea3a6), gravel = col(0x5a5852), R = 0.55, Hr = 0.32, wells = [];
+    const n0 = wins.length;
+    for (let i = from; i < n0; i++) {
+      const w = wins[i];
+      if ((w.role != null ? w.role : w.solid ? 2.2 : 1) >= 1.45 || w.z - z0 > fh || w.z < z0 || w.solid) continue;
+      const near = G.nearestOnPoly(ring, w.x, w.y);
+      if (near.d > 0.25) continue; // (a bay's window: the bay has no garden level under it)
+      const c = [near.x, near.y], nx = w.nx, ny = w.ny;
+      if (steps.some((st) => Math.hypot(st.x - c[0], st.y - c[1]) < 1.6) || (ex && ex.porchAreas.some((pa) => pa.front && Math.hypot(pa.a[0] + pa.tx * pa.c - c[0], pa.a[1] + pa.ty * pa.c - c[1]) < pa.W / 2 + 0.8))) continue;
+      if (gapAcross(b, [c[0] + nx * 0.05, c[1] + ny * 0.05], [nx, ny], 2) < 1.0) continue; // (no room for the well across the gangway)
+      // (two to a wall at most, well apart: the garden flat's rooms, not every window over it)
+      if (wells.some((q) => Math.hypot(q.c[0] - c[0], q.c[1] - c[1]) < 2.4) || wells.filter((q) => q.i === near.i).length >= 2) continue;
+      const wh = Math.min(0.85, z0 - zG - 0.47), ww = Math.min(0.85, w.w), zw = zG + 0.12 + wh / 2;
+      wins.push({ x: c[0] + nx * 0.06, y: c[1] + ny * 0.06, z: zw, w: ww, h: wh, nx, ny, k: col(0x26323e), frame: trim, solid: false, role: 1, use: 1.5, noCap: true }); // (no sill or lintel: windowTrim)
+      // the well: a half ring of steel, standing a little proud of the ground
+      const tx = -ny, ty = nx, N = 10, P = (a, rad, z) => [c[0] + tx * Math.cos(a) * rad + nx * (0.04 + Math.sin(a) * rad), z, -(c[1] + ty * Math.cos(a) * rad + ny * (0.04 + Math.sin(a) * rad))];
+      const o3 = [c[0], zG + 0.1, -c[1]];
+      for (let k = 0; k < N; k++) {
+        const a0 = (Math.PI * k) / N, a1 = (Math.PI * (k + 1)) / N;
+        geo.outQuad(P(a0, R, zG - 0.05), P(a1, R, zG - 0.05), P(a1, R, zG + Hr), P(a0, R, zG + Hr), steel, o3); // its outside
+        geo.outQuad(P(a0, R - 0.02, zG - 0.05), P(a1, R - 0.02, zG - 0.05), P(a1, R - 0.02, zG + Hr), P(a0, R - 0.02, zG + Hr), shadeRgb(steel, 0.8), [c[0] + nx * 2, zG + 0.1, -(c[1] + ny * 2)]); // its inside, facing in
+        geo.outQuad(P(a0, R - 0.02, zG + Hr), P(a1, R - 0.02, zG + Hr), P(a1, R, zG + Hr), P(a0, R, zG + Hr), shadeRgb(steel, 1.08), [c[0], zG - 5, -c[1]]); // its top edge
+        geo.outTri(P(a0, 0, zG + 0.03), P(a0, R - 0.02, zG + 0.03), P(a1, R - 0.02, zG + 0.03), gravel, [c[0], zG - 5, -c[1]]); // the gravel
+      }
+      wells.push({ c, n: [nx, ny], i: near.i });
+      cityRec({ k: 'windowwell', x: c[0], y: c[1], z: zG, t: [tx, ty], n: [nx, ny], R, H: Hr });
+    }
+  }
+  // A Chicago gangway (the flats', cottages' and bungalows' types): the narrow passage down the side
+  // between one house and the next, closed a little behind the fronts by a gate 1.8 m high, posts
+  // against both walls; wrought-iron bars with spear tops, or chain link on a frame house. Each house
+  // closes the gap at its own far end (the front wall's u = len), so every gap gets one. Plain
+  // geometry; the close level adds the finials, hinges and latch (close-props.js gangwaygate).
+  const GANGWAY_RE = /^ch[fb]-(greystone-house|greystone-two-flat|brick-two-flat|frame-two-flat|three-flat|frame-cottage|brick-cottage|frame-victorian|bungalow|belt-two-flat|brick-georgian|cape-cod|tudor-house|duplex|prairie-house)$/;
+  function gangwayGate(geo, b, r, fp, zG) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi), c0 = F.at(F.len, -0.5), dir = [F.tx, F.ty];
+    const best = gapAcross(b, c0, dir, 3);
+    if (best > 2.6 || best < 0.5) return; // (no neighbour close by: an open side yard, or a gap too tight for a gate)
+    const frame = /frame/.test(b.buildingType), k = col(frame ? 0x9aa0a4 : 0x1c1d1f), H = 1.8, W = best, ang = F.ang;
+    const P = (d) => [c0[0] + dir[0] * d, c0[1] + dir[1] * d], z0 = zG, mid = P(W / 2);
+    for (const d of [0.04, W - 0.04]) { const p = P(d); geo.box(p[0], z0 + H / 2 + 0.05, -p[1], 0.04, H / 2 + 0.05, 0.04, ang, k); } // the posts against the walls
+    for (const z of [z0 + 0.12, z0 + H - 0.08]) geo.box(mid[0], z, -mid[1], W / 2 - 0.04, 0.025, 0.02, ang, k); // top and bottom rails
+    if (frame) { geo.box(mid[0], z0 + H / 2, -mid[1], W / 2 - 0.05, H / 2 - 0.1, 0.005, ang, shadeRgb(k, 0.9)); } // the chain-link panel
+    else for (let d = 0.16; d < W - 0.12; d += 0.13) { const p = P(d); geo.box(p[0], z0 + H / 2 + 0.02, -p[1], 0.011, H / 2 - 0.06, 0.011, ang, k); } // the bars
+    cityRec({ k: 'gangwaygate', x: mid[0], y: mid[1], z: z0, a: P(0), t: dir, n: [F.nx, F.ny], W, H, frame });
   }
   // The Quarter's copper gas lanterns (the nfq- types): beside the front door, or on a wide front
   // beside two of them, a lantern on a scrolled iron bracket out from the wall, its flame burning
@@ -8149,6 +8464,7 @@
         put(0.04, w.z + w.h / 2 + 0.11 + 0.1, fw + 0.25, 0.1, 0.04, beam);
         continue;
       }
+      if (w.noCap) continue; // (a garden window in its well: no sill, the well is round it; no lintel, the water table is over it)
       if (isWin) put(0.06, w.z - w.h / 2 - 0.11 - 0.03, fw + 0.06, mas ? 0.05 : 0.035, 0.06, shadeRgb(k, 0.97));
       if (mas) put(0.03, w.z + w.h / 2 + 0.11 + 0.09, fw + 0.1, 0.1, 0.03, k);
       else put(0.05, w.z + w.h / 2 + 0.11 + 0.045, fw + (isDoor ? 0.12 : 0.07), isDoor ? 0.06 : 0.045, 0.05, k);
@@ -8383,7 +8699,7 @@
       cityRec({ k: 'clothesline', x: (x0 + px) / 2, y: (y0 + py) / 2, lines, L });
     }
   }
-  function stepsDown(geo, x, y, nx, ny, hw, top, wood, stone, b) {
+  function stepsDown(geo, x, y, nx, ny, hw, top, wood, stone, b, cheek) {
     const stepK = stone || col('#a3a09a'), ang = Math.atan2(nx, ny);
     const tread = 0.3, flight = footOfFlight((d) => meshGroundAt(x + nx * d, y + ny * d), top, 0.5, 0, tread, 12, 1);
     const g = flight.g, rise = top - g;
@@ -8403,6 +8719,33 @@
       const gb = Math.min(g, lowAcross(x + nx * d, y + ny * d, nx, ny, hw)) - 0.1;
       geo.box(x + nx * (d / 2), (zt + gb) / 2, -(y + ny * (d / 2)), hw, (zt - gb) / 2, d / 2, ang, s % 2 ? shadeRgb(stepK, 0.96) : stepK);
     }
+    if (cheek && n >= 2) cheekWalls(geo, x, y, nx, ny, hw, top, tr * n, Math.min(g, lowAcross(x + nx * tr * n, y + ny * tr * n, nx, ny, hw + 0.3)), cheek);
+  }
+  // A Chicago stoop's cheek walls: brick (or the greystone's stone) up both sides of the landing and
+  // the flight, level along the landing back to the house, sloping down with the steps, under a
+  // limestone coping that overhangs them a little; brick piers at the foot with a stone cap on each.
+  // The steps are hw half wide; the walls stand just outside them, the landing's own width (half).
+  function cheekWalls(geo, x, y, nx, ny, hw, top, L, gFoot, ch) {
+    const tx = -ny, ty = nx, th = 0.2, lat = Math.max(hw + th / 2, ch.half - th / 2 + 0.03), zt = top + 0.5, zf = gFoot + 0.55, gb = gFoot - 0.15;
+    const k = /grey|stone/.test(ch.mat) ? ch.k : shadeRgb(ch.k, 0.95), cap = col(0xcfc8b6);
+    const P = (sd, l, d, z) => w3(x + tx * sd * (lat + l) + nx * d, y + ty * sd * (lat + l) + ny * d, z);
+    for (const sd of [-1, 1]) {
+      const prof = [[-ch.back, gb], [L, gb], [L, zf], [0, zt], [-ch.back, zt]], o = P(sd, 0, (L - ch.back) / 2, (gb + zt) / 2);
+      for (let i = 0; i < prof.length; i++) {
+        const [d0, z0] = prof[i], [d1, z1] = prof[(i + 1) % prof.length];
+        geo.outQuad(P(sd, -th / 2, d0, z0), P(sd, -th / 2, d1, z1), P(sd, th / 2, d1, z1), P(sd, th / 2, d0, z0), k, o);
+      }
+      for (const s2 of [-1, 1]) for (let i = 1; i + 1 < prof.length; i++) geo.outTri(P(sd, (s2 * th) / 2, ...prof[0]), P(sd, (s2 * th) / 2, ...prof[i]), P(sd, (s2 * th) / 2, ...prof[i + 1]), k, o);
+      // the coping: level along the landing, then down the slope, a little proud of the brick each side
+      const cA = [x + tx * sd * lat - nx * ch.back, y + ty * sd * lat - ny * ch.back], cB = [x + tx * sd * lat, y + ty * sd * lat], cC = [x + tx * sd * lat + nx * L, y + ty * sd * lat + ny * L];
+      beam(geo, [cA[0], cA[1], zt + 0.035], [cB[0], cB[1], zt + 0.035], th + 0.06, 0.07, cap);
+      beam(geo, [cB[0], cB[1], zt + 0.035], [cC[0] - nx * 0.15, cC[1] - ny * 0.15, zf + 0.035 + (0.15 / L) * (zt - zf)], th + 0.06, 0.07, cap);
+      // the pier at the foot, a little higher than the wall's end, and its cap
+      const pc = [x + tx * sd * lat + nx * (L - 0.15), y + ty * sd * lat + ny * (L - 0.15)], pt = zf + 0.22;
+      geo.box(pc[0], (gb + pt) / 2, -pc[1], th / 2 + 0.03, (pt - gb) / 2, 0.16, Math.atan2(nx, ny), k);
+      geo.box(pc[0], pt + 0.04, -pc[1], th / 2 + 0.07, 0.04, 0.2, Math.atan2(nx, ny), cap);
+    }
+    cityRec({ k: 'cheekwall', x: x + nx * L / 2, y: y + ny * L / 2, z: top, t: [tx, ty], n: [nx, ny], lat, L, back: ch.back, zt, zf });
   }
   // a straight beam between two points, w wide (level, across it) and h deep: a stair's stringer or rail
   function beam(geo, a, b, w, h, k) {

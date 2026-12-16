@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 84;
+  const VERSION = 85;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -192,6 +192,23 @@
     // 80 -> 81: New York's lamps (US_PACK_DETAIL_AUDIT.md): bishop's crooks down the brownstone
     // streets, the city's steel cobra-head poles in Manhattan, where both had wooden poles and wires
     // 81 -> 82: the brownstone streets' sidewalks are bluestone slate flags
+    // 84 -> 85: LA's dingbats park their cars in a row of bays tucked under the front (type.tuckUnder),
+    // on the ground (no foundation), a narrow stoop at the door beside them, no front balconies; the
+    // Craftsman bungalows' porches (type.craftsmanPorch) get knee walls and tapered columns on piers
+    84(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const t = lib.buildingTypes.find((x) => x.id === 'laf-dingbat');
+      if (t && t.tuckUnder == null) {
+        t.tuckUnder = true;
+        if (t.foundation === 0.3) t.foundation = 0;
+        // (a narrow stoop at its door, beside the bays, no balconies over the name and the starburst)
+        if (JSON.stringify(t.porchKinds) === '[["door",1]]') t.porchKinds = [['stoop', 1]];
+        if (t.odds && t.odds.balconies === 0.4) t.odds.balconies = 0;
+      }
+      // the Craftsman bungalows' front porches: knee walls, tapered columns on brick or stone piers
+      for (const id of ['laf-craftsman-bungalow', 'sdb-craftsman', 'pnw-craftsman-bungalow', 'smw-craftsman-bungalow', 'ngd-craftsman-bungalow']) { const c = lib.buildingTypes.find((x) => x.id === id); if (c && c.craftsmanPorch == null) c.craftsmanPorch = true; }
+    },
     // 83 -> 84: the French Quarter's banquettes are brick
     83(w) {
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary();

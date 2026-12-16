@@ -2035,8 +2035,10 @@
     if (ch !== 'factory' && type.odds && type.odds.smokestack > 0 && fr() < type.odds.smokestack) feats.push('smokestack');
     else if (ch === 'school') feats.push('entrance-canopy');
     else if (ch === 'hall') {
-      feats.push('portico');
-      if (fr() < 0.7) feats.push('cupola');
+      // (a movie palace has its marquee and blade instead, view3d.js: no columns, no cupola)
+      const movie = /movie|theat/.test(type.id || '');
+      if (!movie) feats.push('portico');
+      if (fr() < 0.7 && !movie) feats.push('cupola');
     }
     r.features = design ? (design.features || []).filter((x) => !(x === 'chimney' && B.flatRoof(roof))) : feats;
     r.frontDir = fp ? [Math.round(-fp.frame.v[0] * 1000) / 1000, Math.round(-fp.frame.v[1] * 1000) / 1000] : null; // the way the front door faces

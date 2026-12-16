@@ -1517,12 +1517,33 @@
     rbox(m, add(add(c, f, 0.125), s, -0.05), f, 0.003, s, 0.04, UP, 0.06, 0.01, lin(0xf08a2a)); // the hand, lit
   }
   // a street-name blade: a rounded board with the name both faces (h its cap height), an end cap
-  function nameBlade(m, c, ax, name, k, ink, len) {
+  // grid: Chicago's blades carry the street's place on the city grid at one end, small ('1600 N')
+  function nameBlade(m, c, ax, name, k, ink, len, grid) {
     const nrm = unit(cross(UP, ax));
+    if (grid) { len += 0.34; if (CP.stats) CP.stats.gridblade = (CP.stats.gridblade || 0) + 1; }
     rbox(m, c, ax, len / 2, nrm, 0.012, UP, 0.11, 0.02, k);
     rbox(m, c, ax, len / 2 - 0.02, nrm, 0.014, UP, 0.09, 0.01, ink); // the reflective border
     rbox(m, c, ax, len / 2 - 0.035, nrm, 0.016, UP, 0.075, 0.01, k);
-    for (const sd of [1, -1]) { const out = nrm.map((v) => v * sd); paintText(m, add(c, nrm, sd * 0.017), cross(out.map((v) => -v), UP), UP, out, name, 0.1, ink, len - 0.14); }
+    for (const sd of [1, -1]) {
+      const out = nrm.map((v) => v * sd), right = cross(out.map((v) => -v), UP);
+      if (!grid) { paintText(m, add(c, nrm, sd * 0.017), right, UP, out, name, 0.1, ink, len - 0.14); continue; }
+      paintText(m, add(add(c, nrm, sd * 0.017), right, -0.15), right, UP, out, name, 0.1, ink, len - 0.5);
+      const g = add(add(c, nrm, sd * 0.017), right, len / 2 - 0.2), [num, dir] = grid.split(' ');
+      paintText(m, add(g, UP, 0.03), right, UP, out, num, 0.05, ink, 0.3); // the grid number over its direction
+      paintText(m, add(g, UP, -0.035), right, UP, out, dir, 0.05, ink, 0.3);
+    }
+  }
+  // A city's address grid on its blades, out from the map's origin taken as the grid's centre (Chicago:
+  // State and Madison, 800 numbers to the mile; Los Angeles: Main and First, its hundred-blocks about
+  // 1000 to the mile); a street running east-west is numbered by how far north or south it lies, one
+  // running north-south by how far east or west. Null outside those cities.
+  const GRIDS = [[/^chi-/, 800], [/^la-/, 1000]];
+  function chiGrid(o, ax) {
+    const pk = o.seg && MB.zones && MB.zones.streetPack ? MB.zones.streetPack(o.seg) : MB.buildings && MB.buildings.biomeAt ? MB.buildings.biomeAt(o.x, o.y) : '';
+    const g = GRIDS.find(([re]) => re.test(pk || ''));
+    if (!g) return null;
+    const ew = Math.abs(ax[0]) >= Math.abs(ax[1]), d = ew ? o.y : o.x, n = Math.round((Math.abs(d) * g[1]) / 1609 / 100) * 100;
+    return n === 0 ? (ew ? '0 N/S' : '0 E/W') : n + ' ' + (ew ? (d > 0 ? 'N' : 'S') : d > 0 ? 'E' : 'W');
   }
   function tsig(m, o) {
     const T = unit([o.tx, o.ty, 0]), Nr = unit([o.nx, o.ny, 0]), P = (a, b, z) => [o.x + T[0] * a + Nr[0] * b, o.y + T[1] * a + Nr[1] * b, o.z + z];
@@ -1568,8 +1589,8 @@
     // the push button
     rbox(m, P(0.08, 0.1, 1.05), T, 0.03, Nr, 0.05, UP, 0.08, 0.01, lin(0xe0b62a));
     if (o.topNames && o.topNames.length === 2) {
-      nameBlade(m, P(0, 0, h + 0.25), Nr, o.topNames[0], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.topNames[0].length * 0.085));
-      nameBlade(m, P(0, 0, h + 0.5), T, o.topNames[1], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.topNames[1].length * 0.085));
+      nameBlade(m, P(0, 0, h + 0.25), Nr, o.topNames[0], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.topNames[0].length * 0.085), chiGrid(o, Nr));
+      nameBlade(m, P(0, 0, h + 0.5), T, o.topNames[1], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.topNames[1].length * 0.085), chiGrid(o, T));
       tube(m, P(0, 0, h), P(0, 0, h + 0.62), 0.03, 6, pole);
     }
   }
@@ -1610,8 +1631,8 @@
     }
     if (o.names && o.names.length === 2) {
       rbox(m, add(base, UP, 2.7), T, 0.02, S, 0.02, UP, 0.2, 0.004, postK);
-      nameBlade(m, add(base, UP, 2.66), S, o.names[0], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.names[0].length * 0.085));
-      nameBlade(m, add(base, UP, 2.88), T, o.names[1], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.names[1].length * 0.085));
+      nameBlade(m, add(base, UP, 2.66), S, o.names[0], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.names[0].length * 0.085), chiGrid(o, S));
+      nameBlade(m, add(base, UP, 2.88), T, o.names[1], lin(o.blade), lin(o.letter), Math.min(1.6, 0.3 + o.names[1].length * 0.085), chiGrid(o, T));
     }
   }
   // a Manhattan newsstand: a green steel kiosk with a raised roof, the front propped open over a
@@ -1924,7 +1945,8 @@
   // sides between corner posts, a flared cap with a smoke bell and a ring on top, a bottom pan, the
   // gas flame lit inside, and the scrolled iron bracket back to the wall
   function gaslantern(m, o) {
-    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { box, P } = F, cu = lin(0x3f6a5a), cu2 = lin(0x2f5446), iron = lin(0x1e2022), glass = lin(0xe8dcb8), flame = lin(0xffc860);
+    // (o.iron: a Spanish Revival house's black iron lantern, amber glass, an electric lamp)
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { box, P } = F, cu = o.iron ? lin(0x1c1d1f) : lin(0x3f6a5a), cu2 = o.iron ? lin(0x141516) : lin(0x2f5446), iron = lin(0x1e2022), glass = o.iron ? lin(0xe0a850) : lin(0xe8dcb8), flame = lin(0xffc860);
     box(0, 0, -0.08, 0.1, 0.1, 0.03, 0.01, cu2); // the bottom pan
     revolve(m, P(0, 0, -0.11), UP, [[0, 0.001], [0.03, 0.06], [0.04, 0.001]], 8, cu2, [false, false]); // its finial
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(a * 0.115, b * 0.115, 0.13, 0.012, 0.012, 0.19, 0, cu); // the corner posts
@@ -2014,7 +2036,138 @@
       box(c + ww - 0.08, 0.03, z0 + 1.0, 0.03, 0.006, 0.06, 0.004, lin(0xb08a3a)); // its latch
     }
   }
-  const DRAW = { shopname, carriagegate, gaslantern, gingerbread, lattice, hatch, siamese, areacans, clothesline, winbox, gallerylife, doorcanopy: canopy, flagpole, shed, dinersign, winsign, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, 'stoop-rail': stoopRail };
+  // a Chicago gangway gate (view3d.js gangwayGate draws its posts, rails and bars): a spear on every
+  // bar, ball caps on the posts, strap hinges on the wall post, a latch and a padlock on the other;
+  // a frame house's chain-link gate gets the dome caps, the tension bar and the fork latch instead
+  function gangwaygate(m, o) {
+    const F = frame([o.a[0], o.a[1], 0], o.t, o.n).use(m), { box, P } = F, z0 = o.z, H = o.H, W = o.W;
+    const k = o.frame ? lin(0x9aa0a4) : lin(0x1c1d1f), brass = lin(0xb08a3a);
+    for (const u of [0.04, W - 0.04]) revolve(m, P(u, 0, z0 + H + 0.1), UP, o.frame ? [[0, 0.05], [0.04, 0.035], [0.055, 0.0]] : [[0, 0.02], [0.015, 0.04], [0.045, 0.048], [0.075, 0.04], [0.095, 0.0]], 10, k, [true, true]);
+    if (o.frame) {
+      box(W - 0.12, 0, z0 + H / 2, 0.012, 0.012, H / 2 - 0.12, 0, k); // the tension bar
+      box(W - 0.08, 0, z0 + 1.1, 0.05, 0.03, 0.012, 0, k); // the fork latch
+      for (const z of [0.3, H - 0.3]) box(0.08, 0, z0 + z, 0.05, 0.035, 0.03, 0, k); // the hinge collars
+      return;
+    }
+    for (let u = 0.16; u < W - 0.12; u += 0.13) revolve(m, P(u, 0, z0 + H - 0.04), UP, [[0, 0.012], [0.025, 0.012], [0.04, 0.024], [0.11, 0.0]], 4, k, [true, true]); // the spears
+    for (let u = 0.16; u < W - 0.25; u += 0.26) ring(m, P(u + 0.065, 0, z0 + H - 0.25), F.N, 0.055, 0.008, 10, k); // the rings between the rails
+    for (const z of [0.3, H - 0.3]) box(0.16, 0.02, z0 + z, 0.14, 0.004, 0.022, 0.003, k); // strap hinges
+    box(W - 0.14, 0.03, z0 + 1.1, 0.06, 0.015, 0.025, 0.003, k); // the latch
+    box(W - 0.14, 0.06, z0 + 1.02, 0.025, 0.012, 0.03, 0.004, brass); // a padlock on it
+  }
+  // a garden window's well (view3d.js gardenWells draws the half ring): the steel's corrugations
+  // running round it, a rolled rim along the top, the two flanges bolted back to the stone
+  function windowwell(m, o) {
+    const T = [o.t[0], o.t[1], 0], N = [o.n[0], o.n[1], 0], k = lin(0xa6abae), dk = lin(0x7e8386), R = o.R, n = 14;
+    const P = (a, rad, z) => [o.x + T[0] * Math.cos(a) * rad + N[0] * (0.04 + Math.sin(a) * rad), o.y + T[1] * Math.cos(a) * rad + N[1] * (0.04 + Math.sin(a) * rad), o.z + z];
+    for (let j = 0; j < n; j++) {
+      const a0 = (Math.PI * j) / n, a1 = (Math.PI * (j + 1)) / n;
+      for (let z = 0.03; z < o.H - 0.04; z += 0.055) tube(m, P(a0, R + 0.004, z), P(a1, R + 0.004, z), 0.009, 4, dk); // the corrugations
+      tube(m, P(a0, R - 0.01, o.H), P(a1, R - 0.01, o.H), 0.016, 6, k); // the rolled rim
+    }
+    for (const a of [0, Math.PI]) {
+      const c = P(a, R - 0.01, o.H / 2), sd = a ? -1 : 1;
+      rbox(m, add(add(c, T, sd * 0.04), N, 0.002), T, 0.05, N, 0.004, UP, o.H / 2, 0.003, k); // the flange against the wall
+      for (const z of [0.08, o.H - 0.1]) revolve(m, add(add([c[0], c[1], o.z + z], T, sd * 0.05), N, 0.006), N, [[0, 0.012], [0.008, 0.008], [0.01, 0.001]], 6, dk, [true, false]); // its bolts
+    }
+  }
+  // a Loop revolving door and its marquee (view3d.js draws the drum, the glass, the wings and the
+  // marquee's slab): a push bar across each wing, the crown's flutes and a bead round its foot, the
+  // address in raised bronze letters on the marquee's fascia, a row of lamps under it
+  function revolver(m, o) {
+    const T = [o.t[0], o.t[1], 0], N = [o.n[0], o.n[1], 0], c = [o.x, o.y, o.z], k = lin(0x8a6436), dk = lin(0x4a3220), R = o.R;
+    const ang0 = Math.atan2(o.n[1], o.n[0]), at = (a, rad, z) => [o.x + Math.cos(a) * rad, o.y + Math.sin(a) * rad, o.z + z];
+    for (let i = 0; i < 4; i++) {
+      const a = ang0 + Math.PI / 4 + 0.2 + (i * Math.PI) / 2, d = [Math.cos(a), Math.sin(a), 0], nn = [-Math.sin(a), Math.cos(a), 0];
+      for (const sd of [-1, 1]) {
+        const p0 = add(add(c, d, 0.18), nn, sd * 0.06), p1 = add(add(c, d, R - 0.12), nn, sd * 0.06);
+        tube(m, add(p0, UP, 1.05), add(p1, UP, 1.05), 0.018, 8, k); // the push bar
+        for (const p of [p0, p1]) tube(m, add(add(p, UP, 1.05), nn, -sd * 0.045), add(p, UP, 1.05), 0.01, 6, k); // its standoffs
+      }
+    }
+    for (let j = 0; j < 40; j++) { const a = (j / 40) * Math.PI * 2; tube(m, at(a, R + 0.045, 2.4), at(a, R + 0.045, 2.65), 0.012, 4, dk); } // the crown's flutes
+    ring(m, add(c, UP, 2.36), UP, R + 0.06, 0.02, 32, k); // a bead round its foot
+    ring(m, add(c, UP, 2.69), UP, R + 0.06, 0.02, 32, k); // and its top
+    // the marquee: its fascia's letters, both ends' returns, the lamps under it
+    const F = frame([o.x, o.y, 0], o.t, o.n).use(m), fz = o.z + 3.3, txt = o.num + (o.hotel ? '  HOTEL' : '');
+    paintText(m, F.P(0, o.depth + 0.004, fz - 0.03), T, UP, N, txt, 0.17, lin(0xd8b868), o.cw * 1.6);
+    for (const u of [-o.cw + 0.08, o.cw - 0.08]) F.box(u, o.depth / 2, fz, 0.012, o.depth / 2, 0.165, 0.004, dk); // the end returns
+    for (let u = -o.cw + 0.3; u <= o.cw - 0.29; u += 0.4) for (const d of [0.4, o.depth - 0.35]) revolve(m, F.P(u, d, fz - 0.17), [0, 0, -1], [[0, 0.05], [0.03, 0.04], [0.05, 0.0]], 8, lin(0xfff0c8), [true, false]); // the lamps
+    for (const sd of [-1, 1]) tube(m, F.P(sd * (o.cw - 0.3), 0.02, fz + 1.4), F.P(sd * (o.cw - 0.3), o.depth - 0.1, fz + 0.16), 0.015, 6, dk); // tie rods back to the wall
+  }
+  // a movie palace's marquee, blade and ticket booth (view3d.js draws their plain shapes): chaser bulbs
+  // along the top and bottom of the marquee's three faces, a white letter board on each with the
+  // titles in black, the blade's name stacked down both faces between rows of bulbs, the booth's
+  // glass, sill and little dome
+  function marquee(m, o) {
+    const F = frame([o.x, o.y, 0], o.t, o.n).use(m), { P, T, N, box } = F, ink = lin(0x16181a), board = lin(0xf4f0e2), trim = o.trim;
+    const bulb = (p, out) => revolve(m, p, out, [[0, 0.035], [0.025, 0.04], [0.05, 0.001]], 6, BULB, [false, false]);
+    const zb = o.zb, H = o.H, mw = o.mw, dp = o.depth;
+    // the faces: front (out N) across mw, the two ends (out +-T) across the depth
+    const faces = [{ c: P(0, dp + 0.005, 0), out: N, right: T, half: mw }, { c: P(mw + 0.005, dp / 2, 0), out: T, right: N.map((x) => -x), half: dp / 2 }, { c: P(-mw - 0.005, dp / 2, 0), out: T.map((x) => -x), right: N, half: dp / 2 }];
+    faces.forEach((f, fi) => {
+      rbox(m, add(add(f.c, UP, zb + H / 2), f.out, 0.004), f.right, f.half - 0.12, f.out, 0.004, UP, H / 2 - 0.2, 0, board); // the letter board
+      for (let u = -f.half + 0.1; u <= f.half - 0.09; u += 0.2) for (const z of [zb + 0.1, zb + H - 0.1]) bulb(add(add(add(f.c, f.right, u), UP, z), f.out, 0.01), f.out);
+      const lines = fi === 0 ? [o.shows[0], o.shows[1]] : [o.shows[2]];
+      lines.forEach((ln, li) => paintText(m, add(add(f.c, UP, zb + H / 2 + (lines.length === 2 ? (li ? -0.32 : 0.12) : -0.1)), f.out, 0.01), f.right, UP, f.out, ln, 0.22, ink, f.half * 2 - 0.4));
+    });
+    if (o.blade) {
+      const [z0, z1, bw] = o.blade, n = Math.min(o.name.length, Math.floor((z1 - z0 - 0.4) / 0.75)), lh = Math.min(0.62, (z1 - z0 - 0.6) / n - 0.12);
+      for (const s of [-1, 1]) {
+        const out = T.map((x) => x * s), right = N.map((x) => x * -s), c = add(P(0, bw / 2 + 0.15, 0), out, 0.225);
+        rbox(m, add(c, UP, (z0 + z1) / 2), right, bw / 2 - 0.14, out, 0.004, UP, (z1 - z0) / 2 - 0.14, 0, board);
+        for (let i = 0; i < n; i++) paintText(m, add(c, UP, z1 - 0.35 - (i + 1) * (lh + 0.12) + 0.06), right, UP, out, o.name[i], lh, trim, bw - 0.4);
+        for (let z = z0 + 0.1; z <= z1 - 0.09; z += 0.22) for (const d of [-bw / 2 + 0.07, bw / 2 - 0.07]) bulb(add(add(add(c, right, d), UP, z), out, 0.006), out);
+      }
+    }
+    if (o.booth != null) {
+      const c = [...F.P(o.booth, 1.0, 0).slice(0, 2), o.z], brass = lin(0xb08a3a), glass = lin(0x3a4a52);
+      revolve(m, c, UP, [[0, 0.72], [0.95, 0.72], [1.0, 0.75], [1.05, 0.001]], 8, brass, [false, false]); // the base and its sill
+      revolve(m, add(c, UP, 1.05), UP, [[0, 0.68], [1.15, 0.68]], 8, glass, [false, false]); // the glass
+      revolve(m, add(c, UP, 2.2), UP, [[0, 0.76], [0.2, 0.76], [0.45, 0.4], [0.62, 0.05], [0.7, 0.001]], 8, brass, [true, false]); // the dome
+      paintText(m, add(add(c, N, 0.69), UP, 1.7), T, UP, N, 'TICKETS', 0.1, lin(0xf4e8c0), 0.9);
+    }
+  }
+  // an LA dingbat's front (view3d.js dingbatFront): the building's name in raised tubes across the
+  // fascia over the carport, and the starburst on the wall: rays of two lengths in gold, a ball on
+  // the end of each, round a hub
+  function dingbat(m, o) {
+    const F = frame([o.x, o.y, 0], o.t, o.n).use(m), N = F.N, ink = lin(o.ink);
+    const fh = o.fz[1] - o.fz[0], lh = Math.min(fh * 0.62, (o.w * 0.8) / (o.name.length * 0.82));
+    neonWord(m, F, o.name, 0, o.z - lh / 2, lh, 0.1, N, ink, 0.022);
+    if (o.star) {
+      const c = add(o.star, N, 0.05), gold = lin(0xd8b040), T = F.T;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.13, L = i % 2 ? 0.38 : 0.7, d = add(T.map((x) => x * Math.cos(a)), UP.map((x) => x * Math.sin(a)));
+        tube(m, c, add(c, d, L), 0.018, 5, gold, 0.006);
+        revolve(m, add(c, d, L), d, [[-0.03, 0.001], [-0.02, 0.025], [0.01, 0.03], [0.035, 0.001]], 6, gold, [false, false]);
+      }
+      revolve(m, c, N, [[0, 0.11], [0.04, 0.1], [0.07, 0.001]], 10, gold, [false, false]);
+    }
+  }
+  // a Spanish Revival window grille (view3d.js spanishFront draws its bars and rails): a collar on
+  // each bar at the middle rail, an S-scroll in each bay along the top (no finials: the window's
+  // head trim is just over it)
+  function grille(m, o) {
+    const F = frame([o.x, o.y, 0], o.t, o.n).use(m), { P } = F, k = lin(0x1c1d1f), n = o.bars;
+    for (let i = 0; i < n; i++) {
+      const u = -o.w / 2 + ((i + 0.5) * o.w) / n;
+      ring(m, P(u, 0.09, o.z), UP, 0.016, 0.006, 6, k); // the collar
+      if (i + 1 < n) { // the scroll in the bay
+        const u1 = u + o.w / n / 2, zc = o.z + o.h / 2 - 0.12;
+        for (const sd of [-1, 1]) ring(m, P(u1 + sd * 0.03, 0.09, zc + sd * 0.03), F.N, 0.03, 0.005, 10, k);
+      }
+    }
+  }
+  // the three clay pipes let into a gable as its attic vents, in a triangle, their ends standing proud
+  function claypipes(m, o) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), clay = lin(0xb0603a), dk = lin(0x2a1a12);
+    for (const [u, z] of [[0, 0.16], [-0.17, -0.1], [0.17, -0.1]]) {
+      revolve(m, F.P(u, -0.02, z), F.N, [[0, 0.075], [0.07, 0.075], [0.07, 0.055], [0.0, 0.055]], 10, clay, [false, false]); // the pipe's rim
+      revolve(m, F.P(u, 0.065, z), F.N, [[0, 0.056], [0.002, 0.001]], 10, dk, [true, false]); // its dark mouth
+    }
+  }
+  const DRAW = { shopname, carriagegate, gangwaygate, windowwell, revolver, marquee, dingbat, grille, claypipes, gaslantern, gingerbread, lattice, hatch, siamese, areacans, clothesline, winbox, gallerylife, doorcanopy: canopy, flagpole, shed, dinersign, winsign, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, 'stoop-rail': stoopRail };
   const STREET = { hydrant, trash, newsbox, mailbox, meter, bags };
   // a tree pit's guard (New York's packs): a post at each corner, a top rail round the four sides
   // with a row of hoops under it, open on the kerb side on some

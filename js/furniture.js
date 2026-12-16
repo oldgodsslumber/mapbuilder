@@ -99,13 +99,13 @@
     }
     // A garage under a row house (type.garageUnder, yard.js Y.garageUnder): a paved apron straight
     // in from the street to its door; a pair's two aprons meet as one
-    if (!out.drive && (type.garageUnder || type.carportUnder) && MB.yard && MB.yard.garageUnder && be.v0 > (type.carportUnder ? 0.4 : 1)) {
-      const cf = MB.yard.ccw(fp), cp = type.carportUnder ? MB.yard.carportUnder(b, cf) : null;
+    if (!out.drive && (type.garageUnder || type.carportUnder || type.tuckUnder) && MB.yard && MB.yard.garageUnder && be.v0 > (type.carportUnder || type.tuckUnder ? 0.4 : 1)) {
+      const cf = MB.yard.ccw(fp), cp = type.carportUnder || type.tuckUnder ? MB.yard.carportUnder(b, cf) : null;
       if (cp) {
         const us = [cp.a, cp.c].map((p) => local(p)[0]);
         out.drive = { u0: Math.min(...us) - 0.15, u1: Math.max(...us) + 0.15, v0: 0, v1: be.v0, under: true };
       }
-      const g = cp || type.carportUnder ? null : MB.yard.garageUnder(b, cf);
+      const g = cp || type.carportUnder || type.tuckUnder ? null : MB.yard.garageUnder(b, cf);
       if (g) {
         const p = cf[g.i], q = cf[(g.i + 1) % cf.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
         const us = [g.s0, g.s1].map((s) => local([p[0] + ((q[0] - p[0]) * s) / l, p[1] + ((q[1] - p[1]) * s) / l])[0]);

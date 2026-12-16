@@ -179,6 +179,46 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
   - The street level needs revolving doors, bronze canopies and shop signs on the towers.
   - Corners: `post` signals on short posts; the L is trains (out of scope).
 
+**Re-evaluated 2026-12-16 (review shots `tests/out/review/chi-*`), the build list:**
+1. Street-name blades with Chicago's grid address under the name (`1600 N`, `2400 W`), every
+   `chi-` corner (reuses the corner blades).
+2. Gangways: the narrow passage between flats, closed at the front by a tall gangway gate
+   (wrought iron, or chain link on frame houses) flush with the fronts.
+3. Garden units: below-grade windows in the raised foundation of the flats and cottages, each in
+   a window well (galvanised half-round, or a brick well with a grate on greystones).
+4. The bungalow stoop: brick cheek walls either side of the front steps with sloped limestone
+   coping (bungalows, belt two-flats, brick cottages).
+5. The limestone sill line: a stone band at sill height round the front and sides of the brick
+   bungalows and flats, and a limestone water table at the top of the foundation.
+6. The Loop at street level: bronze revolving doors at the towers' main entrances under a
+   bronze canopy.
+7. Later (needs the road graph): grass parkways between curb and walk on residential streets,
+   and the alleys themselves.
+
+**Built 2026-12-16 (items 1–6; `tests/chicago-detail.mjs`, shots `gfx-chid-*`):**
+- Grid blades: every `chi-` street blade is lengthened and carries the grid number over its
+  direction at the right end (800 to the mile from the map origin, rounded to the hundred;
+  `0 E/W` / `0 N/S` on the baselines). `close-props.js` nameBlade + chiGrid.
+- Gangway gates: each flat, cottage and bungalow (`GANGWAY_RE`) closes the gap at its front wall's
+  far end, 0.5 m behind the front, post to post across to the neighbour's wall (found by a ray,
+  `gapAcross`; only gaps of 0.5–2.6 m). Iron bars with spears, rings, strap hinges, a latch and
+  padlock; chain link with dome caps and a fork latch on frame houses (`gangwaygate`).
+- Garden units: on types raised 1 m or more, a garden window low in the base under first-floor
+  windows (front and sides, two to a wall, 2.4 m apart, not near a stoop, not where the gangway is
+  under 1 m), in a half-round corrugated steel well with gravel in it; no sill or lintel on these
+  windows (the well is round it, the water table over it). Close: corrugations, rolled rim,
+  flanges and bolts (`windowwell`). The brick-well-with-grate variant for greystones is not built.
+- Cheek-wall stoops: brick (or the greystone's stone) cheek walls up both sides of the landing and
+  flight with a limestone coping and a capped pier at the foot, on the brick and stone types'
+  front stoops; the steps there are limestone grey (`cheekWalls`, from stepsDown). The walls sit
+  3 cm wider than the landing (they z-fought when flush).
+- Limestone: a water table along the top of the raised base and a sill course at the first-floor
+  sills right round the brick types (`SILL_RE`), broken at doors (wide, clear of the cheek walls)
+  and anything taller coming down through it; greystones get only the water table.
+- The Loop: offices, hotels and stores of 6+ floors get a bronze revolving door (drum half out,
+  curved glass either side, four wings) under a cantilevered bronze marquee with tie rods, lit
+  soffit lamps and the address (and HOTEL) on its fascia (`revolver`).
+
 ## New Orleans
 
 - **`nola-quarter`**
@@ -259,6 +299,44 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
     the show title from a made-up list.
   - The fire escapes exist.
   - Corners: `mast` signals.
+
+**Re-evaluated 2026-12-16 (review shots `tests/out/review/la-*`), the build list:**
+1. Movie palaces (every pack's: `laf-`, `lad-`, `chf-`, `dcr-`, `sfr-`): none has a marquee yet.
+   A marquee over the sidewalk with chaser bulbs round it and a letter board on its faces with
+   made-up show titles, a tall vertical blade up the front with the theatre's made-up name in
+   bulbs, and a ticket booth under it at the doors. Reuses the googie bulbs and paintText.
+2. The dingbat: the street front opens on a tuck-under carport (open bays between slim steel posts,
+   the upper floors over them), a starburst or sparkle ornament and a made-up script name ("The
+   Capri" kind) on the blank stucco above, an open stair up the side to a walkway.
+3. Spanish Revival homes (bungalows, duplexes, estates, courtyard apartments): wrought-iron grilles
+   over the front windows, clay-pipe attic vents under the gables, a wall lantern by the door,
+   decorative tile risers on the front steps, terracotta pots at the door.
+4. The Craftsman bungalow's porch: tapered square columns on clinker-brick or river-stone piers,
+   a solid porch wall instead of the white balusters, exposed rafter tails under the eaves.
+5. Street-name blades: the block number on every `la-` blade (reuses the Chicago grid blade, with
+   LA's hundred-block numbering).
+6. Later (needs the road graph): grass parkways between curb and walk.
+
+**Built 2026-12-16 (items 1–5; `tests/la-detail.mjs`, shots `gfx-lad-*`):**
+- Movie palaces (every pack's): a marquee over the sidewalk (short of the street trees' crowns,
+  palms excepted) with letter boards on its three faces carrying made-up titles, chaser bulbs, a lit
+  soffit; a red blade up the front with the made-up name stacked in it between rows of bulbs; a
+  ticket booth beside the doors, never in front of them. The palaces lost their columned portico and
+  cupola (buildings.js), which the marquee ran through. Close: `marquee`.
+- Dingbats (`type.tuckUnder`, migration 85): a row of 2.7 m bays under the front from yard.js
+  `Y.carportUnder` (shared with the Japanese car bays), cut as a real opening in the wall
+  (`walls()` siding.hole) with a back wall, ends, ceiling, slab and wheel stops behind it; posts
+  between the bays; a fascia with a made-up name in tubes; a starburst on the wall clear of the
+  windows; a narrow stoop at the door, no front balconies. Close: `dingbat`.
+- Spanish Revival homes (`SPANISH_RE`): iron grilles over the ground floor's front windows (collars
+  and scrolls close up: `grille`), a black iron lantern by the door (the Quarter's `gaslantern`,
+  `iron`), three clay pipes in each gable (`claypipes`), clay spouts through a flat roof's parapet.
+  Tile risers and terracotta pots are not built.
+- Craftsman porches (`type.craftsmanPorch`, every pack's Craftsman bungalows: LA, San Diego, the
+  Northwest, the Midwest, New Orleans' garden district; migration 85): a knee wall in the house's
+  siding under a broad cap, tapered columns (yard box `taper`) on clinker-brick or river-stone
+  piers. Rafter tails are not built.
+- Block numbers on every `la-` blade (the Chicago grid blade, `GRIDS`, 1000 to the mile).
 
 ## San Francisco
 

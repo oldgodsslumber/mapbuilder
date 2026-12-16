@@ -122,7 +122,7 @@
   // ends on the ground and n its outward normal, so every caller puts it in the same place)
   Y.carportUnder = function (b, fp0) {
     const B = MB.buildings, type = B.type(b.buildingType), r = b.resolved;
-    if (!type || !type.carportUnder || !r || !r.frontDir || !fp0 || fp0.length < 3) return null;
+    if (!type || !(type.carportUnder || type.tuckUnder) || !r || !r.frontDir || !fp0 || fp0.length < 3) return null;
     const fp = Y.ccw(fp0);
     const sides = Y.sides(fp, r.frontDir);
     let i = -1, len = 0;
@@ -131,11 +131,14 @@
       if (sides[k] === 'front' && l > len) (i = k), (len = l);
     }
     // (the rest of the wall, at least 1.9 m, takes the front door and its steps: Y.door)
-    const w = Math.min(2.8, len - 2.3);
-    if (i < 0 || w < 2.4) return null;
+    // (an LA dingbat, type.tuckUnder: a row of bays the width of the front, 2.7 m each, beside a
+    // strip of wall for the stair and the door)
+    const tuck = !!type.tuckUnder, bays = tuck ? Math.max(1, Math.floor((len - 2.2) / 2.7)) : 1;
+    const w = tuck ? bays * 2.7 : Math.min(2.8, len - 2.3);
+    if (i < 0 || w < 2.4 || len - w < 1.9) return null;
     const s0 = (b.seed >>> 0) % 2 ? 0.2 : len - 0.2 - w, s1 = s0 + w;
     const p = fp[i], q = fp[(i + 1) % fp.length], tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len;
-    return { a: [p[0] + tx * s0, p[1] + ty * s0], c: [p[0] + tx * s1, p[1] + ty * s1], nx: ty, ny: -tx, w, i, s0, s1, len };
+    return { a: [p[0] + tx * s0, p[1] + ty * s0], c: [p[0] + tx * s1, p[1] + ty * s1], nx: ty, ny: -tx, w, i, s0, s1, len, bays, tuck };
   };
   // A house's other ways out: a back door onto the yard and, on some houses, a side door near the
   // back corner (the kitchen door by the drive). [{i, d, side: 'rear' | 'left' | 'right', glass}],
@@ -540,9 +543,18 @@
       // a guard rail along the deck's open edges: a handrail and a bottom rail with slim balusters
       // between them, a stout post at each corner, a gap where the steps go down
       const z = (h) => deckTop + h;
+      // a Craftsman bungalow's front porch (type.craftsmanPorch): a solid knee wall in the house's
+      // own siding instead of the rail, under a broad cap; tapered columns on clinker-brick or
+      // river-stone piers instead of the slim posts (view3d.js draws a box's taper)
+      const craft = front && type && type.craftsmanPorch && style === 'full', pierK = craft && (b.seed >>> 0) % 3 === 0 ? '#8a8478' : '#6e3f30';
       const rail = (s0, o0, s1, o1) => {
         const l = Math.hypot(s1 - s0, o1 - o0), alongS = Math.abs(s1 - s0) >= Math.abs(o1 - o0), ms = (s0 + s1) / 2, mo = (o0 + o1) / 2;
         if (l < 0.25) return;
+        if (craft) {
+          box(ms, mo, alongS ? l / 2 : 0.07, alongS ? 0.07 : l / 2, deckTop, z(0.86), 'wall'); // the knee wall
+          box(ms, mo, alongS ? l / 2 + 0.03 : 0.11, alongS ? 0.11 : l / 2 + 0.03, z(0.86), z(0.93), 'trim'); // its cap
+          return;
+        }
         box(ms, mo, alongS ? l / 2 : 0.04, alongS ? 0.04 : l / 2, z(0.9), z(0.96), 'trim');
         box(ms, mo, alongS ? l / 2 : 0.025, alongS ? 0.025 : l / 2, z(0.08), z(0.13), 'trim');
         const nb = Math.round(l / 0.12);
@@ -583,6 +595,13 @@
         } else if (!posts.some((q) => Math.abs(q - s2) < 0.5)) posts.push(s2);
       }
       for (const s2 of posts) {
+        if (craft) {
+          box(s2, dp - 0.18, 0.24, 0.24, deckTop, z(0.95), pierK); // the pier
+          box(s2, dp - 0.18, 0.27, 0.27, z(0.95), z(1.0), 'trim'); // its cap
+          out.boxes.push(Object.assign({}, out.boxes[out.boxes.length - 1], { z0: z(1.0), z1: top - 0.28, hx: 0.17, hy: 0.17, color: 'trim', taper: 0.62 })); // the tapered column
+          box(s2, dp - 0.18, 0.15, 0.15, top - 0.28, top - 0.2, 'trim'); // its head
+          continue;
+        }
         box(s2, dp - 0.1, 0.075, 0.075, deckTop, z(0.22), 'trim');
         box(s2, dp - 0.1, 0.05, 0.05, z(0.22), top - 0.32, 'trim');
         box(s2, dp - 0.1, 0.07, 0.07, top - 0.32, top - 0.2, 'trim');
