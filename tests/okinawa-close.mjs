@@ -83,6 +83,21 @@ const g = setup['d-oki-arch-gate'], f = setup['d-oki-ferris-wheel'], yawOf = (o,
 seen.gate = await look(g.at[0], g.at[1], 14, yawOf(g, 20), -6, 0, 'arch-gate');
 seen.wheel = await look(f.at[0], f.at[1], 40, yawOf(f, 15), 4, 0, 'ferris-wheel');
 seen.station = await look(0, -300, 34, 160, -8, 4, 'monorail');
+// a monorail car standing at the station, close (js/close-props.js car, o.mono)
+const mc = await W(() => MB.view3d.closeHost().cityNear(0, -300, 200).find((q) => q.k === 'car' && q.mono) || null);
+check('the monorail\'s cars are recorded for the close level', !!mc, mc && { L: mc.L, cabA: mc.cabA, cabB: mc.cabB });
+if (mc) {
+  const cab = mc.cabA ? -1 : 1, n = [-mc.t[1], mc.t[0]], e = [mc.x + mc.t[0] * cab * mc.L / 2, mc.y + mc.t[1] * cab * mc.L / 2];
+  await W(([e, z, d]) => {
+    const yaw = (Math.atan2(-d[0], -d[1]) * 180) / Math.PI;
+    MB.view3d.lookAt(e[0], e[1], 9, yaw, -6);
+    MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: z + 2.2 }));
+  }, [e, mc.z0, [mc.t[0] * cab + n[0] * 0.7, mc.t[1] * cab + n[1] * 0.7]]);
+  await settle();
+  const ms = await W(() => Object.assign({}, MB.closeProps.stats));
+  check('the close level draws the monorail car', (ms.car || 0) >= 1, ms);
+  await shot('okinawa-close-monorail-car.png');
+}
 // a rolling shutter drawn part way or all the way down, close (js/close-props.js shutterRoll)
 let sr = null;
 for (const [x, y] of [[10, 914], [10, 588], [10, 314]]) {

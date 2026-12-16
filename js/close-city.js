@@ -498,6 +498,33 @@
     }
     const w = [o.wall[0], o.wall[1]];
     for (const z of [o.z0 + 0.3, o.z1 - 0.3]) bar(m, [w[0], w[1], z + 0.9], [o.b[0], o.b[1], z], t, 0.015, 0.015, steel); // a stay
+    // each panel's name down it, letter under letter, on both faces
+    const ph = (o.z1 - o.z0) / o.panels, gs = Math.min(W - 0.2, 0.62);
+    for (let j = 0; j < o.panels; j++) {
+      const ink = inkFor(o.faces && o.faces[j]), nG = Math.max(1, Math.min(4, Math.floor((ph - 0.25) / (gs * 1.15))));
+      for (let i = 0; i < nG; i++) {
+        const zc = o.z0 + ph * (j + 0.5) + (((nG - 1) / 2 - i) * gs * 1.15);
+        for (const s of [-1, 1]) {
+          const fn = [t[0] * s, t[1] * s, 0], c = [o.a[0] + ax[0] * W * 0.5 + t[0] * s * 0.125, o.a[1] + ax[1] * W * 0.5 + t[1] * s * 0.125, zc];
+          glyph(m, c, s > 0 ? ax : ax.map((v) => -v), UP, fn, gs, ink, j * 7 + i + o.x);
+        }
+      }
+    }
+  }
+  // Lettering on a sign: a glyph as a few brush strokes (a kanji's look, not a real word), centred
+  // at c in the plane of ax (across) and up, standing d off it along nrm; s its size; seed its shape.
+  // The letter's colour reads against the face: dark red on a pale face, else near white.
+  const inkFor = (face) => (face && face[0] * 0.3 + face[1] * 0.59 + face[2] * 0.11 > 0.45 ? lin(0xa0221c) : lin(0xf6f4ee));
+  function glyph(m, c, ax, up, nrm, s, k, seed) {
+    const h = (q) => { const v = Math.sin(seed * 12.9898 + q * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const th = s * 0.055, P = (a, v) => add(add(c, ax, a * s), up, v * s);
+    const st = (a0, v0, a1, v1) => { const a = P(a0, v0), b = P(a1, v1); bar(m, a, b, nrm, th, 0.004, k); };
+    st(-0.42, 0.32 - h(1) * 0.12, 0.42, 0.32 - h(1) * 0.12); // a stroke across near the top
+    st(-0.05 + h(2) * 0.1, 0.45, -0.05 + h(2) * 0.1, -0.45); // one down the middle
+    if (h(3) > 0.35) st(-0.35, -0.05, 0.35, -0.05); // another across
+    if (h(4) > 0.5) st(-0.05, 0.05, -0.42, -0.42); else st(-0.4, 0.2, -0.4, -0.3); // a sweep left, or a side stroke
+    if (h(5) > 0.45) st(0.05, 0.0, 0.42, -0.42); else st(0.38, 0.2, 0.38, -0.3);
+    if (h(6) > 0.6) st(-0.3, -0.42, 0.3, -0.42); // a foot
   }
   // a sign box on a floor (view3d.js 'floor-signs'): a lip round its face and two lamps over it
   function floorsign(m, o) {
@@ -509,6 +536,9 @@
       bar(m, at(u, -0.02, 0.4), at(u, 0.3, 0.55), t, 0.01, 0.01, steel);
       obox(m, at(u, 0.32, 0.52), n, 0.05, t, 0.07, UP, 0.03, lin(0xd8dbde));
     }
+    // the name across its face
+    const gs = 0.42, nG = Math.max(1, Math.min(6, Math.floor((o.w - 0.3) / (gs * 1.2)))), ink = inkFor(o.face);
+    for (let i = 0; i < nG; i++) glyph(m, at((i - (nG - 1) / 2) * gs * 1.2, 0.045, 0), t, UP, n, gs, ink, o.x * 3 + i);
   }
   // a rigid-frame viaduct's column (view3d.js jpViaduct; o at its middle, n out from the deck's
   // centre line, w its half width): a chamfer down each corner, a white number plate facing out,
@@ -628,9 +658,55 @@
   // a Japanese concrete pole's fittings (view3d.js jpPole draws the shaft, arms, cans and lamp):
   // step bolts up the shaft from 2 m, porcelain insulators on the arms, the arms' braces, the
   // transformer cans' bushings, leads and cutouts, the telecom closure, the lamp arm's clamp
+  // The whole pole is drawn here (its middle version folds away near the camera, view3d rebuildPoles):
+  // the spun-concrete shaft tapering up, its yellow-and-black sleeve, the blue address plate with its
+  // number, the steel angle arms, the low-voltage rack with its spools, the transformer cans (ribbed,
+  // domed lids, banded to a bracket), the telecom closure's clamp, the lamp's arm and head.
   function jpPole(m, p, z) {
     const n = [p.nx, p.ny, 0], al = [-p.ny, p.nx, 0], steel = lin(0x7f8388), por = lin(0xe9e9e4);
     const at = (a, b, zz) => [p.x + n[0] * a + al[0] * b, p.y + n[1] * a + al[1] * b, z + zz];
+    const con = lin(0xa3a39d), dark = lin(0x2a2b2d), yel = lin(0xe6c12e);
+    lathe(m, p.x, p.y, [[z, 0.178], [z + 6.5, 0.152], [z + 12.5, 0.125], [z + 12.52, 0.11]], 16, con); // the shaft
+    for (let k = 0; k < 4; k++) lathe(m, p.x, p.y, [[z + 0.25 + k * 0.45, 0.19], [z + 0.7 + k * 0.45, 0.188]], 16, k % 2 ? dark : yel); // the sleeve
+    lathe(m, p.x, p.y, [[z + 0.24, 0.178], [z + 0.25, 0.19]], 16, dark);
+    obox(m, at(0.188, 0, 2.6), n, 0.012, al, 0.09, UP, 0.2, lin(0x2f5f9a)); // the address plate
+    for (let i = 0; i < 3; i++) obox(m, at(0.2, 0, 2.72 - i * 0.07), n, 0.002, al, 0.06 - i * 0.012, UP, 0.012, lin(0xf0f0ea)); // its lines
+    for (const h of [12.1, 11.6]) {
+      // an angle-section arm across the street's line, capped
+      obox(m, at(0, 0, h + 0.045), n, 0.95, al, 0.05, UP, 0.005, steel);
+      obox(m, at(0, -0.045, h), n, 0.95, al, 0.005, UP, 0.05, steel);
+      lathe(m, p.x, p.y, [[z + h - 0.06, 0.15], [z + h + 0.06, 0.15]], 12, shade(steel, 0.9)); // its band on the shaft
+    }
+    // the low-voltage rack: a short arm with three spool insulators on it
+    obox(m, at(0, 0, 9.45), n, 0.4, al, 0.035, UP, 0.035, steel);
+    for (const o of [-0.3, 0, 0.3]) { const c = at(o, 0, 9.49); lathe(m, c[0], c[1], [[c[2], 0.03], [c[2] + 0.02, 0.05], [c[2] + 0.06, 0.035], [c[2] + 0.1, 0.05], [c[2] + 0.12, 0.03]], 8, por); }
+    if (p.i % 4 === 1) {
+      // the transformers: two ribbed cans with domed lids on a bracket behind the pole, banded to it
+      const tk = lin(0x8e959a), tb = shade(tk, 0.9);
+      obox(m, at(-0.25, 0, 10.3), n, 0.25, al, 0.6, UP, 0.05, steel);
+      lathe(m, p.x, p.y, [[z + 10.22, 0.16], [z + 10.38, 0.16]], 12, steel);
+      for (const o of [-0.45, 0.45]) {
+        const c = at(-0.5, o, 0);
+        lathe(m, c[0], c[1], [[z + 9.66, 0.001], [z + 9.68, 0.22], [z + 9.72, 0.26], [z + 10.86, 0.26], [z + 10.9, 0.27], [z + 10.94, 0.25], [z + 11.0, 0.16], [z + 11.02, 0.001]], 16, tk);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.2, cx = Math.cos(a), sy = Math.sin(a);
+          obox(m, [c[0] + cx * 0.275, c[1] + sy * 0.275, z + 10.25], [cx, sy, 0], 0.02, [-sy, cx, 0], 0.012, UP, 0.48, tb); // a cooling rib
+        }
+        for (const zz of [9.95, 10.65]) lathe(m, c[0], c[1], [[z + zz, 0.268], [z + zz + 0.04, 0.268]], 16, steel); // its bands
+        obox(m, add(add(c, n, -0.27), UP, 10.3), al, 0.08, UP, 0.11, n, 0.004, [0.85, 0.85, 0.82]); // its rating plate
+      }
+    }
+    // the telecom closure's clamp band
+    lathe(m, p.x, p.y, [[z + 7.05, 0.158], [z + 7.25, 0.158]], 12, dark);
+    obox(m, at(0, 0.2, 7.15), al, 0.06, n, 0.035, UP, 0.08, dark);
+    if (p.lamp) {
+      // the lamp's arm, rising a little to its head, and the head's housing round the light
+      const reach = 1.4, ah = 6.6;
+      bar(m, at(0.14, 0, ah - 0.1), at(reach - 0.2, 0, ah + 0.02), al, 0.045, 0.045, steel);
+      bar(m, at(0.14, 0, ah - 0.4), at(0.7, 0, ah - 0.05), al, 0.025, 0.025, steel);
+      obox(m, at(reach, 0, ah - 0.0), n, 0.24, al, 0.11, UP, 0.045, lin(0xd9dbde));
+      obox(m, at(reach + 0.02, 0, ah + 0.05), n, 0.18, al, 0.08, UP, 0.02, shade(lin(0xd9dbde), 0.9));
+    }
     for (let j = 0, zz = 2.0; zz < 11.2; zz += 0.45, j++) {
       const s = j % 2 ? 1 : -1, r = zz < 6.5 ? 0.17 : 0.135;
       bar(m, at(0, s * r, zz), at(0, s * (r + 0.2), zz), UP, 0.012, 0.012, steel); // a step bolt

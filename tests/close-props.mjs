@@ -25,7 +25,7 @@ await W(() => {
     R.addRoad({ kind: 'free', x: -150, y: 0 }, { kind: 'free', x: 150, y: 0 }, null, 'jp-street');
     R.addRoad({ kind: 'free', x: -150, y: -80 }, { kind: 'free', x: 150, y: -80 }, null, 'jp-street');
     R.addRoad({ kind: 'free', x: -150, y: -1200 }, { kind: 'free', x: 150, y: -1200 }, null, 'residential');
-    for (const y of [-400, -500, -600]) R.addRoad({ kind: 'free', x: -150, y }, { kind: 'free', x: 150, y }, null, 'jp-street');
+    for (const y of [-400, -500, -600, -700]) R.addRoad({ kind: 'free', x: -150, y }, { kind: 'free', x: 150, y }, null, 'jp-street');
   });
   const segAt = (y) => MB.doc.list('roads.segments').filter((s) => Math.abs(MB.roads.geo(s).poly[0][1] - y) < 1);
   MB.doc.transact('zones', () => {
@@ -33,6 +33,7 @@ await W(() => {
     for (const s of segAt(-80)) for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'residential', 'medium', { biome: 'tky-residential' });
     for (const s of segAt(-1200)) for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'commercial', 'low', { biome: 'suburban-midwest' });
     for (const [y, p] of [[-400, 'tky-residential'], [-500, 'tky-shitamachi'], [-600, 'tky-ekimae']]) for (const s of segAt(y)) for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'commercial', 'low', { biome: p });
+    for (const s of segAt(-700)) for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'residential', 'medium', { biome: 'tky-shitamachi' });
   });
   MB.doc.transact('rail', () => {
     MB.rail.addPath({ kind: 'free', x: 70, y: -300 }, { kind: 'free', x: 70, y: 200 }, null, { railType: 'commuter', grade: 'surface', line: null });
@@ -176,6 +177,18 @@ if (sg) {
   await look('signal', sg.x, sg.y, sg.g + 3.5, sg.face[0] + sg.face[1] * 0.3, sg.face[1] - sg.face[0] * 0.3, 7, 12);
   await look('signal-head', sg.x, sg.y, sg.g + 5.6, sg.face[0], sg.face[1], 2.4, 5);
 }
+// on the platform: its edge, the tactile blocks, seats, the name board, the canopy's posts
+const pf = await W(() => (MB.view3d.closeHost().platformsNear() || [])[0] || null);
+check('a platform is recorded for the close level', !!pf, pf && { pl: pf.pl, posts: pf.posts.length, jp: pf.jp });
+if (pf) {
+  await stand(pf.x, pf.y, 20, 0, -20);
+  const pp = await W(() => Object.assign({}, MB.closeProps.stats));
+  check('the close level draws the platform', (pp.platform || 0) >= 1, pp);
+  const q = [pf.x + pf.t[0] * (pf.pl * 0.42 - 6) + pf.n[0] * 0.6, pf.y + pf.t[1] * (pf.pl * 0.42 - 6) + pf.n[1] * 0.6];
+  await look('platform', q[0], q[1], pf.z + 1.4, -pf.t[0] + pf.n[0] * 0.25, -pf.t[1] + pf.n[1] * 0.25, 5, -4);
+  const e = [pf.x + pf.n[0] * 1.3, pf.y + pf.n[1] * 1.3];
+  await look('platform-edge', e[0], e[1], pf.z + 0.1, pf.t[0] * 0.4 - pf.n[0], pf.t[1] * 0.4 - pf.n[1], 1.6, -45);
+}
 // the track (real rails and sleepers over the middle level's) and an overhead portal, away from the station
 await stand(70, 130, 30, 0, -20);
 const po = await near('portal', 70, 130);
@@ -196,4 +209,41 @@ await stand(40, -1300, 20, 0, -20);
 const usT = await W(() => Object.assign({}, MB.closeProps.stats, { gz: MB.view3d.closeHost().meshGroundAt(40, -1300) }));
 check('timber ties under the American line', (usT.sleepers || 0) > 100, usT);
 await look('track-us', 40.7, -1300, usT.gz + 0.3, 0.55, 0.8, 2.2, -30);
+// washing on a balcony
+let lr = null;
+for (const [x, y] of [[0, -80], [-90, -80], [90, -80], [0, -700], [0, -400], [0, -500], [0, -600], [0, 0]]) {
+  await stand(x, y, 30, 0, -20);
+  lr = await W(([x, y]) => MB.view3d.closeHost().cityNear(x, y, 90).filter((q) => q.k === 'laundry' && q.stand == null).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] || null, [x, y]);
+  if (lr) break;
+}
+check('washing on a balcony is recorded', !!lr, lr && { items: lr.items.length, zp: lr.zp });
+if (lr) await look('laundry', lr.x, lr.y, lr.zp - 0.3, lr.n[0] + lr.t[0] * 0.5, lr.n[1] + lr.t[1] * 0.5, 2.6, 5);
+// washing on a rooftop drying deck: poles on stands, hung up close like the balconies' washing
+let dk = null;
+for (const y of [-700, -80, -500]) {
+  await stand(0, y, 40, 0, -25);
+  dk = await W(([y]) => MB.view3d.closeHost().cityNear(0, y, 90).filter((q) => q.k === 'laundry' && q.stand != null && q.items.length).sort((a, b) => Math.hypot(a.x, a.y - y) - Math.hypot(b.x, b.y - y))[0] || null, [y]);
+  if (dk) break;
+}
+check('washing on a rooftop drying deck is recorded, on stands', !!dk, dk && { items: dk.items.length, zp: dk.zp, stand: dk.stand });
+if (dk) await look('laundry-deck', dk.x, dk.y, dk.zp + 0.4, dk.n[0] + dk.t[0] * 0.4, dk.n[1] + dk.t[1] * 0.4, 3.4, -12);
+// a shop's fabric awning, from under its front edge
+let aw = null;
+for (const y of [-500, -600, -400]) {
+  await stand(0, y, 30, 0, -20);
+  aw = await W(([y]) => MB.view3d.closeHost().cityNear(0, y, 60).filter((q) => q.k === 'awning').sort((a, b) => Math.hypot(a.x, a.y - y) - Math.hypot(b.x, b.y - y))[0] || null, [y]);
+  if (aw) break;
+}
+check('a shop awning is recorded', !!aw, aw && { L: aw.L, D: aw.D, zA: aw.zA, zL: aw.zL });
+if (aw) {
+  const fx = aw.a[0] + aw.t[0] * aw.L / 2 + aw.n[0] * aw.D, fy = aw.a[1] + aw.t[1] * aw.L / 2 + aw.n[1] * aw.D;
+  await look('awning', fx, fy, aw.zL - 0.2, aw.n[0] + aw.t[0] * 0.6, aw.n[1] + aw.t[1] * 0.6, 3.2, 8);
+}
+// eye-level street views, for review: the houses' street, the shop streets
+for (const [nm, x, y, yaw] of [['street-res', -20, -80, 90], ['street-shita', -20, -500, 90], ['street-ekimae', -20, -600, 90]]) {
+  await stand(x, y, 12, yaw, -3);
+  await W(() => { const c = MB.view3d.camera(); MB.view3d.setCamera(Object.assign(c, { z: MB.view3d.closeHost().meshGroundAt(c.x, c.y) + 1.6 })); });
+  await settle();
+  await shot('gfx-props-' + nm + '.png');
+}
 await t.done();

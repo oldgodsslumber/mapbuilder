@@ -489,15 +489,25 @@
     const segK = [];
     for (let i = 0; i + 1 < prof.length; i++) segK.push(prof[i][1] > H - 0.36 && prof[i + 1][1] > H - 0.36 ? roof : body);
     extrude(m, F, prof, -hl, hl, segK);
+    if (o.mono) {
+      // a straddle monorail car (o.mono): no bogies or underframe, a skirt down both sides of the beam
+      // to 0.55 m under it, rounded along its foot, access panels in it; the body's lower half in its trim
+      for (const s of [-1, 1]) {
+        rbox(m, P(0, s * (W - 0.12), 0.25), T, hl - 0.3, N, 0.06, UP, 0.8, 0.04, lin(0x2a2c30));
+        for (let u = -hl + 1.5; u < hl - 1.4; u += 2.4) rbox(m, P(u, s * (W - 0.055), 0.3), T, 0.8, N, 0.004, UP, 0.42, 0.01, lin(0x34373b)); // a panel
+        rbox(m, P(0, s * (W - 0.32), -0.52), T, hl - 0.35, N, 0.2, UP, 0.04, 0.02, lin(0x2a2c30)); // its foot, turned in under the beam's edge
+      }
+      rbox(m, P(0, 0, 1.5), T, hl - 0.02, N, W + 0.008, UP, 0.42, 0.03, o.trim || o.stripe);
+    }
     // the floor's edge, the underframe and its equipment boxes, the bogies
-    rbox(m, P(0, 0, 0.98), T, hl - 0.3, N, W - 0.15, UP, 0.1, 0.02, dark);
-    for (const s of [-1, 1]) for (let u = -hl + 5.0; u < hl - 5.2; u += 2.3) {
+    if (!o.mono) rbox(m, P(0, 0, 0.98), T, hl - 0.3, N, W - 0.15, UP, 0.1, 0.02, dark);
+    if (!o.mono) for (const s of [-1, 1]) for (let u = -hl + 5.0; u < hl - 5.2; u += 2.3) {
       const h = 0.18 + hash(o.x + u, s, 4) * 0.2, w = 0.7 + hash(u, o.y, 5) * 0.6;
       rbox(m, P(u + w / 2, s * (W - 0.55), 0.88 - h), T, w / 2, N, 0.32, UP, h, 0.03, shade(dark, 0.9 + hash(u, s, 6) * 0.3));
       for (let j = 0; j < 4; j++) rbox(m, P(u + w / 2, s * (W - 0.22), 0.88 - h * 0.5 + (j - 1.5) * h * 0.35), T, w / 2 - 0.08, N, 0.004, UP, h * 0.05, 0, rubber); // its louvres
     }
     if (o.joint) rbox(m, P(0, 0, 1.05 + (H - 1.3) / 2), T, 0.35, N, W + 0.04, UP, (H - 1.3) / 2 - 0.05, 0.04, dark);
-    for (const u of [-hl + 2.6, hl - 2.6]) bogie(m, F, u, dark, steel);
+    if (!o.mono) for (const u of [-hl + 2.6, hl - 2.6]) bogie(m, F, u, dark, steel);
     // the windows: framed glass between the doors, a black rubber round each, the stripe under them
     const wz0 = 1.95, wz1 = Math.min(2.85, H - 0.55), D = o.doors || 0, dw = 0.65;
     const doorsAt = [];
@@ -549,8 +559,14 @@
           disc(m, P(u + sg * 0.03, d * (W - 0.72), 1.6), tf, 0.07, 10, lin(0x8a1a14)); // a tail light
           tube(m, P(u + sg * 0.03, d * 0.4, wz0 + 0.08), P(u + sg * 0.03, d * 0.4 + 0.25, wz0 + 0.62), 0.012, 4, rubber); // a wiper
         }
-        rbox(m, P(u - sg * 0.2, 0, 0.75), N, W - 0.3, T, 0.25, UP, 0.12, 0.03, dark); // the skirt
-        rbox(m, P(u + sg * 0.04, 0, 0.6), N, W - 0.4, T, 0.05, UP, 0.15, 0.02, lin(0x3a3c40)); // the cowcatcher
+        if (o.mono) {
+          // the monorail's rounded nose: a cap round the end, the skirt's end closed round the beam's sides
+          rbox(m, P(u + sg * 0.1, 0, 1.5), N, W - 0.02, T, 0.12, UP, 0.42, 0.12, o.trim || o.stripe);
+          for (const d of [-1, 1]) rbox(m, P(u - sg * 0.25, d * (W - 0.3), 0.25), N, 0.25, T, 0.06, UP, 0.8, 0.04, lin(0x2a2c30));
+        } else {
+          rbox(m, P(u - sg * 0.2, 0, 0.75), N, W - 0.3, T, 0.25, UP, 0.12, 0.03, dark); // the skirt
+          rbox(m, P(u + sg * 0.04, 0, 0.6), N, W - 0.4, T, 0.05, UP, 0.15, 0.02, lin(0x3a3c40)); // the cowcatcher
+        }
       } else {
         rbox(m, P(u + sg * 0.25, 0, 1.05 + (H - 1.4) / 2), N, 0.62, T, 0.25, UP, (H - 1.4) / 2, 0.04, rubber); // the gangway's bellows
         for (let j = 0; j < 5; j++) rbox(m, P(u + sg * (0.06 + j * 0.09), 0, 1.05 + (H - 1.4) / 2), N, 0.64, T, 0.015, UP, (H - 1.4) / 2 + 0.02, 0.01, shade(rubber, 1.6)); // its folds
@@ -722,7 +738,7 @@
       for (let d = 0.3; d < L; d += 0.6) {
         if (d < ua || d > ub) continue;
         if (T.xings.some((q) => Math.abs(q.s - (s0 - L + d)) < q.half)) continue;
-        const f = at(d), near = Math.hypot(f.x - x, f.y - y) < 30, N = [f.nx, f.ny, 0], Tt = [tx, ty, 0];
+        const f = at(d), near = Math.hypot(f.x - x, f.y - y) < 20, N = [f.nx, f.ny, 0], Tt = [tx, ty, 0];
         for (const c of T.tracks) {
           const C = [f.x + f.nx * c, f.y + f.ny * c, f.z];
           rbox(m, add(C, UP, 0.144), Tt, T.sleepers ? 0.125 : 0.115, N, hw + (T.sleepers ? 0.005 : 0.15), UP, 0.034, near ? (T.sleepers ? 0.012 : 0.006) : 0, T.sleepers ? T.slab : shade(TIE, 0.9 + 0.2 * hash1(f.x * 3.1 + f.y * 1.7 + c)));
@@ -742,11 +758,11 @@
             rbox(m, add(rc, UP, 0.183), Tt, 0.09, N, 0.07, UP, 0.005, PAD); // the pad
             for (const e of [-1, 1]) {
               const sc = add(rc, N, e * 0.095);
-              rbox(m, add(sc, UP, 0.193), Tt, 0.045, N, 0.022, UP, 0.016, 0.004, SHOULDER); // the shoulder cast in
-              // the clip: a bar over the foot's edge from the shoulder, bent down at its toe
-              tube(m, add(add(sc, UP, 0.205), Tt, -0.03), add(add(add(rc, N, e * 0.055), UP, 0.2), Tt, -0.03), 0.008, 5, CLIP);
-              tube(m, add(add(sc, UP, 0.205), Tt, 0.03), add(add(add(rc, N, e * 0.055), UP, 0.2), Tt, 0.03), 0.008, 5, CLIP);
-              tube(m, add(add(add(rc, N, e * 0.055), UP, 0.2), Tt, -0.03), add(add(add(rc, N, e * 0.055), UP, 0.2), Tt, 0.03), 0.008, 5, CLIP);
+              rbox(m, add(sc, UP, 0.193), Tt, 0.045, N, 0.022, UP, 0.016, SHOULDER); // the shoulder cast in
+              // the clip: a bar from the shoulder over the foot's edge, bent down at its toe
+              const c0 = add(sc, UP, 0.212), c1 = add(add(rc, N, e * 0.06), UP, 0.204);
+              tube(m, c0, c1, 0.009, 4, CLIP, 0.009, [false, false]);
+              tube(m, c1, add(c1, UP, -0.01), 0.009, 4, CLIP, 0.009, [false, false]);
             }
           }
         }
@@ -867,7 +883,191 @@
     }
   }
 
-  const DRAW = { vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll };
+  // ---- a shop's fabric awning (view3d shopAwning) ----------------------------------------------------
+  // o: {a (the wall end at its start), t (along the wall), n (out from it), L (its length), D (its
+  // reach), zA (its top at the wall), zL (its front edge), drop (the valance), col}: a steel frame (a
+  // bar on the wall on its brackets, the front bar, arms out from the wall), the canvas over it
+  // sagging a little between the arms, both sides of it; closed side flaps; the valance hanging from
+  // the front bar with the shop's name in pale letters and a hem.
+  function awning(m, o, dist) {
+    const F = frame([o.a[0], o.a[1], 0], o.t, o.n).use(m), { P, box } = F, k = o.col, L = o.L, D = o.D, zA = o.zA, zL = o.zL;
+    const under = shade(k, 0.62), steel = lin(0x3a3d40), pale = lin(0xf2efe6), near = dist < 40;
+    const arms = Math.max(1, Math.ceil(L / 1.6)), cols = near ? Math.max(arms * 4, Math.ceil(L / 0.25)) : arms, rows = near ? 4 : 1;
+    // the canvas: rows down the slope, columns along the wall; a sag between the arms
+    const S = (u, f) => { const ph = (u / L) * arms, sag = near ? 0.035 * Math.sin(Math.PI * (ph - Math.floor(ph))) * Math.sin(Math.PI * f) : 0; return P(u, D * f, zA + (zL - zA) * f - sag); };
+    const slope = unit([0, 0, 0].map((_, i) => (i === 2 ? D : 0) + F.N[i] * (zA - zL))), down = slope.map((v) => -v);
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const u0 = (L * i) / cols, u1 = (L * (i + 1)) / cols, f0 = j / rows, f1 = (j + 1) / rows;
+      const A = S(u0, f0), B = S(u1, f0), C = S(u1, f1), Dd = S(u0, f1);
+      m.quad(A, B, C, Dd, slope, k);
+      m.quad(add(A, UP, -0.004), add(B, UP, -0.004), add(C, UP, -0.004), add(Dd, UP, -0.004), down, under);
+    }
+    // the side flaps (both faces), from the wall to the valance's foot
+    for (const [u, sg] of [[0, -1], [L, 1]]) {
+      const pts = [P(u, 0, zA), P(u, D, zL), P(u, D, zL - o.drop), P(u, 0, zA - Math.min(0.45, o.drop * 1.8))];
+      m.quad(pts[0], pts[1], pts[2], pts[3], F.T.map((v) => v * sg), shade(k, 0.9));
+      m.quad(pts[0], pts[1], pts[2], pts[3], F.T.map((v) => -v * sg), under);
+    }
+    // the frame
+    tube(m, P(0, 0.03, zA - 0.03), P(L, 0.03, zA - 0.03), 0.02, 6, steel);
+    tube(m, P(0, D - 0.02, zL - 0.02), P(L, D - 0.02, zL - 0.02), 0.022, 6, steel);
+    for (let i = 0; i <= arms; i++) {
+      const u = (L * i) / arms;
+      tube(m, P(u, 0.03, zA - 0.06), P(u, D - 0.03, zL - 0.05), 0.016, 6, steel);
+      box(u, 0.02, zA - 0.03, 0.04, 0.02, 0.07, 0.006, steel); // a bracket on the wall
+    }
+    // the valance, its hem and the shop's name
+    box(L / 2, D + 0.004, zL - o.drop / 2, L / 2, 0.006, o.drop / 2, 0.003, shade(k, 0.95));
+    box(L / 2, D + 0.012, zL - o.drop + 0.025, L / 2 - 0.02, 0.002, 0.012, 0, pale);
+    if (near) {
+      // each letter a few brush strokes (a kanji's look, not a word), from the awning's own hash
+      const n = Math.min(7, Math.max(2, Math.floor(L / 0.5))), lw = Math.min(0.12, o.drop * 0.5), zc = zL - o.drop * 0.45;
+      for (let i = 0; i < n; i++) {
+        const uc = L / 2 + (i - (n - 1) / 2) * lw * 1.6, hs = (q) => hash1(o.x * 1.3 + o.y * 0.7 + i * 5.1 + q);
+        box(uc, D + 0.012, zc + lw * (0.3 - 0.6 * hs(1)), lw * 0.5, 0.002, 0.008, 0, pale); // a stroke across
+        box(uc + lw * (0.3 - 0.6 * hs(2)), D + 0.012, zc, 0.008, 0.002, lw * 0.5, 0, pale); // one down
+        if (hs(3) > 0.4) box(uc + lw * (hs(4) - 0.5) * 0.5, D + 0.012, zc + lw * (hs(5) - 0.5) * 0.7, lw * 0.3, 0.002, 0.007, 0, pale);
+        if (hs(6) > 0.5) box(uc - lw * 0.25, D + 0.012, zc - lw * 0.2, 0.007, 0.002, lw * 0.28, 0, pale);
+      }
+    }
+  }
+
+  // ---- a station platform (view3d: closeHost().platformsNear()) --------------------------------------
+  // o: {x, y (its middle), z (its top), t (along it), n (toward its track), pl (half its length), ch
+  // (half the canopy's), posts (the canopy posts, along t from the middle), line (the line's colour),
+  // jp}. The middle level's slab, canopy and tactile strip stay; laid over them, within R: the edge's
+  // coping and the shadowed face under it; on a Japanese platform the yellow warning blocks (their
+  // dots near the camera) and the inner guide line; rows of moulded seats; the station's name boards;
+  // the canopy's round posts (the middle level's fold away) with their beams and the lights under it.
+  function platform(m, o, x, y, R) {
+    const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), { box } = F;
+    const along = (o.x - x) * o.t[0] + (o.y - y) * o.t[1], perp = (o.x - x) * o.n[0] + (o.y - y) * o.n[1], h2 = R * R - perp * perp;
+    if (h2 <= 0) return false;
+    const h = Math.sqrt(h2), u0 = Math.max(-o.pl, -along - h), u1 = Math.min(o.pl, -along + h);
+    if (u1 <= u0) return false;
+    const um = (u0 + u1) / 2, uh = (u1 - u0) / 2, camU = -along, camD = -perp;
+    const coping = lin(0xd9d7d0), yel = lin(0xe2b81f), steel = lin(0x6a6e72), seatK = shade(o.line, 1.1), white = lin(0xf6f6f2), dark = lin(0x1e2022);
+    box(um, 1.8 - 0.17, 0.012, uh, 0.2, 0.012, 0, coping); // the coping along the edge, over the track
+    box(um, 1.81, -0.03, uh, 0.012, 0.05, 0, shade(coping, 0.85)); // its lip
+    box(um, 1.806, -0.5, uh, 0.004, 0.42, 0, dark); // the shadowed face under it
+    if (o.jp) {
+      // the warning blocks (30 cm tiles, a joint between), their dots near the camera; the guide line inside
+      for (let u = Math.ceil(u0 / 0.3) * 0.3; u < u1; u += 0.3) {
+        box(u + 0.15, 1.15, 0.014, 0.145, 0.145, 0.006, 0, yel);
+        if (Math.hypot(u - camU, 1.15 - camD) < 10) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) box(u + 0.05 + a * 0.1, 1.05 + b * 0.1, 0.023, 0.018, 0.018, 0.004, 0, shade(yel, 1.05));
+      }
+      box(um, 0.95, 0.02, uh, 0.015, 0.006, 0, yel);
+    }
+    // seats: a row of four moulded seats on a rail every 18 m, facing the track
+    for (let u = -o.pl + 9; u < o.pl - 5; u += 18) {
+      if (u < u0 + 1 || u > u1 - 1) continue;
+      for (const e of [-0.8, 0.8]) box(u + e, -0.7, 0.22, 0.03, 0.03, 0.22, 0.008, steel);
+      box(u, -0.7, 0.42, 1.0, 0.025, 0.025, 0.008, steel);
+      for (let i = 0; i < 4; i++) {
+        const su = u - 0.72 + i * 0.48;
+        box(su, -0.68, 0.46, 0.21, 0.2, 0.025, 0.02, seatK); // the seat
+        box(su, -0.86, 0.72, 0.21, 0.025, 0.22, 0.02, seatK); // its back
+      }
+    }
+    // the station's name boards, facing the track: two posts, the white board, the line's band, the name
+    for (const s of [-0.42, 0.42]) {
+      const u = o.pl * s;
+      if (u < u0 + 1 || u > u1 - 1) continue;
+      for (const e of [-0.75, 0.75]) tube(m, F.P(u + e, -1.0, 0), F.P(u + e, -1.0, 2.55), 0.035, 8, steel);
+      box(u, -0.98, 2.15, 0.85, 0.03, 0.36, 0.01, white);
+      box(u, -0.945, 1.88, 0.83, 0.004, 0.06, 0, o.line);
+      const n = Math.max(2, Math.min(5, (o.name || 'AB').length));
+      for (let i = 0; i < n; i++) {
+        const gu = u + (i - (n - 1) / 2) * 0.26, hs = (q) => hash1(o.x + i * 3.7 + q);
+        box(gu, -0.945, 2.26 + 0.06 * (hs(1) - 0.5), 0.1, 0.004, 0.012, 0, dark);
+        box(gu + 0.08 * (hs(2) - 0.5), -0.945, 2.24, 0.012, 0.004, 0.1, 0, dark);
+        if (hs(3) > 0.4) box(gu, -0.945, 2.18, 0.07, 0.004, 0.01, 0, dark);
+      }
+      for (const e of [-0.5, 0.5]) box(u + e, -0.945, 2.02, 0.18, 0.004, 0.025, 0, shade(dark, 2.5)); // the next stations' names
+    }
+    // the canopy: its round posts, a beam across on each, a light under it every 4 m
+    for (const k of o.posts) {
+      if (k < u0 || k > u1) continue;
+      revolve(m, F.P(k, 0, 0), UP, [[0, 0.16], [0.05, 0.16], [0.06, 0.11], [2.4, 0.11], [2.48, 0.0]], 10, steel, [false, false]);
+      box(k, 0, 2.48, 0.08, 1.9, 0.06, 0.01, shade(steel, 0.9));
+      box(k, 1.2, 2.3, 0.04, 0.04, 0.18, 0.01, steel);
+      box(k, -1.2, 2.3, 0.04, 0.04, 0.18, 0.01, steel);
+    }
+    for (let u = -o.ch + 2; u < o.ch - 1; u += 4) {
+      if (u < u0 || u > u1) continue;
+      box(u, 0.2, 2.42, 0.62, 0.06, 0.03, 0.01, lin(0xd0d2d4));
+      box(u, 0.2, 2.385, 0.58, 0.035, 0.008, 0, lin(0xfffff4));
+    }
+    return true;
+  }
+
+  // ---- washing on a balcony (view3d jpBalconies) -----------------------------------------------------
+  // o: {a, t, n (the wall's frame), d (the pole out from the wall), zp (its height), ua..ub (its
+  // reach), items [{u, w, h, k}] (each piece of washing as the middle level hangs it), rail}: the
+  // pole on two arms from the wall, each piece on a wire hanger, by its hash a shirt with sleeves, a
+  // towel folded over the pole or trousers on a bar hanger; on some a round pinch hanger of socks.
+  function laundry(m, o) {
+    const F = frame([o.a[0], o.a[1], 0], o.t, o.n).use(m), { P, box } = F, silver = lin(0xb4b8bc), wire = lin(0x8a8e92), d = o.d, zp = o.zp;
+    tube(m, P(o.ua - 0.12, d, zp), P(o.ub + 0.12, d, zp), 0.014, 8, silver); // the pole
+    if (o.stand != null) {
+      // (a rooftop drying deck's poles: each on two stands, a foot plate and a cup at the top)
+      for (const u of [o.ua, o.ub]) {
+        tube(m, P(u, d, o.stand), P(u, d, zp + 0.05), 0.018, 8, o.rail);
+        box(u, d, o.stand + 0.01, 0.12, 0.12, 0.01, 0, o.rail);
+        tube(m, P(u, d, zp + 0.05), P(u, d, zp - 0.03), 0.026, 8, o.rail);
+      }
+    } else for (const u of [o.ua - 0.05, o.ub + 0.05]) {
+      tube(m, P(u, 0.02, zp + 0.28), P(u, d, zp + 0.02), 0.011, 6, o.rail); // an arm from the wall
+      box(u, 0.01, zp + 0.28, 0.035, 0.01, 0.06, 0.004, o.rail); // its plate
+      tube(m, P(u, d, zp + 0.035), P(u, d, zp - 0.02), 0.022, 8, o.rail); // the cup the pole sits in
+    }
+    o.items.forEach((it, i) => {
+      const hs = (q) => hash1(o.x * 1.7 + o.y * 0.3 + i * 4.1 + q), kind = hs(1), k = it.k, k2 = shade(k, 0.9), lean = (hs(2) - 0.5) * 0.04;
+      const top = zp - 0.05, dd = d + lean;
+      if (kind < 0.45) {
+        // a shirt on a wire hanger: the hook, the hanger's shoulders, the body and the sleeves
+        tube(m, P(it.u, d, zp + 0.015), P(it.u, d, zp - 0.045), 0.003, 4, wire);
+        tube(m, P(it.u - it.w, dd, top - 0.07), P(it.u, d, zp - 0.045), 0.003, 4, wire);
+        tube(m, P(it.u + it.w, dd, top - 0.07), P(it.u, d, zp - 0.045), 0.003, 4, wire);
+        const hb = Math.min(it.h, 0.7);
+        box(it.u, dd, top - 0.07 - hb / 2, it.w * 0.92, 0.008, hb / 2, 0, k);
+        box(it.u, dd + 0.009, top - 0.1, 0.05, 0.002, 0.025, 0, k2); // the collar
+        for (const s of [-1, 1]) {
+          const c = P(it.u + s * (it.w * 0.92 + 0.07), dd, top - 0.07 - 0.13);
+          rbox(m, c, unit(add(F.T.map((v) => v * s), UP, -0.9)), 0.13, F.N, 0.008, unit(add(UP, F.T.map((v) => v * s), 0.9)), 0.08, 0, k);
+        }
+      } else if (kind < 0.8) {
+        // a towel over the pole: the two halves hanging either side of it, their hems
+        const hb = Math.min(it.h * 0.7, 0.55);
+        for (const s of [-1, 1]) {
+          box(it.u, d + s * 0.022, zp - hb / 2, it.w, 0.005, hb / 2, 0, s > 0 ? k : k2);
+          box(it.u, d + s * 0.025, zp - hb + 0.02, it.w, 0.002, 0.012, 0, shade(k, 0.8));
+        }
+        box(it.u, d, zp + 0.016, it.w, 0.024, 0.004, 0, k); // over the top
+      } else {
+        // trousers on a bar hanger: the hook, the bar, the waistband, the two legs
+        tube(m, P(it.u, d, zp + 0.015), P(it.u, d, zp - 0.06), 0.003, 4, wire);
+        tube(m, P(it.u - it.w, dd, zp - 0.06), P(it.u + it.w, dd, zp - 0.06), 0.004, 4, wire);
+        const hb = Math.max(0.6, Math.min(it.h * 1.3, 0.95));
+        box(it.u, dd, zp - 0.1, it.w * 0.9, 0.01, 0.04, 0, k2);
+        for (const s of [-1, 1]) box(it.u + s * it.w * 0.45, dd, zp - 0.14 - hb / 2, it.w * 0.42, 0.009, hb / 2, 0, k);
+      }
+    });
+    if (hash1(o.x + o.y) < 0.35 && o.ub - o.ua > 1.4) {
+      // a round pinch hanger at the pole's far end: its hook, the ring, the pegs and socks and cloths
+      const u = o.ub - 0.15, c = P(u, d, zp - 0.3);
+      tube(m, P(u, d, zp + 0.015), c, 0.003, 4, wire);
+      ring(m, c, UP, 0.17, 0.006, 16, lin(0xe8e4dc));
+      for (let j = 0; j < 8; j++) {
+        const a = (j / 8) * Math.PI * 2, px = Math.cos(a) * 0.17, py = Math.sin(a) * 0.17, kk = lin([0xf2f0ea, 0x3a3c40, 0x8fb0d0, 0xe8b0b8][j % 4]);
+        const q = add(add(c, F.T, px), F.N, py);
+        rbox(m, add(q, UP, -0.012), F.T, 0.008, F.N, 0.008, UP, 0.012, 0, lin(0xd84a4a)); // a peg
+        rbox(m, add(q, UP, -0.1), F.T, 0.035, F.N, 0.004, UP, 0.08, 0, kk); // a sock or a cloth
+      }
+    }
+  }
+
+  const DRAW = { vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry };
   const geometry = (THREE, m) => {
     if (!m.count) return null;
     const g = new THREE.BufferGeometry();
@@ -887,6 +1087,7 @@
       f(m, o, Math.hypot(o.x - x, o.y - y));
       count(o.k);
     }
+    if (H.platformsNear) for (const o of H.platformsNear()) if (platform(m, o, x, y, R)) count('platform');
     if (H.tracksNear) for (const T of H.tracksNear()) { const n = track(m, T, x, y, R); if (n) st.sleepers = (st.sleepers || 0) + n; }
     const Rl = MB.rail;
     if (Rl && Rl.crossings && Rl.crossingLayout) {

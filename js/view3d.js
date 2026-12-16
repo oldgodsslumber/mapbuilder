@@ -2369,10 +2369,10 @@
     if (L < 4) return;
     const tx = (b.x - a.x) / L, ty = (b.y - a.y) / L, nx = -ty, ny = tx, ang = Math.atan2(-ty, tx);
     const cx = (a.x + b.x) / 2 + nx * off, cy = (a.y + b.y) / 2 + ny * off, z0 = (a.z + b.z) / 2 + dz, W = st.wid / 2, Hh = st.hgt; // (off: the track's centre, across the line)
-    if (railFold && !lowDetail && !st.freight && !st.straddle) {
+    if (railFold && !lowDetail && !st.freight) {
       railFold.anchor = [cx, -cy];
       const body = col(st.body);
-      railCity.push({ k: 'car', x: cx, y: cy, z0, t: [tx, ty], L, W, H: Hh, body, roof: col(st.roof), stripe: col(st.trim || lineK), trim: st.trim ? col(st.trim) : null, sash: st.sash ? col(st.sash) : null, doors: st.doors, clerestory: !!st.clerestory, pole: !!st.pole, joint: !!st.joint, panto: !!(st.pantograph && (st.pantograph !== 'alternate' || idx % 2 === 1)), cabA: lead, cabB: tail, idx });
+      railCity.push({ k: 'car', mono: !!st.straddle, x: cx, y: cy, z0, t: [tx, ty], L, W, H: Hh, body, roof: col(st.roof), stripe: col(st.trim || lineK), trim: st.trim ? col(st.trim) : null, sash: st.sash ? col(st.sash) : null, doors: st.doors, clerestory: !!st.clerestory, pole: !!st.pole, joint: !!st.joint, panto: !!(st.pantograph && (st.pantograph !== 'alternate' || idx % 2 === 1)), cabA: lead, cabB: tail, idx });
       try { railCarBody(railFold, L, tx, ty, nx, ny, ang, cx, cy, z0, W, Hh, st, lineK, lead, idx); } finally { railFold.anchor = null; }
       return;
     }
@@ -2864,6 +2864,7 @@
     clear(groups.rail);
     railCity.length = 0;
     railTracks.length = 0;
+    railPlatforms.length = 0;
     const geo = new Geo(), tubeGeo = new Geo(), lampGeo = new Geo(), Lv = MB.levels, terminals = [], ageo = new Geo();
     ageo.anc = [];
     railFold = ageo;
@@ -2970,9 +2971,16 @@
         const cx = p.x + nx * off * sgn, cy = p.y + ny * off * sgn;
         // a platform as long as the train (six 20 m cars in Tokyo), a canopy over its middle, posts
         geo.box(cx, near.z + 0.5, -cy, pl, 0.5, 1.8, ang, concrete);
-        const ch = Math.min(pl * 0.75, 22);
+        const ch = Math.min(pl * 0.75, 22), posts = [];
         geo.box(cx, near.z + 3.6, -cy, ch, 0.12, 2, ang, lineCol);
-        for (let k = -ch + 4; k <= ch - 4 + 0.01; k += Math.max(6, (2 * ch - 8) / Math.max(1, Math.round((2 * ch - 8) / 12)))) geo.box(cx + p.tx * k, near.z + 2.3, -(cy + p.ty * k), 0.12, 1.3, 0.12, ang, steel);
+        // (the canopy's posts fold away near the camera: the close level's own stand there, close-props.js platform)
+        for (let k = -ch + 4; k <= ch - 4 + 0.01; k += Math.max(6, (2 * ch - 8) / Math.max(1, Math.round((2 * ch - 8) / 12)))) {
+          ageo.anchor = [cx + p.tx * k, -(cy + p.ty * k)];
+          ageo.box(cx + p.tx * k, near.z + 2.3, -(cy + p.ty * k), 0.12, 1.3, 0.12, ang, steel);
+          posts.push(k);
+        }
+        ageo.anchor = null;
+        railPlatforms.push({ x: cx, y: cy, z: near.z + 1.0, t: [p.tx, p.ty], n: [-nx * sgn, -ny * sgn], pl, ch, posts, line: lineCol, jp: !!spec.sleepers, name: st.name || '' });
         // a Japanese platform's yellow tactile strip along its edge
         if (spec.sleepers) { const ex = cx - nx * sgn * 1.15, ey = cy - ny * sgn * 1.15; geo.box(ex, near.z + 1.005, -ey, pl - 0.5, 0.01, 0.15, ang, col(0xe2b81f)); }
       }
@@ -3060,7 +3068,8 @@
   // the close level's pieces (js/close-city.js) the rail build makes: station buildings' (as cityOut
   // gathers them in a chunk); the viaduct's own (its gadoshita lanterns, k 'chochin') by segment
   const railCity = [];
-  const railTracks = []; // each line's frames and tracks, for the close level's rails and sleepers (close-props.js track)
+  const railTracks = [];
+  const railPlatforms = []; // each station platform, for the close level's coping, tactile strip, seats, signs and canopy posts (close-props.js platform) // each line's frames and tracks, for the close level's rails and sleepers (close-props.js track)
   let parkWins = []; // the windows and doors of the parks' fieldhouses, as drawn
   let aerialRecs = { towers: [], cabins: [], cables: [] }; // aerial lines' parts, for the close level
 
@@ -4629,7 +4638,13 @@
   }
   // A fabric shop awning: from P0-P1 on the wall at zA, sloping out to Q0-Q1 at zL, with a valance
   // `drop` deep along its front edge. Points are [x, y] map positions.
-  function shopAwning(geo, P0, P1, Q0, Q1, zA, zL, drop, k) {
+  // (it folds away near the camera: the close level draws its own, close-props.js awning)
+  function shopAwning(geo0, P0, P1, Q0, Q1, zA, zL, drop, k) {
+    const mx = (P0[0] + P1[0] + Q0[0] + Q1[0]) / 4, my = (P0[1] + P1[1] + Q0[1] + Q1[1]) / 4, geo = foldGeo(geo0, mx, my);
+    if (geo !== geo0) {
+      const L = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) || 1, D = Math.hypot(Q0[0] - P0[0], Q0[1] - P0[1]) || 1;
+      cityRec({ k: 'awning', x: mx, y: my, a: P0, t: [(P1[0] - P0[0]) / L, (P1[1] - P0[1]) / L], n: [(Q0[0] - P0[0]) / D, (Q0[1] - P0[1]) / D], L, D, zA, zL, drop, col: k });
+    }
     const A = w3(P0[0], P0[1], zA), Bq = w3(P1[0], P1[1], zA), C = w3(Q1[0], Q1[1], zL), Dq = w3(Q0[0], Q0[1], zL);
     geo.quad(A, Dq, C, Bq, k);
     geo.quad(Bq, C, Dq, A, shadeRgb(k, 0.7));
@@ -4876,6 +4891,10 @@
       if (zt > z0 + 2) cyl(geo, x + (R - 0.6) * Math.cos(a), y - (R - 0.6) * Math.sin(a), z0, zt, 0.4, 8, edge, null);
     }
   }
+  const roomUses = new Map(); // building id -> the room kinds behind its glass (windowDetail's numbers; V3.roomUses: tests)
+  V3.roomUses = (id) => roomUses.get(id) || [];
+  const roomPanes = new Map();
+  V3.roomPane = (id, k) => (roomPanes.get(id) || {})[k] || null;
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
   const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel']); // (the Tokyo and Okinawa landmarks' structures)
@@ -5337,7 +5356,6 @@
     if (r.features.includes('abat-vent') && !b._sec) abatVent(geo, b, r, fp, z0, fh, top, roofCol);
     if (r.features.includes('jp-balconies') && !b._sec) jpBalconies(geo, b, r, fp, z0, fh, top, wallCol);
     if (r.features.includes('outside-gallery') && !b._sec) outsideGallery(geo, b, r, fp, z0, fh, top);
-    if (r.features.includes('wall-ac') && !b._sec && !lowDetail) wallAc(geo, b, r, fp, z0, fh, top, zG);
     if (r.features.includes('vending') && !b._sec) vendingMachines(geo, b, r, fp, zG);
     if (r.features.includes('bike-rack') && !b._sec && !lowDetail) bikeRack(geo, b, r, fp, zG);
     if (r.features.includes('drying-deck') && !b._sec) dryingDeck(geo, b, r, fp, top);
@@ -5486,8 +5504,30 @@
     // a shop's trade -> what is behind its ground-floor glass (a single shop, and each shop in a row)
     const TRADE_USE = { antique: 13, boutique: 14, marine: 15, realtor: 16, gifts: 14, gallery: 14, outfitter: 14, chandlery: 15, books: 13, general: 9, icecream: 10, seafood: 11 };
     const tradeUse = TRADE_USE[r.trade] || 1;
+    // A Japanese pack's rooms (windowDetail's Japanese trades): 18 konbini, 19 ramen counter, 20 izakaya
+    // or snack bar, 21 shokudo or soba house, 22 a counter shop (rice crackers, tofu, rice, sweets),
+    // 23 sake and liquor, 24 greengrocer, 25 takeout counter, 26 pachinko, 27 karaoke, 28 a Japanese
+    // office (desk islands); 0 leaves the room to the ordinary choice.
+    const jpPack = B.leftHandPack(B.biome(r.biome));
+    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 20, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, sake: 23, liquor: 23, greengrocer: 24, takeout: 25, pachinko: 26, karaoke: 27 };
+    const zakkyo = /^tke-(zakkyo|pencil|tall-pencil)$/.test(type.id || '');
+    const jpRoom = (h, trade) => {
+      const ground = h < fh * 0.95;
+      if (type.id === 'jp-konbini') return ground ? 18 : 28;
+      if (chr === 'office') return 28;
+      // a mixed-use tower of bars: every floor up its own tenant (a snack bar, karaoke, a small office)
+      if (zakkyo && !ground) return [20, 27, 20, 28, 27, 20][Math.floor(B_hash((seed | 0) + Math.floor(h / fh) * 131) % 6)];
+      if (chr === 'restaurant') {
+        if (trade && JP_TRADE[trade]) return ground || trade === 'izakaya' ? JP_TRADE[trade] : 0;
+        if (/famires|drive-in|diner|foreign-cafe|tile-cafe/.test(type.id || '')) return 0; // (the American-style places keep their own)
+        return ground ? 21 : 0;
+      }
+      if ((chr === 'shop' || chr === 'shack') && trade && JP_TRADE[trade]) return ground || trade === 'pachinko' || trade === 'karaoke' ? JP_TRADE[trade] : 0;
+      return 0;
+    };
     const roomUse = (h) => {
       const ground = h < fh * 0.95;
+      if (jpPack) { const j = jpRoom(h, r.trade); if (j) return j + bfrac; }
       const u = chr === 'fishhouse' ? (ground ? 3 : 8) : r.trade && (chr === 'shop' || chr === 'shack') ? (ground ? tradeUse : 8) : chr === 'inn' ? (ground ? 7 : 8) : chr === 'bankhall' ? (ground ? 17 : 2) :
         chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' || chr === 'bigbox' ? (ground ? 9 : 8) : chr === 'bank' ? 2 :
         chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' || chr === 'police' || chr === 'hospital' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
@@ -5597,7 +5637,7 @@
         if (shopRow) {
           const top = Math.min(fh - 0.6, 3.0), dh = Math.min(2.3, top - 0.05);
           for (const [k, u] of shopRow.entries()) {
-            useOver = (TRADE_USE[u.trade] || 1) + ((seed + k * 37) % 97) / 971;
+            useOver = ((jpPack && JP_TRADE[u.trade] ? jpRoom(0, u.trade) : 0) || TRADE_USE[u.trade] || 1) + ((seed + k * 37) % 97) / 971;
             at(u.dc, part.base + dh / 2, u.dw, dh, col(0x26323e), col(SHOP_DOOR_PAINT[(seed + k * 3) % SHOP_DOOR_PAINT.length]), false, 1.5);
             const gw = u.g1 - u.g0;
             if (gw > 0.8) at((u.g0 + u.g1) / 2, part.base + (0.5 + top) / 2, gw, top - 0.5, glass, null, false, undefined, [Math.max(1, Math.round(gw / 1.25)), 0, 1]);
@@ -5746,6 +5786,16 @@
     if (!lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
     if (!b._sec && r.features.includes('awnings')) frontAwning(geo, b, r, fp, wins, winStart, z0, fh);
     if (!b._sec) shitamachiFront(geo, b, r, fp, wins, winStart, z0, zG);
+    // (after the windows and doors, so the units and their ducts keep clear of every opening)
+    if (r.features.includes('wall-ac') && !b._sec && !lowDetail) wallAc(geo, b, r, fp, z0, fh, top, zG, wins, winStart);
+    if (!b._sec) {
+      const ws = wins.slice(winStart).filter((w) => w.use != null);
+      roomUses.set(b.id, [...new Set(ws.map((w) => Math.floor(w.use + 0.0005)))]);
+      // (the widest pane of each kind, for tests that look in through it)
+      const wide = {};
+      for (const w of ws) { const k = Math.floor(w.use + 0.0005); if (!(w.solid && w.role >= 1.9) && (!wide[k] || w.w * w.h > wide[k].w * wide[k].h)) wide[k] = { x: w.x, y: w.y, z: w.z, w: w.w, h: w.h, nx: w.nx, ny: w.ny }; }
+      roomPanes.set(b.id, wide);
+    }
   }
   // A restaurant's or shop's fabric awning over the ground-floor front, in its colour: fixed to the
   // wall at up to 3.1 m (under the first floor's windows), but always above the top of every
@@ -6338,12 +6388,16 @@
         if (laundry && frng() < 0.6 && sNext === s0) {
           const zp = zf + 1.8, ua = a + 0.9, ub = a + fw - 1.4;
           if (ub - ua < 1) continue;
-          box((ua + ub) / 2, d0 + D - 0.35, zp, (ub - ua) / 2, 0.015, 0.015, rail); // the pole
+          // (the washing folds away near the camera: the close level hangs its own, close-props.js laundry)
+          const mc = at((ua + ub) / 2, d0 + D - 0.35), lb = frameBox(foldGeo(geo, mc[0], mc[1]), FR), items = [];
+          lb((ua + ub) / 2, d0 + D - 0.35, zp, (ub - ua) / 2, 0.015, 0.015, rail); // the pole
           for (let u = ua + 0.2, guard = 0; u < ub - 0.3 && guard++ < 8; u += 0.45 + frng() * 0.4) {
-            const w = 0.18 + frng() * 0.22, h = 0.45 + frng() * 0.4;
-            box(u + w, d0 + D - 0.35, zp - h / 2, w, h / 2, 0.01, col(CLOTH[Math.floor(frng() * CLOTH.length)]));
+            const w = 0.18 + frng() * 0.22, h = 0.45 + frng() * 0.4, k = col(CLOTH[Math.floor(frng() * CLOTH.length)]);
+            lb(u + w, d0 + D - 0.35, zp - h / 2, w, h / 2, 0.01, k);
+            items.push({ u: u + w, w, h, k });
             u += w * 2;
           }
+          cityRec({ k: 'laundry', x: mc[0], y: mc[1], a: at(0, 0), t: [FR.tx, FR.ty], n: [FR.nx, FR.ny], d: d0 + D - 0.35, zp, ua, ub, zc: zf + H + 0.06, items, rail });
         }
       }
     }
@@ -6407,18 +6461,39 @@
   };
   // AC units on a house (feature 'wall-ac'): one or two on the ground against the side or back
   // walls, another on a bracket up the wall, each with its pipe duct climbing to its room.
-  function wallAc(geo, b, r, fp, z0, fh, top, zG) {
+  function wallAc(geo, b, r, fp, z0, fh, top, zG, wins, from) {
     const rng = B.rng(b.seed, 'wall-ac'), fd = r.frontDir || [0, 0], duct = col(0xdedcd4);
     let n = 1 + Math.floor(rng() * Math.min(3, r.floors + 1));
     for (let i = 0; i < fp.length && n > 0; i++) {
       const fr = wallFrame(geo, fp, i, col(AC_WHITE)), { len, nx, ny, box } = fr;
       if (len < 2.5 || nx * fd[0] + ny * fd[1] > 0.7) continue; // never on the front
       if (rng() < 0.35) continue;
-      const u = 0.7 + rng() * (len - 1.4), up = r.floors >= 2 && rng() < 0.5, za = up ? z0 + fh + 0.2 : zG + 0.02;
+      // the openings in this wall, as [u0, u1, z0, z1, door] along it
+      const p = fp[i], ops = [];
+      for (let j = from || 0; j < (wins ? wins.length : 0); j++) {
+        const w = wins[j];
+        if (w.nx * nx + w.ny * ny < 0.9) continue;
+        const dx = w.x - p[0], dy = w.y - p[1];
+        if (Math.abs(dx * nx + dy * ny) > 0.6) continue;
+        const wu = dx * fr.tx + dy * fr.ty, door = w.solid || (w.role != null && w.role >= 1.45) || w.z - w.h / 2 < zG + 0.6;
+        ops.push([wu - w.w / 2, wu + w.w / 2, w.z - w.h / 2, w.z + w.h / 2, door]);
+      }
+      const up = r.floors >= 2 && rng() < 0.5, za = up ? z0 + fh + 0.2 : zG + 0.02;
+      const zt = Math.min(top - 0.5, z0 + (up ? 1.8 : 1) * fh + 0.4);
+      // never above, in front of or across a door, nor over a window; the duct climbs clear of them too
+      const clear = (u) => ops.every(([a0, a1, b0, b1, door]) => {
+        const acX = u + 0.55 > a0 - 0.25 && u - 0.45 < a1 + 0.25, ductX = u + 0.6 > a0 - 0.1 && u + 0.4 < a1 + 0.1;
+        if (door && (acX || (ductX && zt > b0))) return false;
+        if (acX && za + 0.65 > b0 - 0.1 && za < b1 + 0.1) return false;
+        return !(ductX && zt > b0 && za + 0.4 < b1);
+      });
+      let u = -1;
+      for (let t = 0; t < 8 && u < 0; t++) { const c = 0.7 + rng() * (len - 1.4); if (clear(c)) u = c; }
+      if (u < 0) continue;
       if (!onOwnLot(b, [fr.at(u - 0.45, 0.4), fr.at(u + 0.55, 0.4)])) continue; // (a shared wall, or no room)
       acUnit(geo, fr, u, 0.02, za);
       if (up) box(u, 0.2, za - 0.05, 0.42, 0.03, 0.2, col(0x6a6e72)); // its bracket
-      const zt = Math.min(top - 0.5, z0 + (up ? 1.8 : 1) * fh + 0.4), dc = fr.at(u + 0.5, 0.06);
+      const dc = fr.at(u + 0.5, 0.06);
       frameBox(foldGeo(geo, dc[0], dc[1]), fr)(u + 0.5, 0.06, (za + 0.4 + zt) / 2, 0.05, (zt - za - 0.4) / 2, 0.05, duct);
       cityRec({ k: 'duct', x: dc[0], y: dc[1], z0: za + 0.4, z1: zt, t: [fr.tx, fr.ty], n: [fr.nx, fr.ny], col: duct });
       n--;
@@ -6499,14 +6574,20 @@
     for (const dd of [d0, d1]) F.box(uc, dd, zd + 0.92, hu, 0.02, 0.02); // the rails
     for (const su of [-1, 1]) F.box(uc + su * (hu - 0.04), dm, zd + 0.92, 0.02, 0.02, hd);
     if (lowDetail) return;
-    const CLOTH = [0xf2f0ea, 0xf2f0ea, 0x8fb0d0, 0xe8b0b8, 0xd8c070, 0x5a6a8a, 0xb8d0a8];
+    // two laundry poles, each on a pair of stands at its ends, washing on most days (the close level
+    // hangs its own: close-props.js laundry with stands)
+    const CLOTH = [0xf2f0ea, 0xf2f0ea, 0x8fb0d0, 0xe8b0b8, 0xd8c070, 0x5a6a8a, 0xb8d0a8], zp = zd + 1.55;
     for (const [k, dd] of [[0, dm + 0.35], [1, dm - 0.35]]) {
-      F.box(uc, dd, zd + 1.55, hu + 0.1, 0.015, 0.015, col(0xc9ccd0));
-      if (rng() < 0.3) continue;
-      for (let u = uc - hu + 0.2; u < uc + hu - 0.3; u += 0.45 + rng() * 0.3) {
-        const w = 0.3 + rng() * 0.2, h = 0.4 + rng() * 0.35;
-        F.box(u + w / 2, dd, zd + 1.55 - h / 2, w / 2, h / 2, 0.006, col(CLOTH[(k * 3 + Math.floor(rng() * CLOTH.length)) % CLOTH.length]));
+      const mc = F.at(uc, dd), g = foldGeo(geo, mc[0], mc[1]), fb = frameBox(g, F);
+      fb(uc, dd, zp, hu + 0.1, 0.015, 0.015, col(0xc9ccd0)); // the pole
+      for (const su of [-1, 1]) fb(uc + su * (hu - 0.04), dd, (zd + zp) / 2, 0.018, (zp - zd) / 2, 0.018, steel); // its stands
+      const items = [];
+      if (rng() >= 0.3) for (let u = uc - hu + 0.2; u < uc + hu - 0.3; u += 0.45 + rng() * 0.3) {
+        const w = 0.3 + rng() * 0.2, h = 0.4 + rng() * 0.35, kk = col(CLOTH[(k * 3 + Math.floor(rng() * CLOTH.length)) % CLOTH.length]);
+        fb(u + w / 2, dd, zp - h / 2, w / 2, h / 2, 0.006, kk);
+        items.push({ u: u + w / 2, w: w / 2, h, k: kk });
       }
+      cityRec({ k: 'laundry', x: mc[0], y: mc[1], a: F.at(0, 0), t: [F.tx, F.ty], n: [F.nx, F.ny], d: dd, zp, ua: uc - hu + 0.04, ub: uc + hu - 0.04, zc: zp + 0.1, items, rail: steel, stand: zd + 0.04 });
     }
   }
   // ---- Okinawa (OKINAWA_PACKS_PLAN.md phase 1) -------------------------------------------------
@@ -7026,15 +7107,16 @@
       F.box(uT, dm, (z1 + z2) / 2, 0.08, (z2 - z1) / 2, hd + 0.04, steel); // the board's body
       F.box(uT, 0.12, z1 + 0.3, 0.05, 0.05, 0.13, steel); // its brackets to the wall
       F.box(uT, 0.12, z2 - 0.3, 0.05, 0.05, 0.13, steel);
-      const n = Math.max(2, nF - 1), ph = (z2 - z1) / n;
+      const n = Math.max(2, nF - 1), ph = (z2 - z1) / n, faces = [];
       for (let k = 0; k < n; k++) {
         const kk = pick(), fr = rng() < 0.5 ? 0x2a2c30 : 0xf4f2ea, zc = z1 + ph * (k + 0.5);
+        faces.push(col(kk));
         for (const sd of [-1, 1]) face(uT + sd * 0.05, dm, zc, hd * 2 - 0.08, ph - 0.12, F.tx * sd, F.ty * sd, kk, fr);
       }
       F.box(uT, dm, z2 + 0.06, 0.1, 0.06, hd + 0.06, steel); // a cap
       const a0 = F.at(uT, out0), a1 = F.at(uT, out1);
       signBoards.set(b.id, { a: a0, b: a1, z0: z1, z1: z2 }); // (V3.signBoards: tests check them against poles)
-      cityRec({ k: 'kanban', x: (a0[0] + a1[0]) / 2, y: (a0[1] + a1[1]) / 2, a: a0, b: a1, z0: z1, z1: z2, panels: n, t: [F.tx, F.ty], n: [F.nx, F.ny], wall: F.at(uT, 0), h: z2 - z1 });
+      cityRec({ k: 'kanban', x: (a0[0] + a1[0]) / 2, y: (a0[1] + a1[1]) / 2, a: a0, b: a1, z0: z1, z1: z2, panels: n, faces, t: [F.tx, F.ty], n: [F.nx, F.ny], wall: F.at(uT, 0), h: z2 - z1 });
     }
     // a big video screen high on the front (feature 'screen'): at the end of the front nearer the
     // street's junction (the corner a scramble crossing is on), else the end the board is not at;
@@ -7077,7 +7159,7 @@
         if (scr && zc + 0.4 > scr.z0 && zc - 0.4 < scr.z1 && u + w / 2 > scr.u0 && u - w / 2 < scr.u1) continue; // (not over the screen)
         F.box(u, 0.06, zc, w / 2, 0.36, 0.06, steel);
         face(u, 0.09, zc, w - 0.1, 0.62, F.nx, F.ny, kk, kk === 0xf4f2ea ? 0xd8302a : 0xf4f2ea);
-        { const c = F.at(u, 0.12); cityRec({ k: 'floorsign', x: c[0], y: c[1], z: zc, w, t: [F.tx, F.ty], n: [F.nx, F.ny], h: 0.36 }); }
+        { const c = F.at(u, 0.12); cityRec({ k: 'floorsign', x: c[0], y: c[1], z: zc, w, t: [F.tx, F.ty], n: [F.nx, F.ny], h: 0.36, face: col(kk) }); }
       }
     }
     if (feats.includes('big-fascia')) {
@@ -10446,8 +10528,11 @@
     dropKind('poles');
     const Fu = MB.furniture;
     if (!Fu) return;
-    const solid = new Geo(), lamps = new Geo();
+    const solid = new Geo(), lamps = new Geo(), pfold = new Geo();
     solid.inst = {};
+    // (a Japanese pole folds away near the camera: the close level draws its own, close-city.js jpPole)
+    pfold.anc = [];
+    pfold.inst = {};
     const wood = col(0x5a4a3a), steel = col(0x8b8e94), wire = col(0x1c1d20), head = col(0xcfd2d6), iron = col(0x1d1f21);
     // poles, their street lights, and the wires strung between them
     // (Okinawa: the ishiganto stones where a street ends at a T)
@@ -10462,7 +10547,12 @@
         p.z = meshGroundAt(p.x, p.y);
         if (!inTile(p.x, p.y)) continue; // (its neighbour tile draws it; the wires still need it)
         if (p.post) { lampPost(solid, lamps, p, iron); continue; }
-        if (p.jp) { jpPole(solid, lamps, p); continue; }
+        if (p.jp) {
+          pfold.anchor = [p.x, -p.y];
+          jpPole(lowDetail ? solid : pfold, lamps, p);
+          pfold.anchor = null;
+          continue;
+        }
         const ang = Math.atan2(-p.ny, p.nx), hgt = p.wide ? 9 : 8.4, k = p.wide ? steel : wood, r = p.wide ? 0.09 : 0.13;
         solid.box(p.x, p.z + hgt / 2 - 0.2, -p.y, r, hgt / 2 + 0.2, r, ang, k);
         if (p.wires) solid.box(p.x, p.z + hgt - 0.5, -p.y, 1.1, 0.06, 0.07, ang, k); // crossarm, across the road
@@ -10491,14 +10581,16 @@
     for (const list of byNode.values()) {
       for (let i = 1; i < list.length; i++) if (Math.hypot(list[i].x - list[0].x, list[i].y - list[0].y) < 75) span(solid, list[0], list[i], wire, list[0].jp && list[i].jp ? JP_WIRES : undefined);
     }
-    for (const [geo, mat] of [[solid, mats.flat], [lamps, mats.lamp]]) {
+    for (const [geo, mat] of [[solid, mats.flat], [lamps, mats.lamp], [pfold, mats.plant]]) {
       for (const im of placedMeshes(geo.inst, mat)) {
         im.userData.kind = 'poles';
+        if (mat === mats.plant) im.customDepthMaterial = mats.plantDepth;
         groups.furniture.add(im);
       }
       if (!geo.count) continue;
       const mesh = new THREE.Mesh(geo.build(), mat);
       mesh.userData.kind = 'poles';
+      if (mat === mats.plant) mesh.customDepthMaterial = mats.plantDepth;
       groups.furniture.add(mesh);
     }
   }
@@ -12922,6 +13014,24 @@
         varying vec3 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf; varying vec3 vWp;
         float wh(float x) { return fract(sin(x * 91.345 + 3.17) * 47453.5453); }
         vec3 wbright(float x) { return 0.5 + 0.4 * cos(6.2832 * (x + vec3(0.0, 0.33, 0.67))); }
+        // Japanese rooms: a split noren curtain over a doorway (x across from its middle, y up from the
+        // floor; alpha 0 where it is not), brushed characters down a row of menu tags, produce colours
+        vec4 jnoren(float x, float y, vec3 k) {
+          if (abs(x) > 0.5 || y > 2.0) return vec4(0.0);
+          if (y < 1.25) return vec4(0.12, 0.10, 0.08, 1.0);
+          vec3 c = k;
+          if (abs(fract((x + 0.5) / 0.3333) - 0.5) > 0.465) c = vec3(0.06);
+          float r = length(vec2(x, y - 1.66));
+          if (r < 0.12 && r > 0.08) c = vec3(0.92);
+          return vec4(c, 1.0);
+        }
+        float jink(float x, float y, float s) {
+          float f = fract(x / 0.16) - 0.5;
+          return step(abs(f), 0.1) * step(0.42, wh(floor(y / 0.045) * 1.3 + floor(x / 0.16) * 2.7 + s));
+        }
+        vec3 jveg(float h) {
+          return h < 0.2 ? vec3(0.80, 0.14, 0.10) : h < 0.4 ? vec3(0.95, 0.55, 0.12) : h < 0.6 ? vec3(0.30, 0.58, 0.16) : h < 0.8 ? vec3(0.93, 0.83, 0.22) : vec3(0.42, 0.16, 0.36);
+        }
         // paint colours for the walls of a home
         vec3 wpal(float x) {
           x *= 9.0;
@@ -12942,6 +13052,9 @@
           float night = smoothstep(0.34, 0.05, uSun.y);
           // what is behind the glass (the number the window carries; without one, big panes are offices)
           float use = floor(vWi.z + 0.0005), bv = fract(vWi.z) * 10.0;
+          // a Japanese pack's rooms (roomUse): 18-27 shops and places to eat (trades 21-30 below), 28 an office
+          float jpT = use > 17.5 ? use - 17.0 : 0.0, jpo = step(10.5, jpT);
+          if (jpT > 0.5) use = jpo > 0.5 ? 2.0 : 1.0;
           // shops of one trade: 6 fast food, 7 restaurant, 9 shelves only (convenience store, pharmacy),
           // 10 coffee and donuts, 11 diner, 12 pizzeria
           // Northeast Colonial's trades: 13 antiques (trade 8), 14 boutique (clothes, 1), 15 marine supply (9),
@@ -12961,6 +13074,9 @@
           float rm = bedroom > 0.5 ? (hb < 0.52 ? 5.0 : hb < 0.66 ? 6.0 : hb < 0.84 ? 7.0 : 8.0) : (hr < 0.30 ? 0.0 : hr < 0.43 ? 1.0 : hr < 0.66 ? 2.0 : hr < 0.86 ? 3.0 : 4.0);
           float trade = hv < 0.4 ? 0.0 : hv < 0.65 ? 1.0 : 2.0;   // a shop sells off shelves, sells clothes, or is a cafe
           if (forceTrade > -0.5) trade = forceTrade;               // 3 fast food, 4 restaurant, 5 donuts, 6 diner, 7 pizzeria
+          // Japan: 21 konbini, 22 ramen, 23 izakaya, 24 shokudo, 25 counter shop, 26 sake, 27 greengrocer,
+          // 28 takeout, 29 pachinko, 30 karaoke
+          if (jpT > 0.5 && jpo < 0.5) trade = 20.0 + jpT;
           float meet = step(0.84, hr);                           // an office window onto a meeting room
           // the room: side walls a little beyond the window, floor below the sill, a back wall
           float yF = -S.y * 0.5 - mix(0.85, 0.12, gb), yC = S.y * 0.5 + mix(0.32, 0.55, gb);
@@ -12977,8 +13093,14 @@
           // the colour of a place to eat: each picks one of its kind's
           vec3 dinerK = hv2 < 0.5 ? vec3(0.78, 0.18, 0.16) : vec3(0.20, 0.55, 0.55);   // a diner's vinyl and counter top
           vec3 brandK = hv < 0.33 ? vec3(0.95, 0.48, 0.16) : hv < 0.66 ? vec3(0.84, 0.30, 0.55) : vec3(0.50, 0.30, 0.20);   // a donut chain's colour
+          if (jpo > 0.5) wallC = vec3(0.86, 0.86, 0.84);
+          float jt = trade - 20.0;
+          vec3 konK = hv < 0.33 ? (fract(hv * 9.0) < 0.5 ? vec3(0.95, 0.50, 0.12) : vec3(0.12, 0.55, 0.32)) : hv < 0.66 ? vec3(0.12, 0.30, 0.66) : vec3(0.16, 0.60, 0.30);   // the chain's colour
+          vec3 jIndigo = hv2 < 0.6 ? vec3(0.12, 0.17, 0.32) : hv2 < 0.8 ? vec3(0.55, 0.14, 0.12) : vec3(0.82, 0.78, 0.66);   // the noren's dye
           if (ku > 0.5 && ku < 1.5 && trade > 2.5) {
-            if (trade > 9.5) wallC = vec3(0.82, 0.79, 0.72);   // a banking hall: pale stone
+            if (trade > 20.5) wallC = jt < 1.5 ? vec3(0.93, 0.93, 0.91) : jt < 2.5 ? vec3(0.88, 0.84, 0.74) : jt < 3.5 ? vec3(0.80, 0.72, 0.56) : jt < 4.5 ? vec3(0.86, 0.82, 0.72) : jt < 5.5 ? vec3(0.84, 0.78, 0.64)
+              : jt < 6.5 ? vec3(0.36, 0.25, 0.15) : jt < 7.5 ? vec3(0.78, 0.76, 0.70) : jt < 8.5 ? vec3(0.90, 0.88, 0.84) : jt < 9.5 ? vec3(0.32, 0.10, 0.12) : vec3(0.18, 0.12, 0.28);
+            else if (trade > 9.5) wallC = vec3(0.82, 0.79, 0.72);   // a banking hall: pale stone
             else if (trade > 8.5) wallC = hv < 0.5 ? vec3(0.22, 0.32, 0.46) : vec3(0.86, 0.87, 0.86);   // a marine supply: navy or white
             else if (trade > 7.5) wallC = hv < 0.33 ? vec3(0.30, 0.36, 0.30) : hv < 0.66 ? vec3(0.46, 0.24, 0.20) : vec3(0.62, 0.55, 0.42);   // antiques: green, oxblood or old gold
             else if (trade > 6.5) wallC = hv < 0.5 ? vec3(0.86, 0.78, 0.62) : vec3(0.72, 0.42, 0.30);   // a pizzeria: cream or terracotta
@@ -13009,7 +13131,111 @@
                 if (pi > -0.5 && pi < 2.5 && pp.x < 0.38 && pp.y < 0.5) c = wbright(wh(pi * 3.3 + sd));
               } else if (pq.x < 0.42 && pq.y < 0.3) c = (pq.x > 0.36 || pq.y > 0.24) ? vec3(0.16, 0.12, 0.09) : mix(vec3(0.55, 0.42, 0.30), vec3(0.30, 0.42, 0.50), h6);
             } else if (ku < 1.5) {
-              if (trade > 9.5) {
+              if (trade > 20.5) {
+                float tgx = fract(hp.x / 0.16) - 0.5, ink = jink(hp.x, by, sd);
+                if (jt < 1.5) {
+                  // a konbini: the wall of lit drinks coolers, a band of the chain's colours over it
+                  float cd = fract(hp.x / 0.66) - 0.5;
+                  if (by < 2.0) {
+                    if (abs(cd) > 0.46 || by < 0.12 || by > 1.94) c = vec3(0.20, 0.21, 0.22);
+                    else {
+                      float sl = fract((by - 0.12) / 0.33);
+                      c = sl < 0.08 ? vec3(0.78) : mix(wbright(wh(floor(hp.x / 0.08) * 1.7 + floor((by - 0.12) / 0.33) * 3.1)), vec3(0.92), 0.2 + 0.35 * step(0.62, sl));
+                      glow = 0.8;
+                    }
+                  } else if (by < 2.36) c = by < 2.12 ? konK : by < 2.24 ? vec3(0.95) : (hv < 0.33 ? vec3(0.85, 0.15, 0.14) : konK);
+                } else if (jt < 2.5) {
+                  // a ramen counter's kitchen: steel worktop, stock pots steaming on the range, a red band, wooden menu tags
+                  if (by < 0.92) c = vec3(0.62, 0.63, 0.64) * (0.88 + 0.12 * step(0.5, fract(hp.x / 0.6)));
+                  else if (by < 0.96) c = vec3(0.80);
+                  else if (by < 1.75) {
+                    c = vec3(0.86, 0.86, 0.84) * (0.9 + 0.1 * step(0.08, fract(by / 0.15)) * step(0.06, fract(hp.x / 0.15)));
+                    float pc = fract(hp.x / 0.7 + hv) - 0.5;
+                    if (abs(pc) < 0.2 && by < 1.36) c = vec3(0.50, 0.51, 0.53) * (0.75 + 0.35 * (1.0 - abs(pc) / 0.2));
+                    if (abs(pc) < 0.26 && by > 1.36) c = mix(c, vec3(0.97), 0.45 * (1.0 - (by - 1.36) / 0.39));
+                  } else if (by < 1.86) c = vec3(0.72, 0.12, 0.10);
+                  else if (by < 2.32) c = abs(tgx) > 0.44 ? vec3(0.30, 0.20, 0.12) : ink > 0.5 && by > 1.93 && by < 2.26 ? vec3(0.08) : vec3(0.74, 0.58, 0.36);
+                } else if (jt < 3.5) {
+                  // an izakaya: dark timber to the counter, plaster above, a shelf of big sake bottles, paper menu tags, red lanterns
+                  c = by < 1.0 ? vec3(0.30, 0.20, 0.12) * (0.9 + 0.1 * step(0.5, fract(hp.x / 0.2))) : wallC;
+                  if (by > 1.22 && by < 1.25) c = vec3(0.28, 0.18, 0.10);
+                  else if (by > 1.25 && by < 1.62) {
+                    float bq = fract(hp.x / 0.14) - 0.5, bi = floor(hp.x / 0.14), bh = 1.52 + 0.08 * wh(bi);
+                    if (abs(bq) < (by > bh - 0.1 ? 0.12 : 0.32) && by < bh) {
+                      c = wh(bi * 1.9) < 0.6 ? vec3(0.10, 0.22, 0.12) : vec3(0.24, 0.13, 0.06);
+                      if (by > 1.31 && by < 1.42 && abs(bq) < 0.3) c = mix(vec3(0.94, 0.92, 0.86), vec3(0.85, 0.20, 0.12), step(0.75, wh(bi * 2.3)));
+                    }
+                  }
+                  if (by > 1.72 && by < 2.12 && abs(tgx) < 0.44) c = ink > 0.5 && by > 1.78 && by < 2.06 ? vec3(0.08) : vec3(0.95, 0.93, 0.87);
+                  float lx = (fract(hp.x / 2.4 + hv) - 0.5) * 2.4, ly = by - 2.3;
+                  if (lx * lx / 0.0256 + ly * ly / 0.0441 < 1.0) { c = vec3(0.92, 0.22, 0.12) * (0.85 + 0.15 * step(0.3, fract(by / 0.06))); if (abs(ly) > 0.17) c = vec3(0.1); glow = 1.0; }
+                } else if (jt < 4.5) {
+                  // a shokudo or soba house: wood wainscot, plaster, the noren over the kitchen door, wooden menu tags
+                  c = by < 0.9 ? vec3(0.42, 0.30, 0.18) * (0.9 + 0.1 * step(0.5, fract(hp.x / 0.12))) : wallC;
+                  vec4 nr = jnoren(hp.x - (hv - 0.5) * hw, by, jIndigo);
+                  if (nr.a > 0.5) c = nr.rgb;
+                  else if (by > 1.72 && by < 2.18 && abs(tgx) < 0.42) c = ink > 0.5 && by > 1.78 && by < 2.12 ? vec3(0.08) : vec3(0.70, 0.55, 0.34);
+                } else if (jt < 5.5) {
+                  // a counter shop: wooden shelves of boxes, tins and bags, the noren to the back room
+                  if (by > 0.5 && by < 2.1) {
+                    float sl = fract((by - 0.5) / 0.4), bx = fract(hp.x / 0.3) - 0.5;
+                    c = sl < 0.1 ? vec3(0.45, 0.32, 0.20) : mix(vec3(0.82, 0.74, 0.58) * 0.7, wbright(wh(floor(hp.x / 0.3) * 2.1 + floor((by - 0.5) / 0.4) * 1.3 + sd)) * 0.8 + 0.15, step(sl, 0.8) * step(abs(bx), 0.4));
+                  }
+                  vec4 nr = jnoren(hp.x - (hv - 0.5) * hw, by, jIndigo);
+                  if (nr.a > 0.5) c = nr.rgb;
+                } else if (jt < 6.5) {
+                  // sake and liquor: shelves to the ceiling of tall bottles, their labels white and red
+                  if (by < 2.25) {
+                    float sl = fract(by / 0.45), bi = floor(hp.x / 0.11) + floor(by / 0.45) * 7.0, bq = fract(hp.x / 0.11) - 0.5;
+                    if (sl < 0.06) c = vec3(0.30, 0.20, 0.12);
+                    else if (abs(bq) < (sl > 0.72 ? 0.12 : 0.34) && sl < 0.9 + 0.08 * wh(bi)) {
+                      float bk = wh(bi * 1.3);
+                      c = bk < 0.5 ? vec3(0.08, 0.20, 0.10) : bk < 0.8 ? vec3(0.25, 0.12, 0.05) : vec3(0.82, 0.84, 0.82);
+                      if (sl > 0.25 && sl < 0.52 && abs(bq) < 0.3) c = mix(vec3(0.95, 0.93, 0.86), vec3(0.80, 0.15, 0.10), step(0.7, wh(bi * 2.1)));
+                    }
+                  }
+                } else if (jt < 7.5) {
+                  // a greengrocer: shelves of produce in boxes along the back
+                  if (by < 1.8) {
+                    float sl = fract(by / 0.45), bi = floor(hp.x / 0.4) + floor(by / 0.45) * 5.0;
+                    c = sl < 0.08 ? vec3(0.5) : sl < 0.5 ? vec3(0.66, 0.52, 0.34) : jveg(wh(bi * 1.7 + sd)) * (0.75 + 0.25 * wh(floor(hp.x / 0.05) + floor(by / 0.05) * 3.0));
+                  }
+                } else if (jt < 8.5) {
+                  // a takeout counter: the kitchen behind, a row of lit photo menus over it
+                  if (by < 1.0) c = by > 0.95 ? vec3(0.86) : vec3(0.56, 0.57, 0.59);
+                  else if (by < 1.75) c = vec3(0.68, 0.69, 0.70) * (0.9 + 0.1 * step(0.5, fract(hp.x / 0.9)));
+                  else if (by < 2.32) {
+                    vec2 mq = abs(vec2(fract(hp.x / 0.55) - 0.5, (by - 2.03) / 0.5));
+                    if (mq.x < 0.45 && mq.y < 0.45) {
+                      float mi = floor(hp.x / 0.55), dr = length(vec2((fract(hp.x / 0.55) - 0.5) * 0.55, by - 2.08));
+                      vec3 food = wh(mi * 1.3 + sd) < 0.5 ? vec3(0.85, 0.55, 0.22) : wh(mi * 1.3 + sd) < 0.8 ? vec3(0.70, 0.32, 0.15) : vec3(0.92, 0.85, 0.55);
+                      c = mq.x > 0.41 || mq.y > 0.41 || by < 1.88 ? vec3(0.96) : dr < 0.1 ? food * (0.85 + 0.15 * wh(floor(hp.x / 0.03) + floor(by / 0.03) * 2.0)) : dr < 0.13 ? vec3(0.95) : vec3(0.30, 0.22, 0.16);
+                      glow = 1.0;
+                    } else c = vec3(0.80, 0.15, 0.12);
+                  }
+                } else if (jt < 9.5) {
+                  // pachinko: rows of machines, their lit faces, a run of lights over them
+                  float mc = fract(hp.x / 0.56) - 0.5;
+                  if (by > 0.55 && by < 2.15) {
+                    if (abs(mc) > 0.45) c = vec3(0.76, 0.70, 0.58);
+                    else {
+                      c = pow(wbright(wh(floor(hp.x / 0.56) * 3.7 + floor(by / 0.12) * 0.7)), vec3(2.2)) * 1.25;
+                      if (length(vec2(mc * 0.56, by - 1.45)) < 0.2) c = vec3(0.95, 0.92, 0.70);
+                      if (by < 0.95) c = vec3(0.82, 0.80, 0.72);
+                      glow = 1.0;
+                    }
+                  } else if (by > 2.15 && by < 2.32) { c = vec3(1.0, 0.85, 0.3); glow = step(0.5, fract(hp.x / 0.2)); }
+                } else {
+                  // a karaoke room: dark walls dotted with stars, the big screen with its lyrics
+                  c = wallC + 0.55 * step(0.7, wh(floor(hp.x / 0.2) * 1.7 + floor(by / 0.2) * 2.3)) * step(length(vec2(fract(hp.x / 0.2), fract(by / 0.2)) - 0.5), 0.12) * wbright(hv);
+                  vec2 sq = abs(vec2(hp.x - (hv - 0.5) * hw * 0.5, by - 1.55));
+                  if (sq.x < 0.78 && sq.y < 0.46) {
+                    c = sq.x > 0.74 || sq.y > 0.42 ? vec3(0.04) : mix(vec3(0.18, 0.36, 0.85), vec3(0.90, 0.45, 0.75), smoothstep(-0.4, 0.4, by - 1.55 + 0.3 * sin(hp.x * 3.0)));
+                    if (sq.y < 0.42 && by < 1.28 && by > 1.2 && sq.x < 0.6) c = vec3(1.0, 0.95, 0.55) * step(0.3, fract(hp.x * 6.0));
+                    glow = 1.0;
+                  }
+                }
+              } else if (trade > 9.5) {
                 // a banking hall: the tellers' counter in dark wood, a brass grille over it with a
                 // window at each teller, panelling behind
                 float tw = abs(fract(hp.x / 1.7 + hv) - 0.5);
@@ -13117,6 +13343,16 @@
                 // shelves of goods along the back
                 c = fract(by / 0.42) < 0.12 ? vec3(0.80) : mix(wbright(wh(floor(by / 0.42) * 7.3 + floor(hp.x / 0.24) * 1.7 + floor(bv * 31.0))), vec3(0.75), 0.3);
               } else if (by < 2.5) c = wbright(hv) * 0.9;
+            } else if (ku < 2.5 && jpo > 0.5) {
+              // a Japanese office: grey steel cabinets along the wall, binders behind their glass, a whiteboard
+              float wb = hp.x - (hv - 0.5) * hw, cb = fract(hp.x / 0.9) - 0.5;
+              if (abs(wb) < 1.0 && by > 0.9 && by < 2.0) c = abs(wb) > 0.96 || by < 0.94 || by > 1.96 ? vec3(0.62) : vec3(0.97) - 0.5 * step(0.8, wh(floor(hp.x / 0.07) * 1.1 + floor(by / 0.06) * 2.3)) * step(by, 1.8) * step(abs(wb), 0.85);
+              else if (by < 1.8 && abs(wb) > 1.2) {
+                c = vec3(0.70, 0.72, 0.72);
+                if (by > 0.95 && by < 1.72 && abs(cb) < 0.46) c = mix(vec3(0.55, 0.60, 0.62), wbright(wh(floor(hp.x / 0.06) * 1.3)) * 0.75, step(0.15, fract(hp.x / 0.06)) * step(by, 1.34));
+                if (abs(cb) > 0.485 || abs(by - 0.92) < 0.02) c = vec3(0.45);
+                if (abs(cb - 0.4) < 0.015 && abs(by - 0.6) < 0.08) c = vec3(0.3);
+              }
             } else if (ku < 2.5 && realtor > 0.5) {
               // a realtor's: a wall of house photographs in white mounts
               vec2 pc = vec2(fract(hp.x / 0.62 + hv) - 0.5, fract((by - 1.0) / 0.5) - 0.5);
@@ -13171,6 +13407,14 @@
                 vec2 rq = abs(vec2(hp.x - fx, hp.z + D * 0.5));
                 if (rq.x < 1.15 && rq.y < 0.85) c = (rq.x > 1.03 || rq.y > 0.73) ? wbright(h6) * 0.55 : mix(wbright(h6), vec3(0.72, 0.66, 0.56), 0.55);
               }
+            } else if (ku < 1.5 && trade > 20.5) {
+              float chk = step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25));
+              if (jt < 1.5) c = mix(vec3(0.90, 0.90, 0.88), vec3(0.82, 0.83, 0.82), chk);   // a konbini's pale tiles
+              else if (jt > 2.5 && jt < 3.5) c = vec3(0.30, 0.21, 0.13) * (0.86 + 0.14 * step(0.5, fract(hp.x / 0.2 + 0.3 * floor(hp.z / 1.8))));   // an izakaya's dark boards
+              else if (jt > 3.5 && jt < 4.5) c = mix(vec3(0.62, 0.58, 0.52), vec3(0.55, 0.52, 0.47), chk);
+              else if (jt > 8.5 && jt < 9.5) { float dm = abs(fract((hp.x + hp.z) / 0.7) - 0.5) + abs(fract((hp.x - hp.z) / 0.7) - 0.5); c = dm < 0.35 ? vec3(0.62, 0.48, 0.16) : dm < 0.5 ? vec3(0.50, 0.08, 0.12) : vec3(0.18, 0.14, 0.38); }   // pachinko carpet: gold diamonds
+              else if (jt > 9.5) c = vec3(0.16, 0.12, 0.22) + 0.10 * step(abs(fract((hp.x + hp.z) / 0.5) - 0.5), 0.06) + 0.10 * step(abs(fract((hp.x - hp.z) / 0.5) - 0.5), 0.06);   // karaoke carpet: a lattice
+              else c = vec3(0.54, 0.53, 0.50) * (0.9 + 0.1 * wh(floor(hp.x * 3.0) + floor(hp.z * 3.0) * 1.7));   // a concrete floor (doma)
             } else if (ku < 1.5 && trade > 9.5) c = mix(vec3(0.86, 0.84, 0.79), vec3(0.30, 0.30, 0.32), step(0.5, fract(floor(hp.x / 0.5) * 0.5 + floor(hp.z / 0.5) * 0.5 + 0.25)));   // a banking hall's marble squares
             else if (ku < 1.5 && trade > 7.5) c = vec3(0.44, 0.30, 0.19) * (0.84 + 0.16 * step(0.5, fract(hp.x / 0.16 + 0.37 * floor(hp.z / 1.8))));   // old floorboards (antiques, marine supply)
             else if (ku < 1.5 && trade > 6.5) c = mix(vec3(0.62, 0.32, 0.22), vec3(0.55, 0.28, 0.20), step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25))) * (0.9 + 0.1 * step(0.05, fract(hp.x / 0.3)) * step(0.05, fract(hp.z / 0.3)));   // a pizzeria's terracotta tiles
@@ -13244,7 +13488,14 @@
               } else if (abs(lc.x) < 0.006 && fy > 0.95) c = vec3(0.6);
             } else if (ku > 1.5) {
               float cell = fract(q.x / 2.3 + h2) - 0.5;
-              if (meet > 0.5) {
+              if (jpo > 0.5 && meet < 0.5) {
+                // a Japanese office: desks pushed together in islands, screens facing both ways, binders up the middle, chairs
+                if (abs(cell) < 0.47 && fy > 0.69 && fy < 0.74) c = vec3(0.80, 0.80, 0.78) * sh;
+                else if (abs(abs(cell) - 0.45) < 0.015 && fy < 0.69) c = vec3(0.5) * sh;
+                if (abs(abs(cell) - 0.36) < 0.06 && fy > 0.42 && fy < 0.95 && (fy < 0.69 || fy > 0.74)) c = vec3(0.16, 0.18, 0.24) * sh;
+                if (abs(abs(cell) - 0.2) < 0.09 && fy > 0.76 && fy < 1.08) c = (fy < 0.8 ? vec3(0.25) : vec3(0.06, 0.07, 0.09)) * sh;
+                if (abs(cell) < 0.05 && fy > 0.74 && fy < 0.98) c = wbright(wh(floor(q.x / 0.03) * 1.7)) * 0.75 * sh;
+              } else if (meet > 0.5) {
                 // a meeting table with chairs along it
                 if (abs(q.x) < 1.4 && fy > 0.70 && fy < 0.77) c = vec3(0.26, 0.20, 0.15) * sh;
                 else if (abs(q.x) < 1.5 && abs(fract(q.x / 0.7) - 0.5) < 0.2 && fy > 0.45 && fy < 1.05) c = vec3(0.13, 0.13, 0.15) * sh;
@@ -13256,7 +13507,84 @@
               }
             } else if (ku > 0.5) {
               float cell = fract(q.x / 2.6 + hv) - 0.5;
-              if (trade < 0.5) {
+              if (trade > 20.5) {
+                float jw = hw * 0.85;
+                if (jt < 1.5) {
+                  // konbini gondolas: low shelves packed with goods, a yellow price strip on each
+                  float gc = fract(q.x / 1.8 + hv) - 0.5;
+                  if (abs(gc) < 0.42 && fy < 1.35) {
+                    float sl = fract(fy / 0.3);
+                    c = (sl < 0.1 || abs(gc) > 0.41 ? vec3(0.86) : mix(wbright(wh(floor(fy / 0.3) * 5.1 + floor(q.x / 0.12) * 1.3 + floor(bv * 31.0))), vec3(0.85), 0.2)) * sh;
+                    if (sl > 0.1 && sl < 0.17) c = vec3(0.96, 0.88, 0.25) * sh;
+                  }
+                } else if (jt < 2.5 || (jt < 3.5 && hv3 < 0.55)) {
+                  // a counter along the room, stools in front of it, bowls on it (ramen: red stools and steam)
+                  float sc = fract(q.x / 0.6 + h2) - 0.5, rmn = step(jt, 2.5);
+                  if (abs(q.x) < jw && fy < 1.02) c = (fy > 0.97 ? mix(vec3(0.42, 0.28, 0.16), vec3(0.74, 0.58, 0.38), rmn) : vec3(0.30, 0.19, 0.11) * (0.9 + 0.1 * step(0.5, fract(q.x / 0.3)))) * sh;
+                  if (abs(q.x) < jw && abs(sc) < 0.16 && fy > 0.6 && fy < 0.67) c = mix(vec3(0.40, 0.26, 0.15), vec3(0.75, 0.14, 0.12), rmn) * sh;
+                  else if (abs(q.x) < jw && abs(sc) < 0.02 && fy < 0.6) c = mix(vec3(0.30, 0.20, 0.12), vec3(0.70), rmn) * sh;
+                  if (abs(q.x) < jw && abs(sc) < 0.08 && fy > 1.02 && fy < 1.09) c = mix(vec3(0.12), vec3(0.82, 0.20, 0.14), step(1.07, fy)) * sh;
+                  if (rmn > 0.5 && abs(q.x) < jw && abs(sc) < 0.07 && fy > 1.09 && fy < 1.32) c = mix(c, vec3(0.96), 0.3 * (1.32 - fy) / 0.23);
+                } else if (jt < 3.5) {
+                  // an izakaya's raised tatami floor: low tables, cushions round them
+                  float tc = fract(q.x / 1.8 + h2) - 0.5;
+                  if (abs(q.x) < jw && fy < 0.40) c = (fy > 0.36 ? vec3(0.70, 0.68, 0.46) : vec3(0.32, 0.22, 0.13)) * sh;
+                  if (abs(q.x) < jw && abs(tc) < 0.26 && fy > 0.40 && fy < 0.75) { if (fy > 0.71) c = vec3(0.30, 0.18, 0.10) * sh; else if (abs(abs(tc) - 0.23) < 0.03) c = vec3(0.22, 0.13, 0.08) * sh; }
+                  if (abs(q.x) < jw && abs(abs(tc) - 0.4) < 0.08 && fy > 0.40 && fy < 0.47) c = wbright(hv2 + 0.4) * 0.6 * sh;
+                } else if (jt < 4.5) {
+                  // a shokudo: square wooden tables, round stools, a tray of condiments on each
+                  float tc = fract(q.x / 1.7 + h2) - 0.5;
+                  if (abs(tc) < 0.22 && fy > 0.68 && fy < 0.74) c = vec3(0.55, 0.38, 0.22) * sh;
+                  else if (abs(abs(tc) - 0.19) < 0.02 && fy < 0.68) c = vec3(0.30, 0.20, 0.12) * sh;
+                  else if (abs(abs(tc) - 0.35) < 0.08 && fy > 0.42 && fy < 0.47) c = vec3(0.62, 0.14, 0.10) * sh;
+                  else if (abs(abs(tc) - 0.35) < 0.015 && fy < 0.42) c = vec3(0.6) * sh;
+                  if (abs(tc - 0.08) < 0.04 && fy > 0.74 && fy < 0.84) c = mix(vec3(0.85, 0.20, 0.12), vec3(0.20), step(0.5, fract(q.x / 0.02))) * sh;
+                } else if (jt < 5.5 || (jt > 7.5 && jt < 8.5)) {
+                  // a glass showcase across the shop: a wooden base, trays of what it sells under the glass (takeout: kept warm)
+                  if (abs(q.x) < jw && fy < 0.95) {
+                    c = fy < 0.35 ? vec3(0.42, 0.30, 0.18) * sh : mix(c, vec3(0.75, 0.85, 0.88), 0.25);
+                    float tr = fract((fy - 0.35) / 0.3);
+                    if (fy > 0.35 && fy < 0.92 && tr < 0.38) {
+                      float ix = fract(q.x / 0.14) - 0.5;
+                      vec3 ik = jt > 7.5 ? vec3(0.80, 0.52, 0.22) : hv2 < 0.33 ? vec3(0.78, 0.58, 0.32) : hv2 < 0.66 ? vec3(0.95, 0.94, 0.90) : vec3(0.90, 0.58, 0.62);
+                      c = length(vec2(ix * 0.14, (tr - 0.19) * 0.3)) < 0.05 ? ik * sh : vec3(0.84, 0.82, 0.78) * sh;
+                      if (jt > 7.5) glow = 0.6;
+                    }
+                    if (fy > 0.92) c = vec3(0.80, 0.85, 0.85) * sh;
+                  }
+                } else if (jt < 6.5) {
+                  // sake: crates of bottles stacked low, an island of shelves
+                  float kc = fract(q.x / 0.45) - 0.5;
+                  if (abs(q.x) < jw && fy < 0.62) c = (abs(kc) > 0.46 || fract(fy / 0.31) < 0.08 ? vec3(0.2) : step(0.5, wh(floor(q.x / 0.45) * 1.7 + floor(fy / 0.31))) > 0.5 ? vec3(0.90, 0.72, 0.12) : vec3(0.75, 0.14, 0.12)) * sh;
+                  else if (abs(cell) < 0.3 && fy < 1.5) { float bq = fract(q.x / 0.11) - 0.5; c = (fract(fy / 0.5) < 0.08 ? vec3(0.32, 0.22, 0.12) : abs(bq) < 0.3 ? (wh(floor(q.x / 0.11) + floor(fy / 0.5) * 5.0) < 0.6 ? vec3(0.10, 0.22, 0.12) : vec3(0.85)) : vec3(0.18, 0.12, 0.08)) * sh; }
+                } else if (jt < 7.5) {
+                  // a greengrocer's stepped stands: boxes of produce, a price card stuck in each
+                  if (abs(q.x) < jw && fy < 1.05) {
+                    float st = floor(fy / 0.35), bx = floor(q.x / 0.42) + st * 7.0, sf = fract(fy / 0.35), bxf = fract(q.x / 0.42) - 0.5;
+                    c = (sf < 0.25 ? vec3(0.62, 0.48, 0.30) : jveg(wh(bx * 1.7 + sd)) * (0.75 + 0.25 * wh(floor(q.x / 0.05) + floor(fy / 0.05) * 3.0))) * sh;
+                    if (abs(bxf) > 0.47) c = vec3(0.40, 0.30, 0.20) * sh;
+                    if (sf > 0.78 && abs(bxf - 0.2) < 0.09) c = mix(vec3(0.97), vec3(0.85, 0.10, 0.10), step(0.6, wh(floor(fy * 60.0) + bx))) * sh;
+                  }
+                } else if (jt < 9.5) {
+                  // pachinko: a back-to-back row of machines facing the window, a stool at each
+                  float mc = fract(q.x / 0.56) - 0.5;
+                  if (abs(q.x) < jw && fy > 0.72 && fy < 1.95) {
+                    if (abs(mc) > 0.45) c = vec3(0.80, 0.74, 0.60) * sh;
+                    else {
+                      c = pow(wbright(wh(floor(q.x / 0.56) * 2.9 + floor(fy / 0.1) * 0.6)), vec3(2.2)) * 1.25;
+                      if (length(vec2(mc * 0.56, fy - 1.4)) < 0.17) c = vec3(0.95, 0.90, 0.62);
+                      if (fy < 0.9) c = vec3(0.82, 0.80, 0.72) * sh;
+                      glow = 1.0;
+                    }
+                  } else if (abs(q.x) < jw && abs(mc) < 0.17 && fy > 0.55 && fy < 0.62) c = vec3(0.70, 0.10, 0.15) * sh;
+                  else if (abs(q.x) < jw && abs(mc) < 0.02 && fy < 0.55) c = vec3(0.6) * sh;
+                } else {
+                  // karaoke: a long sofa, a low table in front of it
+                  vec3 sk = hv2 < 0.5 ? vec3(0.50, 0.10, 0.16) : vec3(0.26, 0.16, 0.42);
+                  if (abs(q.x) < min(jw, 1.6) && fy < 0.85) c = (fy < 0.45 ? sk : sk * 0.75) * sh;
+                  if (abs(q.x) < min(jw, 1.6) * 0.6 && fy > 0.38 && fy < 0.44) c = vec3(0.30, 0.34, 0.38) * sh;
+                }
+              } else if (trade < 0.5) {
                 // free-standing shelves, a different thing on each
                 if (abs(cell) < 0.36 && fy < 1.55) c = (fract(fy / 0.38) < 0.13 || abs(cell) > 0.345 ? vec3(0.82) : mix(wbright(wh(floor(fy / 0.38) * 5.1 + floor(q.x / 0.2) * 1.3 + floor(bv * 31.0))), vec3(0.7), 0.25)) * sh;
               } else if (trade < 1.5) {
@@ -14378,6 +14706,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     // the city pieces near a point, as recorded while their buildings were drawn (js/close-city.js)
     // every line's track (close-props.js track: real rails and sleepers over the middle level's)
     tracksNear() { return railTracks; },
+    platformsNear() { return railPlatforms; },
     cityNear(x, y, r) {
       const out = [];
       for (const ch of buildingChunks.values()) {

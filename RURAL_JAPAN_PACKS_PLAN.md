@@ -18,21 +18,24 @@ over the roads and red-and-white arrow poles along them. All of it uses the Japa
 (left-hand traffic, concrete poles, jp lanes, kawara, irimoya, konbini, koban), and the traffic
 drives on the **left**.
 
-Status: Plan written 2026-12-16; not built; awaiting the user's approval. Written after the
+Status: Plan written 2026-12-16; approved by the user 2026-12-16 with these decisions: **six
+packs** (the regional roadside town is its own pack, `rj-roadside`); Onsen Towns stays its own
+pack; all six filed under Japan > Nationwide; terraced paddies built now (phase 1b); Japanese FRP
+fishing boats drawn inline (phase 4); snow banks a pack option, default off. Not built yet. Written after the
 Tokyo packs (built) and the Okinawa packs (built through phase 7, save version 80). It replaces
 the six-pack sketch in TOKYO_PACKS_PLAN.md "Next: rural Japan", which had no research behind it.
 Generic throughout: no real buildings, no businesses. Places are named only as research
 references. Items marked **(unverified)** rest on general knowledge or secondary sources I could
 not confirm against a primary source; check them before the tests hard-code them.
 
-## Five packs, and why (not six)
+## Six packs, and why
 
-The sketch had six packs. The guide asks for one pack per distinct look, and each pack has to
-fill all 13 zones with its own honest types. Rural Japan is not one region but a kind of place
-found all over the country, like the American "Nationwide" Rural Farmland pack, so it can carry
-more packs than a single city. Five looks are distinct enough to need different flags, lots and
-roofs. The sixth, the regional roadside town, is mostly built already, and works better as a shared
-set of types:
+The guide asks for one pack per distinct look, and each pack has to fill all 13 zones with its own
+honest types. Rural Japan is not one region but a kind of place found all over the country, like
+the American "Nationwide" Rural Farmland pack, so it can carry more packs than a single city. The
+user chose six: the five looks below plus the regional roadside town as a pack of its own. The
+shared `jp-roadside-*` types are still built (every rural pack recycles them), and the roadside
+pack is the one that fills whole zones with them:
 
 | Pack | id | Fill helper | Type prefix | The look | Pairs with |
 |---|---|---|---|---|---|
@@ -41,27 +44,29 @@ set of types:
 | Onsen Towns | `rj-onsen` | `RJH` | `rjh-` | A river in a narrow valley; wooden ryokan of 3–4 storeys with balconies over the water; concrete ryokan slabs of 6–12 storeys behind; public bathhouses, a hot-water field with steam, foot baths, souvenir streets, willows and gas lamps, a ropeway | Satoyama, Old Town, Snow Country |
 | Fishing Port Towns | `rj-port` | `RJP` | `rjp-` | Two-storey wooden houses packed on a strip of shore under a steep hill; boathouses (funaya) with the boat inside at the waterline; net sheds, the fish market shed, ice plant and cold store; tetrapod breakwaters; black pine windbreaks; a lighthouse | Satoyama, Onsen |
 | Snow Country | `rj-snow` | `RJY` | `rjy-` | Steep metal roofs and snow stops; houses on a raised concrete storey; gangi snow arcades along the shop street; gassho thatch houses in the mountain villages; Hokkaido flat and butterfly "no-fall" roofs; ski-resort condo towers; snow sheds, arrow poles and snow-melt pipes on the roads | Satoyama, Onsen |
+| Regional Roadside Town | `rj-roadside` | `RJR` | `rjr-` | The bypass a few kilometres from the old centre: pachinko halls, family restaurants, home centres, drug stores and supermarkets on big car parks, car dealers, konbini, the michi-no-eki; behind it rows of two-storey siding houses with carports, small prefectural housing blocks, a rice-field edge, the logistics sheds and the town's industrial park | all five others |
 
-Why these five:
+Why these six:
 - **Old castle towns and post towns merge** (as the sketch already had them). Both are Edo-period
   street fronts of machiya and kura on deep narrow plots. The post town is one long street, the
   castle town a grid. One pack carries both: the post-town street as its commercial low zone, the
   castle town's merchant quarter as commercial medium, the samurai quarter as residential estate.
-- **The regional roadside town is not its own pack.** Its look is the bypass: pachinko, family
-  restaurants, home centres, car dealers, konbini with big car parks, a drug store, a supermarket.
-  Most of those types already exist (`jp-konbini`, `tke-pachinko`, `tkr-famires`,
-  `tkb-home-center`, `okt-car-dealer`, `okt-shopping-center`). This plan makes a small shared set
-  of `jp-roadside-*` types (below) and recycles them with `also()` into the commercial, office and
-  industrial zones of every rural pack, because every real rural town has its bypass a few
-  kilometres from the old centre. A sixth pack would repeat them and add only rows of two-storey
-  houses (Tokyo Residential already has those). The Tama new-town danchi already sit in Tokyo
-  Residential and Bayside. If the user still wants a separate roadside pack, it can be assembled
-  later almost entirely from these recycled types.
-- **Onsen stays its own pack, but it is the thinnest.** Hot-spring towns fill commerce and
+- **The regional roadside town is its own pack** (the user's choice). Its look is the bypass:
+  pachinko, family restaurants, home centres, car dealers, konbini with big car parks, a drug
+  store, a supermarket. Many of those types already exist (`jp-konbini`, `tke-pachinko`,
+  `tkr-famires`, `tkb-home-center`, `okt-car-dealer`, `okt-shopping-center`). The shared
+  `jp-roadside-*` types (below) are recycled with `also()` into the commercial, office and
+  industrial zones of every rural pack, because every real rural town has its bypass. The
+  `rj-roadside` pack fills its commercial zones with them, and adds its own `rjr-` types for what
+  the others lack: the siding-house rows with carports and a kei car (residential low and
+  medium), the small three- and four-storey prefectural blocks (residential high), the town
+  industrial park's sheds and logistics depots, the agricultural machinery dealer, the
+  self-storage containers, the batting centre and the bowling-and-karaoke box.
+- **Onsen stays its own pack** (the user's choice), though it is the thinnest. Hot-spring towns fill commerce and
   housing honestly; their offices and industry are small (the town office, bottling, the hotel
   laundry, a timber yard). The alternative is to fold the ryokan into Old Town as a commercial
   high type and the steam field into a landmark. That loses the tall concrete ryokan slabs in a
-  valley, which is a look of its own. Recommendation: keep it; the user may choose the merge.
+  valley, which is a look of its own.
 - **Gassho villages go into Snow Country**, not Satoyama. They are the snow-country farmhouse (the
   steepest roof, for the deepest snow). Snow Country's estate and low zones carry them in the
   mountain-village variant; its town zones carry the gangi street and raised houses.
@@ -217,21 +222,21 @@ small: checked). Paddies after land consolidation are standard plots of **30 a o
 out about 30 × 100 m), with large plots of 1 ha and over now about 6% of paddy (checked, MAFF);
 terraced paddies are smaller and follow the contours.
 
-| Zone | `rj-satoyama` | `rj-oldtown` | `rj-onsen` | `rj-port` | `rj-snow` |
-|---|---|---|---|---|---|
-| residential estate | 34 × 36 (farmhouse compound) | 28 × 36 (samurai house) | 24 × 30 | 18 × 22 (net owner's house) | 32 × 36 (gassho or old farmhouse) |
-| residential low | 22 × 26 (newer farmhouse) | 9 × 24 (machiya-plot house) | 12 × 18 | 8 × 13 (shore house) | 16 × 24 (raised house, room for snow) |
-| residential medium | 16 × 22 | 12 × 20 | 14 × 20 | 10 × 15 | 16 × 24 |
-| residential high | 24 × 30 | 24 × 30 | 22 × 28 | 20 × 26 | 26 × 32 |
-| commercial low | 14 × 20 | 5.4 × 26 (machiya shop) | 6 × 18 (souvenir shop) | 8 × 16 | 6 × 24 (gangi shop) |
-| commercial medium | 16 × 24 | 7.2 × 28 (kura shop) | 10 × 22 (wooden ryokan) | 10 × 18 | 9 × 26 |
-| commercial high | 44 × 54 (roadside) | 34 × 40 | 36 × 44 (concrete ryokan) | 36 × 44 | 40 × 50 |
-| office low | 14 × 20 | 9 × 22 | 12 × 20 | 12 × 18 | 14 × 22 |
-| office medium | 22 × 28 | 18 × 26 | 18 × 24 | 18 × 24 | 20 × 28 |
-| office high | 34 × 40 | 30 × 38 | 30 × 36 | 30 × 36 | 32 × 40 |
-| industrial low | farm path (paddy farms) | 16 × 26 | 16 × 24 | 14 × 20 (net shed) | farm path (snow-country farms) |
-| industrial medium | 28 × 36 | 26 × 34 | 24 × 32 | 24 × 32 (on the quay) | 28 × 36 |
-| industrial high | 48 × 60 | 40 × 50 | 36 × 46 | 40 × 54 | 44 × 56 |
+| Zone | `rj-satoyama` | `rj-oldtown` | `rj-onsen` | `rj-port` | `rj-snow` | `rj-roadside` |
+|---|---|---|---|---|---|---|
+| residential estate | 34 × 36 (farmhouse compound) | 28 × 36 (samurai house) | 24 × 30 | 18 × 22 (net owner's house) | 32 × 36 (gassho or old farmhouse) | 22 × 28 (newer two-storey on a big plot) |
+| residential low | 22 × 26 (newer farmhouse) | 9 × 24 (machiya-plot house) | 12 × 18 | 8 × 13 (shore house) | 16 × 24 (raised house, room for snow) | 12 × 18 (siding house, carport) |
+| residential medium | 16 × 22 | 12 × 20 | 14 × 20 | 10 × 15 | 16 × 24 | 11 × 16 |
+| residential high | 24 × 30 | 24 × 30 | 22 × 28 | 20 × 26 | 26 × 32 | 24 × 34 (prefectural block) |
+| commercial low | 14 × 20 | 5.4 × 26 (machiya shop) | 6 × 18 (souvenir shop) | 8 × 16 | 6 × 24 (gangi shop) | 26 × 34 (konbini, car park) |
+| commercial medium | 16 × 24 | 7.2 × 28 (kura shop) | 10 × 22 (wooden ryokan) | 10 × 18 | 9 × 26 | 44 × 54 (drug store, family restaurant) |
+| commercial high | 44 × 54 (roadside) | 34 × 40 | 36 × 44 (concrete ryokan) | 36 × 44 | 40 × 50 | 60 × 80 (home centre, pachinko) |
+| office low | 14 × 20 | 9 × 22 | 12 × 20 | 12 × 18 | 14 × 22 | 14 × 20 |
+| office medium | 22 × 28 | 18 × 26 | 18 × 24 | 18 × 24 | 20 × 28 | 22 × 30 |
+| office high | 34 × 40 | 30 × 38 | 30 × 36 | 30 × 36 | 32 × 40 | 34 × 40 |
+| industrial low | farm path (paddy farms) | 16 × 26 | 16 × 24 | 14 × 20 (net shed) | farm path (snow-country farms) | 30 × 40 (machinery dealer, storage) |
+| industrial medium | 28 × 36 | 26 × 34 | 24 × 32 | 24 × 32 (on the quay) | 28 × 36 | 40 × 54 (logistics shed) |
+| industrial high | 48 × 60 | 40 × 50 | 36 × 46 | 40 × 54 | 44 × 56 | 60 × 80 (industrial park) |
 
 Big single buildings go to 50–75% (guide section 5): the rice silo at 75%, the castle compound at
 60% (the keep itself at 70%), schools (`jp-school`) at 60%, the roadside shopping centre at 60%,
@@ -774,25 +779,23 @@ canopy brackets and benches; the lighthouse gallery and the tetrapods).
 ## Menus, ids and helpers
 
 - **Region:** rural Japan is not one place. Add `'Nationwide'` at the front of
-  `PACK_REGIONS.Japan` (as the United States has) and file all five there:
-  `place('Nationwide', '', ['rj-satoyama', 'rj-oldtown', 'rj-onsen', 'rj-port', 'rj-snow'], JP)`.
-  The alternative is to file each under its main research region (Satoyama under Kansai, Old
-  Town under Chubu, Snow Country under Tohoku); the user should choose.
-- **Pack ids:** `rj-satoyama`, `rj-oldtown`, `rj-onsen`, `rj-port`, `rj-snow` (not `jp-…`, which
+  `PACK_REGIONS.Japan` (as the United States has) and file all six there (the user's choice):
+  `place('Nationwide', '', ['rj-satoyama', 'rj-oldtown', 'rj-onsen', 'rj-port', 'rj-snow', 'rj-roadside'], JP)`.
+- **Pack ids:** `rj-satoyama`, `rj-oldtown`, `rj-onsen`, `rj-port`, `rj-snow`, `rj-roadside` (not `jp-…`, which
   is the prefix of the shared Japan-wide types). Colours: `#6f9a4a` (paddy green), `#3a2e24`
-  (dark timber), `#c86a4a` (onsen lantern), `#2f6f9a` (sea), `#e8eef2` (snow).
+  (dark timber), `#c86a4a` (onsen lantern), `#2f6f9a` (sea), `#e8eef2` (snow), `#d8a23a` (roadside sign yellow).
 - **Fill helpers** (checked against every `PF` const in defaults.js: OT CNE NYB NYO NYT JHT JHV
   JTV BBR BTD BDT DCR DCD DCF CHF CHB CHL NFQ NSG NGD SMW PNW DSW SGF CNU RFL LAF SDD TKR TKS TKE
-  TKM TKB OKT OKN OKV OKCO; none collide): `const RJS = PF('rj-satoyama'), RJO = PF('rj-oldtown'), RJH = PF('rj-onsen'), RJP = PF('rj-port'), RJY = PF('rj-snow')`.
+  TKM TKB OKT OKN OKV OKCO; none collide): `const RJS = PF('rj-satoyama'), RJO = PF('rj-oldtown'), RJH = PF('rj-onsen'), RJP = PF('rj-port'), RJY = PF('rj-snow'), RJR = PF('rj-roadside')`. (`RJR` checked: no collision.)
 - **Shared look helpers:** `MINKA` (old farmhouse: irimoya, `deepEaves`, `jp-plaster-timber`,
   `jpGarden: 'traditional'`, `kura` 0.8, `farmYard`), `MACHIYA` (`streetWall`, `flush`,
   setbacks 0 / 0 / 4, `jp-lattice`, `mushiko`, `lowUpper`, noren), `SNOWHOUSE` (`roofPitch` 1.25,
   metal roof, `snowStops` 0.5, no front fence). Check they do not collide with the existing
   helpers (WHOUSE, SROW, WWALL, PLANT, ROW, WEST, LODGE, BROW, DROW, DBOX, GANG, QWALL, SHOT, OWN,
   JWALL, JROW, OKHOUSE, OKWALL, OKTILE, VHOUSE, VOLD, VBLOCK) before building.
-- **Type prefixes:** `rjs-`, `rjo-`, `rjh-`, `rjp-`, `rjy-`; shared `jp-roadside-*`,
+- **Type prefixes:** `rjs-`, `rjo-`, `rjh-`, `rjp-`, `rjy-`, `rjr-`; shared `jp-roadside-*`,
   `jp-school`, `jp-shrine-small`, `jp-temple` (none in use).
-- **Defaults list:** `MB.defaults.ruralJapanPacks = ['rj-satoyama', 'rj-oldtown', 'rj-onsen', 'rj-port', 'rj-snow']`.
+- **Defaults list:** `MB.defaults.ruralJapanPacks = ['rj-satoyama', 'rj-oldtown', 'rj-onsen', 'rj-port', 'rj-snow', 'rj-roadside']`.
 - **Auto-zone presets** (id, name):
   - `rjs-res-estate` "Satoyama Farm Villages · residential · estate (farmhouse compounds)"
   - `rjs-ind-low` "Satoyama Farm Villages · industrial · low (paddy farms)"
@@ -807,6 +810,8 @@ canopy brackets and benches; the lighthouse gallery and the tetrapods).
   - `rjy-com-low` "Snow Country · commercial · low (gangi shop street)"
   - `rjy-res-estate` "Snow Country · residential · estate (gassho village)"
   - `rjy-res-low` "Snow Country · residential · low (raised-base houses)"
+  - `rjr-com-high` "Regional Roadside Town · commercial · high (the bypass)"
+  - `rjr-res-low` "Regional Roadside Town · residential · low (siding houses)"
 - **New trades** (sign colours and shop interiors): `rice`, `sake`, `miso`, `tea`, `crafts`,
   `lacquer`, `sweets`, `eggs` (onsen eggs), `fish`, `seafood-bowl`, `dried-fish`, `hardware`.
   Existing: `general`, `liquor`, `gifts`, `soba`, `takeout`.
@@ -858,23 +863,29 @@ section 1). Save versions follow whatever is current when building (80 today).
    continuous on commercial low; mushiko on machiya).
 3. **Snow Country** (save 83). Data for `rj-snow`; engine: `snowBase`, `snowStair`, `snowStops`,
    `windLobby`, `sidewalkCanopy: 'gangi'`, `gableWindows`, `orient`, props `car-shelter`,
-   `oil-tank`, salt dome, fence `snow-fence`, `arrowPoles`, `meltPipes`, `snowBanks`, the
+   `oil-tank`, salt dome, fence `snow-fence`, `arrowPoles`, `meltPipes`, `snowBanks` (a pack
+   option, default off: the user's choice), the
    `snowShed` road flag, trees larch, Sakhalin fir, beech. Test tests/rj-snow.mjs (gassho at
    near 60°; raised bases under 1.8 m; gangi continuous along a gangi street; arrow poles placed;
    snow sheds clear of poles).
 4. **Fishing Port Towns** (save 84). Data for `rj-port`; engine: `boathouse`, `tetrapod`,
-   `jp-stair-lane`, port props, `ice-chute`, black pine windbreak on coast types; boats: use the
-   existing `power` and `skiff` yard boats until BOATS_PLAN.md (or the bought generator) gives a
-   `jp-fishing` boat; decide with the user. Test tests/rj-port.mjs (funaya on the water edge
+   `jp-stair-lane`, port props, `ice-chute`, black pine windbreak on coast types; boats: a
+   simple Japanese FRP fishing boat drawn inline (white hull, sheer, small wheelhouse aft, mast
+   and lamps) as yard boat `jp-fishing` (the user's choice; BOATS_PLAN.md can replace it later). Test tests/rj-port.mjs (funaya on the water edge
    with a boat inside; tetrapods on breakwater lines; market shed on the quay).
 5. **Onsen Towns** (save 85). Data for `rj-onsen`; engine: `steam`, `ashiyu`, `crownRoof`,
    `karahafu`, `woodBalcony`, river-side `waterfront` placing, ropeway station type. Test
    tests/rj-onsen.mjs (wooden ryokan ≤ 15 m; slab ryokan only on `minLot`; steam present).
+5b. **Regional Roadside Town** (save 86). Data for `rj-roadside`: the `jp-roadside-*` types
+   fill its commercial zones; its own `rjr-` types fill housing, offices and industry (siding
+   houses with carports, prefectural blocks, machinery dealer, self-storage, logistics sheds,
+   batting centre). Test tests/rj-roadside.mjs (big car parks on every roadside type; every zone
+   builds two or more types; CAPS; clashAudit).
 6. **The local line** (no save version if only a car and a station type are added; otherwise
-   86). `TRANSIT_CARS['jp-dmu']` with `diesel`, passing loops, `rj-station-wood`, `rj-halt`,
+   87). `TRANSIT_CARS['jp-dmu']` with `diesel`, passing loops, `rj-station-wood`, `rj-halt`,
    snow sheds over track, export. Test tests/rj-local-line.mjs (one track, loop at a flagged
    station, crossings `jp`, no overhead).
-7. **Landmarks** (save 87): castle keep, village shrine, gassho house, hot-water field, fire
+7. **Landmarks** (save 88): castle keep, village shrine, gassho house, hot-water field, fire
    lookout, wooden station, breakwater lighthouse; `ruralJapanLandmarks` with a migration.
    tests/rj-landmarks.mjs (placed, facing right; the shrine snaps to a footpath up its steps).
 8. **Better GFX pass**: close versions of everything in the Better GFX list; new close tree
@@ -886,8 +897,6 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 
 ## Not in this plan
 
-- A separate Regional Roadside Town pack (folded into the shared `jp-roadside-*` types; can be
-  assembled later if the user wants it).
 - A separate Hokkaido pack (its houses are in Snow Country; its big dairy and wheat farms use the
   American farm layout for now).
 - Seasons (snow on roofs, autumn leaves, flooded vs golden paddies across the map): the map has
@@ -895,17 +904,6 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 - The Shinkansen and its viaducts (TOKYO_PACKS_PLAN.md also left it out).
 - Festival floats, rice-planting events, the snow festivals' ice sculptures: possible extras.
 - Love hotels on the bypass: left out on purpose.
-
-## Open questions for the user
-
-1. Five packs as above, with the roadside town folded into shared types? Or six, as sketched?
-2. Keep Onsen Towns as its own pack, or fold the ryokan into Castle & Post Towns?
-3. File all five under a new "Nationwide" region of Japan, or each under its research region?
-4. Terraced paddies (phase 1b) need terrain grading per field: build now, or after the flat
-   paddies have been seen?
-5. Fishing boats: wait for BOATS_PLAN.md / the bought generator, or draw a simple Japanese FRP
-   boat inline for phase 4?
-6. Snow banks along the roads: a pack option (default off), or leave snow out entirely?
 
 ## Sources
 

@@ -267,12 +267,19 @@ Each fine piece fits inside its middle version's box, so the swap can't move or 
 Japanese street and railway props (js/close-props.js, built 2026-12): each one's middle version
 is drawn into a fold mesh (buildings: `foldGeo`; the rail build: `railFold`), anchored, so it folds
 away inside the radius and the close level's own takes its place, drawn out to the full radius.
-Vending machines and can bins, AC units and ducts, blade signs, rolling shutters (a plain block
-beyond 20 m), level crossings, passenger cars, departure signals (Rail.stationSignals) and the
+Vending machines and can bins, AC units and ducts, blade signs, shop awnings (frame, sagging
+canvas, side flaps, a lettered valance), balcony washing (shirts on hangers, towels, trousers, a
+pinch hanger), rolling shutters (a plain block beyond 20 m), level crossings, passenger and monorail cars, departure signals (Rail.stationSignals) and the
 overhead portals are records (`cityRec`, `railCity`); the track is not folded: the middle level
 draws each rail as its 7 cm head and the sleepers as flat slabs, and the close level lays the rail's
-web and foot, 3D sleepers with their clips (a plain block beyond 30 m) and a ballast bed exactly
-over them (`closeHost().tracksNear()`).
+web and foot, 3D sleepers with their clips (a plain block beyond 20 m) and a ballast bed exactly
+over them (`closeHost().tracksNear()`). Platforms are not folded either (they run past the radius):
+the close level lays the edge coping, the yellow warning blocks and guide line, seats and name
+boards over the slab (`closeHost().platformsNear()`); only the canopy posts fold away.
+Japanese concrete poles fold away whole (rebuildPoles' own fold mesh) and close-city.js jpPole draws
+the tapering shaft, sleeve, address plate, angle arms, spool rack, ribbed transformer cans and the
+lamp. Tate-kanban panels and floor signs carry brush-stroke lettering (close-city.js glyph: a kanji's
+look, not a word), in a colour that reads against the face.
 
 ### 8. People
 
@@ -326,3 +333,17 @@ Estimated size: about 3–4 MB of models and 3 MB of atlas.
 2. **Look**: are you happy for the close trees to be painted (textured) while the rest of the map
    stays flat-coloured, if the look test shows they sit well together?
 3. **Dead and twisted trees**: worth adding as species, or leave them out?
+
+## Notes: Japanese interiors and fixes (2026-12-16)
+
+- **Rooms behind the glass, Japan.** In a Japanese pack (`B.leftHandPack`) roomUse asks `jpRoom` first: window uses 18 konbini,
+  19 ramen, 20 izakaya or snack bar, 21 shokudo or soba house, 22 counter shop (rice crackers, tofu, rice, sweets), 23 sake,
+  24 greengrocer, 25 takeout, 26 pachinko, 27 karaoke, 28 office. The shader maps 18-27 to trades 21-30 (`jt = trade - 20`) and
+  28 to an office with desk islands (`jpo`). American-style places in Okinawa (diner, drive-in, foreign cafe, famires) keep
+  the American rooms. The zakkyo bar towers put bars, karaoke and small offices up their floors. `V3.roomUses(id)` and
+  `V3.roomPane(id, k)` are test hooks.
+- **Wall AC units keep clear of openings.** wallAc runs after the windows and doors are known; a unit never sits over,
+  beside or across a door, nor over a window, and its duct climbs clear of them.
+- **Drying decks.** The rooftop drying deck's poles stand on posts, and its washing folds away close up for the close
+  laundry model (`stand` option: posts with foot plates instead of wall arms).
+- **Vehicles are out of scope here.** Cars and trains will come from a vehicle pack; the close level adds no more vehicle work.
