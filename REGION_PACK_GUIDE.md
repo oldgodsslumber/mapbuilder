@@ -219,6 +219,10 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   `podiumMaterials` and `podiumWindows` (the podium's own stone and windows; r.podium).
   Phase 5 (Bayside) added `odds.truckRamp` (feature `truck-ramp`: a spiral truck ramp in the end
   of the front of a building of 3+ floors, one turn a floor to the roof).
+  Phase 6 added `transit.concourse` (a station's glazed concourse over the tracks), the `tokyo`
+  subway entrance, the cars `jp-commuter`, `tokyo-metro`, `agt` (a car style's own `cars` sets the
+  train's length on any kind of line), and the part structures `lattice-tower`, `torii`,
+  `temple-gate`, `ishigaki` for landmark designs.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

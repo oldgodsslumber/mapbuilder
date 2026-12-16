@@ -972,8 +972,48 @@ d. narrow gauge for Tokyo.
 6. **Landmarks and transport extras** (lattice tower, temple gate, forest shrine, twin towers;
    `tokyo` subway entrances, the Japanese train cars, elevated stations), each with its close-level
    version.
+   - **6 built** (save version 74, ?v=329). Transport: `TRANSIT_CARS` gains `jp-commuter`
+     (stainless, the line's colour as its stripe, six cars), `tokyo-metro` (stainless or white, six
+     cars; a style's own `cars` now wins for any kind of line) and `agt` (short rounded white
+     guideway cars, six to a set); the packs' `transit` now carries `entrance: 'tokyo'`,
+     `car: 'tokyo-metro'`, `concourse: true`, `commuter: 'jp-commuter'` (the residential wards keep
+     `jp-private`) and, on the bay, `streetcar: 'agt'`. The `tokyo` entrance: a stair between low
+     tiled parapets under a flat glass canopy on four posts, a cube sign on a pole with the line's
+     colour round a white disc. The concourse (`transit.concourse`, rail.js `Rail.CONCOURSE`): a
+     glazed bridge 10 m along the line over the tracks and the station building, its floor 6.8 m
+     over the platforms, columns on the platforms, a stair up from each platform, in the export
+     as the station's `resolved.concourse`. Landmarks (every map, `MB.defaults.tokyoLandmarks`):
+     the lattice broadcast tower (new structure `lattice-tower`, 250 m at 75%), the great temple
+     gate with its lantern (structure `temple-gate`) before a main hall and a five-storey pagoda,
+     the forest shrine behind a great torii (structure `torii`), the red-brick terminal station
+     with domed end pavilions, the castle wall and turret (structure `ishigaki`, a battered
+     stone base), the twin-tower government seat (180 m). Differs from the plan: the close-level
+     versions move to phase 7 (Better GFX) with the rest; the subway's train stands underground
+     so it is not drawn (its cars are checked by name); the guideway runs on the light rail's
+     concrete beam viaduct, on rails (no rubber-tyre guideway yet); no `tks-nakamise` stall row;
+     the moat is drawn with the water tools; no gravel approach or camphor wood round the shrine
+     (trees and surfaces do that). Tests: tests/tokyo-transit.mjs, tests/tokyo-landmarks.mjs.
 7. **Better GFX pass** on everything new: poles and wires, vending machines, signs, crossings,
    viaduct, the new roofs and materials at the close level; `gfx-*` close screenshots.
+   **Built** (js/close-city.js, records from view3d.js cityRec; the rail build's own in `railCity`
+   and, per viaduct segment, `viaCity`): kawara roofs (`kawara`: every pitched kawara or Ryukyu
+   roof records its faces as built, eave to ridge; the close level lays rolled tile lines 265 mm
+   apart up each slope, course steps across, round eave tiles, the ridge's stacked tiles with a
+   ridge-end tile at each end, hip ridges; Ryukyu red with white mortar lines; the temple gate's
+   two roofs at temple scale); vending machines (sample cans, buttons, coin/note slots, return
+   lever, drop handle, kick plate, light band); tate-kanban (steel frame on both faces, tenant
+   dividers, three gooseneck lamps a face, stays to the wall) and floor signs (lip, two lamps);
+   concrete poles (step bolts, porcelain insulators, arm braces, transformer bushings, leads and
+   cutouts, telecom closure, sleeve band, lamp clamp and photocell); Japanese level crossings (lamp
+   hoods and lens rims, bell dome, the X's centre plate, arm hubs, counterweights, reflectors, tip
+   caps); the viaduct (`via-col`: chamfers, number plate, downpipe clamps and shoe) and its
+   gadoshita lanterns (`chochin`); the torii (wedges, pillar rings, framed tablet, copper caps); the
+   truck ramp (lane lines, kerb, handrail on posts, lamps); the concourse (glazing bars, waist
+   rail, stair nosings, handrail posts); the `tokyo` entrance (tile joints, coping, handrails down
+   the well, glazing bars, base plates, sign cap); the lattice tower's feet (base plates, anchor
+   bolts, gussets). Differs from the plan: the trains (`jp-commuter`, `tokyo-metro`, `agt`) get no
+   close-level parts yet (no train has any); the overhead wires keep the middle level's (they are
+   thin already). Test: tests/tokyo-gfx.mjs (`gfx-tky-*` shots).
 
 Each phase: data, engine work, migration, test (tests/tokyo-packs.mjs, rows in tests/README.md,
 checking every zone builds the pack's types, lots match, the cap table holds, flags show), review

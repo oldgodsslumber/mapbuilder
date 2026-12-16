@@ -322,7 +322,11 @@ as the train that stops there. Where its pack builds one (Tokyo) it also has
 `building: { type, center, footprint, face, floorHeight, forecourt }` (a one-storey station building
 behind a platform at one end, its front `face` away from the line, its floor `floorHeight` metres
 up at the platforms' height, `forecourt` the paving from its front to the road or null) and
-`gates: [[x, y]]`, the ticket gate cabinets on the platform at its back door.
+`gates: [[x, y]]`, the ticket gate cabinets on the platform at its back door. Since save v74 a
+Tokyo station also has `concourse: { footprint, floorAbovePlatform, columns: [[x, y]], stairs:
+[{ top, bottom, width }] }`: a glazed concourse over the tracks (and over the station building),
+its floor `floorAbovePlatform` metres over the platforms, on columns standing on the platforms,
+with a stair up from each platform from `bottom` (at platform level) to `top` (at the floor).
 `rail.lineFences` `[{ rail, points, style, height }]` is the mesh fence a pack runs along both sides
 of its lines, open at crossings and stations. It is not in the top-level `fences`.
 

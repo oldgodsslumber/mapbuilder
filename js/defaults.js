@@ -2386,7 +2386,7 @@
     // its private railway (TOKYO_PACKS_PLAN.md phase 1b, rail.js Rail.spec): six-car painted commuter
     // trains on two narrow-gauge tracks on concrete sleepers, steel portals and wires over them, a
     // mesh fence along the bed, Japanese level crossings
-    transit: { commuter: 'jp-private', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small' },
+    transit: { entrance: 'tokyo', car: 'tokyo-metro', commuter: 'jp-private', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small', concourse: true },
   });
   const TKR = PF('tky-residential');
   // a little detached house: a paved front for one car nose-in (type.frontPad), a hand's width each side, a plain door
@@ -2478,7 +2478,7 @@
     shopLamps: 'suzuran',
     // the one streetcar line left (the Toden): a single 13 m car, cream with a coloured band;
     // a private line across it built as Residential's (rail.js Rail.spec)
-    transit: { streetcar: 'toden', commuter: 'jp-private', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small' },
+    transit: { entrance: 'tokyo', car: 'tokyo-metro', streetcar: 'toden', commuter: 'jp-commuter', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small', concourse: true },
   });
   const TKS = PF('tky-shitamachi');
   // a little house on a lane: no front yard to speak of, pots on the lane at the door
@@ -2558,7 +2558,7 @@
     poles: 'jp-concrete',
     // grey interlocking pavers with a yellow tactile strip
     sidewalks: 'pavers',
-    transit: { commuter: 'jp-private', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small' },
+    transit: { entrance: 'tokyo', car: 'tokyo-metro', commuter: 'jp-commuter', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small', concourse: true },
   });
   const TKE = PF('tky-ekimae');
   // a building to the street wall to wall, as every station-front block is
@@ -2637,7 +2637,7 @@
     // the cables are buried here: tall slim steel lamps down both sides, no poles or wires
     streetLamps: 'jp-tall',
     sidewalks: 'pavers',
-    transit: { commuter: 'jp-private', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small' },
+    transit: { entrance: 'tokyo', car: 'tokyo-metro', commuter: 'jp-commuter', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small', concourse: true },
   });
   const TKM = PF('tky-marunouchi');
   // a granite block to the street wall to wall, as every block on the old 31 m line is
@@ -2708,7 +2708,7 @@
     backFence: { share: 0.4, styles: [['block-wall', 2]] },
     garden: 'japanese',
     poles: 'jp-concrete',
-    transit: { commuter: 'jp-private', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small' },
+    transit: { entrance: 'tokyo', car: 'tokyo-metro', streetcar: 'agt', commuter: 'jp-commuter', tracks: 2, gauge: 1.067, sleepers: true, overhead: 'jp', lineFence: true, crossing: 'jp', viaduct: 'jp-rc', platform: 132, station: 'jp-station-small', concourse: true },
   });
   const TKB = PF('tky-bayside');
   // a machine shop wall to wall with its neighbours, its shutter open on the lane

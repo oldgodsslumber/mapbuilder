@@ -318,6 +318,9 @@
   //    keepOut: [poly] (where lots may not go: the platforms and building, with room round them)}
   // The building (biome.transit.station) stands behind one platform at the end nearer a road.
   Rail.STATION_BLD = { along: 8, across: 3.5 };
+  // a hashigami station's concourse (transit.concourse): half its length along the line, its floor
+  // over the platforms, the run of the stairs up to it
+  Rail.CONCOURSE = { along: 5, z: 6.8, run: 11 };
   // (cached per station until a road, track, station or zone changes: lot layout asks often)
   const layoutCache = new Map();
   D.on('op', (op) => { if (op.path !== 'lots' && op.path !== 'buildings') layoutCache.clear(); }); // (not on lots and buildings: lot layout writes those)
@@ -354,6 +357,18 @@
       out.keepOut.push(rect(e.a - B0.along - 2, e.a + B0.along + 2, e.o - sd * (B0.across + 2), e.o + sd * (B0.across + Math.max(2, fc + 1))));
       // four gate cabinets across the door, on the platform's back half
       for (let k = 0; k < 4; k++) { const q = W(e.a + (k - 1.5) * 1.1, sd * (off + width / 2 - 0.75)); out.gates.push({ x: q[0], y: q[1] }); }
+      // a Tokyo station's concourse over the tracks (transit.concourse, the hashigami station): a
+      // glazed bridge 10 m along the line from the far platform's outer edge over the building,
+      // `z` above the platforms, on columns on the platforms, a stair up to it from each platform
+      if (tr.concourse) {
+        const C = Rail.CONCOURSE, a0 = e.a - C.along, a1 = e.a + C.along;
+        out.concourse = {
+          footprint: rect(a0, a1, -sd * (off + width / 2), sd * (off + width / 2 + 0.2 + 2 * B0.across)), z: C.z,
+          columns: [1, -1].flatMap((sg) => [a0 + 0.6, a1 - 0.6].map((a) => W(a, sg * (off + width / 2 - 0.4)))),
+          // each stair runs along its platform's middle from the concourse's inner edge back into the platform
+          stairs: [1, -1].map((sg) => ({ top: W(e.a - e.end * C.along, sg * off), bottom: W(e.a - e.end * (C.along + C.run), sg * off), width: 1.8 })),
+        };
+      }
     }
     return out;
   }

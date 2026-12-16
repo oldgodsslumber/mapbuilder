@@ -410,15 +410,93 @@
         { id: 'ds-hnl-ht-tower', name: 'Clock tower', on: '', footprint: rect(-6, -12, 6, 0), floors: 10, floorHeight: 4.4, roof: 'pyramid', spire: 8, windowStyle: 'arched', facadeRules: [] },
       ],
     }),
+    // Tokyo landmarks (TOKYO_PACKS_PLAN.md phase 6): generic designs in the manner of the city's,
+    // copied from none, the big ones at 60-75% of true size.
+    // A lattice broadcast tower in the manner of the 1950s red-and-white steel towers: four legs
+    // splayed to footings 60 m apart, two glazed decks, an antenna mast, 250 m (75%).
+    Object.assign({}, base, {
+      id: 'd-tky-lattice-tower', name: 'Lattice broadcast tower', buildingType: 'landmark',
+      footprint: rect(-30, -30, 30, 30), frontSide: 0, floors: 1, floorHeight: 3, roof: 'flat', setback: 16,
+      structure: 'lattice-tower', towerHeight: 250, wallMaterial: 'metal-panel', wallColor: '#d8502a', facadeRules: [],
+    }),
+    // A great temple gate: a two-storey red gate with a great paper lantern in its passage (true
+    // size), the main hall behind it under a hip-and-gable roof and a five-storey pagoda beside
+    // the approach (the compound at about 60%).
+    Object.assign({}, base, {
+      id: 'd-tky-temple-gate', name: 'Great temple gate with a lantern', buildingType: 'landmark',
+      footprint: rect(-10.5, -4.5, 10.5, 4.5), frontSide: 0, floors: 1, floorHeight: 21, roof: 'flat', setback: 10,
+      structure: 'temple-gate', wallMaterial: 'jp-plaster-timber', wallColor: '#c8402a', trimColor: '#ece6d8', roofColor: '#3a3d42', roofMaterial: 'kawara', facadeRules: [],
+      sections: [
+        { id: 'ds-tky-tg-hall', name: 'Main hall', on: '', footprint: rect(-17, 34, 17, 58), floors: 1, floorHeight: 11, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'jp-plaster-timber', wallColor: '#c8402a', windowStyle: 'jp-lattice', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+        { id: 'ds-tky-tg-p1', name: 'Pagoda, first storey', on: '', footprint: rect(22, 14, 31, 23), floors: 1, floorHeight: 6.5, roof: 'hip', roofMaterial: 'kawara', wallMaterial: 'jp-plaster-timber', wallColor: '#c8402a', windowStyle: 'jp-lattice', facadeRules: [] },
+        { id: 'ds-tky-tg-p2', name: 'Pagoda, second storey', on: 'ds-tky-tg-p1', footprint: rect(22.6, 14.6, 30.4, 22.4), floors: 1, floorHeight: 5, roof: 'hip', roofMaterial: 'kawara', wallMaterial: 'jp-plaster-timber', wallColor: '#c8402a', windowStyle: 'jp-lattice', facadeRules: [] },
+        { id: 'ds-tky-tg-p3', name: 'Pagoda, third storey', on: 'ds-tky-tg-p2', footprint: rect(23.2, 15.2, 29.8, 21.8), floors: 1, floorHeight: 4.6, roof: 'hip', roofMaterial: 'kawara', wallMaterial: 'jp-plaster-timber', wallColor: '#c8402a', windowStyle: 'jp-lattice', facadeRules: [] },
+        { id: 'ds-tky-tg-p4', name: 'Pagoda, fourth storey', on: 'ds-tky-tg-p3', footprint: rect(23.8, 15.8, 29.2, 21.2), floors: 1, floorHeight: 4.2, roof: 'hip', roofMaterial: 'kawara', wallMaterial: 'jp-plaster-timber', wallColor: '#c8402a', windowStyle: 'jp-lattice', facadeRules: [] },
+        { id: 'ds-tky-tg-p5', name: 'Pagoda, top storey and spire', on: 'ds-tky-tg-p4', footprint: rect(24.4, 16.4, 28.6, 20.6), floors: 1, floorHeight: 3.8, roof: 'pyramid', roofMaterial: 'kawara', spire: 9, wallMaterial: 'jp-plaster-timber', wallColor: '#c8402a', windowStyle: 'jp-lattice', facadeRules: [] },
+      ],
+    }),
+    // A forest shrine: a great plain wooden torii at the head of the approach, the hall far behind
+    // it under a sweeping roof of green copper (about 60%).
+    Object.assign({}, base, {
+      id: 'd-tky-forest-shrine', name: 'Forest shrine', buildingType: 'landmark',
+      footprint: rect(-13, -8, 13, 8), frontSide: 0, floors: 1, floorHeight: 7, roof: 'irimoya', setback: 44,
+      wallMaterial: 'jp-cedar-board', wallColor: '#7a5a3e', trimColor: '#e8e2d2', roofColor: '#5f8a72', windowStyle: 'jp-lattice',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-tky-fs-torii', name: 'Great torii', on: '', footprint: rect(-8, -40, 8, -38), floors: 1, floorHeight: 12, roof: 'flat', structure: 'torii', wallColor: '#8a6a48', roofColor: '#6a5038', facadeRules: [] },
+        { id: 'ds-tky-fs-oratory', name: 'Oratory', on: '', footprint: rect(-8, -16, 8, -8), floors: 1, floorHeight: 5.5, roof: 'irimoya', wallMaterial: 'jp-cedar-board', wallColor: '#7a5a3e', roofColor: '#5f8a72', windowStyle: 'jp-lattice', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+      ],
+    }),
+    // A red-brick terminal station in the Renaissance-revival manner: a long brick front with white
+    // stone bands, a pavilion in the middle and domed pavilions at the ends (about 60%), generic.
+    Object.assign({}, base, {
+      id: 'd-tky-brick-station', name: 'Red-brick terminal station', buildingType: 'landmark',
+      footprint: rect(-56, -10, 56, 10), frontSide: 0, floors: 3, floorHeight: 5, roof: 'hip', roofMaterial: 'slate', setback: 24,
+      wallMaterial: 'brick', wallColor: '#a4503a', trimColor: '#ece4d0', roofColor: '#4a4f52', windowStyle: 'double-hung-1over1',
+      features: ['quoins'], facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-tky-bs-mid', name: 'Middle pavilion', on: '', footprint: rect(-9, -13, 9, 10), floors: 3, floorHeight: 5.6, roof: 'hip', roofMaterial: 'slate', features: ['quoins'], facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+        { id: 'ds-tky-bs-w', name: 'West domed pavilion', on: '', footprint: rect(-66, -13, -50, 13), floors: 3, floorHeight: 5.6, roof: 'flat', features: ['dome', 'quoins'], facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+        { id: 'ds-tky-bs-e', name: 'East domed pavilion', on: '', footprint: rect(50, -13, 66, 13), floors: 3, floorHeight: 5.6, roof: 'flat', features: ['dome', 'quoins'], facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }] },
+      ],
+    }),
+    // A castle corner: a battered dressed-stone base 12 m high with a white plastered two-storey
+    // turret (yagura) under hip-and-gable roofs on it. Draw the moat with the water tools.
+    Object.assign({}, base, {
+      id: 'd-tky-castle-moat', name: 'Castle wall and corner turret', buildingType: 'landmark',
+      footprint: rect(-16, -11, 16, 11), frontSide: 0, floors: 1, floorHeight: 12, roof: 'flat', setback: 8,
+      structure: 'ishigaki', wallMaterial: 'stone', wallColor: '#a49e92', facadeRules: [],
+      sections: [
+        { id: 'ds-tky-cm-yagura', name: 'Turret', on: 'main', footprint: rect(-9, -6, 9, 6), floors: 1, floorHeight: 4.6, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
+        { id: 'ds-tky-cm-yagura2', name: 'Turret, upper storey', on: 'ds-tky-cm-yagura', footprint: rect(-6, -4, 6, 4), floors: 1, floorHeight: 4.2, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
+      ],
+    }),
+    // A twin-tower government seat in the postmodern civic manner: a stone-grid podium and two
+    // towers rising from it, each stepping in to a crown, 180 m (75%).
+    Object.assign({}, base, {
+      id: 'd-tky-twin-towers', name: 'Twin-tower government seat', buildingType: 'landmark',
+      footprint: rect(-46, -24, 46, 24), frontSide: 0, floors: 7, floorHeight: 4.5, roof: 'flat', setback: 20,
+      wallMaterial: 'granite', wallColor: '#b8b2a6', trimColor: '#8a8d92', windowStyle: 'small-punched',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
+      sections: [
+        { id: 'ds-tky-tt-n', name: 'North tower', on: 'main', footprint: rect(-42, -16, -8, 16), floors: 26, floorHeight: 4, roof: 'flat', facadeRules: [] },
+        { id: 'ds-tky-tt-n2', name: 'North tower, upper stage', on: 'ds-tky-tt-n', footprint: rect(-38, -12, -12, 12), floors: 8, floorHeight: 4, roof: 'flat', facadeRules: [] },
+        { id: 'ds-tky-tt-n3', name: 'North tower, crown', on: 'ds-tky-tt-n2', footprint: rect(-33, -7, -17, 7), floors: 3, floorHeight: 4, roof: 'flat', facadeRules: [] },
+        { id: 'ds-tky-tt-s', name: 'South tower', on: 'main', footprint: rect(8, -16, 42, 16), floors: 26, floorHeight: 4, roof: 'flat', facadeRules: [] },
+        { id: 'ds-tky-tt-s2', name: 'South tower, upper stage', on: 'ds-tky-tt-s', footprint: rect(12, -12, 38, 12), floors: 8, floorHeight: 4, roof: 'flat', facadeRules: [] },
+        { id: 'ds-tky-tt-s3', name: 'South tower, crown', on: 'ds-tky-tt-s2', footprint: rect(17, -7, 33, 7), floors: 3, floorHeight: 4, roof: 'flat', facadeRules: [] },
+      ],
+    }),
   ];
   MB.defaults.westLandmarks = ['d-la-observatory', 'd-sf-ferry-terminal', 'd-sd-bell-tower', 'd-lv-resort-casino', 'd-hnl-harbor-tower'];
+  MB.defaults.tokyoLandmarks = ['d-tky-lattice-tower', 'd-tky-temple-gate', 'd-tky-forest-shrine', 'd-tky-brick-station', 'd-tky-castle-moat', 'd-tky-twin-towers'];
   // the landmark designs every map starts with (the others come with their packs' maps)
   MB.defaults.nycLandmarks = ['d-nyc-deco-spire', 'd-nyc-cathedral', 'd-nyc-terminal'];
   MB.defaults.chicagoLandmarks = ['d-chi-water-tower', 'd-chi-black-tower', 'd-chi-museum', 'd-chi-fieldhouse'];
   MB.defaults.nolaLandmarks = ['d-nola-cathedral', 'd-nola-colonial-hall'];
   MB.defaults.colonialLandmarks = ['d-nec-meeting-house', 'd-nec-town-hall'];
   MB.defaults.rebuiltLandmarks = ['d-town-water-tower', 'd-pnw-fire-lookout', 'd-dsw-mission', 'd-courthouse-square', 'd-rfl-grain-elevator', 'd-cnu-mill-clock-tower'];
-  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks, ...MB.defaults.westLandmarks];
+  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks, ...MB.defaults.westLandmarks, ...MB.defaults.tokyoLandmarks];
   MB.defaults.dcLandmarks = ['d-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
   MB.defaults.bostonLandmarks = ['d-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
 })();

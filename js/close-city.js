@@ -362,9 +362,337 @@
     }
   }
 
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco };
+
+  // ---- Japan (TOKYO_PACKS_PLAN.md phase 7) ----------------------------------------------------------
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const UP = [0, 0, 1];
+  // a kawara roof (view3d.js records each face as built, eave A-D, high edge B-C): the rolled tile
+  // lines up every slope a tile's width apart (265 mm) and the courses' steps across them, a round
+  // eave tile at each line's foot, the ridge's stack of flat tiles with a ridge-end tile (onigawara)
+  // standing at each end, and a hip ridge down every hip. Ryukyu tile: red with white mortar lines.
+  function kawara(m, o) {
+    const k = o.col, rib = o.ryukyu ? lin(0xe6e1d6) : shade(k, 1.18), step = shade(k, 0.86), ridgeK = o.ryukyu ? lin(0xe6e1d6) : shade(k, 0.78), oni = shade(k, 0.6);
+    const zs = o.faces.flatMap((f) => f.map((q) => q[2])), zMin = Math.min(...zs), zMax = Math.max(...zs);
+    const done = new Set(), once = (p, q) => {
+      const key = [Math.round((p[0] + q[0]) * 5), Math.round((p[1] + q[1]) * 5), Math.round((p[2] + q[2]) * 5)].join(':');
+      if (done.has(key)) return false;
+      done.add(key);
+      return true;
+    };
+    const pitch = o.ryukyu ? 0.3 : 0.265, course = o.ryukyu ? 0.27 : 0.235, sc = o.scale || 1; // (sc: a temple's big ridges)
+    for (const [A, B, C, D] of o.faces) {
+      const e = sub(D, A), W = Math.hypot(e[0], e[1], e[2]);
+      if (W < 0.4) continue;
+      const eu = e.map((v) => v / W);
+      let nf = unit(cross(e, sub(B, A)));
+      if (nf[2] < 0) nf = neg(nf);
+      let sv = unit(cross(nf, eu));
+      if (dot(sv, sub(B, A)) < 0) sv = neg(sv);
+      const h = dot(sub(B, A), sv), bu = dot(sub(B, A), eu), cu = dot(sub(C, A), eu);
+      if (h < 0.3 || nf[2] < 0.2) continue;
+      const at = (u, v, lift) => add(add(add(A, eu, u), sv, v), nf, lift);
+      const lo = (v) => (bu > 0.05 ? (bu * v) / h : 0), hi = (v) => (cu < W - 0.05 ? W - ((W - cu) * v) / h : W);
+      const eave = Math.abs(A[2] - zMin) < 0.06 && Math.abs(D[2] - zMin) < 0.06;
+      // the tile lines, each up to the ridge or to where a hip cuts it off
+      for (let u = pitch / 2; u < W - pitch * 0.3; u += pitch) {
+        let vmax = h;
+        if (bu > 0.05 && u < bu) vmax = Math.min(vmax, (h * u) / bu);
+        if (cu < W - 0.05 && u > cu) vmax = Math.min(vmax, (h * (W - u)) / (W - cu));
+        if (vmax < 0.15) continue;
+        bar(m, at(u, 0, 0.035), at(u, vmax, 0.035), nf, o.ryukyu ? 0.035 : 0.05, 0.035, rib);
+        if (eave) obox(m, at(u, -0.01, 0.035), eu, 0.075, nf, 0.06, sv, 0.025, oni); // its round eave tile's face
+      }
+      // the courses: a small step across the slope at each row of tiles
+      for (let v = course; v < h - 0.1; v += course) {
+        const u0 = lo(v), u1 = hi(v);
+        if (u1 - u0 > 0.2) bar(m, at(u0, v, 0.008), at(u1, v, 0.008), nf, 0.01, 0.012, step);
+      }
+      // the ridge along the top edge
+      const L = Math.hypot(C[0] - B[0], C[1] - B[1]);
+      if (L > 0.3 && Math.abs(B[2] - zMax) < 0.06 && Math.abs(C[2] - zMax) < 0.06 && once(B, C)) {
+        const ax = unit([C[0] - B[0], C[1] - B[1], 0]), ac = [-ax[1], ax[0], 0], mid = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2, zMax];
+        obox(m, add(mid, UP, 0.12 * sc), ax, L / 2 + 0.12 * sc, ac, 0.17 * sc, UP, 0.14 * sc, ridgeK); // the stacked flat tiles
+        obox(m, add(mid, UP, 0.3 * sc), ax, L / 2 + 0.1 * sc, ac, 0.1 * sc, UP, 0.05 * sc, shade(ridgeK, 1.1)); // the round cap tiles
+        for (const s of [-1, 1]) {
+          const end = add(mid, ax, s * (L / 2 + 0.16 * sc));
+          if (!o.ryukyu) obox(m, add(end, UP, 0.26 * sc), ax, 0.06 * sc, ac, 0.24 * sc, UP, 0.3 * sc, oni); // the ridge-end tile
+          obox(m, add(end, UP, 0.12 * sc), ax, 0.04 * sc, ac, 0.19 * sc, UP, 0.16 * sc, oni);
+        }
+      }
+      // a hip ridge down each side edge that leans in (a hip, not a gable's rake)
+      for (const [p, q, lean] of [[A, B, bu], [D, C, W - cu]]) {
+        if (lean < 0.3 || !once(p, q)) continue;
+        bar(m, add(p, nf, 0.1 * sc), add(q, nf, 0.1 * sc), nf, 0.12 * sc, 0.1 * sc, ridgeK);
+        if (!o.ryukyu && eave) obox(m, add(add(p, nf, 0.2 * sc), UP, 0.08 * sc), unit(sub(q, p)), 0.05 * sc, unit(cross(unit(sub(q, p)), UP)), 0.15 * sc, UP, 0.18 * sc, oni);
+      }
+    }
+  }
+  // a torii's fittings (view3d.js toriiGeo; its frame c, u, sizes as built): the wedges through the
+  // nuki outside each pillar, black rings where the pillars meet the shimaki, the framed tablet
+  // between nuki and shimaki, copper caps on the kasagi's swept-up ends
+  function torii(m, o) {
+    const u = [o.u[0], o.u[1], 0], v = [-o.u[1], o.u[0], 0], k = o.col, blk = lin(0x1e1e1e), gold = lin(0xc8a040), cu = lin(0x5a8a78);
+    const P = (a, b, z) => [o.c[0] + u[0] * a + v[0] * b, o.c[1] + u[1] * a + v[1] * b, z];
+    for (const s of [-1, 1]) {
+      obox(m, P(s * (o.span + o.rad * 1.5), 0, o.nz), u, o.rad * 0.18, UP, o.H * 0.03, v, o.rad * 0.7, shade(k, 0.75)); // a wedge
+      const p = P(s * o.span, 0, 0);
+      cyl(m, p[0], p[1], o.z0 + o.H * 0.835, o.z0 + o.H * 0.85, o.rad * 1.05, 14, blk); // the pillar's top ring
+      obox(m, P(s * o.L, 0, o.zk + o.sweep + o.th * 0.2), u, 0.05, UP, o.th * 0.75, v, o.rad * 2.1, cu); // the kasagi's end cap
+    }
+    const zt0 = o.nz + o.H * 0.035, zt1 = o.z0 + o.H * 0.865 - o.H * 0.03, zc = (zt0 + zt1) / 2, hh = (zt1 - zt0) * 0.42, hw = Math.max(o.rad * 1.4, hh * 0.62);
+    obox(m, P(0, 0, zc), u, hw, UP, hh, v, o.rad * 0.5, blk); // the tablet
+    for (const s of [-1, 1]) {
+      const fn = [v[0] * s, v[1] * s, 0], f0 = (a, z) => add(P(a, 0, z), fn, o.rad * 0.52);
+      for (const z of [zc - hh, zc + hh]) bar(m, f0(-hw, z), f0(hw, z), fn, 0.03 * o.rad * 4, 0.012, gold);
+      for (const a of [-hw, hw]) bar(m, f0(a, zc - hh), f0(a, zc + hh), fn, 0.03 * o.rad * 4, 0.012, gold);
+    }
+  }
+  // a vending machine (view3d.js vendingMachines; o at its front face, t along, n out): the sample
+  // cans in three rows over the selection buttons, the coin slot, note slot and return lever, the
+  // drop's flap and handle, a kick plate, a light band across the top
+  function vending(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], z = o.z;
+    const at = (u, d, zz) => [o.x + t[0] * u + n[0] * d, o.y + t[1] * u + n[1] * d, z + zz];
+    const CAN = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0xf0eee8, 0x3a8a4a, 0x2a2c30, 0xe8742a, 0x8a5ad8].map(lin), btn = lin(0x2a8ad8), lit = lin(0xf4f2ea);
+    for (let row = 0; row < 3; row++) {
+      const zr = 1.07 + row * 0.24;
+      for (let j = 0; j < 8; j++) {
+        const u = -0.4 + j * 0.0985, c = at(u, 0.045, zr + 0.06), kk = CAN[Math.floor(hash(o.x + j, o.y + row, o.i || 0) * CAN.length)];
+        obox(m, c, n, 0.018, t, 0.026, UP, 0.055, kk); // a sample can behind the glass
+        obox(m, at(u, 0.04, zr - 0.035), t, 0.018, UP, 0.012, n, 0.008, j % 3 ? btn : lit); // its button
+      }
+    }
+    obox(m, at(0.3, 0.03, 0.95), t, 0.07, UP, 0.14, n, 0.012, lin(0xa8acb0)); // the coin and note panel
+    obox(m, at(0.3, 0.045, 1.02), t, 0.035, UP, 0.006, n, 0.006, lin(0x101112)); // the coin slot
+    obox(m, at(0.3, 0.045, 0.92), t, 0.05, UP, 0.004, n, 0.006, lin(0x101112)); // the note slot
+    obox(m, at(0.3, 0.05, 0.84), t, 0.02, UP, 0.02, n, 0.01, lin(0xc8ccd0)); // the return lever
+    obox(m, at(-0.05, 0.02, 0.36), t, 0.34, UP, 0.012, n, 0.015, lin(0x8a8e92)); // the drop's handle bar
+    obox(m, at(0, 0.008, 0.07), t, 0.49, UP, 0.07, n, 0.01, lin(0x2a2c30)); // kick plate
+    obox(m, at(0, 0.008, 1.76), t, 0.47, UP, 0.045, n, 0.01, lit); // light band
+    for (const s of [-1, 1]) obox(m, at(s * 0.47, 0.01, 1.38), t, 0.012, UP, 0.44, n, 0.01, shade(o.col, 0.8)); // the display door's frame
+  }
+  // a tall standing sign (view3d.js 'tate-kanban'; board from a, near the wall, out to b, z0..z1,
+  // its faces along t): a steel angle frame round both faces, a divider between tenants' panels,
+  // three gooseneck lamps over each face, the stays back to the wall
+  function kanban(m, o) {
+    const t = [o.t[0], o.t[1], 0], steel = lin(0x34373b), lamp = lin(0xd8dbde);
+    const ax = unit([o.b[0] - o.a[0], o.b[1] - o.a[1], 0]), W = Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]);
+    for (const s of [-1, 1]) {
+      const P = (f, z) => [o.a[0] + ax[0] * W * f + t[0] * s * 0.095, o.a[1] + ax[1] * W * f + t[1] * s * 0.095, z];
+      const fn = [t[0] * s, t[1] * s, 0];
+      for (const z of [o.z0, o.z1]) bar(m, P(0, z), P(1, z), fn, 0.025, 0.012, steel);
+      for (const f of [0, 1]) bar(m, P(f, o.z0), P(f, o.z1), fn, 0.025, 0.012, steel);
+      for (let j = 1; j < o.panels; j++) { const z = o.z0 + ((o.z1 - o.z0) * j) / o.panels; bar(m, P(0, z), P(1, z), fn, 0.012, 0.01, steel); }
+      for (const f of [0.2, 0.5, 0.8]) {
+        const b0 = P(f, o.z1 + 0.1), b1 = add(b0, UP, 0.25), b2 = add(b1, fn, 0.38);
+        bar(m, b0, b1, ax, 0.012, 0.012, steel);
+        bar(m, b1, b2, ax, 0.012, 0.012, steel);
+        obox(m, add(b2, UP, -0.05), fn, 0.06, ax, 0.09, UP, 0.04, lamp); // its lamp's shade
+      }
+    }
+    const w = [o.wall[0], o.wall[1]];
+    for (const z of [o.z0 + 0.3, o.z1 - 0.3]) bar(m, [w[0], w[1], z + 0.9], [o.b[0], o.b[1], z], t, 0.015, 0.015, steel); // a stay
+  }
+  // a sign box on a floor (view3d.js 'floor-signs'): a lip round its face and two lamps over it
+  function floorsign(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], steel = lin(0x3a3d42), hw = o.w / 2;
+    const at = (u, d, zz) => [o.x + t[0] * u + n[0] * d, o.y + t[1] * u + n[1] * d, o.z + zz];
+    for (const zz of [-0.36, 0.36]) bar(m, at(-hw, 0, zz), at(hw, 0, zz), n, 0.018, 0.02, steel);
+    for (const u of [-hw, hw]) bar(m, at(u, 0, -0.36), at(u, 0, 0.36), n, 0.018, 0.02, steel);
+    for (const u of [-hw * 0.5, hw * 0.5]) {
+      bar(m, at(u, -0.02, 0.4), at(u, 0.3, 0.55), t, 0.01, 0.01, steel);
+      obox(m, at(u, 0.32, 0.52), n, 0.05, t, 0.07, UP, 0.03, lin(0xd8dbde));
+    }
+  }
+  // a rigid-frame viaduct's column (view3d.js jpViaduct; o at its middle, n out from the deck's
+  // centre line, w its half width): a chamfer down each corner, a white number plate facing out,
+  // and on the downpipe side its clamps every 1.5 m and a shoe turning out at the foot
+  function viaCol(m, o) {
+    const n = [o.n[0], o.n[1], 0], t = [-o.n[1], o.n[0], 0], k = lin(0xb5b1a8), w = o.w;
+    const at = (a, b, z) => [o.x + n[0] * a + t[0] * b, o.y + n[1] * a + t[1] * b, z];
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const c0 = at(a * w, b * w, o.g + 0.3), c1 = at(a * w, b * w, o.top), d = unit([n[0] * a + t[0] * b, n[1] * a + t[1] * b, 0]);
+      bar(m, c0, c1, d, 0.035, 0.012, shade(k, 1.08)); // a chamfer
+    }
+    obox(m, at(w + 0.006, -0.2, o.g + 2.6), n, 0.006, t, 0.16, UP, 0.11, lin(0xf0efe8)); // the number plate
+    obox(m, at(w + 0.012, -0.2, o.g + 2.6), n, 0.004, t, 0.1, UP, 0.025, lin(0x2a3a6a)); // its number
+    if (!o.pipe) return;
+    const px = w + 0.07; // the downpipe stands off the column's outer face
+    for (let z = o.g + 1.2; z < o.top - 0.4; z += 1.5) obox(m, at(px - 0.02, 0, z), n, 0.1, t, 0.09, UP, 0.025, lin(0x6a6e72)); // a clamp
+    obox(m, at(px + 0.12, 0, o.g + 0.42), n, 0.2, t, 0.075, UP, 0.075, lin(0x8a8e92)); // the shoe at its foot, turned out
+  }
+  // a logistics hub's truck ramp (view3d.js truckRamp: a helix round a core, a turn a floor): a
+  // dashed white line down the middle of the deck, a yellow line along the outer edge, a kerb at
+  // the core, a steel handrail on posts on the parapet, a lamp on the core wall each quarter turn
+  function truckRamp(m, o) {
+    const n = 28, N = o.turns * n, rm = (o.r0 + o.R) / 2, white = lin(0xeeeee8), yel = lin(0xe3b81c), steel = lin(0x8e9297), kerb = lin(0xb8b5ae);
+    const P = (a, rr, z) => [o.x + rr * Math.cos(a), o.y - rr * Math.sin(a), z];
+    const zAt = (i) => o.z0 + 0.3 + ((o.H - 0.3) * i) / N;
+    for (let i = 0; i < N; i++) {
+      const a0 = (i / n) * 2 * Math.PI, a1 = ((i + 1) / n) * 2 * Math.PI, za = zAt(i), zb = zAt(i + 1);
+      if (i % 2 === 0) bar(m, P(a0, rm, za + 0.012), P((a0 + a1) / 2, rm, (za + zb) / 2 + 0.012), UP, 0.06, 0.006, white); // the centre dash
+      bar(m, P(a0, o.R - 0.5, za + 0.012), P(a1, o.R - 0.5, zb + 0.012), UP, 0.05, 0.006, yel); // the edge line
+      bar(m, P(a0, o.r0 + 0.18, za + 0.08), P(a1, o.r0 + 0.18, zb + 0.08), UP, 0.18, 0.08, kerb); // the kerb at the core
+      bar(m, P(a0, o.R - 0.12, za + o.par + 0.42), P(a1, o.R - 0.12, zb + o.par + 0.42), UP, 0.025, 0.025, steel); // the handrail
+      if (i % 2 === 0) bar(m, P(a0, o.R - 0.12, za + o.par), P(a0, o.R - 0.12, za + o.par + 0.42), [Math.cos(a0), -Math.sin(a0), 0], 0.02, 0.02, steel); // a post
+      if (i % 7 === 0) {
+        const c = P(a0, o.r0 + 0.06, za + 3.2), r = [Math.cos(a0), -Math.sin(a0), 0];
+        obox(m, c, r, 0.06, [-r[1], r[0], 0], 0.25, UP, 0.06, lin(0xdcdcd6)); // a lamp on the core wall
+      }
+    }
+  }
+  // a station's concourse bridge (view3d.js concourse): glazing bars round its glass band and a
+  // rail across them at waist height, yellow nosings on every step of its stairs, the handrails'
+  // posts
+  function concourse(m, o) {
+    const fp = o.fp, steel = lin(0x6f7378), yel = lin(0xe3b81c), cx = o.x, cy = o.y;
+    for (let i = 0; i < 4; i++) {
+      const a = fp[i], b = fp[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 0.5) continue;
+      const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L, 0];
+      let nn = [t[1], -t[0], 0];
+      if (((a[0] + b[0]) / 2 - cx) * nn[0] + ((a[1] + b[1]) / 2 - cy) * nn[1] < 0) nn = neg(nn);
+      const at = (u, z) => [a[0] + t[0] * u + nn[0] * 0.07, a[1] + t[1] * u + nn[1] * 0.07, z];
+      const k = Math.max(1, Math.round(L / 1.5));
+      for (let j = 0; j <= k; j++) bar(m, at((L * j) / k, o.zc), at((L * j) / k, o.zc + 2.6), nn, 0.03, 0.03, steel); // a glazing bar
+      bar(m, at(0, o.zc + 1.05), at(L, o.zc + 1.05), nn, 0.025, 0.03, steel); // the rail across
+    }
+    for (const st of o.stairs) {
+      const dx = st.top[0] - st.bottom[0], dy = st.top[1] - st.bottom[1], run = Math.hypot(dx, dy) || 1, ns = Math.max(8, Math.round(o.rise / 0.17)), w = st.width / 2;
+      const px = -dy / run, py = dx / run;
+      for (let k = 0; k < ns; k++) {
+        const f = k / ns, x = st.bottom[0] + dx * f, y = st.bottom[1] + dy * f, z = o.z + (o.rise * (k + 1)) / ns + 0.004;
+        bar(m, [x - px * (w - 0.05), y - py * (w - 0.05), z], [x + px * (w - 0.05), y + py * (w - 0.05), z], UP, 0.025, 0.004, yel); // a nosing
+      }
+      for (const sg of [1, -1]) for (let f = 0; f <= 1.001; f += 0.2) {
+        const x = st.bottom[0] + dx * f + px * (w + 0.05) * sg, y = st.bottom[1] + dy * f + py * (w + 0.05) * sg, z = o.z + o.rise * f;
+        bar(m, [x, y, z], [x, y, z + 1.0], [dx / run, dy / run, 0], 0.02, 0.02, steel); // a handrail post
+      }
+    }
+  }
+  // a Tokyo subway entrance (view3d.js stationEntrance 'tokyo'; o at the stair's middle, t along it,
+  // n across): tile joints and a stone coping on the parapets, a handrail down each side of the
+  // well, glazing bars and base plates on the canopy, a cap and collar on the cube sign
+  function entranceTokyo(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], z = o.z, joint = lin(0x8a857c), cope = lin(0xd2cec4), steel = lin(0x8e9297), dark = lin(0x5a5e62);
+    const P = (u, v, h) => [o.x + t[0] * u + n[0] * v, o.y + t[1] * u + n[1] * v, z + h];
+    for (const v of [-1, 1]) {
+      obox(m, P(0, v, 1.02), t, 2.56, n, 0.17, UP, 0.025, cope); // the coping
+      for (const f of [-1, 1]) {
+        const vv = v + f * 0.142, fn = [n[0] * f, n[1] * f, 0];
+        for (let u = -2.4; u <= 2.41; u += 0.3) bar(m, P(u, vv, 0.02), P(u, vv, 0.99), fn, 0.006, 0.003, joint, true);
+        for (const h of [0.33, 0.66]) bar(m, P(-2.5, vv, h), P(2.5, vv, h), fn, 0.006, 0.003, joint, true);
+      }
+      bar(m, P(-2.3, v * 0.8, 0.9), P(2.3, v * 0.8, 0.25), n, 0.025, 0.025, steel); // the handrail down the well
+      for (const u of [-2.3, 0, 2.3]) bar(m, P(u, v * 0.86, 0.9 - ((u + 2.3) / 4.6) * 0.65), P(u, v * 0.8, 0.9 - ((u + 2.3) / 4.6) * 0.65), UP, 0.02, 0.02, steel); // its brackets
+    }
+    for (let u = -1.8; u <= 1.81; u += 0.9) bar(m, P(u, -1.3, 2.8), P(u, 1.3, 2.8), UP, 0.025, 0.012, steel); // a glazing bar
+    bar(m, P(-2.75, 0, 2.8), P(2.75, 0, 2.8), UP, 0.025, 0.012, steel);
+    for (const u of [-2.3, 2.3]) for (const v of [-1.02, 1.02]) obox(m, P(u, v, 0.012), t, 0.12, n, 0.12, UP, 0.012, dark); // a post's base plate
+    const s = o.sign;
+    obox(m, [s[0], s[1], z + 3.63], t, 0.38, n, 0.38, UP, 0.02, steel); // the cube's cap
+    cyl(m, s[0], s[1], z + 2.8, z + 2.92, 0.09, 8, steel); // the collar under it
+  }
+  // a lattice tower's leg foot (view3d.js latticeTowerGeo; o on its footing's top, up along the
+  // leg): a steel base plate with anchor bolts round it, four gusset plates bracing the leg
+  function latticeFoot(m, o) {
+    const e1 = [Math.cos(o.rot), Math.sin(o.rot), 0], e2 = [-e1[1], e1[0], 0], steel = lin(0x4a4d52), k = o.col;
+    obox(m, [o.x, o.y, o.z + 0.03], e1, 1.0, e2, 1.0, UP, 0.03, steel); // the base plate
+    for (const a of [-0.8, 0, 0.8]) for (const b of [-0.8, 0, 0.8]) {
+      if (!a && !b) continue;
+      const c = add(add([o.x, o.y, o.z], e1, a), e2, b);
+      lathe(m, c[0], c[1], [[o.z + 0.06, 0.07], [o.z + 0.1, 0.07], [o.z + 0.1, 0.035], [o.z + 0.2, 0.035]], 6, steel); // an anchor bolt
+    }
+    const L = unit(o.up), foot = [o.x, o.y, o.z + 0.06];
+    for (const e of [e1, e2, neg(e1), neg(e2)]) {
+      const c = add(add(foot, L, 0.5), e, 0.55);
+      obox(m, c, e, 0.3, L, 0.5, unit(cross(e, L)), 0.025, k); // a gusset
+    }
+  }
+  // a red paper lantern (chochin) hung at a gadoshita izakaya's door: a round body with its rings
+  // (the middle level's box inside it), black caps, a hook to the wall
+  function chochin(m, o) {
+    const red = lin(0xc8302a), blk = lin(0x1a1b1d), z = o.z;
+    cyl(m, o.x, o.y, z - 0.31, z - 0.26, 0.26, 12, blk);
+    lathe(m, o.x, o.y, [[z - 0.26, 0.255], [z - 0.13, 0.295], [z + 0.13, 0.295], [z + 0.26, 0.255]], 12, red);
+    for (const zz of [-0.2, -0.1, 0, 0.1, 0.2]) cyl(m, o.x, o.y, z + zz - 0.006, z + zz + 0.006, zz === 0 ? 0.3 : Math.abs(zz) > 0.15 ? 0.272 : 0.293, 12, shade(red, 0.8));
+    cyl(m, o.x, o.y, z + 0.26, z + 0.31, 0.26, 12, blk);
+    bar(m, [o.x, o.y, z + 0.31], [o.x - o.n[0] * 0.15, o.y - o.n[1] * 0.15, z + 0.45], [-o.n[1], o.n[0], 0], 0.008, 0.008, blk);
+  }
+  // a Japanese concrete pole's fittings (view3d.js jpPole draws the shaft, arms, cans and lamp):
+  // step bolts up the shaft from 2 m, porcelain insulators on the arms, the arms' braces, the
+  // transformer cans' bushings, leads and cutouts, the telecom closure, the lamp arm's clamp
+  function jpPole(m, p, z) {
+    const n = [p.nx, p.ny, 0], al = [-p.ny, p.nx, 0], steel = lin(0x7f8388), por = lin(0xe9e9e4);
+    const at = (a, b, zz) => [p.x + n[0] * a + al[0] * b, p.y + n[1] * a + al[1] * b, z + zz];
+    for (let j = 0, zz = 2.0; zz < 11.2; zz += 0.45, j++) {
+      const s = j % 2 ? 1 : -1, r = zz < 6.5 ? 0.17 : 0.135;
+      bar(m, at(0, s * r, zz), at(0, s * (r + 0.2), zz), UP, 0.012, 0.012, steel); // a step bolt
+    }
+    for (const h of [12.1, 11.6]) {
+      for (const o of [-0.72, 0, 0.72]) {
+        const c = at(o, 0, h + 0.05);
+        lathe(m, c[0], c[1], [[c[2], 0.03], [c[2] + 0.03, 0.07], [c[2] + 0.06, 0.04], [c[2] + 0.09, 0.07], [c[2] + 0.12, 0.04], [c[2] + 0.17, 0.035]], 8, por);
+      }
+      for (const s of [-1, 1]) bar(m, at(0, 0, h - 0.55), at(s * 0.6, 0, h - 0.04), al, 0.018, 0.015, steel); // a brace
+    }
+    if (p.i % 4 === 1) {
+      for (const o of [-0.45, 0.45]) {
+        const c = at(-0.5, o, 10.9);
+        for (const q of [-0.1, 0.1]) {
+          const b = [c[0] + al[0] * q, c[1] + al[1] * q, c[2]];
+          lathe(m, b[0], b[1], [[b[2], 0.035], [b[2] + 0.04, 0.05], [b[2] + 0.08, 0.035], [b[2] + 0.12, 0.045], [b[2] + 0.17, 0.02]], 6, por); // a bushing
+          bar(m, add(b, UP, 0.17), at(-0.25 + q, o * 0.3, 11.55), n, 0.008, 0.008, lin(0x1d1e20)); // its lead up to the arm
+        }
+      }
+      for (const o of [-0.3, 0.3]) obox(m, at(o, 0, 11.35), UP, 0.14, n, 0.03, al, 0.03, lin(0xd8d6cf)); // a cutout switch
+    }
+    const tc = at(0.0, 0.32, 7.15);
+    lathe(m, tc[0], tc[1], [[tc[2] - 0.3, 0.001], [tc[2] - 0.28, 0.09], [tc[2] + 0.28, 0.09], [tc[2] + 0.3, 0.001]], 8, lin(0x3a3c3e)); // the telecom closure
+    cyl(m, p.x, p.y, z + 2.06, z + 2.12, 0.19, 8, lin(0x2a2b2d)); // the sleeve's top band
+    if (p.lamp) {
+      cyl(m, p.x, p.y, z + 6.5, z + 6.72, 0.165, 8, steel); // the lamp arm's clamp band
+      const e = at(1.4, 0, 6.6);
+      obox(m, add(e, UP, 0.06), n, 0.05, al, 0.04, UP, 0.03, lin(0x2a2b2d)); // its photocell
+    }
+  }
+  // a level crossing's fittings (rail.js crossingLayout; view3d.js levelCrossings draws the posts,
+  // boards, lamps, arms and signs): round hoods over the red lamps and rims round their lenses, the
+  // bell's dome, the X's centre plate, each arm's pivot hub, counterweight and reflectors
+  function crossing(m, L, ground) {
+    if (L.style !== 'jp') return 0;
+    const blk = lin(0x1b1c1e), red = lin(0xd42a1f), yel = lin(0xe5bd1c);
+    for (const pt of L.posts) {
+      const g = ground(pt.x, pt.y), f = [pt.face[0], pt.face[1], 0], hx = [-pt.face[1], pt.face[0], 0];
+      const at = (u, o, zz) => [pt.x + hx[0] * u + f[0] * o, pt.y + hx[1] * u + f[1] * o, g + zz];
+      for (const o of [0.1, -0.1]) {
+        const s = Math.sign(o), fn = [f[0] * s, f[1] * s, 0];
+        for (const u of [-0.3, 0.3]) {
+          const c = at(u, o + s * 0.08, 2.55);
+          curve(m, c, hx, fn, arc(0, 0, 0.09, 0, Math.PI, 6), 0.008, 0.05, blk); // the hood
+          curve(m, at(u, o + s * 0.055, 2.55), hx, fn, arc(0, 0, 0.07, 0, Math.PI * 2, 10), 0.008, 0.006, shade(red, 0.55)); // the lens rim
+        }
+      }
+      const b = at(0, 0, 3.8);
+      lathe(m, b[0], b[1], [[b[2] - 0.08, 0.1], [b[2], 0.1], [b[2] + 0.08, 0.06], [b[2] + 0.1, 0.001]], 10, blk); // the bell's dome
+      obox(m, at(0, 0.15, 3.15), f, 0.012, hx, 0.06, UP, 0.06, blk); // the X's centre plate
+    }
+    for (const a of L.arms) {
+      const g = ground(a.x, a.y), d = [a.dir[0], a.dir[1], 0], s = [-a.dir[1], a.dir[0], 0];
+      obox(m, [a.x, a.y, g + 1.1], s, 0.3, d, 0.09, UP, 0.09, shade(blk, 1.4)); // the pivot hub
+      obox(m, [a.x - d[0] * 0.05 + s[0] * 0.3, a.y - d[1] * 0.05 + s[1] * 0.3, g + 0.95], s, 0.06, d, 0.22, UP, 0.12, blk); // the counterweight
+      for (const fz of [0.3, 0.6, 0.9]) obox(m, [a.x + s[0] * 0.07, a.y + s[1] * 0.07, g + 1.1 + a.length * fz], s, 0.012, d, 0.04, UP, 0.04, red); // a reflector
+      obox(m, [a.x, a.y, g + 1.1 + a.length + 0.03], d, 0.07, s, 0.07, UP, 0.03, yel); // the tip cap
+    }
+    return L.posts.length;
+  }
+
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, vending, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
-  const FINE = { lace: 50, rail: 50, shutter: 40, bay: 60 };
+  const FINE = { lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come
   // with CC.buildHigh, by their distance from the camera itself, so they show when you fly by them
   const HIGH = { deco: true };
@@ -407,14 +735,26 @@
         for (const p of F.polesOn(seg)) {
           if (Math.hypot(p.x - x, p.y - y) > R) continue;
           const z = H.meshGroundAt(p.x, p.y);
-          if (p.post) { lamp(m, p, z); count('lamp-' + p.post); }
+          if (p.jp) { jpPole(m, p, z); count('pole-jp'); }
+          else if (p.post) { lamp(m, p, z); count('lamp-' + p.post); }
           else if (p.wires) { pole(m, p, z); count('pole'); }
         }
+      }
+    }
+    // level crossings' fittings (Japanese style)
+    const Rl = MB.rail;
+    if (Rl && Rl.crossings && Rl.crossingLayout) {
+      const ground = (px, py) => (MB.surfaces && MB.surfaces.standAt ? MB.surfaces.standAt(px, py) : H.meshGroundAt(px, py));
+      for (const c of Rl.crossings()) {
+        if (c.kind !== 'level') continue;
+        const L = Rl.crossingLayout(c);
+        if (!L || Math.hypot(L.x - x, L.y - y) > R) continue;
+        if (crossing(m, L, ground)) count('crossing-jp');
       }
     }
     st.tris = m.count;
     return geometry(THREE, m);
   };
   CC.stats = null; // what the last build drew: {tris, lace, rail, column, shutter, pilaster, 'lamp-gas', pole, ...}
-  CC._test = { lace, rail, column, shutter, pilaster, deco, lamp, pole, Mesh };
+  CC._test = { lace, rail, column, shutter, pilaster, deco, lamp, pole, Mesh, kawara, vending, kanban, floorsign, chochin, torii, viaCol, truckRamp, concourse, entranceTokyo, latticeFoot, jpPole, crossing };
 })();

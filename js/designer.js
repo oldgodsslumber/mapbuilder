@@ -1304,6 +1304,14 @@
         ] : p.structure === 'lookout' ? [
           row('Height', ui.num(p.towerHeight || 22, { min: 10, max: 40, step: 0.5, title: 'From the ground to the top of the cab\'s roof' }, (v) => v != null && updPart({ towerHeight: U.clamp(v, 10, 40) })), 'metres'),
           h('div', { class: 'note' }, 'A fire lookout: a glassed cab with a catwalk round it and a pyramid roof, on four timber legs splayed in under it, braced every few metres. The outline sets how wide the legs stand; its walls\' colour paints the timber, its trim the cab, its roof colour the roof.'),
+        ] : p.structure === 'lattice-tower' ? [
+          row('Height', ui.num(p.towerHeight || 160, { min: 60, max: 260, step: 1, title: 'From the ground to the tip of the antenna' }, (v) => v != null && updPart({ towerHeight: U.clamp(v, 60, 260) })), 'metres'),
+          h('div', { class: 'note' }, 'A steel lattice broadcast tower: four legs splayed out to concrete footings, tapering as it rises, two glazed observation decks and an antenna mast, painted in bands of red and white. The outline sets how wide the legs stand.'),
+        ] : p.structure === 'torii' || p.structure === 'temple-gate' || p.structure === 'ishigaki' ? [
+          row('Height', ui.num(p.floorHeight || (p.structure === 'temple-gate' ? 20 : 10), { min: p.structure === 'temple-gate' ? 10 : 2, max: p.structure === 'temple-gate' ? 28 : p.structure === 'torii' ? 20 : 24, step: 0.5, title: 'From the ground to the top' }, (v) => v != null && updPart({ floorHeight: v })), 'metres'),
+          h('div', { class: 'note' }, p.structure === 'torii' ? 'A torii: two round pillars, a tie beam through them and a heavy top lintel curving up at its ends. The outline\'s long side is its width; its walls\' colour paints the timber (red, or plain wood), its roof colour the lintel\'s top.'
+            : p.structure === 'temple-gate' ? 'A two-storey temple gate: red columns, an open passage through its middle bay with a great red paper lantern hung in it, a roof over the ground storey, an upper storey with a balcony and a deep tiled roof. The outline\'s long side is its front.'
+              : 'A castle\'s stone base: dressed stone walls battered in a concave curve, flared at the foot and steep at the top, a flat top to stand a turret on (a section on the main part).'),
         ] : p.structure === 'colonnade' ? [
           row('Height', ui.num(p.colonnadeHeight || 14, { min: 6, max: 30, step: 0.5, title: 'From the ground to the top of the attic' }, (v) => v != null && updPart({ colonnadeHeight: U.clamp(v, 6, 30) })), 'metres'),
           h('div', { class: 'note' }, 'A stepped podium the size of the outline with round columns all round its edge, an entablature and an attic on them, open between the columns. Draw a section inside it for the room the columns stand round.'),

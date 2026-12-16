@@ -1210,7 +1210,7 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
@@ -1221,6 +1221,12 @@
     else if (part.structure === 'colonnade') o.height = U.clamp(part.colonnadeHeight || 14, 6, 30);
     else if (part.structure === 'water-tower') o.height = U.clamp(part.tankHeight || 36, 14, 60);
     else if (part.structure === 'lookout') o.height = U.clamp(part.towerHeight || 22, 10, 40);
+    // Tokyo (phase 6): a red-and-white lattice broadcast tower `towerHeight` metres to its antenna tip
+    else if (part.structure === 'lattice-tower') o.height = U.clamp(part.towerHeight || 160, 60, 260);
+    // a torii, a two-storey temple gate and a castle's battered stone base: as high as the part's floor height
+    else if (part.structure === 'torii') o.height = U.clamp(part.floorHeight || 10, 3, 20);
+    else if (part.structure === 'temple-gate') o.height = U.clamp(part.floorHeight || 20, 10, 28);
+    else if (part.structure === 'ishigaki') o.height = U.clamp(part.floorHeight || 10, 2, 24);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';

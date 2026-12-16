@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 73;
+  const VERSION = 74;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -170,6 +170,24 @@
     // takes biome.transit (six-car commuter trains on two narrow-gauge tracks, overhead portals, a
     // line fence, Japanese level crossings, a small station building type). Lines, crossings and
     // stations' platforms are derived, so nothing else moves.
+    // 73 -> 74: Tokyo phase 6 transport: the Tokyo packs' subway entrances (transit.entrance
+    // 'tokyo') and cars ('tokyo-metro'), the concourse over the tracks at their stations
+    // (transit.concourse), stainless 'jp-commuter' trains on all but the residential wards' private
+    // line, and the bay's guideway cars on its light rail ('agt'). A key the map already has is
+    // left alone, but for the commuter car the packs all shared before ('jp-private'). And the six
+    // Tokyo landmark designs.
+    73(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib) return;
+      for (const b of lib.biomes || []) {
+        const db = d.biomes.find((x) => x.id === b.id);
+        if (!db || !db.transit || !b.transit || !(MB.defaults.tokyoPacks || []).includes(b.id)) continue;
+        for (const k of ['entrance', 'car', 'concourse', 'streetcar']) if (db.transit[k] !== undefined && b.transit[k] === undefined) b.transit[k] = db.transit[k];
+        if (b.transit.commuter === 'jp-private' && db.transit.commuter) b.transit.commuter = db.transit.commuter;
+      }
+      // and the Tokyo landmark designs (every map has them)
+      if (Array.isArray(w.designs)) for (const x of everyMapLandmarks()) if ((MB.defaults.tokyoLandmarks || []).includes(x.id) && !w.designs.some((y) => y.id === x.id)) w.designs.push(x);
+    },
     // 72 -> 73: the fifth Tokyo pack (TOKYO_PACKS_PLAN.md phase 5): Tokyo Bayside & Works, its types
     // (the logistics centre carries odds.truckRamp), presets, and the shared types it recycles
     // taking its fills. Nothing in the map uses them yet.

@@ -139,6 +139,7 @@
     }
   }
   const w3 = (x, y, z) => [x, z, -y]; // map point + height -> three position
+  const m3 = (q) => [q[0], -q[2], q[1]]; // three position -> map point + height
 
   // ---- unit shapes: one shape, many placements (Geo.inst) ------------------------------------
   // Each is built once, shaded per corner (a colour factor), and coloured per placement.
@@ -1197,6 +1198,7 @@
   // shuttered unit, every so often a bay left open as a passage; a sign band over each front.
   const VIA = { k: col(0xb3b0a6), soffit: col(0x8e8b83), pipe: col(0x5a5e62), wall: col(0xc9c1ae), glass: col(0x2c3640), wood: col(0x7a5a3a), shutter: col(0xa3a7a9), rib: col(0x7f8486), noren: col(0x23345a), lantern: col(0xd6402e), frame: col(0x3a3d42) };
   const gadoshita = new Map(); // seg id -> its bays closed in (V3.gadoshita: tests)
+  const viaCity = new Map(); // seg id -> its close-level pieces (gadoshita lanterns: js/close-city.js)
   V3.gadoshita = () => [...gadoshita.entries()].filter(([id]) => D.get('rail.segments', id)).flatMap(([, v]) => v);
   const alongPoly = (poly, n) => { let s = 0; for (let i = 0; i < n.i; i++) s += Math.hypot(poly[i + 1][0] - poly[i][0], poly[i + 1][1] - poly[i][1]); return s + n.f * Math.hypot(poly[n.i + 1][0] - poly[n.i][0], poly[n.i + 1][1] - poly[n.i][1]); };
   function viaBlocked(x, y, pad, b) {
@@ -1240,6 +1242,10 @@
         const x = f.x + f.nx * sg * co, y = f.y + f.ny * sg * co, g = Tn.heightAt(x, y) - 0.3;
         if (capBot - g < 0.4) continue;
         geo.box(x, (capBot + g) / 2, -y, cw, (capBot - g) / 2, cw, ang, k);
+        if (b.seg) {
+          if (!viaCity.has(b.seg.id)) viaCity.set(b.seg.id, []);
+          viaCity.get(b.seg.id).push({ k: 'via-col', x, y, g, top: capBot, n: [f.nx * sg, f.ny * sg], w: cw, pipe: ci % 2 === 0, no: ci + 1 }); // (its chamfers, plate and pipe clamps close up)
+        }
         if (ci % 2 === 0) geo.box(f.x + f.nx * sg * (co + cw + 0.07), (capBot + g) / 2, -(f.y + f.ny * sg * (co + cw + 0.07)), 0.07, (capBot - g) / 2, 0.07, ang, VIA.pipe);
       }
     });
@@ -1291,6 +1297,8 @@
             geo.box(nc[0], zf - 0.45, -nc[1], 0.02, 0.4, 0.65, ang, VIA.noren);
             const lq = frameAt(rf, du + 1.0), lc = [lq.x + lq.nx * sg * (fo + 0.12), lq.y + lq.ny * sg * (fo + 0.12)];
             geo.box(lc[0], zf - 0.4, -lc[1], 0.17, 0.26, 0.17, ang, VIA.lantern);
+            if (!viaCity.has(b.seg.id)) viaCity.set(b.seg.id, []);
+            viaCity.get(b.seg.id).push({ k: 'chochin', x: lc[0], y: lc[1], z: zf - 0.4, n: [lq.nx * sg, lq.ny * sg] }); // (its ribs and caps close up)
           }
         }
       }
@@ -1306,7 +1314,7 @@
   }
   // Every bridge stretch of one road segment, each in its own style.
   function bridges(geo, fr, half, seg, graph) {
-    if (graph === Rail) gadoshita.delete(seg.id);
+    if (graph === Rail) gadoshita.delete(seg.id), viaCity.delete(seg.id);
     for (let i = 0; i < fr.length; i++) {
       if (!fr[i].bridge) continue;
       let j = i;
@@ -2157,6 +2165,42 @@
     const near = prof.reduce((best, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? q : best));
     return stationBuilding(L, near.z + 1.0);
   };
+  // A hashigami station's concourse (rail.js Rail.stationLayout's concourse) over the tracks at
+  // platform level z: a floor slab, a glass band with a panel fascia over it, a roof; steel columns
+  // down to the platforms; a stair up from each platform under a light roof, the line's colour
+  // along the fascia
+  function concourse(geo, L, z, lineK) {
+    const C = L.concourse, fp = C.footprint, ang = Math.atan2(-L.ty, L.tx), zc = z + C.z;
+    const panel = col(0xe6e3dc), glassK = col(0x3a4652), steel = col(0x8e9297), step = col(0x9a9894);
+    const cx = fp.reduce((t, q) => t + q[0], 0) / 4, cy = fp.reduce((t, q) => t + q[1], 0) / 4;
+    const la = Math.hypot(fp[1][0] - fp[0][0], fp[1][1] - fp[0][1]) / 2, lc = Math.hypot(fp[2][0] - fp[1][0], fp[2][1] - fp[1][1]) / 2;
+    geo.box(cx, zc - 0.2, -cy, la, 0.2, lc, ang, col(0x9a9894)); // the floor
+    railCity.push({ k: 'concourse', x: cx, y: cy, fp, z, zc, stairs: C.stairs, rise: C.z }); // (its mullions and stair nosings close up)
+    geo.box(cx, zc + 1.3, -cy, la - 0.05, 1.3, lc - 0.05, ang, glassK); // the glass band
+    geo.box(cx, zc + 3.0, -cy, la, 0.4, lc, ang, panel); // the fascia
+    geo.box(cx, zc + 2.7, -cy, la + 0.03, 0.12, lc + 0.03, ang, lineK); // the line's colour along it
+    geo.box(cx, zc + 3.45, -cy, la + 0.3, 0.05, lc + 0.3, ang, col(0x6b6f73)); // the roof
+    for (const q of C.columns) cyl(geo, q[0], q[1], z, zc - 0.4, 0.22, 10, steel);
+    for (const st of C.stairs) {
+      const dx = st.top[0] - st.bottom[0], dy = st.top[1] - st.bottom[1], run = Math.hypot(dx, dy) || 1, n = Math.max(8, Math.round(C.z / 0.17));
+      const sa = Math.atan2(-dy / run, dx / run), w = st.width / 2;
+      for (let k = 0; k < n; k++) {
+        const f = (k + 0.5) / n, x = st.bottom[0] + dx * f, y = st.bottom[1] + dy * f, h = (C.z * (k + 1)) / n;
+        geo.box(x, z + h / 2, -y, run / n / 2 + 0.01, h / 2, w, sa, step); // each step, solid to the platform
+      }
+      for (const sg of [1, -1]) {
+        const ox = (-dy / run) * (w + 0.05) * sg, oy = (dx / run) * (w + 0.05) * sg;
+        beam(geo, [st.bottom[0] + ox, st.bottom[1] + oy, z + 1.0], [st.top[0] + ox, st.top[1] + oy, zc + 1.0], 0.04, 0.04, steel); // the handrails
+        beam(geo, [st.bottom[0] + ox, st.bottom[1] + oy, z + 2.6], [st.top[0] + ox, st.top[1] + oy, zc + 2.4], 0.06, 0.06, steel); // the stair roof's edge
+      }
+      const mx = (st.top[0] + st.bottom[0]) / 2, my = (st.top[1] + st.bottom[1]) / 2;
+      const P1 = (f, sg) => [st.bottom[0] + dx * f + (-dy / run) * (w + 0.3) * sg, st.bottom[1] + dy * f + (dx / run) * (w + 0.3) * sg];
+      const q00 = P1(0, -1), q01 = P1(0, 1), q10 = P1(1, -1), q11 = P1(1, 1), rz0 = z + 2.65, rz1 = zc + 2.45, rk = col(0xcfd2d4);
+      geo.quad(w3(q00[0], q00[1], rz0), w3(q10[0], q10[1], rz1), w3(q11[0], q11[1], rz1), w3(q01[0], q01[1], rz0), rk);
+      geo.quad(w3(q01[0], q01[1], rz0), w3(q11[0], q11[1], rz1), w3(q10[0], q10[1], rz1), w3(q00[0], q00[1], rz0), rk);
+      void mx; void my;
+    }
+  }
   // Ticket gates: a row of waist-high grey cabinets across the door onto the platform, each with a
   // dark top and a lit panel at the ends.
   function ticketGates(geo, L, z) {
@@ -2285,6 +2329,15 @@
     // Tokyo's last streetcar line (TOKYO_PACKS_PLAN.md phase 2, the old low city): a short single
     // car, 13 m by 2.2 m, cream with a rose belt, two doors a side and a single-arm pantograph
     toden: { len: 13, wid: 2.2, hgt: 3.7, body: 0xede7d6, trim: 0xc8577a, roof: 0x8f9396, doors: 2, pantograph: true },
+    // Tokyo's loop and through commuter lines (phase 6): a 20 m stainless car 2.95 m wide, the line's
+    // colour as a stripe at the window band, four doors a side, a pantograph on every other car
+    'jp-commuter': { len: 20, wid: 2.95, hgt: 4.05, body: 0xc4c8cc, roof: 0x9a9da2, doors: 4, pantograph: 'alternate', cars: 6 },
+    // Tokyo's subway (phase 6): 20 m by 2.8 m, stainless or white with the line's colour band, four
+    // doors, six to a train
+    'tokyo-metro': { len: 20, wid: 2.8, hgt: 4.0, body: 0xd2d5d8, bodies: [0xd2d5d8, 0xeeeeea], roof: 0x9a9da2, doors: 4, cars: 6 },
+    // the bay's rubber-tyred guideway (phase 6, on a Tokyo Bayside light-rail line): short rounded
+    // white cars with wide windows, six to a set, no pantograph (it takes power from the guideway)
+    agt: { len: 9, wid: 2.5, hgt: 3.3, body: 0xf2f2ee, trim: 0x2f8fc8, roof: 0xd8dadc, doors: 2, cars: 6 },
     'jp-private': { len: 20, wid: 2.8, hgt: 4.0, body: 0xe9e4d6, bodies: [0xe9e4d6, 0xf1f1ee, 0xc9cdd2, 0x3d6fa8], roof: 0x9a9da2, doors: 4, pantograph: 'alternate', cars: 6 },
   };
   Object.assign(V3, { TRANSIT_CARS });
@@ -2483,6 +2536,29 @@
       geo.box(sp[0], z + 3.7, -sp[1], 0.2, 0.05, 0.055, ang + Math.PI / 2, col(0x1a1b1c));
       geo.box(sp[0], z + 3.5, -sp[1], 0.05, 0.2, 0.055, ang + Math.PI / 2, col(0x1a1b1c));
       void c;
+    } else if (style === 'tokyo') {
+      // Tokyo: a stair down between low tiled parapets under a flat glass-and-steel canopy on four
+      // slim posts, and a pole with a white cube sign at its head: the line's colour round a white
+      // disc on each face, a small dark station-number badge under it
+      const steel = col(0x8e9297), tile = col(0xb9b4aa), glassK = col(0x3a4652), white = col(0xf1f1ee);
+      box(0, 0, z + 0.005, 2.4, 0.005, 0.85, hole);
+      for (let i = 0; i < 8; i++) box(-2.2 + i * 0.6, 0, z + 0.012, 0.03, 0.004, 0.78, step);
+      for (const v of [-1, 1]) box(0, v, z + 0.5, 2.5, 0.5, 0.14, tile); // the parapets
+      box(2.5, 0, z + 0.5, 0.14, 0.5, 1.12, tile); // across the far end
+      for (const u of [-2.3, 2.3]) for (const v of [-1.02, 1.02]) box(u, v, z + 1.0 + 0.85, 0.045, 0.85, 0.045, steel); // the posts
+      box(0, 0, z + 2.74, 2.75, 0.05, 1.3, glassK); // the canopy glass
+      for (const v of [-1.3, 1.3]) box(0, v, z + 2.74, 2.8, 0.08, 0.05, steel); // its edge beams
+      for (const u of [-2.75, 0, 2.75]) box(u, 0, z + 2.74, 0.05, 0.08, 1.32, steel);
+      const sp = P(-3.4, 1.1);
+      cyl(geo, sp[0], sp[1], z, z + 2.9, 0.06, 8, steel);
+      geo.box(sp[0], z + 3.25, -sp[1], 0.36, 0.36, 0.36, ang, white); // the cube sign
+      railCity.push({ k: 'entrance-tokyo', x, y, z, t: [tx, ty], n: [nx, ny], sign: sp }); // (its tile joints, glazing bars, handrails close up: js/close-city.js)
+      for (const [du, dv, rot] of [[0.365, 0, 0], [-0.365, 0, 0], [0, 0.365, Math.PI / 2], [0, -0.365, Math.PI / 2]]) {
+        const c = P(-3.4 + du, 1.1 + dv);
+        geo.box(c[0], z + 3.3, -c[1], 0.012, 0.22, 0.22, ang + rot, lineK); // the line's colour ring
+        geo.box(c[0], z + 3.3, -c[1], 0.02, 0.13, 0.13, ang + rot, white); // the white disc in it
+        geo.box(c[0], z + 3.0, -c[1], 0.02, 0.05, 0.14, ang + rot, col(0x26292c)); // the number badge
+      }
     } else if (style === 'dc') {
       const granite = col(0x8f8a82), bronze = col(0x6b5a40), brown = col(0x4a3426), glassK = col(0x33404a);
       box(0, 0, z + 0.005, 4.5, 0.005, 1.6, hole);
@@ -2522,7 +2598,10 @@
   function carStyleAt(seg, x, y) {
     const tr = transitOf(x, y), k = seg.railType;
     if (k === 'light-rail') return TRANSIT_CARS[tr.streetcar] || TRANSIT_CARS.lrv;
-    if (k === 'subway') return TRANSIT_CARS[tr.car] || TRANSIT_CARS.steel;
+    if (k === 'subway') {
+      const st = TRANSIT_CARS[tr.car] || TRANSIT_CARS.steel;
+      return st.bodies ? Object.assign({}, st, { id: tr.car, body: st.bodies[B.hash('body|' + (seg.line || seg.id)) % st.bodies.length] }) : st;
+    }
     if (k === 'commuter') {
       // the pack's commuter car (biome.transit.commuter), its body colour seeded by the line
       const st = TRANSIT_CARS[tr.commuter];
@@ -2533,10 +2612,13 @@
     if (k === 'freight') return tr.freight ? TRANSIT_CARS[tr.freight] || null : null; // (a freight train only where the pack runs one: farm country's grain trains)
     return null;
   }
-  const carsOf = (st, seg) => (seg.railType === 'light-rail' ? 1 : seg.railType === 'commuter' ? st.cars || 3 : st.freight ? 10 : Math.max(2, Math.floor(56 / st.len)));
+  // (a style's own `cars` wins: Tokyo's six-car subway and guideway sets)
+  const carsOf = (st, seg) => (st.cars ? st.cars : seg.railType === 'light-rail' ? 1 : seg.railType === 'commuter' ? 3 : st.freight ? 10 : Math.max(2, Math.floor(56 / st.len)));
   // (rail.js sizes platforms to the train that stops there: Rail.platformHalf)
   Rail.trainLength = (seg, x, y) => { const cs = carStyleAt(seg, x, y); return cs ? trainLen(cs, carsOf(cs, seg)) : 0; };
   const styleName = (cs) => cs.id || Object.keys(TRANSIT_CARS).find((k) => TRANSIT_CARS[k] === cs);
+  // (tests) the cars a line runs at a point, by name and count: { style, cars }, or null
+  V3.carsAt = (seg, x, y) => { const cs = carStyleAt(seg, x, y); return cs ? { style: styleName(cs), cars: carsOf(cs, seg) } : null; };
   // Concrete sleepers under one track (centre o across the line, hw half long): a slab every 0.6 m
   // (none where a road crosses, xs: the panels cover them there)
   function sleepers(geo, fr, o, hw, k, xs = []) {
@@ -2650,6 +2732,7 @@
   V3.transitStats = null; // what the last rail build drew: {entrances: [{style}], trains: [{style, cars}], wires, spans: [{seg, span: [s0, s1], station}] (each train's reach along its segment)} (for tests)
   function rebuildRail() {
     clear(groups.rail);
+    railCity.length = 0;
     const geo = new Geo(), tubeGeo = new Geo(), lampGeo = new Geo(), Lv = MB.levels, terminals = [], ageo = new Geo();
     ageo.anc = [];
     aerialRecs = { towers: [], cabins: [], cables: [] };
@@ -2755,6 +2838,7 @@
         const sbb = stationBuilding(L, near.z + 1.0);
         terminals.push(sbb);
         ticketGates(geo, L, near.z + 1.0);
+        if (L.concourse) { concourse(geo, L, near.z + 1.0, lineCol); tstats.concourses = (tstats.concourses || 0) + 1; }
         // (its door canopy and name board wait for the building's door: stationFront, below)
         sbb._front = { L, fz: near.z + 1.0, ang, lineCol };
         const fc = L.building.forecourt;
@@ -2780,12 +2864,15 @@
     let tgeo = null;
     if (terminals.length) {
       tgeo = new Geo(true, true);
-      for (const b of terminals) {
-        if (!b.resolved) continue;
-        const from = railWins.length;
-        addBuilding(tgeo, railWins, b, b._ground);
-        if (b._front) stationFront(geo, b, railWins.slice(from));
-      }
+      cityOut = railCity; // (their close-level pieces: a station front's signs, a kawara roof)
+      try {
+        for (const b of terminals) {
+          if (!b.resolved) continue;
+          const from = railWins.length;
+          addBuilding(tgeo, railWins, b, b._ground);
+          if (b._front) stationFront(geo, b, railWins.slice(from));
+        }
+      } finally { cityOut = null; }
     }
     if (geo.count) for (const m of tileMeshes(geo.build(), mats.flat)) groups.rail.add(m);
     addTunnelMeshes(groups.rail, tubeGeo, lampGeo);
@@ -2804,6 +2891,9 @@
     buildGen++; // (the close level's doors and windows follow)
   }
   let railWins = []; // the windows and doors of aerial terminals, as drawn
+  // the close level's pieces (js/close-city.js) the rail build makes: station buildings' (as cityOut
+  // gathers them in a chunk); the viaduct's own (its gadoshita lanterns, k 'chochin') by segment
+  const railCity = [];
   let parkWins = []; // the windows and doors of the parks' fieldhouses, as drawn
   let aerialRecs = { towers: [], cabins: [], cables: [] }; // aerial lines' parts, for the close level
 
@@ -3395,6 +3485,7 @@
       }
       const u = d3(A, D) / TILE_M;
       geo.quadT(A, B, C, D, k, [0, vb], [0, vt], [u, vt], [u, vb]);
+      if (RX && RX.faces) RX.faces.push([A, B, C, D].map(m3)); // (a kawara roof's faces, for the close level)
     };
     // a triangular face given as eave, peak, eave
     const rt = (a, b, c, k) => {
@@ -3407,6 +3498,7 @@
       }
       const u = d3(A, C) / TILE_M;
       geo.tri(A, b, C, k, [0, vb], [u / 2, vt], [u, vb]);
+      if (RX && RX.faces) RX.faces.push([A, b, b, C].map(m3));
     };
     const wt = (a, b, c) => wallFace(geo, [a, b, c], wallCol);
     const wq = (a, b, c, d) => wallFace(geo, [a, b, c, d], wallCol);
@@ -4055,6 +4147,161 @@
     lathe(geo, c[0], c[1], [[zr, ht * D, shadeRgb(trim, 0.8)], [zr, (ht + 0.55) * D], [zr + roofH, 0]], 4, roofCol, rot);
     lathe(geo, c[0], c[1], [[zr + roofH - 0.1, 0.05], [zr + roofH + 1.2, 0.03]], 4, col(0x3a3d42), rot);
   }
+  // Tokyo landmarks (TOKYO_PACKS_PLAN.md phase 6). A rectangle's corners in a part's frame: the
+  // point a along its long side and b across it from its middle, at height z.
+  const tkAt = (F, a, b, z) => [F.c[0] + F.u[0] * a - F.u[1] * b, F.c[1] + F.u[1] * a + F.u[0] * b, z];
+  // A roof over a rectangle of half sizes (hl, hw) in frame F: four slopes from its eaves at z up
+  // to a ridge `rise` higher, the ridge `ridge` of hl long (0: a pyramid), and a soffit under it.
+  function hipRect(geo, F, hl, hw, z, rise, ridge, k) {
+    const P3 = (a, b, h) => w3(...tkAt(F, a, b, h).slice(0, 2), h);
+    const r0 = P3(-ridge, 0, z + rise), r1 = P3(ridge, 0, z + rise);
+    const c00 = P3(-hl, -hw, z), c10 = P3(hl, -hw, z), c11 = P3(hl, hw, z), c01 = P3(-hl, hw, z);
+    geo.quad(c00, c10, r1, r0, k);
+    geo.quad(c11, c01, r0, r1, shadeRgb(k, 0.9));
+    geo.tri(c10, c11, r1, shadeRgb(k, 0.95));
+    geo.tri(c01, c00, r0, shadeRgb(k, 0.95));
+    geo.quad(c00, c01, c11, c10, shadeRgb(k, 0.6)); // the soffit
+    return [[c00, r0, r1, c10], [c11, r1, r0, c01], [c10, r1, r1, c11], [c01, r0, r0, c00]].map((f) => f.map(m3)); // (its faces, for a kawara record)
+  }
+  // A lattice broadcast tower (structure 'lattice-tower', `towerHeight` metres to the antenna tip):
+  // four legs splayed out to concrete footings and curving in as they rise, girts and X braces
+  // between them, two glazed observation decks, a slimmer lattice and a mast above, painted in
+  // bands of international orange and white.
+  function latticeTowerGeo(geo, r, fp, z0) {
+    const F = frameOf(fp), H = Math.max(60, r.height), D = Math.SQRT2, rot = Math.atan2(F.u[1], F.u[0]) + Math.PI / 4;
+    const hb = Math.max(6, Math.min(F.L, F.W) * 0.92), zTop = z0 + H * 0.82, red = col(0xd8502a), white = col(0xf2f0ea), conc = col(0xa8a49a);
+    const half = (z) => { const t = U.clamp((z - z0) / (zTop - z0), 0, 1); return hb * (0.07 + 0.93 * Math.pow(1 - t, 2.1)); };
+    const band = (z) => { const t = (z - z0) / (H * 0.82); return t < 0.5 ? red : Math.floor((t - 0.5) * 14) % 2 ? white : red; };
+    const at = (i, h2, z) => [F.c[0] + h2 * D * Math.cos(rot + (i * Math.PI) / 2), F.c[1] + h2 * D * Math.sin(rot + (i * Math.PI) / 2), z];
+    const n = Math.max(12, Math.round((zTop - z0) / 7)), lv = Array.from({ length: n + 1 }, (_, j) => z0 + ((zTop - z0) * j) / n);
+    for (let i = 0; i < 4; i++) {
+      lathe(geo, ...at(i, hb, 0).slice(0, 2), [[z0 - 0.6, 2.4], [z0 + 1.2, 2.0], [z0 + 1.2, 0]], 4, conc, rot); // its footing
+      { const p = at(i, hb, 0), q = at(i, half(lv[1]), lv[1]); cityRec({ k: 'lattice-foot', x: p[0], y: p[1], z: z0 + 1.2, up: [q[0] - p[0], q[1] - p[1], lv[1] - z0], rot, w: 1.3, col: band(z0) }); } // (its base plate, bolts and gussets close up)
+      for (let j = 0; j < n; j++) beam(geo, at(i, half(lv[j]), lv[j]), at(i, half(lv[j + 1]), lv[j + 1]), 1.3 - 0.9 * (j / n), 1.3 - 0.9 * (j / n), band(lv[j])); // the legs
+    }
+    for (let j = 1; j <= n; j++) for (let i = 0; i < 4; i++) beam(geo, at(i, half(lv[j]), lv[j]), at(i + 1, half(lv[j]), lv[j]), 0.45, 0.45, band(lv[j])); // girts
+    if (!lowDetail) for (let j = 0; j < n; j++) for (let i = 0; i < 4; i++) {
+      const za = lv[j], zb = lv[j + 1], k = band(za);
+      beam(geo, at(i, half(za), za), at(i + 1, half(zb), zb), 0.28, 0.28, k); // X braces
+      beam(geo, at(i + 1, half(za), za), at(i, half(zb), zb), 0.28, 0.28, k);
+    }
+    // the base arches: a girder across each face a fifth of the way up
+    const za = z0 + (zTop - z0) * 0.08;
+    for (let i = 0; i < 4; i++) beam(geo, at(i, half(za), za), at(i + 1, half(za), za), 1.0, 1.4, red);
+    // the observation decks: a glazed box round the lattice, a white floor band and roof
+    const glass = col(0x2b3a45);
+    for (const [t, hh, out] of [[0.4, 9, 5], [0.66, 5, 2.5]]) {
+      const zd = z0 + H * t, R = (half(zd) + out) * D;
+      lathe(geo, F.c[0], F.c[1], [[zd - 0.6, 0], [zd - 0.6, R], [zd + 0.6, R]], 4, white, rot);
+      lathe(geo, F.c[0], F.c[1], [[zd + 0.6, R - 0.2, glass], [zd + hh - 0.8, R - 0.2]], 4, glass, rot);
+      lathe(geo, F.c[0], F.c[1], [[zd + hh - 0.8, R], [zd + hh, R], [zd + hh, 0]], 4, white, rot);
+    }
+    // the mast: a slim lattice shaft, then a steel antenna, banded
+    const h1 = half(zTop) + 0.2, zm = z0 + H * 0.93;
+    for (let j = 0; j < 6; j++) {
+      const a0 = zTop + ((zm - zTop) * j) / 6, a1 = zTop + ((zm - zTop) * (j + 1)) / 6, w0 = h1 * (1 - 0.5 * (j / 6)), w1 = h1 * (1 - 0.5 * ((j + 1) / 6));
+      lathe(geo, F.c[0], F.c[1], [[a0, w0 * D], [a1, w1 * D]], 4, j % 2 ? white : red, rot);
+    }
+    for (let j = 0; j < 4; j++) {
+      const a0 = zm + ((z0 + H - zm) * j) / 4, a1 = zm + ((z0 + H - zm) * (j + 1)) / 4;
+      lathe(geo, F.c[0], F.c[1], [[a0, 0.7 - j * 0.12], [a1, 0.58 - j * 0.12]], 8, j % 2 ? white : red);
+    }
+  }
+  // A torii (structure 'torii', its floor height tall): two round pillars on stone bases, the nuki
+  // tie beam through them, the kasagi lintel over them sweeping up at its ends with a shimaki under
+  // it, a tablet between nuki and lintel. Its walls' colour paints the timber, its roof colour the
+  // lintel's top.
+  function toriiGeo(geo, r, fp, z0, k, roofK) {
+    const F = frameOf(fp), H = Math.max(3, r.height), span = Math.max(2.5, F.L * 0.62), rad = Math.max(0.18, H * 0.042);
+    const stone = col(0x8f8a82), dk = shadeRgb(k, 0.85);
+    const P = (a, b) => tkAt(F, a, b, 0);
+    for (const a of [-span, span]) {
+      const p = P(a, 0);
+      cyl(geo, p[0], p[1], z0 - 0.2, z0 + 0.35, rad * 1.5, 12, stone, stone); // the stone base
+      lathe(geo, p[0], p[1], [[z0 + 0.35, rad * 1.08], [z0 + H * 0.84, rad * 0.94]], 14, k); // the pillar
+      lathe(geo, p[0], p[1], [[z0 + 0.35, rad * 1.18], [z0 + 0.9, rad * 1.18]], 14, col(0x2a2a2a)); // its black foot
+    }
+    const nz = z0 + H * 0.68, ang = Math.atan2(-F.u[1], F.u[0]);
+    const box = (a, z, ha, hz, hb, kk) => { const p = P(a, 0); geo.box(p[0], z, -p[1], ha, hz, hb, ang, kk); };
+    box(0, nz, span + rad * 2.6, H * 0.035, rad * 0.6, k); // the nuki
+    box(0, (nz + z0 + H * 0.86) / 2, rad * 0.9, (z0 + H * 0.86 - nz) / 2, rad * 0.4, dk); // the tablet's post
+    box(0, z0 + H * 0.865, span + rad * 3.2, H * 0.03, rad * 0.75, k); // the shimaki
+    // the kasagi: a heavy lintel in five pieces, its ends sweeping up
+    const L = span + rad * 4.4, zk = z0 + H * 0.92, th = H * 0.05, sweep = H * 0.06;
+    const pts = [-1, -0.6, 0, 0.6, 1].map((f) => [f * L, zk + sweep * Math.pow(Math.abs(f), 2.4)]);
+    for (let i = 0; i < 4; i++) {
+      const [a0, h0] = pts[i], [a1, h1] = pts[i + 1], q0 = P(a0, 0), q1 = P(a1, 0);
+      beam(geo, [q0[0], q0[1], h0], [q1[0], q1[1], h1], rad * 1.8, th, k);
+      beam(geo, [q0[0], q0[1], h0 + th * 0.65], [q1[0], q1[1], h1 + th * 0.65], rad * 2.0, th * 0.35, roofK);
+    }
+    // its wedges, tablet and the kasagi's end caps close up (js/close-city.js)
+    cityRec({ k: 'torii', x: F.c[0], y: F.c[1], c: F.c, u: F.u, z0, H, span, rad, nz, L, zk, th, sweep, col: k });
+  }
+  // A two-storey temple gate (structure 'temple-gate', its floor height to the ridge): red columns
+  // in three bays, the middle one open as a passage with a great red paper lantern hung in it; a
+  // tiled roof over the ground storey, an upper storey with a balcony, a deep hip roof on top.
+  // Its walls' colour paints the timber, its roof colour the tiles.
+  function templeGateGeo(geo, r, fp, z0, k, trim, roofK) {
+    const F = frameOf(fp), H = Math.max(10, r.height), hl = F.L, hw = F.W, ang = Math.atan2(-F.u[1], F.u[0]);
+    const z1 = z0 + H * 0.36, z2 = z1 + H * 0.06, z3 = z2 + H * 0.26, white = col(0xece6d8), dk = shadeRgb(k, 0.8);
+    const box = (a, b, z, ha, hz, hb, kk) => { const p = tkAt(F, a, b, 0); geo.box(p[0], z, -p[1], ha, hz, hb, ang, kk); };
+    const rad = Math.max(0.35, H * 0.022);
+    // the ground storey: four rows of columns across, three deep; closed side bays with lattice screens
+    for (const a of [-hl * 0.92, -hl * 0.32, hl * 0.32, hl * 0.92]) for (const b of [-hw * 0.85, 0, hw * 0.85]) {
+      const p = tkAt(F, a, b, 0);
+      cyl(geo, p[0], p[1], z0 - 0.3, z0 + 0.4, rad * 1.6, 8, col(0x8f8a82), col(0x8f8a82));
+      lathe(geo, p[0], p[1], [[z0 + 0.4, rad], [z1, rad]], 10, k);
+    }
+    for (const s of [-1, 1]) {
+      box(s * hl * 0.62, 0, (z0 + z1) / 2, hl * 0.29, (z1 - z0) / 2 - 0.4, 0.25, dk); // the side bays' screens (the guardian niches)
+      box(s * hl * 0.62, 0, z0 + 0.4, hl * 0.3, 0.4, hw * 0.86, col(0x8f8a82)); // their stone plinths
+    }
+    box(0, 0, z1 - 0.35, hl * 0.95, 0.35, hw * 0.88, k); // the head beams
+    box(0, 0, z1 - 0.9, hl * 0.95, 0.18, hw * 0.9, white); // a white band under them
+    // the great lantern in the passage: a red paper barrel, black rims top and bottom
+    const lh = Math.min(3.9, (z1 - z0) * 0.55), lr = Math.min(1.7, hl * 0.25), lz1 = z1 - 1.2, lz0 = lz1 - lh, c = tkAt(F, 0, 0, 0);
+    lathe(geo, c[0], c[1], [[lz0, lr * 0.82], [lz0 + lh * 0.25, lr * 0.97], [lz0 + lh * 0.5, lr], [lz0 + lh * 0.75, lr * 0.97], [lz1, lr * 0.82]], 18, col(0xc8302a));
+    lathe(geo, c[0], c[1], [[lz0 - 0.3, lr * 0.86], [lz0 + 0.05, lr * 0.86], [lz0 + 0.05, 0]], 18, col(0x1e1e1e));
+    lathe(geo, c[0], c[1], [[lz1 - 0.05, lr * 0.86], [lz1 + 0.3, lr * 0.86], [lz1 + 0.3, 0]], 18, col(0x1e1e1e));
+    lathe(geo, c[0], c[1], [[lz0 + lh * 0.38, lr * 1.005], [lz0 + lh * 0.62, lr * 1.005]], 18, col(0x2a1a18)); // its painted band
+    // the ground storey's roof: a skirt of tiles from wide eaves up to the upper storey's walls
+    const eo = H * 0.16, P3 = (a, b, h) => w3(...tkAt(F, a, b, h).slice(0, 2), h);
+    const ou = [[-hl - eo, -hw - eo], [hl + eo, -hw - eo], [hl + eo, hw + eo], [-hl - eo, hw + eo]], inn = [[-hl * 0.78, -hw * 0.7], [hl * 0.78, -hw * 0.7], [hl * 0.78, hw * 0.7], [-hl * 0.78, hw * 0.7]];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4, kk = i % 2 ? shadeRgb(roofK, 0.92) : roofK;
+      geo.quad(P3(ou[i][0], ou[i][1], z1), P3(ou[j][0], ou[j][1], z1), P3(inn[j][0], inn[j][1], z2), P3(inn[i][0], inn[i][1], z2), kk);
+      geo.quad(P3(ou[j][0], ou[j][1], z1 - 0.05), P3(ou[i][0], ou[i][1], z1 - 0.05), P3(inn[i][0], inn[i][1], z2 - 0.2), P3(inn[j][0], inn[j][1], z2 - 0.2), shadeRgb(k, 0.55)); // the rafters' underside
+    }
+    // the upper storey: red walls with white panels, a balcony round it, then the main roof
+    box(0, 0, (z2 + z3) / 2, hl * 0.78, (z3 - z2) / 2, hw * 0.7, k);
+    for (const s of [-1, 1]) for (const a of [-0.5, 0, 0.5]) box(a * hl, s * hw * 0.705, (z2 + z3) / 2 + 0.3, hl * 0.12, (z3 - z2) * 0.25, 0.04, white);
+    box(0, 0, z2 + 0.15, hl * 0.86, 0.15, hw * 0.8, dk); // the balcony floor
+    box(0, 0, z2 + 1.05, hl * 0.86, 0.06, hw * 0.8, k); // its rail
+    const top = hipRect(geo, F, hl + eo * 1.05, hw + eo * 1.05, z3, z0 + H - z3, hl * 0.45, roofK);
+    box(0, 0, z0 + H + 0.25, hl * 0.48, 0.35, 0.4, shadeRgb(roofK, 0.8)); // the ridge
+    // both roofs' tiles close up (js/close-city.js): the skirt's slopes, eave out to the upper walls
+    const skirt = ou.map((q, i) => { const j = (i + 1) % 4; return [P3(ou[i][0], ou[i][1], z1), P3(inn[i][0], inn[i][1], z2), P3(inn[j][0], inn[j][1], z2), P3(ou[j][0], ou[j][1], z1)].map(m3); });
+    cityRec({ k: 'kawara', x: F.c[0], y: F.c[1], faces: skirt, col: roofK, scale: 1.6 });
+    cityRec({ k: 'kawara', x: F.c[0], y: F.c[1], faces: top, col: roofK, scale: 2.2 });
+  }
+  // A castle's battered stone base (structure 'ishigaki', its floor height tall): dressed stone
+  // walls in a concave curve, flared at the foot and near upright at the top, a flat top. Its
+  // walls' colour sets the stone.
+  function ishigakiGeo(geo, r, fp, z0, k) {
+    const F = frameOf(fp), H = Math.max(2, r.height), fl = Math.min(H * 0.35, Math.min(F.L, F.W) * 0.4);
+    const prof = [[0, 1], [0.25, 0.5], [0.5, 0.22], [0.75, 0.07], [1, 0]]; // [height fraction, how far in at the foot]
+    const P3 = (a, b, h) => w3(...tkAt(F, a, b, h).slice(0, 2), h);
+    const ring = (j) => { const [t, f] = prof[j], i = fl * (1 - f), h = z0 - 0.5 + (H + 0.5) * t; return [[-F.L + i, -F.W + i, h], [F.L - i, -F.W + i, h], [F.L - i, F.W - i, h], [-F.L + i, F.W - i, h]]; };
+    for (let j = 0; j < prof.length - 1; j++) {
+      const A = ring(j), Bq = ring(j + 1);
+      for (let i = 0; i < 4; i++) {
+        const n = (i + 1) % 4, kk = shadeRgb(k, (i % 2 ? 0.9 : 1) * (0.92 + 0.04 * j));
+        geo.quad(P3(...A[i]), P3(...A[n]), P3(...Bq[n]), P3(...Bq[i]), kk);
+      }
+    }
+    const T = ring(prof.length - 1);
+    geo.quad(P3(...T[0]), P3(...T[1]), P3(...T[2]), P3(...T[3]), shadeRgb(k, 1.08)); // the top
+  }
   // A town water tower (a part's structure 'water-tower', `tankHeight` metres to the top of its
   // roof): four legs splayed in under a round steel tank, two rings of struts and X braces between
   // them, a riser pipe up the middle, a catwalk with a rail round the tank's belly, a cone roof with
@@ -4332,6 +4579,7 @@
       dq(P3(a0, R, z0a + par), P3(a1, R, z1a + par), P3(a1, R - 0.25, z1a + par), P3(a0, R - 0.25, z0a + par), rim);
     }
     cyl(geo, x, y, z0, top + 1.2, r0, 20, shadeRgb(k, 0.95), shadeRgb(k, 0.8));
+    cityRec({ k: 'truck-ramp', x, y, R, r0, z0, H, turns, par }); // (its lane lines, kerb, handrail and lamps close up)
     for (let j = 0; j < 4; j++) {
       const a = (j / 4) * Math.PI * 2 + Math.PI / 4, zt = z0 + 0.3 + (H - 0.3) * (turns - 1 + j / 4 + 1 / 8) / turns - th;
       if (zt > z0 + 2) cyl(geo, x + (R - 0.6) * Math.cos(a), y - (R - 0.6) * Math.sin(a), z0, zt, 0.4, 8, edge, null);
@@ -4339,6 +4587,7 @@
   }
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
+  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki']); // (phase 6 landmarks' structures)
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -4364,13 +4613,14 @@
       for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
-    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower' || r.structure === 'lookout') {
+    if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower' || r.structure === 'lookout' || TOKYO_STRUCT.has(r.structure)) {
       // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
       // every triangle (and window) scaled about the middle of its base, so the lantern, rails and
       // benches keep their proportions
       const s = r.scale && r.scale !== 1 ? r.scale : 1, base = r.structure === 'shelter' ? z0 : zG;
       const c = fp.reduce((a, p) => [a[0] + p[0] / fp.length, a[1] + p[1] / fp.length], [0, 0]);
       const g2 = s === 1 ? geo : new Geo(), w0 = wins.length;
+      const cr0 = cityOut ? cityOut.length : 0; // (close-level records are made at design size: kept only when it is built at that)
       const fp1 = s === 1 ? fp : fp.map((p) => [c[0] + (p[0] - c[0]) / s, c[1] + (p[1] - c[1]) / s]), r1 = s === 1 ? r : Object.assign({}, r, { height: r.height / s });
       if (r.structure === 'shelter') shelterGeo(g2, r1, fp1, base, roofCol);
       else if (r.structure === 'antler-arch') antlerArchGeo(g2, r1, fp1, base, archSplit ? 'mass' : null); // (the view's antlers: archLayer)
@@ -4378,6 +4628,10 @@
       else if (r.structure === 'colonnade') colonnadeGeo(g2, r1, fp1, base, wallCol, trim);
       else if (r.structure === 'water-tower') waterTowerGeo(g2, r1, fp1, base, wallCol);
       else if (r.structure === 'lookout') lookoutGeo(g2, r1, fp1, base, wallCol, trim, roofCol);
+      else if (r.structure === 'lattice-tower') latticeTowerGeo(g2, r1, fp1, base);
+      else if (r.structure === 'torii') toriiGeo(g2, r1, fp1, base, wallCol, roofCol);
+      else if (r.structure === 'temple-gate') templeGateGeo(g2, r1, fp1, base, wallCol, trim, roofCol);
+      else if (r.structure === 'ishigaki') ishigakiGeo(g2, r1, fp1, base, wallCol);
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
@@ -4386,6 +4640,7 @@
           const w = wins[i];
           Object.assign(w, { x: c[0] + (w.x - c[0]) * s, y: c[1] + (w.y - c[1]) * s, z: base + (w.z - base) * s, w: w.w * s, h: w.h * s });
         }
+        if (cityOut) cityOut.length = cr0;
       }
       return;
     }
@@ -4512,7 +4767,10 @@
     roofCtx = lowDetail ? null : {
       outline3: roofPoly.map((q) => [q[0], -q[1]]), trim, o: type.deepEaves ? 1.1 : fk === 'industrial' ? 0.18 : U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.035, 0.3, 0.55),
       skin: { row: sidingRow, base: lastPart.base, fh },
+      // a kawara roof's faces as built (eave, high, high, eave; map points), for js/close-city.js
+      faces: /kawara|ryukyu/.test(r.roofMaterial || '') && fk !== 'industrial' ? [] : null,
     };
+    const roofFaces = roofCtx && roofCtx.faces;
     // A warehouse or works with a pitched roof is a steel shed: a low slope in metal, a tight eave.
     // At a house's pitch it came out a barn.
     const shed = fk === 'industrial';
@@ -4526,6 +4784,11 @@
       roofCtx = null;
       roofPitch = 1;
       roofCap = Infinity;
+    }
+    if (roofFaces && roofFaces.length && peak !== false) {
+      // the kawara's rolled tile lines, eave tiles, ridges and ridge-end tiles (js/close-city.js)
+      const c = P.centroid(roofPoly);
+      cityRec({ k: 'kawara', x: c[0], y: c[1], faces: roofFaces, col: roofCol, ryukyu: r.roofMaterial === 'ryukyu-tile' });
     }
     if (b._sec && r.bay) {
       // a bay or turret (a wing of r.massing) for the close level: floor bands, corner boards, the
@@ -5901,6 +6164,7 @@
       const u = left ? 0.6 + j * 1.05 : len - 0.6 - j * 1.05, k = col(BODY[Math.floor(rng() * BODY.length)]);
       box(u, d0 + 0.4, z0 + 0.92, 0.5, 0.92, 0.38, k);
       if (lowDetail) continue;
+      { const c = fr.at(u, d0 + 0.78); cityRec({ k: 'vending', x: c[0], y: c[1], z: z0, t: [fr.tx, fr.ty], n: [fr.nx, fr.ny], col: k, i: j }); } // (its buttons, cans and slots close up)
       box(u - 0.05, d0 + 0.79, z0 + 1.35, 0.4, 0.38, 0.01, col(0xf4f0d8)); // the lit display
       for (let row = 0; row < 3; row++) box(u - 0.05, d0 + 0.8, z0 + 1.07 + row * 0.24, 0.38, 0.02, 0.01, col([0xc83a32, 0x2f5fa8, 0xe3a91c][row])); // rows of cans
       box(u + 0.3, d0 + 0.79, z0 + 0.95, 0.08, 0.12, 0.01, col(0x2a2c30)); // the coin slot
@@ -5951,6 +6215,7 @@
       F.box(uT, dm, z2 + 0.06, 0.1, 0.06, hd + 0.06, steel); // a cap
       const a0 = F.at(uT, out0), a1 = F.at(uT, out1);
       signBoards.set(b.id, { a: a0, b: a1, z0: z1, z1: z2 }); // (V3.signBoards: tests check them against poles)
+      cityRec({ k: 'kanban', x: (a0[0] + a1[0]) / 2, y: (a0[1] + a1[1]) / 2, a: a0, b: a1, z0: z1, z1: z2, panels: n, t: [F.tx, F.ty], n: [F.nx, F.ny], wall: F.at(uT, 0), h: z2 - z1 });
     }
     // a big video screen high on the front (feature 'screen'): at the end of the front nearer the
     // street's junction (the corner a scramble crossing is on), else the end the board is not at;
@@ -5993,6 +6258,7 @@
         if (scr && zc + 0.4 > scr.z0 && zc - 0.4 < scr.z1 && u + w / 2 > scr.u0 && u - w / 2 < scr.u1) continue; // (not over the screen)
         F.box(u, 0.06, zc, w / 2, 0.36, 0.06, steel);
         face(u, 0.09, zc, w - 0.1, 0.62, F.nx, F.ny, kk, kk === 0xf4f2ea ? 0xd8302a : 0xf4f2ea);
+        { const c = F.at(u, 0.12); cityRec({ k: 'floorsign', x: c[0], y: c[1], z: zc, w, t: [F.tx, F.ty], n: [F.nx, F.ny], h: 0.36 }); }
       }
     }
     if (feats.includes('big-fascia')) {
@@ -13083,6 +13349,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
         if (!ch.city || !ch.mesh || !ch.mesh.visible || Math.hypot(ch.cx - x, ch.cy - y) > r + CHUNK) continue;
         for (const o of ch.city) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o); // (a run is placed by its middle)
       }
+      for (const o of [railCity, ...viaCity.values()].flat()) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o);
       return out;
     },
     // aerial lines' towers, cabins and cable spans, and antler arches, near a point (the close level
