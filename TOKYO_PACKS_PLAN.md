@@ -773,8 +773,13 @@ close-level versions (Better GFX):
      warehouse), presets and filing; J5 on the road side; the carport-under house and the paved
      house front; balconies with laundry, wall AC, apato walkways, vending machines and bicycles;
      the new fences, trees and the kei wagon; the left-hand offer. As built: JAPAN_FOUNDATION_PLAN.md
-     part 3. Left out for now: coin parking (a furniture-only type), the north-side slant, parked
-     cars in house fronts, the kei truck, the shrine/temple/station/school shared types.
+     part 3. Since then (save version 67): Japanese yards (`biome.garden: 'japanese'`: gravel fronts,
+     clipped niwaki and azaleas, holly hedges, pots and pot stands; laundry stands, steel sheds; a veranda, stone lantern, basin and stepping stones behind
+     older houses; no porches), the flat-slat aluminium fence in silver and bronze, the bamboo
+     fence, parked kei wagons in house fronts; traditional houses (`jp-plaster-timber` and
+     `jp-cedar-board` walls, `jp-lattice` and `jp-shoji` windows, a sliding entry door under a
+     tiled hisashi, dark-wood `type.trimColors`, the new `tkr-wooden-house`). Left out for now: coin parking (a furniture-only
+     type), the north-side slant, the kei truck, the shrine/temple/station/school shared types.
    - **1b next**: the private-railway look and the 3D level crossing.
 2. **Tokyo Shitamachi Lanes**: J6 (small lots), roji, row houses, kanban kenchiku, arcade streets,
    sento, `copper-front`; the Toden streetcar.

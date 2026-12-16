@@ -158,7 +158,10 @@
     if (feats.includes('bike-rack') && be.v0 > 0.8) {
       const nose = be.v0 >= 1.9, depth = nose ? 1.55 : 0.6, step = nose ? 0.6 : 1.9;
       let free = [[Math.max(be.u0, le.u0) + 0.2, Math.min(be.u1, le.u1) - 0.2]];
-      for (const r of [out.drive, out.walk]) if (r) free = free.flatMap(([a, c]) => [[a, Math.min(c, r.u0 - 0.3)], [Math.max(a, r.u1 + 0.3), c]]).filter(([a, c]) => c - a > 0.5);
+      // (and clear of an apato's outside stair, which comes down along the front: view3d galleryStair)
+      const st = MB.view3d && MB.view3d.galleryStair ? MB.view3d.galleryStair(b) : null;
+      const stair = st ? { u0: Math.min(local(st.a)[0], local(st.c)[0]), u1: Math.max(local(st.a)[0], local(st.c)[0]) } : null;
+      for (const r of [out.drive, out.walk, stair]) if (r) free = free.flatMap(([a, c]) => [[a, Math.min(c, r.u0 - 0.3)], [Math.max(a, r.u1 + 0.3), c]]).filter(([a, c]) => c - a > 0.5);
       free.sort((p, q) => q[1] - q[0] - (p[1] - p[0]));
       const want = 3 + Math.floor(B.rng(b.seed, 'bike-count')() * 5);
       if (free.length) {

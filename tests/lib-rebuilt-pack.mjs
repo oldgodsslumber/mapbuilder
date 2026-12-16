@@ -8,6 +8,7 @@
 //          tallest, houses (RegExp of house types), garageShare, split (type id), lamp, minTypes,
 //          shots: [[typeId, name]], extra(page) -> [[label, ok, detail]]}
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk } from './lib-clash.mjs';
 export async function rebuiltPackTest(opts) {
   const t = await boot(opts.name);
   const { page, open, shot, check } = t;
@@ -95,6 +96,8 @@ export async function rebuiltPackTest(opts) {
     check('most houses have a garage built with them', look.houses > 30 && look.garages / look.houses > (opts.garageShare || 0.5), look);
     if (opts.split) check('the split-levels have their high side a floor up', look.split >= 3 && look.splitUp / look.split > 0.7, look);
   }
+  const clash = await clashAudit(page); // what is drawn stays where it belongs (lib-clash.mjs)
+  check('no yard tree crown crosses a fence or a wall, no garden prop stands in a house or out of its lot', clashOk(clash), clash);
   for (const [label, ok, detail] of (opts.extra ? await opts.extra(page) : [])) check(label, ok, detail);
 
   const lamps = await W((PACK) => {

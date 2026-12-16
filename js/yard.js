@@ -279,8 +279,11 @@
     const rng = B.rng(b.seed | 0, 'porches');
     const pickW = (pairs) => { let t = rng() * pairs.reduce((s2, q) => s2 + q[1], 0); for (const q of pairs) if ((t -= q[1]) <= 0) return q[0]; return pairs[pairs.length - 1][0]; };
     const colonial = r.biome === 'northeast-colonial', grand = !!type && (type.id === 'mansion' || !!type.grand);
+    // (a pack whose yards are Japanese, biome.garden 'japanese': no porches of its own, front or
+    // back; one chosen by hand still stands)
+    const pk = r.biome && B.biome(r.biome), jpYard = !!(pk && pk.garden === 'japanese');
     if (y.porch && y.porch !== 'none') out.front = y.porch;
-    else if (!y.porch && porched && (r.features || []).includes('porch'))
+    else if (!y.porch && porched && !jpYard && (r.features || []).includes('porch'))
       out.front = type && Array.isArray(type.porchKinds) ? pickW(type.porchKinds) : colonial ? pickW([['stoop', 6], ['door', 4]]) : grand ? pickW([['door', 3], ['full', 2]]) : pickW([['door', 45], ['full', 35], ['stoop', 20]]);
     // (under a bracketed front overhang only steps: feature 'front-overhang')
     if (!y.porch && out.front && out.front !== 'stoop' && (r.features || []).includes('front-overhang')) out.front = 'stoop';
@@ -290,8 +293,8 @@
     out.roomy = !!grand || (!!lot && !!lot.polygon && Math.abs(P.area(lot.polygon)) >= 1400);
     const roll = rng();
     if (y.backPorch && y.backPorch !== 'none') out.back = rear ? (y.backPorch === 'full' ? 'door' : y.backPorch === 'stack' && r.floors < 2 ? 'deck' : y.backPorch) : null;
-    else if (!y.backPorch && rear && type && type.backPorches === 'stacked' && r.floors >= 2 && roll < (type.backPorchShare != null ? type.backPorchShare : 0.8)) out.back = 'stack';
-    else if (!y.backPorch && rear) {
+    else if (!y.backPorch && rear && !jpYard && type && type.backPorches === 'stacked' && r.floors >= 2 && roll < (type.backPorchShare != null ? type.backPorchShare : 0.8)) out.back = 'stack';
+    else if (!y.backPorch && rear && !jpYard && !(type && type.backPorches === 'none')) { // (a Japanese house: no back deck or porch, type.backPorches 'none')
       const [deck, door, stoop] = out.roomy ? [0.55, 0.67, 0.82] : [0.25, 0.37, 0.62];
       out.back = roll < deck ? 'deck' : roll < door ? 'door' : roll < stoop ? 'stoop' : null;
     }

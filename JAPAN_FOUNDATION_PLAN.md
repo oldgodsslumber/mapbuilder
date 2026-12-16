@@ -133,9 +133,36 @@ phases then take the next numbers in build order.
 - `type.carportUnder`: a skinny house's open car bay at one end of its front wall
   (`MB.yard.carportUnder`), with a paved apron in from the street. `type.frontPad`: a car's width
   of concrete in front of a house where a lawn would be (furniture.js `dress`).
-- Fences `block-wall-low` (1.2 m grey block, a cap course) and `aluminium-fence` (bars, 1.15 m).
-- Trees `hanamizuki`, `trident-maple`, `japanese-black-pine` (drawn as a pine), `japanese-maple`,
-  `camphor`.
+- Fences `block-wall-low` (1.2 m grey block, a cap course), `aluminium-fence` and
+  `aluminium-fence-bronze` (kind `alu`: flat slats under a broad flat top rail, 1.15 m) and
+  `bamboo-fence` (kind `bamboo`: split bamboo on dark battens, 1.8 m).
+- Japanese yards (`biome.garden: 'japanese'`, garden.js `japaneseYard`): no patio sets, grills,
+  lawn chairs or flower borders, and no porches of the pack's own (yard.js `porches`; a porch chosen
+  by hand still stands). In front: gravel more often than grass, a pine or holly clipped into
+  cloud pads (a `niwaki` prop) or a low clipped `azalea` (often in flower), potted plants in a row
+  by the door or on a stepped `potstand`, and for an older house often a holly hedge
+  (`hedge-ikegaki`) instead of the pack's front fence; never the low box hedge. Out back gravel or concrete
+  wall to wall, a pair of laundry stands with washing, a steel storage shed in a corner. An older
+  house (`type.jpGarden: 'traditional'`, or `'some'` for about one in three) keeps a wooden veranda
+  (an `engawa` patio) along the back wall, a flat stone before it, stepping stones to a stone
+  lantern and a water basin in a back corner, a rock or two and clipped shrubs, and often a bamboo
+  back fence. `type.backPorches: 'none'` turns off back decks on any type.
+- Traditional houses: walls `jp-plaster-timber` (white plaster between dark posts and a top beam,
+  over a dark board skirt) and `jp-cedar-board` (dark cedar weatherboard on battens); windows
+  `jp-lattice` (close vertical wooden bars, `panes` `[9, 1, 0]`) and `jp-shoji` (a paper-screen
+  grid, `[4, 2, 0]`), both barred in the trim colour. A house of either window style (not a
+  design with facade rules) gets a sliding lattice entry door and a small tiled hisashi (a pent
+  roof on brackets) over it and over each ground-floor window (view3d.js `jpTradF`).
+  `type.trimColors` (a weighted list) picks the trim for a type that isn't designed: dark wood
+  for the traditional types. New type `tkr-wooden-house` (one or two floors, irimoya or gable in
+  kawara, residential low and estate); `tkr-showa-house` and `tkr-prewar-villa` now wear the
+  traditional walls and windows. Tokyo trim is aluminium grey, charcoal or wood, never white.
+- `type.odds.smokestack` (default 0.75 on a factory): the Tokyo laundry works says 0.
+- An apato's outside stair (`MB.view3d.galleryStair`) keeps the bicycles clear of its foot.
+- The skinny house over a car bay stands at grade (`foundation: 0`, no band across the bay) and
+  puts its front door beside the bay (yard.js `Y.door`).
+- Trees `hanamizuki`, `trident-maple`, `japanese-black-pine` (drawn as a pine; out of Tokyo's yard
+  trees, where it read as a fir), `japanese-maple`, `camphor`.
 - Vehicle `kei-wagon` (3.4 × 1.48 × 1.75 m). Parked cars on a map that keeps left draw from
   `Ve.PARKED_JP` (half kei wagons); the kei truck is still to come.
 - Shared types so far: `jp-konbini` (a one-storey glass-fronted shop on a double lot) and `jp-koban`.

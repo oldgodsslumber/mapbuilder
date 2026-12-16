@@ -19,6 +19,14 @@
 //     on a porch: {t: 'rocker' | 'armchair' | 'sidetable' | 'porchbench', u, v, ang, porch}; an open
 //       back deck carries a dining set, a grill and lawn chairs. porch is the index into yard
 //       extras' porchAreas, and a piece with it stands on the porch floor, not the ground
+//   a Japanese yard (a regional pack's garden: 'japanese'; japaneseYard below), its ground a
+//     'gravel' or 'concrete' patio, an 'engawa' patio (a wooden veranda, lift metres up):
+//     {t: 'pot', u, v, r, h, pot, color, bloom}, {t: 'laundry', u, v, len, wash: [{o, w, h, k}]}
+//     (two stands and two poles along u), {t: 'shed', u, v, w, d, h, color} (doors toward the
+//     house, -v), {t: 'lantern', u, v, h} (stone), {t: 'basin', u, v, r}, {t: 'stone', u, v, r, h}
+//     (a stepping stone), {t: 'rock', u, v, r}, {t: 'niwaki', u, v, h, pads: [{du, dv, z, r}], color}
+//     (a tree clipped into cloud pads), {t: 'azalea', u, v, r, h, color, bloom}, {t: 'potstand', u, v,
+//     w, pots: [{o, tier, r, pot, color, bloom}]} (two shelves of pots against the front wall)
 //   fur: {frame, seat} colours shared by the furniture of one patio or one porch.
 //   ang: the way a seat faces, in the lot's frame.
 // MB.garden.fences() -> every garden's fences as fence records, shared lot lines fenced once.
@@ -62,7 +70,14 @@
   const FURNITURE = [{ frame: '#f0efea', seat: '#f0efea' }, { frame: '#2b2c2e', seat: '#5d6a74' }, { frame: '#8a6a48', seat: '#8a6a48' }, { frame: '#3b4a3c', seat: '#c9c2ae' }];
   // Adirondack lawn chairs: painted white, green, red, blue, or natural wood
   const LAWN_CHAIRS = ['#efece4', '#3d5a3f', '#a8382f', '#2f5f8a', '#9a7350'];
-  const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c' };
+  const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c', gravel: '#aca79b', engawa: '#97724c' };
+  // a Japanese yard's things (japaneseYard): glazed and terracotta pots, clipped evergreens,
+  // a steel shed's paint, washing on the line
+  const JP_POTS = ['#a0583a', '#8a4a32', '#3f5a78', '#6b6f73', '#cfc8b8', '#2f3a44'];
+  const JP_LEAF = ['#3d6e35', '#2f5f33', '#4f7d3a', '#5d8a3e', '#36603a'];
+  const JP_BLOOM = ['#e0457b', '#f2c230', '#f5f2ea', '#d8303a', '#b34fd1', '#f59ac0'];
+  const JP_SHEDS = ['#d9d2bf', '#c8c2b0', '#9aa3a0', '#e2ddd0', '#7d8a86', '#b9b4a6'];
+  const JP_WASH = ['#f4f2ec', '#f4f2ec', '#e9e4d8', '#8fb4d8', '#e8a0a8', '#f2d57a', '#9fc79a', '#3a4a6a', '#c9c4bb'];
   Gd.PATIO = PATIO;
 
   // which houses get a garden: homes on their own lots (not apartment blocks, works or shops)
@@ -124,7 +139,8 @@
       return { pa, at, u0: Math.min(...q.map((p) => p[0])), u1: Math.max(...q.map((p) => p[0])), v0: Math.min(...q.map((p) => p[1])), v1: Math.max(...q.map((p) => p[1])) };
     });
     const onPorch = (pu, pv, pad) => porches.some((pc) => pu > pc.u0 - pad && pu < pc.u1 + pad && pv > pc.v0 - pad && pv < pc.v1 + pad);
-    const clear = (pu, pv, pad) => inLot(pu, pv) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35) && !wet(...world(pu, pv));
+    // (rad: a plant's radius: most of it stays over the lot too, not only its centre)
+    const clear = (pu, pv, pad, rad) => inLot(pu, pv) && (!rad || [[rad, 0], [-rad, 0], [0, rad], [0, -rad]].every(([du, dv]) => inLot(pu + du * 0.6, pv + dv * 0.6))) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35) && !wet(...world(pu, pv));
     const rectClear = (rc, pad) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1], [(rc.u0 + rc.u1) / 2, (rc.v0 + rc.v1) / 2]].every(([pu, pv]) => clear(pu, pv, pad)) && !trees.some((t) => t[0] > rc.u0 - 0.6 && t[0] < rc.u1 + 0.6 && t[1] > rc.v0 - 0.6 && t[1] < rc.v1 + 0.6);
 
     const biome = r.biome || '', colonial = biome === 'northeast-colonial', grand = type.id === 'mansion' || !!type.grand;
@@ -133,6 +149,11 @@
     const roomy = MB.yard && MB.yard.porches ? !!MB.yard.porches(b).roomy : grand;
     const props = [], fences = [], fenceStyles = [];
     const front = be.v0, back = le.v1 - be.v1; // front yard depth, back yard depth
+    // a Japanese pack's yards (biome.garden 'japanese'): an older house (type.jpGarden 'traditional',
+    // or 'some' for about one in three) keeps a small traditional garden out back
+    const packB = MB.buildings && MB.buildings.biome(biome);
+    const jpStyle = !!(packB && packB.garden === 'japanese');
+    const jpTrad = jpStyle && (type.jpGarden === 'traditional' || (type.jpGarden === 'some' && rng() < 0.3));
 
     // ---- fences ----
     // the back yard: the lot line behind a cut across the lot, closed against the house; the cut
@@ -140,7 +161,8 @@
     // (a regional pack may wall its back yards its own way, biome.backFence: {share, styles}: the
     // Desert Southwest's block walls round every yard)
     const bf = MB.buildings && MB.buildings.biome(biome) ? MB.buildings.biome(biome).backFence : null;
-    const backStyle = bf && bf.styles && !grand ? weighted(bf.styles)
+    const backStyle = jpStyle ? (jpTrad && rng() < 0.55 ? 'bamboo-fence' : grand ? weighted([['block-wall', 2], ['hedge-tall', 1], ['bamboo-fence', 1.5]]) : bf && bf.styles ? weighted(bf.styles) : 'block-wall')
+      : bf && bf.styles && !grand ? weighted(bf.styles)
       : grand ? weighted([['hedge-tall', 3], ['brick-wall', 2], ['stone-wall', 2], ['wrought-iron', 1]])
       : colonial ? weighted([['privacy', 3], ['picket', 3], ['stone-wall', 1.5], ['hedge-low', 1], ['brick-wall', 1]])
         : weighted([['privacy', 5], ['chain-link', 2], ['picket', 1.5], ['split-rail', 1], ['hedge-tall', 1], ['ranch', 0.7]]);
@@ -169,7 +191,7 @@
     // the three-deckers' chain-link.
     const ff = (MB.buildings && MB.buildings.biome(biome)) ? MB.buildings.biome(biome).frontFence : null;
     if ((!party || ff) && front >= 2.6 && rng() < (ff ? ff.share : grand ? 0.6 : colonial ? 0.45 : 0.28)) {
-      const style = ff ? (ff.styles.length === 1 ? ff.styles[0][0] : weighted(ff.styles))
+      const style = jpTrad && rng() < 0.55 ? 'hedge-ikegaki' : ff ? (ff.styles.length === 1 ? ff.styles[0][0] : weighted(ff.styles))
         : grand ? weighted([['stone-wall', 3], ['wrought-iron', 2], ['hedge-low', 2]])
         : colonial ? weighted([['picket', 5], ['wrought-iron', 2], ['stone-wall', 1.5], ['hedge-low', 1]])
           : weighted([['picket', 4], ['hedge-low', 2], ['split-rail', 1.5], ['ranch', 1]]);
@@ -200,6 +222,10 @@
       }
     }
 
+    if (jpStyle) {
+      japaneseYard();
+      return props.length || fences.length ? { world, local, fences, fenceStyles, props, flen } : null;
+    }
     // ---- planting along the front of the house ----
     const plan = weighted([['bed+shrubs', 4], ['shrubs', 3], ['bed', 2], ['none', grand ? 0.3 : 1]]);
     const flowers = [];
@@ -227,7 +253,7 @@
           const step = 1.3 + rng() * 0.8;
           for (let su = s0 + 0.5; su <= s1 - 0.4; su += step) {
             const sv = bedOk ? v0 + 0.45 : be.v0 - 0.6, rr = 0.38 + rng() * 0.3;
-            if (!clear(su, sv, 0.4) || nearTree(su, sv, 1.2)) continue;
+            if (!clear(su, sv, 0.4, rr) || nearTree(su, sv, 1.2)) continue;
             props.push({ t: 'bush', u: su, v: sv, r: rr, h: shrubShape === 'cone' ? rr * 2.6 : rr * 1.5, shape: shrubShape, color: shrubCol });
           }
         }
@@ -242,7 +268,7 @@
     for (const cu of [be.u0 - 0.9, be.u1 + 0.9]) {
       if (rng() > 0.4) continue;
       const cv = be.v0 + 0.3 + rng() * 1.2, rr = 0.5 + rng() * 0.35;
-      if (clear(cu, cv, 0.5) && !nearTree(cu, cv, 1.5)) props.push({ t: 'bush', u: cu, v: cv, r: rr, h: rr * (rng() < 0.4 ? 2.8 : 1.6), shape: rng() < 0.4 ? 'cone' : 'round', color: pick(SHRUBS) });
+      if (clear(cu, cv, 0.5, rr) && !nearTree(cu, cv, 1.5)) props.push({ t: 'bush', u: cu, v: cv, r: rr, h: rr * (rng() < 0.4 ? 2.8 : 1.6), shape: rng() < 0.4 ? 'cone' : 'round', color: pick(SHRUBS) });
     }
 
     // ---- out back: a patio with furniture ----
@@ -357,7 +383,7 @@
     // shrubs along the back fence
     if (fences.length && back > 3 && !border) for (let k = 0, n = 1 + Math.floor(rng() * 4); k < n; k++) {
       const su = le.u0 + 1 + rng() * Math.max(0, le.u1 - le.u0 - 2), sv = le.v1 - 1.0 - rng() * 0.6, rr = 0.45 + rng() * 0.4;
-      if (clear(su, sv, 0.5) && !nearTree(su, sv, 1.5) && !props.some((p) => p.t === 'patio' && onRect(p, su, sv, 0.6))) props.push({ t: 'bush', u: su, v: sv, r: rr, h: rr * 1.5, shape: 'round', color: pick(SHRUBS) });
+      if (clear(su, sv, 0.5, rr) && !nearTree(su, sv, 1.5) && !props.some((p) => p.t === 'patio' && onRect(p, su, sv, 0.6))) props.push({ t: 'bush', u: su, v: sv, r: rr, h: rr * 1.5, shape: 'round', color: pick(SHRUBS) });
     }
     // ---- on the porches: a rocking chair or two, a chair and a side table, a bench ----
     porches.forEach((pc, pi) => {
@@ -428,6 +454,222 @@
     });
     if (!props.length && !fences.length) return null;
     return { world, local, fences, fenceStyles, props, flen };
+
+    // A Japanese house's yard: no lawn furniture, no grill, no flower borders. By the front door a
+    // row of potted plants against the wall; a clipped evergreen at a corner. Out back the ground
+    // is gravel or concrete, washing hangs on a pair of laundry stands, a steel storage shed stands
+    // in a back corner; behind an older house (jpTrad) a wooden veranda (engawa) runs along the
+    // back wall, a flat stone before it, stepping stones across the gravel to a stone lantern and a
+    // water basin, a rock or two and clipped shrubs.
+    function japaneseYard() {
+      const taken = []; // [u0, u1, v0, v1] of what is placed, so nothing stands on anything else
+      const free = (u0, u1, v0, v1) => !taken.some((t) => u0 < t[1] && u1 > t[0] && v0 < t[3] && v1 > t[2]);
+      const take = (u0, u1, v0, v1) => taken.push([u0, u1, v0, v1]);
+      const okAt = (pu, pv, r, pad) => clear(pu, pv, pad != null ? pad : 0.1) && clear(pu - r, pv - r, 0.05) && clear(pu + r, pv + r, 0.05) && free(pu - r, pu + r, pv - r, pv + r);
+      const pot = (pu, pv, small) => {
+        const r0 = (small ? 0.11 : 0.13) + rng() * 0.09, h = r0 * 1.6 + rng() * 0.2;
+        props.push({ t: 'pot', u: pu, v: pv, r: r0, h, pot: pick(JP_POTS), color: pick(JP_LEAF), bloom: rng() < 0.35 ? pick(JP_BLOOM) : null });
+        take(pu - r0, pu + r0, pv - r0, pv + r0);
+        return r0;
+      };
+      // the front door's steps (view3d liftedDoors: the door's width and 0.3 m either side, up to
+      // about 1.5 m out): nothing is set on them or hard against them
+      const fdoor = (MB.view3d && MB.view3d.doors ? MB.view3d.doors(b) : []).filter((d2) => -(d2.nx * v[0] + d2.ny * v[1]) > 0.3).map((d2) => local([d2.x, d2.y]))[0];
+      if (fdoor) take(fdoor[0] - 1.0, fdoor[0] + 1.0, fdoor[1] - 1.8, fdoor[1] + 0.2);
+      // ---- the front: potted plants along the wall beside the door, on the side away from the car ----
+      if (walk && front > 0.6 && rng() < 0.8) {
+        const wm = fdoor ? fdoor[0] : (walk.u0 + walk.u1) / 2, side = drive ? ((drive.u0 + drive.u1) / 2 > wm ? -1 : 1) : rng() < 0.5 ? -1 : 1;
+        let pu = side > 0 ? Math.max(walk.u1, wm + 1.0) + 0.4 : Math.min(walk.u0, wm - 1.0) - 0.4;
+        const pv = be.v0 - 0.48;
+        // a stepped plant stand against the wall, its two shelves of small pots; else pots in a row
+        const sw = 0.9 + rng() * 0.5, su = pu + side * (sw / 2 - 0.1), stand = rng() < 0.4;
+        if (stand && okAt(su - sw / 2 + 0.1, be.v0 - 0.4, 0.15, 0.1) && okAt(su + sw / 2 - 0.1, be.v0 - 0.4, 0.15, 0.1) && !onRect(drive, su, be.v0 - 0.4, sw / 2 + 0.2)) {
+          const pots = [];
+          for (const tier of [0, 1]) for (let o = -sw / 2 + 0.14; o < sw / 2 - 0.1; o += 0.22 + rng() * 0.06) pots.push({ o, tier, r: 0.08 + rng() * 0.03, pot: pick(JP_POTS), color: pick(JP_LEAF), bloom: rng() < 0.4 ? pick(JP_BLOOM) : null });
+          props.push({ t: 'potstand', u: su, v: be.v0 - 0.42, w: sw, pots });
+          take(su - sw / 2, su + sw / 2, be.v0 - 0.7, be.v0);
+        } else for (let k = 0, n = 3 + Math.floor(rng() * 5); k < n; k++) {
+          if (!okAt(pu, pv, 0.2, 0.12) || onRect(drive, pu, pv, 0.3)) break;
+          pu += side * (pot(pu, pv) * 2 + 0.12);
+        }
+      }
+      // the front garden, where there is one: a pine or holly clipped into cloud pads (niwaki) or a
+      // low clipped azalea, in the stretch of the front away from the car, the walk and the pots
+      const niwaki = (pu, pv, hgt) => {
+        const pads = [{ du: 0, dv: 0, z: hgt - 0.25, r: 0.45 + rng() * 0.12 }], n = 2 + Math.floor(rng() * 3), a0 = rng() * Math.PI * 2;
+        for (let k = 0; k < n; k++) {
+          const a = a0 + (k / n) * Math.PI * 2 + (rng() - 0.5) * 0.8, o = 0.4 + rng() * 0.3;
+          pads.push({ du: Math.cos(a) * o, dv: Math.sin(a) * o, z: hgt * (0.4 + (k / n) * 0.36 + rng() * 0.06), r: 0.32 + rng() * 0.14 });
+        }
+        props.push({ t: 'niwaki', u: pu, v: pv, h: hgt, pads, color: pick(['#2f4f2c', '#36583a', '#3d5f34', '#2b4a33']) });
+        take(pu - 0.75, pu + 0.75, pv - 0.75, pv + 0.75);
+      };
+      const azalea = (pu, pv, rr) => {
+        props.push({ t: 'azalea', u: pu, v: pv, r: rr, h: rr * 0.75, color: pick(['#3f6a35', '#486f38', '#3a6233']), bloom: rng() < 0.6 ? pick(['#e0457b', '#f07aa8', '#c93d8f', '#f5f2ea', '#e8533f']) : null });
+        take(pu - rr, pu + rr, pv - rr, pv + rr);
+      };
+      // the front yard's ground: gravel more often than grass, laid in pieces between the walk, the
+      // car's paving and the bicycles
+      if (front > 1.2 && rng() < (jpTrad ? 0.75 : 0.55)) {
+        const fv0 = le.v0 + 0.5, fv1 = be.v0 + 0.3;
+        let runs = [[le.u0 + 0.3, le.u1 - 0.3]];
+        for (const r2 of [drive, walk, dr && dr.bikes]) if (r2) runs = runs.flatMap(([a, c]) => [[a, Math.min(c, r2.u0 - 0.05)], [Math.max(a, r2.u1 + 0.05), c]]).filter(([a, c]) => c - a > 0.6);
+        for (const [a, c] of runs) {
+          let rc = { t: 'patio', u0: a, u1: c, v0: fv0, v1: fv1, mat: 'gravel' };
+          const ok = (q) => [[q.u0, q.v0], [q.u1, q.v0], [q.u1, q.v1 - 0.4], [q.u0, q.v1 - 0.4]].every(([pu, pv]) => inLot(pu, pv) && !wet(...world(pu, pv)));
+          for (let k = 0; k < 4 && !ok(rc); k++) rc = Object.assign({}, rc, { u0: rc.u0 + 0.25, u1: rc.u1 - 0.25, v0: rc.v0 + 0.2 });
+          if (rc.u1 - rc.u0 > 0.6 && rc.v1 - rc.v0 > 0.8 && ok(rc)) props.push(rc);
+        }
+      }
+      if (front > 1.5) {
+        const fv = be.v0 - Math.min(front * 0.5, 1.5), spots = [];
+        for (let su = le.u0 + 0.8; su <= le.u1 - 0.8; su += 0.5) if (okAt(su, fv, 0.6, 0.35) && !nearTree(su, fv, 1.6)) spots.push(su);
+        if (spots.length) {
+          // the spot furthest from the walk, else the first
+          const wm = walk ? (walk.u0 + walk.u1) / 2 : (le.u0 + le.u1) / 2;
+          spots.sort((p2, q2) => Math.abs(q2 - wm) - Math.abs(p2 - wm));
+          const su = spots[0];
+          if (front > 2.0 && rng() < 0.65) niwaki(su, fv, 1.4 + rng() * 1.0);
+          else azalea(su, fv, 0.4 + rng() * 0.2);
+          // and sometimes an azalea or two beside it
+          for (let k = 0, n = rng() < 0.5 ? 1 + Math.floor(rng() * 2) : 0; k < n; k++) {
+            const au = su + (su < wm ? 1 : -1) * (0.9 + k * 0.8), rr = 0.3 + rng() * 0.15;
+            if (okAt(au, fv + 0.2, rr, 0.3)) azalea(au, fv + 0.2, rr);
+          }
+        }
+      }
+      // beside the house at a front corner, now and then a low azalea
+      if (front > 1.0) for (const cu of [be.u0 - 0.55, be.u1 + 0.55]) {
+        if (rng() > 0.3) continue;
+        const cv = be.v0 + 0.3 + rng() * 0.6, rr = 0.3 + rng() * 0.15;
+        if (okAt(cu, cv, rr, 0.3) && !nearTree(cu, cv, 1.2)) azalea(cu, cv, rr);
+      }
+      // ---- out back ----
+      if (back < 1.0) return;
+      const yu0 = le.u0 + 0.3, yu1 = le.u1 - 0.3, yv1 = le.v1 - 0.3;
+      const inYard = (rc) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1]].every(([pu, pv]) => inLot(pu, pv) && !wet(...world(pu, pv)));
+      // the ground: gravel or concrete wall to wall (under the house it is hidden)
+      const ground = jpTrad ? 'gravel' : weighted([['gravel', 4], ['concrete', 2.5], ['none', 0.6]]);
+      if (ground !== 'none') {
+        let rc = { t: 'patio', u0: yu0, u1: yu1, v0: be.v1 - 0.3, v1: yv1, mat: ground };
+        for (let k = 0; k < 4 && !inYard(rc); k++) rc = { t: 'patio', u0: rc.u0 + 0.3, u1: rc.u1 - 0.3, v0: rc.v0, v1: rc.v1 - 0.2, mat: ground };
+        if (rc.v1 - rc.v0 > 1 && rc.u1 - rc.u0 > 1.5 && inYard(rc)) props.push(rc);
+      }
+      // the house's own stretch of back wall, and its back door (yard.js extraDoors)
+      const hu0 = Math.max(be.u0, yu0) + 0.3, hu1 = Math.min(be.u1, yu1) - 0.3;
+      const bfp = MB.yard && MB.yard.built ? MB.yard.built(b).resolved.footprint : fp;
+      const cfp = MB.yard && MB.yard.ccw ? MB.yard.ccw(bfp) : bfp;
+      const xd = MB.yard && MB.yard.extraDoors ? MB.yard.extraDoors(b, cfp).find((x) => x.side === 'rear') : null;
+      let door = null;
+      if (xd) {
+        const p0 = cfp[xd.i], p1 = cfp[(xd.i + 1) % cfp.length], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+        door = local([p0[0] + ((p1[0] - p0[0]) * xd.d) / len, p0[1] + ((p1[1] - p0[1]) * xd.d) / len]);
+        take(door[0] - 0.9, door[0] + 0.9, be.v1 - 0.2, be.v1 + 1.6); // its steps and a way out
+      }
+      // an older house: the veranda along the back wall, on the longer side of the back door
+      let ver = null;
+      if (jpTrad && back > 2.6) {
+        let e0 = hu0, e1 = hu1;
+        if (door && door[0] > e0 && door[0] < e1) (door[0] - e0 > e1 - door[0] ? (e1 = door[0] - 1.0) : (e0 = door[0] + 1.0));
+        const wallAt = (pu) => inHouse(pu, be.v1 - 0.45);
+        while (e0 < e1 && !wallAt(e0)) e0 += 0.3;
+        while (e1 > e0 && !wallAt(e1)) e1 -= 0.3;
+        if (e1 - e0 >= 2.2) {
+          ver = { t: 'patio', u0: e0, u1: e1, v0: be.v1 - 0.05, v1: be.v1 + 0.9, mat: 'engawa', lift: 0.25 };
+          props.push(ver);
+          take(e0, e1, be.v1 - 0.2, be.v1 + 1.0);
+        }
+      }
+      // laundry: two stands and two poles along the back of the house, washing on most days
+      if (back > 1.5 && rng() < 0.75) {
+        // as near the house as it fits: out past the veranda and the back door's steps, or shorter
+        // and to one side of them
+        let len = Math.min(3.4, hu1 - hu0), lu = (hu0 + hu1) / 2, lv = null;
+        const fits = (cu, cv, cl) => cl > 1.4 && cv < yv1 - 0.35 && okAt(cu - cl / 2, cv, 0.25, 0.1) && okAt(cu + cl / 2, cv, 0.25, 0.1) && free(cu - cl / 2 - 0.2, cu + cl / 2 + 0.2, cv - 0.35, cv + 0.35);
+        for (const dv of [0.9, 1.3, 1.8, 2.4]) {
+          const cv = be.v1 + dv + (ver ? 0.7 : 0);
+          if (fits(lu, cv, len)) { lv = cv; break; }
+          if (door) {
+            // beside the door: the wider side
+            const a = door[0] - hu0 > hu1 - door[0], c0 = a ? hu0 : door[0] + 1.0, c1 = a ? door[0] - 1.0 : hu1, cl = Math.min(3.4, c1 - c0);
+            if (fits((c0 + c1) / 2, cv, cl)) { lu = (c0 + c1) / 2; len = cl; lv = cv; break; }
+          }
+        }
+        if (lv != null) {
+          const wash = [];
+          if (rng() < 0.75) {
+            let o = -len / 2 + 0.25;
+            while (o < len / 2 - 0.4 && wash.length < 8) {
+              const towel = rng() < 0.5, w = towel ? 0.35 + rng() * 0.25 : 0.5 + rng() * 0.15, h = towel ? 0.45 + rng() * 0.35 : 0.6 + rng() * 0.15;
+              if (o + w > len / 2 - 0.15) break;
+              wash.push({ o: o + w / 2, w, h, k: pick(JP_WASH), pole: rng() < 0.5 ? 0 : 1 });
+              o += w + 0.06 + rng() * 0.25;
+            }
+          }
+          props.push({ t: 'laundry', u: lu, v: lv, len, wash });
+          take(lu - len / 2 - 0.2, lu + len / 2 + 0.2, lv - 0.35, lv + 0.35);
+        }
+      }
+      // a steel storage shed in a back corner, its doors to the house
+      let shedRight = null;
+      if (back > 1.9 && rng() < 0.6) {
+        const w = 1.2 + rng() * 0.8, d = 0.75 + rng() * 0.15, h = 1.6 + rng() * 0.3, right = rng() < 0.5;
+        for (const r2 of [right, !right]) {
+          const su = r2 ? yu1 - w / 2 : yu0 + w / 2, sv = yv1 - d / 2;
+          if (sv - d / 2 < be.v1 + 0.5) break;
+          if (okAt(su - w / 2 + 0.1, sv, 0.1, 0.05) && okAt(su + w / 2 - 0.1, sv, 0.1, 0.05) && okAt(su, sv - d / 2, 0.05, 0.05) && free(su - w / 2, su + w / 2, sv - d / 2 - 0.6, sv + d / 2)) {
+            props.push({ t: 'shed', u: su, v: sv, w, d, h, color: pick(JP_SHEDS) });
+            take(su - w / 2, su + w / 2, sv - d / 2 - 0.6, sv + d / 2);
+            shedRight = r2;
+            break;
+          }
+        }
+      }
+      if (jpTrad && back > 3.2) {
+        // a stone lantern in the other back corner, a water basin beside it
+        const right = shedRight != null ? !shedRight : rng() < 0.5, sd = right ? -1 : 1;
+        const lu = right ? yu1 - 0.6 : yu0 + 0.6, lv = yv1 - 0.6;
+        if (okAt(lu, lv, 0.35, 0.1)) {
+          props.push({ t: 'lantern', u: lu, v: lv, h: 1.1 + rng() * 0.45 });
+          take(lu - 0.35, lu + 0.35, lv - 0.35, lv + 0.35);
+          const bu = lu + sd * 0.95, bv = lv - 0.15;
+          let goal = [lu + sd * 0.4, lv - 0.8];
+          if (okAt(bu, bv, 0.32, 0.1)) { props.push({ t: 'basin', u: bu, v: bv, r: 0.3 }); take(bu - 0.32, bu + 0.32, bv - 0.32, bv + 0.32); goal = [bu, bv - 0.7]; }
+          // stepping stones from the veranda (or the back door) out to the basin
+          const from = ver ? [(ver.u0 + ver.u1) / 2, ver.v1 + 0.35] : door ? [door[0], be.v1 + 1.7] : null;
+          if (from) {
+            if (ver && okAt(from[0], from[1], 0.36, 0.05)) { props.push({ t: 'stone', u: from[0], v: from[1], r: 0.36, h: 0.2 }); take(from[0] - 0.36, from[0] + 0.36, from[1] - 0.36, from[1] + 0.36); }
+            const dist = Math.hypot(goal[0] - from[0], goal[1] - from[1]), n = Math.floor(dist / 0.62);
+            for (let k = 1; k <= n; k++) {
+              const t = k / (n + 0.5), zig = (k % 2 ? 1 : -1) * 0.12;
+              const dx = (goal[0] - from[0]) / (dist || 1), dy = (goal[1] - from[1]) / (dist || 1);
+              const su = from[0] + (goal[0] - from[0]) * t - dy * zig, sv = from[1] + (goal[1] - from[1]) * t + dx * zig, r0 = 0.2 + rng() * 0.08;
+              if (!okAt(su, sv, r0, 0.05)) continue;
+              props.push({ t: 'stone', u: su, v: sv, r: r0, h: 0.06 });
+              take(su - r0, su + r0, sv - r0, sv + r0);
+            }
+          }
+          // a rock or two by the lantern
+          for (let k = 0, n = 1 + Math.floor(rng() * 2); k < n; k++) {
+            const ru = lu + sd * (0.3 + rng() * 1.4), rv = lv - 0.5 - rng() * 0.9, rr = 0.22 + rng() * 0.22;
+            if (okAt(ru, rv, rr, 0.1)) { props.push({ t: 'rock', u: ru, v: rv, r: rr }); take(ru - rr, ru + rr, rv - rr, rv + rr); }
+          }
+        }
+        // clipped shrubs along the back
+        for (let k = 0, n = 2 + Math.floor(rng() * 3); k < n; k++) {
+          const su = yu0 + 0.5 + rng() * Math.max(0, yu1 - yu0 - 1), sv = yv1 - 0.45 - rng() * 0.8, rr = 0.3 + rng() * 0.3;
+          if (okAt(su, sv, rr, 0.2) && !nearTree(su, sv, 1.2)) { props.push({ t: 'bush', u: su, v: sv, r: rr, h: rr * 1.2, shape: 'round', color: pick(JP_LEAF) }); take(su - rr, su + rr, sv - rr, sv + rr); }
+        }
+      } else if (back > 1.4 && rng() < 0.45) {
+        // a newer house: a few pots along the back wall
+        let pu = hu0 + 0.3 + rng() * 0.6;
+        const pv = be.v1 + 0.3;
+        for (let k = 0, n = 2 + Math.floor(rng() * 4); k < n && pu < hu1; k++) {
+          if (okAt(pu, pv, 0.22, 0.1)) pu += pot(pu, pv, true) * 2 + 0.12;
+          else pu += 0.5;
+        }
+      }
+    }
   }
   // the lot line behind v = cut (in the lot's frame), as one run from one side to the other
   function clipBehind(ring, local, cut) {
@@ -586,6 +828,14 @@
           else if (p.t === 'table') dot(p.u, p.v, p.r, p.fur ? p.fur.frame : '#ddd');
           else if (p.t === 'planter') dot(p.u, p.v, 0.25, p.color);
           else if (p.t === 'firepit') { dot(p.u, p.v, p.r, '#8d8a84'); dot(p.u, p.v, p.r * 0.5, '#e8742a'); }
+          else if (p.t === 'pot') dot(p.u, p.v, p.r + 0.05, p.color);
+          else if (p.t === 'niwaki') for (const q of p.pads) dot(p.u + q.du, p.v + q.dv, q.r, p.color);
+          else if (p.t === 'azalea') dot(p.u, p.v, p.r, p.bloom || p.color);
+          else if (p.t === 'potstand') rect({ u0: p.u - p.w / 2, u1: p.u + p.w / 2, v0: p.v - 0.2, v1: p.v + 0.2 }, '#7a6a58');
+          else if (p.t === 'stone' || p.t === 'rock' || p.t === 'basin') dot(p.u, p.v, p.r, '#8f8c84');
+          else if (p.t === 'lantern') dot(p.u, p.v, 0.3, '#9a978f');
+          else if (p.t === 'shed') rect({ u0: p.u - p.w / 2, u1: p.u + p.w / 2, v0: p.v - p.d / 2, v1: p.v + p.d / 2 }, p.color);
+          else if (p.t === 'laundry') rect({ u0: p.u - p.len / 2, u1: p.u + p.len / 2, v0: p.v - 0.04, v1: p.v + 0.04 }, '#9aa0a6');
         }
       }
       V.screenSpace(ctx);

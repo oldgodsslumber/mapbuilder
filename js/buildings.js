@@ -1714,7 +1714,8 @@
     // (a type may keep its own paint: a barn is red or white whatever the pack paints its houses)
     r.wallColor = has('wallColor') ? ov.wallColor : B.pick(B.rng(seed, 'wallColor'), (!design && type.wallColors && type.wallColors.length ? type.wallColors.map((v) => (typeof v === 'string' ? { v, w: 1 } : v)) : null) || ownColors || options(biome.wallColors, null, GLOBAL.wallColor));
     r.windowStyle = has('windowStyle') ? ov.windowStyle : B.pick(B.rng(seed, 'windowStyle'), options(biome.windowStyles, design ? null : type.windowStyles, GLOBAL.windowStyle));
-    r.trimColor = has('trimColor') ? ov.trimColor : B.pick(B.rng(seed, 'trimColor'), options(biome.trimColors, null, GLOBAL.trimColor));
+    // (a type may keep its own trim, type.trimColors: a traditional Japanese house's dark wood)
+    r.trimColor = has('trimColor') ? ov.trimColor : B.pick(B.rng(seed, 'trimColor'), !design && type.trimColors && type.trimColors.length ? type.trimColors.map((v) => (typeof v === 'string' ? { v, w: 1 } : v)) : options(biome.trimColors, null, GLOBAL.trimColor));
     // Roof: pick from the overlap, then fit it to the footprint.
     const roofOpts = options(biome.roofTypes, type.roofTypes, GLOBAL.roof);
     let roof = has('roof') ? ov.roof : B.pick(B.rng(pairK >= 0 ? lot.zone + '|pair|' + pairK : seed, 'roof'), roofOpts); // (a semi-detached pair: one roof shape for both)
@@ -1915,7 +1916,8 @@
     else if (ch === 'factory') {
       feats.push('loading-doors');
       if (B.flatRoof(roof)) feats.push('roof-monitors'); // rows of north lights along the roof
-      if (fr() < 0.75) feats.push('smokestack');
+      // (type.odds.smokestack: a works that burns nothing, a Tokyo laundry, says 0)
+      if (fr() < (type.odds && type.odds.smokestack != null ? type.odds.smokestack : 0.75)) feats.push('smokestack');
     }
     else if (ch === 'school') feats.push('entrance-canopy');
     else if (ch === 'hall') {

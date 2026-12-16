@@ -297,12 +297,28 @@
       // where to try: anywhere in the yard, or for a business, along the middle of its street strip
       const spot = () => (pad ? pad.world(rng() * flen, pad.strip * (0.4 + rng() * 0.2)) : [box[0] + rng() * (box[2] - box[0]), box[1] + rng() * (box[3] - box[1])]);
       const inYard = (x, y) => (pad ? G.pointInPoly(lot.polygon, x, y) : yard.some((s) => P.inShape(s, x, y)));
+      // A house's tree keeps its whole crown over its own lot (no crown through a fence or over the
+      // neighbour's) and off the walls; one that won't fit is drawn smaller, down to 0.7 of the
+      // species, or left out. A business's street-strip trees may lean over the sidewalk.
+      const ring = [...lot.polygon, lot.polygon[0]], foot = r.footprint.length > 2 ? [...r.footprint, r.footprint[0]] : null;
+      const garageRing = r.garage && r.garage.kind === 'detached' ? [...r.garage.polygon, r.garage.polygon[0]] : null;
+      const crownR = MB.view3d && MB.view3d.crownRadius ? MB.view3d.crownRadius : (t) => (Tr.species(t.species).crown * (t.scale || 1) * 1.35) / 2;
+      const room = (x, y) => Math.min(G.nearestOnPoly(ring, x, y).d, foot ? G.nearestOnPoly(foot, x, y).d / 0.8 : Infinity, garageRing ? G.nearestOnPoly(garageRing, x, y).d / 0.8 : Infinity);
       for (let i = 0, tries = 0; i < want && tries < want * 14; tries++) {
         const [x, y] = spot();
         if (!inYard(x, y) || clear.some((s) => P.inShape(s, x, y))) continue;
         if (out.some((t) => Math.hypot(t.x - x, t.y - y) < (pad ? 6 : 4))) continue;
         if (wet(x, y) || MB.areas.hit('surfaces', x, y)) continue; // not in the water, nor through a deck or a gravel yard
-        out.push(tree(x, y, speciesFor(r.biome, rng), rng, 'lot', lot.id, i));
+        const t = tree(x, y, speciesFor(r.biome, rng), rng, 'lot', lot.id, i);
+        if (!pad) {
+          const R0 = crownR(t), fit = room(x, y);
+          if (R0 > fit) {
+            const s = (t.scale * fit) / R0;
+            if (s < 0.7) continue;
+            t.scale = Math.floor(s * 100) / 100;
+          }
+        }
+        out.push(t);
         i++;
       }
     }

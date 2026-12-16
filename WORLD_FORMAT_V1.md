@@ -358,7 +358,7 @@ plus editor fields.
 | `wallMaterial`, `wallColor` | style name and `#rrggbb` |
 | `trimColor` | `#rrggbb`, for window frames, corner boards and eaves |
 | `windowStyle` | style name (sizes are in `manifest.windowSizes`) |
-| `roof`, `roofMaterial`, `roofColor` | roof type (`gable`, `hip`, `flat`, `mansard`, …, `irimoya`: Japanese hip-and-gable, a hip below a break line and small gables over it), material (Japan adds `kawara`, J-tile, and `ryukyu-tile`, red tile in white mortar), colour. Japanese walls: `tile-cladding`, `alc-panel`, `copper-front`, `weathered-concrete`; window `sliding-sash` (two aluminium leaves; `panes` `[1, 1, 4]`) |
+| `roof`, `roofMaterial`, `roofColor` | roof type (`gable`, `hip`, `flat`, `mansard`, …, `irimoya`: Japanese hip-and-gable, a hip below a break line and small gables over it), material (Japan adds `kawara`, J-tile, and `ryukyu-tile`, red tile in white mortar), colour. Japanese walls: `tile-cladding`, `alc-panel`, `copper-front`, `weathered-concrete`; window `sliding-sash` (two aluminium leaves; `panes` `[1, 1, 4]`). Traditional: walls `jp-plaster-timber`, `jp-cedar-board`; windows `jp-lattice` (`[9, 1, 0]`), `jp-shoji` (`[4, 2, 0]`) |
 | `ridge` | `[[x, y], [x, y]]` the ridge line for ridged roofs, or `null` |
 | `roofSpan` | metres across the roof, perpendicular to the ridge |
 | `roofParts` | for L, T and U plans: `[{ quad: 4 points, ridge: 2 points }]`, one roof piece per wing |
@@ -523,7 +523,8 @@ scale, outline, lines: [{ points, width, closed }] } }`.
 
 `{ id, points, style, heights, resolved: { style, name, group, kind, height, width, length } }`.
 `points` is a polyline and `heights` the ground z at each point. `kind: "barrier"` is a road
-safety barrier. A `floodwall` also has `resolved.floodgates`: `[{ p, t, w, kind, a, b }]`, one for each
+safety barrier; `alu` a Japanese aluminium fence (flat slats close together under a broad flat top
+rail); `bamboo` a split-bamboo garden fence (upright strips held by three horizontal battens). A `floodwall` also has `resolved.floodgates`: `[{ p, t, w, kind, a, b }]`, one for each
 place a road or rail line crosses it, where the wall stops: `p` the opening's middle, `t` the wall's
 direction there, `w` its width, `kind` `road` or `rail`, `a` and `b` its start and end in metres
 along the wall. The editor draws a steel gate panel rolled clear beside each opening.

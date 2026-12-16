@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 66;
+  const VERSION = 67;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -160,6 +160,41 @@
     // (roadType.centerColor), Japanese concrete poles (biome.poles) and the 'jp-tall' lamp.
     // 65 -> 66: the first Tokyo pack (TOKYO_PACKS_PLAN.md): Tokyo Residential Wards, its types and
     // presets, and the shared warehouse taking its fills. Nothing in the map uses it yet.
+    // 66 -> 67 (and the traditional house kit: the jp- walls and windows, type.trimColors, the
+    // traditional wooden house, added by addPacks): Tokyo Residential Wards' yards turn Japanese (biome.garden, type.jpGarden, no back
+    // decks: type.backPorches 'none'), its
+    // front fences take the bronze aluminium fence and the holly hedge, the laundry works loses its smokestack, and the
+    // skinny house over a car bay stands at grade (foundation 0) on a lot wide enough for door and
+    // bay. Keys the map already has are left alone.
+    66(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib) return;
+      if (lib.biomes && lib.biomes.some((b) => b.id === 'tky-residential')) addPacks(w, MB.defaults.tokyoPacks);
+      const fill = (have, want, keys) => { for (const k of keys) if (want[k] !== undefined && have[k] === undefined) have[k] = JSON.parse(JSON.stringify(want[k])); };
+      for (const b of lib.biomes || []) {
+        const db = d.biomes.find((x) => x.id === b.id);
+        if (!db || b.id !== 'tky-residential') continue;
+        fill(b, db, ['garden']);
+        // the traditional house kit: its walls and windows on the pack's lists, no white trim
+        for (const k of ['wallMaterials', 'windowStyles']) if (Array.isArray(b[k]) && db[k] && !JSON.stringify(b[k]).includes('"jp-')) b[k] = JSON.parse(JSON.stringify(db[k]));
+        if (Array.isArray(b.trimColors) && JSON.stringify(b.trimColors).includes('white-trim')) b.trimColors = JSON.parse(JSON.stringify(db.trimColors));
+        if (Array.isArray(b.treeSpecies) && JSON.stringify(b.treeSpecies).includes('japanese-black-pine')) b.treeSpecies = JSON.parse(JSON.stringify(db.treeSpecies)); // (the black pine read as a fir: the clipped niwaki stand in for it)
+        if (b.frontFence && db.frontFence && !b.frontFence.styles.some((x) => x[0] === 'hedge-ikegaki')) b.frontFence = JSON.parse(JSON.stringify(db.frontFence));
+      }
+      for (const t of lib.buildingTypes || []) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !/^tkr-/.test(t.id)) continue;
+        fill(t, dt, ['jpGarden', 'foundation', 'backPorches']);
+        if (t.id === 'tkr-laundry-works' && dt.odds) t.odds = Object.assign({}, t.odds || {}, { smokestack: 0 });
+        if ((t.id === 'tkr-prewar-villa' || t.id === 'tkr-modern-house') && t.odds && t.odds.porch > 0) t.odds = Object.assign({}, t.odds, { porch: 0 }); // (no American front porch)
+        if ((t.id === 'tkr-showa-house' || t.id === 'tkr-prewar-villa') && !(t.wallMaterials || []).includes('jp-plaster-timber')) {
+          // dressed as traditional houses: plaster and timber or cedar boards, lattice and shoji windows, dark trim
+          Object.assign(t, { wallMaterials: dt.wallMaterials.slice(), windowStyles: dt.windowStyles.slice(), trimColors: JSON.parse(JSON.stringify(dt.trimColors)) });
+          if (t.id === 'tkr-showa-house') delete t.wallColors;
+        }
+        if (t.id === 'tkr-kyosho' && t.minWidth === 4.5) Object.assign(t, { minWidth: dt.minWidth, maxWidth: dt.maxWidth });
+      }
+    },
     65(w) {
       addPacks(w, MB.defaults.tokyoPacks);
       const lib = w.styleLibrary, d = MB.defaults.styleLibrary(), packs = MB.defaults.tokyoPacks;

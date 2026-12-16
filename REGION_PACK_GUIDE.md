@@ -191,8 +191,15 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
   wire tiers, transformers, drop wires); lamp `jp-tall`. Packs file with
   `place(region, city, ids, 'Japan')`. Tokyo phase 1a added `type.slant` (road slant plane steps),
   `carportUnder`, `frontPad`, the feature odds `jpBalconies`, `laundry`, `wallAc`,
-  `outsideGallery`, `vending`, `bikeRack`, the `block-wall-low` and `aluminium-fence` fences and
-  the kei wagon (JAPAN_FOUNDATION_PLAN.md, as built part 3).
+  `outsideGallery`, `vending`, `bikeRack`, the `block-wall-low`, `aluminium-fence` and
+  `bamboo-fence` fences and the kei wagon (JAPAN_FOUNDATION_PLAN.md, as built part 3). A pack
+  whose houses shouldn't have American yards sets `biome.garden: 'japanese'` (gravel, pots,
+  clipped niwaki and azaleas, holly hedges in front; laundry stands, sheds and lanterns behind
+  `type.jpGarden` houses out back; no automatic porches). Check the front planting as well as the
+  back: low box hedges, flower borders and lawns read as American. `type.trimColors` gives a
+  type its own trim (a weighted list that replaces the pack's `trimColors`, not filtered by it);
+  drop white from the pack's list if white trim looks wrong there. New wall materials and window styles
+  must be in the pack's lists too, or `options()` drops them from every type.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain
@@ -272,5 +279,6 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
 - [ ] New materials painted at good resolution
 - [ ] Save version + migration, `?v=` bump, WORLD_FORMAT updated
 - [ ] Each pack filed under its country, region and city in `packPlaces` (defaults.js), a new region or country added to `PACK_REGIONS`, so the pack menus group it
+- [ ] The pack's test runs `clashAudit` (tests/lib-clash.mjs: tree crowns over fences and into walls, garden props out of the lot or in the house); in the screenshots look for anything passing through anything else, not only at the thing being reviewed
 - [ ] Test file + README row, screenshots looked at, full suite passes
 - [ ] Docs updated, committed and pushed

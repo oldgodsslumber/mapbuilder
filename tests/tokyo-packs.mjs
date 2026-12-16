@@ -5,8 +5,10 @@
 // laundry, the apato their open walkways, the houses AC units, the skinny houses a car bay under the
 // first floor; the new trees, fences and the kei wagon are there (kei wagons park where traffic keeps
 // left); a Japanese base pack offers the left-hand switch; the 3D view draws it all without an
-// error; an older map picks the pack up (migration 65 -> 66).
+// error; the yards are Japanese (no patio sets or porches; laundry, sheds, pots, gravel; lanterns
+// behind the older houses); an older map picks the pack up (migration 65 -> 66 -> 67).
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk } from './lib-clash.mjs';
 const t = await boot('tokyo-packs');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -103,6 +105,75 @@ const ky = got.reduce((s, g) => s + g.kyosho, 0), cp = got.reduce((s, g) => s + 
 check('the skinny houses have a car bay under the first floor', ky > 0 && cp >= ky * 0.7, { ky, cp });
 check('bicycles and vending machines stand at some fronts', got.reduce((s, g) => s + g.bikes, 0) > 3 && got.reduce((s, g) => s + g.vending, 0) > 0);
 
+// the yards are Japanese: no patio furniture, grills or porches; gravel or concrete out back,
+// laundry stands, steel sheds, pots by the door; a stone lantern, basin and stepping stones behind
+// the older houses; bicycles clear of an apato's outside stair; the laundry works burns nothing
+const yards = await W(() => {
+  const D = MB.doc, B = MB.buildings, AMERICAN = ['grill', 'biggrill', 'umbrella', 'adirondack', 'firepit', 'table', 'chair', 'lounger', 'bench', 'rocker', 'armchair', 'porchbench', 'sidetable'];
+  const homes = D.list('buildings').filter((b) => /^tkr-/.test(b.buildingType) && MB.garden.applies(b));
+  const tally = {}, american = [], porches = [];
+  let hedgeLow = 0, ikegaki = 0;
+  const stepClash = [];
+  let stairClash = 0, stairs = 0;
+  for (const b of homes) {
+    const g = MB.garden.of(b);
+    if (g) for (const p of g.props) {
+      const k = p.t === 'patio' ? 'patio:' + p.mat : p.t;
+      tally[k] = (tally[k] || 0) + 1;
+      if (AMERICAN.includes(p.t)) american.push(b.buildingType + ':' + p.t);
+    }
+    // nothing stands on or against the front door's steps (the door's width and 0.3 m either side,
+    // up to about 1.5 m out)
+    const lot = D.get('lots', b.lot), fr = lot && B.frontFrame(lot);
+    const fd = fr && MB.view3d.doors(b).filter((d2) => -(d2.nx * fr.v[0] + d2.ny * fr.v[1]) > 0.3).map((d2) => fr.local([d2.x, d2.y]))[0];
+    if (g && fd) for (const p of g.props) {
+      if (p.u == null || p.porch != null) continue;
+      const r0 = p.t === 'potstand' ? p.w / 2 : p.r || 0.2;
+      if (Math.abs(p.u - fd[0]) < 0.85 + r0 && p.v > fd[1] - 1.5 && p.v < fd[1] + 0.1) stepClash.push(b.buildingType + ':' + p.t);
+    }
+    if (g) for (const st of g.fenceStyles) { if (st === 'hedge-low') hedgeLow++; if (st === 'hedge-ikegaki') ikegaki++; }
+    const pr = MB.yard.porches(b);
+    if (pr.front || pr.back) porches.push(b.buildingType + ':' + (pr.front || '') + '/' + (pr.back || ''));
+  }
+  for (const b of D.list('buildings').filter((x) => x.resolved && (x.resolved.features || []).includes('outside-gallery'))) {
+    const st = MB.view3d.galleryStair(b), d = MB.furniture.dress(b);
+    if (!st || !d || !d.bikes) continue;
+    stairs++;
+    const lot = D.get('lots', b.lot), fr = B.frontFrame(lot), us = [fr.local(st.a)[0], fr.local(st.c)[0]];
+    if (d.bikes.u1 > Math.min(...us) && d.bikes.u0 < Math.max(...us)) stairClash++;
+  }
+  const stacks = D.list('buildings').filter((b) => b.buildingType === 'tkr-laundry-works' && b.resolved && b.resolved.features.includes('smokestack')).length;
+  return { n: homes.length, tally, hedgeLow, ikegaki, stepClash: stepClash.slice(0, 10), american: american.slice(0, 10), porches: porches.slice(0, 10), stairs, stairClash, stacks, alu: MB.fences.type({ style: 'aluminium-fence' }).kind, bamboo: MB.fences.type({ style: 'bamboo-fence' }).kind };
+});
+console.log('yards', JSON.stringify(yards));
+const tl = (k) => yards.tally[k] || 0;
+check('the yards carry no patio furniture, grill or lawn chairs', yards.n > 20 && !yards.american.length, yards.american);
+check('the houses have no porches or back decks', !yards.porches.length, yards.porches);
+check('out back: gravel or concrete, laundry stands, steel sheds', tl('patio:gravel') + tl('patio:concrete') > yards.n * 0.4 && tl('laundry') > 5 && tl('shed') > 5, yards.tally);
+check('nothing is planted or set on the front steps', !yards.stepClash.length, yards.stepClash);
+check('potted plants by the doors, some on stands', tl('pot') > yards.n * 0.8 && tl('potstand') > 0, { pot: tl('pot'), potstand: tl('potstand') });
+check('front gardens: clipped cloud-pad trees and azaleas, no low box hedges', tl('niwaki') > 3 && tl('azalea') > 3 && !yards.hedgeLow && yards.ikegaki > 0, { niwaki: tl('niwaki'), azalea: tl('azalea'), hedgeLow: yards.hedgeLow, ikegaki: yards.ikegaki });
+check('older houses keep a stone lantern, a basin, stepping stones and a veranda', tl('lantern') > 0 && tl('basin') > 0 && tl('stone') > tl('lantern') * 2 && tl('patio:engawa') > 0, yards.tally);
+check('the aluminium fence is flat slats, and the bamboo fence is there', yards.alu === 'alu' && yards.bamboo === 'bamboo', yards);
+check('bicycles stay clear of an apato\'s outside stair', !yards.stairClash, yards);
+check('the laundry works has no smokestack', !yards.stacks, yards.stacks);
+// what is drawn stays where it belongs: no tree crown through a fence or a wall, no prop in a house
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clash));
+check('no yard tree crown crosses a fence or a wall, no garden prop stands in a house or out of its lot', clash.trees > 10 && clash.props > 100 && clashOk(clash), clash);
+// traditional houses: plaster and timber or cedar boards, lattice or shoji windows, dark wood trim;
+// no white trim anywhere in the pack
+const trad = await W(() => {
+  const bs = MB.doc.list('buildings').filter((b) => b.resolved && /^tkr-/.test(b.buildingType));
+  const old = bs.filter((b) => ['tkr-wooden-house', 'tkr-showa-house', 'tkr-prewar-villa'].includes(b.buildingType));
+  const jpWall = old.filter((b) => /^jp-/.test(b.resolved.wallMaterial)).length, jpWin = old.filter((b) => /^jp-/.test(b.resolved.windowStyle)).length;
+  const wooden = bs.filter((b) => b.buildingType === 'tkr-wooden-house');
+  const white = bs.filter((b) => /^#f[0-9a-f]f[0-9a-f]f/i.test(b.resolved.trimColor || '') || /^#e[0-9a-f]e[0-9a-f]e/i.test(b.resolved.trimColor || '')).map((b) => b.buildingType + ' ' + b.resolved.trimColor);
+  return { old: old.length, jpWall, jpWin, wooden: wooden.length, woodenOk: wooden.every((b) => /^jp-/.test(b.resolved.wallMaterial) && /^jp-/.test(b.resolved.windowStyle) && /^#[2-4]/.test(b.resolved.trimColor)), white: white.slice(0, 6) };
+});
+check('traditional houses are built in plaster and timber or cedar, with lattice or shoji windows', trad.old > 5 && trad.jpWall >= trad.old * 0.4 && trad.jpWin >= trad.old * 0.4 && trad.wooden > 0 && trad.woodenOk, trad);
+check('no white American trim in the pack', !trad.white.length, trad.white);
+
 // trees, fences, the kei wagon
 const extra = await W(() => {
   const want = ['hanamizuki', 'trident-maple', 'japanese-black-pine', 'japanese-maple', 'camphor'];
@@ -160,6 +231,22 @@ if (await focus('tkr-mansion', 48, -38, 20)) await shot('tokyo-mansion.png');
 if (await focus('tkr-apato', 28, -38, 15)) await shot('tokyo-apato.png');
 if (await focus('tkr-kyosho', 24, -36, 15)) await shot('tokyo-kyosho.png');
 if (await focus('tkr-house', 24, -30)) await shot('tokyo-house.png');
+if (await focus('tkr-showa-house', 16, -26, 10)) await shot('tokyo-front.png');
+if (await focus('tkr-wooden-house', 15, -24, 18)) await shot('tokyo-wooden.png');
+// an older house's garden from behind: the lantern's corner
+const lan = await W(() => {
+  for (const b of MB.doc.list('buildings').filter((x) => /^tkr-/.test(x.buildingType) && MB.garden.applies(x))) {
+    const g = MB.garden.of(b), L = g && g.props.find((p) => p.t === 'lantern');
+    if (L) { const w = g.world(L.u, L.v), fd = b.resolved.frontDir || [0, -1]; return [w[0], w[1], Math.atan2(fd[0], fd[1]) * 180 / Math.PI]; }
+  }
+  return null;
+});
+if (lan) {
+  await W((c) => MB.view3d.lookAt(c[0], c[1], 6.5, c[2] + 180 + 25, -34), lan); // (from the house's side, looking out to the corner)
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(900);
+  await shot('tokyo-garden.png');
+}
 await W(() => MB.view3d.lookAt(-20, 450, 220, 200, -32));
 await sleep(1500);
 await shot('tokyo-street.png');

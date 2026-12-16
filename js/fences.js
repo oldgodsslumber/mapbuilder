@@ -17,8 +17,14 @@
     { id: 'ranch', group: 'Fences', name: 'Ranch rail (white)', kind: 'rail', height: 1.3, width: 0.12, post: 2.6, rails: 3, color: '#eeeeea', map: '#e4e4de' },
     { id: 'chain-link', group: 'Fences', name: 'Chain link', kind: 'mesh', height: 1.5, width: 0.06, post: 3, color: '#9aa0a6', map: '#9aa0a6' },
     { id: 'wrought-iron', group: 'Fences', name: 'Wrought iron', kind: 'bars', height: 1.4, width: 0.06, post: 2.4, color: '#1d1f22', map: '#2a2c30' },
-    // an aluminium lattice fence on a house front (Japan): bronze or silver bars, waist high
-    { id: 'aluminium-fence', group: 'Fences', name: 'Aluminium fence (Japan)', kind: 'bars', height: 1.15, width: 0.05, post: 2, color: '#6a5a4a', map: '#6a5a4a' },
+    // an aluminium fence on a house front (Japan): flat slats close together between a broad flat
+    // top rail and a bottom rail, square posts, silver; waist high, no points
+    { id: 'aluminium-fence', group: 'Fences', name: 'Aluminium fence (Japan)', kind: 'alu', height: 1.15, width: 0.05, post: 2, color: '#b9bdc0', map: '#a9adb0' },
+    // the same in dark bronze
+    { id: 'aluminium-fence-bronze', group: 'Fences', name: 'Aluminium fence, bronze (Japan)', kind: 'alu', height: 1.15, width: 0.05, post: 2, color: '#5b5048', map: '#5b5048' },
+    // a split-bamboo garden fence (Japan, kenninji-gaki): a close wall of upright bamboo strips held
+    // by three horizontal battens, on dark posts
+    { id: 'bamboo-fence', group: 'Fences', name: 'Bamboo fence (Japan)', kind: 'bamboo', height: 1.8, width: 0.08, post: 1.8, color: '#bba560', map: '#a8955a' },
     { id: 'stone-wall', group: 'Walls', name: 'Dry stone wall', kind: 'wall', height: 0.9, width: 0.55, color: '#8d8a83', map: '#8d8a83', rough: 0.14 },
     // the Southwest's back-yard wall: grey or tan concrete block with a cap, six feet tall
     { id: 'block-wall', group: 'Walls', name: 'Concrete block wall', kind: 'wall', height: 1.85, width: 0.2, color: '#c2b29a', map: '#c2b29a', cap: '#a8977e' },
@@ -34,6 +40,8 @@
     // them along both edges by themselves (view3d), and drawn by hand it snaps to a road's edges
     { id: 'concrete-barrier', group: 'Barriers', name: 'Concrete barrier', kind: 'barrier', height: 0.95, width: 0.6, post: 3, color: '#bcb8ae', map: '#bcb8ae' },
     { id: 'hedge-low', group: 'Hedges', name: 'Low clipped hedge', kind: 'hedge', height: 0.8, width: 0.7, color: '#3f7a3a', map: '#3f7a3a' },
+    // a Japanese house's hedge (ikegaki): dark holly or podocarpus clipped tall, narrow and even
+    { id: 'hedge-ikegaki', group: 'Hedges', name: 'Holly hedge (Japan)', kind: 'hedge', height: 1.6, width: 0.6, color: '#2f4d2e', map: '#2f4d2e' },
     { id: 'hedge-tall', group: 'Hedges', name: 'Tall privet hedge', kind: 'hedge', height: 2.1, width: 1.0, color: '#2f6a35', map: '#2f6a35' },
     { id: 'hedge-wild', group: 'Hedges', name: 'Wild hedgerow', kind: 'hedge', height: 1.7, width: 1.5, color: '#4c7a3a', map: '#4c7a3a', rough: 0.45 },
     { id: 'hedge-flower', group: 'Hedges', name: 'Flowering hedge', kind: 'hedge', height: 1.3, width: 1.0, color: '#4a8440', map: '#4a8440', bloom: '#e9a9c4', rough: 0.15 },

@@ -10,10 +10,16 @@
       'board-and-batten', 'fiber-cement', 'painted-brick', 'brick-veneer', 'fieldstone', 'log', 'corrugated-metal', 'half-timber', 'brownstone', 'granite', 'limestone', 'greystone', 'terra-cotta', 'scored-stucco',
       // Japan (JAPAN_FOUNDATION_PLAN.md): small mosaic tile on mansions, autoclaved concrete panels,
       // the pressed copper fronts of old shops, rain-streaked concrete (Okinawa)
-      'tile-cladding', 'alc-panel', 'copper-front', 'weathered-concrete'],
+      'tile-cladding', 'alc-panel', 'copper-front', 'weathered-concrete',
+      // a traditional Japanese house: white plaster between dark timber posts over a cedar-board
+      // base (shikkui and koshi-ita), and dark cedar boarding all over (shitami-ita, yakisugi)
+      'jp-plaster-timber', 'jp-cedar-board'],
     roofTypes: ['gable', 'hip', 'flat', 'mansard', 'gambrel', 'shed', 'cross-gable', 'saltbox', 'jerkinhead', 'pyramid', 'butterfly', 'parapet', 'irimoya'],
     roofMaterials: ['asphalt-shingle', 'standing-seam-metal', 'slate', 'clay-tile', 'wood-shake', 'membrane', 'kawara', 'ryukyu-tile'],
-    windowStyles: ['double-hung-6over6', 'double-hung-2over2', 'double-hung-1over1', 'casement', 'picture', 'bay', 'storefront', 'curtain-wall', 'ribbon', 'arched', 'industrial-grid', 'small-punched', 'chicago', 'french-door', 'sliding-sash'],
+    windowStyles: ['double-hung-6over6', 'double-hung-2over2', 'double-hung-1over1', 'casement', 'picture', 'bay', 'storefront', 'curtain-wall', 'ribbon', 'arched', 'industrial-grid', 'small-punched', 'chicago', 'french-door', 'sliding-sash',
+      // a traditional Japanese house's windows: a close wooden lattice (koshi), a grid of small
+      // lights in a wooden frame like a shoji's
+      'jp-lattice', 'jp-shoji'],
     surfaces: ['asphalt', 'dirt', 'concrete', 'cobblestone'],
   };
 
@@ -50,6 +56,10 @@
     greystone: W('#b9b2a2:3,#aaa596:2,#c4bdaa:2,#9f9a8c'),
     // glazed architectural terra-cotta: cream and ivory, now and then a pale grey or a buff
     'terra-cotta': W('#ece4d0:4,#e6dcc4:3,#f2ece0:2,#d9d3c6,#d8c4a0'),
+    // a traditional Japanese house's plaster (the texture paints its timber and boards dark) and
+    // its cedar boarding, oiled brown or charred near black
+    'jp-plaster-timber': W('#ece6d8:3,#e6dfcf:2,#f2eee4'),
+    'jp-cedar-board': W('#4a3a2c:3,#3a302a:2,#2e2824:2,#5a4632'),
   };
   vocab.brickLike = ['brick', 'brick-veneer'];
 
@@ -2351,31 +2361,41 @@
       industrial: { low: [8, 14], medium: [15, 20], high: [24, 30] },
     },
     wallColors: W('@jp-siding:6,@mortar:2,@jp-tile:3,#f0ece4,#4a4e52,#2e3134'),
-    wallMaterials: W('fiber-cement:7,stucco:3,tile-cladding:3,alc-panel:2,wood-siding,concrete,glass'),
+    wallMaterials: W('fiber-cement:7,stucco:3,tile-cladding:3,alc-panel:2,wood-siding,concrete,glass,jp-plaster-timber:1.5,jp-cedar-board:1.5'),
     roofTypes: W('gable:3,hip:2,shed:3,flat:2,irimoya'), roofColors: W('#3a3d42:3,#5a5148:2,#4f5a66:2,@galvalume:3,@ibushi:2,@glazed-kawara'),
     roofMaterials: W('slate:3,standing-seam-metal:3,kawara:2,membrane'),
-    windowStyles: W('sliding-sash:8,picture,casement'),
-    trimColors: W('#9aa0a4:4,@white-trim:2,#4a4e52:2,#6b4a35'),
-    treeSpecies: W('ginkgo:3,zelkova:3,hanamizuki:3,yoshino-cherry:2,london-plane,trident-maple,japanese-black-pine:2,japanese-maple:2,camphor'),
-    frontFence: { share: 0.7, styles: [['block-wall-low', 5], ['hedge-low', 2], ['aluminium-fence', 2]] },
+    windowStyles: W('sliding-sash:8,picture,casement,jp-lattice:1.5,jp-shoji'),
+    // (aluminium window frames, grey or dark bronze, or stained wood; never the American white casing)
+    trimColors: W('#9aa0a4:5,#4a4e52:3,#6b4a35:1.5,#3a2e24'),
+    treeSpecies: W('ginkgo:3,zelkova:3,hanamizuki:3,yoshino-cherry:2,london-plane,trident-maple,japanese-maple:3,camphor'),
+    frontFence: { share: 0.7, styles: [['block-wall-low', 5], ['hedge-ikegaki', 1.2], ['aluminium-fence', 1.5], ['aluminium-fence-bronze', 1]] },
     backFence: { share: 0.85, styles: [['block-wall', 1]] },
+    // its houses' yards are Japanese (garden.js japaneseYard): gravel or concrete, laundry poles,
+    // a steel shed, potted plants by the door; a stone lantern, a basin and stepping stones behind
+    // an older house (type.jpGarden)
+    garden: 'japanese',
     poles: 'jp-concrete',
   });
   const TKR = PF('tky-residential');
   // a little detached house: a paved front for one car nose-in (type.frontPad), a hand's width each side, a plain door
-  const JHOUSE = { driveway: 0, frontPad: true, yardTrees: [0, 1], notch: 0, porchKinds: [['door', 1]], odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.9, bikeRack: 0.15 } };
+  const JHOUSE = { driveway: 0, frontPad: true, backPorches: 'none', yardTrees: [0, 1], notch: 0, porchKinds: [['door', 1]], odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.9, bikeRack: 0.15 } };
   // built to the street line, wall to wall (a shopping street)
   const JROW = { streetWall: true, flush: true, setbacks: { front: 0, side: 0, rear: 2 }, driveway: 0, yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]] };
   // a block of flats or offices set a metre back, its own walls all round
+  // a traditional house's trim: dark stained wood
+  const JTRIM = W('#3a2e24:3,#4a3a2c:2,#2e2824');
   const JBLOCK = { setbacks: { front: 1, side: 0.8, rear: 1.5 }, driveway: 0, yardTrees: [0, 1], notch: 0, porchKinds: [['door', 1]] };
   const TKY_SHOPS = W('general:3,takeout:3,salon:2,cleaners,phones,books');
   buildingTypes.push(
     // residential estate: the old villas and the architects' houses
-    T(Object.assign({ id: 'tkr-prewar-villa', name: 'Prewar villa behind its garden wall (Tokyo)', grand: true, fills: TKR('residential/estate:3'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 6, side: 3, rear: 5 }, minWidth: 10, maxWidth: 12, minDepth: 9, maxDepth: 13, wings: 0.4, roofTypes: ['hip', 'irimoya'], roofMaterials: ['kawara', 'slate'], windowStyles: ['sliding-sash', 'casement'], wallMaterials: ['stucco', 'wood-siding'], yardTrees: [2, 4] }, { driveway: 0, notch: 0, porchKinds: [['door', 1]], odds: { porch: 0.6, chimney: 0, dormers: 0, wallAc: 0.6 } })),
-    T(Object.assign({ id: 'tkr-modern-house', name: 'Architect-designed concrete house (Tokyo)', fills: TKR('residential/estate:2'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 4, side: 1.5, rear: 3 }, minWidth: 9, maxWidth: 13, minDepth: 9, maxDepth: 13, roofTypes: ['flat', 'shed'], windowStyles: ['picture'], wallMaterials: ['concrete', 'metal-panel', 'glass'], wallColors: W('#c9c6be:3,#2e3134:2,#f0ece4:2,#4a4e52'), garages: { attached: 0.6, detached: 0 }, garageBays: [1, 1], yardTrees: [1, 2] }, { driveway: 0, notch: 0, porchKinds: [['door', 1]], odds: { porch: 0.4, chimney: 0, dormers: 0, wallAc: 0.7 } })),
+    T(Object.assign({ id: 'tkr-prewar-villa', jpGarden: 'traditional', name: 'Prewar villa behind its garden wall (Tokyo)', grand: true, fills: TKR('residential/estate:3'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 6, side: 3, rear: 5 }, minWidth: 10, maxWidth: 12, minDepth: 9, maxDepth: 13, wings: 0.4, roofTypes: ['hip', 'irimoya'], roofMaterials: ['kawara', 'slate'], windowStyles: ['jp-shoji', 'jp-lattice', 'casement'], wallMaterials: ['jp-plaster-timber', 'jp-cedar-board', 'stucco'], trimColors: JTRIM, yardTrees: [2, 4] }, { driveway: 0, notch: 0, backPorches: 'none', porchKinds: [['door', 1]], odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.6 } })),
+    T(Object.assign({ id: 'tkr-modern-house', name: 'Architect-designed concrete house (Tokyo)', fills: TKR('residential/estate:2'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 4, side: 1.5, rear: 3 }, minWidth: 9, maxWidth: 13, minDepth: 9, maxDepth: 13, roofTypes: ['flat', 'shed'], windowStyles: ['picture'], wallMaterials: ['concrete', 'metal-panel', 'glass'], wallColors: W('#c9c6be:3,#2e3134:2,#f0ece4:2,#4a4e52'), garages: { attached: 0.6, detached: 0 }, garageBays: [1, 1], yardTrees: [1, 2] }, { driveway: 0, notch: 0, backPorches: 'none', porchKinds: [['door', 1]], odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.7 } })),
     // residential low: the little detached houses
-    T(Object.assign({ id: 'tkr-house', name: 'Two-storey detached house (Tokyo)', fills: TKR('residential/low:6'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 4.5, side: 0.6, rear: 0.8 }, minWidth: 5.5, maxWidth: 7.2, minDepth: 6, maxDepth: 8, roofTypes: ['gable', 'hip', 'shed'], roofMaterials: ['slate', 'standing-seam-metal', 'kawara'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'stucco', 'alc-panel'] }, JHOUSE)),
-    T(Object.assign({ id: 'tkr-showa-house', name: 'Postwar wooden house under kawara (Tokyo)', fills: TKR('residential/low:3,residential/estate:1'), floors: [2, 2], floorHeight: 2.8, setbacks: { front: 2, side: 0.8, rear: 1.5 }, minWidth: 5.5, maxWidth: 7, minDepth: 6.5, maxDepth: 8.5, roofTypes: ['gable', 'irimoya'], roofMaterials: ['kawara'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco', 'wood-siding'], wallColors: W('@mortar:3,#8a7a62,#6a5a48') }, JHOUSE, { yardTrees: [1, 1] })),
+    T(Object.assign({ id: 'tkr-house', jpGarden: 'some', name: 'Two-storey detached house (Tokyo)', fills: TKR('residential/low:6'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 4.5, side: 0.6, rear: 0.8 }, minWidth: 5.5, maxWidth: 7.2, minDepth: 6, maxDepth: 8, roofTypes: ['gable', 'hip', 'shed'], roofMaterials: ['slate', 'standing-seam-metal', 'kawara'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'stucco', 'alc-panel'] }, JHOUSE)),
+    T(Object.assign({ id: 'tkr-showa-house', jpGarden: 'traditional', name: 'Postwar wooden house under kawara (Tokyo)', fills: TKR('residential/low:3,residential/estate:1'), floors: [2, 2], floorHeight: 2.8, setbacks: { front: 2, side: 0.8, rear: 1.5 }, minWidth: 5.5, maxWidth: 7, minDepth: 6.5, maxDepth: 8.5, roofTypes: ['gable', 'irimoya'], roofMaterials: ['kawara'], windowStyles: ['jp-lattice', 'jp-shoji', 'sliding-sash'], wallMaterials: ['jp-plaster-timber', 'jp-cedar-board', 'stucco'], trimColors: JTRIM }, JHOUSE, { yardTrees: [1, 1] })),
+    // the old single- or two-storey wooden house: cedar boards or plaster between timbers, lattice
+    // windows, a sliding lattice door under a little tiled canopy, a kawara roof with deep eaves
+    T(Object.assign({ id: 'tkr-wooden-house', jpGarden: 'traditional', name: 'Traditional wooden house (Tokyo)', fills: TKR('residential/low:2,residential/estate:2'), floors: [1, 2], floorHeight: 2.8, setbacks: { front: 2.5, side: 0.9, rear: 2 }, minWidth: 6, maxWidth: 9, minDepth: 7, maxDepth: 9.5, roofTypes: ['irimoya', 'gable', 'hip'], roofMaterials: ['kawara'], windowStyles: ['jp-lattice', 'jp-shoji'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'], trimColors: JTRIM }, JHOUSE, { yardTrees: [1, 2] })),
     T(Object.assign({ id: 'tkr-kyosho', name: 'Skinny three-storey house over a car bay (Tokyo)', carportUnder: true, foundation: 0, fills: TKR('residential/low:2,residential/medium:2'), floors: [3, 3], floorHeight: 2.9, setbacks: { front: 1.5, side: 0.5, rear: 0.8 }, minWidth: 5, maxWidth: 6.2, minDepth: 8, maxDepth: 10, roofTypes: ['flat', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['fiber-cement', 'alc-panel', 'metal-panel'], wallColors: W('#f0ece4:2,#4a4e52:2,#2e3134,@jp-siding:3') }, JHOUSE)),
     // residential medium: apato, low mansions, pairs of skinny houses
     T(Object.assign({ id: 'tkr-apato', name: 'Wooden apato with an open stair (Tokyo)', bigLot: true, fills: TKR('residential/medium:4'), floors: [2, 2], floorHeight: 2.8, setbacks: { front: 2, side: 0.8, rear: 1 }, minWidth: 9, maxWidth: 12, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'shed'], roofMaterials: ['slate', 'standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'wood-siding'] }, JHOUSE, { odds: { porch: 0, chimney: 0, dormers: 0, outsideGallery: 1, wallAc: 0.9, bikeRack: 0.8 } })),
@@ -2408,7 +2428,7 @@
     T(Object.assign({ id: 'tkr-garage', name: 'Car repair garage under roll shutters (Tokyo)', character: 'workshop', fills: TKR('industrial/low:4'), floors: [1, 2], floorHeight: 4.0, setbacks: { front: 1.5, side: 0.5, rear: 1 }, minWidth: 6, maxWidth: 7.5, minDepth: 9, maxDepth: 12, roofTypes: ['flat', 'shed'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal', 'metal-panel', 'alc-panel'] }, JBLOCK, { setbacks: { front: 1.5, side: 0.5, rear: 1 }, odds: { vending: 0.3 } })),
     T(Object.assign({ id: 'tkr-builders-yard', name: "Builder's yard and shed (Tokyo)", character: 'workshop', fills: TKR('industrial/low:2'), floors: [1, 1], floorHeight: 4.5, setbacks: { front: 5, side: 0.5, rear: 1 }, minWidth: 6, maxWidth: 7.5, minDepth: 6, maxDepth: 8, roofTypes: ['shed', 'gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal'] }, JBLOCK, { setbacks: { front: 5, side: 0.5, rear: 1 } })),
     T(Object.assign({ id: 'tkr-depot', name: 'Delivery depot (Tokyo)', character: 'warehouse', fills: TKR('industrial/medium:3'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 4, side: 1, rear: 1.5 }, minWidth: 12, maxWidth: 14, minDepth: 12, maxDepth: 16, roofTypes: ['flat', 'gable'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal'] }, JBLOCK, { setbacks: { front: 4, side: 1, rear: 1.5 } })),
-    T(Object.assign({ id: 'tkr-laundry-works', name: 'Laundry works (Tokyo)', character: 'factory', fills: TKR('industrial/medium:2'), floors: [2, 3], floorHeight: 4.0, minWidth: 12, maxWidth: 14, minDepth: 12, maxDepth: 16, roofTypes: ['flat'], windowStyles: ['industrial-grid', 'sliding-sash'], wallMaterials: ['alc-panel', 'concrete'] }, JBLOCK, { odds: { wallAc: 0.8 } })),
+    T(Object.assign({ id: 'tkr-laundry-works', name: 'Laundry works (Tokyo)', character: 'factory', fills: TKR('industrial/medium:2'), floors: [2, 3], floorHeight: 4.0, minWidth: 12, maxWidth: 14, minDepth: 12, maxDepth: 16, roofTypes: ['flat'], windowStyles: ['industrial-grid', 'sliding-sash'], wallMaterials: ['alc-panel', 'concrete'] }, JBLOCK, { odds: { wallAc: 0.8, smokestack: 0 } })),
     T(Object.assign({ id: 'tkr-rail-depot', name: 'Private railway depot shed (Tokyo)', character: 'warehouse', fills: TKR('industrial/high:3'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 3, side: 2, rear: 2 }, minWidth: 18, maxWidth: 20, minDepth: 24, maxDepth: 28, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 2 } }))
   );
   also('tky-residential', [['warehouse', 'industrial/high:2']]);

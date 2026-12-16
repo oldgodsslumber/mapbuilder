@@ -2445,6 +2445,8 @@
     bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], chicago: [2.6, 1.8, 3.5], 'small-punched': [0.8, 0.9, 2.6], 'french-door': [1.2, 2.5, 2.8],
     // Japan's aluminium sliding window: wide and low, two leaves
     'sliding-sash': [1.65, 1.15, 3.2],
+    // a traditional Japanese house's: a close wooden lattice (koshi), a shoji-like grid of small lights
+    'jp-lattice': [1.7, 1.2, 3.0], 'jp-shoji': [1.6, 1.15, 3.0],
   };
   const ccw = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
   // Glazing bars the window shader draws: [panes across, panes up in each sash, transom]. A sash
@@ -2452,7 +2454,8 @@
   // Chicago window (a big fixed pane between two narrow sashes, the Chicago School's bay) [1, 1, 2];
   // a pair of French doors (floor to fanlight, a panel at the foot) [lights across, lights up, 3].
   // A Japanese sliding window [1, 1, 4]: two leaves meeting at a stile up the middle, no rail across.
-  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], 'sliding-sash': [1, 1, 4] };
+  // A lattice window [9, 1, 0]: close upright bars; a shoji-like window [4, 2, 0]: a grid of small lights.
+  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], 'sliding-sash': [1, 1, 4], 'jp-lattice': [9, 1, 0], 'jp-shoji': [4, 2, 0] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
   const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
@@ -2704,6 +2707,26 @@
       log() {
         const lh = H / 8;
         for (let y = Math.floor(y0 / lh) * lh; y < y1; y += lh) for (let i = 0; i < lh; i++) rect(0, y + i, W, 1, 0.55 + 0.45 * Math.sin(((i + 0.5) / lh) * Math.PI));
+      },
+      // a traditional Japanese house: white plaster between dark timber posts, a beam under the
+      // eaves of each storey, and below the sills a skirt of dark cedar boards with battens
+      // (the row's foot, canvas y = H, is the floor)
+      'jp-plaster-timber'(rng) {
+        speckle(rng, 700, 0.94, 1);
+        const dk = 0.27, skirt = H * 0.7;
+        rect(0, y0, W, GUT + 6, dk); // the beam under the storey above
+        for (let x = 0; x < W; x += 58) rect(x, y0, 6, y1 - y0, dk); // posts about 1.45 m apart
+        rect(0, skirt, W, y1 - skirt, dk * 1.05);
+        for (let y = skirt; y < y1; y += H / 28) rect(0, y, W, 1, dk * 0.8);
+        for (let x = 0; x < W; x += 20) rect(x, skirt, 2, y1 - skirt, dk * 0.7);
+        rect(0, skirt - 2, W, 3, dk * 0.85);
+      },
+      // dark cedar boards laid overlapping (shitami-ita), held by thin battens every half metre,
+      // the grain and the charring uneven
+      'jp-cedar-board'(rng) {
+        for (let i = 0; i < 380; i++) rect(rng() * W, y0 + rng() * (y1 - y0), 8 + rng() * 26, 1, 0.84 + rng() * 0.22);
+        laps(H / 14, 0.55, 0.8);
+        for (let x = 0; x < W; x += 20) { rect(x, y0, 3, y1 - y0, 0.78); rect(x + 3, y0, 1, y1 - y0, 0.55); }
       },
       'half-timber'(rng) {
         speckle(rng, 900, 0.93, 0.99);
@@ -4460,6 +4483,9 @@
     };
     // In a house the rooms upstairs are bedrooms, not living rooms: its upper windows say so.
     const house = (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '') && r.floors <= 4;
+    // a traditional Japanese house (its windows lattice or shoji): a sliding lattice door, and a
+    // little tiled canopy (hisashi) over the door and each ground-floor window
+    const jpTradF = !rules && house && (r.windowStyle === 'jp-lattice' || r.windowStyle === 'jp-shoji');
     // An old-fashioned business (in Northeast Colonial, or one with sash windows upstairs) has painted wood
     // doors, and often a transom of small lights over its big shop windows; the rest are plate
     // glass in aluminium. Either way its door is a pair of glass doors.
@@ -4480,6 +4506,15 @@
         const tx = (bb[0] - a[0]) / len, ty = (bb[1] - a[1]) / len, nx = ty, ny = -tx; // outward for a CCW outline
         const at = (d, z, w, h, k, frame, solid, role, pn) => wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z, w, h, nx, ny, k, frame: frame || trim, role, solid: solid || k === doorK, up: house && z - z0 + (b._lift || 0) > fh * 0.95, use: useOver != null ? useOver : roomUse(z - z0 + (b._lift || 0)), pn });
         const rule = rules && lower ? rules[i] : null;
+        // a little tiled canopy over an opening at d, w wide, its eave z up: a slab of the roof's
+        // colour 0.6 m out on two dark brackets
+        const hisashi = (d, w, z) => {
+          if (lowDetail || b._sec) return;
+          const ang = Math.atan2(-ty, tx), c = [a[0] + tx * d + nx * 0.3, a[1] + ty * d + ny * 0.3];
+          geo.box(c[0], z, -c[1], w / 2, 0.045, 0.31, ang, roofCol);
+          geo.box(c[0] + nx * 0.3, z - 0.02, -(c[1] + ny * 0.3), w / 2 + 0.02, 0.05, 0.025, ang, shadeRgb(roofCol, 0.8));
+          for (const sd of [-1, 1]) { const q = [a[0] + tx * (d + sd * (w / 2 - 0.08)) + nx * 0.15, a[1] + ty * (d + sd * (w / 2 - 0.08)) + ny * 0.15]; geo.box(q[0], z - 0.12, -q[1], 0.03, 0.09, 0.15, ang, trim); }
+        };
         // a door of one of the kinds in B.DOORS: glass ones are panes, the rest are painted by kind
         const door = (d, z, w, h, kindId, own) => {
           const dt = B.doorType(kindId), glassy = dt.role < 2;
@@ -4572,8 +4607,12 @@
           const big = kind !== 'house' && len > 14, trade = TRADE_DOORS.includes(chr) && len >= 4;
           const dw = trade ? 1.8 : kind === 'hall' ? 1.9 : big ? 1.8 : 1.1, dh = trade ? Math.min(2.4, fh - 0.4) : kind === 'hall' ? Math.min(3.2, fh - 0.6) : big ? 2.4 : 2.1;
           if (trade) at(doorD, part.base + dh / 2, dw, dh, col(0x26323e), shopDoorK, false, 1.75);
-          else at(doorD, part.base + dh / 2, dw, dh, doorK);
-          keepOut.push([doorD, dw / 2 + 0.45]);
+          else if (jpTradF) {
+            // a sliding entry door of two leaves, a grid of small lights in dark wood, under a canopy
+            at(doorD, part.base + 1.0, 1.6, 2.0, glass, trim, false, 1.5, [4, 3, 0]);
+            hisashi(doorD, 2.2, part.base + 2.3);
+          } else at(doorD, part.base + dh / 2, dw, dh, doorK);
+          keepOut.push([doorD, (jpTradF ? 0.8 : dw / 2) + 0.45]);
           const bays = r.features.includes('engine-bays'), cars = r.features.includes('car-bays');
           if (cars) {
             // a streetcar barn (type.carBarn): a door for each track, 5.4 m apart, all across its front
@@ -4649,6 +4688,7 @@
           for (const d of plan.cols) {
             if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
             at(d, zc, ww, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [ww > 2.2 ? 2 : 1, 0, 1] : pn);
+            if (ground && jpTradF) hisashi(d, ww + 0.4, zc + wh / 2 + 0.2);
           }
         }
         if (castFront && role === 'front' && !lowDetail && plan.cols.length) {
@@ -5253,6 +5293,23 @@
       }
     }
   }
+  // Where an apato's outside stair comes down (outsideGallery, the same rolls): the stretch of the
+  // front wall it stands along, as world points a and c on the wall's line, and how far out from the
+  // wall it reaches. Null for a building without one. (furniture.js keeps the bicycles clear of it.)
+  V3.galleryStair = function (b) {
+    const r = b && b.resolved;
+    if (!r || !r.footprint || r.footprint.length < 3 || !(r.features || []).includes('outside-gallery') || !(r.floors >= 2)) return null;
+    const fp = ccw(r.footprint), fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return null;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 5) return null;
+    const rng = B.rng(b.seed, 'outside-gallery');
+    B.pick(rng, [{ v: 0x5a5e62, w: 3 }, { v: 0x7a4a3a, w: 1 }, { v: 0xd8d6d0, w: 2 }]);
+    const left = rng() < 0.5, type = B.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.2;
+    const run = Math.min(len * 0.6, (fh - 0.06) * 1.25), s0 = left ? 0.05 - 0.5 : len - 0.05 - run, s1 = left ? 0.05 + run : len - 0.05 + 0.5;
+    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len;
+    return { a: [p[0] + tx * s0, p[1] + ty * s0], c: [p[0] + tx * s1, p[1] + ty * s1], reach: 2.1 };
+  };
   // AC units on a house (feature 'wall-ac'): one or two on the ground against the side or back
   // walls, another on a bracket up the wall, each with its pipe duct climbing to its room.
   function wallAc(geo, b, r, fp, z0, fh, top, zG) {
@@ -6161,6 +6218,10 @@
     'japanese-maple': { trunk: 0.45, h: 0.65, w: 1.25 },
     camphor: { trunk: 0.7, h: 1.05, w: 1.2 },
   };
+  // The widest a tree's crown is drawn, half of it, in metres (crownW below at its widest: an oak's
+  // 1.12, the hv spread's 1.08): yard trees keep this much clear of the lot line and the walls.
+  V3.crownRadius = (t) => ((TREE_FORM[t.species] || {}).w || 1) * Tr.species(t.species).crown * (t.scale || 1) * 1.12 * 1.08 / 2;
+
   const PALMS = new Set(['palm', 'fan-palm', 'queen-palm', 'coconut-palm']);
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
@@ -6376,6 +6437,7 @@
         const shrub = !!sp.shrub;
         const kind = kindOf.get(t), birch = kind === 'birch', oak = kind === 'oak';
         const form = TREE_FORM[t.species] || {};
+        // (V3.crownRadius above must cover this crownW: yard trees keep their crowns in the lot)
         const trunkH = (form.trunk || 1) * (shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55);
         const crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
         const crownW = (form.w || 1) * crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv);
@@ -6915,7 +6977,7 @@
         const deckTop = (rc) => {
           let hi = -Infinity;
           for (const pu of samples(rc.u0, rc.u1, 1)) for (const pv of samples(rc.v0, rc.v1, 1)) hi = Math.max(hi, gz(pu, pv));
-          return hi + 0.2;
+          return hi + 0.2 + (rc.lift || 0); // (a Japanese veranda, an engawa, stands higher: rc.lift)
         };
         const deck = (rc, k) => {
           const top = deckTop(rc), P = (pu, pv, z) => { const p = at(pu, pv); return w3(p[0], p[1], z); };
@@ -6967,10 +7029,21 @@
         for (const p of g.props) {
           if (p.t !== 'patio') continue;
           const k = col(hex(Gd.PATIO[p.mat]));
-          if (p.mat === 'deck') decks.push({ rc: p, top: deck(p, k) });
+          if (p.mat === 'deck' || p.mat === 'engawa') decks.push({ rc: p, top: deck(p, k) });
           else {
-            slab(flat, p, 0.06, k, shadeRgb(k, 0.78));
-            if (p.mat !== 'concrete') for (let bv = p.v0 + 0.45; bv < p.v1 - 0.1; bv += 0.45) {
+            slab(flat, p, p.mat === 'gravel' ? 0.04 : 0.06, k, shadeRgb(k, 0.78));
+            if (p.mat === 'gravel') {
+              // gravel: a speckle of darker and lighter stones
+              {
+                const rr = U.mulberry32(Math.round(p.u0 * 911 + p.v0 * 173) >>> 0), n = Math.min(500, Math.round((p.u1 - p.u0) * (p.v1 - p.v0) * 6));
+                for (let i = 0; i < n; i++) {
+                  const su = p.u0 + rr() * (p.u1 - p.u0), sv = p.v0 + rr() * (p.v1 - p.v0), e = 0.03 + rr() * 0.03, z = gz(su, sv) + 0.043;
+                  const Q = (du, dv) => { const q = at(su + du, sv + dv); return w3(q[0], q[1], z); };
+                  flat.quad(Q(-e, -e), Q(e, -e), Q(e, e), Q(-e, e), shadeRgb(k, rr() < 0.5 ? 0.82 : 1.12));
+                }
+              }
+            }
+            if (p.mat !== 'concrete' && p.mat !== 'gravel') for (let bv = p.v0 + 0.45; bv < p.v1 - 0.1; bv += 0.45) {
               const Pt = (pu, pv) => { const q = at(pu, pv); return w3(q[0], q[1], gz(pu, pv) + 0.062); };
               const us = samples(p.u0, p.u1, 1);
               for (let i = 0; i < us.length - 1; i++) flat.quad(Pt(us[i], bv - 0.01), Pt(us[i + 1], bv - 0.01), Pt(us[i + 1], bv + 0.01), Pt(us[i], bv + 0.01), shadeRgb(k, 0.82));
@@ -6999,7 +7072,7 @@
           // furniture: everything of one piece stands on one base, the deck's boards or the paving
           // at its middle; legs run a little below it so they meet a sloping patio
           const dk = decks.find((d) => onRc(d.rc, p.u, p.v));
-          const paved = g.props.some((q) => q.t === 'patio' && q.mat !== 'deck' && onRc(q, p.u, p.v));
+          const paved = g.props.some((q) => q.t === 'patio' && q.mat !== 'deck' && q.mat !== 'engawa' && onRc(q, p.u, p.v));
           // on a porch: its floor, just under the house's (yard.js extras deckTop)
           const fixed = p.porch != null ? floorOf(b) - 0.05 : dk ? dk.top : null;
           const base = fixed != null ? fixed : gz(p.u, p.v) + (paved ? 0.06 : 0), legLow = fixed != null ? 0 : -0.1;
@@ -7123,6 +7196,108 @@
               put(solid, am[0], am[1], 0.3, 0.065, 0.58, 0.61, k, a, base);
               for (const [f, h] of [[0.28, 0.58], [-0.2, 0.32]]) { const q = L(f, sd * 0.3); put(solid, q[0], q[1], 0.025, 0.025, legLow, h, k, a, base); }
             }
+          } else if (p.t === 'pot') {
+            // a pot (glazed or terracotta), a little wider at the rim, with its plant, some in flower
+            const c = at(p.u, p.v), pk = col(hex(p.pot)), z0 = base, ph = Math.min(0.32, p.h * 0.45);
+            cyl(solid, c[0], c[1], z0 - 0.03, z0 + ph, p.r, 8, pk, soil);
+            cyl(solid, c[0], c[1], z0 + ph - 0.03, z0 + ph + 0.01, p.r + 0.02, 8, shadeRgb(pk, 1.08), soil);
+            ball(p.u, p.v, p.r * 1.25, Math.max(0.2, p.h - ph + 0.1), col(hex(p.color)), false, z0 + ph - 0.05);
+            if (p.bloom) ball(p.u, p.v, p.r * 0.75, 0.16, col(hex(p.bloom)), false, z0 + p.h - 0.02);
+          } else if (p.t === 'niwaki') {
+            // a tree clipped into cloud pads: a crooked trunk, a branch out to each pad, each pad a
+            // flattened dome of dark needles
+            const tk = col(0x4a3b2e), k = col(hex(p.color)), top = p.pads[0];
+            put(solid, p.u, p.v, 0.08, 0.08, legLow, top.z - 0.05, tk, null, base);
+            for (const q of p.pads) {
+              const L = Math.hypot(q.du, q.dv);
+              if (L > 0.05) put(solid, p.u + q.du / 2, p.v + q.dv / 2, L / 2, 0.03, q.z - 0.12, q.z - 0.06, tk, wAng(q.du, q.dv), base);
+              ball(p.u + q.du, p.v + q.dv, q.r, q.r * 0.75, shadeRgb(k, 0.95 + ((q.r * 37) % 1) * 0.12), false, base + q.z - q.r * 0.3);
+            }
+          } else if (p.t === 'azalea') {
+            // a low clipped azalea: a broad mound, flowers scattered over its top in season
+            ball(p.u, p.v, p.r, p.h, col(hex(p.color)), false);
+            if (p.bloom) {
+              const bk = col(hex(p.bloom)), z0 = lowAt(p.u, p.v, p.r * 0.8) - 0.03, rr = U.mulberry32(Math.round(p.u * 733 + p.v * 197) >>> 0);
+              for (let i = 0; i < 14; i++) {
+                const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * p.r * 0.8, du = Math.cos(a) * d, dv = Math.sin(a) * d;
+                const z = z0 + p.h * 0.36 + p.h * 0.64 * Math.sqrt(Math.max(0, 1 - (d / p.r) ** 2));
+                put(solid, p.u + du, p.v + dv, 0.045, 0.045, z - 0.03, z + 0.03, bk, null, 0);
+              }
+            }
+          } else if (p.t === 'potstand') {
+            // a stepped plant stand against the wall: two shelves (the higher at the back) on side
+            // frames, small pots on both
+            const fk = col(0x6f6a62), shelves = [[0.32, 0.12], [0.62, -0.1]];
+            for (const sd of [-1, 1]) put(solid, p.u + sd * (p.w / 2 - 0.02), p.v, 0.02, 0.24, legLow, 0.64, fk, null, base);
+            for (const [z, dv] of shelves) put(solid, p.u, p.v + dv, p.w / 2, 0.11, z - 0.03, z, fk, null, base);
+            for (const q of p.pots) {
+              const [z, dv] = shelves[q.tier], c = at(p.u + q.o, p.v + dv), pk = col(hex(q.pot));
+              cyl(solid, c[0], c[1], base + z, base + z + 0.16, q.r, 7, pk, soil);
+              ball(p.u + q.o, p.v + dv, q.r * 1.3, 0.2, col(hex(q.color)), false, base + z + 0.12);
+              if (q.bloom) ball(p.u + q.o, p.v + dv, q.r * 0.7, 0.1, col(hex(q.bloom)), false, base + z + 0.27);
+            }
+          } else if (p.t === 'laundry') {
+            // two laundry stands (a weighted foot, a post, a crossarm) holding two poles along u, the
+            // washing hanging from them
+            const metal = col(0xc3c7ca), poleK = col(0x7f9fb0), hp = 1.72;
+            for (const sd of [-1, 1]) {
+              const su = p.u + sd * (p.len / 2 + 0.05);
+              put(solid, su, p.v, 0.2, 0.3, legLow, 0.1, col(0x8a8a86), null, base);
+              put(solid, su, p.v, 0.025, 0.025, 0.1, hp + 0.03, metal, null, base);
+              put(solid, su, p.v, 0.025, 0.3, hp + 0.03, hp + 0.07, metal, null, base);
+            }
+            for (const pv of [p.v - 0.24, p.v + 0.24]) put(solid, p.u, pv, p.len / 2 + 0.2, 0.016, hp + 0.07, hp + 0.1, poleK, null, base);
+            for (const w of p.wash || []) {
+              const wv = w.pole ? p.v + 0.24 : p.v - 0.24, wk = col(hex(w.k)), u0 = p.u + w.o - w.w / 2, u1 = p.u + w.o + w.w / 2;
+              panel(P(u0, wv, hp + 0.07), P(u1, wv, hp + 0.07), P(u1, wv, hp + 0.07 - w.h), P(u0, wv, hp + 0.07 - w.h), wk);
+            }
+          } else if (p.t === 'shed') {
+            // a steel storage shed: a painted box on a dark plinth, a cap a little proud of it, two
+            // sliding doors on the face toward the house (-v), each with a handle
+            const k = col(hex(p.color)), dk = shadeRgb(k, 0.86);
+            put(solid, p.u, p.v, p.w / 2, p.d / 2, legLow, 0.08, col(0x55575a), null, base);
+            put(solid, p.u, p.v, p.w / 2, p.d / 2, 0.08, p.h, k, null, base);
+            put(solid, p.u, p.v + 0.02, p.w / 2 + 0.04, p.d / 2 + 0.06, p.h, p.h + 0.06, shadeRgb(k, 1.06), null, base);
+            for (const sd of [-1, 1]) {
+              put(solid, p.u + sd * (p.w / 4), p.v - p.d / 2 - 0.006, p.w / 4 - 0.025, 0.006, 0.14, p.h - 0.1, dk, null, base);
+              put(solid, p.u + sd * 0.07, p.v - p.d / 2 - 0.02, 0.012, 0.012, p.h * 0.45, p.h * 0.6, col(0x3a3b3d), null, base);
+            }
+          } else if (p.t === 'lantern') {
+            // a stone lantern (the kasuga kind): a foot, a post, a platform, the fire box with its
+            // dark openings, a six-sided roof turned up at the eaves, a jewel on top
+            const c = at(p.u, p.v), sk = col(0x9a978f), sk2 = shadeRgb(sk, 0.9), H = p.h, z0 = base - 0.05;
+            cyl(solid, c[0], c[1], z0, z0 + 0.14, 0.26, 6, sk2, sk);
+            cyl(solid, c[0], c[1], z0 + 0.14, z0 + H * 0.5, 0.09, 8, sk, null);
+            cyl(solid, c[0], c[1], z0 + H * 0.5, z0 + H * 0.5 + 0.08, 0.24, 6, sk2, sk);
+            const fb = z0 + H * 0.5 + 0.08, fh = Math.max(0.2, H * 0.2);
+            put(solid, p.u, p.v, 0.15, 0.15, 0, fh, sk, null, fb);
+            put(solid, p.u, p.v, 0.08, 0.152, fh * 0.25, fh * 0.8, col(0x2a2826), null, fb);
+            put(solid, p.u, p.v, 0.152, 0.08, fh * 0.25, fh * 0.8, col(0x2a2826), null, fb);
+            const rz = fb + fh, rr = 0.36, apex = w3(c[0], c[1], rz + 0.22);
+            cyl(solid, c[0], c[1], rz, rz + 0.04, rr, 6, sk2, null);
+            for (let i = 0; i < 6; i++) {
+              const a0 = (i / 6) * Math.PI * 2, a1 = ((i + 1) / 6) * Math.PI * 2;
+              solid.tri(apex, w3(c[0] + Math.cos(a1) * rr, c[1] - Math.sin(a1) * rr, rz + 0.04), w3(c[0] + Math.cos(a0) * rr, c[1] - Math.sin(a0) * rr, rz + 0.04), i % 2 ? sk : sk2);
+            }
+            cyl(solid, c[0], c[1], rz + 0.2, rz + 0.3, 0.06, 6, sk, sk);
+            cyl(solid, c[0], c[1], rz + 0.3, rz + 0.36, 0.035, 6, sk2, sk2);
+          } else if (p.t === 'basin') {
+            // a round stone water basin, the water dark in its bowl, a bamboo spout over it
+            const c = at(p.u, p.v), sk = col(0x8e8b84), z0 = Math.min(base, lowAt(p.u, p.v, p.r)) - 0.05;
+            cyl(solid, c[0], c[1], z0, z0 + 0.4, p.r, 8, sk, shadeRgb(sk, 1.05));
+            cyl(solid, c[0], c[1], z0 + 0.4, z0 + 0.405, p.r * 0.62, 8, col(0x34444c), col(0x3d5058));
+            put(solid, p.u, p.v + p.r + 0.08, 0.04, 0.04, 0, 0.6, col(0xb9a46a), null, z0);
+            put(solid, p.u, p.v + p.r * 0.6, 0.025, p.r * 0.5, 0.55, 0.6, col(0xc4ad74), null, z0);
+          } else if (p.t === 'stone') {
+            // a flat stepping stone (the big one before the veranda stands higher)
+            const c = at(p.u, p.v), sk = col(0x8f8c84);
+            cyl(solid, c[0], c[1], base - 0.08, base + p.h, p.r, 7, shadeRgb(sk, 0.85), shadeRgb(sk, 1 + ((Math.round(p.u * 13 + p.v * 7) % 5) - 2) * 0.03));
+          } else if (p.t === 'rock') {
+            // a garden rock: a squat, faceted lump, narrower on top
+            const c = at(p.u, p.v), sk = col(0x7f7c75), z0 = lowAt(p.u, p.v, p.r) - 0.05;
+            cyl(solid, c[0], c[1], z0, z0 + p.r * 0.55, p.r, 6, sk, null);
+            cyl(solid, c[0], c[1], z0 + p.r * 0.55, z0 + p.r * 0.85, p.r * 0.72, 6, shadeRgb(sk, 1.05), null);
+            cyl(solid, c[0], c[1], z0 + p.r * 0.85, z0 + p.r * 1.0, p.r * 0.42, 6, shadeRgb(sk, 1.1), shadeRgb(sk, 1.15));
           } else if (p.t === 'biggrill') {
             // a grill station: a steel cabinet on casters, a hooded grill on top, a shelf either side
             const steelK = col(0x9da2a6), dark = col(0x2c2e31);
@@ -9200,6 +9375,31 @@
             beam(A, B, h, 0.04, 0.04, steel);
             post(A, 0.03, h + 0.04, steel);
             mesh.quad(at(A, B, 0, 0, 0.04), at(A, B, 1, 0, 0.04), at(A, B, 1, 0, h), at(A, B, 0, 0, h), k);
+          } else if (t.kind === 'alu') {
+            // flat slats on edge, 0.07 m wide with 0.035 m gaps, between a broad top rail and a
+            // bottom rail; square posts a shade darker
+            beam(A, B, h - 0.03, 0.09, 0.06, shadeRgb(k, 1.05));
+            beam(A, B, 0.12, 0.05, 0.05, k);
+            post(A, 0.035, h, shadeRgb(k, 0.86));
+            const m = Math.max(1, Math.round(bay / 0.105));
+            for (let j = 0; j < m; j++) {
+              const um = (j + 0.5) / m, hw = 0.035 / bay;
+              geo.quad(at(A, B, um - hw, 0.012, 0.15), at(A, B, um + hw, 0.012, 0.15), at(A, B, um + hw, 0.012, h - 0.06), at(A, B, um - hw, 0.012, h - 0.06), j % 2 ? k : shadeRgb(k, 0.94));
+              geo.quad(at(A, B, um + hw, -0.012, 0.15), at(A, B, um - hw, -0.012, 0.15), at(A, B, um - hw, -0.012, h - 0.06), at(A, B, um + hw, -0.012, h - 0.06), shadeRgb(k, 0.9));
+            }
+          } else if (t.kind === 'bamboo') {
+            // a close wall of split bamboo, the strips' tones varying, three dark battens across it on
+            // the face, a dark cap and posts
+            const dk = col(0x4a3a2a);
+            slab(geo, A, B, nx, ny, 0.04, 0.04, 0.04, h, 0.04, h, shadeRgb(k, 0.5), null, false); // (dark between the strips)
+            const m = Math.max(1, Math.round(bay / 0.07));
+            for (let j = 0; j < m; j++) {
+              const u0 = j / m, u1 = (j + 0.78) / m, kk = shadeRgb(k, 0.8 + rnd(seed, idx * 97 + j, 3) * 0.34);
+              for (const sd of [1, -1]) geo.quad(at(A, B, sd > 0 ? u0 : u1, sd * 0.024, 0.04), at(A, B, sd > 0 ? u1 : u0, sd * 0.024, 0.04), at(A, B, sd > 0 ? u1 : u0, sd * 0.024, h), at(A, B, sd > 0 ? u0 : u1, sd * 0.024, h), kk);
+            }
+            for (const hc of [h * 0.22, h * 0.55, h * 0.86]) beam(A, B, hc, 0.07, 0.05, dk);
+            beam(A, B, h + 0.03, 0.1, 0.06, dk);
+            post(A, 0.05, h + 0.06, dk);
           } else if (t.kind === 'bars') {
             beam(A, B, h - 0.1, 0.04, 0.05, k);
             beam(A, B, 0.16, 0.04, 0.05, k);
@@ -9216,7 +9416,7 @@
         const E = st[n], lastSeg = s === f.points.length - 2;
         if (t.kind === 'buck') {
           if (lastSeg) for (const sd of [1, -1]) beamBar(geo, [E.x + nx * 0.62 * sd, E.y + ny * 0.62 * sd, E.z], [E.x - nx * 0.3 * sd, E.y - ny * 0.3 * sd, E.z + h + 0.28], 0.1, 0.1, shadeRgb(k, 0.86));
-        } else if (!solid) post(E, t.kind === 'mesh' ? 0.03 : t.kind === 'bars' ? 0.04 : 0.06, h + 0.1, t.kind === 'mesh' ? steel : shadeRgb(k, 0.85));
+        } else if (!solid) post(E, t.kind === 'mesh' || t.kind === 'alu' ? 0.035 : t.kind === 'bars' ? 0.04 : 0.05, t.kind === 'alu' ? h : h + 0.1, t.kind === 'mesh' ? steel : t.kind === 'bamboo' ? col(0x4a3a2a) : shadeRgb(k, 0.85));
         else if (!lastSeg) geo.box(E.x, E.z + h / 2 - 0.05, -E.y, (w * 0.86) / 2, h / 2 + 0.05, (w * 0.86) / 2, ang, k);
       }
     }

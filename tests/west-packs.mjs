@@ -6,6 +6,7 @@
 // stand wall to wall with bays; Honolulu's plantation houses stand on posts; the new trees and
 // landmarks are there; an older map picks the packs up (migration 63 -> 64).
 import { boot } from './harness.mjs';
+import { clashAudit, clashOk } from './lib-clash.mjs';
 const t = await boot('west-packs');
 const { page, open, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -94,6 +95,11 @@ const sfLow = got.find((g) => g.pack === 'sf-rows' && g.zone === 'residential/lo
 check('the San Francisco rows carry their bays', sfLow.bays / sfLow.n > 0.6, sfLow);
 const hnLow = got.find((g) => g.pack === 'hnl-neighborhoods' && g.zone === 'residential/low');
 check('Honolulu\'s plantation houses stand on posts', hnLow.houses > 3 && hnLow.piers >= hnLow.houses, hnLow);
+
+// what is drawn stays where it belongs (lib-clash.mjs)
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clash));
+check('no yard tree crown crosses a fence or a wall, no garden prop stands in a house or out of its lot', clash.trees > 20 && clashOk(clash), clash);
 
 // a hotel at the sidewalk keeps its porte-cochere's canopy out of the street (only its roof sign)
 const pc = await W(() => {
