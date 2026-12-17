@@ -321,7 +321,8 @@ has `kind`, `jp-crossing-ahead` or `us-rxr`); `arms` `{ at, dir, length, raised 
 the way the arm lowers across its lane, drawn raised. A Japanese lane under 4 m wide has no arms.
 A surface station (not a street stop, not underground) carries, since save v68,
 `resolved: { platformHalfLength, platforms: [poly, poly] }`: two side platforms, 1 m high, as long
-as the train that stops there. Where its pack builds one (Tokyo) it also has
+as the train that stops there (since save v103 a single-track line whose pack says so, rural Japan's,
+has one, on the side of its building). Where its pack builds one (Tokyo) it also has
 `building: { type, center, footprint, face, floorHeight, forecourt }` (a one-storey station building
 behind a platform at one end, its front `face` away from the line, its floor `floorHeight` metres
 up at the platforms' height, `forecourt` the paving from its front to the road or null) and

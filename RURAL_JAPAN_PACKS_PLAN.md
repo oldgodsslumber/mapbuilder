@@ -1058,8 +1058,10 @@ station: 'rj-station-wood' }` (defaults.js `RJ_LINE`; migration 98 fills it into
 - Fixed on the way: a Japanese yard's steel shed now keeps a tree trunk out of its middle, not
   only its corners (garden.js).
 - Test tests/rj-local-line.mjs; shots `rj-line-*`.
-- **Not done:** passing loops at stations (rail.js stationLayout still lays two platforms either
-  side of the single track), the halt (`rj-halt`, a platform and a shelter), snow sheds over the
+- Later (save 103): `transit.platforms: 1`: a single-track station has one platform, on the side with
+  the shortest walk to a road, which is its building's (rail.js stationLayout `sides`; view3d draws
+  only those). Migration 102.
+- **Not done:** passing loops at stations (two tracks and two platforms at a flagged station), the halt (`rj-halt`, a platform and a shelter), snow sheds over the
   track, the export's car id and loop in WORLD_FORMAT_V1.md, the platform canopies' colour (the
   line's colour, as Tokyo's).
 

@@ -382,6 +382,7 @@ shots and catches every gap:
   Phase 6 (the local line) added car `jp-dmu` (`diesel`: no pantograph, stack and radiator on
   the roof) and the station type `rj-station-wood`; view3d stationBuilding takes a pitched roof and
   wood walls for it. A pack's `transit` is a pack default: changing it needs a migration.
+  `transit.platforms: 1` gives a single-track line one platform at each station (the building's side).
   Phase 7 (landmarks) added part structures `yubatake` (hot-water field), `fire-ladder` (steel
   fire-watch ladder and bell) and `stone-steps` (a flight rising from the front edge, for any design
   that climbs to a terrace); a design's sections now keep their own `roofMaterial` and

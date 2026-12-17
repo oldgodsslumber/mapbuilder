@@ -3324,7 +3324,7 @@
           geo.box(cx, near.z + 2.35, -cy, 0.02, 0.28, 0.24, ang, lineCol);
           geo.box(cx, near.z + 2.35, -cy, 0.025, 0.2, 0.18, ang, col(0xf2f2ee));
         }
-      } else for (const sgn of [1, -1]) {
+      } else for (const sgn of (Rail.stationLayout(st) || {}).sides || [1, -1]) { // (a rural halt: one platform, transit.platforms)
         const cx = p.x + nx * off * sgn, cy = p.y + ny * off * sgn;
         // a platform as long as the train (six 20 m cars in Tokyo), a canopy over its middle, posts
         geo.box(cx, near.z + 0.5, -cy, pl, 0.5, 1.8, ang, concrete);

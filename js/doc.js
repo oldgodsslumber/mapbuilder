@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 102;
+  const VERSION = 103;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,13 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 102 -> 103: the rural Japan local line's stations have one platform (a single track, no
+    // passing loop yet: RURAL_JAPAN_PACKS_PLAN.md phase 6)
+    102(w) {
+      const lib = w.styleLibrary;
+      if (!lib) return;
+      for (const b of lib.biomes || []) if (/^rj-/.test(b.id) && b.transit && b.transit.commuter === 'jp-dmu' && b.transit.platforms === undefined) b.transit.platforms = 1;
     },
     // 101 -> 102: the snow shed road type (rural Japan, Snow Country: a mountain road under a
     // concrete roof, a wall on the hill side)

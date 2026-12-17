@@ -426,19 +426,21 @@
     const tx = p.tx, ty = p.ty, nx = -ty, ny = tx;
     const W = (a, o) => [U.r2(p.x + tx * a + nx * o), U.r2(p.y + ty * a + ny * o)]; // a along the line, o to its left
     const rect = (a0, a1, o0, o1) => [W(a0, o0), W(a1, o0), W(a1, o1), W(a0, o1)];
-    const out = { seg: seg.id, s, x: p.x, y: p.y, tx, ty, nx, ny, half, off, width, platforms: [1, -1].map((sg) => rect(-half, half, sg * (off - width / 2), sg * (off + width / 2))), building: null, gates: [] };
-    out.keepOut = [1, -1].map((sg) => rect(-half - 1.5, half + 1.5, sg * (off - width / 2), sg * (off + width / 2 + 1.5)));
+    // a single-track line whose pack has one platform at a station (transit.platforms 1, rural
+    // Japan): it stands on the side with the shortest walk to a road, the building's side
+    const B0 = Rail.STATION_BLD, ends = [];
+    const walk = (a, o, side) => { for (let k = 0; k <= 40; k++) { const q = W(a, o + side * k); if (R.hitSegment(q[0], q[1], 0, true)) return k; } return 1e9; };
+    // each end of each platform: the one with the shortest walk out of its front to a road takes
+    // the building, and a paved forecourt runs from its front to that road
+    for (const end of [1, -1]) for (const side of [1, -1]) {
+      const a = end * (half - B0.along - 2), o = side * (off + width / 2 + 0.2 + B0.across), c = W(a, o);
+      ends.push({ end, side, a, o, c, d: walk(a, o + side * B0.across, side) });
+    }
+    ends.sort((q, r) => q.d - r.d || r.end - q.end || r.side - q.side);
+    const sides = tr.platforms === 1 && spec.tracks === 1 ? [ends[0].side] : [1, -1];
+    const out = { seg: seg.id, s, x: p.x, y: p.y, tx, ty, nx, ny, half, off, width, sides, platforms: sides.map((sg) => rect(-half, half, sg * (off - width / 2), sg * (off + width / 2))), building: null, gates: [] };
+    out.keepOut = sides.map((sg) => rect(-half - 1.5, half + 1.5, sg * (off - width / 2), sg * (off + width / 2 + 1.5)));
     if (tr.station) {
-      const B0 = Rail.STATION_BLD, ends = [];
-      // each end of each platform: the one with the shortest walk out of its front to a road takes
-      // the building, and a paved forecourt runs from its front to that road
-      for (const end of [1, -1]) for (const side of [1, -1]) {
-        const a = end * (half - B0.along - 2), o = side * (off + width / 2 + 0.2 + B0.across), c = W(a, o);
-        let d = 1e9;
-        for (let k = 0; k <= 40; k++) { const q = W(a, o + side * (B0.across + k)); if (R.hitSegment(q[0], q[1], 0, true)) { d = k; break; } }
-        ends.push({ end, side, a, o, c, d });
-      }
-      ends.sort((q, r) => q.d - r.d || r.end - q.end || r.side - q.side);
       const e = ends[0], sd = e.side, fc = e.d < 1e9 ? e.d : 0;
       out.building = { type: tr.station, x: e.c[0], y: e.c[1], along: B0.along, across: B0.across, side: sd, end: e.end, face: [U.r2(nx * sd), U.r2(ny * sd)], footprint: rect(e.a - B0.along, e.a + B0.along, e.o - B0.across, e.o + B0.across), back: W(e.a, sd * (off + width / 2 + 0.2)), forecourt: fc > 0.5 ? rect(e.a - B0.along - 1, e.a + B0.along + 1, e.o + sd * B0.across, e.o + sd * (B0.across + fc + 0.5)) : null };
       out.keepOut.push(rect(e.a - B0.along - 2, e.a + B0.along + 2, e.o - sd * (B0.across + 2), e.o + sd * (B0.across + Math.max(2, fc + 1))));

@@ -48,7 +48,7 @@ const rl = await W((segId) => {
   const lotsOnPlatform = MB.doc.list('lots').filter((l) => L.keepOut.some((k) => (l.polygon || []).some((p) => MB.geom.pointInPoly(k, p[0], p[1]) && MB.geom.nearestOnPoly([...k, k[0]], p[0], p[1]).d > 0.1))).length;
   return {
     spec: Rail.spec(seg), portals: ts.portals || 0, trains: ts.trains, fences: Rail.lineFences().length,
-    crossings: xs.map((x) => x.style), half: L.half, building: L.building && { type: L.building.type, forecourt: !!L.building.forecourt },
+    crossings: xs.map((x) => x.style), half: L.half, platforms: L.platforms.length, sides: L.sides, bside: L.building && L.building.side, building: L.building && { type: L.building.type, forecourt: !!L.building.forecourt },
     lotsOnPlatform,
     bld: (() => { const b = MB.view3d.stationBuildingFor(st); return b && b.resolved ? { type: b.buildingType, floors: b.resolved.floors, found: b.resolved.foundation, roof: b.resolved.roof } : null; })(),
   };
@@ -60,6 +60,7 @@ const ex = await W((segId) => { const o = MB.exporter.railBuild(MB.rail.seg(segI
 check('the export names the railcar and the canopy colour (WORLD_FORMAT_V1.md, save v101)', ex.car === 'jp-dmu' && ex.canopy === '#5e6b62' && ex.tracks === 1, ex);
 check('Japanese level crossings', rl.crossings.length === 2 && rl.crossings.every((c) => c === 'jp'), rl.crossings);
 check("the platforms are as long as the two-car train, no longer", rl.half >= 20 && rl.half <= 30, rl.half);
+check('one platform at a single-track halt, on the station building\'s side', rl.platforms === 1 && rl.sides.length === 1 && rl.sides[0] === rl.bside, { platforms: rl.platforms, sides: rl.sides, bside: rl.bside });
 check('a wooden country station at the platform end, one storey, its floor at the platform', rl.building && rl.building.type === 'rj-station-wood' && rl.bld && rl.bld.type === 'rj-station-wood' && rl.bld.floors === 1 && rl.bld.found > 0.5 && rl.bld.found < 1.5, rl);
 check('no lot on the platforms, the building or its forecourt', rl.lotsOnPlatform === 0, rl.lotsOnPlatform);
 const a = await clashAudit(page);

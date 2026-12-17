@@ -3631,7 +3631,7 @@
   // Every rural pack's railway: one track of 1,067 mm gauge on sleepers, unfenced, no overhead
   // wire; two-car diesel railcars; short platforms; a wooden station building at a platform's end;
   // Japanese level crossings.
-  const RJ_LINE = { commuter: 'jp-dmu', tracks: 1, gauge: 1.067, sleepers: true, crossing: 'jp', lineFence: false, platform: 44, station: 'rj-station-wood', canopy: '#5e6b62' };
+  const RJ_LINE = { commuter: 'jp-dmu', tracks: 1, gauge: 1.067, sleepers: true, crossing: 'jp', lineFence: false, platform: 44, station: 'rj-station-wood', canopy: '#5e6b62', platforms: 1 };
   for (const b of biomes) if (/^rj-/.test(b.id) && !b.transit) b.transit = Object.assign({}, RJ_LINE);
   buildingTypes.push(
     // the wooden country station of the Taisho and Showa years: cedar boards and plaster under a
