@@ -15461,6 +15461,18 @@
       if (fg !== geo) fg.anchor = null;
       return;
     }
+    if (o.t === 'channel') {
+      // an irrigation channel in a paddy's levee (furniture.js farmyard): a concrete U set in the
+      // ground, its two walls a hand high, dark water between them; in 2 m pieces that follow the
+      // ground
+      const hl = o.len / 2, n = Math.max(1, Math.round(o.len / 2)), pl = o.len / n, water = col(0x3e4c48);
+      for (let p = 0; p < n; p++) {
+        const t = -hl + pl * (p + 0.5), q = y.world(o.u, o.v + t), gq = gz(q);
+        for (const sd of [-1, 1]) { const wq = y.world(o.u + sd * 0.22, o.v + t); geo.box(wq[0], gq - 0.08, -wq[1], 0.035, 0.17, pl / 2, angV, k); }
+        geo.box(q[0], gq + 0.02, -q[1], 0.19, 0.008, pl / 2, angV, water);
+      }
+      return;
+    }
     if (o.t === 'hazekake') {
       // a rice-drying rack: poles every 2 m down its length, a rail across them, the sheaves hung
       // over it in a straw-gold curtain

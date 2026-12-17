@@ -856,6 +856,9 @@
             if (rng() < 0.6 && v1 - v0 > 8 && u1 - u0 > 4) prop('hazekake', (u0 + u1) / 2 + (rng() - 0.5) * (u1 - u0 - 3), (v0 + v1) / 2, true, Math.min(12, v1 - v0 - 3), 0.5, 1.7, '#c8b060');
           }
           if (fz != null) for (let q = np; q < out.props.length; q++) out.props[q].z = fz; // (on the terrace's level, not the ground under it)
+          // a concrete irrigation channel down the levee in the middle of a flat block, beside
+          // each paddy of the column before it (terraces are fed down their own risers)
+          if (!terr && nu >= 2 && i === Math.floor(nu / 2) - 1) prop('channel', u1 + 0.6, (v0 + v1) / 2, true, v1 - v0 + 1.2, 0.5, 0.09, '#a4a39c');
         }
       } else if (c === 'persimmons') {
         // a Japanese orchard: persimmons 5 m apart on bare ground under the trees, grass between rows

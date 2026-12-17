@@ -113,10 +113,11 @@ check("the headman's house stands behind its gatehouse", homes.heads === 0 || ho
 
 const paddy = await W(() => {
   const D = MB.doc, farms = D.list('buildings').filter((b) => b.buildingType === 'rjs-paddy-farm' && b.resolved && b.resolved.farmstead);
-  return farms.map((b) => { const y = MB.furniture.yard(b), fs = b.resolved.farmstead; return { season: y && y.season, fields: y ? y.fields.filter((f) => /paddy|rice/.test(f.k)).length : 0, rows: y ? (y.props || []).filter((p) => p.t === 'ricerow' || p.t === 'hazekake').length : 0, house: !!fs.house, wall: (b.resolved.sections || []).find((sc) => sc.id === 'farmhouse')?.wallMaterial, silo: (b.resolved.sections || []).some((sc) => sc.id === 'silo'), fences: (y && y.fences.length) || 0 }; });
+  return farms.map((b) => { const y = MB.furniture.yard(b), fs = b.resolved.farmstead; return { season: y && y.season, fields: y ? y.fields.filter((f) => /paddy|rice/.test(f.k)).length : 0, rows: y ? (y.props || []).filter((p) => p.t === 'ricerow' || p.t === 'hazekake').length : 0, channels: y ? (y.props || []).filter((p) => p.t === 'channel').length : 0, terraced: !!(y && y.terraced && y.terraced.length), house: !!fs.house, wall: (b.resolved.sections || []).find((sc) => sc.id === 'farmhouse')?.wallMaterial, silo: (b.resolved.sections || []).some((sc) => sc.id === 'silo'), fences: (y && y.fences.length) || 0 }; });
 });
 console.log('paddy', JSON.stringify(paddy.slice(0, 4)));
 check('the paddy farms: paddies with rice or drying racks, a minka farmhouse, no silo', paddy.length > 0 && paddy.every((p) => p.fields >= 4 && p.rows > 0 && p.house && /^jp-/.test(p.wall || '') && !p.silo), paddy);
+check('a concrete irrigation channel down the middle levee of the flat paddy farms', paddy.filter((p) => !p.terraced && p.fields >= 4).some((p) => p.channels > 0), paddy.map((p) => [p.fields, p.channels, p.terraced]));
 const sp = await W((TREES) => {
   const seen = {};
   for (const tr of MB.treegen.inBox([-2000, -2000, 2000, 2000])) if (TREES.includes(tr.species)) seen[tr.species] = (seen[tr.species] || 0) + 1;
@@ -154,6 +155,23 @@ const focus = async (type, dist, pitch, turn = 25) => {
   await sleep(900);
   return true;
 };
+{
+  // a paddy's irrigation channel, close
+  const g = await W(() => {
+    for (const b of MB.doc.list('buildings')) {
+      if (b.buildingType !== 'rjs-paddy-farm') continue;
+      const y = MB.furniture.yard(b), c = y && (y.props || []).find((p) => p.t === 'channel');
+      if (c) { const a = y.world(c.u, c.v), e = y.world(c.u, c.v + 3); return [a[0], a[1], e[0] - a[0], e[1] - a[1]]; }
+    }
+    return null;
+  });
+  if (g) {
+    await W(([x, y, tx, ty]) => MB.view3d.setCamera({ x, y, z: MB.terrain.groundAt(x, y) + 0.5, yaw: Math.atan2(tx, ty) * 180 / Math.PI + 25, pitch: -25, dist: 6 }), g);
+    for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+    await sleep(900);
+    await shot('satoyama-paddy-channel.png');
+  }
+}
 {
   // a channel bridged at a farm gateway
   const g = await W(() => { const c = MB.view3d.channels().filter((q) => q.pack === 'rj-satoyama' && q.slabs > 0)[0]; return c ? c.at : null; });

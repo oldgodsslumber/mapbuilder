@@ -986,9 +986,13 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   eaves deepen to 0.85 m to cover it. The footprint, lot and yard are unchanged (it is the
   ground floor's outline). `V3.facadeOf(b).street` lists `dashi-bari`. Test tests/rj-oldtown.mjs;
   shot `oldtown-inn-close` (eye height in the lane).
-- **Not done:** `type.lowUpper` as a real lower storey (the mushiko and pent roof carry the look);
-  paddy water channels
-  along the field edges (the channels follow the streets only).
+- Paddy channels (later the same night, no save version: a farm behaviour): a flat rice block of
+  two or more paddy columns carries a concrete irrigation channel down its middle levee, beside
+  each paddy of the column before it (furniture.js farmyard prop `channel`; view3d.js yardProp
+  draws a concrete U set in the ground in 2 m pieces that follow it, dark water between walls a
+  hand high). Terraces have none (they are fed down their risers). Test tests/rj-satoyama.mjs;
+  shot `satoyama-paddy-channel`.
+- **Not done:** `type.lowUpper` as a real lower storey (the mushiko and pent roof carry the look).
 
 **Phase 3, Snow Country (save 95, 2026-12-17).** `rj-snow`, filed Japan > Nationwide.
 - Types (24 own + 13 recycled): `rjy-gassho`, `rjy-farmhouse`, `rjy-raised-house`,
