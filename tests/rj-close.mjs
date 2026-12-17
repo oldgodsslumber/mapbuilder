@@ -2,7 +2,8 @@
 // js/close-props.js car): with Better GFX on, near the camera, a thatched roof gets its ridge bundle
 // with timber cross-pieces and end boards and moss on the north
 // slopes (no ribs: they read as planks); the local line's diesel railcar its exhaust stack, radiator fans, engine and fuel tank
-// (and no air conditioners standing on them). Shots gfx-rj-*.
+// (and no air conditioners standing on them); the town houses' ground-floor windows their wooden
+// lattice (koshi). Shots gfx-rj-*.
 import { boot } from './harness.mjs';
 const t = await boot('rj-close');
 const { page, open, shot, check } = t;
@@ -21,9 +22,10 @@ const setup = await W(() => {
   const D = MB.doc, R = MB.roads, B = MB.buildings;
   D.transact('map', () => {
     R.addRoad({ kind: 'free', x: -140, y: 300 }, { kind: 'free', x: 140, y: 300 }, null, 'jp-street');
+    R.addRoad({ kind: 'free', x: -140, y: 700 }, { kind: 'free', x: 140, y: 700 }, null, 'jp-street');
   });
-  const seg = D.list('roads.segments')[0];
-  D.transact('zones', () => { for (const side of [1, -1]) MB.zones.setZone(seg.id, side, 'residential', 'estate', { biome: 'rj-satoyama' }); });
+  const segs = D.list('roads.segments'), seg = segs.find((g) => Math.abs(MB.roads.geo(g).poly[0][1] - 300) < 1), old = segs.find((g) => g !== seg);
+  D.transact('zones', () => { for (const side of [1, -1]) { MB.zones.setZone(seg.id, side, 'residential', 'estate', { biome: 'rj-satoyama' }); MB.zones.setZone(old.id, side, 'residential', 'low', { biome: 'rj-oldtown' }); } });
   const out = {};
   D.transact('landmarks', () => {
     const d = D.list('designs').find((q) => q.id === 'd-rj-gassho-house');
@@ -63,6 +65,8 @@ const a = await look(g.at[0], g.at[1], 24, yawOf(g, 30), -14, 4, 'gassho');
 check('the close level draws the thatch: its ridge, cross-pieces and moss', (a.cs.kaya || 0) >= 1, a.cs);
 await look(g.at[0], g.at[1], 20, yawOf(g, 150), -24, 8, 'gassho-ridge');
 await look(0, 300, 22, 200, -16, 6, 'satoyama-street');
+const o = await look(0, 692, 13, 220, -5, 0, 'oldtown-koshi');
+check('the close level draws the lattice (koshi) over the town houses\' ground-floor windows', (o.cs.koshi || 0) >= 2, o.cs);
 
 // the platform canopies in the pack's painted steel, not the line's colour; an older map gets it
 const cn = await W(() => {

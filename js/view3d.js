@@ -7374,6 +7374,7 @@
     if (!b._sec && !lowDetail && /^nfq-/.test(type.id)) quarterLanterns(geo, b, r, fp, wins, winStart, z0);
     if (!b._sec && !lowDetail && GANGWAY_RE.test(type.id)) gangwayGate(geo, b, r, fp, zG);
     if (!b._sec && !lowDetail && SPANISH_RE.test(type.id)) spanishFront(geo, b, r, fp, wins, winStart, z0, fh, top, peak);
+    if (!b._sec && !lowDetail && r.windowStyle === 'jp-lattice') koshiFront(geo, b, r, type, fp, wins, winStart, z0, fh, trim);
     if (!b._sec && !lowDetail && ADOBE_RE.test(type.id) && B.flatRoof(r.roof)) puebloFront(geo, b, r, fp, wins, winStart, top);
     if (!b._sec && !lowDetail && type.tuckUnder && MB.yard && MB.yard.carportUnder) { const g = MB.yard.carportUnder(b, fp); if (g) dingbatFront(geo, b, r, g, z0 - (lift || 0), Math.min(2.3, fh - 0.3), fh, top, wins, winStart, trim, wallCol); }
     if (!b._sec && !lowDetail && !rules && /^jh-/.test(r.biome || '') && house) doorHoods(geo, b, wins, winStart, z0, roofCol, roofFaceList, r.features.includes('balconies') && r.floors > 1 ? r.frontDir || [0, 0] : null);
@@ -9505,6 +9506,36 @@
   const DEEP_HIP_RE = /prairie|regional|^okt-|^okn-|^okv-|^tks-temple|^hnn-civic/;
   const GULF_PORCH = /^(southern-gulf|nola-shotgun|nola-garden)$/; // (packs whose porches carry ceiling fans)
   const SPANISH_RE = /^la[fd]-(spanish-bungalow|spanish-duplex|spanish-estate|courtyard-apartments)$/;
+  // A Japanese lattice front (r.windowStyle 'jp-lattice', rural Japan phase 8): over each ground-floor
+  // window on the street side, a close wooden lattice (koshi) for the close level only: slim upright
+  // bars standing proud of the glass, rails top and bottom, a tie across (close-city.js koshi). A
+  // town house's ground floor (type.hisashi) has no windows on its front: the lattice runs across
+  // it either side of the door, over a dark wood panel the middle level draws.
+  function koshiFront(geo, b, r, type, fp, wins, from, z0, fh, trim) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
+    const doors = [];
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+      if (w.nx * nx + w.ny * ny < 0.9 || w.z - z0 > fh) continue;
+      const u = (w.x - p[0]) * tx + (w.y - p[1]) * ty;
+      if (role >= 1.45) { if (w.z - w.h / 2 - z0 < 0.4) doors.push([u - w.w / 2 - 0.25, u + w.w / 2 + 0.25]); continue; }
+      if (w.w < 0.5 || w.w > 3.2 || w.h < 0.5) continue;
+      cityRec({ k: 'koshi', x: w.x, y: w.y, z: w.z, w: w.w, h: w.h, t: [tx, ty], n: [nx, ny], col: trim });
+    }
+    if (!type.hisashi || r.floors < 2) return;
+    const za = z0 + 0.4, zb = z0 + Math.min(2.3, fh - 0.45), dark = col('#3e3024');
+    let spans = [[0.4, len - 0.4]];
+    for (const [a, c] of doors) spans = spans.flatMap(([s0, s1]) => [[s0, Math.min(s1, a)], [Math.max(s0, c), s1]]).filter(([s0, s1]) => s1 - s0 > 0.8);
+    for (const [s0, s1] of spans) {
+      const um = (s0 + s1) / 2, c = [p[0] + tx * um + nx * 0.03, p[1] + ty * um + ny * 0.03];
+      geo.box(c[0], (za + zb) / 2, -c[1], (s1 - s0) / 2, (zb - za) / 2, 0.03, ang, dark);
+      const cw = [p[0] + tx * um, p[1] + ty * um];
+      cityRec({ k: 'koshi', x: cw[0], y: cw[1], z: (za + zb) / 2, w: s1 - s0 - 0.08, h: zb - za - 0.08, t: [tx, ty], n: [nx, ny], col: trim });
+    }
+  }
   function spanishFront(geo, b, r, fp, wins, from, z0, fh, top, peak) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;

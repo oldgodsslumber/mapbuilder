@@ -503,6 +503,19 @@
       }
     }
   }
+  // a koshi lattice over a ground-floor window (view3d.js koshiFront; o at the window's middle, t along
+  // the wall, n out of it): upright bars 3.5 cm square every 7 cm standing 5 cm proud, a head and a
+  // sill rail, a tie across a third of the way up, in dark stained wood (or the trim if it is dark)
+  function koshi(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], tc = o.col || lin(0x3a2e24);
+    const k = tc[0] + tc[1] + tc[2] < 0.25 ? tc : lin(0x4a3a2a), k2 = shade(k, 0.8);
+    const at = (u, d, z) => [o.x + t[0] * u + n[0] * d, o.y + t[1] * u + n[1] * d, z];
+    const hw = o.w / 2 + 0.04, hh = o.h / 2 + 0.04, nb = Math.max(4, Math.round(o.w / 0.07));
+    for (let i = 0; i <= nb; i++) obox(m, at(-o.w / 2 + (o.w * i) / nb, 0.06, o.z), t, 0.0175, UP, hh, n, 0.02, i % 2 ? k : k2);
+    for (const z of [o.z - hh, o.z + hh]) obox(m, at(0, 0.07, z), t, hw, UP, 0.035, n, 0.035, k2); // the rails
+    obox(m, at(0, 0.085, o.z - hh + o.h / 3), t, hw - 0.02, UP, 0.02, n, 0.012, k2); // the tie
+    for (const s of [-1, 1]) obox(m, at(s * hw, 0.05, o.z), t, 0.035, UP, hh + 0.035, n, 0.05, k2); // the stiles
+  }
   // a torii's fittings (view3d.js toriiGeo; its frame c, u, sizes as built): the wedges through the
   // nuki outside each pillar, black rings where the pillars meet the shimaki, the framed tablet
   // between nuki and shimaki, copper caps on the kasagi's swept-up ends
@@ -1007,7 +1020,7 @@
     }
   }
 
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation };
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
   const FINE = { lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come

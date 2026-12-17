@@ -1099,7 +1099,12 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
 - `biome.transit.canopy`: the platform canopies' colour (else the line's). The rural packs' is a
   painted grey-green steel `#5e6b62`, and their platform benches take it too (they were the default
   line's purple). Migration 100.
-- **Still to do from the Better GFX list:** tin over thatch, kura, machiya lattice in relief,
+- Koshi lattice (view3d koshiFront, close-city.js `koshi`), any building whose windows are
+  `jp-lattice`: close up, upright bars 3.5 cm square every 7 cm standing proud over each
+  ground-floor street window, rails, a tie and stiles. A town house (`type.hisashi`) has no
+  ground-floor front windows, only its door: there the middle level lays a dark wood panel across
+  the ground floor either side of the door, and the close level stands the lattice over it.
+- **Still to do from the Better GFX list:** tin over thatch, kura,
   paddies and rice tufts, gangi, snow base and snow stops, the snow shed, onsen balconies and gas
   lamps, port tetrapods and nets, the station's canopy brackets and benches, the landmarks' close
   versions (keep, shrine lanterns and dogs, gassho gable boards, hot-water troughs, ladder, the
