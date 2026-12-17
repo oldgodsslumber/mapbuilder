@@ -104,6 +104,18 @@ console.log('water', JSON.stringify(water));
 check('funaya stand only where the lot runs down to the water, each with its slipway and a boat afloat at its foot', water.funaya > 2 && water.dryFunaya === 0 && water.slips >= water.funaya * 0.8 && water.afloat >= water.slips * 0.8, water);
 check('the fish market runs a breakwater out with tetrapods along it, a lighthouse at its end and boats moored', water.breakwaters > 0 && water.tetrapods >= water.breakwaters * 8 && water.lighthouses === water.breakwaters && water.moored > 0, water);
 check('the boatyards hold Japanese fishing boats, no sailboats or lobster boats', water.yards === 0 || (water.jpBoats > 0 && water.otherBoats === 0), water);
+const nets = await W(() => {
+  const o = { sheds: 0, roomy: 0, racks: 0 };
+  for (const b of MB.doc.list('buildings')) if (b.buildingType === 'rjp-net-shed') {
+    o.sheds++;
+    const y = MB.furniture.yard(b), n = y ? y.props.filter((p) => p.t === 'netrack').length : 0;
+    if (n) o.roomy++;
+    o.racks += n;
+  }
+  return o;
+});
+console.log('nets', JSON.stringify(nets));
+check('net sheds dry their nets on racks out front', nets.sheds === 0 || (nets.roomy > 0 && nets.racks >= nets.roomy), nets);
 
 await W(() => MB.view3d.setMode('full'));
 for (let i = 0; i < 80; i++) { await sleep(400); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
@@ -118,7 +130,7 @@ console.log('clash', JSON.stringify(clash));
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 30 && clashOk(clash), clashBad(clash));
 const focus = async (type, dist, pitch, turn = 25, back = false) => {
   const c = await W(({ type, back }) => {
-    const bs = MB.doc.list('buildings').filter((x) => x.buildingType === type && x.resolved && x.resolved.footprint && (!back || MB.furniture.boathouse(x) || (MB.furniture.yard(x) || {}).pier));
+    const bs = MB.doc.list('buildings').filter((x) => x.buildingType === type && x.resolved && x.resolved.footprint && (!back || MB.furniture.boathouse(x) || (MB.furniture.yard(x) || {}).pier) && (type !== 'rjp-net-shed' || ((MB.furniture.yard(x) || {}).props || []).some((p) => p.t === 'netrack')));
     const b = bs[Math.floor(bs.length / 2)];
     if (!b) return null;
     const fp = b.resolved.footprint, f = b.resolved.frontDir;
@@ -136,6 +148,22 @@ if (await focus('rjp-funaya', 30, -18, 20, true)) await shot('port-funaya-b.png'
 if (await focus('rjp-funaya', 45, -75, 0, true)) await shot('port-funaya-top.png');
 if (await focus('rjp-fish-market', 70, -25, 30, true)) await shot('port-breakwater.png');
 if (await focus('rjp-boatyard', 30, -30, 20)) await shot('port-boatyard.png');
+if (await focus('rjp-net-shed', 30, -24, 40)) await shot('port-netshed.png');
+{
+  const r = await W(() => {
+    for (const b of MB.doc.list('buildings')) if (b.buildingType === 'rjp-net-shed') {
+      const y = MB.furniture.yard(b), p = y && y.props.find((q) => q.t === 'netrack');
+      if (p) { const f = b.resolved.frontDir; return [...y.world(p.u, p.v), Math.atan2(f[0], f[1]) * 180 / Math.PI]; }
+    }
+    return null;
+  });
+  if (r) {
+    await W((r) => MB.view3d.lookAt(r[0], r[1], 7, r[2] + 150, -15), r);
+    for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+    await sleep(900);
+    await shot('port-netrack.png');
+  }
+}
 if (await focus('rjp-shore-house', 22, -20, 30)) await shot('port-shore.png');
 if (await focus('rjp-seafood-shop', 20, -15, -30)) await shot('port-seafood.png');
 await W(() => MB.view3d.lookAt(-200, 880, 220, 160, -28));

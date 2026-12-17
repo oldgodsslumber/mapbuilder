@@ -276,6 +276,7 @@
 
   // ---- industrial yards ---------------------------------------------------------------------
 
+  const NET_SHEDS = new Set(['rjp-net-shed']); // (nets drying on racks in front: a fishing port's net sheds)
   // A warehouse or works stands back behind a paved truck court (buildings.js leaves the room):
   // the court runs the width of the lot, with a lane down one side to the back, a gateway to
   // the street on the lane side, loading docks along the front wall with trailers backed up to
@@ -347,6 +348,16 @@
         const t = any(['van', 'van', 'pickup', 'pickup', 'box-truck']), len = t === 'box-truck' ? 7.4 : t === 'van' ? 5.9 : 5.6;
         if (depth - len - 1.5 < 4) continue;
         prop(t, bu + (rng() - 0.5) * 0.6, be.v0 - 1.2 - len / 2 - rng() * 1.5, true, len, t === 'box-truck' ? 2.4 : 2.0, t === 'box-truck' ? 3.2 : t === 'van' ? 2.5 : 1.85, any(VANS));
+      }
+      // a fishing port's net shed (NET_SHEDS): nets drying on a rack or two in the front court, at
+      // the end away from the gate, clear of the bays' doors
+      if (NET_SHEDS.has(b.buildingType) && be.v0 > 2.2) {
+        const nr = lu1 - lu0 > 12 ? 2 : 1;
+        for (let i = 0; i < nr; i++) {
+          const cu = laneLo ? lu1 - 2.3 - i * 4.4 : lu0 + 2.3 + i * 4.4;
+          if (cu - 1.9 < lu0 || cu + 1.9 > lu1) continue;
+          prop('netrack', cu, Math.min(1.2, be.v0 / 2), false, 3.6, 0.9, 2.1, any(['#2f5a46', '#3a5a7a', '#5a6a3a']));
+        }
       }
     } else {
       const nd = Math.min(kind === 'factory' ? 6 : bw > 90 ? 28 : 14, Math.floor((d1 - d0) / 4.3));

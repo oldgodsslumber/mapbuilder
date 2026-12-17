@@ -14755,6 +14755,22 @@
       geo.box(c[0], g + o.h * 0.5, -c[1], 0.12, 0.06, hl - 0.2, angV, shadeRgb(k, 0.8));
       return;
     }
+    if (o.t === 'netrack') {
+      // nets drying on a rack (a fishing port's net shed, furniture.js NET_SHEDS): a post at each
+      // corner, a rail along the top, the net hung over it in two sloping sheets, its float line of
+      // orange floats along the foot of each
+      const hl = o.len / 2, hw = o.w / 2, pole = col(0x7a6a58), floatK = col(0xe86a2a);
+      const P = (a, b, z) => { const q = y.world(o.u + a, o.v + b); return w3(q[0], q[1], g + z); };
+      for (const e of [-1, 1]) for (const s of [-1, 1]) { const q = y.world(o.u + e * hl, o.v + s * hw * 0.6); geo.box(q[0], g + o.h / 2, -q[1], 0.04, o.h / 2, 0.04, angV, pole); }
+      geo.box(c[0], g + o.h, -c[1], hl + 0.1, 0.035, 0.035, angV, pole);
+      for (const s of [-1, 1]) {
+        const A = P(-hl + 0.12, 0, o.h - 0.02), Bq = P(hl - 0.12, 0, o.h - 0.02), C = P(hl - 0.12, s * hw, 0.45), Dq = P(-hl + 0.12, s * hw, 0.45);
+        geo.quad(A, Bq, C, Dq, k);
+        geo.quad(A, Dq, C, Bq, shadeRgb(k, 0.85));
+        for (let a = -hl + 0.3; a < hl - 0.2; a += 0.45) { const q = y.world(o.u + a, o.v + s * hw); geo.box(q[0], g + 0.45, -q[1], 0.06, 0.05, 0.05, angV, floatK); }
+      }
+      return;
+    }
     if (o.t === 'strawbale') {
       geo.box(c[0], g + o.h / 2, -c[1], hx, o.h / 2, hz, angV, k);
       geo.box(c[0], g + o.h / 2, -c[1], hx + 0.01, 0.03, hz + 0.01, angV, shadeRgb(k, 0.7)); // the twine

@@ -994,10 +994,14 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   lamps on 30%); rj- boatyards get a white kei truck, no mast rack, jp boats 5.6-9 m on jack
   stands; trades `fish`, `dried-fish`, `seafood`; buildings.js typeFor falls back on the zone's
   other types where a row run left only waterfront types on a dry lot (a bug in every pack).
+- Net drying racks (later the same night): a net shed with a front court (furniture.js
+  `NET_SHEDS`, a type-id set, so no migration) stands one or two `netrack` yard props at the end
+  away from the gate: timber corner posts, a top rail, a net slung down both sides to the ground,
+  orange floats along the foot. Shots `port-netshed`, `port-netrack`.
 - Test tests/rj-port.mjs; shots `port-*`.
 - **Not done:** `jp-stair-lane` (stepped lanes up the hill), the ice chute, the black pine
   windbreak along coast types, the funaya built out over the water (it stands at the shore and its
-  slipway crosses the bank), net drying racks.
+  slipway crosses the bank).
 
 **Phase 5, Onsen Towns (save 97, 2026-12-17).** `rj-onsen`, filed Japan > Nationwide. Prefix
 `rjh-` (h for hot spring).
