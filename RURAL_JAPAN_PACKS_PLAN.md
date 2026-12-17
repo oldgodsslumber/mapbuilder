@@ -898,11 +898,12 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 ## As built
 
 **Phase 1, Satoyama Farm Villages (save 93, 2026-12-17).** `rj-satoyama`, filed Japan > Nationwide.
-- Types (25 own + 11 recycled; every zone two or more): `rjs-minka`, `rjs-headman`, `rjs-farm-house`,
+- Types (27 own + 11 recycled; every zone two or more): `rjs-minka`, `rjs-headman`, `rjs-farm-house`,
   `rjs-new-house`, `rjs-tin-cottage`, `rjs-two-gen`, `rjs-municipal-row`, `rjs-pref-housing`,
   `rjs-apato`, `rjs-general-store`, `rjs-coop-store`, `jp-roadside-station`, `rjs-soba-house`,
   `jp-roadside-store`, `rjs-coop-office`, `rjs-post-office`, `rjs-community-hall`, `rjs-town-hall`,
-  `jp-school`, `rjs-paddy-farm`, `rjs-orchard`, `rjs-rice-shed`, `rjs-timber-yard`, `rjs-rice-silo`,
+  `jp-school`, `jp-shrine-small` (a torii section in front, `type.torii`), `jp-temple` (behind a
+  gatehouse), `rjs-paddy-farm`, `rjs-orchard`, `rjs-rice-shed`, `rjs-timber-yard`, `rjs-rice-silo`,
   `rjs-food-plant`; recycled via `also()`: tkr-wooden-house, tkr-apato, jp-konbini, tkr-famires,
   okt-shopping-center, tkb-home-center, tke-pachinko, jp-koban, tkr-clinic, tkr-builders-yard,
   okv-feed-plant.
@@ -925,7 +926,7 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   japanese-red-pine; shrub tea-bush (close: Gen_Boxwood). Windbreak: sugi.
 - Test tests/rj-satoyama.mjs; shots `satoyama-*`.
 - **Deferred to later phases:** `biome.channels` and paddy water channels, `hinomi` + `fire-shed`,
-  the small tractor, `jp-shrine-small`, `jp-temple`, park layouts `shrine` and `graves`, terraced
+  the small tractor, park layouts `shrine` and `graves`, terraced
   paddies (1b).
 
 ## Not in this plan

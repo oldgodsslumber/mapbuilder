@@ -755,6 +755,9 @@
       const gtk = MB.view3d && MB.view3d.groundTank ? MB.view3d.groundTank(b) : null, ost = MB.view3d && MB.view3d.outsideStair ? MB.view3d.outsideStair(b) : null;
       // (a headman's gatehouse across the front, buildings.js gatehouse: kept clear, the way through it too)
       const gh = b.resolved && b.resolved.gatehouse;
+      // (a shrine's torii, buildings.js shrineTorii: kept clear)
+      const tri = b.resolved && b.resolved.torii;
+      if (tri) { const qs = tri.poly.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); take(Math.min(...us) - 0.8, Math.max(...us) + 0.8, Math.min(...vs) - 1.2, Math.max(...vs) + 1.2); }
       let ghV1 = null;
       if (gh) { const qs = gh.poly.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); ghV1 = Math.max(...vs); take(Math.min(...us) - 0.6, Math.max(...us) + 0.6, Math.min(...vs) - 1.2, Math.max(...vs) + 1.2); }
       if (gtk) { const q = local([gtk.x, gtk.y]); take(q[0] - gtk.r - 0.3, q[0] + gtk.r + 0.3, q[1] - gtk.r - 0.3, q[1] + gtk.r + 0.3); }

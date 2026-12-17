@@ -123,6 +123,12 @@ const sp = await W((TREES) => {
   return seen;
 }, TREES);
 console.log('species', JSON.stringify(sp));
+const holy = await W(() => {
+  const D = MB.doc, sh = D.list('buildings').filter((b) => b.buildingType === 'jp-shrine-small' && b.resolved), tp = D.list('buildings').filter((b) => b.buildingType === 'jp-temple' && b.resolved);
+  return { shrines: sh.length, torii: sh.filter((b) => (b.resolved.sections || []).some((sc) => sc.structure === 'torii')).length, temples: tp.length, gates: tp.filter((b) => b.resolved.gatehouse).length, steeples: sh.concat(tp).filter((b) => (b.resolved.features || []).includes('steeple')).length };
+});
+console.log('holy', JSON.stringify(holy));
+check('the village shrine stands behind its torii, the temple behind its gate, no steeples', holy.shrines > 0 && holy.torii === holy.shrines && holy.temples > 0 && holy.gates >= 1 && !holy.steeples, holy);
 
 await W(() => MB.view3d.setMode('full'));
 for (let i = 0; i < 80; i++) { await sleep(400); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
@@ -150,6 +156,8 @@ if (await focus('rjs-headman', 40, -30, -20)) await shot('satoyama-headman.png')
 if (await focus('rjs-tin-cottage', 24, -28, 25)) await shot('satoyama-tin.png');
 if (await focus('rjs-paddy-farm', 90, -28, 20)) await shot('satoyama-paddies.png');
 if (await focus('rjs-rice-silo', 70, -22, 30)) await shot('satoyama-silo.png');
+if (await focus('jp-shrine-small', 30, -22, 15)) await shot('satoyama-shrine.png');
+if (await focus('jp-temple', 44, -28, -15)) await shot('satoyama-temple.png');
 await W(() => MB.view3d.lookAt(-140, 820, 220, 200, -30));
 await sleep(1500);
 await shot('satoyama-hamlet.png');
@@ -158,7 +166,7 @@ const mig = await W(() => {
   const w = MB.doc.newWorld('old'), packs = ['rj-satoyama'], d = MB.defaults.styleLibrary();
   w.version = 92;
   w.styleLibrary.biomes = w.styleLibrary.biomes.filter((b) => !packs.includes(b.id));
-  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !/^rjs-|^jp-roadside|^jp-school$/.test(t.id))
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !/^rjs-|^jp-roadside|^jp-school$|^jp-shrine-small$|^jp-temple$/.test(t.id))
     .map((t) => Object.assign({}, t, { fills: (t.fills || []).filter((f) => !packs.includes(f.biome)) }));
   w.styleLibrary.autoZonePresets = w.styleLibrary.autoZonePresets.filter((p) => !packs.includes(p.biome));
   const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), lib = m.styleLibrary;

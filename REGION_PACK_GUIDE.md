@@ -345,7 +345,8 @@ shots and catches every gap:
   pack's and the material's), roof material `kayabuki` (thatch, its thick cut eave), character `paddy`
   (rice farms; any `rj-` pack's farms get a minka farmhouse, a metal rice shed and no silo, kei trucks,
   no fence), `type.farmYard` (an earth work yard, woodpile and drying rack in a Japanese garden's
-  front), `type.kura` as a share, `type.gatehouse` (a nagaya-mon section across the front), patio
+  front), `type.kura` as a share, `type.gatehouse` (a nagaya-mon section across the front), `type.torii`
+  (a torii section on the walk in front of a shrine hall; use no `character`, `church` adds a steeple), patio
   mat `earth`, fence `stone-terrace`, ground ramp `paddy`, and the trees sugi, hinoki, bamboo,
   persimmon, konara-oak, japanese-red-pine and the tea bush. Japan's pack menu has a `Nationwide`
   region for kinds of place found all over the country.

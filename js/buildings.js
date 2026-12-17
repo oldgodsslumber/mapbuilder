@@ -258,6 +258,22 @@
     r.sections = (r.sections || []).concat([sec]);
     r.gatehouse = { poly };
   }
+  // A village shrine's torii (type.torii, rural Japan's jp-shrine-small): a section with the torii
+  // structure (view3d toriiGeo) out in front of the hall on the line from the road to its front,
+  // vermilion or bare timber. r.torii = {poly} for garden.js.
+  function shrineTorii(r, lot, fp, type, seed) {
+    r.torii = null;
+    const f = B.frontFrame(lot);
+    if (!f) return;
+    const be = f.ext(fp.polygon), rng = B.rng(seed, 'torii');
+    if (be.v0 < 7) return;
+    const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
+    const cu = (be.u0 + be.u1) / 2, w = 3.6 + rng() * 1.2, v = Math.max(2.4, be.v0 * 0.4);
+    const poly = ccwRing(P.round([f.world(cu - w / 2, v - 0.3), f.world(cu + w / 2, v - 0.3), f.world(cu + w / 2, v + 0.3), f.world(cu - w / 2, v + 0.3)]));
+    const red = rng() < 0.7, H = 3.6 + rng() * 1.0;
+    r.sections = (r.sections || []).concat([{ id: 'torii', name: 'Torii', footprint: poly, z: 0, floors: 1, floorHeight: H, height: Math.round(H * 10) / 10, roof: 'flat', ridge: null, roofSpan: 0, roofParts: null, detached: true, structure: 'torii', look: 'block', wallMaterial: 'plain', wallColor: red ? '#c8402a' : '#8a6a48', roofColor: red ? '#2a2a2a' : '#6a5038', windowStyle: 'small-punched', facades: poly.map(() => ({ windows: 0, spacing: 4, door: null })), features: [] }]);
+    r.torii = { poly };
+  }
   function farmstead(r, lot, fp, type, seed) {
     r.farmstead = null;
     if (!lot || lot.land !== 'farm') return;
@@ -2176,6 +2192,7 @@
     if (!design && !custom && fp && B.FARMS.includes(ch)) farmstead(r, lot, fp, type, seed);
     if (!design && !custom && fp && type.elevator) grainElevator(r, lot, fp, type, seed);
     if (!design && !custom && fp && lot && type.gatehouse) gatehouse(r, lot, fp, type, seed);
+    if (!design && !custom && fp && lot && type.torii) shrineTorii(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'plaza' || ch === 'mall')) retailCenter(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'apartments' || ch === 'townhomes')) homesComplex(r, lot, fp, type, seed);
     return r;
