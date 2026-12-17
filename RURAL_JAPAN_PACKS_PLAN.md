@@ -1111,7 +1111,12 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   chidori): the eave halfway along each long slope swept up into a bell-curved hood, plaster in the
   arch under it, a dark bargeboard along the curve, the hood's ends running down into the slope.
   The keep's second tier carries it in place of chidori. Shot `landmark-rj-castle-karahafu`.
-- **Not done:** the shrine snapping to a footpath up its steps (`B.archSpot`); tetrapods
+- Shrine on its footpath (later, the same night): design field `pathEnd` (the village shrine has
+  it): placed on open ground within 15 m of a footpath's end (`B.pathEndSpot`), `B.freeLot` turns
+  the design to face down the path and sets it back so its furthest-out section, the torii, stands
+  at the path's end. Old maps keep their own copy of the design (without the flag). Shot
+  `landmark-rj-shrine-path`.
+- **Not done:** tetrapods
   round the breakwater (the port pack's props are placed by the town, not by a design); the rice
   terraces viewpoint.
 

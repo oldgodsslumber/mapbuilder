@@ -563,7 +563,7 @@
     // side of their head.
     Object.assign({}, base, {
       id: 'd-rj-village-shrine', name: 'Village shrine up stone steps', buildingType: 'landmark',
-      footprint: rect(-8, 4, 8, 20), frontSide: 0, floors: 1, floorHeight: 2.4, roof: 'flat', roofMaterial: 'standing-seam-metal', setback: 6,
+      footprint: rect(-8, 4, 8, 20), frontSide: 0, floors: 1, floorHeight: 2.4, roof: 'flat', roofMaterial: 'standing-seam-metal', setback: 6, pathEnd: true,
       wallMaterial: 'stone', wallColor: '#9a948a', trimColor: '#8a847a', facadeRules: [0, 1, 2, 3].map((side) => ({ side, windows: false })),
       sections: [
         { id: 'ds-rj-vs-oratory', name: 'Oratory', on: 'main', footprint: rect(-4.5, 6, 4.5, 11.5), floors: 1, floorHeight: 3.6, roof: 'irimoya', wallMaterial: 'jp-cedar-board', wallColor: '#7a5a3e', trimColor: '#3a2e24', roofColor: '#5f8a72', windowStyle: 'jp-lattice', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }, { side: 1, windows: false }, { side: 2, windows: false }, { side: 3, windows: false }] },

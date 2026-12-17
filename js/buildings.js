@@ -2875,6 +2875,21 @@
     }
     return null;
   };
+  // where a design that stands at the head of a footpath (design.pathEnd: a shrine up its steps)
+  // goes when placed near (x, y): the nearest footpath end within 15 m, {x, y, fx, fy} with fx, fy
+  // the way down the path (the way its front faces), or null
+  B.pathEndSpot = function (x, y) {
+    let best = null;
+    for (const f of D.list('footpaths')) {
+      const ps = f.points;
+      if (!ps || ps.length < 2) continue;
+      for (const [e, q] of [[ps[0], ps[1]], [ps[ps.length - 1], ps[ps.length - 2]]]) {
+        const d = Math.hypot(e[0] - x, e[1] - y), l = Math.hypot(q[0] - e[0], q[1] - e[1]) || 1;
+        if (d <= 15 && (!best || d < best.d)) best = { d, x: e[0], y: e[1], fx: (q[0] - e[0]) / l, fy: (q[1] - e[1]) / l };
+      }
+    }
+    return best;
+  };
   // face: [fx, fy], the way the front must face (else the nearest street's, or an arch's spot)
   B.freeLot = function (design, x, y, face) {
     design = B.flatDesign(design);
@@ -2901,6 +2916,10 @@
     // the corners of Jackson's Town Square); else the street, as any design
     const arch = !face && (design.structure === 'antler-arch' || design.structure === 'arch-gate') ? B.archSpot(x, y) : null;
     if (arch) [x, y, fx, fy] = [arch.x, arch.y, arch.fx, arch.fy];
+    // a design that stands at the head of a footpath (design.pathEnd) faces down it, the front of
+    // whatever stands furthest out in front (a shrine's torii) at the path's end (placed below)
+    const head = !face && design.pathEnd ? B.pathEndSpot(x, y) : null;
+    if (head) [fx, fy] = [head.fx, head.fy];
     if (face) [fx, fy] = face;
     // the lot: the outline plus 2 m round it, its setback in front (the building is set back by it
     // on its lot), and the room a design asks for beside and behind it for its yard (yardRoom:
@@ -2908,6 +2927,14 @@
     const m = 2, yr = Array.isArray(design.yardRoom) ? design.yardRoom : [0, 0], side = Math.max(m, yr[0] || 0), rear = Math.max(m, yr[1] || 0), front = Math.max(m, design.setback || 0);
     const hw = (u1 - u0) / 2 + side, hd = (v1 - v0 + front + rear) / 2;
     const tw = [-fy, fx], vw = [-fx, -fy];
+    if (head) {
+      // (how far the furthest-out section stands in front of the lot's front edge)
+      let vf = v0;
+      for (const sc of design.sections || []) for (const p of sc.footprint || []) vf = Math.min(vf, p[0] * inw[0] + p[1] * inw[1]);
+      const out = Math.max(0, v0 - vf - front) + 0.3;
+      x = head.x - fx * (hd + out);
+      y = head.y - fy * (hd + out);
+    }
     const pt = (pu, pv) => [U.r2(x + tw[0] * pu + vw[0] * pv), U.r2(y + tw[1] * pu + vw[1] * pv)];
     const polygon = [pt(-hw, -hd), pt(hw, -hd), pt(hw, hd), pt(-hw, hd)];
     return { polygon, frontageSegment: hit ? hit.seg.id : null, zone: null, front: [polygon[0], polygon[1]] };

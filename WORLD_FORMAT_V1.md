@@ -518,6 +518,9 @@ regional pack whose yards it takes), `yardKura` (odds of a kura out back, 1 for 
 the lot keeps beside and behind the building when the design is placed on open ground; the lot
 always keeps the design's `setback` in front), `yardTrees` (`[least, most]` trees in its yard, in place of its type's). The garden itself is in the building's yard
 record like any home's.
+Optional `pathEnd` (save v103): placed on open ground within 15 m of a footpath's end, the design
+stands at the head of that footpath, facing down it, the front of its furthest-out section (a
+shrine's torii) at the path's end.
 
 ### access[]: where cars leave the road
 
