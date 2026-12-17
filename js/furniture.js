@@ -1584,6 +1584,8 @@
     const taken = [];
     const hit = (u0, u1, v0, v1) => taken.some((r) => u0 < r.u1 + 0.3 && u1 > r.u0 - 0.3 && v0 < r.v1 + 0.3 && v1 > r.v0 - 0.3);
     if (out.lane) taken.push({ u0: out.lane.u - out.lane.w / 2, u1: out.lane.u + out.lane.w / 2, v0: out.lane.v0, v1: out.lane.v1 });
+    const nets = !!B.type(b.buildingType).nets; // (a batting centre's net cage stands behind it: nothing parks under it)
+    if (nets) taken.push({ u0: lu0, u1: lu1, v0: be.v1, v1: lv1 + 1 });
     if (csn && kind !== 'hotel' && W >= 30) {
       const cu = (lu0 + lu1) / 2, v = strip - 1.4;
       if (!out.entries.some((en) => en.u0 < cu + 2 && en.u1 > cu - 2) && be.v0 - v > csn.w + 6) {
@@ -1641,7 +1643,7 @@
     {
       const encHi = out.lane ? out.lane.side === 'lo' : rng() < 0.5;
       let enc = null;
-      if (lv1 - be.v1 >= 3.4 && !out.lane) enc = { u: encHi ? be.u1 - 1.8 : be.u0 + 1.8, v: be.v1 + 1.75, along: false, open: [0, 1] };
+      if (lv1 - be.v1 >= 3.4 && !out.lane && !nets) enc = { u: encHi ? be.u1 - 1.8 : be.u0 + 1.8, v: be.v1 + 1.75, along: false, open: [0, 1] };
       else if ((encHi ? gapHi : gapLo) >= 3.4) enc = { u: encHi ? be.u1 + 1.75 : be.u0 - 1.75, v: be.v1 - 1.8, along: true, open: [encHi ? 1 : -1, 0] };
       if (enc) {
         prop('enclosure', enc.u, enc.v, enc.along, 3.2, 2.8, 1.9, '#9a948a');
@@ -1671,7 +1673,7 @@
     if (!gas && kind !== 'hotel' && kind !== 'carlot' && front >= sd + aisle) row(Math.max(lu0, be.u0 - (out.lane ? 0 : 6)), Math.min(lu1, be.u1 + (out.lane ? 0 : 6)), be.v0 - 1.8 - sd, be.v0 - 1.8, (s0, s1) => (s0 < door + 1.2 && s1 > door - 1.2) || laneBlock(s0, s1));
     if (kind !== 'hotel' && kind !== 'carlot' && front >= 2 * sd + aisle) row(lu0 + 0.5, lu1 - 0.5, strip + 0.2, strip + 0.2 + sd, (s0, s1) => out.entries.some((en) => s0 < en.u1 + 0.5 && s1 > en.u0 - 0.5) || laneBlock(s0, s1) || (gas && s0 < be.u1 + 4 && s1 > be.u0 - 4));
     const behind = out.lane ? out.lane.v1 + out.lane.w / 2 : be.v1; // (the lane's run round the back)
-    if (kind !== 'hotel' && kind !== 'gas' && lv1 - behind >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1);
+    if (kind !== 'hotel' && kind !== 'gas' && !nets && lv1 - behind >= sd + aisle) row(lu0 + 0.5, lu1 - 0.5, lv1 - sd, lv1);
     // side stalls on a side without the lane, if there is room for them and an aisle (on the
     // patio's side, only if the patio leaves that room)
     for (const hi of [false, true]) {

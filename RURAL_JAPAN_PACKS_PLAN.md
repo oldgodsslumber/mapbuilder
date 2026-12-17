@@ -1094,7 +1094,14 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   set) hangs its dispensers from the canopy, white boxes with a red band on short stems, two hoses
   each dropping to a nozzle at hand height, yellow bollards at the islands' ends, in place of the
   standing pumps. Shot `roadside-petrol`.
-- **Not done:** the batting centre (a tall net cage), the `jp-roadside-*`
+- Batting centre (2026-12-17, save 105): a new type `rjr-batting` (Regional Roadside Town,
+  character shop, commercial medium; doc.js migration 104 -> 105 adds it to older maps). A low
+  flat-roofed hall at the street with a 14 m car park before it and a 26 m rear setback; behind
+  it a 14 m net cage on steel poles every 6 m (`type.nets`, view3d.js `battingNets`,
+  `V3.netsOf(b)`), netted on three sides, over the top and above the hall's roof, a round target
+  on the back net. The pad (furniture.js `pad`) keeps its back row of stalls and the dumpster
+  out from under the cage. Shot `roadside-batting`.
+- **Not done:** the `jp-roadside-*`
   types recycled into every other rural pack's zones, famires and pachinko only build where the
   commercial medium zone cuts a double lot. Found in review, everywhere: trees (yard, pad and
   street) were not kept clear of utility poles and their wires. Fixed later the same night:

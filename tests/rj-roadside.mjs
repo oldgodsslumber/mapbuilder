@@ -146,6 +146,36 @@ if (await focus('rjr-logistics', 90, -30, 25)) await shot('roadside-industry.png
 if (await focus('rjr-self-storage', 30, -30, 160)) await shot('roadside-storage.png');
 if (await focus('jp-roadside-gas', 22, -10, 30)) await shot('roadside-petrol.png');
 
+// the batting centre: its hall on the car park, the tall net cage behind over the range (one is
+// built on a lot of its own if the commercial street made none)
+const bat = await W(() => {
+  const D = MB.doc, B = MB.buildings;
+  let b = D.list('buildings').find((x) => x.buildingType === 'rjr-batting' && MB.view3d.netsOf(x));
+  const made = !b;
+  if (!b) {
+    D.transact('batting', () => {
+      MB.roads.addRoad({ kind: 'free', x: 900, y: -600 }, { kind: 'free', x: 1000, y: -600 }, null, 'jp-street');
+      const lot = { id: D.uid('lot', 'lots'), polygon: [[930, -592], [960, -592], [960, -536], [930, -536]], front: [[930, -592], [960, -592]] };
+      D.add('lots', lot);
+      B.create(lot, 'rjr-batting', true);
+    });
+    b = D.list('buildings').find((x) => x.buildingType === 'rjr-batting');
+  }
+  const N = b && MB.view3d.netsOf(b);
+  if (!N) return { made, nets: false };
+  const lot = D.get('lots', b.lot), c = N.f.world((N.u0 + N.u1) / 2, (N.v0 + N.v1) / 2);
+  const corners = [[N.u0, N.v0], [N.u1, N.v0], [N.u1, N.v1], [N.u0, N.v1]].map(([u, v]) => N.f.world(u, v));
+  return { made, nets: true, inLot: corners.every((p) => MB.geom.pointInPoly(lot.polygon, p[0], p[1])), depth: +(N.v1 - N.v0).toFixed(1), width: +(N.u1 - N.u0).toFixed(1), at: c, fd: b.resolved.frontDir };
+});
+console.log('batting', JSON.stringify(bat));
+check('the batting centre keeps its net cage behind the hall, inside the lot', bat.nets && bat.inLot && bat.depth >= 12, bat);
+if (bat.at) {
+  await W((a) => MB.view3d.lookAt(a.at[0], a.at[1], 70, (Math.atan2(a.fd[0], a.fd[1]) * 180) / Math.PI + 180 + 35, -18), bat);
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(900);
+  await shot('roadside-batting.png');
+}
+
 const mig = await W(() => {
   const w = MB.doc.newWorld('old'), packs = ['rj-roadside'], d = MB.defaults.styleLibrary();
   w.version = 97;

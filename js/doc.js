@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 104;
+  const VERSION = 105;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,15 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 104 -> 105: the Regional Roadside Town's batting centre (rjr-batting: a hall on its car park,
+    // a tall net cage behind)
+    104(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes) || lib.buildingTypes.some((x) => x.id === 'rjr-batting')) return;
+      if (!(lib.biomes || []).some((b) => b.id === 'rj-roadside')) return;
+      const t = d.buildingTypes.find((x) => x.id === 'rjr-batting'), at = lib.buildingTypes.findIndex((x) => x.id === 'rjr-home-center');
+      if (t) lib.buildingTypes.splice(at >= 0 ? at : lib.buildingTypes.length, 0, JSON.parse(JSON.stringify(t)));
     },
     // 103 -> 104: the Ryukyu village's community hall also builds in the medium office zone (the
     // village office stood alone there)

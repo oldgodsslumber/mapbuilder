@@ -6963,6 +6963,7 @@
       // (and where its lot backs on to a river, the guest rooms' balconies along the back over it)
       if (B.waterBehind(D.get('lots', b.lot))) woodBalcony(geo, b, r, fp, z0, fh, top, true);
     }
+    if (type.nets && !b._sec) battingNets(geo, b, r, fp, zG, top);
     if (r.sunScreen && !b._sec) sunScreen(geo, b, r, fp, z0, fh, top, wallCol);
     if (r.features.includes('amahaji') && !b._sec) amahaji(geo, b, r, fp, z0, fh);
     if (r.features.includes('climbing-kiln') && !b._sec) climbingKiln(geo, b, r, fp, zG);
@@ -12219,6 +12220,50 @@
       }
       if (COVERED_STAIRS.has(b.buildingType) && rise > 1 && !b._sec && B.rng(b.seed, 'covered-stair')() < 0.6) coveredStair(geo, b, w, hw, land + tr * n, z0, g, ang, land, land + tr * (n - 0.5), z0 - 0.02 - (rise * (n - 1)) / n);
     }
+  }
+  // A batting centre's net cage (type.nets): behind the hall over the range, from its back wall to a
+  // metre short of the lot's back and a metre past its sides, 14 m tall: steel poles every 6 m round
+  // it (the front pair standing behind the hall), a net of dark green cord on a grid over the sides,
+  // back and top, a cable along the top; a round target on the back net. V3.netsOf(b) for tests.
+  V3.netsOf = function (b) {
+    const ty = b && B.type(b.buildingType), lot = b && b.lot && D.get('lots', b.lot), fp = b && b.resolved && b.resolved.footprint;
+    if (!ty || !ty.nets || !lot || !lot.front || !fp) return null;
+    const f = B.frontFrame(lot), be = f.ext(fp), le = f.ext(lot.polygon);
+    const v0 = be.v1 + 0.3, v1 = le.v1 - 1, u0 = Math.max(le.u0 + 0.8, be.u0 - 1), u1 = Math.min(le.u1 - 0.8, be.u1 + 1);
+    if (v1 - v0 < 12 || u1 - u0 < 10) return null;
+    return { f, u0, u1, v0, v1, H: 14 };
+  };
+  function battingNets(geo, b, r, fp, zG, top) {
+    const N = V3.netsOf(b);
+    if (!N) return;
+    const { f, u0, u1, v0, v1, H } = N, steel = col('#5e6b62'), net = col('#2a3a30'), at = (u, v) => f.world(u, v);
+    const gz = (u, v) => meshGroundAt(...at(u, v));
+    // the poles: round the three open sides, every 6 m or so, and the front pair
+    const ring = [];
+    const along = (a, b2, fixed, isU) => { const n = Math.max(1, Math.round(Math.abs(b2 - a) / 6)); for (let i = 0; i <= n; i++) { const t = a + ((b2 - a) * i) / n; ring.push(isU ? [t, fixed] : [fixed, t]); } };
+    along(v0, v1, u0, false); along(u0, u1, v1, true); along(v1, v0, u1, false);
+    const posts = ring.filter((p, i) => i === 0 || Math.hypot(p[0] - ring[i - 1][0], p[1] - ring[i - 1][1]) > 0.5);
+    for (const [pu, pv] of posts) { const p = at(pu, pv), z = gz(pu, pv); geo.box(p[0], z + H / 2 - 0.3, -p[1], 0.12, H / 2 + 0.3, 0.12, 0, steel); }
+    // the net: a grid of cords, 1.5 m apart close up, 3 m far off
+    const step = lowDetail ? 3 : 1.5, cord = lowDetail ? 0.04 : 0.025;
+    const line = (a, c, za, zc) => beam(geo, [a[0], a[1], za], [c[0], c[1], zc], cord, cord, net);
+    const sides = [[[u0, v0], [u0, v1]], [[u0, v1], [u1, v1]], [[u1, v1], [u1, v0]]];
+    for (const [[au, av], [cu, cv]] of sides) {
+      const L = Math.hypot(cu - au, cv - av), n = Math.max(1, Math.round(L / step));
+      for (let i = 0; i <= n; i++) { const t = i / n, uu = au + (cu - au) * t, vv = av + (cv - av) * t, p = at(uu, vv), z = gz(uu, vv); line(p, p, z + 0.3, z + H); } // the uprights
+      for (let z = 1.5; z <= H + 0.01; z += step) { const a = at(au, av), c = at(cu, cv); line(a, c, gz(au, av) + z, gz(cu, cv) + z); } // the courses
+    }
+    // the front net, over the hall's roof from its back edge up
+    { const a = at(u0, v0), c = at(u1, v0); for (let z = top + 1; z <= zG + H + 0.01; z += step) line(a, c, z, z); for (let u = u0; u <= u1 + 0.01; u += step) { const p = at(u, v0); line(p, p, top + 0.5, zG + H); } }
+    // the top: cords both ways
+    const zt = zG + H;
+    for (let u = u0; u <= u1 + 0.01; u += step * 2) line(at(u, v0), at(u, v1), zt, zt);
+    for (let v = v0; v <= v1 + 0.01; v += step * 2) line(at(u0, v), at(u1, v), zt, zt);
+    // the target: a round board on the back net, red ring on white
+    const tc = at((u0 + u1) / 2 + (u1 - u0) * 0.15, v1 - 0.15);
+    geo.box(tc[0], zG + 7.6, -tc[1], 0.9, 0.9, 0.04, Math.atan2(-f.u[1], f.u[0]), col('#f2f0ea'));
+    geo.box(tc[0] - f.v[0] * 0.03, zG + 7.6, -(tc[1] - f.v[1] * 0.03), 0.6, 0.6, 0.02, Math.atan2(-f.u[1], f.u[0]), col('#c83a2a'));
+    geo.box(tc[0] - f.v[0] * 0.05, zG + 7.6, -(tc[1] - f.v[1] * 0.05), 0.3, 0.3, 0.02, Math.atan2(-f.u[1], f.u[0]), col('#f2f0ea'));
   }
   // Snow Country: the outside stair up to a raised house's door under a roof of steel and clear
   // polycarbonate (the plan's covered `snowStair`, a type-id set): a lean-to from the wall over the
