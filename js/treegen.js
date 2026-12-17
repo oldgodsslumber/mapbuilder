@@ -370,6 +370,8 @@
   // ---- yard trees --------------------------------------------------------------------------
 
   let lotCache = new WeakMap(); // keyed by building.resolved
+  const SEA_PINES = new Set(['rjp-shore-house', 'rjp-rebuild', 'rjp-net-owner', 'rjp-hill-house', 'rjp-minshuku', 'rjp-hotel', 'rjp-fisher-row']);
+  TG.seaPines = (b) => !!(b && SEA_PINES.has(b.buildingType) && B.waterBehind && B.waterBehind(D.get('lots', b.lot)));
   TG.forBuilding = function (b) {
     const r = b.resolved;
     if (!r) return [];
@@ -459,12 +461,35 @@
         lobRing ? (G.pointInPoly(lob.quad, x, y) ? 0 : G.nearestOnPoly(lobRing, x, y).d / 0.8) : Infinity, otk ? Math.max(0, Math.hypot(x - otk.x, y - otk.y) - otk.r) / 0.8 : Infinity);
       // a village compound's windbreak (biome.windbreak {species, share, spacing}): a row of fukugi
       // inside the side and back walls, each crown inside the lot, clear of the house and paving
-      const wb = !pad && B.biome(r.biome).windbreak;
+      // A fishing port house or inn whose lot runs down to the sea (SEA_PINES, a type-id set, so
+      // no migration): a row of black pines along the seaward edge only, the shore's windbreak
+      const sea = !pad && TG.seaPines(b);
+      const wb = !pad && (B.biome(r.biome).windbreak || (sea ? { species: 'japanese-black-pine', spacing: 3.2, seaward: true } : null));
       if (wb && U.mulberry32(B.hash('windbreak|' + b.seed + '|' + b.lot))() < (wb.share == null ? 1 : wb.share)) {
         const wr = U.mulberry32(B.hash('windbreak-row|' + b.seed + '|' + b.lot)), sp = wb.spacing || 2.5, poly = lot.polygon, fr = lot.front && lot.front.length === 2 ? lot.front : null;
         const isFront = (a, c) => fr && [a, c].every((q) => fr.some((f) => Math.hypot(f[0] - q[0], f[1] - q[1]) < 0.6));
         let k = 0;
-        for (let e = 0; e < poly.length; e++) {
+        if (wb.seaward) {
+          // (the seaward row: parallel to the street, at the last dry depth across the lot, which
+          // may run past the waterline, each crown kept on dry ground inside the lot)
+          const { len: fl, world: fw, ext } = B.frontFrame(lot), le = ext(poly);
+          let vd = le.v1;
+          for (const f of [0.2, 0.5, 0.8]) for (let v = 0; v < le.v1; v += 0.5) { const q = fw(fl * f, v); if (wet(q[0], q[1])) { vd = Math.min(vd, v); break; } }
+          for (let u = Math.max(0, le.u0) + sp / 2; u < Math.min(fl, le.u1) - sp / 4; u += sp) {
+            const t = tree(0, 0, wb.species, wr, 'lot', lot.id, 500 + k++);
+            t.scale = Math.round((0.95 + wr() * 0.25) * 100) / 100;
+            const R0 = crownR(t) + 0.15, [x, y] = fw(u + (wr() - 0.5) * 0.4, vd - R0 - 0.2);
+            if (!G.pointInPoly(poly, x, y) || clear.some((s2) => P.inShape(s2, x, y))) continue;
+            if (room(x, y) < R0 - 0.1 || out.some((q) => Math.hypot(q.x - x, q.y - y) < sp * 0.8)) continue;
+            if (wet(x, y) || MB.areas.hit('surfaces', x, y)) continue;
+            const a2 = fw(u, vd - 0.2);
+            if (wet(a2[0], a2[1])) continue;
+            t.x = U.r2(x);
+            t.y = U.r2(y);
+            out.push(t);
+          }
+        }
+        for (let e = 0; e < (wb.seaward ? 0 : poly.length); e++) {
           const a = poly[e], c = poly[(e + 1) % poly.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
           if (L < sp || isFront(a, c)) continue;
           const tx = (c[0] - a[0]) / L, ty = (c[1] - a[1]) / L;

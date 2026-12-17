@@ -115,6 +115,22 @@ const nets = await W(() => {
   return o;
 });
 console.log('nets', JSON.stringify(nets));
+const pines = await W(() => {
+  const SEA = ['rjp-shore-house', 'rjp-rebuild', 'rjp-net-owner', 'rjp-hill-house', 'rjp-minshuku', 'rjp-hotel', 'rjp-fisher-row'], o = { seaLots: 0, rows: 0, pines: 0, wet: 0, at: null };
+  for (const b of MB.doc.list('buildings')) if (SEA.includes(b.buildingType)) {
+    const lot = MB.doc.get('lots', b.lot);
+    if (!MB.buildings.waterBehind(lot)) continue;
+    o.seaLots++;
+    const ts = MB.treegen.forBuilding(b).filter((t) => t.species === 'japanese-black-pine' && t.src && t.src.index >= 500 && t.src.index < 1000);
+    if (ts.length) { o.rows++; if (!o.at) o.at = [ts[0].x, ts[0].y, b.resolved.frontDir]; }
+    o.pines += ts.length;
+    o.wet += ts.filter((t) => MB.buildings.wetAt(t.x, t.y)).length;
+  }
+  return o;
+});
+console.log('pines', JSON.stringify(pines));
+check('houses and inns whose lots run down to the sea plant black pines along the shore edge, none in the water', pines.seaLots === 0 || (pines.rows >= pines.seaLots * 0.5 && pines.wet === 0), pines);
+
 check('net sheds dry their nets on racks out front', nets.sheds === 0 || (nets.roomy > 0 && nets.racks >= nets.roomy), nets);
 
 await W(() => MB.view3d.setMode('full'));
@@ -163,6 +179,13 @@ if (await focus('rjp-net-shed', 30, -24, 40)) await shot('port-netshed.png');
     await sleep(900);
     await shot('port-netrack.png');
   }
+}
+if (pines.at) {
+  const f = pines.at[2];
+  await W(({ p, f }) => MB.view3d.lookAt(p[0], p[1], 22, Math.atan2(f[0], f[1]) * 180 / Math.PI + 20, -18), { p: pines.at, f });
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(900);
+  await shot('port-pines.png');
 }
 if (await focus('rjp-shore-house', 22, -20, 30)) await shot('port-shore.png');
 if (await focus('rjp-seafood-shop', 20, -15, -30)) await shot('port-seafood.png');

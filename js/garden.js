@@ -881,8 +881,9 @@
       if (back < 1.0) return;
       const yu0 = le.u0 + 0.3, yu1 = le.u1 - 0.3, yv1 = le.v1 - 0.3;
       const inYard = (rc) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1]].every(([pu, pv]) => inLot(pu, pv) && !wet(...world(pu, pv)));
-      // the ground: gravel or concrete wall to wall (under the house it is hidden)
-      const ground = jpTrad ? 'gravel' : weighted([['gravel', 4], ['concrete', 2.5], ['none', 0.6]]);
+      // the ground: gravel or concrete wall to wall (under the house it is hidden); gravel under a
+      // seaside lot's black pines (treegen.js SEA_PINES)
+      const ground = jpTrad || (MB.treegen && MB.treegen.seaPines && MB.treegen.seaPines(b)) ? 'gravel' : weighted([['gravel', 4], ['concrete', 2.5], ['none', 0.6]]);
       if (ground !== 'none') {
         let rc = { t: 'patio', u0: yu0, u1: yu1, v0: be.v1 - 0.3, v1: yv1, mat: ground };
         for (let k = 0; k < 4 && !inYard(rc); k++) rc = { t: 'patio', u0: rc.u0 + 0.3, u1: rc.u1 - 0.3, v0: rc.v0, v1: rc.v1 - 0.2, mat: ground };

@@ -998,9 +998,14 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   `NET_SHEDS`, a type-id set, so no migration) stands one or two `netrack` yard props at the end
   away from the gate: timber corner posts, a top rail, a net slung down both sides to the ground,
   orange floats along the foot. Shots `port-netshed`, `port-netrack`.
+- Seaside black pines (the same night): a house, row or inn of the pack whose lot runs down to
+  the sea (treegen.js `SEA_PINES`, a type-id set; `TG.seaPines(b)`) plants black pines in a row
+  parallel to the street at the lot's last dry depth, each crown inside the lot, clear of the
+  house; garden.js lays that back yard in gravel, not concrete. On the narrow fisher-row lots that
+  is one or two pines each. Net sheds stand too close to the water to keep one. Shot `port-pines`.
 - Test tests/rj-port.mjs; shots `port-*`.
-- **Not done:** `jp-stair-lane` (stepped lanes up the hill), the ice chute, the black pine
-  windbreak along coast types, the funaya built out over the water (it stands at the shore and its
+- **Not done:** `jp-stair-lane` (stepped lanes up the hill), the ice chute, a full black pine
+  belt (a planted strip between beach and town, as a greenery kind), the funaya built out over the water (it stands at the shore and its
   slipway crosses the bank).
 
 **Phase 5, Onsen Towns (save 97, 2026-12-17).** `rj-onsen`, filed Japan > Nationwide. Prefix
