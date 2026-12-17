@@ -154,6 +154,31 @@ await W(() => MB.view3d.lookAt(0, 300, 420, 160, -30));
 await sleep(1500);
 await shot('onsen-town.png');
 
+// close up (close-city.js balcony-jp): a wooden ryokan's balcony boards, fascia, beam ends, knee
+// braces and towels; the souvenir street's gas lamps (the shared close lamp)
+const bal = await W(() => {
+  for (const b of MB.doc.list('buildings').filter((x) => x.buildingType === 'rjh-wooden-ryokan' && x.resolved)) {
+    const r = (MB.view3d.cityRecsOf(b) || []).find((o) => o.k === 'balcony-jp' && !o.back);
+    if (r) return { x: r.x, y: r.y, z: r.zf, n: r.n };
+  }
+  return null;
+});
+if (bal) {
+  await W(() => MB.closeup.toggle(true));
+  const closeLook = async (x, y, d, yaw, pitch, z, name) => {
+    await W(([x, y, d, yaw, pitch, z]) => { MB.view3d.lookAt(x, y, d, yaw, pitch); MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z })); }, [x, y, d, yaw, pitch, z]);
+    for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending() && MB.closeup.ready())) break; }
+    await sleep(900);
+    await shot(name + '.png');
+    return W(() => Object.assign({}, MB.closeCity.stats));
+  };
+  const yaw = (Math.atan2(-bal.n[0], -bal.n[1]) * 180) / Math.PI;
+  const cs = await closeLook(bal.x + bal.n[0] * 2, bal.y + bal.n[1] * 2, 5, yaw + 30, -12, bal.z + 0.6, 'onsen-balcony-close');
+  check('the close level details the wooden ryokan\'s balconies', (cs['balcony-jp'] || 0) >= 1, cs);
+  await closeLook(bal.x + bal.n[0] * 2, bal.y + bal.n[1] * 2, 4, yaw + 20, 20, bal.z - 1.2, 'onsen-balcony-under');
+  await W(() => MB.closeup.toggle(false));
+} else check('a wooden ryokan with a balcony to look at', false);
+
 const mig = await W(() => {
   const w = MB.doc.newWorld('old'), packs = ['rj-onsen'], d = MB.defaults.styleLibrary();
   w.version = 96;

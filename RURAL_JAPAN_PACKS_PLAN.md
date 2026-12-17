@@ -1221,8 +1221,13 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   yellow-and-black guard band, reflector and number plate; the hill wall's board-form lines (to the
   shed's ends, no further) and weep holes; the lamps' housings and wire guards. Shots
   `rj-snowshed-close`, `rj-snowshed-column`.
-- **Still to do from the Better GFX list:** onsen balconies and gas
-  lamps, port nets, the landmarks' close
+- The wooden ryokan's balconies close up (close-city.js balcony-jp, a record per floor from
+  woodBalcony, front and river side): the deck boards' seams, a fascia on the deck's edge, the
+  beam ends' pale end grain and a short bracket under each (kept above the window heads and the
+  lanterns), a towel or two hung over the handrail. The gas lamps along the shop streets already
+  have their close version (close-city.js lamp, post `gas`, shared with the American packs).
+  Shots `onsen-balcony-close`, `onsen-balcony-under`.
+- **Still to do from the Better GFX list:** port nets, the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).
 

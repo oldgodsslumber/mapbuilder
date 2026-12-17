@@ -1181,9 +1181,31 @@
       bar(m, add(add(L, t, -0.27), UP, -0.07), add(add(L, t, 0.27), UP, -0.07), n, 0.006, 0.006, blk);
     }
   }
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi, tin, snowstop, snowbase, shedbay };
+  // a wooden ryokan's balcony close up: the deck's boards (seams along it) and a fascia on its
+  // edge, the beam ends' pale end grain and a short bracket under each from the wall, a towel or two
+  // hung over the handrail to dry
+  function balconyJp(m, o) {
+    const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], L = o.len, D = o.D, zt = o.zf + 0.06;
+    const at = (u, d, z) => [o.a[0] + t[0] * u + n[0] * d, o.a[1] + t[1] * u + n[1] * d, z];
+    const k = lin(0x4a3626), seam = lin(0x2a1e14), grain = lin(0x8a6a4a);
+    for (let d = 0.12; d < D - 0.06; d += 0.12) bar(m, at(0.02, d, zt + 0.002), at(L - 0.02, d, zt + 0.002), UP, 0.005, 0.002, seam, true); // the boards' seams
+    obox(m, at(L / 2, D + 0.012, o.zf - 0.02), t, L / 2, n, 0.012, UP, 0.07, shade(k, 0.9), true); // the fascia
+    for (let u = o.beams; u < L; u += 1.8) {
+      obox(m, at(u, D + 0.026, o.zf - 0.14), t, 0.05, n, 0.002, UP, 0.07, grain, true); // the end grain
+      bar(m, at(u, 0.03, o.zf - 0.4), at(u, 0.45, o.zf - 0.21), t, 0.035, 0.04, k); // a short bracket (kept above the window heads and lanterns under it)
+    }
+    // towels over the rail (the handrail at d D - 0.04, z zf + 0.89)
+    const rnd = (i) => { const x = Math.sin((o.seed + 1) * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const nt = Math.floor(rnd(0) * 3);
+    for (let i = 0; i < nt; i++) {
+      const u = 0.6 + rnd(i + 1) * (L - 1.2), col = rnd(i + 5) < 0.5 ? lin(0xf2f0ea) : lin(0x2a4a7a), zr = o.zf + 0.9;
+      for (const e of [-1, 1]) obox(m, at(u, D - 0.04 + e * 0.045, zr - 0.22), t, 0.17, n, 0.004, UP, 0.24, col, true);
+      obox(m, at(u, D - 0.04, zr + 0.045), t, 0.17, n, 0.05, UP, 0.006, col, true);
+    }
+  }
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi, tin, snowstop, snowbase, shedbay, 'balcony-jp': balconyJp };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
-  const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50, snowstop: 40, snowbase: 35, shedbay: 45 };
+  const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50, snowstop: 40, snowbase: 35, shedbay: 45, 'balcony-jp': 40 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come
   // with CC.buildHigh, by their distance from the camera itself, so they show when you fly by them
   const HIGH = { deco: true };

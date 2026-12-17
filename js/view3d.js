@@ -10745,6 +10745,10 @@
       for (let u = u0 + 0.3; u < u1; u += 1.8) box(u, D / 2, zf - 0.14, 0.06, 0.08, D / 2, k); // the beam ends under it
       if (lowDetail) { box((u0 + u1) / 2, D - 0.03, zf + 0.5, (u1 - u0) / 2, 0.44, 0.03, k); continue; }
       deckRailing(box, u0, u1, D - 0.04, zf + 0.06, 0.85, 0.11, 0.025, D, k);
+      // (close up, close-city.js balcony-jp: the deck's boards and fascia, the beam ends' end grain
+      // and knee braces, towels hung over the rail)
+      const a = FR.at(u0, 0), mc = FR.at((u0 + u1) / 2, D / 2);
+      cityRec({ k: 'balcony-jp', x: mc[0], y: mc[1], z: zf, h: 1, a, t: [FR.tx, FR.ty], n: [FR.nx, FR.ny], len: u1 - u0, D, zf, beams: 0.3, seed: (b.seed | 0) + f });
     }
   }
   // A concrete ryokan's or civic hall's tiled pavilion on its flat roof (type.crownRoof): a plastered
