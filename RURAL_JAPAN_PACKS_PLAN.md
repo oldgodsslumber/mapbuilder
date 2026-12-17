@@ -881,8 +881,7 @@ section 1). Save versions follow whatever is current when building (80 today).
    houses with carports, prefectural blocks, machinery dealer, self-storage, logistics sheds,
    batting centre). Test tests/rj-roadside.mjs (big car parks on every roadside type; every zone
    builds two or more types; CAPS; clashAudit).
-6. **The local line** (no save version if only a car and a station type are added; otherwise
-   90). `TRANSIT_CARS['jp-dmu']` with `diesel`, passing loops, `rj-station-wood`, `rj-halt`,
+6. **The local line** (built as save 99, see As built; planned without a save version or as 90). `TRANSIT_CARS['jp-dmu']` with `diesel`, passing loops, `rj-station-wood`, `rj-halt`,
    snow sheds over track, export. Test tests/rj-local-line.mjs (one track, loop at a flagged
    station, crossings `jp`, no overhead).
 7. **Landmarks** (save 92): castle keep, village shrine, gassho house, hot-water field, fire
@@ -1045,6 +1044,24 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   types recycled into every other rural pack's zones, famires and pachinko only build where the
   commercial medium zone cuts a double lot. Found in review, everywhere: trees (yard, pad and
   street) are not kept clear of utility poles and their wires (treegen.js has no pole check).
+
+**Phase 6, the local line (save 99, 2026-12-17).** Every `rj-` pack gets `transit` = `{ commuter:
+'jp-dmu', tracks: 1, gauge: 1.067, sleepers: true, crossing: 'jp', lineFence: false, platform: 44,
+station: 'rj-station-wood' }` (defaults.js `RJ_LINE`; migration 98 fills it into older maps).
+- Car `TRANSIT_CARS['jp-dmu']`: 20 m x 2.9 m, cream with a green stripe, two doors a side, two to
+  a train, `diesel` (railCarBody: an exhaust stack and a radiator housing with grille slats on
+  the roof, the engine and fuel tank under the floor, no pantograph; the close-level record
+  carries `diesel`).
+- Station `rj-station-wood` (no fills; the railway places it): view3d stationBuilding gives it
+  cedar boards, lattice windows and a tiled gable or hipped-gable roof (it was always flat tile
+  cladding), the name board under the eaves.
+- Fixed on the way: a Japanese yard's steel shed now keeps a tree trunk out of its middle, not
+  only its corners (garden.js).
+- Test tests/rj-local-line.mjs; shots `rj-line-*`.
+- **Not done:** passing loops at stations (rail.js stationLayout still lays two platforms either
+  side of the single track), the halt (`rj-halt`, a platform and a shelter), snow sheds over the
+  track, the export's car id and loop in WORLD_FORMAT_V1.md, the platform canopies' colour (the
+  line's colour, as Tokyo's).
 
 ## Not in this plan
 

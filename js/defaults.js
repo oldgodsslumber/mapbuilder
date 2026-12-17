@@ -3619,6 +3619,17 @@
   // pachinko hall, the supermarket box, the shopping centre, the car dealer, the roadside station,
   // the police box, the clinic, the town hall, the school, the canal warehouse
   also('rj-roadside', [['rjs-new-house', 'residential/low:2'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['tkr-famires', 'commercial/medium:2'], ['tke-pachinko', 'commercial/medium:2'], ['jp-roadside-store', 'commercial/high:3'], ['okt-shopping-center', 'commercial/high:2'], ['okt-car-dealer', 'commercial/high:2'], ['jp-roadside-station', 'commercial/high:1'], ['jp-koban', 'office/low:1'], ['tkr-clinic', 'office/medium:1'], ['rjs-town-hall', 'office/high:2'], ['jp-school', 'office/high:1'], ['tkb-warehouse', 'industrial/high:1']]);
+  // ---- Rural Japan: the local line (RURAL_JAPAN_PACKS_PLAN.md phase 6) ----
+  // Every rural pack's railway: one track of 1,067 mm gauge on sleepers, unfenced, no overhead
+  // wire; two-car diesel railcars; short platforms; a wooden station building at a platform's end;
+  // Japanese level crossings.
+  const RJ_LINE = { commuter: 'jp-dmu', tracks: 1, gauge: 1.067, sleepers: true, crossing: 'jp', lineFence: false, platform: 44, station: 'rj-station-wood' };
+  for (const b of biomes) if (/^rj-/.test(b.id) && !b.transit) b.transit = Object.assign({}, RJ_LINE);
+  buildingTypes.push(
+    // the wooden country station of the Taisho and Showa years: cedar boards and plaster under a
+    // tiled hipped-gable roof, deep eaves over the platform side (no fills: the railway places it)
+    T(Object.assign({ id: 'rj-station-wood', name: 'Wooden country station (Japan)', character: 'office', deepEaves: true, fills: [], floors: [1, 1], floorHeight: 3.8, setbacks: { front: 0, side: 0, rear: 0 }, minWidth: 16, maxWidth: 16, minDepth: 7, maxDepth: 7, roofTypes: ['irimoya', 'gable'], roofMaterials: ['kawara', 'standing-seam-metal'], roofColors: W('@ibushi:3,#2f4f6f,#8a2e2a'), windowStyles: ['jp-lattice', 'sliding-sash'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'], wallColors: W('#4a3a2c:2,#ece6d8:2,#5a4a3a'), trimColors: W('#3a2e24:2,#e8e8e4') }, { driveway: 0, yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]], odds: { porch: 0, chimney: 0, dormers: 0 } })),
+  );
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are

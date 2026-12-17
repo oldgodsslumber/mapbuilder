@@ -1,0 +1,87 @@
+// The rural Japan local line (RURAL_JAPAN_PACKS_PLAN.md phase 6): a commuter line in a rural pack
+// is one narrow-gauge track on sleepers, no overhead wire, no line fence; two-car diesel railcars
+// (an exhaust stack and radiator on the roof, no pantograph); Japanese level crossings; short
+// platforms for the two cars; a wooden country station at a platform's end, its floor at the
+// platform, lots kept off it; nothing drawn passes through anything else; an older map with a
+// rural pack gets the line and the station type (98 -> 99).
+import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
+const t = await boot('rj-local-line');
+const { page, open, shot, check } = t;
+const W = (fn, arg) => page.evaluate(fn, arg);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const settle = async () => { for (let i = 0; i < 100; i++) { await sleep(400); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; } };
+await open();
+await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+
+// a line north-south; a street and a lane across it, a street alongside it for the station
+const build = (o) => W((o) => {
+  const w = MB.doc.newWorld('rail');
+  w.meta.baseBiome = o.pack;
+  w.meta.driveSide = o.side;
+  MB.doc.load(w);
+  const R = MB.roads;
+  MB.doc.transact('map', () => {
+    R.addRoad({ kind: 'free', x: -120, y: 0 }, { kind: 'free', x: 120, y: 0 }, null, o.street);
+    R.addRoad({ kind: 'free', x: -120, y: 90 }, { kind: 'free', x: 120, y: 90 }, null, o.lane);
+    R.addRoad({ kind: 'free', x: 30, y: -300 }, { kind: 'free', x: 30, y: 250 }, null, o.street);
+  });
+  const segs = MB.doc.list('roads.segments');
+  MB.doc.transact('zones', () => { for (const s of segs) for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'residential', 'low', { biome: o.pack }); });
+  MB.doc.transact('rail', () => MB.rail.addPath({ kind: 'free', x: 0, y: -300 }, { kind: 'free', x: 0, y: 250 }, null, { railType: 'commuter', grade: 'surface', line: null }));
+  const rs = MB.doc.list('rail.segments').find((s) => MB.rail.geo(s).poly.some((p) => p[1] < -200));
+  const g = MB.rail.geo(rs);
+  let best = 0, bd = 1e9;
+  for (let k = 0; k <= 200; k++) { const p = MB.geom.polyAt(g.poly, g.cum, (g.len * k) / 200); const d = Math.abs(p.y + 150); if (d < bd) (bd = d), (best = k / 200); }
+  MB.doc.transact('station', () => MB.doc.add('rail.stations', { id: 'st-a', segment: rs.id, at: best, name: 'A' }));
+  return rs.id;
+}, o);
+
+const segId = await build({ pack: 'rj-satoyama', side: 'left', street: 'jp-street', lane: 'jp-lane' });
+await W(() => MB.view3d.setMode('full'));
+await settle();
+await W(() => MB.view3d.setHour(14));
+
+const rl = await W((segId) => {
+  const Rail = MB.rail, seg = Rail.seg(segId), st = MB.doc.get('rail.stations', 'st-a'), L = Rail.stationLayout(st), ts = MB.view3d.transitStats;
+  const xs = Rail.crossings().filter((c) => c.kind === 'level').map((c) => Rail.crossingLayout(c));
+  const lotsOnPlatform = MB.doc.list('lots').filter((l) => L.keepOut.some((k) => (l.polygon || []).some((p) => MB.geom.pointInPoly(k, p[0], p[1]) && MB.geom.nearestOnPoly([...k, k[0]], p[0], p[1]).d > 0.1))).length;
+  return {
+    spec: Rail.spec(seg), portals: ts.portals || 0, trains: ts.trains, fences: Rail.lineFences().length,
+    crossings: xs.map((x) => x.style), half: L.half, building: L.building && { type: L.building.type, forecourt: !!L.building.forecourt },
+    lotsOnPlatform,
+    bld: (() => { const b = MB.view3d.stationBuildingFor(st); return b && b.resolved ? { type: b.buildingType, floors: b.resolved.floors, found: b.resolved.foundation, roof: b.resolved.roof } : null; })(),
+  };
+}, segId);
+console.log('line', JSON.stringify(rl));
+check('a rural line: one narrow-gauge track on sleepers, no overhead wire, no line fence', rl.spec.tracks === 1 && rl.spec.gauge === 1.067 && rl.spec.sleepers && !rl.spec.overhead && !rl.spec.fence && rl.portals === 0 && rl.fences === 0, rl.spec);
+check('two-car diesel railcars', rl.trains.length >= 1 && rl.trains.every((x) => x.style === 'jp-dmu' && x.cars === 2), rl.trains);
+check('Japanese level crossings', rl.crossings.length === 2 && rl.crossings.every((c) => c === 'jp'), rl.crossings);
+check("the platforms are as long as the two-car train, no longer", rl.half >= 20 && rl.half <= 30, rl.half);
+check('a wooden country station at the platform end, one storey, its floor at the platform', rl.building && rl.building.type === 'rj-station-wood' && rl.bld && rl.bld.type === 'rj-station-wood' && rl.bld.floors === 1 && rl.bld.found > 0.5 && rl.bld.found < 1.5, rl);
+check('no lot on the platforms, the building or its forecourt', rl.lotsOnPlatform === 0, rl.lotsOnPlatform);
+const a = await clashAudit(page);
+check('the clash audit finds the railway checked', a.railSegs >= 1 && a.crossings === 2 && a.stations === 1, a);
+check('nothing drawn passes through anything else', clashOk(a), clashBad(a));
+check('no train stands across a road', !a.trainOnRoadN, a.trainOnRoad);
+
+const b = await W(() => MB.rail.stationLayout(MB.doc.get('rail.stations', 'st-a')).building);
+const tr = await W(() => { const L = MB.rail.stationLayout(MB.doc.get('rail.stations', 'st-a')); return L ? [L.x, L.y] : null; }); // (the train stands at the station)
+for (const [name, x, y, dist, yaw, pitch] of [['rj-line-station', b.x + 3, b.y, 16, 250, -12], ['rj-line-crossing', 0, 90, 14, 90, -18], ['rj-line-line', 0, 150, 40, 180, -24]].concat(tr ? [['rj-line-train', tr[0], tr[1], 30, 60, -18]] : [])) {
+  await W(({ x, y, dist, yaw, pitch }) => MB.view3d.lookAt(x, y, dist, yaw, pitch), { x, y, dist, yaw, pitch });
+  await settle();
+  await shot(name + '.png');
+}
+
+const mig = await W(() => {
+  const w = MB.doc.newWorld('old');
+  w.version = 98;
+  for (const b of w.styleLibrary.biomes) if (/^rj-/.test(b.id)) delete b.transit;
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => t.id !== 'rj-station-wood');
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), lib = m.styleLibrary;
+  const rj = lib.biomes.filter((b) => /^rj-/.test(b.id));
+  return { version: m.version, rj: rj.length, lines: rj.filter((b) => b.transit && b.transit.commuter === 'jp-dmu').length, station: lib.buildingTypes.some((t) => t.id === 'rj-station-wood') };
+});
+check('an older map with the rural packs gets the local line and the wooden station', mig.version >= 99 && mig.rj >= 6 && mig.lines === mig.rj && mig.station, mig);
+
+await t.done();

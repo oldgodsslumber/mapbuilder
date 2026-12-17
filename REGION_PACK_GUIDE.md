@@ -379,6 +379,9 @@ shots and catches every gap:
   setback stands behind a lawn unless its character is a pad one (B.PADS) or it has
   `parking: true`; `roadside` types only build on ordinary lots in a zone where every type is
   roadside.
+  Phase 6 (the local line) added car `jp-dmu` (`diesel`: no pantograph, stack and radiator on
+  the roof) and the station type `rj-station-wood`; view3d stationBuilding takes a pitched roof and
+  wood walls for it. A pack's `transit` is a pack default: changing it needs a migration.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

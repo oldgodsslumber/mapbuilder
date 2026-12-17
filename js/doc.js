@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 98;
+  const VERSION = 99;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,24 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 98 -> 99: the rural Japan local line (RURAL_JAPAN_PACKS_PLAN.md phase 6): every rural pack's
+    // railway (one unfenced track, no wire, two-car diesel railcars, short platforms) and the
+    // wooden country station the railway puts at a platform's end.
+    98(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib) return;
+      let rural = false;
+      for (const b of lib.biomes || []) {
+        if (!/^rj-/.test(b.id)) continue;
+        rural = true;
+        const db = d.biomes.find((x) => x.id === b.id);
+        if (db && db.transit && b.transit === undefined) b.transit = JSON.parse(JSON.stringify(db.transit));
+      }
+      if (rural && Array.isArray(lib.buildingTypes) && !lib.buildingTypes.some((x) => x.id === 'rj-station-wood')) {
+        const dt = d.buildingTypes.find((x) => x.id === 'rj-station-wood');
+        if (dt) lib.buildingTypes.push(JSON.parse(JSON.stringify(dt)));
+      }
     },
     // 97 -> 98: the sixth rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 5b): Regional Roadside
     // Town, its types (siding houses with carports, the drug store, home centre and funeral hall on

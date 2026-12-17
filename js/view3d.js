@@ -2459,6 +2459,9 @@
       facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }, { side: 1, windows: false }, { side: 2, door: 0.5, doorType: 'double-glass' }, { side: 3, windows: false }],
     };
     const type = B.type(sb.type).id === sb.type ? sb.type : 'landmark';
+    // (a rural Japan line's wooden country station, rj-station-wood: cedar boards under a tiled
+    // hipped-gable roof, lattice windows, a lower storey)
+    if (type === 'rj-station-wood') Object.assign(design, { roof: B.rng(L.seg + ':' + Math.round(L.s), 'stn-roof')() < 0.6 ? 'irimoya' : 'gable', floorHeight: 3.8, roofMaterial: 'kawara', wallMaterial: 'jp-cedar-board', wallColor: '#4a3a2c', roofColor: '#4a4e54', trimColor: '#3a2e24', windowStyle: 'jp-lattice' });
     const b = { id: 'stn-' + L.seg + '-' + Math.round(L.s), seed: L.seg + ':' + Math.round(L.s), buildingType: type };
     // (a building sits in its lot by the type's setbacks: placed once, then moved by what it was off
     // so it stands on the layout's footprint, where the gates, canopy and forecourt are)
@@ -2493,8 +2496,9 @@
     }
     const dx = door ? door.x : wx, dy = door ? door.y : wy, top = door ? door.z + door.h / 2 : fz + 2.4;
     geo.box(dx + fx * 0.9, top + 0.35, -(dy + fy * 0.9), 2.2, 0.08, 0.9, ang, col(0x6b6f73));
-    geo.box(wx + fx * 0.12, fz + 3.75, -(wy + fy * 0.12), 4.2, 0.38, 0.06, ang, col(0xf4f2ec));
-    geo.box(wx + fx * 0.15, fz + 3.75, -(wy + fy * 0.15), 4.2, 0.07, 0.04, ang, lineCol);
+    const bz = fz + Math.min(3.75, (b.resolved.floorHeight || 4.2) - 0.55); // (under a pitched roof's eaves)
+    geo.box(wx + fx * 0.12, bz, -(wy + fy * 0.12), 4.2, 0.38, 0.06, ang, col(0xf4f2ec));
+    geo.box(wx + fx * 0.15, bz, -(wy + fy * 0.15), 4.2, 0.07, 0.04, ang, lineCol);
   }
   // a station's building, as the 3D view builds it (the export writes it with the map's buildings):
   // null where there is none
@@ -2682,6 +2686,10 @@
     // 2.98 m wide, grey above and red below, a dark skirt down over the beam hiding the rubber tyres
     // (`straddle`: no bogies, it rides the beam, view3d monorailLine)
     monorail: { len: 14.7, wid: 2.98, hgt: 3.4, body: 0xc9cdd1, trim: 0xc0282d, roof: 0x8d9196, doors: 2, straddle: true, cars: 2 },
+    // the rural local line's diesel railcar (RURAL_JAPAN_PACKS_PLAN.md phase 6): 20 m by 2.9 m, a cab
+    // at both ends so each car can run alone, two doors a side, no pantograph: an exhaust stack and a
+    // radiator on the roof, the engine slung under the floor; two to a train
+    'jp-dmu': { len: 20, wid: 2.9, hgt: 4.0, body: 0xe8e6e0, trim: 0x2f7a5a, roof: 0x8d9196, doors: 2, diesel: true, cars: 2 },
     'jp-private': { len: 20, wid: 2.8, hgt: 4.0, body: 0xe9e4d6, bodies: [0xe9e4d6, 0xf1f1ee, 0xc9cdd2, 0x3d6fa8], roof: 0x9a9da2, doors: 4, pantograph: 'alternate', cars: 6 },
   };
   Object.assign(V3, { TRANSIT_CARS });
@@ -2712,7 +2720,7 @@
     if (railFold && !lowDetail && !st.freight) {
       railFold.anchor = [cx, -cy];
       const body = col(st.body);
-      railCity.push({ k: 'car', mono: !!st.straddle, x: cx, y: cy, z0, t: [tx, ty], L, W, H: Hh, body, roof: col(st.roof), stripe: col(st.trim || lineK), trim: st.trim ? col(st.trim) : null, sash: st.sash ? col(st.sash) : null, doors: st.doors, clerestory: !!st.clerestory, pole: !!st.pole, joint: !!st.joint, panto: !!(st.pantograph && (st.pantograph !== 'alternate' || idx % 2 === 1)), cabA: lead, cabB: tail, idx });
+      railCity.push({ k: 'car', mono: !!st.straddle, x: cx, y: cy, z0, t: [tx, ty], L, W, H: Hh, body, roof: col(st.roof), stripe: col(st.trim || lineK), trim: st.trim ? col(st.trim) : null, sash: st.sash ? col(st.sash) : null, doors: st.doors, clerestory: !!st.clerestory, pole: !!st.pole, joint: !!st.joint, diesel: !!st.diesel, panto: !!(st.pantograph && (st.pantograph !== 'alternate' || idx % 2 === 1)), cabA: lead, cabB: tail, idx });
       try { railCarBody(railFold, L, tx, ty, nx, ny, ang, cx, cy, z0, W, Hh, st, lineK, lead, idx); } finally { railFold.anchor = null; }
       return;
     }
@@ -2766,6 +2774,15 @@
       // the trolley pole: from a base on the roof at the back, sloping up to the wire
       const p0 = at(-L / 2 + 2.2, 0), p1 = at(-L / 2 + 6.4, 0);
       beam(geo, [p0[0], p0[1], z0 + Hh + 0.25], [p1[0], p1[1], wireZ - 0.05], 0.07, 0.07, dark);
+    }
+    if (st.diesel) {
+      // a diesel railcar's roof: the exhaust stack near one end, the radiator housing near the other;
+      // under the floor between the bogies, the engine and its fuel tank
+      box(-L / 2 + 3.2, 0.5, z0 + Hh + 0.12, 0.18, 0.32, 0.18, dark);
+      box(L / 2 - 4.2, 0, z0 + Hh + 0.02, 0.9, 0.24, W * 0.55, shadeRgb(roof, 0.8));
+      for (let k = -2; k <= 2; k++) box(L / 2 - 4.2 + k * 0.32, 0, z0 + Hh + 0.27, 0.06, 0.02, W * 0.5, dark); // its grille slats
+      box(-1.5, 0, z0 + 0.62, 2.4, 0.32, W * 0.62, dark);
+      box(2.6, 0.3, z0 + 0.66, 1.1, 0.28, W * 0.5, shadeRgb(dark, 1.4));
     }
     if (st.pantograph && (st.pantograph !== 'alternate' || idx % 2 === 1)) {
       const p0 = at(-1.2, 0), p1 = at(0, 0), p2 = at(1.2, 0);

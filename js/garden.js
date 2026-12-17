@@ -980,7 +980,7 @@
         for (const r2 of [right, !right]) {
           const su = r2 ? yu1 - w / 2 : yu0 + w / 2, sv = yv1 - d / 2;
           if (sv - d / 2 < be.v1 + 0.5) break;
-          if (okAt(su - w / 2 + 0.1, sv, 0.1, 0.05) && okAt(su + w / 2 - 0.1, sv, 0.1, 0.05) && okAt(su, sv - d / 2, 0.05, 0.05) && free(su - w / 2, su + w / 2, sv - d / 2 - 0.6, sv + d / 2)) {
+          if (okAt(su - w / 2 + 0.1, sv, 0.1, 0.05) && okAt(su + w / 2 - 0.1, sv, 0.1, 0.05) && okAt(su, sv - d / 2, 0.05, 0.05) && !nearTree(su, sv, Math.min(w, d) / 2 * 0.7 + 0.3) && free(su - w / 2, su + w / 2, sv - d / 2 - 0.6, sv + d / 2)) { // (and no trunk through its middle)
             props.push({ t: 'shed', u: su, v: sv, w, d, h, color: pick(JP_SHEDS) });
             take(su - w / 2, su + w / 2, sv - d / 2 - 0.6, sv + d / 2);
             shedRight = r2;
