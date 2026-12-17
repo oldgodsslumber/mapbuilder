@@ -1109,9 +1109,12 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   geometry of its own and not a roof). The village shrine type sets a pair either side of the
   approach between its torii and hall where there is 3.2 m or more (buildings.js shrineTorii); the
   `d-rj-village-shrine` landmark has a pair at the foot of its steps again.
+- Tetrapods (view3d furniture 'tetrapod', furniture.js breakwater): each leg a tapered strut with a
+  blunt capped tip out of a small core (they were stacked cubes reading as stepped pyramids), laid in
+  three staggered rows 1.75 m apart so their legs interlock.
 - **Still to do from the Better GFX list:** tin over thatch, kura,
   paddies and rice tufts, gangi, snow base and snow stops, the snow shed, onsen balconies and gas
-  lamps, port tetrapods and nets, the station's canopy brackets and benches, the landmarks' close
+  lamps, port nets, the station's canopy brackets and benches, the landmarks' close
   versions (keep, the shrine's guardian dogs, gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).
 

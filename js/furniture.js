@@ -472,12 +472,13 @@
           if (brk) {
             out.pier.breakwater = true;
             const sea = rng() < 0.5 ? 1 : -1, water = deck - 1.2;
-            // the tetrapods: two staggered rows along the sea side where it stands in water, and round the end
-            for (let pv = Math.max(pv0 + 2, wb.start + 1); pv < pv1 + 2.5; pv += 2.1) for (const [row, dv] of [[0, 0], [1, 1.05]]) {
-              const tu = cu + sea * (pw / 2 + 1.2 + row * 1.9), tv = pv + dv;
+            // the tetrapods: three staggered rows along the sea side where it stands in water, close enough
+            // that their legs interlock and no gap shows (rural Japan phase 8), and round the end
+            for (let pv = Math.max(pv0 + 2, wb.start + 1); pv < pv1 + 2.5; pv += 1.75) for (const [row, dv] of [[0, 0], [1, 0.88], [2, 0.3]]) {
+              const tu = cu + sea * (pw / 2 + 1.2 + row * 1.6), tv = pv + dv;
               if (!B.wetAt(...world(tu, tv))) continue;
               prop('tetrapod', tu, tv, false, 2.2, 2.2, 1.9, '#b8b4aa');
-              Object.assign(out.props[out.props.length - 1], { z: water - 0.9 - row * 0.3, turn: (pv * 1.7 + row) % 6.28 });
+              Object.assign(out.props[out.props.length - 1], { z: water - 0.9 - row * 0.35, turn: (pv * 1.7 + row * 2.1) % 6.28 });
             }
             for (let k = -1; k <= 1; k++) {
               const tu = cu + k * 2.6, tv = pv1 + 1.6;

@@ -5713,6 +5713,21 @@
       }
     }
   }
+  // a tapered strut between map points a and b ([x, y, z]), radius r0 at a to r1 at b, n sides, its
+  // end at b capped (a tetrapod's leg)
+  function strut(geo, a, b, r0, r1, n, k) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(d[0], d[1], d[2]) || 1, e = d.map((x) => x / L);
+    const up = Math.abs(e[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
+    let e1 = [e[1] * up[2] - e[2] * up[1], e[2] * up[0] - e[0] * up[2], e[0] * up[1] - e[1] * up[0]];
+    const l1 = Math.hypot(e1[0], e1[1], e1[2]) || 1;
+    e1 = e1.map((x) => x / l1);
+    const e2 = [e[1] * e1[2] - e[2] * e1[1], e[2] * e1[0] - e[0] * e1[2], e[0] * e1[1] - e[1] * e1[0]];
+    const ring = (p, rr, i) => { const t = (i / n) * Math.PI * 2, cs = Math.cos(t) * rr, sn = Math.sin(t) * rr; return w3(p[0] + e1[0] * cs + e2[0] * sn, p[1] + e1[1] * cs + e2[1] * sn, p[2] + e1[2] * cs + e2[2] * sn); };
+    for (let i = 0; i < n; i++) {
+      geo.quad(ring(a, r0, i), ring(a, r0, i + 1), ring(b, r1, i + 1), ring(b, r1, i), i % 2 ? shadeRgb(k, 0.95) : k);
+      geo.tri(w3(b[0], b[1], b[2]), ring(b, r1, i), ring(b, r1, i + 1), shadeRgb(k, 1.04));
+    }
+  }
   // A stone lantern (structure 'stone-lantern', rural Japan phase 8: a tōrō): a hexagonal base, a
   // round post, a platform, the firebox with an opening front and back, a wide hexagonal cap curling
   // up a little at its edge, and the jewel finial; its height to the finial's tip.
@@ -14348,11 +14363,13 @@
     if (o.t === 'tetrapod') {
       const K = col(o.color), r = o.len / 2, t = o.turn || 0, legs = [[0, 0, 1], [0.943, 0, -0.333], [-0.471, 0.816, -0.333], [-0.471, -0.816, -0.333]];
       const ct = Math.cos(t), st2 = Math.sin(t);
+      // (each leg a tapered strut, blunt at its tip, out of a small core: rural Japan phase 8; they
+      // were stacked cubes that read as stepped pyramids)
       for (const [lx, ly, lz] of legs) {
-        const rx = lx * ct - ly * st2, ry = lx * st2 + ly * ct, n = 3;
-        for (let i = 1; i <= n; i++) { const f = (i / n) * r * 0.85, w = 0.38 * (1 - i / (n + 1.5)); geo.box(c[0] + rx * f, g + r + lz * f, -(c[1] + ry * f), w, w, w, angV + t, shadeRgb(K, 0.92 + (i % 2) * 0.06)); }
+        const rx = lx * ct - ly * st2, ry = lx * st2 + ly * ct, L = r * 1.02;
+        strut(geo, [c[0], c[1], g + r], [c[0] + rx * L, c[1] + ry * L, g + r + lz * L], r * 0.34, r * 0.2, 6, shadeRgb(K, 0.94 + ((lx + ly) > 0 ? 0.06 : 0)));
       }
-      geo.box(c[0], g + r, -c[1], 0.42, 0.42, 0.42, angV + t, K);
+      geo.box(c[0], g + r, -c[1], r * 0.3, r * 0.3, r * 0.3, angV + t, K);
       return;
     }
     // a small harbour lighthouse at a breakwater's end: a round tower in red or white, a gallery,
