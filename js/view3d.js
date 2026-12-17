@@ -6611,6 +6611,7 @@
     // a car nosed in to a Japanese house's car bay or on its paved front (type.carportUnder,
     // type.frontPad: furniture.js dress d.drive): a kei wagon most often, a hatchback where it fits
     if ((type.carportUnder || type.frontPad) && !b._sec && !lowDetail && MB.vehicles && MB.furniture) parkedAtHome(geo, b, type, zG);
+    if (type.carport && type.frontPad && !b._sec && MB.furniture) carportOver(geo, b, type);
     if ((type.carportUnder || type.tuckUnder) && !b._sec && MB.yard && MB.yard.carportUnder) {
       // a skinny house's car bay under its first floor (yard.js Y.carportUnder): a dark open bay,
       // a lintel over it
@@ -8064,6 +8065,31 @@
     const vcl = MB.vehicles.colours(b.seed), pal = Object.assign({}, vehPal(vcl.paint, vcl.interior));
     pal.glass = pal.glassDark;
     MB.vehicles.emit(shape, { solid: geo, glass: geo, paint: geo, chrome: geo }, pal, { x: c[0], y: zG, z: -c[1], ang: Math.atan2(-fx, -fy), lite: true });
+  }
+  // A carport over a house's paved front (type.carport, with type.frontPad): two steel posts down
+  // one side, a frame and a pale polycarbonate roof cantilevered over the car, sloping a little
+  V3.carportOf = function (b) {
+    const ty = b && B.type(b.buildingType);
+    if (!ty || !ty.carport || !ty.frontPad || b._sec || !MB.furniture || B.rng(b.seed, 'carport')() >= ty.carport) return null;
+    const d = MB.furniture.dress(b), dr = d && d.drive;
+    if (!dr || dr.v1 - dr.v0 < 4 || dr.u1 - dr.u0 < 2.4) return null;
+    const side = B.rng(b.seed, 'carport-side')() < 0.5 ? 0 : 1;
+    return { world: d.world, u0: dr.u0 + 0.05, u1: dr.u1 - 0.05, v0: dr.v0 + 0.3, v1: dr.v1 - 0.2, side };
+  };
+  function carportOver(geo, b, type) {
+    const c = V3.carportOf(b);
+    if (!c) return;
+    const steel = col('#5a5e62'), panel = col('#b8c4c8'), us = c.side ? c.u1 - 0.1 : c.u0 + 0.1, uo = c.side ? c.u0 : c.u1;
+    const f0 = c.world(0, 0), f1 = c.world(1, 0), ang = Math.atan2(-(f1[1] - f0[1]), f1[0] - f0[0]);
+    const gz0 = meshGroundAt(...c.world((c.u0 + c.u1) / 2, (c.v0 + c.v1) / 2)), zHi = gz0 + 2.45, zLo = gz0 + 2.3;
+    for (const v of [c.v0 + 0.5, c.v1 - 0.6]) { const p = c.world(us, v), gz = meshGroundAt(p[0], p[1]); geo.box(p[0], (gz + zHi) / 2, -p[1], 0.05, (zHi - gz) / 2, 0.05, ang, steel); }
+    { const p = c.world(us, (c.v0 + c.v1) / 2); geo.box(p[0], zHi - 0.06, -p[1], 0.05, 0.07, (c.v1 - c.v0) / 2, ang, steel); } // the beam along the posts
+    const W = (u, v, z) => { const p = c.world(u, v); return w3(p[0], p[1], z); };
+    const a = W(us, c.v0, zHi), bq = W(uo, c.v0, zLo), cq = W(uo, c.v1, zLo), dq = W(us, c.v1, zHi);
+    geo.quad(a, bq, cq, dq, panel);
+    geo.quad(dq, cq, bq, a, panel);
+    for (const v of [c.v0, c.v1]) { const m = c.world((us + uo) / 2, v); geo.box(m[0], (zHi + zLo) / 2 - 0.03, -m[1], Math.abs(uo - us) / 2, 0.04, 0.03, ang, steel); } // the frame's ends
+    { const m = c.world(uo, (c.v0 + c.v1) / 2); geo.box(m[0], zLo - 0.03, -m[1], 0.03, 0.04, (c.v1 - c.v0) / 2, ang, steel); } // and its outer edge
   }
   const AC_WHITE = 0xe6e4de;
   // Whether every point given ([x, y] on the map) lies on the building's own lot: what stands in

@@ -375,6 +375,10 @@ shots and catches every gap:
   built out in front of a door goes in `V3.frontExtras` so the garden and trees keep clear of it.
   Shots of narrow Japanese lanes need the camera at -34 degrees or steeper, or it ends up inside
   the buildings across the lane.
+  Phase 5b (Regional Roadside Town) added `type.carport`. A shop or office with a deep front
+  setback stands behind a lawn unless its character is a pad one (B.PADS) or it has
+  `parking: true`; `roadside` types only build on ordinary lots in a zone where every type is
+  roadside.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

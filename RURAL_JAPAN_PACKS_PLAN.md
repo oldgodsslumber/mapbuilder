@@ -876,7 +876,7 @@ section 1). Save versions follow whatever is current when building (80 today).
 5. **Onsen Towns** (built as save 97, see As built; planned as save 90). Data for `rj-onsen`; engine: `steam`, `ashiyu`, `crownRoof`,
    `karahafu`, `woodBalcony`, river-side `waterfront` placing, ropeway station type. Test
    tests/rj-onsen.mjs (wooden ryokan ≤ 15 m; slab ryokan only on `minLot`; steam present).
-5b. **Regional Roadside Town** (save 90). Data for `rj-roadside`: the `jp-roadside-*` types
+5b. **Regional Roadside Town** (built as save 98, see As built; planned as save 90). Data for `rj-roadside`: the `jp-roadside-*` types
    fill its commercial zones; its own `rjr-` types fill housing, offices and industry (siding
    houses with carports, prefectural blocks, machinery dealer, self-storage, logistics sheds,
    batting centre). Test tests/rj-roadside.mjs (big car parks on every roadside type; every zone
@@ -1024,6 +1024,27 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   flag is needed), the ropeway station type and the ropeway, the hot-water field (phase 7
   landmark), stone-paved lanes and buried cables in the core, the steaming bun box at souvenir
   shops, steam from street gutters, the close level's animated steam.
+
+**Phase 5b, Regional Roadside Town (save 98, 2026-12-17).** `rj-roadside`, filed Japan > Nationwide.
+- Types (23 own + 14 recycled): `rjr-new-house`, `rjr-show-house`, `rjr-siding-house`,
+  `rjr-rental`, `rjr-pref-block`, `rjr-konbini`, `rjr-coin-laundry`, `jp-roadside-gas`,
+  `rjr-ramen`, `rjr-drugstore`, `rjr-bowling`, `rjr-home-center`, `rjr-agency`, `rjr-dental`,
+  `rjr-funeral-hall`, `rjr-coop-bank`, `rjr-regional-office`, `rjr-machinery`, `rjr-self-storage`,
+  `rjr-logistics`, `rjr-precast`, `rjr-plant`, `rjr-distribution`; recycled: rjs-new-house,
+  tkr-apato, rjs-pref-housing, tkr-famires, tke-pachinko, jp-roadside-store, okt-shopping-center,
+  okt-car-dealer, jp-roadside-station, jp-koban, tkr-clinic, rjs-town-hall, jp-school,
+  tkb-warehouse.
+- Commercial high is all `roadside` types (a zone of nothing but roadside types builds them on
+  ordinary lots; mixed with others they drop out). The smaller shops and offices carry
+  `parking: true` (furniture.js F.pad: a paved car park in front, not a lawn).
+- Engine: `type.carport` (with `frontPad`): `V3.carportOf` / view3d `carportOver`, two steel
+  posts down one side of the paved front, a frame and a pale polycarbonate roof over the car.
+- Test tests/rj-roadside.mjs; shots `roadside-*`.
+- **Not done:** the batting centre (a tall net cage), the Japanese petrol station's hanging hose
+  reels (the generic gas canopy stands in), containers for the self-storage, the `jp-roadside-*`
+  types recycled into every other rural pack's zones, famires and pachinko only build where the
+  commercial medium zone cuts a double lot. Found in review, everywhere: trees (yard, pad and
+  street) are not kept clear of utility poles and their wires (treegen.js has no pole check).
 
 ## Not in this plan
 

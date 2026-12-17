@@ -3543,6 +3543,82 @@
   // shared: the wooden house, the apato, the prefectural walk-up, the police box, the clinic, the
   // arterial office, the woodwork shop, the bus depot
   also('rj-onsen', [['tkr-wooden-house', 'residential/low:2'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['jp-koban', 'office/low:1'], ['tkr-clinic', 'office/medium:1'], ['tkr-arterial-office', 'office/high:1'], ['rjo-workshop', 'industrial/low:2'], ['okn-bus-depot', 'industrial/high:2']]);
+  // ---- Rural Japan: Regional Roadside Town (RURAL_JAPAN_PACKS_PLAN.md phase 5b) ----
+  // The bypass a few kilometres out of any country town: the home centre, the drug store, the
+  // supermarket and the shopping centre behind their car parks, the car dealers, the family
+  // restaurants and the pachinko hall, the konbini and the petrol station, the funeral hall; behind
+  // it rows of new two-storey houses in siding with a carport and a kei car on the paved front, the
+  // small prefectural blocks, and out at the edge the machinery dealer, self-storage, logistics
+  // sheds and the town's industrial park. Test caps: 8 storeys, 30 m.
+  biomes.push({
+    id: 'rj-roadside', name: 'Regional Roadside Town', color: '#8a8f6a',
+    lots: {
+      residential: { estate: [22, 28], low: [12, 18], medium: [11, 16], high: [24, 34] },
+      commercial: { low: [26, 34], medium: [44, 54], high: [60, 80] },
+      office: { low: [14, 20], medium: [22, 30], high: [34, 40] },
+      industrial: { low: [30, 40], medium: [40, 54], high: [60, 80] },
+    },
+    wallColors: W('@jp-siding:5,#ecebe6:3,#e6e0d2:2,#c8c0b0:2,#8a8d90:1'),
+    wallMaterials: W('fiber-cement:6,metal-panel:3,stucco:2,alc-panel:2'),
+    roofTypes: W('gable:4,hip:3,shed:2,flat:3'), roofColors: W('#2e3440:3,#5a4a40:2,#3f5a48:1,@galvalume:2,#8a2e2a:1'),
+    roofMaterials: W('standing-seam-metal:5,asphalt-shingle:2,kawara:1,membrane:2'),
+    windowStyles: W('sliding-sash:7,picture:2,storefront:1'),
+    trimColors: W('#9aa0a4:3,#e8e8e4:3,#4a3a2c:2'),
+    treeSpecies: W('zelkova:3,yoshino-cherry:2,camphor:2,konara-oak:2,sugi:2,persimmon:2,japanese-maple'),
+    shrubSpecies: W('boxwood:3,rhododendron:2,hydrangea'),
+    frontFence: { share: 0.3, styles: [['block-wall-low', 2], ['hedge-ikegaki', 1]] },
+    backFence: { share: 0.5, styles: [['block-wall', 2], ['chain-link', 1]] },
+    garages: 0, // (carports over the paved front, never garages)
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    trucks: 'jp',
+  });
+  const RJR = PF('rj-roadside');
+  const RRHOUSE = { driveway: 0, backPorches: 'none', notch: 0, yardTrees: [0, 1], porchKinds: [['door', 1]] };
+  const RRBLOCK = { driveway: 0, yardTrees: [0, 2], notch: 0, porchKinds: [['door', 1]] };
+  const RRNOFRILL = { porch: 0, chimney: 0, dormers: 0 };
+  buildingTypes.push(
+    // residential estate: the new house on a big plot, the builder's show house
+    T(Object.assign({ id: 'rjr-new-house', name: 'New two-storey house on a big plot (Regional Roadside Town)', frontPad: true, carport: 0.8, fills: RJR('residential/estate:4'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 6.5, side: 2.5, rear: 5 }, minWidth: 9, maxWidth: 12, minDepth: 8, maxDepth: 10, roofTypes: ['gable', 'hip'], roofMaterials: ['standing-seam-metal', 'kawara'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['fiber-cement'] }, RRHOUSE, { yardTrees: [1, 3], odds: RRNOFRILL })),
+    T(Object.assign({ id: 'rjr-show-house', name: "Builder's modern house (Regional Roadside Town)", frontPad: true, carport: 0.5, fills: RJR('residential/estate:2'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 6.5, side: 2.5, rear: 5 }, minWidth: 9, maxWidth: 12, minDepth: 8, maxDepth: 10, roofTypes: ['shed', 'flat'], roofMaterials: ['standing-seam-metal', 'membrane'], windowStyles: ['picture', 'sliding-sash'], wallMaterials: ['fiber-cement', 'stucco'], wallColors: W('#ecebe6:2,#3a3c3e,#c8c0b0') }, RRHOUSE, { yardTrees: [1, 2], odds: RRNOFRILL })),
+    // residential low: the siding house with a carport and a kei car (and the farm-family house, shared)
+    T(Object.assign({ id: 'rjr-siding-house', name: 'Siding house with a carport (Regional Roadside Town)', frontPad: true, carport: 0.7, fills: RJR('residential/low:5'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 5.5, side: 1.2, rear: 3 }, minWidth: 7, maxWidth: 9, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'hip', 'shed'], roofMaterials: ['standing-seam-metal', 'asphalt-shingle'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement'] }, RRHOUSE, { odds: Object.assign({ laundry: 0.3 }, RRNOFRILL) })),
+    // residential medium: the two-storey rental apartment over its parking (and the apato, shared)
+    T(Object.assign({ id: 'rjr-rental', name: 'Two-storey rental apartment (Regional Roadside Town)', fills: RJR('residential/medium:4'), floors: [2, 2], floorHeight: 2.8, setbacks: { front: 5, side: 1, rear: 2 }, minWidth: 9, maxWidth: 12, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement'], wallColors: W('#ecebe6:2,#e6e0d2,#c8c0b0,#8a8d90') }, RRBLOCK, { yardTrees: [0, 0], odds: { outsideGallery: 1, laundry: 0.6 } })),
+    // residential high: the small prefectural block (and the walk-up, shared)
+    T(Object.assign({ id: 'rjr-pref-block', name: 'Small prefectural housing block (Regional Roadside Town)', fills: RJR('residential/high:3'), floors: [3, 4], floorHeight: 2.8, setbacks: { front: 6, side: 4, rear: 6 }, minWidth: 16, maxWidth: 24, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash'], wallMaterials: ['concrete', 'stucco'] }, RRBLOCK, { odds: { jpBalconies: 1, laundry: 0.6 } })),
+    // commercial low: the konbini, the coin laundry, the petrol station, the ramen shop, each on its car park
+    T(Object.assign({ id: 'rjr-konbini', parking: true, name: 'Convenience store on its car park (Regional Roadside Town)', character: 'shop', trades: W('general'), fills: RJR('commercial/low:4'), floors: [1, 1], floorHeight: 4.0, setbacks: { front: 14, side: 4, rear: 4 }, minWidth: 12, maxWidth: 14, minDepth: 11, maxDepth: 14, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront'], wallMaterials: ['metal-panel', 'stucco'], wallColors: W('#f0ece4:3,#e8e8e4') }, RRBLOCK, { yardTrees: [0, 1], odds: { vending: 1, bigFascia: 1 } })),
+    T(Object.assign({ id: 'rjr-coin-laundry', parking: true, name: 'Coin laundry (Regional Roadside Town)', character: 'shop', trades: W('general'), fills: RJR('commercial/low:2'), floors: [1, 1], floorHeight: 3.6, setbacks: { front: 12, side: 6, rear: 6 }, minWidth: 9, maxWidth: 12, minDepth: 8, maxDepth: 10, roofTypes: ['flat', 'shed'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['storefront'], wallMaterials: ['metal-panel', 'alc-panel'] }, RRBLOCK, { yardTrees: [0, 1], odds: { bigFascia: 1, vending: 0.5 } })),
+    T(Object.assign({ id: 'jp-roadside-gas', name: 'Roadside petrol station (Japan)', character: 'gas', fills: RJR('commercial/low:2'), floors: [1, 1], floorHeight: 4.0, setbacks: { front: 14, side: 6, rear: 5 }, minWidth: 10, maxWidth: 13, minDepth: 7, maxDepth: 9, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront'], wallMaterials: ['metal-panel'], wallColors: W('#f0ece4:2,#e8e8e4') }, RRBLOCK, { yardTrees: [0, 0] })),
+    T(Object.assign({ id: 'rjr-ramen', parking: true, name: 'Roadside ramen shop (Regional Roadside Town)', character: 'restaurant', trades: W('ramen'), fills: RJR('commercial/low:2'), floors: [1, 1], floorHeight: 3.8, setbacks: { front: 13, side: 5, rear: 5 }, minWidth: 10, maxWidth: 13, minDepth: 9, maxDepth: 12, roofTypes: ['gable', 'irimoya', 'flat'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['storefront', 'jp-lattice'], wallMaterials: ['stucco', 'jp-cedar-board'] }, RRBLOCK, { yardTrees: [0, 1], odds: { noren: 1, bigFascia: 0.8 } })),
+    // commercial medium: the drug store, the bowling and karaoke box (and the family restaurant and pachinko, shared)
+    T(Object.assign({ id: 'rjr-drugstore', name: 'Drug store over its car park (Regional Roadside Town)', character: 'bigbox', fills: RJR('commercial/medium:4'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 22, side: 4, rear: 4 }, minWidth: 24, maxWidth: 30, minDepth: 18, maxDepth: 24, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront'], wallMaterials: ['metal-panel', 'stucco'] }, RRBLOCK, { odds: { bigFascia: 1 } })),
+    T(Object.assign({ id: 'rjr-bowling', name: 'Bowling and karaoke box (Regional Roadside Town)', character: 'bigbox', fills: RJR('commercial/medium:2'), floors: [2, 2], floorHeight: 5.0, setbacks: { front: 20, side: 4, rear: 4 }, minWidth: 26, maxWidth: 32, minDepth: 20, maxDepth: 26, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront', 'small-punched'], wallMaterials: ['metal-panel'], wallColors: W('#ecebe6:2,#2a2c2e,#c84a3a,#2f4f7a') }, RRBLOCK, { odds: { bigFascia: 1, roofSign: 0.9 } })),
+    // commercial high: the home centre (and the supermarket box, the shopping centre, the car dealer, the roadside station, shared)
+    T(Object.assign({ id: 'rjr-home-center', name: 'Home centre on the bypass (Regional Roadside Town)', character: 'bigbox', roadside: true, minLot: [56, 70], fills: RJR('commercial/high:3'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 26, side: 4, rear: 6 }, minWidth: 40, maxWidth: 52, minDepth: 28, maxDepth: 36, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront'], wallMaterials: ['metal-panel', 'alc-panel'], wallColors: W('#ecebe6:2,#e6e0d2,#5f8a8a') }, RRBLOCK, { odds: { bigFascia: 1 } })),
+    // office low: the insurance or estate agent's office, the dental clinic (and the police box, shared)
+    T(Object.assign({ id: 'rjr-agency', parking: true, name: 'Insurance or estate agent office (Regional Roadside Town)', character: 'office', fills: RJR('office/low:3'), floors: [2, 2], floorHeight: 3.3, setbacks: { front: 7, side: 2, rear: 3 }, minWidth: 8, maxWidth: 12, minDepth: 8, maxDepth: 11, roofTypes: ['flat', 'shed'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['picture', 'sliding-sash'], wallMaterials: ['alc-panel', 'stucco'] }, RRBLOCK, { odds: { bigFascia: 0.6 } })),
+    T(Object.assign({ id: 'rjr-dental', parking: true, name: 'Dental clinic on its car park (Regional Roadside Town)', character: 'office', fills: RJR('office/low:2'), floors: [1, 2], floorHeight: 3.4, setbacks: { front: 8, side: 2, rear: 3 }, minWidth: 9, maxWidth: 12, minDepth: 8, maxDepth: 11, roofTypes: ['flat', 'hip'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['picture'], wallMaterials: ['stucco', 'fiber-cement'], wallColors: W('#f0ece4:2,#ecebe6') }, RRBLOCK)),
+    // office medium: the funeral hall, the co-op bank branch (and the clinic, shared)
+    T(Object.assign({ id: 'rjr-funeral-hall', parking: true, name: 'Funeral hall on its car park (Regional Roadside Town)', character: 'office', fills: RJR('office/medium:3'), floors: [1, 2], floorHeight: 4.5, setbacks: { front: 14, side: 4, rear: 5 }, minWidth: 18, maxWidth: 24, minDepth: 14, maxDepth: 18, roofTypes: ['irimoya', 'flat'], roofMaterials: ['kawara', 'membrane'], roofColors: W('@ibushi'), windowStyles: ['picture'], wallMaterials: ['stucco', 'tile-cladding'], wallColors: W('#e6e0d2:2,#c8c0b0') }, RRBLOCK, { yardTrees: [2, 4] })),
+    T(Object.assign({ id: 'rjr-coop-bank', parking: true, name: 'Farm co-op bank branch (Regional Roadside Town)', character: 'office', fills: RJR('office/medium:2'), floors: [2, 2], floorHeight: 3.6, setbacks: { front: 12, side: 3, rear: 4 }, minWidth: 14, maxWidth: 18, minDepth: 10, maxDepth: 14, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'picture'], wallMaterials: ['tile-cladding', 'stucco'] }, RRBLOCK)),
+    // office high: the regional government office (and the town hall and school, shared)
+    T(Object.assign({ id: 'rjr-regional-office', parking: true, name: 'Regional government office (Regional Roadside Town)', character: 'office', minLot: [32, 38], fills: RJR('office/high:3'), floors: [4, 6], floorHeight: 3.8, setbacks: { front: 12, side: 5, rear: 8 }, minWidth: 22, maxWidth: 28, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: ['concrete', 'tile-cladding'] }, RRBLOCK, { yardTrees: [2, 4] })),
+    // industrial low: the farm machinery dealer, self-storage
+    T(Object.assign({ id: 'rjr-machinery', name: 'Farm machinery dealer (Regional Roadside Town)', character: 'workshop', fills: RJR('industrial/low:3'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 12, side: 3, rear: 4 }, minWidth: 14, maxWidth: 20, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal', 'membrane'], windowStyles: ['storefront', 'industrial-grid'], wallMaterials: ['metal-panel'], wallColors: W('#ecebe6:2,#c84a3a,#3f6a4a,#e8a030') }, RRBLOCK, { odds: { bigFascia: 1 } })),
+    T(Object.assign({ id: 'rjr-self-storage', name: 'Self-storage sheds (Regional Roadside Town)', character: 'warehouse', fills: RJR('industrial/low:2'), floors: [1, 1], floorHeight: 3.2, setbacks: { front: 10, side: 3, rear: 4 }, minWidth: 18, maxWidth: 26, minDepth: 6, maxDepth: 8, roofTypes: ['shed', 'flat'], roofMaterials: ['standing-seam-metal'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel', 'corrugated-metal'], wallColors: W('#e8e8e4:2,#2f4f7a,#c84a3a') }, RRBLOCK, { yardTrees: [0, 0] })),
+    // industrial medium: the logistics shed, the precast works
+    T(Object.assign({ id: 'rjr-logistics', name: 'Logistics shed (Regional Roadside Town)', character: 'warehouse', fills: RJR('industrial/medium:3'), floors: [1, 1], floorHeight: 8.0, setbacks: { front: 14, side: 4, rear: 6 }, minWidth: 26, maxWidth: 36, minDepth: 18, maxDepth: 26, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel'] }, RRBLOCK)),
+    T(Object.assign({ id: 'rjr-precast', name: 'Precast concrete works (Regional Roadside Town)', character: 'factory', fills: RJR('industrial/medium:2'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 12, side: 4, rear: 10 }, minWidth: 20, maxWidth: 28, minDepth: 14, maxDepth: 20, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'concrete'] }, RRBLOCK, { odds: { smokestack: 0 } })),
+    // industrial high: the industrial park's plant and its distribution centre (and the canal warehouse, shared)
+    T(Object.assign({ id: 'rjr-plant', name: 'Industrial park plant (Regional Roadside Town)', character: 'factory', fills: RJR('industrial/high:3'), floors: [2, 2], floorHeight: 6.0, setbacks: { front: 16, side: 6, rear: 12 }, minWidth: 34, maxWidth: 48, minDepth: 22, maxDepth: 32, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['industrial-grid', 'ribbon'], wallMaterials: ['metal-panel', 'alc-panel'] }, RRBLOCK, { odds: { smokestack: 0.3 } })),
+    T(Object.assign({ id: 'rjr-distribution', name: 'Distribution centre (Regional Roadside Town)', character: 'warehouse', fills: RJR('industrial/high:2'), floors: [1, 1], floorHeight: 11.0, setbacks: { front: 18, side: 6, rear: 8 }, minWidth: 36, maxWidth: 50, minDepth: 26, maxDepth: 36, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel'] }, RRBLOCK)),
+  );
+  // shared: the farm-family house, the apato, the prefectural walk-up, the family restaurant, the
+  // pachinko hall, the supermarket box, the shopping centre, the car dealer, the roadside station,
+  // the police box, the clinic, the town hall, the school, the canal warehouse
+  also('rj-roadside', [['rjs-new-house', 'residential/low:2'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['tkr-famires', 'commercial/medium:2'], ['tke-pachinko', 'commercial/medium:2'], ['jp-roadside-store', 'commercial/high:3'], ['okt-shopping-center', 'commercial/high:2'], ['okt-car-dealer', 'commercial/high:2'], ['jp-roadside-station', 'commercial/high:1'], ['jp-koban', 'office/low:1'], ['tkr-clinic', 'office/medium:1'], ['rjs-town-hall', 'office/high:2'], ['jp-school', 'office/high:1'], ['tkb-warehouse', 'industrial/high:1']]);
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
@@ -3577,7 +3653,7 @@
   place('Okinawa', 'Central Okinawa', ['oki-town', 'oki-coast'], JP);
   place('Okinawa', 'Naha', ['oki-naha'], JP);
   place('Okinawa', 'Northern villages', ['oki-village'], JP);
-  place('Nationwide', '', ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port', 'rj-onsen'], JP); // (rural Japan: a kind of place found all over the country)
+  place('Nationwide', '', ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port', 'rj-onsen', 'rj-roadside'], JP); // (rural Japan: a kind of place found all over the country)
   const OWN = { country: '', region: 'Your own packs', city: '' };
   const packPlace = (b) => {
     const own = b && b.place, def = b && packPlaces[b.id];
@@ -3733,6 +3809,9 @@
     { id: 'rjh-com-med', name: 'Onsen Towns · commercial · medium (wooden ryokan)', biome: 'rj-onsen', use: 'commercial', density: 'medium' },
     { id: 'rjh-com-low', name: 'Onsen Towns · commercial · low (souvenir shops and bathhouses)', biome: 'rj-onsen', use: 'commercial', density: 'low' },
     { id: 'rjh-com-high', name: 'Onsen Towns · commercial · high (concrete ryokan)', biome: 'rj-onsen', use: 'commercial', density: 'high' },
+    { id: 'rjr-com-high', name: 'Regional Roadside Town · commercial · high (the bypass)', biome: 'rj-roadside', use: 'commercial', density: 'high' },
+    { id: 'rjr-com-med', name: 'Regional Roadside Town · commercial · medium (drug stores and family restaurants)', biome: 'rj-roadside', use: 'commercial', density: 'medium' },
+    { id: 'rjr-res-low', name: 'Regional Roadside Town · residential · low (siding houses)', biome: 'rj-roadside', use: 'residential', density: 'low' },
     { id: 'okc-res-estate', name: 'Okinawa Base Towns & Resort Coast · residential · estate (foreign houses)', biome: 'oki-coast', use: 'residential', density: 'estate' },
     { id: 'okc-com-low', name: 'Okinawa Base Towns & Resort Coast · commercial · low (A-sign bars)', biome: 'oki-coast', use: 'commercial', density: 'low' },
     { id: 'okc-com-high', name: 'Okinawa Base Towns & Resort Coast · commercial · high (resort hotels)', biome: 'oki-coast', use: 'commercial', density: 'high' },
@@ -3804,7 +3883,7 @@
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
     tokyoPacks: ['tky-residential', 'tky-shitamachi', 'tky-ekimae', 'tky-marunouchi', 'tky-bayside'],
     okinawaPacks: ['oki-town', 'oki-naha', 'oki-village', 'oki-coast'],
-    ruralJapanPacks: ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port', 'rj-onsen'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
+    ruralJapanPacks: ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port', 'rj-onsen', 'rj-roadside'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

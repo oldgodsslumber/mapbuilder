@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 97;
+  const VERSION = 98;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,20 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 97 -> 98: the sixth rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 5b): Regional Roadside
+    // Town, its types (siding houses with carports, the drug store, home centre and funeral hall on
+    // their car parks, the machinery dealer and industrial park), presets, the shared types it
+    // recycles taking its fills.
+    97(w) {
+      addPacks(w, MB.defaults.ruralJapanPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'rj-roadside' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
     },
     // 96 -> 97: the fifth rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 5): Onsen Towns, its
     // types (wooden ryokan with timber balconies, public bathhouses under a curved gable, souvenir
