@@ -1933,6 +1933,49 @@
     arrowCache.set(seg.id, { g, sig, out });
     return out;
   };
+  // Snow Country's snow fences (fubuki-saku, SNOW_FENCE_PACKS, a pack-id set): along the open side
+  // of a country road, the side facing the winter wind off the Japan Sea (the north-west; none
+  // where the road itself runs that way), 3 m out past the road's edge: tall steel posts every 4 m
+  // carrying louvred boards from 1.2 m up, the gap under them letting the wind sweep the road clear.
+  // Only where that side has no zone and no lot within 6 m, broken at driveways, other roads and
+  // water, and at the junctions. [{n: [nx, ny] (to the road), posts: [[x, y], ...]}] (runs of 3+ posts)
+  const SNOW_FENCE_PACKS = new Set(['rj-snow']);
+  const fenceCache = new Map();
+  F.snowFencesOn = function (seg) {
+    const t = R.type(seg);
+    if (t.service || t.ring || t.noCars || t.arcade || t.snowShed || t.rail) return [];
+    const pack = MB.zones ? MB.zones.streetPack(seg.id) : null;
+    if (!SNOW_FENCE_PACKS.has(pack)) return [];
+    const d = R.dims(seg, t), g = R.geo(seg);
+    const zs = D.list('zones').filter((z) => z.segment === seg.id);
+    const sig = version + '|' + zver + '|' + D.list('lots').length + '|' + D.list(R.SEGS).length + '|' + zs.map((z) => z.side).join(',');
+    const c = fenceCache.get(seg.id);
+    if (c && c.g === g && c.sig === sig) return c.out;
+    const out = [];
+    // the windward side: its outward normal toward the north-west
+    const mid = G.polyAt(g.poly, g.cum, g.len / 2), nw = [-Math.SQRT1_2, Math.SQRT1_2], dt = -mid.ty * nw[0] + mid.tx * nw[1];
+    const side = dt > 0.35 ? 1 : dt < -0.35 ? -1 : 0;
+    if (side && !zs.some((z) => z.side === side) && g.len > 40) {
+      const off = d.roadway / 2 + (d.sidewalk || 0) + (d.verge || 0) + 3;
+      const t0 = V.roadTrim(seg, seg.from, g.len) + 8, t1 = g.len - (V.roadTrim(seg, seg.to, g.len) + 8);
+      const cuts = F.cutsOn(seg.id), lots = D.list('lots'), segs = D.list(R.SEGS).filter((o) => o.id !== seg.id);
+      const lb = lots.map((l) => ({ l, bb: G.bbox(l.polygon) }));
+      const near = (x, y) => lb.some(({ l, bb }) => x > bb[0] - 6 && x < bb[2] + 6 && y > bb[1] - 6 && y < bb[3] + 6 && (G.pointInPoly(l.polygon, x, y) || G.nearestOnPoly([...l.polygon, l.polygon[0]], x, y).d < 6));
+      const onRoad = (x, y) => segs.some((o) => { const og = R.geo(o), bb = og.bbox; if (x < bb[0] - 15 || x > bb[2] + 15 || y < bb[1] - 15 || y > bb[3] + 15) return false; return G.nearestOnPoly(og.poly, x, y).d < R.dims(o).total / 2 + 3; });
+      const wet = (x, y) => (MB.treegen && MB.treegen.wet ? MB.treegen.wet(x, y) : false);
+      let run = [];
+      const flush = () => { if (run.length >= 3) out.push({ n: run.n, posts: run.slice() }); run = []; };
+      for (let s = t0; s <= t1; s += 4) {
+        const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * side, ny = p.tx * side, x = p.x + nx * off, y = p.y + ny * off;
+        if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 4) || near(x, y) || onRoad(x, y) || wet(x, y)) { flush(); continue; }
+        if (!run.length) run.n = [-nx, -ny];
+        run.push([x, y]);
+      }
+      flush();
+    }
+    fenceCache.set(seg.id, { g, sig, out });
+    return out;
+  };
   // American street furniture (US_CLOSE_DETAIL_PLAN.md phase B): what stands on a sidewalk in any
   // pack that is not Japanese. [{k, x, y, nx, ny, s, side, i}], (nx, ny) pointing from the piece
   // to the road. k:

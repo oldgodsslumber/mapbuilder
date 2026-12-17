@@ -15867,6 +15867,8 @@
       if (Fu.roadFixturesOn && !lowDetail) for (const o of Fu.roadFixturesOn(seg)) if (inTile(o.x, o.y)) roadFixtureGeo(solid, o, walkAt(o.x, o.y));
       // Snow Country's arrow poles (furniture.js arrowPolesOn): red-and-white, an arrow over the road's edge
       if (Fu.arrowPolesOn) for (const o of Fu.arrowPolesOn(seg)) if (inTile(o.x, o.y)) arrowPoleGeo(solid, o, walkAt(o.x, o.y));
+      // Snow Country's snow fences (furniture.js snowFencesOn): louvred boards on tall posts
+      if (Fu.snowFencesOn) for (const run of Fu.snowFencesOn(seg)) snowFenceGeo(solid, run);
       const poles = Fu.polesOn(seg);
       if (!poles.length) continue;
       for (const p of poles) {
@@ -16087,6 +16089,31 @@
   // reaching over the lane.
   // An arrow pole (yabane): a slim steel pole banded red and white, an arm out over the road's edge
   // and a red-and-white arrow hanging from it, pointing down at the edge under the snow
+  // A snow fence run (furniture.js snowFencesOn): an H-section post every 4 m, 4.6 m tall, a raking
+  // strut behind each down to the field; between them five louvred boards from 1.2 m up, each tipped
+  // to throw the wind down on to the road; a cap rail along the top
+  function snowFenceGeo(geo, run) {
+    const steel = col(0x7a8086), board = col(0xa8aeb4), n = run.n, H = 4.6, ang = Math.atan2(n[0], n[1]);
+    const P = run.posts, zs = P.map((p) => meshGroundAt(p[0], p[1]));
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i];
+      if (!inTile(p[0], p[1])) continue;
+      geo.box(p[0], zs[i] + H / 2 - 0.2, -p[1], 0.075, H / 2 + 0.2, 0.06, Math.atan2(-n[1], n[0]), steel); // the post
+      if (!lowDetail) { const f = [p[0] - n[0] * 1.6, p[1] - n[1] * 1.6], fz = meshGroundAt(f[0], f[1]); beam(geo, [p[0] - n[0] * 0.06, p[1] - n[1] * 0.06, zs[i] + H * 0.6], [f[0], f[1], fz - 0.1], 0.06, 0.06, steel); } // its strut
+      if (i + 1 >= P.length) continue;
+      const q = P[i + 1], za = zs[i], zb = zs[i + 1];
+      for (let k = 0; k < 5; k++) {
+        const h = 1.2 + k * 0.66;
+        // a board, tipped 30 degrees down toward the road: a thin slab offset a little roadward
+        const a = [p[0] + n[0] * 0.08, p[1] + n[1] * 0.08], b = [q[0] + n[0] * 0.08, q[1] + n[1] * 0.08];
+        const lo = 0.17, A = w3(a[0], a[1], za + h), B2 = w3(b[0], b[1], zb + h), C = w3(b[0] + n[0] * lo, b[1] + n[1] * lo, zb + h - 0.3), Dq = w3(a[0] + n[0] * lo, a[1] + n[1] * lo, za + h - 0.3);
+        geo.quad(A, B2, C, Dq, board);
+        geo.quad(A, Dq, C, B2, shadeRgb(board, 0.8));
+      }
+      beam(geo, [p[0], p[1], za + H - 0.05], [q[0], q[1], zb + H - 0.05], 0.1, 0.08, steel); // the cap rail
+    }
+    void ang;
+  }
   function arrowPoleGeo(geo, o, z) {
     const red = col('#c8322a'), white = col('#f0f0ec'), ang = Math.atan2(-o.ny, o.nx), H = o.h || 4.2;
     for (let zz = 0, j = 0; zz < H; zz += 0.5, j++) geo.box(o.x, z + zz + 0.25, -o.y, 0.035, 0.25, 0.035, ang, j % 2 ? white : red);
