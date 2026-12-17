@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 85;
+  const VERSION = 92;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -192,6 +192,105 @@
     // 80 -> 81: New York's lamps (US_PACK_DETAIL_AUDIT.md): bishop's crooks down the brownstone
     // streets, the city's steel cobra-head poles in Manhattan, where both had wooden poles and wires
     // 81 -> 82: the brownstone streets' sidewalks are bluestone slate flags
+    // 85 -> 86: the Desert Southwest's and the Las Vegas Valley's yards are desert yards (biome.garden
+    // 'desert', garden.js desertYard): decomposed granite, river rock, boulders and desert plants
+    85(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes)) return;
+      for (const id of ['desert-southwest', 'lv-valley']) { const b = lib.biomes.find((x) => x.id === id); if (b && b.garden == null) b.garden = 'desert'; }
+    },
+    // 86 -> 87: the Strip and downtown's houses get desert yards too (and their business lots the
+    // shade canopies over the stalls), like the valley's; the casino halls stand on parking lots of
+    // their own (type.parking: furniture.js F.pad, the pylon by the street), and so do the chapels (the
+    // heart sign at the corner)
+    // 87 -> 88: the shared commercial and office kit (COMMERCIAL_KIT_PLAN.md): the per-pack copies of
+    // the big box, the office park, the medical office, the interchange tower, the corporate campus
+    // and the interstate hotel become one shared type each (type.kit: it reads its regional pack's walls
+    // and flora); the Valley's strip center becomes the small strip, and the Valley gets plazas and a
+    // mall. Buildings keep their lots and sizes, under the shared type's id.
+    87(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const rep = MB.defaults.kitReplaces, d = MB.defaults.styleLibrary();
+      const olds = lib.buildingTypes.filter((t) => rep[t.id]);
+      const known = (f) => !f.biome || !Array.isArray(lib.biomes) || lib.biomes.some((b) => b.id === f.biome);
+      for (const o of olds) {
+        const nid = rep[o.id];
+        let t = lib.buildingTypes.find((x) => x.id === nid);
+        if (!t) {
+          const dt = d.buildingTypes.find((x) => x.id === nid);
+          if (!dt) continue;
+          t = Object.assign({}, dt, { fills: (dt.fills || []).filter(known) });
+          lib.buildingTypes.push(t);
+        }
+        t.kit = true;
+        lib.buildingTypes.splice(lib.buildingTypes.indexOf(o), 1);
+      }
+      for (const id of ['sub-small-strip', 'sub-plaza', 'sub-mall']) { const t = lib.buildingTypes.find((x) => x.id === id); if (t) t.kit = true; }
+      // the buildings (and anything else naming an old type) take the shared type's id
+      for (const k of Object.keys(w)) {
+        if (k === 'styleLibrary' || k === 'meta' || w[k] == null || typeof w[k] !== 'object') continue;
+        let j = JSON.stringify(w[k]);
+        const was = j;
+        for (const [o, n] of Object.entries(rep)) j = j.split('"' + o + '"').join('"' + n + '"');
+        if (j !== was) w[k] = JSON.parse(j);
+      }
+      if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 91 -> 92: Northeast Colonial's gas lamps and brick sidewalks, and the dense downtown's steel
+    // cobra-head poles (US_PACK_DETAIL_AUDIT.md). A pack given lamps by hand keeps them.
+    91(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes)) return;
+      const d = MB.defaults.styleLibrary();
+      for (const id of ['northeast-colonial', 'dense-downtown']) {
+        const b = lib.biomes.find((x) => x.id === id), db = d.biomes.find((x) => x.id === id);
+        if (!b || !db || b.streetLamps != null) continue;
+        b.streetLamps = db.streetLamps;
+        if (db.sidewalks && b.sidewalks == null) b.sidewalks = db.sidewalks;
+      }
+    },
+    // 90 -> 91: San Francisco plants its own street trees (REGION_PACK_GUIDE.md 8a): the Brisbane box,
+    // Victorian box, New Zealand Christmas tree and red flowering gum with the plane, ficus and ginkgo,
+    // in place of the park trees (Monterey cypress, eucalyptus) and the queen palm. A pack whose
+    // trees were changed by hand keeps them.
+    90(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes)) return;
+      const d = MB.defaults.styleLibrary();
+      for (const id of ['sf-rows', 'sf-downtown']) {
+        const b = lib.biomes.find((x) => x.id === id), db = d.biomes.find((x) => x.id === id);
+        if (!b || !db) continue;
+        const j = JSON.stringify(b.treeSpecies || '');
+        if (j.includes('monterey-cypress') && !j.includes('brisbane-box')) b.treeSpecies = JSON.parse(JSON.stringify(db.treeSpecies));
+        // (sf-rows' front gardens: the fog belt's plants behind an iron railing)
+        if (db.garden && b.garden == null) b.garden = db.garden;
+        if (db.frontFence && b.frontFence == null) b.frontFence = JSON.parse(JSON.stringify(db.frontFence));
+      }
+    },
+    // 89 -> 90: Jackson's hitching rails along the town square's kerbs (biome.hitchRails, furniture.js
+    // streetProps) and the log ranch gates over the valley lots' driveways (biome.ranchGate, garden.js)
+    89(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes)) return;
+      const t = lib.biomes.find((x) => x.id === 'jh-town'), v = lib.biomes.find((x) => x.id === 'jh-valley');
+      if (t && t.hitchRails == null) t.hitchRails = true;
+      if (v && v.ranchGate == null) v.ranchGate = true;
+    },
+    // 88 -> 89: Jackson's yards are mountain yards (biome.garden 'mountain', garden.js): buck-and-rail
+    // and split-rail fences, no hedges or pickets, sagebrush, juniper, wildflowers and boulders
+    88(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.biomes)) return;
+      for (const id of ['jh-town', 'jh-valley', 'jh-village']) { const b = lib.biomes.find((x) => x.id === id); if (b && b.garden == null) b.garden = 'mountain'; }
+    },
+    86(w) {
+      const lib = w.styleLibrary;
+      if (!lib) return;
+      const b = Array.isArray(lib.biomes) && lib.biomes.find((x) => x.id === 'lv-strip');
+      if (b && b.garden == null) b.garden = 'desert';
+      for (const id of ['lvs-casino-podium', 'lvv-locals-casino', 'lvs-wedding-chapel']) { const t = Array.isArray(lib.buildingTypes) && lib.buildingTypes.find((x) => x.id === id); if (t && t.parking == null) t.parking = true; }
+    },
     // 84 -> 85: LA's dingbats park their cars in a row of bays tucked under the front (type.tuckUnder),
     // on the ground (no foundation), a narrow stoop at the door beside them, no front balconies; the
     // Craftsman bungalows' porches (type.craftsmanPorch) get knee walls and tapered columns on piers

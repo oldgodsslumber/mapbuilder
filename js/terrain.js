@@ -1879,10 +1879,29 @@
       p = profileOf(R.geo(seg).poly, 0, sharedGround(seg), R.dims(seg).total / 2, roadEnds(seg));
       const lv = R.type(seg).levee;
       if (lv && lv.height > 0) p = leveeOf(seg, p, lv.height);
+      p = sunk(seg, p);
       grade.profiles.set(seg.id, p);
     }
     return p;
   };
+  // A street with sidewalks runs ROAD_SINK below the ground beside it, so the curb stands up from
+  // the road and the sidewalk's top (0.17 over the road) lies level with the lawns, drives and front
+  // walks behind it, as on a real street. Each sample keeps how far it sank (`sink`: the grading
+  // lays the ground that much above the road, view3d cuts the ground away over the street). Near a
+  // junction with a road that has no sidewalk it comes back up to the ground over SINK_EASE metres,
+  // so the two meet at one height. A street with no sidewalk stays on the ground.
+  const ROAD_SINK = 0.15, SINK_EASE = 10;
+  Tn.ROAD_SINK = ROAD_SINK;
+  Tn.curbed = (seg) => R.dims(seg).sidewalk > 0;
+  function sunk(seg, p) {
+    if (!Tn.curbed(seg)) return p;
+    const flush = (nodeId) => R.segsAt(nodeId).some((o) => o.id !== seg.id && !Tn.curbed(o));
+    const fa = flush(seg.from), fb = flush(seg.to), len = p[p.length - 1].s || 1;
+    return p.map((q) => {
+      const k = ROAD_SINK * (fa ? smooth(q.s / SINK_EASE) : 1) * (fb ? smooth((len - q.s) / SINK_EASE) : 1);
+      return Object.assign({}, q, { z: q.z - k, sink: k });
+    });
+  }
   // A levee (road type `levee: {height, slope}`, New Orleans): its crest rides `height` above the
   // ground all along, and where it meets a road that is not levee it ramps down to it (1 in 8).
   // The banks are the corridor's shoulder (regrade: height x slope wide).
@@ -1954,7 +1973,10 @@
           if (w < Wt[o] || (w === Wt[o] && d >= Dn[o])) continue;
           Wt[o] = w;
           Dn[o] = d;
-          Gd[o] = Hh[o] + (a.z + (b.z - a.z) * t - drop - Hh[o]) * w;
+          // (a sunk street, roadProfile: the ground lies level with its sidewalk's top, `sink` above
+          // the road; the 3D view cuts it away over the street itself)
+          const sk = (a.sink || 0) + ((b.sink || 0) - (a.sink || 0)) * t, lift = sk > 0 ? sk - drop * (1 - sk / ROAD_SINK) : -drop;
+          Gd[o] = Hh[o] + (a.z + (b.z - a.z) * t + lift - Hh[o]) * w;
         }
       }
     }
@@ -1962,6 +1984,8 @@
   // Bring the graded surface up to date. Returns the world box that changed (null = nothing).
   Tn.regrade = function () {
     if (!Tn.exists()) {
+      // (no ground to grade, but the profiles still follow the roads: where they run, how wide)
+      if (grade.stale) grade.profiles.clear();
       grade.stale = false;
       return null;
     }

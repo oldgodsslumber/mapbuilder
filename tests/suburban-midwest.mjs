@@ -126,12 +126,12 @@ const mig = await W(() => {
     lots: !!mb.lots, lamps: mb.streetLamps, retype: m.pendingRetypeBiomes, relot: !!m.pendingRelot,
   };
 });
-check('a map from before the rebuild gets the new types, lots, lamps and recycled fills, retyping only this pack', mig.version >= 54 && mig.types >= 28 && mig.gas && mig.lots && mig.lamps === 'cobra' && JSON.stringify(mig.retype) === '["suburban-midwest"]' && mig.relot, mig);
+check('a map from before the rebuild gets the new types, lots, lamps and recycled fills, retyping only this pack', mig.version >= 54 && mig.types >= 22 && /* (the shared kit took the office park, big box, tower, HQ, hotel and medical office) */ mig.gas && mig.lots && mig.lamps === 'cobra' && JSON.stringify(mig.retype) === '["suburban-midwest"]' && mig.relot, mig);
 
 await W(() => { MB.view3d.setMode('full'); });
 for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
 const views = [];
-for (const [id, name] of [['smw-ranch', 'ranch'], ['smw-split-level', 'split-level'], ['smw-two-storey', 'two-storey'], ['smw-executive-colonial', 'executive'], ['smw-foursquare', 'foursquare'], ['smw-office-park', 'office-park'], ['smw-big-box', 'big-box'], ['smw-tilt-up', 'tilt-up']]) {
+for (const [id, name] of [['smw-ranch', 'ranch'], ['smw-split-level', 'split-level'], ['smw-two-storey', 'two-storey'], ['smw-executive-colonial', 'executive'], ['smw-foursquare', 'foursquare'], ['us-office-park', 'office-park'], ['us-big-box', 'big-box'], ['smw-tilt-up', 'tilt-up']]) {
   const v = await W((id) => {
     const b = MB.doc.list('buildings').find((x) => x.buildingType === id && x.resolved && x.resolved.frontDir);
     if (!b) return null;

@@ -15,11 +15,11 @@ await rebuiltPackTest({
         if (!r) continue;
         const l = MB.doc.get('lots', b.lot);
         if (l && l.land === 'farm') { farms++; if (r.farmstead) steads++; }
-        if (b.buildingType === 'rfl-grain-elevator') { elevators++; if (r.height >= 20) tallElev++; }
+        if (b.buildingType === 'rfl-grain-elevator') { elevators++; if (Math.max(r.height, ...(r.sections || []).map((s) => (s.z || 0) + s.height)) >= 20 && r.elevator && r.elevator.bins.length >= 2) tallElev++; }
       }
       return { farms, steads, elevators, tallElev };
     });
-    return [['low industry is laid out as farms with farmsteads', o.farms >= 4 && o.steads / o.farms > 0.6, o], ['grain elevators stand 20 m and more (75% of a real one)', o.elevators >= 1 && o.tallElev === o.elevators, o]];
+    return [['low industry is laid out as farms with farmsteads', o.farms >= 4 && o.steads / o.farms > 0.6, o], ['grain elevators stand 20 m and more (75% of a real one): a row of bins, a headhouse on top', o.elevators >= 1 && o.tallElev === o.elevators, o]];
   },
   shots: [['rfl-victorian-farmhouse', 'farmhouse'], ['rfl-i-house', 'i-house'], ['rfl-manufactured-home', 'manufactured'], ['rfl-gable-front', 'gable-front'], ['rfl-main-street-block', 'main-street'], ['rfl-opera-house', 'opera-house'], ['rfl-grain-farm', 'grain-farm'], ['rfl-grain-elevator', 'elevator']],
 });

@@ -221,15 +221,25 @@
   };
   // Where driveways meet a road: [{s, side}], distance along it and which side. Street trees
   // keep clear of these.
-  let cuts = null, cutsVersion = -1, cutsStale = true;
-  F.cutsOn = function (segId) {
+  let cuts = null, mouths = null, cutsVersion = -1, cutsStale = true;
+  // (and the stretch of kerb each way in from the road spans, for the curb cut: F.mouthsOn)
+  const mouth = (seg, world, u0, u1) => {
+    const g = R.geo(seg);
+    if (!g || !g.poly || g.poly.length < 2) return;
+    const a = R.stationAt(g, ...world(u0, 0)), b = R.stationAt(g, ...world(u1, 0));
+    if (!mouths.has(seg.id)) mouths.set(seg.id, []);
+    mouths.get(seg.id).push({ s0: Math.min(a.s, b.s), s1: Math.max(a.s, b.s), side: a.side });
+  };
+  const allCuts = () => {
     if (cutsVersion !== version || cutsStale) {
       cuts = new Map();
+      mouths = new Map();
       cutsVersion = version;
       cutsStale = false;
       for (const b of D.list('buildings')) {
         const y = F.yard(b);
         if (y && y.seg) {
+          mouth(y.seg, y.world, y.gate.u0, y.gate.u1);
           // a gateway as wide as a truck turning in: keep the whole of it clear
           if (!cuts.has(y.seg.id)) cuts.set(y.seg.id, []);
           const gw = y.gate.u1 - y.gate.u0;
@@ -239,16 +249,29 @@
         const pd = F.pad(b);
         if (pd && pd.seg) {
           if (!cuts.has(pd.seg.id)) cuts.set(pd.seg.id, []);
+          for (const en of pd.entries) mouth(pd.seg, pd.world, en.u0, en.u1);
           for (const en of pd.entries) for (let o = -2.5; o <= 2.5; o += 2.5) cuts.get(pd.seg.id).push({ s: pd.s + ((en.u0 + en.u1) / 2 - pd.sU) * (pd.dir || 1) + o, side: pd.side });
+          // (and a casino's pylon or a chapel's heart: no street tree's crown through it)
+          for (const sg of pd.signs) if (sg.t === 'casino' || sg.t === 'heart') for (let o = -3; o <= 3; o += 3) cuts.get(pd.seg.id).push({ s: pd.s + (sg.u - pd.sU) * (pd.dir || 1) + o, side: pd.side });
           continue;
         }
         const d = F.dress(b);
         if (!d || !d.drive || !d.seg) continue;
         if (!cuts.has(d.seg.id)) cuts.set(d.seg.id, []);
-        cuts.get(d.seg.id).push({ s: d.s, side: d.side });
+        cuts.get(d.seg.id).push({ s: d.s, side: d.side, house: true });
+        mouth(d.seg, d.world, d.drive.u0, d.drive.u1);
       }
     }
+  };
+  F.cutsOn = function (segId) {
+    allCuts();
     return cuts.get(segId) || [];
+  };
+  // Where a drive, a yard's gateway or a pad's entrance crosses a road's sidewalk: [{s0, s1, side}],
+  // the stretch along the road at the lot line (view3d drops the kerb there: a curb cut)
+  F.mouthsOn = function (segId) {
+    allCuts();
+    return mouths.get(segId) || [];
   };
 
   // ---- industrial yards ---------------------------------------------------------------------
@@ -1044,7 +1067,14 @@
   // (a design has one only if it asks for it: design.parking, as the premade police stations,
   // fire stations and hospitals do)
   const GOOGIE = /^(lv-|la-|desert-southwest|sd-)/;
-  F.isPad = (b) => !!b && (b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))));
+  // Las Vegas casinos' pylons (pad signs t 'casino': view3d.js casinoGeo, close-props.js casinoSign):
+  // w the span between the legs, h the height range; made-up names, the screen's line
+  const CASINO_SIGN = { 'lvs-resort-tower': { w: 5.5, h: [19, 23] }, 'lvs-casino-podium': { w: 5.5, h: [17, 21] }, 'lvv-locals-casino': { w: 4.4, h: [12, 15] } };
+  const CASINO_NAMES = ['MOONSTONE', 'DESERT CROWN', 'SUNSPUR', 'VELVET ACE', 'STARCREST', 'LUCKY MESA', 'GILDED SAGE', 'ROYAL JUBILEE', 'SILVER COYOTE', 'CRYSTAL DUNES', 'TOPAZ', 'COPPER BELL'];
+  const CHAPEL_NAMES = ['EVERLOVE', 'JUNIPER HEART', 'MOONLIT VOWS', 'ROSEWOOD', 'VOWS & VELVET', 'FOREVER CANYON', 'TRUE BLUE', 'LUCKY IN LOVE'];
+  const CASINO_SHOWS = ['LIVE TONITE', 'POKER ROOM', 'BUFFET 24 HRS', 'LOOSE SLOTS', 'KENO & BINGO', 'FREE PARKING', 'BLACKJACK', 'COMEDY NITE'];
+  // (or any type with parking: true, as a Las Vegas casino hall: its sea of stalls out front)
+  F.isPad = (b) => !!b && (b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))) || !!(B.type(b.buildingType) || {}).parking);
   // the stand-out colour of a public building's sign
   const LOT_CARS = ['#f4f2ec', '#f4f2ec', '#c8ccd0', '#1e2124', '#b8202a', '#2a5aa8', '#e8c43a', '#3a7a4a', '#8a8f96', '#f0f0ea'];
   const CIVIC_SIGN = { police: '#1f3f6e', hospital: '#1d5fa6', firehouse: '#a8302a', clubhouse: '#2f5a3a' };
@@ -1090,15 +1120,82 @@
     for (const m of [cache, ycache, ccache, pcache]) m.clear();
     cutsVersion = -1;
   };
+  // A paved lot's light poles in the world (view3d buildPads draws the plain pole, close-props.js
+  // lotPole the whole one): where each stands, its height, the way its head reaches (toward the
+  // building, or both ways for an island's twin heads)
+  F.padLights = function (b, y) {
+    y = y || F.pad(b);
+    if (!y) return [];
+    return y.lights.map((L) => {
+      const p = y.world(L.u, L.v), s = Math.sign(y.wall.v - L.v) || 1, q = y.world(L.u, L.v + s), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      return { x: p[0], y: p[1], nx: (q[0] - p[0]) / l, ny: (q[1] - p[1]) / l, h: L.h || 7.5, twin: !!L.twin };
+    });
+  };
   F.pad = function (b) {
     if (!F.isPad(b)) return null;
     const c = pcache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
     const value = pad(b);
+    if (value) shadeRows(b, value);
+    if (value) routedSigns(b, value);
     pcache.set(b.id, { version: base, resolved: b.resolved, value });
     if (pcache.size > 20000) pcache.clear();
     return value;
   };
+  // Jackson's business signs (the town's sign code: no lit plastic, no tall pylons): a lot's monument
+  // or pylon becomes a routed wooden board between two log posts under a little gable, on a river-rock
+  // planter, the name cut in and painted cream (sign {t: 'routed', u, v, h, w, name, line}); the
+  // name made up from the valley's words and the business's own (never a real business)
+  const JH_SIGN_RE = /^jh-/;
+  const JH_WORDS = ['ELKHORN', 'ANTLER', 'SAGEBRUSH', 'COTTONWOOD', 'BUCKSKIN', 'WAPITI', 'LODGEPOLE', 'HAYSTACK', 'ROUNDUP', 'SADDLEBACK', 'TWO RIVERS', 'HIGH COUNTRY', 'BUCK RAIL', 'SILVER SAGE', 'ASPEN GROVE', 'BIG SKY'];
+  const JH_TRADE = { hotel: ['LODGE', 'MOTEL', 'INN', 'CABINS'], fastfood: ['BURGERS', 'DRIVE IN', 'GRILL'], donut: ['BAKERY', 'COFFEE'], gas: ['FUEL', 'GAS & GROCERY'], bank: ['BANK', 'STATE BANK'], pharmacy: ['DRUG', 'PHARMACY'], convenience: ['MARKET', 'MERCANTILE'], strip: ['TRADING POST', 'MERCANTILE'], restaurant: ['STEAKHOUSE', 'CAFE', 'SUPPER CLUB'], bigbox: ['HARDWARE', 'SUPPLY'], shack: ['SNACKS', 'ICE CREAM'] };
+  function routedSigns(b, out) {
+    if (!JH_SIGN_RE.test((b.resolved && b.resolved.biome) || '')) return;
+    const rng = U.mulberry32(B.hash('routed|' + b.id + '|' + (b.seed | 0)));
+    for (const sg of out.signs) {
+      if (sg.t !== 'monument' && sg.t !== 'pylon') continue;
+      const words = JH_TRADE[out.kind] || ['OUTFITTERS', 'COMPANY', 'SUPPLY'];
+      const pre = JH_WORDS[Math.floor(rng() * JH_WORDS.length)], word = words[Math.floor(rng() * words.length)];
+      sg.t = 'routed';
+      sg.name = pre;
+      sg.line = word;
+      sg.w = 2.8;
+      sg.h = sg.h > 3 ? 3.2 : 2.0; // (a pylon's spot gets a taller pair of posts, never a pylon)
+      sg.panels = 1;
+    }
+  }
+  // A desert pack's parking (biome.garden 'desert'): steel shade canopies over most runs of stalls,
+  // prop {t: 'shade', u, v, len, w, h, color, posts: [u]}: a deck over the row on T-frames, their
+  // posts on the stall lines between the cars at the row's middle. A run is the stalls of one row
+  // side by side; its ends stay clear of the islands' trees, and no canopy goes over a light pole.
+  const SHADE_COLORS = ['#d8d3c4', '#c9c2b0', '#2f6f73', '#d8d3c4', '#7a8a6a'];
+  function shadeRows(b, out) {
+    const bio = MB.buildings.biome && MB.buildings.biome((b.resolved && b.resolved.biome) || '');
+    if (!bio || bio.garden !== 'desert' || out.kind === 'apartments' || out.kind === 'townhomes' || !out.stalls.length) return;
+    const rng = U.mulberry32(B.hash('shade|' + b.id + '|' + (b.seed | 0)));
+    const rows = new Map();
+    for (const st of out.stalls) { const key = st.v0.toFixed(2) + '|' + st.v1.toFixed(2); (rows.get(key) || rows.set(key, []).get(key)).push(st); }
+    const color = SHADE_COLORS[Math.floor(rng() * SHADE_COLORS.length)];
+    for (const list of rows.values()) {
+      list.sort((p, q) => p.u0 - q.u0);
+      const runs = [];
+      for (const st of list) { const last = runs[runs.length - 1]; if (last && Math.abs(last[last.length - 1].u1 - st.u0) < 0.05) last.push(st); else runs.push([st]); }
+      for (let run of runs) {
+        const v0 = run[0].v0, v1 = run[0].v1, vm = (v0 + v1) / 2;
+        // (the ends clear of the islands' trees: their crowns)
+        while (run.length && (out.trees || []).some((t) => t.u > run[0].u0 - 4.2 && t.u < run[0].u1 + 0.1 && Math.abs(t.v - vm) < 7)) run = run.slice(1);
+        while (run.length && (out.trees || []).some((t) => t.u < run[run.length - 1].u1 + 4.2 && t.u > run[run.length - 1].u0 - 0.1 && Math.abs(t.v - vm) < 7)) run = run.slice(0, -1);
+        if (run.length < 5 || rng() > 0.8) continue;
+        const u0 = run[0].u0 + 0.2, u1 = run[run.length - 1].u1 - 0.2;
+        if ((out.lights || []).some((l) => l.u > u0 - 0.6 && l.u < u1 + 0.6 && l.v > v0 - 0.6 && l.v < v1 + 0.6)) continue;
+        if (out.props.some((q) => q.t !== 'car' && q.u > u0 - 0.5 && q.u < u1 + 0.5 && q.v > v0 - 0.5 && q.v < v1 + 0.5)) continue;
+        const posts = [];
+        for (let i = 1; i < run.length; i += 3) posts.push(run[i].u0);
+        if (!posts.length) continue;
+        out.props.push({ t: 'shade', u: (u0 + u1) / 2, v: vm, along: false, len: u1 - u0, w: v1 - v0 - 0.3, h: 3.1, color, posts });
+      }
+    }
+  }
   // A shopping centre's lot (buildings.js retailCenter: a strip plaza or an enclosed mall with its
   // anchors and pads): paved from side to side, a drive along the street and down the sides,
   // entries in from the street, and the parking in double rows across the lot with drive aisles
@@ -1145,7 +1242,7 @@
       out.islands.push({ u0, u1, v0, v1 });
       const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
       if (v1 - v0 > 6) out.trees.push({ u: cu, v: cv + (nIsland % 2 ? 2 : -2) });
-      if (nIsland++ % 2 === 0) out.lights.push({ u: cu, v: v1 - v0 > 6 ? cv + (nIsland % 4 < 2 ? -2.5 : 2.5) * -1 : cv, h: 10 });
+      if (nIsland++ % 2 === 0) out.lights.push({ u: cu, v: v1 - v0 > 6 ? cv + (nIsland % 4 < 2 ? -2.5 : 2.5) * -1 : cv, h: 10, twin: true });
     };
     // double rows across the lot, front to back: two rows of stalls nose to nose, then an aisle
     for (let va = strip + edge; va + 2 * sd <= lv1 - edge; va += 2 * sd + aisle) {
@@ -1280,6 +1377,10 @@
     if (kind === 'plaza' || kind === 'mall') return center(b, lot, len, world, local, ext);
     if (kind === 'apartments' || kind === 'townhomes') return homesLot(b, lot, len, world, local, ext);
     const rng = U.mulberry32(B.hash('pad|' + b.id + '|' + (b.seed | 0)));
+    // a Las Vegas casino's pylon by the street (CASINO_SIGN): on a hotel's drop-off island, or a
+    // hall's between its two entries, the stalls kept off it (taken, below)
+    const csn = CASINO_SIGN[b.buildingType], crng = U.mulberry32(B.hash('casino|' + b.id + '|' + (b.seed | 0)));
+    const casinoSign = (cu, v) => ({ t: 'casino', u: cu, v, w: csn.w, h: csn.h[0] + crng() * (csn.h[1] - csn.h[0]), seed: Math.floor(crng() * 1e6), name: CASINO_NAMES[Math.floor(crng() * CASINO_NAMES.length)], show: CASINO_SHOWS[Math.floor(crng() * CASINO_SHOWS.length)] });
     const any = (l) => l[Math.floor(rng() * l.length)];
     const lu0 = Math.max(le.u0, 0) + 0.6, lu1 = Math.min(le.u1, len) - 0.6, lv1 = le.v1 - 0.8, strip = 1.8;
     const out = { world, local, kind, brand: CIVIC_SIGN[kind] || B.brand(b), strip, loop: null, paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], wall: { v: be.v0, u0: be.u0, u1: be.u1, v1: be.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
@@ -1314,8 +1415,9 @@
       const isl = out.loop.island;
       if (isl) {
         const mu = (isl.u0 + isl.u1) / 2;
-        out.signs.push({ t: 'monument', u: mu, v: strip + 1.1, h: 1.6, panels: 1 });
-        if (isl.v1 - isl.v0 > 4.5) for (const o of [-1.6, 0, 1.6]) prop('flag', mu + o, isl.v1 - 1.2, false, 0.2, 0.2, 8.5 + (o === 0 ? 0.8 : 0), o === 0 ? out.brand : o < 0 ? '#2f4566' : '#e8e8e4');
+        const big = csn && isl.u1 - isl.u0 > 3.4 && isl.v1 - isl.v0 > csn.w + 1.6;
+        out.signs.push(big ? casinoSign(mu, strip + 0.3) : { t: 'monument', u: mu, v: strip + 1.1, h: 1.6, panels: 1 });
+        if (isl.v1 - isl.v0 > (big ? csn.w + 5 : 4.5)) for (const o of [-1.6, 0, 1.6]) prop('flag', mu + o, isl.v1 - 1.2, false, 0.2, 0.2, 8.5 + (o === 0 ? 0.8 : 0), o === 0 ? out.brand : o < 0 ? '#2f4566' : '#e8e8e4');
       }
     } else if (kind === 'firehouse') {
       // a fire station's apron runs straight out from its engine doors to the street, kerb cut the width of it
@@ -1334,6 +1436,13 @@
     const taken = [];
     const hit = (u0, u1, v0, v1) => taken.some((r) => u0 < r.u1 + 0.3 && u1 > r.u0 - 0.3 && v0 < r.v1 + 0.3 && v1 > r.v0 - 0.3);
     if (out.lane) taken.push({ u0: out.lane.u - out.lane.w / 2, u1: out.lane.u + out.lane.w / 2, v0: out.lane.v0, v1: out.lane.v1 });
+    if (csn && kind !== 'hotel' && W >= 30) {
+      const cu = (lu0 + lu1) / 2, v = strip - 1.4;
+      if (!out.entries.some((en) => en.u0 < cu + 2 && en.u1 > cu - 2) && be.v0 - v > csn.w + 6) {
+        out.signs.push(casinoSign(cu, v));
+        taken.push({ u0: cu - 1.2, u1: cu + 1.2, v0: 0, v1: v + csn.w + 1.5 });
+      }
+    }
     // a restaurant's patio: a paved, railed terrace against the wider side wall from the front
     // corner back, its tables (each under an umbrella 2.5 m across) 3.2 m or more apart; parking down that
     // side only if an aisle and a row still fit beside it
@@ -1461,11 +1570,14 @@
     // (the Southwest and the West Coast's motels and drive-ins: a tall mid-century sign of their own,
     // view3d.js googieSign and close-props.js googie; style 'arrow', 'star' or 'board')
     const gPack = GOOGIE.test((b.resolved && b.resolved.biome) || '');
-    const googie = gPack && (kind === 'hotel' || ((kind === 'fastfood' || kind === 'donut' || kind === 'shack') && rng() < 0.6));
+    const casinoUp = out.signs.some((sg) => sg.t === 'casino');
+    const googie = !casinoUp && gPack && (kind === 'hotel' || ((kind === 'fastfood' || kind === 'donut' || kind === 'shack') && rng() < 0.6));
     if (googie) out.signs.push({ t: 'googie', u: su + (su < (lu0 + lu1) / 2 ? 1.8 : -1.8), v: 0, h: kind === 'hotel' ? 10 + rng() * 3 : 7.5 + rng() * 2, style: ['arrow', 'star', 'board'][Math.floor(rng() * 3)], hotel: kind === 'hotel', seed: Math.floor(rng() * 1e6) });
     if (kind === 'hotel' && !out.signs.length) out.signs.push({ t: 'monument', u: (lu0 + lu1) / 2, v: 0.9, h: 1.6, panels: 1 });
     const tall = kind === 'fastfood' || kind === 'donut' || kind === 'gas' || kind === 'strip';
-    if (kind !== 'hotel' && !googie) out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'donut' ? 6 + rng() * 2 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
+    // (a Las Vegas wedding chapel's: a neon heart over a board on two posts, facing the street)
+    if (b.buildingType === 'lvs-wedding-chapel' && !casinoUp) out.signs.push({ t: 'heart', u: su + (su < (lu0 + lu1) / 2 ? 0.4 : -0.4), v: 0.9, h: 5.2 + crng() * 0.8, seed: Math.floor(crng() * 1e6), name: CHAPEL_NAMES[Math.floor(crng() * CHAPEL_NAMES.length)] });
+    else if (kind !== 'hotel' && !googie && !casinoUp) out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'donut' ? 6 + rng() * 2 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
     // lights: at the front corners of the lot, and one at the back
     out.lights.push({ u: lu0 + 0.5, v: strip + 0.4, h: 7.5 }, { u: lu1 - 0.5, v: strip + 0.4, h: 7.5 });
     if (lv1 - be.v1 > 3) out.lights.push({ u: out.lane && out.lane.side === 'lo' ? lu1 - 0.5 : lu0 + 0.5, v: lv1 - 0.4, h: 7.5 });
@@ -1642,7 +1754,10 @@
   //   'newsbox'  a cluster of two to four boxes at one corner of a shopping side (n, seed: their
   //              colours), their fronts to the sidewalk;
   //   'mailbox'  a blue collection box at the other corner of some shopping sides;
-  //   'meter'    parking meters every 6.5 m along the kerb of a shopping side with parking.
+  //   'meter'    parking meters every 6.5 m along the kerb of a shopping side with parking;
+  //   'postbox'  a house's own mailbox on a post at the kerb beside its drive, in the packs whose
+  //              mail comes to the kerb (KERB_MAIL; style, seed: its look: 'wood', 'steel', 'rural',
+  //              or in the Midwest some 'lamp', a lamp post with the box on its arm).
   // Nothing in a driveway, at a utility pole, a lamp post or a street tree, on a bridge, under a
   // monorail station or on another road's carriageway.
   const propCache = new Map();
@@ -1673,10 +1788,51 @@
     propCache.set(seg.id, { g, t, sig, out });
     return out;
   };
+  // The fixtures in a kerbed street's roadway (REGION_PACK_GUIDE.md 8b): a storm drain inlet in the
+  // gutter at each end of the block on both sides (its grate in the gutter, its throat in the kerb),
+  // off any curb cut, and a manhole cover down the middle of a lane every 40-60 m.
+  // [{k: 'drain' | 'manhole', x, y, nx, ny (to the kerb), tx, ty}]
+  const fixCache = new Map();
+  F.roadFixturesOn = function (seg) {
+    const t = R.type(seg);
+    if (t.service || t.ring || t.surface === 'dirt' || t.noCars || t.arcade) return [];
+    const d = R.dims(seg, t);
+    if (!(d.sidewalk > 0 || d.verge > 0) || d.roadway < 5) return [];
+    const g = R.geo(seg), sig = version + '|' + d.roadway;
+    const c = fixCache.get(seg.id);
+    if (c && c.g === g && c.sig === sig) return c.out;
+    const out = [], kerb = d.roadway / 2, rng = U.mulberry32(B.hash('road-fixtures|' + seg.id));
+    // (past the corner's curb return: the corner props' start, plus a little)
+    const t0 = V.roadTrim(seg, seg.from, g.len) + 4.5, t1 = g.len - (V.roadTrim(seg, seg.to, g.len) + 4.5);
+    if (t1 - t0 > 6) {
+      const cuts = F.cutsOn(seg.id);
+      const at = (s, side, off) => { const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * side, ny = p.tx * side; return { x: p.x + nx * off, y: p.y + ny * off, nx, ny, tx: p.tx, ty: p.ty }; };
+      for (const side of [1, -1]) for (const [s0, dir] of [[t0, 1], [t1, -1]]) {
+        let s = s0;
+        while (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 3) && Math.abs(s - s0) < 12) s += dir * 0.8;
+        if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 3)) continue;
+        out.push(Object.assign({ k: 'drain', s, side }, at(s, side, kerb - 0.32)));
+      }
+      const lanes = Math.max(1, Math.round(d.roadway / 3.4)), lw = d.roadway / lanes;
+      for (let s = t0 + 12 + rng() * 15; s < t1 - 8; s += 40 + rng() * 20) {
+        const li = Math.floor(rng() * lanes), off = -kerb + lw * (li + 0.5);
+        out.push(Object.assign({ k: 'manhole', s, side: 1, rot: rng() * Math.PI }, at(s, 1, off)));
+      }
+    }
+    fixCache.set(seg.id, { g, sig, out });
+    return out;
+  };
   // a hydrant's paint by city: [body, bonnet and caps] (red with a white top, nationwide)
   const HYDRANT = [[/^nyc-/, 0x8f9498, 0x2c3a2e], [/^sf-/, 0xe8e4d8, 0x3a6ab8], [/^(la-|sd-|lv-|hnl-|desert-)/, 0xe0b62a, 0xe0b62a], [/^chi-/, 0xc23a2c, 0xe0b62a], [/^dc-/, 0xc23a2c, 0xa8aaa6]];
+  // snow country (Jackson): a marker rod on every hydrant so the plough finds it, and bear-proof cans
+  const SNOW_RE = /^jh-/;
+  const BIKE_RE = /^(pacific-northwest|dense-downtown|sf-|chi-|bos-|dc-)/; // (packs with bike racks on the shopping walks)
+  const PLANTER_RE = /^(dense-downtown|dc-downtown|dc-federal)/; // (packs with planters on the wide walks)
+  // where the mail carrier drives the route and each house has its own box at the kerb (the older
+  // cities' houses take it through a slot in the door or a box on the porch)
+  const KERB_MAIL = /^(suburban-midwest|southern-gulf|desert-southwest|pacific-northwest|coastal-new-england|northeast-colonial|lv-valley|jh-valley|jh-village|rural-)/;
   function streetProps(seg, t, d, g, zs, packId) {
-    const hyd = (HYDRANT.find(([re]) => re.test(packId)) || [0, 0xc0302a, 0xece8e0]).slice(1);
+    const hyd = (HYDRANT.find(([re]) => re.test(packId)) || [0, 0xc0302a, 0xece8e0]).slice(1), snow = SNOW_RE.test(packId), hitchRails = !!(B.biome(packId) || {}).hitchRails;
     const t0 = V.roadTrim(seg, seg.from, g.len) + 3.5, t1 = g.len - (V.roadTrim(seg, seg.to, g.len) + 3.5);
     if (t1 - t0 < 4) return [];
     const rng = U.mulberry32(B.hash('street-props|' + seg.id));
@@ -1723,19 +1879,59 @@
     const side0 = rng() < 0.5 ? 1 : -1, nH = Math.max(1, Math.round((t1 - t0) / 100));
     for (let i = 0; i < nH; i++) {
       const s = nH === 1 ? t0 + 1.5 : t0 + 1.5 + ((t1 - t0 - 3) * i) / (nH - 1);
-      slide('hydrant', s, i % 2 ? -side0 : side0, hydOff, 0.3, i === nH - 1 && nH > 1 ? -1 : 1, 12, { body: hyd[0], cap: hyd[1] });
+      slide('hydrant', s, i % 2 ? -side0 : side0, hydOff, 0.3, i === nH - 1 && nH > 1 ? -1 : 1, 12, snow ? { body: hyd[0], cap: hyd[1], flag: true } : { body: hyd[0], cap: hyd[1] });
+    }
+    // each house's mailbox on its post at the kerb, just past the far side of its drive's curb cut
+    // (or the near side, if that is taken), its door to the road
+    if (KERB_MAIL.test(packId)) {
+      const mo = F.mouthsOn(seg.id), r = 0.28, off = kerb + (d.verge > 0 ? Math.min(0.45, d.verge * 0.4) : 0.4);
+      for (const c of cuts) {
+        if (!c.house) continue;
+        const m = mo.find((q) => q.side === c.side && q.s0 - 0.1 <= c.s && q.s1 + 0.1 >= c.s);
+        const hi = Math.max(m ? m.s1 + 0.6 + r : 0, c.s + 2.5 + r), lo = Math.min(m ? m.s0 - 0.6 - r : Infinity, c.s - 2.5 - r);
+        const h = B.hash('postbox|' + seg.id + '|' + Math.round(c.s * 10));
+        const extra = { seed: h, style: /^(rural-|jh-)/.test(packId) ? 'rural' : /^suburban-midwest/.test(packId) && (h >> 5) % 4 === 0 ? 'lamp' : (h >> 3) % 3 === 0 ? 'steel' : 'wood' };
+        if (!place('postbox', (h & 1 ? hi : lo), c.side, off, r, extra)) place('postbox', (h & 1 ? lo : hi), c.side, off, r, extra);
+      }
     }
     for (const side of [1, -1]) {
       if (!shopSide(side)) continue;
       // a can at each corner
-      slide('trash', t0 + 0.6, side, binOff, 0.33, 1, 10);
-      slide('trash', t1 - 0.6, side, binOff, 0.33, -1, 10);
+      slide('trash', t0 + 0.6, side, binOff, snow ? 0.5 : 0.33, 1, 10, snow ? { bear: true } : null);
+      slide('trash', t1 - 0.6, side, binOff, snow ? 0.5 : 0.33, -1, 10, snow ? { bear: true } : null);
       // the newspaper boxes at one corner, the mailbox at the other
       const lo = rng() < 0.5, n = 2 + Math.floor(rng() * 3);
       // (at the other corner if this one is crowded)
       const nseed = Math.floor(rng() * 1e6);
       if (t1 - t0 > 16 && !slide('newsbox', lo ? t0 + 3.2 : t1 - 3.2, side, binOff + 0.05, 0.3 + n * 0.27, lo ? 1 : -1, 14, { n, seed: nseed })) slide('newsbox', lo ? t1 - 3.2 : t0 + 3.2, side, binOff + 0.05, 0.3 + n * 0.27, lo ? -1 : 1, 14, { n, seed: nseed });
       if (t1 - t0 > 24 && rng() < 0.6) slide('mailbox', lo ? t1 - 3.4 : t0 + 3.4, side, binOff, 0.36, lo ? -1 : 1, 8);
+      // a bus stop on a wide shopping street, one side of the block or the other: the stop's sign on
+      // its pole at the kerb and a glass shelter with a bench behind it, open to the kerb (it stands
+      // on the walk's kerb half, its back to the shops; one where the walk is wide enough)
+      if (d.roadway >= 10 && t1 - t0 > 40 && (B.hash('bus|' + seg.id) + (side > 0 ? 0 : 1)) % 2 === 0) {
+        const shelter = d.sidewalk >= 3.0;
+        slide('busstop', t1 - 12, side, walkIn + (shelter ? 0.95 : 0.4), shelter ? 1.7 : 0.4, -1, 10, { shelter, route: 1 + (B.hash('route|' + seg.id) % 89) });
+      }
+      // a bench on the walk mid-block (REGION_PACK_GUIDE.md 8b: it faces the walk and the shops,
+      // its back to the kerb)
+      if (t1 - t0 > 30 && rng() < 0.7) slide('bench', (t0 + t1) / 2 + (rng() - 0.5) * 8, side, walkIn + 0.55, 1.0, rng() < 0.5 ? 1 : -1, 10, null);
+      // a hitching rail along the kerb every block or so (biome.hitchRails: Jackson's town square),
+      // set before the meters so they make room for it
+      if (hitchRails && t1 - t0 > 14) for (let s = t0 + 8 + rng() * 4; s < t1 - 6; s += 22 + rng() * 10) slide('hitch', s, side, kerb + 0.6, 1.5, 1, 4, null);
+      // a ski rack on the walk in the ski village (Jackson's village), one a block: an A-frame of
+      // timber with skis leaned both sides
+      if (/^jh-village/.test(packId) && t1 - t0 > 20 && rng() < 0.85) slide('skirack', t0 + (t1 - t0) * (0.3 + rng() * 0.4), side, walkIn + 0.65, 1.4, rng() < 0.5 ? 1 : -1, 10, { seed: Math.floor(rng() * 1e6) });
+      // a bike rack on the walk (the Northwest's, the downtowns'): three steel staples square to
+      // the kerb, one block in two or so
+      if (BIKE_RE.test(packId) && d.sidewalk >= 1.8 && t1 - t0 > 24 && rng() < 0.6) slide('bikerack', t0 + (t1 - t0) * (0.2 + rng() * 0.6), side, walkIn + d.sidewalk / 2, 1.3, rng() < 0.5 ? 1 : -1, 10, { n: 2 + Math.floor(rng() * 3), seed: Math.floor(rng() * 1e6) });
+      // planters on the wide downtown walks (the generic downtown's precast troughs, DC's round
+      // stone bowls on the avenues and the security planters before the federal fronts): on the
+      // kerb half of a walk 2.4 m or wider with no grass verge, one every 16-20 m or so
+      if (PLANTER_RE.test(packId) && d.sidewalk >= 2.4 && d.verge < 0.5 && t1 - t0 > 26 && rng() < 0.75) {
+        const style = /^dc-federal/.test(packId) ? 'security' : /^dc-/.test(packId) ? 'bowl' : 'trough', pseed = Math.floor(rng() * 1e6);
+        let i = 0;
+        for (let s = t0 + 7 + rng() * 4; s < t1 - 7 && i < 4; s += 16 + rng() * 5, i++) slide('planter', s, side, walkIn + 0.7, style === 'bowl' ? 0.6 : 1.0, rng() < 0.5 ? 1 : -1, 5, { style, seed: pseed + i * 17 });
+      }
       // meters along the kerb where cars park on this side
       // (both sides: with parking down one only, which side it is turns on the way traffic keeps)
       if (d.parkSides === 2 && d.parkStyle === 'parallel' && t1 - t0 > 20) {
@@ -1787,12 +1983,15 @@
   //    head, blade, letter}      a signal pole (style 'mast' | 'nyc' | 'post');
   //   {k: 'tspan', x, y, a, b (the two poles), heads: [{x, y, fx, fy}], pole, head}  a span wire
   //    over the junction between two wooden poles at opposite corners, a head to each approach;
-  //   {k: 'stop', x, y, tx, ty (the face's way), nx, ny, allway, names: [] | [a, b], blade, letter}.
+  //   {k: 'stop', x, y, tx, ty (the face's way), nx, ny, allway, names: [] | [a, b], blade, letter};
+  //   {k: 'finger', x, y, boards: [{dx, dy (the way it points), name, mi}]}  a New England fingerpost.
   // A signal or stop pole stands at the kerb on the right of the traffic it serves: a signal at the
   // far side of the junction (over the lanes leaving it), a stop sign at the near side.
   const SIG_STYLE = [[/^nyc-/, 'nyc'], [/^(la-|sd-|lv-|hnl-|desert-|pacific-)/, 'mast'], [/^(southern-gulf|nola-|suburban-midwest|rural-|chi-bungalow)/, 'span']];
   // paint: [pole, head housing, blade, blade lettering]
   const SIG_PAINT = [[/^jh-/, 0x4a3a2c, 0x2a2c2e, 0x5a3e28, 0xf0e8d8], [/^(bos-|dc-|northeast-colonial|coastal-|classic-)/, 0x1e2022, 0x1e2022, 0x1f5a3a, 0xf4f2ea], [/^nyc-/, 0x6a6e70, 0x2a2c2e, 0x1f6a3e, 0xf4f2ea], [/^(southern-gulf|nola-|suburban-midwest|rural-|chi-bungalow)/, 0x5a4a3a, 0xd8b02a, 0x1f6a3e, 0xf4f2ea]];
+  const FINGER_RE = /^(coastal-new-england|northeast-colonial)/;
+  const FINGER_A = ['ASH', 'BIRCH', 'FOX', 'HAWK', 'HOLLY', 'RED', 'STONE', 'WILLOW', 'OAK', 'BRIAR', 'ELM', 'HEMLOCK'], FINGER_B = ['FIELD', 'BURY', 'BROOK', 'HAVEN', 'MERE', 'WICK', 'FORD', 'LEIGH', 'COMB', 'HOLLOW'];
   const SIG_DEFAULT = [0x8a8e92, 0x2a2c2e, 0x1f6a3e, 0xf4f2ea];
   const BOS_BLADE = [0x1f4a8a, 0xf4f2ea];
   const roadRank = (seg) => {
@@ -1950,6 +2149,32 @@
         const names = named ? [] : [F.signName(a.seg), F.signName(across(a).seg)];
         named = true;
         out.push({ k: 'stop', node: nd.id, seg: S.seg.id, x: S.x, y: S.y, tx: -S.v[0], ty: -S.v[1], nx: -S.right[0], ny: -S.right[1], allway: control === 'allway' ? arms.length : 0, names, blade: bladeK, letter: letterK, post: /^(jh-valley|rural-)/.test(pid) ? 'wood' : 'steel', r: 0.25 });
+      }
+    }
+    // a flashing yellow beacon on a span wire over a farm town's main crossroads (US_PACK_DETAIL_AUDIT.md
+    // rural): where a bigger road crosses with stop signs, one beacon hung over the middle from two
+    // wooden poles at opposite corners
+    if (/^rural-/.test(pid) && control !== 'signal' && hi >= 1 && arms.length >= 4) {
+      for (const p of arms) {
+        const q = p.partner || arms.find((x) => x !== p && Math.abs(x.dir[0] * p.dir[0] + x.dir[1] * p.dir[1]) < 0.5);
+        if (!q) continue;
+        const A = spot(p, true, 1.6, 0.3), Bp = A && spot(q, true, 1.6, 0.3);
+        if (!A || !Bp) continue;
+        out.push({ k: 'tspan', node: nd.id, seg: p.seg.id, x: A.x, y: A.y, a: [A.x, A.y], b: [Bp.x, Bp.y], heads: [{ x: (A.x + Bp.x) / 2, y: (A.y + Bp.y) / 2, fx: p.dir[0], fy: p.dir[1] }], beacon: true, pole: 0x5a4a3a, head: 0xd8b02a, r: 0.25 });
+        out.push({ k: 'tspan-pole', node: nd.id, seg: q.seg.id, x: Bp.x, y: Bp.y, pole: 0x5a4a3a, r: 0.25 });
+        break;
+      }
+    }
+    // a white wooden fingerpost at some New England village crossroads (US_PACK_DETAIL_AUDIT.md):
+    // one at a corner, a board pointing down each street to a made-up town, with its miles
+    if (FINGER_RE.test(pid) && control !== 'signal' && (B.hash('finger|' + Math.round(nd.x) + ',' + Math.round(nd.y)) >>> 0) % 5 < 3) {
+      for (const a of arms) {
+        const S = spot(a, true, 2.6, 0.5);
+        if (!S) continue;
+        const h = B.hash('finger-n|' + Math.round(nd.x) + ',' + Math.round(nd.y)) >>> 0;
+        const boards = arms.slice(0, 4).map((b, i) => ({ dx: b.dir[0], dy: b.dir[1], name: FINGER_A[(h >>> (i * 3)) % FINGER_A.length] + FINGER_B[(h >>> (i * 4 + 2)) % FINGER_B.length], mi: 1 + ((h >>> (i * 5 + 1)) % 14) }));
+        out.push({ k: 'finger', node: nd.id, seg: S.seg.id, x: S.x + S.right[0] * 0.3, y: S.y + S.right[1] * 0.3, tx: S.v[0], ty: S.v[1], nx: S.right[0], ny: S.right[1], boards, r: 0.5 });
+        break;
       }
     }
     // a newsstand on some of Manhattan's avenue corners: a green steel kiosk at the kerb a few metres

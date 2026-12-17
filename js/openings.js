@@ -196,6 +196,7 @@
         box(m, F, -0.19, 0.11, mv - 0.035, mv + 0.035, D0, D0 + 0.01, hw);
         box(m, F, -0.17, 0.09, mv - 0.012, mv + 0.012, D0 + 0.01, D0 + 0.014, BLACK);
       }
+      if (!pair && w.storm) stormDoor(m, w, F, fy);
       return;
     }
     if (r > 1.95 && r < 2.1) {
@@ -216,6 +217,28 @@
       knob(m, F, 0, fy(0.7), 0.025, D0, D0 + 0.015, NICKEL, 8);
       box(m, F, -W / 2, W / 2, fy(0), fy(0.035), D0, D0 + 0.02, BLACK);
     }
+  }
+
+  // A storm door hung on the casing's face over a front door (view3d w.storm: 1 white, 2 almond,
+  // 3 black, 4 bronze aluminium): a full-view frame, its glass left clear so the door shows
+  // through, a solid kick panel at the foot, a push bar across the middle, a lever handle on the
+  // knob side
+  const STORM_K = [null, [0.86, 0.86, 0.84], [0.8, 0.74, 0.62], [0.05, 0.05, 0.055], [0.24, 0.17, 0.11]];
+  function stormDoor(m, w, F, fy) {
+    const k = STORM_K[w.storm] || STORM_K[1], W = w.w, Hh = w.h / 2;
+    const u0 = -W / 2 - 0.06, u1 = W / 2 + 0.06, v0 = -Hh + 0.012, v1 = Hh + 0.05, d0 = DG + 0.048, d1 = DG + 0.078;
+    box(m, F, u0, u0 + 0.065, v0, v1, d0, d1, k); // the stiles
+    box(m, F, u1 - 0.065, u1, v0, v1, d0, d1, k);
+    box(m, F, u0 + 0.065, u1 - 0.065, v1 - 0.075, v1, d0, d1, k); // the head rail
+    box(m, F, u0 + 0.065, u1 - 0.065, v0, v0 + 0.24, d0, d1 - 0.008, shade(k, 0.96)); // the kick panel
+    box(m, F, u0 + 0.065, u1 - 0.065, fy(0.93), fy(0.99), d0, d1, k); // the push bar
+    box(m, F, u0 + 0.065, u1 - 0.065, v1 - 0.12, v1 - 0.075, d0 - 0.004, d0 + 0.012, shade(k, 0.9)); // the expander under the head
+    box(m, F, u0 + 0.02, u0 + 0.045, v0 + 0.25, v1 - 0.1, d1, d1 + 0.006, shade(k, 0.85)); // the hinge rail
+    // the handle: a back plate and a lever on the knob side
+    const hu = u1 - 0.035, hv = fy(1.05);
+    box(m, F, hu - 0.018, hu + 0.018, hv - 0.09, hv + 0.06, d1, d1 + 0.012, k === STORM_K[3] ? ALU : BLACK);
+    box(m, F, hu - 0.11, hu, hv - 0.012, hv + 0.012, d1 + 0.012, d1 + 0.04, k === STORM_K[3] ? ALU : BLACK);
+    knob(m, F, hu - 0.02, hv + 0.03, 0.008, d1 + 0.012, d1 + 0.024, ALU, 6);
   }
 
   // What a shop sticks on its glass (US_PACK_DETAIL_AUDIT.md shared 3): on the door the hours card
@@ -300,9 +323,12 @@
     const W = w.w, Hh = w.h / 2, trim = w.frame;
     if (w.pn && w.pn[2] > 3.5) return slidingWindow(m, w, F);
     // the sill under the frame, standing out from the wall, and a cap over it
-    box(m, F, -W / 2 - FR - 0.06, W / 2 + FR + 0.06, -Hh - FR - 0.05, -Hh - FR + 0.005, 0, 0.12, shade(trim, 0.96));
-    box(m, F, -W / 2 - FR - 0.04, W / 2 + FR + 0.04, Hh + FR - 0.01, Hh + FR + 0.06, 0, 0.085, trim);
-    box(m, F, -W / 2 - FR - 0.06, W / 2 + FR + 0.06, Hh + FR + 0.06, Hh + FR + 0.08, 0, 0.1, shade(trim, 1.05));
+    // (not where the wall's own trim already has them: view3d windowTrim sets trimSill / trimHead)
+    if (!w.trimSill) box(m, F, -W / 2 - FR - 0.06, W / 2 + FR + 0.06, -Hh - FR - 0.05, -Hh - FR + 0.005, 0, 0.12, shade(trim, 0.96));
+    if (!w.trimHead) {
+      box(m, F, -W / 2 - FR - 0.04, W / 2 + FR + 0.04, Hh + FR - 0.01, Hh + FR + 0.06, 0, 0.085, trim);
+      box(m, F, -W / 2 - FR - 0.06, W / 2 + FR + 0.06, Hh + FR + 0.06, Hh + FR + 0.08, 0, 0.1, shade(trim, 1.05));
+    }
     // the frame round the glass: stiles and rails a little proud of the pane
     ring(m, F, -W / 2, W / 2, -Hh, Hh, 0.05, DG, DG + 0.03, trim);
     // as painted (view3d windowDetail): a sash's meeting rail, and glazing bars

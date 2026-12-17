@@ -194,6 +194,39 @@
   // A hay barn or Christmas tree farm is already a barn by the road: it gets the farmhouse and silo only.
   const HOUSE_PAINT = ['#f2efe6', '#f2efe6', '#ece3c8', '#e6dcb2', '#dfe3e2', '#d9c98f'];
   const BARN_PAINT = ['#8a2f26', '#8a2f26', '#7a2a22', '#a0392c', '#8a8378', '#6f6a60'];
+  // A concrete grain elevator (type.elevator: the farm town's co-op by the tracks): the type's
+  // block becomes the low drive-through base, 6 m, where the trucks tip their loads; a row of round
+  // concrete bins stands along it on the ground, as tall as the type's floor height, and a gabled
+  // headhouse rides the bins' tops over the middle one. (view3d elevatorLetters paints the town's
+  // name down one end bin and CO-OP down the other.) r.elevator: the bins' centres and radius.
+  function grainElevator(r, lot, fp, type, seed) {
+    const f = B.frontFrame(lot);
+    if (!f) return;
+    const e = f.ext(fp.polygon), W = e.u1 - e.u0, D = e.v1 - e.v0, H = +r.height > 0 ? +r.height : (+r.floors || 1) * (+r.floorHeight || +type.floorHeight || 22);
+    const R = Math.min(5, D / 2 - 0.3), gap = 0.25, n = Math.floor((W + gap) / (2 * R + gap));
+    if (R < 2.5 || n < 2) return;
+    const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
+    const vc = (e.v0 + e.v1) / 2, u0 = (e.u0 + e.u1) / 2 - ((n - 1) * (2 * R + gap)) / 2, bins = [], secs = [], concrete = '#cdc8bb';
+    for (let i = 0; i < n; i++) {
+      const cu = u0 + i * (2 * R + gap), ring = [];
+      for (let k = 0; k < 16; k++) ring.push(f.world(cu + Math.cos((k / 16) * 2 * Math.PI) * R, vc + Math.sin((k / 16) * 2 * Math.PI) * R));
+      const poly = ccwRing(P.round(ring));
+      bins.push({ c: f.world(cu, vc), r: R });
+      secs.push({ id: 'elev-bin-' + i, name: 'Bin', footprint: poly, z: 0, floors: 1, floorHeight: H, height: Math.round(H * 10) / 10, roof: 'flat', ridge: null, roofSpan: 0, roofParts: null, look: 'block', wallMaterial: 'concrete', wallColor: concrete, windowStyle: 'small-punched', facades: poly.map(() => ({ windows: 0, spacing: 4, door: null })), features: [] });
+    }
+    // the headhouse: over the middle bin (or between the middle two), lapping the bins either side
+    const hu = (e.u0 + e.u1) / 2, hw = Math.min(W / 2 - 1, R * 1.6), hd = R * 0.85;
+    const hp = ccwRing(P.round([f.world(hu - hw, vc - hd), f.world(hu + hw, vc - hd), f.world(hu + hw, vc + hd), f.world(hu - hw, vc + hd)]));
+    const head = { id: 'elev-head', name: 'Headhouse', footprint: hp, z: Math.round(H * 100) / 100, floors: 2, floorHeight: 3.4, ridge: null, roofSpan: 0, roofParts: null, look: 'block', wallMaterial: 'corrugated-metal', wallColor: '#b9bcbe', roofColor: '#8b8e94', windowStyle: 'small-punched', facades: hp.map(() => ({ windows: 1, spacing: 5, door: null })), features: [] };
+    head.height = Math.round(head.floors * head.floorHeight * 10) / 10;
+    const pf = B.framed(hp, 0), pl = B.roofPlan(pf);
+    head.roof = pl && pl.kind !== 'tent' && pl.kind !== 'skin' ? 'gable' : 'flat';
+    if (!B.flatRoof(head.roof)) roofOn(head, pl, hp, head.roof, pf);
+    secs.push(head);
+    r.floors = 1; r.floorHeight = 6; r.height = 6;
+    r.sections = (r.sections || []).concat(secs);
+    r.elevator = { bins, top: H };
+  }
   function farmstead(r, lot, fp, type, seed) {
     r.farmstead = null;
     if (!lot || lot.land !== 'farm') return;
@@ -1543,6 +1576,14 @@
     return { kind: 'tent' };
   };
 
+  // the walls a kit type (COMMERCIAL_KIT_PLAN.md) builds in, in one regional pack
+  const KIT_NEUTRAL = ['concrete', 'glass', 'metal-panel'];
+  const kitWalls = (type, biome) => {
+    // (a regional wall weighs as much as the pack leans on it: the Southwest's stucco 5, its brick veneer 1.5)
+    const bw = biome.wallMaterials || [], top = Math.max(1, ...bw.map((o) => o.w || 1)), wOf = (v) => (bw.find((o) => o.v === v) || {}).w;
+    return (type.wallMaterials || []).filter((v) => KIT_NEUTRAL.includes(v) || wOf(v)).map((v) => ({ v, w: wOf(v) ? 1 + (4 * wOf(v)) / top : 1 }));
+  };
+  B.kitWalls = kitWalls;
   B.resolve = function (b) {
     const lot = D.get(LOTS, b.lot);
     if (!lot) return null;
@@ -1762,6 +1803,10 @@
     }
     if (scale !== 1) (r.scale = scale), (r.height = Math.round(r.height * scale * 10) / 10);
     r.wallMaterial = has('wallMaterial') ? ov.wallMaterial : B.pick(B.rng(seed, 'wallMaterial'), design || !B.character(type) || !(type.wallMaterials || []).length ? options(biome.wallMaterials, design ? null : type.wallMaterials, GLOBAL.wallMaterial)
+      // a kit building (type.kit: a big box, an office park, COMMERCIAL_KIT_PLAN.md): the plain commercial
+      // walls (concrete, glass, metal panel) anywhere, the regional ones (stucco, brick veneer...) only
+      // where its regional pack builds in them, leaning to those
+      : type.kit && kitWalls(type, biome).length ? kitWalls(type, biome)
       // a shop, a warehouse, a school: any wall its type allows, leaning to the ones the biome builds in
       : type.wallMaterials.map((v) => ({ v, w: (biome.wallMaterials || []).some((o) => o.v === v) ? 2 : 1 })));
     // Brick, stone and log walls come in their own colours; everything else is painted from the biome's palette.
@@ -2038,7 +2083,8 @@
       // (a movie palace has its marquee and blade instead, view3d.js: no columns, no cupola)
       const movie = /movie|theat/.test(type.id || '');
       if (!movie) feats.push('portico');
-      if (fr() < 0.7 && !movie) feats.push('cupola');
+      // (a Las Vegas wedding chapel always has its steeple, view3d.js; a casino hall none)
+      if ((fr() < 0.7 || type.id === 'lvs-wedding-chapel') && !movie && !/casino/.test(type.id || '')) feats.push('cupola');
     }
     r.features = design ? (design.features || []).filter((x) => !(x === 'chimney' && B.flatRoof(roof))) : feats;
     r.frontDir = fp ? [Math.round(-fp.frame.v[0] * 1000) / 1000, Math.round(-fp.frame.v[1] * 1000) / 1000] : null; // the way the front door faces
@@ -2085,6 +2131,7 @@
       if (secs.length) r.sections = secs;
     }
     if (!design && !custom && fp && B.FARMS.includes(ch)) farmstead(r, lot, fp, type, seed);
+    if (!design && !custom && fp && type.elevator) grainElevator(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'plaza' || ch === 'mall')) retailCenter(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'apartments' || ch === 'townhomes')) homesComplex(r, lot, fp, type, seed);
     return r;

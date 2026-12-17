@@ -404,7 +404,9 @@
       done.add(key);
       return true;
     };
-    const pitch = o.ryukyu ? 0.3 : 0.265, course = o.ryukyu ? 0.27 : 0.235, sc = o.scale || 1; // (sc: a temple's big ridges)
+    // (the far roof's sheet paints the same lines and courses, view3d paint.kawara / 'ryukyu-tile': 21 or
+    // 24 lines to its 6.4 m tile, 12 or 14 courses to its 3.2 m row, from the face's eave corner A)
+    const pitch = o.ryukyu ? 6.4 / 21 : 6.4 / 24, course = o.ryukyu ? 3.2 / 12 : 3.2 / 14, sc = o.scale || 1; // (sc: a temple's big ridges)
     for (const [A, B, C, D] of o.faces) {
       const e = sub(D, A), W = Math.hypot(e[0], e[1], e[2]);
       if (W < 0.4) continue;

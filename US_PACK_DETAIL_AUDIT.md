@@ -156,11 +156,12 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
 - **`dc-downtown`**
   - The flat 130 ft height-limit skyline is right.
   - Close level: ornate street lamps on the wide avenues, and planters with bollards at the
-    federal-style frontages.
+    federal-style frontages. *(Planters: round cast-stone bowls on the wide walks, built 2026-12-17.)*
   - Corners: `post` signals.
 - **`dc-federal`**
   - The monumental stone buildings are blank at street level. They need bronze doors, stone
     steps with cheek walls, a flagpole on each building's front, and security bollards.
+    *(Bronze doors in a limestone surround up a granite flight with cheek walls: built 2026-12-17. The flagpoles and bollards already existed.)*
 
 ## Chicago
 
@@ -337,6 +338,10 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
   siding under a broad cap, tapered columns (yard box `taper`) on clinker-brick or river-stone
   piers. Rafter tails are not built.
 - Block numbers on every `la-` blade (the Chicago grid blade, `GRIDS`, 1000 to the mile).
+- Cobra-head street lights (every `post: 'cobra'` pole, not only LA's): the plain post folds away
+  up close and a detailed one takes its place: a base with bolt covers, a round tapered shaft with a
+  handhole, a curved arm, a clamp, a rounded shell head with a lens rim, and a photocell. It is the
+  same height and reach as the plain one.
 
 ## San Francisco
 
@@ -350,6 +355,174 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
   - The towers are good. Street level needs the brass "Path of Gold" lamp on Market-type
     avenues.
   - Corners: `post` signals.
+
+**Re-evaluated 2026-12-16: resolution, textures and normal maps** (the user's request: "audit the
+assets for the high res, textures and normal maps"). Shots: `tests/out/review/sf-*.png` (pack
+review) and `tests/out/sfm-*.png`. The `sfm-*` shots are close-ups of every wall and roof material
+the two packs build, plus bays, cornices, stairs, bases and tower feet, at 2-7 m in Better GFX.
+
+What the packs build (a 4-area test map): sf-rows walls are wood siding 244, stucco 87,
+brick 54, shingle 18; roofs are membrane on 344 of 404 (flat), then asphalt shingle, clay tile,
+slate. sf-downtown walls are brick 53, concrete 28, stone 19, glass 7, terra-cotta 7, granite 4;
+every roof is membrane.
+
+*Wrong, fix first:*
+1. **Stone bases are river rock.** Every `type.stoneBase` draws the `fieldstone` row (view3d
+   walls, `stoneN`). Since the Jackson pass that row is domed river rock. So SF's glass towers,
+   department stores, hotels, Beaux-Arts offices and Nob Hill apartments stand on cobbles, and so
+   does every other pack's stone-based type. A city base should be dressed granite (or limestone);
+   fieldstone/river rock only where the pack asks (Jackson's, a mountain pack's).
+2. **Queen Anne shingle reads as cinder block.** The `shingle` row shows as grey rectangles in
+   courses, with no butt shadow or stagger at 2 m (`sfm-rows-shingle`). San Francisco's shingle
+   walls want staggered cedar shingles, and fish-scale (half-round butts) in gables and bay panels.
+
+*Resolution and relief (the sheet and the shader):*
+3. **Wood siding** (244 buildings, the pack's face): the laps read, but the knots are dark flecks
+   scattered like dirt, and on pastel paint they look like grime (`sfm-bay-cornice`). Painted
+   siding should show the paint: knots only as faint bumps under it, a crisp shadow under each lap
+   (a deeper lap step in the normal map), and fine brush grain. Bare-wood grain stays for stained
+   wood (Jackson). It wants a painted-wood variant of the WOOD table: low tone, relief kept.
+4. **Concrete foundations and garage bases** (most rows sit on one): big smooth panels with a
+   seam every ~1.2 m and a few dots, blurry at 2 m (`sfm-rows-shingle`, `sfm-stairs`). They want
+   board-formed concrete: faint horizontal board lines with grain, tie-hole dots in a grid, and
+   the surfaces' concrete texture (sand grain, pores) at full strength.
+5. **Ashlar foundations** (the Italianate rows' grey block plinths, the rows' stucco plinths):
+   blocks about 0.6 m with flat faces and dark joints, cartoon-like. They want rock-faced blocks
+   (a pitched face) or tooled faces, thinner joints and stone grain.
+6. **Downtown stone and granite** (the crowned towers, the department store): the same flat grey
+   blocks with dark grout. They read as CMU (`sfm-dt-stone`, `sfm-dt-granite`). Granite wants a
+   speckle (feldspar/mica flecks in tone), polished vs flamed faces, tight joints, and rustication
+   (deep V joints) on the base floors. Sandstone/limestone wants a warm grain with bedding lines.
+7. **Terra-cotta** (the Edwardian hotels): flat tan blocks. San Francisco's is glazed cream
+   terra-cotta: a slight sheen, crazing, and units with moulded edges. At minimum it needs the
+   glaze (a specular lift in the shader for that row) and pillowed unit edges in the normal map.
+8. **Board-formed vs cast concrete downtown** (the parking garage): the pores are large regular
+   dots. Bug holes should be small and few; the spandrels want form-tie dots and a
+   panel seam.
+9. **Membrane roofs** (344 + every downtown roof): flat colour, no texture. Real flat roofs show
+   seams every ~1 m (lapped sheets), ponding stains, gravel ballast on some, the parapet's
+   coping cap, drains and walk pads. Most of what a viewer sees from SF's hills is these roofs.
+10. **Glass curtain walls**: flat panes with a sky tint; no spandrel panels between floors, no
+    mullion caps, no reflection variety (every pane the same). They want a spandrel band per
+    floor (fritted or opaque glass), pane-to-pane tint and flatness variation (the faint warp
+    that makes towers read as real), and mullion caps in relief.
+
+*Missing geometry (the San Francisco look; the textures above alone won't give it):*
+11. **Victorian cornices** are plain boxes (`sfm-bay-cornice`). The Italianate rows want paired
+    scroll brackets under a deep cornice, a frieze panel and dentils; the Stick rows square
+    brackets; the bays a cornice of their own.
+12. **Window surrounds**: plain flat casings. They want hoods: Italianate segmental or pedimented
+    hoods on brackets, Stick flat hoods with incised boards, Queen Anne spindles at the gable.
+13. **Bay panels**: the panels under each bay window are bare siding. They want recessed panels
+    or fish-scale shingle.
+14. **Front stairs**: plain grey boxes, smooth (`sfm-stairs`). SF stairs are wood or terrazzo
+    with nosings, a newel post and a turned balustrade (the closed ones stucco with a cap).
+15. **Quoins and corner boards**: Italianate rows have wood quoins, Stick rows corner boards
+    with chamfers. There are none.
+
+*Fine as they are:* brick (rows and downtown: crisp courses, relief), stucco (a good fine
+grain), the asphalt and concrete street surfaces, the hydrant's blue bonnet, the bay geometry.
+
+*Proposed order:* 1 and 2 (bugs), then 3-4 (the most surface on screen), 9 (the roofs from the
+hills), 6-7 and 10 (downtown), then the geometry 11-15 as a Victorian trim kit, its parts reusable
+by NOLA's and Boston's rows.
+
+**Built 2026-12-16 (items 1-9; shots `sfm-*` from the scratch script, not in the suite):**
+- Stone bases: a city `stoneBase` is dressed granite (the `granite` row). River-rock
+  `fieldstone` stays only where the pack's garden is `mountain` (Jackson).
+- Shingle: a new `cedar` painter for the `shingle` row. It lays staggered cedar shingles in 13 cm
+  courses, each with fibres, a keyway, a butt lip and a shadow band, and fish-scale rounds on
+  courses 3-7 of each storey. Its relief comes from the same seed.
+- Painted siding: the WOOD shader's grain now follows the paint's darkness (`woodAmp`), so pale
+  paint carries almost none. The `wood-siding` painter keeps the knots out of the tone: faint
+  streaks, and a lip, shadow and fade on every 16 cm lap.
+- Foundations: two new sheet rows, `formed-concrete` and `ashlar-base` (view3d FOUND).
+  - `formed-concrete`: 15 cm board courses a shade apart, grain streaks, a grout lip at each
+    joint. No tie holes: the user pointed out a house foundation does not show them (they read as dark pits), so they came out of this row and the plain `concrete` row.
+  - `ashlar-base`: rock-faced granite. Each block swells inside a dressed margin, with lit
+    arrises and salt-and-pepper grain.
+- Downtown: the `stone` row gets a fine grain and tooling strokes. `granite` gets mica and
+  feldspar flecks. `terra-cotta` gets glaze crazing and a soot line under each unit. `concrete`
+  pours each form panel a shade apart, with small, faint bugholes.
+- Membrane roofs: geometry on every flat roof except mud, Okinawan and terrace roofs
+  (`membraneRoof`).
+  - Welded seams every 3 m, laid along the roof's longest edge.
+  - A patch or two of newer membrane.
+  - Drains: one per 200 m², each a damp sump round a cast ring with a domed strainer.
+- Shop windows (the user: "the windows look like they're sitting too low"): storefront glass
+  started 0.35 m over the floor, nearly on the sidewalk behind a 0.3 m plinth. It now starts at
+  `STORE_SILL` = 0.55 m, and its height is capped to fit the storey.
+- Found on the way: on a sunk street, the walker's and placed objects' ground was still the old
+  ground height. Scooters stood 12 cm over the road and could not climb the curb.
+  `meshGroundAt` now returns the roadway inside a curbed street's curbs (`sunkAt`, 32 m buckets).
+
+**Built 2026-12-16 (item 10 and the Victorian trim kit, items 11-15; `tests/sf-trim.mjs`, shots
+`gfx-sftrim-*`):**
+- Curtain walls: each building's panes sit in slim mullions (dark bronze, black or clear
+  anodized; frame 9 cm, not the 22 cm painted frame). Each pane mirrors the sky a little tilted and
+  a shade apart in tint (shader `tint` term on h3, h4, h6). The `glass` wall row is now a spandrel:
+  panels a shade apart, a fine frit, mullion caps every 1.6 m and a lit transom at each floor.
+- The kit (view3d `VICTORIAN` maps type ids to a kit; New Orleans' and Boston's rows can join by
+  id):
+  - Italianate: bracketed hoods, with a pediment on about half the windows; a frieze, dentils and
+    paired scroll brackets under the cornice; wood quoins up the front corners.
+  - Stick: flat hoods over an incised board, square grooved brackets, wide chamfered corner boards.
+  - Queen Anne: flat hoods and corner boards.
+  - Edwardian: modillions over a dentil row.
+  - Every kit but the Edwardian: a raised panel under each street-facing window, bays included.
+  - Stoops (`victorianStair`): a nosing on every tread, a capped newel at the top and foot each
+    side, and a handrail down each side on balusters.
+  - Brackets and dentils skip the bay (a section's footprint), the frieze stops above the top
+    floor's hoods, and quoins skip any opening.
+
+**Stoop landings (2026-12-16; the user: "those stair landings have no railings, is that how
+they're made?"):** no. A front stoop's landing 0.75 m or more up now gets a rail along both sides
+back to the wall and a newel post at each front corner; the flight's rails run on from those posts.
+Its underside is a trim-framed lattice skirt, not open posts (yard.js `highStoop`, view3d
+`V3.stoopRail`). Not on New York areaway stoops (their own iron rails) or Chicago brick cheek-wall
+stoops.
+
+**Re-evaluated 2026-12-16: model resolution (the geometry, not the textures).** Items 1-10 above
+were surfaces. The user meant the models themselves. What the close level (within about 80 m,
+CLOSE_DETAIL_PLAN.md) already rebuilds: trees, plants, doors, window sills and head caps, glazing
+bars, furniture, street details. The building shells get nothing extra at any distance:
+- G1. **Windows sit on the wall, not in it.** Every window is an instanced flat plane: the frame
+  4 cm proud of a flat wall, the glass 7 cm proud, so the glass is in front of the frame and
+  nothing is recessed. A real sash sits about 10 cm back inside its casing. Fix: make the instanced
+  window shape a casing ring with jamb sides and the glass set back behind it. It is one shared
+  instanced shape, so every window on the map gains depth for little cost.
+- G2. **Mouldings are stacked boxes.** Cornices, belt courses, water tables, sills, hoods and
+  the new frieze are rectangles. Fix: a `moulding()` helper that sweeps a profile (crown, ogee,
+  cove, bead) along a ring or a run, used for cornices and window heads, at the close level at
+  least.
+- G3. **Round things are faceted.** 8-sided cylinders in 24 places, 6-sided in 13; columns are
+  14-20-sided lathes. Fix: double the sides and smooth the normals at the close level.
+- G4. **Posts, newels and balusters are square boxes.** Victorian porch columns, newels and
+  balusters are turned. Fix: lathe profiles at the close level.
+- G5. **Bays have no cornice of their own** (audit item 11, not built) and no colonettes at the
+  angled corners. Fix: both.
+- G6. **Roof edges are thin boxes**: fascia and rake boards with no crown moulding, no shingle
+  courses at the eaves, a box for a ridge cap. Fix: a crown at the eaves and stepped courses along
+  the near edge, at the close level.
+- G7. **Curbs and step edges are hard 90° corners.** Fix: a rounded or chamfered curb top.
+Not here: trees and vehicles come from packs; siding laps are fine as normal maps behind the
+corner boards.
+
+*Proposed order:* G1 (largest visible gain, everywhere), G2, G5, G4, G3, G6, G7.
+
+*Built 2026-12-16 (G1-G7):* G1 a casing ring with jambs round every sided-wall window
+(`casingMesh`, one instanced shape; the glass reads 13 cm back). G2 `moulding()` sweeps a profile
+round a mitred ring: full cornices are a bed moulding, cove, soffit and ogee crown. G5 turned
+colonettes up each canted bay corner (`bayColonettes`; bays already took the flat-roof cornice).
+G4 the Victorian stoop's rails, balusters and newels fold away near the camera and close-props.js
+`vicStair` turns them. G3 `Geo.sn`: smooth normals on every cyl/lathe of 8+ sides (no stripes).
+G6 a crown on the fascias, a thick roofing edge, shingle butts up the eaves, ridge and hip caps
+(`roofCaps`). G7 the kerb's top edge rounded over 3 cm.
+*Street objects (same day):* hydrant, can and meter at higher segment counts; kerbside house
+mailboxes on posts by each drive (furniture.js 'postbox', KERB_MAIL packs; close-props `postbox`).
+Street-tree pits were never seen (0.7 m under the trunk's flare): now 0.9-1.5 m, and a pit tree's
+close model narrows so its flare stays in the earth; the back-yard fence's cut steps behind any
+yard tree on it. Still to do: storm drains at the kerbs, manholes, benches and bus stops.
 
 ## San Diego
 
@@ -375,6 +548,34 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
     yards with agave and barrel cactus.
   - Corners: `mast` signals.
 
+### Las Vegas re-evaluation (December 2026)
+
+Shared with the Desert Southwest (reused as is):
+
+- Desert yards (`biome.garden 'desert'`) on the Strip's side streets too, not just the valley
+  (migration 86 → 87). This brings shade canopies over its parking.
+- Swamp coolers on the Strip's block ranches, duplexes and fourplexes (`COOLERS`).
+- Stucco chimneys (`DESERT_CHIMNEY_RE` now takes `lvs-`).
+
+Vegas's own:
+
+1. Casino pylons by the street at the resort towers, podiums and locals casinos (pad sign
+   `t 'casino'`). Each has two clad legs with chaser bulbs, a video screen showing a sunset and the
+   line of the day, a name cabinet with bulbs and the made-up name in neon, a gold stepped crown
+   and a spire. The halls get a parking lot of their own (`type.parking`), and street and lot
+   trees keep clear of the pylon.
+2. Downtown casinos wear the movie palace's marquee and blade, wider and gold-trimmed, with the
+   games and the buffet on the boards. The generic hotel roof sign now carries the name in
+   channel letters in every pack: the casino's own name downtown, HOTEL elsewhere.
+3. Wedding chapels have a white steeple with a louvred belfry in place of the pyramid cupola,
+   always present. Out front there is a small parking lot with a neon heart sign (made-up name,
+   WEDDINGS, OPEN 24 HRS).
+4. Pawn shops have bars over the front windows and a roof sign: PAWN in neon, the line under it,
+   and three gold balls on a bracket.
+5. Casino halls lose the civic cupola.
+
+Built (2026-12-16): all of the above, `tests/lv-detail.mjs`.
+
 ## Honolulu
 
 - **`hnl-waikiki`**
@@ -383,7 +584,7 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
     name).
 - **`hnl-neighborhoods`**
   - The plantation houses on posts: lattice skirts.
-  - Missing: slippers by the door. Jalousie windows (louvred glass) on the older houses.
+  - ~~Slippers by the door~~ (built 2026-12-17). Jalousie windows (louvred glass) on the older houses.
   - Corners: `mast` signals.
 
 ## Desert Southwest (`desert-southwest`)
@@ -393,26 +594,85 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
   - Block walls with caps along the arterials.
   - Rock yards with agave and barrel cactus in front of the houses (shown as grass and dirt
     now).
-  - Misting systems under the strip canopies.
+  - ~~Misting systems under the strip canopies.~~ Built 2026-12-17.
   - Covered parking (shade carports) in the lots.
 - Corners: `mast` signals.
+
+**Re-evaluated 2026-12-16 (shots `tests/out/review/desert-southwest*.png`):**
+
+The strip malls, the mast signals and the block walls out back read right. Up close, the yards
+and the adobe don't: a Phoenix or Tucson street reads as a desert street because of its front
+yards, and those are now bare dirt with the Midwest's green cone shrubs.
+
+1. Desert front yards (`biome.garden: 'desert'`, garden.js) replace lawn beds and green shrubs:
+   - decomposed granite across the front, in pieces round the walk and the drive;
+   - a dry wash of river rock;
+   - two or three boulders;
+   - agave, barrel cactus, prickly pear, yucca, ocotillo, and lantana mounds in flower;
+   - a saguaro on the roomier lots.
+   They all reuse the garden prop pipeline (new prop kinds, drawn in view3d's garden loop). The
+   close level adds the barrel and saguaro ribs, the agave's leaf tips and the paddles' pads.
+2. Pueblo Revival and Sonoran adobe (`dsw-pueblo-revival`, `dsw-sonoran-row`,
+   `dsw-casita-duplex`, `dsw-adobe-office`):
+   - vigas: round beam ends out through the wall under the parapet;
+   - canales through the parapet (reuse spanishFront's);
+   - the parapet's top softened (a rounded cap);
+   - a rounded kiva chimney.
+   - Territorial (`dsw-adobe-office`): brick coping along the parapet and white trim heads over
+     the windows.
+3. Stucco chimneys: in this pack, a stucco stack in the wall colour with a tile cap, not red
+   brick.
+4. Swamp coolers: on the older ranches (`dsw-block-ranch`, about half the tile ranches), a
+   louvred evaporative cooler box on the roof with its duct down; on flat roofs, a packaged unit.
+5. Parking shade: steel shade canopies over rows in the big-box and strip lots; misting rings
+   under the strip canopies (close level).
+6. Later: grass-free parkways (gravel strips at the curb, not lawn).
+
+**Built 2026-12-16 (items 1–5; `tests/dsw-detail.mjs`, shots `gfx-dswd-*`):**
+- Desert yards (`biome.garden: 'desert'` on `desert-southwest` and `lv-valley`, migration 86,
+  garden.js `desertYard`). Out front:
+  - decomposed granite (`dg` or `dg-rose`) in pieces round the walk, the drive and the bicycles;
+  - on about half, a dry wash of river rock, its bed and cobbles, with boulders at its ends;
+  - agaves, barrel cactus clumps and lantana in flower along the house;
+  - out in the yard a prickly pear (pads on pads, some with fruit), a yucca, an ocotillo (red
+    tips in spring) or more boulders;
+  - a ribbed saguaro with arms on the roomier fronts.
+  Out back, a few of the same along the back wall. No lawn beds, green shrubs, hedges or pickets:
+  the estates' walls are block, stone or iron. All are drawn whole at the middle level (ribs,
+  leaves, pads), so there is no separate close version.
+- Adobe (`puebloFront`):
+  - vigas along the front and sides of the Pueblo Revival houses and casitas, clear of windows
+    and porch roofs;
+  - clay canales (open channels) on those and on the Sonoran rows;
+  - the soft parapets rounded over (`adobeCoping`);
+  - a kiva chimney from a front corner where the house has a chimney.
+  - The Territorial office: brick coping with a dentil course, and white pediments over its front
+    windows.
+- The desert packs' chimneys on pitched roofs: stucco in the wall colour, with a crown and a tile
+  hood on posts (`stuccoChimney`).
+- Swamp coolers (`COOLERS`): on the block ranches, about half the tile ranches, some casitas and
+  Sonoran rows. A louvred box on a steel stand on the back slope (clear of the chimney), or toward
+  the back of a flat roof, with a duct down. The close level draws the louvres (`cooler`).
+- Parking shade (furniture.js `shadeRows`, desert packs): a steel deck on T-frames over most runs
+  of five stalls or more. Its posts stand on the stall lines between cars; the ends keep clear of
+  the islands' trees, and no canopy goes over a light pole.
 
 ## Pacific Northwest (`pacific-northwest`)
 
 - Firs and dark siding are good.
 - Missing:
   - Gutters with downspouts on everything (rain).
-  - Moss on north roofs (texture tint).
-  - Coffee-stand kiosks on the arterial lots.
-  - Bike racks.
+  - ~~Moss on north roofs (texture tint).~~ Built 2026-12-17 as a flat tint.
+  - Coffee-stand kiosks on the arterial lots (the `pnw-espresso-stand` type).
+  - ~~Bike racks.~~ Built 2026-12-17.
 - Corners: `mast` signals.
 
 ## Suburban Midwest (`suburban-midwest`)
 
 - Missing:
   - Basketball hoops over the garage doors.
-  - Lamp-post-with-mailbox at the curb (rural route) on the outer streets.
-  - Storm doors on every front door.
+  - ~~Lamp-post-with-mailbox at the curb~~ Built 2026-12-17 (a quarter of the kerbside mailboxes).
+  - ~~Storm doors on every front door.~~ Built 2026-12-17 (three in four; farm houses too).
 - Corners: stop signs on the residential streets, `span` signals on the arterials.
 
 ## Jackson (`jh-town`, `jh-valley`, `jh-village`)
@@ -420,10 +680,79 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
 - Log and stone fronts, covered boardwalks and the elk-antler arch idea are all right.
 - Missing:
   - Brown wooden name blades and routed-wood business signs (lettering, wood board style).
-  - Hitching rails along the boardwalk in town.
-  - Ranch gates with crossbars on the valley roads (the name burned in).
-  - Snow-shed roofs over doors and ski racks in the village.
+  - ~~Hitching rails along the boardwalk in town.~~ Built.
+  - ~~Ranch gates with crossbars on the valley roads (the name burned in).~~ Built.
+  - ~~Snow-shed roofs over doors and ski racks in the village.~~ Built 2026-12-17.
 - Corners: `post` signals, wood-painted brown; stop signs on wood posts in the valley.
+
+**Re-evaluated 2026-12-16 (shots `tests/out/review/jh-*.png`):**
+
+The close-level kit was the generic city's, and the stone bases didn't read as Jackson's:
+
+1. Street corners kept a green slatted city can. Jackson's are bear-proof: timber-clad steel bins
+   with a latched hood.
+2. Hydrants are bare. In snow country each carries a marker rod with a flag, so the plough and the
+   fire crews find it.
+3. Monument and pylon signs are blank lit panels. The town's sign code wants routed wood: a
+   dark-stained board on log posts, the name cut in and painted cream.
+4. Log cabins have red brick chimneys. Jackson's are river rock.
+5. Yards have clipped hedges, pickets and cone shrubs. They should be buck-and-rail and split rail,
+   sagebrush, juniper, wildflowers and boulders.
+6. The lodge's porte-cochère stands on square painted posts. It should be log columns on stone
+   piers under a gable.
+7. The fieldstone bases are a flat polygon pattern that reads as crazy paving. They should be
+   river rock: rounded, packed, domed.
+8. Porch roofs are flat colour, with no seams or shingles.
+
+**Built 2026-12-16 (`tests/jackson-detail.mjs`, shots `gfx-jhd-*`):**
+- Bear-proof cans (furniture.js `SNOW_RE`, close-props.js `bearCan`): vertical timber slats round
+  a steel bin, steel bands, a hood with a lip and a recessed latch, on a concrete pad.
+- Snow-marker rods on every hydrant (`o.flag`): a red fibreglass rod clamped to the barrel, a
+  reflective band and an orange flag at the top.
+- Routed signs (furniture.js `routedSigns`, close-props.js `routedSign`): every lot's monument or
+  pylon becomes one. Two log posts with checks on a river-rock planter, the board hung on iron
+  straps, the made-up name (valley words, `JH_WORDS`) over the trade, a routed rule between, and a
+  shingled gable cap. A pylon's spot gets taller posts.
+- River-rock chimneys (view3d `rockChimney`): a broad stack in the fieldstone row, a concrete crown
+  and a black spark arrester.
+- Mountain yards (`biome.garden: 'mountain'`, migration 89; garden.js): buck-and-rail, split rail,
+  board fences and the odd stone wall, never hedges, pickets or white rail. Sagebrush and juniper
+  shrubs, wildflower beds, and a boulder or two out front with sage or a flowering clump beside.
+- The porte-cochère in Jackson: log columns on river-rock piers with a cap, log beams, and a gable
+  of the house's roofing out over the drive.
+- River rock (view3d `rubbleStone`, shared by the sheet and the shader): each stone a dome of its
+  own size nearly filling its cell, so neighbours press together, in a paraboloid relief that rises
+  gently from the rim. Coral stone uses the same shape.
+- Boulders (view3d `boulder`) are lumpy faceted rocks, not stacked boxes: the yards' and the desert
+  lot islands'.
+- Porch roofs carry the house's roofing, mapped in true metres (slopeFace), in every pack.
+
+**Built 2026-12-16, second round:**
+- Hitching rails (`biome.hitchRails` on jh-town, migration 90; furniture.js streetProps,
+  close-props.js `hitch`): a peeled log rail on two log posts at the kerb of the town square's shop
+  streets, about one a block, with iron tie rings. They are placed before the meters, which make
+  room for them.
+- Ranch gates (`biome.ranchGate` on jh-valley, migration 90; garden.js, close-props.js
+  `ranchGate`): on about three in ten wide valley lots with a deep front yard, a log post each side
+  of the drive on stone collars, with a log beam 4.6 m up on knee braces. The ranch's made-up name
+  (`RANCH_NAMES`, never a real ranch) is routed on a board hung on chains. The front buck-and-rail
+  fence runs up to the posts. The middle level draws the plain posts, beam and board in the plant
+  layer, which folds away where the close level takes over.
+- Wood texture. Close up, the close-level props carry a wood fibre: close-props.js `wood()` marks
+  what it lays with the fibre's direction, and closeup.js `woodFibre` draws streaks and late-wood
+  lines, stronger on dark wood. That covers the ranch gate, the hitching rail, the routed sign
+  (posts, board, shingles, ridge) and the bear-can slats. Yard fences (board, split rail,
+  buck-and-rail; not the painted white ranch rail) now draw their rails, posts and legs from two new
+  sheet rows, `wood-grain` and `wood-post`, through view3d `woodBar`. That gives them the sheet's
+  streaks and knots and the buildings' close-up wood fibre, with the grain along each piece. Board
+  fences take the board-and-batten row. Far tiles keep the plain pieces.
+- Shadows of thin things (the hitching rail's posts, fence legs, meters) started well clear of
+  their feet. The sun's depth bias was a fixed share of the shadow camera's depth range (over a
+  kilometre), about 0.4 m in the world. It is now held to 4 cm (view3d, after the shadow camera is
+  fitted).
+- The lodge's balcony brackets landed their feet on the windows of the floor below. balconies() now
+  runs after the windows are laid and slides each bracket off any window to the nearer gap.
+- ~~Still to do: snow-shed roofs over doors, and ski racks in the village.~~ Built 2026-12-17 (GUIDE_7_8_AUDIT.md, third pass).
 
 ## Coastal New England (`coastal-new-england`)
 
@@ -431,36 +760,34 @@ like they floated; they now have edges down into the ground (view3d pave, rampSi
 - Missing:
   - Lobster buoys hung on shingle walls and lobster traps stacked by working sheds.
   - Window boxes; benches on the main street.
-- Corners: stop signs, white wooden fingerpost signs at village crossroads.
+- Corners: stop signs, white wooden fingerpost signs at village crossroads (fingerposts built 2026-12-17).
 
 ## Northeast Colonial (`northeast-colonial`)
 
 - Missing:
   - Black shutters with S-hooks.
   - Iron hitching posts.
-  - Gas lamps on the green (the pack has no lamp style; give it 'gas').
-  - Brick sidewalks.
-  - Painted wooden fingerpost signs.
+  - ~~Gas lamps on the green~~ and ~~brick sidewalks~~: built 2026-12-17 (migration 92).
+  - ~~Painted wooden fingerpost signs.~~ Built 2026-12-17.
 - Corners: post signals in black.
 
 ## Dense downtown (`dense-downtown`)
 
 - The generic downtown.
 - Missing:
-  - Lamp style (give it 'cobra' on steel).
-  - Bus shelters on the avenues.
-  - Planters, bike racks.
+  - ~~Lamp style~~ (cobra on steel, migration 92), ~~bike racks~~: built 2026-12-17. Bus shelters stand on the wide shopping streets.
+  - ~~Planters.~~ Built 2026-12-17.
 - Corners: `post` signals.
 
 ## Rural farmland (`rural-farmland`)
 
 - The main street has a covered porch row.
 - Missing:
-  - A grain-elevator sign.
-  - A feed-store front with stacked sacks and a co-op scale.
+  - ~~A grain-elevator sign.~~ Built 2026-12-17 (lettered bins on a real elevator).
+  - ~~A feed-store front with stacked sacks and a co-op scale.~~ Built 2026-12-17.
   - Farm-to-market mailboxes on posts along the county roads.
-  - A water tower with the town name (lettering).
-- Corners: a flashing yellow beacon on a span wire at the main crossroads, stop signs
+  - ~~A water tower with the town name (lettering).~~ Built 2026-12-17.
+- Corners: a flashing yellow beacon on a span wire at the main crossroads (built 2026-12-17), stop signs
   elsewhere.
 
 ## Build order

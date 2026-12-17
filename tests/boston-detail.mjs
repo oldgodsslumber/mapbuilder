@@ -73,7 +73,8 @@ check('window boxes on the brick rows, nowhere else', (got.boxes['bos-brick-rows
 check('none in the brick rows or the Midwest', P('bos-brick-rows').lines + P('suburban-midwest').lines === 0, got.per);
 check('the poles stand in the yards, the lines step up them', got.bad.length === 0, got.bad);
 const a = await clashAudit(page);
-check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(Object.assign({}, a, { fenceInHouse: [], fenceInHouseN: 0 })), a);
+check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(a), a);
+console.log('fenceInHouse', JSON.stringify(a.fenceInHouse));
 
 // close up
 await W(() => MB.closeup.toggle(true));

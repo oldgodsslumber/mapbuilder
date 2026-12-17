@@ -2,7 +2,7 @@
 // marquees, blades and ticket booths (every pack's palaces), the dingbats' tuck-under carports with
 // their named fascias and starbursts, the Spanish Revival homes' iron grilles, lanterns, gable
 // pipes and roof spouts, the Craftsman porches' tapered columns on piers, the block numbers on the
-// street blades. Close shots (gfx-lad-*).
+// street blades, the street lights' cobra heads drawn whole up close. Close shots (gfx-lad-*).
 import { boot } from './harness.mjs';
 import { clashAudit, clashOk } from './lib-clash.mjs';
 const t = await boot('la-detail');
@@ -92,7 +92,8 @@ const sp = (k) => Object.entries(got.span).filter(([key]) => key.startsWith(k + 
 check('Spanish Revival fronts: iron grilles, lanterns by the doors, clay pipes in the gables', sp('grille') >= 10 && sp('gaslantern') >= 3 && sp('claypipes') >= 3 && !Object.keys(got.span).some((k) => k.endsWith('@3')), got.span);
 check('the Craftsman bungalows\' porches: tapered columns on piers, a knee wall', got.nCraft >= 2 && got.craftPorch >= got.nCraft * 0.8, { n: got.nCraft, porches: got.craftPorch });
 const a = await clashAudit(page);
-check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(Object.assign({}, a, { fenceInHouse: [], fenceInHouseN: 0 })), a);
+check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(a), a);
+console.log('fenceInHouse', JSON.stringify(a.fenceInHouse));
 
 // close up
 await W(() => MB.closeup.toggle(true));
@@ -112,6 +113,13 @@ const corner = await W(([x0, y0]) => {
 }, ORIGIN(2));
 if (corner) [drawn.gridblade] = await view({ x: corner.x, y: corner.y }, corner.n, corner.k === 'stop' ? 3.2 : 5, corner.k === 'stop' ? 1.9 : 2.5, corner.k === 'stop' ? 18 : 30, 'grid-blade', ['gridblade'], 0);
 check('an LA corner with name blades', !!corner, corner);
+// a street light up close: the steel pole and its cobra head, drawn whole
+const pole = await W(([x0, y0]) => {
+  const p = MB.doc.list(MB.roads.SEGS).flatMap((s) => MB.furniture.polesOn(s)).filter((q) => q.post === 'cobra' && Math.hypot(q.x - x0 - 75, q.y - y0 + 75) < 150)[0];
+  return p ? { x: p.x, y: p.y, n: [p.nx, p.ny] } : null;
+}, ORIGIN(2));
+if (pole) [drawn.cobra] = await view({ x: pole.x + pole.n[0] * 1.6, y: pole.y + pole.n[1] * 1.6 }, [-pole.n[1], pole.n[0]], 4.5, 8.0, -12, 'street-light', ['cobra'], 25);
+check('LA streets have steel poles with cobra heads', !!pole, pole);
 if (got.mqPick) {
   const o = got.mqPick;
   [drawn.marquee] = await view(o, o.n, 12, 2.0, 18, 'marquee', ['marquee'], 25);
@@ -122,5 +130,5 @@ if (got.grillePick) { const o = got.grillePick; [drawn.grille, drawn.lantern] = 
 if (got.pipePick) { const o = got.pipePick; [drawn.claypipes] = await view(o, o.n, 5, o.z - (await W(([x, y]) => MB.view3d.closeHost().meshGroundAt(x, y), [o.x, o.y])) - 0.5, 8, 'gable-vents', ['claypipes'], 10); }
 if (got.craftPick) await view(got.craftPick, got.craftPick.n, 6.5, 1.7, 2, 'craftsman', [], 25);
 console.log('drawn', JSON.stringify(drawn));
-check('the close level draws the marquees, the dingbats, the grilles, the gable vents and the block numbers', (drawn.marquee || 0) >= 1 && (drawn.dingbat || 0) >= 1 && (drawn.grille || 0) >= 1 && (drawn.claypipes || 0) >= 1 && (drawn.gridblade || 0) >= 1, drawn);
+check('the close level draws the marquees, the dingbats, the grilles, the gable vents and the block numbers', (drawn.marquee || 0) >= 1 && (drawn.dingbat || 0) >= 1 && (drawn.grille || 0) >= 1 && (drawn.claypipes || 0) >= 1 && (drawn.gridblade || 0) >= 1 && (drawn.cobra || 0) >= 1, drawn);
 await t.done();

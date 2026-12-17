@@ -298,6 +298,23 @@
       }
       return { parts: [st, lf], h: 1.4, w: 1.6, crown: [0, 1.4, 0.8] };
     },
+    // a banana: a clump of three or four smooth green pseudostems, the tallest about 3 m, each topped
+    // with long paddle leaves arching out and down, a few torn into strips along the veins
+    Gen_Banana(rand) {
+      const st = new Part(R.bark, 'Bark', false), lf = new Part(R.leafLong, 'Leaves');
+      const stems = 3 + Math.floor(rand() * 2);
+      for (let s = 0; s < stems; s++) {
+        const a0 = rand() * Math.PI * 2, o = s ? 0.18 + rand() * 0.2 : 0, H = s ? 1.4 + rand() * 1.2 : 2.9, bx = Math.cos(a0) * o, bz = Math.sin(a0) * o;
+        tube(st, [[bx, -0.05, bz], [bx * 1.1, H * 0.5, bz * 1.1], [bx * 1.2, H, bz * 1.2]], [0.11, 0.09, 0.07], 8, 0.4);
+        for (let k = 0, n = 5 + Math.floor(rand() * 3); k < n; k++) {
+          const th = k * 2.399963 + rand() * 0.4, rise = 0.5 - k * 0.07, L = 1.1 + rand() * 0.5, side = [-Math.sin(th), 0, Math.cos(th)];
+          const spine = [], wid = [];
+          for (let i = 0; i <= 6; i++) { const t = i / 6; spine.push([bx * 1.2 + Math.cos(th) * L * t, H + rise * t * 1.6 - t * t * (0.9 + rand() * 0.2), bz * 1.2 + Math.sin(th) * L * t]); wid.push(0.24 * Math.sin(Math.PI * Math.min(0.97, t * 0.9 + 0.06))); }
+          lf.strip(R.leafLong, spine, wid, side, () => norm([Math.cos(th) * 0.25, 1, Math.sin(th) * 0.25]));
+        }
+      }
+      return { parts: [st, lf], h: 3.4, w: 2.6, crown: [1.4, 3.4, 1.3] };
+    },
     // a sago palm (cycad): a short shaggy trunk under a stiff rosette of glossy feather fronds arching
     // out level and a little up (1.8 m across, 1.1 high)
     Gen_Sago(rand) {

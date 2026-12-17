@@ -90,7 +90,8 @@ check('chained cans in the brownstone areaways', (got.cans['nyc-brownstone'] || 
 check('none of them in the Midwest', Object.values(P('suburban-midwest')).every((v) => v === 0), P('suburban-midwest'));
 check('none on a carriageway or inside a building', got.bad.length === 0, got.bad);
 const a = await clashAudit(page);
-check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(Object.assign({}, a, { fenceInHouse: [], fenceInHouseN: 0 })), a);
+check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(a), a);
+console.log('fenceInHouse', JSON.stringify(a.fenceInHouse));
 
 // close up
 await W(() => MB.closeup.toggle(true));

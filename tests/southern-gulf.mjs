@@ -16,5 +16,5 @@ await rebuiltPackTest({
     });
     return [['the coastal houses stand on stilts above the flood line', o.stilts >= 3 && o.up === o.stilts, o]];
   },
-  shots: [['sgf-brick-ranch', 'brick-ranch'], ['sgf-acadian-cottage', 'acadian'], ['sgf-stilt-house', 'stilts'], ['sgf-greek-revival', 'greek-revival'], ['sgf-raised-cottage', 'raised-cottage'], ['sgf-seafood-shack', 'seafood'], ['sgf-corridor-tower', 'tower'], ['sgf-chemical-plant', 'chemical']],
+  shots: [['sgf-brick-ranch', 'brick-ranch'], ['sgf-acadian-cottage', 'acadian'], ['sgf-stilt-house', 'stilts'], ['sgf-greek-revival', 'greek-revival'], ['sgf-raised-cottage', 'raised-cottage'], ['sgf-seafood-shack', 'seafood'], ['us-corridor-tower', 'tower'], ['sgf-chemical-plant', 'chemical']],
 });

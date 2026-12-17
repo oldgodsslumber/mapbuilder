@@ -402,8 +402,13 @@
       if (style === 'boardwalk') {
         // a Western covered boardwalk: plank floor the width of the front, wall to wall so it runs
         // on into the next store's, rough timber posts at its edge carrying a plain shed roof
-        const dpb = Y.PORCH_DEPTH.boardwalk, deckTop = -0.05, plank = '#8a7058', timber = '#6a5341';
-        box(len / 2, dpb / 2, len / 2, dpb / 2, 0, deckTop, plank, true);
+        const dpb = Y.PORCH_DEPTH.boardwalk, deckTop = 0.22, // (raised off the street, a step up: at -0.05 it sank under the yard's grass)
+          plank = '#8a7058', timber = '#6a5341';
+        // (REGION_PACK_GUIDE.md 7/8b: a sill under it, then single planks with a gap between)
+        box(len / 2, dpb / 2, len / 2, dpb / 2, 0, deckTop - 0.035, timber, true);
+        { const nb = Math.max(4, Math.round(dpb / 0.16)), bw = dpb / nb;
+          for (let i = 0; i < nb; i++) box(len / 2, bw * (i + 0.5), len / 2, bw / 2 - 0.007, deckTop - 0.035, deckTop, i % 3 === 1 ? '#80664f' : plank); }
+        box(len / 2, dpb + 0.015, len / 2, 0.02, deckTop - 0.24, deckTop - 0.01, timber); // the fascia plank
         const sp = at(d, dpb);
         out.steps.push({ x: sp[0], y: sp[1], nx, ny, hw: 0.9, z: deckTop });
         const dpnt = at(d, 0);
@@ -414,7 +419,11 @@
         for (let i = 0; i < n; i++) {
           const s2 = 0.12 + ((len - 0.24) * i) / (n - 1);
           if (Math.abs(s2 - d) < 1) continue; // never a post in front of the door
-          box(s2, dpb - 0.14, 0.1, 0.1, deckTop, top - 0.2, timber);
+          box(s2, dpb - 0.14, 0.1, 0.1, deckTop, top - 0.2, timber); out.boxes[out.boxes.length - 1].pole = true; // a peeled log
+          for (const sg of [-1, 1]) { // knee braces up to the beam, either side
+            const e = s2 + sg * 0.55;
+            if (e > 0.05 && e < len - 0.05) beam(s2 + sg * 0.06, dpb - 0.14, top - 0.78, e, dpb - 0.14, top - 0.25, 0.08, 0.08, timber);
+          }
         }
         box(len / 2, dpb - 0.14, len / 2, 0.11, top - 0.24, top, timber); // the beam along the front
         out.roofs.push({ pts: [at(0, 0), at(len, 0), at(len, dpb + 0.25), at(0, dpb + 0.25)], hi: top + 0.45, lo: top - 0.02 });
@@ -521,11 +530,22 @@
       // (a house with a bowfront, buildings.js r.bowDoor: its door is in the middle of the flat
       // half beside the bay, and a full porch, a three-decker's stack, spans only that half)
       const bowed = full && front && r.bowDoor;
-      const W = bowed ? Math.min(len - 0.3, 2 * Math.min(d, len - d) - 0.15) : stoop ? 1.9 : full ? len - 0.3 : open ? Math.min(len - 0.6, Math.max(3.2, pr.roomy ? 7.5 + dw * 3 : 4.5 + dw * 2)) : Math.min(len - 0.4, Math.max(3.2, Math.min(6.5, len * 0.6)));
-      const dp = open ? Math.round((pr.roomy ? 4 + dd : Y.PORCH_DEPTH.deck - 0.4 + dd * 0.6) * 10) / 10 : Y.PORCH_DEPTH[style] || 2.2, c = bowed ? d : full || W >= len - 0.5 ? len / 2 : U.clamp(d, W / 2 + 0.2, len - W / 2 - 0.2);
+      let W = bowed ? Math.min(len - 0.3, 2 * Math.min(d, len - d) - 0.15) : stoop ? 1.9 : full ? len - 0.3 : open ? Math.min(len - 0.6, Math.max(3.2, pr.roomy ? 7.5 + dw * 3 : 4.5 + dw * 2)) : Math.min(len - 0.4, Math.max(3.2, Math.min(6.5, len * 0.6)));
+      let dp = open ? Math.round((pr.roomy ? 4 + dd : Y.PORCH_DEPTH.deck - 0.4 + dd * 0.6) * 10) / 10 : Y.PORCH_DEPTH[style] || 2.2, c = bowed ? d : full || W >= len - 0.5 ? len / 2 : U.clamp(d, W / 2 + 0.2, len - W / 2 - 0.2);
+      // (a front stoop near a wall end narrows to keep its flight down its middle, under the door,
+      // rather than sliding off to one side of it: down to 1.7 m, the steps' width and a little)
+      if (stoop && front && Math.abs(c - d) > 0.02) { const w2 = 2 * (Math.min(d, len - d) - 0.2); if (w2 >= 1.7) { W = w2; c = d; } }
       if (W <= 1.2) return false;
       const deckTop = -0.05;
       box(c, dp / 2, W / 2, dp / 2, 0, deckTop, 'deck', true);
+      // a high front stoop's landing (view3d V3.stoopRail): a trim-framed lattice skirt under it, not
+      // open posts, and a rail along both sides back to the wall (below)
+      const highStoop = stoop && front && MB.view3d && MB.view3d.stoopRail && MB.view3d.stoopRail(b);
+      if (highStoop) out.boxes[out.boxes.length - 1].skirt = true;
+      // (a low front stoop is a solid block down to the ground: a slab on a dark skirt looked to lean
+      // out over the steps)
+      const lowStoop = stoop && front && !highStoop && !(type && type.areaway);
+      if (lowStoop) out.boxes[out.boxes.length - 1].solid = true;
       const sp = at(d, dp);
       out.steps.push({ x: sp[0], y: sp[1], nx, ny, hw: 0.75, z: deckTop, open });
       const dpnt = at(d, 0);
@@ -539,7 +559,7 @@
         if (Math.max(roomR, roomL) >= 1.6) area = { s0: right ? c + W / 2 + 0.05 : 0.08, s1: right ? len - 0.08 : c - W / 2 - 0.05, D: Math.min(2.1, dp + 0.9), right };
       }
       out.porchAreas.push({ a, tx, ty, nx, ny, c, W, dp, d, style, front: !!front, deckTop, area });
-      if (stoop) return false;
+      if (stoop && !highStoop) return false;
       // a guard rail along the deck's open edges: a handrail and a bottom rail with slim balusters
       // between them, a stout post at each corner, a gap where the steps go down
       const z = (h) => deckTop + h;
@@ -570,6 +590,12 @@
       if (gap1 < sR - 0.2) rail(gap1, oF, sR, oF);
       rail(sL, 0.05, sL, oF);
       rail(sR, 0.05, sR, oF);
+      if (stoop) {
+        // the stoop's landing: a turned newel post at each front corner (view3d draws a box marked
+        // newel as a lathe: plinth, shaft, collar, cap and ball), the stair's rails carry on from them
+        for (const s2 of [sL, sR]) { box(s2, oF, 0.06, 0.06, deckTop, z(1.12), 'trim'); out.boxes[out.boxes.length - 1].newel = true; }
+        return false;
+      }
       if (open) {
         // an open deck: rail posts at the corners, either side of the steps and every 2 m or so
         const ps = [sL, sR];

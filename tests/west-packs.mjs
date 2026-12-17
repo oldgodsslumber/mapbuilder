@@ -133,7 +133,7 @@ const mig = await W(() => {
   const d = MB.defaults.styleLibrary(), west = MB.defaults.westPacks;
   w.version = 63;
   w.styleLibrary.biomes = w.styleLibrary.biomes.filter((b) => !west.includes(b.id));
-  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !(t.fills || []).some((f) => west.includes(f.biome)) || ['gas-station', 'warehouse', 'dsw-office-park'].includes(t.id))
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !(t.fills || []).some((f) => west.includes(f.biome)) || ['gas-station', 'warehouse', 'us-office-park'].includes(t.id))
     .map((t) => Object.assign({}, t, { fills: (t.fills || []).filter((f) => !west.includes(f.biome)) }));
   w.styleLibrary.autoZonePresets = w.styleLibrary.autoZonePresets.filter((p) => !west.includes(p.biome));
   w.designs = (w.designs || []).filter((x) => !/^d-(la|sf|sd|lv|hnl)-/.test(x.id));

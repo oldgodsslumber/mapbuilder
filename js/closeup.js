@@ -202,6 +202,28 @@
     hibiscus: ['Gen_Rhododendron'], bougainvillea: ['Gen_Rose'],
     fern: ['Fern_1'], huckleberry: ['Bush_Common'], bramble: ['Bush_Common'],
     mesquite: TWISTED, 'live-oak': TWISTED, 'palo-verde': ['CommonTree_3', 'CommonTree_4'],
+    // San Francisco's street trees, each its own (REGION_PACK_GUIDE.md 8a): the pohutukawa's low
+    // gnarled spread, the Brisbane box upright, the ficus a dense dome, the plane the broad common
+    // tree, the Victorian box and the flowering gum round heads of their own
+    'nz-christmas-tree': ['TwistedTree_2', 'TwistedTree_4', 'TwistedTree_5'], 'brisbane-box': ['CommonTree_4'], ficus: ['CommonTree_5'],
+    'london-plane': ['CommonTree_1', 'CommonTree_2'], 'victorian-box': ['CommonTree_5', 'CommonTree_2'], 'red-flowering-gum': ['CommonTree_2', 'CommonTree_1'],
+    // every pack's street and yard trees by the shape of the real tree (REGION_PACK_GUIDE.md 8a,
+    // audit 2026-12-16): the kit's slender open trees (3, 4) for the fine-leaved and upright ones,
+    // its dense round head (5) for the clipped-looking ones, its broad trees (1, 2) for the big
+    // spreading shade trees, its gnarled low spreads for the flowering and umbrella trees, its
+    // conifers for the conifers; the banana its own (shrubgen Gen_Banana)
+    'honey-locust': ['CommonTree_3', 'CommonTree_4'], ginkgo: ['CommonTree_3', 'CommonTree_4'], eucalyptus: ['CommonTree_3', 'CommonTree_4'],
+    'quaking-aspen': ['CommonTree_3', 'CommonTree_4'], 'narrowleaf-cottonwood': ['CommonTree_3', 'CommonTree_4'], 'green-ash': ['CommonTree_4', 'CommonTree_2'],
+    linden: ['CommonTree_5'], 'callery-pear': ['CommonTree_5'], magnolia: ['CommonTree_5'], fukugi: ['CommonTree_5'], hanamizuki: ['CommonTree_5', 'TwistedTree_3'],
+    'norway-maple': ['CommonTree_5', 'CommonTree_1'], 'silver-maple': ['CommonTree_1', 'CommonTree_2'], elm: ['CommonTree_1', 'CommonTree_2'], zelkova: ['CommonTree_1', 'CommonTree_2'],
+    hackberry: ['CommonTree_2', 'CommonTree_5'], 'willow-oak': ['CommonTree_1', 'CommonTree_2'], 'pin-oak': ['CommonTree_1', 'CommonTree_2'], 'bur-oak': ['TwistedTree_1', 'TwistedTree_3'],
+    cottonwood: ['CommonTree_1', 'CommonTree_2'], camphor: ['CommonTree_1', 'CommonTree_2', 'CommonTree_5'], 'tropical-almond': ['TwistedTree_3', 'TwistedTree_1'],
+    'yoshino-cherry': ['TwistedTree_1', 'TwistedTree_3', 'TwistedTree_5'], 'saucer-magnolia': ['TwistedTree_2', 'TwistedTree_4'], 'crape-myrtle': ['TwistedTree_2', 'TwistedTree_4'],
+    jacaranda: ['TwistedTree_1', 'TwistedTree_3'], monkeypod: ['TwistedTree_1', 'TwistedTree_3'], deigo: ['TwistedTree_2', 'TwistedTree_5'], plumeria: ['TwistedTree_2', 'TwistedTree_4'],
+    'japanese-maple': ['TwistedTree_2', 'TwistedTree_4', 'TwistedTree_5'], 'trident-maple': ['CommonTree_5', 'TwistedTree_3'],
+    'ryukyu-pine': ['TwistedTree_1', 'Pine_4'], 'douglas-fir': ['Pine_1', 'Pine_2'], cedar: ['Pine_2', 'Pine_3'], 'blue-spruce': ['Pine_1', 'Pine_3'],
+    'engelmann-spruce': ['Pine_1', 'Pine_2'], 'subalpine-fir': ['Pine_3'], 'lodgepole-pine': ['Pine_4', 'Pine_5'], 'bald-cypress': ['Pine_2', 'Pine_3'],
+    banana: ['Gen_Banana'],
   };
   // the flowers of a flowering bush: its own colour (from the species), or set here where the
   // species colour is its leaves
@@ -236,13 +258,86 @@
   }
   // Everything the close level draws in place of a middle-level plant, as items:
   // {id: kit model, x, y, z, rot, sx, sy, colour(part) -> [r, g, b]}
+  // A kit tree's trunk at its foot: the widest its bark reaches out from the axis in the lowest
+  // 4% of its height (the root flare), in the model's own units
+  const footR = new Map();
+  function trunkFoot(id) {
+    if (footR.has(id)) return footR.get(id);
+    const m = meta(id);
+    let r = 0;
+    if (m && !isGen(id)) for (const p of m.parts) {
+      if (p.foliage) continue;
+      const pos = dec(p.pos, Int16Array), lim = m.h * 0.04;
+      for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] * p.ps < lim) r = Math.max(r, Math.hypot(pos[i] * p.ps, pos[i + 2] * p.ps));
+    }
+    footR.set(id, r);
+    return r;
+  }
+  // A kit tree's crown skin: foliage vertices out at the edge of the leaf cloud (beyond 78% of
+  // the way out from its middle, scaled to its own spread), in the model's units: where blossom
+  // shows among the leaves (blossomFor)
+  const skinV = new Map();
+  function crownSkin(id) {
+    if (skinV.has(id)) return skinV.get(id);
+    const m = meta(id), pts = [];
+    if (m && !isGen(id)) for (const p of m.parts) {
+      if (!p.foliage) continue;
+      const pos = dec(p.pos, Int16Array);
+      for (let i = 0; i < pos.length; i += 3) pts.push([pos[i] * p.ps, pos[i + 1] * p.ps, pos[i + 2] * p.ps]);
+    }
+    let out = [];
+    if (pts.length) {
+      const c = [0, 1, 2].map((a) => pts.reduce((s, q) => s + q[a], 0) / pts.length);
+      const sp = [0, 1, 2].map((a) => Math.max(...pts.map((q) => Math.abs(q[a] - c[a]))) || 1);
+      const d = pts.map((q) => Math.hypot((q[0] - c[0]) / sp[0], (q[1] - c[1]) / sp[1], (q[2] - c[2]) / sp[2]));
+      const lim = [...d].sort((a, b) => a - b)[Math.floor(d.length * 0.78)];
+      out = pts.filter((q, i) => d[i] >= lim && q[1] > c[1] - sp[1] * 0.35);
+    }
+    skinV.set(id, out);
+    return out;
+  }
+  // San Francisco's flowering street trees close up (REGION_PACK_GUIDE.md 8a): the New Zealand
+  // Christmas tree's crimson bottlebrush tufts, the red flowering gum's coral-red clusters, set on
+  // leaf vertices of the drawn crown's skin, so they sit among the leaves and never float off them
+  // (and every other pack's flowering trees the same way: jacaranda's violet, the cherries' and
+  // saucer magnolia's pink, the crape myrtle's magenta, the deigo's coral red, plumeria's cream,
+  // the dogwood's white bracts, the Callery pear's white, the southern magnolia's few big cups)
+  const BLOSSOM = { 'nz-christmas-tree': [[0.48, 0.01, 0.025], [0.62, 0.02, 0.04], [0.33, 0.008, 0.016]], 'red-flowering-gum': [[0.75, 0.08, 0.04], [0.7, 0.04, 0.04], [0.87, 0.2, 0.1]],
+    jacaranda: [[0.3, 0.2, 0.62], [0.36, 0.25, 0.7], [0.26, 0.16, 0.55]], 'yoshino-cherry': [[0.92, 0.72, 0.78], [0.96, 0.82, 0.86], [0.86, 0.6, 0.68]],
+    'saucer-magnolia': [[0.86, 0.5, 0.62], [0.95, 0.78, 0.82], [0.7, 0.3, 0.45]], 'crape-myrtle': [[0.75, 0.15, 0.42], [0.85, 0.3, 0.55], [0.62, 0.1, 0.32]],
+    deigo: [[0.8, 0.1, 0.05], [0.9, 0.2, 0.08], [0.68, 0.06, 0.04]], plumeria: [[0.95, 0.92, 0.8], [0.96, 0.85, 0.5], [0.95, 0.75, 0.75]],
+    hanamizuki: [[0.95, 0.93, 0.9], [0.92, 0.75, 0.8], [0.97, 0.96, 0.94]], 'callery-pear': [[0.94, 0.94, 0.9], [0.97, 0.97, 0.94]], magnolia: [[0.95, 0.93, 0.85]] };
+  const BLOSSOM_N = { magnolia: 1.2, plumeria: 2.5, 'callery-pear': 4, hanamizuki: 4 }; // (how thick per crown area; the rest take 5)
+  function blossomFor(t, it, out) {
+    const ks = BLOSSOM[t.species];
+    if (!ks) return;
+    const skin = crownSkin(it.id);
+    if (!skin.length) return;
+    const n = Math.min(skin.length, Math.round(t.crownW * t.crownW * (BLOSSOM_N[t.species] || 5))), cr = Math.cos(it.rot), sr = Math.sin(it.rot);
+    for (let i = 0; i < n; i++) {
+      const v = skin[Math.floor(hpick(t.x + i * 0.37, t.y - i * 0.61, 11) * skin.length)];
+      const lx = v[0] * it.sx, ly = v[1] * it.sy, lz = v[2] * it.sx;
+      // (three's rotation about +y, then into map axes: three x = map x, three z = -map y)
+      const X = lx * cr + lz * sr, Z = -lx * sr + lz * cr;
+      // (a tuft is a little cluster of small soft blossoms, set a little way into the crown, among the leaves: one
+      // faceted ball of 10-20 cm read as a pale rock stuck on the tree up close)
+      const hl = Math.hypot(X, Z) || 1, inX = (X / hl) * 0.28, inZ = (Z / hl) * 0.28, r0 = 0.06 + hpick(t.x, t.y, i + 40) * 0.05;
+      for (let j = 0; j < 6; j++) {
+        const a = hpick(t.x, t.y, i * 7 + j + 120) * Math.PI * 2, dr = r0 * 1.6 * hpick(t.y, t.x, i * 7 + j + 160), dz = (hpick(t.x, t.y, i * 7 + j + 200) - 0.5) * r0 * 1.2;
+        out.push({ x: it.x + X - inX + Math.cos(a) * dr, y: it.y - Z + inZ + Math.sin(a) * dr, z: it.z + ly + dz, r: r0 * (0.22 + 0.14 * hpick(t.y, t.x, i * 7 + j + 240)), k: ks[Math.floor(hpick(t.x, t.y, i * 7 + j + 80) * ks.length)] });
+      }
+    }
+  }
   function treeItem(t) {
     const id = modelFor(t);
     const m = id && meta(id);
     if (!m) return null;
     const cr = m.crown || [0, m.h, m.w / 2];
     const sy = (t.trunkH + t.crownH) / cr[1];
-    const sx = Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
+    let sx = Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
+    // a street tree in its pit (t.pit, the pit's side): the trunk's flare stays inside the earth,
+    // a hand's width clear of the paving round it (narrowing the whole tree if it must)
+    if (t.pit > 0) { const fr = trunkFoot(id); if (fr > 0) sx = Math.min(sx, (t.pit / 2 - 0.08) / fr); }
     const flowering = t.kind === 'shrub' && FLOWERING.has(t.species), bloom = BLOOM[t.species];
     const leaves = flowering && !GREEN_SPECIES.has(t.species) ? LEAF_GREEN : t.leaf;
     return { id, x: t.x, y: t.y, z: t.z - 0.05, rot: t.rot, sx, sy,
@@ -271,6 +366,7 @@
   function bushItem(b) {
     const k = b.color.map((v) => v * 0.95), rot = (b.x * 3.7 + b.y * 1.3) % 6.283;
     if (b.nola && !b.cone) { const it = nolaPlant(b.x, b.y, b.z + 0.02, Math.max(0.8, b.h * 1.1), b.r * 2.2, rot, k, NOLA_SHRUB, 1); if (it) return it; }
+    if (b.sage && meta('Gen_Sage')) { const cr = meta('Gen_Sage').crown || [0, 1, 0.5]; return { id: 'Gen_Sage', x: b.x, y: b.y, z: b.z + 0.02, rot, sx: (b.r * 1.1) / cr[2], sy: (b.h * 1.1) / cr[1], colour: (part) => (!part.foliage ? [0.45, 0.4, 0.34] : k) }; }
     if (b.cone) return { id: 'Gen_ConeShell', x: b.x, y: b.y, z: b.z + 0.05, rot, sx: b.r, sy: b.h, colour: () => k };
     const box = Math.abs(Math.sin(b.x * 7.31 + b.y * 3.17) * 437.5) % 1 < 0.35, id = box ? 'Gen_Boxwood' : 'Bush_Common', cr = meta(id).crown;
     return { id, x: b.x, y: b.y, z: b.z + 0.02, rot, sx: (b.r * (box ? 1.02 : 1.1)) / cr[2], sy: (b.h * (box ? 1 : 1.05)) / cr[1],
@@ -296,7 +392,9 @@
   }
   // every plant the close level draws within R of a point
   function gather(x, y, R) {
-    const items = H.treesNear(x, y, R).map(treeItem).filter(Boolean);
+    const items = [], bloom = [];
+    for (const t of H.treesNear(x, y, R)) { const it = treeItem(t); if (it) { items.push(it); blossomFor(t, it, bloom); } }
+    items.bloom = bloom;
     const gd = H.gardenNear(x, y, R);
     gd.bushes.forEach((b) => items.push(bushItem(b)));
     if (H.hedgesNear) H.hedgesNear(x, y, R).forEach((e) => items.push(hedgeItem(e)));
@@ -315,6 +413,16 @@
       byModel.get(it.id).push(it);
     }
     C.drawn = Object.fromEntries([...byModel].map(([id, its]) => [id, its.length])); // (which models the last build drew, how many: for tests)
+    // the blossom tufts: one instanced cluster shape, each in its own red
+    C.blossom = items.bloom.length;
+    if (items.bloom.length) {
+      const geo = new THREE.IcosahedronGeometry(1, 1), im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.95 }), items.bloom.length);
+      const m4 = new THREE.Matrix4(), cc = new THREE.Color();
+      items.bloom.forEach((b, i) => { m4.makeScale(b.r, b.r * 0.8, b.r).setPosition(b.x, b.z, -b.y); im.setMatrixAt(i, m4); im.setColorAt(i, cc.setRGB(b.k[0], b.k[1], b.k[2])); });
+      im.castShadow = true;
+      im.computeBoundingSphere();
+      treeGroup.add(im);
+    }
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     for (const [id, its] of byModel) {
       for (const part of partsOf(id)) {
@@ -483,6 +591,45 @@
     };
     return m;
   }
+  // Wood fibre on the close props (close-props.js wood(): a `grain` attribute, the way the fibre runs
+  // times how strongly it shows; zero, or absent, on everything else). Fine streaks a centimetre or
+  // two across and a metre or so long, wandering, stronger on dark stained wood (as the buildings'
+  // view3d.js bwood), fading out with distance before they could shimmer.
+  function woodFibre(m) {
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev(sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 grain; varying vec3 vGrain; varying vec3 vGrainW;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrain = grain; vGrainW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vGrain; varying vec3 vGrainW;
+        float gh3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float gn3(vec3 x) {
+          vec3 i = floor(x), f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(gh3(i), gh3(i + vec3(1, 0, 0)), f.x), mix(gh3(i + vec3(0, 1, 0)), gh3(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(gh3(i + vec3(0, 0, 1)), gh3(i + vec3(1, 0, 1)), f.x), mix(gh3(i + vec3(0, 1, 1)), gh3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }`).replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          float gs = length(vGrain);
+          if (gs > 0.01) {
+            vec3 ax = vGrain / gs;
+            float al = dot(vGrainW, ax), dist = distance(cameraPosition, vGrainW);
+            vec3 pp = vGrainW - ax * al; // (across the fibre: squeezed fine; along it: long)
+            float wan = gn3(pp * 3.0 + ax * al * 0.4) * 2.0;
+            float w1 = gn3(pp * 48.0 + ax * (al * 0.9 + wan));
+            float w2 = gn3(pp * 130.0 + ax * (al * 2.4 + 5.0));
+            float fade = smoothstep(16.0, 3.0, dist), fine = smoothstep(7.0, 1.5, dist);
+            float ring = smoothstep(0.62, 0.78, gn3(pp * 22.0 + ax * (al * 0.35 + wan * 0.5))); // (darker late-wood lines)
+            float fib = mix(0.5, smoothstep(0.2, 0.8, w1) - ring * 0.45, fade) * 0.65 + mix(0.5, w2, fine) * 0.35;
+            float amp = mix(0.36, 0.7, smoothstep(0.3, 0.06, dot(diffuseColor.rgb, vec3(0.3333)))) * min(gs, 1.0);
+            diffuseColor.rgb *= 1.0 - 0.6 * amp + amp * fib;
+          }
+        }`);
+    };
+    m.customProgramCacheKey = () => 'close-wood';
+    return m;
+  }
   function buildOpenings(c) {
     for (const m of [...openGroup.children]) {
       openGroup.remove(m);
@@ -499,7 +646,7 @@
     ];
     for (const g of gs) {
       if (!g) continue;
-      if (!openMats) openMats = { m: fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true })), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
+      if (!openMats) openMats = { m: woodFibre(fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true }))), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
       const mesh = new THREE.Mesh(g, openMats.m);
       mesh.customDepthMaterial = openMats.d;
       mesh.castShadow = mesh.receiveShadow = true;

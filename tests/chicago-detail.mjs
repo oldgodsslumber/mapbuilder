@@ -90,7 +90,8 @@ check('brick cheek walls up the bungalows\' stoops, none in the Loop', (got.cper
 check('limestone sill courses on the brick bungalows and flats, none in the Loop', (got.sills['chi-bungalow'] || 0) >= 5 && (got.sills['chi-flats'] || 0) >= 3 && !got.sills['chi-loop'], got.sills);
 check('bronze revolving doors under marquees in the Loop, nowhere else', (got.rper['chi-loop'] || 0) >= 2 && Object.keys(got.rper).every((p) => p === 'chi-loop'), got.rper);
 const a = await clashAudit(page);
-check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(Object.assign({}, a, { fenceInHouse: [], fenceInHouseN: 0 })), a);
+check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(a), a);
+console.log('fenceInHouse', JSON.stringify(a.fenceInHouse));
 
 // close up
 await W(() => MB.closeup.toggle(true));

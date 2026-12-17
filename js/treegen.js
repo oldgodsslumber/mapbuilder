@@ -49,7 +49,7 @@
     { id: 'bur-oak', name: 'Bur oak', color: '#46703c', crown: 6.5 },
     // New Orleans (the NOLA packs)
     { id: 'bald-cypress', name: 'Bald cypress', color: '#5f8a4a', crown: 3.4 },
-    { id: 'banana', name: 'Banana', color: '#8fc05a', crown: 1.8 },
+    { id: 'banana', name: 'Banana', color: '#8fc05a', crown: 2.4 },
     // California, Las Vegas and Honolulu (the West packs)
     { id: 'fan-palm', name: 'Fan palm', color: '#5f9a58', crown: 2.4 },
     { id: 'queen-palm', name: 'Queen palm', color: '#6fae62', crown: 2.8 },
@@ -60,6 +60,13 @@
     { id: 'monterey-cypress', name: 'Monterey cypress', color: '#2f5a42', crown: 5 },
     { id: 'ficus', name: 'Ficus', color: '#3f7a45', crown: 4.6 },
     { id: 'plumeria', name: 'Plumeria', color: '#7aa860', crown: 2.6 },
+    // San Francisco's own street trees (the SF packs; the city's urban forest counts): the Brisbane
+    // box (the most planted), the Victorian box, the New Zealand Christmas tree (pohutukawa, crimson
+    // in early summer) and the red flowering gum (coral-red clusters)
+    { id: 'brisbane-box', name: 'Brisbane box', color: '#3d6c45', crown: 4.2 },
+    { id: 'victorian-box', name: 'Victorian box', color: '#3f6a3c', crown: 3.4 },
+    { id: 'nz-christmas-tree', name: 'New Zealand Christmas tree', color: '#55745a', crown: 4.6 },
+    { id: 'red-flowering-gum', name: 'Red flowering gum', color: '#4a7448', crown: 3.8 },
     // Tokyo (the Tokyo packs): street dogwoods and trident maples, and the garden trees by the
     // gate: a pruned black pine, a Japanese maple, a camphor
     { id: 'hanamizuki', name: 'Flowering dogwood (hanamizuki)', color: '#d9b8c4', crown: 2.6 },
@@ -269,6 +276,17 @@
     t.scale = Math.floor(s * 100) / 100;
     return t;
   }
+  // A street tree's pit of earth in a sidewalk with no grass strip: a square `w` metres a side
+  // (0: none), its middle `off` metres out from the curb line. It sits in the curb-side strip and
+  // leaves the walk behind it clear: 0.9-1.5 m square, at least 0.9 m of walk behind it. The pit
+  // used to be up to 1.5 m wide in the middle of the walk, nearly curb to building line.
+  TG.pit = function (dims, seg) {
+    const sw = dims.verge > 0 ? 0 : dims.sidewalk;
+    if (!(sw > 0.9)) return { w: 0, off: 0 };
+    // (a real pit is 0.9-1.5 m square, behind a 15 cm kerb band, and leaves at least 0.9 m of walk)
+    const w = Math.max(0.9, Math.min(1.5, sw - 0.9));
+    return { w, off: seg && seg.walk === 'wide' ? Math.max(1.1, 0.15 + w / 2) : 0.15 + w / 2 };
+  };
   TG.forSeg = function (seg) {
     const type = R.type(seg);
     const dims = R.dims(seg, type), spacing = dims.treeSpacing;
@@ -283,8 +301,9 @@
     const cuts = MB.furniture ? MB.furniture.cutsOn(seg.id) : [], cutSig = cuts.map((w) => w.side + ':' + w.s.toFixed(3)).join(' ');
     const dm0 = R.dims(seg, type), walls = wallsNear(G.bbox(g.poly, dm0.total / 2 + 10));
     if (c && c.version === version && c.type === type && c.fv === fv && c.side === side && c.cutSig === cutSig && c.wallSig === walls.sig) return c.trees;
-    // in the grass strip where there is one, near the kerb of a wide sidewalk, else mid-sidewalk
-    const off = dims.roadway / 2 + (dims.verge ? dims.verge * 0.5 + 0.08 : seg.walk === 'wide' ? 1.1 : dims.sidewalk ? dims.sidewalk * 0.5 : 1.5);
+    // in the grass strip where there is one, else in its pit by the curb (TG.pit)
+    const pit = TG.pit(dims, seg);
+    const off = dims.roadway / 2 + (dims.verge ? dims.verge * 0.5 + 0.08 : pit.w ? pit.off : dims.sidewalk ? dims.sidewalk * 0.5 : 1.5);
     const t0 = V.roadTrim(seg, seg.from, g.len) + 3, t1 = V.roadTrim(seg, seg.to, g.len) + 3;
     const usable = g.len - t0 - t1;
     const out = [];
@@ -373,11 +392,26 @@
       // the street, never in the parking or on the entries
       const pad = MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
       if (pad) for (const sh of MB.furniture.padShapes(b)) clear.push(...P.offset([{ polygon: sh.polygon }], 0.5, true));
+      // (and a casino's pylon, with room for a crown beside its legs and board)
+      if (pad) for (const sg of pad.signs) if (sg.t === 'heart') clear.push({ polygon: [pad.world(sg.u - 4.6, -1), pad.world(sg.u + 4.6, -1), pad.world(sg.u + 4.6, 3), pad.world(sg.u - 4.6, 3)] });
+      else if (sg.t === 'casino') clear.push({ polygon: [pad.world(sg.u - 5, -1), pad.world(sg.u + 5, -1), pad.world(sg.u + 5, sg.v + sg.w + 4), pad.world(sg.u - 5, sg.v + sg.w + 4)] });
       // a shopping centre's planted islands, a tree in each (furniture.js center)
       if (pad && pad.trees) pad.trees.forEach((t, i) => {
         const p = pad.world(t.u, t.v);
         out.push(tree(p[0], p[1], speciesFor(r.biome, rng), rng, 'lot', lot.id, 1000 + i));
       });
+      // how far a point in a paved lot is from the nearest other building's walls (within reach)
+      const lb = pad ? lot.polygon.reduce((m, q) => [Math.min(m[0], q[0]), Math.min(m[1], q[1]), Math.max(m[2], q[0]), Math.max(m[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]) : null;
+      const others = pad ? MB.doc.list('buildings').filter((o) => o !== b && o.resolved && o.resolved.footprint && o.resolved.footprint.length > 2 && o.resolved.footprint.some((q) => q[0] > lb[0] - 12 && q[0] < lb[2] + 12 && q[1] > lb[1] - 12 && q[1] < lb[3] + 12)) : [];
+      const padNeighbourRoom = (x, y, reach) => {
+        let d = Infinity;
+        for (const o of others) {
+          const fp = o.resolved.footprint;
+          d = Math.min(d, G.pointInPoly(fp, x, y) ? 0 : G.nearestOnPoly([...fp, fp[0]], x, y).d);
+          if (d <= 0) break;
+        }
+        return Math.min(d, reach * 2);
+      };
       const flen = lot.front && lot.front.length === 2 ? G.dist(lot.front[0][0], lot.front[0][1], lot.front[1][0], lot.front[1][1]) : 0;
       // where to try: anywhere in the yard, or for a business, along the middle of its street strip
       const spot = () => (pad ? pad.world(rng() * flen, pad.strip * (0.4 + rng() * 0.2)) : [box[0] + rng() * (box[2] - box[0]), box[1] + rng() * (box[3] - box[1])]);
@@ -431,6 +465,15 @@
         const t = tree(x, y, speciesFor(r.biome, rng), rng, 'lot', lot.id, i);
         if (!pad) {
           const R0 = crownR(t), fit = room(x, y);
+          if (R0 > fit) {
+            const s = (t.scale * fit) / R0;
+            if (s < 0.7) continue;
+            t.scale = Math.floor(s * 100) / 100;
+          }
+        } else {
+          // (a street-strip tree leans over the sidewalk, but never into the next lot's walls: a
+          // downtown casino built to its lot line beside a chapel's parking)
+          const R0 = crownR(t), fit = padNeighbourRoom(x, y, R0 + 1) / 0.8 - 0.1;
           if (R0 > fit) {
             const s = (t.scale * fit) / R0;
             if (s < 0.7) continue;

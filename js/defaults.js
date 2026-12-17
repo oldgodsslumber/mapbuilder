@@ -362,6 +362,7 @@
       windowStyles: W('casement:3,picture:3,double-hung-1over1:2,small-punched:2,arched:2'),
       trimColors: W('#6b4a35:3,#2f6f73:2,#f0e6d6,@white-trim'),
       treeSpecies: W('mesquite:4,palo-verde:4,palm:3,crape-myrtle,live-oak'),
+      garden: 'desert', // (garden.js desertYard: gravel, river rock and desert plants, no lawn beds)
       backFence: { share: 0.92, styles: [['block-wall', 1]] },
       streetLamps: 'cobra',
       centerShare: 0.5,
@@ -426,6 +427,7 @@
       windowStyles: W('curtain-wall:5,ribbon:3,storefront:2,small-punched:2,double-hung-1over1'),
       trimColors: W('#2a2d33:3,#c9c5bb:2'),
       treeSpecies: W('honey-locust:5,maple:2'),
+      streetLamps: 'cobra', // (steel poles with cobra heads: US_PACK_DETAIL_AUDIT.md)
     },
     {
       // Rural farmland (RURAL_FARMLAND_PLAN.md): the Corn Belt and the Plains' farm country and its
@@ -474,6 +476,8 @@
     windowStyles: W('double-hung-6over6:8,double-hung-2over2:2'),
     trimColors: W('@white-trim:7,#2f4a3a,#2a2d33'),
     treeSpecies: W('maple:3,elm:3,oak:2,honey-locust'),
+    // gas lamps on cast-iron posts and brick sidewalks, the old town's (US_PACK_DETAIL_AUDIT.md)
+    streetLamps: 'gas', sidewalks: 'brick',
   });
 
   // fills: which zones auto-fill with this type ('use/density:weight').
@@ -842,7 +846,7 @@
   // covered boardwalks, log and board-and-batten, steep standing-seam roofs), East Jackson's log
   // cabins and the employee housing along the highway. Low everywhere: the town holds it down.
   biomes.push({
-    id: 'jh-town', name: 'Jackson Town', color: '#8a6a4a',
+    id: 'jh-town', name: 'Jackson Town', color: '#8a6a4a', garden: 'mountain', hitchRails: true,
     lots: {
       residential: { estate: [30, 50], low: [15, 45], medium: [15, 40], high: [30, 45] },
       commercial: { low: [9, 30], medium: [9, 30], high: [40, 50] },
@@ -890,7 +894,7 @@
   // cabins, hay meadows and sagebrush pasture inside buck-and-rail); a trading post, a café, gas
   // and feed by the road; equipment yards and metal barns.
   biomes.push({
-    id: 'jh-valley', name: 'Valley Ranch & Homestead', color: '#9a9a6a',
+    id: 'jh-valley', name: 'Valley Ranch & Homestead', color: '#9a9a6a', garden: 'mountain', ranchGate: true,
     lots: {
       residential: { estate: [60, 90], low: [40, 70], medium: [25, 45], high: [30, 45] },
       commercial: { low: [25, 40], medium: [30, 45], high: [40, 60] },
@@ -931,7 +935,7 @@
   // cedar and timber (type.stoneBase), deep eaves on heavy brackets (type.deepEaves), balconies on
   // every upper floor (odds.balconies). Lodgepole, spruce and subalpine fir, aspen in clumps.
   biomes.push({
-    id: 'jh-village', name: 'Teton Village', color: '#5f6f5a',
+    id: 'jh-village', name: 'Teton Village', color: '#5f6f5a', garden: 'mountain',
     lots: {
       residential: { estate: [60, 80], low: [25, 40], medium: [8, 30], high: [40, 50] },
       commercial: { low: [12, 30], medium: [30, 45], high: [50, 70] },
@@ -1330,12 +1334,12 @@
     T({ id: 'dcf-beaux-arts-hotel', name: 'Beaux-Arts hotel (DC)', streetWall: true, flush: true, cornice: true, stoneBase: 1, character: 'hotel', fills: DCF('commercial/medium:3'), floors: [9, 10], floorHeight: 3.4, setbacks: { front: 0, side: 0, rear: 6 }, driveway: 0, minWidth: 28, maxWidth: 40, minDepth: 22, maxDepth: 34, roofTypes: ['mansard', 'flat'], windowStyles: ['double-hung-1over1', 'arched'], wallMaterials: ['limestone'] }),
     T({ id: 'dcf-market-hall-restaurant', name: 'Restaurant in a kept market hall (DC)', streetWall: true, flush: true, character: 'restaurant', fills: DCF('commercial/medium:2'), floors: [2, 2], floorHeight: 4.8, setbacks: { front: 0, side: 0, rear: 4 }, driveway: 0, minWidth: 24, maxWidth: 40, minDepth: 18, maxDepth: 30, roofTypes: ['gable', 'hip'], windowStyles: ['arched'], wallMaterials: ['brick'] }),
     T({ id: 'dcf-concrete-megablock', name: 'Concrete office megablock over a plaza (DC)', character: 'office', fills: DCF('commercial/high:2'), floors: [8, 8], floorHeight: 3.8, setbacks: { front: 8, side: 4, rear: 6 }, driveway: 0, minWidth: 44, maxWidth: 66, minDepth: 40, maxDepth: 62, roofTypes: ['flat'], windowStyles: ['small-punched', 'ribbon'], wallMaterials: ['concrete'] }),
-    T({ id: 'dcf-museum', name: 'Limestone museum (DC)', character: 'hall', stoneBase: 1, cornice: true, fills: DCF('commercial/high:2'), floors: [3, 3], floorHeight: 6.0, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 0, minWidth: 40, maxWidth: 66, minDepth: 30, maxDepth: 52, roofTypes: ['flat', 'hip'], windowStyles: ['arched', 'small-punched'], wallMaterials: ['limestone', 'limestone', 'concrete'], porchKinds: [['door', 1]] }),
+    T({ id: 'dcf-museum', entrance: 'bronze', foundation: 1.2, name: 'Limestone museum (DC)', character: 'hall', stoneBase: 1, cornice: true, fills: DCF('commercial/high:2'), floors: [3, 3], floorHeight: 6.0, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 0, minWidth: 40, maxWidth: 66, minDepth: 30, maxDepth: 52, roofTypes: ['flat', 'hip'], windowStyles: ['arched', 'small-punched'], wallMaterials: ['limestone', 'limestone', 'concrete'], porchKinds: [['door', 1]] }),
     T({ id: 'dcf-temporary-building', name: 'Temporary federal building (DC)', character: 'office', fills: DCF('office/low:2'), floors: [2, 2], floorHeight: 3.4, setbacks: { front: 6, side: 2, rear: 4 }, driveway: 0, minWidth: 24, maxWidth: 38, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], windowStyles: ['double-hung-1over1'], wallMaterials: ['stucco', 'concrete'] }),
     T({ id: 'dcf-federal-annex', name: 'Brick federal annex (DC)', character: 'office', cornice: true, fills: DCF('office/low:3'), floors: [4, 4], floorHeight: 3.6, setbacks: { front: 6, side: 2, rear: 4 }, driveway: 0, minWidth: 24, maxWidth: 38, minDepth: 16, maxDepth: 30, roofTypes: ['flat', 'hip'], windowStyles: ['double-hung-6over6'], wallMaterials: ['brick'] }),
-    T({ id: 'dcf-agency-building', name: 'Beaux-Arts agency building (DC)', character: 'office', cornice: true, stoneBase: 1, grand: true, fills: DCF('office/medium:3'), floors: [6, 7], floorHeight: 4.4, setbacks: { front: 8, side: 3, rear: 6 }, driveway: 0, minWidth: 50, maxWidth: 76, minDepth: 30, maxDepth: 52, roofTypes: ['mansard', 'hip'], windowStyles: ['double-hung-6over6', 'arched'], wallMaterials: ['limestone'] }),
+    T({ id: 'dcf-agency-building', entrance: 'bronze', foundation: 1.2, name: 'Beaux-Arts agency building (DC)', character: 'office', cornice: true, stoneBase: 1, grand: true, fills: DCF('office/medium:3'), floors: [6, 7], floorHeight: 4.4, setbacks: { front: 8, side: 3, rear: 6 }, driveway: 0, minWidth: 50, maxWidth: 76, minDepth: 30, maxDepth: 52, roofTypes: ['mansard', 'hip'], windowStyles: ['double-hung-6over6', 'arched'], wallMaterials: ['limestone'] }),
     T({ id: 'dcf-concrete-agency', name: 'Concrete agency office (DC)', character: 'office', fills: DCF('office/medium:2,office/high:1'), floors: [8, 10], floorHeight: 3.7, setbacks: { front: 8, side: 3, rear: 6 }, driveway: 0, minWidth: 50, maxWidth: 76, minDepth: 30, maxDepth: 52, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['concrete'] }),
-    T({ id: 'dcf-departmental-block', name: 'Departmental block round its courts (DC)', character: 'office', cornice: true, stoneBase: 1, grand: true, court: 0.8, fills: DCF('office/high:4'), floors: [7, 8], floorHeight: 4.6, setbacks: { front: 10, side: 4, rear: 8 }, driveway: 0, minWidth: 90, maxWidth: 130, minDepth: 40, maxDepth: 64, roofTypes: ['hip', 'mansard'], windowStyles: ['double-hung-6over6', 'arched'], wallMaterials: ['limestone'] }),
+    T({ id: 'dcf-departmental-block', entrance: 'bronze', foundation: 1.2, name: 'Departmental block round its courts (DC)', character: 'office', cornice: true, stoneBase: 1, grand: true, court: 0.8, fills: DCF('office/high:4'), floors: [7, 8], floorHeight: 4.6, setbacks: { front: 10, side: 4, rear: 8 }, driveway: 0, minWidth: 90, maxWidth: 130, minDepth: 40, maxDepth: 64, roofTypes: ['hip', 'mansard'], windowStyles: ['double-hung-6over6', 'arched'], wallMaterials: ['limestone'] }),
     T({ id: 'dcf-maintenance-yard', name: 'Park maintenance yard (DC)', character: 'workshop', fills: DCF('industrial/low:3'), floors: [1, 1], floorHeight: 4.6, setbacks: { front: 4, side: 2, rear: 3 }, driveway: 4, minWidth: 12, maxWidth: 24, minDepth: 10, maxDepth: 20, roofTypes: ['flat', 'gable'], windowStyles: ['small-punched'], wallMaterials: ['brick'] }),
     T({ id: 'dcf-substation', name: 'Federal substation (DC)', character: 'warehouse', fills: DCF('industrial/low:1'), floors: [2, 2], floorHeight: 5.0, setbacks: { front: 4, side: 2, rear: 3 }, driveway: 0, minWidth: 12, maxWidth: 22, minDepth: 12, maxDepth: 22, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['limestone', 'brick'] }),
     T({ id: 'dcf-heating-plant', name: 'Brick heating plant (DC)', character: 'factory', fills: DCF('industrial/medium:3'), floors: [3, 3], floorHeight: 5.4, setbacks: { front: 4, side: 3, rear: 4 }, driveway: 0, minWidth: 24, maxWidth: 40, minDepth: 24, maxDepth: 40, roofTypes: ['flat'], windowStyles: ['arched', 'industrial-grid'], wallMaterials: ['brick'] }),
@@ -1923,7 +1927,7 @@
     T({ id: 'rfl-quonset-shop', name: 'Quonset shop (farm country)', character: 'workshop', roadside: true, fills: RFL('industrial/low:2,industrial/medium:1'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 12, side: 4, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 16, minDepth: 18, maxDepth: 28, roofTypes: ['gambrel'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal'] }),
     // industrial medium and high: the co-op by the tracks, the plants
     T({ id: 'rfl-feed-mill', name: 'Co-op feed mill (farm town)', character: 'factory', fills: RFL('industrial/medium:3'), floors: [2, 3], floorHeight: 5.0, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 6, minWidth: 14, maxWidth: 22, minDepth: 14, maxDepth: 20, roofTypes: ['gable', 'shed'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'metal-panel'] }),
-    T({ id: 'rfl-grain-elevator', name: 'Concrete grain elevator (farm town)', character: 'factory', fills: RFL('industrial/medium:2,industrial/high:2'), floors: [1, 1], floorHeight: 26.0, setbacks: { front: 12, side: 6, rear: 8 }, driveway: 6, minWidth: 22, maxWidth: 32, minDepth: 9, maxDepth: 12, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['concrete'] }),
+    T({ id: 'rfl-grain-elevator', elevator: true, name: 'Concrete grain elevator (farm town)', character: 'factory', fills: RFL('industrial/medium:2,industrial/high:2'), floors: [1, 1], floorHeight: 22.0, setbacks: { front: 12, side: 6, rear: 8 }, driveway: 6, minWidth: 22, maxWidth: 32, minDepth: 9, maxDepth: 12, roofTypes: ['flat'], windowStyles: ['small-punched'], wallMaterials: ['concrete'] }),
     T({ id: 'rfl-ethanol-plant', name: 'Ethanol plant (farm country)', character: 'factory', fills: RFL('industrial/high:3'), floors: [2, 3], floorHeight: 7.0, setbacks: { front: 16, side: 10, rear: 12 }, driveway: 8, minWidth: 40, maxWidth: 60, minDepth: 26, maxDepth: 40, roofTypes: ['flat', 'gable'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'concrete'], odds: { waterTower: 0.3 } }),
     T({ id: 'rfl-meat-plant', name: 'Meat-packing plant (farm country)', character: 'factory', fills: RFL('industrial/high:2'), floors: [1, 2], floorHeight: 6.0, setbacks: { front: 16, side: 10, rear: 12 }, driveway: 8, minWidth: 50, maxWidth: 80, minDepth: 34, maxDepth: 50, roofTypes: ['flat'], windowStyles: ['small-punched', 'ribbon'], wallMaterials: ['metal-panel', 'concrete'] }),
   );
@@ -2006,7 +2010,12 @@
       roofMaterials: W('membrane:5,asphalt-shingle:3,slate'),
       windowStyles: W('double-hung-2over2:5,double-hung-1over1:3,bay:2,picture'),
       trimColors: W('@white-trim:6,#2a2d33:2,#6a3a4a,#3a5a6a,#c9a24a'),
-      treeSpecies: W('ficus:3,london-plane:3,monterey-cypress:2,eucalyptus,queen-palm'),
+      // (the city's most planted street trees: SF Urban Forest counts)
+      treeSpecies: W('brisbane-box:4,london-plane:3,victorian-box:2,nz-christmas-tree:2,ficus:2,red-flowering-gum,ginkgo'),
+      // (the front gardens: flax, aeoniums, lavender and hydrangeas in bark or gravel, no lawn, behind
+      // an iron railing: garden.js desertYard's coastal mode)
+      garden: 'coastal',
+      frontFence: { share: 0.5, styles: [['wrought-iron', 5], ['hedge-low', 1]] },
     },
     {
       // SoMa's brick warehouses and lofts, Chinatown's shops under flats, Beaux-Arts office blocks,
@@ -2026,7 +2035,7 @@
       roofMaterials: W('membrane:9'),
       windowStyles: W('double-hung-1over1:4,chicago:2,curtain-wall:3,arched:2,industrial-grid'),
       trimColors: W('#2a2d33:4,#c9c5bb:3,#3f4a3c'),
-      treeSpecies: W('london-plane:4,ficus:3,queen-palm,monterey-cypress'),
+      treeSpecies: W('london-plane:4,brisbane-box:3,ficus:2,ginkgo:2,nz-christmas-tree'),
     },
     {
       // the beach towns: cottages, Spanish and Craftsman bungalows and stucco courts, nothing over
@@ -2085,6 +2094,7 @@
       windowStyles: W('curtain-wall:3,picture:3,casement:2,storefront:2,double-hung-1over1'),
       trimColors: W('@white-trim:3,@dark-trim:2,#c9a24a:2,#a83a5a'),
       treeSpecies: W('fan-palm:6,palo-verde:2,mesquite:2,queen-palm'),
+      garden: 'desert', // (garden.js desertYard: gravel, river rock and desert plants, no lawn beds)
       backFence: { share: 0.8, styles: [['block-wall', 1]] },
       streetLamps: 'cobra',
     },
@@ -2106,6 +2116,7 @@
       windowStyles: W('picture:3,double-hung-1over1:3,casement:2,arched'),
       trimColors: W('@white-trim:4,#6b4a35:2,#c2b29a'),
       treeSpecies: W('fan-palm:4,palo-verde:3,mesquite:3,queen-palm,crape-myrtle'),
+      garden: 'desert', // (garden.js desertYard: gravel, river rock and desert plants, no lawn beds)
       backFence: { share: 0.95, styles: [['block-wall', 1]] },
       streetLamps: 'cobra',
       centerShare: 0.5,
@@ -2294,12 +2305,12 @@
     T({ id: 'lvs-motel-apartments', name: 'Motel turned weekly apartments (Las Vegas)', character: 'hotel', fills: LVS('residential/medium:2,commercial/low:1'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 8, side: 2, rear: 4 }, driveway: 4, minWidth: 18, maxWidth: 30, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], windowStyles: ['picture'], wallMaterials: ['stucco', 'painted-brick'], wallColors: W('#f4f0ec:2,#e8c46a,#7fa8a0,#e8b0a8,#b8d0d8'), yardTrees: [0, 1], odds: { balconies: 0.6 } }),
     T({ id: 'lvs-condo-tower', name: 'High-rise condo tower (Las Vegas)', fills: LVS('residential/high:3'), minLot: [40, 50], floors: [20, 36], floorHeight: 3.2, setbacks: { front: 12, side: 5, rear: 8 }, driveway: 4, minWidth: 28, maxWidth: 38, minDepth: 20, maxDepth: 28, roofTypes: ['flat'], windowStyles: ['curtain-wall'], wallMaterials: ['glass', 'concrete'], yardTrees: [1, 3], notch: 0, porchKinds: [['door', 1]], odds: { balconies: 0.6 } }),
     T({ id: 'lvs-garden-apartments', name: 'Three-storey garden apartments (Las Vegas)', fills: LVS('residential/high:2'), floors: [3, 3], floorHeight: 3.0, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 0, minWidth: 28, maxWidth: 40, minDepth: 16, maxDepth: 22, roofTypes: ['hip', 'flat'], roofMaterials: ['clay-tile'], windowStyles: ['picture', 'casement'], wallMaterials: ['stucco'], yardTrees: [1, 3], notch: 0, porchKinds: [['door', 1]], odds: { balconies: 0.8 } }),
-    T({ id: 'lvs-wedding-chapel', name: 'Wedding chapel (Las Vegas)', character: 'hall', fills: LVS('commercial/low:3,commercial/medium:1'), floors: [1, 1], floorHeight: 4.8, setbacks: { front: 10, side: 3, rear: 6 }, driveway: 0, minWidth: 10, maxWidth: 14, minDepth: 14, maxDepth: 20, roofTypes: ['gable'], windowStyles: ['arched'], wallMaterials: ['stucco', 'wood-siding'], wallColors: W('#f4f0ec:4,#f0e0e8,#e8f0f8'), yardTrees: [1, 2] }),
+    T({ id: 'lvs-wedding-chapel', name: 'Wedding chapel (Las Vegas)', character: 'hall', parking: true, fills: LVS('commercial/low:3,commercial/medium:1'), floors: [1, 1], floorHeight: 4.8, setbacks: { front: 10, side: 3, rear: 6 }, driveway: 0, minWidth: 10, maxWidth: 14, minDepth: 14, maxDepth: 20, roofTypes: ['gable'], windowStyles: ['arched'], wallMaterials: ['stucco', 'wood-siding'], wallColors: W('#f4f0ec:4,#f0e0e8,#e8f0f8'), yardTrees: [1, 2] }),
     T({ id: 'lvs-motel', name: 'Two-storey motel with a big sign (Las Vegas)', character: 'hotel', roadside: true, fills: LVS('commercial/low:3,commercial/medium:1'), minLot: [30, 40], floors: [2, 2], floorHeight: 3.0, setbacks: { front: 12, side: 3, rear: 4 }, driveway: 4, minWidth: 20, maxWidth: 32, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], windowStyles: ['picture'], wallMaterials: ['stucco'], wallColors: W('#f4f0ec:2,#e8c46a,#7fa8a0,#e8b0a8,#b8d0d8,#d84a8a'), yardTrees: [0, 2], odds: { balconies: 0.7 } }),
     T(Object.assign({ id: 'lvs-downtown-casino', name: 'Downtown casino block (Las Vegas)', cornice: true, character: 'hotel', fills: LVS('commercial/medium:3,commercial/high:1'), floors: [3, 6], floorHeight: 4.0, minWidth: 20, maxWidth: 44, minDepth: 26, maxDepth: 44, roofTypes: ['flat'], windowStyles: ['storefront', 'picture'], wallMaterials: ['stucco', 'metal-panel', 'glass'], wallColors: W('#f4f0ec:2,#e8c46a,#d84a8a,#4a8ad8,#c9a24a') }, WWALL)),
     T(Object.assign({ id: 'lvs-pawn-shop', name: 'Pawn and bail-bond shop (Las Vegas)', character: 'shop', trades: W('general:2,phones,cards,liquor'), fills: LVS('commercial/medium:2,commercial/low:1'), floors: [1, 1], floorHeight: 4.4, minWidth: 10, maxWidth: 20, minDepth: 14, maxDepth: 22, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'painted-brick'] }, WWALL, { setbacks: { front: 8, side: 1, rear: 4 } })),
     T({ id: 'lvs-resort-tower', name: 'Resort hotel tower over its casino (Las Vegas)', character: 'hotel', fills: LVS('commercial/high:4'), minLot: [80, 100], floors: [24, 38], floorHeight: 3.2, setbacks: { front: 24, side: 10, rear: 12 }, driveway: 6, wings: 0.8, minWidth: 44, maxWidth: 64, minDepth: 20, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['curtain-wall'], wallMaterials: ['glass', 'stucco'], wallColors: W('#f4f0ec:2,#e8d8b8:2,#c9a24a,#d8c8a8,#b8c8d8'), yardTrees: [3, 6] }),
-    T({ id: 'lvs-casino-podium', name: 'Casino and showroom podium (Las Vegas)', character: 'hall', fills: LVS('commercial/high:2'), minLot: [80, 100], floors: [2, 3], floorHeight: 6.0, setbacks: { front: 26, side: 8, rear: 10 }, driveway: 6, minWidth: 60, maxWidth: 90, minDepth: 44, maxDepth: 70, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'metal-panel', 'stone'], yardTrees: [2, 5] }),
+    T({ id: 'lvs-casino-podium', name: 'Casino and showroom podium (Las Vegas)', character: 'hall', parking: true, fills: LVS('commercial/high:2'), minLot: [80, 100], floors: [2, 3], floorHeight: 6.0, setbacks: { front: 26, side: 8, rear: 10 }, driveway: 6, minWidth: 60, maxWidth: 90, minDepth: 44, maxDepth: 70, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'metal-panel', 'stone'], yardTrees: [2, 5] }),
     T({ id: 'lvs-stucco-office', name: 'Stucco office (Las Vegas)', character: 'office', fills: LVS('office/low:3,office/medium:1'), floors: [1, 2], floorHeight: 3.6, setbacks: { front: 8, side: 3, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 24, minDepth: 12, maxDepth: 20, roofTypes: ['flat', 'hip'], roofMaterials: ['clay-tile', 'membrane'], windowStyles: ['picture'], wallMaterials: ['stucco'], yardTrees: [1, 2] }),
     T({ id: 'lvs-law-office', name: 'Mid-century law office (Las Vegas)', character: 'office', deepEaves: true, fills: LVS('office/low:2'), floors: [1, 1], floorHeight: 3.6, setbacks: { front: 8, side: 3, rear: 6 }, driveway: 0, minWidth: 12, maxWidth: 18, minDepth: 12, maxDepth: 16, roofTypes: ['flat'], windowStyles: ['picture'], wallMaterials: ['stone', 'stucco'], yardTrees: [1, 2] }),
     T({ id: 'lvs-office-block', name: 'Mid-rise office block (Las Vegas)', character: 'office', fills: LVS('office/medium:3,office/high:1'), floors: [3, 6], floorHeight: 3.8, setbacks: { front: 10, side: 4, rear: 6 }, driveway: 0, minWidth: 24, maxWidth: 36, minDepth: 18, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['ribbon', 'curtain-wall'], wallMaterials: ['stucco', 'glass', 'concrete'], yardTrees: [1, 2] }),
@@ -2316,7 +2327,7 @@
     T(Object.assign({ id: 'lvv-townhome', name: 'Stucco townhome row (Las Vegas)', rowHouse: true, fills: LVV('residential/medium:2'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 6, side: 0, rear: 5 }, minWidth: 6.5, maxWidth: 8, minDepth: 12, maxDepth: 15, roofTypes: ['hip', 'gable'], roofMaterials: ['clay-tile'], windowStyles: ['picture'], wallMaterials: ['stucco'], garages: { attached: 1, detached: 0 }, garageBays: [0, 1], odds: { porch: 1, chimney: 0 } }, WHOUSE, { driveway: 0, notch: 0, porchKinds: [['door', 1]] })),
     T({ id: 'lvv-garden-apartments', name: 'Garden-apartment complex (Las Vegas)', character: 'apartments', spread: 'complex', fills: LVV('residential/high:3'), floors: [2, 3], floorHeight: 3.0, setbacks: { front: 14, side: 6, rear: 10 }, driveway: 0, minWidth: 15, maxWidth: 19, minDepth: 10, maxDepth: 12, roofTypes: ['hip', 'gable'], roofMaterials: ['clay-tile'], windowStyles: ['picture', 'double-hung-1over1'], wallMaterials: ['stucco'], yardTrees: [0, 0], odds: { porch: 0, chimney: 0, dormers: 0, balconies: 0.7 } }),
     T({ id: 'lvv-strip-center', name: 'Stucco strip center (Las Vegas)', character: 'strip', roadside: true, trades: W('general:2,takeout:2,salon,phones,cleaners,tax'), unitWidth: 8, maxUnits: 8, fills: LVV('commercial/low:2,commercial/medium:2'), minLot: [40, 50], floors: [1, 1], floorHeight: 4.6, setbacks: { front: 22, side: 2, rear: 3 }, maxWidth: 64, maxDepth: 17, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['stucco'], yardTrees: [0, 1] }),
-    T({ id: 'lvv-locals-casino', name: 'Neighbourhood casino (Las Vegas)', character: 'hall', fills: LVV('commercial/medium:2,commercial/high:1'), floors: [1, 2], floorHeight: 6.0, setbacks: { front: 26, side: 8, rear: 8 }, driveway: 0, minWidth: 40, maxWidth: 60, minDepth: 30, maxDepth: 44, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'stone'], yardTrees: [1, 3] }),
+    T({ id: 'lvv-locals-casino', name: 'Neighbourhood casino (Las Vegas)', character: 'hall', parking: true, fills: LVV('commercial/medium:2,commercial/high:1'), floors: [1, 2], floorHeight: 6.0, setbacks: { front: 26, side: 8, rear: 8 }, driveway: 0, minWidth: 40, maxWidth: 60, minDepth: 30, maxDepth: 44, roofTypes: ['flat', 'parapet'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'stone'], yardTrees: [1, 3] }),
     T({ id: 'lvv-power-center-box', name: 'Power-center big box (Las Vegas)', character: 'bigbox', fills: LVV('commercial/high:3'), minLot: [70, 90], floors: [1, 1], floorHeight: 7.5, setbacks: { front: 30, side: 6, rear: 8 }, driveway: 0, minWidth: 44, maxWidth: 60, minDepth: 36, maxDepth: 50, roofTypes: ['parapet', 'flat'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'concrete'] }),
     T({ id: 'lvv-medical-office', name: 'Stucco medical office (Las Vegas)', character: 'office', fills: LVV('office/low:3,office/medium:1'), floors: [1, 2], floorHeight: 3.6, setbacks: { front: 10, side: 3, rear: 6 }, driveway: 0, minWidth: 14, maxWidth: 24, minDepth: 12, maxDepth: 18, roofTypes: ['hip', 'flat'], roofMaterials: ['clay-tile', 'membrane'], windowStyles: ['picture'], wallMaterials: ['stucco', 'stone'], yardTrees: [1, 2] }),
     T({ id: 'lvv-call-center', name: 'Tilt-up office building (Las Vegas)', character: 'office', fills: LVV('office/medium:2,office/high:2'), floors: [2, 3], floorHeight: 4.0, setbacks: { front: 18, side: 8, rear: 10 }, driveway: 0, minWidth: 30, maxWidth: 46, minDepth: 20, maxDepth: 28, roofTypes: ['flat', 'parapet'], windowStyles: ['ribbon', 'curtain-wall'], wallMaterials: ['concrete', 'stucco', 'glass'], yardTrees: [1, 3] }),
@@ -3289,6 +3300,39 @@
     { id: 'region-res-low', name: 'Regional pack under the road · residential · low', biome: null, use: 'residential', density: 'low' },
   ];
 
+  // The shared commercial and office kit (COMMERCIAL_KIT_PLAN.md): generic American commercial
+  // property looks the same in every regional pack; each building reads its pack's walls (kitWalls in
+  // buildings.js) and flora. kit(base, props, replaced) makes one shared type from the per-pack copies:
+  // the first replaced type's settings, the props over them, and every copy's fills (each pack keeps its
+  // own zones and weights); the copies go. KIT_REPLACES says which, for doc.js's migration.
+  const KIT_REPLACES = {};
+  const kit = (id, props, replaced) => {
+    const olds = replaced.map((r) => buildingTypes.find((t) => t.id === r)).filter(Boolean);
+    if (!olds.length) return;
+    const t = Object.assign({}, olds[0], { id, kit: true }, props);
+    t.fills = olds.flatMap((o) => o.fills || []);
+    for (const o of olds) buildingTypes.splice(buildingTypes.indexOf(o), 1);
+    buildingTypes.push(t);
+    for (const r of replaced) KIT_REPLACES[r] = id;
+  };
+  kit('us-big-box', { name: 'Big-box store', wallMaterials: ['concrete', 'brick-veneer', 'stucco', 'metal-panel'], roofTypes: ['flat', 'parapet'] }, ['smw-big-box', 'pnw-big-box', 'dsw-big-box', 'sgf-big-box', 'lvv-power-center-box']);
+  kit('us-office-park', { name: 'Office-park building', floors: [2, 3], roofTypes: ['flat', 'parapet'], wallMaterials: ['brick-veneer', 'stucco', 'stone', 'fiber-cement', 'glass', 'concrete', 'metal-panel'], yardTrees: [2, 4] }, ['smw-office-park', 'dsw-office-park', 'sgf-office-park', 'pnw-tech-park']);
+  kit('us-medical-office', { name: 'Medical office building', wallMaterials: ['brick', 'brick-veneer', 'stucco', 'stone', 'fiber-cement', 'glass'], yardTrees: [1, 3] }, ['smw-medical-office', 'pnw-medical-office', 'dsw-medical-office', 'sgf-medical-office']);
+  kit('us-corridor-tower', { name: 'Office tower at an interchange', floors: [8, 12], wallMaterials: ['glass', 'stone'] }, ['smw-interchange-tower', 'pnw-midrise-office', 'dsw-corridor-tower', 'sgf-corridor-tower']);
+  kit('us-corporate-campus', { name: 'Corporate campus building', wallMaterials: ['glass', 'stone', 'concrete', 'brick', 'wood-siding'] }, ['smw-corporate-hq', 'pnw-tech-campus', 'sgf-corporate-campus']);
+  kit('us-interstate-hotel', { name: 'Interstate hotel', floors: [4, 5], wallMaterials: ['fiber-cement', 'stucco', 'brick-veneer', 'metal-panel'] }, ['smw-interstate-hotel', 'sgf-interstate-hotel', 'pnw-hotel']);
+  // the small strip, the plaza and the mall were already one type for the suburbs; they join the kit,
+  // and the Valley's strip centers become the small strip, its high streets get plazas and a mall
+  for (const id of ['sub-small-strip', 'sub-plaza', 'sub-mall']) buildingTypes.find((t) => t.id === id).kit = true;
+  const lvStrip = buildingTypes.find((t) => t.id === 'lvv-strip-center');
+  if (lvStrip) {
+    const ss = buildingTypes.find((t) => t.id === 'sub-small-strip');
+    ss.fills = ss.fills.concat(lvStrip.fills);
+    buildingTypes.splice(buildingTypes.indexOf(lvStrip), 1);
+    KIT_REPLACES['lvv-strip-center'] = 'sub-small-strip';
+  }
+  also('lv-valley', [['sub-plaza', 'commercial/medium:2,commercial/high:1'], ['sub-mall', 'commercial/high:1']]);
+
   applyAdded(biomes, buildingTypes);
   applyLooks(buildingTypes);
 
@@ -3299,6 +3343,8 @@
     // (doc.js migration 30 -> 31 renames them in saved maps)
     renamed: {'old-town-marblehead': 'northeast-colonial', 'old-town-garage': 'northeast-colonial-garage', 'old-town-shop': 'northeast-colonial-shop', 'old-town-bank': 'northeast-colonial-bank', 'old-town-mansion': 'northeast-colonial-mansion', 'old-town-federal-row': 'northeast-colonial-federal-row', 'old-town-double-house': 'northeast-colonial-double-house', 'old-town-office': 'northeast-colonial-office', 'old-town-brick-block': 'northeast-colonial-brick-block', 'old-town-res-medium': 'northeast-colonial-res-medium'},
     renamedNames: {'Old Town Marblehead': 'Northeast Colonial', 'Garage (Old Town)': 'Garage (Northeast Colonial)', 'Shop (Old Town)': 'Shop (Northeast Colonial)', 'Bank (Old Town)': 'Bank (Northeast Colonial)', 'Merchant mansion (Old Town)': 'Merchant mansion (Northeast Colonial)', 'Federal row house (Old Town)': 'Federal row house (Northeast Colonial)', 'Double house (Old Town)': 'Double house (Northeast Colonial)', 'Office in a Federal house (Old Town)': 'Office in a Federal house (Northeast Colonial)', 'Brick office block (Old Town)': 'Brick office block (Northeast Colonial)', 'Old Town Marblehead · residential · medium': 'Northeast Colonial · residential · medium'},
+    // the per-pack commercial types folded into the shared kit -> the kit type (doc.js migration 87 -> 88)
+    kitReplaces: KIT_REPLACES,
     industryBefore,
     commerceBefore,
     hotelBefore,

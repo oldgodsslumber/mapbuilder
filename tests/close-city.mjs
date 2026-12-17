@@ -67,7 +67,7 @@ check('the Quarter: gas lamps', (q['lamp-gas'] || 0) >= 2, q);
 check('NYC cast-iron fronts: pilasters', (seen['cast-iron'].pilaster || 0) >= 3, seen['cast-iron']);
 check('Boston downtown: acorn lamps', (seen.boston['lamp-acorn'] || 0) >= 2, seen.boston);
 check('DC rowhouses: globe lamps', (seen.dc['lamp-globe'] || 0) >= 2, seen.dc);
-check('a colonial street: wooden poles with their hardware', (seen.colonial.pole || 0) >= 2, seen.colonial);
+check('a colonial street: gas lamps (its streetLamps since migration 92)', (seen.colonial['lamp-gas'] || 0) >= 2, seen.colonial);
 check('the suburb: cobra heads', (seen.suburb['lamp-cobra'] || 0) >= 2, seen.suburb);
 check('bays: Boston three-deckers and DC rows', (seen.deckers.bay || 0) >= 3 && (seen.dc.bay || 0) >= 3, [seen.deckers.bay, seen.dc.bay]);
 // (turrets by the street's records, not the camera's spot: which rows get one varies with the build)

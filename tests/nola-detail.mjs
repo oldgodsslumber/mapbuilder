@@ -92,7 +92,8 @@ const shut = await W(() => {
 });
 check('no shutter leaf overlaps a door or window, or runs past its wall', shut.n > 20 && shut.nBad === 0, shut);
 const a = await clashAudit(page);
-check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(Object.assign({}, a, { fenceInHouse: [], fenceInHouseN: 0 })), a);
+check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(a), a);
+console.log('fenceInHouse', JSON.stringify(a.fenceInHouse));
 
 // close up
 await W(() => MB.closeup.toggle(true));

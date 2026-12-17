@@ -22,6 +22,9 @@
 //   postInBuilding a level-crossing post inside a building
 //   mastInBuilding an overhead portal's mast inside a building
 //   stationClash   a station's building or platforms in a building, or a lot on its platforms
+//   windowCut      a window or door cut off by its eave's soffit (facadeAudit, below)
+//   partOnOpening  a part hung on a wall across a window or door (facadeAudit, below)
+//   partThroughRoof a part hung on a wall up through a roof (facadeAudit, below)
 export async function clashAudit(page, typeRe) {
   // the steps are recorded when the 3D view draws a building: draw them all first, then put the
   // view back as it was
@@ -53,6 +56,15 @@ export async function clashAudit(page, typeRe) {
       if (g) out.houses++;
       // yard trees
       const trees = pad || farm ? [] : TG.forBuilding(b).filter((t) => t.src.source === 'lot' && t.src.index < 1000);
+      // (a paved lot's street-strip trees may lean over the sidewalk, but never into its own walls)
+      if (pad) for (const t of TG.forBuilding(b).filter((t) => t.src.source === 'lot')) {
+        out.trees++;
+        const cr = V3.crownRadius(t);
+        for (const o of near(t.x, t.y, cr + 1)) {
+          const ofp = o.resolved.footprint, dw = G.pointInPoly(ofp, t.x, t.y) ? -1 : G.nearestOnPoly(ring(ofp), t.x, t.y).d;
+          if (cr * 0.8 > dw + 0.05) { out.crownInWall.push(`${tag(b)} lot ${t.species} r${cr.toFixed(2)} wall ${dw.toFixed(2)} ${tag(o)}`); break; }
+        }
+      }
       for (const t of trees) {
         out.trees++;
         const cr = V3.crownRadius(t), dl = G.nearestOnPoly(lr, t.x, t.y).d, dw = G.nearestOnPoly(fr, t.x, t.y).d;
@@ -69,7 +81,9 @@ export async function clashAudit(page, typeRe) {
         const outLot = p.t === 'potstand' ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([a, c]) => { const q = g.world(p.u + (a * p.w) / 2, p.v + c * 0.2); return !G.pointInPoly(lot.polygon, q[0], q[1]); })
           : !G.pointInPoly(lot.polygon, x, y) || G.nearestOnPoly(lr, x, y).d < pr * 0.5 - 0.05;
         if (outLot) out.propOutLot.push(`${tag(b)} ${p.t}`);
-        if (G.pointInPoly(fp, x, y) || G.nearestOnPoly(fr, x, y).d < pr * 0.5 - 0.05) out.propInHouse.push(`${tag(b)} ${p.t}`);
+        // (a tall plant's whole reach off the walls: a saguaro's arms, an ocotillo's canes, a yucca's leaves)
+        const reach = /^(saguaro|ocotillo|yucca|agave|prickly)$/.test(p.t) ? pr : pr * 0.5;
+        if (G.pointInPoly(fp, x, y) || G.nearestOnPoly(fr, x, y).d < reach - 0.05) out.propInHouse.push(`${tag(b)} ${p.t}`);
         if (dr && (inRect(dr.drive, p.u, p.v, -pr * 0.3) || inRect(dr.walk, p.u, p.v, -pr * 0.3) || inRect(dr.bikes, p.u, p.v, -pr * 0.3))) out.propOnPaving.push(`${tag(b)} ${p.t}`);
         for (const t of trees) if (Math.hypot(t.x - x, t.y - y) < pr * 0.7 + 0.15) out.trunkInProp.push(`${tag(b)} ${t.species} in ${p.t}`);
       }
@@ -136,7 +150,7 @@ export async function clashAudit(page, typeRe) {
         const a = pts[k], c = pts[k + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.ceil(l / 0.3));
         for (let i = 0; i <= n && !bad; i++) {
           const x = a[0] + ((c[0] - a[0]) * i) / n, y = a[1] + ((c[1] - a[1]) * i) / n;
-          for (const b of near(x, y, 1)) if (ins(b.resolved.footprint, x, y, 0.15)) { bad = `${f.style} through ${tag(b)}`; break; }
+          for (const b of near(x, y, 1)) if (ins(b.resolved.footprint, x, y, 0.15)) { bad = `${f.style} through ${tag(b)} at ${x.toFixed(1)},${y.toFixed(1)} (${f.id ? 'lot fence ' + f.id : 'garden ' + (f.building || f.b || f.kind || '?')} own:${f.building === b.id || f.b === b.id})`; break; }
         }
       }
       if (bad) out.fenceInHouse.push(bad);
@@ -206,9 +220,78 @@ export async function clashAudit(page, typeRe) {
     for (const k of K) { out[k + 'N'] = out[k].length; out[k] = [...new Set(out[k])].slice(0, 6); }
     return out;
   }, typeRe ? String(typeRe) : null);
+  Object.assign(res, await facadeAudit(page, typeRe)); // (windowCut, partOnOpening: below)
   if (was !== 'full') await page.evaluate((m) => MB.view3d.setMode(m), was);
   return res;
 }
-const KEYS = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse', 'trainOnRoad', 'onLine', 'postOnRoad', 'postInBuilding', 'mastInBuilding', 'stationClash'];
+const KEYS = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse', 'trainOnRoad', 'onLine', 'postOnRoad', 'postInBuilding', 'mastInBuilding', 'stationClash', 'windowCut', 'partOnOpening', 'partThroughRoof'];
 export const clashOk = (a) => KEYS.every((k) => !a[k + 'N']);
 export const clashBad = (a) => Object.fromEntries(KEYS.filter((k) => a[k + 'N']).map((k) => [k, [a[k + 'N'], a[k]]]));
+
+// The facade audit (view3d V3.facadeOf): each building rebuilt out of sight, its openings against
+// its own eaves and the parts hung on its walls. No shot needed, so it covers every building in
+// every pack a test lays out.
+//   windowCut      a window or door that straddles the soffit where the eave meets that wall,
+//                  its head (trim included) above it: the eave cuts it off
+//   partOnOpening  a part hung on a wall (knee brace, downspout, buoys, surf rack, shower) across
+//                  a window or door on that wall, its trim included
+//   partThroughRoof a part hung on a wall that reaches up through a roof face over it (the main
+//                  roof's slopes and overhangs, a porch roof), or a downspout run passing through one
+export async function facadeAudit(page, typeRe) {
+  return page.evaluate((src) => {
+    const re = src ? new RegExp(src) : null, out = { facades: 0, windowCut: [], partOnOpening: [], partThroughRoof: [] };
+    // a roof face (map x, y, z corners): its height over (x, y), or null where (x, y) is not under it
+    const inPoly = (pg, x, y) => { let c = false; for (let i = 0, j = pg.length - 1; i < pg.length; j = i++) { const a = pg[i], b = pg[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1] || 1e-9) + a[0]) c = !c; } return c; };
+    const roofZ = (f, x, y) => {
+      if (!inPoly(f, x, y)) return null;
+      const [a, b, c] = f, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (Math.abs(nz) < 1e-6) return null; // (an upright face: no height over a point)
+      return a[2] - (nx * (x - a[0]) + ny * (y - a[1])) / nz;
+    };
+    for (const b of MB.doc.list('buildings')) {
+      if (re && !re.test(b.buildingType || '')) continue;
+      let f = null;
+      try { f = MB.view3d.facadeOf(b); } catch (e) { continue; }
+      if (!f) continue;
+      out.facades++;
+      const tag = `${b.buildingType} ${b.id}`;
+      // the openings that are holes in the wall (signs, screens and the like are role 3: not windows)
+      const ops = f.wins.filter((w) => !(w.role >= 2.9) && w.w > 0.25 && w.h > 0.3);
+      for (const e of f.eaves) {
+        const L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+        if (L < 0.5) continue;
+        const tx = (e.b[0] - e.a[0]) / L, ty = (e.b[1] - e.a[1]) / L;
+        for (const w of ops) {
+          if (w.nx * e.n[0] + w.ny * e.n[1] < 0.9) continue;
+          const dx = w.x - e.a[0], dy = w.y - e.a[1], off = dx * e.n[0] + dy * e.n[1], u = dx * tx + dy * ty;
+          if (Math.abs(off) > 0.35 || u < e.ins[0] - 0.05 || u > L - e.ins[1] + 0.05) continue;
+          const head = w.z + w.h / 2 + 0.06; // (the head trim)
+          if (head > e.z + 0.02 && w.z - w.h / 2 < e.z) out.windowCut.push(`${tag}: head ${head.toFixed(2)} > soffit ${e.z.toFixed(2)}`);
+        }
+      }
+      for (const p of f.parts) {
+        for (const w of ops) {
+          if (w.nx * p.nx + w.ny * p.ny < 0.8) continue;
+          const dx = p.x - w.x, dy = p.y - w.y;
+          if (Math.abs(dx * w.nx + dy * w.ny) > 0.5) continue;
+          const along = Math.abs(-dx * w.ny + dy * w.nx);
+          if (along < w.w / 2 + p.hw + 0.08 && p.z1 > w.z - w.h / 2 - 0.06 && p.z0 < w.z + w.h / 2 + 0.06) out.partOnOpening.push(`${tag}: ${p.kind}`);
+        }
+        // (a run crosses a roof face where, along it, it is under the face at one point and over it at another)
+        for (const rf of f.roofs || []) for (const [a, c] of p.segs || []) {
+          let lo = false, hi = false;
+          for (let k = 0; k <= 8; k++) {
+            const t2 = k / 8, x = a[0] + (c[0] - a[0]) * t2, y = a[1] + (c[1] - a[1]) * t2, z = a[2] + (c[2] - a[2]) * t2, zr = roofZ(rf, x, y);
+            if (zr == null) continue;
+            if (z < zr - 0.03) lo = true;
+            if (z > zr + 0.03) hi = true;
+          }
+          if (lo && hi) out.partThroughRoof.push(`${tag}: ${p.kind}`);
+        }
+      }
+    }
+    for (const k of ['windowCut', 'partOnOpening', 'partThroughRoof']) { out[k + 'N'] = out[k].length; out[k] = [...new Set(out[k])].slice(0, 8); }
+    return out;
+  }, typeRe ? String(typeRe) : null);
+}

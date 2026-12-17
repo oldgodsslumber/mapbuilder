@@ -82,7 +82,8 @@ check('none on a carriageway, in a building, at a pole, a street tree or the str
 const a = await clashAudit(page);
 // (the test packs' lots meet head on at the grids' edges, where one pack's fence can run into the next
 // one's shop: not a corner's doing)
-check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(Object.assign({}, a, { fenceInHouse: [], fenceInHouseN: 0 })), a);
+check('nothing drawn passes through anything else (lib-clash.mjs)', clashOk(a), a);
+console.log('fenceInHouse', JSON.stringify(a.fenceInHouse));
 
 // close up
 await W(() => MB.closeup.toggle(true));

@@ -159,12 +159,98 @@ structure, prop or landmark:
 - **Clickable things keep working.** A new mesh without a `bid` attribute must not break picking.
 - **Take close screenshots** of each (`gfx-*` shots) and look at them before calling it done.
 
+**Higher-detail models are required, not optional.** Materials alone are not "better GFX": the
+user called a materials-only pass "just materials, not actually the upgrading of 3d models to a
+higher res". Every new pack ships its buildings, props and street objects at the higher-detail
+standard the San Francisco pass set (US_PACK_DETAIL_AUDIT.md, model resolution G1-G7). Use the
+helpers that exist; don't fall back to boxes:
+
+- **Windows in the wall, not on it.** Sided walls get the casing ring with jambs (`casingMesh`,
+  `cs` on the window); masonry gets its sill and lintel (`windowTrim`). Shop glass sits at a real
+  sill (`STORE_SILL`), never at the sidewalk.
+- **Mouldings are profiles, not stacked boxes.** Cornices, belt courses and hoods sweep a profile
+  (`moulding(geo, poly, prof, k)`, `corniceProfile`): bed moulding, cove, soffit, ogee crown.
+- **Round things are round.** Lathes and cylinders use 8 or more sides so they take smooth normals
+  (`Geo.stri`/`squad`, `Geo.sn`); close-level revolves use 12-28 segments. Pentagon nuts and hex
+  posts stay faceted on purpose.
+- **Turned things are turned.** Porch columns, newels, balusters and colonettes are lathe or
+  revolve profiles (plinth, shaft with entasis, necking, capital), not square posts. A detailed
+  version that is too heavy for the whole map folds away near the camera: the middle level draws
+  it through `foldGeo(geo, x, y)` and records it with `cityRec({k: ...})`, and close-props.js or
+  close-city.js draws the turned version under the same `k` (see `vicStair`, `stoop-rail`).
+- **Roof edges have depth.** A crown under the eaves, a thick roofing edge, shingle butts on the
+  near courses, ridge and hip caps (`fascia`, `eaveEdge`, `roofCaps`). A flat roof gets membrane
+  seams and drains (`membraneRoof`).
+- **Curbs and steps are not knife edges** (the kerb's rounded top, nosings on treads).
+- **Street objects have a close model each.** Every street-prop kind in furniture.js
+  (`streetPropsOn`, `cornerProps`) needs both a plain middle-level shape (`streetPropGeo`,
+  `cornerPropGeo`) and a detailed close one in close-props.js (`STREET`, `DRAW`): hydrant bolts and
+  chains, the meter's domed windows, a mailbox's arched top, door and flag. A pack that brings a new
+  street object (a call box, a newspaper rack, a kerbside mailbox, a bench) brings both.
+
 ## 8. Textures
 
 The pattern sheet (`paintSheet` in view3d.js) is where wall and roof materials are painted, and the
 normal map comes from it. A material that looks fine from far reads low-res up close (the user
 flagged the fieldstone). Paint new materials with real structure: irregular stones with mortar,
 shading and a highlight, grain, cracks; wrap at the tile edges. Check them at the close level.
+
+**Every new material is three things, and a pack is not done until each has all three:**
+
+1. **A painter** in `SHEET_ROWS` / `paintSheet`: colour with real structure at the sheet's
+   resolution (courses, joints, tooling, flecks, weathering, soot lines), wrapping at the tile edges.
+   Add new rows at the end of `SHEET_ROWS` so the existing rows keep their place.
+2. **A relief** in `reliefOf` for the same row, the height map the **normal map** is built from:
+   mortar joints sunk, stones and boards raised, chips and grain. A row with no relief reads flat
+   under a low sun. Keep the relief in step with the paint (the joints in the same place).
+3. **Its close-up tuning:** a `GRAIN` entry (how much fine grain shows up close) and a `SHARP` entry
+   (how crisp the sheet reads near the camera). Too much grain reads as noise.
+
+Look at each one in close shots in low sun and high sun. Details that real material doesn't have are
+mistakes: the user flagged tie holes on concrete foundations ("don't have the holes that we are
+seeing"). Research what the real surface shows before painting it.
+
+## 8a. Flora: every species its own
+
+A pack's planting is part of what makes the place, and each species must look like itself up close:
+
+- **Species, not generic trees.** Street trees, yard trees and shrubs are the region's real species
+  (research them). A species the library lacks is added to `Tr.SPECIES` (js/features.js: id, name,
+  leaf colour, crown) with its bark (`BARK`) and crown form (`TREE_FORM`, view3d.js).
+- **A close model per species.** In closeup.js map the species to a kit model (`SPECIES`), or build
+  one in js/shrubgen.js where the kit has nothing like it (palms, cycads, sagebrush, boxwood,
+  rhododendron). Check `C.has(species, kind)` is true, or the middle-level ball shows up close.
+  Flowering species get their bloom colour (`BLOOM`); a tree whose own colour is its leaves goes in
+  `GREEN_SPECIES`.
+- **Regional extras belong to the crown.** Moss, beads and flowers sit inside the kit crown, never
+  floating beside it. Blossom goes on the drawn crown's own leaf vertices (closeup.js `blossomFor`,
+  `crownSkin`): an ellipsoid from the middle level's crown size floats off a narrower kit crown.
+- **Street trees stand in the ground the way real ones do.** Either they sit in a grass strip or
+  they sit in a dirt pit (`TG.pit`, 0.9-1.5 m square behind the curb band) with the trunk's flare
+  inside it. Nothing crosses the curb or the road. A pit tree's close model narrows to fit the pit
+  (closeup.js `trunkFoot`). The user flagged trees "bleeding into the road, no dirt around it".
+- **Trees and everything else.** No trunk through a fence, wall, deck, sign or post (the back-yard
+  fence steps round yard trees in garden.js); crowns kept off walls and over their own lot
+  (`clashAudit`). Look at every shot for it, not only at the thing being reviewed.
+
+## 8b. Complete objects
+
+Everything drawn must be a whole object that would work in the real world. The user reviews close
+shots and catches every gap:
+
+- **All sides.** Backs, ends, undersides, insides that show (a mailbox's arched top was drawn
+  upside down and read as an open trough). Walk round each object in the shots.
+- **Everything it is made of.** Hinges, caps, chains, flags, pulls, bolts, number plates, feet, the
+  brace under an arm. Stairs have nosings, handrails, balusters and newels, and their landings have
+  rails and posts. A raised landing has a skirt, not open legs.
+- **Facing the right way.** A kerbside mailbox's door faces the road, a stop sign faces its
+  traffic, a bench faces the walk.
+- **Standing on something.** Nothing floats or sinks. Props stand on the sidewalk top
+  (`walkAt`, `objectStander`), not the ground under it, and never on a curb-cut ramp or a drive
+  flare. Every flight of steps lands.
+- **Where it belongs and as many as belong.** If every house there has one (a kerbside mailbox by
+  each drive in the KERB_MAIL packs), every house gets one. Keep each clear of drives, poles, trees
+  and the other props (`place()` in furniture.js `streetProps`).
 
 ## 9. Engine, data and versions
 
@@ -345,7 +431,13 @@ shading and a highlight, grain, cracks; wrap at the tile edges. Check them at th
 - [ ] Landmarks as ready-made designs in every map, easy to place
 - [ ] Signature transport or infrastructure, with grading, crossings, lots, export thought through
 - [ ] Better GFX: real buildings, close-level versions of every new structure, close screenshots
-- [ ] New materials painted at good resolution
+- [ ] Higher-detail models (section 7): window casings, profile mouldings, smooth round parts (8+ sides), turned posts/balusters/newels, roof crowns and caps; detailed versions folding in through `foldGeo` + `cityRec` with a close-level drawer
+- [ ] Every street object the pack adds has a middle-level shape and a detailed close model (close-props.js `STREET`/`DRAW`)
+- [ ] Anything hung on a wall is recorded for the facade audit (view3d `facadePart`), and the pack test's `clashAudit` passes `windowCut` and `partOnOpening` (no window cut off by an eave, no part across an opening)
+- [ ] Review shots follow the protocol: the same seeded scene before and after, straight on from afar, eye-level oblique, low along the wall, close up; each checked for crossing, cut off, floating, poking through, facing the wrong way, wrong size
+- [ ] New materials painted at good resolution, each with its relief (normal map) in `reliefOf` and `GRAIN`/`SHARP` tuning; no details the real material lacks
+- [ ] Flora (section 8a): the region's real species, each in `Tr.SPECIES` with bark, form and a close model of its own (closeup.js `SPECIES` or shrubgen.js); street trees in grass strips or dirt pits, nothing into the road
+- [ ] Complete objects (section 8b): all sides drawn, every part there, facing the right way, standing on something, one wherever one belongs
 - [ ] Save version + migration, `?v=` bump, WORLD_FORMAT updated
 - [ ] Each pack filed under its country, region and city in `packPlaces` (defaults.js), a new region or country added to `PACK_REGIONS`, so the pack menus group it
 - [ ] The pack's test runs `clashAudit` (tests/lib-clash.mjs: tree crowns over fences and into walls, garden props out of the lot or in the house); in the screenshots look for anything passing through anything else, not only at the thing being reviewed
