@@ -85,6 +85,7 @@ const on = await W(() => {
     const r = b.resolved;
     if (!r || !r.footprint) continue;
     const t = b.buildingType;
+    if (t === 'rjh-souvenir') { o.shops = (o.shops || 0) + 1; if ((V.facadeOf(b).steam || []).some((q) => q.bun)) o.buns = (o.buns || 0) + 1; }
     if (!/^rjh-(wooden-ryokan|bathhouse|info|slab-ryokan|civic-hall)$/.test(t)) continue;
     const f = V.facadeOf(b), on = f.onsen || [];
     if (t === 'rjh-wooden-ryokan') {
@@ -102,6 +103,7 @@ console.log('onsen', JSON.stringify(on));
 check('the wooden ryokan stand no more than four storeys or 15 m, a timber balcony along every upper floor', on.ryokan > 2 && !on.tallRyokan.length && on.balconied >= on.ryokan * 0.9, on);
 check('the public bathhouses have their curved gable over the door and steam rising off the roof', on.baths > 0 && on.gables >= on.baths * 0.8 && on.steamy === on.baths && on.plumes > 0, on);
 check('some bathhouses let steam off a gutter grate at their lot front', on.baths < 2 || (on.gutters || 0) >= 1, on);
+check('some souvenir shops steam buns out front', (on.shops || 0) < 3 || (on.buns || 0) >= 1, on);
 check('the tourist offices have a foot bath beside the door', on.infos > 0 && on.footBaths >= on.infos * 0.5, on);
 check('a tiled crown on some of the concrete ryokan and civic halls', on.slabs > 0 && on.crowns > 0, on);
 const river = await W(() => {
@@ -149,6 +151,16 @@ if (await focus('rjh-bathhouse', 26, -36, 20)) await shot('onsen-bathhouse.png')
     for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
     await sleep(900);
     await shot('onsen-gutter-steam.png');
+  }
+}
+{
+  // a souvenir shop's bun steamer
+  const g = await W(() => { for (const b of MB.doc.list('buildings')) { const q = (MB.view3d.facadeOf(b).steam || []).find((x) => x.bun); if (q) return [q.x, q.y, b.resolved.frontDir]; } return null; });
+  if (g) {
+    await W(([x, y, f]) => MB.view3d.lookAt(x, y, 5, Math.atan2(-f[0], -f[1]) * 180 / Math.PI + 35, -15), g);
+    for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+    await sleep(900);
+    await shot('onsen-bun-steamer.png');
   }
 }
 if (river.at) {

@@ -1105,9 +1105,13 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   grate in the road gutter in front of their lot, a third of the way along the front, with a
   small wisp of steam off it (view3d.js `steamVent`; `facadeRec.steam` entries with
   `gutter: true`). Test tests/rj-onsen.mjs; shot `onsen-gutter-steam`.
+- Bun steamers (2026-12-17, no save version): two souvenir shops in three steam their buns out
+  front: a steel burner box on legs beside the door, two or three bamboo steamer baskets under a
+  woven lid, a wisp of steam (view3d.js `bunSteamer`, `BUN_SHOPS`; `facadeRec.steam` entries with
+  `bun: true`). The lanes leave half a metre between the wall and the roadway, so it is compact
+  and hugs the wall. Test tests/rj-onsen.mjs; shot `onsen-bun-steamer`.
 - **Not done:** the hot-water field (phase 7
-  landmark), stone-paved lanes and buried cables in the core, the steaming bun box at souvenir
-  shops, the close level's animated steam.
+  landmark), stone-paved lanes and buried cables in the core, the close level's animated steam.
 
 **Phase 5b, Regional Roadside Town (save 98, 2026-12-17).** `rj-roadside`, filed Japan > Nationwide.
 - Types (23 own + 14 recycled): `rjr-new-house`, `rjr-show-house`, `rjr-siding-house`,

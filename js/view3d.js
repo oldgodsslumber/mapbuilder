@@ -7770,6 +7770,7 @@
     if (!b._sec && !lowDetail && /^hnn-/.test(type.id) && ['', 'house'].includes(B.character(type))) doorSlippers(b, wins, winStart, z0);
     if (!b._sec && r.features.includes('awnings') && !shedOn(b, r)) frontAwning(geo, b, r, fp, wins, winStart, z0, fh);
     if (!b._sec) shitamachiFront(geo, b, r, fp, wins, winStart, z0, zG);
+    if (!b._sec && !lowDetail && BUN_SHOPS.has(type.id)) bunSteamer(geo, b, r, fp, wins, winStart, z0);
     if (!b._sec && !lowDetail && /^nfq-/.test(type.id)) quarterLanterns(geo, b, r, fp, wins, winStart, z0);
     if (!b._sec && !lowDetail && GANGWAY_RE.test(type.id)) gangwayGate(geo, b, r, fp, zG);
     if (!b._sec && !lowDetail && SPANISH_RE.test(type.id)) spanishFront(geo, b, r, fp, wins, winStart, z0, fh, top, peak);
@@ -10221,6 +10222,47 @@
         cyl(geo, c[0], c[1], zG - 0.02 + ph, zG - 0.02 + ph + lh, pr * (box ? 1.5 : 1.25), 6, lk, shadeRgb(lk, 1.15));
       }
     }
+  }
+  // An onsen town's souvenir shop steams its hot-spring buns (onsen manju) out front: a steel
+  // burner box on legs beside the door, two or three round bamboo steamer baskets stacked on it
+  // under a lid, steam off the top. Where the street leaves room in front of the wall (the lanes
+  // keep half a metre: it hugs the wall), two shops in three.
+  const BUN_SHOPS = new Set(['rjh-souvenir']);
+  function bunSteamer(geo, b, r, fp, wins, from, z0) {
+    if (B.rng(b.seed, 'bun-steamer')() >= 0.67) return;
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi, col(0x9a9ea2));
+    if (F.len < 4) return;
+    let du = F.len / 2, dw = 1.6;
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+      if (role < 1.45 || role > 2.45 || Math.abs(w.z - w.h / 2 - z0) > 0.35 || w.nx * F.nx + w.ny * F.ny < 0.9) continue;
+      const u = (w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty;
+      if (Math.abs(u - F.len / 2) < Math.abs(du - F.len / 2) || dw === 1.6) { du = u; dw = w.w; }
+    }
+    const sd = du > F.len / 2 ? -1 : 1, u = du + sd * (dw / 2 + 0.45), d = 0.26;
+    if (u < 0.4 || u > F.len - 0.4) return;
+    const c = F.at(u, d), hit = R.hitSegment(c[0], c[1], 25, true);
+    if (!hit) return;
+    const w0 = F.at(u, 0), dm = R.dims(hit.seg), room = Math.hypot(w0[0] - hit.x, w0[1] - hit.y) - dm.roadway / 2;
+    if (room < 0.48) return;
+    const g = Math.max(meshGroundAt(c[0], c[1]), roadZNear(hit.seg, c[0], c[1]) + 0.12), steel = col(0x9a9ea2), dark = col(0x3a3c3e);
+    const bam = col(0xc8a46a), band = col(0x8a6a3e);
+    for (const a of [-1, 1]) for (const e of [-1, 1]) F.box(u + a * 0.2, d + e * 0.13, g + 0.2, 0.02, 0.2, 0.02, dark); // the legs
+    F.box(u, d, g + 0.6, 0.24, 0.2, 0.17, steel); // the burner box
+    F.box(u, d + 0.175, g + 0.5, 0.1, 0.05, 0.005, dark); // its burner door (to the street)
+    const n = 2 + (B.rng(b.seed, 'bun-stack')() < 0.5 ? 1 : 0), cx = c[0], cy = c[1];
+    let z = g + 0.8;
+    for (let k = 0; k < n; k++) {
+      cyl(geo, cx, cy, z, z + 0.11, 0.19, 14, bam, bam);
+      cyl(geo, cx, cy, z + 0.085, z + 0.11, 0.195, 14, band, band);
+      z += 0.11;
+    }
+    cyl(geo, cx, cy, z, z + 0.05, 0.2, 14, band, bam); // the woven lid
+    z += 0.05;
+    cityRec({ k: 'steam', x: cx, y: cy, z: z + 0.02, s: 0.3, seed: (b.seed | 0) + 211 });
+    if (facadeRec) facadeRec.steam.push({ x: cx, y: cy, z: z + 0.02, bun: true });
   }
   // A steel drying deck on the roof (feature 'drying-deck', monohoshi-dai): a slatted platform on
   // four legs over the front of the roof, a rail round it, two laundry poles with washing on most
