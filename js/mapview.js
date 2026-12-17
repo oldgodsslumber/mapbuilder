@@ -128,8 +128,8 @@
 
     // green space, then water
     const green = D.list('greenery');
-    for (const kind of ['farmland', 'lawn', 'park', 'forest']) fillShapes(green.filter((g) => g.kind === kind), th[kind]);
-    fillShapes(green.filter((g) => !['farmland', 'lawn', 'park', 'forest'].includes(g.kind)), th.park);
+    for (const kind of ['farmland', 'lawn', 'park', 'forest']) fillShapes(green.filter((g) => g.kind === kind || (kind === 'forest' && g.kind === 'pine-belt')), th[kind]);
+    fillShapes(green.filter((g) => !['farmland', 'lawn', 'park', 'forest', 'pine-belt'].includes(g.kind)), th.park);
     if (MB.golf) for (const kd of ['rough', 'fairway', 'tee', 'green', 'bunker']) fillShapes(D.list('golf').filter((a) => a.kind === kd), th.golf[kd]);
     fillShapes(D.list('water'), th.water);
 

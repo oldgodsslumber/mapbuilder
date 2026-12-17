@@ -298,6 +298,7 @@
     { id: 'lawn', name: 'Lawn', color: '#5f8a45' },
     { id: 'forest', name: 'Forest', color: '#2a4d35' },
     { id: 'farmland', name: 'Farmland', color: '#8a8046' },
+    { id: 'pine-belt', name: 'Pine belt (seaside black pines)', color: '#2f5a3a' }, // (treegen.js: dense pruned black pines, little under them)
   ];
   A.define({
     id: 'greenery', name: 'Greenery', order: 20, path: 'greenery', field: 'kind', idPrefix: 'g', optKey: 'green',

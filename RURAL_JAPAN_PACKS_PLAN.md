@@ -1052,8 +1052,11 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   door and the dock doors, sloping 7 m down over the court to a lorry's height on one braced leg
   (recorded as a wall part, `ice-chute`, for the facade audit). Shot `port-ice-chute`.
 - Test tests/rj-port.mjs; shots `port-*`.
-- **Not done:** `jp-stair-lane` (stepped lanes up the hill), a full black pine
-  belt (a planted strip between beach and town, as a greenery kind), the funaya built out over the water (it stands at the shore and its
+- Black pine belt (2026-12-17, no save version): greenery kind `pine-belt` (areas.js; treegen.js
+  `FILL`): painted anywhere, a dense stand of black pines whatever the pack (about 2.7 a 100 m²),
+  grown to twice a garden pine's size, little undergrowth; the 2D map fills it as forest. Shot
+  `port-pine-belt` (tests/rj-port.mjs).
+- **Not done:** `jp-stair-lane` (stepped lanes up the hill), the funaya built out over the water (it stands at the shore and its
   slipway crosses the bank).
 
 **Phase 5, Onsen Towns (save 97, 2026-12-17).** `rj-onsen`, filed Japan > Nationwide. Prefix

@@ -224,6 +224,20 @@ await W(() => MB.view3d.lookAt(-200, 880, 220, 160, -28));
 await sleep(1500);
 await shot('port-harbour.png');
 
+// a black pine belt (greenery kind 'pine-belt', treegen.js FILL): painted anywhere, a dense stand
+// of pruned black pines, whatever the pack's own trees
+const belt = await W(() => {
+  const D = MB.doc;
+  D.transact('belt', () => D.add('greenery', { id: 'g-pinebelt', kind: 'pine-belt', polygon: [[560, -940], [700, -940], [700, -905], [560, -905]] }));
+  const ts = MB.treegen.forArea(D.get('greenery', 'g-pinebelt')).filter((t) => t.src.source !== 'under');
+  return { n: ts.length, pines: ts.filter((t) => t.species === 'japanese-black-pine').length, per100: Math.round((ts.length / (140 * 35)) * 1000) / 10 };
+});
+check('a pine belt is a dense stand of black pines', belt.n > 60 && belt.pines === belt.n && belt.per100 >= 1.5, belt);
+await W(() => MB.view3d.lookAt(630, -922, 70, 200, -20));
+for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+await sleep(900);
+await shot('port-pine-belt.png');
+
 const mig = await W(() => {
   const w = MB.doc.newWorld('old'), packs = ['rj-port'], d = MB.defaults.styleLibrary();
   w.version = 95;

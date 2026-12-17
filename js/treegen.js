@@ -127,11 +127,11 @@
 
   // Default fill per greenery kind: trees per 100 m² at density 1 is 2.5.
   // Clearings start at 0 (an even fill); the area's Clearings slider opens gaps on purpose.
-  const FILL = { forest: { density: 0.85, clearings: 0 }, park: { density: 0.18, clearings: 0 }, lawn: { density: 0.03, clearings: 0 } };
+  const FILL = { forest: { density: 0.85, clearings: 0 }, 'pine-belt': { density: 1, clearings: 0, species: 'japanese-black-pine', grow: 2 }, park: { density: 0.18, clearings: 0 }, lawn: { density: 0.03, clearings: 0 } };
   const MAX_PER_100 = 2.5;
   // Undergrowth: bushes and ferns under the trees, in thickets with open floor between. 0..1 per
   // area (treeArea.undergrowth); an area that has never had it set takes its kind's usual amount.
-  const UNDER = { forest: 0.5, park: 0.06, lawn: 0 }, UNDER_CELL = 3, UNDER_PER_100 = 3;
+  const UNDER = { forest: 0.5, 'pine-belt': 0.08, park: 0.06, lawn: 0 }, UNDER_CELL = 3, UNDER_PER_100 = 3;
   TG.undergrowth = (g, ta) => (ta && ta.undergrowth != null ? ta.undergrowth : UNDER[g.kind] || 0);
   TG.UNDER_PER_100 = UNDER_PER_100;
   // Which bushes: the biome's own list if it has one, else what suits its trees.
@@ -763,7 +763,8 @@
             if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
             if (!P.inShape(shape, x, y) || wet(x, y)) continue;
             if (parkL && MB.parks.clearOf(parkL, x, y)) continue; // (a park's paths, plaza and pond: parks.js)
-            out.push(tree(x, y, speciesFor(biome, rng, ta && ta.species), rng, 'area', g.id, index));
+            out.push(tree(x, y, speciesFor(biome, rng, (ta && ta.species) || (def && def.species)), rng, 'area', g.id, index)); // (a pine belt plants black pines whatever the pack)
+            if (def && def.grow) out[out.length - 1].scale = Math.round(out[out.length - 1].scale * def.grow * 100) / 100; // (grown tall in a belt, not a garden's clipped size)
           }
         }
       }
