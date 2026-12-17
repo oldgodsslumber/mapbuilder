@@ -458,6 +458,51 @@
   // high, eave): along the ridge a thick bundle of thatch with timber cross-pieces saddled over it
   // every metre or so (umanori) and a board at each end; dark moss in patches on the slopes facing
   // away from the sun (north, +y). (The combed straw is the far sheet's paint: ribs read as planks.)
+  // tin over thatch (view3d.js, a type's tinThatch on a metal roof; its faces as built: eave, high,
+  // high, eave): the sheet corrugated every 25 cm down each slope, rust bleeding up from the eaves in
+  // patches, a rounded cap along the ridge and down every hip and rake
+  function tin(m, o) {
+    const k = o.col, rib = shade(k, 1.12), capK = shade(k, 0.78), rust = lin(0x5a3a26);
+    const zs = o.faces.flatMap((f) => f.map((q) => q[2])), zMax = Math.max(...zs), zMin = Math.min(...zs);
+    const done = new Set(), cap = (P, Q) => {
+      const key = [P, Q].map((q) => Math.round(q[0] * 5) + ':' + Math.round(q[1] * 5) + ':' + Math.round(q[2] * 5)).sort().join('|');
+      if (done.has(key) || Math.hypot(Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]) < 0.3) return;
+      done.add(key);
+      bar(m, add(P, UP, 0.05), add(Q, UP, 0.05), UP, 0.16, 0.07, capK);
+    };
+    let fi = 0;
+    for (const [A, B, C, D] of o.faces) {
+      fi++;
+      const e = sub(D, A), W = Math.hypot(e[0], e[1], e[2]);
+      if (W < 0.6) continue;
+      const eu = e.map((v) => v / W);
+      let nf = unit(cross(e, sub(B, A)));
+      if (nf[2] < 0) nf = neg(nf);
+      let sv = unit(cross(nf, eu));
+      if (dot(sv, sub(B, A)) < 0) sv = neg(sv);
+      const h = dot(sub(B, A), sv), bu = dot(sub(B, A), eu), cu = dot(sub(C, A), eu);
+      if (h < 0.4 || nf[2] < 0.2) continue;
+      const at = (u, v, lift) => add(add(add(A, eu, u), sv, v), nf, lift);
+      // the corrugations: a rib up the slope every 25 cm, as far as the face goes at that point
+      const top = (u) => (u < bu ? (bu > 0.01 ? (h * u) / bu : h) : u > cu ? (W - cu > 0.01 ? (h * (W - u)) / (W - cu) : h) : h);
+      for (let u = 0.12; u < W - 0.05; u += 0.25) {
+        const vt = top(u) - 0.06;
+        if (vt > 0.15) bar(m, at(u, 0.02, 0.012), at(u, vt, 0.012), nf, 0.04, 0.012, rib);
+      }
+      // rust up from the eave, in patches
+      // (each patch kept inside the face: a hip face narrows toward its top)
+      if (A[2] < zMin + 0.3) for (let u = 0; u < W - 0.3;) { // (at the true eaves only, not along an upper slope's foot)
+        const len = 0.4 + hash(u, fi, o.seed || 0) * 1.4, rv = 0.1 + hash(fi, u, (o.seed || 0) + 3) * 0.3, vt = rv + 0.02;
+        const uL = Math.max(u, h > 0 ? (Math.max(0, bu) * vt) / h + 0.05 : 0), uR = Math.min(u + len, W - (h > 0 ? (Math.max(0, W - cu) * vt) / h : 0) - 0.05);
+        if (uR - uL > 0.2 && hash(u + 1, fi, (o.seed || 0) + 9) < 0.45) obox(m, at((uL + uR) / 2, rv / 2 + 0.02, 0.02), eu, (uR - uL) / 2, sv, rv / 2, nf, 0.004, shade(rust, 0.7 + hash(u, fi, 5) * 0.35));
+        u += len + 0.5;
+      }
+      // the caps: the ridge, the hips and rakes (every edge of the face but its eave)
+      cap(B, C);
+      if (A[2] < zMax - 0.1 || B[2] > zMin + 0.1) cap(A, B);
+      cap(D, C);
+    }
+  }
   function kaya(m, o) {
     const k = o.col, ridgeK = shade(k, 0.72), wood = lin(0x4a3a2a), moss = lin(0x4a5a2e);
     const zs = o.faces.flatMap((f) => f.map((q) => q[2])), zMax = Math.max(...zs);
@@ -1050,7 +1095,7 @@
     }
   }
 
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi };
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi, tin };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
   const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come

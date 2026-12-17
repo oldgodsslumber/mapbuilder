@@ -6417,12 +6417,14 @@
     }
     const roofPoly = body[body.length - 1].poly, spouts = [], braceRuns = [], soffits = [], roofFaceList = shareFaces;
     const lastPart = body[body.length - 1];
+    // (tin over thatch: a type's tinThatch, or an old steep deep-eaved farmhouse roofed in metal: the minka's)
+    const tinOver = /metal/.test(r.roofMaterial || '') && !b._sec && (!!type.tinThatch || ((type.roofPitch || 1) >= 1.25 && !!type.deepEaves));
     roofCtx = lowDetail ? null : {
       ro: type.deepEaves ? 0.45 : null, // (a deep-eaved house's gable ends: half a metre out, its eaves 0.8 m; real Craftsman, 24-36 in. eaves, rakes less)
       outline3: roofPoly.map((q) => [q[0], -q[1]]), trim, o: type.deepEaves ? (DEEP_HIP_RE.test(type.id) ? 1.1 : 0.8) : fk === 'industrial' ? 0.18 : U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.035, 0.3, 0.55),
       skin: { row: sidingRow, base: lastPart.base, fh },
       // a kawara roof's faces as built (eave, high, high, eave; map points), for js/close-city.js
-      faces: /kawara|ryukyu|kayabuki/.test(r.roofMaterial || '') && fk !== 'industrial' ? [] : null, // (and a thatch's: its ridge bundle and moss)
+      faces: (/kawara|ryukyu|kayabuki/.test(r.roofMaterial || '') || tinOver) && fk !== 'industrial' ? [] : null, // (and a thatch's: its ridge bundle and moss; tin over thatch: its corrugations)
       // G6: a crown on the fascias and a thick edge to the roofing, shingle butts up the eaves
       crown: fk !== 'industrial', shingle: /shingle|shake|slate/.test(r.roofMaterial || 'asphalt-shingle'), roofK: roofCol,
       thatch: r.roofMaterial === 'kayabuki', // (a thatch's thick cut edge along its eaves)
@@ -6454,7 +6456,8 @@
     if (roofFaces && roofFaces.length && peak !== false) {
       // the kawara's rolled tile lines, eave tiles, ridges and ridge-end tiles (js/close-city.js)
       const c = P.centroid(roofPoly);
-      if (r.roofMaterial === 'kayabuki') cityRec({ k: 'kaya', x: c[0], y: c[1], faces: roofFaces, col: roofCol, seed: b.seed | 0 }); // (a thatch's ridge and moss)
+      if (tinOver) cityRec({ k: 'tin', x: c[0], y: c[1], faces: roofFaces, col: roofCol, seed: b.seed | 0 }); // (tin over thatch: corrugations, rust, caps)
+      else if (r.roofMaterial === 'kayabuki') cityRec({ k: 'kaya', x: c[0], y: c[1], faces: roofFaces, col: roofCol, seed: b.seed | 0 }); // (a thatch's ridge and moss)
       else cityRec({ k: 'kawara', x: c[0], y: c[1], faces: roofFaces, col: roofCol, ryukyu: r.roofMaterial === 'ryukyu-tile' });
     }
     if (b._sec && r.bay) {

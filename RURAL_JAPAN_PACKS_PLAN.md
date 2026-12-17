@@ -1144,7 +1144,11 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   tiling (white battens in a diagonal lattice on the dark footing), the door's surround stepped out
   in two with the thick fire doors standing open, iron bars over the upper windows, demon tiles at
   the ridge's ends. Shot `gfx-rj-kura`.
-- **Still to do from the Better GFX list:** tin over thatch, snow base and snow stops, the snow shed close up, onsen balconies and gas
+- Tin over thatch close up (close-city.js `tin`, from the roof faces; a type's `tinThatch`, or a
+  steep deep-eaved farmhouse roofed in metal: the minka's): a rib every 25 cm down each slope, rust
+  in patches along the true eaves (kept inside a hip face as it narrows), a rounded cap along the
+  ridge and down every hip and rake. Shot `gfx-rj-tin`.
+- **Still to do from the Better GFX list:** snow base and snow stops, the snow shed close up, onsen balconies and gas
   lamps, port nets, the station's canopy brackets and benches, the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).

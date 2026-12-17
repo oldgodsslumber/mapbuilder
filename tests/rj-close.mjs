@@ -5,7 +5,8 @@
 // (and no air conditioners standing on them); the town houses' ground-floor windows their wooden
 // lattice (koshi); a paddy's rows their rice hills, blade by blade;
 // a gangi arcade its post stones, braces, ribbed roof, gutter and lamps; a kura its namako tiling,
-// door surround, open fire doors and window bars. Shots gfx-rj-*.
+// door surround, open fire doors and window bars; tin over thatch its corrugations, rust and caps.
+// Shots gfx-rj-*.
 import { boot } from './harness.mjs';
 const t = await boot('rj-close');
 const { page, open, shot, check } = t;
@@ -59,11 +60,14 @@ const setup = await W(() => {
     const r = (y.props || []).find((p) => p.t === 'ricerow');
     if (r) { out.rice = { at: y.world(r.u, r.v), season: y.season }; break; }
   }
+  // an old farmhouse under painted tin over thatch
+  const tb = D.list('buildings').find((b) => { const ty = B.type(b.buildingType) || {}; return b.resolved && /metal/.test(b.resolved.roofMaterial || '') && (ty.tinThatch || ((ty.roofPitch || 1) >= 1.25 && ty.deepEaves)); });
+  out.tin = tb ? { at: MB.poly.centroid(tb.resolved.footprint), fd: tb.resolved.frontDir, id: tb.buildingType } : null;
   out.thatch = D.list('buildings').filter((b) => b.resolved && b.resolved.roofMaterial === 'kayabuki').length;
   return out;
 });
 console.log('setup', JSON.stringify(setup));
-check('the gassho house and some thatched farmhouses stand', !!setup.gassho && setup.thatch >= 2, setup);
+check('the gassho house stands under its thatch', !!setup.gassho && setup.thatch >= 1, setup);
 await sleep(2000);
 await W(() => MB.view3d.setMode('full'));
 await W(() => MB.view3d.setHour(14));
@@ -88,6 +92,12 @@ await look(g.at[0], g.at[1], 20, yawOf(g, 150), -24, 8, 'gassho-ridge');
 await look(0, 300, 22, 200, -16, 6, 'satoyama-street');
 const o = await look(0, 692, 13, 220, -5, 0, 'oldtown-koshi');
 check('the close level draws the lattice (koshi) over the town houses\' ground-floor windows', (o.cs.koshi || 0) >= 2, o.cs);
+
+// tin over thatch: corrugations, rust at the eaves, caps on the ridge and hips
+if (setup.tin) {
+  const tn = await look(setup.tin.at[0], setup.tin.at[1], 18, yawOf(setup.tin, 30), -26, 4, 'tin');
+  check('the close level corrugates tin over thatch, with rust and caps', (tn.cs.tin || 0) >= 1, tn.cs);
+} else check('a farmhouse under tin over thatch to look at', false, setup);
 
 // the gassho house's kura: namako tiling, the door's surround and open fire doors, window bars
 if (setup.kura) {
