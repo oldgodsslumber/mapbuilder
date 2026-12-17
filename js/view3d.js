@@ -11194,24 +11194,60 @@
     }
   }
   // The steam plumes of a chunk's buildings (cityRec 'steam'): soft white puffs rising and
-  // drifting, drawn see-through in their own mesh
+  // drifting, drawn see-through in their own mesh. Each puff climbs its plume over a few seconds
+  // in the vertex shader (U3.uTime), swelling and thinning as it goes, and a new one rises from
+  // the vent as it fades: seven to a plume, a seventh of a rise apart, so any one frame shows the
+  // whole plume. An idle view redraws a little more often while there is steam (frame()).
+  let steamShown = false;
+  const STEAM_RISE = 5.5; // (seconds a puff takes to climb its plume)
   function steamMesh(recs) {
-    const geo = new Geo();
-    const puff = (x, y, z, rad, k) => {
-      const N = 10, M = 6, pt = (i, j) => { const th = (i / N) * Math.PI * 2, ph = (j / M) * Math.PI - Math.PI / 2; return w3(x + Math.cos(th) * Math.cos(ph) * rad, y + Math.sin(th) * Math.cos(ph) * rad, z + Math.sin(ph) * rad * 0.8); };
-      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) geo.quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1), k);
-    };
+    const N = 10, M = 6, PUFFS = 7, unit = [];
+    const pt = (i, j) => { const th = (i / N) * Math.PI * 2, ph = (j / M) * Math.PI - Math.PI / 2; return [Math.cos(th) * Math.cos(ph), Math.sin(ph), -Math.sin(th) * Math.cos(ph)]; };
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1); unit.push(a, b, c, a, c, d); }
+    const pos = [], sl = [], sq = [], colr = [];
     for (const o of recs) {
       const rng = U.mulberry32(B.hash('steam|' + o.seed)), dx = rng() - 0.5, dy = rng() - 0.5;
-      for (let i = 0; i < 7; i++) {
-        const t = i / 6, rad = (0.3 + t * 1.7) * o.s * (0.85 + rng() * 0.3);
-        puff(o.x + dx * t * 4 + (rng() - 0.5) * 0.5 * t, o.y + dy * t * 4 + (rng() - 0.5) * 0.5 * t, o.z + 0.25 + Math.pow(t, 0.8) * 6.5 * o.s, rad, col(0xf6f8f8));
+      for (let p = 0; p < PUFFS; p++) {
+        const t0 = p / PUFFS, rnd = rng();
+        for (const v of unit) {
+          pos.push(o.x, o.z, -o.y);
+          sl.push(v[0], v[1], v[2], t0);
+          sq.push(dx, -dy, o.s, rnd);
+          colr.push(0.965, 0.973, 0.973);
+        }
       }
     }
-    if (!geo.count) return null;
+    if (!pos.length) return null;
     V3.stats.steam = (V3.stats.steam || 0) + recs.length; // (for tests)
-    if (!mats.steam) mats.steam = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.FrontSide, emissive: 0x404448 });
-    const m = new THREE.Mesh(geo.build(), mats.steam);
+    steamShown = true;
+    if (!mats.steam) {
+      mats.steam = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.FrontSide, emissive: 0x404448 });
+      mats.steam.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = U3.uTime;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', `#include <common>
+          attribute vec4 sl; attribute vec4 sq; uniform float uTime; varying float vFade;
+          // (a puff's place up its plume, 0 at the vent to 1 where it is gone)
+          float steamT() { return fract(sl.w + uTime / (${STEAM_RISE.toFixed(1)} * (0.85 + sq.w * 0.3))); }`)
+          .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = sl.xyz;')
+          .replace('#include <begin_vertex>', `float t = steamT();
+          float rad = (0.3 + t * 1.7) * sq.z * (0.85 + sq.w * 0.3);
+          vec3 c = position + vec3(sq.x * t * 4.0 + (sq.w - 0.5) * 0.5 * t, 0.25 + pow(t, 0.8) * 6.5 * sq.z, sq.y * t * 4.0 + (fract(sq.w * 7.0) - 0.5) * 0.5 * t);
+          vec3 transformed = c + sl.xyz * rad;
+          vFade = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.6, 1.0, t)) * 1.6;`);
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying float vFade;')
+          .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= clamp(vFade, 0.0, 1.0);');
+      };
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('sl', new THREE.Float32BufferAttribute(sl, 4));
+    g.setAttribute('sq', new THREE.Float32BufferAttribute(sq, 4));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(sl.filter((_, k) => k % 4 !== 3), 3));
+    const m = new THREE.Mesh(g, mats.steam);
+    m.frustumCulled = false; // (the puffs are placed in the shader, well up from their vents)
     m.renderOrder = 2;
     return m;
   }
@@ -18297,7 +18333,7 @@
     camera.updateMatrixWorld();
     if (cameraMoved(w, hh) || built || (MB.walk && MB.walk.state !== 'off')) V3.wake();
     const idle = now > awakeUntil;
-    if (idle && now - lastDraw < 1000 / (waterShown ? IDLE_FPS.water : IDLE_FPS.dry)) return;
+    if (idle && now - lastDraw < 1000 / (waterShown || steamShown ? IDLE_FPS.water : IDLE_FPS.dry)) return; // (rippling water and rising steam: a little more often)
     lastDraw = now;
     drawScene();
     V3.stats.draws++;

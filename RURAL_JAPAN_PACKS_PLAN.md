@@ -1144,7 +1144,14 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   own. `V3.stoneLanes()` lists them. The cables there were already buried: furniture.js polesOn
   puts the pack's `shopLamps` (gas lamp posts) on those streets and no poles or wires. Test
   tests/rj-onsen.mjs; shot `onsen-stone-lane`.
-- **Not done:** the close level's animated steam.
+- Animated steam (2026-12-17, no save version): every steam plume (the bathhouse roofs, the
+  gutters, the bun steamers, the hot-water field) now moves: view3d.js `steamMesh` gives each of a
+  plume's seven puffs its vent, drift and a phase, and the vertex shader carries it up the plume
+  over about five and a half seconds (`STEAM_RISE`, U3.uTime), swelling and thinning, a new one
+  rising from the vent as it fades; any one frame still shows the whole plume. An idle view
+  redraws at the water's rate while there is steam (`steamShown`). Drawn at every distance, not
+  only the close level.
+- **Not done:** nothing left from this phase's list.
 
 **Phase 5b, Regional Roadside Town (save 98, 2026-12-17).** `rj-roadside`, filed Japan > Nationwide.
 - Types (23 own + 14 recycled): `rjr-new-house`, `rjr-show-house`, `rjr-siding-house`,
