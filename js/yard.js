@@ -160,10 +160,12 @@
     const bb = Y.built ? Y.built(b) : b, cfp = Y.ccw(bb.resolved.footprint);
     // a house built as a main part and wings (buildings.js r.massing; a split-level's two halves):
     // each wing draws its own doors and steps, up from its own floor (view3d addBuilding sections)
+    // (and a detached part's, standing on its own ground with no foundation: a townhome row's homes,
+    // buildings.js homesComplex, each with its own door and steps)
     for (const sct of bb.resolved.sections || []) {
-      if (sct.detached || !sct.footprint || sct.footprint.length < 3 || !V3 || !V3.doors) continue;
+      if (!sct.footprint || sct.footprint.length < 3 || !V3 || !V3.doors) continue;
       const wing = { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, resolved: Object.assign({}, bb.resolved, sct, { sections: null, massing: null, features: sct.features || [] }) };
-      const wr = 0.75 + 0.3 * Math.round((lift + (sct.z || 0) + 0.15) / 0.18);
+      const wr = 0.75 + 0.3 * Math.round(((sct.detached ? 0.08 : lift) + (sct.z || 0) + 0.15) / 0.18);
       for (const d of V3.doors(wing)) out.push({ x: d.x, y: d.y, nx: d.nx, ny: d.ny, hw: 1.35, reach: wr });
     }
     for (const xd of Y.extraDoors(b, cfp)) {

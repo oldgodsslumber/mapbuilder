@@ -6321,9 +6321,11 @@
     // (every roof face of the building, its sections' too, in one list: a downspout from the main
     // roof lands on a wing's roof below it, a knee brace keeps under them all)
     const shareFaces = b._faces || [];
+    // (and the knee braces are placed once every roof is in: a wing's, drawn first, waits for the main's)
+    const shareBraces = b._braces || [];
     if (r.sections && !b._sec) {
       // (a detached garage, buildings.js r.massing, stands on its own patch of ground, no foundation)
-      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _faces: shareFaces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
+      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
     if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower' || r.structure === 'lookout' || TOKYO_STRUCT.has(r.structure)) {
@@ -6365,6 +6367,7 @@
         }
         if (cityOut) cityOut.length = cr0;
       }
+      if (!b._sec) for (const job of shareBraces.splice(0)) job(); // (its wings' knee braces, waiting on every roof)
       return;
     }
     let top = z0 + r.height, body = [{ poly: fp, a: b._sec && b._lift > 0 ? z0 : lift ? z0 : z0 - 1.6, b: top, floors: r.floors, base: z0 }];
@@ -7579,7 +7582,8 @@
     if (!b._sec && !lowDetail && !rules && /^jh-/.test(r.biome || '') && house) doorHoods(geo, b, wins, winStart, z0, roofCol, roofFaceList, r.features.includes('balconies') && r.floors > 1 ? r.frontDir || [0, 0] : null);
     if (soffits.length) soffitsDown(geo, soffits, wins, winStart);
     if (spouts.length) spoutsDown(spouts, wins, winStart, !!r.shutters, roofFaceList);
-    if (braceRuns.length) kneeBraces(geo, braceRuns, wins, winStart, !!r.shutters, shadeRgb(trim, 0.8), roofFaceList, b._parts || [r.footprint, ...(r.sections || []).map((q) => q.footprint)]);
+    if (braceRuns.length) { const bp = b._parts || [r.footprint, ...(r.sections || []).map((q) => q.footprint)], bk = shadeRgb(trim, 0.8), sh = !!r.shutters; shareBraces.push(() => kneeBraces(geo, braceRuns, wins, winStart, sh, bk, roofFaceList, bp)); }
+    if (!b._sec) for (const job of shareBraces.splice(0)) job();
     // (after the windows and doors, so the units and their ducts keep clear of every opening)
     if (r.features.includes('wall-ac') && !b._sec && !lowDetail) wallAc(geo, b, r, fp, z0, fh, top, zG, wins, winStart);
     if (type.id === 'nyo-diner' && !b._sec && !lowDetail) dinerFront(geo, b, r, fp, z0, fh, top, wins, winStart);
