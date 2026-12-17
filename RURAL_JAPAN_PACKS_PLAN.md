@@ -1136,7 +1136,11 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   within 10 m of the camera as hills of blades every 30 cm (ripe ones bowing, a head hanging from
   every other blade), and the rest of the row as the ridge again, two boxes a stretch. A field of
   them costs about 20-40k triangles. Shot `gfx-rj-paddy-*`.
-- **Still to do from the Better GFX list:** tin over thatch, kura, gangi, snow base and snow stops, the snow shed close up, onsen balconies and gas
+- Gangi close up (close-city.js `gangi`, recorded by gangiArcade): timber, a dressed stone under
+  each post and a brace up to the beam either side, the roof sheet ribbed down its slope, a gutter
+  along the edge with a downpipe, a lamp under every other bay; concrete, a plinth at each
+  column, a drip edge and a lit soffit panel over each bay. Shot `gfx-rj-gangi`.
+- **Still to do from the Better GFX list:** tin over thatch, kura, snow base and snow stops, the snow shed close up, onsen balconies and gas
   lamps, port nets, the station's canopy brackets and benches, the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).

@@ -908,6 +908,36 @@
   }
   // an amahaji (view3d amahaji): a squat coral stone under each post, rafter tails along the eave,
   // a white mortar flashing where the eave meets the wall
+  // a gangi snow arcade (view3d.js gangiArcade; a, b its wall line, n out, d deep, posts at u along
+  // it): timber, each post on a dressed stone with a brace up to the beam either side, the roof's
+  // sheet ribbed down its slope, a gutter along the edge with a downpipe at one end, a lamp hung
+  // under every other bay; concrete, a plinth at each column's foot, a drip edge along the slab and
+  // a lit panel in its soffit over every bay
+  function gangi(m, o) {
+    const t = unit([o.b[0] - o.a[0], o.b[1] - o.a[1], 0]), L = Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]), n = [o.n[0], o.n[1], 0], D = o.d;
+    const at = (u, d, z) => [o.a[0] + t[0] * u + n[0] * d, o.a[1] + t[1] * u + n[1] * d, z], stone = lin(0xa8a296), timber = lin(0x4a3628);
+    const lampK = lin(0xf2e6c8), steel = lin(0x3a3c3e);
+    if (o.kind === 'concrete') {
+      for (const u of o.posts) obox(m, at(u, D - 0.25, o.g0 + 0.12), t, 0.22, n, 0.22, UP, 0.12, lin(0x9a968c)); // a plinth
+      bar(m, at(0, D + 0.01, o.zs - 0.32), at(L, D + 0.01, o.zs - 0.32), n, 0.03, 0.02, lin(0x8a867e)); // the drip edge
+      for (let j = 0; j + 1 < o.posts.length; j++) { const u = (o.posts[j] + o.posts[j + 1]) / 2; obox(m, at(u, D * 0.45, o.zs - 0.115), t, 0.3, n, 0.15, UP, 0.008, lampK); }
+      return;
+    }
+    const zAt = (d) => o.zi + 0.06 + ((o.zo - o.zi - 0.06) * (d + 0.02)) / (D + 0.02);
+    for (const u of o.posts) {
+      obox(m, at(u, D - 0.1, o.g0 + 0.07), t, 0.13, n, 0.13, UP, 0.09, shade(stone, 0.95 + ((u * 7) % 3) * 0.04)); // the post's stone
+      for (const e of [-1, 1]) if (u + e * 0.5 > 0.05 && u + e * 0.5 < L - 0.05) bar(m, at(u, D - 0.1, o.zo - 0.95), at(u + e * 0.5, D - 0.1, o.zo - 0.24), n, 0.045, 0.05, timber); // its braces
+    }
+    for (let u = 0.08; u < L; u += 0.16) bar(m, at(u, -0.01, zAt(-0.01) + 0.012), at(u, D + 0.02, zAt(D + 0.02) + 0.012), UP, 0.012, 0.01, shade(o.roof || lin(0x4a4e52), 1.15)); // the sheet's ribs
+    bar(m, at(0, D + 0.07, o.zo - 0.05), at(L, D + 0.07, o.zo - 0.05), UP, 0.06, 0.05, lin(0x8a8e92)); // the gutter
+    bar(m, at(0.08, D + 0.07, o.g0 + 0.05), at(0.08, D + 0.07, o.zo - 0.05), n, 0.035, 0.035, lin(0x8a8e92)); // its downpipe
+    for (let j = 0; j + 1 < o.posts.length; j += 2) {
+      const u = (o.posts[j] + o.posts[j + 1]) / 2, zl = zAt(D * 0.55) - 0.5;
+      bar(m, at(u, D * 0.55, zl + 0.16), at(u, D * 0.55, zAt(D * 0.55) - 0.02), n, 0.008, 0.008, steel); // the lamp's rod
+      obox(m, at(u, D * 0.55, zl + 0.16), t, 0.12, n, 0.12, UP, 0.02, steel); // its shade
+      obox(m, at(u, D * 0.55, zl + 0.04), t, 0.07, n, 0.07, UP, 0.1, lampK); // the glass
+    }
+  }
   function amahaji(m, o) {
     const t = unit([o.b[0] - o.a[0], o.b[1] - o.a[1], 0]), L = Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]), n = [o.n[0], o.n[1], 0];
     const at = (u, d, z) => [o.a[0] + t[0] * u + n[0] * d, o.a[1] + t[1] * u + n[1] * d, z], D = o.d, stone = lin(0xcfc6ae), timber = lin(0x4a3a2c);
@@ -1020,9 +1050,9 @@
     }
   }
 
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation };
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
-  const FINE = { lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50 };
+  const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come
   // with CC.buildHigh, by their distance from the camera itself, so they show when you fly by them
   const HIGH = { deco: true };

@@ -3,7 +3,8 @@
 // with timber cross-pieces and end boards and moss on the north
 // slopes (no ribs: they read as planks); the local line's diesel railcar its exhaust stack, radiator fans, engine and fuel tank
 // (and no air conditioners standing on them); the town houses' ground-floor windows their wooden
-// lattice (koshi); a paddy's rows their rice hills, blade by blade. Shots gfx-rj-*.
+// lattice (koshi); a paddy's rows their rice hills, blade by blade;
+// a gangi arcade its post stones, braces, ribbed roof, gutter and lamps. Shots gfx-rj-*.
 import { boot } from './harness.mjs';
 const t = await boot('rj-close');
 const { page, open, shot, check } = t;
@@ -42,6 +43,12 @@ const setup = await W(() => {
   D.transact('farms', () => R.addRoad({ kind: 'free', x: -300, y: -1100 }, { kind: 'free', x: 300, y: -1100 }, null, 'jp-street'));
   const farmSeg = D.list('roads.segments').find((g) => Math.abs(MB.roads.geo(g).poly[0][1] + 1100) < 1);
   D.transact('farm-zones', () => { for (const side of [1, -1]) MB.zones.setZone(farmSeg.id, side, 'industrial', 'low', { biome: 'rj-satoyama' }); });
+  // (a Snow Country gangi shop street, last of all)
+  D.transact('gangi', () => R.addRoad({ kind: 'free', x: 600, y: 1100 }, { kind: 'free', x: 800, y: 1100 }, null, 'jp-street'));
+  const gSeg = D.list('roads.segments').find((g) => Math.abs(MB.roads.geo(g).poly[0][1] - 1100) < 1);
+  D.transact('gangi-zones', () => { for (const side of [1, -1]) MB.zones.setZone(gSeg.id, side, 'commercial', 'low', { biome: 'rj-snow' }); });
+  const gs = D.list('buildings').find((b) => b.buildingType === 'rjy-gangi-shop' && b.resolved && Math.abs(MB.poly.centroid(b.resolved.footprint)[0] - 700) < 50);
+  out.gangi = gs ? { at: MB.poly.centroid(gs.resolved.footprint), fd: gs.resolved.frontDir } : null;
   // a paddy in green or gold: the middle of one of its rows of rice hills
   for (const b of D.list('buildings').filter((q) => q.buildingType === 'rjs-paddy-farm')) {
     const y = MB.furniture.yard(b);
@@ -78,6 +85,13 @@ await look(g.at[0], g.at[1], 20, yawOf(g, 150), -24, 8, 'gassho-ridge');
 await look(0, 300, 22, 200, -16, 6, 'satoyama-street');
 const o = await look(0, 692, 13, 220, -5, 0, 'oldtown-koshi');
 check('the close level draws the lattice (koshi) over the town houses\' ground-floor windows', (o.cs.koshi || 0) >= 2, o.cs);
+
+// the gangi: the post stones and braces, the ribbed roof, the gutter, the lamps
+if (setup.gangi) {
+  const gg = setup.gangi, fx = gg.at[0] + gg.fd[0] * 9, fy = gg.at[1] + gg.fd[1] * 9;
+  const gi = await look(fx, fy, 9, yawOf(gg, 40), -8, 1.2, 'gangi');
+  check('the close level details the gangi snow arcade', (gi.cs.gangi || 0) >= 2, gi.cs);
+} else check('a gangi shop to look at', false, setup);
 
 // the paddies' rice hills, blade by blade near the camera
 if (setup.rice) {

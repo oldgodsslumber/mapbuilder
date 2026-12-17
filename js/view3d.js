@@ -10727,6 +10727,7 @@
       F.box(F.len / 2, D / 2, zs, F.len / 2, 0.11, D / 2, conc);
       F.box(F.len / 2, D - 0.04, zs - 0.1, F.len / 2, 0.2, 0.05, shadeRgb(conc, 0.88));
       for (const u of posts) F.box(u, D - 0.25, (g0 + zs) / 2, 0.17, (zs - g0) / 2, 0.17, conc);
+      cityRec({ k: 'gangi', kind, x: m[0], y: m[1], z: g0, h: zs - g0, a: F.at(0, 0), b: F.at(F.len, 0), n: [F.nx, F.ny], d: D, zs, g0, posts });
       return;
     }
     const zi = z0 + 3.0, zo = z0 + 2.55, rk = roofCol || col('#4a4e52');
@@ -10737,6 +10738,8 @@
       F.box(u, D - 0.1, (g0 + zo - 0.2) / 2, 0.06, (zo - 0.2 - g0) / 2, 0.06, wood);
       if (!lowDetail) F.box(u, D * 0.5, zi - (zi - zo) * 0.5 - 0.12, 0.04, 0.04, D * 0.5 - 0.06, wood); // a rafter back to the wall
     }
+    // (close up, close-city.js gangi: the post stones and braces, the roof's ribs, the gutter, lamps)
+    cityRec({ k: 'gangi', kind, x: m[0], y: m[1], z: g0, h: zi - g0, a: F.at(0, 0), b: F.at(F.len, 0), n: [F.nx, F.ny], d: D, zi, zo, g0, posts, roof: rk });
   }
   // Vending machines (feature 'vending'): one to three against the front wall at one end, facing
   // the street, a bright lit panel of drinks above the slot, a can bin beside them.
