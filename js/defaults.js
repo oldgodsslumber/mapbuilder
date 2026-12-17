@@ -3303,6 +3303,95 @@
   // the business hotel, the shopping centre on the bypass, the house-front office, the regional
   // office block, the family workshop, the warehouse
   also('rj-oldtown', [['tks-merchant-house', 'residential/estate:1'], ['tkr-house', 'residential/low:1'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['tke-business-hotel', 'commercial/high:2'], ['okt-shopping-center', 'commercial/high:1'], ['tks-shop-office', 'office/low:2'], ['tkr-arterial-office', 'office/high:2'], ['tks-machi-koba', 'industrial/low:2'], ['tkb-warehouse', 'industrial/high:2']]);
+
+  // ---- Rural Japan: Snow Country (RURAL_JAPAN_PACKS_PLAN.md phase 3) ----
+  // The Sea of Japan side from Hokuriku to Tohoku, the mountains of Niigata and Nagano, and
+  // Hokkaido. The snow town: shop streets under continuous wooden snow arcades (gangi, Takada's
+  // the longest); houses raised on a storey of concrete with the garage and the store in it and
+  // the front door up a stair; steep painted-metal roofs in red, blue and green with snow stops
+  // over the doors; Hokkaido's flat and butterfly no-fall roofs, a wind lobby at the door and the
+  // heating-oil tank on legs beside the house; ski-resort condominium towers of the late 1980s.
+  // The mountain village: gassho houses under thatch near 60 degrees, the gable windows of the
+  // attic floors. Red-and-white arrow poles along the roads; the snow-melt pipe down the middle of
+  // the town streets staining the asphalt rust-orange. No front walls: snow has to be pushed off
+  // the lot. Test caps: 20 storeys, 62 m (the resort condos).
+  biomes.push({
+    id: 'rj-snow', name: 'Snow Country', color: '#7a92a8',
+    lots: {
+      residential: { estate: [32, 36], low: [16, 24], medium: [16, 24], high: [26, 32] },
+      commercial: { low: [6, 24], medium: [9, 26], high: [40, 50] },
+      office: { low: [14, 22], medium: [20, 28], high: [32, 40] },
+      industrial: { low: [40, 50], medium: [28, 36], high: [44, 56] },
+    },
+    wallColors: W('@jp-siding:4,@galvalume:2,#c8b8a0:2,#8a6a4a:1,#4a3a2c:2'),
+    wallMaterials: W('fiber-cement:4,metal-panel:3,jp-cedar-board:3,jp-plaster-timber:2,concrete:2,stucco:1'),
+    roofTypes: W('gable:5,irimoya:1,butterfly:2,flat:2,hip:1'), roofColors: W('#8a2e2a:3,#2f4f6f:3,#3f5a48:2,@galvalume:3,#5a4a40:2'),
+    roofMaterials: W('standing-seam-metal:7,kawara:1,membrane:1'),
+    windowStyles: W('sliding-sash:6,picture:2,jp-lattice:1,small-punched:1'),
+    trimColors: W('#9aa0a4:3,#4a3a2c:3,#e8e8e4:2'),
+    treeSpecies: W('sugi:5,japanese-larch:3,birch:3,beech:2,sakhalin-fir:2,persimmon:2,japanese-red-pine,zelkova'),
+    shrubSpecies: W('rhododendron:2,hydrangea:2,boxwood'),
+    frontFence: { share: 0.05, styles: [['hedge-ikegaki', 1]] }, // (no front walls: the snow is pushed off the lot)
+    backFence: { share: 0.2, styles: [['hedge-wild', 1]] },
+    windbreak: { species: 'sugi', share: 0.4, spacing: 3 },
+    garages: 0, // (the raised base is the garage)
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    shopLamps: 'jp-tall', // (the gangi streets: tall lamps at the road's edge, clear of the arcades)
+    shopLampKerb: true,
+    arrowPoles: true, // (red-and-white arrow poles at the road's edge, to find it under the drifts)
+    meltPipes: true, // (the snow-melt pipe down the middle of the town streets, its rust-orange stain)
+    trucks: 'jp',
+  });
+  const RJY = PF('rj-snow');
+  const YMINKA = { driveway: 0, backPorches: 'none', deepEaves: true, foundation: 0.5, jpGarden: 'traditional', notch: 0, yardTrees: [1, 3], porchKinds: [['door', 1]], windowStyles: ['jp-shoji', 'jp-lattice', 'sliding-sash'], wallMaterials: ['jp-plaster-timber', 'jp-cedar-board'], trimColors: W('#3a2e24:4,#4a3a2c:2') };
+  const YHOUSE = { driveway: 0, backPorches: 'none', notch: 0, yardTrees: [0, 2], porchKinds: [['door', 1]], frontFence: { share: 0, styles: [] } };
+  const YBLOCK = { driveway: 0, yardTrees: [0, 2], notch: 0, porchKinds: [['door', 1]] };
+  const YNOFRILL = { porch: 0, chimney: 0, dormers: 0 };
+  const YROOF = W('#8a2e2a:3,#2f4f6f:3,#3f5a48:2,@galvalume:2');
+  // a gangi shop: wall to wall, its front set back 1.8 m behind a timber snow arcade on the lot's own land
+  const GANGI = { streetWall: true, flush: true, setbacks: { front: 1.8, side: 0, rear: 4 }, driveway: 0, yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]], eavesFront: true, roofTypes: ['gable'], trimColors: W('#3a2e24:3,#4a3a2c:2'), odds: { porch: 0, chimney: 0, dormers: 0, noren: 0.5 } };
+  buildingTypes.push(
+    // residential estate: the gassho house, the old snow-country farmhouse under painted tin
+    T(Object.assign({ id: 'rjy-gassho', name: 'Gassho house under its steep thatch (Snow Country)', gableWindows: true, kura: 0.5, farmYard: 0.6, fills: RJY('residential/estate:4'), floors: [1, 1], floorHeight: 3.6, roofPitch: 2.4, setbacks: { front: 12, side: 6, rear: 8 }, minWidth: 16, maxWidth: 20, minDepth: 9.5, maxDepth: 11, roofTypes: ['gable'], roofMaterials: ['kayabuki'], roofColors: W('@kaya') }, YMINKA, { windowStyles: ['jp-shoji', 'jp-lattice'], odds: Object.assign({}, YNOFRILL) })),
+    T(Object.assign({ id: 'rjy-farmhouse', name: 'Old snow-country farmhouse under painted tin (Snow Country)', kura: 0.5, wings: 0.6, farmYard: 0.8, fills: RJY('residential/estate:3'), floors: [1, 2], floorHeight: 3.4, roofPitch: 1.4, tinThatch: true, setbacks: { front: 10, side: 5, rear: 8 }, minWidth: 13, maxWidth: 17, minDepth: 9, maxDepth: 12, roofTypes: ['irimoya'], roofMaterials: ['standing-seam-metal'], roofColors: W('@tin-thatch') }, YMINKA, { odds: Object.assign({ wallAc: 0.2 }, YNOFRILL) })),
+    // residential low: the house on its concrete base, the Hokkaido no-fall house, the steep-roof house
+    T(Object.assign({ id: 'rjy-raised-house', name: 'House on a raised concrete base (Snow Country)', snowBase: true, foundation: 1.75, snowStops: 0.6, frontPad: true, fills: RJY('residential/low:5'), floors: [2, 2], floorHeight: 2.9, roofPitch: 1.25, setbacks: { front: 5, side: 3, rear: 6 }, minWidth: 8, maxWidth: 10, minDepth: 8, maxDepth: 10, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], roofColors: YROOF, windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement'], trimColors: W('#9aa0a4:3,#4a3a2c:2') }, YHOUSE, { odds: Object.assign({ wallAc: 0.5, laundry: 0.3 }, YNOFRILL) })),
+    T(Object.assign({ id: 'rjy-hokkaido-house', name: 'Hokkaido house under a no-fall roof (Snow Country)', windLobby: 0.8, oilTank: 0.8, frontPad: true, fills: RJY('residential/low:3'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 6, side: 3, rear: 6 }, minWidth: 8, maxWidth: 10, minDepth: 8, maxDepth: 10, roofTypes: ['butterfly', 'flat'], roofMaterials: ['standing-seam-metal', 'membrane'], roofColors: W('@galvalume:3,#2f4f6f'), windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['metal-panel', 'fiber-cement'], wallColors: W('#e8e4da:2,#c8b8a0:2,#8a6a4a,#4a4e52'), trimColors: W('#e8e8e4:3,#4a3a2c') }, YHOUSE, { odds: Object.assign({ wallAc: 0.1 }, YNOFRILL) })),
+    T(Object.assign({ id: 'rjy-steep-house', name: 'Steep-roof house shedding its snow (Snow Country)', snowStops: 0.3, frontPad: true, fills: RJY('residential/low:3'), floors: [2, 2], floorHeight: 2.9, roofPitch: 1.25, setbacks: { front: 6, side: 3.5, rear: 6 }, minWidth: 8, maxWidth: 10, minDepth: 8, maxDepth: 10, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], roofColors: YROOF, windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'jp-cedar-board'] }, YHOUSE, { odds: Object.assign({ wallAc: 0.5, laundry: 0.4 }, YNOFRILL) })),
+    // residential medium: the two-family house on its base, the Hokkaido row
+    T(Object.assign({ id: 'rjy-two-family', name: 'Two-family house on a raised base (Snow Country)', snowBase: true, foundation: 1.75, snowStops: 0.5, frontPad: true, fills: RJY('residential/medium:3'), floors: [2, 2], floorHeight: 2.9, roofPitch: 1.2, setbacks: { front: 5, side: 2.5, rear: 5 }, minWidth: 11, maxWidth: 13, minDepth: 8, maxDepth: 10, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], roofColors: YROOF, windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement'] }, YHOUSE, { odds: Object.assign({ wallAc: 0.6, laundry: 0.4 }, YNOFRILL) })),
+    T(Object.assign({ id: 'rjy-row', name: 'Hokkaido row housing (Snow Country)', rowHouse: true, windLobby: 1, fills: RJY('residential/medium:2'), floors: [1, 2], floorHeight: 2.8, setbacks: { front: 5, side: 0, rear: 5 }, minWidth: 6, maxWidth: 7, minDepth: 8, maxDepth: 10, roofTypes: ['flat', 'gable'], roofMaterials: ['standing-seam-metal', 'membrane'], roofColors: W('@galvalume:2,#2f4f6f'), windowStyles: ['sliding-sash'], wallMaterials: ['metal-panel', 'fiber-cement'], trimColors: W('#e8e8e4:2,#9aa0a4') }, YHOUSE, { yardTrees: [0, 1], odds: Object.assign({ wallAc: 0.1 }, YNOFRILL) })),
+    // residential high: the snow-town apartments (enclosed stairs), the ski-resort condominium tower (75%)
+    T(Object.assign({ id: 'rjy-apartments', name: 'Snow-town apartments, the stairs inside (Snow Country)', windLobby: 1, minLot: [24, 30], fills: RJY('residential/high:3'), floors: [3, 5], floorHeight: 2.9, setbacks: { front: 6, side: 4, rear: 6 }, minWidth: 18, maxWidth: 24, minDepth: 10, maxDepth: 12, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco', 'tile-cladding', 'metal-panel'] }, YBLOCK, { odds: { jpBalconies: 0.8, laundry: 0.2, wallAc: 0.3 } })),
+    T(Object.assign({ id: 'rjy-resort-condo', name: 'Ski-resort condominium tower (Snow Country)', tallShare: 0.3, bigLot: true, fills: RJY('residential/high:2'), floors: [12, 20], floorHeight: 3.0, setbacks: { front: 10, side: 6, rear: 10 }, minWidth: 22, maxWidth: 28, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash'], wallMaterials: ['tile-cladding', 'stucco'], wallColors: W('#e8e2d4:2,#d8cfbc,#c8b8a0') }, YBLOCK, { yardTrees: [2, 4], odds: { jpBalconies: 1, laundry: 0.1 } })),
+    // commercial low: the gangi shop row, the ski rental shop
+    T(Object.assign({ id: 'rjy-gangi-shop', name: 'Shop under its gangi snow arcade (Snow Country)', character: 'shop', trades: W('sake:2,general:2,sweets,rice,soba'), gangi: 'timber', unitWidth: 5.4, fills: RJY('commercial/low:5'), floors: [2, 2], floorHeight: 3.2, minWidth: 5.4, maxWidth: 6, minDepth: 12, maxDepth: 15, roofMaterials: ['kawara', 'standing-seam-metal'], roofColors: W('@ibushi:2,#8a2e2a,#2f4f6f'), windowStyles: ['jp-lattice', 'sliding-sash'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber', 'fiber-cement'] }, GANGI)),
+    T(Object.assign({ id: 'rjy-ski-shop', name: 'Ski rental and lodge shop (Snow Country)', character: 'shop', trades: W('outfitter:3,general'), snowStops: 0.5, fills: RJY('commercial/low:2'), floors: [2, 2], floorHeight: 3.4, roofPitch: 1.25, setbacks: { front: 5, side: 1.5, rear: 4 }, minWidth: 8, maxWidth: 11, minDepth: 10, maxDepth: 13, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], roofColors: YROOF, windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['jp-cedar-board', 'fiber-cement'] }, YBLOCK, { odds: { vending: 0.8, frontOverhang: 0.4 } })),
+    // commercial medium: the concrete gangi block, the ski pension
+    T(Object.assign({ id: 'rjy-gangi-block', name: 'Concrete gangi block with rooms over (Snow Country)', character: 'shop', trades: W('general:2,sweets,sake,fashion'), gangi: 'concrete', fills: RJY('commercial/medium:3'), floors: [3, 4], floorHeight: 3.2, minWidth: 8, maxWidth: 9, minDepth: 13, maxDepth: 16, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'storefront'], wallMaterials: ['tile-cladding', 'concrete', 'stucco'] }, GANGI, { eavesFront: false, roofTypes: ['flat'], odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.6 } })),
+    T(Object.assign({ id: 'rjy-pension', name: 'Ski lodge (pension) in the European manner (Snow Country)', character: 'restaurant', snowStops: 0.4, fills: RJY('commercial/medium:3'), floors: [2, 3], floorHeight: 3.0, roofPitch: 1.3, setbacks: { front: 6, side: 3, rear: 6 }, minWidth: 11, maxWidth: 14, minDepth: 9, maxDepth: 12, roofTypes: ['gable', 'gambrel'], roofMaterials: ['standing-seam-metal'], roofColors: YROOF, windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['jp-cedar-board', 'stucco'], wallColors: W('#e8e2d4:2,#8a6a4a:2,#c8b8a0') }, YBLOCK, { yardTrees: [1, 3], odds: { jpBalconies: 0.7, chimney: 0.3 } })),
+    // commercial high: the ski-resort hotel (75%), with the shopping centre and roadside store recycled
+    T(Object.assign({ id: 'rjy-ski-hotel', name: 'Ski-resort hotel (Snow Country)', character: 'hotel', wings: 0.5, minLot: [40, 50], fills: RJY('commercial/high:3'), floors: [6, 10], floorHeight: 3.1, setbacks: { front: 14, side: 6, rear: 10 }, minWidth: 28, maxWidth: 36, minDepth: 12, maxDepth: 15, roofTypes: ['gable', 'irimoya'], roofMaterials: ['standing-seam-metal'], roofColors: YROOF, windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['tile-cladding', 'stucco'] }, YBLOCK, { yardTrees: [2, 5], odds: { jpBalconies: 0.8 } })),
+    // office low: the snow-town post office (and the co-op branch, shared)
+    T(Object.assign({ id: 'rjy-post-office', name: 'Snow-town post office (Snow Country)', character: 'office', windLobby: 1, fills: RJY('office/low:3'), floors: [1, 2], floorHeight: 3.8, setbacks: { front: 6, side: 3, rear: 5 }, minWidth: 10, maxWidth: 13, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['picture', 'sliding-sash'], wallMaterials: ['stucco', 'metal-panel'] }, YBLOCK)),
+    // office medium: the community snow centre (and the clinic and village shrine, shared)
+    T(Object.assign({ id: 'rjy-community-centre', name: 'Community centre under a steep metal roof (Snow Country)', character: 'office', windLobby: 1, snowStops: 0.6, fills: RJY('office/medium:3'), floors: [1, 2], floorHeight: 3.8, roofPitch: 1.25, setbacks: { front: 10, side: 4, rear: 8 }, minWidth: 14, maxWidth: 18, minDepth: 11, maxDepth: 14, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], roofColors: YROOF, windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['fiber-cement', 'stucco'] }, YBLOCK, { yardTrees: [2, 4] })),
+    // office high: the town hall (and the school, shared)
+    T(Object.assign({ id: 'rjy-town-hall', name: 'Snow-country town hall (Snow Country)', character: 'office', windLobby: 1, minLot: [30, 38], fills: RJY('office/high:3'), floors: [3, 5], floorHeight: 3.9, setbacks: { front: 14, side: 6, rear: 10 }, minWidth: 22, maxWidth: 28, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: ['concrete', 'tile-cladding'] }, YBLOCK, { yardTrees: [2, 4] })),
+    // industrial low: the snow-country paddy farm (the farm path), the machine and snow-plough shed
+    T(Object.assign({ id: 'rjy-farm', name: 'Snow-country rice farm (Snow Country)', character: 'paddy', inland: true, fills: RJY('industrial/low:4'), floors: [1, 1], floorHeight: 4.5, setbacks: { front: 10, side: 3, rear: 3 }, minWidth: 10, maxWidth: 14, minDepth: 8, maxDepth: 11, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], roofColors: YROOF, windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'jp-cedar-board'] }, YBLOCK)),
+    T(Object.assign({ id: 'rjy-plough-shed', name: 'Machine and snow-plough shed (Snow Country)', character: 'workshop', roadside: true, fills: RJY('industrial/low:3'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 8, side: 3, rear: 5 }, minWidth: 12, maxWidth: 16, minDepth: 10, maxDepth: 13, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], roofColors: YROOF, windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['corrugated-metal'] }, YBLOCK)),
+    // industrial medium: the road maintenance depot, the Hokkaido gambrel barn
+    T(Object.assign({ id: 'rjy-road-depot', name: 'Road maintenance depot, the plough sheds (Snow Country)', character: 'warehouse', roadside: true, fills: RJY('industrial/medium:3'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 10, side: 4, rear: 8 }, minWidth: 18, maxWidth: 24, minDepth: 12, maxDepth: 16, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], roofColors: W('@galvalume:2,#2f4f6f'), windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal', 'metal-panel'] }, YBLOCK)),
+    T(Object.assign({ id: 'rjy-dairy-barn', name: 'Hokkaido gambrel dairy barn (Snow Country)', character: 'warehouse', inland: true, fills: RJY('industrial/medium:2'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 10, side: 5, rear: 10 }, minWidth: 14, maxWidth: 18, minDepth: 10, maxDepth: 12, roofTypes: ['gambrel'], roofMaterials: ['standing-seam-metal'], roofColors: W('#8a2e2a:3,#3f5a48:2,@galvalume'), windowStyles: ['small-punched'], wallMaterials: ['board-and-batten', 'corrugated-metal'], wallColors: W('#8a2e2a:3,#3f5a48:2,#e8e4da') }, YBLOCK)),
+    // industrial high: the dairy plant (with the sake brewery and rice silo, shared)
+    T(Object.assign({ id: 'rjy-dairy-plant', name: 'Dairy plant (Snow Country)', character: 'factory', fills: RJY('industrial/high:3'), floors: [2, 2], floorHeight: 5.5, setbacks: { front: 10, side: 5, rear: 10 }, minWidth: 22, maxWidth: 30, minDepth: 16, maxDepth: 22, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'concrete'] }, YBLOCK, { odds: { smokestack: 0.3 } })),
+  );
+  // shared: the rural apato and prefectural walk-up, the convenience store, the shopping centre and
+  // the roadside store, the business hotel, the co-op branch, the clinic, the village shrine, the
+  // school, the regional office block, the sake brewery, the rice silo
+  also('rj-snow', [['tkr-apato', 'residential/medium:1'], ['rjs-pref-housing', 'residential/high:2'], ['jp-konbini', 'commercial/low:1'], ['okt-shopping-center', 'commercial/high:2'], ['jp-roadside-store', 'commercial/high:1'], ['rjs-coop-office', 'office/low:2'], ['tkr-clinic', 'office/medium:2'], ['jp-shrine-small', 'office/medium:1'], ['jp-school', 'office/high:2'], ['tkr-arterial-office', 'office/high:2'], ['tke-business-hotel', 'commercial/high:2'], ['rjo-brewery', 'industrial/high:2'], ['rjs-rice-silo', 'industrial/high:2']]);
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
@@ -3337,7 +3426,7 @@
   place('Okinawa', 'Central Okinawa', ['oki-town', 'oki-coast'], JP);
   place('Okinawa', 'Naha', ['oki-naha'], JP);
   place('Okinawa', 'Northern villages', ['oki-village'], JP);
-  place('Nationwide', '', ['rj-satoyama', 'rj-oldtown'], JP); // (rural Japan: a kind of place found all over the country)
+  place('Nationwide', '', ['rj-satoyama', 'rj-oldtown', 'rj-snow'], JP); // (rural Japan: a kind of place found all over the country)
   const OWN = { country: '', region: 'Your own packs', city: '' };
   const packPlace = (b) => {
     const own = b && b.place, def = b && packPlaces[b.id];
@@ -3484,6 +3573,9 @@
     { id: 'rjo-com-low', name: 'Castle & Post Towns · commercial · low (machiya shops)', biome: 'rj-oldtown', use: 'commercial', density: 'low' },
     { id: 'rjo-res-estate', name: 'Castle & Post Towns · residential · estate (samurai houses)', biome: 'rj-oldtown', use: 'residential', density: 'estate' },
     { id: 'rjo-com-med', name: 'Castle & Post Towns · commercial · medium (the kura street)', biome: 'rj-oldtown', use: 'commercial', density: 'medium' },
+    { id: 'rjy-com-low', name: 'Snow Country · commercial · low (gangi shop street)', biome: 'rj-snow', use: 'commercial', density: 'low' },
+    { id: 'rjy-res-estate', name: 'Snow Country · residential · estate (gassho village)', biome: 'rj-snow', use: 'residential', density: 'estate' },
+    { id: 'rjy-res-low', name: 'Snow Country · residential · low (raised-base houses)', biome: 'rj-snow', use: 'residential', density: 'low' },
     { id: 'okc-res-estate', name: 'Okinawa Base Towns & Resort Coast · residential · estate (foreign houses)', biome: 'oki-coast', use: 'residential', density: 'estate' },
     { id: 'okc-com-low', name: 'Okinawa Base Towns & Resort Coast · commercial · low (A-sign bars)', biome: 'oki-coast', use: 'commercial', density: 'low' },
     { id: 'okc-com-high', name: 'Okinawa Base Towns & Resort Coast · commercial · high (resort hotels)', biome: 'oki-coast', use: 'commercial', density: 'high' },
@@ -3555,7 +3647,7 @@
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
     tokyoPacks: ['tky-residential', 'tky-shitamachi', 'tky-ekimae', 'tky-marunouchi', 'tky-bayside'],
     okinawaPacks: ['oki-town', 'oki-naha', 'oki-village', 'oki-coast'],
-    ruralJapanPacks: ['rj-satoyama', 'rj-oldtown'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
+    ruralJapanPacks: ['rj-satoyama', 'rj-oldtown', 'rj-snow'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

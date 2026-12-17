@@ -229,6 +229,7 @@
     sugi: ['Pine_1', 'Pine_2'], hinoki: ['Pine_2', 'Pine_3'], 'japanese-red-pine': ['TwistedTree_1', 'Pine_4'],
     persimmon: ['TwistedTree_3', 'CommonTree_5'], 'konara-oak': ['CommonTree_1', 'CommonTree_2'],
     bamboo: ['Gen_Bamboo'], 'tea-bush': ['Gen_Boxwood'], 'weeping-cherry': ['TwistedTree_2', 'TwistedTree_5'], 'weeping-willow': ['TwistedTree_4', 'CommonTree_3'],
+    'japanese-larch': ['Pine_4', 'Pine_5'], 'sakhalin-fir': ['Pine_3', 'Pine_1'], beech: ['CommonTree_1', 'CommonTree_4'],
   };
   // the flowers of a flowering bush: its own colour (from the species), or set here where the
   // species colour is its leaves

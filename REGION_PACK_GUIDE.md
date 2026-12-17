@@ -356,6 +356,12 @@ shots and catches every gap:
   `kuroita-bei`, lamp `jp-lantern`, trees weeping-cherry and weeping-willow. Pack `lots` are
   `[width, depth]` per use and density, not a width range: a narrow plot needs its depth, or the
   lots fall under the 60 m2 minimum and nothing builds.
+  Phase 3 (Snow Country) added `type.gableWindows`, `type.snowBase` (with `foundation`),
+  `type.snowStops`, `type.windLobby`, `type.oilTank`, `type.gangi` ('timber' or 'concrete', in the
+  lot's own front setback), pack keys `arrowPoles`, `meltPipes`, `shopLampKerb`, trees
+  japanese-larch, sakhalin-fir and beech. A type with a big `minLot` in a zone that never cuts
+  double lots never builds: use `bigLot` for the double-lot towers. A `roadside` type only fills
+  the farm path's short runs; on ordinary lots it is never picked.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

@@ -1740,7 +1740,9 @@
     const post = !wide && !jp ? shop || pack.streetLamps || null : null;
     const both = wide || !!post, spacing = wide ? 48 : post ? 26 : jp ? 30 : 42;
     const n = Math.max(1, Math.round(usable / spacing));
-    const off = d.roadway / 2 + (post ? (d.sidewalk > 0 ? d.verge + 0.45 : 0.9) : d.verge > 0 || seg.walk === 'wide' ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : jp ? 0.3 : 1.3);
+    // (a pack whose shop streets have arcades over the lots' fronts, Snow Country's gangi: with no
+    // sidewalk the lamps stand at the road's edge, clear of the arcade: biome.shopLampKerb)
+    const off = d.roadway / 2 + (post ? (d.sidewalk > 0 ? d.verge + 0.45 : shop && pack.shopLampKerb ? 0.15 : 0.9) : d.verge > 0 || seg.walk === 'wide' ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : jp ? 0.3 : 1.3);
     const cuts = F.cutsOn(seg.id);
     const onGround = MB.levels && MB.levels.groundTest(seg); // none on bridges, in cuts or tunnels
     // nor on another road's asphalt (a ramp running in alongside a highway, say)
@@ -1781,6 +1783,44 @@
       const a = out[i - 1], b = out[i];
       for (let u = 0.1; u < 0.95; u += 0.1) if (underDeck(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u)) { b.breakBefore = true; break; }
     }
+    return out;
+  };
+  // Snow Country's arrow poles (biome.arrowPoles): at the road's edge every 30 m or so down both
+  // sides, staggered, on the streets that are not shopping streets; never in a driveway, at a pole
+  // or a street tree. [{x, y, nx, ny (to the road), s, side}]
+  const arrowCache = new Map();
+  F.arrowPolesOn = function (seg) {
+    const t = R.type(seg);
+    if (t.service || t.ring || t.noCars || t.arcade) return [];
+    const pack = MB.zones && B ? B.biome(MB.zones.streetPack(seg.id)) || {} : {};
+    if (!pack.arrowPoles) return [];
+    const d = R.dims(seg, t), g = R.geo(seg);
+    const zs = D.list('zones').filter((z) => z.segment === seg.id);
+    const sig = version + '|' + zver + '|' + d.roadway + '|' + d.sidewalk + '|' + (pack.id || '') + '|' + zs.map((z) => z.use + z.density + z.side).join(',');
+    const c = arrowCache.get(seg.id);
+    if (c && c.g === g && c.sig === sig) return c.out;
+    const out = [];
+    if (!(zs.length && zs.filter((z) => z.use === 'commercial').length * 2 > zs.length)) {
+      const t0 = V.roadTrim(seg, seg.from, g.len) + 6, t1 = g.len - (V.roadTrim(seg, seg.to, g.len) + 6);
+      const cuts = F.cutsOn(seg.id), poles = F.polesOn(seg), trees = MB.treegen && MB.treegen.forSeg ? MB.treegen.forSeg(seg) : [];
+      const off = d.roadway / 2 + (d.sidewalk > 0 || d.verge > 0 ? 0.25 : 0.3);
+      const onGround = MB.levels && MB.levels.groundTest(seg);
+      let i = 0;
+      for (let s0 = t0 + 8; s0 < t1; s0 += 15, i++) {
+        const side = i % 2 ? -1 : 1;
+        let s = s0, ok = false;
+        for (let k = 0; k < 8 && !ok; k++) {
+          s = s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.2;
+          if (s < t0 || s > t1 || (onGround && !onGround(s))) continue;
+          const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * side, ny = p.tx * side, x = p.x + nx * off, y = p.y + ny * off;
+          if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 3)) continue;
+          if (poles.some((q) => Math.hypot(q.x - x, q.y - y) < 1.6) || trees.some((q) => Math.hypot(q.x - x, q.y - y) < 1.4)) continue;
+          out.push({ x, y, nx: -nx, ny: -ny, s, side, h: d.roadway > 8 ? 5 : 4.2 });
+          ok = true;
+        }
+      }
+    }
+    arrowCache.set(seg.id, { g, sig, out });
     return out;
   };
   // American street furniture (US_CLOSE_DETAIL_PLAN.md phase B): what stands on a sidewalk in any

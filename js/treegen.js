@@ -100,6 +100,11 @@
     { id: 'persimmon', name: 'Persimmon (kaki)', color: '#5f8a3f', crown: 4.2 },
     { id: 'konara-oak', name: 'Konara oak', color: '#5a7f3e', crown: 5.2 },
     { id: 'japanese-red-pine', name: 'Japanese red pine', color: '#3a5a3a', crown: 4.2 },
+    // (phase 3, Snow Country: the Japanese larch of Hokkaido's windbreak rows, a soft pale-green
+    // spire; the Sakhalin fir, dark and narrow; the beech of the snow mountains, its bark smooth grey)
+    { id: 'japanese-larch', name: 'Japanese larch (karamatsu)', color: '#7a9a52', crown: 3.6 },
+    { id: 'sakhalin-fir', name: 'Sakhalin fir (todomatsu)', color: '#25453a', crown: 3.0 },
+    { id: 'beech', name: 'Japanese beech (buna)', color: '#5f8a42', crown: 5.4 },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },
@@ -443,9 +448,12 @@
       const gtk = MB.view3d && MB.view3d.groundTank ? MB.view3d.groundTank(b) : null;
       // (a fuel depot's tank yard, its bund wall counting as a wall too)
       const stk = MB.view3d && MB.view3d.storageTanks ? MB.view3d.storageTanks(b) : null, bundRing = stk ? [...stk.bund, stk.bund[0]] : null;
+      // (Snow Country: a wind lobby at the door, the oil tank beside the house)
+      const lob = MB.view3d && MB.view3d.windLobby ? MB.view3d.windLobby(b) : null, lobRing = lob ? [...lob.quad, lob.quad[0]] : null, otk = MB.view3d && MB.view3d.oilTank ? MB.view3d.oilTank(b) : null;
       const room = (x, y) => Math.min(G.nearestOnPoly(ring, x, y).d, foot ? G.nearestOnPoly(foot, x, y).d / 0.8 : Infinity, garageRing ? G.nearestOnPoly(garageRing, x, y).d / 0.8 : Infinity,
         stairRing ? (G.pointInPoly(ost.quad, x, y) ? 0 : G.nearestOnPoly(stairRing, x, y).d / 0.8) : Infinity, gtk ? Math.max(0, Math.hypot(x - gtk.x, y - gtk.y) - gtk.r) / 0.8 : Infinity,
-        bundRing ? (G.pointInPoly(stk.bund, x, y) ? 0 : G.nearestOnPoly(bundRing, x, y).d / 0.8) : Infinity);
+        bundRing ? (G.pointInPoly(stk.bund, x, y) ? 0 : G.nearestOnPoly(bundRing, x, y).d / 0.8) : Infinity,
+        lobRing ? (G.pointInPoly(lob.quad, x, y) ? 0 : G.nearestOnPoly(lobRing, x, y).d / 0.8) : Infinity, otk ? Math.max(0, Math.hypot(x - otk.x, y - otk.y) - otk.r) / 0.8 : Infinity);
       // a village compound's windbreak (biome.windbreak {species, share, spacing}): a row of fukugi
       // inside the side and back walls, each crown inside the lot, clear of the house and paving
       const wb = !pad && B.biome(r.biome).windbreak;

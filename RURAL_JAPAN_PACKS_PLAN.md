@@ -861,7 +861,7 @@ section 1). Save versions follow whatever is current when building (80 today).
    `sakabayashi` and fire buckets, trees weeping cherry and weeping willow; the gravel street
    surface. Test tests/rj-oldtown.mjs (the 10.5 m sub-cap on historic types; street wall
    continuous on commercial low; mushiko on machiya).
-3. **Snow Country** (save 88). Data for `rj-snow`; engine: `snowBase`, `snowStair`, `snowStops`,
+3. **Snow Country** (built as save 95, see As built; planned as save 88). Data for `rj-snow`; engine: `snowBase`, `snowStair`, `snowStops`,
    `windLobby`, `sidewalkCanopy: 'gangi'`, `gableWindows`, `orient`, props `car-shelter`,
    `oil-tank`, salt dome, fence `snow-fence`, `arrowPoles`, `meltPipes`, `snowBanks` (a pack
    option, default off: the user's choice), the
@@ -949,6 +949,33 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 - **Not done:** `type.lowUpper` as a real lower storey (the mushiko and pent roof carry the look),
   `type.overhang` (dashi-bari), `biome.channels`, fire buckets, the castle keep and moat (phase 7
   landmarks).
+
+**Phase 3, Snow Country (save 95, 2026-12-17).** `rj-snow`, filed Japan > Nationwide.
+- Types (24 own + 13 recycled): `rjy-gassho`, `rjy-farmhouse`, `rjy-raised-house`,
+  `rjy-hokkaido-house`, `rjy-steep-house`, `rjy-two-family`, `rjy-row`, `rjy-apartments`,
+  `rjy-resort-condo` (bigLot, 12-20 storeys), `rjy-gangi-shop`, `rjy-ski-shop`, `rjy-gangi-block`,
+  `rjy-pension`, `rjy-ski-hotel`, `rjy-post-office`, `rjy-community-centre`, `rjy-town-hall`,
+  `rjy-farm`, `rjy-plough-shed`, `rjy-road-depot`, `rjy-dairy-barn`, `rjy-dairy-plant`; recycled:
+  tkr-apato, rjs-pref-housing, jp-konbini, okt-shopping-center, jp-roadside-store,
+  tke-business-hotel, rjs-coop-office, tkr-clinic, jp-shrine-small, jp-school, tkr-arterial-office,
+  rjo-brewery, rjs-rice-silo.
+- Engine: the gassho roof is `roofPitch` 2.4 (a gable rises span x 0.36 x pitch: 2.4 is 60 deg,
+  the plan's 1.9 was 54); `type.gableWindows` (shoji in up to three tiers narrowing up each
+  gable); `type.snowBase` with `foundation: 1.75` (a concrete base, under 1.8 m, a steel shutter
+  and a store door in its front at the end away from the stair, liftedDoors giving the stair);
+  `type.snowStops` (a rail on brackets up the slope from both eaves); `type.windLobby` (a glazed
+  box over the front door, `V3.windLobby`, kept clear by garden.js and treegen.js);
+  `type.oilTank` (`V3.oilTank`, on legs by a side wall near the back); `type.gangi`
+  ('timber' lean-to on posts, 'concrete' slab on columns) in a 1.8 m front setback on the lot's
+  own land, so neighbours' arcades join; `biome.shopLampKerb` (with no sidewalk the shop-street
+  lamps stand at the road's edge, clear of the arcades); `biome.arrowPoles`
+  (furniture.js `arrowPolesOn`, every 15 m staggered, not on shop streets, clear of poles, trees
+  and drives); `biome.meltPipes` (the rust-orange stain down the middle of the town streets);
+  trees japanese-larch, sakhalin-fir, beech. `V3.facadeOf(b).snow` lists what was drawn.
+- Test tests/rj-snow.mjs; shots `snow-*`.
+- **Not done:** snow sheds on mountain roads, snow fences, snow banks, `type.orient` (the
+  gassho gables facing north-south whatever the street), the car shelter, the salt dome, the
+  Hokkaido round silo, a covered `snowStair` (the open stair stands in).
 
 ## Not in this plan
 

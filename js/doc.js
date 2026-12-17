@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 94;
+  const VERSION = 95;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,19 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 94 -> 95: the third rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 3): Snow Country, its
+    // types (houses on a raised concrete base, gangi snow arcades, gassho houses under steep thatch,
+    // Hokkaido no-fall roofs, resort condos), presets, the shared types it recycles taking its fills.
+    94(w) {
+      addPacks(w, MB.defaults.ruralJapanPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'rj-snow' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
     },
     // 93 -> 94: the second rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 2): Castle & Post
     // Towns, its types (machiya with mushiko and a pent roof, kura-zukuri in black plaster under a

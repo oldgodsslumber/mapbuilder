@@ -2037,7 +2037,19 @@
               }
             }
           }
-        } else if (d.lanes >= 2 && t.centerLine && t.centerLine !== 'none') {
+        }
+        // Snow Country's town streets (biome.meltPipes): the snow-melt pipe down the middle sprays
+        // groundwater, and its iron stains the asphalt rust-orange along the line (under the paint)
+        if (!t.median && d.lanes >= 2 && !lowDetail) {
+          const mp = MB.zones && B.biome(MB.zones.streetPack(seg.id));
+          if (mp && mp.meltPipes && D.list('zones').some((z) => z.segment === seg.id && z.density !== 'estate' && z.use !== 'industrial')) { // (the town's streets, not the farm roads)
+            strip(geo, pf, sh - 0.75, sh + 0.75, lift + 0.008, col('#5a4e46'), keep(sh, true)); // (a warm fade into the asphalt)
+            strip(geo, pf, sh - 0.4, sh + 0.4, lift + 0.011, col('#6e5040'), keep(sh, true));
+            strip(geo, pf, sh - 0.18, sh + 0.18, lift + 0.013, col('#8a5634'), keep(sh, true));
+            strip(geo, pf, sh - 0.05, sh + 0.05, lift + 0.016, col('#5a4a40'), (a, b) => Math.floor(a.s / 1.5) % 5 === 0 && keep(sh, true)(a, b)); // the nozzles
+          }
+        }
+        if (!(t.median > 0) && d.lanes >= 2 && t.centerLine && t.centerLine !== 'none') {
           const cl = t.centerColor === 'white' ? white : yellow; // white centre lines in Japan; yellow where overtaking is banned
           if (t.centerLine === 'double') {
             const mid = keep(sh, true);
@@ -6245,6 +6257,45 @@
         for (const sd of [-1, 1]) { const ex = cx + ux * sd * (L / 2 + 0.05), ey = cy + uy * sd * (L / 2 + 0.05); geo.box(ex, peak + 0.5, -ey, 0.14, 0.5, 0.34, ang, dk); }
       }
     }
+    // Snow Country: snow stops (yukidome) along the eaves of a steep metal roof (type.snowStops, the
+    // share that have them), a rail on brackets a little up the slope; a gassho house's gable
+    // windows, the attic floors' shoji in tiers narrowing up the gable (type.gableWindows)
+    if (r.ridge && !b._sec && !lowDetail && typeof peak === 'number' && peak > top + 0.8 && roofPoly.length === 4 && !(r.roofParts && r.roofParts.length) && ((type.snowStops && ['gable', 'irimoya', 'hip'].includes(r.roof) && B.rng(b.seed, 'snow-stops')() < type.snowStops) || (type.gableWindows && r.roof === 'gable'))) {
+      const [e0, e1] = r.ridge, L = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
+      if (L > 1) {
+        const ux = (e1[0] - e0[0]) / L, uy = (e1[1] - e0[1]) / L, nx = -uy, ny = ux, ang = Math.atan2(-uy, ux), cx = (e0[0] + e1[0]) / 2, cy = (e0[1] + e1[1]) / 2;
+        let H = 0, Lh = 0;
+        for (const p of roofPoly) { H = Math.max(H, Math.abs((p[0] - cx) * nx + (p[1] - cy) * ny)); Lh = Math.max(Lh, Math.abs((p[0] - cx) * ux + (p[1] - cy) * uy)); }
+        const R = peak - top;
+        if (type.snowStops && !type.gableWindows) {
+          {
+            snowRec('stops');
+            const steel = col('#6a6e72'), d = H - 0.45, z = top + R * (1 - d / H), half = Lh - 0.75;
+            for (const sd of [-1, 1]) {
+              const ox = cx + nx * sd * d, oy = cy + ny * sd * d;
+              geo.box(ox, z + 0.13, -oy, half, 0.025, 0.025, ang, steel);
+              geo.box(ox, z + 0.05, -oy, half, 0.02, 0.02, ang, steel);
+              for (let u = -half + 0.1; u <= half; u += 0.9) geo.box(ox + ux * u, z + 0.05, -(oy + uy * u), 0.015, 0.11, 0.05, ang, steel);
+            }
+          }
+        }
+        if (type.gableWindows && r.roof === 'gable') {
+          const shoji = col('#e8e0c8'), dk = col('#3a2e24');
+          for (const sd of [-1, 1]) {
+            for (let k = 0; k < 3; k++) {
+              const zb = top + 0.5 + k * 2.1, zt = zb + 1.3, hwT = H * (1 - (zt - top) / R) - 0.45;
+              if (hwT < 0.7) break;
+              const w = Math.min(hwT * 2 * 0.75, 5.2), px = cx + ux * sd * (Lh + 0.03), py = cy + uy * sd * (Lh + 0.03);
+              geo.box(px, (zb + zt) / 2, -py, 0.03, 0.65, w / 2, ang, shoji);
+              snowRec('gable-window');
+              const nb = Math.max(2, Math.round(w / 0.5));
+              for (let j = 0; j <= nb; j++) { const o = -w / 2 + (w * j) / nb, qx = px + ux * sd * 0.02 + nx * o, qy = py + uy * sd * 0.02 + ny * o; geo.box(qx, (zb + zt) / 2, -qy, 0.03, 0.67, 0.025, ang, dk); }
+              for (const zz of [zb, (zb + zt) / 2, zt]) geo.box(px + ux * sd * 0.02, zz, -(py + uy * sd * 0.02), 0.03, 0.03, w / 2 + 0.03, ang, dk);
+            }
+          }
+        }
+      }
+    }
     // the Desert Southwest's older ranches: an evaporative (swamp) cooler up on the roof
     if (!b._sec && !lowDetail && COOLERS[type.id] && B.rng(b.seed, 'cooler')() < COOLERS[type.id]) swampCooler(geo, b, r, roofPoly, top, peak);
     // Okinawa on a pitched roof: a shisa up on the ridge; the house's water tank on a stand out back
@@ -6546,6 +6597,7 @@
     if (r.features.includes('outside-stair') && !b._sec) outsideStair(geo, b, r, fp, z0, fh, top, zG, wallCol);
     if (r.features.includes('hana-block') && !b._sec) hanaScreens(geo, b, r, fp, z0, fh, top, wallCol);
     if (r.features.includes('sidewalk-canopy') && !b._sec) sidewalkCanopy(geo, b, r, fp, z0, fh, wallCol);
+    if (type.gangi && !b._sec && !lowDetail) gangiArcade(geo, b, r, fp, z0, type.gangi, roofCol);
     if (r.sunScreen && !b._sec) sunScreen(geo, b, r, fp, z0, fh, top, wallCol);
     if (r.features.includes('amahaji') && !b._sec) amahaji(geo, b, r, fp, z0, fh);
     if (r.features.includes('climbing-kiln') && !b._sec) climbingKiln(geo, b, r, fp, zG);
@@ -7169,6 +7221,9 @@
     if (!b._sec && !lowDetail && BEACH_HOUSE.test(type.id)) beachBack(geo, b, r, fp, wins, winStart, z0);
     if (!b._sec && !lowDetail && r.biome === 'suburban-midwest' && ['', 'house'].includes(B.character(type))) driveHoop(geo, b);
     // (any building: a shop's level pad on a sloping street leaves its door above the sidewalk too)
+    if (!b._sec && !lowDetail && type.windLobby) snowLobby(geo, b, zG, z0); // (before the steps: it covers its door)
+    if (!b._sec && !lowDetail && type.oilTank) snowOilTank(geo, b);
+    if (!b._sec && !lowDetail && type.snowBase) snowBaseFront(geo, b, r, fp, wins, winStart, zG, z0);
     if (!lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
     if (!b._sec && !lowDetail && r.elevator && !/^rj-/.test(r.biome || '')) elevatorLetters(geo, r, zG); // (a Japanese rice silo carries no town name)
     if (!b._sec && !lowDetail && FEED_RE.test(type.id)) feedFront(geo, b, wins, winStart, z0);
@@ -7246,7 +7301,7 @@
     // floor they ran across the bottom of every door)
     if (r.piers && lift > 0) return piers(geo, b, r, fp, zG, z0, trim);
     const water = lift > 0 && !/brick|stone|stucco|adobe|concrete|glass|metal/.test(r.wallMaterial || '');
-    let kind = lift > 0 && r1 < 0.6 ? 'granite' : 'concrete', zTop = lift > 0 ? (water ? z0 - 0.18 : z0) : z0 + 0.14, k;
+    let kind = lift > 0 && r1 < 0.6 && !(B.type(b.buildingType) || {}).snowBase ? 'granite' : 'concrete', zTop = lift > 0 ? (water ? z0 - 0.18 : z0) : z0 + 0.14, k;
     if (lift > 0) k = col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
     else {
       const glassy = wc === 'glass' || fk === 'band';
@@ -10079,6 +10134,124 @@
     const at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d];
     return { fi, left, u0, u1: u0 + w, reach, quad: [at(u0, 0), at(u0 + w, 0), at(u0 + w, reach), at(u0, reach)] };
   };
+  // Snow Country (RURAL_JAPAN_PACKS_PLAN.md phase 3): a wind lobby at the front door (type.windLobby,
+  // the share that have one), a glazed box 1.9 m wide standing 1.3 m out, with its own outer door;
+  // and the heating-oil tank on its legs beside the house (type.oilTank), near the back corner
+  V3.windLobby = function (b) {
+    const r = b && b.resolved, ty = r && B.type(b.buildingType);
+    if (!ty || !ty.windLobby || !r.footprint || !r.frontDir || b._sec || B.rng(b.seed, 'wind-lobby')() >= ty.windLobby) return null;
+    const fd = r.frontDir, dr = (V3.doors ? V3.doors(b) : []).find((d) => d.nx * fd[0] + d.ny * fd[1] > 0.7);
+    if (!dr) return null;
+    const tx = -dr.ny, ty2 = dr.nx, hw = 0.95, D = 1.3, at = (u, d) => [dr.x + tx * u + dr.nx * d, dr.y + ty2 * u + dr.ny * d];
+    return { x: dr.x, y: dr.y, nx: dr.nx, ny: dr.ny, tx, ty: ty2, hw, D, quad: [at(-hw, 0), at(hw, 0), at(hw, D), at(-hw, D)] };
+  };
+  V3.oilTank = function (b) {
+    const r = b && b.resolved, ty = r && B.type(b.buildingType);
+    if (!ty || !ty.oilTank || !r.footprint || r.footprint.length < 3 || !r.frontDir || b._sec) return null;
+    const rng = B.rng(b.seed, 'oil-tank');
+    if (rng() >= ty.oilTank) return null;
+    const fp = ccw(r.footprint), fd = r.frontDir, sides = [];
+    for (let i = 0; i < fp.length; i++) {
+      const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (len < 4) continue;
+      const tx = (q[0] - p[0]) / len, ty2 = (q[1] - p[1]) / len, nx = ty2, ny = -tx;
+      if (Math.abs(nx * fd[0] + ny * fd[1]) < 0.3) sides.push({ p, q, len, tx, ty: ty2, nx, ny });
+    }
+    if (!sides.length) return null;
+    const sd = sides[Math.floor(rng() * sides.length) % sides.length];
+    // (the end of that wall toward the back of the house)
+    const back = sd.tx * fd[0] + sd.ty * fd[1] < 0 ? sd.len - 1.2 : 1.2;
+    const x = sd.p[0] + sd.tx * back + sd.nx * 0.75, y = sd.p[1] + sd.ty * back + sd.ny * 0.75;
+    return { x, y, tx: sd.tx, ty: sd.ty, nx: sd.nx, ny: sd.ny, r: 0.8 };
+  };
+  // (what Snow Country draws on a building, for V3.facadeOf: 'lobby', 'tank', 'shutter', 'gangi', 'stops', 'gable-window')
+  const snowRec = (k) => { if (facadeRec && facadeRec.snow) facadeRec.snow.push(k); };
+  function snowLobby(geo, b, zG, z0) {
+    const g = V3.windLobby(b);
+    if (!g) return;
+    snowRec('lobby');
+    const ang = Math.atan2(-g.ty, g.tx), cx = g.x + g.nx * (g.D / 2), cy = g.y + g.ny * (g.D / 2);
+    const gz = meshGroundAt(cx + g.nx * 0.5, cy + g.ny * 0.5), fl = Math.max(z0, gz + 0.05), frame = col('#d8dcdc'), glass = col('#55666e');
+    geo.box(cx, (gz - 0.2 + fl) / 2, -cy, g.hw, (fl - gz + 0.2) / 2, g.D / 2, ang, col('#a3a09a')); // its floor
+    geo.box(cx, fl + 1.15, -cy, g.hw - 0.04, 1.15, g.D / 2 - 0.04, ang, glass);
+    for (const u of [-1, 1]) for (const d of [0.04, g.D - 0.04]) { const px = g.x + g.tx * u * (g.hw - 0.04) + g.nx * d, py = g.y + g.ty * u * (g.hw - 0.04) + g.ny * d; geo.box(px, fl + 1.15, -py, 0.05, 1.15, 0.05, ang, frame); }
+    geo.box(cx, fl + 2.38, -cy, g.hw + 0.08, 0.08, g.D / 2 + 0.08, ang, frame); // its roof
+    const ox = g.x + g.nx * (g.D + 0.005), oy = g.y + g.ny * (g.D + 0.005);
+    geo.box(ox, fl + 1.02, -oy, 0.42, 1.02, 0.02, ang, col('#3a3e42')); // the outer door
+    if (fl - gz > 0.15) { const sx = g.x + g.nx * (g.D + 0.17), sy = g.y + g.ny * (g.D + 0.17); geo.box(sx, (gz - 0.1 + fl - 0.17) / 2, -sy, 0.6, (fl - 0.17 - gz + 0.1) / 2, 0.16, ang, col('#a3a09a')); }
+    const cv = porchCovers.get(b) || [];
+    cv.push({ x: g.x, y: g.y });
+    porchCovers.set(b, cv);
+  }
+  function snowOilTank(geo, b) {
+    const g = V3.oilTank(b);
+    if (!g) return;
+    snowRec('tank');
+    const ang = Math.atan2(-g.ty, g.tx), gz = meshGroundAt(g.x, g.y), k = col('#d8d4c0'), leg = col('#5a5e62');
+    for (const u of [-0.45, 0.45]) for (const d of [-0.22, 0.22]) { const px = g.x + g.tx * u + g.nx * d, py = g.y + g.ty * u + g.ny * d; geo.box(px, gz + 0.3, -py, 0.03, 0.32, 0.03, ang, leg); }
+    geo.box(g.x, gz + 0.98, -g.y, 0.55, 0.36, 0.3, ang, k);
+    const px = g.x - g.nx * 0.5, py = g.y - g.ny * 0.5;
+    geo.box(px, gz + 0.75, -py, 0.02, 0.02, 0.22, ang, leg); // the feed pipe into the wall
+  }
+  // A house on a raised concrete base (type.snowBase): a steel shutter for the car and a door to the
+  // store in the base's front, at the end away from the stair up to the front door
+  function snowBaseFront(geo, b, r, fp, wins, from, zG, z0) {
+    const fi = frontWallOf(fp, r.frontDir), lift = z0 - zG;
+    if (fi < 0 || lift < 1.2) return;
+    const F = wallFrame(geo, fp, fi, col('#7a7e82'));
+    if (F.len < 6.5) return;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], tx = (q[0] - p[0]) / F.len, ty = (q[1] - p[1]) / F.len;
+    let du = null, dw = 1;
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+      if (role < 1.45 || role > 2.45 || Math.abs(w.z - w.h / 2 - z0) > 0.3 || w.nx * F.nx + w.ny * F.ny < 0.7) continue;
+      du = (w.x - p[0]) * tx + (w.y - p[1]) * ty;
+      dw = w.w;
+      break;
+    }
+    const sw = 2.5, h = Math.min(lift - 0.15, 1.65), left = du == null ? true : du > F.len / 2, u0 = left ? 0.4 : F.len - 0.4 - sw;
+    if (du != null && u0 < du + dw / 2 + 0.45 && u0 + sw > du - dw / 2 - 0.45) return;
+    const zb = Math.max(zG, meshGroundAt(...F.at(u0 + sw / 2, 0.3))) + 0.02;
+    F.box(u0 + sw / 2, 0.06, zb + h / 2, sw / 2, h / 2, 0.03, col('#8a8e90'));
+    snowRec('shutter');
+    if (!lowDetail) for (let z = zb + 0.15; z < zb + h - 0.05; z += 0.16) F.box(u0 + sw / 2, 0.095, z, sw / 2 - 0.02, 0.008, 0.008, col('#6a6e72'));
+    F.box(u0 + sw / 2, 0.1, zb + h + 0.04, sw / 2 + 0.05, 0.05, 0.06, col('#6a6e72')); // the shutter box
+    const u1 = left ? u0 + sw + 0.5 : u0 - 0.5 - 0.8;
+    if (u1 > 0.2 && u1 + 0.8 < F.len - 0.2 && (du == null || u1 + 0.8 < du - dw / 2 - 0.45 || u1 > du + dw / 2 + 0.45)) F.box(u1 + 0.4, 0.06, zb + 0.75, 0.4, 0.75, 0.03, col('#4a4e52')); // the store's steel door
+  }
+  // A gangi (type.gangi): the snow arcade along a shop street, on the lot's own land in front of
+  // the shop, joined to the neighbours' into one covered way. 'timber': a lean-to roof on wooden
+  // posts; 'concrete': a slab on square columns, under rooms
+  function gangiArcade(geo, b, r, fp, z0, kind, roofCol) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const wood = col('#5a4232'), conc = col('#b8b4aa'), F = wallFrame(geo, fp, fi, kind === 'concrete' ? conc : wood);
+    if (F.len < 3) return;
+    const m = F.at(F.len / 2, 0), D = Math.min(1.8, roomOut(b, m[0], m[1], F.nx, F.ny, F.len / 2 - 0.3) - 0.05);
+    if (D < 1) return;
+    snowRec('gangi');
+    const n = Math.max(2, Math.round(F.len / 1.9)), posts = [];
+    for (let j = 0; j < n; j++) posts.push(F.len * (j + 0.5) / n);
+    const gAt = (u, d) => meshGroundAt(...F.at(u, d));
+    const gs = [gAt(0, D * 0.5), gAt(F.len, D * 0.5), gAt(0, D - 0.1), gAt(F.len, D - 0.1), gAt(F.len / 2, 0.3)], g0 = Math.min(...gs), g1 = Math.max(...gs);
+    F.box(F.len / 2, D / 2, (g0 - 0.06 + g1 + 0.04) / 2, F.len / 2, (g1 + 0.04 - g0 + 0.06) / 2, D / 2, col('#9a968c')); // the paved way under it
+    const P3 = (u, d, z) => { const q = F.at(u, d); return [q[0], z, -q[1]]; };
+    if (kind === 'concrete') {
+      const zs = z0 + 3.0;
+      F.box(F.len / 2, D / 2, zs, F.len / 2, 0.11, D / 2, conc);
+      F.box(F.len / 2, D - 0.04, zs - 0.1, F.len / 2, 0.2, 0.05, shadeRgb(conc, 0.88));
+      for (const u of posts) F.box(u, D - 0.25, (g0 + zs) / 2, 0.17, (zs - g0) / 2, 0.17, conc);
+      return;
+    }
+    const zi = z0 + 3.0, zo = z0 + 2.55, rk = roofCol || col('#4a4e52');
+    geo.quad(P3(0, -0.02, zi + 0.06), P3(F.len, -0.02, zi + 0.06), P3(F.len, D, zo), P3(0, D, zo), rk); // (to the lot line, no further)
+    geo.quad(P3(0, D, zo - 0.05), P3(F.len, D, zo - 0.05), P3(F.len, -0.02, zi), P3(0, -0.02, zi), shadeRgb(wood, 0.9));
+    F.box(F.len / 2, D - 0.1, zo - 0.12, F.len / 2, 0.09, 0.07, wood); // the beam along the posts
+    for (const u of posts) {
+      F.box(u, D - 0.1, (g0 + zo - 0.2) / 2, 0.06, (zo - 0.2 - g0) / 2, 0.06, wood);
+      if (!lowDetail) F.box(u, D * 0.5, zi - (zi - zo) * 0.5 - 0.12, 0.04, 0.04, D * 0.5 - 0.06, wood); // a rafter back to the wall
+    }
+  }
   // Vending machines (feature 'vending'): one to three against the front wall at one end, facing
   // the street, a bright lit panel of drinks above the slot, a can bin beside them.
   function vendingMachines(geo, b, r, fp, z0) { // (z0: the ground in front)
@@ -10631,9 +10804,11 @@
       }
       return;
     }
-    for (const du of yd.docks) at(along(du), z0 + 1.2 + 1.45, 2.7, 2.9, door, dframe, 2.8);
+    // (never taller than the wall under its eave: a one-storey self-storage row is 3.2 m)
+    const wallH = r.floors < 2 ? r.height || fh : fh, dh = Math.min(2.9, wallH - 1.6), bh = Math.min(4.0, wallH - 0.5);
+    if (dh > 1.8) for (const du of yd.docks) at(along(du), z0 + 1.2 + dh / 2, 2.7, dh, door, dframe, 2.8);
     // a workshop's bays: tall roll-up doors at ground level
-    for (const bu of yd.bays) at(along(bu), z0 + 2.05, 3.6, 4.0, door, dframe, 2.8);
+    for (const bu of yd.bays) at(along(bu), z0 + bh / 2 + 0.05, 3.6, bh, door, dframe, 2.8);
     // the office end
     const op = yd.docks.length ? yd.docks : yd.bays, gap = yd.docks.length ? 2.6 : 3.1;
     const ou0 = yd.office === 'lo' ? yd.wall.u0 + 0.8 : op.length ? op[op.length - 1] + gap : yd.wall.u1 - 9;
@@ -11674,7 +11849,7 @@
 
   // ---- trees ---------------------------------------------------------------------------------
 
-  const CONIFER = new Set(['sugi', 'hinoki', 'japanese-red-pine', 'pitch-pine', 'japanese-black-pine', 'ryukyu-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir']);
+  const CONIFER = new Set(['sugi', 'hinoki', 'japanese-red-pine', 'pitch-pine', 'japanese-black-pine', 'ryukyu-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir', 'japanese-larch', 'sakhalin-fir']);
   // species drawn as one of the shared crowns but in their own proportions: trunk (how much of the
   // trunk is bare, times the usual), h (crown height) and w (crown width), each times the usual.
   // A lodgepole is a tall bare pole with a short narrow crown; a subalpine fir a narrow spire.
@@ -11763,6 +11938,8 @@
     persimmon: { trunk: 0.7, h: 0.8, w: 1.15 },
     'konara-oak': { trunk: 1.0, h: 1.0, w: 1.15 },
     'japanese-red-pine': { trunk: 1.4, h: 0.55, w: 1.35 },
+    // (Snow Country: a larch a soft open spire; a Sakhalin fir a dark narrow one; a beech a tall broad head on a pale trunk)
+    'japanese-larch': { trunk: 1.3, h: 1.4, w: 0.6 }, 'sakhalin-fir': { trunk: 0.8, h: 1.5, w: 0.55 }, beech: { trunk: 1.1, h: 1.05, w: 1.1 },
   };
   // The widest a tree's crown is drawn, half of it, in metres (crownW below at its widest: an oak's
   // 1.12, the hv spread's 1.08): yard trees keep this much clear of the lot line and the walls.
@@ -11903,7 +12080,7 @@
     'honey-locust': 0x4a3e36, linden: 0x6a645a, elm: 0x5a4e44, zelkova: 0x8a8478, 'callery-pear': 0x5a4c42, magnolia: 0x7a786e, 'saucer-magnolia': 0x8a8a84,
     'norway-maple': 0x4f463e, 'silver-maple': 0x8a8680, 'green-ash': 0x6a6058, hackberry: 0x8a847a, 'willow-oak': 0x4a4038, 'bur-oak': 0x4a3e32, cottonwood: 0x6e665c,
     'yoshino-cherry': 0x6a4440, 'crape-myrtle': 0xb89a80, jacaranda: 0x6a5e54, monkeypod: 0x5a4e42, deigo: 0x8a7a68, plumeria: 0x8a8478, hanamizuki: 0x5e5048,
-    'weeping-cherry': 0x5a3c38, 'weeping-willow': 0x5a5044, sugi: 0x6a4a36, hinoki: 0x7a5440, bamboo: 0x7a8a4a, persimmon: 0x3e3630, 'konara-oak': 0x6a6258, 'japanese-red-pine': 0x9a5a3a,
+    'weeping-cherry': 0x5a3c38, 'weeping-willow': 0x5a5044, sugi: 0x6a4a36, hinoki: 0x7a5440, bamboo: 0x7a8a4a, persimmon: 0x3e3630, 'konara-oak': 0x6a6258, 'japanese-red-pine': 0x9a5a3a, 'japanese-larch': 0x6a4a3a, 'sakhalin-fir': 0x5a5652, beech: 0x9a9a92,
     camphor: 0x5a4c40, 'tropical-almond': 0x6a6056, 'ryukyu-pine': 0x6a4a3a, fukugi: 0x5a5048, 'japanese-maple': 0x6a6058, 'trident-maple': 0x8a7e6e,
     'douglas-fir': 0x5a4232, cedar: 0x7a5040, 'blue-spruce': 0x5e544a, 'engelmann-spruce': 0x6a5a4a, 'subalpine-fir': 0x7a7468, 'bald-cypress': 0x8a6a52,
     palm: 0x8a8274, 'fan-palm': 0x8a8274, 'queen-palm': 0x9a9488, 'coconut-palm': 0x8a8070, 'live-oak': 0x3e362e, mesquite: 0x4a3a30, 'palo-verde': 0x7a9a4a, banana: 0x6a8a3a };
@@ -14756,6 +14933,8 @@
       }
       // the roadway's storm drains and manholes (furniture.js roadFixturesOn): flat, drawn whole here
       if (Fu.roadFixturesOn && !lowDetail) for (const o of Fu.roadFixturesOn(seg)) if (inTile(o.x, o.y)) roadFixtureGeo(solid, o, walkAt(o.x, o.y));
+      // Snow Country's arrow poles (furniture.js arrowPolesOn): red-and-white, an arrow over the road's edge
+      if (Fu.arrowPolesOn) for (const o of Fu.arrowPolesOn(seg)) if (inTile(o.x, o.y)) arrowPoleGeo(solid, o, walkAt(o.x, o.y));
       const poles = Fu.polesOn(seg);
       if (!poles.length) continue;
       for (const p of poles) {
@@ -14974,6 +15153,16 @@
   // lines; on one pole in four a pair of grey transformer cans hung behind it; the low-voltage rack
   // and the telecom bundle's clamp below; on every other pole an LED street light on a short arm
   // reaching over the lane.
+  // An arrow pole (yabane): a slim steel pole banded red and white, an arm out over the road's edge
+  // and a red-and-white arrow hanging from it, pointing down at the edge under the snow
+  function arrowPoleGeo(geo, o, z) {
+    const red = col('#c8322a'), white = col('#f0f0ec'), ang = Math.atan2(-o.ny, o.nx), H = o.h || 4.2;
+    for (let zz = 0, j = 0; zz < H; zz += 0.5, j++) geo.box(o.x, z + zz + 0.25, -o.y, 0.035, 0.25, 0.035, ang, j % 2 ? white : red);
+    const ax = o.x + o.nx * 0.45, ay = o.y + o.ny * 0.45;
+    geo.box(ax, z + H - 0.05, -ay, 0.45, 0.025, 0.025, ang, white); // the arm
+    const tx = o.x + o.nx * 0.88, ty = o.y + o.ny * 0.88;
+    for (let k = 0; k < 4; k++) geo.box(tx, z + H - 0.2 - k * 0.2, -ty, 0.02, 0.1, 0.07 - k * 0.012, ang, k % 2 ? white : red); // the arrow, narrowing down
+  }
   function jpPole(solid, lamps, p) {
     const z = p.z, ang = Math.atan2(-p.ny, p.nx), con = col(0xa3a39d), dark = col(0x2a2b2d), steel = col(0x7f8388);
     const yel = col(0xe6c12e), ins = col(0xe9e9e4);
@@ -19733,9 +19922,9 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   V3.facadeOf = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
     const wins = [], ld = lowDetail;
-    facadeRec = { eaves: [], parts: [], roofs: [] };
+    facadeRec = { eaves: [], parts: [], roofs: [], snow: [] };
     lowDetail = false;
-    try { addBuilding(new Geo(false, false), wins, b); return { wins, eaves: facadeRec.eaves, parts: facadeRec.parts, roofs: facadeRec.roofs.map((f) => f.map((q) => [q[0], -q[2], q[1]])) }; } finally { facadeRec = null; lowDetail = ld; }
+    try { addBuilding(new Geo(false, false), wins, b); return { wins, snow: facadeRec.snow, eaves: facadeRec.eaves, parts: facadeRec.parts, roofs: facadeRec.roofs.map((f) => f.map((q) => [q[0], -q[2], q[1]])) }; } finally { facadeRec = null; lowDetail = ld; }
   };
   V3.openingsOf = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;

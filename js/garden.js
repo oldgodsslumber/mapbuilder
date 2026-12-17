@@ -762,6 +762,10 @@
       if (gh) { const qs = gh.poly.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); ghV1 = Math.max(...vs); take(Math.min(...us) - 0.6, Math.max(...us) + 0.6, Math.min(...vs) - 1.2, Math.max(...vs) + 1.2); }
       if (gtk) { const q = local([gtk.x, gtk.y]); take(q[0] - gtk.r - 0.3, q[0] + gtk.r + 0.3, q[1] - gtk.r - 0.3, q[1] + gtk.r + 0.3); }
       if (ost) { const qs = ost.quad.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); take(Math.min(...us) - 0.2, Math.max(...us) + 0.2, Math.min(...vs) - 0.2, Math.max(...vs) + 0.2); }
+      // (Snow Country: a wind lobby at the front door, the oil tank on its legs beside the house)
+      const lob = MB.view3d && MB.view3d.windLobby ? MB.view3d.windLobby(b) : null, otk = MB.view3d && MB.view3d.oilTank ? MB.view3d.oilTank(b) : null;
+      if (lob) { const qs = lob.quad.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); take(Math.min(...us) - 0.4, Math.max(...us) + 0.4, Math.min(...vs) - 0.4, Math.max(...vs) + 1.2); }
+      if (otk) { const q = local([otk.x, otk.y]); take(q[0] - otk.r - 0.3, q[0] + otk.r + 0.3, q[1] - otk.r - 0.3, q[1] + otk.r + 0.3); }
       const okAt = (pu, pv, r, pad) => clear(pu, pv, pad != null ? pad : 0.1) && !nearTree(pu, pv, r + 0.3) && clear(pu - r, pv - r, 0.05) && clear(pu + r, pv + r, 0.05) && free(pu - r, pu + r, pv - r, pv + r);
       const pot = (pu, pv, small) => {
         const r0 = (small ? 0.11 : 0.13) + rng() * 0.09, h = r0 * 1.6 + rng() * 0.2;
