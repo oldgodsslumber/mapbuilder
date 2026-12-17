@@ -5703,6 +5703,9 @@
     for (let i = 0; i < 8; i++) { const t = (i / 8) * Math.PI * 2; beam(geo, [c[0] + Math.cos(t) * lr, c[1] + Math.sin(t) * lr, zl + 0.6], [c[0] + Math.cos(t) * lr + 0.001, c[1] + Math.sin(t) * lr, zl + 2.4], 0.06, 0.06, dark); }
     lathe(geo, c[0], c[1], [[zl + 2.4, lr + 0.15], [zl + 2.55, lr + 0.15], [zl + 3.3, 0.3], [zl + 3.3, 0]], 12, red); // the cap
     lathe(geo, c[0], c[1], [[zl + 3.3, 0.06], [zl + 3.6, 0.06], [zl + 3.6, 0.2], [zl + 3.85, 0.2], [zl + 3.95, 0]], 8, red); // the vent ball
+    // (close up, close-city.js lighthouse: the gallery's balusters and rails, the lantern's
+    // diamond astragals, the door at the foot, a lightning rod)
+    cityRec({ k: 'lighthouse', x: c[0], y: c[1], z: z0, h: H, c, z0, R0, R1, zg, lr, zl, v: F.v, col: k });
   }
   // A Ferris wheel (structure 'ferris-wheel', its height to the top of the rim): the wheel in the
   // plane of the outline's long side, a rim of two rings braced together, spokes from the hub, a
@@ -5764,18 +5767,22 @@
     box(pc, 0, z0 + ph - 0.45, 0.22, 0.3, 0.22, col(0xf4e8c0)); // its lantern
     // the troughs: n long boxes across the yard, falling toward the pool, on posts
     const ta0 = pa1 + 0.8, pool0 = L - Math.max(3, L * 0.3), ta1 = pool0 - 0.3, n = Math.max(3, Math.min(7, Math.floor((W * 2 - 1.6) / 1.05)));
-    const zt0 = z0 + 1.1, zt1 = z0 + 0.55;
+    const zt0 = z0 + 1.1, zt1 = z0 + 0.55, troughs = [];
     for (let i = 0; i < n; i++) {
       const b = -W + 0.8 + ((W * 2 - 1.6) * (i + 0.5)) / n;
       const q0 = frAt(F, ta0, b), q1 = frAt(F, ta1, b);
       beam(geo, [q0[0], q0[1], zt0], [q1[0], q1[1], zt1], 0.62, 0.42, wood); // the trough
       beam(geo, [q0[0], q0[1], zt0 + 0.215], [q1[0], q1[1], zt1 + 0.215], 0.46, 0.02, water); // the milky water in it
+      troughs.push([q0, q1]);
       const np = Math.max(2, Math.round((ta1 - ta0) / 3));
       for (let j = 0; j <= np; j++) {
         const a = ta0 + ((ta1 - ta0) * j) / np, z = zt0 + ((zt1 - zt0) * j) / np;
         box(a, b, z0 + (z - 0.21 - z0) / 2, 0.07, (z - 0.21 - z0) / 2, 0.07, dwood);
       }
     }
+    // (close up, close-city.js yubatake: the troughs' boards and iron bands, the water spilling
+    // over each low end, the pavilion lantern's frame)
+    cityRec({ k: 'yubatake', x: F.c[0], y: F.c[1], z: z0, h: 2, troughs, zt0, zt1, lantern: [...frAt(F, pc, 0), z0 + ph - 0.45], u: F.u });
     // the pool: a stone rim, the green water a little below it
     const pl = (L - 0.6 - pool0) / 2, pcn = pool0 + pl, pwid = W - 0.7;
     box(pcn, -pwid, z0 + 0.3, pl, 0.3, 0.12, stone);
@@ -5934,6 +5941,9 @@
     lathe(geo, c[0], c[1], [[zp + 1.7, (R + 0.15) * D], [z0 + H, 0.02]], 4, col(0x4a4e54), rot);
     lathe(geo, c[0], c[1], [[zp + 0.75, 0.24], [zp + 1.2, 0.17], [zp + 1.4, 0.06], [zp + 1.45, 0]], 10, col(0x6a5a3a)); // the bell
     lathe(geo, c[0], c[1], [[zp + 1.45, 0.02], [zp + 1.7, 0.02]], 4, dark);
+    // (close up, close-city.js fire-ladder: round rungs, a safety cage up the ladder, the bell's
+    // lugs and band, its striker hung beside it)
+    cityRec({ k: 'fire-ladder', x: c[0], y: c[1], z: z0, h: H, c, u: F.u, v: F.v, z0, zp, hb, ht, col: k });
   }
   // A town water tower (a part's structure 'water-tower', `tankHeight` metres to the top of its
   // roof): four legs splayed in under a round steel tank, two rings of struts and X braces between
@@ -6614,7 +6624,7 @@
           }
         }
         if (type.gableWindows && r.roof === 'gable') {
-          const shoji = col('#e8e0c8'), dk = col('#3a2e24');
+          const shoji = col('#e8e0c8'), dk = col('#3a2e24'), tiers = [];
           for (const sd of [-1, 1]) {
             for (let k = 0; k < 3; k++) {
               const zb = top + 0.5 + k * 2.1, zt = zb + 1.3, hwT = H * (1 - (zt - top) / R) - 0.45;
@@ -6625,7 +6635,12 @@
               const nb = Math.max(2, Math.round(w / 0.5));
               for (let j = 0; j <= nb; j++) { const o = -w / 2 + (w * j) / nb, qx = px + ux * sd * 0.02 + nx * o, qy = py + uy * sd * 0.02 + ny * o; geo.box(qx, (zb + zt) / 2, -qy, 0.03, 0.67, 0.025, ang, dk); }
               for (const zz of [zb, (zb + zt) / 2, zt]) geo.box(px + ux * sd * 0.02, zz, -(py + uy * sd * 0.02), 0.03, 0.03, w / 2 + 0.03, ang, dk);
+              tiers.push([zb, zt, w]);
             }
+            // (close up, close-city.js gassho-gable: the gable's boards and battens round the shoji,
+            // the tie beams across it between the tiers)
+            const gx = cx + ux * sd * Lh, gy = cy + uy * sd * Lh, wl = Math.max(...fp.map((q) => sd * ((q[0] - cx) * ux + (q[1] - cy) * uy)));
+            cityRec({ k: 'gassho-gable', x: gx, y: gy, z: top, h: R, n: [ux * sd, uy * sd], t: [nx, ny], top, R, H, wallOut: wl - Lh, tiers: tiers.splice(0) });
           }
         }
       }

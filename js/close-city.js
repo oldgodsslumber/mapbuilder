@@ -1203,9 +1203,99 @@
       obox(m, at(u, D - 0.04, zr + 0.045), t, 0.17, n, 0.05, UP, 0.006, col, true);
     }
   }
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi, tin, snowstop, snowbase, shedbay, 'balcony-jp': balconyJp };
+  // (a round bar from a to b: two crossed square ones)
+  const rod = (m, a, b, r, k) => { const d = unit(sub(b, a)), s = Math.abs(d[2]) > 0.9 ? [1, 0, 0] : UP, n1 = unit(cross(d, s)), n2 = unit(cross(d, n1)); bar(m, a, b, n1, r, r, k); bar(m, a, b, unit(add(n1, n2)), r, r, k); };
+  // a seaside lighthouse close up (view3d.js lighthouseGeo): the gallery's balusters with a top,
+  // middle and kick rail round them; the lantern's diamond astragals and a band round its middle;
+  // the door at the tower's foot under a little hood; a lightning rod over the vent ball
+  function lighthouse(m, o) {
+    const c = o.c, dark = lin(0x2a2e34), k = o.col, Rr = o.R1 + 0.94, N = 48;
+    const P = (a, r, z) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, z];
+    for (const [z, th] of [[o.zg + 1.24, 0.03], [o.zg + 0.75, 0.018], [o.zg + 0.34, 0.018]]) for (let i = 0; i < N; i++) rod(m, P((i / N) * Math.PI * 2, Rr, z), P(((i + 1) / N) * Math.PI * 2, Rr, z), th, dark);
+    for (let i = 0; i < N; i++) if (i % 3) rod(m, P((i / N) * Math.PI * 2, Rr, o.zg + 0.26), P((i / N) * Math.PI * 2, Rr, o.zg + 1.22), 0.012, dark); // the balusters (between the posts)
+    const lr = o.lr + 0.012, za = o.zl + 0.6, zb = o.zl + 2.4, n = 12;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+      bar(m, P(a0, lr, za), P(a1, lr, zb), [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0], 0.02, 0.012, dark); // the astragals, one way
+      bar(m, P(a1, lr, za), P(a0, lr, zb), [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0], 0.02, 0.012, dark); // and the other
+      bar(m, P(a0, lr, (za + zb) / 2), P(a1, lr, (za + zb) / 2), [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0], 0.025, 0.012, dark); // the band
+    }
+    const zd = o.z0 + 0.4, rAt = (z) => o.R0 + ((o.R1 - o.R0) * (z - zd)) / (o.zg - zd), out = [-o.v[0], -o.v[1], 0], tg = [-out[1], out[0], 0];
+    const dc = (r, z) => [c[0] + out[0] * r, c[1] + out[1] * r, z];
+    obox(m, dc(rAt(zd + 1) + 0.04, zd + 1), tg, 0.45, out, 0.03, UP, 1.0, lin(0x2a4a3a), true); // the door
+    obox(m, dc(rAt(zd + 1) + 0.07, zd + 1.1), tg, 0.02, out, 0.012, UP, 0.06, lin(0xb8a060), true); // its handle (brass)
+    obox(m, dc(rAt(zd + 2.1) + 0.2, zd + 2.12), tg, 0.6, out, 0.2, UP, 0.04, shade(k, 0.9), true); // its hood
+    rod(m, [c[0], c[1], o.zl + 3.9], [c[0], c[1], o.zl + 4.8], 0.012, dark); // the lightning rod
+  }
+  // a hot-water field close up (view3d.js yubatakeGeo): each trough's side boards (seams along
+  // them), pale rims, iron bands every 1.5 m, the water spilling over its low end; the pavilion
+  // lantern's frame
+  function yubatake(m, o) {
+    const iron = lin(0x2a2826), seam = lin(0x3a2a1c), rim = lin(0x8a6a4a), water = lin(0xc4dcd0);
+    for (const [q0, q1] of o.troughs) {
+      const A = [q0[0], q0[1], o.zt0], Bp = [q1[0], q1[1], o.zt1], t = unit(sub(Bp, A)), L = Math.hypot(...sub(Bp, A));
+      const sd = unit([-t[1], t[0], 0]), up = unit(cross(t, sd));
+      const at = (a, s, z) => add(add(add(A, t, a), sd, s), up, z);
+      for (const sg of [-1, 1]) {
+        for (const z of [-0.07, 0.07]) bar(m, at(0.02, sg * 0.313, z), at(L - 0.02, sg * 0.313, z), sd, 0.006, 0.003, seam, true);
+        bar(m, at(0, sg * 0.27, 0.212), at(L, sg * 0.27, 0.212), up, 0.04, 0.004, rim, true); // the rim
+      }
+      for (let a = 0.6; a < L - 0.3; a += 1.5) { // an iron band round it
+        for (const sg of [-1, 1]) bar(m, at(a, sg * 0.318, -0.21), at(a, sg * 0.318, 0.21), sd, 0.02, 0.005, iron, true);
+        bar(m, at(a, -0.318, -0.215), at(a, 0.318, -0.215), up, 0.02, 0.005, iron, true);
+      }
+      // the water over its low end: a thin sheet falling away
+      obox(m, add(at(L + 0.04, 0, -0.03), up, 0), sd, 0.2, t, 0.006, up, 0.24, water, false);
+    }
+    const Lc = o.lantern, u = [o.u[0], o.u[1], 0], v = [-o.u[1], o.u[0], 0];
+    for (const a of [-1, 1]) for (const b of [-1, 1]) rod(m, add(add(add(Lc, u, a * 0.23), v, b * 0.23), UP, -0.31), add(add(add(Lc, u, a * 0.23), v, b * 0.23), UP, 0.31), 0.018, seam);
+    for (const z of [-0.31, 0.31]) { obox(m, add(Lc, UP, z), u, 0.25, v, 0.25, UP, 0.02, seam, true); }
+  }
+  // a fire-watch ladder close up (view3d.js fireLadderGeo): round rungs, a safety cage of hoops
+  // up the ladder above head height with straps down it, the bell's lip and band, its lugs, and a
+  // striker hung beside it from the hat
+  function fireLadder(m, o) {
+    const c = o.c, k = shade(o.col, 0.8), u = [o.u[0], o.u[1], 0], out = [-o.v[0], -o.v[1], 0];
+    const half = (z) => o.hb + (o.ht - o.hb) * Math.min(1, Math.max(0, (z - o.z0) / (o.zp - o.z0)));
+    const ctr = (z) => [c[0] + out[0] * (half(z) + 0.12), c[1] + out[1] * (half(z) + 0.12), z];
+    for (let z = o.z0 + 0.3; z < o.zp; z += 0.35) rod(m, add(ctr(z), u, -0.22), add(ctr(z), u, 0.22), 0.016, k); // the rungs
+    const hoop = (z, th) => { const q = ctr(z), pts = []; for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI; pts.push(add(add(q, u, Math.cos(a) * 0.32), out, Math.sin(a) * 0.5 + 0.02)); } return pts; };
+    const hz = []; for (let z = o.z0 + 2.4; z < o.zp - 0.1; z += 0.8) hz.push(z);
+    for (const z of hz) {
+      const pts = hoop(z);
+      for (let i = 0; i + 1 < pts.length; i++) rod(m, pts[i], pts[i + 1], 0.012, k);
+      for (const s of [-1, 1]) rod(m, add(ctr(z), u, s * 0.22), add(add(ctr(z), u, s * 0.32), out, 0.02), 0.012, k);
+    }
+    if (hz.length > 1) for (const i of [2, 4, 6]) rod(m, hoop(hz[0])[i], hoop(hz[hz.length - 1])[i], 0.01, k); // the straps
+    const zp = o.zp, bell = lin(0x6a5a3a);
+    for (const [z, r] of [[zp + 0.77, 0.25], [zp + 0.97, 0.215]]) for (let i = 0; i < 12; i++) { const a0 = (i / 12) * Math.PI * 2, a1 = ((i + 1) / 12) * Math.PI * 2; rod(m, [c[0] + Math.cos(a0) * r, c[1] + Math.sin(a0) * r, z], [c[0] + Math.cos(a1) * r, c[1] + Math.sin(a1) * r, z], 0.014, shade(bell, 0.8)); }
+    for (const s of [-1, 1]) obox(m, add([c[0], c[1], zp + 1.5], u, s * 0.03), u, 0.015, out, 0.03, UP, 0.05, shade(bell, 0.8), true); // the lugs
+    const hs = add([c[0], c[1], zp + 1.69], u, 0.42);
+    rod(m, hs, add(hs, UP, -0.7), 0.008, lin(0x3a3a3a)); // the striker's cord
+    rod(m, add(add(hs, UP, -0.7), u, 0), add(hs, UP, -0.95), 0.015, lin(0x6a5038)); // its handle
+    obox(m, add(hs, UP, -0.97), u, 0.04, out, 0.09, UP, 0.04, lin(0x4a3a28), true); // its head
+  }
+  // a gassho house's gable end close up (view3d.js, type.gableWindows): upright boards with a
+  // batten on each seam round the shoji tiers, a tie beam across under each tier and over the top one
+  function gasshoGable(m, o) {
+    const n = [o.n[0], o.n[1], 0], t = [o.t[0], o.t[1], 0], d = Math.min(0.015, (o.wallOut || 0) + 0.015);
+    const at = (a, z, dd = 0) => [o.x + n[0] * (d + dd) + t[0] * a, o.y + n[1] * (d + dd) + t[1] * a, z];
+    const hwAt = (z) => o.H * (1 - (z - o.top) / o.R) - 0.35, dk = lin(0x3a2e24), batten = lin(0x4a3828);
+    const inWin = (a, z) => o.tiers.some(([zb, zt, w]) => Math.abs(a) < w / 2 + 0.06 && z > zb - 0.06 && z < zt + 0.06);
+    for (let a = -o.H; a <= o.H; a += 0.3) {
+      let z0 = null;
+      for (let z = o.top + 0.25; ; z += 0.1) {
+        const ok = Math.abs(a) < hwAt(z) && !inWin(a, z);
+        if (ok && z0 == null) z0 = z;
+        if (!ok && z0 != null) { if (z - z0 > 0.25) bar(m, at(a, z0), at(a, z - 0.1), n, 0.018, 0.012, batten); z0 = null; }
+        if (Math.abs(a) >= hwAt(z) && z0 == null) break;
+      }
+    }
+    for (const [zb, zt] of o.tiers) for (const z of [zb - 0.22, zt + 0.22]) { const hw = hwAt(z + 0.06); if (hw > 0.5) bar(m, at(-hw, z, 0.01), at(hw, z, 0.01), n, 0.06, 0.03, dk); }
+  }
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi, tin, snowstop, snowbase, shedbay, 'balcony-jp': balconyJp, lighthouse, yubatake, 'fire-ladder': fireLadder, 'gassho-gable': gasshoGable };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
-  const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50, snowstop: 40, snowbase: 35, shedbay: 45, 'balcony-jp': 40 };
+  const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50, snowstop: 40, snowbase: 35, shedbay: 45, 'balcony-jp': 40, lighthouse: 60, yubatake: 40, 'fire-ladder': 50, 'gassho-gable': 50 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come
   // with CC.buildHigh, by their distance from the camera itself, so they show when you fly by them
   const HIGH = { deco: true };

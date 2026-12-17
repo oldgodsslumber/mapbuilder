@@ -43,7 +43,7 @@ const placed = await W((IDS) => {
       const dogs = (r.sections || []).filter((s) => s.structure === 'komainu').map((s) => MB.poly.centroid(s.footprint));
       const torii = (r.sections || []).filter((s) => s.structure === 'torii').map((s) => MB.poly.centroid(s.footprint))[0] || null;
       const yard = MB.garden.of(b), yp = yard ? yard.props.map((p) => p.t) : [];
-      return { id: b.designId, h: Math.round(Math.max(...tops)), secs: (r.sections || []).length, at: MB.poly.centroid(r.footprint), fd: r.frontDir, dogs, torii, kura: yp.includes('kura'), pond: yp.includes('firepond') };
+      return { id: b.designId, bid: b.id, h: Math.round(Math.max(...tops)), secs: (r.sections || []).length, at: MB.poly.centroid(r.footprint), fd: r.frontDir, dogs, torii, kura: yp.includes('kura'), pond: yp.includes('firepond') };
     }),
   };
 }, IDS);
@@ -131,4 +131,23 @@ for (const [id, d, nm, p] of [['d-rj-castle-keep', 60, 'castle-close', -8], ['d-
   await settle();
   await shot('landmark-rj-shrine-dogs.png');
 }
+// the close level (close-city.js): the lighthouse's gallery and astragals, the hot-water troughs'
+// boards and bands, the fire ladder's rungs, cage and bell, the gassho gable's boards and beams
+await W(() => MB.closeup.toggle(true));
+const closeSettle = async () => { for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending() && MB.closeup.ready())) break; } await sleep(700); };
+for (const [id, k, nm, d, off, pitch, dz] of [['d-rj-breakwater-light', 'lighthouse', 'lighthouse-gallery', 7, 30, -12, (r) => r.zg + 1], ['d-rj-yubatake', 'yubatake', 'yubatake-troughs', 6, 30, -28, (r) => r.zt0 + 0.8], ['d-rj-fire-lookout', 'fire-ladder', 'fire-ladder-close', 6, 15, -6, (r) => r.zp - 1], ['d-rj-gassho-house', 'gassho-gable', 'gassho-gable', 9, 15, -4, (r) => r.top + 3]]) {
+  const g = placed.list.find((x) => x.id === id);
+  const rec = await W(([bid, k]) => {
+    const b = MB.doc.get('buildings', bid), recs = MB.view3d.cityRecsOf(b) || [];
+    return recs.find((o) => o.k === k) || null;
+  }, [g.bid, k]);
+  if (!rec) { check('the ' + k + ' is recorded for the close level', false, id); continue; }
+  const z = dz(rec), fx = rec.x, fy = rec.y, yaw = (Math.atan2(-(rec.n ? rec.n[0] : g.fd[0]), -(rec.n ? rec.n[1] : g.fd[1])) * 180) / Math.PI + off;
+  await W(([x, y, d, yaw, p, z]) => { MB.view3d.lookAt(x, y, d, yaw, p); MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z })); }, [fx, fy, d, yaw, pitch, z]);
+  await closeSettle();
+  await shot('landmark-rj-' + nm + '.png');
+  const cs = await W(() => Object.assign({}, MB.closeCity.stats));
+  check('the close level details the ' + k, (cs[k] || 0) >= 1, cs);
+}
+await W(() => MB.closeup.toggle(false));
 await t.done();

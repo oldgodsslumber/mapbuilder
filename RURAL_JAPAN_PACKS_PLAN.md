@@ -1231,9 +1231,16 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   40 m): the mesh as a diamond lattice over each sheet, round floats on a rope along the foot (big
   enough to cover the middle level's blocks), the head rope over the rail, lashings at the posts.
   Shot `port-netrack-close`.
-- **Still to do from the Better GFX list:** the landmarks' close
-  versions (gassho gable boards, hot-water troughs, ladder, the
-  lighthouse gallery).
+- The landmarks close up (close-city.js, each a cityRec from its structure): the lighthouse's
+  gallery balusters with top, middle and kick rails, the lantern's diamond astragals and band, the
+  door at the foot under a hood, a lightning rod (`lighthouse`); the hot-water troughs' side-board
+  seams, pale rims, iron bands every 1.5 m and the water spilling over each low end, the pavilion
+  lantern's frame (`yubatake`); the fire ladder's round rungs, a safety cage of hoops with straps
+  above head height, the bell's lip and band, lugs and a striker hung from the hat
+  (`fire-ladder`); the gassho gable's battens on the board seams round the shoji and a tie beam
+  under and over each tier (`gassho-gable`). Shots `landmark-rj-lighthouse-gallery`,
+  `-yubatake-troughs`, `-fire-ladder-close`, `-gassho-gable`.
+- The Better GFX list is done.
 
 ## Not in this plan
 
