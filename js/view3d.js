@@ -2448,6 +2448,29 @@
     b._line = t.id;
     return b;
   }
+  // A halt's shelter (Rail.stationLayout shelters): a timber box open to the track on the back half
+  // of the platform's middle, 3.4 m along it: a boarded back wall and ends, a corner post at each
+  // front corner, a lean-to roof of painted sheet falling to the back, a plank bench along the back
+  // wall, a timetable board on one end. c: the middle of the platform's back half's edge line, z
+  // the platform's top, t along the line, n out from the track (toward the back).
+  function haltShelter(geo, cx, cy, z, t, n) {
+    const wood = col(0x6a5038), dark = col(0x4a3828), roofK = col(0x5e6b62), plank = col(0x8a6a48), ang = Math.atan2(-t[1], t[0]);
+    const at = (a, o) => [cx + t[0] * a + n[0] * o, cy + t[1] * a + n[1] * o];
+    const box = (a, o, zc, ha, hz, ho, k) => { const q = at(a, o); geo.box(q[0], zc, -q[1], ha, hz, ho, ang, k); };
+    const D = 1.4, H0 = 2.5, H1 = 2.2; // depth (toward the back), height at the front, at the back
+    box(0, D - 0.05, z + H1 / 2, 1.7, H1 / 2, 0.05, wood); // the back wall
+    for (const e of [-1, 1]) {
+      box(e * 1.65, D / 2, z + H1 / 2, 0.05, H1 / 2, D / 2, wood); // an end wall
+      box(e * 1.65, -0.02, z + H0 / 2, 0.07, H0 / 2, 0.07, dark); // its front post
+    }
+    const P = (a, o, zz) => { const q = at(a, o); return w3(q[0], q[1], zz); };
+    geo.quad(P(-1.95, -0.35, z + H0 + 0.05), P(1.95, -0.35, z + H0 + 0.05), P(1.95, D + 0.25, z + H1 + 0.05), P(-1.95, D + 0.25, z + H1 + 0.05), roofK);
+    geo.quad(P(-1.95, D + 0.25, z + H1 - 0.02), P(1.95, D + 0.25, z + H1 - 0.02), P(1.95, -0.35, z + H0 - 0.02), P(-1.95, -0.35, z + H0 - 0.02), shadeRgb(wood, 0.8)); // (its underside)
+    box(0, -0.02, z + H0 - 0.08, 1.75, 0.08, 0.06, dark); // the front beam
+    box(0, D - 0.4, z + 0.44, 1.5, 0.03, 0.2, plank); // the bench
+    for (const e of [-1.2, 0, 1.2]) box(e, D - 0.4, z + 0.21, 0.04, 0.21, 0.15, dark);
+    box(1.59, D * 0.45, z + 1.55, 0.012, 0.32, 0.25, col(0xf0eee6)); // the timetable
+  }
   // A small station building (Rail.stationLayout's building) as a building: one storey in tile
   // cladding under a flat roof, glass doors front (to the town) and back (onto the platform),
   // windows down its long sides.
@@ -3325,10 +3348,13 @@
           geo.box(cx, near.z + 2.35, -cy, 0.025, 0.2, 0.18, ang, col(0xf2f2ee));
         }
       } else for (const sgn of (Rail.stationLayout(st) || {}).sides || [1, -1]) { // (a rural halt: one platform, transit.platforms)
-        const cx = p.x + nx * off * sgn, cy = p.y + ny * off * sgn;
+        const cx = p.x + nx * off * sgn, cy = p.y + ny * off * sgn, halt = !!st.halt;
         // a platform as long as the train (six 20 m cars in Tokyo), a canopy over its middle, posts
         geo.box(cx, near.z + 0.5, -cy, pl, 0.5, 1.8, ang, concrete);
-        const ch = Math.min(pl * 0.75, 22), posts = [];
+        // (a halt: no canopy, its timber shelter instead)
+        if (halt) haltShelter(geo, cx + nx * sgn * 0.3, cy + ny * sgn * 0.3, near.z + 1.0, [p.tx, p.ty], [nx * sgn, ny * sgn]);
+        const ch = halt ? 0 : Math.min(pl * 0.75, 22), posts = [];
+        if (!halt) {
         geo.box(cx, near.z + 3.6, -cy, ch, 0.12, 2, ang, spec.canopy ? col(spec.canopy) : lineCol); // (a pack's own canopy colour: the rural line's painted steel)
         // (the canopy's posts fold away near the camera: the close level's own stand there, close-props.js platform)
         for (let k = -ch + 4; k <= ch - 4 + 0.01; k += Math.max(6, (2 * ch - 8) / Math.max(1, Math.round((2 * ch - 8) / 12)))) {
@@ -3337,7 +3363,8 @@
           posts.push(k);
         }
         ageo.anchor = null;
-        railPlatforms.push({ x: cx, y: cy, z: near.z + 1.0, t: [p.tx, p.ty], n: [-nx * sgn, -ny * sgn], pl, ch, posts, line: spec.canopy ? col(spec.canopy) : lineCol, jp: !!spec.sleepers, rural: !!spec.rural, name: st.name || '' });
+        }
+        railPlatforms.push({ x: cx, y: cy, z: near.z + 1.0, t: [p.tx, p.ty], n: [-nx * sgn, -ny * sgn], pl, ch, posts, line: spec.canopy ? col(spec.canopy) : lineCol, jp: !!spec.sleepers, rural: !!spec.rural || halt, halt, name: st.name || '' });
         // a Japanese platform's yellow tactile strip along its edge
         if (spec.sleepers) { const ex = cx - nx * sgn * 1.15, ey = cy - ny * sgn * 1.15; geo.box(ex, near.z + 1.005, -ey, pl - 0.5, 0.01, 0.15, ang, col(0xe2b81f)); }
       }

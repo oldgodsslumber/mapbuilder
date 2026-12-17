@@ -331,6 +331,11 @@ Tokyo station also has `concourse: { footprint, floorAbovePlatform, columns: [[x
 [{ top, bottom, width }] }`: a glazed concourse over the tracks (and over the station building),
 its floor `floorAbovePlatform` metres over the platforms, on columns standing on the platforms,
 with a stair up from each platform from `bottom` (at platform level) to `top` (at the floor).
+A station may be a halt (`halt: true` on the station record, save v103: a country line's
+unstaffed stop): its platforms are as long as the train and no longer (20 m at least), one on a
+single track, with no building, gates or departure signals; `resolved` then has `halt: true` and
+`shelters: [{ footprint, face }]`, a timber shelter on the back half of each platform's middle,
+open toward the track (`face`).
 `rail.lineFences` `[{ rail, points, style, height }]` is the mesh fence a pack runs along both sides
 of its lines, open at crossings and stations. It is not in the top-level `fences`.
 

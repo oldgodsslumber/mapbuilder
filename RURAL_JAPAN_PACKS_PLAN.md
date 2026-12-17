@@ -1061,8 +1061,13 @@ station: 'rj-station-wood' }` (defaults.js `RJ_LINE`; migration 98 fills it into
 - Later (save 103): `transit.platforms: 1`: a single-track station has one platform, on the side with
   the shortest walk to a road, which is its building's (rail.js stationLayout `sides`; view3d draws
   only those). Migration 102.
-- **Not done:** passing loops at stations (two tracks and two platforms at a flagged station), the
-  halt (`rj-halt`, a platform and a shelter), snow sheds over the track. (Done since, phase 8: the
+- **Halts** (later, save 103): a station's `halt` (a checkbox in its inspector): its platform as
+  long as the train and no longer, one on a single track, no building, gates or departure signals;
+  a timber shelter on the platform's back half (view3d.js haltShelter: boarded back and ends, a
+  lean-to roof, a bench, a timetable), exported as `resolved.halt` and `shelters`. Shot
+  `rj-line-halt`.
+- **Not done:** passing loops at stations (two tracks and two platforms at a flagged station),
+  snow sheds over the track. (Done since, phase 8: the
   canopies' own colour, the export's car and canopy, one platform at a single-track station.)
 
 **Phase 7, landmarks (save 100, 2026-12-17).** `MB.defaults.ruralJapanLandmarks`, in

@@ -76,6 +76,26 @@ for (const [name, x, y, dist, yaw, pitch] of [['rj-line-station', b.x + 3, b.y, 
   await shot(name + '.png');
 }
 
+// the same station made a halt: a short platform, a shelter, no building, gates or signals; exported
+const ht = await W(async () => {
+  const D = MB.doc, Rail = MB.rail;
+  D.transact('halt', () => D.update('rail.stations', 'st-a', { halt: true }));
+  const st = D.get('rail.stations', 'st-a'), L = Rail.stationLayout(st), ex = (await MB.exporter.build({})).world;
+  const xs = (ex.rail.stations || []).find((q) => q.id === 'st-a');
+  return { half: L.half, platforms: L.platforms.length, building: !!L.building, gates: L.gates.length, shelters: (L.shelters || []).length, signals: Rail.stationSignals(st).length, x: L.x, y: L.y, n: [L.nx * L.sides[0], L.ny * L.sides[0]], off: L.off, exported: xs && xs.resolved ? { halt: xs.resolved.halt, shelters: (xs.resolved.shelters || []).length } : null };
+});
+check('a halt: a platform as long as the train, one shelter, no building, gates or signals', ht.half >= 10 && ht.half <= 26 && ht.platforms === 1 && !ht.building && !ht.gates && ht.shelters === 1 && !ht.signals, ht);
+check('the export marks the halt and its shelter', !!ht.exported && ht.exported.halt && ht.exported.shelters === 1, ht.exported);
+await settle();
+{
+  const sx = ht.x + ht.n[0] * (ht.off + 1), sy = ht.y + ht.n[1] * (ht.off + 1);
+  await W(([x, y, n]) => MB.view3d.lookAt(x, y, 16, (Math.atan2(n[0], n[1]) * 180) / Math.PI + 25, -42), [sx, sy, ht.n]);
+  await settle();
+  await shot('rj-line-halt.png');
+}
+const ha = await clashAudit(page);
+check('nothing drawn passes through anything else at the halt', clashOk(ha), clashBad(ha));
+
 const mig = await W(() => {
   const w = MB.doc.newWorld('old');
   w.version = 98;

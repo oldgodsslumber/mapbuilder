@@ -394,6 +394,8 @@
   Rail.platformHalf = function (st) {
     const p = Rail.stationPos(st), seg = Rail.seg(st.segment), tr = p ? Rail.transitAt(p.x, p.y) : {};
     const train = p && seg && seg.grade !== 'street' && Rail.trainLength ? Rail.trainLength(seg, p.x, p.y) : 0;
+    // (a halt, st.halt: as long as the train and no longer, 20 m at least)
+    if (st.halt) return Math.max(10, train ? train / 2 + 3 : 0);
     return Math.max(tr.platform ? tr.platform / 2 : 30, train ? train / 2 + 3 : 0);
   };
   // A surface station laid out (the 3D view, lot blockers, the export, the clash audit): null for
@@ -437,9 +439,16 @@
       ends.push({ end, side, a, o, c, d: walk(a, o + side * B0.across, side) });
     }
     ends.sort((q, r) => q.d - r.d || r.end - q.end || r.side - q.side);
-    const sides = tr.platforms === 1 && spec.tracks === 1 ? [ends[0].side] : [1, -1];
+    const sides = (tr.platforms === 1 || st.halt) && spec.tracks === 1 ? [ends[0].side] : [1, -1];
     const out = { seg: seg.id, s, x: p.x, y: p.y, tx, ty, nx, ny, half, off, width, sides, platforms: sides.map((sg) => rect(-half, half, sg * (off - width / 2), sg * (off + width / 2))), building: null, gates: [] };
     out.keepOut = sides.map((sg) => rect(-half - 1.5, half + 1.5, sg * (off - width / 2), sg * (off + width / 2 + 1.5)));
+    // a halt (st.halt, a country line's unstaffed stop): no building, no gates; a timber shelter on
+    // the back half of each platform's middle, open to the track
+    if (st.halt) {
+      out.halt = true;
+      out.shelters = sides.map((sg) => ({ side: sg, footprint: rect(-1.7, 1.7, sg * (off + width / 2 - 1.5), sg * (off + width / 2 - 0.1)), face: [U.r2(-nx * sg), U.r2(-ny * sg)] }));
+      return out;
+    }
     if (tr.station) {
       const e = ends[0], sd = e.side, fc = e.d < 1e9 ? e.d : 0;
       out.building = { type: tr.station, x: e.c[0], y: e.c[1], along: B0.along, across: B0.across, side: sd, end: e.end, face: [U.r2(nx * sd), U.r2(ny * sd)], footprint: rect(e.a - B0.along, e.a + B0.along, e.o - B0.across, e.o + B0.across), back: W(e.a, sd * (off + width / 2 + 0.2)), forecourt: fc > 0.5 ? rect(e.a - B0.along - 1, e.a + B0.along + 1, e.o + sd * B0.across, e.o + sd * (B0.across + fc + 0.5)) : null };
@@ -467,7 +476,7 @@
   // platform's end and clear of level crossings. [{x, y, s, o, track, dir, face, style}]
   Rail.stationSignals = function (st) {
     const seg = Rail.seg(st.segment), L = Rail.stationLayout(st);
-    if (!seg || !L) return [];
+    if (!seg || !L || L.halt) return []; // (a halt on a single line: no signals of its own)
     const g = Rail.geo(seg), spec = Rail.spec(seg), keep = R.keep(), tr = Rail.transitAt(L.x, L.y);
     const xs = Rail.crossingsOn(seg).map((q) => q.s), offs = Rail.trackOffsets(spec), out = [];
     for (const c of offs) for (const d of [1, -1]) {
@@ -853,6 +862,7 @@
         ui.title('Station'),
         ui.field('Name', ui.text(st.name, (v) => upd({ name: v || st.name }), { id: 'station-name' })),
         ui.field('Kind', ui.select(st.kind, [['surface', 'Surface'], ['elevated', 'Elevated'], ['underground', 'Underground (with headhouse)']], (v) => upd({ kind: v }))),
+        st.kind === 'surface' || !st.kind ? ui.check('Halt: a short platform and a shelter, no station building', !!st.halt, (on) => upd({ halt: on ? true : undefined }), 'station-halt') : null,
         ui.readout('Line', line ? line.name : 'No line'),
         ui.actions([ui.deleteBtn()]),
         ui.note('Every station is exported as a point of interest. Drag it to slide it along the track.'),
