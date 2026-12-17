@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 101;
+  const VERSION = 102;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,14 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 101 -> 102: the snow shed road type (rural Japan, Snow Country: a mountain road under a
+    // concrete roof, a wall on the hill side)
+    101(w) {
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary(), rts = lib && lib.roadTypes;
+      if (!Array.isArray(rts) || rts.some((x) => x.id === 'jp-snowshed')) return;
+      const rt = d.roadTypes.find((x) => x.id === 'jp-snowshed'), at = rts.findIndex((x) => x.id === 'jp-arterial');
+      if (rt) rts.splice(at >= 0 ? at : rts.length, 0, JSON.parse(JSON.stringify(rt)));
     },
     // 100 -> 101: the rural Japan local line's platform canopies in painted grey-green steel, not the
     // line's colour (RURAL_JAPAN_PACKS_PLAN.md phase 8)

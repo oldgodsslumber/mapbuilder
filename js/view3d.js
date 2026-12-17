@@ -15213,6 +15213,50 @@
       prev = p;
     }
   }
+  // A snow shed (road type `snowShed`, rural Japan's Snow Country): a concrete roof slab 0.5 m thick
+  // over the road at 5.2 m, carried on the hill side by a solid wall and on the valley side by square
+  // columns every 5 m with haunches under the slab, a deep beam along the valley edge, a lamp under
+  // the roof every other bay. The hill side is the higher ground 20 m off the road's middle (left
+  // when level). Drawn bay by bay through bends, not past the road's ends.
+  function snowShedRoof(solid, lamps, seg) {
+    const g = R.geo(seg), dm = R.dims(seg), hw = dm.total / 2 + 0.35, con = col(0xb4b0a6), dk = col(0x9a968c), roofK = col(0x8e8a82);
+    const t0 = 0, t1 = g.len, n = Math.max(1, Math.round((t1 - t0) / 5)); // (to the nodes: two sheds meeting in a bend overlap there)
+    const at = (s) => { const p = G.polyAt(g.poly, g.cum, s); return { x: p.x, y: p.y, nx: -p.ty, ny: p.tx, z: roadZNear(seg, p.x, p.y) }; };
+    const m = at(g.len / 2), hill = meshGroundAt(m.x + m.nx * 20, m.y + m.ny * 20) >= meshGroundAt(m.x - m.nx * 20, m.y - m.ny * 20) ? 1 : -1;
+    const zR = 5.2, th = 0.5, wt = 0.45;
+    V3.stats.snowSheds = (V3.stats.snowSheds || 0) + 1; // (for tests)
+    let prev = null;
+    for (let i = 0; i <= n; i++) {
+      const s = t0 + ((t1 - t0) * i) / n, p = at(s), mid = inTile(p.x, p.y);
+      const P = (q, off, z) => [q.x + q.nx * off, q.y + q.ny * off, q.z + z];
+      if (mid) {
+        // the valley column, square, from below the road to the slab, its haunch, and the beam across
+        const c = P(p, -hill * hw, 0), ang = Math.atan2(-p.ny, p.nx);
+        solid.box(c[0], p.z + zR / 2 - 0.3, -c[1], 0.22, zR / 2 + 0.3, 0.22, ang, con);
+        beam(solid, P(p, -hill * (hw - 0.2), zR - 1.1), P(p, -hill * (hw - 1.3), zR - 0.1), 0.4, 0.4, dk); // the haunch
+        beam(solid, P(p, hill * (hw + wt / 2), zR - 0.25), P(p, -hill * hw, zR - 0.25), 0.4, 0.5, dk); // the cross beam
+        if (i % 2 === 1) { const q = P(p, hill * (hw - 0.6), 0); lamps.box(q[0], p.z + zR - 0.6, -q[1], 0.25, 0.06, 0.12, ang, [1, 0.92, 0.75]); }
+      }
+      if (prev && (mid || inTile(prev.x, prev.y))) {
+        // the roof slab from the hill wall's back to just past the valley columns: a closed slab
+        const corner = (q, off, z) => { const v = P(q, off, z); return w3(v[0], v[1], v[2]); };
+        const oh = hill * (hw + wt), ov = -hill * (hw + 0.5);
+        const A = corner(prev, oh, zR + th), B2 = corner(p, oh, zR + th), C = corner(p, ov, zR + th), Dd = corner(prev, ov, zR + th);
+        const a = corner(prev, oh, zR), b = corner(p, oh, zR), c = corner(p, ov, zR), d = corner(prev, ov, zR);
+        solid.quad(A, B2, C, Dd, roofK); solid.quad(A, Dd, C, B2, roofK);
+        solid.quad(a, d, c, b, dk); solid.quad(a, b, c, d, dk);
+        solid.quad(Dd, C, c, d, con); solid.quad(Dd, d, c, C, con); // the valley edge's face (its deep beam)
+        const e = corner(prev, ov, zR - 0.6), f = corner(p, ov, zR - 0.6);
+        solid.quad(d, c, f, e, con); solid.quad(d, e, f, c, con);
+        // the hill wall: its face to the road and its back, from below the road to the slab
+        for (const off of [hill * hw, hill * (hw + wt)]) {
+          const w0 = corner(prev, off, -0.4), w1 = corner(p, off, -0.4), w2 = corner(p, off, zR), w4 = corner(prev, off, zR);
+          solid.quad(w0, w1, w2, w4, off === hill * hw ? con : dk); solid.quad(w0, w4, w2, w1, off === hill * hw ? con : dk);
+        }
+      }
+      prev = p;
+    }
+  }
   // An ishiganto (furniture.js F.ishiganto): a grey stone slab 0.6 m wide and 0.9 m high, its face
   // to the street that ends here, a dark inscribed panel on it, a cap; set in the wall or the edge.
   function ishigantoGeo(geo, st) {
@@ -15402,6 +15446,7 @@
     let lotsBySeg = null; // (Japanese poles: the built lots along each street, for the drop wires)
     for (const seg of tileList(R.SEGS)) {
       if (R.type(seg).arcade) arcadeRoof(solid, lamps, seg);
+      if (R.type(seg).snowShed) snowShedRoof(solid, lamps, seg);
       // an American street's hydrants, cans, news boxes, mailboxes and meters (furniture.js
       // streetPropsOn); they fold away near the camera, where js/close-props.js draws them whole
       if (Fu.streetPropsOn) for (const o of Fu.streetPropsOn(seg)) {

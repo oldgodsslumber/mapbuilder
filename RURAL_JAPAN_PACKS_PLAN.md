@@ -972,7 +972,7 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   and drives); `biome.meltPipes` (the rust-orange stain down the middle of the town streets);
   trees japanese-larch, sakhalin-fir, beech. `V3.facadeOf(b).snow` lists what was drawn.
 - Test tests/rj-snow.mjs; shots `snow-*`.
-- **Not done:** snow sheds on mountain roads, snow fences, snow banks, `type.orient` (the
+- **Not done:** snow sheds on mountain roads (built later as the road type `jp-snowshed`, save 102, see phase 8), snow fences, snow banks, `type.orient` (the
   gassho gables facing north-south whatever the street), the car shelter, the salt dome, the
   Hokkaido round silo, a covered `snowStair` (the open stair stands in).
 
@@ -1112,8 +1112,16 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
 - Tetrapods (view3d furniture 'tetrapod', furniture.js breakwater): each leg a tapered strut with a
   blunt capped tip out of a small core (they were stacked cubes reading as stepped pyramids), laid in
   three staggered rows 1.75 m apart so their legs interlock.
+- Snow sheds (save 102): a road type `jp-snowshed` (`snowShed: true`, a 6 m road, solid yellow
+  centre line, no poles or arrow poles under it), view3d snowShedRoof: a 0.5 m concrete slab at
+  5.2 m, a solid wall on the hill side (the higher ground 20 m off the road's middle; left when
+  level), square columns every 5 m on the valley side with haunches, cross beams, a deep beam
+  along the valley edge, a lamp under the roof every other bay; run to the nodes so two sheds
+  meet in a bend. Migration 101. Test tests/rj-snowshed.mjs. **Not done:** a snow shed over the
+  railway; each segment picks its hill side on its own (a long shed over changing ground could
+  switch sides at a node); the outer corner of a sharp bend leaves a small wedge open.
 - **Still to do from the Better GFX list:** tin over thatch, kura,
-  paddies and rice tufts, gangi, snow base and snow stops, the snow shed, onsen balconies and gas
+  paddies and rice tufts, gangi, snow base and snow stops, the snow shed close up, onsen balconies and gas
   lamps, port nets, the station's canopy brackets and benches, the landmarks' close
   versions (keep, the shrine's guardian dogs, gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).

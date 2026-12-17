@@ -1,0 +1,54 @@
+// The snow shed (RURAL_JAPAN_PACKS_PLAN.md, Snow Country; road type `jp-snowshed`, view3d
+// snowShedRoof): a mountain road under a concrete roof on columns, a wall on the hill side, open to
+// the valley, through a bend; no wooden poles or arrow poles under it; nothing clashes; an older
+// map gets the road type (101 -> 102). Shots rj-snowshed-*.
+import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
+const t = await boot('rj-snowshed');
+const { page, open, shot, check } = t;
+const W = (fn, arg) => page.evaluate(fn, arg);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const settle = async () => { for (let i = 0; i < 100; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; } await sleep(600); };
+await open();
+await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+
+const setup = await W(() => {
+  const w = MB.doc.newWorld('snowshed');
+  w.meta.baseBiome = 'rj-snow';
+  w.meta.driveSide = 'left';
+  MB.doc.load(w);
+  const R = MB.roads;
+  MB.doc.transact('map', () => {
+    R.addRoad({ kind: 'free', x: -200, y: 0 }, { kind: 'free', x: -40, y: 0 }, null, 'jp-street');
+    R.addRoad({ kind: 'free', x: -40, y: 0 }, { kind: 'free', x: 80, y: 0 }, null, 'jp-snowshed');
+    R.addRoad({ kind: 'free', x: 80, y: 0 }, { kind: 'free', x: 160, y: 70 }, null, 'jp-snowshed');
+    R.addRoad({ kind: 'free', x: 160, y: 70 }, { kind: 'free', x: 260, y: 90 }, null, 'jp-street');
+  });
+  const segs = MB.doc.list('roads.segments');
+  MB.doc.transact('zones', () => { for (const s of segs) if (MB.roads.type(s).id === 'jp-street') for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'residential', 'low', { biome: 'rj-snow' }); });
+  const shed = segs.filter((s) => MB.roads.type(s).snowShed);
+  return { sheds: shed.length, poles: shed.reduce((a, s) => a + MB.furniture.polesOn(s).length + (MB.furniture.arrowPolesOn ? MB.furniture.arrowPolesOn(s).length : 0), 0), streetPoles: segs.filter((s) => !MB.roads.type(s).snowShed).reduce((a, s) => a + MB.furniture.polesOn(s).length, 0) };
+});
+console.log('setup', JSON.stringify(setup));
+check('two snow-shed segments, no poles under them (the streets either side keep theirs)', setup.sheds === 2 && setup.poles === 0 && setup.streetPoles > 0, setup);
+await W(() => MB.view3d.setMode('full'));
+await W(() => MB.view3d.setHour(11));
+await settle();
+const st = await W(() => MB.view3d.stats.snowSheds || 0);
+check('the 3D view builds the sheds', st >= 2, st);
+const a = await clashAudit(page);
+check('nothing drawn passes through anything else', clashOk(a), clashBad(a));
+for (const [name, x, y, d, yaw, pitch] of [['rj-snowshed-out', 20, 0, 55, 25, -14], ['rj-snowshed-bend', 110, 30, 70, 330, -26], ['rj-snowshed-in', -30, 0, 12, 270, -4]]) {
+  await W(([x, y, d, yaw, pitch]) => MB.view3d.lookAt(x, y, d, yaw, pitch), [x, y, d, yaw, pitch]);
+  await settle();
+  await shot(name + '.png');
+}
+const mig = await W(() => {
+  const w = MB.doc.newWorld('old');
+  w.version = 101;
+  w.styleLibrary.roadTypes = w.styleLibrary.roadTypes.filter((x) => x.id !== 'jp-snowshed');
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w)));
+  return { version: m.version, has: m.styleLibrary.roadTypes.some((x) => x.id === 'jp-snowshed' && x.snowShed) };
+});
+check('an older map gets the snow shed road type', mig.version >= 102 && mig.has, mig);
+await t.done();

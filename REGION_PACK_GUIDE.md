@@ -391,7 +391,8 @@ shots and catches every gap:
   Phase 8 added `biome.transit.canopy` (the platform canopies' and benches' colour; else the
   line's: a pack whose stations should not wear the line colour sets it) and a close-level thatch
   (`kaya`: any `kayabuki` roof gets it), the `koshi` lattice on any `jp-lattice` front, and the part
-  structure `stone-lantern` (the shrine type sets a pair on its approach).
+  structure `stone-lantern` (the shrine type sets a pair on its approach). The road type flag
+  `snowShed` (`jp-snowshed`) builds a concrete snow shed over the road and keeps poles off it.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

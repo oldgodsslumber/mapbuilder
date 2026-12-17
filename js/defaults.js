@@ -213,6 +213,14 @@
       sidewalk: 0, parking: 'none', median: 0, shoulder: 0,
       centerLine: 'none', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 5, noCars: true, arcade: true,
     },
+    // a mountain road under a snow shed (rural Japan, Snow Country): a 6 m road under a concrete roof
+    // on columns, a wall on the hill side, open to the valley (view3d snowShedRoof); no poles
+    {
+      id: 'jp-snowshed', name: 'Mountain road under a snow shed (Japan)', surface: 'asphalt',
+      lanes: 2, lanesMin: 2, lanesMax: 2, oneWay: false, laneWidth: 2.75,
+      sidewalk: 0, parking: 'none', median: 0, shoulder: 0.5,
+      centerLine: 'solid', centerColor: 'yellow', turnLanes: false, streetTreeSpacing: null, speedLimitMph: 25, snowShed: true,
+    },
     {
       id: 'jp-arterial', name: 'Japanese arterial (4 lanes, planted median)', surface: 'asphalt',
       lanes: 4, lanesMin: 4, lanesMax: 6, oneWay: false, laneWidth: 3.25,

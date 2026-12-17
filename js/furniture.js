@@ -1788,7 +1788,7 @@
   // edge where the street has no sidewalk, every one of them wired (p.jp; i counts along the street).
   F.polesOn = function (seg) {
     const t = R.type(seg);
-    if (t.service || t.ring || t.surface === 'dirt' || t.noCars) return [];
+    if (t.service || t.ring || t.surface === 'dirt' || t.noCars || t.snowShed) return []; // (a snow shed's road: no poles under its roof)
     const g = R.geo(seg), d = R.dims(seg, t);
     const t0 = V.roadTrim(seg, seg.from, g.len) + 5, t1 = V.roadTrim(seg, seg.to, g.len) + 5;
     const usable = g.len - t0 - t1;
@@ -1856,7 +1856,7 @@
   const arrowCache = new Map();
   F.arrowPolesOn = function (seg) {
     const t = R.type(seg);
-    if (t.service || t.ring || t.noCars || t.arcade) return [];
+    if (t.service || t.ring || t.noCars || t.arcade || t.snowShed) return [];
     const pack = MB.zones && B ? B.biome(MB.zones.streetPack(seg.id)) || {} : {};
     if (!pack.arrowPoles) return [];
     const d = R.dims(seg, t), g = R.geo(seg);
