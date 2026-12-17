@@ -386,7 +386,8 @@
         out.push({ x: U.r2(p[0]), y: U.r2(p[1]), species: c.species, scale: c.scale, src: { source: 'lot', id: lot.id, index: i } });
       });
     } else if (lot) {
-      const [n0, n1] = type.yardTrees || [0, 0];
+      const dsg = b.designId ? D.list('designs').find((x) => x.id === b.designId) : null; // (a design may keep fewer: a gassho house's, room for its kura)
+      const [n0, n1] = (dsg && dsg.yardTrees) || type.yardTrees || [0, 0];
       const rng = U.mulberry32(B.hash('yard|' + b.seed + '|' + b.lot));
       const want = n0 + Math.floor(rng() * (n1 - n0 + 1));
       const box = G.bbox(lot.polygon);

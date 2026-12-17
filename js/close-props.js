@@ -1001,8 +1001,15 @@
       }
       box(um, 0.95, 0.02, uh, 0.015, 0.006, 0, yel);
     }
-    // seats: a row of four moulded seats on a rail every 18 m, facing the track
-    for (let u = -o.pl + 9; u < o.pl - 5; u += 18) {
+    // seats: a row of four moulded seats on a rail every 18 m, facing the track (a rural halt's: a
+    // wooden bench, two planks on a pair of timber legs, every 12 m)
+    if (o.rural) for (let u = -o.pl + 6; u < o.pl - 4; u += 12) {
+      if (u < u0 + 1 || u > u1 - 1) continue;
+      const wd = lin(0x8a6a48), leg = lin(0x5a4430);
+      for (const e of [-0.75, 0.75]) box(u + e, -0.7, 0.21, 0.04, 0.17, 0.21, 0.008, leg);
+      for (const pv of [-0.6, -0.8]) box(u, pv, 0.44, 0.95, 0.085, 0.022, 0.006, wd);
+    }
+    if (!o.rural) for (let u = -o.pl + 9; u < o.pl - 5; u += 18) {
       if (u < u0 + 1 || u > u1 - 1) continue;
       for (const e of [-0.8, 0.8]) box(u + e, -0.7, 0.22, 0.03, 0.03, 0.22, 0.008, steel);
       box(u, -0.7, 0.42, 1.0, 0.025, 0.025, 0.008, steel);
@@ -1035,6 +1042,8 @@
       box(k, 0, 2.48, 0.08, 1.9, 0.06, 0.01, shade(steel, 0.9));
       box(k, 1.2, 2.3, 0.04, 0.04, 0.18, 0.01, steel);
       box(k, -1.2, 2.3, 0.04, 0.04, 0.18, 0.01, steel);
+      // (a rural platform's: a knee brace from the post up to the beam either side)
+      if (o.rural) for (const s of [-1, 1]) tube(m, F.P(k, s * 0.1, 1.85), F.P(k, s * 0.75, 2.42), 0.03, 6, steel);
     }
     for (let u = -o.ch + 2; u < o.ch - 1; u += 4) {
       if (u < u0 || u > u1) continue;

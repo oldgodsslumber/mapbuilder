@@ -1090,7 +1090,7 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   Shots `landmark-rj-shrine-dogs`, `landmark-rj-castle-top`.
 - The gassho house keeps a white kura out back and a stone-curbed fire pond in its side yard: the
   design asks for its type's home yard (`homeYard`, `yardPack: 'rj-snow'`, `yardKura: 1`,
-  `firePond`, `yardRoom: [7, 8]`; yard.js isHome, garden.js prop `firepond`). Fixed on the way:
+  `firePond`, `yardRoom: [7, 10]`; a kura a design asks for tries the back corners, further in, the middle, then beside the house, as the yard trees allow; yard.js isHome, garden.js prop `firepond`). Fixed on the way:
   `B.freeLot` (a design placed on open ground) made the lot the outline plus 2 m, so a design
   with a big setback stood past the back of its own lot; the lot now keeps the setback in front.
 - **Not done:** karahafu on the keep; the shrine snapping to a footpath up its steps (`B.archSpot`); tetrapods
@@ -1148,8 +1148,12 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   steep deep-eaved farmhouse roofed in metal: the minka's): a rib every 25 cm down each slope, rust
   in patches along the true eaves (kept inside a hip face as it narrows), a rounded cap along the
   ridge and down every hip and rake. Shot `gfx-rj-tin`.
+- The rural platform close up (close-props.js platform, `rural` from Rail.spec: the line's
+  station is an `rj-` one): wooden benches, two planks on timber legs every 12 m, in place of the
+  moulded seats, and a knee brace from each canopy post up to its beam either side. Shot
+  `gfx-rj-platform`.
 - **Still to do from the Better GFX list:** snow base and snow stops, the snow shed close up, onsen balconies and gas
-  lamps, port nets, the station's canopy brackets and benches, the landmarks' close
+  lamps, port nets, the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).
 

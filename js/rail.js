@@ -358,7 +358,7 @@
     if (seg && Rail.monorail(seg)) return Object.assign(plain, { tracks: 2, gauge: 0 }); // (a beam each way)
     if (!seg || seg.railType !== 'commuter' || seg.grade === 'street') return plain;
     const g = Rail.geo(seg), mid = G.polyAt(g.poly, g.cum, g.len / 2), tr = Rail.transitAt(mid.x, mid.y);
-    return { tracks: Math.max(1, Math.min(4, tr.tracks || 1)), gauge: tr.gauge || 1.435, overhead: tr.overhead || null, fence: !!tr.lineFence, sleepers: !!tr.sleepers, canopy: tr.canopy || null };
+    return { tracks: Math.max(1, Math.min(4, tr.tracks || 1)), gauge: tr.gauge || 1.435, overhead: tr.overhead || null, fence: !!tr.lineFence, sleepers: !!tr.sleepers, canopy: tr.canopy || null, rural: /^rj-/.test(tr.station || '') };
   };
   // A monorail station laid out (view3d monorailStation, street trees): it straddles the street up
   // on the beams, a platform outside each beam. A walkway at the concourse's floor runs out from

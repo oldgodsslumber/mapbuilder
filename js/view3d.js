@@ -3337,7 +3337,7 @@
           posts.push(k);
         }
         ageo.anchor = null;
-        railPlatforms.push({ x: cx, y: cy, z: near.z + 1.0, t: [p.tx, p.ty], n: [-nx * sgn, -ny * sgn], pl, ch, posts, line: spec.canopy ? col(spec.canopy) : lineCol, jp: !!spec.sleepers, name: st.name || '' });
+        railPlatforms.push({ x: cx, y: cy, z: near.z + 1.0, t: [p.tx, p.ty], n: [-nx * sgn, -ny * sgn], pl, ch, posts, line: spec.canopy ? col(spec.canopy) : lineCol, jp: !!spec.sleepers, rural: !!spec.rural, name: st.name || '' });
         // a Japanese platform's yellow tactile strip along its edge
         if (spec.sleepers) { const ex = cx - nx * sgn * 1.15, ey = cy - ny * sgn * 1.15; geo.box(ex, near.z + 1.005, -ey, pl - 0.5, 0.01, 0.15, ang, col(0xe2b81f)); }
       }

@@ -37,8 +37,7 @@ const setup = await W(() => {
     B.create(lot, d.buildingType, true, d.id);
     const b = B.onLot(lot.id);
     out.gassho = b ? { at: MB.poly.centroid(b.resolved.footprint), fd: b.resolved.frontDir } : null;
-    const G = b && MB.garden.of(b), kp = G && G.props.find((p) => p.t === 'kura');
-    if (kp) { const c = G.world(kp.u, kp.v), f = G.world(kp.u, kp.v - 1); out.kura = { at: c, fd: [f[0] - c[0], f[1] - c[1]] }; }
+    out.gasshoId = b && b.id;
   });
   D.transact('rail', () => MB.rail.addPath({ kind: 'free', x: 400, y: -500 }, { kind: 'free', x: 400, y: 100 }, null, { railType: 'commuter', grade: 'surface', line: null }));
   const rs = D.list('rail.segments')[0];
@@ -51,6 +50,14 @@ const setup = await W(() => {
   D.transact('gangi', () => R.addRoad({ kind: 'free', x: 600, y: 1100 }, { kind: 'free', x: 800, y: 1100 }, null, 'jp-street'));
   const gSeg = D.list('roads.segments').find((g) => Math.abs(MB.roads.geo(g).poly[0][1] - 1100) < 1);
   D.transact('gangi-zones', () => { for (const side of [1, -1]) MB.zones.setZone(gSeg.id, side, 'commercial', 'low', { biome: 'rj-snow' }); });
+  return out;
+});
+// (what to look at, once the zones have filled)
+await sleep(2500);
+Object.assign(setup, await W((gid) => {
+  const D = MB.doc, B = MB.buildings, out = {};
+  const b = D.get('buildings', gid), G = b && MB.garden.of(b), kp = G && G.props.find((p) => p.t === 'kura');
+  if (kp) { const c = G.world(kp.u, kp.v), f = G.world(kp.u, kp.v - 1); out.kura = { at: c, fd: [f[0] - c[0], f[1] - c[1]] }; }
   const gs = D.list('buildings').find((b) => b.buildingType === 'rjy-gangi-shop' && b.resolved && Math.abs(MB.poly.centroid(b.resolved.footprint)[0] - 700) < 50);
   out.gangi = gs ? { at: MB.poly.centroid(gs.resolved.footprint), fd: gs.resolved.frontDir } : null;
   // a paddy in green or gold: the middle of one of its rows of rice hills
@@ -65,7 +72,7 @@ const setup = await W(() => {
   out.tin = tb ? { at: MB.poly.centroid(tb.resolved.footprint), fd: tb.resolved.frontDir, id: tb.buildingType } : null;
   out.thatch = D.list('buildings').filter((b) => b.resolved && b.resolved.roofMaterial === 'kayabuki').length;
   return out;
-});
+}, setup.gasshoId));
 console.log('setup', JSON.stringify(setup));
 check('the gassho house stands under its thatch', !!setup.gassho && setup.thatch >= 1, setup);
 await sleep(2000);
@@ -145,5 +152,20 @@ if (rc) {
     if (name === 'dmu') check('the close level draws the railcar', (ps.car || 0) >= 1, ps);
     await shot('gfx-rj-' + name + '.png');
   }
+}
+// the rural platform: wooden benches, knee braces under the canopy beams
+const pf = await W(() => { const p = MB.view3d.closeHost().platformsNear()[0]; return p ? { x: p.x, y: p.y, z: p.z, t: p.t, n: p.n, rural: !!p.rural, pl: p.pl } : null; });
+check('the local line\'s platform is a rural one', !!pf && pf.rural, pf);
+if (pf) {
+  await W(([p]) => {
+    // (standing on the platform at eye height, looking along it under the canopy)
+    const dir = [-p.t[0] + p.n[0] * 0.12, -p.t[1] + p.n[1] * 0.12], yaw = (Math.atan2(-dir[0], -dir[1]) * 180) / Math.PI;
+    MB.view3d.lookAt(p.x + p.t[0] * 4, p.y + p.t[1] * 4, 8, yaw, -6);
+    MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: p.z + 1.6 }));
+  }, [pf]);
+  await settle();
+  const ps = await W(() => Object.assign({}, MB.closeProps.stats));
+  check('the close level draws the platform', (ps.platform || 0) >= 1, ps.platform);
+  await shot('gfx-rj-platform.png');
 }
 await t.done();

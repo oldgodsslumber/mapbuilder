@@ -511,7 +511,7 @@ yard of a home of its `buildingType`, which a design otherwise never does), `yar
 regional pack whose yards it takes), `yardKura` (odds of a kura out back, 1 for always),
 `firePond` (a stone-curbed fire pond in a side yard), `yardRoom` (`[side, rear]` metres of yard
 the lot keeps beside and behind the building when the design is placed on open ground; the lot
-always keeps the design's `setback` in front). The garden itself is in the building's yard
+always keeps the design's `setback` in front), `yardTrees` (`[least, most]` trees in its yard, in place of its type's). The garden itself is in the building's yard
 record like any home's.
 
 ### access[]: where cars leave the road

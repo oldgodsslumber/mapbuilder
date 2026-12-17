@@ -918,9 +918,12 @@
       const kuraOdds = dsg && dsg.yardKura != null ? dsg.yardKura : type.kura;
       if (kuraOdds && back > 6 && (kuraOdds === true || kuraOdds >= 1 || MB.buildings.rng(b.seed, 'kura')() < kuraOdds)) {
         const w = 3.6, d = 4.2, h = 5.4, right = rng() < 0.5;
-        for (const r2 of [right, !right]) {
-          const su = r2 ? yu1 - w / 2 - 0.2 : yu0 + w / 2 + 0.2, sv = yv1 - d / 2 - 0.2;
-          if (sv - d / 2 < be.v1 + 1.6) break;
+        // (the back corners; a kura a design asks for tries further in and the middle too)
+        const spots = [right, !right].map((r2) => [r2 ? yu1 - w / 2 - 0.2 : yu0 + w / 2 + 0.2, yv1 - d / 2 - 0.2]);
+        if (kuraOdds >= 1 && dsg) for (const sd of [1, -1]) for (const fv of [0.75, 0.35]) spots.push([sd > 0 ? be.u1 + 0.9 + w / 2 : be.u0 - 0.9 - w / 2, be.v0 + (be.v1 - be.v0) * fv]); // (beside the house)
+        if (kuraOdds >= 1 && dsg) for (const k2 of [2, 4]) spots.push([yu1 - w / 2 - 0.2 - k2, yv1 - d / 2 - 0.2], [yu0 + w / 2 + 0.2 + k2, yv1 - d / 2 - 0.2], [(yu0 + yu1) / 2 + (right ? k2 : -k2) - 3, yv1 - d / 2 - 0.2]);
+        for (const [su, sv] of spots) {
+          if (sv - d / 2 < be.v1 + 1.6 && su + w / 2 > be.u0 - 0.5 && su - w / 2 < be.u1 + 0.5) continue; // (not into the house)
           const corners = [[su - w / 2, sv - d / 2], [su + w / 2, sv - d / 2], [su + w / 2, sv + d / 2], [su - w / 2, sv + d / 2]];
           if (corners.every(([cu, cv]) => okAt(cu, cv, 0.1, 0.05)) && free(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 1.2, sv + d / 2 + 0.4) && !trees.some((q) => q[0] > su - w / 2 - 0.6 && q[0] < su + w / 2 + 0.6 && q[1] > sv - d / 2 - 0.6 && q[1] < sv + d / 2 + 0.6)) {
             props.push({ t: 'kura', u: su, v: sv, w, d, h });
@@ -935,6 +938,7 @@
         const w = 4.2, d = 2.8, spots = [];
         for (const sd of [1, -1]) spots.push([sd > 0 ? be.u1 + 1.2 + w / 2 : be.u0 - 1.2 - w / 2, (be.v0 + be.v1) / 2]);
         spots.push([(be.u0 + be.u1) / 2, be.v1 + 1.6 + d / 2]);
+        for (const sd of [1, -1]) spots.push([sd > 0 ? be.u1 + 1.2 + w / 2 : be.u0 - 1.2 - w / 2, be.v0 + d / 2 + 0.5], [sd > 0 ? be.u1 + 1.2 + w / 2 : be.u0 - 1.2 - w / 2, be.v1 - d / 2 - 0.5]); // (further along the side yards)
         for (const [su, sv] of spots) {
           const corners = [[su - w / 2, sv - d / 2], [su + w / 2, sv - d / 2], [su + w / 2, sv + d / 2], [su - w / 2, sv + d / 2]];
           if (corners.every(([cu, cv]) => okAt(cu, cv, 0.1, 0.05)) && free(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 0.4, sv + d / 2 + 0.4) && !trees.some((q) => q[0] > su - w / 2 - 1 && q[0] < su + w / 2 + 1 && q[1] > sv - d / 2 - 1 && q[1] < sv + d / 2 + 1)) {
