@@ -985,8 +985,13 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   silo, 11 to 15 m tall, concrete or brick-red staves in hoops under a steel dome with a vent, its
   door chute and ladder toward the barn: beside the barn on the side away from the lane where it
   fits, else behind it (yard prop `farmsilo`). Shot `snow-silo`.
-- **Not done:** snow sheds on mountain roads (built later as the road type `jp-snowshed`, save 102, see phase 8), snow banks (seasonal, left out like the winter boards), `type.orient` (the
-  gassho gables facing north-south whatever the street). (A covered `snowStair` built later the same
+- **Not done:** snow sheds on mountain roads (built later as the road type `jp-snowshed`, save 102, see phase 8), snow banks (seasonal, left out like the winter boards). `type.orient` (the
+  gassho gables facing north-south whatever the street) built later the same night: buildings.js
+  `orientNS(type)` (`type.orient: 'ns'` or `ORIENT_NS`, a type-id set: `rjy-gassho`); on a street
+  running east-west computeFootprint trades the type's width and depth so the long side runs
+  north-south, and the ridge goes along whichever side runs nearer north-south (`ridgeOf`'s
+  `along`, as `type.eavesFront` uses it). Test rj-snow (every gassho ridge north-south on its
+  east-west streets). (A covered `snowStair` built later the same
   night: view3d.js `coveredStair`, `COVERED_STAIRS` a type-id set (the raised house and the
   two-family), 0.6 of them: a lean-to of clear polycarbonate on a steel frame from the wall over
   the door out past the foot of the flight, two posts at its outer corners, a gutter, a handrail

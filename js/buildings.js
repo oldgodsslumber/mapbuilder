@@ -798,6 +798,10 @@
   }
   // the frame from the lot's street side, or null for a lot with none
   B.frontFrame = (lot) => (lot && lot.front && lot.front.length >= 2 && lot.polygon ? frameOf(lot.front[0], lot.front[1], lot.polygon) : null);
+  // (type.orient 'ns', or one of ORIENT_NS, a type-id set: the gassho houses, their gables to north
+  // and south, the thatch's two slopes to the morning and afternoon sun)
+  const ORIENT_NS = new Set(['rjy-gassho']);
+  const orientNS = (type) => !!type && (type.orient === 'ns' || ORIENT_NS.has(type.id));
   function lotFrame(lot) {
     let a, b;
     if (lot.front && lot.front.length === 2) [a, b] = lot.front;
@@ -942,10 +946,14 @@
       : [{ polygon: lot.polygon, holes: [] }];
     if (!buildable.length) return null;
     // a type with a minimum size comes in sizes between that and its maximum, picked per building
-    const sz = B.rng(seed, 'size'), maxD = type.minDepth ? Math.min(type.maxDepth, type.minDepth + sz() * Math.max(0, type.maxDepth - type.minDepth)) : type.maxDepth;
+    const sz = B.rng(seed, 'size');
+    let maxD = type.minDepth ? Math.min(type.maxDepth, type.minDepth + sz() * Math.max(0, type.maxDepth - type.minDepth)) : type.maxDepth;
     // (a street-wall type, type.streetWall: New York's blocks, fills its lot from side to side so a
     // block front runs on with no gaps)
-    const maxW = type.streetWall ? Infinity : type.minWidth ? Math.min(type.maxWidth, type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth)) : type.maxWidth;
+    let maxW = type.streetWall ? Infinity : type.minWidth ? Math.min(type.maxWidth, type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth)) : type.maxWidth;
+    // (type.orient 'ns': a gassho house's long side and ridge run north-south whatever the street:
+    // on a street running east-west its width and depth trade places)
+    if (orientNS(type) && Math.abs(f.u[0]) > Math.abs(f.u[1]) && maxW > maxD) [maxW, maxD] = [maxD, maxW];
     const v0 = lotExt.v0 + front, v1 = Math.min(lotExt.v1 - rear, v0 + maxD);
     // A driveway strip is kept clear down one side of the house when the lot is wide enough.
     // (a streetcar barn, type.carBarn, none: its tracks come in through the doors in its front)
@@ -1957,7 +1965,8 @@
     r.roofSpan = 0;
     // (type.eavesFront: an Edo town house's eaves to the street, its ridge along the street whatever
     // the plot's shape)
-    const eavesAlong = type.eavesFront && fp && fp.frame && fp.frame.v && (roof === 'gable' || roof === 'irimoya' || roof === 'hip') ? [fp.frame.v[1], -fp.frame.v[0]] : null;
+    // (type.orient 'ns': the ridge north-south, along whichever of the outline's sides runs nearer it)
+    const eavesAlong = type.eavesFront && fp && fp.frame && fp.frame.v && (roof === 'gable' || roof === 'irimoya' || roof === 'hip') ? [fp.frame.v[1], -fp.frame.v[0]] : orientNS(type) && fp && (roof === 'gable' || roof === 'irimoya' || roof === 'hip') ? [0, 1] : null;
     if (fp && !B.flatRoof(roof)) roofOn(r, plan, fp.polygon, roof, fp, eavesAlong);
     // an estate house of a main part and lower wings (computeFootprint parts): each piece with its
     // own floors and roof, for the 3D view to build like a design's sections. r.footprint stays the

@@ -119,7 +119,7 @@ const fac = await W(() => {
     if (!fp.some(mine)) gaps++;
   }
   return {
-    gassho: gassho.length, angles: gassho.map(angle).map((a) => Math.round(a)), gableWin: gassho.filter((b) => snow(b).includes('gable-window')).length,
+    gassho: gassho.length, angles: gassho.map(angle).map((a) => Math.round(a)), ridgeNS: gassho.filter((b) => { const r = b.resolved.ridge; if (!r) return false; const dx = r[1][0] - r[0][0], dy = r[1][1] - r[0][1]; return Math.abs(dy) >= Math.abs(dx); }).length, gableWin: gassho.filter((b) => snow(b).includes('gable-window')).length,
     raised: raised.length, lifts: lifts.map((l) => +l.toFixed(2)), shutter: raised.filter((b) => snow(b).includes('shutter')).length, coveredStair: raised.filter((b) => snow(b).includes('covered-stair')).length,
     gangi: gangi.length, arcade: gangi.filter((b) => snow(b).includes('gangi')).length, gaps,
     hok: hok.length, lobby: hok.filter((b) => snow(b).includes('lobby')).length, tank: hok.filter((b) => snow(b).includes('tank')).length,
@@ -127,6 +127,7 @@ const fac = await W(() => {
   };
 });
 console.log('snow', JSON.stringify(fac));
+check('the gassho houses\' ridges run north-south whatever the street (type.orient)', fac.gassho > 0 && fac.ridgeNS === fac.gassho, fac);
 check('gassho houses under thatch near 60 degrees, windows up their gables', fac.gassho > 0 && fac.angles.every((a) => a >= 55 && a <= 64) && fac.gableWin >= fac.gassho * 0.8, fac);
 check('raised houses stand on a concrete base under 1.8 m, a shutter in most', fac.raised > 3 && fac.lifts.every((l) => l >= 1.5 && l < 1.8) && fac.shutter >= fac.raised * 0.6, fac);
 check('some raised houses\' outside stairs under a steel and polycarbonate roof, not all', fac.coveredStair >= 1 && fac.coveredStair < fac.raised, fac);
