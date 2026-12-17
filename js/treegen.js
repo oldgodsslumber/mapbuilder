@@ -629,6 +629,18 @@
   }
   // Fill trees give way to property and roads: none stand on a lot or in a road corridor.
   const lotBoxes = new WeakMap();
+  // a park's or wood's trees clear of the poles and wires along its streets (copies: the raw
+  // layout keeps its sizes for when the poles move); the undergrowth stays as it is
+  function areaOffPoles(trees) {
+    if (!poleIdx) return trees;
+    const out = [];
+    for (const t of trees) {
+      if (t.src && t.src.source === 'under') { out.push(t); continue; }
+      const c = Object.assign({}, t);
+      if (offPoles(c)) out.push(c.scale === t.scale ? t : c);
+    }
+    return out;
+  }
   function offProperty(g, trees) {
     const box = MB.areas.box(g), CELL = 40;
     const blocks = [];
@@ -722,9 +734,11 @@
     if (!ta && !def) return [];
     let c = areaCache.get(g.id);
     if (c && c.polygon === g.polygon && c.version === version && c.kind === g.kind && c.layout === (MB.parks ? MB.parks.kindOf(g) : g.layout || null)) {
-      if (c.blockVersion !== blockVersion) {
-        c.trees = offProperty(g, c.raw);
+      poleIndex();
+      if (c.blockVersion !== blockVersion || c.poleKey !== poleKey) {
+        c.trees = areaOffPoles(offProperty(g, c.raw));
         c.blockVersion = blockVersion;
+        c.poleKey = poleKey;
       }
       return c.trees;
     }
@@ -785,7 +799,8 @@
     }
     // bushes first, so the map draws the tree crowns over them
     const raw = keep(low, 'under', g.id).concat(keep(out, 'area', g.id));
-    c = { polygon: g.polygon, version, kind: g.kind, layout: MB.parks ? MB.parks.kindOf(g) : g.layout || null, raw, blockVersion, trees: offProperty(g, raw) };
+    poleIndex();
+    c = { polygon: g.polygon, version, kind: g.kind, layout: MB.parks ? MB.parks.kindOf(g) : g.layout || null, raw, blockVersion, poleKey, trees: areaOffPoles(offProperty(g, raw)) };
     areaCache.set(g.id, c);
     return c.trees;
   };

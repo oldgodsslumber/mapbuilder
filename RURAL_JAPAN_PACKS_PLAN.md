@@ -1083,7 +1083,9 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   treegen.js `offPoles` (a 40 m grid of furniture.js polesOn's poles and wire spans) shrinks a
   tree whose crown reaches a pole or rises into the lowest wire over it (view3d.js `V3.treeTop`),
   down to 0.6 of its size, or leaves it out; lib-clash.mjs `treeAtPole` audits it (335 such trees
-  in the Midwest test before, none after).
+  in the Midwest test before, none after). Parks' and woods' trees too (treegen.js
+  `areaOffPoles` on forArea's output, copies so the layout keeps its sizes, redone when the poles
+  change; the undergrowth left as it is); `treeAtPole` audits them in a whole-map audit.
 
 **Phase 6, the local line (save 99, 2026-12-17).** Every `rj-` pack gets `transit` = `{ commuter:
 'jp-dmu', tracks: 1, gauge: 1.067, sleepers: true, crossing: 'jp', lineFence: false, platform: 44,

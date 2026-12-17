@@ -22,7 +22,7 @@
 //   postInBuilding a level-crossing post inside a building
 //   mastInBuilding an overhead portal's mast inside a building
 //   stationClash   a station's building or platforms in a building, or a lot on its platforms
-//   treeAtPole     a tree's crown (street, yard or pad) through a utility pole or lamp post, or up into
+//   treeAtPole     a tree's crown (street, yard, pad, park or wood) through a utility pole or lamp post, or up into
 //                  the wires strung over it (furniture.js polesOn; treegen.js offPoles keeps them clear)
 //   windowCut      a window or door cut off by its eave's soffit (facadeAudit, below)
 //   partOnOpening  a part hung on a wall across a window or door (facadeAudit, below)
@@ -228,7 +228,7 @@ export async function clashAudit(page, typeRe) {
         const w = ps.filter((p) => p.wires);
         for (let i = 0; i < w.length - 1; i++) if (!w[i + 1].breakBefore) spans.push([w[i], w[i + 1], w[i].jp ? 7.05 : 7.95]);
       }
-      const all = [...D.list(MB.roads.SEGS).flatMap((s) => TG.forSeg(s)), ...blds.filter((b) => !re || re.test(b.buildingType)).flatMap((b) => TG.forBuilding(b))];
+      const all = [...D.list(MB.roads.SEGS).flatMap((s) => TG.forSeg(s)), ...blds.filter((b) => !re || re.test(b.buildingType)).flatMap((b) => TG.forBuilding(b)), ...(re ? [] : D.list('greenery').flatMap((g) => TG.forArea(g).filter((t) => t.src.source !== 'under')))]; // (and the parks' and woods' trees)
       for (const t of all) {
         const cr = V3.crownRadius(t);
         for (const p of pts) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < cr * 0.8 && d < cr + 1) { out.treeAtPole.push(`${t.species} r${cr.toFixed(2)} pole ${d.toFixed(2)}`); break; } }
