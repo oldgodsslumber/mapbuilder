@@ -2820,6 +2820,50 @@
       for (let i = -3; i <= 3; i++) rbox(m, add(add(hc, UP, 0.065), N, i * 0.08), N, 0.012, T, 0.17, UP, 0.018, 0.004, dk); // cooling fins
     }
   }
+  // a row of rice hills in a paddy (view3d.js 'ricerow', whose ridge of boxes folds away here; o at
+  // its middle, d along it): within 10 m of the camera each hill is a tuft of blades fanning up and
+  // out from its foot every 30 cm down the row (ripe gold ones bowing, a head on each); farther off,
+  // the row's ridge again, a stretch at a time
+  let camXY = [0, 0];
+  function rice(m, o) {
+    const dl = Math.hypot(o.d[0], o.d[1]) || 1, d = [o.d[0] / dl, o.d[1] / dl, 0], a = [-d[1], d[0], 0], k = o.col, kl = shade(k, 1.15), kd = shade(k, 0.8);
+    const NEAR = 10, L2 = o.len / 2;
+    // the stretch of the row within NEAR of the camera: [ta, tb] along it (none: ta > tb)
+    const rx = o.x - camXY[0], ry = o.y - camXY[1], pb = rx * d[0] + ry * d[1], pc = rx * rx + ry * ry - NEAR * NEAR, disc = pb * pb - pc;
+    let ta = 1, tb = 0;
+    if (disc > 0) { ta = Math.max(-L2, -pb - Math.sqrt(disc)); tb = Math.min(L2, -pb + Math.sqrt(disc)); }
+    const ridge = (t0, t1) => {
+      if (t1 - t0 < 0.05) return;
+      const tm = (t0 + t1) / 2, cx = o.x + d[0] * tm, cy = o.y + d[1] * tm;
+      rbox(m, [cx, cy, o.z + o.h * 0.42], d, (t1 - t0) / 2, a, o.w / 2, UP, o.h * 0.42, 0, k);
+      rbox(m, [cx, cy, o.z + o.h * 0.9], d, (t1 - t0) / 2, a, o.w * 0.375, UP, o.h * 0.1, 0, kl);
+    };
+    if (ta >= tb) return ridge(-L2, L2);
+    // (hills on the 30 cm grid down the row, so they stay put as the stretch moves with the camera)
+    const h0 = Math.ceil((ta + L2 - 0.15) / 0.3), h1 = Math.floor((tb + L2 - 0.15) / 0.3);
+    ridge(-L2, -L2 + 0.15 + h0 * 0.3 - 0.15);
+    ridge(-L2 + 0.15 + h1 * 0.3 + 0.15, L2);
+    for (let hi = h0; hi <= h1; hi++) {
+      const t = -L2 + 0.15 + hi * 0.3, rnd = MB.util.mulberry32((o.seed | 0) * 997 + hi);
+      const px = o.x + d[0] * t + a[0] * (rnd() - 0.5) * 0.06, py = o.y + d[1] * t + a[1] * (rnd() - 0.5) * 0.06, nb = o.h < 0.3 ? 5 : 10;
+      for (let b = 0; b < nb; b++) {
+        const ang = (b / nb) * Math.PI * 2 + rnd() * 0.8, ca = Math.cos(ang), sa = Math.sin(ang), lean = (o.gold ? 0.36 : 0.26) * (0.6 + rnd() * 0.6), hh = o.h * (0.8 + rnd() * 0.25);
+        const out = [d[0] * ca + a[0] * sa, d[1] * ca + a[1] * sa, 0], side = [-out[1], out[0], 0];
+        const f = [px + out[0] * 0.02, py + out[1] * 0.02, o.z], tip = [px + out[0] * hh * lean, py + out[1] * hh * lean, o.z + hh * (o.gold ? 0.82 : 1)];
+        const w = o.h < 0.3 ? 0.014 : 0.032, f0 = [f[0] - side[0] * w, f[1] - side[1] * w, f[2]], f1 = [f[0] + side[0] * w, f[1] + side[1] * w, f[2]];
+        const n = unit([out[0] * 0.3, out[1] * 0.3, 1]), kk = b % 2 ? k : kd;
+        m.tri(f0, f1, tip, n, kk, null, null, null, kk, kl);
+        const nbk = [-n[0], -n[1], n[2]]; // (the back face: wound the other way, lit from above all the same)
+        m.tri(f0, f1, tip, [-n[0], -n[1], -n[2]], kk, nbk, nbk, nbk, kk, kl);
+        if (o.gold && b % 2 === 0) { // (a bowed head of grain hanging from the tip)
+          const hd = [tip[0] + out[0] * 0.07, tip[1] + out[1] * 0.07, tip[2] - 0.13], kh = shade(k, 1.05), hn = unit([out[0], out[1], 0.4]);
+          m.tri([tip[0] - side[0] * 0.025, tip[1] - side[1] * 0.025, tip[2]], [tip[0] + side[0] * 0.025, tip[1] + side[1] * 0.025, tip[2]], hd, hn, kh);
+          m.tri([tip[0] - side[0] * 0.025, tip[1] - side[1] * 0.025, tip[2]], [tip[0] + side[0] * 0.025, tip[1] + side[1] * 0.025, tip[2]], hd, [-hn[0], -hn[1], -hn[2]], kh);
+        }
+      }
+    }
+  }
+
   const DRAW = { slippers, feedfront, misting, shopname, carriagegate, gangwaygate, windowwell, revolver, marquee, dingbat, grille, claypipes, gaslantern, gingerbread, lattice, hatch, siamese, areacans, clothesline, winbox, gallerylife, doorcanopy: canopy, flagpole, shed, dinersign, winsign, vending, 'can-bin': canBin, ac, car, signal, blade, duct, portal, 'shutter-roll': shutterRoll, awning, laundry, aframe, cafe, winac, rtu, cooler, steeple, pawnsign, roofsign, 'stoop-rail': stoopRail, 'vic-stair': vicStair };
   const STREET = { hydrant, trash, newsbox, mailbox, meter, bags, hitch, postbox, bench, busstop, skirack, bikerack, planter };
   // a tree pit's guard (New York's packs): a post at each corner, a top rail round the four sides
@@ -2850,6 +2894,7 @@
     return g;
   };
   CP.build = function (THREE, H, x, y, R) {
+    camXY = [x, y];
     const m = new Mesh(), st = (CP.stats = { tris: 0 });
     CP.nameTiles = []; // (where the New Orleans name tiles went, with the way their text faces)
     const walk = H.standAt || H.meshGroundAt; // (the sidewalk's raised top)
@@ -3083,6 +3128,22 @@
             }
           }
         }
+      }
+    }
+    // the paddies' rows of rice hills (furniture.js farmyard rows, view3d.js 'ricerow' folded away)
+    if (Fu && Fu.yard && MB.doc) for (const b of MB.doc.list('buildings')) {
+      if (b.buildingType !== 'rjs-paddy-farm' && !/paddy/.test(b.buildingType || '')) continue;
+      const fp = b.resolved && b.resolved.footprint;
+      if (!fp || Math.abs(fp[0][0] - x) > R + 200 || Math.abs(fp[0][1] - y) > R + 200) continue;
+      const yd = Fu.yard(b);
+      if (!yd || !yd.props) continue;
+      for (const o of yd.props) {
+        if (o.t !== 'ricerow') continue;
+        const c = yd.world(o.u, o.v);
+        if (Math.hypot(c[0] - x, c[1] - y) > R) continue;
+        const p1 = yd.world(o.u, o.v + 1);
+        rice(m, { x: c[0], y: c[1], z: H.meshGroundAt(c[0], c[1]), d: [p1[0] - c[0], p1[1] - c[1]], len: o.along ? o.len : o.w, w: o.along ? o.w : o.len, h: o.h, col: lin(parseInt(String(o.color || '#6f9a3c').slice(1), 16)), gold: o.h > 0.75, seed: Math.round(o.u * 31 + o.v * 7) });
+        count('rice');
       }
     }
     // the signals, stop signs and name blades at the street corners

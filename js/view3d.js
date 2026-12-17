@@ -13084,11 +13084,17 @@
     }
     return { near, far };
   };
+  let yardFold = null; // (while the yards are built: the geometry a paddy's rows fold away from near the camera in)
   function buildYards(Fu) {
     if (!Fu.yard) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();
     solid.inst = {}; // boxes as placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
     const lod = (yardLod = lodSink()); // (buildFurniture puts it back to null, however this ends)
+    // (a paddy's rows of rice hills fold away near the camera: close-props.js rice draws them)
+    const yfold = new Geo();
+    yfold.anc = [];
+    yfold.inst = {};
+    yardFold = yfold;
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
     const asphalt0 = col(0x5a5957), track0 = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
     const gravel = col(0x8e8676), rut = col(0x6f675a); // a boatyard's ground: crushed stone, rutted where the trailers run
@@ -13190,16 +13196,19 @@
       }
     }
     yardLod = null;
+    yardFold = null;
     lodMeshes(lod, mats.flat, groups.furniture, 'paving');
-    for (const [geo, mat, flat] of [[pave, mats.yard, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false]]) {
+    for (const [geo, mat, flat] of [[pave, mats.yard, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false], [yfold, mats.plant, false]]) {
       for (const im of placedMeshes(geo.inst, mat)) {
         im.userData.kind = 'paving';
+        if (mat === mats.plant) im.customDepthMaterial = mats.plantDepth;
         groups.furniture.add(im);
       }
       if (!geo.count) continue;
       const g = geo.build();
       if (!g.attributes.normal) g.computeVertexNormals();
       const mesh = new THREE.Mesh(g, mat);
+      if (mat === mats.plant) mesh.customDepthMaterial = mats.plantDepth;
       mesh.userData.kind = 'paving';
       if (flat) mesh.userData.flat = true;
       groups.furniture.add(mesh);
@@ -14694,9 +14703,13 @@
     }
     if (o.t === 'ricerow') {
       // a row of rice hills in a paddy (furniture.js farmyard, rural Japan): a low green or gold
-      // ridge, the heads a shade lighter along its top
-      geo.box(c[0], g + o.h * 0.42, -c[1], hx, o.h * 0.42, hz, angV, k);
-      geo.box(c[0], g + o.h * 0.9, -c[1], hx * 0.75, o.h * 0.1, hz, angV, shadeRgb(k, 1.12));
+      // ridge, the heads a shade lighter along its top. At full detail it folds away inside the
+      // close radius, where close-props.js rice draws the hills blade by blade.
+      const fg = yardFold && !lowDetail ? yardFold : geo;
+      if (fg !== geo) fg.anchor = [c[0], -c[1]];
+      fg.box(c[0], g + o.h * 0.42, -c[1], hx, o.h * 0.42, hz, angV, k);
+      fg.box(c[0], g + o.h * 0.9, -c[1], hx * 0.75, o.h * 0.1, hz, angV, shadeRgb(k, 1.12));
+      if (fg !== geo) fg.anchor = null;
       return;
     }
     if (o.t === 'hazekake') {

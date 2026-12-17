@@ -3,7 +3,7 @@
 // with timber cross-pieces and end boards and moss on the north
 // slopes (no ribs: they read as planks); the local line's diesel railcar its exhaust stack, radiator fans, engine and fuel tank
 // (and no air conditioners standing on them); the town houses' ground-floor windows their wooden
-// lattice (koshi). Shots gfx-rj-*.
+// lattice (koshi); a paddy's rows their rice hills, blade by blade. Shots gfx-rj-*.
 import { boot } from './harness.mjs';
 const t = await boot('rj-close');
 const { page, open, shot, check } = t;
@@ -24,7 +24,7 @@ const setup = await W(() => {
     R.addRoad({ kind: 'free', x: -140, y: 300 }, { kind: 'free', x: 140, y: 300 }, null, 'jp-street');
     R.addRoad({ kind: 'free', x: -140, y: 700 }, { kind: 'free', x: 140, y: 700 }, null, 'jp-street');
   });
-  const segs = D.list('roads.segments'), seg = segs.find((g) => Math.abs(MB.roads.geo(g).poly[0][1] - 300) < 1), old = segs.find((g) => g !== seg);
+  const segs = D.list('roads.segments'), seg = segs.find((g) => Math.abs(MB.roads.geo(g).poly[0][1] - 300) < 1), old = segs.find((g) => Math.abs(MB.roads.geo(g).poly[0][1] - 700) < 1);
   D.transact('zones', () => { for (const side of [1, -1]) { MB.zones.setZone(seg.id, side, 'residential', 'estate', { biome: 'rj-satoyama' }); MB.zones.setZone(old.id, side, 'residential', 'low', { biome: 'rj-oldtown' }); } });
   const out = {};
   D.transact('landmarks', () => {
@@ -38,6 +38,17 @@ const setup = await W(() => {
   D.transact('rail', () => MB.rail.addPath({ kind: 'free', x: 400, y: -500 }, { kind: 'free', x: 400, y: 100 }, null, { railType: 'commuter', grade: 'surface', line: null }));
   const rs = D.list('rail.segments')[0];
   D.transact('station', () => D.add('rail.stations', { id: 'st-a', segment: rs.id, at: 0.5, name: 'A' }));
+  // (the paddy farms on a road of their own, made last so the rest come out as before)
+  D.transact('farms', () => R.addRoad({ kind: 'free', x: -300, y: -1100 }, { kind: 'free', x: 300, y: -1100 }, null, 'jp-street'));
+  const farmSeg = D.list('roads.segments').find((g) => Math.abs(MB.roads.geo(g).poly[0][1] + 1100) < 1);
+  D.transact('farm-zones', () => { for (const side of [1, -1]) MB.zones.setZone(farmSeg.id, side, 'industrial', 'low', { biome: 'rj-satoyama' }); });
+  // a paddy in green or gold: the middle of one of its rows of rice hills
+  for (const b of D.list('buildings').filter((q) => q.buildingType === 'rjs-paddy-farm')) {
+    const y = MB.furniture.yard(b);
+    if (!y || !['green', 'gold'].includes(y.season)) continue;
+    const r = (y.props || []).find((p) => p.t === 'ricerow');
+    if (r) { out.rice = { at: y.world(r.u, r.v), season: y.season }; break; }
+  }
   out.thatch = D.list('buildings').filter((b) => b.resolved && b.resolved.roofMaterial === 'kayabuki').length;
   return out;
 });
@@ -56,7 +67,7 @@ const look = async (x, y, d, yaw, pitch, up, name) => {
   }, [x, y, d, yaw, pitch, up]);
   await settle();
   const cs = await W(() => Object.assign({}, MB.closeCity.stats)), ps = await W(() => Object.assign({}, MB.closeProps.stats));
-  console.log(name.padEnd(14), JSON.stringify(cs), JSON.stringify({ car: ps.car || 0 }));
+  console.log(name.padEnd(14), JSON.stringify(cs), JSON.stringify({ car: ps.car || 0, rice: ps.rice || 0, tris: ps.tris }));
   await shot('gfx-rj-' + name + '.png');
   return { cs, ps };
 };
@@ -67,6 +78,12 @@ await look(g.at[0], g.at[1], 20, yawOf(g, 150), -24, 8, 'gassho-ridge');
 await look(0, 300, 22, 200, -16, 6, 'satoyama-street');
 const o = await look(0, 692, 13, 220, -5, 0, 'oldtown-koshi');
 check('the close level draws the lattice (koshi) over the town houses\' ground-floor windows', (o.cs.koshi || 0) >= 2, o.cs);
+
+// the paddies' rice hills, blade by blade near the camera
+if (setup.rice) {
+  const ri = await look(setup.rice.at[0], setup.rice.at[1], 7, 30, -22, 1, 'paddy-' + setup.rice.season);
+  check('the close level draws the paddy rows as rice hills', (ri.ps.rice || 0) >= 5, ri.ps.rice);
+} else check('a paddy farm in green or gold to look at', false, setup);
 
 // the platform canopies in the pack's painted steel, not the line's colour; an older map gets it
 const cn = await W(() => {

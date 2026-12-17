@@ -1131,8 +1131,12 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   meet in a bend. Migration 101. Test tests/rj-snowshed.mjs. **Not done:** a snow shed over the
   railway; each segment picks its hill side on its own (a long shed over changing ground could
   switch sides at a node); the outer corner of a sharp bend leaves a small wedge open.
-- **Still to do from the Better GFX list:** tin over thatch, kura,
-  paddies and rice tufts, gangi, snow base and snow stops, the snow shed close up, onsen balconies and gas
+- Rice hills (later the same night): a paddy's rows (view3d.js 'ricerow', drawn by buildYards)
+  fold away inside the close radius (`yardFold`); close-props.js `rice` draws each row's stretch
+  within 10 m of the camera as hills of blades every 30 cm (ripe ones bowing, a head hanging from
+  every other blade), and the rest of the row as the ridge again, two boxes a stretch. A field of
+  them costs about 20-40k triangles. Shot `gfx-rj-paddy-*`.
+- **Still to do from the Better GFX list:** tin over thatch, kura, gangi, snow base and snow stops, the snow shed close up, onsen balconies and gas
   lamps, port nets, the station's canopy brackets and benches, the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).
