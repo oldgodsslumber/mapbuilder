@@ -884,7 +884,7 @@ section 1). Save versions follow whatever is current when building (80 today).
 6. **The local line** (built as save 99, see As built; planned without a save version or as 90). `TRANSIT_CARS['jp-dmu']` with `diesel`, passing loops, `rj-station-wood`, `rj-halt`,
    snow sheds over track, export. Test tests/rj-local-line.mjs (one track, loop at a flagged
    station, crossings `jp`, no overhead).
-7. **Landmarks** (save 92): castle keep, village shrine, gassho house, hot-water field, fire
+7. **Landmarks** (built as save 100, see As built; planned as save 92): castle keep, village shrine, gassho house, hot-water field, fire
    lookout, wooden station, breakwater lighthouse; `ruralJapanLandmarks` with a migration.
    tests/rj-landmarks.mjs (placed, facing right; the shrine snaps to a footpath up its steps).
 8. **Better GFX pass**: close versions of everything in the Better GFX list; new close tree
@@ -1062,6 +1062,29 @@ station: 'rj-station-wood' }` (defaults.js `RJ_LINE`; migration 98 fills it into
   side of the single track), the halt (`rj-halt`, a platform and a shelter), snow sheds over the
   track, the export's car id and loop in WORLD_FORMAT_V1.md, the platform canopies' colour (the
   line's colour, as Tokyo's).
+
+**Phase 7, landmarks (save 100, 2026-12-17).** `MB.defaults.ruralJapanLandmarks`, in
+`everyMapLandmarks`; migration 99 adds them to older maps. Test tests/rj-landmarks.mjs (all seven
+placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100); shots
+`landmark-rj-*`.
+- `d-rj-castle-keep`: the `ishigaki` base 7.5 m, three white plaster tiers under tile irimoya
+  stepping in, a two-storey turret at its side; 20 m to the top tier's eaves (about 70%).
+- `d-rj-village-shrine`: a red torii, a flight of stone steps (new structure `stone-steps`) up to a
+  2.4 m stone terrace, oratory and main hall in cedar under green copper.
+- `d-rj-gassho-house`: built on the `rjy-gassho` type (steep thatch, shoji up the gables).
+- `d-rj-yubatake`: new structure `yubatake`: seven timber troughs on posts falling from a lantern
+  pavilion to a green pool, a stone rail round it, five steam plumes (the onsen towns' steam).
+- `d-rj-fire-lookout`: new structure `fire-ladder` (four leaning steel legs, X bracing, a ladder up
+  the front, a railed platform, the bell under a pyramid hat), 12 m, with the brigade's shed.
+- `d-rj-wood-station`: cedar station under tile irimoya, a bicycle shed and a bus shelter.
+- `d-rj-breakwater-light`: a 12 m red lighthouse on the end of a 2.4 m concrete breakwater.
+- Shared change: design sections keep their own `roofMaterial` and `windowStyle` (the Okinawa castle
+  hall now gets its red Ryukyu tile, as its design always said).
+- **Not done:** chidori gables, karahafu and shachi on the keep (phase 8 close level); stone
+  lanterns and guardian dogs (a design part's pyramid cap overhangs like a house's, so they read as
+  huts: close level); the shrine snapping to a footpath up its steps (`B.archSpot`); tetrapods
+  round the breakwater (the port pack's props are placed by the town, not by a design); the gassho
+  house's fire pond and kura; the rice terraces viewpoint.
 
 ## Not in this plan
 

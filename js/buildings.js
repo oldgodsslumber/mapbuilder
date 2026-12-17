@@ -1302,7 +1302,7 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall'], ['gusuku-wall', 'Curving gusuku castle wall'], ['arch-gate', 'Stone arched gate'], ['lighthouse', 'Lighthouse'], ['ferris-wheel', 'Ferris wheel']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall'], ['gusuku-wall', 'Curving gusuku castle wall'], ['arch-gate', 'Stone arched gate'], ['lighthouse', 'Lighthouse'], ['ferris-wheel', 'Ferris wheel'], ['yubatake', 'Hot-water field (timber troughs)'], ['fire-ladder', 'Fire-watch ladder with a bell'], ['stone-steps', 'Flight of stone steps (rising from the front)']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
@@ -1324,6 +1324,12 @@
     else if (part.structure === 'arch-gate') o.height = U.clamp(part.floorHeight || 6, 4.5, 12);
     else if (part.structure === 'lighthouse') o.height = U.clamp(part.floorHeight || 24, 10, 60);
     else if (part.structure === 'ferris-wheel') o.height = U.clamp(part.floorHeight || 60, 12, 120);
+    // rural Japan (phase 7): a hot-water field (its height the rail's, the troughs under it) and a
+    // fire-watch ladder (to the tip of its hat)
+    else if (part.structure === 'yubatake') o.height = U.clamp(part.floorHeight || 1.6, 1, 3);
+    else if (part.structure === 'fire-ladder') o.height = U.clamp(part.floorHeight || 12, 6, 20);
+    // and a flight of stone steps up to the part's floor height (a shrine's steps up to its terrace)
+    else if (part.structure === 'stone-steps') o.height = U.clamp(part.floorHeight || 2, 0.3, 12);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';
@@ -2198,7 +2204,7 @@
         if (!B.flatRoof(sroof)) roofOn(o, splan, poly, sroof, sfp);
         if (sc.spire > 0) o.spire = sc.spire;
         // (a section's own walls and colours: a meeting house's white wooden steeple stages on a brick tower)
-        for (const k of ['wallMaterial', 'wallColor', 'trimColor', 'roofColor']) if (sc[k]) o[k] = sc[k];
+        for (const k of ['wallMaterial', 'wallColor', 'trimColor', 'roofColor', 'roofMaterial', 'windowStyle']) if (sc[k]) o[k] = sc[k];
         if (sc.features && sc.features.length) o.features = sc.features.slice(); // (a rotunda's dome)
         if (sc.structure) structureOf(o, sc);
         // a part on the ground standing clear of the main part (a shed, a gazebo, a garage across

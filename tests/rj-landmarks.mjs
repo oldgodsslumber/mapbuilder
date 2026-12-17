@@ -1,0 +1,85 @@
+// Rural Japan landmarks (RURAL_JAPAN_PACKS_PLAN.md phase 7, js/landmark-designs.js): a castle keep
+// on its stone base, a village shrine up stone steps, a gassho house, a hot-water field
+// ('yubatake'), a fire-watch ladder ('fire-ladder') and brigade shed, a wooden country station, a
+// breakwater lighthouse. Every map has them; each stands at its planned height; the 3D view builds
+// them, steam over the hot-water field; nothing clashes; an older map picks them up (99 -> 100).
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
+import { boot } from './harness.mjs';
+const t = await boot('rj-landmarks');
+const { page, open, shot, check } = t;
+const W = (fn, arg) => page.evaluate(fn, arg);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const settle = async () => { for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; } await sleep(500); };
+await open();
+await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+
+const IDS = await W(() => MB.defaults.ruralJapanLandmarks);
+check('seven rural Japan landmark designs', IDS.length === 7, IDS);
+const placed = await W((IDS) => {
+  const w = MB.doc.newWorld('landmarks');
+  MB.doc.load(w);
+  const D = MB.doc, B = MB.buildings, out = [];
+  const missing = IDS.filter((id) => !D.list('designs').some((d) => d.id === id));
+  D.transact('landmarks', () => {
+    IDS.forEach((id, i) => {
+      const d = D.list('designs').find((x) => x.id === id);
+      if (!d) return;
+      const lot = Object.assign({ id: D.uid('lot', 'lots') }, B.freeLot(d, -600 + (i % 4) * 200, 300 - Math.floor(i / 4) * 200));
+      D.add('lots', lot);
+      B.create(lot, d.buildingType || 'landmark', true, d.id);
+      const b = B.onLot(lot.id);
+      if (b) out.push(b.id);
+    });
+  });
+  return {
+    missing,
+    list: out.map((id) => {
+      const b = D.get('buildings', id), r = b.resolved;
+      // the top: the highest section's roof plus its spire, or the main part's
+      const tops = [r.height + (r.spire || 0)];
+      for (const s of r.sections || []) tops.push((s.z || 0) + (s.height || 0) + (s.spire || 0));
+      return { id: b.designId, h: Math.round(Math.max(...tops)), secs: (r.sections || []).length, at: MB.poly.centroid(r.footprint), fd: r.frontDir };
+    }),
+  };
+}, IDS);
+console.log(JSON.stringify(placed.list.map(({ at, fd, ...x }) => x)));
+check('every map has them', placed.missing.length === 0, placed.missing);
+const H = Object.fromEntries(placed.list.map((x) => [x.id, x.h]));
+// heights from the plan (each design's comment): within a few metres
+const WANT = { 'd-rj-castle-keep': [18, 22], 'd-rj-village-shrine': [5, 7], 'd-rj-gassho-house': [3, 5], 'd-rj-yubatake': [1, 3], 'd-rj-fire-lookout': [11, 13], 'd-rj-wood-station': [3, 5], 'd-rj-breakwater-light': [13, 16] };
+const off = Object.entries(WANT).filter(([id, [a, b]]) => !(H[id] >= a && H[id] <= b));
+check('each stands at its planned height', placed.list.length === 7 && off.length === 0, off.map(([id, r]) => [id, H[id], r]));
+
+const mig = await W(() => {
+  const w = MB.doc.newWorld('old');
+  w.version = 99;
+  const ids = MB.defaults.ruralJapanLandmarks;
+  w.designs = w.designs.filter((d) => !ids.includes(d.id));
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w)));
+  return { n: m.designs.filter((d) => ids.includes(d.id)).length, version: m.version };
+});
+check('an older map picks up the new landmark designs', mig.n === 7 && mig.version >= 100, mig);
+
+await W(() => MB.view3d.setMode('full'));
+await settle();
+const steam = await W(() => MB.view3d.stats.steam || 0);
+check('the hot-water field steams', steam >= 4, steam);
+const a = await clashAudit(page);
+check('nothing drawn passes through anything else', clashOk(a), clashBad(a));
+for (const L of placed.list) {
+  const far = Math.max(60, Math.min(420, H[L.id] * 1.5 + 30));
+  await W(([x, y, d, yaw, h]) => {
+    MB.view3d.lookAt(x, y, d, yaw, -10);
+    MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + h * 0.35 }));
+  }, [L.at[0], L.at[1], far, (Math.atan2(-L.fd[0], -L.fd[1]) * 180) / Math.PI + 25, H[L.id]]);
+  await settle();
+  await shot('landmark-' + L.id.replace(/^d-/, '') + '.png');
+}
+// close: the castle, the shrine's steps, the hot-water field, the fire ladder
+for (const [id, d, nm, p] of [['d-rj-castle-keep', 60, 'castle-close', -8], ['d-rj-village-shrine', 34, 'shrine-close', -12], ['d-rj-yubatake', 34, 'yubatake-close', -30], ['d-rj-fire-lookout', 40, 'fire-close', -8], ['d-rj-gassho-house', 34, 'gassho-close', -10], ['d-rj-breakwater-light', 50, 'breakwater-close', -12]]) {
+  const g = placed.list.find((x) => x.id === id);
+  await W(([x, y, d, yaw, p]) => MB.view3d.lookAt(x, y, d, yaw, p), [g.at[0], g.at[1], d, (Math.atan2(-g.fd[0], -g.fd[1]) * 180) / Math.PI + 20, p]);
+  await settle();
+  await shot('landmark-rj-' + nm + '.png');
+}
+await t.done();

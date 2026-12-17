@@ -540,8 +540,86 @@
         { id: 'ds-oki-fw-clock', name: 'Clock tower', on: 'ds-oki-fw-podium', footprint: rect(24, 16, 30, 22), floors: 3, floorHeight: 4, roof: 'pyramid', spire: 3, wallMaterial: 'stucco', wallColor: '#f0e2c8', windowStyle: 'small-punched', features: ['clock'], facadeRules: [] },
       ],
     }),
+    // Rural Japan landmarks (RURAL_JAPAN_PACKS_PLAN.md phase 7): generic designs in the manner of
+    // the country's, copied from none.
+    // A castle keep on its stone base: a battered dressed-stone base 7.5 m high, a three-tier keep of
+    // white plaster under tile hip-and-gable roofs stepping in as they rise, a small two-storey turret
+    // at its side (about 70% of a small surviving keep). Draw the moat with the water tools.
+    Object.assign({}, base, {
+      id: 'd-rj-castle-keep', name: 'Castle keep on its stone base', buildingType: 'landmark',
+      footprint: rect(-15, -10, 15, 10), frontSide: 0, floors: 1, floorHeight: 7.5, roof: 'flat', roofMaterial: 'kawara', setback: 10,
+      structure: 'ishigaki', wallMaterial: 'stone', wallColor: '#a49e92', facadeRules: [],
+      sections: [
+        { id: 'ds-rj-ck-1', name: 'Keep, first tier', on: 'main', footprint: rect(-12, -8, 4, 8), floors: 1, floorHeight: 4.6, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
+        { id: 'ds-rj-ck-2', name: 'Keep, second tier', on: 'ds-rj-ck-1', footprint: rect(-10, -6, 2, 6), floors: 1, floorHeight: 4, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
+        { id: 'ds-rj-ck-3', name: 'Keep, top tier', on: 'ds-rj-ck-2', footprint: rect(-8, -4, 0, 4), floors: 1, floorHeight: 3.8, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
+        { id: 'ds-rj-ck-turret', name: 'Turret', on: 'main', footprint: rect(6.5, -6, 13, 1), floors: 1, floorHeight: 4.2, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
+      ],
+    }),
+    // A village shrine up stone steps: a torii at the foot, a flight of stone steps up to a stone
+    // terrace, the oratory and the small main hall behind it on the terrace under green copper roofs
+    // (true size). (Stone lanterns and guardian dogs: the close level, phase 8.)
+    Object.assign({}, base, {
+      id: 'd-rj-village-shrine', name: 'Village shrine up stone steps', buildingType: 'landmark',
+      footprint: rect(-8, 4, 8, 20), frontSide: 0, floors: 1, floorHeight: 2.4, roof: 'flat', roofMaterial: 'standing-seam-metal', setback: 6,
+      wallMaterial: 'stone', wallColor: '#9a948a', trimColor: '#8a847a', facadeRules: [0, 1, 2, 3].map((side) => ({ side, windows: false })),
+      sections: [
+        { id: 'ds-rj-vs-oratory', name: 'Oratory', on: 'main', footprint: rect(-4.5, 6, 4.5, 11.5), floors: 1, floorHeight: 3.6, roof: 'irimoya', wallMaterial: 'jp-cedar-board', wallColor: '#7a5a3e', trimColor: '#3a2e24', roofColor: '#5f8a72', windowStyle: 'jp-lattice', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }, { side: 1, windows: false }, { side: 2, windows: false }, { side: 3, windows: false }] },
+        { id: 'ds-rj-vs-hall', name: 'Main hall', on: 'main', footprint: rect(-2.6, 13, 2.6, 17.5), floors: 1, floorHeight: 3.2, roof: 'gable', wallMaterial: 'jp-cedar-board', wallColor: '#7a5a3e', trimColor: '#3a2e24', roofColor: '#5f8a72', windowStyle: 'jp-lattice', facadeRules: [0, 1, 2, 3].map((side) => ({ side, windows: false })) },
+        { id: 'ds-rj-vs-torii', name: 'Torii', on: '', footprint: rect(-4, -8.2, 4, -7.8), floors: 1, floorHeight: 5.2, roof: 'flat', structure: 'torii', wallColor: '#c8402a', roofColor: '#2a2a2a', facadeRules: [] },
+        { id: 'ds-rj-vs-steps', name: 'Stone steps', on: '', footprint: rect(-1.8, -6, 1.8, 4), floors: 1, floorHeight: 2.4, roof: 'flat', structure: 'stone-steps', wallMaterial: 'stone', wallColor: '#9a948a', facadeRules: [] },
+      ],
+    }),
+    // A gassho village house: one great farmhouse under a steep thatched gable, its attic floors lit
+    // by shoji up the gable ends (the Snow Country pack's rjy-gassho), at true size.
+    Object.assign({}, base, {
+      id: 'd-rj-gassho-house', name: 'Gassho village house', buildingType: 'rjy-gassho',
+      footprint: rect(-9.5, -5.25, 9.5, 5.25), frontSide: 0, floors: 1, floorHeight: 3.6, roof: 'gable', roofMaterial: 'kayabuki', setback: 10,
+      wallMaterial: 'jp-cedar-board', wallColor: '#5a4232', trimColor: '#3a2e24', roofColor: '#7a6a4e', windowStyle: 'jp-shoji',
+      facadeRules: [{ side: 0, door: 0.35, doorType: 'double-wood' }],
+    }),
+    // A hot-water field: timber troughs running down a stone-railed yard from a lantern pavilion
+    // into a steaming green pool (a new part structure, 'yubatake'), true size.
+    Object.assign({}, base, {
+      id: 'd-rj-yubatake', name: 'Hot-water field', buildingType: 'landmark',
+      footprint: rect(-14, -8, 14, 8), frontSide: 0, floors: 1, floorHeight: 1.6, roof: 'flat', setback: 4,
+      structure: 'yubatake', wallMaterial: 'stone', wallColor: '#9a948a', facadeRules: [],
+    }),
+    // A fire-watch ladder and the fire brigade's shed: a 12 m steel ladder tower with its bell under a
+    // little hat (a new part structure, 'fire-ladder'), the shed beside it with its shutter, true size.
+    Object.assign({}, base, {
+      id: 'd-rj-fire-lookout', name: 'Fire-watch ladder and brigade shed', buildingType: 'landmark',
+      footprint: rect(-1.5, -1.5, 1.5, 1.5), frontSide: 0, floors: 1, floorHeight: 12, roof: 'flat', setback: 4,
+      structure: 'fire-ladder', wallMaterial: 'metal-panel', wallColor: '#b23a2a', facadeRules: [],
+      sections: [
+        { id: 'ds-rj-fl-shed', name: 'Fire brigade shed', on: '', footprint: rect(3, -3, 9, 3), floors: 1, floorHeight: 3.4, roof: 'gable', roofMaterial: 'standing-seam-metal', wallMaterial: 'metal-panel', wallColor: '#d8d4c8', trimColor: '#b23a2a', roofColor: '#8a3a2e', windowStyle: 'sliding-sash', facadeRules: [{ side: 0, door: 0.5, doorType: 'metal' }] },
+      ],
+    }),
+    // The wooden station of a local line: a one-storey cedar-board station under a tile hip-and-gable
+    // roof, a bicycle shed and a bus shelter on its forecourt (true size).
+    Object.assign({}, base, {
+      id: 'd-rj-wood-station', name: 'Wooden country station', buildingType: 'landmark',
+      footprint: rect(-8, -3.5, 8, 3.5), frontSide: 0, floors: 1, floorHeight: 3.8, roof: 'irimoya', roofMaterial: 'kawara', setback: 10,
+      wallMaterial: 'jp-cedar-board', wallColor: '#4a3a2c', trimColor: '#3a2e24', roofColor: '#4a4e54', windowStyle: 'jp-lattice',
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-wood' }],
+      sections: [
+        { id: 'ds-rj-ws-bikes', name: 'Bicycle shed', on: '', footprint: rect(10, -3, 16, 0), floors: 1, floorHeight: 2.4, roof: 'shed', structure: 'shelter', roofColor: '#8a9096', facadeRules: [] },
+        { id: 'ds-rj-ws-bus', name: 'Bus shelter', on: '', footprint: rect(-14, -8, -10, -6.5), floors: 1, floorHeight: 2.5, roof: 'flat', structure: 'shelter', benches: 'facing', roofColor: '#8a9096', facadeRules: [] },
+      ],
+    }),
+    // A breakwater lighthouse: a short red tower on the end of a concrete breakwater, true size. (A
+    // sibling of the cape lighthouse.) Set it out on the water.
+    Object.assign({}, base, {
+      id: 'd-rj-breakwater-light', name: 'Breakwater lighthouse', buildingType: 'landmark',
+      footprint: rect(-3.5, -3.5, 3.5, 26), frontSide: 0, floors: 1, floorHeight: 2.4, roof: 'flat', setback: 0,
+      wallMaterial: 'concrete', wallColor: '#b8b4aa', facadeRules: [0, 1, 2, 3].map((side) => ({ side, windows: false })),
+      sections: [
+        { id: 'ds-rj-bl-light', name: 'Lighthouse', on: 'main', footprint: rect(-1.8, -1.8, 1.8, 1.8), floors: 1, floorHeight: 12, roof: 'flat', structure: 'lighthouse', wallMaterial: 'stucco', wallColor: '#c63a2e', facadeRules: [] },
+      ],
+    }),
   ];
   MB.defaults.okinawaLandmarks = ['d-oki-castle-hall', 'd-oki-arch-gate', 'd-oki-lighthouse', 'd-oki-market-hall', 'd-oki-ferris-wheel'];
+  MB.defaults.ruralJapanLandmarks = ['d-rj-castle-keep', 'd-rj-village-shrine', 'd-rj-gassho-house', 'd-rj-yubatake', 'd-rj-fire-lookout', 'd-rj-wood-station', 'd-rj-breakwater-light'];
   MB.defaults.westLandmarks = ['d-la-observatory', 'd-sf-ferry-terminal', 'd-sd-bell-tower', 'd-lv-resort-casino', 'd-hnl-harbor-tower'];
   MB.defaults.tokyoLandmarks = ['d-tky-lattice-tower', 'd-tky-temple-gate', 'd-tky-forest-shrine', 'd-tky-brick-station', 'd-tky-castle-moat', 'd-tky-twin-towers'];
   // the landmark designs every map starts with (the others come with their packs' maps)
@@ -550,7 +628,7 @@
   MB.defaults.nolaLandmarks = ['d-nola-cathedral', 'd-nola-colonial-hall'];
   MB.defaults.colonialLandmarks = ['d-nec-meeting-house', 'd-nec-town-hall'];
   MB.defaults.rebuiltLandmarks = ['d-town-water-tower', 'd-pnw-fire-lookout', 'd-dsw-mission', 'd-courthouse-square', 'd-rfl-grain-elevator', 'd-cnu-mill-clock-tower'];
-  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks, ...MB.defaults.westLandmarks, ...MB.defaults.tokyoLandmarks, ...MB.defaults.okinawaLandmarks];
+  MB.defaults.everyMapLandmarks = ['d-jackson-antler-arch', 'd-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall', 'd-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk', ...MB.defaults.nycLandmarks, ...MB.defaults.chicagoLandmarks, ...MB.defaults.nolaLandmarks, ...MB.defaults.colonialLandmarks, ...MB.defaults.rebuiltLandmarks, ...MB.defaults.westLandmarks, ...MB.defaults.tokyoLandmarks, ...MB.defaults.okinawaLandmarks, ...MB.defaults.ruralJapanLandmarks];
   MB.defaults.dcLandmarks = ['d-dc-domed-hall', 'd-dc-temple-memorial', 'd-dc-obelisk'];
   MB.defaults.bostonLandmarks = ['d-bos-statehouse', 'd-bos-obelisk', 'd-bos-meeting-house', 'd-bos-market-hall'];
 })();

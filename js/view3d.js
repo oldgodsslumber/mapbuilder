@@ -5637,6 +5637,117 @@
     }
     cityRec({ k: 'ferris-wheel', x: F.c[0], y: F.c[1], c: F.c, u: F.u, z0, R, zh, gap });
   }
+  // A hot-water field (structure 'yubatake', rural Japan phase 7): a stone-paved yard behind a low
+  // stone rail, seven long timber troughs running its length on posts, falling gently from a
+  // lantern pavilion at one end to a steaming green pool at the other; the steam is the onsen
+  // towns' (cityRec 'steam', drawn with the chunk).
+  function yubatakeGeo(geo, r, fp, z0, seed) {
+    const F = frameOf(fp), L = F.L, W = F.W, ang = F.ang;
+    const stone = col(0x9a948a), dstone = col(0x7e786e), wood = col(0x6a5038), dwood = col(0x4e3a28), water = col(0x9cc8b4), pool = col(0x6fb6a2);
+    const box = (a, b, z, ha, hz, hb, k) => { const p = frAt(F, a, b); geo.box(p[0], z, -p[1], ha, hz, hb, ang, k); };
+    box(0, 0, z0 + 0.04, L, 0.12, W, dstone); // the paving
+    // the rail: stone posts every 2.4 m and a stone bar along their tops, round the edge
+    const rh = Math.max(0.8, Math.min(1.2, r.height * 0.6)), ins = 0.25;
+    for (const [side, len] of [[0, L], [1, W]]) for (const sg of [-1, 1]) {
+      const n = Math.max(2, Math.round((len * 2) / 2.4));
+      for (let i = 0; i <= n; i++) {
+        const t = -len + ins + ((len * 2 - ins * 2) * i) / n;
+        if (side === 0) box(t, sg * (W - ins), z0 + rh / 2, 0.14, rh / 2, 0.14, stone);
+        else box(sg * (L - ins), t, z0 + rh / 2, 0.14, rh / 2, 0.14, stone);
+      }
+      if (side === 0) box(0, sg * (W - ins), z0 + rh, L - ins, 0.07, 0.11, stone);
+      else box(sg * (L - ins), 0, z0 + rh, 0.11, 0.07, W - ins, stone);
+    }
+    // the pavilion at the -u end: four posts, a board wall at its back, a hipped roof, a lantern
+    const pa0 = -L + 0.6, pa1 = Math.min(-L + 3.6, -L + L * 0.3), pw = Math.min(1.6, W * 0.4), pc = (pa0 + pa1) / 2, ph = 2.6;
+    for (const a of [pa0 + 0.15, pa1 - 0.15]) for (const b of [-pw + 0.15, pw - 0.15]) box(a, b, z0 + ph / 2, 0.1, ph / 2, 0.1, dwood);
+    box(pa0 + 0.12, 0, z0 + ph / 2, 0.06, ph / 2, pw - 0.15, wood);
+    const pp = frAt(F, pc, 0);
+    prism(geo, pp[0], pp[1], z0 + ph, z0 + ph + 1.1, Math.hypot(pa1 - pa0, pw * 2) / 2 + 0.45, 0.05, 4, col(0x4a4e54), Math.atan2(pw * 2, pa1 - pa0) + Math.atan2(F.u[1], F.u[0]));
+    box(pc, 0, z0 + ph - 0.45, 0.22, 0.3, 0.22, col(0xf4e8c0)); // its lantern
+    // the troughs: n long boxes across the yard, falling toward the pool, on posts
+    const ta0 = pa1 + 0.8, pool0 = L - Math.max(3, L * 0.3), ta1 = pool0 - 0.3, n = Math.max(3, Math.min(7, Math.floor((W * 2 - 1.6) / 1.05)));
+    const zt0 = z0 + 1.1, zt1 = z0 + 0.55;
+    for (let i = 0; i < n; i++) {
+      const b = -W + 0.8 + ((W * 2 - 1.6) * (i + 0.5)) / n;
+      const q0 = frAt(F, ta0, b), q1 = frAt(F, ta1, b);
+      beam(geo, [q0[0], q0[1], zt0], [q1[0], q1[1], zt1], 0.62, 0.42, wood); // the trough
+      beam(geo, [q0[0], q0[1], zt0 + 0.215], [q1[0], q1[1], zt1 + 0.215], 0.46, 0.02, water); // the milky water in it
+      const np = Math.max(2, Math.round((ta1 - ta0) / 3));
+      for (let j = 0; j <= np; j++) {
+        const a = ta0 + ((ta1 - ta0) * j) / np, z = zt0 + ((zt1 - zt0) * j) / np;
+        box(a, b, z0 + (z - 0.21 - z0) / 2, 0.07, (z - 0.21 - z0) / 2, 0.07, dwood);
+      }
+    }
+    // the pool: a stone rim, the green water a little below it
+    const pl = (L - 0.6 - pool0) / 2, pcn = pool0 + pl, pwid = W - 0.7;
+    box(pcn, -pwid, z0 + 0.3, pl, 0.3, 0.12, stone);
+    box(pcn, pwid, z0 + 0.3, pl, 0.3, 0.12, stone);
+    box(pool0, 0, z0 + 0.3, 0.12, 0.3, pwid, stone);
+    box(L - 0.6, 0, z0 + 0.3, 0.12, 0.3, pwid, stone);
+    box(pcn, 0, z0 + 0.38, pl - 0.1, 0.02, pwid - 0.1, pool);
+    // steam off the troughs' low ends and the pool
+    const rng = B.rng(seed, 'yubatake');
+    for (let i = 0; i < 3; i++) { const p = frAt(F, ta0 + (ta1 - ta0) * (0.35 + 0.3 * i), (rng() - 0.5) * W); cityRec({ k: 'steam', x: p[0], y: p[1], z: zt0 + 0.3, s: 1, seed: (seed + i * 7) | 0 }); }
+    for (let i = 0; i < 2; i++) { const p = frAt(F, pcn + (i - 0.5) * pl, (rng() - 0.5) * pwid); cityRec({ k: 'steam', x: p[0], y: p[1], z: z0 + 0.45, s: 1, seed: (seed + 31 + i) | 0 }); }
+  }
+  // A flight of stone steps (structure 'stone-steps', rural Japan phase 7): risers of about 18 cm
+  // climbing from the building's front edge of the outline to its back, up to the part's height,
+  // each step a solid block down into the ground, a low cheek wall either side.
+  function stoneStepsGeo(geo, r, fp, z0, k) {
+    const fd = r.frontDir || [0, -1], d = [-fd[0], -fd[1]], a = [-d[1], d[0]], H = Math.max(0.3, r.height);
+    let d0 = Infinity, d1 = -Infinity, a0 = Infinity, a1 = -Infinity;
+    for (const p of fp) { const pd = p[0] * d[0] + p[1] * d[1], pa = p[0] * a[0] + p[1] * a[1]; d0 = Math.min(d0, pd); d1 = Math.max(d1, pd); a0 = Math.min(a0, pa); a1 = Math.max(a1, pa); }
+    const n = Math.max(2, Math.round(H / 0.18)), tread = (d1 - d0) / n, rise = H / n, ang = Math.atan2(-d[1], d[0]), cheek = Math.min(0.3, (a1 - a0) * 0.1);
+    const at = (pd, pa) => [d[0] * pd + a[0] * pa, d[1] * pd + a[1] * pa];
+    const am = (a0 + a1) / 2, ha = (a1 - a0) / 2 - cheek, edge = shadeRgb(k, 1.08);
+    for (let i = 0; i < n; i++) {
+      const c = at(d0 + tread * (i + 0.5), am), zt = z0 + rise * (i + 1);
+      geo.box(c[0], (zt + z0 - 0.4) / 2, -c[1], tread / 2, (zt - z0 + 0.4) / 2, ha, ang, i % 2 ? k : edge);
+    }
+    for (const sg of [-1, 1]) {
+      // the cheek walls: a block per step, a little above the treads
+      for (let i = 0; i < n; i++) {
+        const c = at(d0 + tread * (i + 0.5), am + sg * (ha + cheek / 2)), zt = z0 + rise * (i + 1) + 0.25;
+        geo.box(c[0], (zt + z0 - 0.4) / 2, -c[1], tread / 2, (zt - z0 + 0.4) / 2, cheek / 2, ang, shadeRgb(k, 0.9));
+      }
+    }
+  }
+  // A fire-watch ladder (structure 'fire-ladder', rural Japan phase 7: a hinomi-yagura): four steel
+  // legs leaning in to a small platform with a rail, braced in X between girts, a ladder up its
+  // front, a little pyramid hat over the platform with the alarm bell hung under it. Its walls'
+  // colour paints the steel.
+  function fireLadderGeo(geo, r, fp, z0, k) {
+    const F = frameOf(fp), H = Math.max(6, r.height), c = F.c, D = Math.SQRT2;
+    const hb = U.clamp(Math.min(F.L, F.W) * 0.85, 0.9, 1.8), ht = 0.6, zp = z0 + H - 2.4, dark = shadeRgb(k, 0.8);
+    const rot = Math.atan2(F.u[1], F.u[0]) + Math.PI / 4;
+    const half = (z) => hb + (ht - hb) * U.clamp((z - z0) / (zp - z0), 0, 1);
+    const at = (i, h2, z) => [c[0] + h2 * D * Math.cos(rot + (i * Math.PI) / 2), c[1] + h2 * D * Math.sin(rot + (i * Math.PI) / 2), z];
+    for (let i = 0; i < 4; i++) {
+      beam(geo, at(i, hb, z0 - 0.3), at(i, ht, zp), 0.14, 0.14, k);
+      lathe(geo, ...at(i, hb, 0).slice(0, 2), [[z0 - 0.4, 0.3], [z0 + 0.2, 0.3]], 4, col(0xa8a49a), rot); // its footing
+    }
+    const n = Math.max(3, Math.round((zp - z0) / 2.4)), lv = Array.from({ length: n + 1 }, (_, j) => z0 + 0.4 + ((zp - z0 - 0.4) * j) / n);
+    for (const zh of lv.slice(1)) for (let i = 0; i < 4; i++) beam(geo, at(i, half(zh), zh), at(i + 1, half(zh), zh), 0.08, 0.08, k);
+    if (!lowDetail) for (let j = 0; j < n; j++) for (let i = 0; i < 4; i++) {
+      const za = lv[j], zb = lv[j + 1];
+      beam(geo, at(i, half(za), za), at(i + 1, half(zb), zb), 0.04, 0.04, dark);
+      beam(geo, at(i + 1, half(za), za), at(i, half(zb), zb), 0.04, 0.04, dark);
+    }
+    // the ladder up the front face (-v): two stiles and rungs, just outside the legs
+    const fl = (z, s) => { const h2 = half(z) + 0.12, m = frAt(F, 0, -h2); return [m[0] + F.u[0] * s * 0.22, m[1] + F.u[1] * s * 0.22, z]; };
+    for (const s of [-1, 1]) beam(geo, fl(z0, s), fl(zp, s), 0.05, 0.05, dark);
+    if (!lowDetail) for (let z = z0 + 0.3; z < zp; z += 0.35) beam(geo, fl(z, -1), fl(z, 1), 0.03, 0.03, dark);
+    // the platform and its rail
+    const R = ht + 0.35;
+    lathe(geo, c[0], c[1], [[zp - 0.1, 0], [zp - 0.1, R * D], [zp + 0.02, R * D]], 4, dark, rot);
+    for (let i = 0; i < 4; i++) { const p = at(i, R - 0.04, 0); lathe(geo, p[0], p[1], [[zp, 0.03], [zp + 1.0, 0.03]], 4, k, rot); beam(geo, at(i, R - 0.04, zp + 1.0), at(i + 1, R - 0.04, zp + 1.0), 0.05, 0.05, k); }
+    // the hat on four slim posts, the bell under it
+    for (let i = 0; i < 4; i++) { const p = at(i, ht * 0.8, 0); lathe(geo, p[0], p[1], [[zp, 0.035], [zp + 1.7, 0.035]], 4, k, rot); }
+    lathe(geo, c[0], c[1], [[zp + 1.7, (R + 0.15) * D], [z0 + H, 0.02]], 4, col(0x4a4e54), rot);
+    lathe(geo, c[0], c[1], [[zp + 0.75, 0.24], [zp + 1.2, 0.17], [zp + 1.4, 0.06], [zp + 1.45, 0]], 10, col(0x6a5a3a)); // the bell
+    lathe(geo, c[0], c[1], [[zp + 1.45, 0.02], [zp + 1.7, 0.02]], 4, dark);
+  }
   // A town water tower (a part's structure 'water-tower', `tankHeight` metres to the top of its
   // roof): four legs splayed in under a round steel tank, two rings of struts and X braces between
   // them, a riser pipe up the middle, a catwalk with a rail round the tank's belly, a cone roof with
@@ -6000,7 +6111,7 @@
   V3.roomPane = (id, k) => (roomPanes.get(id) || {})[k] || null;
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
-  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel']); // (the Tokyo and Okinawa landmarks' structures)
+  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -6052,6 +6163,9 @@
       else if (r.structure === 'arch-gate') archGateGeo(g2, r1, fp1, base, wallCol, roofCol);
       else if (r.structure === 'lighthouse') lighthouseGeo(g2, wins, r1, fp1, base, wallCol);
       else if (r.structure === 'ferris-wheel') ferrisWheelGeo(g2, r1, fp1, base, wallCol);
+      else if (r.structure === 'yubatake') yubatakeGeo(g2, r1, fp1, base, b.seed | 0);
+      else if (r.structure === 'fire-ladder') fireLadderGeo(g2, r1, fp1, base, wallCol);
+      else if (r.structure === 'stone-steps') stoneStepsGeo(g2, r1, fp1, base, wallCol);
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];

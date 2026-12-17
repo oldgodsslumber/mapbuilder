@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 99;
+  const VERSION = 100;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,12 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 99 -> 100: the rural Japan landmark designs (RURAL_JAPAN_PACKS_PLAN.md phase 7): castle keep,
+    // village shrine, gassho house, hot-water field, fire-watch ladder, wooden station, breakwater
+    // lighthouse (every map has them).
+    99(w) {
+      if (Array.isArray(w.designs)) for (const x of everyMapLandmarks()) if ((MB.defaults.ruralJapanLandmarks || []).includes(x.id) && !w.designs.some((y) => y.id === x.id)) w.designs.push(x);
     },
     // 98 -> 99: the rural Japan local line (RURAL_JAPAN_PACKS_PLAN.md phase 6): every rural pack's
     // railway (one unfenced track, no wire, two-car diesel railcars, short platforms) and the
