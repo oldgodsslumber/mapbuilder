@@ -276,6 +276,17 @@
     const red = rng() < 0.7, H = 3.6 + rng() * 1.0;
     r.sections = (r.sections || []).concat([{ id: 'torii', name: 'Torii', footprint: poly, z: 0, floors: 1, floorHeight: H, height: Math.round(H * 10) / 10, roof: 'flat', ridge: null, roofSpan: 0, roofParts: null, detached: true, structure: 'torii', look: 'block', wallMaterial: 'plain', wallColor: red ? '#c8402a' : '#8a6a48', roofColor: red ? '#2a2a2a' : '#6a5038', windowStyle: 'small-punched', facades: poly.map(() => ({ windows: 0, spacing: 4, door: null })), features: [] }]);
     r.torii = { poly };
+    // a pair of stone lanterns either side of the approach, between the torii and the hall, where
+    // there is room (rural Japan phase 8)
+    const vl = (v + 0.6 + be.v0 - 0.6) / 2;
+    if (be.v0 - v >= 3.2) {
+      const lh = 1.8 + rng() * 0.5, lanterns = [];
+      for (const sd of [-1, 1]) {
+        const lu = cu + sd * (w / 2 - 0.2), lp = ccwRing(P.round([f.world(lu - 0.35, vl - 0.35), f.world(lu + 0.35, vl - 0.35), f.world(lu + 0.35, vl + 0.35), f.world(lu - 0.35, vl + 0.35)]));
+        lanterns.push({ id: 'lantern-' + (sd < 0 ? 'l' : 'r'), name: 'Stone lantern', footprint: lp, z: 0, floors: 1, floorHeight: lh, height: Math.round(lh * 10) / 10, roof: 'flat', ridge: null, roofSpan: 0, roofParts: null, detached: true, structure: 'stone-lantern', look: 'block', wallMaterial: 'stone', wallColor: '#9a968c', windowStyle: 'small-punched', facades: lp.map(() => ({ windows: 0, spacing: 4, door: null })), features: [] });
+      }
+      r.sections = r.sections.concat(lanterns);
+    }
   }
   function farmstead(r, lot, fp, type, seed) {
     r.farmstead = null;
@@ -1302,7 +1313,7 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall'], ['gusuku-wall', 'Curving gusuku castle wall'], ['arch-gate', 'Stone arched gate'], ['lighthouse', 'Lighthouse'], ['ferris-wheel', 'Ferris wheel'], ['yubatake', 'Hot-water field (timber troughs)'], ['fire-ladder', 'Fire-watch ladder with a bell'], ['stone-steps', 'Flight of stone steps (rising from the front)']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall'], ['gusuku-wall', 'Curving gusuku castle wall'], ['arch-gate', 'Stone arched gate'], ['lighthouse', 'Lighthouse'], ['ferris-wheel', 'Ferris wheel'], ['yubatake', 'Hot-water field (timber troughs)'], ['fire-ladder', 'Fire-watch ladder with a bell'], ['stone-steps', 'Flight of stone steps (rising from the front)'], ['stone-lantern', 'Stone lantern']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
@@ -1330,6 +1341,8 @@
     else if (part.structure === 'fire-ladder') o.height = U.clamp(part.floorHeight || 12, 6, 20);
     // and a flight of stone steps up to the part's floor height (a shrine's steps up to its terrace)
     else if (part.structure === 'stone-steps') o.height = U.clamp(part.floorHeight || 2, 0.3, 12);
+    // a stone lantern (a shrine's or a garden's: tōrō), to the tip of its finial
+    else if (part.structure === 'stone-lantern') o.height = U.clamp(part.floorHeight || 2, 0.8, 4);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';

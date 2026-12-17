@@ -5713,6 +5713,21 @@
       }
     }
   }
+  // A stone lantern (structure 'stone-lantern', rural Japan phase 8: a tōrō): a hexagonal base, a
+  // round post, a platform, the firebox with an opening front and back, a wide hexagonal cap curling
+  // up a little at its edge, and the jewel finial; its height to the finial's tip.
+  function stoneLanternGeo(geo, r, fp, z0, k) {
+    const F = frameOf(fp), c = F.c, S = Math.max(0.8, r.height) / 2.2, rot = Math.atan2(F.u[1], F.u[0]) + Math.PI / 6;
+    const dk = shadeRgb(k, 0.85), lk = shadeRgb(k, 1.06), hole = col(0x1e1c1a);
+    const Z = (f) => z0 + f * S;
+    lathe(geo, c[0], c[1], [[Z(0) - 0.1, 0.36 * S], [Z(0.12), 0.36 * S], [Z(0.2), 0.28 * S], [Z(0.2), 0.001]], 6, dk, rot); // the base
+    lathe(geo, c[0], c[1], [[Z(0.2), 0.12 * S], [Z(0.95), 0.11 * S]], 10, k); // the post
+    lathe(geo, c[0], c[1], [[Z(0.95), 0.18 * S], [Z(1.02), 0.3 * S], [Z(1.12), 0.3 * S], [Z(1.12), 0.001]], 6, lk, rot); // the platform
+    lathe(geo, c[0], c[1], [[Z(1.12), 0.2 * S], [Z(1.55), 0.2 * S]], 6, k, rot); // the firebox
+    for (const sg of [-1, 1]) { const p = frAt(F, 0, sg * 0.175 * S); geo.box(p[0], Z(1.33), -p[1], 0.07 * S, 0.1 * S, 0.012, F.ang, hole); } // its openings
+    lathe(geo, c[0], c[1], [[Z(1.55), 0.4 * S], [Z(1.6), 0.44 * S], [Z(1.66), 0.4 * S], [Z(1.92), 0.08 * S], [Z(1.92), 0.001]], 6, dk, rot); // the cap
+    lathe(geo, c[0], c[1], [[Z(1.92), 0.06 * S], [Z(2.02), 0.1 * S], [Z(2.12), 0.08 * S], [Z(2.2), 0.001]], 8, k); // the finial
+  }
   // A fire-watch ladder (structure 'fire-ladder', rural Japan phase 7: a hinomi-yagura): four steel
   // legs leaning in to a small platform with a rail, braced in X between girts, a ladder up its
   // front, a little pyramid hat over the platform with the alarm bell hung under it. Its walls'
@@ -6111,7 +6126,7 @@
   V3.roomPane = (id, k) => (roomPanes.get(id) || {})[k] || null;
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
-  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
+  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps', 'stone-lantern']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -6166,6 +6181,7 @@
       else if (r.structure === 'yubatake') yubatakeGeo(g2, r1, fp1, base, b.seed | 0);
       else if (r.structure === 'fire-ladder') fireLadderGeo(g2, r1, fp1, base, wallCol);
       else if (r.structure === 'stone-steps') stoneStepsGeo(g2, r1, fp1, base, wallCol);
+      else if (r.structure === 'stone-lantern') stoneLanternGeo(g2, r1, fp1, base, wallCol);
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];

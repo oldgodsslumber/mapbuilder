@@ -558,7 +558,8 @@
     }),
     // A village shrine up stone steps: a torii at the foot, a flight of stone steps up to a stone
     // terrace, the oratory and the small main hall behind it on the terrace under green copper roofs
-    // (true size). (Stone lanterns and guardian dogs: the close level, phase 8.)
+    // (true size), a stone lantern either side of the foot of the steps. (Guardian dogs: the close
+    // level.)
     Object.assign({}, base, {
       id: 'd-rj-village-shrine', name: 'Village shrine up stone steps', buildingType: 'landmark',
       footprint: rect(-8, 4, 8, 20), frontSide: 0, floors: 1, floorHeight: 2.4, roof: 'flat', roofMaterial: 'standing-seam-metal', setback: 6,
@@ -568,6 +569,7 @@
         { id: 'ds-rj-vs-hall', name: 'Main hall', on: 'main', footprint: rect(-2.6, 13, 2.6, 17.5), floors: 1, floorHeight: 3.2, roof: 'gable', wallMaterial: 'jp-cedar-board', wallColor: '#7a5a3e', trimColor: '#3a2e24', roofColor: '#5f8a72', windowStyle: 'jp-lattice', facadeRules: [0, 1, 2, 3].map((side) => ({ side, windows: false })) },
         { id: 'ds-rj-vs-torii', name: 'Torii', on: '', footprint: rect(-4, -8.2, 4, -7.8), floors: 1, floorHeight: 5.2, roof: 'flat', structure: 'torii', wallColor: '#c8402a', roofColor: '#2a2a2a', facadeRules: [] },
         { id: 'ds-rj-vs-steps', name: 'Stone steps', on: '', footprint: rect(-1.8, -6, 1.8, 4), floors: 1, floorHeight: 2.4, roof: 'flat', structure: 'stone-steps', wallMaterial: 'stone', wallColor: '#9a948a', facadeRules: [] },
+        ...[-1, 1].map((s) => ({ id: 'ds-rj-vs-lantern' + (s < 0 ? 'w' : 'e'), name: 'Stone lantern', on: '', footprint: rect(s * 3 - 0.35, -6.6, s * 3 + 0.35, -5.9), floors: 1, floorHeight: 2.1, roof: 'flat', structure: 'stone-lantern', wallMaterial: 'stone', wallColor: '#9a968c', facadeRules: [] })),
       ],
     }),
     // A gassho village house: one great farmhouse under a steep thatched gable, its attic floors lit

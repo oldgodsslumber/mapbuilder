@@ -1104,10 +1104,15 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   ground-floor street window, rails, a tie and stiles. A town house (`type.hisashi`) has no
   ground-floor front windows, only its door: there the middle level lays a dark wood panel across
   the ground floor either side of the door, and the close level stands the lattice over it.
+- Stone lanterns: a new part structure `stone-lantern` (hexagonal base, round post, platform,
+  firebox with its openings, wide hexagonal cap, jewel finial; at the middle level, since it is
+  geometry of its own and not a roof). The village shrine type sets a pair either side of the
+  approach between its torii and hall where there is 3.2 m or more (buildings.js shrineTorii); the
+  `d-rj-village-shrine` landmark has a pair at the foot of its steps again.
 - **Still to do from the Better GFX list:** tin over thatch, kura,
   paddies and rice tufts, gangi, snow base and snow stops, the snow shed, onsen balconies and gas
   lamps, port tetrapods and nets, the station's canopy brackets and benches, the landmarks' close
-  versions (keep, shrine lanterns and dogs, gassho gable boards, hot-water troughs, ladder, the
+  versions (keep, the shrine's guardian dogs, gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).
 
 ## Not in this plan

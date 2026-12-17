@@ -125,10 +125,10 @@ const sp = await W((TREES) => {
 console.log('species', JSON.stringify(sp));
 const holy = await W(() => {
   const D = MB.doc, sh = D.list('buildings').filter((b) => b.buildingType === 'jp-shrine-small' && b.resolved), tp = D.list('buildings').filter((b) => b.buildingType === 'jp-temple' && b.resolved);
-  return { shrines: sh.length, torii: sh.filter((b) => (b.resolved.sections || []).some((sc) => sc.structure === 'torii')).length, temples: tp.length, gates: tp.filter((b) => b.resolved.gatehouse).length, steeples: sh.concat(tp).filter((b) => (b.resolved.features || []).includes('steeple')).length };
+  return { shrines: sh.length, torii: sh.filter((b) => (b.resolved.sections || []).some((sc) => sc.structure === 'torii')).length, lanterns: sh.filter((b) => (b.resolved.sections || []).filter((sc) => sc.structure === 'stone-lantern').length === 2).length, temples: tp.length, gates: tp.filter((b) => b.resolved.gatehouse).length, steeples: sh.concat(tp).filter((b) => (b.resolved.features || []).includes('steeple')).length };
 });
 console.log('holy', JSON.stringify(holy));
-check('the village shrine stands behind its torii, the temple behind its gate, no steeples', holy.shrines > 0 && holy.torii === holy.shrines && holy.temples > 0 && holy.gates >= 1 && !holy.steeples, holy);
+check('the village shrine stands behind its torii (stone lanterns on the approach where there is room), the temple behind its gate, no steeples', holy.shrines > 0 && holy.torii === holy.shrines && holy.lanterns >= 1 && holy.temples > 0 && holy.gates >= 1 && !holy.steeples, holy);
 
 await W(() => MB.view3d.setMode('full'));
 for (let i = 0; i < 80; i++) { await sleep(400); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
