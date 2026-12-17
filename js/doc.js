@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 103;
+  const VERSION = 104;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,12 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 103 -> 104: the Ryukyu village's community hall also builds in the medium office zone (the
+    // village office stood alone there)
+    103(w) {
+      const lib = w.styleLibrary, t = lib && (lib.buildingTypes || []).find((x) => x.id === 'okv-community-hall');
+      if (t && Array.isArray(t.fills) && !t.fills.some((f) => f.biome === 'oki-village' && f.use === 'office' && f.density === 'medium')) t.fills.push({ use: 'office', density: 'medium', w: 1, biome: 'oki-village' });
     },
     // 102 -> 103: the rural Japan local line's stations have one platform (a single track, no
     // passing loop yet: RURAL_JAPAN_PACKS_PLAN.md phase 6)

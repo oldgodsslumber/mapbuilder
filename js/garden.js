@@ -953,11 +953,12 @@
       // on the west side of the main house, beside it where the side yard is wide enough, else in
       // the west corner out back; it dodges the windbreak's trunks
       if (type.kitchenHouse && MB.buildings.rng(b.seed, 'toora')() < type.kitchenHouse) {
-        const o0 = world(0, 0), o1 = world(1, 0), west = o1[0] - o0[0] < 0 ? 1 : -1, w = 3.4, d = 4.2, h = 2.5;
+        // (a smaller one, a little nearer the house, where the yard behind is shallow: a tile house's)
+        const small = yv1 - be.v1 < 8, o0 = world(0, 0), o1 = world(1, 0), west = o1[0] - o0[0] < 0 ? 1 : -1, w = small ? 3.0 : 3.4, d = small ? 3.4 : 4.2, h = 2.5, gap = small ? 0.9 : 1.2;
         const fits = (su, sv) => sv - d / 2 > be.v0 && [[su - w / 2, sv - d / 2], [su + w / 2, sv - d / 2], [su + w / 2, sv + d / 2], [su - w / 2, sv + d / 2]].every(([cu, cv]) => inLot(cu, cv) && !inHouse(cu, cv)) && free(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 0.4, sv + d / 2 + 0.4) && !trees.some((q) => q[0] > su - w / 2 - 1.5 && q[0] < su + w / 2 + 1.5 && q[1] > sv - d / 2 - 1.5 && q[1] < sv + d / 2 + 1.5);
         const cands = [];
         for (let k = 0; k <= 6; k++) cands.push([west > 0 ? be.u1 + 0.7 + w / 2 + k * 0.4 : be.u0 - 0.7 - w / 2 - k * 0.4, (be.v0 + be.v1) / 2 + 0.5]);
-        for (let k = 0; k <= 8; k++) for (const dv of [0, 0.8, 1.6]) cands.push([west > 0 ? yu1 - w / 2 - 0.3 - k * 0.5 : yu0 + w / 2 + 0.3 + k * 0.5, be.v1 + 1.2 + d / 2 + dv]);
+        for (let k = 0; k <= 14; k++) for (const dv of [0, 0.8, 1.6]) cands.push([west > 0 ? yu1 - w / 2 - 0.3 - k * 0.5 : yu0 + w / 2 + 0.3 + k * 0.5, be.v1 + gap + d / 2 + dv]); // (in from the west corner as far as the house's middle)
         const at2 = cands.find(([su, sv]) => fits(su, sv));
         if (at2) {
           props.push({ t: 'toora', u: at2[0], v: at2[1], w, d, h });
