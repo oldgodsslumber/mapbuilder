@@ -4760,6 +4760,32 @@
             triTo(P3(rgt, z0), P3(ro, zd), P3(back, za + 0.08), shadeRgb(wallCol, 0.8), SIDE);
           }
         }
+        if (roofFeat.includes('karahafu') && len > 3) {
+          // a karahafu: the eave halfway along each long slope swept up into a bell-curved hood,
+          // the plaster filling the arch under it, a dark bargeboard following the curve
+          const w = Math.min(len * 0.34, span * 0.7), h = Math.min(rise * 0.3, w * 0.3), mE = lerp2(e0, e1, 0.5), s0 = 0.05, z0 = zE + (rise * s0) / (span / 2), o = 0.32, N = 12;
+          const bell = (k) => Math.pow(Math.cos((Math.min(1, Math.abs((2 * k) / w)) * Math.PI) / 2), 1.6), zc = (k) => z0 + h * bell(k), za = z0 + h;
+          const board = col(0x2e2a26), hood = shadeRgb(roofCol, 1.25);
+          for (const [A0, A1] of [[L0, L1], [R0, R1]]) {
+            const mS = lerp2(A0, A1, 0.5), nl = Math.hypot(mS[0] - mE[0], mS[1] - mE[1]) || 1, n = [(mS[0] - mE[0]) / nl, (mS[1] - mE[1]) / nl];
+            const at = (s, k) => [mS[0] - n[0] * s + ax[0] * k, mS[1] - n[1] * s + ax[1] * k], s1 = Math.min(span / 2 - 0.05, ((za + 0.1 - zE) / rise) * (span / 2));
+            const OUT = [n[0], 0, -n[1]], back = P3(at(s1, 0), za + 0.1);
+            const F = (k) => P3(at(s0 - o, k * (1 + o / w)), zc(k) + 0.08 - o * 0.35 * (1 - bell(k)));
+            for (let i = 0; i < N; i++) {
+              const ka = -w / 2 + (w * i) / N, kb = -w / 2 + (w * (i + 1)) / N;
+              // the plaster in the arch, down to the slope
+              triTo(P3(at(s0, ka), z0), P3(at(s0, kb), z0), P3(at(s0, kb), zc(kb)), wallCol, OUT);
+              triTo(P3(at(s0, ka), z0), P3(at(s0, kb), zc(kb)), P3(at(s0, ka), zc(ka)), wallCol, OUT);
+              // the hood, top and underside, back into the slope
+              triTo(F(ka), F(kb), back, hood, UP);
+              triTo(F(ka), F(kb), back, shadeRgb(roofCol, 0.6), [0, -1, 0]);
+              // the bargeboard along its front edge
+              const fa = F(ka), fb = F(kb), da = [fa[0], fa[1] - 0.2, fa[2]], db = [fb[0], fb[1] - 0.2, fb[2]];
+              triTo(fa, fb, db, board, OUT);
+              triTo(fa, db, da, board, OUT);
+            }
+          }
+        }
         if (roofFeat.includes('shachi')) {
           const hf = U.clamp(span * 0.13, 0.5, 1.4), gold = col(0xd4a838), w3p = (p) => w3(p[0], p[1], p[2]);
           for (const [g, sg] of [[g0, 1], [g1, -1]]) {

@@ -88,12 +88,19 @@ for (const [id, d, nm, p] of [['d-rj-castle-keep', 60, 'castle-close', -8], ['d-
   await settle();
   await shot('landmark-rj-' + nm + '.png');
 }
-// the keep's top: chidori gables and shachi
+// the keep's top: chidori gables, the karahafu and shachi
 {
   const g = placed.list.find((x) => x.id === 'd-rj-castle-keep');
   await W(([x, y, yaw]) => { MB.view3d.lookAt(x - 4, y, 26, yaw, -6); MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + 15 })); }, [g.at[0], g.at[1], (Math.atan2(-g.fd[0], -g.fd[1]) * 180) / Math.PI + 35]);
   await settle();
   await shot('landmark-rj-castle-top.png');
+}
+// the karahafu on the second tier, close and raking
+{
+  const g = placed.list.find((x) => x.id === 'd-rj-castle-keep');
+  await W(([x, y, yaw]) => { MB.view3d.lookAt(x - 4, y, 17, yaw, -8); MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + 13 })); }, [g.at[0], g.at[1], (Math.atan2(-g.fd[0], -g.fd[1]) * 180) / Math.PI + 40]);
+  await settle();
+  await shot('landmark-rj-castle-karahafu.png');
 }
 // the guardian dogs, from the head of the steps
 {

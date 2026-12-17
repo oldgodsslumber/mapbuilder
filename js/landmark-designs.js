@@ -544,7 +544,7 @@
     // the country's, copied from none.
     // A castle keep on its stone base: a battered dressed-stone base 7.5 m high, a three-tier keep of
     // white plaster under tile hip-and-gable roofs stepping in as they rise, a small two-storey turret
-    // at its side (about 70% of a small surviving keep), chidori gables on the lower tiers'
+    // at its side (about 70% of a small surviving keep), chidori gables on the first tier's long slopes, a karahafu (curved gable) on the second's
     // long slopes and gold shachi on the top ridge. Draw the moat with the water tools.
     Object.assign({}, base, {
       id: 'd-rj-castle-keep', name: 'Castle keep on its stone base', buildingType: 'landmark',
@@ -552,7 +552,7 @@
       structure: 'ishigaki', wallMaterial: 'stone', wallColor: '#a49e92', facadeRules: [],
       sections: [
         { id: 'ds-rj-ck-1', name: 'Keep, first tier', on: 'main', footprint: rect(-12, -8, 4, 8), floors: 1, floorHeight: 4.6, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', features: ['chidori'], facadeRules: [] },
-        { id: 'ds-rj-ck-2', name: 'Keep, second tier', on: 'ds-rj-ck-1', footprint: rect(-10, -6, 2, 6), floors: 1, floorHeight: 4, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', features: ['chidori'], facadeRules: [] },
+        { id: 'ds-rj-ck-2', name: 'Keep, second tier', on: 'ds-rj-ck-1', footprint: rect(-10, -6, 2, 6), floors: 1, floorHeight: 4, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', features: ['karahafu'], facadeRules: [] },
         { id: 'ds-rj-ck-3', name: 'Keep, top tier', on: 'ds-rj-ck-2', footprint: rect(-8, -4, 0, 4), floors: 1, floorHeight: 3.8, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', features: ['shachi'], facadeRules: [] },
         { id: 'ds-rj-ck-turret', name: 'Turret', on: 'main', footprint: rect(6.5, -6, 13, 1), floors: 1, floorHeight: 4.2, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
       ],

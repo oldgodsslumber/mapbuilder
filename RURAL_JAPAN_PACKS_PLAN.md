@@ -1107,7 +1107,11 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   `firePond`, `yardRoom: [7, 10]`; a kura a design asks for tries the back corners, further in, the middle, then beside the house, as the yard trees allow; yard.js isHome, garden.js prop `firepond`). Fixed on the way:
   `B.freeLot` (a design placed on open ground) made the lot the outline plus 2 m, so a design
   with a big setback stood past the back of its own lot; the lot now keeps the setback in front.
-- **Not done:** karahafu on the keep; the shrine snapping to a footpath up its steps (`B.archSpot`); tetrapods
+- Karahafu (later, the same night): roof feature `karahafu` (view3d.js, the irimoya branch beside
+  chidori): the eave halfway along each long slope swept up into a bell-curved hood, plaster in the
+  arch under it, a dark bargeboard along the curve, the hood's ends running down into the slope.
+  The keep's second tier carries it in place of chidori. Shot `landmark-rj-castle-karahafu`.
+- **Not done:** the shrine snapping to a footpath up its steps (`B.archSpot`); tetrapods
   round the breakwater (the port pack's props are placed by the town, not by a design); the rice
   terraces viewpoint.
 
