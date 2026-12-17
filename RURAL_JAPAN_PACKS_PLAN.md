@@ -1120,9 +1120,11 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   the design to face down the path and sets it back so its furthest-out section, the torii, stands
   at the path's end. Old maps keep their own copy of the design (without the flag). Shot
   `landmark-rj-shrine-path`.
-- **Not done:** tetrapods
-  round the breakwater (the port pack's props are placed by the town, not by a design); the rice
-  terraces viewpoint.
+- Tetrapods round the breakwater lighthouse (the same night): structure `tetrapods` (view3d.js
+  `tetrapodsGeo`), a bank of four-legged blocks piled along the part, a ground row and a row in
+  its gaps on top; the breakwater design has a 4 m bank down each side. Shot
+  `landmark-rj-breakwater-tetrapods`.
+- **Not done:** the rice terraces viewpoint.
 
 **Phase 8, Better GFX, first part (save 101, 2026-12-17).** Test tests/rj-close.mjs; shots
 `gfx-rj-*`.

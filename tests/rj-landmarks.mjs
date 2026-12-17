@@ -110,6 +110,13 @@ for (const [id, d, nm, p] of [['d-rj-castle-keep', 60, 'castle-close', -8], ['d-
   await settle();
   await shot('landmark-rj-castle-karahafu.png');
 }
+// the tetrapods along the breakwater, low and raking
+{
+  const g = placed.list.find((x) => x.id === 'd-rj-breakwater-light');
+  await W(([x, y, yaw]) => MB.view3d.lookAt(x, y, 16, yaw, -10), [g.at[0], g.at[1], (Math.atan2(-g.fd[0], -g.fd[1]) * 180) / Math.PI + 70]);
+  await settle();
+  await shot('landmark-rj-breakwater-tetrapods.png');
+}
 // up the footpath to the shrine, straight on
 {
   const g = placed.list.find((x) => x.id === 'd-rj-village-shrine');

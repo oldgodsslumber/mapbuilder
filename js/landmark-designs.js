@@ -622,6 +622,7 @@
       wallMaterial: 'concrete', wallColor: '#b8b4aa', facadeRules: [0, 1, 2, 3].map((side) => ({ side, windows: false })),
       sections: [
         { id: 'ds-rj-bl-light', name: 'Lighthouse', on: 'main', footprint: rect(-1.8, -1.8, 1.8, 1.8), floors: 1, floorHeight: 12, roof: 'flat', structure: 'lighthouse', wallMaterial: 'stucco', wallColor: '#c63a2e', facadeRules: [] },
+        ...[-1, 1].map((s) => ({ id: 'ds-rj-bl-tetra' + (s < 0 ? 'w' : 'e'), name: 'Tetrapods', on: '', footprint: s < 0 ? rect(-7.6, -2, -3.6, 26) : rect(3.6, -2, 7.6, 26), floors: 1, floorHeight: 2, roof: 'flat', structure: 'tetrapods', wallMaterial: 'concrete', wallColor: '#a8a49a', facadeRules: [] })),
       ],
     }),
   ];

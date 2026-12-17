@@ -5839,6 +5839,29 @@
     lathe(geo, c[0], c[1], [[Z(1.55), 0.4 * S], [Z(1.6), 0.44 * S], [Z(1.66), 0.4 * S], [Z(1.92), 0.08 * S], [Z(1.92), 0.001]], 6, dk, rot); // the cap
     lathe(geo, c[0], c[1], [[Z(1.92), 0.06 * S], [Z(2.02), 0.1 * S], [Z(2.12), 0.08 * S], [Z(2.2), 0.001]], 8, k); // the finial
   }
+  // A bank of tetrapods (structure 'tetrapods'): four-legged concrete blocks piled along the part's
+  // length, a row on the ground and a row resting in the gaps on top where the part is wide and tall
+  // enough; each block's size from the part's height (2 m: blocks 2 m across). Its walls' colour.
+  function tetrapodsGeo(geo, r, fp, z0, k, seed) {
+    const F = frameOf(fp), H = U.clamp(r.height || 2, 1, 4), rr = H / 2, sp = rr * 1.75, rng = U.mulberry32(seed | 0);
+    const legs = [[0, 0, 1], [0.943, 0, -0.333], [-0.471, 0.816, -0.333], [-0.471, -0.816, -0.333]];
+    const one = (a, b, z, t) => {
+      const c = frAt(F, a, b), ct = Math.cos(t), st2 = Math.sin(t), K = shadeRgb(k, 0.9 + rng() * 0.16);
+      for (const [lx, ly, lz] of legs) {
+        const rx = lx * ct - ly * st2, ry = lx * st2 + ly * ct, L = rr * 1.02;
+        strut(geo, [c[0], c[1], z + rr], [c[0] + rx * L, c[1] + ry * L, z + rr + lz * L], rr * 0.34, rr * 0.2, 6, shadeRgb(K, 0.94 + (lx + ly > 0 ? 0.06 : 0)));
+      }
+      geo.box(c[0], z + rr, -c[1], rr * 0.3, rr * 0.3, rr * 0.3, F.ang + t, K);
+    };
+    const rows = Math.max(1, Math.floor((F.W * 2) / sp)), n = Math.max(1, Math.floor((F.L * 2) / sp));
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+      const a = -F.L + sp * (i + 0.5) + (j % 2 ? sp * 0.25 : 0), b = rows > 1 ? U.clamp(-F.W + sp * (j + 0.5), -F.W + rr * 1.05, F.W - rr * 1.05) : 0; // (legs kept inside the part)
+      if (a > F.L - rr * 0.8) continue;
+      one(a, b, z0 - rr * 0.15, rng() * 6.283);
+    }
+    // (the top row, in the gaps between the ground row's blocks)
+    if (rows >= 1 && n > 1) for (let i = 0; i < n - 1; i++) one(-F.L + sp * (i + 1), (rng() - 0.5) * Math.max(0, F.W - rr) , z0 + rr * 0.8, rng() * 6.283);
+  }
   // A guardian dog (structure 'komainu', rural Japan phase 8): a stepped square pedestal and a
   // seated lion-dog on it facing the building's front (the approach): haunches, a chest leaning
   // up, straight front legs, a heavy mane round the head, a blunt muzzle, ears and a flame of a
@@ -6274,7 +6297,7 @@
   V3.roomPane = (id, k) => (roomPanes.get(id) || {})[k] || null;
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
-  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps', 'stone-lantern', 'komainu']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
+  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps', 'stone-lantern', 'komainu', 'tetrapods']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -6331,6 +6354,7 @@
       else if (r.structure === 'stone-steps') stoneStepsGeo(g2, r1, fp1, base, wallCol);
       else if (r.structure === 'stone-lantern') stoneLanternGeo(g2, r1, fp1, base, wallCol);
       else if (r.structure === 'komainu') komainuGeo(g2, r1, fp1, base, wallCol, (b.seed | 0) + Math.round(fp1[0][0] * 7));
+      else if (r.structure === 'tetrapods') tetrapodsGeo(g2, r1, fp1, base, wallCol, (b.seed | 0) + Math.round(fp1[0][0] * 7));
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
