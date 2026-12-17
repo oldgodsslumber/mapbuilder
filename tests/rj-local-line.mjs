@@ -56,6 +56,8 @@ const rl = await W((segId) => {
 console.log('line', JSON.stringify(rl));
 check('a rural line: one narrow-gauge track on sleepers, no overhead wire, no line fence', rl.spec.tracks === 1 && rl.spec.gauge === 1.067 && rl.spec.sleepers && !rl.spec.overhead && !rl.spec.fence && rl.portals === 0 && rl.fences === 0, rl.spec);
 check('two-car diesel railcars', rl.trains.length >= 1 && rl.trains.every((x) => x.style === 'jp-dmu' && x.cars === 2), rl.trains);
+const ex = await W((segId) => { const o = MB.exporter.railBuild(MB.rail.seg(segId)); return { car: o.car, canopy: o.platformCanopy, tracks: o.tracks && o.tracks.count }; }, segId);
+check('the export names the railcar and the canopy colour (WORLD_FORMAT_V1.md, save v101)', ex.car === 'jp-dmu' && ex.canopy === '#5e6b62' && ex.tracks === 1, ex);
 check('Japanese level crossings', rl.crossings.length === 2 && rl.crossings.every((c) => c === 'jp'), rl.crossings);
 check("the platforms are as long as the two-car train, no longer", rl.half >= 20 && rl.half <= 30, rl.half);
 check('a wooden country station at the platform end, one storey, its floor at the platform', rl.building && rl.building.type === 'rj-station-wood' && rl.bld && rl.bld.type === 'rj-station-wood' && rl.bld.floors === 1 && rl.bld.found > 0.5 && rl.bld.found < 1.5, rl);

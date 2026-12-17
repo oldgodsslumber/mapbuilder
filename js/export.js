@@ -137,6 +137,13 @@
     if (sp.tracks === 1 && !sp.overhead && !sp.sleepers && sp.gauge === 1.435) return {};
     const o = { tracks: { count: sp.tracks, gauge: sp.gauge, offsets: Rail.trackOffsets(sp).map(r2) }, bedHalfWidth: r2(Rail.bedHalf(s, sp)), sleepers: sp.sleepers };
     if (sp.overhead) o.overhead = { style: sp.overhead, contactHeight: 5.1, portals: Rail.portals(s, sp).map((p) => ({ at: [r2(p.x), r2(p.y)], z: r2(p.z), normal: [r2(p.nx), r2(p.ny)], mastOffset: r2(p.mast) })) };
+    // the pack's train (a car style the 3D view draws: Tokyo's commuter cars, the rural diesel
+    // railcar 'jp-dmu') and its platform canopies' colour when the pack sets one (save v101)
+    if (s.railType === 'commuter' && s.grade !== 'street') {
+      const g = Rail.geo(s), mid = G.polyAt(g.poly, g.cum, g.len / 2), tr = Rail.transitAt(mid.x, mid.y);
+      if (tr && tr.commuter) o.car = tr.commuter;
+    }
+    if (sp.canopy) o.platformCanopy = sp.canopy;
     return o;
   };
   // The 3D view as a .glb. include: {ground, water, roads, rail, buildings, windows, trees} (false leaves one out)
