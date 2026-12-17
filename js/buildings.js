@@ -2206,6 +2206,8 @@
       // (type.odds.smokestack: a works that burns nothing, a Tokyo laundry, says 0)
       if (fr() < (type.odds && type.odds.smokestack != null ? type.odds.smokestack : 0.75)) feats.push('smokestack');
     }
+    // a ridge ventilator along a pitched roof (odds.ridgeVent: rural Japan's tea factory; its own roll)
+    if (type.odds && type.odds.ridgeVent && !B.flatRoof(roof) && B.rng(seed, 'ridge-vent')() < type.odds.ridgeVent) feats.push('ridge-vent');
     // (and a works that isn't a factory may burn something too: a Tokyo bathhouse's boiler stack)
     if (ch !== 'factory' && type.odds && type.odds.smokestack > 0 && fr() < type.odds.smokestack) feats.push('smokestack');
     else if (ch === 'school') feats.push('entrance-canopy');

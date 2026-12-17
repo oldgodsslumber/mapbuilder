@@ -6917,6 +6917,12 @@
       if (r.features.includes('shisa')) ridgeShisa(geo, b, r, roofPoly, peak);
       if (r.features.includes('roof-tank')) groundTank(geo, b, r, fp);
     }
+    // a ridge ventilator (a tea factory's): a louvred box along the middle of the ridge under a low
+    // gabled cap in the roof's colour
+    if (r.features.includes('ridge-vent') && !b._sec && r.ridge && !B.flatRoof(r.roof) && typeof peak === 'number' && peak > top + 0.6) {
+      ridgeVent(geo, r, top, peak, roofCol);
+      peak += 0.45 + 0.8 * 0.5;
+    }
     if (r.features.includes('smokestack') && !b._sec) {
       // a stack rising from near the back corner of the works, banded near the top
       const fi = frontWallOf(fp, r.frontDir);
@@ -10628,6 +10634,23 @@
     cityRec({ k: 'shisa', x, y, z, fd, s, col: k });
   }
   // A shisa up on a pitched roof (feature 'shisa' on tile): on the ridge's middle, facing the front.
+  function ridgeVent(geo, r, top, peak, roofK) {
+    const [a, q] = r.ridge, L = Math.hypot(q[0] - a[0], q[1] - a[1]);
+    if (L < 4) return;
+    const tx = (q[0] - a[0]) / L, ty = (q[1] - a[1]) / L, nx = -ty, ny = tx, ang = Math.atan2(-ty, tx);
+    const s = (peak - top) / Math.max(1, (r.roofSpan || 8) / 2), hl = L * 0.36, cx = (a[0] + q[0]) / 2, cy = (a[1] + q[1]) / 2;
+    const hw = 0.55, zb = peak - hw * s - 0.06, zt = peak + 0.45, ew = 0.85, zr = zt + ew * 0.5;
+    const louvre = col(0x55595c), slat = col(0x8a8e90);
+    geo.box(cx, (zb + zt) / 2, -cy, hl, (zt - zb) / 2, hw, ang, louvre);
+    for (const sd of [-1, 1]) for (const z of [0.12, 0.27]) geo.box(cx + nx * sd * (hw + 0.01), peak + z, -(cy + ny * sd * (hw + 0.01)), hl - 0.05, 0.025, 0.02, ang, slat);
+    // the cap: two slopes from its ridge down past the louvres, closed at each end
+    const P = (u, o, z) => w3(cx + tx * u + nx * o, cy + ty * u + ny * o, z), o3 = w3(cx, cy, zt + 0.1), e = hl + 0.15;
+    for (const sd of [-1, 1]) { geo.outTri(P(-e, 0, zr), P(e, 0, zr), P(e, sd * ew, zt), roofK, o3); geo.outTri(P(-e, 0, zr), P(e, sd * ew, zt), P(-e, sd * ew, zt), roofK, o3); }
+    for (const u of [-e, e]) { geo.outTri(P(u, -ew, zt), P(u, ew, zt), P(u, 0, zr), shadeRgb(roofK, 0.85), o3); }
+    // (the cap's underside, seen from the ground)
+    geo.outTri(P(-e, -ew, zt), P(e, -ew, zt), P(e, ew, zt), shadeRgb(roofK, 0.6), w3(cx, cy, zt + 1));
+    geo.outTri(P(-e, -ew, zt), P(e, ew, zt), P(-e, ew, zt), shadeRgb(roofK, 0.6), w3(cx, cy, zt + 1));
+  }
   function ridgeShisa(geo, b, r, roofPoly, peak) {
     const c = r.ridge ? [(r.ridge[0][0] + r.ridge[1][0]) / 2, (r.ridge[0][1] + r.ridge[1][1]) / 2] : P.centroid(roofPoly);
     shisaGeo(geo, c[0], c[1], peak - 0.05, r.frontDir && (r.frontDir[0] || r.frontDir[1]) ? r.frontDir : [0, 1], 0.5, B.rng(b.seed, 'shisa'));

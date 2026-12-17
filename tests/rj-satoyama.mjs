@@ -187,6 +187,21 @@ if (await focus('rjs-headman', 40, -30, -20)) await shot('satoyama-headman.png')
 if (await focus('rjs-tin-cottage', 24, -28, 25)) await shot('satoyama-tin.png');
 if (await focus('rjs-paddy-farm', 90, -28, 20)) await shot('satoyama-paddies.png');
 if (await focus('rjs-rice-silo', 70, -22, 30)) await shot('satoyama-silo.png');
+// the tea factory (save 108): a ridge ventilator on every one (built on a lot of its own if the
+// zones made none)
+const tf = await W(() => {
+  const D = MB.doc, B = MB.buildings;
+  if (!D.list('buildings').some((x) => x.buildingType === 'rjs-tea-factory')) D.transact('tea-factory', () => {
+    MB.roads.addRoad({ kind: 'free', x: 900, y: -900 }, { kind: 'free', x: 1000, y: -900 }, null, 'jp-street');
+    const lot = { id: D.uid('lot', 'lots'), polygon: [[930, -892], [962, -892], [962, -866], [930, -866]], front: [[930, -892], [962, -892]] };
+    D.add('lots', lot);
+    B.create(lot, 'rjs-tea-factory', true);
+  });
+  const bs = D.list('buildings').filter((x) => x.buildingType === 'rjs-tea-factory' && x.resolved);
+  return { n: bs.length, vents: bs.filter((b) => b.resolved.features.includes('ridge-vent')).length, stacks: bs.filter((b) => b.resolved.features.includes('smokestack')).length };
+});
+check('the tea factory carries a ridge ventilator', tf.n >= 1 && tf.vents === tf.n, tf);
+if (await focus('rjs-tea-factory', 36, -34, -50)) await shot('satoyama-tea-factory.png');
 if (await focus('jp-shrine-small', 30, -22, 15)) await shot('satoyama-shrine.png');
 if (await focus('jp-temple', 44, -28, -15)) await shot('satoyama-temple.png');
 await W(() => MB.view3d.lookAt(-140, 820, 220, 200, -30));

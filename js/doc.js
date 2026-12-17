@@ -238,7 +238,7 @@
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
     },
     // 107 -> 108: Satoyama's hillside tea farm (rjs-tea-farm: tea hedge rows along the contour,
-    // frost fans)
+    // frost fans) and tea factory (rjs-tea-factory: a ridge ventilator)
     107(w) {
       fillZones(w, ['rj-satoyama']);
     },
