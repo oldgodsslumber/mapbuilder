@@ -7190,16 +7190,17 @@
           const casinoName = type.id === 'lvs-downtown-casino' ? CASINO_FRONT_NAMES[Math.floor(B.rng(b.seed, 'marquee')() * CASINO_FRONT_NAMES.length)] : null;
           cityRec({ k: 'roofsign', x: sx, y: sy, z: zr + 1.9, w: sw2 * 2 - 0.9, t: [tx, ty], n: [nx, ny], name: casinoName || 'HOTEL', ink: col(B.brand(b)) });
         }
-        if (F('pump-canopy')) {
-          // out by the road: a flat roof on four posts over two pump islands
-          const out = 6.5, hw = Math.min(Math.max(len * 0.5, 5), 7), hd = 3, zc = z0 + 4.6;
-          const cx = mx + nx * out, cy = my + ny * out, g0 = meshGroundAt(cx, cy) + 0.05;
+        const gc = F('pump-canopy') ? gasCanopy(b, r, fp, type) : null;
+        if (gc) {
+          // out by the road: a flat roof on four posts over two pump islands (a town station's
+          // beside the shop over its forecourt, one island if it is narrow: gasCanopy)
+          const { hw, hd, cx, cy, islands } = gc, zc = z0 + 4.6, g0 = meshGroundAt(cx, cy) + 0.05;
           geo.box(cx, zc, -cy, hw, 0.28, hd, ang, col(0xe9e6de));
           geo.box(cx, zc - 0.05, -cy, hw + 0.04, 0.1, hd + 0.04, ang, col(0xb5352b));
           for (const sx of [-1, 1]) for (const sy of [-1, 1]) geo.box(cx + tx * sx * (hw - 0.6) + nx * sy * (hd - 0.9), (g0 + zc) / 2, -(cy + ty * sx * (hw - 0.6) + ny * sy * (hd - 0.9)), 0.14, (zc - g0) / 2, 0.14, ang, col(0xd8d6d0));
-          for (const sx of [-1, 1]) {
+          for (const sx of islands === 1 ? [0] : [-1, 1]) {
             const ix = cx + tx * sx * hw * 0.45, iy = cy + ty * sx * hw * 0.45;
-            geo.box(ix, g0 + 0.08, -iy, 0.5, 0.08, 1.9, ang, col(0x9a9a96));
+            geo.box(ix, g0 + 0.08, -iy, 0.5, 0.08, Math.min(1.9, hd - 0.9), ang, col(0x9a9a96));
             if (JP_GAS.has(type.id)) {
               // a Japanese station's hanging dispensers: each a white box hung from the canopy on a
               // short stem, its hose dropping to a nozzle within reach, a low bollard at the island's ends
@@ -10634,6 +10635,28 @@
     cityRec({ k: 'shisa', x, y, z, fd, s, col: k });
   }
   // A shisa up on a pitched roof (feature 'shisa' on tile): on the ridge's middle, facing the front.
+  // Where a petrol station's pump canopy stands: {cx, cy, hw (along the street), hd (back from it),
+  // islands, t, n}; a highway station's 6.5 m out in front of the shop's middle, two islands; a town
+  // station's (SIDE_GAS) beside the shop on the side with more of the lot, over the forecourt from
+  // 1 m inside the lot's front to the shop's back, one island when it is under 11 m wide. null
+  // where there is no room (a town station's forecourt under 7 m).
+  function gasCanopy(b, r, fp, type) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return null;
+    const a = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1;
+    const tx = (q[0] - a[0]) / len, ty = (q[1] - a[1]) / len, nx = r.frontDir[0], ny = r.frontDir[1], mx = (a[0] + q[0]) / 2, my = (a[1] + q[1]) / 2;
+    if (!SIDE_GAS.has(type.id)) { const hw = Math.min(Math.max(len * 0.5, 5), 7); return { hw, hd: 3, cx: mx + nx * 6.5, cy: my + ny * 6.5, islands: 2, t: [tx, ty], n: [nx, ny] }; }
+    const lot = D.get('lots', b.lot);
+    if (!lot) return null;
+    let t0 = 0, t1 = 0, front = 0, back = 0;
+    for (const p of lot.polygon) { const dt = (p[0] - mx) * tx + (p[1] - my) * ty, dn = (p[0] - mx) * nx + (p[1] - my) * ny; t0 = Math.min(t0, dt); t1 = Math.max(t1, dt); front = Math.max(front, dn); }
+    for (const p of fp) back = Math.min(back, (p[0] - mx) * nx + (p[1] - my) * ny);
+    const sd = t1 - len / 2 >= -t0 - len / 2 ? 1 : -1, room = (sd > 0 ? t1 : -t0) - len / 2 - 1.2;
+    if (room < 7) return null;
+    const hw = Math.min(7, room / 2), hd = Math.max(3, (front - 1 - back) / 2), off = len / 2 + 0.8 + hw, out = (front - 1 + back) / 2;
+    return { hw, hd, cx: mx + tx * sd * off + nx * out, cy: my + ty * sd * off + ny * out, islands: hw * 2 >= 11 ? 2 : 1, t: [tx, ty], n: [nx, ny] };
+  }
+  V3.gasCanopy = (b) => { const r = b && b.resolved, fp = r && r.footprint; return fp && r.features.includes('pump-canopy') ? gasCanopy(b, r, fp, B.type(b.buildingType)) : null; };
   function ridgeVent(geo, r, top, peak, roofK) {
     const [a, q] = r.ridge, L = Math.hypot(q[0] - a[0], q[1] - a[1]);
     if (L < 4) return;
@@ -11049,7 +11072,10 @@
   // its front wall at the top floor's line, on a stretch of wall clear of windows and away from the
   // door, sloping down over the court to a lorry's height on one steel leg
   const ICE_PLANTS = new Set(['rjp-ice-plant']);
-  const JP_GAS = new Set(['jp-roadside-gas']); // (a Japanese petrol station's dispensers hang from its canopy)
+  const JP_GAS = new Set(['jp-roadside-gas', 'jp-town-gas']); // (a Japanese petrol station's dispensers hang from its canopy)
+  // a town station's canopy stands beside the shop over its forecourt (the type's driveway strip),
+  // not out in front of it: V3.gasCanopy
+  const SIDE_GAS = new Set(['jp-town-gas']);
   function iceChute(geo, b, r, fp, z0, fh, wins, winStart) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;

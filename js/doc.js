@@ -238,9 +238,10 @@
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
     },
     // 107 -> 108: Satoyama's hillside tea farm (rjs-tea-farm: tea hedge rows along the contour,
-    // frost fans) and tea factory (rjs-tea-factory: a ridge ventilator)
+    // frost fans) and tea factory (rjs-tea-factory: a ridge ventilator); the town petrol station
+    // (jp-town-gas, on a double lot) in Satoyama's and the ports' shops
     107(w) {
-      fillZones(w, ['rj-satoyama']);
+      fillZones(w, ['rj-satoyama', 'rj-port']);
     },
     // 106 -> 107: the shared konbini recycled into the old town's modern streets (commercial
     // medium) and the onsen towns' (commercial low)

@@ -202,6 +202,34 @@ const tf = await W(() => {
 });
 check('the tea factory carries a ridge ventilator', tf.n >= 1 && tf.vents === tf.n, tf);
 if (await focus('rjs-tea-factory', 36, -34, -50)) await shot('satoyama-tea-factory.png');
+// the town petrol station (jp-town-gas, on a double lot): its canopy beside the shop over the
+// forecourt, inside the lot, clear of the shop and of the yard's signs and props
+const gas = await W(() => {
+  const D = MB.doc, B = MB.buildings, G = MB.geom;
+  let b = D.list('buildings').find((x) => x.buildingType === 'jp-town-gas');
+  const made = !b;
+  if (!b) {
+    D.transact('town-gas', () => {
+      MB.roads.addRoad({ kind: 'free', x: 900, y: -1000 }, { kind: 'free', x: 1000, y: -1000 }, null, 'jp-street');
+      const lot = { id: D.uid('lot', 'lots'), big: true, polygon: [[930, -992], [958, -992], [958, -972], [930, -972]], front: [[930, -992], [958, -992]] };
+      D.add('lots', lot);
+      B.create(lot, 'jp-town-gas', true);
+    });
+    b = D.list('buildings').find((x) => x.buildingType === 'jp-town-gas');
+  }
+  const C = b && MB.view3d.gasCanopy(b);
+  if (!C) return { made, canopy: false, w: b && D.get('lots', b.lot).polygon };
+  const lot = D.get('lots', b.lot), P = (u, v) => [C.cx + C.t[0] * u + C.n[0] * v, C.cy + C.t[1] * u + C.n[1] * v];
+  const rect = [P(-C.hw, -C.hd), P(C.hw, -C.hd), P(C.hw, C.hd), P(-C.hw, C.hd)];
+  const inLot = rect.every((p) => G.pointInPoly(lot.polygon, p[0], p[1]));
+  const fp = b.resolved.footprint, clearShop = !fp.some((p) => G.pointInPoly(rect, p[0], p[1])) && !rect.some((p) => G.pointInPoly(fp, p[0], p[1]));
+  const y = MB.furniture.yard(b), inside = [];
+  for (const o of [...((y && y.props) || []), ...((y && y.signs) || [])]) { const q = y.world(o.u, o.v); if (G.pointInPoly(rect, q[0], q[1])) inside.push(o.t); }
+  return { made, canopy: true, islands: C.islands, hw: +C.hw.toFixed(2), hd: +C.hd.toFixed(2), inLot, clearShop, inside, at: [C.cx, C.cy], n: C.n };
+});
+console.log('town gas', JSON.stringify(gas));
+check('the town petrol station: its canopy beside the shop over the forecourt, in the lot, nothing of the yard under it', gas.canopy && gas.inLot && gas.clearShop && gas.inside.length === 0 && gas.islands >= 1, gas);
+if (await focus('jp-town-gas', 26, -24, 30)) await shot('satoyama-town-gas.png');
 if (await focus('jp-shrine-small', 30, -22, 15)) await shot('satoyama-shrine.png');
 if (await focus('jp-temple', 44, -28, -15)) await shot('satoyama-temple.png');
 await W(() => MB.view3d.lookAt(-140, 820, 220, 200, -30));

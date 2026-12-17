@@ -958,6 +958,14 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   feature `ridge-vent`, a louvred box along the middle of the ridge under a low gabled cap in the
   roof's colour (view3d.js `ridgeVent`), and most have the slim dryer flue (`odds.smokestack`).
   Test tests/rj-satoyama.mjs; shot `satoyama-tea-factory`.
+  And the town petrol station, `jp-town-gas` (save 108, Satoyama commercial/low:0.8 and the
+  ports' commercial/low:0.5, `bigLot`: a double lot is wide but no deeper, 28 x 20 m in Satoyama,
+  16 x 16 m in a port): a small shop to one side, its forecourt down the other (the type's 14 m
+  driveway strip) under the pump canopy beside the shop (view3d.js `SIDE_GAS`, `gasCanopy`, shared
+  with the tests as `V3.gasCanopy`): from 1 m inside the lot's front to the shop's back, two islands
+  where the strip is 11 m or more, one where it is narrower, none under 7 m; the hanging
+  dispensers as the roadside station's. Test tests/rj-satoyama.mjs (canopy in the lot, clear of the
+  shop and the yard); shot `satoyama-town-gas`.
   Like the terraces the rows lie on the block's axes, so on a diagonal fall they only roughly
   follow the contour. The same night a terraced paddy stopped being deeper than its step
   (`Math.ceil` where it was rounded, so no riser tops about 1.1 m by much).
@@ -1219,7 +1227,8 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   the store, the port and Satoyama the konbini.
 - **Not done:** the petrol station recycled outside the roadside pack (it wants a lot of about
   26 x 34 m: the other packs' commercial lots are 14-24 m deep, so it would be squeezed off its
-  forecourt; it needs a double-lot rule first, like the konbini's `bigLot`), famires and pachinko
+  forecourt; it needs a double-lot rule first, like the konbini's `bigLot`; built later as the
+  town petrol station, below), famires and pachinko
   only build where the commercial medium zone cuts a double lot. Found in review, everywhere: trees (yard, pad and
   street) were not kept clear of utility poles and their wires. Fixed later the same night:
   treegen.js `offPoles` (a 40 m grid of furniture.js polesOn's poles and wire spans) shrinks a

@@ -166,11 +166,12 @@ if (tea && tea.c) {
 const mig108 = await W(() => {
   const w = MB.doc.newWorld('old');
   w.version = 107;
-  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => t.id !== 'rjs-tea-farm');
-  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), t = m.styleLibrary.buildingTypes.find((x) => x.id === 'rjs-tea-farm');
-  return { version: m.version, has: !!t, crop: t && t.crop, fills: t ? t.fills.map((f) => f.biome + ' ' + f.use + '/' + f.density) : [] };
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !['rjs-tea-farm', 'rjs-tea-factory', 'jp-town-gas'].includes(t.id));
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), T = (id) => m.styleLibrary.buildingTypes.find((x) => x.id === id), fl = (t) => (t ? t.fills.map((f) => f.biome + ' ' + f.use + '/' + f.density) : []);
+  const t = T('rjs-tea-farm');
+  return { version: m.version, has: !!t, crop: t && t.crop, fills: fl(t), factory: fl(T('rjs-tea-factory')), gas: fl(T('jp-town-gas')) };
 });
-check('an older map gets the tea farm in Satoyama\'s farm zones (107 -> 108)', mig108.version >= 108 && mig108.has && mig108.crop === 'tea' && mig108.fills.includes('rj-satoyama industrial/low'), mig108);
+check('an older map gets the tea farm and factory in Satoyama, the town petrol station in Satoyama and the ports (107 -> 108)', mig108.version >= 108 && mig108.has && mig108.crop === 'tea' && mig108.fills.includes('rj-satoyama industrial/low') && mig108.factory.includes('rj-satoyama industrial/medium') && mig108.gas.includes('rj-satoyama commercial/low') && mig108.gas.includes('rj-port commercial/low'), mig108);
 const a = await clashAudit(page);
 check('nothing drawn passes through anything else', clashOk(a), clashBad(a));
 check('no console errors', t.errors.length === 0, t.errors.slice(0, 3));
