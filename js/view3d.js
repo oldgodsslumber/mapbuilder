@@ -2009,6 +2009,7 @@
     roadKeep = keptRoads;
     V3.stats.roadsReused = reused;
     function oneRoad(si, seg, geo, tubeGeo, lampGeo) {
+      channelRec.delete(seg.id);
       const t = R.type(seg), d = R.dims(seg, t), tp = R.taper(seg);
       let fr = frames(Tn.roadProfile(seg));
       joinEnds(fr, seg);
@@ -2207,6 +2208,55 @@
         for (const sgn of [1, -1]) {
           const o = sh + sgn * d.travel / 2;
           strip(geo, pf, tp ? (f) => o + sgn * f.dr - 0.07 : o - 0.07, tp ? (f) => o + sgn * f.dr + 0.07 : o + 0.07, pz, white, keep(o, false));
+        }
+      }
+      // Castle & Post Towns' streets and the satoyama's lanes (CHANNEL_PACKS, the plan's
+      // biome.channels): a water channel set in the shoulder down one side, outside the edge line,
+      // granite coping and dark water in the old town, plain concrete in the farm country; a flat
+      // stone slab bridges it at each door on that side. The side is the one the pack's own lots
+      // front, or a seeded one.
+      if (t.shoulder >= 0.45 && !lowDetail && MB.zones && MB.zones.streetPack) {
+        const chp = MB.zones.streetPack(seg.id), ck = CHANNEL_PACKS[chp];
+        const zs = ck ? D.list('zones').filter((z) => z.segment === seg.id && z.use !== 'industrial') : [];
+        if (zs.length) {
+          const sides = [1, -1].filter((sg) => MB.zones.streetPack(seg.id, sg) === chp);
+          const sgn = sides.length === 1 ? sides[0] : (seg.id.charCodeAt(seg.id.length - 1) & 1 ? 1 : -1);
+          const i0 = d.travel / 2 + 0.1, i1 = d.roadway / 2 - 0.03, cw = 0.07, top = lift + 0.07, cope = col(ck.cope), water = col(ck.water);
+          const O = (o) => sh + sgn * o, S = (a, b) => (sgn > 0 ? [O(a), O(b)] : [O(b), O(a)]), kp = keep(O(i1), false);
+          strip(geo, pf, ...S(i0, i0 + cw), top, cope, kp);
+          strip(geo, pf, ...S(i1 - cw, i1), top, cope, kp);
+          strip(geo, pf, ...S(i0 + cw, i1 - cw), lift + 0.006, water, kp);
+          for (const o of [i0, i0 + cw, i1 - cw, i1]) side(geo, pf, O(o), lift - 0.02, top, cope, kp);
+          caps(geo, pf, ...S(i0, i1), lift - 0.02, top, cope, kp);
+          const e = ownAt(O(i1), false), slab = col(ck.slab), lotSet = new Set(zs.map((z) => z.id));
+          let nSlab = 0, at = null;
+          const mouthsHere = (MB.furniture && MB.furniture.mouthsOn ? MB.furniture.mouthsOn(seg.id) : []).filter((m) => m.side === sgn);
+          for (const lot of D.list('lots')) {
+            if (!lotSet.has(lot.zone)) continue;
+            const b = B.onLot(lot.id);
+            if (!b) continue;
+            for (const dr of V3.doors(b)) {
+              let best = null, bd = Infinity;
+              for (const f of pf) { const q = (dr.x - f.x) ** 2 + (dr.y - f.y) ** 2; if (q < bd) (bd = q), (best = f); }
+              if (!best || best.s < e[0] + 0.6 || best.s > e[1] - 0.6 || mouthsHere.some((m) => best.s > m.s0 - 0.8 && best.s < m.s1 + 0.8)) continue;
+              const off = (dr.x - best.x) * best.nx + (dr.y - best.y) * best.ny - sh;
+              if (Math.sign(off) !== sgn || Math.abs(off) > d.roadway / 2 + 3 || dr.nx * best.nx * sgn + dr.ny * best.ny * sgn > -0.7) continue; // (a door facing this street, on the channel's side)
+              const oc = O((i0 + i1) / 2), tx = best.ny, ty = -best.nx;
+              geo.box(best.x + best.nx * oc, best.z + top + 0.03, -(best.y + best.ny * oc), 0.42, 0.03, (i1 - i0) / 2 + 0.02, Math.atan2(-ty, tx), slab);
+              if (!nSlab++) at = [best.x + best.nx * oc, best.y + best.ny * oc, best.nx * sgn, best.ny * sgn];
+            }
+          }
+          // (and a wide slab, or a run of them, wherever a drive, a farm gateway or a lot's entrance
+          // crosses it: F.mouthsOn)
+          for (const m of mouthsHere) {
+            const s0 = Math.max(e[0] + 0.3, m.s0 - 0.3), s1 = Math.min(e[1] - 0.3, m.s1 + 0.3);
+            for (let q = s0; q < s1 - 0.1; q += 2.4) {
+              const q1 = Math.min(s1, q + 2.4), f = frameAt(fr, (q + q1) / 2), oc = O((i0 + i1) / 2), tx = f.ny, ty = -f.nx;
+              geo.box(f.x + f.nx * oc, f.z + top + 0.03, -(f.y + f.ny * oc), (q1 - q) / 2 - 0.01, 0.03, (i1 - i0) / 2 + 0.02, Math.atan2(-ty, tx), slab);
+              if (!nSlab++) at = [f.x + f.nx * oc, f.y + f.ny * oc, f.nx * sgn, f.ny * sgn];
+            }
+          }
+          channelRec.set(seg.id, { side: sgn, slabs: nSlab, pack: chp, at });
         }
       }
       // kerbside parking: a line along parallel spaces, a line between slanted or perpendicular ones
@@ -10171,6 +10221,10 @@
       cityRec({ k: 'gaslantern', x: c[0], y: c[1], z, t: [F.tx, F.ty], n: [F.nx, F.ny] });
     }
   }
+  // the regional packs whose streets carry a water channel in the shoulder (roads: CHANNEL_PACKS)
+  const channelRec = new Map(); // (segment id -> {side, slabs, pack}: the channels drawn, for V3.channels)
+  V3.channels = () => [...channelRec].map(([id, c]) => Object.assign({ id }, c));
+  const CHANNEL_PACKS = { 'rj-oldtown': { cope: 0x9a968c, water: 0x3a4a4e, slab: 0x8e8a80 }, 'rj-satoyama': { cope: 0xaaa9a2, water: 0x405048, slab: 0xa09e96 } };
   const NOREN = [0x24344a, 0x24344a, 0x5a3a26, 0x8a2a20, 0x2a2620, 0xe8e0cc];
   function shitamachiFront(geo, b, r, fp, wins, from, z0, zG) {
     const feats = r.features, noren = feats.includes('noren'), chochin = feats.includes('chochin'), pots = feats.includes('roji-pots');
@@ -12444,6 +12498,13 @@
     }
     return 3;
   }
+  // How far a point on a front is from the nearest roadway's edge (a sidewalk counts as room),
+  // at least 0.3 m; Infinity with no road near.
+  function streetRoom(x, y) {
+    const hit = R.hitSegment(x, y, 25, true);
+    if (!hit) return Infinity;
+    return Math.max(0.3, Math.hypot(x - hit.x, y - hit.y) - R.dims(hit.seg).roadway / 2 - 0.05);
+  }
   function liftedDoors(geo, b, wins, from, zG, z0, lift) {
     // a door a porch stands at needs no steps of its own; a designed section's porch covers all
     const porch = b._porch;
@@ -12473,7 +12534,8 @@
       // (a row house built to the sidewalk, under half a metre out, keeps its full flight on to the
       // sidewalk, as a city's front steps come down)
       let land = 0.55, tr = tread;
-      const room0 = roomOut(b, w.x, w.y, w.nx, w.ny, hw), room = room0 < 0.5 ? Infinity : room0;
+      // (...but never out on to the roadway: a lane with no sidewalk leaves only the strip before it)
+      const room0 = roomOut(b, w.x, w.y, w.nx, w.ny, hw), room = room0 < 0.5 ? streetRoom(w.x, w.y) : room0;
       if (land + tr * n > room) land = Math.max(0.15, room - tr * n);
       if (land + tr * n > room) tr = Math.max(0.22, (room - land) / n);
       if (land + tr * n > room) n = Math.max(1, Math.floor((room - land) / tr));

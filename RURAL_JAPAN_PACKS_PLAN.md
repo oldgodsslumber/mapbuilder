@@ -965,9 +965,22 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   the roji pots keep clear of it, `bucketSpan`; `V3.facadeOf(b).street`). The lanes leave half
   a metre between the wall and the roadway (`frontSpot`, shared with the onsen bun steamer).
   Test tests/rj-oldtown.mjs; shot `oldtown-fire-buckets`.
+- Water channels (2026-12-17, no save version; the plan's `biome.channels`, built as a pack-id
+  table in view3d.js, `CHANNEL_PACKS`, so no pack default changes): on a street with a shoulder of
+  0.45 m or more (`jp-lane`) fronted by Castle & Post Towns or Satoyama lots (not industrial), a
+  water channel is set in the shoulder down one side, outside the edge line: granite coping and
+  dark water in the old town, plain concrete in the farm villages. The side is the one the pack's
+  own lots front (`streetPack(seg, side)`), or a seeded one. A flat stone slab bridges it at each
+  door facing the street on that side, and a run of slabs wherever a drive, farm gateway or lot
+  entrance crosses (furniture.js `F.mouthsOn`). `V3.channels()` lists them for the tests. Tests
+  tests/rj-oldtown.mjs, tests/rj-satoyama.mjs; shots `oldtown-channel`, `satoyama-channel`.
+  Found doing it: a house built flush to a lane with no sidewalk ran its door steps out over the
+  shoulder and the edge line on to the road (liftedDoors kept the full flight wherever the lot left
+  under half a metre, meant for a city's row houses stepping down on to a sidewalk); the flight is
+  now held to the room before the roadway's edge (`streetRoom`), a sidewalk counting as room.
 - **Not done:** `type.lowUpper` as a real lower storey (the mushiko and pent roof carry the look),
-  `type.overhang` (dashi-bari), `biome.channels`, the castle keep and moat (phase 7
-  landmarks).
+  `type.overhang` (dashi-bari), the castle keep and moat (phase 7 landmarks); paddy water channels
+  along the field edges (the channels follow the streets only).
 
 **Phase 3, Snow Country (save 95, 2026-12-17).** `rj-snow`, filed Japan > Nationwide.
 - Types (24 own + 13 recycled): `rjy-gassho`, `rjy-farmhouse`, `rjy-raised-house`,

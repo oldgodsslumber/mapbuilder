@@ -137,6 +137,9 @@ const fac = await W(() => {
 });
 console.log('mushiko', JSON.stringify(fac));
 check('the machiya have mushiko across their low upper floors', fac.mushiko >= fac.n * 0.7, fac);
+const chans = await W(() => ({ list: MB.view3d.channels(), lanes: MB.doc.list('roads.segments').filter((sg) => MB.roads.type(sg).shoulder >= 0.45 && MB.zones.streetPack(sg.id) === 'rj-oldtown' && MB.doc.list('zones').some((z) => z.segment === sg.id && z.use !== 'industrial')).length }));
+console.log('channels', JSON.stringify(chans));
+check('a stone water channel down one side of the old-town lanes, bridged at the doors', chans.lanes === 0 || (chans.list.filter((c) => c.pack === 'rj-oldtown').length === chans.lanes && chans.list.some((c) => c.slabs > 0)), chans);
 check('fire buckets stacked against some of the old fronts, not most', fac.front < 6 || (fac.buckets >= 1 && fac.buckets <= fac.front * 0.5), fac);
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
@@ -162,6 +165,16 @@ if (await focus('rjo-brewer', 16, -10, 30)) await shot('oldtown-brewer.png');
 if (await focus('rjo-samurai-house', 36, -28, 20)) await shot('oldtown-samurai.png');
 if (await focus('rjo-post-inn', 28, -28, -30)) await shot('oldtown-inn.png');
 if (await focus('rjo-kura-museum', 30, -20, 20)) await shot('oldtown-museum.png');
+{
+  // a water channel with its slab bridges
+  const g = await W(() => { const c = MB.view3d.channels().filter((q) => q.slabs > 0)[0]; return c ? c.at : null; });
+  if (g) {
+    await W(([x, y, nx, ny]) => MB.view3d.lookAt(x, y, 7, Math.atan2(ny, -nx) * 180 / Math.PI - 15, -24), g);
+    for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+    await sleep(900);
+    await shot('oldtown-channel.png');
+  }
+}
 {
   // a stack of fire buckets
   const g = await W(() => { for (const b of MB.doc.list('buildings')) { const q = ((MB.view3d.facadeOf(b) || {}).street || []).find((x) => x.k === 'fire-buckets'); if (q) return [q.x, q.y, b.resolved.frontDir]; } return null; });

@@ -136,6 +136,9 @@ await W(() => MB.view3d.setHour(14));
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.trees > 30 && clash.props > 30 && clashOk(clash), clashBad(clash));
+const chans = await W(() => ({ list: MB.view3d.channels().filter((c) => c.pack === 'rj-satoyama'), lanes: MB.doc.list('roads.segments').filter((sg) => MB.roads.type(sg).shoulder >= 0.45 && MB.zones.streetPack(sg.id) === 'rj-satoyama' && MB.doc.list('zones').some((z) => z.segment === sg.id && z.use !== 'industrial')).length }));
+console.log('channels', JSON.stringify(chans));
+check('a concrete irrigation channel down one side of the village lanes, bridged at the farm gateways', chans.list.length === chans.lanes && (chans.lanes === 0 || chans.list.some((c) => c.slabs > 0)), chans);
 const focus = async (type, dist, pitch, turn = 25) => {
   const c = await W(({ type }) => {
     const bs = MB.doc.list('buildings').filter((x) => x.buildingType === type && x.resolved && x.resolved.footprint);
@@ -151,6 +154,16 @@ const focus = async (type, dist, pitch, turn = 25) => {
   await sleep(900);
   return true;
 };
+{
+  // a channel bridged at a farm gateway
+  const g = await W(() => { const c = MB.view3d.channels().filter((q) => q.pack === 'rj-satoyama' && q.slabs > 0)[0]; return c ? c.at : null; });
+  if (g) {
+    await W(([x, y, nx, ny]) => MB.view3d.lookAt(x, y, 8, Math.atan2(ny, -nx) * 180 / Math.PI - 15, -26), g);
+    for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+    await sleep(900);
+    await shot('satoyama-channel.png');
+  }
+}
 if (await focus('rjs-minka', 34, -32, 30)) await shot('satoyama-minka.png');
 if (await focus('rjs-headman', 40, -30, -20)) await shot('satoyama-headman.png');
 if (await focus('rjs-tin-cottage', 24, -28, 25)) await shot('satoyama-tin.png');
