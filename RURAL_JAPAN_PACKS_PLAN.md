@@ -978,8 +978,16 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   shoulder and the edge line on to the road (liftedDoors kept the full flight wherever the lot left
   under half a metre, meant for a city's row houses stepping down on to a sidewalk); the flight is
   now held to the room before the roadway's edge (`streetRoom`), a sidewalk counting as room.
-- **Not done:** `type.lowUpper` as a real lower storey (the mushiko and pent roof carry the look),
-  `type.overhang` (dashi-bari), the castle keep and moat (phase 7 landmarks); paddy water channels
+- Dashi-bari (2026-12-17, no save version; built as a type-id table in view3d.js, `OVERHANG`
+  (`rjo-post-inn`: 0.45 m), not a new type key, so no type default changes): a post-town inn's
+  upper floor oversails the street: its front wall stands 0.45 m forward (drawn with the same
+  wall material), the upper windows move out on to it, a sill beam forms its underside and the
+  ends of the floor beams show under it every 1.8 m or so; the pent roof is left off, and the
+  eaves deepen to 0.85 m to cover it. The footprint, lot and yard are unchanged (it is the
+  ground floor's outline). `V3.facadeOf(b).street` lists `dashi-bari`. Test tests/rj-oldtown.mjs;
+  shot `oldtown-inn-close` (eye height in the lane).
+- **Not done:** `type.lowUpper` as a real lower storey (the mushiko and pent roof carry the look);
+  paddy water channels
   along the field edges (the channels follow the streets only).
 
 **Phase 3, Snow Country (save 95, 2026-12-17).** `rj-snow`, filed Japan > Nationwide.
@@ -1129,8 +1137,7 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   woven lid, a wisp of steam (view3d.js `bunSteamer`, `BUN_SHOPS`; `facadeRec.steam` entries with
   `bun: true`). The lanes leave half a metre between the wall and the roadway, so it is compact
   and hugs the wall. Test tests/rj-onsen.mjs; shot `onsen-bun-steamer`.
-- **Not done:** the hot-water field (phase 7
-  landmark), stone-paved lanes and buried cables in the core, the close level's animated steam.
+- **Not done:** stone-paved lanes and buried cables in the core, the close level's animated steam.
 
 **Phase 5b, Regional Roadside Town (save 98, 2026-12-17).** `rj-roadside`, filed Japan > Nationwide.
 - Types (23 own + 14 recycled): `rjr-new-house`, `rjr-show-house`, `rjr-siding-house`,

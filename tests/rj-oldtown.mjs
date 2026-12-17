@@ -126,20 +126,27 @@ const fac = await W(() => {
   const D = MB.doc, V = MB.view3d, mach = D.list('buildings').filter((b) => ['rjo-machiya-shop', 'rjo-machiya-house'].includes(b.buildingType) && b.resolved);
   let mushiko = 0;
   for (const b of mach) { const f = V.facadeOf ? V.facadeOf(b) : null; if (f && (f.wins || []).filter((w) => w.w > 1.2 && w.h < 0.75).length >= 2) mushiko++; }
-  let buckets = 0, front = 0;
+  let buckets = 0, front = 0, inns = 0, oversail = 0;
+  for (const b of D.list('buildings')) {
+    if (b.buildingType !== 'rjo-post-inn' || !b.resolved || b.resolved.floors < 2) continue;
+    inns++;
+    const f = V.facadeOf ? V.facadeOf(b) : null;
+    if (f && (f.street || []).some((q) => q.k === 'dashi-bari')) oversail++;
+  }
   for (const b of D.list('buildings')) {
     if (!/^rjo-(machiya-shop|machiya-house|kura-shop|post-inn)$/.test(b.buildingType) || !b.resolved) continue;
     front++;
     const f = V.facadeOf ? V.facadeOf(b) : null;
     if (f && (f.street || []).some((q) => q.k === 'fire-buckets')) buckets++;
   }
-  return { n: mach.length, mushiko, front, buckets };
+  return { n: mach.length, mushiko, front, buckets, inns, oversail };
 });
 console.log('mushiko', JSON.stringify(fac));
 check('the machiya have mushiko across their low upper floors', fac.mushiko >= fac.n * 0.7, fac);
 const chans = await W(() => ({ list: MB.view3d.channels(), lanes: MB.doc.list('roads.segments').filter((sg) => MB.roads.type(sg).shoulder >= 0.45 && MB.zones.streetPack(sg.id) === 'rj-oldtown' && MB.doc.list('zones').some((z) => z.segment === sg.id && z.use !== 'industrial')).length }));
 console.log('channels', JSON.stringify(chans));
 check('a stone water channel down one side of the old-town lanes, bridged at the doors', chans.lanes === 0 || (chans.list.filter((c) => c.pack === 'rj-oldtown').length === chans.lanes && chans.list.some((c) => c.slabs > 0)), chans);
+check("the post-town inns' upper floors oversail the street on beam ends (dashi-bari)", fac.inns === 0 || fac.oversail === fac.inns, fac);
 check('fire buckets stacked against some of the old fronts, not most', fac.front < 6 || (fac.buckets >= 1 && fac.buckets <= fac.front * 0.5), fac);
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
@@ -164,6 +171,24 @@ if (await focus('rjo-kura-shop', 30, -30, -30)) await shot('oldtown-kura.png');
 if (await focus('rjo-brewer', 16, -10, 30)) await shot('oldtown-brewer.png');
 if (await focus('rjo-samurai-house', 36, -28, 20)) await shot('oldtown-samurai.png');
 if (await focus('rjo-post-inn', 28, -28, -30)) await shot('oldtown-inn.png');
+{
+  // from the street, looking up under an inn's oversail
+  const g = await W(() => {
+    const bs = MB.doc.list('buildings').filter((b) => b.buildingType === 'rjo-post-inn' && b.resolved && b.resolved.floors >= 2 && !/kayabuki/.test(b.resolved.roofMaterial || ''));
+    const b = bs[Math.floor(bs.length / 3)];
+    if (!b) return null;
+    const fp = b.resolved.footprint, f = b.resolved.frontDir, cx = fp.reduce((s, p) => s + p[0], 0) / fp.length, cy = fp.reduce((s, p) => s + p[1], 0) / fp.length;
+    let d = 0;
+    for (const p of fp) d = Math.max(d, (p[0] - cx) * f[0] + (p[1] - cy) * f[1]);
+    return [cx + f[0] * (d + 0.3), cy + f[1] * (d + 0.3), f];
+  });
+  if (g) {
+    await W(([x, y, f]) => MB.view3d.setCamera({ x, y, z: MB.terrain.groundAt(x, y) + 2.6, yaw: Math.atan2(-f[0], -f[1]) * 180 / Math.PI + 48, pitch: 14, dist: 4.4 }), g); // (eye height in the lane, looking up)
+    for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+    await sleep(900);
+    await shot('oldtown-inn-close.png');
+  }
+}
 if (await focus('rjo-kura-museum', 30, -20, 20)) await shot('oldtown-museum.png');
 {
   // a water channel with its slab bridges

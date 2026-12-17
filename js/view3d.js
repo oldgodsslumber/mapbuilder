@@ -6729,7 +6729,7 @@
     const tinOver = /metal/.test(r.roofMaterial || '') && !b._sec && (!!type.tinThatch || ((type.roofPitch || 1) >= 1.25 && !!type.deepEaves));
     roofCtx = lowDetail ? null : {
       ro: type.deepEaves ? 0.45 : null, // (a deep-eaved house's gable ends: half a metre out, its eaves 0.8 m; real Craftsman, 24-36 in. eaves, rakes less)
-      outline3: roofPoly.map((q) => [q[0], -q[1]]), trim, o: type.deepEaves ? (DEEP_HIP_RE.test(type.id) ? 1.1 : 0.8) : fk === 'industrial' ? 0.18 : U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.035, 0.3, 0.55),
+      outline3: roofPoly.map((q) => [q[0], -q[1]]), trim, o: OVERHANG[type.id] && !b._sec ? OVERHANG[type.id] + 0.4 : type.deepEaves ? (DEEP_HIP_RE.test(type.id) ? 1.1 : 0.8) : fk === 'industrial' ? 0.18 : U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.035, 0.3, 0.55),
       skin: { row: sidingRow, base: lastPart.base, fh },
       // a kawara roof's faces as built (eave, high, high, eave; map points), for js/close-city.js
       faces: (/kawara|ryukyu|kayabuki/.test(r.roofMaterial || '') || tinOver) && fk !== 'industrial' ? [] : null, // (and a thatch's: its ridge bundle and moss; tin over thatch: its corrugations)
@@ -7745,7 +7745,32 @@
         // ground floor (type.hisashi), and the firewalls (udatsu) rising past the eaves at each end
         // of the front, plastered, a tile cap on top (type.udatsu: the share that have them)
         if (lower && role === 'front' && !lowDetail && !b._sec && part.floors >= 2) {
-          if (type.hisashi) hisashi(len / 2, len - 0.3, part.base + fh - 0.05);
+          if (type.hisashi && !OVERHANG[type.id]) hisashi(len / 2, len - 0.3, part.base + fh - 0.05);
+          // a post-town inn's upper floor oversails the street on beam ends (dashi-bari, OVERHANG:
+          // metres out): its front wall stands forward, its windows with it, a sill beam under it and
+          // the ends of the floor beams showing below; the eaves deepen to cover it (roof `o`)
+          if (OVERHANG[type.id]) {
+            const D = OVERHANG[type.id], zb = part.base + fh, zt = part.base + part.floors * fh, ang = Math.atan2(-ty, tx);
+            const e = [a[0] + tx * len, a[1] + ty * len], skin = [e, a, [a[0] + nx * D, a[1] + ny * D], [e[0] + nx * D, e[1] + ny * D]];
+            walls(geo, skin, zb, zt, wallCol, { row: sidingRow, base: zb, floors: Math.max(1, part.floors - 1), fh });
+            const mc = [a[0] + tx * (len / 2) + nx * (D / 2), a[1] + ty * (len / 2) + ny * (D / 2)];
+            geo.box(mc[0], zb - 0.06, -mc[1], len / 2, 0.075, D / 2, ang, trim); // the sill beam: the oversail's underside
+            const nb = Math.max(2, Math.round(len / 1.8));
+            for (let k = 0; k < nb; k++) {
+              const u = 0.25 + ((len - 0.5) * k) / (nb - 1), c = [a[0] + tx * u + nx * ((D + 0.12) / 2), a[1] + ty * u + ny * ((D + 0.12) / 2)];
+              geo.box(c[0], zb - 0.2, -c[1], 0.07, 0.08, (D + 0.12) / 2, ang, shadeRgb(trim, 0.85)); // a beam end
+            }
+            // (the upper floors' windows move out on to it)
+            for (let k = winStart; k < wins.length; k++) {
+              const w = wins[k];
+              if (w.nx * nx + w.ny * ny < 0.99 || w.z - w.h / 2 < zb - 0.05) continue;
+              const ou = (w.x - a[0]) * tx + (w.y - a[1]) * ty, od = (w.x - a[0]) * nx + (w.y - a[1]) * ny;
+              if (ou < -0.05 || ou > len + 0.05 || Math.abs(od) > 0.1) continue;
+              w.x += nx * D;
+              w.y += ny * D;
+            }
+            if (facadeRec) facadeRec.street.push({ k: 'dashi-bari', d: D, len });
+          }
           // a sake brewer's sugi ball (type.sakabayashi): a ball of cedar sprigs hung from a bracket
           // beside the door, under the pent roof: green when the new sake is pressed, browning after
           if (type.sakabayashi && mainDoor) {
@@ -10222,6 +10247,8 @@
     }
   }
   // the regional packs whose streets carry a water channel in the shoulder (roads: CHANNEL_PACKS)
+  // the types whose upper floor oversails the street on beam ends (dashi-bari), metres out
+  const OVERHANG = { 'rjo-post-inn': 0.45 };
   const channelRec = new Map(); // (segment id -> {side, slabs, pack}: the channels drawn, for V3.channels)
   V3.channels = () => [...channelRec].map(([id, c]) => Object.assign({ id }, c));
   const CHANNEL_PACKS = { 'rj-oldtown': { cope: 0x9a968c, water: 0x3a4a4e, slab: 0x8e8a80 }, 'rj-satoyama': { cope: 0xaaa9a2, water: 0x405048, slab: 0xa09e96 } };
