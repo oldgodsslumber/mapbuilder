@@ -1319,8 +1319,13 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   level), square columns every 5 m on the valley side with haunches, cross beams, a deep beam
   along the valley edge, a lamp under the roof every other bay; run to the nodes so two sheds
   meet in a bend. Migration 101. Test tests/rj-snowshed.mjs. (A snow shed over the railway: built
-  later, see phase 6.) **Not done:** each segment picks its hill side on its own (a long shed over changing ground could
-  switch sides at a node); the outer corner of a sharp bend leaves a small wedge open.
+  later, see phase 6.) Later the same night: the hill side is decided once for a whole run of shed joined
+  end to end (view3d.js `shedHill`: the ground 20 m either side all along every segment of the run,
+  each segment's direction followed through the nodes), so a long shed never swaps its hill wall
+  at a node; and the wedge a bend left open on its outer side is filled (the slab, the valley edge
+  beam and the hill wall carried across on straight chords between the two ends; road and rail
+  sheds alike). The test's road is now drawn as one road through shared nodes (its pieces had each
+  started a node of their own). Test tests/rj-snowshed.mjs; shot `rj-snowshed-bend`.
 - Rice hills (later the same night): a paddy's rows (view3d.js 'ricerow', drawn by buildYards)
   fold away inside the close radius (`yardFold`); close-props.js `rice` draws each row's stretch
   within 10 m of the camera as hills of blades every 30 cm (ripe ones bowing, a head hanging from

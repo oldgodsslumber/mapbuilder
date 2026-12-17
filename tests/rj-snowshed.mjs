@@ -19,10 +19,12 @@ const setup = await W(() => {
   MB.doc.load(w);
   const R = MB.roads;
   MB.doc.transact('map', () => {
-    R.addRoad({ kind: 'free', x: -200, y: 0 }, { kind: 'free', x: -40, y: 0 }, null, 'jp-street');
-    R.addRoad({ kind: 'free', x: -40, y: 0 }, { kind: 'free', x: 80, y: 0 }, null, 'jp-snowshed');
-    R.addRoad({ kind: 'free', x: 80, y: 0 }, { kind: 'free', x: 160, y: 70 }, null, 'jp-snowshed');
-    R.addRoad({ kind: 'free', x: 160, y: 70 }, { kind: 'free', x: 260, y: 90 }, null, 'jp-street');
+    // (one road, each piece starting from the node the last one ended at, as drawing it does)
+    const at = (x, y) => { const n = MB.doc.list('roads.nodes').find((q) => Math.hypot(q.x - x, q.y - y) < 0.01); return n ? { kind: 'node', id: n.id, x, y } : { kind: 'free', x, y }; };
+    R.addRoad(at(-200, 0), at(-40, 0), null, 'jp-street');
+    R.addRoad(at(-40, 0), at(80, 0), null, 'jp-snowshed');
+    R.addRoad(at(80, 0), at(160, 70), null, 'jp-snowshed');
+    R.addRoad(at(160, 70), at(260, 90), null, 'jp-street');
   });
   const segs = MB.doc.list('roads.segments');
   MB.doc.transact('zones', () => { for (const s of segs) if (MB.roads.type(s).id === 'jp-street') for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'residential', 'low', { biome: 'rj-snow' }); });
@@ -35,10 +37,23 @@ await W(() => MB.view3d.setMode('full'));
 await W(() => MB.view3d.setHour(11));
 await settle();
 const st = await W(() => MB.view3d.stats.snowSheds || 0);
+// two sheds joined at a node keep the hill wall on the same side (decided for the run as a whole)
+const hills = await W(() => {
+  const R = MB.roads, sh = MB.doc.list('roads.segments').filter((s) => R.type(s).snowShed), out = [];
+  for (const a of sh) for (const b of sh) {
+    if (a.id >= b.id) continue;
+    const node = [a.from, a.to].find((n) => n === b.from || n === b.to);
+    if (!node) continue;
+    const same = (a.to === node) !== (b.to === node), ha = MB.view3d.shedHill(a), hb = MB.view3d.shedHill(b);
+    out.push({ ok: same ? ha === hb : ha === -hb, ha, hb, same });
+  }
+  return out;
+});
+check('sheds joined end to end keep their hill wall on the same side', hills.length > 0 && hills.every((h) => h.ok), hills);
 check('the 3D view builds the sheds', st >= 2, st);
 const a = await clashAudit(page);
 check('nothing drawn passes through anything else', clashOk(a), clashBad(a));
-for (const [name, x, y, d, yaw, pitch] of [['rj-snowshed-out', 20, 0, 55, 25, -14], ['rj-snowshed-bend', 110, 30, 70, 330, -26], ['rj-snowshed-in', -30, 0, 12, 270, -4]]) {
+for (const [name, x, y, d, yaw, pitch] of [['rj-snowshed-out', 20, 0, 55, 25, -14], ['rj-snowshed-bend', 82, 4, 48, 210, -32], ['rj-snowshed-in', -30, 0, 12, 270, -4]]) {
   await W(([x, y, d, yaw, pitch]) => MB.view3d.lookAt(x, y, d, yaw, pitch), [x, y, d, yaw, pitch]);
   await settle();
   await shot(name + '.png');

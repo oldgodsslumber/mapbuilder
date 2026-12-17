@@ -16103,6 +16103,34 @@
   // (rail: a railway's snow shed, seg.snowShed on a rail segment: over the ballast bed, its roof
   // high enough for the trains and any overhead, the hill wall and valley columns left out where a
   // road crosses at grade)
+  // Which side of a snow shed the hill is (+1: left of its run from -> to): decided once for the
+  // whole run of shed joined end to end (sheds on the segments meeting at a node), from the ground
+  // 20 m either side all along it, so a long shed over changing ground never swaps its hill wall
+  // to the other side at a node.
+  function shedHill(seg, rail) {
+    const G0 = rail ? Rail : R, isShed = (o) => (rail ? !!o.snowShed : !!R.type(o).snowShed);
+    const sign = new Map([[seg.id, 1]]), todo = [seg];
+    while (todo.length) {
+      const a = todo.pop();
+      for (const node of [a.from, a.to]) for (const b of G0.segsAt(node)) {
+        if (b.id === a.id || sign.has(b.id) || !isShed(b)) continue;
+        sign.set(b.id, (a.to === node) !== (b.to === node) ? sign.get(a.id) : -sign.get(a.id));
+        todo.push(b);
+      }
+      if (sign.size > 60) break;
+    }
+    let score = 0;
+    for (const [id, sg] of sign) {
+      const o = G0.seg(id), g = o && G0.geo(o);
+      if (!g) continue;
+      for (let t = Math.min(5, g.len / 2); t < g.len; t += 10) {
+        const p = G.polyAt(g.poly, g.cum, t), nx = -p.ty, ny = p.tx;
+        score += sg * (meshGroundAt(p.x + nx * 20, p.y + ny * 20) - meshGroundAt(p.x - nx * 20, p.y - ny * 20));
+      }
+    }
+    return score >= 0 ? 1 : -1;
+  }
+  V3.shedHill = (seg, rail) => shedHill(seg, rail); // (for tests)
   function snowShedRoof(solid, lamps, seg, rail) {
     const g = rail ? Rail.geo(seg) : R.geo(seg), con = col(0xb4b0a6), dk = col(0x9a968c), roofK = col(0x8e8a82);
     const spec = rail ? Rail.spec(seg) : null, hw = rail ? Rail.bedHalf(seg, spec) + 1.6 : R.dims(seg).total / 2 + 0.35, prof = rail ? Tn.railProfile(seg) : null;
@@ -16110,7 +16138,7 @@
     const open = (s) => xs.some((x) => Math.abs(x.s - s) < x.half);
     const t0 = 0, t1 = g.len, n = Math.max(1, Math.round((t1 - t0) / 5)); // (to the nodes: two sheds meeting in a bend overlap there)
     const at = (s) => { const p = G.polyAt(g.poly, g.cum, s); return { x: p.x, y: p.y, nx: -p.ty, ny: p.tx, z: rail ? profAt(prof, s).z : roadZNear(seg, p.x, p.y) }; };
-    const m = at(g.len / 2), hill = meshGroundAt(m.x + m.nx * 20, m.y + m.ny * 20) >= meshGroundAt(m.x - m.nx * 20, m.y - m.ny * 20) ? 1 : -1;
+    const hill = shedHill(seg, rail);
     const zR = rail ? (spec.overhead === 'jp' ? 7.8 : 6.4) : 5.2, th = 0.5, wt = 0.45;
     V3.stats.snowSheds = (V3.stats.snowSheds || 0) + 1; // (for tests)
     if (rail) V3.stats.railSnowSheds = (V3.stats.railSnowSheds || 0) + 1;
@@ -16152,6 +16180,34 @@
         }
       }
       prev = p;
+    }
+    // At a node where this shed meets another (the one with the lower id draws it): the wedge a
+    // bend leaves open between the two ends on its outer side, filled: the slab, its valley edge
+    // beam and the hill wall carried across on straight chords from one end to the other
+    const G0 = rail ? Rail : R, isShed = (o) => (rail ? !!o.snowShed : !!R.type(o).snowShed);
+    for (const node of [seg.from, seg.to]) {
+      for (const o of G0.segsAt(node)) {
+        if (o.id === seg.id || !isShed(o) || o.id < seg.id) continue;
+        const go = G0.geo(o);
+        if (!go) continue;
+        const pa = at(node === seg.from ? 0 : g.len), qa = G.polyAt(go.poly, go.cum, node === o.from ? 0 : go.len), ho = shedHill(o, rail);
+        if (!inTile(pa.x, pa.y)) continue;
+        const pb = { x: qa.x, y: qa.y, nx: -qa.ty, ny: qa.tx, z: pa.z };
+        const hwO = rail ? Rail.bedHalf(o, Rail.spec(o)) + 1.6 : R.dims(o).total / 2 + 0.35;
+        const W3 = (q, off, z) => w3(q.x + q.nx * off, q.y + q.ny * off, q.z + z), Cn = (z) => w3(pa.x, pa.y, pa.z + z);
+        const tri = (a, b, c, k) => { solid.tri(a, b, c, k); solid.tri(a, c, b, k); };
+        const sides = [[hill * (hw + wt), ho * (hwO + wt)], [-hill * (hw + 0.5), -ho * (hwO + 0.5)]];
+        for (const [oa, ob] of sides) {
+          tri(Cn(zR + th), W3(pa, oa, zR + th), W3(pb, ob, zR + th), roofK);
+          tri(Cn(zR), W3(pa, oa, zR), W3(pb, ob, zR), dk);
+        }
+        // (the valley edge's deep beam, and the hill wall's road face and back, on the chords)
+        const [va, vb] = sides[1];
+        solid.quad(W3(pa, va, zR - 0.6), W3(pb, vb, zR - 0.6), W3(pb, vb, zR + th), W3(pa, va, zR + th), con); solid.quad(W3(pa, va, zR - 0.6), W3(pa, va, zR + th), W3(pb, vb, zR + th), W3(pb, vb, zR - 0.6), con);
+        if (!open(node === seg.from ? 0 : g.len)) for (const [oa, ob, k] of [[hill * hw, ho * hwO, con], [hill * (hw + wt), ho * (hwO + wt), dk]]) {
+          solid.quad(W3(pa, oa, -0.4), W3(pb, ob, -0.4), W3(pb, ob, zR), W3(pa, oa, zR), k); solid.quad(W3(pa, oa, -0.4), W3(pa, oa, zR), W3(pb, ob, zR), W3(pb, ob, -0.4), k);
+        }
+      }
     }
   }
   // An ishiganto (furniture.js F.ishiganto): a grey stone slab 0.6 m wide and 0.9 m high, its face
