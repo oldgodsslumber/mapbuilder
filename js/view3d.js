@@ -15496,6 +15496,61 @@
       if (fg !== geo) fg.anchor = null;
       return;
     }
+    if (o.t === 'tearow') {
+      // a tea hedge (furniture.js farmyard 'tea'): a clipped row, its rounded section (straight
+      // sides, a domed top, the fresh flush lighter) swept along it from station to station every
+      // 2.5 m, each station at the ground under it; its foot sunk a little so it never stands off a
+      // cross slope
+      const n = Math.max(1, Math.round(o.len / 2.5)), hw = o.w / 2, top = shadeRgb(k, 1.2), side = shadeRgb(k, 0.92);
+      const PR = [[-1, -0.3], [-1, 0.55], [-0.92, 0.76], [-0.72, 0.9], [-0.4, 0.98], [0, 1], [0.4, 0.98], [0.72, 0.9], [0.92, 0.76], [1, 0.55], [1, -0.3]];
+      const st = [];
+      for (let p = 0; p <= n; p++) {
+        const t = -o.len / 2 + (o.len * p) / n, q = o.along ? y.world(o.u, o.v + t) : y.world(o.u + t, o.v);
+        const h = o.h * (0.97 + 0.06 * Math.abs(Math.sin(q[0] * 3.1 + q[1] * 1.7)));
+        st.push({ q, g: gz(q), h });
+      }
+      const ax = o.along ? y.world(1, 0) : y.world(0, 1), a0 = y.world(0, 0), ex = ax[0] - a0[0], ey = ax[1] - a0[1];
+      const P = (S, pr) => w3(S.q[0] + ex * pr[0] * hw, S.q[1] + ey * pr[0] * hw, S.g + (pr[1] < 0 ? pr[1] : pr[1] * S.h));
+      for (let p = 0; p < n; p++) {
+        const A = st[p], Bs = st[p + 1], cz = (A.g + Bs.g) / 2 + o.h * 0.35, cq = [(A.q[0] + Bs.q[0]) / 2, (A.q[1] + Bs.q[1]) / 2], o3 = w3(cq[0], cq[1], cz);
+        for (let e = 0; e + 1 < PR.length; e++) {
+          const kk = PR[e][1] >= 0.9 && PR[e + 1][1] >= 0.9 ? top : e === 0 || e === PR.length - 2 ? side : k;
+          const p1 = P(A, PR[e]), p2 = P(A, PR[e + 1]), p3 = P(Bs, PR[e + 1]), p4 = P(Bs, PR[e]);
+          geo.outTri(p1, p2, p3, kk, o3); geo.outTri(p1, p3, p4, kk, o3);
+        }
+      }
+      // its two clipped ends
+      for (const [S, Sn] of [[st[0], st[1]], [st[n], st[n - 1]]]) {
+        const ctr = w3(S.q[0], S.q[1], S.g + S.h * 0.4), inn = w3(Sn.q[0], Sn.q[1], Sn.g + Sn.h * 0.4);
+        for (let e = 0; e + 1 < PR.length; e++) geo.outTri(ctr, P(S, PR[e]), P(S, PR[e + 1]), side, inn);
+      }
+      return;
+    }
+    if (o.t === 'frostfan') {
+      // a frost fan over a tea field: a steel pole, a control box on it, at the top a motor and a
+      // three-bladed fan in its round guard, tilted down 30 degrees along the rows
+      const steel = col(0x8e9599), dark = col(0x4a4f53), a = y.world(o.along ? 0 : 1, o.along ? 1 : 0), b0 = y.world(0, 0);
+      let dx = a[0] - b0[0], dy = a[1] - b0[1];
+      const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+      const zt = g + o.h, ang = Math.atan2(-dy, dx);
+      cyl(geo, c[0], c[1], g - 0.3, zt, 0.065, 8, steel);
+      geo.box(c[0] - dy * 0.12, g + 1.5, -(c[1] + dx * 0.12), 0.1, 0.2, 0.16, ang, col(0xd6d8d4));
+      geo.box(c[0] + dx * 0.05, zt + 0.12, -(c[1] + dy * 0.05), 0.32, 0.13, 0.13, ang, dark);
+      const cs = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6), fc = [c[0] + dx * 0.56, zt + 0.12 - sn * 0.2, -(c[1] + dy * 0.56)];
+      // the disc's plane: across (horizontal, square to the rows) and up its tilted face
+      const e1 = [-dy, 0, -dx], e2 = [dx * sn, cs, -dy * sn], R = 0.55, N = 16;
+      const at = (r, t) => [fc[0] + (e1[0] * Math.cos(t) + e2[0] * Math.sin(t)) * r, fc[1] + (e1[1] * Math.cos(t) + e2[1] * Math.sin(t)) * r, fc[2] + (e1[2] * Math.cos(t) + e2[2] * Math.sin(t)) * r];
+      for (let i = 0; i < N; i++) {
+        const t0 = (i / N) * 2 * Math.PI, t1 = ((i + 1) / N) * 2 * Math.PI;
+        const A = at(R, t0), Bq = at(R, t1), C = at(R - 0.06, t1), Dq = at(R - 0.06, t0);
+        geo.quad(A, Bq, C, Dq, steel); geo.quad(A, Dq, C, Bq, steel);
+      }
+      for (let i = 0; i < 3; i++) {
+        const t = (i / 3) * 2 * Math.PI + 0.3, A = at(0.06, t - 0.25), Bq = at(R - 0.08, t - 0.12), C = at(R - 0.08, t + 0.18), Dq = at(0.06, t + 0.25);
+        geo.quad(A, Bq, C, Dq, dark); geo.quad(A, Dq, C, Bq, dark);
+      }
+      return;
+    }
     if (o.t === 'channel') {
       // an irrigation channel in a paddy's levee (furniture.js farmyard): a concrete U set in the
       // ground, its two walls a hand high, dark water between them; in 2 m pieces that follow the

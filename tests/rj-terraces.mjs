@@ -107,7 +107,7 @@ for (const [name, d, yaw, pitch] of [['rj-terraces-raking', 70, 100, -8], ['rj-t
 const vp = await W(([x0]) => {
   const D = MB.doc, B = MB.buildings, d = D.list('designs').find((x) => x.id === 'd-rj-terrace-view');
   let top = -Infinity;
-  for (const l of D.list('lots')) for (const p of l.polygon) if (Math.abs(p[0] - x0) < 60) top = Math.max(top, p[1]);
+  for (const l of D.list('lots')) { const xs = l.polygon.map((p) => p[0]); if (Math.min(...xs) < x0 + 60 && Math.max(...xs) > x0 - 60) for (const p of l.polygon) top = Math.max(top, p[1]); }
   const x = x0, y = top + 14, down = B.downhill(x, y);
   let bid = null;
   D.transact('viewpoint', () => {
@@ -124,6 +124,53 @@ check('the terraces viewpoint placed on the slope faces downhill', vp.dot != nul
 await W(([x, y, fx, fy]) => MB.view3d.lookAt(x - fx * 4, y - fy * 4, 14, Math.atan2(fx, fy) * 180 / Math.PI + 150, -14), [vp.at[0], vp.at[1], vp.down[0], vp.down[1]]);
 await settle();
 await shot('rj-terraces-viewpoint.png');
+// the hillside tea farm (rjs-tea-farm, save 108): one of the hill's farms rebuilt as it: clipped
+// tea hedges in rows along the contour (on the block's axes: each row flatter along than the
+// slope across it, by less where the hill falls diagonally),
+// inside the lot, a frost fan in the gaps
+const tea = await W(([ax, ay]) => {
+  const D = MB.doc, B = MB.buildings, F = MB.furniture, Tn = MB.terrain;
+  // (a farm up the hill north of the road, not the one the shots above aimed at)
+  const far = (b) => Math.hypot(b.resolved.footprint[0][0] - ax, b.resolved.footprint[0][1] - ay);
+  const hill = D.list('buildings').filter((b) => B.character(B.type(b.buildingType)) === 'paddy' && b.resolved.footprint[0][1] > 0 && far(b) > 40);
+  hill.sort((p, q) => far(p) - far(q));
+  const old = hill[0];
+  if (!old) return null;
+  const lot = D.get('lots', old.lot);
+  D.transact('tea', () => { D.remove('buildings', old.id); B.create(lot, 'rjs-tea-farm', true); });
+  const b = B.onLot(lot.id), y = b && F.yard(b);
+  if (!y) return { built: !!b };
+  const rowsT = y.props.filter((o) => o.t === 'tearow'), fans = y.props.filter((o) => o.t === 'frostfan');
+  let along = 0, across = 0, out = 0;
+  for (const o of rowsT) {
+    const h = (du, dv) => { const q = y.world(o.u + du, o.v + dv); return Tn.groundAt(q[0], q[1]); };
+    const L = o.len / 2 - 0.5, A = o.along ? [0, L] : [L, 0], C = o.along ? [3, 0] : [0, 3];
+    along += Math.abs(h(A[0], A[1]) - h(-A[0], -A[1])) / (2 * L);
+    across += Math.abs(h(C[0], C[1]) - h(-C[0], -C[1])) / 6;
+    for (const e of [-1, 1]) { const q = y.world(o.u + (o.along ? 0 : e * o.len / 2), o.v + (o.along ? e * o.len / 2 : 0)); if (!MB.geom.pointInPoly(lot.polygon, q[0], q[1])) out++; }
+  }
+  const mid = rowsT[Math.floor(rowsT.length / 2)], c = mid && y.world(mid.u, mid.v), f = fans[0] && y.world(fans[0].u, fans[0].v);
+  return { built: true, type: b.buildingType, rows: rowsT.length, fans: fans.length, along: +(along / Math.max(1, rowsT.length)).toFixed(3), across: +(across / Math.max(1, rowsT.length)).toFixed(3), out, c, f, dir: mid && (mid.along ? y.world(0, 1) : y.world(1, 0)), o: y.world(0, 0) };
+}, [aim.c[0], aim.c[1]]);
+console.log('tea', JSON.stringify(tea));
+check('the tea farm plants hedge rows along the contour, inside its lot, with frost fans', !!tea && tea.type === 'rjs-tea-farm' && tea.rows >= 20 && tea.fans >= 1 && tea.out === 0 && tea.along < tea.across * 0.85, tea);
+await settle();
+if (tea && tea.c) {
+  const rd = Math.atan2(tea.dir[0] - tea.o[0], tea.dir[1] - tea.o[1]) * 180 / Math.PI;
+  for (const [name, d, turn, pitch, at] of [['rj-tea-oblique', 70, 40, -30, tea.c], ['rj-tea-rows', 14, 0, -16, tea.c], ['rj-tea-fan', 12, 60, -8, tea.f || tea.c]]) {
+    await W(([x, y, d, yaw, pitch]) => MB.view3d.lookAt(x, y, d, yaw, pitch), [at[0], at[1], d, rd + turn, pitch]);
+    await settle();
+    await shot(name + '.png');
+  }
+}
+const mig108 = await W(() => {
+  const w = MB.doc.newWorld('old');
+  w.version = 107;
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => t.id !== 'rjs-tea-farm');
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), t = m.styleLibrary.buildingTypes.find((x) => x.id === 'rjs-tea-farm');
+  return { version: m.version, has: !!t, crop: t && t.crop, fills: t ? t.fills.map((f) => f.biome + ' ' + f.use + '/' + f.density) : [] };
+});
+check('an older map gets the tea farm in Satoyama\'s farm zones (107 -> 108)', mig108.version >= 108 && mig108.has && mig108.crop === 'tea' && mig108.fills.includes('rj-satoyama industrial/low'), mig108);
 const a = await clashAudit(page);
 check('nothing drawn passes through anything else', clashOk(a), clashBad(a));
 check('no console errors', t.errors.length === 0, t.errors.slice(0, 3));

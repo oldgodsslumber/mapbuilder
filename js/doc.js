@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 107;
+  const VERSION = 108;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,11 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 107 -> 108: Satoyama's hillside tea farm (rjs-tea-farm: tea hedge rows along the contour,
+    // frost fans)
+    107(w) {
+      fillZones(w, ['rj-satoyama']);
     },
     // 106 -> 107: the shared konbini recycled into the old town's modern streets (commercial
     // medium) and the onsen towns' (commercial low)

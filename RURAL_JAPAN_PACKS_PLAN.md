@@ -898,7 +898,7 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 ## As built
 
 **Phase 1, Satoyama Farm Villages (save 93, 2026-12-17).** `rj-satoyama`, filed Japan > Nationwide.
-- Types (27 own + 11 recycled; every zone two or more): `rjs-minka`, `rjs-headman`, `rjs-farm-house`,
+- Types (27 own + 11 recycled, 28 own with the tea farm of save 108; every zone two or more): `rjs-minka`, `rjs-headman`, `rjs-farm-house`,
   `rjs-new-house`, `rjs-tin-cottage`, `rjs-two-gen`, `rjs-municipal-row`, `rjs-pref-housing`,
   `rjs-apato`, `rjs-general-store`, `rjs-coop-store`, `jp-roadside-station`, `rjs-soba-house`,
   `jp-roadside-store`, `rjs-coop-office`, `rjs-post-office`, `rjs-community-hall`, `rjs-town-hall`,
@@ -941,7 +941,21 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   fieldstone wall on one farm in three). Test tests/rj-terraces.mjs (hill farms terrace, flat ones
   don't; strips narrow, risers at most 2.2 m; ground never above a terrace; risers drawn; clash
   audit); shots `rj-terraces-*`. Not done: curved terraces following the contour exactly (they
-  are straight strips on the lot's axes), terraces on non-paddy crops.
+  are straight strips on the lot's axes).
+- Hillside tea farm (save 108, 2026-12-17; the non-paddy crop on a slope): type `rjs-tea-farm`
+  (Satoyama industrial/low:1, character `orchard`, `crop: 'tea'`: a type's one crop, read by
+  furniture.js farmyard), migration 107 -> 108 fills Satoyama's zones. Its fields (chabatake) are
+  clipped tea hedges, 1.4 m wide and 0.8-0.95 m high, 1.8 m apart on bare ground; on a slope
+  (2 % or more) the rows run along the contour, across the block's steeper axis, each hedge
+  following the ground rather than terraced (as most hillside tea is). view3d.js yardProp
+  `tearow` sweeps a rounded section (straight sides, a domed top in the lighter flush) from
+  station to station every 2.5 m, each at the ground; `frostfan` a 6.5 m steel pole with a
+  control box, a motor and a three-bladed fan in its guard tilted down 30 degrees along the rows,
+  in the gap after every twelfth row and about every 30 m along it. Test tests/rj-terraces.mjs
+  (a hill farm rebuilt as one: rows along the contour, inside the lot, fans); shots `rj-tea-*`.
+  Like the terraces the rows lie on the block's axes, so on a diagonal fall they only roughly
+  follow the contour. The same night a terraced paddy stopped being deeper than its step
+  (`Math.ceil` where it was rounded, so no riser tops about 1.1 m by much).
 
 **Phase 2, Castle & Post Towns (save 94, 2026-12-17).** `rj-oldtown`, filed Japan > Nationwide.
 - Types (20 own + 10 recycled): `rjo-samurai-house`, `rjo-merchant-villa`, `rjo-machiya-house`,

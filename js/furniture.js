@@ -806,7 +806,9 @@
     // the field nearest the stand first
     const sc = (be.u0 + be.u1) / 2;
     blocks.sort((p, q) => Math.hypot((p.u0 + p.u1) / 2 - sc, p.v0 - be.v0) - Math.hypot((q.u0 + q.u1) / 2 - sc, q.v0 - be.v0));
-    const plan = jpFarm && kind === 'orchard' ? { front: [['persimmons', 1]], rest: [['persimmons', 1]] } : CROPS[kind] || CROPS.orchard;
+    // (a type may name its one crop: type.crop, rural Japan's tea farm)
+    const ty = (B.type && B.type(b.buildingType)) || {};
+    const plan = ty.crop ? { front: [[ty.crop, 1]], rest: [[ty.crop, 1]] } : jpFarm && kind === 'orchard' ? { front: [['persimmons', 1]], rest: [['persimmons', 1]] } : CROPS[kind] || CROPS.orchard;
     out.blocks = blocks.map((b, i) => Object.assign(b, { crop: i === 0 ? pickW(plan.front) : i === 1 && plan.second ? plan.second : pickW(plan.rest) }));
     const PUMPKINS = ['#e07a1f', '#e8862a', '#d96d14', '#e8862a', '#c96512', '#efe6d0'];
     // a rice farm's season, one for the whole farm: just planted in water, green, ripe gold, or cut
@@ -829,7 +831,8 @@
         }
         const terr = Math.hypot(gu, gv) >= TERRACE_SLOPE, acrossU = Math.abs(gu) >= Math.abs(gv), g1 = Math.max(Math.abs(gu), Math.abs(gv));
         const step = U.clamp(1.1 / Math.max(g1, 0.01), 5.5, 16), run = 24;
-        const nu = Math.max(1, Math.round((b.u1 - b.u0) / (terr ? (acrossU ? step : run) : 16))), nv = Math.max(1, Math.round((b.v1 - b.v0) / (terr ? (acrossU ? run : step) : 22)));
+        // (across a slope never deeper than the step: a riser of about a metre at most)
+        const nu = Math.max(1, terr && acrossU ? Math.ceil((b.u1 - b.u0) / step) : Math.round((b.u1 - b.u0) / (terr ? run : 16))), nv = Math.max(1, terr && !acrossU ? Math.ceil((b.v1 - b.v0) / step) : Math.round((b.v1 - b.v0) / (terr ? run : 22)));
         const pu = (b.u1 - b.u0) / nu, pv = (b.v1 - b.v0) / nv;
         if (terr) out.terraced = out.terraced || [];
         for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
@@ -859,6 +862,40 @@
           // a concrete irrigation channel down the levee in the middle of a flat block, beside
           // each paddy of the column before it (terraces are fed down their own risers)
           if (!terr && nu >= 2 && i === Math.floor(nu / 2) - 1) prop('channel', u1 + 0.6, (v0 + v1) / 2, true, v1 - v0 + 1.2, 0.5, 0.09, '#a4a39c');
+        }
+      } else if (c === 'tea') {
+        // a tea field (chabatake): clipped hedge rows 1.4 m wide and knee-to-waist high, 1.8 m
+        // apart, on bare ground. On a slope the rows run along the contour (across the steeper of
+        // the block's two axes, on the painted ground), each hedge following the ground; a frost
+        // fan on a 6.5 m pole in the gap after every twelfth row, one about every 30 m along it
+        const Tn = MB.terrain, hp = (pu, pv) => { const q = world(pu, pv); return Tn.heightAt(q[0], q[1]); };
+        let gu = 0, gv = 0;
+        if (Tn && Tn.exists && Tn.exists()) {
+          gu = (hp(b.u1, b.v0) + hp(b.u1, b.v1) - hp(b.u0, b.v0) - hp(b.u0, b.v1)) / 2 / Math.max(1, b.u1 - b.u0);
+          gv = (hp(b.u0, b.v1) + hp(b.u1, b.v1) - hp(b.u0, b.v0) - hp(b.u1, b.v0)) / 2 / Math.max(1, b.v1 - b.v0);
+        }
+        const sloped = Math.hypot(gu, gv) >= 0.02, alongV = sloped ? Math.abs(gu) >= Math.abs(gv) : b.v1 - b.v0 >= b.u1 - b.u0;
+        const a0 = alongV ? b.u0 : b.v0, a1 = alongV ? b.u1 : b.v1, l0 = alongV ? b.v0 : b.u0, l1 = alongV ? b.v1 : b.u1, P = 1.8;
+        const span = (c0, c1) => (alongV ? runs(c0, c1, l0, l1, 2) : runs(l0, l1, c0, c1, 2));
+        let row = 0;
+        for (let ca = a0 + P / 2; ca <= a1 - P / 2 + 0.01; ca += P, row++) {
+          for (const r of span(ca - P / 2, ca + P / 2)) fields.push(Object.assign(r, { k: 'dirt' }));
+          const h = 0.82 + rng() * 0.12, k = rng() < 0.75 ? '#3f6b2f' : '#4a7834';
+          for (const r of span(ca - 0.7, ca + 0.7)) {
+            const m0 = alongV ? r.v0 : r.u0, m1 = alongV ? r.v1 : r.u1;
+            if (m1 - m0 < 3) continue;
+            prop('tearow', alongV ? ca : (m0 + m1) / 2, alongV ? (m0 + m1) / 2 : ca, alongV, m1 - m0, 1.4, h, k);
+          }
+          if (row % 12 === 5 && ca + P < a1) {
+            const cg = ca + P / 2;
+            for (const r of span(cg - 0.2, cg + 0.2)) {
+              const m0 = alongV ? r.v0 : r.u0, m1 = alongV ? r.v1 : r.u1;
+              for (let m = m0 + 8; m < m1 - 6; m += 30) {
+                const pu = alongV ? cg : m, pv = alongV ? m : cg;
+                if (ok(pu, pv, 2)) prop('frostfan', pu, pv, alongV, 0.9, 0.9, 6.5, '#9aa0a4');
+              }
+            }
+          }
         }
       } else if (c === 'persimmons') {
         // a Japanese orchard: persimmons 5 m apart on bare ground under the trees, grass between rows
