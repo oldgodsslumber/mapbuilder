@@ -90,6 +90,11 @@
     return B.biomeAt(c[0], c[1]);
   };
 
+  // the types whose top storey is low (an Edo town house's zushi-nikai, about 2.3 m under eaves
+  // brought down with it): resolve sets r.lowUpper and the lower height. A type-id table, so no
+  // type in a saved map changes.
+  const LOW_UPPER = { 'rjo-machiya-house': 2.3, 'rjo-machiya-shop': 2.3 };
+  B.LOW_UPPER = LOW_UPPER;
   let byLot = null;
   D.on('load', () => (byLot = null));
   // kept up to date in place: the derive loops add and remove buildings while they ask it
@@ -1910,6 +1915,14 @@
       if (steps.length) r.slant = steps.filter((st) => st[0] < r.floors);
       if (r.slant && !r.slant.length) r.slant = null;
       r.height = Math.round(r.floors * fh * 10) / 10;
+    }
+    // an Edo town house's low upper floor (zushi-nikai, LOW_UPPER: its height in metres): the top
+    // storey lower than the ground floor, and the eaves with it
+    r.lowUpper = null;
+    if (!design && !custom && LOW_UPPER[type.id] && r.floors >= 2 && !has('floors')) {
+      const fh = r.floorHeight || type.floorHeight || 3.2;
+      r.lowUpper = LOW_UPPER[type.id];
+      r.height = Math.round(((r.floors - 1) * fh + r.lowUpper) * 10) / 10;
     }
     if (scale !== 1) (r.scale = scale), (r.height = Math.round(r.height * scale * 10) / 10);
     r.wallMaterial = has('wallMaterial') ? ov.wallMaterial : B.pick(B.rng(seed, 'wallMaterial'), design || !B.character(type) || !(type.wallMaterials || []).length ? options(biome.wallMaterials, design ? null : type.wallMaterials, GLOBAL.wallMaterial)

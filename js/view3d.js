@@ -7747,12 +7747,18 @@
           if (upStyle) sp = WINDOWS[upStyle];
           // a cast-iron front (type.castIron) is nearly all glass: tall wide sash between its columns
           const cf = castFront && role === 'front' && sp !== WINDOWS.storefront;
-          const wh = cf ? fh - 1.2 : Math.min(sp[1], fh - (sp === WINDOWS.storefront ? STORE_SILL + 0.35 : 0.5)), ww = cf ? Math.max(Math.min(sp[0], plan.pitch - 0.35), Math.min(plan.pitch - 0.7, 2.4)) : Math.min(sp[0], plan.pitch - 0.35);
+          let wh = cf ? fh - 1.2 : Math.min(sp[1], fh - (sp === WINDOWS.storefront ? STORE_SILL + 0.35 : 0.5));
+          const ww = cf ? Math.max(Math.min(sp[0], plan.pitch - 0.35), Math.min(plan.pitch - 0.7, 2.4)) : Math.min(sp[0], plan.pitch - 0.35);
           if (ww < 0.4) continue;
+          // (a low upper floor, r.lowUpper: the top storey's windows sized and set to its own height,
+          // under eaves that come down with it)
+          const lowTop = r.lowUpper && f >= 1 && f === part.floors - 1 && !cf && sp !== WINDOWS.storefront ? part.b - (part.base + f * fh) : 0;
+          if (lowTop > 0) wh = Math.min(wh, lowTop - 0.85);
           if (cf) zc = part.base + f * fh + 0.55 + wh / 2;
           else if (sp === WINDOWS.storefront) zc = part.base + f * fh + wh / 2 + STORE_SILL;
           else if (sp === WINDOWS['french-door']) zc = part.base + f * fh + wh / 2 + 0.04; // French doors stand on the floor
           else if (B.BOATS.includes(chr) && f === 0) zc = part.base + Math.min(fh * 0.55, 1.0 + wh / 2); // a shed's windows at eye height, not up under its tall eaves
+          if (lowTop > 0) zc = part.base + f * fh + lowTop * 0.45;
           const pn = panesFor(sp, upStyle || wstyle);
           for (const d of plan.cols) {
             if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
@@ -7769,7 +7775,7 @@
           // metres out): its front wall stands forward, its windows with it, a sill beam under it and
           // the ends of the floor beams showing below; the eaves deepen to cover it (roof `o`)
           if (OVERHANG[type.id]) {
-            const D = OVERHANG[type.id], zb = part.base + fh, zt = part.base + part.floors * fh, ang = Math.atan2(-ty, tx);
+            const D = OVERHANG[type.id], zb = part.base + fh, zt = part.b, ang = Math.atan2(-ty, tx);
             const e = [a[0] + tx * len, a[1] + ty * len], skin = [e, a, [a[0] + nx * D, a[1] + ny * D], [e[0] + nx * D, e[1] + ny * D]];
             walls(geo, skin, zb, zt, wallCol, { row: sidingRow, base: zb, floors: Math.max(1, part.floors - 1), fh });
             const mc = [a[0] + tx * (len / 2) + nx * (D / 2), a[1] + ty * (len / 2) + ny * (D / 2)];
@@ -7801,7 +7807,7 @@
             geo.box(c[0], zc + R + 0.04, -c[1], 0.012, 0.05, 0.012, 0, trim);
           }
           if (type.udatsu && B.rng(b.seed, 'udatsu')() < type.udatsu && len > 4) {
-            const ang = Math.atan2(-ty, tx), zt = part.base + part.floors * fh, plaster = col(0xece6d8);
+            const ang = Math.atan2(-ty, tx), zt = part.b, plaster = col(0xece6d8); // (the wall's top: a low upper floor's too)
             for (const d of [0.12, len - 0.12]) {
               const c = [a[0] + tx * d + nx * 0.42, a[1] + ty * d + ny * 0.42];
               geo.box(c[0], zt + 0.05, -c[1], 0.11, 0.85, 0.55, ang, plaster);
@@ -10271,7 +10277,7 @@
   const STONE_LANES = { 'rj-onsen': { k: 0x8c8880, joint: 0x5f5c57, edge: 0x9e9a92 } }, stoneRec = new Set();
   V3.stoneLanes = () => [...stoneRec];
   // the types whose upper floor oversails the street on beam ends (dashi-bari), metres out
-  const OVERHANG = { 'rjo-post-inn': 0.45 };
+  const OVERHANG = { 'rjo-post-inn': 0.6 };
   const channelRec = new Map(); // (segment id -> {side, slabs, pack}: the channels drawn, for V3.channels)
   V3.channels = () => [...channelRec].map(([id, c]) => Object.assign({ id }, c));
   const CHANNEL_PACKS = { 'rj-oldtown': { cope: 0x9a968c, water: 0x3a4a4e, slab: 0x8e8a80 }, 'rj-satoyama': { cope: 0xaaa9a2, water: 0x405048, slab: 0xa09e96 } };

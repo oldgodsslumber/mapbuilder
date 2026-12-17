@@ -139,13 +139,15 @@ const fac = await W(() => {
     const f = V.facadeOf ? V.facadeOf(b) : null;
     if (f && (f.street || []).some((q) => q.k === 'fire-buckets')) buckets++;
   }
-  return { n: mach.length, mushiko, front, buckets, inns, oversail };
+  const low = mach.filter((b) => b.resolved.floors === 2 && b.resolved.lowUpper && b.resolved.height < 2 * (B => B.floorHeight)(MB.buildings.type(b.buildingType)) - 0.4).length, two = mach.filter((b) => b.resolved.floors === 2).length;
+  return { n: mach.length, mushiko, front, buckets, inns, oversail, low, two };
 });
 console.log('mushiko', JSON.stringify(fac));
 check('the machiya have mushiko across their low upper floors', fac.mushiko >= fac.n * 0.7, fac);
 const chans = await W(() => ({ list: MB.view3d.channels(), lanes: MB.doc.list('roads.segments').filter((sg) => MB.roads.type(sg).shoulder >= 0.45 && MB.zones.streetPack(sg.id) === 'rj-oldtown' && MB.doc.list('zones').some((z) => z.segment === sg.id && z.use !== 'industrial')).length }));
 console.log('channels', JSON.stringify(chans));
 check('a stone water channel down one side of the old-town lanes, bridged at the doors', chans.lanes === 0 || (chans.list.filter((c) => c.pack === 'rj-oldtown').length === chans.lanes && chans.list.some((c) => c.slabs > 0)), chans);
+check('the machiya have a low upper floor (zushi-nikai), their eaves brought down with it', fac.two > 0 && fac.low === fac.two, fac);
 check("the post-town inns' upper floors oversail the street on beam ends (dashi-bari)", fac.inns === 0 || fac.oversail === fac.inns, fac);
 check('fire buckets stacked against some of the old fronts, not most', fac.front < 6 || (fac.buckets >= 1 && fac.buckets <= fac.front * 0.5), fac);
 const clash = await clashAudit(page);

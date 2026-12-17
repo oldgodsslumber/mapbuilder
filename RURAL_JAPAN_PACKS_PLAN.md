@@ -979,11 +979,11 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   under half a metre, meant for a city's row houses stepping down on to a sidewalk); the flight is
   now held to the room before the roadway's edge (`streetRoom`), a sidewalk counting as room.
 - Dashi-bari (2026-12-17, no save version; built as a type-id table in view3d.js, `OVERHANG`
-  (`rjo-post-inn`: 0.45 m), not a new type key, so no type default changes): a post-town inn's
-  upper floor oversails the street: its front wall stands 0.45 m forward (drawn with the same
+  (`rjo-post-inn`: 0.6 m), not a new type key, so no type default changes): a post-town inn's
+  upper floor oversails the street: its front wall stands 0.6 m forward (drawn with the same
   wall material), the upper windows move out on to it, a sill beam forms its underside and the
   ends of the floor beams show under it every 1.8 m or so; the pent roof is left off, and the
-  eaves deepen to 0.85 m to cover it. The footprint, lot and yard are unchanged (it is the
+  eaves deepen to 1.0 m to cover it. The footprint, lot and yard are unchanged (it is the
   ground floor's outline). `V3.facadeOf(b).street` lists `dashi-bari`. Test tests/rj-oldtown.mjs;
   shot `oldtown-inn-close` (eye height in the lane).
 - Paddy channels (later the same night, no save version: a farm behaviour): a flat rice block of
@@ -992,7 +992,13 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   draws a concrete U set in the ground in 2 m pieces that follow it, dark water between walls a
   hand high). Terraces have none (they are fed down their risers). Test tests/rj-satoyama.mjs;
   shot `satoyama-paddy-channel`.
-- **Not done:** `type.lowUpper` as a real lower storey (the mushiko and pent roof carry the look).
+- Low upper floor (later the same night, no save version; buildings.js `LOW_UPPER`, a type-id
+  table: `rjo-machiya-house` and `rjo-machiya-shop`, 2.3 m): a two-storey machiya's top storey is
+  2.3 m under eaves brought down with it (resolve sets `r.lowUpper` and the lower `r.height`); its
+  windows are sized and set to that height (view3d.js `lowTop`), the udatsu and the oversail take
+  the wall's real top (`part.b`). Test tests/rj-oldtown.mjs (every two-storey machiya low; the
+  facade audit keeps every window head under the soffit).
+- **Not done:** nothing from this phase's list.
 
 **Phase 3, Snow Country (save 95, 2026-12-17).** `rj-snow`, filed Japan > Nationwide.
 - Types (24 own + 13 recycled): `rjy-gassho`, `rjy-farmhouse`, `rjy-raised-house`,
