@@ -7769,6 +7769,8 @@
     if (!b._sec && !lowDetail && FEED_RE.test(type.id)) feedFront(geo, b, wins, winStart, z0);
     if (!b._sec && !lowDetail && /^hnn-/.test(type.id) && ['', 'house'].includes(B.character(type))) doorSlippers(b, wins, winStart, z0);
     if (!b._sec && r.features.includes('awnings') && !shedOn(b, r)) frontAwning(geo, b, r, fp, wins, winStart, z0, fh);
+    bucketSpan.delete(b);
+    if (!b._sec && !lowDetail && FIRE_BUCKETS.has(type.id)) fireBuckets(geo, b, r, fp, wins, winStart, z0); // (before the pots: they keep clear of it)
     if (!b._sec) shitamachiFront(geo, b, r, fp, wins, winStart, z0, zG);
     if (!b._sec && !lowDetail && BUN_SHOPS.has(type.id)) bunSteamer(geo, b, r, fp, wins, winStart, z0);
     if (!b._sec && !lowDetail && /^nfq-/.test(type.id)) quarterLanterns(geo, b, r, fp, wins, winStart, z0);
@@ -10213,6 +10215,8 @@
       const POT = [0xa85a3a, 0xa85a3a, 0x8a4a32, 0x3a6aa8, 0xe8e6e0, 0x5a5e62], LEAF = [0x3f6a35, 0x2f5a2e, 0x4f7a3a, 0x5a8a45];
       for (let u = 0.3 + rng() * 0.3; u < F.len - 0.3; u += 0.42 + rng() * 0.4) {
         if (doors.some((q) => Math.abs(u - q.u) < q.w / 2 + 0.45)) continue;
+        const bs = bucketSpan.get(b);
+        if (bs && u > bs[0] - 0.3 && u < bs[1] + 0.3) continue; // (clear of a stack of fire buckets)
         if (rng() < 0.25) continue;
         const pr = 0.11 + rng() * 0.1, ph = 0.2 + rng() * 0.22, c = F.at(u, 0.22 + rng() * 0.08), box = rng() < 0.25;
         const pk = col(POT[Math.floor(rng() * POT.length)]), lk = col(LEAF[Math.floor(rng() * LEAF.length)]);
@@ -10228,26 +10232,40 @@
   // under a lid, steam off the top. Where the street leaves room in front of the wall (the lanes
   // keep half a metre: it hugs the wall), two shops in three.
   const BUN_SHOPS = new Set(['rjh-souvenir']);
+  // The street door on a front (wallFrame F): its distance along the wall and width, the one
+  // nearest the middle (or the middle, if no door is drawn).
+  function frontDoorU(F, wins, from, z0) {
+    let best = null;
+    for (let i = from; i < wins.length; i++) {
+      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
+      if (role < 1.45 || role > 2.45 || Math.abs(w.z - w.h / 2 - z0) > 0.35 || w.nx * F.nx + w.ny * F.ny < 0.9) continue;
+      const u = (w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty;
+      if (!best || Math.abs(u - F.len / 2) < Math.abs(best.u - F.len / 2)) best = { u, w: w.w };
+    }
+    return best || { u: F.len / 2, w: 1.6 };
+  }
+  // A small thing stood against a front, d out from the wall at u along it: the room between the
+  // wall and the nearest roadway's edge, and the ground there (on a shoulder or sidewalk, never
+  // under the road's own surface). Null with no road near.
+  function frontSpot(F, u, d) {
+    const c = F.at(u, d), hit = R.hitSegment(c[0], c[1], 25, true);
+    if (!hit) return null;
+    const w0 = F.at(u, 0), dm = R.dims(hit.seg), room = Math.hypot(w0[0] - hit.x, w0[1] - hit.y) - dm.roadway / 2;
+    const gm = meshGroundAt(c[0], c[1]), g = room > 1.5 ? gm : Math.max(gm, roadZNear(hit.seg, c[0], c[1]) + 0.12);
+    return { c, room, g };
+  }
   function bunSteamer(geo, b, r, fp, wins, from, z0) {
     if (B.rng(b.seed, 'bun-steamer')() >= 0.67) return;
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
     const F = wallFrame(geo, fp, fi, col(0x9a9ea2));
     if (F.len < 4) return;
-    let du = F.len / 2, dw = 1.6;
-    for (let i = from; i < wins.length; i++) {
-      const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1;
-      if (role < 1.45 || role > 2.45 || Math.abs(w.z - w.h / 2 - z0) > 0.35 || w.nx * F.nx + w.ny * F.ny < 0.9) continue;
-      const u = (w.x - F.p[0]) * F.tx + (w.y - F.p[1]) * F.ty;
-      if (Math.abs(u - F.len / 2) < Math.abs(du - F.len / 2) || dw === 1.6) { du = u; dw = w.w; }
-    }
-    const sd = du > F.len / 2 ? -1 : 1, u = du + sd * (dw / 2 + 0.45), d = 0.26;
+    const dr = frontDoorU(F, wins, from, z0), sd = dr.u > F.len / 2 ? -1 : 1, u = dr.u + sd * (dr.w / 2 + 0.45), d = 0.26;
     if (u < 0.4 || u > F.len - 0.4) return;
-    const c = F.at(u, d), hit = R.hitSegment(c[0], c[1], 25, true);
-    if (!hit) return;
-    const w0 = F.at(u, 0), dm = R.dims(hit.seg), room = Math.hypot(w0[0] - hit.x, w0[1] - hit.y) - dm.roadway / 2;
-    if (room < 0.48) return;
-    const g = Math.max(meshGroundAt(c[0], c[1]), roadZNear(hit.seg, c[0], c[1]) + 0.12), steel = col(0x9a9ea2), dark = col(0x3a3c3e);
+    const sp = frontSpot(F, u, d);
+    if (!sp || sp.room < 0.48) return;
+    const c = sp.c, g = sp.g;
+    const steel = col(0x9a9ea2), dark = col(0x3a3c3e);
     const bam = col(0xc8a46a), band = col(0x8a6a3e);
     for (const a of [-1, 1]) for (const e of [-1, 1]) F.box(u + a * 0.2, d + e * 0.13, g + 0.2, 0.02, 0.2, 0.02, dark); // the legs
     F.box(u, d, g + 0.6, 0.24, 0.2, 0.17, steel); // the burner box
@@ -10263,6 +10281,35 @@
     z += 0.05;
     cityRec({ k: 'steam', x: cx, y: cy, z: z + 0.02, s: 0.3, seed: (b.seed | 0) + 211 });
     if (facadeRec) facadeRec.steam.push({ x: cx, y: cy, z: z + 0.02, bun: true });
+  }
+  // An old town's fire buckets (boka bucket): red buckets stacked upside down in a pyramid,
+  // three, two and one, on a low wooden stand against the front at the end away from the door.
+  // Machiya, kura shops and post-town inns, one in three; where the street leaves room.
+  const FIRE_BUCKETS = new Set(['rjo-machiya-shop', 'rjo-machiya-house', 'rjo-kura-shop', 'rjo-post-inn']), bucketSpan = new WeakMap(); // (building -> [u0, u1] along its front)
+  function fireBuckets(geo, b, r, fp, wins, from, z0) {
+    if (B.rng(b.seed, 'fire-buckets')() >= 0.34) return;
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const wood = col(0x5a4632), F = wallFrame(geo, fp, fi, wood);
+    if (F.len < 4) return;
+    const dr = frontDoorU(F, wins, from, z0), u = dr.u > F.len / 2 ? 0.75 : F.len - 0.75, d = 0.22;
+    if (Math.abs(u - dr.u) < dr.w / 2 + 0.6) return;
+    const sp = frontSpot(F, u, d);
+    if (!sp || sp.room < 0.45) return;
+    const g = sp.g, red = col(0xc42e26), rim = col(0x8a1e1a);
+    for (const a of [-1, 1]) F.box(u + a * 0.36, d, g + 0.2, 0.03, 0.2, 0.12, wood); // the stand's ends
+    F.box(u, d, g + 0.42, 0.4, 0.02, 0.13, wood); // its board
+    const R_ = 0.115, H = 0.2;
+    for (let row = 0; row < 3; row++) {
+      const n = 3 - row, z = g + 0.44 + row * H;
+      for (let k = 0; k < n; k++) {
+        const p = F.at(u + (k - (n - 1) / 2) * (2 * R_ + 0.01), d);
+        cyl(geo, p[0], p[1], z, z + 0.03, R_ + 0.008, 12, rim, rim); // the rim (upside down: at the foot)
+        cyl(geo, p[0], p[1], z + 0.03, z + H, R_, 12, red, red);
+      }
+    }
+    bucketSpan.set(b, [u - 0.45, u + 0.45]);
+    if (facadeRec) facadeRec.street.push({ k: 'fire-buckets', x: sp.c[0], y: sp.c[1], z: g });
   }
   // A steel drying deck on the roof (feature 'drying-deck', monohoshi-dai): a slatted platform on
   // four legs over the front of the roof, a rail round it, two laundry poles with washing on most
@@ -21168,9 +21215,9 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   V3.facadeOf = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
     const wins = [], ld = lowDetail;
-    facadeRec = { eaves: [], parts: [], roofs: [], snow: [], steam: [], onsen: [] };
+    facadeRec = { eaves: [], parts: [], roofs: [], snow: [], steam: [], onsen: [], street: [] }; // (street: things stood against the front, fire buckets)
     lowDetail = false;
-    try { addBuilding(new Geo(false, false), wins, b); return { wins, snow: facadeRec.snow, steam: facadeRec.steam, onsen: facadeRec.onsen, eaves: facadeRec.eaves, parts: facadeRec.parts, roofs: facadeRec.roofs.map((f) => f.map((q) => [q[0], -q[2], q[1]])) }; } finally { facadeRec = null; lowDetail = ld; }
+    try { addBuilding(new Geo(false, false), wins, b); return { wins, snow: facadeRec.snow, steam: facadeRec.steam, onsen: facadeRec.onsen, street: facadeRec.street, eaves: facadeRec.eaves, parts: facadeRec.parts, roofs: facadeRec.roofs.map((f) => f.map((q) => [q[0], -q[2], q[1]])) }; } finally { facadeRec = null; lowDetail = ld; }
   };
   // (for tests: the close-level records one building makes)
   V3.cityRecsOf = function (b) {

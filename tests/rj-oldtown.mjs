@@ -126,10 +126,18 @@ const fac = await W(() => {
   const D = MB.doc, V = MB.view3d, mach = D.list('buildings').filter((b) => ['rjo-machiya-shop', 'rjo-machiya-house'].includes(b.buildingType) && b.resolved);
   let mushiko = 0;
   for (const b of mach) { const f = V.facadeOf ? V.facadeOf(b) : null; if (f && (f.wins || []).filter((w) => w.w > 1.2 && w.h < 0.75).length >= 2) mushiko++; }
-  return { n: mach.length, mushiko };
+  let buckets = 0, front = 0;
+  for (const b of D.list('buildings')) {
+    if (!/^rjo-(machiya-shop|machiya-house|kura-shop|post-inn)$/.test(b.buildingType) || !b.resolved) continue;
+    front++;
+    const f = V.facadeOf ? V.facadeOf(b) : null;
+    if (f && (f.street || []).some((q) => q.k === 'fire-buckets')) buckets++;
+  }
+  return { n: mach.length, mushiko, front, buckets };
 });
 console.log('mushiko', JSON.stringify(fac));
 check('the machiya have mushiko across their low upper floors', fac.mushiko >= fac.n * 0.7, fac);
+check('fire buckets stacked against some of the old fronts, not most', fac.front < 6 || (fac.buckets >= 1 && fac.buckets <= fac.front * 0.5), fac);
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 30 && clashOk(clash), clashBad(clash));
@@ -154,6 +162,16 @@ if (await focus('rjo-brewer', 16, -10, 30)) await shot('oldtown-brewer.png');
 if (await focus('rjo-samurai-house', 36, -28, 20)) await shot('oldtown-samurai.png');
 if (await focus('rjo-post-inn', 28, -28, -30)) await shot('oldtown-inn.png');
 if (await focus('rjo-kura-museum', 30, -20, 20)) await shot('oldtown-museum.png');
+{
+  // a stack of fire buckets
+  const g = await W(() => { for (const b of MB.doc.list('buildings')) { const q = ((MB.view3d.facadeOf(b) || {}).street || []).find((x) => x.k === 'fire-buckets'); if (q) return [q.x, q.y, b.resolved.frontDir]; } return null; });
+  if (g) {
+    await W(([x, y, f]) => MB.view3d.lookAt(x, y, 5, Math.atan2(-f[0], -f[1]) * 180 / Math.PI + 35, -12), g);
+    for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+    await sleep(900);
+    await shot('oldtown-fire-buckets.png');
+  }
+}
 await W(() => MB.view3d.lookAt(-100, 500, 160, 200, -30));
 await sleep(1500);
 await shot('oldtown-streets.png');

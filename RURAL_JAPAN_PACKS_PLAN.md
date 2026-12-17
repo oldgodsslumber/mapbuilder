@@ -959,8 +959,14 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   fence `kuroita-bei`; lamp `jp-lantern` (via `biome.shopLamps`); trees weeping-cherry,
   weeping-willow; trades crafts, sweets, miso, tea, lacquer.
 - Test tests/rj-oldtown.mjs; shots `oldtown-*`.
+- Fire buckets (2026-12-17, no save version): one machiya, kura shop or post-town inn in three
+  stacks red fire buckets upside down, three, two and one, on a low wooden stand against its
+  front at the end away from the door (view3d.js `fireBuckets`, `FIRE_BUCKETS`, a type-id set;
+  the roji pots keep clear of it, `bucketSpan`; `V3.facadeOf(b).street`). The lanes leave half
+  a metre between the wall and the roadway (`frontSpot`, shared with the onsen bun steamer).
+  Test tests/rj-oldtown.mjs; shot `oldtown-fire-buckets`.
 - **Not done:** `type.lowUpper` as a real lower storey (the mushiko and pent roof carry the look),
-  `type.overhang` (dashi-bari), `biome.channels`, fire buckets, the castle keep and moat (phase 7
+  `type.overhang` (dashi-bari), `biome.channels`, the castle keep and moat (phase 7
   landmarks).
 
 **Phase 3, Snow Country (save 95, 2026-12-17).** `rj-snow`, filed Japan > Nationwide.
