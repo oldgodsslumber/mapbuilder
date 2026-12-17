@@ -1227,7 +1227,11 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   lanterns), a towel or two hung over the handrail. The gas lamps along the shop streets already
   have their close version (close-city.js lamp, post `gas`, shared with the American packs).
   Shots `onsen-balcony-close`, `onsen-balcony-under`.
-- **Still to do from the Better GFX list:** port nets, the landmarks' close
+- The port's drying nets close up (close-props.js netrack, from the net sheds' yard props within
+  40 m): the mesh as a diamond lattice over each sheet, round floats on a rope along the foot (big
+  enough to cover the middle level's blocks), the head rope over the rail, lashings at the posts.
+  Shot `port-netrack-close`.
+- **Still to do from the Better GFX list:** the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).
 

@@ -27,6 +27,7 @@
   const add = (a, b, f = 1) => [a[0] + b[0] * f, a[1] + b[1] * f, a[2] + b[2] * f];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const UP = [0, 0, 1];
 
@@ -2829,6 +2830,36 @@
       for (let i = -3; i <= 3; i++) rbox(m, add(add(hc, UP, 0.065), N, i * 0.08), N, 0.012, T, 0.17, UP, 0.018, 0.004, dk); // cooling fins
     }
   }
+  // a net rack in a fishing port's yard (furniture.js 'netrack', view3d.js draws the posts, rail and
+  // the two sloping sheets): close up, the mesh as a diamond lattice over each sheet, its round
+  // floats on a rope along the foot, the head rope over the rail and lashings at the posts
+  function netrack(m, o) {
+    const hl = o.len / 2, hw = o.w / 2, rope = lin(0xd8cfa8), floatK = lin(0xe86a2a), mesh = o.col.map((v) => v * 0.55);
+    const P = (a, b, z) => [o.c[0] + o.tu[0] * a + o.tv[0] * b, o.c[1] + o.tu[1] * a + o.tv[1] * b, o.z + z];
+    tube(m, P(-hl + 0.12, 0, o.h + 0.01), P(hl - 0.12, 0, o.h + 0.01), 0.018, 6, rope); // the head rope
+    for (const e of [-1, 1]) for (const sd of [-1, 1]) { const q = P(e * hl, sd * hw * 0.6, o.h - 0.15); tube(m, add(q, UP, -0.06), add(q, UP, 0.06), 0.052, 6, rope); } // lashings
+    for (const sd of [-1, 1]) {
+      const A = P(-hl + 0.12, 0, o.h - 0.02), D = P(-hl + 0.12, sd * hw, 0.45);
+      const down = sub(D, A), along = [o.tu[0], o.tu[1], 0], nrm = unit(cross(along, down)), out = dot(nrm, [o.tv[0] * sd, o.tv[1] * sd, 0]) > 0 || nrm[2] > 0.5 ? nrm : nrm.map((v) => -v);
+      const W = 2 * hl - 0.24, Hs = Math.hypot(down[0], down[1], down[2]), cell = 0.22;
+      const S = (a, b) => add(add(add(A, along, a), down, b / Hs), out, 0.012);
+      for (let k = -Math.ceil(Hs / cell); k * cell < W; k++) { // the diamonds: lines both ways across the sheet
+        for (const dir of [1, -1]) {
+          let a0 = k * cell, b0 = 0, a1 = a0 + Hs * dir, b1 = Hs;
+          if (dir < 0) { a0 = k * cell + Hs; a1 = k * cell; }
+          const clip = (a, b, a2, b2) => { // (to the sheet's width)
+            const ta = a2 === a ? [0, 1] : [(0 - a) / (a2 - a), (W - a) / (a2 - a)].sort((x, y) => x - y);
+            const t0 = Math.max(0, ta[0]), t1 = Math.min(1, ta[1]);
+            return t1 - t0 < 0.02 ? null : [[a + (a2 - a) * t0, b + (b2 - b) * t0], [a + (a2 - a) * t1, b + (b2 - b) * t1]];
+          };
+          const seg = clip(a0, b0, a1, b1);
+          if (seg) tube(m, S(seg[0][0], seg[0][1]), S(seg[1][0], seg[1][1]), 0.005, 3, mesh, 0.005, [false, false]);
+        }
+      }
+      tube(m, add(P(-hl + 0.12, sd * hw, 0.45), out, 0.02), add(P(hl - 0.12, sd * hw, 0.45), out, 0.02), 0.012, 5, rope); // the float line
+      for (let a = -hl + 0.3; a < hl - 0.2; a += 0.45) revolve(m, P(a, sd * hw, 0.45), along, [[-0.11, 0.001], [-0.085, 0.06], [-0.04, 0.088], [0, 0.092], [0.04, 0.088], [0.085, 0.06], [0.11, 0.001]], 10, floatK); // a float (over the middle level's block)
+    }
+  }
   // a row of rice hills in a paddy (view3d.js 'ricerow', whose ridge of boxes folds away here; o at
   // its middle, d along it): within 10 m of the camera each hill is a tuft of blades fanning up and
   // out from its foot every 30 cm down the row (ripe gold ones bowing, a head on each); farther off,
@@ -3178,14 +3209,22 @@
         }
       }
     }
-    // the paddies' rows of rice hills (furniture.js farmyard rows, view3d.js 'ricerow' folded away)
+    // the paddies' rows of rice hills (furniture.js farmyard rows, view3d.js 'ricerow' folded away), and the net sheds' racks
     if (Fu && Fu.yard && MB.doc) for (const b of MB.doc.list('buildings')) {
-      if (b.buildingType !== 'rjs-paddy-farm' && !/paddy/.test(b.buildingType || '')) continue;
+      if (b.buildingType !== 'rjs-paddy-farm' && !/paddy|net-shed/.test(b.buildingType || '')) continue; // (and the port's net sheds' racks)
       const fp = b.resolved && b.resolved.footprint;
       if (!fp || Math.abs(fp[0][0] - x) > R + 200 || Math.abs(fp[0][1] - y) > R + 200) continue;
       const yd = Fu.yard(b);
       if (!yd || !yd.props) continue;
       for (const o of yd.props) {
+        if (o.t === 'netrack') {
+          const c = yd.world(o.u, o.v);
+          if (Math.hypot(c[0] - x, c[1] - y) > Math.min(R, 40)) continue;
+          const pu = yd.world(o.u + 1, o.v), pv = yd.world(o.u, o.v + 1);
+          netrack(m, { c, tu: [pu[0] - c[0], pu[1] - c[1]], tv: [pv[0] - c[0], pv[1] - c[1]], len: o.len, w: o.w, h: o.h, z: H.meshGroundAt(c[0], c[1]), col: lin(parseInt(String(o.color || '#2f5a46').slice(1), 16)) });
+          count('netrack');
+          continue;
+        }
         if (o.t !== 'ricerow') continue;
         const c = yd.world(o.u, o.v);
         if (Math.hypot(c[0] - x, c[1] - y) > R) continue;

@@ -193,6 +193,15 @@ if (await focus('rjp-net-shed', 30, -24, 40)) await shot('port-netshed.png');
     for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
     await sleep(900);
     await shot('port-netrack.png');
+    // close up (close-props.js netrack): the mesh, round floats on their rope, the head rope, lashings
+    await W(() => MB.closeup.toggle(true));
+    await W((r) => MB.view3d.lookAt(r[0], r[1], 4, r[2] + 150, -12), r);
+    for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending() && MB.closeup.ready())) break; }
+    await sleep(900);
+    await shot('port-netrack-close.png');
+    const ps = await W(() => Object.assign({}, MB.closeProps.stats));
+    check('the close level draws the drying nets\' mesh and floats', (ps.netrack || 0) >= 1, ps);
+    await W(() => MB.closeup.toggle(false));
   }
 }
 if (ice.at) {
