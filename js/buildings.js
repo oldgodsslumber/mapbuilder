@@ -181,8 +181,12 @@
       const back = keep.length ? keep : whole.filter(dry);
       if (back.length) cands = back;
     }
+    // an onsen town's inns face the river (RIVERSIDE, a type-id set: no migration): where the lot
+    // backs on to the water, mostly they take it
+    if (cands.some((c) => RIVERSIDE.has(c.v)) && B.waterBehind(lot) && B.rng(seed, 'riverside')() < 0.85) cands = cands.filter((c) => RIVERSIDE.has(c.v));
     return cands.length ? B.pick(B.rng(seed, 'type'), cands) : types[0].id;
   };
+  const RIVERSIDE = new Set(['rjh-wooden-ryokan', 'rjh-minshuku', 'rjh-slab-ryokan', 'rjh-resort-hotel', 'rjh-resort-mansion']);
 
   // ---- the farmstead ----------------------------------------------------------------------------
 

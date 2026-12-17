@@ -39,6 +39,8 @@ await W(({ PACK, ZONES }) => {
       R.addRoad({ kind: 'free', x: x0, y }, { kind: 'free', x: x0 + len, y }, null, z[0] === 'residential' && z[1] !== 'high' ? 'jp-lane' : 'jp-street');
       streets.push({ x: x0 + len / 2, y, use: z[0], density: z[1] });
     });
+    // a river behind the ryokan street's north side (the inns face it)
+    MB.doc.add('water', { id: 'river', kind: 'river', polygon: [[-330, 724], [10, 724], [10, 760], [-330, 760]] });
   });
   const segs = MB.doc.list('roads.segments');
   MB.doc.transact('zones', () => {
@@ -101,6 +103,23 @@ check('the wooden ryokan stand no more than four storeys or 15 m, a timber balco
 check('the public bathhouses have their curved gable over the door and steam rising off the roof', on.baths > 0 && on.gables >= on.baths * 0.8 && on.steamy === on.baths && on.plumes > 0, on);
 check('the tourist offices have a foot bath beside the door', on.infos > 0 && on.footBaths >= on.infos * 0.5, on);
 check('a tiled crown on some of the concrete ryokan and civic halls', on.slabs > 0 && on.crowns > 0, on);
+const river = await W(() => {
+  const RS = ['rjh-wooden-ryokan', 'rjh-minshuku', 'rjh-slab-ryokan', 'rjh-resort-hotel', 'rjh-resort-mansion'], o = { lots: 0, inns: 0, wooden: 0, overRiver: 0, at: null };
+  for (const b of MB.doc.list('buildings')) {
+    const lot = MB.doc.get('lots', b.lot);
+    if (!lot || !MB.buildings.waterBehind(lot)) continue;
+    o.lots++;
+    if (RS.includes(b.buildingType)) o.inns++;
+    if (b.buildingType === 'rjh-wooden-ryokan') {
+      o.wooden++;
+      const f = MB.view3d.facadeOf(b);
+      if ((f.onsen || []).includes('river-balcony')) { o.overRiver++; if (!o.at) o.at = [...MB.poly.centroid(b.resolved.footprint), b.resolved.frontDir]; }
+    }
+  }
+  return o;
+});
+console.log('river', JSON.stringify(river));
+check('the inns take the lots that back on to the river, the wooden ryokan with balconies over it', river.lots > 3 && river.inns >= river.lots * 0.6 && river.wooden > 0 && river.overRiver >= river.wooden * 0.8, river);
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 30 && clashOk(clash), clashBad(clash));
@@ -121,6 +140,13 @@ const focus = async (type, dist, pitch, turn = 25) => {
 };
 if (await focus('rjh-wooden-ryokan', 34, -34, 25)) await shot('onsen-ryokan.png');
 if (await focus('rjh-bathhouse', 26, -36, 20)) await shot('onsen-bathhouse.png');
+if (river.at) {
+  const a = river.at;
+  await W((a) => MB.view3d.lookAt(a[0], a[1], 34, Math.atan2(a[2][0], a[2][1]) * 180 / Math.PI + 25, -14), a);
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(900);
+  await shot('onsen-river.png');
+}
 if (await focus('rjh-info', 22, -34, 30)) await shot('onsen-ashiyu.png');
 if (await focus('rjh-slab-ryokan', 90, -42, 25)) await shot('onsen-slab.png');
 if (await focus('rjh-souvenir', 28, -34, -30)) await shot('onsen-souvenir.png');

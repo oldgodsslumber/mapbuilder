@@ -1032,8 +1032,12 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   and foot bath for garden.js and treegen.js to keep clear. `V3.facadeOf(b)` returns `.steam` and
   `.onsen` (what was drawn). Shop lamps `gas` along the shopping streets.
 - Test tests/rj-onsen.mjs; shots `onsen-*`.
-- **Not done:** river-gorge placing (ryokan facing a river: `waterfront` is the pier flag, a new
-  flag is needed), the ropeway station type and the ropeway, the hot-water field (phase 7
+- River placing (later, the same night): buildings.js typeFor gives a lot that backs on to the
+  water to the inns (`RIVERSIDE`, a type-id set: the wooden and concrete ryokan, minshuku, resort
+  hotel and mansion) 85% of the time, and a wooden ryokan with water behind it runs its timber
+  balconies along the back wall too, over the river (`facadeOf(b).onsen` 'river-balcony'). The
+  test map has a river behind the ryokan street. Shot `onsen-river`.
+- **Not done:** the ropeway station type and the ropeway, the hot-water field (phase 7
   landmark), stone-paved lanes and buried cables in the core, the steaming bun box at souvenir
   shops, steam from street gutters, the close level's animated steam.
 

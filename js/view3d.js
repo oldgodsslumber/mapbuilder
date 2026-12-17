@@ -6926,7 +6926,11 @@
     if (r.features.includes('hana-block') && !b._sec) hanaScreens(geo, b, r, fp, z0, fh, top, wallCol);
     if (r.features.includes('sidewalk-canopy') && !b._sec) sidewalkCanopy(geo, b, r, fp, z0, fh, wallCol);
     if (type.gangi && !b._sec && !lowDetail) gangiArcade(geo, b, r, fp, z0, type.gangi, roofCol);
-    if (type.woodBalcony && !b._sec && B.rng(b.seed, 'wood-balcony')() < type.woodBalcony) woodBalcony(geo, b, r, fp, z0, fh, top);
+    if (type.woodBalcony && !b._sec && B.rng(b.seed, 'wood-balcony')() < type.woodBalcony) {
+      woodBalcony(geo, b, r, fp, z0, fh, top);
+      // (and where its lot backs on to a river, the guest rooms' balconies along the back over it)
+      if (B.waterBehind(D.get('lots', b.lot))) woodBalcony(geo, b, r, fp, z0, fh, top, true);
+    }
     if (r.sunScreen && !b._sec) sunScreen(geo, b, r, fp, z0, fh, top, wallCol);
     if (r.features.includes('amahaji') && !b._sec) amahaji(geo, b, r, fp, z0, fh);
     if (r.features.includes('climbing-kiln') && !b._sec) climbingKiln(geo, b, r, fp, zG);
@@ -10677,8 +10681,8 @@
   }
   // A timber balcony along each upper floor of a wooden ryokan (type.woodBalcony): a narrow board
   // deck on beam ends, a wooden railing with close balusters, the shoji behind
-  function woodBalcony(geo, b, r, fp, z0, fh, top) {
-    const fi = frontWallOf(fp, r.frontDir);
+  function woodBalcony(geo, b, r, fp, z0, fh, top, back) {
+    const fi = frontWallOf(fp, back ? [-r.frontDir[0], -r.frontDir[1]] : r.frontDir);
     if (fi < 0) return;
     const k = col('#4a3626'), deck = col('#5a4232'), FR = wallFrame(geo, fp, fi, k), { len, box } = FR;
     if (len < 4) return;
@@ -10686,7 +10690,7 @@
     for (let f = 1; f < r.floors; f++) {
       const zf = z0 + f * fh - 0.12;
       if (zf > top - 1.4) break;
-      if (facadeRec) facadeRec.onsen.push('balcony');
+      if (facadeRec) facadeRec.onsen.push(back ? 'river-balcony' : 'balcony');
       box((u0 + u1) / 2, D / 2, zf, (u1 - u0) / 2, 0.06, D / 2, deck); // the boards
       for (let u = u0 + 0.3; u < u1; u += 1.8) box(u, D / 2, zf - 0.14, 0.06, 0.08, D / 2, k); // the beam ends under it
       if (lowDetail) { box((u0 + u1) / 2, D - 0.03, zf + 0.5, (u1 - u0) / 2, 0.44, 0.03, k); continue; }
