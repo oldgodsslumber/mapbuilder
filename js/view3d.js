@@ -3484,6 +3484,7 @@
         cutWalls(geo, fr, deckHalf, Lv && Lv.STONE_PACKS.has(Lv.packAt(m.x, m.y)) ? BCOL.stone : concrete);
       }
       if (fr.some((f) => f.tunnel)) tunnelTube(tubeGeo, lampGeo, fr, deckHalf, railTunnelPts);
+      if (seg.snowShed) snowShedRoof(geo, lampGeo, seg, true);
     }
     levelCrossings(geo, tstats, ageo);
     for (const st of D.list('rail.stations')) {
@@ -15835,21 +15836,30 @@
   // columns every 5 m with haunches under the slab, a deep beam along the valley edge, a lamp under
   // the roof every other bay. The hill side is the higher ground 20 m off the road's middle (left
   // when level). Drawn bay by bay through bends, not past the road's ends.
-  function snowShedRoof(solid, lamps, seg) {
-    const g = R.geo(seg), dm = R.dims(seg), hw = dm.total / 2 + 0.35, con = col(0xb4b0a6), dk = col(0x9a968c), roofK = col(0x8e8a82);
+  // (rail: a railway's snow shed, seg.snowShed on a rail segment: over the ballast bed, its roof
+  // high enough for the trains and any overhead, the hill wall and valley columns left out where a
+  // road crosses at grade)
+  function snowShedRoof(solid, lamps, seg, rail) {
+    const g = rail ? Rail.geo(seg) : R.geo(seg), con = col(0xb4b0a6), dk = col(0x9a968c), roofK = col(0x8e8a82);
+    const spec = rail ? Rail.spec(seg) : null, hw = rail ? Rail.bedHalf(seg, spec) + 1.6 : R.dims(seg).total / 2 + 0.35, prof = rail ? Tn.railProfile(seg) : null;
+    const xs = rail ? Rail.crossingsOn(seg).map((q) => { const L = Rail.crossingLayout(q.c); return { s: q.s, half: (L ? L.reach : 5) + 1 }; }) : [];
+    const open = (s) => xs.some((x) => Math.abs(x.s - s) < x.half);
     const t0 = 0, t1 = g.len, n = Math.max(1, Math.round((t1 - t0) / 5)); // (to the nodes: two sheds meeting in a bend overlap there)
-    const at = (s) => { const p = G.polyAt(g.poly, g.cum, s); return { x: p.x, y: p.y, nx: -p.ty, ny: p.tx, z: roadZNear(seg, p.x, p.y) }; };
+    const at = (s) => { const p = G.polyAt(g.poly, g.cum, s); return { x: p.x, y: p.y, nx: -p.ty, ny: p.tx, z: rail ? profAt(prof, s).z : roadZNear(seg, p.x, p.y) }; };
     const m = at(g.len / 2), hill = meshGroundAt(m.x + m.nx * 20, m.y + m.ny * 20) >= meshGroundAt(m.x - m.nx * 20, m.y - m.ny * 20) ? 1 : -1;
-    const zR = 5.2, th = 0.5, wt = 0.45;
+    const zR = rail ? (spec.overhead === 'jp' ? 7.8 : 6.4) : 5.2, th = 0.5, wt = 0.45;
     V3.stats.snowSheds = (V3.stats.snowSheds || 0) + 1; // (for tests)
+    if (rail) V3.stats.railSnowSheds = (V3.stats.railSnowSheds || 0) + 1;
     // (close up, close-city.js shedbay: each bay's column, wall and lamp in detail; kept by the
     // segment and its length, so a moved or deleted shed's go)
-    let bays = shedCity.get(seg.id);
+    const key = rail ? 'rail:' + seg.id : seg.id;
+    let bays = shedCity.get(key);
     const sig = Math.round(g.len * 100);
-    if (!bays || bays.sig !== sig) shedCity.set(seg.id, (bays = Object.assign(new Map(), { sig })));
+    if (!bays || bays.sig !== sig) shedCity.set(key, (bays = Object.assign(new Map(), { sig })));
     let prev = null;
     for (let i = 0; i <= n; i++) {
-      const s = t0 + ((t1 - t0) * i) / n, p = at(s), mid = inTile(p.x, p.y);
+      const s = t0 + ((t1 - t0) * i) / n, p = at(s), mid = inTile(p.x, p.y) && !open(s);
+      p.s = s;
       const P = (q, off, z) => [q.x + q.nx * off, q.y + q.ny * off, q.z + z];
       if (mid) {
         // the valley column, square, from below the road to the slab, its haunch, and the beam across
@@ -15872,7 +15882,7 @@
         const e = corner(prev, ov, zR - 0.6), f = corner(p, ov, zR - 0.6);
         solid.quad(d, c, f, e, con); solid.quad(d, e, f, c, con);
         // the hill wall: its face to the road and its back, from below the road to the slab
-        for (const off of [hill * hw, hill * (hw + wt)]) {
+        if (!open(prev.s) && !open(p.s)) for (const off of [hill * hw, hill * (hw + wt)]) {
           const w0 = corner(prev, off, -0.4), w1 = corner(p, off, -0.4), w2 = corner(p, off, zR), w4 = corner(prev, off, zR);
           solid.quad(w0, w1, w2, w4, off === hill * hw ? con : dk); solid.quad(w0, w4, w2, w1, off === hill * hw ? con : dk);
         }
@@ -21059,8 +21069,8 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       }
       for (const o of [railCity, ...viaCity.values()].flat()) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o);
       for (const [id, bays] of shedCity) {
-        const seg = D.get(R.SEGS, id);
-        if (!seg || !R.type(seg).snowShed || Math.round(R.geo(seg).len * 100) !== bays.sig) { shedCity.delete(id); continue; }
+        const rail = id.startsWith('rail:'), seg = rail ? D.get(Rail.SEGS, id.slice(5)) : D.get(R.SEGS, id);
+        if (!seg || !(rail ? seg.snowShed : R.type(seg).snowShed) || Math.round((rail ? Rail.geo(seg) : R.geo(seg)).len * 100) !== bays.sig) { shedCity.delete(id); continue; }
         for (const o of bays.values()) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o);
       }
       return out;

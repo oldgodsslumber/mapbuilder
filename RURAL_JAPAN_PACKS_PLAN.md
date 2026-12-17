@@ -1175,7 +1175,12 @@ station: 'rj-station-wood' }` (defaults.js `RJ_LINE`; migration 98 fills it into
   and rails (and hands it to the close level's track); exported as the station's
   `resolved.passingLoop`. Test tests/rj-local-line.mjs; shot `rj-line-loop`. Not done: a
   footbridge or level walkway across to the loop's platform, a second train waiting on the loop.
-- **Not done:** snow sheds over the track. (Done since, phase 8: the
+- Snow sheds over the track (2026-12-17, no save version): a rail segment's `snowShed` (a
+  checkbox in its inspector, surface track only): view3d.js `snowShedRoof(..., rail)` builds the
+  road shed's structure over the ballast bed, 1.6 m clear of it each side, its roof at 6.4 m (7.8 m
+  under a Japanese overhead), its hill wall and valley columns left out where a road crosses at
+  grade; the close level's bays are kept as `rail:<id>`. Shot `rj-snowshed-rail`
+  (tests/rj-snowshed.mjs). (Done since, phase 8: the
   canopies' own colour, the export's car and canopy, one platform at a single-track station.)
 
 **Phase 7, landmarks (save 100, 2026-12-17).** `MB.defaults.ruralJapanLandmarks`, in
@@ -1256,8 +1261,8 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   5.2 m, a solid wall on the hill side (the higher ground 20 m off the road's middle; left when
   level), square columns every 5 m on the valley side with haunches, cross beams, a deep beam
   along the valley edge, a lamp under the roof every other bay; run to the nodes so two sheds
-  meet in a bend. Migration 101. Test tests/rj-snowshed.mjs. **Not done:** a snow shed over the
-  railway; each segment picks its hill side on its own (a long shed over changing ground could
+  meet in a bend. Migration 101. Test tests/rj-snowshed.mjs. (A snow shed over the railway: built
+  later, see phase 6.) **Not done:** each segment picks its hill side on its own (a long shed over changing ground could
   switch sides at a node); the outer corner of a sharp bend leaves a small wedge open.
 - Rice hills (later the same night): a paddy's rows (view3d.js 'ricerow', drawn by buildYards)
   fold away inside the close radius (`yardFold`); close-props.js `rice` draws each row's stretch

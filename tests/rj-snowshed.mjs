@@ -54,6 +54,20 @@ for (const [name, x, y, d, yaw, pitch, up] of [['rj-snowshed-close', 10, 0, 7, 2
 const cs = await W(() => Object.assign({}, MB.closeCity.stats));
 check('the close level details the snow shed\'s bays', (cs.shedbay || 0) >= 3, cs);
 await W(() => MB.closeup.toggle(false));
+// a snow shed over the railway (a rail segment's snowShed): the local line below the road, under
+// the same concrete roof, high enough for the train
+await W(() => MB.doc.transact('rail', () => {
+  MB.rail.addPath({ kind: 'free', x: -200, y: -60 }, { kind: 'free', x: 200, y: -60 }, null, { railType: 'commuter', grade: 'surface', line: null });
+  for (const s of MB.doc.list('rail.segments')) MB.doc.update('rail.segments', s.id, { snowShed: true });
+}));
+await settle();
+const rs = await W(() => ({ sheds: MB.view3d.stats.railSnowSheds || 0, segs: MB.doc.list('rail.segments').filter((s) => s.snowShed).length }));
+check('the railway runs under a snow shed of its own', rs.segs >= 1 && rs.sheds >= 1, rs);
+await W(() => MB.view3d.lookAt(0, -60, 45, 30, -14));
+await settle();
+await shot('rj-snowshed-rail.png');
+const ra = await clashAudit(page);
+check('nothing drawn passes through anything else with the railway shed', clashOk(ra), clashBad(ra));
 const mig = await W(() => {
   const w = MB.doc.newWorld('old');
   w.version = 101;

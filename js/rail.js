@@ -816,6 +816,7 @@
         ui.field('Line', ui.select(one('line') === undefined ? '?' : one('line') || '', [...(one('line') === undefined ? [['?', 'Mixed']] : []), ['', 'No line'], ...D.list(LINES).map((l) => [l.id, l.name])], (v) => v !== '?' && upd('Assign line', { line: v || null }))),
         ui.readout('Length', U.fmtLen(segs.reduce((a, s) => a + Rail.geo(s).len, 0))),
         ...(segs.every((s) => s.grade === 'street' || Rail.aerial(s)) ? [] : MB.levels.segFields(segs.filter((s) => s.grade !== 'street' && !Rail.aerial(s)), Rail, presets)),
+        segs.every((s) => s.grade !== 'street' && !Rail.aerial(s) && !Rail.monorail(s)) ? ui.check('Snow shed over the track', segs.every((s) => s.snowShed), (on) => upd(on ? 'Add a snow shed' : 'Remove the snow shed', { snowShed: on ? true : undefined }), 'rail-snowshed') : null,
         segs.some((s) => Rail.aerial(s)) ? ui.note('An aerial line rides a cable on towers over whatever is below. Lots keep clear of its towers and its terminals; a station on it is drawn as a terminal.') : null,
         ui.actions([
           h('button', { class: 'btn', onclick: () => D.transact('Reverse track', () => segs.forEach((s) => Rail.reverse(s))) }, 'Reverse direction'),
