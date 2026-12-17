@@ -1088,9 +1088,14 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   under a little gable at the eave halfway along each long slope) and its top ridge gold shachi
   (feature `shachi`), both drawn by the irimoya roof while `roofFeat` holds the part's features.
   Shots `landmark-rj-shrine-dogs`, `landmark-rj-castle-top`.
+- The gassho house keeps a white kura out back and a stone-curbed fire pond in its side yard: the
+  design asks for its type's home yard (`homeYard`, `yardPack: 'rj-snow'`, `yardKura: 1`,
+  `firePond`, `yardRoom: [7, 8]`; yard.js isHome, garden.js prop `firepond`). Fixed on the way:
+  `B.freeLot` (a design placed on open ground) made the lot the outline plus 2 m, so a design
+  with a big setback stood past the back of its own lot; the lot now keeps the setback in front.
 - **Not done:** karahafu on the keep; the shrine snapping to a footpath up its steps (`B.archSpot`); tetrapods
-  round the breakwater (the port pack's props are placed by the town, not by a design); the gassho
-  house's fire pond and kura; the rice terraces viewpoint.
+  round the breakwater (the port pack's props are placed by the town, not by a design); the rice
+  terraces viewpoint.
 
 **Phase 8, Better GFX, first part (save 101, 2026-12-17).** Test tests/rj-close.mjs; shots
 `gfx-rj-*`.

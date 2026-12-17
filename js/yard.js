@@ -14,7 +14,9 @@
   // A home: a house on its own (residential, not an apartment block, not a designed building).
   // Back and side doors, automatic porches and gardens are for homes only.
   Y.isHome = function (b) {
-    if (!b || b.designId || !b.resolved) return false;
+    if (!b || !b.resolved) return false;
+    // (a design is no home, unless it asks to be dressed as one of its type: homeYard, a gassho house)
+    if (b.designId) { const d = MB.doc.list('designs').find((x) => x.id === b.designId); if (!d || !d.homeYard) return false; }
     const type = MB.buildings.type(b.buildingType);
     return !!type && (type.fills || []).some((f) => f.use === 'residential') && !/apartment/.test(type.id || '');
   };

@@ -13645,6 +13645,12 @@
             for (const sv of [-1, 1]) panel(R(p.u - eu, p.v + sv * ev, ze - 0.1), R(p.u + eu, p.v + sv * ev, ze - 0.1), R(p.u + eu, p.v, ze + rise), R(p.u - eu, p.v, ze + rise), rf);
             for (const su of [-1, 1]) { solid.quad(R(p.u + su * (p.w / 2), p.v - p.d / 2, ze), R(p.u + su * (p.w / 2), p.v + p.d / 2, ze), R(p.u + su * (p.w / 2), p.v, ze + rise - 0.05), R(p.u + su * (p.w / 2), p.v, ze + rise - 0.05), plaster); solid.quad(R(p.u + su * (p.w / 2), p.v, ze + rise - 0.05), R(p.u + su * (p.w / 2), p.v + p.d / 2, ze), R(p.u + su * (p.w / 2), p.v - p.d / 2, ze), R(p.u + su * (p.w / 2), p.v, ze + rise - 0.05), plaster); }
             put(solid, p.u, p.v, eu + 0.05, 0.14, p.h + rise - 0.05, p.h + rise + 0.12, tile, null, z0);
+          } else if (p.t === 'firepond') {
+            // a fire pond: a curb of dressed stone blocks round still dark water a little below its top
+            const st = col(0x8e8a80), st2 = col(0x7e7a72), water = col(0x2e4a4c), z0 = lowAt(p.u, p.v, Math.max(p.w, p.d) / 2) - 0.05, cw = 0.32;
+            put(solid, p.u, p.v, p.w / 2 - cw, p.d / 2 - cw, 0, 0.22, water, null, z0);
+            for (const sv of [-1, 1]) put(solid, p.u, p.v + sv * (p.d / 2 - cw / 2), p.w / 2, cw / 2, 0, 0.36, sv > 0 ? st : st2, null, z0);
+            for (const su of [-1, 1]) put(solid, p.u + su * (p.w / 2 - cw / 2), p.v, cw / 2, p.d / 2 - cw, 0, 0.36, su > 0 ? st2 : st, null, z0);
           } else if (p.t === 'lantern') {
             // a stone lantern (the kasuga kind): a foot, a post, a platform, the fire box with its
             // dark openings, a six-sided roof turned up at the eaves, a jewel on top

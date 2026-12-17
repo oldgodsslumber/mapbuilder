@@ -147,6 +147,7 @@
     const r = b.resolved, fp = r.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2 || !lot.polygon) return null;
     const type = B.type(b.buildingType) || {};
+    const dsg = b.designId ? D.list('designs').find((x) => x.id === b.designId) : null; // (a design may ask for a kura or a fire pond)
     const { len: flen, u, v, local, world, ext } = B.frontFrame(lot);
     if (flen < 4) return null;
     const be = ext(fp), le = ext(lot.polygon);
@@ -188,7 +189,7 @@
     const gatePost = (pu, pv, d) => props.some((q) => q.t === 'ranchgate' && (Math.hypot(q.u0 - pu, q.v - pv) < d + 0.2 || Math.hypot(q.u1 - pu, q.v - pv) < d + 0.2));
     const rectClear = (rc, pad) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1], [(rc.u0 + rc.u1) / 2, (rc.v0 + rc.v1) / 2]].every(([pu, pv]) => clear(pu, pv, pad)) && !trees.some((t) => t[0] > rc.u0 - 0.6 && t[0] < rc.u1 + 0.6 && t[1] > rc.v0 - 0.6 && t[1] < rc.v1 + 0.6);
 
-    const biome = r.biome || '', colonial = biome === 'northeast-colonial', grand = type.id === 'mansion' || !!type.grand;
+    const biome = (dsg && dsg.homeYard && dsg.yardPack) || r.biome || '', colonial = biome === 'northeast-colonial', grand = type.id === 'mansion' || !!type.grand;
     const party = !!(type.setbacks && type.setbacks.side === 0);
     // a roomy property (yard.js: an estate's lot, a mansion): a bigger deck, a grill station, a fire pit
     const roomy = MB.yard && MB.yard.porches ? !!MB.yard.porches(b).roomy : grand;
@@ -914,7 +915,8 @@
       }
       // a merchant's storehouse (type.kura): a two-storey plastered kura in a back corner, its door
       // toward the house, first in the yard so the rest plants round it
-      if (type.kura && back > 6 && (type.kura === true || MB.buildings.rng(b.seed, 'kura')() < type.kura)) {
+      const kuraOdds = dsg && dsg.yardKura != null ? dsg.yardKura : type.kura;
+      if (kuraOdds && back > 6 && (kuraOdds === true || kuraOdds >= 1 || MB.buildings.rng(b.seed, 'kura')() < kuraOdds)) {
         const w = 3.6, d = 4.2, h = 5.4, right = rng() < 0.5;
         for (const r2 of [right, !right]) {
           const su = r2 ? yu1 - w / 2 - 0.2 : yu0 + w / 2 + 0.2, sv = yv1 - d / 2 - 0.2;
@@ -923,6 +925,21 @@
           if (corners.every(([cu, cv]) => okAt(cu, cv, 0.1, 0.05)) && free(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 1.2, sv + d / 2 + 0.4) && !trees.some((q) => q[0] > su - w / 2 - 0.6 && q[0] < su + w / 2 + 0.6 && q[1] > sv - d / 2 - 0.6 && q[1] < sv + d / 2 + 0.6)) {
             props.push({ t: 'kura', u: su, v: sv, w, d, h });
             take(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 1.2, sv + d / 2 + 0.4);
+            break;
+          }
+        }
+      }
+      // a fire pond (a design's firePond: a gassho village keeps water by every house): a stone-
+      // curbed pool of still water in the side yard, else out back, clear of the house and the kura
+      if (dsg && dsg.firePond) {
+        const w = 4.2, d = 2.8, spots = [];
+        for (const sd of [1, -1]) spots.push([sd > 0 ? be.u1 + 1.2 + w / 2 : be.u0 - 1.2 - w / 2, (be.v0 + be.v1) / 2]);
+        spots.push([(be.u0 + be.u1) / 2, be.v1 + 1.6 + d / 2]);
+        for (const [su, sv] of spots) {
+          const corners = [[su - w / 2, sv - d / 2], [su + w / 2, sv - d / 2], [su + w / 2, sv + d / 2], [su - w / 2, sv + d / 2]];
+          if (corners.every(([cu, cv]) => okAt(cu, cv, 0.1, 0.05)) && free(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 0.4, sv + d / 2 + 0.4) && !trees.some((q) => q[0] > su - w / 2 - 1 && q[0] < su + w / 2 + 1 && q[1] > sv - d / 2 - 1 && q[1] < sv + d / 2 + 1)) {
+            props.push({ t: 'firepond', u: su, v: sv, w, d });
+            take(su - w / 2 - 0.4, su + w / 2 + 0.4, sv - d / 2 - 0.4, sv + d / 2 + 0.4);
             break;
           }
         }

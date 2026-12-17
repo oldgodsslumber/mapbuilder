@@ -506,6 +506,13 @@ A `facadeRules` entry may carry `bulge`: that side is an arc, its middle that ma
 from the straight line between its corners (negative: bent in; at most half the side's length).
 Buildings resolved from a design have every curve already built as short straight facets (about
 2.4 m and 10 degrees each), with a facade rule per facet, so readers never need to handle arcs.
+Optional yard fields (save v103): `homeYard` (the design's building gets the garden, fences and
+yard of a home of its `buildingType`, which a design otherwise never does), `yardPack` (the
+regional pack whose yards it takes), `yardKura` (odds of a kura out back, 1 for always),
+`firePond` (a stone-curbed fire pond in a side yard), `yardRoom` (`[side, rear]` metres of yard
+the lot keeps beside and behind the building when the design is placed on open ground; the lot
+always keeps the design's `setback` in front). The garden itself is in the building's yard
+record like any home's.
 
 ### access[]: where cars leave the road
 

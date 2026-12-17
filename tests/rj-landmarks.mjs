@@ -39,11 +39,12 @@ const placed = await W((IDS) => {
       const tops = [r.height + (r.spire || 0)];
       for (const s of r.sections || []) tops.push((s.z || 0) + (s.height || 0) + (s.spire || 0));
       const dogs = (r.sections || []).filter((s) => s.structure === 'komainu').map((s) => MB.poly.centroid(s.footprint));
-      return { id: b.designId, h: Math.round(Math.max(...tops)), secs: (r.sections || []).length, at: MB.poly.centroid(r.footprint), fd: r.frontDir, dogs };
+      const yard = MB.garden.of(b), yp = yard ? yard.props.map((p) => p.t) : [];
+      return { id: b.designId, h: Math.round(Math.max(...tops)), secs: (r.sections || []).length, at: MB.poly.centroid(r.footprint), fd: r.frontDir, dogs, kura: yp.includes('kura'), pond: yp.includes('firepond') };
     }),
   };
 }, IDS);
-console.log(JSON.stringify(placed.list.map(({ at, fd, dogs, ...x }) => x)));
+console.log(JSON.stringify(placed.list.map(({ at, fd, dogs, kura, pond, ...x }) => x)));
 check('every map has them', placed.missing.length === 0, placed.missing);
 const H = Object.fromEntries(placed.list.map((x) => [x.id, x.h]));
 // heights from the plan (each design's comment): within a few metres
@@ -61,6 +62,8 @@ const mig = await W(() => {
 });
 const shrine = placed.list.find((x) => x.id === 'd-rj-village-shrine');
 check('the shrine has a guardian dog either side of the head of its steps', shrine && shrine.dogs.length === 2, shrine && shrine.dogs);
+const gassho = placed.list.find((x) => x.id === 'd-rj-gassho-house');
+check('the gassho house keeps a kura and a fire pond in its yard', gassho && gassho.kura && gassho.pond, gassho && [gassho.kura, gassho.pond]);
 check('an older map picks up the new landmark designs', mig.n === 7 && mig.version >= 100, mig);
 
 await W(() => MB.view3d.setMode('full'));
@@ -79,7 +82,7 @@ for (const L of placed.list) {
   await shot('landmark-' + L.id.replace(/^d-/, '') + '.png');
 }
 // close: the castle, the shrine's steps, the hot-water field, the fire ladder
-for (const [id, d, nm, p] of [['d-rj-castle-keep', 60, 'castle-close', -8], ['d-rj-village-shrine', 34, 'shrine-close', -12], ['d-rj-yubatake', 34, 'yubatake-close', -30], ['d-rj-fire-lookout', 40, 'fire-close', -8], ['d-rj-gassho-house', 34, 'gassho-close', -10], ['d-rj-breakwater-light', 50, 'breakwater-close', -12]]) {
+for (const [id, d, nm, p] of [['d-rj-castle-keep', 60, 'castle-close', -8], ['d-rj-village-shrine', 34, 'shrine-close', -12], ['d-rj-yubatake', 34, 'yubatake-close', -30], ['d-rj-fire-lookout', 40, 'fire-close', -8], ['d-rj-gassho-house', 44, 'gassho-close', -24], ['d-rj-breakwater-light', 50, 'breakwater-close', -12]]) {
   const g = placed.list.find((x) => x.id === id);
   await W(([x, y, d, yaw, p]) => MB.view3d.lookAt(x, y, d, yaw, p), [g.at[0], g.at[1], d, (Math.atan2(-g.fd[0], -g.fd[1]) * 180) / Math.PI + 20, p]);
   await settle();

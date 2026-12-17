@@ -575,12 +575,15 @@
       ],
     }),
     // A gassho village house: one great farmhouse under a steep thatched gable, its attic floors lit
-    // by shoji up the gable ends (the Snow Country pack's rjy-gassho), at true size.
+    // by shoji up the gable ends (the Snow Country pack's rjy-gassho), at true size; its yard keeps
+    // a white kura out back (yardKura) and a stone-curbed fire pond (firePond), its lot placed on open
+    // ground roomy enough for them (yardRoom), its yard a Snow Country home's (homeYard,
+    // yardPack).
     Object.assign({}, base, {
       id: 'd-rj-gassho-house', name: 'Gassho village house', buildingType: 'rjy-gassho',
       footprint: rect(-9.5, -5.25, 9.5, 5.25), frontSide: 0, floors: 1, floorHeight: 3.6, roof: 'gable', roofMaterial: 'kayabuki', setback: 10,
       wallMaterial: 'jp-cedar-board', wallColor: '#5a4232', trimColor: '#3a2e24', roofColor: '#7a6a4e', windowStyle: 'jp-shoji',
-      facadeRules: [{ side: 0, door: 0.35, doorType: 'double-wood' }],
+      homeYard: true, yardPack: 'rj-snow', yardKura: 1, firePond: true, yardRoom: [7, 8], facadeRules: [{ side: 0, door: 0.35, doorType: 'double-wood' }],
     }),
     // A hot-water field: timber troughs running down a stone-railed yard from a lantern pavilion
     // into a steaming green pool (a new part structure, 'yubatake'), true size.
