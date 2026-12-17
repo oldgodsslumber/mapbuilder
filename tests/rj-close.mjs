@@ -122,6 +122,16 @@ if (setup.stops && setup.stops.at) {
   check('the close level details the snow stops', (sc.cs.snowstop || 0) >= 1, sc.cs);
   if (st.rail) await look(st.rail[0] + st.rn[0] * 2.5, st.rail[1] + st.rn[1] * 2.5, 4, yawOf({ fd: st.rn }, 30), -30, st.rail[2] + 0.5, 'snow-stops-close');
 } else check('a house with snow stops to look at', false, setup);
+// the raised concrete base's front: shutter guides and lock, the store door's louvre, form-tie holes
+const sbase = await W(() => {
+  const sb = MB.doc.list('buildings').find((b) => b.resolved && ((MB.view3d.facadeOf(b) || {}).snow || []).includes('shutter'));
+  const rec = sb && MB.view3d.cityRecsOf(sb).find((o) => o.k === 'snowbase');
+  return rec ? { x: rec.a[0] + rec.t[0] * (rec.sh[0] + rec.sh[1] / 2), y: rec.a[1] + rec.t[1] * (rec.sh[0] + rec.sh[1] / 2), n: rec.n, door: rec.door } : null;
+});
+if (sbase) {
+  const bc = await look(sbase.x + sbase.n[0] * 3, sbase.y + sbase.n[1] * 3, 4, yawOf({ fd: sbase.n }, 25), -8, 0.6, 'snow-base');
+  check('the close level details the raised base\'s shutter, door and concrete', (bc.cs.snowbase || 0) >= 1, bc.cs);
+} else check('a house on a raised base with a shutter to look at', false);
 
 // the gassho house's kura: namako tiling, the door's surround and open fire doors, window bars
 if (setup.kura) {

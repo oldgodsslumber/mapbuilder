@@ -1212,7 +1212,11 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   the two rails drawn round, with end caps; each bracket an upright plate square to the slope on a
   foot plate laid on the roof, two bolts, and a back strut. Shots `gfx-rj-snow-stops`,
   `gfx-rj-snow-stops-close`. (V3.cityRecsOf(b), for tests: one building's close-level records.)
-- **Still to do from the Better GFX list:** the snow base, the snow shed close up, onsen balconies and gas
+- The raised base close up (close-city.js snowbase, a record from snowBaseFront): the car
+  shutter's side guides, bottom rail, lock and handles, the end plates of its box; the store
+  door's frame, louvre and handle; form-tie holes in two rows and a pour line across the bare
+  concrete, kept off the shutter, door and stair. Shot `gfx-rj-snow-base`.
+- **Still to do from the Better GFX list:** the snow shed close up, onsen balconies and gas
   lamps, port nets, the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).

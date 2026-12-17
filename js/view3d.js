@@ -10870,7 +10870,12 @@
     if (!lowDetail) for (let z = zb + 0.15; z < zb + h - 0.05; z += 0.16) F.box(u0 + sw / 2, 0.095, z, sw / 2 - 0.02, 0.008, 0.008, col('#6a6e72'));
     F.box(u0 + sw / 2, 0.1, zb + h + 0.04, sw / 2 + 0.05, 0.05, 0.06, col('#6a6e72')); // the shutter box
     const u1 = left ? u0 + sw + 0.5 : u0 - 0.5 - 0.8;
-    if (u1 > 0.2 && u1 + 0.8 < F.len - 0.2 && (du == null || u1 + 0.8 < du - dw / 2 - 0.45 || u1 > du + dw / 2 + 0.45)) F.box(u1 + 0.4, 0.06, zb + 0.75, 0.4, 0.75, 0.03, col('#4a4e52')); // the store's steel door
+    const door = u1 > 0.2 && u1 + 0.8 < F.len - 0.2 && (du == null || u1 + 0.8 < du - dw / 2 - 0.45 || u1 > du + dw / 2 + 0.45);
+    if (door) F.box(u1 + 0.4, 0.06, zb + 0.75, 0.4, 0.75, 0.03, col('#4a4e52')); // the store's steel door
+    // (close up, close-city.js snowbase: the shutter's guides, bottom rail and lock, the door's
+    // louvre and handle, the form-tie holes and pour line in the concrete)
+    const m = F.at(F.len / 2, 0);
+    cityRec({ k: 'snowbase', x: m[0], y: m[1], a: F.at(0, 0), n: [F.nx, F.ny], t: [tx, ty], len: F.len, zG, z0, zb, sh: [u0, sw, h], door: door ? u1 : null, stair: du == null ? null : [du - dw / 2 - 0.45, du + dw / 2 + 0.45] });
   }
   // A gangi (type.gangi): the snow arcade along a shop street, on the lot's own land in front of
   // the shop, joined to the neighbours' into one covered way. 'timber': a lean-to roof on wooden
