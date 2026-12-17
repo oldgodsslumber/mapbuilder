@@ -7,7 +7,7 @@ with no modelling of its own.
 Read this before adding or changing any catalog family. Tick the checklist (section 12) for every
 family.
 
-**Status (2026-12-17):** guide, checker, materials, chairs and tables done; floors next (section 13).
+**Status (2026-12-17):** guide, checker, materials, chairs, tables and floors done; counters next (section 13).
 
 ## 1. The order of work
 
@@ -29,7 +29,8 @@ restaurants and shops with big windows and counters become enterable.
 |---|---|
 | `js/meshkit.js` | The shared mesh builder: `Mesh` and the shapes (`rbox`, `revolve`, `tube`, `disc`, `ring`, `prism`, `sweep`, `frame`). close-props.js uses it too. A triangle carries a normal per corner, a color, a **material id**, **UVs in meters**, and the **part** it belongs to |
 | `js/furnish-materials.js` | The material library (section 4): a painter, a relief and a finish for each material |
-| `js/furnish.js` | `MB.furnish`: the family registry, `roll`, `build`, the metadata, the three.js materials |
+| `js/furnish.js` | `MB.furnish`: the family registry, `roll`, `build`, the metadata, the three.js materials, chairs and tables |
+| `js/furnish-floors.js` | The floor materials (pattern by colorway) and the floor family |
 | `tests/furniture-check.mjs` | The checker (section 9). Runs in Node with no browser |
 | `tests/furniture-sheet.mjs` | The review shots (section 10) |
 | `furniture.html` | The catalog browser: pick a family and style, roll, change any slot or dimension, flip L0/L1, orbit. `?sheet=...` is the contact-sheet mode the review shots use |
@@ -158,6 +159,26 @@ polygon, plus the trims round it.
 - **Wear:** none*, a traffic path (dulled toward the door and counter), stains.
 - **Trims (models):** a skirting board or cove base round the walls, a threshold strip at the door,
   a step edge where floors change height (the izakaya's raised tatami).
+
+As built (js/furnish-floors.js, loaded after furnish.js):
+
+- 16 patterns: tile, checker, hex, penny, quarry, marble, terrazzo (brass divider strips), wood strip,
+  basket-weave parquet, VCT, sheet vinyl, carpet, carpet tile (pile turned a quarter each tile),
+  polished concrete (saw-cut joints), sealed concrete (the doma), tatami (borders along the long
+  sides, every other column shifted half a mat). Each pattern and colorway is a library material
+  `floor.<pattern>.<n>` with its grout, joints or borders painted and in the relief. Wood, vinyl,
+  carpet and concrete are tinted; tile, stone and tatami carry their colorways.
+- **Scale** (small, medium, large) scales the floor's UVs, so one material covers three tile sizes.
+- **Border:** a band (a contrasting tile along the walls) or an inlaid stripe (brass in terrazzo).
+- **Base:** wood skirting, vinyl cove (with its toe), tile base; **threshold:** aluminum, brass,
+  wood; **level:** flush or raised (a platform over the back half on a wood body, the step nosing in
+  front, the doma below).
+- Herringbone and tile mosaic: later. Wear paths: later (they need decals).
+- The family builds a sample corner (2.4 x 2.0 m, walls behind and to the left). Interiors will lay
+  the same materials and trims over the room's own floor polygon.
+- `meta.floor`: the checker skips F4 and F5 (a floor isn't a standing piece), compares L1's outline
+  across the floor only, and treats anything within 6 cm of the ground as grounded. L1 is the floor's
+  top only, with no trims.
 
 ### 6.2 Chairs and stools
 
@@ -374,7 +395,7 @@ the failures. Run it after every change to a family, and before every commit tha
 
 ## 10. Review shots
 
-`node tests/furniture-sheet.mjs <family>` renders each option set on a plain floor, from the four
+`node tests/furniture-sheet.mjs <family> [slot] [--from i --to j] [--style s] [--lod 1]` renders each option set on a plain floor, from the four
 views of the review protocol: straight on, oblique, raking light, close. A contact sheet goes to
 `tests/out/furniture-<family>.png`. Before calling a family done, look at every shot against
 section 8 and the defect list: floating, clipping, missing sides, hard edges, wrong scale, texture
@@ -414,7 +435,7 @@ stretching, flat-looking normals, wrong grain direction.
 | 0 | meshkit (shared builder), materials, checker | Done |
 | 1 | Chairs and stools | Done: 707 specs pass at 600 rolls; L0 1,344–2,984 triangles, L1 120–400 |
 | 2 | Tables | Done: 688 specs pass at 600 rolls; L0 620–2,208 triangles, L1 136–288 |
-| 3 | Floors | Planned |
+| 3 | Floors | Done: 16 patterns, 696 specs pass at 600 rolls |
 | 4 | Counters | Planned |
 | 5 | Seated booths | Planned |
 | 6 | Bars | Planned |

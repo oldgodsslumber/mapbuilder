@@ -45,6 +45,7 @@
 <script src="js/meshkit.js?v=403"></script>
 <script src="js/furnish-materials.js?v=403"></script>
 <script src="js/furnish.js?v=403"></script>
+<script src="js/furnish-floors.js?v=403"></script>
 <script type="module">
 const THREE = await import(new URL('js/vendor/three.module.min.js', document.baseURI).href);
 const F = MB.furnish;
@@ -107,7 +108,9 @@ if (q.get('sheet')) {
   if (only) {
     // one slot's every option: node furniture-sheet.mjs chair back
     const def = F.families[fid];
-    specs = def.slots[only].map((o, i) => F.roll(fid, seed0 + i * 13, Object.assign({}, style ? def.styles[style] : {}, { [only]: [o] })));
+    // (from, to: a slice of the options, for slots with many)
+    const from = +(q.get('from') || 0), to = +(q.get('to') || 99);
+    specs = def.slots[only].slice(from, to).map((o, i) => F.roll(fid, seed0 + i * 13, Object.assign({}, style ? def.styles[style] : {}, { [only]: [o] })));
   } else for (let i = 0; i < n; i++) specs.push(F.roll(fid, seed0 + i, style));
   const out = document.createElement('canvas');
   out.id = 'sheet';
@@ -125,7 +128,8 @@ if (q.get('sheet')) {
     const R = Math.max(size.x, size.y, size.z);
     views.forEach((v, col) => {
       target.copy(mid);
-      if (v === 'straight') { yaw = 0; pitch = 0.08; dist = R * 2.6; setSun(45); }
+      // (a floor is seen from above: its 'straight' view looks down at it)
+      if (v === 'straight') { yaw = 0; pitch = fid === 'floor' ? 0.95 : 0.08; dist = R * (fid === 'floor' ? 1.3 : 2.6); setSun(45); }
       if (v === 'oblique') { yaw = -0.7; pitch = 0.42; dist = R * 2.5; setSun(50); }
       if (v === 'raking') { yaw = 2.4; pitch = 0.25; dist = R * 2.5; setSun(9); }
       if (v === 'close') { yaw = -0.4; pitch = 0.55; dist = R * 0.9; target.set(mid.x + size.x * 0.25, box.max.y - size.y * 0.45, mid.z - size.z * 0.1); setSun(40); }

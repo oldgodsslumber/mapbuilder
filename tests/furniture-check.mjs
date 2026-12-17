@@ -15,7 +15,7 @@ const APP = path.resolve(here, '..');
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Float32Array, Int16Array, Uint16Array, Uint8Array };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ['js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 const MB = ctx.MB, F = MB.furnish, LIB = MB.furnishMaterials.lib;
 
 const args = process.argv.slice(2);
@@ -238,9 +238,10 @@ function check(spec, def) {
     }
     // F4
     const allV = T.flatMap((t) => t.P), box = bboxOf(allV);
-    if (!meta.wall && Math.abs(box.min[2]) > 0.001) fail('F4', `${tag}: lowest point at ${box.min[2].toFixed(4)} m, not on the floor`);
+    // (a floor is a surface laid on the room's floor, not a standing piece: no F4 or F5)
+    if (!meta.wall && !meta.floor && Math.abs(box.min[2]) > 0.001) fail('F4', `${tag}: lowest point at ${box.min[2].toFixed(4)} m, not on the floor`);
     // F5
-    if (!meta.wall) {
+    if (!meta.wall && !meta.floor) {
       let V = 0, Cx = 0, Cy = 0;
       for (const p of P.values()) {
         if (p.info.solid) {
@@ -274,7 +275,7 @@ function check(spec, def) {
       if (touch) { link.get(a.name).add(b.name); link.get(b.name).add(a.name); }
       if (deep) fail('F7', `${tag}: ${deep.of} reaches ${deep.d === Infinity ? 'over 60' : (deep.d * 1000).toFixed(1)} mm inside ${deep.in} (allowed ${tol * 1000} mm) at (${deep.v.map((q) => q.toFixed(3))})`);
     }
-    const grounded = parts.filter((p) => p.box.min[2] < 0.001 || (meta.wall && p.info.wall));
+    const grounded = parts.filter((p) => p.box.min[2] < (meta.floor ? 0.06 : 0.001) || (meta.wall && p.info.wall));
     const seen = new Set(), stack = grounded.map((p) => p.name);
     while (stack.length) { const n = stack.pop(); if (seen.has(n)) continue; seen.add(n); for (const o of link.get(n)) stack.push(o); }
     const floating = parts.filter((p) => !seen.has(p.name)).map((p) => p.name);
@@ -351,7 +352,8 @@ function check(spec, def) {
   }
   // F10
   const b0 = bboxOf(T0.flatMap((t) => t.P)), b1 = bboxOf(T1.flatMap((t) => t.P));
-  for (let i = 0; i < 3; i++) for (const k of ['min', 'max']) if (Math.abs(b0[k][i] - b1[k][i]) > 0.02) { fail('F10', `L1 outline differs from L0 by ${(Math.abs(b0[k][i] - b1[k][i]) * 100).toFixed(1)} cm (${k} ${'xyz'[i]})`); break; }
+  // (a floor's trims stand at the walls, which hide them from afar: its outline is compared across the floor only)
+  for (let i = 0; i < (B0.meta.floor ? 2 : 3); i++) for (const k of ['min', 'max']) if (Math.abs(b0[k][i] - b1[k][i]) > 0.02) { fail('F10', `L1 outline differs from L0 by ${(Math.abs(b0[k][i] - b1[k][i]) * 100).toFixed(1)} cm (${k} ${'xyz'[i]})`); break; }
   if (T1.length > T0.length / 4) fail('F10', `L1 has ${T1.length} triangles, over a quarter of L0's ${T0.length}`);
   if (def.budget) {
     if (T0.length > def.budget.l0) fail('F10', `L0 ${T0.length} triangles, over the budget of ${def.budget.l0}`);
