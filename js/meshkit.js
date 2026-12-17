@@ -75,7 +75,7 @@
       const was = [this.part, this.mat, this.solid, this.sharp];
       this.part = name; if (mat) this.mat = mat;
       this.solid = opts.solid !== false; this.sharp = !!opts.sharp;
-      const pi = this.partInfo[name] || (this.partInfo[name] = { solid: this.solid, sharp: this.sharp, joint: !!opts.joint, loose: !!opts.loose });
+      const pi = this.partInfo[name] || (this.partInfo[name] = { solid: this.solid, sharp: this.sharp, joint: !!opts.joint, loose: !!opts.loose, wall: !!opts.wall });
       if (opts.joint) pi.joint = true;
       if (opts.loose) pi.loose = true;
       fn();
@@ -222,7 +222,15 @@
     const N = path.length;
     if (N < 2) return;
     const at = (i) => path[closed ? ((i % N) + N) % N : Math.max(0, Math.min(N - 1, i))];
-    const T = path.map((p, i) => unit(sub(at(i + 1), at(i - 1))));
+    // (miter: tangents bisect each corner and the section widens across the bend by 1/cos, so a
+    // bent bar keeps its width and a flat side stays flat through the corner)
+    const T = path.map((p, i) => (o.miter && (closed || (i > 0 && i < N - 1)) ? unit(add(unit(sub(at(i + 1), p)), unit(sub(p, at(i - 1))))) : unit(sub(at(i + 1), at(i - 1)))));
+    const MB2 = path.map((p, i) => {
+      if (!o.miter || !(closed || (i > 0 && i < N - 1))) return null;
+      const d0 = unit(sub(p, at(i - 1))), d1 = unit(sub(at(i + 1), p)), b = sub(d1, d0);
+      if (Math.hypot(...b) < 1e-9) return null;
+      return { b: unit(b), f: 1 / Math.max(0.3, dot(T[i], d0)) };
+    });
     const S = (i) => (typeof o.scale === 'function' ? o.scale(i, N) : o.scale ? o.scale[i] : 1);
     let s = unit(sub(side, scl(T[0], dot(side, T[0]))));
     const F = [];
@@ -230,7 +238,12 @@
       s = unit(sub(s, scl(T[i], dot(s, T[i]))));
       F.push([s, cross(T[i], s)]);
     }
-    const P = (i, q) => { const f = S(i); return add(add(path[i], F[i][0], q[0] * f), F[i][1], q[1] * f); };
+    const P = (i, q) => {
+      const f = S(i);
+      let v = add(scl(F[i][0], q[0] * f), scl(F[i][1], q[1] * f));
+      if (MB2[i]) v = add(v, scl(MB2[i].b, dot(v, MB2[i].b) * (MB2[i].f - 1)));
+      return add(path[i], v);
+    };
     const L = prof.length;
     const per = prof.map((q, j) => Math.hypot(prof[(j + 1) % L][0] - q[0], prof[(j + 1) % L][1] - q[1]));
     const rn = (ii, q) => unit(add(scl(F[ii][0], q[0]), scl(F[ii][1], q[1])));

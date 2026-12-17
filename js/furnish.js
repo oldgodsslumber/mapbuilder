@@ -109,6 +109,7 @@
     const nE = o.nE || 3, nT = o.nT || 4, top = o.top || (() => 0);
     const L = outline.length;
     r = Math.min(r, (w1 - w0) * 0.49);
+    if (w1 - w0 - 2 * r < 0.003) r = (w1 - w0) / 2; // (a sliver of straight side between the arcs: make it a full round)
     // outward normals at the outline's corners
     const N2 = outline.map((p, i) => {
       const a = outline[(i - 1 + L) % L], b = outline[(i + 1) % L];
@@ -147,6 +148,28 @@
       const h = top(u, v), hu = (top(u + eps, v) - top(u - eps, v)) / (2 * eps), hv = (top(u, v + eps) - top(u, v - eps)) / (2 * eps);
       return [P(u, v, w1 + h), Nv(-hu, -hv, 1)];
     };
+    if (o.inset > 0) {
+      // a long top filled without slivers: a band in from the edge by `inset` (at a rounded corner
+      // of that radius the band's inner side closes to the corner's centre), then a fan over what is
+      // left. Bottom the same, facing down.
+      const ins = offsetIn(inner, o.inset);
+      // (a rounded corner's points all land on its centre; the two where it meets a straight side
+      // land near it: merge those, or they leave slivers)
+      for (let i = 1; i < L; i++) if (Math.hypot(ins[i][0] - ins[i - 1][0], ins[i][1] - ins[i - 1][1]) < o.inset * 0.5) ins[i] = ins[i - 1];
+      if (Math.hypot(ins[0][0] - ins[L - 1][0], ins[0][1] - ins[L - 1][1]) < o.inset * 0.5) ins[L - 1] = ins[0];
+      const keep = ins.map((_, i) => i).filter((i) => Math.hypot(ins[i][0] - ins[(i + 1) % L][0], ins[i][1] - ins[(i + 1) % L][1]) > 1e-7);
+      const cu2 = keep.reduce((a, i) => a + ins[i][0], 0) / keep.length, cv2 = keep.reduce((a, i) => a + ins[i][1], 0) / keep.length;
+      const fill = (outer, innerPts, mid2, up) => {
+        const n = Nv(0, 0, up ? 1 : -1);
+        const T3 = (a, b, c) => { if (Math.hypot(...cross(sub(b[0], a[0]), sub(c[0], a[0]))) < 2e-10) return; if (up) m.tri(a[0], b[0], c[0], n, k, a[1], b[1], c[1]); else m.tri(a[0], c[0], b[0], n, k); };
+        for (let i = 0; i < L; i++) { const i1 = (i + 1) % L; T3(outer[i], outer[i1], innerPts[i1]); T3(outer[i], innerPts[i1], innerPts[i]); }
+        for (let j = 0; j < keep.length; j++) T3(innerPts[keep[j]], innerPts[keep[(j + 1) % keep.length]], mid2);
+      };
+      fill(inner.map((q) => tp(q[0], q[1])), ins.map((q) => tp(q[0], q[1])), tp(cu2, cv2), true);
+      const flat = (q) => [P(q[0], q[1], w0), Nv(0, 0, -1)];
+      fill(inner.map(flat), ins.map(flat), flat([cu2, cv2]), false);
+      return;
+    }
     const TR = [];
     for (let t = 0; t <= nT; t++) {
       const f = 1 - t / nT;
@@ -165,6 +188,60 @@
     for (let i = 0; i < L; i++) m.tri(bm, R[0][(i + 1) % L][0], R[0][i][0], bn, k);
   }
   F.slab = slab;
+  // a closed outline with no side longer than d (long sides split evenly), so long thin faces along
+  // it don't become slivers
+  function densify(outline, d) {
+    const out = [];
+    outline.forEach((p, i) => {
+      const q = outline[(i + 1) % outline.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / d);
+      for (let j = 0; j < n; j++) out.push([p[0] + ((q[0] - p[0]) * j) / n, p[1] + ((q[1] - p[1]) * j) / n]);
+    });
+    return out;
+  }
+  F.densify = densify;
+  // a long bar from a to b: hs half its size along `side`, ho half across, edges rounded r; at L0
+  // in lengths of at most 0.25 m (a rounded box's long edge faces are slivers past that)
+  function bar(m, a, b, side, hs, ho, r, k, hi) {
+    const L = Math.hypot(...sub(b, a)), n = hi ? Math.max(1, Math.ceil(L / 0.25)) : 1;
+    const path = Array.from({ length: n + 1 }, (_, i) => add(a, scl(sub(b, a), i / n)));
+    sweepPath(m, path, rrect(hs, ho, hi ? Math.min(r, hs * 0.9, ho * 0.9) : 0, hi && r > 0 ? 1 : 0), k, side, { smooth: false });
+  }
+  F.bar = bar;
+  // A cloth hanging from a closed outline (CCW) at ztop, drop deep: flaring a little toward the hem
+  // and, at L0, in soft folds about 0.2 m apart; a sheet 2 mm thick (8 at L1) with a hem.
+  function drape(m, outline, ztop, drop, k, hi) {
+    const pts = densify(outline, hi ? 0.1 : 0.7), N = pts.length, nR = hi ? 3 : 1, th = hi ? 0.002 : 0.008; // (L1's sheet thicker: its hem would be slivers)
+    const nrm = pts.map((p, i) => { const a = pts[(i - 1 + N) % N], b = pts[(i + 1) % N]; return unit([b[1] - a[1], -(b[0] - a[0]), 0]); });
+    const sAt = [0];
+    for (let i = 1; i <= N; i++) sAt.push(sAt[i - 1] + Math.hypot(pts[i % N][0] - pts[i - 1][0], pts[i % N][1] - pts[i - 1][1]));
+    const nf = Math.max(3, Math.round(sAt[N] / 0.2));
+    const off = (j, h) => 0.0015 + 0.012 * h * h + (hi ? 0.01 * h * Math.sin((2 * Math.PI * nf * sAt[j]) / sAt[N]) : 0);
+    const V = (j, r, d) => { const h = r / nR, o = off(j, h) + d; return [pts[j][0] + nrm[j][0] * o, pts[j][1] + nrm[j][1] * o, ztop - 0.0005 - drop * h]; };
+    const out = [], inn = [];
+    for (let r = 0; r <= nR; r++) { out.push(pts.map((_, j) => V(j, r, 0))); inn.push(pts.map((_, j) => V(j, r, -th))); }
+    // vertex normals of the outer sheet: the faces round each corner
+    const vn = out.map((row) => row.map(() => [0, 0, 0]));
+    for (let r = 0; r < nR; r++) for (let j = 0; j < N; j++) {
+      const j1 = (j + 1) % N, fn = unit(cross(sub(out[r][j1], out[r][j]), sub(out[r + 1][j], out[r][j])));
+      const f = dot(fn, nrm[j]) < 0 ? scl(fn, -1) : fn;
+      for (const [a, b] of [[r, j], [r, j1], [r + 1, j], [r + 1, j1]]) vn[a][b] = add(vn[a][b], f);
+    }
+    const VN = vn.map((row) => row.map(unit));
+    for (let r = 0; r < nR; r++) for (let j = 0; j < N; j++) {
+      const j1 = (j + 1) % N, n0 = nrm[j];
+      m.tri(out[r][j], out[r][j1], out[r + 1][j1], n0, k, VN[r][j], VN[r][j1], VN[r + 1][j1]);
+      m.tri(out[r][j], out[r + 1][j1], out[r + 1][j], n0, k, VN[r][j], VN[r + 1][j1], VN[r + 1][j]);
+      const ni = scl(n0, -1), a = scl(VN[r][j], -1), b = scl(VN[r][j1], -1), c = scl(VN[r + 1][j1], -1), d = scl(VN[r + 1][j], -1);
+      m.tri(inn[r][j], inn[r][j1], inn[r + 1][j1], ni, k, a, b, c);
+      m.tri(inn[r][j], inn[r + 1][j1], inn[r + 1][j], ni, k, a, c, d);
+    }
+    for (const [r, n] of [[nR, [0, 0, -1]], [0, [0, 0, 1]]]) for (let j = 0; j < N; j++) {
+      const j1 = (j + 1) % N;
+      m.tri(out[r][j], out[r][j1], inn[r][j1], n, k);
+      m.tri(out[r][j], inn[r][j1], inn[r][j], n, k);
+    }
+  }
+  F.drape = drape;
   // an outline moved in by d along its corners' normals (out for d < 0), as slab() rounds its edge
   function offsetIn(outline, d) {
     const L = outline.length;
@@ -182,8 +259,8 @@
   function leg(m, a, b, ra, rb, k, o = {}) {
     if (o.square) {
       const d = unit(sub(b, a)), side = Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
-      const L = Math.hypot(...sub(b, a)), path = L > 0.3 ? [a, scl(add(a, b), 0.5), b] : [a, b];
-      sweepPath(m, path, rrect(1, 1, o.round || 0.25, o.nc != null ? o.nc : 2), k, side, { smooth: false, scale: path.length > 2 ? [ra, (ra + rb) / 2, rb] : [ra, rb] });
+      const nc = o.nc != null ? o.nc : 2, L = Math.hypot(...sub(b, a)), path = L > 0.3 && nc > 0 ? [a, scl(add(a, b), 0.5), b] : [a, b]; // (rounded corners on a long leg make slivers: two lengths)
+      sweepPath(m, path, rrect(1, 1, o.round || 0.25, nc), k, side, { smooth: false, scale: path.length > 2 ? [ra, (ra + rb) / 2, rb] : [ra, rb] });
       return;
     }
     const L = Math.hypot(...sub(b, a)), prof = (o.prof || [[0, 1], [1, rb / ra]]).map(([t, f]) => [t * L, f * ra]);
@@ -639,6 +716,274 @@
         !stool && { name: 'seat depth', size: 'seatD', value: D, range: [0.4, 0.46] },
       ].filter(Boolean),
       reach,
+    };
+  }
+  // ==== 6.3 Tables =============================================================================
+  // Skeleton: the top (its upper face at topH, W across x, D deep along y, t thick), the base under
+  // it (four legs at the corners, a pedestal in the middle, trestles at the ends, hairpins, or a
+  // booth's wall bracket and one leg at the aisle end). A booth table's back end (+y) is at the wall.
+  const TOP_H = { dining: [0.72, 0.76], counter: [0.89, 0.94], bar: [1.02, 1.07], low: [0.30, 0.36] };
+  const LAMINATE = [0xb8282a, 0x2a8a88, 0xe8dcc0, 0x1e1e20, 0xd8a82a, 0x6a8ab0, 0xd0d2d0, 0x3a6a3a];
+  const CLOTH = [0xf2efe8, 0xe8e0cc, 0x7a1e22, 0xf4f4f2, 0x2a3a5a];
+  const STONE = { marble: [0xeeece6, 0xe2ded6, 0x2a2a2c], granite: [0xb0aca6, 0x3a3836, 0x8a7a6a], terrazzo: [0xe0dcd2, 0xc8c0b0] };
+  F.family({
+    id: 'table', name: 'Tables', kind: 'table',
+    budget: { l0: 2500, l1: 300 },
+    bad: [{ shape: 'round', base: 'trestle' }, { shape: 'booth', base: 'legs' }, { base: 'bracket', shape: 'square' }, { top: 'tablecloth', height: 'bar' }, { edge: 't-mold', top: 'wood' }, { base: 'pedestal-x', frame: 'wood' }, { height: 'low', base: 'pedestal-disc' }],
+    slots: {
+      shape: ['square', 'rectangle', 'round', 'booth'],
+      height: ['dining', 'counter', 'bar', 'low'],
+      top: ['wood', 'laminate', 'marble', 'granite', 'terrazzo', 'tablecloth'],
+      edge: ['square', 'rounded', 't-mold', 'bullnose'],
+      base: ['legs', 'pedestal-x', 'pedestal-disc', 'trestle', 'hairpin', 'bracket'],
+      frame: ['wood', 'iron', 'chrome', 'black-steel', 'powder'],
+      feet: ['glides', 'levelers', 'felt'],
+      species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech', 'hinoki'],
+    },
+    dims: {
+      topH: (s) => TOP_H[s.height] || TOP_H.dining,
+      W: (s) => (s.shape === 'rectangle' ? [1.1, 1.8] : s.shape === 'round' ? (s.height === 'dining' || s.height === 'low' ? [0.6, 1.2] : [0.6, 0.8]) : s.shape === 'booth' ? [0.6, 0.76] : s.height === 'dining' || s.height === 'low' ? [0.6, 0.91] : [0.6, 0.76]),
+      D: (s) => (s.shape === 'rectangle' ? [0.76, 0.91] : s.shape === 'booth' ? [1.0, 1.4] : [s.W || 0.75, s.W || 0.75]),
+      t: (s) => (s.top === 'laminate' ? [0.028, 0.032] : s.top === 'wood' ? (s.height === 'low' ? [0.022, 0.03] : [0.028, 0.045]) : s.top === 'tablecloth' ? [0.025, 0.03] : [0.02, 0.03]),
+    },
+    rules(s) {
+      const out = [], def = (k) => s[k] !== undefined;
+      if (def('height')) {
+        if (s.shape === 'booth' && s.height !== 'dining') out.push('a booth table is dining height');
+        if (s.height === 'low' && s.shape === 'booth') out.push('a chabudai is not a booth table');
+        if ((s.height === 'counter' || s.height === 'bar') && s.shape === 'rectangle') out.push('a tall table is a small square or round');
+      }
+      if (def('top')) {
+        if (s.height === 'low' && s.top !== 'wood') out.push('a chabudai is wood');
+        if (s.top === 'tablecloth' && s.height !== 'dining') out.push('a tablecloth is on a dining table');
+        if (s.top === 'tablecloth' && s.shape === 'booth') out.push('no cloth in a booth');
+      }
+      if (def('edge')) {
+        if (s.edge === 't-mold' && s.top !== 'laminate') out.push('a T-mold edge is on laminate');
+        if (s.top === 'laminate' && s.edge !== 't-mold' && s.edge !== 'square') out.push('laminate is edged square or with a T-mold');
+        if (s.edge === 'bullnose' && !['wood', 'marble', 'granite'].includes(s.top)) out.push('a bullnose is wood or stone');
+        if (s.top === 'tablecloth' && s.edge !== 'square') out.push('under a cloth the edge is square');
+      }
+      if (def('base')) {
+        const b = s.base;
+        if (b === 'bracket' && s.shape !== 'booth') out.push('a wall bracket holds a booth table');
+        if (s.shape === 'booth' && !['pedestal-x', 'pedestal-disc', 'bracket'].includes(b)) out.push('a booth table stands on a pedestal or a bracket');
+        if (b === 'trestle' && s.shape !== 'rectangle') out.push('trestles carry a long top');
+        if (s.shape === 'rectangle' && /pedestal/.test(b)) out.push('one pedestal carries a small top');
+        if (s.shape === 'round' && (b === 'hairpin' || b === 'trestle')) out.push('a round top is on legs or a pedestal');
+        if (s.height === 'low' && b !== 'legs') out.push('a chabudai has short legs');
+        if ((s.height === 'counter' || s.height === 'bar') && (b === 'hairpin' || b === 'trestle')) out.push('a tall table is on a pedestal or legs');
+      }
+      if (def('frame')) {
+        const b = s.base;
+        if (/pedestal/.test(b) && !['iron', 'chrome', 'black-steel'].includes(s.frame)) out.push('a pedestal is cast iron or steel');
+        if (b === 'hairpin' && !['black-steel', 'powder'].includes(s.frame)) out.push('hairpins are steel rod');
+        if (b === 'trestle' && !['wood', 'black-steel'].includes(s.frame)) out.push('a trestle is wood or black steel');
+        if (b === 'bracket' && !['black-steel', 'chrome'].includes(s.frame)) out.push('a booth bracket is steel');
+        if (b === 'legs' && s.frame === 'iron') out.push('cast iron makes pedestals');
+        if (s.height === 'low' && s.frame !== 'wood') out.push('a chabudai is wood');
+        if (b === 'legs' && s.height !== 'dining' && s.height !== 'low' && s.frame === 'wood') out.push('tall tables stand on metal legs');
+      }
+      if (def('feet')) {
+        if (/pedestal/.test(s.base) && s.base === 'pedestal-x' && s.feet !== 'levelers') out.push('an X foot ends in levelers');
+        if (s.base === 'pedestal-disc' && s.feet !== 'glides') out.push('a disc base sits on its rim');
+        if (s.feet === 'levelers' && s.base !== 'pedestal-x') out.push('levelers are on an X foot');
+        if (s.feet === 'felt' && s.frame !== 'wood') out.push('felt pads go under wood');
+        if ((s.base === 'hairpin' || s.base === 'bracket') && s.feet !== 'glides') out.push('a hairpin or a bracket has no feet to choose (glides as a placeholder)');
+      }
+      if (def('species')) {
+        const wood = s.frame === 'wood' || s.top === 'wood';
+        if (!wood && s.species !== 'oak') out.push('no wood, no species (oak as a placeholder)');
+        if (s.height === 'low' && !['hinoki', 'walnut', 'cherry', 'maple', 'oak'].includes(s.species)) out.push('a chabudai is a fine wood');
+      }
+      return out;
+    },
+    styles: {
+      diner: { shape: ['booth', 'square'], height: ['dining'], top: ['laminate'], edge: ['t-mold'], base: ['pedestal-x', 'pedestal-disc', 'bracket'], frame: ['chrome', 'black-steel'] },
+      cafe: { shape: ['round', 'square'], height: ['dining'], top: ['marble', 'wood', 'laminate'], base: ['pedestal-x', 'pedestal-disc', 'hairpin', 'legs'], W: [0.6, 0.76] },
+      bistro: { shape: ['round'], height: ['dining'], top: ['marble'], base: ['pedestal-disc', 'pedestal-x'], frame: ['iron'], W: [0.6, 0.76] },
+      dining: { shape: ['rectangle', 'square'], height: ['dining'], top: ['wood'], base: ['legs', 'trestle'], frame: ['wood'] },
+      restaurant: { shape: ['square', 'round', 'rectangle'], height: ['dining'], top: ['tablecloth'], base: ['legs', 'pedestal-x'] },
+      fastfood: { shape: ['square', 'rectangle', 'booth'], height: ['dining'], top: ['laminate'], edge: ['square', 't-mold'], base: ['pedestal-x', 'legs', 'bracket'], frame: ['chrome', 'powder', 'black-steel'] },
+      bar: { shape: ['round', 'square'], height: ['bar', 'counter'], top: ['wood', 'granite', 'laminate'], base: ['pedestal-x', 'pedestal-disc'] },
+      izakaya: { shape: ['rectangle', 'square'], height: ['dining'], top: ['wood'], base: ['legs'], frame: ['wood'], species: ['hinoki', 'pine', 'maple', 'oak'] },
+      chabudai: { shape: ['round', 'rectangle', 'square'], height: ['low'], top: ['wood'], base: ['legs'], frame: ['wood'], species: ['hinoki', 'walnut', 'cherry', 'oak'] },
+    },
+    palette(s, r) {
+      const st = SPECIES_STAIN[s.species] || ['natural'];
+      const metal = s.frame === 'iron' ? 0x232426 : s.frame === 'chrome' ? 0xe8eaec : s.frame === 'black-steel' ? 0x2e2f31 : pick(METAL.powder, r);
+      return {
+        wood: STAIN[pick(st, r)],
+        metal,
+        top: s.top === 'laminate' ? pick(LAMINATE, r) : s.top === 'tablecloth' ? pick(CLOTH, r) : STONE[s.top] ? pick(STONE[s.top], r) : 0xffffff,
+        glide: s.feet === 'felt' ? 0x5a5650 : 0x1e1e20,
+      };
+    },
+    details(s) {
+      const b = s.base;
+      return ['top', s.edge === 't-mold' && 'edge.band', s.top === 'tablecloth' && 'cloth.skirt',
+        b === 'legs' && 'leg', b === 'legs' && s.frame === 'wood' && s.top !== 'tablecloth' && 'apron', b === 'legs' && 'glide',
+        /pedestal/.test(b) && 'pedestal', /pedestal/.test(b) && 'spider', b === 'pedestal-x' && 'foot', b === 'pedestal-x' && 'leveler', b === 'pedestal-disc' && 'base',
+        b === 'trestle' && 'trestle', b === 'trestle' && 'stretcher', b === 'trestle' && 'glide',
+        b === 'hairpin' && 'hairpin', b === 'hairpin' && 'plate',
+        b === 'bracket' && 'bracket', b === 'bracket' && 'leg'];
+    },
+    build: (s, lod, m) => buildTable(s, lod, m),
+  });
+
+  function buildTable(s, lod, m) {
+    const hi = lod === 0;
+    const W = s.W, D = s.D, t = s.t, top = s.topH, under = top - t;
+    const round = s.shape === 'round', R = W / 2;
+    const ring = (r, n) => (hi ? r : r / Math.cos(Math.PI / n));
+    const kWood = lin(s.colors.wood), kMetal = lin(s.colors.metal), kTop = lin(s.colors.top), kGlide = lin(s.colors.glide);
+    const frameMat = s.frame === 'wood' ? s.species : s.frame === 'chrome' ? 'chrome' : s.frame === 'powder' ? 'powder' : 'iron';
+    const kFrame = s.frame === 'wood' ? kWood : kMetal;
+    const topMat = s.top === 'wood' ? s.species : s.top === 'laminate' ? 'gloss' : s.top === 'tablecloth' ? 'fabric' : s.top;
+    const kT = s.top === 'wood' ? kWood : kTop;
+    // ---- the top
+    const er0 = s.edge === 'bullnose' ? t * 0.49 : s.edge === 'rounded' ? 0.008 : s.edge === 't-mold' ? 0.0015 : 0.003; // (L0's edge round)
+    const cornerR = Math.max(s.shape === 'booth' ? 0.05 : s.height === 'low' ? 0.04 : 0.025, er0 + 0.015); // (the plan corner: at least 15 mm more than the edge round)
+    const outline = round ? (hi ? circle(R, 40) : circle(ring(R, 12), 12).map(([x, y]) => [x * Math.cos(Math.PI / 12) - y * Math.sin(Math.PI / 12), x * Math.sin(Math.PI / 12) + y * Math.cos(Math.PI / 12)])) : // (L1: flats facing the axes, so its outline matches)
+       (hi ? (q) => densify(q, 0.25) : (q) => q)(rrect(W / 2, D / 2, cornerR, hi ? 4 : 1)); // (L0's rounded edge in long thin faces: split the long sides)
+    const er = hi ? er0 : 0;
+    const topFn = () => slab(m, XY([0, 0, 0]), outline, under, top, er, kT, { nE: s.edge === 'bullnose' ? 4 : s.edge === 'rounded' ? 2 : 1, nT: 1, inset: round ? 0 : cornerR - er });
+    if (s.top === 'wood') K.wood(m, [1, 0, 0], () => m.as('top', topMat, topFn));
+    else m.as('top', topMat, topFn);
+    if (s.edge === 't-mold' && hi) {
+      // the T-mold: a chrome band round the laminate's edge, a little proud of it and of the faces
+      m.as('edge.band', 'chrome', () => sweepPath(m, offsetIn(outline, -0.0008).map(([x, y]) => [x, y, under + t / 2]), rrect(t / 2 + 0.0008, 0.0022, 0, 0), lin(0xe8eaec), [0, 0, 1], { closed: true, smooth: false }), { joint: true });
+    }
+    if (s.top === 'tablecloth') {
+      // the cloth's skirt: hanging from the top's edge with a little flare, a hem at the bottom
+      const drop = round ? 0.24 : 0.22;
+      m.as('cloth.skirt', 'fabric', () => drape(m, outline, top, drop, kTop, hi), { joint: true, solid: false });
+    }
+    // ---- the base
+    const feet = [];
+    const glideAt = (c, r) => feet.push({ c, r });
+    const metal = s.frame !== 'wood';
+    const legAt = [];
+    if (s.base === 'legs') {
+      const inset = s.top === 'tablecloth' ? 0.06 : 0.05;
+      const legR = s.height === 'low' ? 0.02 : metal ? 0.016 : 0.025;
+      const pts = round ? [0, 1, 2, 3].map((i) => { const a = Math.PI / 4 + (i * Math.PI) / 2; return [Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62]; })
+        : [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => [sx * (W / 2 - inset - legR), sy * (D / 2 - inset - legR)]);
+      const glH = hi ? 0.008 : 0;
+      pts.forEach(([x, y], i) => {
+        const a = [x, y, glH], b = [x, y, under + 0.004];
+        m.as('leg.' + i, frameMat, () => K.wood(m, [0, 0, 1], () => {
+          if (metal) leg(m, a, b, legR, legR, kFrame, { n: hi ? 12 : 5, square: s.frame === 'black-steel', round: 0.2, nc: hi ? 1 : 0 });
+          else if (s.height === 'low') leg(m, a, b, legR, legR * 1.05, kFrame, { square: true, round: 0.2, nc: hi ? 1 : 0 });
+          else leg(m, a, b, legR * 0.7, legR, kFrame, { square: true, round: 0.2, nc: hi ? 1 : 0 });
+        }), { joint: true });
+        legAt.push([x, y]);
+        glideAt(a, legR);
+      });
+      // the apron: rails under the top joining the legs (wood); a metal frame's is a tube ring
+      const ap = s.height === 'low' ? 0.045 : 0.08;
+      const order = round ? [0, 1, 2, 3] : [0, 1, 3, 2]; // (round round the circle; square round the rectangle)
+      // (none under a tablecloth: its skirt hides them)
+      if (s.top !== 'tablecloth') order.forEach((i, n) => {
+        const j = order[(n + 1) % 4];
+        const a = legAt[i], b = legAt[j], d = unit([b[0] - a[0], b[1] - a[1], 0]), L = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 - legR + 0.006; // (6 mm into each leg)
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, under - ap / 2 + 0.002];
+        if (!metal) m.as('apron.' + n, s.species, () => K.wood(m, d, () => bar(m, sub(mid, scl(d, L)), add(mid, scl(d, L)), [0, 0, 1], ap / 2, 0.01, 0.003, kWood, hi)), { joint: true });
+        else m.as('apron.' + n, frameMat, () => tube(m, [mid[0] - d[0] * L, mid[1] - d[1] * L, under - 0.014], [mid[0] + d[0] * L, mid[1] + d[1] * L, under - 0.014], 0.011, hi ? 8 : 3, kFrame), { joint: true });
+      });
+    } else if (/pedestal/.test(s.base)) {
+      const colR = s.height === 'dining' ? 0.038 : 0.04;
+      const span = round ? R : Math.min(W, D) / 2;
+      const footR = s.base === 'pedestal-x' ? Math.max(0.24, span * (s.height === 'dining' ? 0.78 : 0.95)) : Math.max(0.2, span * (s.height === 'dining' ? 0.62 : 0.85));
+      let colBase;
+      if (s.base === 'pedestal-x') {
+        // the X foot: two flat cast arms crossed, a leveler under each end
+        const lvH = hi ? 0.012 : 0, armH = 0.045, armW = 0.03;
+        for (const a of [Math.PI / 4, -Math.PI / 4]) {
+          // (the second arm a millimeter in from top and bottom, so the crossed arms' faces are not in one plane)
+          const d = [Math.cos(a), Math.sin(a), 0], hh = armH / 2 - (a > 0 ? 0 : 0.001);
+          m.as('foot.' + (a > 0 ? 0 : 1), frameMat, () => bar(m, [-d[0] * footR, -d[1] * footR, lvH + armH / 2], [d[0] * footR, d[1] * footR, lvH + armH / 2], [0, 0, 1], hh, armW / 2, 0.004, kFrame, hi), { joint: true });
+          for (const sg of [-1, 1]) {
+            const c = [d[0] * sg * (footR - 0.03), d[1] * sg * (footR - 0.03), 0];
+            if (hi) m.as('leveler', 'rubber', () => { revolve(m, c, [0, 0, 1], [[0, 0.02], [0.006, 0.022], [0.008, 0.008], [lvH + 0.002, 0.007]], 12, kGlide); }, { joint: true });
+            else feet.push({ c, r: 0.022, none: true });
+          }
+        }
+        colBase = lvH + armH - 0.004;
+      } else {
+        // the disc base: a heavy cast dome on a rubber rim
+        const bR = footR;
+        if (hi) m.as('base.ring', 'rubber', () => revolve(m, [0, 0, 0], [0, 0, 1], [[0, bR - 0.01], [0.005, bR - 0.006]], 28, kGlide), {});
+        m.as('base', frameMat, () => revolve(m, [0, 0, hi ? 0.005 : 0], [0, 0, 1], hi ? [[0, bR], [0.008, bR + 0.002], [0.018, bR - 0.006], [0.035, bR * 0.5], [0.05, colR + 0.02], [0.06, colR + 0.012]] : [[0, ring(bR, 12)], [0.02, ring(bR - 0.004, 12)], [0.06, colR + 0.012]], hi ? 28 : 12, kFrame), { joint: true });
+        colBase = 0.055;
+      }
+      // the column, and the spider (the plate and arms under the top)
+      const spT = 0.012;
+      m.as('pedestal', frameMat, () => revolve(m, [0, 0, colBase], [0, 0, 1], hi ? [[0, colR * 1.25], [0.03, colR], [under - spT - colBase - 0.03, colR], [under - spT - colBase + 0.002, colR * 1.2]] : [[0, colR], [under - spT - colBase + 0.002, colR]], hi ? 16 : 6, kFrame), { joint: true });
+      const spR = Math.min(0.2, span * 0.55);
+      [0, Math.PI / 2].forEach((a, i) => {
+        // (the second arm a millimeter shallower, so the crossed arms' faces are not in one plane)
+        const d = [Math.cos(a), Math.sin(a), 0], h = spT / 2 - i * 0.001;
+        const zc = under + 0.001 - i * 0.001 - h;
+        m.as('spider.' + i, frameMat, () => bar(m, [-d[0] * spR, -d[1] * spR, zc], [d[0] * spR, d[1] * spR, zc], [0, 0, 1], h, 0.016, 0.002, kFrame, hi), { joint: true });
+      });
+    } else if (s.base === 'trestle') {
+      // an end frame each side: a foot along y on the floor, an upright, a cleat under the top; a
+      // stretcher between the uprights
+      const x0 = W / 2 - Math.min(0.3, W * 0.18), wood = s.frame === 'wood';
+      const fw = wood ? 0.035 : 0.025, upT = wood ? 0.04 : 0.025, upW = wood ? 0.09 : 0.05;
+      const glH = hi ? 0.006 : 0;
+      for (const sx of [-1, 1]) {
+        const x = sx * x0, fy = D / 2 - 0.08;
+        m.as('trestle.foot.' + (sx > 0 ? 1 : 0), frameMat, () => K.wood(m, [0, 1, 0], () => bar(m, [x, -fy, glH + 0.03], [x, fy, glH + 0.03], [0, 0, 1], 0.03, fw, 0.005, kFrame, hi)), { joint: true });
+        m.as('trestle.' + (sx > 0 ? 1 : 0), frameMat, () => K.wood(m, [0, 0, 1], () => rbox(m, [x, 0, (glH + 0.055 + under - 0.04) / 2], [0, 0, 1], (under - 0.04 - glH - 0.055) / 2 + 0.006, [1, 0, 0], upT / 2, [0, 1, 0], upW / 2, hi ? 0.004 : 0, kFrame)), { joint: true });
+        m.as('trestle.cleat.' + (sx > 0 ? 1 : 0), frameMat, () => K.wood(m, [0, 1, 0], () => bar(m, [x, -(D / 2 - 0.06), under - 0.019], [x, D / 2 - 0.06, under - 0.019], [0, 0, 1], 0.02, fw, 0.004, kFrame, hi)), { joint: true });
+        for (const sy of [-1, 1]) { const c = [x, sy * (fy - 0.03), 0]; if (hi) feet.push({ c, r: 0.016, box: [fw, 0.025] }); }
+      }
+      const sz = under * 0.42;
+      const sL = x0 + upT / 2 - 0.006;
+      m.as('stretcher', frameMat, () => K.wood(m, [1, 0, 0], () => bar(m, [-sL, 0, sz], [sL, 0, sz], [0, 0, 1], wood ? 0.04 : 0.02, wood ? 0.02 : 0.012, 0.004, kFrame, hi)), { joint: true });
+    } else if (s.base === 'hairpin') {
+      // four hairpin legs: a bent rod each, two prongs from a plate under the top meeting in a U on
+      // the floor, splayed outward
+      const rr = 0.0055, bend = 0.018;
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy], i) => {
+        const px = sx * (W / 2 - 0.09), py = sy * (D / 2 - 0.09);
+        const fx = px + sx * 0.03, fy = py + sy * 0.03;
+        // prongs 0.1 apart along x at the plate, the U across x at the foot
+        const A = [px - 0.05, py, under + 0.002], B = [px + 0.05, py, under + 0.002];
+        const a = [fx - bend, fy, rr + bend], b = [fx + bend, fy, rr + bend];
+        const pts = hi ? [A, a, ...arcPath([fx, fy, rr + bend], [1, 0, 0], [0, 0, 1], bend, Math.PI, 2 * Math.PI, 6).slice(1, -1), b, B] : [A, [fx - bend, fy, rr], [fx + bend, fy, rr], B]; // (L1: a flat bottom for the U)
+        m.as('hairpin.' + i, frameMat, () => sweepPath(m, pts, hi ? circle(rr, 8) : rrect(rr, rr, 0, 0), kFrame, [0, 1, 0], { smooth: true, miter: true }), { joint: true });
+        if (hi) m.as('plate.' + i, frameMat, () => rbox(m, [px, py, under - 0.003], [1, 0, 0], 0.07, [0, 1, 0], 0.035, [0, 0, 1], 0.003, hi ? 0.0015 : 0, kFrame), { joint: true });
+      });
+    } else if (s.base === 'bracket') {
+      // a booth table: an L bracket screwed to the wall under the back end, one post at the aisle end
+      const wy = D / 2;
+      m.as('bracket', frameMat, () => {
+        rbox(m, [0, wy - 0.005, under - 0.09], [1, 0, 0], 0.12, [0, 1, 0], 0.005, [0, 0, 1], 0.09, hi ? 0.002 : 0, kFrame);
+        rbox(m, [0, wy - 0.15, under - 0.006 + 0.001], [0, 1, 0], 0.145, [1, 0, 0], 0.025, [0, 0, 1], 0.006, hi ? 0.002 : 0, kFrame);
+      }, { joint: true, wall: true });
+      const ly = -D / 2 + 0.16, legR = 0.032;
+      m.as('leg', frameMat, () => revolve(m, [0, ly, 0], [0, 0, 1], hi ? [[0, 0.11], [0.006, 0.11], [0.012, legR * 1.3], [0.03, legR], [under - 0.012 - 0.002, legR], [under + 0.002 - 0.012, legR * 1.3]] : [[0, ring(0.11, 6)], [0.012, legR], [under - 0.01, legR]], hi ? 16 : 6, kFrame), { joint: true });
+      m.as('leg.plate', frameMat, () => rbox(m, [0, ly, under - 0.006 + 0.001], [1, 0, 0], 0.07, [0, 1, 0], 0.07, [0, 0, 1], 0.006, hi ? 0.002 : 0, kFrame), { joint: true });
+    }
+    // glides under legs and trestle feet
+    if (hi) for (const f of feet) {
+      if (f.box) m.as('glide', s.feet === 'felt' ? 'felt' : 'plastic', () => rbox(m, [f.c[0], f.c[1], 0.003], [1, 0, 0], f.box[0] * 0.8, [0, 1, 0], f.box[1], [0, 0, 1], 0.003, 0.001, kGlide), {});
+      else if (!f.none) m.as('glide', s.feet === 'felt' ? 'felt' : 'plastic', () => glide(m, f.c, f.r * 0.95, 0.01, kGlide, 12), {});
+    }
+    // ---- metadata
+    const inner = round ? R * 0.68 : null;
+    const rect = round ? [-inner, -inner, inner, inner] : [-W / 2 + 0.04, -D / 2 + 0.04, W / 2 - 0.04, D / 2 - 0.04];
+    return {
+      surfaces: [{ rect, z: top }],
+      wall: s.base === 'bracket',
+      clearance: { front: 0.45, back: s.shape === 'booth' ? 0 : 0.45, side: 0.45 },
+      probes: [
+        { name: 'top height', x: round ? R * 0.3 : W * 0.2, y: round ? 0 : D * 0.2, range: TOP_H[s.height] },
+        { name: 'top width', size: 'W', value: W, range: s.shape === 'booth' ? [0.6, 0.76] : s.shape === 'rectangle' ? [1.1, 1.8] : [0.6, 1.2] },
+      ],
     };
   }
 })();

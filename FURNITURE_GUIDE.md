@@ -7,7 +7,7 @@ with no modelling of its own.
 Read this before adding or changing any catalog family. Tick the checklist (section 12) for every
 family.
 
-**Status (2026-12-17):** guide, checker, materials and the chair family done; tables next (section 13).
+**Status (2026-12-17):** guide, checker, materials, chairs and tables done; floors next (section 13).
 
 ## 1. The order of work
 
@@ -188,12 +188,26 @@ As built (js/furnish.js `buildChair`), the rules worth knowing:
 ### 6.3 Tables
 
 - **Top shape:** square*, rectangle, round, a booth's top with one end against the wall.
-- **Top material:** laminate with a metal edge (the diner's), wood*, marble, stone, tile mosaic, a
-  tablecloth.
-- **Edge:** square, rounded, a metal T-mold, a bullnose.
-- **Base:** four legs*, pedestal with an X foot, pedestal with a disc, trestle, hairpin, wall bracket
-  (booths), and for Japanese rooms the low chabudai.
-- **Height:** dining*, counter, bar, low.
+- **Top material:** wood*, laminate, marble, granite, terrazzo, a tablecloth. (Tile mosaic: with the
+  floors, which bring the tile materials.)
+- **Edge:** square*, rounded, a metal T-mold (laminate only), a bullnose (wood or stone).
+- **Base:** four legs*, pedestal with an X foot (on levelers), pedestal with a disc, trestle, hairpin,
+  wall bracket and one post (booths only; `meta.wall`).
+- **Frame:** wood*, cast iron (pedestals), chrome, black steel, powder-coated.
+- **Height:** dining*, counter, bar, low (the chabudai: wood, on short legs).
+- **Styles:** diner, cafe, bistro, dining, restaurant, fastfood, bar, izakaya, chabudai.
+
+As built (js/furnish.js `buildTable`):
+
+- The top is a slab whose long sides are split every 0.25 m at L0, filled with a band in from the
+  edge and a fan (`slab(..., {inset})`), so long tops make no slivers. The plan corner is always at
+  least 15 mm more than the edge round.
+- Long rails (aprons, trestle feet, stretchers, X-foot arms, spider arms) are `bar()` sweeps in
+  lengths of at most 0.25 m, not rounded boxes.
+- Crossed pieces (the X foot, the spider) are a millimeter apart in depth, so no faces share a plane.
+- A tablecloth is `drape()`: a 2 mm sheet that flares toward the hem in folds about 0.2 m apart (L0),
+  plain and 8 mm thick at L1. No apron under a cloth: it can't be seen.
+- `meta.surfaces` is the top inset by 4 cm (round: the inscribed square).
 - **Dressing (separate items placed on its surface):** a condiment set, a napkin dispenser, a menu
   stand, a table number.
 
@@ -339,7 +353,7 @@ and fails on any breach, printing the family, spec, check and where:
 | F4 | On the floor | The lowest point is not 0 ± 1 mm (wall-hung pieces: their back not on the wall plane) |
 | F5 | Stable | The center of mass falls outside the feet's support polygon, or within 2 cm of its edge |
 | F6 | Nothing floating | The parts don't form one connected piece that touches the floor or wall (touching: within 1.5 mm). A loose item (a bottle, a garment) must rest on a top or hang from a rail |
-| F7 | No z-fighting, no buried parts | Two parts have overlapping coplanar faces within 0.3 mm, or a part's corners lie deeper than 5 mm inside a solid part (20 mm at a declared joint) |
+| F7 | No z-fighting, no buried parts | Two parts have overlapping faces facing the same way with every corner within 0.3 mm of the other's plane, or a part's corners lie deeper than 5 mm inside a solid part (20 mm at a declared joint) |
 | F8 | Real size | Any dimension of section 7 falls outside its range, measured from the geometry (to 1 mm at L0, 1 cm at L1) |
 | F9 | Honest anchors | A seat anchor has no upward face under it within 1 cm, or has something within 10 cm of it sideways and 5–60 cm above it; a surface or shelf anchor isn't over its top, or lacks headroom for what it holds |
 | F10 | Levels agree | L1's bounds differ from L0's by more than 2 cm on any axis; L1 has more than a quarter of L0's triangles; either is over its budget (section 5) |
@@ -399,7 +413,7 @@ stretching, flat-looking normals, wrong grain direction.
 |---|---|---|
 | 0 | meshkit (shared builder), materials, checker | Done |
 | 1 | Chairs and stools | Done: 707 specs pass at 600 rolls; L0 1,344–2,984 triangles, L1 120–400 |
-| 2 | Tables | Planned |
+| 2 | Tables | Done: 688 specs pass at 600 rolls; L0 620–2,208 triangles, L1 136–288 |
 | 3 | Floors | Planned |
 | 4 | Counters | Planned |
 | 5 | Seated booths | Planned |

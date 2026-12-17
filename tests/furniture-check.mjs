@@ -296,7 +296,7 @@ function check(spec, def) {
         for (const t of L) for (const u of near) {
           // (faces back to back are a hidden contact; faces looking the same way flicker)
           if (u === t || u.part === t.part || dot(t.fn, u.fn) < 0.9995) continue;
-          if (Math.abs(dot(sub(u.P[0], t.P[0]), t.fn)) > 0.0003) continue;
+          if (u.P.some((q) => Math.abs(dot(sub(q, t.P[0]), t.fn)) > 0.0003)) continue; // (every corner in the plane, not one)
           if (coplanarOverlap(t, u)) { zf = [t.part, u.part, scl(add(add(t.P[0], t.P[1]), t.P[2]), 1 / 3)]; break outer; }
         }
       }

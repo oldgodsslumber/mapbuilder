@@ -220,8 +220,9 @@
   def('granite', { group: 'stone', size: 0.4, tint: false,
     paint(P) {
       for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
-        const n = P.noise(x, y, 29, 29), m = P.noise(x, y, 8, 8);
-        const v = n > 0.78 ? 0.12 : n < 0.15 ? 0.8 : 0.38 + m * 0.18;
+        // crystals a few millimeters across: dark mica, pale quartz, grey feldspar
+        const n = P.noise(x, y, 96, 96), q = P.noise(x, y, 61, 61), m = P.noise(x, y, 8, 8);
+        const v = n > 0.74 ? 0.1 : q > 0.8 ? 0.82 : 0.36 + m * 0.16 + (n - 0.5) * 0.12;
         P.set(x, y, [v, v * 0.98, v * 0.96]);
       }
     },
