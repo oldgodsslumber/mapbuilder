@@ -387,6 +387,53 @@
   }
   const terraceStats = { risers: 0 };
   V3.terraceRisers = () => terraceStats.risers;
+  // A funaya's boat shed out over the water (furniture.js boathouse, y.shed): a lean-to from the
+  // back wall at the ground floor's head, sloping down to the sea end, on timber posts every 2 m
+  // down both sides standing in the water (or on the bank), cedar boards down the sides to a metre
+  // over the water, a beam across the open sea end. V3.stats.funayaSheds counts them.
+  function funayaShed(geo, y, b, zFloor, angV) {
+    const s = y.shed, r = b.resolved, L = s.v1 - s.v0;
+    if (L < 2) return;
+    const fh = (r && r.floorHeight) || 2.8, zHi = zFloor + fh - 0.15, zLo = zHi - Math.min(1.1, L * 0.14), water = y.slip.water;
+    const board = col((r && r.wallColor) || '#4a3a2c'), post = col(0x4a3c30), roofK = col((r && r.roofColor && !/^@/.test(r.roofColor) && r.roofColor) || '#5a5e64');
+    const P = (u, v, z) => { const q = y.world(u, v); return w3(q[0], q[1], z); };
+    const zAt = (v) => zHi + ((zLo - zHi) * (v - s.v0)) / L;
+    const box = (u, v, z, hu, hz, hv, k) => { const q = y.world(u, v); geo.box(q[0], z, -q[1], hu, hz, hv, angV, k); };
+    // the posts, down to the sea bed (a metre under the water) or the bank
+    const n = Math.max(1, Math.round(L / 2));
+    for (let i = 1; i <= n; i++) {
+      const v = s.v0 + (L * i) / n - (i === n ? 0.12 : 0);
+      for (const u of [s.u0 + 0.1, s.u1 - 0.1]) {
+        const g = meshGroundAt(...y.world(u, v)), bot = Math.min(g, water - 1), top = zAt(v) - 0.05;
+        box(u, v, (bot + top) / 2, 0.09, (top - bot) / 2, 0.09, post);
+      }
+    }
+    // a beam along each side under the roof and one across the open end
+    for (const u of [s.u0 + 0.1, s.u1 - 0.1]) { const q0 = y.world(u, s.v0), q1 = y.world(u, s.v1 - 0.12); beam(geo, [q0[0], q0[1], zHi - 0.2], [q1[0], q1[1], zLo - 0.2], 0.1, 0.14, post); }
+    box((s.u0 + s.u1) / 2, s.v1 - 0.12, zLo - 0.2, (s.u1 - s.u0) / 2, 0.12, 0.08, post);
+    // the side boards: from the roof down to a metre over the water (or the bank, if higher)
+    for (const [u, side] of [[s.u0 + 0.02, -1], [s.u1 - 0.02, 1]]) {
+      const m = Math.max(2, Math.ceil(L / 1.5));
+      for (let i = 0; i < m; i++) {
+        const a = s.v0 + (L * i) / m, c = s.v0 + (L * (i + 1)) / m;
+        const lowA = Math.max(water + 1, meshGroundAt(...y.world(u, a)) + 0.05), lowC = Math.max(water + 1, meshGroundAt(...y.world(u, c)) + 0.05);
+        const q = [P(u, a, zAt(a) - 0.05), P(u, c, zAt(c) - 0.05), P(u, c, Math.min(lowC, zAt(c) - 0.3)), P(u, a, Math.min(lowA, zAt(a) - 0.3))];
+        if (side > 0) (geo.quad(q[0], q[1], q[2], q[3], board), geo.quad(q[3], q[2], q[1], q[0], shadeRgb(board, 0.7)));
+        else (geo.quad(q[3], q[2], q[1], q[0], board), geo.quad(q[0], q[1], q[2], q[3], shadeRgb(board, 0.7)));
+      }
+    }
+    // the roof: a lean-to of corrugated sheet, a little overhang at the sea end and sides
+    const ru0 = s.u0 - 0.25, ru1 = s.u1 + 0.25, rv1 = s.v1 + 0.4, zr1 = zAt(rv1);
+    const t = 0.16; // (a slab, not a sheet: a thin one speckles with its own shadow)
+    geo.quad(P(ru1, s.v0, zHi + t), P(ru1, rv1, zr1 + t), P(ru0, rv1, zr1 + t), P(ru0, s.v0, zHi + t), roofK);
+    geo.quad(P(ru0, s.v0, zHi), P(ru0, rv1, zr1), P(ru1, rv1, zr1), P(ru1, s.v0, zHi), shadeRgb(roofK, 0.6));
+    geo.quad(P(ru0, s.v0, zHi + t), P(ru0, rv1, zr1 + t), P(ru0, rv1, zr1), P(ru0, s.v0, zHi), shadeRgb(roofK, 0.8));
+    geo.quad(P(ru1, s.v0, zHi), P(ru1, rv1, zr1), P(ru1, rv1, zr1 + t), P(ru1, s.v0, zHi + t), shadeRgb(roofK, 0.8));
+    geo.quad(P(ru0, rv1, zr1 + t), P(ru0, rv1, zr1), P(ru1, rv1, zr1), P(ru1, rv1, zr1 + t), shadeRgb(roofK, 0.8));
+    // the ribs of the corrugated sheet, every 0.6 m down the slope
+    for (let u = ru0 + 0.3; u < ru1 - 0.1; u += 0.6) { const q0 = y.world(u, s.v0), q1 = y.world(u, rv1); beam(geo, [q0[0], q0[1], zHi + t + 0.02], [q1[0], q1[1], zr1 + t + 0.02], 0.03, 0.025, shadeRgb(roofK, 0.9)); }
+    V3.stats.funayaSheds = (V3.stats.funayaSheds || 0) + 1;
+  }
   function frameSheet(geo, world, u0, u1, v0, v1, k, lift) {
     const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nv = Math.max(1, Math.ceil((v1 - v0) / 3));
     const Pt = (pu, pv) => {
@@ -14475,6 +14522,7 @@
       }
       const vx = y.world(0, 1), v0w = y.world(0, 0), angV = Math.atan2(-(vx[0] - v0w[0]), -(vx[1] - v0w[1]));
       for (const o of y.props) yardProp(solid, y, o, angV, (p) => meshGroundAt(p[0], p[1]), vehSinks);
+      if (y.shed) funayaShed(solid, y, b, zTop, angV);
     }
     yardLod = null;
     lodMeshes(lod, mats.flat, groups.furniture, 'paving');

@@ -1173,7 +1173,7 @@
   // A funaya (type.boathouse, rural Japan's Fishing Port Towns) on a lot running down to the water:
   // the ground floor open to the water at the back (view3d backDoors, the bay open), a concrete
   // slipway from it down into the water and the family's boat at its foot, bow out.
-  // {world, local, props, slip: {u0, u1, v0, v1, water}, bay: {u, w}, backV}
+  // {world, local, props, slip: {u0, u1, v0, v1, water}, bay: {u, w}, backV, shed: {u0, u1, v0, v1}}
   const bhCache = new Map();
   F.boathouse = function (b) {
     const ty = b && B.type(b.buildingType);
@@ -1192,7 +1192,10 @@
         const water = deck - 1.2, rng = U.mulberry32(B.hash('funaya|' + b.id)), props = [];
         const bl = 6.5 + rng() * 2.5, bw = bl * 0.24 + 0.5, bv = sv1 - 0.6 + bl / 2;
         if (B.wetAt(...world(cu, bv - bl / 2 + 0.3)) && B.wetAt(...world(cu, bv + bl / 2))) props.push({ t: 'boat', u: cu, v: bv, along: true, len: bl, w: bw, h: bl * 0.1 + 0.35, color: '#f4f4f0', style: 'jp-fishing', stand: 'float', z: water, bow: 1 });
-        value = { world, local, props, slip: { u0: cu - sw / 2, u1: cu + sw / 2, v0: sv0, v1: sv1, water }, bay: { u: cu, w: sw }, backV: be.v1 };
+        // the boat shed built out over the water from the back wall: a lean-to on posts in the
+        // sea, over the slipway and the boat, as wide as the house allows (view3d draws it)
+        const hw = Math.min(sw / 2 + 0.9, (be.u1 - be.u0) / 2 - 0.2), shed = props.length ? { u0: cu - hw, u1: cu + hw, v0: be.v1, v1: Math.min(sv1 + 11, props[0].v + props[0].len / 2 + 0.6) } : { u0: cu - hw, u1: cu + hw, v0: be.v1, v1: sv1 + 1 };
+        value = { world, local, props, slip: { u0: cu - sw / 2, u1: cu + sw / 2, v0: sv0, v1: sv1, water }, bay: { u: cu, w: sw }, backV: be.v1, shed };
       }
     }
     bhCache.set(b.id, { version, resolved: b.resolved, value });

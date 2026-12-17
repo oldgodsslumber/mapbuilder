@@ -141,6 +141,22 @@ const bays = await W(() => {
   return { n: fs.length, open: fs.filter((b) => (V.facadeOf(b).wins || []).some((w) => w.role === 2.9 && w.w >= 2.4)).length };
 });
 check('each funaya with a slipway has its boat bay open at the back', bays.n > 0 && bays.open === bays.n, bays);
+// each funaya's boat shed (furniture.js boathouse `shed`, view3d funayaShed) runs out from its back
+// wall over the slipway and the boat, inside the house's width, its sea end out over the water
+const sheds = await W(() => {
+  const o = { n: 0, drawn: MB.view3d.stats.funayaSheds || 0, over: 0, covers: 0, inside: 0 };
+  for (const b of MB.doc.list('buildings')) {
+    const h = b.buildingType === 'rjp-funaya' && MB.furniture.boathouse(b);
+    if (!h || !h.shed) continue;
+    o.n++;
+    const s = h.shed, be = MB.buildings.frontFrame(MB.doc.get('lots', b.lot)).ext(b.resolved.footprint);
+    if (MB.buildings.wetAt(...h.world((s.u0 + s.u1) / 2, s.v1 - 0.3))) o.over++;
+    if (s.v1 >= h.slip.v1 && (!h.props.length || s.v1 >= h.props[0].v + h.props[0].len / 2 - 0.01)) o.covers++;
+    if (s.u0 >= be.u0 - 0.01 && s.u1 <= be.u1 + 0.01) o.inside++;
+  }
+  return o;
+});
+check('each funaya runs a boat shed out over the water, over its slipway and boat, inside the house\'s width', sheds.n > 0 && sheds.drawn >= 1 && sheds.over === sheds.n && sheds.covers === sheds.n && sheds.inside === sheds.n, sheds);
 const ice = await W(() => {
   const o = { plants: 0, chutes: 0, legInProp: 0, at: null };
   for (const b of MB.doc.list('buildings')) if (b.buildingType === 'rjp-ice-plant') {

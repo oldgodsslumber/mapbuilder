@@ -1056,8 +1056,12 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   `FILL`): painted anywhere, a dense stand of black pines whatever the pack (about 2.7 a 100 m²),
   grown to twice a garden pine's size, little undergrowth; the 2D map fills it as forest. Shot
   `port-pine-belt` (tests/rj-port.mjs).
-- **Not done:** `jp-stair-lane` (stepped lanes up the hill), the funaya built out over the water (it stands at the shore and its
-  slipway crosses the bank).
+- Funaya boat sheds (2026-12-17, no save version): each funaya's boathouse (furniture.js
+  `boathouse`, `shed`) runs a boat shed out from its back wall over the slipway and the boat,
+  inside the house's width: a lean-to of corrugated sheet from the ground floor's head down to the
+  sea end, timber posts every 2 m down both sides standing in the water, cedar boards down the
+  sides to a metre over the water, open to the sea (view3d.js `funayaShed`). Shots `port-funaya*`.
+- **Not done:** `jp-stair-lane` (stepped lanes up the hill).
 
 **Phase 5, Onsen Towns (save 97, 2026-12-17).** `rj-onsen`, filed Japan > Nationwide. Prefix
 `rjh-` (h for hot spring).
