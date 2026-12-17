@@ -110,6 +110,8 @@ check('lots keep clear of the loop', lp.lots === 0, lp);
 await settle();
 const loops = await W(() => (MB.view3d.transitStats || {}).loops || 0);
 check('the 3D view lays the loop\'s track', loops >= 1, loops);
+const lw0 = await W(() => ({ waits: MB.rail.loopWaits(MB.doc.get('rail.stations', 'st-a')), trains: (MB.view3d.transitStats || {}).trains.filter((x) => x.at === 'loop') }));
+check('at half the loops (by the station id) the other train waits on the loop: st-a does', lw0.waits && lw0.trains.length === 1 && lw0.trains[0].style === 'jp-dmu' && lw0.trains[0].cars === 2, lw0);
 {
   // from the loop's side, over the turnout beyond one end of the platforms
   const sx = lp.x + lp.n[0] * 2 + lp.t[0] * (lp.half + 12), sy = lp.y + lp.n[1] * 2 + lp.t[1] * (lp.half + 12);

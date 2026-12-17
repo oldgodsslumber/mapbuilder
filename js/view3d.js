@@ -3646,6 +3646,16 @@
         const span = railTrain(geo, prof2, st.at * Rail.geo(seg).len, carsOf(cs, seg), street2 ? (grassBed(seg) ? 0.24 : 0.06) : 0.28, cs, lineCol, Rail.trackOffsets(spec)[0]);
         if (!street2) tstats.spans.push({ seg: seg.id, span, station: st.id });
         tstats.trains.push({ style: styleName(cs), cars: carsOf(cs, seg), at: 'station' });
+        // at half the passing loops (Rail.loopWaits) the other way's train waits on the loop
+        if (!street2 && L && L.loop && Rail.loopWaits(st)) {
+          const q = L.loop, lp = [];
+          for (let ss = q.s0; ss <= q.s1 + 0.01; ss += 2) {
+            const a = profAt(prof2, ss), b = profAt(prof2, Math.min(q.s1, ss + 0.5)), c = profAt(prof2, Math.max(q.s0, ss - 0.5)), l = Math.hypot(b.x - c.x, b.y - c.y) || 1, o = Rail.loopOffset(L, ss);
+            lp.push({ x: a.x + (-(b.y - c.y) / l) * o, y: a.y + ((b.x - c.x) / l) * o, z: a.z, s: ss });
+          }
+          railTrain(geo, lp, L.s, carsOf(cs, seg), 0.28, cs, lineCol, 0);
+          tstats.trains.push({ style: styleName(cs), cars: carsOf(cs, seg), at: 'loop', station: st.id });
+        }
       }
       // its departure signals beyond the platforms' ends (Rail.stationSignals), folding away for the
       // close level's own (js/close-props.js 'signal')

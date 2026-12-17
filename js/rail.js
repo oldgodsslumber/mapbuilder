@@ -354,6 +354,8 @@
   Rail.LOOP_TURNOUT = 30; // metres a passing loop takes to swing out to its track beside the main (stationLayout)
   Rail.WALK_RAMP = 3.8; // metres a passing loop's walkway ramp runs down from the platform's end (stationLayout)
   Rail.WALK_DECK = 1.2; // metres wide, its deck across the tracks
+  // whether a second train waits on a station's passing loop (half of them, by the station's id)
+  Rail.loopWaits = (st) => { let h = 7; for (const c of String(st.id)) h = (h * 31 + c.charCodeAt(0)) % 1000003; return h % 2 === 0; };
   // a passing loop's offset from the main track at s along the segment (L: the station's layout)
   Rail.loopOffset = (L, s) => { const q = L && L.loop; if (!q || s <= q.s0 || s >= q.s1) return 0; const f = Math.min(1, (s - q.s0) / q.T, (q.s1 - s) / q.T); return q.side * q.d * (f * f * (3 - 2 * f)); };
   // {tracks, gauge, overhead, fence, sleepers, canopy (the platform canopies' colour; else the

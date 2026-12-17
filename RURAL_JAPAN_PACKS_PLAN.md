@@ -1243,8 +1243,9 @@ station: 'rj-station-wood' }` (defaults.js `RJ_LINE`; migration 98 fills it into
   from the platform's top to the rails'), a grey deck 1.2 m wide over both tracks flush with the
   rails' tops, a yellow line along each edge, 1 m short of the departure signals; kept out of lots;
   exported as `resolved.walkway`; shot `rj-line-walkway`. A fenced single-track line now stays open
-  over a loop's turnouts too. Not done: a footbridge (the bigger stations' choice), a second train
-  waiting on the loop.
+  over a loop's turnouts too. A second train waits on the loop at half the loop stations
+  (`Rail.loopWaits`, by the station's id; the pack's own railcar, `transitStats.trains` at 'loop').
+  Not done: a footbridge (the bigger stations' choice).
 - Snow sheds over the track (2026-12-17, no save version): a rail segment's `snowShed` (a
   checkbox in its inspector, surface track only): view3d.js `snowShedRoof(..., rail)` builds the
   road shed's structure over the ballast bed, 1.6 m clear of it each side, its roof at 6.4 m (7.8 m
