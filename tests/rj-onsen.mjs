@@ -92,7 +92,7 @@ const on = await W(() => {
       if (r.floors > 4 || r.height > 15) o.tallRyokan.push([r.floors, r.height]);
       if (on.filter((x) => x === 'balcony').length >= r.floors - 1) o.balconied++;
     }
-    if (t === 'rjh-bathhouse') { o.baths++; if (on.includes('karahafu')) o.gables++; if ((f.steam || []).length) o.steamy++; }
+    if (t === 'rjh-bathhouse') { o.baths++; if (on.includes('karahafu')) o.gables++; if ((f.steam || []).length) o.steamy++; if ((f.steam || []).some((q) => q.gutter)) o.gutters = (o.gutters || 0) + 1; }
     if (t === 'rjh-info') { o.infos++; if (on.includes('ashiyu')) o.footBaths++; }
     if (t === 'rjh-slab-ryokan' || t === 'rjh-civic-hall') { o.slabs++; if (on.includes('crown')) o.crowns++; }
   }
@@ -101,6 +101,7 @@ const on = await W(() => {
 console.log('onsen', JSON.stringify(on));
 check('the wooden ryokan stand no more than four storeys or 15 m, a timber balcony along every upper floor', on.ryokan > 2 && !on.tallRyokan.length && on.balconied >= on.ryokan * 0.9, on);
 check('the public bathhouses have their curved gable over the door and steam rising off the roof', on.baths > 0 && on.gables >= on.baths * 0.8 && on.steamy === on.baths && on.plumes > 0, on);
+check('some bathhouses let steam off a gutter grate at their lot front', on.baths < 2 || (on.gutters || 0) >= 1, on);
 check('the tourist offices have a foot bath beside the door', on.infos > 0 && on.footBaths >= on.infos * 0.5, on);
 check('a tiled crown on some of the concrete ryokan and civic halls', on.slabs > 0 && on.crowns > 0, on);
 const river = await W(() => {
@@ -140,6 +141,16 @@ const focus = async (type, dist, pitch, turn = 25) => {
 };
 if (await focus('rjh-wooden-ryokan', 34, -34, 25)) await shot('onsen-ryokan.png');
 if (await focus('rjh-bathhouse', 26, -36, 20)) await shot('onsen-bathhouse.png');
+{
+  // a gutter grate steaming at a lot front
+  const g = await W(() => { for (const b of MB.doc.list('buildings')) { const q = (MB.view3d.facadeOf(b).steam || []).find((x) => x.gutter); if (q) return [q.x, q.y, b.resolved.frontDir]; } return null; });
+  if (g) {
+    await W(([x, y, f]) => MB.view3d.lookAt(x, y, 7, Math.atan2(-f[0], -f[1]) * 180 / Math.PI + 30, -20), g);
+    for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+    await sleep(900);
+    await shot('onsen-gutter-steam.png');
+  }
+}
 if (river.at) {
   const a = river.at;
   await W((a) => MB.view3d.lookAt(a[0], a[1], 34, Math.atan2(a[2][0], a[2][1]) * 180 / Math.PI + 25, -14), a);

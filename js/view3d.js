@@ -10984,6 +10984,21 @@
     const big = ty.steam >= 1 && !B.flatRoof(r.roof) ? 1 : 0.7;
     cityRec({ k: 'steam', x: cx, y: cy, z, s: big, seed: b.seed | 0 });
     if (facadeRec) facadeRec.steam.push({ x: cx, y: cy, z });
+    // (an onsen town's hot water runs off in the gutters: a steel grate at the lot's front edge,
+    // a third of the way along, a wisp of steam off it, half the time)
+    const lot = b.lot && D.get('lots', b.lot), fd = r.frontDir;
+    if (lot && lot.front && fd && /^rj-onsen$/.test(r.biome || '') && B.rng(b.seed, 'gutter-steam')() < 0.5) {
+      // (in the street's gutter, just inside its curb, off the lot front a third of the way along)
+      const [a0, a1] = lot.front, mx = a0[0] + (a1[0] - a0[0]) * 0.3, my = a0[1] + (a1[1] - a0[1]) * 0.3, hit = R.hitSegment(mx, my, 25, true);
+      if (!hit) return;
+      const dm = R.dims(hit.seg), dl = Math.hypot(mx - hit.x, my - hit.y) || 1, edge = dm.roadway / 2 - 0.3;
+      const gx = hit.x + ((mx - hit.x) / dl) * edge, gy = hit.y + ((my - hit.y) / dl) * edge, gz = Math.max(meshGroundAt(gx, gy), roadZNear(hit.seg, gx, gy)) + 0.02;
+      const ang = Math.atan2(-(a1[1] - a0[1]), a1[0] - a0[0]);
+      geo.box(gx, gz + 0.012, -gy, 0.3, 0.012, 0.18, ang, col('#3a3c3e'));
+      for (let k = -2; k <= 2; k++) geo.box(gx + Math.cos(ang) * k * 0.11, gz + 0.026, -(gy - Math.sin(ang) * k * 0.11), 0.018, 0.004, 0.16, ang, col('#55585a'));
+      cityRec({ k: 'steam', x: gx, y: gy, z: gz + 0.05, s: 0.25, seed: (b.seed | 0) + 101 });
+      if (facadeRec) facadeRec.steam.push({ x: gx, y: gy, z: gz + 0.05, gutter: true });
+    }
   }
   // The steam plumes of a chunk's buildings (cityRec 'steam'): soft white puffs rising and
   // drifting, drawn see-through in their own mesh

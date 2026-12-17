@@ -1101,9 +1101,13 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   stations: tile-clad concrete in cream under a flat roof, ribbon windows, the base station's
   entrance a flat-roofed glass porch, in place of the mountain timber look
   (`V3.terminalsBuilt` for the tests). Test tests/rj-ropeway.mjs; shots `rj-ropeway-*`.
+- Gutter steam (2026-12-17, no save version): half the steaming bathhouses also set a steel
+  grate in the road gutter in front of their lot, a third of the way along the front, with a
+  small wisp of steam off it (view3d.js `steamVent`; `facadeRec.steam` entries with
+  `gutter: true`). Test tests/rj-onsen.mjs; shot `onsen-gutter-steam`.
 - **Not done:** the hot-water field (phase 7
   landmark), stone-paved lanes and buried cables in the core, the steaming bun box at souvenir
-  shops, steam from street gutters, the close level's animated steam.
+  shops, the close level's animated steam.
 
 **Phase 5b, Regional Roadside Town (save 98, 2026-12-17).** `rj-roadside`, filed Japan > Nationwide.
 - Types (23 own + 14 recycled): `rjr-new-house`, `rjr-show-house`, `rjr-siding-house`,
