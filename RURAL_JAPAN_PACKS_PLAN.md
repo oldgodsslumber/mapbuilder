@@ -1003,8 +1003,12 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   parallel to the street at the lot's last dry depth, each crown inside the lot, clear of the
   house; garden.js lays that back yard in gravel, not concrete. On the narrow fisher-row lots that
   is one or two pines each. Net sheds stand too close to the water to keep one. Shot `port-pines`.
+- Ice chute (the same night): an ice plant (view3d.js `ICE_PLANTS`, a type-id set) runs a covered
+  steel chute out of its front wall at the top floor's line, on a stretch clear of windows, the
+  door and the dock doors, sloping 7 m down over the court to a lorry's height on one braced leg
+  (recorded as a wall part, `ice-chute`, for the facade audit). Shot `port-ice-chute`.
 - Test tests/rj-port.mjs; shots `port-*`.
-- **Not done:** `jp-stair-lane` (stepped lanes up the hill), the ice chute, a full black pine
+- **Not done:** `jp-stair-lane` (stepped lanes up the hill), a full black pine
   belt (a planted strip between beach and town, as a greenery kind), the funaya built out over the water (it stands at the shore and its
   slipway crosses the bank).
 

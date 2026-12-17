@@ -141,6 +141,21 @@ const bays = await W(() => {
   return { n: fs.length, open: fs.filter((b) => (V.facadeOf(b).wins || []).some((w) => w.role === 2.9 && w.w >= 2.4)).length };
 });
 check('each funaya with a slipway has its boat bay open at the back', bays.n > 0 && bays.open === bays.n, bays);
+const ice = await W(() => {
+  const o = { plants: 0, chutes: 0, legInProp: 0, at: null };
+  for (const b of MB.doc.list('buildings')) if (b.buildingType === 'rjp-ice-plant') {
+    o.plants++;
+    const p = (MB.view3d.facadeOf(b).parts || []).find((q) => q.kind === 'ice-chute');
+    if (!p) continue;
+    o.chutes++;
+    if (!o.at) o.at = [p.x, p.y, p.nx, p.ny];
+    const lx = p.x + p.nx * 4.62, ly = p.y + p.ny * 4.62, y = MB.furniture.yard(b);
+    if (y && y.props.some((q) => { const c = y.world(q.u, q.v); return Math.hypot(c[0] - lx, c[1] - ly) < Math.max(q.len || 1, q.w || 1) / 2 + 0.3; })) o.legInProp++;
+  }
+  return o;
+});
+console.log('ice', JSON.stringify(ice));
+check('the ice plants run an ice chute out of the front wall, its leg clear of the yard', ice.plants === 0 || (ice.chutes >= ice.plants * 0.6 && ice.legInProp === 0), ice);
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 30 && clashOk(clash), clashBad(clash));
@@ -179,6 +194,13 @@ if (await focus('rjp-net-shed', 30, -24, 40)) await shot('port-netshed.png');
     await sleep(900);
     await shot('port-netrack.png');
   }
+}
+if (ice.at) {
+  const a = ice.at;
+  await W((a) => MB.view3d.lookAt(a[0] + a[2] * 4, a[1] + a[3] * 4, 30, Math.atan2(-a[2], -a[3]) * 180 / Math.PI + 35, -3), a);
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(900);
+  await shot('port-ice-chute.png');
 }
 if (pines.at) {
   const f = pines.at[2];

@@ -7556,6 +7556,7 @@
     // (any building: a shop's level pad on a sloping street leaves its door above the sidewalk too)
     if (!b._sec && !lowDetail && type.windLobby) snowLobby(geo, b, zG, z0); // (before the steps: it covers its door)
     if (!b._sec && type.karahafu) karahafuPorch(geo, b, zG, z0);
+    if (!b._sec && !lowDetail && ICE_PLANTS.has(type.id)) iceChute(geo, b, r, fp, z0, fh, wins, winStart);
     if (!b._sec && !lowDetail && type.ashiyu) ashiyuBath(geo, b);
     if (!b._sec && !lowDetail && type.oilTank) snowOilTank(geo, b);
     if (!b._sec && !lowDetail && type.snowBase) snowBaseFront(geo, b, r, fp, wins, winStart, zG, z0);
@@ -10557,6 +10558,39 @@
   };
   // (what Snow Country draws on a building, for V3.facadeOf: 'lobby', 'tank', 'shutter', 'gangi', 'stops', 'gable-window')
   const snowRec = (k) => { if (facadeRec && facadeRec.snow) facadeRec.snow.push(k); };
+  // A fishing port's ice plant (ICE_PLANTS, a type-id set: no migration): a covered ice chute out of
+  // its front wall at the top floor's line, on a stretch of wall clear of windows and away from the
+  // door, sloping down over the court to a lorry's height on one steel leg
+  const ICE_PLANTS = new Set(['rjp-ice-plant']);
+  function iceChute(geo, b, r, fp, z0, fh, wins, winStart) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const steel = col(0x9aa0a4), dark = col(0x6a7074), FR = wallFrame(geo, fp, fi, steel), { len, tx, ty, nx, ny } = FR;
+    if (len < 9) return;
+    const zw = z0 + fh * Math.max(1, (r.floors || 2) - 1) - 0.15, hw = 0.5, hz = 0.45;
+    const mine = wins.slice(winStart).filter((w) => w.nx * nx + w.ny * ny > 0.9).map((w) => ({ u: (w.x - FR.p[0]) * tx + (w.y - FR.p[1]) * ty, w }));
+    const dr = frontDoorOf(b), du = dr ? (dr.x - FR.p[0]) * tx + (dr.y - FR.p[1]) * ty : -99;
+    const free = (u) => u > 1.2 && u < len - 1.2 && Math.abs(u - du) > 3 && mine.every(({ u: wu, w }) => (Math.abs(wu - u) > w.w / 2 + hw + 0.15 || w.z + w.h / 2 < zw - hz - 0.1 || w.z - w.h / 2 > zw + hz + 0.1) && !(w.w > 1.8 && w.z - w.h / 2 < z0 + 0.6 && Math.abs(wu - u) < w.w / 2 + 1.6)); // (nor its leg in front of a dock or garage door)
+    const tries = du < len / 2 ? [0.8, 0.7, 0.9, 0.6, 0.25, 0.15] : [0.2, 0.3, 0.1, 0.4, 0.75, 0.85];
+    const uf = tries.map((f) => f * len).find(free);
+    if (uf == null) return;
+    const out = 7, zEnd = Math.max(z0 + 4.6, zw - 4.2), w3p = (u, d, z) => { const c = FR.at(u, d); return w3(c[0], c[1], z); };
+    // the chute: a square steel duct, its four sides, the far end open over the lorry bay
+    const q = (a, b2, c, d, k) => { geo.quad(a, b2, c, d, k); geo.quad(d, c, b2, a, k); };
+    const P = (d, su, sz) => w3p(uf + su * hw, d, zw + ((zEnd - zw) * d) / out + sz * hz);
+    q(P(0, -1, 1), P(out, -1, 1), P(out, 1, 1), P(0, 1, 1), steel);
+    q(P(0, -1, -1), P(0, 1, -1), P(out, 1, -1), P(out, -1, -1), dark);
+    q(P(0, -1, -1), P(out, -1, -1), P(out, -1, 1), P(0, -1, 1), steel);
+    q(P(0, 1, -1), P(0, 1, 1), P(out, 1, 1), P(out, 1, -1), steel);
+    // the hopper's lip at its end, turned down, and the hood where it leaves the wall
+    q(P(out, -1, -1), P(out, 1, -1), w3p(uf + hw * 0.6, out + 0.35, zEnd - hz - 0.6), w3p(uf - hw * 0.6, out + 0.35, zEnd - hz - 0.6), dark);
+    FR.box(uf, 0.25, zw, hw + 0.15, hz + 0.15, 0.25, dark);
+    // a steel leg two thirds of the way out, braced back to the wall
+    const dl = out * 0.66, zl = zw + ((zEnd - zw) * dl) / out - hz, c = FR.at(uf, dl), gz = meshGroundAt(c[0], c[1]);
+    geo.box(c[0], (gz + zl) / 2, -c[1], 0.12, (zl - gz) / 2, 0.12, FR.ang, steel);
+    strut(geo, [c[0], c[1], gz + (zl - gz) * 0.55], [...FR.at(uf, 0.1), zw - hz - 1.2], 0.05, 0.05, 4, steel);
+    facadePart('ice-chute', ...FR.at(uf, 0), nx, ny, hw + 0.15, zw - hz - 0.15, zw + hz + 0.15);
+  }
   // ---- Onsen Towns (RURAL_JAPAN_PACKS_PLAN.md phase 5) ----
   // The front door's frame for a thing built out in front of it (wind lobby, curved gable)
   const frontDoorOf = (b) => {
