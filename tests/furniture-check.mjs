@@ -15,7 +15,7 @@ const APP = path.resolve(here, '..');
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Float32Array, Int16Array, Uint16Array, Uint8Array };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ['js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 const MB = ctx.MB, F = MB.furnish, LIB = MB.furnishMaterials.lib;
 
 const args = process.argv.slice(2);
@@ -356,8 +356,10 @@ function check(spec, def) {
   for (let i = 0; i < (B0.meta.floor ? 2 : 3); i++) for (const k of ['min', 'max']) if (Math.abs(b0[k][i] - b1[k][i]) > 0.02) { fail('F10', `L1 outline differs from L0 by ${(Math.abs(b0[k][i] - b1[k][i]) * 100).toFixed(1)} cm (${k} ${'xyz'[i]})`); break; }
   if (T1.length > T0.length / 4) fail('F10', `L1 has ${T1.length} triangles, over a quarter of L0's ${T0.length}`);
   if (def.budget) {
-    if (T0.length > def.budget.l0) fail('F10', `L0 ${T0.length} triangles, over the budget of ${def.budget.l0}`);
-    if (T1.length > def.budget.l1) fail('F10', `L1 ${T1.length} triangles, over the budget of ${def.budget.l1}`);
+    // (a budget may depend on the spec: a counter's grows with its length)
+    const bud = typeof def.budget === 'function' ? def.budget(spec) : def.budget;
+    if (T0.length > bud.l0) fail('F10', `L0 ${T0.length} triangles, over the budget of ${bud.l0}`);
+    if (T1.length > bud.l1) fail('F10', `L1 ${T1.length} triangles, over the budget of ${bud.l1}`);
   }
   // F16
   const again = F.build(spec, 0).mesh;

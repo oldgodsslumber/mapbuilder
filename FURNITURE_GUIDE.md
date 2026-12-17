@@ -245,6 +245,32 @@ their skeleton line, so a counter of any length or L shape is a run of modules.
 - **Fittings (separate items on its top):** a register or POS screen, a card terminal, a tip jar,
   napkins and straws, a cake dome, a bell.
 
+As built (js/furnish-counters.js, id `counter`):
+
+- **Slots:** shape (straight, L), body (wood, laminate, stainless), front (plain, fluted, panelled,
+  tile, case), top (granite, marble, laminate, butcher-block, stainless), base (toe-kick,
+  foot-rail), back (shelves, cupboards, drawers, fridge), leftEnd (finished, wall), rightEnd
+  (finished, wall, hatch), species. Dims: length 1.2–3.6, returnL 0.9–1.8 (L only), depth
+  0.6–0.76, topH 0.9–0.97.
+- **Styles:** cafe, diner, bakery, konbini (light laminate, toe kick only), ramen, fastfood, store.
+- **Layout:** one segment builder on a local frame (u along the run, v to the staff side, w up).
+  The L's return runs back (+y) from the left end with its customer side facing -x; the main
+  run's staff fittings skip the first D under the return, and the main run's left end is the
+  outside corner (always finished, in the front's material).
+- **Front case:** a pastry case from 0.45 m to under the top: front glass, sliding glass doors in
+  two tracks on the staff side, a lit deck, a glass shelf, stainless posts at the bays, a light
+  strip. Cases run straight and have no fridge under them.
+- **Hatch:** the last 0.6 m, a flap of top split by a 2 mm joint with brass hinges, a half door
+  under it, an end post; the case gets a glass side where it meets the hatch.
+- **Foot rail:** a 50 mm tube 0.2 m up and 0.18 m out, domed end caps, brackets down from plates on
+  the front; it has its own low collision box.
+- **Geometry rules learned here:** any box longer than 0.25 m is swept in 0.25 m lengths at L0
+  (at L1 in lengths up to 300 times its thin half-size, and a single length is a plain 12-triangle
+  box); a flat cross-section (one side over 8 times the other) keeps square edges, since a rounded
+  panel's end cap fans into slivers; long tubes are revolved in 0.25 m lengths; parts that share an
+  end plane are inset 1–3 mm; the raised panels use the slab's inset fill.
+- **Budget** is a function of the run: 3,000 triangles a meter plus 1,500 at L0, a tenth at L1.
+
 ### 6.5 Bars
 
 The front bar is a counter with a bar's own parts; the back bar stands behind it.
@@ -317,6 +343,37 @@ Two parts: a bottle library, and the shelf arrangements that fill shelves with i
 - **Mix:** by style. A bar is mostly liquor; a liquor store adds wine and beer cases; a sake shop is
   isshobin and 720 ml; an izakaya shows a few big sake bottles. Shelves set facings, a few gaps and a
   few bottles turned.
+
+### 6.12 Shelving
+
+As built (js/furnish-shelving.js, id `shelving`), the first family from section 14.1:
+
+- **Slots:** kind (wall, island, endcap, magazine, stepped, platform), frame (white, gray, black,
+  wood), back (pegboard, solid, slatwall), module (90, 120), strip (white, yellow, none), goods
+  (packaged, snacks, drinks, cans, sundries, books, magazines, gifts), topper (none, header), ends
+  (panel, open), species. Dims: bays 1–4 (one for an end cap or a platform), and height and depth
+  per kind (wall 1.35–2.1 by 0.35–0.55; island and end cap 1.35–1.8; magazine rack 0.9–1.2 by
+  0.3–0.4; stepped 0.8–1.3 by 0.6–0.9; platform 0.4–0.6 by 0.6–1.0).
+- **Styles:** konbini, drugstore, grocery, liquor (glass wine and spirit bottles on wood or black),
+  bookstore, giftshop.
+- **Gondolas:** uprights at the bay lines, a back panel between them floor to top, per face a kick
+  plate, legs and a base deck, then shelves (shallower above half height) on brackets hooked at the
+  uprights, a price strip standing 4 mm proud on each shelf's lip, a header sign, end panels.
+  An island is the same with two faces on one spine.
+- **Magazine rack and stepped display:** a stair of blocks (each front is a riser) with treads on
+  top; the rack adds glass lips and a back board, and its magazines lean back 0.2 rad onto the next
+  tier's lip. The platform is a hira-dai: a wood top on a plinth set in 60 mm.
+- **Stock:** each run is laid out from its own seed (the spec's stock number hashed with the run's
+  name), the same at L0 and L1. L0 draws every item; L1 draws one block exactly round them, so the
+  outlines agree (F10). Items: carton boxes (new `carton` material: printed panels with no words,
+  tinted per product), foil pillow bags with crimped seals (a lens section swept across the bag,
+  `foil`), PET and glass bottles, cans two high, book spines, leaning magazines, stacked gift boxes
+  and book stacks (each a little smaller up the stack, so no faces share a plane). One or two
+  products a level, repeated in facings.
+- **Anchors:** stocked levels go in `meta.shelves` (for restocking), not `surfaces`: a full shelf
+  is not a free top.
+- **Budget** is a function of the stocked levels: 2,500 + 2,000 a level at L0, 300 + 60 at L1.
+- **New materials:** `pegboard` (25.4 mm hole grid), `slatwall` (76.2 mm slots), `carton`, `foil`.
 
 ## 7. Real dimensions
 
@@ -436,7 +493,9 @@ stretching, flat-looking normals, wrong grain direction.
 | 1 | Chairs and stools | Done: 707 specs pass at 600 rolls; L0 1,344–2,984 triangles, L1 120–400 |
 | 2 | Tables | Done: 688 specs pass at 600 rolls; L0 620–2,208 triangles, L1 136–288 |
 | 3 | Floors | Done: 16 patterns, 696 specs pass at 600 rolls |
-| 4 | Counters | Planned |
+| 4 | Counters | Done: 7 styles; straight and L, hatch, pastry case, foot rail |
+| 5 | Shelving | Done: 6 kinds, 8 kinds of stock, 6 styles |
+| — | Everything after shelving | In the order in section 14.1 |
 | 5 | Seated booths | Planned |
 | 6 | Bars | Planned |
 | 7 | Alcohol on shelves | Planned |
@@ -444,3 +503,46 @@ stretching, flat-looking normals, wrong grain direction.
 | 9 | ATMs | Planned |
 | 10 | Arcade machines | Planned |
 | 11 | Clothing racks | Planned |
+
+## 14. What the regional packs need (audit 2026-12-17)
+
+Every pack was gone through for what its enterable trades need: FURNITURE_PACK_NEEDS_US.md (17
+US groups) and FURNITURE_PACK_NEEDS_JP.md (Tokyo, Okinawa, rural Japan). Both list pieces per
+pack with slots and rough sizes, marking with (s) what the pack data doesn't carry yet. Their
+dimensions are typical sizes, not checked: check them against references before they go into
+section 7.
+
+What they found: the largest gaps are not regional. Shop shelving, refrigerated cases and food
+equipment are needed in nearly every pack on both sides, so they come before the regional sets.
+The regional pieces are mostly new options on shared families (a log bar front, saddle stools,
+rattan chairs, an awamori bottle), plus a handful of single-place families (slot machines,
+pachinko islands, a bandstand).
+
+### 14.1 Build order (replaces section 13's order after counters)
+
+| # | Family | Packs (US + JP) | Notes |
+|---|---|---|---|
+| 1 | Counters (in progress) | all | later options: `checkout` (belt, basket rest), `standing` (top 1.00–1.05; new section 7 row), `ledge` (raised serving ledge), carry-out barrier with a turntable pass, walk-up window, teller grille |
+| 2 | Shelving | 37 + 15 | gondola wall and island, end cap, drug-store tall bay, magazine rack, stepped display, hira-dai platform; goods as fill |
+| 3 | Refrigerated cases | most + 15 | reach-in door wall, open multideck, chest freezer, one-door upright |
+| 4 | Food equipment and counter fittings | 37 + 15 | one family of loose kit: espresso, grinder, slice warmer, deck oven, slicer, griddle, fryer, trompo, soft-serve, shaved ice, popcorn, smoker, register, hot-snack case, oden well, bun case, rice cooker, noodle boiler, yakitori grill, hood |
+| 5 | Display cases | 25 + 13 | plastic-food sample case (seen from the street: L1 matters), jewelry case, gallery plinth, wall glass case. (Deli and pastry cases are the counter's `case` front.) |
+| 6 | Seated booths | as planned | |
+| 7 | Bars | 9 + Okinawa | fronts: carved mirrored back bar, log, tile; wall of taps; island and horseshoe layouts |
+| 8 | Alcohol on shelves | as planned | bottles `awamori-1.8`, `kame-jar`, `komodaru` |
+| 9 | Vending, ATMs and kiosks | as planned + 15 | vending `ticket` (meal tickets), `change`, `detergent`; kiosk copier and payment terminal |
+| 10 | Table dressing | most + 14 | condiment caddies (US, Japanese, Okinawan), menu stand, napkin box, call button |
+| 11 | Wall decor and ceiling fixtures | 25 + 9 | TV on a bracket, neon, menu board, mounted head, nautical gear, wall instruments; fans, antler chandelier, lanterns, billiard lamp, pendants |
+| 12 | Lounge seating; chair kinds | 27 + 10 | sofa, club chair, Adirondack (replaces the garden.js one), peacock, log; chair kinds `floor` (zabuton, zaisu) and `bench`; frames wrought iron, rattan, log, equipal, captain's |
+| 13 | Salon and laundry | 25 + 4 | barber and styling chair, shampoo bowl, manicure and pedicure; washers, dryers, folding table, cleaner's conveyor, massage chair |
+| 14 | Lockers and partitions | JP 11 + 9 | getabako, slipper rack, coin and clothes lockers; noren, sudare, shoji, lattice |
+| 15 | Floor options | JP 11 | `agari-kamachi` step edge with a step stone, `pit` (horigotatsu), pachinko carpet colorway |
+| 16 | Games | 9 + 5 + LV | bar games (pool, shuffleboard, darts); arcade kinds (jukebox, rhythm, purikura, crane); pachinko islands (machine, island row, end cap, ball box, prize counter); slot machine banks and gaming tables (Las Vegas) |
+| 17 | Single-place sets | 1–8 each | stage and instruments (New Orleans, Okinawa min'yo), hearth (Jackson Hole), gear racks (ski, surf, saddle, dive), bulk goods and market stands, live tank, dim sum carts, brewing tanks, bathhouse fittings |
+
+### 14.2 Data to fix before recipes
+
+The JP audit found buildings that would roll the wrong recipe today (the painted rooms in
+js/view3d.js `jpRoom`): the roadside konbini, the sento and bathhouse, coin laundry, bowling,
+Okinawa A-sign bars, Japanese bookshops and hotels. US data has no pub (Boston), jazz club,
+juice bar or laundromat trade, so those pieces wait for a trade that carries them.

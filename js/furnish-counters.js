@@ -1,0 +1,322 @@
+// Counters for the furniture catalog (FURNITURE_GUIDE.md 6.4): a service counter run, straight or L
+// (a return running back to the wall at its left end), built in segments on a local frame: the toe
+// kick, the carcass, the customer front (plain, fluted, panelled, tile, or a lit glass case), the top
+// with its overhang, the staff side (open shelves, cupboards, drawers, an undercounter fridge), the
+// ends (finished, against a wall, or a flip-up hatch), and a foot rail. Front toward -y, the staff
+// side +y. Loads after js/furnish.js.
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const MB = G.MB;
+  const F = MB.furnish, K = MB.meshkit;
+  const { lin, add, sub, scl, unit, cross, rbox, tube, revolve, circle, rrect, sweepPath } = K;
+  const STAIN = F.STAIN;
+  const SPECIES_STAIN = { oak: ['natural', 'honey', 'whiteoak', 'espresso'], walnut: ['walnut'], maple: ['maple'], cherry: ['cherry'], pine: ['natural'], beech: ['natural', 'espresso'], hinoki: ['hinoki'] };
+  const LAMINATE = [0xb8282a, 0x2a8a88, 0xe8dcc0, 0x1e1e20, 0x6a8ab0, 0xd0d2d0, 0x3a6a3a, 0x8a6a4a];
+  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+
+  F.family({
+    id: 'counter', name: 'Counters', kind: 'counter',
+    // per meter of run: 3,000 triangles at L0, 300 at L1 (FURNITURE_GUIDE.md 5: 6,000 / 600 per 2 m)
+    budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round(3000 * run + 1500), l1: Math.round(300 * run + 150) }; },
+    bad: [{ front: 'fluted', body: 'stainless' }, { front: 'panelled', body: 'laminate' }, { top: 'butcher-block', body: 'stainless' }, { back: 'fridge', length: 1.2 }, { rightEnd: 'hatch', shape: 'L', length: 1.2 }],
+    slots: {
+      shape: ['straight', 'L'],
+      body: ['wood', 'laminate', 'stainless'],
+      front: ['plain', 'fluted', 'panelled', 'tile', 'case'],
+      top: ['granite', 'marble', 'laminate', 'butcher-block', 'stainless'],
+      base: ['toe-kick', 'foot-rail'],
+      back: ['shelves', 'cupboards', 'drawers', 'fridge'],
+      leftEnd: ['finished', 'wall'],
+      rightEnd: ['finished', 'wall', 'hatch'],
+      species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech', 'hinoki'],
+    },
+    dims: {
+      length: [1.2, 3.6],
+      returnL: (s) => (s.shape === 'L' ? [0.9, 1.8] : [0.9, 0.9]),
+      depth: [0.6, 0.76],
+      topH: [0.9, 0.97],
+    },
+    rules(s) {
+      const out = [], def = (k) => s[k] !== undefined;
+      if (def('front')) {
+        if (s.front === 'fluted' && s.body === 'stainless') out.push('flutes are wood or laminate');
+        if (s.front === 'panelled' && s.body !== 'wood') out.push('a panelled front is wood');
+        if (s.front === 'tile' && s.body === 'stainless') out.push('tile is laid on a wood or laminate carcass');
+      }
+      if (def('top')) {
+        if (s.top === 'butcher-block' && s.body === 'stainless') out.push('butcher block sits on wood or laminate');
+        if (s.body === 'stainless' && !['stainless', 'granite'].includes(s.top)) out.push('a stainless counter has a stainless or granite top');
+        if (s.front === 'case' && s.top === 'butcher-block') out.push('a display case is topped in stone, laminate or steel');
+      }
+      if (def('back')) {
+        if (s.back === 'fridge' && s.body === 'wood' && s.front === 'panelled') out.push('no fridge in a panelled bar front');
+      }
+      if (def('front') && s.front === 'case' && s.shape === 'L') out.push('a display case runs straight');
+      if (def('back') && s.front === 'case' && s.back === 'fridge') out.push('a display case is cooled itself: no fridge under it');
+      if (def('leftEnd') && s.shape === 'L' && s.leftEnd !== 'finished') out.push('an L\'s corner is its left end');
+      if (def('species')) {
+        const wood = s.body === 'wood' || s.top === 'butcher-block';
+        if (!wood && s.species !== 'oak') out.push('no wood, no species (oak as a placeholder)');
+      }
+      // dimensions (checked once they are rolled)
+      if (s.length !== undefined) {
+        if (s.back === 'fridge' && s.length < 1.6) out.push('a fridge needs 1.6 m of counter');
+        if (s.rightEnd === 'hatch' && s.length < 1.6) out.push('a hatch needs 1.6 m of counter');
+      }
+      return out;
+    },
+    styles: {
+      cafe: { body: ['wood', 'laminate'], front: ['fluted', 'panelled', 'tile', 'case'], top: ['marble', 'butcher-block', 'granite'], back: ['shelves', 'cupboards', 'fridge'] },
+      diner: { body: ['laminate', 'stainless'], front: ['plain', 'tile'], top: ['laminate', 'stainless'], base: ['foot-rail', 'toe-kick'], back: ['cupboards', 'shelves', 'fridge'] },
+      bakery: { front: ['case'], body: ['wood', 'laminate', 'stainless'], top: ['granite', 'marble', 'stainless'], back: ['shelves', 'drawers'] },
+      konbini: { shape: ['straight', 'L'], base: ['toe-kick'], body: ['laminate'], front: ['plain'], top: ['laminate'], back: ['cupboards', 'drawers'], rightEnd: ['hatch', 'finished'] },
+      ramen: { body: ['wood'], front: ['plain', 'panelled'], top: ['butcher-block'], species: ['hinoki', 'pine', 'oak'], back: ['shelves', 'cupboards'] },
+      fastfood: { body: ['stainless', 'laminate'], front: ['plain', 'tile'], top: ['stainless', 'laminate'], back: ['shelves', 'fridge', 'drawers'] },
+      store: { body: ['laminate', 'wood'], front: ['plain', 'panelled'], top: ['laminate', 'granite'], back: ['drawers', 'cupboards'], rightEnd: ['hatch', 'finished'] },
+    },
+    palette(s, r) {
+      const st = SPECIES_STAIN[s.species] || ['natural'];
+      return {
+        wood: STAIN[pick(st, r)],
+        lam: s.style === 'konbini' ? pick([0xeceae4, 0xd8dad8, 0xf2eee2, 0xc8ccd0], r) : pick(LAMINATE, r),
+        topLam: s.style === 'konbini' ? pick([0xd0d2d0, 0xe8e4da, 0x8a8c8e], r) : pick(LAMINATE, r),
+        tile: Math.floor(r() * 4),
+        rail: s.base === 'foot-rail' ? pick([0xc9a14a, 0xe8eaec], r) : 0xc9a14a,
+        kick: pick([0x1e1e20, 0x3a3836], r),
+      };
+    },
+    details(s) {
+      return ['top', 'kick', 'front', s.front === 'fluted' && 'flute', s.front === 'panelled' && 'panel', s.front === 'case' && 'case.glass', s.front === 'case' && 'case.light',
+        s.back === 'shelves' && 'shelf', s.back === 'cupboards' && 'door', s.back === 'drawers' && 'drawer', /cupboards|drawers/.test(s.back) && 'pull', s.back === 'fridge' && 'fridge',
+        s.base === 'foot-rail' && 'rail', s.base === 'foot-rail' && 'rail.bracket', s.rightEnd === 'hatch' && 'hatch.flap', s.rightEnd === 'hatch' && 'hatch.door', s.rightEnd === 'hatch' && 'hatch.hinge',
+        s.top === 'laminate' && 'top.band'];
+    },
+    build: (s, lod, m) => buildCounter(s, lod, m),
+  });
+
+  function buildCounter(s, lod, m) {
+    const hi = lod === 0;
+    const D = s.depth, H = s.topH, topT = s.top === 'butcher-block' ? 0.04 : s.top === 'stainless' ? 0.03 : s.top === 'laminate' ? 0.032 : 0.03;
+    const under = H - topT, kH = 0.1, kick = 0.075, ov = s.base === 'foot-rail' ? 0.05 : 0.03;
+    const kWood = lin(s.colors.wood), kLam = lin(s.colors.lam), kSteel = lin(0xd8dadc), kKick = lin(s.colors.kick);
+    const bodyMat = s.body === 'wood' ? s.species : s.body === 'laminate' ? 'gloss' : 'stainless';
+    const kBody = s.body === 'wood' ? kWood : s.body === 'laminate' ? kLam : kSteel;
+    const topMat = s.top === 'butcher-block' ? s.species : s.top === 'laminate' ? 'gloss' : s.top;
+    const kTop = s.top === 'butcher-block' ? kWood : s.top === 'laminate' ? lin(s.colors.topLam) : s.top === 'stainless' ? kSteel : lin(0xffffff);
+    const kickMat = s.body === 'stainless' ? 'stainless' : 'vinyl';
+    const collide = [];
+    const surfaces = [];
+    const L = s.shape === 'L';
+    const len = s.length, x0 = -len / 2;
+    // ---- one segment on a frame: u along the run (a from 0 to sl), v toward the staff side, w up
+    function segment(fr, sl, o) {
+      const v0 = m.pos.length; // (this segment's corners start here: its collision box is measured)
+      const P = (a, b, c) => add(add(add(fr.o, scl(fr.u, a)), scl(fr.v, b)), scl(fr.w, c));
+      const cub = (name, mat, a0, a1, b0, b1, c0, c1, r, k, opts = {}) => m.as(name, mat, () => {
+        const ha = (a1 - a0) / 2, hb = (b1 - b0) / 2, hc = (c1 - c0) / 2, C = P((a0 + a1) / 2, (b0 + b1) / 2, (c0 + c1) / 2);
+        if (!hi) r = 0;
+        const run = () => {
+          if (Math.max(ha, hb, hc) * 2 > 0.25) {
+            // long: a bar along its longest axis (a rounded box's long faces would be slivers)
+            const ax = ha >= hb && ha >= hc ? 0 : hb >= hc ? 1 : 2, E = [fr.u, fr.v, fr.w], Hh = [ha, hb, hc];
+            const side = ax === 2 ? 0 : 2, other = 3 - ax - side;
+            const flat = Math.max(Hh[side], Hh[other]) > 8 * Math.min(Hh[side], Hh[other]);
+            if (hi) F.bar(m, sub(C, scl(E[ax], Hh[ax])), add(C, scl(E[ax], Hh[ax])), E[side], Hh[side], Hh[other], flat ? 0 : r, k, hi);
+            else { const n = Math.ceil((2 * Hh[ax]) / Math.min(2.4, Math.max(0.25, 300 * Math.min(Hh[side], Hh[other])))); if (n === 1) { rbox(m, C, fr.u, ha, fr.v, hb, fr.w, hc, 0, k); return; } sweepPath(m, Array.from({ length: n + 1 }, (_, i) => add(C, scl(E[ax], -Hh[ax] + (2 * Hh[ax] * i) / n))), rrect(Hh[side], Hh[other], 0, 0), k, E[side], { smooth: false }); }
+          } else rbox(m, C, fr.u, ha, fr.v, hb, fr.w, hc, r, k);
+        };
+        if (opts.grain) K.wood(m, opts.grain, run); else run();
+      }, Object.assign({ joint: true }, opts.as || {}));
+      // a long round tube in lengths of at most 0.25 m (its side faces would be slivers)
+      const ltube = (a, b, r, n, k) => { const d = sub(b, a), Ln = Math.hypot(...d), nn = Math.max(1, Math.ceil(Ln / (hi ? 0.25 : 1.2))); revolve(m, a, d, Array.from({ length: nn + 1 }, (_, i) => [(Ln * i) / nn, r]), n, k); };
+      const wood = (dir) => (bodyMat === s.species ? { grain: dir } : {});
+      const a0 = 0, a1 = sl, hatchW = o.hatch ? 0.6 : 0, aBody = a1 - hatchW; // the carcass runs to aBody
+      const back = D / 2, frontB = -D / 2;
+      const caseLow = 0.45, glassT = 0.008;
+      const isCase = s.front === 'case';
+      // the kick: a plinth set back from the customer front (and from the staff side)
+      cub(o.pre + 'kick', kickMat, a0 + (o.leftFinished ? 0.023 : 0.003), aBody - (o.rightFinished && !o.hatch ? 0.023 : 0.003), frontB + kick, back - 0.05, 0, kH, 0, kKick, { as: { sharp: true } });
+      // the carcass: one block from the front panel to the staff fittings (behind the case at the top)
+      const staffB = s.back === 'shelves' ? back - 0.32 : back - 0.018;
+      cub(o.pre + 'carcass', bodyMat, a0 + (o.leftFinished ? 0.019 : 0.001), aBody - (o.rightFinished && !o.hatch ? 0.019 : 0.001), frontB + 0.019, staffB, kH, isCase ? caseLow : under + 0.002, 0, kBody, { as: { sharp: true } });
+      // the customer front panel (below the case, or full height)
+      const fTop = isCase ? caseLow : under;
+      const frontMat = s.front === 'tile' ? `floor.tile.${s.colors.tile}` : bodyMat, kFront = s.front === 'tile' ? lin(0xffffff) : kBody;
+      const t0 = m.count;
+      cub(o.pre + 'front', frontMat, a0 + (o.leftFinished ? 0.02 : 0), aBody - (o.rightFinished && !o.hatch ? 0.02 : 0), frontB, frontB + 0.02, kH, fTop, 0.002, kFront, wood([0, 0, 1]));
+      if (s.front === 'tile') for (let i = t0 * 6; i < m.uv.length; i++) m.uv[i] *= 3; // (subway-sized: 0.1 m tiles)
+      // finished ends: panels the full height under the top
+      // (an L's corner end faces the customers: it takes the front's material)
+      const e0 = m.count;
+      if (o.leftFinished) cub(o.pre + 'end.0', o.corner ? frontMat : bodyMat, a0, a0 + 0.02, frontB, back, 0, under + 0.001, 0.002, o.corner ? kFront : kBody, wood([0, 0, 1]));
+      if (o.corner && s.front === 'tile') for (let i = e0 * 6; i < m.uv.length; i++) m.uv[i] *= 3;
+      if (o.rightFinished && !o.hatch) cub(o.pre + 'end.1', bodyMat, a1 - 0.02, a1, frontB, back, 0, under + 0.001, 0.002, kBody, wood([0, 0, 1]));
+      // ---- the front's treatment
+      const bays = Math.max(1, Math.round((aBody - a0) / 0.6)), bw = (aBody - a0) / bays;
+      if (hi && s.front === 'fluted') {
+        // half-round flutes standing on the front panel, between a plinth band and a frieze
+        const n = Math.floor((aBody - a0 - 0.04) / 0.028), st = (aBody - a0) / n;
+        m.as(o.pre + 'flute', bodyMat, () => wood([0, 0, 1]).grain ? K.wood(m, [0, 0, 1], () => { for (let i = 0; i < n; i++) tube(m, P(a0 + st * (i + 0.5), frontB + 0.004, kH + 0.04), P(a0 + st * (i + 0.5), frontB + 0.004, under - 0.05), 0.011, 8, kBody); }) : (() => { for (let i = 0; i < n; i++) tube(m, P(a0 + st * (i + 0.5), frontB + 0.004, kH + 0.04), P(a0 + st * (i + 0.5), frontB + 0.004, under - 0.05), 0.011, 8, kBody); })(), { joint: true });
+      }
+      if (hi && s.front === 'panelled') {
+        // stiles and rails standing 15 mm proud, raised panels in each bay
+        const fw = 0.06, pr = 0.015;
+        const sx0 = (i) => (i === 0 ? a0 : i === bays ? aBody - fw : a0 + i * bw - fw / 2), sx1 = (i) => sx0(i) + fw;
+        for (let i = 0; i <= bays; i++) cub(o.pre + 'panel.stile.' + i, bodyMat, sx0(i), sx1(i), frontB - pr, frontB, kH, fTop, 0.003, kBody, wood([0, 0, 1]));
+        for (let i = 0; i < bays; i++) {
+          const ra = sx1(i), rb2 = sx0(i + 1);
+          cub(o.pre + 'panel.rail.' + i + '.0', bodyMat, ra, rb2, frontB - pr + 0.003, frontB, kH + 0.002, kH + fw, 0.003, kBody, wood([1, 0, 0]));
+          cub(o.pre + 'panel.rail.' + i + '.1', bodyMat, ra, rb2, frontB - pr + 0.003, frontB, fTop - fw, fTop - 0.002, 0.003, kBody, wood([1, 0, 0]));
+          const pa0 = ra + 0.012, pa1 = rb2 - 0.012, hv = (fTop - kH - 2 * fw) / 2 - 0.012;
+          m.as(o.pre + 'panel.' + i, bodyMat, () => K.wood(m, [0, 0, 1], () => F.slab(m, { o: P((pa0 + pa1) / 2, frontB, (kH + fTop) / 2), u: fr.u, v: fr.w, w: scl(fr.v, -1) }, F.densify(rrect((pa1 - pa0) / 2, hv, 0, 0), 0.2), -0.002, 0.009, 0.004, kBody, { nE: 1, nT: 1, inset: 0.03 })), { joint: true });
+        }
+      }
+      if (isCase) {
+        // the display case (a pastry case): glass at the front, sliding glass doors at the staff side,
+        // a lit deck on the carcass, a glass shelf, stainless posts at the bays, a light under the top
+        const gB = frontB + 0.004, rB = back - 0.004 - 2 * glassT - 0.004, cA0 = a0 + (o.leftFinished ? 0.02 : 0), cA1 = aBody - (o.rightFinished && !o.hatch ? 0.02 : 0), mA = (cA0 + cA1) / 2, hA = (cA1 - cA0) / 2;
+        cub(o.pre + 'case.glass', 'glass', cA0 + 0.0005, cA1 - 0.0005, gB, gB + glassT, caseLow + 0.001, under - 0.001, 0, lin(0xd8e8e8), { as: { sharp: true } });
+        cub(o.pre + 'case.deck', 'paper', cA0 + 0.0005, cA1 - 0.0005, gB + glassT, rB, caseLow, caseLow + 0.012, 0, lin(0xf4f0e8), { as: { sharp: true } });
+        cub(o.pre + 'case.shelf', 'glass', cA0 + 0.001, cA1 - 0.001, gB + glassT + 0.003, rB - 0.003, (caseLow + under) / 2 + 0.016, (caseLow + under) / 2 + 0.024, 0, lin(0xd8e8e8), { as: { sharp: true } });
+        for (let i = 0; i <= bays; i++) {
+          if (!hi && i > 0 && i < bays) continue; // (L1: the end posts)
+          const a = Math.min(cA1 - 0.011, Math.max(cA0 + 0.011, a0 + i * bw));
+          cub(o.pre + 'case.post.' + i, 'stainless', a - 0.011, a + 0.011, frontB - 0.002, back, caseLow - 0.002, under + 0.001, 0.002, kSteel);
+          if (i < bays && (hi || i === 0)) {
+            // two sliding panes (L1: two across the whole case) a bay, in two tracks, overlapping in the middle
+            const q0 = hi ? Math.max(cA0 + 0.011, a0 + i * bw) : cA0 + 0.011, q1 = hi ? Math.min(cA1 - 0.011, a0 + (i + 1) * bw) : cA1 - 0.011, qm = (q0 + q1) / 2;
+            for (const [p0, p1, tr] of [[q0, qm + 0.02, 0], [qm - 0.02, q1, 1]]) {
+              const pb = back - 0.004 - glassT / 2 - tr * (glassT + 0.002);
+              cub(o.pre + 'case.door', 'glass', p0, p1, pb - glassT / 2, pb + glassT / 2, caseLow + 0.012, under - 0.002, 0, lin(0xd8e8e8), { as: { sharp: true } });
+            }
+          }
+        }
+        if (o.hatch) m.as(o.pre + 'case.side', 'glass', () => rbox(m, P(aBody - 0.006, (frontB + back) / 2, (caseLow + under) / 2), fr.u, glassT / 2, fr.v, (back - frontB) / 2 - 0.003, fr.w, (under - caseLow) / 2 - 0.001, 0, lin(0xd8e8e8)), { joint: true, sharp: true });
+        if (hi) cub(o.pre + 'case.light', 'screen', cA0 + 0.012, cA1 - 0.012, frontB + 0.048, frontB + 0.072, under - 0.012, under, 0, lin(0xfff4e0), { as: { sharp: true } });
+      }
+      // ---- the staff side
+      const sTop = isCase ? caseLow : under;
+      if (!o.noBack) {
+        const sa0 = a0 + (o.leftFinished ? 0.02 : 0) + (o.skipBack || 0), sa1 = aBody - (o.rightFinished && !o.hatch ? 0.02 : 0);
+        const sBays = Math.max(1, Math.round((sa1 - sa0) / 0.6)), sbw = (sa1 - sa0) / sBays;
+        if (sa1 - sa0 > 0.3) {
+          if (s.back === 'shelves') {
+            // open cubbies: a bottom board, a middle shelf, dividers between bays
+            cub(o.pre + 'shelf.bottom', bodyMat, sa0, sa1, staffB - 0.002, back, kH, kH + 0.018, 0.002, kBody, wood([1, 0, 0]));
+            cub(o.pre + 'shelf.0', bodyMat, sa0, sa1, staffB - 0.002, back - 0.01, (kH + sTop) / 2 - 0.009, (kH + sTop) / 2 + 0.009, 0.002, kBody, wood([1, 0, 0]));
+            if (hi) for (let i = 1; i < sBays; i++) cub(o.pre + 'shelf.divider.' + i, bodyMat, sa0 + i * sbw - 0.009, sa0 + i * sbw + 0.009, staffB, back - 0.005, kH + 0.017, sTop + 0.001, 0.002, kBody, wood([0, 0, 1]));
+          } else if (s.back === 'fridge') {
+            // a stainless sTopcounter fridge (two doors, 1.2 m) at the run's far end, cupboards before it
+            const fa1 = sa1, fa0 = Math.max(sa0, fa1 - 1.2);
+            for (let i = 0; i < 2; i++) {
+              const da0 = fa0 + (i * (fa1 - fa0)) / 2 + 0.002, da1 = fa0 + ((i + 1) * (fa1 - fa0)) / 2 - 0.002;
+              cub(o.pre + 'fridge.door.' + i, 'stainless', da0, da1, staffB, back, kH + 0.003, sTop - 0.03, 0.004, kSteel);
+              const ha = i ? da0 + 0.05 : da1 - 0.05;
+              m.as(o.pre + 'fridge.handle.' + i, 'stainless', () => tube(m, P(ha, back + 0.022, kH + 0.12), P(ha, back + 0.022, sTop - 0.08), 0.009, hi ? 8 : 4, kSteel), { joint: true });
+              for (const c of [kH + 0.14, sTop - 0.1]) cub(o.pre + 'fridge.handle.post', 'stainless', ha - 0.008, ha + 0.008, back - 0.002, back + 0.02, c - 0.008, c + 0.008, 0.002, kSteel);
+            }
+            // its vent grille in the kick
+            if (hi) cub(o.pre + 'fridge.grille', 'iron', fa0 + 0.05, fa1 - 0.05, back - 0.052, back - 0.044, 0.02, kH - 0.015, 0.001, lin(0x1e1e20));
+            if (fa0 - sa0 > 0.3) staffDoors(sa0, fa0 - 0.002);
+          } else staffDoors(sa0, sa1);
+        }
+        function staffDoors(da, db) {
+          if (!hi) { cub(o.pre + (s.back === 'drawers' ? 'drawer.0.0' : 'door.0'), bodyMat, da + 0.0015, db - 0.0015, staffB, back, kH + 0.0015, sTop - 0.02, 0, kBody); return; } // (L1: one front)
+          const nb = Math.max(1, Math.round((db - da) / 0.5)), w = (db - da) / nb;
+          for (let i = 0; i < nb; i++) {
+            const q0 = da + i * w + 0.0015, q1 = da + (i + 1) * w - 0.0015;
+            if (s.back === 'drawers') {
+              const rows = isCase ? 2 : 3, hh = (sTop - 0.02 - kH) / rows;
+              for (let j = 0; j < rows; j++) {
+                const c0 = kH + j * hh + 0.0015, c1 = kH + (j + 1) * hh - 0.0015;
+                cub(o.pre + 'drawer.' + i + '.' + j, bodyMat, q0, q1, staffB, back, c0, c1, 0.002, kBody, wood([1, 0, 0]));
+                pull((q0 + q1) / 2, c1 - 0.04, true);
+              }
+            } else {
+              cub(o.pre + 'door.' + i, bodyMat, q0, q1, staffB, back, kH + 0.0015, sTop - 0.02, 0.002, kBody, wood([0, 0, 1]));
+              pull(i % 2 ? q0 + 0.04 : q1 - 0.04, sTop - 0.1, false);
+            }
+          }
+        }
+        function pull(a, c, across) {
+          // a bar pull on two standoffs (L0); a stub at L1
+          const span = 0.064;
+          if (!hi) return;
+          const p0 = across ? P(a - span / 2, back + 0.026, c) : P(a, back + 0.026, c - span / 2), p1 = across ? P(a + span / 2, back + 0.026, c) : P(a, back + 0.026, c + span / 2);
+          m.as(o.pre + 'pull', 'stainless', () => {
+            tube(m, sub(p0, scl(unit(sub(p1, p0)), 0.012)), add(p1, scl(unit(sub(p1, p0)), 0.012)), 0.0045, 8, kSteel);
+            for (const q of [p0, p1]) tube(m, add(q, scl(fr.v, -0.025)), add(q, scl(fr.v, 0.003)), 0.0035, 6, kSteel);
+          }, { joint: true });
+        }
+      }
+      // ---- the top: an overhang on the customer side, flush-ish on the staff side
+      const ta0 = o.topA0 != null ? o.topA0 : a0 - (o.leftFinished ? 0.02 : 0), ta1 = (o.hatch ? aBody - 0.002 : a1 + (o.rightFinished ? 0.02 : 0));
+      const topSlab = (name, qa0, qa1, wl, wr) => {
+        const outline = (hi ? (q) => F.densify(q, 0.25) : (q) => q)([[qa0, frontB - ov], [qa1, frontB - ov], [qa1, back + 0.02], [qa0, back + 0.02]]);
+        const er = s.top === 'butcher-block' ? 0.006 : s.top === 'laminate' ? 0.0015 : s.top === 'stainless' ? 0.003 : 0.004;
+        const fn = () => F.slab(m, { o: fr.o, u: fr.u, v: fr.v, w: fr.w }, outline, under, H, hi ? er : 0, kTop, { nE: 1, nT: 1 });
+        m.as(name, topMat, () => (s.top === 'butcher-block' ? K.wood(m, [1, 0, 0], fn) : fn()), { joint: true });
+        if (s.top === 'laminate' && hi) {
+          // the chrome T-edge round the exposed sides (mitered at the corners)
+          const e = 0.0008, yb = back + 0.02, yf = frontB - ov - e, corners = [...(wl ? [[qa0 - e, yb]] : []), [wl ? qa0 - e : qa0, yf], [wr ? qa1 + e : qa1, yf], ...(wr ? [[qa1 + e, yb]] : [])];
+          const path = [];
+          corners.forEach((c, i) => { if (!i) return path.push(c); const p = corners[i - 1], n = Math.max(1, Math.ceil(Math.hypot(c[0] - p[0], c[1] - p[1]) / 0.25)); for (let j = 1; j <= n; j++) path.push([p[0] + ((c[0] - p[0]) * j) / n, p[1] + ((c[1] - p[1]) * j) / n]); });
+          m.as(name + '.band', 'chrome', () => sweepPath(m, path.map(([a, b]) => P(a, b, under + topT / 2)), rrect(topT / 2 + 0.0008, 0.0022, 0, 0), lin(0xe8eaec), fr.w, { smooth: false, miter: true }), { joint: true });
+        }
+      };
+      topSlab(o.pre + 'top', ta0, ta1, !!(o.leftFinished || o.corner), !!(o.rightFinished && !o.hatch));
+      surfaces.push({ seg: o.pre, rect: [ta0 + 0.05, frontB - ov + 0.05, ta1 - 0.05, back - 0.05], z: H, fr });
+      // ---- the hatch: a flap of top over a gap, hinged to the run, a half door under it, an end post
+      if (o.hatch) {
+        const fa0 = aBody + 0.002, fa1 = a1 + 0.02;
+        topSlab(o.pre + 'hatch.flap', fa0, fa1, false, true);
+        cub(o.pre + 'hatch.post', bodyMat, a1 - 0.04, a1, frontB, back, 0, under + 0.001, 0.002, kBody, wood([0, 0, 1]));
+        cub(o.pre + 'hatch.door', bodyMat, aBody, a1 - 0.046, frontB, frontB + 0.022, 0.06, under - 0.05, 0.002, kBody, wood([0, 0, 1]));
+        // hinges: on the top along the joint (the flap lifts toward the run) and on the door's run side
+        if (hi) {
+          for (const b of [frontB + 0.08, back - 0.08]) cub(o.pre + 'hatch.hinge', 'brass', aBody - 0.02, aBody + 0.022, b - 0.025, b + 0.025, H - 0.0005, H + 0.0035, 0.001, lin(0xc9a14a));
+          for (const c of [0.15, under - 0.14]) m.as(o.pre + 'hatch.hinge', 'brass', () => tube(m, P(aBody + 0.003, frontB - 0.006, c - 0.035), P(aBody + 0.003, frontB - 0.006, c + 0.035), 0.0065, 8, lin(0xc9a14a)), { joint: true });
+        }
+      }
+      const v1 = m.pos.length;
+      // ---- the foot rail: a tube along the customer side on brackets
+      if (s.base === 'foot-rail' && !o.noRail) {
+        const rb = frontB - 0.18, rc = 0.2, ra0 = a0 + 0.12, ra1 = aBody - 0.12, kR = lin(s.colors.rail), rMat = s.colors.rail === 0xc9a14a ? 'brass' : 'chrome';
+        m.as(o.pre + 'rail', rMat, () => ltube(P(ra0, rb, rc), P(ra1, rb, rc), 0.025, hi ? 16 : 6, kR), { joint: true });
+        if (hi) for (const [a, d] of [[ra0, -1], [ra1, 1]]) m.as(o.pre + 'rail.cap', rMat, () => revolve(m, P(a, rb, rc), scl(fr.u, d), [[0, 0.025], [0.012, 0.02], [0.019, 0.012], [0.023, 0.005]], 16, kR, [true, true]), { joint: true });
+        const nbr = Math.max(2, Math.ceil((ra1 - ra0) / 0.9) + 1);
+        for (let i = 0; i < nbr; i++) {
+          const a = ra0 + 0.08 + ((ra1 - ra0 - 0.16) * i) / (nbr - 1);
+          // the bracket: from a plate on the front, down and out to the rail
+          const ff = s.front === 'panelled' && hi ? frontB - 0.008 : s.front === 'fluted' && hi ? frontB - 0.005 : frontB, pz = rc + 0.08;
+          m.as(o.pre + 'rail.bracket', rMat, () => tube(m, P(a, ff - 0.004, pz), P(a, rb + 0.01, rc + 0.012), 0.009, hi ? 8 : 4, kR), { joint: true });
+          if (hi) m.as(o.pre + 'rail.bracket', rMat, () => rbox(m, P(a, ff - 0.003, pz), fr.u, 0.025, fr.v, 0.003, fr.w, 0.035, 0.002, kR), { joint: true });
+        }
+      }
+      // collision: the run's own box measured from its corners (the L's legs each their own, so the
+      // staff can stand inside), and the foot rail its own low box
+      const bbox = (a, b) => { if (b <= a) return null; const B = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }; for (let i = a; i < b; i += 3) { const q = [m.pos[i], -m.pos[i + 2], m.pos[i + 1]]; for (let j = 0; j < 3; j++) { B.min[j] = Math.min(B.min[j], q[j]); B.max[j] = Math.max(B.max[j], q[j]); } } return B; };
+      collide.push(bbox(v0, v1));
+      const rb = bbox(v1, m.pos.length);
+      if (rb) collide.push(rb);
+    }
+    // the main run along x; the L's return runs back (+y) from its left end, its customer side facing -x
+    segment({ o: [x0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, len, { pre: '', leftFinished: s.leftEnd === 'finished', corner: L, rightFinished: s.rightEnd !== 'wall', hatch: s.rightEnd === 'hatch', skipBack: L ? D : 0, topA0: L ? -ov : undefined });
+    if (L) segment({ o: [x0 + D / 2, D / 2, 0], u: [0, 1, 0], v: [1, 0, 0], w: [0, 0, 1] }, s.returnL, { pre: 'return.', leftFinished: false, rightFinished: false, topA0: 0.02, noRail: true });
+    const rect = (sf) => sf.rect;
+    return {
+      surfaces: surfaces.map((sf) => {
+        // the top rectangles in map space
+        const p = (a, b) => add(add(sf.fr.o, scl(sf.fr.u, a)), scl(sf.fr.v, b));
+        const q0 = p(rect(sf)[0], rect(sf)[1]), q1 = p(rect(sf)[2], rect(sf)[3]);
+        return { rect: [Math.min(q0[0], q1[0]), Math.min(q0[1], q1[1]), Math.max(q0[0], q1[0]), Math.max(q0[1], q1[1])], z: sf.z };
+      }),
+      collide,
+      clearance: { front: 0.9, back: 0.9, side: 0.3 },
+      probes: [
+        { name: 'counter top', x: 0.05, y: 0, range: [0.9, 0.97] },
+        { name: 'depth', size: 'depth', value: D, range: [0.6, 0.76] },
+      ],
+    };
+  }
+})();

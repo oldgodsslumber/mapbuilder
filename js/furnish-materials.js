@@ -242,6 +242,40 @@
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.88 + (P.fbm(x, y, 32, 32, 2) - 0.5) * 0.05); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.fbm(x, y, 32, 32, 2) * 0.2 + 0.4); },
     finish: { rough: 0.85, env: 0.05, normal: 0.2 } });
+  // pegboard: powder-coated hardboard with holes on a 25.4 mm grid (8 across the tile)
+  def('pegboard', { group: 'other', size: 0.2032,
+    paint(P) { const c = P.px / 8, r = c * 0.12; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const dx = (x % c) - c / 2, dy = (y % c) - c / 2, d = Math.hypot(dx, dy); P.set(x, y, d < r ? 0.18 : d < r + 1.5 ? 0.55 : 0.8 + (P.fbm(x, y, 16, 16, 2) - 0.5) * 0.04); } },
+    relief(P) { const c = P.px / 8, r = c * 0.12; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const d = Math.hypot((x % c) - c / 2, (y % c) - c / 2); P.set(x, y, d < r ? 0.05 : d < r + 2 ? 0.35 : 0.6); } },
+    finish: { rough: 0.55, metal: 0.05, env: 0.3, normal: 0.5 } });
+  // slatwall: horizontal slots every 76.2 mm (4 down the tile), each with a dark aluminum-lined groove
+  def('slatwall', { group: 'other', size: 0.3048,
+    paint(P) { const c = P.px / 4; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const f = (y % c) / c; P.set(x, y, f < 0.1 ? 0.22 : f < 0.13 ? 0.6 : 0.82 + (P.fbm(x, y, 24, 24, 2) - 0.5) * 0.04); } },
+    relief(P) { const c = P.px / 4; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const f = (y % c) / c; P.set(x, y, f < 0.1 ? 0.1 : f < 0.13 ? 0.4 : 0.65); } },
+    finish: { rough: 0.4, metal: 0, env: 0.35, normal: 0.6 } });
+  // carton: printed packaging with no words: a pale panel, bands, a blob of "product", fine print
+  // lines; tinted by the box's color, so one tile reads as many brands
+  def('carton', { group: 'other', size: 0.24, px: 256,
+    paint(P) {
+      // two panels across the tile, each a pale field with a deep band at the top, a broad
+      // "product" window, a stripe and fine print at the foot (tinted: one tile reads as many brands)
+      const n = 2, c = P.px / n;
+      for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
+        const cx = Math.floor(x / c), cy = Math.floor(y / c), fx = (x % c) / c, fy = (y % c) / c, k = P.noise((cx + 0.5) * c, (cy + 0.5) * c, 4, 4);
+        let v = 0.8;
+        if (fy < 0.22 + k * 0.12) v = 0.42 + k * 0.2; // the deep band
+        else if (Math.abs(fx - 0.5) < 0.34 && fy > 0.36 && fy < 0.72) v = 0.96 - k * 0.25; // the window
+        else if (fy > 0.76 && fy < 0.8) v = 0.55; // a stripe
+        else if (fy > 0.86 && (x % 5) < 3 && fx > 0.1 && fx < 0.9) v = 0.66; // fine print
+        P.set(x, y, v + (P.noise(x, y, 32, 32) - 0.5) * 0.03);
+      }
+    },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.noise(x, y, 64, 64) - 0.5) * 0.04); },
+    finish: { rough: 0.6, metal: 0, env: 0.15, normal: 0.05 } });
+  // foil: a snack bag's print (the carton's, as it reads at a glance) on a crinkled gloss
+  def('foil', { group: 'other', size: 0.24, px: 256,
+    paint(P) { FM.lib.carton.paint(P); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.fbm(x, y, 8, 24, 3) - 0.5) * 0.3); },
+    finish: { rough: 0.25, metal: 0.1, env: 0.6, normal: 0.4 } });
   def('screen', { group: 'other', size: 0.3,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.85); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
