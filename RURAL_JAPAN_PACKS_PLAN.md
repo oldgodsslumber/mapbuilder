@@ -1068,8 +1068,12 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 - Engine: `type.carport` (with `frontPad`): `V3.carportOf` / view3d `carportOver`, two steel
   posts down one side of the paved front, a frame and a pale polycarbonate roof over the car.
 - Test tests/rj-roadside.mjs; shots `roadside-*`.
+- Self-storage containers (later, the same night): the self-storage (furniture.js `STORAGE_ROWS`,
+  a type-id set) keeps one or two rows of rental containers behind its sheds, long side to the
+  street, in one colour per site; a container lying across the lot now draws its end frames at
+  its ends (they stood off it before). Shot `roadside-storage`.
 - **Not done:** the batting centre (a tall net cage), the Japanese petrol station's hanging hose
-  reels (the generic gas canopy stands in), containers for the self-storage, the `jp-roadside-*`
+  reels (the generic gas canopy stands in), the `jp-roadside-*`
   types recycled into every other rural pack's zones, famires and pachinko only build where the
   commercial medium zone cuts a double lot. Found in review, everywhere: trees (yard, pad and
   street) were not kept clear of utility poles and their wires. Fixed later the same night:

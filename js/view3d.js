@@ -15365,7 +15365,10 @@
     }
     if (o.t === 'container') {
       geo.box(c[0], g + o.h / 2 + 0.05, -c[1], hx, o.h / 2, hz, angV, k);
-      for (const s2 of [-1, 1]) part(s2 * (o.len / 2 - 0.08), 0.1, 0.05, o.h + 0.07, shadeRgb(k, 0.75), -0.03); // the end frames
+      for (const s2 of [-1, 1]) { // the end frames (along its length, whichever way it lies)
+        const p = o.along ? y.world(o.u, o.v + s2 * (o.len / 2 - 0.08)) : y.world(o.u + s2 * (o.len / 2 - 0.08), o.v);
+        geo.box(p[0], g + (o.h + 0.12) / 2, -p[1], o.along ? o.w / 2 + 0.03 : 0.1, (o.h + 0.02) / 2, o.along ? 0.1 : o.w / 2 + 0.03, angV, shadeRgb(k, 0.75));
+      }
     }
   }
   // Placed objects (objects.js): flat-coloured models merge into one mesh; each textured model

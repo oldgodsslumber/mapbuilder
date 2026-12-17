@@ -105,6 +105,20 @@ const cp = await W(() => {
 });
 console.log('carports', JSON.stringify(cp));
 check('carports over the paved fronts of many of the houses, inside their lots', cp.houses > 10 && cp.carports >= cp.houses * 0.25 && !cp.outLot.length, cp);
+const stor = await W(() => {
+  const o = { sites: 0, rows: 0, boxes: 0, bad: 0 };
+  for (const b of MB.doc.list('buildings')) if (b.buildingType === 'rjr-self-storage') {
+    o.sites++;
+    const y = MB.furniture.yard(b), cs = y ? y.props.filter((p) => p.t === 'container') : [];
+    if (cs.length) o.rows++;
+    o.boxes += cs.length;
+    const lot = MB.doc.get('lots', b.lot), fp = b.resolved.footprint;
+    for (const c of cs) for (const [du, dv] of [[-3.03, -1.22], [3.03, -1.22], [3.03, 1.22], [-3.03, 1.22]]) { const p = y.world(c.u + du, c.v + dv); if (!MB.geom.pointInPoly(lot.polygon, p[0], p[1]) || MB.geom.pointInPoly(fp, p[0], p[1])) { o.bad++; break; } }
+  }
+  return o;
+});
+console.log('storage', JSON.stringify(stor));
+check('the self-storage keeps rows of rental containers behind its sheds, inside the lot', stor.sites === 0 || (stor.rows >= stor.sites * 0.5 && stor.bad === 0), stor);
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 30 && clashOk(clash), clashBad(clash));
@@ -129,6 +143,7 @@ if (await focus('rjr-drugstore', 70, -28, 25)) await shot('roadside-drugstore.pn
 if (await focus('rjr-konbini', 40, -28, -25)) await shot('roadside-konbini.png');
 if (await focus('rjr-funeral-hall', 50, -30, 25)) await shot('roadside-funeral.png');
 if (await focus('rjr-logistics', 90, -30, 25)) await shot('roadside-industry.png');
+if (await focus('rjr-self-storage', 30, -30, 160)) await shot('roadside-storage.png');
 
 const mig = await W(() => {
   const w = MB.doc.newWorld('old'), packs = ['rj-roadside'], d = MB.defaults.styleLibrary();
