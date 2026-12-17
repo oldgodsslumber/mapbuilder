@@ -21,7 +21,8 @@ drives on the **left**.
 Status: Plan written 2026-12-16; approved by the user 2026-12-16 with these decisions: **six
 packs** (the regional roadside town is its own pack, `rj-roadside`); Onsen Towns stays its own
 pack; all six filed under Japan > Nationwide; terraced paddies built now (phase 1b); Japanese FRP
-fishing boats drawn inline (phase 4); snow banks a pack option, default off. Not built yet. Written after the
+fishing boats drawn inline (phase 4); snow banks a pack option, default off. Built 2026-12-17 (phases 1-8, see
+each phase's As built). Written after the
 Tokyo packs (built) and the Okinawa packs (built through phase 7, save version 80). It replaces
 the six-pack sketch in TOKYO_PACKS_PLAN.md "Next: rural Japan", which had no research behind it.
 Generic throughout: no real buildings, no businesses. Places are named only as research
@@ -1236,8 +1237,14 @@ station: 'rj-station-wood' }` (defaults.js `RJ_LINE`; migration 98 fills it into
   platforms (`Rail.loopOffset(L, s)`, a smoothstep), and its platform beyond it; lots keep clear
   of its bed; a departure signal on its side stands beyond it. view3d lays its ballast, sleepers
   and rails (and hands it to the close level's track); exported as the station's
-  `resolved.passingLoop`. Test tests/rj-local-line.mjs; shot `rj-line-loop`. Not done: a
-  footbridge or level walkway across to the loop's platform, a second train waiting on the loop.
+  `resolved.passingLoop`. Test tests/rj-local-line.mjs; shot `rj-line-loop`. The level walkway
+  (kounai fumikiri, later the same night, no save version: rail.js stationLayout `walkway`) at the
+  building's end: a concrete ramp down the back half of each platform's end (`Rail.WALK_RAMP` 3.8 m,
+  from the platform's top to the rails'), a grey deck 1.2 m wide over both tracks flush with the
+  rails' tops, a yellow line along each edge, 1 m short of the departure signals; kept out of lots;
+  exported as `resolved.walkway`; shot `rj-line-walkway`. A fenced single-track line now stays open
+  over a loop's turnouts too. Not done: a footbridge (the bigger stations' choice), a second train
+  waiting on the loop.
 - Snow sheds over the track (2026-12-17, no save version): a rail segment's `snowShed` (a
   checkbox in its inspector, surface track only): view3d.js `snowShedRoof(..., rail)` builds the
   road shed's structure over the ballast bed, 1.6 m clear of it each side, its roof at 6.4 m (7.8 m

@@ -2668,6 +2668,24 @@
   // front corner, a lean-to roof of painted sheet falling to the back, a plank bench along the back
   // wall, a timetable board on one end. c: the middle of the platform's back half's edge line, z
   // the platform's top, t along the line, n out from the track (toward the back).
+  // a passing loop's walkway across to its platform (Rail.stationLayout's walkway): each ramp a
+  // concrete wedge from the platform's top (zp) down to the rails' tops, the deck a grey slab on the
+  // ground over both tracks, its top 1 cm under the rails' heads, a yellow line along each edge
+  function stationWalkway(geo, L, prof, zp) {
+    const W = L.walkway, zd = profAt(prof, W.s).z, top = zd + 0.27, k = col(0xa9a69e), kd = col(0x8c8a84), yel = col(0xe2b81f);
+    for (const r of W.ramps) {
+      const q = r.poly, zb = zd; // corners: q[0], q[3] at the platform's end (top), q[1], q[2] at the foot
+      const P = (c, z) => [c[0], z, -c[1]];
+      const T = [P(q[0], zp), P(q[1], top), P(q[2], top), P(q[3], zp)], B = q.map((c) => P(c, zb - 0.02));
+      const o = [(q[0][0] + q[2][0]) / 2, (zp + zb) / 2 - 0.2, -(q[0][1] + q[2][1]) / 2];
+      const face = (a, b, c, d, kk) => { geo.outTri(a, b, c, kk, o); geo.outTri(a, c, d, kk, o); };
+      face(T[0], T[1], T[2], T[3], k);
+      face(B[0], B[1], T[1], T[0], kd); face(B[1], B[2], T[2], T[1], kd); face(B[2], B[3], T[3], T[2], kd); face(B[3], B[0], T[0], T[3], kd);
+    }
+    const d = W.deck, cx = (d[0][0] + d[2][0]) / 2, cy = (d[0][1] + d[2][1]) / 2, la = Math.hypot(d[1][0] - d[0][0], d[1][1] - d[0][1]) / 2, lc = Math.hypot(d[2][0] - d[1][0], d[2][1] - d[1][1]) / 2, ang = Math.atan2(-L.ty, L.tx);
+    geo.box(cx, (top + zd - 0.02) / 2, -cy, la, (top - zd + 0.02) / 2, lc, ang, kd);
+    for (const e of [-1, 1]) { const ex = cx + L.tx * e * (la - 0.06), ey = cy + L.ty * e * (la - 0.06); geo.box(ex, top + 0.003, -ey, 0.05, 0.004, lc - 0.05, ang, yel); }
+  }
   function haltShelter(geo, cx, cy, z, t, n) {
     const wood = col(0x6a5038), dark = col(0x4a3828), roofK = col(0x5e6b62), plank = col(0x8a6a48), ang = Math.atan2(-t[1], t[0]);
     const at = (a, o) => [cx + t[0] * a + n[0] * o, cy + t[1] * a + n[1] * o];
@@ -3620,6 +3638,7 @@
         }
         tstats.stationBuildings = (tstats.stationBuildings || 0) + 1;
       }
+      if (L && L.walkway) { stationWalkway(geo, L, Tn.railProfile(seg), near.z + 1.0); tstats.walkways = (tstats.walkways || 0) + 1; }
       // a train standing at the platform
       const cs = carStyleAt(seg, p.x, p.y);
       if (cs) {

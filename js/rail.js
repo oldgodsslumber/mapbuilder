@@ -352,6 +352,8 @@
   };
   Rail.TRACK_SPACING = 3.8; // metres between two tracks' centres
   Rail.LOOP_TURNOUT = 30; // metres a passing loop takes to swing out to its track beside the main (stationLayout)
+  Rail.WALK_RAMP = 3.8; // metres a passing loop's walkway ramp runs down from the platform's end (stationLayout)
+  Rail.WALK_DECK = 1.2; // metres wide, its deck across the tracks
   // a passing loop's offset from the main track at s along the segment (L: the station's layout)
   Rail.loopOffset = (L, s) => { const q = L && L.loop; if (!q || s <= q.s0 || s >= q.s1) return 0; const f = Math.min(1, (s - q.s0) / q.T, (q.s1 - s) / q.T); return q.side * q.d * (f * f * (3 - 2 * f)); };
   // {tracks, gauge, overhead, fence, sleepers, canopy (the platform canopies' colour; else the
@@ -477,6 +479,21 @@
         };
       }
     }
+    // a passing loop's walkway (kounai fumikiri): the passengers cross to the loop's platform at
+    // grade, at the end with the shortest walk out (the building's). A ramp down the back half of
+    // each platform's end (Rail.WALK_RAMP long, from the platform's top to the rail's), then a deck
+    // across both tracks, flush with the rails' tops (Rail.WALK_DECK wide), short of the
+    // departure signals 6 m beyond the platforms
+    if (loop) {
+      const en = ends[0].end, r0 = half, r1 = half + Rail.WALK_RAMP, d1 = r1 + Rail.WALK_DECK;
+      const back = (sg) => sg * (offOf(sg) + width / 2 - 0.1), inner = (sg) => sg * (offOf(sg) + width / 2 - 1.5);
+      out.walkway = {
+        end: en, s: s + en * (r1 + d1) / 2, ramp: Rail.WALK_RAMP,
+        ramps: [1, -1].map((sg) => ({ side: sg, poly: rect(en * r0, en * r1, inner(sg), back(sg)), top: W(en * r0, (inner(sg) + back(sg)) / 2), foot: W(en * r1, (inner(sg) + back(sg)) / 2) })),
+        deck: rect(en * r1, en * d1, back(-1), back(1)),
+      };
+      out.keepOut.push(rect(en * (r0 - 0.5), en * (d1 + 0.5), back(-1) - 0.5, back(1) + 0.5));
+    }
     return out;
   }
   // A station's departure signals: one per track beyond each end of the platforms, for the trains
@@ -557,7 +574,7 @@
       const g = Rail.geo(seg), off = Rail.bedHalf(seg, spec) + 0.9;
       // open where a road crosses (its whole width and 1.5 m more) and along a station's platforms
       const gaps = Rail.crossingsOn(seg).map((q) => { const dm = R.dims(R.seg(q.c.road)); return [q.s - dm.total / 2 - 1.5, q.s + dm.total / 2 + 1.5]; });
-      for (const st of D.list(STATIONS)) if (st.segment === seg.id) { const h = Rail.platformHalf(st) + 3; gaps.push([st.at * g.len - h, st.at * g.len + h]); }
+      for (const st of D.list(STATIONS)) if (st.segment === seg.id) { const h = Rail.platformHalf(st) + 3 + (st.loop && !st.halt && spec.tracks === 1 ? Rail.LOOP_TURNOUT : 0); gaps.push([st.at * g.len - h, st.at * g.len + h]); }
       const open = (s) => gaps.some(([a, b]) => s > a && s < b) || Rail.gradeAt(seg, s) !== 'surface';
       for (const side of [1, -1]) {
         let run = [];

@@ -120,6 +120,33 @@ check('the 3D view lays the loop\'s track', loops >= 1, loops);
 const la = await clashAudit(page);
 check('nothing drawn passes through anything else at the loop', clashOk(la), clashBad(la));
 
+// the loop's walkway (kounai fumikiri): ramps down each platform's end and a deck over both tracks
+// at the building's end, short of the departure signals, the deck's top just under the rails'
+const wk = await W(() => {
+  const D = MB.doc, Rail = MB.rail, G = MB.geom, st = D.get('rail.stations', 'st-a'), L = Rail.stationLayout(st), Wk = L.walkway;
+  if (!Wk) return null;
+  const seg = Rail.seg(st.segment), g = Rail.geo(seg), p = G.polyAt(g.poly, g.cum, Wk.s);
+  const loopAt = Rail.loopOffset(L, Wk.s), dk = Wk.deck, ring = [...dk, dk[0]];
+  const across = dk.map((c) => (c[0] - p.x) * L.nx + (c[1] - p.y) * L.ny), lo = Math.min(...across), hi = Math.max(...across);
+  const sig = Rail.stationSignals(st).map((q) => (G.pointInPoly(dk, q.x, q.y) ? 0 : G.nearestOnPoly(ring, q.x, q.y).d));
+  const bf = L.building.footprint, bclear = Wk.ramps.every((r) => r.poly.every((c) => !G.pointInPoly(bf, c[0], c[1]))) && dk.every((c) => !G.pointInPoly(bf, c[0], c[1]));
+  const lots = D.list('lots').filter((l) => (l.polygon || []).some((q) => G.pointInPoly(dk, q[0], q[1]) || Wk.ramps.some((r) => G.pointInPoly(r.poly, q[0], q[1])))).length;
+  return { end: Wk.end, bend: L.building.end, spans: lo < -1 && hi > 1 && lo < loopAt - 1 && hi > loopAt + 1 && Math.min(-lo, hi) > 0, lo, hi, loopAt, sig: Math.min(...sig), bclear, lots, ramps: Wk.ramps.length, x: p.x, y: p.y, t: [L.tx, L.ty], n: [L.nx, L.ny], side: L.loop.side, ts: (MB.view3d.transitStats || {}).walkways || 0, ex: !!MB.exporter };
+});
+console.log('walkway', JSON.stringify(wk));
+check('a passing loop has a walkway at the building\'s end: two ramps, a deck over both tracks', !!wk && wk.end === wk.bend && wk.ramps === 2 && wk.spans, wk);
+check('the walkway keeps clear of the departure signals (0.5 m), the building and the lots', !!wk && wk.sig > 0.5 && wk.bclear && wk.lots === 0, wk);
+check('the 3D view builds the walkway', !!wk && wk.ts >= 1, wk);
+{
+  // from between the tracks beyond the walkway, looking back along the platforms
+  const sx = wk.x + wk.t[0] * wk.end * 13 + wk.n[0] * wk.side * 1.9, sy = wk.y + wk.t[1] * wk.end * 13 + wk.n[1] * wk.side * 1.9;
+  await W(([x, y, h]) => MB.view3d.setCamera({ x, y, z: 2.4, yaw: h, pitch: -14, dist: 0.1 }), [sx, sy, (Math.atan2(-wk.t[0] * wk.end, -wk.t[1] * wk.end) * 180) / Math.PI]);
+  await settle();
+  await shot('rj-line-walkway.png');
+}
+const lw = await clashAudit(page);
+check('nothing drawn passes through anything else at the walkway', clashOk(lw), clashBad(lw));
+
 const mig = await W(() => {
   const w = MB.doc.newWorld('old');
   w.version = 98;
