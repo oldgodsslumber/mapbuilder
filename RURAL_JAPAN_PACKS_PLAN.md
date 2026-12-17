@@ -1095,7 +1095,13 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   hotel and mansion) 85% of the time, and a wooden ryokan with water behind it runs its timber
   balconies along the back wall too, over the river (`facadeOf(b).onsen` 'river-balcony'). The
   test map has a river behind the ryokan street. Shot `onsen-river`.
-- **Not done:** the ropeway station type and the ropeway, the hot-water field (phase 7
+- Ropeway (2026-12-17, no save version): the ropeway is the existing aerial tram (rail type
+  `aerial-tram`: two big cabins, a few tall towers). Its terminals (view3d.js `terminalBuilding`)
+  now build, where the pack at the terminal is a Japanese one (`B.leftHandPack`), as ropeway
+  stations: tile-clad concrete in cream under a flat roof, ribbon windows, the base station's
+  entrance a flat-roofed glass porch, in place of the mountain timber look
+  (`V3.terminalsBuilt` for the tests). Test tests/rj-ropeway.mjs; shots `rj-ropeway-*`.
+- **Not done:** the hot-water field (phase 7
   landmark), stone-paved lanes and buried cables in the core, the steaming bun box at souvenir
   shops, steam from street gutters, the close level's animated steam.
 

@@ -2568,7 +2568,15 @@
   function terminalBuilding(seg, p) {
     const { along, across, top } = Rail.terminalSize(seg, p), t = Rail.type(seg.railType);
     const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    const design = {
+    // (in a Japanese regional pack, an onsen town's ropeway station: tile-clad concrete in cream
+    // under a flat roof, ribbon windows, the base station's entrance a flat-roofed glass porch)
+    const jp = B.leftHandPack(B.biome(B.biomeAt(p.x, p.y)));
+    const design = jp ? {
+      id: 'term', footprint: rect(-along, -across, along, across), frontSide: 0, floors: 2, floorHeight: top / 2, roof: 'flat', setback: 0,
+      roofMaterial: 'membrane', wallMaterial: 'tile-cladding', wallColor: '#e2dccb', roofColor: '#8a8a86', trimColor: '#5e6b62', windowStyle: 'ribbon', features: [],
+      facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }, { side: 1, windows: false }, { side: 2, door: 0.3 }, { side: 3, windows: false }],
+      sections: p.base ? [{ id: 'entry', name: 'Entrance', on: '', footprint: rect(-4.5, -across - 4.5, 4.5, -across + 0.2), floors: 1, floorHeight: 3.8, roof: 'flat', wallMaterial: 'glass', facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }, { side: 1, windows: false }, { side: 3, windows: false }] }] : [],
+    } : {
       id: 'term', footprint: rect(-along, -across, along, across), frontSide: 0, floors: 2, floorHeight: top / 2, roof: 'gable', setback: 0,
       roofMaterial: 'standing-seam-metal', wallMaterial: 'board-and-batten', wallColor: '#7a5a3c', roofColor: '#3f4a40', trimColor: '#2f2a24', windowStyle: 'casement', features: [],
       facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }, { side: 1, windows: false }, { side: 2, door: 0.3 }, { side: 3, windows: false }],
@@ -2576,10 +2584,10 @@
     };
     // the front (side 0, the door) faces out of the line's right-hand side
     const nx = p.ty, ny = -p.tx, lot = Object.assign({ id: 'term-lot' }, B.freeLot(design, p.x, p.y, [-nx, -ny]));
-    const type = B.type('jtv-timber-office').id === 'jtv-timber-office' ? 'jtv-timber-office' : 'landmark';
+    const type = jp ? 'landmark' : B.type('jtv-timber-office').id === 'jtv-timber-office' ? 'jtv-timber-office' : 'landmark';
     const b = { id: 'term-' + seg.id + '-' + Math.round(p.s), seed: seg.id + ':' + Math.round(p.s), buildingType: type };
     b.resolved = B.resolveWith(b, lot, design);
-    if (b.resolved) Object.assign(b.resolved, { features: [], stoneBase: 1 });
+    if (b.resolved) Object.assign(b.resolved, { features: [] }, jp ? {} : { stoneBase: 1 });
     let low = Infinity;
     for (const q of (b.resolved && b.resolved.footprint) || []) low = Math.min(low, Tn.heightAt(q[0], q[1]));
     b._ground = Number.isFinite(low) ? low : p.ground;
@@ -3569,6 +3577,7 @@
         }
       } finally { cityOut = null; }
     }
+    V3.terminalsBuilt = terminals.filter((b) => b._line).map((b) => ({ id: b.id, line: b._line, wall: b.resolved && b.resolved.wallMaterial, roof: b.resolved && b.resolved.roof })); // (the tests: the aerial lines' terminals and their look)
     if (geo.count) for (const m of tileMeshes(geo.build(), mats.flat)) groups.rail.add(m);
     addTunnelMeshes(groups.rail, tubeGeo, lampGeo);
     railFold = null;
