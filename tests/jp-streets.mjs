@@ -93,6 +93,6 @@ const mig = await W(() => {
   const ids = m.styleLibrary.roadTypes.map((t) => t.id);
   return { version: m.version, jp: ids.filter((id) => /^jp-/.test(id)), before: ids.indexOf('jp-arterial') < ids.indexOf('residential-street') };
 });
-check('an older map gets the four Japanese road types (64 -> 65; and the arcade street in 68 -> 69)', mig.version >= 65 && ['jp-roji', 'jp-lane', 'jp-street', 'jp-arterial'].every((id) => mig.jp.includes(id)) && mig.jp.filter((id) => id !== 'jp-shotengai').length === 4 && mig.before, mig);
+check('an older map gets the four Japanese road types (64 -> 65; the arcade street in 68 -> 69, the snow shed in 101 -> 102)', mig.version >= 65 && ['jp-roji', 'jp-lane', 'jp-street', 'jp-arterial'].every((id) => mig.jp.includes(id)) && mig.jp.filter((id) => id !== 'jp-shotengai' && id !== 'jp-snowshed').length === 4 && mig.before, mig);
 
 await t.done();
