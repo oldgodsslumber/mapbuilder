@@ -1167,8 +1167,15 @@ station: 'rj-station-wood' }` (defaults.js `RJ_LINE`; migration 98 fills it into
   a timber shelter on the platform's back half (view3d.js haltShelter: boarded back and ends, a
   lean-to roof, a bench, a timetable), exported as `resolved.halt` and `shelters`. Shot
   `rj-line-halt`.
-- **Not done:** passing loops at stations (two tracks and two platforms at a flagged station),
-  snow sheds over the track. (Done since, phase 8: the
+- Passing loops (2026-12-17, no save version): a station's `loop` (a checkbox in its inspector)
+  on a single-track line: a second track swung out 3.8 m (`Rail.TRACK_SPACING`) on the side away
+  from the building, easing out over a 30 m turnout (`Rail.LOOP_TURNOUT`) beyond each end of the
+  platforms (`Rail.loopOffset(L, s)`, a smoothstep), and its platform beyond it; lots keep clear
+  of its bed; a departure signal on its side stands beyond it. view3d lays its ballast, sleepers
+  and rails (and hands it to the close level's track); exported as the station's
+  `resolved.passingLoop`. Test tests/rj-local-line.mjs; shot `rj-line-loop`. Not done: a
+  footbridge or level walkway across to the loop's platform, a second train waiting on the loop.
+- **Not done:** snow sheds over the track. (Done since, phase 8: the
   canopies' own colour, the export's car and canopy, one platform at a single-track station.)
 
 **Phase 7, landmarks (save 100, 2026-12-17).** `MB.defaults.ruralJapanLandmarks`, in

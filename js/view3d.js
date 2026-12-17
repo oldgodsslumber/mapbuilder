@@ -3437,6 +3437,24 @@
         for (const o of [c - gh, c + gh]) strip(geo, fr, o - rw, o + rw, dzR, steel);
       }
       if (!street) railTracks.push({ pts: fr.map((f) => ({ x: f.x, y: f.y, z: f.z, nx: f.nx, ny: f.ny, t: !!f.tunnel })), tracks, gh, dz: dzR, sleepers: !!spec.sleepers, xings, slab: col(0xa7a49c), bed: half, steel });
+      // a passing loop at a station (Rail.stationLayout loop): its own ballast, sleepers and rails
+      // along the main profile swung out by Rail.loopOffset, joining it at each turnout
+      if (!street && spec.tracks === 1) for (const st of D.list('rail.stations')) {
+        if (st.segment !== seg.id) continue;
+        const L = Rail.stationLayout(st);
+        if (!L || !L.loop) continue;
+        const q = L.loop, prof0 = Tn.railProfile(seg), pts = [];
+        for (let ss = q.s0; ss <= q.s1 + 0.01; ss += 2) {
+          const a = profAt(prof0, ss), b = profAt(prof0, Math.min(q.s1, ss + 0.5)), c = profAt(prof0, Math.max(q.s0, ss - 0.5)), l = Math.hypot(b.x - c.x, b.y - c.y) || 1, o = Rail.loopOffset(L, ss);
+          pts.push({ x: a.x + (-(b.y - c.y) / l) * o, y: a.y + ((b.x - c.x) / l) * o, z: a.z, s: ss });
+        }
+        const lf = frames(pts);
+        strip(geo, lf, -half, half, 0.1, ballast);
+        if (spec.sleepers) sleepers(geo, lf, 0, gh + 0.45, col(0xa7a49c));
+        for (const o of [-gh, gh]) strip(geo, lf, o - 0.035, o + 0.035, dzR, steel);
+        railTracks.push({ pts: lf.map((f) => ({ x: f.x, y: f.y, z: f.z, nx: f.nx, ny: f.ny, t: false })), tracks: [0], gh, dz: dzR, sleepers: !!spec.sleepers, xings: [], slab: col(0xa7a49c), bed: half, steel, loop: true });
+        tstats.loops = (tstats.loops || 0) + 1;
+      }
       // the line's colour down the middle of the track (on sleepers, a thin line between the tracks)
       if (!turf && !spec.sleepers) strip(geo, fr, -0.2, 0.2, street ? 0.05 : 0.12, col(Rail.colorOf(seg)));
       {
@@ -3494,7 +3512,8 @@
           geo.box(cx, near.z + 2.35, -cy, 0.025, 0.2, 0.18, ang, col(0xf2f2ee));
         }
       } else for (const sgn of (Rail.stationLayout(st) || {}).sides || [1, -1]) { // (a rural halt: one platform, transit.platforms)
-        const cx = p.x + nx * off * sgn, cy = p.y + ny * off * sgn, halt = !!st.halt;
+        const Lq = (Rail.stationLayout(st) || {}).loop, offS = off + (Lq && sgn === Lq.side ? Lq.d : 0); // (a passing loop's platform stands beyond its track)
+        const cx = p.x + nx * offS * sgn, cy = p.y + ny * offS * sgn, halt = !!st.halt;
         // a platform as long as the train (six 20 m cars in Tokyo), a canopy over its middle, posts
         geo.box(cx, near.z + 0.5, -cy, pl, 0.5, 1.8, ang, concrete);
         // (a halt: no canopy, its timber shelter instead)

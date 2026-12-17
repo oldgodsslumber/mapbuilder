@@ -96,6 +96,30 @@ await settle();
 const ha = await clashAudit(page);
 check('nothing drawn passes through anything else at the halt', clashOk(ha), clashBad(ha));
 
+// the same station given a passing loop (st.loop): two platforms, the loop's beyond a second
+// track swung out on the side away from the building, through turnouts beyond the platforms' ends
+const lp = await W(() => {
+  const D = MB.doc, Rail = MB.rail;
+  D.transact('loop', () => D.update('rail.stations', 'st-a', { halt: undefined, loop: true }));
+  const st = D.get('rail.stations', 'st-a'), L = Rail.stationLayout(st);
+  const lots = D.list('lots').filter((l) => L.loop && l.polygon.some((q) => { const dx = q[0] - L.x, dy = q[1] - L.y, a = dx * L.tx + dy * L.ty, o = (dx * L.nx + dy * L.ny) * L.loop.side; return Math.abs(a) < L.half + L.loop.T && o > 0 && o < L.off + L.loop.d + 1.8; })).length;
+  return { loop: L.loop, platforms: L.platforms.length, sides: L.sides, bside: L.building ? L.building.side : null, mid: L.loop ? Rail.loopOffset(L, L.s) : 0, end: L.loop ? Rail.loopOffset(L, L.loop.s0 + 1) : null, lots, x: L.x, y: L.y, n: L.loop ? [L.nx * L.loop.side, L.ny * L.loop.side] : null, off: L.off, half: L.half, t: [L.tx, L.ty] };
+});
+check('a passing loop: a second track swung out away from the building, two platforms, easing in at the turnouts', !!lp.loop && lp.platforms === 2 && lp.loop.side === -lp.bside && Math.abs(Math.abs(lp.mid) - 3.8) < 0.01 && Math.abs(lp.end) < 0.1, lp);
+check('lots keep clear of the loop', lp.lots === 0, lp);
+await settle();
+const loops = await W(() => (MB.view3d.transitStats || {}).loops || 0);
+check('the 3D view lays the loop\'s track', loops >= 1, loops);
+{
+  // from the loop's side, over the turnout beyond one end of the platforms
+  const sx = lp.x + lp.n[0] * 2 + lp.t[0] * (lp.half + 12), sy = lp.y + lp.n[1] * 2 + lp.t[1] * (lp.half + 12);
+  await W(([x, y, n]) => MB.view3d.lookAt(x, y, 45, (Math.atan2(n[0], n[1]) * 180) / Math.PI + 180 + 40, -28), [sx, sy, lp.n]);
+  await settle();
+  await shot('rj-line-loop.png');
+}
+const la = await clashAudit(page);
+check('nothing drawn passes through anything else at the loop', clashOk(la), clashBad(la));
+
 const mig = await W(() => {
   const w = MB.doc.newWorld('old');
   w.version = 98;

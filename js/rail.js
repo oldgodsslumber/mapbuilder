@@ -351,6 +351,9 @@
     return (bm && bm.transit) || {};
   };
   Rail.TRACK_SPACING = 3.8; // metres between two tracks' centres
+  Rail.LOOP_TURNOUT = 30; // metres a passing loop takes to swing out to its track beside the main (stationLayout)
+  // a passing loop's offset from the main track at s along the segment (L: the station's layout)
+  Rail.loopOffset = (L, s) => { const q = L && L.loop; if (!q || s <= q.s0 || s >= q.s1) return 0; const f = Math.min(1, (s - q.s0) / q.T, (q.s1 - s) / q.T); return q.side * q.d * (f * f * (3 - 2 * f)); };
   // {tracks, gauge, overhead, fence, sleepers, canopy (the platform canopies' colour; else the
   // line's)}: a commuter line takes its pack's (at its middle)
   Rail.spec = function (seg) {
@@ -439,9 +442,15 @@
       ends.push({ end, side, a, o, c, d: walk(a, o + side * B0.across, side) });
     }
     ends.sort((q, r) => q.d - r.d || r.end - q.end || r.side - q.side);
-    const sides = (tr.platforms === 1 || st.halt) && spec.tracks === 1 ? [ends[0].side] : [1, -1];
-    const out = { seg: seg.id, s, x: p.x, y: p.y, tx, ty, nx, ny, half, off, width, sides, platforms: sides.map((sg) => rect(-half, half, sg * (off - width / 2), sg * (off + width / 2))), building: null, gates: [] };
-    out.keepOut = sides.map((sg) => rect(-half - 1.5, half + 1.5, sg * (off - width / 2), sg * (off + width / 2 + 1.5)));
+    // a passing loop (st.loop, a single-track line's station where trains pass): a second track
+    // swung out Rail.TRACK_SPACING on the side away from the building, through the platforms and a
+    // turnout's length (Rail.LOOP_TURNOUT) beyond each end; its platform beyond it
+    const loop = st.loop && !st.halt && spec.tracks === 1 && s - half - Rail.LOOP_TURNOUT > 2 && s + half + Rail.LOOP_TURNOUT < g.len - 2 ? { side: -ends[0].side, d: Rail.TRACK_SPACING, s0: s - half - Rail.LOOP_TURNOUT, s1: s + half + Rail.LOOP_TURNOUT, T: Rail.LOOP_TURNOUT } : null;
+    const sides = !loop && (tr.platforms === 1 || st.halt) && spec.tracks === 1 ? [ends[0].side] : [1, -1];
+    const offOf = (sg) => off + (loop && sg === loop.side ? loop.d : 0);
+    const out = { seg: seg.id, s, x: p.x, y: p.y, tx, ty, nx, ny, half, off, width, sides, platforms: sides.map((sg) => rect(-half, half, sg * (offOf(sg) - width / 2), sg * (offOf(sg) + width / 2))), building: null, gates: [], loop };
+    out.keepOut = sides.map((sg) => rect(-half - 1.5, half + 1.5, sg * (offOf(sg) - width / 2), sg * (offOf(sg) + width / 2 + 1.5)));
+    if (loop) out.keepOut.push(rect(-half - loop.T - 2, half + loop.T + 2, loop.side * (off - 2), loop.side * (loop.d + off - 1))); // (the loop's bed out to the turnouts)
     // a halt (st.halt, a country line's unstaffed stop): no building, no gates; a timber shelter on
     // the back half of each platform's middle, open to the track
     if (st.halt) {
@@ -483,7 +492,7 @@
       if (offs.length > 1 && d !== -keep * Math.sign(c || -keep)) continue;
       const s = L.s + d * (L.half + 6);
       if (s < 3 || s > g.len - 3 || xs.some((x) => Math.abs(x - s) < 12)) continue;
-      const p = G.polyAt(g.poly, g.cum, s), side = -d * keep, o = c + side * 1.75, nx = -p.ty, ny = p.tx;
+      const p = G.polyAt(g.poly, g.cum, s), side = -d * keep, lo = L.loop && side === L.loop.side ? Rail.loopOffset(L, s) : 0, o = c + side * 1.75 + lo, nx = -p.ty, ny = p.tx; // (beyond a passing loop's track on its side)
       out.push({ x: U.r2(p.x + nx * o), y: U.r2(p.y + ny * o), s: U.r2(s), o: U.r2(o), track: c, dir: d, face: [U.r2(-p.tx * d), U.r2(-p.ty * d)], style: tr.crossing === 'jp' ? 'jp' : 'us' });
     }
     return out;
@@ -863,6 +872,7 @@
         ui.field('Name', ui.text(st.name, (v) => upd({ name: v || st.name }), { id: 'station-name' })),
         ui.field('Kind', ui.select(st.kind, [['surface', 'Surface'], ['elevated', 'Elevated'], ['underground', 'Underground (with headhouse)']], (v) => upd({ kind: v }))),
         st.kind === 'surface' || !st.kind ? ui.check('Halt: a short platform and a shelter, no station building', !!st.halt, (on) => upd({ halt: on ? true : undefined }), 'station-halt') : null,
+        st.kind === 'surface' || !st.kind ? ui.check('Passing loop: a second track and platform (single track)', !!st.loop, (on) => upd({ loop: on ? true : undefined }), 'station-loop') : null,
         ui.readout('Line', line ? line.name : 'No line'),
         ui.actions([ui.deleteBtn()]),
         ui.note('Every station is exported as a point of interest. Drag it to slide it along the track.'),
