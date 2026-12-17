@@ -1,0 +1,28 @@
+// Review shots for the furniture catalog (FURNITURE_GUIDE.md section 10): furniture.html?sheet=...
+// renders specs on a plain floor from the four review views (straight on, oblique, raking light,
+// close) into one contact sheet, tests/out/furniture-<family>[-<slot>|-<style>].png.
+//   node furniture-sheet.mjs chair              six rolls
+//   node furniture-sheet.mjs chair back         every option of one slot
+//   node furniture-sheet.mjs chair --style diner --n 4 --seed 9 --lod 1
+// Run by hand (it is in run.mjs's list but only checks the page renders without errors).
+import path from 'node:path';
+import fs from 'node:fs';
+import { boot, URL_, OUT } from './harness.mjs';
+
+const args = process.argv.slice(2);
+const opt = (n, d) => (args.includes('--' + n) ? args[args.indexOf('--' + n) + 1] : d);
+const pos = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
+const fam = pos[0] || 'chair', only = pos[1] || '';
+const style = opt('style', ''), n = opt('n', '6'), seed = opt('seed', '1'), lod = opt('lod', '0');
+const { page, check, done } = await boot('furniture-sheet');
+const qs = new URLSearchParams({ sheet: fam, n, seed, lod });
+if (style) qs.set('style', style);
+if (only) qs.set('only', only);
+await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });
+await page.waitForFunction(() => window.__sheetDone, { timeout: 120000 });
+const info = await page.evaluate(() => window.__sheetDone);
+const data = await page.evaluate(() => document.getElementById('sheet').toDataURL('image/png'));
+const file = path.join(OUT, `furniture-${fam}${only ? '-' + only : ''}${style ? '-' + style : ''}${lod !== '0' ? '-L' + lod : ''}.png`);
+fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
+check('the sheet rendered', info.rows > 0, { ...info, file: path.basename(file) });
+await done();

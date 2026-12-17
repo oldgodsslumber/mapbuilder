@@ -1,0 +1,411 @@
+# Furniture catalog — guidebook
+
+The furniture catalog is the kit that enterable interiors are rolled from. Build the catalog first,
+each family modular and checked. Then an interior is a recipe that rolls existing pieces into a room,
+with no modelling of its own.
+
+Read this before adding or changing any catalog family. Tick the checklist (section 12) for every
+family.
+
+**Status (2026-12-17):** guide, checker, materials and the chair family done; tables next (section 13).
+
+## 1. The order of work
+
+1. **This guide:** the grammar every family follows (sections 2–8).
+2. **The checker:** `tests/furniture-check.mjs`, built to section 9. It runs on every family, every
+   option, and a batch of seeded rolls.
+3. **The catalog:** the families in section 6, in the order of section 13. Each family must pass the
+   checker and get a review shot set before the next is started.
+4. **Enterable interiors:** recipes that roll the catalog into front-of-house rooms (section 11).
+   Then doors (**E** opens; glass and automatic doors open by themselves), then sitting, then the
+   engine export, then (eventually) an interior designer.
+
+Homes, offices and upper floors keep the painted rooms behind the glass (INTERIORS_AUDIT.md). Only
+restaurants and shops with big windows and counters become enterable.
+
+## 2. Files
+
+| File | What it is |
+|---|---|
+| `js/meshkit.js` | The shared mesh builder: `Mesh` and the shapes (`rbox`, `revolve`, `tube`, `disc`, `ring`, `prism`, `sweep`, `frame`). close-props.js uses it too. A triangle carries a normal per corner, a color, a **material id**, **UVs in meters**, and the **part** it belongs to |
+| `js/furnish-materials.js` | The material library (section 4): a painter, a relief and a finish for each material |
+| `js/furnish.js` | `MB.furnish`: the family registry, `roll`, `build`, the metadata, the three.js materials |
+| `tests/furniture-check.mjs` | The checker (section 9). Runs in Node with no browser |
+| `tests/furniture-sheet.mjs` | The review shots (section 10) |
+| `furniture.html` | The catalog browser: pick a family and style, roll, change any slot or dimension, flip L0/L1, orbit. `?sheet=...` is the contact-sheet mode the review shots use |
+
+Every family is pure geometry. `build(spec, lod)` uses no three.js, so the checker and the engine
+export can run it anywhere.
+
+## 3. The grammar: families, slots, options
+
+A **family** is one kind of thing (a stool, a booth). It has:
+
+- **A skeleton:** the named points and planes every option hangs off. For a chair: the seat plane, four
+  leg sockets, the back rail line, the arm line. Options attach at sockets, never at loose coordinates,
+  so any back fits any seat.
+- **Slots,** each with a list of **options.** The stool's `back` slot has `none`, `low`, `ladder`,
+  `spindle`; its `frame` slot has `wood`, `chrome`, `black-steel`. Each option is a small builder that
+  draws its part at the skeleton's sockets.
+- **Dimensions:** continuous values (seat height, width, length) each with a real range (section 7).
+  A spec picks a value in the range; the builder never draws outside it.
+- **Rules:** combinations that don't exist (a spindle back on a chrome frame, a footrest ring on a
+  low stool). `rules(spec)` returns the broken ones; `roll` never produces them.
+- **Colors:** each material slot takes a color from the family's palette for that material (a vinyl
+  red, an oak stain), or from the recipe.
+- **Styles:** named presets that narrow the options and palettes. `diner` stools are chrome with
+  padded vinyl seats; `izakaya` stools are bare wood; `bar` stools are tall. A recipe rolls within a
+  style, so a ramen counter never gets a chrome diner stool.
+- **Period** (TIME_PERIODS_PLAN.md): an option can carry the years it was made, and a period map
+  only rolls options from its years.
+
+```js
+F.family({
+  id: 'stool', name: 'Stool', kind: 'seat',
+  slots: { back: ['none', 'low', 'ladder', 'spindle'], frame: ['wood', 'chrome', 'black-steel'],
+           seat: ['round-wood', 'saddle', 'padded-round', 'padded-square'], footrest: ['none', 'ring', 'rungs'] },
+  dims: { seatH: [0.44, 0.79], seatW: [0.33, 0.42] },
+  rules: (s) => [s.back === 'spindle' && s.frame !== 'wood' && 'a spindle back is wood', ...].filter(Boolean),
+  styles: { diner: { frame: ['chrome'], seat: ['padded-round'], seatH: [0.74, 0.78] }, ... },
+  details: (s) => ['glides', s.footrest !== 'none' && 'footrest', ...],
+  build(spec, lod, M) { ... return meta; },
+});
+```
+
+A **spec** is the plain record of every choice: `{family, style, back, frame, seat, footrest, seatH,
+seatW, colors: {...}, seed}`. The same spec always builds the same mesh, to the vertex. Specs are what
+interiors and maps save.
+
+## 4. Materials
+
+Every surface is a material from the library, never a bare vertex color. A material is four things,
+and a material isn't done until it has all four:
+
+1. **A painter:** a tile of real structure at about 512 px per meter or more. Wood has grain and rays;
+   vinyl has a faint pebble; tile has grout, edge chips and a glaze highlight; carpet has a pile. It
+   wraps at the tile edges.
+2. **A relief:** the height map the **normal map** is made from (the sheet's Sobel, as
+   `sheetNormal`), kept in step with the paint. Grout lines are sunk, stitching is sunk, wood grain is
+   lightly ridged.
+3. **A finish:** roughness and metalness, and whether it is see-through (glass), mirrored (mirror,
+   chrome) or lit (screens, menu boxes).
+4. **Tinting:** whether the color slot tints it (one oak grain, many stains; one vinyl, many colors)
+   or it keeps its own colors (marble, terrazzo).
+
+The UVs are laid in meters as each triangle is made: flat faces are boxed from their main axis, and
+turned and swept shapes are wrapped around them. Every material therefore shows at its true scale on
+any size of piece. Grain runs along each piece of wood (the `grain` direction, as close-props has
+today).
+
+Metals and glass need something to reflect. Interiors share one environment map made from a simple
+lit room, so chrome and mirrors show light and dark bands rather than flat grey.
+
+The starting library:
+
+| Group | Materials |
+|---|---|
+| Wood | Oak, walnut, maple, cherry, knotty pine, beech (bentwood), plywood edge, Japanese cypress (hinoki) |
+| Laminate | Solid colors, the diner boomerang and cracked-ice patterns, woodgrain laminate |
+| Metal | Chrome, brushed stainless, powder-coated steel, black iron, brass, aluminum, galvanized |
+| Upholstery | Smooth vinyl, quilted vinyl, fabric (tweed), velvet, leather |
+| Woven | Rattan and cane weave, tatami |
+| Stone and tile | White marble, green marble, granite, terrazzo, ceramic tile, glazed subway tile, penny tile, quarry tile |
+| Glass | Clear, frosted, tinted, mirror |
+| Other | Molded plastic, glossy plastic, rubber, felt, cardboard, paper (labels, menus), screen (lit), liquids (in bottles) |
+
+Floors are made from these too (section 6.1).
+
+## 5. Levels of detail
+
+| Level | Where it's drawn | What it is |
+|---|---|---|
+| **L0, close** | Inside the room, within about 12 m | The full model: rounded edges, every detail of section 8 |
+| **L1, room** | Seen through the glass from the street, or past 12 m inside | The same silhouette in few triangles: boxes and low-sided tubes, the same materials, no small parts |
+| **L2, painted** | Past the modelled-interior radius (about 40 m) | The existing painted room in the window shader (INTERIORS_AUDIT.md), set to the same trade, colors and seed |
+
+L1 keeps L0's outline to within 2 cm on each axis and uses at most a quarter of its triangles. Both
+levels come from the same builder (`build(spec, 0)` and `build(spec, 1)`); options decide what they
+leave out at L1, so the two never drift apart.
+
+Triangle budgets for L0 (the checker holds these):
+
+| Family | L0 at most | L1 at most |
+|---|---|---|
+| Chair or stool | 3,000 | 400 |
+| Table | 2,500 | 300 |
+| Booth (one bench) | 4,000 | 500 |
+| Counter or bar (per 2 m) | 6,000 | 600 |
+| Vending, ATM, arcade cabinet | 8,000 | 800 |
+| Clothing rack (with garments) | 6,000 | 700 |
+| Bottle (one) | 300 | 24 |
+| Shelf of bottles (per meter) | 9,000 | 600 |
+
+## 6. The families
+
+Each family below lists its slots. Options marked * are the defaults. Every family also has the
+dimensions of section 7 and the details of section 8.
+
+### 6.1 Floors
+
+Floors are surfaces rather than models: a material, a pattern and a scale laid over the room's floor
+polygon, plus the trims round it.
+
+- **Material:** ceramic tile*, checkerboard, hex tile, penny mosaic, quarry tile, terrazzo, marble
+  squares, wood strip, herringbone, parquet, vinyl/linoleum, sheet vinyl with a pattern, carpet,
+  carpet tiles, polished concrete, sealed concrete (the Japanese doma), tatami.
+- **Pattern scale and joint:** tile size, grout width and color.
+- **Border:** none*, a band of a second tile, an inlaid stripe.
+- **Wear:** none*, a traffic path (dulled toward the door and counter), stains.
+- **Trims (models):** a skirting board or cove base round the walls, a threshold strip at the door,
+  a step edge where floors change height (the izakaya's raised tatami).
+
+### 6.2 Chairs and stools
+
+- **Kind:** side chair*, armchair, stool. (Bench and office chair: later, with the booths.)
+- **Back:** none (stools), low, ladder, spindle, solid panel, upholstered. (Bentwood loop and molded
+  shell: later.)
+- **Frame:** wood*, chrome tube, powder-coated steel, black steel.
+- **Legs:** four straight*, four splayed, sled, swivel pedestal on a disc or star foot, three legs.
+- **Seat:** flat wood*, saddle, padded round, padded square, rattan.
+- **Upholstery:** none*, vinyl, fabric, leather, with piping or not.
+- **Footrest:** none*, ring, rungs, a bar across the front.
+- **Arms:** none*, wood, padded.
+- **Feet:** plastic glides*, felt, metal caps.
+- **Height:** low (table), counter, bar.
+
+As built (js/furnish.js `buildChair`), the rules worth knowing:
+
+- A chair's back legs run on up as the back posts. A stool's back stands on the seat, set back at
+  least 10 cm from where you sit (F9).
+- The sit point is at seatH. A saddle's dish and a padded crown are measured from it, and so is a
+  rattan seat's cane panel, which stands 2 mm proud of its frame.
+- Rungs alternate in height (sides lower than front and back), so no two meet a leg at one height.
+- Arm posts start in the seat's top, never through the seat.
+- Styles: diner, ramen, bar, izakaya, cafe, dining, fastfood, office.
+- At L1 seats lose their rounded edge and their under-board, legs and posts go to four or five
+  sides, slats to two segments, sled runners to a square tube on the floor (no shoes).
+
+### 6.3 Tables
+
+- **Top shape:** square*, rectangle, round, a booth's top with one end against the wall.
+- **Top material:** laminate with a metal edge (the diner's), wood*, marble, stone, tile mosaic, a
+  tablecloth.
+- **Edge:** square, rounded, a metal T-mold, a bullnose.
+- **Base:** four legs*, pedestal with an X foot, pedestal with a disc, trestle, hairpin, wall bracket
+  (booths), and for Japanese rooms the low chabudai.
+- **Height:** dining*, counter, bar, low.
+- **Dressing (separate items placed on its surface):** a condiment set, a napkin dispenser, a menu
+  stand, a table number.
+
+### 6.4 Counters
+
+Counters are built in modules (straight, corner, end, an end with a flip-up hatch) that join along
+their skeleton line, so a counter of any length or L shape is a run of modules.
+
+- **Body:** panelled wood*, laminate, stainless, tile front, a glass display case front.
+- **Top:** laminate with a metal edge, butcher block, stone*, stainless.
+- **Base:** recessed toe kick*, a foot rail.
+- **Front:** plain*, fluted, panelled, glass case (lit, with trays inside).
+- **Back side (staff):** open shelves*, cupboards, drawers, an undercounter fridge.
+- **Fittings (separate items on its top):** a register or POS screen, a card terminal, a tip jar,
+  napkins and straws, a cake dome, a bell.
+
+### 6.5 Bars
+
+The front bar is a counter with a bar's own parts; the back bar stands behind it.
+
+- **Front:** panelled wood*, tufted, tile, corrugated metal.
+- **Top:** wood*, zinc, stone, with a padded armrest or not, and a drink rail.
+- **Foot rail:** brass* or steel tube on brackets.
+- **Back bar:** mirror with shelves*, stepped liquor display, lit glass shelves, cabinet with doors.
+- **Taps:** none, a tower with 2 to 8 handles, a drip tray.
+- **Under the bar:** cooler doors, the speed rail, a sink.
+- **Light:** none*, an LED strip under the shelves.
+
+### 6.6 Seated booths
+
+- **Layout:** single bench against a wall*, back-to-back double, corner (L), U.
+- **Back:** plain, channel-tufted*, button-tufted, wood slat, high back with a coat hook.
+- **Seat:** a padded cushion with piping*, a bench of wood.
+- **Base:** wood kick*, chrome kick.
+- **Top of the back:** plain*, a wood cap, a glass divider, a planter.
+- **Length:** for 2 or 3 people a side.
+- **Table:** chosen from 6.3 (wall bracket or pedestal) by the recipe, never built into the booth.
+
+### 6.7 Clothing racks
+
+- **Kind:** round rack*, two-way, four-way, straight rail on legs, rolling garment rack, wall rail,
+  gondola with shelves and a top rail.
+- **Finish:** chrome*, matte black, brass.
+- **Base:** casters, glides, a disc.
+- **Garments (separate items hung on its rails):** shirts, coats, dresses, trousers on hangers, in
+  colors from the shop's palette; folded stacks on shelves.
+- **Signs:** none*, a size divider ring, a sale card on top.
+
+### 6.8 Vending machines
+
+The existing close-props vending machine moves into the catalog as this family's first option.
+
+- **Kind:** drinks with cans and bottles*, snacks on spiral coils behind glass, coffee in cups,
+  capsule toys (Japan), ice, a cigarette machine (period-only).
+- **Front panel:** the color of an unnamed brand, lit or not.
+- **Payment:** coins*, coins and notes, coins and a card reader.
+- **Extras:** a can bin beside it, a side ad panel.
+
+### 6.9 ATMs
+
+- **Kind:** through the wall (a fascia in the wall)*, a free-standing lobby kiosk, a drive-up.
+- **Fascia:** the screen with its hood, the keypad with a privacy shield, the card slot with its
+  light, the cash dispenser, the receipt slot, the deposit slot, the camera, a lit band in the
+  bank's colors (no real brands).
+- **Plinth and sides:** kiosk only.
+
+### 6.10 Arcade machines
+
+- **Kind:** upright cabinet*, sit-down Japanese candy cabinet, driving cabinet with a seat, crane
+  (claw) machine, pinball, photo booth, medal pusher.
+- **Cabinet:** side art color, a marquee (lit), the screen bezel, the control panel (one or two
+  players, joystick and buttons, or a wheel and pedals), the coin door, the kick plate.
+- **Crane:** the glass box, the claw on its gantry, prizes piled in the pit, the prize chute.
+
+### 6.11 Alcohol on shelves
+
+Two parts: a bottle library, and the shelf arrangements that fill shelves with it.
+
+- **Bottles:** wine, square liquor, round liquor, decanter, gin, sake isshobin (1.8 l) and 720 ml,
+  beer bottle, beer can, shochu jug.
+- **Each bottle:** glass color (clear, green, brown, blue), the liquid color and how full, a cap
+  (screw, cork, foil, wax), a label from the generated label sheet (shapes and colors, never a real
+  brand).
+- **Arrangements:** a wall of shelves*, stepped display, a lit back bar, a wine rack (diamond or
+  cubby), crates (beer, sake), a cooler with doors.
+- **Mix:** by style. A bar is mostly liquor; a liquor store adds wine and beer cases; a sake shop is
+  isshobin and 720 ml; an izakaya shows a few big sake bottles. Shelves set facings, a few gaps and a
+  few bottles turned.
+
+## 7. Real dimensions
+
+Every dimension comes from real furniture. The checker measures these from the geometry, not from the
+spec.
+
+| Thing | Range (m) |
+|---|---|
+| Dining chair seat height | 0.43–0.48 |
+| Seat depth / width | 0.40–0.46 / 0.42–0.50 |
+| Counter stool seat (for a 0.91 counter) | 0.61–0.66 |
+| Bar stool seat (for a 1.05 bar) | 0.74–0.79 |
+| Footrest below the seat | 0.40–0.50 |
+| Dining table top | 0.72–0.76 |
+| Counter-height table / bar table | 0.89–0.94 / 1.02–1.07 |
+| Low table (chabudai) | 0.30–0.36 |
+| Service counter top | 0.90–0.97 |
+| Bar top | 1.04–1.10; foot rail 0.18–0.23 up, 0.15–0.22 out from the front |
+| Booth seat height / depth | 0.43–0.47 / 0.43–0.50; back to 0.95–1.25 |
+| Booth table width (between benches) | 0.60–0.76 |
+| Two-top / four-top table | 0.60–0.76 square / 0.76–0.91 square |
+| Vending machine | 1.83 high, about 1.0 wide, 0.76–0.90 deep |
+| ATM card slot / screen middle | 1.00–1.20 / 1.15–1.40 |
+| Arcade upright | 1.70–1.90 high; control panel 0.90–1.00 |
+| Clothing rail | single 1.30–1.70; double 1.00 and 1.85 |
+| Liquor shelf pitch | 0.30–0.40 |
+
+## 8. Little details: what L0 must have
+
+Everything in REGION_PACK_GUIDE.md 8b applies: all sides, everything it is made of, facing the right
+way, standing on something. For furniture also:
+
+- **No hard box edges.** Every edge you can see is rounded or chamfered (2–6 mm on wood and metal,
+  more on upholstery). Only glass panes and thin sheet metal may be sharp.
+- **Joinery and fixings:** aprons and stretchers on wood tables and chairs; welds and end caps on
+  metal tube; bolts where a seat meets its post; brackets under a foot rail.
+- **Feet:** every leg ends in a glide, a cap or a caster.
+- **Upholstery:** piping along the seams, stitch lines (in the relief), buttons in button tufting,
+  channels in channel tufting, a little sag in the cushion's top.
+- **Hardware:** handles, hinges, locks, coin slots, screws on panels.
+- **Wear, lightly:** edge wear on wood and paint, a scuffed kick plate. Never dirt everywhere.
+- **Each family's own list** (`details(spec)`): the checker fails a spec that is missing one.
+
+## 9. The checker
+
+`node tests/furniture-check.mjs` builds, for every family: every option of every slot (the rest at
+the defaults), every style's defaults, and 200 seeded rolls; each at L0 and L1. It runs these checks
+and fails on any breach, printing the family, spec, check and where:
+
+| # | Check | Fails when |
+|---|---|---|
+| F1 | Finite, not degenerate | Any NaN, or a triangle under 1e-8 m² |
+| F2 | Facing | A stored normal is more than 90° from the triangle's own face normal |
+| F3 | Closed | A part marked solid has an edge used by other than two triangles (corners welded at 0.1 mm) |
+| F4 | On the floor | The lowest point is not 0 ± 1 mm (wall-hung pieces: their back not on the wall plane) |
+| F5 | Stable | The center of mass falls outside the feet's support polygon, or within 2 cm of its edge |
+| F6 | Nothing floating | The parts don't form one connected piece that touches the floor or wall (touching: within 1.5 mm). A loose item (a bottle, a garment) must rest on a top or hang from a rail |
+| F7 | No z-fighting, no buried parts | Two parts have overlapping coplanar faces within 0.3 mm, or a part's corners lie deeper than 5 mm inside a solid part (20 mm at a declared joint) |
+| F8 | Real size | Any dimension of section 7 falls outside its range, measured from the geometry (to 1 mm at L0, 1 cm at L1) |
+| F9 | Honest anchors | A seat anchor has no upward face under it within 1 cm, or has something within 10 cm of it sideways and 5–60 cm above it; a surface or shelf anchor isn't over its top, or lacks headroom for what it holds |
+| F10 | Levels agree | L1's bounds differ from L0's by more than 2 cm on any axis; L1 has more than a quarter of L0's triangles; either is over its budget (section 5) |
+| F11 | Materials | A triangle has no material, a material is unknown, or a material lacks a painter, relief or finish |
+| F12 | Thin and sliver | A solid part thinner than 3 mm (decals excepted), or a triangle with an aspect over 200:1 |
+| F13 | Rounded edges | An L0 box over 2 cm in every direction is drawn with no rounding, unless marked sharp |
+| F14 | Required details | A detail in the family's `details(spec)` has no part drawn under its name |
+| F15 | Collision | The collision boxes miss more than 2% of the L0 corners by over 1 cm, or reach more than 2 cm past the bounds |
+| F16 | Same spec, same mesh | Two builds of one spec differ by one vertex |
+| F17 | Rules hold | A roll breaks a rule, a rule lets a known-bad combination through, or an option is never rolled in 2,000 rolls |
+
+Flags: `--quick` (40 rolls), `--rolls N`, `--verbose` (every failure, not the first six), and
+family names to check only those. Before a family is called done, run `--rolls 600` too: rare rolls
+find what 200 miss.
+
+It ends with a table per family: specs built, triangles at L0 and L1 (smallest, median, largest), and
+the failures. Run it after every change to a family, and before every commit that touches one.
+
+## 10. Review shots
+
+`node tests/furniture-sheet.mjs <family>` renders each option set on a plain floor, from the four
+views of the review protocol: straight on, oblique, raking light, close. A contact sheet goes to
+`tests/out/furniture-<family>.png`. Before calling a family done, look at every shot against
+section 8 and the defect list: floating, clipping, missing sides, hard edges, wrong scale, texture
+stretching, flat-looking normals, wrong grain direction.
+
+## 11. From catalog to interiors (after the catalog)
+
+- **Recipes** per trade (diner, cafe, konbini, ramen, fast food, bar, pizzeria, takeout, ice cream,
+  donuts, izakaya, and more): the floor, the wall finish, the counter run along the back, the seating
+  zone toward the window, a clear path from the door to the counter, the back-of-house door. Each
+  slot names a family and a style, and the recipe rolls the rest.
+- **The shell:** real walls with thickness, the floor, a ceiling with its lights; the kitchen behind
+  a door (or a noren) with a short stub room. Upper floors stay painted.
+- **The swap:** modelled within about 40 m, painted beyond it, from the same seed and trade.
+- **Doors:** **E** opens and closes a door in Walk Around; glass doors, automatic sliding doors and
+  konbini doors open by themselves as you walk up.
+- **Seats** carry sit anchors (F9) for Walk Around's sit and stand clips, and for placed people later.
+- **Export:** the world format gains `interior` (room, door, recipe, the specs placed), so Godot
+  builds the same room.
+- **Later:** an interior designer for moving pieces and picking options.
+
+## 12. Checklist for a family
+
+- [ ] Real references gathered; dimensions in section 7 (add rows for the family)
+- [ ] Skeleton, slots, options, rules, styles, palettes, `details(spec)`
+- [ ] Every material it uses exists with painter, relief, finish and tinting
+- [ ] L0 and L1 both built by the one builder; budgets met
+- [ ] Metadata: footprint, height, anchors (seats, surfaces, shelves, rails), collision boxes, clearances
+- [ ] `node tests/furniture-check.mjs <family>` passes with no failures
+- [ ] Review shots taken and looked at against section 8
+- [ ] Section 13 updated; tests/README.md updated if a test was added
+
+## 13. Catalog status
+
+| Order | Family | Status |
+|---|---|---|
+| 0 | meshkit (shared builder), materials, checker | Done |
+| 1 | Chairs and stools | Done: 707 specs pass at 600 rolls; L0 1,344–2,984 triangles, L1 120–400 |
+| 2 | Tables | Planned |
+| 3 | Floors | Planned |
+| 4 | Counters | Planned |
+| 5 | Seated booths | Planned |
+| 6 | Bars | Planned |
+| 7 | Alcohol on shelves | Planned |
+| 8 | Vending machines | Planned |
+| 9 | ATMs | Planned |
+| 10 | Arcade machines | Planned |
+| 11 | Clothing racks | Planned |
