@@ -14515,6 +14515,28 @@
       geo.box(p[0], g + (za + zb) / 2, -p[1], hw, (zb - za) / 2, hl, angV, kk);
     };
     const glass = col(0x22282e), dark = col(0x1e1f21);
+    if (o.t === 'saltdome') {
+      // a salt and grit dome: a pad, a low concrete ring wall, a shingled dome rising to a point,
+      // and a gabled entrance on the lane's side with its dark doorway
+      const r = o.len / 2, h = o.h, ring = 1.1, N = 18, M = 6, dome = col(0x5a5048), wall = col(0xa8a49b);
+      geo.box(c[0], g + 0.1, -c[1], r + 0.4, 0.1, r + 0.4, angV, col(0x9a968e));
+      cyl(geo, c[0], c[1], g + 0.2, g + ring, r, N, wall, shadeRgb(wall, 0.9));
+      const P = (i, j) => { const a = (i / N) * Math.PI * 2, t = j / M, rr = r * Math.cos((t * Math.PI) / 2) ** 0.85, z = g + ring + (h - ring) * Math.sin((t * Math.PI) / 2); return w3(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, z); };
+      for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+        const kk = shadeRgb(dome, 0.92 + 0.12 * ((i + j) % 2));
+        geo.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), kk);
+        geo.quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j), kk);
+      }
+      // the entrance: a gabled porch out of the dome's side toward the lane
+      const sd = o.door || 1, hw = Math.min(1.7, r * 0.36), eh = Math.min(3.6, h * 0.7), dep = Math.min(2.2, r * 0.4), d0 = r - 0.6, E = (du, dv, z) => { const p = y.world(o.u + sd * du, o.v + dv); return w3(p[0], p[1], z); };
+      const em = y.world(o.u + sd * (d0 + dep / 2), o.v);
+      geo.box(em[0], g + eh / 2, -em[1], dep / 2, eh / 2, hw, angV, wall);
+      const fz = g + eh, rz = fz + hw * 0.6, fu = d0 + dep + 0.15;
+      for (const s2 of [-1, 1]) { const a = E(d0, s2 * (hw + 0.2), fz), b2 = E(fu, s2 * (hw + 0.2), fz), cq = E(fu, 0, rz), dq = E(d0, 0, rz); geo.quad(a, b2, cq, dq, dome); geo.quad(dq, cq, b2, a, dome); }
+      { const a = E(fu - 0.12, -hw, fz), b2 = E(fu - 0.12, hw, fz), t = E(fu - 0.12, 0, rz - 0.05); geo.tri(a, b2, t, wall); geo.tri(t, b2, a, wall); }
+      { const dp = y.world(o.u + sd * (d0 + dep + 0.01), o.v); geo.box(dp[0], g + eh * 0.42, -dp[1], 0.02, eh * 0.42, hw - 0.35, angV, col(0x2a2826)); } // the doorway
+      return;
+    }
     if (o.t === 'tank') {
       const r = o.len / 2;
       geo.box(c[0], g + 0.15, -c[1], r + 0.5, 0.15, r + 0.5, angV, col(0xa8a49b));

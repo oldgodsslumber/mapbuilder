@@ -977,8 +977,12 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   heavy posts, deep beams, a steep corrugated steel gable running front to back, open at the
   house end; none where it would meet the wind lobby or the oil tank (`V3.carportOf(b).snow`).
   Shot `snow-car-shelter`.
+- Salt dome (the same night): a road depot (furniture.js `SALT_DOMES`, a type-id set) keeps a salt
+  and grit dome out back behind the plough sheds, 5 to 12 m across as the lot allows: a low
+  concrete ring wall, a shingled dome rising to a point, a gabled entrance toward the lane (yard
+  prop `saltdome`, on the 2D map as a circle). Shot `snow-salt-dome`.
 - **Not done:** snow sheds on mountain roads (built later as the road type `jp-snowshed`, save 102, see phase 8), snow fences, snow banks, `type.orient` (the
-  gassho gables facing north-south whatever the street), the salt dome, the
+  gassho gables facing north-south whatever the street), the
   Hokkaido round silo, a covered `snowStair` (the open stair stands in).
 
 **Phase 4, Fishing Port Towns (save 96, 2026-12-17).** `rj-port`, filed Japan > Nationwide.
