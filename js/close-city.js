@@ -1095,9 +1095,27 @@
     }
   }
 
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi, tin };
+  // snow stops (yukidome) on a steep metal roof: two round rails on brackets every 90 cm, each
+  // bracket an upright plate standing square to the slope on a foot plate bolted to the roof
+  function snowstop(m, o) {
+    const t = unit([o.b[0] - o.a[0], o.b[1] - o.a[1], 0]), L = Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]);
+    const nf = unit([o.n[0] * o.slope, o.n[1] * o.slope, 1]), steel = lin(0x6a6e72), dk = lin(0x4e5256), bolt = lin(0x2e3032);
+    const P = (u, z) => [o.a[0] + t[0] * u, o.a[1] + t[1] * u, z];
+    const D45 = unit([nf[0] + o.n[0], nf[1] + o.n[1], nf[2]]);
+    for (const zr of [0.13, 0.05]) for (const nn of [UP, D45]) bar(m, P(0, o.z + zr), P(L, o.z + zr), nn, 0.024, 0.024, steel);
+    for (const zr of [0.13, 0.05]) for (const u of [0, L]) obox(m, P(u, o.z + zr), t, 0.012, UP, 0.03, [o.n[0], o.n[1], 0], 0.03, dk, true); // end caps
+    const sv = unit([o.n[0], o.n[1], -o.slope]); // down the slope
+    for (let u = 0.1; u <= L - 0.05; u += 0.9) {
+      const base = P(u, o.z);
+      obox(m, add(base, nf, 0.006), t, 0.035, sv, 0.09, nf, 0.006, dk, true); // the foot plate
+      for (const e of [-1, 1]) obox(m, add(add(base, sv, e * 0.06), nf, 0.016), t, 0.012, sv, 0.012, nf, 0.012, bolt, true); // its bolts
+      bar(m, add(base, nf, 0.01), P(u, o.z + 0.16), [t[0], t[1], 0], 0.035, 0.008, steel); // the upright
+      bar(m, add(add(base, sv, -0.08), nf, 0.01), P(u, o.z + 0.1), [t[0], t[1], 0], 0.012, 0.008, steel); // its back strut
+    }
+  }
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi, tin, snowstop };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
-  const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50 };
+  const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50, snowstop: 40 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come
   // with CC.buildHigh, by their distance from the camera itself, so they show when you fly by them
   const HIGH = { deco: true };

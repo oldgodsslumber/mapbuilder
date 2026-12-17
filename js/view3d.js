@@ -6607,6 +6607,8 @@
               geo.box(ox, z + 0.13, -oy, half, 0.025, 0.025, ang, steel);
               geo.box(ox, z + 0.05, -oy, half, 0.02, 0.02, ang, steel);
               for (let u = -half + 0.1; u <= half; u += 0.9) geo.box(ox + ux * u, z + 0.05, -(oy + uy * u), 0.015, 0.11, 0.05, ang, steel);
+              // (close up, close-city.js snowstop: round rails, brackets bolted down on foot plates)
+              cityRec({ k: 'snowstop', x: ox, y: oy, a: [ox - ux * half, oy - uy * half], b: [ox + ux * half, oy + uy * half], n: [nx * sd, ny * sd], z, slope: R / H });
             }
           }
         }
@@ -20784,6 +20786,14 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     facadeRec = { eaves: [], parts: [], roofs: [], snow: [], steam: [], onsen: [] };
     lowDetail = false;
     try { addBuilding(new Geo(false, false), wins, b); return { wins, snow: facadeRec.snow, steam: facadeRec.steam, onsen: facadeRec.onsen, eaves: facadeRec.eaves, parts: facadeRec.parts, roofs: facadeRec.roofs.map((f) => f.map((q) => [q[0], -q[2], q[1]])) }; } finally { facadeRec = null; lowDetail = ld; }
+  };
+  // (for tests: the close-level records one building makes)
+  V3.cityRecsOf = function (b) {
+    if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
+    const out = [], ld = lowDetail;
+    cityOut = out;
+    lowDetail = false;
+    try { addBuilding(new Geo(false, false), [], b); return out; } finally { cityOut = null; lowDetail = ld; }
   };
   V3.openingsOf = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;

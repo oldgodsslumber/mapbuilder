@@ -1208,7 +1208,11 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   station is an `rj-` one): wooden benches, two planks on timber legs every 12 m, in place of the
   moulded seats, and a knee brace from each canopy post up to its beam either side. Shot
   `gfx-rj-platform`.
-- **Still to do from the Better GFX list:** snow base and snow stops, the snow shed close up, onsen balconies and gas
+- Snow stops close up (close-city.js snowstop, a record per rail run from the snow-stops block):
+  the two rails drawn round, with end caps; each bracket an upright plate square to the slope on a
+  foot plate laid on the roof, two bolts, and a back strut. Shots `gfx-rj-snow-stops`,
+  `gfx-rj-snow-stops-close`. (V3.cityRecsOf(b), for tests: one building's close-level records.)
+- **Still to do from the Better GFX list:** the snow base, the snow shed close up, onsen balconies and gas
   lamps, port nets, the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).

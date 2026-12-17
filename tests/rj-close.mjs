@@ -50,6 +50,10 @@ const setup = await W(() => {
   D.transact('gangi', () => R.addRoad({ kind: 'free', x: 600, y: 1100 }, { kind: 'free', x: 800, y: 1100 }, null, 'jp-street'));
   const gSeg = D.list('roads.segments').find((g) => Math.abs(MB.roads.geo(g).poly[0][1] - 1100) < 1);
   D.transact('gangi-zones', () => { for (const side of [1, -1]) MB.zones.setZone(gSeg.id, side, 'commercial', 'low', { biome: 'rj-snow' }); });
+  // (Snow Country houses, for the snow stops on their steep roofs)
+  D.transact('snow-houses', () => R.addRoad({ kind: 'free', x: 600, y: 1500 }, { kind: 'free', x: 900, y: 1500 }, null, 'jp-street'));
+  const hSeg = D.list('roads.segments').find((g) => Math.abs(MB.roads.geo(g).poly[0][1] - 1500) < 1);
+  D.transact('snow-house-zones', () => { for (const side of [1, -1]) MB.zones.setZone(hSeg.id, side, 'residential', 'low', { biome: 'rj-snow' }); });
   return out;
 });
 // (what to look at, once the zones have filled)
@@ -105,6 +109,19 @@ if (setup.tin) {
   const tn = await look(setup.tin.at[0], setup.tin.at[1], 18, yawOf(setup.tin, 30), -26, 4, 'tin');
   check('the close level corrugates tin over thatch, with rust and caps', (tn.cs.tin || 0) >= 1, tn.cs);
 } else check('a farmhouse under tin over thatch to look at', false, setup);
+
+// snow stops: round rails, brackets bolted down on foot plates
+setup.stops = await W(() => {
+  const sb = MB.doc.list('buildings').find((b) => b.resolved && /^rjy-.*house/.test(b.buildingType) && ((MB.view3d.facadeOf(b) || {}).snow || []).includes('stops'));
+  const rec = sb && MB.view3d.cityRecsOf(sb).find((o) => o.k === 'snowstop');
+  return sb ? { at: MB.poly.centroid(sb.resolved.footprint), fd: sb.resolved.frontDir, rail: rec && [rec.x, rec.y, rec.z], rn: rec && rec.n } : MB.doc.list('buildings').filter((b) => /^rjy-/.test(b.buildingType)).map((b) => b.buildingType);
+});
+if (setup.stops && setup.stops.at) {
+  const st = setup.stops, sx = st.at[0] + st.fd[0] * 4, sy = st.at[1] + st.fd[1] * 4;
+  const sc = await look(sx, sy, 9, yawOf(st, 25), -22, 6, 'snow-stops');
+  check('the close level details the snow stops', (sc.cs.snowstop || 0) >= 1, sc.cs);
+  if (st.rail) await look(st.rail[0] + st.rn[0] * 2.5, st.rail[1] + st.rn[1] * 2.5, 4, yawOf({ fd: st.rn }, 30), -30, st.rail[2] + 0.5, 'snow-stops-close');
+} else check('a house with snow stops to look at', false, setup);
 
 // the gassho house's kura: namako tiling, the door's surround and open fire doors, window bars
 if (setup.kura) {
