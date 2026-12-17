@@ -972,8 +972,13 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   and drives); `biome.meltPipes` (the rust-orange stain down the middle of the town streets);
   trees japanese-larch, sakhalin-fir, beech. `V3.facadeOf(b).snow` lists what was drawn.
 - Test tests/rj-snow.mjs; shots `snow-*`.
+- Car shelter (later, the same night): a Hokkaido or steep-roof house (view3d.js `SNOW_SHELTERS`, a
+  type-id set) covers its parking pad 60% of the time with a car shelter built for the snow: four
+  heavy posts, deep beams, a steep corrugated steel gable running front to back, open at the
+  house end; none where it would meet the wind lobby or the oil tank (`V3.carportOf(b).snow`).
+  Shot `snow-car-shelter`.
 - **Not done:** snow sheds on mountain roads (built later as the road type `jp-snowshed`, save 102, see phase 8), snow fences, snow banks, `type.orient` (the
-  gassho gables facing north-south whatever the street), the car shelter, the salt dome, the
+  gassho gables facing north-south whatever the street), the salt dome, the
   Hokkaido round silo, a covered `snowStair` (the open stair stands in).
 
 **Phase 4, Fishing Port Towns (save 96, 2026-12-17).** `rj-port`, filed Japan > Nationwide.

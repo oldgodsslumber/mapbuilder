@@ -6944,7 +6944,7 @@
     // a car nosed in to a Japanese house's car bay or on its paved front (type.carportUnder,
     // type.frontPad: furniture.js dress d.drive): a kei wagon most often, a hatchback where it fits
     if ((type.carportUnder || type.frontPad) && !b._sec && !lowDetail && MB.vehicles && MB.furniture) parkedAtHome(geo, b, type, zG);
-    if (type.carport && type.frontPad && !b._sec && MB.furniture) carportOver(geo, b, type);
+    if ((type.carport || SNOW_SHELTERS.has(type.id)) && type.frontPad && !b._sec && MB.furniture) carportOver(geo, b, type);
     if ((type.carportUnder || type.tuckUnder) && !b._sec && MB.yard && MB.yard.carportUnder) {
       // a skinny house's car bay under its first floor (yard.js Y.carportUnder): a dark open bay,
       // a lintel over it
@@ -8404,17 +8404,28 @@
   }
   // A carport over a house's paved front (type.carport, with type.frontPad): two steel posts down
   // one side, a frame and a pale polycarbonate roof cantilevered over the car, sloping a little
+  // (Snow Country's houses: a car shelter built for the snow's weight, SNOW_SHELTERS, a type-id set)
+  const SNOW_SHELTERS = new Set(['rjy-hokkaido-house', 'rjy-steep-house']);
   V3.carportOf = function (b) {
-    const ty = b && B.type(b.buildingType);
-    if (!ty || !ty.carport || !ty.frontPad || b._sec || !MB.furniture || B.rng(b.seed, 'carport')() >= ty.carport) return null;
+    const ty = b && B.type(b.buildingType), snow = !!ty && SNOW_SHELTERS.has(ty.id), odds = ty ? ty.carport || (snow ? 0.6 : 0) : 0;
+    if (!ty || !odds || !ty.frontPad || b._sec || !MB.furniture || B.rng(b.seed, 'carport')() >= odds) return null;
     const d = MB.furniture.dress(b), dr = d && d.drive;
     if (!dr || dr.v1 - dr.v0 < 4 || dr.u1 - dr.u0 < 2.4) return null;
     const side = B.rng(b.seed, 'carport-side')() < 0.5 ? 0 : 1;
-    return { world: d.world, u0: dr.u0 + 0.05, u1: dr.u1 - 0.05, v0: dr.v0 + 0.3, v1: dr.v1 - 0.2, side };
+    const out = { world: d.world, u0: dr.u0 + 0.05, u1: dr.u1 - 0.05, v0: dr.v0 + 0.3, v1: dr.v1 - 0.2, side, snow };
+    if (snow) {
+      // (a car shelter keeps clear of the wind lobby at the door and the oil tank: none where they'd meet)
+      const q = [d.world(out.u0 - 0.3, out.v0 - 0.3), d.world(out.u1 + 0.3, out.v0 - 0.3), d.world(out.u1 + 0.3, out.v1 + 0.3), d.world(out.u0 - 0.3, out.v1 + 0.3)];
+      const lob = V3.windLobby ? V3.windLobby(b) : null, otk = V3.oilTank ? V3.oilTank(b) : null;
+      if (lob && (lob.quad.some((p) => G.pointInPoly(q, p[0], p[1])) || q.some((p) => G.pointInPoly(lob.quad, p[0], p[1])))) return null;
+      if (otk && (G.pointInPoly(q, otk.x, otk.y) || G.nearestOnPoly([...q, q[0]], otk.x, otk.y).d < otk.r + 0.1)) return null;
+    }
+    return out;
   };
   function carportOver(geo, b, type) {
     const c = V3.carportOf(b);
     if (!c) return;
+    if (c.snow) return snowShelter(geo, c);
     const steel = col('#5a5e62'), panel = col('#b8c4c8'), us = c.side ? c.u1 - 0.1 : c.u0 + 0.1, uo = c.side ? c.u0 : c.u1;
     const f0 = c.world(0, 0), f1 = c.world(1, 0), ang = Math.atan2(-(f1[1] - f0[1]), f1[0] - f0[0]);
     const gz0 = meshGroundAt(...c.world((c.u0 + c.u1) / 2, (c.v0 + c.v1) / 2)), zHi = gz0 + 2.45, zLo = gz0 + 2.3;
@@ -8426,6 +8437,26 @@
     geo.quad(dq, cq, bq, a, panel);
     for (const v of [c.v0, c.v1]) { const m = c.world((us + uo) / 2, v); geo.box(m[0], (zHi + zLo) / 2 - 0.03, -m[1], Math.abs(uo - us) / 2, 0.04, 0.03, ang, steel); } // the frame's ends
     { const m = c.world(uo, (c.v0 + c.v1) / 2); geo.box(m[0], zLo - 0.03, -m[1], 0.03, 0.04, (c.v1 - c.v0) / 2, ang, steel); } // and its outer edge
+  }
+  // A Snow Country car shelter: four heavy square posts, deep beams down both sides and across the
+  // ends, and a steep gable of corrugated steel running front to back, to take a winter's snow
+  function snowShelter(geo, c) {
+    const steel = col('#4a4e52'), roof = col('#6a3a2e'), roofU = col('#3a2a24');
+    const f0 = c.world(0, 0), f1 = c.world(1, 0), ang = Math.atan2(-(f1[1] - f0[1]), f1[0] - f0[0]);
+    const um = (c.u0 + c.u1) / 2, hw = (c.u1 - c.u0) / 2, vm = (c.v0 + c.v1) / 2, hd = (c.v1 - c.v0) / 2;
+    const gz0 = meshGroundAt(...c.world(um, vm)), zE = gz0 + 2.4, zR = zE + hw * 0.7;
+    for (const su of [-1, 1]) for (const v of [c.v0 + 0.15, c.v1 - 0.15]) { const p = c.world(um + su * (hw - 0.09), v), gz = meshGroundAt(p[0], p[1]); geo.box(p[0], (gz + zE) / 2, -p[1], 0.075, (zE - gz) / 2, 0.075, ang, steel); }
+    for (const su of [-1, 1]) { const p = c.world(um + su * (hw - 0.09), vm); geo.box(p[0], zE - 0.11, -p[1], 0.06, 0.12, hd, ang, steel); } // the beams down the sides
+    for (const v of [c.v0 + 0.15, c.v1 - 0.15]) { const p = c.world(um, v); geo.box(p[0], zE - 0.09, -p[1], hw, 0.1, 0.05, ang, steel); } // and across the ends
+    const W = (u, v, z) => { const p = c.world(u, v); return w3(p[0], p[1], z); }, oh = 0.25;
+    for (const su of [-1, 1]) {
+      const a = W(um + su * (hw + oh), c.v0 - oh, zE - oh * 0.7), bq = W(um, c.v0 - oh, zR), cq = W(um, c.v1 + 0.1, zR), dq = W(um + su * (hw + oh), c.v1 + 0.1, zE - oh * 0.7);
+      geo.quad(a, bq, cq, dq, roof);
+      geo.quad(dq, cq, bq, a, roofU);
+    }
+    // the street end's gable, a triangle of steel sheet over the end beam (the end at the house stays open)
+    for (const v of [c.v0 - oh]) { const l = W(um - hw, v, zE), r2 = W(um + hw, v, zE), t = W(um, v, zR - 0.05); geo.tri(l, r2, t, roofU); geo.tri(t, r2, l, roofU); }
+    { const p = c.world(um, vm); geo.box(p[0], zR + 0.03, -p[1], 0.06, 0.05, hd + oh, ang, roofU); } // the ridge cap
   }
   const AC_WHITE = 0xe6e4de;
   // Whether every point given ([x, y] on the map) lies on the building's own lot: what stands in

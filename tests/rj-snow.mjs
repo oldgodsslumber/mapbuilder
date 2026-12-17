@@ -110,11 +110,12 @@ const fac = await W(() => {
   };
   const gassho = of('rjy-gassho'), raised = of('rjy-raised-house'), hok = of('rjy-hokkaido-house'), gangi = of('rjy-gangi-shop'), steep = [...of('rjy-raised-house'), ...of('rjy-steep-house'), ...of('rjy-two-family')];
   const lifts = raised.map((b) => V.foundLift(b));
-  // the gangi street: neighbours' fronts meet (no gap wider than 0.3 m along the arcade)
+  // the gangi street: neighbours' fronts meet (no gap wider than 0.3 m along the arcade), whatever
+  // the neighbour is (a ski shop or a konbini between two gangi shops still stands wall to wall)
   let gaps = 0;
-  const gs = gangi.filter((b) => b.resolved.frontDir);
+  const gs = gangi.filter((b) => b.resolved.frontDir), allB = MB.doc.list('buildings').filter((o) => o.resolved && o.resolved.footprint);
   for (const b of gs) {
-    const fp = b.resolved.footprint, mine = (p) => gs.some((o) => o !== b && o.resolved.footprint.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.3));
+    const fp = b.resolved.footprint, mine = (p) => allB.some((o) => o !== b && o.resolved.footprint.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.3));
     if (!fp.some(mine)) gaps++;
   }
   return {
@@ -132,6 +133,17 @@ check('the gangi run unbroken along the shop street', fac.gangi > 6 && fac.arcad
 check('wind lobbies and oil tanks on most Hokkaido houses; snow stops on some steep roofs', fac.hok > 0 && fac.lobby >= fac.hok * 0.5 && fac.tank >= fac.hok * 0.5 && fac.stops >= 2 && fac.stops < fac.steep, fac);
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
+const shel = await W(() => {
+  const o = { houses: 0, shelters: 0, at: null };
+  for (const b of MB.doc.list('buildings')) if (['rjy-hokkaido-house', 'rjy-steep-house'].includes(b.buildingType)) {
+    o.houses++;
+    const c = MB.view3d.carportOf(b);
+    if (c && c.snow) { o.shelters++; if (!o.at) o.at = [...c.world((c.u0 + c.u1) / 2, (c.v0 + c.v1) / 2), b.resolved.frontDir]; }
+  }
+  return o;
+});
+console.log('shelters', JSON.stringify(shel));
+check('car shelters built for the snow over some Hokkaido and steep-roof houses\' pads', shel.houses === 0 || shel.shelters > 0, shel);
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 30 && clashOk(clash), clashBad(clash));
 const focus = async (type, dist, pitch, turn = 25) => {
   const c = await W(({ type }) => {
@@ -152,6 +164,13 @@ if (await focus('rjy-gassho', 40, -22, 30)) await shot('snow-gassho.png');
 if (await focus('rjy-raised-house', 22, -18, 25)) await shot('snow-raised.png');
 if (await focus('rjy-gangi-shop', 18, -14, 40)) await shot('snow-gangi.png');
 if (await focus('rjy-hokkaido-house', 22, -20, -30)) await shot('snow-hokkaido.png');
+if (shel.at) {
+  const a = shel.at;
+  await W((a) => MB.view3d.lookAt(a[0], a[1], 14, Math.atan2(-a[2][0], -a[2][1]) * 180 / Math.PI + 30, -16), a);
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(900);
+  await shot('snow-car-shelter.png');
+}
 if (await focus('rjy-gangi-block', 24, -18, -35)) await shot('snow-gangi-block.png');
 if (await focus('rjy-resort-condo', 90, -20, 20)) await shot('snow-condo.png');
 await W(() => MB.view3d.lookAt(-100, 500, 160, 200, -30));
