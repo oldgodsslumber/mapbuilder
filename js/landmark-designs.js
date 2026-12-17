@@ -544,22 +544,23 @@
     // the country's, copied from none.
     // A castle keep on its stone base: a battered dressed-stone base 7.5 m high, a three-tier keep of
     // white plaster under tile hip-and-gable roofs stepping in as they rise, a small two-storey turret
-    // at its side (about 70% of a small surviving keep). Draw the moat with the water tools.
+    // at its side (about 70% of a small surviving keep), chidori gables on the lower tiers'
+    // long slopes and gold shachi on the top ridge. Draw the moat with the water tools.
     Object.assign({}, base, {
       id: 'd-rj-castle-keep', name: 'Castle keep on its stone base', buildingType: 'landmark',
       footprint: rect(-15, -10, 15, 10), frontSide: 0, floors: 1, floorHeight: 7.5, roof: 'flat', roofMaterial: 'kawara', setback: 10,
       structure: 'ishigaki', wallMaterial: 'stone', wallColor: '#a49e92', facadeRules: [],
       sections: [
-        { id: 'ds-rj-ck-1', name: 'Keep, first tier', on: 'main', footprint: rect(-12, -8, 4, 8), floors: 1, floorHeight: 4.6, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
-        { id: 'ds-rj-ck-2', name: 'Keep, second tier', on: 'ds-rj-ck-1', footprint: rect(-10, -6, 2, 6), floors: 1, floorHeight: 4, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
-        { id: 'ds-rj-ck-3', name: 'Keep, top tier', on: 'ds-rj-ck-2', footprint: rect(-8, -4, 0, 4), floors: 1, floorHeight: 3.8, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
+        { id: 'ds-rj-ck-1', name: 'Keep, first tier', on: 'main', footprint: rect(-12, -8, 4, 8), floors: 1, floorHeight: 4.6, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', features: ['chidori'], facadeRules: [] },
+        { id: 'ds-rj-ck-2', name: 'Keep, second tier', on: 'ds-rj-ck-1', footprint: rect(-10, -6, 2, 6), floors: 1, floorHeight: 4, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', features: ['chidori'], facadeRules: [] },
+        { id: 'ds-rj-ck-3', name: 'Keep, top tier', on: 'ds-rj-ck-2', footprint: rect(-8, -4, 0, 4), floors: 1, floorHeight: 3.8, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', features: ['shachi'], facadeRules: [] },
         { id: 'ds-rj-ck-turret', name: 'Turret', on: 'main', footprint: rect(6.5, -6, 13, 1), floors: 1, floorHeight: 4.2, roof: 'irimoya', roofMaterial: 'kawara', wallMaterial: 'stucco', wallColor: '#f2f0ea', trimColor: '#3a3d42', roofColor: '#4a4f52', windowStyle: 'small-punched', facadeRules: [] },
       ],
     }),
     // A village shrine up stone steps: a torii at the foot, a flight of stone steps up to a stone
     // terrace, the oratory and the small main hall behind it on the terrace under green copper roofs
-    // (true size), a stone lantern either side of the foot of the steps. (Guardian dogs: the close
-    // level.)
+    // (true size), a stone lantern either side of the foot of the steps and a guardian dog either
+    // side of their head.
     Object.assign({}, base, {
       id: 'd-rj-village-shrine', name: 'Village shrine up stone steps', buildingType: 'landmark',
       footprint: rect(-8, 4, 8, 20), frontSide: 0, floors: 1, floorHeight: 2.4, roof: 'flat', roofMaterial: 'standing-seam-metal', setback: 6,
@@ -570,6 +571,7 @@
         { id: 'ds-rj-vs-torii', name: 'Torii', on: '', footprint: rect(-4, -8.2, 4, -7.8), floors: 1, floorHeight: 5.2, roof: 'flat', structure: 'torii', wallColor: '#c8402a', roofColor: '#2a2a2a', facadeRules: [] },
         { id: 'ds-rj-vs-steps', name: 'Stone steps', on: '', footprint: rect(-1.8, -6, 1.8, 4), floors: 1, floorHeight: 2.4, roof: 'flat', structure: 'stone-steps', wallMaterial: 'stone', wallColor: '#9a948a', facadeRules: [] },
         ...[-1, 1].map((s) => ({ id: 'ds-rj-vs-lantern' + (s < 0 ? 'w' : 'e'), name: 'Stone lantern', on: '', footprint: rect(s * 3 - 0.35, -6.6, s * 3 + 0.35, -5.9), floors: 1, floorHeight: 2.1, roof: 'flat', structure: 'stone-lantern', wallMaterial: 'stone', wallColor: '#9a968c', facadeRules: [] })),
+        ...[-1, 1].map((s) => ({ id: 'ds-rj-vs-dog' + (s < 0 ? 'w' : 'e'), name: 'Guardian dog', on: 'main', footprint: rect(s * 2.8 - 0.3, 4.3, s * 2.8 + 0.3, 5.3), floors: 1, floorHeight: 1.4, roof: 'flat', structure: 'komainu', wallMaterial: 'stone', wallColor: '#8e8a80', facadeRules: [] })),
       ],
     }),
     // A gassho village house: one great farmhouse under a steep thatched gable, its attic floors lit

@@ -1061,9 +1061,9 @@ station: 'rj-station-wood' }` (defaults.js `RJ_LINE`; migration 98 fills it into
 - Later (save 103): `transit.platforms: 1`: a single-track station has one platform, on the side with
   the shortest walk to a road, which is its building's (rail.js stationLayout `sides`; view3d draws
   only those). Migration 102.
-- **Not done:** passing loops at stations (two tracks and two platforms at a flagged station), the halt (`rj-halt`, a platform and a shelter), snow sheds over the
-  track, the export's car id and loop in WORLD_FORMAT_V1.md, the platform canopies' colour (the
-  line's colour, as Tokyo's).
+- **Not done:** passing loops at stations (two tracks and two platforms at a flagged station), the
+  halt (`rj-halt`, a platform and a shelter), snow sheds over the track. (Done since, phase 8: the
+  canopies' own colour, the export's car and canopy, one platform at a single-track station.)
 
 **Phase 7, landmarks (save 100, 2026-12-17).** `MB.defaults.ruralJapanLandmarks`, in
 `everyMapLandmarks`; migration 99 adds them to older maps. Test tests/rj-landmarks.mjs (all seven
@@ -1082,9 +1082,13 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
 - `d-rj-breakwater-light`: a 12 m red lighthouse on the end of a 2.4 m concrete breakwater.
 - Shared change: design sections keep their own `roofMaterial` and `windowStyle` (the Okinawa castle
   hall now gets its red Ryukyu tile, as its design always said).
-- **Not done:** chidori gables, karahafu and shachi on the keep (phase 8 close level); stone
-  lanterns and guardian dogs (a design part's pyramid cap overhangs like a house's, so they read as
-  huts: close level); the shrine snapping to a footpath up its steps (`B.archSpot`); tetrapods
+- Later the same night: guardian dogs (structure `komainu`, a stepped pedestal and a seated
+  lion-dog facing the approach, one open-mouthed) either side of the head of the shrine's steps;
+  the keep's lower tiers carry chidori gables (section feature `chidori`: a plastered triangle
+  under a little gable at the eave halfway along each long slope) and its top ridge gold shachi
+  (feature `shachi`), both drawn by the irimoya roof while `roofFeat` holds the part's features.
+  Shots `landmark-rj-shrine-dogs`, `landmark-rj-castle-top`.
+- **Not done:** karahafu on the keep; the shrine snapping to a footpath up its steps (`B.archSpot`); tetrapods
   round the breakwater (the port pack's props are placed by the town, not by a design); the gassho
   house's fire pond and kura; the rice terraces viewpoint.
 
@@ -1125,7 +1129,7 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
 - **Still to do from the Better GFX list:** tin over thatch, kura,
   paddies and rice tufts, gangi, snow base and snow stops, the snow shed close up, onsen balconies and gas
   lamps, port nets, the station's canopy brackets and benches, the landmarks' close
-  versions (keep, the shrine's guardian dogs, gassho gable boards, hot-water troughs, ladder, the
+  versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).
 
 ## Not in this plan

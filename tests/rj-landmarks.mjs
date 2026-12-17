@@ -38,11 +38,12 @@ const placed = await W((IDS) => {
       // the top: the highest section's roof plus its spire, or the main part's
       const tops = [r.height + (r.spire || 0)];
       for (const s of r.sections || []) tops.push((s.z || 0) + (s.height || 0) + (s.spire || 0));
-      return { id: b.designId, h: Math.round(Math.max(...tops)), secs: (r.sections || []).length, at: MB.poly.centroid(r.footprint), fd: r.frontDir };
+      const dogs = (r.sections || []).filter((s) => s.structure === 'komainu').map((s) => MB.poly.centroid(s.footprint));
+      return { id: b.designId, h: Math.round(Math.max(...tops)), secs: (r.sections || []).length, at: MB.poly.centroid(r.footprint), fd: r.frontDir, dogs };
     }),
   };
 }, IDS);
-console.log(JSON.stringify(placed.list.map(({ at, fd, ...x }) => x)));
+console.log(JSON.stringify(placed.list.map(({ at, fd, dogs, ...x }) => x)));
 check('every map has them', placed.missing.length === 0, placed.missing);
 const H = Object.fromEntries(placed.list.map((x) => [x.id, x.h]));
 // heights from the plan (each design's comment): within a few metres
@@ -58,6 +59,8 @@ const mig = await W(() => {
   const m = MB.doc.migrate(JSON.parse(JSON.stringify(w)));
   return { n: m.designs.filter((d) => ids.includes(d.id)).length, version: m.version };
 });
+const shrine = placed.list.find((x) => x.id === 'd-rj-village-shrine');
+check('the shrine has a guardian dog either side of the head of its steps', shrine && shrine.dogs.length === 2, shrine && shrine.dogs);
 check('an older map picks up the new landmark designs', mig.n === 7 && mig.version >= 100, mig);
 
 await W(() => MB.view3d.setMode('full'));
@@ -81,5 +84,19 @@ for (const [id, d, nm, p] of [['d-rj-castle-keep', 60, 'castle-close', -8], ['d-
   await W(([x, y, d, yaw, p]) => MB.view3d.lookAt(x, y, d, yaw, p), [g.at[0], g.at[1], d, (Math.atan2(-g.fd[0], -g.fd[1]) * 180) / Math.PI + 20, p]);
   await settle();
   await shot('landmark-rj-' + nm + '.png');
+}
+// the keep's top: chidori gables and shachi
+{
+  const g = placed.list.find((x) => x.id === 'd-rj-castle-keep');
+  await W(([x, y, yaw]) => { MB.view3d.lookAt(x - 4, y, 26, yaw, -6); MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + 15 })); }, [g.at[0], g.at[1], (Math.atan2(-g.fd[0], -g.fd[1]) * 180) / Math.PI + 35]);
+  await settle();
+  await shot('landmark-rj-castle-top.png');
+}
+// the guardian dogs, from the head of the steps
+{
+  const g = placed.list.find((x) => x.id === 'd-rj-village-shrine'), m = [(g.dogs[0][0] + g.dogs[1][0]) / 2, (g.dogs[0][1] + g.dogs[1][1]) / 2];
+  await W(([x, y, yaw]) => MB.view3d.lookAt(x, y, 9, yaw, -32), [m[0], m[1], (Math.atan2(-g.fd[0], -g.fd[1]) * 180) / Math.PI + 30]);
+  await settle();
+  await shot('landmark-rj-shrine-dogs.png');
 }
 await t.done();

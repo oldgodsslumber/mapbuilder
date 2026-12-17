@@ -4268,6 +4268,7 @@
       return [k[0] + (MOSS[0] - k[0]) * a, k[1] + (MOSS[1] - k[1]) * a, k[2] + (MOSS[2] - k[2]) * a];
     };
   }
+  let roofFeat = null; // (the part's features while its pitched roof is drawn: a keep's chidori gables and shachi)
   let roofCtx = null;
   let roofPitch = 1; // how steep pitched roofs are, as a share of a house's: industrial sheds are low
   // A home's roof over a wide span flattens, as real big roofs do (about 6/12 rather than 9/12):
@@ -4704,6 +4705,48 @@
       rq(P3(L1, zE), P3(kL1, kz), P3(kR1, kz), P3(R1, zE), roof2);
       wt(P3(kR0, kz), P3(g0, top), P3(kL0, kz));
       wt(P3(kL1, kz), P3(g1, top), P3(kR1, kz));
+      if (roofFeat && !lowDetail) {
+        // a castle keep's ornaments (rural Japan phase 8): chidori gables, a small plastered
+        // triangle under its own little gable roof at the eave halfway along each long slope, and shachi,
+        // gold fish on the ridge's ends, heads in, tails curling up and out
+        // (one face, turned to look along d, a three-space direction)
+        const triTo = (a, b, c, k, d) => {
+          const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+          const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
+          if (nx * d[0] + ny * d[1] + nz * d[2] < 0) geo.tri(a, c, b, k); else geo.tri(a, b, c, k);
+        };
+        const UP = [0, 1, 0];
+        if (roofFeat.includes('chidori') && len > 3) {
+          const h = Math.min(len * 0.3 * 0.45, rise * 0.2), w = h / 0.45, mE = lerp2(e0, e1, 0.5), s0 = 0.05, z0 = zE + (rise * s0) / (span / 2); // (kept low on the slope, clear of a tier above)
+          for (const [A0, A1] of [[L0, L1], [R0, R1]]) {
+            const mS = lerp2(A0, A1, 0.5), nl = Math.hypot(mS[0] - mE[0], mS[1] - mE[1]) || 1, n = [(mS[0] - mE[0]) / nl, (mS[1] - mE[1]) / nl];
+            const at = (s, k) => [mS[0] - n[0] * s + ax[0] * k, mS[1] - n[1] * s + ax[1] * k], za = z0 + h, s1 = Math.min(span / 2 - 0.05, ((za - zE) / rise) * (span / 2));
+            const lft = at(s0, -w / 2), rgt = at(s0, w / 2), apx = at(s0, 0), back = at(s1, 0), o = 0.28;
+            const OUT = [n[0], 0, -n[1]], SIDE = [ax[0], 0, -ax[1]], NSIDE = [-ax[0], 0, ax[1]];
+            triTo(P3(lft, z0), P3(apx, za), P3(rgt, z0), wallCol, OUT);
+            const lo = at(s0 - o, -w / 2 - o * 0.6), ro = at(s0 - o, w / 2 + o * 0.6), ao = at(s0 - o, 0), zd = z0 - o * 0.6;
+            triTo(P3(lo, zd), P3(ao, za + 0.08), P3(back, za + 0.08), shadeRgb(roofCol, 1.3), UP); // (plain, a shade up to read as the tiled roof round it)
+            triTo(P3(ao, za + 0.08), P3(ro, zd), P3(back, za + 0.08), shadeRgb(roofCol, 1.18), UP);
+            triTo(P3(lo, zd), P3(ao, za + 0.08), P3(back, za + 0.08), shadeRgb(roofCol, 0.6), [-UP[0], -1, 0]); // (the undersides)
+            triTo(P3(ao, za + 0.08), P3(ro, zd), P3(back, za + 0.08), shadeRgb(roofCol, 0.6), [0, -1, 0]);
+            triTo(P3(lft, z0), P3(lo, zd), P3(back, za + 0.08), shadeRgb(wallCol, 0.8), NSIDE); // (its cheeks, down onto the slope)
+            triTo(P3(rgt, z0), P3(ro, zd), P3(back, za + 0.08), shadeRgb(wallCol, 0.8), SIDE);
+          }
+        }
+        if (roofFeat.includes('shachi')) {
+          const hf = U.clamp(span * 0.13, 0.5, 1.4), gold = col(0xd4a838), w3p = (p) => w3(p[0], p[1], p[2]);
+          for (const [g, sg] of [[g0, 1], [g1, -1]]) {
+            const Pp = (k, z) => [g[0] + ax[0] * k * sg, g[1] + ax[1] * k * sg, top + z];
+            strut(geo, Pp(0.12 * hf, 0.05 * hf), Pp(0.05 * hf, 0.55 * hf), 0.14 * hf, 0.11 * hf, 6, gold);
+            strut(geo, Pp(0.05 * hf, 0.55 * hf), Pp(-0.12 * hf, 0.95 * hf), 0.11 * hf, 0.04 * hf, 6, gold);
+            strut(geo, Pp(0.12 * hf, 0.05 * hf), Pp(0.3 * hf, 0.1 * hf), 0.14 * hf, 0.07 * hf, 6, gold); // (the head)
+            for (const d of [[ax[1], 0, ax[0]], [-ax[1], 0, -ax[0]]]) { // (the tail fin, both faces)
+              triTo(w3p(Pp(-0.12 * hf, 0.95 * hf)), w3p(Pp(-0.32 * hf, 1.08 * hf)), w3p(Pp(-0.2 * hf, 0.82 * hf)), gold, d);
+              triTo(w3p(Pp(-0.12 * hf, 0.95 * hf)), w3p(Pp(-0.05 * hf, 1.12 * hf)), w3p(Pp(-0.2 * hf, 1.0 * hf)), gold, d);
+            }
+          }
+        }
+      }
       return top;
     }
     if (kind === 'hip' || kind === 'pyramid') {
@@ -5743,6 +5786,43 @@
     lathe(geo, c[0], c[1], [[Z(1.55), 0.4 * S], [Z(1.6), 0.44 * S], [Z(1.66), 0.4 * S], [Z(1.92), 0.08 * S], [Z(1.92), 0.001]], 6, dk, rot); // the cap
     lathe(geo, c[0], c[1], [[Z(1.92), 0.06 * S], [Z(2.02), 0.1 * S], [Z(2.12), 0.08 * S], [Z(2.2), 0.001]], 8, k); // the finial
   }
+  // A guardian dog (structure 'komainu', rural Japan phase 8): a stepped square pedestal and a
+  // seated lion-dog on it facing the building's front (the approach): haunches, a chest leaning
+  // up, straight front legs, a heavy mane round the head, a blunt muzzle, ears and a flame of a
+  // tail; its height to the top of the head. Its walls' colour is the stone.
+  function komainuGeo(geo, r, fp, z0, k, seed) {
+    const F = frameOf(fp), c = F.c, H = Math.max(0.8, r.height), S = H / 1.5;
+    const f = r.frontDir || [-F.v[0], -F.v[1]], sd = [-f[1], f[0]], rot = Math.atan2(f[1], f[0]) + Math.PI / 4, Q = Math.SQRT2;
+    const dk = shadeRgb(k, 0.82), lk = shadeRgb(k, 1.06), hole = col(0x26231f);
+    const P = (a, b, z) => [c[0] + (f[0] * a + sd[0] * b) * S, c[1] + (f[1] * a + sd[1] * b) * S, z];
+    const Z = (t) => z0 + t * S, zb = Z(0.55), D = (t) => zb + t * S;
+    const L = (a, rings, n, kk, rr) => { const p = P(a, 0, 0); lathe(geo, p[0], p[1], rings.map(([z, rad]) => [z, rad * S]), n, kk, rr); };
+    // the pedestal
+    L(0, [[z0 - 0.1, 0.32 * Q], [Z(0.12), 0.32 * Q], [Z(0.12), 0.26 * Q], [Z(0.48), 0.26 * Q], [Z(0.48), 0.3 * Q], [Z(0.55), 0.3 * Q], [Z(0.55), 0.001]], 4, dk, rot);
+    // the haunches and the chest leaning up from them
+    L(-0.1, [[zb, 0.19], [D(0.12), 0.23], [D(0.28), 0.2], [D(0.36), 0.08], [D(0.37), 0.001]], 8, k);
+    strut(geo, P(-0.08, 0, D(0.18)), P(0.07, 0, D(0.62)), 0.17 * S, 0.14 * S, 8, k);
+    // the front legs and paws
+    for (const s of [-1, 1]) {
+      strut(geo, P(0.18, s * 0.09, zb), P(0.1, s * 0.09, D(0.48)), 0.05 * S, 0.065 * S, 6, k);
+      const pw = P(0.2, s * 0.09, 0);
+      geo.box(pw[0], D(0.035), -pw[1], 0.06 * S, 0.035 * S, 0.05 * S, Math.atan2(-f[1], f[0]), lk);
+    }
+    // the mane, the head in front of it, the muzzle, the eyes and the ears
+    L(0.05, [[D(0.52), 0.001], [D(0.56), 0.2], [D(0.8), 0.21], [D(0.87), 0.12], [D(0.9), 0.001]], 8, dk);
+    L(0.13, [[D(0.6), 0.001], [D(0.62), 0.13], [D(0.78), 0.14], [D(0.87), 0.09], [D(0.9), 0.001]], 8, k);
+    strut(geo, P(0.2, 0, D(0.7)), P(0.3, 0, D(0.69)), 0.075 * S, 0.06 * S, 6, lk);
+    const ang = Math.atan2(-f[1], f[0]), open = (seed & 1) === 0; // (one of a pair open-mouthed, one closed)
+    { const m = P(0.29, 0, 0); geo.box(m[0], D(0.645), -m[1], 0.02 * S, (open ? 0.025 : 0.008) * S, 0.045 * S, ang, hole); }
+    for (const s of [-1, 1]) {
+      const e = P(0.262, s * 0.055, 0);
+      geo.box(e[0], D(0.79), -e[1], 0.008 * S, 0.016 * S, 0.02 * S, ang, hole);
+      strut(geo, P(0.08, s * 0.11, D(0.84)), P(0.06, s * 0.18, D(0.8)), 0.035 * S, 0.015 * S, 4, dk); // (small ears, hanging out to the side)
+    }
+    // the tail: a curl of flame up the back
+    strut(geo, P(-0.26, 0, D(0.12)), P(-0.31, 0, D(0.42)), 0.07 * S, 0.06 * S, 6, dk);
+    strut(geo, P(-0.31, 0, D(0.42)), P(-0.24, 0, D(0.6)), 0.06 * S, 0.015 * S, 6, dk);
+  }
   // A fire-watch ladder (structure 'fire-ladder', rural Japan phase 7: a hinomi-yagura): four steel
   // legs leaning in to a small platform with a rail, braced in X between girts, a ladder up its
   // front, a little pyramid hat over the platform with the alarm bell hung under it. Its walls'
@@ -6141,7 +6221,7 @@
   V3.roomPane = (id, k) => (roomPanes.get(id) || {})[k] || null;
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
-  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps', 'stone-lantern']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
+  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps', 'stone-lantern', 'komainu']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -6197,6 +6277,7 @@
       else if (r.structure === 'fire-ladder') fireLadderGeo(g2, r1, fp1, base, wallCol);
       else if (r.structure === 'stone-steps') stoneStepsGeo(g2, r1, fp1, base, wallCol);
       else if (r.structure === 'stone-lantern') stoneLanternGeo(g2, r1, fp1, base, wallCol);
+      else if (r.structure === 'komainu') komainuGeo(g2, r1, fp1, base, wallCol, (b.seed | 0) + Math.round(fp1[0][0] * 7));
       else lightTowerGeo(g2, wins, r1, fp1, base);
       if (s !== 1) {
         const P = g2.pos, K = g2.col, at = (i) => [c[0] + (P[i] - c[0]) * s, base + (P[i + 1] - base) * s, -c[1] + (P[i + 2] + c[1]) * s];
@@ -6360,7 +6441,9 @@
       roofPitch = shed ? 0.38 : type.roofPitch || 1; // (a minka's tall roof: type.roofPitch, rural Japan)
       roofCap = isHouse ? 4.6 : Infinity;
       const rr = shed && !/metal/.test(r.roofMaterial || '') ? Object.assign({}, r, { roofMaterial: 'standing-seam-metal' }) : r;
+      roofFeat = r.features && r.features.length ? r.features : null;
       peak = r.spire > 0 ? spireRoof(geo, r, roofPoly, top, roofCol) : B.flatRoof(r.roof) || body.length > 1 ? false : pitchedRoof(geo, rr, roofPoly, top, wallCol, roofCol);
+      roofFeat = null;
     } finally {
       roofCtx = null;
       roofPitch = 1;

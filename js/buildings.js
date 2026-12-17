@@ -1313,7 +1313,7 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall'], ['gusuku-wall', 'Curving gusuku castle wall'], ['arch-gate', 'Stone arched gate'], ['lighthouse', 'Lighthouse'], ['ferris-wheel', 'Ferris wheel'], ['yubatake', 'Hot-water field (timber troughs)'], ['fire-ladder', 'Fire-watch ladder with a bell'], ['stone-steps', 'Flight of stone steps (rising from the front)'], ['stone-lantern', 'Stone lantern']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall'], ['gusuku-wall', 'Curving gusuku castle wall'], ['arch-gate', 'Stone arched gate'], ['lighthouse', 'Lighthouse'], ['ferris-wheel', 'Ferris wheel'], ['yubatake', 'Hot-water field (timber troughs)'], ['fire-ladder', 'Fire-watch ladder with a bell'], ['stone-steps', 'Flight of stone steps (rising from the front)'], ['stone-lantern', 'Stone lantern'], ['komainu', 'Guardian dog on a pedestal']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
@@ -1343,6 +1343,8 @@
     else if (part.structure === 'stone-steps') o.height = U.clamp(part.floorHeight || 2, 0.3, 12);
     // a stone lantern (a shrine's or a garden's: tōrō), to the tip of its finial
     else if (part.structure === 'stone-lantern') o.height = U.clamp(part.floorHeight || 2, 0.8, 4);
+    // a guardian dog (komainu) on its pedestal, to the top of its head
+    else if (part.structure === 'komainu') o.height = U.clamp(part.floorHeight || 1.5, 0.8, 3);
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';
