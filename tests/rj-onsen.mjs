@@ -104,6 +104,13 @@ check('the wooden ryokan stand no more than four storeys or 15 m, a timber balco
 check('the public bathhouses have their curved gable over the door and steam rising off the roof', on.baths > 0 && on.gables >= on.baths * 0.8 && on.steamy === on.baths && on.plumes > 0, on);
 check('some bathhouses let steam off a gutter grate at their lot front', on.baths < 2 || (on.gutters || 0) >= 1, on);
 check('some souvenir shops steam buns out front', (on.shops || 0) < 3 || (on.buns || 0) >= 1, on);
+const lanes = await W(() => {
+  const want = MB.doc.list('roads.segments').filter((sg) => { const d = MB.roads.dims(sg), t = MB.roads.type(sg); if (d.lanes >= 4 || t.median || MB.zones.streetPack(sg.id) !== 'rj-onsen') return false; const zs = MB.doc.list('zones').filter((z) => z.segment === sg.id); return zs.length && zs.filter((z) => z.use === 'commercial').length * 2 > zs.length; }).map((sg) => sg.id);
+  const got = MB.view3d.stoneLanes();
+  return { want: want.length, got: got.length, same: want.every((id) => got.includes(id)) && got.every((id) => want.includes(id)), at: (() => { const sg = MB.doc.get('roads.segments', want[0]); if (!sg) return null; const p = MB.roads.geo(sg).poly, m = p[Math.floor(p.length / 2)], n = p[Math.floor(p.length / 2) + 1] || p[0]; return [m[0], m[1], n[0] - m[0], n[1] - m[1]]; })() };
+});
+console.log('stone lanes', JSON.stringify(lanes));
+check("the onsen town's shopping lanes are paved in stone, no paint", lanes.same, lanes);
 check('the tourist offices have a foot bath beside the door', on.infos > 0 && on.footBaths >= on.infos * 0.5, on);
 check('a tiled crown on some of the concrete ryokan and civic halls', on.slabs > 0 && on.crowns > 0, on);
 const river = await W(() => {
@@ -162,6 +169,13 @@ if (await focus('rjh-bathhouse', 26, -36, 20)) await shot('onsen-bathhouse.png')
     await sleep(900);
     await shot('onsen-bun-steamer.png');
   }
+}
+if (lanes.at) {
+  // a stone-paved shopping lane
+  await W(([x, y, tx, ty]) => MB.view3d.setCamera({ x, y, z: MB.terrain.groundAt(x, y) + 1.2, yaw: Math.atan2(tx, ty) * 180 / Math.PI, pitch: -12, dist: 9 }), lanes.at);
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(900);
+  await shot('onsen-stone-lane.png');
 }
 if (river.at) {
   const a = river.at;

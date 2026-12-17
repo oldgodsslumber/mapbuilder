@@ -1137,7 +1137,14 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   woven lid, a wisp of steam (view3d.js `bunSteamer`, `BUN_SHOPS`; `facadeRec.steam` entries with
   `bun: true`). The lanes leave half a metre between the wall and the roadway, so it is compact
   and hugs the wall. Test tests/rj-onsen.mjs; shot `onsen-bun-steamer`.
-- **Not done:** stone-paved lanes and buried cables in the core, the close level's animated steam.
+- Stone lanes (2026-12-17, no save version; a pack-id table in view3d.js, `STONE_LANES`): the
+  pack's narrow streets whose lots are mostly shops (the streets its gas lamps stand on) are
+  paved in grey stone over the whole roadway, in courses across it with joints along, a kerb
+  course of dressed stones at each edge, and no paint; a junction box stays the crossing streets'
+  own. `V3.stoneLanes()` lists them. The cables there were already buried: furniture.js polesOn
+  puts the pack's `shopLamps` (gas lamp posts) on those streets and no poles or wires. Test
+  tests/rj-onsen.mjs; shot `onsen-stone-lane`.
+- **Not done:** the close level's animated steam.
 
 **Phase 5b, Regional Roadside Town (save 98, 2026-12-17).** `rj-roadside`, filed Japan > Nationwide.
 - Types (23 own + 14 recycled): `rjr-new-house`, `rjr-show-house`, `rjr-siding-house`,

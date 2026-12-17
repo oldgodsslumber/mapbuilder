@@ -2126,13 +2126,32 @@
           geo.quad(P(a, WALK_SKIRT), P(a, 0.17), P(b, 0.17), P(b, WALK_SKIRT), walk);
         }
       }
+      // An onsen town's shopping lanes (STONE_LANES: the pack's narrow streets whose lots are mostly
+      // shops, where its gas lamps stand) are paved in grey stone setts over the whole roadway, laid
+      // in courses across it, no paint; junction boxes stay the crossing streets' own.
+      let stoneLane = null;
+      if (!lowDetail && d.lanes < 4 && !t.median && MB.zones && MB.zones.streetPack) {
+        const sl = STONE_LANES[MB.zones.streetPack(seg.id)], zs = sl ? D.list('zones').filter((z) => z.segment === seg.id) : [];
+        if (zs.length && zs.filter((z) => z.use === 'commercial').length * 2 > zs.length) stoneLane = sl;
+      }
+      if (stoneLane) {
+        const kp = keep(0, false), stone = col(stoneLane.k), jk = col(stoneLane.joint);
+        strip(geo, pf, KO(-1), KO(1), lift + 0.006, stone, kp);
+        joints(geo, pf, KO(-1), KO(1), lift + 0.009, 0.55, 0.035, jk, kp); // the courses across
+        for (let o = -d.roadway / 2 + 0.9; o < d.roadway / 2 - 0.3; o += 0.9) strip(geo, pf, o - 0.015, o + 0.015, lift + 0.009, jk, kp); // and the joints along
+        strip(geo, pf, KO(-1), KO(-1, -0.25), lift + 0.01, col(stoneLane.edge), kp); // a kerb course of long dressed stones each side
+        strip(geo, pf, KO(1, -0.25), KO(1), lift + 0.01, col(stoneLane.edge), kp);
+        stoneRec.add(seg.id);
+      } else stoneRec.delete(seg.id);
       // Painted lines, the same ones the 2D map shows.
       const dashed = (off, every) => {
         const k = keep(off, true);
         return (a, b) => (every ? Math.floor(a.s / 4) % 3 === 0 : Math.floor(a.s / 4) % 3 !== 2) && k(a, b);
       };
       const lw = t.laneWidth, pz = lift + 0.02, sh = d.shift || 0;
-      if (t.oneWay) {
+      if (stoneLane) {
+        // (no paint on the stone)
+      } else if (t.oneWay) {
         for (let i = 1; i < d.lanes; i++) {
           const o = sh + (-d.lanes / 2 + i) * lw;
           strip(geo, pf, o - 0.08, o + 0.08, pz, white, dashed(o, true));
@@ -2204,7 +2223,7 @@
         }
       }
       // a solid edge line between the lanes and the shoulder; it breaks where a ramp runs in
-      if (t.shoulder > 0) {
+      if (t.shoulder > 0 && !stoneLane) {
         for (const sgn of [1, -1]) {
           const o = sh + sgn * d.travel / 2;
           strip(geo, pf, tp ? (f) => o + sgn * f.dr - 0.07 : o - 0.07, tp ? (f) => o + sgn * f.dr + 0.07 : o + 0.07, pz, white, keep(o, false));
@@ -10247,6 +10266,10 @@
     }
   }
   // the regional packs whose streets carry a water channel in the shoulder (roads: CHANNEL_PACKS)
+  // the regional packs whose shopping lanes are paved in stone setts (roads: stoneLane), and the
+  // segments drawn so, for V3.stoneLanes
+  const STONE_LANES = { 'rj-onsen': { k: 0x8c8880, joint: 0x5f5c57, edge: 0x9e9a92 } }, stoneRec = new Set();
+  V3.stoneLanes = () => [...stoneRec];
   // the types whose upper floor oversails the street on beam ends (dashi-bari), metres out
   const OVERHANG = { 'rjo-post-inn': 0.45 };
   const channelRec = new Map(); // (segment id -> {side, slabs, pack}: the channels drawn, for V3.channels)
