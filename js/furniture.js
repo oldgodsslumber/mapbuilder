@@ -277,6 +277,7 @@
   // ---- industrial yards ---------------------------------------------------------------------
 
   const SALT_DOMES = new Set(['rjy-road-depot']); // (a road depot's salt dome out back)
+  const SILO_BARNS = new Set(['rjy-dairy-barn']); // (a Hokkaido dairy barn's round silo)
   const NET_SHEDS = new Set(['rjp-net-shed']); // (nets drying on racks in front: a fishing port's net sheds)
   // A warehouse or works stands back behind a paved truck court (buildings.js leaves the room):
   // the court runs the width of the lot, with a lane down one side to the back, a gateway to
@@ -553,6 +554,15 @@
         prop('saltdome', (be.u0 + be.u1) / 2 + (laneLo ? 1 : -1) * 0.8, bv0 + D / 2 + 0.1, true, D, D, D * 0.62, any(['#d8d4c8', '#c8ccc8', '#b8c0c4']));
         out.props[out.props.length - 1].door = laneLo ? -1 : 1;
       }
+    }
+    // a Hokkaido dairy barn's round silo beside it (SILO_BARNS, a type-id set: no migration), on the
+    // side away from the lane, toward the front: concrete staves under a steel dome
+    if (SILO_BARNS.has(b.buildingType)) {
+      // (else behind the barn, at its end away from the lane, where the lot runs on far enough)
+      const gap = laneLo ? gapHi : gapLo, D = Math.min(5, gap - 1.4), H = 11 + rng() * 4, k = any(['#d8d4cc', '#c8c4ba', '#a8483a']);
+      const Db = Math.min(5, le.v1 - 1.4 - (be.v1 + 0.6), be.u1 - be.u0 - 1);
+      if (D >= 3.4 && be.v1 - be.v0 > D + 1) prop('farmsilo', laneLo ? be.u1 + 0.5 + D / 2 : be.u0 - 0.5 - D / 2, be.v0 + D / 2 + 1.2, true, D, D, H, k);
+      else if (Db >= 3.4) prop('farmsilo', laneLo ? be.u1 - 0.5 - Db / 2 : be.u0 + 0.5 + Db / 2, be.v1 + 0.6 + Db / 2, true, Db, Db, H, k);
     }
     // floodlights at the front corners of the court, and one at the back of the lane
     if (farm) {
@@ -1092,7 +1102,7 @@
     if (y.pier) out.push({ kind: 'pier', polygon: y.pier.polygon });
     for (const t of y.trailers) out.push({ kind: 'trailer', polygon: box(t.u - 1.3, t.u + 1.3, y.wall.v - 0.5 - t.len, y.wall.v - 0.5) });
     for (const o of y.props) {
-      if (o.t === 'tank' || o.t === 'saltdome') {
+      if (o.t === 'tank' || o.t === 'saltdome' || o.t === 'farmsilo') {
         const r = o.len / 2, ring = [];
         for (let i = 0; i < 14; i++) ring.push(y.world(o.u + Math.cos((i / 14) * 2 * Math.PI) * r, o.v + Math.sin((i / 14) * 2 * Math.PI) * r));
         out.push({ kind: 'prop', color: o.color, polygon: ring });

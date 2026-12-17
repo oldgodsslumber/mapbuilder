@@ -981,9 +981,12 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   and grit dome out back behind the plough sheds, 5 to 12 m across as the lot allows: a low
   concrete ring wall, a shingled dome rising to a point, a gabled entrance toward the lane (yard
   prop `saltdome`, on the 2D map as a circle). Shot `snow-salt-dome`.
+- Round silo (the same night): a Hokkaido dairy barn (furniture.js `SILO_BARNS`) gets a round
+  silo, 11 to 15 m tall, concrete or brick-red staves in hoops under a steel dome with a vent, its
+  door chute and ladder toward the barn: beside the barn on the side away from the lane where it
+  fits, else behind it (yard prop `farmsilo`). Shot `snow-silo`.
 - **Not done:** snow sheds on mountain roads (built later as the road type `jp-snowshed`, save 102, see phase 8), snow fences, snow banks, `type.orient` (the
-  gassho gables facing north-south whatever the street), the
-  Hokkaido round silo, a covered `snowStair` (the open stair stands in).
+  gassho gables facing north-south whatever the street), a covered `snowStair` (the open stair stands in).
 
 **Phase 4, Fishing Port Towns (save 96, 2026-12-17).** `rj-port`, filed Japan > Nationwide.
 - Types (23 own + 10 recycled): `rjp-net-owner`, `rjp-hill-house` (foundation 1.2 on the slope),

@@ -158,6 +158,21 @@ const domes = await W(() => {
   return o;
 });
 console.log('domes', JSON.stringify(domes));
+const silos = await W(() => {
+  const o = { barns: 0, silos: 0, bad: 0, at: null };
+  for (const b of MB.doc.list('buildings')) if (b.buildingType === 'rjy-dairy-barn') {
+    o.barns++;
+    const y = MB.furniture.yard(b), d = y && y.props.find((p) => p.t === 'farmsilo');
+    if (!d) continue;
+    o.silos++;
+    const lot = MB.doc.get('lots', b.lot), fp = b.resolved.footprint, r = d.len / 2 + 0.5;
+    for (let i = 0; i < 16; i++) { const p = y.world(d.u + Math.cos(i / 16 * 6.283) * r, d.v + Math.sin(i / 16 * 6.283) * r); if (!MB.geom.pointInPoly(lot.polygon, p[0], p[1]) || MB.geom.pointInPoly(fp, p[0], p[1])) { o.bad++; break; } }
+    if (!o.at) o.at = [...y.world(d.u, d.v), b.resolved.frontDir];
+  }
+  return o;
+});
+console.log('silos', JSON.stringify(silos));
+check('round silos beside most dairy barns, inside the lot and clear of the barn', silos.barns === 0 || (silos.silos >= silos.barns * 0.5 && silos.bad === 0), silos);
 check("the road depots keep a salt dome out back, inside the lot and clear of the sheds", domes.depots === 0 || (domes.domes > 0 && domes.outLot === 0), domes);
 check('car shelters built for the snow over some Hokkaido and steep-roof houses\' pads', shel.houses === 0 || shel.shelters > 0, shel);
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 30 && clashOk(clash), clashBad(clash));
@@ -193,6 +208,13 @@ if (domes.at) {
   for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
   await sleep(900);
   await shot('snow-salt-dome.png');
+}
+if (silos.at) {
+  const a = silos.at;
+  await W((a) => MB.view3d.lookAt(a[0], a[1], 36, Math.atan2(-a[2][0], -a[2][1]) * 180 / Math.PI + 30, -12), a);
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(900);
+  await shot('snow-silo.png');
 }
 if (await focus('rjy-gangi-block', 24, -18, -35)) await shot('snow-gangi-block.png');
 if (await focus('rjy-resort-condo', 90, -20, 20)) await shot('snow-condo.png');

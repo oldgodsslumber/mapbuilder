@@ -14515,6 +14515,21 @@
       geo.box(p[0], g + (za + zb) / 2, -p[1], hw, (zb - za) / 2, hl, angV, kk);
     };
     const glass = col(0x22282e), dark = col(0x1e1f21);
+    if (o.t === 'farmsilo') {
+      // a round silo: concrete (or brick-red) staves in hoops, a steel dome cap with a little vent,
+      // the chute of doors up the side toward the barn with its ladder
+      const r = o.len / 2, H = o.h, N = 16, cap = col(0x8a9094), band = shadeRgb(k, 0.82);
+      cyl(geo, c[0], c[1], g, g + H, r, N, k, shadeRgb(k, 0.9));
+      for (let z = g + 1.2; z < g + H - 0.4; z += 1.6) cyl(geo, c[0], c[1], z, z + 0.08, r + 0.03, N, band, band); // the hoops
+      const P = (i, j) => { const a = (i / N) * Math.PI * 2, t = j / 4, rr = (r + 0.12) * Math.cos((t * Math.PI) / 2), z = g + H + r * 0.55 * Math.sin((t * Math.PI) / 2); return w3(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, z); };
+      for (let j = 0; j < 4; j++) for (let i = 0; i < N; i++) { geo.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), shadeRgb(cap, 0.94 + 0.08 * (i % 2))); geo.quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j), cap); }
+      cyl(geo, c[0], c[1], g + H + r * 0.55 - 0.05, g + H + r * 0.55 + 0.45, 0.3, 8, cap, shadeRgb(cap, 0.8)); // the vent
+      const beside = o.u < y.wall.u0 || o.u > y.wall.u1, sd = o.u < (y.wall.u0 + y.wall.u1) / 2 ? 1 : -1, ch = beside ? y.world(o.u + sd * (r + 0.18), o.v) : y.world(o.u, o.v - r - 0.18); // (toward the barn: beside it, or in front if behind it)
+      geo.box(ch[0], g + H / 2, -ch[1], beside ? 0.2 : 0.45, H / 2 - 0.2, beside ? 0.45 : 0.2, angV, shadeRgb(k, 0.7)); // the door chute
+      const ld = beside ? y.world(o.u + sd * (r + 0.42), o.v) : y.world(o.u, o.v - r - 0.42);
+      geo.box(ld[0], g + H / 2, -ld[1], beside ? 0.03 : 0.25, H / 2 - 0.3, beside ? 0.25 : 0.03, angV, col(0x55585c)); // its ladder
+      return;
+    }
     if (o.t === 'saltdome') {
       // a salt and grit dome: a pad, a low concrete ring wall, a shingled dome rising to a point,
       // and a gabled entrance on the lane's side with its dark doorway
