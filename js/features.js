@@ -214,6 +214,8 @@
     { id: 'trail', name: 'Dirt trail', width: 1.5, surface: 'dirt', color: '#c9b48a', dashed: true, carves: false },
     { id: 'walkway', name: 'Paved walkway', width: 2.5, surface: 'concrete', color: '#b9bcc2', carves: true },
     { id: 'promenade', name: 'Promenade', width: 5, surface: 'cobblestone', color: '#a59f96', carves: true },
+    // (rural Japan's port towns and onsen slopes: concrete steps up the hill, a handrail down the middle; view3d.js stairLane)
+    { id: 'stair-lane', name: 'Stair lane (concrete steps)', width: 2.2, surface: 'concrete', color: '#a8aab0', carves: true, stairs: true },
   ];
   Pa.type = (f) => Pa.TYPES.find((t) => t.id === ((f && f.pathType) || 'trail')) || Pa.TYPES[0];
   Pa.width = (f) => (f && f.width) || Pa.type(f).width;

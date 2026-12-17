@@ -1061,7 +1061,14 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   inside the house's width: a lean-to of corrugated sheet from the ground floor's head down to the
   sea end, timber posts every 2 m down both sides standing in the water, cedar boards down the
   sides to a metre over the water, open to the sea (view3d.js `funayaShed`). Shots `port-funaya*`.
-- **Not done:** `jp-stair-lane` (stepped lanes up the hill).
+- Stair lanes (2026-12-17, no save version): footpath type `stair-lane` (features.js
+  `Pa.TYPES`, 2.2 m, concrete, lots keep clear of it): view3d.js `stairLane` steps it up the
+  ground, each tread running on until the ground has risen about 0.14 m (0.3-1.5 m, broken at the
+  lane's corners), its top at the ground's highest along its run plus 6 cm and its block running
+  down into the bank, runs within 3 cm made one level landing, a darker nosing at each step, a
+  steel handrail down the middle on posts every 2 m (`V3.stairsOf(f)` for the tests). Test
+  tests/rj-stairlane.mjs; shots `rj-stairlane*`. Not done: lots facing a stair lane as a street
+  (they only keep clear of it).
 
 **Phase 5, Onsen Towns (save 97, 2026-12-17).** `rj-onsen`, filed Japan > Nationwide. Prefix
 `rjh-` (h for hot spring).

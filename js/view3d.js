@@ -434,6 +434,73 @@
     for (let u = ru0 + 0.3; u < ru1 - 0.1; u += 0.6) { const q0 = y.world(u, s.v0), q1 = y.world(u, rv1); beam(geo, [q0[0], q0[1], zHi + t + 0.02], [q1[0], q1[1], zr1 + t + 0.02], 0.03, 0.025, shadeRgb(roofK, 0.9)); }
     V3.stats.funayaSheds = (V3.stats.funayaSheds || 0) + 1;
   }
+  // A stair lane (footpath type 'stair-lane', features.js): concrete treads up the ground, each
+  // leg's run set for a riser of about 0.15 m (0.3-1.5 m), each tread's top at the ground's height at its
+  // uphill end (so the bank never shows through) and its block running down into the bank; where
+  // the ground is near level, a landing of one slab; a steel handrail down the middle on posts
+  // every 2 m. V3.stats.stairTreads counts the treads (the tests).
+  function stairTops(f, cum, len) {
+    const at = (s) => { const p = G.polyAt(f.points, cum, Math.max(0, Math.min(len, s))); return [p.x, p.y]; };
+    const gz = (s) => { const p = at(s); return Math.max(meshGroundAt(p[0], p[1]), Tn.groundAt(p[0], p[1])); };
+    // each tread runs on until the ground has risen (or fallen) about 0.14 m: 0.3 m at the
+    // shortest, 1.5 m at the longest, broken at the lane's corners
+    const bs = [0];
+    for (let k = 0; k + 1 < cum.length; k++) {
+      const end = cum[k + 1];
+      if (end - cum[k] < 0.05) continue;
+      let s0 = cum[k];
+      while (end - s0 > 0.45) {
+        const z0 = gz(s0);
+        let s1 = s0 + 0.3;
+        while (s1 + 0.1 <= Math.min(end, s0 + 1.5) && Math.abs(gz(s1) - z0) < 0.14) s1 += 0.1;
+        if (end - s1 < 0.3) s1 = end;
+        bs.push(s1);
+        s0 = s1;
+      }
+      if (bs[bs.length - 1] < end - 0.01) { if (end - bs[bs.length - 1] < 0.15 && bs.length > 1) bs[bs.length - 1] = end; else bs.push(end); }
+    }
+    const n = bs.length - 1, tops = [];
+    for (let i = 0; i < n; i++) {
+      const s0 = bs[i], s1 = bs[i + 1];
+      tops.push(Math.max(gz(s0), gz(s1), gz((s0 + s1) / 2)) + 0.06);
+    }
+    // a run of treads within 3 cm of each other is one level landing
+    for (let i = 0; i < n; ) {
+      let j = i;
+      while (j + 1 < n && Math.abs(tops[j + 1] - tops[i]) < 0.03) j++;
+      const zl = Math.max(...tops.slice(i, j + 1));
+      for (let k = i; k <= j; k++) tops[k] = zl;
+      i = j + 1;
+    }
+    return { n, bs, tops, at, gz };
+  }
+  // (the tests) a stair lane's treads: [{s, run, top, ground: [at its two ends]}]
+  V3.stairsOf = function (f) {
+    const cum = G.cum(f.points), len = cum[cum.length - 1], T0 = stairTops(f, cum, len);
+    return T0.tops.map((z, i) => ({ s: T0.bs[i], run: T0.bs[i + 1] - T0.bs[i], top: z, ground: [T0.gz(T0.bs[i]), T0.gz(T0.bs[i + 1])] }));
+  };
+  function stairLane(geo, f, cum, len, half, pc) {
+    const { n, bs, tops, at, gz } = stairTops(f, cum, len), rail = col(0xb8bcc2), edge = shadeRgb(pc, 0.86);
+    for (let i = 0; i < n; i++) {
+      const s0 = bs[i], s1 = bs[i + 1], a = at(s0), b = at(s1), c = at((s0 + s1) / 2);
+      const ang = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])), lo = Math.min(gz(s0), gz(s1)) - 0.35, z = tops[i];
+      geo.box(c[0], (z + lo) / 2, -c[1], half, (z - lo) / 2, (s1 - s0) / 2 + 0.005, ang, i % 2 ? pc : shadeRgb(pc, 0.97));
+      // a darker nosing along each tread's front edge where it steps up from the one below
+      if (i > 0 && tops[i] > tops[i - 1] + 0.03) geo.box(a[0], z - 0.015, -a[1], half - 0.02, 0.018, 0.03, ang, edge);
+      else if (i > 0 && tops[i] < tops[i - 1] - 0.03) geo.box(a[0], tops[i - 1] - 0.015, -a[1], half - 0.02, 0.018, 0.03, ang, edge);
+    }
+    V3.stats.stairTreads = (V3.stats.stairTreads || 0) + n;
+    // the handrail: posts every 2 m down the middle, a pipe from post top to post top
+    const zAt = (s) => { let i = 0; while (i + 1 < n && bs[i + 1] <= s) i++; return tops[i]; };
+    const posts = [];
+    for (let s = 0.4; s <= len - 0.39; s += Math.max(1.6, (len - 0.8) / Math.max(1, Math.round((len - 0.8) / 2)))) posts.push(s);
+    if (posts.length < 2 && len > 1) posts.splice(0, posts.length, 0.4, len - 0.4);
+    for (const s of posts) { const p = at(s), z = zAt(s); geo.box(p[0], z + 0.45, -p[1], 0.025, 0.45, 0.025, 0, rail); }
+    for (let i = 0; i + 1 < posts.length; i++) {
+      const p = at(posts[i]), q = at(posts[i + 1]);
+      beam(geo, [p[0], p[1], zAt(posts[i]) + 0.88], [q[0], q[1], zAt(posts[i + 1]) + 0.88], 0.05, 0.05, rail);
+    }
+  }
   function frameSheet(geo, world, u0, u1, v0, v1, k, lift) {
     const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nv = Math.max(1, Math.ceil((v1 - v0) / 3));
     const Pt = (pu, pv) => {
@@ -2332,6 +2399,7 @@
         return { x: p.x, y: p.y, z: Tn.groundAt(p.x, p.y), s };
       });
       const half = MB.paths.width(f) / 2, top = 0.07 + (n++ % 5) * 0.004, pc = col(SURF[MB.paths.type(f).surface] || SURF.concrete), pfr = frames(prof);
+      if (MB.paths.type(f).stairs) { stairLane(geo, f, cum, len, half, pc); continue; }
       strip(geo, pfr, -half, half, top, pc);
       // its edges and ends, down into the ground
       side(geo, pfr, -half, WALK_SKIRT * 0.6, top, pc);
