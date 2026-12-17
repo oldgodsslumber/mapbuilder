@@ -454,6 +454,55 @@
       }
     }
   }
+  // a thatched roof (view3d.js pitchedRoof, roofMaterial 'kayabuki'; its faces as built, eave, high,
+  // high, eave): along the ridge a thick bundle of thatch with timber cross-pieces saddled over it
+  // every metre or so (umanori) and a board at each end; dark moss in patches on the slopes facing
+  // away from the sun (north, +y). (The combed straw is the far sheet's paint: ribs read as planks.)
+  function kaya(m, o) {
+    const k = o.col, ridgeK = shade(k, 0.72), wood = lin(0x4a3a2a), moss = lin(0x4a5a2e);
+    const zs = o.faces.flatMap((f) => f.map((q) => q[2])), zMax = Math.max(...zs);
+    const done = new Set();
+    let mi = 0;
+    for (const [A, B, C, D] of o.faces) {
+      const e = sub(D, A), W = Math.hypot(e[0], e[1], e[2]);
+      if (W < 0.6) continue;
+      const eu = e.map((v) => v / W);
+      let nf = unit(cross(e, sub(B, A)));
+      if (nf[2] < 0) nf = neg(nf);
+      let sv = unit(cross(nf, eu));
+      if (dot(sv, sub(B, A)) < 0) sv = neg(sv);
+      const h = dot(sub(B, A), sv), bu = dot(sub(B, A), eu), cu = dot(sub(C, A), eu);
+      if (h < 0.5 || nf[2] < 0.2) continue;
+      const at = (u, v, lift) => add(add(add(A, eu, u), sv, v), nf, lift);
+      // moss on a slope facing north
+      if (nf[1] > 0.25) for (let j = 0; j < 5; j++) {
+        const u = 0.6 + hash(o.x + j, o.y, (o.seed || 0) + mi) * Math.max(0.1, W - 1.2), v = 0.4 + hash(o.y + j, o.x, (o.seed || 0) + mi + 7) * h * 0.6;
+        // (a patch is a few small clumps round its middle, not one square)
+        for (let q = 0; q < 4; q++) {
+          const r1 = 0.18 + hash(j, mi + q, 3) * 0.3, du = (hash(q, j, mi) - 0.5) * 0.9, dv = (hash(j, q, mi + 5) - 0.5) * 0.6;
+          obox(m, at(u + du, v + dv, 0.04 + q * 0.004), eu, r1, sv, r1 * (0.5 + hash(q, mi, 11) * 0.4), nf, 0.02, shade(moss, 0.85 + hash(j + q, mi, 9) * 0.3));
+        }
+        mi++;
+      }
+      // the ridge along the top edge
+      const L = Math.hypot(C[0] - B[0], C[1] - B[1]);
+      const key = [Math.round((B[0] + C[0]) * 5), Math.round((B[1] + C[1]) * 5)].join(':');
+      if (L > 0.5 && Math.abs(B[2] - zMax) < 0.08 && Math.abs(C[2] - zMax) < 0.08 && !done.has(key)) {
+        done.add(key);
+        const ax = unit([C[0] - B[0], C[1] - B[1], 0]), ac = [-ax[1], ax[0], 0], mid = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2, zMax], tan = Math.hypot(nf[0], nf[1]) / nf[2];
+        obox(m, add(mid, UP, 0.18), ax, L / 2 + 0.2, ac, 0.42, UP, 0.24, ridgeK); // the bundle
+        obox(m, add(mid, UP, 0.44), ax, L / 2 + 0.18, ac, 0.2, UP, 0.06, shade(ridgeK, 0.85)); // its bound top
+        const n = Math.max(2, Math.round(L / 1.1));
+        for (let i = 0; i <= n; i++) {
+          const c = add(mid, ax, -L / 2 + (L * i) / n);
+          // a cross-piece: two timbers crossed in an X over the bundle, their ends standing up past it
+          // (its low end let into the thatch at this slope: tan of the face's pitch)
+          for (const s of [-1, 1]) bar(m, add(add(c, ac, -0.55 * s), UP, -0.55 * tan + 0.04), add(add(c, ac, 0.3 * s), UP, 0.8), [ax[0], ax[1], 0], 0.09, 0.09, wood);
+        }
+        for (const s of [-1, 1]) obox(m, add(add(mid, ax, s * (L / 2 + 0.22)), UP, 0.25), ax, 0.04, ac, 0.46, UP, 0.3, wood); // the end board
+      }
+    }
+  }
   // a torii's fittings (view3d.js toriiGeo; its frame c, u, sizes as built): the wedges through the
   // nuki outside each pillar, black rings where the pillars meet the shimaki, the framed tablet
   // between nuki and shimaki, copper caps on the kasagi's swept-up ends
@@ -958,7 +1007,7 @@
     }
   }
 
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation };
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
   const FINE = { lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come

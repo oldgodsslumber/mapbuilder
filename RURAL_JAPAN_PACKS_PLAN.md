@@ -887,7 +887,7 @@ section 1). Save versions follow whatever is current when building (80 today).
 7. **Landmarks** (built as save 100, see As built; planned as save 92): castle keep, village shrine, gassho house, hot-water field, fire
    lookout, wooden station, breakwater lighthouse; `ruralJapanLandmarks` with a migration.
    tests/rj-landmarks.mjs (placed, facing right; the shrine snaps to a footpath up its steps).
-8. **Better GFX pass**: close versions of everything in the Better GFX list; new close tree
+8. **Better GFX pass** (first part built as save 101, see As built): close versions of everything in the Better GFX list; new close tree
    models (sugi, bamboo, weeping forms, persimmon); close shots `gfx-rj-*`. tests/rj-close.mjs.
 
 Each phase also: a row in tests/README.md, `?v=` bump on every script tag, WORLD_FORMAT_V1.md
@@ -1085,6 +1085,25 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   huts: close level); the shrine snapping to a footpath up its steps (`B.archSpot`); tetrapods
   round the breakwater (the port pack's props are placed by the town, not by a design); the gassho
   house's fire pond and kura; the rice terraces viewpoint.
+
+**Phase 8, Better GFX, first part (save 101, 2026-12-17).** Test tests/rj-close.mjs; shots
+`gfx-rj-*`.
+- Thatch (`kayabuki`) close up (close-city.js `kaya`, from the roof faces view3d already gathers
+  for kawara): the ridge as a thick bundle with a bound top, timber cross-pieces in an X every metre
+  or so (their low ends let into the thatch at the face's pitch), an end board at each end; moss in
+  clumps on north-facing slopes. Ribs down the slopes were tried and dropped: they read as planks.
+- The diesel railcar close up (close-props.js car, `o.diesel`): exhaust stack with a flared cap and
+  soot, radiator housing with two fans under round grilles, one air conditioner in the middle (the
+  two at the quarter points stood on the stack and the radiator), the engine block with its fins,
+  sump and pipes, the fuel tank with its filler and gauge (no boxes of electrical gear).
+- `biome.transit.canopy`: the platform canopies' colour (else the line's). The rural packs' is a
+  painted grey-green steel `#5e6b62`, and their platform benches take it too (they were the default
+  line's purple). Migration 100.
+- **Still to do from the Better GFX list:** tin over thatch, kura, machiya lattice in relief,
+  paddies and rice tufts, gangi, snow base and snow stops, the snow shed, onsen balconies and gas
+  lamps, port tetrapods and nets, the station's canopy brackets and benches, the landmarks' close
+  versions (keep, shrine lanterns and dogs, gassho gable boards, hot-water troughs, ladder, the
+  lighthouse gallery).
 
 ## Not in this plan
 

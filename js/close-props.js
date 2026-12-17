@@ -507,7 +507,18 @@
     }
     // the floor's edge, the underframe and its equipment boxes, the bogies
     if (!o.mono) rbox(m, P(0, 0, 0.98), T, hl - 0.3, N, W - 0.15, UP, 0.1, 0.02, dark);
-    if (!o.mono) for (const s of [-1, 1]) for (let u = -hl + 5.0; u < hl - 5.2; u += 2.3) {
+    if (o.diesel) {
+      // a diesel railcar (view3d TRANSIT_CARS 'jp-dmu'): the engine block between the bogies, its
+      // sump and the cooling pipes along it, the fuel tank with its filler and gauge, no boxes of gear
+      rbox(m, P(-1.5, 0, 0.62), T, 2.4, N, W * 0.62, UP, 0.32, 0.06, dark);
+      for (let j = -3; j <= 3; j++) rbox(m, P(-1.5 + j * 0.62, W * 0.62 + 0.01, 0.66), T, 0.04, N, 0.012, UP, 0.24, 0.01, shade(dark, 1.4)); // its cooling fins
+      rbox(m, P(-1.5, 0, 0.24), T, 1.4, N, W * 0.4, UP, 0.08, 0.04, shade(dark, 0.8)); // the sump
+      for (const s of [-1, 1]) tube(m, P(-3.9, s * W * 0.5, 0.82), P(0.9, s * W * 0.5, 0.82), 0.04, 6, steel); // pipes
+      rbox(m, P(2.6, 0.3, 0.66), T, 1.1, N, W * 0.5, UP, 0.28, 0.12, shade(dark, 1.4)); // the fuel tank
+      revolve(m, P(2.0, 0.3 + W * 0.5, 0.86), N, [[0, 0.07], [0.06, 0.07], [0.06, 0.001]], 10, steel); // its filler cap
+      disc(m, add(P(3.0, 0.3, 0.7), N, W * 0.5 + 0.005), N, 0.06, 10, lin(0xe8e6e0)); // its gauge
+    }
+    if (!o.mono && !o.diesel) for (const s of [-1, 1]) for (let u = -hl + 5.0; u < hl - 5.2; u += 2.3) {
       const h = 0.18 + hash(o.x + u, s, 4) * 0.2, w = 0.7 + hash(u, o.y, 5) * 0.6;
       rbox(m, P(u + w / 2, s * (W - 0.55), 0.88 - h), T, w / 2, N, 0.32, UP, h, 0.03, shade(dark, 0.9 + hash(u, s, 6) * 0.3));
       for (let j = 0; j < 4; j++) rbox(m, P(u + w / 2, s * (W - 0.22), 0.88 - h * 0.5 + (j - 1.5) * h * 0.35), T, w / 2 - 0.08, N, 0.004, UP, h * 0.05, 0, rubber); // its louvres
@@ -581,7 +592,23 @@
       rbox(m, P(u + sg * 0.3, 0, 0.88), T, 0.3, N, 0.12, UP, 0.1, 0.03, steel); // the coupler
     }
     // the roof: air conditioners with their grilles, a walkway, the pantograph, a trolley pole
-    if (!o.clerestory) for (const a of [-L * 0.27, L * 0.27]) {
+    if (o.diesel) {
+      // the diesel's roof: the exhaust stack near the -t end (a pipe with a flared cap, soot round its
+      // foot), the radiator housing near the +t end with two fans under round grilles
+      const sx = -hl + 3.2;
+      tube(m, P(sx, 0.5, H - 0.2), P(sx, 0.5, H + 0.52), 0.13, 12, dark);
+      revolve(m, P(sx, 0.5, H + 0.52), UP, [[0, 0.13], [0.06, 0.17], [0.07, 0.001]], 12, shade(dark, 0.7)); // the cap
+      rbox(m, P(sx + 0.5, 0.5, H - 0.1), T, 0.9, N, 0.4, UP, 0.02, 0.01, lin(0x2e2a26)); // soot
+      const rx = hl - 4.2;
+      rbox(m, P(rx, 0, H + 0.02), T, 0.92, N, W * 0.56, UP, 0.25, 0.05, shade(roof, 0.8));
+      for (const b of [-0.45, 0.45]) {
+        disc(m, P(rx + b, 0, H + 0.28), UP, 0.34, 16, lin(0x1e2022));
+        for (const R of [0.12, 0.22, 0.32]) ring(m, P(rx + b, 0, H + 0.285), UP, R, 0.01, 16, lin(0x8a8e92));
+        for (let j = 0; j < 4; j++) { const t = (j / 4) * Math.PI; tube(m, add(P(rx + b, 0, H + 0.29), add(T.map((x) => x * Math.cos(t)), N.map((x) => x * Math.sin(t))), -0.33), add(P(rx + b, 0, H + 0.29), add(T.map((x) => x * Math.cos(t)), N.map((x) => x * Math.sin(t))), 0.33), 0.008, 4, lin(0x8a8e92)); }
+      }
+      rbox(m, P(0, 0, H - 0.0), T, 1.4, N, Math.min(0.85, W - 0.4), UP, 0.17, 0.06, lin(0xd0d2d4)); // one air conditioner in the middle
+    }
+    if (!o.clerestory && !o.diesel) for (const a of [-L * 0.27, L * 0.27]) {
       if (o.panto && Math.abs(a) < 2) continue;
       rbox(m, P(a, 0, H - 0.0), T, Math.min(1.6, L * 0.1), N, Math.min(0.85, W - 0.4), UP, 0.17, 0.06, lin(0xd0d2d4));
       for (const b of [-0.7, 0.7]) if (Math.min(1.6, L * 0.1) > 0.9) {

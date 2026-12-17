@@ -1,0 +1,94 @@
+// Rural Japan's close level (RURAL_JAPAN_PACKS_PLAN.md phase 8, js/close-city.js kaya,
+// js/close-props.js car): with Better GFX on, near the camera, a thatched roof gets its ridge bundle
+// with timber cross-pieces and end boards and moss on the north
+// slopes (no ribs: they read as planks); the local line's diesel railcar its exhaust stack, radiator fans, engine and fuel tank
+// (and no air conditioners standing on them). Shots gfx-rj-*.
+import { boot } from './harness.mjs';
+const t = await boot('rj-close');
+const { page, open, shot, check } = t;
+const W = (fn, arg) => page.evaluate(fn, arg);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const settle = async () => { for (let i = 0; i < 100; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending() && (!MB.closeup.on || MB.closeup.ready()))) break; } await sleep(700); };
+await open();
+await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+
+// a satoyama street of old farmhouses, the gassho house on open ground, the local line beside them
+const setup = await W(() => {
+  const w = MB.doc.newWorld('rj-close');
+  w.meta.baseBiome = 'rj-satoyama';
+  w.meta.driveSide = 'left';
+  MB.doc.load(w);
+  const D = MB.doc, R = MB.roads, B = MB.buildings;
+  D.transact('map', () => {
+    R.addRoad({ kind: 'free', x: -140, y: 300 }, { kind: 'free', x: 140, y: 300 }, null, 'jp-street');
+  });
+  const seg = D.list('roads.segments')[0];
+  D.transact('zones', () => { for (const side of [1, -1]) MB.zones.setZone(seg.id, side, 'residential', 'estate', { biome: 'rj-satoyama' }); });
+  const out = {};
+  D.transact('landmarks', () => {
+    const d = D.list('designs').find((q) => q.id === 'd-rj-gassho-house');
+    const lot = Object.assign({ id: D.uid('lot', 'lots') }, B.freeLot(d, -400, -400));
+    D.add('lots', lot);
+    B.create(lot, d.buildingType, true, d.id);
+    const b = B.onLot(lot.id);
+    out.gassho = b ? { at: MB.poly.centroid(b.resolved.footprint), fd: b.resolved.frontDir } : null;
+  });
+  D.transact('rail', () => MB.rail.addPath({ kind: 'free', x: 400, y: -500 }, { kind: 'free', x: 400, y: 100 }, null, { railType: 'commuter', grade: 'surface', line: null }));
+  const rs = D.list('rail.segments')[0];
+  D.transact('station', () => D.add('rail.stations', { id: 'st-a', segment: rs.id, at: 0.5, name: 'A' }));
+  out.thatch = D.list('buildings').filter((b) => b.resolved && b.resolved.roofMaterial === 'kayabuki').length;
+  return out;
+});
+console.log('setup', JSON.stringify(setup));
+check('the gassho house and some thatched farmhouses stand', !!setup.gassho && setup.thatch >= 2, setup);
+await sleep(2000);
+await W(() => MB.view3d.setMode('full'));
+await W(() => MB.view3d.setHour(14));
+await W(() => MB.closeup.toggle(true));
+await settle();
+
+const look = async (x, y, d, yaw, pitch, up, name) => {
+  await W(([x, y, d, yaw, pitch, up]) => {
+    MB.view3d.lookAt(x, y, d, yaw, pitch);
+    MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + up }));
+  }, [x, y, d, yaw, pitch, up]);
+  await settle();
+  const cs = await W(() => Object.assign({}, MB.closeCity.stats)), ps = await W(() => Object.assign({}, MB.closeProps.stats));
+  console.log(name.padEnd(14), JSON.stringify(cs), JSON.stringify({ car: ps.car || 0 }));
+  await shot('gfx-rj-' + name + '.png');
+  return { cs, ps };
+};
+const g = setup.gassho, yawOf = (o, off) => (Math.atan2(-o.fd[0], -o.fd[1]) * 180) / Math.PI + off;
+const a = await look(g.at[0], g.at[1], 24, yawOf(g, 30), -14, 4, 'gassho');
+check('the close level draws the thatch: its ridge, cross-pieces and moss', (a.cs.kaya || 0) >= 1, a.cs);
+await look(g.at[0], g.at[1], 20, yawOf(g, 150), -24, 8, 'gassho-ridge');
+await look(0, 300, 22, 200, -16, 6, 'satoyama-street');
+
+// the platform canopies in the pack's painted steel, not the line's colour; an older map gets it
+const cn = await W(() => {
+  const spec = MB.rail.spec(MB.doc.list('rail.segments')[0]);
+  const w = MB.doc.newWorld('old');
+  w.version = 100;
+  for (const b of w.styleLibrary.biomes) if (/^rj-/.test(b.id) && b.transit) delete b.transit.canopy;
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w)));
+  return { canopy: spec.canopy, migrated: m.styleLibrary.biomes.filter((b) => /^rj-/.test(b.id)).every((b) => b.transit && b.transit.canopy === '#5e6b62'), version: m.version };
+});
+check('the rural platforms\' canopies are painted grey-green steel (an older map too: 100 -> 101)', cn.canopy === '#5e6b62' && cn.migrated && cn.version >= 101, cn);
+// the railcar standing at the station
+const rc = await W(() => MB.view3d.closeHost().cityNear(400, -200, 300).find((q) => q.k === 'car') || null);
+check('the diesel railcar is recorded for the close level as a diesel', !!rc && rc.diesel === true, rc && { L: rc.L, diesel: rc.diesel });
+if (rc) {
+  const n = [-rc.t[1], rc.t[0]];
+  for (const [name, along, side, up, d, pitch] of [['dmu', 0.3, 1, 2.2, 14, -8], ['dmu-roof', 0.35, 0.6, 5.5, 9, -30]]) {
+    await W(([c, z, dir, up, d, pitch]) => {
+      const yaw = (Math.atan2(-dir[0], -dir[1]) * 180) / Math.PI;
+      MB.view3d.lookAt(c[0], c[1], d, yaw, pitch);
+      MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: z + up }));
+    }, [[rc.x + rc.t[0] * rc.L * along, rc.y + rc.t[1] * rc.L * along], rc.z0, [n[0] * side + rc.t[0] * 0.4, n[1] * side + rc.t[1] * 0.4], up, d, pitch]);
+    await settle();
+    const ps = await W(() => Object.assign({}, MB.closeProps.stats));
+    if (name === 'dmu') check('the close level draws the railcar', (ps.car || 0) >= 1, ps);
+    await shot('gfx-rj-' + name + '.png');
+  }
+}
+await t.done();

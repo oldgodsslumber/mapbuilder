@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 100;
+  const VERSION = 101;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,13 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 100 -> 101: the rural Japan local line's platform canopies in painted grey-green steel, not the
+    // line's colour (RURAL_JAPAN_PACKS_PLAN.md phase 8)
+    100(w) {
+      const lib = w.styleLibrary;
+      if (!lib) return;
+      for (const b of lib.biomes || []) if (/^rj-/.test(b.id) && b.transit && b.transit.commuter === 'jp-dmu' && b.transit.canopy === undefined) b.transit.canopy = '#5e6b62';
     },
     // 99 -> 100: the rural Japan landmark designs (RURAL_JAPAN_PACKS_PLAN.md phase 7): castle keep,
     // village shrine, gassho house, hot-water field, fire-watch ladder, wooden station, breakwater

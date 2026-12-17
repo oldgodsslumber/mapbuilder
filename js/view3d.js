@@ -3329,7 +3329,7 @@
         // a platform as long as the train (six 20 m cars in Tokyo), a canopy over its middle, posts
         geo.box(cx, near.z + 0.5, -cy, pl, 0.5, 1.8, ang, concrete);
         const ch = Math.min(pl * 0.75, 22), posts = [];
-        geo.box(cx, near.z + 3.6, -cy, ch, 0.12, 2, ang, lineCol);
+        geo.box(cx, near.z + 3.6, -cy, ch, 0.12, 2, ang, spec.canopy ? col(spec.canopy) : lineCol); // (a pack's own canopy colour: the rural line's painted steel)
         // (the canopy's posts fold away near the camera: the close level's own stand there, close-props.js platform)
         for (let k = -ch + 4; k <= ch - 4 + 0.01; k += Math.max(6, (2 * ch - 8) / Math.max(1, Math.round((2 * ch - 8) / 12)))) {
           ageo.anchor = [cx + p.tx * k, -(cy + p.ty * k)];
@@ -3337,7 +3337,7 @@
           posts.push(k);
         }
         ageo.anchor = null;
-        railPlatforms.push({ x: cx, y: cy, z: near.z + 1.0, t: [p.tx, p.ty], n: [-nx * sgn, -ny * sgn], pl, ch, posts, line: lineCol, jp: !!spec.sleepers, name: st.name || '' });
+        railPlatforms.push({ x: cx, y: cy, z: near.z + 1.0, t: [p.tx, p.ty], n: [-nx * sgn, -ny * sgn], pl, ch, posts, line: spec.canopy ? col(spec.canopy) : lineCol, jp: !!spec.sleepers, name: st.name || '' });
         // a Japanese platform's yellow tactile strip along its edge
         if (spec.sleepers) { const ex = cx - nx * sgn * 1.15, ey = cy - ny * sgn * 1.15; geo.box(ex, near.z + 1.005, -ey, pl - 0.5, 0.01, 0.15, ang, col(0xe2b81f)); }
       }
@@ -6310,7 +6310,7 @@
       outline3: roofPoly.map((q) => [q[0], -q[1]]), trim, o: type.deepEaves ? (DEEP_HIP_RE.test(type.id) ? 1.1 : 0.8) : fk === 'industrial' ? 0.18 : U.clamp(Math.sqrt(Math.abs(P.area(roofPoly))) * 0.035, 0.3, 0.55),
       skin: { row: sidingRow, base: lastPart.base, fh },
       // a kawara roof's faces as built (eave, high, high, eave; map points), for js/close-city.js
-      faces: /kawara|ryukyu/.test(r.roofMaterial || '') && fk !== 'industrial' ? [] : null,
+      faces: /kawara|ryukyu|kayabuki/.test(r.roofMaterial || '') && fk !== 'industrial' ? [] : null, // (and a thatch's: its ridge bundle and moss)
       // G6: a crown on the fascias and a thick edge to the roofing, shingle butts up the eaves
       crown: fk !== 'industrial', shingle: /shingle|shake|slate/.test(r.roofMaterial || 'asphalt-shingle'), roofK: roofCol,
       thatch: r.roofMaterial === 'kayabuki', // (a thatch's thick cut edge along its eaves)
@@ -6340,7 +6340,8 @@
     if (roofFaces && roofFaces.length && peak !== false) {
       // the kawara's rolled tile lines, eave tiles, ridges and ridge-end tiles (js/close-city.js)
       const c = P.centroid(roofPoly);
-      cityRec({ k: 'kawara', x: c[0], y: c[1], faces: roofFaces, col: roofCol, ryukyu: r.roofMaterial === 'ryukyu-tile' });
+      if (r.roofMaterial === 'kayabuki') cityRec({ k: 'kaya', x: c[0], y: c[1], faces: roofFaces, col: roofCol, seed: b.seed | 0 }); // (a thatch's ridge and moss)
+      else cityRec({ k: 'kawara', x: c[0], y: c[1], faces: roofFaces, col: roofCol, ryukyu: r.roofMaterial === 'ryukyu-tile' });
     }
     if (b._sec && r.bay) {
       // a bay or turret (a wing of r.massing) for the close level: floor bands, corner boards, the

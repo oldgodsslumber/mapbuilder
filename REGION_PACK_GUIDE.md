@@ -388,6 +388,9 @@ shots and catches every gap:
   `windowStyle` (before, they took the main part's). A design placed on the map takes the design's
   `buildingType`, so a landmark built on a pack type (`d-rj-gassho-house` on `rjy-gassho`) gets that
   type's roof pitch and gable windows.
+  Phase 8 added `biome.transit.canopy` (the platform canopies' and benches' colour; else the
+  line's: a pack whose stations should not wear the line colour sets it) and a close-level thatch
+  (`kaya`: any `kayabuki` roof gets it).
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain
