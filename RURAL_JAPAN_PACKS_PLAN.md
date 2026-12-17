@@ -868,7 +868,7 @@ section 1). Save versions follow whatever is current when building (80 today).
    `snowShed` road flag, trees larch, Sakhalin fir, beech. Test tests/rj-snow.mjs (gassho at
    near 60°; raised bases under 1.8 m; gangi continuous along a gangi street; arrow poles placed;
    snow sheds clear of poles).
-4. **Fishing Port Towns** (save 89). Data for `rj-port`; engine: `boathouse`, `tetrapod`,
+4. **Fishing Port Towns** (built as save 96, see As built; planned as save 89). Data for `rj-port`; engine: `boathouse`, `tetrapod`,
    `jp-stair-lane`, port props, `ice-chute`, black pine windbreak on coast types; boats: a
    simple Japanese FRP fishing boat drawn inline (white hull, sheer, small wheelhouse aft, mast
    and lamps) as yard boat `jp-fishing` (the user's choice; BOATS_PLAN.md can replace it later). Test tests/rj-port.mjs (funaya on the water edge
@@ -976,6 +976,29 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 - **Not done:** snow sheds on mountain roads, snow fences, snow banks, `type.orient` (the
   gassho gables facing north-south whatever the street), the car shelter, the salt dome, the
   Hokkaido round silo, a covered `snowStair` (the open stair stands in).
+
+**Phase 4, Fishing Port Towns (save 96, 2026-12-17).** `rj-port`, filed Japan > Nationwide.
+- Types (23 own + 10 recycled): `rjp-net-owner`, `rjp-hill-house` (foundation 1.2 on the slope),
+  `rjp-shore-house`, `rjp-rebuild`, `rjp-funaya`, `rjp-fisher-row`, `rjp-mansion`,
+  `rjp-seafood-shop`, `rjp-minshuku`, `rjp-coop-shop`, `rjp-hotel`, `rjp-business-hotel` (6-8
+  floors: the station-front hotel is over the 30 m cap), `rjp-coop-office`,
+  `rjp-harbour-office`, `rjp-branch-office`, `rjp-research`, `rjp-port-office`, `rjp-net-shed`,
+  `rjp-boatyard`, `rjp-fish-market`, `rjp-ice-plant` (no stack), `rjp-cold-store`,
+  `rjp-processing`; recycled: tkb-fisher-house, rjs-pref-housing, rjs-general-store, jp-konbini,
+  tkr-clinic, jp-shrine-small, rjs-town-hall, tkr-arterial-office, tkb-shipyard.
+- Engine: `type.boathouse` (furniture.js `boathouse`: a concrete slipway from the back wall down
+  the bank, in metre steps riding over it, to a jp-fishing boat afloat at its foot; the back wall's
+  open bay via `backDoors` `open`); `type.breakwater` on the fish market (an 8 m concrete
+  breakwater 30-100 m out, tetrapods in two rows on the sea side and round the end, a lighthouse,
+  bollards, fish crates, an ice box, up to three boats moored on the harbour side); boat style
+  `jp-fishing` (white FRP hull, wheelhouse aft, mast and radar bar, blue gunwale band, squid
+  lamps on 30%); rj- boatyards get a white kei truck, no mast rack, jp boats 5.6-9 m on jack
+  stands; trades `fish`, `dried-fish`, `seafood`; buildings.js typeFor falls back on the zone's
+  other types where a row run left only waterfront types on a dry lot (a bug in every pack).
+- Test tests/rj-port.mjs; shots `port-*`.
+- **Not done:** `jp-stair-lane` (stepped lanes up the hill), the ice chute, the black pine
+  windbreak along coast types, the funaya built out over the water (it stands at the shore and its
+  slipway crosses the bank), net drying racks.
 
 ## Not in this plan
 

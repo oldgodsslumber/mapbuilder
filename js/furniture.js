@@ -415,10 +415,13 @@
       const wb = B.waterBehind(lot);
       // (a ferry terminal's (type.ferry) is the slip: a wide trestle for the cars out past the
       // shore, timber dolphins at its mouth, the ferry in it, bow to the ramp)
-      const ferry = !!wty.ferry, shrimp = !ferry && !!wty.shrimp;
+      const ferry = !!wty.ferry, shrimp = !ferry && !!wty.shrimp, brk = !ferry && !shrimp && !!wty.breakwater;
+      // (a Japanese fish market's (type.breakwater) is a concrete breakwater running well out past
+      // the shore: tetrapods piled along its sea side, a small lighthouse at its end, fishing boats
+      // moored along its harbour side)
       if (wb) {
-        const pw = ferry ? 14 : shrimp ? 8 : 6.5, cu = U.clamp((be.u0 + be.u1) / 2, lu0 + pw / 2, lu1 - pw / 2), pv0 = be.v1 - 0.5;
-        const pv1 = ferry ? Math.min(pv0 + 90, Math.max(pv0 + 16, wb.start + 12)) : shrimp ? Math.min(pv0 + 80, Math.max(pv0 + 16, wb.start + 30)) : Math.min(pv0 + 80, Math.max(pv0 + 12, wb.start + 14 + rng() * 12));
+        const pw = ferry ? 14 : shrimp || brk ? 8 : 6.5, cu = U.clamp((be.u0 + be.u1) / 2, lu0 + pw / 2, lu1 - pw / 2), pv0 = be.v1 - 0.5;
+        const pv1 = ferry ? Math.min(pv0 + 90, Math.max(pv0 + 16, wb.start + 12)) : shrimp ? Math.min(pv0 + 80, Math.max(pv0 + 16, wb.start + 30)) : brk ? Math.min(pv0 + 100, Math.max(pv0 + 30, wb.start + 55)) : Math.min(pv0 + 80, Math.max(pv0 + 12, wb.start + 14 + rng() * 12));
         const poly = [world(cu - pw / 2, pv0), world(cu + pw / 2, pv0), world(cu + pw / 2, pv1), world(cu - pw / 2, pv1)];
         const deck = MB.surfaces.deckLevel({ polygon: poly }, { raised: 1.2 });
         if (deck != null) {
@@ -466,8 +469,36 @@
             on('icebox', cu + pw / 2 - 1.4, pv0 + 9, false, 1.8, 1.0, 1.1, '#e8eef0');
             on('traps', cu + pw / 2 - 1.0, Math.min(pv1 - 4, pv0 + 16), true, 3, 1.2, 0.9, '#2f5a4a'); // (net bins)
           }
-          if (!ferry && !shrimp) for (let pv = pv0 + 3; pv < pv1 - 1; pv += 6) for (const sd of [-1, 1]) on('bollard', cu + sd * (pw / 2 - 0.35), pv, false, 0.2, 0.2, 0.45, '#2a2c30');
-          if (!ferry && !shrimp) {
+          if (brk) {
+            out.pier.breakwater = true;
+            const sea = rng() < 0.5 ? 1 : -1, water = deck - 1.2;
+            // the tetrapods: two staggered rows along the sea side where it stands in water, and round the end
+            for (let pv = Math.max(pv0 + 2, wb.start + 1); pv < pv1 + 2.5; pv += 2.1) for (const [row, dv] of [[0, 0], [1, 1.05]]) {
+              const tu = cu + sea * (pw / 2 + 1.2 + row * 1.9), tv = pv + dv;
+              if (!B.wetAt(...world(tu, tv))) continue;
+              prop('tetrapod', tu, tv, false, 2.2, 2.2, 1.9, '#b8b4aa');
+              Object.assign(out.props[out.props.length - 1], { z: water - 0.9 - row * 0.3, turn: (pv * 1.7 + row) % 6.28 });
+            }
+            for (let k = -1; k <= 1; k++) {
+              const tu = cu + k * 2.6, tv = pv1 + 1.6;
+              if (B.wetAt(...world(tu, tv))) { prop('tetrapod', tu, tv, false, 2.2, 2.2, 1.9, '#b8b4aa'); Object.assign(out.props[out.props.length - 1], { z: water - 1, turn: k + 2 }); }
+            }
+            on('lighthouse', cu, pv1 - 2.2, false, 2.4, 2.4, 9, rng() < 0.5 ? '#c8322a' : '#f2f0ec');
+            for (let pv = pv0 + 3; pv < pv1 - 5; pv += 7) on('bollard', cu - sea * (pw / 2 - 0.4), pv, false, 0.35, 0.35, 0.6, '#2a2c30');
+            on('fishcrates', cu - sea * 1.4, pv0 + 5, true, 2.4, 1.2, 0.9, '#2f6db3');
+            on('fishcrates', cu - sea * 1.4, pv0 + 9, true, 2.4, 1.2, 0.6, '#3a7ac0');
+            on('icebox', cu + sea * 1.6, pv0 + 6, false, 1.6, 0.8, 1.0, '#eef2f4');
+            // fishing boats moored along the harbour side, bows out, where it stands in water
+            for (let k = 0; k < 3; k++) {
+              const bl = 9 + rng() * 4, bw = bl * 0.24 + 0.5, bu = cu - sea * (pw / 2 + bw / 2 + 0.5), bv = pv1 - 8 - bl / 2 - k * (bl + 3);
+              if (bv - bl / 2 < wb.start + 2) break;
+              if (!B.wetAt(...world(bu, bv - bl / 2)) || !B.wetAt(...world(bu, bv + bl / 2))) continue;
+              prop('boat', bu, bv, true, bl, bw, bl * 0.1 + 0.35, '#f4f4f0');
+              Object.assign(out.props[out.props.length - 1], { z: water, stand: 'float', style: 'jp-fishing', squid: rng() < 0.3, bow: 1, side: -sea });
+            }
+          }
+          if (!ferry && !shrimp && !brk) for (let pv = pv0 + 3; pv < pv1 - 1; pv += 6) for (const sd of [-1, 1]) on('bollard', cu + sd * (pw / 2 - 0.35), pv, false, 0.2, 0.2, 0.45, '#2a2c30');
+          if (!ferry && !shrimp && !brk) {
           on('traps', cu - pw / 2 + 0.7, Math.min(pv1 - 3, pv0 + 6 + rng() * 8), true, 4, 0.6, 0.42 * (2 + Math.floor(rng() * 2)), '#3f7a4a');
           on('icebox', cu + pw / 2 - 1.1, pv1 - 2.5, false, 1.6, 0.8, 1.0, '#eef2f4');
           // a lobster boat tied up alongside, where the pier stands in the water
@@ -914,6 +945,8 @@
   // horses. A storage yard: rows and rows, wrapped or on trailers, a dinghy rack and a mast rack.
   const HULLS = ['#f2f1ec', '#f2f1ec', '#ecebe4', '#1f2f4a', '#2f4a3a', '#7a2a24', '#e9e2c9', '#1d2228', '#3c5f7d', '#f2f1ec'];
   const SKIFFS = ['#f0ede4', '#4a6b7a', '#a03a2a', '#e1c56a', '#5b7a52', '#efe9da'];
+  // (a Japanese fishing boat's hull: white fibreglass, a few in pale blue or cream)
+  const JP_HULLS = ['#f4f4f0', '#f4f4f0', '#f4f4f0', '#eef2f4', '#e8f0f4', '#f2eee0'];
   function boatyard(out, b, be, le, lu0, lu1, depth, laneLo, rng, any, prop) {
     const kind = out.kind, bw = be.u1 - be.u0;
     // the boat door: wide and tall, off the middle toward the gate; a person door on its other side
@@ -929,9 +962,11 @@
     taken.push([du - dw / 2 - 0.8, du + dw / 2 + 0.8, 0, be.v0 + 0.5]);
     // a pickup or a car or two by the door, a boat trailer empty beside it
     const parkU = laneLo ? Math.max(du + dw / 2 + 2.2, be.u0 + 1.4) : Math.min(du - dw / 2 - 2.2, be.u1 - 1.4);
+    // (a rural Japan boatyard: a white kei truck, Japanese fishing boats on their stands, no mast rack)
+    const jp = /^rj-/.test((b.resolved && b.resolved.biome) || '');
     if (depth > 12 && rng() < 0.85) {
-      const t = rng() < 0.6 ? 'pickup' : 'car', l = t === 'pickup' ? 5.6 : 4.6;
-      if (free(parkU - 1.1, parkU + 1.1, be.v0 - 1.2 - l, be.v0 - 1.2)) prop(t, parkU, be.v0 - 1.2 - l / 2, true, l, 1.9, t === 'pickup' ? 1.85 : 1.5, any(VANS));
+      const t = jp ? 'pickup' : rng() < 0.6 ? 'pickup' : 'car', l = jp ? 3.4 : t === 'pickup' ? 5.6 : 4.6;
+      if (free(parkU - 1.1, parkU + 1.1, be.v0 - 1.2 - l, be.v0 - 1.2)) prop(t, parkU, be.v0 - 1.2 - l / 2, true, l, jp ? 1.48 : 1.9, jp ? 1.75 : t === 'pickup' ? 1.85 : 1.5, jp ? '#ecebe6' : any(VANS));
       taken.push([parkU - 1.4, parkU + 1.4, be.v0 - 1.4 - l, be.v0]);
     }
     // a builder: lumber stacked down a side of the shed, a hull in frame in front of the door
@@ -959,7 +994,7 @@
         prop('dinghy-rack', ru, 1.2 + rl / 2, true, rl, 2, 2.3, '#8a7a66');
         taken.push([ru - 1.4, ru + 1.4, 0.5, 1.5 + rl]);
       }
-      if (kind === 'boatyard' && otherGap >= 2) {
+      if (kind === 'boatyard' && otherGap >= 2 && !jp) {
         const ml = Math.min(14, be.v1 - be.v0 + 2);
         if (ml > 6) {
           prop('mast-rack', ou + (laneLo ? 0.2 : -0.2), (be.v0 + be.v1) / 2, true, ml, 1.4, 0.9, '#c9ccd0');
@@ -968,7 +1003,7 @@
       }
     }
     // the boats, packed in columns down the depth: each column as wide as its first boat
-    const mix = kind === 'boatyard' ? [['wrap', 4], ['power', 3], ['sail', 3]] : kind === 'boatshop' ? [['sail', 5], ['power', 3.5], ['wrap', 1.5]] : [['sail', 3], ['skiff', 5], ['power', 1]];
+    const mix = jp ? [['jp-fishing', 6], ['wrap', 1]] : kind === 'boatyard' ? [['wrap', 4], ['power', 3], ['sail', 3]] : kind === 'boatshop' ? [['sail', 5], ['power', 3.5], ['wrap', 1.5]] : [['sail', 3], ['skiff', 5], ['power', 1]];
     const tot = mix.reduce((t, m) => t + m[1], 0);
     const style = () => {
       let t = rng() * tot;
@@ -976,17 +1011,17 @@
       return mix[0][0];
     };
     const make = (st, maxW) => {
-      const skiff = st === 'skiff';
-      let len = skiff ? 4.2 + rng() * 2.6 : kind === 'boatyard' ? 6 + rng() * 6 : 7 + rng() * 6;
-      let beam = skiff ? 1.35 + len * 0.1 : len * 0.29 + 0.5;
+      const skiff = st === 'skiff', jpf = st === 'jp-fishing';
+      let len = skiff ? 4.2 + rng() * 2.6 : jpf ? 5.6 + rng() * 3.4 : kind === 'boatyard' ? 6 + rng() * 6 : 7 + rng() * 6;
+      let beam = skiff ? 1.35 + len * 0.1 : jpf ? len * 0.24 + 0.5 : len * 0.29 + 0.5;
       if (maxW && beam > maxW) {
         beam = maxW;
         len = Math.min(len, skiff ? beam * 3.4 : (beam - 0.5) / 0.29);
       }
-      const sailish = st === 'sail' || (st === 'wrap' && rng() < 0.5);
+      const sailish = !jp && (st === 'sail' || (st === 'wrap' && rng() < 0.5));
       const stand = skiff ? 'horses' : st === 'power' && rng() < (kind === 'boatyard' ? 0.55 : 0.25) ? 'trailer' : sailish ? (rng() < 0.6 ? 'cradle' : 'jack') : 'jack';
       const mast = st === 'sail' && kind !== 'boatyard' && rng() < 0.55 ? len * (1.25 + rng() * 0.25) : 0;
-      return { t: 'boat', style: st, keel: sailish, len, w: beam, h: skiff ? 0.55 : sailish ? len * 0.09 + 0.45 : len * 0.1 + 0.35, color: st === 'wrap' ? '#f4f6f7' : skiff ? any(SKIFFS) : any(HULLS), stand, mast, bow: rng() < 0.5 ? 1 : -1, along: true };
+      return { t: 'boat', style: st, keel: sailish, len, w: beam, h: skiff ? 0.55 : sailish ? len * 0.09 + 0.45 : len * 0.1 + 0.35, color: st === 'wrap' ? '#f4f6f7' : jpf ? any(JP_HULLS) : skiff ? any(SKIFFS) : any(HULLS), stand: jpf ? 'jack' : stand, mast, squid: jpf && rng() < 0.3, bow: rng() < 0.5 ? 1 : -1, along: true };
     };
     const pack = (u0, u1, v0, v1) => {
       let u = u0;
@@ -1067,6 +1102,35 @@
   };
 
 
+  // A funaya (type.boathouse, rural Japan's Fishing Port Towns) on a lot running down to the water:
+  // the ground floor open to the water at the back (view3d backDoors, the bay open), a concrete
+  // slipway from it down into the water and the family's boat at its foot, bow out.
+  // {world, local, props, slip: {u0, u1, v0, v1, water}, bay: {u, w}, backV}
+  const bhCache = new Map();
+  F.boathouse = function (b) {
+    const ty = b && B.type(b.buildingType);
+    if (!ty || !ty.boathouse || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
+    const lot = D.get('lots', b.lot);
+    if (!lot || !lot.front || lot.front.length < 2) return null;
+    const c = bhCache.get(b.id);
+    if (c && c.version === version && c.resolved === b.resolved) return c.value;
+    let value = null;
+    const wb = B.waterBehind(lot);
+    if (wb) {
+      const { local, world, ext } = B.frontFrame(lot), be = ext(b.resolved.footprint);
+      const sw = Math.min(3.4, be.u1 - be.u0 - 1.4), cu = (be.u0 + be.u1) / 2, sv0 = be.v1, sv1 = Math.max(be.v1 + 2.5, wb.start + 3);
+      const deck = sw >= 2.4 && sv1 - sv0 < 30 ? MB.surfaces.deckLevel({ polygon: [world(cu - 2, sv1), world(cu + 2, sv1), world(cu + 2, sv1 + 6), world(cu - 2, sv1 + 6)] }, { raised: 1.2 }) : null;
+      if (deck != null) {
+        const water = deck - 1.2, rng = U.mulberry32(B.hash('funaya|' + b.id)), props = [];
+        const bl = 6.5 + rng() * 2.5, bw = bl * 0.24 + 0.5, bv = sv1 - 0.6 + bl / 2;
+        if (B.wetAt(...world(cu, bv - bl / 2 + 0.3)) && B.wetAt(...world(cu, bv + bl / 2))) props.push({ t: 'boat', u: cu, v: bv, along: true, len: bl, w: bw, h: bl * 0.1 + 0.35, color: '#f4f4f0', style: 'jp-fishing', stand: 'float', z: water, bow: 1 });
+        value = { world, local, props, slip: { u0: cu - sw / 2, u1: cu + sw / 2, v0: sv0, v1: sv1, water }, bay: { u: cu, w: sw }, backV: be.v1 };
+      }
+    }
+    bhCache.set(b.id, { version, resolved: b.resolved, value });
+    if (bhCache.size > 20000) bhCache.clear();
+    return value;
+  };
   // For the 3D view: each fish pier as a wooden dock surface (surfaces.js draws its deck and piles)
   F.pierSurfaces = function () {
     const out = [];
@@ -1074,7 +1138,7 @@
       const t = B.type(b.buildingType);
       if (!t || !t.waterfront) continue;
       const y = F.yard(b);
-      if (y && y.pier) out.push({ polygon: y.pier.polygon, holes: [], angle: y.pier.angle, _type: { pat: 'plank', color: '#8a6d4b', raised: 1.2 } });
+      if (y && y.pier) out.push({ polygon: y.pier.polygon, holes: [], angle: y.pier.angle, _type: y.pier.breakwater ? { pat: 'concrete', color: '#a9a69e', raised: 1.2, wall: true } : { pat: 'plank', color: '#8a6d4b', raised: 1.2 } });
     }
     return out;
   };

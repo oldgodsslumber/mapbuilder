@@ -6826,7 +6826,7 @@
     // 23 sake and liquor, 24 greengrocer, 25 takeout counter, 26 pachinko, 27 karaoke, 28 a Japanese
     // office (desk islands); 0 leaves the room to the ordinary choice.
     const jpPack = B.leftHandPack(B.biome(r.biome));
-    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 20, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, crafts: 22, miso: 22, tea: 22, lacquer: 22, sake: 23, liquor: 23, greengrocer: 24, takeout: 25, pachinko: 26, karaoke: 27 };
+    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 20, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, crafts: 22, miso: 22, tea: 22, lacquer: 22, sake: 23, liquor: 23, greengrocer: 24, fish: 24, 'dried-fish': 24, seafood: 21, takeout: 25, pachinko: 26, karaoke: 27 };
     const zakkyo = /^tke-(zakkyo|pencil|tall-pencil)$/.test(type.id || '');
     const jpRoom = (h, trade) => {
       const ground = h < fh * 0.95;
@@ -7207,6 +7207,9 @@
     const yd = !rules && !b._sec && MB.furniture && MB.furniture.yard ? MB.furniture.yard(b) : null;
     if (yd && (yd.docks.length || yd.bays.length || (yd.boatDoors && yd.boatDoors.length))) dockWall(wins, winStart, fp, r, yd, z0, fh, trim);
     if (yd && yd.backBays && yd.backBays.length) backDoors(wins, winStart, fp, r, yd, z0, fh, trim);
+    // a funaya's boat bay, open to the water at the back (furniture.js boathouse)
+    const bhy = !b._sec && type.boathouse && MB.furniture && MB.furniture.boathouse ? MB.furniture.boathouse(b) : null;
+    if (bhy) backDoors(wins, winStart, fp, r, { backBays: [{ u: bhy.bay.u, w: bhy.bay.w, open: true }], backV: bhy.backV, world: bhy.world }, z0, fh, trim);
     const pd = !rules && !b._sec && MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
     if (pd && pd.window) driveWindow(geo, wins, winStart, pd, z0, trim, col(pd.brand));
     if (!b._sec && !lowDetail && GANGWAY_RE.test(type.id)) gardenWells(geo, b, r, fp, wins, winStart, z0, zG, fh, trim);
@@ -10846,9 +10849,10 @@
     for (const bb of yd.backBays) {
       const d = along(bb.u);
       if (d - bb.w / 2 < 0.3 || d + bb.w / 2 > len - 0.3) continue;
-      const h = bb.man ? 2.1 : Math.min(fh - 0.6, 3.4);
+      const h = bb.man ? 2.1 : bb.open ? Math.min(fh - 0.4, 2.5) : Math.min(fh - 0.6, 3.4);
       clear(d, bb.w / 2 + 0.25, z0 + h + 0.3);
-      wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z: z0 + h / 2, w: bb.w, h, nx, ny, k: paint, frame, solid: true, role: bb.man ? 2.2 : 2.6 });
+      // (a funaya's boat bay stands open: dark inside)
+      wins.push({ x: a[0] + tx * d, y: a[1] + ty * d, z: z0 + h / 2, w: bb.w, h, nx, ny, k: bb.open ? col(0x1d1e20) : paint, frame: bb.open ? col(0x3a2e24) : frame, solid: true, role: bb.open ? 2.9 : bb.man ? 2.2 : 2.6 });
     }
   }
   // ---- the Victorian trim kit (US_PACK_DETAIL_AUDIT.md San Francisco 11-15) -------------------
@@ -13629,6 +13633,33 @@
       const vx = y.world(0, 1), v0w = y.world(0, 0), angV = Math.atan2(-(vx[0] - v0w[0]), -(vx[1] - v0w[1]));
       for (const o of y.props) yardProp(solid, y, o, angV, (p) => meshGroundAt(p[0], p[1]), vehSinks);
     }
+    // a funaya's slipway down into the water and its boat (furniture.js boathouse)
+    if (Fu.boathouse) for (const b of tileList('buildings')) {
+      const y = Fu.boathouse(b);
+      if (!y) continue;
+      const s = y.slip, at = (u, v, z) => { const p = y.world(u, v); return w3(p[0], p[1], z); };
+      const zTop = meshGroundAt(...y.world((s.u0 + s.u1) / 2, s.v0 + 0.2)) + 0.04, zEnd = s.water - 0.35, cK = col(0xa9a69e), sK = col(0x8f8c84);
+      // (in steps of about a metre, riding over the bank where it bulges above the straight line)
+      const n = Math.max(2, Math.ceil((s.v1 - s.v0) / 1)), vs = [], zs = [];
+      for (let i = 0; i <= n; i++) {
+        const v = s.v0 + ((s.v1 - s.v0) * i) / n, lin = zTop + ((zEnd - zTop) * i) / n;
+        const g = Math.max(meshGroundAt(...y.world(s.u0, v)), meshGroundAt(...y.world(s.u1, v)), meshGroundAt(...y.world((s.u0 + s.u1) / 2, v)));
+        vs.push(v);
+        zs.push(i === 0 ? zTop : g > s.water ? Math.max(lin, g + 0.05) : lin);
+      }
+      for (let i = 0; i < n; i++) {
+        const a = vs[i], c = vs[i + 1], za = zs[i], zc = zs[i + 1];
+        solid.quad(at(s.u0, a, za), at(s.u0, c, zc), at(s.u1, c, zc), at(s.u1, a, za), cK);
+        solid.quad(at(s.u1, a, za), at(s.u1, c, zc), at(s.u0, c, zc), at(s.u0, a, za), cK);
+        for (const u of [s.u0, s.u1]) {
+          const q = [at(u, a, za), at(u, c, zc), at(u, c, zc - 1.4), at(u, a, za - 1.4)];
+          solid.quad(q[0], q[1], q[2], q[3], sK);
+          solid.quad(q[3], q[2], q[1], q[0], sK);
+        }
+      }
+      const vx = y.world(0, 1), v0w = y.world(0, 0), angV = Math.atan2(-(vx[0] - v0w[0]), -(vx[1] - v0w[1]));
+      for (const o of y.props) yardProp(solid, y, o, angV, (p) => meshGroundAt(p[0], p[1]), vehSinks);
+    }
     yardLod = null;
     lodMeshes(lod, mats.flat, groups.furniture, 'paving');
     for (const [geo, mat, flat] of [[pave, mats.paved, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false], [gfold, mats.plant, false]]) {
@@ -13923,6 +13954,34 @@
         geo.box(p[0], g + o.h / 2, -p[1], sd[0] ? 0.1 : hu, o.h / 2, sd[0] ? hv : 0.1, angV, k);
       }
       geo.box(c[0], g + 0.68, -c[1], hu - 0.45, 0.6, hv - 0.45, angV, col(0x2f5a3a));
+      return;
+    }
+    // a tetrapod: four concrete legs from a middle, armour on a breakwater's sea side, half under water
+    if (o.t === 'tetrapod') {
+      const K = col(o.color), r = o.len / 2, t = o.turn || 0, legs = [[0, 0, 1], [0.943, 0, -0.333], [-0.471, 0.816, -0.333], [-0.471, -0.816, -0.333]];
+      const ct = Math.cos(t), st2 = Math.sin(t);
+      for (const [lx, ly, lz] of legs) {
+        const rx = lx * ct - ly * st2, ry = lx * st2 + ly * ct, n = 3;
+        for (let i = 1; i <= n; i++) { const f = (i / n) * r * 0.85, w = 0.38 * (1 - i / (n + 1.5)); geo.box(c[0] + rx * f, g + r + lz * f, -(c[1] + ry * f), w, w, w, angV + t, shadeRgb(K, 0.92 + (i % 2) * 0.06)); }
+      }
+      geo.box(c[0], g + r, -c[1], 0.42, 0.42, 0.42, angV + t, K);
+      return;
+    }
+    // a small harbour lighthouse at a breakwater's end: a round tower in red or white, a gallery,
+    // the lantern room
+    if (o.t === 'lighthouse') {
+      const K = col(o.color), r0 = o.len / 2, H = o.h;
+      cyl(geo, c[0], c[1], g, g + 0.5, r0 + 0.3, 12, col(0xa9a69e), col(0xb8b4aa));
+      cyl(geo, c[0], c[1], g + 0.5, g + H - 1.6, r0 * 0.62, 12, K, K);
+      geo.box(c[0], g + H - 1.55, -c[1], r0 * 0.9, 0.08, r0 * 0.9, angV, col(0x3a3e42)); // the gallery
+      cyl(geo, c[0], c[1], g + H - 1.5, g + H - 0.5, r0 * 0.4, 10, col(0xf2f0d8), col(0xf2f0d8)); // the lantern
+      cyl(geo, c[0], c[1], g + H - 0.5, g + H - 0.2, r0 * 0.48, 10, K, K);
+      return;
+    }
+    // fish crates: blue plastic tubs stacked on the quay
+    if (o.t === 'fishcrates') {
+      const K = col(o.color), n = Math.max(1, Math.round(o.h / 0.3));
+      for (let i = 0; i < n; i++) geo.box(c[0], g + 0.15 + i * 0.3, -c[1], hx - 0.02 * (i % 2), 0.14, hz - 0.02 * (i % 2), angV, i % 2 ? shadeRgb(K, 0.9) : K);
       return;
     }
     if (o.t === 'icebox' || o.t === 'propane') {
@@ -14462,6 +14521,21 @@
           }
           bar(-L * 0.42, -Bm * 0.27, dz + 3.2, -L * 0.42, Bm * 0.27, dz + 3.2, 0.1, steel);
           V3.ferryStats.trawlers = (V3.ferryStats.trawlers || 0) + 1;
+        } else if (st === 'jp-fishing') {
+          // a Japanese fishing boat of fibreglass: a white wheelhouse aft with a band of windows, a
+          // short mast on its roof with a radar bar, a gunwale band in blue; a squid boat
+          // (o.squid) a row of big lamps on a wire down the middle from bow to wheelhouse
+          const white = col(0xf4f4f0), dark = col(0x2a3038), band = col(0x2f5f9a);
+          cab(-L * 0.36, -L * 0.1, Bm * 0.36, 1.9, white);
+          const wc = y.world(o.u, o.v + bowS * -L * 0.23);
+          geo.box(wc[0], g + dz + 1.45, -wc[1], Bm * 0.365, 0.28, L * 0.132, angV, dark); // the windows
+          bar(-L * 0.2, 0, dz + 1.9, -L * 0.2, 0, dz + 4.2, 0.06, white); // the mast
+          bar(-L * 0.2, -0.6, dz + 3.6, -L * 0.2, 0.6, dz + 3.6, 0.05, dark); // the radar bar
+          for (const sd of [0, 1]) for (let i = 2; i < N; i++) { const a2 = sheer(sec[i], sd), b2 = sheer(sec[i + 1], sd); bar(a2[0], a2[1] * 1.01, a2[2] - 0.08, b2[0], b2[1] * 1.01, b2[2] - 0.08, 0.05, band); }
+          if (o.squid) {
+            bar(-L * 0.1, 0, dz + 2.6, L * 0.42, 0, dz + 2.2, 0.025, dark);
+            if (!lowDetail) for (let l = -L * 0.06; l < L * 0.4; l += 0.9) { const lc = y.world(o.u, o.v + bowS * l); geo.box(lc[0], g + dz + 2.6 - (0.4 * (l + L * 0.1)) / (L * 0.52) - 0.2, -lc[1], 0.16, 0.16, 0.16, angV, col(0xf2f0e4)); } // (each hung under the wire)
+          }
         } else if (st === 'sail') {
           cab(-L * 0.12, L * 0.2, Bm * 0.3, 0.5, deckK);
           const c2 = y.world(o.u, o.v + bowS * L * 0.04);

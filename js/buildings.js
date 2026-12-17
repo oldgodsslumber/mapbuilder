@@ -125,6 +125,7 @@
       } else cands.push({ v: t.id, w: f.w });
     }
     if (own.length) cands = own;
+    const whole = cands.slice(); // (before the row and pair runs thin it: the waterfront check below falls back on it)
     // Row houses come in runs: a stretch of street (about three lots) is all rows or none, so
     // one is never built alone. The stretch, not the building's seed, decides.
     const isRow = (c) => !!(D.get(TYPES, c.v) || {}).rowHouse;
@@ -175,8 +176,10 @@
     }
     // a type built out over the water (type.waterfront: a fish pier) only where the lot runs down to it
     if (cands.some((c) => !!(D.get(TYPES, c.v) || {}).waterfront)) {
-      const wet = !!B.waterBehind(lot), keep = cands.filter((c) => wet || !(D.get(TYPES, c.v) || {}).waterfront);
-      if (keep.length) cands = keep;
+      const wet = !!B.waterBehind(lot), dry = (c) => wet || !(D.get(TYPES, c.v) || {}).waterfront, keep = cands.filter(dry);
+      // (where the run left only waterfront types on a dry lot, the zone's other types stand there)
+      const back = keep.length ? keep : whole.filter(dry);
+      if (back.length) cands = back;
     }
     return cands.length ? B.pick(B.rng(seed, 'type'), cands) : types[0].id;
   };
@@ -1709,6 +1712,7 @@
     crafts: [['#3a2e24', '#e8dcc0', '#3a2e24'], ['#e8dcc0', '#5a3a26', '#5a3a26']],
     sweets: [['#f2e8d0', '#7a2a22', '#7a2a22'], ['#5a3a26', '#f2e8d0', '#5a3a26']],
     miso: [['#6a4a2a', '#f2e8d0', '#6a4a2a'], ['#f2e8d0', '#3a2e24', '#3a2e24']],
+    fish: [['#24407a', '#f2efe6', '#24407a'], ['#f2efe6', '#1f3a6a', '#c8302a']], 'dried-fish': [['#6a5a3a', '#f2e8d0', '#6a5a3a'], ['#f2e8d0', '#3a2e24', '#8a3a2a']],
     tea: [['#3a4a2a', '#f2e8d0', '#3a4a2a'], ['#f2e8d0', '#3a4a2a', '#3a4a2a']],
     lacquer: [['#1f1a18', '#c8302a', '#1f1a18'], ['#7a1f1a', '#f2e8d0', '#7a1f1a']],
     // Okinawa: the soba shop's white board with indigo letters and a red mark

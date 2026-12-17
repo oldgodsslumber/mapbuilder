@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 95;
+  const VERSION = 96;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,20 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 95 -> 96: the fourth rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 4): Fishing Port
+    // Towns, its types (shore houses, funaya boathouses at the water with their boats, the fish
+    // market's breakwater with tetrapods and a lighthouse, net sheds and boatyards, seafood shops),
+    // presets, the shared types it recycles taking its fills.
+    95(w) {
+      addPacks(w, MB.defaults.ruralJapanPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'rj-port' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
     },
     // 94 -> 95: the third rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 3): Snow Country, its
     // types (houses on a raised concrete base, gangi snow arcades, gassho houses under steep thatch,

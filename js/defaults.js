@@ -3392,6 +3392,84 @@
   // the roadside store, the business hotel, the co-op branch, the clinic, the village shrine, the
   // school, the regional office block, the sake brewery, the rice silo
   also('rj-snow', [['tkr-apato', 'residential/medium:1'], ['rjs-pref-housing', 'residential/high:2'], ['jp-konbini', 'commercial/low:1'], ['okt-shopping-center', 'commercial/high:2'], ['jp-roadside-store', 'commercial/high:1'], ['rjs-coop-office', 'office/low:2'], ['tkr-clinic', 'office/medium:2'], ['jp-shrine-small', 'office/medium:1'], ['jp-school', 'office/high:2'], ['tkr-arterial-office', 'office/high:2'], ['tke-business-hotel', 'commercial/high:2'], ['rjo-brewery', 'industrial/high:2'], ['rjs-rice-silo', 'industrial/high:2']]);
+
+  // ---- Rural Japan: Fishing Port Towns (RURAL_JAPAN_PACKS_PLAN.md phase 4) ----
+  // The small fishing towns of every coast. Houses packed on the strip between the water and the
+  // hill, gable ends to the lanes, salt-greyed cedar boards and tin; the boathouses (funaya) built
+  // at the water's edge with the boat kept in the ground floor and the rooms upstairs; the fish
+  // market shed on the quay with its concrete breakwater running out past it, tetrapods piled on
+  // the sea side and a small lighthouse at its end; the ice plant and the cold store; net sheds;
+  // seafood shops and minshuku inns; black pine along the shore. Test caps: 9 storeys, 30 m.
+  biomes.push({
+    id: 'rj-port', name: 'Fishing Port Towns', color: '#4f7f9a',
+    lots: {
+      residential: { estate: [18, 22], low: [8, 13], medium: [10, 15], high: [20, 26] },
+      commercial: { low: [8, 16], medium: [10, 18], high: [36, 44] },
+      office: { low: [12, 18], medium: [18, 24], high: [30, 36] },
+      industrial: { low: [20, 28], medium: [26, 32], high: [40, 54] },
+    },
+    wallColors: W('#4a3a2c:3,#6a645c:2,@mortar:2,@jp-siding:2,#8a8f93:2'),
+    wallMaterials: W('jp-cedar-board:5,corrugated-metal:3,stucco:2,fiber-cement:2,concrete:1'),
+    roofTypes: W('gable:6,irimoya:1,flat:2,shed:1'), roofColors: W('@ibushi:4,#5a3e2e:2,#2e3440:2,@galvalume:3'),
+    roofMaterials: W('kawara:5,standing-seam-metal:4,membrane:1'),
+    windowStyles: W('sliding-sash:6,jp-lattice:2,small-punched:2'),
+    trimColors: W('#3a2e24:3,#9aa0a4:2,#4a6a8a:1'),
+    treeSpecies: W('japanese-black-pine:5,camphor:2,sugi:2,persimmon:2,yoshino-cherry,bamboo'),
+    shrubSpecies: W('rhododendron:2,hydrangea:2,boxwood'),
+    frontFence: { share: 0.1, styles: [['block-wall-low', 1]] },
+    backFence: { share: 0.3, styles: [['block-wall', 1]] },
+    garages: 0,
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    trucks: 'jp',
+  });
+  const RJP = PF('rj-port');
+  const PHOUSE = { driveway: 0, backPorches: 'none', notch: 0, yardTrees: [0, 1], porchKinds: [['door', 1]] };
+  const PBLOCK = { driveway: 0, yardTrees: [0, 2], notch: 0, porchKinds: [['door', 1]] };
+  const PNOFRILL = { porch: 0, chimney: 0, dormers: 0 };
+  buildingTypes.push(
+    // residential estate: the net owner's house on its stone terrace, the hill house over its garage
+    T(Object.assign({ id: 'rjp-net-owner', name: "Net owner's house on its terrace (Fishing Port Towns)", kura: 0.6, jpGarden: 'traditional', deepEaves: true, fills: RJP('residential/estate:4'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 2, side: 1, rear: 4 }, minWidth: 10, maxWidth: 13, minDepth: 8, maxDepth: 10, roofTypes: ['irimoya'], roofMaterials: ['kawara'], windowStyles: ['jp-lattice', 'sliding-sash'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'], trimColors: W('#3a2e24'), frontFence: { share: 1, styles: [['stone-terrace', 2], ['temple-wall', 1]] } }, PHOUSE, { yardTrees: [1, 3], odds: Object.assign({}, PNOFRILL) })),
+    T(Object.assign({ id: 'rjp-hill-house', name: 'Hill house over its garage (Fishing Port Towns)', foundation: 1.2, frontPad: true, fills: RJP('residential/estate:2'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 3, side: 1.5, rear: 3 }, minWidth: 8, maxWidth: 10, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'stucco'] }, PHOUSE, { odds: Object.assign({ wallAc: 0.8, laundry: 0.5, jpBalconies: 0.5 }, PNOFRILL) })),
+    // residential low: the shore house, the rebuild (and the old fishing-village house, shared)
+    T(Object.assign({ id: 'rjp-shore-house', name: 'Shore house of salt-grey boards (Fishing Port Towns)', fills: RJP('residential/low:5'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 0.3, side: 0.5, rear: 1 }, minWidth: 6, maxWidth: 7.5, minDepth: 7, maxDepth: 9, roofTypes: ['gable'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['sliding-sash', 'jp-lattice'], wallMaterials: ['jp-cedar-board', 'corrugated-metal'], wallColors: W('#4a3a2c:3,#6a645c:2,#8a8f93') }, PHOUSE, { yardTrees: [0, 0], odds: Object.assign({ laundry: 0.7, wallAc: 0.5, rojiPots: 0.7 }, PNOFRILL) })),
+    T(Object.assign({ id: 'rjp-rebuild', name: 'Rebuilt house in siding (Fishing Port Towns)', fills: RJP('residential/low:2'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 1, side: 0.5, rear: 2 }, minWidth: 6, maxWidth: 7.5, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement'] }, PHOUSE, { yardTrees: [0, 0], odds: Object.assign({ laundry: 0.6, wallAc: 0.8 }, PNOFRILL) })),
+    // residential medium: the boathouse (funaya) at the water's edge, the fishermen's row
+    T(Object.assign({ id: 'rjp-funaya', name: 'Boathouse (funaya) at the water (Fishing Port Towns)', waterfront: true, boathouse: true, eavesFront: false, fills: RJP('residential/medium:4'), floors: [2, 2], floorHeight: 2.8, setbacks: { front: 3, side: 0.6, rear: 0 }, minWidth: 6, maxWidth: 8, minDepth: 9, maxDepth: 12, roofTypes: ['gable'], roofMaterials: ['kawara'], roofColors: W('@ibushi:3,#5a3e2e'), windowStyles: ['sliding-sash', 'jp-lattice'], wallMaterials: ['jp-cedar-board'], wallColors: W('#4a3a2c:3,#5a4a3a:2,#6a645c'), trimColors: W('#3a2e24') }, PHOUSE, { yardTrees: [0, 0], odds: Object.assign({ laundry: 0.5 }, PNOFRILL) })),
+    T(Object.assign({ id: 'rjp-fisher-row', name: "Row of fishermen's houses (Fishing Port Towns)", rowHouse: true, fills: RJP('residential/medium:3'), floors: [2, 2], floorHeight: 2.8, setbacks: { front: 0.5, side: 0, rear: 2 }, minWidth: 5, maxWidth: 6, minDepth: 7, maxDepth: 9, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['jp-cedar-board', 'corrugated-metal'] }, PHOUSE, { yardTrees: [0, 0], odds: Object.assign({ laundry: 0.8, rojiPots: 0.8 }, PNOFRILL) })),
+    // residential high: the port-town mansion (and the prefectural walk-up, shared)
+    T(Object.assign({ id: 'rjp-mansion', name: 'Port-town mansion with sea views (Fishing Port Towns)', minLot: [20, 26], fills: RJP('residential/high:3'), floors: [5, 9], floorHeight: 3.0, setbacks: { front: 4, side: 2, rear: 4 }, minWidth: 14, maxWidth: 18, minDepth: 10, maxDepth: 13, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash'], wallMaterials: ['tile-cladding', 'stucco'] }, PBLOCK, { odds: { jpBalconies: 1, laundry: 0.5 } })),
+    // commercial low: the seafood shop and eatery (and the general store, shared)
+    T(Object.assign({ id: 'rjp-seafood-shop', name: 'Seafood shop and eatery (Fishing Port Towns)', character: 'restaurant', trades: W('fish:4,seafood:2,dried-fish'), fills: RJP('commercial/low:5'), floors: [1, 2], floorHeight: 3.4, setbacks: { front: 0.5, side: 0.5, rear: 3 }, minWidth: 7, maxWidth: 10, minDepth: 8, maxDepth: 11, roofTypes: ['gable', 'irimoya'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['storefront', 'jp-lattice'], wallMaterials: ['jp-cedar-board', 'stucco'] }, PBLOCK, { odds: { noren: 0.9, vending: 0.6, frontOverhang: 0.5 } })),
+    // commercial medium: the minshuku inn, the fishing co-op's market hall
+    T(Object.assign({ id: 'rjp-minshuku', name: 'Minshuku inn (Fishing Port Towns)', character: 'restaurant', trades: W('seafood'), fills: RJP('commercial/medium:3'), floors: [2, 3], floorHeight: 2.9, setbacks: { front: 1, side: 0.8, rear: 3 }, minWidth: 9, maxWidth: 12, minDepth: 8, maxDepth: 11, roofTypes: ['gable', 'irimoya'], roofMaterials: ['kawara'], windowStyles: ['sliding-sash', 'jp-lattice'], wallMaterials: ['jp-cedar-board', 'stucco'] }, PBLOCK, { odds: { noren: 0.8, jpBalconies: 0.5, laundry: 0.3 } })),
+    T(Object.assign({ id: 'rjp-coop-shop', name: "Fishing co-op's market hall (Fishing Port Towns)", character: 'shop', trades: W('fish:3,dried-fish,seafood'), fills: RJP('commercial/medium:2'), floors: [1, 1], floorHeight: 4.5, setbacks: { front: 4, side: 2, rear: 4 }, minWidth: 12, maxWidth: 16, minDepth: 10, maxDepth: 14, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal', 'membrane'], windowStyles: ['storefront'], wallMaterials: ['metal-panel', 'stucco'] }, PBLOCK, { odds: { vending: 1, bigFascia: 0.6 } })),
+    // commercial high: the port hotel (and the business hotel and roadside store, shared)
+    T(Object.assign({ id: 'rjp-hotel', name: 'Port hotel facing the sea (Fishing Port Towns)', character: 'hotel', minLot: [34, 40], fills: RJP('commercial/high:3'), floors: [5, 8], floorHeight: 3.0, setbacks: { front: 10, side: 4, rear: 6 }, minWidth: 22, maxWidth: 28, minDepth: 11, maxDepth: 14, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['tile-cladding', 'stucco'] }, PBLOCK, { odds: { jpBalconies: 0.8 } })),
+    // (the station-front business hotel, kept to the harbour town's height: six to eight floors)
+    T(Object.assign({ id: 'rjp-business-hotel', name: 'Business hotel by the port (Fishing Port Towns)', character: 'hotel', fills: RJP('commercial/high:2'), floors: [6, 8], floorHeight: 3.0, setbacks: { front: 2, side: 1, rear: 4 }, minWidth: 9, maxWidth: 12, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['small-punched'], wallMaterials: ['tile-cladding', 'alc-panel'], wallColors: W('#ecebe6:2,@jp-tile:2,#8a8d90') }, PBLOCK, { yardTrees: [0, 0] })),
+    // office low: the fishing co-op office, the harbour office
+    T(Object.assign({ id: 'rjp-coop-office', name: 'Fishing co-op office (Fishing Port Towns)', character: 'office', fills: RJP('office/low:3'), floors: [2, 2], floorHeight: 3.6, setbacks: { front: 4, side: 2, rear: 4 }, minWidth: 10, maxWidth: 14, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'sliding-sash'], wallMaterials: ['concrete', 'stucco'] }, PBLOCK, { odds: { vending: 0.6 } })),
+    T(Object.assign({ id: 'rjp-harbour-office', name: 'Harbour and coast guard office (Fishing Port Towns)', character: 'office', fills: RJP('office/low:2'), floors: [2, 3], floorHeight: 3.6, setbacks: { front: 5, side: 2, rear: 5 }, minWidth: 10, maxWidth: 13, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'picture'], wallMaterials: ['stucco', 'concrete'], wallColors: W('#ece8dc:3,#e4e8ec') }, PBLOCK)),
+    // office medium: the town branch office, the fisheries research station (and the clinic and shrine, shared)
+    T(Object.assign({ id: 'rjp-branch-office', name: 'Town branch office (Fishing Port Towns)', character: 'office', fills: RJP('office/medium:3'), floors: [3, 3], floorHeight: 3.8, setbacks: { front: 6, side: 3, rear: 6 }, minWidth: 14, maxWidth: 18, minDepth: 11, maxDepth: 14, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: ['concrete', 'tile-cladding'] }, PBLOCK, { yardTrees: [1, 3] })),
+    T(Object.assign({ id: 'rjp-research', name: 'Fisheries research station (Fishing Port Towns)', character: 'factory', fills: RJP('office/medium:2'), floors: [2, 3], floorHeight: 3.8, setbacks: { front: 8, side: 4, rear: 6 }, minWidth: 14, maxWidth: 18, minDepth: 10, maxDepth: 13, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'sliding-sash'], wallMaterials: ['stucco', 'concrete'] }, PBLOCK, { yardTrees: [1, 3] })),
+    // office high: the port authority building (and the city hall, shared)
+    T(Object.assign({ id: 'rjp-port-office', name: 'Port authority building (Fishing Port Towns)', character: 'office', minLot: [28, 34], fills: RJP('office/high:3'), floors: [4, 6], floorHeight: 3.8, setbacks: { front: 8, side: 4, rear: 8 }, minWidth: 18, maxWidth: 24, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: ['concrete', 'tile-cladding'] }, PBLOCK, { yardTrees: [1, 3], odds: { penthouse: 0.6 } })),
+    // industrial low: the net shed, the boat repair yard
+    T(Object.assign({ id: 'rjp-net-shed', name: 'Net shed by the water (Fishing Port Towns)', character: 'workshop', coast: true, fills: RJP('industrial/low:4'), floors: [1, 1], floorHeight: 4.0, setbacks: { front: 3, side: 1.5, rear: 3 }, minWidth: 8, maxWidth: 12, minDepth: 7, maxDepth: 10, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'jp-cedar-board'] }, PBLOCK)),
+    T(Object.assign({ id: 'rjp-boatyard', name: 'Boat repair yard (Fishing Port Towns)', character: 'boatyard', coast: true, fills: RJP('industrial/low:2'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 9.5, side: 2, rear: 4 }, minWidth: 9, maxWidth: 12, minDepth: 9, maxDepth: 12, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal'] }, PBLOCK)),
+    // industrial medium: the fish market shed on the quay (its breakwater out past it), the ice plant
+    T(Object.assign({ id: 'rjp-fish-market', name: 'Fish market shed on the quay (Fishing Port Towns)', character: 'warehouse', waterfront: true, breakwater: true, fills: RJP('industrial/medium:4'), floors: [1, 1], floorHeight: 7.5, setbacks: { front: 9.5, side: 2, rear: 1 }, minWidth: 14, maxWidth: 24, minDepth: 8, maxDepth: 14, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], roofColors: W('@galvalume:3,#2f4f6f'), windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal'] }, PBLOCK)),
+    T(Object.assign({ id: 'rjp-ice-plant', name: 'Ice plant (Fishing Port Towns)', character: 'factory', fills: RJP('industrial/medium:3'), floors: [3, 4], floorHeight: 4.5, setbacks: { front: 5, side: 3, rear: 4 }, minWidth: 12, maxWidth: 16, minDepth: 10, maxDepth: 13, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['small-punched'], wallMaterials: ['concrete', 'metal-panel'] }, PBLOCK, { odds: { smokestack: 0 } })),
+    // industrial high: the cold store, the processing plant (and the shipyard, shared)
+    T(Object.assign({ id: 'rjp-cold-store', name: 'Cold store (Fishing Port Towns)', character: 'warehouse', fills: RJP('industrial/high:3'), floors: [1, 1], floorHeight: 12.0, setbacks: { front: 8, side: 4, rear: 6 }, minWidth: 22, maxWidth: 30, minDepth: 18, maxDepth: 24, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['small-punched'], wallMaterials: ['metal-panel'], wallColors: W('#e8e8e4:3,#d8dce0') }, PBLOCK)),
+    T(Object.assign({ id: 'rjp-processing', name: 'Fish processing plant (Fishing Port Towns)', character: 'factory', fills: RJP('industrial/high:3'), floors: [2, 2], floorHeight: 5.5, setbacks: { front: 8, side: 4, rear: 8 }, minWidth: 20, maxWidth: 28, minDepth: 14, maxDepth: 20, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'concrete'] }, PBLOCK, { odds: { smokestack: 0.3 } })),
+  );
+  // shared: the old fishing-village house, the prefectural walk-up, the general store, the
+  // convenience store, the business hotel and roadside store, the clinic, the shrine, the city
+  // hall, the shipyard
+  also('rj-port', [['tkb-fisher-house', 'residential/low:2'], ['rjs-pref-housing', 'residential/high:2'], ['rjs-general-store', 'commercial/low:2'], ['jp-konbini', 'commercial/low:1'], ['tkr-clinic', 'office/medium:1'], ['jp-shrine-small', 'office/medium:1'], ['rjs-town-hall', 'office/high:1'], ['tkr-arterial-office', 'office/high:1'], ['tkb-shipyard', 'industrial/high:1']]);
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
@@ -3426,7 +3504,7 @@
   place('Okinawa', 'Central Okinawa', ['oki-town', 'oki-coast'], JP);
   place('Okinawa', 'Naha', ['oki-naha'], JP);
   place('Okinawa', 'Northern villages', ['oki-village'], JP);
-  place('Nationwide', '', ['rj-satoyama', 'rj-oldtown', 'rj-snow'], JP); // (rural Japan: a kind of place found all over the country)
+  place('Nationwide', '', ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port'], JP); // (rural Japan: a kind of place found all over the country)
   const OWN = { country: '', region: 'Your own packs', city: '' };
   const packPlace = (b) => {
     const own = b && b.place, def = b && packPlaces[b.id];
@@ -3576,6 +3654,9 @@
     { id: 'rjy-com-low', name: 'Snow Country · commercial · low (gangi shop street)', biome: 'rj-snow', use: 'commercial', density: 'low' },
     { id: 'rjy-res-estate', name: 'Snow Country · residential · estate (gassho village)', biome: 'rj-snow', use: 'residential', density: 'estate' },
     { id: 'rjy-res-low', name: 'Snow Country · residential · low (raised-base houses)', biome: 'rj-snow', use: 'residential', density: 'low' },
+    { id: 'rjp-res-med', name: 'Fishing Port Towns · residential · medium (boathouses)', biome: 'rj-port', use: 'residential', density: 'medium' },
+    { id: 'rjp-ind-med', name: 'Fishing Port Towns · industrial · medium (fish market and ice plant)', biome: 'rj-port', use: 'industrial', density: 'medium' },
+    { id: 'rjp-com-low', name: 'Fishing Port Towns · commercial · low (seafood shops)', biome: 'rj-port', use: 'commercial', density: 'low' },
     { id: 'okc-res-estate', name: 'Okinawa Base Towns & Resort Coast · residential · estate (foreign houses)', biome: 'oki-coast', use: 'residential', density: 'estate' },
     { id: 'okc-com-low', name: 'Okinawa Base Towns & Resort Coast · commercial · low (A-sign bars)', biome: 'oki-coast', use: 'commercial', density: 'low' },
     { id: 'okc-com-high', name: 'Okinawa Base Towns & Resort Coast · commercial · high (resort hotels)', biome: 'oki-coast', use: 'commercial', density: 'high' },
@@ -3647,7 +3728,7 @@
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
     tokyoPacks: ['tky-residential', 'tky-shitamachi', 'tky-ekimae', 'tky-marunouchi', 'tky-bayside'],
     okinawaPacks: ['oki-town', 'oki-naha', 'oki-village', 'oki-coast'],
-    ruralJapanPacks: ['rj-satoyama', 'rj-oldtown', 'rj-snow'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
+    ruralJapanPacks: ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

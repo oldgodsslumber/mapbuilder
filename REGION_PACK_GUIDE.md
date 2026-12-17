@@ -362,6 +362,14 @@ shots and catches every gap:
   japanese-larch, sakhalin-fir and beech. A type with a big `minLot` in a zone that never cuts
   double lots never builds: use `bigLot` for the double-lot towers. A `roadside` type only fills
   the farm path's short runs; on ordinary lots it is never picked.
+  Phase 4 (Fishing Port Towns) added `type.boathouse` (furniture.js `boathouse`: a slipway from
+  the back wall down the bank to a boat afloat, the open bay drawn by `backDoors`'s `open`),
+  `type.breakwater` on a `waterfront` type (a concrete breakwater with tetrapods, a lighthouse
+  at its end and boats moored), yard boat style `jp-fishing` (any `rj-` boatyard gets these and a
+  kei truck), props `tetrapod`, `lighthouse`, `fishcrates`, trades `fish` and `dried-fish`. A
+  works yard needs a front court 9 m deep: give a `waterfront` or boatyard type a front setback
+  of at least 9.5 or it has no pier and no yard. Where a row-house run leaves only `waterfront`
+  types on a dry lot, the zone's other types stand there (buildings.js typeFor).
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain
