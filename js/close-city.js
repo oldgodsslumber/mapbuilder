@@ -1150,9 +1150,40 @@
       if ((!ok || u + 0.05 > o.len - 0.04) && s0 != null) { if (u - s0 > 0.3) bar(m, at(s0, 0.037, zl), at(u - 0.05, 0.037, zl), n, 0.008, 0.003, lineK, true); s0 = null; }
     }
   }
-  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi, tin, snowstop, snowbase };
+  // one bay of a snow shed close up: the valley column's chamfered corners, its footing and a
+  // yellow-and-black guard band with a reflector at the road side, its number plate; the hill
+  // wall's board-form lines and weep holes; the lamp's housing with a wire guard
+  function shedbay(m, o) {
+    const n = [o.n[0], o.n[1], 0], t = [-o.n[1], o.n[0], 0], h = o.hill;
+    const P = (off, along, z) => [o.p[0] + n[0] * off + t[0] * along, o.p[1] + n[1] * off + t[1] * along, o.z + z];
+    const con = lin(0xb4b0a6), dk = lin(0x8a867e), yel = lin(0xe8c020), blk = lin(0x222222), wht = lin(0xf0f0ea), refl = lin(0xff9a30);
+    const cOff = -h * o.hw, toRoad = [n[0] * h, n[1] * h, 0];
+    // the column: chamfer strips down its four corners, a footing, a guard band
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const q = P(cOff + a * 0.215, b * 0.215, 0);
+      obox(m, [q[0], q[1], o.z + o.zR / 2 - 0.05], UP, o.zR / 2 - 0.15, unit([n[0] * a + t[0] * b, n[1] * a + t[1] * b, 0]), 0.012, unit([n[0] * a - t[0] * b, n[1] * a - t[1] * b, 0]), 0.03, dk, true);
+    }
+    obox(m, P(cOff, 0, 0.06), n, 0.3, t, 0.3, UP, 0.07, dk, true); // the footing
+    for (let j = 0; j < 4; j++) obox(m, add(P(cOff + h * 0.225, 0, 0.3 + j * 0.15 + 0.075), toRoad, 0), t, 0.225, n, 0.006, UP, 0.075, j % 2 ? blk : yel, true); // the guard band
+    obox(m, add(P(cOff + h * 0.232, 0, 1.05), toRoad, 0), t, 0.05, n, 0.006, UP, 0.05, refl, true); // its reflector
+    obox(m, add(P(cOff + h * 0.228, 0, 2.2), toRoad, 0), t, 0.12, n, 0.006, UP, 0.07, wht, true); // the number plate
+    for (let j = 0; j < Math.min(3, String(o.no).length); j++) obox(m, add(P(cOff + h * 0.233, -0.05 + j * 0.05, 2.2), toRoad, 0), t, 0.015, n, 0.003, UP, 0.035, blk, true);
+    // the hill wall: board-form lines across the bay, weep holes near the foot
+    const wOff = h * o.hw - h * 0.004;
+    const hb = (o.bay || 5) / 2, b0 = o.last ? 0 : -hb, b1 = o.first ? 0 : hb; // (to the shed's ends, no further: 'along' runs back down the road)
+    if (b1 - b0 > 0.5) for (let z = 0.6; z < o.zR - 0.2; z += 0.3) bar(m, P(wOff, b0, z), P(wOff, b1, z), n, 0.006, 0.003, dk, true);
+    for (const a of [-hb / 2, hb / 2]) if (a > b0 && a < b1) obox(m, P(wOff, a, 0.35), t, 0.04, n, 0.01, UP, 0.04, lin(0x3a3a36), true);
+    // the lamp: a housing over the light and a wire guard under it
+    if (o.lamp) {
+      const L = P(h * (o.hw - 0.6), 0, o.zR - 0.6);
+      obox(m, add(L, UP, 0.09), t, 0.28, n, 0.15, UP, 0.03, lin(0x5a5e62), true);
+      for (const a of [-0.2, 0, 0.2]) bar(m, add(add(L, t, a), UP, -0.07), add(add(L, t, a), UP, 0.06), n, 0.006, 0.006, blk);
+      bar(m, add(add(L, t, -0.27), UP, -0.07), add(add(L, t, 0.27), UP, -0.07), n, 0.006, 0.006, blk);
+    }
+  }
+  const DRAW = { lace, rail, column, shutter, pilaster, bay, deco, kawara, kaya, koshi, kanban, floorsign, chochin, torii, 'via-col': viaCol, 'truck-ramp': truckRamp, concourse, 'entrance-tokyo': entranceTokyo, 'lattice-foot': latticeFoot, tank, shisa, hana, amahaji, 'arch-gate': archGate, 'ferris-wheel': ferrisWheel, 'mono-pier': monoPier, 'mono-station': monoStation, gangi, tin, snowstop, snowbase, shedbay };
   // the finest pieces only this near the camera (beyond, the middle level's own reads the same)
-  const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50, snowstop: 40, snowbase: 35 };
+  const FINE = { gangi: 50, lace: 50, rail: 50, shutter: 40, bay: 60, kawara: 50, vending: 30, floorsign: 50, chochin: 40, 'via-col': 50, tank: 45, shisa: 35, hana: 30, amahaji: 50, snowstop: 40, snowbase: 35, shedbay: 45 };
   // pieces high up (HIGH: Art Deco crowns) are not part of the ground-centred close level: they come
   // with CC.buildHigh, by their distance from the camera itself, so they show when you fly by them
   const HIGH = { deco: true };

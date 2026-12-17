@@ -1216,7 +1216,12 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   shutter's side guides, bottom rail, lock and handles, the end plates of its box; the store
   door's frame, louvre and handle; form-tie holes in two rows and a pour line across the bare
   concrete, kept off the shutter, door and stair. Shot `gfx-rj-snow-base`.
-- **Still to do from the Better GFX list:** the snow shed close up, onsen balconies and gas
+- The snow shed close up (close-city.js shedbay, a record per bay kept by segment in view3d's
+  shedCity, dropped when the shed moves or goes): the valley columns' chamfered corners, footing,
+  yellow-and-black guard band, reflector and number plate; the hill wall's board-form lines (to the
+  shed's ends, no further) and weep holes; the lamps' housings and wire guards. Shots
+  `rj-snowshed-close`, `rj-snowshed-column`.
+- **Still to do from the Better GFX list:** onsen balconies and gas
   lamps, port nets, the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).

@@ -3452,6 +3452,7 @@
   // the close level's pieces (js/close-city.js) the rail build makes: station buildings' (as cityOut
   // gathers them in a chunk); the viaduct's own (its gadoshita lanterns, k 'chochin') by segment
   const railCity = [];
+  const shedCity = new Map(); // (snow sheds' bays for the close level, by segment: snowShedRoof)
   const railTracks = [];
   const railPlatforms = []; // each station platform, for the close level's coping, tactile strip, seats, signs and canopy posts (close-props.js platform) // each line's frames and tracks, for the close level's rails and sleepers (close-props.js track)
   let parkWins = []; // the windows and doors of the parks' fieldhouses, as drawn
@@ -15567,6 +15568,11 @@
     const m = at(g.len / 2), hill = meshGroundAt(m.x + m.nx * 20, m.y + m.ny * 20) >= meshGroundAt(m.x - m.nx * 20, m.y - m.ny * 20) ? 1 : -1;
     const zR = 5.2, th = 0.5, wt = 0.45;
     V3.stats.snowSheds = (V3.stats.snowSheds || 0) + 1; // (for tests)
+    // (close up, close-city.js shedbay: each bay's column, wall and lamp in detail; kept by the
+    // segment and its length, so a moved or deleted shed's go)
+    let bays = shedCity.get(seg.id);
+    const sig = Math.round(g.len * 100);
+    if (!bays || bays.sig !== sig) shedCity.set(seg.id, (bays = Object.assign(new Map(), { sig })));
     let prev = null;
     for (let i = 0; i <= n; i++) {
       const s = t0 + ((t1 - t0) * i) / n, p = at(s), mid = inTile(p.x, p.y);
@@ -15578,6 +15584,7 @@
         beam(solid, P(p, -hill * (hw - 0.2), zR - 1.1), P(p, -hill * (hw - 1.3), zR - 0.1), 0.4, 0.4, dk); // the haunch
         beam(solid, P(p, hill * (hw + wt / 2), zR - 0.25), P(p, -hill * hw, zR - 0.25), 0.4, 0.5, dk); // the cross beam
         if (i % 2 === 1) { const q = P(p, hill * (hw - 0.6), 0); lamps.box(q[0], p.z + zR - 0.6, -q[1], 0.25, 0.06, 0.12, ang, [1, 0.92, 0.75]); }
+        if (!lowDetail) bays.set(i, { k: 'shedbay', x: c[0], y: c[1], z: p.z, h: zR, p: [p.x, p.y], n: [p.nx, p.ny], hill, hw, wt, zR, lamp: i % 2 === 1, bay: (t1 - t0) / n, first: i === 0, last: i === n, no: i + 1 });
       }
       if (prev && (mid || inTile(prev.x, prev.y))) {
         // the roof slab from the hill wall's back to just past the valley columns: a closed slab
@@ -20750,6 +20757,11 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
         for (const o of ch.city) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o); // (a run is placed by its middle)
       }
       for (const o of [railCity, ...viaCity.values()].flat()) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o);
+      for (const [id, bays] of shedCity) {
+        const seg = D.get(R.SEGS, id);
+        if (!seg || !R.type(seg).snowShed || Math.round(R.geo(seg).len * 100) !== bays.sig) { shedCity.delete(id); continue; }
+        for (const o of bays.values()) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o);
+      }
       return out;
     },
     // aerial lines' towers, cabins and cable spans, and antler arches, near a point (the close level

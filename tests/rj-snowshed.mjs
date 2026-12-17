@@ -43,6 +43,17 @@ for (const [name, x, y, d, yaw, pitch] of [['rj-snowshed-out', 20, 0, 55, 25, -1
   await settle();
   await shot(name + '.png');
 }
+// close up (close-city.js shedbay): the columns' chamfers, guard bands and number plates, the hill
+// wall's board-form lines and weep holes, the lamps' guards
+await W(() => MB.closeup.toggle(true));
+for (const [name, x, y, d, yaw, pitch, up] of [['rj-snowshed-close', 10, 0, 7, 250, -4, 1.4], ['rj-snowshed-column', 10, -5, 5, 200, -2, 1]]) {
+  await W(([x, y, d, yaw, pitch, up]) => { MB.view3d.lookAt(x, y, d, yaw, pitch); MB.view3d.setCamera(Object.assign(MB.view3d.camera(), { z: MB.view3d.camera().z + up })); }, [x, y, d, yaw, pitch, up]);
+  await settle();
+  await shot(name + '.png');
+}
+const cs = await W(() => Object.assign({}, MB.closeCity.stats));
+check('the close level details the snow shed\'s bays', (cs.shedbay || 0) >= 3, cs);
+await W(() => MB.closeup.toggle(false));
 const mig = await W(() => {
   const w = MB.doc.newWorld('old');
   w.version = 101;
