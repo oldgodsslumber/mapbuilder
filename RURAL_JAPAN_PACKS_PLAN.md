@@ -1072,8 +1072,11 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   a type-id set) keeps one or two rows of rental containers behind its sheds, long side to the
   street, in one colour per site; a container lying across the lot now draws its end frames at
   its ends (they stood off it before). Shot `roadside-storage`.
-- **Not done:** the batting centre (a tall net cage), the Japanese petrol station's hanging hose
-  reels (the generic gas canopy stands in), the `jp-roadside-*`
+- Hanging dispensers (the same night): the roadside petrol station (view3d.js `JP_GAS`, a type-id
+  set) hangs its dispensers from the canopy, white boxes with a red band on short stems, two hoses
+  each dropping to a nozzle at hand height, yellow bollards at the islands' ends, in place of the
+  standing pumps. Shot `roadside-petrol`.
+- **Not done:** the batting centre (a tall net cage), the `jp-roadside-*`
   types recycled into every other rural pack's zones, famires and pachinko only build where the
   commercial medium zone cuts a double lot. Found in review, everywhere: trees (yard, pad and
   street) were not kept clear of utility poles and their wires. Fixed later the same night:

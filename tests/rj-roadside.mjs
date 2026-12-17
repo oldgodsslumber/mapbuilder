@@ -144,6 +144,7 @@ if (await focus('rjr-konbini', 40, -28, -25)) await shot('roadside-konbini.png')
 if (await focus('rjr-funeral-hall', 50, -30, 25)) await shot('roadside-funeral.png');
 if (await focus('rjr-logistics', 90, -30, 25)) await shot('roadside-industry.png');
 if (await focus('rjr-self-storage', 30, -30, 160)) await shot('roadside-storage.png');
+if (await focus('jp-roadside-gas', 22, -10, 30)) await shot('roadside-petrol.png');
 
 const mig = await W(() => {
   const w = MB.doc.newWorld('old'), packs = ['rj-roadside'], d = MB.defaults.styleLibrary();

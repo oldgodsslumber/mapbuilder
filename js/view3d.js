@@ -6911,7 +6911,18 @@
           for (const sx of [-1, 1]) {
             const ix = cx + tx * sx * hw * 0.45, iy = cy + ty * sx * hw * 0.45;
             geo.box(ix, g0 + 0.08, -iy, 0.5, 0.08, 1.9, ang, col(0x9a9a96));
-            for (const sy of [-1, 1]) geo.box(ix + nx * sy * 0.9, g0 + 0.95, -(iy + ny * sy * 0.9), 0.32, 0.8, 0.22, ang, col(0xc9342b));
+            if (JP_GAS.has(type.id)) {
+              // a Japanese station's hanging dispensers: each a white box hung from the canopy on a
+              // short stem, its hose dropping to a nozzle within reach, a low bollard at the island's ends
+              for (const sy of [-1, 1]) {
+                const hx = ix + nx * sy * 0.9, hy = iy + ny * sy * 0.9;
+                geo.box(hx, zc - 0.55, -hy, 0.45, 0.32, 0.3, ang, col(0xeeeeea));
+                geo.box(hx, zc - 0.85, -hy, 0.42, 0.03, 0.27, ang, col(0xc9342b)); // (its red band)
+                geo.box(hx, zc - 0.2, -hy, 0.06, 0.12, 0.06, ang, col(0x8a8e92));
+                for (const hs of [-0.25, 0.25]) { const px = hx + tx * hs, py = hy + ty * hs; geo.box(px, (zc - 0.87 + g0 + 1.35) / 2, -py, 0.025, (zc - 0.87 - g0 - 1.35) / 2, 0.025, ang, col(0x2a2c30)); geo.box(px, g0 + 1.3, -py, 0.05, 0.08, 0.1, ang, col(0x4a4e52)); } // the hoses and nozzles
+                geo.box(ix + nx * sy * 1.75, g0 + 0.45, -(iy + ny * sy * 1.75), 0.12, 0.4, 0.12, ang, col(0xe3b21c));
+              }
+            } else for (const sy of [-1, 1]) geo.box(ix + nx * sy * 0.9, g0 + 0.95, -(iy + ny * sy * 0.9), 0.32, 0.8, 0.22, ang, col(0xc9342b));
           }
         }
       }
@@ -10601,6 +10612,7 @@
   // its front wall at the top floor's line, on a stretch of wall clear of windows and away from the
   // door, sloping down over the court to a lorry's height on one steel leg
   const ICE_PLANTS = new Set(['rjp-ice-plant']);
+  const JP_GAS = new Set(['jp-roadside-gas']); // (a Japanese petrol station's dispensers hang from its canopy)
   function iceChute(geo, b, r, fp, z0, fh, wins, winStart) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
