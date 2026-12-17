@@ -450,7 +450,9 @@
       const stk = MB.view3d && MB.view3d.storageTanks ? MB.view3d.storageTanks(b) : null, bundRing = stk ? [...stk.bund, stk.bund[0]] : null;
       // (Snow Country: a wind lobby at the door, the oil tank beside the house)
       const lob = MB.view3d && MB.view3d.windLobby ? MB.view3d.windLobby(b) : null, lobRing = lob ? [...lob.quad, lob.quad[0]] : null, otk = MB.view3d && MB.view3d.oilTank ? MB.view3d.oilTank(b) : null;
-      const room = (x, y) => Math.min(G.nearestOnPoly(ring, x, y).d, foot ? G.nearestOnPoly(foot, x, y).d / 0.8 : Infinity, garageRing ? G.nearestOnPoly(garageRing, x, y).d / 0.8 : Infinity,
+      const xq = (MB.view3d && MB.view3d.frontExtras ? MB.view3d.frontExtras(b) : []).map((g) => ({ q: g.quad, ring: [...g.quad, g.quad[0]] })); // (Onsen Towns: curved gable, foot bath)
+      const xRoom = (x, y) => xq.reduce((m, g) => Math.min(m, G.pointInPoly(g.q, x, y) ? 0 : G.nearestOnPoly(g.ring, x, y).d / 0.8), Infinity);
+      const room = (x, y) => Math.min(xRoom(x, y), G.nearestOnPoly(ring, x, y).d, foot ? G.nearestOnPoly(foot, x, y).d / 0.8 : Infinity, garageRing ? G.nearestOnPoly(garageRing, x, y).d / 0.8 : Infinity,
         stairRing ? (G.pointInPoly(ost.quad, x, y) ? 0 : G.nearestOnPoly(stairRing, x, y).d / 0.8) : Infinity, gtk ? Math.max(0, Math.hypot(x - gtk.x, y - gtk.y) - gtk.r) / 0.8 : Infinity,
         bundRing ? (G.pointInPoly(stk.bund, x, y) ? 0 : G.nearestOnPoly(bundRing, x, y).d / 0.8) : Infinity,
         lobRing ? (G.pointInPoly(lob.quad, x, y) ? 0 : G.nearestOnPoly(lobRing, x, y).d / 0.8) : Infinity, otk ? Math.max(0, Math.hypot(x - otk.x, y - otk.y) - otk.r) / 0.8 : Infinity);

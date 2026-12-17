@@ -6204,6 +6204,8 @@
       roofPitch = 1;
       roofCap = Infinity;
     }
+    if (!b._sec && type.crownRoof && B.flatRoof(r.roof) && body.length <= 1 && !r.features.includes('roof-sign') && B.rng(b.seed, 'crown-roof')() < type.crownRoof) crownRoof(geo, b, r, ccw(roofPoly), top, wallCol);
+    if (!b._sec && type.steam) steamVent(geo, b, r, roofPoly, top, peak, wallCol);
     if (roofFaces && roofFaces.length && peak !== false) {
       // the kawara's rolled tile lines, eave tiles, ridges and ridge-end tiles (js/close-city.js)
       const c = P.centroid(roofPoly);
@@ -6598,6 +6600,7 @@
     if (r.features.includes('hana-block') && !b._sec) hanaScreens(geo, b, r, fp, z0, fh, top, wallCol);
     if (r.features.includes('sidewalk-canopy') && !b._sec) sidewalkCanopy(geo, b, r, fp, z0, fh, wallCol);
     if (type.gangi && !b._sec && !lowDetail) gangiArcade(geo, b, r, fp, z0, type.gangi, roofCol);
+    if (type.woodBalcony && !b._sec && B.rng(b.seed, 'wood-balcony')() < type.woodBalcony) woodBalcony(geo, b, r, fp, z0, fh, top);
     if (r.sunScreen && !b._sec) sunScreen(geo, b, r, fp, z0, fh, top, wallCol);
     if (r.features.includes('amahaji') && !b._sec) amahaji(geo, b, r, fp, z0, fh);
     if (r.features.includes('climbing-kiln') && !b._sec) climbingKiln(geo, b, r, fp, zG);
@@ -7225,6 +7228,8 @@
     if (!b._sec && !lowDetail && r.biome === 'suburban-midwest' && ['', 'house'].includes(B.character(type))) driveHoop(geo, b);
     // (any building: a shop's level pad on a sloping street leaves its door above the sidewalk too)
     if (!b._sec && !lowDetail && type.windLobby) snowLobby(geo, b, zG, z0); // (before the steps: it covers its door)
+    if (!b._sec && type.karahafu) karahafuPorch(geo, b, zG, z0);
+    if (!b._sec && !lowDetail && type.ashiyu) ashiyuBath(geo, b);
     if (!b._sec && !lowDetail && type.oilTank) snowOilTank(geo, b);
     if (!b._sec && !lowDetail && type.snowBase) snowBaseFront(geo, b, r, fp, wins, winStart, zG, z0);
     if (!lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
@@ -10169,6 +10174,181 @@
   };
   // (what Snow Country draws on a building, for V3.facadeOf: 'lobby', 'tank', 'shutter', 'gangi', 'stops', 'gable-window')
   const snowRec = (k) => { if (facadeRec && facadeRec.snow) facadeRec.snow.push(k); };
+  // ---- Onsen Towns (RURAL_JAPAN_PACKS_PLAN.md phase 5) ----
+  // The front door's frame for a thing built out in front of it (wind lobby, curved gable)
+  const frontDoorOf = (b) => {
+    const r = b && b.resolved;
+    if (!r || !r.footprint || !r.frontDir) return null;
+    const fd = r.frontDir;
+    return (V3.doors ? V3.doors(b) : []).find((d) => d.nx * fd[0] + d.ny * fd[1] > 0.7) || null;
+  };
+  // A public bathhouse's curved gable over its door (type.karahafu): two posts and a tiled roof
+  // arched across the front, its ends flicking up; {x, y, nx, ny, tx, ty, hw, D, quad}
+  V3.karahafu = function (b) {
+    const r = b && b.resolved, ty = r && B.type(b.buildingType);
+    if (!ty || !ty.karahafu || b._sec || B.rng(b.seed, 'karahafu')() >= ty.karahafu) return null;
+    const dr = frontDoorOf(b);
+    if (!dr) return null;
+    const tx = -dr.ny, ty2 = dr.nx, hw = 1.5, D = 1.7, at = (u, d) => [dr.x + tx * u + dr.nx * d, dr.y + ty2 * u + dr.ny * d];
+    return { x: dr.x, y: dr.y, nx: dr.nx, ny: dr.ny, tx, ty: ty2, hw, D, quad: [at(-hw - 0.35, 0), at(hw + 0.35, 0), at(hw + 0.35, D + 0.4), at(-hw - 0.35, D + 0.4)] };
+  };
+  // The foot bath (ashiyu) in front of a tourist office (type.ashiyu): a stone trough with timber
+  // benches either side under a little tiled roof on four posts, beside the door
+  V3.ashiyu = function (b) {
+    const r = b && b.resolved, ty = r && B.type(b.buildingType);
+    if (!ty || !ty.ashiyu || b._sec || !r.footprint || B.rng(b.seed, 'ashiyu')() >= ty.ashiyu) return null;
+    const fp = ccw(r.footprint), fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return null;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 8.5) return null;
+    const tx = (q[0] - p[0]) / len, ty2 = (q[1] - p[1]) / len, nx = ty2, ny = -tx, dr = frontDoorOf(b);
+    const du = dr ? (dr.x - p[0]) * tx + (dr.y - p[1]) * ty2 : len / 2, L = 3.4, W = 1.7;
+    let uc = du < len / 2 ? du + 1.4 + L / 2 : du - 1.4 - L / 2;
+    uc = U.clamp(uc, L / 2 + 0.3, len - L / 2 - 0.3);
+    if (Math.abs(uc - du) < L / 2 + 0.9) return null;
+    const at = (u, d) => [p[0] + tx * u + nx * d, p[1] + ty2 * u + ny * d], d0 = 0.7;
+    return { x: at(uc, d0 + W / 2)[0], y: at(uc, d0 + W / 2)[1], tx, ty: ty2, nx, ny, L, W, quad: [at(uc - L / 2 - 0.3, d0 - 0.3), at(uc + L / 2 + 0.3, d0 - 0.3), at(uc + L / 2 + 0.3, d0 + W + 0.3), at(uc - L / 2 - 0.3, d0 + W + 0.3)] };
+  };
+  // what stands in front of a building's door that its garden and trees keep clear of
+  V3.frontExtras = (b) => [V3.karahafu(b), V3.ashiyu(b)].filter(Boolean);
+  function karahafuPorch(geo, b, zG, z0) {
+    const g = V3.karahafu(b);
+    if (!g) return;
+    if (facadeRec) facadeRec.onsen.push('karahafu');
+    const ang = Math.atan2(-g.ty, g.tx), wood = col('#5a4232'), tile = col('#4a4e54'), board = col('#3a2e24');
+    const P = (u, d) => [g.x + g.tx * u + g.nx * d, g.y + g.ty * u + g.ny * d];
+    const zE = z0 + 2.75;
+    for (const u of [-g.hw + 0.12, g.hw - 0.12]) { const c = P(u, g.D - 0.12), gz = meshGroundAt(c[0], c[1]); geo.box(c[0], (gz + zE) / 2, -c[1], 0.12, (zE - gz) / 2, 0.12, ang, wood); }
+    { const c = P(0, g.D - 0.12); geo.box(c[0], zE + 0.1, -c[1], g.hw, 0.12, 0.1, ang, wood); } // the beam across the posts
+    { const c = P(0, g.D / 2); geo.box(c[0], zE + 0.06, -c[1], g.hw, 0.04, g.D / 2, ang, col('#6a5240')); } // the ceiling
+    // the roof: arched across the front, highest in the middle, the ends turned up
+    const H = g.hw + 0.35, n = 12, zAt = (u) => { const t = u / H; return zE + 0.32 + 0.62 * Math.pow(Math.max(0, Math.cos((Math.min(1, Math.abs(t)) * Math.PI) / 2)), 1.4) + 0.16 * Math.pow(Math.abs(t), 6); };
+    const dA = -0.05, dB = g.D + 0.4, w3p = (u, d, z) => { const c = P(u, d); return w3(c[0], c[1], z); };
+    for (let i = 0; i < n; i++) {
+      const ua = -H + (2 * H * i) / n, ub = -H + (2 * H * (i + 1)) / n, za = zAt(ua), zb = zAt(ub);
+      geo.quad(w3p(ua, dA, za), w3p(ua, dB, za), w3p(ub, dB, zb), w3p(ub, dA, zb), tile);
+      geo.quad(w3p(ub, dA, za > zb ? zb : zb), w3p(ub, dB, zb), w3p(ua, dB, za), w3p(ua, dA, za), tile);
+      // the bargeboard along the front edge, following the curve
+      geo.quad(w3p(ua, dB + 0.02, za - 0.22), w3p(ub, dB + 0.02, zb - 0.22), w3p(ub, dB + 0.02, zb + 0.02), w3p(ua, dB + 0.02, za + 0.02), board);
+      geo.quad(w3p(ua, dB + 0.02, za + 0.02), w3p(ub, dB + 0.02, zb + 0.02), w3p(ub, dB + 0.02, zb - 0.22), w3p(ua, dB + 0.02, za - 0.22), board);
+      // and the gap under the roof down to the beam, filled with the board
+      if (i === n / 2 - 1 || i === n / 2) { const um = (ua + ub) / 2; const c = P(um, dB - 0.05); geo.box(c[0], (zE + 0.2 + zAt(um) - 0.2) / 2, -c[1], (ub - ua) / 2 + 0.02, Math.max(0.02, (zAt(um) - 0.2 - zE - 0.2) / 2), 0.04, ang, board); }
+    }
+    for (const u of [-H * 0.5, H * 0.5]) { const c = P(u, dB - 0.05), z1 = zAt(u) - 0.2; if (z1 > zE + 0.25) geo.box(c[0], (zE + 0.2 + z1) / 2, -c[1], 0.9, (z1 - zE - 0.2) / 2, 0.04, ang, board); }
+    const cv = porchCovers.get(b) || [];
+    cv.push({ x: g.x, y: g.y });
+    porchCovers.set(b, cv);
+  }
+  function ashiyuBath(geo, b) {
+    const g = V3.ashiyu(b);
+    if (!g) return;
+    if (facadeRec) facadeRec.onsen.push('ashiyu');
+    const ang = Math.atan2(-g.ty, g.tx), gz = meshGroundAt(g.x, g.y), stone = col('#8a8478'), water = col('#7aa6a8'), wood = col('#7a5a3e'), tile = col('#4a4e54');
+    const P = (u, d) => [g.x + g.tx * u + g.nx * d, g.y + g.ty * u + g.ny * d];
+    geo.box(g.x, gz + 0.22, -g.y, g.L / 2, 0.24, g.W / 2 - 0.45, ang, stone); // the trough
+    geo.box(g.x, gz + 0.43, -g.y, g.L / 2 - 0.12, 0.02, g.W / 2 - 0.57, ang, water);
+    for (const s of [-1, 1]) { const c = P(0, s * (g.W / 2 - 0.2)); geo.box(c[0], gz + 0.42, -c[1], g.L / 2, 0.04, 0.2, ang, wood); geo.box(c[0], gz + 0.2, -c[1], g.L / 2 - 0.1, 0.2, 0.16, ang, col('#5a4232')); } // the benches
+    for (const su of [-1, 1]) for (const sd of [-1, 1]) { const c = P(su * (g.L / 2 - 0.08), sd * (g.W / 2 - 0.06)); geo.box(c[0], gz + 1.2, -c[1], 0.06, 1.2, 0.06, ang, wood); }
+    const zE = gz + 2.4, hu = g.L / 2 + 0.35, hd = g.W / 2 + 0.35, rise = 0.55;
+    const w3p = (u, d, z) => { const c = P(u, d); return w3(c[0], c[1], z); };
+    for (const s of [-1, 1]) { // a little gable roof, the ridge along the bath
+      const a = w3p(-hu, s * hd, zE), bq = w3p(hu, s * hd, zE), c = w3p(hu, 0, zE + rise), d = w3p(-hu, 0, zE + rise);
+      geo.quad(a, bq, c, d, tile);
+      geo.quad(d, c, bq, a, tile);
+    }
+    for (const su of [-1, 1]) { const t1 = w3p(su * (hu - 0.3), -hd + 0.35, zE), t2 = w3p(su * (hu - 0.3), hd - 0.35, zE), t3 = w3p(su * (hu - 0.3), 0, zE + rise - 0.15); geo.tri(t1, t2, t3, wood); geo.tri(t3, t2, t1, wood); }
+  }
+  // A timber balcony along each upper floor of a wooden ryokan (type.woodBalcony): a narrow board
+  // deck on beam ends, a wooden railing with close balusters, the shoji behind
+  function woodBalcony(geo, b, r, fp, z0, fh, top) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const k = col('#4a3626'), deck = col('#5a4232'), FR = wallFrame(geo, fp, fi, k), { len, box } = FR;
+    if (len < 4) return;
+    const D = 0.9, u0 = 0.25, u1 = len - 0.25;
+    for (let f = 1; f < r.floors; f++) {
+      const zf = z0 + f * fh - 0.12;
+      if (zf > top - 1.4) break;
+      if (facadeRec) facadeRec.onsen.push('balcony');
+      box((u0 + u1) / 2, D / 2, zf, (u1 - u0) / 2, 0.06, D / 2, deck); // the boards
+      for (let u = u0 + 0.3; u < u1; u += 1.8) box(u, D / 2, zf - 0.14, 0.06, 0.08, D / 2, k); // the beam ends under it
+      if (lowDetail) { box((u0 + u1) / 2, D - 0.03, zf + 0.5, (u1 - u0) / 2, 0.44, 0.03, k); continue; }
+      deckRailing(box, u0, u1, D - 0.04, zf + 0.06, 0.85, 0.11, 0.025, D, k);
+    }
+  }
+  // A concrete ryokan's or civic hall's tiled pavilion on its flat roof (type.crownRoof): a plastered
+  // box under a hipped tile roof, set back from the edges
+  function crownRoof(geo, b, r, fp, top, wallCol) {
+    const fi = frontWallOf(fp, r.frontDir);
+    if (fi < 0) return;
+    const F = wallFrame(geo, fp, fi, wallCol);
+    let ua = Infinity, ub = -Infinity, da = Infinity, db = -Infinity;
+    for (const p of fp) { const u = (p[0] - F.p[0]) * F.tx + (p[1] - F.p[1]) * F.ty, d = (p[0] - F.p[0]) * F.nx + (p[1] - F.p[1]) * F.ny; ua = Math.min(ua, u); ub = Math.max(ub, u); da = Math.min(da, d); db = Math.max(db, d); }
+    const uc = (ua + ub) / 2, dc = (da + db) / 2, hu = Math.min(9, (ub - ua) * 0.32), hd = Math.min(5, (db - da) * 0.3);
+    if (hu < 2.5 || hd < 2) return;
+    if (facadeRec) facadeRec.onsen.push('crown');
+    const zb = top + 0.5, H = 3.0, zE = zb + H, oh = 0.7, rise = (hd + oh) * 0.62, ru = Math.max(0.4, hu + oh - (hd + oh));
+    F.box(uc, dc, zb + H / 2, hu, H / 2, hd, shadeRgb(wallCol, 1.06)); // the walls
+    F.box(uc, dc, zE - 0.12, hu + 0.04, 0.12, hd + 0.04, col('#3a2e24')); // the beam under the eaves
+    const tile = col('#4a4e54'), Pt = (u, d, z) => { const c = F.at(u, d); return w3(c[0], c[1], z); };
+    const A = Pt(uc - hu - oh, dc - hd - oh, zE), Bq = Pt(uc + hu + oh, dc - hd - oh, zE), C = Pt(uc + hu + oh, dc + hd + oh, zE), Dq = Pt(uc - hu - oh, dc + hd + oh, zE);
+    const R0 = Pt(uc - ru, dc, zE + rise), R1 = Pt(uc + ru, dc, zE + rise);
+    for (const [q0, q1, q2, q3] of [[A, Bq, R1, R0], [C, Dq, R0, R1]]) { geo.quad(q0, q1, q2, q3, tile); geo.quad(q3, q2, q1, q0, tile); }
+    for (const [t0, t1, t2] of [[Bq, C, R1], [Dq, A, R0]]) { geo.tri(t0, t1, t2, tile); geo.tri(t2, t1, t0, tile); }
+    F.box(uc, dc, zE + rise + 0.1, ru + 0.1, 0.12, 0.14, col('#3a3e44')); // the ridge
+  }
+  // Where steam rises from a building (type.steam): a vent on the flat roof, a louvred box on the
+  // ridge of a pitched one; recorded for the chunk's steam mesh (cityRec 'steam') and facadeOf
+  function steamVent(geo, b, r, fp, top, peak, wallCol) {
+    const ty = B.type(b.buildingType);
+    if (!ty || !ty.steam || b._sec || B.rng(b.seed, 'steam')() >= ty.steam) return;
+    let cx = fp.reduce((s, p) => s + p[0], 0) / fp.length, cy = fp.reduce((s, p) => s + p[1], 0) / fp.length;
+    let z;
+    if (peak === false || peak == null) {
+      // (on a flat roof near a back corner, clear of a crown pavilion or roof sign in the middle)
+      const cf = ccw(fp), fi = frontWallOf(cf, r.frontDir);
+      if (fi >= 0) {
+        const F = wallFrame(geo, cf, fi, wallCol);
+        let ua = Infinity, ub = -Infinity, da = Infinity, db = -Infinity;
+        for (const p of cf) { const u = (p[0] - F.p[0]) * F.tx + (p[1] - F.p[1]) * F.ty, d = (p[0] - F.p[0]) * F.nx + (p[1] - F.p[1]) * F.ny; ua = Math.min(ua, u); ub = Math.max(ub, u); da = Math.min(da, d); db = Math.max(db, d); }
+        const c = F.at(ua + Math.min(1.4, (ub - ua) / 2), da + Math.min(1.4, (db - da) / 2));
+        cx = c[0];
+        cy = c[1];
+      }
+      geo.box(cx, top + 0.6, -cy, 0.35, 0.6, 0.35, 0, col('#9a9890'));
+      geo.box(cx, top + 1.25, -cy, 0.45, 0.05, 0.45, 0, col('#7a7870'));
+      z = top + 1.3;
+    } else {
+      geo.box(cx, peak + 0.15, -cy, 0.5, 0.35, 0.5, 0, col('#5a4232'));
+      geo.box(cx, peak + 0.56, -cy, 0.72, 0.06, 0.72, 0, col('#4a4e54'));
+      z = peak + 0.62;
+    }
+    const big = ty.steam >= 1 && !B.flatRoof(r.roof) ? 1 : 0.7;
+    cityRec({ k: 'steam', x: cx, y: cy, z, s: big, seed: b.seed | 0 });
+    if (facadeRec) facadeRec.steam.push({ x: cx, y: cy, z });
+  }
+  // The steam plumes of a chunk's buildings (cityRec 'steam'): soft white puffs rising and
+  // drifting, drawn see-through in their own mesh
+  function steamMesh(recs) {
+    const geo = new Geo();
+    const puff = (x, y, z, rad, k) => {
+      const N = 10, M = 6, pt = (i, j) => { const th = (i / N) * Math.PI * 2, ph = (j / M) * Math.PI - Math.PI / 2; return w3(x + Math.cos(th) * Math.cos(ph) * rad, y + Math.sin(th) * Math.cos(ph) * rad, z + Math.sin(ph) * rad * 0.8); };
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) geo.quad(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1), k);
+    };
+    for (const o of recs) {
+      const rng = U.mulberry32(B.hash('steam|' + o.seed)), dx = rng() - 0.5, dy = rng() - 0.5;
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6, rad = (0.3 + t * 1.7) * o.s * (0.85 + rng() * 0.3);
+        puff(o.x + dx * t * 4 + (rng() - 0.5) * 0.5 * t, o.y + dy * t * 4 + (rng() - 0.5) * 0.5 * t, o.z + 0.25 + Math.pow(t, 0.8) * 6.5 * o.s, rad, col(0xf6f8f8));
+      }
+    }
+    if (!geo.count) return null;
+    V3.stats.steam = (V3.stats.steam || 0) + recs.length; // (for tests)
+    if (!mats.steam) mats.steam = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.FrontSide, emissive: 0x404448 });
+    const m = new THREE.Mesh(geo.build(), mats.steam);
+    m.renderOrder = 2;
+    return m;
+  }
   function snowLobby(geo, b, zG, z0) {
     const g = V3.windLobby(b);
     if (!g) return;
@@ -11629,6 +11809,7 @@
       groups.windows.remove(ch.windows);
       ch.windows.dispose();
       if (ch.fold) { groups.buildings.remove(ch.fold); ch.fold.geometry.dispose(); }
+      if (ch.steam) { groups.buildings.remove(ch.steam); ch.steam.geometry.dispose(); }
     };
     for (const [key, ch] of buildingChunks) {
       if (buckets.has(key)) continue;
@@ -11699,7 +11880,9 @@
         fold.visible = mesh.visible;
         groups.buildings.add(fold);
       }
-      ch = { sig, mesh, far, fold, windows: inst, wins, city, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
+      const stRecs = city.filter((o) => o.k === 'steam'), steam = stRecs.length ? steamMesh(stRecs) : null;
+      if (steam) groups.buildings.add(steam);
+      ch = { sig, mesh, far, fold, steam, windows: inst, wins, city, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
       buildingChunks.set(key, ch);
       buildGen++;
       groups.buildings.add(mesh);
@@ -19996,9 +20179,9 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   V3.facadeOf = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
     const wins = [], ld = lowDetail;
-    facadeRec = { eaves: [], parts: [], roofs: [], snow: [] };
+    facadeRec = { eaves: [], parts: [], roofs: [], snow: [], steam: [], onsen: [] };
     lowDetail = false;
-    try { addBuilding(new Geo(false, false), wins, b); return { wins, snow: facadeRec.snow, eaves: facadeRec.eaves, parts: facadeRec.parts, roofs: facadeRec.roofs.map((f) => f.map((q) => [q[0], -q[2], q[1]])) }; } finally { facadeRec = null; lowDetail = ld; }
+    try { addBuilding(new Geo(false, false), wins, b); return { wins, snow: facadeRec.snow, steam: facadeRec.steam, onsen: facadeRec.onsen, eaves: facadeRec.eaves, parts: facadeRec.parts, roofs: facadeRec.roofs.map((f) => f.map((q) => [q[0], -q[2], q[1]])) }; } finally { facadeRec = null; lowDetail = ld; }
   };
   V3.openingsOf = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;

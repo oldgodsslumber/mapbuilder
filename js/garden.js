@@ -766,6 +766,8 @@
       const lob = MB.view3d && MB.view3d.windLobby ? MB.view3d.windLobby(b) : null, otk = MB.view3d && MB.view3d.oilTank ? MB.view3d.oilTank(b) : null;
       if (lob) { const qs = lob.quad.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); take(Math.min(...us) - 0.4, Math.max(...us) + 0.4, Math.min(...vs) - 0.4, Math.max(...vs) + 1.2); }
       if (otk) { const q = local([otk.x, otk.y]); take(q[0] - otk.r - 0.3, q[0] + otk.r + 0.3, q[1] - otk.r - 0.3, q[1] + otk.r + 0.3); }
+      // (Onsen Towns: the bathhouse's curved gable over its door, the tourist office's foot bath)
+      for (const g of MB.view3d && MB.view3d.frontExtras ? MB.view3d.frontExtras(b) : []) { const qs = g.quad.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); take(Math.min(...us) - 0.4, Math.max(...us) + 0.4, Math.min(...vs) - 0.4, Math.max(...vs) + 0.6); }
       const okAt = (pu, pv, r, pad) => clear(pu, pv, pad != null ? pad : 0.1) && !nearTree(pu, pv, r + 0.3) && clear(pu - r, pv - r, 0.05) && clear(pu + r, pv + r, 0.05) && free(pu - r, pu + r, pv - r, pv + r);
       const pot = (pu, pv, small) => {
         const r0 = (small ? 0.11 : 0.13) + rng() * 0.09, h = r0 * 1.6 + rng() * 0.2;

@@ -3470,6 +3470,79 @@
   // convenience store, the business hotel and roadside store, the clinic, the shrine, the city
   // hall, the shipyard
   also('rj-port', [['tkb-fisher-house', 'residential/low:2'], ['rjs-pref-housing', 'residential/high:2'], ['rjs-general-store', 'commercial/low:2'], ['jp-konbini', 'commercial/low:1'], ['tkr-clinic', 'office/medium:1'], ['jp-shrine-small', 'office/medium:1'], ['rjs-town-hall', 'office/high:1'], ['tkr-arterial-office', 'office/high:1'], ['tkb-shipyard', 'industrial/high:1']]);
+  // ---- Rural Japan: Onsen Towns (RURAL_JAPAN_PACKS_PLAN.md phase 5) ----
+  // The hot-spring towns in their river valleys. The old core along the river: wooden ryokan of
+  // three and four storeys with a timber balcony rail along every upper floor and shoji behind,
+  // lanterns at the door; souvenir shops open to the lane; the public bathhouse under its tiled
+  // roof with the curved gable over its door and steam lifting off it; a foot bath by the tourist
+  // office; gas lamps along the river street, weeping willows and maples. Behind and above it the
+  // concrete ryokan of the company-trip boom, some with a tiled pavilion on the roof. Test caps:
+  // 12 storeys, 40 m; the wooden ryokan 4 storeys, 15 m.
+  biomes.push({
+    id: 'rj-onsen', name: 'Onsen Towns', color: '#9a6a4f',
+    lots: {
+      residential: { estate: [20, 26], low: [9, 13], medium: [14, 18], high: [24, 30] },
+      commercial: { low: [7, 14], medium: [12, 18], high: [38, 46] },
+      office: { low: [14, 18], medium: [18, 24], high: [30, 38] },
+      industrial: { low: [12, 18], medium: [20, 28], high: [36, 48] },
+    },
+    wallColors: W('#ece6d8:3,@mortar:2,@jp-tile:2,#e8e0cc:2,#4a3a2c:2'),
+    wallMaterials: W('jp-cedar-board:4,jp-plaster-timber:3,stucco:2,concrete:1,tile-cladding:1'),
+    roofTypes: W('irimoya:4,gable:3,flat:3'), roofColors: W('@ibushi:5,#5a3e2e:2,#2e3440:2'),
+    roofMaterials: W('kawara:7,standing-seam-metal:2,membrane:1'),
+    windowStyles: W('jp-lattice:3,jp-shoji:3,sliding-sash:3'),
+    trimColors: W('#3a2e24:3,#6a3328:2,#9aa0a4:1'),
+    treeSpecies: W('weeping-willow:4,japanese-maple:4,sugi:3,yoshino-cherry:2,japanese-red-pine:2,zelkova:2,konara-oak,bamboo'),
+    shrubSpecies: W('rhododendron:2,hydrangea:2,boxwood'),
+    frontFence: { share: 0.15, styles: [['kuroita-bei', 1]] },
+    backFence: { share: 0.3, styles: [['block-wall', 1]] },
+    garages: 0,
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    shopLamps: 'gas', // (the river street: gas lamp posts, the cables buried)
+    trucks: 'jp',
+  });
+  const RJH = PF('rj-onsen');
+  const HHOUSE = { driveway: 0, backPorches: 'none', notch: 0, yardTrees: [0, 1], porchKinds: [['door', 1]] };
+  const HBLOCK = { driveway: 0, yardTrees: [0, 2], notch: 0, porchKinds: [['door', 1]] };
+  const HNOFRILL = { porch: 0, chimney: 0, dormers: 0 };
+  buildingTypes.push(
+    // residential estate: the ryokan owner's house behind its wall, the villa on the slope
+    T(Object.assign({ id: 'rjh-owner-house', name: "Ryokan owner's house (Onsen Towns)", kura: 0.4, jpGarden: 'traditional', deepEaves: true, fills: RJH('residential/estate:4'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 5, side: 2, rear: 6 }, minWidth: 10, maxWidth: 13, minDepth: 9, maxDepth: 11, roofTypes: ['irimoya'], roofMaterials: ['kawara'], roofColors: W('@ibushi'), windowStyles: ['jp-lattice', 'jp-shoji'], wallMaterials: ['jp-plaster-timber', 'jp-cedar-board'] }, HHOUSE, { yardTrees: [2, 4], odds: HNOFRILL })),
+    T(Object.assign({ id: 'rjh-villa', name: 'Villa on the slope over its garage (Onsen Towns)', foundation: 1.2, frontPad: true, fills: RJH('residential/estate:2'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 6, side: 3, rear: 6 }, minWidth: 10, maxWidth: 13, minDepth: 8, maxDepth: 10, roofTypes: ['irimoya', 'gable'], roofMaterials: ['kawara'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['stucco', 'fiber-cement'] }, HHOUSE, { yardTrees: [2, 3], odds: HNOFRILL })),
+    // residential low: the town house (and the Tokyo wooden house, shared)
+    T(Object.assign({ id: 'rjh-house', name: 'Town house in siding (Onsen Towns)', fills: RJH('residential/low:5'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 1, side: 0.5, rear: 3 }, minWidth: 6.5, maxWidth: 8, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'irimoya'], roofMaterials: ['standing-seam-metal', 'kawara'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'jp-cedar-board'] }, HHOUSE, { odds: Object.assign({ laundry: 0.5 }, HNOFRILL) })),
+    // residential medium: the staff dormitory (and the apato, shared)
+    T(Object.assign({ id: 'rjh-staff-dorm', name: 'Ryokan staff dormitory (Onsen Towns)', fills: RJH('residential/medium:4'), floors: [2, 3], floorHeight: 2.8, setbacks: { front: 2, side: 1, rear: 4 }, minWidth: 10, maxWidth: 14, minDepth: 7, maxDepth: 9, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal', 'membrane'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'stucco'] }, HBLOCK, { yardTrees: [0, 1], odds: { outsideGallery: 1, laundry: 1 } })),
+    // residential high: the resort mansion (and the prefectural walk-up, shared)
+    T(Object.assign({ id: 'rjh-resort-mansion', name: 'Resort mansion with its own bath (Onsen Towns)', minLot: [22, 28], fills: RJH('residential/high:3'), floors: [6, 10], floorHeight: 3.0, setbacks: { front: 6, side: 3, rear: 6 }, minWidth: 14, maxWidth: 20, minDepth: 10, maxDepth: 13, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['tile-cladding', 'stucco'] }, HBLOCK, { steam: 0.5, odds: { jpBalconies: 1, laundry: 0.2 } })),
+    // commercial low: the souvenir shop open to the lane, the public bathhouse
+    T(Object.assign({ id: 'rjh-souvenir', name: 'Souvenir shop open to the lane (Onsen Towns)', character: 'shop', trades: W('gifts:4,sweets:3,crafts,soba'), unitWidth: 6, streetWall: true, flush: true, fills: RJH('commercial/low:5'), floors: [2, 2], floorHeight: 3.2, setbacks: { front: 0, side: 0, rear: 4 }, minWidth: 6, maxWidth: 7, minDepth: 10, maxDepth: 12, roofTypes: ['gable'], roofMaterials: ['kawara'], roofColors: W('@ibushi'), windowStyles: ['jp-lattice'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'] }, HBLOCK, { yardTrees: [0, 0], hisashi: true, eavesFront: true, odds: { porch: 0, chimney: 0, dormers: 0, noren: 1, chochin: 0.6 } })),
+    T(Object.assign({ id: 'rjh-bathhouse', name: 'Public bathhouse (sotoyu) (Onsen Towns)', karahafu: 1, steam: 1, deepEaves: true, fills: RJH('commercial/low:2'), floors: [1, 1], floorHeight: 4.5, setbacks: { front: 4, side: 1.5, rear: 3 }, minWidth: 9, maxWidth: 12, minDepth: 9, maxDepth: 11, roofTypes: ['irimoya'], roofMaterials: ['kawara'], roofColors: W('@ibushi'), windowStyles: ['jp-lattice'], wallMaterials: ['jp-plaster-timber', 'jp-cedar-board'], trimColors: W('#3a2e24') }, HBLOCK, { yardTrees: [0, 1], odds: { porch: 0, chimney: 0, dormers: 0, noren: 1, smokestack: 0.4 } })),
+    // commercial medium: the wooden ryokan with a balcony on every upper floor, the minshuku
+    T(Object.assign({ id: 'rjh-wooden-ryokan', name: 'Wooden ryokan of three or four storeys (Onsen Towns)', character: 'hotel', woodBalcony: 1, upperWindows: 'jp-shoji', eavesFront: true, fills: RJH('commercial/medium:4'), floors: [3, 4], floorHeight: 3.0, setbacks: { front: 1.5, side: 0.4, rear: 3 }, minWidth: 10, maxWidth: 14, minDepth: 9, maxDepth: 12, roofTypes: ['irimoya', 'gable'], roofMaterials: ['kawara'], roofColors: W('@ibushi'), windowStyles: ['jp-lattice'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'], wallColors: W('#4a3a2c:3,#5a4232:2,#ece6d8:2'), trimColors: W('#3a2e24:3,#6a3328:2') }, HBLOCK, { yardTrees: [0, 1], odds: { porch: 0, chimney: 0, dormers: 0, noren: 1, chochin: 1 } })),
+    T(Object.assign({ id: 'rjh-minshuku', name: 'Minshuku inn (Onsen Towns)', character: 'restaurant', trades: W('soba'), fills: RJH('commercial/medium:2'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 1.5, side: 0.8, rear: 3 }, minWidth: 9, maxWidth: 12, minDepth: 8, maxDepth: 10, roofTypes: ['gable', 'irimoya'], roofMaterials: ['kawara'], windowStyles: ['sliding-sash', 'jp-lattice'], wallMaterials: ['jp-cedar-board', 'stucco'] }, HBLOCK, { odds: { noren: 0.9, chochin: 0.5, laundry: 0.3 } })),
+    // commercial high: the concrete ryokan of the boom (a tiled pavilion on some roofs), the resort hotel
+    T(Object.assign({ id: 'rjh-slab-ryokan', name: 'Concrete ryokan of the boom years (Onsen Towns)', character: 'hotel', crownRoof: 0.5, steam: 0.5, minLot: [36, 44], fills: RJH('commercial/high:3'), floors: [6, 12], floorHeight: 3.1, setbacks: { front: 8, side: 4, rear: 6 }, minWidth: 24, maxWidth: 30, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash', 'ribbon'], wallMaterials: ['concrete', 'tile-cladding', 'weathered-concrete'], wallColors: W('#ece6d8:3,@jp-tile:2,#c8c0b0:2') }, HBLOCK, { odds: { jpBalconies: 0.6, frontOverhang: 1, roofSign: 0.5 } })),
+    T(Object.assign({ id: 'rjh-resort-hotel', name: 'Resort hotel of glass and timber (Onsen Towns)', character: 'hotel', wings: 0.5, minLot: [36, 44], fills: RJH('commercial/high:2'), floors: [4, 6], floorHeight: 3.2, setbacks: { front: 10, side: 5, rear: 8 }, minWidth: 26, maxWidth: 32, minDepth: 11, maxDepth: 14, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['picture', 'ribbon'], wallMaterials: ['glass', 'jp-cedar-board'] }, HBLOCK, { yardTrees: [2, 4], odds: { jpBalconies: 0.4 } })),
+    // office low: the tourist office with its foot bath, the onsen co-op (and the police box, shared)
+    T(Object.assign({ id: 'rjh-info', name: 'Tourist office with a foot bath (Onsen Towns)', character: 'office', ashiyu: 1, fills: RJH('office/low:3'), floors: [1, 1], floorHeight: 4.0, setbacks: { front: 4.5, side: 2, rear: 4 }, minWidth: 9, maxWidth: 12, minDepth: 8, maxDepth: 10, roofTypes: ['irimoya'], roofMaterials: ['kawara'], roofColors: W('@ibushi'), windowStyles: ['jp-lattice', 'picture'], wallMaterials: ['jp-cedar-board'] }, HBLOCK, { yardTrees: [0, 1], odds: HNOFRILL })),
+    T(Object.assign({ id: 'rjh-coop-office', name: 'Onsen co-op office (Onsen Towns)', character: 'office', fills: RJH('office/low:3'), floors: [2, 2], floorHeight: 3.4, setbacks: { front: 2, side: 1, rear: 4 }, minWidth: 8, maxWidth: 12, minDepth: 8, maxDepth: 11, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco', 'tile-cladding'] }, HBLOCK)),
+    // office medium: the 1930s concrete town office (and the clinic, shared)
+    T(Object.assign({ id: 'rjh-town-office', name: 'Concrete town office of the 1930s (Onsen Towns)', character: 'office', deepEaves: true, fills: RJH('office/medium:3'), floors: [2, 3], floorHeight: 3.8, setbacks: { front: 8, side: 3, rear: 6 }, minWidth: 14, maxWidth: 20, minDepth: 10, maxDepth: 13, roofTypes: ['flat', 'irimoya'], roofMaterials: ['membrane', 'kawara'], windowStyles: ['small-punched', 'sliding-sash'], wallMaterials: ['concrete', 'stucco'] }, HBLOCK)),
+    // office high: the civic hall under a tiled crown (and the arterial office, shared)
+    T(Object.assign({ id: 'rjh-civic-hall', name: 'Spa-town civic hall under a tiled crown (Onsen Towns)', character: 'office', crownRoof: 1, minLot: [30, 36], fills: RJH('office/high:3'), floors: [3, 4], floorHeight: 4.0, setbacks: { front: 10, side: 5, rear: 8 }, minWidth: 22, maxWidth: 28, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: ['concrete'] }, HBLOCK, { yardTrees: [2, 4] })),
+    // industrial low: the spring pumping house (and the woodwork shop, shared)
+    T(Object.assign({ id: 'rjh-pump-house', name: 'Spring pumping house (Onsen Towns)', character: 'workshop', steam: 1, fills: RJH('industrial/low:3'), floors: [1, 1], floorHeight: 3.4, setbacks: { front: 4, side: 2, rear: 3 }, minWidth: 6, maxWidth: 9, minDepth: 5, maxDepth: 7, roofTypes: ['flat', 'shed'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['small-punched'], wallMaterials: ['concrete'] }, HBLOCK)),
+    // industrial medium: the hotel laundry, the hot-water tank house
+    T(Object.assign({ id: 'rjh-laundry', name: 'Hotel laundry (Onsen Towns)', character: 'factory', fills: RJH('industrial/medium:3'), floors: [1, 2], floorHeight: 4.5, setbacks: { front: 6, side: 3, rear: 4 }, minWidth: 12, maxWidth: 18, minDepth: 10, maxDepth: 14, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'concrete'] }, HBLOCK, { odds: { smokestack: 0.6 } })),
+    T(Object.assign({ id: 'rjh-tank-house', name: 'Hot-spring water tank house (Onsen Towns)', character: 'warehouse', steam: 1, fills: RJH('industrial/medium:2'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 6, side: 3, rear: 4 }, minWidth: 10, maxWidth: 14, minDepth: 8, maxDepth: 11, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal', 'membrane'], windowStyles: ['small-punched'], wallMaterials: ['jp-cedar-board', 'concrete'] }, HBLOCK)),
+    // industrial high: the bottling and food plant (and the bus depot, shared)
+    T(Object.assign({ id: 'rjh-bottling', name: 'Spring-water bottling and food plant (Onsen Towns)', character: 'factory', fills: RJH('industrial/high:3'), floors: [2, 2], floorHeight: 5.5, setbacks: { front: 8, side: 4, rear: 8 }, minWidth: 20, maxWidth: 28, minDepth: 14, maxDepth: 20, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'concrete'] }, HBLOCK, { odds: { smokestack: 0.3 } })),
+  );
+  // shared: the wooden house, the apato, the prefectural walk-up, the police box, the clinic, the
+  // arterial office, the woodwork shop, the bus depot
+  also('rj-onsen', [['tkr-wooden-house', 'residential/low:2'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['jp-koban', 'office/low:1'], ['tkr-clinic', 'office/medium:1'], ['tkr-arterial-office', 'office/high:1'], ['rjo-workshop', 'industrial/low:2'], ['okn-bus-depot', 'industrial/high:2']]);
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
@@ -3504,7 +3577,7 @@
   place('Okinawa', 'Central Okinawa', ['oki-town', 'oki-coast'], JP);
   place('Okinawa', 'Naha', ['oki-naha'], JP);
   place('Okinawa', 'Northern villages', ['oki-village'], JP);
-  place('Nationwide', '', ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port'], JP); // (rural Japan: a kind of place found all over the country)
+  place('Nationwide', '', ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port', 'rj-onsen'], JP); // (rural Japan: a kind of place found all over the country)
   const OWN = { country: '', region: 'Your own packs', city: '' };
   const packPlace = (b) => {
     const own = b && b.place, def = b && packPlaces[b.id];
@@ -3657,6 +3730,9 @@
     { id: 'rjp-res-med', name: 'Fishing Port Towns · residential · medium (boathouses)', biome: 'rj-port', use: 'residential', density: 'medium' },
     { id: 'rjp-ind-med', name: 'Fishing Port Towns · industrial · medium (fish market and ice plant)', biome: 'rj-port', use: 'industrial', density: 'medium' },
     { id: 'rjp-com-low', name: 'Fishing Port Towns · commercial · low (seafood shops)', biome: 'rj-port', use: 'commercial', density: 'low' },
+    { id: 'rjh-com-med', name: 'Onsen Towns · commercial · medium (wooden ryokan)', biome: 'rj-onsen', use: 'commercial', density: 'medium' },
+    { id: 'rjh-com-low', name: 'Onsen Towns · commercial · low (souvenir shops and bathhouses)', biome: 'rj-onsen', use: 'commercial', density: 'low' },
+    { id: 'rjh-com-high', name: 'Onsen Towns · commercial · high (concrete ryokan)', biome: 'rj-onsen', use: 'commercial', density: 'high' },
     { id: 'okc-res-estate', name: 'Okinawa Base Towns & Resort Coast · residential · estate (foreign houses)', biome: 'oki-coast', use: 'residential', density: 'estate' },
     { id: 'okc-com-low', name: 'Okinawa Base Towns & Resort Coast · commercial · low (A-sign bars)', biome: 'oki-coast', use: 'commercial', density: 'low' },
     { id: 'okc-com-high', name: 'Okinawa Base Towns & Resort Coast · commercial · high (resort hotels)', biome: 'oki-coast', use: 'commercial', density: 'high' },
@@ -3728,7 +3804,7 @@
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
     tokyoPacks: ['tky-residential', 'tky-shitamachi', 'tky-ekimae', 'tky-marunouchi', 'tky-bayside'],
     okinawaPacks: ['oki-town', 'oki-naha', 'oki-village', 'oki-coast'],
-    ruralJapanPacks: ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
+    ruralJapanPacks: ['rj-satoyama', 'rj-oldtown', 'rj-snow', 'rj-port', 'rj-onsen'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

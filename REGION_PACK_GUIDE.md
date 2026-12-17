@@ -370,6 +370,11 @@ shots and catches every gap:
   works yard needs a front court 9 m deep: give a `waterfront` or boatyard type a front setback
   of at least 9.5 or it has no pier and no yard. Where a row-house run leaves only `waterfront`
   types on a dry lot, the zone's other types stand there (buildings.js typeFor).
+  Phase 5 (Onsen Towns) added `type.woodBalcony`, `type.crownRoof`, `type.karahafu`,
+  `type.ashiyu` and `type.steam` (see-through plumes, one mesh per building chunk). Anything new
+  built out in front of a door goes in `V3.frontExtras` so the garden and trees keep clear of it.
+  Shots of narrow Japanese lanes need the camera at -34 degrees or steeper, or it ends up inside
+  the buildings across the lane.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

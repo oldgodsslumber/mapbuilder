@@ -873,7 +873,7 @@ section 1). Save versions follow whatever is current when building (80 today).
    simple Japanese FRP fishing boat drawn inline (white hull, sheer, small wheelhouse aft, mast
    and lamps) as yard boat `jp-fishing` (the user's choice; BOATS_PLAN.md can replace it later). Test tests/rj-port.mjs (funaya on the water edge
    with a boat inside; tetrapods on breakwater lines; market shed on the quay).
-5. **Onsen Towns** (save 90). Data for `rj-onsen`; engine: `steam`, `ashiyu`, `crownRoof`,
+5. **Onsen Towns** (built as save 97, see As built; planned as save 90). Data for `rj-onsen`; engine: `steam`, `ashiyu`, `crownRoof`,
    `karahafu`, `woodBalcony`, river-side `waterfront` placing, ropeway station type. Test
    tests/rj-onsen.mjs (wooden ryokan ≤ 15 m; slab ryokan only on `minLot`; steam present).
 5b. **Regional Roadside Town** (save 90). Data for `rj-roadside`: the `jp-roadside-*` types
@@ -999,6 +999,31 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 - **Not done:** `jp-stair-lane` (stepped lanes up the hill), the ice chute, the black pine
   windbreak along coast types, the funaya built out over the water (it stands at the shore and its
   slipway crosses the bank), net drying racks.
+
+**Phase 5, Onsen Towns (save 97, 2026-12-17).** `rj-onsen`, filed Japan > Nationwide. Prefix
+`rjh-` (h for hot spring).
+- Types (19 own + 8 recycled): `rjh-owner-house`, `rjh-villa`, `rjh-house`, `rjh-staff-dorm`,
+  `rjh-resort-mansion`, `rjh-souvenir`, `rjh-bathhouse`, `rjh-wooden-ryokan` (3-4 storeys x 3.0),
+  `rjh-minshuku`, `rjh-slab-ryokan` (6-12 storeys, `minLot` [36, 44]), `rjh-resort-hotel`,
+  `rjh-info`, `rjh-coop-office`, `rjh-town-office`, `rjh-civic-hall`, `rjh-pump-house`,
+  `rjh-laundry`, `rjh-tank-house` (the plan's tank yard as a building), `rjh-bottling`; recycled:
+  tkr-wooden-house, tkr-apato, rjs-pref-housing, jp-koban, tkr-clinic, tkr-arterial-office (the
+  plan's `rjo-office` does not exist), rjo-workshop, okn-bus-depot.
+- Engine (all view3d): `type.woodBalcony` (a 0.9 m board deck on beam ends along each upper floor,
+  `deckRailing` timber rail); `type.crownRoof` (a plastered pavilion under a hipped tile roof on a
+  flat roof, not where a roof sign stands); `type.karahafu` (`V3.karahafu`: two posts and a tiled
+  roof arched across the front of the door, its ends turned up, a bargeboard following the
+  curve); `type.ashiyu` (`V3.ashiyu`: a stone trough between timber benches under a little gable
+  roof on four posts, beside the door); `type.steam` (a vent on a flat roof's back corner or a
+  louvred box on the ridge, recorded as cityRec 'steam'; each building chunk draws its plumes as
+  see-through puffs in their own mesh, `mats.steam`). `V3.frontExtras(b)` lists the curved gable
+  and foot bath for garden.js and treegen.js to keep clear. `V3.facadeOf(b)` returns `.steam` and
+  `.onsen` (what was drawn). Shop lamps `gas` along the shopping streets.
+- Test tests/rj-onsen.mjs; shots `onsen-*`.
+- **Not done:** river-gorge placing (ryokan facing a river: `waterfront` is the pier flag, a new
+  flag is needed), the ropeway station type and the ropeway, the hot-water field (phase 7
+  landmark), stone-paved lanes and buried cables in the core, the steaming bun box at souvenir
+  shops, steam from street gutters, the close level's animated steam.
 
 ## Not in this plan
 
