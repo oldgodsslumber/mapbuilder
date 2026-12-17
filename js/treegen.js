@@ -308,6 +308,70 @@
     const w = Math.max(0.9, Math.min(1.5, sw - 0.9));
     return { w, off: seg && seg.walk === 'wide' ? Math.max(1.1, 0.15 + w / 2) : 0.15 + w / 2 };
   };
+  // ---- utility poles and their wires -------------------------------------------------------
+  // Every pole and lamp post along the streets (furniture.js polesOn) and every wire strung between
+  // them, in 40 m cells, rebuilt when the roads, lots or zones change. A tree keeps its crown off a
+  // pole and under the wires: one that won't is drawn smaller, as a pruned tree, or left out.
+  let poleIdx = null, poleKey = '';
+  const PC = 40;
+  function poleIndex() {
+    const F = MB.furniture;
+    if (!F || !F.polesOn || !F.version) return null;
+    const segs = D.list(R.SEGS), key = F.version() + '|' + segs.length + '|' + D.list('zones').length;
+    if (poleIdx && poleKey === key) return poleIdx;
+    const cells = new Map(), put = (x0, y0, x1, y1, o) => {
+      for (let cx = Math.floor(Math.min(x0, x1) / PC); cx <= Math.floor(Math.max(x0, x1) / PC); cx++)
+        for (let cy = Math.floor(Math.min(y0, y1) / PC); cy <= Math.floor(Math.max(y0, y1) / PC); cy++) {
+          const k = cx + ',' + cy;
+          if (!cells.has(k)) cells.set(k, []);
+          cells.get(k).push(o);
+        }
+    };
+    poleIdx = cells; // (set first: nothing polesOn calls may come back here)
+    poleKey = key;
+    for (const seg of segs) {
+      const ps = F.polesOn(seg);
+      for (const p of ps) put(p.x, p.y, p.x, p.y, { x: p.x, y: p.y });
+      const wired = ps.filter((p) => p.wires);
+      for (let i = 0; i < wired.length - 1; i++) {
+        const a = wired[i], b = wired[i + 1];
+        if (b.breakBefore) continue;
+        put(a.x, a.y, b.x, b.y, { a: [a.x, a.y], b: [b.x, b.y], h: a.jp ? 7.05 : 7.95 }); // (the lowest wire: view3d.js US_WIRES, JP_WIRES)
+      }
+    }
+    return cells;
+  }
+  // (false: leave the tree out; else its scale may come down)
+  function offPoles(t) {
+    const idx = poleIndex();
+    if (!idx || !MB.view3d || !MB.view3d.crownRadius || !MB.view3d.treeTop) return true;
+    const seen = new Set();
+    let s = t.scale || 1;
+    const cx0 = Math.floor(t.x / PC), cy0 = Math.floor(t.y / PC);
+    for (let cx = cx0 - 1; cx <= cx0 + 1; cx++) for (let cy = cy0 - 1; cy <= cy0 + 1; cy++) {
+      for (const o of idx.get(cx + ',' + cy) || []) {
+        if (seen.has(o)) continue;
+        seen.add(o);
+        const at = Object.assign({}, t, { scale: s }), cr = MB.view3d.crownRadius(at);
+        if (o.a) {
+          const dx = o.b[0] - o.a[0], dy = o.b[1] - o.a[1], L2 = dx * dx + dy * dy || 1, u = U.clamp(((t.x - o.a[0]) * dx + (t.y - o.a[1]) * dy) / L2, 0, 1);
+          const d = Math.hypot(t.x - o.a[0] - dx * u, t.y - o.a[1] - dy * u);
+          if (d > cr + 0.2) continue;
+          const top = MB.view3d.treeTop(at);
+          if (top <= o.h - 0.4) continue;
+          s *= (o.h - 0.4) / top; // (pruned to stand under the wire)
+        } else {
+          const d = Math.hypot(t.x - o.x, t.y - o.y);
+          if (d > cr * 0.85 + 0.25) continue;
+          s *= Math.max(0, d - 0.25) / (cr * 0.85); // (its crown clear of the pole)
+        }
+        if (s < 0.6) return false;
+      }
+    }
+    if (s < (t.scale || 1)) t.scale = Math.floor(s * 100) / 100;
+    return true;
+  }
+  TG.offPoles = offPoles;
   TG.forSeg = function (seg) {
     const type = R.type(seg);
     const dims = R.dims(seg, type), spacing = dims.treeSpacing;
@@ -357,6 +421,7 @@
           if (monoKeep.some((k) => G.pointInPoly(k, tr.x, tr.y))) continue;
           if (wet(tr.x, tr.y)) continue;
           if (!offWalls(tr, walls.near)) continue; // (a crown through a shop front or a row house)
+          if (!offPoles(tr)) continue; // (nor through a pole or up into its wires)
           out.push(tr);
         }
       }
@@ -536,7 +601,7 @@
         i++;
       }
     }
-    c = { version, trees: keep(out, 'lot', b.lot) };
+    c = { version, trees: keep(out.filter(offPoles), 'lot', b.lot) }; // (yard, pad and windbreak trees clear of the poles and wires)
     lotCache.set(r, c);
     return c.trees;
   };

@@ -12495,6 +12495,15 @@
   V3.crownRadius = (t) => ((TREE_FORM[t.species] || {}).w || 1) * Tr.species(t.species).crown * (t.scale || 1) * 1.12 * 1.08 / 2;
 
   const PALMS = new Set(['palm', 'fan-palm', 'queen-palm', 'coconut-palm', 'cycad', 'pandanus']);
+  // The highest a tree is drawn above its foot, in metres (trunkH + crownH below, at the hv2
+  // spread's tallest): trees keep under the wires strung over them (treegen.js offPoles)
+  V3.treeTop = (t) => {
+    const sp = Tr.species(t.species), crown = sp.crown * (t.scale || 1), form = TREE_FORM[t.species] || {}, kind = crownOf(t, sp), shrub = !!sp.shrub;
+    const conifer = CONIFER.has(t.species), palm = PALMS.has(t.species), birch = kind === 'birch', oak = kind === 'oak';
+    const trunkH = (form.trunk || 1) * (shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55);
+    const crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * 1.12;
+    return trunkH + crownH;
+  };
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
   let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)

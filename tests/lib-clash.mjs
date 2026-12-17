@@ -22,6 +22,8 @@
 //   postInBuilding a level-crossing post inside a building
 //   mastInBuilding an overhead portal's mast inside a building
 //   stationClash   a station's building or platforms in a building, or a lot on its platforms
+//   treeAtPole     a tree's crown (street, yard or pad) through a utility pole or lamp post, or up into
+//                  the wires strung over it (furniture.js polesOn; treegen.js offPoles keeps them clear)
 //   windowCut      a window or door cut off by its eave's soffit (facadeAudit, below)
 //   partOnOpening  a part hung on a wall across a window or door (facadeAudit, below)
 //   partThroughRoof a part hung on a wall up through a roof (facadeAudit, below)
@@ -33,7 +35,7 @@ export async function clashAudit(page, typeRe) {
   for (let i = 0; i < 150; i++) { await new Promise((r) => setTimeout(r, 400)); if (await page.evaluate(() => MB.view3d.ready && !MB.view3d.pending())) break; }
   const res = await page.evaluate((src) => {
     const D = MB.doc, G = MB.geom, B = MB.buildings, V3 = MB.view3d, TG = MB.treegen, re = src ? new RegExp(src) : null;
-    const K = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse', 'trainOnRoad', 'onLine', 'postOnRoad', 'postInBuilding', 'mastInBuilding', 'stationClash'];
+    const K = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse', 'trainOnRoad', 'onLine', 'postOnRoad', 'postInBuilding', 'mastInBuilding', 'stationClash', 'treeAtPole'];
     const out = { houses: 0, trees: 0, props: 0, steps: 0, fences: 0, streetTrees: 0, railSegs: 0, crossings: 0, masts: 0, stations: 0 };
     for (const k of K) out[k] = [];
     const ring = (p) => [...p, p[0]];
@@ -217,6 +219,25 @@ export async function clashAudit(page, typeRe) {
       }
       for (const l of lots) for (const pg of L.platforms) if (l.polygon.some((q) => ins(pg, q[0], q[1], 0.1))) out.stationClash.push(`${st.id} platform / lot ${l.id}`);
     }
+    // trees against the utility poles and the wires between them
+    if (V3.treeTop) {
+      const pts = [], spans = [];
+      for (const s of D.list(MB.roads.SEGS)) {
+        const ps = MB.furniture.polesOn(s);
+        for (const p of ps) pts.push(p);
+        const w = ps.filter((p) => p.wires);
+        for (let i = 0; i < w.length - 1; i++) if (!w[i + 1].breakBefore) spans.push([w[i], w[i + 1], w[i].jp ? 7.05 : 7.95]);
+      }
+      const all = [...D.list(MB.roads.SEGS).flatMap((s) => TG.forSeg(s)), ...blds.filter((b) => !re || re.test(b.buildingType)).flatMap((b) => TG.forBuilding(b))];
+      for (const t of all) {
+        const cr = V3.crownRadius(t);
+        for (const p of pts) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < cr * 0.8 && d < cr + 1) { out.treeAtPole.push(`${t.species} r${cr.toFixed(2)} pole ${d.toFixed(2)}`); break; } }
+        for (const [a, b, h] of spans) {
+          const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((t.x - a.x) * dx + (t.y - a.y) * dy) / L2)), d = Math.hypot(t.x - a.x - dx * u, t.y - a.y - dy * u);
+          if (d < cr * 0.9 && V3.treeTop(t) > h - 0.3) { out.treeAtPole.push(`${t.species} top ${V3.treeTop(t).toFixed(1)} wire ${h} at ${d.toFixed(2)}`); break; }
+        }
+      }
+    }
     for (const k of K) { out[k + 'N'] = out[k].length; out[k] = [...new Set(out[k])].slice(0, 6); }
     return out;
   }, typeRe ? String(typeRe) : null);
@@ -224,7 +245,7 @@ export async function clashAudit(page, typeRe) {
   if (was !== 'full') await page.evaluate((m) => MB.view3d.setMode(m), was);
   return res;
 }
-const KEYS = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse', 'trainOnRoad', 'onLine', 'postOnRoad', 'postInBuilding', 'mastInBuilding', 'stationClash', 'windowCut', 'partOnOpening', 'partThroughRoof'];
+const KEYS = ['crownOverLot', 'crownInWall', 'streetCrown', 'propOutLot', 'propInHouse', 'propOnPaving', 'propOverlap', 'trunkInProp', 'stepsOutLot', 'stepsOnDrive', 'stepsBlocked', 'fenceInHouse', 'houseInHouse', 'trainOnRoad', 'onLine', 'postOnRoad', 'postInBuilding', 'mastInBuilding', 'stationClash', 'treeAtPole', 'windowCut', 'partOnOpening', 'partThroughRoof'];
 export const clashOk = (a) => KEYS.every((k) => !a[k + 'N']);
 export const clashBad = (a) => Object.fromEntries(KEYS.filter((k) => a[k + 'N']).map((k) => [k, [a[k + 'N'], a[k]]]));
 

@@ -1052,7 +1052,11 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   reels (the generic gas canopy stands in), containers for the self-storage, the `jp-roadside-*`
   types recycled into every other rural pack's zones, famires and pachinko only build where the
   commercial medium zone cuts a double lot. Found in review, everywhere: trees (yard, pad and
-  street) are not kept clear of utility poles and their wires (treegen.js has no pole check).
+  street) were not kept clear of utility poles and their wires. Fixed later the same night:
+  treegen.js `offPoles` (a 40 m grid of furniture.js polesOn's poles and wire spans) shrinks a
+  tree whose crown reaches a pole or rises into the lowest wire over it (view3d.js `V3.treeTop`),
+  down to 0.6 of its size, or leaves it out; lib-clash.mjs `treeAtPole` audits it (335 such trees
+  in the Midwest test before, none after).
 
 **Phase 6, the local line (save 99, 2026-12-17).** Every `rj-` pack gets `transit` = `{ commuter:
 'jp-dmu', tracks: 1, gauge: 1.067, sleepers: true, crossing: 'jp', lineFence: false, platform: 44,
