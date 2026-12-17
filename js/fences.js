@@ -42,6 +42,8 @@
     // under a little roof of grey tiles on both sides (capRoof)
     // rural Japan: the low dry-laid stone face (ishigaki) a farmhouse lot stands on above the lane
     { id: 'stone-terrace', group: 'Walls', name: 'Stone terrace wall (rural Japan)', kind: 'wall', height: 0.8, width: 0.6, color: '#8a8678', map: '#8a8678', rough: 0.18 },
+    // an Edo samurai quarter's black board fence (kuroita-bei): boards stained black, a little tiled cap
+    { id: 'kuroita-bei', group: 'Walls', name: 'Black board fence, tile-capped (Japan)', kind: 'wall', height: 1.9, width: 0.14, color: '#26282a', map: '#26282a', cap: '#3a3d42', capRoof: true },
     { id: 'temple-wall', group: 'Walls', name: 'Temple wall, tile-capped (Japan)', kind: 'wall', height: 2.0, width: 0.4, color: '#ece6d8', map: '#d8d0c0', cap: '#4f5358', capRoof: true },
     // Okinawa's garden wall: painted concrete block, a band of open breeze blocks (hana-block) along
     // its top half (hana: the share of the height that is open screen), a cap over it

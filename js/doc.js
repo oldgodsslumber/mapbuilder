@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 93;
+  const VERSION = 94;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,20 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 93 -> 94: the second rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 2): Castle & Post
+    // Towns, its types (machiya with mushiko and a pent roof, kura-zukuri in black plaster under a
+    // heavy ridge, udatsu firewalls, the brewer's cedar ball, samurai houses behind black board
+    // fences), presets, the shared types it recycles taking its fills, the black board fence.
+    93(w) {
+      addPacks(w, MB.defaults.ruralJapanPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'rj-oldtown' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
     },
     // 92 -> 93: the first rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 1): Satoyama Farm
     // Villages, its types (minka under thatch or tile, the headman's gatehouse, paddy farms, the rice

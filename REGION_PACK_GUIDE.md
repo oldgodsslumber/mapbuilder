@@ -350,6 +350,12 @@ shots and catches every gap:
   mat `earth`, fence `stone-terrace`, ground ramp `paddy`, and the trees sugi, hinoki, bamboo,
   persimmon, konara-oak, japanese-red-pine and the tea bush. Japan's pack menu has a `Nationwide`
   region for kinds of place found all over the country.
+  Phase 2 (Castle & Post Towns) added `type.upperWindows` (a window style for the front's upper
+  floors), `type.hisashi`, `type.udatsu`, `type.heavyRidge`, `type.eavesFront` (ridge along the
+  street), `type.sakabayashi`, wall materials `kuro-shikkui` and `namako`, window `mushiko`, fence
+  `kuroita-bei`, lamp `jp-lantern`, trees weeping-cherry and weeping-willow. Pack `lots` are
+  `[width, depth]` per use and density, not a width range: a narrow plot needs its depth, or the
+  lots fall under the 60 m2 minimum and nothing builds.
 - **Signature transport:** `biome.transit` = `{ entrance, car, streetcar }`. `entrance` styles an
   underground station's sidewalk entrance (`nyc` stair, green railings and globes; `boston` head
   house and T; `dc` canopied escalator and pylon; `chicago` stair and blue sign; none = a plain

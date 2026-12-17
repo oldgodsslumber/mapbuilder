@@ -856,7 +856,7 @@ section 1). Save versions follow whatever is current when building (80 today).
 1b. **Terraced paddies** (no save version if no new types: a farm option). Terrain grading per
    field on a slope, risers as banks or `stone-terrace`; tests/rj-terraces.mjs on a sloped test
    map. Can be deferred if it proves heavy; flat paddies stand alone.
-2. **Castle & Post Towns** (save 87). Data for `rj-oldtown`; engine: `kuro-shikkui`, `namako`,
+2. **Castle & Post Towns** (built as save 94, see As built; planned as save 87). Data for `rj-oldtown`; engine: `kuro-shikkui`, `namako`,
    `mushiko`, `lowUpper`, `overhang`, `udatsu`, `heavyRidge`, `kuroita-bei`, `jp-lantern`, props
    `sakabayashi` and fire buckets, trees weeping cherry and weeping willow; the gravel street
    surface. Test tests/rj-oldtown.mjs (the 10.5 m sub-cap on historic types; street wall
@@ -928,6 +928,27 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 - **Deferred to later phases:** `biome.channels` and paddy water channels, `hinomi` + `fire-shed`,
   the small tractor, park layouts `shrine` and `graves`, terraced
   paddies (1b).
+
+**Phase 2, Castle & Post Towns (save 94, 2026-12-17).** `rj-oldtown`, filed Japan > Nationwide.
+- Types (20 own + 10 recycled): `rjo-samurai-house`, `rjo-merchant-villa`, `rjo-machiya-house`,
+  `rjo-rebuild`, `rjo-nagaya`, `rjo-mansion`, `rjo-machiya-shop`, `rjo-post-inn`, `rjo-kura-shop`,
+  `rjo-taisho-front`, `rjo-brewer`, `rjo-dept-store`, `rjo-old-bank`, `rjo-chamber`,
+  `rjo-kura-museum`, `rjo-city-hall`, `rjo-workshop`, `rjo-brewery`, `rjo-miso-works`,
+  `rjo-silk-mill`; recycled: tks-merchant-house, tkr-house, tkr-apato, rjs-pref-housing,
+  tke-business-hotel, okt-shopping-center, tks-shop-office, tkr-arterial-office, tks-machi-koba,
+  tkb-warehouse. Lots are `[width, depth]` (machiya plots 6.5 x 18).
+- Engine: wall materials `kuro-shikkui` and `namako` (painters, GRAIN/SHARP, material colours);
+  window `mushiko` and `type.upperWindows` (a style for the front's upper floors);
+  `type.hisashi` (a pent roof the width of the front over the ground floor); `type.udatsu` (the
+  share with plastered firewalls rising past the eaves at the front's ends); `type.heavyRidge`
+  (a stacked ridge with end tiles); `type.eavesFront` (buildings.js ridgeOf: the ridge along the
+  street whatever the plot's shape); `type.sakabayashi` (the brewer's cedar ball beside the door);
+  fence `kuroita-bei`; lamp `jp-lantern` (via `biome.shopLamps`); trees weeping-cherry,
+  weeping-willow; trades crafts, sweets, miso, tea, lacquer.
+- Test tests/rj-oldtown.mjs; shots `oldtown-*`.
+- **Not done:** `type.lowUpper` as a real lower storey (the mushiko and pent roof carry the look),
+  `type.overhang` (dashi-bari), `biome.channels`, fire buckets, the castle keep and moat (phase 7
+  landmarks).
 
 ## Not in this plan
 

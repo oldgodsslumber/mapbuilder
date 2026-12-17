@@ -3415,6 +3415,8 @@
     'jp-lattice': [1.7, 1.2, 3.0], 'jp-shoji': [1.6, 1.15, 3.0],
     // a jalousie: a narrow frame of horizontal glass louvres (Okinawa's stair halls and bathrooms)
     jalousie: [0.75, 1.05, 2.9],
+    // an Edo town house's mushiko: plaster slats over a wide low opening in the low upper floor
+    mushiko: [2.4, 0.7, 3.0],
   };
   const ccw = (poly) => (P.area(poly) < 0 ? poly.slice().reverse() : poly);
   // Glazing bars the window shader draws: [panes across, panes up in each sash, transom]. A sash
@@ -3423,7 +3425,7 @@
   // a pair of French doors (floor to fanlight, a panel at the foot) [lights across, lights up, 3].
   // A Japanese sliding window [1, 1, 4]: two leaves meeting at a stile up the middle, no rail across.
   // A lattice window [9, 1, 0]: close upright bars; a shoji-like window [4, 2, 0]: a grid of small lights.
-  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], 'sliding-sash': [1, 1, 4], 'jp-lattice': [9, 1, 0], 'jp-shoji': [4, 2, 0], jalousie: [1, 4, 0] };
+  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], 'sliding-sash': [1, 1, 4], 'jp-lattice': [9, 1, 0], 'jp-shoji': [4, 2, 0], jalousie: [1, 4, 0], mushiko: [11, 1, 0] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
   const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
@@ -3453,12 +3455,12 @@
   // how much of the close-up grain (buildingDetail: the concrete grain texture's specks and relief)
   // each row takes: full on sand, stone and granules, faint on smooth vinyl, metal, glass and plain
   // painted trim, which would otherwise read as sandpaper. Unlisted rows take 0.5.
-  const GRAIN = { plain: 0.1, clapboard: 0.2, shingle: 0.45, brick: 0.75, stucco: 1, 'vinyl-siding': 0.08, 'wood-siding': 0.35, stone: 0.9, concrete: 1, 'formed-concrete': 1, 'ashlar-base': 0.5, glass: 0, 'metal-panel': 0.04, adobe: 1, 'board-and-batten': 0.3, 'fiber-cement': 0.25, 'painted-brick': 0.45, 'brick-veneer': 0.75, fieldstone: 0.9, log: 0.45, 'corrugated-metal': 0.04, 'half-timber': 0.6, brownstone: 0.9, granite: 0.9, limestone: 0.8, greystone: 0.9, 'terra-cotta': 0.45, 'scored-stucco': 1, 'tile-cladding': 0.15, 'alc-panel': 0.35, 'copper-front': 0.06, 'weathered-concrete': 1, 'coral-stone': 1, 'jp-plaster-timber': 0.6, 'jp-cedar-board': 0.35, 'asphalt-shingle': 1, 'standing-seam-metal': 0.04, slate: 0.55, 'clay-tile': 0.5, 'wood-shake': 0.65, membrane: 1, kawara: 0.35, 'ryukyu-tile': 0.5, kayabuki: 0.9, cmu: 0.85, 'wood-grain': 0.3, 'wood-post': 0.3 };
+  const GRAIN = { plain: 0.1, clapboard: 0.2, shingle: 0.45, brick: 0.75, stucco: 1, 'vinyl-siding': 0.08, 'wood-siding': 0.35, stone: 0.9, concrete: 1, 'formed-concrete': 1, 'ashlar-base': 0.5, glass: 0, 'metal-panel': 0.04, adobe: 1, 'board-and-batten': 0.3, 'fiber-cement': 0.25, 'painted-brick': 0.45, 'brick-veneer': 0.75, fieldstone: 0.9, log: 0.45, 'corrugated-metal': 0.04, 'half-timber': 0.6, brownstone: 0.9, granite: 0.9, limestone: 0.8, greystone: 0.9, 'terra-cotta': 0.45, 'scored-stucco': 1, 'tile-cladding': 0.15, 'alc-panel': 0.35, 'copper-front': 0.06, 'weathered-concrete': 1, 'coral-stone': 1, 'jp-plaster-timber': 0.6, 'jp-cedar-board': 0.35, 'kuro-shikkui': 0.25, namako: 0.5, 'asphalt-shingle': 1, 'standing-seam-metal': 0.04, slate: 0.55, 'clay-tile': 0.5, 'wood-shake': 0.65, membrane: 1, kawara: 0.35, 'ryukyu-tile': 0.5, kayabuki: 0.9, cmu: 0.85, 'wood-grain': 0.3, 'wood-post': 0.3 };
   const SHEET_GRAIN = SHEET_ROWS.map((r) => (GRAIN[r] != null ? GRAIN[r] : 0.5));
   // how crisply each row is drawn close up (buildingDetail sharpUv): full where it is all upright
   // rectangles (courses, laps, seams, panels), part where they carry speckle, none on rubble,
   // render, gradients and diagonals, which would step and turn to squares. Unlisted rows take 0.
-  const SHARP = { brick: 1, 'brick-veneer': 1, 'painted-brick': 1, clapboard: 1, 'vinyl-siding': 1, 'fiber-cement': 1, 'wood-siding': 1, 'board-and-batten': 1, shingle: 1, 'metal-panel': 1, glass: 1, concrete: 0.8, 'formed-concrete': 0.9, 'ashlar-base': 0.7, 'alc-panel': 0.6, 'tile-cladding': 1, 'terra-cotta': 1, 'scored-stucco': 0.5, brownstone: 1, limestone: 0.7, stone: 0.7, granite: 0.6, greystone: 0.6, 'jp-cedar-board': 1, 'jp-plaster-timber': 0.8, 'standing-seam-metal': 1, slate: 1, 'wood-shake': 0.8, 'ryukyu-tile': 1, kayabuki: 0.45, 'asphalt-shingle': 0.4, cmu: 0.5, 'wood-grain': 1, 'wood-post': 1 };
+  const SHARP = { brick: 1, 'brick-veneer': 1, 'painted-brick': 1, clapboard: 1, 'vinyl-siding': 1, 'fiber-cement': 1, 'wood-siding': 1, 'board-and-batten': 1, shingle: 1, 'metal-panel': 1, glass: 1, concrete: 0.8, 'formed-concrete': 0.9, 'ashlar-base': 0.7, 'alc-panel': 0.6, 'tile-cladding': 1, 'terra-cotta': 1, 'scored-stucco': 0.5, brownstone: 1, limestone: 0.7, stone: 0.7, granite: 0.6, greystone: 0.6, 'jp-cedar-board': 1, 'jp-plaster-timber': 0.8, 'kuro-shikkui': 0.4, namako: 1, 'standing-seam-metal': 1, slate: 1, 'wood-shake': 0.8, 'ryukyu-tile': 1, kayabuki: 0.45, 'asphalt-shingle': 0.4, cmu: 0.5, 'wood-grain': 1, 'wood-post': 1 };
   const SHEET_SHARP = SHEET_ROWS.map((r) => SHARP[r] || 0);
   // rubble rows, whose round stones step at the sheet's resolution close up: within a dozen metres
   // buildingDetail draws them itself. Sheet and shader lay the same stones: a Voronoi pattern in the
@@ -3862,6 +3864,35 @@
         rect(0, y0, W, GUT + 6, dk); // the beam under the storey above
         for (let x = 0; x < W; x += 58) rect(x, y0, 6, y1 - y0, dk); // posts about 1.45 m apart
         jpSkirt(rng, dk, false);
+      },
+      // black polished plaster (kuro-shikkui): near glassy, the trowel's sweeps faint in it, a band
+      // of the same plaster between the storeys, the foot darker where the rain splashes
+      'kuro-shikkui'(rng) {
+        for (let i = 0; i < 260; i++) rect(rng() * W, y0 + rng() * (y1 - y0), 20 + rng() * 60, 2 + rng() * 3, 0.94 + rng() * 0.12);
+        rect(0, y0, W, GUT + 3, 0.8);
+        rect(0, H - GUT - 10, W, 10, 0.86);
+      },
+      // namako: square grey tiles set on the diagonal, each joint a raised round bead of white plaster
+      // (the lightest tone in the sheet), so the wall reads as a white diamond lattice on grey
+      namako(rng) {
+        const S = 32; // (the sheet's 256 across holds 8 whole diamonds: it repeats seamlessly)
+        rect(0, y0, W, y1 - y0, 0.4);
+        for (let i = 0; i < 300; i++) rect(rng() * W, y0 + rng() * (y1 - y0), 3, 3, 0.34 + rng() * 0.12);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, y0, W, y1 - y0);
+        ctx.clip();
+        for (const [lw, v] of [[5, 0.9], [2.4, 1]]) {
+          ctx.strokeStyle = grey(v);
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          for (let k = -Math.ceil((y1 - y0) / S) - 2; k <= W / S + Math.ceil((y1 - y0) / S) + 2; k++) {
+            ctx.moveTo(k * S, y0); ctx.lineTo(k * S + (y1 - y0), y1);
+            ctx.moveTo(k * S, y0); ctx.lineTo(k * S - (y1 - y0), y1);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
       },
       // dark cedar boards laid overlapping (shitami-ita), held by thin battens every half metre,
       // the grain and the charring uneven
@@ -6203,6 +6234,17 @@
       const p = [r.ridge[0][0] * 0.7 + r.ridge[1][0] * 0.3, r.ridge[0][1] * 0.7 + r.ridge[1][1] * 0.3];
       chimney(geo, b, r, p, top, peak, wallCol);
     }
+    // a kura-zukuri's heavy ridge (type.heavyRidge, rural Japan phase 2): a tall stacked tile ridge
+    // the length of the roof, a big devil-face end tile (onigawara) standing up at each end
+    if (type.heavyRidge && r.ridge && !b._sec && !lowDetail && typeof peak === 'number' && peak > top + 0.3) {
+      const [e0, e1] = r.ridge, L = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
+      if (L > 1) {
+        const ux = (e1[0] - e0[0]) / L, uy = (e1[1] - e0[1]) / L, ang = Math.atan2(-uy, ux), cx = (e0[0] + e1[0]) / 2, cy = (e0[1] + e1[1]) / 2, dk = shadeRgb(roofCol, 0.78);
+        geo.box(cx, peak + 0.22, -cy, L / 2 + 0.1, 0.3, 0.24, ang, dk);
+        geo.box(cx, peak + 0.55, -cy, L / 2 + 0.15, 0.05, 0.16, ang, shadeRgb(roofCol, 0.9));
+        for (const sd of [-1, 1]) { const ex = cx + ux * sd * (L / 2 + 0.05), ey = cy + uy * sd * (L / 2 + 0.05); geo.box(ex, peak + 0.5, -ey, 0.14, 0.5, 0.34, ang, dk); }
+      }
+    }
     // the Desert Southwest's older ranches: an evaporative (swamp) cooler up on the roof
     if (!b._sec && !lowDetail && COOLERS[type.id] && B.rng(b.seed, 'cooler')() < COOLERS[type.id]) swampCooler(geo, b, r, roofPoly, top, peak);
     // Okinawa on a pitched roof: a shisa up on the ridge; the house's water tank on a stand out back
@@ -6732,7 +6774,7 @@
     // 23 sake and liquor, 24 greengrocer, 25 takeout counter, 26 pachinko, 27 karaoke, 28 a Japanese
     // office (desk islands); 0 leaves the room to the ordinary choice.
     const jpPack = B.leftHandPack(B.biome(r.biome));
-    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 20, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, sake: 23, liquor: 23, greengrocer: 24, takeout: 25, pachinko: 26, karaoke: 27 };
+    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 20, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, crafts: 22, miso: 22, tea: 22, lacquer: 22, sake: 23, liquor: 23, greengrocer: 24, takeout: 25, pachinko: 26, karaoke: 27 };
     const zakkyo = /^tke-(zakkyo|pencil|tall-pencil)$/.test(type.id || '');
     const jpRoom = (h, trade) => {
       const ground = h < fh * 0.95;
@@ -6904,6 +6946,7 @@
         }
         // the door, and whatever else stands at ground level on the front
         const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
+        let mainDoor = null; // [centre, width] of the front door, once placed
         if (gate) {
           const gh = Math.min(3.6, fh - 0.35);
           at(gate[0], part.base + gh / 2, gate[1], gh, col(0x5b4330), shadeRgb(trim, 0.9), true, 2.4);
@@ -6979,6 +7022,7 @@
             if (house && STORM_DOOR_RE.test(r.biome || '') && B.rng(b.seed, 'storm')() < 0.75) wins[wins.length - 1].storm = 1 + Math.floor(B.rng(b.seed, 'storm-k')() * 4);
           }
           keepOut.push([doorD, (jpTradF ? 0.8 : /^nyc-brownstone/.test(r.biome || '') && house && !rules ? 0.75 : dw / 2) + 0.45]);
+          mainDoor = [doorD, dw];
           const bays = r.features.includes('engine-bays'), cars = r.features.includes('car-bays');
           if (cars) {
             // a streetcar barn (type.carBarn): a door for each track, 5.4 m apart, all across its front
@@ -7042,6 +7086,10 @@
           }
           if (ground && (kind === 'shop' || (((shopfront && spec !== WINDOWS['french-door']) || TRADE_FRONTS.includes(chr)) && role === 'front') || (kind === 'band' && role === 'front' && part.floors >= 6))) sp = WINDOWS.storefront;
           else if (kind === 'shop') continue; // a shop's upper wall is its sign band
+          // (an Edo town house's low upper floor, type.upperWindows: its own windows across the front,
+          // the mushiko's plaster slats)
+          const upStyle = type.upperWindows && f >= 1 && role === 'front' && sp !== WINDOWS.storefront && WINDOWS[type.upperWindows] ? type.upperWindows : null;
+          if (upStyle) sp = WINDOWS[upStyle];
           // a cast-iron front (type.castIron) is nearly all glass: tall wide sash between its columns
           const cf = castFront && role === 'front' && sp !== WINDOWS.storefront;
           const wh = cf ? fh - 1.2 : Math.min(sp[1], fh - (sp === WINDOWS.storefront ? STORE_SILL + 0.35 : 0.5)), ww = cf ? Math.max(Math.min(sp[0], plan.pitch - 0.35), Math.min(plan.pitch - 0.7, 2.4)) : Math.min(sp[0], plan.pitch - 0.35);
@@ -7050,11 +7098,36 @@
           else if (sp === WINDOWS.storefront) zc = part.base + f * fh + wh / 2 + STORE_SILL;
           else if (sp === WINDOWS['french-door']) zc = part.base + f * fh + wh / 2 + 0.04; // French doors stand on the floor
           else if (B.BOATS.includes(chr) && f === 0) zc = part.base + Math.min(fh * 0.55, 1.0 + wh / 2); // a shed's windows at eye height, not up under its tall eaves
-          const pn = panesFor(sp, wstyle);
+          const pn = panesFor(sp, upStyle || wstyle);
           for (const d of plan.cols) {
             if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
             at(d, zc, ww, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [ww > 2.2 ? 2 : 1, 0, 1] : pn);
-            if (ground && jpTradF) hisashi(d, ww + 0.4, zc + wh / 2 + 0.2);
+            if (ground && jpTradF && !type.hisashi) hisashi(d, ww + 0.4, zc + wh / 2 + 0.2);
+          }
+        }
+        // an Edo town house's front (rural Japan phase 2): a pent roof the width of the front over the
+        // ground floor (type.hisashi), and the firewalls (udatsu) rising past the eaves at each end
+        // of the front, plastered, a tile cap on top (type.udatsu: the share that have them)
+        if (lower && role === 'front' && !lowDetail && !b._sec && part.floors >= 2) {
+          if (type.hisashi) hisashi(len / 2, len - 0.3, part.base + fh - 0.05);
+          // a sake brewer's sugi ball (type.sakabayashi): a ball of cedar sprigs hung from a bracket
+          // beside the door, under the pent roof: green when the new sake is pressed, browning after
+          if (type.sakabayashi && mainDoor) {
+            const d = U.clamp(mainDoor[0] + mainDoor[1] / 2 + 0.75, 0.6, len - 0.6), R = 0.36, zc = part.base + fh - 0.55, c = [a[0] + tx * d + nx * 0.55, a[1] + ty * d + ny * 0.55];
+            const ball = B.rng(b.seed, 'saka')() < 0.4 ? col(0x4a6a32) : col(0x7a6438), prof = [];
+            for (let k = 0; k <= 6; k++) { const t = (k / 6) * Math.PI; prof.push([zc - Math.cos(t) * R, Math.max(0.02, Math.sin(t) * R)]); }
+            lathe(geo, c[0], c[1], prof, 10, ball);
+            geo.box(a[0] + tx * d + nx * 0.28, zc + R + 0.08, -(a[1] + ty * d + ny * 0.28), 0.03, 0.03, 0.28, Math.atan2(-ty, tx), trim);
+            geo.box(c[0], zc + R + 0.04, -c[1], 0.012, 0.05, 0.012, 0, trim);
+          }
+          if (type.udatsu && B.rng(b.seed, 'udatsu')() < type.udatsu && len > 4) {
+            const ang = Math.atan2(-ty, tx), zt = part.base + part.floors * fh, plaster = col(0xece6d8);
+            for (const d of [0.12, len - 0.12]) {
+              const c = [a[0] + tx * d + nx * 0.42, a[1] + ty * d + ny * 0.42];
+              geo.box(c[0], zt + 0.05, -c[1], 0.11, 0.85, 0.55, ang, plaster);
+              geo.box(c[0], zt + 0.95, -c[1], 0.2, 0.06, 0.62, ang, roofCol);
+              geo.box(c[0], zt + 1.04, -c[1], 0.08, 0.04, 0.6, ang, shadeRgb(roofCol, 0.8));
+            }
           }
         }
         if (castFront && role === 'front' && !lowDetail && plan.cols.length) {
@@ -11683,6 +11756,7 @@
     // rural Japan: a sugi a tall dark narrow spire on a straight bare trunk; a hinoki a blunter
     // softer spire; a bamboo grove a tall slim feathery column; a persimmon a low spreading round
     // head; a konara oak broad; a red pine an open flat-topped crown on a long crooked trunk
+    'weeping-cherry': { trunk: 0.6, h: 1.05, w: 1.2 }, 'weeping-willow': { trunk: 0.7, h: 1.25, w: 1.05 }, // (a broad dome hanging low round a short trunk)
     sugi: { trunk: 1.3, h: 1.6, w: 0.5 },
     hinoki: { trunk: 0.9, h: 1.35, w: 0.62 },
     bamboo: { trunk: 1.5, h: 1.4, w: 0.48 },
@@ -11829,7 +11903,7 @@
     'honey-locust': 0x4a3e36, linden: 0x6a645a, elm: 0x5a4e44, zelkova: 0x8a8478, 'callery-pear': 0x5a4c42, magnolia: 0x7a786e, 'saucer-magnolia': 0x8a8a84,
     'norway-maple': 0x4f463e, 'silver-maple': 0x8a8680, 'green-ash': 0x6a6058, hackberry: 0x8a847a, 'willow-oak': 0x4a4038, 'bur-oak': 0x4a3e32, cottonwood: 0x6e665c,
     'yoshino-cherry': 0x6a4440, 'crape-myrtle': 0xb89a80, jacaranda: 0x6a5e54, monkeypod: 0x5a4e42, deigo: 0x8a7a68, plumeria: 0x8a8478, hanamizuki: 0x5e5048,
-    sugi: 0x6a4a36, hinoki: 0x7a5440, bamboo: 0x7a8a4a, persimmon: 0x3e3630, 'konara-oak': 0x6a6258, 'japanese-red-pine': 0x9a5a3a,
+    'weeping-cherry': 0x5a3c38, 'weeping-willow': 0x5a5044, sugi: 0x6a4a36, hinoki: 0x7a5440, bamboo: 0x7a8a4a, persimmon: 0x3e3630, 'konara-oak': 0x6a6258, 'japanese-red-pine': 0x9a5a3a,
     camphor: 0x5a4c40, 'tropical-almond': 0x6a6056, 'ryukyu-pine': 0x6a4a3a, fukugi: 0x5a5048, 'japanese-maple': 0x6a6058, 'trident-maple': 0x8a7e6e,
     'douglas-fir': 0x5a4232, cedar: 0x7a5040, 'blue-spruce': 0x5e544a, 'engelmann-spruce': 0x6a5a4a, 'subalpine-fir': 0x7a7468, 'bald-cypress': 0x8a6a52,
     palm: 0x8a8274, 'fan-palm': 0x8a8274, 'queen-palm': 0x9a9488, 'coconut-palm': 0x8a8070, 'live-oak': 0x3e362e, mesquite: 0x4a3a30, 'palo-verde': 0x7a9a4a, banana: 0x6a8a3a };
@@ -14782,6 +14856,20 @@
       }
       solid.box(p.x + p.nx * 0.3, z + 3.2, -(p.y + p.ny * 0.3), 0.3, 0.02, 0.02, ang, k); // the banner bracket
       solid.box(p.x + p.nx * 0.3, z + 2.75, -(p.y + p.ny * 0.3), 0.26, 0.44, 0.008, ang, col(0xc8302a)); // and a banner
+      return;
+    }
+    if (p.post === 'jp-lantern') {
+      // an Edo town's preserved street (rural Japan phase 2, biome.shopLamps): a square dark-wood
+      // post about 3 m on a stone foot, a paper-sided square lantern on top under a little hipped
+      // cap, the cables buried
+      const wood = col(0x3a2e24), ang = Math.atan2(-p.ny, p.nx), H = 2.7;
+      solid.box(p.x, z + 0.15, -p.y, 0.16, 0.15, 0.16, ang, col(0x8f8a82));
+      solid.box(p.x, z + 0.3 + H / 2, -p.y, 0.065, H / 2, 0.065, ang, wood);
+      solid.box(p.x, z + 0.3 + H + 0.03, -p.y, 0.22, 0.03, 0.22, ang, wood);
+      for (const [ox, oy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) solid.box(p.x + (ox * 0.17 * p.nx - oy * 0.17 * p.ny), z + 0.3 + H + 0.3, -(p.y + (ox * 0.17 * p.ny + oy * 0.17 * p.nx)), 0.02, 0.27, 0.02, ang, wood);
+      lamps.box(p.x, z + 0.3 + H + 0.3, -p.y, 0.16, 0.25, 0.16, ang, [1, 0.94, 0.8]);
+      solid.box(p.x, z + 0.3 + H + 0.6, -p.y, 0.25, 0.04, 0.25, ang, col(0x3a3d42));
+      solid.box(p.x, z + 0.3 + H + 0.7, -p.y, 0.14, 0.06, 0.14, ang, col(0x3a3d42));
       return;
     }
     if (p.post === 'jp-tall') {

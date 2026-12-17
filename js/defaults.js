@@ -15,7 +15,10 @@
       'coral-stone',
       // a traditional Japanese house: white plaster between dark timber posts over a cedar-board
       // base (shikkui and koshi-ita), and dark cedar boarding all over (shitami-ita, yakisugi)
-      'jp-plaster-timber', 'jp-cedar-board'],
+      'jp-plaster-timber', 'jp-cedar-board',
+      // the Edo towns' fireproof storehouse fronts (rural Japan phase 2): black polished plaster
+      // (kuro-shikkui), and square grey tiles set diagonally in raised white plaster joints (namako)
+      'kuro-shikkui', 'namako'],
     roofTypes: ['gable', 'hip', 'flat', 'mansard', 'gambrel', 'shed', 'cross-gable', 'saltbox', 'jerkinhead', 'pyramid', 'butterfly', 'parapet', 'irimoya'],
     roofMaterials: ['asphalt-shingle', 'standing-seam-metal', 'slate', 'clay-tile', 'wood-shake', 'membrane', 'kawara', 'ryukyu-tile', 'kayabuki'],
     windowStyles: ['double-hung-6over6', 'double-hung-2over2', 'double-hung-1over1', 'casement', 'picture', 'bay', 'storefront', 'curtain-wall', 'ribbon', 'arched', 'industrial-grid', 'small-punched', 'chicago', 'french-door', 'sliding-sash',
@@ -23,7 +26,9 @@
       // lights in a wooden frame like a shoji's
       'jp-lattice', 'jp-shoji',
       // Okinawa's narrow frame of glass louvres
-      'jalousie'],
+      'jalousie',
+      // an Edo town house's low upper floor: plaster slats over a wide low opening (mushiko)
+      'mushiko'],
     surfaces: ['asphalt', 'dirt', 'concrete', 'cobblestone', 'coral-sand'],
   };
 
@@ -64,6 +69,8 @@
     // its cedar boarding, oiled brown or charred near black
     'jp-plaster-timber': W('#ece6d8:3,#e6dfcf:2,#f2eee4'),
     'jp-cedar-board': W('#4a3a2c:3,#3a302a:2,#2e2824:2,#5a4632'),
+    'kuro-shikkui': W('#1f2226:3,#26282b:2,#2c2a28'),
+    namako: W('#ece8de:3,#e4e0d6:2'), // (the plaster's white: the painter darkens the tiles)
   };
   vocab.brickLike = ['brick', 'brick-veneer'];
 
@@ -3215,6 +3222,87 @@
   // centre, home centre and pachinko on the bypass, the police box, the clinic, the builder's yard,
   // the feed plant
   also('rj-satoyama', [['tkr-wooden-house', 'residential/low:1'], ['tkr-apato', 'residential/high:1'], ['jp-konbini', 'commercial/low:1'], ['tkr-famires', 'commercial/medium:2'], ['okt-shopping-center', 'commercial/high:1'], ['tkb-home-center', 'commercial/high:2'], ['tke-pachinko', 'commercial/high:1'], ['jp-koban', 'office/low:1'], ['tkr-clinic', 'office/medium:2'], ['tkr-builders-yard', 'industrial/medium:1'], ['okv-feed-plant', 'industrial/high:1']]);
+
+  // ---- Rural Japan: Castle & Post Towns (RURAL_JAPAN_PACKS_PLAN.md phase 2) ----
+  // The Edo-period towns: the merchant quarters of the old castle towns (Takayama, Kurashiki), the
+  // black kura-zukuri streets (Kawagoe), the post towns of the old highways (Narai, Tsumago, Ouchi),
+  // the samurai quarters behind black board fences (Kakunodate, Hagi), and the modern castle-town
+  // city round them. Two-storey wooden town houses wall to wall on narrow deep plots, each a sliding
+  // lattice front under a pent roof, the low upper floor with mushiko slats, gables to the side and
+  // the tile eaves to the street; kura-zukuri in black plaster under heavy ridges; Taisho fronts and
+  // old banks in the Western manner; the station's business hotels and the department store; the
+  // sake brewery and the silk mill behind. Preserved streets lit by wooden lanterns, the cables
+  // buried. Test caps: 14 storeys, 44 m (the city mansion).
+  biomes.push({
+    id: 'rj-oldtown', name: 'Castle & Post Towns', color: '#7a5a3a',
+    lots: {
+      // (width, depth: the machiya's narrow deep plots, eel's beds)
+      residential: { estate: [24, 30], low: [6.5, 18], medium: [5, 14], high: [26, 30] },
+      commercial: { low: [6.5, 18], medium: [7.5, 18], high: [36, 40] },
+      office: { low: [12, 18], medium: [18, 22], high: [34, 38] },
+      industrial: { low: [10, 18], medium: [26, 30], high: [44, 50] },
+    },
+    wallColors: W('#ece6d8:4,#e6dfcf:2,@mortar:1'),
+    wallMaterials: W('jp-plaster-timber:4,jp-cedar-board:4,kuro-shikkui:2,namako:1,stucco:1,tile-cladding:1,concrete:1'),
+    roofTypes: W('gable:6,irimoya:2,hip:1,flat:1'), roofColors: W('@ibushi:5,#3a3d42:2'),
+    roofMaterials: W('kawara:9,kayabuki:1,standing-seam-metal:1,membrane:1'),
+    windowStyles: W('jp-lattice:6,mushiko:2,jp-shoji:1,sliding-sash:2,small-punched:1,storefront:1,picture:1,ribbon:1,double-hung-1over1:1'),
+    trimColors: W('#3a2e24:4,#6a3328:2,#1f2226'),
+    treeSpecies: W('yoshino-cherry:4,weeping-cherry:3,weeping-willow:2,japanese-black-pine:3,ginkgo:2,zelkova:2,japanese-maple,camphor'),
+    shrubSpecies: W('rhododendron:3,hydrangea:2,boxwood'),
+    frontFence: { share: 0.3, styles: [['kuroita-bei', 3], ['temple-wall', 1], ['bamboo-fence', 1]] },
+    backFence: { share: 0.6, styles: [['block-wall', 1], ['bamboo-fence', 1]] },
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    shopLamps: 'jp-lantern', // (the preserved shopping streets: wooden lanterns, the cables buried)
+    trucks: 'jp',
+  });
+  const RJO = PF('rj-oldtown');
+  // a town house wall to wall on its narrow deep plot: the lattice front, the pent roof over the
+  // ground floor, the low upper floor with mushiko, gables to the sides
+  const MACHIYA = { streetWall: true, flush: true, setbacks: { front: 0, side: 0, rear: 4 }, driveway: 0, yardTrees: [0, 0], notch: 0, porchKinds: [['door', 1]], hisashi: true, upperWindows: 'mushiko', eavesFront: true, roofTypes: ['gable'], roofMaterials: ['kawara'], roofColors: W('@ibushi'), trimColors: W('#3a2e24:3,#6a3328:2'), odds: { porch: 0, chimney: 0, dormers: 0, noren: 0.8, chochin: 0.2, rojiPots: 0.6 } };
+  const OBLOCK = { driveway: 0, yardTrees: [0, 2], notch: 0, porchKinds: [['door', 1]] };
+  const ONOFRILL = { porch: 0, chimney: 0, dormers: 0 };
+  const OSHOPS = W('sake:2,crafts:2,sweets:2,miso,tea,gifts,soba');
+  buildingTypes.push(
+    // residential estate: the samurai house behind its black fence and roofed gate, the merchant's villa
+    T(Object.assign({ id: 'rjo-samurai-house', name: 'Samurai house behind its black fence (Castle & Post Towns)', jpGarden: 'traditional', deepEaves: true, gatehouse: 0.7, fills: RJO('residential/estate:4'), floors: [1, 1], floorHeight: 3.4, roofPitch: 1.2, setbacks: { front: 10, side: 5, rear: 10 }, minWidth: 12, maxWidth: 15, minDepth: 9, maxDepth: 12, roofTypes: ['irimoya'], roofMaterials: ['kawara', 'kayabuki'], windowStyles: ['jp-shoji', 'jp-lattice'], wallMaterials: ['jp-plaster-timber'], trimColors: W('#3a2e24'), frontFence: { share: 1, styles: [['kuroita-bei', 4], ['temple-wall', 1]] } }, OBLOCK, { yardTrees: [2, 4], odds: Object.assign({}, ONOFRILL) })),
+    T(Object.assign({ id: 'rjo-merchant-villa', name: "Merchant's villa with its kura (Castle & Post Towns)", jpGarden: 'traditional', kura: true, fills: RJO('residential/estate:2'), floors: [2, 2], floorHeight: 3.0, setbacks: { front: 6, side: 3, rear: 8 }, minWidth: 11, maxWidth: 14, minDepth: 9, maxDepth: 11, roofTypes: ['gable', 'irimoya'], roofMaterials: ['kawara'], windowStyles: ['jp-lattice', 'jp-shoji'], wallMaterials: ['jp-plaster-timber', 'jp-cedar-board'], trimColors: W('#3a2e24'), frontFence: { share: 1, styles: [['temple-wall', 1]] } }, OBLOCK, { yardTrees: [1, 3], odds: Object.assign({}, ONOFRILL) })),
+    // residential low: the machiya house, the townhouse rebuild
+    T(Object.assign({ id: 'rjo-machiya-house', name: 'Town house (machiya) (Castle & Post Towns)', kura: 0.6, fills: RJO('residential/low:5'), floors: [2, 2], floorHeight: 2.9, minWidth: 5.4, maxWidth: 6.5, minDepth: 11, maxDepth: 13, windowStyles: ['jp-lattice'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'] }, MACHIYA, { udatsu: 0.2, odds: Object.assign({}, MACHIYA.odds, { noren: 0.3 }) })),
+    T(Object.assign({ id: 'rjo-rebuild', name: 'Townhouse rebuild in siding (Castle & Post Towns)', carportUnder: true, fills: RJO('residential/low:2'), floors: [2, 3], floorHeight: 2.9, setbacks: { front: 1, side: 0.5, rear: 3 }, minWidth: 5.4, maxWidth: 7, minDepth: 9, maxDepth: 11, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement'] }, OBLOCK, { odds: { porch: 0, chimney: 0, dormers: 0, wallAc: 0.8, laundry: 0.6 } })),
+    // residential medium: the nagaya row
+    T(Object.assign({ id: 'rjo-nagaya', name: 'Row of tenements (nagaya) (Castle & Post Towns)', rowHouse: true, fills: RJO('residential/medium:4'), floors: [1, 2], floorHeight: 2.8, minWidth: 4.5, maxWidth: 5.4, minDepth: 8, maxDepth: 10, windowStyles: ['jp-lattice', 'sliding-sash'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'] }, MACHIYA, { upperWindows: null, hisashi: false, odds: { porch: 0, chimney: 0, dormers: 0, rojiPots: 0.9, wallAc: 0.5 } })),
+    // residential high: the city mansion (and the prefectural walk-up, shared)
+    T(Object.assign({ id: 'rjo-mansion', name: 'City mansion (Castle & Post Towns)', tallShare: 0.3, slant: { road: 1.25 }, minLot: [24, 30], fills: RJO('residential/high:3'), floors: [8, 14], floorHeight: 3.0, setbacks: { front: 5, side: 3, rear: 5 }, minWidth: 18, maxWidth: 24, minDepth: 12, maxDepth: 15, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['sliding-sash'], wallMaterials: ['tile-cladding'] }, OBLOCK, { odds: { jpBalconies: 1, laundry: 0.6 } })),
+    // commercial low: the machiya shop, the post-town inn front
+    T(Object.assign({ id: 'rjo-machiya-shop', name: 'Machiya shop under its noren (Castle & Post Towns)', character: 'shop', trades: OSHOPS, unitWidth: 5.4, fills: RJO('commercial/low:5'), floors: [2, 2], floorHeight: 3.0, minWidth: 5.4, maxWidth: 6.5, minDepth: 11, maxDepth: 13, windowStyles: ['jp-lattice'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'] }, MACHIYA, { udatsu: 0.3, odds: Object.assign({}, MACHIYA.odds, { noren: 1 }) })),
+    T(Object.assign({ id: 'rjo-post-inn', name: 'Post-town inn front (Castle & Post Towns)', character: 'shop', trades: W('soba:2,sweets,gifts'), fills: RJO('commercial/low:3'), floors: [2, 2], floorHeight: 3.0, minWidth: 6, maxWidth: 6.5, minDepth: 11, maxDepth: 13, roofTypes: ['gable'], roofMaterials: ['kawara', 'kayabuki'], windowStyles: ['jp-lattice'], wallMaterials: ['jp-cedar-board'] }, MACHIYA, { upperWindows: 'jp-lattice', roofMaterials: ['kawara', 'kayabuki'], odds: Object.assign({}, MACHIYA.odds, { noren: 0.9, chochin: 0.6 }) })),
+    // commercial medium: the kura-zukuri shop, the Taisho front, the sake brewer's shop
+    T(Object.assign({ id: 'rjo-kura-shop', name: 'Black kura-zukuri shop (Castle & Post Towns)', character: 'shop', trades: W('crafts:2,sweets:2,gifts,tea,lacquer'), heavyRidge: true, deepEaves: true, fills: RJO('commercial/medium:4'), floors: [2, 2], floorHeight: 3.2, minWidth: 6, maxWidth: 9, minDepth: 11, maxDepth: 13, windowStyles: ['small-punched'], wallMaterials: ['kuro-shikkui'], trimColors: W('#1f2226') }, MACHIYA, { upperWindows: 'small-punched', trimColors: W('#1f2226'), odds: Object.assign({}, MACHIYA.odds, { noren: 0.7 }) })),
+    T(Object.assign({ id: 'rjo-taisho-front', name: 'Taisho Western-style front (Castle & Post Towns)', character: 'shop', trades: W('pharmacy,gifts,sweets'), falseFront: true, cornice: true, fills: RJO('commercial/medium:2'), floors: [2, 2], floorHeight: 3.4, minWidth: 6, maxWidth: 9, minDepth: 10, maxDepth: 12, roofTypes: ['gable'], roofMaterials: ['kawara'], windowStyles: ['double-hung-1over1', 'storefront'], wallMaterials: ['stucco', 'tile-cladding'], wallColors: W('#e8e2d4:2,#d8cfbc,#a8b4a8') }, MACHIYA, { hisashi: false, upperWindows: null, odds: { porch: 0, chimney: 0, dormers: 0 } })),
+    T(Object.assign({ id: 'rjo-brewer', name: "Sake brewer's shop under its cedar ball (Castle & Post Towns)", character: 'shop', trades: W('sake'), sakabayashi: true, fills: RJO('commercial/medium:2'), floors: [2, 2], floorHeight: 3.2, minWidth: 6.5, maxWidth: 7.5, minDepth: 11, maxDepth: 13, windowStyles: ['jp-lattice'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'] }, MACHIYA, { odds: Object.assign({}, MACHIYA.odds, { noren: 1 }) })),
+    // commercial high: the castle-town department store (with the business hotel and the bypass's shopping centre, recycled)
+    T(Object.assign({ id: 'rjo-dept-store', name: 'Castle-town department store (Castle & Post Towns)', character: 'shop', trades: W('fashion:2,gifts,sweets'), streetWall: true, minLot: [32, 36], fills: RJO('commercial/high:3'), floors: [5, 7], floorHeight: 4.2, setbacks: { front: 0.5, side: 0, rear: 3 }, minWidth: 26, maxWidth: 34, minDepth: 22, maxDepth: 28, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront', 'ribbon'], wallMaterials: ['tile-cladding', 'concrete'] }, OBLOCK, { odds: { roofSign: 0.8, bigFascia: 0.6 } })),
+    // office low: the old bank in the Western manner (and the house-front office, shared)
+    T(Object.assign({ id: 'rjo-old-bank', name: 'Old bank in the Western manner (Castle & Post Towns)', character: 'office', cornice: true, fills: RJO('office/low:3'), floors: [2, 2], floorHeight: 4.2, setbacks: { front: 2, side: 1, rear: 4 }, minWidth: 9, maxWidth: 12, minDepth: 10, maxDepth: 13, roofTypes: ['hip', 'flat'], roofMaterials: ['kawara', 'membrane'], windowStyles: ['double-hung-1over1', 'arched'], wallMaterials: ['stone', 'brick'] }, OBLOCK)),
+    // office medium: the chamber of commerce, the museum in a kura row
+    T(Object.assign({ id: 'rjo-chamber', name: 'Chamber of commerce under a tile canopy (Castle & Post Towns)', character: 'office', fills: RJO('office/medium:3'), floors: [3, 4], floorHeight: 3.6, setbacks: { front: 3, side: 2, rear: 4 }, minWidth: 12, maxWidth: 16, minDepth: 11, maxDepth: 14, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'sliding-sash'], wallMaterials: ['tile-cladding', 'stucco'] }, OBLOCK, { odds: { frontOverhang: 0.8 } })),
+    T(Object.assign({ id: 'rjo-kura-museum', name: 'Museum in a row of kura (Castle & Post Towns)', character: 'office', heavyRidge: true, deepEaves: true, fills: RJO('office/medium:2'), floors: [2, 2], floorHeight: 3.2, setbacks: { front: 6, side: 2, rear: 6 }, minWidth: 14, maxWidth: 20, minDepth: 7, maxDepth: 9, roofTypes: ['gable'], roofMaterials: ['kawara'], windowStyles: ['small-punched'], wallMaterials: ['namako', 'jp-plaster-timber', 'kuro-shikkui'], trimColors: W('#1f2226:2,#3a2e24') }, OBLOCK, { yardTrees: [1, 3], odds: Object.assign({}, ONOFRILL) })),
+    // office high: the city hall (and the regional office block, shared)
+    T(Object.assign({ id: 'rjo-city-hall', name: 'Modernist city hall (Castle & Post Towns)', character: 'office', deepEaves: true, minLot: [30, 38], fills: RJO('office/high:3'), floors: [5, 8], floorHeight: 3.9, setbacks: { front: 14, side: 6, rear: 10 }, minWidth: 24, maxWidth: 30, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: ['concrete', 'weathered-concrete'] }, OBLOCK, { yardTrees: [2, 5] })),
+    // industrial low: the craft workshop (and the family workshop, shared)
+    T(Object.assign({ id: 'rjo-workshop', name: 'Lacquer, paper or woodwork shop (Castle & Post Towns)', character: 'workshop', fills: RJO('industrial/low:4'), floors: [1, 2], floorHeight: 3.4, setbacks: { front: 2, side: 1, rear: 4 }, minWidth: 7, maxWidth: 10, minDepth: 10, maxDepth: 13, roofTypes: ['gable'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['jp-lattice', 'sliding-sash'], wallMaterials: ['jp-cedar-board'] }, OBLOCK, { odds: Object.assign({}, ONOFRILL) })),
+    // industrial medium: the sake brewery, the miso and soy works
+    T(Object.assign({ id: 'rjo-brewery', name: 'Sake brewery sheds round a yard (Castle & Post Towns)', character: 'factory', fills: RJO('industrial/medium:3'), floors: [2, 2], floorHeight: 5.0, setbacks: { front: 4, side: 2, rear: 6 }, minWidth: 16, maxWidth: 24, minDepth: 12, maxDepth: 16, roofTypes: ['gable'], roofMaterials: ['kawara'], windowStyles: ['small-punched'], wallMaterials: ['jp-plaster-timber', 'kuro-shikkui'] }, OBLOCK, { odds: { smokestack: 0.8 } })),
+    T(Object.assign({ id: 'rjo-miso-works', name: 'Miso and soy works (Castle & Post Towns)', character: 'factory', fills: RJO('industrial/medium:2'), floors: [1, 2], floorHeight: 4.5, setbacks: { front: 4, side: 2, rear: 6 }, minWidth: 14, maxWidth: 20, minDepth: 12, maxDepth: 16, roofTypes: ['gable'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['small-punched'], wallMaterials: ['jp-cedar-board', 'jp-plaster-timber'] }, OBLOCK, { odds: { smokestack: 0.4 } })),
+    // industrial high: the silk mill (and the warehouse, shared)
+    T(Object.assign({ id: 'rjo-silk-mill', name: 'Silk mill under its long roofs (Castle & Post Towns)', character: 'factory', fills: RJO('industrial/high:3'), floors: [2, 2], floorHeight: 5.0, setbacks: { front: 8, side: 5, rear: 10 }, minWidth: 30, maxWidth: 40, minDepth: 14, maxDepth: 18, roofTypes: ['gable'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['industrial-grid', 'double-hung-1over1'], wallMaterials: ['brick', 'jp-cedar-board'] }, OBLOCK, { odds: { smokestack: 0.7 } })),
+  );
+  // shared: the merchant's house (Tokyo), the town house rebuild, the apato, the prefectural walk-up,
+  // the business hotel, the shopping centre on the bypass, the house-front office, the regional
+  // office block, the family workshop, the warehouse
+  also('rj-oldtown', [['tks-merchant-house', 'residential/estate:1'], ['tkr-house', 'residential/low:1'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['tke-business-hotel', 'commercial/high:2'], ['okt-shopping-center', 'commercial/high:1'], ['tks-shop-office', 'office/low:2'], ['tkr-arterial-office', 'office/high:2'], ['tks-machi-koba', 'industrial/low:2'], ['tkb-warehouse', 'industrial/high:2']]);
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
@@ -3249,7 +3337,7 @@
   place('Okinawa', 'Central Okinawa', ['oki-town', 'oki-coast'], JP);
   place('Okinawa', 'Naha', ['oki-naha'], JP);
   place('Okinawa', 'Northern villages', ['oki-village'], JP);
-  place('Nationwide', '', ['rj-satoyama'], JP); // (rural Japan: a kind of place found all over the country)
+  place('Nationwide', '', ['rj-satoyama', 'rj-oldtown'], JP); // (rural Japan: a kind of place found all over the country)
   const OWN = { country: '', region: 'Your own packs', city: '' };
   const packPlace = (b) => {
     const own = b && b.place, def = b && packPlaces[b.id];
@@ -3393,6 +3481,9 @@
     { id: 'rjs-res-estate', name: 'Satoyama Farm Villages · residential · estate (farmhouse compounds)', biome: 'rj-satoyama', use: 'residential', density: 'estate' },
     { id: 'rjs-ind-low', name: 'Satoyama Farm Villages · industrial · low (paddy farms)', biome: 'rj-satoyama', use: 'industrial', density: 'low' },
     { id: 'rjs-com-high', name: 'Satoyama Farm Villages · commercial · high (the bypass)', biome: 'rj-satoyama', use: 'commercial', density: 'high' },
+    { id: 'rjo-com-low', name: 'Castle & Post Towns · commercial · low (machiya shops)', biome: 'rj-oldtown', use: 'commercial', density: 'low' },
+    { id: 'rjo-res-estate', name: 'Castle & Post Towns · residential · estate (samurai houses)', biome: 'rj-oldtown', use: 'residential', density: 'estate' },
+    { id: 'rjo-com-med', name: 'Castle & Post Towns · commercial · medium (the kura street)', biome: 'rj-oldtown', use: 'commercial', density: 'medium' },
     { id: 'okc-res-estate', name: 'Okinawa Base Towns & Resort Coast · residential · estate (foreign houses)', biome: 'oki-coast', use: 'residential', density: 'estate' },
     { id: 'okc-com-low', name: 'Okinawa Base Towns & Resort Coast · commercial · low (A-sign bars)', biome: 'oki-coast', use: 'commercial', density: 'low' },
     { id: 'okc-com-high', name: 'Okinawa Base Towns & Resort Coast · commercial · high (resort hotels)', biome: 'oki-coast', use: 'commercial', density: 'high' },
@@ -3464,7 +3555,7 @@
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
     tokyoPacks: ['tky-residential', 'tky-shitamachi', 'tky-ekimae', 'tky-marunouchi', 'tky-bayside'],
     okinawaPacks: ['oki-town', 'oki-naha', 'oki-village', 'oki-coast'],
-    ruralJapanPacks: ['rj-satoyama'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
+    ruralJapanPacks: ['rj-satoyama', 'rj-oldtown'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

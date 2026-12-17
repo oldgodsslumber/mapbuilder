@@ -90,6 +90,10 @@
     // every hill and in a windbreak round the farmhouse; the hinoki, a softer blunter cypress; a
     // bamboo grove at each hamlet's edge; the persimmon by every house, orange fruit on bare
     // branches in autumn; the konara oak of the coppice woods; the red pine, its trunk orange
+    // (phase 2: the samurai quarters' weeping cherry, pink, its branches hanging to the fence tops)
+    { id: 'weeping-cherry', name: 'Weeping cherry (shidarezakura)', color: '#e0b8c4', crown: 4.6 },
+    // (the canal banks' weeping willow, a fall of pale green to the water)
+    { id: 'weeping-willow', name: 'Weeping willow', color: '#8aa85a', crown: 5 },
     { id: 'sugi', name: 'Sugi (Japanese cedar)', color: '#2a4a30', crown: 3.2 },
     { id: 'hinoki', name: 'Hinoki cypress', color: '#35553a', crown: 3.4 },
     { id: 'bamboo', name: 'Bamboo grove (madake)', color: '#7a9a4a', crown: 3.4 },

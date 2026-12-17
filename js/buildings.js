@@ -1529,11 +1529,18 @@
   B.flatRoof = (roof) => roof === 'flat' || roof === 'parapet';
   const shortSide = (q) => Math.min(G.dist(q[0][0], q[0][1], q[1][0], q[1][1]), G.dist(q[1][0], q[1][1], q[2][0], q[2][1]));
   // The ridge of a four-cornered section: along its long axis, pulled in from the ends for hipped roofs.
-  function ridgeOf(q, roof) {
+  function ridgeOf(q, roof, along) {
     const e0 = G.dist(q[0][0], q[0][1], q[1][0], q[1][1]), e1 = G.dist(q[1][0], q[1][1], q[2][0], q[2][1]);
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    // the ridge joins the midpoints of the two short sides
-    const [a, b] = e0 >= e1 ? [mid(q[1], q[2]), mid(q[3], q[0])] : [mid(q[0], q[1]), mid(q[2], q[3])];
+    // the ridge joins the midpoints of the two short sides; or (along: a direction [x, y], the eaves
+    // to the street, type.eavesFront) the pair that puts it most nearly along that direction
+    let long = e0 >= e1;
+    if (along) {
+      const d0 = [q[1][0] - q[0][0], q[1][1] - q[0][1]], c0 = Math.abs(d0[0] * along[0] + d0[1] * along[1]) / (e0 || 1);
+      const d1 = [q[2][0] - q[1][0], q[2][1] - q[1][1]], c1 = Math.abs(d1[0] * along[0] + d1[1] * along[1]) / (e1 || 1);
+      long = c0 >= c1;
+    }
+    const [a, b] = long ? [mid(q[1], q[2]), mid(q[3], q[0])] : [mid(q[0], q[1]), mid(q[2], q[3])];
     const len = G.dist(a[0], a[1], b[0], b[1]) || 1, span = Math.min(e0, e1);
     const inset = roof === 'pyramid' ? len / 2 : roof === 'hip' || roof === 'mansard' ? Math.min(span / 2, len / 2) : 0;
     const t = inset / len;
@@ -1697,6 +1704,13 @@
     karaoke: [['#c83a8a', '#f4f2ea', '#c83a8a'], ['#2a2c30', '#f0c020', '#2a6ab8']],
     electronics: [['#f0c020', '#c8302a', '#2a2c30'], ['#1a50b0', '#f4f2ea', '#c8302a'], ['#c8302a', '#f4f2ea', '#f0c020']],
     fashion: [['#2a2c30', '#f4f2ea', '#2a2c30'], ['#f4f2ea', '#2a2c30', '#c8a0a0']],
+    // the Edo towns (rural Japan phase 2): craft shops, sweets, miso, tea, lacquer, in the browns,
+    // indigos and reds of their noren
+    crafts: [['#3a2e24', '#e8dcc0', '#3a2e24'], ['#e8dcc0', '#5a3a26', '#5a3a26']],
+    sweets: [['#f2e8d0', '#7a2a22', '#7a2a22'], ['#5a3a26', '#f2e8d0', '#5a3a26']],
+    miso: [['#6a4a2a', '#f2e8d0', '#6a4a2a'], ['#f2e8d0', '#3a2e24', '#3a2e24']],
+    tea: [['#3a4a2a', '#f2e8d0', '#3a4a2a'], ['#f2e8d0', '#3a4a2a', '#3a4a2a']],
+    lacquer: [['#1f1a18', '#c8302a', '#1f1a18'], ['#7a1f1a', '#f2e8d0', '#7a1f1a']],
     // Okinawa: the soba shop's white board with indigo letters and a red mark
     soba: [['#f2efe6', '#24407a', '#c8302a'], ['#24407a', '#f2efe6', '#24407a']],
     // Okinawa's base towns: English boards on the gate streets, the bars' dark with bright letters
@@ -1744,14 +1758,14 @@
   // The roof written out over one piece (the building, an estate wing, a design's section): one roof
   // section per wing, a ridge over a plain four-sided piece, and the span, so the 3D view and an
   // engine build the same roof. `plan` is B.roofPlan(framed), `fr` the framed outline.
-  function roofOn(o, plan, poly, roof, fr) {
+  function roofOn(o, plan, poly, roof, fr, along) {
     if (plan.kind === 'wings') {
       o.roofParts = plan.parts.map((q) => ({ quad: P.round(q), ridge: ridgeOf(q, roof) }));
       o.ridge = o.roofParts[0].ridge;
       o.roofSpan = Math.round(shortSide(plan.parts[0]) * 10) / 10;
     } else if (plan.kind === 'quad') {
-      o.ridge = ridgeOf(poly, roof);
-      o.roofSpan = Math.round(shortSide(poly) * 10) / 10;
+      o.ridge = ridgeOf(poly, roof, along);
+      o.roofSpan = Math.round((along ? G.dist(o.ridge[0][0], o.ridge[0][1], o.ridge[1][0], o.ridge[1][1]) < 0.01 ? shortSide(poly) : Math.abs(P.area(poly)) / (G.dist(o.ridge[0][0], o.ridge[0][1], o.ridge[1][0], o.ridge[1][1]) || 1) : shortSide(poly)) * 10) / 10;
     } else o.roofSpan = Math.round(Math.min(fr.w, fr.d) * 10) / 10;
   }
   // one side's facade, written out from a design's side rule so an engine needs nothing else
@@ -1910,7 +1924,10 @@
     r.roof = roof;
     r.ridge = null;
     r.roofSpan = 0;
-    if (fp && !B.flatRoof(roof)) roofOn(r, plan, fp.polygon, roof, fp);
+    // (type.eavesFront: an Edo town house's eaves to the street, its ridge along the street whatever
+    // the plot's shape)
+    const eavesAlong = type.eavesFront && fp && fp.frame && fp.frame.v && (roof === 'gable' || roof === 'irimoya' || roof === 'hip') ? [fp.frame.v[1], -fp.frame.v[0]] : null;
+    if (fp && !B.flatRoof(roof)) roofOn(r, plan, fp.polygon, roof, fp, eavesAlong);
     // an estate house of a main part and lower wings (computeFootprint parts): each piece with its
     // own floors and roof, for the 3D view to build like a design's sections. r.footprint stays the
     // whole outline, which the yard, garden and trees go by.
