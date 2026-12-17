@@ -3310,7 +3310,7 @@
   // shared: the merchant's house (Tokyo), the town house rebuild, the apato, the prefectural walk-up,
   // the business hotel, the shopping centre on the bypass, the house-front office, the regional
   // office block, the family workshop, the warehouse
-  also('rj-oldtown', [['tks-merchant-house', 'residential/estate:1'], ['tkr-house', 'residential/low:1'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['tke-business-hotel', 'commercial/high:2'], ['okt-shopping-center', 'commercial/high:1'], ['tks-shop-office', 'office/low:2'], ['tkr-arterial-office', 'office/high:2'], ['tks-machi-koba', 'industrial/low:2'], ['tkb-warehouse', 'industrial/high:2']]);
+  also('rj-oldtown', [['jp-konbini', 'commercial/medium:1'], ['tks-merchant-house', 'residential/estate:1'], ['tkr-house', 'residential/low:1'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['tke-business-hotel', 'commercial/high:2'], ['okt-shopping-center', 'commercial/high:1'], ['tks-shop-office', 'office/low:2'], ['tkr-arterial-office', 'office/high:2'], ['tks-machi-koba', 'industrial/low:2'], ['tkb-warehouse', 'industrial/high:2']]);
 
   // ---- Rural Japan: Snow Country (RURAL_JAPAN_PACKS_PLAN.md phase 3) ----
   // The Sea of Japan side from Hokuriku to Tohoku, the mountains of Niigata and Nagano, and
@@ -3550,7 +3550,7 @@
   );
   // shared: the wooden house, the apato, the prefectural walk-up, the police box, the clinic, the
   // arterial office, the woodwork shop, the bus depot
-  also('rj-onsen', [['tkr-wooden-house', 'residential/low:2'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['jp-koban', 'office/low:1'], ['tkr-clinic', 'office/medium:1'], ['tkr-arterial-office', 'office/high:1'], ['rjo-workshop', 'industrial/low:2'], ['okn-bus-depot', 'industrial/high:2']]);
+  also('rj-onsen', [['jp-konbini', 'commercial/low:1'], ['tkr-wooden-house', 'residential/low:2'], ['tkr-apato', 'residential/medium:2'], ['rjs-pref-housing', 'residential/high:2'], ['jp-koban', 'office/low:1'], ['tkr-clinic', 'office/medium:1'], ['tkr-arterial-office', 'office/high:1'], ['rjo-workshop', 'industrial/low:2'], ['okn-bus-depot', 'industrial/high:2']]);
   // ---- Rural Japan: Regional Roadside Town (RURAL_JAPAN_PACKS_PLAN.md phase 5b) ----
   // The bypass a few kilometres out of any country town: the home centre, the drug store, the
   // supermarket and the shopping centre behind their car parks, the car dealers, the family

@@ -1183,9 +1183,14 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   `V3.netsOf(b)`), netted on three sides, over the top and above the hall's roof, a round target
   on the back net. The pad (furniture.js `pad`) keeps its back row of stalls and the dumpster
   out from under the cage. Shot `roadside-batting`.
-- **Not done:** the `jp-roadside-*`
-  types recycled into every other rural pack's zones, famires and pachinko only build where the
-  commercial medium zone cuts a double lot. Found in review, everywhere: trees (yard, pad and
+- Recycling (save 107, 2026-12-17): the shared konbini now also fills the old town's commercial
+  medium zone (its modern streets) and the onsen towns' commercial low; migration 106 -> 107
+  (`fillZones`). Satoyama already builds the roadside station and the big store, Snow Country
+  the store, the port and Satoyama the konbini.
+- **Not done:** the petrol station recycled outside the roadside pack (it wants a lot of about
+  26 x 34 m: the other packs' commercial lots are 14-24 m deep, so it would be squeezed off its
+  forecourt; it needs a double-lot rule first, like the konbini's `bigLot`), famires and pachinko
+  only build where the commercial medium zone cuts a double lot. Found in review, everywhere: trees (yard, pad and
   street) were not kept clear of utility poles and their wires. Fixed later the same night:
   treegen.js `offPoles` (a 40 m grid of furniture.js polesOn's poles and wire spans) shrinks a
   tree whose crown reaches a pole or rises into the lowest wire over it (view3d.js `V3.treeTop`),

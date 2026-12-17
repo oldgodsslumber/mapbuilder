@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 106;
+  const VERSION = 107;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,11 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 106 -> 107: the shared konbini recycled into the old town's modern streets (commercial
+    // medium) and the onsen towns' (commercial low)
+    106(w) {
+      fillZones(w, ['rj-oldtown', 'rj-onsen']);
     },
     // 105 -> 106: the rice terraces viewpoint (a rural Japan landmark design, d-rj-terrace-view)
     105(w) {

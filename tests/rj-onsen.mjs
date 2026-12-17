@@ -233,5 +233,14 @@ const mig = await W(() => {
   };
 });
 check('an older map gets Onsen Towns, its types (the recycled ones too) and presets', mig.version >= 97 && mig.packs === 1 && mig.types === mig.want && mig.presets === 3, mig);
+const mig107 = await W(() => {
+  const w = MB.doc.newWorld('old');
+  w.version = 106;
+  const k = w.styleLibrary.buildingTypes.find((t) => t.id === 'jp-konbini');
+  k.fills = k.fills.filter((f) => !['rj-oldtown', 'rj-onsen'].includes(f.biome));
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), mk = m.styleLibrary.buildingTypes.find((t) => t.id === 'jp-konbini');
+  return { version: m.version, fills: mk.fills.filter((f) => ['rj-oldtown', 'rj-onsen'].includes(f.biome)).map((f) => f.biome + ' ' + f.use + '/' + f.density) };
+});
+check('an older map gets the konbini in the old town and onsen zones (106 -> 107)', mig107.version >= 107 && mig107.fills.includes('rj-oldtown commercial/medium') && mig107.fills.includes('rj-onsen commercial/low'), mig107);
 
 await t.done();
