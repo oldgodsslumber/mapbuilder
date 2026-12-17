@@ -986,7 +986,13 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   door chute and ladder toward the barn: beside the barn on the side away from the lane where it
   fits, else behind it (yard prop `farmsilo`). Shot `snow-silo`.
 - **Not done:** snow sheds on mountain roads (built later as the road type `jp-snowshed`, save 102, see phase 8), snow fences, snow banks, `type.orient` (the
-  gassho gables facing north-south whatever the street), a covered `snowStair` (the open stair stands in).
+  gassho gables facing north-south whatever the street). (A covered `snowStair` built later the same
+  night: view3d.js `coveredStair`, `COVERED_STAIRS` a type-id set (the raised house and the
+  two-family), 0.6 of them: a lean-to of clear polycarbonate on a steel frame from the wall over
+  the door out past the foot of the flight, two posts at its outer corners, a gutter, a handrail
+  down each side on stanchions standing on the landing and the bottom step; left off where a post
+  would stand within 40 cm of the drive. facadeOf `.snow` 'covered-stair'; facadePart
+  'stair-roof'. Test rj-snow; shot `snow-covered-stair`.)
 
 **Phase 4, Fishing Port Towns (save 96, 2026-12-17).** `rj-port`, filed Japan > Nationwide.
 - Types (23 own + 10 recycled): `rjp-net-owner`, `rjp-hill-house` (foundation 1.2 on the slope),

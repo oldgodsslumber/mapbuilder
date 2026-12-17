@@ -120,7 +120,7 @@ const fac = await W(() => {
   }
   return {
     gassho: gassho.length, angles: gassho.map(angle).map((a) => Math.round(a)), gableWin: gassho.filter((b) => snow(b).includes('gable-window')).length,
-    raised: raised.length, lifts: lifts.map((l) => +l.toFixed(2)), shutter: raised.filter((b) => snow(b).includes('shutter')).length,
+    raised: raised.length, lifts: lifts.map((l) => +l.toFixed(2)), shutter: raised.filter((b) => snow(b).includes('shutter')).length, coveredStair: raised.filter((b) => snow(b).includes('covered-stair')).length,
     gangi: gangi.length, arcade: gangi.filter((b) => snow(b).includes('gangi')).length, gaps,
     hok: hok.length, lobby: hok.filter((b) => snow(b).includes('lobby')).length, tank: hok.filter((b) => snow(b).includes('tank')).length,
     steep: steep.length, stops: steep.filter((b) => snow(b).includes('stops')).length,
@@ -129,6 +129,7 @@ const fac = await W(() => {
 console.log('snow', JSON.stringify(fac));
 check('gassho houses under thatch near 60 degrees, windows up their gables', fac.gassho > 0 && fac.angles.every((a) => a >= 55 && a <= 64) && fac.gableWin >= fac.gassho * 0.8, fac);
 check('raised houses stand on a concrete base under 1.8 m, a shutter in most', fac.raised > 3 && fac.lifts.every((l) => l >= 1.5 && l < 1.8) && fac.shutter >= fac.raised * 0.6, fac);
+check('some raised houses\' outside stairs under a steel and polycarbonate roof, not all', fac.coveredStair >= 1 && fac.coveredStair < fac.raised, fac);
 check('the gangi run unbroken along the shop street', fac.gangi > 6 && fac.arcade >= fac.gangi * 0.9 && fac.gaps <= fac.gangi * 0.2, fac); // (a shop between a konbini and a ski shop stands alone)
 check('wind lobbies and oil tanks on most Hokkaido houses; snow stops on some steep roofs', fac.hok > 0 && fac.lobby >= fac.hok * 0.5 && fac.tank >= fac.hok * 0.5 && fac.stops >= 2 && fac.stops < fac.steep, fac);
 const clash = await clashAudit(page);
@@ -195,6 +196,18 @@ if (await focus('rjy-gassho', 40, -22, 30)) await shot('snow-gassho.png');
 if (await focus('rjy-raised-house', 22, -18, 25)) await shot('snow-raised.png');
 if (await focus('rjy-gangi-shop', 18, -14, 40)) await shot('snow-gangi.png');
 if (await focus('rjy-hokkaido-house', 22, -20, -30)) await shot('snow-hokkaido.png');
+{
+  const cs = await W(() => {
+    for (const b of MB.doc.list('buildings')) if (['rjy-raised-house', 'rjy-two-family'].includes(b.buildingType) && ((MB.view3d.facadeOf(b) || {}).snow || []).includes('covered-stair')) return [...MB.poly.centroid(b.resolved.footprint), b.resolved.frontDir];
+    return null;
+  });
+  if (cs) {
+    await W((a) => MB.view3d.lookAt(a[0] + a[2][0] * 5, a[1] + a[2][1] * 5, 9, Math.atan2(-a[2][0], -a[2][1]) * 180 / Math.PI + 40, -30), cs);
+    for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+    await sleep(900);
+    await shot('snow-covered-stair.png');
+  }
+}
 if (shel.at) {
   const a = shel.at;
   await W((a) => MB.view3d.lookAt(a[0], a[1], 14, Math.atan2(-a[2][0], -a[2][1]) * 180 / Math.PI + 30, -16), a);

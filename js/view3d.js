@@ -12217,6 +12217,46 @@
         const reach = land + tr * n, gb = Math.min(g, lowAcross(w.x + w.nx * reach, w.y + w.ny * reach, w.nx, w.ny, hw + 0.4)) - 0.1, ux = -w.ny, uy = w.nx;
         for (const sd of [-1, 1]) geo.box(w.x + ux * sd * (hw + 0.22) + w.nx * (reach / 2), (z0 + 0.12 + gb) / 2, -(w.y + uy * sd * (hw + 0.22) + w.ny * (reach / 2)), 0.22, (z0 + 0.12 - gb) / 2, reach / 2, ang, col(0xbdb6a8));
       }
+      if (COVERED_STAIRS.has(b.buildingType) && rise > 1 && !b._sec && B.rng(b.seed, 'covered-stair')() < 0.6) coveredStair(geo, b, w, hw, land + tr * n, z0, g, ang, land, land + tr * (n - 0.5), z0 - 0.02 - (rise * (n - 1)) / n);
+    }
+  }
+  // Snow Country: the outside stair up to a raised house's door under a roof of steel and clear
+  // polycarbonate (the plan's covered `snowStair`, a type-id set): a lean-to from the wall over the
+  // door out past the foot of the flight, on two square posts at its outer corners, a handrail
+  // down each side of the flight, a gutter along the low edge
+  const COVERED_STAIRS = new Set(['rjy-raised-house', 'rjy-two-family']);
+  function coveredStair(geo, b, w, hw, reach, z0, g, ang, land, dLow, zLow) {
+    const ux = -w.ny, uy = w.nx, steel = col('#8a9096'), clear = col('#c8d4d8'), D = reach + 0.25, W = hw + 0.12;
+    const zw = z0 + 2.45, zo = z0 + 2.15; // (the roof at the wall and at its outer edge)
+    const at = (u, d) => [w.x + ux * u + w.nx * d, w.y + uy * u + w.ny * d];
+    // (not where a post would stand on the drive, or within 40 cm of it, where the car parks)
+    const dz = MB.furniture && MB.furniture.dress(b), dr = dz && dz.drive;
+    if (dr) {
+      const ring = [dz.world(dr.u0 - 0.4, dr.v0 - 0.4), dz.world(dr.u1 + 0.4, dr.v0 - 0.4), dz.world(dr.u1 + 0.4, dr.v1 + 0.4), dz.world(dr.u0 - 0.4, dr.v1 + 0.4)];
+      if ([-W, W].some((u) => G.pointInPoly(ring, ...at(u, D - 0.08)))) return;
+    }
+    if (facadeRec) facadeRec.snow.push('covered-stair');
+    facadePart('stair-roof', w.x, w.y, w.nx, w.ny, W, zw - 0.1, zw + 0.06);
+    // the roof sheet and its frame: rafters at each side and the middle, a beam on the posts, a gutter
+    const A = at(-W, 0.02), Bq = at(W, 0.02), C = at(W, D), Dq = at(-W, D);
+    const q = (p, z) => w3(p[0], p[1], z);
+    geo.quad(q(A, zw), q(Dq, zo), q(C, zo), q(Bq, zw), clear);
+    geo.quad(q(A, zw - 0.01), q(Bq, zw - 0.01), q(C, zo - 0.01), q(Dq, zo - 0.01), clear);
+    for (const u of [-W, 0, W]) { const a = at(u, 0.02), b2 = at(u, D); beam(geo, [a[0], a[1], zw - 0.04], [b2[0], b2[1], zo - 0.04], 0.05, 0.08, steel); }
+    const p0 = at(-W, D - 0.08), p1 = at(W, D - 0.08);
+    beam(geo, [p0[0], p0[1], zo - 0.1], [p1[0], p1[1], zo - 0.1], 0.08, 0.12, steel); // the beam
+    const g0 = at(-W, D + 0.04), g1 = at(W, D + 0.04);
+    beam(geo, [g0[0], g0[1], zo - 0.08], [g1[0], g1[1], zo - 0.08], 0.1, 0.08, steel); // the gutter
+    beam(geo, [A[0], A[1], zw - 0.06], [Bq[0], Bq[1], zw - 0.06], 0.06, 0.1, steel); // the plate on the wall
+    for (const u of [-W, W]) {
+      const p = at(u, D - 0.08), gz = meshGroundAt(p[0], p[1]);
+      geo.box(p[0], (gz + zo - 0.16) / 2, -p[1], 0.05, (zo - 0.16 - gz) / 2 + 0.05, 0.05, ang, steel); // a post
+      // the handrail down the flight, just inside its edge: a stanchion on the landing and one on
+      // the bottom step
+      const ur = Math.sign(u) * (hw - 0.06), r0 = at(ur, land - 0.1), r1 = at(ur, dLow);
+      beam(geo, [r0[0], r0[1], z0 + 0.88], [r1[0], r1[1], zLow + 0.88], 0.04, 0.04, steel);
+      geo.box(r0[0], z0 + 0.44, -r0[1], 0.025, 0.45, 0.025, ang, steel);
+      geo.box(r1[0], zLow + 0.44, -r1[1], 0.025, 0.45, 0.025, ang, steel);
     }
   }
 
