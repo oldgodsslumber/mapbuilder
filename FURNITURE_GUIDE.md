@@ -375,6 +375,59 @@ As built (js/furnish-shelving.js, id `shelving`), the first family from section 
 - **Budget** is a function of the stocked levels: 2,500 + 2,000 a level at L0, 300 + 60 at L1.
 - **New materials:** `pegboard` (25.4 mm hole grid), `slatwall` (76.2 mm slots), `carton`, `foil`.
 
+### 6.13 Refrigerated cases
+
+As built (js/furnish-coolers.js, id `cooler`), family 3 from section 14.1:
+
+- **Slots:** kind (reach-in, multideck, chest, upright), frame (black, stainless, white), handle
+  (bar, recessed), header (lit, plain), goods (drinks, cans, dairy, frozen, prepared), blind (none,
+  night-blind). Dims: units (reach-in 2–6 doors, upright 1–2, multideck 1–3 bays, chest 1), and
+  height and depth per kind (reach-in 2.05–2.3 by 0.75–0.95; upright 1.9–2.05 by 0.6–0.72;
+  multideck 1.85–2.1 by 0.8–0.95; chest 0.82–0.9 by 0.85–1.0).
+- **Rules:** handles only on door kinds; a chest has no header and holds frozen goods only; no
+  frozen goods in an open multideck; a night blind only on a multideck.
+- **Styles:** konbini (the drink wall), grocery, cafe (upright and small multideck), liquor.
+- **Reach-in and upright:** a frame of mullions, sill and head, a lit or plain header, a grille at
+  the kick; behind it the cold room (floor, back, top, sides, a divider behind each mullion). Each
+  door is stiles, rails, glass and a bar or recessed handle; behind it stocked levels with a light
+  strip under each shelf.
+- **Multideck:** end panels, a tall back, base, kick and grille, a low front wall with a stainless
+  bumper, the deck well, shelves from level 1, a canopy with its light, and the night-blind roller
+  tube when chosen.
+- **Chest freezer:** 80 mm walls on a plinth with a grille and bumpers; two sliding glass lids on
+  rails along the outer walls (one at the rim, one 10 mm above on the rails, each with a frame
+  bar). The well floor sits 0.34 below the rim so the stock shows through the lids.
+- **Stock** comes from the shelving's stocker (`F.stocker`, section 6.12), so a cooler's milk is a
+  shelf's milk. New goods for it: dairy (gable-top cartons and yogurt cups), frozen (stacked flat
+  boxes and pint tubs, also laid flat in a well), prepared (onigiri in white film and sandwich
+  wedges).
+- **Budget** is a function of the stocked levels: 4,000 + 2,000 a level at L0, 400 + 70 at L1.
+
+### 6.14 Food equipment and counter fittings
+
+As built (js/furnish-equipment.js, id `equipment`), family 4 from section 14.1: one family of loose
+kit, each kind its own builder.
+
+- **Slots:** kind (espresso, grinder, slice-warmer, deck-oven, slicer, griddle, fryer, trompo,
+  soft-serve, shaved-ice, popcorn, smoker, register, hot-snack, oden, bun-case, rice-cooker,
+  noodle-boiler, yakitori, hood), finish (stainless, black, red, white, cream; each kind allows only
+  its real ones). Dims w, d, h per kind (section 7).
+- **Styles** are trades: cafe, pizzeria, deli, diner, taqueria, icecream, snackbar, bbq, konbini,
+  ramen, izakaya, kakigori.
+- **Mount:** `meta.mount` is `counter` (stands on its own feet at z 0; an interior sets it on a
+  counter's top), `floor`, or `wall` (the hood: back at y = d/2, bottom edge 2.0 m up, `meta.wall`).
+- **The warm cases** (slice warmer, hot-snack case, bun steamer) share one builder: glass sides cut
+  to a flat, sloped or curved front, sliding doors behind, a canopy with its light, shelves; on each
+  level pizzas (crust, cheese, pepperoni), trays of fried snacks, or steamed buns by the row.
+- **Food** has its own material, `food` (mottled browning, a lumpy relief, a soft sheen), tinted per
+  item: patties, the trompo's meat and pineapple, popcorn, shaved ice and syrup, oden in broth,
+  yakitori on skewers over glowing charcoal.
+- **L1:** a turned part becomes one cylinder at its widest (four sides when small), a thin rod a
+  square bar, food inside glass one block a level; small parts wholly inside the outline are dropped.
+  A lathe's centre is snapped just off the checker's 0.1 mm weld grid, so float noise never splits a
+  corner in two.
+- **Budget** per kind, from 2,000 / 400 (register) to 12,000 / 900 (hot-snack case).
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -400,6 +453,12 @@ spec.
 | Arcade upright | 1.70–1.90 high; control panel 0.90–1.00 |
 | Clothing rail | single 1.30–1.70; double 1.00 and 1.85 |
 | Liquor shelf pitch | 0.30–0.40 |
+| Refrigerated cases (h × d) | reach-in 2.05–2.30 × 0.75–0.95; upright 1.90–2.05 × 0.60–0.72; multideck 1.85–2.10 × 0.80–0.95; chest freezer 0.82–0.90 × 0.85–1.00 |
+| Counter kit (w × d × h) | espresso 0.48–1.05 × 0.50–0.60 × 0.45–0.55; grinder 0.18–0.24 × 0.30–0.40 × 0.50–0.70; slicer 0.50–0.65 × 0.45–0.55 × 0.42–0.50; griddle 0.60–1.20 × 0.55–0.70 × 0.36–0.42; register 0.38–0.45 × 0.42–0.50 × 0.38–0.46 |
+| Counter kit, warm cases | slice warmer 0.55–0.80 × 0.45–0.55 × 0.50–0.75; hot-snack case 0.60–0.90 × 0.45–0.55 × 0.55–0.70; bun steamer 0.50–0.70 × 0.40–0.50 × 0.50–0.65 |
+| Counter kit, Japan | oden well 0.45–0.70 × 0.30–0.40 × 0.18–0.24; rice cooker 0.40–0.55 × 0.36–0.50 × 0.30–0.42; yakitori grill 0.60–1.00 × 0.22–0.30 × 0.18–0.25; shaved-ice machine 0.30–0.40 square × 0.45–0.60 |
+| Floor kit (w × d × h) | deck oven 1.00–1.60 × 0.80–1.00 × 1.40–1.85; floor fryer 0.38–0.50 × 0.75–0.85 × 1.10–1.20 (tank 0.90); soft-serve 0.50–0.65 × 0.70–0.90 × 1.45–1.60; noodle boiler 0.45–0.75 × 0.60–0.75 × 1.00–1.10 (top 0.83); offset smoker 1.40–2.00 × 0.60–0.80 × 1.30–1.60 |
+| Wall hood | 1.20–3.00 wide, 0.90–1.20 deep, 0.50–0.65 tall, bottom edge 2.00 up |
 
 ## 8. Little details: what L0 must have
 
@@ -495,7 +554,9 @@ stretching, flat-looking normals, wrong grain direction.
 | 3 | Floors | Done: 16 patterns, 696 specs pass at 600 rolls |
 | 4 | Counters | Done: 7 styles; straight and L, hatch, pastry case, foot rail |
 | 5 | Shelving | Done: 6 kinds, 8 kinds of stock, 6 styles |
-| — | Everything after shelving | In the order in section 14.1 |
+| 6 | Refrigerated cases | Done: reach-in, multideck, chest, upright; 4 styles |
+| 7 | Food equipment and counter fittings | Done: 20 kinds, 12 trade styles |
+| — | Everything after food equipment | In the order in section 14.1 |
 | 5 | Seated booths | Planned |
 | 6 | Bars | Planned |
 | 7 | Alcohol on shelves | Planned |

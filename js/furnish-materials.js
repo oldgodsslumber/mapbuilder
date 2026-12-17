@@ -276,6 +276,19 @@
     paint(P) { FM.lib.carton.paint(P); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.fbm(x, y, 8, 24, 3) - 0.5) * 0.3); },
     finish: { rough: 0.25, metal: 0.1, env: 0.6, normal: 0.4 } });
+  // food: cooked and baked things read at a glance: a mottled browning about the tint (darker
+  // patches, pale crumbs and fine pits) on a soft, lumpy relief, a little moist sheen
+  def('food', { group: 'other', size: 0.08, px: 256,
+    paint(P) {
+      for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
+        let v = 0.82 + (P.fbm(x, y, 6, 6, 3) - 0.5) * 0.22;
+        const sp = P.noise(x, y, 48, 48);
+        if (sp > 0.8) v -= 0.12; else if (sp < 0.12) v += 0.08;
+        P.set(x, y, Math.max(0, Math.min(1, v)));
+      }
+    },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.fbm(x, y, 12, 12, 3) - 0.5) * 0.6 - (P.noise(x, y, 48, 48) > 0.8 ? 0.15 : 0)); },
+    finish: { rough: 0.55, metal: 0, env: 0.2, normal: 0.5 } });
   def('screen', { group: 'other', size: 0.3,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.85); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
