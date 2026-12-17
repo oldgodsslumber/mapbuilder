@@ -1140,7 +1140,11 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   each post and a brace up to the beam either side, the roof sheet ribbed down its slope, a gutter
   along the edge with a downpipe, a lamp under every other bay; concrete, a plinth at each
   column, a drip edge and a lit soffit panel over each bay. Shot `gfx-rj-gangi`.
-- **Still to do from the Better GFX list:** tin over thatch, kura, snow base and snow stops, the snow shed close up, onsen balconies and gas
+- Kura close up (close-props.js `kura`, over every yard's garden.js kura near the camera): namako
+  tiling (white battens in a diagonal lattice on the dark footing), the door's surround stepped out
+  in two with the thick fire doors standing open, iron bars over the upper windows, demon tiles at
+  the ridge's ends. Shot `gfx-rj-kura`.
+- **Still to do from the Better GFX list:** tin over thatch, snow base and snow stops, the snow shed close up, onsen balconies and gas
   lamps, port nets, the station's canopy brackets and benches, the landmarks' close
   versions (gassho gable boards, hot-water troughs, ladder, the
   lighthouse gallery).

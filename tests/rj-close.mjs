@@ -4,7 +4,8 @@
 // slopes (no ribs: they read as planks); the local line's diesel railcar its exhaust stack, radiator fans, engine and fuel tank
 // (and no air conditioners standing on them); the town houses' ground-floor windows their wooden
 // lattice (koshi); a paddy's rows their rice hills, blade by blade;
-// a gangi arcade its post stones, braces, ribbed roof, gutter and lamps. Shots gfx-rj-*.
+// a gangi arcade its post stones, braces, ribbed roof, gutter and lamps; a kura its namako tiling,
+// door surround, open fire doors and window bars. Shots gfx-rj-*.
 import { boot } from './harness.mjs';
 const t = await boot('rj-close');
 const { page, open, shot, check } = t;
@@ -35,6 +36,8 @@ const setup = await W(() => {
     B.create(lot, d.buildingType, true, d.id);
     const b = B.onLot(lot.id);
     out.gassho = b ? { at: MB.poly.centroid(b.resolved.footprint), fd: b.resolved.frontDir } : null;
+    const G = b && MB.garden.of(b), kp = G && G.props.find((p) => p.t === 'kura');
+    if (kp) { const c = G.world(kp.u, kp.v), f = G.world(kp.u, kp.v - 1); out.kura = { at: c, fd: [f[0] - c[0], f[1] - c[1]] }; }
   });
   D.transact('rail', () => MB.rail.addPath({ kind: 'free', x: 400, y: -500 }, { kind: 'free', x: 400, y: 100 }, null, { railType: 'commuter', grade: 'surface', line: null }));
   const rs = D.list('rail.segments')[0];
@@ -74,7 +77,7 @@ const look = async (x, y, d, yaw, pitch, up, name) => {
   }, [x, y, d, yaw, pitch, up]);
   await settle();
   const cs = await W(() => Object.assign({}, MB.closeCity.stats)), ps = await W(() => Object.assign({}, MB.closeProps.stats));
-  console.log(name.padEnd(14), JSON.stringify(cs), JSON.stringify({ car: ps.car || 0, rice: ps.rice || 0, tris: ps.tris }));
+  console.log(name.padEnd(14), JSON.stringify(cs), JSON.stringify({ car: ps.car || 0, rice: ps.rice || 0, kura: ps.kura || 0, tris: ps.tris }));
   await shot('gfx-rj-' + name + '.png');
   return { cs, ps };
 };
@@ -85,6 +88,13 @@ await look(g.at[0], g.at[1], 20, yawOf(g, 150), -24, 8, 'gassho-ridge');
 await look(0, 300, 22, 200, -16, 6, 'satoyama-street');
 const o = await look(0, 692, 13, 220, -5, 0, 'oldtown-koshi');
 check('the close level draws the lattice (koshi) over the town houses\' ground-floor windows', (o.cs.koshi || 0) >= 2, o.cs);
+
+// the gassho house's kura: namako tiling, the door's surround and open fire doors, window bars
+if (setup.kura) {
+  const ku = setup.kura;
+  const kc = await look(ku.at[0], ku.at[1], 9, yawOf(ku, 35), -10, 1.5, 'kura');
+  check('the close level details the kura', (kc.ps.kura || 0) >= 1, kc.ps.kura);
+} else check('the gassho house has a kura to look at', false, setup);
 
 // the gangi: the post stones and braces, the ribbed roof, the gutter, the lamps
 if (setup.gangi) {

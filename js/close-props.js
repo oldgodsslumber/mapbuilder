@@ -2824,6 +2824,45 @@
   // its middle, d along it): within 10 m of the camera each hill is a tuft of blades fanning up and
   // out from its foot every 30 cm down the row (ripe gold ones bowing, a head on each); farther off,
   // the row's ridge again, a stretch at a time
+  // a kura in a yard (garden.js prop 'kura', view3d.js draws its walls, band, door, windows and
+  // roof; these go over them): the namako tiling on its dark footing, white plaster battens in a
+  // diagonal lattice; the door's stepped plaster surround and its thick fire doors standing open;
+  // iron bars over the upper windows; a demon tile at each end of the ridge. K: the kura's middle,
+  // its frame (tu along its front, tv in from it), sizes and ground.
+  function kura(m, K) {
+    const P = (u, v, z) => [K.c[0] + K.tu[0] * u + K.tv[0] * v, K.c[1] + K.tu[1] * u + K.tv[1] * v, z];
+    const tu = [K.tu[0], K.tu[1], 0], tv = [K.tv[0], K.tv[1], 0], hw = K.w / 2, hd = K.d / 2, z0 = K.z0;
+    const plaster = lin(0xf2eee4), iron = lin(0x2a2826), tileK = lin(0x3a3e42);
+    // a wall face: from corner (u, v) along e for W, out n; the lattice over [x0, x1] of it
+    const lattice = (o, e, n, x0, x1) => {
+      const H = 0.92, s = 0.34, strip = (xa, za, xb, zb) => {
+        const a = add(add(o, e, xa), UP, za), b = add(add(o, e, xb), UP, zb), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + z0 + 0.05], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        if (L < 0.06) return;
+        const ax = unit(sub(b, a));
+        rbox(m, add(mid, n, 0.012), ax, L / 2, n, 0.012, unit(cross(n, ax)), 0.018, 0, plaster);
+      };
+      for (let c = x0 - H; c < x1; c += s) { const za = Math.max(0, x0 - c), zb = Math.min(H, x1 - c); if (zb > za) strip(c + za, za, c + zb, zb); }
+      for (let c = x0; c < x1 + H; c += s) { const za = Math.max(0, c - x1), zb = Math.min(H, c - x0); if (zb > za) strip(c - za, za, c - zb, zb); }
+    };
+    const nF = tv.map((x) => -x), nB = tv, nL = tu.map((x) => -x), nR = tu;
+    lattice(P(-hw, -hd - 0.0, 0), tu, nF, 0, hw - 0.85);
+    lattice(P(-hw, -hd, 0), tu, nF, hw + 0.85, K.w);
+    lattice(P(-hw, hd, 0), tu, nB, 0, K.w);
+    lattice(P(-hw, -hd, 0), tv, nL, 0, K.d);
+    lattice(P(hw, -hd, 0), tv, nR, 0, K.d);
+    // the door's surround, stepped out in two, and the fire doors folded back against it
+    for (const [i, ex] of [[0, 0.82], [1, 0.9]]) {
+      const dz = 0.1 + i * 0.06, zt = 2.35 + 0.08 * (i + 1);
+      for (const sd of [-1, 1]) rbox(m, P(sd * ex, -hd - dz / 2, z0 + zt / 2), tu, 0.04, nF, dz / 2, UP, zt / 2, 0.01, plaster);
+      rbox(m, P(0, -hd - dz / 2, z0 + zt), tu, ex + 0.04, nF, dz / 2, UP, 0.05, 0.01, plaster);
+    }
+    for (const sd of [-1, 1]) rbox(m, P(sd * 0.98, -hd - 0.36, z0 + 1.12), tu, 0.07, nF, 0.3, UP, 1.06, 0.02, plaster); // a door leaf, open
+    // iron bars across the upper windows
+    for (const su of [-0.9, 0.9]) for (const bu of [-0.18, 0, 0.18]) rbox(m, P(su + bu, -hd - 0.07, z0 + K.h * 0.62 + 0.275), tu, 0.012, nF, 0.012, UP, 0.27, 0, iron);
+    // the demon tiles at the ridge's ends
+    const eu = hw + 0.45, zr = z0 + K.h + 1.5 + 0.12;
+    for (const sd of [-1, 1]) rbox(m, P(sd * (eu + 0.08), 0, zr + 0.12), tu, 0.06, tv, 0.22, UP, 0.26, 0.03, tileK);
+  }
   let camXY = [0, 0];
   function rice(m, o) {
     const dl = Math.hypot(o.d[0], o.d[1]) || 1, d = [o.d[0] / dl, o.d[1] / dl, 0], a = [-d[1], d[0], 0], k = o.col, kl = shade(k, 1.15), kd = shade(k, 0.8);
@@ -3144,6 +3183,23 @@
         const p1 = yd.world(o.u, o.v + 1);
         rice(m, { x: c[0], y: c[1], z: H.meshGroundAt(c[0], c[1]), d: [p1[0] - c[0], p1[1] - c[1]], len: o.along ? o.len : o.w, w: o.along ? o.w : o.len, h: o.h, col: lin(parseInt(String(o.color || '#6f9a3c').slice(1), 16)), gold: o.h > 0.75, seed: Math.round(o.u * 31 + o.v * 7) });
         count('rice');
+      }
+    }
+    // the kura in the yards near the camera (garden.js 'kura')
+    if (MB.garden && MB.garden.of && MB.doc) for (const b of MB.doc.list('buildings')) {
+      const fp = b.resolved && b.resolved.footprint;
+      if (!fp || Math.abs(fp[0][0] - x) > R + 60 || Math.abs(fp[0][1] - y) > R + 60) continue;
+      const G = MB.garden.of(b);
+      if (!G || !G.props) continue;
+      for (const p of G.props) {
+        if (p.t !== 'kura') continue;
+        const c = G.world(p.u, p.v);
+        if (Math.hypot(c[0] - x, c[1] - y) > R) continue;
+        const pu = G.world(p.u + 1, p.v), pv = G.world(p.u, p.v + 1), r = Math.max(p.w, p.d) / 2;
+        const tu = [pu[0] - c[0], pu[1] - c[1]], tv = [pv[0] - c[0], pv[1] - c[1]];
+        const z0 = Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, d]) => H.meshGroundAt(c[0] + tu[0] * a + tv[0] * d, c[1] + tu[1] * a + tv[1] * d))) - 0.05;
+        kura(m, { c, tu, tv, w: p.w, d: p.d, h: p.h, z0 });
+        count('kura');
       }
     }
     // the signals, stop signs and name blades at the street corners
