@@ -1982,6 +1982,37 @@
     }
   }
   // Bring the graded surface up to date. Returns the world box that changed (null = nothing).
+  // Terraced paddies (furniture.js farmyard, out.terraced: {poly, z}): the ground inside each
+  // paddy levelled to its z, then lowered to at most z within `dil` of it (the ground's mesh
+  // spacing and a half), so no triangle of the 3D ground pokes up through a terrace's water;
+  // view3d draws each terrace flat with a riser round it down to the ground. Writes the window
+  // X (G, W, s, ox, oy, c) within index range lim.
+  function terraceFarms() {
+    const F = MB.furniture, out = [];
+    if (!F || !F.yard) return out;
+    for (const b of D.list('buildings')) {
+      if (MB.buildings.character(MB.buildings.type(b.buildingType)) !== 'paddy') continue;
+      const y = F.yard(b);
+      if (y && y.terraced && y.terraced.length) out.push(y.terraced);
+    }
+    return out;
+  }
+  const terraceBox = (ts) => { let bb = null; for (const t of ts) { const q = G.bbox(t.poly, 0); bb = bb ? [Math.min(bb[0], q[0]), Math.min(bb[1], q[1]), Math.max(bb[2], q[2]), Math.max(bb[3], q[3])] : q; } return bb; };
+  function gradeTerraces(farms, X, lim, dil) {
+    const Gd = X.G, Wt = X.W;
+    const cells = (poly, pad, fn) => {
+      const bb = G.bbox(poly, pad);
+      const i0 = Math.max(lim[0], Math.ceil((bb[0] - X.ox) / X.c)), i1 = Math.min(lim[2], Math.floor((bb[2] - X.ox) / X.c));
+      const j0 = Math.max(lim[1], Math.ceil((bb[1] - X.oy) / X.c)), j1 = Math.min(lim[3], Math.floor((bb[3] - X.oy) / X.c));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const o = j * X.s + i;
+        if (Wt[o] >= 0.5) continue; // (a road or track's own ground)
+        fn(o, X.ox + i * X.c, X.oy + j * X.c);
+      }
+    };
+    for (const ts of farms) for (const t of ts) cells(t.poly, 0, (o, x, y) => { if (G.pointInPoly(t.poly, x, y)) Gd[o] = t.z - 0.12; });
+    for (const ts of farms) for (const t of ts) cells(t.poly, dil, (o, x, y) => { if (Gd[o] > t.z - 0.12 && (G.pointInPoly(t.poly, x, y) || MB.ref.ringDist(t.poly, x, y) < dil)) Gd[o] = t.z - 0.12; });
+  }
   Tn.regrade = function () {
     if (!Tn.exists()) {
       // (no ground to grade, but the profiles still follow the roads: where they run, how wide)
@@ -1998,11 +2029,14 @@
     }
     if (!grade.stale) return null;
     grade.stale = false;
-    const box = grade.all ? null : grade.dirty;
+    let box = grade.all ? null : grade.dirty;
     grade.all = false;
     grade.dirty = null;
     grade.profiles.clear(); // profiles() below re-enter regrade(), which is now a no-op
     const c = meta.sampleMeters, step = c * Tn.MESH_STEP;
+    // (a terraced farm reached at all is regraded whole: its terraces' levels read all of it)
+    const farms = terraceFarms();
+    if (box) for (const ts of farms) { const tb = terraceBox(ts); if (G.boxOverlap(tb, box)) box = [Math.min(box[0], tb[0]), Math.min(box[1], tb[1]), Math.max(box[2], tb[2]), Math.max(box[3], tb[3])]; }
     // regrade a padded region so corridors crossing its edge stay continuous
     const lim = box ? range(box, Math.ceil(60 / c)) : [0, 0, N - 1, N - 1];
     if (!lim) return null;
@@ -2056,7 +2090,8 @@
         }
       }
     }
-    if (detail()) regradeFine(limBox);
+    if (farms.length) gradeTerraces(farms, X, lim, 1.5 * step);
+    if (detail()) regradeFine(limBox, farms);
     else if (gtiles.size) gtiles.clear();
     grade.version++;
     const out = box ? limBox : Tn.extent();
@@ -2068,7 +2103,7 @@
   // and lot fronts it holds), and kept in gtiles where it differs from the painted ground.
   // Each pad's height comes from the ground with only the roads pressed in, so a building over a
   // tile edge gets the same pad in both tiles.
-  function regradeFine(limBox) {
+  function regradeFine(limBox, farms) {
     const step = FINE * Tn.MESH_STEP, TW = Tn.TILE, e = Tn.extent();
     const clip = [Math.max(limBox[0], e[0]), Math.max(limBox[1], e[1]), Math.min(limBox[2], e[2]), Math.min(limBox[3], e[3])];
     if (clip[0] > clip[2] || clip[1] > clip[3]) return;
@@ -2101,6 +2136,8 @@
       const fp = b.resolved && b.resolved.footprint;
       if (fp && fp.length >= 3) add(G.bbox(fp, 2 * step), b);
     }
+    const tfarms = (farms || []).map((ts) => [ts, G.bbox(terraceBox(ts), 2 * step)]);
+    for (const [, bb] of tfarms) add(bb, null);
     // tiles nothing reaches any more go back to the painted ground
     for (const k of [...gtiles.keys()]) {
       const [kx, ky] = keyTile(k);
@@ -2153,6 +2190,7 @@
           }
         }
       }
+      { const near = tfarms.filter(([, bb]) => G.boxOverlap(bb, wb)).map(([ts]) => ts); if (near.length) gradeTerraces(near, X, lim, 1.5 * step); }
       // keep the tile's own cells where they differ from the painted ground
       const t = new Float32Array(TS * TS);
       let differs = false;

@@ -1362,6 +1362,7 @@
     else {
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';
+      if (part.postColor) o.postColor = part.postColor; // (an open shelter's posts and frame: a rest hut's dark timber)
     }
   }
   B.sectionBase = function (design, sec, seen) {
@@ -2905,6 +2906,14 @@
     }
     return best;
   };
+  // the way down the painted ground at (x, y), [fx, fy], over 10 m each way; null where it is
+  // flatter than 2 in 100 (or there is no ground)
+  B.downhill = function (x, y) {
+    const Tn = MB.terrain;
+    if (!Tn || !Tn.exists || !Tn.exists()) return null;
+    const gx = (Tn.heightAt(x + 10, y) - Tn.heightAt(x - 10, y)) / 20, gy = (Tn.heightAt(x, y + 10) - Tn.heightAt(x, y - 10)) / 20, g = Math.hypot(gx, gy);
+    return g < 0.02 ? null : [-gx / g, -gy / g];
+  };
   // face: [fx, fy], the way the front must face (else the nearest street's, or an arch's spot)
   B.freeLot = function (design, x, y, face) {
     design = B.flatDesign(design);
@@ -2935,6 +2944,10 @@
     // whatever stands furthest out in front (a shrine's torii) at the path's end (placed below)
     const head = !face && design.pathEnd ? B.pathEndSpot(x, y) : null;
     if (head) [fx, fy] = [head.fx, head.fy];
+    // a design that looks out over a view (design.overlook: the rice terraces viewpoint) faces
+    // downhill on a slope
+    const down = !face && !head && design.overlook ? B.downhill(x, y) : null;
+    if (down) [fx, fy] = down;
     if (face) [fx, fy] = face;
     // the lot: the outline plus 2 m round it, its setback in front (the building is set back by it
     // on its lot), and the room a design asks for beside and behind it for its yard (yardRoom:

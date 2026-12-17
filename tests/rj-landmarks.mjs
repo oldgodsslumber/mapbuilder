@@ -1,7 +1,7 @@
 // Rural Japan landmarks (RURAL_JAPAN_PACKS_PLAN.md phase 7, js/landmark-designs.js): a castle keep
 // on its stone base, a village shrine up stone steps, a gassho house, a hot-water field
 // ('yubatake'), a fire-watch ladder ('fire-ladder') and brigade shed, a wooden country station, a
-// breakwater lighthouse. Every map has them; each stands at its planned height; the 3D view builds
+// breakwater lighthouse, a rice terraces viewpoint (an open rest hut). Every map has them; each stands at its planned height; the 3D view builds
 // them, steam over the hot-water field; nothing clashes; an older map picks them up (99 -> 100).
 import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
 import { boot } from './harness.mjs';
@@ -14,7 +14,7 @@ await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 
 const IDS = await W(() => MB.defaults.ruralJapanLandmarks);
-check('seven rural Japan landmark designs', IDS.length === 7, IDS);
+check('eight rural Japan landmark designs', IDS.length === 8, IDS);
 const placed = await W((IDS) => {
   const w = MB.doc.newWorld('landmarks');
   MB.doc.load(w);
@@ -51,9 +51,9 @@ console.log(JSON.stringify(placed.list.map(({ at, fd, dogs, torii, kura, pond, .
 check('every map has them', placed.missing.length === 0, placed.missing);
 const H = Object.fromEntries(placed.list.map((x) => [x.id, x.h]));
 // heights from the plan (each design's comment): within a few metres
-const WANT = { 'd-rj-castle-keep': [18, 22], 'd-rj-village-shrine': [5, 7], 'd-rj-gassho-house': [3, 5], 'd-rj-yubatake': [1, 3], 'd-rj-fire-lookout': [11, 13], 'd-rj-wood-station': [3, 5], 'd-rj-breakwater-light': [13, 16] };
+const WANT = { 'd-rj-castle-keep': [18, 22], 'd-rj-village-shrine': [5, 7], 'd-rj-gassho-house': [3, 5], 'd-rj-yubatake': [1, 3], 'd-rj-fire-lookout': [11, 13], 'd-rj-wood-station': [3, 5], 'd-rj-breakwater-light': [13, 16], 'd-rj-terrace-view': [3, 5] };
 const off = Object.entries(WANT).filter(([id, [a, b]]) => !(H[id] >= a && H[id] <= b));
-check('each stands at its planned height', placed.list.length === 7 && off.length === 0, off.map(([id, r]) => [id, H[id], r]));
+check('each stands at its planned height', placed.list.length === 8 && off.length === 0, off.map(([id, r]) => [id, H[id], r]));
 {
   const sh = placed.list.find((x) => x.id === 'd-rj-village-shrine'), end = [-402, 286], dn = [-2 / Math.hypot(2, 46), -46 / Math.hypot(2, 46)];
   const gap = sh && sh.torii ? Math.hypot(sh.torii[0] - end[0], sh.torii[1] - end[1]) : null, facing = sh ? sh.fd[0] * dn[0] + sh.fd[1] * dn[1] : 0;
@@ -72,7 +72,7 @@ const shrine = placed.list.find((x) => x.id === 'd-rj-village-shrine');
 check('the shrine has a guardian dog either side of the head of its steps', shrine && shrine.dogs.length === 2, shrine && shrine.dogs);
 const gassho = placed.list.find((x) => x.id === 'd-rj-gassho-house');
 check('the gassho house keeps a kura and a fire pond in its yard', gassho && gassho.kura && gassho.pond, gassho && [gassho.kura, gassho.pond]);
-check('an older map picks up the new landmark designs', mig.n === 7 && mig.version >= 100, mig);
+check('an older map picks up the new landmark designs', mig.n === 8 && mig.version >= 100, mig);
 
 await W(() => MB.view3d.setMode('full'));
 await settle();

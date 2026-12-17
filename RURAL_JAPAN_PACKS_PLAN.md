@@ -927,6 +927,20 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
 - **Deferred to later phases:** `biome.channels` and paddy water channels, `hinomi` + `fire-shed`,
   the small tractor, park layouts `shrine` and `graves`, terraced
   paddies (1b).
+- Terraced paddies (phase 1b, built 2026-12-17, no save version: a farm behaviour): a paddy
+  farm's rice block on painted ground sloping 4 in 100 or more (furniture.js `TERRACE_SLOPE`) is
+  cut into strips along the contour (the block's steeper axis), each deep enough for a riser of
+  about 1.1 m (5.5-16 m) and 24 m long, each level at the painted ground's mean over it
+  (`field.z`, listed in `yard.terraced` with its world outline; its rice rows and drying racks
+  carry `z`). terrain.js `gradeTerraces` (both the base pass and the 2 m detail pass) sets the
+  ground inside each terrace to its level and lowers it to that level within a mesh step and a
+  half round it, so no triangle of the ground pokes through; a terraced farm reached by any regrade
+  is regraded whole. view3d.js `terracePaddy` draws each terrace as a flat sheet, a grass levee
+  rim round it, and a riser on every side where the ground falls away (an earth bank, or a
+  fieldstone wall on one farm in three). Test tests/rj-terraces.mjs (hill farms terrace, flat ones
+  don't; strips narrow, risers at most 2.2 m; ground never above a terrace; risers drawn; clash
+  audit); shots `rj-terraces-*`. Not done: curved terraces following the contour exactly (they
+  are straight strips on the lot's axes), terraces on non-paddy crops.
 
 **Phase 2, Castle & Post Towns (save 94, 2026-12-17).** `rj-oldtown`, filed Japan > Nationwide.
 - Types (20 own + 10 recycled): `rjo-samurai-house`, `rjo-merchant-villa`, `rjo-machiya-house`,
@@ -1178,7 +1192,11 @@ placed, planned heights, steam over the hot-water field, clash audit, 99 -> 100)
   `tetrapodsGeo`), a bank of four-legged blocks piled along the part, a ground row and a row in
   its gaps on top; the breakwater design has a 4 m bank down each side. Shot
   `landmark-rj-breakwater-tetrapods`.
-- **Not done:** the rice terraces viewpoint.
+- Rice terraces viewpoint (2026-12-17, save 106): design `d-rj-terrace-view`, an open rest hut
+  (structure `shelter`, hip roof, dark timber posts from the new part field `postColor`, benches
+  along the back facing out) and a stone lantern. Design field `overlook`: `B.freeLot` turns it to
+  face downhill on painted ground steeper than 2 in 100 (`B.downhill`). Migration 105 adds it to
+  older maps. Shot `rj-terraces-viewpoint` (tests/rj-terraces.mjs).
 
 **Phase 8, Better GFX, first part (save 101, 2026-12-17).** Test tests/rj-close.mjs; shots
 `gfx-rj-*`.

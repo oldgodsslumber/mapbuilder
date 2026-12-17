@@ -364,6 +364,29 @@
     if (su > 0) for (let u = u0 + su; u < u1 - 0.3; u += su) geo.quad(Pt(u - h, v0), Pt(u + h, v0), Pt(u + h, v1), Pt(u - h, v1), k);
     if (sv > 0) for (let v = v0 + sv; v < v1 - 0.3; v += sv) geo.quad(Pt(u0, v - h), Pt(u1, v - h), Pt(u1, v + h), Pt(u0, v + h), k);
   }
+  // A terraced paddy (furniture.js farmyard, field.z; terrain.js gradeTerraces keeps the ground
+  // at or under it): a flat sheet of water or crop at its level, a grass levee round its rim, and
+  // on each side where the ground falls away a riser down to it, an earth bank or (stone) a
+  // fieldstone wall. V3.terraceRisers counts them (the tests).
+  function terracePaddy(pave, solid, y, f, angV, k, stone) {
+    const z = f.z, P = (pu, pv) => { const q = y.world(pu, pv); return w3(q[0], q[1], z + 0.055); };
+    pave.quad(P(f.u0, f.v0), P(f.u1, f.v0), P(f.u1, f.v1), P(f.u0, f.v1), k);
+    const wallK = col(stone ? 0x8a857a : 0x6a6a44), rimK = col(0x6f8f4a);
+    for (const [au, av, bu, bv, nu, nv] of [[f.u0, f.v0, f.u1, f.v0, 0, -1], [f.u1, f.v0, f.u1, f.v1, 1, 0], [f.u1, f.v1, f.u0, f.v1, 0, 1], [f.u0, f.v1, f.u0, f.v0, -1, 0]]) {
+      const L = Math.hypot(bu - au, bv - av), alongU = nv !== 0, off = 0.25;
+      let lo = Infinity;
+      for (let t = 0; t <= 1.001; t += 0.25) { const q = y.world(au + (bu - au) * t + nu * 0.9, av + (bv - av) * t + nv * 0.9); lo = Math.min(lo, meshGroundAt(q[0], q[1])); }
+      const c = y.world((au + bu) / 2 + nu * off, (av + bv) / 2 + nv * off), hx = alongU ? L / 2 + 0.5 : 0.25, hz = alongU ? 0.25 : L / 2 + 0.5;
+      if (lo < z - 0.03) {
+        const bot = lo - 0.15;
+        solid.box(c[0], (bot + z + 0.06) / 2, -c[1], hx, (z + 0.06 - bot) / 2, hz, angV, wallK);
+        terraceStats.risers++;
+      }
+      solid.box(c[0], z + 0.14, -c[1], hx, 0.08, hz, angV, rimK);
+    }
+  }
+  const terraceStats = { risers: 0 };
+  V3.terraceRisers = () => terraceStats.risers;
   function frameSheet(geo, world, u0, u1, v0, v1, k, lift) {
     const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nv = Math.max(1, Math.ceil((v1 - v0) / 3));
     const Pt = (pu, pv) => {
@@ -6082,7 +6105,7 @@
   // looking out the front), 'facing-back' (the other way), 'back-to-back' (down the middle, looking out both long sides),
   // 'facing-in' (along both long sides), or 'none'.
   function shelterGeo(geo, r, fp, z0, roofCol) {
-    const F = frameOf(fp), H = r.height, L = F.L, W = F.W, ang = F.ang, k = SHELTER.post;
+    const F = frameOf(fp), H = r.height, L = F.L, W = F.W, ang = F.ang, k = r.postColor ? col(r.postColor) : SHELTER.post;
     const box = (a, b, z, ha, hz, hb, kk) => { const p = frAt(F, a, b); geo.box(p[0], z, -p[1], ha, hz, hb, ang, kk); };
     box(0, 0, z0 - 1.5, L + 0.2, 1.52, W + 0.2, SHELTER.pad); // deep enough to meet sloping ground
     // posts every ~3.2 m down both long sides (and across the ends when deep)
@@ -13399,7 +13422,10 @@
       const sheet = (u0, u1, v0, v1, k, lift) => frameSheet(pave, y.world, u0, u1, v0, v1, k, lift);
       // a farm's ground (furniture.js farmyard): ploughed earth, vine rows, mulch, hay, gravel; the
       // mown grass between orchard rows is left to the ground itself
-      for (const f of y.fields || []) if (f.k !== 'grass') sheet(f.u0, f.u1, f.v0, f.v1, col(Fu.FIELD[f.k]), f.k === 'vine' || f.k === 'mulch' || f.k === 'stubble' ? 0.062 : 0.055);
+      for (const f of y.fields || []) {
+        if (f.z != null) { terracePaddy(pave, solid, y, f, angV, col(Fu.FIELD[f.k]), B.hash('tanada|' + b.id) % 3 === 0); continue; }
+        if (f.k !== 'grass') sheet(f.u0, f.u1, f.v0, f.v1, col(Fu.FIELD[f.k]), f.k === 'vine' || f.k === 'mulch' || f.k === 'stubble' ? 0.062 : 0.055);
+      }
       sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
       if (y.lane) sheet(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1, asphalt, 0.07);
       if (y.back) sheet(y.back.u0, y.back.u1, y.back.v0, y.back.v1, apronK, 0.07);

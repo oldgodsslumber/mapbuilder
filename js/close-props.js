@@ -3229,7 +3229,7 @@
         const c = yd.world(o.u, o.v);
         if (Math.hypot(c[0] - x, c[1] - y) > R) continue;
         const p1 = yd.world(o.u, o.v + 1);
-        rice(m, { x: c[0], y: c[1], z: H.meshGroundAt(c[0], c[1]), d: [p1[0] - c[0], p1[1] - c[1]], len: o.along ? o.len : o.w, w: o.along ? o.w : o.len, h: o.h, col: lin(parseInt(String(o.color || '#6f9a3c').slice(1), 16)), gold: o.h > 0.75, seed: Math.round(o.u * 31 + o.v * 7) });
+        rice(m, { x: c[0], y: c[1], z: o.z != null ? o.z : H.meshGroundAt(c[0], c[1]), d: [p1[0] - c[0], p1[1] - c[1]], len: o.along ? o.len : o.w, w: o.along ? o.w : o.len, h: o.h, col: lin(parseInt(String(o.color || '#6f9a3c').slice(1), 16)), gold: o.h > 0.75, seed: Math.round(o.u * 31 + o.v * 7) });
         count('rice');
       }
     }

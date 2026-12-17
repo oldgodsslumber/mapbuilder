@@ -592,6 +592,17 @@
       footprint: rect(-14, -8, 14, 8), frontSide: 0, floors: 1, floorHeight: 1.6, roof: 'flat', setback: 4,
       structure: 'yubatake', wallMaterial: 'stone', wallColor: '#9a948a', facadeRules: [],
     }),
+    // A rice terraces viewpoint: an open rest hut (azumaya) of dark timber under a hip roof, benches
+    // along its back facing out, a stone lantern beside it, true size. design.overlook:
+    // placed on a slope it faces downhill (B.freeLot), out over the terraces below.
+    Object.assign({}, base, {
+      id: 'd-rj-terrace-view', name: 'Rice terraces viewpoint', buildingType: 'landmark',
+      footprint: rect(-3, -2, 3, 2), frontSide: 0, floors: 1, floorHeight: 2.5, roof: 'hip', structure: 'shelter', benches: 'facing', postColor: '#5a4632', setback: 2, overlook: true,
+      wallColor: '#5a4632', roofColor: '#4a4e54', facadeRules: [],
+      sections: [
+        { id: 'ds-rj-tv-lantern', name: 'Stone lantern', on: '', footprint: rect(-4.9, -1.2, -4.2, -0.5), floors: 1, floorHeight: 1.8, roof: 'flat', structure: 'stone-lantern', wallMaterial: 'stone', wallColor: '#9a968c', facadeRules: [] },
+      ],
+    }),
     // A fire-watch ladder and the fire brigade's shed: a 12 m steel ladder tower with its bell under a
     // little hat (a new part structure, 'fire-ladder'), the shed beside it with its shutter, true size.
     Object.assign({}, base, {
@@ -627,7 +638,7 @@
     }),
   ];
   MB.defaults.okinawaLandmarks = ['d-oki-castle-hall', 'd-oki-arch-gate', 'd-oki-lighthouse', 'd-oki-market-hall', 'd-oki-ferris-wheel'];
-  MB.defaults.ruralJapanLandmarks = ['d-rj-castle-keep', 'd-rj-village-shrine', 'd-rj-gassho-house', 'd-rj-yubatake', 'd-rj-fire-lookout', 'd-rj-wood-station', 'd-rj-breakwater-light'];
+  MB.defaults.ruralJapanLandmarks = ['d-rj-castle-keep', 'd-rj-village-shrine', 'd-rj-gassho-house', 'd-rj-yubatake', 'd-rj-fire-lookout', 'd-rj-wood-station', 'd-rj-breakwater-light', 'd-rj-terrace-view'];
   MB.defaults.westLandmarks = ['d-la-observatory', 'd-sf-ferry-terminal', 'd-sd-bell-tower', 'd-lv-resort-casino', 'd-hnl-harbor-tower'];
   MB.defaults.tokyoLandmarks = ['d-tky-lattice-tower', 'd-tky-temple-gate', 'd-tky-forest-shrine', 'd-tky-brick-station', 'd-tky-castle-moat', 'd-tky-twin-towers'];
   // the landmark designs every map starts with (the others come with their packs' maps)

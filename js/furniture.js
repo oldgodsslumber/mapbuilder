@@ -695,6 +695,7 @@
     // a Japanese rice farm (rural Japan): paddies to the edge, a vegetable plot by the house
     paddy: { front: [['rice', 1]], rest: [['rice', 8], ['pumpkins', 0.5]] },
   };
+  const TERRACE_SLOPE = 0.04; // (a rice block this steep or more is terraced: farmyard)
   function farmyard(out, b, lot, be, le, lu0, lu1, laneLo, rng, any, prop) {
     const kind = out.kind, world = out.world;
     // (a rural Japan pack's farms: paddies, or persimmons in the orchard; kei trucks, no hay wagons)
@@ -816,14 +817,34 @@
       const c = b.crop;
       if (c === 'rice') {
         // paddies about 16 m by 22 m, each a level sheet of water or crop between grass levees
-        // 1.2 m wide (the ground itself shows through between them)
-        const nu = Math.max(1, Math.round((b.u1 - b.u0) / 16)), nv = Math.max(1, Math.round((b.v1 - b.v0) / 22));
+        // 1.2 m wide (the ground itself shows through between them). On a slope (TERRACE_SLOPE or
+        // more across the block, on the painted ground) they are terraced (tanada): narrow strips
+        // along the contour, each deep enough for a riser of about a metre, each level at the
+        // painted ground's mean over it (field.z; terrain.js levels it, view3d draws its riser)
+        const Tn = MB.terrain, hp = (pu, pv) => { const q = world(pu, pv); return Tn.heightAt(q[0], q[1]); };
+        let gu = 0, gv = 0;
+        if (Tn && Tn.exists && Tn.exists()) {
+          gu = (hp(b.u1, b.v0) + hp(b.u1, b.v1) - hp(b.u0, b.v0) - hp(b.u0, b.v1)) / 2 / Math.max(1, b.u1 - b.u0);
+          gv = (hp(b.u0, b.v1) + hp(b.u1, b.v1) - hp(b.u0, b.v0) - hp(b.u1, b.v0)) / 2 / Math.max(1, b.v1 - b.v0);
+        }
+        const terr = Math.hypot(gu, gv) >= TERRACE_SLOPE, acrossU = Math.abs(gu) >= Math.abs(gv), g1 = Math.max(Math.abs(gu), Math.abs(gv));
+        const step = U.clamp(1.1 / Math.max(g1, 0.01), 5.5, 16), run = 24;
+        const nu = Math.max(1, Math.round((b.u1 - b.u0) / (terr ? (acrossU ? step : run) : 16))), nv = Math.max(1, Math.round((b.v1 - b.v0) / (terr ? (acrossU ? run : step) : 22)));
         const pu = (b.u1 - b.u0) / nu, pv = (b.v1 - b.v0) / nv;
+        if (terr) out.terraced = out.terraced || [];
         for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
           const u0 = b.u0 + i * pu + 0.6, u1 = b.u0 + (i + 1) * pu - 0.6, v0 = b.v0 + j * pv + 0.6, v1 = b.v0 + (j + 1) * pv - 0.6;
           if (![[u0, v0], [u1, v0], [u1, v1], [u0, v1]].every(([a, d]) => ok(a, d, 2))) continue;
           const st = season === 'cut' && rng() < 0.2 ? 'gold' : season;
-          fields.push({ u0, u1, v0, v1, k: st === 'flooded' ? 'paddywater' : st === 'gold' ? 'ricegold' : st === 'cut' ? 'ricestubble' : 'paddywater' });
+          let fz = null;
+          if (terr) {
+            let sum = 0;
+            for (const a of [0.1, 0.5, 0.9]) for (const d of [0.1, 0.5, 0.9]) sum += hp(u0 + (u1 - u0) * a, v0 + (v1 - v0) * d);
+            fz = Math.round((sum / 9) * 100) / 100;
+            out.terraced.push({ u0, u1, v0, v1, z: fz, poly: [world(u0, v0), world(u1, v0), world(u1, v1), world(u0, v1)] });
+          }
+          const np = out.props.length;
+          fields.push(Object.assign({ u0, u1, v0, v1, k: st === 'flooded' ? 'paddywater' : st === 'gold' ? 'ricegold' : st === 'cut' ? 'ricestubble' : 'paddywater' }, fz != null ? { z: fz } : {}));
           if (st === 'green' || st === 'gold' || st === 'flooded') {
             // rows of rice hills 0.6 m apart: ankle high in the water, knee high green, ripe gold
             const h = st === 'flooded' ? 0.16 : st === 'green' ? 0.55 + rng() * 0.15 : 0.8 + rng() * 0.1;
@@ -832,8 +853,9 @@
             for (let cu = u0 + pitch / 2; cu < u1 - 0.1; cu += pitch) prop('ricerow', cu, (v0 + v1) / 2, true, v1 - v0 - 0.3, st === 'flooded' ? 0.14 : pitch * 0.92, h, k);
           } else {
             // cut: the sheaves hung on a drying rack (hazekake) of poles down the paddy
-            if (rng() < 0.6 && v1 - v0 > 8) prop('hazekake', (u0 + u1) / 2 + (rng() - 0.5) * (u1 - u0 - 3), (v0 + v1) / 2, true, Math.min(12, v1 - v0 - 3), 0.5, 1.7, '#c8b060');
+            if (rng() < 0.6 && v1 - v0 > 8 && u1 - u0 > 4) prop('hazekake', (u0 + u1) / 2 + (rng() - 0.5) * (u1 - u0 - 3), (v0 + v1) / 2, true, Math.min(12, v1 - v0 - 3), 0.5, 1.7, '#c8b060');
           }
+          if (fz != null) for (let q = np; q < out.props.length; q++) out.props[q].z = fz; // (on the terrace's level, not the ground under it)
         }
       } else if (c === 'persimmons') {
         // a Japanese orchard: persimmons 5 m apart on bare ground under the trees, grass between rows

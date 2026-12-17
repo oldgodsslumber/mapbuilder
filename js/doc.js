@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 105;
+  const VERSION = 106;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,10 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 105 -> 106: the rice terraces viewpoint (a rural Japan landmark design, d-rj-terrace-view)
+    105(w) {
+      if (Array.isArray(w.designs) && !w.designs.some((y) => y.id === 'd-rj-terrace-view')) { const x = everyMapLandmarks().find((y) => y.id === 'd-rj-terrace-view'); if (x) w.designs.push(x); }
     },
     // 104 -> 105: the Regional Roadside Town's batting centre (rjr-batting: a hall on its car park,
     // a tall net cage behind)
