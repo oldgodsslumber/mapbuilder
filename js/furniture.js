@@ -598,7 +598,7 @@
   //   out.fields: [{u0, u1, v0, v1, k}] ground strips (k: FIELD), drawn under everything else
   //   out.crops: [{u, v, species, scale}] trees and bushes in rows (treegen.js draws them as trees)
   //   props: pumpkins, bins of apples, straw and round bales, a hay wagon, greenhouses, potted shrubs
-  const FIELD = { dirt: '#7a6248', vine: '#5d7a3a', mulch: '#5a4632', hay: '#99955a', stubble: '#85804a', grass: '#6f8f4a', gravel: '#a39d8e', track: '#8a7558', straw: '#c2b27a' };
+  const FIELD = { paddywater: '#5f7a78', ricegreen: '#6f9440', ricegold: '#b8a250', ricestubble: '#9a8a5a', dirt: '#7a6248', vine: '#5d7a3a', mulch: '#5a4632', hay: '#99955a', stubble: '#85804a', grass: '#6f8f4a', gravel: '#a39d8e', track: '#8a7558', straw: '#c2b27a' };
   F.FIELD = FIELD;
   // What a farm grows in its fields, by kind: the field nearest the stand, then the rest by weight.
   // (A pick-your-own orchard often has its pumpkin patch by the stand; a pumpkin farm grows corn
@@ -615,9 +615,14 @@
     duderanch: { front: [['pasture', 1]], rest: [['pasture', 4], ['hay', 1]] },
     // an Okinawa village's cane farm (OKINAWA_PACKS_PLAN.md phase 4): sugarcane to the edge
     canefield: { front: [['cane', 1]], rest: [['cane', 1]] },
+    // a Japanese rice farm (rural Japan): paddies to the edge, a vegetable plot by the house
+    paddy: { front: [['rice', 1]], rest: [['rice', 8], ['pumpkins', 0.5]] },
   };
   function farmyard(out, b, lot, be, le, lu0, lu1, laneLo, rng, any, prop) {
     const kind = out.kind, world = out.world;
+    // (a rural Japan pack's farms: paddies, or persimmons in the orchard; kei trucks, no hay wagons)
+    const jpFarm = kind === 'paddy' || /^rj-/.test((b.resolved && b.resolved.biome) || '');
+    out.jp = jpFarm;
     // the farmhouse and barn (buildings.js farmstead) stand to one side: the gateway and the farm
     // lane go on the other
     const fs = (b.resolved && b.resolved.farmstead) || null;
@@ -638,6 +643,7 @@
     if (depth >= 8) for (let s0 = cu0 + 0.8; s0 + 2.7 <= cu1 - 0.8; s0 += 2.8) {
       const c = s0 + 1.35;
       if (c > out.gate.u0 - 1.6 && c < out.gate.u1 + 1.6) continue;
+      if (jpFarm) { if (rng() < 0.1) prop('pickup', c, depth - 2.6, true, 3.4, 1.48, 1.75, '#ecebe6'); continue; } // (a Japanese farm sells nothing at the gate: a kei truck at most)
       if (rng() < 0.55) prop(rng() < 0.3 ? 'pickup' : 'car', c, depth - 3.2 - rng() * 0.6, true, rng() < 0.3 ? 5.6 : 4.6, 1.9, 1.55, any(['#d8d8d4', '#2a2c30', '#8e9296', '#6b1f1f', '#2f4566', '#b8b2a4', '#3f4a3e']));
     }
     // the farm's sign by the gateway: a board on two posts, facing the road
@@ -722,12 +728,41 @@
     // the field nearest the stand first
     const sc = (be.u0 + be.u1) / 2;
     blocks.sort((p, q) => Math.hypot((p.u0 + p.u1) / 2 - sc, p.v0 - be.v0) - Math.hypot((q.u0 + q.u1) / 2 - sc, q.v0 - be.v0));
-    const plan = CROPS[kind] || CROPS.orchard;
+    const plan = jpFarm && kind === 'orchard' ? { front: [['persimmons', 1]], rest: [['persimmons', 1]] } : CROPS[kind] || CROPS.orchard;
     out.blocks = blocks.map((b, i) => Object.assign(b, { crop: i === 0 ? pickW(plan.front) : i === 1 && plan.second ? plan.second : pickW(plan.rest) }));
     const PUMPKINS = ['#e07a1f', '#e8862a', '#d96d14', '#e8862a', '#c96512', '#efe6d0'];
+    // a rice farm's season, one for the whole farm: just planted in water, green, ripe gold, or cut
+    // with the sheaves hung to dry on racks
+    const season = kind === 'paddy' ? pickW([['flooded', 2], ['green', 4.5], ['gold', 2], ['cut', 1.5]]) : null;
+    out.season = season;
     for (const b of blocks) {
       const c = b.crop;
-      if (c === 'apples') {
+      if (c === 'rice') {
+        // paddies about 16 m by 22 m, each a level sheet of water or crop between grass levees
+        // 1.2 m wide (the ground itself shows through between them)
+        const nu = Math.max(1, Math.round((b.u1 - b.u0) / 16)), nv = Math.max(1, Math.round((b.v1 - b.v0) / 22));
+        const pu = (b.u1 - b.u0) / nu, pv = (b.v1 - b.v0) / nv;
+        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+          const u0 = b.u0 + i * pu + 0.6, u1 = b.u0 + (i + 1) * pu - 0.6, v0 = b.v0 + j * pv + 0.6, v1 = b.v0 + (j + 1) * pv - 0.6;
+          if (![[u0, v0], [u1, v0], [u1, v1], [u0, v1]].every(([a, d]) => ok(a, d, 2))) continue;
+          const st = season === 'cut' && rng() < 0.2 ? 'gold' : season;
+          fields.push({ u0, u1, v0, v1, k: st === 'flooded' ? 'paddywater' : st === 'gold' ? 'ricegold' : st === 'cut' ? 'ricestubble' : 'paddywater' });
+          if (st === 'green' || st === 'gold' || st === 'flooded') {
+            // rows of rice hills 0.6 m apart: ankle high in the water, knee high green, ripe gold
+            const h = st === 'flooded' ? 0.16 : st === 'green' ? 0.55 + rng() * 0.15 : 0.8 + rng() * 0.1;
+            const k = st === 'gold' ? (rng() < 0.85 ? '#c2a64a' : '#b09444') : st === 'green' ? (rng() < 0.8 ? '#6f9a3c' : '#7fa448') : '#8aa84a';
+            const pitch = st === 'flooded' ? 0.9 : 0.6;
+            for (let cu = u0 + pitch / 2; cu < u1 - 0.1; cu += pitch) prop('ricerow', cu, (v0 + v1) / 2, true, v1 - v0 - 0.3, st === 'flooded' ? 0.14 : pitch * 0.92, h, k);
+          } else {
+            // cut: the sheaves hung on a drying rack (hazekake) of poles down the paddy
+            if (rng() < 0.6 && v1 - v0 > 8) prop('hazekake', (u0 + u1) / 2 + (rng() - 0.5) * (u1 - u0 - 3), (v0 + v1) / 2, true, Math.min(12, v1 - v0 - 3), 0.5, 1.7, '#c8b060');
+          }
+        }
+      } else if (c === 'persimmons') {
+        // a Japanese orchard: persimmons 5 m apart on bare ground under the trees, grass between rows
+        fields.push(...strips(b, 5, 2, 'dirt'));
+        rows(b, 5, 4.5, 3, (pu, pv) => crop(pu + (rng() - 0.5) * 0.3, pv + (rng() - 0.5) * 0.3, 'persimmon', 0.7 + rng() * 0.3));
+      } else if (c === 'apples') {
         // apple trees 6 m apart across, 4.5 m along the rows
         fields.push(...strips(b, 6, 2.2, 'grass'));
         rows(b, 6, 4.5, 3.2, (pu, pv) => crop(pu + (rng() - 0.5) * 0.3, pv + (rng() - 0.5) * 0.3, 'apple', 0.8 + rng() * 0.35));
@@ -812,7 +847,7 @@
         const pv = vEnd - 1.2 - rng() * 2.5;
         if (ok(pu, pv, 2) && rng() < 0.6) crop(pu, pv, any(['narrowleaf-cottonwood', 'willow', 'willow', 'quaking-aspen']), 0.9 + rng() * 0.4);
       }
-    } else if (big) {
+    } else if (big && !jpFarm) {
       for (let pu = uA + 2 + rng() * 4; pu < uB - 2; pu += 6 + rng() * 5) {
         const pv = vEnd - 1.2 - rng() * 1.5;
         if (ok(pu, pv, 2)) crop(pu, pv, any(['maple', 'oak', 'maple', 'birch', 'oak']), 0.9 + rng() * 0.4);
@@ -829,12 +864,14 @@
       const yu0 = Math.min(fs.u0, du - 1.7) - 3, yu1 = Math.max(fs.u1, du + 1.7) + 3;
       if (yv1 - hs.v1 > 4) fields.push({ u0: yu0, u1: yu1, v0: hs.v1 + 1.5, v1: yv1, k: 'gravel' });
       // a pickup by the house, a hay wagon in the barnyard, big old maples shading the house
-      prop('pickup', du, hs.v0 + 2 + rng() * 3, true, 5.6, 1.9, 1.85, any(['#6b1f1f', '#2f4566', '#d8d8d4', '#3f4a3e', '#8e9296']));
-      if (bn) prop('wagon', (yu0 + yu1) / 2 + (rng() - 0.5) * 4, (hs.v1 + bn.v0) / 2, false, 5.2, 2.2, 1.2, '#7a5a3a');
+      // (a Japanese farm: a white kei truck, persimmons by the house, no hay wagon)
+      if (jpFarm) prop('pickup', du, hs.v0 + 2 + rng() * 3, true, 3.4, 1.48, 1.75, any(['#ecebe6', '#ecebe6', '#d8d8d4', '#9aa0a4']));
+      else prop('pickup', du, hs.v0 + 2 + rng() * 3, true, 5.6, 1.9, 1.85, any(['#6b1f1f', '#2f4566', '#d8d8d4', '#3f4a3e', '#8e9296']));
+      if (bn && !jpFarm) prop('wagon', (yu0 + yu1) / 2 + (rng() - 0.5) * 4, (hs.v1 + bn.v0) / 2, false, 5.2, 2.2, 1.2, '#7a5a3a');
       for (const [pu, pv] of [[fs.side > 0 ? hs.u1 + 4 : hs.u0 - 4, hs.v0 - 2], [(hs.u0 + hs.u1) / 2 + (rng() - 0.5) * 4, hs.v0 - 5]]) {
-        if (inLot(pu, pv) && pv > 1.5 && rng() < 0.85) crop(pu, pv, any(west ? ['narrowleaf-cottonwood', 'quaking-aspen', 'blue-spruce'] : ['maple', 'maple', 'oak', 'elm']), 1.15 + rng() * 0.35);
+        if (inLot(pu, pv) && pv > 1.5 && rng() < 0.85) crop(pu, pv, any(jpFarm ? ['persimmon', 'persimmon', 'japanese-red-pine', 'konara-oak'] : west ? ['narrowleaf-cottonwood', 'quaking-aspen', 'blue-spruce'] : ['maple', 'maple', 'oak', 'elm']), jpFarm ? 0.9 + rng() * 0.25 : 1.15 + rng() * 0.35);
       }
-      if (kind === 'haybarn' || kind === 'treefarm' || kind === 'canefield') {
+      if (kind === 'haybarn' || kind === 'treefarm' || kind === 'canefield' || jpFarm) {
         // (the barn is the building by the road: bales stacked beside it)
       } else if (bn) for (let i = 0; i < 3; i++) {
         const pu = fs.side > 0 ? bn.u1 + 2 : bn.u0 - 2, pv = bn.v0 + 3 + i * 1.7;
@@ -861,7 +898,7 @@
     if (kind === 'berries') byStand('bin', 1 + Math.floor(rng() * 2), 1.0, 0.8, 0.6, '#3a4a8a');
     // a hay wagon (rides out to the fields) or a row of bales by a barn
     const wu = laneLo ? be.u1 + 5 : be.u0 - 5;
-    if (kind !== 'nursery' && ok(wu, be.v0 + 3, 1)) prop('wagon', wu, be.v0 + 3, true, 5.2, 2.2, 1.2, '#7a5a3a');
+    if (kind !== 'nursery' && !jpFarm && ok(wu, be.v0 + 3, 1)) prop('wagon', wu, be.v0 + 3, true, 5.2, 2.2, 1.2, '#7a5a3a');
     if (kind === 'haybarn') {
       const ru = laneLo ? be.u1 + 2.2 : be.u0 - 2.2;
       for (let i = 0; i < 4; i++) if (ok(ru, be.v1 + 1.5 + i * 1.7, 0.5)) prop('bale', ru, be.v1 + 1.5 + i * 1.7, true, 1.2, 1.5, 1.5, rng() < 0.3 ? '#e8e6de' : '#c9b273');
@@ -1019,6 +1056,7 @@
         const m = points[Math.floor((points.length - 1) / 2)], n = points[Math.floor((points.length - 1) / 2) + 1] || m;
         return y.local([(m[0] + n[0]) / 2, (m[1] + n[1]) / 2])[1] < 2 ? 'split-rail' : 'stone-wall';
       };
+      if (y && y.jp) continue; // (a Japanese farm stands open to the road)
       if (y) y.fences.forEach((points, i) => {
         const style = y.farm ? farmStyle(points) : y.boat ? 'privacy' : 'chain-link';
         out.push({ id: 'yard-' + b.id + '-' + i, points, style, height: style === 'buck-and-rail' ? 1.15 : style === 'split-rail' ? 1.1 : style === 'stone-wall' ? 0.9 : y.boat ? 1.8 : 2.4, yard: true });

@@ -17,7 +17,7 @@
       // base (shikkui and koshi-ita), and dark cedar boarding all over (shitami-ita, yakisugi)
       'jp-plaster-timber', 'jp-cedar-board'],
     roofTypes: ['gable', 'hip', 'flat', 'mansard', 'gambrel', 'shed', 'cross-gable', 'saltbox', 'jerkinhead', 'pyramid', 'butterfly', 'parapet', 'irimoya'],
-    roofMaterials: ['asphalt-shingle', 'standing-seam-metal', 'slate', 'clay-tile', 'wood-shake', 'membrane', 'kawara', 'ryukyu-tile'],
+    roofMaterials: ['asphalt-shingle', 'standing-seam-metal', 'slate', 'clay-tile', 'wood-shake', 'membrane', 'kawara', 'ryukyu-tile', 'kayabuki'],
     windowStyles: ['double-hung-6over6', 'double-hung-2over2', 'double-hung-1over1', 'casement', 'picture', 'bay', 'storefront', 'curtain-wall', 'ribbon', 'arched', 'industrial-grid', 'small-punched', 'chicago', 'french-door', 'sliding-sash',
       // a traditional Japanese house's windows: a close wooden lattice (koshi), a grid of small
       // lights in a wooden frame like a shoji's
@@ -103,6 +103,10 @@
     'jp-siding': W('#e6e0d2:4,#f0ece4:3,#bdb7aa:2,#c8b8a0:2,#8a8580'),
     mortar: W('#c4c0b6:3,#b0aa9e:3,#d6cfbf:2,#9a958a'),
     galvalume: W('#9aa0a4:3,#4a4e52:3,#2e3134:2,#5a4a40'),
+    // rural Japan (RURAL_JAPAN_PACKS_PLAN.md): thatch straw greying with age; the red, blue and green
+    // paint on the tin that sheathes an old thatched roof
+    kaya: W('#7a6a4e:3,#6a5c44:3,#8a7a58:2,#5a5040'),
+    'tin-thatch': W('#8a3a2e:3,#2f4f6f:3,#3f5a48:2,#7a2f2a'),
     'copper-patina': W('#5f8f7a:3,#6f9a85:2,#4f7a68:2,#8a6a4a'),
     'ryukyu-red': W('#b8553a:4,#a84a34:3,#c4664a:2,#9a4030'),
   });
@@ -1002,7 +1006,7 @@
       }
     }
   };
-  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop / fish pier'], ['clubhouse', 'Golf clubhouse'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['orchard', 'Apple orchard'], ['pumpkins', 'Pumpkin patch'], ['treefarm', 'Christmas tree farm'], ['berries', 'Berry farm'], ['nursery', 'Plant nursery'], ['haybarn', 'Hay barn'], ['canefield', 'Sugarcane farm (Okinawa)'], ['carlot', 'Used-car lot'], ['plaza', 'Strip plaza (anchored)'], ['mall', 'Enclosed mall'], ['apartments', 'Garden-apartment complex'], ['townhomes', 'Townhome community'], ['walkup', 'Walk-up apartments'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['bigbox', 'Big-box store'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
+  vocab.characters = [['', 'Nothing special'], ['shop', 'Shop with rooms above'], ['strip', 'Strip of shops'], ['gas', 'Gas station'], ['office', 'Office'], ['warehouse', 'Warehouse'], ['workshop', 'Workshop'], ['fishhouse', 'Lobster pound / bait shop / fish pier'], ['clubhouse', 'Golf clubhouse'], ['factory', 'Factory'], ['boatshop', 'Boat repair shop'], ['boatbuild', 'Boat builder'], ['boatyard', 'Boat storage yard'], ['orchard', 'Apple orchard'], ['pumpkins', 'Pumpkin patch'], ['treefarm', 'Christmas tree farm'], ['berries', 'Berry farm'], ['nursery', 'Plant nursery'], ['haybarn', 'Hay barn'], ['canefield', 'Sugarcane farm (Okinawa)'], ['paddy', 'Rice paddy farm (Japan)'], ['carlot', 'Used-car lot'], ['plaza', 'Strip plaza (anchored)'], ['mall', 'Enclosed mall'], ['apartments', 'Garden-apartment complex'], ['townhomes', 'Townhome community'], ['walkup', 'Walk-up apartments'], ['fastfood', 'Fast food'], ['donut', 'Coffee and donut shop'], ['convenience', 'Convenience store'], ['bank', 'Bank'], ['bankhall', 'Bank (walk-in, no drive-through)'], ['pharmacy', 'Pharmacy'], ['bigbox', 'Big-box store'], ['restaurant', 'Restaurant'], ['shack', 'Seafood shack / ice cream stand'], ['inn', 'Inn (a house with a sign)'], ['hotel', 'Hotel'], ['garage', 'Parking garage'], ['school', 'School'], ['hall', 'Town hall'], ['church', 'Church'], ['firehouse', 'Fire station'], ['police', 'Police station'], ['hospital', 'Hospital']];
   // Bare materials come in their own colours, not the biome's house paints.
   Object.assign(vocab.materialColors, {
     // Japan: the tile, panel and copper walls and both tile roofs come in their own colours
@@ -1013,6 +1017,7 @@
     'coral-stone': W('#f2ecdc:3,#ece4d0:2,#f8f2e4:2,#ddd6c2'),
     kawara: W('@ibushi:3,@glazed-kawara:2'),
     'ryukyu-tile': W('@ryukyu-red'),
+    kayabuki: W('@kaya'),
     concrete: W('#b4b1aa:3,#a19e97:2,#c6c2b8:2,#8f8d88'),
     'metal-panel': W('#b9bec2:3,#9aa3aa:2,#d6d3c8:2,#7f8a8f,#5f7384,#c9c2ae'),
     'corrugated-metal': W('#a9afb3:3,#8f979c:2,#c4c0b2:2,#5f6f66,#7a4a40,#6f7f8f'),
@@ -3120,6 +3125,93 @@
   // hut, the hotel laundry, the harbour warehouse, the business hotel (not the town's office tower:
   // at 12 storeys it tops the coast's 42 m)
   also('oki-coast', [['okt-rc-house', 'residential/low:2'], ['jp-konbini', 'commercial/low:1'], ['okt-business-hotel', 'commercial/high:1'], ['jp-koban', 'office/low:1'], ['okt-office-block', 'office/medium:2'], ['okt-auto-shop', 'industrial/low:1'], ['hnn-quonset', 'industrial/low:1'], ['hnw-hotel-laundry', 'industrial/medium:2'], ['hnw-harbor-warehouse', 'industrial/high:2']]);
+
+  // ---- Rural Japan: Satoyama Farm Villages (RURAL_JAPAN_PACKS_PLAN.md phase 1) ----
+  // The ordinary rural Japan of the plains and valleys: a valley floor of paddies, hamlets along the
+  // foot of the hills, sugi and hinoki plantations climbing behind, a bamboo grove at each hamlet's
+  // edge, a persimmon by every house. Farmhouses (minka) of one storey of plaster and dark timber
+  // under tall irimoya or hip roofs of tile, thatch, or old thatch sheathed in painted tin; postwar
+  // two-storey farmhouses under big glazed-tile irimoya roofs; siding houses since 1990. Each
+  // household keeps a white kura and a shed. The farm co-op, the rice silo, the bypass at the valley
+  // mouth (the shared roadside types). Outside the use zones: no absolute height cap; the silo is the
+  // one tall thing (26 m test cap, 5 storeys).
+  biomes.push({
+    id: 'rj-satoyama', name: 'Satoyama Farm Villages', color: '#6f9a4a',
+    lots: {
+      residential: { estate: [34, 36], low: [22, 26], medium: [16, 22], high: [24, 30] },
+      commercial: { low: [14, 20], medium: [16, 24], high: [44, 54] },
+      office: { low: [14, 20], medium: [22, 28], high: [34, 40] },
+      industrial: { low: [40, 50], medium: [28, 36], high: [48, 60] },
+    },
+    wallColors: W('@jp-siding:4,#ece6d8:3,#d8d2c4:2,#e4dccb:2'),
+    wallMaterials: W('jp-plaster-timber:4,jp-cedar-board:3,fiber-cement:4,stucco:2,corrugated-metal:2,concrete:1'),
+    roofTypes: W('irimoya:5,hip:2,gable:2,shed:1,flat:1'), roofColors: W('@galvalume:4,@ibushi:2,#6a3a2e:1,#3f5a48:1'),
+    roofMaterials: W('kawara:6,kayabuki:2,standing-seam-metal:3,membrane:1'),
+    windowStyles: W('sliding-sash:5,jp-shoji:2,jp-lattice:2,picture:1,ribbon:1,small-punched:1,storefront:1,industrial-grid:1'),
+    trimColors: W('#3a2e24:4,#9aa0a4:2,#5a4a3a:2'),
+    treeSpecies: W('sugi:6,hinoki:3,persimmon:3,bamboo:3,konara-oak:2,japanese-red-pine:2,zelkova:2,yoshino-cherry,japanese-maple,camphor'),
+    shrubSpecies: W('rhododendron:3,tea-bush:2,hydrangea:2,boxwood'),
+    frontFence: { share: 0.4, styles: [['hedge-ikegaki', 4], ['stone-terrace', 2], ['block-wall-low', 1]] },
+    backFence: { share: 0.3, styles: [['hedge-wild', 1]] },
+    windbreak: { species: 'sugi', share: 0.5, spacing: 3 }, // (the igune and kainyo: a row of sugi inside the side and back lot lines)
+    garages: 0,
+    garden: 'japanese',
+    poles: 'jp-concrete',
+    trucks: 'jp',
+    ground: 'paddy',
+  });
+  const RJS = PF('rj-satoyama');
+  // an old farmhouse: one storey of plaster and dark posts under a tall irimoya or hip, deep eaves,
+  // a raised floor, the engawa and stepping stones (jpGarden), a kura and the open work yard
+  const MINKA = { driveway: 0, backPorches: 'none', deepEaves: true, foundation: 0.5, jpGarden: 'traditional', farmYard: 1, notch: 0, yardTrees: [1, 3], porchKinds: [['door', 1]], roofTypes: ['irimoya', 'hip'], windowStyles: ['jp-shoji', 'jp-lattice', 'sliding-sash'], wallMaterials: ['jp-plaster-timber', 'jp-cedar-board'], trimColors: W('#3a2e24:4,#4a3a2c:2') };
+  const RHOUSE = { driveway: 0, backPorches: 'none', notch: 0, yardTrees: [1, 2], porchKinds: [['door', 1]] };
+  const RBLOCK = { driveway: 0, yardTrees: [0, 2], notch: 0, porchKinds: [['door', 1]] };
+  const RSHOPS = W('general:4,liquor:2,rice');
+  const NOFRILL = { porch: 0, chimney: 0, dormers: 0 };
+  buildingTypes.push(
+    // residential estate: the old farmhouse compound, the headman's house behind its gatehouse
+    T(Object.assign({ id: 'rjs-minka', name: 'Old farmhouse compound (Satoyama)', kura: 1, wings: 0.4, fills: RJS('residential/estate:4'), floors: [1, 1], floorHeight: 3.4, roofPitch: 1.4, setbacks: { front: 12, side: 5, rear: 8 }, minWidth: 13, maxWidth: 17, minDepth: 9, maxDepth: 12, roofMaterials: ['kawara', 'kayabuki', 'standing-seam-metal'] }, MINKA, { odds: Object.assign({ wallAc: 0.2 }, NOFRILL) })),
+    T(Object.assign({ id: 'rjs-headman', name: "Headman's house behind its gatehouse (Satoyama)", kura: 1, wings: 0.5, grand: true, gatehouse: 1, fills: RJS('residential/estate:2'), floors: [1, 2], floorHeight: 3.4, roofPitch: 1.25, setbacks: { front: 14, side: 6, rear: 10 }, minWidth: 15, maxWidth: 19, minDepth: 10, maxDepth: 13, roofMaterials: ['kawara', 'kayabuki'], frontFence: { share: 1, styles: [['temple-wall', 1]] } }, MINKA, { odds: Object.assign({}, NOFRILL) })),
+    // residential low: the postwar farmhouse, the new farm-family house, the tin-roof cottage
+    T(Object.assign({ id: 'rjs-farm-house', name: 'Postwar farmhouse under a big tile irimoya (Satoyama)', kura: 0.5, farmYard: 0.8, jpGarden: 'traditional', fills: RJS('residential/low:4'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 8, side: 4, rear: 6 }, minWidth: 11, maxWidth: 14, minDepth: 8, maxDepth: 10, roofTypes: ['irimoya'], roofMaterials: ['kawara'], windowStyles: ['sliding-sash', 'jp-shoji'], wallMaterials: ['jp-plaster-timber', 'stucco'], trimColors: W('#3a2e24:3,#9aa0a4:2') }, RHOUSE, { odds: Object.assign({ wallAc: 0.6, laundry: 0.4 }, NOFRILL) })),
+    T(Object.assign({ id: 'rjs-new-house', name: 'New farm-family house in siding (Satoyama)', frontPad: true, fills: RJS('residential/low:3'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 6, side: 3, rear: 5 }, minWidth: 9, maxWidth: 11, minDepth: 8, maxDepth: 10, roofTypes: ['gable', 'hip'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement'], trimColors: W('#9aa0a4:3,#5a4a3a:2') }, RHOUSE, { odds: Object.assign({ wallAc: 0.8, jpBalconies: 0.6, laundry: 0.5 }, NOFRILL) })),
+    T(Object.assign({ id: 'rjs-tin-cottage', name: 'Old cottage under painted tin over thatch (Satoyama)', fills: RJS('residential/low:2'), floors: [1, 1], floorHeight: 3.2, roofPitch: 1.4, tinThatch: true, roofColors: W('@tin-thatch'), deepEaves: true, setbacks: { front: 6, side: 3, rear: 5 }, minWidth: 9, maxWidth: 11, minDepth: 7, maxDepth: 9, roofTypes: ['irimoya', 'hip'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash', 'jp-lattice'], wallMaterials: ['jp-cedar-board'], trimColors: W('#3a2e24:3,#4a3a2c:2') }, RHOUSE, { odds: Object.assign({ wallAc: 0.2 }, NOFRILL) })),
+    // residential medium: the two-generation house, the municipal row
+    T(Object.assign({ id: 'rjs-two-gen', name: 'Two-generation farmhouse (Satoyama)', fills: RJS('residential/medium:3'), floors: [2, 2], floorHeight: 2.9, setbacks: { front: 6, side: 3, rear: 5 }, minWidth: 12, maxWidth: 15, minDepth: 9, maxDepth: 11, roofTypes: ['irimoya', 'hip'], roofMaterials: ['kawara'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco', 'fiber-cement'], trimColors: W('#9aa0a4:3,#3a2e24:2') }, RHOUSE, { odds: Object.assign({ wallAc: 0.8, jpBalconies: 0.5, laundry: 0.5 }, NOFRILL) })),
+    T(Object.assign({ id: 'rjs-municipal-row', name: "Teachers' and municipal row (Satoyama)", rowHouse: true, fills: RJS('residential/medium:2'), floors: [1, 2], floorHeight: 2.8, setbacks: { front: 5, side: 0, rear: 5 }, minWidth: 6, maxWidth: 7, minDepth: 8, maxDepth: 10, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco'], trimColors: W('#9aa0a4:2,#5a4a3a:1') }, RHOUSE, { yardTrees: [0, 1], odds: Object.assign({ wallAc: 0.7, laundry: 0.6 }, NOFRILL) })),
+    // residential high: the prefectural walk-up, the rural apato over its car park
+    T(Object.assign({ id: 'rjs-pref-housing', name: 'Prefectural housing walk-up (Satoyama)', bigLot: true, fills: RJS('residential/high:3'), floors: [3, 4], floorHeight: 2.8, setbacks: { front: 6, side: 4, rear: 6 }, minWidth: 20, maxWidth: 28, minDepth: 9, maxDepth: 11, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['stucco'] }, RBLOCK, { odds: Object.assign({ jpBalconies: 1, laundry: 0.7, outsideGallery: 0.4 }, NOFRILL) })),
+    T(Object.assign({ id: 'rjs-apato', name: 'Rural apato over its car park (Satoyama)', frontPad: true, fills: RJS('residential/high:2'), floors: [2, 2], floorHeight: 2.8, setbacks: { front: 8, side: 2, rear: 5 }, minWidth: 14, maxWidth: 18, minDepth: 8, maxDepth: 10, roofTypes: ['gable', 'shed'], roofMaterials: ['standing-seam-metal'], windowStyles: ['sliding-sash'], wallMaterials: ['fiber-cement', 'stucco'] }, RBLOCK, { odds: Object.assign({ outsideGallery: 0.9, wallAc: 0.9, laundry: 0.5 }, NOFRILL) })),
+    // commercial low: the village general store, the farm co-op store
+    T(Object.assign({ id: 'rjs-general-store', name: 'Village general store (Satoyama)', character: 'shop', trades: RSHOPS, fills: RJS('commercial/low:4'), floors: [1, 2], floorHeight: 3.4, setbacks: { front: 3, side: 1.5, rear: 4 }, minWidth: 8, maxWidth: 11, minDepth: 9, maxDepth: 12, roofTypes: ['gable', 'irimoya'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['storefront', 'sliding-sash'], wallMaterials: ['jp-cedar-board', 'stucco'] }, RBLOCK, { odds: { frontOverhang: 0.7, vending: 1, wallAc: 0.5 } })),
+    T(Object.assign({ id: 'rjs-coop-store', name: 'Farm co-op store over its car park (Satoyama)', character: 'shop', trades: W('general:3,rice:2,hardware'), roadside: true, fills: RJS('commercial/low:3'), floors: [1, 1], floorHeight: 4.0, setbacks: { front: 10, side: 3, rear: 4 }, minWidth: 12, maxWidth: 16, minDepth: 10, maxDepth: 13, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront'], wallMaterials: ['stucco', 'metal-panel'] }, RBLOCK, { odds: { vending: 1, bigFascia: 0.6 } })),
+    // commercial medium: the roadside station, the soba house in a farmhouse
+    T(Object.assign({ id: 'jp-roadside-station', name: 'Roadside station (michi-no-eki)', character: 'strip', trades: W('rice:2,general:2,takeout,gifts'), roadside: true, minLot: [40, 50], fills: RJS('commercial/medium:3'), floors: [1, 2], floorHeight: 4.5, setbacks: { front: 20, side: 4, rear: 6 }, minWidth: 26, maxWidth: 34, minDepth: 14, maxDepth: 18, roofTypes: ['irimoya', 'gable'], roofMaterials: ['kawara', 'standing-seam-metal'], windowStyles: ['storefront', 'picture'], wallMaterials: ['jp-cedar-board', 'stucco'] }, RBLOCK, { yardTrees: [2, 4], odds: { vending: 1 } })),
+    T(Object.assign({ id: 'rjs-soba-house', name: 'Soba restaurant in an old farmhouse (Satoyama)', character: 'restaurant', fills: RJS('commercial/medium:3'), floors: [1, 1], floorHeight: 3.4, roofPitch: 1.3, setbacks: { front: 8, side: 4, rear: 6 }, minWidth: 11, maxWidth: 14, minDepth: 8, maxDepth: 11, roofMaterials: ['kawara', 'kayabuki'] }, MINKA, { farmYard: 0, kura: 0, odds: Object.assign({ noren: 0.9 }, NOFRILL) })),
+    // commercial high: the drug store or supermarket box (shared roadside; with the shopping centre, home centre, pachinko recycled)
+    T(Object.assign({ id: 'jp-roadside-store', name: 'Roadside drug store or supermarket', character: 'bigbox', roadside: true, minLot: [40, 50], fills: RJS('commercial/high:3'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 22, side: 3, rear: 4 }, minWidth: 30, maxWidth: 40, minDepth: 22, maxDepth: 28, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['storefront'], wallMaterials: ['metal-panel', 'stucco'] }, RBLOCK, { odds: { bigFascia: 1 } })),
+    // office low: the co-op branch, the rural post office
+    T(Object.assign({ id: 'rjs-coop-office', name: 'Agricultural co-op branch (Satoyama)', character: 'office', fills: RJS('office/low:3'), floors: [2, 2], floorHeight: 3.6, setbacks: { front: 8, side: 3, rear: 6 }, minWidth: 12, maxWidth: 16, minDepth: 9, maxDepth: 12, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'sliding-sash'], wallMaterials: ['stucco', 'concrete'] }, RBLOCK, { odds: { vending: 0.5 } })),
+    T(Object.assign({ id: 'rjs-post-office', name: 'Rural post office (Satoyama)', character: 'office', fills: RJS('office/low:2'), floors: [1, 1], floorHeight: 3.8, setbacks: { front: 6, side: 2, rear: 5 }, minWidth: 10, maxWidth: 13, minDepth: 9, maxDepth: 11, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['picture', 'sliding-sash'], wallMaterials: ['stucco', 'fiber-cement'] }, RBLOCK)),
+    // office medium: the community hall
+    T(Object.assign({ id: 'rjs-community-hall', name: 'Community hall under a tile irimoya (Satoyama)', character: 'office', fills: RJS('office/medium:3'), floors: [1, 2], floorHeight: 3.8, setbacks: { front: 10, side: 4, rear: 8 }, minWidth: 14, maxWidth: 18, minDepth: 11, maxDepth: 14, roofTypes: ['irimoya'], roofMaterials: ['kawara'], windowStyles: ['sliding-sash', 'picture'], wallMaterials: ['stucco', 'jp-plaster-timber'] }, RBLOCK, { yardTrees: [2, 4] })),
+    // office high: the town hall, the school (shared)
+    T(Object.assign({ id: 'rjs-town-hall', name: 'Concrete town hall (Satoyama)', character: 'office', minLot: [34, 40], fills: RJS('office/high:3'), floors: [3, 5], floorHeight: 3.9, setbacks: { front: 14, side: 6, rear: 10 }, minWidth: 22, maxWidth: 30, minDepth: 14, maxDepth: 18, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon'], wallMaterials: ['concrete', 'weathered-concrete', 'tile-cladding'] }, RBLOCK, { yardTrees: [2, 4] })),
+    T(Object.assign({ id: 'jp-school', name: 'Three-storey concrete school (Japan)', character: 'school', minLot: [34, 40], fills: RJS('office/high:2'), floors: [3, 3], floorHeight: 3.8, setbacks: { front: 20, side: 10, rear: 12 }, minWidth: 40, maxWidth: 52, minDepth: 10, maxDepth: 12, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['ribbon', 'sliding-sash'], wallMaterials: ['stucco', 'concrete'], wallColors: W('#ece8dc:4,#e4dccb:2,#d8d2c4') }, RBLOCK, { yardTrees: [2, 5] })),
+    // industrial low: the paddy farm, the orchard farm (the farm path)
+    T(Object.assign({ id: 'rjs-paddy-farm', name: 'Rice paddy farm (Satoyama)', character: 'paddy', inland: true, fills: RJS('industrial/low:5'), floors: [1, 1], floorHeight: 4.5, setbacks: { front: 10, side: 3, rear: 3 }, minWidth: 10, maxWidth: 14, minDepth: 8, maxDepth: 11, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'jp-cedar-board'] }, RBLOCK)),
+    T(Object.assign({ id: 'rjs-orchard', name: 'Persimmon and pear orchard (Satoyama)', character: 'orchard', inland: true, fills: RJS('industrial/low:2'), floors: [1, 1], floorHeight: 4.0, setbacks: { front: 10, side: 3, rear: 3 }, minWidth: 9, maxWidth: 12, minDepth: 7, maxDepth: 9, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['small-punched'], wallMaterials: ['corrugated-metal', 'jp-cedar-board'] }, RBLOCK)),
+    // industrial medium: the rice-drying and machine shed, the timber yard (and the builder's yard, shared)
+    T(Object.assign({ id: 'rjs-rice-shed', name: 'Rice-drying and machine shed (Satoyama)', character: 'workshop', fills: RJS('industrial/medium:3'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 8, side: 3, rear: 5 }, minWidth: 12, maxWidth: 16, minDepth: 10, maxDepth: 13, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['corrugated-metal'] }, RBLOCK, { odds: { smokestack: 0.4 } })),
+    T(Object.assign({ id: 'rjs-timber-yard', name: 'Sugi timber yard and open shed (Satoyama)', character: 'warehouse', fills: RJS('industrial/medium:2'), floors: [1, 1], floorHeight: 6.0, setbacks: { front: 10, side: 4, rear: 6 }, minWidth: 14, maxWidth: 20, minDepth: 10, maxDepth: 14, roofTypes: ['gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['jp-cedar-board', 'corrugated-metal'] }, RBLOCK)),
+    // industrial high: the rice silo (country elevator, buildings.js grainElevator at 75%), the food plant
+    T(Object.assign({ id: 'rjs-rice-silo', name: 'Rice silo, the country elevator (Satoyama)', character: 'factory', elevator: true, minLot: [48, 60], fills: RJS('industrial/high:3'), floors: [1, 1], floorHeight: 18.0, setbacks: { front: 14, side: 6, rear: 8 }, minWidth: 24, maxWidth: 32, minDepth: 9, maxDepth: 11, roofTypes: ['flat'], roofMaterials: ['membrane'], windowStyles: ['small-punched'], wallMaterials: ['concrete'] }, RBLOCK)),
+    T(Object.assign({ id: 'rjs-food-plant', name: 'Rural food plant (Satoyama)', character: 'factory', fills: RJS('industrial/high:2'), floors: [2, 2], floorHeight: 5.5, setbacks: { front: 10, side: 5, rear: 10 }, minWidth: 22, maxWidth: 30, minDepth: 16, maxDepth: 22, roofTypes: ['flat', 'gable'], roofMaterials: ['membrane', 'standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'concrete'] }, RBLOCK, { odds: { smokestack: 0.3 } })),
+  );
+  // shared: the wooden house, the apato, the convenience store, the family restaurant, the shopping
+  // centre, home centre and pachinko on the bypass, the police box, the clinic, the builder's yard,
+  // the feed plant
+  also('rj-satoyama', [['tkr-wooden-house', 'residential/low:1'], ['tkr-apato', 'residential/high:1'], ['jp-konbini', 'commercial/low:1'], ['tkr-famires', 'commercial/medium:2'], ['okt-shopping-center', 'commercial/high:1'], ['tkb-home-center', 'commercial/high:2'], ['tke-pachinko', 'commercial/high:1'], ['jp-koban', 'office/low:1'], ['tkr-clinic', 'office/medium:2'], ['tkr-builders-yard', 'industrial/medium:1'], ['okv-feed-plant', 'industrial/high:1']]);
   // Where each regional pack belongs, for the pickers: country > region > city. A pack can carry
   // its own place (biome.place = {country, region, city}, set in the Style Library), which wins;
   // packs with neither (made from scratch on a map) are filed under 'Your own packs'. Regions are
@@ -3128,7 +3220,7 @@
   const PACK_REGIONS = {
     [US]: ['Nationwide', 'New England', 'Mid-Atlantic', 'Midwest', 'South', 'Mountain West', 'Southwest', 'West Coast', 'Hawaii'],
     // Japan's regions north to south; the Tokyo packs file under Kanto, Okinawa's under Okinawa
-    [JP]: ['Hokkaido', 'Tohoku', 'Kanto', 'Chubu', 'Kansai', 'Chugoku', 'Shikoku', 'Kyushu', 'Okinawa'],
+    [JP]: ['Nationwide', 'Hokkaido', 'Tohoku', 'Kanto', 'Chubu', 'Kansai', 'Chugoku', 'Shikoku', 'Kyushu', 'Okinawa'],
   };
   const packPlaces = {};
   const place = (region, city, ids, country = US) => ids.forEach((id) => (packPlaces[id] = { country, region, city: city || '' }));
@@ -3154,6 +3246,7 @@
   place('Okinawa', 'Central Okinawa', ['oki-town', 'oki-coast'], JP);
   place('Okinawa', 'Naha', ['oki-naha'], JP);
   place('Okinawa', 'Northern villages', ['oki-village'], JP);
+  place('Nationwide', '', ['rj-satoyama'], JP); // (rural Japan: a kind of place found all over the country)
   const OWN = { country: '', region: 'Your own packs', city: '' };
   const packPlace = (b) => {
     const own = b && b.place, def = b && packPlaces[b.id];
@@ -3294,6 +3387,9 @@
     { id: 'okv-res-low', name: 'Ryukyu Villages · residential · low (red-tile compounds)', biome: 'oki-village', use: 'residential', density: 'low' },
     { id: 'okv-res-estate', name: 'Ryukyu Villages · residential · estate (old family compounds)', biome: 'oki-village', use: 'residential', density: 'estate' },
     { id: 'okv-ind-low', name: 'Ryukyu Villages · industrial · low (cane farms and potteries)', biome: 'oki-village', use: 'industrial', density: 'low' },
+    { id: 'rjs-res-estate', name: 'Satoyama Farm Villages · residential · estate (farmhouse compounds)', biome: 'rj-satoyama', use: 'residential', density: 'estate' },
+    { id: 'rjs-ind-low', name: 'Satoyama Farm Villages · industrial · low (paddy farms)', biome: 'rj-satoyama', use: 'industrial', density: 'low' },
+    { id: 'rjs-com-high', name: 'Satoyama Farm Villages · commercial · high (the bypass)', biome: 'rj-satoyama', use: 'commercial', density: 'high' },
     { id: 'okc-res-estate', name: 'Okinawa Base Towns & Resort Coast · residential · estate (foreign houses)', biome: 'oki-coast', use: 'residential', density: 'estate' },
     { id: 'okc-com-low', name: 'Okinawa Base Towns & Resort Coast · commercial · low (A-sign bars)', biome: 'oki-coast', use: 'commercial', density: 'low' },
     { id: 'okc-com-high', name: 'Okinawa Base Towns & Resort Coast · commercial · high (resort hotels)', biome: 'oki-coast', use: 'commercial', density: 'high' },
@@ -3365,6 +3461,7 @@
     westPacks: ['la-flats', 'la-downtown', 'sf-rows', 'sf-downtown', 'sd-beach', 'sd-downtown', 'lv-strip', 'lv-valley', 'hnl-waikiki', 'hnl-neighborhoods'],
     tokyoPacks: ['tky-residential', 'tky-shitamachi', 'tky-ekimae', 'tky-marunouchi', 'tky-bayside'],
     okinawaPacks: ['oki-town', 'oki-naha', 'oki-village', 'oki-coast'],
+    ruralJapanPacks: ['rj-satoyama'], // (RURAL_JAPAN_PACKS_PLAN.md: the rest join as they are built)
     styleLibrary() {
       return MB.util.clone({ biomes, buildingTypes, roadTypes, autoZonePresets });
     },

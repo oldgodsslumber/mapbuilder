@@ -437,6 +437,8 @@
     grass: GROUND,
     desert: [[0, 168, 150, 118], [0.6, 186, 166, 128], [1.1, 180, 158, 118], [1.7, 172, 150, 108], [25, 164, 142, 102], [70, 152, 130, 96], [140, 140, 120, 94], [260, 128, 116, 104], [420, 226, 228, 232]],
     dry: [[0, 150, 138, 108], [0.6, 166, 153, 120], [1.1, 142, 134, 82], [1.7, 132, 124, 68], [25, 126, 120, 66], [70, 112, 112, 66], [140, 104, 98, 76], [260, 116, 112, 104], [420, 226, 228, 232]],
+    // rural Japan's valleys: wet lush green on the flats, darker plantation green up the hills
+    paddy: [[0, 140, 132, 104], [0.6, 150, 142, 112], [1.1, 100, 120, 66], [1.7, 74, 106, 48], [25, 66, 98, 46], [70, 60, 88, 48], [140, 78, 90, 62], [260, 110, 108, 100], [420, 226, 228, 232]],
   };
   // which ramp at a point: the pack there (B.biomeAt); worked out once per rebuild (groundCtx)
   let groundCtx = null;
@@ -3451,12 +3453,12 @@
   // how much of the close-up grain (buildingDetail: the concrete grain texture's specks and relief)
   // each row takes: full on sand, stone and granules, faint on smooth vinyl, metal, glass and plain
   // painted trim, which would otherwise read as sandpaper. Unlisted rows take 0.5.
-  const GRAIN = { plain: 0.1, clapboard: 0.2, shingle: 0.45, brick: 0.75, stucco: 1, 'vinyl-siding': 0.08, 'wood-siding': 0.35, stone: 0.9, concrete: 1, 'formed-concrete': 1, 'ashlar-base': 0.5, glass: 0, 'metal-panel': 0.04, adobe: 1, 'board-and-batten': 0.3, 'fiber-cement': 0.25, 'painted-brick': 0.45, 'brick-veneer': 0.75, fieldstone: 0.9, log: 0.45, 'corrugated-metal': 0.04, 'half-timber': 0.6, brownstone: 0.9, granite: 0.9, limestone: 0.8, greystone: 0.9, 'terra-cotta': 0.45, 'scored-stucco': 1, 'tile-cladding': 0.15, 'alc-panel': 0.35, 'copper-front': 0.06, 'weathered-concrete': 1, 'coral-stone': 1, 'jp-plaster-timber': 0.6, 'jp-cedar-board': 0.35, 'asphalt-shingle': 1, 'standing-seam-metal': 0.04, slate: 0.55, 'clay-tile': 0.5, 'wood-shake': 0.65, membrane: 1, kawara: 0.35, 'ryukyu-tile': 0.5, cmu: 0.85, 'wood-grain': 0.3, 'wood-post': 0.3 };
+  const GRAIN = { plain: 0.1, clapboard: 0.2, shingle: 0.45, brick: 0.75, stucco: 1, 'vinyl-siding': 0.08, 'wood-siding': 0.35, stone: 0.9, concrete: 1, 'formed-concrete': 1, 'ashlar-base': 0.5, glass: 0, 'metal-panel': 0.04, adobe: 1, 'board-and-batten': 0.3, 'fiber-cement': 0.25, 'painted-brick': 0.45, 'brick-veneer': 0.75, fieldstone: 0.9, log: 0.45, 'corrugated-metal': 0.04, 'half-timber': 0.6, brownstone: 0.9, granite: 0.9, limestone: 0.8, greystone: 0.9, 'terra-cotta': 0.45, 'scored-stucco': 1, 'tile-cladding': 0.15, 'alc-panel': 0.35, 'copper-front': 0.06, 'weathered-concrete': 1, 'coral-stone': 1, 'jp-plaster-timber': 0.6, 'jp-cedar-board': 0.35, 'asphalt-shingle': 1, 'standing-seam-metal': 0.04, slate: 0.55, 'clay-tile': 0.5, 'wood-shake': 0.65, membrane: 1, kawara: 0.35, 'ryukyu-tile': 0.5, kayabuki: 0.9, cmu: 0.85, 'wood-grain': 0.3, 'wood-post': 0.3 };
   const SHEET_GRAIN = SHEET_ROWS.map((r) => (GRAIN[r] != null ? GRAIN[r] : 0.5));
   // how crisply each row is drawn close up (buildingDetail sharpUv): full where it is all upright
   // rectangles (courses, laps, seams, panels), part where they carry speckle, none on rubble,
   // render, gradients and diagonals, which would step and turn to squares. Unlisted rows take 0.
-  const SHARP = { brick: 1, 'brick-veneer': 1, 'painted-brick': 1, clapboard: 1, 'vinyl-siding': 1, 'fiber-cement': 1, 'wood-siding': 1, 'board-and-batten': 1, shingle: 1, 'metal-panel': 1, glass: 1, concrete: 0.8, 'formed-concrete': 0.9, 'ashlar-base': 0.7, 'alc-panel': 0.6, 'tile-cladding': 1, 'terra-cotta': 1, 'scored-stucco': 0.5, brownstone: 1, limestone: 0.7, stone: 0.7, granite: 0.6, greystone: 0.6, 'jp-cedar-board': 1, 'jp-plaster-timber': 0.8, 'standing-seam-metal': 1, slate: 1, 'wood-shake': 0.8, 'ryukyu-tile': 1, 'asphalt-shingle': 0.4, cmu: 0.5, 'wood-grain': 1, 'wood-post': 1 };
+  const SHARP = { brick: 1, 'brick-veneer': 1, 'painted-brick': 1, clapboard: 1, 'vinyl-siding': 1, 'fiber-cement': 1, 'wood-siding': 1, 'board-and-batten': 1, shingle: 1, 'metal-panel': 1, glass: 1, concrete: 0.8, 'formed-concrete': 0.9, 'ashlar-base': 0.7, 'alc-panel': 0.6, 'tile-cladding': 1, 'terra-cotta': 1, 'scored-stucco': 0.5, brownstone: 1, limestone: 0.7, stone: 0.7, granite: 0.6, greystone: 0.6, 'jp-cedar-board': 1, 'jp-plaster-timber': 0.8, 'standing-seam-metal': 1, slate: 1, 'wood-shake': 0.8, 'ryukyu-tile': 1, kayabuki: 0.45, 'asphalt-shingle': 0.4, cmu: 0.5, 'wood-grain': 1, 'wood-post': 1 };
   const SHEET_SHARP = SHEET_ROWS.map((r) => SHARP[r] || 0);
   // rubble rows, whose round stones step at the sheet's resolution close up: within a dozen metres
   // buildingDetail draws them itself. Sheet and shader lay the same stones: a Voronoi pattern in the
@@ -3930,6 +3932,15 @@
           for (let x = 0; x < W; x += P) rect(x + P * 0.5, y + 2, 2, 2, 0.95 + rng() * 0.05); // the round lip of each tile
         }
       },
+      // kayabuki, a thatch of susuki grass (rural Japan): straw laid in thick bundles down the slope,
+      // so its streaks run up and down, combed even but each bundle a shade apart, darker and greyer
+      // where the rain sits, a faint step every metre where a course of bundles was tied on
+      kayabuki(rng) {
+        for (let x = 0; x < W; x += 2 + Math.floor(rng() * 3)) rect(x, y0, 3, y1 - y0, 0.82 + rng() * 0.16);
+        for (let i = 0; i < 1400; i++) rect(rng() * W, y0 + rng() * (y1 - y0), 1, 6 + rng() * 22, rng() < 0.5 ? 0.7 + rng() * 0.12 : 1 + rng() * 0.06);
+        for (let y = Math.floor(y0 / (H / 6)) * (H / 6); y < y1; y += H / 6) { ctx.globalAlpha = 0.35; rect(0, y, W, 2, 0.62); ctx.globalAlpha = 1; }
+        for (let i = 0; i < 14; i++) lump(rng() * W, y0 + rng() * (y1 - y0), 12 + rng() * 26, 0.7 + rng() * 0.08);
+      },
       // Okinawan red tile: wide pan tiles between raised cover tiles, every cover bedded in a rib of
       // white lime mortar either side (lightest in the sheet, so it reads paler than the red)
       // (21 lines and 12 courses to the row, the cover tile in the middle of each: where the close
@@ -4035,6 +4046,11 @@
           rect(0, y, W, 1.4, 0.3);
           for (let x = 0; x < W; x += P) lump(x + P * 0.5 + 1, y + 2.5, 2.2, 0.78);
         }
+      },
+      // thatch: soft streaks down the slope, a shallow step at each tied course
+      kayabuki(rng) {
+        for (let x = 0; x < W; x += 2 + Math.floor(rng() * 3)) rect(x, y0, 3, y1 - y0, 0.5 + rng() * 0.12);
+        for (let y = Math.floor(y0 / (H / 6)) * (H / 6); y < y1; y += H / 6) lap(y, H / 6, 0.1);
       },
       // Okinawan tile: the pans low and a little hollow, the cover tiles high and round, the lime
       // ribs either side between them
@@ -4503,7 +4519,7 @@
         const [p, q] = line(t), [pi, qi] = line(t + 0.3);
         geo.outQuad(p, q, up(q, h), up(p, h), ek, up([(pi[0] + qi[0]) / 2, (pi[1] + qi[1]) / 2, (pi[2] + qi[2]) / 2], h / 2));
       };
-      butt(0, 0.03);
+      butt(0, RX.thatch ? 0.42 : 0.03); // (a thatch's eave: the straw cut square, 40 cm thick)
       if (RX.shingle) for (let i = 1; i <= 3; i++) butt(i * 0.14, 0.012);
     };
     // rake board along a gable edge P0-P1, soffit back toward the gable wall (direction `back`)
@@ -6123,6 +6139,7 @@
       faces: /kawara|ryukyu/.test(r.roofMaterial || '') && fk !== 'industrial' ? [] : null,
       // G6: a crown on the fascias and a thick edge to the roofing, shingle butts up the eaves
       crown: fk !== 'industrial', shingle: /shingle|shake|slate/.test(r.roofMaterial || 'asphalt-shingle'), roofK: roofCol,
+      thatch: r.roofMaterial === 'kayabuki', // (a thatch's thick cut edge along its eaves)
       rafters: !!type.craftsmanPorch, // (a Craftsman's exposed rafter tails under its eaves: fascia below)
       // (gutters along every eave and a downspout down the wall at its end: fascia below)
       gutters: fk !== 'industrial' && !b._sec, b, z0g: z0, spouts, soffits, faceList: roofFaceList, braces: type.deepEaves && !rules ? braceRuns : null,
@@ -6135,7 +6152,7 @@
     const shed = fk === 'industrial';
     let peak;
     try {
-      roofPitch = shed ? 0.38 : 1;
+      roofPitch = shed ? 0.38 : type.roofPitch || 1; // (a minka's tall roof: type.roofPitch, rural Japan)
       roofCap = isHouse ? 4.6 : Infinity;
       const rr = shed && !/metal/.test(r.roofMaterial || '') ? Object.assign({}, r, { roofMaterial: 'standing-seam-metal' }) : r;
       peak = r.spire > 0 ? spireRoof(geo, r, roofPoly, top, roofCol) : B.flatRoof(r.roof) || body.length > 1 ? false : pitchedRoof(geo, rr, roofPoly, top, wallCol, roofCol);
@@ -7080,7 +7097,7 @@
     if (!b._sec && !lowDetail && r.biome === 'suburban-midwest' && ['', 'house'].includes(B.character(type))) driveHoop(geo, b);
     // (any building: a shop's level pad on a sloping street leaves its door above the sidewalk too)
     if (!lowDetail) liftedDoors(geo, b, wins, winStart, zG, z0, lift);
-    if (!b._sec && !lowDetail && r.elevator) elevatorLetters(geo, r, zG);
+    if (!b._sec && !lowDetail && r.elevator && !/^rj-/.test(r.biome || '')) elevatorLetters(geo, r, zG); // (a Japanese rice silo carries no town name)
     if (!b._sec && !lowDetail && FEED_RE.test(type.id)) feedFront(geo, b, wins, winStart, z0);
     if (!b._sec && !lowDetail && /^hnn-/.test(type.id) && ['', 'house'].includes(B.character(type))) doorSlippers(b, wins, winStart, z0);
     if (!b._sec && r.features.includes('awnings') && !shedOn(b, r)) frontAwning(geo, b, r, fp, wins, winStart, z0, fh);
@@ -11584,7 +11601,7 @@
 
   // ---- trees ---------------------------------------------------------------------------------
 
-  const CONIFER = new Set(['pitch-pine', 'japanese-black-pine', 'ryukyu-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir']);
+  const CONIFER = new Set(['sugi', 'hinoki', 'japanese-red-pine', 'pitch-pine', 'japanese-black-pine', 'ryukyu-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir']);
   // species drawn as one of the shared crowns but in their own proportions: trunk (how much of the
   // trunk is bare, times the usual), h (crown height) and w (crown width), each times the usual.
   // A lodgepole is a tall bare pole with a short narrow crown; a subalpine fir a narrow spire.
@@ -11663,6 +11680,15 @@
     // the villages: a fukugi a tall narrow dense column; a pandanus a low spiky rosette (drawn as a palm)
     fukugi: { trunk: 0.45, h: 1.6, w: 0.55 },
     pandanus: { trunk: 0.45, h: 0.8, w: 1.0 },
+    // rural Japan: a sugi a tall dark narrow spire on a straight bare trunk; a hinoki a blunter
+    // softer spire; a bamboo grove a tall slim feathery column; a persimmon a low spreading round
+    // head; a konara oak broad; a red pine an open flat-topped crown on a long crooked trunk
+    sugi: { trunk: 1.3, h: 1.6, w: 0.5 },
+    hinoki: { trunk: 0.9, h: 1.35, w: 0.62 },
+    bamboo: { trunk: 1.5, h: 1.4, w: 0.48 },
+    persimmon: { trunk: 0.7, h: 0.8, w: 1.15 },
+    'konara-oak': { trunk: 1.0, h: 1.0, w: 1.15 },
+    'japanese-red-pine': { trunk: 1.4, h: 0.55, w: 1.35 },
   };
   // The widest a tree's crown is drawn, half of it, in metres (crownW below at its widest: an oak's
   // 1.12, the hv spread's 1.08): yard trees keep this much clear of the lot line and the walls.
@@ -11803,10 +11829,11 @@
     'honey-locust': 0x4a3e36, linden: 0x6a645a, elm: 0x5a4e44, zelkova: 0x8a8478, 'callery-pear': 0x5a4c42, magnolia: 0x7a786e, 'saucer-magnolia': 0x8a8a84,
     'norway-maple': 0x4f463e, 'silver-maple': 0x8a8680, 'green-ash': 0x6a6058, hackberry: 0x8a847a, 'willow-oak': 0x4a4038, 'bur-oak': 0x4a3e32, cottonwood: 0x6e665c,
     'yoshino-cherry': 0x6a4440, 'crape-myrtle': 0xb89a80, jacaranda: 0x6a5e54, monkeypod: 0x5a4e42, deigo: 0x8a7a68, plumeria: 0x8a8478, hanamizuki: 0x5e5048,
+    sugi: 0x6a4a36, hinoki: 0x7a5440, bamboo: 0x7a8a4a, persimmon: 0x3e3630, 'konara-oak': 0x6a6258, 'japanese-red-pine': 0x9a5a3a,
     camphor: 0x5a4c40, 'tropical-almond': 0x6a6056, 'ryukyu-pine': 0x6a4a3a, fukugi: 0x5a5048, 'japanese-maple': 0x6a6058, 'trident-maple': 0x8a7e6e,
     'douglas-fir': 0x5a4232, cedar: 0x7a5040, 'blue-spruce': 0x5e544a, 'engelmann-spruce': 0x6a5a4a, 'subalpine-fir': 0x7a7468, 'bald-cypress': 0x8a6a52,
     palm: 0x8a8274, 'fan-palm': 0x8a8274, 'queen-palm': 0x9a9488, 'coconut-palm': 0x8a8070, 'live-oak': 0x3e362e, mesquite: 0x4a3a30, 'palo-verde': 0x7a9a4a, banana: 0x6a8a3a };
-  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' || t.species === 'japanese-black-pine' || t.species === 'ryukyu-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' || t.species === 'quaking-aspen' ? 'birch' : 'maple');
+  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' || t.species === 'japanese-black-pine' || t.species === 'ryukyu-pine' || t.species === 'japanese-red-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' || t.species === 'quaking-aspen' ? 'birch' : 'maple');
   const spHashes = new Map();
   function spHash(id) {
     let h = spHashes.get(id);
@@ -12558,7 +12585,7 @@
           const k = col(hex(Gd.PATIO[p.mat]));
           if (p.mat === 'deck' || p.mat === 'engawa') decks.push({ rc: p, top: deck(p, k) });
           else {
-            const grit = p.mat === 'gravel' || p.mat === 'dg' || p.mat === 'dg-rose' || p.mat === 'bark';
+            const grit = p.mat === 'gravel' || p.mat === 'dg' || p.mat === 'dg-rose' || p.mat === 'bark' || p.mat === 'earth';
             slab(flat, p, grit ? 0.04 : 0.06, k, shadeRgb(k, 0.78));
             if (grit) {
               // gravel: a speckle of darker and lighter stones
@@ -12828,6 +12855,20 @@
               put(solid, p.u + sd * (p.w / 4), p.v - p.d / 2 - 0.006, p.w / 4 - 0.025, 0.006, 0.14, p.h - 0.1, dk, null, base);
               put(solid, p.u + sd * 0.07, p.v - p.d / 2 - 0.02, 0.012, 0.012, p.h * 0.45, p.h * 0.6, col(0x3a3b3d), null, base);
             }
+          } else if (p.t === 'woodpile') {
+            // firewood stacked against a farmhouse wall (garden.js farmYard): split logs in a block
+            // on two sleepers, end grain out, a sheet of tin weighted on top
+            const wood = col(0x8a6a48), ends = col(0xb89a70), z0 = lowAt(p.u, p.v, p.len / 2);
+            put(solid, p.u, p.v, 0.32, p.len / 2, 0, 0.1, col(0x4a3e32), null, z0);
+            put(solid, p.u, p.v, 0.3, p.len / 2 - 0.05, 0.1, p.h, wood, null, z0);
+            for (const sd of [-1, 1]) put(solid, p.u + sd * 0.305, p.v, 0.006, p.len / 2 - 0.1, 0.14, p.h - 0.04, ends, null, z0);
+            put(solid, p.u, p.v, 0.36, p.len / 2 + 0.05, p.h, p.h + 0.03, col(0x8a8f93), null, z0);
+          } else if (p.t === 'hazekake') {
+            // a rice-drying rack in the work yard: poles every 2 m, a rail, the sheaves hung over it
+            const pole = col(0x6a5640), z0 = lowAt(p.u, p.v, p.len / 2), n = Math.max(1, Math.round(p.len / 2));
+            for (let i = 0; i <= n; i++) put(solid, p.u, p.v - p.len / 2 + (i * p.len) / n, 0.05, 0.05, 0, p.h + 0.1, pole, null, z0);
+            put(solid, p.u, p.v, 0.04, p.len / 2, p.h - 0.04, p.h + 0.04, pole, null, z0);
+            put(solid, p.u, p.v, 0.2, p.len / 2 - 0.15, p.h * 0.45, p.h - 0.02, col(0xc8b060), null, z0);
           } else if (p.t === 'toora') {
             // a village kitchen house: dark timber walls on a coral-stone footing, a sliding door and
             // a window toward the main house, a low red-tile hip with white mortar along its hips
@@ -13845,6 +13886,23 @@
       // a wooden bulk bin heaped with apples (or a crate of berries)
       geo.box(c[0], g + o.h / 2, -c[1], hx, o.h / 2, hz, angV, col(0x9a7a4c));
       geo.box(c[0], g + o.h + 0.03, -c[1], hx - 0.06, 0.06, hz - 0.06, angV, k);
+      return;
+    }
+    if (o.t === 'ricerow') {
+      // a row of rice hills in a paddy (furniture.js farmyard, rural Japan): a low green or gold
+      // ridge, the heads a shade lighter along its top
+      geo.box(c[0], g + o.h * 0.42, -c[1], hx, o.h * 0.42, hz, angV, k);
+      geo.box(c[0], g + o.h * 0.9, -c[1], hx * 0.75, o.h * 0.1, hz, angV, shadeRgb(k, 1.12));
+      return;
+    }
+    if (o.t === 'hazekake') {
+      // a rice-drying rack: poles every 2 m down its length, a rail across them, the sheaves hung
+      // over it in a straw-gold curtain
+      const hl = o.len / 2, pole = col(0x6a5640);
+      for (let t = -hl; t <= hl + 0.01; t += o.len / Math.max(1, Math.round(o.len / 2))) { const q = y.world(o.u, o.v + t); geo.box(q[0], g + o.h * 0.55, -q[1], 0.05, o.h * 0.55, 0.05, angV, pole); }
+      geo.box(c[0], g + o.h, -c[1], 0.04, 0.04, hl, angV, pole);
+      geo.box(c[0], g + o.h * 0.72, -c[1], 0.2, o.h * 0.26, hl - 0.15, angV, k);
+      geo.box(c[0], g + o.h * 0.5, -c[1], 0.12, 0.06, hl - 0.2, angV, shadeRgb(k, 0.8));
       return;
     }
     if (o.t === 'strawbale') {

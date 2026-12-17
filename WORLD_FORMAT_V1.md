@@ -431,6 +431,8 @@ platforms' height.
 | `center` | shopping centres only (lots with `land: "plaza"` or `"mall"`): `{ kind, main, anchors: [{ u0, u1, v0, v1, color }], pads: [{ u0, u1, v0, v1, kind, color }] }` in the lot's street frame, the stores and pads being among `sections`; or `null` |
 | `center` (housing) | housing complexes (lots with `land: "complex"`): `{ kind: "apartments" \| "townhomes", main, spine: { u, w, v1 }, paved: [rect], stallRows: [{ u0, u1, v0, v1, carport }], driveways: [{ u0, u1, v0, v1, gu }], pool: rect \| null, trees: [{ u, v }], lamps: [{ u, v }], homes: [rect] }` in the lot's street frame, a rect being `{ u0, u1, v0, v1 }`. `main` is the clubhouse or mail pavilion, `spine` the drive in from the street, `homes` the apartment buildings or townhome rows (each also among `sections`) |
 | `farmstead` | farms only (lots with `land: "farm"`): where the farmhouse and barn stand, `{ side, u0, u1, v0, v1, house, barn }` in the lot's street frame (u along the street, v into the lot), or `null` |
+| `gatehouse` | a rural Japanese headman's house only: `{ poly }`, the gatehouse section's footprint (the section itself is in `sections`, id `gatehouse`), or `null` |
+| `elevator` | a grain elevator or rice silo only: `{ bins: [{ c: [x, y], r }], top }` (the bins are sections `elev-bin-N`, the headhouse `elev-head`) |
 | `garage` | `{ kind: "attached" \| "detached", bays, polygon, drive }`, or `null` |
 | `shops` | shopfront rows: `[{ trade, door: "left" \| "right" \| …, awning, sign }]` |
 | `trade` | for single shops: what it sells (`realtor`, `antique`, …) |

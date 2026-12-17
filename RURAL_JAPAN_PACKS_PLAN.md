@@ -842,7 +842,7 @@ TIME_PERIODS_PLAN.md is not built; years are given per type for when it lands. T
 Each phase: data, engine work, migration, test, screenshots, suite, push (REGION_PACK_GUIDE.md
 section 1). Save versions follow whatever is current when building (80 today).
 
-1. **Satoyama Farm Villages** (save 86; 81 went to New York's lamps, 82 to its slate sidewalks, 83 to Boston's back porches, 84 to the French Quarter's brick banquettes, 85 to LA's dingbats and Craftsman porches). Data for `rj-satoyama`; engine: `type.roofPitch`,
+1. **Satoyama Farm Villages** (built as save 93, see As built; planned as save 86; 81 went to New York's lamps, 82 to its slate sidewalks, 83 to Boston's back porches, 84 to the French Quarter's brick banquettes, 85 to LA's dingbats and Craftsman porches). Data for `rj-satoyama`; engine: `type.roofPitch`,
    `kayabuki` + `@kaya` + its painter, tin-over-thatch colours, crop `rice` and character
    `paddy` (flat fields, levees, channels, one season), `farmYard`, `gatehouse`, fence
    `stone-terrace`, `biome.channels`, `hinomi` + `fire-shed`, ground `paddy`, trees sugi, hinoki,
@@ -894,6 +894,39 @@ section 1). Save versions follow whatever is current when building (80 today).
 Each phase also: a row in tests/README.md, `?v=` bump on every script tag, WORLD_FORMAT_V1.md
 for new resolved fields (`roofPitch`, `snowBase`, `boathouse`, the railcar, `snowShed`), the
 plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new shared flags.
+
+## As built
+
+**Phase 1, Satoyama Farm Villages (save 93, 2026-12-17).** `rj-satoyama`, filed Japan > Nationwide.
+- Types (25 own + 11 recycled; every zone two or more): `rjs-minka`, `rjs-headman`, `rjs-farm-house`,
+  `rjs-new-house`, `rjs-tin-cottage`, `rjs-two-gen`, `rjs-municipal-row`, `rjs-pref-housing`,
+  `rjs-apato`, `rjs-general-store`, `rjs-coop-store`, `jp-roadside-station`, `rjs-soba-house`,
+  `jp-roadside-store`, `rjs-coop-office`, `rjs-post-office`, `rjs-community-hall`, `rjs-town-hall`,
+  `jp-school`, `rjs-paddy-farm`, `rjs-orchard`, `rjs-rice-shed`, `rjs-timber-yard`, `rjs-rice-silo`,
+  `rjs-food-plant`; recycled via `also()`: tkr-wooden-house, tkr-apato, jp-konbini, tkr-famires,
+  okt-shopping-center, tkb-home-center, tke-pachinko, jp-koban, tkr-clinic, tkr-builders-yard,
+  okv-feed-plant.
+- Roofs: `type.roofPitch` (view3d pitchedRoof's multiplier; minka 1.4, headman 1.25, soba house
+  1.3); roof material `kayabuki` (palette `@kaya`, painter + relief, GRAIN/SHARP, a 42 cm cut edge
+  along the eaves via `roofCtx.thatch`); `type.roofColors` (buildings.js, any type) gives the
+  tin-over-thatch cottage its red, blue or green paint (`@tin-thatch`).
+- Farms: character `paddy` (B.FARMS); buildings.js farmstead's Japanese branch (any `rj-` pack):
+  a minka farmhouse under a tile irimoya, a corrugated rice-drying shed for the barn, no silo.
+  furniture.js farmyard: one `season` per farm (flooded, green, gold, cut); paddies about 16 x 22 m
+  between 1.2 m grass levees, `ricerow` props (rice hills) or `hazekake` drying racks; persimmon
+  orchards (`persimmons`) on rj- orchards; kei trucks, no hay wagons, no fence, no customer cars.
+- Yards: `type.farmYard` (garden.js japaneseYard): packed-earth work yard (patio mat `earth`) across
+  the front, a `woodpile` against the house, a `hazekake` along one edge. `type.kura` may be a share.
+  `type.gatehouse` (buildings.js gatehouse): a gable-roofed nagaya-mon section across the front with
+  the gateway through it; `r.gatehouse = {poly}`; garden.js keeps it clear.
+- Fence `stone-terrace`; ground ramp `paddy`; the rice silo reuses `elevator: true` (no lettering
+  for rj- packs).
+- Trees: sugi, hinoki, bamboo (close model `Gen_Bamboo`, shrubgen.js), persimmon, konara-oak,
+  japanese-red-pine; shrub tea-bush (close: Gen_Boxwood). Windbreak: sugi.
+- Test tests/rj-satoyama.mjs; shots `satoyama-*`.
+- **Deferred to later phases:** `biome.channels` and paddy water channels, `hinomi` + `fire-shed`,
+  the small tractor, `jp-shrine-small`, `jp-temple`, park layouts `shrine` and `graves`, terraced
+  paddies (1b).
 
 ## Not in this plan
 

@@ -1,0 +1,175 @@
+// Satoyama Farm Villages (RURAL_JAPAN_PACKS_PLAN.md phase 1): every zone builds, only from the
+// pack's own (or recycled) types, two or more of them, nothing over five storeys or 26 m (the rice
+// silo the tallest); the old farmhouses under tall thatch or tile roofs, a kura and a work yard; the
+// headman's gatehouse; the paddy farms on a long lone road, mostly farmsteads, paddies to the edge;
+// the Satoyama trees; the 3D view draws it all without a clash; an older map picks the pack up
+// (92 -> 93).
+import { boot } from './harness.mjs';
+import { clashAudit, clashOk, clashBad } from './lib-clash.mjs';
+const t = await boot('rj-satoyama');
+const { page, open, shot, check } = t;
+const W = (fn, arg) => page.evaluate(fn, arg);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await open();
+await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+
+const PACK = 'rj-satoyama';
+const ZONES = [['residential', 'estate'], ['residential', 'low'], ['residential', 'medium'], ['residential', 'high'], ['commercial', 'low'], ['commercial', 'medium'], ['commercial', 'high'], ['office', 'low'], ['office', 'medium'], ['office', 'high'], ['industrial', 'low'], ['industrial', 'medium'], ['industrial', 'high'], ['residential', 'estate']];
+const CAP = [5, 26];
+const TREES = ['sugi', 'hinoki', 'bamboo', 'persimmon', 'konara-oak', 'japanese-red-pine', 'tea-bush'];
+
+const lib = await W(({ PACK, TREES }) => {
+  const d = MB.defaults.styleLibrary(), z = {};
+  for (const t of d.buildingTypes) for (const f of t.fills || []) if (f.biome === PACK) (z[f.use + '/' + f.density] = z[f.use + '/' + f.density] || new Set()).add(t.id);
+  const b = d.biomes.find((x) => x.id === PACK);
+  return {
+    pack: !!b, place: b && MB.defaults.packPlace(b), zones: Object.fromEntries(Object.entries(z).map(([k, v]) => [k, v.size])), presets: d.autoZonePresets.filter((x) => x.biome === PACK).length,
+    trees: TREES.filter((s) => !MB.trees.SPECIES.some((x) => x.id === s)), thatch: MB.defaults.vocab.roofMaterials.includes('kayabuki'), terrace: MB.fences.TYPES.some((f) => f.id === 'stone-terrace'),
+  };
+}, { PACK, TREES });
+check('Satoyama Farm Villages is in the library with its three presets, filed under Japan > Nationwide', lib.pack && lib.presets === 3 && lib.place.country === 'Japan' && lib.place.region === 'Nationwide', lib);
+const thin = ZONES.map((z) => z.join('/')).filter((k) => (lib.zones[k] || 0) < 2);
+check('every zone has two or more types to fill it', !thin.length, { thin, zones: lib.zones });
+check('its trees, thatch and stone terrace wall are registered', !lib.trees.length && lib.thatch && lib.terrace, lib);
+
+await W(({ PACK, ZONES }) => {
+  const w = MB.doc.newWorld('satoyama');
+  w.meta.baseBiome = PACK;
+  w.meta.driveSide = 'left';
+  MB.doc.load(w);
+  const R = MB.roads, streets = [];
+  MB.doc.transact('map', () => {
+    ZONES.forEach((z, zi) => {
+      // (the paddy farms: a long road of their own well away from the rest)
+      const farm = z[0] === 'industrial' && z[1] === 'low';
+      const x0 = farm ? -700 : -300 + (zi % 2) * 340, y = farm ? -700 : 900 - Math.floor(zi / 2) * 160, len = farm ? 600 : 280;
+      R.addRoad({ kind: 'free', x: x0, y }, { kind: 'free', x: x0 + len, y }, null, z[0] === 'residential' ? 'jp-lane' : 'jp-street');
+      streets.push({ x: x0 + len / 2, y, use: z[0], density: z[1] });
+    });
+  });
+  const segs = MB.doc.list('roads.segments');
+  MB.doc.transact('zones', () => {
+    for (const s of streets) {
+      const seg = segs.find((g) => { const p = MB.roads.geo(g).poly; return Math.abs(p[0][1] - s.y) < 1 && Math.abs((p[0][0] + p[p.length - 1][0]) / 2 - s.x) < 1; });
+      s.seg = seg.id;
+      for (const side of [1, -1]) MB.zones.setZone(seg.id, side, s.use, s.density, { biome: PACK });
+    }
+  });
+  window.__streets = streets;
+}, { PACK, ZONES });
+await sleep(4500);
+for (let i = 0; i < 40; i++) {
+  if (await W(() => window.__streets.every((s) => { const zs = new Set(MB.doc.list('zones').filter((z) => z.segment === s.seg).map((z) => z.id)); return MB.doc.list('buildings').some((b) => { const l = MB.doc.get('lots', b.lot); return l && zs.has(l.zone); }); }))) break;
+  await sleep(500);
+}
+const got = await W((PACK) => {
+  const D = MB.doc, B = MB.buildings, out = [];
+  for (const s of window.__streets) {
+    const zs = new Set(D.list('zones').filter((z) => z.segment === s.seg).map((z) => z.id));
+    const bs = D.list('buildings').filter((b) => { const l = D.get('lots', b.lot); return l && zs.has(l.zone); });
+    const tops = bs.map((b) => { const r = b.resolved; if (!r) return 0; return Math.max(r.height || 0, ...(r.sections || []).map((sc) => (sc.z || 0) + (sc.height || 0))); });
+    out.push({
+      zone: s.use + '/' + s.density, n: bs.length,
+      types: [...new Set(bs.map((b) => b.buildingType))],
+      own: bs.every((b) => (B.type(b.buildingType).fills || []).some((f) => f.biome === PACK)),
+      floors: bs.map((b) => b.resolved && b.resolved.floors).filter(Boolean),
+      heights: tops.filter(Boolean),
+      farms: bs.filter((b) => b.resolved && b.resolved.farmstead).length,
+      tile: bs.filter((b) => b.resolved && /kawara|kayabuki/.test(b.resolved.roofMaterial || '')).length,
+    });
+  }
+  return out;
+}, PACK);
+for (const g of got) console.log(g.zone.padEnd(20), String(g.n).padStart(4), g.own ? 'own ' : 'MIX ', g.types.join(', '), '| floors', Math.min(...g.floors) + '-' + Math.max(...g.floors), '| top', Math.max(...g.heights).toFixed(1) + ' m');
+check('every zone builds', got.every((g) => g.n > 0), got.filter((g) => !g.n).map((g) => g.zone));
+check("every building is one of the pack's types", got.every((g) => g.own), got.filter((g) => !g.own).map((g) => g.zone + ': ' + g.types.join(',')));
+const one = got.filter((g) => g.types.length < 2);
+check('nearly every zone builds two types or more', one.length <= 3, one.map((g) => g.zone + ' ' + g.types));
+const over = got.map((g) => ({ zone: g.zone, f: Math.max(0, ...g.floors), h: Math.max(0, ...g.heights) })).filter((o) => o.f > CAP[0] || o.h > CAP[1]);
+check('nothing over five storeys or 26 m', !over.length, over);
+const farm = got.find((g) => g.zone === 'industrial/low');
+check('the paddy farms on their long road are mostly farmsteads', farm.n > 0 && farm.farms > farm.n * 0.6, farm);
+const all = got.reduce((s, g) => s + g.n, 0), tile = got.reduce((s, g) => s + g.tile, 0);
+check('tile or thatch on a good share of the roofs', tile > all * 0.3, { tile, all });
+
+const homes = await W(() => {
+  const D = MB.doc, bs = D.list('buildings').filter((b) => ['rjs-minka', 'rjs-headman'].includes(b.buildingType) && b.resolved);
+  let thatch = 0, kura = 0, yard = 0, gate = 0, heads = 0, steep = 0;
+  for (const b of bs) {
+    const r = b.resolved;
+    if (r.roofMaterial === 'kayabuki') thatch++;
+    if (b.buildingType === 'rjs-headman') { heads++; if (r.gatehouse) gate++; }
+    const g = MB.garden.of(b);
+    if (g && g.props.some((p) => p.t === 'kura')) kura++;
+    if (g && g.props.some((p) => p.t === 'woodpile' || (p.t === 'patio' && p.mat === 'earth'))) yard++;
+    if (MB.buildings.type(b.buildingType).roofPitch > 1.2) steep++;
+  }
+  const allMinka = D.list('buildings').filter((b) => b.buildingType === 'rjs-minka' && b.resolved).length;
+  return { n: bs.length, thatch, kura, yard, gate, heads, steep, allMinka };
+});
+console.log('homes', JSON.stringify(homes));
+check('the old farmhouses: some thatched, steep roofs, a kura and a work yard at most', homes.n > 4 && homes.thatch >= 1 && homes.steep === homes.n && homes.kura >= homes.n * 0.4 && homes.yard >= homes.n * 0.4, homes);
+check("the headman's house stands behind its gatehouse", homes.heads === 0 || homes.gate >= 1, homes);
+
+const paddy = await W(() => {
+  const D = MB.doc, farms = D.list('buildings').filter((b) => b.buildingType === 'rjs-paddy-farm' && b.resolved && b.resolved.farmstead);
+  return farms.map((b) => { const y = MB.furniture.yard(b), fs = b.resolved.farmstead; return { season: y && y.season, fields: y ? y.fields.filter((f) => /paddy|rice/.test(f.k)).length : 0, rows: y ? (y.props || []).filter((p) => p.t === 'ricerow' || p.t === 'hazekake').length : 0, house: !!fs.house, wall: (b.resolved.sections || []).find((sc) => sc.id === 'farmhouse')?.wallMaterial, silo: (b.resolved.sections || []).some((sc) => sc.id === 'silo'), fences: (y && y.fences.length) || 0 }; });
+});
+console.log('paddy', JSON.stringify(paddy.slice(0, 4)));
+check('the paddy farms: paddies with rice or drying racks, a minka farmhouse, no silo', paddy.length > 0 && paddy.every((p) => p.fields >= 4 && p.rows > 0 && p.house && /^jp-/.test(p.wall || '') && !p.silo), paddy);
+const sp = await W((TREES) => {
+  const seen = {};
+  for (const tr of MB.treegen.inBox([-2000, -2000, 2000, 2000])) if (TREES.includes(tr.species)) seen[tr.species] = (seen[tr.species] || 0) + 1;
+  return seen;
+}, TREES);
+console.log('species', JSON.stringify(sp));
+
+await W(() => MB.view3d.setMode('full'));
+for (let i = 0; i < 80; i++) { await sleep(400); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+await W(() => MB.view3d.setHour(14));
+const clash = await clashAudit(page);
+console.log('clash', JSON.stringify(clash));
+check('nothing drawn passes through anything else (lib-clash.mjs)', clash.trees > 30 && clash.props > 30 && clashOk(clash), clashBad(clash));
+const focus = async (type, dist, pitch, turn = 25) => {
+  const c = await W(({ type }) => {
+    const bs = MB.doc.list('buildings').filter((x) => x.buildingType === type && x.resolved && x.resolved.footprint);
+    const b = bs[Math.floor(bs.length / 2)];
+    if (!b) return null;
+    const fp = b.resolved.footprint, zn = MB.doc.get('zones', MB.doc.get('lots', b.lot).zone), sg = MB.roads.geo(MB.doc.get('roads.segments', zn.segment)).poly;
+    const mx = fp.reduce((s, p) => s + p[0], 0) / fp.length, my = fp.reduce((s, p) => s + p[1], 0) / fp.length, np = MB.geom.nearestOnPoly(sg, mx, my), nl = Math.hypot(np.x - mx, np.y - my) || 1;
+    return [mx, my, Math.atan2((np.x - mx) / nl, (np.y - my) / nl) * 180 / Math.PI];
+  }, { type });
+  if (!c) return false;
+  await W(({ c, dist, pitch, turn }) => MB.view3d.lookAt(c[0], c[1], dist, c[2] + 180 + turn, pitch), { c, dist, pitch, turn });
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  await sleep(900);
+  return true;
+};
+if (await focus('rjs-minka', 34, -32, 30)) await shot('satoyama-minka.png');
+if (await focus('rjs-headman', 40, -30, -20)) await shot('satoyama-headman.png');
+if (await focus('rjs-tin-cottage', 24, -28, 25)) await shot('satoyama-tin.png');
+if (await focus('rjs-paddy-farm', 90, -28, 20)) await shot('satoyama-paddies.png');
+if (await focus('rjs-rice-silo', 70, -22, 30)) await shot('satoyama-silo.png');
+await W(() => MB.view3d.lookAt(-140, 820, 220, 200, -30));
+await sleep(1500);
+await shot('satoyama-hamlet.png');
+
+const mig = await W(() => {
+  const w = MB.doc.newWorld('old'), packs = ['rj-satoyama'], d = MB.defaults.styleLibrary();
+  w.version = 92;
+  w.styleLibrary.biomes = w.styleLibrary.biomes.filter((b) => !packs.includes(b.id));
+  w.styleLibrary.buildingTypes = w.styleLibrary.buildingTypes.filter((t) => !/^rjs-|^jp-roadside|^jp-school$/.test(t.id))
+    .map((t) => Object.assign({}, t, { fills: (t.fills || []).filter((f) => !packs.includes(f.biome)) }));
+  w.styleLibrary.autoZonePresets = w.styleLibrary.autoZonePresets.filter((p) => !packs.includes(p.biome));
+  const m = MB.doc.migrate(JSON.parse(JSON.stringify(w))), lib = m.styleLibrary;
+  return {
+    version: m.version,
+    packs: packs.filter((p) => lib.biomes.some((b) => b.id === p)).length,
+    types: lib.buildingTypes.filter((t) => (t.fills || []).some((f) => packs.includes(f.biome))).length,
+    want: d.buildingTypes.filter((t) => (t.fills || []).some((f) => packs.includes(f.biome))).length,
+    presets: lib.autoZonePresets.filter((p) => packs.includes(p.biome)).length,
+  };
+});
+check('an older map gets the Satoyama pack, its types (the recycled ones too) and presets', mig.version >= 93 && mig.packs === 1 && mig.types === mig.want && mig.presets === 3, mig);
+
+await t.done();

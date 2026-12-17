@@ -227,6 +227,37 @@
     r.sections = (r.sections || []).concat(secs);
     r.elevator = { bins, top: H };
   }
+  // A headman's gatehouse (type.gatehouse, rural Japan: the nagaya-mon): a long low wing across the
+  // front of the compound, plaster and dark posts under a tile roof, the gateway through its middle
+  // (a big opening, two leaves stood open), in line with the house's front; the house's own walk runs
+  // through it. A section of its own (r.gatehouse: its frame extent for garden.js).
+  function gatehouse(r, lot, fp, type, seed) {
+    r.gatehouse = null;
+    const f = B.frontFrame(lot);
+    if (!f) return;
+    const le = f.ext(lot.polygon), be = f.ext(fp.polygon), rng = B.rng(seed, 'gatehouse');
+    if (rng() >= type.gatehouse || be.v0 < 9) return;
+    const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
+    const cu = (be.u0 + be.u1) / 2, w = Math.min(be.u1 - be.u0 + 2, le.u1 - le.u0 - 6), d = 4.2, v0 = Math.max(1.6, be.v0 - 6.5 - d);
+    if (w < 10) return;
+    const poly = ccwRing(P.round([f.world(cu - w / 2, v0), f.world(cu + w / 2, v0), f.world(cu + w / 2, v0 + d), f.world(cu - w / 2, v0 + d)]));
+    const inner = P.offset([{ polygon: lot.polygon }], -1);
+    if (!poly.every((p) => inner.some((sh) => P.inShape(sh, p[0], p[1])))) return;
+    const fd = r.frontDir || [-f.v[0], -f.v[1]];
+    const facades = poly.map((p, i) => {
+      const q = poly[(i + 1) % poly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / len, ny = -(q[0] - p[0]) / len, dot = nx * fd[0] + ny * fd[1];
+      // the gateway through the middle, front and back; small barred windows either side out front
+      if (Math.abs(dot) > 0.9) return { windows: dot > 0 ? 2 : 0, spacing: 4, door: null, openings: [{ kind: 'door', door: 'garage', x: len / 2, z: 1.4, w: 2.8, h: 2.8 }] };
+      return { windows: 0, spacing: 4, door: null };
+    });
+    const sec = { id: 'gatehouse', name: 'Gatehouse', footprint: poly, z: 0, floors: 1, floorHeight: 3.2, ridge: null, roofSpan: 0, roofParts: null, detached: true, look: 'block', wallMaterial: 'jp-plaster-timber', wallColor: r.wallColor || '#ece6d8', trimColor: '#3a2e24', roofColor: B.pick(rng, ['#4a4e52', '#3a3e42', '#5a5e62'].map((v) => ({ v, w: 1 }))), roofMaterial: 'kawara', windowStyle: 'jp-lattice', facades, features: [] };
+    sec.height = 3.2;
+    const pf = B.framed(poly, 0), pl = B.roofPlan(pf);
+    sec.roof = pl && pl.kind !== 'tent' && pl.kind !== 'skin' ? 'gable' : 'flat';
+    if (!B.flatRoof(sec.roof)) roofOn(sec, pl, poly, sec.roof, pf);
+    r.sections = (r.sections || []).concat([sec]);
+    r.gatehouse = { poly };
+  }
   function farmstead(r, lot, fp, type, seed) {
     r.farmstead = null;
     if (!lot || lot.land !== 'farm') return;
@@ -262,8 +293,14 @@
     // (a Western ranch: everything in logs under standing-seam metal; a dude ranch's house is its
     // lodge, bigger, with the guests' cabins in a row beside it)
     const west = B.RANCHES.includes(ch), dude = ch === 'duderanch';
+    // (a Japanese paddy farm, rural Japan: the farmhouse a minka in plaster and dark posts under a
+    // tall tile irimoya, the barn a corrugated-metal rice-drying and machine shed, no silo)
+    const jp = ch === 'paddy' || /^rj-/.test(r.biome || '');
     const LOGS = ['#7a5a3c', '#8f6a45', '#6e4f3a', '#5f4630'], TIN = ['#3f5a48', '#7a4a38', '#3a3d42', '#5a5148', '#8a8f93'];
-    const house = add('farmhouse', dude ? 'Lodge' : west ? 'Ranch house' : 'Farmhouse', dude ? rect(hu0 - 3, hu1 + 3, hv0, hv0 + hd + 3) : rect(hu0, hu1, hv0, hv0 + hd), west ? {
+    const house = add('farmhouse', dude ? 'Lodge' : west ? 'Ranch house' : 'Farmhouse', dude ? rect(hu0 - 3, hu1 + 3, hv0, hv0 + hd + 3) : rect(hu0, hu1, hv0, hv0 + hd), jp ? {
+      floors: rng() < 0.6 ? 1 : 2, floorHeight: 3.1, roof: 'irimoya', look: 'house', wallMaterial: rng() < 0.6 ? 'jp-plaster-timber' : 'jp-cedar-board', wallColor: B.pick(rng, ['#ece6d8', '#e4dccb', '#d8d2c4'].map((v) => ({ v, w: 1 }))),
+      roofColor: B.pick(rng, ['#4a4e52', '#3a3e42', '#5a5e62', '#2f3a4a'].map((v) => ({ v, w: 1 }))), roofMaterial: 'kawara', trimColor: '#3a2e24', windowStyle: rng() < 0.5 ? 'jp-shoji' : 'sliding-sash', features: [],
+    } : west ? {
       floors: dude ? 2 : 1 + (rng() < 0.5 ? 1 : 0), floorHeight: 3, roof: dude ? 'cross-gable' : 'gable', look: 'house', wallMaterial: 'log', wallColor: B.pick(rng, LOGS.map((v) => ({ v, w: 1 }))),
       roofColor: B.pick(rng, TIN.map((v) => ({ v, w: 1 }))), roofMaterial: 'standing-seam-metal', trimColor: '#4a3a2c', windowStyle: 'double-hung-1over1', features: ['chimney'],
     } : {
@@ -273,7 +310,7 @@
     // the barn: behind the house across a barnyard, long side down the lot, doors facing the road
     let barn = null;
     if (hasBarn && house) {
-      const bw = 13 + rng() * 4, bd = 20 + rng() * 10, bv0 = hv0 + hd + 14 + rng() * 6, bc = (hu0 + hu1) / 2 + side * (2 + rng() * 4);
+      const bw = jp ? 10 + rng() * 3 : 13 + rng() * 4, bd = jp ? 12 + rng() * 4 : 20 + rng() * 10, bv0 = hv0 + hd + 14 + rng() * 6, bc = (hu0 + hu1) / 2 + side * (2 + rng() * 4);
       const poly = rect(bc - bw / 2, bc + bw / 2, bv0, bv0 + bd);
       // its doors: a big sliding door in the middle of the end that faces the road, a smaller one at the back
       const fd = r.frontDir || [-f.v[0], -f.v[1]];
@@ -282,7 +319,10 @@
         if (Math.abs(dot) > 0.9) return { windows: 0, spacing: 4, door: null, openings: [{ kind: 'door', door: 'garage', x: len / 2, z: dot > 0 ? 2 : 1.6, w: dot > 0 ? 4.2 : 3.2, h: dot > 0 ? 4 : 3.2 }] };
         return { windows: Math.max(1, Math.floor(len / 5)), spacing: 5, door: null };
       });
-      barn = add('barn', 'Barn', poly, west ? {
+      barn = add('barn', jp ? 'Rice-drying shed' : 'Barn', poly, jp ? {
+        floors: 1, floorHeight: 5 + rng() * 1, roof: 'gable', look: 'block', wallMaterial: 'corrugated-metal', wallColor: B.pick(rng, ['#9aa0a4', '#7a8a8e', '#a8a296', '#6a7a6e'].map((v) => ({ v, w: 1 }))),
+        roofColor: B.pick(rng, ['#8a8f93', '#6a5a4a', '#3f5a48', '#7a3a30'].map((v) => ({ v, w: 1 }))), roofMaterial: 'standing-seam-metal', trimColor: '#5a5e62', windowStyle: 'small-punched', facades, features: [],
+      } : west ? {
         floors: 1, floorHeight: 6 + rng() * 1, roof: 'gable', look: 'block', wallMaterial: rng() < 0.6 ? 'log' : 'board-and-batten', wallColor: B.pick(rng, ['#7a5a3c', '#6e5a48', '#8a7a66', '#5f4630'].map((v) => ({ v, w: 1 }))),
         roofColor: B.pick(rng, ['#6f7477', '#8a8f93', '#7a4a38', '#5a5148'].map((v) => ({ v, w: 1 }))), roofMaterial: rng() < 0.7 ? 'standing-seam-metal' : 'wood-shake', trimColor: '#4a3a2c', windowStyle: 'small-punched', facades, features: [],
       } : {
@@ -319,7 +359,7 @@
     }
     // a silo beside the barn, or beside the barn by the road
     const sb = barn ? f.ext(barn.footprint) : hasBarn ? null : be;
-    if (sb && !west && rng() < (hasBarn ? 0.6 : 0.4)) {
+    if (sb && !west && !jp && rng() < (hasBarn ? 0.6 : 0.4)) {
       const rad = 2.6 + rng() * 0.8, cu = side > 0 ? sb.u1 + rad + 0.4 : sb.u0 - rad - 0.4, cv = sb.v0 + 4 + rng() * 4, ring = [];
       for (let i = 0; i < 14; i++) ring.push(f.world(cu + Math.cos((i / 14) * 2 * Math.PI) * rad, cv + Math.sin((i / 14) * 2 * Math.PI) * rad));
       const poly = ccwRing(P.round(ring));
@@ -1680,7 +1720,7 @@
   // The northeast packs' farms, on inland low industrial lots: a farm stand or barn by the road with
   // its crop behind (furniture.js farmyard): apple trees, pumpkins, Christmas trees, blueberries,
   // a nursery's greenhouses and potted shrubs, a hay field with round bales.
-  B.FARMS = ['orchard', 'pumpkins', 'treefarm', 'berries', 'nursery', 'haybarn', 'ranch', 'duderanch', 'canefield'];
+  B.FARMS = ['orchard', 'pumpkins', 'treefarm', 'berries', 'nursery', 'haybarn', 'ranch', 'duderanch', 'canefield', 'paddy'];
   B.RANCHES = ['ranch', 'duderanch']; // the West's: log buildings, pasture and hay, buck-and-rail fences
   B.WORKS = ['warehouse', 'workshop', 'fishhouse', 'factory', ...B.BOATS, ...B.FARMS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
@@ -1909,7 +1949,10 @@
     }
     const flatRoof = B.flatRoof(roof);
     r.roofMaterial = has('roofMaterial') ? ov.roofMaterial : flatRoof ? 'membrane' : B.pick(B.rng(seed, 'roofMaterial'), options((biome.roofMaterials || []).filter((o) => o.v !== 'membrane'), type.roofMaterials || null, GLOBAL.roofMaterial)); // (a type may keep to its own: type.roofMaterials)
-    r.roofColor = has('roofColor') ? ov.roofColor : B.pick(B.rng(seed, 'roofColor'), (!flatRoof && MC[r.roofMaterial]) || options(biome.roofColors, null, GLOBAL.roofColor));
+    // (a type may keep its own roof paint, type.roofColors: rural Japan's tin sheathing an old thatch
+    // in red, blue or green)
+    const typeRoofK = !design && !flatRoof && type.roofColors && type.roofColors.length ? type.roofColors.map((v) => (typeof v === 'string' ? { v, w: 1 } : v)) : null;
+    r.roofColor = has('roofColor') ? ov.roofColor : B.pick(B.rng(seed, 'roofColor'), typeRoofK || (!flatRoof && MC[r.roofMaterial]) || options(biome.roofColors, null, GLOBAL.roofColor));
     // A shop type with trades (Northeast Colonial's) is one of them: antiques, a boutique, a marine supply, a
     // realtor. With a unitWidth it is a row of shops along the front (r.shops), each its own trade,
     // the next one along never the same as its neighbour where a second pick can help it.
@@ -2132,6 +2175,7 @@
     }
     if (!design && !custom && fp && B.FARMS.includes(ch)) farmstead(r, lot, fp, type, seed);
     if (!design && !custom && fp && type.elevator) grainElevator(r, lot, fp, type, seed);
+    if (!design && !custom && fp && lot && type.gatehouse) gatehouse(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'plaza' || ch === 'mall')) retailCenter(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'apartments' || ch === 'townhomes')) homesComplex(r, lot, fp, type, seed);
     return r;

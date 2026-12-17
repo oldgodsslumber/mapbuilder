@@ -1,6 +1,6 @@
 // Close-up greenery the nature pack doesn't have (CLOSE_DETAIL_PLAN.md): clipped cones, boxwood
 // balls, rhododendron, mountain laurel, hydrangea, roses, forsythia, sagebrush, creosote, saw
-// palmetto, palms, the gajumaru with its aerial roots, the pandanus on its stilts, and the leafy
+// palmetto, palms, bamboo, the gajumaru with its aerial roots, the pandanus on its stilts, and the leafy
 // skin of a hedge. Built here, in the pack's own way, from the
 // pack's own pictures: flat cards, each carrying a painted leaf cluster, needle sprig, leaf or
 // flower, scattered over the plant's shape. A model comes out in js/closeup.js's form:
@@ -314,6 +314,30 @@
         }
       }
       return { parts: [st, lf], h: 3.4, w: 2.6, crown: [1.4, 3.4, 1.3] };
+    },
+    // a bamboo clump (madake, rural Japan's groves): fifteen-odd tall smooth culms, 6-9 m, rising
+    // close together and leaning out a little as they go up, the top third feathered with sprays of
+    // narrow leaves drooping out from the culm
+    Gen_Bamboo(rand) {
+      const st = new Part(R.bark, 'Bark', false), lf = new Part(R.leafLong, 'Leaves');
+      const culms = 14 + Math.floor(rand() * 5);
+      let top = 0;
+      for (let s = 0; s < culms; s++) {
+        const a0 = rand() * Math.PI * 2, o = Math.sqrt(rand()) * 0.7, H = 6 + rand() * 3, lean = 0.4 + rand() * 0.9;
+        const bx = Math.cos(a0) * o, bz = Math.sin(a0) * o, dx = Math.cos(a0) * lean, dz = Math.sin(a0) * lean;
+        const at = (t) => [bx + dx * t * t, H * t, bz + dz * t * t];
+        tube(st, [at(0), at(0.35), at(0.7), at(1)].map((p, i) => (i ? p : [p[0], -0.05, p[2]])), [0.055, 0.05, 0.04, 0.02], 6, 0.3);
+        top = Math.max(top, H);
+        for (let k = 0, n = 9 + Math.floor(rand() * 4); k < n; k++) {
+          const t = 0.58 + (k / n) * 0.42, c = at(t), th = rand() * Math.PI * 2, L = 0.45 + rand() * 0.25;
+          const dir = norm([Math.cos(th), -0.35 - rand() * 0.4, Math.sin(th)]), face = norm([Math.cos(th) * 0.3, 1, Math.sin(th) * 0.3]);
+          for (let j = 0; j < 3; j++) {
+            const d2 = norm([dir[0] + (rand() - 0.5) * 0.6, dir[1], dir[2] + (rand() - 0.5) * 0.6]);
+            leafCard(lf, R.leafLong, [c[0] + d2[0] * L * 0.55, c[1] + d2[1] * L * 0.55, c[2] + d2[2] * L * 0.55], d2, face, L * 0.22, L, face);
+          }
+        }
+      }
+      return { parts: [st, lf], h: top + 0.3, w: 3.6, crown: [top * 0.55, top + 0.3, 1.8] };
     },
     // a sago palm (cycad): a short shaggy trunk under a stiff rosette of glossy feather fronds arching
     // out level and a little up (1.8 m across, 1.1 high)

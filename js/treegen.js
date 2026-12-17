@@ -86,6 +86,16 @@
     // compound wall against the typhoons; the pandanus (screw pine) at the beach on its stilt roots
     { id: 'fukugi', name: 'Fukugi (windbreak tree)', color: '#2f5a34', crown: 3.2 },
     { id: 'pandanus', name: 'Pandanus (screw pine)', color: '#5f8a45', crown: 2.6 },
+    // rural Japan (RURAL_JAPAN_PACKS_PLAN.md): the sugi (Japanese cedar) planted in dark ranks up
+    // every hill and in a windbreak round the farmhouse; the hinoki, a softer blunter cypress; a
+    // bamboo grove at each hamlet's edge; the persimmon by every house, orange fruit on bare
+    // branches in autumn; the konara oak of the coppice woods; the red pine, its trunk orange
+    { id: 'sugi', name: 'Sugi (Japanese cedar)', color: '#2a4a30', crown: 3.2 },
+    { id: 'hinoki', name: 'Hinoki cypress', color: '#35553a', crown: 3.4 },
+    { id: 'bamboo', name: 'Bamboo grove (madake)', color: '#7a9a4a', crown: 3.4 },
+    { id: 'persimmon', name: 'Persimmon (kaki)', color: '#5f8a3f', crown: 4.2 },
+    { id: 'konara-oak', name: 'Konara oak', color: '#5a7f3e', crown: 5.2 },
+    { id: 'japanese-red-pine', name: 'Japanese red pine', color: '#3a5a3a', crown: 4.2 },
     // what grows under the trees of a forest
     { id: 'fern', name: 'Undergrowth · ferns', color: '#5f9a4a', crown: 1.1, shrub: true },
     { id: 'mountain-laurel', name: 'Bush · mountain laurel', color: '#2f5f3a', crown: 2.4, shrub: true },
@@ -98,6 +108,8 @@
     // bougainvillea (a magenta mass)
     { id: 'hibiscus', name: 'Bush · hibiscus', color: '#3f7238', crown: 1.4, shrub: true },
     { id: 'bougainvillea', name: 'Bush · bougainvillea', color: '#b8407a', crown: 1.8, shrub: true },
+    // rural Japan: a tea bush, clipped in a rounded row (and the tea fields of phase 2)
+    { id: 'tea-bush', name: 'Bush · tea', color: '#3f6a34', crown: 1.4, shrub: true },
     // farm crops (furniture.js farmyard), planted in rows; never part of 'Mixed species'
     { id: 'apple', name: 'Apple tree', color: '#5f8f45', crown: 2.6, crop: true },
     { id: 'balsam-fir', name: 'Balsam fir (Christmas tree)', color: '#2c5a40', crown: 1.25, crop: true },

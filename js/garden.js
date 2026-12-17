@@ -82,7 +82,7 @@
   const FURNITURE = [{ frame: '#f0efea', seat: '#f0efea' }, { frame: '#2b2c2e', seat: '#5d6a74' }, { frame: '#8a6a48', seat: '#8a6a48' }, { frame: '#3b4a3c', seat: '#c9c2ae' }];
   // Adirondack lawn chairs: painted white, green, red, blue, or natural wood
   const LAWN_CHAIRS = ['#efece4', '#3d5a3f', '#a8382f', '#2f5f8a', '#9a7350'];
-  const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c', gravel: '#aca79b', engawa: '#97724c', dg: '#b09474', 'dg-rose': '#a98a76', bark: '#5e4636' };
+  const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c', gravel: '#aca79b', engawa: '#97724c', dg: '#b09474', 'dg-rose': '#a98a76', bark: '#5e4636', earth: '#9a8b70' }; // (earth: a Japanese farmhouse's work yard, packed and swept)
   // a Japanese yard's things (japaneseYard): glazed and terracotta pots, clipped evergreens,
   // a steel shed's paint, washing on the line
   const JP_POTS = ['#a0583a', '#8a4a32', '#3f5a78', '#6b6f73', '#cfc8b8', '#2f3a44'];
@@ -753,6 +753,10 @@
       const take = (u0, u1, v0, v1) => taken.push([u0, u1, v0, v1]);
       // (Okinawa: a water tank on its stand behind the house, an open stair up the front corner)
       const gtk = MB.view3d && MB.view3d.groundTank ? MB.view3d.groundTank(b) : null, ost = MB.view3d && MB.view3d.outsideStair ? MB.view3d.outsideStair(b) : null;
+      // (a headman's gatehouse across the front, buildings.js gatehouse: kept clear, the way through it too)
+      const gh = b.resolved && b.resolved.gatehouse;
+      let ghV1 = null;
+      if (gh) { const qs = gh.poly.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); ghV1 = Math.max(...vs); take(Math.min(...us) - 0.6, Math.max(...us) + 0.6, Math.min(...vs) - 1.2, Math.max(...vs) + 1.2); }
       if (gtk) { const q = local([gtk.x, gtk.y]); take(q[0] - gtk.r - 0.3, q[0] + gtk.r + 0.3, q[1] - gtk.r - 0.3, q[1] + gtk.r + 0.3); }
       if (ost) { const qs = ost.quad.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); take(Math.min(...us) - 0.2, Math.max(...us) + 0.2, Math.min(...vs) - 0.2, Math.max(...vs) + 0.2); }
       const okAt = (pu, pv, r, pad) => clear(pu, pv, pad != null ? pad : 0.1) && !nearTree(pu, pv, r + 0.3) && clear(pu - r, pv - r, 0.05) && clear(pu + r, pv + r, 0.05) && free(pu - r, pu + r, pv - r, pv + r);
@@ -802,9 +806,34 @@
         props.push({ t: 'azalea', u: pu, v: pv, r: rr, h: rr * 0.75, color: pick(['#3f6a35', '#486f38', '#3a6233']), bloom: rng() < 0.6 ? pick(['#e0457b', '#f07aa8', '#c93d8f', '#f5f2ea', '#e8533f']) : null });
         take(pu - rr, pu + rr, pv - rr, pv + rr);
       };
+      // a farmhouse's work yard (type.farmYard, rural Japan: the niwa): the open ground between the
+      // road and the house, packed earth and gravel side to side, where the rice is threshed and dried;
+      // a stack of firewood against the side of the house, a hazekake rack along one edge
+      if (type.farmYard && front > 6 && MB.buildings.rng(b.seed, 'farmYard')() < type.farmYard) {
+        const fv0 = ghV1 != null ? ghV1 + 1.4 : le.v0 + 1.0, fv1 = be.v0 - 0.4;
+        let rc = { t: 'patio', u0: le.u0 + 0.6, u1: le.u1 - 0.6, v0: fv0, v1: fv1, mat: 'earth' };
+        const ok = (q) => [[q.u0, q.v0], [q.u1, q.v0], [q.u1, q.v1], [q.u0, q.v1]].every(([pu, pv]) => inLot(pu, pv) && !wet(...world(pu, pv)));
+        for (let k = 0; k < 6 && !ok(rc); k++) rc = Object.assign({}, rc, { u0: rc.u0 + 0.3, u1: rc.u1 - 0.3, v0: rc.v0 + 0.2 });
+        const yardOk = fv1 - fv0 > 2 && ok(rc);
+        if (yardOk) props.push(rc);
+        for (const sd of rng() < 0.5 ? [-1, 1] : [1, -1]) {
+          const su = sd > 0 ? be.u1 + 0.5 : be.u0 - 0.5, len = Math.min(3.2, be.v1 - be.v0 - 1.5), sv = be.v0 + 0.8 + len / 2;
+          if (len > 1.5 && okAt(su, sv - len / 2 + 0.3, 0.3, 0.05) && okAt(su, sv + len / 2 - 0.3, 0.3, 0.05)) {
+            props.push({ t: 'woodpile', u: su, v: sv, len, h: 1.1 + rng() * 0.4 });
+            take(su - 0.4, su + 0.4, sv - len / 2, sv + len / 2);
+            break;
+          }
+        }
+        if (rng() < 0.5) {
+          const hu = rng() < 0.5 ? le.u0 + 1.2 : le.u1 - 1.2, hv = (fv0 + fv1) / 2, len = Math.min(8, fv1 - fv0 - 1.5);
+          const along = () => { for (let o = -len / 2; o <= len / 2 + 0.01; o += 0.8) if (!okAt(hu, hv + o, 0.3, 0.05)) return false; return true; };
+          if (len > 3 && along()) { props.push({ t: 'hazekake', u: hu, v: hv, len, h: 1.7 }); take(hu - 0.4, hu + 0.4, hv - len / 2, hv + len / 2); }
+        }
+        if (yardOk) take(rc.u0, rc.u1, rc.v0, rc.v1); // (the open yard: nothing planted on it)
+      }
       // the front yard's ground: gravel more often than grass, laid in pieces between the walk, the
       // car's paving and the bicycles
-      if (front > 1.2 && rng() < (jpTrad ? 0.75 : 0.55)) {
+      if (front > 1.2 && rng() < (jpTrad ? 0.75 : 0.55) && !(type.farmYard && front > 6)) {
         const fv0 = le.v0 + 0.5, fv1 = be.v0 + 0.3;
         let runs = [[le.u0 + 0.3, le.u1 - 0.3]];
         for (const r2 of [drive, walk, dr && dr.bikes]) if (r2) runs = runs.flatMap(([a, c]) => [[a, Math.min(c, r2.u0 - 0.05)], [Math.max(a, r2.u1 + 0.05), c]]).filter(([a, c]) => c - a > 0.6);
@@ -876,7 +905,7 @@
       }
       // a merchant's storehouse (type.kura): a two-storey plastered kura in a back corner, its door
       // toward the house, first in the yard so the rest plants round it
-      if (type.kura && back > 6) {
+      if (type.kura && back > 6 && (type.kura === true || MB.buildings.rng(b.seed, 'kura')() < type.kura)) {
         const w = 3.6, d = 4.2, h = 5.4, right = rng() < 0.5;
         for (const r2 of [right, !right]) {
           const su = r2 ? yu1 - w / 2 - 0.2 : yu0 + w / 2 + 0.2, sv = yv1 - d / 2 - 0.2;

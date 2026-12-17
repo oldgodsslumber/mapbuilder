@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 92;
+  const VERSION = 93;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,20 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 92 -> 93: the first rural Japan pack (RURAL_JAPAN_PACKS_PLAN.md phase 1): Satoyama Farm
+    // Villages, its types (minka under thatch or tile, the headman's gatehouse, paddy farms, the rice
+    // silo), presets, the shared types it recycles taking its fills, and the stone terrace wall.
+    // Nothing in the map uses them yet.
+    92(w) {
+      addPacks(w, MB.defaults.ruralJapanPacks);
+      const lib = w.styleLibrary, d = MB.defaults.styleLibrary();
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      for (const t of lib.buildingTypes) {
+        const dt = d.buildingTypes.find((x) => x.id === t.id);
+        if (!dt || !Array.isArray(t.fills)) continue;
+        for (const f of dt.fills || []) if (f.biome === 'rj-satoyama' && !t.fills.some((g) => g.biome === f.biome && g.use === f.use && g.density === f.density)) t.fills.push(f);
+      }
     },
     // 91 -> 92: Northeast Colonial's gas lamps and brick sidewalks, and the dense downtown's steel
     // cobra-head poles (US_PACK_DETAIL_AUDIT.md). A pack given lamps by hand keeps them.
