@@ -3353,8 +3353,13 @@
   V3.carsAt = (seg, x, y) => { const cs = carStyleAt(seg, x, y); return cs ? { style: styleName(cs), cars: carsOf(cs, seg) } : null; };
   // Concrete sleepers under one track (centre o across the line, hw half long): a slab every 0.6 m
   // (none where a road crosses, xs: the panels cover them there)
-  function sleepers(geo, fr, o, hw, k, xs = []) {
+  // Sleepers every 0.6 m from 0.3 along the track: blocks 6 cm deep, their tops 17.5 cm over the
+  // profile (the rails' feet stand on them), a hair inside the close level's own (close-props.js
+  // track) so its blocks cover these. tie: a timber tie on a line without concrete sleepers (a
+  // little narrower and longer, browns varying tie to tie).
+  function sleepers(geo, fr, o, hw, k, xs = [], tie = false) {
     let s0 = 0;
+    const hu = tie ? 0.11 : 0.12, hv = tie ? hw + 0.14 : hw, zt = 0.175, zb = 0.115;
     for (let i = 0; i < fr.length - 1; i++) {
       const a = fr[i], b = fr[i + 1];
       const L = Math.hypot(b.x - a.x, b.y - a.y);
@@ -3362,13 +3367,70 @@
       if (a.tunnel || b.tunnel || hidden(a, b)) continue;
       for (let d = 0.3; d < L; d += 0.6) {
         if (xs.some((x) => Math.abs(x.s - (s0 - L + d)) < x.half)) continue;
-        const f = d / L, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, z = a.z + (b.z - a.z) * f + 0.17;
+        const f = d / L, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, z = a.z + (b.z - a.z) * f;
         const nx = a.nx + (b.nx - a.nx) * f, ny = a.ny + (b.ny - a.ny) * f, tx = (b.x - a.x) / L, ty = (b.y - a.y) / L;
-        const p = (u, v) => w3(x + nx * (o + v) + tx * u, y + ny * (o + v) + ty * u, z);
-        geo.quad(p(-0.12, -hw), p(0.12, -hw), p(0.12, hw), p(-0.12, hw), k);
+        const p = (u, v, h) => w3(x + nx * (o + v) + tx * u, y + ny * (o + v) + ty * u, z + h);
+        const kk = tie ? shadeRgb(k, 0.85 + 0.3 * Math.abs(Math.sin(x * 3.1 + y * 1.7))) : k, ks = shadeRgb(kk, 0.78);
+        geo.quad(p(-hu, -hv, zt), p(hu, -hv, zt), p(hu, hv, zt), p(-hu, hv, zt), kk);
+        geo.quad(p(-hu, -hv, zb), p(-hu, -hv, zt), p(-hu, hv, zt), p(-hu, hv, zb), ks);
+        geo.quad(p(hu, hv, zb), p(hu, hv, zt), p(hu, -hv, zt), p(hu, -hv, zb), ks);
+        geo.quad(p(hu, -hv, zb), p(hu, -hv, zt), p(-hu, -hv, zt), p(-hu, -hv, zb), ks);
+        geo.quad(p(-hu, hv, zb), p(-hu, hv, zt), p(hu, hv, zt), p(hu, hv, zb), ks);
       }
     }
   }
+  // A rail at offset o, its head's top dz over the profile: off the street the head (6.8 cm wide,
+  // 4 cm deep), the web and the foot (12 cm wide) down to the sleepers' tops, swept frame to frame,
+  // just inside the close level's swept section (close-props.js RAIL_PROF) so that covers it near the
+  // camera. In the street (flush=true) the head in the paving and the dark groove beside it.
+  const RAIL_MID = [[-0.06, 0.175], [-0.06, 0.186], [-0.008, 0.198], [-0.008, 0.238], [-0.034, 0.243], [-0.034, 0.279], [0.034, 0.279], [0.034, 0.243], [0.008, 0.238], [0.008, 0.198], [0.06, 0.186], [0.06, 0.175]];
+  function railLine(geo, fr, o, dz, k, keep, flush) {
+    if (flush) {
+      strip(geo, fr, o - 0.035, o + 0.035, dz + 0.004, shadeRgb(k, 1.6), keep);
+      strip(geo, fr, o + 0.035, o + 0.075, dz + 0.002, col(0x18191b), keep);
+      return;
+    }
+    // (the head's top worn bright, its sides steel, the web and foot rust brown)
+    const lift = dz - 0.279, top = shadeRgb(k, 1.7), rust = col(0x54402f), EK = RAIL_MID.slice(0, -1).map((q, e) => (e === 5 ? top : e >= 3 && e <= 7 ? k : rust));
+    for (let i = 0; i < fr.length - 1; i++) {
+      const a = fr[i], b = fr[i + 1];
+      if ((keep && !keep(a, b)) || hidden(a, b)) continue;
+      const P = (f, q) => w3(f.x + f.nx * (o + q[0]), f.y + f.ny * (o + q[0]), f.z + q[1] + lift);
+      for (let e = 0; e + 1 < RAIL_MID.length; e++) {
+        const q0 = RAIL_MID[e], q1 = RAIL_MID[e + 1];
+        geo.quad(P(a, q0), P(b, q0), P(b, q1), P(a, q1), EK[e]);
+      }
+    }
+  }
+  // The ballast bed: flat across the tracks (each sleeper's ends 5 cm in from its edge) 15.5 cm over
+  // the profile, the sleepers sunk in it, then a shoulder falling to the ground at +-half on each
+  // side (inside the close level's own bed, close-props.js track)
+  function ballastBed(geo, fr, tracks, hw, half, k, keep) {
+    const lo = Math.min(...tracks) - hw - 0.05, hi = Math.max(...tracks) + hw + 0.05;
+    const H = Math.max(half, hi + 0.3), Lw = Math.min(-half, lo - 0.3);
+    // across: the shoulder's foot, its top, the bed every 0.25 m, the far top and foot; along: a row
+    // every 0.3 m. Each corner's colour a stone's shade hashed from where it lies, so the stone
+    // mottles (the close level's bed, close-props.js track, lays its stones over this near the camera)
+    const cols = [Lw, lo], zs = [-0.02, 0.155];
+    const nb = Math.max(1, Math.round((hi - lo) / 0.25));
+    for (let q = 1; q < nb; q++) { cols.push(lo + ((hi - lo) * q) / nb); zs.push(0.155); }
+    cols.push(hi, H); zs.push(0.155, -0.02);
+    const shadeAt = (x, y, sh) => shadeRgb(k, sh * (0.72 + 0.5 * Math.abs(Math.sin(Math.round(x * 4) * 12.9898 + Math.round(y * 4) * 78.233) * 43758.5453 % 1)));
+    const tri3 = (A, B, C) => { geo.tri(A.p, B.p, C.p, A.k); const n = geo.col.length; geo.col.splice(n - 6, 6, B.k[0], B.k[1], B.k[2], C.k[0], C.k[1], C.k[2]); };
+    for (let i = 0; i < fr.length - 1; i++) {
+      const a = fr[i], b = fr[i + 1];
+      if ((keep && !keep(a, b)) || hidden(a, b)) continue;
+      const L = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.round(L / 0.3));
+      let prev = null;
+      for (let r = 0; r <= n; r++) {
+        const f = r / n, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, z = a.z + (b.z - a.z) * f, nx = a.nx + (b.nx - a.nx) * f, ny = a.ny + (b.ny - a.ny) * f;
+        const row = cols.map((o, c) => { const px = x + nx * o, py = y + ny * o; return { p: w3(px, py, z + zs[c]), k: shadeAt(px, py, c === 0 || c === cols.length - 1 ? 0.8 : 1) }; });
+        if (prev) for (let c = 0; c + 1 < cols.length; c++) { tri3(prev[c], row[c], row[c + 1]); tri3(prev[c], row[c + 1], prev[c + 1]); }
+        prev = row;
+      }
+    }
+  }
+
   // A Japanese line's overhead (biome.transit.overhead 'jp'): a steel portal over the tracks every
   // ~40 m (two pipe masts just off the bed and a beam across), a dropper to each track; each track's
   // contact wire 5.1 m over the rail and its messenger 0.9 m above it; a feeder along the mast tops.
@@ -3483,7 +3545,7 @@
     railFold = ageo;
     aerialRecs = { towers: [], cabins: [], cables: [] };
     railTunnelPts = [];
-    const ballast = col(0x6b6257), steel = col(0x2c2f34), concrete = col(0x9a9da3);
+    const ballast0 = col(0x6b6257), ballastJp = col(0x7e7b75), steel = col(0x2c2f34), concrete = col(0x9a9da3);
     const tstats = (V3.transitStats = { entrances: [], trains: [], wires: 0, spans: [] });
     // (levels.js, BRIDGES_PLAN.md phase 3) track follows its nodes' heights: bridges in their
     // styles, cuts with walls and portals, tunnels inside a lit tube, as roads
@@ -3499,8 +3561,9 @@
       // (Rail.spec: a commuter line in a Tokyo pack is two narrow-gauge tracks on one wider bed,
       // on concrete sleepers, under steel portals)
       const spec = Rail.spec(seg), tracks = Rail.trackOffsets(spec), gh = spec.gauge / 2;
+      const ballast = spec.sleepers ? ballastJp : ballast0; // (a Japanese line's grey crushed stone)
       // (where roads cross at grade, and how far along the track each road's width reaches)
-      const xings = spec.sleepers ? Rail.crossingsOn(seg).map((q) => { const L = Rail.crossingLayout(q.c); return { s: q.s, half: L ? L.reach + 0.3 : 4 }; }) : [];
+      const xings = seg.grade !== 'street' ? Rail.crossingsOn(seg).map((q) => { const L = Rail.crossingLayout(q.c); return { s: q.s, half: L ? L.reach + 0.3 : 4 }; }) : [];
       const type = Rail.type(seg.railType), fr = frames(Tn.railProfile(seg)), half = Rail.bedHalf(seg, spec), deckHalf = half + 0.6;
       const street = seg.grade === 'street', onBridge = (a, b) => a.bridge || b.bridge;
       // street track down a wide grass median (New Orleans' neutral ground) is set in the turf, up
@@ -3511,17 +3574,18 @@
         tstats.turf = (tstats.turf || 0) + 1;
       }
       if (!street) {
-        strip(geo, fr, -half, half, 0.1, ballast, (a, b) => !onBridge(a, b));
+        ballastBed(geo, fr, tracks, gh + 0.45, half, ballast, (a, b) => !onBridge(a, b));
+        // (on a deck: a layer of ballast within the parapets, on the deck's concrete, its edges closed)
+        if (fr.some((f) => f.bridge)) { strip(geo, fr, -half, half, 0.155, ballast, onBridge); for (const e of [-half, half]) side(geo, fr, e, 0.06, 0.155, shadeRgb(ballast, 0.8), onBridge); }
         if (fr.some((f) => f.bridge)) strip(geo, fr, -deckHalf, deckHalf, 0.06, concrete, onBridge);
         // a floor slab out to the walls of a cut or tunnel (the ballast is narrower)
         if (fr.some((f) => f.cut || f.tunnel)) strip(geo, fr, -deckHalf - 0.3, deckHalf + 0.3, 0.03, shadeRgb(concrete, 0.8), (a, b) => a.cut || b.cut || a.tunnel || b.tunnel);
       }
       for (const c of tracks) {
-        if (spec.sleepers && !street) sleepers(geo, fr, c, gh + 0.45, col(0xa7a49c), xings);
-        // (off the street, a rail is drawn as its head, 7 cm wide: the close level's own rails
-        // (close-props.js track) lay their web and foot under it)
-        const rw = street ? 0.07 : 0.035;
-        for (const o of [c - gh, c + gh]) strip(geo, fr, o - rw, o + rw, dzR, steel);
+        if (!street) sleepers(geo, fr, c, gh + 0.45, spec.sleepers ? col(0xa7a49c) : col(0x5b4a3a), xings, !spec.sleepers);
+        // (off the street, the rail's whole section: railLine; the close level's own rails
+        // (close-props.js track) are swept just over it near the camera)
+        for (const o of [c - gh, c + gh]) railLine(geo, fr, o, dzR, steel, null, street);
       }
       if (!street) railTracks.push({ pts: fr.map((f) => ({ x: f.x, y: f.y, z: f.z, nx: f.nx, ny: f.ny, t: !!f.tunnel })), tracks, gh, dz: dzR, sleepers: !!spec.sleepers, xings, slab: col(0xa7a49c), bed: half, steel });
       // a passing loop at a station (Rail.stationLayout loop): its own ballast, sleepers and rails
@@ -3536,9 +3600,11 @@
           pts.push({ x: a.x + (-(b.y - c.y) / l) * o, y: a.y + ((b.x - c.x) / l) * o, z: a.z, s: ss });
         }
         const lf = frames(pts);
-        strip(geo, lf, -half, half, 0.1, ballast);
-        if (spec.sleepers) sleepers(geo, lf, 0, gh + 0.45, col(0xa7a49c));
-        for (const o of [-gh, gh]) strip(geo, lf, o - 0.035, o + 0.035, dzR, steel);
+        ballastBed(geo, lf, [0], gh + 0.45, half, ballast);
+        // (the bed flat between the loop and the main track, a hair under both beds' tops, so their shoulders leave no ridge)
+        strip(geo, lf, 0, (f) => -Rail.loopOffset(L, f.s), 0.152, ballast);
+        sleepers(geo, lf, 0, gh + 0.45, spec.sleepers ? col(0xa7a49c) : col(0x5b4a3a), [], !spec.sleepers);
+        for (const o of [-gh, gh]) railLine(geo, lf, o, dzR, steel);
         railTracks.push({ pts: lf.map((f) => ({ x: f.x, y: f.y, z: f.z, nx: f.nx, ny: f.ny, t: false })), tracks: [0], gh, dz: dzR, sleepers: !!spec.sleepers, xings: [], slab: col(0xa7a49c), bed: half, steel, loop: true });
         tstats.loops = (tstats.loops || 0) + 1;
       }
