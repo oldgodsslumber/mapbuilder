@@ -1496,8 +1496,8 @@ on any sign, so Japanese signs have no kanji.
     ahead) at the other. `mount: flat`; `flag` (an arm off a wall plate); or `ceiling` (two stems to
     canopies, `drop` 0.15–0.5 m). Flag and ceiling plates are drawn on both faces, with the arrow
     keeping its physical direction.
-  - **`open`:** a board on a suction hook and cord. `face: open` is red with a white border and a
-    warm lit panel; `closed` is dark with a white border.
+- Open / closed boards are not in this family: there are too many kinds, and their words need a
+  typeface. They will be textures.
 - **Colors by look:** us: dark plate, white figures. jp: light plate, blue men, red women. modern:
   stainless or black. vintage: brass, walnut or green with brass figures.
 - **Mounting:** flat: back on y = t/2 (t 4–8 mm), z from the plate's bottom edge. Flag: wall at
@@ -1511,7 +1511,6 @@ on any sign, so Japanese signs have no kanji.
   - restroom (flag): bottom edge at 2.03 m or higher, beside the restroom door.
   - arrow: flat, center at 1.5–1.8 m; flag, bottom edge at 2.03 m or higher; ceiling, bottom at 2.1 m
     or higher, square to the hall.
-  - open: on the door glass, plate bottom at 1.3–1.5 m, back on the glass plane.
 
 ### 6.38 Screens
 

@@ -91,7 +91,10 @@ const feats = await W(() => {
 });
 const share = (id, k) => (feats.by[id] ? feats.by[id][k] / feats.by[id].n : 0);
 check('most tenements have a fire escape down the front', share('nyc-tenement', 'fe') > 0.7, feats.by['nyc-tenement']);
-check('most prewar apartment houses have a water tower', share('nyc-prewar-apartments', 'wt') > 0.6 && share('nyt-prewar-apartments', 'wt') > 0.6, [feats.by['nyc-prewar-apartments'], feats.by['nyt-prewar-apartments']]);
+// pooled: one pack can roll only a handful of these, and 3 of 5 is no signal
+const pwTypes = ['nyc-prewar-apartments', 'nyt-prewar-apartments'].map((id) => feats.by[id] || { n: 0, wt: 0 });
+const pwN = pwTypes[0].n + pwTypes[1].n, pwWT = pwTypes[0].wt + pwTypes[1].wt;
+check('most prewar apartment houses have a water tower', pwN >= 10 && pwWT / pwN > 0.6, pwTypes);
 check('row houses and Outer Boroughs houses have neither', ['nyc-brownstone-row', 'nyo-tudor-house', 'nyo-brick-row'].every((id) => !feats.by[id] || (!feats.by[id].fe && !feats.by[id].wt)));
 check('no fire escape or water tower outside the New York types, nor a fire escape under four storeys', !feats.stray.length, feats.stray.slice(0, 5));
 // phase C: the street wall, high stoops with areaways, courts

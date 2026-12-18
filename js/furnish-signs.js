@@ -186,8 +186,8 @@
   // Small plaques, pictograms only (no words): restroom door signs (men, women, all-gender,
   // accessible, the pair), employees only (a person in a red no-entry ring), office (a person at a
   // desk), the hall arrow (a pictogram and an arrow; flat on the wall, a flag sticking out of it or
-  // hung from the ceiling, both flag and hung lettered both sides), and the open / closed board
-  // hung on a door's glass. US tactile signs carry a braille strip under the pictogram.
+  // hung from the ceiling, both flag and hung lettered both sides).
+  // (Open / closed boards are textures, not geometry: too many kinds, and words need a typeface.) US tactile signs carry a braille strip under the pictogram.
   // Flat: the back is the plane y = t/2 (the wall), z from the plate's bottom edge (the recipe sets
   // its height). Flag: the wall is the plane y = (w + 0.05)/2, the plate square to it, its faces
   // toward +x and -x. Ceiling: the plate's faces toward -y and +y, its top on two stems (drop) to the
@@ -222,17 +222,16 @@
     id: 'sign', name: 'Door and wayfinding signs', kind: 'walldecor',
     budget: (s) => ({ l0: 5000, l1: 600 }),
     slots: {
-      kind: ['restroom', 'staff', 'office', 'arrow', 'open'],
+      kind: ['restroom', 'staff', 'office', 'arrow'],
       pict: ['pair', 'men', 'women', 'allgender', 'accessible'],
       look: ['us', 'jp', 'modern', 'vintage'],
       mount: ['flat', 'flag', 'ceiling'],
       plate: ['square', 'round'],
       dir: ['left', 'right', 'ahead'],
       braille: ['none', 'strip'],
-      face: ['open', 'closed'],
     },
     dims: {
-      w: (s) => ({ restroom: s.pict === 'pair' ? [0.25, 0.32] : [0.15, 0.23], staff: [0.15, 0.23], office: [0.2, 0.3], arrow: [0.3, 0.6], open: [0.25, 0.35] }[s.kind]),
+      w: (s) => ({ restroom: s.pict === 'pair' ? [0.25, 0.32] : [0.15, 0.23], staff: [0.15, 0.23], office: [0.2, 0.3], arrow: [0.3, 0.6] }[s.kind]),
       h: (s) => (s.plate === 'round' && s.w !== undefined ? [s.w, s.w] : s.kind === 'restroom' ? (s.pict === 'pair' ? [0.15, 0.22] : s.braille === 'strip' ? [0.2, 0.28] : [0.15, 0.23]) : s.kind === 'staff' ? (s.braille === 'strip' ? [0.2, 0.26] : [0.15, 0.23]) : s.kind === 'office' ? (s.braille === 'strip' ? [0.13, 0.17] : [0.1, 0.15]) : [0.12, 0.2]),
       t: (s) => (s.mount === 'flat' ? [0.004, 0.008] : [0.012, 0.02]),
       drop: [0.15, 0.5],
@@ -241,13 +240,11 @@
       const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
       const pictured = s.kind === 'restroom' || s.kind === 'arrow';
       if (def('pict') && !pictured && s.pict !== 'pair') out.push('only a restroom or arrow sign picks its pictogram');
-      if (def('look') && s.kind === 'open' && s.look === 'vintage' && false) out.push('');
       if (def('mount') && s.mount === 'ceiling' && s.kind !== 'arrow') out.push('only the hall arrow hangs from the ceiling');
       if (def('mount') && s.mount === 'flag' && s.kind !== 'arrow' && s.kind !== 'restroom') out.push('only an arrow or a restroom sign sticks out as a flag');
       if (def('plate') && s.plate === 'round' && (!['restroom', 'staff'].includes(s.kind) || s.pict === 'pair' || s.mount !== 'flat' || s.look === 'us')) out.push('a round plate is a single pictogram, flat on the wall, not the US tactile kind');
       if (def('dir') && s.kind !== 'arrow' && s.dir !== 'left') out.push('only the arrow sign points');
       if (def('braille') && s.braille === 'strip' && (!['us', 'modern'].includes(s.look) || !['restroom', 'staff', 'office'].includes(s.kind) || s.mount !== 'flat' || s.plate !== 'square')) out.push('braille is on a US tactile plaque, flat beside the door');
-      if (def('face') && s.kind !== 'open' && s.face !== 'open') out.push('only the open sign turns over');
       return out.filter(Boolean);
     },
     bad: [{ kind: 'staff', mount: 'ceiling' }, { kind: 'arrow', braille: 'strip', look: 'us' }, { kind: 'restroom', pict: 'pair', plate: 'round', look: 'modern' }],
@@ -264,13 +261,12 @@
     },
     details(s) {
       const d = ['plate'];
-      if (s.kind !== 'open') d.push('pict');
+      d.push('pict');
       if (s.kind === 'staff') d.push('ring');
       if (s.kind === 'arrow') d.push('arrow');
       if (s.braille === 'strip') d.push('braille');
       if (s.mount === 'flag') d.push('bracket', 'arm');
       if (s.mount === 'ceiling') d.push('stem', 'canopy');
-      if (s.kind === 'open') d.push('border', 'hook', 'cord');
       return d;
     },
     build: (s, lod, m) => buildSign(s, lod, m),
@@ -281,10 +277,9 @@
     const T = F.kitTools(m, hi), { box, lathe, rod } = T;
     const Wd = s.w, H = s.h, t = s.t, flat = s.mount === 'flat', flag = s.mount === 'flag', ceil = s.mount === 'ceiling';
     const L = s.look, rnd = F.rng(s.colors.seed | 0);
-    // (the open board is red, turned over to closed it is dark)
-    const kPlate = s.kind === 'open' ? lin(s.face === 'open' ? 0xb8242c : 0x2a2c30) : lin(s.colors.plate);
+    const kPlate = lin(s.colors.plate);
     const lightPlate = [0xf2f2ee, 0xe2e2de, 0xf4f0e6, 0xd0d4d6, 0xe8e6e0, 0xc9a14a].includes(s.colors.plate);
-    const plateMat = s.kind === 'open' ? 'plastic' : L === 'modern' && s.colors.plate === 0xd0d4d6 ? 'stainless' : L === 'vintage' ? (s.colors.plate === 0xc9a14a ? 'brass' : s.colors.plate === F.STAIN.walnut ? 'walnut' : 'plastic') : 'plastic';
+    const plateMat = L === 'modern' && s.colors.plate === 0xd0d4d6 ? 'stainless' : L === 'vintage' ? (s.colors.plate === 0xc9a14a ? 'brass' : s.colors.plate === F.STAIN.walnut ? 'walnut' : 'plastic') : 'plastic';
     // the pictograms' color: white on dark, black on light; Japan's blue men, red women
     const kInk = lightPlate ? lin(0x1e1e20) : L === 'vintage' ? lin(0xc9a14a) : lin(0xf4f4f0);
     const inkMat = L === 'vintage' && !lightPlate ? 'brass' : 'plastic';
@@ -411,14 +406,6 @@
         } else fig(f, 'pict', s.pict, px, cy, P, kOf(s.pict));
         const aw = Math.min(fw - wP - 0.04, fh * 1.6), ax = -side * (fw / 2 - aw / 2 - 0.01);
         arrow(f, dirV, dirV === 'ahead' ? -side * (fw / 2 - fh * 0.45) : ax, b0 + fh / 2, aw, dirV === 'ahead' ? fh * 0.8 : fh * 0.62, kInk);
-      } else {
-        // the open sign: a border band; open adds a warm lit panel
-        const bw = 0.012, x0 = -fw / 2, x1 = fw / 2, y0 = b0, y1 = b0 + fh, kB = lin(0xf4f4f0);
-        if (hi) poly(f, 'border', 'plastic', [[x0, y0], [x1, y0], [x1, y0 + bw], [x0, y0 + bw]], kB);
-        if (hi) poly(f, 'border', 'plastic', [[x0, y1 - bw], [x1, y1 - bw], [x1, y1], [x0, y1]], kB);
-        if (hi) poly(f, 'border', 'plastic', [[x0, y0 + bw - 0.002], [x0 + bw, y0 + bw - 0.002], [x0 + bw, y1 - bw + 0.002], [x0, y1 - bw + 0.002]], kB);
-        if (hi) poly(f, 'border', 'plastic', [[x1 - bw, y0 + bw - 0.002], [x1, y0 + bw - 0.002], [x1, y1 - bw + 0.002], [x1 - bw, y1 - bw + 0.002]], kB);
-        if (s.face === 'open') poly(f, 'border.lit', 'screen', [[x0 + 0.03, y0 + 0.03], [x1 - 0.03, y0 + 0.03], [x1 - 0.03, y1 - 0.03], [x0 + 0.03, y1 - 0.03]], lin(0xffb040), 0.0025);
       }
       // braille: four cells of raised dots under the pictogram
       if (s.braille === 'strip') {
@@ -432,12 +419,6 @@
         // (the braille's baseline over the plate's bottom edge: ADA puts it 1.22-1.52 m up)
         meta.tactile = +(yb + H / 2).toFixed(3);
       }
-    }
-    // the open sign's suction hook and cord
-    if (s.kind === 'open') {
-      const zh = H + 0.07;
-      lathe('hook', 'plastic', [0, t / 2 - 0.007, zh], [0, 1, 0], [[0, 0.004], [0.004, 0.012], [0.007, 0.016]], hi ? 16 : 6, lin(0xe8eef0), { as: { wall: true } });
-      if (hi) for (const sx of [-1, 1]) rod('cord.' + (sx > 0 ? 1 : 0), 'plastic', [sx * Wd * 0.4, 0, H - 0.003], [sx * 0.003, t / 2 - 0.007, zh - 0.004], 0.002, lin(0x2a2a2a), { n: hi ? 6 : 4 });
     }
     return meta;
   }

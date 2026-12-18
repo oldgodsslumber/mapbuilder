@@ -4,6 +4,7 @@
 //   node furniture-sheet.mjs chair              six rolls
 //   node furniture-sheet.mjs chair back         every option of one slot
 //   node furniture-sheet.mjs chair --style diner --n 4 --seed 9 --lod 1
+//   node furniture-sheet.mjs sign face --style jp --fix '{"kind":["open"]}' --tag open   (pin slots)
 // Run by hand (it is in run.mjs's list but only checks the page renders without errors).
 import path from 'node:path';
 import fs from 'node:fs';
@@ -21,11 +22,13 @@ if (only) qs.set('only', only);
 const from = opt('from', ''), to = opt('to', '');
 if (from) qs.set('from', from);
 if (to) qs.set('to', to);
+const fix = opt('fix', '');
+if (fix) qs.set('fix', fix);
 await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__sheetDone, { timeout: 120000 });
 const info = await page.evaluate(() => window.__sheetDone);
 const data = await page.evaluate(() => document.getElementById('sheet').toDataURL('image/png'));
-const file = path.join(OUT, `furniture-${fam}${only ? '-' + only : ''}${from ? '-' + from : ''}${style ? '-' + style : ''}${lod !== '0' ? '-L' + lod : ''}.png`);
+const file = path.join(OUT, `furniture-${fam}${only ? '-' + only : ''}${from ? '-' + from : ''}${style ? '-' + style : ''}${fix ? '-' + opt('tag', 'fix') : ''}${lod !== '0' ? '-L' + lod : ''}.png`);
 fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
 check('the sheet rendered', info.rows > 0, { ...info, file: path.basename(file) });
 await done();

@@ -212,6 +212,8 @@ if (q.get('sheet')) {
   document.getElementById('side').remove();
   const fid = q.get('sheet'), n = +(q.get('n') || 6), style = q.get('style') || null, seed0 = +(q.get('seed') || 1), lod = +(q.get('lod') || 0);
   const only = q.get('only');
+  // (fix: slots pinned for every row, as JSON: --fix '{"kind":["open"]}')
+  const fix = q.get('fix') ? JSON.parse(q.get('fix')) : {};
   const cell = 330, views = ['straight', 'oblique', 'raking', 'close'];
   let specs = [];
   if (only) {
@@ -219,8 +221,8 @@ if (q.get('sheet')) {
     const def = F.families[fid];
     // (from, to: a slice of the options, for slots with many)
     const from = +(q.get('from') || 0), to = +(q.get('to') || 99);
-    specs = def.slots[only].slice(from, to).map((o, i) => F.roll(fid, seed0 + i * 13, Object.assign({}, style ? def.styles[style] : {}, { [only]: [o] })));
-  } else for (let i = 0; i < n; i++) specs.push(F.roll(fid, seed0 + i, style));
+    specs = def.slots[only].slice(from, to).map((o, i) => F.roll(fid, seed0 + i * 13, Object.assign({}, style ? def.styles[style] : {}, fix, { [only]: [o] })));
+  } else for (let i = 0; i < n; i++) specs.push(F.roll(fid, seed0 + i, Object.keys(fix).length ? Object.assign({}, style ? F.families[fid].styles[style] : {}, fix) : style));
   const out = document.createElement('canvas');
   out.id = 'sheet';
   out.width = cell * views.length;

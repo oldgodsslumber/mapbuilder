@@ -27,7 +27,7 @@ Do it in one pass, not parallel agents: it is all one file.
 - **Signs (6.37):**
   - restroom and staff signs on the latch side of each door;
   - arrows in the back hall;
-  - an open sign on the front door glass.
+  - (open / closed boards on the door glass come later, as textures).
 - **Walk-ins:**
   - Add walk-in fronts to c-stores and konbini.
   - `cooler` `walkin-front` `meta.clerk`/`box` are not wired in yet.
