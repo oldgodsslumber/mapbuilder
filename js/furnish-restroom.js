@@ -1,0 +1,305 @@
+// Restroom fixtures for the furniture catalog (BACK_ROOMS_PLAN.md, A3). One family, `restroom`:
+// the toilet (a close-coupled tank or a commercial flush valve; a washlet seat in Japan), the
+// wall-hung urinal with its flush valve, the lavatory (wall-hung, pedestal, or a vanity with one to
+// three basins), the mirror, the dispensers (paper towels or a hand dryer, and soap), the grab bars
+// and paper holder, the toilet stall, the fold-down baby changer and the mop sink.
+// Every piece is built at its real height off the floor (z 0 is the floor) with its back on the
+// wall at +y; wall-hung ones are marked `wall`. Front toward -y. Loads after js/furnish-backroom.js.
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const MB = G.MB;
+  const F = MB.furnish;
+  const { lin } = MB.meshkit;
+  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const SHARP = { as: { sharp: true } };
+  const WALL = { as: { wall: true } };
+
+  const RR = {
+    toilet: { w: [0.36, 0.5], d: [0.68, 0.76], h: (s) => (s.flush === 'valve' ? [1.0, 1.1] : [0.74, 0.8]) },
+    urinal: { w: [0.36, 0.46], d: [0.3, 0.36], h: [0.43, 0.61] },
+    lavatory: { w: (s) => (s.basin === 'vanity' ? [0.6, 2.4] : [0.45, 0.6]), d: (s) => (s.basin === 'vanity' ? [0.53, 0.6] : [0.43, 0.56]), h: [0.78, 0.86] },
+    mirror: { w: [0.45, 1.8], d: [0.02, 0.03], h: [1.8, 2.0] },
+    dispensers: { w: [0.5, 0.9], d: [0.1, 0.2], h: [1.3, 1.6] },
+    grabbars: { w: [1.1, 1.4], d: [0.08, 0.1], h: [0.84, 0.91] },
+    stall: { w: [0.86, 1.52], d: [1.45, 1.6], h: [1.75, 1.85] },
+    changer: { w: [0.86, 0.9], d: [0.1, 0.12], h: [1.35, 1.4] },
+    mopsink: { w: [0.6, 0.9], d: [0.6, 0.9], h: [0.25, 0.3] },
+  };
+  const rng = (k, s) => (typeof RR[s.kind][k] === 'function' ? RR[s.kind][k](s) : RR[s.kind][k]);
+  const CHINA = { white: 0xf4f4f0, almond: 0xe8dcc4 };
+  const METALS = { chrome: [0xd8dadc, 'chrome'], stainless: [0xc8ccd0, 'stainless'], black: [0x2a2c30, 'powder'] };
+  const PANEL = [0xd8d4c8, 0x8a8e92, 0x3a5a8a, 0x8a2a2a, 0xe8e4d8, 0x5a6a5a, 0x2a2c30];
+
+  F.family({
+    id: 'restroom', name: 'Restroom fixtures', kind: 'fixture',
+    budget: (s) => ({ l0: { toilet: 9000, urinal: 5000, lavatory: 9000, mirror: 600, dispensers: 3000, grabbars: 2400, stall: 3000, changer: 1200, mopsink: 3000 }[s.kind], l1: { toilet: 600, urinal: 400, lavatory: 700, mirror: 100, dispensers: 300, grabbars: 300, stall: 300, changer: 120, mopsink: 300 }[s.kind] }),
+    slots: {
+      kind: Object.keys(RR),
+      finish: ['white', 'almond'],
+      metal: ['chrome', 'stainless', 'black'],
+      flush: ['tank', 'valve'],
+      seat: ['plain', 'washlet'],
+      basin: ['wall', 'pedestal', 'vanity'],
+      dry: ['towels', 'dryer'],
+      frame: ['framed', 'plain'],
+    },
+    dims: { w: (s) => rng('w', s), d: (s) => rng('d', s), h: (s) => rng('h', s) },
+    rules(s) {
+      const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
+      if (def('flush') && s.kind !== 'toilet' && s.flush !== 'tank') out.push('only toilets have a flush choice (tank as a placeholder)');
+      if (def('seat') && s.seat === 'washlet' && !(s.kind === 'toilet' && s.flush === 'tank')) out.push('a washlet goes on a tank toilet');
+      if (def('basin') && s.kind !== 'lavatory' && s.basin !== 'wall') out.push('only lavatories have a basin choice (wall as a placeholder)');
+      if (def('dry') && s.kind !== 'dispensers' && s.dry !== 'towels') out.push('only dispensers dry hands (towels as a placeholder)');
+      if (def('frame') && s.kind !== 'mirror' && s.frame !== 'framed') out.push('only mirrors are framed or plain (framed as a placeholder)');
+      if (def('finish') && s.kind === 'mopsink' && s.finish !== 'white') out.push('a mop sink is molded stone (white as a placeholder)');
+      return out;
+    },
+    styles: {
+      diner: { kind: Object.keys(RR), finish: ['white'], metal: ['chrome', 'stainless'], flush: ['tank', 'valve'], seat: ['plain'], basin: ['wall', 'pedestal', 'vanity'], dry: ['towels', 'dryer'], frame: ['framed', 'plain'] },
+      cafe: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'grabbars', 'changer'], finish: ['white'], metal: ['chrome', 'black'], flush: ['tank'], seat: ['plain'], basin: ['pedestal', 'vanity', 'wall'], dry: ['towels', 'dryer'], frame: ['framed', 'plain'] },
+      konbini: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'grabbars', 'changer', 'mopsink'], finish: ['white'], metal: ['chrome', 'stainless'], flush: ['tank'], seat: ['washlet', 'plain'], basin: ['wall', 'vanity'], dry: ['dryer', 'towels'], frame: ['plain', 'framed'] },
+      staff: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'mopsink'], finish: ['white', 'almond'], metal: ['chrome', 'stainless'], flush: ['tank'], seat: ['plain'], basin: ['wall'], dry: ['towels'], frame: ['plain', 'framed'] },
+    },
+    palette(s, r) {
+      return { china: CHINA[s.finish], metal: METALS[s.metal][0], panel: pick(PANEL, r), top: pick([0xe8e4dc, 0x3a3a3c, 0xc8bca8, 0x8a8478], r), cab: pick([0x6a4a2a, 0xe8e4d8, 0x3a3c40, 0xb89a6a], r), seed: Math.floor(r() * 1e9) };
+    },
+    details(s) {
+      return ({
+        toilet: ['base', 'bowl', 'seat', 'lid', s.flush === 'valve' ? 'valve' : 'tank', s.flush === 'valve' ? 'valve.handle' : 'tank.lever', s.seat === 'washlet' && 'washlet'],
+        urinal: ['back', 'trough', 'wing', 'drain', 'valve'],
+        lavatory: [s.basin === 'vanity' ? 'cabinet' : 'basin', s.basin === 'vanity' && 'top', 'bowl', 'faucet', s.basin === 'pedestal' && 'pedestal'],
+        mirror: ['glass', s.frame === 'framed' && 'frame'],
+        dispensers: [s.dry === 'dryer' ? 'dryer' : 'towels', 'soap'],
+        grabbars: ['bar', 'flange', 'holder'],
+        stall: ['pilaster', 'panel', 'door', 'door.latch', 'rail', 'panel.0.bracket'],
+        changer: ['body', 'handle'],
+        mopsink: ['basin', 'drain', 'faucet', 'hose'],
+      })[s.kind];
+    },
+    build: (s, lod, m) => buildRestroom(s, lod, m),
+  });
+
+  function buildRestroom(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, lathe, rod, corners } = T;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kC = lin(s.colors.china), kM = lin(s.colors.metal), mM = METALS[s.metal][1], kDark = lin(0x1e1e20), kWhite = lin(0xf0f0ec);
+    // an upright prism: a convex outline in x, y (counter-clockwise) from z0 to z1, edges rounded r
+    const prism = (name, mat, outline, z0, z1, r, k, as = {}) => m.as(name, mat, () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, hi ? F.densify(outline, 0.08) : outline, z0, z1, hi ? r : 0, k, { nE: hi ? 3 : 1, nT: 1 }), Object.assign({ joint: true }, as));
+    // an ellipse (cx, cy, rx, ry), or the half of it toward -y (back on the line y = cy)
+    const ell = (cx, cy, rx, ry, n = N(36, 8)) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+    const half = (cx, cy, rx, ry, n = N(16, 6)) => { const p = Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI + (i / n) * Math.PI; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; }); return p; };
+    // a faucet on a deck at (x, y, z): the body, a spout reaching forward, one lever
+    const faucet = (name, x, y, z, reach = 0.12) => {
+      lathe(name, mM, [x, y, z], [0, 0, 1], [[0, 0.028], [0.012, 0.024], [0.1, 0.018], [0.13, 0.016]], N(14, 6), kM);
+      rod(name + '.spout', mM, [x, y - 0.004, z + 0.115], [x, y - reach, z + 0.1], 0.011, kM, { n: N(10, 4) });
+      lathe(name + '.spout.tip', mM, [x, y - reach, z + 0.1], [0, 0, -1], [[0, 0.013], [0.02, 0.012]], N(10, 4), kM);
+      rod(name + '.lever', mM, [x, y + 0.01, z + 0.13], [x, y + 0.075, z + 0.15], 0.006, kM, { n: N(8, 4) });
+    };
+    const probes = [];
+    let meta = { mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 } };
+    switch (s.kind) {
+      case 'toilet': {
+        // the foot, the elongated bowl, the seat and lid (down), then the tank or the flush valve
+        const seat = 0.43, valve = s.flush === 'valve', yT = valve ? yb - 0.03 : yb - 0.2, by0 = yf + 0.01, by1 = valve ? yb - 0.04 : yT + 0.04;
+        const bcy = (by0 + by1) / 2, bry = (by1 - by0) / 2, brx = W / 2 - 0.01;
+        prism('base', 'china', ell(0, bcy + 0.06, brx * 0.48, bry * 0.72), 0, 0.215, 0.02, kC);
+        prism('bowl', 'china', ell(0, bcy, brx, bry), 0.2, seat - 0.045, 0.035, kC);
+        // the seat and the lid on it
+        // (a washlet's unit takes the back of the bowl: the seat and lid stop short of it)
+        const wl = s.seat === 'washlet', wy0 = (valve ? by1 : yT) - 0.15, sy1 = wl ? wy0 - 0.004 : valve ? by1 - 0.006 : yT - 0.004, scy = (by0 + 0.004 + sy1) / 2, sry = (sy1 - by0 - 0.004) / 2;
+        prism('seat', 'plastic', ell(0, scy, brx - 0.004, sry), seat - 0.045, seat - 0.022, 0.008, kWhite);
+        prism('lid', 'plastic', ell(0, scy - 0.006, brx - 0.02, sry - 0.024), seat - 0.022, seat, 0.008, kWhite);
+        if (wl) {
+          // the seat unit at the back of the bowl and its arm panel on the right
+          box('washlet', 'plastic', -brx + 0.004, brx - 0.004, wy0, yT - 0.002, seat - 0.046, seat + 0.07, N(0.02, 0), kWhite);
+          box('washlet.panel', 'plastic', brx - 0.008, brx + 0.045, wy0 - 0.2, wy0 + 0.06, seat - 0.03, seat + 0.05, N(0.01, 0), kWhite);
+          if (hi) for (let i = 0; i < 3; i++) box('washlet.panel.button', 'plastic', brx + 0.005, brx + 0.03, wy0 - 0.17 + i * 0.05, wy0 - 0.14 + i * 0.05, seat + 0.048, seat + 0.054, 0, lin([0x3a6ac8, 0xc82a2a, 0x8a8e92][i]), SHARP);
+        }
+        if (!valve) {
+          // the close-coupled tank, its lid, the trip lever on the left front
+          const tw = Math.min(W / 2 - 0.005, 0.24);
+          box('tank', 'china', -tw, tw, yT, yb - 0.012, seat - 0.06, H - 0.025, N(0.02, 0), kC);
+          box('tank.lid', 'china', -tw - 0.008, tw + 0.008, yT - 0.008, yb - 0.004, H - 0.025, H, N(0.01, 0), kC);
+          box('tank.lever', mM, -tw + 0.03, -tw + 0.07, yT - 0.012, yT + 0.002, H - 0.09, H - 0.07, N(0.004, 0), kM);
+          probes.push({ name: 'tank top', x: 0, y: (yT + yb) / 2, range: [0.74, 0.8] });
+        } else {
+          // the flushometer: spud into the bowl's back, the valve body, the handle, the supply up to H
+          const vy = yb - 0.07, vz = H - 0.26;
+          rod('valve', mM, [0, vy, seat - 0.06], [0, vy, vz + 0.004], 0.016, kM, { n: N(12, 6) });
+          lathe('valve.body', mM, [-0.06, vy, vz + 0.03], [1, 0, 0], [[0, 0.03], [0.12, 0.03]], N(14, 6), kM);
+          rod('valve.handle', mM, [-0.06, vy, vz + 0.03], [-0.15, vy - 0.03, vz + 0.03], 0.008, kM, { n: N(8, 4) });
+          rod('valve.supply', mM, [0.05, vy, vz + 0.055], [0.05, vy, H - 0.02], 0.014, kM, { n: N(10, 6) });
+          box('valve.flange', mM, 0.01, 0.09, yb - 0.01, yb, H - 0.08, H, N(0.003, 0), kM, WALL);
+          rod('valve.arm', mM, [0.05, vy, H - 0.04], [0.05, yb - 0.008, H - 0.04], 0.012, kM, { n: N(10, 6) });
+          probes.push({ name: 'valve top', size: 'h', value: H, range: [1.0, 1.1] });
+        }
+        probes.push({ name: 'seat height', x: 0, y: bcy, range: [0.38, 0.48] });
+        meta = { mount: 'floor', clearance: { front: 0.6, back: 0, side: 0.2 } };
+        break;
+      }
+      case 'urinal': {
+        // the back plate on the wall, the trough below the rim, wings up the sides, a drain, the valve
+        const rim = H, zb = rim - 0.2, zt = rim + 0.5, t = 0.03;
+        box('back', 'china', x0 + 0.01, x1 - 0.01, yb - 0.03, yb, zb, zt, N(0.012, 0), kC, WALL);
+        prism('trough', 'china', half(0, yb - 0.02, W / 2, D - 0.02), zb, rim, 0.025, kC);
+        for (const sx of [-1, 1]) box('wing.' + (sx > 0 ? 1 : 0), 'china', sx > 0 ? x1 - t : x0, sx > 0 ? x1 : x0 + t, yb - D * 0.55, yb - 0.025, rim - 0.01, zt - 0.02, N(0.012, 0), kC);
+        lathe('drain', 'iron', [0, yb - D * 0.45, rim - 0.003], [0, 0, 1], [[0, 0.04], [0.006, 0.04]], N(16, 6), lin(0x8a8e92));
+        const vz = zt + 0.12;
+        rod('valve', mM, [0, yb - 0.06, zt - 0.03], [0, yb - 0.06, vz - 0.024], 0.014, kM, { n: N(12, 6) });
+        lathe('valve.body', mM, [-0.06, yb - 0.06, vz], [1, 0, 0], [[0, 0.028], [0.12, 0.028]], N(14, 6), kM);
+        rod('valve.handle', mM, [-0.06, yb - 0.06, vz], [-0.14, yb - 0.09, vz], 0.007, kM, { n: N(8, 4) });
+        rod('valve.arm', mM, [0.05, yb - 0.036, vz], [0.05, yb - 0.004, vz], 0.013, kM, { n: N(10, 6), as: { wall: true } });
+        probes.push({ name: 'rim height', size: 'h', value: rim, range: [0.43, 0.61] });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0.75, back: 0, side: 0.15 } };
+        break;
+      }
+      case 'lavatory': {
+        const rim = H;
+        if (s.basin === 'vanity') {
+          // the cabinet on a toe kick, a stone top with a splash, one to three basins
+          const top = 0.03, kCab = lin(s.colors.cab), kTop = lin(s.colors.top);
+          box('cabinet.kick', 'plastic', x0 + 0.04, x1 - 0.04, yf + 0.07, yb - 0.01, 0, 0.1, 0, kDark, SHARP);
+          box('cabinet', 'maple', x0 + 0.01, x1 - 0.01, yf + 0.03, yb - 0.005, 0.1, rim - top, N(0.004, 0), kCab, { grain: [0, 0, 1] });
+          const nd = Math.max(1, Math.round((W - 0.02) / 0.5)), dw = (W - 0.02) / nd;
+          if (hi) for (let i = 0; i < nd; i++) {
+            const a = x0 + 0.01 + i * dw;
+            box('cabinet.door', 'maple', a + 0.004, a + dw - 0.004, yf + 0.018, yf + 0.032, 0.11, rim - top - 0.01, 0.003, kCab.map((v) => v * 0.94), { grain: [0, 0, 1] });
+            box('cabinet.pull', mM, a + dw / 2 - 0.05, a + dw / 2 + 0.05, yf + 0.006, yf + 0.0185, rim - top - 0.08, rim - top - 0.068, 0.003, kM);
+          }
+          box('top', 'granite', x0, x1, yf, yb, rim - top, rim, N(0.004, 0), kTop);
+          box('top.splash', 'granite', x0, x1, yb - 0.02, yb, rim, rim + 0.1, N(0.003, 0), kTop, WALL);
+          const nb = W > 1.6 ? 3 : W > 1.1 ? 2 : 1;
+          for (let i = 0; i < nb; i++) {
+            const cx = x0 + (W * (i + 0.5)) / nb, cy = (yf + yb) / 2 - 0.02;
+            prism('bowl.' + i, 'china', ell(cx, cy, Math.min(0.21, W / nb / 2 - 0.06), 0.16), rim - 0.0015, rim + 0.002, 0, kC.map((v) => v * 0.9), SHARP.as);
+            lathe('bowl.' + i + '.drain', 'chrome', [cx, cy, rim + 0.002], [0, 0, 1], [[0, 0.02], [0.004, 0.02]], N(12, 4), kM);
+            faucet('faucet.' + i, cx, yb - 0.06, rim, 0.13);
+          }
+        } else {
+          // a rounded basin, the bowl a shade darker on its top, the faucet at the back
+          const bz = rim - 0.17;
+          prism('basin', 'china', half(0, yb, W / 2, D), bz, rim, 0.025, kC, { wall: true });
+          prism('bowl', 'china', ell(0, yb - D * 0.55, W * 0.34, D * 0.33), rim - 0.0015, rim + 0.002, 0, kC.map((v) => v * 0.88), { sharp: true });
+          lathe('bowl.drain', 'chrome', [0, yb - D * 0.55, rim + 0.002], [0, 0, 1], [[0, 0.018], [0.004, 0.018]], N(12, 4), kM);
+          faucet('faucet', 0, yb - 0.07, rim, 0.12);
+          if (s.basin === 'pedestal') lathe('pedestal', 'china', [0, yb - D * 0.45, 0], [0, 0, 1], [[0, 0.13], [0.04, 0.1], [bz * 0.6, 0.085], [bz + 0.012, 0.12]], N(20, 8), kC);
+          else {
+            // the trap under a wall-hung basin
+            rod('trap', mM, [0, yb - D * 0.55, bz + 0.004], [0, yb - D * 0.55, bz - 0.2], 0.016, kM, { n: N(10, 4) });
+            rod('trap.arm', mM, [0, yb - D * 0.55 - 0.012, bz - 0.19], [0, yb - 0.003, bz - 0.19], 0.016, kM, { n: N(10, 4), as: { wall: true } });
+          }
+        }
+        probes.push({ name: 'rim height', size: 'h', value: rim, range: [0.78, 0.86] });
+        meta = s.basin === 'vanity' || s.basin === 'pedestal' ? { mount: 'floor', clearance: { front: 0.75, back: 0, side: 0 } } : { wall: true, mount: 'wall', clearance: { front: 0.75, back: 0, side: 0 } };
+        if (s.basin === 'pedestal') meta.wall = true;
+        break;
+      }
+      case 'mirror': {
+        // over a basin: bottom at 0.97, the top at H
+        const z0 = 0.97, fr = s.frame === 'framed' ? 0.03 : 0;
+        box('glass', 'mirror', x0 + fr, x1 - fr, yb - 0.006, yb, z0 + fr, H - fr, N(0.0025, 0), lin(0xe8ecee), WALL);
+        // a plain mirror hangs on four clips
+        if (!fr && hi) for (const [x, z] of [[x0 + 0.12, z0], [x1 - 0.12, z0], [x0 + 0.12, H], [x1 - 0.12, H]]) box('glass.clip', mM, x - 0.02, x + 0.02, yb - 0.011, yb, z - 0.012, z + 0.012, 0.003, kM, WALL);
+        if (fr) {
+          box('frame.b', mM, x0, x1, yf, yb, z0, z0 + fr, N(0.003, 0), kM, WALL);
+          box('frame.t', mM, x0, x1, yf, yb, H - fr, H, N(0.003, 0), kM, WALL);
+          box('frame.l', mM, x0, x0 + fr, yf, yb, z0 + fr, H - fr, N(0.003, 0), kM, WALL);
+          box('frame.r', mM, x1 - fr, x1, yf, yb, z0 + fr, H - fr, N(0.003, 0), kM, WALL);
+        }
+        probes.push({ name: 'top', size: 'h', value: H, range: [1.8, 2.0] }, { name: 'width', size: 'w', value: W, range: [0.45, 1.8] });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0, back: 0, side: 0 } };
+        break;
+      }
+      case 'dispensers': {
+        // the towel dispenser (or the hand dryer) at the +x end, the soap at the -x end
+        const kBody = lin(s.metal === 'black' ? 0x2a2c30 : 0xd8dadc), bm = s.metal === 'black' ? 'powder' : 'stainless';
+        if (s.dry === 'dryer') {
+          const dx = x1 - 0.14, z0 = 1.02;
+          box('dryer', bm, dx - 0.13, dx + 0.13, yb - Math.min(D, 0.17), yb, z0, z0 + 0.26, N(0.04, 0), kBody, WALL);
+          lathe('dryer.nozzle', bm, [dx, yb - 0.1, z0 + 0.005], [0, 0, -1], [[0, 0.035], [0.05, 0.028]], N(14, 6), kBody);
+        } else {
+          const dx = x1 - 0.15, z0 = H - 0.38;
+          box('towels', bm, dx - 0.14, dx + 0.14, yb - Math.min(D, 0.1), yb, z0, z0 + 0.37, N(0.01, 0), kBody, WALL);
+          if (hi) box('towels.slot', 'plastic', dx - 0.1, dx + 0.1, yb - Math.min(D, 0.1) - 0.003, yb - Math.min(D, 0.1) + 0.01, z0 + 0.015, z0 + 0.035, 0, kDark, SHARP);
+          if (hi) box('towels.window', 'plastic', dx - 0.03, dx + 0.03, yb - Math.min(D, 0.1) - 0.003, yb - Math.min(D, 0.1) + 0.01, z0 + 0.08, z0 + 0.28, 0, kDark, SHARP);
+        }
+        const sx = x0 + 0.08, sz = 1.02;
+        box('soap', 'plastic', sx - 0.06, sx + 0.06, yb - 0.1, yb, sz, sz + 0.2, N(0.012, 0), kWhite, WALL);
+        if (hi) box('soap.push', 'plastic', sx - 0.035, sx + 0.035, yb - 0.11, yb - 0.095, sz + 0.03, sz + 0.09, N(0.004, 0), lin(s.metal === 'black' ? 0x2a2c30 : 0x8a8e92));
+        probes.push({ name: 'top', size: 'h', value: H, range: [1.3, 1.6] });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0.5, back: 0, side: 0 } };
+        break;
+      }
+      case 'grabbars': {
+        // the side bar 1.07 long at H, a paper holder below it at 0.65
+        const bz = H, by = yb - 0.045, bx0 = x0 + 0.03, bx1 = Math.min(x1 - 0.03, bx0 + 1.07);
+        rod('bar', mM, [bx0 - 0.01, by, bz], [bx1 + 0.01, by, bz], 0.019, kM, { n: N(14, 6) });
+        for (const [x, q] of [[bx0, 0], [bx1, 1]]) {
+          rod('flange.' + q + '.arm', mM, [x, by, bz], [x, yb - 0.004, bz], 0.019, kM, { n: N(14, 6), as: { wall: true } });
+          if (hi) lathe('flange.' + q, mM, [x, yb, bz], [0, -1, 0], [[0, 0.038], [0.008, 0.034]], N(16, 6), kM, WALL);
+        }
+        const hx = (bx0 + bx1) / 2 + 0.15, hz = 0.65;
+        box('holder', mM, hx - 0.13, hx + 0.13, yb - 0.09, yb, hz - 0.01, hz + 0.08, N(0.012, 0), kM, WALL);
+        // the paper rolls in it, showing under the hood
+        lathe('holder.roll', 'paper', [hx - 0.12, yb - 0.055, hz - 0.045], [1, 0, 0], [[0, 0.05], [0.24, 0.05]], N(16, 8), kWhite);
+        probes.push({ name: 'bar height', size: 'h', value: H, range: [0.84, 0.91] });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0, back: 0, side: 0 } };
+        break;
+      }
+      case 'stall': {
+        // pilasters at the front corners floor to H on shoes, side panels 0.3 off the floor to the
+        // back wall (on brackets), the door between the pilasters, closed, its headrail above
+        const kP = lin(s.colors.panel), pt = 0.025, pw = 0.1, z0 = 0.3, zt = H;
+        for (const [x, q] of [[x0, 0], [x1 - pt, 1]]) {
+          box('pilaster.' + q, 'powder', x, x + pt, yf, yf + pw, 0.1, zt, N(0.004, 0), kP);
+          box('pilaster.' + q + '.shoe', mM, x - 0.006, x + pt + 0.006, yf - 0.006, yf + pw + 0.006, 0, 0.1, N(0.003, 0), kM);
+          box('panel.' + q, 'powder', x, x + pt, yf + pw + 0.004, yb - 0.02, z0, zt - 0.05, N(0.004, 0), kP);
+          box('panel.' + q + '.bracket', mM, q ? x - 0.03 : x + pt, q ? x : x + pt + 0.03, yb - 0.02, yb, z0 + 0.4, z0 + 0.45, 0, kM, { as: { wall: true, sharp: true } });
+          box('panel.' + q + '.bracket.top', mM, q ? x - 0.03 : x + pt, q ? x : x + pt + 0.03, yb - 0.02, yb, zt - 0.3, zt - 0.25, 0, kM, { as: { wall: true, sharp: true } });
+          box('panel.' + q + '.clip', mM, x - 0.003, x + pt + 0.003, yf + pw - 0.003, yf + pw + 0.03, z0 + 0.3, z0 + 0.36, 0, kM, SHARP);
+        }
+        const dx0 = x0 + pt + 0.008, dx1 = x1 - pt - 0.008;
+        box('door', 'powder', dx0, dx1, yf + 0.03, yf + 0.03 + pt, z0, zt - 0.05, N(0.004, 0), kP);
+        for (const z of [z0 + 0.2, zt - 0.3]) box('door.hinge', mM, dx0 - 0.0085, dx0 + 0.05, yf + 0.025, yf + 0.06, z, z + 0.12, 0, kM, SHARP);
+        box('door.latch', mM, dx1 - 0.07, dx1 - 0.01, yf + 0.015, yf + 0.03, z0 + 0.72, z0 + 0.82, 0.002, kM);
+        box('door.hook', mM, dx1 - 0.2, dx1 - 0.18, yf + 0.0555, yf + 0.08, zt - 0.4, zt - 0.36, 0.002, kM);
+        rod('rail', 'aluminum', [x0 + 0.004, yf + pw / 2, zt + 0.02], [x1 - 0.004, yf + pw / 2, zt + 0.02], 0.02, lin(0xc8ccd0), { n: N(4, 4) });
+        probes.push({ name: 'top', size: 'h', value: H, range: [1.75, 1.85] });
+        meta = { wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
+        break;
+      }
+      case 'changer': {
+        // folded up: a shallow body on the wall, its handle at the top, a pictogram plate
+        const z0 = 0.8;
+        box('body', 'plastic', x0, x1, yb - D, yb, z0, H, N(0.025, 0), lin(0xe8e6e0), WALL);
+        box('body.recess', 'plastic', x0 + 0.06, x1 - 0.06, yb - D - 0.004, yb - D + 0.01, z0 + 0.12, H - 0.12, N(0.003, 0), lin(0xd0cec8));
+        box('handle', 'plastic', -0.12, 0.12, yb - D - 0.025, yb - D + 0.01, H - 0.07, H - 0.035, N(0.006, 0), lin(0x8a8e92));
+        probes.push({ name: 'top', size: 'h', value: H, range: [1.35, 1.4] });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0.9, back: 0, side: 0 } };
+        break;
+      }
+      default: {
+        // a molded stone floor basin, the drain, a service faucet on the wall, its hose into the basin
+        const t = 0.05, kS = lin(0xe4e0d8), zb = 0.04;
+        box('basin', 'terrazzo', x0 + t - 0.01, x1 - t + 0.01, yf + t - 0.01, yb - t + 0.01, 0, zb, N(0.006, 0), kS);
+        box('basin.f', 'terrazzo', x0, x1, yf, yf + t, 0, H, N(0.01, 0), kS);
+        box('basin.b', 'terrazzo', x0, x1, yb - t, yb, 0, H, N(0.01, 0), kS);
+        box('basin.l', 'terrazzo', x0 + 0.0005, x0 + t, yf + t, yb - t, 0.0005, H - 0.004, N(0.01, 0), kS);
+        box('basin.r', 'terrazzo', x1 - t, x1 - 0.0005, yf + t, yb - t, 0.0005, H - 0.004, N(0.01, 0), kS);
+        if (hi) lathe('drain', 'iron', [0, 0, zb], [0, 0, 1], [[0, 0.05], [0.004, 0.05]], N(16, 6), lin(0x6a6e72));
+        const fz = 0.9;
+        box('faucet.flange', mM, -0.12, 0.12, yb - 0.012, yb, fz - 0.03, fz + 0.03, N(0.004, 0), kM, WALL);
+        lathe('faucet', mM, [0, yb - 0.012, fz], [0, -1, 0], [[0, 0.02], [0.08, 0.02], [0.1, 0.016]], N(12, 6), kM);
+        if (hi) for (const sx of [-1, 1]) lathe('faucet.handle.' + (sx > 0 ? 1 : 0), mM, [sx * 0.09, yb - 0.012, fz], [0, -1, 0], [[0, 0.016], [0.05, 0.016], [0.055, 0.03], [0.07, 0.03]], N(10, 6), kM);
+        const hx = 0, hy = yb - 0.1, hz0 = fz - 0.055;
+        m.as('hose', 'rubber', () => MB.meshkit.sweepPath(m, hi ? [[hx, hy, hz0], [hx, hy - 0.04, fz - 0.18], [hx + 0.05, hy - 0.08, 0.45], [hx + 0.08, hy - 0.12, zb + 0.13], [hx + 0.12, hy - 0.2, zb + 0.012]] : [[hx, hy, hz0], [hx + 0.08, hy - 0.12, zb + 0.13], [hx + 0.12, hy - 0.2, zb + 0.012]], MB.meshkit.circle(0.016, N(8, 4)), lin(0x3a6a4a), [1, 0, 0]), { joint: true });
+        for (const sx of [-1, 1]) rod('faucet.riser.' + (sx > 0 ? 1 : 0), mM, [sx * 0.1, yb - 0.02, fz], [sx * 0.1, yb - 0.02, H - 0.01], 0.011, kM, { n: N(8, 4) });
+        rod('faucet.spout', mM, [0, yb - 0.106, fz - 0.008], [hx, hy, fz - 0.06], 0.012, kM, { n: N(8, 4) });
+        probes.push({ name: 'curb height', size: 'h', value: H, range: [0.25, 0.3] });
+        meta = { mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 } };
+      }
+    }
+    return Object.assign(meta, { probes });
+  }
+})();

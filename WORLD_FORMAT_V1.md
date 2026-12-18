@@ -52,7 +52,9 @@ Readers must ignore files they don't know about.
 - `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
   building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
   `generator`. Revision 2 added `terrain.detail` (2 m detail tiles on maps over 2 km) and the
-  tiles' `terrainDetail`. Revision 3 added a building's `resolved.interior` (a room to walk into).
+  tiles' `terrainDetail`. Revision 3 added a building's `resolved.interior` (a room to walk into). Revision 4 added the
+  interior's `rooms` and `walls` (a kitchen, stock room or back room and a restroom behind a
+  partition), each door's `kind` and `at`, and each piece's `room`.
 - `generator: { app, build }` names the editor build that wrote the package, for tracing bugs.
 
 ### Coordinates and units
@@ -476,17 +478,33 @@ rooms ready-made.
     "inward": [nx, ny],        //   y: into the building
     "floor": 4.0 },            //   z 0: the floor's height (the front door's sill), map metres
   "size": { "width": 12.4, "depth": 9.8, "height": 3.3 },
-  "doors": [ { "wall": "front", "x": 3.1, "width": 1.8, "height": 2.2, "leaves": 2, "open": "swing", "auto": true },
-             { "wall": "back", "x": 9.6, "width": 0.9, "height": 2.1, "leaves": 1, "open": "swing", "auto": false } ],
-                               // wall: front | back | left | right; x: the centre along that wall
-                               // (left and right run inward from the front); open: swing | slide;
-                               // auto: glass that opens by itself as someone comes up
+  "doors": [ { "wall": "front", "kind": "front", "x": 3.1, "width": 1.8, "height": 2.2, "leaves": 2, "open": "swing", "auto": true, "at": [3.1, 0] },
+             { "wall": "inner", "kind": "kitchen", "x": 9.6, "width": 0.9, "height": 2.1, "leaves": 1, "open": "swing", "auto": false,
+               "at": [9.6, 9.86], "wallIndex": 0, "swing": 1 },
+             { "wall": "back", "kind": "back", "x": 10.7, "width": 0.9, "height": 2.1, "leaves": 1, "open": "swing", "auto": false, "at": [10.7, 14] } ],
+                               // wall: front | back | left | right | inner; x: the centre along that wall
+                               // (left and right run inward from the front; an inner door's x is along
+                               // the room's x, its wall walls[wallIndex]); open: swing | slide;
+                               // auto: glass that opens by itself as someone comes up; kind (revision 4):
+                               // front | back | kitchen | staff | restroom; at (revision 4): the door's
+                               // middle (x, y) in the room's frame; swing: 1 opens into the room behind
   "windows": [ { "wall": "front", "from": 0.4, "to": 2.6, "sill": 0.5, "head": 2.4 } ],
   "transom": { "bottom": 2.25, "top": 2.9 },   // glass over the front door, or null
   "wallColor": "#efe6d0", "floorMaterial": "floor.checker.1",  // a catalog material, or null
-  "pieces": [ { "family": "booth", "spec": 0, "x": 1.2, "y": 0.7, "z": 0, "angle": 1.5708 } ],
+  "rooms": [ { "id": "front", "kind": "front", "rect": [0, 0, 12.4, 9.8], "floorMaterial": "floor.checker.1", "tiled": false },
+             { "id": "kitchen", "kind": "kitchen", "rect": [0, 9.92, 10.1, 14], "floorMaterial": "floor.quarry.0", "tiled": false },
+             { "id": "restroom", "kind": "restroom", "rect": [10.22, 9.92, 12.4, 14], "floorMaterial": "floor.hex.1", "tiled": true } ],
+                               // (revision 4) front first; rect [x0, y0, x1, y1] in the room's frame;
+                               // kind: front | kitchen | stock | backroom | restroom; tiled: a tile
+                               // wainscot to 1.2 m. Only the front room when the building is shallow.
+  "walls": [ { "from": [0, 9.8], "to": [12.4, 9.92], "bottom": 0 } ],
+                               // (revision 4) the walls between rooms as boxes (corners from, to) up to
+                               // the ceiling from bottom (above 0: a header, as over a walk-in cooler);
+                               // inner doors are gaps in them
+  "pieces": [ { "family": "booth", "spec": 0, "x": 1.2, "y": 0.7, "z": 0, "angle": 1.5708, "room": 0 } ],
                                // in the room's frame; angle: a turn about up, counterclockwise seen
-                               // from above, 0 with the piece's front facing -y (toward the front wall)
+                               // from above, 0 with the piece's front facing -y (toward the front wall);
+                               // room (revision 4): its index in rooms
   "specs": [ { "family": "booth", ... } ] }    // the catalog specs pieces point at
 ```
 

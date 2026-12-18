@@ -12,7 +12,7 @@
   const MB = window.MB;
   const IL = (MB.interiorsLive = {});
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
-  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'interiors'];
+  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'interiors'];
   let loading = null, cur = null, busy = false, timer = 0, raf = 0, lastT = 0;
   IL.enabled = true;
   // the room codes (view3d roomUse, whole numbers) that have a recipe (js/interiors.js RECIPE_BY_USE)
@@ -183,7 +183,8 @@
   // each door's middle in map coordinates
   const doorAt = (room, d) => {
     const I = MB.interiors, { W, D } = room.plan.room;
-    const p = d.wall === 'front' ? [d.x, 0] : d.wall === 'back' ? [d.x, D] : d.wall === 'left' ? [0, d.x] : [W, d.x];
+    // (the plan's own d.at: the doors between rooms stand inside it)
+    const p = d.at || (d.wall === 'front' ? [d.x, 0] : d.wall === 'back' ? [d.x, D] : d.wall === 'left' ? [0, d.x] : [W, d.x]);
     return I.toMap(room.at.frame, p[0], p[1], 1);
   };
   function nearestDoor(room, x, y) {

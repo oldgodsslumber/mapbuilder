@@ -229,6 +229,12 @@
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
     finish: { rough: 0.15, env: 0.6, normal: 0 } });
 
+  // vitreous china: a glaze with a soft sheen and the faintest ripple in it, no craze
+  def('china', { group: 'stone', size: 0.4,
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.93 + (P.fbm(x, y, 3, 3, 2) - 0.5) * 0.02); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.fbm(x, y, 4, 4, 2) - 0.5) * 0.04); },
+    finish: { rough: 0.08, metal: 0, env: 0.75, normal: 0.05 } });
+
   // ---- glass, mirror, screens, paper ----------------------------------------------------------------
   def('glass', { group: 'glass', size: 1, tint: true,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.9); },

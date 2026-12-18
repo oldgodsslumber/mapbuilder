@@ -15,7 +15,7 @@ const APP = path.resolve(here, '..');
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Float32Array, Int16Array, Uint16Array, Uint8Array };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ['js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 const MB = ctx.MB, F = MB.furnish, LIB = MB.furnishMaterials.lib;
 
 const args = process.argv.slice(2);

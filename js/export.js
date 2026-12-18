@@ -523,7 +523,7 @@ Trees
   // ---- doors, windows, entrances and storeys (ENGINE_BUILDINGS_PLAN.md phase 1) ------------------
   // The 3D view works every opening out (view3d.js addBuilding); the package writes them down, so an
   // engine can cut real holes, hang real doors and know where the ways in are.
-  Ex.FORMAT_REVISION = 3; // 1: buildings gain key, resolved.openings / entrances / floorsDetail; generator. 2: terrain.detail (2 m tiles), tiles' terrainDetail. 3: resolved.interior
+  Ex.FORMAT_REVISION = 4; // 1: buildings gain key, resolved.openings / entrances / floorsDetail; generator. 2: terrain.detail (2 m tiles), tiles' terrainDetail. 3: resolved.interior. 4: interior rooms, walls, door kind/at, piece room
   // The rooms you can walk into (INTERIORS_PLAN.md step 5): buildings whose ground floor has a recipe
   // (js/interiors.js; its catalog loaded only when the map has one) -> their I.record, by id.
   Ex.roomsReady = async function (w) {

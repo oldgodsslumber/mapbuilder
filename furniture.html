@@ -65,6 +65,9 @@
 <script src="js/furnish-games.js?v=403"></script>
 <script src="js/furnish-sets.js?v=403"></script>
 <script src="js/furnish-sets2.js?v=403"></script>
+<script src="js/furnish-backroom.js?v=403"></script>
+<script src="js/furnish-restroom.js?v=403"></script>
+<script src="js/furnish-kitchen.js?v=403"></script>
 <script src="js/interiors.js?v=403"></script>
 <script type="module">
 const THREE = await import(new URL('js/vendor/three.module.min.js', document.baseURI).href);
@@ -134,7 +137,7 @@ if (q.get('room')) {
   document.getElementById('side').remove();
   floor.visible = false;
   scene.background = new THREE.Color(0xc4d6e6);
-  const n = +(q.get('n') || 1), seed0 = +(q.get('seed') || 1), cell = 400, views = ['door', 'overhead', 'corner', 'close'];
+  const n = +(q.get('n') || 1), seed0 = +(q.get('seed') || 1), cell = 400, views = ['door', 'overhead', 'corner', 'close', 'back', 'restroom'];
   const out = document.createElement('canvas');
   out.id = 'sheet'; out.width = cell * views.length; out.height = cell * n;
   view.append(out);
@@ -155,16 +158,28 @@ if (q.get('room')) {
       if (v === 'overhead') { camera.position.set(W / 2, H + Math.max(W, D) * 0.9, -D * 0.15); camera.lookAt(W / 2, 0, -D * 0.55); }
       if (v === 'corner') {
         // (from the open floor nearest the back corner: never from inside a piece)
-        const gr = MB.interiors.grid(plan), want = [W - 0.6, D - 0.6];
+        const Df = plan.rooms ? plan.rooms[0].rect[3] : D, gr = MB.interiors.grid(plan), want = [W - 0.6, Df - 0.6];
         let best = want, bd = Infinity;
-        for (let j = 0; j < gr.ny; j++) for (let i = 0; i < gr.nx; i++) if (gr.free[j * gr.nx + i]) { const x = (i + 0.5) * gr.step, y = (j + 0.5) * gr.step, dd = Math.hypot(x - want[0], y - want[1]); if (dd < bd) { bd = dd; best = [x, y]; } }
+        for (let j = 0; j < gr.ny; j++) for (let i = 0; i < gr.nx; i++) if (gr.free[j * gr.nx + i] && (j + 0.5) * gr.step < Df) { const x = (i + 0.5) * gr.step, y = (j + 0.5) * gr.step, dd = Math.hypot(x - want[0], y - want[1]); if (dd < bd) { bd = dd; best = [x, y]; } }
         camera.position.set(best[0], 2.0, -best[1]); camera.lookAt(W * 0.35, 0.8, -D * 0.2);
+      }
+      // (the back rooms: from just inside each one's door, looking to its far corner; blank without)
+      if (v === 'back' || v === 'restroom') {
+        const Z = (plan.rooms || []).find((z, i) => i > 0 && (v === 'restroom') === (z.kind === 'restroom'));
+        const d = Z && plan.doors.find((dd) => dd.wall === 'inner' && dd.x > Z.rect[0] && dd.x < Z.rect[2]);
+        if (!d) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
+        const fx = d.x - Z.rect[0] < (Z.rect[2] - Z.rect[0]) / 2 ? Z.rect[2] : Z.rect[0];
+        camera.fov = 80; camera.updateProjectionMatrix();
+        camera.position.set(d.x, 1.7, -(Z.rect[1] + 0.3)); camera.lookAt((d.x + fx) / 2, 0.7, -Z.rect[3]);
+        renderer.render(scene, camera); camera.fov = 60; camera.updateProjectionMatrix();
+        g2.drawImage(renderer.domElement, col * cell, row * cell);
+        return;
       }
       if (v === 'close') { const c = plan.pieces.find((p) => p.role === 'counter') || plan.pieces[0]; camera.position.set(c.x - 1.4, 1.5, -c.y + 2.2); camera.lookAt(c.x, 0.9, -c.y); }
       renderer.render(scene, camera);
       g2.drawImage(renderer.domElement, col * cell, row * cell);
     });
-    g2.fillStyle = 'rgba(0,0,0,0.55)'; g2.fillRect(0, row * cell, cell * 4, 18);
+    g2.fillStyle = 'rgba(0,0,0,0.55)'; g2.fillRect(0, row * cell, cell * views.length, 18);
     g2.fillStyle = '#fff'; g2.font = '12px system-ui';
     g2.fillText(`${q.get('room')} seed ${seed0 + row} | ${W} x ${D} x ${H} m | ${plan.pieces.length} pieces | ${plan.floorMat}`, 6, row * cell + 13);
     scene.remove(room);

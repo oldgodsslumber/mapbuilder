@@ -786,6 +786,100 @@ each a few kinds that belong to one or two kinds of place. Front toward -y.
   a mirror, two taps and a shower at each place), `tub` (tiled walls, a wood rim, a step, the
   water), `stool` (the low wash stool and its wooden bucket, with a seat anchor).
 
+### 6.24 Back-room storage
+
+As built (js/furnish-backroom.js), phase A1 and A2 of BACK_ROOMS_PLAN.md. Two families. Back stock
+is laid out from the spec's stock seed, one run per level or stack: L0 draws every item, L1 one
+block round the run.
+
+- **Industrial shelving** (id `rack`; slots `finish` and `goods`; styles kitchen, stockroom,
+  konbini, storeroom):
+  - `wire`: four 25 mm round posts on leveling feet; three to five wire decks, each a frame with
+    the truss zigzag under its front and back bars, held by split sleeves.
+  - `mobile`: the same on four casters.
+  - `boltless`: angle posts with keyhole slots, step beams front and back, particle-board decks (or
+    steel decks, in white) sitting in the beams' step.
+  - `dunnage`: a low slotted platform on two or three runners.
+  - Goods: cases (kraft or printed), shrink-wrapped flats of cans, trays of bottles, sacks lying
+    flat, plastic crates, or mixed. Every stocked level is in `meta.shelves`.
+- **Stock and handling** (id `stock`; slot `load` for pallets and cages; styles stockroom, konbini,
+  kitchen):
+  - `cartons`: a stack of cases in one to four cells.
+  - `pallet`: a stringer pallet; it can be bare, part loaded, or full and wrapped in stretch film.
+  - `crates` and `totes`: open crates or folding totes, stacked in one or two columns. The top
+    crate of a stack can show bottles.
+  - `cage`: a roll cage on casters with mesh on three sides and crates inside.
+  - `handtruck`: a hand truck standing on its nose plate.
+  - `bin`: a ribbed round can with its lid and handles.
+  - `bucket`: a mop bucket on casters with its wringer and lever.
+
+### 6.25 Restroom fixtures
+
+As built (js/furnish-restroom.js), phase A3 of BACK_ROOMS_PLAN.md. One family, id `restroom`. Its
+slots are finish, metal, flush, seat, basin, dry and frame, and its styles are diner, cafe, konbini
+and staff. Each piece is built at its real height off the floor, its back on the wall at +y. The
+wall-hung ones set `meta.wall`.
+
+The china is the new `china` material: a glaze with a soft sheen.
+
+- **`toilet`:** a foot, an elongated bowl, then the seat and the lid (down).
+  - `flush: tank` adds a close-coupled tank with its lid and trip lever.
+  - `flush: valve` adds a flushometer: the spud, the valve body and handle, and the supply into the
+    wall.
+  - `seat: washlet` (tank toilets only) adds the seat unit at the back of the bowl and its arm panel
+    with buttons. The seat and lid stop short of the unit.
+- **`urinal`:** a back plate, a trough below the rim, wings up the sides, a drain and its flush valve.
+- **`lavatory`:**
+  - `basin: wall` is a half-round basin with its trap.
+  - `basin: pedestal` stands on a turned pedestal.
+  - `basin: vanity` is a cabinet with doors and pulls, a stone top with a splash, and one to three
+    basins.
+  - The bowl shows as a darker ellipse with a drain. Every basin has a faucet with a lever.
+- **`mirror`:** bottom at 0.97 m. It is either framed in metal, or plain on four clips.
+- **`dispensers`:** a towel dispenser (slot and window) or a hand dryer with its nozzle, and a soap
+  dispenser.
+- **`grabbars`:** a 1.07 m side bar on flanges and a paper holder with its roll at 0.65 m.
+- **`stall`:**
+  - pilasters on shoes at the front corners, and side panels 0.3 m off the floor, on brackets to
+    the back wall;
+  - the door, closed, with its hinges, latch and coat hook;
+  - the headrail.
+- **`changer`:** a fold-down changing station, closed.
+- **`mopsink`:** a terrazzo floor basin with a drain, a service faucet on its risers, and the hose
+  down into the basin.
+
+### 6.26 Kitchen kit
+
+As built (js/furnish-kitchen.js), phase A4 of BACK_ROOMS_PLAN.md. One family, id `kitchen`. Its
+slots are splash (worktable), doors (reach-in) and lid (prep table), and its styles are diner, cafe
+and konbini. Everything stainless stands on round legs with bullet feet.
+
+- **`worktable`:** a top with a rolled front edge, an undershelf, an optional splash, and sometimes
+  a cutting board.
+- **`sink3`:**
+  - three open tubs (the first holds water) between two drainboards with lips;
+  - a splash with a top fold;
+  - two wall faucets with swing spouts.
+- **`handsink`:** a small wall-hung tub with a gooseneck, its drain, a towel dispenser and soap
+  above.
+- **`range`:**
+  - oven doors with bar handles over kick plates;
+  - the manifold rail with a knob per burner;
+  - iron grates over pairs of burners;
+  - the backguard and the overshelf.
+- **`reachin`:** one to three doors, or two rows of half doors. Each door has a bar handle and
+  hinges. The louvered grille is on top and there is a display.
+- **`prepfridge`:** the base with doors, a cutting board, the cold rail with pans of food, and the
+  lid (closed, or open against its stop).
+- **`dishmachine`:** the base and the hood (down) with its lifting handle, the panel and the motor
+  box.
+- **`walkin`:**
+  - the front only: insulated panels with seams;
+  - a stainless door frame;
+  - the door with its kick plate, three hinges and a latch handle;
+  - the temperature display.
+  - `meta.door` gives the door's center and width.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -819,6 +913,10 @@ spec.
 | Wall hood | 1.20–3.00 wide, 0.90–1.20 deep, 0.50–0.65 tall, bottom edge 2.00 up |
 | Back bar | counter 0.90–0.95; height: mirror, lit, cabinet 2.1–2.4; stepped 1.6–1.9; carved 2.4–3.2; taps 2.0–2.3; depth 0.5–0.6 (upper 0.28) |
 | Display cases (w × d × h) | sample 0.90–1.80 × 0.40–0.60 × 1.30–1.50; jewelry showcase 1.20–1.80 × 0.50–0.56 × 0.95–1.05; curio tower 0.45–0.90 × 0.40–0.50 × 1.60–2.00; wall case 0.90–2.00 × 0.35–0.50 × 1.80–2.10; plinth 0.30–0.60 square × 0.80–1.10 |
+| Industrial shelving (w × d × h) | wire 0.61–1.83 × 0.36–0.61 × 1.37–2.13; mobile 0.61–1.52 × 0.46–0.61 × 1.40–1.90; boltless 0.91–1.83 × 0.46–0.61 × 1.52–2.13; dunnage 0.91–1.52 × 0.46–0.61 × 0.20–0.30 |
+| Back stock (w × d × h) | case stack 0.4–1.2 × 0.3–0.8 × 0.3–1.6; pallet 1.10–1.22 × 1.00–1.10, deck 0.14; crate 0.33 × 0.33–0.46 × 0.27–0.28; folding tote 0.53 × 0.36 × 0.30; roll cage 0.65–0.85 × 0.60–0.80 × 1.60–1.80; hand truck 0.45–0.55 × 0.45–0.55 × 1.15–1.30; trash can 0.50–0.60 round × 0.75–0.85; mop bucket 0.40–0.45 × 0.60–0.65 × 0.90–1.00 |
+| Restroom (m) | toilet seat 0.38–0.48, tank top 0.74–0.80, flush valve to 1.0–1.1, footprint 0.36–0.50 × 0.68–0.76; urinal rim 0.43–0.61, 0.36–0.46 × 0.30–0.36; lavatory rim 0.78–0.86 (vanity 0.6–2.4 × 0.53–0.6); mirror bottom 0.97, top 1.8–2.0; grab bar 0.84–0.91, paper holder 0.65; stall 0.86–1.52 × 1.45–1.6, panels 0.3 off the floor, top 1.75–1.85; changer 0.86–0.9 wide, 0.8–1.4 up; mop sink 0.6–0.9 square × 0.25–0.3 |
+| Kitchen kit (w × d × h) | worktable 0.76–2.44 × 0.61–0.91 × 0.86–0.91; three-compartment sink 1.5–3.0 × 0.6–0.76, rim 0.9, splash 1.1–1.2; hand sink 0.3–0.45 × 0.3–0.4, rim 0.84–0.88; range 0.6–1.5 × 0.76–0.86, cook top 0.85–0.89, shelf 1.4–1.5; reach-in 0.7–2.1 × 0.76–0.86 × 2.0–2.1; prep table 1.2–1.8 × 0.76–0.86, board 0.86–0.88, lid 0.98–1.1; dish machine 0.64–0.7 × 0.7–0.76 × 1.5–1.7; walk-in front 1.8–3.0 × 0.1–0.15 × 2.2–2.4 |
 
 ## 8. Little details: what L0 must have
 
@@ -929,6 +1027,9 @@ stretching, flat-looking normals, wrong grain direction.
 | 18 | Floor options | Done: loud carpet (4 colorways), step stone, horigotatsu pit |
 | 19 | Games | Done: arcade (9 kinds), bar games (5), pachinko (6), casino (5; slot cabinets classic or curved portrait) |
 | 20 | Single-place sets | Done: stage, hearth, gear racks, market stands, live tanks, dim sum carts, brewing, bathhouse |
+| 21 | Back-room storage | Done: rack (4 kinds, 4 styles) and stock (8 kinds, 3 styles) |
+| 22 | Restroom fixtures | Done: 9 kinds, 4 styles, the `china` material |
+| 23 | Kitchen kit | Done: 8 kinds, 3 styles |
 | — | Everything after the sets | The 14.2 data fixes, then interiors |
 
 ## 14. What the regional packs need (audit 2026-12-17)
