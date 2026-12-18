@@ -1,0 +1,71 @@
+# Interiors plan (2026-12-17)
+
+The furniture catalog is done (FURNITURE_GUIDE.md section 13). This plan turns it into rooms you can
+walk into: rolled per building from recipes, swapped in near you, with doors that open, and
+exported so Godot builds the same room. It follows FURNITURE_GUIDE.md section 11 and
+ENGINE_BUILDINGS_PLAN.md step 3, and starts from INTERIORS_AUDIT.md, which lists today's painted rooms.
+
+## What exists
+
+- Every interior is painted behind the glass by the `windowDetail` shader in js/view3d.js. Each
+  window carries a room number from `roomUse` (`jpRoom`, `usRoom`, then the fallback).
+- Buildings are merged into chunk meshes (`buildingChunks`). Walk Around (js/walk.js) collides with
+  those meshes, so a building is solid.
+- The catalog (js/furnish*.js) builds any piece at L0 or L1 from a seed and a style, with seats,
+  surfaces, clearances and footprints. Today it is loaded only by furniture.html and the checker.
+
+## Steps
+
+### 1. Recipes (js/interiors.js, data only)
+
+`MB.interiors.plan(building, room)` returns the room's layout from the building's seed, trade and
+ground-floor outline:
+
+- the floor pattern, wall finish and ceiling lights;
+- the counter run along the back, the back-of-house door (or noren) and a short stub kitchen;
+- the seating or selling zone toward the windows, the display along the side walls;
+- every piece as `{ family, spec, x, y, angle }`. The recipe names the family and style for each
+  slot; the catalog rolls the rest.
+
+Rules: everything inside the room with its clearance kept; nothing overlapping; a clear path from
+the front door to the counter and to every seat (a grid search); the windows not blocked above
+sill height. A headless test (tests/interiors-check.mjs) rolls every recipe on many outlines and
+checks these, as the furniture checker does for pieces.
+
+Recipes first for the trades most packs share: diner, cafe, bar, pizzeria, takeout, konbini,
+ramen, izakaya, shop shelves. Then the rest by room number (INTERIORS_AUDIT.md lists 56).
+
+### 2. Room preview (furniture.html?room=)
+
+The rolled room built on its own: shell, floor, lights and pieces, viewed from the door and from
+above, with review sheets like the furniture ones. Recipes are tuned here before the city sees them.
+
+### 3. The swap in the city (js/view3d.js, js/walk.js)
+
+Within about 40 m of an enterable building in Walk Around:
+
+- build its interior group: the inner faces of the outer walls, floor, ceiling, lights and the
+  pieces (L0 near, L1 a little further);
+- tell the window shader to stop painting that building's ground-floor windows, so you see the
+  modelled room through clear glass;
+- open a gap in the building's collision at the front door, and collide with the interior instead.
+
+Beyond 40 m the painted room stays, from the same seed and trade, so the two agree.
+
+### 4. Doors
+
+**E** opens and closes a hinged door in Walk Around. Glass doors, automatic sliding doors and
+konbini doors open by themselves as you walk up.
+
+### 5. Export and Godot
+
+The world format gains `interior` on each enterable building: the room, its doors, the recipe and
+the pieces placed. The Godot importer builds the same room (mapbuilder-godot).
+
+### 6. Later
+
+An interior designer for moving pieces and picking options. Upper floors stay painted.
+
+## First build
+
+Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, then step 4.

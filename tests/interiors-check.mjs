@@ -1,0 +1,50 @@
+// Interiors check (INTERIORS_PLAN.md step 1): rolls every recipe in js/interiors.js on many rooms
+// (widths, depths, ceiling heights, front door positions) and reports pieces outside the room,
+// overlaps, and seats or counters the front door can't reach.
+//   node interiors-check.mjs [recipe] [--rolls N] [--verbose]
+import fs from 'fs';
+import vm from 'vm';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)), APP = path.join(HERE, '..');
+const args = process.argv.slice(2);
+const opt = (n, d) => (args.includes('--' + n) ? args[args.indexOf('--' + n) + 1] : d);
+const only = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
+const rolls = +opt('rolls', 120), verbose = args.includes('--verbose');
+
+// the same scripts as the furniture checker, then the recipes
+const chk = fs.readFileSync(path.join(HERE, 'furniture-check.mjs'), 'utf8');
+const files = JSON.parse(chk.match(/for \(const f of (\[[^\]]*\])\)/)[1].replace(/'/g, '"'));
+const ctx = { console, Math, Float32Array, Uint32Array, Uint8Array, Int32Array, Array, Object, Map, Set, JSON };
+ctx.window = ctx; ctx.globalThis = ctx;
+vm.createContext(ctx);
+for (const f of [...files, 'js/interiors.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+const I = ctx.MB.interiors;
+
+let failed = 0;
+for (const recipe of Object.keys(I.RECIPES)) {
+  if (only && recipe !== only) continue;
+  const seen = new Map();
+  let bad = 0, pieces = 0;
+  for (let i = 0; i < rolls; i++) {
+    const r = ctx.MB.furnish.rng(i * 7919 + 13);
+    const W = +(5 + r() * 7).toFixed(2), D = +(6 + r() * 8).toFixed(2), H = +(3.0 + r() * 1.2).toFixed(2);
+    const room = { recipe, seed: i + 1, W, D, H, door: { x: +(1.0 + r() * (W - 2.0)).toFixed(2), w: 1.0 } };
+    let plan, probs;
+    try { plan = I.plan(room); probs = I.problems(plan); } catch (e) { probs = ['threw ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')]; }
+    pieces += plan ? plan.pieces.length : 0;
+    if (probs.length) bad++;
+    for (const p of probs) {
+      const key = p.replace(/\([^)]*\)/g, '').replace(/[-\d.]+/g, '#');
+      if (!seen.has(key)) seen.set(key, { n: 0, eg: p, room });
+      seen.get(key).n++;
+    }
+  }
+  const ok = !seen.size;
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${recipe.padEnd(10)} ${rolls} rooms, ${bad} with problems, ${(pieces / rolls).toFixed(1)} pieces a room`);
+  for (const [k, v] of seen) console.log(`  x${v.n}  ${verbose ? v.eg + '  ' + JSON.stringify(v.room) : k}`);
+}
+console.log(failed ? `${failed} FAILED` : 'ALL PASSED');
+process.exitCode = failed ? 1 : 0;
