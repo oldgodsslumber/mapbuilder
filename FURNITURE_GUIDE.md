@@ -968,6 +968,22 @@ both sides.
   and doorway on green. `passage` (the way to it): a green figure running the way its arrow points,
   on white. The figure and arrow mirror on the back face of a hung sign.
 
+### 6.31 Room fixtures
+
+As built (js/furnish-fixtures.js), family `fixture`: what a real room has along its walls besides
+its trade's big pieces (the room fill, js/interiors.js, stands them). Back at +y, front toward -y.
+
+- **`plant`:** a potted plant, its soil a disc on the pot's top. `tree`: a stem into a crown of
+  foliage in tiers (one mass, its outline bulging at each tier). `bush`: the tiered mass straight
+  from the soil.
+- **`brochure`:** a weighted base, a back board, tiers of clear pockets with a leaflet standing in
+  each (L1: one pocket block).
+- **`garment`:** a rolling rail (H-frames on casters, the rail across), finished orders in bags and
+  clothes on hangers (L1: one block along the rail).
+- **`bins`:** the sorted trash station, three or four openings, each with its colored label band.
+- **`ledge`:** a bar's drink rail, a wood top at standing height on posts with round foot plates;
+  its top is a surface.
+
 All strokes of one glyph are one part (the z-fighting check skips faces within a part), and they
 overlap rather than abut: abutting corners in one part fail F3.
 

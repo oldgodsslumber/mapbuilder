@@ -103,5 +103,22 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
     - Its doors are WorldDoors: glass doors open by themselves, E works on all of them.
     - `tests/rooms-sample.mjs` makes the sample map and package; mapbuilder-godot
       `tools/interiors_check.gd` checks it.
-- Next: more recipes (bar, pizzeria, takeout, ramen, izakaya, shop shelves), then step 6 (the
-  interior designer).
+- Rooms filled (2026-12-18): no wall left bare.
+  - After the recipe and the back rooms, every run of front-room wall with nothing against or on it
+    (I.bareWalls) gets the trade's own pieces stood against it (the recipe's `fill.floor` list).
+    Each is kept only when it overlaps nothing, keeps an aisle clear before it, stays off the glass
+    and out of the doors' way, keeps off the staff's floor behind the counters (`plan.staff`), and
+    leaves every seat and counter reachable.
+  - Then whatever is still bare gets the trade's wall decor; deep pieces (heads, TVs) hang over the
+    walkers' heads.
+  - The konbini has its ATM and service terminal by the copier, and narrower aisles (0.9 m) round
+    gondolas 0.85 m deep: three islands in a 10 m shop.
+  - The bar has booths down its far wall, a drink rail with stools along the front glass, and
+    four-stool high tables round the pool table.
+  - The bank's banker desks start past the door instead of being dropped.
+  - New family `fixture` (plants, brochure stands, garment rails, the trash station, the drink rail).
+  - `node tests/room-fill.mjs` checks every recipe across sizes and seeds: no wall bare for more
+    than 2.5 m, the konbini's ATM, the bar's booths and games and a seat per 3.2 sq m, nothing of
+    the customers' behind a counter.
+- Next: more recipes (pizzeria, takeout, ramen, izakaya, shop shelves), then step 6 (the interior
+  designer).

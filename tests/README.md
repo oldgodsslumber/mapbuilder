@@ -37,6 +37,7 @@ harness.
 
 | Test | Covers |
 | --- | --- |
+| `room-fill` | Rooms that read as furnished: every interior recipe across three sizes and four seeds has no front-room wall bare for more than 2.5 m (`I.bareWalls`), no layout problems, a konbini's ATM and service terminal, a bar's booths, games and a seat per 3.2 sq m, and none of the customers' pieces on the staff's floor behind a counter. |
 | `centers` | Suburban packs' commerce: runs of lots joined into grocery-anchored strip plazas (medium) and enclosed malls (high) with anchors, pads and parking fields; short runs as small strips; Northeast packs untouched; the old-map migration; 3D screenshots. |
 | `gulf-shrimp-dock` | The Gulf's shrimp-boat harbour: shrimp docks only on lots down to the water, each an 8 m dock with trawlers tied up alongside, afloat and clear of the dock; trawlers drawn (wheelhouse, mast, outriggers, nets); an old map with the pack gets the type; a shot. |
 | `gulf-causeway` | The Gulf's signature transport: a road across a lake over 300 m is a causeway on pile bents; ferry landings only on lots down to the water, a smaller Gulf ferry in each slip; drawn; an old map with the pack gets the type; shots of the causeway and a ferry. |

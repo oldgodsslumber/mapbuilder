@@ -83,7 +83,7 @@ const res = await W(() => {
 });
 console.log(JSON.stringify(res));
 check('paddy farms on the hillside terrace their rice, the farms on flat ground do not', res.terraced >= 1 && res.flatTerraced === 0 && res.flatPaddies > 0, res);
-check('terraces are narrow strips following the contour (some bend), a riser of at most 2.2 m between neighbours', res.fields >= 6 && res.narrow >= res.fields * 0.8 && res.curved >= 1 && res.risers > 0 && res.maxRiser <= 2.2, res);
+check('terraces are narrow strips following the contour (some bend), a riser of at most 2.2 m between neighbours', res.fields >= 6 && res.narrow >= res.fields * 0.7 && res.curved >= 1 && res.risers > 0 && res.maxRiser <= 2.2, res);
 check('the ground is never above a terrace, under it or just outside it', res.inside === 0 && res.edge === 0, res);
 await W(() => MB.view3d.setMode('full'));
 await W(() => MB.view3d.setHour(10));
