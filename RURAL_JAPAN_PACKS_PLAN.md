@@ -940,8 +940,17 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   rim round it, and a riser on every side where the ground falls away (an earth bank, or a
   fieldstone wall on one farm in three). Test tests/rj-terraces.mjs (hill farms terrace, flat ones
   don't; strips narrow, risers at most 2.2 m; ground never above a terrace; risers drawn; clash
-  audit); shots `rj-terraces-*`. Not done: curved terraces following the contour exactly (they
-  are straight strips on the lot's axes).
+  audit); shots `rj-terraces-*`. Curved terraces (2026-12-18, no save version): the strips now
+  follow the contour exactly. The block's painted ground is sampled on a grid (0.5 m across the
+  slope, 1 m along it, each column's profile a running maximum), cut at levels `dz` apart (1.1 m,
+  or the old 5.5-16 m strip depth times the block's mean slope), and each band between two levels
+  is a terrace whose edges are where the ground crosses them column by column: it bends with the
+  hill, narrows where it steepens and pinches out at the block's edge (2.5 m of paddy at least),
+  cut into paddies about 24 m long by cross levees. `field.lo` / `field.hi` (and the same on
+  `out.terraced`, with `band` and `run`) are its two edges; the rice rows run across it from levee
+  to levee; view3d.js `terraceCurved` draws the sheet as a strip of quads and a rim and riser
+  along every segment of its outline; the map draws its outline (`F.yardShapes`). The test now
+  also wants some terraces bent.
 - Hillside tea farm (save 108, 2026-12-17; the non-paddy crop on a slope): type `rjs-tea-farm`
   (Satoyama industrial/low:1, character `orchard`, `crop: 'tea'`: a type's one crop, read by
   furniture.js farmyard), migration 107 -> 108 fills Satoyama's zones. Its fields (chabatake) are

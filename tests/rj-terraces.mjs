@@ -1,6 +1,6 @@
 // Terraced paddies (RURAL_JAPAN_PACKS_PLAN.md phase 1b; furniture.js farmyard `terraced`,
 // terrain.js gradeTerraces, view3d.js terracePaddy): a paddy farm on a hillside cuts its rice into
-// narrow strips along the contour, each level; the graded ground is flat under each terrace and
+// narrow strips following the contour exactly (curving with it), each level; the graded ground is flat under each terrace and
 // never above it near its edges; risers stand round the terraces where the ground falls away, a
 // metre or two at most; a farm on flat ground keeps its 16 x 22 m paddies; nothing clashes. Shots
 // rj-terraces-*.
@@ -39,7 +39,7 @@ for (let i = 0; i < 40; i++) {
 const res = await W(() => {
   const D = MB.doc, B = MB.buildings, F = MB.furniture, Tn = MB.terrain;
   const farms = D.list('buildings').filter((b) => B.character(B.type(b.buildingType)) === 'paddy');
-  const out = { farms: farms.length, terraced: 0, flatTerraced: 0, flatPaddies: 0, fields: 0, inside: 0, edge: 0, risers: [], narrow: 0, hill: 0 };
+  const out = { farms: farms.length, terraced: 0, flatTerraced: 0, flatPaddies: 0, fields: 0, inside: 0, edge: 0, risers: [], narrow: 0, curved: 0, hill: 0 };
   for (const b of farms) {
     const y = F.yard(b), fp = b.resolved.footprint, south = fp[0][1] < -300;
     if (!y) continue;
@@ -48,23 +48,32 @@ const res = await W(() => {
     if (south) out.flatPaddies += (y.fields || []).filter((f) => /paddy|rice/.test(f.k)).length;
     for (const f of y.terraced || []) {
       out.fields++;
-      if (Math.min(f.u1 - f.u0, f.v1 - f.v0) < 15) out.narrow++;
+      const n = f.lo.length, mid = Math.floor(n / 2);
+      const L = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      // deep across the slope at most 17 m anywhere along it (a strip, not a block)
+      if (Math.max(...f.lo.map((p, i) => Math.hypot(f.hi[i][0] - p[0], f.hi[i][1] - p[1]))) < 17) out.narrow++;
+      // it follows the contour: its edges bend (not all on one straight line) on some terraces
+      const e0 = f.lo[0], e1 = f.lo[n - 1], el = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]) || 1;
+      const dev = Math.max(...f.lo.map((p) => Math.abs(((p[0] - e0[0]) * (e1[1] - e0[1]) - (p[1] - e0[1]) * (e1[0] - e0[0])) / el)));
+      if (dev > 0.25) out.curved++;
       // the ground under it: at its z (less 0.12) or lower (the band by a lower neighbour) inside,
-      // and at or below that 3 m outside
-      const cu = (f.u0 + f.u1) / 2, cv = (f.v0 + f.v1) / 2;
-      for (const [a, d] of [[0.2, 0.2], [0.8, 0.8], [0.5, 0.5], [0.2, 0.8]]) {
-        const q = y.world(f.u0 + (f.u1 - f.u0) * a, f.v0 + (f.v1 - f.v0) * d);
+      // and at or below that 3 m outside its long edges
+      for (const [i, d] of [[1, 0.2], [n - 2, 0.8], [mid, 0.5], [mid, 0.2]]) {
+        const ii = Math.max(0, Math.min(n - 1, i)), uv = L(f.lo[ii], f.hi[ii], d), q = y.world(uv[0], uv[1]);
         if (Tn.groundAt(q[0], q[1]) > f.z - 0.08) out.inside++;
       }
-      for (const [pu, pv] of [[f.u0 - 3, cv], [f.u1 + 3, cv], [cu, f.v0 - 3], [cu, f.v1 + 3]]) {
-        const q = y.world(pu, pv);
+      for (const [p, o] of [[f.lo[mid], f.hi[mid]], [f.hi[mid], f.lo[mid]]]) {
+        const dl = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1, q = y.world(p[0] + ((p[0] - o[0]) / dl) * 3, p[1] + ((p[1] - o[1]) / dl) * 3);
         if (Tn.groundAt(q[0], q[1]) > f.z - 0.05) out.edge++;
       }
     }
-    // riser heights between neighbouring terraces: no more than 2.2 m
+    // riser heights between neighbouring terraces (consecutive bands, overlapping along the
+    // slope's run): no more than 2.2 m
     const ts = y.terraced || [];
-    for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) {
-      const a = ts[i], c = ts[j], gapU = Math.max(a.u0 - c.u1, c.u0 - a.u1), gapV = Math.max(a.v0 - c.v1, c.v0 - a.v1);
+    for (let i = 0; i < ts.length; i++) for (let j = 0; j < ts.length; j++) {
+      const a = ts[i], c = ts[j];
+      if (c.band !== a.band + 1) continue;
+      const gapU = Math.max(a.u0 - c.u1, c.u0 - a.u1), gapV = Math.max(a.v0 - c.v1, c.v0 - a.v1);
       if (Math.max(gapU, gapV) < 1.5 && Math.min(gapU, gapV) < 0) out.risers.push(Math.round(Math.abs(a.z - c.z) * 100) / 100);
     }
   }
@@ -74,7 +83,7 @@ const res = await W(() => {
 });
 console.log(JSON.stringify(res));
 check('paddy farms on the hillside terrace their rice, the farms on flat ground do not', res.terraced >= 1 && res.flatTerraced === 0 && res.flatPaddies > 0, res);
-check('terraces are narrow strips along the contour, a riser of at most 2.2 m between neighbours', res.fields >= 6 && res.narrow >= res.fields * 0.8 && res.risers > 0 && res.maxRiser <= 2.2, res);
+check('terraces are narrow strips following the contour (some bend), a riser of at most 2.2 m between neighbours', res.fields >= 6 && res.narrow >= res.fields * 0.8 && res.curved >= 1 && res.risers > 0 && res.maxRiser <= 2.2, res);
 check('the ground is never above a terrace, under it or just outside it', res.inside === 0 && res.edge === 0, res);
 await W(() => MB.view3d.setMode('full'));
 await W(() => MB.view3d.setHour(10));
@@ -86,11 +95,12 @@ const aim = await W(() => {
     if (B.character(B.type(b.buildingType)) !== 'paddy') continue;
     const y = F.yard(b);
     if (y && y.terraced && (!best || y.terraced.length > best.n)) {
-      const c = y.terraced.reduce((a, f) => [a[0] + (f.poly[0][0] + f.poly[2][0]) / 2 / y.terraced.length, a[1] + (f.poly[0][1] + f.poly[2][1]) / 2 / y.terraced.length], [0, 0]);
-      best = { n: y.terraced.length, c, f: y.terraced[Math.floor(y.terraced.length / 2)] };
+      const mid = (f) => f.poly.reduce((a, p) => [a[0] + p[0] / f.poly.length, a[1] + p[1] / f.poly.length], [0, 0]);
+      const c = y.terraced.reduce((a, f) => [a[0] + mid(f)[0] / y.terraced.length, a[1] + mid(f)[1] / y.terraced.length], [0, 0]);
+      best = { n: y.terraced.length, c, f: mid(y.terraced[Math.floor(y.terraced.length / 2)]) };
     }
   }
-  return best && { c: best.c, f: [(best.f.poly[0][0] + best.f.poly[2][0]) / 2, (best.f.poly[0][1] + best.f.poly[2][1]) / 2] };
+  return best && { c: best.c, f: best.f };
 });
 await W(([x, y]) => MB.view3d.lookAt(x, y, 160, 200, -32), [aim.c[0], aim.c[1]]);
 await settle();

@@ -369,6 +369,7 @@
   // on each side where the ground falls away a riser down to it, an earth bank or (stone) a
   // fieldstone wall. V3.terraceRisers counts them (the tests).
   function terracePaddy(pave, solid, y, f, angV, k, stone) {
+    if (f.lo) return terraceCurved(pave, solid, y, f, k, stone);
     const z = f.z, P = (pu, pv) => { const q = y.world(pu, pv); return w3(q[0], q[1], z + 0.055); };
     pave.quad(P(f.u0, f.v0), P(f.u1, f.v0), P(f.u1, f.v1), P(f.u0, f.v1), k);
     const wallK = col(stone ? 0x8a857a : 0x6a6a44), rimK = col(0x6f8f4a);
@@ -383,6 +384,43 @@
         terraceStats.risers++;
       }
       solid.box(c[0], z + 0.14, -c[1], hx, 0.08, hz, angV, rimK);
+    }
+  }
+  // A terrace that follows the contour (field.lo / field.hi: its two edges, matching points down
+  // its length): the sheet a strip of quads between them; along every segment of its outline a
+  // levee rim, and a riser down to the ground where the ground beyond it falls away
+  function terraceCurved(pave, solid, y, f, k, stone) {
+    const z = f.z, lo = f.lo, hi = f.hi, n = lo.length;
+    const P = (p, dz) => { const q = y.world(p[0], p[1]); return w3(q[0], q[1], z + dz); };
+    const area = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    for (let i = 0; i + 1 < n; i++) {
+      const q = [lo[i], lo[i + 1], hi[i + 1], hi[i]];
+      if (area(q[0], q[1], q[2]) + area(q[0], q[2], q[3]) >= 0) pave.quad(P(q[0], 0.055), P(q[1], 0.055), P(q[2], 0.055), P(q[3], 0.055), k);
+      else pave.quad(P(q[3], 0.055), P(q[2], 0.055), P(q[1], 0.055), P(q[0], 0.055), k);
+    }
+    const wallK = col(stone ? 0x8a857a : 0x6a6a44), rimK = col(0x6f8f4a);
+    // the outline round: up the lo edge, across the far end, back down the hi edge, the near end
+    const ring = lo.concat(hi.slice().reverse()), m = ring.length;
+    let cu = 0, cv = 0;
+    for (const p of ring) { cu += p[0] / m; cv += p[1] / m; }
+    for (let i = 0; i < m; i++) {
+      const a = ring[i], b = ring[(i + 1) % m], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 0.05) continue;
+      // (outward: away from the terrace's middle)
+      let nu = (b[1] - a[1]) / L, nv = -(b[0] - a[0]) / L;
+      if (nu * ((a[0] + b[0]) / 2 - cu) + nv * ((a[1] + b[1]) / 2 - cv) < 0) (nu = -nu, nv = -nv);
+      const off = 0.25, ex = 0.25 * Math.min(1, L) ; // (each piece runs on a little, closing the corners)
+      const du = (b[0] - a[0]) / L, dv = (b[1] - a[1]) / L;
+      const A = [a[0] + nu * off - du * ex, a[1] + nv * off - dv * ex], Bq = [b[0] + nu * off + du * ex, b[1] + nv * off + dv * ex];
+      let lowest = Infinity;
+      for (let t = 0; t <= 1.001; t += 0.25) { const q = y.world(a[0] + (b[0] - a[0]) * t + nu * 0.9, a[1] + (b[1] - a[1]) * t + nv * 0.9); lowest = Math.min(lowest, meshGroundAt(q[0], q[1])); }
+      const wA = y.world(A[0], A[1]), wB = y.world(Bq[0], Bq[1]);
+      if (lowest < z - 0.03) {
+        const bot = lowest - 0.15;
+        beam(solid, [wA[0], wA[1], (bot + z + 0.06) / 2], [wB[0], wB[1], (bot + z + 0.06) / 2], 0.5, z + 0.06 - bot, wallK);
+        terraceStats.risers++;
+      }
+      beam(solid, [wA[0], wA[1], z + 0.14], [wB[0], wB[1], z + 0.14], 0.5, 0.16, rimK);
     }
   }
   const terraceStats = { risers: 0 };

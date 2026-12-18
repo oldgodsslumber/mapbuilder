@@ -672,7 +672,8 @@
   }
   // A farm (B.FARMS): a farm stand or barn near the road behind a gravel lot with a few cars, a
   // sign by the gateway, a split-rail fence round it all and the crop filling the rest of the lot:
-  //   out.fields: [{u0, u1, v0, v1, k}] ground strips (k: FIELD), drawn under everything else
+  //   out.fields: [{u0, u1, v0, v1, k}] ground strips (k: FIELD), drawn under everything else; a
+  //     curved terrace adds z and lo / hi, its two edges (u0..v1 then its bounding box)
   //   out.crops: [{u, v, species, scale}] trees and bushes in rows (treegen.js draws them as trees)
   //   props: pumpkins, bins of apples, straw and round bales, a hay wagon, greenhouses, potted shrubs
   const FIELD = { paddywater: '#5f7a78', ricegreen: '#6f9440', ricegold: '#b8a250', ricestubble: '#9a8a5a', dirt: '#7a6248', vine: '#5d7a3a', mulch: '#5a4632', hay: '#99955a', stubble: '#85804a', grass: '#6f8f4a', gravel: '#a39d8e', track: '#8a7558', straw: '#c2b27a' };
@@ -835,7 +836,93 @@
         const nu = Math.max(1, terr && acrossU ? Math.ceil((b.u1 - b.u0) / step) : Math.round((b.u1 - b.u0) / (terr ? run : 16))), nv = Math.max(1, terr && !acrossU ? Math.ceil((b.v1 - b.v0) / step) : Math.round((b.v1 - b.v0) / (terr ? run : 22)));
         const pu = (b.u1 - b.u0) / nu, pv = (b.v1 - b.v0) / nv;
         if (terr) out.terraced = out.terraced || [];
-        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+        if (terr) {
+          // the terraces follow the contour exactly: the block's ground sampled on a grid (0.5 m
+          // across the slope, 1 m along it), cut at levels dz apart (a riser of about a metre,
+          // the terrace 5.5-16 m deep where the slope is the block's mean). Each band between two
+          // levels is a terrace, its edges where the ground crosses them column by column, so it
+          // curves with the hill, narrows where it steepens and pinches out at the block's edge;
+          // a band is cut into paddies about 24 m long by cross levees. field.lo / field.hi are
+          // its two edges (matching points down its length; out.terraced the same, with poly)
+          const sA = (acrossU ? gu : gv) >= 0 ? 1 : -1, g = Math.hypot(gu, gv);
+          const a0 = acrossU ? b.u0 : b.v0, a1 = acrossU ? b.u1 : b.v1, l0 = acrossU ? b.v0 : b.u0, l1 = acrossU ? b.v1 : b.u1;
+          const UV = (a, l) => (acrossU ? [a, l] : [l, a]);
+          const nA = Math.max(2, Math.ceil((a1 - a0) / 0.5)), nL = Math.max(2, Math.ceil(l1 - l0));
+          const colL = (i) => l0 + ((l1 - l0) * i) / nL, colA = (j) => a0 + ((a1 - a0) * j) / nA;
+          // (each column's profile as a running maximum, so it only climbs: one crossing per level)
+          const grid = [];
+          let fmin = Infinity, fmax = -Infinity;
+          for (let i = 0; i <= nL; i++) {
+            const col = [];
+            let m = -Infinity;
+            for (let j = 0; j <= nA; j++) col.push((m = Math.max(m, sA * hp(...UV(colA(j), colL(i))))));
+            grid.push(col);
+            fmin = Math.min(fmin, col[0]);
+            fmax = Math.max(fmax, col[nA]);
+          }
+          const dz = U.clamp(1.1, 5.5 * g, 16 * g), K = Math.max(1, Math.ceil((fmax - fmin) / dz - 0.05));
+          const crossCol = (k, i) => {
+            const F = fmin + k * dz, col = grid[i];
+            if (k <= 0 || col[0] >= F) return a0;
+            if (k >= K || col[nA] < F) return a1;
+            for (let j = 0; j < nA; j++) if (col[j + 1] >= F) return colA(j) + ((F - col[j]) / Math.max(1e-6, col[j + 1] - col[j])) * (colA(j + 1) - colA(j));
+            return a1;
+          };
+          const cross = [];
+          for (let k = 0; k <= K; k++) { const r = []; for (let i = 0; i <= nL; i++) r.push(crossCol(k, i)); cross.push(r); }
+          const crossL = (k, l) => { const x = U.clamp(((l - l0) / (l1 - l0)) * nL, 0, nL), i = Math.min(nL - 1, Math.floor(x)), f = x - i; return cross[k][i] + (cross[k][i + 1] - cross[k][i]) * f; };
+          let runId = 0;
+          for (let k = 0; k < K; k++) {
+            // the columns this band is deep enough at (2.5 m of paddy inside its levees) and clear
+            const good = [];
+            for (let i = 0; i <= nL; i++) {
+              const lo = cross[k][i] + 0.6, hi = cross[k + 1][i] - 0.6, l = colL(i);
+              good.push(hi - lo >= 2.5 && ok(...UV(lo, l), 2) && ok(...UV(hi, l), 2) && ok(...UV((lo + hi) / 2, l), 2));
+            }
+            for (let i = 0; i <= nL; ) {
+              if (!good[i]) { i++; continue; }
+              let e = i;
+              while (e + 1 <= nL && good[e + 1]) e++;
+              const LA = colL(i), LB = colL(e), span = LB - LA;
+              i = e + 1;
+              if (span < 6) continue;
+              const nP = Math.max(1, Math.round(span / 24));
+              for (let q = 0; q < nP; q++) {
+                const pA = LA + (span * q) / nP + (q ? 0.6 : 0), pB = LA + (span * (q + 1)) / nP - (q < nP - 1 ? 0.6 : 0);
+                const nS = Math.max(1, Math.ceil((pB - pA) / 3)), ls = [];
+                for (let t = 0; t <= nS; t++) ls.push(pA + ((pB - pA) * t) / nS);
+                const lo = ls.map((l) => UV(crossL(k, l) + 0.6, l)), hi = ls.map((l) => UV(crossL(k + 1, l) - 0.6, l));
+                const uv = lo.concat(hi.slice().reverse());
+                if (!uv.every(([a, d]) => ok(a, d, 2))) continue;
+                let sum = 0, n = 0;
+                for (let t = 0; t < ls.length; t++) for (const d of [0.15, 0.5, 0.85]) { sum += hp(lo[t][0] + (hi[t][0] - lo[t][0]) * d, lo[t][1] + (hi[t][1] - lo[t][1]) * d); n++; }
+                const fz = Math.round((sum / n) * 100) / 100;
+                const us = uv.map((p) => p[0]), vs = uv.map((p) => p[1]);
+                const bb = { u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs) };
+                const st = season === 'cut' && rng() < 0.2 ? 'gold' : season;
+                out.terraced.push(Object.assign({ z: fz, band: k, run: runId, lo, hi, poly: uv.map(([a, d]) => world(a, d)) }, bb));
+                fields.push(Object.assign({ k: st === 'flooded' ? 'paddywater' : st === 'gold' ? 'ricegold' : st === 'cut' ? 'ricestubble' : 'paddywater', z: fz, lo, hi }, bb));
+                const np = out.props.length;
+                if (st === 'green' || st === 'gold' || st === 'flooded') {
+                  // the rows of rice hills run across the terrace, each from levee to levee
+                  const h = st === 'flooded' ? 0.16 : st === 'green' ? 0.55 + rng() * 0.15 : 0.8 + rng() * 0.1;
+                  const kk = st === 'gold' ? (rng() < 0.85 ? '#c2a64a' : '#b09444') : st === 'green' ? (rng() < 0.8 ? '#6f9a3c' : '#7fa448') : '#8aa84a';
+                  const pitch = st === 'flooded' ? 0.9 : 0.6;
+                  for (let l = pA + pitch / 2; l < pB - 0.1; l += pitch) {
+                    const rl = crossL(k, l) + 0.75, rh = crossL(k + 1, l) - 0.75;
+                    if (rh - rl > 0.5) prop('ricerow', ...UV((rl + rh) / 2, l), !acrossU, rh - rl, st === 'flooded' ? 0.14 : pitch * 0.92, h, kk);
+                  }
+                } else if (rng() < 0.6 && pB - pA > 8) {
+                  // cut: a drying rack down the middle of the terrace, where it is straight enough
+                  const L = Math.min(12, pB - pA - 3), lm = (pA + pB) / 2, am = (crossL(k, lm) + crossL(k + 1, lm)) / 2;
+                  if ([lm - L / 2, lm + L / 2].every((l) => am > crossL(k, l) + 1.3 && am < crossL(k + 1, l) - 1.3)) prop('hazekake', ...UV(am, lm), acrossU, L, 0.5, 1.7, '#c8b060');
+                }
+                for (let q2 = np; q2 < out.props.length; q2++) out.props[q2].z = fz; // (on the terrace's level, not the ground under it)
+              }
+              runId++;
+            }
+          }
+        } else for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
           const u0 = b.u0 + i * pu + 0.6, u1 = b.u0 + (i + 1) * pu - 0.6, v0 = b.v0 + j * pv + 0.6, v1 = b.v0 + (j + 1) * pv - 0.6;
           if (![[u0, v0], [u1, v0], [u1, v1], [u0, v1]].every(([a, d]) => ok(a, d, 2))) continue;
           const st = season === 'cut' && rng() < 0.2 ? 'gold' : season;
@@ -1166,7 +1253,7 @@
     if (!y) return [];
     const box = (u0, u1, v0, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)];
     const out = [];
-    for (const f of y.fields || []) out.push({ kind: 'field', color: FIELD[f.k] || '#7a8a4a', polygon: box(f.u0, f.u1, f.v0, f.v1) });
+    for (const f of y.fields || []) out.push({ kind: 'field', color: FIELD[f.k] || '#7a8a4a', polygon: f.lo ? f.lo.concat(f.hi.slice().reverse()).map(([a, d]) => y.world(a, d)) : box(f.u0, f.u1, f.v0, f.v1) });
     out.push({ kind: 'court', polygon: box(y.court.u0, y.court.u1, y.court.v0, y.court.v1) });
     if (y.apron > 0.05) out.push({ kind: 'court', polygon: box(y.gate.u0, y.gate.u1, -y.apron, 0) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1) });
