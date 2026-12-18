@@ -107,12 +107,12 @@ The starting library:
 |---|---|
 | Wood | Oak, walnut, maple, cherry, knotty pine, beech (bentwood), plywood edge, Japanese cypress (hinoki) |
 | Laminate | Solid colors, the diner boomerang and cracked-ice patterns, woodgrain laminate |
-| Metal | Chrome, brushed stainless, powder-coated steel, black iron, brass, aluminum, galvanized |
+| Metal | Chrome, brushed stainless, powder-coated steel, black iron, brass, aluminum, galvanized (zinc spangle), treadplate (diamond lozenges in the relief) |
 | Upholstery | Smooth vinyl, quilted vinyl, fabric (tweed), velvet, leather |
 | Woven | Rattan and cane weave, tatami |
 | Stone and tile | White marble, green marble, granite, terrazzo, ceramic tile, glazed subway tile, penny tile, quarry tile |
 | Glass | Clear, frosted, tinted, mirror |
-| Other | Molded plastic, glossy plastic, rubber, felt, cardboard, paper (labels, menus), screen (lit), liquids (in bottles) |
+| Other | Molded plastic, glossy plastic, rubber, felt, cardboard, paper (labels, menus), screen (lit), liquids (in bottles), cork (pitted granules), fiberglass (glossy resin, faint weave) |
 
 Floors are made from these too (section 6.1).
 
@@ -880,6 +880,86 @@ and konbini. Everything stainless stands on round legs with bullet feet.
   - the temperature display.
   - `meta.door` gives the door's center and width.
 
+Added for BACK_ROOMS_AUDIT.md (2026-12-18), with new styles bakery, noodle, takeout and bar:
+
+- **`icemaker`:** a cuber head with its grille on the storage bin, which stands on legs with its door
+  hinged at the top.
+- **`mixer`:** a floor planetary mixer: base, column, head, the bowl lifted on its yoke with dough
+  and the hook in it, the guard ring.
+- **`stockpot`:** a low range, one or two burners under iron grates, each with a big pot of broth.
+  The pots are true open vessels at L0 (`vessel()`: wall and inner wall in one revolve).
+- **`convection`:** one oven on a stand or two stacked: split doors with windows and bar handles,
+  the control panel. At L1 the handles are one bar, so the outline matches.
+- **`panrack`:** an aluminum sheet-pan rack on casters, runners every 76 mm, pans on some, rows of
+  dough, rolls or donuts on four at most.
+- **`wok`:** a wok range with one or two holes: the deck with its water trough, each wok in its ring,
+  a swing faucet per hole on the splash, a knee lever per burner.
+- **`bins`:** a rolling ingredient bin: the body sloping down to the front, a clear lid on the
+  slope and a flat lid behind, casters, a label.
+
+Revolves placed by hand (not through kitTools' `lathe`) snap their centers to the millimeter: a
+center on the checker's 0.1 mm rounding edge splits seam vertices and fails F3.
+
+### 6.27 Back office
+
+As built (js/furnish-office.js), family `office`: desk (steel or laminate, one or two pedestals,
+monitor or papers), task chair, filer (two to four drawers, or lateral), safe (dial or drop slot),
+kitchenette (wall uppers, `meta.wall`), microwave, mini fridge, coffee maker, time clock with its
+card racks, notice board (cork or white). Styles office, store, breakroom, konbini.
+
+### 6.28 Building services and vaults
+
+As built (js/furnish-utility.js). Family `utility`: tank water heater (gas with draft hood and flue,
+or electric), electrical panel (one or two), step ladder (fiberglass rails), broom rack with tools,
+fire extinguisher with its sign, pallet jack, utility cart or platform truck (treadplate deck), the
+cleaner's steam boiler. Styles utility, stockroom, kitchen, cleaners. Family `vault`: the round vault
+door standing open with its bolts, wheel, dial and day gate, the vault beyond lit (a wall of
+safe deposit doors in the wall's plane, a light strip under the head, never a black void), and a
+wall of safe deposit boxes (steel or brass). Styles bank, casino.
+
+Long rails are cut into separately named lengths of 0.5 m at most at L0 (`strut()`), so their
+chamfers never become slivers. Wheels are x-axis lathes with a vertex straight down; at L1 a block.
+
+### 6.29 Cellar and pressing room
+
+As built (js/furnish-trades.js).
+
+- **`cellar` `kegs`:** half barrel, quarter or sixtel Sankey kegs in a row. Tapped: the coupler and
+  its lever on each, the beer line and the red gas line up to the wall and up it (`meta.wall`).
+  Stacked: two high with dust caps on the valves. The chime is a hollow ring at L0; at L1 the body
+  runs up through it.
+- **`cellar` `co2`:** one to three cylinders (20 lb or 50 lb) against a wall bracket with arms,
+  held by round links laid round the front or a webbing strap with a buckle; the regulator with two
+  gauges on the lead cylinder and its line up the wall.
+- **`pressing` `press`:** the utility press, open: base cabinet, column and arm holding the head
+  over the padded buck (a nose tapering out to a square end), two pedals, two palm buttons, the
+  gauge.
+- **`pressing` `spotter`:** the spotting board: cabinet with doors, the stainless board with its
+  pointed nose out past the cabinet, the vacuum grille, the back panel (`meta.wall`) with a shelf of
+  chemical bottles, two guns on hoses, the vacuum pedal.
+
+### 6.30 Exit signs
+
+As built (js/furnish-signs.js), family `exitsign`, styles us and jp. Wall signs hang like wall decor
+(back at y = d/2, z from the bottom edge); ceiling signs hang on two stems from canopies, lettered
+both sides.
+
+- **`us`:** EXIT in lit strokes, red or green, 6 inch letters where the sign is wide enough
+  (narrower signs scale them down), a chevron left or right, and on a wall sign two emergency lamp
+  heads on top. At L1 the legend and chevron are lit bars.
+- **`jp`:** the evacuation guide light, a thin lit panel. `door` (the exit): a white running figure
+  and doorway on green. `passage` (the way to it): a green figure running the way its arrow points,
+  on white. The figure and arrow mirror on the back face of a hung sign.
+
+All strokes of one glyph are one part (the z-fighting check skips faces within a part), and they
+overlap rather than abut: abutting corners in one part fail F3.
+
+The furnished interiors (js/interiors.js `exitSigns`) put one over the front door and the back exit:
+on the wall above the door, or hung 0.45 m inside when glass runs up over the door. `room.region`
+('jp' when the building's pack is Japanese; with none, a konbini is Japanese) picks the design.
+`I.problems` reports a way out with no sign. The painted rooms behind shop glass (view3d.js
+`windowDetail`) carry one high on the back wall of every room that isn't a home.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -917,6 +997,7 @@ spec.
 | Back stock (w × d × h) | case stack 0.4–1.2 × 0.3–0.8 × 0.3–1.6; pallet 1.10–1.22 × 1.00–1.10, deck 0.14; crate 0.33 × 0.33–0.46 × 0.27–0.28; folding tote 0.53 × 0.36 × 0.30; roll cage 0.65–0.85 × 0.60–0.80 × 1.60–1.80; hand truck 0.45–0.55 × 0.45–0.55 × 1.15–1.30; trash can 0.50–0.60 round × 0.75–0.85; mop bucket 0.40–0.45 × 0.60–0.65 × 0.90–1.00 |
 | Restroom (m) | toilet seat 0.38–0.48, tank top 0.74–0.80, flush valve to 1.0–1.1, footprint 0.36–0.50 × 0.68–0.76; urinal rim 0.43–0.61, 0.36–0.46 × 0.30–0.36; lavatory rim 0.78–0.86 (vanity 0.6–2.4 × 0.53–0.6); mirror bottom 0.97, top 1.8–2.0; grab bar 0.84–0.91, paper holder 0.65; stall 0.86–1.52 × 1.45–1.6, panels 0.3 off the floor, top 1.75–1.85; changer 0.86–0.9 wide, 0.8–1.4 up; mop sink 0.6–0.9 square × 0.25–0.3 |
 | Kitchen kit (w × d × h) | worktable 0.76–2.44 × 0.61–0.91 × 0.86–0.91; three-compartment sink 1.5–3.0 × 0.6–0.76, rim 0.9, splash 1.1–1.2; hand sink 0.3–0.45 × 0.3–0.4, rim 0.84–0.88; range 0.6–1.5 × 0.76–0.86, cook top 0.85–0.89, shelf 1.4–1.5; reach-in 0.7–2.1 × 0.76–0.86 × 2.0–2.1; prep table 1.2–1.8 × 0.76–0.86, board 0.86–0.88, lid 0.98–1.1; dish machine 0.64–0.7 × 0.7–0.76 × 1.5–1.7; walk-in front 1.8–3.0 × 0.1–0.15 × 2.2–2.4 |
+| Back-room kit (m) | Sankey keg 0.41 round × 0.59 (half), × 0.35 (quarter), 0.24 round × 0.59 (sixtel), chime 0.06; CO2 cylinder 0.18 round × 0.62 (20 lb), 0.23 round × 1.25 (50 lb); utility press 1.1–1.3 × 0.8–0.95 × 1.35–1.5, buck 0.9 up; spotting board 1.1–1.35 × 0.6–0.72, board 0.82–0.86; exit sign (US) 0.30–0.36 × 0.05–0.07 × 0.19–0.24, legend 0.152; guide light (JP) 0.32–0.42 × 0.025–0.04 × 0.15–0.21 |
 
 ## 8. Little details: what L0 must have
 
@@ -1029,7 +1110,11 @@ stretching, flat-looking normals, wrong grain direction.
 | 20 | Single-place sets | Done: stage, hearth, gear racks, market stands, live tanks, dim sum carts, brewing, bathhouse |
 | 21 | Back-room storage | Done: rack (4 kinds, 4 styles) and stock (8 kinds, 3 styles) |
 | 22 | Restroom fixtures | Done: 9 kinds, 4 styles, the `china` material |
-| 23 | Kitchen kit | Done: 8 kinds, 3 styles |
+| 23 | Kitchen kit | Done: 15 kinds, 7 styles; 650 specs pass at 600 rolls |
+| 24 | Back office | Done: 10 kinds, 4 styles; 665 specs pass at 600 rolls |
+| 25 | Building services and vaults | Done: utility (8 kinds, 4 styles; 633 specs) and vault (2 kinds, 2 styles; 611 specs) |
+| 26 | Cellar and pressing room | Done: cellar (kegs, CO2; 626 specs) and pressing (press, spotter; 606 specs) |
+| 27 | Exit signs | Done: US and Japan, wall or hung (629 specs); placed over every way out |
 | — | Everything after the sets | The 14.2 data fixes, then interiors |
 
 ## 14. What the regional packs need (audit 2026-12-17)

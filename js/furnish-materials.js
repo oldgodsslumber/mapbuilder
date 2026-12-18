@@ -104,6 +104,33 @@
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.84 + (P.noise(x, y, 1, 64) - 0.5) * 0.06); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.noise(x, y, 2, 192) - 0.5) * 0.06); },
     finish: { rough: 0.38, metal: 1, env: 0.9, normal: 0.2 } });
+  // galvanized: hot-dip zinc, its spangle a patchwork of crystals a centimeter or two across, each a
+  // little brighter or duller, with fine feathery lines in them; dull, a soft metal
+  def('galvanized', { group: 'metal', size: 0.25,
+    paint(P) {
+      for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
+        const wx = x + (P.fbm(x, y, 8, 8, 2) - 0.5) * 40, wy = y + (P.fbm(x + 97, y + 31, 8, 8, 2) - 0.5) * 40;
+        const c = P.px / 16, cx = ((Math.floor(wx / c) % 16) + 16) % 16, cy = ((Math.floor(wy / c) % 16) + 16) % 16;
+        const k = P.noise((cx + 0.5) * c, (cy + 0.5) * c, 16, 16), f = P.noise(x, y, 6, 96);
+        P.set(x, y, 0.74 + (k - 0.5) * 0.16 + (f - 0.5) * 0.04);
+      }
+    },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.noise(x, y, 6, 96) - 0.5) * 0.08 + (P.noise(x, y, 48, 48) - 0.5) * 0.04); },
+    finish: { rough: 0.48, metal: 0.85, env: 0.6, normal: 0.2 } });
+  // tread plate: aluminum diamond plate, raised lozenges on a 25 mm grid turned alternately
+  // across each other, the lozenges' tops a touch brighter where they catch the light
+  const tread = (P, fn) => {
+    const c = P.px / 4;
+    for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
+      const i = Math.floor(x / c), j = Math.floor(y / c), fx = (x % c) / c - 0.5, fy = (y % c) / c - 0.5, s = (i + j) % 2 ? 1 : -1;
+      const u = (fx + s * fy) * Math.SQRT1_2, v = (fx - s * fy) * Math.SQRT1_2, e = (u / 0.36) ** 2 + (v / 0.075) ** 2;
+      fn(x, y, e);
+    }
+  };
+  def('treadplate', { group: 'metal', size: 0.1,
+    paint(P) { tread(P, (x, y, e) => P.set(x, y, (e < 1 ? 0.9 - e * 0.06 : 0.8) + (P.noise(x, y, 2, 32) - 0.5) * 0.05)); },
+    relief(P) { tread(P, (x, y, e) => P.set(x, y, e < 1 ? 0.45 + 0.5 * Math.sqrt(1 - e) : 0.45)); },
+    finish: { rough: 0.4, metal: 1, env: 0.8, normal: 0.9 } });
 
   // ---- upholstery -----------------------------------------------------------------------------
   def('vinyl', { group: 'upholstery', size: 0.12,
@@ -253,6 +280,26 @@
     paint(P) { const c = P.px / 8, r = c * 0.12; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const dx = (x % c) - c / 2, dy = (y % c) - c / 2, d = Math.hypot(dx, dy); P.set(x, y, d < r ? 0.18 : d < r + 1.5 ? 0.55 : 0.8 + (P.fbm(x, y, 16, 16, 2) - 0.5) * 0.04); } },
     relief(P) { const c = P.px / 8, r = c * 0.12; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const d = Math.hypot((x % c) - c / 2, (y % c) - c / 2); P.set(x, y, d < r ? 0.05 : d < r + 2 ? 0.35 : 0.6); } },
     finish: { rough: 0.55, metal: 0.05, env: 0.3, normal: 0.5 } });
+  // cork: pressed granules, light and dark specks a millimeter or two across, a pitted surface
+  def('cork', { group: 'other', size: 0.1, px: 256,
+    paint(P) {
+      for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
+        const g = P.noise(x, y, 96, 96), h = P.noise(x + 51, y + 13, 41, 41);
+        P.set(x, y, 0.8 + (g - 0.5) * 0.3 + (h > 0.82 ? -0.18 : h < 0.12 ? 0.08 : 0));
+      }
+    },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.55 + (P.noise(x, y, 96, 96) - 0.5) * 0.4 - (P.noise(x + 51, y + 13, 41, 41) > 0.82 ? 0.25 : 0)); },
+    finish: { rough: 0.9, metal: 0, env: 0.05, normal: 0.55 } });
+  // fiberglass: a glossy resin, the glass mat's weave faint under it and a few strands catching
+  def('fiberglass', { group: 'other', size: 0.1, px: 256,
+    paint(P) {
+      for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
+        const w = Math.sin((x / P.px) * Math.PI * 2 * 24) * Math.sin((y / P.px) * Math.PI * 2 * 24);
+        P.set(x, y, 0.82 + w * 0.015 + (P.noise(x, y, 4, 64) > 0.9 ? 0.03 : 0) + (P.fbm(x, y, 4, 4, 2) - 0.5) * 0.03);
+      }
+    },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + Math.sin((x / P.px) * Math.PI * 2 * 24) * Math.sin((y / P.px) * Math.PI * 2 * 24) * 0.06); },
+    finish: { rough: 0.25, metal: 0, env: 0.55, normal: 0.2 } });
   // slatwall: horizontal slots every 76.2 mm (4 down the tile), each with a dark aluminum-lined groove
   def('slatwall', { group: 'other', size: 0.3048,
     paint(P) { const c = P.px / 4; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const f = (y % c) / c; P.set(x, y, f < 0.1 ? 0.22 : f < 0.13 ? 0.6 : 0.82 + (P.fbm(x, y, 24, 24, 2) - 0.5) * 0.04); } },

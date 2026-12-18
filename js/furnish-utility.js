@@ -1,0 +1,454 @@
+// Building services and handling for the furniture catalog (BACK_ROOMS_AUDIT.md). Two families:
+// `utility` (the tank water heater, the electrical panel, the step ladder, the broom rack with its
+// tools, the fire extinguisher with its sign, the pallet jack, the utility cart or platform truck,
+// and the cleaner's steam boiler) and `vault` (a bank vault's door, open, and a wall of safe
+// deposit boxes). Back toward the wall at +y, front toward -y. Loads after js/furnish-office.js.
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const MB = G.MB;
+  const F = MB.furnish;
+  const K = MB.meshkit;
+  const { lin, rbox, unit, cross, sub, add, scl } = K;
+  const pick = F.pick;
+  const SHARP = F.SHARP;
+  const WALL = F.WALL;
+  const COPPER = 0xb87a4a;
+
+  const UK = {
+    heater: { w: [0.5, 0.62], d: [0.5, 0.62], h: [1.5, 2.0] },
+    panel: { w: (s) => (s.panels === 'two' ? [0.8, 0.95] : [0.36, 0.45]), d: [0.1, 0.15], h: [0.75, 1.1] },
+    ladder: { w: [0.45, 0.55], d: [0.6, 0.95], h: [1.2, 1.85] },
+    broomrack: { w: [0.6, 1.2], d: [0.12, 0.18], h: [1.45, 1.6] },
+    extinguisher: { w: [0.25, 0.3], d: [0.15, 0.2], h: [0.95, 1.1] },
+    palletjack: { w: [0.53, 0.69], d: [1.5, 1.62], h: [1.15, 1.3] },
+    cart: { w: (s) => (s.cart === 'platform' ? [0.6, 0.76] : [0.45, 0.6]), d: (s) => (s.cart === 'platform' ? [0.9, 1.22] : [0.85, 1.1]), h: (s) => (s.cart === 'platform' ? [0.85, 1.0] : [0.85, 0.98]) },
+    boiler: { w: [0.55, 0.75], d: [0.6, 0.9], h: [1.3, 1.7] },
+  };
+  const dim = (T, k) => (s) => { const v = T[s.kind][k]; return typeof v === 'function' ? v(s) : v; };
+
+  F.family({
+    id: 'utility', name: 'Building services', kind: 'equipment',
+    budget: (s) => ({
+      l0: { heater: 8000, panel: 5000, ladder: 6000, broomrack: 6000, extinguisher: 4000, palletjack: 8000, cart: 6000, boiler: 8000 }[s.kind],
+      l1: { heater: 600, panel: 400, ladder: 500, broomrack: 500, extinguisher: 300, palletjack: 700, cart: 500, boiler: 600 }[s.kind],
+    }),
+    slots: {
+      kind: Object.keys(UK),
+      fuel: ['gas', 'electric'],
+      panels: ['one', 'two'],
+      cart: ['utility', 'platform'],
+    },
+    dims: { w: dim(UK, 'w'), d: dim(UK, 'd'), h: dim(UK, 'h') },
+    rules(s) {
+      const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
+      if (def('fuel') && s.kind !== 'heater' && s.fuel !== 'gas') out.push('only a water heater has a fuel (gas as a placeholder)');
+      if (def('panels') && s.kind !== 'panel' && s.panels !== 'one') out.push('only the electrical panel comes in pairs (one as a placeholder)');
+      if (def('cart') && s.kind !== 'cart' && s.cart !== 'utility') out.push('only a cart is a utility cart or a platform truck (utility as a placeholder)');
+      return out;
+    },
+    styles: {
+      utility: { kind: ['heater', 'panel', 'ladder', 'broomrack', 'extinguisher'] },
+      stockroom: { kind: ['ladder', 'broomrack', 'extinguisher', 'palletjack', 'cart', 'panel'] },
+      kitchen: { kind: ['heater', 'broomrack', 'extinguisher', 'cart', 'panel'] },
+      cleaners: { kind: ['boiler', 'heater', 'panel', 'extinguisher', 'cart'] },
+    },
+    palette(s, r) {
+      return {
+        body: pick([0xe8e4da, 0x8a9aa8, 0x3a5a8a, 0xc8c2b0, 0x2e3032], r),
+        jack: pick([0xd8301e, 0xe8b81a, 0x2a5aa8, 0x2e3032], r),
+        ladder: pick([0xe8b81a, 0xd86a1a, 0xc83a2a, 0x3a6ac8], r),
+        cart: pick([0x2e3032, 0x8a8e92, 0x2a5aa8, 0xc8c2b0], r),
+        seed: Math.floor(r() * 1e9),
+      };
+    },
+    details(s) {
+      return ({
+        heater: ['pan', 'jacket', 'top', 'pipe', 'relief', 'drain', s.fuel === 'gas' ? 'flue' : 'conduit', s.fuel === 'gas' ? 'valve' : 'element'],
+        panel: ['box', 'door', 'door.0.latch', 'door.0.label', 'conduit'],
+        ladder: ['rail', 'step', 'cap', 'foot', 'spreader', 'brace'],
+        broomrack: ['rail', 'clip', 'tool'],
+        extinguisher: ['bracket', 'cylinder', 'valve', 'lever', 'hose', 'gauge', 'sign'],
+        palletjack: ['fork', 'roller', 'pump', 'wheel', 'handle', 'handle.grip'],
+        cart: s.cart === 'platform' ? ['deck', 'caster', 'handle'] : ['shelf', 'post', 'caster', 'handle'],
+        boiler: ['base', 'shell', 'burner', 'gauge', 'glass', 'valve', 'stack', 'panel'],
+      })[s.kind];
+    },
+    build: (s, lod, m) => buildUtility(s, lod, m),
+  });
+
+  // ---- shared bits -------------------------------------------------------------------------------
+  // an oriented box from a to b (its long axis), w across (side vector `side`), t thick
+  const strut = (m, hi, name, mat, a, b, side, w, t, r, k, o = {}) => {
+    const L = Math.hypot(...sub(b, a)), e1 = unit(sub(b, a)), e2 = unit(sub(side, scl(e1, side[0] * e1[0] + side[1] * e1[1] + side[2] * e1[2]))), e3 = cross(e1, e2);
+    // (in lengths of 0.5 m at most at L0, so the chamfer strips never become slivers)
+    const n = hi && r ? Math.max(1, Math.ceil(L / 0.5)) : 1;
+    for (let i = 0; i < n; i++) m.as(n > 1 ? name + '.' + i : name, mat, () => rbox(m, add(a, scl(e1, (L * (i + 0.5)) / n)), e1, L / n / 2, e2, w / 2, e3, t / 2, hi ? r : 0, k), Object.assign({ joint: true }, o));
+  };
+
+  function buildUtility(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, lathe, rod, knob, corners, kDark, kRub } = T, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kS = lin(F.STEEL), kC = lin(F.CHROME), kG = lin(0xb8bcbe), kCu = lin(COPPER), kBr = lin(0xc9a14a), kWhite = lin(0xf2f0ea);
+    const probes = [];
+    let meta = { mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 } };
+    // a wheel on an axle along x, its rim touching the floor (a vertex straight down at every level)
+    // (L1: a block, so it still stands on the floor)
+    const wheel = (name, x, y, r, w, k = kRub, mat = 'rubber') => {
+      if (!hi) { box(name, mat, x - w / 2 - 0.004, x + w / 2 + 0.004, y - r * 0.85, y + r * 0.85, 0, 2 * r, 0, k, SHARP); return; }
+      lathe(name, mat, [x - w / 2, y, r], [1, 0, 0], [[0, r * 0.9], [w * 0.15, r], [w * 0.85, r], [w, r * 0.9]], 16, k);
+      lathe(name + '.hub', 'chrome', [x - w / 2 - 0.004, y, r], [1, 0, 0], [[0, r * 0.4], [0.004, r * 0.4]], 12, kC);
+      lathe(name + '.hub', 'chrome', [x + w / 2, y, r], [1, 0, 0], [[0, r * 0.4], [0.004, r * 0.4]], 12, kC);
+    };
+    switch (s.kind) {
+      case 'heater': {
+        // a tank in its drain pan: the jacket, the top, cold and hot pipes, the relief valve and its
+        // pipe down the side, the drain valve; gas: the burner control, the draft hood and flue;
+        // electric: the two element covers and the conduit to the junction box on top
+        const gas = s.fuel === 'gas', r = Math.min(W, D) / 2 - 0.05, zt = H - (gas ? 0.4 : 0.3), kJ = lin(s.colors.body);
+        if (hi) T.openBox('pan', 'plastic', -r - 0.05, r + 0.05, -r - 0.05, r + 0.05, 0, 0.06, lin(0x8a8e92), { t: 0.005, floorT: 0.006, r: 0.002, over: true });
+        else box('pan', 'plastic', -r - 0.05, r + 0.05, -r - 0.05, r + 0.05, 0, 0.006, 0, lin(0x8a8e92), SHARP);
+        lathe('jacket', 'powder', [0, 0, 0.006], [0, 0, 1], [[0, r * 0.97], [0.03, r], [zt - 0.04, r], [zt - 0.006, r * 0.97]], N(28, 10), kJ);
+        lathe('top', 'galvanized', [0, 0, zt], [0, 0, 1], [[0, r * 0.97], [0.012, r * 0.9], [0.02, r * 0.3], [0.024, 0.06]], N(28, 10), kG);
+        if (hi) m.as('jacket.label', 'paper', () => K.revolve(m, [0, 0, 0.006], [0, 0, 1], [[zt * 0.35, r + 0.0015], [zt * 0.6, r + 0.0015]], 12, kWhite, [false, false], -2.0, -1.2), { solid: false, sharp: true });
+        // the cold and hot pipes up from the top
+        for (const [x, i] of [[-r * 0.5, 0], [r * 0.5, 1]]) {
+          rod('pipe.' + i, 'brass', [x, 0.05, zt + 0.01], [x, 0.05, H], 0.012, kCu, { n: N(10, 4) });
+          if (hi) lathe('pipe.' + i + '.nipple', 'brass', [x, 0.05, zt + 0.005], [0, 0, 1], [[0, 0.02], [0.05, 0.02]], 10, kCu);
+        }
+        // the relief valve on the side, its pipe down to just over the pan
+        const zr = zt - 0.12;
+        lathe('relief', 'brass', [r - (hi ? 0.004 : 0.012), 0, zr], [1, 0, 0], [[0, 0.016], [hi ? 0.05 : 0.058, 0.016], [hi ? 0.05 : 0.058, 0.022], [hi ? 0.075 : 0.083, 0.022]], N(12, 6), kBr);
+        rod('relief.pipe', 'brass', [r + 0.06, 0, zr - 0.02], [r + 0.06, 0, 0.16], 0.011, kCu, { n: N(10, 4) });
+        lathe('drain', 'brass', [0, -r + 0.004, 0.2], [0, -1, 0], [[0, 0.014], [0.04, 0.014], [0.04, 0.02], [0.055, 0.02]], N(12, 6), kBr);
+        if (gas) {
+          box('valve', 'plastic', -0.06, 0.06, -r - 0.055, -r + 0.016, 0.26, 0.4, N(0.006, 0), lin(0x2e3032));
+          knob('valve.knob', 0, -r - 0.055, 0.36, lin(0xc83a2a), 0.02);
+          rod('valve.gas', 'iron', [0.06, -r - 0.02, 0.33], [r * 0.7, -r - 0.02, 0.33], 0.011, kDark, { n: N(10, 4) });
+          rod('valve.gas.riser', 'iron', [r * 0.7, -r - 0.02, 0.322], [r * 0.7, -r - 0.02, H], 0.011, kDark, { n: N(10, 4) });
+          box('valve.door', 'powder', -0.1, 0.1, -r - 0.01, -r + 0.016, 0.05, 0.2, N(0.004, 0), kJ);
+          // the draft hood on three legs over the flue outlet, the flue pipe up
+          for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; rod('flue.leg.' + i, 'galvanized', [Math.cos(a) * 0.05, Math.sin(a) * 0.05, zt + 0.02], [Math.cos(a) * 0.1, Math.sin(a) * 0.1, zt + 0.09], 0.006, kG, { n: N(6, 4) }); }
+          lathe('flue.hood', 'galvanized', [0, 0, zt + 0.09], [0, 0, 1], [[0, 0.12], [0.06, 0.12], [0.12, 0.065]], N(20, 8), kG);
+          lathe('flue', 'galvanized', [0, 0, zt + 0.205], [0, 0, 1], [[0, 0.065], [H - zt - 0.205, 0.065]], N(20, 8), kG);
+        } else {
+          for (const [z, i] of [[0.35, 0], [zt - 0.35, 1]]) box('element.' + i, 'powder', -0.07, 0.07, -r - 0.012, -r + 0.016, z - 0.07, z + 0.07, N(0.006, 0), kJ);
+          box('conduit.box', 'powder', -0.06, 0.06, -0.12, -0.02, zt + 0.02, zt + 0.09, N(0.006, 0), kG);
+          rod('conduit', 'galvanized', [0, -0.07, zt + 0.09], [0, -0.07, H], 0.012, kG, { n: N(10, 4) });
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: UK.heater.h });
+        meta = { mount: 'floor', clearance: { front: 0.75, back: 0, side: 0.15 } };
+        break;
+      }
+      case 'panel': {
+        // one or two panelboards on the wall (tops at 1.95 m), each a box, a door with its latch and
+        // circuit card, the conduits up out of the top
+        const n = s.panels === 'two' ? 2 : 1, gap = 0.06, pw = (W - gap * (n - 1)) / n, zt = 1.95, z0 = zt - H, kP = lin(0x9a9ea2);
+        for (let i = 0; i < n; i++) {
+          const a = x0 + i * (pw + gap), b = a + pw;
+          box('box.' + i, 'powder', a, b, yb - D, yb, z0, zt, N(0.006, 0), kP, WALL);
+          box('door.' + i, 'powder', a + 0.04, b - 0.04, yb - D - 0.008, yb - D, z0 + 0.08, zt - 0.08, N(0.003, 0), kP);
+          box('door.' + i + '.latch', 'chrome', b - 0.08, b - 0.055, yb - D - 0.022, yb - D - 0.008, (z0 + zt) / 2 - 0.04, (z0 + zt) / 2 + 0.04, N(0.004, 0), kC);
+          box('door.' + i + '.label', 'paper', a + 0.08, Math.min(b - 0.12, a + 0.08 + 0.14), yb - D - 0.0115, yb - D - 0.008, zt - 0.32, zt - 0.12, 0, kWhite, SHARP);
+          if (hi) for (const [x, z] of [[a + 0.02, z0 + 0.02], [b - 0.02, z0 + 0.02], [a + 0.02, zt - 0.02], [b - 0.02, zt - 0.02]]) lathe('box.' + i + '.screw', 'chrome', [x, yb - D, z], [0, -1, 0], [[0, 0.006], [0.004, 0.004]], 8, kC);
+          const nc = Math.max(2, Math.floor(pw / 0.09));
+          for (let c = 0; c < nc; c++) {
+            const x = a + 0.05 + (c * (pw - 0.1)) / (nc - 1), rc = c % 2 ? 0.0135 : 0.0105, yc = yb - D / 2;
+            rod('conduit.' + i + '.' + c, 'galvanized', [x, yc, zt - 0.004], [x, yc, zt + 0.35], rc, kG, { n: N(10, 4) });
+            if (hi) lathe('conduit.' + i + '.' + c + '.connector', 'galvanized', [x, yc, zt], [0, 0, 1], [[0, rc + 0.005], [0.02, rc + 0.005], [0.03, rc + 0.003]], 10, kG);
+          }
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: UK.panel.h });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0.9, back: 0, side: 0 } };
+        break;
+      }
+      case 'ladder': {
+        // an open A-frame step ladder: two front rails with the steps between them, two back rails
+        // braced across, the top cap, the spreaders locked straight, a rubber foot on every rail
+        const kL = lin(s.colors.ladder), kAl = lin(0xc4c8cc), zc = H - 0.07, yt = 0.06, wb = W / 2 - 0.035, wt = W / 2 - 0.08;
+        const rails = [];
+        for (const [yF, yT, q] of [[yf + 0.04, -yt, 'f'], [yb - 0.04, yt, 'b']]) for (const sx of [-1, 1]) {
+          const a = [sx * wb, yF, 0.045], b = [sx * wt, yT, zc + 0.006], i = q + (sx > 0 ? 1 : 0);
+          strut(m, hi, 'rail.' + i, 'fiberglass', a, b, [1, 0, 0], q === 'f' ? 0.025 : 0.022, q === 'f' ? 0.075 : 0.05, 0.004, kL);
+          box('foot.' + i, 'rubber', sx * wb - 0.02, sx * wb + 0.02, yF - 0.045, yF + 0.045, 0, 0.05, N(0.005, 0), kRub, { as: { joint: true } });
+          rails.push({ a, b, q, sx });
+        }
+        // where a front or back rail is at height z
+        const at = (q, sx, z) => { const r = rails.find((t) => t.q === q && t.sx === sx); const f = (z - r.a[2]) / (r.b[2] - r.a[2]); return add(r.a, scl(sub(r.b, r.a), f)); };
+        const ns = Math.max(2, Math.round(zc / 0.29) - 1);
+        for (let i = 1; i <= ns; i++) {
+          const z = (zc * i) / (ns + 1), L = at('f', -1, z), Rr = at('f', 1, z);
+          box('step.' + i, 'aluminum', L[0] + 0.01, Rr[0] - 0.01, L[1] - 0.045, L[1] + 0.045, z - 0.03, z, N(0.004, 0), kAl);
+          if (hi) for (let j = 0; j < 4; j++) box('step.' + i + '.rib', 'aluminum', L[0] + 0.02, Rr[0] - 0.02, L[1] - 0.033 + j * 0.022, L[1] - 0.027 + j * 0.022, z, z + 0.003, 0, kAl, SHARP);
+        }
+        for (const z of [zc * 0.3, zc * 0.65]) { const L = at('b', -1, z), Rr = at('b', 1, z); box('brace.' + (z > zc * 0.5 ? 1 : 0), 'aluminum', L[0] + 0.008, Rr[0] - 0.008, L[1] - 0.012, L[1] + 0.012, z - 0.012, z + 0.012, N(0.004, 0), kAl); }
+        box('cap', 'plastic', -wt - 0.03, wt + 0.03, -yt - 0.07, yt + 0.06, zc, H, N(0.012, 0), lin(0x2e3032));
+        if (hi) box('cap.tray', 'plastic', -wt + 0.01, wt - 0.01, -yt - 0.04, yt + 0.03, H, H + 0.004, 0, lin(0x3a3c3e), SHARP);
+        for (const sx of [-1, 1]) {
+          const z = zc * 0.45, A = at('f', sx, z), B = at('b', sx, z), o = sx * 0.017;
+          strut(m, hi, 'spreader.' + (sx > 0 ? 1 : 0), 'aluminum', [A[0] + o, A[1] + 0.03, z], [B[0] + o, B[1] - 0.02, z], [0, 0, 1], 0.022, 0.008, 0.002, kAl);
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: UK.ladder.h });
+        meta = { mount: 'floor', clearance: { front: 0.6, back: 0.3, side: 0.2 } };
+        break;
+      }
+      case 'broomrack': {
+        // a rail on the wall, a spring clip per tool, the tools hanging handle up: brooms, wet mops,
+        // a dustpan, a floor squeegee
+        const zr = 1.28, kRl = lin(0x2e3032), nt = Math.max(2, Math.floor(W / 0.3)), pitch = W / nt;
+        box('rail', 'powder', x0, x1, yb - 0.025, yb, zr, zr + 0.07, N(0.004, 0), kRl, WALL);
+        const KINDS = ['broom', 'mop', 'dustpan', 'squeegee', 'broom', 'mop'];
+        for (let i = 0; i < nt; i++) {
+          const x = x0 + pitch * (i + 0.5), yc = yb - 0.06, tk = hi || i < nt ? KINDS[(i + Math.floor(R() * 6)) % 6] : 'broom';
+          if (hi) {
+            box('clip.' + i, 'plastic', x - 0.025, x + 0.025, yc + 0.0115, yb - 0.025, zr + 0.01, zr + 0.06, 0.004, lin(0x1e1e20), { as: { joint: true } });
+            for (const sx of [-1, 1]) box('clip.' + i + '.jaw.' + (sx > 0 ? 1 : 0), 'plastic', sx < 0 ? x - 0.025 : x + 0.0115, sx < 0 ? x - 0.0115 : x + 0.025, yc - 0.016, yc + 0.0115, zr + 0.02, zr + 0.05, 0.003, lin(0x1e1e20), { as: { joint: true } });
+          } else box('clip.' + i, 'plastic', x - 0.025, x + 0.025, yc - 0.014, yb - 0.025, zr + 0.022, zr + 0.048, 0, lin(0x1e1e20), { as: { joint: true, sharp: true } });
+          const kH = lin(pick([0xc8a060, 0x2a5aa8, 0xc83a2a, 0x8a8e92], R)), zTop = H - R() * 0.1;
+          const head = { broom: 0.36, mop: 0.42, dustpan: 0.92, squeegee: 0.32 }[tk];
+          rod('tool.' + i + '.handle', 'plastic', [x, yc, head], [x, yc, zTop], 0.012, kH, { n: N(10, 4) });
+          if (tk === 'broom') {
+            box('tool.' + i + '.head', 'plastic', x - 0.13, x + 0.13, yc - 0.03, yc + 0.03, head - 0.06, head, N(0.008, 0), lin(0xd8d0b8));
+            box('tool.' + i + '.bristle', 'plastic', x - 0.125, x + 0.125, yc - 0.025, yc + 0.025, head - 0.2, head - 0.06, N(0.004, 0), lin(0x3a3a3a));
+          } else if (tk === 'mop') {
+            box('tool.' + i + '.head', 'plastic', x - 0.07, x + 0.07, yc - 0.03, yc + 0.03, head - 0.05, head, N(0.008, 0), lin(0x2a5aa8));
+            if (hi) lathe('tool.' + i + '.strands', 'fabric', [x, yc, head - 0.05], [0, 0, -1], [[0, 0.065], [0.15, 0.085], [0.3, 0.06]], 14, lin(0xd8d4c8));
+            else box('tool.' + i + '.strands', 'fabric', x - 0.085, x + 0.085, yc - 0.085, yc + 0.085, head - 0.35, head - 0.05, 0, lin(0xd8d4c8), SHARP);
+          } else if (tk === 'dustpan') {
+            box('tool.' + i + '.head', 'plastic', x - 0.13, x + 0.13, yc - 0.035, yc - 0.008, head - 0.3, head, N(0.006, 0), lin(0x2e3032), { as: { joint: true } });
+          } else {
+            box('tool.' + i + '.head', 'aluminum', x - 0.135, x + 0.135, yc - 0.025, yc + 0.025, head - 0.04, head, N(0.004, 0), kC);
+            box('tool.' + i + '.blade', 'rubber', x - 0.135, x + 0.135, yc - 0.01, yc + 0.01, head - 0.1, head - 0.04, N(0.003, 0), kRub);
+          }
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: UK.broomrack.h });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0.6, back: 0, side: 0 } };
+        break;
+      }
+      case 'extinguisher': {
+        // the cylinder in its wall bracket, the valve head with its lever and gauge, the hose down to
+        // the nozzle clipped on the side, the sign over it
+        const r = (D - 0.04) / 2, yc = yb - 0.014 - r, zb = 0.95, zc = zb + 0.42 + (r - 0.055) * 2, kRd = lin(0xc8201a);
+        box('bracket', 'powder', -0.04, 0.04, yb - 0.012, yb, zb + 0.08, zc + 0.02, N(0.004, 0), lin(0x2e3032), WALL);
+        m.as('bracket.band', 'powder', () => K.revolve(m, [0, yc, zb + 0.2], [0, 0, 1], [[0, r + 0.004], [0.03, r + 0.004], [0.03, r - 0.002], [0, r - 0.002], [0, r + 0.004]], N(20, 8), lin(0x2e3032), [false, false]), { joint: true });
+        lathe('cylinder', 'powder', [0, yc, zb], [0, 0, 1], [[0, r * 0.9], [0.015, r], [zc - zb - 0.06, r], [zc - zb - 0.01, r * 0.55], [zc - zb, 0.022]], N(20, 8), kRd);
+        lathe('valve', 'chrome', [0, yc, zc - 0.002], [0, 0, 1], [[0, 0.024], [0.06, 0.022], [0.07, 0.016]], N(14, 6), kC);
+        strut(m, hi, 'lever', 'chrome', [0, yc - 0.01, zc + 0.06], [0, yc - 0.12, zc + 0.08], [1, 0, 0], 0.025, 0.006, 0.002, kC);
+        if (hi) strut(m, hi, 'lever.handle', 'chrome', [0, yc - 0.01, zc + 0.03], [0, yc - 0.12, zc + 0.02], [1, 0, 0], 0.025, 0.006, 0.002, kC);
+        if (hi) lathe('gauge', 'chrome', [0.022, yc - 0.004, zc + 0.04], [1, -0.4, 0], [[0, 0.018], [0.008, 0.018]], N(14, 6), kC);
+        if (hi) lathe('gauge.face', 'gloss', [0.0294, yc - 0.0068, zc + 0.04], [1, -0.4, 0], [[0, 0.014], [0.0012, 0.014]], 14, kWhite);
+        // the hose: out of the valve, down the side, the nozzle clipped near the bottom
+        const hp = [[-0.022, yc, zc + 0.035], [-0.06, yc, zc + 0.02], [-r - 0.012, yc, zc - 0.1], [-r - 0.012, yc, zb + 0.15]];
+        if (hi) m.as('hose', 'rubber', () => K.sweepPath(m, hp, K.circle(0.008, 8), kRub, [0, 1, 0]), { joint: true });
+        else { rod('hose', 'rubber', hp[0], hp[1], 0.008, kRub); rod('hose', 'rubber', hp[1], hp[2], 0.008, kRub); rod('hose', 'rubber', hp[2], hp[3], 0.008, kRub); }
+        if (hi) lathe('hose.nozzle', 'plastic', [-r - 0.012, yc, zb + 0.15], [0, 0, -1], [[0, 0.012], [0.05, 0.009]], N(10, 4), kDark);
+        // the sign: a white panel with a red band and the pictogram's red block
+        const zs = zb + H - 0.18;
+        box('sign', 'plastic', x0, x1, yb - 0.004, yb, zs, zb + H, 0, kWhite, { as: { wall: true, sharp: true } });
+        if (hi) box('sign.band', 'plastic', x0 + 0.01, x1 - 0.01, yb - 0.007, yb - 0.004, zs + 0.01, zs + 0.05, 0, kRd, SHARP);
+        if (hi) box('sign.mark', 'plastic', -0.03, 0.03, yb - 0.007, yb - 0.004, zs + 0.07, zb + H - 0.02, 0, kRd, SHARP);
+        probes.push({ name: 'height', size: 'h', value: H, range: UK.extinguisher.h });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0.5, back: 0, side: 0 } };
+        break;
+      }
+      case 'palletjack': {
+        // two fork channels with load rollers in their tips, joined at the back to the pump; the
+        // steer wheels under the pump; the handle standing up with its loop grip and lever
+        const kJ = lin(s.colors.jack), fw = 0.16, zf = 0.085, yfb = yb - 0.42, yp = yb - 0.22;
+        for (const sx of [-1, 1]) {
+          const fx0 = sx < 0 ? x0 : x1 - fw, fx1 = fx0 + fw, q = sx > 0 ? 1 : 0;
+          box('fork.' + q, 'powder', fx0, fx1, yf, yfb, zf - 0.008, zf, N(0.003, 0), kJ);
+          for (const [a, b, j] of [[fx0, fx0 + 0.006, 0], [fx1 - 0.006, fx1, 1]]) box('fork.' + q + '.side.' + j, 'powder', a, b, yf + 0.004, yfb, 0.035, zf - 0.008, 0, kJ, SHARP);
+          // the load roller and its axle in the tip
+          const cx = (fx0 + fx1) / 2;
+          wheel('roller.' + q, cx, yf + 0.11, 0.033, fw - 0.022, lin(0xd8d4c8), 'plastic');
+        }
+        // the fork back: a bridge across, up to the pump
+        box('pump.bridge', 'powder', x0, x1, yfb, yfb + 0.1, 0.035, 0.2, N(0.006, 0), kJ);
+        box('pump.yoke', 'powder', -0.12, 0.12, yfb + 0.1, yb - 0.1, 0.2, 0.26, N(0.006, 0), kJ);
+        lathe('pump', 'powder', [0, yp, 0.26], [0, 0, 1], [[0, 0.075], [0.2, 0.075], [0.22, 0.06]], N(18, 8), kJ);
+        if (hi) lathe('pump.ram', 'chrome', [0, yp, 0.48], [0, 0, 1], [[0, 0.03], [0.04, 0.03]], 12, kC);
+        for (const sx of [-1, 1]) {
+          wheel('wheel.' + (sx > 0 ? 1 : 0), sx * 0.071, yp, 0.09, 0.05, lin(0x2e3032));
+          box('wheel.' + (sx > 0 ? 1 : 0) + '.fork', 'powder', sx > 0 ? 0.1 : -0.115, sx > 0 ? 0.115 : -0.1, yp - 0.03, yp + 0.03, 0.08, 0.2, N(0.003, 0), kJ);
+        }
+        // the handle: two tubes up from the pump head to the loop at the top
+        const zh = H - 0.06, hy = yb - 0.1;
+        for (const sx of [-1, 1]) rod('handle.' + (sx > 0 ? 1 : 0), 'powder', [sx * 0.03, yp + 0.02, 0.478], [sx * 0.12, hy, zh], 0.014, kJ, { n: N(10, 4) });
+        rod('handle.top', 'powder', [-0.12, hy, zh], [0.12, hy, zh], 0.014, kJ, { n: N(10, 4) });
+        rod('handle.grip', 'rubber', [-0.1, hy, zh + 0.045], [0.1, hy, zh + 0.045], 0.016, kRub, { n: N(10, 4) });
+        for (const sx of [-1, 1]) rod('handle.grip.end.' + (sx > 0 ? 1 : 0), 'powder', [sx * 0.12, hy, zh - 0.004], [sx * 0.105, hy, zh + 0.045], 0.012, kJ, { n: N(8, 4) });
+        strut(m, hi, 'handle.lever', 'chrome', [0.03, hy, zh - 0.008], [0.08, hy - 0.06, zh - 0.08], [0, 0, 1], 0.03, 0.006, 0.002, kC);
+        probes.push({ name: 'fork height', x: x0 + 0.08, y: yf + 0.3, range: [0.08, 0.09] });
+        meta = { mount: 'floor', clearance: { front: 0.2, back: 0.9, side: 0.1 } };
+        break;
+      }
+      case 'cart': {
+        const kCt = lin(s.colors.cart), casters = (cx0, cx1, cy0, cy1, zTop) => corners(cx0, cx1, cy0, cy1).forEach(([x, y, i]) => {
+          if (!hi) { box('caster.' + i, 'rubber', x - 0.035, x + 0.035, y - 0.035, y + 0.035, 0, zTop, 0, kRub, SHARP); return; }
+          lathe('caster.' + i, 'rubber', [x, y, 0], [0, 0, 1], [[0, 0.03], [0.012, 0.038], [0.06, 0.038], [0.075, 0.03]], 12, kRub);
+          box('caster.' + i + '.fork', 'chrome', x - 0.03, x + 0.03, y - 0.025, y + 0.025, 0.074, zTop, N(0.004, 0), kC, { as: { joint: true } });
+        });
+        if (s.cart === 'platform') {
+          // a platform truck: a steel deck with tread plate on four casters, the U handle at the back
+          const zd = 0.2, zt = zd + 0.035;
+          casters(x0 + 0.08, x1 - 0.08, yf + 0.1, yb - 0.1, zd + 0.002);
+          box('deck', 'powder', x0, x1, yf, yb - 0.03, zd, zt, N(0.006, 0), kCt);
+          box('deck.plate', 'treadplate', x0 + 0.02, x1 - 0.02, yf + 0.02, yb - 0.1, zt, zt + 0.004, 0, kS, SHARP);
+          for (const sx of [-1, 1]) {
+            box('handle.' + (sx > 0 ? 1 : 0) + '.socket', 'powder', sx * (W / 2 - 0.05) - 0.025, sx * (W / 2 - 0.05) + 0.025, yb - 0.085, yb - 0.035, zt, zt + 0.07, N(0.004, 0), kCt, { as: { joint: true } });
+            rod('handle.' + (sx > 0 ? 1 : 0), 'powder', [sx * (W / 2 - 0.05), yb - 0.06, zt + 0.06], [sx * (W / 2 - 0.05), yb - 0.06, H - 0.0135], 0.0135, kCt, { n: N(10, 4) });
+          }
+          rod('handle.top', 'powder', [-(W / 2 - 0.05) - 0.008, yb - 0.06, H - 0.0135], [W / 2 - 0.05 + 0.008, yb - 0.06, H - 0.0135], 0.0135, kCt, { n: N(10, 4) });
+          probes.push({ name: 'deck', x: 0, y: 0, range: [0.2, 0.25] });
+        } else {
+          // a two-shelf utility cart: molded trays with lips on four posts, the push handle at the back
+          const zs = [0.2, H - 0.12], t = 0.012;
+          casters(x0 + 0.06, x1 - 0.06, yf + 0.06, yb - 0.09, zs[0] + 0.002);
+          zs.forEach((z, i) => T.openBox('shelf.' + i, 'plastic', x0, x1, yf, yb - 0.04, z, z + 0.05, kCt, { t, floorT: 0.014, r: 0.004, over: true }));
+          for (const [x, y, i] of corners(x0 + 0.03, x1 - 0.03, yf + 0.03, yb - 0.07)) box('post.' + i, 'plastic', x - 0.022, x + 0.022, y - 0.022, y + 0.022, zs[0] + (hi ? 0.014 : 0.05), zs[1], N(0.008, 0), kCt, { as: { joint: true } });
+          for (const sx of [-1, 1]) {
+            const hx = sx * (W / 2 - 0.08);
+            if (hi) box('handle.' + (sx > 0 ? 1 : 0) + '.mount', 'plastic', hx - 0.02, hx + 0.02, yb - 0.04, yb - 0.01, zs[1] + 0.01, zs[1] + 0.05, N(0.006, 0), kCt, { as: { joint: true } });
+            rod('handle.' + (sx > 0 ? 1 : 0), 'plastic', [hx, yb - 0.025, hi ? zs[1] + 0.04 : zs[1] + 0.03], [hx, yb - 0.025, H - 0.016], 0.016, kCt, { n: N(10, 4) });
+          }
+          rod('handle.top', 'plastic', [-(W / 2 - 0.08) - 0.01, yb - 0.025, H - 0.016], [W / 2 - 0.08 + 0.01, yb - 0.025, H - 0.016], 0.016, kCt, { n: N(10, 4) });
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: UK.cart.h(s) });
+        meta = { mount: 'floor', clearance: { front: 0.4, back: 0.6, side: 0.1 } };
+        break;
+      }
+      default: {
+        // the cleaner's steam boiler: a base, the jacketed shell, the burner box at its foot, the
+        // gauge glass and pressure gauge, the safety valve, the stack, the control panel
+        const kB = lin(s.colors.body), r = Math.min(W, D) / 2 - 0.06, cyS = 0.02, zs = 0.14, zt = H - 0.22;
+        box('base', 'powder', x0, x1, yf, yb, 0, zs, N(0.006, 0), lin(0x3a3c3e));
+        lathe('shell', 'powder', [0, cyS, zs], [0, 0, 1], [[0, r], [zt - zs - 0.04, r], [zt - zs, r * 0.9], [zt - zs + 0.03, r * 0.5]], N(28, 10), kB);
+        box('burner', 'powder', -0.15, 0.15, cyS - r - 0.07, cyS - r + 0.02, zs, zs + 0.24, N(0.006, 0), lin(0x2e3032), { as: { joint: true } });
+        if (hi) for (let i = 0; i < 5; i++) box('burner.vent', 'iron', -0.12, 0.12, cyS - r - 0.074, cyS - r - 0.07, zs + 0.05 + i * 0.03, zs + 0.06 + i * 0.03, 0, kDark, SHARP);
+        // the gauge glass on the side, between two brass cocks
+        const gx = r + 0.05, gz0 = zs + (zt - zs) * 0.45, gz1 = gz0 + 0.28;
+        for (const [z, j] of [[gz0, 0], [gz1, 1]]) {
+          lathe('glass.cock.' + j, 'brass', [r - (hi ? 0.01 : 0.02), cyS, z], [1, 0, 0], [[0, 0.015], [hi ? 0.07 : 0.08, 0.015]], N(10, 4), kBr);
+          box('glass.cock.' + j + '.body', 'brass', gx - 0.025, gx + 0.025, cyS - 0.02, cyS + 0.02, j ? z - 0.02 : z - 0.02, j ? z + 0.02 : z + 0.02, N(0.004, 0), kBr, { as: { joint: true } });
+        }
+        lathe('glass', 'glass', [gx, cyS, gz0 + 0.02], [0, 0, 1], [[0, 0.011], [gz1 - gz0 - 0.04, 0.011]], N(10, 4), lin(0xd8e8e8), { as: { solid: false, sharp: true } });
+        if (hi) lathe('glass.water', 'gloss', [gx, cyS, gz0 + 0.021], [0, 0, 1], [[0, 0.008], [(gz1 - gz0) * 0.5, 0.008]], 8, lin(0x6a8a9a));
+        // the pressure gauge on a siphon near the top
+        rod('gauge.pipe', 'brass', [0, cyS - r + 0.01, zt - 0.1], [0, cyS - r - 0.05, zt - 0.1], 0.008, kCu, { n: N(8, 4) });
+        lathe('gauge', 'chrome', [0, cyS - r - 0.05, zt - 0.1], [0, -1, 0], [[0, 0.055], [0.03, 0.055], [0.035, 0.05]], N(20, 8), kC);
+        if (hi) lathe('gauge.face', 'gloss', [0, cyS - r - 0.085, zt - 0.1], [0, -1, 0], [[0, 0.046], [0.0035, 0.046]], 20, kWhite);
+        // the safety valve and the stack off the crown
+        lathe('valve', 'brass', [r * 0.3, cyS, zt + 0.03], [0, 0, 1], [[0, 0.03], [0.07, 0.03], [0.07, 0.02], [0.13, 0.016]], N(12, 6), kBr);
+        lathe('stack', 'galvanized', [-r * 0.2, cyS, zt + 0.03], [0, 0, 1], [[0, 0.07], [H - zt - 0.03, 0.07]], N(18, 8), kG);
+        // the control panel on its bracket, to the side
+        box('panel', 'powder', x0 + 0.01, x0 + 0.13, yf + 0.01, yf + 0.09, zs, zs + 0.45, N(0.006, 0), lin(0x8a8e92));
+        if (hi) for (let i = 0; i < 3; i++) knob('panel.switch.' + i, x0 + 0.07, yf + 0.01, zs + 0.25 + i * 0.06, lin([0xc83a2a, 0x2a9a4a, 0xe8c83a][i]), 0.012);
+        probes.push({ name: 'height', size: 'h', value: H, range: UK.boiler.h });
+        meta = { mount: 'floor', clearance: { front: 0.9, back: 0.2, side: 0.3 } };
+      }
+    }
+    return Object.assign(meta, { probes });
+  }
+
+  // ---- the vault ---------------------------------------------------------------------------------
+  const VK = { door: { w: [2.2, 3.0], d: [1.3, 1.45], h: [2.4, 2.8] }, deposit: { w: [0.9, 2.4], d: [0.45, 0.6], h: [1.9, 2.3] } };
+  F.family({
+    id: 'vault', name: 'Vault', kind: 'equipment',
+    budget: (s) => ({ l0: { door: 16000, deposit: 24000 }[s.kind], l1: { door: 1200, deposit: 600 }[s.kind] }),
+    slots: { kind: Object.keys(VK), metal: ['steel', 'brass'] },
+    dims: { w: (s) => VK[s.kind].w, d: (s) => VK[s.kind].d, h: (s) => VK[s.kind].h },
+    styles: { bank: { kind: ['door', 'deposit'] }, casino: { kind: ['door'], metal: ['steel'] } },
+    palette(s, r) { return { face: pick([0x8a8e92, 0x6a6e72, 0xb8bcbe], r), seed: Math.floor(r() * 1e9) }; },
+    details(s) {
+      return ({
+        door: ['face', 'jamb', 'vault.box', 'vault.light', 'door', 'door.bolt', 'door.wheel', 'door.dial', 'hinge', 'gate', 'gate.bar'],
+        deposit: ['carcass', 'box', 'box.0.key', 'box.0.plate', 'base'],
+      })[s.kind];
+    },
+    build: (s, lod, m) => buildVault(s, lod, m),
+  });
+
+  function buildVault(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, lathe, rod, kDark } = T, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kF = lin(s.colors.face), kC = lin(F.CHROME), kM = s.metal === 'brass' ? lin(0xc9a14a) : kC, mMat = s.metal === 'brass' ? 'brass' : 'chrome';
+    const probes = [];
+    if (s.kind === 'deposit') {
+      // a wall of safe deposit boxes: the carcass on a base, the doors in a grid of sizes, each with
+      // its two keyholes and its number plate
+      box('base', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.04, yb, 0, 0.1, N(0.004, 0), kDark);
+      box('carcass', 'powder', x0, x1, yf + 0.012, yb, 0.1, H, N(0.006, 0), kF, WALL);
+      const cols = Math.max(4, Math.round((W - 0.04) / 0.135)), cw = (W - 0.04) / cols, kD = kM;
+      if (!hi) box('box', mMat, x0 + 0.02, x1 - 0.02, yf, yf + 0.012, 0.12, H - 0.02, 0, kD, SHARP);
+      else {
+        let z = 0.12, id = 0;
+        const rowsH = [];
+        while (z < H - 0.1) { const h = pick([0.076, 0.076, 0.076, 0.127, 0.254], R); if (z + h > H - 0.02) break; rowsH.push([z, z + h]); z += h; }
+        for (const [z0, z1] of rowsH) for (let c = 0; c < cols; c++) {
+          const a = x0 + 0.02 + c * cw;
+          box('box.' + id, mMat, a + 0.002, a + cw - 0.002, yf + 0.002, yf + 0.012, z0 + 0.002, z1 - 0.002, 0, kD, SHARP);
+          for (const [kx, j] of [[0.35, 0], [0.65, 1]]) box('box.' + id + '.key.' + j, 'iron', a + cw * kx - 0.005, a + cw * kx + 0.005, yf - 0.002, yf + 0.002, z0 + 0.018, z0 + 0.038, 0, kDark, SHARP);
+          box('box.' + id + '.plate', 'paper', a + cw * 0.3, a + cw * 0.7, yf - 0.002, yf + 0.002, z1 - 0.03, z1 - 0.012, 0, lin(0xe8e0c8), SHARP);
+          id++;
+        }
+      }
+      probes.push({ name: 'height', size: 'h', value: H, range: VK.deposit.h });
+      return { wall: true, mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 }, probes };
+    }
+    // the vault door: the face round the opening, the jambs, the lit vault beyond, the day gate in
+    // the opening, the door swung open 90 degrees on its hinge with the wheel, dials and bolts
+    const fd = 0.05, tun = 0.35, ow = D - 0.3, oh = 2.1, ox0 = -ow / 2 - 0.35, ox1 = ox0 + ow, ys = yb - tun, dt = 0.28, dw = ow + 0.1;
+    box('face.l', 'powder', x0, ox0, yb - fd, yb, 0, H, N(0.008, 0), kF, WALL);
+    box('face.r', 'powder', ox1, x1, yb - fd, yb, 0, H, N(0.008, 0), kF, WALL);
+    box('face.top', 'powder', ox0, ox1, yb - fd, yb, oh, H, N(0.008, 0), kF, WALL);
+    box('jamb.l', 'stainless', ox0, ox0 + 0.08, ys, yb - fd, 0, oh, N(0.006, 0), kC);
+    box('jamb.r', 'stainless', ox1 - 0.08, ox1, ys, yb - fd, 0, oh, N(0.006, 0), kC);
+    box('jamb.head', 'stainless', ox0 + 0.08, ox1 - 0.08, ys, yb - fd, oh - 0.08, oh, N(0.006, 0), kC);
+    box('jamb.sill', 'stainless', ox0 + 0.08, ox1 - 0.08, ys, yb - fd, 0, 0.08, N(0.006, 0), kC);
+    // the vault beyond, lit: its back wall (in the wall's plane) lined with safe deposit doors, a
+    // light strip under the head
+    const va = ox0 + 0.08, vb = ox1 - 0.08, vy = yb - fd;
+    box('jamb.back', 'powder', ox0, ox1, vy, yb - 0.002, 0, oh, 0, lin(0xd8d4c8), { as: { wall: true, sharp: true } });
+    if (!hi) box('vault.box', mMat, va + 0.01, vb - 0.01, vy - 0.006, vy, 0.12, oh - 0.12, 0, kM, SHARP);
+    else {
+      const vc = Math.max(3, Math.round((vb - va - 0.02) / 0.135)), vw = (vb - va - 0.02) / vc;
+      for (let z = 0.12, id = 0; z + 0.127 <= oh - 0.12; z += 0.127) for (let c = 0; c < vc; c++, id++) {
+        const a = va + 0.01 + c * vw;
+        box('vault.box.' + id, mMat, a + 0.002, a + vw - 0.002, vy - 0.006, vy, z + 0.002, z + 0.125, 0, kM, SHARP);
+        box('vault.box.' + id + '.key', 'iron', a + vw / 2 - 0.005, a + vw / 2 + 0.005, vy - 0.009, vy - 0.005, z + 0.02, z + 0.04, 0, kDark, SHARP);
+      }
+    }
+    box('vault.light', 'screen', va + 0.05, vb - 0.05, vy - 0.1, vy - 0.02, oh - 0.092, oh - 0.08, 0, lin(0xfff4e0), SHARP);
+    // the day gate: a frame of bars across the opening, its lock box
+    const gy = ys + 0.15, ga = ox0 + 0.08, gb = ox1 - 0.08;
+    box('gate', 'iron', ga, gb, gy - 0.015, gy + 0.015, 0.08, 0.12, N(0.004, 0), kDark);
+    box('gate.top', 'iron', ga, gb, gy - 0.015, gy + 0.015, oh - 0.12, oh - 0.08, N(0.004, 0), kDark);
+    const nb = Math.max(5, Math.round((gb - ga) / 0.11));
+    for (let i = 1; i < nb; i++) { const x = ga + ((gb - ga) * i) / nb; rod('gate.bar.' + i, 'iron', [x, gy, 0.118], [x, gy, oh - 0.118], 0.011, kDark, { n: N(10, 4) }); }
+    box('gate.lock', 'iron', gb - 0.16, gb - 0.04, gy - 0.05, gy - 0.009, 1.0, 1.15, N(0.006, 0), kDark);
+    // the door, open: its slab out from the hinge at the right jamb, edge on to the room
+    const hx = ox1 + 0.06, hy = yb - fd - 0.06, dx0 = hx - 0.04, dx1 = dx0 + dt, dy1 = hy - 0.0605, dy0 = dy1 - dw, dz0 = 0.1, dz1 = oh - 0.02;
+    box('door', 'stainless', dx0, dx1, dy0, dy1, dz0, dz1, N(0.01, 0), lin(0xc8ccd0));
+    box('door.plate', 'powder', dx0 - 0.012, dx0, dy0 + 0.06, dy1 - 0.06, dz0 + 0.08, dz1 - 0.08, N(0.004, 0), kF);
+    // the bolts: stubs along the free edge
+    const nbo = hi ? 6 : 2;
+    for (let i = 0; i < nbo; i++) { const z = dz0 + 0.2 + (i * (dz1 - dz0 - 0.4)) / (nbo - 1); rod('door.bolt.' + i, mMat, [(dx0 + dx1) / 2, dy0 + 0.004, z], [(dx0 + dx1) / 2, dy0 - 0.06, z], 0.032, kM, { n: N(14, 6) }); }
+    // the outside face (+x): the wheel, two dials, the handle
+    const wy = (dy0 + dy1) / 2, wz = (dz0 + dz1) / 2 + 0.05;
+    lathe('door.wheel.hub', mMat, [dx1 - 0.004, wy, wz], [1, 0, 0], [[0, 0.07], [0.08, 0.06], [0.1, 0.04]], N(20, 8), kM);
+    if (hi) m.as('door.wheel', mMat, () => K.torus(m, [dx1 + 0.08, wy, wz], [1, 0, 0], 0.3, 0.022, 40, 10, kM), { joint: true });
+    else {
+      box('door.wheel', mMat, dx1 + 0.096, dx1 + 0.11, wy - 0.015, wy + 0.015, wz - 0.322, wz + 0.322, 0, kM, { as: { joint: true, sharp: true } });
+      box('door.wheel.cross', mMat, dx1 + 0.096, dx1 + 0.11, wy - 0.322, wy + 0.322, wz - 0.015, wz + 0.015, 0, kM, { as: { joint: true, sharp: true } });
+    }
+    if (hi) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; rod('door.wheel.spoke.' + i, mMat, [dx1 + 0.08, wy + Math.cos(a) * 0.055, wz + Math.sin(a) * 0.055], [dx1 + 0.08, wy + Math.cos(a) * 0.29, wz + Math.sin(a) * 0.29], 0.014, kM, { n: 8 }); }
+    for (const [dz, j] of [[0.45, 0], [-0.45, 1]]) lathe('door.dial.' + j, mMat, [dx1 - 0.004, wy, wz + dz], [1, 0, 0], [[0, 0.075], [0.025, 0.07], [0.035, 0.045], [0.06, 0.02]], N(24, 8), kM);
+    // the hinge: a barrel up the jamb's corner, arms out to the door
+    lathe('hinge', 'stainless', [hx, hy, dz0 + 0.1], [0, 0, 1], [[0, 0.06], [dz1 - dz0 - 0.2, 0.06]], N(20, 12), kC);
+    if (hi) for (const z of [dz0 + 0.1, dz1 - 0.1]) lathe('hinge.cap', 'stainless', [hx, hy, z], [0, 0, z > 1 ? 1 : -1], [[0, 0.06], [0.02, 0.045]], 20, kC);
+    probes.push({ name: 'height', size: 'h', value: H, range: VK.door.h });
+    return { wall: true, mount: 'floor', clearance: { front: 1.2, back: 0, side: 0 }, probes };
+  }
+})();

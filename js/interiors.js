@@ -94,6 +94,8 @@
       if (Z && (x0 < Z.rect[0] - eps || y0 < Z.rect[1] - eps || x1 > Z.rect[2] + eps || y1 > Z.rect[3] + eps)) out.push(`${p.family}${p.role ? ' ' + p.role : ''} outside its room, the ${Z.kind} (${p.rect.map((v) => v.toFixed(2))})`);
       for (const w of plan.walls || []) if (Math.min(x1, w.x1) - Math.max(x0, w.x0) > 0.01 && Math.min(y1, w.y1) - Math.max(y0, w.y0) > 0.01 && p.z1 > (w.z0 || 0) + eps) out.push(`${p.family}${p.role ? ' ' + p.role : ''} runs into a wall`);
     }
+    // (every way out marked: an exit sign over or just inside the front door and the back exit)
+    for (const d of plan.doors || []) if ((d.kind === 'front' || d.kind === 'back') && !P.some((p) => p.role === 'exit sign' && Math.abs(p.x - d.x) < 0.05)) out.push(`no exit sign at the ${d.kind} door`);
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
       const a = P[i], b = P[j];
       if ((a.group && a.group === b.group) || a.on === b || b.on === a) continue;
@@ -702,6 +704,30 @@
     };
   };
 
+  // the lit exit signs over the ways out: the front door (on the wall over it, or hung just inside
+  // when glass runs up over the door) and the back exit. Japan's (room.region 'jp'; with no region a
+  // konbini is Japanese) are the green running-figure door signs; the US's say EXIT.
+  const exitSigns = (L, r, doors) => {
+    const region = r.region || (r.recipe === 'konbini' ? 'jp' : 'us'), H = r.H, z0 = L.zone;
+    for (const d of doors) {
+      if (d.kind !== 'front' && d.kind !== 'back') continue;
+      const top = d.top || 2.1, glassOver = d.kind === 'front' && !!r.transom;
+      const fix = region === 'jp' ? { face: ['door'], arrow: ['none'] } : { face: ['red', 'red', 'green'], arrow: ['none'] };
+      L.zone = d.kind === 'back' ? 1 : 0;
+      if (!glassOver && H - 0.05 - top - 0.06 >= (region === 'jp' ? 0.21 : 0.33)) {
+        const sg = L.roll('exitsign', region, Object.assign({ mount: ['wall'] }, fix)), fp = L.fp(sg);
+        const z = top + 0.06;
+        if (z + fp.mx[2] > H - 0.05) continue;
+        if (d.wall === 'front') L.put(sg, d.x, fp.mx[1], Math.PI, z, { role: 'exit sign' });
+        else L.put(sg, d.x, r.D - fp.mx[1], 0, z, { role: 'exit sign' });
+      } else if (H - 0.3 >= 2.25) {
+        const sg = L.roll('exitsign', region, Object.assign({ mount: ['ceiling'], lamps: ['none'] }, fix), { h: Math.min(0.45, H - 2.25) }), fp = L.fp(sg);
+        L.put(sg, d.x, d.wall === 'front' ? 0.45 : r.D - 0.45, 0, H - fp.mx[2], { role: 'exit sign' });
+      }
+    }
+    L.zone = z0;
+  };
+
   // ---- the plan ------------------------------------------------------------------------------
   // Each trade's front: the door (leaves: 1, 2 or either; open: swing or slide, the sliders opening
   // by themselves) and the shopfront's sill; side: glazed side walls toward the front.
@@ -747,6 +773,7 @@
     const floorMat = fm && lib[fm] ? fm : fm ? `floor.${ex2.floor.pattern}.0` : null;
     const rooms = [{ id: 'front', kind: 'front', rect: [0, 0, r.W, back ? bz.Df : r.D], floorMat }, ...(back ? back.rooms : [])];
     const doors = back ? [...r.doors, ...back.doors] : [...r.doors, ...(ex2.doors || [])];
+    exitSigns(L, r, doors);
     const out = { room: r, rooms, walls: back ? back.walls : [], pieces: L.pieces, doors, windows: r.windows, transom: r.transom, floor: ex2.floor, floorMat, wall: ex2.wall, targets: [...(ex2.targets || []), ...(back ? back.targets : [])] };
     // each door's middle (the room's frame: x, y)
     for (const d of out.doors) d.at = d.wall === 'inner' ? [d.x, (out.walls[d.wi].y0 + out.walls[d.wi].y1) / 2] : d.wall === 'front' ? [d.x, 0] : d.wall === 'back' ? [d.x, r.D] : d.wall === 'left' ? [0, d.x] : [r.W, d.x];
@@ -1149,7 +1176,10 @@
     }
     out.cuts.unshift(cutOf(door));
     const dx = rx([door.x, door.y]);
-    const room = { recipe, seed: hash(String(b.id).split('').reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7)) % 100000, W, D, H,
+    // (Japan's packs: its exit signs)
+    let region = 'us';
+    try { const B = MB.buildings; if (B && B.leftHandPack && B.biome && B.biomeAt && B.leftHandPack(B.biome(r.biome || B.biomeAt(door.x, door.y)))) region = 'jp'; } catch (e) { void e; }
+    const room = { recipe, region, seed: hash(String(b.id).split('').reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7)) % 100000, W, D, H,
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null };
     // the door's gap through the city's wall (Walk Around: js/walk.js carves)

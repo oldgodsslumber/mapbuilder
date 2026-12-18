@@ -19434,6 +19434,8 @@
         varying vec3 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf; varying vec3 vWp;
         float wh(float x) { return fract(sin(x * 91.345 + 3.17) * 47453.5453); }
         vec3 wbright(float x) { return 0.5 + 0.4 * cos(6.2832 * (x + vec3(0.0, 0.33, 0.67))); }
+        // the distance from p to the segment a-b (the exit signs' strokes)
+        float wseg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
         // Japanese rooms: a split noren curtain over a doorway (x across from its middle, y up from the
         // floor; alpha 0 where it is not), brushed characters down a row of menu tags, produce colours
         vec4 jnoren(float x, float y, vec3 k) {
@@ -19927,6 +19929,39 @@
               float ax = abs(hp.x);
               if (ax < 0.9 && by < 2.6 + sqrt(max(0.0, 0.81 - ax * ax))) c = wallC * 1.14;
               if (ax < 0.75 && by < 0.95) c = vec3(0.90, 0.88, 0.82);
+            }
+            // an exit sign high on the back wall of every room that isn't a home, lit: in Japan's
+            // rooms the green panel with a white figure running to a white doorway; elsewhere EXIT in
+            // red (or green) on a white box
+            if (com > 0.5) {
+              float ex0 = (wh(sd + 29.3) - 0.5) * hw * 1.1, ez = min(yC - yF - 0.3, 2.4);
+              vec2 eq = vec2(hp.x - ex0, by - ez);
+              if (abs(eq.x) < 0.2 && abs(eq.y) < 0.1) {
+                if (jpT > 0.5) {
+                  bool rim = abs(eq.x) > 0.188 || abs(eq.y) > 0.088;
+                  c = rim ? vec3(0.86) : vec3(0.10, 0.62, 0.32);
+                  if (!rim) {
+                    vec2 f = eq + vec2(0.06, 0.0);
+                    float fig = min(min(length(f - vec2(0.012, 0.052)) - 0.016, wseg(f, vec2(-0.01, -0.018), vec2(0.008, 0.032)) - 0.009),
+                      min(min(wseg(f, vec2(-0.01, -0.018), vec2(0.02, -0.07)), wseg(f, vec2(-0.01, -0.018), vec2(-0.045, -0.06))) - 0.008,
+                          min(wseg(f, vec2(0.006, 0.026), vec2(0.04, 0.004)), wseg(f, vec2(0.004, 0.024), vec2(-0.035, 0.01))) - 0.007));
+                    vec2 dq = abs(eq - vec2(0.105, 0.0));
+                    float door = max(dq.x, dq.y * 0.62) < 0.052 && max(dq.x, dq.y * 0.62) > 0.04 ? 1.0 : 0.0;
+                    if (fig < 0.0 || door > 0.5) c = vec3(0.96);
+                  }
+                  glow = 1.0;
+                } else {
+                  bool rim = abs(eq.x) > 0.185 || abs(eq.y) > 0.085;
+                  c = rim ? vec3(0.90, 0.90, 0.88) : vec3(0.95, 0.94, 0.92);
+                  vec2 q = eq - vec2(0.02, 0.0);
+                  float L = min(min(min(wseg(q, vec2(-0.125, -0.045), vec2(-0.125, 0.045)), wseg(q, vec2(-0.125, 0.045), vec2(-0.085, 0.045))),
+                                    min(wseg(q, vec2(-0.125, 0.0), vec2(-0.092, 0.0)), wseg(q, vec2(-0.125, -0.045), vec2(-0.085, -0.045)))),
+                                min(min(wseg(q, vec2(-0.065, -0.045), vec2(-0.02, 0.045)), wseg(q, vec2(-0.065, 0.045), vec2(-0.02, -0.045))),
+                                    min(wseg(q, vec2(0.005, -0.045), vec2(0.005, 0.045)), min(wseg(q, vec2(0.03, 0.045), vec2(0.085, 0.045)), wseg(q, vec2(0.0575, -0.045), vec2(0.0575, 0.045))))));
+                  if (!rim && L < 0.008) c = wh(sd + 31.7) < 0.75 ? vec3(0.95, 0.12, 0.08) : vec3(0.10, 0.70, 0.30);
+                  glow = max(glow, 0.8);
+                }
+              }
             }
           } else if (tx <= ty) {
             c = wallC * 0.80;

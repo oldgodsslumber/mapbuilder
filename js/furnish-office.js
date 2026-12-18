@@ -1,0 +1,425 @@
+// Back office and break room for the furniture catalog (BACK_ROOMS_AUDIT.md). One family, `office`:
+// the desk, the task chair, the filing cabinet, the safe, the kitchenette (base and wall cabinets
+// with a sink), the microwave, the mini fridge, the coffee brewer, the time clock with its card
+// racks, and the notice board. Back toward the wall at +y, front toward -y. Loads after
+// js/furnish-kitchen.js.
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const MB = G.MB;
+  const F = MB.furnish;
+  const K = MB.meshkit;
+  const { lin, rbox, unit, cross } = K;
+  const pick = F.pick;
+  const SHARP = F.SHARP;
+  const WALL = F.WALL;
+  const WALLSHARP = { as: { wall: true, sharp: true } };
+
+  // filing cabinets: drawers, and whether it is the wide lateral kind
+  const FILER = { two: { n: 2, lat: false }, three: { n: 3, lat: false }, four: { n: 4, lat: false }, lateral2: { n: 2, lat: true }, lateral3: { n: 3, lat: true } };
+  const KK = {
+    desk: { w: [1.2, 1.8], d: [0.6, 0.76], h: [0.73, 0.76] },
+    taskchair: { w: [0.6, 0.68], d: [0.6, 0.68], h: [0.88, 1.05] },
+    filer: {
+      w: (s) => (FILER[s.drawers].lat ? [0.76, 0.91] : [0.38, 0.46]), d: (s) => (FILER[s.drawers].lat ? [0.46, 0.51] : [0.62, 0.71]),
+      h: (s) => ({ two: [0.7, 0.74], three: [1.0, 1.04], four: [1.31, 1.35], lateral2: [0.7, 0.74], lateral3: [1.0, 1.04] })[s.drawers],
+    },
+    safe: { w: (s) => (s.safe === 'drop' ? [0.36, 0.5] : [0.45, 0.65]), d: (s) => (s.safe === 'drop' ? [0.36, 0.45] : [0.45, 0.6]), h: (s) => (s.safe === 'drop' ? [0.5, 0.75] : [0.6, 1.0]) },
+    kitchenette: { w: [1.2, 2.4], d: [0.6, 0.64], h: [2.1, 2.2] },
+    microwave: { w: [0.45, 0.56], d: [0.33, 0.42], h: [0.26, 0.32] },
+    minifridge: { w: [0.45, 0.5], d: [0.45, 0.55], h: [0.8, 0.86] },
+    coffee: { w: [0.4, 0.55], d: [0.4, 0.5], h: [0.46, 0.6] },
+    timeclock: { w: [0.7, 0.9], d: [0.1, 0.14], h: [0.45, 0.6] },
+    board: { w: [0.6, 1.2], d: [0.02, 0.035], h: [0.45, 0.9] },
+  };
+  const dim = (k) => (s) => { const v = KK[s.kind][k]; return typeof v === 'function' ? v(s) : v; };
+  const PAPER = [0xf4f2ea, 0xf0e6a8, 0xd8e8f0, 0xf0d0d8, 0xe0f0d0];
+
+  F.family({
+    id: 'office', name: 'Back office', kind: 'equipment',
+    budget: (s) => ({
+      l0: { desk: 9000, taskchair: 5000, filer: 4000, safe: 4000, kitchenette: 12000, microwave: 2500, minifridge: 2500, coffee: 4000, timeclock: 5000, board: 3000 }[s.kind],
+      l1: { desk: 700, taskchair: 500, filer: 300, safe: 300, kitchenette: 900, microwave: 200, minifridge: 200, coffee: 400, timeclock: 300, board: 200 }[s.kind],
+    }),
+    slots: {
+      kind: Object.keys(KK),
+      desk: ['steel', 'laminate'],
+      pedestals: ['one', 'two'],
+      gear: ['none', 'monitor', 'papers'],
+      arms: ['arms', 'none'],
+      drawers: Object.keys(FILER),
+      safe: ['dial', 'drop'],
+      clock: ['digital', 'dial'],
+      board: ['cork', 'white'],
+    },
+    dims: { w: dim('w'), d: dim('d'), h: dim('h') },
+    rules(s) {
+      const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
+      const only = (slot, kind, first, what) => { if (def(slot) && s.kind !== kind && s[slot] !== first) out.push(`only ${what} (${first} as a placeholder)`); };
+      only('desk', 'desk', 'steel', 'a desk is steel or laminate');
+      only('pedestals', 'desk', 'one', 'a desk has pedestals');
+      only('gear', 'desk', 'none', 'a desk carries gear');
+      only('arms', 'taskchair', 'arms', 'a task chair has arms');
+      only('drawers', 'filer', 'two', 'a filing cabinet has drawers');
+      only('safe', 'safe', 'dial', 'a safe is a dial or a drop safe');
+      only('clock', 'timeclock', 'digital', 'a time clock has a face');
+      only('board', 'board', 'cork', 'a notice board is cork or white');
+      return out;
+    },
+    styles: {
+      office: { kind: ['desk', 'taskchair', 'filer', 'safe', 'board', 'kitchenette', 'microwave', 'minifridge', 'coffee'] },
+      store: { kind: ['desk', 'taskchair', 'safe', 'filer', 'timeclock', 'board', 'microwave', 'minifridge'], desk: ['steel'], gear: ['monitor', 'papers', 'none'] },
+      breakroom: { kind: ['kitchenette', 'microwave', 'minifridge', 'coffee', 'board', 'timeclock'] },
+      konbini: { kind: ['desk', 'taskchair', 'safe', 'timeclock', 'board', 'filer', 'microwave'], desk: ['steel'], gear: ['monitor', 'none'], safe: ['drop', 'dial'] },
+    },
+    palette(s, r) {
+      return {
+        body: pick([0x8a8e90, 0xc8c2b0, 0x2e3032, 0xe6e4dc, 0x6a7a72], r),
+        top: pick([0x9a9690, 0xc8b89a, 0x6b4428, 0xd2b48a, 0x3a3a3c], r),
+        cover: pick([0x2a2c30, 0x2a3550, 0x6a6c70, 0x5a2a2a, 0x2f5a3a], r),
+        safe: pick([0x3a3c3e, 0x6a6e70, 0xb8b0a0, 0x2a2e3a], r),
+        cab: pick([0xe8e4da, 0xb89a6e, 0x6a7a8a, 0xf2f0ea, 0x5a4232], r),
+        appliance: pick([0xf0f0ec, 0x1e1e20, 0xc8ccd0], r),
+        seed: Math.floor(r() * 1e9),
+      };
+    },
+    details(s) {
+      return ({
+        desk: ['top', 'pedestal', 'drawer', 'drawer.0.pull', 'modesty', s.gear === 'monitor' && 'monitor', s.gear === 'monitor' && 'keyboard', s.gear === 'papers' && 'papers'],
+        taskchair: ['base', 'leg', 'caster', 'column', 'seat', 'back', s.arms === 'arms' && 'arm'],
+        filer: ['body', 'drawer', 'drawer.0.pull', 'drawer.0.label', 'lock'],
+        safe: ['body', 'door', s.safe === 'dial' ? 'dial' : 'keypad', 'handle', s.safe === 'dial' ? 'hinge' : 'hopper'],
+        kitchenette: ['kick', 'base', 'door', 'door.0.pull', 'counter', 'sink', 'faucet', 'upper', 'upper.door'],
+        microwave: ['body', 'door', 'door.window', 'panel', 'foot'],
+        minifridge: ['body', 'door', 'door.handle', 'grille', 'foot'],
+        coffee: ['base', 'tower', 'head', 'basket', 'warmer', 'pot'],
+        timeclock: ['clock', 'clock.slot', 'rack', 'rack.pocket', 'card'],
+        board: ['frame', 'panel', s.board === 'cork' ? 'sheet' : 'tray', s.board === 'cork' ? 'pin' : 'marker'],
+      })[s.kind];
+    },
+    build: (s, lod, m) => buildOffice(s, lod, m),
+  });
+
+  function buildOffice(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, lathe, rod, knob, corners, kDark, kRub } = T, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kS = lin(F.STEEL), kC = lin(F.CHROME), kBody = lin(s.colors.body), kTop = lin(s.colors.top), kWhite = lin(0xf2f0ea);
+    const probes = [];
+    // an oriented rounded box (a chair leg): centre c, axes e1..e3 (unit), half sizes h1..h3
+    const obox = (name, mat, c, e1, h1, e2, h2, e3, h3, r, k, o = {}) => m.as(name, mat, () => rbox(m, c, e1, h1, e2, h2, e3, h3, hi ? r : 0, k), Object.assign({ joint: true }, o));
+    // a small pull: a bar on two posts standing off the face at y (the face's y), centred (x, z)
+    const pull = (name, x, y, z, w, mat = 'chrome', k = kC) => T.barPull(name, [x - w / 2, y - 0.024, z], [x + w / 2, y - 0.024, z], [0, 0.026, 0], 0.0055, 0.004, k, mat);
+    let meta = { mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 } };
+    switch (s.kind) {
+      case 'desk': {
+        // the top on a pedestal (or two) and an end panel, a modesty panel behind the knees, a
+        // pencil drawer under the top; a monitor and keyboard, or papers, on the top
+        const steel = s.desk === 'steel', zt = H - 0.03, nP = s.pedestals === 'two' && W >= 1.45 ? 2 : 1, pw = 0.4;
+        const bodyMat = steel ? 'powder' : 'gloss', kB = steel ? kBody : kTop, topMat = steel ? 'gloss' : 'maple';
+        box('top', topMat, x0, x1, yf, yb, zt, H, N(0.004, 0), steel ? lin(0x9a9690) : kTop);
+        if (steel) box('top.band', 'aluminum', x0 + 0.003, x1 - 0.003, yf - 0.004, yf, zt + 0.004, H - 0.004, 0, kS, SHARP);
+        const peds = nP === 2 ? [[x0 + 0.01, x0 + 0.01 + pw], [x1 - 0.01 - pw, x1 - 0.01]] : [[x1 - 0.01 - pw, x1 - 0.01]];
+        let id = 0;
+        peds.forEach(([a, b], j) => {
+          box('pedestal.' + j, bodyMat, a, b, yf + 0.03, yb - 0.01, 0.07, zt, N(0.004, 0), kB);
+          box('pedestal.' + j + '.kick', bodyMat, a + 0.02, b - 0.02, yf + 0.07, yb - 0.03, 0, 0.07, N(0.003, 0), kDark);
+          // a box drawer, a box drawer, a file drawer
+          const zs = [[zt - 0.17, zt - 0.015], [zt - 0.33, zt - 0.185], [0.085, zt - 0.345]];
+          for (const [c, d] of zs) {
+            if (!hi) break;
+            box('drawer.' + id, bodyMat, a + 0.008, b - 0.008, yf + 0.012, yf + 0.03, c, d, N(0.003, 0), kB);
+            pull('drawer.' + id + '.pull', (a + b) / 2, yf + 0.012, d - 0.04, 0.12, steel ? 'chrome' : 'aluminum', kC);
+            id++;
+          }
+        });
+        // the other end: a panel to the floor (when one pedestal)
+        if (nP === 1) box('end', bodyMat, x0 + 0.01, x0 + 0.035, yf + 0.03, yb - 0.01, 0, zt, N(0.004, 0), kB);
+        const ka = nP === 1 ? x0 + 0.035 : peds[0][1], kb = peds[peds.length - 1][0];
+        box('modesty', bodyMat, ka, kb, yb - 0.08, yb - 0.06, 0.25, zt, N(0.003, 0), kB);
+        // the pencil drawer, across the knee space
+        box('drawer.' + id, bodyMat, ka + 0.01, kb - 0.01, yf + 0.03, yf + 0.06, zt - 0.075, zt, N(0.003, 0), kB);
+        if (hi) pull('drawer.' + id + '.pull', (ka + kb) / 2, yf + 0.03, zt - 0.04, 0.16, steel ? 'chrome' : 'aluminum', kC);
+        if (s.gear === 'monitor') {
+          const mx = x1 - 0.45, my = yb - 0.2;
+          box('monitor.base', 'plastic', mx - 0.11, mx + 0.11, my - 0.09, my + 0.09, H, H + 0.015, N(0.006, 0), kDark);
+          box('monitor.neck', 'plastic', mx - 0.03, mx + 0.03, my + 0.02, my + 0.05, H + 0.015, H + 0.22, N(0.006, 0), kDark);
+          box('monitor', 'plastic', mx - 0.27, mx + 0.27, my - 0.03, my + 0.02, H + 0.12, H + 0.46, N(0.006, 0), kDark);
+          if (hi) box('monitor.screen', 'screen', mx - 0.255, mx + 0.255, my - 0.0335, my - 0.0295, H + 0.14, H + 0.445, 0, lin(0x3a5a7a), SHARP);
+          box('keyboard', 'plastic', mx - 0.22, mx + 0.22, yf + 0.12, yf + 0.27, H, H + 0.025, N(0.006, 0), kDark);
+          if (hi) for (let r = 0; r < 4; r++) box('keyboard.keys', 'plastic', mx - 0.2, mx + 0.2, yf + 0.14 + r * 0.03, yf + 0.16 + r * 0.03, H + 0.025, H + 0.029, 0, lin(0x3a3a3c), SHARP);
+          box('mouse', 'plastic', mx + 0.3, mx + 0.36, yf + 0.16, yf + 0.26, H, H + 0.032, N(0.012, 0), kDark);
+        } else if (s.gear === 'papers') {
+          // stacks of paper and a binder or two
+          const n = 2 + Math.floor(R() * 3);
+          for (let i = 0; i < n; i++) {
+            const x = x0 + 0.45 + i * 0.27, hgt = 0.01 + R() * 0.05;
+            if (x + 0.22 > x1 - 0.4) break;
+            box('papers.' + i, 'paper', x, x + 0.22, yf + 0.12, yf + 0.4, H, H + hgt, N(0.002, 0), lin(pick(PAPER, R)));
+          }
+          box('papers.binder', 'plastic', x1 - 0.35, x1 - 0.05, yb - 0.3, yb - 0.04, H, H + 0.05, N(0.004, 0), lin(pick([0x2a3a6a, 0x8a2a2a, 0x1e1e20], R)));
+        }
+        probes.push({ name: 'top height', x: (ka + kb) / 2, y: yf + 0.08, range: [0.72, 0.77] });
+        meta = { mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 }, surfaces: [{ rect: [x0 + 0.05, yf + 0.05, x0 + 0.4, yb - 0.3], z: H }] };
+        break;
+      }
+      case 'taskchair': {
+        // five legs out from a hub on casters, the gas column, the mechanism, the seat, the back on
+        // its spine, and arms on posts
+        const SH = 0.46 + (H - 0.88) * 0.3, sw = 0.25, Rb = Math.min(W, D) / 2 - 0.03, kCv = lin(s.colors.cover);
+        lathe('base', 'plastic', [0, 0, 0.07], [0, 0, 1], [[0, 0.045], [0.05, 0.04], [0.07, 0.03]], N(16, 6), kDark);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + Math.PI / 2, u = [Math.cos(a), Math.sin(a), 0], e2 = [-Math.sin(a), Math.cos(a), 0];
+          const r0 = 0.045, r1 = Rb, zc0 = 0.1, zc1 = 0.085, mid = [((r0 + r1) / 2) * u[0], ((r0 + r1) / 2) * u[1], (zc0 + zc1) / 2];
+          const d = unit([(r1 - r0) * u[0], (r1 - r0) * u[1], zc1 - zc0]), e3 = cross(d, e2);
+          obox('leg.' + i, 'plastic', mid, d, Math.hypot(r1 - r0, zc1 - zc0) / 2 + 0.012, e2, 0.022, e3, 0.017, 0.006, kDark);
+          const cx = r1 * u[0], cy = r1 * u[1];
+          box('caster.' + i + '.fork', 'plastic', cx - 0.02, cx + 0.02, cy - 0.02, cy + 0.02, 0.045, 0.072, N(0.004, 0), kDark, { as: { joint: true } });
+          lathe('caster.' + i, 'rubber', [cx, cy, 0], [0, 0, 1], [[0, 0.024], [0.01, 0.028], [0.038, 0.028], [0.047, 0.024]], N(12, 6), kRub);
+        }
+        lathe('column', 'plastic', [0, 0, 0.13], [0, 0, 1], [[0, 0.03], [0.16, 0.03], [0.16, 0.022]], N(14, 6), kDark);
+        lathe('column.rod', 'chrome', [0, 0, 0.29], [0, 0, 1], [[0, 0.02], [SH - 0.1 - 0.29 + 0.005, 0.02]], N(14, 6), kC);
+        box('mechanism', 'powder', -0.1, 0.1, -0.12, 0.12, SH - 0.1, SH - 0.07, N(0.006, 0), kDark, { as: { joint: true } });
+        if (hi) rod('mechanism.lever', 'plastic', [0.1, 0.02, SH - 0.085], [0.2, -0.02, SH - 0.09], 0.006, kDark, { n: 6 });
+        box('seat', 'fabric', -sw, sw, -0.24, 0.22, SH - 0.07, SH, N(0.03, 0), kCv);
+        // the spine: under the seat back to an upright behind it, up into the back
+        box('back.spine', 'powder', -0.03, 0.03, 0.1, 0.275, SH - 0.1, SH - 0.07, N(0.006, 0), kDark, { as: { joint: true } });
+        box('back.upright', 'powder', -0.03, 0.03, 0.245, 0.275, SH - 0.07, SH + 0.24, N(0.006, 0), kDark, { as: { joint: true } });
+        box('back', 'fabric', -sw + 0.03, sw - 0.03, 0.275, 0.335, SH + 0.07, H, N(0.03, 0), kCv);
+        if (s.arms === 'arms') for (const sx of [-1, 1]) {
+          const ax = sx * (sw + 0.03);
+          box('arm.' + (sx > 0 ? 1 : 0) + '.bracket', 'powder', Math.min(sx * 0.1, ax), Math.max(sx * 0.1, ax), -0.02, 0.04, SH - 0.1, SH - 0.075, N(0.004, 0), kDark, { as: { joint: true } });
+          box('arm.' + (sx > 0 ? 1 : 0) + '.post', 'powder', ax - 0.015, ax + 0.015, -0.03, 0.05, SH - 0.1, SH + 0.2, N(0.005, 0), kDark, { as: { joint: true } });
+          box('arm.' + (sx > 0 ? 1 : 0), 'plastic', ax - 0.035, ax + 0.035, -0.16, 0.1, SH + 0.2, SH + 0.23, N(0.01, 0), kDark);
+        }
+        probes.push({ name: 'seat height', x: 0, y: -0.06, range: [0.43, 0.53] });
+        meta = { mount: 'floor', seats: [{ p: [0, -0.06, SH], facing: [0, -1], h: SH }], clearance: { front: 0.5, back: 0.3, side: 0 }, collideSplit: [SH + 0.01] };
+        break;
+      }
+      case 'filer': {
+        // the body, the drawer fronts with pulls and label holders, the lock at the top
+        const f = FILER[s.drawers], g = 0.004, zb = 0.02;
+        box('body', 'powder', x0, x1, yf + 0.014, yb, 0, H, N(0.004, 0), kBody);
+        if (!hi) { box('drawer', 'powder', x0 + 0.004, x1 - 0.004, yf - 0.01, yf + 0.014, zb, H - 0.02, 0, kBody); }
+        const dh = (H - zb - 0.03 - g * (f.n - 1)) / f.n;
+        for (let i = 0; i < f.n && hi; i++) {
+          const c = zb + i * (dh + g), d = c + dh, top = i === f.n - 1;
+          box('drawer.' + i, 'powder', x0 + 0.006, x1 - 0.006, yf, yf + 0.014, c, d, 0.003, kBody);
+          pull('drawer.' + i + '.pull', 0, yf, d - 0.11, f.lat ? 0.22 : 0.14, 'chrome', kC);
+          box('drawer.' + i + '.label', 'chrome', -0.045, 0.045, yf - 0.004, yf, d - 0.07, d - 0.035, 0.001, kC);
+          if (hi) box('drawer.' + i + '.label.card', 'paper', -0.04, 0.04, yf - 0.0045, yf - 0.001, d - 0.066, d - 0.039, 0, kWhite, SHARP);
+          if (top) lathe('lock', 'chrome', [x1 - 0.05, yf, d - 0.05], [0, -1, 0], [[0, 0.012], [0.01, 0.012], [0.012, 0.009]], 12, kC);
+        }
+        if (!hi) lathe('lock', 'chrome', [x1 - 0.05, yf - 0.01, H - 0.08], [0, -1, 0], [[0, 0.012], [0.005, 0.012]], 4, kC);
+        probes.push({ name: 'height', size: 'h', value: H, range: KK.filer.h(s) });
+        meta = { mount: 'floor', clearance: { front: f.lat ? 0.6 : 0.8, back: 0, side: 0 } };
+        break;
+      }
+      case 'safe': {
+        // a heavy body on a plinth, the door inset in its front; a dial safe has its dial, a
+        // three-spoke handle and two barrel hinges; a drop safe its hopper drawer and keypad
+        const kSf = lin(s.colors.safe), drop = s.safe === 'drop';
+        box('body.plinth', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.04, yb - 0.02, 0, 0.04, N(0.004, 0), kDark);
+        box('body', 'powder', x0, x1, yf + 0.03, yb, 0.04, H, N(0.012, 0), kSf);
+        const dx0 = x0 + 0.05, dx1 = x1 - 0.05, dz0 = 0.1, dz1 = drop ? H - 0.18 : H - 0.06;
+        box('door', 'powder', dx0, dx1, yf + 0.008, yf + 0.03, dz0, dz1, N(0.006, 0), kSf);
+        const cx = (dx0 + dx1) / 2;
+        if (!drop) {
+          lathe('dial', 'chrome', [cx, hi ? yf + 0.004 : yf + 0.008, dz1 - 0.16], [0, -1, 0], [[0, 0.055], [0.012, 0.055], [0.016, 0.045], [0.03, 0.035], [0.034, 0.02]], N(24, 8), kC);
+          if (hi) lathe('dial.ring', 'chrome', [cx, yf + 0.008, dz1 - 0.16], [0, -1, 0], [[0, 0.075], [0.004, 0.075]], 24, kS);
+          lathe('handle', 'chrome', [cx, yf + 0.008, dz1 - 0.34], [0, -1, 0], [[0, 0.03], [0.04, 0.025]], N(16, 6), kC);
+          for (let i = 0; i < 3; i++) {
+            const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+            rod('handle.spoke.' + i, 'chrome', [cx + Math.cos(a) * 0.022, yf - 0.025, dz1 - 0.34 + Math.sin(a) * 0.022], [cx + Math.cos(a) * 0.11, yf - 0.025, dz1 - 0.34 + Math.sin(a) * 0.11], 0.009, kC, { n: N(10, 4) });
+          }
+          for (const z of [dz0 + 0.08, dz1 - 0.12]) lathe('hinge.' + (z > 0.5 ? 1 : 0), 'chrome', [dx0 - 0.004, yf + 0.016, z], [0, 0, 1], [[0, 0.014], [0.09, 0.014]], N(12, 4), kC, { as: { joint: true } });
+        } else {
+          // the hopper: a drawer across the top that tips the bag in
+          box('hopper', 'powder', x0 + 0.04, x1 - 0.04, yf - 0.006, yf + 0.03, H - 0.15, H - 0.05, N(0.006, 0), kSf);
+          T.barPull('hopper.pull', [cx - 0.08, yf - 0.03, H - 0.1], [cx + 0.08, yf - 0.03, H - 0.1], [0, 0.026, 0], 0.008, 0.006, kC);
+          box('keypad', 'plastic', cx - 0.06, cx + 0.06, yf - 0.002, yf + 0.008, dz1 - 0.2, dz1 - 0.04, N(0.004, 0), kDark);
+          if (hi) for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) box('keypad.key', 'plastic', cx - 0.04 + c * 0.03 - 0.009, cx - 0.04 + c * 0.03 + 0.009, yf - 0.006, yf - 0.002, dz1 - 0.18 + r * 0.03, dz1 - 0.165 + r * 0.03, 0, lin(0xb8bcc0), SHARP);
+          rod('handle', 'chrome', [cx + 0.11, yf - 0.03, dz1 - 0.12], [cx + 0.11, yf - 0.03, dz1 - 0.3], 0.01, kC, { n: N(10, 4) });
+          for (const z of [dz1 - 0.12, dz1 - 0.3]) rod('handle.post', 'chrome', [cx + 0.11, yf - 0.03, z], [cx + 0.11, yf + 0.012, z], 0.007, kC, { n: N(8, 4) });
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: KK.safe.h(s) });
+        meta = { mount: 'floor', clearance: { front: 0.7, back: 0, side: 0 } };
+        break;
+      }
+      case 'kitchenette': {
+        // base cabinets on a toe kick (the middle one under the sink), the counter around the sink
+        // bowl, the faucet; wall cabinets over it on the wall
+        const kCab = lin(s.colors.cab), zk = 0.1, zc = 0.87, zt = 0.9, nb = Math.max(2, Math.round(W / 0.6)), bw = W / nb, sb = Math.floor((nb - 1) / 2);
+        const sx0 = x0 + sb * bw, sx1 = sx0 + bw, sy0 = yf + 0.1, sy1 = yb - 0.12, bx0 = sx0 + 0.07, bx1 = sx1 - 0.07, bz = zt - 0.18;
+        box('kick', 'powder', x0 + 0.01, x1 - 0.01, yf + 0.07, yb - 0.01, 0, zk, N(0.003, 0), kDark);
+        for (let i = 0; i < nb; i++) {
+          const a = x0 + i * bw, b = a + bw, sink = i === sb;
+          box('base.' + i, 'gloss', a, b, yf + 0.02, yb, zk, sink ? bz - 0.004 : zc, N(0.003, 0), kCab);
+          if (sink) box('base.' + i + '.rail', 'gloss', a, b, yf + 0.02, yf + 0.04, bz - 0.004, zc, N(0.003, 0), kCab);
+          box('door.' + i, 'gloss', a + 0.004, b - 0.004, yf, yf + 0.02, zk + 0.01, zc - 0.17, N(0.003, 0), kCab);
+          pull('door.' + i + '.pull', (a + b) / 2, yf, zc - 0.22, 0.1, 'aluminum', kS);
+          if (!sink) {
+            box('drawer.' + i, 'gloss', a + 0.004, b - 0.004, yf, yf + 0.02, zc - 0.16, zc - 0.01, N(0.003, 0), kCab);
+            pull('drawer.' + i + '.pull', (a + b) / 2, yf, zc - 0.085, 0.1, 'aluminum', kS);
+          } else box('drawer.' + i, 'gloss', a + 0.004, b - 0.004, yf, yf + 0.02, zc - 0.16, zc - 0.01, N(0.003, 0), kCab);
+        }
+        // the counter in four pieces round the bowl
+        const kCt = lin(s.colors.top);
+        box('counter', 'gloss', x0, bx0, yf - 0.02, yb, zc, zt, N(0.004, 0), kCt);
+        box('counter', 'gloss', bx1, x1, yf - 0.02, yb, zc, zt, N(0.004, 0), kCt);
+        box('counter.front', 'gloss', bx0, bx1, yf - 0.02, sy0, zc, zt, N(0.004, 0), kCt);
+        box('counter.back', 'gloss', bx0, bx1, sy1, yb, zc, zt, N(0.004, 0), kCt);
+        T.openBox('sink', 'stainless', bx0, bx1, sy0, sy1, bz, zt, kS, { t: 0.004 });
+        T.lathe('sink.drain', 'stainless', [(bx0 + bx1) / 2, (sy0 + sy1) / 2, bz + 0.004], [0, 0, 1], [[0, 0.04], [0.003, 0.04]], N(16, 4), kS);
+        // a faucet on the back strip: the body, a spout arching over the bowl, a lever
+        const fx = (bx0 + bx1) / 2, fy = (sy1 + yb) / 2 - 0.01;
+        lathe('faucet', 'chrome', [fx, fy, zt], [0, 0, 1], [[0, 0.028], [0.08, 0.022], [0.1, 0.018]], N(14, 6), kC);
+        rod('faucet.spout', 'chrome', [fx, fy, zt + 0.09], [fx, fy - 0.2, zt + 0.2], 0.011, kC, { n: N(10, 4) });
+        rod('faucet.lever', 'chrome', [fx, fy + 0.01, zt + 0.1], [fx + 0.1, fy + 0.04, zt + 0.12], 0.006, kC, { n: N(8, 4) });
+        // the wall cabinets, 1.4 m up to H
+        const uz0 = 1.42, ud = 0.33;
+        box('upper', 'gloss', x0, x1, yb - ud, yb, uz0, H, N(0.003, 0), kCab, WALL);
+        const nu = Math.max(2, Math.round(W / 0.45)), uw = W / nu;
+        for (let i = 0; i < nu; i++) {
+          const a = x0 + i * uw;
+          box('upper.door.' + i, 'gloss', a + 0.004, a + uw - 0.004, yb - ud - 0.02, yb - ud, uz0 + 0.01, H - 0.01, N(0.003, 0), kCab);
+          const px = i % 2 ? a + 0.05 : a + uw - 0.05, py = yb - ud - 0.02;
+          T.barPull('upper.door.' + i + '.pull', [px, py - 0.028, uz0 + 0.06], [px, py - 0.028, uz0 + 0.16], [0, 0.03, 0], 0.0055, 0.004, kS, 'aluminum');
+        }
+        probes.push({ name: 'counter', x: x0 + 0.05, y: yf + 0.05, range: [0.88, 0.92] });
+        meta = { wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, surfaces: [{ rect: [x0 + 0.05, yf + 0.05, bx0 - 0.03, yb - 0.36], z: zt }] };
+        break;
+      }
+      case 'microwave': {
+        // the cabinet on four feet, the door with its dark window and handle, the keypad beside
+        const kA = lin(s.colors.appliance), zf = 0.012, pw = Math.min(0.14, W * 0.27);
+        for (const [x, y, i] of corners(x0 + 0.04, x1 - 0.04, yf + 0.05, yb - 0.04)) T.foot('foot.' + i, x, y, zf, 0.012);
+        box('body', 'powder', x0, x1, yf + 0.012, yb, zf, H, N(0.01, 0), kA);
+        box('door', 'gloss', x0 + 0.008, x1 - pw - 0.004, yf, yf + 0.012, zf + 0.01, H - 0.01, N(0.004, 0), kA);
+        box('door.window', 'glass', x0 + 0.04, x1 - pw - 0.07, yf - 0.0025, yf + 0.0005, zf + 0.05, H - 0.05, 0, lin(0x2a2a2a), { as: { sharp: true, solid: false } });
+        box('door.handle', 'plastic', x1 - pw - 0.045, x1 - pw - 0.02, yf - 0.02, yf, zf + 0.04, H - 0.04, N(0.006, 0), kDark);
+        box('panel', 'gloss', x1 - pw, x1 - 0.008, yf + 0.004, yf + 0.012, zf + 0.01, H - 0.01, N(0.003, 0), kDark);
+        if (hi) {
+          box('panel.display', 'screen', x1 - pw + 0.02, x1 - 0.028, yf + 0.0015, yf + 0.0045, H - 0.06, H - 0.035, 0, lin(0x3ad06a), SHARP);
+          for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) box('panel.key', 'plastic', x1 - pw + 0.02 + c * (pw - 0.048) / 3, x1 - pw + 0.02 + (c + 1) * (pw - 0.048) / 3 - 0.006, yf + 0.0015, yf + 0.0045, H - 0.1 - r * 0.03, H - 0.08 - r * 0.03, 0, lin(0x6a6e72), SHARP);
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: KK.microwave.h });
+        meta = { mount: 'counter', clearance: { front: 0.5, back: 0, side: 0 } };
+        break;
+      }
+      case 'minifridge': {
+        // the cabinet on leveling feet, the door with its recessed handle, the grille at the foot
+        const kA = lin(s.colors.appliance), zf = 0.02;
+        for (const [x, y, i] of corners(x0 + 0.04, x1 - 0.04, yf + 0.05, yb - 0.04)) T.foot('foot.' + i, x, y, zf, 0.014);
+        box('body', 'powder', x0, x1, yf + 0.03, yb, zf, H, N(0.01, 0), kA);
+        box('grille', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.025, yf + 0.03, zf + 0.01, zf + 0.07, N(0.002, 0), kDark);
+        box('door', 'powder', x0 + 0.004, x1 - 0.004, yf, yf + 0.026, zf + 0.08, H - 0.004, N(0.008, 0), kA);
+        box('door.handle', 'plastic', x1 - 0.05, x1 - 0.025, yf - 0.02, yf, H - 0.32, H - 0.06, N(0.006, 0), lin(0x8a8e92));
+        box('door.gasket', 'rubber', x0 + 0.01, x1 - 0.01, yf + 0.026, yf + 0.03, zf + 0.086, H - 0.01, 0, kRub, SHARP);
+        probes.push({ name: 'height', size: 'h', value: H, range: KK.minifridge.h });
+        meta = { mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 }, surfaces: [{ rect: [x0 + 0.04, yf + 0.06, x1 - 0.04, yb - 0.04], z: H }] };
+        break;
+      }
+      case 'coffee': {
+        // a pour-over brewer: the base with warmers, the tower at the back, the head over the brew
+        // station, the funnel, glass carafes on the warmers
+        const zb = 0.06, nw = W > 0.48 ? 3 : 2, ww = W / nw, ty = yb - 0.17, kB = lin(s.colors.appliance === 0xf0f0ec ? 0x1e1e20 : s.colors.appliance);
+        box('base', 'powder', x0, x1, yf, yb, 0, zb, N(0.006, 0), kB);
+        box('tower', 'stainless', x0, x1, ty, yb, zb, H, N(0.006, 0), kS);
+        box('head', 'stainless', x0, x0 + ww, yf + 0.05, ty, H - 0.1, H, N(0.006, 0), kS);
+        if (hi) box('head.switch', 'plastic', x0 + ww + 0.02, x0 + ww + 0.06, ty - 0.004, ty, H - 0.09, H - 0.06, 0, lin(0xc83a2a), SHARP);
+        const cy = (yf + 0.05 + ty) / 2, bx = x0 + ww / 2;
+        lathe('basket', 'plastic', [bx, cy, H - 0.18], [0, 0, 1], [[0, 0.035], [0.05, 0.07], [0.072, 0.08], [0.076, 0.08]], N(18, 8), kDark);
+        box('basket.handle', 'plastic', bx - 0.015, bx + 0.015, yf + 0.0, cy - 0.06, H - 0.14, H - 0.11, N(0.005, 0), kDark, { as: { joint: true } });
+        box('basket.rail', 'stainless', x0 + 0.01, x0 + ww - 0.01, cy - 0.01, cy + 0.01, H - 0.104, H - 0.1, 0, kS, { as: { joint: true, sharp: true } });
+        rod('basket.hanger', 'stainless', [bx, cy + 0.07, H - 0.105], [bx, cy + 0.07, H - 0.17], 0.006, kS, { n: N(8, 4) });
+        for (let i = 0; i < nw; i++) {
+          const x = x0 + (i + 0.5) * ww;
+          lathe('warmer.' + i, 'iron', [x, cy, zb], [0, 0, 1], [[0, 0.075], [0.006, 0.075]], N(18, 6), kDark);
+          // a carafe on every warmer but the last (left off on the counter elsewhere)
+          if (i === nw - 1 && R() < 0.4) continue;
+          const z = zb + 0.006, kLid = lin(i === nw - 1 ? 0xd06a1a : 0x1e1e20);
+          lathe('pot.' + i, 'glass', [x, cy, z], [0, 0, 1], [[0, 0.055], [0.02, 0.075], [0.08, 0.075], [0.13, 0.05], [0.165, 0.045]], N(18, 8), lin(0xd8e8e8), { as: { solid: false, sharp: true } });
+          if (hi) lathe('pot.' + i + '.coffee', 'gloss', [x, cy, z + 0.001], [0, 0, 1], [[0, 0.054], [0.02, 0.073], [0.06, 0.073]], 16, lin(0x2a160c));
+          lathe('pot.' + i + '.lid', 'plastic', [x, cy, z + 0.165], [0, 0, 1], [[0, 0.048], [0.025, 0.045], [0.03, 0.02]], N(16, 6), kLid);
+          box('pot.' + i + '.handle', 'plastic', x - 0.012, x + 0.012, cy + 0.075, cy + 0.11, z + 0.06, z + 0.16, N(0.006, 0), kLid, { as: { joint: true } });
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: KK.coffee.h });
+        meta = { mount: 'counter', clearance: { front: 0.5, back: 0, side: 0 } };
+        break;
+      }
+      case 'timeclock': {
+        // the clock in the middle, a card rack on the wall each side: a back plate, rows of
+        // pockets, cards standing in them
+        const z0 = 1.0, cw = 0.22, rw = (W - cw) / 2 - 0.02, kCl = lin(pick([0xe8e4da, 0x2e3032, 0xc8c2b0], R)), kR = lin(s.colors.body);
+        const cz0 = z0 + H * 0.3, cz1 = cz0 + 0.27;
+        box('clock', 'plastic', -cw / 2, cw / 2, yb - D, yb, cz0, cz1, N(0.012, 0), kCl, WALL);
+        if (hi) box('clock.slot', 'plastic', -0.05, 0.05, yb - D + 0.025, yb - D + 0.045, cz1, cz1 + 0.004, 0, kDark, SHARP);
+        if (s.clock === 'digital') {
+          box('clock.face', 'screen', -0.07, 0.07, yb - D - 0.003, yb - D, cz1 - 0.1, cz1 - 0.04, 0, lin(0xd04a2a), SHARP);
+        } else {
+          lathe('clock.face', 'gloss', [0, yb - D, cz1 - 0.1], [0, -1, 0], [[0, 0.075], [0.004, 0.075]], N(24, 8), kWhite);
+          if (hi) for (const [a, l, j] of [[0.8, 0.05, 0], [2.2, 0.065, 1]]) m.as('clock.face.hand.' + j, 'plastic', () => rbox(m, [(Math.cos(a) * l) / 2, yb - D - 0.006 - j * 0.004, cz1 - 0.1 + (Math.sin(a) * l) / 2], [Math.cos(a), 0, Math.sin(a)], l / 2, [0, 1, 0], 0.002, [-Math.sin(a), 0, Math.cos(a)], 0.0017, 0, kDark), { sharp: true, joint: true });
+        }
+        const rows = Math.max(2, Math.floor((H - 0.06) / 0.17)), rh = (H - 0.04) / rows, rd = 0.045;
+        for (const [a, b, q] of [[x0 + 0.01, x0 + 0.01 + rw, 0], [x1 - 0.01 - rw, x1 - 0.01, 1]]) {
+          box('rack.' + q, 'powder', a, b, yb - 0.008, yb, z0, z0 + H, N(0.003, 0), kR, WALL);
+          if (!hi) { box('rack.pocket.' + q, 'powder', a, b, yb - rd, yb - 0.008, z0 + 0.02, z0 + H - 0.02, 0, kR, SHARP); continue; }
+          for (let r = 0; r < rows; r++) {
+            const zr = z0 + 0.02 + r * rh;
+            box('rack.pocket.' + q + '.' + r, 'powder', a, b, yb - rd, yb - 0.008, zr, zr + 0.004, 0, kR, SHARP);
+            box('rack.pocket.' + q + '.' + r + '.lip', 'powder', a, b, yb - rd, yb - rd + 0.004, zr + 0.004, zr + 0.07, 0, kR, SHARP);
+            // cards: one in most slots, standing on the pocket's floor against the back plate
+            const nc = Math.max(1, Math.floor((b - a) / 0.095));
+            for (let c = 0; c < nc; c++) {
+              if (hi ? R() < 0.25 : c % nc !== 0) continue;
+              const cx0 = a + 0.008 + c * ((b - a - 0.016) / nc), cx1 = cx0 + (b - a - 0.016) / nc - 0.012;
+              if (hi) box('card', 'paper', cx0, cx1, yb - 0.012, yb - 0.0085, zr + 0.004, zr + 0.18, 0, kWhite, SHARP);
+              else box('card', 'paper', a + 0.008, b - 0.008, yb - 0.012, yb - 0.0085, zr + 0.004, zr + 0.18, 0, kWhite, SHARP);
+            }
+          }
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: KK.timeclock.h });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0.7, back: 0, side: 0 } };
+        break;
+      }
+      default: {
+        // a notice board: the frame, cork with pinned sheets, or a whiteboard with its tray and markers
+        const z0 = 1.0, z1 = z0 + H, fw = 0.025, cork = s.board === 'cork', kF = lin(cork ? 0xb57d3e : 0xc4c8cc), fMat = cork ? 'oak' : 'aluminum';
+        if (!hi) {
+          // (far off: the board as one slab, and the tray)
+          box('panel', cork ? 'cork' : 'gloss', x0, x1, yb - D, yb, z0, z1, 0, cork ? lin(0xc89a6a) : kWhite, WALLSHARP);
+          if (!cork) box('tray', 'aluminum', x0 + 0.1, x1 - 0.1, yb - D - 0.045, yb, z0 - 0.025, z0, 0, kS, WALL);
+          probes.push({ name: 'height', size: 'h', value: H, range: KK.board.h });
+          meta = { wall: true, mount: 'wall', clearance: { front: 0.5, back: 0, side: 0 } };
+          break;
+        }
+        box('panel', cork ? 'cork' : 'gloss', x0 + fw, x1 - fw, yb - 0.012, yb, z0 + fw, z1 - fw, 0, cork ? lin(0xc89a6a) : kWhite, WALLSHARP);
+        box('frame.top', fMat, x0, x1, yb - D, yb, z1 - fw, z1, N(0.004, 0), kF, WALL);
+        box('frame.bottom', fMat, x0, x1, yb - D, yb, z0, z0 + fw, N(0.004, 0), kF, WALL);
+        box('frame.l', fMat, x0, x0 + fw, yb - D, yb, z0 + fw, z1 - fw, N(0.004, 0), kF, WALL);
+        box('frame.r', fMat, x1 - fw, x1, yb - D, yb, z0 + fw, z1 - fw, N(0.004, 0), kF, WALL);
+        if (cork) {
+          // sheets pinned on, each with a pin at its top
+          const n = Math.max(1, Math.floor((W - 2 * fw - 0.04) / 0.26)), slot = (W - 2 * fw - 0.04) / n;
+          for (let i = 0; i < n; i++) {
+            const sw = Math.min(slot - 0.03, 0.18 + R() * 0.06), sh = Math.min(H - 2 * fw - 0.06, 0.2 + R() * 0.08), cx = x0 + fw + 0.02 + slot * (i + 0.5), cz = z0 + fw + 0.03 + sh / 2 + R() * Math.max(0, H - 2 * fw - 0.06 - sh);
+            if (!hi) break;
+            const ax = hi ? cx - sw / 2 : x0 + fw + 0.02, bx = hi ? cx + sw / 2 : x1 - fw - 0.02, az = hi ? cz - sh / 2 : z0 + fw + 0.02, bz = hi ? cz + sh / 2 : z1 - fw - 0.02;
+            box('sheet.' + i, 'paper', ax, bx, yb - 0.0152, yb - 0.012, az, bz, 0, lin(pick(PAPER, R)), SHARP);
+            if (hi) lathe('pin.' + i, 'plastic', [cx, yb - 0.0152, cz + sh / 2 - 0.02], [0, -1, 0], [[0, 0.006], [0.006, 0.006], [0.01, 0.004]], 8, lin(pick([0xc83a2a, 0x2a6ac8, 0xe8c83a, 0x2a9a4a], R)));
+          }
+
+        } else {
+          box('tray', 'aluminum', x0 + 0.1, x1 - 0.1, yb - D - 0.045, yb, z0 - 0.025, z0, N(0.003, 0), kS, WALL);
+          for (let i = 0; i < 2; i++) {
+            const mx = x0 + 0.2 + i * 0.16;
+            rod('marker.' + i, 'plastic', [mx, yb - D - 0.022, z0 + 0.009], [mx + 0.13, yb - D - 0.022, z0 + 0.009], 0.009, lin(pick([0x1e1e20, 0x2a4ac8, 0xc83a2a, 0x2a9a4a], R)), { n: N(10, 4) });
+          }
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: KK.board.h });
+        meta = { wall: true, mount: 'wall', clearance: { front: 0.5, back: 0, side: 0 } };
+      }
+    }
+    return Object.assign(meta, { probes });
+  }
+})();
