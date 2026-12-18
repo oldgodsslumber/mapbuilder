@@ -1,8 +1,10 @@
-// Trade back rooms for the furniture catalog (BACK_ROOMS_AUDIT.md). Two families:
+// Trade rooms for the furniture catalog (BACK_ROOMS_AUDIT.md). Three families:
 // `cellar` (a bar's kegs, tapped in a row with their couplers and lines up the wall or stacked two
 // high with dust caps, and its CO2 cylinders chained or strapped to a wall bracket with the
 // regulator on the lead one) and `pressing` (a dry cleaner's utility press, open, and its spotting
-// board). Back toward the wall at +y, front toward -y. Loads after js/furnish-utility.js.
+// board), and `bank` (the banking hall's teller line, open, behind glass or behind a brass grille,
+// the check-writing stand and the queue's stanchions). Back toward the wall at +y (a teller line's
+// back is the tellers' side), front toward -y. Loads after js/furnish-utility.js.
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
   const MB = G.MB;
@@ -250,5 +252,156 @@
     }
     box('pedal', 'rubber', x0 + 0.3, x0 + 0.45, yf, yf + 0.1, 0, 0.05, N(0.004, 0), kRub);
     return { wall: true, mount: 'floor', clearance: { front: 0.8, back: 0, side: 0.1 }, probes: [] };
+  }
+
+  // ---- the banking hall ----------------------------------------------------------------------------
+  const BK = {
+    teller: { w: [1.6, 7.5], d: [0.75, 0.9], h: (s) => (s.screen === 'none' ? [1.06, 1.08] : [1.8, 1.95]) },
+    checkdesk: { w: [1.2, 1.8], d: [0.6, 0.75], h: [1.05, 1.1] },
+    stanchion: { w: [1.2, 3.0], d: [0.34, 0.36], h: [0.95, 1.0] },
+  };
+  const TOP = 1.07;
+  F.family({
+    id: 'bank', name: 'Banking hall', kind: 'equipment',
+    budget: (s) => ({ l0: { teller: 40000, checkdesk: 8000, stanchion: 5000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300 }[s.kind] }),
+    slots: { kind: Object.keys(BK), screen: ['none', 'glass', 'grille'], line: ['belt', 'rope'], metal: ['chrome', 'brass'] },
+    dims: { w: (s) => BK[s.kind].w, d: (s) => BK[s.kind].d, h: (s) => (typeof BK[s.kind].h === 'function' ? BK[s.kind].h(s) : BK[s.kind].h) },
+    rules(s) {
+      const out = [];
+      if (s.screen === 'grille' && s.metal && s.metal !== 'brass') out.push('a teller grille is brass');
+      if (s.line === 'rope' && s.metal && s.metal !== 'brass') out.push('a velvet rope hangs on brass posts');
+      return out;
+    },
+    styles: { bank: { kind: ['teller', 'checkdesk', 'stanchion'] }, classic: { kind: ['teller', 'checkdesk', 'stanchion'], screen: ['grille'], line: ['rope'], metal: ['brass'] }, modern: { kind: ['teller', 'checkdesk', 'stanchion'], screen: ['none', 'glass'], line: ['belt'], metal: ['chrome'] } },
+    palette(s, r) {
+      return {
+        wood: pick([0x6a4a32, 0x4a3426, 0x8a6a4a, 0xc8b8a0], r),
+        stone: pick([0x5a5a5c, 0x2e2e30, 0xd8d0c4, 0x6a5a4e], r),
+        belt: pick([0x1e2a4a, 0x8a1e22, 0x1a1a1c], r),
+        seed: Math.floor(r() * 1e9),
+      };
+    },
+    details(s) {
+      return ({
+        teller: ['base', 'body', 'panel', 'top', 'desk', 'drawer', 'monitor', 'tray'].concat(s.screen === 'glass' ? ['screen.post', 'screen.pane', 'screen.rail'] : s.screen === 'grille' ? ['screen.post', 'screen.bar', 'screen.rail'] : []),
+        checkdesk: ['foot', 'column', 'top', 'rack', 'pen'],
+        stanchion: ['post', 'post.0.base', 'post.0.cap'].concat(s.line === 'belt' ? ['belt'] : ['rope']),
+      })[s.kind];
+    },
+    build: (s, lod, m) => buildBank(s, lod, m),
+  });
+
+  function buildBank(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, lathe, rod } = T, kDark = T.kDark;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kW = lin(s.colors.wood), kSt = lin(s.colors.stone), mMat = s.metal === 'brass' ? 'brass' : 'chrome', kM = s.metal === 'brass' ? lin(0xc9a14a) : lin(F.CHROME);
+    const wMat = 'walnut', sMat = 'granite';
+    if (s.kind === 'teller') {
+      // the teller line: a run of stations (about 1.5 m each), the customers' side panelled under a
+      // stone top; on the tellers' side (+y) a work desk a step lower with a cash drawer and a monitor
+      // at each station; a deal tray at each window; glass or a brass grille between posts above
+      const n = Math.max(1, Math.round(W / 1.5)), sw = W / n, zt = TOP, yDesk = yb - 0.5;
+      box('base', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.06, yDesk, 0, 0.1, N(0.004, 0), kDark);
+      box('body', wMat, x0, x1, yf + 0.03, yDesk, 0.1, zt - 0.04, N(0.008, 0), kW);
+      box('top', sMat, x0, x1, yf, yDesk + 0.02, zt - 0.04, zt, N(0.008, 0), kSt);
+      // the tellers' desk and its legs (a knee space under, the drawers hung from it)
+      const zd = 0.9;
+      box('desk', 'plyedge', x0, x1, yDesk + 0.02, yb, zd - 0.035, zd, N(0.004, 0), lin(0xd8d0c0));
+      box('desk.back', wMat, x0, x1, yDesk - 0.0, yDesk + 0.02, 0.1, zd - 0.035, N(0.004, 0), kW);
+      for (let i = 0; i <= n; i++) {
+        const x = Math.min(x1 - 0.04, Math.max(x0, x0 + i * sw - 0.02));
+        box('desk.leg.' + i, 'powder', x, x + 0.04, yb - 0.06, yb - 0.02, 0, zd - 0.035, N(0.004, 0), kDark);
+      }
+      for (let i = 0; i < n; i++) {
+        const cx = x0 + sw * (i + 0.5);
+        // two raised panels a station on the customers' face
+        for (const [a, b, j] of [[cx - sw / 2 + 0.08, cx - 0.04, 0], [cx + 0.04, cx + sw / 2 - 0.08, 1]]) box('panel.' + i + '.' + j, wMat, a, b, yf + 0.018, yf + 0.03, 0.2, zt - 0.14, N(0.006, 0), kW);
+        // the cash drawer under the desk (its front toward the teller), and the monitor on the desk
+        box('drawer.' + i, 'powder', cx - 0.22, cx + 0.22, yDesk + 0.06, yb - 0.08, zd - 0.17, zd - 0.035, N(0.004, 0), lin(0x3a3c40));
+        box('drawer.' + i + '.pull', 'chrome', cx - 0.06, cx + 0.06, yb - 0.08, yb - 0.065, zd - 0.11, zd - 0.095, 0, lin(F.CHROME), SHARP);
+        box('monitor.' + i + '.foot', 'plastic', cx - 0.11, cx + 0.11, yDesk + 0.12, yDesk + 0.3, zd, zd + 0.012, N(0.003, 0), kDark);
+        box('monitor.' + i + '.neck', 'plastic', cx - 0.025, cx + 0.025, yDesk + 0.2, yDesk + 0.23, zd + 0.012, zd + 0.17, N(0.004, 0), kDark);
+        box('monitor.' + i, 'plastic', cx - 0.27, cx + 0.27, yDesk + 0.17, yDesk + 0.2, zd + 0.1, zd + 0.42, N(0.004, 0), kDark);
+        box('monitor.' + i + '.screen', 'screen', cx - 0.25, cx + 0.25, yDesk + 0.2, yDesk + 0.203, zd + 0.12, zd + 0.4, 0, lin(0x2a4a6a), { as: { sharp: true, solid: false } });
+        // the deal tray: a brass dish let into the top at the window
+        box('tray.' + i, 'brass', cx - 0.15, cx + 0.15, yf + 0.13, yf + 0.27, zt, zt + 0.008, N(0.002, 0), lin(0xc9a14a));
+      }
+      if (s.screen !== 'none') {
+        // posts at each station's ends from the top up, a rail over them; glass panes between (a
+        // slot under each for the deal tray), or a grille of brass bars with a window at each station
+        const ys = yf + 0.2, zr = H - 0.03;
+        for (let i = 0; i <= n; i++) {
+          const x = Math.min(x1 - 0.025, Math.max(x0 + 0.025, x0 + i * sw));
+          rod('screen.post.' + i, mMat, [x, ys, zt], [x, ys, zr], 0.02, kM, { n: N(12, 6) });
+        }
+        box('screen.rail', mMat, x0, x1, ys - 0.03, ys + 0.03, zr, H, N(0.008, 0), kM);
+        for (let i = 0; i < n; i++) {
+          // (each pane or grille between its posts' middles, into them)
+          const a = Math.max(x0 + 0.025, x0 + i * sw) + 0.01, b = Math.min(x1 - 0.025, x0 + (i + 1) * sw) - 0.01, cx = (a + b) / 2;
+          if (s.screen === 'glass') box('screen.pane.' + i, 'glass', a, b, ys - 0.004, ys + 0.004, zt + 0.1, zr - 0.02, 0, lin(0xd8e8e8), { as: { sharp: true, solid: false } });
+          else {
+            // the station's window: a frame round a clear opening 0.5 wide, bars either side and over it
+            const wa = cx - 0.25, wb = cx + 0.25, wz = zt + 0.42;
+            box('screen.rail.' + i + '.sill', mMat, a, b, ys - 0.015, ys + 0.015, zt + 0.02, zt + 0.05, N(0.004, 0), kM);
+            box('screen.rail.' + i + '.head', mMat, wa - 0.02, wb + 0.02, ys - 0.015, ys + 0.015, wz, wz + 0.03, N(0.004, 0), kM);
+            const bars = [];
+            for (let x = a + 0.05; x < b - 0.02; x += 0.07) bars.push(x);
+            bars.forEach((x, j) => { const inWin = x > wa - 0.01 && x < wb + 0.01; rod('screen.bar.' + i + '.' + j, mMat, [x, ys, inWin ? wz + 0.03 : zt + 0.05], [x, ys, zr], 0.006, kM, { n: N(8, 4) }); });
+          }
+        }
+      }
+      return { mount: 'floor', clearance: { front: 1.2, back: 0.9, side: 0 }, probes: [{ name: 'top', size: 'h', value: zt, range: [1.0, 1.1] }], surfaces: [{ rect: [x0 + 0.05, yf + 0.03, x1 - 0.05, yf + 0.12], z: zt }] };
+    }
+    if (s.kind === 'checkdesk') {
+      // the check-writing stand: a stone top on a panelled column over a plinth, a slip rack down its
+      // middle, a pen on its chain at each end of each side
+      const zt = H;
+      box('foot', 'powder', x0 + 0.12, x1 - 0.12, yf + 0.12, yb - 0.12, 0, 0.08, N(0.004, 0), kDark);
+      box('column', wMat, x0 + 0.18, x1 - 0.18, yf + 0.16, yb - 0.16, 0.08, zt - 0.04, N(0.008, 0), kW);
+      box('top', sMat, x0, x1, yf, yb, zt - 0.04, zt, N(0.008, 0), kSt);
+      box('rack', wMat, x0 + 0.15, x1 - 0.15, -0.06, 0.06, zt, zt + 0.12, N(0.006, 0), kW);
+      if (hi) {
+        // the slips in their slots, on both faces of the rack
+        const ns = Math.max(3, Math.floor((W - 0.4) / 0.18));
+        for (let i = 0; i < ns; i++) for (const [y0, y1, j] of [[-0.064, -0.06, 0], [0.06, 0.064, 1]]) {
+          const cx = x0 + 0.2 + ((W - 0.4) * (i + 0.5)) / ns;
+          box('rack.slip.' + i + '.' + j, 'paper', cx - 0.07, cx + 0.07, y0 - (j ? 0 : 0.0), y1, zt + 0.02, zt + 0.135, 0, lin(0xf0ece0), { as: { sharp: true, solid: false } });
+        }
+      }
+      const pens = [[x0 + 0.25, yf + 0.12], [x1 - 0.25, yf + 0.12], [x0 + 0.25, yb - 0.12], [x1 - 0.25, yb - 0.12]];
+      pens.forEach(([x, y], i) => {
+        lathe('pen.' + i + '.base', 'chrome', [x, y, zt], [0, 0, 1], [[0, 0.03], [0.012, 0.026], [0.018, 0.012]], N(14, 6), lin(F.CHROME));
+        rod('pen.' + i, 'plastic', [x + 0.02, y, zt + 0.006], [x + 0.15, y + (y < 0 ? 0.03 : -0.03), zt + 0.006], 0.005, kDark, { n: N(8, 4) });
+      });
+      return { mount: 'floor', clearance: { front: 0.7, back: 0.7, side: 0.3 }, probes: [{ name: 'top', size: 'h', value: zt, range: BK.checkdesk.h }], surfaces: [{ rect: [x0 + 0.42, yf + 0.03, x1 - 0.42, -0.09], z: zt }, { rect: [x0 + 0.42, 0.09, x1 - 0.42, yb - 0.03], z: zt }] };
+    }
+    // the stanchions: two posts on weighted bases, the belt (or a velvet rope on hooks, sagging)
+    // between them at the top
+    const r0 = Math.min(0.17, D / 2 - 0.002), zc = H - 0.04, px = [x0 + r0, x1 - r0];
+    px.forEach((x, i) => {
+      if (!hi) {
+        // (the far view: a square base, a square post, the cap)
+        box('post.' + i + '.base', mMat, x - r0, x + r0, -r0, r0, 0, 0.03, 0, kM, SHARP);
+        box('post.' + i, mMat, x - 0.03, x + 0.03, -0.03, 0.03, 0.03, zc, 0, kM, SHARP);
+        box('post.' + i + '.cap', mMat, x - 0.04, x + 0.04, -0.04, 0.04, zc, zc + 0.04, 0, kM, SHARP);
+        return;
+      }
+      lathe('post.' + i + '.base', mMat, [x, 0, 0], [0, 0, 1], [[0, r0], [0.012, r0], [0.03, r0 * 0.55], [0.04, 0.04]], N(28, 10), kM);
+      rod('post.' + i, mMat, [x, 0, 0.04], [x, 0, zc], 0.03, kM, { n: N(16, 8) });
+      lathe('post.' + i + '.cap', mMat, [x, 0, zc], [0, 0, 1], [[0, 0.036], [0.02, 0.04], [0.04, 0.03]], N(16, 8), kM);
+    });
+    if (s.line === 'belt') {
+      box('belt', 'vinyl', px[0] + 0.03, px[1] - 0.03, -0.002, 0.002, zc - 0.07, zc - 0.02, 0, lin(s.colors.belt), { as: { sharp: true, solid: false } });
+      box('belt.head', mMat, px[0] + 0.02, px[0] + 0.05, -0.02, 0.02, zc - 0.08, zc - 0.01, N(0.004, 0), kM);
+    } else {
+      // the rope: a sag of rod lengths between the posts' hooks
+      const nS = N(10, 1), sag = 0.12, rr = 0.016, xa = px[0] + 0.04, xb = px[1] - 0.04, za = zc - 0.02;
+      const pt = (t) => [xa + (xb - xa) * t, 0, za - sag * 4 * t * (1 - t)];
+      if (!hi) box('rope', 'velvet', xa, xb, -rr, rr, za - sag - rr, za + rr, 0, lin(s.colors.belt), SHARP);
+      else for (let i = 0; i < nS; i++) rod('rope.' + i, 'velvet', pt(i / nS), pt((i + 1) / nS), rr, lin(s.colors.belt), { n: 8 });
+      for (const [x, j] of [[px[0] + 0.038, 0], [px[1] - 0.038, 1]]) box('rope.end.' + j, 'brass', x - 0.012, x + 0.012, -0.012, 0.012, za - 0.03, za + 0.015, N(0.004, 0), kM);
+    }
+    return { mount: 'floor', clearance: { front: 0.5, back: 0.5, side: 0 }, probes: [{ name: 'height', size: 'h', value: H, range: BK.stanchion.h }] };
   }
 })();

@@ -16,7 +16,7 @@
   let loading = null, cur = null, busy = false, timer = 0, raf = 0, lastT = 0;
   IL.enabled = true;
   // the room codes (view3d roomUse, whole numbers) that have a recipe (js/interiors.js RECIPE_BY_USE)
-  IL.CODES = [11, 18, 50];
+  IL.CODES = [11, 17, 18, 50];
   // (meshkit.js is already loaded by the app for the close level)
   function load() {
     if (MB.interiors && MB.interiors.three) return Promise.resolve(true);
@@ -214,7 +214,7 @@
   };
   function nearestDoor(room, x, y) {
     let best = -1, bd = REACH;
-    room.plan.doors.forEach((d, i) => { const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
+    room.plan.doors.forEach((d, i) => { if (d.fixed) return; const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
     return best;
   }
   // E: open or shut the nearest door (a glass door held as you leave it)
@@ -241,7 +241,7 @@
     let changed = false;
     recs.forEach((rec, i) => {
       const p = doorAt(cur, rec.door), near = Math.hypot(p[0] - me.x, p[1] - me.y) < AUTO;
-      const want = cur.hold[i] != null ? cur.hold[i] : rec.auto && near;
+      const want = rec.fixed ? true : cur.hold[i] != null ? cur.hold[i] : rec.auto && near;
       // (an auto door let go of once you are clear of it)
       if (cur.hold[i] != null && rec.auto && !near && cur.hold[i] === true && Math.hypot(p[0] - me.x, p[1] - me.y) > AUTO * 2.5) cur.hold[i] = null;
       const t = rec.t + (want ? 1 : -1) * dt * (rec.door.open === 'slide' ? 1.8 : 1.4);

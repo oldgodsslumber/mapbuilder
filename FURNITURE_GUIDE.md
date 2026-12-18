@@ -912,10 +912,27 @@ card racks, notice board (cork or white). Styles office, store, breakroom, konbi
 As built (js/furnish-utility.js). Family `utility`: tank water heater (gas with draft hood and flue,
 or electric), electrical panel (one or two), step ladder (fiberglass rails), broom rack with tools,
 fire extinguisher with its sign, pallet jack, utility cart or platform truck (treadplate deck), the
-cleaner's steam boiler. Styles utility, stockroom, kitchen, cleaners. Family `vault`: the round vault
-door standing open with its bolts, wheel, dial and day gate, the vault beyond lit (a wall of
-safe deposit doors in the wall's plane, a light strip under the head, never a black void), and a
-wall of safe deposit boxes (steel or brass). Styles bank, casino.
+cleaner's steam boiler. Styles utility, stockroom, kitchen, cleaners.
+
+Family `vault` (styles bank, casino). The vault is its own small room behind thick walls
+(`F.VAULT_WALL`, 0.4 m), never a picture on a wall:
+
+- **`door`:** only the door, set in the vault wall's gap. The frame fills the gap: a face plate 5 cm
+  proud of the hall's face, jamb blocks right through the wall, steel liners round the opening. The
+  day gate is folded back against the left jamb on the vault side. The door stands open 90 degrees
+  into the hall with its bolts, wheel and dials. Its `meta`: `inWall` (the wall's thickness),
+  `through` (walked through: the interiors grid uses only its collision boxes, which leave the
+  opening clear), `opening`.
+- **`deposit`:** a wall of safe deposit boxes (steel or brass) in a grid of sizes, keys and plates.
+- **`shelf`:** vault shelving: steel posts and shelves of coin boxes, canvas coin bags tied at the
+  neck, and banded bricks of notes.
+- **`table`:** the box table: stainless, with a rubber mat, a drawer and a foot rail.
+
+Family `bank` (js/furnish-trades.js; styles bank, classic, modern): the teller line (stations about
+1.5 m each, a stone top over panelled fronts, the tellers' desk a step lower with a cash drawer and
+a monitor at each station, a brass deal tray at each window; open, behind glass, or behind a brass
+grille with a window at each station), the check-writing stand (slips in a rack, pens on their
+bases), and stanchions (a belt, or a velvet rope sagging between brass posts).
 
 Long rails are cut into separately named lengths of 0.5 m at most at L0 (`strut()`), so their
 chamfers never become slivers. Wheels are x-axis lathes with a vertex straight down; at L1 a block.
@@ -1112,7 +1129,8 @@ stretching, flat-looking normals, wrong grain direction.
 | 22 | Restroom fixtures | Done: 9 kinds, 4 styles, the `china` material |
 | 23 | Kitchen kit | Done: 15 kinds, 7 styles; 650 specs pass at 600 rolls |
 | 24 | Back office | Done: 10 kinds, 4 styles; 665 specs pass at 600 rolls |
-| 25 | Building services and vaults | Done: utility (8 kinds, 4 styles; 633 specs) and vault (2 kinds, 2 styles; 611 specs) |
+| 25 | Building services and vaults | Done: utility (8 kinds, 4 styles; 633 specs) and vault (door, deposit, shelf, table; 615 specs) |
+| 28 | Banking hall | Done: bank (teller line, check desk, stanchions; 624 specs) |
 | 26 | Cellar and pressing room | Done: cellar (kegs, CO2; 626 specs) and pressing (press, spotter; 606 specs) |
 | 27 | Exit signs | Done: US and Japan, wall or hung (629 specs); placed over every way out |
 | — | Everything after the sets | The 14.2 data fixes, then interiors |

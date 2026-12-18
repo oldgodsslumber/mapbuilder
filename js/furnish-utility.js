@@ -1,8 +1,8 @@
 // Building services and handling for the furniture catalog (BACK_ROOMS_AUDIT.md). Two families:
 // `utility` (the tank water heater, the electrical panel, the step ladder, the broom rack with its
 // tools, the fire extinguisher with its sign, the pallet jack, the utility cart or platform truck,
-// and the cleaner's steam boiler) and `vault` (a bank vault's door, open, and a wall of safe
-// deposit boxes). Back toward the wall at +y, front toward -y. Loads after js/furnish-office.js.
+// and the cleaner's steam boiler) and `vault` (a bank vault's door, open in its thick wall, and the
+// vault room's safe deposit walls, shelving and box table). Back toward the wall at +y, front toward -y. Loads after js/furnish-office.js.
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
   const MB = G.MB;
@@ -352,18 +352,31 @@
   }
 
   // ---- the vault ---------------------------------------------------------------------------------
-  const VK = { door: { w: [2.2, 3.0], d: [1.3, 1.45], h: [2.4, 2.8] }, deposit: { w: [0.9, 2.4], d: [0.45, 0.6], h: [1.9, 2.3] } };
+  // The vault is its own small room behind thick walls (F.VAULT_WALL): `door` is only its door, set
+  // in that wall's gap (the piece fills the gap: its back at +y the vault side's face, the hall's
+  // face VAULT_WALL in front of it), the door itself swung open into the hall; the room behind holds
+  // `deposit` walls of safe deposit boxes, `shelf` (vault shelving: strapped currency, coin bags and
+  // coin boxes on steel shelves) and `table` (the counter where a box is opened).
+  const VW = (F.VAULT_WALL = 0.4);
+  const VK = {
+    door: { w: [2.2, 3.0], d: [1.67, 1.87], h: [2.4, 2.8] },
+    deposit: { w: [0.9, 2.4], d: [0.45, 0.6], h: [1.9, 2.3] },
+    shelf: { w: [0.9, 1.2], d: [0.45, 0.6], h: [1.8, 2.1] },
+    table: { w: [0.9, 1.5], d: [0.6, 0.76], h: [0.9, 0.95] },
+  };
   F.family({
     id: 'vault', name: 'Vault', kind: 'equipment',
-    budget: (s) => ({ l0: { door: 16000, deposit: 24000 }[s.kind], l1: { door: 1200, deposit: 600 }[s.kind] }),
+    budget: (s) => ({ l0: { door: 16000, deposit: 24000, shelf: 20000, table: 6000 }[s.kind], l1: { door: 1200, deposit: 600, shelf: 900, table: 300 }[s.kind] }),
     slots: { kind: Object.keys(VK), metal: ['steel', 'brass'] },
     dims: { w: (s) => VK[s.kind].w, d: (s) => VK[s.kind].d, h: (s) => VK[s.kind].h },
-    styles: { bank: { kind: ['door', 'deposit'] }, casino: { kind: ['door'], metal: ['steel'] } },
+    styles: { bank: { kind: ['door', 'deposit', 'shelf', 'table'] }, casino: { kind: ['door', 'shelf', 'table'], metal: ['steel'] } },
     palette(s, r) { return { face: pick([0x8a8e92, 0x6a6e72, 0xb8bcbe], r), seed: Math.floor(r() * 1e9) }; },
     details(s) {
       return ({
-        door: ['face', 'jamb', 'vault.box', 'vault.light', 'door', 'door.bolt', 'door.wheel', 'door.dial', 'hinge', 'gate', 'gate.bar'],
+        door: ['face', 'jamb', 'door', 'door.bolt', 'door.wheel', 'door.dial', 'hinge', 'gate', 'gate.bar'],
         deposit: ['carcass', 'box', 'box.0.key', 'box.0.plate', 'base'],
+        shelf: ['post', 'shelf', 'cash', 'bag', 'coinbox'],
+        table: ['top', 'leg', 'drawer', 'mat'],
       })[s.kind];
     },
     build: (s, lod, m) => buildVault(s, lod, m),
@@ -397,45 +410,91 @@
       probes.push({ name: 'height', size: 'h', value: H, range: VK.deposit.h });
       return { wall: true, mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 }, probes };
     }
-    // the vault door: the face round the opening, the jambs, the lit vault beyond, the day gate in
-    // the opening, the door swung open 90 degrees on its hinge with the wheel, dials and bolts
-    const fd = 0.05, tun = 0.35, ow = D - 0.3, oh = 2.1, ox0 = -ow / 2 - 0.35, ox1 = ox0 + ow, ys = yb - tun, dt = 0.28, dw = ow + 0.1;
-    box('face.l', 'powder', x0, ox0, yb - fd, yb, 0, H, N(0.008, 0), kF, WALL);
-    box('face.r', 'powder', ox1, x1, yb - fd, yb, 0, H, N(0.008, 0), kF, WALL);
-    box('face.top', 'powder', ox0, ox1, yb - fd, yb, oh, H, N(0.008, 0), kF, WALL);
-    box('jamb.l', 'stainless', ox0, ox0 + 0.08, ys, yb - fd, 0, oh, N(0.006, 0), kC);
-    box('jamb.r', 'stainless', ox1 - 0.08, ox1, ys, yb - fd, 0, oh, N(0.006, 0), kC);
-    box('jamb.head', 'stainless', ox0 + 0.08, ox1 - 0.08, ys, yb - fd, oh - 0.08, oh, N(0.006, 0), kC);
-    box('jamb.sill', 'stainless', ox0 + 0.08, ox1 - 0.08, ys, yb - fd, 0, 0.08, N(0.006, 0), kC);
-    // the vault beyond, lit: its back wall (in the wall's plane) lined with safe deposit doors, a
-    // light strip under the head
-    const va = ox0 + 0.08, vb = ox1 - 0.08, vy = yb - fd;
-    box('jamb.back', 'powder', ox0, ox1, vy, yb - 0.002, 0, oh, 0, lin(0xd8d4c8), { as: { wall: true, sharp: true } });
-    if (!hi) box('vault.box', mMat, va + 0.01, vb - 0.01, vy - 0.006, vy, 0.12, oh - 0.12, 0, kM, SHARP);
-    else {
-      const vc = Math.max(3, Math.round((vb - va - 0.02) / 0.135)), vw = (vb - va - 0.02) / vc;
-      for (let z = 0.12, id = 0; z + 0.127 <= oh - 0.12; z += 0.127) for (let c = 0; c < vc; c++, id++) {
-        const a = va + 0.01 + c * vw;
-        box('vault.box.' + id, mMat, a + 0.002, a + vw - 0.002, vy - 0.006, vy, z + 0.002, z + 0.125, 0, kM, SHARP);
-        box('vault.box.' + id + '.key', 'iron', a + vw / 2 - 0.005, a + vw / 2 + 0.005, vy - 0.009, vy - 0.005, z + 0.02, z + 0.04, 0, kDark, SHARP);
+    if (s.kind === 'shelf') {
+      // vault shelving: four steel posts, five shelves, and on them strapped currency in bricks,
+      // canvas coin bags tied off, and coin boxes; the shelves' backs to the wall
+      const kP = lin(0x9aa0a4), ps = 0.03;
+      for (const [x, y, i] of T.corners(x0 + 0.003, x1 - ps - 0.003, yf + 0.003, yb - ps - 0.003)) box('post.' + i, 'powder', x, x + ps, y, y + ps, 0, H, N(0.003, 0), kP, i >= 2 ? WALL : undefined);
+      const nS = 5, zs = Array.from({ length: nS }, (_, i) => 0.1 + (i * (H - 0.14)) / (nS - 1));
+      zs.forEach((z, i) => box('shelf.' + i, 'powder', x0 + 0.006, x1 - 0.006, yf + 0.006, yb - 0.006, z, z + 0.025, N(0.004, 0), kP));
+      const kCash = lin(0x8e9a7e), kBand = lin(0xd8c8a0), kBag = lin(0xc8b894), kBox = lin(0x6e5a44);
+      for (let i = 0; i < nS - 1; i++) {
+        const z = zs[i] + 0.025, room = zs[i + 1] - z - 0.03, what = i === 0 ? 'coinbox' : i === 1 ? 'bag' : 'cash';
+        if (!hi) {
+          // (the far view: each shelf's load as one block)
+          box(what + '.' + i, what === 'cash' ? 'paper' : what === 'bag' ? 'fabric' : 'carton', x0 + 0.05, x1 - 0.05, yf + 0.04, yb - 0.04, z, z + Math.min(room, what === 'cash' ? 0.2 : 0.24), 0, what === 'cash' ? kCash : what === 'bag' ? kBag : kBox, SHARP);
+          continue;
+        }
+        if (what === 'cash') {
+          // bricks of strapped notes (0.16 by 0.07, 0.1 tall), banded, in rows two deep
+          const nx = Math.floor((W - 0.08) / 0.17), ny = Math.max(1, Math.floor((D - 0.06) / 0.2)), hb = Math.min(room, 0.1);
+          for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) {
+            const cx = x0 + 0.04 + 0.17 * (a + 0.5) + (W - 0.08 - 0.17 * nx) / 2, cy = yf + 0.03 + ((D - 0.06) * (b + 0.5)) / ny, stack = 1 + (R() < 0.6 ? 1 : 0);
+            for (let k = 0; k < stack && (k + 1) * hb <= room; k++) {
+              box('cash.' + i + '.' + a + '.' + b + '.' + k, 'paper', cx - 0.08, cx + 0.08, cy - 0.035, cy + 0.035, z + k * hb + (k ? 0.001 : 0), z + (k + 1) * hb, 0.004, kCash);
+              // (its paper band: a strip over the top and one down the front, each just proud)
+              box('cash.' + i + '.' + a + '.' + b + '.' + k + '.band', 'paper', cx - 0.015, cx + 0.015, cy - 0.034, cy + 0.034, z + (k + 1) * hb, z + (k + 1) * hb + 0.0015, 0, kBand, { as: { sharp: true, solid: false } });
+              box('cash.' + i + '.' + a + '.' + b + '.' + k + '.wrap', 'paper', cx - 0.015, cx + 0.015, cy - 0.0365, cy - 0.035, z + k * hb + 0.004 + (k ? 0.001 : 0), z + (k + 1) * hb - 0.004, 0, kBand, { as: { sharp: true, solid: false } });
+            }
+          }
+        } else if (what === 'bag') {
+          // canvas coin bags, standing, tied at the neck
+          const nb = Math.max(2, Math.floor((W - 0.08) / 0.2)), hb = Math.min(room, 0.26);
+          for (let a = 0; a < nb; a++) {
+            const cx = x0 + 0.04 + ((W - 0.08) * (a + 0.5)) / nb, cy = (yf + yb) / 2 + (R() - 0.5) * 0.06, r = 0.075 + R() * 0.012;
+            lathe('bag.' + i + '.' + a, 'fabric', [cx, cy, z], [0, 0, 1], [[0, r * 0.8], [hb * 0.12, r], [hb * 0.55, r * 0.95], [hb * 0.8, r * 0.45], [hb * 0.86, r * 0.2], [hb, r * 0.35]], 14, kBag);
+          }
+        } else {
+          // coin boxes: small heavy cartons in a row
+          const nb = Math.max(2, Math.floor((W - 0.08) / 0.24)), hb = Math.min(room, 0.16);
+          for (let a = 0; a < nb; a++) {
+            const cx = x0 + 0.04 + ((W - 0.08) * (a + 0.5)) / nb;
+            box('coinbox.' + a, 'carton', cx - 0.105, cx + 0.105, yf + 0.05, yb - 0.05, z, z + hb, 0.004, kBox);
+          }
+        }
       }
+      probes.push({ name: 'height', size: 'h', value: H, range: VK.shelf.h });
+      return { wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, probes };
     }
-    box('vault.light', 'screen', va + 0.05, vb - 0.05, vy - 0.1, vy - 0.02, oh - 0.092, oh - 0.08, 0, lin(0xfff4e0), SHARP);
-    // the day gate: a frame of bars across the opening, its lock box
-    const gy = ys + 0.15, ga = ox0 + 0.08, gb = ox1 - 0.08;
-    box('gate', 'iron', ga, gb, gy - 0.015, gy + 0.015, 0.08, 0.12, N(0.004, 0), kDark);
-    box('gate.top', 'iron', ga, gb, gy - 0.015, gy + 0.015, oh - 0.12, oh - 0.08, N(0.004, 0), kDark);
-    const nb = Math.max(5, Math.round((gb - ga) / 0.11));
-    for (let i = 1; i < nb; i++) { const x = ga + ((gb - ga) * i) / nb; rod('gate.bar.' + i, 'iron', [x, gy, 0.118], [x, gy, oh - 0.118], 0.011, kDark, { n: N(10, 4) }); }
-    box('gate.lock', 'iron', gb - 0.16, gb - 0.04, gy - 0.05, gy - 0.009, 1.0, 1.15, N(0.006, 0), kDark);
-    // the door, open: its slab out from the hinge at the right jamb, edge on to the room
-    const hx = ox1 + 0.06, hy = yb - fd - 0.06, dx0 = hx - 0.04, dx1 = dx0 + dt, dy1 = hy - 0.0605, dy0 = dy1 - dw, dz0 = 0.1, dz1 = oh - 0.02;
+    if (s.kind === 'table') {
+      // the box table: a stainless top with a rubber mat on it, a drawer under, four square legs
+      const kS = lin(0xd8dadc), t = 0.035;
+      box('top', 'stainless', x0, x1, yf, yb, H - t, H, N(0.006, 0), kS);
+      box('mat', 'rubber', x0 + 0.08, x1 - 0.08, yf + 0.08, yb - 0.08, H, H + 0.004, 0, lin(0x2a2c2e), SHARP);
+      for (const [x, y, i] of T.corners(x0 + 0.03, x1 - 0.07, yf + 0.03, yb - 0.07)) box('leg.' + i, 'stainless', x, x + 0.04, y, y + 0.04, 0, H - t, N(0.004, 0), kS);
+      box('drawer', 'stainless', -0.25, 0.25, yf + 0.04, yb - 0.08, H - t - 0.1, H - t, N(0.004, 0), kS);
+      box('drawer.pull', 'chrome', -0.07, 0.07, yf + 0.025, yf + 0.04, H - t - 0.06, H - t - 0.045, 0, kC, SHARP);
+      box('leg.rail', 'stainless', x0 + 0.07, x1 - 0.07, yb - 0.07, yb - 0.04, 0.12, 0.15, N(0.003, 0), kS);
+      probes.push({ name: 'height', size: 'h', value: H, range: VK.table.h });
+      return { mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 }, probes, surfaces: [{ rect: [x0 + 0.08, yf + 0.08, x1 - 0.08, yb - 0.08], z: H + 0.004 }] };
+    }
+    // the vault door: only the door, in the vault wall's gap. The frame fills the gap (the face plate
+    // 5 cm proud of the hall's face, the jamb blocks right through the wall, the head over the
+    // opening), steel jamb liners round the opening, the day gate across it on the vault side, and the
+    // door open 90 degrees into the hall on its hinge, its wheel, dials and bolts toward you.
+    const fd = 0.05, yw = yb - VW, ow = D - 0.67, oh = 2.1, ox0 = -ow / 2 - 0.15, ox1 = ox0 + ow, dt = 0.28, dw = ow + 0.1;
+    const kJ = lin(0xd8dadc);
+    box('face.l', 'powder', x0, ox0, yw - fd, yb, 0, H, N(0.008, 0), kF);
+    box('face.r', 'powder', ox1, x1, yw - fd, yb, 0, H, N(0.008, 0), kF);
+    box('face.top', 'powder', ox0, ox1, yw - fd, yb, oh, H, N(0.008, 0), kF);
+    box('jamb.l', 'stainless', ox0, ox0 + 0.06, yw - fd, yb, 0, oh, N(0.006, 0), kJ);
+    box('jamb.r', 'stainless', ox1 - 0.06, ox1, yw - fd, yb, 0, oh, N(0.006, 0), kJ);
+    box('jamb.head', 'stainless', ox0 + 0.06, ox1 - 0.06, yw - fd, yb, oh - 0.06, oh, N(0.006, 0), kJ);
+    box('jamb.sill', 'stainless', ox0 + 0.06, ox1 - 0.06, yw - fd, yb, 0, 0.02, N(0.004, 0), kJ);
+    // the day gate: a folding gate run back against the left jamb on the vault side (its bars a
+    // bundle, its lattice folded), its tracks across the opening's sill and head, its lock post
+    const gy = yb - 0.08, ga = ox0 + 0.06, gb = ox1 - 0.06;
+    box('gate', 'iron', ga, gb, gy - 0.015, gy + 0.015, 0.02, 0.035, N(0.003, 0), kDark);
+    box('gate.top', 'iron', ga, gb, gy - 0.015, gy + 0.015, oh - 0.1, oh - 0.06, N(0.004, 0), kDark);
+    for (let i = 0; i < 6; i++) { const x = ga + 0.02 + i * 0.019, y = gy + (i % 2 ? 0.012 : -0.012); rod('gate.bar.' + i, 'iron', [x, y, 0.034], [x, y, oh - 0.099], 0.008, kDark, { n: N(8, 4) }); }
+    box('gate.lock', 'iron', ga + 0.12, ga + 0.16, gy - 0.03, gy + 0.03, 0.035, oh - 0.1, N(0.006, 0), kDark);
+    // the door, open: its slab out from the hinge at the right of the opening, edge on to the hall
+    const hx = ox1 + 0.06, hy = yw - fd - 0.06, dx0 = hx - 0.04, dx1 = dx0 + dt, dy1 = hy - 0.0605, dy0 = dy1 - dw, dz0 = 0.02, dz1 = oh - 0.02;
     box('door', 'stainless', dx0, dx1, dy0, dy1, dz0, dz1, N(0.01, 0), lin(0xc8ccd0));
     box('door.plate', 'powder', dx0 - 0.012, dx0, dy0 + 0.06, dy1 - 0.06, dz0 + 0.08, dz1 - 0.08, N(0.004, 0), kF);
-    // the bolts: stubs along the free edge
     const nbo = hi ? 6 : 2;
     for (let i = 0; i < nbo; i++) { const z = dz0 + 0.2 + (i * (dz1 - dz0 - 0.4)) / (nbo - 1); rod('door.bolt.' + i, mMat, [(dx0 + dx1) / 2, dy0 + 0.004, z], [(dx0 + dx1) / 2, dy0 - 0.06, z], 0.032, kM, { n: N(14, 6) }); }
-    // the outside face (+x): the wheel, two dials, the handle
+    // the outside face (+x): the wheel, two dials
     const wy = (dy0 + dy1) / 2, wz = (dz0 + dz1) / 2 + 0.05;
     lathe('door.wheel.hub', mMat, [dx1 - 0.004, wy, wz], [1, 0, 0], [[0, 0.07], [0.08, 0.06], [0.1, 0.04]], N(20, 8), kM);
     if (hi) m.as('door.wheel', mMat, () => K.torus(m, [dx1 + 0.08, wy, wz], [1, 0, 0], 0.3, 0.022, 40, 10, kM), { joint: true });
@@ -445,10 +504,13 @@
     }
     if (hi) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; rod('door.wheel.spoke.' + i, mMat, [dx1 + 0.08, wy + Math.cos(a) * 0.055, wz + Math.sin(a) * 0.055], [dx1 + 0.08, wy + Math.cos(a) * 0.29, wz + Math.sin(a) * 0.29], 0.014, kM, { n: 8 }); }
     for (const [dz, j] of [[0.45, 0], [-0.45, 1]]) lathe('door.dial.' + j, mMat, [dx1 - 0.004, wy, wz + dz], [1, 0, 0], [[0, 0.075], [0.025, 0.07], [0.035, 0.045], [0.06, 0.02]], N(24, 8), kM);
-    // the hinge: a barrel up the jamb's corner, arms out to the door
+    // the hinge: a barrel up the face's corner, arms out to the door
     lathe('hinge', 'stainless', [hx, hy, dz0 + 0.1], [0, 0, 1], [[0, 0.06], [dz1 - dz0 - 0.2, 0.06]], N(20, 12), kC);
     if (hi) for (const z of [dz0 + 0.1, dz1 - 0.1]) lathe('hinge.cap', 'stainless', [hx, hy, z], [0, 0, z > 1 ? 1 : -1], [[0, 0.06], [0.02, 0.045]], 20, kC);
     probes.push({ name: 'height', size: 'h', value: H, range: VK.door.h });
-    return { wall: true, mount: 'floor', clearance: { front: 1.2, back: 0, side: 0 }, probes };
+    // (collision: the frame's two sides (the gate's bundle with the left), its sill, its head and the
+    // door; the opening clear to walk through)
+    const collide = [{ min: [x0, yw - fd, 0], max: [ox0 + 0.23, yb, H] }, { min: [ox0, yw - fd, 0], max: [ox1, yb, 0.04] }, { min: [ox1 - 0.06, yw - fd, 0], max: [x1, yb, H] }, { min: [ox0, yw - fd, oh - 0.06], max: [ox1, yb, H] }, { min: [dx0 - 0.012, dy0 - 0.06, 0], max: [dx1 + 0.11, hy + 0.06, dz1] }];
+    return { wall: true, inWall: VW, opening: [ox0, ox1, oh], through: true, collide, mount: 'floor', clearance: { front: 1.2, back: 0, side: 0 }, probes };
   }
 })();
