@@ -347,8 +347,8 @@ Each phase is testable on its own.
 2. **Eras.** The time periods plan lets a map be set in 1975. Should a brand be able to carry an
    older logo and colors for older maps? Suggestion: an optional `eras` block, added when it's
    needed.
-3. **Dealerships.** A new building type next to the generic used-car lots (suggested), or should some
-   used-car lots become branded dealerships?
+3. **Dealerships: decided (2026-12-18).** A new building type next to the generic used-car lots;
+   used-car lots stay as they are.
 4. **Generated shops.** Should the plain auto-named shops ("ROSA'S BAKERY") also move to baked
    signs with real typefaces, so branded and unbranded shops look alike up close? Suggestion: yes,
    in phase 2, keeping the stroke font only for raised metal letters.
