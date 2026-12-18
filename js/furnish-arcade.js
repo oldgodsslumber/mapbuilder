@@ -43,7 +43,7 @@
         candy: ['body', 'deck', 'stick', 'button', 'screen', 'coin'],
         driving: ['body', 'screen', 'marquee', 'dash', 'wheel', 'pedal', 'seat', 'platform'],
         crane: ['body', 'glass', 'post', 'top', 'claw', 'prize', 'chute', 'ledge'],
-        pinball: ['cabinet', 'leg', 'glass', 'backbox', 'translite', 'plunger', 'coin'],
+        pinball: ['cabinet', 'leg', 'glass', 'backbox', 'translite', 'plunger', 'coin', 'bumper', 'flipper', 'sling'],
         purikura: ['booth', 'curtain', 'header', 'art', 'station'],
         pusher: ['body', 'glass', 'canopy', 'dome', 'tray'],
         jukebox: ['body', 'tube', 'window', 'grille', 'select'],
@@ -183,15 +183,42 @@
         // backbox with its lit translite, the plunger and flipper buttons, a coin door
         const yc1 = yb - 0.06, zf0 = 0.6, zf1 = 0.68, ct = 0.34, kC = kA;
         const zAt = (y) => zf0 + ((zf1 - zf0) * (y - yf)) / (yc1 - yf);
-        prismX('cabinet', 'plastic', [[yf, zf0], [yc1, zf1], [yc1, zf1 + ct], [yf, zf0 + ct - 0.05]], x0 + 0.01, x1 - 0.01, 0.01, kC);
+        // the playfield sits pd under the glass, walled in by the side rails, the front wall and the
+        // block under the backbox
+        const pd = 0.08, yP1 = yc1 - 0.22, sl = (zf1 - zf0 + 0.05) / (yc1 - yf);
+        const zTop0 = (y) => zf0 + ct - 0.05 + sl * (y - yf), zPf = (y) => zTop0(y) - pd;
+        prismX('cabinet', 'plastic', [[yf, zf0], [yc1, zf1], [yc1, zPf(yc1)], [yf, zPf(yf)]], x0 + 0.01, x1 - 0.01, 0.01, kC);
+        for (const [a, b, j] of [[x0 + 0.01, x0 + 0.04, 'l'], [x1 - 0.04, x1 - 0.01, 'r']]) prismX('cabinet.rail.' + j, 'plastic', [[yf, zPf(yf) - 0.004], [yP1, zPf(yP1) - 0.004], [yP1, zTop0(yP1)], [yf, zTop0(yf)]], a, b, 0.004, kC);
+        prismX('cabinet.front', 'plastic', [[yf, zPf(yf) - 0.004], [yf + 0.03, zPf(yf + 0.03) - 0.004], [yf + 0.03, zTop0(yf + 0.03)], [yf, zTop0(yf)]], x0 + 0.04, x1 - 0.04, 0.004, kC);
+        prismX('cabinet.back', 'plastic', [[yP1, zPf(yP1) - 0.004], [yc1, zPf(yc1) - 0.004], [yc1, zf1 + ct], [yP1, zf1 + ct]], x0 + 0.01, x1 - 0.01, 0.004, kC);
+        if (hi) {
+          // on the playfield (tilted with it): three pop bumpers, two flippers, the slingshots over
+          // them, the inlane guides, the top lanes and the plunger lane's wall
+          const nP = unit([0, -sl, 1]), L = yP1 - yf, kWhite = lin(0xf4f2ee);
+          const at = (x, y, up) => add([x, y, zPf(y)], scl(nP, up));
+          const along = (dx, dy) => unit([dx, dy, sl * dy]);
+          const plate = (id, x, y, ang, hl, hw, hh, k) => { const u = along(Math.cos(ang), Math.sin(ang)), v = cross(nP, u); m.as(id, 'plastic', () => K.rbox(m, at(x, y, hh - 0.003), u, hl, v, hw, nP, hh, 0.004, k), { joint: true }); };
+          const sx = (W - 0.1) / 0.6;
+          for (const [x, y, j] of [[-0.1 * sx, 0.62, 0], [0.1 * sx, 0.62, 1], [0, 0.75, 2]]) {
+            lathe('bumper.' + j, 'plastic', at(x, yf + L * y, -0.003), nP, [[0, 0.03], [0.03, 0.03]], 16, kWhite);
+            lathe('bumper.' + j + '.cap', 'plastic', at(x, yf + L * y, 0.024), nP, [[0, 0.042], [0.01, 0.042], [0.016, 0.028], [0.022, 0.004]], 16, j === 2 ? kG2 : kG);
+          }
+          for (const [d, j] of [[-1, 0], [1, 1]]) {
+            plate('flipper.' + j, d * 0.055 * sx + d * -0.0, yf + 0.13, d < 0 ? -0.45 : Math.PI + 0.45, 0.038, 0.009, 0.012, kWhite);
+            plate('sling.' + j, d * 0.17 * sx, yf + 0.25, d < 0 ? 1.2 : Math.PI - 1.2, 0.06, 0.008, 0.015, kG2);
+            rod('guide.' + j, 'chrome', at(d * 0.2 * sx, yf + 0.36, 0.005), at(d * 0.12 * sx, yf + 0.19, 0.005), 0.006, kSteel, { n: 6 });
+          }
+          for (let i = 0; i < 4; i++) { const x = (-0.12 + i * 0.08) * sx; rod('lane.' + i, 'chrome', at(x, yf + L * 0.86, 0.005), at(x, yf + L * 0.95, 0.005), 0.006, kSteel, { n: 6 }); }
+          rod('lane.plunger', 'chrome', at(x1 - 0.09, yf + 0.04, 0.006), at(x1 - 0.09, yf + 0.04 + L * 0.7, 0.006), 0.008, kSteel, { n: 6 });
+        }
         for (const [x, y, j] of [[x0 + 0.06, yf + 0.06, 0], [x1 - 0.06, yf + 0.06, 1], [x1 - 0.06, yc1 - 0.06, 2], [x0 + 0.06, yc1 - 0.06, 3]]) {
           box('leg.' + j, 'chrome', x - 0.022, x + 0.022, y - 0.022, y + 0.022, 0.04, zAt(y) + 0.01, N(0.004, 0), kSteel);
           box('leg.' + j + '.foot', 'chrome', x - 0.03, x + 0.03, y - 0.03, y + 0.03, 0, 0.044, N(0.006, 0), kSteel);
         }
-        const zTop = (y) => zf0 + ct - 0.05 + ((zf1 - zf0 + 0.05) * (y - yf)) / (yc1 - yf);
+        const zTop = zTop0;
         tslab('glass', 'glass', x0 + 0.04, x1 - 0.04, [0, yf + 0.06, zTop(yf + 0.06) + 0.002], [0, yc1 - 0.23, zTop(yc1 - 0.23) + 0.002], 0.006, kGlass, { sharp: true, solid: false });
         box('glass.lockdown', 'chrome', x0 + 0.02, x1 - 0.02, yf - 0.004, yf + 0.025, zTop(yf) - 0.012, zTop(yf) + 0.028, N(0.006, 0), kSteel);
-        box('backbox', 'plastic', x0 + 0.02, x1 - 0.02, yc1 - 0.22, yc1, zf1 + ct - 0.02, H, N(0.01, 0), kC);
+        box('backbox', 'plastic', x0 + 0.02, x1 - 0.02, yc1 - 0.22, yc1, zf1 + ct - 0.004, H, N(0.01, 0), kC);
         box('translite', 'screen', x0 + 0.05, x1 - 0.05, yc1 - 0.226, yc1 - 0.216, zf1 + ct + 0.2, H - 0.04, 0, kG, sharp);
         if (hi) box('translite.score', 'screen', x0 + 0.12, x1 - 0.12, yc1 - 0.226, yc1 - 0.216, zf1 + ct + 0.04, zf1 + ct + 0.17, 0, lin(0xff8a2a), sharp);
         rod('plunger', 'chrome', [x1 - 0.07, yf + 0.015, zf0 + 0.2], [x1 - 0.07, yf - N(0.07, 0.1), zf0 + 0.2], 0.008, kSteel, { n: N(8, 4) });

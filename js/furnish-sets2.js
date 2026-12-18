@@ -19,7 +19,7 @@
   const MK = { bulk: { w: [1.2, 2.0], d: [0.6, 0.75], h: [1.3, 1.5] }, produce: { w: [1.4, 2.4], d: [0.9, 1.1], h: [0.9, 1.0] }, fish: { w: [1.4, 2.4], d: [0.8, 1.0], h: [0.9, 1.0] } };
   F.family({
     id: 'market', name: 'Market stands', kind: 'display',
-    budget: (s) => ({ l0: { bulk: 9000, produce: 14000, fish: 9000 }[s.kind], l1: { bulk: 500, produce: 500, fish: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { bulk: 9000, produce: 16000, fish: 9000 }[s.kind], l1: { bulk: 500, produce: 500, fish: 400 }[s.kind] }),
     slots: { kind: Object.keys(MK) },
     dims: { w: (s) => MK[s.kind].w, d: (s) => MK[s.kind].d, h: (s) => MK[s.kind].h },
     rules: () => [],
@@ -282,7 +282,7 @@
         box('rim.b', 'hinoki', x0 - 0.01, x1 + 0.01, yb - wt - 0.01, yb + 0.01, H - 0.044, H, N(0.008, 0), kR);
         box('rim.l', 'hinoki', x0 - 0.01, x0 + wt + 0.01, yf + wt + 0.01, yb - wt - 0.01, H - 0.044, H - 0.001, N(0.008, 0), kR);
         box('rim.r', 'hinoki', x1 - wt - 0.01, x1 + 0.01, yf + wt + 0.01, yb - wt - 0.01, H - 0.044, H - 0.001, N(0.008, 0), kR);
-        box('tub.floor', tMat, x0 + wt - 0.004, x1 - wt + 0.004, yf + wt - 0.004, yb - wt + 0.004, 0, 0.03, 0, kT.map((v) => v * 0.9), sharp);
+        box('tub.floor', tMat, x0 + wt - 0.004, x1 - wt + 0.004, yf + wt - 0.004, yb - wt + 0.004, 0, 0.03, N(0.004, 0), kT.map((v) => v * 0.9));
         box('step', tMat, x0 + wt - 0.004, x1 - wt + 0.004, yf + wt - 0.004, yf + wt + 0.3, 0.026, 0.25, N(0.008, 0), kT.map((v) => v * 0.95));
         box('water', 'glass', x0 + wt - 0.002, x1 - wt + 0.002, yf + wt - 0.002, yb - wt + 0.002, 0.03, wz - 0.06, 0, lin(0x9ad0e0), pane);
         return { probes: [{ name: 'height', x: 0, y: yf + 0.05, range: AK.tub.h }], mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 } };
