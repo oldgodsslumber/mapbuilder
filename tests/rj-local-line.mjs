@@ -149,6 +149,39 @@ check('the 3D view builds the walkway', !!wk && wk.ts >= 1, wk);
 const lw = await clashAudit(page);
 check('nothing drawn passes through anything else at the walkway', clashOk(lw), clashBad(lw));
 
+// the footbridge (st.footbridge, kosenkyo) in place of the walkway: a deck over both tracks at the
+// end away from the building, high enough over the rails, a stair down each platform inside it,
+// clear of the building, the gates and the departure signals
+await W(() => MB.doc.transact('footbridge', () => MB.doc.update('rail.stations', 'st-a', { footbridge: true })));
+await sleep(1500);
+const fb = await W(() => {
+  const D = MB.doc, Rail = MB.rail, G = MB.geom, st = D.get('rail.stations', 'st-a'), L = Rail.stationLayout(st), F = L.footbridge;
+  if (!F) return { none: true, walkway: !!L.walkway };
+  const loopAt = Rail.loopOffset(L, F.s), across = F.deck.map((c) => (c[0] - L.x) * L.nx + (c[1] - L.y) * L.ny), lo = Math.min(...across), hi = Math.max(...across);
+  const inPlat = F.stairs.every((q) => L.platforms.some((pl) => q.poly.every((c) => G.pointInPoly(pl, c[0], c[1]) || G.nearestOnPoly([...pl, pl[0]], c[0], c[1]).d < 0.2)));
+  const bf = L.building.footprint, all = [F.deck, ...F.stairs.map((q) => q.poly)];
+  const bclear = all.every((pl) => pl.every((c) => !G.pointInPoly(bf, c[0], c[1])));
+  const gclear = L.gates.every((g) => all.every((pl) => !G.pointInPoly(pl, g.x, g.y)));
+  const sig = Rail.stationSignals(st).map((q) => Math.min(...all.map((pl) => (G.pointInPoly(pl, q.x, q.y) ? 0 : G.nearestOnPoly([...pl, pl[0]], q.x, q.y).d))));
+  return { walkway: !!L.walkway, end: F.end, bend: L.building.end, spans: lo < Math.min(0, loopAt) - 1 && hi > Math.max(0, loopAt) + 1, under: F.under, stairs: F.stairs.length, inPlat, bclear, gclear, sig: Math.min(...sig), drawn: (MB.view3d.transitStats || {}).footbridges || 0, x: L.x, y: L.y, t: [L.tx, L.ty], n: [L.nx, L.ny], a: F.a, o: F.stairs[0].o, foot: F.stairs[0].aFoot };
+});
+console.log('footbridge', JSON.stringify(fb));
+check('a footbridge takes the walkway\'s place: a deck over both tracks at the end away from the building, 5 m or more over the rails', !fb.none && !fb.walkway && fb.end === -fb.bend && fb.spans && fb.under >= 5, fb);
+check('a stair down each platform, inside it; clear of the building, the gates and the signals', fb.stairs === 2 && fb.inPlat && fb.bclear && fb.gclear && fb.sig > 0.5, fb);
+check('the 3D view builds the footbridge', fb.drawn >= 1, fb);
+{
+  // from the platform beyond the stair's foot, looking along it to the bridge
+  const back = fb.foot - Math.sign(fb.a) * 7, sx = fb.x + fb.t[0] * back + fb.n[0] * (fb.o - Math.sign(fb.o) * 1.2), sy = fb.y + fb.t[1] * back + fb.n[1] * (fb.o - Math.sign(fb.o) * 1.2);
+  await W(([x, y, h]) => MB.view3d.setCamera({ x, y, z: 3.2, yaw: h, pitch: 4, dist: 0.1 }), [sx, sy, (Math.atan2(fb.t[0] * Math.sign(fb.a), fb.t[1] * Math.sign(fb.a)) * 180) / Math.PI]);
+  await settle();
+  await shot('rj-line-footbridge.png');
+  await W(([x, y]) => MB.view3d.lookAt(x, y, 40, 60, -22), [fb.x + fb.t[0] * fb.a, fb.y + fb.t[1] * fb.a]);
+  await settle();
+  await shot('rj-line-footbridge-oblique.png');
+}
+const fa = await clashAudit(page);
+check('nothing drawn passes through anything else at the footbridge', clashOk(fa), clashBad(fa));
+
 const mig = await W(() => {
   const w = MB.doc.newWorld('old');
   w.version = 98;

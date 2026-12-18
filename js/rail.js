@@ -352,6 +352,10 @@
   };
   Rail.TRACK_SPACING = 3.8; // metres between two tracks' centres
   Rail.LOOP_TURNOUT = 30; // metres a passing loop takes to swing out to its track beside the main (stationLayout)
+  // a station's footbridge (st.footbridge, kosenkyo: the bigger country stations' way over): its
+  // deck's half width along the line, each stair's width and run, the clearance under the deck
+  // over the rails' tops (more under overhead wires)
+  Rail.FOOTBRIDGE = { deck: 1.2, stair: 1.5, run: 8.0, under: 5.3, underWired: 6.4 };
   Rail.WALK_RAMP = 3.8; // metres a passing loop's walkway ramp runs down from the platform's end (stationLayout)
   Rail.WALK_DECK = 1.2; // metres wide, its deck across the tracks
   // whether a second train waits on a station's passing loop (half of them, by the station's id)
@@ -486,7 +490,23 @@
     // each platform's end (Rail.WALK_RAMP long, from the platform's top to the rail's), then a deck
     // across both tracks, flush with the rails' tops (Rail.WALK_DECK wide), short of the
     // departure signals 6 m beyond the platforms
-    if (loop) {
+    // a footbridge (st.footbridge, kosenkyo) where a station has a platform each side: at the end
+    // away from the building, 3 m in from the platforms' ends, a covered deck across both tracks
+    // (Rail.FOOTBRIDGE.under over the rails' tops) on steel columns on the platforms, a covered
+    // stair down each platform's middle toward the platforms' middle. It takes the place of a
+    // passing loop's walkway.
+    const FB = Rail.FOOTBRIDGE;
+    if (st.footbridge && sides.length === 2 && !out.concourse && half > FB.run + 8) {
+      const en = -ends[0].end, ad = en * (half - 3), aT = ad - en * FB.deck, aF = aT - en * FB.run;
+      const o0 = -(offOf(-1) + 1.15), o1 = offOf(1) + 1.15;
+      out.footbridge = {
+        end: en, a: ad, s: s + ad, o0, o1, under: spec.overhead ? FB.underWired : FB.under,
+        deck: rect(ad - FB.deck, ad + FB.deck, o0, o1),
+        stairs: [1, -1].map((sg) => ({ side: sg, o: sg * offOf(sg), aTop: aT, aFoot: aF, top: W(aT, sg * offOf(sg)), bottom: W(aF, sg * offOf(sg)), width: FB.stair, poly: rect(Math.min(aT, aF), Math.max(aT, aF), sg * offOf(sg) - FB.stair / 2 - 0.15, sg * offOf(sg) + FB.stair / 2 + 0.15) })),
+        columns: [1, -1].flatMap((sg) => [ad - FB.deck + 0.1, ad + FB.deck - 0.1].flatMap((a) => [offOf(sg) - 1.0, offOf(sg) + 1.0].map((o) => ({ a, o: sg * o })))),
+      };
+      out.keepOut.push(rect(ad - FB.deck - 0.5, ad + FB.deck + 0.5, o0 - 0.5, o1 + 0.5));
+    } else if (loop) {
       const en = ends[0].end, r0 = half, r1 = half + Rail.WALK_RAMP, d1 = r1 + Rail.WALK_DECK;
       const back = (sg) => sg * (offOf(sg) + width / 2 - 0.1), inner = (sg) => sg * (offOf(sg) + width / 2 - 1.5);
       out.walkway = {
@@ -893,6 +913,7 @@
         ui.field('Kind', ui.select(st.kind, [['surface', 'Surface'], ['elevated', 'Elevated'], ['underground', 'Underground (with headhouse)']], (v) => upd({ kind: v }))),
         st.kind === 'surface' || !st.kind ? ui.check('Halt: a short platform and a shelter, no station building', !!st.halt, (on) => upd({ halt: on ? true : undefined }), 'station-halt') : null,
         st.kind === 'surface' || !st.kind ? ui.check('Passing loop: a second track and platform (single track)', !!st.loop, (on) => upd({ loop: on ? true : undefined }), 'station-loop') : null,
+        (st.kind === 'surface' || !st.kind) && !st.halt ? ui.check('Footbridge over the tracks (where there is a platform each side)', !!st.footbridge, (on) => upd({ footbridge: on ? true : undefined }), 'station-footbridge') : null,
         ui.readout('Line', line ? line.name : 'No line'),
         ui.actions([ui.deleteBtn()]),
         ui.note('Every station is exported as a point of interest. Drag it to slide it along the track.'),

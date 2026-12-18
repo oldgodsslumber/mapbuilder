@@ -860,14 +860,15 @@
     }
     // seats: a row of four moulded seats on a rail every 18 m, facing the track (a rural halt's: a
     // wooden bench, two planks on a pair of timber legs, every 12 m)
+    const clear = (u, r) => !o.skip || u < o.skip[0] - r || u > o.skip[1] + r; // (off a footbridge's stair and columns)
     if (o.rural) for (let u = -o.pl + 6; u < o.pl - 4; u += 12) {
-      if (u < u0 + 1 || u > u1 - 1) continue;
+      if (u < u0 + 1 || u > u1 - 1 || !clear(u, 1.1)) continue;
       const wd = lin(0x8a6a48), leg = lin(0x5a4430);
       for (const e of [-0.75, 0.75]) box(u + e, -0.7, 0.21, 0.04, 0.17, 0.21, 0.008, leg);
       for (const pv of [-0.6, -0.8]) box(u, pv, 0.44, 0.95, 0.085, 0.022, 0.006, wd);
     }
     if (!o.rural) for (let u = -o.pl + 9; u < o.pl - 5; u += 18) {
-      if (u < u0 + 1 || u > u1 - 1) continue;
+      if (u < u0 + 1 || u > u1 - 1 || !clear(u, 1.1)) continue;
       for (const e of [-0.8, 0.8]) box(u + e, -0.7, 0.22, 0.03, 0.03, 0.22, 0.008, steel);
       box(u, -0.7, 0.42, 1.0, 0.025, 0.025, 0.008, steel);
       for (let i = 0; i < 4; i++) {
@@ -879,7 +880,7 @@
     // the station's name boards, facing the track: two posts, the white board, the line's band, the name
     for (const s of [-0.42, 0.42]) {
       const u = o.pl * s;
-      if (u < u0 + 1 || u > u1 - 1) continue;
+      if (u < u0 + 1 || u > u1 - 1 || !clear(u, 1.0)) continue;
       for (const e of [-0.75, 0.75]) tube(m, F.P(u + e, -1.0, 0), F.P(u + e, -1.0, 2.55), 0.035, 8, steel);
       box(u, -0.98, 2.15, 0.85, 0.03, 0.36, 0.01, white);
       box(u, -0.945, 1.88, 0.83, 0.004, 0.06, 0, o.line);
@@ -902,7 +903,7 @@
       // (a rural platform's: a knee brace from the post up to the beam either side)
       if (o.rural) for (const s of [-1, 1]) tube(m, F.P(k, s * 0.1, 1.85), F.P(k, s * 0.75, 2.42), 0.03, 6, steel);
     }
-    for (let u = -o.ch + 2; u < o.ch - 1; u += 4) {
+    for (let u = (o.c0 != null ? o.c0 : -o.ch) + 2; u < (o.c1 != null ? o.c1 : o.ch) - 1; u += 4) {
       if (u < u0 || u > u1) continue;
       box(u, 0.2, 2.42, 0.62, 0.06, 0.03, 0.01, lin(0xd0d2d4));
       box(u, 0.2, 2.385, 0.58, 0.035, 0.008, 0, lin(0xfffff4));

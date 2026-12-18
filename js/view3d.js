@@ -2724,6 +2724,47 @@
     geo.box(cx, (top + zd - 0.02) / 2, -cy, la, (top - zd + 0.02) / 2, lc, ang, kd);
     for (const e of [-1, 1]) { const ex = cx + L.tx * e * (la - 0.06), ey = cy + L.ty * e * (la - 0.06); geo.box(ex, top + 0.003, -ey, 0.05, 0.004, lc - 0.05, ang, yel); }
   }
+  // a station's footbridge (Rail.stationLayout's footbridge, kosenkyo): a deck across both tracks
+  // (its floor F.under + 0.3 over the rails' tops), a pale steel panel along each side to waist
+  // height (open where a stair comes up), posts to a flat roof, closed ends; steel columns down to
+  // the platforms; down each platform a covered stair: treads on a stringer each side, a panel
+  // balustrade along each, a roof parallel over it on posts from the stringers
+  function stationFootbridge(geo, L, prof, zp) {
+    const F = L.footbridge, zr = profAt(prof, F.s).z + 0.27, zf = zr + F.under + 0.3, FB = Rail.FOOTBRIDGE;
+    const steel = col(0x5f6a70), panel = col(0xc4c9c4), floorK = col(0x8c8a84), roofK = col(0x56606a), treadK = col(0xa9a69e), ang = Math.atan2(-L.ty, L.tx);
+    const at = (a, o) => [L.x + L.tx * a + L.nx * o, L.y + L.ty * a + L.ny * o];
+    const box = (a, o, z0, z1, ha, ho, k) => { const q = at(a, o); geo.box(q[0], (z0 + z1) / 2, -q[1], ha, (z1 - z0) / 2, ho, ang, k); };
+    const P3 = (a, o, z) => { const q = at(a, o); return [q[0], q[1], z]; };
+    const ad = F.a, en = F.end, o0 = F.o0, o1 = F.o1, om = (o0 + o1) / 2, oh = (o1 - o0) / 2, hd = FB.deck, zR = zf + 2.45;
+    box(ad, om, zf - 0.3, zf, hd, oh, floorK); // the deck
+    box(ad, om, zR, zR + 0.14, hd + 0.25, oh + 0.25, roofK); // its roof
+    for (const e of [-1, 1]) {
+      const a = ad + e * (hd - 0.05), cuts = e === -en ? F.stairs.map((q) => [q.o - FB.stair / 2 - 0.1, q.o + FB.stair / 2 + 0.1]).sort((x, y) => x[0] - y[0]) : [];
+      let from = o0 + 0.06;
+      for (const [c0, c1] of [...cuts, [o1 - 0.06, o1]]) {
+        if (c0 - from > 0.1) {
+          box(a, (from + c0) / 2, zf, zf + 1.2, 0.04, (c0 - from) / 2, panel);
+          for (let o = from + 0.06; o <= c0 - 0.05; o += Math.max(0.5, (c0 - from - 0.12) / Math.max(1, Math.round((c0 - from) / 2)))) box(a, o, zf + 1.2, zR, 0.05, 0.05, steel);
+        }
+        from = c1;
+      }
+    }
+    for (const o of [o0 + 0.04, o1 - 0.04]) box(ad, o, zf, zR, hd, 0.04, panel); // the closed ends
+    for (const c of F.columns) box(c.a, c.o, zp - 0.02, zf - 0.3, 0.12, 0.12, steel);
+    for (const q of F.stairs) {
+      const rise = zf - zp, n = Math.max(8, Math.ceil(rise / 0.18)), run = FB.run, dir = en, hw = FB.stair / 2;
+      const aAt = (t) => q.aFoot + dir * run * t, zAt = (t) => zp + rise * t;
+      for (let i = 0; i < n; i++) box(aAt((i + 0.5) / n), q.o, zAt(i / n) - 0.04, zAt((i + 1) / n), run / n / 2 + 0.01, hw, treadK);
+      for (const sd of [-1, 1]) {
+        const o = q.o + sd * (hw + 0.04);
+        beam(geo, P3(q.aFoot, o, zp + 0.05), P3(q.aTop, o, zf - 0.1), 0.08, 0.36, steel); // the stringer
+        beam(geo, P3(q.aFoot, o, zp + 0.75), P3(q.aTop, o, zf + 0.6), 0.05, 1.0, panel); // the balustrade
+        // posts from the stringer up to the stair's roof, at the foot and a third and two thirds up
+        for (const t of [0.02, 1 / 3, 2 / 3]) { const op = q.o + sd * (hw + 0.14); box(aAt(t), op, zAt(t) + (t ? 0.2 : -0.02), zAt(t) + 2.45, 0.05, 0.05, steel); }
+      }
+      beam(geo, P3(q.aFoot - dir * 0.3, q.o, zp + 2.45 - (rise * 0.3) / run + 0.07), P3(q.aTop - dir * 0.25, q.o, zR + 0.06 - (rise * 0.25) / run), hw * 2 + 0.6, 0.12, roofK); // its roof, up to the deck's
+    }
+  }
   function haltShelter(geo, cx, cy, z, t, n) {
     const wood = col(0x6a5038), dark = col(0x4a3828), roofK = col(0x5e6b62), plank = col(0x8a6a48), ang = Math.atan2(-t[1], t[0]);
     const at = (a, o) => [cx + t[0] * a + n[0] * o, cy + t[1] * a + n[1] * o];
@@ -3711,17 +3752,24 @@
         // (a halt: no canopy, its timber shelter instead)
         if (halt) haltShelter(geo, cx + nx * sgn * 0.3, cy + ny * sgn * 0.3, near.z + 1.0, [p.tx, p.ty], [nx * sgn, ny * sgn]);
         const ch = halt ? 0 : Math.min(pl * 0.75, 22), posts = [];
-        if (!halt) {
-        geo.box(cx, near.z + 3.6, -cy, ch, 0.12, 2, ang, spec.canopy ? col(spec.canopy) : lineCol); // (a pack's own canopy colour: the rural line's painted steel)
+        // (a footbridge's stair and columns on this platform, Rail.stationLayout: the canopy stops
+        // short of them, and the close level keeps its seats and boards off them: skip [a0, a1])
+        const FBq = (Rail.stationLayout(st) || {}).footbridge, fq = FBq && FBq.stairs.find((q) => q.side === sgn);
+        const skip = fq ? [Math.min(fq.aTop, fq.aFoot, FBq.a - Rail.FOOTBRIDGE.deck) - 0.6, Math.max(fq.aTop, fq.aFoot, FBq.a + Rail.FOOTBRIDGE.deck) + 0.6] : null;
+        let c0 = -ch, c1 = ch;
+        if (skip && FBq.end < 0) c0 = Math.max(c0, skip[1]);
+        else if (skip) c1 = Math.min(c1, skip[0]);
+        if (!halt && c1 - c0 > 8) {
+        { const cm = (c0 + c1) / 2; geo.box(cx + p.tx * cm, near.z + 3.6, -(cy + p.ty * cm), (c1 - c0) / 2, 0.12, 2, ang, spec.canopy ? col(spec.canopy) : lineCol); } // (a pack's own canopy colour: the rural line's painted steel)
         // (the canopy's posts fold away near the camera: the close level's own stand there, close-props.js platform)
-        for (let k = -ch + 4; k <= ch - 4 + 0.01; k += Math.max(6, (2 * ch - 8) / Math.max(1, Math.round((2 * ch - 8) / 12)))) {
+        for (let k = c0 + 4; k <= c1 - 4 + 0.01; k += Math.max(6, (c1 - c0 - 8) / Math.max(1, Math.round((c1 - c0 - 8) / 12)))) {
           ageo.anchor = [cx + p.tx * k, -(cy + p.ty * k)];
           ageo.box(cx + p.tx * k, near.z + 2.3, -(cy + p.ty * k), 0.12, 1.3, 0.12, ang, steel);
           posts.push(k);
         }
         ageo.anchor = null;
         }
-        railPlatforms.push({ x: cx, y: cy, z: near.z + 1.0, t: [p.tx, p.ty], n: [-nx * sgn, -ny * sgn], pl, ch, posts, line: spec.canopy ? col(spec.canopy) : lineCol, jp: !!spec.sleepers, rural: !!spec.rural || halt, halt, name: st.name || '' });
+        railPlatforms.push({ x: cx, y: cy, z: near.z + 1.0, t: [p.tx, p.ty], n: [-nx * sgn, -ny * sgn], pl, ch, c0, c1, skip, posts, line: spec.canopy ? col(spec.canopy) : lineCol, jp: !!spec.sleepers, rural: !!spec.rural || halt, halt, name: st.name || '' });
         // a Japanese platform's yellow tactile strip along its edge
         if (spec.sleepers) { const ex = cx - nx * sgn * 1.15, ey = cy - ny * sgn * 1.15; geo.box(ex, near.z + 1.005, -ey, pl - 0.5, 0.01, 0.15, ang, col(0xe2b81f)); }
       }
@@ -3743,6 +3791,7 @@
         tstats.stationBuildings = (tstats.stationBuildings || 0) + 1;
       }
       if (L && L.walkway) { stationWalkway(geo, L, Tn.railProfile(seg), near.z + 1.0); tstats.walkways = (tstats.walkways || 0) + 1; }
+      if (L && L.footbridge) { stationFootbridge(geo, L, Tn.railProfile(seg), near.z + 1.0); tstats.footbridges = (tstats.footbridges || 0) + 1; }
       // a train standing at the platform
       const cs = carStyleAt(seg, p.x, p.y);
       if (cs) {

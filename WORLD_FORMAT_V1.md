@@ -347,6 +347,10 @@ along the segment, easing across over `turnout` metres at each end, with a secon
 It also has `resolved.walkway: { ramps: [poly, poly], deck: poly }`, the level walkway across to it at
 the building's end: a ramp down the back half of each platform's end, 1 m to the rails' tops over
 3.8 m, and a deck 1.2 m wide over both tracks, its top 1 cm under the rails' heads.
+A station with `footbridge` (and a platform each side) has `resolved.footbridge: { deck: poly,
+floorAboveRail, stairs: [{ top, bottom, width }] }` instead: a covered deck over both tracks at the
+end away from the building, its floor `floorAboveRail` metres over the rails' tops, and a stair down
+each platform's middle from `top` (at the deck's edge, at its floor) to `bottom` (on the platform).
 `rail.lineFences` `[{ rail, points, style, height }]` is the mesh fence a pack runs along both sides
 of its lines, open at crossings and stations. It is not in the top-level `fences`.
 
