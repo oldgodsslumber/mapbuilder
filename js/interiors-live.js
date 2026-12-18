@@ -87,6 +87,7 @@
   async function paintMaterials(plan) {
     const FM = MB.furnishMaterials, F = MB.furnish, ids = new Set();
     if (plan.floorMat) ids.add(plan.floorMat);
+    for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
     let t0 = performance.now();
     for (const k of new Set(plan.pieces.map((p) => JSON.stringify(p.spec)))) {
       for (const id of F.build(JSON.parse(k), 0).mesh.mats) ids.add(id);
@@ -178,6 +179,8 @@
   }
   IL.current = () => (cur ? { id: cur.id, recipe: cur.plan.room.recipe, room: cur.plan.room, pieces: cur.plan.pieces.length, doors: cur.grp.userData.doors.map((d) => +d.t.toFixed(2)), open: cur.open.slice() } : null);
   IL.plan = () => (cur ? cur.plan : null);
+  // the room's frame in map space ({o, u, n, z}: js/interiors.js I.toMap)
+  IL.frame = () => (cur ? cur.at.frame : null);
 
   // ---- doors -------------------------------------------------------------------------------------
   // each door's middle in map coordinates

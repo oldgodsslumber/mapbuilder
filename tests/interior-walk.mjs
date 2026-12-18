@@ -109,6 +109,37 @@ for (const kind of ['diner', 'konbini']) {
   await sleep(1500);
   const re = await W(() => MB.interiorsLive.current().doors);
   check(kind + ': E opens it again', re[0] > 0.95, re);
+  // the back room (when the building is deep enough for one): from the front room up to its door,
+  // E opens it (a plain door, never automatic), walk through into the kitchen or stock room
+  const back = await W(() => {
+    const p = MB.interiorsLive.plan(), fr = MB.interiorsLive.frame();
+    if (!p.rooms || p.rooms.length < 2) return null;
+    const i = p.doors.findIndex((d) => d.wall === 'inner' && d.kind !== 'restroom'), d = p.doors[i], w = p.walls[d.wi];
+    const m = (x, y) => MB.interiors.toMap(fr, x, y, 0);
+    return { i, kind: p.rooms[1].kind, before: m(d.x, w.y0 - 1.1), in: m(d.x, w.y1 + 1.2), yaw: Math.atan2(fr.n[0], fr.n[1]), y1: w.y1, fr };
+  });
+  if (back) {
+    await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [back.before[0], back.before[1], back.yaw]);
+    await sleep(1200);
+    const shut0 = (await W(() => MB.interiorsLive.current().doors))[back.i];
+    check(kind + ': the ' + back.kind + ' door is shut till you open it', shut0 < 0.05, shut0);
+    await page.keyboard.press('e');
+    await sleep(1500);
+    const op = (await W(() => MB.interiorsLive.current().doors))[back.i];
+    check(kind + ': E opens the ' + back.kind + ' door', op > 0.95, op);
+    await shot(`gfx-iw-${kind}-backdoor.png`);
+    await page.keyboard.down('w');
+    await sleep(2200);
+    await page.keyboard.up('w');
+    await sleep(300);
+    const me3 = await W(() => MB.walk.where()), f = back.fr;
+    const ry = (me3.x - f.o[0]) * f.n[0] + (me3.y - f.o[1]) * f.n[1];
+    check(kind + ': walked into the ' + back.kind, ry > back.y1 + 0.3, { y: +ry.toFixed(2), wall: back.y1 });
+    // (the shot from 1.2 m in, looking over the room)
+    await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.25); }, [back.in[0], back.in[1], back.yaw]);
+    await sleep(900);
+    await shot(`gfx-iw-${kind}-backroom.png`);
+  } else console.log(kind, 'no back room (the building is too shallow)');
   // away: the room goes, the painted one comes back
   await W(([x, y]) => MB.walk.goTo(x, y), [d.x + d.nx * 70, d.y + d.ny * 70]);
   let gone = false;
