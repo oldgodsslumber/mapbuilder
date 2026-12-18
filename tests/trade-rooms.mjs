@@ -1,16 +1,16 @@
-// A bank's banking hall (view3d roomUse 17: a walk-in bank's ground floor, a chain bank's too) is a
+// Rooms you walk into in the city's trades: bars, dry cleaners, coin laundries, and a bank's banking hall (view3d roomUse 17: a walk-in bank's ground floor, a chain bank's too) is a
 // room you can walk into (js/interiors.js RECIPES.bank): the teller line, and when the building is
 // deep enough the vault as its own small room behind thick walls, its door standing open in the
 // hall's back wall, the back office and a restroom beside it. Shots: gfx-bank-*.
 import { boot } from './harness.mjs';
-const t = await boot('bank-room');
+const t = await boot('trade-rooms');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const settle = async () => { for (let i = 0; i < 80; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; } await sleep(700); };
 await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
-const STREETS = [['northeast-colonial', 'commercial', 'medium'], ['northeast-colonial', 'commercial', 'high'], ['la-downtown', 'office', 'low'], ['rural-farmland', 'commercial', 'medium']];
+const STREETS = [['northeast-colonial', 'commercial', 'medium'], ['northeast-colonial', 'commercial', 'high'], ['la-downtown', 'office', 'low'], ['rural-farmland', 'commercial', 'medium'], ['nola-quarter', 'commercial', 'low'], ['la-flats', 'commercial', 'low'], ['chi-flats', 'commercial', 'low']];
 await W((STREETS) => {
   const w = MB.doc.newWorld('bank room'); w.meta.baseBiome = 'northeast-colonial'; MB.doc.load(w);
   const R = MB.roads;
@@ -47,6 +47,28 @@ check('no layout problems', rooms.every((g) => !g.probs.length), rooms.filter((g
 const vaults = rooms.filter((g) => g.vault);
 check('a deep bank has the vault as its own room, its door standing open in the wall', vaults.length >= 1 && vaults.every((g) => g.vaultDoor), { vaults: vaults.length, without: vaults.filter((g) => !g.vaultDoor).map((g) => g.type) });
 check('the vault holds safe deposit boxes and its shelving', vaults.every((g) => g.inVault.includes('deposit') && g.inVault.includes('shelf')), vaults.filter((g) => !(g.inVault.includes('deposit') && g.inVault.includes('shelf'))).map((g) => g.inVault));
+
+// the bars, dry cleaners and coin laundries (rooms 43 and 32) are rooms too
+const trades = await W(() => {
+  const I = MB.interiors, B = MB.buildings, out = { bar: [], cleaners: [], laundromat: [], other: [] };
+  for (const b of MB.doc.list('buildings')) {
+    const uses = MB.view3d.roomUses(b.id).map(Math.floor);
+    if (!uses.includes(43) && !uses.includes(32)) continue;
+    const wins = MB.view3d.buildingWins(b.id), type = B.type(b.buildingType) || {};
+    const at = wins && I.fromBuilding(b, wins, b.resolved.floorHeight || type.floorHeight || 3.6);
+    if (!at) continue;
+    const plan = I.plan(at.room), probs = I.problems(plan), k = at.room.recipe;
+    (out[k] || out.other).push({ type: b.buildingType, trade: b.resolved.trade || '', rooms: (plan.rooms || []).map((r) => r.kind), probs });
+  }
+  return out;
+});
+console.log('trades', JSON.stringify({ bar: trades.bar.length, cleaners: trades.cleaners.length, laundromat: trades.laundromat.length, other: trades.other.length }));
+check('bars in the city are the bar recipe', trades.bar.length >= 1, trades.bar.slice(0, 3));
+check('dry cleaners and coin laundries are their own recipes', trades.cleaners.length + trades.laundromat.length >= 1, { cleaners: trades.cleaners.length, laundromat: trades.laundromat.length });
+check('a laundry trade is the laundromat, never the cleaners', trades.cleaners.every((g) => !/laundr/.test(g.trade)), trades.cleaners.filter((g) => /laundr/.test(g.trade)));
+const tp = [...trades.bar, ...trades.cleaners, ...trades.laundromat].filter((g) => g.probs.length);
+check('the bars and cleaners lay out with no problems', tp.length === 0, tp.slice(0, 4));
+check('a deep bar has a cellar behind it', trades.bar.some((g) => g.rooms.includes('cellar')), trades.bar.map((g) => g.rooms).slice(0, 4));
 
 // walk in: from the street to the bank, into the hall behind the tellers facing the vault door,
 // then through it into the vault

@@ -95,9 +95,13 @@ interiors-live SRC, the checker).
 
 ## Phase B: the rooms
 
-Status (2026-12-18): B1–B3 built for the diner, cafe and konbini, as one accessible restroom each
-(the men's and women's pair, the konbini's staff restroom and the diner's pass window are still
-to come). interiors-check is clean at 200 rolls a recipe; room-sheet has a view in each back room.
+Status (2026-12-18): B1–B3 built for the diner, cafe and konbini, as one accessible restroom each.
+Later the same day: the bank (the vault as its own room behind thick walls, its door the vault door
+standing open in the hall's back wall; the back office; a staff restroom), the bar (the cellar; a
+men's and women's pair when the zone is wide, else one), the dry cleaner (the pressing room) and the
+coin laundry (no back zone). Not every place has a pair: only the bar asks for one
+(`out.restroom.pair`). The diner keeps its back line as it is (no pass window), and the konbini keeps
+its one customer restroom off the shop floor. interiors-check is clean at 200 rolls a recipe; room-sheet has a view in each back room.
 What changed from the sketch below:
 
 - `plan.walls` are boxes `{x0, y0, x1, y1, z0?, caps?}` (z0: a header, over the konbini's
