@@ -237,6 +237,83 @@
     for (const f of D.list(PATHS)) if (Pa.type(f).carves && G.boxOverlap(box, boxOf(f))) out.push(...blockOf(f));
     return out;
   });
+  // Houses along a stair lane (RURAL_JAPAN_PACKS_PLAN.md, port towns and onsen slopes): a stair
+  // lane with `houses: {use, density}` lays out lots down both sides of itself, each facing the
+  // steps (lot.front on the lane's edge; lot.lane {path, use, density}: buildings.js fills it as a
+  // zone of that use and density would, its pack the ground's, no driveway). They stand beyond the
+  // streets' lots (each street's corridor and the depth its zones take), clear of every other
+  // lot, path and blocker, 1.5 m back from each bend, and of each other at the bends; laid out
+  // again (zones.js lets them give way) whenever the lane, a street, a zone or another lot moves.
+  Pa.laneLots = function (f) {
+    const Z = MB.zones, R = MB.roads, P = MB.poly;
+    if (!f || !f.houses || !Pa.type(f).stairs || !f.points || f.points.length < 2) return [];
+    const use = f.houses.use || 'residential', density = f.houses.density || 'low';
+    const mp = f.points[Math.floor(f.points.length / 2)], biome = f.houses.biome || (MB.buildings ? MB.buildings.biomeAt(mp[0], mp[1]) : D.world.meta.baseBiome);
+    const sp = Z.spec(use, density, biome), width = U.clamp(sp.width, 7, 13), depth = U.clamp(sp.depth, 9, 16), off = Pa.width(f) / 2 + 0.6;
+    const deep = new Map();
+    for (const z of D.list(Z.ZONES)) deep.set(z.segment, Math.max(deep.get(z.segment) || 0, z.depth || 0));
+    const streets = D.list(R.SEGS).map((sg) => { const g = R.geo(sg), reach = R.dims(sg).total / 2 + 1 + (deep.has(sg.id) ? deep.get(sg.id) + 0.5 : 0); return { g, reach, bb: G.bbox(g.poly, reach) }; });
+    const fresh = [], out = [];
+    const block = (box) => {
+      const res = [];
+      for (const st of streets) if (G.boxOverlap(st.bb, box)) res.push(...P.buffer(st.g.poly, st.reach));
+      for (const l of D.list('lots')) if (!(l.lane && l.lane.path === f.id) && G.boxOverlap(G.bbox(l.polygon), box)) res.push({ polygon: l.polygon });
+      for (const q of fresh) if (G.boxOverlap(G.bbox(q), box)) res.push({ polygon: q });
+      for (const fn of Z.blockers) res.push(...fn(box));
+      return res;
+    };
+    for (let i = 0; i + 1 < f.points.length; i++) {
+      const a = f.points[i], b = f.points[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const s0 = 1.5, s1 = L - 1.5, n = Math.floor((s1 - s0) / width);
+      if (n < 1) continue;
+      const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], w = (s1 - s0) / n;
+      for (const side of [1, -1]) {
+        const nn = [-t[1] * side, t[0] * side], at = (sv, o) => [a[0] + t[0] * sv + nn[0] * o, a[1] + t[1] * sv + nn[1] * o];
+        for (let k = 0; k < n; k++) {
+          const sa = s0 + k * w, sb = sa + w, front = [at(sa, off), at(sb, off)];
+          const quad = [front[0], front[1], at(sb, off + depth), at(sa, off + depth)];
+          const blk = block(G.bbox(quad, 1));
+          const pieces = blk.length ? P.diff([{ polygon: quad }], blk, 4) : [{ polygon: quad }];
+          const probe = at((sa + sb) / 2, off + 1.5), piece = pieces.find((q) => G.pointInPoly(q.polygon, probe[0], probe[1]));
+          if (!piece || P.shapeArea(piece) < Math.max(50, w * depth * 0.55)) continue;
+          const polygon = P.round(piece.polygon);
+          let outline = 0;
+          for (let q = 0; q < polygon.length; q++) { const p0 = polygon[q], p1 = polygon[(q + 1) % polygon.length]; outline += Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); }
+          if ((4 * P.shapeArea(piece)) / (outline || 1) < ((2 * w * depth) / (w + depth)) * 0.6) continue;
+          fresh.push(polygon);
+          const lane = { path: f.id, use, density };
+          if (f.houses.biome) lane.biome = f.houses.biome;
+          out.push({ id: f.id + '-L' + i + (side > 0 ? 'a' : 'b') + k, polygon, front: P.round(front), frontageSegment: null, zone: null, lane });
+        }
+      }
+    }
+    return out;
+  };
+  // bring one lane's lots in line with what it lays out now (ids are stable: a lot that stays keeps its building)
+  Pa.syncLaneLots = function (id) {
+    const f = D.get(PATHS, id), want = Pa.laneLots(f), keep = new Set(), same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    for (const l of want) {
+      keep.add(l.id);
+      const cur = D.get('lots', l.id);
+      if (!cur) D.add('lots', l);
+      else if (!same(cur.polygon, l.polygon) || !same(cur.front, l.front) || !same(cur.lane, l.lane)) D.update('lots', l.id, { polygon: l.polygon, front: l.front, lane: l.lane });
+    }
+    for (const l of D.list('lots').slice()) if (l.lane && l.lane.path === id && !keep.has(l.id)) D.remove('lots', l.id);
+  };
+  D.on('precommit', (live) => {
+    const Z = MB.zones, R = MB.roads, ids = new Set();
+    let near = false;
+    for (const op of live) {
+      if (op.path === PATHS) ids.add(op.t === 'upd' ? op.id : op.obj.id);
+      else if (op.path === Z.ZONES || op.path === R.SEGS || op.path === R.NODES || op.path === 'biomeRegions') near = true;
+      else if (op.path === 'lots') { const l = op.t === 'upd' ? D.get('lots', op.id) : op.obj; if (l && !l.lane) near = true; }
+    }
+    if (near) for (const f of D.list(PATHS)) if (f.houses) ids.add(f.id);
+    for (const id of ids) {
+      const f = D.get(PATHS, id);
+      if ((f && f.houses) || D.list('lots').some((l) => l.lane && l.lane.path === id)) Pa.syncLaneLots(id);
+    }
+  });
   MB.zones.dirtyBoxFns.push((op) => {
     if (op.path !== PATHS) return null;
     const f = op.t === 'upd' ? D.get(PATHS, op.id) : op.obj;
@@ -307,6 +384,7 @@
         ui.field('Type', ui.select(one, [...(one ? [] : [['', 'Mixed']]), ...Pa.TYPES.map((t) => [t.id, t.name])], (v) => v && all('Change path type', { pathType: v, width: null }))),
         ui.field('Width (m)', ui.num(Pa.width(objs[0]), { min: 0.8, max: 12, step: 0.1 }, (v) => v && all('Change path width', { width: U.clamp(Math.round(v * 10) / 10, 0.8, 12) }))),
         ui.readout('Length', U.fmtLen(objs.reduce((a, f) => a + G.polyLen(f.points), 0))),
+        objs.every((f) => Pa.type(f).stairs) ? ui.check('Houses along it, facing the steps', objs.every((f) => f.houses), (on) => all(on ? 'Houses along the stair lane' : 'No houses along the stair lane', { houses: on ? { use: 'residential', density: 'low' } : undefined }), 'path-houses') : null,
         ui.actions([ui.deleteBtn()]),
         ui.note(objs.some((f) => Pa.type(f).carves) ? 'Paved paths are public ground: lots keep clear of them. Exported as pedestrian paths with type, width and surface.' : 'Trails cross lots without cutting them. Exported as pedestrian paths with type, width and surface.'),
       ];

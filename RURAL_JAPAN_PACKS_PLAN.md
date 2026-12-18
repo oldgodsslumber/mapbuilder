@@ -1141,8 +1141,15 @@ plan's **As built** section, and REGION_PACK_GUIDE.md section 9 notes for new sh
   lane's corners), its top at the ground's highest along its run plus 6 cm and its block running
   down into the bank, runs within 3 cm made one level landing, a darker nosing at each step, a
   steel handrail down the middle on posts every 2 m (`V3.stairsOf(f)` for the tests). Test
-  tests/rj-stairlane.mjs; shots `rj-stairlane*`. Not done: lots facing a stair lane as a street
-  (they only keep clear of it).
+  tests/rj-stairlane.mjs; shots `rj-stairlane*`. Lots facing a stair lane (2026-12-18, no save
+  version: an optional field): a stair lane's `houses: {use, density}` (the inspector's "Houses
+  along it, facing the steps") lays out lots down both sides of each leg (features.js
+  `Pa.laneLots`; the zone's lot width and depth for that use, clamped 7-13 by 9-16 m; 1.5 m back
+  from each bend; beyond each street's corridor and the depth its zones take; clear of every other
+  lot, path and blocker), `lot.front` on the lane's edge and `lot.lane {path, use, density}`;
+  buildings.js fills them as a zone of that use would (`B.laneZone`), with no driveway or garage
+  (buildings.js footprint, furniture.js dress); zones.js lets them give way and features.js lays
+  them out again after any street, zone or lot edit. Shots `rj-stairlane-houses*`.
 
 **Phase 5, Onsen Towns (save 97, 2026-12-17).** `rj-onsen`, filed Japan > Nationwide. Prefix
 `rjh-` (h for hot spring).

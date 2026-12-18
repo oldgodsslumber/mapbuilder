@@ -84,7 +84,7 @@
   };
   B.biomeIdOf = function (b, lot) {
     if (b && b.overrides && b.overrides.biome) return b.overrides.biome;
-    const zone = lot.zone && D.get(Z.ZONES, lot.zone);
+    const zone = (lot.zone && D.get(Z.ZONES, lot.zone)) || lot.lane;
     if (zone && zone.biome) return zone.biome;
     const c = P.centroid(lot.polygon);
     return B.biomeAt(c[0], c[1]);
@@ -113,9 +113,12 @@
     return byLot.get(lotId) || null;
   };
 
+  // A lot a stair lane lays out along itself (features.js Pa.laneLots: lot.lane {path, use,
+  // density, biome}) fills as a zone of that use would: this is the zone it stands for
+  B.laneZone = (lot) => (lot && lot.lane ? Object.assign({ id: 'lane-' + lot.lane.path }, lot.lane) : null);
   // The building type a zoned lot fills with, picked by the zone's use and density.
   B.typeFor = function (lot, seed) {
-    const zone = lot.zone && D.get(Z.ZONES, lot.zone);
+    const zone = (lot.zone && D.get(Z.ZONES, lot.zone)) || B.laneZone(lot);
     const types = D.list(TYPES);
     if (!zone) return types[0].id;
     // A fill may name a biome ("colonial houses, but only in Northeast Colonial"). Where the lot's biome has
@@ -962,7 +965,8 @@
     const v0 = lotExt.v0 + front, v1 = Math.min(lotExt.v1 - rear, v0 + maxD);
     // A driveway strip is kept clear down one side of the house when the lot is wide enough.
     // (a streetcar barn, type.carBarn, none: its tracks come in through the doors in its front)
-    let drive = yardy && !small && !type.carBarn ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
+    // (a lot on a stair lane, none: no car gets up the steps)
+    let drive = lot.lane ? 0 : yardy && !small && !type.carBarn ? Math.max(type.driveway || 0, 7.5) : type.driveway || 0;
     const fullW = lotExt.u1 - lotExt.u0 - 2 * side;
     if (drive && fullW - drive < 7) drive = fullW - 7 >= 2.5 ? fullW - 7 : 0;
     // a shopping centre's anchors: a plaza's grocery at one end, a mall's department stores at both
@@ -2333,7 +2337,7 @@
     if (b.footprint && b.footprint.length >= 3) {
       if (P.diff([{ polygon: resolved.footprint }], [{ polygon: lot.polygon }], 2).length) return 'outline-outside-lot';
     } else if (b.designId && P.diff([{ polygon: resolved.footprint }], [{ polygon: lot.polygon }], 2).length) return 'design-too-big';
-    if (lot.zone) return null;
+    if (lot.zone || lot.lane) return null;
     const box = G.bbox(resolved.footprint);
     for (const s of D.list(R.SEGS)) {
       const g = R.geo(s), half = R.dims(s).total / 2, gb = g.bbox;
@@ -2368,7 +2372,7 @@
   // so a landmark placed on open ground never ends up sticking out of its own lot; on a zoned lot
   // only the building turns. Generated buildings follow their lot and are left alone.
   const mid = (pts) => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
-  const ownLot = (b) => { const lot = D.get(LOTS, b.lot); return lot && !lot.zone && B.onLot(lot.id) === b ? lot : null; };
+  const ownLot = (b) => { const lot = D.get(LOTS, b.lot); return lot && !lot.zone && !lot.lane && B.onLot(lot.id) === b ? lot : null; };
   B.turn = function (list, deg) {
     const a = (deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
     const rot = (p, c) => [U.r2(c[0] + (p[0] - c[0]) * cs - (p[1] - c[1]) * sn), U.r2(c[1] + (p[0] - c[0]) * sn + (p[1] - c[1]) * cs)];
@@ -2503,11 +2507,11 @@
         const ty = B.type(b.buildingType);
         // and so does a farmland or shopping-centre lot that changed what it is (lot.land: farm,
         // plaza, mall, roadside stop, coast), and a centre's type on a lot that is no longer one
-        if (!b.manual && !b.designId && lot.zone && ty && (!!ty.bigLot !== !!lot.big || (lot.land && !B.fitsLand(ty, lot.land)) || (!lot.land && ty.spread))) {
+        if (!b.manual && !b.designId && (lot.zone || lot.lane) && ty && (!!ty.bigLot !== !!lot.big || (lot.land && !B.fitsLand(ty, lot.land)) || (!lot.land && ty.spread))) {
           const nt = B.typeFor(lot, b.seed);
           if (nt !== b.buildingType) D.update(BUILD, b.id, { buildingType: nt });
         }
-      } else if (lot.zone && !lot.keepEmpty) B.create(lot);
+      } else if ((lot.zone || lot.lane) && !lot.keepEmpty) B.create(lot);
     }
     for (const zid of zonesChanged) {
       for (const lot of Z.lotsOf(zid)) {
@@ -2525,7 +2529,7 @@
       for (const b of D.list(BUILD)) {
         const lot = D.get(LOTS, b.lot);
         if (lot && b.resolved && B.biomeIdOf(b, lot) !== b.resolved.biome) {
-          if (!b.manual && lot.zone) {
+          if (!b.manual && (lot.zone || lot.lane)) {
             const ty = B.typeFor(lot, b.seed);
             if (ty !== b.buildingType) D.update(BUILD, b.id, { buildingType: ty });
           }

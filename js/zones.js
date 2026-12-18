@@ -564,7 +564,8 @@
       if (seg) grow(G.bbox(R.geo(seg).poly, R.dims(seg).total / 2 + Z.reachOf(zone) + 20));
     }
     region = region || [0, 0, 0, 0];
-    const fixedLots = D.list(LOTS).filter((l) => !dirtyIds.has(l.zone) && !adriftIds.has(l.id) && G.boxOverlap(boxOfLot(l), region));
+    // (a stair lane's own lots, features.js, give way: it lays them out again after this, clear of the streets' lots)
+    const fixedLots = D.list(LOTS).filter((l) => !l.lane && !dirtyIds.has(l.zone) && !adriftIds.has(l.id) && G.boxOverlap(boxOfLot(l), region));
     const nearSegs = D.list(R.SEGS).filter((s) => G.boxOverlap(corridor(s).bbox, region));
     const fresh = []; // lots made in this pass: {polygon, bbox}
     // A lot is the same lot if it is still in the same place, whatever happened to the road

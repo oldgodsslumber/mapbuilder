@@ -82,7 +82,8 @@
     // the yard's own choices (yard.js): a side for the driveway, its width, or none at all
     const yard = b.yard || {}, forced = yard.drive === 'left' || yard.drive === 'right';
     const lowIsLeft = u[0] * v[1] - u[1] * v[0] > 0; // seen from the street, is the start of the frontage on the left?
-    const want = yard.drive === 'none' ? 0 : type.driveway || (forced || yard.driveWidth ? 3.5 : 0);
+    // (a house on a stair lane, lot.lane: none, no car gets up the steps; its front walk stays)
+    const want = yard.drive === 'none' || lot.lane ? 0 : type.driveway || (forced || yard.driveWidth ? 3.5 : 0);
     // A garage built with the house (buildings.js r.garage): the driveway runs up to its doors,
     // straight in front of an attached one, or down the side of the house to a detached one behind.
     const gar = b.resolved.garage;

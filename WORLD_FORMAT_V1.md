@@ -282,8 +282,10 @@ with `bearing` in degrees anticlockwise from east.
 ### footpaths[]
 
 The stored path plus `pathType`, `heights` (ground z per point) and
-`resolved: { type, name, width, surface, length }`. `type` is `trail`, `walkway` or
-`promenade`. The points are in `points` (older maps may use `path` or `polyline`).
+`resolved: { type, name, width, surface, length }`. `type` is `trail`, `walkway`,
+`promenade` or `stair-lane`. The points are in `points` (older maps may use `path` or `polyline`).
+A stair lane may carry `houses: { use, density }`: it lays out lots of its own down both sides
+(see `lots[].lane`).
 
 ### rail
 
@@ -388,6 +390,9 @@ each beam with a concourse under them. It has no `stationLayout` building.
 
 `{ id, polygon, front: [[x, y], [x, y]], frontageSegment, zone, name? }`. `front` is the edge
 that faces the street. `zone` is `null` for a lot drawn by hand.
+`lane` (optional, `{ path, use, density, biome? }`): a lot a stair lane with houses lays out along
+itself; `front` is then the edge on the lane, `frontageSegment` and `zone` are `null`, and its
+building is chosen as for a zone of that use and density (no driveway).
 `land` (optional) marks lots laid out for something bigger than one ordinary lot: in the
 northeast packs' low industrial zones `farm` (a farm of several ordinary lots' width, up to 180 m
 deep), `stop` (a roadside place: country store, delivery depot, last-stop gas) or `coast` (near
