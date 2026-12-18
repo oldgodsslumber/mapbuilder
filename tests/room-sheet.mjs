@@ -12,6 +12,7 @@ const recipe = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1]
 const { page, check, done } = await boot('room-sheet');
 const qs = new URLSearchParams({ room: recipe, n: opt('n', '2'), seed: opt('seed', '1'), W: opt('W', '8'), D: opt('D', '9'), H: opt('H', '3.2') });
 if (opt('door', '')) qs.set('door', opt('door', ''));
+if (opt('open', '')) qs.set('open', opt('open', ''));
 await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__sheetDone, { timeout: 180000 });
 const info = await page.evaluate(() => window.__sheetDone);

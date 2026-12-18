@@ -321,21 +321,15 @@
     return { px, size, rng, noise, fbm, set, get, buf };
   }
   FM.makeP = makeP;
-  // The material's colour and normal maps as canvases (cached). The normal map is the relief's
-  // Sobel slope, as view3d's sheetNormal.
   const cache = new Map();
-  FM.canvases = function (id) {
-    if (cache.has(id)) return cache.get(id);
+  // the two maps' pixels (RGBA bytes, px square): pure, so a worker can make them (js/furnish-worker.js)
+  FM.pixels = function (id) {
     const M = FM.lib[id], px = M.px;
     const seed = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
-    const toCanvas = (P, srgb) => {
-      const cv = document.createElement('canvas');
-      cv.width = cv.height = px;
-      const cx = cv.getContext('2d'), img = cx.createImageData(px, px);
-      for (let i = 0; i < px * px; i++) for (let c = 0; c < 3; c++) img.data[i * 4 + c] = Math.round(clamp(srgb ? Math.pow(P.buf[i * 3 + c], 1 / 2.2) : P.buf[i * 3 + c]) * 255);
-      for (let i = 0; i < px * px; i++) img.data[i * 4 + 3] = 255;
-      cx.putImageData(img, 0, 0);
-      return cv;
+    const bytes = (P, srgb) => {
+      const d = new Uint8ClampedArray(px * px * 4);
+      for (let i = 0; i < px * px; i++) { for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.round(clamp(srgb ? Math.pow(P.buf[i * 3 + c], 1 / 2.2) : P.buf[i * 3 + c]) * 255); d[i * 4 + 3] = 255; }
+      return d;
     };
     const Pc = makeP(px, M.size, seed);
     M.paint(Pc);
@@ -350,8 +344,21 @@
       const nx = (-dx * K) / 4, ny = (dy * K) / 4, l = Math.hypot(nx, ny, 1);
       N.set(x, y, [nx / l * 0.5 + 0.5, ny / l * 0.5 + 0.5, 1 / l * 0.5 + 0.5]);
     }
-    const out = { color: toCanvas(Pc, true), normal: toCanvas(N, false) };
-    cache.set(id, out);
-    return out;
+    return { px, color: bytes(Pc, true), normal: bytes(N, false) };
+  };
+  // The material's colour and normal maps as canvases (cached). The normal map is the relief's
+  // Sobel slope, as view3d's sheetNormal. FM.prime: the same from pixels made elsewhere.
+  const toCanvas = (px, d) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = px;
+    cv.getContext('2d').putImageData(new ImageData(d, px, px), 0, 0);
+    return cv;
+  };
+  FM.prime = (id, pix) => { if (!cache.has(id)) cache.set(id, { color: toCanvas(pix.px, pix.color), normal: toCanvas(pix.px, pix.normal) }); };
+  FM.has = (id) => cache.has(id);
+  FM.canvases = function (id) {
+    if (cache.has(id)) return cache.get(id);
+    FM.prime(id, FM.pixels(id));
+    return cache.get(id);
   };
 })();

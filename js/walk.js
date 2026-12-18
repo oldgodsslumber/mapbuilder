@@ -47,6 +47,63 @@
   const anim = { cur: null, prev: null, fade: 1, jump: null };
   let stander = null, waterList = null, docDirty = true;
   let index = null, indexSig = '', sigT = 0, rideVer = -1;
+  // A room walked into (js/interiors-live.js): its own triangles in an index apart (built at once,
+  // small), and carves: the door gaps in the city's walls, where their triangles are not bumped into.
+  // A carve: {cx, cy, ux, uy, hu, hd, z0, z1}: centre, the axis along the wall, half its width,
+  // half the depth through the wall, its heights.
+  let extra = null, carves = [];
+  W.setRoom = (tris, cv) => { extra = tris && tris.length ? indexOf(tris) : null; carves = cv || []; };
+  const idxs = () => (extra ? (index ? [index, extra] : [extra]) : index ? [index] : []);
+  const inCarve = (x, y, h) => {
+    for (const c of carves) {
+      if (h < c.z0 || h > c.z1) continue;
+      const dx = x - c.cx, dy = y - c.cy;
+      if (Math.abs(dx * c.ux + dy * c.uy) < c.hu && Math.abs(-dx * c.uy + dy * c.ux) < c.hd) return true;
+    }
+    return false;
+  };
+  // the parts of a segment (s -> e) outside every carve at height h: [[sx, sy, ex, ey], ...]
+  const carveSeg = (sx, sy, ex, ey, h) => {
+    let parts = [[0, 1]];
+    for (const c of carves) {
+      if (h < c.z0 || h > c.z1) continue;
+      // (the segment's stretch inside the carve's rectangle: Liang-Barsky on its two slabs)
+      let t0 = 0, t1 = 1;
+      for (const [ax, ay, half] of [[c.ux, c.uy, c.hu], [-c.uy, c.ux, c.hd]]) {
+        const p0 = (sx - c.cx) * ax + (sy - c.cy) * ay, dp = (ex - sx) * ax + (ey - sy) * ay;
+        if (Math.abs(dp) < 1e-12) { if (Math.abs(p0) >= half) { t0 = 1; t1 = 0; } continue; }
+        let a = (-half - p0) / dp, b = (half - p0) / dp;
+        if (a > b) [a, b] = [b, a];
+        t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+      }
+      if (t1 <= t0) continue;
+      const next = [];
+      for (const [a, b] of parts) {
+        if (t0 > a) next.push([a, Math.min(b, t0)]);
+        if (t1 < b) next.push([Math.max(a, t1), b]);
+      }
+      parts = next.filter(([a, b]) => b - a > 1e-6);
+    }
+    return parts.map(([a, b]) => [sx + (ex - sx) * a, sy + (ey - sy) * a, sx + (ex - sx) * b, sy + (ey - sy) * b]);
+  };
+  // an index of a few triangles (map x, y, h; 9 numbers each), as indexBuilder makes for the city
+  function indexOf(tris) {
+    const meta = [], grid = new Map();
+    for (let o = 0; o < tris.length; o += 9) {
+      const ax = tris[o], ay = tris[o + 1], ah = tris[o + 2], bx = tris[o + 3], by = tris[o + 4], bh = tris[o + 5], qx = tris[o + 6], qy = tris[o + 7], qh = tris[o + 8];
+      const ux = bx - ax, uy = by - ay, uh = bh - ah, wx = qx - ax, wy = qy - ay, wh = qh - ah;
+      const nx = uy * wh - uh * wy, ny = uh * wx - ux * wh, nh = ux * wy - uy * wx, nl = Math.hypot(nx, ny, nh) || 1;
+      const id = o / 9;
+      meta.push(Math.min(ah, bh, qh), Math.max(ah, bh, qh), Math.abs(nh / nl));
+      for (let gx = Math.floor(Math.min(ax, bx, qx) / CELL); gx <= Math.floor(Math.max(ax, bx, qx) / CELL); gx++) for (let gy = Math.floor(Math.min(ay, by, qy) / CELL); gy <= Math.floor(Math.max(ay, by, qy) / CELL); gy++) {
+        const k = gx * 73856093 ^ gy * 19349663;
+        let c = grid.get(k);
+        if (!c) grid.set(k, (c = []));
+        c.push(id);
+      }
+    }
+    return { cx: 0, cy: 0, tris: tris instanceof Float32Array ? tris : new Float32Array(tris), meta: new Float32Array(meta), grid, trees: new Float32Array(0), tgrid: new Map(), stamp: new Uint32Array(meta.length / 3), mark: 0 };
+  }
   const Rd = () => MB.ride; // riding a scooter (js/ride.js)
   const riding = () => !!(Rd() && Rd().riding());
   // what the walker bumps into: the 3D view's meshes, and scooters left standing (live copies)
@@ -353,24 +410,24 @@
     }
   }
   // triangle ids in the cells over a box, each once
-  function near(x0, y0, x1, y1, out) {
+  function near(x0, y0, x1, y1, out, ix = index) {
     out.length = 0;
-    if (!index) return out;
-    const m = ++index.mark;
+    if (!ix) return out;
+    const m = ++ix.mark;
     for (let gx = Math.floor(x0 / CELL); gx <= Math.floor(x1 / CELL); gx++) for (let gy = Math.floor(y0 / CELL); gy <= Math.floor(y1 / CELL); gy++) {
-      const c = index.grid.get(gx * 73856093 ^ gy * 19349663);
+      const c = ix.grid.get(gx * 73856093 ^ gy * 19349663);
       if (!c) continue;
-      for (const id of c) if (index.stamp[id] !== m) { index.stamp[id] = m; out.push(id); }
+      for (const id of c) if (ix.stamp[id] !== m) { ix.stamp[id] = m; out.push(id); }
     }
     return out;
   }
   const scratch = [];
   // the highest walkable triangle top under (x, y) that is no higher than maxH
   function topAt(x, y, maxH) {
-    if (!index) return null;
     let best = null;
-    const T = index.tris, M = index.meta;
-    for (const id of near(x, y, x, y, scratch)) {
+    for (const ix of idxs()) {
+    const T = ix.tris, M = ix.meta;
+    for (const id of near(x, y, x, y, scratch, ix)) {
       if (M[id * 3 + 2] < 0.72 || M[id * 3] > maxH) continue; // steeper than ~44 degrees (a windscreen, a roof) is not a floor
       const o = id * 9, ax = T[o], ay = T[o + 1], bx = T[o + 3], by = T[o + 4], cx = T[o + 6], cy = T[o + 7];
       const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
@@ -380,17 +437,19 @@
       const hh = l1 * T[o + 2] + l2 * T[o + 5] + l3 * T[o + 8];
       if (hh <= maxH && (best == null || hh > best)) best = hh;
     }
+    }
     return best;
   }
   // push a circle at (x, y) out of every wall slice at height hh and every trunk: [x, y, hit]
   const pushScratch = [];
   function pushOut(x, y, r, hs) {
     let hit = false;
-    if (!index) return [x, y, false];
-    const T = index.tris, M = index.meta;
+    if (!index && !extra) return [x, y, false];
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
-      for (const id of near(x - r - 0.1, y - r - 0.1, x + r + 0.1, y + r + 0.1, pushScratch)) {
+      for (const ix of idxs()) {
+      const T = ix.tris, M = ix.meta, cut = ix === index && carves.length;
+      for (const id of near(x - r - 0.1, y - r - 0.1, x + r + 0.1, y + r + 0.1, pushScratch, ix)) {
         if (M[id * 3 + 2] > 0.75) continue; // floors and flat roofs are stood on, not bumped into
         for (const hh of hs) {
           if (hh < M[id * 3] || hh > M[id * 3 + 1]) continue;
@@ -403,23 +462,28 @@
             pts.push(T[a] + (T[b] - T[a]) * u, T[a + 1] + (T[b + 1] - T[a + 1]) * u);
           }
           if (pts.length < 4) continue;
-          const sx = pts[0], sy = pts[1], ex = pts[2], ey = pts[3], dx = ex - sx, dy = ey - sy, ll = dx * dx + dy * dy;
-          const u = ll > 1e-12 ? U.clamp(((x - sx) * dx + (y - sy) * dy) / ll, 0, 1) : 0;
-          const px = sx + dx * u, py = sy + dy * u;
-          let nx = x - px, ny = y - py;
-          const d = Math.hypot(nx, ny);
-          if (d >= r) continue;
-          if (d < 1e-6) { nx = -dy; ny = dx; } // dead on the line: out along its normal
-          const nl = Math.hypot(nx, ny) || 1;
-          x = px + (nx / nl) * r;
-          y = py + (ny / nl) * r;
-          hit = moved = true;
-          break;
+          let pushed = false;
+          for (const [sx, sy, ex, ey] of cut ? carveSeg(pts[0], pts[1], pts[2], pts[3], hh) : [pts]) {
+            const dx = ex - sx, dy = ey - sy, ll = dx * dx + dy * dy;
+            const u = ll > 1e-12 ? U.clamp(((x - sx) * dx + (y - sy) * dy) / ll, 0, 1) : 0;
+            const px = sx + dx * u, py = sy + dy * u;
+            let nx = x - px, ny = y - py;
+            const d = Math.hypot(nx, ny);
+            if (d >= r) continue;
+            if (d < 1e-6) { nx = -dy; ny = dx; } // dead on the line: out along its normal
+            const nl = Math.hypot(nx, ny) || 1;
+            x = px + (nx / nl) * r;
+            y = py + (ny / nl) * r;
+            hit = moved = pushed = true;
+            break;
+          }
+          if (pushed) break;
         }
       }
+      }
       // trunks
-      const TR = index.trees;
-      for (let gx = Math.floor((x - r - 1) / CELL); gx <= Math.floor((x + r + 1) / CELL); gx++) for (let gy = Math.floor((y - r - 1) / CELL); gy <= Math.floor((y + r + 1) / CELL); gy++) {
+      const TR = index ? index.trees : new Float32Array(0);
+      if (index) for (let gx = Math.floor((x - r - 1) / CELL); gx <= Math.floor((x + r + 1) / CELL); gx++) for (let gy = Math.floor((y - r - 1) / CELL); gy <= Math.floor((y + r + 1) / CELL); gy++) {
         const c = index.tgrid.get(gx * 73856093 ^ gy * 19349663);
         if (c) for (const id of c) {
           const tx = TR[id * 3], ty = TR[id * 3 + 1], rr = TR[id * 3 + 2] + r, d = Math.hypot(x - tx, y - ty);
@@ -437,10 +501,11 @@
   // how far along a ray (map coords + height) until it meets a triangle (Moller-Trumbore)
   const rayScratch = [];
   function rayHit(ox, oy, oh, dx, dy, dh, len) {
-    if (!index) return len;
-    const ex = ox + dx * len, ey = oy + dy * len, T = index.tris;
+    const ex = ox + dx * len, ey = oy + dy * len;
     let best = len;
-    for (const id of near(Math.min(ox, ex), Math.min(oy, ey), Math.max(ox, ex), Math.max(oy, ey), rayScratch)) {
+    for (const ix of idxs()) {
+    const T = ix.tris, cut = ix === index && carves.length;
+    for (const id of near(Math.min(ox, ex), Math.min(oy, ey), Math.max(ox, ex), Math.max(oy, ey), rayScratch, ix)) {
       const o = id * 9;
       const e1x = T[o + 3] - T[o], e1y = T[o + 4] - T[o + 1], e1h = T[o + 5] - T[o + 2], e2x = T[o + 6] - T[o], e2y = T[o + 7] - T[o + 1], e2h = T[o + 8] - T[o + 2];
       const px = dy * e2h - dh * e2y, py = dh * e2x - dx * e2h, ph = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1h * ph;
@@ -450,7 +515,8 @@
       const qx = ty * e1h - th * e1y, qy = th * e1x - tx * e1h, qh = tx * e1y - ty * e1x, vv = (dx * qx + dy * qy + dh * qh) * inv;
       if (vv < 0 || u + vv > 1) continue;
       const t = (e2x * qx + e2y * qy + e2h * qh) * inv;
-      if (t > 0.05 && t < best) best = t;
+      if (t > 0.05 && t < best && !(cut && inCarve(ox + dx * t, oy + dy * t, oh + dh * t))) best = t;
+    }
     }
     return best;
   }
@@ -680,7 +746,13 @@
     // the first Esc frees the mouse (the browser does that); only a later one stops
     if (k === 'escape') { if (!locked && performance.now() - unlockedAt > 400) W.stop(); return; }
     if (k === 'v') return W.setView(set.view === 'first' ? 'third' : 'first');
-    if (k === 'e') { if (Rd()) Rd().use(); return; } // get on / off a scooter
+    if (k === 'e') {
+      // get on / off a scooter; else open or shut the nearest door of a room (js/interiors-live.js)
+      const IL = MB.interiorsLive;
+      if (Rd() && (Rd().prompt() || !IL || !IL.prompt())) Rd().use();
+      else if (IL) IL.use();
+      return;
+    }
     if (k === 'f') { if (Rd()) Rd().fold(); return; } // fold / unfold one
     if (riding() && (k === 'r' || k === ' ')) return; // (no new person, no jumping, while riding)
     if (k === 'r') return W.another();
@@ -951,7 +1023,7 @@
   // what E / F would do here (a scooter near), or why not
   let promptEl = null, promptText = null, wasRiding = false;
   function showPrompt() {
-    const t = Rd() ? Rd().prompt() : '';
+    const t = (Rd() ? Rd().prompt() : '') || (MB.interiorsLive ? MB.interiorsLive.prompt() : '');
     if (!promptEl || !promptEl.isConnected) { promptEl = host.renderer.domElement.parentElement && host.renderer.domElement.parentElement.querySelector('.walk-prompt'); promptText = null; }
     if (!promptEl || t === promptText) return;
     promptText = t;

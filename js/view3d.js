@@ -5437,7 +5437,8 @@
     }
     // an odd count puts the door in the middle bay. A shop rounds up where its glass still fits
     // (2.3 m a bay): rounding down left a small drive-through's front one bay, the door's, and no glass.
-    if (kind === 'shop' && o.door && n < 3 && inner / 3 >= 2.3) n = 3;
+    // A narrow shop (a konbini on a tight lot) still gets glass either side of its door down to 2 m bays.
+    if (kind === 'shop' && o.door && n < 3 && inner / 3 >= 2.0) n = 3;
     if (o.door && n > 1 && n % 2 === 0) n = kind === 'shop' && inner / (n + 1) >= 2.3 ? n + 1 : n - 1;
     const even = () => {
       const gap = inner / n;
@@ -7865,8 +7866,12 @@
           if (lowTop > 0) zc = part.base + f * fh + lowTop * 0.45;
           const pn = panesFor(sp, upStyle || wstyle);
           for (const d of plan.cols) {
-            if (ground && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
-            at(d, zc, ww, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [ww > 2.2 ? 2 : 1, 0, 1] : pn);
+            // (a ground-floor window narrowed to clear a door beside it, where at least 0.9 m is left:
+            // a narrow shop's double door no longer takes all its glass)
+            let w2 = ww;
+            if (ground) for (const q of keepOut) if (Math.abs(d - q[0]) < q[1] + w2 / 2) w2 = sp === WINDOWS.storefront ? Math.min(w2, 2 * (Math.abs(d - q[0]) - q[1])) : 0;
+            if (w2 < (w2 === ww ? 0 : 0.9)) continue;
+            at(d, zc, w2, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [w2 > 2.2 ? 2 : 1, 0, 1] : pn);
             if (ground && jpTradF && !type.hisashi) hisashi(d, ww + 0.4, zc + wh / 2 + 0.2);
           }
         }
@@ -18885,6 +18890,31 @@
   V3.look = look;
   let sun = null, hemi = null, skyMesh = null, post = null, heightTex = null;
   const U3 = { uSea: { value: 0 } }; // uniforms shared by the sky, the water, the ground and the lights
+  // Openings cut in the buildings (a room walked into, js/interiors-live.js): up to 8 boxes, each two
+  // vec4s in three's frame: (centre x, centre z, axis x, axis z) and (half width, half depth, y0, y1).
+  // Every building fragment inside one is not drawn, so the modelled room shows through.
+  U3.uCut = { value: new Float32Array(64) };
+  U3.uCutN = { value: 0 };
+  const CUT_DECL = `uniform vec4 uCut[16]; uniform int uCutN;
+    bool cutHere(vec3 p) {
+      for (int i = 0; i < 8; i++) {
+        if (i >= uCutN) break;
+        vec4 a = uCut[i * 2], b = uCut[i * 2 + 1];
+        vec2 d = p.xz - a.xy;
+        if (p.y > b.z && p.y < b.w && abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y) return true;
+      }
+      return false;
+    }`;
+  V3.setCuts = (list) => {
+    const a = U3.uCut.value;
+    a.fill(0);
+    const n = Math.min(8, (list || []).length);
+    for (let i = 0; i < n; i++) {
+      const c = list[i];
+      a.set([c.cx, -c.cy, c.ux, -c.uy, c.hu, c.hd, c.z0, c.z1], i * 8);
+    }
+    U3.uCutN.value = n;
+  };
   let shadeGroup = null;
   // The patch under a tree, soft-edged (a round fade, no rim) and neutral dark. With sun shadows on
   // (uShadows 1) it shrinks to the foot of the trunk, where grass really is shaded and worn; with
@@ -19360,6 +19390,9 @@
           diffuseColor.rgb = c;
         }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURF_NORMAL)
         .replace('#include <map_fragment>', sharpChunk('map_fragment', 'texture2D( map, vMapUv )', 'textureGrad( map, sharpUv( vMapUv ), dFdx( vMapUv ), dFdy( vMapUv ) )'));
+      sh.uniforms.uCut = U3.uCut;
+      sh.uniforms.uCutN = U3.uCutN;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CUT_DECL).replace('void main() {', 'void main() {\n  if (cutHere(vBW)) discard;');
     };
   }
   // one of three's shader chunks with a texture read swapped (buildingDetail's sharpUv); the chunk as
@@ -21711,5 +21744,32 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     },
     objectMat,
   });
-  V3.debug = () => ({ groups, scene, camera, renderer, buildingChunks, groundChunks, dirty });
+  V3.debug = () => ({ groups, scene, camera, renderer, buildingChunks, groundChunks, dirty, bldKeep });
+  // A room walked into (js/interiors-live.js). A building's windows as last drawn (each with the
+  // window objects its chunk's instances were made from), and hiding some of them: each window is
+  // two instances (frame, pane) in its chunk's order; a hidden one is scaled to nothing. Kept
+  // hidden through chunk rebuilds (looked for again each call of V3.hideWins).
+  V3.buildingWins = (id) => { const c = bldKeep.get(id); return c ? c.wins : []; };
+  V3.buildingWall = () => mats.building;
+  let hidWins = new Set();
+  let Z4 = null;
+  V3.hideWins = (wins) => {
+    hidWins = new Set(wins || []);
+    Z4 = Z4 || new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const ch of buildingChunks.values()) {
+      const inst = ch.windows;
+      if (!inst || !ch.wins) continue;
+      if (!inst.userData.kept) inst.userData.kept = new Map();
+      const kept = inst.userData.kept;
+      let touched = false;
+      ch.wins.forEach((w, i) => {
+        for (const k of [2 * i, 2 * i + 1]) {
+          if (k >= inst.count) continue;
+          if (hidWins.has(w) && !kept.has(k)) { const m = new THREE.Matrix4(); inst.getMatrixAt(k, m); kept.set(k, m); inst.setMatrixAt(k, Z4); touched = true; }
+          else if (!hidWins.has(w) && kept.has(k)) { inst.setMatrixAt(k, kept.get(k)); kept.delete(k); touched = true; }
+        }
+      });
+      if (touched) inst.instanceMatrix.needsUpdate = true;
+    }
+  };
 })();

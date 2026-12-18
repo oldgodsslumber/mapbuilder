@@ -326,12 +326,12 @@
     const groups = [];
     for (const id of order) {
       const start = o;
+      // (copied a number at a time: slicing each triangle out allocated four arrays per triangle)
+      const mp = m.pos, mn = m.nrm, mc = m.col, mu = m.uv;
       for (let t = 0; t < n; t++) {
         if (m.mats[t] !== id) continue;
-        pos.set(m.pos.slice(t * 9, t * 9 + 9), o * 9);
-        nrm.set(m.nrm.slice(t * 9, t * 9 + 9), o * 9);
-        col.set(m.col.slice(t * 9, t * 9 + 9), o * 9);
-        uv.set(m.uv.slice(t * 6, t * 6 + 6), o * 6);
+        for (let k = 0, a = t * 9, b = o * 9; k < 9; k++) { pos[b + k] = mp[a + k]; nrm[b + k] = mn[a + k]; col[b + k] = mc[a + k]; }
+        for (let k = 0, a = t * 6, b = o * 6; k < 6; k++) uv[b + k] = mu[a + k];
         o++;
       }
       groups.push([start, o - start, id]);

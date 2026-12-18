@@ -69,3 +69,26 @@ An interior designer for moving pieces and picking options. Upper floors stay pa
 ## First build
 
 Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, then step 4.
+
+## Status (2026-12-17)
+
+- Steps 1 and 2: done for the diner, cafe and konbini. `node tests/interiors-check.mjs` passes on
+  rooms 5-20 m wide and 6-18 m deep; `node tests/room-sheet.mjs <recipe>` makes review sheets
+  (`--open 1` shows the doors open).
+- Steps 3 and 4: done for those trades (js/interiors-live.js, tests/interior-walk.mjs).
+  - The room comes from the building's own door and ground-floor windows (I.fromBuilding): the
+    front, and the sides' glass; the back's windows stay painted.
+  - Built over frames while you are still 40 m off, the materials painted in a worker
+    (js/furnish-worker.js), then swapped in: no frame over about 70 ms.
+  - The building's walls are cut at the modelled openings (V3.setCuts, a discard in the building
+    shader), its painted windows hidden (V3.hideWins).
+  - Walk Around collides with the room (W.setRoom: an index of its own) and passes the city's wall
+    at the door (carves).
+  - Glass front doors open as you walk up; E opens and shuts the nearest door (a scooter's E comes
+    first when one is in reach).
+  - Six point lights stay in the scene and move to each room (adding a light recompiles every
+    material in the city).
+- Narrow shops now get glass either side of a double door (view3d.js: a window narrowed to clear
+  the door rather than dropped), so a konbini on a tight lot has its shop windows.
+- Next: step 5 (export and Godot), and more recipes (bar, pizzeria, takeout, ramen, izakaya, shop
+  shelves).

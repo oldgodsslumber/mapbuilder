@@ -29,7 +29,7 @@ for (const recipe of Object.keys(I.RECIPES)) {
   let bad = 0, pieces = 0;
   for (let i = 0; i < rolls; i++) {
     const r = ctx.MB.furnish.rng(i * 7919 + 13);
-    const W = +(5 + r() * 7).toFixed(2), D = +(6 + r() * 8).toFixed(2), H = +(3.0 + r() * 1.2).toFixed(2);
+    const W = +(5 + r() * 15).toFixed(2), D = +(6 + r() * 12).toFixed(2), H = +(3.0 + r() * 1.2).toFixed(2);
     const room = { recipe, seed: i + 1, W, D, H, door: { x: +(1.0 + r() * (W - 2.0)).toFixed(2), w: 1.0 } };
     let plan, probs;
     try { plan = I.plan(room); probs = I.problems(plan); } catch (e) { probs = ['threw ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')]; }
