@@ -29,8 +29,8 @@
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine'],
     },
     dims: {
-      length: (s) => (s.plan === 'U' || s.plan === 'island' ? [3.0, 4.8] : [1.8, 4.8]), // the main run, outside to outside (a U or an island keeps an aisle between its underbars)
-      side: (s) => (s.plan === 'straight' ? [1.2, 1.2] : s.plan === 'island' ? [3.0, 3.6] : [1.6, 2.8]), // each side run, outside to outside
+      length: (s) => (s.plan === 'island' ? [5.2, 6.4] : s.plan === 'U' ? [3.0, 4.8] : [1.8, 4.8]), // the main run, outside to outside (a U keeps an aisle between its underbars; an island its liquor display too, with an aisle round it)
+      side: (s) => (s.plan === 'straight' ? [1.2, 1.2] : s.plan === 'island' ? [4.4, 5.0] : s.plan === 'L' ? [1.6, 4.8] : [1.6, 2.8]), // each side run, outside to outside (an L's as long as its main run: one of them along the wall)
       topH: [1.04, 1.1],
       handles: (s) => (s.taps === 'tower' ? [2, 8.99] : [2, 2]),
     },
@@ -285,20 +285,23 @@
       m.as('drip', 'stainless', () => rbox(m, [cx, cy + 0.08, H + 0.0095], [1, 0, 0], span / 2 + 0.03, [0, 1, 0], 0.06, [0, 0, 1], 0.01, hi ? 0.003 : 0, kSteel), { joint: true });
     }
     const box3 = (a, b) => { if (b <= a) return null; const Bx = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }; for (let i = a; i < b; i += 3) { const q = [m.pos[i], -m.pos[i + 2], m.pos[i + 1]]; for (let j = 0; j < 3; j++) { Bx.min[j] = Math.min(Bx.min[j], q[j]); Bx.max[j] = Math.max(Bx.max[j], q[j]); } } return Bx; };
-    // (the rail its own low box; the armrest and the tap tower one over the top)
-    collide.push(box3(vRail, vTop), box3(vTop, m.pos.length));
+    // (the rail its own low box; the armrest and the tap tower one over the top; an L, a U or an
+    // island keeps its runs' own boxes only, which hold its rail and top: one box round it all would
+    // fill the bartenders' floor inside it)
+    if (s.plan === 'straight') collide.push(box3(vRail, vTop), box3(vTop, m.pos.length));
     probes.push({ name: 'bar top', x: (x0 + x1) / 2 + 0.31, y: y0 - ov / 2, range: [1.04, 1.1] });
     const P2 = (g, a, b) => add(add(g.o, scl(g.u, a)), scl(g.v, b));
     return {
       surfaces: surfaces.map((sf) => { const q0 = P2(sf.fr, sf.rect[0], sf.rect[1]), q1 = P2(sf.fr, sf.rect[2], sf.rect[3]); return { rect: [Math.min(q0[0], q1[0]), Math.min(q0[1], q1[1]), Math.max(q0[0], q1[0]), Math.max(q0[1], q1[1])], z: sf.z }; }),
-      collide: collide.filter(Boolean), probes, clearance: { front: 1.0, back: 0.9, side: 0.3 },
+      collide: collide.filter(Boolean), probes, clearance: { front: 1.0, back: 0.9, side: 0.3 }, hollow: s.plan !== 'straight',
     };
   }
 
   // ---- the back bar: against the wall behind the front bar, front toward -y. A base of cupboards
   // (or cooler doors) under a counter at 0.92 m; above it, by kind, a mirror wall with shelves, a
   // stepped liquor display, lit glass shelves, glass-door cabinets, the carved mirror (turned columns,
-  // arched mirrors, a cornice), or a wall of taps. Bottles from the shelving's stocker (liquor).
+  // arched mirrors, a cornice), or a wall of taps with a liquor shelf over it. Bottles from the
+  // shelving's stocker (liquor).
   const BB = { mirror: [2.1, 2.4], stepped: [1.6, 1.9], lit: [2.1, 2.4], cabinet: [2.1, 2.4], carved: [2.4, 3.2], taps: [2.0, 2.3] };
   F.family({
     id: 'backbar', name: 'Back bars', kind: 'backbar',
@@ -336,7 +339,7 @@
     },
     details(s) {
       const k = s.kind;
-      return ['base', 'kick', 'counter', 'back', s.base === 'doors' ? 'door' : 'cooler', k !== 'taps' && k !== 'cabinet' && 'shelf', k !== 'taps' && 'goods',
+      return ['base', 'kick', 'counter', 'back', s.base === 'doors' ? 'door' : 'cooler', k !== 'cabinet' && 'shelf', 'goods',
         (k === 'mirror' || k === 'carved') && 'mirror', k === 'carved' && 'column', k === 'carved' && 'arch', (k === 'mirror' || k === 'carved' || k === 'cabinet') && 'crown',
         k === 'stepped' && 'step', k === 'cabinet' && 'cabinet', k === 'cabinet' && 'cabinet.glass', k === 'taps' && 'tap', k === 'taps' && 'trough', s.light === 'led' && 'light'];
     },
@@ -497,8 +500,13 @@
       }
       box('trough', 'stainless', x0 + 0.08, x1 - 0.08, yb - 0.2, yb - 0.02, zc, zc + 0.03, 0.003, kSteel);
       if (hi) box('trough.grate', 'iron', x0 + 0.1, x1 - 0.1, yb - 0.18, yb - 0.04, zc + 0.03, zc + 0.034, 0, lin(0x6a6e72), sharp);
-      // a board over the taps (the beer list)
-      box('back.board', 'powder', x0 + 0.1, x1 - 0.1, yb - 0.03, yb - 0.02, zt + 0.25, H - 0.1, 0, lin(0x1e2420), sharp);
+      // a shelf of liquor over the taps (the bar's spirits, on show), and a board over that (the
+      // beer list) where the height leaves room
+      const zs = zt + 0.28, sw = 0.2;
+      box('shelf.taps', mat, x0 + 0.03, x1 - 0.03, yb - 0.02 - sw, yb - 0.02, zs - 0.022, zs, 0.002, kW, g([1, 0, 0]));
+      bottles('goods.taps', x0 + 0.06, x1 - 0.06, yb - 0.02 - sw + 0.01, yb - 0.03, zs, Math.min(0.34, H - 0.06 - zs));
+      shelves.push({ rect: [x0 + 0.08, yb - sw + 0.01, x1 - 0.08, yb - 0.04], z: zs });
+      if (H - 0.1 - (zs + 0.38) >= 0.15) box('back.board', 'powder', x0 + 0.1, x1 - 0.1, yb - 0.03, yb - 0.02, zs + 0.38, H - 0.1, 0, lin(0x1e2420), sharp);
     }
     probes.push({ name: 'height', x: x0 + 0.017, y: yb - 0.01, range: BB[s.kind] });
     return { probes, shelves, surfaces: [{ rect: [x0 + 0.05, yf, x1 - 0.05, yu - 0.03], z: zc }], clearance: { front: 0.9, back: 0, side: 0 } };

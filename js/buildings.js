@@ -909,6 +909,14 @@
     const sb = type.setbacks || { front: 0, side: 0, rear: 0 };
     const half = Object.assign({}, type, { setbacks: { front: sb.front / 2, side: sb.side / 2, rear: sb.rear / 2 } });
     const tight = Object.assign({}, type, { setbacks: { front: Math.min(1, sb.front), side: Math.min(0.5, sb.side), rear: Math.min(1, sb.rear) }, minWidth: 0, minDepth: 0, notch: 0, wings: 0, driveway: 0 });
+    // (a type on a parking lot of its own keeps room in front for it, furniture.js F.pad: 6 m or
+    // more, giving up its rear yard and depth first; up to 13 m if it can, room for a casino's
+    // pylon by the street)
+    if (type.parking === true && sb.front >= 7) {
+      const keep = (f, m) => Object.assign({}, f, { setbacks: Object.assign({}, f.setbacks, { front: Math.max(m, f.setbacks.front) }) }), big = Math.min(sb.front, 13);
+      const fp2 = footprintOnce(lot, keep(half, big), seed, 0, garage) || footprintOnce(lot, keep(tight, big), seed, 0, null) || footprintOnce(lot, keep(tight, 7), seed, 0, null);
+      if (fp2) return fp2;
+    }
     return footprintOnce(lot, half, seed, 0, garage) || footprintOnce(lot, tight, seed, 0, null);
   };
   function footprintOnce(lot, type, seed, extraSetback, garage) {

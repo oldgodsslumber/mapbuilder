@@ -1,7 +1,7 @@
 // Review shots for interiors (INTERIORS_PLAN.md step 2): furniture.html?room=... renders rooms rolled
 // from a recipe (js/interiors.js) from the door, overhead, the back corner and close at the counter,
 // into tests/out/room-<recipe>.png.
-//   node room-sheet.mjs diner --n 3 --W 8 --D 9 --H 3.2 --door 2 --seed 1
+//   node room-sheet.mjs diner --n 3 --W 8 --D 9 --H 3.2 --door 2 --seed 1 [--scheme L] [--look lodge] [--dim]
 import path from 'node:path';
 import fs from 'node:fs';
 import { boot, URL_, OUT } from './harness.mjs';
@@ -14,12 +14,13 @@ const qs = new URLSearchParams({ room: recipe, n: opt('n', '2'), seed: opt('seed
 if (opt('door', '')) qs.set('door', opt('door', ''));
 if (opt('open', '')) qs.set('open', opt('open', ''));
 if (opt('look', '')) qs.set('look', opt('look', ''));
+if (opt('scheme', '')) qs.set('scheme', opt('scheme', ''));
 if (args.includes('--dim')) qs.set('dim', '1');
 await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__sheetDone, { timeout: 180000 });
 const info = await page.evaluate(() => window.__sheetDone);
 const data = await page.evaluate(() => document.getElementById('sheet').toDataURL('image/png'));
-const file = path.join(OUT, `room-${recipe}${opt('look', '') ? '-' + opt('look', '') : ''}${args.includes('--dim') ? '-dim' : ''}.png`);
+const file = path.join(OUT, `room-${recipe}${opt('scheme', '') ? '-' + opt('scheme', '') : ''}${opt('look', '') ? '-' + opt('look', '') : ''}${args.includes('--dim') ? '-dim' : ''}.png`);
 fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
 check('the rooms rendered', info.rows > 0, { rows: info.rows, file: path.basename(file) });
 check('no layout problems', !info.problems.length, info.problems.slice(0, 5));

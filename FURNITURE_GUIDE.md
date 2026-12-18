@@ -289,9 +289,12 @@ As built (js/furnish-bars.js; it borrows `F.kitTools` and the shelving's stocker
 
 - **Slots:** plan (straight, L, U, island), front (panelled, tufted, tile, corrugated, log), top
   (wood, zinc, granite, marble), armrest (none, padded), rail (brass, steel), under (coolers,
-  stations), taps (none, tower), species. Dims: length (the main run, 1.8–4.8; a U or an island
-  3.0–4.8, so its underbars keep an aisle), side (each side run, 1.6–2.8; an island 3.0–3.6),
-  topH (1.04–1.10), handles (2–8 on a tower).
+  stations), taps (none, tower), species. Dims: length (the main run, 1.8–4.8; a U 3.0–4.8, so
+  its underbars keep an aisle; an island 5.2–6.4, its well holding a liquor display), side (each
+  side run: an L's 1.6–4.8, as long as its main run, a U's 1.6–2.8, an island's 4.4–5.0), topH
+  (1.04–1.10), handles (2–8 on a tower).
+- **Hollow:** an L, U or island returns `meta.hollow`. Its collision boxes are its runs' own,
+  holding the rail and top, not one box round its outline, so the staff's well inside is floor.
 - **Rules:** a log front has a wood top; a tin front has a wood or zinc top; a tufted front has a
   wood or stone top; a zinc top has no armrest.
 - **Styles:** tavern, pub, dive, saloon, supperclub, cantina, sports.
@@ -328,7 +331,7 @@ As built (js/furnish-bars.js; it borrows `F.kitTools` and the shelving's stocker
   with glass shelves; stepped is three steps of bottles and a top shelf on two posts; cabinet is
   glass-door cabinets on the counter; carved is turned columns on plinths, arched mirrors framed
   by a mitered molding, and a cornice with dentils; taps is a stainless band of faucets over a
-  drip trough, under a beer board. The bottom row of bottles stands on the counter. Shelves stop
+  drip trough, a shelf of liquor over the faucets, and a beer board above that where the height leaves room. The bottom row of bottles stands on the counter. Shelves stop
   at the mirror's face.
 - **Bottles** come from the shelving's stocker (liquor) until the alcohol family (8) brings the
   bottle library.

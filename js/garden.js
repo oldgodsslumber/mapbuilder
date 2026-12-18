@@ -919,10 +919,10 @@
       const kuraOdds = dsg && dsg.yardKura != null ? dsg.yardKura : type.kura;
       if (kuraOdds && back > 6 && (kuraOdds === true || kuraOdds >= 1 || MB.buildings.rng(b.seed, 'kura')() < kuraOdds)) {
         const w = 3.6, d = 4.2, h = 5.4, right = rng() < 0.5;
-        // (the back corners; a kura a design asks for tries further in and the middle too)
+        // (the back corners; a kura the type or design always wants tries further in and the middle too)
         const spots = [right, !right].map((r2) => [r2 ? yu1 - w / 2 - 0.2 : yu0 + w / 2 + 0.2, yv1 - d / 2 - 0.2]);
-        if (kuraOdds >= 1 && dsg) for (const sd of [1, -1]) for (const fv of [0.75, 0.35]) spots.push([sd > 0 ? be.u1 + 0.9 + w / 2 : be.u0 - 0.9 - w / 2, be.v0 + (be.v1 - be.v0) * fv]); // (beside the house)
-        if (kuraOdds >= 1 && dsg) for (const k2 of [2, 4]) spots.push([yu1 - w / 2 - 0.2 - k2, yv1 - d / 2 - 0.2], [yu0 + w / 2 + 0.2 + k2, yv1 - d / 2 - 0.2], [(yu0 + yu1) / 2 + (right ? k2 : -k2) - 3, yv1 - d / 2 - 0.2]);
+        if (kuraOdds >= 1) for (const sd of [1, -1]) for (const fv of [0.75, 0.35]) spots.push([sd > 0 ? be.u1 + 0.9 + w / 2 : be.u0 - 0.9 - w / 2, be.v0 + (be.v1 - be.v0) * fv]); // (beside the house)
+        if (kuraOdds >= 1) for (const k2 of [2, 4]) spots.push([yu1 - w / 2 - 0.2 - k2, yv1 - d / 2 - 0.2], [yu0 + w / 2 + 0.2 + k2, yv1 - d / 2 - 0.2], [(yu0 + yu1) / 2 + (right ? k2 : -k2) - 3, yv1 - d / 2 - 0.2]);
         for (const [su, sv] of spots) {
           if (sv - d / 2 < be.v1 + 1.6 && su + w / 2 > be.u0 - 0.5 && su - w / 2 < be.u1 + 0.5) continue; // (not into the house)
           const corners = [[su - w / 2, sv - d / 2], [su + w / 2, sv - d / 2], [su + w / 2, sv + d / 2], [su - w / 2, sv + d / 2]];

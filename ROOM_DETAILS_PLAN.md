@@ -165,6 +165,31 @@ Tabletop:
    - every region look shows its own pieces;
    - nothing clips; the catalog checker passes every new family.
 
+## Layout schemes (js/interiors.js `I.SCHEMES`, 2026-12-18)
+
+A trade can lay its front room out in several ways. Each scheme is tried on its own Layout, and,
+in a small venue, with a restroom in either back corner or none. Each candidate gets a score:
+- seats laid out;
+- minus pieces lost to the restroom;
+- plus a bonus for having a restroom;
+- minus a little per bare wall;
+- for a bar, a penalty when it's seated under 3.2 sq m a seat (4.5 in a small one).
+
+A candidate with problems is out, and so is one that lost a key piece (the bar, the back bar, a
+counter, the back line). One of the near-best is kept, chosen by the room's seed.
+
+- **bar**
+  - `side`: the bar along a side wall, the back bar behind it;
+  - `back`: the bar across the room, the back bar on the back wall;
+  - `L`: a corner L, its long run along a side wall;
+  - `island`: a free-standing bar of 5.2–6.4 × 4.4–5.0 m in rooms of 10 × 9.5 m and up, with stools all round but at its hatch; two stepped back bars stand back to back in its well, as the liquor display.
+- **cafe**
+  - `counter`: the original layout;
+  - `window`: adds a drink ledge along the front glass;
+  - `side`: the back line and counter along a side wall.
+- **Every bar has liquor on show.** `MUST.bar` asks for the bar and a back bar. A tap-wall back bar also carries a liquor shelf over its taps.
+- **Sparse is fine.** A cafe may seat few; that's allowed.
+
 ## Order
 
 1. Register the four new families, write this plan.

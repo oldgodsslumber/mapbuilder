@@ -102,6 +102,22 @@ men's and women's pair when the zone is wide, else one), the dry cleaner (the pr
 coin laundry (no back zone). Not every place has a pair: only the bar asks for one
 (`out.restroom.pair`). The diner keeps its back line as it is (no pass window), and the konbini keeps
 its one customer restroom off the shop floor. interiors-check is clean at 200 rolls a recipe; room-sheet has a view in each back room.
+
+Update (2026-12-18, later): restrooms cut to a person's size, by region.
+
+- **America.** A restroom is 1.7 × 2.2 m off the partition (`REST_W`, `REST_D`). A deeper zone keeps a closed
+  chase behind it, a doorless and unlit room of kind `chase` for the pipes. A small bar, diner or cafe
+  with no back zone gets a 1.6 × 1.9 m restroom carved out of a back corner of its front room
+  (`corner`, `WC_W`, `WC_D`). A compact restroom has no urinal, and its lavatory sits on the wall
+  away from the door's swing.
+- **Japan** (`room.region 'jp'`). A toilet room is 1.05 × 1.45 m (`JP_WC`), with a 0.7 m door and a
+  washlet on a tank toilet, whose hand basin serves as the sink. There is no men's and women's pair.
+- **How often.** An American bar or diner always has a restroom, and a small cafe about half the time.
+  A small Japanese place (under 60 sq m) has one about half the time (`wantsWC`); its customers go
+  to the station's or the konbini's. When a back zone has no restroom, the back room takes the
+  zone's whole width.
+- tests/room-schemes.mjs checks the rates, the sizes and the washlets.
+
 What changed from the sketch below:
 
 - `plan.walls` are boxes `{x0, y0, x1, y1, z0?, caps?}` (z0: a header, over the konbini's

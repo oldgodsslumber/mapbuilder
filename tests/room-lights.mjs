@@ -8,18 +8,20 @@ const t = await boot('room-lights');
 const { page, check } = t;
 await page.goto(URL_ + 'furniture.html', { waitUntil: 'load' });
 await page.waitForFunction(() => window.MB && MB.interiors && MB.interiors.plan && MB.interiors.LOOKS, { timeout: 60000 });
-const SIZES = { diner: [[8, 9], [12, 16]], cafe: [[7, 9], [11, 15]], konbini: [[9, 11], [13, 16]], bank: [[8, 10], [14, 18]], bar: [[8, 11], [13, 17]], cleaners: [[6, 8], [10, 13]], laundromat: [[7, 10], [11, 15]] };
+// (a small property of each trade too, under a low 2.8 m ceiling)
+const SIZES = { diner: [[6, 7], [8, 9], [12, 16]], cafe: [[5, 6], [7, 9], [11, 15]], konbini: [[5, 6], [9, 11], [13, 16]], bank: [[6, 7], [8, 10], [14, 18]], bar: [[6, 6], [8, 11], [13, 17]], cleaners: [[4.5, 6], [6, 8], [10, 13]], laundromat: [[5, 7], [7, 10], [11, 15]] };
 const res = await page.evaluate((SIZES) => {
   const I = MB.interiors, out = [];
   for (const look of I.LOOKS) for (const [recipe, sizes] of Object.entries(SIZES)) for (const [W, D] of sizes) for (let seed = 1; seed <= 2; seed++) {
     const region = /^(jp|okinawa|onsen)/.test(look) ? 'jp' : 'us';
-    const plan = I.plan({ recipe, seed: seed + look.length * 7, W, D, H: 3.3, region, look, door: { x: W * (seed % 2 ? 0.3 : 0.7), w: 1.0 } });
+    const plan = I.plan({ recipe, seed: seed + look.length * 7, W, D, H: W * D < 45 ? 2.8 : 3.3, region, look, door: { x: W * (seed % 2 ? 0.3 : 0.7), w: 1.0 } });
     const sh = I.shell(plan);
     const fixtures = plan.pieces.filter((p) => p.family === 'light');
     const panels = !!(sh.parts.panel && sh.parts.panel.pos && sh.parts.panel.pos.length);
     // (the walkable floor, each spot in its room, against the lights hung in that room)
     const g = I.grid(plan, 0.25), dark = [];
     plan.rooms.forEach((rm, zi) => {
+      if (rm.kind === 'chase') return; // (closed, doorless: the pipes', nobody's)
       const [x0, y0, x1, y1] = rm.rect, L = sh.lights.filter((l) => (l.zone || 0) === zi);
       for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
         if (!g.free[j * g.nx + i]) continue;

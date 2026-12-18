@@ -9250,29 +9250,33 @@
     // a sidewalk shed (green plywood on steel posts, lit underneath) along some of Manhattan's
     // apartment walls: the deck from the wall to short of the kerb, posts on its outer edge
     if (shedOn(b, r) && F.len > 6 && !(escOut && escOut.b === b)) {
-      const depth = Math.min(2.2, Math.min(kerbAt(0.3), kerbAt(F.len - 0.3)) - 0.95); // (the posts clear of the meters and hydrants at the kerb)
-      let n = Math.max(2, Math.round((F.len - 0.6) / 2.4) + 1), posts = [];
-      // (never through a street tree's crown: none in front of this wall)
-      const treeIn = (TG && TG.forSeg ? TG.forSeg(seg) : []).some((o) => { const u = (o.x - F.p[0]) * F.tx + (o.y - F.p[1]) * F.ty, d = (o.x - F.p[0]) * F.nx + (o.y - F.p[1]) * F.ny; return u > -3 && u < F.len + 3 && d > -0.5 && d < depth + 3.5; });
-      if (treeIn) posts.length = 0, n = 0;
+      // (never through a street tree's crown: the shed runs along the longest stretch of the wall
+      // clear of the trees in front of it, 6 m or more, else there is none)
+      const dGuess = Math.min(2.2, Math.min(kerbAt(0.3), kerbAt(F.len - 0.3)) - 0.95);
+      const cuts = (TG && TG.forSeg ? TG.forSeg(seg) : []).map((o) => [(o.x - F.p[0]) * F.tx + (o.y - F.p[1]) * F.ty, (o.x - F.p[0]) * F.nx + (o.y - F.p[1]) * F.ny]).filter(([u, d]) => u > -3 && u < F.len + 3 && d > -0.5 && d < dGuess + 3.5).map(([u]) => [u - 3, u + 3]).sort((a, c) => a[0] - c[0]);
+      let su0 = 0, su1 = 0, at = 0;
+      for (const [c0, c1] of cuts.concat([[F.len, F.len]])) { if (Math.min(c0, F.len) - at > su1 - su0) (su0 = at), (su1 = Math.min(c0, F.len)); at = Math.max(at, c1); }
+      const sl = su1 - su0;
+      const depth = sl >= 6 ? Math.min(2.2, Math.min(kerbAt(su0 + 0.3), kerbAt(su1 - 0.3)) - 0.95) : 0; // (the posts clear of the meters and hydrants at the kerb)
+      let n = Math.max(2, Math.round((sl - 0.6) / 2.4) + 1), posts = [];
       for (let i = 0; i < n && depth > 1.2; i++) {
-        let u = 0.3 + ((F.len - 0.6) * i) / (n - 1), got = null;
+        let u = su0 + 0.3 + ((sl - 0.6) * i) / (n - 1), got = null;
         for (const du of [0, 0.35, -0.35, 0.7, -0.7]) {
-          const c = F.at(U.clamp(u + du, 0.2, F.len - 0.2), depth);
-          if (!fixed.some((o) => Math.hypot(o.x - c[0], o.y - c[1]) < 0.8) && !props.some((o) => Math.hypot(o.x - c[0], o.y - c[1]) < (o.r || 0.3) + 0.25)) { got = U.clamp(u + du, 0.2, F.len - 0.2); break; }
+          const c = F.at(U.clamp(u + du, su0 + 0.2, su1 - 0.2), depth);
+          if (!fixed.some((o) => Math.hypot(o.x - c[0], o.y - c[1]) < 0.8) && !props.some((o) => Math.hypot(o.x - c[0], o.y - c[1]) < (o.r || 0.3) + 0.25)) { got = U.clamp(u + du, su0 + 0.2, su1 - 0.2); break; }
         }
         if (got == null) { posts.length = 0; break; }
         posts.push(got);
       }
       if (posts.length >= 2) {
-        const c0 = F.at(0, 0), z = walkTop(F.at(F.len / 2, depth / 2)), fg = foldGeo(geo, F.at(F.len / 2, 0)[0], F.at(F.len / 2, 0)[1]), green = col(0x2e5a3a);
+        const c0 = F.at(su0, 0), sm = (su0 + su1) / 2, z = walkTop(F.at(sm, depth / 2)), fg = foldGeo(geo, F.at(sm, 0)[0], F.at(sm, 0)[1]), green = col(0x2e5a3a);
         const hd = Math.max(3.05, z0 + (fh || 3) + 0.05 - z); // (over the shops' name boards)
-        frameBox(fg, F)(F.len / 2, depth / 2, z + hd, F.len / 2 - 0.1, 0.1, depth / 2, green); // the deck
-        frameBox(fg, F)(F.len / 2, depth - 0.02, z + hd + 0.55, F.len / 2 - 0.1, 0.45, 0.02, green); // the parapet
+        frameBox(fg, F)(sm, depth / 2, z + hd, sl / 2 - 0.1, 0.1, depth / 2, green); // the deck
+        frameBox(fg, F)(sm, depth - 0.02, z + hd + 0.55, sl / 2 - 0.1, 0.45, 0.02, green); // the parapet
         for (const u of posts) frameBox(fg, F)(u, depth - 0.08, z + hd / 2 - 0.05, 0.05, hd / 2 - 0.05, 0.05, green);
         for (const u of posts) { const c = F.at(u, depth - 0.08); placed.push([c[0], c[1], 0.3]); }
         shaded = true;
-        cityRec({ k: 'shed', x: c0[0], y: c0[1], z, t: [F.tx, F.ty], n: [F.nx, F.ny], len: F.len, depth, posts, hd });
+        cityRec({ k: 'shed', x: c0[0], y: c0[1], z, t: [F.tx, F.ty], n: [F.nx, F.ny], len: sl, depth, posts, hd });
       }
     }
     // Manhattan's prewar apartment houses and hotels: a doorman's canopy from the door out to the
