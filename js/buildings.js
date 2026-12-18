@@ -1764,6 +1764,13 @@
     tattoo: [['#1a1c22', '#e8dcc0', '#8a2a20'], ['#1a1c22', '#c8302a', '#1a1c22']],
     surplus: [['#4a5a3a', '#e8dcc0', '#4a5a3a'], ['#e8dcc0', '#3a4a2a', '#3a4a2a']],
     dive: [['#1a7ab0', '#f4f2ea', '#f0c020'], ['#f4f2ea', '#1a7ab0', '#1a7ab0']],
+    // trades added for the interiors (FURNITURE_GUIDE.md 14.2): the pub, the jazz club, the juice bar,
+    // the laundromat and coin laundry, the bowling box
+    pub: [['#1f3a2a', '#c9a24a', '#1f3a2a'], ['#3a1f1a', '#e8dcc0', '#3a1f1a'], ['#1a1c22', '#c9a24a', '#2f4a3a']],
+    jazz: [['#1a1c22', '#e3a91c', '#6a3a8a'], ['#2a1f3a', '#f4f2ea', '#2a1f3a']],
+    juice: [['#f0c020', '#2f8a4a', '#2f8a4a'], ['#f4f2ea', '#e06a1f', '#e06a1f'], ['#2f8a4a', '#f4f2ea', '#f0c020']],
+    laundry: [['#2f6db3', '#f4f2ea', '#2f6db3'], ['#f4f2ea', '#24407a', '#1f8a8a']],
+    bowling: [['#c8302a', '#f4f2ea', '#c8302a'], ['#2a2c30', '#f0c020', '#2f6db3']],
   };
   // A shop's name on its board (US_PACK_DETAIL_AUDIT.md shared 2): the trade's own word, often under
   // a made-up owner's name or a plain word before it; never a real business. The same every time for
@@ -1776,7 +1783,7 @@
     cleaners: ['CLEANERS', 'DRY CLEANING', 'LAUNDROMAT'], nails: ['NAILS', 'NAIL SPA'], takeout: ['DELI & GROCERY', 'TAKE OUT', 'CHINESE FOOD', 'GRILL', 'BAGELS', 'BAKERY'],
     phones: ['WIRELESS', 'PHONES & REPAIR'], tax: ['TAX SERVICE', 'INSURANCE'], liquor: ['LIQUORS', 'WINE & SPIRITS'], cards: ['CARDS & GIFTS', 'PARTY'], mattress: ['MATTRESS'],
     diner: ['DINER'], bar: ['BAR', 'TAVERN'], tattoo: ['TATTOO'], surplus: ['SURPLUS'], dive: ['DIVE SHOP'], pharmacy: ['PHARMACY', 'DRUGS'], florist: ['FLOWERS', 'FLORIST'],
-    eatery: ['CAFE', 'RESTAURANT', 'KITCHEN', 'BISTRO', 'GRILL', 'TRATTORIA', 'COFFEE'], hardware: ['HARDWARE'], shoes: ['SHOES', 'SHOE REPAIR'], jewelry: ['JEWELERS'], optician: ['OPTICAL'], laundry: ['LAUNDROMAT'], bakery: ['BAKERY'], deli: ['DELI'],
+    eatery: ['CAFE', 'RESTAURANT', 'KITCHEN', 'BISTRO', 'GRILL', 'TRATTORIA', 'COFFEE'], hardware: ['HARDWARE'], shoes: ['SHOES', 'SHOE REPAIR'], jewelry: ['JEWELERS'], optician: ['OPTICAL'], laundry: ['LAUNDROMAT', 'COIN LAUNDRY', 'WASH & FOLD'], pub: ['PUB', 'TAVERN', 'ALE HOUSE'], jazz: ['JAZZ CLUB', 'LIVE JAZZ', 'JAZZ & BLUES'], juice: ['JUICE BAR', 'JUICE', 'SMOOTHIES'], bowling: ['BOWL', 'BOWLING', 'LANES'], sento: ['BATHHOUSE'], bakery: ['BAKERY'], deli: ['DELI'],
   };
   const OWNERS = ["ROSA'S", "TONY'S", "MAY'S", "SAL'S", "LEE'S", "JOE'S", "ANNA'S", "NICK'S", "KIM'S", "RAY'S", "LUCY'S", "GUS'S", "DOT'S", "MARIA'S", "OMAR'S", "PAT'S"];
   const PLAIN = ['CORNER', 'CITY', 'STAR', 'GOLDEN', 'UNION', 'PARK', 'MAIN ST', 'NEW', 'FAMILY', 'ROYAL', 'EMPIRE', 'GARDEN'];

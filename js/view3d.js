@@ -7531,17 +7531,19 @@
     // 23 sake and liquor, 24 greengrocer, 25 takeout counter, 26 pachinko, 27 karaoke, 28 a Japanese
     // office (desk islands); 0 leaves the room to the ordinary choice.
     const jpPack = B.leftHandPack(B.biome(r.biome));
-    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 20, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, crafts: 22, miso: 22, tea: 22, lacquer: 22, sake: 23, liquor: 23, greengrocer: 24, fish: 24, 'dried-fish': 24, seafood: 21, takeout: 25, pachinko: 26, karaoke: 27 };
+    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 43, books: 35, cafe: 50, laundry: 32, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, crafts: 22, miso: 22, tea: 22, lacquer: 22, sake: 23, liquor: 23, greengrocer: 24, fish: 24, 'dried-fish': 24, seafood: 21, takeout: 25, pachinko: 26, karaoke: 27 };
     const zakkyo = /^tke-(zakkyo|pencil|tall-pencil)$/.test(type.id || '');
     const jpRoom = (h, trade) => {
       const ground = h < fh * 0.95;
-      if (type.id === 'jp-konbini') return ground ? 18 : 28;
+      if (/^(jp|rjr)-konbini$/.test(type.id || '')) return ground ? 18 : 28;
       if (chr === 'office') return 28;
+      if (chr === 'hotel') return ground ? 49 : 0; // (a ryokan or business hotel: its lobby)
       // a mixed-use tower of bars: every floor up its own tenant (a snack bar, karaoke, a small office)
       if (zakkyo && !ground) return [20, 27, 20, 28, 27, 20][Math.floor(B_hash((seed | 0) + Math.floor(h / fh) * 131) % 6)];
       if (chr === 'restaurant') {
         if (trade && JP_TRADE[trade]) return ground || trade === 'izakaya' ? JP_TRADE[trade] : 0;
         if (/famires|drive-in|diner|foreign-cafe|tile-cafe/.test(type.id || '')) return 0; // (the American-style places keep their own)
+        if (/pension/.test(type.id || '')) return ground ? 7 : 0; // (the ski lodge's dining room)
         return ground ? 21 : 0;
       }
       if ((chr === 'shop' || chr === 'shack') && trade && JP_TRADE[trade]) return ground || trade === 'pachinko' || trade === 'karaoke' ? JP_TRADE[trade] : 0;
@@ -7551,7 +7553,7 @@
     // 35 books, 36 takeout, 37 tax office, 38 cards and party, 39 mattresses, 40 gallery, 41 fish market,
     // 42 ice cream, 43 bar, 44 taqueria, 45 banquet hall, 46 oyster or seafood bar, 47 casino, 48 theatre
     // lobby, 49 hotel lobby, 50 cafe; 12 pizzeria, 11 diner, 7 dining room, 5 chapel, 19 noodle counter.
-    const US_TRADE = { salon: 30, nails: 31, cleaners: 32, liquor: 33, phones: 34, books: 35, takeout: 36, tax: 37, cards: 38, mattress: 39, gallery: 40, icecream: 42, pizza: 12 };
+    const US_TRADE = { pub: 43, jazz: 43, juice: 50, laundry: 32, salon: 30, nails: 31, cleaners: 32, liquor: 33, phones: 34, books: 35, takeout: 36, tax: 37, cards: 38, mattress: 39, gallery: 40, icecream: 42, pizza: 12 };
     const tid = type.id || '';
     const usRoom = (h, trade) => {
       const ground = h < fh * 0.95;

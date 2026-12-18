@@ -973,3 +973,15 @@ The JP audit found buildings that would roll the wrong recipe today (the painted
 js/view3d.js `jpRoom`): the roadside konbini, the sento and bathhouse, coin laundry, bowling,
 Okinawa A-sign bars, Japanese bookshops and hotels. US data has no pub (Boston), jazz club,
 juice bar or laundromat trade, so those pieces wait for a trade that carries them.
+
+Done 2026-12-17 (js/defaults.js, js/buildings.js, js/view3d.js):
+
+- The roadside konbini (`rjr-konbini`) gets the konbini room (18), as `jp-konbini` does.
+- `bar` in a Japanese pack (only Okinawa's A-sign bars and gate-street blocks carry it) is the
+  American bar (43), not the izakaya. `books` is the bookshop (35), `cafe` the cafe (50).
+- Japanese hotels show a lobby (49) on the ground floor; the ski pension a dining room (7).
+- New trades: `laundry` (the roadside coin laundry, and New York's shop rows; room 32 until a laundry
+  room exists), `sento` on the onsen town's bathhouse, `bowling` on the bowling box, `pub` in
+  Boston's shop rows and `jazz` in New Orleans' (bar room 43), `juice` in the West's shop rows (cafe
+  50). Each has its sign colors and words. The sento and bowling box keep their painted rooms; their
+  recipes will key on the trade.
