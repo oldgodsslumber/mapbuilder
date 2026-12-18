@@ -80,9 +80,9 @@
     } else {
       // min'yo: floor cushions in a row, a sanshin on a stand by each, a shime-daiko on its frame,
       // a low mic at the front
-      const n = Math.max(2, Math.min(4, Math.floor(W / 0.8))), kC = lin(pick([0x6a2a3a, 0x2a3a5a, 0x8a6a3a], F.rng((s.colors.seed | 0) + 1)));
+      const Wr = W - 0.55, n = Math.max(2, Math.min(4, Math.floor(Wr / 0.8))), kC = lin(pick([0x6a2a3a, 0x2a3a5a, 0x8a6a3a], F.rng((s.colors.seed | 0) + 1)));
       for (let i = 0; i < n; i++) {
-        const cx = x0 + (W * (i + 0.5)) / n, cy = 0.1;
+        const cx = x0 + (Wr * (i + 0.5)) / n, cy = 0.1;
         box('cushion.' + i, 'fabric', cx - 0.28, cx + 0.28, cy - 0.3, cy + 0.3, H - 0.004, H + 0.07, N(0.03, 0), kC);
         // the sanshin: a small round body on its long neck, leaning back on a stand
         const sx = cx + 0.36, sy = cy + 0.15, kS = lin(0x1a1a1c);
