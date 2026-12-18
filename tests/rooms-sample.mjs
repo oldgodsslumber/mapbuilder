@@ -19,7 +19,13 @@ await W((STREETS) => {
   const segAt = (y) => MB.doc.list('roads.segments').filter((s) => Math.abs(MB.roads.geo(s).poly[0][1] - y) < 1);
   MB.doc.transact('zones', () => { STREETS.forEach(([p, u, d], i) => { for (const s of segAt(-i * 90)) for (const side of [1, -1]) MB.zones.setZone(s.id, side, u, d, { biome: p }); }); });
 }, STREETS);
-await sleep(5000);
+// (the streets' buildings come in over a few seconds: until a bank stands and the count holds)
+for (let i = 0, last = -1, still = 0; i < 60 && still < 3; i++) {
+  await sleep(1000);
+  const n = await W(() => ({ n: MB.doc.list('buildings').length, bank: MB.doc.list('buildings').some((b) => /bank/.test(b.buildingType)) }));
+  still = n.bank && n.n === last ? still + 1 : 0;
+  last = n.n;
+}
 const json = await W(() => JSON.stringify(MB.doc.world));
 const outDir = process.argv[2];
 fs.mkdirSync(outDir, { recursive: true });
