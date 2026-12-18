@@ -81,7 +81,7 @@
         box('body', 'plastic', ix0, ix1, yf + 0.08, yb - 0.01, 0, zp, N(0.004, 0), kBlack);
         box('body.upper', 'plastic', ix0, ix1, yf + 0.46, yb - 0.01, zp - 0.004, H - 0.041, N(0.004, 0), kBlack);
         box('kick', 'stainless', ix0 + 0.004, ix1 - 0.004, yf + 0.07, yf + 0.084, 0, 0.1, N(0.003, 0), kSteel);
-        box('coin', 'stainless', -0.12, 0.12, yf + 0.064, yf + 0.084, 0.42, 0.7, N(0.004, 0), kDark);
+        box('coin', 'stainless', -0.12, 0.12, yf + 0.064, yf + 0.084, 0.42, 0.7, N(0.004, 0), kSteel);
         if (hi) for (const [cx, j] of [[-0.05, 0], [0.05, 1]]) box('coin.slot.' + j, 'plastic', cx - 0.02, cx + 0.02, yf + 0.058, yf + 0.064, 0.58, 0.64, 0.002, kG);
         // the control panel and its controls
         box('panel', 'plastic', ix0, ix1, yf + 0.004, yf + 0.3, zp - 0.004, zt, N(0.006, 0), kDark);
@@ -103,7 +103,8 @@
         const A = [0, yF, 0.7], B = [0, yb - 0.3, H], n = nrm(A, B), v = unit(sub(B, A));
         tslab('screen', 'screen', x0 + 0.08, x1 - 0.08, add(add(A, scl(n, 0.001)), scl(v, 0.1)), add(add(B, scl(n, 0.001)), scl(v, -0.08)), 0.006, kScreen, { sharp: true });
         if (hi) tslab('screen.band', 'screen', x0 + 0.03, x1 - 0.03, add(add(B, scl(n, 0.001)), scl(v, -0.07)), add(add(B, scl(n, 0.001)), scl(v, -0.01)), 0.006, kG, { sharp: true });
-        box('coin', 'stainless', -0.12, 0.12, yF - 0.016, yF + 0.004, 0.2, 0.5, N(0.004, 0), kDark);
+        box('coin', 'stainless', -0.12, 0.12, yF - 0.016, yF + 0.004, 0.2, 0.5, N(0.004, 0), kSteel);
+        if (hi) for (const [cx, j] of [[-0.05, 0], [0.05, 1]]) box('coin.slot.' + j, 'plastic', cx - 0.02, cx + 0.02, yF - 0.022, yF - 0.012, 0.38, 0.44, 0.002, kG);
         break;
       }
       case 'driving': {
@@ -137,7 +138,8 @@
         // prizes piled in the pit and the chute at the front corner, a control ledge
         const zb = 0.9, zt = H - 0.26, pr = 0.025, kPost = kA;
         box('body', 'plastic', x0, x1, yf, yb, 0, zb, N(0.008, 0), kA);
-        box('body.door', 'plastic', x0 + 0.08, x0 + 0.34, yf - 0.012, yf + 0.004, 0.12, 0.42, N(0.004, 0), kBlack);
+        box('body.door', 'stainless', x0 + 0.08, x0 + 0.34, yf - 0.012, yf + 0.004, 0.12, 0.42, N(0.004, 0), kSteel);
+        if (hi) for (const [cx, j] of [[x0 + 0.16, 0], [x0 + 0.26, 1]]) box('body.door.slot.' + j, 'plastic', cx - 0.02, cx + 0.02, yf - 0.018, yf - 0.008, 0.3, 0.36, 0.002, kG);
         box('ledge', 'plastic', x0 + 0.04, x1 - 0.04, yf - 0.1, yf + 0.012, zb - 0.08, zb - 0.02, N(0.01, 0), kDark);
         rod('ledge.stick', 'chrome', [x1 - 0.3, yf - 0.05, zb - 0.03], [x1 - 0.3, yf - 0.05, zb + 0.05], 0.005, kSteel, { n: N(8, 4) });
         lathe('ledge.stick.ball', 'plastic', [x1 - 0.3, yf - 0.05, zb + 0.042], [0, 0, 1], [[0, 0.004], [0.006, 0.016], [0.018, 0.019], [0.03, 0.016], [0.036, 0.006]], N(12, 4), kG);
@@ -195,7 +197,11 @@
         rod('plunger', 'chrome', [x1 - 0.07, yf + 0.015, zf0 + 0.2], [x1 - 0.07, yf - N(0.07, 0.1), zf0 + 0.2], 0.008, kSteel, { n: N(8, 4) });
         if (hi) lathe('plunger.knob', 'plastic', [x1 - 0.07, yf - 0.065, zf0 + 0.2], [0, -1, 0], [[0, 0.014], [0.03, 0.018], [0.04, 0.01]], 10, kG2);
         for (const [x, d, j] of [[x0 + 0.01, -1, 0], [x1 - 0.01, 1, 1]]) lathe('plunger.flip.' + j, 'plastic', [x - d * 0.004, yf + 0.12, zAt(yf + 0.12) + 0.22], [d, 0, 0], [[0, 0.014], [0.012, 0.014], [0.016, 0.01]], N(10, 4), kG);
-        box('coin', 'stainless', -0.12, 0.12, yf - 0.012, yf + 0.004, zf0 + 0.04, zf0 + 0.24, N(0.004, 0), kDark);
+        box('coin', 'stainless', -0.12, 0.12, yf - 0.012, yf + 0.004, zf0 + 0.04, zf0 + 0.24, N(0.004, 0), kSteel);
+        if (hi) for (const [x, j] of [[-0.05, 0], [0.05, 1]]) {
+          box('coin.slot.' + j, 'plastic', x - 0.02, x + 0.02, yf - 0.018, yf - 0.008, zf0 + 0.15, zf0 + 0.2, 0.003, lin(0xff8a2a));
+          box('coin.return.' + j, 'plastic', x - 0.025, x + 0.025, yf - 0.018, yf - 0.008, zf0 + 0.06, zf0 + 0.1, 0.003, kDark);
+        }
         probes[0] = { name: 'height', size: 'h', value: H, range: AK.pinball.h };
         break;
       }

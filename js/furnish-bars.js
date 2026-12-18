@@ -361,7 +361,8 @@
     const bays = Math.max(2, Math.round(W / 0.9)), bw = (W - 0.06) / bays, bx = (i) => x0 + 0.03 + i * bw; // bay edges, inside the end stiles
     // ---- the base: kick, carcass, doors or cooler doors, the counter
     box('kick', 'vinyl', x0 + 0.003, x1 - 0.003, yf + 0.07, yb - 0.003, 0, kH, 0, kDark, sharp);
-    box('base', mat, x0, x1, yf + 0.02, yb, kH, zc - cT, 0, kW, Object.assign(g([1, 0, 0]), sharp));
+    // (one plain box: hidden behind its doors, and a densified slab here left a few unwelded edges)
+    m.as('base', mat, () => K.rbox(m, [0, (yf + 0.02 + yb) / 2, (kH + zc - cT) / 2], [1, 0, 0], W / 2, [0, 1, 0], (yb - yf - 0.02) / 2, [0, 0, 1], (zc - cT - kH) / 2, 0, kW), Object.assign({ joint: true, sharp: true }, s.finish === 'black' ? {} : { grain: [1, 0, 0] }));
     const nd = Math.max(2, Math.round(W / 0.5)), dw = W / nd;
     for (let i = 0; i < nd; i++) {
       const a = x0 + i * dw + 0.003, b = x0 + (i + 1) * dw - 0.003;

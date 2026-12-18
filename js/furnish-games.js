@@ -233,7 +233,7 @@
         for (let i = 0; i < n; i++) box('crate.' + i, 'plastic', x0 + (i % 2) * 0.004, x1 - (i % 2) * 0.004, yf, yb, i * ch - (i ? 0.004 : 0), (i + 1) * ch, N(0.008, 0), kC);
         const zt = n * ch;
         box('balls', 'chrome', x0 + 0.02, x1 - 0.02, yf + 0.02, yb - 0.02, zt - 0.015, zt + 0.006, 0, kBall, sharp);
-        if (hi) for (let i = 0; i < 12; i++) lathe('balls.' + i, 'chrome', [x0 + 0.05 + R() * (W - 0.1), yf + 0.05 + R() * (D - 0.1), zt + 0.004], [0, 0, 1], ballProf(0.0055), 6, kBall);
+        if (hi) for (let i = 0; i < 12; i++) lathe('balls.' + i, 'chrome', [x0 + 0.05 + ((i % 4) + 0.2 + R() * 0.6) * ((W - 0.1) / 4), yf + 0.05 + (Math.floor(i / 4) + 0.2 + R() * 0.6) * ((D - 0.1) / 3), zt + 0.004], [0, 0, 1], ballProf(0.0055), 6, kBall);
         probes[0] = { name: 'height', x: 0, y: 0, range: [0.14, 1.21] };
         return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
       }
@@ -368,7 +368,7 @@
         m.as('rail', 'leather', () => K.sweepPath(m, hi ? densPath(rail.map(([x, y]) => [x, y, zt + 0.02]), false) : rail.map(([x, y]) => [x, y, zt + 0.02]), hi ? K.circle(0.035, 10).map(([a, b]) => [a, b * 0.6]) : [[-0.035, -0.021], [0.035, -0.021], [0.035, 0.021], [-0.035, 0.021]], kRail, [0, 0, 1], { miter: !hi }), { joint: true });
         box('pedestal', 'oak', -0.3, 0.3, yb - D * 0.6, yb - 0.15, 0, zt - t + 0.004, N(0.012, 0), kW.map((v) => v * 0.7));
         if (bj) {
-          box('tray', 'plastic', -0.3, 0.3, yb - 0.17, yb - 0.04, zt - 0.004, zt + 0.03, N(0.006, 0), kDark);
+          box('tray', 'plastic', -0.3, 0.3, yb - 0.17, yb - 0.04, zt - 0.003, zt + 0.03, N(0.006, 0), kDark);
           if (hi) { const CC = [0xd82a2a, 0x2a8a3a, 0x1a1a1a, 0x3a5ad8, 0xf0eee8]; for (let i = 0; i < 10; i++) { const cx = -0.27 + i * 0.06, n = 3 + Math.floor(R() * 8); lathe('chips.' + i, 'plastic', [cx, yb - 0.105, zt + 0.029], [0, 0, 1], [[0, 0.019], [n * 0.0034, 0.019]], 10, lin(CC[i % 5])); } }
         } else {
           // the wheel at the +x end: a bowl, its rotor and the turret

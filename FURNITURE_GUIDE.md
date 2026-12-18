@@ -759,6 +759,33 @@ stands at -y; glow colors, never a real title or brand.
   - `roulette`: a long felt table, a padded rail, the wheel bowl with its rotor cone and turret.
   - `craps`: a tub on a base: walls, the sunken felt bed with its marks, a padded rail on top.
 
+### 6.23 Single-place sets
+
+As built (js/furnish-sets.js and js/furnish-sets2.js), family 17 from section 14.1. Eight families,
+each a few kinds that belong to one or two kinds of place. Front toward -y.
+
+- **Stage** (id `stage`; slot `deck`: wood or carpet; styles jazz, minyo): a low deck with its
+  instruments. `jazz`: an upright piano and bench, an upright bass leaning back, a drum kit, a mic
+  stand. `minyo`: floor cushions with a sanshin on a stand by each, a shime-daiko on its frame, a low mic.
+- **Hearth** (id `hearth`, on a wall; slot `mantel`: log or beam): a stone or brick chimney breast round
+  the firebox, a raised hearth slab, the mantel, a grate of logs over a glow.
+- **Gear racks** (id `gearrack`): `ski` (pairs leaning on a top rail), `surf` (boards on edge between
+  padded arms), `saddle` (saddles and blankets on arms off a back frame, two rows), `dive` (tanks in a row
+  behind a strap rail).
+- **Market stands** (id `market`): `bulk` (three tiers of scoop bins with clear lids), `produce`
+  (crates on a stepped stand, heaped with fruit), `fish` (a stainless stand, a sloped bed of ice,
+  fish in rows).
+- **Live tanks** (id `livetank`): `lobster` and `fish` (one tank on a stand), `stack` (three tanks
+  on posts). Water is a pane inside the glass; animals rest on the sand so nothing floats.
+- **Dim sum carts** (id `dimsum`): `steamer` (stacks of bamboo baskets) and `plates`, on casters
+  with a push handle.
+- **Brewing** (id `brewing`): `fermenter` (a conical tank on four legs, manway, bottom valve),
+  `row` (two to four on one floor), `brewhouse` (a platform, the mash tun and the copper kettle with
+  their pipe).
+- **Bathhouse** (id `bath`; slot `tile`: white, blue, stone): `wash` (a low counter on a tiled wall,
+  a mirror, two taps and a shower at each place), `tub` (tiled walls, a wood rim, a step, the
+  water), `stool` (the low wash stool and its wooden bucket, with a seat anchor).
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -901,7 +928,8 @@ stretching, flat-looking normals, wrong grain direction.
 | 17 | Lockers and partitions | Done: lockers (4 kinds, 4 styles) and partitions (4 kinds, 3 styles) |
 | 18 | Floor options | Done: loud carpet (4 colorways), step stone, horigotatsu pit |
 | 19 | Games | Done: arcade (9 kinds), bar games (5), pachinko (6), casino (5; slot cabinets classic or curved portrait) |
-| — | Everything after Games | In the order in section 14.1 (17 Single-place sets next) |
+| 20 | Single-place sets | Done: stage, hearth, gear racks, market stands, live tanks, dim sum carts, brewing, bathhouse |
+| — | Everything after the sets | The 14.2 data fixes, then interiors |
 
 ## 14. What the regional packs need (audit 2026-12-17)
 
