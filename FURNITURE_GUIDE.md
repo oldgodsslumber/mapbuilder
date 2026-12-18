@@ -283,6 +283,56 @@ The front bar is a counter with a bar's own parts; the back bar stands behind it
 - **Under the bar:** cooler doors, the speed rail, a sink.
 - **Light:** none*, an LED strip under the shelves.
 
+As built (js/furnish-bars.js; it borrows `F.kitTools` and the shelving's stocker), two families:
+
+**The front bar** (id `bar`):
+
+- **Slots:** plan (straight, L, U, island), front (panelled, tufted, tile, corrugated, log), top
+  (wood, zinc, granite, marble), armrest (none, padded), rail (brass, steel), under (coolers,
+  stations), taps (none, tower), species. Dims: length (the main run, 1.8–4.8; a U or an island
+  3.0–4.8, so its underbars keep an aisle), side (each side run, 1.6–2.8; an island 3.0–3.6),
+  topH (1.04–1.10), handles (2–8 on a tower).
+- **Rules:** a log front has a wood top; a tin front has a wood or zinc top; a tufted front has a
+  wood or stone top; a zinc top has no armrest.
+- **Styles:** tavern, pub, dive, saloon, supperclub, cantina, sports.
+- **Section:** the die wall at v 0 (the customer face) to 0.14; the top from 0.25 out over the
+  customers' knees to 0.32 in; the underbar on the staff side to 0.95 deep, its work top at 0.84.
+- **Plan:** each side is a segment on its own right-handed frame (u along it, v to the staff side).
+  The main run owns its corners: a side's die starts behind the main die, and its top meets the
+  main top's staff edge. An island's back run closes the sides, and its right side ends in a
+  lift-up flap on brass hinges over a gap in the die.
+- **Fronts:** raised panels between stiles and rails; a buttoned leather pad on a wood band; tile;
+  galvanized ribs; half logs (one block at L1, since six-sided logs would meet flat on flat).
+- **Underbar:** bays of 0.6 m. Either all cooler doors, or stations cycling along the whole bar:
+  an ice well (stainless walls, ice), a sink with a gooseneck tap, a cooler. The speed rail of
+  bottles hangs on a well's staff face.
+- **Foot rail and armrest:** each is one mitered sweep round the customer side, so corners join;
+  a closed loop on an island. Brackets run from a plate into the front's surface (the plate's
+  depth depends on the front), or into a log.
+- **Tap tower:** a post on a foot and a T bar on the main top. Faucets, spouts and handles face
+  the staff side, over a drip tray.
+- **Collision:** a box per segment, one for the rail, one for what stands on the top.
+- **Budget:** 3,500 a meter of run, plus 2,000, plus 3,000 with a tower; L1 a tenth.
+
+**The back bar** (id `backbar`), against the wall, front toward -y:
+
+- **Slots:** kind (mirror, stepped, lit, cabinet, carved, taps), base (doors, coolers), finish
+  (wood, black), counter (wood, granite, marble), light (none, led), species. Dims: length
+  1.8–4.8, depth 0.5–0.6, height by kind (section 7).
+- **Rules:** a carved bar is wood; lit shelves have the LED; no strip lights on a carved or tap
+  back bar.
+- **Styles:** tavern, saloon, cocktail, dive, sports, hotel.
+- **Base:** a kick, a carcass, and doors with raised panels and brass knobs (or stainless cooler
+  doors), under a counter at 0.92.
+- **Kinds:** mirror is mirrored bays between stiles, with wood shelves; lit is a glowing back
+  with glass shelves; stepped is three steps of bottles and a top shelf on two posts; cabinet is
+  glass-door cabinets on the counter; carved is turned columns on plinths, arched mirrors framed
+  by a mitered molding, and a cornice with dentils; taps is a stainless band of faucets over a
+  drip trough, under a beer board. The bottom row of bottles stands on the counter. Shelves stop
+  at the mirror's face.
+- **Bottles** come from the shelving's stocker (liquor) until the alcohol family (8) brings the
+  bottle library.
+
 ### 6.6 Seated booths
 
 - **Layout:** single bench against a wall*, back-to-back double, corner (L), U.
@@ -292,6 +342,32 @@ The front bar is a counter with a bar's own parts; the back bar stands behind it
 - **Top of the back:** plain*, a wood cap, a glass divider, a planter.
 - **Length:** for 2 or 3 people a side.
 - **Table:** chosen from 6.3 (wall bracket or pedestal) by the recipe, never built into the booth.
+
+As built (js/furnish-booths.js, id `booth`; it borrows `F.kitTools`):
+
+- **Slots:** layout (single, double, corner, u), back (plain, channel, button, slat, high), seat
+  (cushion, wood), kick (wood, chrome), cap (plain, wood, glass, planter), people (2, 3 on the main
+  bench; a side bench of a corner or U seats 2), cover, piping, species. Dims: `per` (0.55–0.65 m of
+  bench a person), `depth` (seat depth 0.43–0.50), `seatH` (0.43–0.47), `h` (the back: 0.95–1.10, a
+  high back 1.15–1.25).
+- **Rules:** a tufted back needs a cushion; slat backs only run straight (single or double); a glass
+  divider or planter tops a back-to-back pair only, and never a high back; piping only on a vinyl or
+  leather cushion.
+- **Styles:** diner, fastfood, cafe, pub, steakhouse, izakaya, famires.
+- **One section for every bench:** a recessed kick, a seat platform (upholstered under a cushion), a
+  flat cushion with a rounded edge (a booth's cushion is taut: its top is the sit height), and a back
+  pad leaning back 10 degrees from the seat to the back panel. The panel runs from the floor to the
+  top. End panels, sloped at the front, close each free end of a bench.
+- **Corners:** the main bench's seat runs into the corner, and the side bench's seat stops at its
+  front. A padded block fills the corner between the two leaning pads.
+- **Backs:** channel is vertical crowned rolls (one pad at L1); button is darker buttons in a diamond
+  grid; slat is wood slats on two leaning posts; high is a taller pad with a brass coat hook on each
+  end panel.
+- **Long tops** (the cushion, the pad) are filled with the slab's `inset` band and fan, not rings,
+  so a 2 m cushion makes no slivers. That is also why they are flat: a crown can't be drawn on a fan.
+- **Meta:** one seat anchor a person, facing out from the back; a seat-height and a back-height
+  probe; `collideSplit` just over the seat.
+- **Budget:** 5,000 / 500 a bench.
 
 ### 6.7 Clothing racks
 
@@ -321,6 +397,24 @@ The existing close-props vending machine moves into the catalog as this family's
   bank's colors (no real brands).
 - **Plinth and sides:** kiosk only.
 
+As built (js/furnish-vending.js; it borrows `F.kitTools`), two families. The close-props machine stays
+in close-props.js for now; the catalog's `vending` replaces it when interiors roll their own.
+
+- **`vending`:** `kind` drinks, snacks, coffee, capsule, ice, ticket (meal tickets), change,
+  detergent, cigarette; `lit`; `pay` coins, notes, card; `bin` (drinks only). Styles street, office,
+  gacha, shokken, laundry, motel, period. A machine with goods behind glass is not a solid block:
+  `shell()` builds walls round a real recess (sides, the part under and over it, a back), and the
+  glass sits in the front's plane, 4 mm each way. The goods stand on shelves that touch the sides
+  and the back. A snack coil starts 8 cm behind the glass and the bag stands in front of it, so the
+  wire never runs through the bag. Capsule machines are a bank of units, 2 high, each hollow, with
+  capsules piled in columns. The money column (`pay()`) takes any front plane: the ice machine's
+  sits on its door. L1 keeps the outline and the big faces only (a name list, `KEEP`); small
+  fittings that stand proud are kept short so L1's outline stays within 2 cm.
+- **`kiosk`:** `kind` atm-wall (a fascia; its back is the wall), atm-lobby, atm-drive (on a curbed
+  island with bollards), copier (paper trays, glass, lid, sloped panel, exit tray; `coinbox` beside
+  it), terminal (ticket and payment), photo (printer with a tray and a card slot). Styles bank,
+  konbini, photo.
+
 ### 6.10 Arcade machines
 
 - **Kind:** upright cabinet*, sit-down Japanese candy cabinet, driving cabinet with a seat, crane
@@ -328,6 +422,31 @@ The existing close-props vending machine moves into the catalog as this family's
 - **Cabinet:** side art color, a marquee (lit), the screen bezel, the control panel (one or two
   players, joystick and buttons, or a wheel and pedals), the coin door, the kick plate.
 - **Crane:** the glass box, the claw on its gantry, prizes piled in the pit, the prize chute.
+
+As built (js/furnish-arcade.js, id `arcade`), part of family 16 from section 14.1. The player stands
+at -y. Slot `players` (one or two) sets the controls on the video cabinets. Art is shapes and glow
+colors, never a real title. Styles arcade, gamecenter, bar, diner.
+
+- `upright`: side panels shaped as one convex prism each (in the art color), a black body behind,
+  the screen leaning back in its bezel from the control panel up into the lit marquee box, a coin
+  door and a kick plate.
+- `candy`: the Japanese sit-down cabinet, one shaped body with its screen face sloping back, a
+  control deck in front and a coin door below it.
+- `driving`: the cabinet at the back, a dash with the wheel and its column, pedals, and a bucket
+  seat (an anchor in `meta.seats` facing +y), all on one platform.
+- `crane`: the base cabinet, glass panes between four posts, a lit top, the claw hanging from its
+  carriage, the chute in the front-left corner, prizes heaped on the pit floor (plush and boxes;
+  one block at L1) and a control ledge.
+- `pinball`: the cabinet sloping up toward the back on four legs, glass over the playfield, the
+  lockdown bar, the backbox with its lit translite, plunger, flipper buttons and coin door.
+- `purikura`: the booth with its curtained front, a lit header, side art and the editing station
+  standing against its right side.
+- `pusher`: a long base with a medal tray per station, sloping glass over the field, a lit canopy
+  and a dome.
+- `jukebox`: an arch-topped body (a slab in the front plane), two lit bubble tubes following the
+  arch, the window, the grille and a row of selection buttons.
+- `rhythm`: a stage with one or two pads (lit arrow panels), a safety bar behind each pad, and the
+  cabinet with its screen between speaker columns under a marquee.
 
 ### 6.11 Alcohol on shelves
 
@@ -343,6 +462,32 @@ Two parts: a bottle library, and the shelf arrangements that fill shelves with i
 - **Mix:** by style. A bar is mostly liquor; a liquor store adds wine and beer cases; a sake shop is
   isshobin and 720 ml; an izakaya shows a few big sake bottles. Shelves set facings, a few gaps and a
   few bottles turned.
+
+As built (js/furnish-alcohol.js; it borrows `F.kitTools`):
+
+- **The bottle library** (`F.bottle(m, name, kind, foot, rng, axis, scale, lite)`), `F.BOTTLE`
+  holding the kinds: wine, round, square, gin, decanter, isshobin, yongobin (720 ml), awamori,
+  beer, can, shochu. Each kind is a profile (as fractions of its height and radius), its sides (4
+  square, 6 for gin), the glass colors, the liquids and the cap (foil, screw, crown, stopper). A
+  bottle is drawn as its glass (open, `solid: false`), a label band in the outer skin, the liquid
+  to a fill line inside (1 mm off the foot, so it touches without a shared plane), and the cap.
+  Labels are colors from a made-up palette, never a brand. `lite` draws glass and cap only, for a
+  bottle seen end on.
+- **`F.bottleRun`** fills a shelf with a mix (bar, liquor, wine, sake, izakaya, awamori, beer):
+  three kinds a run in facings, a gap now and then, each scaled down to fit the shelf's height. A
+  bottle too deep for the shelf is skipped. L1 is one block round the run. The back bar uses it
+  when the library is loaded, and the stocker's bottles otherwise.
+- **The arrangements** (id `liquor`): kind (wall, rack, crates, kame, komodaru), mix, frame (wood,
+  black), crate (beer, sake), species. A wall of shelves at a 0.36 pitch; a cubby wine rack, its
+  bottles lying neck out (lite, resting on their flats; at L1 the inner uprights go and each row
+  is one block); beer or sake crates stacked two or three high, with hand holes, bottles in the top
+  crate; awamori kame jars, lidded and labelled, on a platform; komodaru (straw barrels with rope
+  rings) stacked 3, 2, 1 on a low rack.
+- **Rules:** a rack holds wine; crates hold beer or sake, in their own crate; kame jars are awamori;
+  komodaru are sake; beer never goes on a wall unit.
+- **Styles:** bar, liquorstore, wineshop, sakaya, izakaya, okinawa.
+- **Budget:** a rack 6,000 plus 200 a cell (L1 600 plus 12); the others by kind, scaled by width
+  over 1.2 m.
 
 ### 6.12 Shelving
 
@@ -428,6 +573,192 @@ kit, each kind its own builder.
   corner in two.
 - **Budget** per kind, from 2,000 / 400 (register) to 12,000 / 900 (hot-snack case).
 
+### 6.15 Display cases
+
+As built (js/furnish-display.js, id `display`), family 5 from section 14.1. It loads after
+js/furnish-equipment.js and borrows its part tools (`F.kitTools`: box, lathe, rod, knob, foot,
+corners, tslab).
+
+- **Slots:** kind (sample, jewelry, tower, wall, plinth), base (wood, black, white, steel, stone),
+  front (box, sloped), goods (food, jewelry, figurines, crafts, art), vitrine (none, acrylic),
+  species. Rules: each kind shows only its own goods; only the sample case has a sloped front;
+  only a plinth carries a vitrine, and a plinth is painted or wood; a sample case stands outside, so
+  its base is never white. Deli and pastry cases are the counter's `case` front, not this family.
+- **Styles:** shokudo (sample), pawn, jeweler, gifts, crafts, antiques, gallery.
+- **Sample case:** the plastic-food window outside a Japanese restaurant. Colored risers stand side by
+  side on the steps, and each carries a dish with a price card: ramen or udon bowls (soup, chashu, half
+  an egg, nori), set meals on trays, parfaits. Seen from the street, so at L1 every dish is still
+  there as one turned shape at its outline.
+- **Jewelry:** the counter showcase of a jeweler or pawn shop. A glass top on a cloth deck, with ring
+  trays, watches on cushions and busts with necklaces. Sliding doors at the back, with a lock on one
+  door.
+- **Tower and wall case:** glass shelves of vases, bowls, plates on wire stands and kokeshi dolls
+  (body, big head, hair cap). The wall case has a cupboard below and a solid back, and stands on the
+  floor against a wall. Every kind is `mount: floor`.
+- **Plinth:** a gallery block (`D = W`) with one piece on top, under an optional acrylic vitrine.
+- **Glass** panes are `solid: false`, so the goods behind them don't count as buried, and they stop
+  1 mm short of the posts.
+- **Budget** per kind, from 3,000 / 300 (plinth) to 16,000 / 1,500 (sample case).
+
+### 6.16 Table dressing
+
+As built (js/furnish-dressing.js, id `dressing`), family 10 from section 14.1: the small things on a
+table or a counter, each standing on z = 0 (`meta.mount: 'surface'`, `meta.top`).
+
+- **Kinds:** caddy, napkin (dispenser), menu (stand), call (button), tissue (box), jug (water jug and a
+  stack of cups), chopsticks (box with its lid tipped back), roll (paper-towel holder), susan (lazy
+  susan; `w` is its diameter), number (table number).
+- **Caddy sets** (`set`): diner, us, japan, ramen, okinawa, bbq, taqueria, pizzeria; trays wire, wood,
+  plastic, steel, lacquer. A caddy's w, d and h are rolled from its set (`setSize`), so the set
+  always fits one row with 5–20 mm between pieces; US trays carry a center handle over the row.
+- **Condiments** (`ITEM`): a body of revolution and a cap. Glass shows a fill inside it (1 mm above
+  the foot, 1.5 mm in); caps are named `cap.N` because F14 matches names from the start.
+- A stack of cups is one body with a rim every 12 mm, not nested cups. The paper roll is a ring whose
+  core rests on its rod. L1 of the small pieces is one block in their outline (the 1:4 rule leaves
+  nothing else for a 70-triangle piece).
+
+### 6.17 Wall decor and ceiling fixtures
+
+As built (js/furnish-decor.js), family 11 from section 14.1. Both families set `meta.wall` (no F4/F5)
+and mark the mounting part `wall`, so F6 grounds through it; `meta.mount` is `wall` or `ceiling`.
+
+- **`walldecor`** (back on the plane y = d/2; z from its bottom edge): tv (a dark screen on a bracket
+  arm), neon (tubes on standoffs in front of a clear backer; `neon` shapes cocktail, star, arrow,
+  wave, diamond, moon, mug: shapes, never words), menuboard (`board` chalk, lit, letter: lines and
+  prices as 4 mm strips), head (`head` deer with antlers, longhorn, a sport fish on a long plaque),
+  wheel (spokes stop in the rim, the handles start in it), lifering (eight arcs, white and red, 1 mm
+  apart, each touching the wall), guitar and sanshin (hung by the head on a hook), clock (a back,
+  a bezel ring, the face inside it), frame (a print with blocks of color on a grid). Round pieces take
+  their height from their width.
+- **`ceiling`** (top on the plane z = h, the ceiling; z = 0 its lowest point): fan, chandelier
+  (antlers with candle lights), lantern (a ribbed paper lantern), billiard (a bar on two cords, three
+  shades), pendant (`shade` dome, cone, globe, cage). Round fixtures take their depth from their width.
+- The L1 mounted head uses a three-point cone for the neck, not the kit lathe (which turns into a
+  cylinder at the widest radius and would swallow the horns).
+- **Lit materials take the part's color** (furnish.js `F.material`): the emissive glow is multiplied
+  by the vertex color, so a dark screen stays dark and a pink neon tube glows pink.
+
+### 6.18 Lounge seating
+
+As built (js/furnish-lounge.js, id `lounge`), family 12 from section 14.1. Every seat carries an
+anchor (`meta.seats`) on its cushion or board; `sh` is the seat height.
+
+- **Upholstered** (sofa 3 seats, loveseat 2, club 1): legs `taper`, `bun`, `metal` or a `skirt`; arms
+  `rolled` (a roll sitting 16 mm into a lower arm block, never a box inside a cylinder) or `track`;
+  seat and back cushions are rounded slabs (`cushion()`), the back cushion leaning on the back frame,
+  its foot just on the seat cushion (6 mm at L0, 14 mm at L1, where its edges are square).
+- **Adirondack:** sloping rails, seat slats riding on them, five back slats on one slope (an arched
+  top), an upper rail and arm posts (L0), wide arms on the front legs; `finish` paints it. L1 is one
+  seat board and one back board.
+- **Peacock:** hourglass base, round seat and cushion, a fan leaning back 10 degrees with a cane rim
+  (offset 12 mm out, open along the bottom) and ribs; L1 grows the fan to the rim's outline.
+- **Log:** round logs whose rails sink 15 mm into the legs; side rails carry a split-log seat that
+  spans them between the legs; L1 logs are boxes (they are all square to the axes).
+- **Equipal:** a cedar drum, a leather seat, a curved leather back (a swept band round the rear).
+- **Bench:** a plank on two slab legs with a stretcher; `back: slat` adds posts and two slats.
+- **Zabuton** (a floor cushion with tufts) and **zaisu** (a lacquered floor frame, its back leaning
+  18 degrees, a cushion on it).
+- **Side-chair frames** (js/furnish-frames.js, id `frames`): the frames from row 12 are their own
+  family, not `chair` options, because each frame is the whole design. `bistro` (wrought iron: round
+  seat, splayed rod legs on small feet, a ring through them, a hoop back with three bars and two
+  scrolls; `finish` black, white or green), `rattan` (bentwood: the rear legs and back hoop are one
+  bent pole, a cane seat on a pole ring), `log` (pine logs, a split-log seat on side rails, two back
+  rails), `equipal` (the drum chair with a taller back) and `captain` (a seat on turned splayed legs,
+  an H stretcher, spindles carrying a horseshoe arm rail; `species`).
+
+### 6.19 Salon and laundry
+
+As built (js/furnish-salon.js), family 13 from section 14.1. Two families; unnamed brands only.
+
+- **Salon** (id `salon`; slots `cover`, `metal`; styles barber, salon, nails, relax):
+  - `barber` and `styling` share one hydraulic chair: a disc base, a column, a seat pan on two rails
+    that carry the arm posts, a padded seat and a back leaning 12 degrees. The barber chair adds a
+    headrest on a post and a footrest plate on struts; the styling chair has a footrest ring with
+    spokes (their inner ends move out at L1, where the column is lathed to its widest radius).
+  - `shampoo`: a cabinet with a tilted basin and its rubber neck rest on the rim, a faucet; the chair
+    reclines toward the basin but stops 8 cm short of the cabinet.
+  - `manicure`: a table with a drawer box, a clamp lamp on an arm and a hand rest.
+  - `pedicure`: a raised base with a step, the foot basin in the step, an armchair on top (the back
+    sits between the arms).
+  - `station`: a drawer counter with a mirror panel above it.
+  - `massage`: a plinth between two arm enclosures, a deep seat, a tall back and a sloping leg rest.
+  - Every chair writes its seat anchor to `meta.seats`.
+- **Laundry** (id `laundry`; slots `coin`, `shelf`; styles laundromat, home, cleaners):
+  - `front`, `dryer` and `stack` (a washer with a dryer on it) share one machine: a cabinet on a toe
+    kick, a control band, a round door bezel with its porthole glass, a knob and, at L0, a readout. A
+    laundromat adds a coin box on the band.
+  - `top`: a top loader with a lid and a rear console; with a coin box it has two knobs, not three.
+  - `folding`: a laminate top on steel legs, either side rails or a wire shelf with laundry baskets.
+  - `conveyor`: the dry cleaner's oval rail on two end posts, bagged garments on hooks along both
+    straight runs (its straights are split every 15 cm so their triangles are not slivers). L1 draws
+    each run of garments as one block.
+
+### 6.20 Lockers and partitions
+
+As built (js/furnish-lockers.js), family 14 from section 14.1. Two families.
+
+- **Lockers** (id `lockers`, on the floor; slot `tier`; styles genkan, sento, station, gym): every
+  kind but the slipper rack is a carcass on a set-back plinth with a plane of doors 5 mm apart.
+  - `getabako`: a wooden grid of small doors, each with its wooden key tag and a brass number plate.
+  - `slipper`: an open rack, the shelves sloping down to the front, pairs of slippers lying on them.
+  - `coin`: steel, columns of mixed door sizes (0.3, 0.45 and 0.9 m) from a stream of their own, a
+    lock with a coin box on each door.
+  - `clothes`: tall vented doors, one tier or two (`tier`), each with a handle and a number plate.
+  - L1 is the carcass and one panel for the doors.
+- **Partitions** (id `partition`; slot `panels`; styles shop, washitsu, izakaya):
+  - `noren` hangs on a wall (`meta.wall`): brackets, a rod, two to four cloth panels on loops, and an
+    emblem: a disc on the middle panel, or two halves on the middle pair when the count is even.
+  - `sudare` hangs on a wall: a valance, the blind, two cords and a bottom bar.
+  - `shoji` (one leaf, or two past 1.1 m) and `lattice` stand on two feet. The shoji's kumiko are
+    vertical bars deeper than the horizontal ones, so their fronts never share a plane.
+
+### 6.21 Floor options
+
+As built (js/furnish-floors.js, the `floor` family), family 15 from section 14.1:
+
+- **`carpet-loud`**: the pachinko or slot-parlor carpet, a pattern with four colorways (crimson and
+  gold, plum and teal, navy and orange, black and neon). A repeat of diamonds, rings and dots under
+  pile noise. Its trims follow the carpet rules (a threshold strip; a cove or wood base). Style
+  `pachinko`.
+- **`stepstone: stone`** (raised floors only): the kutsunugi-ishi, a granite block on the doma in
+  front of the kamachi (the step nosing), about half the rise high, with a surface on top.
+- **`pit: horigotatsu`** (raised floors only): a 1.0 m by 0.6 m hole in the platform. The body and
+  the floor over it become four pieces around the hole, a wood board lines the pit's floor up to
+  0.42 m below the top, and the platform's surfaces are the pieces either side. The low table over
+  it comes from the tables family. Style `zashiki`.
+
+### 6.22 Bar games, pachinko and casino
+
+As built (js/furnish-games.js), the rest of family 16 from section 14.1. Three families; the player
+stands at -y; glow colors, never a real title or brand.
+
+- **Bar games** (id `bargame`; styles bar, arcade, rec):
+  - `pool`: a cloth bed, wood rails (the short rails 1 mm under the long ones so their tops never share
+    a plane), felt cushions, six pocket mouths, sights, an apron, turned legs (six past 2.5 m), and a
+    racked triangle with the cue ball.
+  - `shuffleboard`: a long cabinet on legs, the playfield between dark gutters, scoring lines, pucks.
+  - `airhockey`: a body on legs, a white rink inside its rails, goal slots, mallets and a puck.
+  - `darts` (on a wall): a cabinet with its doors open flat against the wall, and the board. The board
+    is rings of color, each a closed annulus with its caps off, 1.2 mm apart, so the black shows
+    between them like the wire.
+  - `edarts`: a tall cabinet with the board at 1.73 m to the bull, a screen, a coin panel and a marquee.
+- **Pachinko** (id `pachinko`; styles parlor, corner):
+  - `island` (and `machine`, one bay): a counter with its ball shelf, a bay of machines (frame, lit
+    field behind round glass, the center LCD, trays, handle), a data lamp over each, a lit top band.
+  - `endcap`: the lit sign column at an island's end.
+  - `ballbox`: stacked crates, the top one full of balls.
+  - `chair`: the parlor pedestal chair, with a seat anchor.
+  - `prize`: a counter under a glass case of prize boxes.
+- **Casino** (id `casino`; slot `cabinet`: classic or curve; styles floor, slots, tables):
+  - `slot` and `bank` (slots side by side on one base, a lit sign above on two posts). A `classic`
+    cabinet has a flat screen, a button deck and a candle topper. A `curve` cabinet has a tall
+    portrait screen whose housing bows back in the middle (concave to the player), with straight
+    ends so it stands level on its button deck, a cabinet behind it and a light bar on top.
+  - `blackjack`: a half-ellipse top with the dealer's straight edge at +y, felt, a padded rail around
+    the players' arc, a chip tray with stacks of chips, a pedestal. L1 draws the top in felt.
+  - `roulette`: a long felt table, a padded rail, the wheel bowl with its rotor cone and turret.
+  - `craps`: a tub on a base: walls, the sunken felt bed with its marks, a padded rail on top.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -459,6 +790,8 @@ spec.
 | Counter kit, Japan | oden well 0.45–0.70 × 0.30–0.40 × 0.18–0.24; rice cooker 0.40–0.55 × 0.36–0.50 × 0.30–0.42; yakitori grill 0.60–1.00 × 0.22–0.30 × 0.18–0.25; shaved-ice machine 0.30–0.40 square × 0.45–0.60 |
 | Floor kit (w × d × h) | deck oven 1.00–1.60 × 0.80–1.00 × 1.40–1.85; floor fryer 0.38–0.50 × 0.75–0.85 × 1.10–1.20 (tank 0.90); soft-serve 0.50–0.65 × 0.70–0.90 × 1.45–1.60; noodle boiler 0.45–0.75 × 0.60–0.75 × 1.00–1.10 (top 0.83); offset smoker 1.40–2.00 × 0.60–0.80 × 1.30–1.60 |
 | Wall hood | 1.20–3.00 wide, 0.90–1.20 deep, 0.50–0.65 tall, bottom edge 2.00 up |
+| Back bar | counter 0.90–0.95; height: mirror, lit, cabinet 2.1–2.4; stepped 1.6–1.9; carved 2.4–3.2; taps 2.0–2.3; depth 0.5–0.6 (upper 0.28) |
+| Display cases (w × d × h) | sample 0.90–1.80 × 0.40–0.60 × 1.30–1.50; jewelry showcase 1.20–1.80 × 0.50–0.56 × 0.95–1.05; curio tower 0.45–0.90 × 0.40–0.50 × 1.60–2.00; wall case 0.90–2.00 × 0.35–0.50 × 1.80–2.10; plinth 0.30–0.60 square × 0.80–1.10 |
 
 ## 8. Little details: what L0 must have
 
@@ -556,14 +889,19 @@ stretching, flat-looking normals, wrong grain direction.
 | 5 | Shelving | Done: 6 kinds, 8 kinds of stock, 6 styles |
 | 6 | Refrigerated cases | Done: reach-in, multideck, chest, upright; 4 styles |
 | 7 | Food equipment and counter fittings | Done: 20 kinds, 12 trade styles |
-| — | Everything after food equipment | In the order in section 14.1 |
-| 5 | Seated booths | Planned |
-| 6 | Bars | Planned |
-| 7 | Alcohol on shelves | Planned |
-| 8 | Vending machines | Planned |
-| 9 | ATMs | Planned |
-| 10 | Arcade machines | Planned |
-| 11 | Clothing racks | Planned |
+| 8 | Display cases | Done: 5 kinds, 7 styles |
+| 9 | Seated booths | Done: 4 layouts, 5 backs, 7 styles |
+| 10 | Bars | Done: front bar (4 plans, 5 fronts, 7 styles) and back bar (6 kinds, 6 styles) |
+| 11 | Alcohol on shelves | Done: bottle library (11 kinds), 5 arrangements, 6 styles |
+| 12 | Vending, ATMs and kiosks | Done: vending (9 kinds, 7 styles) and kiosk (6 kinds, 3 styles) |
+| 13 | Table dressing | Done: 10 kinds, 8 caddy sets, 11 styles |
+| 14 | Wall decor and ceiling fixtures | Done: wall decor (10 kinds, 9 styles) and ceiling (5 kinds, 6 styles) |
+| 15 | Lounge seating | Done: lounge (10 kinds, 8 styles) and side-chair frames (5 kinds, 5 styles) |
+| 16 | Salon and laundry | Done: salon (7 kinds, 4 styles) and laundry (6 kinds, 3 styles) |
+| 17 | Lockers and partitions | Done: lockers (4 kinds, 4 styles) and partitions (4 kinds, 3 styles) |
+| 18 | Floor options | Done: loud carpet (4 colorways), step stone, horigotatsu pit |
+| 19 | Games | Done: arcade (9 kinds), bar games (5), pachinko (6), casino (5; slot cabinets classic or curved portrait) |
+| — | Everything after Games | In the order in section 14.1 (17 Single-place sets next) |
 
 ## 14. What the regional packs need (audit 2026-12-17)
 
