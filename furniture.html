@@ -137,14 +137,57 @@ function buildRoom(plan) {
     mesh.receiveShadow = true;
     grp.add(mesh); return mesh;
   };
-  quad(0, D, W, D, 0, H, wallM); quad(0, 0, 0, D, 0, H, wallM); quad(W, 0, W, D, 0, H, wallM);
-  // the front: a sill, the glass over it, the door's gap; the kitchen door in the back wall
-  const glassM = new THREE.MeshStandardMaterial({ color: 0x9ab8c8, transparent: true, opacity: 0.18, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
-  const fd = plan.doors[0];
-  for (const [a, b] of [[0, fd.x - fd.w / 2], [fd.x + fd.w / 2, W]]) if (b - a > 0.01) { quad(a, 0, b, 0, 0, 0.5, wallM); quad(a, 0, b, 0, 0.5, H - 0.4, glassM); quad(a, 0, b, 0, H - 0.4, H, wallM); }
-  quad(fd.x - fd.w / 2, 0, fd.x + fd.w / 2, 0, 2.2, H, wallM);
+  // the walls, cut round their openings: each wall a run of u (0..its length) from its first corner
+  const WALLS = { front: [[0, 0], [1, 0], W], back: [[0, D], [1, 0], W], left: [[0, 0], [0, 1], D], right: [[W, 0], [0, 1], D] };
+  const at = (wall, u) => { const [o, d] = WALLS[wall]; return [o[0] + d[0] * u, o[1] + d[1] * u]; };
+  const glassM = new THREE.MeshStandardMaterial({ color: 0xbcd4e0, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+  const frameM = new THREE.MeshStandardMaterial({ color: 0x2c2e30, roughness: 0.35, metalness: 0.7 });
   const doorM = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.6 });
-  for (const d of plan.doors.slice(1)) quad(d.x - d.w / 2, D - 0.01, d.x + d.w / 2, D - 0.01, 0, 2.1, doorM);
+  // a bar in a wall's plane from u0 to u1, z0 to z1, t thick through the wall
+  const bar = (wall, u0, u1, z0, z1, m, t = 0.07) => {
+    const [o, d] = WALLS[wall], b = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.001, u1 - u0), z1 - z0, t), m), c = at(wall, (u0 + u1) / 2);
+    b.position.set(c[0], (z0 + z1) / 2, -c[1]); b.rotation.y = Math.atan2(d[1], d[0]); b.castShadow = b.receiveShadow = true; grp.add(b); return b;
+  };
+  const holes = { front: [], back: [], left: [], right: [] };
+  for (const w of plan.windows || []) holes[w.wall].push({ a: w.a, b: w.b, z0: w.sill, z1: w.head });
+  for (const d of plan.doors) holes[d.wall].push({ a: d.x - d.w / 2, b: d.x + d.w / 2, z0: 0, z1: d.wall === 'front' && plan.transom ? plan.transom.z1 : 2.1 });
+  for (const wall in WALLS) {
+    const len = WALLS[wall][2], cuts = [...new Set([0, len, ...holes[wall].flatMap((h) => [h.a, h.b])])].sort((a, b) => a - b);
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const u0 = cuts[i], u1 = cuts[i + 1], mid = (u0 + u1) / 2;
+      let z = 0;
+      for (const h of holes[wall].filter((h) => h.a <= mid && h.b >= mid).sort((a, b) => a.z0 - b.z0)) { if (h.z0 > z) { const A = at(wall, u0), B = at(wall, u1); quad(A[0], A[1], B[0], B[1], z, h.z0, wallM); } z = Math.max(z, h.z1); }
+      if (z < H) { const A = at(wall, u0), B = at(wall, u1); quad(A[0], A[1], B[0], B[1], z, H, wallM); }
+    }
+  }
+  // the glass in its frames: sill, head, jambs, mullions no more than 1.5 m apart
+  for (const w of plan.windows || []) {
+    const A = at(w.wall, w.a), B = at(w.wall, w.b);
+    quad(A[0], A[1], B[0], B[1], w.sill, w.head, glassM);
+    bar(w.wall, w.a, w.b, w.sill - 0.03, w.sill + 0.03, frameM, 0.12); bar(w.wall, w.a, w.b, w.head - 0.05, w.head, frameM);
+    const n = Math.ceil((w.b - w.a) / 1.5);
+    for (let k = 0; k <= n; k++) { const u = w.a + ((w.b - w.a) * k) / n; bar(w.wall, Math.max(w.a, u - 0.025), Math.min(w.b, u + 0.025), w.sill, w.head, frameM); }
+  }
+  // the doors: the front's glass leaves in aluminum stiles and rails (one or a pair; sliders with a
+  // header and its sensor), the transom over them; a plain door at the back
+  for (const d of plan.doors) {
+    const a = d.x - d.w / 2, b = d.x + d.w / 2;
+    if (d.wall !== 'front') { const A = at(d.wall, a), B = at(d.wall, b); quad(A[0], A[1], B[0], B[1], 0, 2.1, doorM); bar(d.wall, a - 0.05, b + 0.05, 2.1, 2.16, frameM); continue; }
+    const top = 2.2, n = d.leaves || 1, lw = d.w / n;
+    bar(d.wall, a - 0.05, a, 0, top + 0.05, frameM); bar(d.wall, b, b + 0.05, 0, top + 0.05, frameM); bar(d.wall, a, b, top, top + 0.05, frameM, d.open === 'slide' ? 0.22 : 0.07);
+    for (let k = 0; k < n; k++) {
+      const u0 = a + k * lw, u1 = u0 + lw, A = at(d.wall, u0 + 0.05), B = at(d.wall, u1 - 0.05);
+      quad(A[0], A[1], B[0], B[1], 0.12, top - 0.08, glassM);
+      bar(d.wall, u0, u0 + 0.05, 0, top, frameM, 0.05); bar(d.wall, u1 - 0.05, u1, 0, top, frameM, 0.05);
+      bar(d.wall, u0, u1, 0.0, 0.12, frameM, 0.05); bar(d.wall, u0, u1, top - 0.08, top, frameM, 0.05);
+      if (d.open === 'swing') { const hx = k === 0 ? u1 - 0.12 : u0 + 0.09; bar(d.wall, hx, hx + 0.03, 0.9, 1.25, new THREE.MeshStandardMaterial({ color: 0xd8dadc, metalness: 0.9, roughness: 0.2 }), 0.14); }
+    }
+    if (d.open === 'slide') { const c = at(d.wall, d.x); const sn = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.06), frameM); sn.position.set(c[0], top + 0.02, -c[1] - 0.12); grp.add(sn); }
+    if (plan.transom && plan.transom.z1 - top > 0.15) { const A = at(d.wall, a), B = at(d.wall, b); quad(A[0], A[1], B[0], B[1], top + 0.05, plan.transom.z1, glassM); bar(d.wall, a, b, plan.transom.z1 - 0.05, plan.transom.z1, frameM); }
+  }
+  // the street outside: pavement and sky, so the glass reads as glass
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x9a9894, roughness: 0.95 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, -D / 2); ground.receiveShadow = true; grp.add(ground);
   const ceil = quad(0, 0, W, 0, 0, D, new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.9, side: THREE.DoubleSide }));
   ceil.rotation.set(-Math.PI / 2, 0, 0); ceil.position.set(W / 2, H, -D / 2); ceil.name = 'ceiling';
   for (const p of plan.pieces) {
@@ -153,11 +196,20 @@ function buildRoom(plan) {
     grp.add(mesh);
     if (p.family === 'ceiling') { const l = new THREE.PointLight(0xffe6c0, 6, 6, 2); l.position.set(p.x, p.z0 - 0.05, -p.y); grp.add(l); }
   }
+  // a room with no lamps of its own (a konbini, a shop): rows of ceiling panels, lit
+  if (!plan.pieces.some((p) => p.family === 'ceiling')) {
+    const panelM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfffaf0, emissiveIntensity: 1.4 });
+    for (let x = 1.25; x < W; x += 2.5) for (let y = 1.5; y < D; y += 2.5) {
+      const pn = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), panelM); pn.rotation.x = Math.PI / 2; pn.position.set(x, H - 0.01, -y); grp.add(pn);
+      const l = new THREE.PointLight(0xfffaf0, 5, 7, 2); l.position.set(x, H - 0.3, -y); grp.add(l);
+    }
+  }
   return grp;
 }
 if (q.get('room')) {
   document.getElementById('side').remove();
   floor.visible = false;
+  scene.background = new THREE.Color(0xc4d6e6);
   const n = +(q.get('n') || 1), seed0 = +(q.get('seed') || 1), cell = 400, views = ['door', 'overhead', 'corner', 'close'];
   const out = document.createElement('canvas');
   out.id = 'sheet'; out.width = cell * views.length; out.height = cell * n;
@@ -177,7 +229,13 @@ if (q.get('room')) {
       ceil.visible = v !== 'overhead';
       if (v === 'door') { camera.position.set(plan.doors[0].x, 1.6, 0.3); camera.lookAt(W / 2, 1.0, -D * 0.8); }
       if (v === 'overhead') { camera.position.set(W / 2, H + Math.max(W, D) * 0.9, -D * 0.15); camera.lookAt(W / 2, 0, -D * 0.55); }
-      if (v === 'corner') { camera.position.set(W - 0.4, 2.2, -D + 0.4); camera.lookAt(W * 0.35, 0.8, -D * 0.25); }
+      if (v === 'corner') {
+        // (from the open floor nearest the back corner: never from inside a piece)
+        const gr = MB.interiors.grid(plan), want = [W - 0.6, D - 0.6];
+        let best = want, bd = Infinity;
+        for (let j = 0; j < gr.ny; j++) for (let i = 0; i < gr.nx; i++) if (gr.free[j * gr.nx + i]) { const x = (i + 0.5) * gr.step, y = (j + 0.5) * gr.step, dd = Math.hypot(x - want[0], y - want[1]); if (dd < bd) { bd = dd; best = [x, y]; } }
+        camera.position.set(best[0], 2.0, -best[1]); camera.lookAt(W * 0.35, 0.8, -D * 0.2);
+      }
       if (v === 'close') { const c = plan.pieces.find((p) => p.role === 'counter') || plan.pieces[0]; camera.position.set(c.x - 1.4, 1.5, -c.y + 2.2); camera.lookAt(c.x, 0.9, -c.y); }
       renderer.render(scene, camera);
       g2.drawImage(renderer.domElement, col * cell, row * cell);
