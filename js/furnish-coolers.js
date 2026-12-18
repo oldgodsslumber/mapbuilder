@@ -2,7 +2,9 @@
 // reach-in door wall (a konbini's drink wall: glass doors in a frame, a lit header, the stocked
 // shelves of the cold room behind), the open multideck (a canopy with its light, shelves on a tall
 // back, a deck well behind a bumper, a night blind), the chest freezer (an island well under
-// sliding glass lids) and the upright cooler (a free-standing cabinet of one or two glass doors).
+// sliding glass lids), the upright cooler (a free-standing cabinet of one or two glass doors) and
+// the walk-in front (a run of glass doors with the walk-in's insulated box behind them, stocked
+// shelves or kegs behind each door, a clerk door in the box's side or back).
 // Stock from the shelving's stocker (F.stocker), so a cooler's milk is a shelf's milk. Front toward
 // -y. Loads after js/furnish-shelving.js.
 (function () {
@@ -12,49 +14,56 @@
   const { lin, rbox, tube } = K;
   const FRAME = { black: 0x222224, stainless: 0xd8dadc, white: 0xeceae6 };
   const pick = F.pick;
-  const units = (s) => Math.max(1, Math.min({ 'reach-in': 6, upright: 2, multideck: 3, chest: 1 }[s.kind] || 1, Math.floor(s.units)));
+  const units = (s) => Math.max(1, Math.min({ 'reach-in': 6, upright: 2, multideck: 3, chest: 1, 'walkin-front': 10 }[s.kind] || 1, Math.floor(s.units)));
   // stocked levels (for the budget)
   const levels = (s) => (s.kind === 'chest' ? 2 : units(s) * (s.kind === 'multideck' ? 5 : 5));
+  const DOOR_KINDS = ['reach-in', 'upright', 'walkin-front'];
 
   F.family({
     id: 'cooler', name: 'Refrigerated cases', kind: 'cooler',
     budget: (s) => ({ l0: 4000 + 2000 * levels(s), l1: 400 + 70 * levels(s) }),
     slots: {
-      kind: ['reach-in', 'multideck', 'chest', 'upright'],
+      kind: ['reach-in', 'multideck', 'chest', 'upright', 'walkin-front'],
       frame: ['black', 'stainless', 'white'],
       handle: ['bar', 'recessed'],
       header: ['lit', 'plain'],
-      goods: ['drinks', 'cans', 'dairy', 'frozen', 'prepared'],
+      goods: ['drinks', 'cans', 'dairy', 'frozen', 'prepared', 'kegs'],
       blind: ['none', 'night-blind'],
+      clerk: ['side', 'back'],
     },
     dims: {
-      units: (s) => ({ 'reach-in': [2, 6.99], upright: [1, 2.99], multideck: [1, 3.99], chest: [1, 1] })[s.kind],
-      height: (s) => ({ 'reach-in': [2.05, 2.3], upright: [1.9, 2.05], multideck: [1.85, 2.1], chest: [0.82, 0.9] })[s.kind],
-      depth: (s) => ({ 'reach-in': [0.75, 0.95], upright: [0.6, 0.72], multideck: [0.8, 0.95], chest: [0.85, 1.0] })[s.kind],
+      units: (s) => ({ 'reach-in': [2, 6.99], upright: [1, 2.99], multideck: [1, 3.99], chest: [1, 1], 'walkin-front': [3, 10.99] })[s.kind],
+      height: (s) => ({ 'reach-in': [2.05, 2.3], upright: [1.9, 2.05], multideck: [1.85, 2.1], chest: [0.82, 0.9], 'walkin-front': [2.5, 2.75] })[s.kind],
+      depth: (s) => ({ 'reach-in': [0.75, 0.95], upright: [0.6, 0.72], multideck: [0.8, 0.95], chest: [0.85, 1.0], 'walkin-front': [2.4, 3.7] })[s.kind],
     },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined;
-      const doors = s.kind === 'reach-in' || s.kind === 'upright';
+      const doors = DOOR_KINDS.includes(s.kind);
       if (def('handle') && !doors && s.handle !== 'bar') out.push('only doors have handles (bar as a placeholder)');
       if (def('header') && s.kind === 'chest' && s.header !== 'plain') out.push('a chest freezer has no header');
       if (def('goods')) {
         if (s.kind === 'chest' && s.goods !== 'frozen') out.push('a chest freezer holds frozen goods');
         if (s.goods === 'frozen' && s.kind === 'multideck') out.push('frozen goods need doors or lids');
+        if (s.goods === 'kegs' && s.kind !== 'walkin-front') out.push('kegs stand in a walk-in');
+        if (s.goods === 'prepared' && s.kind === 'walkin-front') out.push('a walk-in holds drinks, dairy, frozen goods or kegs');
       }
+      if (def('clerk') && s.kind !== 'walkin-front' && s.clerk !== 'side') out.push('only a walk-in has a clerk door (side as a placeholder)');
       if (def('blind') && s.kind !== 'multideck' && s.blind !== 'none') out.push('a night blind is for an open case');
       return out;
     },
     styles: {
-      konbini: { kind: ['reach-in', 'multideck', 'chest'], frame: ['black', 'white'], goods: ['drinks', 'cans', 'dairy', 'prepared', 'frozen'], header: ['lit'] },
-      grocery: { kind: ['multideck', 'reach-in', 'chest'], frame: ['black', 'stainless', 'white'], goods: ['dairy', 'frozen', 'drinks'] },
+      konbini: { kind: ['reach-in', 'multideck', 'chest', 'walkin-front'], frame: ['black', 'white'], goods: ['drinks', 'cans', 'dairy', 'prepared', 'frozen'], header: ['lit'] },
+      grocery: { kind: ['multideck', 'reach-in', 'chest', 'walkin-front'], frame: ['black', 'stainless', 'white'], goods: ['dairy', 'frozen', 'drinks'] },
       cafe: { kind: ['upright', 'multideck'], frame: ['black', 'stainless'], goods: ['drinks', 'prepared'], header: ['lit', 'plain'] },
-      liquor: { kind: ['reach-in', 'upright'], frame: ['black', 'stainless'], goods: ['drinks', 'cans'], header: ['lit'] },
+      liquor: { kind: ['reach-in', 'upright', 'walkin-front'], frame: ['black', 'stainless'], goods: ['drinks', 'cans'], header: ['lit'] },
+      taproom: { kind: ['walkin-front'], frame: ['black', 'stainless'], goods: ['kegs', 'cans'], header: ['lit', 'plain'] },
     },
     palette(s, r) {
-      return { frame: FRAME[s.frame], inside: s.frame === 'black' ? 0x2a2a2c : 0xe8e8e4, header: pick([0xc82a2a, 0x2a5ab0, 0x2a8a4a, 0xf0f0ec, 0x1e1e20], r), stock: Math.floor(r() * 1e9) };
+      return { frame: FRAME[s.frame], inside: s.frame === 'black' ? 0x2a2a2c : 0xe8e8e4, header: pick([0xc82a2a, 0x2a5ab0, 0x2a8a4a, 0xf0f0ec, 0x1e1e20], r), stock: Math.floor(r() * 1e9), panel: pick([0xf0f0ec, 0xe8e6e0, 0xd8dadc], r) };
     },
     details(s) {
-      const doors = s.kind === 'reach-in' || s.kind === 'upright';
+      const doors = DOOR_KINDS.includes(s.kind), wf = s.kind === 'walkin-front';
+      if (wf) return ['frame', 'door', 'door.0.glass', 'handle', 'shelf', s.header === 'lit' && 'header', 'grille', 'goods', 'box', 'clerk', 'clerk.handle', 'clerk.hinge', 'clerk.kick'];
       return ['frame', doors && 'door', doors && 'door.0.glass', doors && 'handle', s.kind !== 'chest' && 'shelf', s.header === 'lit' && 'header', s.kind === 'multideck' && 'canopy', s.kind === 'multideck' && 'bumper',
         s.kind === 'chest' && 'lid', 'grille', s.blind === 'night-blind' && 'blind', 'goods'];
     },
@@ -103,6 +112,7 @@
         shelves.push({ rect: [bx0 + 0.03, yF + 0.03, bx1 - 0.03, yB - 0.03], z });
       }
     }
+    if (s.kind === 'walkin-front') return walkinFront(s, lod, m, { box, st, door, header, bayShelves, kF, fMat, kIn, kDark, kSteel, sharp, shelves, probes });
     if (s.kind === 'reach-in' || s.kind === 'upright') {
       // ---- doors in a frame; the cold room (or the cabinet) behind them
       const reach = s.kind === 'reach-in', dw = reach ? 0.76 : 0.6, W = n * dw + (n + 1) * 0.05, x0 = -W / 2, x1 = W / 2;
@@ -187,5 +197,81 @@
     st.flat('goods.well', x0 + wall, x1 - wall, -D / 2 + wall, D / 2 - wall, zIn, H - 0.03 - zIn, 'frozen');
     probes.push({ name: 'height', x: x0 + 0.02, y: 0, range: [0.82, 0.92] });
     return { shelves: [{ rect: [x0 + wall + 0.03, -D / 2 + wall + 0.03, x1 - wall - 0.03, D / 2 - wall - 0.03], z: zIn }], probes, clearance: { front: 1.0, back: 1.0, side: 0 } };
+  }
+  // ---- the walk-in front: the customer face of a walk-in cooler. A run of glass doors (0.76 m) in a
+  // frame with its header, stocked shelves (or kegs on racks) behind each door, and the walk-in's
+  // insulated box behind the door line: side panels the full depth, the back, the roof, a fascia
+  // over the frame, a raised floor inside, a clerk door in the right side or the back. Front toward
+  // -y, the box to y = depth / 2.
+  function walkinFront(s, lod, m, c) {
+    const { box, door, header, bayShelves, kF, fMat, kIn, kDark, sharp, shelves, probes } = c;
+    const hi = lod === 0, N = (a, b) => (hi ? a : b), T = F.kitTools(m, hi);
+    const n = units(s), H = s.height, D = s.depth, dw = 0.76, mw = 0.05, W = n * dw + (n + 1) * mw, x0 = -W / 2, x1 = W / 2, pt = 0.1;
+    const yf = -D / 2, yb = D / 2, frameD = 0.08, kick = 0.1, zd1 = 2.12, hdr = 0.26, zf = zd1 + hdr, kP = lin(s.colors.panel), kS = lin(0xd8dadc);
+    // the frame: end stiles and mullions, the sill, the head with its header
+    for (let i = 0; i <= n; i++) { const a = x0 + i * (dw + mw); box('frame.mullion.' + i, fMat, a, a + mw, yf, yf + frameD, kick, zd1, 0.003, kF); }
+    box('frame.sill', fMat, x0, x1, yf, yf + frameD, 0, kick, 0.003, kF);
+    box('frame.head', fMat, x0, x1, yf, yf + frameD, zd1, zf, 0.003, kF);
+    header(x0 + 0.03, x1 - 0.03, yf, zd1, zf);
+    box('grille', 'iron', x0 + 0.1, x1 - 0.1, yf - 0.004, yf, 0.025, kick - 0.025, N(0.001, 0), kDark, hi ? {} : sharp);
+    // the box: its panels round the room, the fascia over the frame, the floor inside at the sill
+    box('box.side.0', 'powder', x0 - pt, x0, yf, yb, 0, H, N(0.006, 0), kP);
+    box('box.side.1', 'powder', x1, x1 + pt, yf, yb, 0, H, N(0.006, 0), kP);
+    box('box.back', 'powder', x0, x1, yb - pt, yb, 0, H, N(0.006, 0), kP);
+    box('box.top', 'powder', x0, x1, yf, yb - pt, H - pt, H, N(0.006, 0), kP);
+    box('box.fascia', 'powder', x0, x1, yf, yf + pt, zf, H - pt, N(0.004, 0), kP);
+    const yb0 = yf + frameD, rackD = 0.9, yR = yb0 + 0.02 + rackD;
+    box('box.floor', fMat, x0, x1, yb0, yb - pt, 0, kick, 0, kIn, sharp);
+    // the doors, the racks behind them (a side panel at each mullion), stocked
+    const kegs = s.goods === 'kegs';
+    for (let i = 0; i < n; i++) {
+      const a0 = x0 + mw + i * (dw + mw), a1 = a0 + dw;
+      door('door.' + i, a0 - 0.02, a1 + 0.02, yf, kick - 0.02, zd1 + 0.02, i % 2 === 1);
+      const bx0 = i === 0 ? x0 : a0 - 0.015, bx1 = i === n - 1 ? x1 : a1 + 0.015;
+      if (i > 0) box('frame.divider.' + i, fMat, a0 - 0.035, a0 - 0.015, yb0 + 0.02, yR, kick, zd1, 0, kIn, sharp);
+      if (hi && i > 0) box('frame.light.' + i, 'screen', a0 - 0.035, a0 - 0.015, yb0, yb0 + 0.006, kick + 0.05, zd1 - 0.05, 0, lin(0xf4f8ff), sharp);
+      if (!kegs) { bayShelves('b' + i, bx0, bx1, yb0 + 0.02, yR, kick, zd1, 5, true); continue; }
+      // kegs: half barrels on the floor and on the first rack shelf, sixtels on the second
+      const lv = [kick, kick + 0.66, kick + 1.32];
+      lv.forEach((z, k) => {
+        if (k > 0) box('shelf.b' + i + '.' + k, fMat, bx0, bx1, yb0 + 0.02, yR, z - 0.03, z, N(0.002, 0), kIn);
+        const r = k < 2 ? 0.2 : 0.12, h = 0.59, cols = Math.max(1, Math.floor((bx1 - bx0 - 0.01) / (2 * r + 0.01))), rows = 2;
+        // (L1: one block round a level's kegs)
+        if (!hi) { box('goods.b' + i + '.' + k, 'stainless', bx0 + (bx1 - bx0) / (2 * cols) - r, bx1 - (bx1 - bx0) / (2 * cols) + r, yb0 + 0.02 + rackD / 4 - r, yb0 + 0.02 + (rackD * 3) / 4 + r, z, z + h, 0, kS, sharp); shelves.push({ rect: [bx0 + 0.03, yb0 + 0.05, bx1 - 0.03, yR - 0.03], z }); return; }
+        for (let a = 0; a < cols; a++) for (let b = 0; b < rows; b++) {
+          const cx = bx0 + ((bx1 - bx0) * (a + 0.5)) / cols, cy = yb0 + 0.02 + (rackD * (b + 0.5)) / rows;
+          T.lathe('goods.b' + i + '.' + k, 'stainless', [cx, cy, z], [0, 0, 1], [[0, r * 0.93], [0.025, r * 0.97], [0.04, r * 0.9], [0.07, r * 0.98], [h / 2, r], [h - 0.07, r * 0.98], [h - 0.04, r * 0.9], [h - 0.025, r * 0.97], [h, r * 0.93]], N(20, 8), kS);
+        }
+        shelves.push({ rect: [bx0 + 0.03, yb0 + 0.05, bx1 - 0.03, yR - 0.03], z });
+      });
+    }
+    // the clerk door: in the right side's aisle, or in the back near the right end
+    const side = s.clerk !== 'back', xs = x1 + pt, uc = side ? (yR + yb - pt) / 2 : x1 - 0.75;
+    const fb = (name, mat, u0, u1, v0, v1, z0, z1, r, k, o) => (side ? box(name, mat, xs + v0, xs + v1, u0, u1, z0, z1, r, k, o) : box(name, mat, u0, u1, yb + v0, yb + v1, z0, z1, r, k, o));
+    const hd = 0.43, dh = 2.0;
+    fb('clerk.frame.0', 'stainless', uc - hd - 0.05, uc - hd, 0, 0.004, 0, dh + 0.05, N(0.0015, 0), kS);
+    fb('clerk.frame.1', 'stainless', uc + hd, uc + hd + 0.05, 0, 0.004, 0, dh + 0.05, N(0.0015, 0), kS);
+    fb('clerk.frame.2', 'stainless', uc - hd, uc + hd, 0, 0.004, dh, dh + 0.05, N(0.0015, 0), kS);
+    fb('clerk', 'powder', uc - hd + 0.002, uc + hd - 0.002, 0, 0.045, 0.012, dh - 0.004, N(0.006, 0), kP);
+    fb('clerk.kick', 'stainless', uc - hd + 0.02, uc + hd - 0.02, 0.045, 0.051, 0.03, 0.33, N(0.002, 0), kS);
+    for (const z of [0.3, 1.0, 1.7]) fb('clerk.hinge', 'chrome', uc - hd - 0.04, uc - hd + 0.09, 0.045, 0.07, z, z + 0.14, N(0.006, 0), kS);
+    fb('clerk.handle', 'chrome', uc + hd - 0.2, uc + hd - 0.03, 0.045, 0.085, 1.0, 1.1, N(0.008, 0), kS);
+    fb('clerk.handle.lock', 'chrome', uc + hd - 0.09, uc + hd - 0.03, 0.045, 0.065, 0.92, 1.0, N(0.004, 0), kS);
+    // the panels' seams, a hair proud (L0): down both sides and the back every 1.15 m, clear of the
+    // clerk door
+    if (hi) {
+      const seams = (a, b, put) => { const np = Math.max(2, Math.round((b - a) / 1.15)); for (let i = 1; i < np; i++) put(a + ((b - a) * i) / np); };
+      const kSeam = lin(0xb8bcc0), SE = { as: { sharp: true } };
+      seams(yf, yb, (y) => box('box.seam', 'iron', x0 - pt - 0.0015, x0 - pt + 0.004, y - 0.002, y + 0.002, 0.005, H - 0.005, 0, kSeam, SE));
+      seams(yf, yb, (y) => { if (!side || Math.abs(y - uc) > hd + 0.1) box('box.seam', 'iron', xs - 0.004, xs + 0.0015, y - 0.002, y + 0.002, 0.005, H - 0.005, 0, kSeam, SE); });
+      seams(x0 - pt, xs, (x) => { if (side || Math.abs(x - uc) > hd + 0.1) box('box.seam', 'iron', x - 0.002, x + 0.002, yb - 0.004, yb + 0.0015, 0.005, H - 0.005, 0, kSeam, SE); });
+    }
+    probes.push({ name: 'height', size: 'h', value: H, range: [2.5, 2.75] });
+    return {
+      shelves, probes, clearance: { front: 1.2, back: side ? 0 : 1.0, side: 0 },
+      // the clerk door: on the box's right side (at: its center's y) or its back (at: its x), w wide
+      clerk: { face: side ? 'right' : 'back', at: +uc.toFixed(3), w: 2 * hd },
+      box: { x0: +(x0 - pt).toFixed(3), x1: +(x1 + pt).toFixed(3), y0: +yf.toFixed(3), y1: +yb.toFixed(3) },
+    };
   }
 })();

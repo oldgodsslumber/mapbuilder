@@ -1,7 +1,9 @@
 // Kitchen kit for the furniture catalog (BACK_ROOMS_PLAN.md, A4). One family, `kitchen`: the
 // stainless worktable, the three-compartment sink, the hand sink, the range (burners over an oven,
 // its backguard and shelf), the reach-in fridge, the sandwich prep table, the door-type dish machine
-// and the front of a walk-in cooler. The griddle, fryer and hood stay in `equipment`.
+// and the front of a walk-in cooler. The griddle, fryer and hood stay in `equipment`. Added for
+// INTERIORS_GUIDE.md section 6: the charbroiler, the pass (in its pass window), the soiled and clean
+// dish tables either side of the dish machine, and the wall overshelf with its stock.
 // Back toward the wall at +y, front toward -y. Loads after js/furnish-restroom.js.
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
@@ -28,32 +30,51 @@
     panrack: { w: [0.51, 0.56], d: [0.66, 0.71], h: [1.7, 1.78] },
     wok: { w: [0.9, 1.6], d: [0.8, 0.95], h: [1.1, 1.2] },
     bins: { w: [0.33, 0.4], d: [0.7, 0.76], h: [0.7, 0.74] },
+    charbroiler: { w: [0.6, 0.9], d: [0.76, 0.86], h: [1.1, 1.25] },
+    pass: { w: [0.9, 2.4], d: [0.3, 0.45], h: [1.9, 2.15] },
+    dishtable: { w: [0.6, 2.4], d: [0.7, 0.76], h: [1.0, 2.05] },
+    overshelf: { w: [0.6, 2.4], d: [0.3, 0.46], h: [0.25, 0.7] },
   };
+  // (the dish tables and the overshelf narrow their ranges by their slot)
+  const SUB = { dishtable: { soiled: { w: [1.4, 2.4], h: [1.9, 2.05] }, clean: { w: [0.6, 2.1], h: [1.0, 1.1] } }, overshelf: { single: { h: [0.25, 0.32] }, double: { h: [0.6, 0.7] } } };
+  const rangeOf = (s, k) => { const sub = s.kind === 'dishtable' ? SUB.dishtable[s.side] : s.kind === 'overshelf' ? SUB.overshelf[s.shelves] : null; return (sub && sub[k]) || KK[s.kind][k]; };
+  // the pass window's wall: the partition between kitchen and floor (js/interiors.js WALL_T)
+  const PASS_WALL = 0.12;
   const FOOD = [0xc83a2a, 0x4a8a3a, 0xe8d8a8, 0xf0c83a, 0x6a3a2a, 0xe8e4dc, 0x8a2a4a];
 
   F.family({
     id: 'kitchen', name: 'Kitchen kit', kind: 'equipment',
     budget: (s) => ({
-      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 6000, prepfridge: 9000, dishmachine: 5000, walkin: 3000, icemaker: 6000, mixer: 8000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 3000 }[s.kind],
-      l1: { worktable: 500, sink3: 800, handsink: 400, range: 1200, reachin: 800, prepfridge: 700, dishmachine: 400, walkin: 300, icemaker: 400, mixer: 600, stockpot: 600, convection: 900, panrack: 900, wok: 900, bins: 300 }[s.kind],
+      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 6000, prepfridge: 9000, dishmachine: 5000, walkin: 3000, icemaker: 6000, mixer: 8000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 3000, charbroiler: 9000, pass: 4000, dishtable: 7000, overshelf: 8000 }[s.kind],
+      l1: { worktable: 500, sink3: 800, handsink: 400, range: 1200, reachin: 800, prepfridge: 700, dishmachine: 400, walkin: 300, icemaker: 400, mixer: 600, stockpot: 600, convection: 900, panrack: 900, wok: 900, bins: 300, charbroiler: 800, pass: 600, dishtable: 900, overshelf: 900 }[s.kind],
     }),
-    slots: { kind: Object.keys(KK), splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
-    dims: { w: (s) => KK[s.kind].w, d: (s) => KK[s.kind].d, h: (s) => KK[s.kind].h },
+    slots: { kind: Object.keys(KK), splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'], base: ['stand', 'chef-base', 'floor'], side: ['soiled', 'clean'], flow: ['ltr', 'rtl'], shelves: ['single', 'double'] },
+    dims: { w: (s) => rangeOf(s, 'w'), d: (s) => rangeOf(s, 'd'), h: (s) => rangeOf(s, 'h') },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
       if (def('splash') && s.kind !== 'worktable' && s.splash !== 'splash') out.push('only a worktable has a splash choice (splash as a placeholder)');
       if (def('doors') && s.kind !== 'reachin' && s.doors !== 'full') out.push('only a reach-in has half doors (full as a placeholder)');
       if (def('lid') && s.kind !== 'prepfridge' && s.lid !== 'closed') out.push('only a prep table has a lid (closed as a placeholder)');
+      if (def('base') && s.kind !== 'charbroiler' && s.base !== 'stand') out.push('only a charbroiler has a base choice (stand as a placeholder)');
+      if (def('side') && s.kind !== 'dishtable' && s.side !== 'soiled') out.push('only a dish table is soiled or clean (soiled as a placeholder)');
+      if (def('flow') && s.kind !== 'dishtable' && s.flow !== 'ltr') out.push('only a dish table has a flow (ltr as a placeholder)');
+      if (def('shelves') && s.kind !== 'overshelf' && s.shelves !== 'single') out.push('only an overshelf is single or double (single as a placeholder)');
       return out;
     },
     styles: {
-      diner: { kind: ['worktable', 'sink3', 'handsink', 'range', 'reachin', 'prepfridge', 'dishmachine', 'walkin', 'icemaker', 'convection', 'panrack'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
-      cafe: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'prepfridge', 'dishmachine', 'icemaker', 'convection'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
+      diner: { kind: ['worktable', 'sink3', 'handsink', 'range', 'reachin', 'prepfridge', 'dishmachine', 'walkin', 'icemaker', 'convection', 'panrack', 'charbroiler', 'pass', 'dishtable', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
+      cafe: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'prepfridge', 'dishmachine', 'icemaker', 'convection', 'pass', 'dishtable', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
       konbini: { kind: ['handsink', 'reachin', 'walkin', 'worktable'], splash: ['none', 'splash'], doors: ['full'], lid: ['closed'] },
-      bakery: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'mixer', 'panrack', 'bins', 'convection', 'walkin'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed'] },
-      noodle: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'stockpot', 'icemaker', 'prepfridge', 'walkin'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
-      takeout: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'wok', 'stockpot', 'icemaker', 'prepfridge', 'bins'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
-      bar: { kind: ['handsink', 'sink3', 'icemaker', 'reachin', 'worktable', 'dishmachine', 'walkin'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed'] },
+      bakery: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'mixer', 'panrack', 'bins', 'convection', 'walkin', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed'] },
+      noodle: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'stockpot', 'icemaker', 'prepfridge', 'walkin', 'pass', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
+      takeout: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'wok', 'stockpot', 'icemaker', 'prepfridge', 'bins', 'pass', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
+      bar: { kind: ['handsink', 'sink3', 'icemaker', 'reachin', 'worktable', 'dishmachine', 'walkin', 'charbroiler', 'pass', 'dishtable', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed'] },
+    },
+    // (a slot only one kind has, set to its real option, means that kind: the checker forces one
+    // slot at a time)
+    fix(s) {
+      const own = { splash: ['worktable', 'splash'], doors: ['reachin', 'full'], lid: ['prepfridge', 'closed'], base: ['charbroiler', 'stand'], side: ['dishtable', 'soiled'], flow: ['dishtable', 'ltr'], shelves: ['overshelf', 'single'] };
+      for (const k in own) if (s[k] !== undefined && s[k] !== own[k][1] && s.kind !== own[k][0]) s.kind = own[k][0];
     },
     palette(s, r) { return { panel: pick([0xf0f0ec, 0xc8ccd0, 0xe8e6e0], r), seed: Math.floor(r() * 1e9) }; },
     details(s) {
@@ -73,6 +94,10 @@
         panrack: ['upright', 'frame', 'runner', 'pan', 'caster'],
         wok: ['body', 'deck', 'trough', 'ring', 'wok', 'wok.0.handle', 'splash', 'faucet', 'lever', 'leg'],
         bins: ['body', 'lid', 'caster', 'label'],
+        charbroiler: ['body', 'panel', 'knob', 'trough', 'radiant', 'burner', 'grate', 'backguard', 'leg', s.base === 'chef-base' && 'drawer', s.base === 'chef-base' && 'caster', s.base === 'floor' && 'door'],
+        pass: ['shelf', 'trim', 'liner', 'bracket', 'lamp', 'lamp.element', 'lamp.hanger', 'rail', 'rail.ticket'],
+        dishtable: ['top', 'rim', 'splash', 'leg', 'foot', 'shelf', s.side === 'soiled' && 'bowl', s.side === 'soiled' && 'rinse', s.side === 'soiled' && 'rinse.spring', s.side === 'soiled' && 'rinse.head', s.side === 'soiled' && 'rack'],
+        overshelf: ['standard', 'shelf', 'bracket', 'lip', 'stuff'],
       })[s.kind];
     },
     build: (s, lod, m) => buildKitchen(s, lod, m),
@@ -114,6 +139,11 @@
       case 'wok':
       case 'bins':
         return buildMore(s, lod, m, { T, R, legs, legPts, kS, kSd, kDark, kWhite, N, hi });
+      case 'charbroiler':
+      case 'pass':
+      case 'dishtable':
+      case 'overshelf':
+        return buildLine(s, lod, m, { T, R, legs, legPts, kS, kSd, kDark, kWhite, N, hi });
       case 'worktable': {
         const zt = H, t = 0.04, ins = 0.05;
         box('top', 'stainless', x0, x1, yf + 0.02, yb, zt - t, zt, N(0.003, 0), kS);
@@ -488,6 +518,281 @@
         box('lid.back', 'plastic', x0 + 0.005, x1 - 0.005, yf + 0.22, yb - 0.005, H - 0.02, H, N(0.005, 0), kB);
         box('label', 'paper', -0.1, 0.1, yf - 0.003, yf, 0.3, 0.42, 0, lin(pick([0xe8e0c8, 0xc8d8e8, 0xe8d0c8], R)), SHARP);
         return { mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 }, probes };
+      }
+    }
+  }
+  // ---- the kinds added for INTERIORS_GUIDE.md section 6 (a pub's cook line and dish): the
+  // charbroiler, the pass in its pass window, the dish tables either side of the dish machine, the
+  // wall overshelf with its stock
+  function buildLine(s, lod, m, c) {
+    const { T, R, legs, kS, kSd, kDark, kWhite, N, hi } = c, { box, lathe, rod, knob, corners } = T, K = MB.meshkit;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const probes = [{ name: 'height', size: 'h', value: H, range: rangeOf(s, 'h') }];
+    // a caster (a puck under a fork) at (x, y), the fork up to z; L1 one block
+    const caster = (name, x, y, z) => {
+      if (!hi) { box(name, 'rubber', x - 0.03, x + 0.03, y - 0.03, y + 0.03, 0, z, 0, T.kRub, SHARP); return; }
+      lathe(name, 'rubber', [x, y, 0], [0, 0, 1], [[0, 0.024], [0.01, 0.03], [0.04, 0.03], [0.05, 0.024]], 12, T.kRub);
+      box(name + '.fork', 'chrome', x - 0.024, x + 0.024, y - 0.02, y + 0.02, 0.049, z, 0.003, kS, { as: { joint: true } });
+    };
+    // a triangular gusset under a shelf, 8 mm thick at x: its back edge down the wall from (yw, zTop),
+    // its top edge under the shelf out to yOut, gh tall
+    // (its tip cut square, 25 mm tall, so no corner is a sliver; sheet metal, sharp)
+    const gusset = (name, x, yw, yOut, zTop, gh, o) => {
+      let pts = [[yw, zTop], [yOut, zTop], [yOut, zTop - 0.025], [yw, zTop - gh]];
+      const ar = (pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[2][0] - pts[0][0]) * (pts[1][1] - pts[0][1]);
+      if (ar < 0) pts.reverse();
+      T.prism(name, 'stainless', pts, x - 0.004, x + 0.004, 0, kS, { axis: 'x', as: o });
+    };
+    switch (s.kind) {
+      case 'charbroiler': {
+        // the base (an open stand, a refrigerated chef base, or the floor model's cabinet), then the
+        // broiler: the burner box, the front panel with a knob per burner and the grease trough on
+        // it, the side walls, glowing burners under rows of radiants, the cast grates on two rails,
+        // the backguard with its flue
+        let zu;
+        // the countertop unit's short legs, standing on a top at z
+        const unitLegs = (z) => { for (const [x, y, i] of corners(x0 + 0.05, x1 - 0.05, yf + 0.1, yb - 0.06)) lathe('leg.unit.' + i, 'stainless', [x, y, z], [0, 0, 1], [[0, 0.016], [0.012, 0.02], [0.082, 0.02]], N(12, 6), kS); };
+        if (s.base === 'chef-base') {
+          const zs = 0.66, dw = W / 2;
+          for (const [x, y, i] of corners(x0 + 0.06, x1 - 0.06, yf + 0.08, yb - 0.06)) caster('caster.' + i, x, y, 0.122);
+          box('base', 'stainless', x0, x1, yf + 0.03, yb, 0.12, zs - 0.04, N(0.004, 0), kS);
+          box('base.top', 'stainless', x0, x1, yf, yb, zs - 0.04, zs, N(0.004, 0), kS);
+          for (let i = 0; i < 2; i++) {
+            const a = x0 + i * dw + 0.008, b = a + dw - 0.016;
+            box('drawer.' + i, 'stainless', a, b, yf + 0.005, yf + 0.03, 0.15, zs - 0.07, N(0.004, 0), kSd);
+            T.barPull('drawer.' + i + '.handle', [a + 0.05, yf - 0.025, zs - 0.13], [b - 0.05, yf - 0.025, zs - 0.13], [0, 0.03, 0], 0.011, 0.008, kS);
+          }
+          unitLegs(zs);
+          zu = zs + 0.08;
+        } else if (s.base === 'stand') {
+          const zs = 0.61, ins = 0.05;
+          legs(corners(x0 + ins, x1 - ins, yf + 0.02 + ins, yb - ins).map(([x, y]) => [x, y]), zs - 0.035 + 0.004);
+          box('stand', 'stainless', x0, x1, yf + 0.02, yb, zs - 0.035, zs, N(0.003, 0), kS);
+          box('stand.shelf', 'stainless', x0 + ins - 0.019, x1 - ins + 0.019, yf + 0.02 + ins - 0.019, yb - ins + 0.019, 0.24, 0.26, N(0.003, 0), kSd);
+          unitLegs(zs);
+          zu = zs + 0.08;
+        } else {
+          const zl = 0.15;
+          zu = 0.66;
+          legs(corners(x0 + 0.06, x1 - 0.06, yf + 0.1, yb - 0.06).map(([x, y]) => [x, y]), zl + 0.004, 0.024);
+          box('cabinet', 'stainless', x0, x1, yf + 0.04, yb, zl, zu, N(0.004, 0), kS);
+          box('door', 'stainless', x0 + 0.03, x1 - 0.03, yf + 0.015, yf + 0.04, zl + 0.04, zu - 0.04, N(0.004, 0), kSd);
+          T.barPull('door.handle', [x0 + 0.1, yf - 0.02, zu - 0.1], [x1 - 0.1, yf - 0.02, zu - 0.1], [0, 0.035, 0], 0.011, 0.008, kS);
+        }
+        const zg = zu + 0.25, zb = zg - 0.09, yp = yf + 0.07, ybk = yb - 0.06, sw = 0.025, nk = Math.max(2, Math.round(W / 0.3));
+        box('body', 'stainless', x0, x1, yp, yb, zu, zb, N(0.004, 0), kS);
+        box('panel', 'stainless', x0, x1, yf, yp, zu, zb, N(0.004, 0), kSd);
+        for (let i = 0; i < nk; i++) knob('knob.' + i, x0 + (W * (i + 0.5)) / nk, yf, (zu + zb) / 2, kDark, 0.02);
+        T.openBox('trough', 'stainless', x0 + 0.002, x1 - 0.002, yf, yp, zb, zb + 0.045, kSd, { t: 0.004 });
+        for (const [a, b, j] of [[x0, x0 + sw, 0], [x1 - sw, x1, 1]]) box('body.side.' + j, 'stainless', a, b, yp, ybk, zb, zg + 0.03, N(0.003, 0), kS);
+        box('backguard', 'stainless', x0, x1, ybk, yb, zb, H, N(0.004, 0), kS);
+        box('backguard.flue', 'iron', x0 + 0.06, x1 - 0.06, ybk - 0.004, ybk, H - 0.08, H - 0.03, 0, kDark, SHARP);
+        // the burners glowing between rows of radiants (tents of steel, side to side), the grates on
+        // their front and back rails
+        const gx0 = x0 + sw, gx1 = x1 - sw, ga = yp + 0.01, gb = ybk - 0.01, nr = Math.max(4, Math.round((gb - ga) / 0.1)), pitch = (gb - ga) / nr, hw = Math.min(0.03, pitch * 0.32);
+        for (let i = 0; i < nr; i++) {
+          const yc = ga + pitch * (i + 0.5);
+          T.prism('radiant.' + i, 'iron', [[yc - hw, zb], [yc + hw, zb], [yc, zb + 0.04]], gx0, gx1, 0.003, lin(0x3a2a24), { axis: 'x' });
+          if (hi && i > 0) box('burner.' + i, 'lamp', gx0 + 0.02, gx1 - 0.02, ga + pitch * i - 0.007, ga + pitch * i + 0.007, zb, zb + 0.004, 0, lin(0xff6a24), SHARP);
+        }
+        if (!hi) box('burner', 'lamp', gx0 + 0.02, gx1 - 0.02, ga + pitch - 0.007, ga + pitch + 0.007, zb, zb + 0.004, 0, lin(0xff6a24), SHARP);
+        for (const [a, b, j] of [[ga, ga + 0.02, 0], [gb - 0.02, gb, 1]]) box('grate.rail.' + j, 'iron', gx0, gx1, a, b, zg - 0.035, zg - 0.022, N(0.002, 0), kDark);
+        const nbar = Math.floor((gx1 - gx0) / 0.028), sp = (gx1 - gx0) / nbar;
+        if (hi) {
+          for (let i = 0; i < nbar; i++) { const x = gx0 + sp * (i + 0.5); box('grate', 'iron', x - 0.007, x + 0.007, ga, gb, zg - 0.022, zg, 0.002, kDark); }
+          // burgers on the grates, sometimes
+          if (R() < 0.6) {
+            const cols = Math.floor((gx1 - gx0 - 0.04) / 0.13), rows = Math.floor((gb - ga - 0.04) / 0.13);
+            for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+              if (R() < 0.55) continue;
+              const fx = gx0 + 0.02 + 0.13 * (i + 0.5), fy = ga + 0.02 + 0.13 * (j + 0.5);
+              lathe('food.' + i + '.' + j, 'food', [fx, fy, zg], [0, 0, 1], [[0, 0.05], [0.006, 0.055], [0.014, 0.05], [0.016, 0.02]], 14, lin(0x5a3220));
+            }
+          }
+        } else box('grate', 'iron', gx0, gx1, ga, gb, zg - 0.022, zg, 0, kDark, SHARP);
+        probes.push({ name: 'grate height', x: gx0 + sp / 2, y: ga + 0.01, range: [0.9, 1.0] });
+        return { mount: 'floor', clearance: { front: 1.0, back: 0, side: 0.1 }, probes };
+      }
+      case 'pass': {
+        // the pass in its window: the wall's mid-plane at y = 0 (the kitchen toward -y, the floor
+        // toward +y), PASS_WALL thick. The shelf through the window on the sill, a gusset under each
+        // overhang, a trim flange round the opening on each face, liners through the wall, the heat
+        // lamp hung from the head, the ticket rail on the kitchen side
+        const t = PASS_WALL, yk = -t / 2, yd = t / 2, fl = 0.012, tw = 0.05, st = 0.04, zs = 1.22, zh = H - tw, cx0 = x0 + tw, cx1 = x1 - tw;
+        box('shelf', 'stainless', cx0, cx1, yf, yb, zs - st, zs, N(0.005, 0), kS);
+        for (const [ya, yb2, q] of [[yk - fl, yk, 'k'], [yd, yd + fl, 'd']]) {
+          box('trim.' + q + '.l', 'stainless', x0, cx0, ya, yb2, zs - st, H, N(0.003, 0), kS, WALL);
+          box('trim.' + q + '.r', 'stainless', cx1, x1, ya, yb2, zs - st, H, N(0.003, 0), kS, WALL);
+          box('trim.' + q + '.head', 'stainless', cx0, cx1, ya, yb2, zh, H, N(0.003, 0), kS, WALL);
+        }
+        box('liner.l', 'stainless', cx0 - 0.01, cx0, yk, yd, zs - st, zh + 0.01, N(0.002, 0), kSd);
+        box('liner.r', 'stainless', cx1, cx1 + 0.01, yk, yd, zs - st, zh + 0.01, N(0.002, 0), kSd);
+        box('liner.head', 'stainless', cx0, cx1, yk, yd, zh, zh + 0.01, N(0.002, 0), kSd);
+        // the gussets under the shelf's overhangs, on the wall's two faces
+        const gxs = W > 1.6 ? [cx0 + 0.1, 0, cx1 - 0.1] : [cx0 + 0.1, cx1 - 0.1];
+        gxs.forEach((x, i) => {
+          gusset('bracket.k.' + i, x, yk, yf + 0.03, zs - st, 0.15, { wall: true });
+          gusset('bracket.d.' + i, x, yd, yb - 0.03, zs - st, 0.15, { wall: true });
+        });
+        // the heat lamp: a housing hung on two rods from the head, its element glowing under it
+        const zl = zs + 0.41, lx0 = cx0 + 0.06, lx1 = cx1 - 0.06;
+        box('lamp', 'stainless', lx0, lx1, -0.045, 0.045, zl, zl + 0.06, N(0.006, 0), kS);
+        box('lamp.element', 'lamp', lx0 + 0.03, lx1 - 0.03, -0.022, 0.022, zl - 0.006, zl, 0, lin(0xff7a3a), SHARP);
+        box('lamp.switch', 'plastic', lx1, lx1 + 0.025, -0.015, 0.015, zl + 0.015, zl + 0.045, N(0.003, 0), kDark);
+        for (const [x, j] of [[lx0 + 0.1, 0], [lx1 - 0.1, 1]]) rod('lamp.hanger.' + j, 'chrome', [x, 0, zl + 0.06], [x, 0, zh], 0.006, kS, { n: N(8, 4) });
+        // the ticket rail on the kitchen face of the head trim, tickets clipped in it
+        const ry = yk - fl - 0.022;
+        box('rail', 'aluminum', cx0 + 0.02, cx1 - 0.02, ry, yk - fl, zh + 0.004, H - 0.004, N(0.004, 0), lin(0xc4c8cc));
+        const nt = 2 + Math.floor(R() * 5), tk = { as: { sharp: true, solid: false } };
+        if (hi) box('rail.slot', 'iron', cx0 + 0.03, cx1 - 0.03, ry - 0.002, ry, zh + 0.018, zh + 0.03, 0, kDark, tk);
+        if (hi) for (let i = 0; i < nt; i++) {
+          const x = cx0 + 0.08 + ((cx1 - cx0 - 0.24) * (i + R() * 0.4)) / nt;
+          box('rail.ticket.' + i, 'paper', x, x + 0.075, ry - 0.0035, ry - 0.0025, zh - 0.11 - R() * 0.04, zh + 0.03, 0, lin(0xf4f0e4), tk);
+        }
+        // plates up under the lamp, sometimes
+        if (hi) for (const px of [-W / 4, W / 4]) {
+          if (R() < 0.4) continue;
+          const py = (R() - 0.5) * Math.min(0.1, D - 0.3);
+          lathe('plate.' + (px > 0 ? 1 : 0), 'china', [px, py, zs], [0, 0, 1], [[0, 0.07], [0.006, 0.08], [0.012, 0.12], [0.02, 0.13]], 24, kWhite);
+          lathe('plate.' + (px > 0 ? 1 : 0) + '.food', 'food', [px, py, zs + 0.02], [0, 0, 1], [[0, 0.07], [0.03, 0.06], [0.05, 0.03]], 14, lin(pick(FOOD, R)));
+        }
+        probes.push({ name: 'shelf height', x: cx0 + 0.03, y: yf + 0.03, range: [1.2, 1.24] });
+        // meta.window: the hole the room's wall needs (x from x0 to x1, z from z0 to z1, the wall t
+        // thick with its mid-plane at y); clear: the opening the trim leaves
+        return {
+          wall: true, mount: 'wall', inWall: t, probes,
+          window: { x0: +(cx0 - 0.01).toFixed(3), x1: +(cx1 + 0.01).toFixed(3), z0: +(zs - st).toFixed(3), z1: +(zh + 0.01).toFixed(3), y: 0, t, clear: [+cx0.toFixed(3), +cx1.toFixed(3), zs, +zh.toFixed(3)] },
+          surfaces: [{ rect: [cx0 + 0.03, yf + 0.03, cx1 - 0.03, yb - 0.03], z: zs }],
+          lights: [{ p: [0, 0, +(zl - 0.05).toFixed(3)], color: 0xff8a50, power: 1.2, range: 2.5, spot: { dir: [0, 0, -1], angle: 0.9 } }],
+          clearance: { front: 0.9, back: 0.9, side: 0 },
+        };
+      }
+      case 'dishtable': {
+        // a dish table: u runs from its outer end (u = 0) to the machine end (u = W, open, no rim);
+        // the machine is at +x for a soiled table in a left-to-right flow
+        const soiled = s.side === 'soiled', sg = (soiled ? 1 : -1) * (s.flow === 'rtl' ? -1 : 1);
+        const X = (u) => sg * (u - W / 2);
+        const bu = (name, mat, u0, u1, y0, y1, z0, z1, r, k, o) => box(name, mat, Math.min(X(u0), X(u1)), Math.max(X(u0), X(u1)), y0, y1, z0, z1, r, k, o);
+        const zt = 0.86, t = 0.04, ys = yb - 0.02, zsp = soiled ? zt + 0.2 : H;
+        // the top (round the sink on a soiled table), the raised rim on the front and the outer end,
+        // the splash with its top fold
+        const ua = W - 0.7, ub = W - 0.2, by0 = yf + 0.1, by1 = ys - 0.08;
+        if (soiled) {
+          bu('top', 'stainless', 0, ua, yf, ys, zt - t, zt, N(0.003, 0), kS);
+          bu('top.front', 'stainless', ua, ub, yf, by0, zt - t, zt, N(0.003, 0), kS);
+          bu('top.back', 'stainless', ua, ub, by1, ys, zt - t, zt, N(0.003, 0), kS);
+          bu('top.end', 'stainless', ub, W, yf, ys, zt - t, zt, N(0.003, 0), kS);
+          T.openBox('bowl', 'stainless', Math.min(X(ua), X(ub)) + 0.0005, Math.max(X(ua), X(ub)) - 0.0005, by0 + 0.0005, by1 - 0.0005, zt - 0.24, zt - 0.002, kSd, { t: 0.004 });
+          rod('bowl.drain', 'stainless', [X((ua + ub) / 2), (by0 + by1) / 2, zt - 0.238], [X((ua + ub) / 2), (by0 + by1) / 2, zt - 0.36], 0.02, kS, { n: N(10, 4) });
+        } else bu('top', 'stainless', 0, W, yf, ys, zt - t, zt, N(0.003, 0), kS);
+        bu('rim', 'stainless', 0, W, yf, yf + 0.03, zt, zt + 0.07, N(0.012, 0), kS);
+        bu('rim.end', 'stainless', 0, 0.03, yf + 0.03, ys, zt, zt + 0.07, N(0.012, 0), kS);
+        box('splash', 'stainless', x0, x1, ys, yb, zt - t, zsp, N(0.003, 0), kS, WALL);
+        box('splash.top', 'stainless', x0 + 0.002, x1 - 0.002, yb - 0.05, ys - 0.0005, zsp - 0.02, zsp, N(0.003, 0), kS);
+        const ins = 0.05;
+        const pts = [];
+        const nl = W > 1.9 ? 3 : 2;
+        for (let i = 0; i < nl; i++) { const x = x0 + ins + ((W - 2 * ins) * i) / (nl - 1); pts.push([x, yf + ins], [x, ys - ins]); }
+        legs(pts, zt - t + 0.004);
+        box('shelf', 'stainless', x0 + ins - 0.019, x1 - ins + 0.019, yf + ins - 0.019, ys - ins + 0.019, 0.24, 0.26, N(0.003, 0), kSd);
+        if (soiled) {
+          // the pre-rinse: a mixing valve on the splash, the riser up to its wall bracket, the arm
+          // forward, the spring hanging from it round the hose, the spray valve at its end
+          const xc = X((ua + ub) / 2), yr = yb - 0.07, zv = zt + 0.12, ztop = H - 0.1, ya = yb - 0.25, zhd = ztop - 0.5;
+          box('rinse.valve', 'chrome', xc - 0.1, xc + 0.1, yb - 0.09, ys, zv, zv + 0.06, N(0.008, 0), kS);
+          for (const sx of [-1, 1]) knob('rinse.valve.handle.' + (sx > 0 ? 1 : 0), xc + sx * 0.065, yb - 0.09, zv + 0.03, kS, 0.018);
+          rod('rinse', 'chrome', [xc, yr, zv + 0.06], [xc, yr, H - 0.03], 0.012, kS, { n: N(10, 4) });
+          box('rinse.bracket', 'chrome', xc - 0.016, xc + 0.016, yr - 0.01, yb, H - 0.1, H - 0.06, N(0.004, 0), kS, WALL);
+          rod('rinse.arm', 'chrome', [xc, yr, H - 0.04], [xc, ya, ztop], 0.01, kS, { n: N(10, 4) });
+          lathe('rinse.collar', 'chrome', [xc, ya, ztop + 0.012], [0, 0, -1], [[0, 0.014], [0.012, 0.028], [0.04, 0.028]], N(14, 6), kS);
+          rod('rinse.hose', 'rubber', [xc, ya, ztop - 0.02], [xc, ya, zhd + 0.1], 0.008, T.kRub, { n: N(8, 4) });
+          if (hi) {
+            const turns = 11, zs0 = ztop - 0.024, zs1 = zhd + 0.12, path = [];
+            for (let i = 0; i <= turns * 10; i++) { const a = (i / 10) * Math.PI * 2; path.push([xc + Math.cos(a) * 0.022, ya + Math.sin(a) * 0.022, zs0 + ((zs1 - zs0) * i) / (turns * 10)]); }
+            m.as('rinse.spring', 'chrome', () => K.sweepPath(m, path, K.circle(0.003, 6), kS, [0, 0, 1]), { joint: true });
+          } else lathe('rinse.spring', 'chrome', [xc, ya, zhd + 0.12], [0, 0, 1], [[0, 0.025], [ztop - 0.024 - zhd - 0.12, 0.025]], 6, kS);
+          lathe('rinse.head.collar', 'chrome', [xc, ya, zhd + 0.09], [0, 0, 1], [[0, 0.02], [0.04, 0.028]], N(14, 6), kS);
+          lathe('rinse.head', 'chrome', [xc, ya, zhd], [0, 0, 1], [[0, 0.026], [0.03, 0.022], [0.07, 0.018], [0.0905, 0.018]], N(14, 6), kS);
+          box('rinse.head.lever', 'chrome', xc - 0.012, xc + 0.012, ya - 0.05, ya - 0.016, zhd + 0.03, zhd + 0.08, N(0.004, 0), kS);
+          // the rack shelf over the outer end, on two posts up from the top, with dish racks on it
+          const ru0 = 0.05, ru1 = ua - 0.08, zr = zt + 0.52, rd = 0.53, nr = Math.max(1, Math.floor((ru1 - ru0) / 0.52));
+          bu('rack.shelf', 'stainless', ru0, ru1, yb - rd, yb, zr - 0.03, zr, N(0.004, 0), kS);
+          bu('rack.shelf.lip', 'stainless', ru0, ru1, yb - rd, yb - rd + 0.02, zr, zr + 0.03, N(0.003, 0), kS);
+          for (const [u, j] of [[ru0 + 0.05, 0], [ru1 - 0.05, 1]]) rod('rack.post.' + j, 'stainless', [X(u), ys - 0.04, zt], [X(u), ys - 0.04, zr - 0.03], 0.016, kS, { n: N(10, 5) });
+          const kRk = lin(0x5a6068);
+          for (let i = 0; i < nr; i++) {
+            const u0 = ru0 + 0.01 + i * 0.52, ux = Math.min(X(u0), X(u0 + 0.5));
+            T.openBox('rack.' + i, 'plastic', ux, ux + 0.5, yb - rd + 0.02 + 0.005, yb - 0.005, zr, zr + 0.1, kRk, { t: 0.006 });
+            if (R() < 0.5) T.openBox('rack.' + i + '.ext', 'plastic', ux + 0.004, ux + 0.496, yb - rd + 0.029, yb - 0.009, zr + 0.1, zr + 0.16, kRk, { t: 0.006 });
+          }
+        }
+        return { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, machine: { end: sg > 0 ? '+x' : '-x', x: sg * W / 2, z: zt }, probes };
+      }
+      default: {
+        // the overshelf: wall standards (flat bars on the wall), a shelf on gussets at each per level,
+        // an upturned lip at the back, stock on each shelf. z = 0 is its bottom edge; set it on the
+        // wall over the kit (meta.atZ)
+        const dbl = s.shelves === 'double', st = 0.035, tops = dbl ? [0.25, H] : [H], yw = yb - 0.012, nStd = W > 1.5 ? 3 : 2;
+        const sx = Array.from({ length: nStd }, (_, i) => x0 + 0.08 + ((W - 0.16) * i) / (nStd - 1));
+        sx.forEach((x, i) => box('standard.' + i, 'stainless', x - 0.02, x + 0.02, yw, yb, 0, H - 0.01, N(0.003, 0), kS, WALL));
+        tops.forEach((zt, li) => {
+          box('shelf.' + li, 'stainless', x0, x1, yf, yw, zt - st, zt, N(0.004, 0), kS);
+          box('lip.' + li, 'stainless', x0, x1, yw - 0.02, yw, zt, zt + 0.04, N(0.003, 0), kS);
+          // (an upper shelf's gussets short over a lower shelf's stock)
+          const gh = dbl && li === 1 ? 0.1 : Math.min(0.2, zt - st - 0.001);
+          if (hi) sx.forEach((x, i) => gusset('bracket.' + li + '.' + i, x, yw, yf + 0.04, zt - st, gh, { joint: true })); // (under the shelf: dropped at L1)
+          const hMax = li === 0 && dbl ? tops[1] - st - 0.1 - zt - 0.012 : 0.3;
+          stockShelf('stuff.' + li, x0 + 0.02, x1 - 0.02, yf + 0.012, yw - 0.022, zt, hMax);
+        });
+        return { wall: true, mount: 'wall', atZ: dbl ? 1.35 : 1.55, clearance: { front: 0, back: 0, side: 0 }, probes };
+      }
+    }
+    // a shelf's stock from xa to xb, y from yF to yB, standing on z, at most hMax tall: stacks of
+    // sheet pans and hotel pans, food boxes with colored lids, stacks of plates and bowls
+    function stockShelf(name, xa, xb, yF, yB, z, hMax) {
+      const dAv = yB - yF, kAl = lin(0xc4c8cc), LIDS = [0xc83a2a, 0x2a6ab0, 0x3a8a3a, 0xe8c83a, 0xf0f0ec];
+      let x = xa + R() * 0.04, id = 0;
+      while (id < 24) {
+        const nm = name + '.' + id++, q = R();
+        if (q < 0.12) { x += 0.06 + R() * 0.12; continue; }
+        if (q < 0.34) {
+          // sheet pans flat in a stack (half sheets if they fit, else quarter sheets)
+          const big = dAv >= 0.335, w = big ? 0.46 : 0.33, d = big ? 0.33 : 0.23, n = 3 + Math.floor(R() * 5), ph = 0.022;
+          if (x + w > xb || n * ph > hMax) continue;
+          const y0 = yB - d;
+          if (hi) for (let i = 0; i < n; i++) { const e = i % 2 ? 0.002 : 0; box(nm, 'aluminum', x + e, x + w - e, y0 + e, yB - e, z + i * ph, z + (i + 1) * ph, 0.003, kAl); }
+          else box(nm, 'aluminum', x, x + w, y0, yB, z, z + n * ph, 0, kAl);
+          x += w + 0.03;
+        } else if (q < 0.52) {
+          // hotel pans nested: the stack under the top pan, open
+          const w = 0.27, d = Math.min(0.32, dAv), k = 2 + Math.floor(R() * 4), sh = 0.018 * (k - 1), ph = 0.065;
+          if (x + w > xb || sh + ph > hMax) continue;
+          const y0 = yB - d;
+          if (sh > 0) box(nm + '.stack', 'stainless', x + 0.008, x + w - 0.008, y0 + 0.008, yB - 0.008, z, z + sh, N(0.006, 0), kS);
+          T.openBox(nm, 'stainless', x, x + w, y0, yB, z + sh, z + sh + ph, kS, { t: 0.004 });
+          x += w + 0.03;
+        } else if (q < 0.74) {
+          // square food boxes with colored lids, one to three in a row
+          const w = 0.2, d = Math.min(0.2, dAv), h = Math.min(hMax - 0.02, 0.16 + R() * 0.12), n = 1 + Math.floor(R() * 3);
+          if (x + n * (w + 0.016) > xb || h < 0.1) continue;
+          for (let i = 0; i < n; i++) {
+            const a = x + i * (w + 0.016) + 0.004, y0 = yB - d + 0.004;
+            box(nm + '.' + i, 'plastic', a, a + w - 0.008, y0, yB - 0.004, z, z + h, N(0.012, 0), lin(0xe4e8e6));
+            box(nm + '.' + i + '.lid', 'plastic', a - 0.004, a + w - 0.004, y0 - 0.004, yB, z + h, z + h + 0.02, N(0.006, 0), lin(pick(LIDS, R)));
+          }
+          x += n * (w + 0.016) + 0.02;
+        } else {
+          // a stack of plates or of bowls
+          const plates = R() < 0.6, r = Math.min(plates ? 0.13 : 0.09, dAv / 2 - 0.004), h = Math.min(hMax, plates ? 0.06 + R() * 0.12 : 0.1 + R() * 0.08);
+          if (x + 2 * r > xb || h < 0.05) continue;
+          const c = [x + r, yB - r, z];
+          const prof = plates ? [[0, r * 0.6], [0.008, r * 0.66], [0.012, r * 0.97]] : [[0, r * 0.5], [0.03, r * 0.82], [0.05, r * 0.97]];
+          if (plates) for (let zz = 0.02; zz < h - 0.004; zz += 0.02) prof.push([zz - 0.004, r], [zz, r * 0.97]);
+          prof.push([h - 0.004, r], [h, r * 0.9]);
+          lathe(nm, 'china', c, [0, 0, 1], prof, N(24, 12), kWhite);
+          x += 2 * r + 0.03;
+        }
+        if (x > xb - 0.15) break;
       }
     }
   }

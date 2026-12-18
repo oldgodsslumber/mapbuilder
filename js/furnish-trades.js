@@ -21,22 +21,27 @@
   const TANK = { small: { r: 0.09, h: 0.62 }, large: { r: 0.115, h: 1.25 } };
   const CHIME = 0.06;
   const kegPitch = (s) => 2 * KEG[s.keg].r + 0.03;
+  // the keg box (a direct-draw cooler under its tower) and the keg walk-in (its w takes in the CO2
+  // bay at its right side, CB.bay)
+  const CB = { kegbox: { w: [0.9, 1.85], d: [0.68, 0.74], h: [1.38, 1.52] }, cooler: { w: [2.09, 2.69], d: [1.8, 2.4], h: [2.2, 2.45] }, bay: 0.29 };
   const tankPitch = (s) => 2 * TANK[s.tank].r + 0.05;
 
   F.family({
     id: 'cellar', name: 'Cellar', kind: 'equipment',
-    budget: (s) => ({ l0: { kegs: 14000, co2: 12000 }[s.kind], l1: { kegs: 700, co2: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { kegs: 14000, co2: 12000, kegbox: 12000, cooler: 24000 }[s.kind], l1: { kegs: 700, co2: 500, kegbox: 1200, cooler: 2400 }[s.kind] }),
     slots: {
-      kind: ['kegs', 'co2'],
+      kind: ['kegs', 'co2', 'kegbox', 'cooler'],
       keg: ['half', 'quarter', 'sixtel'],
       layout: ['tapped', 'stack'],
       tank: ['small', 'large'],
       hold: ['chain', 'strap'],
+      door: ['shut', 'open'],
     },
     dims: {
-      w: (s) => (s.kind === 'kegs' ? [2 * kegPitch(s) + 0.01, 4 * kegPitch(s)] : [tankPitch(s) + 0.02, 3 * tankPitch(s) + 0.02]),
-      d: (s) => (s.kind === 'kegs' ? [2 * KEG[s.keg].r + 0.08, 2 * KEG[s.keg].r + 0.12] : [2 * TANK[s.tank].r + 0.06, 2 * TANK[s.tank].r + 0.08]),
+      w: (s) => (s.kind === 'kegbox' ? CB.kegbox.w : s.kind === 'cooler' ? CB.cooler.w : s.kind === 'kegs' ? [2 * kegPitch(s) + 0.01, 4 * kegPitch(s)] : [tankPitch(s) + 0.02, 3 * tankPitch(s) + 0.02]),
+      d: (s) => (s.kind === 'kegbox' ? CB.kegbox.d : s.kind === 'cooler' ? CB.cooler.d : s.kind === 'kegs' ? [2 * KEG[s.keg].r + 0.08, 2 * KEG[s.keg].r + 0.12] : [2 * TANK[s.tank].r + 0.06, 2 * TANK[s.tank].r + 0.08]),
       h: (s) => {
+        if (s.kind === 'kegbox' || s.kind === 'cooler') return CB[s.kind].h;
         if (s.kind === 'co2') return s.tank === 'large' ? [1.7, 2.1] : [1.3, 1.8];
         if (s.layout === 'stack') { const v = 2 * (KEG[s.keg].h + CHIME); return [v, v + 0.001]; }
         return [1.5, 1.9];
@@ -48,12 +53,13 @@
       if (def('layout') && s.kind !== 'kegs' && s.layout !== 'tapped') out.push('only kegs are tapped or stacked (tapped as a placeholder)');
       if (def('tank') && s.kind !== 'co2' && s.tank !== 'small') out.push('only CO2 has a cylinder size (small as a placeholder)');
       if (def('hold') && s.kind !== 'co2' && s.hold !== 'chain') out.push('only CO2 is chained or strapped (chain as a placeholder)');
+      if (def('door') && s.kind !== 'cooler' && s.door !== 'shut') out.push('only the walk-in has a door to open (shut as a placeholder)');
       return out;
     },
     styles: {
-      bar: { kind: ['kegs', 'co2'] },
-      izakaya: { kind: ['kegs', 'co2'] },
-      karaoke: { kind: ['kegs', 'co2'] },
+      bar: { kind: ['kegs', 'co2', 'kegbox', 'cooler'] },
+      izakaya: { kind: ['kegs', 'co2', 'kegbox'] },
+      karaoke: { kind: ['kegs', 'co2', 'kegbox'] },
     },
     palette(s, r) {
       return {
@@ -62,13 +68,19 @@
         strap: pick([0xe8b81a, 0x2e3032, 0xd86a1a], r),
         bracket: pick([0x2e3032, 0x8a8e92, 0xe8b81a], r),
         seed: Math.floor(r() * 1e9),
+        // (added after seed, so the older kinds' rolls are unchanged)
+        box: pick([0xc8ccd0, 0x1e1e20, 0xc8ccd0], r),
+        panel: pick([0xe8e8e4, 0xc8ccd0, 0xd8d8d2], r),
+        handles: pick([0x2a2a2c, 0xc83a2a, 0x2a5aa8, 0xe8b81a, 0x6a4a32], r),
       };
     },
     details(s) {
+      if (s.kind === 'kegbox') return ['foot', 'cabinet', 'top', 'grille', 'door', 'door.0.pull', 'door.0.hinge', 'tower', 'tower.bar', 'faucet', 'faucet.0.handle', 'drip', 'drip.grate'];
+      if (s.kind === 'cooler') return ['wall', 'ceiling', 'door', 'door.hinge', 'door.handle', 'door.kick', 'strip', 'strip.bar', 'evaporator', 'thermo', 'tank', 'tank.0.valve', 'regulator', 'bracket', 'strap', 'line'].concat(s.door === 'open' ? ['keg', 'keg.0.coupler'] : []);
       if (s.kind === 'kegs') return s.layout === 'tapped' ? ['keg', 'keg.0.chime', 'keg.0.valve', 'keg.0.coupler', 'line'] : ['keg', 'keg.0.chime', 'keg.0.cap'];
       return ['tank', 'tank.0.valve', 'regulator', 'regulator.gauge', 'bracket', 'line', s.hold === 'chain' ? 'chain' : 'strap'];
     },
-    build: (s, lod, m) => buildCellar(s, lod, m),
+    build: (s, lod, m) => (s.kind === 'kegbox' ? buildKegbox(s, lod, m) : s.kind === 'cooler' ? buildCooler(s, lod, m) : buildCellar(s, lod, m)),
   });
 
   function buildCellar(s, lod, m) {
@@ -158,17 +170,179 @@
     return { wall: true, mount: 'floor', clearance: { front: 0.6, back: 0, side: 0.05 }, probes: [] };
   }
 
+  // the keg box: a direct-draw cooler (stainless or black) on leveling feet, one to three doors
+  // with pulls and hinges, the condenser grille under them, a stainless top; on it a chrome T tower
+  // with two to six faucets and their tap handles, the drip tray under the spouts
+  function buildKegbox(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, lathe, rod, foot, barPull } = T, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const steel = s.colors.box !== 0x1e1e20, bMat = steel ? 'stainless' : 'powder', kBx = lin(s.colors.box), kS = lin(F.STEEL), kC = lin(F.CHROME);
+    const zt = 0.91, zf = 0.06, nd = W < 1.25 ? 1 : W < 1.6 ? 2 : 3;
+    const fx = nd === 3 ? [x0 + 0.06, 0, x1 - 0.06] : [x0 + 0.06, x1 - 0.06];
+    let fi = 0;
+    for (const x of fx) for (const y of [yf + 0.08, yb - 0.06]) foot('foot.' + fi++, x, y, zf, 0.022, 'stainless', kS);
+    box('cabinet', bMat, x0, x1, yf + 0.02, yb, zf, zt - 0.03, N(0.008, 0), kBx);
+    box('top', 'stainless', x0, x1, yf, yb, zt - 0.03, zt, N(0.006, 0), kS);
+    box('grille', 'iron', x0 + 0.03, x1 - 0.03, yf + 0.014, yf + 0.02, zf + 0.015, zf + 0.095, 0, T.kDark, SHARP);
+    if (hi) for (let z = zf + 0.03; z < zf + 0.09; z += 0.02) box('grille.slat', 'iron', x0 + 0.035, x1 - 0.035, yf + 0.008, yf + 0.014, z, z + 0.006, 0, T.kDark, SHARP);
+    // the doors, hinged at the outside ends, their pulls toward the middle
+    const dw = (W - 0.06 - (nd - 1) * 0.006) / nd, dz0 = zf + 0.12, dz1 = zt - 0.05;
+    for (let i = 0; i < nd; i++) {
+      const xa = x0 + 0.03 + i * (dw + 0.006), xb = xa + dw, left = nd === 1 || i < nd / 2;
+      box('door.' + i, bMat, xa, xb, yf, yf + 0.02, dz0, dz1, N(0.004, 0), kBx.map((v) => v * 0.96));
+      const px = left ? xb - 0.05 : xa + 0.05;
+      if (hi) barPull('door.' + i + '.pull', [px, yf - 0.03, dz1 - 0.08], [px, yf - 0.03, dz1 - 0.34], [0, 0.032, 0], 0.009, 0.006, kC);
+      else box('door.' + i + '.pull', 'chrome', px - 0.01, px + 0.01, yf - 0.04, yf, dz1 - 0.35, dz1 - 0.07, 0, kC, SHARP);
+      const hx = left ? xa : xb;
+      if (hi) for (const [z, j] of [[dz1 - 0.08, 0], [dz0 + 0.08, 1]]) box('door.' + i + '.hinge.' + j, 'chrome', hx - 0.009, hx + 0.009, yf - 0.008, yf + 0.004, z - 0.03, z + 0.03, 0.002, kC);
+    }
+    // the T tower on its flange, the faucets on the bar's front with their tap handles
+    const nf = Math.min(6, 2 + Math.floor(R() * [0, 2, 3, 5][nd])), sp = 0.09, bl = (nf - 1) * sp + 0.14, zT = H - 0.185, ty = -0.02, kH = lin(s.colors.handles);
+    lathe('tower.base', 'chrome', [0, ty, zt], [0, 0, 1], [[0, 0.06], [0.012, 0.05], [0.02, 0.04]], N(24, 8), kC);
+    lathe('tower', 'chrome', [0, ty, zt + 0.01], [0, 0, 1], [[0, 0.032], [zT - zt - 0.025, 0.032]], N(20, 8), kC);
+    lathe('tower.bar', 'chrome', [-bl / 2, ty, zT], [1, 0, 0], [[0, 0.02], [0.012, 0.033], [0.02, 0.035], [bl - 0.02, 0.035], [bl - 0.012, 0.033], [bl, 0.02]], N(20, 8), kC);
+    const COL = [0x2a2a2c, 0xc83a2a, 0x2a5aa8, 0xe8b81a, 0x6a4a32, 0x2a8a4a, 0xe8e4da];
+    for (let i = 0; i < nf; i++) {
+      const x = -bl / 2 + 0.07 + i * sp, yF = ty - 0.09, hl = H - zT - 0.055, kHi = i === 0 ? kH : lin(pick(COL, R));
+      if (!hi) continue;
+      rod('faucet.' + i + '.shank', 'chrome', [x, ty - 0.025, zT], [x, yF + 0.012, zT], 0.011, kC, { n: 10 });
+      lathe('faucet.' + i, 'chrome', [x, yF, zT - 0.065], [0, 0, 1], [[0, 0.008], [0.02, 0.011], [0.035, 0.016], [0.075, 0.016], [0.09, 0.011]], 14, kC);
+      rod('faucet.' + i + '.lever', 'chrome', [x, yF, zT + 0.02], [x, yF, zT + 0.062], 0.006, kC, { n: 8 });
+      lathe('faucet.' + i + '.handle', 'plastic', [x, yF, zT + 0.055], [0, 0, 1], [[0, 0.011], [0.02, 0.016], [hl - 0.012, 0.018], [hl, 0.012]], 12, kHi);
+    }
+    if (!hi) {
+      const xa = -bl / 2 + 0.07 - 0.018, xb = -bl / 2 + 0.07 + (nf - 1) * sp + 0.018;
+      box('faucet', 'chrome', xa, xb, ty - 0.108, ty - 0.03, zT - 0.065, zT + 0.05, 0, kC, SHARP);
+      box('faucet.handle', 'plastic', xa, xb, ty - 0.108, ty - 0.072, zT + 0.05, H, 0, kH, SHARP);
+    }
+    box('drip', 'stainless', -bl / 2 + 0.02, bl / 2 - 0.02, ty - 0.17, ty - 0.065, zt, zt + 0.025, N(0.003, 0), kS);
+    box('drip.grate', 'iron', -bl / 2 + 0.03, bl / 2 - 0.03, ty - 0.16, ty - 0.075, zt + 0.025, zt + 0.029, 0, T.kDark, SHARP);
+    return {
+      mount: 'floor', clearance: { front: 0.8, back: 0.05, side: 0.05 },
+      probes: [{ name: 'top', x: x1 - 0.1, y: yb - 0.08, range: [0.88, 0.95] }, { name: 'height', size: 'h', value: H, range: CB.kegbox.h }],
+      surfaces: [{ rect: [x0 + 0.05, ty + 0.07, x1 - 0.05, yb - 0.04], z: zt }],
+    };
+  }
+
+  // the keg walk-in: insulated panels round a box on the room's floor (no floor panel), the door
+  // opening near its left end with a strip curtain across it; the solid door on its hinges, shut or
+  // swung open 90 degrees (then the tapped kegs along the back wall show through the strips), the
+  // evaporator under the ceiling, the thermometer by the door; in the bay at its right side (CB.bay
+  // of its w) two 50 lb CO2 cylinders strapped to a bracket on its side wall, the regulator's line
+  // into the wall
+  function buildCooler(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, lathe, rod } = T, kDark = T.kDark;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const xb = x1 - CB.bay, Tw = 0.1, open = s.door === 'open', zi = H - Tw;
+    const steel = s.colors.panel === 0xc8ccd0, pMat = steel ? 'stainless' : 'powder', kP = lin(s.colors.panel), kS = lin(F.STEEL), kC = lin(F.CHROME), rr = N(0.008, 0);
+    const dw = 0.86, xd0 = x0 + 0.28, xd1 = xd0 + dw, dh = 2.0;
+    box('wall.back', pMat, x0, xb, yb - Tw, yb, 0, zi, rr, kP);
+    box('wall.left', pMat, x0, x0 + Tw, yf + Tw, yb - Tw, 0, zi, rr, kP);
+    box('wall.right', pMat, xb - Tw, xb, yf + Tw, yb - Tw, 0, zi, rr, kP);
+    box('wall.front.0', pMat, x0, xd0, yf, yf + Tw, 0, zi, rr, kP);
+    box('wall.front.1', pMat, xd1, xb, yf, yf + Tw, 0, zi, rr, kP);
+    box('wall.front.2', pMat, xd0, xd1, yf, yf + Tw, dh, zi, rr, kP);
+    box('ceiling', pMat, x0, xb, yf, yb, zi, H, rr, kP);
+    // the door: u along it from the hinge, v out from its back face; shut it lies over the opening,
+    // open it stands out from the wall along -y
+    const hx = xd0 - 0.03, dW = dw + 0.06, t = 0.1;
+    const dbox = (name, mat, u0, u1, v0, v1, z0, z1, r, k, o) => (open ? box(name, mat, hx - v1, hx - v0, yf - u1, yf - u0, z0, z1, r, k, o) : box(name, mat, hx + u0, hx + u1, yf - v1, yf - v0, z0, z1, r, k, o));
+    const dpt = (u, v, z) => (open ? [hx - v, yf - u, z] : [hx + u, yf - v, z]);
+    dbox('door', pMat, 0, dW, 0, t, 0.012, dh + 0.03, rr, kP);
+    dbox('door.kick', 'stainless', 0.03, dW - 0.03, t, t + 0.004, 0.04, 0.34, 0, kS, SHARP);
+    dbox('door.handle', 'chrome', dW - 0.17, dW - 0.05, t, t + 0.03, 0.98, 1.12, N(0.004, 0), kC);
+    dbox('door.handle.lever', 'chrome', dW - 0.3, dW - 0.12, t + 0.03, t + 0.045, 1.02, 1.045, N(0.003, 0), kC);
+    for (const [z, j] of [[0.42, 0], [1.2, 1], [1.8, 2]]) {
+      dbox('door.hinge.' + j, 'chrome', 0.006, 0.2, t, t + 0.008, z - 0.04, z + 0.04, N(0.002, 0), kC);
+      if (hi) lathe('door.hinge.' + j + '.pin', 'chrome', dpt(0.006, t + 0.004, z - 0.05), [0, 0, 1], [[0, 0.013], [0.1, 0.013]], 12, kC);
+    }
+    // the strip curtain on its bar under the header, strips lapped front and back
+    const ys = yf + Tw / 2, film = { as: { sharp: true, solid: false } }, kStrip = lin(0xc8dcd8);
+    box('strip.bar', 'stainless', xd0, xd1, ys - 0.015, ys + 0.015, dh - 0.06, dh, N(0.003, 0), kS);
+    if (hi) {
+      const k = Math.ceil((dw - 0.05) / 0.15);
+      for (let i = 0; i < k; i++) {
+        const a = xd0 + 0.01 + i * 0.15, b = Math.min(xd1 - 0.01, a + 0.2), y0 = ys + (i % 2 ? 0.002 : -0.005);
+        box('strip.' + i, 'glass', a, b, y0, y0 + 0.003, 0.015, dh - 0.04, 0, kStrip, film);
+      }
+    } else box('strip', 'glass', xd0 + 0.01, xd1 - 0.01, ys - 0.004, ys + 0.004, 0.015, dh - 0.04, 0, kStrip, film);
+    // the evaporator under the ceiling at the back, its two fans
+    const xm = (x0 + xb) / 2;
+    box('evaporator', 'powder', xm - 0.4, xm + 0.4, yb - Tw - 0.32, yb - Tw, zi - 0.32, zi, N(0.006, 0), lin(0xe8e8e4));
+    if (hi) for (const [x, j] of [[xm - 0.19, 0], [xm + 0.19, 1]]) lathe('evaporator.fan.' + j, 'iron', [x, yb - Tw - 0.32, zi - 0.16], [0, -1, 0], [[0, 0.12], [0.006, 0.11]], 20, kDark);
+    // the thermometer by the door
+    box('thermo', 'plastic', xd1 + 0.16, xd1 + 0.28, yf - 0.025, yf, 1.5, 1.6, N(0.003, 0), kDark);
+    if (hi) box('thermo.read', 'screen', xd1 + 0.175, xd1 + 0.265, yf - 0.028, yf - 0.025, 1.53, 1.58, 0, lin(0x6a1a1a), { as: { sharp: true, solid: false } });
+    // (door open) the tapped half barrels along the back wall, their beer lines up the wall
+    if (open) {
+      const r = KEG.half.r, kh = KEG.half.h, span = xb - x0 - 2 * Tw - 0.1, nk = Math.max(1, Math.min(4, Math.floor(span / 0.44))), cy = yb - Tw - 0.025 - r, yw = yb - Tw - 0.0075;
+      for (let i = 0; i < nk; i++) {
+        const cx = x0 + Tw + 0.05 + 0.44 * (i + 0.5), nm = 'keg.' + i;
+        if (!hi) lathe(nm, 'stainless', [cx, cy, 0], [0, 0, 1], [[0, r + 0.008], [kh + CHIME, r + 0.008]], 12, kS);
+        else {
+          lathe(nm, 'stainless', [cx, cy, 0], [0, 0, 1], [[0, r - 0.008], [0.008, r], [kh * 0.28 - 0.012, r], [kh * 0.28, r + 0.008], [kh * 0.28 + 0.012, r], [kh * 0.72 - 0.012, r], [kh * 0.72, r + 0.008], [kh * 0.72 + 0.012, r], [kh - 0.008, r], [kh, r - 0.008]], 32, kS);
+          m.as(nm + '.chime', 'stainless', () => K.revolve(m, snap([cx, cy, kh]), [0, 0, 1], [[0, r - 0.004], [CHIME, r - 0.004], [CHIME, r - 0.016], [0, r - 0.016], [0, r - 0.004]], 32, kS, [false, false]), { joint: true });
+        }
+        const zc = kh + N(0.03, 0.045), zTop = kh + 0.105, zl = kh + 0.25;
+        lathe(nm + '.coupler', 'chrome', [cx, cy, zc], [0, 0, 1], [[0, 0.034], [zTop - zc - 0.035, 0.034], [zTop - zc - 0.025, 0.02], [zTop - zc, 0.012]], N(16, 6), kC);
+        const kBeer = lin(0xd8dcd0);
+        rod('line.' + i + '.0', 'plastic', [cx, cy, zTop - 0.004], [cx, cy, zl], 0.0065, kBeer, { n: N(8, 4) });
+        rod('line.' + i + '.1', 'plastic', [cx, cy, zl], [cx, yw, zl], 0.0065, kBeer, { n: N(8, 4) });
+        rod('line.' + i + '.2', 'plastic', [cx, yw, zl], [cx, yw, Math.abs(cx - (x0 + xb) / 2) < 0.41 ? zi - 0.32 : zi], 0.0065, kBeer, { n: N(8, 4) });
+      }
+    }
+    // the CO2 bay: the bracket on the side wall, two 50 lb cylinders strapped to its arms, the
+    // regulator on the lead one and its line into the wall
+    const { r, h: th } = TANK.large, txc = xb + 0.03 + 0.012 + r, zc = th * 0.62, tys = [yf + 0.35, yf + 0.62];
+    const kT = lin(s.colors.tank), silver = s.colors.tank === 0xc8ccd0, kBr = lin(0xc9a14a), kBk = lin(s.colors.bracket);
+    box('bracket', 'powder', xb, xb + 0.03, tys[0] - 0.16, tys[1] + 0.16, zc - 0.035, zc + 0.035, N(0.003, 0), kBk);
+    tys.forEach((ty, i) => {
+      const nm = 'tank.' + i;
+      lathe(nm, silver ? 'aluminum' : 'powder', [txc, ty, 0], [0, 0, 1], [[0, r * 0.92], [0.015, r], [th - r * 0.75, r], [th - r * 0.3, r * 0.72], [th - 0.01, r * 0.3], [th, r * 0.25]], N(28, 12), kT);
+      lathe(nm + '.valve', 'brass', [txc, ty, th - 0.004], [0, 0, 1], [[0, 0.022], [0.074, 0.022]], N(12, 4), kBr);
+      if (hi) lathe(nm + '.valve.wheel', 'plastic', [txc, ty, th + 0.07], [0, 0, 1], [[0, 0.035], [0.012, 0.035]], 16, kDark);
+      for (const [sy, j] of [[-1, 0], [1, 1]]) {
+        const ya = ty + sy * (r + 0.0055), yb2 = ty + sy * (r + 0.0175);
+        box('bracket.arm.' + i + '.' + j, 'powder', xb + 0.03, txc, Math.min(ya, yb2), Math.max(ya, yb2), zc - 0.02, zc + 0.02, N(0.002, 0), kBk);
+      }
+      if (hi) {
+        m.as('strap.' + i, 'fabric', () => K.revolve(m, snap([txc, ty, 0]), [0, 0, 1], [[zc - 0.02, r + 0.0052], [zc + 0.02, r + 0.0052], [zc + 0.02, r + 0.0012], [zc - 0.02, r + 0.0012], [zc - 0.02, r + 0.0052]], 28, lin(s.colors.strap), [false, false]), { joint: true });
+        box('strap.' + i + '.buckle', 'chrome', txc + r + 0.0044, txc + r + 0.0132, ty - 0.022, ty + 0.022, zc - 0.026, zc + 0.026, 0.002, kC);
+      }
+    });
+    const zr = th + 0.04, ty0 = tys[0];
+    lathe('regulator', 'brass', [txc - 0.018, ty0, zr], [-1, 0, 0], [[0, 0.018], [0.025, 0.018], [0.025, 0.032], [0.07, 0.032]], N(16, 6), kBr);
+    if (hi) {
+      lathe('regulator.gauge', 'chrome', [txc - 0.06, ty0 - 0.03, zr - 0.005], [0, -1, 0], [[0, 0.033], [0.022, 0.033]], 20, kC);
+      lathe('regulator.gauge.face', 'paper', [txc - 0.06, ty0 - 0.052, zr - 0.005], [0, -1, 0], [[0, 0.028], [0.0035, 0.028]], 20, lin(0xf2f0ea));
+    }
+    rod('line', 'rubber', [txc - 0.085, ty0, zr], [xb - 0.004, ty0, zr], 0.0055, lin(0xc83a2a), { n: N(8, 4) });
+    // collision: the box (and the shut door before it), the open door, the bay
+    const collide = [{ min: [x0, open ? yf - 0.03 : yf - t - 0.05, 0], max: [xb, yb, H] }, { min: [xb, tys[0] - r - 0.02, 0], max: [txc + r + N(0.014, 0.001), tys[1] + r + 0.02, th + 0.09] }];
+    if (open) collide.push({ min: [hx - t - 0.05, yf - dW - 0.005, 0], max: [hx + 0.015, yf, dh + 0.04] });
+    return { mount: 'floor', clearance: { front: open ? 0.4 : 1.1, back: 0, side: 0.05 }, probes: [{ name: 'height', size: 'h', value: H, range: CB.cooler.h }], collide };
+  }
+
   // ---- pressing ----------------------------------------------------------------------------------
   const PK = {
     press: { w: [1.1, 1.3], d: [0.8, 0.95], h: [1.35, 1.5] },
     spotter: { w: [1.1, 1.35], d: [0.6, 0.72], h: [1.35, 1.55] },
+    form: { w: [0.56, 0.7], d: [0.6, 0.75], h: (s) => ({ shirt: [1.72, 1.9], jacket: [1.78, 1.95], pants: [1.5, 1.68] })[s.form] },
+    bagger: { w: [0.9, 1.3], d: [0.6, 0.8], h: [2.05, 2.2] },
   };
   F.family({
     id: 'pressing', name: 'Pressing room', kind: 'equipment',
-    budget: (s) => ({ l0: { press: 8000, spotter: 9000 }[s.kind], l1: { press: 600, spotter: 600 }[s.kind] }),
-    slots: { kind: Object.keys(PK) },
-    dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => PK[s.kind].h },
-    styles: { cleaners: { kind: ['press', 'spotter'] } },
+    budget: (s) => ({ l0: { press: 8000, spotter: 9000, form: 6000, bagger: 9000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900 }[s.kind] }),
+    slots: { kind: Object.keys(PK), form: ['shirt', 'jacket', 'pants'] },
+    dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => (typeof PK[s.kind].h === 'function' ? PK[s.kind].h(s) : PK[s.kind].h) },
+    rules(s) {
+      const out = [];
+      if (s.form !== undefined && s.kind !== undefined && s.kind !== 'form' && s.form !== 'shirt') out.push('only a finishing form has a shape (shirt as a placeholder)');
+      return out;
+    },
+    styles: { cleaners: { kind: ['press', 'spotter', 'form', 'bagger'] } },
     palette(s, r) {
       return {
         body: pick([0x4a6a5a, 0x8a9aa8, 0x3a5a8a, 0xc8c2b0, 0x6a6e72], r),
@@ -180,6 +354,8 @@
       return ({
         press: ['base', 'column', 'arm', 'buck', 'buck.pad', 'buck.post', 'head', 'head.handle', 'pedal', 'button', 'gauge'],
         spotter: ['cabinet', 'cabinet.door', 'board', 'board.grille', 'panel', 'shelf', 'bottle', 'gun', 'gun.0.nozzle', 'gun.0.hose', 'pedal'],
+        form: ['base', 'base.kick', 'column', 'form', 'panel', 'panel.button', 'pedal', 'clamp'].concat(s.form === 'pants' ? ['clamp.leg'] : s.form === 'jacket' ? ['collar'] : ['clamp.tail']),
+        bagger: ['foot', 'upright', 'rail', 'head', 'head.button', 'roll', 'roll.core', 'roll.bracket', 'roll.film', 'chute', 'bag', 'bar', 'pedal'],
       })[s.kind];
     },
     build: (s, lod, m) => buildPressing(s, lod, m),
@@ -190,6 +366,8 @@
     const T = F.kitTools(m, hi), { box, lathe, rod, knob, prism } = T, R = F.rng(s.colors.seed | 0);
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kB = lin(s.colors.body), kS = lin(F.STEEL), kC = lin(F.CHROME), kRub = T.kRub;
+    if (s.kind === 'form') return buildForm(s, hi, m, T);
+    if (s.kind === 'bagger') return buildBagger(s, hi, m, T);
     if (s.kind === 'press') {
       // the base cabinet, the column at its back with the arm forward holding the head (raised, the
       // press open), the padded buck on its post, the two pedals and the two palm buttons
@@ -254,16 +432,146 @@
     return { wall: true, mount: 'floor', clearance: { front: 0.8, back: 0, side: 0.1 }, probes: [] };
   }
 
+  // a loft of level ellipses ([z, ax, ay] each, about (cx, cy)), capped at both ends unless o.caps
+  // is false (then an open sleeve, not solid): a finishing form's bag, a collar
+  function loft(m, name, mat, cx, cy, rings, n, k, o = {}) {
+    const caps = o.caps !== false;
+    [cx, cy] = snap([cx, cy]);
+    m.as(name, mat, () => {
+      const P = rings.map(([z, ax, ay]) => Array.from({ length: n }, (_, i) => { const t = (2 * Math.PI * i) / n; return [cx + ax * Math.cos(t), cy + ay * Math.sin(t), z]; }));
+      const nr = (j, i) => {
+        const [, ax, ay] = rings[j], t = (2 * Math.PI * i) / n, tt = [-ax * Math.sin(t), ay * Math.cos(t), 0];
+        return K.unit(K.cross(tt, K.sub(P[Math.min(rings.length - 1, j + 1)][i], P[Math.max(0, j - 1)][i])));
+      };
+      for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < n; i++) {
+        const i2 = (i + 1) % n, A = P[j][i], B = P[j][i2], C = P[j + 1][i2], Dd = P[j + 1][i];
+        const na = nr(j, i), nb = nr(j, i2), nc = nr(j + 1, i2), nd = nr(j + 1, i);
+        m.tri(A, B, C, K.unit(K.add(K.add(na, nb), nc)), k, na, nb, nc);
+        m.tri(A, C, Dd, K.unit(K.add(K.add(na, nc), nd)), k, na, nc, nd);
+      }
+      if (!caps) return;
+      for (const [j, dz] of [[0, -1], [rings.length - 1, 1]]) {
+        const o2 = [cx, cy, rings[j][0]], nn = [0, 0, dz];
+        for (let i = 0; i < n; i++) m.tri(o2, P[j][i], P[j][(i + 1) % n], nn, k);
+      }
+    }, { joint: true, solid: caps });
+  }
+  // the bag outlines of the finishing forms: [height share, half width, half depth]; L, the height
+  const FORMS = {
+    shirt: { L: 0.72, rings: [[0, 0.17, 0.1], [0.05, 0.19, 0.11], [0.3, 0.2, 0.115], [0.55, 0.222, 0.128], [0.72, 0.232, 0.13], [0.8, 0.224, 0.12], [0.86, 0.19, 0.104], [0.9, 0.12, 0.08], [0.925, 0.07, 0.06], [1, 0.064, 0.055]] },
+    jacket: { L: 0.78, rings: [[0, 0.18, 0.11], [0.3, 0.2, 0.12], [0.55, 0.232, 0.134], [0.74, 0.252, 0.138], [0.8, 0.266, 0.13], [0.855, 0.25, 0.118], [0.895, 0.15, 0.09], [0.92, 0.075, 0.062], [1, 0.066, 0.056]] },
+    pants: { L: 0.46, rings: [[0, 0.19, 0.13], [0.04, 0.215, 0.145], [0.3, 0.232, 0.15], [0.6, 0.21, 0.138], [0.85, 0.178, 0.115], [1, 0.165, 0.105]] },
+  };
+
+  // the finishing form: the steam cabinet on its kick, the control box and pedal, the column up to
+  // the bag (a shirt or jacket torso with its clamps, or the pants topper with its leg clamps)
+  function buildForm(s, hi, m, T) {
+    const N = (a, b) => (hi ? a : b), { box, rod, knob } = T, kDark = T.kDark;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kB = lin(s.colors.body), kS = lin(F.STEEL), kC = lin(F.CHROME), kPad = lin(s.colors.pad);
+    const zc = 0.78, yc0 = yf + 0.14, cy = (yc0 + yb) / 2, F0 = FORMS[s.form], L = F0.L, zb = H - L;
+    const ayAt = (f) => { const r = F0.rings; for (let i = 0; i + 1 < r.length; i++) if (f <= r[i + 1][0]) return r[i][2] + ((r[i + 1][2] - r[i][2]) * (f - r[i][0])) / (r[i + 1][0] - r[i][0]); return r[r.length - 1][2]; };
+    box('base.kick', 'powder', x0 + 0.03, x1 - 0.03, yc0 + 0.03, yb - 0.03, 0, 0.05, N(0.004, 0), kDark);
+    box('base', 'powder', x0, x1, yc0, yb, 0.05, zc, N(0.01, 0), kB);
+    if (hi) box('base.vent', 'iron', x0 + 0.08, x1 - 0.08, yc0 - 0.004, yc0, 0.12, 0.26, 0, kDark, SHARP);
+    box('panel', 'powder', x0 + 0.03, x0 + 0.2, yc0, yc0 + 0.12, zc, zc + 0.09, N(0.006, 0), kB.map((v) => v * 0.8));
+    if (hi) for (const [x, c, i] of [[x0 + 0.08, 0x2a8a4a, 0], [x0 + 0.15, 0xc83a2a, 1]]) knob('panel.button.' + i, x, yc0, zc + 0.045, lin(c), 0.014);
+    else box('panel.button', 'plastic', x0 + 0.065, x0 + 0.165, yc0 - 0.02, yc0, zc + 0.03, zc + 0.06, 0, kDark, SHARP);
+    box('pedal', 'treadplate', -0.11, 0.11, yf, yc0, 0, 0.05, N(0.004, 0), lin(0x8a8e92));
+    rod('column', 'chrome', [0, cy, zc], [0, cy, zb + 0.012], 0.035, kC, { n: N(16, 8) });
+    loft(m, 'form', 'fabric', 0, cy, F0.rings.map(([f, ax, ay]) => [zb + f * L, ax, ay]), N(28, 8), kPad);
+    if (s.form === 'pants') {
+      // the waistband clamp at the front, and two leg clamps hanging on rods under the topper
+      box('clamp', 'stainless', -0.1, 0.1, cy - ayAt(0.93) - 0.02, cy - ayAt(0.93) + 0.006, zb + 0.86 * L, zb + 0.97 * L, N(0.004, 0), kS);
+      const zl = Math.max(zc + 0.12, zb - 0.42);
+      for (const [x, j] of [[-0.11, 0], [0.11, 1]]) {
+        rod('clamp.leg.' + j, 'chrome', [x, cy, zb + 0.01], [x, cy, zl + 0.04], 0.008, kC, { n: N(8, 4) });
+        box('clamp.leg.' + j + '.jaw', 'stainless', x - 0.07, x + 0.07, cy - 0.02, cy + 0.02, zl, zl + 0.05, N(0.004, 0), kS);
+      }
+    } else {
+      // the front clamp down the placket, and (shirts) the tail clamp across the hem
+      rod('clamp', 'stainless', [0, cy - ayAt(0.12) - 0.006, zb + 0.12 * L], [0, cy - ayAt(0.55) - 0.006, zb + 0.55 * L], 0.008, kS, { n: N(8, 4) });
+      if (s.form === 'shirt') rod('clamp.tail', 'stainless', [-0.12, cy - ayAt(0.03) - 0.008, zb + 0.03 * L], [0.12, cy - ayAt(0.03) - 0.008, zb + 0.03 * L], 0.01, kS, { n: N(8, 4) });
+      else loft(m, 'collar', 'fabric', 0, cy, [[zb + 0.905 * L, 0.11, 0.082], [zb + 0.96 * L, 0.085, 0.07], [zb + L - 0.005, 0.076, 0.065]], N(24, 8), kPad.map((v) => v * 0.9), { caps: false });
+    }
+    return { mount: 'floor', clearance: { front: 0.9, back: 0.2, side: 0.3 }, probes: [{ name: 'height', size: 'h', value: H, range: PK.form.h(s) }] };
+  }
+
+  // the bagger: two uprights on foot rails, the head across their tops cantilevered forward, the poly
+  // roll on brackets over it with its film running down into the head, the chute under the head and
+  // the bag hanging from it, the hanging bar (a bagged garment on it, mostly), the sealer pedal
+  function buildBagger(s, hi, m, T) {
+    const N = (a, b) => (hi ? a : b), { box, rod, lathe, knob } = T, kDark = T.kDark, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kB = lin(s.colors.body), kS = lin(F.STEEL), kC = lin(F.CHROME), kFrame = lin(0x3a3c40), kFilm = lin(0xdce8ea);
+    const xu = W / 2 - 0.03, yU = yb - 0.08, zh0 = H - 0.45, zh1 = H - 0.21, yH0 = yU - 0.42, yC = yH0 + 0.2;
+    const film = { as: { sharp: true, solid: false } };
+    for (const [x, j] of [[-xu, 0], [xu, 1]]) {
+      box('foot.' + j, 'powder', x - 0.03, x + 0.03, yf + 0.02, yb, 0, 0.04, N(0.004, 0), kFrame);
+      box('upright.' + j, 'powder', x - 0.025, x + 0.025, yU - 0.025, yU + 0.025, 0.04, zh0, N(0.004, 0), kFrame);
+    }
+    box('rail', 'powder', -xu + 0.025, xu - 0.025, yU - 0.02, yU + 0.02, 0.14, 0.18, N(0.004, 0), kFrame);
+    box('head', 'powder', x0, x1, yH0, yU + 0.03, zh0, zh1, N(0.01, 0), kB);
+    if (hi) for (const [x, c, i] of [[x0 + 0.1, 0x2a8a4a, 0], [x0 + 0.17, 0xc83a2a, 1]]) knob('head.button.' + i, x, yH0, (zh0 + zh1) / 2, lin(c), 0.014);
+    else box('head.button', 'plastic', x0 + 0.08, x0 + 0.19, yH0 - 0.02, yH0, (zh0 + zh1) / 2 - 0.015, (zh0 + zh1) / 2 + 0.015, 0, kDark, SHARP);
+    if (hi) box('head.seal', 'iron', -0.3, 0.3, yH0 - 0.003, yH0, zh0 + 0.03, zh0 + 0.06, 0, kDark, SHARP);
+    // the roll of film on its core between two brackets, the film down off its front into the head
+    const rl = Math.min(0.7, W - 0.2), rr = 0.095, yR = (yH0 + yU) / 2, zr = H - rr;
+    for (const [sx, j] of [[-1, 0], [1, 1]]) {
+      const a = sx * (rl / 2 + 0.005), b = sx * (rl / 2 + 0.03);
+      box('roll.bracket.' + j, 'powder', Math.min(a, b), Math.max(a, b), yR - 0.03, yR + 0.03, zh1, zr + 0.03, N(0.003, 0), kFrame);
+    }
+    // (the roll a thick tube round its core; at L1 one cylinder out to the brackets)
+    if (hi) {
+      lathe('roll.core', 'carton', [-rl / 2 - 0.02, yR, zr], [1, 0, 0], [[0, 0.04], [rl + 0.04, 0.04]], 16, lin(0xb8956a));
+      lathe('roll', 'plastic', [-rl / 2, yR, zr], [1, 0, 0], [[0, 0.041], [0, rr - 0.004], [0.004, rr], [rl - 0.004, rr], [rl, rr - 0.004], [rl, 0.041], [0, 0.041]], 32, kFilm, { caps: [false, false] });
+    } else lathe('roll', 'plastic', [-rl / 2 - 0.006, yR, zr], [1, 0, 0], [[0, rr], [rl + 0.012, rr]], 8, kFilm);
+    box('roll.film', 'glass', -rl / 2 + 0.03, rl / 2 - 0.03, yR - rr + 0.0005, yR - rr + 0.0035, zh1, zr, 0, kFilm, film);
+    // the chute: four plates round the bag's mouth under the head
+    const cw = 0.3, cd = 0.08, zc0 = zh0 - 0.14, t = 0.004;
+    if (!hi) box('chute', 'stainless', -cw, cw, yC - cd, yC + cd, zc0, zh0, 0, kS, film);
+    else {
+      box('chute.0', 'stainless', -cw, cw, yC - cd, yC - cd + t, zc0, zh0, 0, kS, SHARP);
+      box('chute.1', 'stainless', -cw, cw, yC + cd - t, yC + cd, zc0, zh0, 0, kS, SHARP);
+      box('chute.2', 'stainless', -cw, -cw + t, yC - cd + t, yC + cd - t, zc0, zh0, 0, kS, SHARP);
+      box('chute.3', 'stainless', cw - t, cw, yC - cd + t, yC + cd - t, zc0, zh0, 0, kS, SHARP);
+    }
+    // the hanging bar from a drop bracket under the head, through the chute and out the front
+    const zbar = zh0 - 0.035;
+    box('bar.bracket', 'powder', -0.015, 0.015, yC + 0.1, yC + 0.13, zbar - 0.02, zh0, N(0.003, 0), kFrame);
+    rod('bar', 'chrome', [0, yC + 0.115, zbar], [0, yC - 0.25, zbar], 0.011, kC, { n: N(10, 4) });
+    lathe('bar.end', 'plastic', [0, yC - 0.25, zbar], [0, -1, 0], [[0, 0.016], [0.02, 0.016]], N(12, 6), kDark);
+    // a bagged garment on the bar, or an empty bag
+    const dressed = R() < 0.75, zg0 = Math.max(0.85, zbar - 1.05), zbag = dressed ? zg0 - 0.05 : zh0 - 0.6;
+    if (dressed) {
+      const kG = lin(pick([0x2a2c30, 0x3a4a6a, 0xd8d4cc, 0x6a2a2a, 0x2a4a3a, 0xc8b89a], R));
+      if (hi) rod('bar.hook', 'chrome', [0, yC, zbar + 0.011], [0, yC, zbar - 0.07], 0.004, kC, { n: N(6, 4) });
+      box('bar.garment', 'fabric', -0.23, 0.23, yC - 0.015, yC + 0.015, zg0, zbar - 0.068, N(0.006, 0), kG);
+    }
+    const bi = cd - t - 0.0005, bx = cw - t - 0.0005;
+    if (!hi) box('bag', 'glass', -bx, bx, yC - bi, yC + bi, zbag, zc0 + 0.03, 0, kFilm, film);
+    else {
+      box('bag.0', 'glass', -bx + 0.003, bx - 0.003, yC - bi, yC - bi + 0.003, zbag, zc0 + 0.03, 0, kFilm, film);
+      box('bag.1', 'glass', -bx + 0.003, bx - 0.003, yC + bi - 0.003, yC + bi, zbag, zc0 + 0.03, 0, kFilm, film);
+      box('bag.2', 'glass', -bx, -bx + 0.003, yC - bi, yC + bi, zbag, zc0 + 0.03, 0, kFilm, film);
+      box('bag.3', 'glass', bx - 0.003, bx, yC - bi, yC + bi, zbag, zc0 + 0.03, 0, kFilm, film);
+    }
+    box('pedal', 'treadplate', -0.12, 0.12, yf + 0.03, yf + 0.25, 0, 0.05, N(0.004, 0), lin(0x8a8e92));
+    return { mount: 'floor', clearance: { front: 1.0, back: 0.1, side: 0.2 }, probes: [{ name: 'height', size: 'h', value: H, range: PK.bagger.h }] };
+  }
+
   // ---- the banking hall ----------------------------------------------------------------------------
   const BK = {
     teller: { w: [1.6, 7.5], d: [0.75, 0.9], h: (s) => (s.screen === 'none' ? [1.06, 1.08] : [1.8, 1.95]) },
     checkdesk: { w: [1.2, 1.8], d: [0.6, 0.75], h: [1.05, 1.1] },
     stanchion: { w: [1.2, 3.0], d: [0.34, 0.36], h: [0.95, 1.0] },
+    pod: { w: [1.2, 1.8], d: [0.6, 0.75], h: [1.5, 1.65] },
+    coin: { w: [0.45, 0.6], d: [0.55, 0.7], h: [1.05, 1.2] },
   };
   const TOP = 1.07;
   F.family({
     id: 'bank', name: 'Banking hall', kind: 'equipment',
-    budget: (s) => ({ l0: { teller: 40000, checkdesk: 8000, stanchion: 5000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300 }[s.kind] }),
+    budget: (s) => ({ l0: { teller: 40000, checkdesk: 8000, stanchion: 5000, pod: 9000, coin: 5000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300, pod: 900, coin: 500 }[s.kind] }),
     slots: { kind: Object.keys(BK), screen: ['none', 'glass', 'grille'], line: ['belt', 'rope'], metal: ['chrome', 'brass'] },
     dims: { w: (s) => BK[s.kind].w, d: (s) => BK[s.kind].d, h: (s) => (typeof BK[s.kind].h === 'function' ? BK[s.kind].h(s) : BK[s.kind].h) },
     rules(s) {
@@ -272,16 +580,20 @@
       if (s.line === 'rope' && s.metal && s.metal !== 'brass') out.push('a velvet rope hangs on brass posts');
       return out;
     },
-    styles: { bank: { kind: ['teller', 'checkdesk', 'stanchion'] }, classic: { kind: ['teller', 'checkdesk', 'stanchion'], screen: ['grille'], line: ['rope'], metal: ['brass'] }, modern: { kind: ['teller', 'checkdesk', 'stanchion'], screen: ['none', 'glass'], line: ['belt'], metal: ['chrome'] } },
+    styles: { bank: { kind: ['teller', 'checkdesk', 'stanchion', 'pod', 'coin'] }, classic: { kind: ['teller', 'checkdesk', 'stanchion', 'coin'], screen: ['grille'], line: ['rope'], metal: ['brass'] }, modern: { kind: ['teller', 'checkdesk', 'stanchion', 'pod', 'coin'], screen: ['none', 'glass'], line: ['belt'], metal: ['chrome'] } },
     palette(s, r) {
       return {
         wood: pick([0x6a4a32, 0x4a3426, 0x8a6a4a, 0xc8b8a0], r),
         stone: pick([0x5a5a5c, 0x2e2e30, 0xd8d0c4, 0x6a5a4e], r),
         belt: pick([0x1e2a4a, 0x8a1e22, 0x1a1a1c], r),
         seed: Math.floor(r() * 1e9),
+        // (added after seed, so the older kinds' rolls are unchanged)
+        kiosk: pick([0x2a5a9a, 0x2a7a4a, 0xc8ccd0, 0x3a3c40], r),
       };
     },
     details(s) {
+      if (s.kind === 'pod') return ['base', 'body', 'body.door', 'top', 'top.low', 'fin', 'monitor', 'monitor.arm', 'monitor.screen', 'tablet', 'tablet.screen'];
+      if (s.kind === 'coin') return ['base', 'cabinet', 'tray', 'hopper', 'tower', 'screen', 'sign', 'cup', 'slot'];
       return ({
         teller: ['base', 'body', 'panel', 'top', 'desk', 'drawer', 'monitor', 'tray'].concat(s.screen === 'glass' ? ['screen.post', 'screen.pane', 'screen.rail'] : s.screen === 'grille' ? ['screen.post', 'screen.bar', 'screen.rail'] : []),
         checkdesk: ['foot', 'column', 'top', 'rack', 'pen'],
@@ -297,6 +609,8 @@
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kW = lin(s.colors.wood), kSt = lin(s.colors.stone), mMat = s.metal === 'brass' ? 'brass' : 'chrome', kM = s.metal === 'brass' ? lin(0xc9a14a) : lin(F.CHROME);
     const wMat = 'walnut', sMat = 'granite';
+    if (s.kind === 'pod') return buildPod(s, hi, m, T, kW, kSt, kM, mMat);
+    if (s.kind === 'coin') return buildCoin(s, hi, m, T);
     if (s.kind === 'teller') {
       // the teller line: a run of stations (about 1.5 m each), the customers' side panelled under a
       // stone top; on the tellers' side (+y) a work desk a step lower with a cash drawer and a monitor
@@ -403,5 +717,90 @@
       for (const [x, j] of [[px[0] + 0.038, 0], [px[1] - 0.038, 1]]) box('rope.end.' + j, 'brass', x - 0.012, x + 0.012, -0.012, 0.012, za - 0.03, za + 0.015, N(0.004, 0), kM);
     }
     return { mount: 'floor', clearance: { front: 0.5, back: 0.5, side: 0 }, probes: [{ name: 'height', size: 'h', value: H, range: BK.stanchion.h }] };
+  }
+
+  // the universal banker's standing pod: a stone top at teller height (straight, or its customer
+  // face bowed out) over a wood body on a dark plinth, a lowered 0.86 m section at its right end; on
+  // the high top a monitor on an arm facing the banker (+y), a small tablet on a stand facing the
+  // customer (-y) and a privacy fin standing at the left end; cupboard doors on the banker's side
+  function buildPod(s, hi, m, T, kW, kSt, kM, mMat) {
+    const N = (a, b) => (hi ? a : b), { box, lathe, rod, tslab, prism } = T, kDark = T.kDark, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const curved = R() < 0.55, bulge = curved ? 0.09 : 0, zl = 0.86, xL = snap([x1 - Math.min(0.6, Math.max(0.5, W * 0.33))])[0];
+    const yF = (x) => yf + bulge * (x / (W / 2)) ** 2, yE = yf + bulge;
+    // the outline between xa and xb, its front e behind the front edge, its back eb in from the back
+    const outline = (xa, xb, e, eb = e) => {
+      const n = curved ? N(10, 4) : 1, pts = [];
+      for (let i = 0; i <= n; i++) { const x = i === n ? xb : xa + ((xb - xa) * i) / n; pts.push([x, yF(x) + e]); }
+      return pts.concat([[xb, yb - eb], [xa, yb - eb]]);
+    };
+    box('base', 'powder', x0 + 0.06, x1 - 0.06, yE + 0.05, yb - 0.07, 0, 0.1, N(0.004, 0), kDark);
+    prism('body', 'walnut', outline(x0 + 0.02, xL, 0.03), 0.1, TOP - 0.04, N(0.006, 0), kW);
+    prism('body.low', 'walnut', outline(xL, x1 - 0.02, 0.03), 0.1, zl - 0.04, N(0.006, 0), kW);
+    prism('top', 'granite', outline(x0, xL, 0), TOP - 0.04, TOP, N(0.006, 0), kSt);
+    prism('top.low', 'granite', outline(xL, x1, 0), zl - 0.04, zl, N(0.006, 0), kSt);
+    // the banker's cupboard under the high top, two doors with pulls
+    if (hi) {
+      const xm = (x0 + 0.06 + xL - 0.04) / 2;
+      for (const [a, b, j] of [[x0 + 0.06, xm - 0.003, 0], [xm + 0.003, xL - 0.04, 1]]) {
+        box('body.door.' + j, 'walnut', a, b, yb - 0.03, yb - 0.014, 0.16, TOP - 0.12, 0.003, kW);
+        box('body.door.' + j + '.pull', mMat, j ? a + 0.03 : b - 0.042, j ? a + 0.042 : b - 0.03, yb - 0.014, yb - 0.004, TOP - 0.34, TOP - 0.2, 0.002, kM);
+      }
+    } else box('body.door', 'walnut', x0 + 0.06, xL - 0.04, yb - 0.03, yb - 0.014, 0.16, TOP - 0.12, 0, kW, SHARP);
+    // the privacy fin at the left end: frosted glass (wood with brass), its front edge raked
+    const fy0 = yE + 0.05, fy1 = yb - 0.02, glassFin = s.metal !== 'brass';
+    prism('fin', glassFin ? 'glass' : 'walnut', [[fy0, TOP], [fy1, TOP], [fy1, H], [fy1 - 0.14, H], [fy0, TOP + 0.26]], x0 + 0.015, x0 + 0.035, 0.004,
+      glassFin ? lin(0xdce8e8) : kW, { axis: 'x', as: glassFin ? { sharp: true, solid: false } : {} });
+    // the banker's monitor on an arm from a post clamped at the customer side of it
+    const hx0 = x0 + 0.04, hW = xL - hx0, mx = hx0 + hW * 0.6, yc = (yE + yb) / 2 + 0.1, yP = yc - 0.11, zA = TOP + 0.26;
+    box('monitor.arm.clamp', 'aluminum', mx - 0.035, mx + 0.035, yP - 0.035, yP + 0.035, TOP, TOP + 0.015, N(0.003, 0), lin(0xb8bcc0));
+    rod('monitor.arm.post', 'aluminum', [mx, yP, TOP + 0.01], [mx, yP, zA + 0.03], 0.016, lin(0xb8bcc0), { n: N(12, 6) });
+    rod('monitor.arm', 'aluminum', [mx, yP, zA], [mx, yc - 0.024, zA], 0.012, lin(0xb8bcc0), { n: N(10, 4) });
+    box('monitor.arm.plate', 'plastic', mx - 0.05, mx + 0.05, yc - 0.03, yc - 0.015, zA - 0.05, zA + 0.05, N(0.003, 0), kDark);
+    box('monitor', 'plastic', mx - 0.26, mx + 0.26, yc - 0.015, yc + 0.015, TOP + 0.1, TOP + 0.42, N(0.004, 0), kDark);
+    if (hi) box('monitor.screen', 'screen', mx - 0.245, mx + 0.245, yc + 0.015, yc + 0.018, TOP + 0.115, TOP + 0.405, 0, lin(0x2a4a6a), { as: { sharp: true, solid: false } });
+    // the customer's tablet on a stand, leaning back, its screen toward the customer
+    const tx = hx0 + Math.max(0.15, hW * 0.24), ty = yF(tx) + 0.17, A = [tx, ty - 0.03, TOP + 0.13], B = [tx, ty + 0.03, TOP + 0.3];
+    const v = K.unit(K.sub(B, A)), w = K.cross([1, 0, 0], v), Cm = K.scl(K.add(A, B), 0.5);
+    lathe('tablet.stand', 'aluminum', [tx, ty + 0.01, TOP], [0, 0, 1], [[0, 0.06], [0.006, 0.058], [0.01, 0.05]], N(20, 8), lin(0xb8bcc0));
+    rod('tablet.stand.neck', 'aluminum', [tx, ty + 0.01, TOP + 0.008], K.sub(Cm, K.scl(w, 0.004)), 0.011, lin(0xb8bcc0), { n: N(10, 4) });
+    tslab('tablet', 'plastic', tx - 0.11, tx + 0.11, A, B, 0.012, kDark);
+    if (hi) {
+      const off = K.scl(w, 0.0065), A2 = K.add(K.add(A, off), K.scl(v, 0.012)), B2 = K.add(K.sub(B, K.scl(v, 0.012)), off);
+      tslab('tablet.screen', 'screen', tx - 0.098, tx + 0.098, A2, B2, 0.002, lin(0x3a6a8a), { sharp: true, solid: false });
+    }
+    return {
+      mount: 'floor', clearance: { front: 1.2, back: 0.9, side: 0.1 },
+      probes: [{ name: 'top', size: 'h', value: TOP, range: [1.0, 1.1] }, { name: 'low', x: (xL + x1) / 2, y: (yE + yb) / 2, range: [0.84, 0.88] }],
+      surfaces: [{ rect: [xL + 0.05, yE + 0.04, x1 - 0.05, yb - 0.04], z: zl }, { rect: [hx0 + 0.04, yc + 0.04, xL - 0.04, yb - 0.03], z: TOP }],
+    };
+  }
+
+  // the coin counter: a floor kiosk, its cabinet on a dark plinth, the stainless tray on top (coins
+  // tipped into it run back through the hopper's grate), the tower behind with its screen and lit
+  // sign, the coin-return cup and the voucher slot on the front
+  function buildCoin(s, hi, m, T) {
+    const N = (a, b) => (hi ? a : b), { box, openBox, knob } = T, kDark = T.kDark;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kK = lin(s.colors.kiosk), kS = lin(F.STEEL), zt = Math.min(0.88, H - 0.26), yt = yb - 0.24;
+    box('base', 'powder', x0 + 0.03, x1 - 0.03, yf + 0.05, yb - 0.03, 0, 0.08, N(0.004, 0), kDark);
+    box('cabinet', 'powder', x0, x1, yf + 0.02, yb, 0.08, zt, N(0.01, 0), kK);
+    box('tower', 'powder', x0, x1, yt, yb, zt, H, N(0.01, 0), kK);
+    openBox('tray', 'stainless', x0 + 0.03, x1 - 0.03, yf + 0.04, yt - 0.012, zt, zt + 0.06, kS, { t: 0.004, floorT: 0.004, r: 0.0015 });
+    if (hi) box('tray.lip', 'stainless', x0 + 0.03, x1 - 0.03, yf + 0.028, yf + 0.04, zt + 0.045, zt + 0.06, 0.002, kS);
+    box('hopper', 'iron', x0 + 0.08, x1 - 0.08, yt - 0.1, yt - 0.03, zt + 0.004, zt + 0.008, 0, kDark, SHARP);
+    // the tower's face: the screen, the lit sign over it, buttons under it
+    box('screen', 'screen', x0 + 0.07, x1 - 0.07, yt - 0.003, yt, zt + 0.08, H - 0.09, 0, lin(0x2a5a7a), { as: { sharp: true, solid: false } });
+    box('sign', 'lamp', x0 + 0.04, x1 - 0.04, yt - 0.006, yt, H - 0.07, H - 0.02, N(0.002, 0), lin(0xf4e8b0));
+    if (hi) for (let i = 0; i < 3; i++) knob('screen.button.' + i, -0.08 + i * 0.08, yt, zt + 0.05, lin([0x2a8a4a, 0xe8b81a, 0xc83a2a][i]), 0.012);
+    // the coin-return cup and the voucher slot on the front
+    openBox('cup', 'stainless', -0.08, 0.08, yf - 0.05, yf + 0.025, 0.42, 0.5, kS, { t: 0.004, floorT: 0.004, r: 0.0015 });
+    box('slot', 'plastic', x1 - 0.2, x1 - 0.06, yf + 0.008, yf + 0.02, zt - 0.14, zt - 0.08, N(0.003, 0), kDark);
+    if (hi) box('slot.paper', 'paper', x1 - 0.17, x1 - 0.09, yf - 0.004, yf + 0.008, zt - 0.115, zt - 0.11, 0, lin(0xf0ece0), { as: { sharp: true, solid: false } });
+    if (hi) box('cabinet.kick', 'stainless', x0 + 0.01, x1 - 0.01, yf + 0.014, yf + 0.02, 0.09, 0.2, 0, kS, SHARP);
+    return {
+      mount: 'floor', clearance: { front: 0.9, back: 0, side: 0.05 },
+      probes: [{ name: 'height', size: 'h', value: H, range: BK.coin.h }, { name: 'tray', size: 'h', value: zt + 0.004, range: [0.78, 0.9] }],
+    };
   }
 })();

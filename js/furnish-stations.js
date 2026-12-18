@@ -1,0 +1,497 @@
+// Service stations for the furniture catalog (INTERIORS_GUIDE.md section 6, new family 2): a
+// floor-standing service unit (a base cabinet with doors, an open bay or a trash door, a top, an
+// optional hutch shelf against the wall), modular by the kit on its top. One family, `station`:
+//   server     restaurant or bar server station: a POS terminal on its stand, a cutlery bin, a glass
+//              rack of upturned glasses, a napkin stack; bus tubs on the open bay's shelves below
+//   condiment  cafe condiment bar: lids, a sleeve holder, two thermal milk carafes, a sweetener
+//              caddy, stir sticks, a trash grommet with its flap in the top and a push flap below
+//   coffee     convenience-store self-serve coffee: 2-3 brewers with an airpot under each head, cup
+//              stacks in three sizes, a lid tray, a creamer dispenser, a small hot case on long runs
+//   water      Japanese self-serve water and tea: a water dispenser, a hot-water pot, upturned cups
+//              in a rack and a stack of cups (shokudo, ramen, famires)
+//   host       host stand: a podium with a slanted top, a tablet and a reservation book on it, menus
+//              standing in slots on the host's side (its open back, +y)
+//   pos        a POS terminal alone on its stand, for a bar's service well or a cafe counter
+//              (meta.mount 'counter': it stands at z 0, an interior sets it on a top)
+// Back toward the wall at +y, front (customers or staff) toward -y. No words, logos or brands.
+// Loads after js/furnish-equipment.js (it borrows F.kitTools) and furnish.js (F.STAIN).
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const MB = G.MB;
+  const F = MB.furnish, K = MB.meshkit;
+  const { lin, add, scl, rbox } = K;
+  const pick = F.pick;
+
+  // per kind: width, depth, height (m). h is the top's height (the host stand's high front edge;
+  // the POS terminal's overall height)
+  const KIND = {
+    server: { w: [0.9, 1.5], d: [0.55, 0.65], h: [0.9, 0.95] },
+    condiment: { w: [0.9, 1.2], d: [0.55, 0.65], h: [0.84, 0.91] },
+    coffee: { w: [1.2, 2.4], d: [0.6, 0.76], h: [0.86, 0.91] },
+    water: { w: [0.6, 1.0], d: [0.5, 0.6], h: [0.8, 0.9] },
+    host: { w: [0.5, 0.7], d: [0.4, 0.5], h: [1.1, 1.2] },
+    pos: { w: [0.36, 0.42], d: [0.26, 0.34], h: [0.36, 0.45] },
+  };
+  const CAB = ['server', 'condiment', 'coffee', 'water'];
+  const LAM = [0xe8dcc0, 0x1e1e20, 0xb8282a, 0x6a8ab0, 0xd0d2d0, 0x3a6a3a, 0x8a6a4a, 0xf0eee8];
+  const LAM_JP = [0xeceae4, 0xd8dad8, 0xf2eee2, 0xc8ccd0];
+  const WOOD = { oak: ['natural', 'honey', 'whiteoak', 'espresso'], walnut: ['walnut'], hinoki: ['hinoki'] };
+  const woodOf = (style) => (style === 'shokudo' || style === 'ramen' ? 'hinoki' : style === 'hotel' || style === 'restaurant' ? 'walnut' : 'oak');
+
+  F.family({
+    id: 'station', name: 'Service stations', kind: 'station',
+    budget: (s) => ({ l0: { server: 8000, condiment: 14000, coffee: 18000, water: 8000, host: 3000, pos: 600 }[s.kind], l1: { server: 800, condiment: 1000, coffee: 1800, water: 800, host: 400, pos: 100 }[s.kind] }),
+    bad: [{ kind: 'pos', finish: 'wood' }, { kind: 'pos', hutch: 'shelf' }, { kind: 'host', top: 'stainless' }, { kind: 'host', finish: 'stainless' }, { finish: 'stainless', top: 'wood' }, { finish: 'stainless', top: 'laminate' }],
+    slots: {
+      kind: Object.keys(KIND),
+      finish: ['wood', 'laminate', 'stainless', 'black'],
+      top: ['laminate', 'stone', 'stainless', 'wood'],
+      hutch: ['none', 'shelf'],
+    },
+    dims: {
+      w: (s) => KIND[s.kind].w,
+      d: (s) => KIND[s.kind].d,
+      h: (s) => KIND[s.kind].h,
+    },
+    rules(s) {
+      const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
+      if (def('finish')) {
+        if (s.kind === 'pos' && !['black', 'laminate'].includes(s.finish)) out.push('a POS terminal is black or white plastic (black, laminate)');
+        if (s.kind === 'host' && s.finish === 'stainless') out.push('a host stand is wood, laminate or black');
+      }
+      if (def('top')) {
+        if (s.finish === 'stainless' && !['stainless', 'stone'].includes(s.top)) out.push('a stainless station has a stainless or stone top');
+        if (s.kind === 'host' && s.top === 'stainless') out.push('a host stand\'s top is wood, laminate or stone');
+        if (s.kind === 'pos' && s.top !== 'laminate') out.push('a POS terminal has no top (laminate as a placeholder)');
+      }
+      if (def('hutch') && !CAB.includes(s.kind) && s.hutch !== 'none') out.push('only a cabinet station carries a hutch shelf');
+      return out;
+    },
+    styles: {
+      diner: { kind: ['server', 'host', 'pos', 'condiment'], finish: ['laminate', 'stainless'], top: ['laminate', 'stainless'] },
+      cafe: { kind: ['condiment', 'pos', 'server'], finish: ['wood', 'laminate', 'black'], top: ['wood', 'stone', 'laminate'] },
+      pub: { kind: ['server', 'pos', 'host'], finish: ['wood', 'black'], top: ['wood', 'stone', 'laminate'] },
+      sportsbar: { kind: ['server', 'pos', 'host'], finish: ['black', 'wood', 'laminate'], top: ['stone', 'laminate', 'wood'] },
+      restaurant: { kind: ['server', 'host', 'pos'], finish: ['wood', 'black', 'laminate'], top: ['stone', 'wood', 'laminate'] },
+      famires: { kind: ['server', 'water', 'host', 'pos'], finish: ['laminate', 'wood'], top: ['laminate', 'wood'] },
+      konbini: { kind: ['coffee', 'pos'], finish: ['laminate', 'black', 'stainless'], top: ['laminate', 'stainless'], hutch: ['none'] },
+      cstore: { kind: ['coffee', 'condiment', 'pos'], finish: ['laminate', 'black', 'stainless'], top: ['laminate', 'stainless', 'stone'] },
+      shokudo: { kind: ['water', 'server'], finish: ['stainless', 'wood'], top: ['stainless', 'wood'] },
+      ramen: { kind: ['water'], finish: ['stainless', 'wood', 'black'], top: ['stainless', 'wood'] },
+      hotel: { kind: ['host', 'server', 'condiment', 'coffee'], finish: ['wood', 'black'], top: ['stone', 'wood'] },
+    },
+    palette(s, r) {
+      const jp = ['konbini', 'shokudo', 'ramen', 'famires'].includes(s.style);
+      return {
+        wood: F.STAIN[pick(WOOD[woodOf(s.style)], r)],
+        lam: jp ? pick(LAM_JP, r) : pick(LAM, r),
+        topLam: jp ? pick(LAM_JP, r) : pick(LAM, r),
+        stone: pick(['granite', 'marble'], r),
+        kit: pick([0x1e1e20, 0xd8dadc], r),
+        tub: pick([0x5a5c60, 0x2a2a2c, 0x8a7a60], r),
+        rack: pick([0x4a5058, 0x2a4a7a, 0x6a6e72], r),
+        accent: pick([0x6e2a20, 0x2a3550, 0x1e1a18, 0x2f5a3a, 0x9a6236], r),
+        cup: pick([0xc8862a, 0xe8e2d0, 0x9a5a2a, 0x3a6aa8], r),
+        seed: Math.floor(r() * 1e9),
+      };
+    },
+    details(s) {
+      const cab = ['top', 'body', 'door', 'pull', s.finish === 'stainless' ? 'leg' : 'kick', s.hutch === 'shelf' && 'hutch.back', s.hutch === 'shelf' && 'hutch.shelf', s.hutch === 'shelf' && 'hutch.side'];
+      switch (s.kind) {
+        case 'server': return [...cab, 'shelf', 'tub', 'pos.screen', 'pos.stand', 'bin', 'cutlery', 'rack', 'glass', 'napkins'];
+        case 'condiment': return [...cab, 'lids', 'sleeves', 'carafe', 'carafe.0.handle', 'carafe.0.lid', 'sweetener', 'stirs', 'trash', 'trash.flap', 'trash.door.flap'];
+        case 'coffee': return [...cab, 'brewer', 'brewer.0.head', 'brewer.0.funnel', 'airpot', 'airpot.0.pump', 'cups', 'lids', 'creamer', 'creamer.tap', 'sweetener', 'stirs', s.w >= 2.0 && 'hotcase', s.w >= 2.0 && 'hotcase.glass', s.w >= 2.0 && 'hotcase.goods'];
+        case 'water': return [...cab, 'dispenser', 'dispenser.jar', 'dispenser.tap', 'urn', 'urn.lid', 'urn.spout', 'rack', 'cup', 'cups'];
+        case 'host': return ['base', 'body', 'top', 'top.lip', 'screen', 'screen.face', 'book', 'shelf', 'menu', 'slot'];
+        default: return ['base', 'stand', 'stand.hinge', 'screen', 'screen.face', 'reader'];
+      }
+    },
+    build: (s, lod, m) => buildStation(s, lod, m),
+  });
+
+  function buildStation(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, lathe, rod, openBox } = T, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const SH = F.SHARP, J = { as: { joint: true } };
+    const kS = lin(F.STEEL), kC = lin(F.CHROME), kDark = lin(0x1e1e20), kWhite = lin(0xf2f0ea), kGlass = lin(0xdce8ea), kPaper = lin(0xf6f4ee);
+    const kKit = lin(s.colors.kit), kitMat = s.colors.kit === 0x1e1e20 ? 'powder' : 'stainless';
+    const probes = [];
+    const ob = (name, mat, c, e1, h1, e2, h2, e3, h3, r, k, o = {}) => m.as(name, mat, () => rbox(m, c, e1, h1, e2, h2, e3, h3, hi ? r : 0, k), Object.assign({ joint: true }, o));
+
+    // ---- the small kit, each standing on z0 at (x, y) ---------------------------------------------
+    // a stack of nested cups, mouth up, rims showing every few centimeters
+    const cupStack = (name, mat, x, y, z0, r, h, k) => {
+      const ch = Math.min(h, r * 2.3), prof = [[0, r * 0.72], [ch - 0.004, r]];
+      if (hi) {
+        const nr = Math.min(6, Math.floor((h - ch) / 0.025)), st = nr ? (h - ch) / nr : 0;
+        for (let i = 0; i < nr; i++) { const z = ch + i * st; prof.push([z - 0.002, r + 0.0006], [z, r + 0.0025], [z + 0.003, r + 0.0025], [z + 0.005, r + 0.0006]); }
+      }
+      prof.push([h - 0.003, r + 0.0006], [h, r + 0.0025]);
+      lathe(name, mat, [x, y, z0], [0, 0, 1], prof, N(14, 8), k);
+    };
+    // a stack of lids, a ridge every 8 mm, domed on top
+    const lidStack = (name, x, y, z0, r, h, k) => {
+      const prof = [[0, r - 0.003]];
+      if (hi) for (let z = 0.006; z < h - 0.008; z += 0.014) prof.push([z, r], [z + 0.002, r + 0.0015], [z + 0.004, r]);
+      else prof.push([0.004, r]);
+      prof.push([h, r], [h + 0.008, r * 0.55]);
+      lathe(name, 'plastic', [x, y, z0], [0, 0, 1], prof, N(16, 8), k);
+    };
+    // an upturned glass or tumbler (mouth down)
+    const upturned = (name, mat, x, y, z0, r, h, k, o) => lathe(name, mat, [x, y, z0], [0, 0, 1], [[0, r], [h * 0.9, r * 0.82], [h, r * 0.78]], N(12, 6), k, o);
+    // a thermal carafe: a steel body, a black pour lid with its spout to the front, a handle at the back
+    const carafe = (name, x, y, z0, h) => {
+      const zl = z0 + h * 0.74;
+      lathe(name, 'stainless', [x, y, z0], [0, 0, 1], [[0, 0.054], [0.008, 0.06], [h * 0.68, 0.06], [h * 0.74, 0.05]], N(18, 8), kS);
+      lathe(name + '.lid', 'plastic', [x, y, zl], [0, 0, 1], [[0, 0.05], [h * 0.14, 0.044], [h * 0.22, 0.024], [h * 0.26, 0.014]], N(16, 6), kDark);
+      if (hi) rod(name + '.spout', 'plastic', [x, y - 0.035, zl + 0.03], [x, y - 0.066, zl + 0.036], 0.009, kDark, { n: 8 });
+      for (const [z, j] of [[z0 + h * 0.2, 0], [zl + 0.02, 1]]) rod(name + '.handle.' + j, 'plastic', [x, y + 0.055, z], [x, y + 0.095, z], 0.008, kDark, { n: N(8, 4) });
+      rod(name + '.handle', 'plastic', [x, y + 0.095, z0 + h * 0.2 - 0.004], [x, y + 0.095, zl + 0.024], 0.011, kDark, { n: N(10, 4) });
+    };
+    // an airpot: a black foot ring, the steel body, the pump head with its plunger, the spout forward
+    const airpot = (name, x, y, z0, h) => {
+      lathe(name + '.base', 'plastic', [x, y, z0], [0, 0, 1], [[0, 0.08], [0.03, 0.084]], N(18, 8), kDark);
+      lathe(name, 'stainless', [x, y, z0 + 0.03], [0, 0, 1], [[0, 0.08], [h - 0.1, 0.08]], N(18, 8), kS);
+      const zp = z0 + h - 0.07;
+      lathe(name + '.pump', 'plastic', [x, y, zp], [0, 0, 1], [[0, 0.078], [0.03, 0.072], [0.05, 0.045]], N(18, 8), kDark);
+      box(name + '.pump.plunger', 'plastic', x - 0.03, x + 0.03, y - 0.05, y + 0.03, zp + 0.05, z0 + h, 0.004, kDark);
+      rod(name + '.spout', 'plastic', [x, y - 0.07, zp + 0.025], [x, y - 0.108, zp + 0.005], 0.011, kDark, { n: N(10, 4) });
+    };
+    // a sweetener caddy: a low open box with packets standing in it in their colors
+    const sweetener = (name, x, y, z0, w, d, h) => {
+      openBox(name, 'plastic', x - w / 2, x + w / 2, y - d / 2, y + d / 2, z0, z0 + h, kWhite, { t: 0.004 });
+      const n = 4, t = 0.004, gw = (w - 2 * t - 0.002 * (n + 1)) / n;
+      [0xe878a0, 0x5a8ad8, 0xf0d040, 0xf6f4ee].forEach((c, j) => {
+        const a = x - w / 2 + t + 0.002 + j * (gw + 0.002);
+        if (hi) box(name + '.packets.' + j, 'paper', a, a + gw, y - d / 2 + t + 0.002, y + d / 2 - t - 0.002, z0 + t, z0 + h + 0.012, 0, lin(c), SH);
+      });
+    };
+    // stir sticks standing in a cup
+    const stirs = (name, x, y, z0, h) => {
+      lathe(name, 'plastic', [x, y, z0], [0, 0, 1], [[0, 0.028], [h * 0.6, 0.033]], N(14, 6), kDark);
+      lathe(name + '.sticks', 'pine', [x, y, z0 + h * 0.6 - 0.006], [0, 0, 1], [[0, 0.025], [h * 0.4 + 0.006, 0.027]], N(12, 6), lin(0xe8d4a8));
+    };
+    // a POS terminal: a weighted base, a neck to a hinge, the tilted touchscreen, a card reader on its side
+    function posUnit(pre, ox, oy, oz, w, d, h, kP) {
+      const t = 0.33, ct = Math.cos(t), st = Math.sin(t), hd = 0.018, hw = w / 2 - 0.026;
+      const hs = Math.min(0.14, (h - 0.075 - 2 * hd * st) / (2 * ct));
+      const up = [0, st, ct], nrm = [0, -ct, st];
+      const c = [ox, oy + 0.01, oz + h - hs * ct - hd * st];
+      const bw = Math.min(0.1, w * 0.3);
+      box(pre + 'base', 'plastic', ox - bw, ox + bw, oy - d / 2, oy + d / 2, oz, oz + 0.022, 0.006, kP);
+      const back = add(c, scl(nrm, -hd));
+      rod(pre + 'stand', 'plastic', [ox, oy + 0.06, oz + 0.016], add(back, scl(nrm, 0.004)), 0.018, kP, { n: N(12, 6) });
+      if (hi) lathe(pre + 'stand.hinge', 'plastic', add(back, [-0.04, 0.008 * ct, -0.008 * st]), [1, 0, 0], [[0, 0.016], [0.08, 0.016]], N(12, 6), kP);
+      ob(pre + 'screen', 'plastic', c, [1, 0, 0], hw, nrm, hd, up, hs, 0.006, kP);
+      ob(pre + 'screen.face', 'screen', add(c, scl(nrm, hd - 0.002)), [1, 0, 0], hw - 0.014, nrm, 0.0035, up, hs - 0.014, 0, lin(hi ? 0x2a3a4e : 0x4a6a8a), { sharp: true });
+      if (hi) {
+        // the order screen: a bar across the top, a ticket column at the left, a grid of item keys
+        const fc = add(c, scl(nrm, hd + 0.0015 + 0.001)), tile = (nm, u, v, hu, hv, hex) => ob(pre + 'screen.face.' + nm, 'screen', add(add(fc, [u, 0, 0]), scl(up, v)), [1, 0, 0], hu, nrm, 0.001, up, hv, 0, lin(hex), { sharp: true, solid: false });
+        const iu = hw - 0.02, iv = hs - 0.02;
+        tile('bar', 0, iv - 0.008, iu, 0.008, 0x3a5878);
+        tile('ticket', -iu + iu * 0.3, -0.008, iu * 0.3, iv - 0.016, 0xc8ccd0);
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+          const kw = (iu * 1.4 - 0.012) / 3, kh = (2 * iv - 0.03 - 0.012) / 3;
+          tile('key.' + i + '.' + j, -iu + iu * 0.6 + 0.006 + kw / 2 + i * (kw + 0.006), iv - 0.022 - kh / 2 - j * (kh + 0.006), kw / 2, kh / 2, [0x3a6a9a, 0x4a7a52, 0xa8763a, 0x9a4a4a, 0x5e5490][(i + j * 3) % 5]);
+        }
+      }
+      ob(pre + 'reader', 'plastic', add(c, [hw + 0.011, 0, 0]), [1, 0, 0], 0.011, nrm, hd * 0.9, up, hs * 0.5, 0.003, kDark);
+      if (hi) ob(pre + 'reader.slot', 'rubber', add(c, [hw + 0.0115, 0, 0]), [1, 0, 0], 0.0025, nrm, hd * 0.95, up, hs * 0.45, 0, lin(0x0a0a0a), { sharp: true });
+    }
+
+    // ---- a POS terminal alone ------------------------------------------------------------------------
+    if (s.kind === 'pos') {
+      posUnit('', 0, 0, 0, W, D, H, lin(s.finish === 'black' ? 0x26272a : 0xe8e6e0));
+      probes.push({ name: 'height', size: 'h', value: H, range: KIND.pos.h });
+      return { probes, mount: 'counter', clearance: { front: 0.45, back: 0, side: 0.05 } };
+    }
+
+    // ---- materials of the station ------------------------------------------------------------------
+    const wMat = woodOf(s.style);
+    const fin = { wood: [wMat, lin(s.colors.wood)], laminate: ['gloss', lin(s.colors.lam)], stainless: ['stainless', kS], black: ['powder', lin(0x222224)] }[s.finish];
+    const [bMat, kB] = fin;
+    const topSpec = { wood: [wMat, lin(s.colors.wood), 0.035, 0.005], laminate: ['gloss', lin(s.colors.topLam), 0.03, 0.002], stone: [s.colors.stone, lin(0xffffff), 0.03, 0.004], stainless: ['stainless', kS, 0.025, 0.003] }[s.top];
+    const [tMat, kT, topT, tR] = topSpec;
+    const grain = (axis, fn) => (s.finish === 'wood' ? K.wood(m, axis, fn) : fn());
+
+    // ---- the host stand ---------------------------------------------------------------------------
+    if (s.kind === 'host') {
+      const t = 0.025, dz = Math.min(0.12, D * 0.25), a = Math.atan(dz / D), sa = Math.sin(a), ca = Math.cos(a), ta = Math.tan(a);
+      const zTop = (y) => H - (y - yf - (sa * t) / 2) * ta, zBot = (y) => H - ca * t - (y - yf + (sa * t) / 2) * ta;
+      const bx0 = x0 + 0.02, bx1 = x1 - 0.02, by0 = yf + 0.02, by1 = yb - 0.02, zb = 0.06, pt = 0.02;
+      box('base', s.finish === 'wood' ? wMat : bMat, x0 + 0.01, x1 - 0.01, yf + 0.01, yb - 0.01, 0, zb, 0.004, s.finish === 'laminate' ? lin(0x2a2a2c) : kB);
+      const side = (name, xa, xb, ya, yb2) => grain([0, 0, 1], () => T.prism(name, bMat, [[ya, zb], [yb2, zb], [yb2, zBot(yb2)], [ya, zBot(ya)]], xa, xb, 0.003, kB, { axis: 'x' }));
+      side('body.side.0', bx0, bx0 + pt, by0, by1);
+      side('body.side.1', bx1 - pt, bx1, by0, by1);
+      grain([0, 0, 1], () => box('body.front', bMat, bx0 + pt, bx1 - pt, by0, by0 + pt, zb, zBot(by0 + pt), 0.003, kB));
+      // a raised panel on the front, a floor and a shelf inside the open back
+      if (hi) grain([0, 0, 1], () => box('body.panel', bMat, bx0 + 0.07, bx1 - 0.07, by0 - 0.008, by0, zb + 0.1, zBot(by0) - 0.1, 0.003, kB));
+      grain([1, 0, 0], () => box('shelf.0', bMat, bx0 + pt, bx1 - pt, by0 + pt, by1, zb, zb + 0.02, 0.002, kB));
+      const zm = Math.min(0.55, zBot(by1) - 0.38);
+      grain([1, 0, 0], () => box('shelf.1', bMat, bx0 + pt, bx1 - pt, by0 + pt, by1, zm, zm + 0.02, 0.002, kB));
+      // the slanted top with a pencil ledge along its low (host's) edge
+      const topFn = () => T.tslab('top', tMat, x0, x1, [0, yf, H - (ca * t) / 2], [0, yb, H - (ca * t) / 2 - D * ta], t, kT);
+      if (s.top === 'wood') K.wood(m, [1, 0, 0], topFn); else topFn();
+      box('top.lip', tMat, x0 + 0.01, x1 - 0.01, yb - 0.02, yb - 0.002, zTop(yb) - 0.006, zTop(yb - 0.02) + 0.016, 0.003, kT, J);
+      // on the top: a tablet and a reservation book lying on the slope
+      const v = [0, ca, -sa], wN = [0, sa, ca], on = (x, y, hz) => add([x, y, zTop(y)], scl(wN, hz));
+      const ty = yf + D * 0.5;
+      ob('screen', 'plastic', on(x0 + W * 0.3, ty, 0.005), [1, 0, 0], Math.min(0.12, W * 0.22), v, 0.085, wN, 0.005, 0.003, kDark);
+      if (hi) ob('screen.face', 'screen', on(x0 + W * 0.3, ty, 0.009), [1, 0, 0], Math.min(0.12, W * 0.22) - 0.01, v, 0.075, wN, 0.0018, 0, lin(0x3a5a7a), { sharp: true });
+      const bkx = x1 - Math.min(0.16, W * 0.26) - 0.03;
+      ob('book', 'leather', on(bkx, ty, 0.011), [1, 0, 0], Math.min(0.16, W * 0.26) * 0.75, v, 0.11, wN, 0.011, 0.003, lin(s.colors.accent));
+      if (hi) ob('book.pages', 'paper', on(bkx + 0.004, ty, 0.011), [1, 0, 0], Math.min(0.16, W * 0.26) * 0.75, v, 0.105, wN, 0.008, 0, kPaper, { sharp: true });
+      // menus standing in slots on the upper shelf, a stack lying on the floor
+      const iw = bx1 - bx0 - 2 * pt, nSlot = Math.max(2, Math.floor(iw / 0.14));
+      const sw = iw / nSlot;
+      for (let i = 1; i < nSlot; i++) { const x = bx0 + pt + i * sw; box('slot.' + i, bMat, x - 0.004, x + 0.004, by0 + pt + 0.02, by1, zm + 0.02, zm + 0.14, 0.002, kB); }
+      for (let i = 0; i < nSlot; i++) {
+        const nmn = hi ? 3 : 1, gx = bx0 + pt + i * sw;
+        for (let j = 0; j < nmn; j++) {
+          const xm = hi ? gx + 0.012 + j * 0.016 : gx + 0.01;
+          box('menu.' + i + '.' + j, 'leather', xm, xm + (hi ? 0.012 : sw - 0.02), by0 + pt + 0.03, by1 - 0.01, zm + 0.02, zm + 0.34, 0.002, lin(s.colors.accent));
+        }
+      }
+      if (hi) box('menu.stack', 'leather', bx0 + pt + 0.04, bx0 + pt + 0.04 + Math.min(0.24, iw - 0.08), by0 + pt + 0.04, by1 - 0.01, zb + 0.02, zb + 0.07, 0.003, lin(s.colors.accent));
+      probes.push({ name: 'top height', size: 'h', value: H, range: KIND.host.h });
+      return { probes, mount: 'floor', clearance: { front: 1.2, back: 0.75, side: 0.3 } };
+    }
+
+    // ---- the cabinet: a toe kick (or stainless legs), sides, back, floor, dividers, doors, the top
+    const t = 0.018, cx0 = x0 + 0.015, cx1 = x1 - 0.015, cyf = yf + 0.045, cyb = yb, under = H - topT;
+    const steel = s.finish === 'stainless', zb = steel ? 0.15 : 0.1;
+    if (steel) {
+      const n = W > 1.6 ? 3 : 2, pts = [];
+      for (let i = 0; i < n; i++) { const x = cx0 + 0.05 + ((cx1 - cx0 - 0.1) * i) / (n - 1); pts.push([x, cyf + 0.05], [x, cyb - 0.06]); }
+      pts.forEach(([x, y], i) => {
+        lathe('leg.' + i + '.foot', 'stainless', [x, y, 0], [0, 0, 1], [[0, 0.012], [0.012, 0.022], [0.045, 0.022]], N(12, 6), kS);
+        rod('leg.' + i, 'stainless', [x, y, 0.04], [x, y, zb], 0.019, kS, { n: N(12, 6) });
+      });
+    } else box('kick', 'vinyl', cx0 + 0.01, cx1 - 0.01, cyf + 0.05, cyb - 0.012, 0, zb, 0.003, lin(0x1e1e20));
+    grain([0, 0, 1], () => {
+      box('body.side.0', bMat, cx0, cx0 + t, cyf, cyb, zb, under, 0.003, kB);
+      box('body.side.1', bMat, cx1 - t, cx1, cyf, cyb, zb, under, 0.003, kB);
+      box('body.back', bMat, cx0 + t, cx1 - t, cyb - t, cyb, zb, under, 0.002, kB);
+    });
+    grain([1, 0, 0], () => box('body.floor', bMat, cx0 + t, cx1 - t, cyf, cyb - t, zb, zb + t, 0.002, kB));
+    // bays across the run: [{a, b, type}] (type door, doors, open, trash)
+    const bays = [];
+    const iw = cx1 - cx0;
+    if (s.kind === 'server') {
+      const o = Math.min(0.6, iw * 0.55);
+      bays.push({ a: cx0, b: cx0 + o, type: 'open' }, { a: cx0 + o, b: cx1, type: iw - o > 0.6 ? 'doors' : 'door' });
+    } else if (s.kind === 'condiment') {
+      const tr = Math.min(0.42, iw * 0.45);
+      bays.push({ a: cx0, b: cx1 - tr, type: iw - tr > 0.6 ? 'doors' : 'door' }, { a: cx1 - tr, b: cx1, type: 'trash' });
+    } else {
+      const n = Math.max(1, Math.round(iw / 0.9));
+      for (let i = 0; i < n; i++) bays.push({ a: cx0 + (iw * i) / n, b: cx0 + (iw * (i + 1)) / n, type: (iw / n) > 0.6 ? 'doors' : 'door' });
+    }
+    bays.forEach((bay, i) => {
+      if (i) grain([0, 0, 1], () => box('body.divider.' + i, bMat, bay.a - t / 2, bay.a + t / 2, cyf, cyb - t, zb + t, under, 0.002, kB));
+    });
+    // a door from a to b (overlay, 3 mm gaps), its pull at the edge away from the hinge
+    let nd = 0;
+    const door = (name, a, b, pullAt, zc = under - 0.12) => {
+      grain([0, 0, 1], () => box(name, bMat, a + 0.002, b - 0.002, cyf - 0.02, cyf, zb + 0.004, under - 0.004, 0.003, kB));
+      const yP = cyf - 0.02;
+      T.barPull('pull.' + nd++, [pullAt, yP - 0.028, zc - 0.06], [pullAt, yP - 0.028, zc + 0.06], [0, 0.028, 0], 0.006, 0.0045, steel ? kS : kC, 'chrome');
+    };
+    bays.forEach((bay, i) => {
+      const a = i ? bay.a + t / 2 : bay.a, b = i < bays.length - 1 ? bay.b - t / 2 : bay.b;
+      if (bay.type === 'door') door('door.' + i, bay.a, bay.b, i === 0 ? b - 0.04 : a + 0.04);
+      else if (bay.type === 'doors') { const mid = (bay.a + bay.b) / 2; door('door.' + i + '.0', bay.a, mid, mid - 0.04); door('door.' + i + '.1', mid, bay.b, mid + 0.04); }
+      else if (bay.type === 'trash') {
+        door('trash.door', bay.a, bay.b, bay.b - 0.05, under - 0.32);
+        // the push flap near the door's top, on a hinge rod
+        const fa = bay.a + 0.06, fb = bay.b - 0.06, fz1 = under - 0.05, fz0 = fz1 - 0.12;
+        box('trash.door.flap', 'gloss', fa, fb, cyf - 0.026, cyf - 0.02, fz0, fz1, 0.002, lin(0x18181a));
+        rod('trash.door.hinge', 'chrome', [fa + 0.005, cyf - 0.026, fz1 - 0.002], [fb - 0.005, cyf - 0.026, fz1 - 0.002], 0.004, kC, { n: N(8, 4) });
+      } else {
+        // the open bay: a shelf, a bus tub on it and one on the floor
+        const sz = zb + t + (under - zb - t) * 0.48;
+        grain([1, 0, 0], () => box('shelf', bMat, a + (i ? 0 : t), b, cyf + 0.01, cyb - t, sz, sz + t, 0.002, kB));
+        const tw = Math.min(0.51, b - a - (i ? 0 : t) - 0.04), td = Math.min(0.38, cyb - t - cyf - 0.04), tc = (a + (i ? 0 : t) + b) / 2, ty = cyf + 0.02 + td / 2;
+        const th = Math.min(0.18, under - sz - t - 0.06);
+        for (const [z, j] of [[zb + t, 0], [sz + t, 1]]) {
+          openBox('tub.' + j, 'plastic', tc - tw / 2, tc + tw / 2, ty - td / 2, ty + td / 2, z, z + th, lin(s.colors.tub), { t: 0.004 });
+          if (hi && j === 0) { const pr = Math.min(0.1, tw / 2 - 0.025, td / 2 - 0.025); for (let q = 0; q < 2; q++) lathe('tub.0.plate.' + q, 'china', [tc + q * 0.01, ty, z + 0.004 + q * 0.012], [0, 0, 1], [[0, pr * 0.55], [0.012, pr]], 20, kWhite); }
+        }
+      }
+    });
+    // the top, over the carcass with an overhang to the front
+    const topFn = () => box('top', tMat, x0, x1, yf, yb, under, H, tR, kT);
+    if (s.top === 'wood') K.wood(m, [1, 0, 0], topFn); else topFn();
+    probes.push({ name: 'top height', x: x0 + 0.05, y: yf + 0.012, range: KIND[s.kind].h });
+
+    // ---- the kit on the top -----------------------------------------------------------------------
+    const kx0 = x0 + 0.045, kx1 = x1 - 0.045, ky0 = yf + 0.05, ky1 = yb - 0.03;
+    const free = []; // (stretches of bare top, [x0, x1])
+    let kitH = 0;
+    if (s.kind === 'server') {
+      // the POS at the right, at the back; the glass rack at the back left, the cutlery bin and
+      // napkins in front of it; what is left between them is a landing for plates
+      const pw = 0.37, pd = 0.28, px = kx1 - pw / 2, py = ky1 - pd / 2 - 0.02;
+      posUnit('pos.', px, py, H, pw, pd, 0.4, lin(0x26272a));
+      const lw = px - pw / 2 - 0.03 - kx0, rw = Math.min(0.5, lw), rd = 0.25, ry = ky1 - rd / 2;
+      const nc = Math.max(3, Math.floor(rw / 0.1)), cw = (rw - 0.008) / nc, kR = lin(s.colors.rack);
+      openBox('rack', 'plastic', kx0, kx0 + rw, ry - rd / 2, ry + rd / 2, H, H + 0.1, kR, { t: 0.004, floorT: 0.006 });
+      if (hi) for (let i = 1; i < nc; i++) { const x = kx0 + 0.004 + i * cw; box('rack.grid.' + i, 'plastic', x - 0.002, x + 0.002, ry - rd / 2 + 0.004, ry + rd / 2 - 0.004, H + 0.006, H + 0.085, 0, kR, SH); }
+      if (hi) box('rack.grid.mid', 'plastic', kx0 + 0.004, kx0 + rw - 0.004, ry - 0.002, ry + 0.002, H + 0.0068, H + 0.08, 0, kR, SH);
+      const gr = Math.min(0.036, cw / 2 - 0.006);
+      for (let i = 0; i < nc; i++) for (let j = 0; j < 2; j++) {
+        if (!hi) continue;
+        upturned('glass.' + i + '.' + j, 'glass', kx0 + 0.004 + (i + 0.5) * cw, ry + (j ? 1 : -1) * rd / 4, H + 0.006, gr, 0.13, kGlass, { as: { solid: false } });
+      }
+      // the cutlery bin (three or four wells of forks, knives, spoons standing up) and napkins
+      const bw = Math.min(0.32, lw - 0.15), bd = 0.13, by = ky0 + bd / 2, nb = bw > 0.27 ? 4 : 3;
+      openBox('bin', 'plastic', kx0, kx0 + bw, by - bd / 2, by + bd / 2, H, H + 0.07, lin(0x2a2c30), { t: 0.004 });
+      const bcw = (bw - 0.008) / nb;
+      if (hi) for (let i = 1; i < nb; i++) { const x = kx0 + 0.004 + i * bcw; box('bin.div.' + i, 'plastic', x - 0.002, x + 0.002, by - bd / 2 + 0.004, by + bd / 2 - 0.004, H + 0.004, H + 0.066, 0, lin(0x2a2c30), SH); }
+      if (hi) for (let i = 0; i < nb; i++) for (let q = 0; q < 4; q++) {
+        const x = kx0 + 0.004 + (i + 0.25 + (q % 2) * 0.5) * bcw, y = by - 0.03 + q * 0.02;
+        rod('cutlery.' + i + '.' + q, 'stainless', [x, y, H + 0.004], [x, y + 0.012, H + 0.13], 0.0035, kS, { n: 6 });
+      }
+      box('napkins', 'paper', kx0 + bw + 0.02, kx0 + bw + 0.14, by - 0.06, by + 0.06, H, H + 0.07, 0.003, kPaper);
+      const fa = kx0 + Math.max(rw, bw + 0.16) + 0.03, fb = px - pw / 2 - 0.03;
+      if (fb - fa >= 0.2) free.push([fa, fb]);
+      kitH = 0.4;
+    } else if (s.kind === 'condiment') {
+      // the trash grommet at the right end over the trash door; carafes and sweeteners in front, lids,
+      // sleeves and stirs behind
+      const tx = (bays[1].a + bays[1].b) / 2, ty = (ky0 + ky1) / 2 - 0.02, ro = 0.085, ri = 0.07;
+      if (hi) lathe('trash', 'stainless', [tx, ty, H], [0, 0, 1], [[0, ri], [0, ro], [0.003, ro], [0.006, ri + 0.004], [0.006, ri], [0, ri]], N(24, 10), kS, { caps: [false, false] });
+      lathe('trash.flap', 'rubber', [tx, ty, H], [0, 0, 1], [[0, ri - 0.0015], [0.0035, ri - 0.0015]], N(24, 10), lin(0x141414));
+      const ax1 = tx - ro - 0.04, aw = ax1 - kx0;
+      // back row: lids (two or three stacks on a tray), the sleeve holder, the stir cup
+      const nl = aw > 0.62 ? 3 : 2, lr = [0.046, 0.042, 0.05], lyb = ky1 - 0.07;
+      let x = kx0;
+      const trayW = nl * 0.11 + 0.01;
+      box('lids.tray', 'plastic', x, x + trayW, lyb - 0.065, lyb + 0.065, H, H + 0.012, 0.003, lin(0x2a2c30));
+      for (let i = 0; i < nl; i++) lidStack('lids.' + i, x + 0.06 + i * 0.11, lyb, H + 0.012, lr[i], 0.09 + i * 0.015, kWhite);
+      x += trayW + 0.02;
+      openBox('sleeves', 'plastic', x, x + 0.13, lyb - 0.05, lyb + 0.05, H, H + 0.13, lin(0x2a2c30), { t: 0.005 });
+      if (hi) box('sleeves.stack', 'carton', x + 0.006, x + 0.124, lyb - 0.044, lyb + 0.044, H + 0.005, H + 0.15, 0.002, lin(0xb08a5a));
+      x += 0.15;
+      if (x + 0.07 <= ax1) stirs('stirs', x + 0.035, lyb, H, 0.16);
+      else stirs('stirs', tx, ky1 - 0.04, H, 0.16);
+      // front row: two milk carafes, the sweetener caddy
+      const fy = ky0 + 0.075;
+      carafe('carafe.0', kx0 + 0.07, fy, H, 0.26);
+      carafe('carafe.1', kx0 + 0.07 + 0.155, fy - 0.005, H, 0.26);
+      sweetener('sweetener', Math.min(kx0 + 0.39, ax1 - 0.08), fy - 0.01, H, 0.15, 0.1, 0.07);
+      kitH = 0.27;
+    } else if (s.kind === 'coffee') {
+      // brewers at the left, each with an airpot under its head; then cups and lids, the creamer and
+      // the sweeteners; a small hot case at the right end of a long run
+      const nB = W >= 1.6 ? 3 : 2, uw = 0.25, bdy = 0.2, bH = 0.62;
+      for (let i = 0; i < nB; i++) {
+        const bx = kx0 + uw / 2 + i * uw, b0 = ky1 - bdy, pre = 'brewer.' + i;
+        box(pre, kitMat, bx - 0.105, bx + 0.105, b0, ky1, H, H + bH, 0.008, kKit);
+        box(pre + '.head', kitMat, bx - 0.105, bx + 0.105, b0 - 0.2, b0 + 0.002, H + bH - 0.11, H + bH, 0.008, kKit);
+        if (hi) box(pre + '.panel', 'gloss', bx - 0.07, bx + 0.07, b0 - 0.204, b0 - 0.198, H + bH - 0.08, H + bH - 0.03, 0, lin(0x101214), SH);
+        lathe(pre + '.funnel', 'plastic', [bx, b0 - 0.1, H + bH - 0.11], [0, 0, -1], [[0, 0.085], [0.02, 0.085], [0.07, 0.04]], N(16, 8), kDark);
+        rod(pre + '.funnel.handle', 'plastic', [bx, b0 - 0.17, H + bH - 0.15], [bx, b0 - 0.215, H + bH - 0.15], 0.01, kDark, { n: N(8, 4) });
+        airpot('airpot.' + i, bx, b0 - 0.1, H, 0.4);
+      }
+      let x = kx0 + nB * uw + 0.03;
+      const hot = W >= 2.0;
+      // cups in three sizes on a steel plate (back), the lid tray (front)
+      const cr = [0.036, 0.042, 0.048];
+      box('cups.base', 'stainless', x, x + 0.3, ky1 - 0.12, ky1, H, H + 0.01, 0.003, kS);
+      cr.forEach((r, i) => cupStack('cups.' + i, 'paper', x + 0.05 + i * 0.1, ky1 - 0.06, H + 0.01, r, 0.3 + i * 0.05, kWhite));
+      box('lids.tray', 'stainless', x, x + 0.3, ky1 - 0.26, ky1 - 0.15, H, H + 0.012, 0.003, kS);
+      cr.forEach((r, i) => lidStack('lids.' + i, x + 0.05 + i * 0.1, ky1 - 0.205, H + 0.012, r + 0.004, 0.06, kWhite));
+      x += 0.33;
+      // the creamer dispenser (two taps over a drip tray), sweeteners and stir sticks in front
+      const cy0 = ky1 - 0.25;
+      box('creamer', 'plastic', x, x + 0.22, cy0, ky1, H, H + 0.34, 0.01, kWhite);
+      box('creamer.drip', 'stainless', x + 0.02, x + 0.2, cy0 - 0.08, cy0, H, H + 0.02, 0.003, kS);
+      for (let j = 0; j < 2; j++) {
+        const tx = x + 0.065 + j * 0.09;
+        rod('creamer.tap.' + j, 'plastic', [tx, cy0 + 0.005, H + 0.16], [tx, cy0 - 0.03, H + 0.12], 0.01, kDark, { n: N(10, 4) });
+        box('creamer.tap.' + j + '.lever', 'plastic', tx - 0.012, tx + 0.012, cy0 - 0.04, cy0 - 0.018, H + 0.12, H + 0.22, 0.004, kDark, J);
+      }
+      sweetener('sweetener', x + 0.08, ky0 + 0.06, H, 0.15, 0.1, 0.07);
+      stirs('stirs', x + 0.2, ky0 + 0.06, H, 0.16);
+      x += 0.25;
+      if (hot) {
+        // the hot case: a steel base, glass all round on corner posts, a canopy with its lamp, food in it
+        const hw = 0.46, hd = 0.38, hz = 0.44, a = x + 0.02, b = a + hw, c0 = ky1 - hd, zc = H + 0.07, zt = H + hz - 0.05;
+        box('hotcase', 'stainless', a, b, c0, ky1, H, zc, 0.004, kS);
+        for (const [px, py, i] of T.corners(a, b - 0.016, c0, ky1 - 0.016)) box('hotcase.post.' + i, 'stainless', px, px + 0.016, py, py + 0.016, zc, zt, 0.003, kS);
+        const pane = { as: { sharp: true, solid: false } };
+        box('hotcase.glass.front', 'glass', a + 0.017, b - 0.017, c0 + 0.005, c0 + 0.011, zc, zt, 0, kGlass, pane);
+        box('hotcase.glass.back', 'glass', a + 0.017, b - 0.017, ky1 - 0.011, ky1 - 0.005, zc, zt, 0, kGlass, pane);
+        box('hotcase.glass.side.0', 'glass', a + 0.005, a + 0.011, c0 + 0.017, ky1 - 0.017, zc, zt, 0, kGlass, pane);
+        box('hotcase.glass.side.1', 'glass', b - 0.011, b - 0.005, c0 + 0.017, ky1 - 0.017, zc, zt, 0, kGlass, pane);
+        box('hotcase.canopy', 'stainless', a, b, c0, ky1, zt, H + hz, 0.004, kS);
+        if (hi) box('hotcase.light', 'lamp', a + 0.05, b - 0.05, c0 + 0.06, ky1 - 0.06, zt - 0.006, zt, 0, lin(0xfff0c8), SH);
+        const ng = hi ? 4 : 2;
+        for (let i = 0; i < ng; i++) for (let j = 0; j < 2; j++) {
+          const gx = a + 0.07 + (i * (hw - 0.14)) / (ng - 1), gy = c0 + 0.1 + j * 0.17;
+          lathe('hotcase.goods.' + i + '.' + j, 'food', [gx - 0.05, gy, zc + 0.022], [1, 0, 0], [[0, 0.012], [0.008, 0.022], [0.092, 0.022], [0.1, 0.012]], N(12, 6), lin(j ? 0xb87a3a : 0xd8a050));
+        }
+      }
+      kitH = bH;
+    } else {
+      // water: the dispenser and the hot-water pot at the back, upturned cups in a rack and a stack of
+      // cups in front
+      const dx = kx0 + 0.12, dy = ky1 - 0.12;
+      box('dispenser', 'plastic', dx - 0.11, dx + 0.11, dy - 0.1, dy + 0.11, H, H + 0.12, 0.01, lin(0xe8e6e0));
+      box('dispenser.drip', 'stainless', dx - 0.06, dx + 0.06, dy - 0.17, dy - 0.1, H, H + 0.025, 0.003, kS);
+      lathe('dispenser.jar', 'glass', [dx, dy, H + 0.12], [0, 0, 1], [[0, 0.095], [0.29, 0.095]], N(20, 8), kGlass, { as: { solid: false, sharp: true } });
+      if (hi) lathe('dispenser.water', 'gloss', [dx, dy, H + 0.122], [0, 0, 1], [[0, 0.09], [0.2, 0.09]], 20, lin(0xb8d8e4));
+      lathe('dispenser.lid', 'plastic', [dx, dy, H + 0.41], [0, 0, 1], [[0, 0.1], [0.025, 0.098], [0.04, 0.05]], N(20, 8), lin(0xe8e6e0));
+      rod('dispenser.tap', 'plastic', [dx, dy - 0.09, H + 0.16], [dx, dy - 0.135, H + 0.16], 0.012, lin(0xe8e6e0), { n: N(10, 4) });
+      box('dispenser.tap.lever', 'plastic', dx - 0.015, dx + 0.015, dy - 0.142, dy - 0.12, H + 0.165, H + 0.215, 0.003, lin(0xc02a22), J);
+      const ux = Math.min(kx1 - 0.12, dx + 0.26), uy = ky1 - 0.12, ukm = R() < 0.5 ? ['stainless', kS] : ['plastic', kWhite];
+      lathe('urn', ukm[0], [ux, uy, H], [0, 0, 1], [[0, 0.1], [0.02, 0.11], [0.3, 0.11], [0.33, 0.1]], N(20, 8), ukm[1]);
+      lathe('urn.lid', 'plastic', [ux, uy, H + 0.33], [0, 0, 1], [[0, 0.1], [0.03, 0.094], [0.045, 0.06]], N(20, 8), lin(0x8a8c8e));
+      lathe('urn.button', 'plastic', [ux, uy, H + 0.374], [0, 0, 1], [[0, 0.035], [0.016, 0.032]], N(16, 6), kDark);
+      rod('urn.spout', 'plastic', [ux, uy - 0.1, H + 0.31], [ux, uy - 0.145, H + 0.29], 0.012, kDark, { n: N(10, 4) });
+      if (hi) ob('urn.panel', 'plastic', [ux, uy - 0.11, H + 0.2], [1, 0, 0], 0.026, [0, 1, 0], 0.004, [0, 0, 1], 0.02, 0, kDark, { sharp: true });
+      // the cup rack: a low steel tray, cups upside down in two rows; a stack beside it
+      const rw = Math.max(0.28, kx1 - kx0 - 0.12), rd = 0.14, ry = ky0 + rd / 2 - 0.02, kc = lin(s.colors.cup);
+      openBox('rack', 'stainless', kx0, kx0 + rw, ry - rd / 2, ry + rd / 2, H, H + 0.03, kS, { t: 0.003, floorT: 0.004 });
+      const ncl = Math.max(3, Math.floor(rw / 0.085)), ccw = (rw - 0.006) / ncl;
+      for (let i = 0; i < ncl; i++) for (let j = 0; j < 2; j++) {
+        if (!hi) continue;
+        upturned('cup.' + i + '.' + j, 'plastic', kx0 + 0.003 + (i + 0.5) * ccw, ry + (j ? 1 : -1) * rd / 4, H + 0.004, Math.min(0.034, ccw / 2 - 0.004), 0.09, kc);
+      }
+      cupStack('cups', 'plastic', kx1 - 0.045, ry, H, 0.036, 0.26, kc);
+      kitH = 0.45;
+    }
+
+    // ---- the hutch: a back panel against the wall, two sides, a shelf over the kit ---------------
+    let zTopAll = H + kitH;
+    if (s.hutch === 'shelf') {
+      const zS = H + kitH + 0.05, hd = 0.26, zBk = zS + 0.02 + 0.16, hy0 = yb - 0.018 - hd;
+      grain([0, 0, 1], () => {
+        box('hutch.back', bMat, cx0, cx1, yb - 0.018, yb, H, zBk, 0.003, kB, { as: { wall: true } });
+        box('hutch.side.0', bMat, cx0, cx0 + t, hy0, yb - 0.018, H, zBk, 0.003, kB);
+        box('hutch.side.1', bMat, cx1 - t, cx1, hy0, yb - 0.018, H, zBk, 0.003, kB);
+      });
+      grain([1, 0, 0], () => box('hutch.shelf', bMat, cx0 + t, cx1 - t, hy0, yb - 0.018, zS, zS + 0.02, 0.002, kB));
+      // on the shelf: glasses (server), lids (condiment), cups (coffee, water)
+      if (hi) {
+        const sz = zS + 0.02, sy = hy0 + hd / 2, n = Math.max(3, Math.floor((cx1 - cx0 - 2 * t - 0.04) / 0.1));
+        for (let i = 0; i < n; i++) {
+          const x = cx0 + t + 0.02 + 0.05 + i * 0.1;
+          if (s.kind === 'server') upturned('hutch.glass.' + i, 'glass', x, sy, sz, 0.036, 0.13, kGlass, { as: { solid: false } });
+          else if (s.kind === 'condiment') lidStack('hutch.lids.' + i, x, sy, sz, 0.044, 0.09, kWhite);
+          else if (s.kind === 'coffee') cupStack('hutch.cups.' + i, 'paper', x, sy, sz, 0.042, 0.14, kWhite);
+          else upturned('hutch.cup.' + i, 'plastic', x, sy, sz, 0.034, 0.09, lin(s.colors.cup));
+        }
+      }
+      zTopAll = zBk;
+    }
+    return {
+      probes, mount: 'floor', top: zTopAll,
+      surfaces: free.map(([a, b]) => ({ rect: [a, yf + 0.06, b, yb - 0.06], z: H })),
+      clearance: { front: s.kind === 'condiment' || s.kind === 'coffee' ? 1.2 : 0.9, back: 0, side: 0.1 },
+      collideSplit: [H + 0.02],
+    };
+  }
+})();

@@ -17,7 +17,7 @@
 
   F.family({
     id: 'bar', name: 'Bars', kind: 'bar',
-    budget: (s) => ({ l0: Math.round(3500 * runOf(s) + (s.taps === 'tower' ? 3000 : 0) + 2000), l1: Math.round(350 * runOf(s) + 400) }),
+    budget: (s) => ({ l0: Math.round(3500 * runOf(s) + (s.taps === 'tower' ? 3000 : 0) + (s.well && s.well !== 'none' ? 1500 : 0) + 2000), l1: Math.round(350 * runOf(s) + 400 + (s.well && s.well !== 'none' ? 100 : 0)) }),
     slots: {
       plan: ['straight', 'L', 'U', 'island'],
       front: ['panelled', 'tufted', 'tile', 'corrugated', 'log'],
@@ -27,12 +27,14 @@
       under: ['coolers', 'stations'],
       taps: ['none', 'tower'],
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine'],
+      well: ['none', 'left', 'right'], // (a service well at that end of the main run: no rail or armrest, a rail gap, a mat)
     },
     dims: {
-      length: (s) => (s.plan === 'island' ? [5.2, 6.4] : s.plan === 'U' ? [3.0, 4.8] : [1.8, 4.8]), // the main run, outside to outside (a U keeps an aisle between its underbars; an island its liquor display too, with an aisle round it)
+      length: (s) => (s.plan === 'island' ? [5.2, 6.4] : s.plan === 'U' ? [3.0, 4.8] : [s.well && s.well !== 'none' ? 2.4 : 1.8, 4.8]), // (a well leaves at least 1.2 m for stools) // the main run, outside to outside (a U keeps an aisle between its underbars; an island its liquor display too, with an aisle round it)
       side: (s) => (s.plan === 'straight' ? [1.2, 1.2] : s.plan === 'island' ? [4.4, 5.0] : s.plan === 'L' ? [1.6, 4.8] : [1.6, 2.8]), // each side run, outside to outside (an L's as long as its main run: one of them along the wall)
       topH: [1.04, 1.1],
       handles: (s) => (s.taps === 'tower' ? [2, 8.99] : [2, 2]),
+      wellW: (s) => (s.well && s.well !== 'none' ? [0.9, 1.2] : [1.05, 1.05]), // (the service well's length along the run)
     },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined;
@@ -42,16 +44,18 @@
         if (s.front === 'tufted' && s.top === 'zinc') out.push('a tufted front has a wood or stone top');
       }
       if (def('armrest') && def('top') && s.armrest === 'padded' && s.top === 'zinc') out.push('a zinc top has a bare edge');
+      if (def('well') && def('plan') && s.well !== 'none' && (s.plan === 'U' || s.plan === 'island')) out.push('a U or an island bar has no free end for a service well');
+      if (def('well') && def('plan') && s.well === 'left' && s.plan === 'L') out.push("an L's service well is at its free (right) end");
             return out;
     },
     styles: {
-      tavern: { front: ['panelled'], top: ['wood'], rail: ['brass'], taps: ['tower'], plan: ['straight', 'L'], species: ['oak', 'walnut', 'cherry'] },
-      pub: { front: ['panelled', 'tufted'], top: ['wood'], armrest: ['padded', 'none'], rail: ['brass'], taps: ['tower'], plan: ['straight', 'L', 'U'], species: ['oak', 'walnut'] },
-      dive: { front: ['corrugated', 'tile', 'panelled'], top: ['wood', 'zinc'], armrest: ['none'], rail: ['steel'], plan: ['straight', 'L'], species: ['pine', 'oak'] },
-      saloon: { front: ['log', 'panelled'], top: ['wood'], armrest: ['none'], rail: ['brass'], plan: ['straight', 'L'], species: ['pine', 'oak'] },
-      supperclub: { front: ['tufted', 'panelled'], top: ['wood', 'marble'], armrest: ['padded'], rail: ['brass'], plan: ['U', 'island'], species: ['walnut', 'cherry'] },
-      cantina: { front: ['tile'], top: ['wood', 'granite'], armrest: ['none'], rail: ['steel', 'brass'], plan: ['straight', 'L'] },
-      sports: { front: ['panelled', 'tile'], top: ['granite', 'wood'], rail: ['steel'], taps: ['tower'], plan: ['island', 'U', 'L'] },
+      tavern: { front: ['panelled'], top: ['wood'], rail: ['brass'], taps: ['tower'], plan: ['straight', 'L'], species: ['oak', 'walnut', 'cherry'], well: ['none'] },
+      pub: { front: ['panelled', 'tufted'], top: ['wood'], armrest: ['padded', 'none'], rail: ['brass'], taps: ['tower'], plan: ['straight', 'L', 'U'], species: ['oak', 'walnut'], well: ['none'] },
+      dive: { front: ['corrugated', 'tile', 'panelled'], top: ['wood', 'zinc'], armrest: ['none'], rail: ['steel'], plan: ['straight', 'L'], species: ['pine', 'oak'], well: ['none'] },
+      saloon: { front: ['log', 'panelled'], top: ['wood'], armrest: ['none'], rail: ['brass'], plan: ['straight', 'L'], species: ['pine', 'oak'], well: ['none'] },
+      supperclub: { front: ['tufted', 'panelled'], top: ['wood', 'marble'], armrest: ['padded'], rail: ['brass'], plan: ['U', 'island'], species: ['walnut', 'cherry'], well: ['none'] },
+      cantina: { front: ['tile'], top: ['wood', 'granite'], armrest: ['none'], rail: ['steel', 'brass'], plan: ['straight', 'L'], well: ['none'] },
+      sports: { front: ['panelled', 'tile'], top: ['granite', 'wood'], rail: ['steel'], taps: ['tower'], plan: ['island', 'U', 'L'], well: ['none'] },
     },
     palette(s, r) {
       return {
@@ -65,7 +69,7 @@
     details(s) {
       return ['top', 'die', 'kick', 'rail', 'rail.bracket', 'underbar', s.front === 'panelled' && 'panel', s.front === 'tufted' && 'button', s.front === 'log' && 'log',
         s.front === 'corrugated' && 'rib', s.armrest === 'padded' && 'armrest', s.under === 'coolers' && 'cooler.door', s.under === 'stations' && 'well', s.under === 'stations' && 'sink',
-        s.under === 'stations' && 'speedrail', s.taps === 'tower' && 'tap', s.taps === 'tower' && 'tap.handle', s.taps === 'tower' && 'drip', s.plan === 'island' && 'hatch'];
+        s.under === 'stations' && 'speedrail', s.taps === 'tower' && 'tap', s.taps === 'tower' && 'tap.handle', s.taps === 'tower' && 'drip', s.plan === 'island' && 'hatch', s.well !== 'none' && 'service.rail', s.well !== 'none' && 'service.mat'];
     },
     build: (s, lod, m) => buildBar(s, lod, m),
   });
@@ -85,6 +89,9 @@
     const A = s.length, B = s.side, x0 = -A / 2, x1 = A / 2, y0 = -(s.plan === 'straight' ? D : B) / 2, y1 = s.plan === 'straight' ? D / 2 : B / 2;
     const L = s.plan !== 'straight', U = s.plan === 'U' || s.plan === 'island', I = s.plan === 'island';
     const collide = [], surfaces = [], probes = [];
+    // the service well: at one end of the main run (u from 0 at x0), no rail or armrest along it
+    const wl = s.well === 'left' || s.well === 'right' ? s.wellW : 0, wSg = s.well === 'right' ? 1 : s.well === 'left' ? -1 : 0;
+    const wellU = wSg > 0 ? [A - wl, A] : wSg < 0 ? [0, wl] : null;
     // ---- segments on right-handed frames: u along the run, v from the die's face (0) to the staff
     // side, w up. Each: { o, u, v, len, cornerA, cornerB (an outside corner at u 0 / at len: the
     // die's end there takes the front's material), topA, topB (the top's run), backA, backB (the
@@ -144,7 +151,9 @@
         // a padded leather front between a wood base band and the top, buttoned in a diamond grid
         const z0 = kH + 0.08, hz = (fTop - 0.03 - z0) / 2, hu = (fa1 - fa0) / 2 - 0.004;
         cub(nm('die.band'), wood, fa0, fa1, -0.012, 0, kH, z0, 0.003, kWood, wd([1, 0, 0]));
-        m.as(nm('die.pad'), 'leather', () => F.slab(m, { o: P((fa0 + fa1) / 2, 0, z0 + hz), u: g.u, v: W3, w: scl(g.v, -1) }, F.densify(rrect(hu, hz, 0.04, hi ? 3 : 1), hi ? 0.25 : 0.6), -0.002, 0.045, hi ? 0.02 : 0, kCover, { nE: hi ? 3 : 1, nT: 1, inset: hi ? 0.02 : 0 }), { joint: true });
+        // (its middle nudged 0.03 mm off the checker's 0.1 mm weld grid: dims in half millimeters put
+        // its corners on the grid's rounding line, where float noise splits one corner in two)
+        m.as(nm('die.pad'), 'leather', () => F.slab(m, { o: P((fa0 + fa1) / 2 + 0.00003, 0, z0 + hz), u: g.u, v: W3, w: scl(g.v, -1) }, F.densify(rrect(hu, hz, 0.04, hi ? 3 : 1), hi ? 0.25 : 0.6), -0.002, 0.045, hi ? 0.02 : 0, kCover, { nE: hi ? 3 : 1, nT: 1, inset: hi ? 0.02 : 0 }), { joint: true });
         if (hi) {
           const nu = Math.max(2, Math.round((fa1 - fa0) / 0.16)), nv = Math.max(2, Math.round((2 * hz - 0.1) / 0.14));
           for (let r = 0; r < nv; r++) for (let q = 0; q < nu - (r % 2); q++) {
@@ -169,13 +178,22 @@
       // ---- the top
       const ta0 = g.topA, ta1 = g.hatch ? dEnd - 0.002 : g.topB;
       const topSlab = (name, qa0, qa1) => {
-        const out = (hi ? (q) => F.densify(q, 0.25) : (q) => q)([[qa0, -ov], [qa1, -ov], [qa1, Dt], [qa0, Dt]]);
+        // (L1: its long sides cut so its thin edge faces are no slivers. A top over 4.9 m is two
+        // lengths with a seam: one slab's fan from its middle would make slivers at its ends)
         const er = s.top === 'wood' ? 0.008 : 0.004;
-        const fn = () => F.slab(m, { o: g.o, u: g.u, v: g.v, w: W3 }, out, under, H, hi ? er : 0, kTop, { nE: hi ? 2 : 1, nT: 1 });
-        m.as(name, topMat, () => (s.top === 'wood' ? K.wood(m, g.u, fn) : fn()), { joint: true });
+        const piece = (a0, a1) => {
+          const out = F.densify([[a0, -ov], [a1, -ov], [a1, Dt], [a0, Dt]], hi ? 0.25 : Math.min(2.4, 150 * topT));
+          const fn = () => F.slab(m, { o: g.o, u: g.u, v: g.v, w: W3 }, out, under, H, hi ? er : 0, kTop, { nE: hi ? 2 : 1, nT: 1 });
+          if (s.top === 'wood') K.wood(m, g.u, fn); else fn();
+        };
+        // (the second length its own part: two closed slabs butted at the seam)
+        if (qa1 - qa0 > 4.9) { const sm = qa0 + (qa1 - qa0) * 0.38; m.as(name, topMat, () => piece(qa0, sm), { joint: true }); m.as(name + '.seam', topMat, () => piece(sm, qa1), { joint: true }); }
+        else m.as(name, topMat, () => piece(qa0, qa1), { joint: true });
       };
       topSlab(nm('top'), ta0, ta1);
-      surfaces.push({ fr: g, rect: [Math.max(ta0, 0) + 0.06, -ov + 0.06, Math.min(ta1, len) - 0.06, Dt - 0.06], z: H });
+      // (the customers' top: off the service well, which has its own)
+      const sa = wellU && g === segs[0] && wSg < 0 ? wellU[1] : Math.max(ta0, 0), sb = wellU && g === segs[0] && wSg > 0 ? wellU[0] : Math.min(ta1, len);
+      surfaces.push({ fr: g, rect: [sa + 0.06, -ov + 0.06, sb - 0.06, Dt - 0.06], z: H });
       if (g.hatch) {
         // the flap goes on over the gap: hinged to the run, brass hinges along the joint
         topSlab(nm('hatch.flap'), dEnd + 0.002, g.topB);
@@ -234,8 +252,8 @@
     // (the path at an offset `off` out from the die face, height z; from the first free end to the last)
     const ring = (off) => {
       const pts = [];
-      if (s.plan === 'straight') pts.push([x0 + 0.12, y0 - off], [x1 - 0.12, y0 - off]);
-      else if (s.plan === 'L') pts.push([x0 - off, y1 - 0.12], [x0 - off, y0 - off], [x1 - 0.12, y0 - off]);
+      if (s.plan === 'straight') pts.push([wSg < 0 ? x0 + wl : x0 + 0.12, y0 - off], [wSg > 0 ? x1 - wl : x1 - 0.12, y0 - off]);
+      else if (s.plan === 'L') pts.push([x0 - off, y1 - 0.12], [x0 - off, y0 - off], [wSg > 0 ? x1 - wl : x1 - 0.12, y0 - off]);
       else if (s.plan === 'U') pts.push([x0 - off, y1 - 0.12], [x0 - off, y0 - off], [x1 + off, y0 - off], [x1 + off, y1 - 0.12]);
       else pts.push([x0 - off, y1 + off], [x0 - off, y0 - off], [x1 + off, y0 - off], [x1 + off, y1 + off]);
       // (cut every 0.25 m at L0, so the tube's sides are no slivers)
@@ -252,7 +270,9 @@
     if (!closed && hi) for (const [p, q] of [[rp[0], rp[1]], [rp[rp.length - 1], rp[rp.length - 2]]]) m.as('rail.cap', railMat, () => K.revolve(m, [p[0], p[1], rz], unit(sub([p[0], p[1], 0], [q[0], q[1], 0])), [[0, rr], [0.012, 0.02], [0.019, 0.012], [0.023, 0.005]], 16, kRail, [true, true]), { joint: true });
     // brackets: from a plate on the die face down and out to the rail, about every 0.9 m
     segs.forEach((g) => {
-      const fa = g.freeA ? 0.2 : g.cornerA ? 0.25 : 0.25, fb = (g.hatch ? g.len - 0.7 : g.len) - (g.freeB ? 0.2 : 0.25);
+      let fa = g.freeA ? 0.2 : g.cornerA ? 0.25 : 0.25, fb = (g.hatch ? g.len - 0.7 : g.len) - (g.freeB ? 0.2 : 0.25);
+      // (none along the service well: the rail stops where it starts)
+      if (wellU && g === segs[0]) { if (wSg > 0) fb = Math.min(fb, wellU[0] - 0.12); else fa = Math.max(fa, wellU[1] + 0.12); }
       if (fb - fa < 0.2) return;
       // (the plate from just proud of the front's surface into it: [out, in] along v)
       const plate = s.front === 'log' ? null : s.front === 'tufted' ? [-0.05, -0.03] : hi && s.front === 'panelled' ? [-0.019, -0.004] : hi && s.front === 'corrugated' ? [-0.011, 0.002] : [-0.006, 0.002];
@@ -266,12 +286,12 @@
     const vTop = m.pos.length;
     if (s.armrest === 'padded') {
       const ar = 0.038, ap = ring(ov - ar);
-      if (s.plan === 'straight') { ap[0][0] = x0 - 0.03 + 0.04; ap[ap.length - 1][0] = x1 + 0.03 - 0.04; }
+      if (s.plan === 'straight') { if (wSg >= 0) ap[0][0] = x0 - 0.03 + 0.04; if (wSg <= 0) ap[ap.length - 1][0] = x1 + 0.03 - 0.04; }
       m.as('armrest', 'leather', () => sweepPath(m, ap.map(([x, y]) => [x, y, H + ar - 0.016]), circle(ar, N(14, 6)), kCover, [0, 0, 1], { miter: true, closed }), { joint: true });
     }
     // ---- the tap tower on the main run's top, near its staff edge, and its drip tray
     if (s.taps === 'tower') {
-      const n = Math.max(2, Math.min(8, Math.floor(s.handles))), span = Math.max(0.24, (n - 1) * 0.085 + 0.1), cx = 0, cy = y0 + Dt - 0.2; // (the faucets face the staff side)
+      const n = Math.max(2, Math.min(8, Math.floor(s.handles))), span = Math.max(0.24, (n - 1) * 0.085 + 0.1), cx = -wSg * wl / 2, cy = y0 + Dt - 0.2; // (off the service well) // (the faucets face the staff side)
       rod('tap', 'chrome', [cx, cy, H + 0.026], [cx, cy, H + 0.345], 0.035, kSteel, { n: N(14, 6) });
       rod('tap.bar', 'chrome', [cx - span / 2, cy, H + 0.36], [cx + span / 2, cy, H + 0.36], 0.03, kSteel, { n: N(14, 6) });
       lathe('tap.foot', 'chrome', [cx, cy, H], [0, 0, 1], [[0, 0.07], [0.012, 0.065], [0.03, 0.038]], N(16, 8), kSteel);
@@ -284,16 +304,55 @@
       }
       m.as('drip', 'stainless', () => rbox(m, [cx, cy + 0.08, H + 0.0095], [1, 0, 0], span / 2 + 0.03, [0, 1, 0], 0.06, [0, 0, 1], 0.01, hi ? 0.003 : 0, kSteel), { joint: true });
     }
+    // ---- the service well: two upright chrome rails across the top (the rail gap that marks the
+    // pickup) and a ribbed rubber mat between them; the underbar behind it is the bar's own
+    if (wellU) {
+      const g = segs[0], P = (a, b, c) => add(add(add(g.o, scl(g.u, a)), scl(g.v, b)), [0, 0, c]);
+      const hh = 0.22, rr2 = 0.0125, cr = 0.04, va = -ov + 0.06, vb = Dt - 0.06;
+      for (const [u, j] of [[wellU[0] + 0.05, 0], [wellU[1] - 0.05, 1]]) {
+        // an inverted U: up from the top, across, down, its two bends rounded
+        const pts = [[va, H - 0.002], [va, H + hh - cr]];
+        if (hi) for (let i = 1; i < 4; i++) { const t = (Math.PI / 2) * (i / 4); pts.push([va + cr - cr * Math.cos(t), H + hh - cr + cr * Math.sin(t)]); }
+        pts.push([va + cr, H + hh], [vb - cr, H + hh]);
+        if (hi) for (let i = 1; i < 4; i++) { const t = (Math.PI / 2) * (i / 4); pts.push([vb - cr + cr * Math.sin(t), H + hh - cr + cr * Math.cos(t)]); }
+        pts.push([vb, H + hh - cr], [vb, H - 0.002]);
+        // (straights cut every 0.25 m)
+        const path = [pts[0]];
+        for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i], nn = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / (hi ? 0.12 : 1))); for (let k = 1; k <= nn; k++) path.push([p[0] + ((q[0] - p[0]) * k) / nn, p[1] + ((q[1] - p[1]) * k) / nn]); }
+        m.as('service.rail.' + j, 'chrome', () => sweepPath(m, path.map(([v, z]) => P(u, v, z)), circle(rr2, N(12, 6)), kSteel, g.u, { miter: true }), { joint: true });
+        if (hi) for (const v of [va, vb]) lathe('service.rail.' + j + '.flange', 'chrome', P(u, v, H), [0, 0, 1], [[0, 0.026], [0.003, 0.024], [0.006, 0.016]], 14, kSteel);
+      }
+      // the mat: a rubber sheet with raised ribs across it
+      const ma = wellU[0] + 0.09, mb = wellU[1] - 0.09, mv0 = -ov + 0.035, mv1 = Dt - 0.035, kMat = lin(0x1a1a1c);
+      m.as('service.mat', 'rubber', () => F.slab(m, { o: g.o, u: g.u, v: g.v, w: [0, 0, 1] }, (hi ? (q) => F.densify(q, 0.25) : (q) => q)(rrect((mb - ma) / 2, (mv1 - mv0) / 2, 0.012, hi ? 2 : 1).map(([a, b]) => [a + (ma + mb) / 2, b + (mv0 + mv1) / 2])), H, H + 0.005, hi ? 0.002 : 0, kMat, { nE: 1, nT: 1, inset: hi ? 0.02 : 0 }), { joint: true });
+      if (hi) { const nr = Math.floor((mb - ma - 0.04) / 0.035); for (let i = 0; i <= nr; i++) { const a = ma + 0.02 + ((mb - ma - 0.04) * i) / nr; m.as('service.mat.rib.' + i, 'rubber', () => rbox(m, P(a, (mv0 + mv1) / 2, H + 0.00675), g.u, 0.004, g.v, (mv1 - mv0) / 2 - 0.03, [0, 0, 1], 0.00175, 0, kMat), { joint: true, sharp: true }); } }
+      surfaces.push({ fr: g, rect: [wellU[0] + 0.12, -ov + 0.08, wellU[1] - 0.12, Dt - 0.08], z: H + 0.005, well: true });
+    }
     const box3 = (a, b) => { if (b <= a) return null; const Bx = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }; for (let i = a; i < b; i += 3) { const q = [m.pos[i], -m.pos[i + 2], m.pos[i + 1]]; for (let j = 0; j < 3; j++) { Bx.min[j] = Math.min(Bx.min[j], q[j]); Bx.max[j] = Math.max(Bx.max[j], q[j]); } } return Bx; };
     // (the rail its own low box; the armrest and the tap tower one over the top; an L, a U or an
     // island keeps its runs' own boxes only, which hold its rail and top: one box round it all would
     // fill the bartenders' floor inside it)
     if (s.plan === 'straight') collide.push(box3(vRail, vTop), box3(vTop, m.pos.length));
-    probes.push({ name: 'bar top', x: (x0 + x1) / 2 + 0.31, y: y0 - ov / 2, range: [1.04, 1.1] });
+    else {
+      // (each corner of the rail, the armrest, the tower and the well's parts grows the box of the run
+      // nearest it in plan, so the boxes hold them and the floor inside stays clear)
+      const near = (B, x, y) => Math.hypot(Math.max(B.min[0] - x, 0, x - B.max[0]), Math.max(B.min[1] - y, 0, y - B.max[1]));
+      const CB = collide.filter(Boolean);
+      for (let i = vRail; i < m.pos.length; i += 3) {
+        const q = [m.pos[i], -m.pos[i + 2], m.pos[i + 1]];
+        let B = CB[0], d = Infinity;
+        for (const c of CB) { const e = near(c, q[0], q[1]); if (e < d) { d = e; B = c; } }
+        for (let j = 0; j < 3; j++) { B.min[j] = Math.min(B.min[j], q[j]); B.max[j] = Math.max(B.max[j], q[j]); }
+      }
+    }
+    // (the probe over the customers' part of the run, off the well)
+    probes.push({ name: 'bar top', x: (x0 + x1) / 2 - (wSg * wl) / 2 + 0.31, y: y0 - ov / 2, range: [1.04, 1.1] });
     const P2 = (g, a, b) => add(add(g.o, scl(g.u, a)), scl(g.v, b));
     return {
-      surfaces: surfaces.map((sf) => { const q0 = P2(sf.fr, sf.rect[0], sf.rect[1]), q1 = P2(sf.fr, sf.rect[2], sf.rect[3]); return { rect: [Math.min(q0[0], q1[0]), Math.min(q0[1], q1[1]), Math.max(q0[0], q1[0]), Math.max(q0[1], q1[1])], z: sf.z }; }),
+      surfaces: surfaces.map((sf) => { const q0 = P2(sf.fr, sf.rect[0], sf.rect[1]), q1 = P2(sf.fr, sf.rect[2], sf.rect[3]); return Object.assign({ rect: [Math.min(q0[0], q1[0]), Math.min(q0[1], q1[1]), Math.max(q0[0], q1[0]), Math.max(q0[1], q1[1])], z: sf.z }, sf.well ? { well: true } : {}); }),
       collide: collide.filter(Boolean), probes, clearance: { front: 1.0, back: 0.9, side: 0.3 }, hollow: s.plan !== 'straight',
+      // (the service well along the main run's customer face, x from x0 to x1: no stools there)
+      well: wellU ? { side: s.well, x0: x0 + wellU[0], x1: x0 + wellU[1] } : null,
     };
   }
 

@@ -1,0 +1,396 @@
+# Interiors guide: how real venues are laid out
+
+**Read this before changing any room recipe in js/interiors.js**, the way REGION_PACK_GUIDE.md is read
+before a regional pack.
+
+- The rules come from a research pass on 2026-12-18 covering design guides, equipment makers, the US
+  model codes (IBC/IPC, ADA 2010), the FDA Food Code as adopted by the states, and Japanese
+  prefectural food-sanitation checklists.
+- Sources and raw numbers: [research/interiors-notes.md](research/interiors-notes.md).
+- If a trade or room isn't covered here, research it and add it here first. Don't wing it.
+
+Two kinds of rule appear below:
+
+- **Code**: the law in most places. Recipes must never break these.
+- **Practice**: what real venues usually do. Recipes follow these by default and vary within them.
+
+## 1. Rules for every venue
+
+### 1.1 Front and back
+
+| Trade | Back of house | What the back is |
+|---|---|---|
+| Bar, drinks only | 10–20% | Keg cooler, stock closet, office nook, janitor closet |
+| Pub / bar & grill (serves food) | 25–30% | Kitchen 12–20%, plus the bar's closets |
+| Full-service restaurant, diner | 30–40% | Kitchen with dish and prep, dry store, walk-in in bigger ones |
+| Cafe | 15–30% | Small prep and dish, storage 5–10% (30% if it bakes) |
+| Convenience store (US) | 10–15% + walk-in | Walk-in behind the cooler wall, office/cash, utility, restroom hall |
+| Konbini | 20–35% | Walk-in behind the drink wall, small office (safe, CCTV), stock corridor |
+| Bank branch | about 40% | Several rooms: vault, cash/work room, break room, IT, staff restroom |
+| Dry cleaner (plant) | 75–85% | The plant: machine, presses, conveyor, bagging. A drop store has almost none |
+| Laundromat | 5–10% | Utility room, service chase behind the dryers, restroom |
+
+**Practice**
+- Empty floor in a back room is a corridor, nothing more. Everything else is shelving, a walk-in,
+  equipment, or a small room.
+- A back room as big as the front room and empty is wrong.
+
+### 1.2 The back hall (practice; the parts marked code are code)
+
+1. **Layout.** In a small venue the restrooms open off a **short back hall** entered from the customer
+   floor. The office, storage or janitor closet also opens off it, and the **rear exit is at its end**.
+2. **Route (code).** The way from the floor to a public toilet never passes through a kitchen, a
+   storage room or a closet.
+3. **No toilet into food prep (code).** No toilet room opens into a room where food is prepared.
+   (Japan: no toilet door straight into the work area.)
+4. **Kitchen door.** The kitchen has its own door from the floor, usually at the bar end or the
+   counter end, next to the dish drop. It's separate from the hall, or opens off the hall past the
+   restroom doors.
+5. **Hall width.** 0.9 m under 50 occupants, 1.1–1.2 m at 50 and up.
+   - A dead end is at most 6 m long (code).
+
+### 1.3 Restrooms
+
+**Occupant load (code, IBC):**
+- tables and chairs: 1.4 m² each;
+- standing at a bar: 0.46 m²;
+- shop floor: 5.6 m²;
+- kitchen: 18.6 m²;
+- storage: 28 m².
+
+**How many (code, IPC):**
+- **Separate men's and women's rooms aren't needed** at 15 or fewer occupants (staff included). Shops
+  are exempt to 100 and offices to 25.
+- Bars: one water closet per 40 per sex.
+- Restaurants: one per 75 per sex.
+- Shops: one per 500.
+- Single-user rooms are all-gender and count toward the totals.
+- So:
+  - a small cafe or bar has one room;
+  - a 50-person bar has two single-user rooms (or a men's and a women's);
+  - two rooms per sex only past about 80 per sex.
+
+**Who has none:**
+- **Code:** a takeout or pickup counter with 28 m² or less of public floor and no seats needs no public
+  toilet, only a staff one in the back (reached through staff space).
+- **Health codes:** **any seating means a customer toilet** (US).
+- **Practice:**
+  - banks and dry cleaners: staff only;
+  - laundromats: usually one;
+  - US convenience stores: usually one.
+
+**Sizes:**
+
+| Room | Size |
+|---|---|
+| US single-user (ADA), door swinging out | 2.13 × 1.52 m minimum |
+| US single-user (ADA), door swinging in | 2.13 × 1.98 m minimum |
+| US single-user, as usually built | 1.8–2.1 × 2.1–2.4 m |
+| A pair of single-user rooms off a hall | about 4.3 × 2.4 m |
+| Small multi-user room (accessible stall + stall + lavatory) | about 2.4–3.0 × 3.0 m |
+| Japan toilet room, minimum | 0.9 × 1.2 m |
+| Japan toilet room, ideal | 1.2 × 1.5 m |
+
+- A Japanese toilet room has a door of 0.75–0.8 m and **its own small hand basin inside**: the basin on
+  top of the tank doesn't count (prefectural code).
+
+**Fixtures (code, ADA):**
+- water closet centerline 0.41–0.46 m from the side wall, clear floor 1.52 × 1.42 m;
+- lavatory approach 0.76 × 1.22 m, rim no higher than 0.865 m, never inside the water closet's clear
+  floor;
+- the door swings out, or swings in over a 0.76 × 1.22 m clear space beyond its arc;
+- urinals only in a multi-user men's room;
+- self-closing doors (food codes).
+
+**Japan:**
+- No rule requires a customer toilet. Small shops have one unisex toilet shared with staff, or none.
+- In a multi-tenant building the floor may have a shared pair by the stair core.
+
+### 1.4 Building services
+
+**Practice; the user's note.**
+- **A freestanding building always has a utility closet**: water heater, electrical panel (0.9 m clear
+  before it), mop sink. It often has **stairs down to a basement** (a pub's cellar, a store's stock).
+- A unit in a row or strip shares services. It still keeps a janitor closet (code: one service sink
+  per venue, except a shop or office of 15 or fewer).
+
+**Janitor closet:** about 1.2 × 1.5 m. It holds a 0.6 × 0.6 m mop basin, a mop rack and a chemical
+shelf, often with the water heater.
+
+**Storage:**
+- wire shelving 0.45–0.6 m deep on the long walls, with a 0.9 m aisle between;
+- food 15 cm or more off the floor;
+- chemicals below and away from food;
+- no food storage in a toilet or mechanical room.
+
+### 1.5 Exits
+
+**Code:**
+- One exit is enough up to 49 occupants. At 50 or more there are two, at least half the room's
+  diagonal apart (a third when sprinklered).
+- **The second exit is never through a kitchen or storage room.** It's a rear door at the end of the
+  back hall, or a second street door. (Shops may exit through a stockroom.)
+- Exit signs go up where two exits are required.
+
+**Practice:** the kitchen's own delivery door is extra.
+
+### 1.6 Seating density (practice)
+
+| Venue | Floor per seat |
+|---|---|
+| Pub, dive | 1.1–1.3 m² |
+| Full-service dining | 1.1–1.4 m² |
+| Cafe seating area | 1.2–1.5 m² (whole cafe 2–2.5 m²) |
+| Counter service | 1.7–1.9 m² |
+| Sports bar | about 1.7 m² |
+| Lounge, hotel bar | 1.6–1.9 m² |
+| Japan, ordinary | 1.5–2 seats per tsubo (1.65–2.2 m² per seat) |
+| Japan, cheap | 2.5 seats per tsubo (about 1.3 m² per seat) |
+
+**Furniture spacing:**
+
+| Item | Size |
+|---|---|
+| Two-top | 0.6 × 0.6 m |
+| Four-top | 0.76 × 1.22 m |
+| Between occupied chairs | 0.46–0.5 m |
+| Between square tables | 1.07–1.52 m |
+| Accessible route | 0.91 m |
+| Booth | 0.61 m per person, 1.09 m deep; facing pair with a 0.76 m table at 1.83 m on center |
+| Stools | 0.65 m on center |
+| Behind stools, quiet wall | 1.12 m |
+| Behind stools, main path | 1.22–1.52 m |
+| Party mix | 40–50% pairs: two-tops that join into fours, against walls and windows |
+
+## 2. Bars
+
+- **The bar**
+  - **Form (practice):** a straight bar along a long wall, the back bar against that wall, or an L. An
+    island only in a big room (bartenders don't like guests behind them).
+  - **Dimensions:**
+
+    | Part | Size |
+    |---|---|
+    | Top | 0.46–0.61 m deep, 1.07 m high |
+    | Underbar | 0.61–0.71 m |
+    | Bartender aisle | 0.9 m (1.0–1.1 m when busy) |
+    | Back bar | 0.6–0.66 m deep, counter 0.91–1.07 m, liquor shelves to 1.5–1.75 m |
+    | Back-bar coolers | 1–4 doors (0.91 / 1.52 / 2.13 / 2.74 m) in its base |
+
+  - **Liquor is always on show:** tiered bottle shelves on the back bar, often lit or mirrored. A tap
+    wall still has a liquor shelf.
+  - **Taps:**
+    - a tower on the bar, with a keg box under it;
+    - or a remote draw from a keg cooler that **shares a wall with the back bar or tap wall**.
+  - **Underbar:** a station is an ice bin with a speed rail on its face, glassware on the bartender's
+    left, a hand sink by the POS, a glass washer (0.6 m) and a 3-compartment bar sink (1.5 m).
+  - **Service well:** at the bar end nearest the kitchen or back door, 0.9–1.2 m with no stools. A
+    rail gap, a POS and a mat.
+  - **Lowered section (code, ADA):** a 1.52 m lowered stretch, or accessible tables nearby.
+- **Kinds**
+
+  | Kind | Plan |
+  |---|---|
+  | **Dive / neighborhood** | Drinks only. Bar seats are the core, with booths or tables on the opposite wall. Darts, pool, jukebox. The back is a keg cooler, a stock closet, a janitor closet, a restroom hall. |
+  | **Pub / tavern / bar & grill** | Serves food. A kitchen (about 0.46 m² per seat; 22–37 m² for 50–80 seats) with its door beside the bar end. Cook line under a hood: 2 fryers, a flat-top, a charbroiler (2.5–3 m). A prep fridge facing it across 1.0–1.2 m. Dish (machine + 3-compartment sink) by the door. A pass/pickup shelf to the floor. Shelving over everything. |
+  | **Sports bar** | See below. |
+  | **Cocktail lounge** | Low tables, lounge chairs, lower density. A showcase back bar, more reach-ins. |
+  | **Taproom / brewpub** | A tap wall with the keg cold room directly behind it, glass into the brewhouse, communal tables. |
+  | **Japan: izakaya** | A counter facing the open kitchen, plus tables, plus a raised tatami platform (zashiki) or private rooms for 2–6. Kitchen 20–35%. |
+  | **Japan: snack bar (sunakku)** | 6–10 stools at a counter, the mama behind it. 1–2 box seats (banquette + low table). A **karaoke screen in a corner** and a bottle-keep shelf of named bottles. |
+  | **Japan: tachinomi** | A standing counter (1.0–1.1 m high) for 5–6, in rooms down to about 10 m². |
+  | **Japan: small counter bar** | Counter only at 23–26 m²; tables become possible at 33–40 m². An I or L counter for one person working; a U counter for the most seats. Seats 0.6 m wide, top 0.45–0.5 m deep, 0.6 m aisle behind (0.8 m where staff pass). |
+
+- **Sports bar**
+  - **Layout:** an L or wraparound bar, high-tops clustered near the bar, corner booths that see two or
+    more screens, 10–15% of the floor left for standing, 8–12 taps. A quieter dining side with fewer
+    screens.
+  - **Screens:**
+    - a row above the back bar, over the bottles;
+    - more screens hung from the ceiling or on corner swivel mounts at 45° over the floor;
+    - side walls above the booths;
+    - one feature wall at the far end (a big screen, a 2×2 or 1×3 video wall, or a projector).
+  - **How many:** about one per 6–10 seats (at least 6 in a small room, 12+ in a large one). Every seat
+    sees 2–3 screens without turning.
+  - **Mounting:** bottom edge at about 2.3 m, tilted 5–8° down, at least 0.6 m above the bar top.
+  - **Screen size by where it's watched from:**
+    - from the bar: 55–65 in;
+    - on the floor: 75–85 in;
+    - the far wall: 85–100 in or a video wall.
+  - **Games:**
+    - pool: a 7 ft table needs 4.0 × 4.9 m;
+    - shuffleboard: 2.7–6.7 m long along a wall, 0.9 m clear at each end;
+    - darts: on a side wall out of the path, bull at 1.73 m, throw line 2.37 m out.
+
+## 3. Restaurants, diners, cafes
+
+**Kitchen (practice)**
+- **Layout:**
+  - **Kind:** a galley (two parallel lines) in small kitchens. Aisle 1.0–1.2 m, never under 0.9 m.
+  - **Flow:** soiled dishes come in one side, plated food goes out the other. Dish sits beside the door
+    from the floor. Storage and the walk-in are beside the back (delivery) door. A hand sink at each
+    prep area.
+  - **The pass:** a window on the line's axis, about 1.22 m high, a heat shelf 0.41 m above it, plus
+    the kitchen door at one end.
+- **Size:** about 0.46 m² per seat; 18.5–37 m² for a small restaurant.
+- **Walk-ins:**
+  - none under about 40 m²: use reach-ins;
+  - coffee shop or bar: 1.8×1.8–2.4×1.8 m;
+  - full service: 2.4×2.4–3.0×2.4 m.
+- **Back rooms by venue size:**
+
+  | Venue | Back rooms |
+  |---|---|
+  | Under 40 m² | Storage is shelving in the kitchen, a 1.5 m² janitor/water-heater closet, one WC |
+  | 40–100 m² | Dry store 5–9 m², janitor closet 2 m², office nook 4–6 m², optional walk-in |
+  | 100–220 m² | Dry store 9–14 m², walk-in, office 6–9 m², lockers on the corridor, rear exit at the end of the toilet hall |
+
+**Diner:** a long counter parallel to the long axis, the grill line on the wall right behind it in
+sight of the stools (1.0–1.2 m aisle), booths along the window wall. Kitchen, dish, storage and toilets
+sit behind or at one end.
+
+**Cafe**
+- **Flow:** order and pay, then along the bar to a separate pickup 1.2–1.5 m past the register. The
+  queue zone is 1.2–1.5 m deep and kept clear of the order point.
+- **The bar:** grinder, espresso machine, rinser, then hand-off, in drink order. The work triangle is
+  grinder, machine and milk fridge.
+- **The counter:** espresso plus register take 3–4 m, 0.91 m high, 0.6–0.75 m deep.
+- **Placement:** pastry case in the counter run before the register, menu board above the register,
+  condiment station by the pickup and off the queue line.
+- **Seating:** two-tops, a window ledge (1.07 m) with stools, a few soft seats. A **small cafe can be
+  mostly to-go with very little seating**: 30–50 m² seats 10–20.
+
+**Japan**
+- 10 m² is takeout; 23–26 m² is counter only; 33–40 m² is a counter plus a few tables.
+- **Ramen:** counter only (about 15 m² seats 6), an open kitchen right behind an I, L or U counter, a
+  ticket machine by the door, 0.6 m behind the stools.
+- **Kissaten:** a wooden counter with a siphon or pour-over station facing 5–10 seats, plus small
+  two-tops.
+- **Shokudo:** tables with a counter to a visible kitchen.
+
+## 4. Shops and services
+
+**US convenience store**
+- The register is at the front, the cashier facing the door. Keep 2.4–3.7 m inside the door clear.
+- **The cooler wall** is glass doors (0.76 × 2.0 m each) along the back wall, the walk-in behind it,
+  restocked from behind. Door order: water, sports, energy, soda, beer.
+- 2–3 gondola runs (1.2–1.37 m high, so the cashier sees over) run perpendicular to the cooler wall.
+  Aisles 0.91 m at least, 1.07–1.22 m is comfortable.
+- **Food and coffee:** coffee front and center from the door, a roller grill and hot case near the
+  center, the ATM mid-store or toward the back (not at the door).
+- **The back:** office/cash, a utility/mop closet and the restroom, all off a short hall by the walk-in.
+
+**Konbini**
+- **Floor:** a 100–130 m² sales floor (77 m² rural).
+- **Classic plan:** the register counter on the left as you enter, magazines along the right-hand
+  window, bento and chilled food near the counter, the drink wall at the back with the walk-in behind
+  it.
+- **Newer plan:** the counter deeper and 1.3–1.5× longer, holding hot snacks, oden and coffee.
+- **Copier and ATM:** near the window or entrance, in the cashier's sight.
+- **Toilet:** usually one, at the back by the stock door, behind a short passage.
+
+**Bank branch**
+- **Front of house:** a vestibule with the ATM, then the lobby. A teller line (counter 1.07–1.12 m
+  with one section at 0.91 m or lower, about 1.5–1.8 m per station), or universal-banker pods and a
+  waiting lounge. Private offices along the side walls.
+- **Back of house (staff only):** the vault (about 4.3 × 4.9 m inside) behind the teller line, a cash
+  or work room, a break room with lockers, an IT closet, and a staff restroom.
+
+**Dry cleaner**
+- **Order:** the counter across the front (2.4–3.7 m), the conveyor loop right behind it, the plant at
+  the back.
+- **Partition (code, local):** machines sit behind a solid partition, never in the front portion.
+- **Plant equipment:**
+  - cleaning machine (5.6–7.4 m², 0.9 m clear front and back);
+  - pressing stations (4.6–7.4 m²) and spotting board;
+  - finishing forms, bagging, an office, staff facilities.
+- **Drop store:** a counter, a conveyor and bags only.
+
+**Laundromat**
+- **Machines:**
+  - dryers stacked along the perimeter walls;
+  - big washers along the walls too;
+  - small washers back to back in the middle on plumbing bulkheads (a 0.6–0.9 m chase between rows);
+  - a 0.6–0.9 m service chase behind the dryer wall, with its door from the utility room.
+- **Aisles:** 1.5 m with machines on one side, 2.1 m with machines on both sides.
+- **Folding tables:** one per 4 dryer pockets, across from the dryers.
+- **Also:** seating, vending, change. Mostly unstaffed (at most a change counter).
+- **Back:** utility room 9–14 m², one restroom.
+- **Accessibility (code, ADA):** 2 accessible washers and 2 accessible dryers.
+
+## 5. Objects these rules need
+
+See [section 6](#6-object-plan-modular-families) for the plan. In short: overhead screens and video
+walls; service, condiment and coffee stations; basement stairs and cellar hatches; door and wayfinding
+signs; a pub cook line (charbroiler, pass shelf, dish tables); bar service wells; bottle-keep shelves;
+karaoke; Japanese toilet hand basins; a walk-in's glass-door front; universal-banker pods; dry-cleaning
+machines and finishing forms; laundry carts and washer bulkheads.
+
+## 6. Object plan (modular families)
+
+What the guide asks for that the catalog (FURNITURE_GUIDE.md) lacks, grouped by where the same object
+serves several trades.
+
+### New families
+
+1. **screen**: a flat panel by size (32–100 in) and mount.
+   - **Mounts:** wall flush, wall tilt, ceiling drop pole, corner swivel arm, back-bar row of 2–4 on
+     one rail, video wall (2×2, 1×3), projector with a drop screen.
+   - **What it shows** (picked per trade): sports, menu boards, rates and queue numbers, karaoke lyrics,
+     news.
+   - **Crossover:**
+     - sports bars, pubs, diners: game TVs;
+     - fast food and cafes: digital menu boards;
+     - banks: rate and queue displays;
+     - laundromats and waiting areas: TVs;
+     - snack bars: the karaoke monitor;
+     - konbini: signage.
+   - Replaces walldecor's single `tv`.
+2. **station**: a service counter unit, modular by top kit.
+   - **Kinds:**
+     - server station: POS, cutlery bins, glass rack, bus tub shelf;
+     - condiment bar: lids, sleeves, milk carafes, sweeteners, trash slot;
+     - self-serve coffee: brewers, cup towers, creamer, hot case;
+     - water/tea station: Japan, a jug, cups, a hot-water urn;
+     - host stand.
+   - **Crossover:** bars (the service well's POS), restaurants, diners, cafes, convenience stores,
+     konbini, shokudo.
+3. **stair**: a stair down with its enclosure (walls or a rail), a basement door, and a cellar hatch (a
+   floor trapdoor with a rail) for pubs.
+   - **Crossover:** every freestanding building (basement), pub cellars, a bank's lower floor,
+     Japanese multi-tenant buildings (the shared core).
+4. **sign** (grows js/furnish-signs.js beside exitsign).
+   - **Kinds:**
+     - restroom door signs: men, women, all-gender, accessible;
+     - employees only, office, kitchen;
+     - a hall arrow ("restrooms");
+     - Japanese pictograms (トイレ, 従業員専用);
+     - an "open" sign; hours.
+   - **Crossover:** every trade.
+
+### New kinds on existing families
+
+| Family | New kinds |
+|---|---|
+| **kitchen** | `charbroiler`, `pass` (a heat-lamp shelf with a ticket rail, on the pass window), `dishtable` (soiled and clean, either side of the dish machine), `overshelf` (wall shelving above equipment). Pub kitchens, diners, restaurants, izakaya. |
+| **bar** | A `well` option: a rail gap with a service mat and POS at one end. All bars. |
+| **cellar** | `kegbox` (a direct-draw keg cooler under a tower); `cooler` (a keg walk-in with a glass door). Bars, taprooms. |
+| **liquor** | `keep` (bottle-keep shelves of named bottles). Snack bars, izakaya. |
+| **restroom** | Lavatory `basin: corner` (a small corner hand basin). Japan's toilet rooms and tight US ones. |
+| **cooler** | `walkin-front` (a run of glass doors fronting a walk-in, its box behind). Convenience stores, konbini, liquor stores, taprooms. |
+| **bank** | `pod` (a universal-banker standing pod with a screen); `coin` (a coin counter). |
+| **pressing** | `form` (shirt and finishing forms); `bagger` (a bagging station). Dry cleaners. |
+| **laundry** | `drycleaner` (an enclosed solvent machine); `cart` (a rolling basket with a hanger rack); `bulkhead` (a washer island base and chase). Dry cleaners, laundromats. |
+| **lounge / table** | A low box-seat table for the snack-bar banquette, if the table family lacks one. |
+
+### Order
+
+1. Build the families above and run them through the catalog checker (FURNITURE_GUIDE.md section 9)
+   and the review sheets.
+2. Then rework the recipes against sections 1–4:
+   - the back hall;
+   - venue-scaled back rooms;
+   - restroom counts by occupant load;
+   - kitchens in food bars;
+   - sports bars;
+   - janitor closets and basement stairs in freestanding buildings.

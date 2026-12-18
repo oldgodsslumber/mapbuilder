@@ -105,11 +105,15 @@
   };
 
   // ---- the arrangements
-  const KIND = { wall: { w: [0.9, 2.4], d: [0.3, 0.4], h: [1.8, 2.2] }, rack: { w: [0.6, 1.8], d: [0.3, 0.36], h: [1.2, 2.0] }, crates: { w: [0.8, 1.6], d: [0.36, 0.5], h: [0.6, 1.4] }, kame: { w: [1.2, 2.4], d: [0.5, 0.7], h: [0.7, 0.9] }, komodaru: { w: [1.0, 1.6], d: [0.45, 0.55], h: [0.9, 1.6] } };
+  const KIND = { wall: { w: [0.9, 2.4], d: [0.3, 0.4], h: [1.8, 2.2] }, rack: { w: [0.6, 1.8], d: [0.3, 0.36], h: [1.2, 2.0] }, crates: { w: [0.8, 1.6], d: [0.36, 0.5], h: [0.6, 1.4] }, kame: { w: [1.2, 2.4], d: [0.5, 0.7], h: [0.7, 0.9] }, komodaru: { w: [1.0, 1.6], d: [0.45, 0.55], h: [0.9, 1.6] }, keep: { w: [1.2, 2.4], d: [0.22, 0.28], h: [1.1, 1.9] } };
+  // (a bottle-keep shelf's mixes: the regulars' whisky, or shochu with some whisky)
+  const KEEP = { bar: { round: 3, square: 3, yongobin: 1 }, izakaya: { yongobin: 3, shochu: 1, round: 2, square: 1 } };
+  const TAG = [0xf4f2ec, 0xf4f2ec, 0xf4f2ec, 0xf0b8c8, 0xf0dc80, 0xa8d0e8, 0xb8e0b0];
+  const keepShelves = (s) => Math.max(3, Math.min(5, Math.floor((s.h - 0.022) / 0.36)));
   const rackCells = (s) => Math.max(3, Math.floor((s.w - 0.018) / 0.105)) * Math.max(4, Math.floor((s.h - 0.078) / 0.105));
   F.family({
     id: 'liquor', name: 'Alcohol on shelves', kind: 'liquor',
-    budget: (s) => (s.kind === 'rack' ? { l0: 6000 + 200 * rackCells(s), l1: 600 + 12 * rackCells(s) } : { l0: Math.round({ wall: 26000, rack: 16000, crates: 17500, kame: 9000, komodaru: 9000 }[s.kind] * Math.max(1, s.w / 1.2)), l1: Math.round({ wall: 900, rack: 500, crates: 1000, kame: 700, komodaru: 900 }[s.kind] * Math.max(1, s.w / 1.2)) }),
+    budget: (s) => (s.kind === 'keep' ? { l0: Math.round(7000 * keepShelves(s) * s.w + 2000), l1: Math.round(60 * keepShelves(s) * s.w + 200) } : s.kind === 'rack' ? { l0: 6000 + 200 * rackCells(s), l1: 600 + 12 * rackCells(s) } : { l0: Math.round({ wall: 26000, rack: 16000, crates: 17500, kame: 9000, komodaru: 9000 }[s.kind] * Math.max(1, s.w / 1.2)), l1: Math.round({ wall: 900, rack: 500, crates: 1000, kame: 700, komodaru: 900 }[s.kind] * Math.max(1, s.w / 1.2)) }),
     slots: {
       kind: Object.keys(KIND),
       mix: Object.keys(MIX),
@@ -126,6 +130,7 @@
         if (s.kind === 'kame' && s.mix !== 'awamori') out.push('kame jars are awamori');
         if (s.kind === 'komodaru' && s.mix !== 'sake') out.push('komodaru are sake');
         if (s.kind === 'wall' && s.mix === 'beer') out.push('beer goes in a cooler or crates');
+        if (s.kind === 'keep' && !KEEP[s.mix]) out.push('kept bottles are whisky (bar) or shochu (izakaya)');
       }
       if (def('crate') && def('mix') && s.kind === 'crates' && s.crate !== s.mix) out.push('a beer crate holds beer, a sake crate sake');
       return out;
@@ -137,20 +142,21 @@
       sakaya: { kind: ['wall', 'crates', 'komodaru'], mix: ['sake'], crate: ['sake'], species: ['hinoki', 'pine'] },
       izakaya: { kind: ['wall', 'komodaru'], mix: ['izakaya', 'sake'], frame: ['wood'], species: ['hinoki', 'pine'] },
       okinawa: { kind: ['kame', 'wall'], mix: ['awamori'], frame: ['wood'] },
+      snack: { kind: ['keep'], mix: ['bar', 'izakaya'], frame: ['wood', 'black'], species: ['oak', 'walnut', 'hinoki'] },
     },
     palette(s, r) {
       const st = { oak: ['natural', 'honey', 'espresso'], pine: ['natural', 'honey'], walnut: ['walnut'], hinoki: ['hinoki'] }[s.species] || ['natural'];
       return { wood: s.frame === 'black' ? 0x1e1c1a : F.STAIN[pick(st, r)], seed: Math.floor(r() * 1e9), crate: pick(s.crate === 'beer' ? [0xb82a26, 0x2a5a3a, 0xe8c030, 0x2a4a8a] : [0xb82a26, 0x2a4a8a, 0xe8e4dc], r) };
     },
     details(s) {
-      return ({ wall: ['frame', 'shelf', 'bottle'], rack: ['frame', 'cell', 'bottle'], crates: ['crate', 'bottle'], kame: ['platform', 'jar', 'lid'], komodaru: ['rack', 'barrel', 'band'] })[s.kind];
+      return ({ wall: ['frame', 'shelf', 'bottle'], rack: ['frame', 'cell', 'bottle'], crates: ['crate', 'bottle'], kame: ['platform', 'jar', 'lid'], komodaru: ['rack', 'barrel', 'band'], keep: ['frame', 'shelf', 'bottle', 'tag'] })[s.kind];
     },
     build: (s, lod, m) => buildArrangement(s, lod, m),
   });
 
   function buildArrangement(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
-    const T = F.kitTools(m, hi), { box, lathe } = T, R = F.rng(s.colors.seed | 0);
+    const T = F.kitTools(m, hi), { box, lathe, rod } = T, R = F.rng(s.colors.seed | 0);
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const mat = s.frame === 'black' ? 'powder' : s.species, kW = lin(s.colors.wood), g = (dir) => (s.frame === 'black' ? {} : { grain: dir });
     const sharp = { as: { sharp: true } };
@@ -226,6 +232,41 @@
         lathe('lid.' + i, mat, [cx, 0, ph + hh - 0.002], [0, 0, 1], [[0, r * 0.5], [0.02, r * 0.5], [0.03, r * 0.3], [0.05, r * 0.12]], N(14, 6), kW);
         if (hi) lathe('jar.' + i + '.label', 'paper', [cx, 0, ph], [0, 0, 1], [[hh * 0.3, r * 0.933 + 0.0008], [hh * 0.45, r + 0.0008], [hh * 0.6, r * 0.893 + 0.0008]], 16, lin(pick([0xf2ece0, 0xb82a26, 0xe8d8b0], R)), { caps: [false, false], as: { solid: false } });
       }
+    } else if (s.kind === 'keep') {
+      // a snack bar's bottle keep: an open shelf unit hung on the wall (its bottom at z 0: the recipe
+      // hangs it), 3 to 5 shelves of the regulars' bottles, each with a name tag on a string round
+      // its neck, hanging in front of its label
+      const t = 0.022, nl = keepShelves(s), pitch = (H - t) / nl, WALLS = Object.assign(g([0, 0, 1]), { as: { sharp: true, wall: true } });
+      for (const [a, j] of [[x0, 0], [x1 - t, 1]]) box('frame.side.' + j, mat, a, a + t, yf, yb, 0, H, 0.002, kW, g([0, 0, 1]));
+      box('frame.back', mat, x0 + t, x1 - t, yb - 0.012, yb, 0, H - t, 0, kW, WALLS);
+      box('frame.top', mat, x0 + t, x1 - t, yf, yb, H - t, H, 0.002, kW, g([1, 0, 0]));
+      const mix = KEEP[s.mix] || KEEP.bar, mixE = Object.entries(mix), mixT = mixE.reduce((a, [, w]) => a + w, 0);
+      const kind1 = () => { let q = R() * mixT; for (const [k, w] of mixE) { q -= w; if (q <= 0) return k; } return mixE[0][0]; };
+      const kStr = lin(0xe8e0d0);
+      for (let k = 0; k < nl; k++) {
+        const z = k * pitch, zs = z + t, hMax = pitch - t - 0.03;
+        box('shelf.' + k, mat, x0 + t, x1 - t, yf, yb - 0.012, z, zs, 0.002, kW, g([1, 0, 0]));
+        shelves.push({ rect: [x0 + t + 0.02, yf + 0.02, x1 - t - 0.02, yb - 0.03], z: zs });
+        // the bottles, close-set, a gap now and then (a bottle out at the counter)
+        let x = x0 + t + 0.008, i = 0, bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity, bz1 = -Infinity;
+        while (i++ < 60) {
+          const kind = kind1(), b = BOTTLE[kind], sc = Math.min(1, (hMax - 0.005) / (b.h + 0.006)), r = b.R * sc, h = b.h * sc;
+          if (x + 2 * r > x1 - t - 0.008) break;
+          if (R() < 0.1) { x += 2 * r + 0.012; continue; }
+          const cx = x + r, cy = yf + 0.012 + r;
+          bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x + 2 * r); by0 = Math.min(by0, cy - r); by1 = Math.max(by1, cy + r); bz1 = Math.max(bz1, zs + h);
+          if (hi) {
+            const nm = 'bottle.' + k + '.' + i;
+            F.bottle(m, nm, kind, [cx, cy, zs], R, [0, 0, 1], sc);
+            // the tag: a card hanging from the neck on a string, in front of the label
+            const rn = b.prof[b.prof.length - 1][1] * r, zn = zs + h * 0.84, cw = 0.016, ch = 0.044, zt = zs + h * b.sh - 0.012, ty1 = cy - r - 0.0012, ty0 = ty1 - 0.003, dx = (R() - 0.5) * 0.01;
+            box('tag.' + k + '.' + i, 'paper', cx + dx - cw, cx + dx + cw, ty0, ty1, zt - ch, zt, 0, lin(pick(TAG, R)), sharp);
+            rod('tag.' + k + '.' + i + '.string', 'fabric', [cx, cy - rn, zn], [cx + dx, (ty0 + ty1) / 2, zt + 0.0006], 0.0011, kStr, { n: 5, as: { solid: false } });
+          }
+          x += 2 * r + 0.008;
+        }
+        if (!hi && bx1 > bx0) m.as('bottle.' + k, 'gloss', () => K.rbox(m, [(bx0 + bx1) / 2, (by0 + by1) / 2, (zs + bz1) / 2], [1, 0, 0], (bx1 - bx0) / 2 - 0.002, [0, 1, 0], (by1 - by0) / 2 - 0.002, [0, 0, 1], (bz1 - zs) / 2, 0, lin(0x4a3a2a)), { joint: true, sharp: true });
+      }
     } else {
       // komodaru: straw-wrapped sake barrels stacked on a low rack, 3 over 2 over 1 (or a row)
       const ph = 0.12, r = Math.min(D / 2 - 0.01, 0.22), hb = r * 2 + 0.04;
@@ -247,6 +288,9 @@
       }
     }
     probes.push({ name: 'height', size: 'h', value: H, range: KIND[s.kind].h });
-    return { probes, shelves, clearance: { front: 0.9, back: 0, side: 0 } };
+    const out = { probes, shelves, clearance: { front: 0.9, back: 0, side: 0 } };
+    // (a keep shelf hangs on the wall)
+    if (s.kind === 'keep') Object.assign(out, { wall: true, mount: 'wall', clearance: { front: 0.6, back: 0, side: 0 } });
+    return out;
   }
 })();

@@ -231,6 +231,15 @@ As built (js/furnish.js `buildTable`):
 - `meta.surfaces` is the top inset by 4 cm (round: the inscribed square).
 - **Dressing (separate items placed on its surface):** a condiment set, a napkin dispenser, a menu
   stand, a table number.
+- **`coffee` height** (0.45–0.5): the snack bar's box-seat table, a rectangle W 0.9–1.2, D 0.5–0.6, on
+  four square wood legs.
+- **Top** adds `lacquer` (black gloss, legs too) and `glass` (an 8 mm sheet on a dark wood top), both
+  on coffee tables only.
+- Style `snack`: dark walnut, oak or cherry; a wood, lacquer or glass top; square or rounded edge.
+- The bar high-top is `height: bar` (1.02–1.07; 0.6–0.76 square or 0.6–0.8 round; style `bar`).
+- **Placement:**
+  - Snack table: `L.roll('table', 'snack', null)`, one per box seat, in front of the banquette and
+    0.3–0.35 m from the seat front.
 
 ### 6.4 Counters
 
@@ -335,6 +344,24 @@ As built (js/furnish-bars.js; it borrows `F.kitTools` and the shelving's stocker
   at the mirror's face.
 - **Bottles** come from the shelving's stocker (liquor) until the alcohol family (8) brings the
   bottle library.
+- **Service well** (`well`: none*, left, right; dim `wellW` 0.9–1.2): the end of the main run where
+  servers pick up.
+  - No foot rail, armrest or rail brackets along it.
+  - Two chrome inverted-U rails (`service.rail`, 0.22 m) cross the top at its ends, and a ribbed
+    rubber mat (`service.mat`) lies between them.
+  - The underbar behind it is the bar's own, and the tap tower moves off it.
+  - Only a straight bar or an L's free (right) end has one. With a well the bar is at least 2.4 m long.
+  - Every style rolls `none`, so a recipe asks for it.
+  - `meta.well = {side, x0, x1}` is its span along the customer face. The customers' surface stops at
+    the well, and the well's own surface carries `well: true`.
+- **Long tops:** a top over 4.9 m is two lengths butted at a seam (38% along), the second its own part
+  (`<top>.seam`). L1 splits a top's long sides.
+- **Collision** on L, U and island bars: each corner of the rail, armrest, tower and well extends the
+  box of the nearest run.
+- **Placement:**
+  - Well: `L.roll('bar', bst, { plan: ['straight'], well: ['right'] }, { length, wellW: 1.0 })`, at the
+    end nearest the kitchen or back door (only `right` on an L). Leave out the stools over
+    `meta.well` x0..x1 and put the station/POS behind it.
 
 ### 6.6 Seated booths
 
@@ -491,6 +518,17 @@ As built (js/furnish-alcohol.js; it borrows `F.kitTools`):
 - **Styles:** bar, liquorstore, wineshop, sakaya, izakaya, okinawa.
 - **Budget:** a rack 6,000 plus 200 a cell (L1 600 plus 12); the others by kind, scaled by width
   over 1.2 m.
+- **`keep`** (style `snack`): a snack bar's bottle-keep shelf, hung on the wall.
+  - Size: w 1.2–2.4, d 0.22–0.28, h 1.1–1.9, with 3–5 shelves (`floor((h - 0.022) / 0.36)`).
+  - It is built with its bottom at z 0 and the recipe hangs it (`meta.wall`).
+  - Its mix is bar (whisky) or izakaya (shochu and 720 ml, with some whisky).
+  - Every bottle wears a name tag: a 3 mm card (mostly white, some pink, yellow, blue or green) on a
+    string from its neck, in front of the label (`tag.*`, L0 only).
+  - Budget 7,000 x shelves x w + 2,000 (L1 60 x shelves x w + 200).
+- **Placement:**
+  - Keep: `L.roll('liquor', 'snack', { kind: ['keep'] }, { w: 1.8, h: 1.45 })`, hung on the wall behind
+    the counter at z about 0.95 over the back counter (`atWall`), or on a bare wall at z 0.3–0.5 with
+    its top at 2.4 m or less.
 
 ### 6.12 Shelving
 
@@ -550,6 +588,29 @@ As built (js/furnish-coolers.js, id `cooler`), family 3 from section 14.1:
   boxes and pint tubs, also laid flat in a well), prepared (onigiri in white film and sandwich
   wedges).
 - **Budget** is a function of the stocked levels: 4,000 + 2,000 a level at L0, 400 + 70 at L1.
+- **`walkin-front`** (new kind; goods `kegs`; new slot `clerk: side | back`): the customer face of a
+  walk-in cooler, 3–10 doors; the box h 2.5–2.75 and 2.4–3.7 deep.
+  - **Doors:** glass, 0.76 m each, a kick at 0.1 and the head at 2.12, in a frame with a lit or plain
+    header up to 2.38.
+  - **Racks:** a 0.9 m-deep rack behind each door, with dividers at the mullions, stocked like a
+    reach-in (five lit levels). `goods: kegs`: half barrels on the floor and the first shelf, sixtels
+    on the second.
+  - **The box behind the door line:** insulated panel sides the full depth, outside the frame; a back,
+    a roof, and a fascia over the header; a raised floor level with the sill; panel seams every 1.15 m.
+  - **`clerk`:** where the clerk door goes (0.86 × 2.0, with frame strips, a kick plate, three hinges
+    and a latch). `side`: in the right side wall, onto the aisle behind the racks. `back`: in the back
+    wall, near the right end.
+  - **Meta:** `clerk { face, at, w }`; `box { x0, x1, y0, y1 }`; clearance 1.2 in front, plus 1.0
+    behind for a back clerk door. **Collision:** the box's outline.
+  - **Rules:** kegs only in a walk-in; a walk-in holds no prepared goods; only a walk-in has a clerk
+    choice; handles apply to every door kind.
+  - **Styles:** konbini, grocery and liquor (a beer cave) gain `walkin-front`; a new `taproom` style is
+    walk-in only, kegs or cans.
+  - **Budget:** a keg level is a single block at L1.
+  - Nothing in interiors.js uses `meta.clerk` / `meta.box` yet; hooking them up is recipe work.
+  - **Placement:** on the back wall of a c-store, konbini, liquor store or taproom, front (-y) toward
+    the sales floor. The box fills the back zone, the clerk door is reachable from the back hall, and
+    1.2 m is clear in front.
 
 ### 6.14 Food equipment and counter fittings
 
@@ -695,6 +756,36 @@ As built (js/furnish-salon.js), family 13 from section 14.1. Two families; unnam
   - `conveyor`: the dry cleaner's oval rail on two end posts, bagged garments on hooks along both
     straight runs (its straights are split every 15 cm so their triangles are not slivers). L1 draws
     each run of garments as one block.
+- **`drycleaner`:** an enclosed solvent machine.
+  - **Front:** a cabinet on a dark skid; the round loading door low on the left (bezel, window, hinge
+    block, latch with a rubber grip); the control panel high on the right (screen, buttons, a red
+    emergency stop) and the button trap under it; a louvered vent; an accent band.
+  - **Behind it, on the skid:** the solvent tank, with two sight gauges on its back; the still
+    standing on the tank at the right, a flange ring around it; the filter canister at the left;
+    pipes back into the cabinet.
+- **`cart`:**
+  - A chrome tube frame on four casters.
+  - The basket: chrome wire (a grid floor, wires up the sides between the rims, a middle band), or
+    canvas hung in the frame, picked by seed. Often laundry in it.
+  - `shelf: yes` adds the rack: two uprights off the end rims, a rail, 3–5 empty wire hangers.
+  - L1: the basket is one see-through block.
+- **`bulkhead`:** the washer island's base.
+  - A plinth 0.2–0.3 m high (by seed): tiled with stainless nosings along its long top edges, or all
+    stainless.
+  - A chase down its middle (d - 1.6 wide, 0.6–0.9) with a stainless cap.
+  - Screwed access panels along the top of both long faces and on both ends.
+  - `meta.surfaces` gives the two rows' decks at the plinth's height.
+  - New style `island` (bulkhead, cart; coin no). Style `cleaners` gains drycleaner and cart.
+  - The `laundromat` style fixes `coin: ['yes']`, so rolling a non-machine kind in it always falls
+    back to F.defaults. Use style `island` or `cleaners`, or pass `coin: ['no']`.
+- **Placement:**
+  - drycleaner: `L.roll('laundry','cleaners',{kind:['drycleaner']})`, in the plant behind the solid
+    partition, never at the front; 0.9 clear front and back.
+  - cart: style island or cleaners; loose in the aisles by the folding tables or washers, about 1 per
+    6–8 machines; `shelf:['yes']` sometimes.
+  - bulkhead: `L.roll('laundry','island',{kind:['bulkhead']},{w: n*washerW})`, down the middle of the
+    floor. Take the decks from `F.build(spec).meta.surfaces` and put the washers on them at
+    `z = surface.z`, backs to the chase, facing ±y. 2.1 m aisles on both sides.
 
 ### 6.20 Lockers and partitions
 
@@ -850,6 +941,18 @@ The china is the new `china` material: a glaze with a soft sheen.
 - **`changer`:** a fold-down changing station, closed.
 - **`mopsink`:** a terrazzo floor basin with a drain, a service faucet on its risers, and the hose
   down into the basin.
+- **`basin: corner`** (`lavatory`): a small hand basin for Japanese toilet rooms (where the basin on
+  the toilet tank doesn't count) and tight US rooms. Only the konbini restroom style rolls it.
+  - A wall-hung quarter round of side w 0.3–0.4 (d = w), in the corner of the back wall (+y) and the
+    right wall (+x).
+  - The bowl is a darker disc with its drain. A small faucet in the corner aims out along the
+    diagonal, and a trap runs into the back wall.
+  - A quarter turn puts it in the left corner. `meta.corner`.
+  - **Placement:** `L.roll('restroom', st, { kind: ['lavatory'], basin: ['corner'] }, { w: 0.3 })`.
+    In a 1.05 × 1.45 Japanese toilet room, set the toilet's centerline 0.42–0.45 m from one side
+    wall. That leaves about 0.35 m beside it, so the basin (w <= 0.35) fits in the other back corner;
+    a centered toilet leaves only about 0.27 m, too narrow. Angle 0 puts the basin in the right
+    corner; a quarter turn puts it in the left.
 
 ### 6.26 Kitchen kit
 
@@ -903,6 +1006,63 @@ Added for BACK_ROOMS_AUDIT.md (2026-12-18), with new styles bakery, noodle, take
 Revolves placed by hand (not through kitTools' `lathe`) snap their centers to the millimeter: a
 center on the checker's 0.1 mm rounding edge splits seam vertices and fails F3.
 
+New slots: `base` (charbroiler); `side` and `flow` (dishtable); `shelves` (overshelf). Each has a
+placeholder option for the other kinds. When a slot that belongs to one kind is set off its
+placeholder, the spec becomes that kind (`fix`), so the checker can force one slot at a time.
+Styles: diner and bar get all four new kinds; cafe gets pass, dishtable, overshelf; noodle and
+takeout get pass, overshelf; bakery gets overshelf.
+
+- **`charbroiler`**
+  - Size: w 0.6–0.9, d 0.76–0.86, h 1.1–1.25 to the top of the backguard.
+  - **Build:** a countertop broiler on short legs: the burner box, and a front panel with a knob for
+    every 0.3 m; a grease trough on top of the panel; side walls rising past the grates; steel
+    radiants running side to side, with glowing burners (`lamp`) between them; cast grate bars
+    running front to back on two rails; a backguard with a flue slot. Sometimes burgers on the grates.
+  - **`base` slot:** `stand` is an open stand with an undershelf, grates at 0.94; `chef-base` is two
+    refrigerated drawers on casters, grates at 0.99; `floor` is a cabinet with a door, on legs,
+    grates at 0.91.
+  - **Placement:** on the cook line under the hood, beside the fryers and flat-top, back to the wall.
+    Use `chef-base` when the line needs cold drawers.
+- **`pass`** (a piece set in a wall opening)
+  - Size: w 0.9–2.4 is the trim's outer width; d 0.3–0.45 is the shelf; h 1.9–2.15 is the top of the
+    trim.
+  - **Frame:** the wall's mid-plane is y = 0, the kitchen toward -y and the floor toward +y. The wall
+    is 0.12 thick (`PASS_WALL`, the same as interiors' `WALL_T`).
+  - **Build:** a stainless shelf through the window, its top at 1.22, with a gusset under the overhang
+    on each face; a trim flange around the opening on both faces, with liners through the wall; a
+    heat-lamp strip with a glowing element 0.41 above the shelf, hung on two rods from the head; a
+    ticket rail with clipped tickets on the kitchen side. Sometimes plates of food under the lamp.
+  - **Meta:** `wall`, `mount: 'wall'`, `inWall: 0.12`; `window: { x0, x1, z0, z1, y: 0, t, clear }`,
+    the hole to cut, where `clear` is the opening the trim leaves; `surfaces`: the shelf top;
+    `lights`: a warm spot shining down from the lamp.
+  - Interiors.js does not use `meta.window` yet; the recipe must cut it.
+  - **Placement:** in the partition between kitchen and floor, on the cook line's axis, -y toward the
+    kitchen, centered on the wall's mid-plane. Cut `meta.window` in the wall and keep 0.9 m clear on
+    both sides. `inWall` makes the plan checks skip it.
+- **`dishtable`**
+  - Size: d 0.7–0.76. Soiled: w 1.4–2.4, h 1.9–2.05. Clean: w 0.6–2.1, h 1.0–1.1.
+  - **Build (both sides):** the top at 0.86, the same height as the dish machine's; a raised rounded
+    rim along the front and the outer end, the machine end left open; a splash, legs on bullet feet,
+    an undershelf.
+  - **`side: soiled`** adds a pre-rinse sink; the pre-rinse unit (a mixing valve on the splash, a
+    riser to a wall bracket, an arm, a spring around the hose, the spray valve); and a rack shelf on
+    two posts over the outer end, with dish racks on it. **`side: clean`** is plain.
+  - **`flow: ltr | rtl`:** which way dishes travel, seen from the front.
+  - **Meta:** `machine { end: '+x' | '-x', x, z }`.
+  - **Placement:** soiled table, machine and clean table in one touching row, backs to the wall. For
+    `ltr`, the soiled table goes left of the machine (`meta.machine.end` '+x') and the clean one
+    right ('-x'). The soiled end goes nearest the door from the floor.
+- **`overshelf`**
+  - Size: w 0.6–2.4, d 0.3–0.46. Single h 0.25–0.32; double h 0.6–0.7.
+  - **Build:** flat-bar standards on the wall; shelves with an upturned back lip, on gussets. A
+    double's upper gussets are short so they clear the stock below. The gussets drop out at L1.
+  - **Stock:** stacks of half or quarter sheet pans, nested hotel pans, food boxes with colored lids,
+    stacks of plates and bowls (`china`).
+  - **Mounting:** z = 0 is the bottom edge. **Meta:** `wall`, `mount: 'wall'`, and `atZ` (the usual
+    mount height: 1.55 single, 1.35 double).
+  - **Placement:** on the wall at z = `meta.atZ`, above a worktable, a prep table or the range shelf,
+    no wider than the piece below it.
+
 ### 6.27 Back office
 
 As built (js/furnish-office.js), family `office`: desk (steel or laminate, one or two pedestals,
@@ -940,6 +1100,24 @@ bases), and stanchions (a belt, or a velvet rope sagging between brass posts).
 Long rails are cut into separately named lengths of 0.5 m at most at L0 (`strut()`), so their
 chamfers never become slivers. Wheels are x-axis lathes with a vertex straight down; at L1 a block.
 
+- **`bank` `pod`:** the universal banker's standing pod. Slot `metal` (chrome: frosted glass fin;
+  brass: walnut fin). Styles `bank` and `modern` gain pod and coin; `classic` gains coin.
+  - **Body:** a stone top at 1.07 over a walnut body on a dark plinth. The customer face is straight
+    or bowed, by seed. A lowered 0.86 section at the right end. The banker's cupboard doors on +y.
+  - **Screens:** a monitor on an arm (its post clamped on the customer side) faces the banker (+y). A
+    tablet on a stand faces the customer (-y).
+  - **Fin:** a privacy fin with a raked front edge at the left end, in frosted glass, or walnut with
+    brass.
+  - **Surfaces:** the low section, and the banker's strip of the high top.
+  - **Placement:** `L.roll('bank','modern',{kind:['pod']})`, in the lobby, -y toward customers; 1.2
+    clear in front, 0.9 behind; 2–4 in a row, instead of or beside a short teller line.
+- **`bank` `coin`:** the coin-counter kiosk.
+  - A cabinet on a plinth, with a kick plate.
+  - A stainless tray on top (0.78–0.9), the hopper grate at its back.
+  - The tower behind: its screen, a lit sign and three buttons.
+  - On the front: the coin-return cup and the voucher slot (with paper).
+  - **Placement:** against a lobby wall near the ATM or vestibule, front out; 0.9 clear.
+
 ### 6.29 Cellar and pressing room
 
 As built (js/furnish-trades.js).
@@ -957,6 +1135,49 @@ As built (js/furnish-trades.js).
 - **`pressing` `spotter`:** the spotting board: cabinet with doors, the stainless board with its
   pointed nose out past the cabinet, the vacuum grille, the back panel (`meta.wall`) with a shelf of
   chemical bottles, two guns on hoses, the vacuum pedal.
+- **`cellar` `kegbox`:** a direct-draw keg cooler. Style `bar` gains kegbox and cooler; `izakaya` and
+  `karaoke` gain kegbox.
+  - **Box:** stainless or black, on stainless leveling feet; one to three doors by length, each with
+    a bar pull and hinges, hinged at the outer ends; the condenser grille, with slats, under them; a
+    stainless top at 0.91.
+  - **On top:** a chrome T tower on its flange; 2–6 faucets (shank, body, lever, tap handles in mixed
+    colors); a drip tray with its grate under the spouts.
+  - L1: the faucets become two blocks.
+  - **Placement:** `L.roll('cellar','bar',{kind:['kegbox']})`, under or beside the back bar or the bar
+    end (its top is a 0.91 surface), front toward the bartender's aisle.
+- **`cellar` `cooler`:** the keg walk-in. New slot `door: shut | open`; w includes a 0.29 m CO2 bay.
+  - **Shell:** insulated panels on the room's floor (no floor panel); the door opening near its left
+    end, with a strip curtain (lapped strips on a bar).
+  - **Door:** solid, overlaid on three strap hinges with pins, a latch and lever, a kick plate. Open
+    swings 90 degrees out along -y and shows the tapped half barrels along the back wall, their lines
+    running up to the evaporator or the ceiling. A shut cooler has nothing inside.
+  - **Inside and on it:** the evaporator, with two fans, hangs under the ceiling at the back; a
+    thermometer by the door.
+  - **CO2 bay:** in the 0.29 m bay on its right, two 50 lb CO2 cylinders strapped to a bracket on the
+    side wall, the regulator's line running into the wall.
+  - It carries its own `meta.collide`.
+  - **Placement:** `{kind:['cooler'], door:['shut' | 'open']}`, in the back room, sharing a wall with
+    the back bar or tap wall; 1.1 clear in front. An open door needs about 0.95 beside its hinge
+    side. Read the footprint with L.fp.
+- **`pressing` `form`:** a finishing form, new slot `form: shirt | jacket | pants`. Style `cleaners`
+  gains form and bagger.
+  - **Base:** a steam cabinet on a kick, with a vent; a control box with two buttons; a treadplate
+    pedal.
+  - **Column:** chrome, up to the bag.
+  - **Bag** (lofted from level ellipses), by form: shirt, a torso with a placket clamp and a tail
+    clamp; jacket, a torso with broader shoulders and a collar sleeve; pants, a topper with a
+    waistband clamp and two leg clamps hanging on rods.
+  - **Placement:** `{kind:['form'], form:[...]}` (style cleaners); 1–3 freestanding in the plant near
+    the presses; 0.9 clear.
+- **`pressing` `bagger`:**
+  - **Frame:** two uprights on foot rails with a low rail between.
+  - **Head:** across their tops, cantilevered forward, with buttons and a seal strip.
+  - **Film:** the poly roll on brackets, its film running into the head.
+  - **Chute:** four plates under the head. The film bag hangs from it, mostly with a bagged garment
+    inside.
+  - **Hanging bar:** through the chute, from a drop bracket.
+  - **Sealer pedal.**
+  - **Placement:** back to the wall between the pressing line and the conveyor; 1.0 clear.
 
 ### 6.30 Exit signs
 
@@ -1190,6 +1411,268 @@ shade, a lens: lit 1.0, in the glow color) and `bulb` (a bare filament, a flame:
 - **Styles:** one per regional look (`F.LIGHT_LOOKS`); a look limits forms, finishes, glow and
   temperature, never the kind. `F.lightFix(kind, look, forms)` gives the fixed slots for a light of
   that kind in that look (the room's lighting pass rolls with it, no retries).
+### 6.36 Stairs and hatches
+
+As built (js/furnish-stairs.js), family `stair`, styles basement, pub, shop, jp. These are the pieces a
+recipe drops in to say "there is another floor". Nothing in interiors.js cuts floor or ceiling holes
+yet: a recipe must cut the room floor at `meta.opening.rect`, and for `up` the ceiling.
+
+- Front is toward -y; the entry is always the -y edge.
+- Pieces set into the floor carry:
+  - `meta.wall`, which is only the checker's F4/F5 exemption for a piece below z = 0 (interiors.js
+    ignores it on down stairs and open hatches);
+  - `meta.sunk` (depth);
+  - `meta.opening` `{rect: [x0, y0, x1, y1], z, depth, up?}`, the hole the room must cut;
+  - `meta.entry` `{side: 'front', y, x0, x1, door?}`;
+  - `meta.flight` `{risers, rise, going, drawn}`.
+- **`down`:** a straight flight from z = 0 down `fh` (2.6–3.0 m).
+  - **Flight:** risers n = ceil(fh / 0.185), so 0.163–0.185 m each. Going 0.26–0.29 m. `w` is
+    0.9–1.1 m, measured between the stringers' outer faces.
+  - **Opening:** from the top nosing to the tread where headroom under the floor's edge reaches 2.03
+    m. That is k = ceil(2.28 / rise) treads, about 3.4–4.1 m. Treads stop at its far end.
+  - **Fade:** the first 7 treads are in full color, then they fade toward black. Under the far header
+    (0.25 m, the floor's thickness) is a black `void` panel.
+  - **Treads:** closed risers with nosings. The landing nosing at the entry edge stands 2 mm proud.
+  - **Stringers:** plumb-cut at both ends.
+  - **Shaft:** lined with concrete, lighter above 1.25 m and dark below, its top 2 mm under the floor.
+  - **Handrail:** on the +x side, 0.9 m over the nosings, on brackets from the lining.
+  - **`enclosure: rail`:** a 1.07 m guard round the two long sides and the far end, open at the
+    entry. Wood: balusters 0.12 m apart on a shoe. Painted: 4x4 posts with top, mid and shoe rails.
+    Steel: pipe posts on foot plates, top and mid rails, a toe board.
+  - **`enclosure: walls`:** a partition box (`wallH` 2.13–2.4 m, lidded) with a cased door opening,
+    0.76–0.91 m wide and 2.03 m high (no door leaf). Inside the door, a landing of max(w, 0.9) m
+    before the top nosing. The handrail runs on 0.3 m level over the landing, then returns to the
+    wall.
+  - **Collision:** the guard or walls above the floor, open at the entry. Below, one box per step.
+  - **L1:** no risers or balusters.
+  - **Placement:**
+    - rail: an open floor rect of about (w + 0.1) × 3.4–4.1 m (2.5–2.9 m steep), with 0.9 m clear in
+      front of the -y entry; cut the floor at `meta.opening.rect`.
+    - walls: a box (w + 0.2) × (opening + 0.9–1.1 landing + 0.1) × 2.13–2.4 m tall; the door on the
+      -y face with 0.9 m clear in front; cut the floor at `meta.opening.rect` and keep the landing
+      inside clear.
+- **`hatch`:** a pub cellar hatch, `w` 0.9–1.2 m by `l` 1.0–1.5 m.
+  - **Leaves:** two, in a galvanized angle frame, resting on a lip. `leaf: plate` is 6 mm treadplate;
+    `leaf: wood` is boards on battens. Each has a recessed lift handle near the seam and stiffeners
+    underneath.
+  - **Closed:** flush, its highest point 3.2 mm. It carries `meta.floor` (walked over). L1 is one
+    plate.
+  - **Open** (`meta.wall`): the leaves stand up on hinge knuckles, each held by a stay. A fold-up
+    yellow safety rail (1.07 m) closes the sides and the far end, open at the entry. Below: a collar,
+    a dark cellar shaft, and a concrete floor at -`fh` (2.0–2.5 m). A ship's ladder at 66 degrees
+    (open treads) comes up at the entry end.
+  - **Placement:** about 1.0–1.4 × 1.1–1.7 m; cut `meta.opening.rect`. Closed: walkable, but keep
+    furniture off it. Open: needs 0.9 m clear at the -y end.
+- **`up`:** the whole flight up to `fh` (2.7–3.3 m), with a 0.3 m landing nosing at the top.
+  - **Opening** (`up: true`, z = fh): the ceiling hole, from where headroom runs out to the top.
+  - **`rail`:** a newel at the foot and sloped balustrades each side. Its handrails end in the air
+    above the top landing.
+  - **`walls`:** side walls up to fh, with handrails that stop at the walls' top.
+  - **Placement:** footprint (w + 0.1–0.25) × 3.0–5.3 m, with 0.9 m clear at the entry. Cut the
+    ceiling at `meta.opening.rect` (the rear 2.5–4 m, z = fh).
+- **`pitch: steep`** (style jp, wood only): risers up to 0.22 m, going 0.21–0.24 m, `w` 0.76–0.9 m,
+  open risers. The opening is 2.4–2.9 m long.
+- **Long outlines** (stringers, lining, ladder) are cut into pieces of 0.7 m at most, each its own
+  part, with corners snapped off the 0.1 mm weld grid.
+
+### 6.37 Door and wayfinding signs
+
+As built (js/furnish-signs.js), family `sign`, styles us, jp, modern, vintage (slot `look`). No words
+on any sign, so Japanese signs have no kanji.
+
+- **Pictograms:** small plaques with pictograms only.
+  - Each is a convex slab 3 mm proud and 1 mm sunk into the plate. All strokes of one figure are in
+    one part.
+  - Figures are AIGA-style: a head disc plus a torso with arms and legs. The woman wears a dress; the
+    all-gender figure is half man, half woman. The accessible symbol is rods and an open wheel.
+- **Kinds:**
+  - **`restroom`:** `pict` men, women, allgender, accessible, or pair (man and woman with a divider).
+    The plate is 0.15–0.23 m across (a pair 0.25–0.32 m). `plate: round` is only for a single figure
+    on jp, modern or vintage. US tactile signs (`braille: strip`, looks us and modern) carry four
+    braille cells under the pictogram.
+  - **`staff`:** a person in a red no-entry ring with a slash.
+  - **`office`:** a person at a desk.
+  - **`arrow`:** the hall sign, 0.3–0.6 m long: a `pict` at one end and an arrow (`dir` left, right,
+    ahead) at the other. `mount: flat`; `flag` (an arm off a wall plate); or `ceiling` (two stems to
+    canopies, `drop` 0.15–0.5 m). Flag and ceiling plates are drawn on both faces, with the arrow
+    keeping its physical direction.
+  - **`open`:** a board on a suction hook and cord. `face: open` is red with a white border and a
+    warm lit panel; `closed` is dark with a white border.
+- **Colors by look:** us: dark plate, white figures. jp: light plate, blue men, red women. modern:
+  stainless or black. vintage: brass, walnut or green with brass figures.
+- **Mounting:** flat: back on y = t/2 (t 4–8 mm), z from the plate's bottom edge. Flag: wall at
+  y = (w + 0.05)/2, given in `meta.back`. Ceiling: top at z = h + drop. `meta.tactile`: the braille
+  baseline's height above the plate's bottom edge.
+- **L1:** each figure and arrow is one block, and the no-entry ring is four segments.
+- **Placement:**
+  - restroom / staff / office (flat): on the door's latch-side wall, centered 0.3–0.45 m past the
+    frame. US tactile: plate bottom at z = 1.22 - `meta.tactile` (about 0.023) or a little higher, so
+    the braille sits 1.22–1.52 m up. Elsewhere: plate center about 1.5 m, or on the door itself.
+  - restroom (flag): bottom edge at 2.03 m or higher, beside the restroom door.
+  - arrow: flat, center at 1.5–1.8 m; flag, bottom edge at 2.03 m or higher; ceiling, bottom at 2.1 m
+    or higher, square to the hall.
+  - open: on the door glass, plate bottom at 1.3–1.5 m, back on the glass plane.
+
+### 6.38 Screens
+
+As built (js/furnish-screens.js), INTERIORS_GUIDE.md section 6, family 1. In recipes it replaces
+walldecor's `tv`.
+
+Mounting:
+- Every piece sets `meta.wall` and marks its mounting part `wall` (F6 grounds the piece through it).
+- `meta.mount` is `wall`, or `ceiling` for the ceiling and projector mounts.
+- Wall pieces: the back is on the plane y = depth/2, the front faces -y, and z = 0 is the set's
+  bottom edge.
+- Ceiling pieces: the top is on the plane z = h (the ceiling) and z = 0 is the lowest point.
+  `meta.hang` is the distance from the ceiling to the bottom edge.
+
+**The set:**
+- `screen` has slots `mount`, `sets` and `content`, and dims `size` (inches), `tilt` (degrees) and
+  `drop` (m).
+- Sets are 16:9, sized from the diagonal. A 55" set is 1.22 × 0.69 m, with a 1 cm bezel and a 1.4 cm
+  chin.
+- Depth is 3.8–6 cm: a back housing behind a thinner panel. The glass sits 1 mm proud of the bezel.
+
+**Mounts:**
+
+| Mount | Build | Sizes and tilt |
+|---|---|---|
+| `wall` | A low-profile plate and two straps; the set stands 3 cm off the wall. | |
+| `tilt` | A plate, four level arms, straps on the set. The top leans out so the face looks down. | Tilt 5–8 degrees |
+| `ceiling` | A canopy, a 25 mm pole, a tilt head, an adapter plate on the set's back. `drop` is 0.3–1.2 m, never less than half the set + 12 cm, so the set clears the ceiling. | Tilt 3–8 degrees |
+| `corner` | A plate and two links with an elbow knuckle. The set is turned 45 degrees to face out of a corner on its +x side, its near end 5 cm off the wall. | 32–65" |
+| `row` | Two to four sets (`sets`) side by side, 6 cm apart, each on two arms from one wall rail. | 43–65"; 60" max for three, 55" for four. Tilt 3–6 degrees |
+| `videowall` | `sets` grid (2x2) or strip (1x3), 2 mm bezels and 1 mm seams, on aluminum rails. One picture runs across all the panels. | 46–55" panels |
+| `projector` | A canopy and pole (`drop` 0.15–0.6), a cross cradle and hub on a 0.42 × 0.33 × 0.13 body, the lens barrel off-center at the front, vent slots, a lamp. `size` is the picture it throws. | |
+| `rolldown` | An aluminum case with end caps on the wall; the cloth pulled down with black borders (a 22 cm drop above the picture), a weighted bar and a pull tab. | 80–120" |
+
+**Content** is the picture: lit sharp blocks on the glass, in layers 0.6 mm apart, each a hair inside
+its outline (no shared edges, no coplanar sides); no words, logos or brands; numbers are seven-segment
+blocks.
+
+| Content | What it shows |
+|---|---|
+| sports | Mown stripes, lines, two kits, a crowd, a score bar |
+| menu | A header, three photo columns (burger, cup, fries), rows and prices |
+| rates | A header with the time; rows of a label and two rates |
+| queue | A big now-serving number, the next four by counter |
+| karaoke | A sunset gradient with hills and a sliced sun; two lyric lines, the first wiped in cyan |
+| news | A city shot, a red lower third, a clock box, a ticker, a live tag |
+
+**Styles:**
+
+| Style | Mounts | Content | Sizes |
+|---|---|---|---|
+| sportsbar | Any | sports, news | |
+| pub | tilt, wall, corner, row | | 40–75" |
+| diner | wall, tilt, corner, ceiling | | 32–65" |
+| fastfood | row, wall, videowall | menu | |
+| cafe | row, wall | menu | 43–55" |
+| bank | wall, tilt, videowall, row | rates, queue, news | |
+| laundromat | wall, tilt, ceiling, corner | news, sports | 32–55" |
+| snackbar | corner, wall, tilt | karaoke | 32–55" |
+| konbini | ceiling, wall | menu, news | 32–50" |
+
+**L1:** drops the picture (the glass keeps its base color) and thickens thin plates to 1 cm so they
+need no grid.
+
+**Meta:** `meta.screen` gives the picture's w, h and bottom (the z of its lower edge).
+
+**Placement:** recipes must pass `{ mount: [...] }`: the sportsbar style rolls all eight mounts.
+- tilt / wall: on a side or feature wall, the bottom edge (z = 0) at 2.3 m. 55–65" where it's watched
+  from the bar, 75–85" over the floor.
+- ceiling: set `drop = ceilingH - 2.3 - (hang - drop)`, taking `meta.hang` from a trial build, so the
+  bottom edge lands at 2.3 m. Skip it when the ceiling is under 2.3 m + the set's height + 0.35 m;
+  use a wall mount instead.
+- corner: the plate on one wall about 0.15 m from the corner, the set's +x side toward that corner,
+  the bottom at 2.2–2.3 m. Mirror x for the other corner.
+- row: centered over the back bar, the rail on the back bar's wall. z puts the bottom edge 0.6 m or
+  more above the bar top (1.7 m or more); aim for 2.1–2.3 m. Width (n x the set's width + 0.06 x
+  (n-1)) no more than the back bar's length.
+- videowall: centered on the far feature wall, its bottom at 1.2–1.5 m, its top under the ceiling.
+- projector: on the room's center line, about 1.5 x the picture's width out from the screen wall.
+  `drop` puts the lens level with the screen's top, or just above it.
+- rolldown: the case top under the ceiling (z offset = ceilingH - h), centered on the feature wall,
+  facing the projector.
+
+### 6.39 Service stations
+
+As built (js/furnish-stations.js, id `station`); new family 2 from INTERIORS_GUIDE.md section 6. A
+floor-standing service unit, modular by the kit on its top. Its back faces the wall at +y and its
+user stands at -y. Loads after js/furnish-equipment.js (F.kitTools).
+
+- **Slots:**
+  - kind: server, condiment, coffee, water, host, pos;
+  - finish: wood, laminate, stainless, black;
+  - top: laminate, stone, stainless, wood;
+  - hutch: none, shelf.
+
+  Dims w, d, h per kind (section 7). h is the top's height; for the host stand, its high front edge;
+  for the POS, its overall height.
+- **Rules:**
+  - A POS is black or white plastic (finish black or laminate) and has no top (laminate as a
+    placeholder).
+  - A host stand is wood, laminate or black, with a wood, laminate or stone top.
+  - A stainless station has a stainless or stone top.
+  - Only the four cabinet kinds carry a hutch.
+- **Styles:** diner, cafe, pub, sportsbar, restaurant, famires, konbini, cstore, shokudo, ramen,
+  hotel. Wood is oak, walnut (hotel, restaurant) or hinoki (shokudo, ramen).
+- **Cabinet** (server, condiment, coffee, water):
+  - a recessed vinyl toe kick (stainless: round legs on bullet feet, the carcass 0.15 m up);
+  - side, back and floor panels; dividers between bays;
+  - overlay doors with chrome bar pulls;
+  - a top overhanging the doors by 25 mm.
+  - Bays by kind:
+    - server: an open bay (a shelf with a gray bus tub on it, another tub with plates on the floor)
+      plus one or two doors;
+    - condiment: doors plus a trash bay (a door with a black push flap on a hinge rod);
+    - coffee and water: doors every about 0.9 m.
+- **Hutch:** a back panel on the wall (`wall`), two sides, and a shelf 5 cm over the tallest kit.
+  On it: upturned glasses (server), lids (condiment), cup stacks (coffee) or upturned cups (water).
+- **Kit:**
+  - **server:** a POS terminal at the back right; a plastic glass rack at the back left (a grid, two
+    rows of upturned glasses); a cutlery bin in front (3–4 wells of forks, knives, spoons) and a
+    napkin stack; a bare landing between them when there is 0.2 m or more (`meta.surfaces`).
+  - **condiment:** a stainless trash grommet with a black flap over the trash bay; at the back, a lid
+    tray (2–3 stacks), a sleeve holder, stir sticks in a cup; at the front, two thermal carafes
+    (black pour lids, spouts, handles) and a sweetener caddy (pink, blue, yellow and white packets).
+  - **coffee:** 2 brewers (3 from 1.6 m), each a body with a head, brew funnel and panel over an
+    airpot (base ring, pump head, plunger, spout); cups in three sizes on a steel plate; a lid tray;
+    a creamer dispenser with two taps over a drip tray; a sweetener caddy and stirs; from 2.0 m, a
+    hot case (glass on corner posts, a lit canopy, rolls on the deck).
+  - **water:** a beverage dispenser (stand, drip tray, clear jar with water, lid, tap and red lever);
+    a hot-water pot (stainless or white: lid, pump button, spout, panel); a steel cup rack of upturned
+    tumblers in two rows; a stack of cups.
+  - **host:** a plinth, trapezoid sides, a raised-panel front; an open back (the host's side) with a
+    floor and a shelf holding menus in slots, plus a stack lying on the floor; a slanted top (drop up
+    to 0.12 m) with a pencil ledge at its low edge, and a tablet and a reservation book on the slope.
+  - **pos:** a weighted base, a neck up to a hinge; a tilted 15 in touchscreen (an order screen: top
+    bar, ticket column, 3x3 keys); a card reader on its side. `meta.mount: 'counter'`; stands at z 0.
+- **L1:** cabinet panels as plain boxes; each kit item one block or cylinder; contents of open boxes
+  (glasses, cutlery, dividers, plates, packets) dropped; the POS keeps its screen face.
+- **Meta:**
+  - mount: floor (pos: counter);
+  - clearance: front 0.9 (server, water), front 1.2 (condiment, coffee); host 1.2 front + 0.75 back;
+    pos 0.45;
+  - collideSplit at the top + 2 cm;
+  - surfaces only over bare top (the server's landing);
+  - `top` is the highest point (hutch or tallest kit).
+- **Budget** per kind (L0 / L1): server 8,000 / 800; condiment 14,000 / 1,000; coffee 18,000 / 1,800;
+  water 8,000 / 800; host 3,000 / 400; pos 600 / 100.
+- **Placement** (recipes should force `kind`):
+  - server: back to a side or back wall of the dining room within about 3 m of the kitchen door, off
+    the main aisle and out of the guests' path from the door; 0.9 m clear in front.
+  - condiment: cafe, back to a wall 1.2–1.5 m past the register, off the queue line; 1.2 m clear in
+    front; trash bay toward the exit.
+  - coffee: US c-store, front and center in view of the door, back to a wall or end cap, outside the
+    2.4–3.7 m entry zone. Konbini: beside the register counter. 1.2 m clear in front.
+  - water: shokudo, ramen or famires, back to a wall near the seating or the counter end, where
+    diners pass it on the way to their seats. Ramen: by the ticket machine. 0.9 m clear in front.
+  - host: freestanding 1.5–2.5 m inside the entrance, facing the door; 1.2 m clear in front, 0.75 m
+    behind.
+  - pos: on a top via `meta.surfaces`, never on the floor; needs about 0.4 m of clear top and 0.45 m
+    of reach in front. Bar: at the service-well end of the bar, or on the back-bar counter. Cafe:
+    beside the espresso machine. Diner: at the end of the counter, by the register.
 
 ## 7. Real dimensions
 
@@ -1229,6 +1712,13 @@ spec.
 | Restroom (m) | toilet seat 0.38–0.48, tank top 0.74–0.80, flush valve to 1.0–1.1, footprint 0.36–0.50 × 0.68–0.76; urinal rim 0.43–0.61, 0.36–0.46 × 0.30–0.36; lavatory rim 0.78–0.86 (vanity 0.6–2.4 × 0.53–0.6); mirror bottom 0.97, top 1.8–2.0; grab bar 0.84–0.91, paper holder 0.65; stall 0.86–1.52 × 1.45–1.6, panels 0.3 off the floor, top 1.75–1.85; changer 0.86–0.9 wide, 0.8–1.4 up; mop sink 0.6–0.9 square × 0.25–0.3 |
 | Kitchen kit (w × d × h) | worktable 0.76–2.44 × 0.61–0.91 × 0.86–0.91; three-compartment sink 1.5–3.0 × 0.6–0.76, rim 0.9, splash 1.1–1.2; hand sink 0.3–0.45 × 0.3–0.4, rim 0.84–0.88; range 0.6–1.5 × 0.76–0.86, cook top 0.85–0.89, shelf 1.4–1.5; reach-in 0.7–2.1 × 0.76–0.86 × 2.0–2.1; prep table 1.2–1.8 × 0.76–0.86, board 0.86–0.88, lid 0.98–1.1; dish machine 0.64–0.7 × 0.7–0.76 × 1.5–1.7; walk-in front 1.8–3.0 × 0.1–0.15 × 2.2–2.4 |
 | Back-room kit (m) | Sankey keg 0.41 round × 0.59 (half), × 0.35 (quarter), 0.24 round × 0.59 (sixtel), chime 0.06; CO2 cylinder 0.18 round × 0.62 (20 lb), 0.23 round × 1.25 (50 lb); utility press 1.1–1.3 × 0.8–0.95 × 1.35–1.5, buck 0.9 up; spotting board 1.1–1.35 × 0.6–0.72, board 0.82–0.86; exit sign (US) 0.30–0.36 × 0.05–0.07 × 0.19–0.24, legend 0.152; guide light (JP) 0.32–0.42 × 0.025–0.04 × 0.15–0.21 |
+| Stairs | down: risers 0.163–0.185, going 0.26–0.29, w 0.9–1.1, opening 3.4–4.1 long (steep: risers to 0.22, going 0.21–0.24, w 0.76–0.9); guard 1.07; handrail 0.9; hatch 0.9–1.2 × 1.0–1.5, cellar 2.0–2.5 deep |
+| Signs | restroom plate 0.15–0.23 (pair 0.25–0.32); arrow 0.3–0.6; tactile braille baseline 1.22–1.52; projecting bottom edge 2.03 or more |
+| Service stations (w × d × h) | server 0.90–1.50 × 0.55–0.65 × top 0.90–0.95; condiment 0.90–1.20 × 0.55–0.65 × 0.84–0.91; self-serve coffee 1.20–2.40 × 0.60–0.76 × 0.86–0.91; water/tea 0.60–1.00 × 0.50–0.60 × 0.80–0.90; host stand 0.50–0.70 × 0.40–0.50 × 1.10–1.20 (front edge); POS terminal 0.36–0.42 × 0.26–0.34 × 0.36–0.45 |
+| Bank | pod 1.2–1.8 × 0.6–0.75 × 1.5–1.65 (top 1.07, low 0.86); coin counter 0.45–0.6 × 0.55–0.7 × 1.05–1.2 (tray 0.78–0.9) |
+| Cellar | keg box 0.9–1.85 × 0.68–0.74, top 0.91, tower to 1.38–1.52; keg walk-in 1.8–2.4 × 1.8–2.4 × 2.2–2.45, door 0.86 × 2.0 (w adds a 0.29 CO2 bay) |
+| Pressing | finishing form 0.56–0.7 × 0.6–0.75 × shirt 1.72–1.9 / jacket 1.78–1.95 / pants 1.5–1.68, cabinet 0.78; bagger 0.9–1.3 × 0.6–0.8 × 2.05–2.2 |
+| Laundry | dry-cleaning machine 1.6–2.2 × 1.2–1.6 × 1.9–2.2; cart 0.6–0.95 × 0.45–0.65 × 0.85–1.0 (with rack 1.6–1.85); bulkhead 1.4–7.2 × 2.2–2.5 × 1.4–1.65, plinth 0.2–0.3, chase 0.6–0.9 |
 
 ## 8. Little details: what L0 must have
 

@@ -17,7 +17,8 @@
   const RR = {
     toilet: { w: [0.36, 0.5], d: [0.68, 0.76], h: (s) => (s.flush === 'valve' ? [1.0, 1.1] : [0.74, 0.8]) },
     urinal: { w: [0.36, 0.46], d: [0.3, 0.36], h: [0.43, 0.61] },
-    lavatory: { w: (s) => (s.basin === 'vanity' ? [0.6, 2.4] : [0.45, 0.6]), d: (s) => (s.basin === 'vanity' ? [0.53, 0.6] : [0.43, 0.56]), h: [0.78, 0.86] },
+    // (a corner basin: a quarter round w on each wall, so d is w)
+    lavatory: { w: (s) => (s.basin === 'vanity' ? [0.6, 2.4] : s.basin === 'corner' ? [0.3, 0.4] : [0.45, 0.6]), d: (s) => (s.basin === 'vanity' ? [0.53, 0.6] : s.basin === 'corner' ? [s.w || 0.35, s.w || 0.35] : [0.43, 0.56]), h: [0.78, 0.86] },
     mirror: { w: [0.45, 1.8], d: [0.02, 0.03], h: [1.8, 2.0] },
     dispensers: { w: [0.5, 0.9], d: [0.1, 0.2], h: [1.3, 1.6] },
     grabbars: { w: [1.1, 1.4], d: [0.08, 0.1], h: [0.84, 0.91] },
@@ -39,7 +40,7 @@
       metal: ['chrome', 'stainless', 'black'],
       flush: ['tank', 'valve'],
       seat: ['plain', 'washlet'],
-      basin: ['wall', 'pedestal', 'vanity'],
+      basin: ['wall', 'pedestal', 'vanity', 'corner'],
       dry: ['towels', 'dryer'],
       frame: ['framed', 'plain'],
     },
@@ -57,7 +58,7 @@
     styles: {
       diner: { kind: Object.keys(RR), finish: ['white'], metal: ['chrome', 'stainless'], flush: ['tank', 'valve'], seat: ['plain'], basin: ['wall', 'pedestal', 'vanity'], dry: ['towels', 'dryer'], frame: ['framed', 'plain'] },
       cafe: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'grabbars', 'changer'], finish: ['white'], metal: ['chrome', 'black'], flush: ['tank'], seat: ['plain'], basin: ['pedestal', 'vanity', 'wall'], dry: ['towels', 'dryer'], frame: ['framed', 'plain'] },
-      konbini: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'grabbars', 'changer', 'mopsink'], finish: ['white'], metal: ['chrome', 'stainless'], flush: ['tank'], seat: ['washlet', 'plain'], basin: ['wall', 'vanity'], dry: ['dryer', 'towels'], frame: ['plain', 'framed'] },
+      konbini: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'grabbars', 'changer', 'mopsink'], finish: ['white'], metal: ['chrome', 'stainless'], flush: ['tank'], seat: ['washlet', 'plain'], basin: ['wall', 'vanity', 'corner'], dry: ['dryer', 'towels'], frame: ['plain', 'framed'] },
       staff: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'mopsink'], finish: ['white', 'almond'], metal: ['chrome', 'stainless'], flush: ['tank'], seat: ['plain'], basin: ['wall'], dry: ['towels'], frame: ['plain', 'framed'] },
     },
     palette(s, r) {
@@ -179,6 +180,27 @@
             lathe('bowl.' + i + '.drain', 'chrome', [cx, cy, rim + 0.002], [0, 0, 1], [[0, 0.02], [0.004, 0.02]], N(12, 4), kM);
             faucet('faucet.' + i, cx, yb - 0.06, rim, 0.13);
           }
+        } else if (s.basin === 'corner') {
+          // a small hand basin in the corner of the back wall (+y) and the right wall (+x): a quarter
+          // round W on each wall, the bowl a shade darker, a small faucet in the corner aiming out
+          // along the diagonal, the trap under the bowl into the back wall. (Round it a quarter turn
+          // to put it in the left corner: it is the same either way round.)
+          const bz = rim - 0.13, cx = x1, cy = yb, n = N(12, 4), dg = [-Math.SQRT1_2, -Math.SQRT1_2, 0];
+          // (counter-clockwise from the corner: along the back wall to -x, round the arc to the right wall)
+          const outline = [[cx, cy], ...Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI + (i / n) * (Math.PI / 2); return [cx + W * Math.cos(a), cy + W * Math.sin(a)]; })];
+          prism('basin', 'china', outline, bz, rim, 0.012, kC, { wall: true });
+          const bo = W * 0.44, br = W * 0.25, bcx = cx - bo, bcy = cy - bo;
+          prism('bowl', 'china', ell(bcx, bcy, br, br, N(24, 8)), rim - 0.0015, rim + 0.002, 0, kC.map((v) => v * 0.88), { sharp: true });
+          lathe('bowl.drain', 'chrome', [bcx, bcy, rim + 0.002], [0, 0, 1], [[0, 0.014], [0.004, 0.014]], N(12, 4), kM);
+          // the faucet: a short body, a spout out over the bowl, a lever back toward the corner
+          const fo = 0.05, fx = cx - fo, fy = cy - fo, reach = Math.max(0.05, bo - fo - 0.01);
+          lathe('faucet', mM, [fx, fy, rim], [0, 0, 1], [[0, 0.02], [0.01, 0.017], [0.075, 0.013], [0.095, 0.012]], N(12, 6), kM);
+          rod('faucet.spout', mM, [fx - 0.003, fy - 0.003, 0.085 + rim], [fx + dg[0] * reach, fy + dg[1] * reach, rim + 0.075], 0.008, kM, { n: N(8, 4) });
+          lathe('faucet.spout.tip', mM, [fx + dg[0] * reach, fy + dg[1] * reach, rim + 0.075], [0, 0, -1], [[0, 0.0095], [0.014, 0.009]], N(8, 4), kM);
+          rod('faucet.lever', mM, [fx, fy, rim + 0.093], [fx + 0.022, fy + 0.022, rim + 0.11], 0.005, kM, { n: N(6, 4) });
+          // the trap: down from the drain, back into the wall
+          rod('trap', mM, [bcx, bcy, bz + 0.004], [bcx, bcy, bz - 0.16], 0.014, kM, { n: N(10, 4) });
+          rod('trap.arm', mM, [bcx, bcy - 0.01, bz - 0.15], [bcx, yb - 0.003, bz - 0.15], 0.012, kM, { n: N(10, 4), as: { wall: true } });
         } else {
           // a rounded basin, the bowl a shade darker on its top, the faucet at the back
           const bz = rim - 0.17;
@@ -196,6 +218,8 @@
         probes.push({ name: 'rim height', size: 'h', value: rim, range: [0.78, 0.86] });
         meta = s.basin === 'vanity' || s.basin === 'pedestal' ? { mount: 'floor', clearance: { front: 0.75, back: 0, side: 0 } } : { wall: true, mount: 'wall', clearance: { front: 0.75, back: 0, side: 0 } };
         if (s.basin === 'pedestal') meta.wall = true;
+        // (in the corner of the back wall and the right wall: both are walls)
+        if (s.basin === 'corner') Object.assign(meta, { corner: true, clearance: { front: 0.5, back: 0, side: 0 } });
         break;
       }
       case 'mirror': {

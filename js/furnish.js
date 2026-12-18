@@ -742,7 +742,7 @@
   // Skeleton: the top (its upper face at topH, W across x, D deep along y, t thick), the base under
   // it (four legs at the corners, a pedestal in the middle, trestles at the ends, hairpins, or a
   // booth's wall bracket and one leg at the aisle end). A booth table's back end (+y) is at the wall.
-  const TOP_H = { dining: [0.72, 0.76], counter: [0.89, 0.94], bar: [1.02, 1.07], low: [0.30, 0.36] };
+  const TOP_H = { dining: [0.72, 0.76], counter: [0.89, 0.94], bar: [1.02, 1.07], low: [0.30, 0.36], coffee: [0.45, 0.5] }; // (coffee: a snack bar's box-seat table, at the banquette)
   const LAMINATE = [0xb8282a, 0x2a8a88, 0xe8dcc0, 0x1e1e20, 0xd8a82a, 0x6a8ab0, 0xd0d2d0, 0x3a6a3a];
   const CLOTH = [0xf2efe8, 0xe8e0cc, 0x7a1e22, 0xf4f4f2, 0x2a3a5a];
   const STONE = { marble: [0xeeece6, 0xe2ded6, 0x2a2a2c], granite: [0xb0aca6, 0x3a3836, 0x8a7a6a], terrazzo: [0xe0dcd2, 0xc8c0b0] };
@@ -752,8 +752,8 @@
     bad: [{ shape: 'round', base: 'trestle' }, { shape: 'booth', base: 'legs' }, { base: 'bracket', shape: 'square' }, { top: 'tablecloth', height: 'bar' }, { edge: 't-mold', top: 'wood' }, { base: 'pedestal-x', frame: 'wood' }, { height: 'low', base: 'pedestal-disc' }],
     slots: {
       shape: ['square', 'rectangle', 'round', 'booth'],
-      height: ['dining', 'counter', 'bar', 'low'],
-      top: ['wood', 'laminate', 'marble', 'granite', 'terrazzo', 'tablecloth'],
+      height: ['dining', 'counter', 'bar', 'low', 'coffee'],
+      top: ['wood', 'laminate', 'marble', 'granite', 'terrazzo', 'tablecloth', 'lacquer', 'glass'],
       edge: ['square', 'rounded', 't-mold', 'bullnose'],
       base: ['legs', 'pedestal-x', 'pedestal-disc', 'trestle', 'hairpin', 'bracket'],
       frame: ['wood', 'iron', 'chrome', 'black-steel', 'powder'],
@@ -762,9 +762,9 @@
     },
     dims: {
       topH: (s) => TOP_H[s.height] || TOP_H.dining,
-      W: (s) => (s.shape === 'rectangle' ? [1.1, 1.8] : s.shape === 'round' ? (s.height === 'dining' || s.height === 'low' ? [0.6, 1.2] : [0.6, 0.8]) : s.shape === 'booth' ? [0.6, 0.76] : s.height === 'dining' || s.height === 'low' ? [0.6, 0.91] : [0.6, 0.76]),
-      D: (s) => (s.shape === 'rectangle' ? [0.76, 0.91] : s.shape === 'booth' ? [1.0, 1.4] : [s.W || 0.75, s.W || 0.75]),
-      t: (s) => (s.top === 'laminate' ? [0.028, 0.032] : s.top === 'wood' ? (s.height === 'low' ? [0.022, 0.03] : [0.028, 0.045]) : s.top === 'tablecloth' ? [0.025, 0.03] : [0.02, 0.03]),
+      W: (s) => (s.shape === 'rectangle' ? (s.height === 'coffee' ? [0.9, 1.2] : [1.1, 1.8]) : s.shape === 'round' ? (s.height === 'dining' || s.height === 'low' ? [0.6, 1.2] : [0.6, 0.8]) : s.shape === 'booth' ? [0.6, 0.76] : s.height === 'dining' || s.height === 'low' ? [0.6, 0.91] : [0.6, 0.76]),
+      D: (s) => (s.shape === 'rectangle' ? (s.height === 'coffee' ? [0.5, 0.6] : [0.76, 0.91]) : s.shape === 'booth' ? [1.0, 1.4] : [s.W || 0.75, s.W || 0.75]),
+      t: (s) => (s.top === 'glass' ? [0.032, 0.04] : s.top === 'lacquer' ? [0.025, 0.03] : s.top === 'laminate' ? [0.028, 0.032] : s.top === 'wood' ? (s.height === 'low' ? [0.022, 0.03] : [0.028, 0.045]) : s.top === 'tablecloth' ? [0.025, 0.03] : [0.02, 0.03]),
     },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined;
@@ -772,9 +772,12 @@
         if (s.shape === 'booth' && s.height !== 'dining') out.push('a booth table is dining height');
         if (s.height === 'low' && s.shape === 'booth') out.push('a chabudai is not a booth table');
         if ((s.height === 'counter' || s.height === 'bar') && s.shape === 'rectangle') out.push('a tall table is a small square or round');
+        if (s.height === 'coffee' && s.shape !== 'rectangle') out.push('a snack table is a long low rectangle');
       }
       if (def('top')) {
         if (s.height === 'low' && s.top !== 'wood') out.push('a chabudai is wood');
+        if (s.height === 'coffee' && !['wood', 'lacquer', 'glass'].includes(s.top)) out.push('a snack table is dark wood, black lacquer or glass-topped');
+        if ((s.top === 'lacquer' || s.top === 'glass') && s.height !== 'coffee') out.push('a lacquer or glass top is on a snack table');
         if (s.top === 'tablecloth' && s.height !== 'dining') out.push('a tablecloth is on a dining table');
         if (s.top === 'tablecloth' && s.shape === 'booth') out.push('no cloth in a booth');
       }
@@ -792,6 +795,7 @@
         if (s.shape === 'rectangle' && /pedestal/.test(b)) out.push('one pedestal carries a small top');
         if (s.shape === 'round' && (b === 'hairpin' || b === 'trestle')) out.push('a round top is on legs or a pedestal');
         if (s.height === 'low' && b !== 'legs') out.push('a chabudai has short legs');
+        if (s.height === 'coffee' && b !== 'legs') out.push('a snack table stands on four legs');
         if ((s.height === 'counter' || s.height === 'bar') && (b === 'hairpin' || b === 'trestle')) out.push('a tall table is on a pedestal or legs');
       }
       if (def('frame')) {
@@ -801,8 +805,8 @@
         if (b === 'trestle' && !['wood', 'black-steel'].includes(s.frame)) out.push('a trestle is wood or black steel');
         if (b === 'bracket' && !['black-steel', 'chrome'].includes(s.frame)) out.push('a booth bracket is steel');
         if (b === 'legs' && s.frame === 'iron') out.push('cast iron makes pedestals');
-        if (s.height === 'low' && s.frame !== 'wood') out.push('a chabudai is wood');
-        if (b === 'legs' && s.height !== 'dining' && s.height !== 'low' && s.frame === 'wood') out.push('tall tables stand on metal legs');
+        if ((s.height === 'low' || s.height === 'coffee') && s.frame !== 'wood') out.push('a chabudai or a snack table is wood');
+        if (b === 'legs' && s.height !== 'dining' && s.height !== 'low' && s.height !== 'coffee' && s.frame === 'wood') out.push('tall tables stand on metal legs');
       }
       if (def('feet')) {
         if (/pedestal/.test(s.base) && s.base === 'pedestal-x' && s.feet !== 'levelers') out.push('an X foot ends in levelers');
@@ -815,6 +819,7 @@
         const wood = s.frame === 'wood' || s.top === 'wood';
         if (!wood && s.species !== 'oak') out.push('no wood, no species (oak as a placeholder)');
         if (s.height === 'low' && !['hinoki', 'walnut', 'cherry', 'maple', 'oak'].includes(s.species)) out.push('a chabudai is a fine wood');
+        if (s.height === 'coffee' && !['walnut', 'oak', 'cherry'].includes(s.species)) out.push('a snack table is a dark wood');
       }
       return out;
     },
@@ -828,12 +833,15 @@
       bar: { shape: ['round', 'square'], height: ['bar', 'counter'], top: ['wood', 'granite', 'laminate'], base: ['pedestal-x', 'pedestal-disc'] },
       izakaya: { shape: ['rectangle', 'square'], height: ['dining'], top: ['wood'], base: ['legs'], frame: ['wood'], species: ['hinoki', 'pine', 'maple', 'oak'] },
       chabudai: { shape: ['round', 'rectangle', 'square'], height: ['low'], top: ['wood'], base: ['legs'], frame: ['wood'], species: ['hinoki', 'walnut', 'cherry', 'oak'] },
+      snack: { shape: ['rectangle'], height: ['coffee'], top: ['wood', 'lacquer', 'glass'], edge: ['square', 'rounded'], base: ['legs'], frame: ['wood'], species: ['walnut', 'oak', 'cherry'] },
     },
     palette(s, r) {
       const st = SPECIES_STAIN[s.species] || ['natural'];
       const metal = s.frame === 'iron' ? 0x232426 : s.frame === 'chrome' ? 0xe8eaec : s.frame === 'black-steel' ? 0x2e2f31 : pick(METAL.powder, r);
+      // (a snack table is dark: black lacquer, or a dark stain under its glass)
+      const wood = STAIN[pick(st, r)], dark = s.top === 'lacquer' ? 0x141312 : s.height === 'coffee' ? STAIN[pick(['walnut', 'espresso', 'ebony'], r)] : wood;
       return {
-        wood: STAIN[pick(st, r)],
+        wood: dark,
         metal,
         top: s.top === 'laminate' ? pick(LAMINATE, r) : s.top === 'tablecloth' ? pick(CLOTH, r) : STONE[s.top] ? pick(STONE[s.top], r) : 0xffffff,
         glide: s.feet === 'felt' ? 0x5a5650 : 0x1e1e20,
@@ -841,7 +849,7 @@
     },
     details(s) {
       const b = s.base;
-      return ['top', s.edge === 't-mold' && 'edge.band', s.top === 'tablecloth' && 'cloth.skirt',
+      return ['top', s.edge === 't-mold' && 'edge.band', s.top === 'tablecloth' && 'cloth.skirt', s.top === 'glass' && 'glass',
         b === 'legs' && 'leg', b === 'legs' && s.frame === 'wood' && s.top !== 'tablecloth' && 'apron', b === 'legs' && 'glide',
         /pedestal/.test(b) && 'pedestal', /pedestal/.test(b) && 'spider', b === 'pedestal-x' && 'foot', b === 'pedestal-x' && 'leveler', b === 'pedestal-disc' && 'base',
         b === 'trestle' && 'trestle', b === 'trestle' && 'stretcher', b === 'trestle' && 'glide',
@@ -857,19 +865,25 @@
     const round = s.shape === 'round', R = W / 2;
     const ring = (r, n) => (hi ? r : r / Math.cos(Math.PI / n));
     const kWood = lin(s.colors.wood), kMetal = lin(s.colors.metal), kTop = lin(s.colors.top), kGlide = lin(s.colors.glide);
-    const frameMat = s.frame === 'wood' ? s.species : s.frame === 'chrome' ? 'chrome' : s.frame === 'powder' ? 'powder' : 'iron';
+    const frameMat = s.top === 'lacquer' ? 'gloss' : s.frame === 'wood' ? s.species : s.frame === 'chrome' ? 'chrome' : s.frame === 'powder' ? 'powder' : 'iron';
     const kFrame = s.frame === 'wood' ? kWood : kMetal;
-    const topMat = s.top === 'wood' ? s.species : s.top === 'laminate' ? 'gloss' : s.top === 'tablecloth' ? 'fabric' : s.top;
-    const kT = s.top === 'wood' ? kWood : kTop;
+    const topMat = s.top === 'wood' || s.top === 'glass' ? s.species : s.top === 'laminate' || s.top === 'lacquer' ? 'gloss' : s.top === 'tablecloth' ? 'fabric' : s.top;
+    const kT = s.top === 'wood' || s.top === 'glass' || s.top === 'lacquer' ? kWood : kTop;
     // ---- the top
     const er0 = s.edge === 'bullnose' ? t * 0.49 : s.edge === 'rounded' ? 0.008 : s.edge === 't-mold' ? 0.0015 : 0.003; // (L0's edge round)
     const cornerR = Math.max(s.shape === 'booth' ? 0.05 : s.height === 'low' ? 0.04 : 0.025, er0 + 0.015); // (the plan corner: at least 15 mm more than the edge round)
     const outline = round ? (hi ? circle(R, 40) : circle(ring(R, 12), 12).map(([x, y]) => [x * Math.cos(Math.PI / 12) - y * Math.sin(Math.PI / 12), x * Math.sin(Math.PI / 12) + y * Math.cos(Math.PI / 12)])) : // (L1: flats facing the axes, so its outline matches)
        (hi ? (q) => densify(q, 0.25) : (q) => q)(rrect(W / 2, D / 2, cornerR, hi ? 4 : 1)); // (L0's rounded edge in long thin faces: split the long sides)
     const er = hi ? er0 : 0;
-    const topFn = () => slab(m, XY([0, 0, 0]), outline, under, top, er, kT, { nE: s.edge === 'bullnose' ? 4 : s.edge === 'rounded' ? 2 : 1, nT: 1, inset: round ? 0 : cornerR - er });
-    if (s.top === 'wood') K.wood(m, [1, 0, 0], () => m.as('top', topMat, topFn));
+    const gT = s.top === 'glass' ? 0.008 : 0; // (a glass sheet laid on a wood top: the wood stops under it)
+    const topFn = () => slab(m, XY([0, 0, 0]), outline, under, top - gT, er, kT, { nE: s.edge === 'bullnose' ? 4 : s.edge === 'rounded' ? 2 : 1, nT: 1, inset: round ? 0 : cornerR - er });
+    if (s.top === 'wood' || s.top === 'glass') K.wood(m, [1, 0, 0], () => m.as('top', topMat, topFn));
     else m.as('top', topMat, topFn);
+    if (gT) {
+      // the glass: a sheet on the wood, in from its edge past the round, its corners following the top's
+      const gi = er + 0.006, gOut = hi ? densify(rrect(W / 2 - gi, D / 2 - gi, cornerR - gi, 4), 0.25) : rrect(W / 2 - gi, D / 2 - gi, cornerR - gi, 1);
+      m.as('glass', 'glass', () => slab(m, XY([0, 0, 0]), gOut, top - gT, top, hi ? 0.002 : 0, lin(0xc8dcd8), { nE: 1, nT: 1, inset: hi ? cornerR - gi - 0.002 : 0 }), { joint: true, sharp: true });
+    }
     if (s.edge === 't-mold' && hi) {
       // the T-mold: a chrome band round the laminate's edge, a little proud of it and of the faces
       m.as('edge.band', 'chrome', () => sweepPath(m, offsetIn(outline, -0.0008).map(([x, y]) => [x, y, under + t / 2]), rrect(t / 2 + 0.0008, 0.0022, 0, 0), lin(0xe8eaec), [0, 0, 1], { closed: true, smooth: false }), { joint: true });
@@ -886,7 +900,7 @@
     const legAt = [];
     if (s.base === 'legs') {
       const inset = s.top === 'tablecloth' ? 0.06 : 0.05;
-      const legR = s.height === 'low' ? 0.02 : metal ? 0.016 : 0.025;
+      const legR = s.height === 'low' ? 0.02 : s.height === 'coffee' ? 0.022 : metal ? 0.016 : 0.025;
       const pts = round ? [0, 1, 2, 3].map((i) => { const a = Math.PI / 4 + (i * Math.PI) / 2; return [Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62]; })
         : [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => [sx * (W / 2 - inset - legR), sy * (D / 2 - inset - legR)]);
       const glH = hi ? 0.008 : 0;
@@ -894,14 +908,14 @@
         const a = [x, y, glH], b = [x, y, under + 0.004];
         m.as('leg.' + i, frameMat, () => K.wood(m, [0, 0, 1], () => {
           if (metal) leg(m, a, b, legR, legR, kFrame, { n: hi ? 12 : 5, square: s.frame === 'black-steel', round: 0.2, nc: hi ? 1 : 0 });
-          else if (s.height === 'low') leg(m, a, b, legR, legR * 1.05, kFrame, { square: true, round: 0.2, nc: hi ? 1 : 0 });
+          else if (s.height === 'low' || s.height === 'coffee') leg(m, a, b, legR, legR * 1.05, kFrame, { square: true, round: 0.2, nc: hi ? 1 : 0 });
           else leg(m, a, b, legR * 0.7, legR, kFrame, { square: true, round: 0.2, nc: hi ? 1 : 0 });
         }), { joint: true });
         legAt.push([x, y]);
         glideAt(a, legR);
       });
       // the apron: rails under the top joining the legs (wood); a metal frame's is a tube ring
-      const ap = s.height === 'low' ? 0.045 : 0.08;
+      const ap = s.height === 'low' ? 0.045 : s.height === 'coffee' ? 0.06 : 0.08;
       const order = round ? [0, 1, 2, 3] : [0, 1, 3, 2]; // (round round the circle; square round the rectangle)
       // (none under a tablecloth: its skirt hides them)
       if (s.top !== 'tablecloth') order.forEach((i, n) => {
@@ -1002,7 +1016,7 @@
       clearance: { front: 0.45, back: s.shape === 'booth' ? 0 : 0.45, side: 0.45 },
       probes: [
         { name: 'top height', x: round ? R * 0.3 : W * 0.2, y: round ? 0 : D * 0.2, range: TOP_H[s.height] },
-        { name: 'top width', size: 'W', value: W, range: s.shape === 'booth' ? [0.6, 0.76] : s.shape === 'rectangle' ? [1.1, 1.8] : [0.6, 1.2] },
+        { name: 'top width', size: 'W', value: W, range: s.shape === 'booth' ? [0.6, 0.76] : s.shape === 'rectangle' ? (s.height === 'coffee' ? [0.9, 1.2] : [1.1, 1.8]) : [0.6, 1.2] },
       ],
     };
   }

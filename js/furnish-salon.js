@@ -209,12 +209,15 @@
     stack: { w: [0.66, 0.72], d: [0.7, 0.8], h: [1.85, 1.95] },
     folding: { w: [1.5, 2.4], d: [0.7, 0.8], h: [0.88, 0.92] },
     conveyor: { w: [2.4, 4.8], d: [0.8, 1.0], h: [2.0, 2.2] },
+    drycleaner: { w: [1.6, 2.2], d: [1.2, 1.6], h: [1.9, 2.2] },
+    cart: { w: [0.6, 0.95], d: [0.45, 0.65], h: (s) => (s.shelf === 'yes' ? [1.6, 1.85] : [0.85, 1.0]) },
+    bulkhead: { w: [1.4, 7.2], d: [2.2, 2.5], h: [1.4, 1.65] },
   };
   F.family({
     id: 'laundry', name: 'Laundry', kind: 'laundry',
-    budget: (s) => ({ l0: { front: 3500, top: 2600, dryer: 4000, stack: 6000, folding: 2400, conveyor: 4000 + Math.round(s.w * 2200) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150) }[s.kind] }),
+    budget: (s) => ({ l0: { front: 3500, top: 2600, dryer: 4000, stack: 6000, folding: 2400, conveyor: 4000 + Math.round(s.w * 2200), drycleaner: 9000, cart: 8000, bulkhead: 2000 + Math.round(s.w * 600) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150), drycleaner: 900, cart: 600, bulkhead: 400 + Math.round(s.w * 70) }[s.kind] }),
     slots: { kind: Object.keys(LK), coin: ['yes', 'no'], shelf: ['yes', 'no'] },
-    dims: { w: (s) => LK[s.kind].w, d: (s) => LK[s.kind].d, h: (s) => LK[s.kind].h },
+    dims: { w: (s) => LK[s.kind].w, d: (s) => LK[s.kind].d, h: (s) => (typeof LK[s.kind].h === 'function' ? LK[s.kind].h(s) : LK[s.kind].h) },
     rules(s) {
       const out = [];
       if (s.coin === 'yes' && s.kind !== undefined && !['front', 'top', 'dryer', 'stack'].includes(s.kind)) out.push('a coin box is on a machine');
@@ -223,12 +226,18 @@
     styles: {
       laundromat: { kind: ['front', 'top', 'dryer', 'stack', 'folding'], coin: ['yes'], shelf: ['yes', 'no'] },
       home: { kind: ['front', 'top', 'stack'], coin: ['no'] },
-      cleaners: { kind: ['conveyor', 'folding'], coin: ['no'], shelf: ['no', 'yes'] },
+      cleaners: { kind: ['conveyor', 'folding', 'drycleaner', 'cart'], coin: ['no'], shelf: ['no', 'yes'] },
+      // (the laundromat's floor kit: the laundromat style's coin boxes don't fit these)
+      island: { kind: ['bulkhead', 'cart'], coin: ['no'] },
     },
-    palette(s, r) { return { body: pick([0xf2f2ee, 0xe8e8e4, 0xc8ccd0, 0x9aa0a6], r), seed: Math.floor(r() * 1e9) }; },
+    // (accent and chase added after seed, so the older kinds' rolls are unchanged)
+    palette(s, r) { return { body: pick([0xf2f2ee, 0xe8e8e4, 0xc8ccd0, 0x9aa0a6], r), seed: Math.floor(r() * 1e9), accent: pick([0x2a5aa8, 0x2a7a6a, 0x8a2a2a, 0x3a3c40], r), canvas: pick([0xd8cfb8, 0x6a7a5a, 0x3a4a6a, 0xe8e4da], r), chase: pick([0xc8ccd0, 0xe8e4dc, 0xd8d0c0], r) }; },
     details(s) {
       const m = ['front', 'top', 'dryer', 'stack'].includes(s.kind);
       if (m) return ['cabinet', 'panel', s.kind !== 'top' && 'door', s.kind === 'top' && 'lid', s.kind !== 'top' && 'glass', 'knob', s.coin === 'yes' && 'coin'];
+      if (s.kind === 'drycleaner') return ['plinth', 'cabinet', 'door', 'door.glass', 'door.handle', 'door.hinge', 'panel', 'panel.screen', 'panel.stop', 'trap', 'vent', 'tank', 'tank.gauge', 'still', 'filter', 'pipe'];
+      if (s.kind === 'cart') return ['caster', 'caster.0.fork', 'frame', 'basket', s.shelf === 'yes' && 'rack', s.shelf === 'yes' && 'rack.hanger'];
+      if (s.kind === 'bulkhead') return ['plinth', 'nosing', 'chase', 'chase.cap', 'panel', 'panel.0.screw'];
       return s.kind === 'folding' ? ['top', 'leg', s.shelf === 'yes' && 'shelf'] : ['rail', 'post', 'garment', 'hook'];
     },
     build: (s, lod, m) => buildLaundry(s, lod, m),
@@ -240,7 +249,7 @@
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const sharp = { as: { sharp: true } };
     const kB = lin(s.colors.body), kDark = lin(0x1e1e20), kSteel = lin(0xd8dadc), kGlass = lin(0xd8e8e8);
-    const probes = [{ name: 'height', size: 'h', value: H, range: LK[s.kind].h }];
+    const probes = [{ name: 'height', size: 'h', value: H, range: typeof LK[s.kind].h === 'function' ? LK[s.kind].h(s) : LK[s.kind].h }];
     // a front-loading machine from z0 to z1: cabinet, panel band, round door with its glass, knobs
     function machine(tag, z0, z1, dryer) {
       const fr = yf + 0.02, ph = 0.14;
@@ -267,6 +276,9 @@
       case 'front': machine('', 0, H, false); break;
       case 'dryer': machine('', 0, H, true); break;
       case 'stack': { const zs = 0.96; machine('', 0, zs, false); machine('.up', zs, H, true); break; }
+      case 'drycleaner': return buildDrycleaner(s, hi, m, T, probes);
+      case 'cart': return buildCart(s, hi, m, T, probes);
+      case 'bulkhead': return buildBulkhead(s, hi, m, T, probes);
       case 'top': {
         // a top loader: cabinet, lid on top with its seam, the console at the back
         const fr = yf + 0.02, cz = H - 0.16;
@@ -330,5 +342,158 @@
       }
     }
     return { probes, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
+  }
+
+  // the dry-cleaning machine: an enclosed cabinet on a dark skid, the round loading door (bezel,
+  // window, hinge block, latch) low on its left, the control panel (screen, buttons, emergency
+  // stop) high on its right, the button trap below it, a louvered vent and an accent band; behind
+  // it on the skid the solvent tank (its sight gauges on the back), the still standing on the tank
+  // at the right, the filter canister at the left, and the pipes back into the cabinet
+  function buildDrycleaner(s, hi, m, T, probes) {
+    const N = (a, b) => (hi ? a : b), { box, lathe, rod, knob } = T, kDark = T.kDark;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kB = lin(s.colors.body), kS = lin(0xd0d4d6), kA = lin(s.colors.accent), sharp = { as: { sharp: true } };
+    const cd = D - 0.5, yk = yf + cd, zc = H - 0.16, zk = 0.8;
+    box('plinth', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.03, yb - 0.02, 0, 0.06, N(0.004, 0), kDark);
+    box('cabinet', 'powder', x0, x1, yf, yk, 0.06, zc, N(0.012, 0), kB);
+    box('cabinet.band', 'powder', x0 + 0.012, x1 - 0.012, yf - 0.003, yf, zc - 0.11, zc - 0.06, 0, kA, sharp);
+    box('vent', 'iron', x0 + 0.1, x0 + 0.7, yf - 0.004, yf, zc - 0.36, zc - 0.18, 0, kDark, sharp);
+    if (hi) for (let z = zc - 0.34; z < zc - 0.2; z += 0.035) box('vent.slat', 'powder', x0 + 0.11, x0 + 0.69, yf - 0.01, yf - 0.004, z, z + 0.012, 0, kB, sharp);
+    // the loading door
+    const dr = 0.34, dx = x0 + 0.58, dz = 0.92;
+    lathe('door', 'stainless', [dx, yf, dz], [0, -1, 0], [[0, dr], [0.03, dr - 0.006], [0.05, dr - 0.05], [0.056, dr * 0.72]], N(40, 12), kS);
+    lathe('door.glass', 'glass', [dx, yf - 0.054, dz], [0, -1, 0], [[0, dr * 0.73], [0.012, dr * 0.7], [0.02, dr * 0.6]], N(32, 10), lin(0xd8e8e8), { as: { solid: false } });
+    box('door.hinge', 'stainless', dx - dr - 0.06, dx - dr + 0.012, yf - 0.035, yf, dz - 0.1, dz + 0.1, N(0.006, 0), kS);
+    box('door.handle', 'stainless', dx + dr - 0.015, dx + dr + 0.04, yf - 0.06, yf - 0.03, dz - 0.05, dz + 0.05, N(0.006, 0), kS);
+    if (hi) box('door.handle.grip', 'rubber', dx + dr, dx + dr + 0.06, yf - 0.08, yf - 0.06, dz - 0.04, dz + 0.04, 0.006, kDark);
+    // the control panel, the emergency stop, the button trap
+    const px0 = x1 - 0.6, px1 = x1 - 0.08;
+    box('panel', 'plastic', px0, px1, yf - 0.03, yf, 1.1, 1.55, N(0.006, 0), lin(0x2a2c30));
+    box('panel.screen', 'screen', px0 + 0.06, px0 + 0.32, yf - 0.033, yf - 0.03, 1.3, 1.5, 0, lin(0x2a5a7a), sharp);
+    if (hi) for (let i = 0; i < 6; i++) knob('panel.button.' + i, px0 + 0.38 + (i % 2) * 0.05, yf - 0.03, 1.48 - Math.floor(i / 2) * 0.06, lin([0xe8e4da, 0x2a8a4a, 0xe8b81a][i % 3]), 0.012);
+    lathe('panel.stop', 'plastic', [px1 - 0.08, yf - 0.03, 1.2], [0, -1, 0], [[0, 0.022], [0.02, 0.022], [0.024, 0.034], [0.042, 0.03]], N(16, 6), lin(0xc82a2a));
+    lathe('trap', 'stainless', [x1 - 0.36, yf, 0.42], [0, -1, 0], [[0, 0.13], [0.03, 0.125], [0.04, 0.11]], N(28, 8), kS);
+    if (hi) box('trap.handle', 'iron', x1 - 0.44, x1 - 0.28, yf - 0.06, yf - 0.035, 0.41, 0.43, 0.004, kDark);
+    // behind: the tank, its sight gauges, the still, the filter and the pipes
+    box('tank', 'stainless', x0 + 0.05, x1 - 0.05, yk, yb - 0.03, 0.06, zk, N(0.008, 0), kS);
+    for (const [x, j] of [[x0 + 0.35, 0], [x0 + 0.55, 1]]) {
+      rod('tank.gauge.' + j, 'glass', [x, yb - 0.021, 0.16], [x, yb - 0.021, 0.68], 0.008, lin(0xc8e0d8), { n: N(10, 4) });
+      if (hi) for (const [z, q] of [[0.16, 0], [0.68, 1]]) lathe('tank.gauge.' + j + '.fit.' + q, 'brass', [x, yb - 0.032, z], [0, 1, 0], [[0, 0.014], [0.022, 0.014]], 10, lin(0xc9a14a));
+    }
+    const yS = (yk + yb) / 2, rS = Math.min(0.2, (yb - yk) / 2 - 0.03), xs = x1 - 0.32, hs = H - zk;
+    lathe('still', 'stainless', [xs, yS, zk], [0, 0, 1], [[0, rS], [hs - 0.12, rS], [hs - 0.04, rS * 0.75], [hs, rS * 0.35]], N(32, 10), kS);
+    if (hi) m.as('still.flange', 'stainless', () => K.revolve(m, [xs + 0.00003, yS + 0.00003, zk + 0.45], [0, 0, 1], [[0, rS + 0.012], [0.035, rS + 0.012], [0.035, rS - 0.004], [0, rS - 0.004], [0, rS + 0.012]], 32, kS, [false, false]), { joint: true });
+    const xF = x0 + 0.3, rF = Math.min(0.14, rS);
+    lathe('filter', 'powder', [xF, yS, zk], [0, 0, 1], [[0, rF], [0.62, rF], [0.7, rF * 0.7], [0.74, rF * 0.3]], N(24, 8), kA);
+    rod('pipe.0', 'stainless', [xs, yS - rS + 0.01, zc - 0.3], [xs, yk - 0.01, zc - 0.3], 0.03, kS, { n: N(12, 6) });
+    rod('pipe.1', 'stainless', [xF, yS - rF + 0.01, 1.3], [xF, yk - 0.01, 1.3], 0.025, kS, { n: N(12, 6) });
+    rod('pipe.2', 'stainless', [xF + rF - 0.01, yS, 1.0], [xs - rS + 0.01, yS, 1.0], 0.025, kS, { n: N(12, 6) });
+    return { probes, mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0.3 } };
+  }
+
+  // the laundry cart: a chrome frame on four casters, its basket either chrome wire (a grid floor,
+  // wires up the sides between the rims) or canvas hung in the frame; laundry in it, often; with a
+  // rack (shelf yes) two uprights from the end rims carry a hanging rail with empty wire hangers
+  function buildCart(s, hi, m, T, probes) {
+    const N = (a, b) => (hi ? a : b), { box, lathe, rod } = T, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kC = lin(0xd8dadc), kRub = T.kRub, rack = s.shelf === 'yes', canvas = R() < (s.style === 'cleaners' ? 0.6 : 0.3);
+    const zt = rack ? 0.88 : H, zf = 0.11, zb = 0.14, ax = [x0 + 0.02, x1 - 0.02], ay = [yf + 0.02, yb - 0.02];
+    // the casters and the frame (an outline of tube, two cross members over the casters)
+    const cy = [yf + 0.06, yb - 0.06];
+    let ci = 0;
+    for (const x of [x0 + 0.07, x1 - 0.07]) for (const y of cy) {
+      if (!hi) box('caster.' + ci, 'rubber', x - 0.035, x + 0.035, y - 0.035, y + 0.035, 0, zf + 0.002, 0, kRub, { as: { sharp: true } });
+      else {
+        lathe('caster.' + ci, 'rubber', [x, y, 0], [0, 0, 1], [[0, 0.03], [0.012, 0.038], [0.06, 0.038], [0.075, 0.03]], 12, kRub);
+        box('caster.' + ci + '.fork', 'chrome', x - 0.03, x + 0.03, y - 0.025, y + 0.025, 0.074, zf + 0.002, 0.004, kC);
+      }
+      ci++;
+    }
+    for (const y of cy) box('frame.cross.' + (y < 0 ? 0 : 1), 'chrome', ax[0], ax[1], y - 0.012, y + 0.012, zf, zf + 0.024, N(0.004, 0), kC);
+    for (const [y, j] of [[ay[0], 0], [ay[1], 1]]) rod('frame.side.' + j, 'chrome', [ax[0], y, zb], [ax[1], y, zb], 0.006, kC, { n: N(8, 4) });
+    for (const [x, j] of [[ax[0], 0], [ax[1], 1]]) rod('frame.end.' + j, 'chrome', [x, ay[0], zb], [x, ay[1], zb], 0.006, kC, { n: N(8, 4) });
+    let pi = 0;
+    for (const x of ax) for (const y of ay) rod('frame.post.' + pi++, 'chrome', [x, y, zf + 0.012], [x, y, zt - 0.012], 0.011, kC, { n: N(10, 6) });
+    const zr = zt - 0.012;
+    rod('frame.rim.0', 'chrome', [ax[0], ay[0], zr], [ax[1], ay[0], zr], 0.012, kC, { n: N(10, 6) });
+    rod('frame.rim.1', 'chrome', [ax[0], ay[1], zr], [ax[1], ay[1], zr], 0.012, kC, { n: N(10, 6) });
+    rod('frame.rim.2', 'chrome', [ax[0], ay[0], zr], [ax[0], ay[1], zr], 0.012, kC, { n: N(10, 6) });
+    rod('frame.rim.3', 'chrome', [ax[1], ay[0], zr], [ax[1], ay[1], zr], 0.012, kC, { n: N(10, 6) });
+    // the basket
+    let zFloor = zb + 0.006;
+    if (!hi) box('basket', canvas ? 'fabric' : 'chrome', ax[0], ax[1], ay[0], ay[1], zb, zr, 0, canvas ? lin(s.colors.canvas) : kC, { as: { sharp: true, solid: false } });
+    else if (canvas) {
+      T.openBox('basket', 'fabric', ax[0] + 0.012, ax[1] - 0.012, ay[0] + 0.012, ay[1] - 0.012, zb - 0.006, zr, lin(s.colors.canvas), { t: 0.006, floorT: 0.006, r: 0.002 });
+      zFloor = zb;
+    } else {
+      const wr = 0.0025, step = 0.06;
+      // the floor grid along x, then wires up all four sides, then a middle band
+      for (let y = ay[0] + 0.05, i = 0; y < ay[1] - 0.02; y += 0.05, i++) rod('basket.floor.' + i, 'chrome', [ax[0], y, zb + 0.0035], [ax[1], y, zb + 0.0035], wr, kC, { n: 6 });
+      let k = 0;
+      for (const y of ay) for (let x = ax[0] + step; x < ax[1] - 0.02; x += step) rod('basket.w.' + k++, 'chrome', [x, y, zb], [x, y, zr], wr, kC, { n: 6 });
+      for (const x of ax) for (let y = ay[0] + step; y < ay[1] - 0.02; y += step) rod('basket.w.' + k++, 'chrome', [x, y, zb], [x, y, zr], wr, kC, { n: 6 });
+      const zm = (zb + zr) / 2;
+      for (const [a, b, j] of [[[ax[0], ay[0], zm], [ax[1], ay[0], zm], 0], [[ax[0], ay[1], zm], [ax[1], ay[1], zm], 1], [[ax[0], ay[0], zm], [ax[0], ay[1], zm], 2], [[ax[1], ay[0], zm], [ax[1], ay[1], zm], 3]]) rod('basket.band.' + j, 'chrome', a, b, 0.004, kC, { n: 6 });
+      zFloor = zb + 0.006;
+    }
+    // laundry in it, often
+    if (hi && R() < 0.6) {
+      const COL = [0xe8e4da, 0x3a5a8a, 0xc83a2a, 0x6a8a5a, 0xd8b84a, 0x8a8a8e];
+      const lw = (ax[1] - ax[0]) * 0.8, ld = (ay[1] - ay[0]) * 0.75, lh = Math.min(0.22, (zr - zFloor) * 0.4);
+      box('load.0', 'fabric', -lw / 2, lw / 2, -ld / 2, ld / 2, zFloor, zFloor + lh, 0.04, lin(pick(COL, R)));
+      box('load.1', 'fabric', -lw * 0.35, lw * 0.15, -ld * 0.3, ld * 0.35, zFloor + lh, zFloor + lh + 0.1, 0.035, lin(pick(COL, R)));
+    }
+    // the rack: uprights off the end rims, the rail, empty hangers
+    if (rack) {
+      const zR = H - 0.012;
+      for (const [x, j] of [[ax[0], 0], [ax[1], 1]]) rod('rack.' + j, 'chrome', [x, 0, zr], [x, 0, zR], 0.012, kC, { n: N(10, 6) });
+      rod('rack.rail', 'chrome', [ax[0], 0, zR], [ax[1], 0, zR], 0.012, kC, { n: N(10, 6) });
+      if (hi) {
+        const nh = 3 + Math.floor(R() * 3), hw = Math.min(0.2, D / 2 - 0.03);
+        for (let i = 0; i < nh; i++) {
+          const x = ax[0] + 0.08 + ((ax[1] - ax[0] - 0.16) * (i + 0.5)) / nh, nm = 'rack.hanger.' + i, zs = H - 0.06, zbar = H - 0.15;
+          rod(nm, 'chrome', [x, 0, H - 0.003], [x, 0, zs], 0.0025, kC, { n: 6 });
+          rod(nm + '.l', 'chrome', [x, 0, zs], [x, -hw, zbar], 0.0025, kC, { n: 6 });
+          rod(nm + '.r', 'chrome', [x, 0, zs], [x, hw, zbar], 0.0025, kC, { n: 6 });
+          rod(nm + '.bar', 'chrome', [x, -hw, zbar], [x, hw, zbar], 0.0025, kC, { n: 6 });
+        }
+      }
+    }
+    probes[0] = { name: 'height', size: 'h', value: H, range: LK.cart.h(s) };
+    return { probes, mount: 'floor', clearance: { front: 0.4, back: 0.4, side: 0.2 } };
+  }
+
+  // the washer island's bulkhead: a plinth (tiled, a stainless nosing along its long top edges, or
+  // all stainless) the two rows of washers stand on, the chase down its middle between the rows
+  // with its cap, screwed access panels along the top of both long faces and on both ends
+  function buildBulkhead(s, hi, m, T, probes) {
+    const N = (a, b) => (hi ? a : b), { box, lathe } = T, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const ph = [0.2, 0.25, 0.3][Math.floor(R() * 3)], tile = R() < 0.55, cw = D - 1.6, kS = lin(0xd0d4d6);
+    const kT = tile ? lin(pick([0x8a4a3a, 0x9aa0a6, 0xe8e4dc, 0x3a3c40], R)) : kS, cMat = s.colors.chase === 0xc8ccd0 ? 'stainless' : 'powder', kCh = lin(s.colors.chase);
+    box('plinth', tile ? 'china' : 'stainless', x0, x1, yf, yb, 0, ph, N(0.006, 0), kT);
+    for (const [a, b, j] of [[yf - 0.004, yf, 0], [yb, yb + 0.004, 1]]) box('nosing.' + j, 'stainless', x0 + 0.004, x1 - 0.004, a, b, ph - 0.04, ph - 0.001, 0, kS, { as: { sharp: true } });
+    box('chase', cMat, x0, x1, -cw / 2, cw / 2, ph, H - 0.02, N(0.006, 0), kCh);
+    box('chase.cap', 'stainless', x0, x1, -cw / 2 - 0.012, cw / 2 + 0.012, H - 0.02, H, N(0.004, 0), kS);
+    // the access panels: along both long faces above the washers, and on the ends
+    const n = Math.max(1, Math.round(W / 1.2)), pw = W / n, kPn = kCh.map((v) => v * 0.93), sharp = { as: { sharp: true } };
+    const screw = (nm, p, dir) => lathe(nm, 'stainless', p, dir, [[0, 0.007], [0.004, 0.0055]], 8, kS);
+    let k = 0;
+    for (const [y0, y1, dir] of [[-cw / 2 - 0.004, -cw / 2, -1], [cw / 2, cw / 2 + 0.004, 1]]) for (let i = 0; i < n; i++, k++) {
+      const a = x0 + i * pw + 0.02, b = x0 + (i + 1) * pw - 0.02, za = H - 0.27, zb = H - 0.05, nm = 'panel.' + k;
+      box(nm, cMat, a, b, y0, y1, za, zb, 0, kPn, sharp);
+      if (hi) { let q = 0; for (const x of [a + 0.03, b - 0.03]) for (const z of [za + 0.03, zb - 0.03]) screw(nm + '.screw.' + q++, [x, dir < 0 ? y0 : y1, z], [0, dir, 0]); }
+    }
+    for (const [x0e, x1e, dir] of [[x0 - 0.004, x0, -1], [x1, x1 + 0.004, 1]]) {
+      const ya = -cw / 2 + 0.04, yb2 = cw / 2 - 0.04, za = ph + 0.06, zb = H - 0.08, nm = 'panel.' + k++;
+      box(nm, cMat, x0e, x1e, ya, yb2, za, zb, 0, kPn, sharp);
+      if (hi) { let q = 0; for (const y of [ya + 0.03, yb2 - 0.03]) for (const z of [za + 0.03, zb - 0.03]) screw(nm + '.screw.' + q++, [dir < 0 ? x0e : x1e, y, z], [dir, 0, 0]); }
+    }
+    probes.push({ name: 'deck', x: 0, y: yf + 0.3, range: [0.2, 0.3] });
+    return {
+      probes, mount: 'floor', clearance: { front: 1.5, back: 1.5, side: 0.3 },
+      surfaces: [{ rect: [x0 + 0.03, yf + 0.03, x1 - 0.03, -cw / 2 - 0.03], z: ph }, { rect: [x0 + 0.03, cw / 2 + 0.03, x1 - 0.03, yb - 0.03], z: ph }],
+    };
   }
 })();
