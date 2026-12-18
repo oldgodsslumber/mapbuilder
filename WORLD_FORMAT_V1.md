@@ -488,6 +488,10 @@ rooms ready-made.
                                // auto: glass that opens by itself as someone comes up; kind (revision 4):
                                // front | back | kitchen | staff | restroom; at (revision 4): the door's
                                // middle (x, y) in the room's frame; swing: 1 opens into the room behind
+                               // (+y), -1 toward the front. An inner door is one leaf hinged at its low-x
+                               // end (x - width/2, at[1]), the leaf lying along +x when shut, opening
+                               // 90 degrees about up. Readers that don't know a door's wall (older
+                               // readers meeting "inner") skip that door.
   "windows": [ { "wall": "front", "from": 0.4, "to": 2.6, "sill": 0.5, "head": 2.4 } ],
   "transom": { "bottom": 2.25, "top": 2.9 },   // glass over the front door, or null
   "wallColor": "#efe6d0", "floorMaterial": "floor.checker.1",  // a catalog material, or null

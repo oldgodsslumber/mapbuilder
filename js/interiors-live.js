@@ -80,29 +80,50 @@
   }
 
   // ---- building one ------------------------------------------------------------------------------
-  // The materials' maps, painted in a worker first (a big one takes the main thread half a second);
-  // without workers (a page opened from a file) they are painted as the pieces are built.
+  // The pieces built and the materials' maps painted in a worker first (a big shelf takes the main
+  // thread 70 ms to build, a big map half a second); without workers (a page opened from a file) the
+  // pieces are built here, a frame's share at a time, and the maps painted as they are used.
   let worker = null, noWorker = false;
   const waiting = new Map();
-  async function paintMaterials(plan) {
-    const FM = MB.furnishMaterials, F = MB.furnish, ids = new Set();
+  const startWorker = () => {
+    if (worker || noWorker) return !!worker;
+    try {
+      worker = new Worker('js/furnish-worker.js?v=403');
+      worker.onmessage = (e) => {
+        const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
+        if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
+        const r = waiting.get(key);
+        waiting.delete(key);
+        if (r) r(d.error ? null : d);
+      };
+      worker.onerror = () => { noWorker = true; worker = null; for (const r of waiting.values()) r(null); waiting.clear(); };
+      return true;
+    } catch (e) { noWorker = true; return false; }
+  };
+  const ask = (key, msg) => new Promise((res) => { waiting.set(key, res); worker.postMessage(msg); });
+  // each spec's L0 build, by its JSON (F.grouped's from the worker, else F.build's), for the room's
+  // meshes; the materials they use painted
+  async function prepare(plan) {
+    const FM = MB.furnishMaterials, F = MB.furnish, ids = new Set(), built = new Map();
     if (plan.floorMat) ids.add(plan.floorMat);
     for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
+    const keys = [...new Set(plan.pieces.map((p) => JSON.stringify(p.spec)))];
+    if (startWorker()) {
+      const got = await Promise.all(keys.map((k) => ask('b:' + k, { build: k, lod: 0 })));
+      keys.forEach((k, i) => { if (got[i]) { built.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
+    }
+    // (what the worker could not build, built here)
     let t0 = performance.now();
-    for (const k of new Set(plan.pieces.map((p) => JSON.stringify(p.spec)))) {
-      for (const id of F.build(JSON.parse(k), 0).mesh.mats) ids.add(id);
+    for (const k of keys) {
+      if (built.has(k)) continue;
+      const b = F.build(JSON.parse(k), 0);
+      built.set(k, b);
+      for (const id of b.mesh.mats) ids.add(id);
       if (performance.now() - t0 > BUDGET) { await nextFrame(); t0 = performance.now(); }
     }
     const need = [...ids].filter((id) => FM.lib[id] && !FM.has(id));
-    if (!need.length || noWorker) return;
-    if (!worker) {
-      try {
-        worker = new Worker('js/furnish-worker.js?v=403');
-        worker.onmessage = (e) => { const d = e.data; if (!d.error) FM.prime(d.id, d); const r = waiting.get(d.id); waiting.delete(d.id); if (r) r(); };
-        worker.onerror = () => { noWorker = true; for (const r of waiting.values()) r(); waiting.clear(); };
-      } catch (e) { noWorker = true; return; }
-    }
-    await Promise.all(need.map((id) => new Promise((res) => { waiting.set(id, res); worker.postMessage({ id }); })));
+    if (need.length && startWorker()) await Promise.all(need.map((id) => ask(id, { id })));
+    return built;
   }
   // (a frame's share of the building, ms)
   const BUDGET = 8;
@@ -117,12 +138,12 @@
     if (!at) return null;
     const T = [performance.now()];
     const plan = I.plan(at.room);
-    await paintMaterials(plan);
+    const built = await prepare(plan);
     // (the pieces' reflections: made once, in a frame of its own)
     if (!IL.envDone) { MB.furnish.envMap(host.THREE, host.renderer); IL.envDone = true; await nextFrame(); }
     if (MB.walk.state !== 'walking') return null;
     T.push(performance.now());
-    const it = I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false });
+    const it = I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built });
     let r, t0 = performance.now(), work = 0, longest = 0;
     const slow = [];
     for (;;) {
@@ -143,7 +164,8 @@
     grp.position.set(fr.o[0], fr.z, -fr.o[1]);
     grp.rotation.y = Math.atan2(fr.u[1], fr.u[0]);
     grp.name = 'interior:' + b.id;
-    grp.traverse((o) => { if (o.isMesh) o.userData.interior = true; });
+    // (under the roof: the sun's shadow map need not draw the room's pieces)
+    grp.traverse((o) => { if (o.isMesh) { o.userData.interior = true; o.castShadow = false; } });
     host.scene.add(grp);
     lightRoom(plan, at.frame);
     T.push(performance.now());
@@ -158,7 +180,7 @@
   }
   // the walker's collision: the room's own, the city's wall carved at the front door
   function solids(room) {
-    const I = MB.interiors, fr = room.at.frame, t = I.solids(room.plan, room.open), out = new Float32Array(t.length);
+    const I = MB.interiors, fr = room.at.frame, t = I.solids(room.plan, room.open, { leaves: true }), out = new Float32Array(t.length);
     for (let i = 0; i < t.length; i += 3) {
       const p = I.toMap(fr, t[i], t[i + 1], t[i + 2]);
       out[i] = p[0]; out[i + 1] = p[1]; out[i + 2] = p[2];
@@ -229,6 +251,16 @@
       if (open !== cur.open[i]) { cur.open[i] = open; changed = true; }
     });
     if (changed) solids(cur);
+    // a back room's pieces drawn only while one of its doors is open or you are in it
+    const zones = cur.grp.userData.zones || {};
+    if (Object.keys(zones).length) {
+      const fr = cur.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
+      for (const zi in zones) {
+        const Z = cur.plan.rooms[zi].rect, inside = rx > Z[0] - 0.3 && rx < Z[2] + 0.3 && ry > Z[1] - 0.3 && ry < Z[3] + 0.3;
+        const vis = inside || recs.some((rec) => rec.zone === +zi && rec.t > 0.001);
+        if (zones[zi].visible !== vis) zones[zi].visible = vis;
+      }
+    }
     raf = requestAnimationFrame(animate);
   }
 

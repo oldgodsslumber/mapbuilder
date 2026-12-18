@@ -11,8 +11,8 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
-  const WALL = { as: { wall: true } };
+  const pick = F.pick;
+  const WALL = F.WALL;
 
   // ---- neon shapes: strokes in a unit box [-1, 1]^2 (x across, z up); closed or open
   const arc = (cx, cz, rx, rz, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + rx * Math.cos(a), cz + rz * Math.sin(a)]; });

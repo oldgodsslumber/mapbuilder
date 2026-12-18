@@ -10,7 +10,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
   const kSteel = lin(0xd8dadc), kDark = lin(0x1a1a1c), kGlass = lin(0xd8e8ec);
   const sharp = { as: { sharp: true } }, pane = { as: { sharp: true, solid: false } };
   const dome = (r) => [[0, r * 0.3], [r * 0.25, r * 0.85], [r * 0.6, r], [r * 1.2, r * 0.8], [r * 1.5, r * 0.25]];

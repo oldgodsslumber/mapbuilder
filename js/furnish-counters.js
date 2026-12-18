@@ -12,7 +12,7 @@
   const STAIN = F.STAIN;
   const SPECIES_STAIN = { oak: ['natural', 'honey', 'whiteoak', 'espresso'], walnut: ['walnut'], maple: ['maple'], cherry: ['cherry'], pine: ['natural'], beech: ['natural', 'espresso'], hinoki: ['hinoki'] };
   const LAMINATE = [0xb8282a, 0x2a8a88, 0xe8dcc0, 0x1e1e20, 0x6a8ab0, 0xd0d2d0, 0x3a6a3a, 0x8a6a4a];
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
 
   F.family({
     id: 'counter', name: 'Counters', kind: 'counter',

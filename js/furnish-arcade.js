@@ -9,7 +9,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin, add, sub, scl, unit, cross } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
 
   const AK = {
     upright: { w: [0.62, 0.7], d: [0.78, 0.9], h: [1.78, 1.9] },
@@ -62,7 +62,7 @@
     const probes = [{ name: 'height', size: 'h', value: H, range: AK[s.kind].h }];
     const two = s.players === 'two';
     // a prism: a convex outline in the y-z plane (counter-clockwise) extruded across x from xa to xb
-    const prismX = (name, mat, outline, xa, xb, r, k, o = {}) => m.as(name, mat, () => F.slab(m, { o: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, hi ? F.densify(outline, 0.25) : outline, xa, xb, hi ? r : 0, k, { nE: hi ? 2 : 1, nT: 1 }), Object.assign({ joint: true }, o.as || {}));
+    const prismX = (name, mat, outline, xa, xb, r, k, o = {}) => T.prism(name, mat, outline, xa, xb, r, k, { axis: 'x', as: o.as });
     // a joystick and buttons for one player at (cx, cy) on a deck whose top is z
     const controls = (tag, cx, cy, z) => {
       rod('stick' + tag, 'chrome', [cx, cy, z - 0.01], [cx, cy, z + 0.07], 0.005, kSteel, { n: N(8, 4) });

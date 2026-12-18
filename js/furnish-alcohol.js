@@ -10,7 +10,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin, revolve } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
 
   // ---- the bottles. prof: [z / h, r / R] from the foot to the lip; sh: shoulder (where the body ends,
   // a fraction of h); n: sides (4 square, 6 gin's hexagon); glass, liquid, cap kinds; lab: the label's

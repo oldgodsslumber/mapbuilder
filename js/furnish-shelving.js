@@ -19,7 +19,7 @@
   const WINE = [0x1e3a1e, 0x4a2a10, 0xd8e0d0, 0x2a2a2a, 0x6a3a10];
   const SPINE = [0x8a2020, 0x1e3a6a, 0x2a5a3a, 0xe8e0c8, 0x1e1e20, 0xc89a30, 0x6a4a8a, 0xd06030, 0x4a6a8a];
   const GONDOLA = ['wall', 'island', 'endcap'];
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
   const nBays = (s) => (['endcap', 'platform'].includes(s.kind) ? 1 : Math.max(1, Math.min(4, Math.floor(s.bays))));
   const faceBays = (s) => nBays(s) * (s.kind === 'island' ? 2 : 1);
   // stocked levels: a gondola's deck and shelves on every face of every bay, a display's tiers

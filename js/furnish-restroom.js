@@ -10,9 +10,9 @@
   const MB = G.MB;
   const F = MB.furnish;
   const { lin } = MB.meshkit;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
-  const SHARP = { as: { sharp: true } };
-  const WALL = { as: { wall: true } };
+  const pick = F.pick;
+  const SHARP = F.SHARP;
+  const WALL = F.WALL;
 
   const RR = {
     toilet: { w: [0.36, 0.5], d: [0.68, 0.76], h: (s) => (s.flush === 'valve' ? [1.0, 1.1] : [0.74, 0.8]) },
@@ -27,7 +27,7 @@
   };
   const rng = (k, s) => (typeof RR[s.kind][k] === 'function' ? RR[s.kind][k](s) : RR[s.kind][k]);
   const CHINA = { white: 0xf4f4f0, almond: 0xe8dcc4 };
-  const METALS = { chrome: [0xd8dadc, 'chrome'], stainless: [0xc8ccd0, 'stainless'], black: [0x2a2c30, 'powder'] };
+  const METALS = { chrome: [F.CHROME, 'chrome'], stainless: [F.STEEL, 'stainless'], black: [0x2a2c30, 'powder'] };
   const PANEL = [0xd8d4c8, 0x8a8e92, 0x3a5a8a, 0x8a2a2a, 0xe8e4d8, 0x5a6a5a, 0x2a2c30];
 
   F.family({
@@ -83,9 +83,14 @@
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const T = F.kitTools(m, hi), { box, lathe, rod, corners } = T;
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
-    const kC = lin(s.colors.china), kM = lin(s.colors.metal), mM = METALS[s.metal][1], kDark = lin(0x1e1e20), kWhite = lin(0xf0f0ec);
+    const kC = lin(s.colors.china), kM = lin(s.colors.metal), mM = METALS[s.metal][1], { kDark } = T, kWhite = lin(0xf0f0ec);
     // an upright prism: a convex outline in x, y (counter-clockwise) from z0 to z1, edges rounded r
-    const prism = (name, mat, outline, z0, z1, r, k, as = {}) => m.as(name, mat, () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, hi ? F.densify(outline, 0.08) : outline, z0, z1, hi ? r : 0, k, { nE: hi ? 3 : 1, nT: 1 }), Object.assign({ joint: true }, as));
+    // a flush valve's head: its body across x at (y, z), r round, its handle reaching to x = -reach
+    const valveHead = (y, z, r, rh, reach) => {
+      lathe('valve.body', mM, [-0.06, y, z], [1, 0, 0], [[0, r], [0.12, r]], N(14, 6), kM);
+      rod('valve.handle', mM, [-0.06, y, z], [-reach, y - 0.03, z], rh, kM, { n: N(8, 4) });
+    };
+    const prism = (name, mat, outline, z0, z1, r, k, as = {}) => T.prism(name, mat, outline, z0, z1, r, k, { step: 0.08, nE: 3, as });
     // an ellipse (cx, cy, rx, ry), or the half of it toward -y (back on the line y = cy)
     const ell = (cx, cy, rx, ry, n = N(36, 8)) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
     const half = (cx, cy, rx, ry, n = N(16, 6)) => { const p = Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI + (i / n) * Math.PI; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; }); return p; };
@@ -127,8 +132,7 @@
           // the flushometer: spud into the bowl's back, the valve body, the handle, the supply up to H
           const vy = yb - 0.07, vz = H - 0.26;
           rod('valve', mM, [0, vy, seat - 0.06], [0, vy, vz + 0.004], 0.016, kM, { n: N(12, 6) });
-          lathe('valve.body', mM, [-0.06, vy, vz + 0.03], [1, 0, 0], [[0, 0.03], [0.12, 0.03]], N(14, 6), kM);
-          rod('valve.handle', mM, [-0.06, vy, vz + 0.03], [-0.15, vy - 0.03, vz + 0.03], 0.008, kM, { n: N(8, 4) });
+          valveHead(vy, vz + 0.03, 0.03, 0.008, 0.15);
           rod('valve.supply', mM, [0.05, vy, vz + 0.055], [0.05, vy, H - 0.02], 0.014, kM, { n: N(10, 6) });
           box('valve.flange', mM, 0.01, 0.09, yb - 0.01, yb, H - 0.08, H, N(0.003, 0), kM, WALL);
           rod('valve.arm', mM, [0.05, vy, H - 0.04], [0.05, yb - 0.008, H - 0.04], 0.012, kM, { n: N(10, 6) });
@@ -147,8 +151,7 @@
         lathe('drain', 'iron', [0, yb - D * 0.45, rim - 0.003], [0, 0, 1], [[0, 0.04], [0.006, 0.04]], N(16, 6), lin(0x8a8e92));
         const vz = zt + 0.12;
         rod('valve', mM, [0, yb - 0.06, zt - 0.03], [0, yb - 0.06, vz - 0.024], 0.014, kM, { n: N(12, 6) });
-        lathe('valve.body', mM, [-0.06, yb - 0.06, vz], [1, 0, 0], [[0, 0.028], [0.12, 0.028]], N(14, 6), kM);
-        rod('valve.handle', mM, [-0.06, yb - 0.06, vz], [-0.14, yb - 0.09, vz], 0.007, kM, { n: N(8, 4) });
+        valveHead(yb - 0.06, vz, 0.028, 0.007, 0.14);
         rod('valve.arm', mM, [0.05, yb - 0.036, vz], [0.05, yb - 0.004, vz], 0.013, kM, { n: N(10, 6), as: { wall: true } });
         probes.push({ name: 'rim height', size: 'h', value: rim, range: [0.43, 0.61] });
         meta = { wall: true, mount: 'wall', clearance: { front: 0.75, back: 0, side: 0.15 } };
@@ -213,7 +216,7 @@
       }
       case 'dispensers': {
         // the towel dispenser (or the hand dryer) at the +x end, the soap at the -x end
-        const kBody = lin(s.metal === 'black' ? 0x2a2c30 : 0xd8dadc), bm = s.metal === 'black' ? 'powder' : 'stainless';
+        const kBody = lin(s.metal === 'black' ? 0x2a2c30 : F.STEEL), bm = s.metal === 'black' ? 'powder' : 'stainless';
         if (s.dry === 'dryer') {
           const dx = x1 - 0.14, z0 = 1.02;
           box('dryer', bm, dx - 0.13, dx + 0.13, yb - Math.min(D, 0.17), yb, z0, z0 + 0.26, N(0.04, 0), kBody, WALL);

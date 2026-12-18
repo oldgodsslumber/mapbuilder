@@ -99,6 +99,14 @@
   const COVER = { vinyl: [0xa81e22, 0x2a9a96, 0x1c1c1e, 0xe6dcc4, 0x2f6a3c, 0x5e1e1c, 0x9ad0b8, 0xe0b02a, 0x7a2a5a], fabric: [0x6a6c70, 0x2a3550, 0xb88a30, 0x8a3e26, 0x5a6034, 0x4a2e3c], leather: [0x9a6236, 0x5a3622, 0x1e1a18, 0x6e2a20] };
   F.STAIN = STAIN; F.METAL = METAL; F.COVER = COVER;
   const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  // (shared with the catalog's files: a seeded pick, and the box options for a sharp-edged part and
+  // a part that hangs on the wall)
+  F.pick = pick;
+  F.SHARP = { as: { sharp: true } };
+  F.WALL = { as: { wall: true } };
+  // (the catalog's two bright metals: brushed stainless, and chrome)
+  F.STEEL = 0xd0d4d6;
+  F.CHROME = 0xd8dadc;
 
   // ---- shapes for furniture ---------------------------------------------------------------------
   // A slab: an outline (convex, counter-clockwise, [[u, v], ...] in the frame's u, v) thick from w0 to
@@ -317,9 +325,11 @@
     matCache.set(id, mat);
     return mat;
   };
-  // A built spec as a THREE.Mesh: one geometry, a group per material.
-  F.three = (THREE, spec, lod = 0, renderer = null) => {
-    const { mesh: m, meta } = F.build(spec, lod);
+  // A built spec's triangles grouped by material, as plain arrays (no three.js: the interiors' worker
+  // makes these off the main thread): {pos, nrm, col, uv, groups: [[first, count, material]], meta,
+  // tris}. built: F.build's result when the caller has it already.
+  F.grouped = (spec, lod = 0, built = null) => {
+    const { mesh: m, meta } = built || F.build(spec, lod);
     const n = m.count, order = [...new Set(m.mats)];
     const pos = new Float32Array(n * 9), nrm = new Float32Array(n * 9), col = new Float32Array(n * 9), uv = new Float32Array(n * 6);
     let o = 0;
@@ -336,15 +346,21 @@
       }
       groups.push([start, o - start, id]);
     }
+    return { pos, nrm, col, uv, groups, meta, tris: n };
+  };
+  // A built spec as a THREE.Mesh: one geometry, a group per material. built: F.build's result, or
+  // F.grouped's (from the worker), when the caller has it already.
+  F.three = (THREE, spec, lod = 0, renderer = null, built = null) => {
+    const G = built && built.groups ? built : F.grouped(spec, lod, built);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    groups.forEach(([s, c], i) => g.addGroup(s * 3, c * 3, i));
-    const mesh = new THREE.Mesh(g, groups.map(([, , id]) => F.material(THREE, id, renderer)));
+    g.setAttribute('position', new THREE.BufferAttribute(G.pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(G.nrm, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(G.col, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(G.uv, 2));
+    G.groups.forEach(([s, c], i) => g.addGroup(s * 3, c * 3, i));
+    const mesh = new THREE.Mesh(g, G.groups.map(([, , id]) => F.material(THREE, id, renderer)));
     mesh.castShadow = mesh.receiveShadow = true;
-    mesh.userData = { spec, meta, tris: n };
+    mesh.userData = { spec, meta: G.meta, tris: G.tris };
     return mesh;
   };
 

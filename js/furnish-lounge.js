@@ -9,7 +9,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin, add, sub, scl, unit, cross } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
 
   const LK = {
     sofa: { w: [1.8, 2.4], d: [0.85, 1.0], h: [0.75, 0.9], sh: [0.42, 0.46] },

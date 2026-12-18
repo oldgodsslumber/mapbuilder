@@ -10,7 +10,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin, add, sub, scl, unit } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
   const GLOW = [0xff4a6a, 0x4ad8ff, 0xffd84a, 0x7aff5a, 0xd86aff, 0xff9a3a];
   const FELT = [0x1e6a3a, 0x1e4a8a, 0x8a1e2a, 0x3a2a5a];
   const kSteel = lin(0xd8dadc), kDark = lin(0x1a1a1c), kBlack = lin(0x0e0e10), kGlass = lin(0xd8e8ec), kScreen = lin(0x1a2a3a);

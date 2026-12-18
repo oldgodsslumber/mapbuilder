@@ -8,9 +8,9 @@
   const MB = G.MB;
   const F = MB.furnish;
   const { lin } = MB.meshkit;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
-  const SHARP = { as: { sharp: true } };
-  const WALL = { as: { wall: true } };
+  const pick = F.pick;
+  const SHARP = F.SHARP;
+  const WALL = F.WALL;
 
   const KK = {
     worktable: { w: [0.76, 2.44], d: [0.61, 0.91], h: [0.86, 0.91] },
@@ -61,7 +61,7 @@
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const T = F.kitTools(m, hi), { box, lathe, rod, corners, knob } = T, R = F.rng(s.colors.seed | 0);
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
-    const kS = lin(0xd0d4d6), kSd = lin(0xb8bcc0), kDark = lin(0x1e1e20), kRub = lin(0x1a1a1a), kWhite = lin(0xf0f0ec);
+    const kS = lin(F.STEEL), kSd = lin(0xb8bcc0), { kDark } = T, kWhite = lin(0xf0f0ec);
     const probes = [];
     // round legs on bullet feet, from the floor to z, at the given (x, y) points
     const legs = (pts, z, r = 0.019) => pts.forEach(([x, y], i) => {
@@ -74,14 +74,7 @@
       return out;
     };
     // an open stainless tub (a sink bowl): floor and four walls, x a..b, y c..d, z e..f
-    const tub = (name, a, b, c, d, e, f, t = 0.004) => {
-      if (!hi) { box(name, 'stainless', a, b, c, d, e, f, 0, kSd, SHARP); return; }
-      box(name, 'stainless', a + 0.001, b - 0.001, c + 0.001, d - 0.001, e, e + t, 0, kSd, SHARP);
-      box(name, 'stainless', a, b, c, c + t, e, f, 0, kSd, SHARP);
-      box(name, 'stainless', a, b, d - t, d, e, f, 0, kSd, SHARP);
-      box(name, 'stainless', a + 0.0005, a + t, c + t, d - t, e + 0.0005, f - 0.001, 0, kSd, SHARP);
-      box(name, 'stainless', b - t, b - 0.0005, c + t, d - t, e + 0.0005, f - 0.001, 0, kSd, SHARP);
-    };
+    const tub = (name, a, b, c, d, e, f, t = 0.004) => T.openBox(name, 'stainless', a, b, c, d, e, f, kSd, { t });
     // a gooseneck faucet standing at (x, y, z): the body, the neck arching forward, two wrist levers
     const goose = (name, x, y, z, reach) => {
       lathe(name, 'chrome', [x, y, z], [0, 0, 1], [[0, 0.025], [0.06, 0.02], [0.08, 0.016]], N(12, 6), kS);
@@ -160,8 +153,7 @@
         for (let i = 0; i < nO; i++) {
           const a = x0 + i * ow + 0.02, b = a + ow - 0.04;
           box('door.' + i, 'stainless', a, b, yf + 0.035, yf + 0.06, zl + 0.08, zt - 0.17, N(0.004, 0), kSd);
-          rod('door.' + i + '.handle', 'chrome', [a + 0.06, yf - 0.02, zt - 0.22], [b - 0.06, yf - 0.02, zt - 0.22], 0.012, kS, { n: N(10, 4) });
-          for (const x of [a + 0.06, b - 0.06]) rod('door.' + i + '.handle.post', 'chrome', [x, yf - 0.02, zt - 0.22], [x, yf + 0.037, zt - 0.22], 0.009, kS, { n: N(8, 4) });
+          T.barPull('door.' + i + '.handle', [a + 0.06, yf - 0.02, zt - 0.22], [b - 0.06, yf - 0.02, zt - 0.22], [0, 0.057, 0], 0.012, 0.009, kS);
           box('door.' + i + '.kick', 'stainless', a, b, yf + 0.05, yf + 0.06, zl, zl + 0.08, N(0.003, 0), kSd);
         }
         // the manifold rail with a knob per burner, and the oven knobs
@@ -201,8 +193,7 @@
         for (let i = 0; i < nd; i++) for (const [c, d] of rows) {
           const a = x0 + i * dw + 0.008, b = a + dw - 0.016, hx = i % 2 ? a + 0.05 : b - 0.05, hz = half ? (c + d) / 2 : 1.1;
           box('door.' + id, 'stainless', a, b, yf, yf + 0.04, c, d, N(0.004, 0), kS);
-          rod('door.' + id + '.handle', 'chrome', [hx, yf - 0.035, hz - 0.15], [hx, yf - 0.035, hz + 0.15], 0.012, kS, { n: N(10, 4) });
-          for (const z of [hz - 0.15, hz + 0.15]) rod('door.' + id + '.handle.post', 'chrome', [hx, yf - 0.035, z], [hx, yf + 0.002, z], 0.009, kS, { n: N(8, 4) });
+          T.barPull('door.' + id + '.handle', [hx, yf - 0.035, hz - 0.15], [hx, yf - 0.035, hz + 0.15], [0, 0.037, 0], 0.012, 0.009, kS);
           const hgx = i % 2 ? b - 0.02 : a + 0.02;
           for (const z of [c + 0.06, d - 0.1]) box('door.' + id + '.hinge', 'chrome', hgx - 0.015, hgx + 0.015, yf - 0.01, yf + 0.005, z, z + 0.05, N(0.003, 0), kS);
           id++;
@@ -219,8 +210,7 @@
         for (let i = 0; i < nd; i++) {
           const a = x0 + i * dw + 0.008, b = a + dw - 0.016;
           box('door.' + i, 'stainless', a, b, yf + 0.005, yf + 0.04, zl + 0.03, zb - 0.06, N(0.004, 0), kS);
-          rod('door.' + i + '.handle', 'chrome', [a + 0.06, yf - 0.025, zb - 0.1], [b - 0.06, yf - 0.025, zb - 0.1], 0.011, kS, { n: N(10, 4) });
-          for (const x of [a + 0.06, b - 0.06]) rod('door.' + i + '.handle.post', 'chrome', [x, yf - 0.025, zb - 0.1], [x, yf + 0.007, zb - 0.1], 0.008, kS, { n: N(8, 4) });
+          T.barPull('door.' + i + '.handle', [a + 0.06, yf - 0.025, zb - 0.1], [b - 0.06, yf - 0.025, zb - 0.1], [0, 0.032, 0], 0.011, 0.008, kS);
         }
         box('board', 'plastic', x0 + 0.01, x1 - 0.01, yf + 0.02, ry0, zb, zb + 0.013, N(0.003, 0), kWhite);
         box('rail', 'stainless', x0, x1, ry0, yb, zb, H - 0.06, N(0.004, 0), kS);
@@ -234,7 +224,7 @@
           // the lid swung up and back against its stop
           T.tslab('lid', 'stainless', x0 + 0.004, x1 - 0.004, [0, yb - 0.03, H - 0.06], [0, yb - 0.015, H + 0.27], 0.03, kS);
         } else {
-          m.as('lid', 'stainless', () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, hi ? F.densify([[x0, ry0], [x1, ry0], [x1, yb], [x0, yb]], 0.25) : [[x0, ry0], [x1, ry0], [x1, yb], [x0, yb]], H - 0.06, H, hi ? 0.01 : 0, kS, { nE: hi ? 2 : 1, nT: 1, top: (u, v) => 0 }), { joint: true });
+          T.prism('lid', 'stainless', [[x0, ry0], [x1, ry0], [x1, yb], [x0, yb]], H - 0.06, H, 0.01, kS, { slab: { top: () => 0 } });
         }
         probes.push({ name: 'board height', x: 0, y: yf + 0.1, range: [0.86, 0.885] });
         break;

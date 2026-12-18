@@ -10,7 +10,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
 
   // ---- the condiments: each a body of revolution (glass with a fill, or plastic) and a cap.
   // prof [[z, r]] from the foot; fill: [fraction of the height, color] inside glass; cap: [prof, mat, color]

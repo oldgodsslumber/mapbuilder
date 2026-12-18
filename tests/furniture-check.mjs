@@ -117,6 +117,9 @@ function insideHull(H, q) {
 }
 
 // ---- one built spec's checks ------------------------------------------------------------------
+// (grid cells keyed by one number, not a string: cells within ±1000 of the origin on each axis)
+const CK = (x, y, z) => ((x + 1024) * 2048 + (y + 1024)) * 2048 + (z + 1024), RK = (y, z) => (y + 1024) * 2048 + (z + 1024);
+let STAMP = 0;
 function partsOf(T, m) {
   const P = new Map();
   for (const t of T) {
@@ -146,9 +149,10 @@ function partsOf(T, m) {
       for (let x = Math.floor(b.min[0] / C); x <= Math.floor(b.max[0] / C); x++)
         for (let y = Math.floor(b.min[1] / C); y <= Math.floor(b.max[1] / C); y++)
           for (let z = Math.floor(b.min[2] / C); z <= Math.floor(b.max[2] / C); z++) {
-            const k = x + ',' + y + ',' + z;
-            if (!g.has(k)) g.set(k, []);
-            g.get(k).push(t);
+            const k = CK(x, y, z);
+            let L = g.get(k);
+            if (!L) g.set(k, (L = []));
+            L.push(t);
           }
     }
     p.grid = g; p.C = C;
@@ -159,9 +163,10 @@ function partsOf(T, m) {
       // (padded: the ray drifts a little in y and z, and a sample may sit on a cell's edge)
       for (let y = Math.floor((b.min[1] - 0.0005) / C); y <= Math.floor((b.max[1] + 0.0005) / C); y++)
         for (let z = Math.floor((b.min[2] - 0.0005) / C); z <= Math.floor((b.max[2] + 0.0005) / C); z++) {
-          const k = y + ',' + z;
-          if (!rows.has(k)) rows.set(k, []);
-          rows.get(k).push(t);
+          const k = RK(y, z);
+          let L = rows.get(k);
+          if (!L) rows.set(k, (L = []));
+          L.push(t);
         }
     }
     p.rows = rows;
@@ -172,17 +177,18 @@ function nearDist(p, v, cap) {
   const C = p.C, r = Math.ceil(cap / C);
   const cx = Math.floor(v[0] / C), cy = Math.floor(v[1] / C), cz = Math.floor(v[2] / C);
   let best = Infinity;
-  const seen = new Set();
+  // (each triangle tried once: stamped with this call's number)
+  const st = ++STAMP;
   for (let x = cx - r; x <= cx + r; x++) for (let y = cy - r; y <= cy + r; y++) for (let z = cz - r; z <= cz + r; z++) {
-    const L = p.grid.get(x + ',' + y + ',' + z);
+    const L = p.grid.get(CK(x, y, z));
     if (!L) continue;
-    for (const t of L) { if (seen.has(t)) continue; seen.add(t); const d = ptTri(v, t.P[0], t.P[1], t.P[2]); if (d < best) best = d; }
+    for (const t of L) { if (t._st === st) continue; t._st = st; const d = ptTri(v, t.P[0], t.P[1], t.P[2]); if (d < best) best = d; }
   }
   return best;
 }
 function inside(p, v) {
   if (v[0] < p.box.min[0] || v[0] > p.box.max[0] || v[1] < p.box.min[1] || v[1] > p.box.max[1] || v[2] < p.box.min[2] || v[2] > p.box.max[2]) return false;
-  const L = p.rows.get(Math.floor(v[1] / p.C) + ',' + Math.floor(v[2] / p.C));
+  const L = p.rows.get(RK(Math.floor(v[1] / p.C), Math.floor(v[2] / p.C)));
   if (!L) return false;
   let n = 0;
   for (const t of L) if (rayX(v, t.P[0], t.P[1], t.P[2])) n++;
@@ -267,7 +273,9 @@ function check(spec, def) {
           if (!touch && nearDist(y, v, 0.02) <= 0.0015) touch = true;
           if (y.info.solid && inside(y, v)) {
             touch = true;
-            const dd = nearDist(y, v, 0.06);
+            // (within tol is no fault: the near search, 27 cells, settles most; the far one only when not)
+            const dn = nearDist(y, v, tol);
+            const dd = dn <= tol ? dn : nearDist(y, v, 0.06);
             if (dd > tol && (!deep || dd > deep.d)) deep = { d: dd, of: x.name, in: y.name, v };
           }
         }
@@ -285,15 +293,16 @@ function check(spec, def) {
       const g = new Map(), C = 0.03;
       for (const t of T) {
         if (t.area < 1e-8) continue;
-        const c = scl(add(add(t.P[0], t.P[1]), t.P[2]), 1 / 3), k = Math.floor(c[0] / C) + ',' + Math.floor(c[1] / C) + ',' + Math.floor(c[2] / C);
-        if (!g.has(k)) g.set(k, []);
-        g.get(k).push(t);
+        const c = scl(add(add(t.P[0], t.P[1]), t.P[2]), 1 / 3), x = Math.floor(c[0] / C), y = Math.floor(c[1] / C), z = Math.floor(c[2] / C), k = CK(x, y, z);
+        let L = g.get(k);
+        if (!L) { g.set(k, (L = [])); L.at3 = [x, y, z]; }
+        L.push(t);
       }
       let zf = null;
-      outer: for (const [k, L] of g) {
-        const [x, y, z] = k.split(',').map(Number);
+      outer: for (const L of g.values()) {
+        const [x, y, z] = L.at3;
         const near = [];
-        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) { const M = g.get(x + dx + ',' + (y + dy) + ',' + (z + dz)); if (M) near.push(...M); }
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) { const M = g.get(CK(x + dx, y + dy, z + dz)); if (M) for (const u of M) near.push(u); }
         for (const t of L) for (const u of near) {
           // (faces back to back are a hidden contact; faces looking the same way flicker)
           if (u === t || u.part === t.part || dot(t.fn, u.fn) < 0.9995) continue;

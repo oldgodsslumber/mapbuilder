@@ -12,7 +12,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin, add, sub, scl, unit } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
   const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
   const FK = {

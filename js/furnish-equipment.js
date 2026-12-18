@@ -130,7 +130,32 @@
       const o = [(xa + xb) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2];
       F.slab(m, { o, u, v, w }, F.densify([[-hx, -hl], [hx, -hl], [hx, hl], [-hx, hl]], hi ? 0.25 : Math.min(2.4, 150 * t)), -t / 2, t / 2, hi && !opts.sharp ? 0.003 : 0, k, { nE: 1, nT: 1 });
     }, { joint: true, sharp: !!opts.sharp, solid: opts.solid !== false });
-    return { box, lathe, rod, knob, foot, corners, tslab };
+    // an open box (a sink bowl, a crate): its floor (floorT thick, in 1 mm all round) and four walls t
+    // thick, the front and back the full width, the sides between them (0.5 mm in, sideDrop short of
+    // the top); walls from the floor's top when o.over (else from z0); corners rounded r (sharp at 0).
+    // At L1 one box.
+    const openBox = (name, mat, x0, x1, y0, y1, z0, z1, k, o = {}) => {
+      const SH = { as: { sharp: true } };
+      if (!hi) { box(name, mat, x0, x1, y0, y1, z0, z1, 0, k, SH); return; }
+      const t = o.t, ft = o.floorT != null ? o.floorT : t, r = o.r || 0, sh = r ? undefined : SH, zw = o.over ? z0 + ft : z0;
+      box(name, mat, x0 + 0.001, x1 - 0.001, y0 + 0.001, y1 - 0.001, z0, z0 + ft, r, k, sh);
+      box(name, mat, x0, x1, y0, y0 + t, zw, z1, r, k, sh);
+      box(name, mat, x0, x1, y1 - t, y1, zw, z1, r, k, sh);
+      box(name, mat, x0 + 0.0005, x0 + t, y0 + t, y1 - t, o.over ? zw : z0 + 0.0005, z1 - (o.sideDrop || 0.001), r, k, sh);
+      box(name, mat, x1 - t, x1 - 0.0005, y0 + t, y1 - t, o.over ? zw : z0 + 0.0005, z1 - (o.sideDrop || 0.001), r, k, sh);
+    };
+    // a bar pull from p0 to p1 (r round, in chrome unless told) on two posts back to the body: each
+    // post from its end of the bar along standoff (a vector), rPost round
+    const barPull = (name, p0, p1, standoff, r, rPost, k, mat = 'chrome') => {
+      rod(name, mat, p0, p1, r, k, { n: N(10, 4) });
+      for (const q of [p0, p1]) rod(name + '.post', mat, q, add(q, standoff), rPost, k, { n: N(8, 4) });
+    };
+    // a prism: a convex outline (counter-clockwise) extruded from a to b along z (axis 'z': the
+    // outline in x, y) or x (axis 'x': the outline in y, z); edges rounded r at L0, the outline
+    // densified every o.step (0.25 m) and o.nE (2) bands round its edges; o.slab: F.slab's options
+    const PRISM = { z: { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, x: { o: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] } };
+    const outlinePrism = (name, mat, outline, a, b, r, k, o = {}) => m.as(name, mat, () => F.slab(m, PRISM[o.axis || 'z'], hi ? F.densify(outline, o.step || 0.25) : outline, a, b, hi ? r : 0, k, Object.assign({ nE: hi ? o.nE || 2 : 1, nT: 1 }, o.slab || {})), Object.assign({ joint: true }, o.as || {}));
+    return { box, lathe, rod, knob, foot, corners, tslab, openBox, barPull, prism: outlinePrism, kDark, kRub };
   }
   F.kitTools = kitTools;
 

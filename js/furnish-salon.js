@@ -10,7 +10,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin, add, sub, scl, unit, cross } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
 
   // ---- salon -------------------------------------------------------------------------------------
   const SK = {

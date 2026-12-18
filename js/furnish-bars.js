@@ -9,7 +9,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin, add, sub, scl, unit, rbox, tube, rrect, sweepPath, circle } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
   const SPECIES_STAIN = { oak: ['natural', 'honey', 'espresso'], walnut: ['walnut'], maple: ['maple', 'honey'], cherry: ['cherry'], pine: ['natural', 'honey'] };
   const HANDLE = [0x1e1e20, 0xb82a26, 0x2a5ab0, 0xc89a3a, 0x2a7a3a, 0xe8e2d4, 0x6a3a8a, 0x8a5a2a];
   // the run's length round the plan (for the budget)

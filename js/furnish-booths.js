@@ -9,7 +9,7 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin, add, sub, scl, unit, cross, rrect } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
   const Z = [0, 0, 1];
   const WOODS = ['oak', 'walnut', 'maple', 'cherry', 'pine'];
   const SIDE = 2; // people on a corner's or a U's side bench

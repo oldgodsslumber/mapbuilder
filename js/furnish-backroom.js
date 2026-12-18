@@ -11,8 +11,8 @@
   const MB = G.MB;
   const F = MB.furnish;
   const { lin } = MB.meshkit;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
-  const SHARP = { as: { sharp: true } };
+  const pick = F.pick;
+  const SHARP = F.SHARP;
   const KRAFT = [0xb08a5a, 0xa47e50, 0xbc976a, 0x9c7650];
   const PRINT = [0xc82a2a, 0x2a5ab0, 0x2a8a4a, 0xf0a83a, 0x6a3a8a, 0x1e1e20];
   const CRATE = [0xc82a2a, 0x2a5ab0, 0x2a8a4a, 0xf0c83a, 0x3a3c40, 0x5a8ac8];
@@ -37,14 +37,11 @@
 
   // a plastic crate, open at the top: a floor and four walls (milk crate or bottle case); with
   // bottles showing when `bottles`
-  function crate(box, lathe, hi, name, x0, x1, y0, y1, z0, z1, k, bottles) {
-    const t = 0.008;
-    if (!hi) { box(name, 'plastic', x0, x1, y0, y1, z0, z1, 0, k, SHARP); return; }
-    box(name, 'plastic', x0 + 0.001, x1 - 0.001, y0 + 0.001, y1 - 0.001, z0, z0 + 0.012, 0.002, k);
-    box(name, 'plastic', x0, x1, y0, y0 + t, z0 + 0.012, z1, 0.002, k);
-    box(name, 'plastic', x0, x1, y1 - t, y1, z0 + 0.012, z1, 0.002, k);
-    box(name, 'plastic', x0 + 0.0005, x0 + t, y0 + t, y1 - t, z0 + 0.012, z1 - 0.004, 0.002, k);
-    box(name, 'plastic', x1 - t, x1 - 0.0005, y0 + t, y1 - t, z0 + 0.012, z1 - 0.004, 0.002, k);
+  // (T: the kit tools, F.kitTools)
+  function crate(T, hi, name, x0, x1, y0, y1, z0, z1, k, bottles) {
+    const t = 0.008, { box, lathe } = T;
+    T.openBox(name, 'plastic', x0, x1, y0, y1, z0, z1, k, { t, floorT: 0.012, r: 0.002, over: true, sideDrop: 0.004 });
+    if (!hi) return;
     // hand holes: dark slots in the two short walls
     const hz = z1 - 0.045;
     for (const [a, b] of [[x0 - 0.0015, x0 + 0.0015], [x1 - 0.0015, x1 + 0.0015]]) box(name + '.hole', 'rubber', a, b, (y0 + y1) / 2 - 0.05, (y0 + y1) / 2 + 0.05, hz, hz + 0.025, 0, lin(0x141414), SHARP);
@@ -92,14 +89,14 @@
     }
   }
   // crates on a level
-  function crates(run, box, lathe, hi, x0, x1, y0, y1, z, hMax) {
+  function crates(run, T, hi, x0, x1, y0, y1, z, hMax) {
     const R = run.R, w = 0.33, d = Math.min(y1 - y0 - 0.01, 0.33 + (R() < 0.5 ? 0.12 : 0)), h = Math.min(hMax, 0.27), k = lin(pick(CRATE, R));
     const bottles = R() < 0.5 && h > 0.2 ? pick([0x3a6a3a, 0x6a4a2a, 0xd8e0d8], R) : 0;
     for (let x = x0 + 0.01; x + w <= x1 - 0.005; x += w + 0.015) {
       const n = Math.max(1, Math.min(3, Math.floor(hMax / h))), stack = 1 + Math.floor(R() * n), yb = (y0 + y1) / 2 - d / 2, xx = x;
       for (let q = 0; q < stack; q++) {
         const z0 = z + q * h, top = q === stack - 1;
-        run.put(xx, xx + w, yb, yb + d, z0, z0 + h, k, () => crate(box, lathe, hi, run.name, xx + q * 0.002, xx + w - q * 0.002, yb + q * 0.002, yb + d - q * 0.002, z0, z0 + h, k, top && bottles));
+        run.put(xx, xx + w, yb, yb + d, z0, z0 + h, k, () => crate(T, hi, run.name, xx + q * 0.002, xx + w - q * 0.002, yb + q * 0.002, yb + d - q * 0.002, z0, z0 + h, k, top && bottles));
       }
     }
   }
@@ -130,12 +127,12 @@
   }
   // load one level with a kind of goods
   function load(o, name, x0, x1, y0, y1, z, hMax, goods) {
-    const { run: mk, box, lathe, hi } = o;
+    const { run: mk, box, lathe, hi, T } = o;
     if (goods === 'none' || hMax < 0.1) return;
     const run = mk(name); run.name = name;
     if (goods === 'cans' || goods === 'bottles') flats(run, box, lathe, x0, x1, y0, y1, z, hMax, goods === 'bottles');
     else if (goods === 'sacks') sacks(run, box, x0, x1, y0, y1, z, hMax);
-    else if (goods === 'crates') crates(run, box, lathe, hi, x0, x1, y0, y1, z, hMax);
+    else if (goods === 'crates') crates(run, T, hi, x0, x1, y0, y1, z, hMax);
     else cases(run, box, x0, x1, y0, y1, z, hMax, o.kinds);
     run.close(goods === 'crates' ? 'plastic' : goods === 'sacks' ? 'fabric' : goods === 'cans' ? 'foil' : 'paper');
   }
@@ -147,7 +144,7 @@
     boltless: { w: [0.91, 1.83], d: [0.46, 0.61], h: [1.52, 2.13] },
     dunnage: { w: [0.91, 1.52], d: [0.46, 0.61], h: [0.2, 0.3] },
   };
-  const FIN = { chrome: 0xd8dadc, green: 0x4a7a5a, black: 0x2a2c30, gray: 0x8a8e92, white: 0xe8e6e0 };
+  const FIN = { chrome: F.CHROME, green: 0x4a7a5a, black: 0x2a2c30, gray: 0x8a8e92, white: 0xe8e6e0 };
   F.family({
     id: 'rack', name: 'Industrial shelving', kind: 'storage',
     budget: (s) => ({ l0: { wire: 38000, mobile: 36000, boltless: 36000, dunnage: 12000 }[s.kind], l1: { wire: 1000, mobile: 1000, boltless: 900, dunnage: 300 }[s.kind] }),
@@ -175,9 +172,9 @@
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const T = F.kitTools(m, hi), { box, lathe, rod, corners } = T;
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
-    const kF = lin(s.colors.frame), fMat = s.finish === 'chrome' ? 'chrome' : 'powder', kRub = lin(0x1a1a1a), kSteel = lin(0xd8dadc);
+    const kF = lin(s.colors.frame), fMat = s.finish === 'chrome' ? 'chrome' : 'powder', { kRub } = T, kSteel = lin(F.CHROME);
     const R = F.rng((s.colors.stock | 0) + 7);
-    const o = { run: runner(m, hi, box, s.colors.stock), box, lathe, hi, kinds: R() < 0.5 ? KRAFT : KRAFT.concat(PRINT) };
+    const o = { run: runner(m, hi, box, s.colors.stock), box, lathe, hi, T, kinds: R() < 0.5 ? KRAFT : KRAFT.concat(PRINT) };
     const goodsAt = (j, top) => {
       if (s.goods !== 'mixed') return s.goods === 'sacks' && j > 1 ? 'boxes' : s.goods;
       if (j === 0) return pick(['sacks', 'crates', 'boxes'], R);
@@ -314,7 +311,7 @@
     const T = F.kitTools(m, hi), { box, lathe, rod, corners } = T;
     const W = s.w, D = s.kind === 'bin' ? s.w : s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const R = F.rng((s.colors.stock | 0) + 11), mk = runner(m, hi, box, s.colors.stock);
-    const kB = lin(s.colors.body), kRub = lin(0x1a1a1a), kSteel = lin(0xc8ccd0), kZinc = lin(0xb8bcc0);
+    const kB = lin(s.colors.body), { kRub } = T, kSteel = lin(F.CHROME), kZinc = lin(0xb8bcc0);
     const probes = [{ name: 'width', size: 'w', value: W, range: SK[s.kind].w }];
     let clearance = { front: 0.6, back: 0, side: 0 };
     // a stack of cases filling x0..x1 × y0..y1 to zTop, in one or two cells each way
@@ -368,7 +365,7 @@
           const a = x0 + (W * i) / nx + (i ? 0.004 : 0), b = x0 + (W * (i + 1)) / nx - (i < nx - 1 ? 0.004 : 0), k = i && R() < 0.4 ? lin(pick(CRATE, R)) : kB;
           for (let q = 0; q < n; q++) {
             const ins = q % 2 ? 0.003 : 0.001;
-            crate(box, lathe, hi, nm + '.' + i + '.' + q, a + ins, b - ins, yf + ins, yb - ins, q * hh, (q + 1) * hh, k, q === n - 1 && bottles);
+            crate(T, hi, nm + '.' + i + '.' + q, a + ins, b - ins, yf + ins, yb - ins, q * hh, (q + 1) * hh, k, q === n - 1 && bottles);
           }
         }
         probes.push({ name: 'height', size: 'h', value: H, range: SK[s.kind].h });
@@ -409,7 +406,7 @@
           for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
             const run = mk('load.' + i + '.' + j), a = ix0 + i * cwid, b = a + cwid - 0.006, c = iy1 - (j + 1) * cd, d = c + cd - 0.006, k = lin(pick(CRATE, run.R)), nn = Math.max(1, n - (run.R() < 0.3 ? 1 : 0));
             run.name = 'load';
-            for (let q = 0; q < nn; q++) run.put(a, b, c, d, zD + q * ch, zD + (q + 1) * ch, k, () => crate(box, lathe, hi, 'load', a + (q % 2) * 0.002, b - (q % 2) * 0.002, c + (q % 2) * 0.002, d - (q % 2) * 0.002, zD + q * ch, zD + (q + 1) * ch, k, q === nn - 1 && pick([0x3a6a3a, 0x6a4a2a, 0xd8e0d8], run.R)));
+            for (let q = 0; q < nn; q++) run.put(a, b, c, d, zD + q * ch, zD + (q + 1) * ch, k, () => crate(T, hi, 'load', a + (q % 2) * 0.002, b - (q % 2) * 0.002, c + (q % 2) * 0.002, d - (q % 2) * 0.002, zD + q * ch, zD + (q + 1) * ch, k, q === nn - 1 && pick([0x3a6a3a, 0x6a4a2a, 0xd8e0d8], run.R)));
             run.close('plastic');
           }
         }
@@ -453,7 +450,7 @@
         // a mop bucket on casters, its side-press wringer at the back, the lever up to H
         const zb = 0.07, z1 = 0.36, kY = lin(0xf0c83a);
         for (const [x, y, i] of corners(x0 + 0.05, x1 - 0.05, yf + 0.05, yb - 0.05)) lathe('caster.' + i, 'rubber', [x, y, 0], [0, 0, 1], [[0, 0.022], [0.01, 0.026], [zb + 0.004, 0.026]], N(12, 6), kRub);
-        crate(box, null, hi, 'body', x0, x1, yf, yb, zb, z1, kY, 0);
+        crate(T, hi, 'body', x0, x1, yf, yb, zb, z1, kY, 0);
         if (hi) box('body.water', 'gloss', x0 + 0.0085, x1 - 0.0085, yf + 0.0085, yb - 0.0085, zb + 0.012, z1 - 0.1, 0, lin(0x6a6a58), SHARP);
         const wy0 = 0.02, wy1 = yb - 0.02;
         box('wringer', 'plastic', x0 + 0.004, x1 - 0.004, wy0, wy1, z1 - 0.015, z1 + 0.16, N(0.01, 0), kY.map((v) => v * 0.95));

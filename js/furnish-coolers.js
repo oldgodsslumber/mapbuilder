@@ -11,7 +11,7 @@
   const F = MB.furnish, K = MB.meshkit;
   const { lin, rbox, tube } = K;
   const FRAME = { black: 0x222224, stainless: 0xd8dadc, white: 0xeceae6 };
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const pick = F.pick;
   const units = (s) => Math.max(1, Math.min({ 'reach-in': 6, upright: 2, multideck: 3, chest: 1 }[s.kind] || 1, Math.floor(s.units)));
   // stocked levels (for the budget)
   const levels = (s) => (s.kind === 'chest' ? 2 : units(s) * (s.kind === 'multideck' ? 5 : 5));

@@ -10,8 +10,8 @@
   const MB = G.MB;
   const F = MB.furnish, K = MB.meshkit;
   const { lin } = K;
-  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
-  const WALL = { as: { wall: true } };
+  const pick = F.pick;
+  const WALL = F.WALL;
 
   // ---- lockers -----------------------------------------------------------------------------------
   const LK = {

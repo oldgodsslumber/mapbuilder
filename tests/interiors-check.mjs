@@ -31,6 +31,13 @@ for (const recipe of Object.keys(I.RECIPES)) {
     const r = ctx.MB.furnish.rng(i * 7919 + 13);
     const W = +(5 + r() * 15).toFixed(2), D = +(6 + r() * 12).toFixed(2), H = +(3.0 + r() * 1.2).toFixed(2);
     const room = { recipe, seed: i + 1, W, D, H, door: { x: +(1.0 + r() * (W - 2.0)).toFixed(2), w: 1.0 } };
+    // (every third diner or cafe a real building's openings: side windows down the whole depth, as
+    // I.fromBuilding passes them; none may open into a back room)
+    const fr = I.FRONTS[recipe];
+    if (i % 3 === 2 && fr && fr.side) {
+      room.windows = [{ wall: 'front', a: 0.3, b: Math.max(0.9, room.door.x - 0.65), sill: fr.sill, head: 2.5 }];
+      for (const wall of ['left', 'right']) for (let y = 0.6; y + 1.6 < D - 0.3; y += 2.6) room.windows.push({ wall, a: +y.toFixed(2), b: +(y + 1.6).toFixed(2), sill: 1.0, head: 2.4 });
+    }
     let plan, probs;
     try { plan = I.plan(room); probs = I.problems(plan); } catch (e) { probs = ['threw ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')]; }
     pieces += plan ? plan.pieces.length : 0;
