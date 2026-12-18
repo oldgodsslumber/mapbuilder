@@ -1,0 +1,429 @@
+// Vending machines, ATMs and kiosks for the furniture catalog (FURNITURE_GUIDE.md 6.8, 6.9; section
+// 14.1, family 9). Two families. `vending`: drinks (cans and bottles behind a lit display), snacks
+// (spiral coils behind glass), coffee in cups, capsule toys (a bank of small domed machines), bagged
+// ice, meal tickets (a button grid), change, detergent, and the period cigarette machine; each with
+// its payment panel (coins, notes, a card pad) and its way out (a drop bay, a cup station, a ticket
+// slot, a coin cup), and a can bin beside it or not. `kiosk`: the ATM through the wall (a fascia),
+// in a lobby or at a drive-up, the copier with its coin box, the ticket and payment terminal, and the
+// photo printer. Unnamed brands only: colors, never a name. Front toward -y. Loads after
+// js/furnish-equipment.js (it borrows F.kitTools).
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const MB = G.MB;
+  const F = MB.furnish, K = MB.meshkit;
+  const { lin } = K;
+  const pick = (a, r) => a[Math.floor(r() * a.length) % a.length];
+  const BRAND = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0xf0eee8, 0x3a8a4a, 0x2a2c30, 0xe8742a, 0x6ab0d8, 0xb83a6a];
+  const DRINK = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0xf0eee8, 0x3a8a4a, 0x2a2c30, 0xe8742a, 0x8a5ad8, 0x6ab0d8, 0xb83a6a];
+  const SNACK = [0xe8c030, 0xc83a32, 0x2a5ab0, 0x3a8a4a, 0xe8742a, 0x8a4a2a, 0xf0eee8, 0x6a2a8a];
+  const BANK = [0x1e3a6a, 0x2a6a4a, 0xb82a26, 0x3a3a3c, 0x0a5a8a, 0x8a1a3a];
+
+  // ---- vending ------------------------------------------------------------------------------------
+  const VK = {
+    drinks: { w: [0.9, 1.1], d: [0.7, 0.85], h: [1.8, 1.86] },
+    snacks: { w: [0.75, 0.95], d: [0.8, 0.9], h: [1.8, 1.86] },
+    coffee: { w: [0.7, 0.85], d: [0.7, 0.8], h: [1.8, 1.86] },
+    capsule: { w: [0.9, 1.4], d: [0.4, 0.5], h: [1.6, 1.9] },
+    ice: { w: [0.9, 1.1], d: [0.75, 0.85], h: [1.9, 2.05] },
+    ticket: { w: [0.6, 0.7], d: [0.45, 0.6], h: [1.65, 1.85] },
+    change: { w: [0.4, 0.5], d: [0.35, 0.45], h: [1.3, 1.5] },
+    detergent: { w: [0.5, 0.6], d: [0.4, 0.5], h: [1.4, 1.6] },
+    cigarette: { w: [0.7, 0.9], d: [0.45, 0.55], h: [1.5, 1.7] },
+  };
+  F.family({
+    id: 'vending', name: 'Vending machines', kind: 'vending',
+    budget: (s) => ({ l0: ({ drinks: 14000, snacks: 16000, coffee: 6000, capsule: 14000, ice: 4000, ticket: 9000, change: 2500, detergent: 5000, cigarette: 7000 })[s.kind] + (s.bin === 'yes' ? 1200 : 0), l1: 400 + (s.kind === 'capsule' ? 300 : 0) + (s.bin === 'yes' ? 100 : 0) }),
+    slots: {
+      kind: Object.keys(VK),
+      lit: ['yes', 'no'],
+      pay: ['coins', 'notes', 'card'],
+      bin: ['no', 'yes'],
+    },
+    dims: { w: (s) => VK[s.kind].w, d: (s) => VK[s.kind].d, h: (s) => VK[s.kind].h },
+    rules(s) {
+      const out = [], def = (k) => s[k] !== undefined;
+      if (def('bin') && def('kind') && s.bin === 'yes' && s.kind !== 'drinks') out.push('a can bin stands by a drinks machine');
+      if (def('pay') && def('kind') && s.kind === 'capsule' && s.pay !== 'coins') out.push('a capsule machine takes coins');
+      if (def('pay') && def('kind') && s.kind === 'change' && s.pay === 'coins') out.push('a change machine takes notes');
+      if (def('lit') && def('kind') && (s.kind === 'change' || s.kind === 'capsule') && s.lit === 'yes') out.push('a change or capsule machine is not lit');
+      return out;
+    },
+    styles: {
+      street: { kind: ['drinks'], lit: ['yes'], pay: ['coins', 'notes', 'card'], bin: ['yes', 'no'] },
+      office: { kind: ['snacks', 'drinks', 'coffee'], pay: ['notes', 'card'], bin: ['no'] },
+      gacha: { kind: ['capsule'], lit: ['no'], pay: ['coins'], bin: ['no'] },
+      shokken: { kind: ['ticket'], pay: ['notes', 'coins', 'card'], bin: ['no'] },
+      laundry: { kind: ['change', 'detergent'], lit: ['no'], pay: ['notes', 'coins'], bin: ['no'] },
+      motel: { kind: ['ice', 'drinks', 'snacks'], lit: ['yes'], pay: ['coins', 'notes'], bin: ['no'] },
+      period: { kind: ['cigarette', 'drinks'], lit: ['no'], pay: ['coins'], bin: ['no'] },
+    },
+    palette(s, r) { return { body: pick(BRAND, r), seed: Math.floor(r() * 1e9) }; },
+    details(s) {
+      const k = s.kind;
+      return ['body', 'plinth', 'pay', k !== 'capsule' && 'pay.coin', s.pay !== 'coins' && 'pay.note', s.pay === 'card' && 'pay.card',
+        (k === 'drinks' || k === 'snacks' || k === 'detergent' || k === 'cigarette' || k === 'ice') && 'drop',
+        k === 'drinks' && 'display', k === 'drinks' && 'button', k === 'snacks' && 'coil', k === 'snacks' && 'window', k === 'coffee' && 'cup', k === 'capsule' && 'dome', k === 'capsule' && 'crank',
+        k === 'ticket' && 'button', k === 'ticket' && 'screen', k === 'ticket' && 'slot', k === 'change' && 'cup', k === 'cigarette' && 'knob', s.bin === 'yes' && 'bin'];
+    },
+    build: (s, lod, m) => buildVending(s, lod, m),
+  });
+
+  function buildVending(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), R = F.rng(s.colors.seed | 0), { rod, tslab } = T;
+    // (L1: the outline and the big faces only; the small fittings drop out)
+    const KEEP = /^(body(\.(r|lo|hi|cap|sign|panel|lower|unit\.\d+\.\d+))?|plinth|display|window|pay|pay\.cup|cup|cup\.grate|drop|drop\.\d+\.\d+|dome\.\d+\.\d+|crank\.\d+\.\d+|screen|button|slot|bin|bin\.lid)$/;
+    const box = (name, ...a) => { if (hi || KEEP.test(name)) T.box(name, ...a); };
+    const lathe = (name, ...a) => { if (hi || KEEP.test(name)) T.lathe(name, ...a); };
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kB = lin(s.colors.body), kPale = kB.map((v) => Math.min(1, v * 1.15 + 0.05)), kDark = lin(0x1a1b1d), kSteel = lin(0x9a9ea2), kWhite = lin(0xf4f2ea), kGlass = lin(0xd8e8e8);
+    const sharp = { as: { sharp: true } }, pane = { as: { sharp: true, solid: false } };
+    const lit = s.lit === 'yes', kLit = lit ? lin(0xf8f6ec) : lin(0xd8d6cc), litMat = lit ? 'screen' : 'plastic';
+    const pl = 0.06; // the plinth
+    // ---- the cabinet: a plinth set in, the body, a cap, the front skin
+    box('plinth', 'rubber', x0 + 0.02, x1 - 0.02, yf + 0.03, yb - 0.02, 0, pl, 0, kDark, sharp);
+    // the body: walls round a recess (xa..xb, za..zb, dep deep behind the front) or a plain block
+    const shell = (hole) => {
+      const yF = yf + 0.02, zt = H - 0.02;
+      if (!hole || !hi) { box('body', 'powder', x0, x1, yF, yb, pl, zt, 0.004, kB); return; }
+      const { xa, xb, za, zb, dep } = hole;
+      box('body', 'powder', x0, xa, yF, yb, pl, zt, 0.004, kB);
+      box('body.r', 'powder', xb, x1, yF, yb, pl, zt, 0.004, kB);
+      box('body.lo', 'powder', xa, xb, yF, yb, pl, za, 0, kB, sharp);
+      box('body.hi', 'powder', xa, xb, yF, yb, zb, zt, 0, kB, sharp);
+      box('body.back', 'powder', xa, xb, yF + dep, yb, za, zb, 0, kB.map((v) => v * 0.6), sharp);
+    };
+    if (s.kind !== 'capsule') box('body.cap', 'powder', x0 - 0.003, x1 + 0.003, yf + 0.015, yb + 0.003, H - 0.02, H, 0.004, kB.map((v) => v * 0.75));
+    const fr = yf + 0.02; // the front's face (the door's skin sits on it, from fr - 0.012)
+    // the money column on the right (machines with a display), the rest the display
+    const mc = s.kind === 'change' || s.kind === 'capsule' ? 0 : Math.min(0.2, W * 0.24), xm0 = x1 - mc, xm = x1 - mc / 2;
+    // ---- payment: a coin slot, a note slot, a card pad, a coin return and its cup
+    function pay(cx, zTop, f = fr) {
+      box('pay', 'stainless', cx - 0.065, cx + 0.065, f - 0.014, f, zTop - 0.36, zTop, 0.006, kSteel);
+      box('pay.display', 'screen', cx - 0.05, cx + 0.05, f - 0.018, f - 0.014, zTop - 0.06, zTop - 0.02, 0, lin(0x2a6a3a), sharp);
+      box('pay.coin', 'iron', cx - 0.004, cx + 0.004, f - 0.018, f - 0.014, zTop - 0.13, zTop - 0.09, 0, kDark, sharp);
+      if (s.pay !== 'coins') box('pay.note', 'iron', cx - 0.04, cx + 0.04, f - 0.018, f - 0.014, zTop - 0.19, zTop - 0.182, 0, kDark, sharp);
+      if (s.pay === 'card') box('pay.card', 'plastic', cx - 0.045, cx + 0.045, f - 0.022, f - 0.014, zTop - 0.33, zTop - 0.24, 0.004, lin(0x3a3c40));
+      if (hi) lathe('pay.return', 'chrome', [cx + 0.04, f - 0.014, zTop - 0.21], [0, -1, 0], [[0, 0.012], [0.012, 0.012], [0.018, 0.009]], 10, kSteel);
+    }
+    function cup(cx, z, name = 'pay.cup') {
+      // a coin cup: a steel bezel with a dark mouth
+      box(name, 'stainless', cx - 0.06, cx + 0.06, fr - 0.02, fr, z - 0.045, z + 0.045, 0.008, kSteel);
+      if (hi) box(name + '.mouth', 'iron', cx - 0.045, cx + 0.045, fr - 0.024, fr - 0.02, z - 0.032, z + 0.032, 0, kDark, sharp);
+    }
+    function drop(xa, xb, z0, z1) {
+      // the drop: a bezel round a dark mouth, a flap leaning in, a pull bar over it
+      box('drop', 'plastic', xa, xb, fr - 0.016, fr, z0, z1, 0.008, lin(0x3a3c40));
+      box('drop.mouth', 'iron', xa + 0.025, xb - 0.025, fr - 0.02, fr - 0.016, z0 + 0.025, z1 - 0.025, 0, kDark, sharp);
+      if (hi) tslab('drop.flap', 'plastic', xa + 0.03, xb - 0.03, [0, fr - 0.024, z0 + 0.03], [0, fr - 0.032, z1 - 0.03], 0.006, lin(0x4a4e54));
+    }
+    const probes = [];
+    if (s.kind === 'drinks' || s.kind === 'cigarette') {
+      // a lit display of dummy products in rows, a button under each, over a printed panel and the drop
+      const cig = s.kind === 'cigarette', z0 = cig ? 0.75 : 0.98, z1 = H - 0.2, xa = x0 + 0.05, xb = xm0 - 0.02;
+      shell({ xa, xb, za: z0, zb: z1, dep: 0.16 });
+      box('display', 'glass', xa, xb, fr - 0.004, fr + 0.004, z0, z1, 0, kGlass, pane);
+      box('display.frame', 'powder', xa - 0.02, xb + 0.02, fr - 0.014, fr, z1, z1 + 0.03, 0.004, kDark);
+      box('display.back', litMat, xa, xb, fr + 0.15, fr + 0.16, z0, z1, 0, kLit, sharp);
+      box('body.sign', litMat, x0 + 0.04, x1 - 0.04, fr - 0.01, fr, z1 + 0.04, H - 0.04, 0, lit ? lin(0xfffbe8) : kPale, sharp);
+      const rows = cig ? 4 : 3, per = cig ? Math.max(5, Math.floor((xb - xa) / 0.07)) : Math.max(5, Math.floor((xb - xa) / 0.075)), cw = (xb - xa) / per, rh = (z1 - z0) / rows;
+      for (let r = 0; r < rows; r++) {
+        const zs = z0 + r * rh;
+        box('display.shelf.' + r, 'plastic', xa, xb, fr + 0.005, fr + 0.15, zs, zs + 0.012, 0, lin(0xe8e8e4), sharp);
+        for (let j = 0; j < per; j++) {
+          const u = xa + (j + 0.5) * cw, k = lin(pick(cig ? SNACK : DRINK, R));
+          if (cig) box('display.pack.' + r + '.' + j, 'carton', u - 0.024, u + 0.024, fr + 0.02, fr + 0.04, zs + 0.012, zs + 0.1, 0, k, sharp);
+          else if (hi) {
+            if (R() < 0.55) lathe('display.can.' + r + '.' + j, 'aluminum', [u, fr + 0.06, zs + 0.012], [0, 0, 1], [[0, 0.026], [0.008, 0.031], [0.11, 0.031], [0.12, 0.026]], 10, k);
+            else lathe('display.bottle.' + r + '.' + j, 'plastic', [u, fr + 0.06, zs + 0.012], [0, 0, 1], [[0, 0.028], [0.006, 0.033], [0.11, 0.033], [0.135, 0.022], [0.15, 0.012], [0.17, 0.012]], 10, k);
+          }
+          // its button (a knob to pull on the cigarette machine) on the shelf's front
+          if (cig) lathe('knob.' + r + '.' + j, 'chrome', [u, fr - 0.004, zs + 0.13], [0, -1, 0], [[0, 0.01], [0.018, 0.01], [0.026, 0.016], [0.032, 0.012]], N(10, 6), kSteel);
+          else box('button.' + r + '.' + j, 'plastic', u - 0.014, u + 0.014, fr - 0.012, fr - 0.004, zs + 0.016, zs + 0.03, 0.002, (j + r) % 4 ? lin(0x3a8ad8) : lin(0xf0d040));
+        }
+        if (!hi && !cig) box('display.goods.' + r, 'plastic', xa + 0.01, xb - 0.01, fr + 0.03, fr + 0.09, zs + 0.012, zs + 0.15, 0, lin(pick(DRINK, R)), sharp);
+      }
+      // the printed panel under the display; the money column; the drop
+      box('body.panel', 'powder', x0 + 0.04, xm0 - 0.02, fr - 0.01, fr, 0.5, z0 - 0.04, 0.004, kPale);
+      pay(xm, z1 - 0.05);
+      cup(xm, 0.72);
+      drop(x0 + 0.06, xm0 - 0.04, pl + 0.12, 0.45);
+      probes.push({ name: 'height', x: 0.013, y: 0.013, range: VK[s.kind].h });
+    } else if (s.kind === 'snacks') {
+      // a tall glass window over rows of spiral coils with snacks in them, a keypad in the money column
+      const z0 = 0.62, z1 = H - 0.12, xa = x0 + 0.04, xb = xm0 - 0.02;
+      shell({ xa, xb, za: z0, zb: z1, dep: yb - 0.06 - (yf + 0.02) });
+      box('window', 'glass', xa, xb, fr - 0.004, fr + 0.004, z0, z1, 0, kGlass, pane);
+      box('window.frame', 'powder', xa - 0.02, xb + 0.02, fr - 0.012, fr, z1, z1 + 0.04, 0.004, kDark);
+      box('window.frame.b', 'powder', xa - 0.02, xb + 0.02, fr - 0.012, fr, z0 - 0.04, z0, 0.004, kDark);
+      const rows = 5, cols = Math.max(4, Math.floor((xb - xa) / 0.13)), cw = (xb - xa) / cols, rh = (z1 - z0) / rows;
+      for (let r = 0; r < rows; r++) {
+        const zs = z0 + r * rh;
+        box('coil.shelf.' + r, 'stainless', xa, xb, fr + 0.01, yb - 0.06, zs, zs + 0.01, 0, kSteel, sharp);
+        for (let j = 0; j < cols; j++) {
+          const u = xa + (j + 0.5) * cw, k = lin(pick(SNACK, R)), cz = zs + 0.01 + 0.0425;
+          // the coil: a helix of wire along the row (L0); the bag at its front; the price tag on the shelf's edge
+          if (hi) m.as('coil.' + r + '.' + j, 'chrome', () => { const pts = []; const len = yb - 0.1 - (fr + 0.08), turns = 7; for (let q = 0; q <= turns * 8; q++) { const t = (q / 8) * Math.PI * 2; pts.push([u + Math.cos(t) * 0.04, fr + 0.08 + (len * q) / (turns * 8), cz + Math.sin(t) * 0.04]); } K.sweepPath(m, pts, K.circle(0.0025, 4), kSteel, [0, 0, 1], { smooth: true }); }, { joint: true, solid: false });
+          box('coil.bag.' + r + '.' + j, 'foil', u - cw * 0.38, u + cw * 0.38, fr + 0.025, fr + 0.075, zs + 0.01, zs + Math.min(rh - 0.03, 0.17), 0.004, k);
+          box('coil.tag.' + r + '.' + j, 'plastic', u - 0.02, u + 0.02, fr + 0.004, fr + 0.01, zs - 0.012, zs + 0.004, 0, kWhite, sharp);
+        }
+      }
+      box('body.panel', 'powder', x0 + 0.04, xm0 - 0.02, fr - 0.01, fr, pl + 0.5, z0 - 0.04, 0.004, kPale);
+      pay(xm, z1 - 0.1);
+      // the keypad: a grid of square keys
+      const kz = z1 - 0.55;
+      box('pay.keypad', 'plastic', xm - 0.06, xm + 0.06, fr - 0.014, fr, kz - 0.1, kz + 0.06, 0.004, lin(0x2a2c30));
+      if (hi) for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) box('pay.key.' + a + '.' + b, 'plastic', xm - 0.045 + a * 0.032, xm - 0.02 + a * 0.032, fr - 0.02, fr - 0.014, kz - 0.085 + b * 0.036, kz - 0.06 + b * 0.036, 0.002, kWhite);
+      cup(xm, 0.75);
+      drop(x0 + 0.06, xm0 - 0.04, pl + 0.12, pl + 0.42);
+    } else if (s.kind === 'coffee') {
+      shell();
+      // a graphic panel (a steaming cup), the selection buttons, the cup station with its door
+      const xa = x0 + 0.05, xb = xm0 - 0.02;
+      box('body.panel', litMat, xa, xb, fr - 0.01, fr, 1.05, H - 0.12, 0.004, lit ? lin(0xfff4e0) : kPale);
+      if (hi) {
+        lathe('body.panel.mug', 'plastic', [(xa + xb) / 2, fr - 0.01, 1.32], [0, -1, 0], [[0, 0.11], [0.006, 0.11]], 24, lin(0x6a3a1a));
+        for (let i = 0; i < 6; i++) box('button.' + i, 'plastic', xa + 0.03 + (i % 3) * ((xb - xa - 0.06) / 3), xa + 0.03 + (i % 3) * ((xb - xa - 0.06) / 3) + (xb - xa - 0.06) / 3 - 0.012, fr - 0.018, fr - 0.01, 1.48 + Math.floor(i / 3) * 0.06, 1.52 + Math.floor(i / 3) * 0.06, 0.002, lin(pick([0x6a3a1a, 0xc8a050, 0xe8e2d4, 0x2a2a2a], R)));
+      }
+      // the cup station: a recess (dark mouth), a grate, a cup in it
+      box('cup', 'stainless', xa + 0.08, xb - 0.08, fr - 0.016, fr, 0.62, 0.98, 0.008, kSteel);
+      box('cup.mouth', 'iron', xa + 0.11, xb - 0.11, fr - 0.02, fr - 0.016, 0.66, 0.94, 0, kDark, sharp);
+      if (hi) lathe('cup.paper', 'paper', [(xa + xb) / 2, fr - 0.06, 0.685], [0, 0, 1], [[0, 0.028], [0.09, 0.036], [0.095, 0.037]], 12, kWhite);
+      box('cup.grate', 'stainless', xa + 0.115, xb - 0.115, fr - 0.1, fr - 0.0165, 0.665, 0.685, 0.002, kSteel);
+      box('body.lower', 'powder', x0 + 0.04, xm0 - 0.02, fr - 0.01, fr, pl + 0.06, 0.58, 0.004, kPale);
+      pay(xm, H - 0.2);
+      cup(xm, 0.72);
+    } else if (s.kind === 'capsule') {
+      // a rack of capsule machines: 2 high, n across; each a box, a clear dome window full of capsules,
+      // a crank, a chute, a card in the window
+      const n = Math.max(2, Math.floor(W / 0.45)), cw = W / n, rowH = (H - pl - 0.02) / 2;
+      for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) {
+        const a = x0 + i * cw + 0.006, b = x0 + (i + 1) * cw - 0.006, z = pl + r * rowH, nm = '.' + r + '.' + i, kU = lin(pick(BRAND, R));
+        // the unit: walls round its window's hollow; the capsules piled in columns on its floor
+        const zw0 = z + rowH * 0.42, zw1 = z + rowH - 0.05, wa = a + 0.03, wb = b - 0.03, dd = 0.1;
+        if (!hi) box('body.unit' + nm, 'powder', a, b, fr, yb, z, z + rowH, 0, kU);
+        else box('body.unit' + nm, 'powder', a, b, fr, yb, z, zw0, 0.006, kU);
+        box('body.unit' + nm + '.top', 'powder', a, b, fr, yb, zw1, z + rowH, 0.006, kU);
+        box('body.unit' + nm + '.l', 'powder', a, wa, fr, yb, zw0, zw1, 0, kU, sharp);
+        box('body.unit' + nm + '.r', 'powder', wb, b, fr, yb, zw0, zw1, 0, kU, sharp);
+        box('body.unit' + nm + '.back', 'powder', wa, wb, fr + dd, yb, zw0, zw1, 0, kU.map((v) => v * 0.7), sharp);
+        box('dome' + nm, 'glass', wa, wb, fr - 0.004, fr + 0.004, zw0, zw1, 0, kGlass, pane);
+        if (hi) {
+          const nc = Math.floor((wb - wa - 0.004) / 0.052);
+          for (let q = 0; q < nc; q++) {
+            const cx = wa + 0.028 + q * 0.052, nl = 1 + Math.floor(R() * Math.min(4, (zw1 - zw0 - 0.01) / 0.05));
+            for (let l = 0; l < nl; l++) lathe('dome' + nm + '.cap.' + q + '.' + l, 'plastic', [cx, fr + 0.05, zw0 + l * 0.05], [0, 0, 1], [[0, 0.004], [0.006, 0.02], [0.025, 0.025], [0.044, 0.02], [0.05, 0.004]], 8, lin(pick(SNACK, R)));
+          }
+        } else box('dome' + nm + '.caps', 'plastic', wa, wb, fr + 0.02, fr + 0.08, zw0, zw0 + 0.06, 0, lin(pick(SNACK, R)), sharp);
+        box('dome' + nm + '.card', 'paper', b - 0.11, b - 0.03, fr + 0.004, fr + 0.008, zw1 - 0.12, zw1 - 0.02, 0, lin(pick([0xf0eee8, 0xe8c030, 0xc83a32], R)), sharp);
+        lathe('crank' + nm, 'chrome', [(a + b) / 2 + 0.05, fr, z + rowH * 0.28], [0, -1, 0], [[0, 0.04], [0.012, 0.04], [0.02, 0.03]], N(14, 6), kSteel);
+        if (hi) box('crank' + nm + '.grip', 'plastic', (a + b) / 2 + 0.05 - 0.035, (a + b) / 2 + 0.05 + 0.035, fr - 0.035, fr - 0.02, z + rowH * 0.28 - 0.01, z + rowH * 0.28 + 0.01, 0.004, kDark);
+        box('pay.coin' + nm, 'stainless', (a + b) / 2 - 0.08, (a + b) / 2 - 0.04, fr - 0.012, fr, z + rowH * 0.24, z + rowH * 0.32, 0.003, kSteel);
+        box('drop' + nm, 'iron', (a + b) / 2 - 0.06, (a + b) / 2 + 0.02, fr - 0.016, fr, z + 0.03, z + 0.1, 0.006, kDark);
+      }
+    } else if (s.kind === 'ice') {
+      shell();
+      // a tall insulated merchandiser: a big door with a window of bagged ice, a lit header
+      const xa = x0 + 0.05, xb = x1 - 0.05, zd0 = pl + 0.08, zd1 = H - 0.3;
+      box('body.sign', litMat, x0 + 0.04, x1 - 0.04, fr - 0.01, fr, zd1 + 0.04, H - 0.04, 0, lit ? lin(0xe8f4ff) : kPale, sharp);
+      box('drop', 'powder', xa, xb, fr - 0.04, fr, zd0, zd1, 0.008, kPale);
+      box('drop.window', 'plastic', xa + 0.12, xb - 0.12, fr - 0.046, fr - 0.04, zd0 + 0.6, zd1 - 0.12, 0, lin(0xe4eef4), sharp);
+      if (hi) rod('drop.handle', 'chrome', [xb - 0.06, fr - 0.06, zd0 + 0.5], [xb - 0.06, fr - 0.06, zd0 + 0.9], 0.012, kSteel, { n: 8 });
+      if (hi) for (const z of [zd0 + 0.52, zd0 + 0.88]) box('drop.handle.post', 'chrome', xb - 0.07, xb - 0.05, fr - 0.06, fr - 0.04, z - 0.01, z + 0.01, 0.002, kSteel);
+      pay(x0 + 0.2, zd0 + 0.5, fr - 0.04);
+    } else if (s.kind === 'ticket') {
+      shell();
+      // the meal-ticket machine: a lit grid of menu buttons, a small screen, the note and coin slots,
+      // the ticket slot and the change cup
+      const cols = W > 0.65 ? 6 : 5, rows = 8, xa = x0 + 0.04, xb = x1 - 0.04, z0 = 0.95, z1 = H - 0.12, bw = (xb - xa) / cols, bh = (z1 - z0) / rows;
+      box('body.panel', 'powder', xa - 0.01, xb + 0.01, fr - 0.01, fr, z0 - 0.01, z1 + 0.01, 0.004, lin(0x2a2c30));
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const a = xa + c * bw + 0.004, b = xa + (c + 1) * bw - 0.004, zz0 = z0 + r * bh + 0.004, zz1 = z0 + (r + 1) * bh - 0.004;
+        if (hi || (r === 0 && c === 0)) box('button.' + r + '.' + c, litMat, a, b, fr - 0.016, fr - 0.01, zz0, zz1, hi ? 0.002 : 0, lin(pick([0xfff4e0, 0xf0e0c0, 0xe8f0f8, 0xf8d8c8], R)), sharp);
+      }
+      if (!hi) box('button', litMat, xa, xb, fr - 0.016, fr - 0.01, z0 + bh, z1, 0, lin(0xf0e8d8), sharp);
+      box('screen', 'screen', xa, xa + 0.2, fr - 0.02, fr - 0.006, z0 - 0.14, z0 - 0.04, 0.003, lin(0x2a4a6a));
+      box('pay.coin', 'stainless', xb - 0.14, xb - 0.08, fr - 0.02, fr - 0.006, z0 - 0.14, z0 - 0.04, 0.004, kSteel);
+      if (s.pay !== 'coins') box('pay.note', 'stainless', xb - 0.07, xb, fr - 0.02, fr - 0.006, z0 - 0.14, z0 - 0.04, 0.004, kSteel);
+      if (s.pay === 'card') box('pay.card', 'plastic', xa + 0.22, xa + 0.3, fr - 0.02, fr - 0.006, z0 - 0.14, z0 - 0.04, 0.004, lin(0x3a3c40));
+      box('pay', 'powder', x0 + 0.03, x1 - 0.03, fr - 0.006, fr, z0 - 0.16, z0 - 0.02, 0, kB, sharp);
+      box('slot', 'iron', -0.06, 0.06, fr - 0.014, fr, 0.72, 0.76, 0.003, kDark);
+      cup(0, 0.6);
+    } else if (s.kind === 'change') {
+      shell();
+      // the change machine: a steel front, a note slot with its lamp, the coin cup low down
+      box('pay', 'stainless', x0 + 0.03, x1 - 0.03, fr - 0.012, fr, 0.5, H - 0.08, 0.006, kSteel);
+      box('pay.display', 'screen', -0.08, 0.08, fr - 0.016, fr - 0.012, H - 0.3, H - 0.22, 0, lin(0x6a1a1a), sharp);
+      box('pay.note', 'iron', -0.06, 0.06, fr - 0.02, fr - 0.012, H - 0.45, H - 0.4, 0.002, kDark);
+      box('pay.coin', 'iron', -0.004, 0.004, fr - 0.016, fr - 0.012, H - 0.56, H - 0.52, 0, kDark, sharp);
+      if (s.pay === 'card') box('pay.card', 'plastic', -0.05, 0.05, fr - 0.02, fr - 0.012, H - 0.7, H - 0.62, 0.004, lin(0x3a3c40));
+      cup(0, 0.36, 'cup');
+    } else {
+      // detergent: a small window of boxes, a button a product, the drop
+      const xa = x0 + 0.04, xb = x1 - 0.04, z0 = H - 0.5, z1 = H - 0.1;
+      shell({ xa, xb, za: z0, zb: z1, dep: 0.1 });
+      box('window', 'glass', xa, xb, fr - 0.004, fr + 0.004, z0, z1, 0, kGlass, pane);
+      box('window.frame', 'powder', xa - 0.02, xb + 0.02, fr - 0.012, fr, z0 - 0.03, z0, 0.004, kDark);
+      const n = 4, cw = (xb - xa) / n;
+      for (let i = 0; i < n; i++) {
+        box('window.box.' + i, 'carton', xa + i * cw + 0.01, xa + (i + 1) * cw - 0.01, fr + 0.02, fr + 0.06, z0, z0 + 0.2, 0, lin(pick(SNACK, R)), sharp);
+        box('button.' + i, 'plastic', xa + i * cw + 0.02, xa + (i + 1) * cw - 0.02, fr - 0.016, fr, z0 - 0.09, z0 - 0.05, 0.003, lin(0xe8e4dc));
+      }
+      pay(xb - 0.07, z0 - 0.12);
+      drop(xa, xb - 0.16, pl + 0.15, pl + 0.42);
+    }
+    if (!probes.length) probes.push({ name: 'height', size: 'h', value: H, range: VK[s.kind].h });
+    // ---- the can bin beside it (right): a drum with a domed lid and its hole
+    if (s.bin === 'yes') {
+      const cx = x1 + 0.17, r = 0.14;
+      lathe('bin', 'powder', [cx, -0.1, 0], [0, 0, 1], [[0, r * 0.95], [0.02, r], [0.72, r], [0.74, r * 1.03], [0.76, r * 1.03]], N(16, 8), kB);
+      lathe('bin.lid', 'powder', [cx, -0.1, 0.76], [0, 0, 1], [[0, r * 1.03], [0.03, r * 0.9], [0.06, r * 0.55], [0.065, r * 0.3]], N(16, 8), kB.map((v) => v * 0.8));
+      if (hi) lathe('bin.hole', 'iron', [cx, -0.1, 0.82], [0, 0, 1], [[0, 0.04], [0.007, 0.04]], 12, kDark);
+    }
+    return { probes, clearance: { front: 0.9, back: 0, side: 0 } };
+  }
+
+  // ---- kiosks: ATMs, copier, terminals ---------------------------------------------------------------
+  const KK = {
+    'atm-wall': { w: [0.6, 0.8], d: [0.3, 0.4], h: [1.7, 1.9] },
+    'atm-lobby': { w: [0.6, 0.75], d: [0.7, 0.85], h: [1.5, 1.65] },
+    'atm-drive': { w: [0.9, 1.2], d: [1.0, 1.3], h: [1.8, 2.0] },
+    copier: { w: [0.6, 0.7], d: [0.65, 0.75], h: [1.15, 1.25] },
+    terminal: { w: [0.45, 0.55], d: [0.4, 0.5], h: [1.35, 1.45] },
+    photo: { w: [0.5, 0.6], d: [0.5, 0.6], h: [1.35, 1.5] },
+  };
+  F.family({
+    id: 'kiosk', name: 'ATMs and kiosks', kind: 'kiosk',
+    budget: (s) => ({ l0: { 'atm-wall': 4000, 'atm-lobby': 4500, 'atm-drive': 5500, copier: 3500, terminal: 3000, photo: 3200 }[s.kind], l1: 450 }),
+    slots: { kind: Object.keys(KK), coinbox: ['no', 'yes'] },
+    dims: { w: (s) => KK[s.kind].w, d: (s) => KK[s.kind].d, h: (s) => KK[s.kind].h },
+    rules(s) {
+      const out = [];
+      if (s.coinbox !== undefined && s.kind !== undefined && s.coinbox === 'yes' && s.kind !== 'copier') out.push('a coin box sits beside a copier');
+      return out;
+    },
+    styles: {
+      bank: { kind: ['atm-wall', 'atm-lobby', 'atm-drive'], coinbox: ['no'] },
+      konbini: { kind: ['atm-lobby', 'copier', 'terminal'] },
+      photo: { kind: ['photo', 'copier'] },
+    },
+    palette(s, r) { return { bank: pick(BANK, r), body: pick([0xe8e6e0, 0xd8dadc, 0x3a3c40, 0xf2f0ea], r) }; },
+    details(s) {
+      const atm = /^atm/.test(s.kind);
+      return atm ? ['fascia', 'screen', 'hood', 'keypad', 'shield', 'card', 'cash', 'receipt', 'camera', 'band', s.kind !== 'atm-wall' && 'plinth', s.kind === 'atm-drive' && 'island', s.kind === 'atm-drive' && 'bollard']
+        : s.kind === 'copier' ? ['body', 'tray', 'lid', 'panel', 'glass', s.coinbox === 'yes' && 'coinbox'] : ['body', 'screen', 'slot', s.kind === 'photo' && 'tray', 'plinth'];
+    },
+    build: (s, lod, m) => buildKiosk(s, lod, m),
+  });
+
+  function buildKiosk(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { tslab } = T;
+    // (L1: the outline and the big faces only)
+    const KEEP = /^(fascia|body|body\.head|body\.cap|plinth|island|bollard\.\d|hood|screen|keypad|shield|lid|lid\.feeder|panel|tray\.exit|tray|coinbox|coinbox\.post|coinbox\.foot)$/;
+    const box = (name, ...a) => { if (hi || KEEP.test(name)) T.box(name, ...a); };
+    const lathe = (name, ...a) => { if (hi || KEEP.test(name)) T.lathe(name, ...a); };
+    const rod = (name, ...a) => { if (hi || KEEP.test(name)) T.rod(name, ...a); };
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kBank = lin(s.colors.bank), kBody = lin(s.colors.body), kDark = lin(0x1a1b1d), kSteel = lin(0x9a9ea2), kGlass = lin(0xd8e8e8), kWhite = lin(0xf4f2ea);
+    const sharp = { as: { sharp: true } }, pane = { as: { sharp: true, solid: false } };
+    const probes = [];
+    let meta = {};
+    if (/^atm/.test(s.kind)) {
+      // the fascia: a lit band in the bank's colors, the screen under its hood, the keypad on a
+      // ledge under a privacy shield, the card slot with its light, the cash mouth, the receipt slot
+      const wall = s.kind === 'atm-wall', drive = s.kind === 'atm-drive';
+      const base = drive ? 0.25 : 0; // (a drive-up stands on its island)
+      let fy, fx0 = x0, fx1 = x1;
+      if (wall) {
+        // through the wall: a fascia panel on the wall (its back at yb), from 0.7 m up
+        fy = yb - 0.12;
+        box('fascia', 'stainless', x0, x1, fy, yb, 0.7, H, 0.006, kSteel, { as: { wall: true } });
+        meta = { wall: true };
+      } else {
+        if (drive) {
+          // a raised curbed island, a bollard at each end
+          box('island', 'granite', x0 - 0.25, x1 + 0.25, yf, yb, 0, base, 0.01, lin(0xb8b4ac));
+          for (const x of [x0 - 0.15, x1 + 0.15]) { lathe('bollard.' + (x < 0 ? 0 : 1), 'powder', [x, yf + 0.15, base], [0, 0, 1], [[0, 0.08], [0.9, 0.08], [0.95, 0.06]], N(14, 8), lin(0xe8c030)); }
+        }
+        const cd = drive ? 0.75 : D;
+        box('plinth', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.03 + (drive ? 0.1 : 0), yf + cd - 0.02 + (drive ? 0.1 : 0), base, base + 0.08, 0, kDark, sharp);
+        box('body', 'powder', x0, x1, yf + 0.02 + (drive ? 0.1 : 0), yf + cd + (drive ? 0.1 : 0), base + 0.08, H, 0.008, kBank.map((v) => v * 0.7 + 0.1));
+        fy = yf + 0.02 + (drive ? 0.1 : 0);
+        box('fascia', 'stainless', x0 + 0.03, x1 - 0.03, fy - 0.012, fy, base + 0.65, H - 0.08, 0.006, kSteel);
+        fy -= 0.012;
+      }
+      const zb = wall ? 0.7 : base + 0.65; // the fascia's foot
+      const zt = H; // top
+      // the bank's band across the top
+      box('band', 'screen', fx0 + 0.03, fx1 - 0.03, fy - 0.006, fy, zt - 0.12, zt - 0.03, 0, kBank, sharp);
+      // the screen in a hood, tilted back
+      const sz1 = Math.min(zb + 0.8, zt - 0.2), sz0 = sz1 - 0.25;
+      box('hood', 'powder', fx0 + 0.08, fx1 - 0.08, fy - 0.08, fy, sz1, sz1 + 0.03, 0.004, kDark);
+      for (const [a, j] of [[fx0 + 0.08, 0], [fx1 - 0.1, 1]]) box('hood.side.' + j, 'powder', a, a + 0.02, fy - 0.08, fy, sz0, sz1, 0.003, kDark);
+      tslab('screen', 'screen', fx0 + 0.1, fx1 - 0.1, [0, fy - 0.004, sz0 + 0.01], [0, fy - 0.03, sz1 - 0.01], 0.008, lin(0x2a5a8a), { sharp: true });
+      // the keypad ledge, sloped, under the privacy shield
+      const kz = zb + 0.32;
+      tslab('keypad', 'stainless', fx0 + 0.1, fx1 - 0.25, [0, fy, kz], [0, fy - 0.14, kz - 0.03], 0.02, kSteel);
+      if (hi) for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) {
+        const kx = fx0 + 0.14 + a * 0.032, t = 0.25 + b * 0.18;
+        box('keypad.key.' + a + '.' + b, 'plastic', kx, kx + 0.024, fy - 0.14 * t - 0.012, fy - 0.14 * t + 0.008, kz - 0.03 * t + 0.009, kz - 0.03 * t + 0.016, 0.002, a === 2 && b < 3 ? lin([0xc83a32, 0xe8c030, 0x3a8a4a][b]) : kWhite);
+      }
+      box('shield', 'plastic', fx0 + 0.09, fx0 + 0.11, fy - 0.15, fy, kz + 0.002, kz + 0.11, 0.003, kDark);
+      box('shield.top', 'plastic', fx0 + 0.11, fx1 - 0.26, fy - 0.15, fy, kz + 0.11, kz + 0.12, 0.003, kDark);
+      // the card slot (with its green light), receipt slot, cash mouth, camera
+      box('card', 'plastic', fx1 - 0.2, fx1 - 0.1, fy - 0.03, fy, kz + 0.06, kz + 0.1, 0.004, kDark);
+      if (hi) box('card.light', 'screen', fx1 - 0.19, fx1 - 0.11, fy - 0.034, fy - 0.03, kz + 0.074, kz + 0.086, 0, lin(0x40d060), sharp);
+      box('receipt', 'plastic', fx1 - 0.2, fx1 - 0.1, fy - 0.02, fy, kz - 0.02, kz + 0.01, 0.003, kDark);
+      box('cash', 'iron', fx0 + 0.16, fx1 - 0.16, fy - 0.03, fy, zb + 0.12, zb + 0.18, 0.004, kDark);
+      lathe('camera', 'glass', [(fx0 + fx1) / 2, fy, (sz1 + 0.03 + zt - 0.12) / 2], [0, -1, 0], [[0, 0.012], [0.008, 0.012], [0.012, 0.006]], 10, kDark, { as: { sharp: true } });
+      probes.push({ name: 'top', size: 'h', value: H, range: KK[s.kind].h });
+    } else if (s.kind === 'copier') {
+      // a base of paper trays, the body, the glass under its lid, the sloped panel, the exit tray
+      const zt = 0.95;
+      box('body', 'powder', x0, x1, yf + 0.02, yb, 0.06, zt, 0.006, kBody);
+      box('plinth', 'rubber', x0 + 0.02, x1 - 0.02, yf + 0.04, yb - 0.02, 0, 0.06, 0, kDark, sharp);
+      for (let i = 0; i < 3; i++) {
+        const z0 = 0.09 + i * 0.13;
+        box('tray.' + i, 'powder', x0 + 0.02, x1 - 0.02, yf, yf + 0.02, z0, z0 + 0.115, 0.004, kBody.map((v) => v * 0.94));
+        box('tray.' + i + '.pull', 'plastic', -0.08, 0.08, yf - 0.012, yf, z0 + 0.08, z0 + 0.1, 0.003, kDark);
+      }
+      box('glass', 'glass', x0 + 0.05, x1 - 0.12, yf + 0.06, yb - 0.08, zt, zt + 0.004, 0, kGlass, sharp);
+      box('lid', 'powder', x0 + 0.03, x1 - 0.03, yf + 0.04, yb - 0.02, zt + 0.004, zt + 0.1, 0.006, kBody);
+      box('lid.feeder', 'powder', x0 + 0.06, x1 - 0.06, yf + 0.1, yb - 0.08, zt + 0.1, zt + 0.16, 0.01, kBody.map((v) => v * 0.9));
+      tslab('panel', 'plastic', x0 + 0.04, x1 - 0.04, [0, yf + 0.04, zt + 0.02], [0, yf - 0.08, zt - 0.03], 0.03, lin(0x3a3c40));
+      tslab('panel.screen', 'screen', x0 + 0.1, x0 + 0.32, [0, yf + 0.025, zt + 0.0], [0, yf - 0.06, zt - 0.03], 0.034, lin(0x2a5a8a), { sharp: true });
+      box('tray.exit', 'powder', x1, x1 + 0.2, -0.15, 0.15, 0.55, 0.57, 0.004, kBody);
+      box('tray.exit.post', 'powder', x1, x1 + 0.02, -0.12, 0.12, 0.45, 0.55, 0.003, kBody);
+      if (s.coinbox === 'yes') {
+        // the coin box on a post beside it (left)
+        const cx = x0 - 0.18;
+        rod('coinbox.post', 'powder', [cx, 0, 0.03], [cx, 0, 0.85], 0.025, kDark, { n: 10 });
+        lathe('coinbox.foot', 'powder', [cx, 0, 0], [0, 0, 1], [[0, 0.14], [0.02, 0.13], [0.03, 0.04]], N(14, 8), kDark);
+        box('coinbox', 'powder', cx - 0.12, cx + 0.12, -0.1, 0.1, 0.85, 1.15, 0.008, kDark);
+        box('coinbox.display', 'screen', cx - 0.08, cx + 0.08, -0.104, -0.1, 1.06, 1.11, 0, lin(0x6a1a1a), sharp);
+        box('coinbox.coin', 'stainless', cx - 0.08, cx - 0.02, -0.112, -0.1, 0.94, 1.02, 0.003, kSteel);
+        box('coinbox.cup', 'stainless', cx + 0.01, cx + 0.09, -0.112, -0.1, 0.88, 0.94, 0.004, kSteel);
+      }
+      probes.push({ name: 'height', size: 'h', value: H, range: KK.copier.h });
+    } else {
+      // a pedestal with a tilted touch screen, a printer slot under it; the photo printer adds an
+      // output tray and a card reader
+      const pw = W - 0.06;
+      box('plinth', 'powder', x0, x1, yf, yb, 0, 0.06, 0.004, kDark);
+      box('body', 'powder', -pw / 2, pw / 2, yf + 0.06, yb - 0.04, 0.06, H - 0.3, 0.008, kBody);
+      box('body.head', 'powder', x0 + 0.01, x1 - 0.01, yf + 0.05, yb - 0.02, H - 0.3, H - 0.05, 0.01, kBody);
+      box('screen', 'screen', x0 + 0.05, x1 - 0.05, yf + 0.04, yf + 0.05, H - 0.27, H - 0.07, 0, lin(0x2a5a8a), sharp);
+      box('body.cap', 'powder', x0 + 0.01, x1 - 0.01, yf + 0.06, yb - 0.02, H - 0.05, H, 0.008, lin(s.kind === 'photo' ? 0x2f5fa8 : 0xc83a32));
+      box('slot', 'iron', -0.1, 0.1, yf + 0.05, yf + 0.06, H - 0.42, H - 0.39, 0.002, kDark);
+      if (s.kind === 'photo') {
+        box('tray', 'plastic', -0.12, 0.12, yf - 0.06, yf + 0.06, H - 0.56, H - 0.54, 0.003, kDark);
+        box('tray.side.0', 'plastic', -0.12, -0.11, yf - 0.06, yf + 0.06, H - 0.54, H - 0.5, 0.002, kDark);
+        box('tray.side.1', 'plastic', 0.11, 0.12, yf - 0.06, yf + 0.06, H - 0.54, H - 0.5, 0.002, kDark);
+        box('slot.card', 'plastic', 0.06, 0.16, yf + 0.04, yf + 0.06, H - 0.36, H - 0.32, 0.003, kDark);
+      }
+      probes.push({ name: 'height', size: 'h', value: H, range: KK[s.kind].h });
+    }
+    return Object.assign({ probes, clearance: { front: 0.9, back: 0, side: 0 } }, meta);
+  }
+})();

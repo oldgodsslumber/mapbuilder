@@ -108,6 +108,8 @@
     'sheet-vinyl': { size: 1.0, px: 512, tiles: 1, tint: true, finish: { rough: 0.38, env: 0.25, normal: 0.15 } },
     carpet: { size: 0.5, px: 512, tiles: 1, tint: true, finish: { rough: 1, env: 0, normal: 0.9 } },
     'carpet-tile': { size: 1.0, px: 1024, tiles: 2, cell: grid(2), g: 0.8, b: 0.3, tint: true, finish: { rough: 1, env: 0, normal: 0.9 } },
+    // the loud carpet of a pachinko or slot parlor: a repeat of diamonds, rings and dots on a ground
+    'carpet-loud': { size: 1.0, px: 1024, tiles: 4, cell: grid(4), g: 0, b: 0, ways: [[0x7a1420, 0xd8a83a, 0x1e1e20], [0x3a1a5a, 0x2ac8c8, 0xf0c83a], [0x1a2448, 0xe8782a, 0xd83a6a], [0x101012, 0x3ae86a, 0xd83ae8]], finish: { rough: 1, env: 0, normal: 0.9 } },
     'polished-concrete': { size: 1.5, px: 1024, tiles: 1, cell: grid(1), g: 2.2, b: 0.6, tint: true, finish: { rough: 0.2, env: 0.45, normal: 0.25 } },
     'sealed-concrete': { size: 1.0, px: 512, tiles: 1, tint: true, finish: { rough: 0.55, env: 0.2, normal: 0.3 } },
     tatami: { size: 1.8, px: 1024, tiles: 2, cell: tatamiCell, ways: [[0xc8c088, 0x1e2a22, 0x000000], [0xd0c48a, 0x3a2a1c, 0x000000]], finish: { rough: 0.8, env: 0.05, normal: 0.6 } },
@@ -151,6 +153,15 @@
       'sheet-vinyl': (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const f = P.noise(x, y, 96, 96); P.set(x, y, clamp(0.8 + (P.fbm(x, y, 4, 4, 4) - 0.5) * 0.1 + (f > 0.82 ? -0.1 : f < 0.12 ? 0.08 : 0))); } },
       carpet: (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, clamp(0.78 + (P.noise(x, y, 170, 170) - 0.5) * 0.22 + (P.fbm(x, y, 6, 6, 3) - 0.5) * 0.08)); },
       'carpet-tile': (P) => paintField(P, pt.cell, (c, x, y) => { const s = (c.i + c.j) % 2 ? P.noise(x, y, 40, 300) : P.noise(x, y, 300, 40); return clamp(0.78 + (s - 0.5) * 0.18 + (P.noise(x, y, 170, 170) - 0.5) * 0.12 + (hash(c.key, 4) - 0.5) * 0.03); }, pt.g, [0.62, 0.62, 0.62]),
+      'carpet-loud': (P) => {
+        // per repeat cell: a diamond outline, a ring inside it, a dot in each corner; pile noise over all
+        for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
+          const c = pt.cell(x, y, P.px), du = c.u - 0.5, dv = c.v - 0.5, dm = Math.abs(du) + Math.abs(dv), rr = Math.hypot(du, dv);
+          const ring = Math.abs(rr - 0.2) < 0.035, diamond = Math.abs(dm - 0.42) < 0.03, dot = Math.hypot(Math.abs(du) - 0.5, Math.abs(dv) - 0.5) < 0.07 || rr < 0.06;
+          const base = diamond ? face2 : ring || dot ? grout : face;
+          P.set(x, y, base.map((v) => clamp(v * (0.86 + (P.noise(x, y, 170, 170) - 0.5) * 0.25 + (P.fbm(x, y, 6, 6, 3) - 0.5) * 0.1 + 0.14))));
+        }
+      },
       'polished-concrete': (P) => paintField(P, pt.cell, (c, x, y) => { const sp = P.noise(x, y, 220, 220); return clamp(0.8 + (P.fbm(x, y, 3, 3, 5) - 0.5) * 0.16 + (sp > 0.86 ? 0.07 : sp < 0.1 ? -0.07 : 0)); }, pt.g, [0.36, 0.36, 0.36]),
       // (trowel marks: faint crossed sweeps, whole waves across the tile so it wraps)
       'sealed-concrete': (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const sw = Math.sin((x / P.px) * Math.PI * 12 + P.fbm(x, y, 4, 4, 3) * 14) * Math.sin((y / P.px) * Math.PI * 8 + P.fbm(y, x, 3, 3, 3) * 11); P.set(x, y, clamp(0.74 + (P.fbm(x, y, 4, 4, 5) - 0.5) * 0.18 + sw * 0.008)); } },
@@ -169,6 +180,7 @@
       'sheet-vinyl': (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.noise(x, y, 64, 64) - 0.5) * 0.1); },
       carpet: (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 170, 170)); },
       'carpet-tile': (P) => reliefField(P, pt.cell, pt.g, pt.b, (c, x, y) => (P.noise(x, y, 170, 170) - 0.5) * 0.5),
+      'carpet-loud': (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 170, 170)); },
       'sealed-concrete': (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.fbm(x, y, 16, 16, 3) - 0.5) * 0.2); },
       tatami: (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const c = pt.cell(x, y, P.px); P.set(x, y, c.d < P.px * 0.0167 ? 0.55 : 0.5 + 0.25 * Math.sin((c.u * P.px) * 1.9) - (Math.sin(c.v * Math.PI * 2 * 64) > 0.92 ? 0.2 : 0)); } },
       quarry: (P) => reliefField(P, pt.cell, pt.g, pt.b, (c, x, y) => (P.fbm(x, y, 24, 24, 3) - 0.5) * 0.15),
@@ -192,13 +204,13 @@
   // zashiki of an izakaya), its edge a wood step nosing, the lower floor sealed concrete (the doma).
   const PX = 1.2, PY = 1.0;
   const TINT = { 'wood-strip': 'wood', parquet: 'wood', 'sheet-vinyl': [0x9a8a70, 0x6a7a8a, 0xb8a888, 0x7a6a5a, 0x5a6a5a], carpet: [0x5a2a2a, 0x2a3a5a, 0x4a4a4a, 0x6a5a40, 0x2a4a3a], 'carpet-tile': [0x4a4a50, 0x3a4250, 0x5a5048, 0x3a4a40], 'polished-concrete': [0x9a9894, 0x8a8682, 0xa8a49c], 'sealed-concrete': [0x6a6864, 0x7a746a, 0x5a5a58] };
-  const THICK = { tile: 0.012, checker: 0.012, hex: 0.01, penny: 0.008, quarry: 0.015, marble: 0.015, terrazzo: 0.012, 'wood-strip': 0.015, parquet: 0.015, vct: 0.004, 'sheet-vinyl': 0.003, carpet: 0.01, 'carpet-tile': 0.008, 'polished-concrete': 0.004, 'sealed-concrete': 0.004, tatami: 0.05 };
+  const THICK = { tile: 0.012, checker: 0.012, hex: 0.01, penny: 0.008, quarry: 0.015, marble: 0.015, terrazzo: 0.012, 'wood-strip': 0.015, parquet: 0.015, vct: 0.004, 'sheet-vinyl': 0.003, carpet: 0.01, 'carpet-loud': 0.01, 'carpet-tile': 0.008, 'polished-concrete': 0.004, 'sealed-concrete': 0.004, tatami: 0.05 };
   const TILEY = ['tile', 'checker', 'hex', 'penny', 'quarry', 'marble', 'vct', 'terrazzo'];
   const SCALED = ['tile', 'checker', 'hex', 'penny', 'quarry', 'marble', 'vct', 'carpet-tile', 'wood-strip', 'parquet'];
   F.family({
     id: 'floor', name: 'Floors', kind: 'floor',
     budget: { l0: 3000, l1: 400 },
-    bad: [{ pattern: 'carpet', base: 'tile-base' }, { pattern: 'tatami', threshold: 'aluminum' }, { level: 'raised', pattern: 'checker' }, { border: 'band', pattern: 'carpet' }, { pattern: 'quarry', colorway: 'c' }],
+    bad: [{ pattern: 'carpet', base: 'tile-base' }, { pattern: 'carpet-loud', base: 'tile-base' }, { pattern: 'tatami', threshold: 'aluminum' }, { level: 'raised', pattern: 'checker' }, { border: 'band', pattern: 'carpet' }, { pattern: 'quarry', colorway: 'c' }],
     slots: {
       pattern: Object.keys(PATTERNS),
       colorway: ['a', 'b', 'c', 'd'],
@@ -207,6 +219,8 @@
       base: ['none', 'wood-skirting', 'vinyl-cove', 'tile-base'],
       threshold: ['none', 'aluminum', 'brass', 'wood'],
       level: ['flush', 'raised'],
+      stepstone: ['none', 'stone'],
+      pit: ['none', 'horigotatsu'],
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech', 'hinoki'],
     },
     dims: {
@@ -225,19 +239,21 @@
       }
       if (def('base')) {
         if (s.base === 'tile-base' && !TILEY.includes(s.pattern)) out.push('a tile base goes with a tile floor');
-        if (s.base === 'vinyl-cove' && !['vct', 'sheet-vinyl', 'carpet', 'carpet-tile', 'polished-concrete', 'sealed-concrete'].includes(s.pattern)) out.push('a cove base goes with vinyl, carpet or concrete');
-        if (s.base === 'wood-skirting' && !['wood-strip', 'parquet', 'carpet', 'tatami', 'marble', 'terrazzo'].includes(s.pattern)) out.push('wood skirting goes with wood, carpet, tatami or stone');
+        if (s.base === 'vinyl-cove' && !['vct', 'sheet-vinyl', 'carpet', 'carpet-loud', 'carpet-tile', 'polished-concrete', 'sealed-concrete'].includes(s.pattern)) out.push('a cove base goes with vinyl, carpet or concrete');
+        if (s.base === 'wood-skirting' && !['wood-strip', 'parquet', 'carpet', 'carpet-loud', 'tatami', 'marble', 'terrazzo'].includes(s.pattern)) out.push('wood skirting goes with wood, carpet, tatami or stone');
         if (s.base === 'none' && !['sealed-concrete', 'polished-concrete'].includes(s.pattern) && s.pattern !== 'tatami') out.push('a finished floor has a base');
       }
       if (def('threshold')) {
         if (s.pattern === 'tatami' && s.threshold !== 'wood' && s.threshold !== 'none') out.push('tatami meets a wood sill');
-        if ((s.pattern === 'carpet' || s.pattern === 'carpet-tile') && s.threshold === 'none') out.push('carpet ends at a threshold strip');
+        if (/^carpet/.test(s.pattern) && s.threshold === 'none') out.push('carpet ends at a threshold strip');
       }
       if (def('level')) {
         if (s.level === 'raised' && !['tatami', 'wood-strip'].includes(s.pattern)) out.push('a raised platform is tatami or wood');
         if (s.pattern === 'tatami' && s.level !== 'raised') out.push('tatami is on a raised platform');
         if (s.level === 'raised' && s.threshold !== 'none') out.push('a raised floor\'s edge is its step');
       }
+      if (def('stepstone') && s.stepstone !== 'none' && s.level !== 'raised') out.push('a step stone is in front of a raised floor');
+      if (def('pit') && s.pit !== 'none' && s.level !== 'raised') out.push('a pit is cut in a raised floor');
       if (def('species')) {
         const wood = pt.tint && TINT[s.pattern] === 'wood' || s.base === 'wood-skirting' || s.threshold === 'wood' || s.level === 'raised';
         if (!wood && s.species !== 'oak') out.push('no wood, no species (oak as a placeholder)');
@@ -254,6 +270,8 @@
       bar: { pattern: ['wood-strip', 'parquet', 'hex', 'checker'] },
       store: { pattern: ['vct', 'polished-concrete', 'carpet-tile', 'wood-strip'] },
       restaurant: { pattern: ['carpet', 'parquet', 'marble', 'wood-strip'] },
+      pachinko: { pattern: ['carpet-loud'], base: ['vinyl-cove', 'wood-skirting'], threshold: ['brass', 'aluminum'] },
+      zashiki: { pattern: ['tatami'], level: ['raised'], stepstone: ['stone', 'none'], pit: ['horigotatsu', 'none'] },
     },
     palette(s, r) {
       const t = TINT[s.pattern], st = F.SPECIES_STAIN && F.SPECIES_STAIN[s.species];
@@ -262,7 +280,7 @@
       return { floor: t === 'wood' ? pick(stains) : t ? pick(t) : 0xffffff, doma: pick(TINT['sealed-concrete']), wood: pick(stains), metal: s.threshold === 'brass' ? 0xc9a14a : 0xc8cacc, base: s.base === 'vinyl-cove' ? pick([0x2a2a2a, 0x5a5048, 0x8a8478]) : 0xf0eee8 };
     },
     details(s) {
-      return ['floor', s.border !== 'none' && 'border', s.base !== 'none' && 'base', s.threshold !== 'none' && 'threshold', s.level === 'raised' && 'platform', s.level === 'raised' && 'step'];
+      return ['floor', s.border !== 'none' && 'border', s.base !== 'none' && 'base', s.threshold !== 'none' && 'threshold', s.level === 'raised' && 'platform', s.level === 'raised' && 'step', s.stepstone === 'stone' && 'stepstone', s.pit === 'horigotatsu' && 'pit'];
     },
     build: (s, lod, m) => buildFloor(s, lod, m),
   });
@@ -313,15 +331,30 @@
     if (raised) {
       const nose = 0.035; // the nosing's depth past the riser
       // the platform's body: a wood box from the doma up, its front (the riser) 41 mm behind the edge
-      m.as('platform.riser', s.species, () => K.wood(m, [1, 0, 0], () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, F.densify([[-PX, yPlat + 0.041], [PX, yPlat + 0.041], [PX, PY], [-PX, PY]], 0.3), lowTh - 0.002, zr - th, 0, kWood, { nE: 1, nT: 1 })), { joint: true });
+      // (a horigotatsu pit: the body and the floor over it are four pieces round the hole)
+      const pit = s.pit === 'horigotatsu', hx0 = -0.5, hx1 = 0.5, hy0 = yPlat + 0.25, hy1 = PY - 0.15;
+      const around = (y0) => (pit ? [[-PX, y0, PX, hy0], [-PX, hy1, PX, PY], [-PX, hy0, hx0, hy1], [hx1, hy0, PX, hy1]] : [[-PX, y0, PX, PY]]);
+      around(yPlat + 0.041).forEach(([a, b, c, d], i) => m.as('platform.riser' + (pit ? '.' + i : ''), s.species, () => K.wood(m, [1, 0, 0], () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, F.densify([[a, b], [c, b], [c, d], [a, d]], hi ? 0.3 : 10), lowTh - 0.002, zr - th, 0, kWood, { nE: 1, nT: 1 })), { joint: true }));
       t0 = m.count;
-      m.as('platform', mat, () => panel({ x0: -PX, y0: yPlat + 0.051, x1: PX, y1: PY, z0: zr - th, z1: zr }), Object.assign({ joint: true }, open));
+      around(yPlat + 0.051).forEach(([a, b, c, d], i) => m.as('platform' + (pit ? '.' + i : ''), mat, () => panel({ x0: a, y0: b, x1: c, y1: d, z0: zr - th, z1: zr }), Object.assign({ joint: true }, open)));
       scaleUV(t0);
+      if (pit) {
+        // the pit's floor: a wood board down in the hole (its depth for legs under a low table)
+        const pz = Math.max(lowTh + 0.01, zr - 0.42);
+        m.as('pit', s.species, () => K.wood(m, [1, 0, 0], () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, F.densify([[hx0, hy0], [hx1, hy0], [hx1, hy1], [hx0, hy1]], hi ? 0.3 : 10), lowTh - 0.002, pz, 0, kWood.map((v) => v * 0.8), { nE: 1, nT: 1 })), { joint: true });
+      }
+      if (s.stepstone === 'stone') {
+        // the step stone (kutsunugi-ishi) on the doma in front of the edge, about half the rise
+        const sz = Math.max(0.12, Math.min(0.2, zr * 0.5));
+        m.as('stepstone', 'granite', () => K.rbox(m, [0.3, yPlat - 0.21, (lowTh - 0.002 + sz) / 2], [1, 0, 0], 0.32, [0, 1, 0], 0.16, [0, 0, 1], (sz - lowTh + 0.002) / 2, hi ? 0.02 : 0, lin(0x8a8884)), { joint: true });
+        surfaces.push({ rect: [0.05, yPlat - 0.33, 0.55, yPlat - 0.09], z: sz });
+      }
       // the step nosing (kamachi): a square wood beam along the edge, its top level with the floor
       const top = zr;
       // (it spans y 0..51 mm: the platform's floor meets its back face, its back 10 mm into the body)
       m.as('step', s.species, () => K.wood(m, [1, 0, 0], () => F.bar(m, [-PX, yPlat + 0.0255, top - 0.05], [PX, yPlat + 0.0255, top - 0.05], [0, 0, 1], 0.05, 0.0255, 0.004, kWood, hi)), { joint: true });
-      surfaces.push({ rect: [-PX + 0.1, yPlat + 0.15, PX - 0.1, PY - 0.1], z: top });
+      if (pit) surfaces.push({ rect: [-PX + 0.1, hy0, hx0 - 0.05, hy1], z: top }, { rect: [hx1 + 0.05, hy0, PX - 0.1, hy1], z: top });
+      else surfaces.push({ rect: [-PX + 0.1, yPlat + 0.15, PX - 0.1, PY - 0.1], z: top });
     }
     // ---- trims along the walls (back, +y; left, -x), on the floor's top
     const fz = raised ? zr : lowTh;
@@ -372,7 +405,7 @@
       clearance: { front: 0, back: 0, side: 0 },
       probes: [
         { name: 'floor top', x: 0.3, y: -0.5, range: [0.002, 0.02] },
-        raised && { name: 'platform height', x: 0.3, y: 0.5, range: [0.3, 0.46] },
+        raised && { name: 'platform height', x: s.pit === 'horigotatsu' ? 0.9 : 0.3, y: 0.5, range: [0.3, 0.46] },
       ].filter(Boolean),
     };
   }
