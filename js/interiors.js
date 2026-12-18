@@ -26,7 +26,7 @@
     const { meta } = F.build(spec, 1);
     const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for (const c of meta.collide) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c.min[k]); mx[k] = Math.max(mx[k], c.max[k]); }
-    const out = { mn, mx, boxes: meta.collide, seats: meta.seats || [], surfaces: meta.surfaces || [], clearance: meta.clearance || {}, mount: meta.mount, through: !!meta.through, inWall: meta.inWall || 0 };
+    const out = { mn, mx, boxes: meta.collide, seats: meta.seats || [], surfaces: meta.surfaces || [], clearance: meta.clearance || {}, mount: meta.mount, through: !!meta.through, inWall: meta.inWall || 0, lights: meta.lights || null, flat: !!meta.floor };
     if (fpCache.size >= 4000) fpCache.delete(fpCache.keys().next().value);
     fpCache.set(key, out);
     return out;
@@ -63,6 +63,8 @@
       // (a piece set in a wall's gap, a vault door: walked through, and through its wall)
       if (fp.through) p.through = true;
       if (fp.inWall) p.inWall = true;
+      // (a mat or a rug laid on the floor: walked over, stood on)
+      if (fp.flat) p.flat = true;
       p.seats = fp.seats.map((q) => ({ p: [...toRoom(q.p, x, y, a), z + q.p[2]], facing: toRoom(q.facing, 0, 0, a), h: q.h }));
       p.surfaces = fp.surfaces.map((q) => ({ rect: rectOf([q.rect[0], q.rect[1]], [q.rect[2], q.rect[3]], x, y, a), z: z + q.z, of: p }));
       L.pieces.push(p);
@@ -103,7 +105,7 @@
     for (const d of plan.doors || []) if ((d.kind === 'front' || d.kind === 'back') && !P.some((p) => p.role === 'exit sign' && Math.abs(p.x - d.x) < 0.05)) out.push(`no exit sign at the ${d.kind} door`);
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
       const a = P[i], b = P[j];
-      if ((a.group && a.group === b.group) || a.on === b || b.on === a) continue;
+      if ((a.group && a.group === b.group) || a.on === b || b.on === a || a.flat || b.flat) continue;
       if (a.z1 <= b.z0 + eps || b.z1 <= a.z0 + eps) continue;
       const ox = Math.min(a.rect[2], b.rect[2]) - Math.max(a.rect[0], b.rect[0]), oy = Math.min(a.rect[3], b.rect[3]) - Math.max(a.rect[1], b.rect[1]);
       if (ox > 0.01 && oy > 0.01) out.push(`${a.family}${a.role ? ' ' + a.role : ''} overlaps ${b.family}${b.role ? ' ' + b.role : ''} (${ox.toFixed(2)} x ${oy.toFixed(2)})`);
@@ -114,7 +116,7 @@
       if (d.wall !== 'inner' || d.fixed) continue;
       const w = plan.walls[d.wi], sg = d.swing || 1, hx = d.x - d.w / 2, hy = sg > 0 ? w.y1 : w.y0;
       for (const p of P) {
-        if (p.on || p.z0 > 2.0) continue;
+        if (p.on || p.flat || p.z0 > 2.0) continue;
         const [x0, y0, x1, y1] = p.rect;
         // (the rect within the quadrant's box, and its nearest point within the leaf's reach)
         const qy0 = sg > 0 ? hy : hy - d.w, qy1 = sg > 0 ? hy + d.w : hy;
@@ -154,7 +156,7 @@
       { wall: 'left', len: Y1 - Y0, along: (r) => [r[1], r[3]], gap: (r) => r[0] - X0 },
       { wall: 'right', len: Y1 - Y0, along: (r) => [r[1], r[3]], gap: (r) => X1 - r[2] },
     ];
-    const P = plan.pieces.filter((p) => !p.on && p.z0 < 2.4 && p.role !== 'exit sign' && (p.zone || 0) === 0);
+    const P = plan.pieces.filter((p) => !p.on && !p.flat && p.z0 < 2.4 && p.role !== 'exit sign' && (p.zone || 0) === 0);
     for (const w of WL) {
       const n = Math.max(1, Math.round(w.len / step)), dressed = new Uint8Array(n);
       const mark = (a, b) => { for (let i = Math.max(0, Math.floor(a / step)); i < Math.min(n, Math.ceil(b / step)); i++) dressed[i] = 1; };
@@ -183,7 +185,7 @@
       free[j * nx + i] = 1;
     }
     for (const p of plan.pieces) {
-      if (p.z0 > 1.5 || p.on) continue;
+      if (p.z0 > 1.5 || p.on || p.flat) continue;
       // (a piece built to be walked through, a vault door's frame: only its collision boxes that stand
       // in a walker's way)
       const rects = p.through ? footprint(p.spec).boxes.filter((b) => b.max[2] > 0.1 && b.min[2] < 1.5).map((b) => rectOf(b.min, b.max, p.x, p.y, p.a)) : [p.rect];
@@ -1340,7 +1342,7 @@
     const ok = (p, wall, aisle, hung, staffOk) => {
       const [x0, y0, x1, y1] = p.rect;
       if (x0 < Z[0] - 0.005 || y0 < Z[1] - 0.005 || x1 > Z[2] + 0.005 || y1 > Z[3] + 0.005 || p.z1 > H - 0.02) return false;
-      for (const q of L.pieces) if (q !== p && !q.on && zOver(p, q) && hit(p.rect, q.rect)) return false;
+      for (const q of L.pieces) if (q !== p && !q.on && !q.flat && zOver(p, q) && hit(p.rect, q.rect)) return false;
       for (const w of plan.walls || []) if (hit(p.rect, [w.x0, w.y0, w.x1, w.y1])) return false;
       // (nothing tall before the glass, not even round a corner)
       for (const g of plan.windows || []) {
@@ -1359,7 +1361,7 @@
       }
       if (aisle > 0 && p.z0 < 1.5) {
         const A = { front: [x0, y1, x1, y1 + aisle], back: [x0, y0 - aisle, x1, y0], left: [x1, y0, x1 + aisle, y1], right: [x0 - aisle, y0, x0, y1] }[wall];
-        for (const q of L.pieces) if (q !== p && !q.on && q.z0 < 1.5 && hit(A, q.rect)) return false;
+        for (const q of L.pieces) if (q !== p && !q.on && !q.flat && q.z0 < 1.5 && hit(A, q.rect)) return false;
       }
       if (p.z0 >= 1.5) return true;
       const g = I.grid(plan), reach = I.flood(g, plan.doors[0]);
@@ -1375,6 +1377,31 @@
       L.pieces.pop();
       return null;
     };
+    // the room's look (the lighting pass set it): its plants for the fill's, its floor pieces after
+    // the trade's, its mat and umbrella stand at the front door (js/furnish-plants.js,
+    // js/furnish-floorkit.js, ROOM_DETAILS_PLAN.md)
+    const look = plan.look || I.lookOfRoom(plan.room), jp = JP_LOOKS.includes(look), recipe = plan.room.recipe;
+    const rr = F.rng(((plan.room.seed | 0) * 31 + 17) >>> 0);
+    const lookKinds = (fid) => ((F.families[fid].styles || {})[look] || {}).kind || [];
+    fill.floor = (fill.floor || []).map((c) => (c.role === 'plant' ? Object.assign({}, c, { make: () => L.roll('plant', look, { mount: ['floor'] }) }) : c));
+    const EXTRA = { coatrack: ['bar', 'cafe', 'diner', 'bank'], woodstove: ['bar', 'cafe', 'diner'], kerosene: ['bar', 'cafe', 'diner', 'cleaners', 'laundromat', 'konbini'], barrel: ['bar', 'cafe'], crates: ['bar', 'cafe'], icechest: ['bar', 'diner'], gumball: ['diner', 'laundromat', 'konbini'], watercooler: ['bank', 'laundromat', 'cleaners'], floorfan: ['bar', 'cafe', 'diner', 'cleaners', 'laundromat'], tanuki: ['bar', 'diner', 'cafe'], easel: ['cafe', 'bar', 'bank'], highchair: ['diner', 'cafe'], trashcan: ['cafe', 'diner', 'laundromat', 'konbini'] };
+    const extra = lookKinds('floorkit').filter((k) => EXTRA[k] && EXTRA[k].includes(recipe));
+    for (let i = extra.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [extra[i], extra[j]] = [extra[j], extra[i]]; }
+    for (const k of extra.slice(0, 3)) fill.floor.push({ make: one(L, 'floorkit', look, { kind: [k] }), role: k, max: 1, aisle: 0.8 });
+    const door = plan.doors[0];
+    if (door && door.wall === 'front') {
+      // (a mat just inside, as wide as the door)
+      const mat = L.roll('floorkit', look, { kind: ['mat'], mat: ['entry'] }, { w: Math.min(1.8, door.w + 0.2), d: 0.6 }), mf = L.fp(mat);
+      L.put(mat, door.x, Z[1] + 0.05 - mf.mn[1], 0, 0, { role: 'entry mat' });
+      // (an umbrella stand beside it, a Japanese shop's locking rack; an Okinawan shop's shisa pair)
+      const sides = door.x > (Z[0] + Z[2]) / 2 ? [-1, 1] : [1, -1];
+      if (look === 'okinawa') {
+        for (const sg of [-1, 1]) { const sh = L.roll('floorkit', look, { kind: ['shisa'], side: [sg < 0 ? 'left' : 'right'] }), wd = widthOf(L, sh); tryPut(sh, 'front', sg < 0 ? door.x - door.w / 2 - 0.42 - wd : door.x + door.w / 2 + 0.42, 0.05, 'shisa', 0.6); }
+      } else if (lookKinds('floorkit').includes('umbrella')) {
+        const um = L.roll('floorkit', look, { kind: ['umbrella'], rack: [jp ? 'lock' : 'stand'] }), wd = widthOf(L, um);
+        for (const sg of sides) if (tryPut(um, 'front', sg < 0 ? door.x - door.w / 2 - 0.42 - wd : door.x + door.w / 2 + 0.42, 0.05, 'umbrella stand', 0.6)) break;
+      }
+    }
     const used = new Map();
     // the floor pieces along each bare run, longest first (the runs read again after each run)
     for (let pass = 0; pass < 30; pass++) {
@@ -1404,21 +1431,203 @@
     }
     // the decor on what is still bare: one piece a metre and a half, centred in the run, hung at eye
     // height (or under the ceiling's 20 cm)
-    if (!fill.decor) return;
     const WALLS = ['front', 'back', 'left', 'right'];
+    // things on the tables and counters, by the look: a bud vase or a table card on a dining table, a
+    // tip jar or a lucky cat and a cash tray by the register, a bell on the cleaner's counter, a
+    // potted plant on the bank's check desk
+    const onTop = (t, spec, at, role) => {
+      const top = t.surfaces && t.surfaces[0];
+      if (!top || !spec) return null;
+      const f = L.fp(spec), [a0, b0, a1, b1] = top.rect, r = Math.max(f.mx[0] - f.mn[0], f.mx[1] - f.mn[1]) / 2 + 0.03;
+      if (a1 - a0 < 2 * r + 0.05 || b1 - b0 < 2 * r + 0.05) return null;
+      const xy = at === 'end' ? (a1 - a0 > b1 - b0 ? [a1 - r - 0.04, (b0 + b1) / 2] : [(a0 + a1) / 2, b1 - r - 0.04]) : [(a0 + a1) / 2 - 0.08, (b0 + b1) / 2 - 0.08];
+      const p = L.put(spec, xy[0], xy[1], t.a, top.z, { role, on: t, group: t.group || null });
+      if (L.pieces.some((q) => q !== p && (q.on === t || (q.on && q.on.on === t)) && zOver(p, q) && hit(p.rect, q.rect)) || L.pieces.some((q) => q !== p && q !== t && !q.on && !q.flat && q.z0 < p.z1 && q.z1 > p.z0 && hit(p.rect, q.rect))) { L.pieces.pop(); return null; }
+      return p;
+    };
+    const fk = lookKinds('floorkit');
+    for (const t of L.pieces.slice()) {
+      if (t.zone || t.on) continue;
+      if (t.role === 'table' && (recipe === 'cafe' || recipe === 'diner')) {
+        const k = fk.includes('vase') && rr() < 0.6 ? 'vase' : fk.includes('tentcard') ? 'tentcard' : null;
+        if (k) onTop(t, L.roll('floorkit', look, k === 'vase' ? { kind: ['vase'], vase: ['bud'] } : { kind: [k] }), 'mid', k);
+      } else if (t.role === 'counter' && recipe === 'cafe' && fk.includes('tipjar')) onTop(t, L.roll('floorkit', look, { kind: ['tipjar'] }), 'end', 'tip jar');
+      else if (t.role === 'counter' && recipe === 'konbini') {
+        if (fk.includes('cashtray')) onTop(t, L.roll('floorkit', look, { kind: ['cashtray'] }), 'mid', 'cash tray');
+        if (fk.includes('luckycat')) onTop(t, L.roll('floorkit', look, { kind: ['luckycat'] }), 'end', 'lucky cat');
+      } else if (t.role === 'counter' && recipe === 'cleaners') onTop(t, L.roll('floorkit', look, { kind: ['bell'] }), 'end', 'bell');
+      else if (t.role === 'check desk') onTop(t, L.roll('plant', look, { mount: ['table'] }), 'end', 'desk plant');
+    }
+    // a noren over the doorway to the back, in Japan's looks: hung on the wall over the door, its
+    // hem 1.6 m up or more
+    if (jp) for (const d of plan.doors) {
+      const toBack = d.wall === 'back' || (d.wall === 'inner' && Math.abs(plan.walls[d.wi].y0 - Df) < 0.3 && (d.swing || 1) > 0);
+      if (!toBack || d.fixed) continue;
+      const top = (d.top || 2.1) + 0.06, h = Math.min(0.6, top - 1.6);
+      if (h < 0.45 || top > H - 0.05) continue;
+      const nr = L.roll('wallkit', look, { kind: ['noren'] }, { w: d.w + 0.1, h }), f = L.fp(nr);
+      const yw = d.wall === 'back' ? Df : plan.walls[d.wi].y0;
+      const p = L.put(nr, d.x, yw - f.mx[1], 0, top - f.mx[2], { role: 'noren' });
+      if (L.pieces.some((q) => q !== p && !q.on && !q.flat && zOver(p, q) && hit(p.rect, q.rect))) L.pieces.pop();
+    }
+    // the sconces (the lighting pass's, fill.sconce), one every few metres of bare wall, their
+    // bottoms at 1.75 m
+    if (fill.sconce) for (const run of I.bareWalls(plan).filter((r) => r.len >= 1.0 && WALLS.includes(r.wall))) {
+      const n = Math.max(1, Math.floor(run.len / fill.sconce.every));
+      for (let i = 0; i < n; i++) {
+        const spec = fill.sconce.make(), f = L.fp(spec), wd = f.mx[0] - f.mn[0];
+        if (H - 0.1 - (f.mx[2] - f.mn[2]) < 1.75) continue;
+        tryPut(spec, run.wall, run.a + (run.len * (i + 0.5)) / n - wd / 2, 0, 'sconce', 0, 1.75 - f.mn[2]);
+      }
+    }
+    if (!fill.decor) return;
+    const wk = lookKinds('wallkit').filter((k) => k !== 'noren');
+    let nDecor = 0;
     for (const run of I.bareWalls(plan).filter((r) => r.len >= 0.9 && WALLS.includes(r.wall))) {
       const n = Math.max(1, Math.floor(run.len / 1.6));
       for (let i = 0; i < n; i++) {
-        const spec = L.roll('walldecor', fill.decor.style || null, fill.decor.fix || { kind: ['frame', 'clock'] }), f = L.fp(spec), wd = f.mx[0] - f.mn[0];
+        // (every other piece from the look's wall kit: a mirror, a shelf, snowshoes, a ristra, a kamidana)
+        const kit = wk.length && (i + nDecor++) % 2 === 1;
+        const spec = kit ? L.roll('wallkit', look, { kind: wk }) : L.roll('walldecor', fill.decor.style || null, fill.decor.fix || { kind: ['frame', 'clock'] }), f = L.fp(spec), wd = f.mx[0] - f.mn[0];
         if (wd > run.len / n - 0.2) continue;
         // (its middle at 1.7 m; anything deeper than a frame, a mounted head or a TV, kept over the
-        // walkers' heads: its underside at 1.55 m or more; under the ceiling's 20 cm)
-        const h = f.mx[2] - f.mn[2], deep = f.mx[1] - f.mn[1] > 0.1, z0 = Math.min(H - 0.2 - h, Math.max(deep ? 1.55 : 1.2, 1.7 - h / 2));
+        // walkers' heads: its underside at 1.55 m or more; under the ceiling's 20 cm; a kamidana and an
+        // air conditioner up under the ceiling)
+        const h = f.mx[2] - f.mn[2], deep = f.mx[1] - f.mn[1] > 0.1, high = kit && (spec.kind === 'kamidana' || spec.kind === 'ac');
+        const z0 = high ? H - 0.15 - h : Math.min(H - 0.2 - h, Math.max(deep ? 1.55 : 1.2, 1.7 - h / 2));
         if (z0 < (deep ? 1.55 : 1.0)) continue;
         const z = z0 - f.mn[2];
         tryPut(spec, run.wall, run.a + (run.len * (i + 0.5)) / n - wd / 2, 0, 'wall decor', 0, z);
       }
     }
+  };
+
+  // ---- the lighting ---------------------------------------------------------------------------------
+  // Every room is lit by its fixtures (family `light`, js/furnish-lights.js): the trade's general
+  // light over the front room in the look of its regional pack (I.lookOf), a light in every back
+  // room, sconces on the bare walls of a bar or a dining room, a banker's lamp on a banker's desk, a
+  // candle on a bar table. The shell (I.shell) hangs a point light at each fixture's lights.
+  const LOOK_PACKS = {
+    colonial: ['northeast-colonial', 'bos-brick-rows', 'dc-rowhouse', 'dc-federal'],
+    nautical: ['coastal-new-england'],
+    urban: ['dense-downtown', 'classic-northeast-urban', 'nyc-manhattan-towers', 'bos-downtown', 'dc-downtown', 'chi-loop', 'sf-downtown', 'sd-downtown', 'la-downtown'],
+    vintage: ['nyc-brownstone', 'nyc-outer-boroughs', 'bos-three-deckers', 'chi-flats', 'chi-bungalow', 'sf-rows'],
+    suburban: ['suburban-midwest'],
+    farm: ['rural-farmland'],
+    gulf: ['southern-gulf', 'nola-quarter', 'nola-shotgun', 'nola-garden'],
+    lodge: ['jh-town', 'jh-valley', 'jh-village', 'pacific-northwest'],
+    southwest: ['desert-southwest', 'lv-valley'],
+    vegas: ['lv-strip'],
+    socal: ['la-flats', 'sd-beach'],
+    tropical: ['hnl-waikiki', 'hnl-neighborhoods'],
+    'jp-urban': ['tky-residential', 'tky-ekimae', 'tky-marunouchi', 'tky-bayside'],
+    'jp-old': ['tky-shitamachi', 'rj-oldtown', 'rj-satoyama', 'rj-roadside', 'rj-port'],
+    okinawa: ['oki-town', 'oki-coast', 'oki-naha', 'oki-village'],
+    'jp-snow': ['rj-snow'],
+    onsen: ['rj-onsen'],
+  };
+  const LOOK_OF = {};
+  for (const k in LOOK_PACKS) for (const id of LOOK_PACKS[k]) LOOK_OF[id] = k;
+  I.LOOKS = Object.keys(LOOK_PACKS);
+  // a regional pack's look (a pack of one's own: the country's everyday one)
+  I.lookOf = (packId, region) => LOOK_OF[packId] || (region === 'jp' ? 'jp-urban' : 'suburban');
+  const JP_LOOKS = ['jp-urban', 'jp-old', 'okinawa', 'jp-snow', 'onsen'];
+  I.lookOfRoom = (room) => (room.look && LOOK_PACKS[room.look] ? room.look : JP_LOOKS.includes(room.look) ? room.look : room.region === 'jp' || room.recipe === 'konbini' ? 'jp-urban' : 'suburban');
+  // the general light: { kind, forms (the look's choice of them), step (m between them) }
+  const generalLight = (recipe, look) => {
+    const jp = JP_LOOKS.includes(look), has = (...l) => l.includes(look);
+    switch (recipe) {
+      case 'konbini': return { kind: 'batten', forms: ['wrap'], step: 2.2 };
+      case 'bank': return has('colonial', 'vintage', 'gulf', 'lodge', 'southwest', 'vegas', 'socal', 'tropical', 'nautical') ? { kind: 'downlight', step: 2.0, feature: has('lodge') ? ['chandelier', ['antler']] : has('southwest') ? ['chandelier', ['wagon']] : has('colonial', 'vintage', 'gulf', 'vegas') ? ['chandelier', ['arms']] : null } : { kind: 'troffer', step: 2.4 };
+      case 'diner': return has('gulf', 'tropical', 'southwest', 'farm') ? { kind: 'fan', step: 3.0 } : jp || has('suburban') ? { kind: 'troffer', step: 2.4 } : { kind: 'downlight', step: 2.0 };
+      case 'cafe': return has('urban', 'socal', 'vegas', 'jp-urban') ? { kind: 'track', step: 2.6 } : has('jp-old', 'jp-snow', 'onsen') ? { kind: 'pendant', forms: ['paper'], step: 2.2 } : has('okinawa', 'tropical') ? { kind: 'fan', forms: ['cane', 'wood'], step: 3.0 } : { kind: 'pendant', step: 2.2 };
+      case 'bar': return has('lodge') ? { kind: 'chandelier', forms: ['antler'], step: 3.2 } : has('farm', 'southwest') ? { kind: 'chandelier', forms: ['wagon'], step: 3.2 } : has('colonial', 'vintage', 'vegas') ? { kind: 'chandelier', forms: ['arms'], step: 3.2 } : has('gulf', 'tropical') ? { kind: 'fan', step: 3.0 } : has('okinawa') ? { kind: 'lantern', forms: ['ryukyu'], step: 2.0 } : jp ? { kind: 'lantern', forms: ['chochin'], step: 2.0 } : has('nautical') ? { kind: 'lantern', forms: ['gaslamp'], step: 2.2 } : has('socal', 'urban') ? { kind: 'festoon', step: 2.4 } : { kind: 'pendant', forms: ['cage', 'dome', 'cone'], step: 2.2 };
+      default: return jp ? { kind: 'batten', forms: ['wrap', 'tubes'], step: 2.4 } : has('urban', 'vegas') ? { kind: 'linear', step: 2.6 } : { kind: 'troffer', step: 2.4 };
+    }
+  };
+  // hanging kinds: their drop kept over the walkers' heads (2.1 m clear under them)
+  const HANG = { pendant: 0.5, chandelier: 0.6, fan: 0.3, lantern: 0.5, linear: 0.5, festoon: 0.3, track: 0.2 };
+  const lightRoom = (L, plan, fill, R) => {
+    const { H } = plan.room, look = I.lookOfRoom(plan.room);
+    plan.look = look;
+    const zOver = (a, b) => !(a.z1 <= b.z0 + 0.005 || b.z1 <= a.z0 + 0.005);
+    const hit = (r, q) => Math.min(r[2], q[2]) - Math.max(r[0], q[0]) > 0.01 && Math.min(r[3], q[3]) - Math.max(r[1], q[1]) > 0.01;
+    const roll = (kind, forms, dims) => L.roll('light', look, F.lightFix(kind, look, forms), dims);
+    // a ceiling light of this kind at (x, y) in rect Z, turned a; null when it can't hang there
+    const hang = (spec, Z, x, y, a = 0, role = 'light') => {
+      const f = L.fp(spec);
+      const p = L.put(spec, x, y, a, H - f.mx[2], { role });
+      const [x0, y0, x1, y1] = p.rect;
+      let good = x0 >= Z[0] + 0.05 && y0 >= Z[1] + 0.05 && x1 <= Z[2] - 0.05 && y1 <= Z[3] - 0.05 && p.z0 >= 2.05;
+      if (good) for (const q of L.pieces) if (q !== p && zOver(p, q) && hit(p.rect, q.rect)) { good = false; break; }
+      if (good) for (const w of plan.walls || []) if (hit(p.rect, [w.x0, w.y0, w.x1, w.y1])) { good = false; break; }
+      if (good) return p;
+      L.pieces.pop();
+      return null;
+    };
+    const specFor = (kind, forms) => {
+      const drop = HANG[kind];
+      if (drop != null && H - 2.15 < drop) return null;
+      return roll(kind, forms, drop != null ? { h: Math.min(kind === 'track' ? 0.28 : 1.0, H - 2.15) } : null);
+    };
+    // a grid over rect Z, step apart; each spot nudged when something is in the way, else a
+    // downlight there
+    const grid = (Z, g) => {
+      const w = Z[2] - Z[0], d = Z[3] - Z[1];
+      const nx = Math.max(1, Math.round(w / g.step)), ny = Math.max(1, Math.round(d / g.step));
+      const main = specFor(g.kind, g.forms), dl = specFor('downlight');
+      const NUDGE = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6], [0.5, 0.5], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]];
+      let n = 0;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+        const x = Z[0] + (w * (i + 0.5)) / nx, y = Z[1] + (d * (j + 0.5)) / ny;
+        let done = false;
+        for (const spec of [main, dl]) {
+          if (!spec || done) continue;
+          for (const [u, v] of NUDGE) if (hang(spec, Z, x + u, y + v)) { done = true; n++; break; }
+        }
+      }
+      return n;
+    };
+    // the front room
+    const Z = plan.rooms[0].rect;
+    L.zone = 0;
+    const g = generalLight(plan.room.recipe, look);
+    // (a feature fixture first, over the middle of the floor: a lobby's chandelier)
+    if (g.feature && Z[2] - Z[0] > 4 && Z[3] - Z[1] > 4) {
+      const sp = specFor(g.feature[0], g.feature[1]);
+      if (sp) hang(sp, Z, (Z[0] + Z[2]) / 2, (Z[1] + Z[3]) / 2, 0, 'feature light');
+    }
+    grid(Z, g);
+    // the back rooms: a bulkhead in a small one, battens in a big one
+    const old = ['jp-old', 'nautical', 'farm', 'lodge', 'jp-snow', 'vintage'].includes(look);
+    (plan.rooms || []).forEach((rm, i) => {
+      if (i === 0) return;
+      L.zone = i;
+      const [x0, y0, x1, y1] = rm.rect, area = (x1 - x0) * (y1 - y0);
+      const big = area > 9 && rm.kind !== 'restroom';
+      const n = grid(rm.rect, big ? { kind: 'batten', forms: ['tubes', 'wrap'], step: 2.6 } : { kind: 'bulkhead', forms: rm.kind === 'restroom' || !old ? ['oval'] : ['caged'], step: 3.0 });
+      if (!n) grid(rm.rect, { kind: 'downlight', step: 2.0 });
+    });
+    L.zone = 0;
+    // on the tables: a candle on a bar's; a banker's lamp on a banker's desk
+    for (const t of L.pieces.slice()) {
+      if (t.zone) continue;
+      const top = t.surfaces && t.surfaces[0];
+      if (!top) continue;
+      let spec = null;
+      if (plan.room.recipe === 'bar' && t.role === 'table') spec = roll('candle', ['jar']);
+      else if (t.role === 'banker desk') spec = roll('banker');
+      if (!spec) continue;
+      const f = L.fp(spec), [a0, b0, a1, b1] = top.rect, r = Math.max(f.mx[0] - f.mn[0], f.mx[1] - f.mn[1]) / 2 + 0.03;
+      if (a1 - a0 < 2 * r + 0.05 || b1 - b0 < 2 * r + 0.05) continue;
+      // (a candle in the middle; a lamp at the desk's far corner)
+      const at = spec.kind === 'candle' ? [(a0 + a1) / 2 + 0.06, (b0 + b1) / 2 + 0.06] : [a0 + r + 0.02, b0 + r + 0.02];
+      const p = L.put(spec, at[0], at[1], t.a, top.z, { role: spec.kind === 'candle' ? 'candle' : 'desk lamp', on: t, group: t.group || null });
+      if (L.pieces.some((q) => q !== p && q.on === t && hit(p.rect, q.rect) && zOver(p, q))) L.pieces.pop();
+    }
+    // sconces on the bare walls before the decor (fillRoom hangs them)
+    const SCONCE = { bar: true, diner: ['gulf', 'colonial', 'vintage', 'lodge', 'nautical', 'southwest', 'tropical', 'jp-old', 'onsen', 'jp-snow'], cafe: ['colonial', 'vintage', 'lodge', 'gulf', 'nautical', 'jp-old', 'onsen'], bank: ['colonial', 'vintage', 'gulf', 'lodge', 'nautical'] }[plan.room.recipe];
+    if (fill && (SCONCE === true || (SCONCE && SCONCE.includes(look)))) fill.sconce = { make: () => roll('sconce'), every: 2.6 };
   };
 
   // room: { recipe, seed, W, D, H, door: { x, w } } -> { room, pieces, doors, floor, wall, targets }
@@ -1465,8 +1674,51 @@
     // (the staff's floor behind the counters: plan.staff, rects)
     out.staff = ex2.staff || [];
     if (ex2.fill) ex2.fill.staff = out.staff;
+    lightRoom(L, out, ex2.fill, R);
     fillRoom(L, out, ex2.fill);
     return out;
+  };
+
+  // ---- the room's lights ---------------------------------------------------------------------------
+  // I.planLights(plan): each light fixture's own (family light, meta.lights) and one under each
+  // ceiling piece, in three's axes (the room's frame: x, up, -y): {at, warm, color, power, range,
+  // spot?, zone}. Lights a metre apart are merged (their power summed): a row of candles, a festoon.
+  I.planLights = (plan) => {
+    const raw = [];
+    const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+    for (const p of plan.pieces) {
+      if (p.family === 'ceiling') { raw.push({ at: [p.x, p.z0 - 0.05, -p.y], warm: true, color: 0xffe6c0, power: 4, range: 6, zone: p.zone || 0 }); continue; }
+      const fl = p.family === 'light' && footprint(p.spec).lights;
+      if (!fl) continue;
+      for (const l of fl) {
+        const q = toRoom(l.p, p.x, p.y, p.a), c = rgb(l.color);
+        const o = { at: [q[0], p.z + l.p[2], -q[1]], warm: c[2] < 0.85 * c[0], color: l.color, power: l.power, range: l.range, zone: p.zone || 0 };
+        if (l.spot) { const d = l.spot.dir, ca = Math.cos(p.a), sa = Math.sin(p.a); o.spot = { dir: [ca * d[0] - sa * d[1], d[2], -(sa * d[0] + ca * d[1])], angle: l.spot.angle }; }
+        raw.push(o);
+      }
+    }
+    raw.sort((a, b) => b.power - a.power);
+    // (merged a metre apart; wider, half a metre at a time, while the room has more than its cap: an
+    // engine pays for every light, a room needs no more than a light every few metres)
+    const cap = Math.max(12, Math.min(32, Math.ceil((plan.room.W * plan.room.D) / 6)));
+    const merge = (rad) => {
+      const out = [];
+      for (const l of raw) {
+        const dist = (m) => Math.hypot(m.at[0] - l.at[0], m.at[1] - l.at[1], m.at[2] - l.at[2]);
+        const c = out.find((m) => m.zone === l.zone && dist(m) < rad);
+        if (!c) { out.push(Object.assign({}, l, { at: l.at.slice(), n: 1 })); continue; }
+        const t = c.power + l.power, dd = dist(c);
+        c.at = c.at.map((v, k) => (v * c.power + l.at[k] * l.power) / t);
+        // (its reach still covers the light it took in)
+        c.power = t; c.range = +Math.max(c.range, l.range + dd).toFixed(2); c.n++;
+        delete c.spot;
+      }
+      return out;
+    };
+    let lights = merge(1.0);
+    for (let rad = 1.5; lights.length > cap && rad < 6; rad += 0.5) lights = merge(rad);
+    for (const l of lights) { l.at = l.at.map((v) => +v.toFixed(3)); l.power = +l.power.toFixed(2); delete l.n; }
+    return lights;
   };
 
   // ---- the room's shell as numbers ---------------------------------------------------------------
@@ -1618,29 +1870,29 @@
       quadV(parts, 'tile', x1 - e, y1, x1 - e, y0, 0, TZ);
     }
     quadH(parts, 'ceiling', 0, 0, W, D, H, true);
-    // the lights: under each ceiling piece; a room with no lamps of its own (a konbini, a shop) gets
-    // rows of lit ceiling panels
-    const lights = [];
-    const lamps = plan.pieces.filter((p) => p.family === 'ceiling');
-    for (const p of lamps) lights.push({ at: [p.x, p.z0 - 0.05, -p.y], warm: true });
-    // (the front room's own lamps, else rows of panels; a back room always gets its panels)
-    const panelsIn = (x0, y0, x1, y1) => {
+    // the lights: each fixture's own (family light, meta.lights), and under each ceiling piece; a
+    // room with no light of its own gets rows of lit ceiling panels. Lights a metre apart are merged
+    // (their power summed), so a row of candles or a festoon is one light.
+    const lights = I.planLights(plan);
+    const lit = (zi) => lights.some((l) => l.zone === zi);
+    // (a room with no light of its own: rows of panels)
+    const panelsIn = (zone, x0, y0, x1, y1) => {
       const nx = Math.max(1, Math.round((x1 - x0) / 2.5)), ny = Math.max(1, Math.round((y1 - y0) / 2.5));
       for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
         const x = x0 + ((x1 - x0) * (i + 0.5)) / nx, y = y0 + ((y1 - y0) * (j + 0.5)) / ny, hw = Math.min(0.6, (x1 - x0) / 2 - 0.2);
         quadH(parts, 'panel', x - hw, y - 0.15, x + hw, y + 0.15, H - 0.01, true);
-        lights.push({ at: [x, H - 0.3, -y], warm: false });
+        lights.push({ at: [x, H - 0.3, -y], warm: false, color: 0xfffaf0, power: 5, range: 7, zone });
       }
     };
     const rms = plan.rooms && plan.rooms.length ? plan.rooms : [{ rect: [0, 0, W, D] }];
-    if (!lamps.length) {
+    if (!lit(0)) {
       const f = rms[0].rect;
       for (let x = 1.25; x < f[2]; x += 2.5) for (let y = 1.5; y < f[3]; y += 2.5) {
         quadH(parts, 'panel', x - 0.6, y - 0.15, x + 0.6, y + 0.15, H - 0.01, true);
-        lights.push({ at: [x, H - 0.3, -y], warm: false });
+        lights.push({ at: [x, H - 0.3, -y], warm: false, color: 0xfffaf0, power: 5, range: 7, zone: 0 });
       }
     }
-    for (const rm of rms.slice(1)) panelsIn(...rm.rect);
+    rms.forEach((rm, i) => { if (i && !lit(i)) panelsIn(i, ...rm.rect); });
     return { parts, doors, lights };
   };
   // the shell's materials (three's terms: colour, roughness, metalness; glass see-through; dark
@@ -1700,7 +1952,8 @@
       meshes(l.parts, piv); grp.add(piv);
       return { obj: piv, kind: l.kind, sign: l.sign, rot0: l.rot0, lw: l.lw, x0: l.x0 };
     }) }));
-    if (o.lights !== false) for (const l of sh.lights) { const pl = l.warm ? new THREE.PointLight(0xffe6c0, 6, 6, 2) : new THREE.PointLight(0xfffaf0, 5, 7, 2); pl.position.set(...l.at); grp.add(pl); }
+    // (each light at its own color and power; the strongest ten, as a light more costs every pixel)
+    if (o.lights !== false) for (const l of sh.lights.slice().sort((a, b) => b.power - a.power).slice(0, o.maxLights || 10)) { const pl = new THREE.PointLight(l.color != null ? l.color : l.warm ? 0xffe6c0 : 0xfffaf0, l.power != null ? l.power * 1.1 : 6, (l.range || 6) + 1, 2); pl.position.set(...l.at); grp.add(pl); }
     // (each spec built once, its copies sharing the geometry: a room's chairs are all one chair;
     // o.built: specs already built at this lod, by their JSON)
     // The back rooms' pieces each in their room's group (grp.userData.zones[i], i its index in
@@ -1793,8 +2046,9 @@
       // (the ends, a wall's ends being where a walker could slip round it)
       quadV(P2(lo, 0), P2(lo, 1), z0, H); quadV(P2(hi, 0), P2(hi, 1), z0, H);
     });
+    // (a mat or a rug is walked over, a noren pushed through: no solid)
     for (const p of plan.pieces) {
-      if (p.on || p.z0 > 1.7) continue;
+      if (p.on || p.flat || p.role === 'noren' || p.z0 > 1.7) continue;
       for (const bx of footprint(p.spec).boxes) {
         const c = [[bx.min[0], bx.min[1]], [bx.max[0], bx.min[1]], [bx.max[0], bx.max[1]], [bx.min[0], bx.max[1]]].map((q) => toRoom(q, p.x, p.y, p.a));
         const z0 = p.z + bx.min[2], z1 = p.z + bx.max[2];
@@ -1869,9 +2123,10 @@
     out.cuts.unshift(cutOf(door));
     const dx = rx([door.x, door.y]);
     // (Japan's packs: its exit signs)
-    let region = 'us';
-    try { const B = MB.buildings; if (B && B.leftHandPack && B.biome && B.biomeAt && B.leftHandPack(B.biome(r.biome || B.biomeAt(door.x, door.y)))) region = 'jp'; } catch (e) { void e; }
-    const room = { recipe, region, seed: hash(String(b.id).split('').reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7)) % 100000, W, D, H,
+    // (and the pack's look: its lights and details, I.lookOf)
+    let region = 'us', pack = null;
+    try { const B = MB.buildings; if (B && B.biome && B.biomeAt) { const bio = B.biome(r.biome || B.biomeAt(door.x, door.y)); pack = bio && bio.id; if (B.leftHandPack && B.leftHandPack(bio)) region = 'jp'; } } catch (e) { void e; }
+    const room = { recipe, region, look: I.lookOf(pack, region), seed: hash(String(b.id).split('').reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7)) % 100000, W, D, H,
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null };
     // the door's gap through the city's wall (Walk Around: js/walk.js carves)

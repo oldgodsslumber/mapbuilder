@@ -12,7 +12,7 @@
   const MB = window.MB;
   const IL = (MB.interiorsLive = {});
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
-  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-trades', 'furnish-signs', 'furnish-fixtures', 'interiors'];
+  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-trades', 'furnish-signs', 'furnish-fixtures', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'interiors'];
   let loading = null, cur = null, busy = false, timer = 0, raf = 0, lastT = 0;
   IL.enabled = true;
   // the room codes (view3d roomUse, whole numbers) that have a recipe (js/interiors.js RECIPE_BY_USE)
@@ -68,12 +68,25 @@
     const host = MB.view3d.walkHost(), THREE = host.THREE;
     if (!pool.length) for (let i = 0; i < POOL; i++) { const l = new THREE.PointLight(0xfff4e0, 0, 9, 2); l.castShadow = false; pool.push(l); host.scene.add(l); }
     for (const l of pool) if (l.parent !== host.scene) host.scene.add(l);
-    const { W, D, H } = plan.room, nx = W > D * 1.5 ? 3 : 2, ny = POOL / nx, I = MB.interiors;
-    const warm = plan.pieces.some((p) => p.family === 'ceiling');
+    // (the room's own fixtures' lights, the strongest six in the front room; a room with none: a
+    // grid under the ceiling)
+    const { W, D, H } = plan.room, I = MB.interiors;
+    const own = I.planLights(plan).filter((l) => !l.zone).sort((a, b) => b.power - a.power).slice(0, POOL);
+    const nx = W > D * 1.5 ? 3 : 2, ny = POOL / nx;
     pool.forEach((l, i) => {
+      const o = own[i];
+      if (o) {
+        const p = I.toMap(fr, o.at[0], -o.at[2], o.at[1]);
+        l.position.set(p[0], p[2], -p[1]);
+        l.color.setHex(o.color != null ? o.color : 0xffe6c0);
+        l.intensity = o.power * 1.2;
+        l.distance = (o.range || 6) + 1;
+        return;
+      }
+      if (own.length) { l.intensity = 0; return; }
       const x = (W * ((i % nx) + 0.5)) / nx, y = (D * (Math.floor(i / nx) + 0.5)) / ny, p = I.toMap(fr, x, y, H - 0.4);
       l.position.set(p[0], p[2], -p[1]);
-      l.color.setHex(warm ? 0xffe6c0 : 0xfffaf0);
+      l.color.setHex(0xfffaf0);
       l.intensity = 7;
       l.distance = Math.max(W / nx, D / ny) * 1.6 + 2;
     });

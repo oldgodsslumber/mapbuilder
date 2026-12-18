@@ -993,6 +993,201 @@ on the wall above the door, or hung 0.45 m inside when glass runs up over the do
 `I.problems` reports a way out with no sign. The painted rooms behind shop glass (view3d.js
 `windowDetail`) carry one high on the back wall of every room that isn't a home.
 
+### 6.32 Plants
+
+As built (js/furnish-plants.js), family `plant`: the modular potted-plant catalog for filling
+corners, counters, sills and ceilings. Here x is width, y is depth, and z runs up from the pot's
+foot. Plants have no real front; the side facing -y is drawn as the front.
+`meta.clearance` is front 0.2 m (0 when hanging), with no back or side clearance. There is no
+`meta.surfaces`, because nothing sits on a plant.
+
+- **`kind`** (24): ficus, fiddle, rubber, kentia, areca, olive, bamboo, snake, dracaena, paradise,
+  monstera, column, fern, pothos, lily, barrel, aloe, succulents, herbs, orchid, bonsai, flowers,
+  ikebana, window.
+  - Floor trees are 1.2–2.2 m tall: ficus, fiddle, rubber, kentia, areca, olive, bamboo,
+    dracaena, paradise.
+  - Rosettes: snake, aloe, lily, monstera, paradise.
+  - Cacti: column, barrel.
+  - Table-only kinds: succulents (a shallow bowl), herbs, orchid (a staked, arching spike),
+    bonsai and ikebana (a water bowl with a kenzan holding three lines).
+  - `window` is a long, shallow box of mixed flowers, ivy and herbs. Floor size is
+    0.6–1.2 m × 0.22–0.32 m; sill size is 0.28–0.35 m × 0.14–0.2 m.
+- **`mount`:** `floor`, `table` (at most 0.35 m wide, for counters and sills) or `hanging`.
+  - Only fern, pothos and flowers hang.
+  - A hanging plant is a basket on three cords from a ceiling hook. Its lowest point (the trailing
+    leaves) is at z = 0 and the hook is at the top (z = h).
+  - Set `meta.mount: 'ceiling'` and `meta.wall: true`, and hang it so z = h meets the ceiling.
+    The `drop` probe gives the hook height.
+- **`pot`:** terracotta, glazed, fiberglass, concrete, basket, barrel, galvanized, jp-glazed, box.
+  - Each kind lists the pots it takes. A hanging plant uses basket, terracotta, glazed or
+    galvanized. A barrel only stands on the floor. `window` uses only box.
+- **Styles:**
+  - `floor`, `table` and `hanging` restrict both the mount and the kinds.
+  - The other styles are looks, one per regional pack: colonial, nautical, urban, vintage,
+    suburban, farm, gulf, lodge, southwest (cacti, aloe, terracotta), vegas, socal, tropical
+    (paradise, monstera, areca), jp-urban, jp-old (bonsai, ikebana, jp-glazed), okinawa, jp-snow,
+    onsen.
+  - Each look restricts both kinds and pots, and sets its own pot glazes.
+- **Palette:** pot, leaf, bloom, bloom2, bark, seed.
+- **Details:** pot, soil (water for ikebana), cord and hook when hanging, then one name per kind,
+  for example trunk, branch and pad for bonsai.
+
+The plan is built as data first:
+
+- **Structure** (pot, soil, trunks, stems, stake, cords, hook) is drawn at both LODs.
+- **The crown** (leaves, fronds, puffs, blossoms) is L0 only.
+- **At L1** the crown becomes one non-solid rounded block called `leaf`. It rests on a solid soil
+  plug, or on stems cut exactly at its foot. A hanging basket's trailing leaves become a
+  `leaf.trail` block, and the orchid spike becomes its own slim block.
+- **Budgets:** L0 runs from 3k (snake, aloe, monstera, paradise) to 20k (window). L1 is 400 for
+  every kind.
+
+Leaf parts fail the z-fighting check unless they are kept from sharing planes:
+
+- every blade gets a random roll and a height jitter;
+- puffs get a tilt and a spin phase;
+- stems start at staggered heights inside the soil band;
+- each plant's leaves are merged into one part (herbs and flowers keep one part per clump).
+
+Leaves are non-solid, so the closure and thinness checks skip them.
+`node furniture-check.mjs plant --rolls 300` passes: 393 specs, 0 failures.
+
+### 6.33 Wall kit
+
+As built (js/furnish-wallkit.js), family `wallkit`: the small wall-mounted things a lived-in room
+collects (ROOM_DETAILS_PLAN.md). Every piece hangs like wall decor: its back is the plane y = d/2
+(the wall), its front faces -y, and z runs from its bottom edge. The recipe sets the hanging height,
+and deep pieces hang with their bottom at 1.55 m or higher. Parts against the wall are marked
+`wall`; meta.wall is set, meta.mount is 'wall', and the probe `height` is h. Slots that a kind
+doesn't use are rolled but ignored.
+
+| Kind | Slots it reads | w × d × h (m) | What it is |
+|---|---|---|---|
+| `mirror` | `shape` rect / round / arch, `frame` wood / black / gilt / rattan / chrome | 0.4–1.0 × 0.025–0.05 × 0.6–1.2 (round: h = w, 0.4–0.9; arch: h 1.25–1.6 w) | Rect: four moldings, plus a bead round the opening when gilt. Round or arch: a tube of frame round the pane. |
+| `shelf` | `items` mixed / books / bottles / jars / figures / plants, `bracket` floating / iron / wood | 0.6–1.5 × 0.18–0.28 × 0.3–0.45 | A board (floating, or 0.13 m up on two brackets) with a row of knick-knacks: books, bottles, jars with lids, a daruma, a lucky cat, a trophy, potted plants. h includes the knick-knacks. |
+| `hooks` | — | 0.6–1.5 × 0.1–0.14 × 0.9–1.2 | A rail of hooks, each going out and then up to a knob. Coats and totes (on straps) hang from some hooks, never overlapping; h runs from the rail top down to the longest coat. |
+| `board` | `board` cork / chalk | 0.6–1.2 × 0.02–0.03 × 0.45–0.9 | Cork: notes in cells, each pinned. Chalk: a header, lines of dishes and prices, and a tray with a stick that reaches 3 cm in front of d. |
+| `pennants` | — | 0.9–2.0 × 0.008–0.012 × 0.25–0.4 | Felt triangles drooping to their tips, each with a sleeve and blocks of lettering (shapes, never words). |
+| `plates` | `plate` license / enamel | license 0.64–1.6 × 0.32–0.5; enamel 0.5–1.4 × 0.3–0.6; d 0.008–0.015 | License: a grid of 305 × 152 mm plates, each with a band, six embossed blocks and two bolts. Enamel: one to three signs, each a panel with a bar and a disc. |
+| `calendar` | — | 0.28–0.45 × 0.016–0.024 × 0.42–0.75 | On a nail: a binding strip, a picture over a month tab, and a 7 × 5 grid of dates with Sundays in red. |
+| `kamidana` | — | 0.6–0.9 × 0.28–0.36 × 0.45–0.6 | The god-shelf: a hinoki board on two brackets, then the miniature shrine (base, body, three doors, gabled roof) with a step and three offering dishes. Sakaki in a vase on each side, and the shimenawa rope with zigzag shide along the front. Hang it high (the top near the ceiling). |
+| `ristra` | — | 0.14–0.2 × 0.14–0.2 × 0.6–1.0 | A wall hook, a string, and red chiles in rings round a core (all the chiles are one part). |
+| `skull` | — | 0.4–0.6 × 0.16–0.22 × 0.36–0.5 | A steer's skull: the cranium tapering to the muzzle, eye and nose holes, horns sweeping out and up at the tips. |
+| `snowshoes` | `gear` snowshoes / skis | snowshoes 0.48–0.64 × 0.05–0.06 × 0.92–1.1; skis 0.2–0.26 × 0.09–0.11 × 1.5–1.85 | Snowshoes: two teardrop frames laced across and crossed, hung on one peg through both. The tilt is solved so the pair spans w. Skis: a pair stood on a rack bar and foot, tips curling out, with bindings. |
+| `surfboard` | — | 1.8–2.75 × 0.18–0.22 × 0.48–0.6 | Laid across the wall on two brackets (arm and lip, each set to the board's edge at that point). Deck to the wall; three fins and the stringer face out. |
+| `masks` | — | 0.5–0.9 × 0.04–0.05 × 0.35–0.55 | A plaque with two or three Mardi Gras masks, each with eyes, a bead trim and fanned plumes. |
+| `uchiwa` | `fan` uchiwa / sensu | uchiwa 0.24–0.32 × h w + 0.10–0.14; sensu 0.43–0.86 × h = w / √3; d 0.012–0.02 | Uchiwa: a round paper paddle on a bamboo handle, with a rim, a sun disc and a wave bar. Sensu: an open folding fan, a 120° paper sector over 11 ribs between two guard sticks, with a rivet. |
+| `noren` | `cloth` indigo / red / white / brown / green | 0.75–1.8 × 0.04–0.06 × 0.45–1.4 | Built at its door's width, the bottom edge at z = 0 and the rod at the top on two wall hooks. Two to four split panels (by width), each with a crescent mon. |
+| `ac` | — | 0.75–1.0 × 0.2–0.25 × 0.27–0.32 | A split air conditioner: mounting plate, rounded body, front panel, intake grille, outlet with an angled louver, a green LED. |
+
+Styles (one per regional look; its `kind` list is what a room of that look hangs):
+
+| Style | Kinds | Notable slot limits |
+|---|---|---|
+| `base` | mirror, shelf, hooks, board, calendar, plates, pennants | frame wood/black |
+| `colonial` | mirror, shelf, hooks, board | gilt/wood rect or arch, chalk |
+| `nautical` | mirror, shelf, hooks, board, plates | round wood/rattan, enamel |
+| `urban` | mirror, shelf, hooks, board, plates | black/chrome, bottles/plants/books, chalk, enamel |
+| `vintage` | mirror, shelf, plates, board, calendar, hooks | gilt/wood, iron brackets, enamel |
+| `suburban` | pennants, board, mirror, shelf, calendar, plates | cork, license |
+| `farm` | plates, shelf, hooks, board, skull | jars, chalk, license |
+| `gulf` | masks, mirror, shelf, board, plates | gilt/black arch, enamel |
+| `lodge` | snowshoes, mirror, shelf, hooks, skull | wood |
+| `southwest` | ristra, skull, mirror, shelf, plates | wood/rattan round or arch, license |
+| `vegas` | mirror, shelf, board, masks | chrome/gilt, bottles/figures |
+| `socal` | surfboard, mirror, shelf, plates, board | rattan round/arch, plants |
+| `tropical` | surfboard, mirror, shelf, ac, hooks | rattan |
+| `jp-urban` | calendar, ac, board, mirror, shelf, kamidana, noren, uchiwa | black/chrome, cork, uchiwa |
+| `jp-old` | kamidana, noren, calendar, uchiwa, shelf, hooks, mirror | wood, uchiwa or sensu |
+| `okinawa` | ac, calendar, noren, shelf, mirror, kamidana | rattan/wood, cloth indigo/red/green |
+| `jp-snow` | snowshoes (skis first), kamidana, noren, calendar, hooks, shelf | wood |
+| `onsen` | noren, uchiwa, kamidana, mirror, calendar, hooks | wood, cloth indigo/red/white |
+
+Budgets (L0 / L1 triangles): mirror 1200/180, shelf 3600/120, hooks 1600/200, board 2100/40,
+pennants 640/40, plates 2800/40, calendar 760/40, kamidana 1600/280, ristra 6400/60, skull 800/120,
+snowshoes 1200/100, surfboard 1400/200, masks 2400/80, uchiwa 760/80, noren 960/120, ac 480/40.
+Each is about a quarter over the most any roll draws. At L1, most kinds become one or a few blocks
+with the same outline: a shelf's row of knick-knacks is one block, and a ristra is one cylinder out
+to the chile tips.
+
+Construction notes:
+- Outlines in the wall's plane and closed tubes are snapped 0.03 mm off the checker's 0.1 mm weld
+  grid, the same trick as the kit lathe. A point exactly on a half step otherwise splits into two
+  corners and fails F3.
+- Every raised layer (lettering, chars, notes, dates, crests) is at least 4 mm thick. At exactly
+  3 mm, float noise decides F12.
+- Layers that overlap on one face sit at different depths: shide, plumes and bolts are staggered by
+  0.6–2 mm.
+
+### 6.34 Floor kit
+
+As built (js/furnish-floorkit.js), family `floorkit`: the small standing and tabletop details that
+fill out a room (ROOM_DETAILS_PLAN.md). Back toward +y, front toward -y. Dims are rolled `h`
+first: the statues' footprints follow their height.
+
+- **Standing** (`mount: 'floor'`, base at z = 0): `umbrella` (round ceramic or metal stand with
+  two to four furled umbrellas; `rack: lock` is Japan's locking rack: tray, end frames, top rail
+  with a lock and colored key per place, umbrellas in some places), `coatrack` (cross feet, pole,
+  four hooks, a hat or a finial, one coat or two on opposite hooks), `trashcan` (`lid: swing`
+  square with a domed top and flap; `step` round with a pedal), `mat` (`entry`: rubber edge round
+  a ribbed pile; `rug`: woven field, border, bands, stepped diamond, fringes; both `meta.floor`,
+  under 12 mm), `aframe` (chalk slates both faces), `wetfloor` (yellow, a stepped warning triangle
+  with a mark, no words), `highchair` (`chair: wood` or `plastic` on chrome), `gumball`,
+  `watercooler`, `woodstove` (legs, door with a `lamp` fire behind glass, flue up ~1.2 m),
+  `kerosene` (Japanese fan heater; `kettle: kettle` adds a kettle on a steel top, h 0.62–0.7),
+  `floorfan` (pedestal, three blades, wire guard), `barrel` (whiskey barrel on end, hoops; its head
+  is a surface), `crates` (two or three stacked askew, produce in the top one), `icechest`,
+  `easel` (tripod, tray, board with a poster), `tanuki` (straw hat, flask, ledger), `shisa`.
+- **Shisa pair:** one lion per piece; `side: right` has the open mouth (dropped jaw, fangs),
+  `left` the shut one. The head turns toward the middle and the outer paw rests on a ball, the
+  tail on the outer side, so a right and a left set either side of a door read as a pair.
+- **Tabletop** (`mount: 'table'`, base at z = 0, set on a top): `vase` (`bud`: one stem; `bunch`:
+  a ring of blooms round a top one), `luckycat` (`side` picks the raised paw), `daruma`,
+  `tentcard`, `tipjar`, `bell`, `cashtray`.
+- **Slots and rules:** `side`, `lid`, `mat`, `rack`, `vase`, `kettle`, `chair` belong to the kinds
+  above; any other kind holds the slot's first value. `fix` moves a spec forced to a non-first
+  value onto the owning kind (so `kettle=kettle` rolls a kerosene heater).
+- **Styles:** `base`, `floor`, `table`, and one per look (colonial, nautical, urban, vintage,
+  suburban, farm, gulf, lodge, southwest, vegas, socal, tropical, jp-urban, jp-old, okinawa,
+  jp-snow, onsen). A look lists kinds only; ask for `rack: lock` (Japan), `mat: rug` (lodge,
+  southwest) or `chair` explicitly when placing.
+- **Budgets:** L0 6,000 (woodstove and fan 9,000), L1 400 and at most a quarter of L0. At L1 the
+  statues collapse to base, body and head cylinders (shisa: the head and mane one cylinder), with
+  a box for anything that sticks out (the tanuki's flask).
+- **Lessons:** keep every `R()` draw outside `if (hi)` when what follows uses `R` again (the levels
+  then differ); give every touching piece of a handle, crate slat or post its own part name (pieces
+  sharing corners in one part fail F3); a hoop or label round a body is an open band
+  (`caps: [false, false]`, not solid) 1.2 mm off the surface; lathe profiles must never run back
+  down their axis (F2); a plate standing on an edge (A-frame, tent card) gets small feet or an exact
+  lift so its corner meets z = 0.
+
+### 6.35 Light fixtures
+
+As built (js/furnish-lights.js), family `light`: fixtures that give the room its light
+(ROOM_DETAILS_PLAN.md). Each carries `meta.lights: [{ p, color, power, range, spot? }]` in its own
+frame; its lit parts are drawn in the glowing materials `lamp` (an opal diffuser, a paper or fabric
+shade, a lens: lit 1.0, in the glow color) and `bulb` (a bare filament, a flame: lit 1.6).
+
+- **Slots:** `form` first (every form names its kind), then `kind`, `finish`, `glow` (white,
+  cream, amber; red only for a paper or glass lantern, green for a banker's lamp or colored glass),
+  `temp` (warm, soft, neutral, cool; a flame or a bare filament is always warm).
+- **Mounts:** ceiling (top at z = h, the mounting part `wall`), wall (back at y = d/2), under (top
+  against a shelf's underside), surface (on a top), floor.
+- **Ceiling:** `troffer` (prismatic, opal, louver), `downlight` (baffle, reflector), `batten`
+  (wraparound lens, bare tubes), `track` (cans or gimbals tipped front and back), `linear` (a bar on
+  aircraft cables), `pendant` (dome, cone, schoolhouse, cage, drum, bell, punched tin, rattan, paper
+  ball, colored glass), `chandelier` (candle arms, wagon wheel, antler), `fan` (wood, cane or metal
+  blades with a light kit), `lantern` (chochin, Ryukyu glass float in a net, gas-style box),
+  `bulkhead` (oval or caged), `festoon` (globes or Edison bulbs on a sagging wire).
+- **Wall:** `sconce` (up/down cylinder, candle arm, gooseneck barn light, coach lantern),
+  `picture` (a hood on two arms), `cove` (a ledge hiding an LED strip that washes the ceiling).
+- **Table and floor:** `table` (ceramic or turned base, drum or empire shade), `banker`, `floor`
+  (torchiere, column with drum), `andon` (square with a lattice, round on three legs), `candle`
+  (jar or pillar). **Strip:** `undercab`.
+- **Styles:** one per regional look (`F.LIGHT_LOOKS`); a look limits forms, finishes, glow and
+  temperature, never the kind. `F.lightFix(kind, look, forms)` gives the fixed slots for a light of
+  that kind in that look (the room's lighting pass rolls with it, no retries).
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the

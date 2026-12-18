@@ -30,7 +30,7 @@ for (const k of Object.keys(SIZES)) console.log(k.padEnd(11), 'worst bare run', 
 check('no layout problems', res.every((r) => !r.probs.length), res.filter((r) => r.probs.length).slice(0, 6).map((r) => [r.recipe, r.W, r.D, r.seed, r.probs.slice(0, 3)]));
 check('no front-room wall bare for more than 2.5 m', res.every((r) => !r.worst || r.worst.len <= 2.5), res.filter((r) => r.worst && r.worst.len > 2.5).map((r) => [r.recipe, r.W, r.D, r.seed, r.worst.wall, r.worst.len]));
 check('every konbini has its ATM and service terminal', by('konbini').every((r) => r.roles.includes('ATM') && r.roles.includes('terminal')), by('konbini').map((r) => [r.W, r.D, r.seed, r.roles.includes('ATM'), r.roles.includes('terminal')]));
-check('every bar has booths along a wall and something to play', by('bar').every((r) => r.roles.includes('booth') && r.roles.some((q) => /jukebox|darts|pinball|arcade|pool|shuffleboard/.test(q))), by('bar').map((r) => [r.W, r.D, r.seed, [...new Set(r.roles)].join(',')]));
+check('every bar has booths along a wall and something to play', by('bar').every((r) => r.roles.includes('booth') && r.roles.some((q) => /jukebox|dart|pinball|arcade|pool|shuffleboard/.test(q))), by('bar').map((r) => [r.W, r.D, r.seed, [...new Set(r.roles)].join(',')]));
 check("no customer's piece stood behind a counter", res.every((r) => !r.behind.length), res.filter((r) => r.behind.length).map((r) => [r.recipe, r.W, r.D, r.seed, r.behind]));
 // (a bar seats a person for every 2 square metres of its front room, or near it)
 // (less the pool table's floor, its cue room round it: 25 sq m)

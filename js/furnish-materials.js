@@ -346,6 +346,16 @@
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.85); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
     finish: { rough: 0.1, env: 0.6, lit: 0.9, normal: 0 } });
+  // a lamp's opal diffuser or shade glowing with its own color (lights, js/furnish-lights.js), and a
+  // bare bulb or tube, brighter
+  def('lamp', { group: 'other', size: 0.3,
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.92); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
+    finish: { rough: 0.35, env: 0.2, lit: 1.0, normal: 0 } });
+  def('bulb', { group: 'other', size: 0.1,
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 1); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
+    finish: { rough: 0.1, env: 0.4, lit: 1.6, normal: 0 } });
 
   // ---- the canvas helpers (browser) ------------------------------------------------------------------
   // a tiling value noise: lattice of `period` cells over px pixels

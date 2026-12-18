@@ -120,5 +120,20 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
   - `node tests/room-fill.mjs` checks every recipe across sizes and seeds: no wall bare for more
     than 2.5 m, the konbini's ATM, the bar's booths and games and a seat per 3.2 sq m, nothing of
     the customers' behind a counter.
+- Rooms lit (2026-12-18): every room lit by its own fixtures (ROOM_DETAILS_PLAN.md).
+  - `room.look` (I.lookOf(pack id): the regional pack's look, set by I.fromBuilding) picks the
+    fixtures' style. The lighting pass (`lightRoom`, before the fill) hangs the trade's general light
+    over the front room on a grid (a konbini's batten rows, a bank's troffers or downlights and a
+    lobby chandelier, a lodge bar's antler chandeliers, an izakaya's chochin, a Gulf diner's fans),
+    nudging each spot clear of what hangs there (a downlight where nothing else fits); a bulkhead or
+    battens in each back room; a candle on every bar table and a banker's lamp on each banker's
+    desk; and sconces on the bare walls of a bar (and dining rooms and banks in the older looks),
+    hung by the fill before its decor.
+  - I.planLights(plan): the fixtures' lights in the room's frame (three's axes), merged when a metre
+    apart. I.shell's lights are these; flat glowing panels only for a room with no fixture. The
+    preview lights the strongest ten; the city's pool (js/interiors-live.js) the front room's
+    strongest six; Godot each, with its color, power and range.
+  - `node tests/room-lights.mjs`: every recipe in every look lit by fixtures, no panels, no
+    walkable spot over 3.5 m from a light, the fixtures in the room's look, the looks distinct.
 - Next: more recipes (pizzeria, takeout, ramen, izakaya, shop shelves), then step 6 (the interior
   designer).

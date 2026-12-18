@@ -73,6 +73,10 @@
 <script src="js/furnish-trades.js?v=403"></script>
 <script src="js/furnish-signs.js?v=403"></script>
 <script src="js/furnish-fixtures.js?v=403"></script>
+<script src="js/furnish-lights.js?v=403"></script>
+<script src="js/furnish-plants.js?v=403"></script>
+<script src="js/furnish-wallkit.js?v=403"></script>
+<script src="js/furnish-floorkit.js?v=403"></script>
 <script src="js/interiors.js?v=403"></script>
 <script type="module">
 const THREE = await import(new URL('js/vendor/three.module.min.js', document.baseURI).href);
@@ -148,11 +152,13 @@ if (q.get('room')) {
   view.append(out);
   renderer.setPixelRatio(1); renderer.setSize(cell, cell); renderer.domElement.style.display = 'none';
   camera.aspect = 1; camera.fov = 60; camera.updateProjectionMatrix();
-  hemi.intensity = 1.1; sun.intensity = 0.6;
+  // (dim: the daylight turned down, to judge the room's own lights)
+  hemi.intensity = q.get('dim') ? 0.25 : 1.1; sun.intensity = q.get('dim') ? 0 : 0.6;
   const g2 = out.getContext('2d'), probs = [];
   for (let row = 0; row < n; row++) {
     const W = +(q.get('W') || 8), D = +(q.get('D') || 9), H = +(q.get('H') || 3.2);
-    const plan = MB.interiors.plan({ recipe: q.get('room'), seed: seed0 + row, W, D, H, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } });
+    const look = q.get('look') || undefined, region = look && /^(jp|okinawa|onsen)/.test(look) ? 'jp' : undefined;
+    const plan = MB.interiors.plan({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } });
     probs.push(...MB.interiors.problems(plan));
     const room = buildRoom(plan);
     scene.add(room);
@@ -186,7 +192,7 @@ if (q.get('room')) {
     });
     g2.fillStyle = 'rgba(0,0,0,0.55)'; g2.fillRect(0, row * cell, cell * views.length, 18);
     g2.fillStyle = '#fff'; g2.font = '12px system-ui';
-    g2.fillText(`${q.get('room')} seed ${seed0 + row} | ${W} x ${D} x ${H} m | ${plan.pieces.length} pieces | ${plan.floorMat}`, 6, row * cell + 13);
+    g2.fillText(`${q.get('room')}${look ? ' (' + look + ')' : ''} seed ${seed0 + row} | ${W} x ${D} x ${H} m | ${plan.pieces.length} pieces | ${plan.floorMat}`, 6, row * cell + 13);
     scene.remove(room);
   }
   window.__sheetDone = { rows: n, w: out.width, h: out.height, problems: probs };
