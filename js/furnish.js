@@ -309,7 +309,11 @@
     });
     if (f.normal) { mat.normalMap = tex(cv.normal, false); mat.normalScale = new THREE.Vector2(1, 1); }
     if (f.glass) { mat.transparent = true; mat.opacity = f.opacity || 0.25; mat.depthWrite = false; mat.side = THREE.DoubleSide; }
-    if (f.lit) { mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveMap = mat.map; mat.emissiveIntensity = f.lit; }
+    if (f.lit) {
+      mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveMap = mat.map; mat.emissiveIntensity = f.lit;
+      // (the glow takes each part's own color: a dark screen stays dark, a pink tube glows pink)
+      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif'); };
+    }
     matCache.set(id, mat);
     return mat;
   };

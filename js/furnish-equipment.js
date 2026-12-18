@@ -103,14 +103,10 @@
   });
   F.EQUIPMENT = KIND;
 
-  function buildKit(s, lod, m) {
-    const hi = lod === 0, N = (a, b) => (hi ? a : b);
-    const box = F.boxer(m, hi), rnd = F.rng(s.colors.seed | 0);
-    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
-    const kF = lin(s.colors.finish), fMat = s.finish === 'stainless' ? 'stainless' : 'powder';
-    const kSteel = lin(0xd8dadc), kAl = lin(0xc4c8cc), kDark = lin(0x1e1e20), kRub = lin(0x1a1a1a), kGlass = lin(0xd8e8e8), kIron = lin(0x2a2a2a), kLight = lin(0xf4f8ff);
-    const sharp = { as: { sharp: true } }, pane = { as: { sharp: true, solid: false } };
-    const probes = [];
+  // ---- the kit tools, shared with other families of small fittings (F.kitTools): the boxer, a
+  // lathe, a rod, a knob, a foot, the four corners of a rectangle, a tilted plate
+  function kitTools(m, hi) {
+    const N = (a, b) => (hi ? a : b), box = F.boxer(m, hi), kDark = lin(0x1e1e20), kRub = lin(0x1a1a1a);
     // a body of revolution (prof [[s along ax, r]]) as part name
     // (at L1 one cylinder at its widest, square when small: the far view needs the outline only)
     const lathe = (name, mat, c, ax, prof, n, k, o = {}) => m.as(name, mat, () => {
@@ -134,6 +130,19 @@
       const o = [(xa + xb) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2];
       F.slab(m, { o, u, v, w }, F.densify([[-hx, -hl], [hx, -hl], [hx, hl], [-hx, hl]], hi ? 0.25 : Math.min(2.4, 150 * t)), -t / 2, t / 2, hi && !opts.sharp ? 0.003 : 0, k, { nE: 1, nT: 1 });
     }, { joint: true, sharp: !!opts.sharp, solid: opts.solid !== false });
+    return { box, lathe, rod, knob, foot, corners, tslab };
+  }
+  F.kitTools = kitTools;
+
+  function buildKit(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const box = F.boxer(m, hi), rnd = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kF = lin(s.colors.finish), fMat = s.finish === 'stainless' ? 'stainless' : 'powder';
+    const kSteel = lin(0xd8dadc), kAl = lin(0xc4c8cc), kDark = lin(0x1e1e20), kRub = lin(0x1a1a1a), kGlass = lin(0xd8e8e8), kIron = lin(0x2a2a2a), kLight = lin(0xf4f8ff);
+    const sharp = { as: { sharp: true } }, pane = { as: { sharp: true, solid: false } };
+    const probes = [];
+    const { lathe, rod, knob, foot, corners, tslab } = kitTools(m, hi);
     const food = (hex, f = 0.12) => { const k = lin(hex); const j = 1 + (rnd() - 0.5) * f; return [Math.min(1, k[0] * j), Math.min(1, k[1] * j), Math.min(1, k[2] * j)]; };
     const top = (x, y, v, lo, hi2) => probes.push({ name: 'height', x, y, range: [lo, hi2] });
     const R = KIND[s.kind].h;
