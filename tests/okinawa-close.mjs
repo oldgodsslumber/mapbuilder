@@ -79,6 +79,15 @@ seen.town = await look(10, 914, 16, 200, -4, 3, 'town');
 seen.roofs = await look(10, 914, 22, 200, -24, 12, 'town-roofs');
 seen.village = await look(10, 588, 14, 200, -8, 3, 'village');
 seen.naha = await look(10, 314, 16, 200, -4, 3, 'naha');
+// (and a building that has the breeze-block screens, from its street: which buildings roll them is
+// the city's own choice, so the fixed views above may miss every one)
+const hb = await W(() => {
+  const b = MB.doc.list('buildings').find((q) => q.resolved && q.resolved.frontDir && (q.resolved.features || []).includes('hana-block'));
+  if (!b) return null;
+  const r = b.resolved, c = MB.poly.centroid(r.footprint), fd = r.frontDir, dep = Math.max(...r.footprint.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
+  return { x: c[0] + fd[0] * dep, y: c[1] + fd[1] * dep, yaw: (Math.atan2(-fd[0], -fd[1]) * 180) / Math.PI };
+});
+if (hb) seen.screens = await look(hb.x, hb.y, 14, hb.yaw + 20, -6, 3, 'screens');
 const g = setup['d-oki-arch-gate'], f = setup['d-oki-ferris-wheel'], yawOf = (o, off) => (Math.atan2(-o.fd[0], -o.fd[1]) * 180) / Math.PI + off;
 seen.gate = await look(g.at[0], g.at[1], 14, yawOf(g, 20), -6, 0, 'arch-gate');
 seen.wheel = await look(f.at[0], f.at[1], 40, yawOf(f, 15), 4, 0, 'ferris-wheel');

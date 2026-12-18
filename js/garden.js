@@ -959,7 +959,10 @@
         const cands = [];
         for (let k = 0; k <= 6; k++) cands.push([west > 0 ? be.u1 + 0.7 + w / 2 + k * 0.4 : be.u0 - 0.7 - w / 2 - k * 0.4, (be.v0 + be.v1) / 2 + 0.5]);
         for (let k = 0; k <= 14; k++) for (const dv of [0, 0.8, 1.6]) cands.push([west > 0 ? yu1 - w / 2 - 0.3 - k * 0.5 : yu0 + w / 2 + 0.3 + k * 0.5, be.v1 + gap + d / 2 + dv]); // (in from the west corner as far as the house's middle)
-        const at2 = cands.find(([su, sv]) => fits(su, sv));
+        // (always wholly on the west side of the house's middle: out back, in from the west corner no
+        // further than that)
+        const hm = (be.u0 + be.u1) / 2, onWest = (su) => (west > 0 ? su - w / 2 >= hm : su + w / 2 <= hm);
+        const at2 = cands.find(([su, sv]) => onWest(su) && fits(su, sv));
         if (at2) {
           props.push({ t: 'toora', u: at2[0], v: at2[1], w, d, h });
           take(at2[0] - w / 2 - 0.4, at2[0] + w / 2 + 0.4, at2[1] - d / 2 - 0.6, at2[1] + d / 2 + 0.4);

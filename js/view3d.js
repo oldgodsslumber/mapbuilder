@@ -9379,9 +9379,12 @@
       const { P0, P1, Q0, Q1, W0, W1 } = S, a = [W0[0], -W0[2]], bb = [W1[0], -W1[2]], L = Math.hypot(bb[0] - a[0], bb[1] - a[1]) || 1;
       const ou = [P0[0] - W0[0], P0[2] - W0[2]], ol = Math.hypot(ou[0], ou[1]) || 1, n = [ou[0] / ol, -ou[1] / ol], tx = (bb[0] - a[0]) / L, ty = (bb[1] - a[1]) / L;
       let head = -Infinity;
+      // (a window wholly above the fascia's top, a storey up on a taller part behind, is not this
+      // eave's to clear)
+      const fTop = Math.min(P0[1], P1[1]);
       for (let i = winStart; i < wins.length; i++) {
         const w = wins[i];
-        if (w.role >= 2.9 || w.nx * n[0] + w.ny * n[1] < 0.9) continue;
+        if (w.role >= 2.9 || w.nx * n[0] + w.ny * n[1] < 0.9 || w.z - w.h / 2 >= fTop) continue;
         const dx = w.x - a[0], dy = w.y - a[1], u = dx * tx + dy * ty;
         if (Math.abs(dx * n[0] + dy * n[1]) > 0.35 || u < S.ins[0] - 0.05 || u > L - S.ins[1] + 0.05) continue;
         head = Math.max(head, w.z + w.h / 2 + 0.06);

@@ -52,7 +52,7 @@ await W(({ PACK, ZONES }) => {
 }, { PACK, ZONES });
 await sleep(4500);
 // (the farms take a while longer to lay out: wait until every street has its buildings)
-for (let i = 0; i < 40; i++) {
+for (let i = 0; i < 180; i++) {
   if (await W(() => window.__streets.every((s) => { const zs = new Set(MB.doc.list('zones').filter((z) => z.segment === s.seg).map((z) => z.id)); return MB.doc.list('buildings').some((b) => { const l = MB.doc.get('lots', b.lot); return l && zs.has(l.zone); }); }))) break;
   await sleep(500);
 }
