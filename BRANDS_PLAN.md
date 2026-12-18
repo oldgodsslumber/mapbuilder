@@ -1,19 +1,27 @@
-# Brands: logos, signs, packaging and ads
+# Brands: logos, signs, packaging, ads, uniforms and merch
 
 Status: **plan, awaiting approval.** Part of the groundwork for roadmap step 5 ([VISION.md](VISION.md)):
 a shop that "sells bread" needs to look like a place you'd go for bread, and a game where you
 can buy or steal things needs things with names on them.
 
 A **brand** is one made-up business or product, with its name, a few colors, a logo and the
-places it shows up. Two kinds:
+places it shows up. Four kinds:
 
 - **Businesses** have premises. A fried-chicken chain gets a storefront sign, a logo on the
-  awning and the door, and its colors on the building's fascia. Later it also gets its own cups,
-  bags and uniforms.
+  awning and the door, and its colors on the building's fascia.
 - **Products** have no building. A brand of potato chips gets bags on shop shelves, a vending
   machine slot, a poster in the shop window, a billboard by the highway and a delivery truck.
+- **Vehicle makers** get cars and dealerships. Their badge and model names go on the cars in
+  traffic, and their dealerships are showrooms with a lot of their cars out front.
+- **Casinos** get a whole branded building, inside and out: the sign and marquee, the carpet, the
+  tables, the slot machines, the chips and cards, the cage and the gift shop.
 
-Some brands are both: a coffee chain sells its own bags of beans.
+A brand can be more than one kind: a coffee chain sells its own bags of beans. And any brand can
+have two more things:
+
+- **A staff wardrobe:** what its employees wear, by role.
+- **Merch:** branded things it sells, such as T-shirts, caps and mugs. People out in the world can
+  also be seen wearing them.
 
 ## What there is to build on
 
@@ -33,6 +41,21 @@ Some brands are both: a coffee chain sells its own bags of beans.
   (box-mapped by default, or given), and furnish.js keeps them through to the GPU.
 - **The Godot export already carries UVs and textures.** enginepack.js packs a `uv` array when a
   mesh has one, and the cookbook already ships PNG textures (the nature pack's plant textures).
+- **Casinos already exist as buildings and furniture.** The Las Vegas packs have casino building
+  types (defaults.js `lvs-downtown-casino`, `lvs-casino-podium`, `lvv-locals-casino`). The roof
+  sign already takes a casino name (`roofsign`). furnish-games.js has a casino family: slot
+  machines, a bank of slots under a lit sign, blackjack tables.
+- **Used-car lots already exist.** The lot kind `carlot` (furniture.js) packs its apron with rows
+  of cars behind a single gate. There's no new-car dealership with a showroom yet.
+- **Cars are built from body specs.** vehicles.js describes each body shape (bonnet, screen,
+  grille style, lamps), and every shape shares the same parts. A maker's badge and a model name
+  are two more small parts on the grille and the trunk lid.
+- **Clothing is textured, with a second-color mask.** person-designs.js draws each garment from its
+  own texture, tinted by the chosen color, with a mask marking where the second color goes.
+  CLOTHING_PLAN.md lists the garments: tees, polos, collared shirts, hoodies, aprons through the
+  one-pieces. Caps and other hats come later in that plan.
+- **Gift displays already exist** (furnish-display.js towers and walls, shelving's `gifts` goods),
+  stocked with figurines, crafts and gift boxes.
 - **Posters exist in two places only:** a poster on an easel (furnish-floorkit.js) and a theater
   lobby's framed posters (view3d.js). There are no billboards.
 
@@ -87,6 +110,12 @@ with 30 brands needs one or two sheets. Approximate sizes for each piece of art:
 | Product label (bag, box, can wrap) | 128 × 192 | arm's length on a shelf |
 | Poster, window sticker | 256 × 384 | in the shop |
 | Billboard | 1024 × 512 | from the road, at speed |
+| Car badge, model script | 128 × 64 | parked next to it |
+| Garment print (chest, back, cap) | 256 × 256 | across a room |
+
+**Repeating patterns** are the exception to the shared sheet. A casino carpet, wallpaper or a
+table's felt repeats across a whole floor, and a patch inside a sheet can't repeat cleanly. So each
+pattern is its own small square image (512 × 512) that tiles. A casino might use two or three.
 
 ## The brand file
 
@@ -122,6 +151,24 @@ and its flavors:
   ],
   "ads": { "poster": "poster.svg", "billboard": "billboard.svg" },
   "livery": "truck.svg"
+}
+```
+
+A brand can also have a staff wardrobe and merch (both explained in their own sections below):
+
+```json
+{
+  "staff": {
+    "counter": { "top": "polo:c1", "print": "logo@chest", "hat": "cap:c2", "apron": "c3", "nameTag": true },
+    "cook":    { "top": "tee:white", "print": "logo@chest", "hat": "hairnet", "apron": "white" },
+    "manager": { "top": "collared:white", "tie": "c1", "nameTag": true }
+  },
+  "merch": [
+    { "item": "tee", "colors": ["c1", "white"], "print": "wordmark@chest" },
+    { "item": "cap", "colors": ["c2"], "print": "logo@front" },
+    { "item": "mug", "print": "logo" },
+    { "item": "plush", "of": "mascot" }
+  ]
 }
 ```
 
@@ -167,6 +214,77 @@ The repository is public, and VISION.md says it doesn't ship brands. So:
   close level adds the baked art. Signs are single quads, so at a distance the sheet's mipmaps let
   them show cheaply, and the cut-off is a setting.
 
+## Vehicle makers
+
+- **A maker has a lineup.** Each model is a body spec from the Vehicle Designer (vehicles.js) with
+  a model name, its colors and a share of the maker's sales. Its badge goes on the grille and the
+  trunk lid, and the model name goes on the trunk lid in the maker's script.
+- **Traffic and parked cars draw from the makers.** A map-level **On the road** list gives each
+  maker a share of the cars, the same way On the shelves works for products. Cars with no maker
+  keep today's plain look.
+- **Dealerships are a new building type.** A glass showroom with cars inside, a lot of new cars
+  out front, flags, the maker's pylon sign and a service bay round the side. It fits into the
+  commercial fills of the packs where it belongs: highway strips, suburban arterials. Used-car lots
+  stay as they are, generic.
+- **Liveries.** A company car, a delivery van or a chain's trucks can wear a brand's livery,
+  whatever maker built the vehicle.
+
+## Casinos
+
+A casino is a business brand that also owns its interior. On top of the storefront treatment:
+
+- **Outside:** the roof sign and the marquee take the brand's lettering and logo, the porte-cochère
+  and the entrance doors take its colors, and the parking garage gets its signs.
+- **The floor:** its own carpet pattern (a repeating image in the brand colors) and a ceiling with
+  lights in its colors.
+- **The games:** table felt with the logo printed on it, chip stacks and card backs with the logo,
+  the slot machines' top boxes and screens with the brand's art, and the bank signs over the slots.
+- **The rooms:** the cage, the bar, a buffet, a showroom with show posters, and the gift shop with
+  the casino's merch.
+- **The staff:** dealers, cocktail servers, security, cage cashiers and valets, each in the
+  casino's wardrobe.
+
+This builds on the interiors work (INTERIORS_PLAN.md) and the casino furniture family that
+already exists. The brand supplies colors, art and patterns; it doesn't change the furniture
+shapes.
+
+## Staff wardrobe
+
+What a brand's employees wear, by **role**: counter staff, cook, manager, driver, mechanic,
+dealer, server, security, cashier, valet, and so on.
+
+- **A role's outfit is garments from the clothing catalog** (CLOTHING_PLAN.md), each with a brand
+  color slot (`c1`) or a plain color, plus **prints**: the logo or wordmark at a named spot such as
+  the chest, the back or a cap front.
+- **Prints are baked, not layered with a shader.**
+  - Each garment lists its print spots as rectangles in its own texture.
+  - When a brand's outfit is first used, the editor draws the garment's texture with the print
+    pasted in and keeps it as that outfit's texture.
+  - A brand has a handful of roles, so that's a handful of textures, and any engine can use them
+    without a custom shader.
+- **Who wears it:** the people placed inside or around a brand's premises, by role. A fried-chicken
+  counter gets counter staff, its kitchen gets cooks. The Person Designer gets a **Works for**
+  choice that dresses a person in a brand's outfit for their role.
+- **Small extras:** name tags, a lanyard, a visor or hairnet for food service, a dealer's vest.
+  These are accessories in CLOTHING_PLAN.md, which come after the first garments.
+
+## Merch
+
+Branded things the brand sells or gives away:
+- worn: T-shirts, hoodies, caps, beanies, tote bags;
+- carried or kept: mugs, cups, plush mascots, keychains, foam fingers, posters.
+
+- **On sale:** in the brand's own premises (a casino gift shop, a chain's counter display), in gift
+  and souvenir shops, and at stadium stands. They're stocked by the furniture that already holds
+  goods: gift displays, shelving, a new apparel rack (folded tees, caps on a peg wall, hoodies on
+  hangers).
+- **Worn in the world:** a share of the people out in the world wear a brand's merch tee or cap.
+  It's set per brand (for example, "popular": about 1 in 50 people), and higher near the brand's
+  premises or its stadium.
+- **Made the same way as staff wardrobe:** a merch tee is a catalog garment in a brand color with a
+  baked print, and a mug is a small model with its print on the sheet. Merch prints can be different
+  art from the staff logo, such as a slogan, the mascot or a retro logo.
+
 ## For the game (roadmap step 5)
 
 The package records which brand each storefront and product is. That's what later lets the game:
@@ -174,6 +292,9 @@ The package records which brand each storefront and product is. That's what late
 - put a chain's name on a map label or a quest;
 - price a bag of chips;
 - have NPCs carry a branded cup;
+- know which brand an NPC works for from their outfit, and who's a fan from their merch;
+- sell a car at its maker's dealership, and know whose car you just took;
+- run a casino's games, cage and staff;
 - know that the thing on the shelf you just stole is that bag of chips.
 
 ## Phases
@@ -197,8 +318,23 @@ Each phase is testable on its own.
      from the On the shelves list.
    - Test: a convenience store at arm's length, editor and Godot, and the triangle budget unchanged.
 4. **Ads.** Window posters, easel posters, and the new billboard object.
-5. **Vehicle liveries,** with the vehicle work.
-6. **Drafting brands with ComfyUI** (optional).
+5. **Staff wardrobe.**
+   - Print spots on garments, baked outfit textures, outfits by role, and the Person Designer's
+     Works for choice.
+   - Needs the matching garments from CLOTHING_PLAN.md: polos, tees, aprons; caps and name tags
+     come with that plan's hats and accessories.
+   - Test: a chain's counter staff in the editor and in Godot.
+6. **Merch.**
+   - Merch items, the apparel rack, gift-shop stock, and people in the world wearing a brand.
+7. **Vehicle makers.**
+   - Badges and model names on cars, the On the road list, the dealership building type, and
+     liveries.
+   - This goes with the vehicle work on the roadmap.
+8. **Casinos.**
+   - Repeating patterns (carpet, felt), branded table and slot art, chips and cards, the gift shop
+     and the staff roles.
+   - Test: a Las Vegas casino podium walked through in Godot.
+9. **Drafting brands with ComfyUI** (optional).
    - From a name and a line of description, generate logo drafts, reduce each to the brand's three
      colors, and trace it into an SVG to finish by hand.
    - A brand may also use a PNG logo directly; it just can't change colors.
@@ -211,6 +347,8 @@ Each phase is testable on its own.
 2. **Eras.** The time periods plan lets a map be set in 1975. Should a brand be able to carry an
    older logo and colors for older maps? Suggestion: an optional `eras` block, added when it's
    needed.
-3. **Generated shops.** Should the plain auto-named shops ("ROSA'S BAKERY") also move to baked
+3. **Dealerships.** A new building type next to the generic used-car lots (suggested), or should some
+   used-car lots become branded dealerships?
+4. **Generated shops.** Should the plain auto-named shops ("ROSA'S BAKERY") also move to baked
    signs with real typefaces, so branded and unbranded shops look alike up close? Suggestion: yes,
    in phase 2, keeping the stroke font only for raised metal letters.
