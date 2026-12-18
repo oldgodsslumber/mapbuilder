@@ -15,6 +15,8 @@
   const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'interiors'];
   let loading = null, cur = null, busy = false, timer = 0, raf = 0, lastT = 0;
   IL.enabled = true;
+  // the room codes (view3d roomUse, whole numbers) that have a recipe (js/interiors.js RECIPE_BY_USE)
+  IL.CODES = [11, 18, 50];
   // (meshkit.js is already loaded by the app for the close level)
   function load() {
     if (MB.interiors && MB.interiors.three) return Promise.resolve(true);
@@ -43,7 +45,7 @@
   }
   // the nearest building with a room to walk into, within r of (x, y) (from its walls)
   function candidate(x, y, r) {
-    const V3 = MB.view3d, codes = [11, 18, 50];
+    const V3 = MB.view3d, codes = IL.CODES;
     let best = null, bd = r;
     for (const b of MB.doc.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
@@ -260,5 +262,6 @@
   IL.check = check;
   IL.stop = () => teardown();
   timer = setInterval(check, 400);
-  void timer;
+  if (timer && timer.unref) timer.unref(); // (in Node, the cookbook export: never what keeps it running)
+  IL.SRC = SRC;
 })();

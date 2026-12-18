@@ -303,11 +303,13 @@
     out.zones = U.clone(w.zones);
     out.lots = U.clone(w.lots);
     const keys = new Map();
+    const rooms = await Ex.roomsReady(w);
     out.buildings = w.buildings.filter((b) => b.resolved && b.resolved.footprint.length >= 3).map((b) => {
       const c = P.centroid(b.resolved.footprint);
       const gh = r2(MB.surfaces && MB.surfaces.liftPad ? MB.surfaces.liftPad(b, Tn.padHeight(b)) : Tn.padHeight(b));
       const o = Object.assign(U.clone(b), { key: Ex.buildingKey(b, keys), groundHeight: gh, center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
       Object.assign(o.resolved, Ex.openingsOf(b, gh)); // openings, entrances, floorsDetail (ENGINE_BUILDINGS_PLAN.md phase 1)
+      if (rooms.has(b.id)) o.resolved.interior = rooms.get(b.id); // (revision 3)
       return o;
     });
     // the parks' fieldhouses (parks.js 'fieldhouse' layout): worked out, not stored, but buildings all
@@ -521,7 +523,28 @@ Trees
   // ---- doors, windows, entrances and storeys (ENGINE_BUILDINGS_PLAN.md phase 1) ------------------
   // The 3D view works every opening out (view3d.js addBuilding); the package writes them down, so an
   // engine can cut real holes, hang real doors and know where the ways in are.
-  Ex.FORMAT_REVISION = 2; // 1: buildings gain key, resolved.openings / entrances / floorsDetail; generator. 2: terrain.detail (2 m tiles), tiles' terrainDetail
+  Ex.FORMAT_REVISION = 3; // 1: buildings gain key, resolved.openings / entrances / floorsDetail; generator. 2: terrain.detail (2 m tiles), tiles' terrainDetail. 3: resolved.interior
+  // The rooms you can walk into (INTERIORS_PLAN.md step 5): buildings whose ground floor has a recipe
+  // (js/interiors.js; its catalog loaded only when the map has one) -> their I.record, by id.
+  Ex.roomsReady = async function (w) {
+    const out = new Map(), V3 = MB.view3d, IL = MB.interiorsLive;
+    if (!V3 || !V3.openingsOf || !IL) return out;
+    const want = [];
+    for (const b of w.buildings) {
+      if (!b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) continue;
+      const got = V3.openingsOf(b);
+      if (got && got.wins.some((x) => IL.CODES.includes(Math.floor(x.use || 0)))) want.push([b, got.wins]);
+    }
+    if (!want.length || !(await IL.load())) return out;
+    for (const [b, wins] of want) {
+      try {
+        const t = MB.buildings.type(b.buildingType) || {};
+        const r = MB.interiors.record(b, wins, b.resolved.floorHeight || t.floorHeight || 3.6);
+        if (r) out.set(b.id, r);
+      } catch (e) { console.warn('interior of', b.id, e); }
+    }
+    return out;
+  };
   Ex.build_id = () => {
     const el = document.querySelector('script[src*="js/export.js"]');
     const m = el && /[?&]v=([^&]+)/.exec(el.getAttribute('src'));

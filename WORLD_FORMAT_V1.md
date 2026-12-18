@@ -52,7 +52,7 @@ Readers must ignore files they don't know about.
 - `formatRevision` counts the optional additions made within v1 (missing = 0). Revision 1 added
   building `key`, `resolved.openings`, `resolved.entrances` and `resolved.floorsDetail`, and
   `generator`. Revision 2 added `terrain.detail` (2 m detail tiles on maps over 2 km) and the
-  tiles' `terrainDetail`.
+  tiles' `terrainDetail`. Revision 3 added a building's `resolved.interior` (a room to walk into).
 - `generator: { app, build }` names the editor build that wrote the package, for tracing bugs.
 
 ### Coordinates and units
@@ -459,6 +459,40 @@ platforms' height.
 | `openings` | every door and window, as the editor draws them (revision 1, below) |
 | `entrances` | the ways in, with stable ids (revision 1, below) |
 | `floorsDetail` | each storey of every piece (as `openings` counts them, sections included): `{ piece, floor, base, height, section? }`, `base` above `groundHeight`. A house's ground floor stands on a foundation, so its `base` is about 0.5 (revision 1) |
+| `interior` | a room to walk into behind the ground floor's glass (diners, cafes, konbini), or absent: see **Interiors** below (revision 3) |
+
+**Interiors** (revision 3): the room the editor builds behind a building's front door and ground
+floor windows when you walk up to it (js/interiors.js). The furniture is the editor's catalog: each
+piece names a spec, and the catalog's code (js/furnish.js `F.build(spec)`) builds it. An engine
+can build the room from this data. It can also use the Godot template's cookbook, which ships the
+rooms ready-made.
+
+```jsonc
+{ "recipe": "diner",           // diner | cafe | konbini
+  "seed": 51234,
+  "frame": {                   // the room's frame in map space
+    "origin": [x, y],          //   its front-left inner corner
+    "along": [ux, uy],         //   x: along the front, from the origin (a unit vector)
+    "inward": [nx, ny],        //   y: into the building
+    "floor": 4.0 },            //   z 0: the floor's height (the front door's sill), map metres
+  "size": { "width": 12.4, "depth": 9.8, "height": 3.3 },
+  "doors": [ { "wall": "front", "x": 3.1, "width": 1.8, "height": 2.2, "leaves": 2, "open": "swing", "auto": true },
+             { "wall": "back", "x": 9.6, "width": 0.9, "height": 2.1, "leaves": 1, "open": "swing", "auto": false } ],
+                               // wall: front | back | left | right; x: the centre along that wall
+                               // (left and right run inward from the front); open: swing | slide;
+                               // auto: glass that opens by itself as someone comes up
+  "windows": [ { "wall": "front", "from": 0.4, "to": 2.6, "sill": 0.5, "head": 2.4 } ],
+  "transom": { "bottom": 2.25, "top": 2.9 },   // glass over the front door, or null
+  "wallColor": "#efe6d0", "floorMaterial": "floor.checker.1",  // a catalog material, or null
+  "pieces": [ { "family": "booth", "spec": 0, "x": 1.2, "y": 0.7, "z": 0, "angle": 1.5708 } ],
+                               // in the room's frame; angle: a turn about up, counterclockwise seen
+                               // from above, 0 with the piece's front facing -y (toward the front wall)
+  "specs": [ { "family": "booth", ... } ] }    // the catalog specs pieces point at
+```
+
+A map point from the room's (x, y, z): `origin + along * x + inward * y`, height `floor + z`. The
+room's walls stand just inside the building's own, 0.15 m in; the building's door and the windows
+listed are the room's. Cut them out of the building's walls to see in.
 
 **Openings** (revision 1): every door and window, exactly as the editor's 3D view lays them out.
 `facades` (below) is only the hand-set rules, and is `null` for most generated buildings, so read

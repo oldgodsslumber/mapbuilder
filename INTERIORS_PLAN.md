@@ -90,5 +90,18 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
     material in the city).
 - Narrow shops now get glass either side of a double door (view3d.js: a window narrowed to clear
   the door rather than dropped), so a konbini on a tight lot has its shop windows.
-- Next: step 5 (export and Godot), and more recipes (bar, pizzeria, takeout, ramen, izakaya, shop
-  shelves).
+- Step 5: done.
+  - The shell (walls cut round their openings, glass, frames, doors, ceiling, lights) is plain
+    numbers, I.shell, shared by the browser (I.threeSteps) and engines.
+  - world.json (revision 3) gives each enterable building `resolved.interior` (I.record: the
+    room's frame, size, doors, windows and pieces with their catalog specs; WORLD_FORMAT_V1.md
+    "Interiors").
+  - The Godot cookbook ships the rooms ready-made (I.engineRoom; mapbuilder-godot
+    `cookbook/interiors`, `WorldInteriors`).
+    - Rooms are built near the player, and the building's wall, painted windows, door parts and
+      collision are cut at the door.
+    - Its doors are WorldDoors: glass doors open by themselves, E works on all of them.
+    - `tests/rooms-sample.mjs` makes the sample map and package; mapbuilder-godot
+      `tools/interiors_check.gd` checks it.
+- Next: more recipes (bar, pizzeria, takeout, ramen, izakaya, shop shelves), then step 6 (the
+  interior designer).
