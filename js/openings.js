@@ -140,8 +140,32 @@
     for (let i = 0; i < 2; i++) box(m, F, iu - 0.008, iu + 0.008, fy(1.74 - i * 0.07) - 0.025, fy(1.74 - i * 0.07) + 0.022, 0.02, 0.024, sd < 0.5 ? [0.85, 0.85, 0.82] : BLACK);
   }
 
+  // A shop's back door (view3d w.steel: js/yard.js storeDoor): a flush hollow-metal door in a
+  // pressed-steel frame painted with it (no casing), a lever and a keyed deadbolt over it, three
+  // barrel hinges, an aluminum threshold, and a caged wall-pack light over the frame
+  function steelDoor(m, w, F) {
+    const W = w.w, Hh = w.h / 2, k = w.k, fr = shade(k, 0.82), fy = (y) => -Hh + y, D0 = DG + 0.002;
+    box(m, F, -W / 2 - 0.05, -W / 2, -Hh, Hh + 0.05, DF, DG + 0.02, fr);
+    box(m, F, W / 2, W / 2 + 0.05, -Hh, Hh + 0.05, DF, DG + 0.02, fr);
+    box(m, F, -W / 2, W / 2, Hh, Hh + 0.05, DF, DG + 0.02, fr);
+    box(m, F, -W / 2 - 0.02, W / 2 + 0.02, -Hh - 0.005, -Hh + 0.015, 0, DG + 0.06, ALU);
+    const ku = W / 2 - 0.1;
+    knob(m, F, ku, fy(1.0), 0.03, D0, D0 + 0.012, NICKEL, 10);
+    knob(m, F, ku, fy(1.0), 0.01, D0 + 0.012, D0 + 0.055, NICKEL, 6, false);
+    box(m, F, ku - 0.12, ku + 0.01, fy(1.0) - 0.011, fy(1.0) + 0.011, D0 + 0.045, D0 + 0.068, NICKEL);
+    knob(m, F, ku, fy(1.3), 0.028, D0, D0 + 0.016, NICKEL, 10);
+    knob(m, F, ku, fy(1.3), 0.012, D0 + 0.016, D0 + 0.02, BLACK, 6);
+    for (const hv of [0.25, w.h / 2, w.h - 0.3]) knob(m, F, -W / 2 - 0.004, fy(hv), 0.011, D0 - 0.01, D0 + 0.006, shade(k, 0.9), 6);
+    // the wall pack: a dark bronze housing, a guard over its lens
+    const lv = Hh + 0.05 + 0.22;
+    box(m, F, -0.13, 0.13, lv, lv + 0.2, DF - 0.03, DF + 0.12, [0.16, 0.14, 0.12]);
+    box(m, F, -0.1, 0.1, lv + 0.02, lv + 0.12, DF + 0.12, DF + 0.13, [0.95, 0.92, 0.82]);
+    for (const gu of [-0.06, 0, 0.06]) box(m, F, gu - 0.006, gu + 0.006, lv + 0.01, lv + 0.13, DF + 0.13, DF + 0.145, [0.16, 0.14, 0.12]);
+  }
+
   function door(m, w, r, F = frameOf(w)) {
     if (w.pn && w.pn[2] > 4.5) return genkan(m, w, F);
+    if (w.steel) return steelDoor(m, w, F);
     const W = w.w, Hh = w.h / 2, sd = hash(w.x, w.y, 1), sd2 = hash(w.x, w.y, 2), sd3 = hash(w.x, w.y, 3);
     const hw = sd < 0.5 ? BRASS : sd < 0.8 ? BLACK : NICKEL, trim = w.frame, k = w.k;
     const fy = (y) => -Hh + y; // height above the door's foot

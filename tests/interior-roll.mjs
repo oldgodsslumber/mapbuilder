@@ -103,7 +103,7 @@ const dd = await W(() => {
     const wins = MB.view3d.buildingWins(b.id) || [], fp = Y.ccw(b.resolved.footprint), k = Y.storeDoor(b, fp)[0];
     if (!k) { out.push({ id: b.id, type: b.buildingType, drawn: false, why: 'no store door' }); continue; }
     const p = fp[k.i], q = fp[(k.i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), m = [p[0] + ((q[0] - p[0]) * k.d) / len, p[1] + ((q[1] - p[1]) * k.d) / len];
-    const w = wins.find((o) => o.solid && o.role === 2.2 && Math.hypot(o.x - m[0], o.y - m[1]) < 0.05);
+    const w = wins.find((o) => o.solid && (o.steel || o.role === 2.2) && Math.hypot(o.x - m[0], o.y - m[1]) < 0.05);
     const at = I.fromBuilding(b, wins, b.resolved.floorHeight || 3.6), row = { id: b.id, type: b.buildingType, recipe: b.interior.recipe, venue: b.interior.venue, drawn: !!w };
     if (!at) { out.push(Object.assign(row, { why: 'no room' })); continue; }
     row.pinnedVenue = at.room.venue === (b.interior.venue || undefined);

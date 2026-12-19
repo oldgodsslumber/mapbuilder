@@ -5051,7 +5051,8 @@
       }
       if (d.wall !== 'front') {
         const A = at(d.wall, a), B = at(d.wall, b), lp = {};
-        box(lp, 'door', [d.w / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
+        // (a back door to the outside: hollow-metal steel, never wood)
+        box(lp, d.kind === 'back' ? 'steeldoor' : 'door', [d.w / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
         box(lp, 'pull', [d.w - 0.1, 1.0, 0], [0.03, 0.03, 0.12]);
         rec.leaves.push({ kind: 'swing', sign: d.wall === 'right' ? 1 : -1, rot0: phiOf(d.wall), at: [A[0], 0, -A[1]], lw: d.w, parts: lp });
         const out = d.wall === 'back' ? [0, 0.3] : d.wall === 'left' ? [-0.3, 0] : [0.3, 0];
@@ -5182,7 +5183,7 @@
   I.SHELL_MATS = {
     wall: { rough: 0.85, double: true }, ceiling: { color: 0xf2f0ea, rough: 0.9, double: true }, floor: { color: 0xd8d4cc, rough: 0.8 },
     glass: { color: 0xbcd4e0, opacity: 0.22, rough: 0.04, metal: 0.1, double: true }, frame: { color: 0x2c2e30, rough: 0.35, metal: 0.7 },
-    door: { color: 0x5a4a3a, rough: 0.6 }, pull: { color: 0xd8dadc, rough: 0.2, metal: 0.9 }, dark: { color: 0x101012, unlit: true, double: true },
+    door: { color: 0x5a4a3a, rough: 0.6 }, steeldoor: { color: 0x7a7e84, rough: 0.5 }, pull: { color: 0xd8dadc, rough: 0.2, metal: 0.9 }, dark: { color: 0x101012, unlit: true, double: true },
     panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, tile: { color: 0xe4e8e6, rough: 0.3 },
     backwall: { color: 0xe8e5dc, rough: 0.85, double: true },
   };
@@ -5461,7 +5462,7 @@
     // building: a steel door, its windows giving way), when the room reaches that wall: the room's back
     // exit goes there (room.backAt, x; the back zone's layout takes it, js/interiors-live.js opens it)
     const backY = +(depth - E).toFixed(3);
-    const bd = backY - D <= 0.45 ? wins.find((w) => w.solid && w.role === 2.2 && w.nx * n[0] + w.ny * n[1] > 0.9 && Math.abs(w.z - w.h / 2 - z0) < 0.3 && Math.abs(ry([w.x, w.y]) - backY) < 0.3) : null;
+    const bd = backY - D <= 0.45 ? wins.find((w) => w.solid && (w.steel || w.role === 2.2 || w.role === 2.0) && w.nx * n[0] + w.ny * n[1] > 0.9 && Math.abs(w.z - w.h / 2 - z0) < 0.3 && Math.abs(ry([w.x, w.y]) - backY) < 0.3) : null;
     const backAt = bd ? +rx([bd.x, bd.y]).toFixed(3) : null;
     // (Japan's packs: its exit signs)
     // (and the pack's look: its lights and details, I.lookOf)

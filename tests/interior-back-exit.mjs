@@ -40,7 +40,7 @@ const all = await W(() => {
     // (the facade's door: the kept roll's, where yard.js draws it, and the opening drawn there)
     const fp = Y.ccw(b.resolved.footprint), k = Y.storeDoor(b, fp)[0];
     let face = null, drawn = false;
-    if (k) { const p = fp[k.i], q = fp[(k.i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]); face = [p[0] + ((q[0] - p[0]) * k.d) / len, p[1] + ((q[1] - p[1]) * k.d) / len]; drawn = wins.some((w) => w.solid && w.role === 2.2 && Math.hypot(w.x - face[0], w.y - face[1]) < 0.05); }
+    if (k) { const p = fp[k.i], q = fp[(k.i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]); face = [p[0] + ((q[0] - p[0]) * k.d) / len, p[1] + ((q[1] - p[1]) * k.d) / len]; drawn = wins.some((w) => w.solid && (w.steel || w.role === 2.2) && Math.hypot(w.x - face[0], w.y - face[1]) < 0.05); }
     const ex = at.room.backAt != null ? bd.find((q) => Math.abs(q.x - at.room.backAt) < 0.05) : null;
     const off = ex && face ? (() => { const c = I.toMap(at.frame, ex.x, at.backY, 0); return +Math.hypot(c[0] - face[0], c[1] - face[1]).toFixed(3); })() : null;
     const d0 = at.wins[0];
@@ -71,7 +71,7 @@ for (let i = 0; i < 60; i++) { await sleep(250); cur = await W(() => MB.interior
 check('at its front door, its room is built', cur && cur.id === d.id, { want: d.id, got: cur && cur.id });
 // the facade's back door hidden while the room stands (its real door stands there); the others' still drawn
 const hid = await W((id) => {
-  const fr = MB.interiorsLive.frame(), wins = (bid) => (MB.view3d.buildingWins(bid) || []).filter((w) => w.solid && w.role === 2.2);
+  const fr = MB.interiorsLive.frame(), wins = (bid) => (MB.view3d.buildingWins(bid) || []).filter((w) => w.solid && (w.steel || w.role === 2.2));
   const mine = wins(id).filter((w) => w.nx * fr.n[0] + w.ny * fr.n[1] > 0.9);
   const others = MB.doc.list('buildings').filter((b) => b.id !== id && b.interior && b.interior.back).flatMap((b) => wins(b.id));
   return { mine: mine.length, mineHidden: mine.filter((w) => MB.view3d.winHidden(w)).length, others: others.length, othersHidden: others.filter((w) => MB.view3d.winHidden(w)).length };

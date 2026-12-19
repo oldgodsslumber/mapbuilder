@@ -7864,7 +7864,12 @@
           if (xd.i !== i || xd.d > len - 0.5) continue;
           const dh = Math.min(2.05, fh - 0.4);
           if (xd.glass) at(xd.d, part.base + dh / 2, 0.92, dh, glass, trim, false, 1.5);
-          else at(xd.d, part.base + dh / 2, 0.92, dh, doorK, null, true, 2.2);
+          else if (xd.store) {
+            // a shop's back door: hollow-metal steel, painted gray, brown or tan (never wood)
+            const sk = col([0x6c7075, 0x55595e, 0x6e5f50, 0x8a8170][seed % 4]);
+            at(xd.d, part.base + dh / 2, 0.92, dh, sk, sk, true, 2.0);
+            wins[wins.length - 1].steel = 1;
+          } else at(xd.d, part.base + dh / 2, 0.92, dh, doorK, null, true, 2.2);
           keepOut.push([xd.d, 0.46 + 0.45]);
         }
         if (!plan.cols.length || (blank && lower && blank[i])) continue;
@@ -12362,7 +12367,7 @@
         w.trimHead = true;
         continue;
       }
-      if (w.noCap) continue; // (a garden window in its well: no sill, the well is round it; no lintel, the water table is over it)
+      if (w.noCap || w.steel) continue; // (a steel back door: its pressed frame alone, no lintel; a garden window in its well: no sill, the well is round it; no lintel, the water table is over it)
       // (past a casing's face, casingMesh, where the window has one)
       const so = w.cs ? 0.085 : 0.06, ho = w.cs ? 0.078 : 0.05;
       if (isWin) put(so, w.z - w.h / 2 - 0.11 - 0.03, fw + 0.06, mas ? 0.05 : 0.035, so, shadeRgb(k, 0.97));
