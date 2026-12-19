@@ -74,7 +74,7 @@
   function lightRoom(plan, fr, grp) {
     const host = MB.view3d.walkHost(), THREE = host.THREE;
     grp.updateMatrixWorld(true);
-    MB.furnish.setRoomLights(THREE, grp.userData.roomLights || [], grp.matrixWorld);
+    MB.furnish.setRoomLights(THREE, grp.userData.roomLights || [], grp.matrixWorld, grp.userData.roomLevel);
     if (!pool.length) for (let i = 0; i < POOL; i++) { const l = new THREE.PointLight(0xfff4e0, 0, 9, 2); l.castShadow = false; pool.push(l); host.scene.add(l); }
     for (const l of pool) if (l.parent !== host.scene) host.scene.add(l);
     // (the room's own fixtures' lights, the strongest six in the front room; a room with none: a

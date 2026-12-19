@@ -321,18 +321,21 @@
   F.roomLights = null;
   // (bounce: the share of each lamp's power that comes back off the room's surfaces as fill)
   F.roomBounce = { value: 0.09 };
+  // (and a floor under what the walls get of it: dark paint reads as paint, not a hole)
+  F.roomWall = { value: 0.03 };
   const roomLightUniforms = (THREE) => {
     if (F.roomLights) return F.roomLights;
     const v4 = () => Array.from({ length: F.ROOM_LIGHTS }, () => new THREE.Vector4());
     return (F.roomLights = {
       uRLCount: { value: 0 }, uRLPos: { value: v4() }, uRLCol: { value: v4() }, uRLDir: { value: v4() }, uRLBox: { value: v4() },
-      uRLRoom: { value: new THREE.Matrix4() }, uRLInv: { value: new THREE.Matrix4() }, uRLBounce: F.roomBounce,
+      uRLRoom: { value: new THREE.Matrix4() }, uRLInv: { value: new THREE.Matrix4() }, uRLBounce: F.roomBounce, uRLWall: F.roomWall,
     });
   };
-  // F.setRoomLights(THREE, lights, matrixWorld): lights [{at: [x, y, z], color, power, range, dir?
-  // (the cone's axis), angle? (its half angle), spill? (the share outside it), box: [x0, z0, x1, z1]}]
-  // in the room frame; none (or an empty list) puts them out
-  F.setRoomLights = (THREE, lights, matrixWorld) => {
+  // F.setRoomLights(THREE, lights, matrixWorld, level): lights [{at: [x, y, z], color, power, range,
+  // dir? (the cone's axis), angle? (its half angle), pen? (the soft edge, a share of the cone: a can's
+  // crisp, a panel's broad), spill? (the share outside it), box: [x0, z0, x1, z1]}] in the room
+  // frame; level {bounce, wall} the room's fill; none (or an empty list) puts them out
+  F.setRoomLights = (THREE, lights, matrixWorld, level) => {
     const U = roomLightUniforms(THREE), c = new THREE.Color();
     const n = Math.min(F.ROOM_LIGHTS, (lights || []).length);
     for (let i = 0; i < n; i++) {
@@ -342,10 +345,13 @@
       // (w: the cosine of the cone's edge; -2 a bare lamp, lit all round)
       U.uRLCol.value[i].set(c.r * l.power, c.g * l.power, c.b * l.power, l.dir ? Math.cos(l.angle || 0.8) : -2);
       const d = l.dir || [0, -1, 0], dl = Math.hypot(...d) || 1;
-      U.uRLDir.value[i].set(d[0] / dl, d[1] / dl, d[2] / dl, l.spill || 0);
+      // (w: the soft edge in hundredths, the spill its fraction)
+      U.uRLDir.value[i].set(d[0] / dl, d[1] / dl, d[2] / dl, Math.round(100 * (l.pen != null ? l.pen : 0.45)) + Math.min(0.99, l.spill || 0));
       U.uRLBox.value[i].set(...l.box);
     }
     U.uRLCount.value = n;
+    F.roomBounce.value = level && level.bounce != null ? level.bounce : 0.09;
+    F.roomWall.value = level && level.wall != null ? level.wall : 0.03;
     if (matrixWorld) { U.uRLRoom.value.copy(matrixWorld); U.uRLInv.value.copy(matrixWorld).invert(); }
     else { U.uRLRoom.value.identity(); U.uRLInv.value.identity(); }
   };
@@ -367,7 +373,7 @@
       'varying vec3 vRLWorld;',
       'uniform int uRLCount;',
       'uniform vec4 uRLPos[ RL_MAX ]; uniform vec4 uRLCol[ RL_MAX ]; uniform vec4 uRLDir[ RL_MAX ]; uniform vec4 uRLBox[ RL_MAX ];',
-      'uniform mat4 uRLRoom; uniform mat4 uRLInv; uniform float uRLBounce;',
+      'uniform mat4 uRLRoom; uniform mat4 uRLInv; uniform float uRLBounce; uniform float uRLWall;',
     ].join('\n') + '\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', [
       '#include <lights_fragment_begin>',
       '#if defined( RE_Direct )',
@@ -390,11 +396,12 @@
       '    float dist = length( d );',
       '    if ( dist >= p.w ) continue;',
       '    vec3 l = d / max( dist, 1e-4 );',
-      '    float k = getDistanceAttenuation( dist, p.w, 2.0 );',
+      // (never nearer than 0.3 m: a candle on its own table a glow, not a blown spot)
+      '    float k = getDistanceAttenuation( max( dist, 0.3 ), p.w, 2.0 );',
       '    if ( c.w > -1.5 ) {',
       '      vec4 a = uRLDir[ i ];',
       '      float cd = dot( - l, a.xyz );',
-      '      k *= mix( a.w, 1.0, smoothstep( c.w, mix( c.w, 1.0, 0.45 ), cd ) );',
+      '      k *= mix( fract( a.w ), 1.0, smoothstep( c.w, mix( c.w, 1.0, floor( a.w ) * 0.01 ), cd ) );',
       '    }',
       '    if ( k <= 0.0 ) continue;',
       '    rlLight.color = c.rgb * k;',
@@ -402,7 +409,7 @@
       '    RE_Direct( rlLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );',
       '  }',
       // (more on what faces down, the floor's bounce, than on the floor itself)
-      '  reflectedLight.indirectDiffuse += uRLBounce * rlBounce * ( 0.6 - 0.3 * rlNrm.y ) * BRDF_Lambert( material.diffuseColor );',
+      '  reflectedLight.indirectDiffuse += rlBounce * ( uRLBounce * ( 0.6 - 0.3 * rlNrm.y ) + uRLWall * ( 1.0 - abs( rlNrm.y ) ) ) * BRDF_Lambert( material.diffuseColor );',
       '}',
       '#endif',
     ].join('\n'));
