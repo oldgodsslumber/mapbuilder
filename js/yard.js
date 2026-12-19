@@ -183,7 +183,7 @@
   // Y.storeRoll(b, fp): the roll ({i: fp's wall, d: m along it} or null), made once when the building
   // is generated and kept in b.interior.back (js/buildings.js B.rollInterior); Y.storeDoor(b, fp) the
   // door drawn: the kept one while it still stands on a back wall, else rolled again.
-  Y.storeRoll = function (b, fp) {
+  Y.storeRoll = function (b, fp, where) {
     const r = b.resolved, B = MB.buildings;
     if (!r || !r.frontDir || !fp || fp.length < 3 || b.designId || (r.shops && r.shops.length > 1) || !B.WALKIN) return null;
     if (Y.isHome(b)) return null; // (a shop with a home over it: the house's own doors, Y.extraDoors)
@@ -196,7 +196,10 @@
       const frontLen = spot ? L(spot.i) : 0;
       if (back >= 0 && frontLen <= 20.4) {
         const rng = U.mulberry32(B.hash('backdoor|' + b.seed)), len = L(back), lo = rng() < 0.5, inset = 0.95 + rng() * 0.5;
-        return { i: back, d: +U.clamp(lo ? inset : len - inset, 0.9, len - 0.9).toFixed(3) };
+        // (where = 'lo' | 'hi' | 'mid': set by hand, B.applyPick: near the wall's start, its end, or its middle)
+        if (where === 'mid') return { i: back, d: +(len / 2).toFixed(3) };
+        const atLo = where ? where === 'lo' : lo;
+        return { i: back, d: +U.clamp(atLo ? inset : len - inset, 0.9, len - 0.9).toFixed(3) };
       }
     }
     return null;

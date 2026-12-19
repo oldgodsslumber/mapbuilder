@@ -137,6 +137,28 @@ if (one) {
 // 7: the 2D map: each walk-in place's doors marked on its walls
 await W(() => MB.view3d.setMode('off'));
 await W(async () => { await MB.mapview.set(true); });
+// 6: set by hand (the inspector's Inside and Back door): what the place is and its back door's spot,
+// kept through Randomize, one undo step, and the room built takes it
+const hp = await W(() => {
+  const B = MB.buildings, Y = MB.yard, I = MB.interiors, b0 = MB.doc.list('buildings').find((q) => q.interior && q.interior.back);
+  const id = b0.id, get = () => MB.doc.get('buildings', id);
+  B.setPick(b0, { recipe: 'bar', venue: 'sports', back: 'mid' });
+  const b1 = get(), fp = Y.ccw(b1.resolved.footprint), q = fp[(b1.interior.back.i + 1) % fp.length], len = Math.hypot(q[0] - fp[b1.interior.back.i][0], q[1] - fp[b1.interior.back.i][1]);
+  const set = { recipe: b1.interior.recipe, venue: b1.interior.venue, mid: Math.abs(b1.interior.back.d - len / 2) < 0.01, drawn: Y.storeDoor(b1, fp)[0] };
+  const at = I.fromBuilding(b1, MB.view3d.buildingWins(id), 3.6);
+  set.room = at ? [at.room.recipe, at.room.venue] : null;
+  B.randomize([b1]);
+  const b2 = get(); set.afterRandom = [b2.interior.recipe, b2.interior.venue, !!(b2.interior.pick)];
+  B.setPick(b2, { recipe: 'bar', venue: 'sports', back: 'none' });
+  set.none = get().interior.back === null && Y.storeDoor(get(), Y.ccw(get().resolved.footprint)).length === 0;
+  MB.doc.undo(); set.undo = get().interior.back !== null;
+  B.setPick(get(), null); set.cleared = !get().interior.pick;
+  return set;
+});
+check('the inspector sets what is inside by hand (a sports bar, the back door in the middle)', hp.recipe === 'bar' && hp.venue === 'sports' && hp.mid, hp);
+check('the room built takes the hand pick', hp.room && hp.room[0] === 'bar' && hp.room[1] === 'sports', hp.room);
+check('a hand pick is kept through Randomize', hp.afterRandom[0] === 'bar' && hp.afterRandom[1] === 'sports' && hp.afterRandom[2], hp.afterRandom);
+check('no back door when set to none; undo brings it back; clearing goes back to the roll', hp.none && hp.undo && hp.cleared, hp);
 const c2 = await W(() => { const b = MB.doc.list('buildings').find((q) => q.interior && q.interior.back); const fp = b.resolved.footprint; return [fp.reduce((a, p) => a + p[0], 0) / fp.length, fp.reduce((a, p) => a + p[1], 0) / fp.length]; });
 await W(([x, y]) => { MB.view.cam.x = x; MB.view.cam.y = y; MB.view.cam.zoom = 9; MB.view.request(); }, c2);
 await sleep(1500);

@@ -1932,7 +1932,27 @@
       const bio = B.biome(r.biome), region = recipe === 'izakaya' || B.leftHandPack(bio) ? 'jp' : 'us';
       venue = K.venueOf({ recipe, region, look: K.lookOf(bio && bio.id, region), seed: K.roomSeed(b.id), W, D, H });
     }
-    return { use, recipe, venue: venue || null, back: Y.storeRoll(b, fp), key: B.interiorKey(b) };
+    const iv = { use, recipe, venue: venue || null, back: Y.storeRoll(b, fp), key: B.interiorKey(b) };
+    return b.interior && b.interior.pick ? B.applyPick(b, iv, b.interior.pick) : iv;
+  };
+  // What is inside set by hand (the inspector's Inside and Back door): pick = {recipe, venue} (what the
+  // place is: a recipe of js/interiors.js and one of its kinds, or null: its own kind rolled) and/or
+  // back ('lo' | 'hi' | 'mid' along its back wall, or 'none'), kept through Randomize and every edit
+  // while the ground floor is still one you walk into. iv: the roll it overrides.
+  B.applyPick = function (b, iv, pick) {
+    if (!iv || !pick) return iv;
+    const out = Object.assign({}, iv, { pick });
+    if (pick.recipe) { out.recipe = pick.recipe; out.venue = pick.venue || null; }
+    if (pick.back === 'none') out.back = null;
+    else if (pick.back) { const fp = MB.yard.ccw(b.resolved.footprint); out.back = MB.yard.storeRoll(b, fp, pick.back) || iv.back; }
+    return out;
+  };
+  // set what b is inside by hand (pick: null clears it, back to the roll); one undo step
+  B.setPick = function (b, pick) {
+    const clean = pick && (pick.recipe || pick.back) ? pick : null;
+    const base = B.rollInterior(Object.assign({}, b, { interior: null }));
+    if (!base) return;
+    D.transact('Set what is inside', () => D.update(BUILD, b.id, { interior: clean ? B.applyPick(b, base, clean) : base }));
   };
   // building b's roll brought up to date after an edit: kept while it is the same building (its key)
   // and the same place (its room number and recipe); a kind its trade names now (set by hand,
@@ -1940,6 +1960,11 @@
   // its back (an outline redrawn). undefined: no room.
   B.keptInterior = function (b) {
     const prev = b.interior;
+    if (prev && prev.pick) {
+      // (set by hand: the pick kept on whatever it is now, the same object while nothing changed)
+      const now = B.rollInterior(b);
+      return !now ? undefined : JSON.stringify(now) === JSON.stringify(prev) ? prev : now;
+    }
     if (!prev || prev.key !== B.interiorKey(b)) return B.rollInterior(b) || undefined;
     const now = B.rollInterior(b);
     if (!now || now.use !== prev.use || now.recipe !== prev.recipe) return now || undefined;
@@ -2526,6 +2551,28 @@
     if (!iv || !iv.recipe || !IL) return null;
     return IL.nameOf({ recipe: iv.recipe, venue: iv.venue || undefined });
   };
+  // the inspector's Inside and Back door: what the place is and where its back door goes, picked by
+  // hand ('Rolled' leaves it to the building's roll)
+  B.insideControls = function (b, ui, h) {
+    const K = MB.interiorKinds, IL = MB.interiorsLive, iv = b.interior, pick = iv.pick || {}, out = [];
+    const base = B.rollInterior(Object.assign({}, b, { interior: null })), name = (r, v) => IL.nameOf({ recipe: r, venue: v || undefined });
+    const recipes = [...new Set([...Object.values(K.RECIPE_BY_USE), 'laundromat'])];
+    const opts = [['', 'Rolled: ' + (base ? name(base.recipe, base.venue) : '?')]];
+    for (const r of recipes) {
+      const kinds = K.VENUES[r];
+      if (!kinds) { opts.push([r + '/', name(r)]); continue; }
+      for (const k of Object.keys(kinds)) opts.push([r + '/' + k, name(r) + ': ' + kinds[k].label]);
+    }
+    const cur = pick.recipe ? pick.recipe + '/' + (pick.venue || '') : '';
+    const set = (p) => { const q = Object.assign({}, pick, p); for (const k of Object.keys(q)) if (q[k] == null) delete q[k]; B.setPick(b, q); };
+    out.push(ui.field('Inside', ui.select(cur, opts, (v) => { const [r, k] = String(v || '').split('/'); set({ recipe: r || undefined, venue: k || undefined }); })));
+    // (the back door: only where the building has one, a walk-in shop's own back wall)
+    if (base && base.back) {
+      const bo = [['', 'Rolled'], ['hi', 'Left end (seen from the street)'], ['mid', 'Middle'], ['lo', 'Right end (seen from the street)'], ['none', 'None']];
+      out.push(ui.field('Back door', ui.select(pick.back || '', bo, (v) => set({ back: v || undefined }))));
+    }
+    return out;
+  };
   B.turn = function (list, deg) {
     const a = (deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
     const rot = (p, c) => [U.r2(c[0] + (p[0] - c[0]) * cs - (p[1] - c[1]) * sn), U.r2(c[1] + (p[0] - c[0]) * sn + (p[1] - c[1]) * cs)];
@@ -2991,7 +3038,7 @@
         out.push(ui.readout('Footprint', Math.round(Math.abs(P.area(one.resolved.footprint))) + ' m²'));
         // (a ground floor you can walk into: what it is inside, its kind, once the 3D view has drawn it)
         const inside = B.insideName ? B.insideName(one) : null;
-        if (inside) out.push(ui.readout('Inside', inside));
+        if (inside) out.push(...B.insideControls(one, ui, h));
         if (one.resolved.features.length) out.push(ui.readout('Details', one.resolved.features.join(', ')));
       }
       out.push(ui.note('Lock a property to keep it through Randomize. Changing a value by hand locks it.'));
