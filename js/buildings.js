@@ -2387,6 +2387,21 @@
   // only the building turns. Generated buildings follow their lot and are left alone.
   const mid = (pts) => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
   const ownLot = (b) => { const lot = D.get(LOTS, b.lot); return lot && !lot.zone && !lot.lane && B.onLot(lot.id) === b ? lot : null; };
+  // what building b's walk-in ground floor is inside (js/interiors.js: its kind's label, a sports bar,
+  // a takeout counter), or null: once the 3D view has drawn its windows; the interiors loaded on the
+  // first ask, the inspector drawn again when they are
+  B.insideName = function (b) {
+    const V3 = MB.view3d, IL = MB.interiorsLive;
+    if (!V3 || !V3.buildingWins || !V3.roomUses || !IL) return null;
+    if (!(V3.roomUses(b.id) || []).some((k) => IL.CODES.includes(Math.floor(k)))) return null;
+    const wins = V3.buildingWins(b.id), I = MB.interiors;
+    if (!wins || !wins.length) return null;
+    if (!I || !I.fromBuilding) { if (!B.insideName.asked) { B.insideName.asked = true; IL.load().then((ok) => ok && MB.bus.emit('inspector-live')); } return null; }
+    const at = I.fromBuilding(b, wins, (b.resolved && b.resolved.floorHeight) || (B.type(b.buildingType) || {}).floorHeight || 3.6);
+    if (!at) return null;
+    const room = at.room, v = I.VENUES[room.recipe] ? I.venueOf(room) : null;
+    return IL.nameOf(v ? Object.assign({}, room, { venue: v }) : room);
+  };
   B.turn = function (list, deg) {
     const a = (deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
     const rot = (p, c) => [U.r2(c[0] + (p[0] - c[0]) * cs - (p[1] - c[1]) * sn), U.r2(c[1] + (p[0] - c[0]) * sn + (p[1] - c[1]) * cs)];
@@ -2836,6 +2851,9 @@
       if (one && one.resolved) {
         out.push(ui.readout('Height', one.resolved.height + ' m'));
         out.push(ui.readout('Footprint', Math.round(Math.abs(P.area(one.resolved.footprint))) + ' m²'));
+        // (a ground floor you can walk into: what it is inside, its kind, once the 3D view has drawn it)
+        const inside = B.insideName ? B.insideName(one) : null;
+        if (inside) out.push(ui.readout('Inside', inside));
         if (one.resolved.features.length) out.push(ui.readout('Details', one.resolved.features.join(', ')));
       }
       out.push(ui.note('Lock a property to keep it through Randomize. Changing a value by hand locks it.'));

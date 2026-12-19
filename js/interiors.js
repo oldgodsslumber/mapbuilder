@@ -4268,7 +4268,9 @@
       case 'bank': return has('colonial', 'vintage', 'gulf', 'lodge', 'southwest', 'vegas', 'socal', 'tropical', 'nautical') ? { kind: 'downlight', step: 2.0, feature: has('lodge') ? ['chandelier', ['antler']] : has('southwest') ? ['chandelier', ['wagon']] : has('colonial', 'vintage', 'gulf', 'vegas') ? ['chandelier', ['arms']] : null } : { kind: 'troffer', step: 2.4 };
       case 'diner': return has('gulf', 'tropical', 'southwest', 'farm') ? { kind: 'fan', step: 3.0 } : jp || has('suburban') ? { kind: 'troffer', step: 2.4 } : { kind: 'downlight', step: 2.0 };
       case 'cafe': return has('urban', 'socal', 'vegas', 'jp-urban') ? { kind: 'track', step: 2.6 } : has('jp-old', 'jp-snow', 'onsen') ? { kind: 'pendant', forms: ['paper'], step: 2.2 } : has('okinawa', 'tropical') ? { kind: 'fan', forms: ['cane', 'wood'], step: 3.0 } : { kind: 'pendant', step: 2.2 };
-      case 'bar': return has('lodge') ? { kind: 'chandelier', forms: ['antler'], step: 3.2 } : has('farm', 'southwest') ? { kind: 'chandelier', forms: ['wagon'], step: 3.2 } : has('colonial', 'vintage', 'vegas') ? { kind: 'chandelier', forms: ['arms'], step: 3.2 } : has('gulf', 'tropical') ? { kind: 'fan', step: 3.0 } : has('okinawa') ? { kind: 'lantern', forms: ['ryukyu'], step: 2.0 } : jp ? { kind: 'lantern', forms: ['chochin'], step: 2.0 } : has('nautical') ? { kind: 'lantern', forms: ['gaslamp'], step: 2.2 } : has('socal', 'urban') ? { kind: 'festoon', step: 2.4 } : { kind: 'pendant', forms: ['cage', 'dome', 'cone'], step: 2.2 };
+      // (a bar in the old towns: pendants over the floor, one iron chandelier in the middle; never a
+      // ceiling full of chandeliers, a banquet hall's)
+      case 'bar': return has('lodge') ? { kind: 'chandelier', forms: ['antler'], step: 3.2 } : has('farm', 'southwest') ? { kind: 'chandelier', forms: ['wagon'], step: 3.2 } : has('colonial', 'vintage') ? { kind: 'pendant', forms: ['tin', 'dome'], step: 2.6, feature: ['chandelier', ['arms']] } : has('vegas') ? { kind: 'downlight', step: 2.0 } : has('gulf', 'tropical') ? { kind: 'fan', step: 3.0 } : has('okinawa') ? { kind: 'lantern', forms: ['ryukyu'], step: 2.0 } : jp ? { kind: 'lantern', forms: ['chochin'], step: 2.0 } : has('nautical') ? { kind: 'lantern', forms: ['gaslamp'], step: 2.2 } : has('socal', 'urban') ? { kind: 'festoon', step: 2.4 } : { kind: 'pendant', forms: ['cage', 'dome', 'cone'], step: 2.2 };
       default: return jp ? { kind: 'batten', forms: ['wrap', 'tubes'], step: 2.4 } : has('urban', 'vegas') ? { kind: 'linear', step: 2.6 } : { kind: 'troffer', step: 2.4 };
     }
   };
@@ -4704,6 +4706,18 @@
     if (scores) out.schemes = scores.map((o) => ({ scheme: o.c.scheme, wc: o.c.wc, score: +o.s.toFixed(2) }));
     // each door's middle (the room's frame: x, y)
     for (const d of out.doors) d.at = d.wall === 'inner' ? [d.x, (out.walls[d.wi].y0 + out.walls[d.wi].y1) / 2] : d.wall === 'front' ? [d.x, 0] : d.wall === 'back' ? [d.x, r.D] : d.wall === 'left' ? [0, d.x] : [r.W, d.x];
+    // (the partition's doors kept clear on the dining room's side: a piece the front recipe stood
+    // against its back wall before it knew where the back zone's doors would fall, a restroom pair's
+    // second door, taken out with what stands on it)
+    if (back) {
+      const gone = new Set();
+      for (const d of out.doors) {
+        if (d.wall !== 'inner' || d.kind !== 'restroom' || Math.abs(out.walls[d.wi].y0 - bz.Df) > 0.05) continue;
+        const r0 = [d.x - d.w / 2 - 0.05, bz.Df - 0.9, d.x + d.w / 2 + 0.05, bz.Df];
+        for (const p of L.pieces) if (!p.zone && !p.on && !p.flat && p.z0 < 1.6 && pieceRects(p).some((q) => rectHit(q, r0))) gone.add(p);
+      }
+      if (gone.size) { out.cleared = [...gone].map((p) => p.role); const kept = L.pieces.filter((p) => !gone.has(p) && !gone.has(p.on)); L.pieces.length = 0; L.pieces.push(...kept); }
+    }
     // (the bare walls filled last, when every door and target is known)
     // (the staff's floor behind the counters: plan.staff, rects)
     out.staff = ex2.staff || [];

@@ -69,6 +69,14 @@ for (let i = 0; i < 60; i++) { await sleep(300); sh = await W(() => MB.interiors
 const mine = sh.find((q) => q.id === d.id);
 check('back doors drawn on the outside of the room buildings near you', sh.length >= 1, sh.map((q) => q.id));
 check("the built room's own outside door hidden", mine && !mine.visible, mine);
+// the place's name: in the building's inspector, and for a moment as you step in
+const nm = await W((id) => MB.buildings.insideName(MB.doc.get('buildings', id)), d.id);
+check("the inspector names what the building is inside", nm === 'Bank', nm);
+const mid = await W(() => { const r = MB.interiorsLive.plan().room; return [r.W / 2, r.D / 2]; });
+await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [...m(mid[0], mid[1]), yawIn]);
+let tag = '';
+for (let i = 0; i < 12; i++) { await sleep(200); tag = await W(() => MB.interiorsLive.prompt()); if (tag) break; }
+check('stepping in shows the place\'s name', tag === 'Bank', tag);
 // inside, before the back door: E opens it
 const bi = await W(() => MB.interiorsLive.plan().doors.findIndex((q) => q.wall === 'back' && q.kind === 'back'));
 await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [...m(d.bx, d.D - 1.3), yawIn]);

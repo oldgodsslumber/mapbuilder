@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=424';
+        s.src = 'js/' + n + '.js?v=425';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -101,7 +101,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=424');
+      worker = new Worker('js/furnish-worker.js?v=425');
       worker.onmessage = (e) => {
         const d = e.data, key = d.plan != null ? 'p:' + d.plan : d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && d.plan == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -402,10 +402,14 @@
     cur.hold[i] = !(cur.hold[i] != null ? cur.hold[i] : cur.open[i]);
     return true;
   };
+  // the room's name: its kind's label (a sports bar, a takeout counter), else its trade's
+  const RECIPE_NAME = { diner: 'Diner', cafe: 'Cafe', konbini: 'Convenience store', bank: 'Bank', bar: 'Bar', cleaners: 'Dry cleaners', izakaya: 'Izakaya', restaurant: 'Restaurant' };
+  IL.nameOf = (room) => (MB.interiors.venue(room) || {}).label || RECIPE_NAME[room.recipe] || room.recipe;
   IL.prompt = () => {
     if (!cur || MB.walk.state !== 'walking') return '';
     const me = MB.walk.where(), i = nearestDoor(cur, me.x, me.y);
-    if (i < 0) return '';
+    // (no door at hand: the place's name for a moment as you step in)
+    if (i < 0) return cur.named && performance.now() - cur.named < 3000 ? IL.nameOf(cur.plan.room) : '';
     const shut = cur.hold[i] != null ? !cur.hold[i] : !cur.open[i];
     return shut ? 'E: open the door' : 'E: shut the door';
   };
@@ -444,6 +448,8 @@
       const fr = cur.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
       const { W, D } = cur.plan.room, want = rx > 0.15 && rx < W - 0.15 && ry > 0.15 && ry < D - 0.15 ? 1 : 0;
       cur.indoor = (cur.indoor || 0) + (want - (cur.indoor || 0)) * Math.min(1, dt * 2.5);
+      if (cur.indoor > 0.5 && !cur.named) cur.named = performance.now();
+      else if (cur.indoor < 0.1 && cur.named && performance.now() - cur.named > 3000) cur.named = 0;
       (cur.host || (cur.host = MB.view3d.walkHost())).setIndoor(cur.indoor);
       MB.furnish.envDiffuse.value = 1 - INDOOR_ENV * cur.indoor;
     }
