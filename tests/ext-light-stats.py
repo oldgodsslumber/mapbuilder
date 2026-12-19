@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
-VIEWS = ['downtown', 'brick', 'brick2', 'suburb', 'japan', 'aerial', 'car', 'dusk']
+VIEWS = ['downtown', 'brick', 'brick2', 'suburb', 'japan', 'aerial', 'car', 'dusk', 'dawn', 'dawn-downtown', 'sunset', 'dusk-suburb', 'night', 'night-suburb', 'night-japan', 'night-aerial', 'lamp']
 for tag in sys.argv[1:]:
     print('==', tag)
     for v in VIEWS:

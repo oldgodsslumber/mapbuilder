@@ -58,6 +58,15 @@ const VIEWS = [
   ['aerial', 260, -300, 700, 30, -35, 14],
   ['car', 0, 0, 9, 35, -14, 14], // (placed below on the first parked car found)
   ['dusk', mx + 75, my + 2, 45, 90, -6, 18.6],
+  ['dawn', sx + 75, sy - 130, 50, 90, -8, 5.9],
+  ['dawn-downtown', mx + 75, my + 2, 45, 90, -6, 6.4],
+  ['sunset', sx + 75, sy - 130, 50, 90, -8, 18],
+  ['dusk-suburb', sx + 75, sy - 130, 50, 90, -8, 19.2],
+  ['night', mx + 75, my + 2, 45, 90, -6, 21],
+  ['night-suburb', sx + 75, sy - 130, 50, 90, -8, 21],
+  ['night-japan', jx + 75, jy, 40, 90, -7, 21],
+  ['night-aerial', 260, -300, 700, 30, -35, 21],
+  ['lamp', 0, 0, 16, 60, -22, 21], // (placed below on a street lamp in the suburb)
 ];
 // a parked car: the first vertex of a car paint mesh near the suburb's middle (the same seed, the same car)
 const car = await W(([cx, cy]) => {
@@ -76,6 +85,18 @@ const car = await W(([cx, cy]) => {
 }, [sx + 75, sy - 75]);
 console.log('car at', car);
 if (car) { const v = VIEWS.find((v) => v[0] === 'car'); v[1] = car[0]; v[2] = car[1]; }
+// a street lamp: the lamp-carrying pole nearest the suburb's residential street middle
+const lamp = await W(([cx, cy]) => {
+  let best = null, bd = 1e9;
+  for (const seg of MB.doc.list('roads.segments')) for (const p of MB.furniture.polesOn(seg)) {
+    if (!p.post && !p.lamp) continue;
+    const d = Math.hypot(p.x - cx, p.y - cy);
+    if (d < bd) { bd = d; best = [p.x + (p.nx || 0) * 2, p.y + (p.ny || 0) * 2]; }
+  }
+  return best;
+}, [sx + 75, sy - 130]);
+console.log('lamp at', lamp);
+if (lamp) { const v = VIEWS.find((v) => v[0] === 'lamp'); v[1] = lamp[0]; v[2] = lamp[1]; }
 for (const [name, x, y, d, yaw, pitch, hr] of VIEWS) {
   await W((hr) => MB.view3d.setHour(hr), hr);
   if (process.env.XL_TWEAK) await W((code) => { const { scene, renderer } = MB.view3d.debug(); new Function('scene', 'renderer', 'MB', code)(scene, renderer, MB); }, process.env.XL_TWEAK); // (try a setting without editing the app)
@@ -83,5 +104,15 @@ for (const [name, x, y, d, yaw, pitch, hr] of VIEWS) {
   await settle();
   await shot(`gfx-xl-${TAG}-${name}.png`);
 }
+// the clock: running, the hour moves on by itself (a day in 6 s here) and wraps past midnight
+const clk = await W(async () => {
+  MB.view3d.setHour(23.9);
+  MB.view3d.setClock({ run: true, dayMin: 0.1 });
+  await new Promise((r) => setTimeout(r, 1500));
+  const h = MB.view3d.clock().hour;
+  MB.view3d.setClock({ run: false, dayMin: 24 });
+  return h;
+});
+check('the clock runs on and wraps past midnight', clk > 0 && clk < 23, clk);
 check('shots taken', true, await W(() => MB.doc.list('lots').length));
 await t.done();
