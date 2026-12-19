@@ -20,6 +20,11 @@
   follow the morphs, lighter copies made for the map, skin and clothing colour baked per triangle
   from the textures.
 
+- **Faces** (`js/person-faces.js` and `assets/people/face_*.jpg`): original work by the project
+  owner, made on the MakeHuman CC0 base mesh above. Each face's shape and skin were fitted from
+  photo references and baked onto the MakeHuman UV layout; the file holds only the shape offsets
+  and the skin texture.
+
 - **Folding e-scooter** (`assets/props/escooter-folding.glb`, made by `tools/scooter_import.py`):
   generated with the Scooter Generator Blender add-on by Zahit Erdem Güzel (bought separately;
   its GPL-3.0 code is not part of this repo, only the model it builds). Its textures are CC0 1.0:

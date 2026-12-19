@@ -188,6 +188,23 @@
     const tips = { weight: 'Thinner (left) to heavier (right). Double-click to reset.', muscle: 'Slim (left) to muscular (right). Double-click to reset.', breasts: 'Smaller (left) to larger (right). Double-click to reset.' };
     return h('label', { class: 'vd-row', title: tips[key] || '' }, h('span', null, label), h('span', { class: 'vd-slide' }, range, show));
   }
+  // a face (js/person-faces.js) for this body: its shape and its own skin; choosing one also sets the
+  // skin colour that shows its skin as it is (the colour can still be changed after)
+  function faceRow(pd) {
+    const faces = PD.faces(frameOf(pd));
+    if (!faces.length) return null;
+    const now = PD.faceOf(pd);
+    const pick = (f) => {
+      const body = Object.assign({}, cur().body);
+      if (f) body.face = f.id; else delete body.face;
+      const patch = { body };
+      if (f && f.color) patch.colors = Object.assign({}, cur().colors || {}, { skin: f.color });
+      upd(patch, f ? 'Face: ' + f.name : 'Face: default');
+    };
+    return h('div', { class: 'vd-row' }, h('span', null, 'Face'), h('span', { class: 'vd-styles' },
+      ui.chip('Default', !now, 'The body’s own face', () => now && pick(null)),
+      ...faces.map((f) => ui.chip(f.name, !!now && now.id === f.id, 'Use the ' + f.name + ' face and its skin', () => (!now || now.id !== f.id) && pick(f)))));
+  }
   function panel(pd) {
     const frame = frameOf(pd), c = Object.assign(PD.defaultColors(), pd.colors || {});
     const m = PD.build(pd);
@@ -196,6 +213,7 @@
       h('div', { class: 'vd-styles' }, PD.FRAMES().map(([f, name]) => ui.chip(name, frame === f, 'Use the ' + name.toLowerCase() + '’s body. Pieces the other body has are swapped for this one’s.', () => frame !== f && upd(PD.withFrame(pd, f), 'Body: ' + name.toLowerCase())))),
       heightRow(pd),
       ...PD.SLIDERS.filter(([, , fr]) => fr.includes(frame)).map(([k, label]) => sliderRow(pd, k, label)),
+      faceRow(pd),
       h('div', { class: 'vd-row' }, h('span', null, ''), lockBox('build', 'Keep the sliders when you press Randomise')),
       h('div', { class: 'vd-row' }, h('span', null, 'Skin'), colourPick('skin', c.skin, groupsFor('skin')), lockBox('skin')),
       h('div', { class: 'vd-row' }, h('span', null, 'Hair colour'), colourPick('hair', c.hair, groupsFor('hair')), lockBox('hairColor', 'Keep this hair colour when you press Randomise')),

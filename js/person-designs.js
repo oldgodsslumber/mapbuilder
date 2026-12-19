@@ -4,7 +4,8 @@
 //
 //   { id, name,
 //     body:   { frame: 'man' | 'woman', height: 1.76,           // top of the head, metres
-//               muscle: 0, breasts: 0 },                       // sliders, -1..1 (breasts: woman)
+//               muscle: 0, breasts: 0,                         // sliders, -1..1 (breasts: woman)
+//               face: 'reg' },                                 // optional: a face from js/person-faces.js
 //     parts:  { hair (or null: bald), facialHair (or null), top, outer, bottom, socks, shoes }, // kit piece ids (null: none)
 //     colors: { skin, hair, underwear, top, top2, detail, outer, bottom, socks, shoes, sole },
 //     pose:   'stand' }
@@ -72,7 +73,7 @@
     for (let i = 0; i < pos.length; i++) pos[i] = pos16[i] * K.posUnit;
     // (a piece in one colour role carries just its name: 'role')
     const index = fromB64(p.index, Uint16Array), roles = p.roles ? Array.from(fromB64(p.roles, Uint8Array), (r) => K.roles[r]) : new Array(index.length / 3).fill(p.role);
-    d = { pos, joints: fromB64(p.joints, Uint8Array), weights: fromB64(p.weights, Uint8Array), index, roles };
+    d = { pos, joints: fromB64(p.joints, Uint8Array), weights: fromB64(p.weights, Uint8Array), index, roles, frame: p.frame, slot: p.slot, lod: p.lod || 0 };
     d.roleSet = [...new Set(d.roles)];
     if (p.over) d.over = fromB64(p.over, Uint16Array);
     // colour per triangle, times the role's colour: 'tint' (rgb, /128, baked from the skin texture),
@@ -106,17 +107,41 @@
     if (!lodCache.has(key)) lodCache.set(key, kit().pieces.find((q) => q.frame === p.frame && q.slot === p.slot && q.id === p.id && q.lod === lod) || p);
     return lodCache.get(key);
   }
-  // bind-pose positions with the design's sliders applied (the morphs)
+  // ---- faces (js/person-faces.js): a shape over one frame's body and the skin map that goes with it
+  const faceList = () => (MB.personFaces && MB.personFaces.faces) || [];
+  PD.faces = (frame) => faceList().filter((f) => f.frame === frame);
+  PD.faceOf = (pd) => {
+    const id = pd && pd.body && pd.body.face, frame = (pd && pd.body && pd.body.frame) || 'man';
+    return id ? faceList().find((f) => f.id === id && f.frame === frame) || null : null;
+  };
+  const faceMorphs = new Map();
+  function faceMorph(f, lod) {
+    const k = f.id + '|' + lod;
+    if (!faceMorphs.has(k)) {
+      const b = f.morph && (f.morph[String(lod)] || null);
+      faceMorphs.set(k, b ? Float32Array.from(fromB64(b, Int16Array), (v) => v * kit().posUnit) : null);
+    }
+    return faceMorphs.get(k);
+  }
+  // a skip test that also leaves out the body triangles a face hides (its own painted-in brows)
+  function skipFor(chosen, pd) {
+    const skip = skipper(chosen), f = PD.faceOf(pd), hide = f && f.hideRoles && f.hideRoles.length ? new Set(f.hideRoles) : null;
+    return hide ? (slot, d, t) => (slot === 'body' && hide.has(d.roles[t])) || skip(slot, d, t) : skip;
+  }
+
+  // bind-pose positions with the design's sliders (the morphs) and face applied
   const morphCache = new Map();
   function posOf(d, pd) {
-    const w = sliders(pd);
-    if (!w.some((v, i) => v && d.morphs[PD.SLIDERS[i][0]])) return d.pos;
+    const w = sliders(pd), f = d.slot === 'body' ? PD.faceOf(pd) : null;
+    const fm = f && f.frame === d.frame ? faceMorph(f, d.lod) : null;
+    if (!(fm && fm.length === d.pos.length) && !w.some((v, i) => v && d.morphs[PD.SLIDERS[i][0]])) return d.pos;
     let m = morphCache.get(d);
     if (!m) morphCache.set(d, (m = new Map()));
-    const key = w.join(',');
+    const key = w.join(',') + (fm ? '|' + f.id : '');
     let out = m.get(key);
     if (!out) {
       out = Float32Array.from(d.pos);
+      if (fm && fm.length === out.length) for (let j = 0; j < out.length; j++) out[j] += fm[j];
       // below 0 a piece may have its own shape for the slider's low end (k + '_neg': the offset at -1)
       PD.SLIDERS.forEach(([k], i) => {
         const lo = w[i] < 0 && d.morphs[k + '_neg'], dm = lo || d.morphs[k], f = lo ? -w[i] : w[i];
@@ -387,7 +412,7 @@
     if (!PD.ready() || !pd) return null;
     const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), s = PD.heightOf(pd) / F.height, pal = PD.palette(pd);
     const vp = [], vj = [], vw = [], tri = [], roles = [], shades = [], seen = new Set();
-    const ch = PD.chosen(pd, lod), skip = skipper(ch);
+    const ch = PD.chosen(pd, lod), skip = skipFor(ch, pd);
     for (const { slot, piece } of ch) {
       const d = decode(piece), base = vp.length / 3, mp = posOf(d, pd);
       for (let i = 0; i < mp.length; i++) vp.push(mp[i]);
@@ -450,7 +475,7 @@
     const K = kit();
     if (!PD.ready() || !pd || !K.textures || !THREE) return null;
     const frame = (pd.body && pd.body.frame) || 'man', F = PD.frame(frame), s = PD.heightOf(pd) / F.height, pal = PD.palette(pd);
-    const ch = PD.chosen(pd, 0), skip = skipper(ch);
+    const ch = PD.chosen(pd, 0), skip = skipFor(ch, pd);
     // groups: the body's parts by colour role, every other piece (with its own textures) as one
     const vp = [], vj = [], vw = [], vuv = [], vpiece = [], byRole = new Map();
     let pieceNo = 0;
@@ -534,8 +559,9 @@
           m.customProgramCacheKey = () => 'pd-mask';
         }
       } else if (role === 'skin') {
-        const mean = K.textures.skin.mean || [0.5, 0.35, 0.3];
-        m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex('skin'), color: linHex([c[0] / mean[0], c[1] / mean[1], c[2] / mean[2]]), roughness: 0.62 }));
+        // (a face brings its own skin map, in the body's uv layout)
+        const fc = PD.faceOf(pd), fs = fc && fc.skin, mean = (fs || K.textures.skin).mean || [0.5, 0.35, 0.3];
+        m = new THREE.MeshStandardMaterial(Object.assign(base, { map: fs ? load(fs.src, true) : tex('skin'), color: linHex([c[0] / mean[0], c[1] / mean[1], c[2] / mean[2]]), roughness: 0.62 }));
       } else if (role === 'sclera' || role === 'eyes') m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex(role), roughness: 0.25 }));
       else if (role === 'brow' || role === 'lash') m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex(role), color: linHex(c), alphaTest: 0.35, transparent: false, side: THREE.DoubleSide }));
       else m = new THREE.MeshStandardMaterial(Object.assign(base, { color: linHex(c), roughness: 0.85, side: THREE.DoubleSide }));
@@ -683,7 +709,7 @@
     const K = PD.skinMatrices(frame, pose || pd.pose || 'stand'), s = PD.heightOf(pd) / F.height;
     const seen = new Set(), pos = [], roles = [], shade = [];
     const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    const ch = PD.chosen(pd, lod), skip = skipper(ch);
+    const ch = PD.chosen(pd, lod), skip = skipFor(ch, pd);
     for (const { slot, piece } of ch) {
       const d = decode(piece), n = d.pos.length / 3, posed = new Float32Array(n * 3), mp = posOf(d, pd);
       for (let v = 0; v < n; v++) {
@@ -871,7 +897,7 @@
   // left out, as the map draws them) or, with `look` (PD.riggedGlbTextured), textured like the
   // designer: the body by role, every textured piece as one indexed group with uvs and smooth normals.
   function glbGroups(pd, look) {
-    const ch = PD.chosen(pd), skip = skipper(ch), groups = new Map();
+    const ch = PD.chosen(pd), skip = skipFor(ch, pd), groups = new Map();
     if (!look) {
       const seen = new Set();
       for (const { slot, piece } of ch) {
@@ -988,7 +1014,8 @@
         if (T.alpha) { mat.alphaMode = 'MASK'; mat.alphaCutoff = T.alpha; }
         mat.pbrMetallicRoughness.roughnessFactor = slot === 'hair' ? 0.6 : slot === 'shoes' ? 0.55 : 0.88;
       } else if (g.role === 'skin' && K.textures.skin) {
-        images.baseColor = await bake(K.textures.skin.src, null, c, null, K.textures.skin.mean || [0.5, 0.35, 0.3], false);
+        const fc = PD.faceOf(pd), sk = (fc && fc.skin) || K.textures.skin;
+        images.baseColor = await bake(sk.src, null, c, null, sk.mean || [0.5, 0.35, 0.3], false);
         mat.doubleSided = false;
         mat.pbrMetallicRoughness.roughnessFactor = 0.62;
       } else if ((g.role === 'sclera' || g.role === 'eyes') && K.textures[g.role]) {
