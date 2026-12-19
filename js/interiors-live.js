@@ -64,6 +64,8 @@
   // A fixed pool of point lights, added to the scene once and moved to each room: a light more or
   // less in a scene recompiles every material in the city (a long stall), moving one costs nothing.
   const POOL = 6, pool = [];
+  // (indoors the furniture's reflected room lights it this much less as fill)
+  const INDOOR_ENV = 0.85;
   function lightRoom(plan, fr) {
     const host = MB.view3d.walkHost(), THREE = host.THREE;
     if (!pool.length) for (let i = 0; i < POOL; i++) { const l = new THREE.PointLight(0xfff4e0, 0, 9, 2); l.castShadow = false; pool.push(l); host.scene.add(l); }
@@ -209,6 +211,8 @@
     V3.setCuts([]);
     V3.hideWins([]);
     for (const l of pool) l.intensity = 0;
+    V3.walkHost().setIndoor(0);
+    MB.furnish.envDiffuse.value = 1;
     MB.walk.setRoom(null, []);
     cur = null;
   }
@@ -273,6 +277,15 @@
         const vis = inside || recs.some((rec) => rec.zone === +zi && rec.t > 0.001);
         if (zones[zi].visible !== vis) zones[zi].visible = vis;
       }
+    }
+    // indoors: the sky's fill light eased down while you stand inside the room's walls, back up as
+    // you leave (the room's own lamps then light it)
+    {
+      const fr = cur.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
+      const { W, D } = cur.plan.room, want = rx > 0.15 && rx < W - 0.15 && ry > 0.15 && ry < D - 0.15 ? 1 : 0;
+      cur.indoor = (cur.indoor || 0) + (want - (cur.indoor || 0)) * Math.min(1, dt * 2.5);
+      (cur.host || (cur.host = MB.view3d.walkHost())).setIndoor(cur.indoor);
+      MB.furnish.envDiffuse.value = 1 - INDOOR_ENV * cur.indoor;
     }
     raf = requestAnimationFrame(animate);
   }

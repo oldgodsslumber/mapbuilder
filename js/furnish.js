@@ -300,6 +300,14 @@
     return envTex;
   };
   const matCache = new Map();
+  // the share of the reflection's room that lights the pieces as fill (their diffuse light from
+  // it; the reflections themselves stay): 1 for the catalog's shots, eased down indoors (the room's
+  // own lamps light it then: js/interiors-live.js, furniture.html's dim)
+  F.envDiffuse = { value: 1 };
+  const envDiffuseShader = (THREE, sh) => {
+    sh.uniforms.uEnvDiffuse = F.envDiffuse;
+    sh.fragmentShader = 'uniform float uEnvDiffuse;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += uEnvDiffuse * getIBLIrradiance( geometryNormal );'));
+  };
   F.material = (THREE, id, renderer) => {
     if (matCache.has(id)) return matCache.get(id);
     const M = MB.furnishMaterials.lib[id], cv = MB.furnishMaterials.canvases(id), f = M.finish;
@@ -316,11 +324,12 @@
       envMap: F.envMap(THREE, renderer), envMapIntensity: f.env != null ? f.env : 0.3,
     });
     if (f.normal) { mat.normalMap = tex(cv.normal, false); mat.normalScale = new THREE.Vector2(1, 1); }
+    mat.onBeforeCompile = (sh) => envDiffuseShader(THREE, sh);
     if (f.glass) { mat.transparent = true; mat.opacity = f.opacity || 0.25; mat.depthWrite = false; mat.side = THREE.DoubleSide; }
     if (f.lit) {
       mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveMap = mat.map; mat.emissiveIntensity = f.lit;
       // (the glow takes each part's own color: a dark screen stays dark, a pink tube glows pink)
-      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif'); };
+      mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif'); };
     }
     matCache.set(id, mat);
     return mat;

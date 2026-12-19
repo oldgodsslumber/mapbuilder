@@ -138,7 +138,7 @@ function show(s, lod) {
 function buildRoom(plan) {
   // (the room as the city builds it, js/interiors.js I.three; the street outside: pavement, so the
   // glass reads as glass; an open door when ?open=1)
-  const grp = MB.interiors.three(THREE, plan, { renderer });
+  const grp = MB.interiors.three(THREE, plan, { renderer, lights: q.get('nolights') ? false : undefined });
   const { W, D } = plan.room;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x9a9894, roughness: 0.95 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, -D / 2); ground.receiveShadow = true; grp.add(ground);
@@ -155,8 +155,8 @@ if (q.get('room')) {
   view.append(out);
   renderer.setPixelRatio(1); renderer.setSize(cell, cell); renderer.domElement.style.display = 'none';
   camera.aspect = 1; camera.fov = 60; camera.updateProjectionMatrix();
-  // (dim: the daylight turned down, to judge the room's own lights)
-  hemi.intensity = q.get('dim') ? 0.25 : 1.1; sun.intensity = q.get('dim') ? 0 : 0.6;
+  // (dim: the daylight and the sky's fill turned down as the game does indoors, to judge the room's own lights)
+  hemi.intensity = q.get('dim') ? 0.15 : 1.1; sun.intensity = q.get('dim') ? 0 : 0.6; scene.environmentIntensity = q.get('dim') ? 0.04 : 0.35; MB.furnish.envDiffuse.value = q.get('dim') ? 0.15 : 1;
   const g2 = out.getContext('2d'), probs = [];
   for (let row = 0; row < n; row++) {
     const W = +(q.get('W') || 8), D = +(q.get('D') || 9), H = +(q.get('H') || 3.2);

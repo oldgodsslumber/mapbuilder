@@ -80,6 +80,9 @@ for (const kind of ['diner', 'konbini']) {
   const inside = (me.x - d.x) * -d.nx + (me.y - d.y) * -d.ny;
   check(kind + ': walked in through the door', inside > 1.0, { inside: +inside.toFixed(2) });
   await shot(`gfx-iw-${kind}-inside.png`);
+  // (indoors the sky's fill light is faded down, the room's own lamps light it)
+  const lv = await W(() => MB.view3d.walkHost().lightLevels());
+  check(kind + ': the sky fill faded indoors', lv.indoor > 0.9 && lv.hemi < 0.3, lv);
   console.log(kind, 'triangles drawn inside', await W(() => { const h = MB.view3d.walkHost(); h.renderer.render(h.scene, h.camera); return h.renderer.info.render.triangles; }));
   // look round: left and right
   for (const [k, turn] of [['left', 1.2], ['right', -1.2]]) {

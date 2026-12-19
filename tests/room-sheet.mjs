@@ -16,6 +16,7 @@ if (opt('open', '')) qs.set('open', opt('open', ''));
 if (opt('look', '')) qs.set('look', opt('look', ''));
 if (opt('scheme', '')) qs.set('scheme', opt('scheme', ''));
 if (opt('style', '')) qs.set('style', opt('style', ''));
+if (args.includes('--nolights')) qs.set('nolights', '1');
 if (opt('views', '')) qs.set('views', opt('views', ''));
 if (args.includes('--dim')) qs.set('dim', '1');
 await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });

@@ -18983,6 +18983,9 @@
   const saveLook = () => localStorage.setItem('mb.v3.look', JSON.stringify(look));
   V3.look = look;
   let sun = null, hemi = null, skyMesh = null, post = null, heightTex = null;
+  // (0 outdoors, 1 inside a room: the sky's fill light faded down so the room's own lamps light it;
+  // set by js/interiors-live.js through walkHost().setIndoor)
+  let indoorK = 0;
   const U3 = { uSea: { value: 0 } }; // uniforms shared by the sky, the water, the ground and the lights
   // Openings cut in the buildings (a room walked into, js/interiors-live.js): up to 8 boxes, each two
   // vec4s in three's frame: (centre x, centre z, axis x, axis z) and (half width, half depth, y0, y1).
@@ -21199,6 +21202,8 @@
     U3.uExt.value.set(e[0], e[1], 1 / (e[2] - e[0]), 1 / (e[3] - e[1]));
   }
   // Put the sun where the time of day says, and tint light, sky and haze to match.
+  // the share of the sky's fill light taken away inside a room (walls and a ceiling block the sky)
+  const INDOOR_DIM = 0.88;
   function applySun() {
     if (!sun) return;
     const hr = look.hour;
@@ -21210,7 +21215,7 @@
     sun.intensity = 2.6 + 1.6 * day;
     hemi.color.copy(mixc(0xc8bfd6, 0xdfeeff));
     hemi.groundColor.copy(mixc(0x4a4240, 0x55503f));
-    hemi.intensity = 1.7 - 0.6 * day;
+    hemi.intensity = (1.7 - 0.6 * day) * (1 - INDOOR_DIM * indoorK);
     U3.uSunCol.value.copy(sun.color);
     U3.uZenith.value.copy(mixc(0x3f5490, 0x2a68cf));
     U3.uHorizon.value.copy(mixc(0xf0bc92, 0xb4d0ee));
@@ -21855,6 +21860,9 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   // What js/walk.js needs from the 3D view (walking around the map as a person).
   V3.walkHost = () => ({
     THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,
+    // k 0 (outdoors) to 1 (inside a room)
+    lightLevels: () => ({ hemi: hemi ? +hemi.intensity.toFixed(3) : null, sun: sun ? +sun.intensity.toFixed(3) : null, indoor: +indoorK.toFixed(3) }),
+    setIndoor: (k) => { k = Math.max(0, Math.min(1, k)); if (Math.abs(k - indoorK) < 0.002) return; indoorK = k; applySun(); },
     stander: objectStander,
     buildingMeshes: () => [...buildingChunks.values()].flatMap((ch) => [ch.mesh, ch.far]).filter(Boolean),
     // meshes worth bumping into and standing on (plain meshes; trees are instanced, see walk.js)
