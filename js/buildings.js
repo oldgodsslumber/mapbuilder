@@ -1818,6 +1818,91 @@
   B.RANCHES = ['ranch', 'duderanch']; // the West's: log buildings, pasture and hay, buck-and-rail fences
   B.WORKS = ['warehouse', 'workshop', 'fishhouse', 'factory', ...B.BOATS, ...B.FARMS]; // the characters that stand in a works yard (furniture.js)
   B.character = (type) => (type && (type.character != null ? type.character : CHARACTER_BY_ID[type.id])) || '';
+  // What is behind building b's glass, by height h over its ground floor (fh a floor): the room
+  // numbers view3d's windowDetail paints and js/interiors.js walks into. One rule for the 3D view and
+  // the 2D roll (b.interior). seed: view3d's per-building window seed ((hash(b.seed) % 9973) + 1).
+  // .at(h): the use at h (its fraction the building's own); .shop(k, trade): shop k of a row's;
+  // .ground: the ground floor's use; .chr, .jp.
+  const NE_PACKS = ['classic-northeast-urban', 'coastal-new-england', 'northeast-colonial'];
+  B.restaurantKind = (seed, biome) => { const t = B.rng(seed, 'cuisine')(), ne = NE_PACKS.includes(biome); return t < (ne ? 0.42 : 0.25) ? 11 : t < (ne ? 0.72 : 0.55) ? 12 : 7; };
+  const hashN = (n) => ((Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) >>> 7);
+  B.roomSeed = (b) => (hashN(b.seed | 0) % 9973) + 1;
+  B.roomUser = (b, r, type, fh, seed) => {
+    if (seed == null) seed = B.roomSeed(b);
+    const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
+    const dining = chr === 'restaurant' ? B.restaurantKind(seed, r.biome) : 7;
+    // a shop's trade -> what is behind its ground-floor glass (a single shop, and each shop in a row)
+    const TRADE_USE = { antique: 13, boutique: 14, marine: 15, realtor: 16, gifts: 14, gallery: 14, outfitter: 14, chandlery: 15, books: 13, general: 9, icecream: 10, seafood: 11 };
+    const tradeUse = TRADE_USE[r.trade] || 1;
+    // A Japanese pack's rooms (windowDetail's Japanese trades): 18 konbini, 19 ramen counter, 20 izakaya
+    // or snack bar, 21 shokudo or soba house, 22 a counter shop (rice crackers, tofu, rice, sweets),
+    // 23 sake and liquor, 24 greengrocer, 25 takeout counter, 26 pachinko, 27 karaoke, 28 a Japanese
+    // office (desk islands); 0 leaves the room to the ordinary choice.
+    const jpPack = B.leftHandPack(B.biome(r.biome));
+    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 43, books: 35, cafe: 50, laundry: 32, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, crafts: 22, miso: 22, tea: 22, lacquer: 22, sake: 23, liquor: 23, greengrocer: 24, fish: 24, 'dried-fish': 24, seafood: 21, takeout: 25, pachinko: 26, karaoke: 27 };
+    const zakkyo = /^tke-(zakkyo|pencil|tall-pencil)$/.test(type.id || '');
+    const jpRoom = (h, trade) => {
+      const ground = h < fh * 0.95;
+      if (/^(jp|rjr)-konbini$/.test(type.id || '')) return ground ? 18 : 28;
+      if (chr === 'office') return 28;
+      if (chr === 'hotel') return ground ? 49 : 0; // (a ryokan or business hotel: its lobby)
+      // a mixed-use tower of bars: every floor up its own tenant (a snack bar, karaoke, a small office)
+      if (zakkyo && !ground) return [20, 27, 20, 28, 27, 20][Math.floor(hashN((seed | 0) + Math.floor(h / fh) * 131) % 6)];
+      if (chr === 'restaurant') {
+        if (trade && JP_TRADE[trade]) return ground || trade === 'izakaya' ? JP_TRADE[trade] : 0;
+        if (/famires|drive-in|diner|foreign-cafe|tile-cafe/.test(type.id || '')) return 0; // (the American-style places keep their own)
+        if (/pension/.test(type.id || '')) return ground ? 7 : 0; // (the ski lodge's dining room)
+        return ground ? 21 : 0;
+      }
+      if ((chr === 'shop' || chr === 'shack') && trade && JP_TRADE[trade]) return ground || trade === 'pachinko' || trade === 'karaoke' ? JP_TRADE[trade] : 0;
+      return 0;
+    };
+    // Everywhere else (windowDetail's American rooms): 30 salon, 31 nails, 32 cleaners, 33 liquor, 34 phones,
+    // 35 books, 36 takeout, 37 tax office, 38 cards and party, 39 mattresses, 40 gallery, 41 fish market,
+    // 42 ice cream, 43 bar, 44 taqueria, 45 banquet hall, 46 oyster or seafood bar, 47 casino, 48 theatre
+    // lobby, 49 hotel lobby, 50 cafe; 12 pizzeria, 11 diner, 7 dining room, 5 chapel, 19 noodle counter.
+    const US_TRADE = { bar: 43, pub: 43, jazz: 43, juice: 50, laundry: 32, salon: 30, nails: 31, cleaners: 32, liquor: 33, phones: 34, books: 35, takeout: 36, tax: 37, cards: 38, mattress: 39, gallery: 40, icecream: 42, pizza: 12 };
+    const tid = type.id || '';
+    const usRoom = (h, trade) => {
+      const ground = h < fh * 0.95;
+      if (trade === 'seafood') return ground ? (chr === 'shack' ? 46 : 41) : 0;
+      if (trade && US_TRADE[trade]) return ground ? US_TRADE[trade] : 0;
+      if (chr === 'restaurant' || chr === 'shack') {
+        if (!ground) return 0;
+        if (/saloon|tavern|creole-bar|corner-bar|sports-bar|brewpub|cantina/.test(tid)) return 43;
+        if (/taco|taqueria/.test(tid)) return 44;
+        if (/banquet/.test(tid)) return 45;
+        if (/seafood/.test(tid)) return 46;
+        if (/coffee-shop|diner|jhv-cafe|town-cafe/.test(tid)) return 11;
+        if (/cafe/.test(tid)) return 50;
+        if (/saimin/.test(tid)) return 19;
+        if (/plate-lunch|barbecue/.test(tid)) return 36;
+        if (/custard|snowball|ice-cream/.test(tid)) return 42;
+        if (/family-restaurant|mission-restaurant|rowhouse-restaurant|market-hall-restaurant/.test(tid)) return 7;
+        return 0;
+      }
+      if (chr === 'hall') {
+        if (/casino/.test(tid)) return ground ? 47 : 0;
+        if (/chapel/.test(tid)) return 5;
+        if (/museum/.test(tid)) return 40;
+        if (/movie|theat|opera|convention/.test(tid)) return ground ? 48 : 0;
+        return 0;
+      }
+      if (chr === 'hotel' && ground) return /casino|resort-tower/.test(tid) ? 47 : 49;
+      return 0;
+    };
+    const roomUse = (h) => {
+      const ground = h < fh * 0.95;
+      if (jpPack) { const j = jpRoom(h, r.trade); if (j) return j + bfrac; }
+      else { const u = usRoom(h, r.trade); if (u) return u + bfrac; }
+      const u = chr === 'fishhouse' ? (ground ? 3 : 8) : r.trade && (chr === 'shop' || chr === 'shack') ? (ground ? tradeUse : 8) : chr === 'inn' ? (ground ? 7 : 8) : chr === 'bankhall' ? (ground ? 17 : 2) :
+        chr === 'fastfood' ? (ground ? 6 : 8) : chr === 'donut' ? (ground ? 10 : 8) : chr === 'restaurant' ? (ground ? dining : 8) : chr === 'convenience' || chr === 'pharmacy' || chr === 'bigbox' ? (ground ? 9 : 8) : chr === 'bank' ? (ground ? 17 : 2) :
+        chr === 'shop' || chr === 'strip' || chr === 'gas' ? (ground ? 1 : 8) : chr === 'office' || chr === 'hall' || chr === 'police' || chr === 'hospital' ? 2 : chr === 'warehouse' ? 3 : chr === 'firehouse' ? (ground ? 3 : 8) : chr === 'school' ? 4 : chr === 'church' ? 5 : homes ? 8 : 0;
+      return u + bfrac;
+    };
+    const jpPack0 = jpPack;
+    return { chr, jp: jpPack0, at: roomUse, ground: () => roomUse(0), shop: (k, trade) => ((jpPack ? (JP_TRADE[trade] ? jpRoom(0, trade) : 0) : usRoom(0, trade)) || TRADE_USE[trade] || 1) + ((seed + k * 37) % 97) / 971 };
+  };
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
   // The roof written out over one piece (the building, an estate wing, a design's section): one roof
   // section per wing, a ridge over a plain four-sided piece, and the span, so the 3D view and an
