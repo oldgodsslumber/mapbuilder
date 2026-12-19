@@ -59,5 +59,24 @@ check('ceiling sets in most (>= 60%)', st.ceil >= 0.6 * st.n, st.ceil);
 check('no screen hangs badly', !bad.some((b) => !/ screens$/.test(b)), bad.filter((b) => !/ screens$/.test(b)).length);
 check('US sports bars serve food (>= 80% with a kitchen)', st.food >= 0.8 * st.us, st.food);
 check('the room checks pass', st.issues === 0, st.issues);
+// the working parts of a bar with servers on the floor (pub, sports, one serving food): a service well
+// at the end of a straight bar, no stools along it; a server station on the floor (rooms of 150 sq m
+// and up; a small one keeps its stools and its walls). A dive has neither.
+{
+  const c = { pubStraight: 0, pubWell: 0, pubStation: 0, pubN: 0, dive: 0, wellStool: 0 };
+  for (const style of ['pub', 'sports', 'dive']) for (const [W, D] of SIZES) for (let seed = 1; seed <= 6; seed++) {
+    const p = I.plan({ recipe: 'bar', barStyle: style, W, D, H: 3.4, seed, door: { x: W * (seed % 2 ? 0.3 : 0.7), w: 1.0 } });
+    const bar = p.pieces.find((q) => q.role === 'bar'), well = bar && bar.spec.well && bar.spec.well !== 'none';
+    const station = p.pieces.some((q) => q.role === 'server station');
+    if (style === 'dive') { if (well || station) c.dive++; continue; }
+    if (W * D < 150) continue; // (a small bar keeps its stools and walls: no well, no station)
+    c.pubN++; if (station) c.pubStation++;
+    if (bar && bar.spec.plan === 'straight') { c.pubStraight++; if (well) c.pubWell++; }
+  }
+  console.log(JSON.stringify(c));
+  check('a served straight bar has its service well (>= 90%)', c.pubWell >= 0.9 * c.pubStraight, c.pubWell);
+  check('a served bar has a server station (>= 85%)', c.pubStation >= 0.85 * c.pubN, c.pubStation);
+  check('a dive has neither', c.dive === 0, c.dive);
+}
 console.log(failed ? `${failed} FAILED` : 'ALL PASS');
 process.exit(failed ? 1 : 0);

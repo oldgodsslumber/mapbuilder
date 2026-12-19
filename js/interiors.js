@@ -875,6 +875,11 @@
     let zx0 = 0.35, zx1 = W - 0.35, zy1 = D - 1.25, railLo = null, railHi = null, island = null, bbP = null;
     // (a corner kept for a restroom when the room has no back zone: the way past the bar's end)
     const pass = room.hasBack ? 1.4 : 2.15;
+    // (a bar with servers on the floor, a pub's, a sports bar's, one serving food: a service well at
+    // the bar's end nearer the back, where the servers pick up; no stools along it)
+    const served = (st === 'pub' || st === 'sports' || !!room.food) && W * room.D >= 100, WELL = 1.0, WELL_MIN = 3.6; // (a small bar's stools and walls kept: no well, no station)
+    // the well's slot for a straight bar turned a, its well at the end toward +dir (dir along y or x)
+    const wellSide = (a, alongY, sg) => { const d = toRoom([1, 0], 0, 0, a)[alongY ? 1 : 0]; return d * sg > 0 ? 'right' : 'left'; };
     if (scheme === 'side') {
       // the back bar along the side wall away from the door, the bar parallel to it with the
       // bartenders' aisle between, stools down its front
@@ -887,14 +892,16 @@
         bbP = L.put(bb, sw.at(L.fp(bb).mx[1]), yB0 + bbW / 2, sw.a, 0, { role: 'back bar' });
         const fbLen = Math.min(bbLen - 0.9, 5.5);
         if (fbLen >= 1.6) {
-          const fb = L.roll('bar', bst, { plan: ['straight'] }, { length: fbLen }), ff = L.fp(fb), fbW = ff.mx[0] - ff.mn[0];
+          const well = served && fbLen >= WELL_MIN ? wellSide(sw.a, true, 1) : 'none';
+          const fb = L.roll('bar', bst, { plan: ['straight'], well: [well] }, { length: fbLen, wellW: WELL }), ff = L.fp(fb), fbW = ff.mx[0] - ff.mn[0];
           // (its bartenders' side, +y, toward the wall; its front into the room)
           const fx = sw.wx + sw.inX * (0.02 + bbD + 0.9 + ff.mx[1]);
           const yc = yB0 + 0.9 + fbW / 2;
           const bar = L.put(fb, fx, yc, sw.a, 0, { role: 'bar' });
           barFront = right ? bar.rect[0] : bar.rect[2];
           out.targets.push({ what: "the bartenders' aisle", p: [sw.wx + sw.inX * (0.02 + bbD + 0.45), yc], r: 0.3 });
-          stoolRow(yc - fbW / 2 + 0.1, yc + fbW / 2 - 0.1, barFront + sw.inX * (0.12 + sf.mx[1]), false, sw.a + Math.PI);
+          stoolRow(yc - fbW / 2 + 0.1, yc + fbW / 2 - 0.1 - (well !== 'none' ? WELL : 0), barFront + sw.inX * (0.12 + sf.mx[1]), false, sw.a + Math.PI);
+          if (well !== 'none') out.targets.push({ what: 'the service well', p: [barFront + sw.inX * 0.45, yc + fbW / 2 - WELL / 2], r: 0.3 });
           bar.group = 'bar';
           out.staff = [[right ? bar.rect[0] : 0, yB0, right ? W : bar.rect[2], yB0 + bbLen]];
           barFront += sw.inX * (0.12 + sD + 0.9);
@@ -908,8 +915,8 @@
       // restroom
       const g0 = right ? pass : 1.0, g1 = right ? W - 1.0 : W - pass;
       if (g1 - g0 < 2.4 || D < 6.2) return { misfit: true };
-      const fbLen = Math.min(4.8, g1 - g0);
-      const fb = L.roll('bar', bst, { plan: ['straight'] }, { length: fbLen }), ff = L.fp(fb), fbW = ff.mx[0] - ff.mn[0];
+      const fbLen = Math.min(4.8, g1 - g0), well = served && fbLen >= WELL_MIN ? (right ? 'left' : 'right') : 'none';
+      const fb = L.roll('bar', bst, { plan: ['straight'], well: [well] }, { length: fbLen, wellW: WELL }), ff = L.fp(fb), fbW = ff.mx[0] - ff.mn[0];
       const bx0 = right ? g1 - fbW : g0, bx1 = bx0 + fbW;
       const k0 = right ? Math.max(bx0, g0) : g0 + 0.25, k1 = right ? W - 1.25 : Math.min(bx1, g1);
       const bb = backbar({ length: Math.min(4.8, k1 - k0) }), bbD = depthOf(L, bb), bbW = widthOf(L, bb);
@@ -919,7 +926,8 @@
       const bar = L.put(fb, (bx0 + bx1) / 2, yc, 0, 0, { role: 'bar', group: 'bar' });
       out.targets.push({ what: "the bartenders' aisle", p: [(bx0 + bx1) / 2, D - 0.02 - bbD - 0.45], r: 0.3 });
       const sy = bar.rect[1] - 0.12 - sf.mx[1];
-      stoolRow(bx0 + 0.1, bx1 - 0.1, sy, true, Math.PI);
+      stoolRow(bx0 + 0.1 + (well === 'left' ? WELL : 0), bx1 - 0.1 - (well === 'right' ? WELL : 0), sy, true, Math.PI);
+      if (well !== 'none') out.targets.push({ what: 'the service well', p: [well === 'left' ? bx0 + WELL / 2 : bx1 - WELL / 2, bar.rect[1] - 0.45], r: 0.3 });
       out.staff = [[bx0, bar.rect[1], bx1, D]];
       zy1 = sy - sf.mx[1] - 0.9;
       if (zy1 < 2.2) return { misfit: true };
@@ -1098,6 +1106,8 @@
     out.fill = {
       floor: [
         { make: one(L, 'arcade', 'bar', { kind: ['jukebox'] }), role: 'jukebox', max: 1 },
+        // (the servers' station: their terminal, the cutlery and the napkins)
+        ...(served ? [{ make: one(L, 'station', st === 'sports' ? 'sportsbar' : 'pub', { kind: ['server'] }), role: 'server station', max: 1 }] : []),
         { make: one(L, 'bargame', 'bar', { kind: ['edarts'] }), role: 'dart machine', max: 2, aisle: 2.0 },
         { make: one(L, 'arcade', 'bar', { kind: ['pinball'] }), role: 'pinball', max: st === 'sports' ? 1 : 2 },
         { make: one(L, 'arcade', 'bar', { kind: ['upright'] }), role: 'arcade game', max: st === 'sports' ? 1 : 2 },
@@ -1374,7 +1384,8 @@
     return { targets: t, floor: floorOf(L, ['sealed-concrete', 'quarry']) };
   };
   // the bar's cellar: kegs on tap on the back wall with the CO2 beside them, the ice machine and racks
-  // of bottles and crates on one side, cases of stock and the mop sink on the other; sealed concrete
+  // of bottles and crates on one side, cases of stock, the keg hand truck and the mop sink on the other;
+  // sealed concrete
   BACK.cellar = (L, Z, c) => {
     const st = 'bar', len = Z[2] - Z[0], dep = Z[3] - Z[1], t = [];
     const kegs = L.roll('cellar', st, { kind: ['kegs'], layout: ['tapped'] }, { w: Math.min(1.7, Math.max(0.9, len - 2.0)) });
@@ -1383,7 +1394,7 @@
     const deepS = lineDepth(line, 0.55), sd = sides(c, Z), dry = c.coldWall === 'w' ? 'e' : 'w';
     runAlong(L, Z, c.coldWall, sd[c.coldWall], dep - deepS - AISLE, [L.roll('kitchen', st, { kind: ['icemaker'] }), wireRack(L, ['bottles', 'crates'], 1.2, 'stockroom')]);
     // (the mop sink is the closet's when there is one)
-    runAlong(L, Z, dry, sd[dry], dep - deepS - AISLE, [...(c.closet ? [] : [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', 'stockroom', { kind: ['bucket'] })]), L.roll('stock', 'stockroom', { kind: ['crates', 'cartons'] })], [], { space: 0.06 });
+    runAlong(L, Z, dry, sd[dry], dep - deepS - AISLE, [...(c.closet ? [] : [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', 'stockroom', { kind: ['bucket'] })]), L.roll('stock', 'stockroom', { kind: ['crates', 'cartons'] }), L.roll('stock', 'stockroom', { kind: ['handtruck'] })], [], { space: 0.06 });
     return { targets: t, floor: floorOf(L, ['sealed-concrete', 'quarry']) };
   };
   // the cleaner's pressing room: the spotting board and the press along the back wall, the boiler,
