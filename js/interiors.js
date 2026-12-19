@@ -918,12 +918,12 @@
       pub: { label: 'Pub', bar: 'pub', backbar: 'tavern', food: 'some', served: true, wall: 'booths', floor: 'dining', rail: 'stools', games: true, pool: 0.7, perSeat: 3.4, decor: 'tavern' },
       tavern: { label: 'Tavern', bar: 'tavern', backbar: 'tavern', food: 'some', wall: 'booths', floor: 'mixed', rail: 'stools', games: true, pool: 0.7, perSeat: 3.2, decor: 'tavern' },
       sports: { label: 'Sports bar', bar: 'sports', backbar: 'sports', food: 'yes', served: true, wall: 'booths', floor: 'high', rail: 'stools', games: true, pool: 0.7, perSeat: 3.2, minArea: 50, minH: 3.0, decor: 'sportsbar' },
-      lounge: { label: 'Cocktail lounge', lampFix: { finish: ['brass', 'black'], shade: ['cone'] }, floorFix: { pattern: ['carpet', 'parquet', 'wood-strip', 'marble'] }, bar: 'supperclub', barFix: { taps: ['none'] }, backbar: 'cocktail', bbFix: { kind: ['lit', 'cabinet', 'mirror'] }, food: false, wall: 'lounge', floor: 'lounge', rail: null, games: false, pool: 0, perSeat: 4.8, minArea: 45, dim: 0.65, schemes: ['side', 'back', 'L'], decor: 'lounge', walls: [0x1e1a1c, 0x2a1e24, 0x1e2a2e, 0x3a2a1e, 0x24242a] },
-      beerhall: { label: 'Beer hall', floorFix: { pattern: ['wood-strip', 'quarry', 'tile'] }, bar: 'tavern', barFix: { taps: ['tower'] }, backbar: 'tavern', bbFix: { kind: ['taps'] }, food: 'yes', served: true, wall: 'none', floor: 'communal', long: 3, rail: null, games: false, pool: 0, perSeat: 3.4, minArea: 90, schemes: ['side', 'back', 'island'], decor: 'tavern', walls: [0xe8dcc0, 0xd8c8a0, 0xc8b89a, 0x6a5a48] },
+      lounge: { label: 'Cocktail lounge', lampFix: { finish: ['brass', 'black'], shade: ['cone'] }, floorFix: { pattern: ['parquet', 'wood-strip'], species: ['walnut', 'cherry'] }, bar: 'supperclub', barFix: { taps: ['none'] }, backbar: 'cocktail', bbFix: { kind: ['lit', 'cabinet', 'mirror'] }, food: false, wall: 'lounge', floor: 'lounge', rail: null, games: false, pool: 0, perSeat: 4.8, minArea: 45, dim: 0.65, schemes: ['side', 'back', 'L'], decor: 'lounge', walls: [0x1e1a1c, 0x2a1e24, 0x1e2a2e, 0x3a2a1e, 0x24242a] },
+      beerhall: { label: 'Beer hall', floorFix: { pattern: ['wood-strip', 'parquet'], species: ['oak', 'walnut'] }, bar: 'tavern', barFix: { taps: ['tower'] }, backbar: 'tavern', bbFix: { kind: ['taps'] }, food: 'yes', served: true, wall: 'none', floor: 'communal', long: 3, rail: null, games: false, pool: 0, perSeat: 3.4, minArea: 90, schemes: ['side', 'back', 'island'], decor: 'tavern', walls: [0xe8dcc0, 0xd8c8a0, 0xc8b89a, 0x6a5a48] },
       taproom: { label: 'Taproom', floorFix: { pattern: ['polished-concrete', 'sealed-concrete', 'wood-strip'] }, bar: 'dive', barFix: { taps: ['tower'], front: ['corrugated', 'panelled'] }, backbar: 'dive', bbFix: { kind: ['taps'] }, food: false, wall: 'booths', floor: 'communal', long: 1, rail: 'stools', games: true, pool: 0.3, perSeat: 3.4, minArea: 45, schemes: ['side', 'back', 'L'], decor: 'tavern', walls: [0x6a5a48, 0x8a8a84, 0x3a3a3c, 0xc8b89a] },
-      snack: { label: 'Snack bar', floorFix: { pattern: ['carpet', 'wood-strip', 'parquet'] }, bar: 'tavern', backbar: 'tavern', food: false, wall: 'box', floor: 'high', rail: 'stools', games: false, karaoke: true, pool: 0, perSeat: 3.5, maxArea: 90, dim: 0.85, schemes: ['side', 'L', 'back'], decor: 'izakaya' },
-      counter: { label: 'Counter bar', lampFix: { finish: ['brass', 'black'], shade: ['cone'] }, floorFix: { pattern: ['wood-strip', 'parquet', 'marble'] }, bar: 'tavern', barFix: { taps: ['none'] }, backbar: 'cocktail', bbFix: { kind: ['lit', 'stepped', 'mirror'] }, food: false, wall: 'none', floor: 'high', rail: 'stools', games: false, pool: 0, perSeat: 4.0, maxArea: 70, dim: 0.75, schemes: ['side', 'L', 'back'], decor: 'izakaya', walls: [0x2a2420, 0x3a2a22, 0x1e1e20] },
-      tachinomi: { label: 'Standing bar (tachinomi)', floorFix: { pattern: ['sealed-concrete', 'quarry', 'tile'] }, bar: 'dive', backbar: 'dive', food: false, wall: 'ledge', floor: 'standing', rail: 'standing', standing: true, games: false, pool: 0, perSeat: 3.0, maxArea: 60, schemes: ['side', 'L', 'back'], decor: 'izakaya', walls: [0xc8b89a, 0xe8dcc0, 0x6a5a48] },
+      snack: { label: 'Snack bar', lampFix: { finish: ['brass', 'black'], shade: ['dome', 'cone'] }, floorFix: { pattern: ['carpet', 'wood-strip'], species: ['walnut', 'cherry', 'oak'] }, bar: 'tavern', backbar: 'snack', food: false, wall: 'box', floor: 'high', rail: 'stools', games: false, karaoke: true, pool: 0, perSeat: 3.5, maxArea: 90, dim: 0.85, schemes: ['side', 'L', 'back'], decor: 'izakaya' },
+      counter: { label: 'Counter bar', lampFix: { finish: ['brass', 'black'], shade: ['cone'] }, floorFix: { pattern: ['wood-strip', 'parquet'], species: ['walnut', 'cherry'] }, bar: 'tavern', barFix: { taps: ['none'] }, backbar: 'cocktail', bbFix: { kind: ['lit', 'stepped', 'mirror'] }, food: false, wall: 'none', floor: 'high', rail: 'stools', games: false, pool: 0, perSeat: 4.0, maxArea: 70, dim: 0.75, schemes: ['side', 'L', 'back'], decor: 'izakaya', walls: [0x2a2420, 0x3a2a22, 0x1e1e20] },
+      tachinomi: { label: 'Standing bar (tachinomi)', floorFix: { pattern: ['sealed-concrete', 'polished-concrete'] }, bar: 'dive', backbar: 'snack', food: false, wall: 'ledge', floor: 'standing', rail: 'standing', standing: true, games: false, pool: 0, perSeat: 3.0, maxArea: 60, schemes: ['side', 'L', 'back'], decor: 'izakaya', walls: [0xc8b89a, 0xe8dcc0, 0x6a5a48] },
     },
   };
   // the odds of each kind by the room's regional look (I.lookOfRoom; weights, 0 = never there).
@@ -1009,7 +1009,11 @@
     };
     // pendants over a run, from (x0, y0) to (x1, y1)
     const pendants = (x0, y0, x1, y1) => {
-      const lamp = L.roll('ceiling', 'tavern', Object.assign({ kind: ['pendant'] }, V.lampFix || {}), { h: Math.min(1.0, H - 2.2) }), lf = L.fp(lamp), len = Math.hypot(x1 - x0, y1 - y0);
+      // (the one accent over the bar, of a piece with the room's general light: brass or black
+      // pendants, paper lanterns under Japan's lanterns; green shades only as a pool table's lamp)
+      const jpLook = ['jp-urban', 'jp-old', 'okinawa', 'jp-snow', 'onsen'].includes(I.lookOfRoom(room));
+      const lamp = V.lampFix || !jpLook ? L.roll('ceiling', 'tavern', Object.assign({ kind: ['pendant'], finish: ['brass', 'black'] }, V.lampFix || {}), { h: Math.min(1.0, H - 2.2) }) : L.roll('ceiling', 'izakaya', { kind: ['lantern'], finish: ['white', 'red'] }, { h: Math.min(1.0, H - 2.2) });
+      const lf = L.fp(lamp), len = Math.hypot(x1 - x0, y1 - y0);
       if (H - lf.mx[2] < 2.15) return;
       const nL = Math.max(2, Math.round(len / 1.4));
       for (let i = 0; i < nL; i++) { const f = (i + 0.5) / nL; L.put(lamp, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 0, H - lf.mx[2], { role: 'lamp' }); }
@@ -1027,21 +1031,23 @@
     if (scheme === 'side') {
       // the back bar along the side wall away from the door, the bar parallel to it with the
       // bartenders' aisle between, stools down its front
-      const yB0 = Math.max(1.4, Math.min(3.0, 0.25 * D)), yB1 = D - 1.0;
-      const bbLen = Math.min(6.0, yB1 - yB0);
+      // (a standing bar's counter as long as the room allows: two runs butted when one won't reach)
+      const yB0 = stand ? 1.4 : Math.max(1.4, Math.min(3.0, 0.25 * D)), yB1 = D - 1.0;
+      const bbLen = Math.min(stand ? 9.6 : 6.0, yB1 - yB0), runs = (len) => (stand ? Math.ceil(len / 4.8 - 1e-6) : 1);
       // (too short a room for a bar along the wall: no bar, tables only)
       let barFront = sw.wx;
       if (bbLen >= 2.4) {
-        const bb = backbar({ length: bbLen }), bbD = depthOf(L, bb), bbW = widthOf(L, bb);
-        bbP = L.put(bb, sw.at(L.fp(bb).mx[1]), yB0 + bbW / 2, sw.a, 0, { role: 'back bar' });
-        const fbLen = Math.min(bbLen - 0.9, 5.5);
+        const nB = runs(bbLen), bb = backbar({ length: bbLen / nB }), bbD = depthOf(L, bb), bbW = widthOf(L, bb);
+        for (let i = 0; i < nB; i++) { const p = L.put(bb, sw.at(L.fp(bb).mx[1]), yB0 + bbW * (i + 0.5), sw.a, 0, { role: 'back bar' }); if (!i) bbP = p; }
+        const fbLen = Math.min(bbLen - 0.9, stand ? 9.6 : 5.5);
         if (fbLen >= 1.6) {
-          const well = served && fbLen >= WELL_MIN ? wellSide(sw.a, true, 1) : 'none';
-          const fb = barRoll({ plan: ['straight'], well: [well] }, { length: fbLen, wellW: WELL }), ff = L.fp(fb), fbW = ff.mx[0] - ff.mn[0];
+          const nF = runs(fbLen), well = served && nF === 1 && fbLen >= WELL_MIN ? wellSide(sw.a, true, 1) : 'none';
+          const fb = barRoll({ plan: ['straight'], well: [well] }, { length: fbLen / nF, wellW: WELL }), ff = L.fp(fb), fW1 = ff.mx[0] - ff.mn[0], fbW = fW1 * nF;
           // (its bartenders' side, +y, toward the wall; its front into the room)
           const fx = sw.wx + sw.inX * (0.02 + bbD + 0.9 + ff.mx[1]);
           const yc = yB0 + 0.9 + fbW / 2;
-          const bar = L.put(fb, fx, yc, sw.a, 0, { role: 'bar' });
+          for (let i = 1; i < nF; i++) L.put(fb, fx, yB0 + 0.9 + fW1 * (i + 0.5), sw.a, 0, { role: 'bar', group: 'bar' });
+          const bar = L.put(fb, fx, yB0 + 0.9 + fW1 / 2, sw.a, 0, { role: 'bar' });
           barFront = right ? bar.rect[0] : bar.rect[2];
           out.targets.push({ what: "the bartenders' aisle", p: [sw.wx + sw.inX * (0.02 + bbD + 0.45), yc], r: 0.3 });
           stoolRow(yc - fbW / 2 + 0.1, yc + fbW / 2 - 0.1 - (well !== 'none' ? WELL : 0), barFront + sw.inX * (0.12 + sf.mx[1]), false, sw.a + Math.PI);
@@ -1179,6 +1185,8 @@
       for (let i = 0; i < n; i++) {
         const c = s0 + w * (i + 0.5), grp = 'rail' + i;
         L.put(lg0, fw.at(lf.mx[1], 0.03), c, fw.a, 0, { role: 'drink rail', group: grp, atWindow: true });
+        // (a tachinomi's paper menu tags on the wall over it)
+        if (V.decor === 'izakaya') { const tg = L.roll('menutags', 'izakaya', null, { w: Math.min(3.0, w - 0.3) }), tf = L.fp(tg), tz = H - 0.12 - tf.mx[2]; if (tz >= 1.6) L.put(tg, fw.at(tf.mx[1], 0.01), c, fw.a, tz, { role: 'menu tags', group: grp }); }
         const ns = Math.floor((w - 0.14) / 0.6);
         for (let j = 0; j < ns; j++) out.targets.push({ what: 'a standing place', p: [fw.wx + fw.inX * (0.03 + lD + 0.3), c - (w - 0.14) / 2 + (w - 0.14) * (j + 0.5) / ns], r: 0.3 });
       }
@@ -1260,10 +1268,12 @@
     // the floor left, by the kind (I.VENUES.bar[st].floor): sets laid on a grid over it (an aisle
     // between them), none in the way in or the pool table's cue room
     const inWay = (x0, y0, x1, y1) => (x1 > door.x - door.w / 2 - 0.3 && x0 < door.x + door.w / 2 + 0.3 && y0 < 1.4) || (keep && x1 > keep[0] && x0 < keep[2] && y1 > keep[1] && y0 < keep[3]);
-    const grid = (setW, setD, ai, put, gx0 = zx0, gx1 = zx1) => {
-      const px = setW + ai, py = setD + ai, nx = Math.floor((gx1 - gx0 + ai - 0.5) / px), ny = Math.floor((zy1 - zy0 + ai - 0.5) / py);
+    // (m: the margin kept inside the floor's edges, none for a standing bar's sets: the floor's edges
+    // are already its aisles)
+    const grid = (setW, setD, ai, put, gx0 = zx0, gx1 = zx1, m = 0.25) => {
+      const px = setW + ai, py = setD + ai, nx = Math.floor((gx1 - gx0 + ai - 2 * m) / px), ny = Math.floor((zy1 - zy0 + ai - 2 * m) / py);
       for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-        const x = gx0 + 0.25 + setW / 2 + i * px + ((gx1 - gx0 - 0.5) - (nx * px - ai)) / 2, y = zy0 + 0.25 + setD / 2 + j * py + ((zy1 - zy0 - 0.5) - (ny * py - ai)) / 2;
+        const x = gx0 + m + setW / 2 + i * px + ((gx1 - gx0 - 2 * m) - (nx * px - ai)) / 2, y = zy0 + m + setD / 2 + j * py + ((zy1 - zy0 - 2 * m) - (ny * py - ai)) / 2;
         if (inWay(x - setW / 2, y - setD / 2, x + setW / 2, y + setD / 2)) continue;
         put(x, y, gx0.toFixed(1) + ':' + i + '.' + j);
       }
@@ -1273,6 +1283,19 @@
     // with standing places and no stools (a standing bar's), or dining-height four-tops with chairs
     // (a pub's: it serves food)
     const tableSets = (kind, gx0, gx1) => {
+      if (kind === 'standing') {
+        // a standing bar's floor (INTERIORS_GUIDE.md 2, tachinomi): high tables and upturned barrels
+        // in turn, standing places round them 0.25 m off the edge, 0.8 m aisles between the drinkers
+        const tb = L.roll('table', 'bar', { height: ['bar'], shape: ['square', 'round'] }), bl = L.roll('floorkit', null, { kind: ['barrel'] }, { h: 0.95 });
+        const half = Math.max(widthOf(L, tb), widthOf(L, bl)) / 2, d = half + 0.25, setW = 2 * (d + 0.2);
+        let n = 0;
+        grid(setW, setW, 0.8, (x, y, k) => {
+          const grp = 'table' + k, barrel = n++ % 2 === 1;
+          L.put(barrel ? bl : tb, x, y, 0, 0, { role: barrel ? 'barrel table' : 'table', group: grp });
+          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) out.targets.push({ what: 'a standing place', p: [x + dx * d, y + dy * d], r: 0.3 });
+        }, gx0, gx1, 0);
+        return;
+      }
       const dining = kind === 'dining';
       const tb = dining ? L.roll('table', 'dining', { shape: ['square'] }, { W: 0.8 }) : L.roll('table', 'bar', { height: ['bar'], shape: ['square', 'round'] });
       const ch = dining ? L.roll('chair', 'dining', { kind: ['side-chair'] }) : L.roll('chair', 'bar', { kind: ['stool'], height: ['bar'] });
@@ -1306,7 +1329,7 @@
         L.put(so, x, yb - sof.mx[1], 0, 0, { role: 'lounge seat', group: grp });
         L.put(tb, x, yt, 0, 0, { role: 'lounge table', group: grp });
         for (const sg of [-1, 1]) L.put(ch, x + sg * (cW / 2 + 0.05), yc + cf.mn[1], Math.PI, 0, { role: 'lounge seat', group: grp });
-        out.targets.push({ what: 'a lounge group', p: [x + setW / 2 + 0.4, yt], r: 0.3 });
+        out.targets.push({ what: 'a lounge group', p: [x + (x > W / 2 ? -1 : 1) * (setW / 2 + 0.4), yt], r: 0.3 }); // (its way in from the floor's middle side)
       });
     } else if (V.floor === 'communal') {
       // long tables and benches (a beer hall's runs of tables butted end to end, a taproom's one
@@ -1425,10 +1448,18 @@
         { make: same(L, 'lounge', null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 6, repeat: true },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 2 },
       ],
+      // (a snack bar's or a counter bar's more bottle keep: the regulars' named bottles)
       jp: [
         { make: one(L, 'vending', 'period', { kind: ['cigarette'] }), role: 'cigarette machine', max: 1 },
-        ...(st === 'tachinomi' ? [{ make: one(L, 'liquor', null, { kind: ['crates'], crate: ['beer'] }), role: 'beer crates', max: 2 }] : []),
+        { make: (w) => (w >= 1.0 ? L.roll('liquor', 'snack', { kind: ['keep'] }, { w: Math.min(1.8, w - 0.05), h: Math.min(1.75, H - 0.6) }) : null), role: 'bottle keep', max: 2 },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 2 },
+      ],
+      // a tachinomi's walls: the drinks fridge (a kaku-uchi's self-serve case), the beer crates, then
+      // drink ledges with their foot rails along every free run, a standing place every 0.6 m
+      tachinomi: [
+        { make: one(L, 'cooler', 'cafe', { kind: ['upright'], goods: ['drinks'] }, { units: 1.5 }), role: 'drinks cooler', max: 1 },
+        { make: one(L, 'liquor', null, { kind: ['crates'], crate: ['beer'] }), role: 'beer crates', max: 1 },
+        { make: (w) => (w >= 1.22 ? L.roll('fixture', 'bar', null, { w: Math.max(1.2, Math.min(3.6, w - 0.02)) }) : null), role: 'drink rail', stand: true, shrink: true, max: 8, repeat: true, aisle: 0.9, over: (w) => L.roll('menutags', 'izakaya', null, { w: Math.min(3.0, w - 0.2) }), overRole: 'menu tags' },
       ],
     };
     const DECOR = {
@@ -1437,7 +1468,9 @@
       lounge: { fix: { kind: ['frame'] } },
       izakaya: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] } },
     };
-    out.fill = { floor: V.games ? FLOOR.games : st === 'lounge' ? FLOOR.lounge : st === 'beerhall' ? FLOOR.beerhall : FLOOR.jp, decor: DECOR[V.decor] || DECOR.tavern };
+    out.fill = { floor: V.games ? FLOOR.games : FLOOR[st] || FLOOR.jp, decor: DECOR[V.decor] || DECOR.tavern };
+    // (a tachinomi's paper menu tags on the walls between its boards)
+    if (st === 'tachinomi') out.fill.decor = Object.assign({}, DECOR.izakaya, { make: (i) => (i % 3 !== 2 ? L.roll('menutags', 'izakaya', null, { w: 1.2 + 0.6 * R() }) : null) });
     out.floor = L.roll('floor', 'bar', V.floorFix || null);
     const walls = V.walls || [0x3a2a22, 0x5a3a2a, 0x2e3a2e, 0x6a5a48, 0xc8b89a];
     out.wall = walls[Math.floor(R() * walls.length)];
@@ -1730,7 +1763,8 @@
       ],
       decor: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: (i) => (i % 3 !== 2 ? L.roll('menutags', 'izakaya', null, { w: 1.2 + 0.6 * R() }) : null) },
     };
-    out.floor = L.roll('floor', 'ramen', { pattern: ['sealed-concrete', 'quarry'] });
+    // (sealed concrete, a muted tan quarry tile or a dark wood: never the bright red quarry)
+    out.floor = L.roll('floor', 'ramen', [{ pattern: ['sealed-concrete'] }, { pattern: ['quarry'], colorway: ['b'] }, { pattern: ['wood-strip'], species: ['walnut'] }][Math.floor(R() * 3)]);
     out.wall = [0x4a3424, 0x3a2a1e, 0x5a3e2a, 0xd8c8a8, 0xe4d6b8][Math.floor(R() * 5)];
     return out;
   };
@@ -2856,14 +2890,22 @@
       for (let k = 0, guard = 0; k < (fill.floor || []).length && guard < 40 && end - s > 0.4; guard++) {
         const c = fill.floor[k];
         if (c.max && (used.get(c) || 0) >= c.max) { k++; continue; }
-        const spec = c.make(end - s, run.wall);
-        let p = null;
-        if (spec) {
-          const wd = L.fp(spec).mx[0] - L.fp(spec).mn[0];
+        // (a piece that comes in lengths, a drink ledge, shortened when it won't go in: a door's swing)
+        let spec = null, p = null, wd = 0;
+        for (let t = 0, avail = end - s; t < (c.shrink ? 4 : 1) && !p && avail > 0.4; t++, avail -= 0.6) {
+          spec = c.make(avail, run.wall);
+          if (!spec) break;
+          wd = L.fp(spec).mx[0] - L.fp(spec).mn[0];
           if (wd <= end - s + 0.001) p = tryPut(spec, run.wall, s, c.gap != null ? c.gap : 0.03, c.role, c.aisle != null ? c.aisle : 0.8, 0, !!c.staffOk);
+        }
+        if (spec) {
           if (p) {
             used.set(c, (used.get(c) || 0) + 1);
             if (c.seat) plan.targets.push(...seatTargets(p, 'a chair'));
+            // (a drink ledge's standing places before it, one every 0.6 m)
+            if (c.stand) { const f = L.fp(spec), n = Math.floor((wd - 0.1) / 0.6); for (let j = 0; j < n; j++) plan.targets.push({ what: 'a standing place', p: toRoom([f.mn[0] + 0.05 + (wd - 0.1) * (j + 0.5) / n, f.mn[1] - 0.3], p.x, p.y, p.a), r: 0.3 }); }
+            // (what hangs over it: a tachinomi's paper menu tags on the wall above its ledge)
+            if (c.over) { const o = c.over(wd), of = L.fp(o), ow = of.mx[0] - of.mn[0], oz = H - 0.12 - of.mx[2]; if (ow <= wd && oz >= 1.6) tryPut(o, run.wall, s + (wd - ow) / 2, 0.01, c.overRole || 'wall decor', 0, oz); }
             s += wd + 0.05;
             if (c.repeat) continue;
           }
@@ -2914,15 +2956,20 @@
     }
     // the sconces (the lighting pass's, fill.sconce), one every few metres of bare wall, their
     // bottoms at 1.75 m
-    if (fill.sconce) for (const run of I.bareWalls(plan).filter((r) => r.len >= 1.0 && WALLS.includes(r.wall))) {
-      const n = Math.max(1, Math.floor(run.len / fill.sconce.every));
-      for (let i = 0; i < n; i++) {
-        const spec = fill.sconce.make(), f = L.fp(spec), wd = f.mx[0] - f.mn[0];
-        if (H - 0.1 - (f.mx[2] - f.mn[2]) < 1.75) continue;
-        tryPut(spec, run.wall, run.a + (run.len * (i + 0.5)) / n - wd / 2, 0, 'sconce', 0, 1.75 - f.mn[2]);
+    // (a bar's last, only on the runs the decor left bare: its hanging general light and the pendants
+    // over its bar are the room's light, a sconce no more than a wall's)
+    const sconces = (min) => {
+      for (const run of I.bareWalls(plan).filter((r) => r.len >= min && WALLS.includes(r.wall))) {
+        const n = Math.max(1, Math.floor(run.len / fill.sconce.every));
+        for (let i = 0; i < n; i++) {
+          const spec = fill.sconce.make(), f = L.fp(spec), wd = f.mx[0] - f.mn[0];
+          if (H - 0.1 - (f.mx[2] - f.mn[2]) < 1.75) continue;
+          tryPut(spec, run.wall, run.a + (run.len * (i + 0.5)) / n - wd / 2, 0, 'sconce', 0, 1.75 - f.mn[2]);
+        }
       }
-    }
-    if (!fill.decor) return;
+    };
+    if (fill.sconce && !fill.sconce.last) sconces(1.0);
+    if (!fill.decor) { if (fill.sconce && fill.sconce.last) sconces(1.8); return; }
     const wk = lookKinds('wallkit').filter((k) => k !== 'noren');
     let nDecor = 0;
     for (const run of I.bareWalls(plan).filter((r) => r.len >= 0.9 && WALLS.includes(r.wall))) {
@@ -2943,6 +2990,7 @@
         tryPut(spec, run.wall, run.a + (run.len * (i + 0.5)) / n - wd / 2, 0, 'wall decor', 0, z);
       }
     }
+    if (fill.sconce && fill.sconce.last) sconces(1.8);
   };
 
   // ---- the lighting ---------------------------------------------------------------------------------
@@ -3037,9 +3085,10 @@
     // the front room
     const Z = plan.rooms[0].rect;
     L.zone = 0;
-    // (a cocktail lounge: downlights over a chandelier, in any look; a beer hall's chandeliers)
+    // (one family for a bar's general light, its pendants over the bar the one accent: a cocktail
+    // lounge's, a counter bar's and a snack bar's downlights, in any look; a beer hall's chandeliers)
     const vk = plan.room.recipe === 'bar' && plan.room.venue;
-    const g = vk === 'lounge' ? { kind: 'downlight', step: 2.2, feature: ['chandelier', ['arms']] } : vk === 'counter' ? { kind: 'downlight', step: 1.8 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : generalLight(plan.room.recipe, look);
+    const g = vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : generalLight(plan.room.recipe, look);
     // (a feature fixture first, over the middle of the floor: a lobby's chandelier)
     if (g.feature && Z[2] - Z[0] > 4 && Z[3] - Z[1] > 4) {
       const sp = specFor(g.feature[0], g.feature[1]);
@@ -3063,7 +3112,7 @@
       const top = t.surfaces && t.surfaces[0];
       if (!top) continue;
       let spec = null;
-      if (plan.room.recipe === 'bar' && (t.role === 'table' || t.role === 'lounge table')) spec = roll('candle', ['jar']);
+      if (plan.room.recipe === 'bar' && !['tachinomi', 'beerhall'].includes(plan.room.venue) && (t.role === 'table' || t.role === 'lounge table')) spec = roll('candle', ['jar']);
       else if (t.role === 'banker desk') spec = roll('banker');
       if (!spec) continue;
       const f = L.fp(spec), [a0, b0, a1, b1] = top.rect, r = Math.max(f.mx[0] - f.mn[0], f.mx[1] - f.mn[1]) / 2 + 0.03;
@@ -3075,7 +3124,7 @@
     }
     // sconces on the bare walls before the decor (fillRoom hangs them)
     const SCONCE = { bar: true, diner: ['gulf', 'colonial', 'vintage', 'lodge', 'nautical', 'southwest', 'tropical', 'jp-old', 'onsen', 'jp-snow'], cafe: ['colonial', 'vintage', 'lodge', 'gulf', 'nautical', 'jp-old', 'onsen'], bank: ['colonial', 'vintage', 'gulf', 'lodge', 'nautical'] }[plan.room.recipe];
-    if (fill && (SCONCE === true || (SCONCE && SCONCE.includes(look)))) fill.sconce = { make: () => roll('sconce'), every: 2.6 };
+    if (fill && (SCONCE === true || (SCONCE && SCONCE.includes(look)))) fill.sconce = { make: () => roll('sconce'), every: 2.6, last: plan.room.recipe === 'bar' };
   };
 
   // ---- layout schemes --------------------------------------------------------------------------
@@ -3631,7 +3680,14 @@
         g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
         g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nrm, 3));
         g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
-        if (key === 'floor' || key.startsWith('floor:')) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(p.pos.length).fill(1), 3));
+        // (a tinted floor, wood, carpet, concrete: the front room's in its rolled color, the stain of
+        // its species or its carpet's dye; the material paints detail about a mid grey it multiplies)
+        if (key === 'floor' || key.startsWith('floor:')) {
+          const lib = MB.furnishMaterials.lib, fc = key === 'floor' && plan.floorMat && lib[plan.floorMat] && lib[plan.floorMat].tint && plan.floor && plan.floor.colors && plan.floor.colors.floor;
+          const c = fc ? new THREE.Color(fc).convertSRGBToLinear() : null, k = c ? 1 / 0.8 : 1, va = new Float32Array(p.pos.length);
+          for (let i = 0; i < va.length; i += 3) { va[i] = c ? Math.min(1, c.r * k) : 1; va[i + 1] = c ? Math.min(1, c.g * k) : 1; va[i + 2] = c ? Math.min(1, c.b * k) : 1; }
+          g.setAttribute('color', new THREE.Float32BufferAttribute(va, 3));
+        }
         const m = new THREE.Mesh(g, mat(key));
         m.name = key; m.receiveShadow = key !== 'glass' && key !== 'dark';
         m.castShadow = key === 'frame' || key === 'door' || key === 'pull';

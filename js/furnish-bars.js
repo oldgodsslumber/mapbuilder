@@ -372,6 +372,8 @@
       counter: ['wood', 'granite', 'marble'],
       light: ['none', 'led'],
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine'],
+      // the bottles' mix (F.bottleRun): a bar's liquor, or Japan's (shochu, 720 ml, some whisky)
+      mix: ['bar', 'izakaya'],
     },
     dims: { length: [1.8, 4.8], height: (s) => BB[s.kind], depth: [0.5, 0.6] },
     rules(s) {
@@ -379,15 +381,19 @@
       if (def('kind') && def('finish') && s.kind === 'carved' && s.finish !== 'wood') out.push('a carved back bar is wood');
       if (def('kind') && def('light') && s.kind === 'lit' && s.light !== 'led') out.push('lit shelves are lit');
       if (def('kind') && def('light') && (s.kind === 'carved' || s.kind === 'taps') && s.light !== 'none') out.push('no strip lights in a carved or tap back bar');
+      if (def('mix') && s.mix === 'izakaya' && (s.kind === 'carved' || s.kind === 'taps')) out.push("Japan's bottles are on shelves, a mirror's or a cabinet's");
       return out;
     },
     styles: {
-      tavern: { kind: ['mirror', 'carved', 'taps'], finish: ['wood'], counter: ['wood', 'marble'], species: ['oak', 'walnut', 'cherry'] },
-      saloon: { kind: ['carved', 'mirror'], finish: ['wood'], counter: ['wood', 'marble'], species: ['walnut', 'cherry', 'oak'] },
-      cocktail: { kind: ['lit', 'stepped', 'cabinet'], finish: ['black', 'wood'], counter: ['granite', 'marble'], light: ['led'] },
-      dive: { kind: ['mirror', 'stepped', 'taps'], finish: ['wood', 'black'], counter: ['wood'], light: ['none'], species: ['pine', 'oak'] },
-      sports: { kind: ['taps', 'lit', 'stepped'], base: ['coolers'], finish: ['black', 'wood'], counter: ['granite', 'wood'] },
-      hotel: { kind: ['cabinet', 'lit', 'mirror'], finish: ['wood', 'black'], counter: ['marble', 'granite'], species: ['walnut', 'cherry'] },
+      tavern: { kind: ['mirror', 'carved', 'taps'], finish: ['wood'], counter: ['wood', 'marble'], species: ['oak', 'walnut', 'cherry'], mix: ['bar'] },
+      saloon: { kind: ['carved', 'mirror'], finish: ['wood'], counter: ['wood', 'marble'], species: ['walnut', 'cherry', 'oak'], mix: ['bar'] },
+      cocktail: { kind: ['lit', 'stepped', 'cabinet'], finish: ['black', 'wood'], counter: ['granite', 'marble'], light: ['led'], mix: ['bar'] },
+      dive: { kind: ['mirror', 'stepped', 'taps'], finish: ['wood', 'black'], counter: ['wood'], light: ['none'], species: ['pine', 'oak'], mix: ['bar'] },
+      sports: { kind: ['taps', 'lit', 'stepped'], base: ['coolers'], finish: ['black', 'wood'], counter: ['granite', 'wood'], mix: ['bar'] },
+      hotel: { kind: ['cabinet', 'lit', 'mirror'], finish: ['wood', 'black'], counter: ['marble', 'granite'], species: ['walnut', 'cherry'], mix: ['bar'] },
+      // Japan's small bars (a snack bar, a tachinomi): dark wood or black, plain shelves of whisky
+      // and shochu, the counter wood
+      snack: { kind: ['mirror', 'cabinet', 'stepped'], finish: ['black', 'wood'], counter: ['wood'], light: ['none'], species: ['walnut', 'oak'], mix: ['izakaya', 'bar'] },
     },
     palette(s, r) {
       return {
@@ -411,7 +417,7 @@
     const st = F.stocker(m, hi, box, { seed: s.colors.stock, liquor: true });
     // bottles from the bottle library (js/furnish-alcohol.js) when it is loaded, else the stocker's
     const seedOf = (name) => { let h = (s.colors.stock | 0) ^ 0x9e3779b9; for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
-    const bottles = (name, a, b, yF, yB, z, hMax) => (F.bottleRun ? F.bottleRun(m, hi, name, a, b, yF, yB, z, hMax, -1, 'bar', seedOf(name)) : st.stock(name, a, b, yF, yB, z, hMax, -1, 'drinks'));
+    const bottles = (name, a, b, yF, yB, z, hMax) => (F.bottleRun ? F.bottleRun(m, hi, name, a, b, yF, yB, z, hMax, -1, s.mix || 'bar', seedOf(name)) : st.stock(name, a, b, yF, yB, z, hMax, -1, 'drinks'));
     const W = s.length, H = s.height, Db = s.depth, x0 = -W / 2, x1 = W / 2, yb = Db / 2, yf = -Db / 2;
     const zc = 0.92, cT = s.counter === 'wood' ? 0.04 : 0.03, kH = 0.1;
     const mat = s.finish === 'black' ? 'powder' : s.species, kW = lin(s.colors.wood), g = (dir) => (s.finish === 'black' ? {} : { grain: dir });

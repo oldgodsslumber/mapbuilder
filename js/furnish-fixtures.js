@@ -165,6 +165,10 @@
           lathe('foot.' + i, 'powder', [x, yp, 0], [0, 0, 1], [[0, 0.11], [0.008, 0.11], [0.012, 0.03]], N(16, 6), kS);
           rod('post.' + i, 'powder', [x, yp, 0.01], [x, yp, H - tt + 0.004], 0.022, kS, { n: N(12, 6) });
         }
+        // the foot rail: a steel tube 0.2 m up along the posts' front, on short brackets
+        const yr = Math.max(yf + 0.03, yp - 0.09);
+        rod('foot.rail', 'powder', [x0 + 0.06, yr, 0.2], [x1 - 0.06, yr, 0.2], 0.019, kS, { n: N(10, 6) });
+        for (let i = 0; i < np; i++) { const x = x0 + 0.12 + ((W - 0.24) * i) / (np - 1); rod('foot.bracket.' + i, 'powder', [x, yp, 0.2], [x, yr, 0.2], 0.012, kS, { n: N(8, 4) }); }
         probes.push({ name: 'height', size: 'h', value: H, range: FK.ledge.h });
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, surfaces: [{ rect: [x0 + 0.02, yf + 0.02, x1 - 0.02, yb - 0.02], z: H }] };
         break;
