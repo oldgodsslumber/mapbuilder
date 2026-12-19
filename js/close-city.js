@@ -1319,12 +1319,16 @@
     return geometry(THREE, m);
   };
   CC.highStats = null;
-  CC.build = function (THREE, H, x, y, R) {
+  // cell (optional, js/closeup.js): [x0, y0, x1, y1], only what stands in that square (x, y, R then
+  // its middle and the circle round it); a cell is built once and kept while the camera is near, so
+  // the fine pieces (FINE) are built in it whatever the distance (the close level's edge still cuts them)
+  CC.build = function (THREE, H, x, y, R, cell) {
     const m = new Mesh(), st = (CC.stats = { tris: 0 });
     const count = (k) => (st[k] = (st[k] || 0) + 1);
+    const out = cell ? (px, py) => !(px >= cell[0] && px < cell[2] && py >= cell[1] && py < cell[3]) : (px, py, r = R) => Math.hypot(px - x, py - y) > r;
     if (H.cityNear) for (const o of H.cityNear(x, y, R)) {
       const f = DRAW[o.k];
-      if (!f || HIGH[o.k] || Math.hypot(o.x - x, o.y - y) > Math.min(R, FINE[o.k] || R)) continue;
+      if (!f || HIGH[o.k] || out(o.x, o.y, Math.min(R, FINE[o.k] || R))) continue;
       f(m, o);
       count(o.k);
       if (o.k === 'bay' && o.roof) count('turret');
@@ -1336,7 +1340,7 @@
         const g = Rd.geo(seg), bb = g && g.bbox;
         if (!bb || bb[0] > x + R || bb[2] < x - R || bb[1] > y + R || bb[3] < y - R) continue;
         for (const p of F.polesOn(seg)) {
-          if (Math.hypot(p.x - x, p.y - y) > R) continue;
+          if (out(p.x, p.y)) continue;
           const z = H.meshGroundAt(p.x, p.y);
           if (p.jp) { jpPole(m, p, z); count('pole-jp'); }
           else if (p.post) { lamp(m, p, z); count('lamp-' + p.post); }

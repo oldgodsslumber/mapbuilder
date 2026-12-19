@@ -2829,38 +2829,44 @@
     g.computeBoundingSphere();
     return g;
   };
-  CP.build = function (THREE, H, x, y, R) {
+  // part (optional, js/closeup.js): {cell: [x0, y0, x1, y1]} only what stands in that square (x, y,
+  // R then its middle and the circle round it), built once and kept while the camera is near; {live:
+  // true, cam} only what follows the camera itself (the rails' sleepers and platforms, the rice rows,
+  // the net racks: their detail is by distance from the camera). Without it, everything within R.
+  CP.build = function (THREE, H, x, y, R, part) {
+    const cell = part && part.cell, live = !!(part && part.live);
+    const inR = cell ? (px, py) => px >= cell[0] && px < cell[2] && py >= cell[1] && py < cell[3] : (px, py) => Math.hypot(px - x, py - y) <= R;
     camXY = [x, y];
     const m = new Mesh(), st = (CP.stats = { tris: 0 });
     CP.nameTiles = []; // (where the New Orleans name tiles went, with the way their text faces)
     const walk = H.standAt || H.meshGroundAt; // (the sidewalk's raised top)
     const count = (k) => (st[k] = (st[k] || 0) + 1);
     // (the whole radius: the middle level's own have folded away all the way out to it)
-    if (H.cityNear) for (const o of H.cityNear(x, y, R)) {
+    if (!live && H.cityNear) for (const o of H.cityNear(x, y, R)) {
       const f = DRAW[o.k];
-      if (!f || Math.hypot(o.x - x, o.y - y) > R) continue;
-      f(m, o, Math.hypot(o.x - x, o.y - y));
+      if (!f || !inR(o.x, o.y)) continue;
+      f(m, o, cell ? 0 : Math.hypot(o.x - x, o.y - y)); // (a cell is kept as you come near: built in full)
       count(o.k);
     }
     // an American street's hydrants, cans, news boxes, mailboxes and meters
     const Fu = MB.furniture, Rd = MB.roads;
-    if (Fu && Fu.streetPropsOn && Rd && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
+    if (!live && Fu && Fu.streetPropsOn && Rd && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
       const bb = Rd.geo(seg).bbox;
       if (!bb || bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8) continue;
       for (const o of Fu.streetPropsOn(seg)) {
-        if (Math.hypot(o.x - x, o.y - y) > R) continue;
+        if (!inR(o.x, o.y)) continue;
         STREET[o.k](m, Object.assign({ z: walk(o.x, o.y) }, o));
         count(o.k);
       }
       if (Fu.polesOn) for (const p of Fu.polesOn(seg)) {
-        if (p.post !== 'cobra' || Math.hypot(p.x - x, p.y - y) > R) continue;
+        if (p.post !== 'cobra' || !inR(p.x, p.y)) continue;
         cobraPole(m, p, H.meshGroundAt(p.x, p.y));
         count('cobra');
       }
     }
     // New York's street trees: a low iron guard round each pit (its posts, a top rail with hoops)
     const TG = MB.treegen;
-    if (TG && TG.forSeg && Rd && MB.zones && MB.buildings && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
+    if (!live && TG && TG.forSeg && Rd && MB.zones && MB.buildings && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
       const bb = Rd.geo(seg).bbox;
       if (!bb || bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8) continue;
       const pk = MB.buildings.biome(MB.zones.streetPack(seg.id)) || {};
@@ -2869,7 +2875,7 @@
       if (!pw) continue;
       const half = pw / 2, g = Rd.geo(seg);
       for (const tr of TG.forSeg(seg)) {
-        if (Math.hypot(tr.x - x, tr.y - y) > R) continue;
+        if (!inR(tr.x, tr.y)) continue;
         const q = MB.geom.nearestOnPoly(g.poly, tr.x, tr.y), i = Math.min(g.poly.length - 2, q.i), a = g.poly[i], b2 = g.poly[i + 1], l = Math.hypot(b2[0] - a[0], b2[1] - a[1]) || 1;
         treeGuard(m, [tr.x, tr.y, walk(tr.x, tr.y)], [(b2[0] - a[0]) / l, (b2[1] - a[1]) / l, 0], half, (tr.x * 3 + tr.y) % 2 < 1);
         count('tree-guard');
@@ -2878,10 +2884,10 @@
     // the Gulf's live oaks and cypresses close up: Spanish moss hanging in grey-green beards from
     // the underside of the crown; and in New Orleans Carnival beads thrown up from the parades,
     // looped over the low limbs in purple, green and gold (and the odd red and silver strand)
-    if (H.treesNear && MB.buildings && MB.buildings.biomeAt) {
+    if (!live && H.treesNear && MB.buildings && MB.buildings.biomeAt) {
       const mossK = [lin(0xa4aa98), lin(0x949c88), lin(0xb4b8a8)], BEAD = [0x7a2a9a, 0x2a8a3a, 0xe0b020, 0x7a2a9a, 0x2a8a3a, 0xe0b020, 0xc82a2a, 0xc8ccd0].map(lin);
       for (const t of H.treesNear(x, y, R)) {
-        if (t.species !== 'live-oak' && t.species !== 'bald-cypress') continue;
+        if ((t.species !== 'live-oak' && t.species !== 'bald-cypress') || (cell && !inR(t.x, t.y))) continue;
         const pid = MB.buildings.biomeAt(t.x, t.y) || '';
         if (!/^(nola-|southern-gulf)/.test(pid)) continue;
         const rw = t.crownW / 2, zc = t.z + t.trunkH, h = (q) => hash(t.x + q * 0.37, t.y - q * 0.71, 17);
@@ -2925,7 +2931,7 @@
     }
     // and beads caught on New Orleans' wrought-iron front fences: a few strands slung over the top
     // rail here and there, hanging down both faces
-    if (MB.furniture && MB.furniture.yardFences && MB.buildings && MB.buildings.biomeAt) {
+    if (!live && MB.furniture && MB.furniture.yardFences && MB.buildings && MB.buildings.biomeAt) {
       const BEADF = [0x7a2a9a, 0x2a8a3a, 0xe0b020, 0xc82a2a, 0xc8ccd0].map(lin);
       for (const f of MB.furniture.yardFences()) {
         if (f.style !== 'wrought-iron' || !f.points || f.points.length < 2) continue;
@@ -2940,7 +2946,7 @@
             const hb = hash(a[0] + s0 * tg[0], a[1] + s0 * tg[1], 23);
             if (hb > 0.3) continue;
             const px = a[0] + tg[0] * s0, py = a[1] + tg[1] * s0;
-            if (Math.hypot(px - x, py - y) > R) continue;
+            if (!inR(px, py)) continue;
             const top = [px, py, H.meshGroundAt(px, py) + fh + 0.02], ns = 1 + Math.floor(hb * 10);
             for (let k = 0; k < ns; k++) {
               const kk = BEADF[Math.floor(hash(px, py + k, 29) * BEADF.length)], off = (k - (ns - 1) / 2) * 0.05;
@@ -2967,7 +2973,7 @@
     const tileProps = () => tilePropsL || (tilePropsL = [...(Fu && Fu.streetPropsOn && Rd ? MB.doc.list(Rd.SEGS || 'roads.segments').filter((q) => { const bb = Rd.geo(q).bbox; return bb && !(bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8); }).flatMap((q) => Fu.streetPropsOn(q)) : [])]);
     const SLATE = [0x5e6874, 0x6e7680, 0x7a8086, 0x8a8c8e, 0x7c7266, 0x666a70];
     const GRANITE = [0x9a9a96, 0x8e8f8c, 0xa6a39c, 0x8a8682, 0x9e9c98], GRANITE_RE = /^(bos-|nyc-|northeast-)/; // (kerbs cut from New England granite)
-    if (Rd && Vw && Vw.roadTrim && MB.zones && MB.buildings && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
+    if (!live && Rd && Vw && Vw.roadTrim && MB.zones && MB.buildings && MB.doc) for (const seg of MB.doc.list(Rd.SEGS || 'roads.segments')) {
       const g = Rd.geo(seg), bb = g.bbox;
       if (!bb || bb[0] > x + R + 8 || bb[2] < x - R - 8 || bb[1] > y + R + 8 || bb[3] < y - R - 8) continue;
       const dm = Rd.dims(seg);
@@ -2983,7 +2989,7 @@
       if (pk.sidewalks !== 'brick' && pk.sidewalks !== 'pavers') for (let st = t0 + 0.8; st < t1 - 0.8; st += sStep(st)) {
         if (slate) {
           const p = Gm.polyAt(g.poly, g.cum, st), nn = [p.ty, -p.tx, 0], l = sStep(st);
-          if (Math.hypot(p.x - x, p.y - y) <= R) for (const sd of [1, -1]) {
+          if (inR(p.x, p.y)) for (const sd of [1, -1]) {
             const em = (e0 + e1) / 2, half = dm.sidewalk > 2 ? [[e0, em - 0.01], [em + 0.01, e1]] : [[e0, e1]];
             half.forEach(([a, b2], hi) => {
               const f = 0.88 + hash(st + hi, sd, 7) * 0.24, k = lin(SLATE[Math.floor(hash(st + hi, sd, 9) * SLATE.length)]).map((v) => v * f); // (bluestone runs blue-grey to rust)
@@ -2997,7 +3003,7 @@
         }
 
         const p = Gm.polyAt(g.poly, g.cum, st), nn = [p.ty, -p.tx, 0];
-        if (Math.hypot(p.x - x, p.y - y) > R) continue;
+        if (!inR(p.x, p.y)) continue;
         for (const sd of [1, -1]) {
           const a0 = [p.x + nn[0] * sd * e0, p.y + nn[1] * sd * e0], a1 = [p.x + nn[0] * sd * e1, p.y + nn[1] * sd * e1];
           const z0 = walk(a0[0], a0[1]) + FLAT, z1 = walk(a1[0], a1[1]) + FLAT, T = [p.tx * 0.01, p.ty * 0.01, 0];
@@ -3011,7 +3017,7 @@
         const l = Math.min(t1 - 0.3 - st, 1.4 + hash(st, seg.id.length, 11) * 0.9);
         if (l < 0.3) break;
         const pm = Gm.polyAt(g.poly, g.cum, st + l / 2);
-        if (Math.hypot(pm.x - x, pm.y - y) <= R) for (const sd of [1, -1]) {
+        if (inR(pm.x, pm.y)) for (const sd of [1, -1]) {
           const k = lin(GRANITE[Math.floor(hash(st, sd, 13) * GRANITE.length)]).map((v) => v * (0.94 + hash(st, sd, 15) * 0.12));
           const q = (e, s2) => { const pp = Gm.polyAt(g.poly, g.cum, s2); return [pp.x + pp.ty * sd * e, pp.y - pp.tx * sd * e]; };
           const ef = dm.roadway / 2 - 0.004, eb = dm.roadway / 2 + 0.165, sa = st + 0.006, sb = st + l - 0.006;
@@ -3029,7 +3035,7 @@
         const st = end ? t1 - 1.0 : t0 + 1.0;
         if (st < 0.5 || st > g.len - 0.5) continue;
         const p = Gm.polyAt(g.poly, g.cum, st), tt = [p.tx, p.ty, 0], nn = [p.ty, -p.tx, 0];
-        if (Math.hypot(p.x - x, p.y - y) > R) continue;
+        if (!inR(p.x, p.y)) continue;
         const cps = Fu && Fu.cornerPropsOn ? Fu.cornerPropsOn(seg.id) : [];
         for (const sd of [1, -1]) {
           const out = nn.map((v) => v * sd);
@@ -3067,7 +3073,7 @@
       }
     }
     // the paddies' rows of rice hills (furniture.js farmyard rows, view3d.js 'ricerow' folded away), and the net sheds' racks
-    if (Fu && Fu.yard && MB.doc) for (const b of MB.doc.list('buildings')) {
+    if (!cell && Fu && Fu.yard && MB.doc) for (const b of MB.doc.list('buildings')) {
       if (b.buildingType !== 'rjs-paddy-farm' && !/paddy|net-shed/.test(b.buildingType || '')) continue; // (and the port's net sheds' racks)
       const fp = b.resolved && b.resolved.footprint;
       if (!fp || Math.abs(fp[0][0] - x) > R + 200 || Math.abs(fp[0][1] - y) > R + 200) continue;
@@ -3084,14 +3090,14 @@
         }
         if (o.t !== 'ricerow') continue;
         const c = yd.world(o.u, o.v);
-        if (Math.hypot(c[0] - x, c[1] - y) > R) continue;
+        if (!inR(c[0], c[1])) continue;
         const p1 = yd.world(o.u, o.v + 1);
         rice(m, { x: c[0], y: c[1], z: o.z != null ? o.z : H.meshGroundAt(c[0], c[1]), d: [p1[0] - c[0], p1[1] - c[1]], len: o.along ? o.len : o.w, w: o.along ? o.w : o.len, h: o.h, col: lin(parseInt(String(o.color || '#6f9a3c').slice(1), 16)), gold: o.h > 0.75, seed: Math.round(o.u * 31 + o.v * 7) });
         count('rice');
       }
     }
     // the kura in the yards near the camera (garden.js 'kura')
-    if (MB.garden && MB.garden.of && MB.doc) for (const b of MB.doc.list('buildings')) {
+    if (!live && MB.garden && MB.garden.of && MB.doc) for (const b of MB.doc.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
       if (!fp || Math.abs(fp[0][0] - x) > R + 60 || Math.abs(fp[0][1] - y) > R + 60) continue;
       const G = MB.garden.of(b);
@@ -3099,7 +3105,7 @@
       for (const p of G.props) {
         if (p.t !== 'kura') continue;
         const c = G.world(p.u, p.v);
-        if (Math.hypot(c[0] - x, c[1] - y) > R) continue;
+        if (!inR(c[0], c[1])) continue;
         const pu = G.world(p.u + 1, p.v), pv = G.world(p.u, p.v + 1), r = Math.max(p.w, p.d) / 2;
         const tu = [pu[0] - c[0], pu[1] - c[1]], tv = [pv[0] - c[0], pv[1] - c[1]];
         const z0 = Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, d]) => H.meshGroundAt(c[0] + tu[0] * a + tv[0] * d, c[1] + tu[1] * a + tv[1] * d))) - 0.05;
@@ -3108,27 +3114,27 @@
       }
     }
     // the signals, stop signs and name blades at the street corners
-    if (Fu && Fu.cornerProps) for (const o of Fu.cornerProps().all) {
-      if (Math.hypot(o.x - x, o.y - y) > R || !CORNER[o.k]) continue;
+    if (!live && Fu && Fu.cornerProps) for (const o of Fu.cornerProps().all) {
+      if (!inR(o.x, o.y) || !CORNER[o.k]) continue;
       CORNER[o.k](m, Object.assign({}, o, { z: walk(o.x, o.y) }));
       count(o.k);
     }
     // the mid-century roadside signs by the business lots near the camera
-    if (Fu && Fu.pad && MB.doc) for (const b of MB.doc.list('buildings')) {
+    if (!live && Fu && Fu.pad && MB.doc) for (const b of MB.doc.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
       if (!fp || Math.abs(fp[0][0] - x) > R + 80 || Math.abs(fp[0][1] - y) > R + 80) continue;
       const pd = Fu.pad(b);
       if (!pd) continue;
       // its light poles
       for (const Lp of Fu.padLights(b, pd)) {
-        if (Math.hypot(Lp.x - x, Lp.y - y) > R) continue;
+        if (!inR(Lp.x, Lp.y)) continue;
         lotPole(m, Lp, H.meshGroundAt(Lp.x, Lp.y));
         count('lotpole');
       }
       for (const sg of pd.signs) {
         if (sg.t !== 'googie' && sg.t !== 'casino' && sg.t !== 'heart' && sg.t !== 'routed') continue;
         const p = pd.world(sg.u, sg.v);
-        if (Math.hypot(p[0] - x, p[1] - y) > R) continue;
+        if (!inR(p[0], p[1])) continue;
         const e0 = pd.world(0, 0), eu = pd.world(1, 0), ev = pd.world(0, 1);
         const T = unit([ev[0] - e0[0], ev[1] - e0[1], 0]), N = unit([eu[0] - e0[0], eu[1] - e0[1], 0]);
         if (sg.t === 'routed') { routedSign(m, Object.assign({ x: p[0], y: p[1], z: H.meshGroundAt(p[0], p[1]), T: N, N: T.map((x) => -x) }, sg)); count('routed'); continue; }
@@ -3139,7 +3145,7 @@
       }
     }
     // ranch gates over the driveways of the valley lots near the camera (garden.js biome.ranchGate)
-    if (MB.garden && MB.doc) for (const b of MB.doc.list('buildings')) {
+    if (!live && MB.garden && MB.doc) for (const b of MB.doc.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
       if (!fp || !(MB.buildings.biome(b.resolved.biome) || {}).ranchGate || Math.abs(fp[0][0] - x) > R + 60 || Math.abs(fp[0][1] - y) > R + 60) continue;
       const g = MB.garden.of(b);
@@ -3147,21 +3153,21 @@
       for (const p of g.props) {
         if (p.t !== 'ranchgate') continue;
         const a0 = g.world(p.u0, p.v), a1 = g.world(p.u1, p.v), c = [(a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2];
-        if (Math.hypot(c[0] - x, c[1] - y) > R) continue;
+        if (!inR(c[0], c[1])) continue;
         const w = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]), T = [(a1[0] - a0[0]) / w, (a1[1] - a0[1]) / w, 0], N = [-T[1], T[0], 0];
         ranchGate(m, { x: c[0], y: c[1], z: Math.min(H.meshGroundAt(a0[0], a0[1]), H.meshGroundAt(a1[0], a1[1])), T, N, w, h: p.h, name: p.name, line: p.line });
         count('ranchgate');
       }
     }
-    if (H.platformsNear) for (const o of H.platformsNear()) if (platform(m, o, x, y, R)) count('platform');
-    if (H.tracksNear) for (const T of H.tracksNear()) { const n = track(m, T, x, y, R); if (n) st.sleepers = (st.sleepers || 0) + n; }
+    if (!cell && H.platformsNear) for (const o of H.platformsNear()) if (platform(m, o, x, y, R)) count('platform');
+    if (!cell && H.tracksNear) for (const T of H.tracksNear()) { const n = track(m, T, x, y, R); if (n) st.sleepers = (st.sleepers || 0) + n; }
     const Rl = MB.rail;
-    if (Rl && Rl.crossings && Rl.crossingLayout) {
+    if (!live && Rl && Rl.crossings && Rl.crossingLayout) {
       const ground = (px, py) => (MB.surfaces && MB.surfaces.standAt ? MB.surfaces.standAt(px, py) : H.meshGroundAt(px, py));
       for (const c of Rl.crossings()) {
         if (c.kind !== 'level') continue;
         const L = Rl.crossingLayout(c);
-        if (!L || Math.hypot(L.x - x, L.y - y) > R) continue;
+        if (!L || !inR(L.x, L.y)) continue;
         if (crossing(m, L, ground)) count('crossing-' + L.style);
       }
     }

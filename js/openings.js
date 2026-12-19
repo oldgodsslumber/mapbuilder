@@ -420,10 +420,11 @@
 
   // The parts of every opening within r of (x, y), as one geometry (null when there are none).
   // Big glass (shop fronts, offices, curtain walls) and signs are left as they are.
-  O.build = function (THREE, wins, x, y, r) {
+  // cell (optional, js/closeup.js): [x0, y0, x1, y1], only the openings in that square
+  O.build = function (THREE, wins, x, y, r, cell) {
     const m = new Mesh();
     for (const w of wins) {
-      if (Math.abs(w.x - x) > r || Math.abs(w.y - y) > r || Math.hypot(w.x - x, w.y - y) > r) continue;
+      if (cell ? !(w.x >= cell[0] && w.x < cell[2] && w.y >= cell[1] && w.y < cell[3]) : Math.abs(w.x - x) > r || Math.abs(w.y - y) > r || Math.hypot(w.x - x, w.y - y) > r) continue;
       const role = w.role != null ? w.role : w.solid ? 2.2 : 1;
       if (role > 2.65) continue; // shutters, boat-shed doors, signs: as they are
       if (role >= 1.45) door(m, w, role);

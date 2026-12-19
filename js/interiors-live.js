@@ -61,44 +61,17 @@
   }
 
   // ---- the lights -------------------------------------------------------------------------------
-  // A fixed pool of point lights, added to the scene once and moved to each room: a light more or
-  // less in a scene recompiles every material in the city (a long stall), moving one costs nothing.
-  const POOL = 6, pool = [];
   // (indoors the furniture's reflected room lights it this much less as fill)
   const INDOOR_ENV = 0.85;
   // The room's lamps, every one, lit in the catalog's and the shell's shaders (js/furnish.js
   // F.setRoomLights: shared uniforms, loaded here once the room stands in the city, out at teardown).
-  // POOL_FILL: the pool's share of each lamp it carries, kept as a fill or not (0: the shader's lamps
-  // light the room alone).
-  const POOL_FILL = 0;
+  // (No three.js lights: the six-light pool this replaced was kept in the scene at zero, and adding
+  // it with the first room changed the scene's light count, so every material in the city was
+  // compiled again: a stall of ten seconds and more the first time you walked near a shop.)
   function lightRoom(plan, fr, grp) {
-    const host = MB.view3d.walkHost(), THREE = host.THREE;
+    const THREE = MB.view3d.walkHost().THREE;
     grp.updateMatrixWorld(true);
     MB.furnish.setRoomLights(THREE, grp.userData.roomLights || [], grp.matrixWorld, grp.userData.roomLevel);
-    if (!pool.length) for (let i = 0; i < POOL; i++) { const l = new THREE.PointLight(0xfff4e0, 0, 9, 2); l.castShadow = false; pool.push(l); host.scene.add(l); }
-    for (const l of pool) if (l.parent !== host.scene) host.scene.add(l);
-    // (the room's own fixtures' lights, the strongest six in the front room; a room with none: a
-    // grid under the ceiling)
-    const { W, D, H } = plan.room, I = MB.interiors;
-    const own = I.planLights(plan).filter((l) => !l.zone).sort((a, b) => b.power - a.power).slice(0, POOL);
-    const nx = W > D * 1.5 ? 3 : 2, ny = POOL / nx;
-    pool.forEach((l, i) => {
-      const o = own[i];
-      if (o) {
-        const p = I.toMap(fr, o.at[0], -o.at[2], o.at[1]);
-        l.position.set(p[0], p[2], -p[1]);
-        l.color.setHex(o.color != null ? o.color : 0xffe6c0);
-        l.intensity = o.power * 1.2 * POOL_FILL;
-        l.distance = (o.range || 6) + 1;
-        return;
-      }
-      if (own.length || grp.userData.roomLights) { l.intensity = 0; return; }
-      const x = (W * ((i % nx) + 0.5)) / nx, y = (D * (Math.floor(i / nx) + 0.5)) / ny, p = I.toMap(fr, x, y, H - 0.4);
-      l.position.set(p[0], p[2], -p[1]);
-      l.color.setHex(0xfffaf0);
-      l.intensity = 7;
-      l.distance = Math.max(W / nx, D / ny) * 1.6 + 2;
-    });
   }
 
   // ---- building one ------------------------------------------------------------------------------
@@ -217,7 +190,6 @@
     cur.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     V3.setCuts([]);
     V3.hideWins([]);
-    for (const l of pool) l.intensity = 0;
     MB.furnish.setRoomLights(MB.view3d.walkHost().THREE, null);
     V3.walkHost().setIndoor(0);
     MB.furnish.envDiffuse.value = 1;

@@ -294,6 +294,33 @@
   }
   // The placements as InstancedMeshes, one per unit shape, each with its own copy of the (tiny)
   // unit geometry so a per-placement anchor can ride along (plantCloseMat reads `anchor`).
+  // The shadow pass draws every plain caster with one depth material of three's; instanced meshes
+  // drawn with it too switch its program (instanced or not, instance colours or none) back and forth
+  // all through the pass, each switch a full program lookup (a third of the time spent drawing).
+  // So instanced casters get depth materials of their own, one with instance colours and one without;
+  // those with a depth material of the app's (the plants' close cut) a twin of it for the same reason.
+  // (cut-outs keep three's own, which reads their map)
+  const instDepth = {}, depthTwins = new Map();
+  function instDepthFor(o) {
+    if (!o.isInstancedMesh) return;
+    const k = o.instanceColor ? 'c' : 'n', d = o.customDepthMaterial;
+    if (d) {
+      if (d.userData.instTwin) return;
+      let t = depthTwins.get(d);
+      if (!t) depthTwins.set(d, (t = {}));
+      if (!t[k]) {
+        t[k] = d.clone();
+        t[k].onBeforeCompile = d.onBeforeCompile;
+        t[k].customProgramCacheKey = d.customProgramCacheKey;
+        t[k].userData.instTwin = true;
+      }
+      o.customDepthMaterial = t[k];
+      return;
+    }
+    const m = o.material;
+    if (!m || Array.isArray(m) || m.alphaTest > 0 || m.alphaMap || m.displacementMap) return;
+    o.customDepthMaterial = instDepth[k] || (instDepth[k] = Object.assign(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { userData: { instTwin: true } }));
+  }
   function placedMeshes(inst, mat) {
     const out = [];
     if (!inst) return out;
@@ -313,6 +340,10 @@
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.k), 3);
       im.computeBoundingSphere();
       im.userData.shape = shape;
+      // (drawn after the plain meshes: a material drawn on instanced and plain meshes in turn makes
+      // three.js look its program up again at every switch, hundreds of times a frame; the shadow
+      // pass's side of it: instDepthFor)
+      if (!mat.transparent) im.renderOrder = 1;
       out.push(im);
     }
     return out;
@@ -21513,6 +21544,7 @@
           if (!o.isMesh) return;
           o.castShadow = cast && !o.userData.flat;
           o.receiveShadow = recv;
+          if (o.castShadow) instDepthFor(o);
         });
       }
     }

@@ -643,32 +643,113 @@
     m.customProgramCacheKey = () => 'close-wood';
     return m;
   }
-  function buildOpenings(c) {
-    for (const m of [...openGroup.children]) {
+  // The doors and windows and the city pieces are built a square of the map at a time (CELL metres
+  // a side) and kept while the camera stays near: moving on builds only the squares coming into
+  // reach, nearest first, a few milliseconds' worth a frame (gathering the whole circle again every
+  // few metres took half a second and more on a busy street, so walking, flying or turning round
+  // at street level ran at a few frames a second). The squares overshoot the circle; the close
+  // level's edge (fadeInside) cuts them the same as before. What follows the camera itself (the
+  // rails' sleepers, platforms, rice rows: close-props.js part.live) is still built round it.
+  const CELL = 32, CELL_MS = 5;
+  const cells = new Map(); // 'i,j' -> {meshes, cp, cc, names}
+  let liveMeshes = [], cellsPending = 0, cellsAt = null;
+  function openMesh(g, list) {
+    if (!openMats) {
+      openMats = { m: woodFibre(fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true }))), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
+      openMats.m.customProgramCacheKey = () => 'closeOpen';
+      if (H.lampPools) H.lampPools(openMats.m);
+    }
+    const mesh = new THREE.Mesh(g, openMats.m);
+    mesh.customDepthMaterial = openMats.d;
+    mesh.castShadow = mesh.receiveShadow = true;
+    openGroup.add(mesh);
+    list.push(mesh);
+  }
+  function dropMeshes(list) {
+    for (const m of list) {
       openGroup.remove(m);
       m.geometry.dispose();
     }
-    if (c.r <= 4) return;
-    const R = c.r + MARGIN;
-    // the doors and windows (js/openings.js), and the city pieces: iron lace, railings and columns,
-    // shutters, cast-iron pilasters, street lamps and pole hardware (js/close-city.js)
+    list.length = 0;
+  }
+  function dropCells() {
+    for (const rec of cells.values()) dropMeshes(rec.meshes);
+    cells.clear();
+    cellsAt = null;
+  }
+  function buildCell(i, j) {
+    const box = [i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL], cx = (i + 0.5) * CELL, cy = (j + 0.5) * CELL, R = CELL * 0.71;
+    const rec = { meshes: [], cp: null, cc: null, names: [] };
     const gs = [
-      MB.openings && H.openingsNear ? MB.openings.build(THREE, H.openingsNear(c.x, c.y, R), c.x, c.y, R) : null,
-      MB.closeCity ? MB.closeCity.build(THREE, H, c.x, c.y, R) : null,
-      MB.closeProps ? MB.closeProps.build(THREE, H, c.x, c.y, R) : null,
+      MB.openings && H.openingsNear ? MB.openings.build(THREE, H.openingsNear(cx, cy, R), cx, cy, R, box) : null,
+      MB.closeCity ? MB.closeCity.build(THREE, H, cx, cy, R, box) : null,
+      MB.closeProps ? MB.closeProps.build(THREE, H, cx, cy, R, { cell: box }) : null,
     ];
-    for (const g of gs) {
-      if (!g) continue;
-      if (!openMats) {
-        openMats = { m: woodFibre(fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true }))), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
-        openMats.m.customProgramCacheKey = () => 'closeOpen';
-        if (H.lampPools) H.lampPools(openMats.m);
+    if (MB.closeCity) rec.cc = MB.closeCity.stats;
+    if (MB.closeProps) (rec.cp = MB.closeProps.stats), (rec.names = MB.closeProps.nameTiles || []);
+    for (const g of gs) if (g) openMesh(g, rec.meshes);
+    cells.set(i + ',' + j, rec);
+  }
+  // (the distance from a point to a cell's square)
+  const cellDist = (i, j, x, y) => Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL));
+  // the squares within the radius built (a few a frame), those well out of it let go
+  function updateCells(c) {
+    const R = c.r > 4 ? c.r + MARGIN : 0;
+    if (!cellsPending && cellsAt && Math.hypot(c.x - cellsAt.x, c.y - cellsAt.y) < 1 && Math.abs(R - cellsAt.R) < 1) return;
+    cellsAt = { x: c.x, y: c.y, R };
+    for (const [k, rec] of cells) {
+      const [i, j] = k.split(',').map(Number);
+      if (!R || cellDist(i, j, c.x, c.y) > R + CELL / 2) {
+        dropMeshes(rec.meshes);
+        cells.delete(k);
       }
-      const mesh = new THREE.Mesh(g, openMats.m);
-      mesh.customDepthMaterial = openMats.d;
-      mesh.castShadow = mesh.receiveShadow = true;
-      openGroup.add(mesh);
     }
+    const want = [];
+    if (R) for (let i = Math.floor((c.x - R) / CELL); i <= Math.floor((c.x + R) / CELL); i++) for (let j = Math.floor((c.y - R) / CELL); j <= Math.floor((c.y + R) / CELL); j++) {
+      if (cells.has(i + ',' + j)) continue;
+      const d = cellDist(i, j, c.x, c.y);
+      if (d <= R) want.push([d, i, j]);
+    }
+    want.sort((p, q) => p[0] - q[0]);
+    const t0 = performance.now();
+    let built = 0;
+    for (const [, i, j] of want) {
+      if (built && performance.now() - t0 > CELL_MS) break;
+      buildCell(i, j);
+      built++;
+    }
+    cellsPending = want.length - built;
+    if (built) {
+      cellStats();
+      if (MB.view3d.wake) MB.view3d.wake();
+    }
+  }
+  // what the squares in reach drew, added up (the builders' stats, for tests and the console)
+  function cellStats() {
+    const add = (to, st) => { if (st) for (const k in st) to[k] = (to[k] || 0) + st[k]; return to; };
+    let cp = {}, cc = {};
+    const names = [];
+    for (const rec of cells.values()) {
+      add(cp, rec.cp);
+      add(cc, rec.cc);
+      names.push(...rec.names);
+    }
+    if (MB.closeProps) {
+      add(cp, liveStats);
+      MB.closeProps.stats = cp;
+      MB.closeProps.nameTiles = names;
+    }
+    if (MB.closeCity) MB.closeCity.stats = cc;
+  }
+  let liveStats = null;
+  function buildLive(c) {
+    dropMeshes(liveMeshes);
+    liveStats = null;
+    if (c.r <= 4 || !MB.closeProps) return;
+    const g = MB.closeProps.build(THREE, H, c.x, c.y, c.r + MARGIN, { live: true });
+    liveStats = MB.closeProps.stats;
+    if (g) openMesh(g, liveMeshes);
+    cellStats();
   }
 
   // ---- high city pieces (Art Deco crowns: js/close-city.js buildHigh) -------------------------------
@@ -732,20 +813,25 @@
     H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
     const cp = H.camera.position, hp = { x: cp.x, y: -cp.z, z: cp.y };
     if (stale || !lastHigh || Math.hypot(hp.x - lastHigh.x, hp.y - lastHigh.y, hp.z - lastHigh.z) > MARGIN - 1) buildHigh(hp);
+    if (ver !== lastVer) dropCells(); // (the map changed: every square built again)
     if (stale) {
       lastTree = c;
       lastVer = ver;
       buildTrees(c);
-      buildOpenings(c);
+      buildLive(c);
       buildStructures(c);
       H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
     }
+    updateCells(c);
     if (!lastGrass || Math.hypot(c.x - lastGrass.x, c.y - lastGrass.y) > 4 || Math.abs(Math.min(C.grassR, c.r) - Math.min(C.grassR, lastGrass.r)) > 3) {
       lastGrass = c;
       buildGrass(c);
     }
   }
-  C.refresh = () => { lastTree = lastGrass = lastHigh = null; };
+  C.refresh = () => {
+    lastTree = lastGrass = lastHigh = null;
+    if (H) dropCells();
+  };
   C.setRadius = (r) => {
     C.radius = r;
     try { localStorage.setItem('mb.close.radius', String(r)); } catch (e) { /* private mode */ }
@@ -760,7 +846,8 @@
     } else if (H) {
       clearGroup(treeGroup);
       clearGroup(grassGroup);
-      for (const m of [...openGroup.children]) { openGroup.remove(m); m.geometry.dispose(); }
+      dropCells();
+      dropMeshes(liveMeshes);
       buildStructures({ r: 0 });
       buildHigh(null);
       H.U3.uClose.value.set(0, 0, 0);
@@ -788,7 +875,7 @@
     };
   };
   C.cookbookModel = (id) => partsOf(id).map((p) => ({ geo: p.geo, tex: p.tex || null, ntex: p.ntex || null, kind: kindOf(p), mat: p.mat || null }));
-  C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass);
+  C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass && !cellsPending && !!cellsAt);
   if (MB.view3d && MB.view3d.frameHooks) MB.view3d.frameHooks.push(tick);
   if (C.on) loadKit();
 })();

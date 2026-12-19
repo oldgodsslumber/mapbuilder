@@ -48,7 +48,7 @@ export async function boot(name, { fresh = true } = {}) {
     executablePath: chromePath(),
     headless: 'new',
     userDataDir: profile,
-    args: ['--window-size=1500,900', '--hide-scrollbars'],
+    args: ['--window-size=1500,900', '--hide-scrollbars', ...(process.env.MB_CHROME_ARGS ? process.env.MB_CHROME_ARGS.split(' ') : [])], // (MB_CHROME_ARGS: extra switches, e.g. a real GPU for perf probes)
     defaultViewport: { width: 1500, height: 900 },
   });
   const page = await browser.newPage();
