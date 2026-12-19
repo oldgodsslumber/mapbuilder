@@ -5,7 +5,7 @@
 // B.rollInterior) without the furniture catalog; js/interiors.js takes these as its own (I.VENUES,
 // I.venueOf, I.lookOfRoom... are the same objects).
 (function () {
-  const MB = (window.MB = window.MB || {});
+  const G = typeof window !== 'undefined' ? window : globalThis, MB = (G.MB = G.MB || {});
   const K = (MB.interiorKinds = {});
   // (the blocks below were cut from js/interiors.js as they were: I is this module there)
   const I = K;
