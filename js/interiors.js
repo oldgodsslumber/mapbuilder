@@ -2302,6 +2302,13 @@
       L.put(tc, cx, cy, p.a + Math.PI, 0, { role: 'desk chair', group: 'officedesk' });
       p.group = 'officedesk';
       t.push({ what: 'the desk', p: [cx + f[0] * 0.5, cy + f[1] * 0.5], r: 0.35 });
+      // (a desk that shuts the room off, set beside the stairs down in a narrow office: none)
+      const d0 = [c.innerX, Z[1] + 0.35];
+      if (!t.every((g) => reachIn(L, Z, d0, g.p))) {
+        const gone = new Set(L.pieces.filter((q) => q.group === 'officedesk'));
+        for (let i = L.pieces.length - 1; i >= 0; i--) if (gone.has(L.pieces[i])) L.pieces.splice(i, 1);
+        t.splice(t.findIndex((g) => g.what === 'the desk'), 1);
+      }
     }
     const dry = c.coldWall === 'w' ? 'e' : 'w';
     runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [L.roll('office', st, { kind: ['filer'], drawers: ['two', 'three'] }), L.roll('utility', 'utility', { kind: ['ladder'] })], [], { space: 0.06 });
@@ -2440,12 +2447,14 @@
   // the room's own, each {x, w, y}); the mop sink with them when the room has none
   // (within rect Z alone: can a walker 0.5 m across get from point a to point b round the pieces?)
   const reachIn = (L, Z, a, b, walls = []) => {
-    const st = 0.1, r = 0.25, nx = Math.ceil((Z[2] - Z[0]) / st), ny = Math.ceil((Z[3] - Z[1]) / st), free = new Uint8Array(nx * ny), seen = new Uint8Array(nx * ny);
+    const st = 0.1, r = 0.25, h = st / 2 + 0.005, nx = Math.ceil((Z[2] - Z[0]) / st), ny = Math.ceil((Z[3] - Z[1]) / st), free = new Uint8Array(nx * ny), seen = new Uint8Array(nx * ny);
     const P = L.pieces.filter((q) => !q.on && !q.flat && q.z0 < 1.5).map((q) => q.rect).concat(walls.filter((w) => (w.z0 || 0) < 1.5).map((w) => [w.x0, w.y0, w.x1, w.y1]));
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const x = Z[0] + (i + 0.5) * st, y = Z[1] + (j + 0.5) * st;
       if (x < Z[0] + r || x > Z[2] - r || y < Z[1] + r || y > Z[3] - r) continue;
-      if (!P.some((q) => x > q[0] - r && x < q[2] + r && y > q[1] - r && y < q[3] + r)) free[j * nx + i] = 1;
+      // (a cell any part of which comes within r of a piece is shut, as the room's own grid (I.grid)
+      // shuts it: a gap that only a cell's middle passes is no way through)
+      if (!P.some((q) => x + h > q[0] - r && x - h < q[2] + r && y + h > q[1] - r && y - h < q[3] + r)) free[j * nx + i] = 1;
     }
     const cell = (p) => [Math.max(0, Math.min(nx - 1, Math.floor((p[0] - Z[0]) / st))), Math.max(0, Math.min(ny - 1, Math.floor((p[1] - Z[1]) / st)))];
     const [i0, j0] = cell(a), q = [];

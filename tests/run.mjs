@@ -54,30 +54,34 @@ if (flag('--changed')) {
   console.log(`changed since ${ref}: ${changed.length} files -> ${everything ? 'every test' : tests.length + ' tests'}`);
 }
 
+// (the furniture check is an hour on its own: run as FC_SHARDS jobs, each a share of the families)
+const FC_SHARDS = 8;
+const jobs = tests.flatMap((f) => (f === 'furniture-check.mjs' ? Array.from({ length: FC_SHARDS }, (_, k) => ({ name: `${f} [${k + 1}/${FC_SHARDS}]`, file: f, args: ['--shard', `${k}/${FC_SHARDS}`] })) : [{ name: f, file: f, args: [] }]));
 const timesFile = path.join(OUT, 'test-times.json');
 let times = {};
 try { times = JSON.parse(fs.readFileSync(timesFile, 'utf8')); } catch (e) { /* first run */ }
-const queue = tests.slice().sort((a, b) => (times[b] || 60) - (times[a] || 60));
-console.log(`${tests.length} tests, ${JOBS} at a time, ${chromeArgs ? 'GPU' : 'software'} drawing`);
+const queue = jobs.slice().sort((a, b) => (times[b.name] || 60) - (times[a.name] || 60));
+console.log(`${tests.length} tests (${jobs.length} jobs), ${JOBS} at a time, ${chromeArgs ? 'GPU' : 'software'} drawing`);
 
 const rows = [];
 const T0 = Date.now();
-const runOne = (f, port) => new Promise((resolve) => {
+const runOne = (job, port) => new Promise((resolve) => {
   const t0 = Date.now();
   const env = { ...process.env, MB_TEST_PORT: String(port), MB_CHROME_ARGS: chromeArgs };
-  const p = spawn(process.execPath, [path.join(here, f)], { cwd: here, env });
+  const p = spawn(process.execPath, [path.join(here, job.file), ...job.args], { cwd: here, env });
   let out = '';
   p.stdout.on('data', (d) => (out += d));
   p.stderr.on('data', (d) => (out += d));
   p.on('close', (code) => {
     const t = (Date.now() - t0) / 1000;
-    console.log(`\n=== ${f}  (${t.toFixed(0)} s, port ${port})\n${out.trimEnd()}`);
-    rows.push([f, code === 0, t]);
+    console.log(`\n=== ${job.name}  (${t.toFixed(0)} s, port ${port})\n${out.trimEnd()}`);
+    rows.push([job.name, code === 0, t]);
     resolve();
   });
 });
+const PORT0 = +(process.env.MB_PORT_BASE || 8600); // (a second run beside a suite: MB_PORT_BASE=8700)
 await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, async (_, k) => {
-  for (let f = queue.shift(); f; f = queue.shift()) await runOne(f, 8600 + k);
+  for (let j = queue.shift(); j; j = queue.shift()) await runOne(j, PORT0 + k);
 }));
 
 for (const [f, , t] of rows) times[f] = Math.round(t);

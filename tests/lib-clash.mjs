@@ -82,7 +82,7 @@ export async function clashAudit(page, typeRe) {
         // (a pot stand is long and thin: its own corners)
         const outLot = p.t === 'potstand' ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([a, c]) => { const q = g.world(p.u + (a * p.w) / 2, p.v + c * 0.2); return !G.pointInPoly(lot.polygon, q[0], q[1]); })
           : !G.pointInPoly(lot.polygon, x, y) || G.nearestOnPoly(lr, x, y).d < pr * 0.5 - 0.05;
-        if (outLot) out.propOutLot.push(`${tag(b)} ${p.t}`);
+        if (outLot) out.propOutLot.push(`${tag(b)} ${p.t} r${pr.toFixed(2)} edge ${G.nearestOnPoly(lr, x, y).d.toFixed(2)}${G.pointInPoly(lot.polygon, x, y) ? '' : ' (outside)'}`);
         // (a tall plant's whole reach off the walls: a saguaro's arms, an ocotillo's canes, a yucca's leaves)
         const reach = /^(saguaro|ocotillo|yucca|agave|prickly)$/.test(p.t) ? pr : pr * 0.5;
         if (G.pointInPoly(fp, x, y) || G.nearestOnPoly(fr, x, y).d < reach - 0.05) out.propInHouse.push(`${tag(b)} ${p.t}`);

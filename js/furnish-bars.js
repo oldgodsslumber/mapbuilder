@@ -522,7 +522,8 @@
         const y0s = yb - 0.02 - (3 - k) * sd, z1 = zc + sh * (k + 1);
         box('step.' + k, mat, x0 + 0.02, x1 - 0.02, y0s, yb - 0.02, zc + sh * k, z1, 0.003, kW, g([1, 0, 0]));
         if (s.light === 'led' && hi) box('light.' + k, 'screen', x0 + 0.04, x1 - 0.04, y0s - 0.004, y0s, z1 - 0.02, z1 - 0.008, 0, kLight, sharp);
-        bottles('goods.' + k, x0 + 0.03, x1 - 0.03, y0s + 0.004, y0s + sd - 0.004, z1, 0.34);
+        // (no taller than the room left under the top shelf: a low back bar's)
+        bottles('goods.' + k, x0 + 0.03, x1 - 0.03, y0s + 0.004, y0s + sd - 0.004, z1, Math.min(0.34, H - 0.03 - z1 - 0.01));
         shelves.push({ rect: [x0 + 0.05, y0s + 0.01, x1 - 0.05, y0s + sd - 0.01], z: z1 });
       }
       box('shelf.top', mat, x0, x1, yb - 0.2, yb, H - 0.03, H, 0.003, kW, g([1, 0, 0]));

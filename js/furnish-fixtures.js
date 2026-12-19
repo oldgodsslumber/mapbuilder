@@ -167,8 +167,10 @@
         }
         // the foot rail: a steel tube 0.2 m up along the posts' front, on short brackets
         const yr = Math.max(yf + 0.03, yp - 0.09);
-        rod('foot.rail', 'powder', [x0 + 0.06, yr, 0.2], [x1 - 0.06, yr, 0.2], 0.019, kS, { n: N(10, 6) });
-        for (let i = 0; i < np; i++) { const x = x0 + 0.12 + ((W - 0.24) * i) / (np - 1); rod('foot.bracket.' + i, 'powder', [x, yp, 0.2], [x, yr, 0.2], 0.012, kS, { n: N(8, 4) }); }
+        // (each bracket from the post's face, not its middle; the rail and its brackets too small to
+        // see far off)
+        if (hi) rod('foot.rail', 'powder', [x0 + 0.06, yr, 0.2], [x1 - 0.06, yr, 0.2], 0.019, kS, { n: 10 });
+        if (hi) for (let i = 0; i < np; i++) { const x = x0 + 0.12 + ((W - 0.24) * i) / (np - 1); rod('foot.bracket.' + i, 'powder', [x, yp - 0.016, 0.2], [x, yr, 0.2], 0.012, kS, { n: 8 }); }
         probes.push({ name: 'height', size: 'h', value: H, range: FK.ledge.h });
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, surfaces: [{ rect: [x0 + 0.02, yf + 0.02, x1 - 0.02, yb - 0.02], z: H }] };
         break;

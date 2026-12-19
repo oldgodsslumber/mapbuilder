@@ -8421,7 +8421,7 @@
       const Fu = MB.furniture, Dr = Fu && (Fu.yard(b) || Fu.pad(b) || Fu.dress(b)), held = Dr && Dr.props ? Dr.props.map((o) => ({ c: Dr.world(o.u, o.v), r: Math.max(o.w || 1, o.len || 1) / 2 })) : [];
       if (Dr && Dr.trailers && Dr.wall) for (const t of Dr.trailers) for (let k = 0; k * 2.4 < (t.len || 12); k++) held.push({ c: Dr.world(t.u, Dr.wall.v - 1.3 - k * 2.4), r: 1.3 }); // (and the trailers backed up to the docks)
       const free = (c, r) => !held.some((q) => Math.hypot(q.c[0] - c[0], q.c[1] - c[1]) < q.r + r + 0.3);
-      let pallets = 1 + ((s >> 3) % 2), side = side0, scale = true, ok = false;
+      let pallets = 1 + ((s >>> 3) % 2), side = side0, scale = true, ok = false;
       for (const [sd, np, scl] of [[side0, pallets, true], [-side0, pallets, true], [side0, 1, true], [-side0, 1, true], [side0, 1, false], [-side0, 1, false]]) {
         const pu = sd * (w.w / 2 + 0.9);
         if ([...Array(np)].every((_, p) => free(at(pu + sd * p * 1.35, 0.85), 0.8)) && (!scl || free(at(-sd * (w.w / 2 + 1.0), 0.7), 0.65))) { side = sd; pallets = np; scale = scl; ok = true; break; }

@@ -4,7 +4,8 @@
 // F5 stable, F6 nothing floating, F7 no z-fighting or buried parts, F8 real size, F9 honest
 // anchors, F10 levels agree, F11 materials, F12 thin and sliver, F13 rounded edges, F14 required
 // details, F15 collision, F16 same spec same mesh, F17 rules hold. Runs in Node (no browser).
-// Options: --rolls N (seeded rolls per family, default 200), --quick (40 rolls), --verbose.
+// Options: --rolls N (seeded rolls per family, default 200), --quick (40 rolls), --verbose,
+// --shard k/n (the k-th of n shares of the families).
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -22,8 +23,10 @@ const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const ROLLS = flag('--quick') ? 40 : +(args[args.indexOf('--rolls') + 1] || 0) || 200;
 const VERBOSE = flag('--verbose');
-const want = args.filter((a) => !a.startsWith('--') && isNaN(+a));
-const fams = want.length ? F.list.filter((f) => want.includes(f)) : F.list;
+const want = args.filter((a, i) => !a.startsWith('--') && isNaN(+a) && args[i - 1] !== '--shard');
+// (--shard k/n: every n-th family from the k-th, so run.mjs can check the catalog n at a time)
+const shard = flag('--shard') ? args[args.indexOf('--shard') + 1].split('/').map(Number) : null;
+const fams = (want.length ? F.list.filter((f) => want.includes(f)) : F.list).filter((f, i) => !shard || i % shard[1] === shard[0]);
 
 // ---- geometry helpers -------------------------------------------------------------------------
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

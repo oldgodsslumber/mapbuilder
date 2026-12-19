@@ -100,9 +100,10 @@
   const dressSig = (d) => (d ? JSON.stringify(d, (k, v) => (k === 'seg' ? v && v.id : v)) : '');
   Gd.of = function (b) {
     if (!Gd.applies(b)) return null;
-    const c = cache.get(b.id), lotEdit = lotEdits.get(b.lot) || 0;
+    const c = cache.get(b.id), lotEdit = lotEdits.get(b.lot) || 0, lotObj = D.get('lots', b.lot), lp = lotObj && lotObj.polygon;
     const dr = MB.furniture ? MB.furniture.dress(b) : null;
-    if (c && c.version === version && c.resolved === b.resolved && c.yard === b.yard && c.lotEdit === lotEdit) {
+    // (and the lot's own outline: a lot laid again round a neighbor's rezone is a new garden)
+    if (c && c.version === version && c.resolved === b.resolved && c.yard === b.yard && c.lotEdit === lotEdit && c.lp === lp) {
       if (c.dr === dr) return c.value;
       // the driveway worked out again (any road edit does that): the same as before, the same garden
       const dj = dressSig(dr);
@@ -112,7 +113,7 @@
     try { value = make(b); } catch (e) { value = null; }
     if (value) try { value.props = offSteps(b, value); } catch (e) { /* (keep the garden as made) */ }
     Gd.stats.made++;
-    cache.set(b.id, { version, resolved: b.resolved, yard: b.yard, lotEdit, dr, dj: dressSig(dr), value });
+    cache.set(b.id, { version, resolved: b.resolved, yard: b.yard, lotEdit, lp, dr, dj: dressSig(dr), value });
     if (cache.size > 20000) cache.clear();
     return value;
   };
@@ -166,6 +167,9 @@
     if (gar && gar.kind !== 'attached') near.push(...P.offset([{ polygon: gar.polygon }], 0.6, true));
     const inLotW = (p) => G.pointInPoly(lot.polygon, p[0], p[1]);
     const inLot = (pu, pv) => inLotW(world(pu, pv));
+    // (how far a spot is from the lot's edge: a plant's reach kept over its own lot whichever way
+    // the edge runs, not only along the lot's own axes)
+    const lotRing = [...lot.polygon, lot.polygon[0]], lotD = (pu, pv) => { const p = world(pu, pv); return G.nearestOnPoly(lotRing, p[0], p[1]).d; };
     const inHouse = (pu, pv) => { const p = world(pu, pv); return near.some((s) => P.inShape(s, p[0], p[1])); };
     // how far a spot is from the house's walls (and a detached garage's): a tall plant's reach must clear them
     const fpRing = [...fp, fp[0]], garRing = gar && gar.kind !== 'attached' ? [...gar.polygon, gar.polygon[0]] : null;
@@ -184,7 +188,7 @@
     const onPorch = (pu, pv, pad) => porches.some((pc) => pu > pc.u0 - pad && pu < pc.u1 + pad && pv > pc.v0 - pad && pv < pc.v1 + pad);
     // (rad: a plant's radius: most of it stays over the lot too, not only its centre)
     let pool = null; // (a swimming pool out back, once laid: everything after keeps off it)
-    const clear = (pu, pv, pad, rad) => !(pool && pu > pool.u0 - 0.8 && pu < pool.u1 + 0.8 && pv > pool.v0 - 0.8 && pv < pool.v1 + 0.8) && inLot(pu, pv) && (!rad || [[rad, 0], [-rad, 0], [0, rad], [0, -rad]].every(([du, dv]) => inLot(pu + du * 0.6, pv + dv * 0.6))) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35) && !wet(...world(pu, pv)) && !gatePost(pu, pv, (rad || 0) + 0.35);
+    const clear = (pu, pv, pad, rad) => !(pool && pu > pool.u0 - 0.8 && pu < pool.u1 + 0.8 && pv > pool.v0 - 0.8 && pv < pool.v1 + 0.8) && inLot(pu, pv) && (!rad || lotD(pu, pv) >= rad * 0.6) && !inHouse(pu, pv) && !onPaving(pu, pv, pad || 0.3) && !onPorch(pu, pv, 0.35) && !wet(...world(pu, pv)) && !gatePost(pu, pv, (rad || 0) + 0.35);
     // (a ranch gate's posts, once set: nothing planted against them)
     const gatePost = (pu, pv, d) => props.some((q) => q.t === 'ranchgate' && (Math.hypot(q.u0 - pu, q.v - pv) < d + 0.2 || Math.hypot(q.u1 - pu, q.v - pv) < d + 0.2));
     const rectClear = (rc, pad) => [[rc.u0, rc.v0], [rc.u1, rc.v0], [rc.u1, rc.v1], [rc.u0, rc.v1], [(rc.u0 + rc.u1) / 2, (rc.v0 + rc.v1) / 2]].every(([pu, pv]) => clear(pu, pv, pad)) && !trees.some((t) => t[0] > rc.u0 - 0.6 && t[0] < rc.u1 + 0.6 && t[1] > rc.v0 - 0.6 && t[1] < rc.v1 + 0.6);
@@ -507,7 +511,9 @@
         border = true;
         if (rng() < 0.7) {
           const rr = 0.45 + rng() * 0.3;
-          props.push({ t: 'bush', u: (bed.u0 + bed.u1) / 2 + (rng() - 0.5) * (pw * 0.4), v: (bv0 + bv1) / 2 + 0.15, r: rr, h: rr * 1.7, shape: 'round', color: bcol });
+          // (its reach over its own lot: a bed along a slanting edge keeps a bush off it)
+          const bu = (bed.u0 + bed.u1) / 2 + (rng() - 0.5) * (pw * 0.4), bv = (bv0 + bv1) / 2 + 0.15;
+          if (lotD(bu, bv) >= rr * 0.6) props.push({ t: 'bush', u: bu, v: bv, r: rr, h: rr * 1.7, shape: 'round', color: bcol });
         }
       }
     }
@@ -769,7 +775,7 @@
       if (otk) { const q = local([otk.x, otk.y]); take(q[0] - otk.r - 0.3, q[0] + otk.r + 0.3, q[1] - otk.r - 0.3, q[1] + otk.r + 0.3); }
       // (Onsen Towns: the bathhouse's curved gable over its door, the tourist office's foot bath)
       for (const g of MB.view3d && MB.view3d.frontExtras ? MB.view3d.frontExtras(b) : []) { const qs = g.quad.map((p) => local(p)), us = qs.map((q) => q[0]), vs = qs.map((q) => q[1]); take(Math.min(...us) - 0.4, Math.max(...us) + 0.4, Math.min(...vs) - 0.4, Math.max(...vs) + 0.6); }
-      const okAt = (pu, pv, r, pad) => clear(pu, pv, pad != null ? pad : 0.1) && !nearTree(pu, pv, r + 0.3) && clear(pu - r, pv - r, 0.05) && clear(pu + r, pv + r, 0.05) && free(pu - r, pu + r, pv - r, pv + r);
+      const okAt = (pu, pv, r, pad) => clear(pu, pv, pad != null ? pad : 0.1) && lotD(pu, pv) >= r * 0.6 && !nearTree(pu, pv, r + 0.3) && clear(pu - r, pv - r, 0.05) && clear(pu + r, pv + r, 0.05) && free(pu - r, pu + r, pv - r, pv + r);
       const pot = (pu, pv, small) => {
         const r0 = (small ? 0.11 : 0.13) + rng() * 0.09, h = r0 * 1.6 + rng() * 0.2;
         props.push({ t: 'pot', u: pu, v: pv, r: r0, h, pot: pick(JP_POTS), color: pick(JP_LEAF), bloom: rng() < 0.35 ? pick(JP_BLOOM) : null });

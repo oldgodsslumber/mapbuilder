@@ -124,12 +124,12 @@ const elev = await W(() => MB.doc.list('buildings').filter((b) => b.buildingType
 check('rural-farmland: the grain elevators are rows of round bins under a headhouse', elev.length > 0 && elev.every((e) => e && e[0] >= 2 && e[1]), elev);
 const feed = await W(() => MB.view3d.closeHost().cityNear(150, 0, 400).filter((o) => o.k === 'feedfront'));
 const mills = await W(() => MB.doc.list('buildings').filter((b) => b.buildingType === 'rfl-feed-mill').length);
-check('rural-farmland: feed sacks on pallets by the feed mills\' doors', mills === 0 || (feed.length > 0 && feed.every((o) => o.pallets >= 1 && o.pallets <= 2)), { mills, feed: feed.length });
+check('rural-farmland: feed sacks on pallets by the feed mills\' doors', mills === 0 || (feed.length > 0 && feed.every((o) => o.pallets >= 1 && o.pallets <= 2)), { mills, feed: feed.length, pallets: feed.map((o) => o.pallets) });
 await audit('rural-farmland');
 
 // ---- misting lines under the desert's shop canopies ----
 for (const [pk, want] of [['desert-southwest', true], ['suburban-midwest', false]]) {
-  await lay(pk, 'commercial/medium', 'collector-road');
+  await lay(pk, 'commercial/low', 'collector-road'); // (low: the strip centers whose canopies carry the lines)
   await sleep(2500);
   for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
   const mist = await W(() => MB.view3d.closeHost().cityNear(150, 0, 400).filter((o) => o.k === 'misting'));
