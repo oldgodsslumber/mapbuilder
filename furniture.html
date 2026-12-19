@@ -204,7 +204,7 @@ if (q.get('room')) {
       // (the back rooms: from just inside each one's door, looking to its far corner; blank without)
       if (v === 'back' || v === 'restroom') {
         const Z = (plan.rooms || []).find((z, i) => i > 0 && (v === 'restroom') === (z.kind === 'restroom'));
-        const d = Z && plan.doors.find((dd) => dd.wall === 'inner' && dd.x > Z.rect[0] && dd.x < Z.rect[2]);
+        const d = Z && plan.doors.find((dd) => dd.wall === 'inner' && !dd.fixed && dd.x > Z.rect[0] && dd.x < Z.rect[2]);
         if (!d) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
         const fx = d.x - Z.rect[0] < (Z.rect[2] - Z.rect[0]) / 2 ? Z.rect[2] : Z.rect[0];
         camera.fov = 80; camera.updateProjectionMatrix();
@@ -225,6 +225,14 @@ if (q.get('room')) {
         renderer.render(scene, camera); camera.fov = 60; camera.updateProjectionMatrix();
         g2.drawImage(renderer.domElement, col * cell, row * cell);
         return;
+      }
+      // (a konbini's walk-in front from 3 m out in the front room; the door signs by the way into the
+      // back hall (else the first door in the partition) from 2.4 m out; blank without)
+      if (v === 'walkin' || v === 'signs') {
+        const d = v === 'walkin' ? plan.doors.find((dd) => dd.kind === 'walk-in') : plan.doors.find((dd) => dd.kind === 'hall') || plan.doors.find((dd) => dd.wall === 'inner' && dd.wi === 0 && !dd.fixed);
+        if (!d) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
+        const back = v === 'walkin' ? 3.0 : 2.4;
+        camera.position.set(d.x - (v === 'walkin' ? 0.8 : 0.3), 1.6, -(d.at[1] - back)); camera.lookAt(d.x + (v === 'walkin' ? 0 : 0.3), v === 'walkin' ? 1.2 : 1.4, -d.at[1]);
       }
       if (v === 'close') {
         // (the counter or the bar, from the open floor nearest a point before it: never from inside a piece)
