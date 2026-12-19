@@ -380,6 +380,21 @@ sit behind or at one end.
   - finishing forms, bagging, an office, staff facilities.
 - **Drop store:** a counter, a conveyor and bags only.
 
+**Filling the sales floor (practice, all shops)**
+- Empty wall is lost sales: every metre of customer-side wall carries merchandise. Wall runs end in
+  a rack fitted to the gap (racks come in bays that widen to fill it); gaps under 0.6 m get a slim
+  filler shelf. Only the ways to doors, the staff's floor and the queue before the counter stay clear.
+- **Impulse racks** stand at the register, on the customer side of the counter where the queue
+  waits (checkout candy racks: about 0.45–0.6 m wide, 0.35–0.55 m deep, 1.2–1.5 m tall, five tiers).
+- **Konbini:** the magazine rack runs the whole width of the window wall left past the door and the
+  copier and ATM (about 1.0–1.2 m tall, below the glass's line of sight; standing readers face the
+  street); its bottom tier often the thick convenience-store comics. Spare wall takes manga racks.
+- **US convenience store:** a wire or wood newspaper rack (2–4 pitched shelves, 0.3–0.45 m a bay,
+  1.0–1.4 m tall) near the register, a magazine rack along a wall.
+- **Wide aisles:** when tightening aisles to 0.85 m (the queue to 1.05 m) fits one more gondola, the
+  gondola goes in; a missed island is dead floor.
+- Sources: [research/interiors-notes.md](research/interiors-notes.md), "Shop fixtures".
+
 **Laundromat**
 - **Machines:**
   - dryers stacked along the perimeter walls;

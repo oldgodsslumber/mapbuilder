@@ -16,7 +16,7 @@ const res = await page.evaluate((SIZES) => {
     const plan = I.plan({ recipe, seed, W, D, H: seed > 2 ? 2.8 : 3.3, door });
     const bare = I.bareWalls(plan), roles = plan.pieces.filter((p) => (p.zone || 0) === 0).map((p) => p.role || p.family);
     // (the customers' pieces the fill stood: none of them on the staff's floor behind a counter)
-    const CUST = /^(jukebox|plant|sofa|armchair|brochures|bench|pinball|arcade game|dart machine|cigarette machine|freezer|trash station|retail shelves|drinks cooler|vending|change machine)$/;
+    const CUST = /^(jukebox|plant|sofa|armchair|brochures|bench|pinball|arcade game|dart machine|cigarette machine|freezer|trash station|retail shelves|drinks cooler|vending|change machine|retail rack|candy rack|manga rack|news rack|magazine rack|filler shelf)$/;
     const hit = (r, q) => Math.min(r[2], q[2]) - Math.max(r[0], q[0]) > 0.01 && Math.min(r[3], q[3]) - Math.max(r[1], q[1]) > 0.01;
     const behind = plan.pieces.filter((p) => !p.zone && CUST.test(p.role || '') && (plan.staff || []).some((q) => hit(p.rect, q))).map((p) => p.role);
     const seats = I.places ? I.places(plan) : plan.pieces.filter((p) => !p.zone).reduce((a, p) => a + p.seats.length, 0), area = plan.rooms[0].rect[2] * plan.rooms[0].rect[3] - I.insetRooms(plan).reduce((a, z) => a + (z.rect[2] - z.rect[0] + 0.12) * (z.rect[3] - z.rect[1] + 0.12), 0);

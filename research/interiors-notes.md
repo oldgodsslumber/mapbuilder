@@ -467,3 +467,20 @@ Example: a 111 m² cafe holds about 55 people.
 - A wheelchair toilet of about 2×2 m only in big buildings (around 2,000 m² and up).
 - Multi-tenant ("zakkyo") buildings: [est] a shared M/F pair by the stair or elevator core on each floor, and about half the units have an in-unit toilet.
 - Konbini: no legal requirement, but most let customers use the toilet. It sits at the back of the sales floor by the stock door, behind a short passage. Some central Tokyo stores keep it staff-only or have none.
+
+## Shop fixtures (2026-12-19)
+
+- Floor wire newspaper racks: 2–4 tiers, about 12–18 in (0.30–0.46 m) wide, 40–56 in (1.0–1.4 m)
+  tall, 11–17 in (0.28–0.43 m) deep; for example 15.8 x 43.0 x 13.5 in (3 shelves), 17.5 x 47 x 13.5
+  in (4 tiers, 90 papers); tabloid racks narrower and taller (12.3 x 54 x 15.5 in, pitched shelves).
+  [Displays2go newspaper racks](https://www.displays2go.com/P-8079/Newspaper-Rack-3-Shelves),
+  [4-tier](https://www.displays2go.com/M-3004/Newspaper-Rack-With-Sign-Header-Display-Shelves),
+  [tabloid](https://www.displays2go.com/P-23630/Tabloid-Rack-Pitched-Wire-Shelving).
+- Checkout candy (impulse) floor racks: five tiers, about 18–25 in wide, 14–24 in deep, 52–58 in
+  tall; baskets 23 x 14 x 4–4.5 in; meant for checkout lines and entrances.
+  [WebstaurantStore 24 x 18 x 56 in](https://www.webstaurantstore.com/24-x-18-x-56-5-tier-black-steel-merchandising-display-rack/8912399B.html),
+  [23.5 x 21 x 58 in](https://www.webstaurantstore.com/23-1-2-x-21-x-58-5-tier-black-steel-mobile-merchandising-display-rack-with-dividers/8912361.html).
+- Konbini magazine rack: no maker's dimension sheet found; a scale konbini model lists its window
+  rack at 565 x 335 x 970 mm (the catalog keeps the 0.9–1.2 m height of section 6.12). Volumes:
+  tankobon B6 (128 x 182 mm), convenience-store comic editions B6/A5, 20–40 mm thick; magazines
+  A4 (210 x 297) and B5 (182 x 257). [ipros mini konbini](https://www.ipros.com/product/detail/2000774023).

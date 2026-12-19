@@ -440,7 +440,10 @@
     let left = W - 1.3 - (room.hasBack ? 1.15 : 0), runs = [];
     while (left >= 2 * perU) { const n = Math.min(6, Math.floor(left / perU)); runs.push(n); left -= n * perU + 0.01; }
     let coolerFront = D;
-    let xr = sd > 0 ? 1.2 : W - 1.2 - runs.reduce((a, n) => a + n * perU + 0.01, 0);
+    // (the run from 1.2 m off the staff door's wall; with no restroom hall beyond it, pushed to the
+    // far corner instead, the odd remainder by the staff door: no dead pocket at the far end)
+    const cTot = runs.reduce((a, n) => a + n * perU + 0.01, 0);
+    let xr = sd > 0 ? (room.hasBack ? 1.2 : W - 0.03 - cTot) : room.hasBack ? W - 1.2 - cTot : 0.03;
     out.coolers = [xr, xr + runs.reduce((a, n) => a + n * perU + 0.01, 0)];
     for (const n of runs) {
       const co = Object.assign({}, co0, { units: n + 0.5 }), f = L.fp(co), wd = f.mx[0] - f.mn[0];
@@ -451,6 +454,7 @@
     }
     // the counter: along the side wall by the door (the staff face the way in), from 0.9 m in, its
     // staff aisle and wall shelves (as long as the counter) behind it
+    const jp = isJP(room), rStyle = jp ? 'konbini' : 'store';
     const ct = L.roll('counter', 'konbini', { shape: ['straight'], leftEnd: ['finished'], rightEnd: ['finished', 'hatch'] }, { length: Math.min(3.4, Math.max(1.8, (coolerFront - 2.4) * 0.6)) });
     const cf = L.fp(ct), cLen = cf.mx[0] - cf.mn[0], cDeep = cf.mx[1] - cf.mn[1];
     const back = L.roll('shelving', 'konbini', { kind: ['wall'] }, { bays: Math.min(4, Math.floor(cLen / 0.95)) + 0.5, depth: 0.4 });
@@ -470,6 +474,12 @@
       u += ew + 0.08;
     }
     const counterEdge = 0.05 + bkDeep + 0.95 + cDeep; // (from the counter's wall)
+    // a candy rack against the counter's front at its far end, where the queue waits (impulse
+    // goods at the register: INTERIORS_GUIDE.md 4, "Filling the sales floor")
+    {
+      const im = L.roll('merch', rStyle, { kind: ['impulse'] }, { bayW: 0.5, depth: 0.32, height: 1.3 }), imf = L.fp(im), iw = imf.mx[0] - imf.mn[0];
+      if (cLen >= 2.0) L.put(im, X(counterEdge + 0.01 + imf.mx[1]), cy + cLen / 2 - 0.05 - iw / 2, inward, 0, { role: 'candy rack' });
+    }
     // the open chilled case (bento, onigiri, sandwiches) on the far wall by the coolers, wall shelving
     // from the front glass zone up to it
     const sy0 = 1.4;
@@ -494,9 +504,6 @@
       }
       return k || mdDeep ? 0.05 + deep : 0;
     })();
-    // the magazine rack under the front glass, on the side away from the counter, clear of the door
-    const mg = L.roll('shelving', 'konbini', { kind: ['magazine'] }, { bays: 2.5 });
-    const mf = L.fp(mg), mLen = mf.mx[0] - mf.mn[0];
     // along the glass on the far side of the door, clear of the queue before the counter (its way
     // from the door): the copier in the far front corner, the ATM beside it, the service terminal
     // (tickets, bills), their backs to the glass; with room for one only, the ATM (every konbini has
@@ -523,12 +530,31 @@
         out.targets.push({ what: 'the ATM', p: [X(W - 0.05 - (af.mx[1] - af.mn[1]) - 0.45), p.y], r: 0.35 });
       }
     }
-    if (farTo - farFrom >= mLen) L.put(mg, (farFrom + farTo) / 2, 0.05 + mf.mx[1], Math.PI, 0, { role: 'magazines', atWindow: true });
+    // the magazine wall under the front glass, on the side away from the counter, clear of the door,
+    // the whole width left (bays of up to 1.2 m, widened to fill it; two racks past 4.8 m); in
+    // Japan its bottom tier the thick convenience-store comics about half the time
+    // (INTERIORS_GUIDE.md 4, "Konbini" and "Filling the sales floor")
+    {
+      const mg0 = L.roll('merch', rStyle, { kind: ['magazine'], frame: ['white'], header: ['none'], goods: jp && R() < 0.5 ? ['comics'] : ['magazines'] }, { depth: 0.34 });
+      let a = farFrom + 0.01;
+      while (farTo - 0.01 - a >= 0.6) {
+        const f = fitBays('magazine', farTo - 0.01 - a), mg = Object.assign({}, mg0, f), mf = L.fp(mg), mw = mf.mx[0] - mf.mn[0];
+        L.put(mg, a + mw / 2, 0.05 + mf.mx[1], Math.PI, 0, { role: 'magazines', atWindow: true });
+        a += mw + 0.005;
+      }
+    }
     // islands, front to back: gondolas a shelf 0.4 m deep a side, an aisle (0.9 m, a konbini's) all
     // round them, the queue before the counter wider (1.2 m)
-    const AI = 0.9, ix0 = counterEdge + 1.2, ix1 = W - (shelfEdge || 0.05) - AI, iy0 = 0.05 + 0.4 + 1.1, iy1 = coolerFront - 1.0;
-    const isl = L.roll('shelving', 'konbini', { kind: ['island'] }, { depth: 0.4 });
-    const ifp = L.fp(isl), iDeep = ifp.mx[1] - ifp.mn[1], ec = L.roll('shelving', 'konbini', { kind: ['endcap'] }, { depth: 0.4 }), ef = L.fp(ec), eDeep = ef.mx[1] - ef.mn[1], eW = ef.mx[0] - ef.mn[0];
+    // (aisles 0.9 m and the queue 1.2 m; when tightening them to 0.85 and 1.05 fits one more island,
+    // tightened: a missed island is a wide strip of dead floor)
+    const isl0 = L.roll('shelving', 'konbini', { kind: ['island'] }, { depth: 0.4 }), ec0 = L.roll('shelving', 'konbini', { kind: ['endcap'] }, { depth: 0.4 });
+    const pw0 = Math.max(depthOf(L, isl0), widthOf(L, ec0)), nFit = (ai, q) => Math.floor((W - (shelfEdge || 0.05) - ai - (counterEdge + q) + ai) / (pw0 + ai));
+    const tight = nFit(0.85, 1.05) > nFit(0.9, 1.2);
+    const AI = tight ? 0.85 : 0.9, ix0 = counterEdge + (tight ? 1.05 : 1.2), ix1 = W - (shelfEdge || 0.05) - AI, iy1 = coolerFront - 1.0;
+    // (the front aisle 1.1 m behind the magazine wall, 0.95 m before the deeper copier and ATM)
+    const iy0 = Math.max(0.05 + 0.4 + 1.1, ...L.pieces.filter((p) => p.rect[1] < 0.3 && p.rect[2] > ix0 - 0.5 && p.rect[0] < ix1 + 0.5 && p.z0 < 1).map((p) => p.rect[3] + 0.95));
+    const isl = isl0;
+    const ifp = L.fp(isl), iDeep = ifp.mx[1] - ifp.mn[1], ec = ec0, ef = L.fp(ec), eDeep = ef.mx[1] - ef.mn[1], eW = ef.mx[0] - ef.mn[0];
     const pitch = Math.max(iDeep, eW) + AI, nI = Math.floor((ix1 - ix0 + AI) / pitch);
     const runLen = iy1 - iy0 - 2 * eDeep;
     if (nI > 0 && runLen > 0.95) {
@@ -545,11 +571,18 @@
         out.targets.push({ what: 'an island aisle', p: [xx + (pitch / 2) * (sd > 0 ? 1 : -1), ym], r: 0.3 });
       }
     }
-    // the bare walls: frozen goods in upright freezers, more wall shelving, the sorted trash station
+    // the bare walls (every metre of a shop's wall sells something; a wall counts as bare unless a
+    // piece stands right against it): frozen goods in upright freezers, more wall shelving, then
+    // racks fitted to what is left (Japan: manga; the US: the newspapers, then magazines), slim
+    // filler shelves in the gaps under 0.6 m, the sorted trash station
     out.fill = {
+      reach: 0.3, minRun: 0.3, minLeft: 0.28, skipStaff: true,
       floor: [
         { make: same(L, 'cooler', 'konbini', { kind: ['upright'], goods: ['frozen'] }, { units: 2.5 }), role: 'freezer', max: 2, repeat: true },
         { make: shelfRun(L, 'konbini', { goods: ['packaged', 'snacks', 'sundries'] }), role: 'wall shelves', repeat: true },
+        ...(jp ? [{ make: rackRun(L, 'konbini', { frame: ['white'], header: ['none'] }, 'manga', { depth: 0.35 }), role: 'manga rack', repeat: true }]
+          : [{ make: rackRun(L, 'store', null, 'news', { depth: 0.38 }), role: 'news rack', max: 1 }, { make: rackRun(L, 'store', { frame: ['white', 'black'], goods: ['magazines'] }, 'magazine', { depth: 0.34 }), role: 'magazine rack', repeat: true }]),
+        { make: rackRun(L, rStyle, { frame: ['white'], goods: ['sundries', 'candy'] }, 'filler', { depth: 0.32, height: 1.35 }), role: 'filler shelf', repeat: true },
         { make: one(L, 'fixture', 'konbini', null), role: 'trash station', max: 1 },
       ],
       decor: { fix: { kind: ['frame', 'clock'] } },
@@ -1098,6 +1131,27 @@
       if (b < 1) return null;
       s0 = s0 || L.roll('shelving', style, Object.assign({ kind: ['wall'] }, fix || {}), { bays: 4.5 });
       return Object.assign({}, s0, { bays: b + 0.5 });
+    };
+  };
+  // a bay-modular rack (js/furnish-shelving.js, family merch) fitted to a length: as few bays as its
+  // kind's widest bay allows, each widened to fill it exactly (a one-bay kind as wide as it goes);
+  // null when one bay at its narrowest won't go. { bays, bayW } for L.roll's dims.
+  const RACK_BAY = { magazine: [0.6, 1.2], manga: [0.6, 1.0], news: [0.35, 0.6], impulse: [0.45, 0.65], filler: [0.25, 0.6] };
+  const fitBays = (kind, len, maxBays = 4) => {
+    const [lo, hi] = RACK_BAY[kind], one = kind === 'impulse' || kind === 'filler';
+    const n = one ? 1 : Math.max(1, Math.min(maxBays, Math.ceil(len / hi - 1e-9)));
+    const w = Math.floor(Math.min(hi, len / n) * 1000) / 1000;
+    return w < lo ? null : { bays: n + 0.5, bayW: w };
+  };
+  I.fitBays = fitBays;
+  // fill's maker for racks: one look all through the room, each fitted to the run left
+  const rackRun = (L, style, fix, kind, dims) => {
+    let s0 = null;
+    return (len) => {
+      const f = fitBays(kind, len - 0.03);
+      if (!f) return null;
+      s0 = s0 || L.roll('merch', style, Object.assign({}, fix || {}, { kind: [kind] }), dims);
+      return Object.assign({}, s0, f);
     };
   };
 
@@ -3005,6 +3059,7 @@
       floor: [
         { make: same(L, 'fixture', 'cleaners', null), role: 'garment rail', repeat: true, max: 4, staffOk: true },
         { make: shelfRun(L, null, { frame: ['white', 'gray'], back: ['solid'], goods: ['packaged'], strip: ['none'], topper: ['none'] }), role: 'shelves', max: 1, staffOk: true },
+        { make: rackRun(L, 'store', { frame: ['white', 'black'], goods: ['sundries'], header: ['none'] }, 'filler', { depth: 0.3, height: 1.4 }), role: 'retail rack', max: 2 },
         { make: one(L, 'lounge', 'diner', { kind: ['bench'] }), role: 'bench', seat: true, max: 1 },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1 },
       ],
@@ -4105,18 +4160,28 @@
     const used = new Map();
     // the floor pieces along each bare run, longest first (the runs read again after each run)
     for (let pass = 0; pass < 30; pass++) {
-      const runs = I.bareWalls(plan).filter((r) => r.len >= 0.6 && !r.done);
+      // (a shop's fill reads a wall as bare when nothing stands right against it, fill.reach, and
+      // fills runs down to fill.minRun: its racks come in bays that narrow to a gap)
+      const runs = I.bareWalls(plan, fill.reach || 0.9).filter((r) => r.len >= (fill.minRun || 0.6) && !r.done);
       const run = runs.find((r) => !fill.tried || !fill.tried.has(r.wall + r.a));
       if (!run) break;
       (fill.tried || (fill.tried = new Set())).add(run.wall + run.a);
-      let s = run.a + 0.05;
-      const end = run.b - 0.05;
-      for (let k = 0, guard = 0; k < (fill.floor || []).length && guard < 40 && end - s > 0.4; guard++) {
+      let s = run.a + 0.05, end = run.b - 0.05;
+      // (fill.skipStaff: a run that starts or ends on the staff's floor, behind a counter, filled only
+      // past it: none of the trade's fill goes there)
+      if (fill.skipStaff) for (const q of fill.staff || []) {
+        const [qa, qb, gap] = { front: [q[0], q[2], q[1] - Z[1]], back: [q[0], q[2], Df - q[3]], left: [q[1], q[3], q[0] - Z[0]], right: [q[1], q[3], Z[2] - q[2]] }[run.wall];
+        if (gap > 0.3) continue;
+        if (s >= qa - 0.05 && s < qb) s = qb + 0.05;
+        if (end > qa && end <= qb + 0.05) end = qa - 0.05;
+      }
+      const minLeft = fill.minLeft || 0.4;
+      for (let k = 0, guard = 0; k < (fill.floor || []).length && guard < 40 && end - s > minLeft; guard++) {
         const c = fill.floor[k];
         if (c.max && (used.get(c) || 0) >= c.max) { k++; continue; }
         // (a piece that comes in lengths, a drink ledge, shortened when it won't go in: a door's swing)
         let spec = null, p = null, wd = 0;
-        for (let t = 0, avail = end - s; t < (c.shrink ? 4 : 1) && !p && avail > 0.4; t++, avail -= 0.6) {
+        for (let t = 0, avail = end - s; t < (c.shrink ? 4 : 1) && !p && avail > minLeft; t++, avail -= 0.6) {
           spec = c.make(avail, run.wall);
           if (!spec) break;
           wd = L.fp(spec).mx[0] - L.fp(spec).mn[0];

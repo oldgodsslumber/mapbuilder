@@ -415,4 +415,236 @@
     const meta = GONDOLA.includes(s.kind) ? gondola() : s.kind === 'platform' ? platform() : stairs();
     return Object.assign(meta, { shelves, probes });
   }
+  // ---- racks (FURNITURE_GUIDE.md 6.12b): bay-modular merchandisers for filling a shop's walls to the
+  // last centimeter. A bay is any width in its kind's range, so a run of n bays fills a free length:
+  // the konbini's magazine wall along the front glass (sloped tiers, magazines leaning back, comics on
+  // the bottom tier), a manga rack (thick paperback volumes face-out on low sloped tiers, spine-out on
+  // the top), a newspaper rack (wire or panel frame, pitched shelves of folded papers behind a lip), a
+  // checkout candy rack (wire trays) and a slim filler shelf for gaps under 0.6 m. No real titles or
+  // marks: covers are the carton material's wordless print. Front toward -y.
+  const RACK_FRAME = { white: 0xecece8, black: 0x2a2a2c };
+  const COVER = [0xd8342c, 0x2a6ad0, 0xf0c020, 0x2a9a4a, 0xe87a20, 0x8a3ab0, 0xf4f0e8, 0x20a0c0, 0xc02060, 0x1e1e20, 0x7ac040, 0xf0a0b8];
+  const NEWS = [0xeeebe2, 0xe6e2d6, 0xf2f0e8, 0xe8e0c8];
+  const ONE_BAY = ['impulse', 'filler'];
+  const rackBays = (s) => (ONE_BAY.includes(s.kind) ? 1 : Math.max(1, Math.min(4, Math.floor(s.bays))));
+  // tiers: a sloped rack's treads by its height and depth; a news rack's pitched shelves; a tray rack's
+  // trays; a filler's shelves
+  const LEAN = 0.2, NEWS_PITCH = 0.3;
+  const rackTiers = (s) => {
+    const H = s.height, D = s.depth;
+    if (s.kind === 'magazine' || s.kind === 'manga') {
+      const mag = s.kind === 'magazine', zb = mag ? 0.42 * H : Math.max(0.22, 0.3 * H), zTop = H - 0.24;
+      return Math.max(2, Math.min(4, Math.round((zTop - zb) / (mag ? 0.2 : 0.19)) + 1, Math.floor((D - 0.02) / (mag ? 0.085 : 0.09))));
+    }
+    if (s.kind === 'news') return Math.max(2, Math.min(4, Math.floor((H - 0.1 - (D - 0.024) * Math.tan(NEWS_PITCH) - 0.25) / 0.25) + 1));
+    if (s.kind === 'impulse') return Math.max(3, Math.min(6, Math.round((H - 0.2) / 0.22)));
+    return Math.max(3, Math.round((H - 0.12) / 0.3));
+  };
+  const RACK_H = { magazine: [0.9, 1.2], manga: [0.9, 1.4], news: [1.0, 1.4], impulse: [1.2, 1.5], filler: [0.9, 1.5] };
+  F.family({
+    id: 'merch', name: 'Merchandising rack', kind: 'shelving',
+    budget: (s) => { const lv = rackBays(s) * rackTiers(s); return { l0: 2500 + 1600 * lv, l1: 300 + 140 * lv }; },
+    slots: {
+      kind: ['magazine', 'manga', 'news', 'impulse', 'filler'],
+      frame: ['white', 'black', 'wood', 'wire'],
+      goods: ['magazines', 'comics', 'papers', 'candy', 'sundries'],
+      header: ['none', 'sign'],
+    },
+    dims: {
+      bays: (s) => (ONE_BAY.includes(s.kind) ? [1, 1] : [1, 4.99]),
+      bayW: (s) => ({ magazine: [0.6, 1.2], manga: [0.6, 1.0], news: [0.35, 0.6], impulse: [0.45, 0.65], filler: [0.25, 0.6] })[s.kind],
+      height: (s) => RACK_H[s.kind],
+      depth: (s) => ({ magazine: [0.3, 0.4], manga: [0.35, 0.5], news: [0.33, 0.45], impulse: [0.3, 0.45], filler: [0.25, 0.4] })[s.kind],
+    },
+    rules(s) {
+      const out = [], def = (k) => s[k] !== undefined;
+      if (def('frame')) {
+        if (s.frame === 'wire' && !['news', 'impulse'].includes(s.kind)) out.push('wire frames are for news and candy racks');
+        if (s.kind === 'impulse' && !['wire', 'black'].includes(s.frame)) out.push('a candy rack is wire, bright or black');
+      }
+      if (def('goods')) {
+        const ok = { magazine: ['magazines', 'comics'], manga: ['comics'], news: ['papers'], impulse: ['candy', 'sundries'], filler: ['sundries', 'candy'] }[s.kind];
+        if (ok && !ok.includes(s.goods)) out.push(`a ${s.kind} rack holds ${ok.join(' or ')}`);
+      }
+      return out;
+    },
+    styles: {
+      konbini: { kind: ['magazine', 'manga', 'impulse', 'filler'], frame: ['white', 'wire'], header: ['none'] },
+      store: { kind: ['news', 'magazine', 'impulse', 'filler'], frame: ['wire', 'black', 'white'] },
+      bookstore: { kind: ['manga', 'magazine', 'filler'], frame: ['wood'], header: ['none', 'sign'] },
+    },
+    palette(s, r) {
+      return {
+        frame: s.frame === 'wood' ? STAIN[pick(['natural', 'honey', 'whiteoak', 'walnut'], r)] : s.frame === 'wire' ? F.CHROME : RACK_FRAME[s.frame],
+        header: pick([0xc82a2a, 0x2a5ab0, 0x2a8a4a, 0xf0f0ec, 0x1e1e20, 0xf0c020], r),
+        stock: Math.floor(r() * 1e9),
+      };
+    },
+    details(s) {
+      const rods = s.kind === 'impulse' || s.frame === 'wire', stair = s.kind === 'magazine' || s.kind === 'manga';
+      return [rods ? 'post' : 'end', stair && 'tread', stair && 'lip', s.kind === 'news' && 'shelf', s.kind === 'news' && 'lip', s.kind === 'impulse' && 'tray', s.kind === 'filler' && 'shelf', s.header === 'sign' && 'header', 'goods'];
+    },
+    build: (s, lod, m) => buildRack(s, lod, m),
+  });
+
+  function buildRack(s, lod, m) {
+    const hi = lod === 0, box = boxer(m, hi), R = F.rng(((s.colors.stock || 1) ^ 0x5bd1e995) >>> 0);
+    const st = stocker(m, hi, box, { seed: s.colors.stock });
+    const wood = s.frame === 'wood', rods = s.kind === 'impulse' || s.frame === 'wire';
+    const fMat = wood ? 'oak' : s.frame === 'wire' ? 'chrome' : 'powder', kF = lin(s.colors.frame);
+    const g = (dir) => (wood ? { grain: dir } : {});
+    const n = rackBays(s), bw = s.bayW, W = n * bw, x0 = -W / 2, x1 = W / 2, H = s.height, D = s.depth;
+    const bx = (i) => x0 + i * bw;
+    const shelves = [], probes = [];
+    const pe = 0.018, dv = 0.012, pr = 0.012; // (end panel, divider, rod)
+    // (L1: each part one plain box, twelve triangles)
+    const B = (name, mat, a0, a1, b0, b1, c0, c1, r, k, o) => (hi || Math.max(a1 - a0, b1 - b0, c1 - c0) > 120 * Math.min(a1 - a0, b1 - b0, c1 - c0) ? box(name, mat, a0, a1, b0, b1, c0, c1, r, k, o)
+      : m.as(name, mat, () => rbox(m, [(a0 + a1) / 2, (b0 + b1) / 2, (c0 + c1) / 2], [1, 0, 0], (a1 - a0) / 2, [0, 1, 0], (b1 - b0) / 2, [0, 0, 1], (c1 - c0) / 2, 0, k), { sharp: true }));
+    // each bay's clear span between its end panels, dividers or rod frames
+    const span = (i, E, M) => [i === 0 ? x0 + E : bx(i) + M / 2, i === n - 1 ? x1 - E : bx(i + 1) - M / 2];
+    // ---- frames: solid ends and dividers floor to top, or rod frames (a post at each corner, a rail
+    // at the floor and at the top between them)
+    function panelFrame() {
+      B('end.0', fMat, x0, x0 + pe, -D / 2, D / 2, 0, H, 0.003, kF, g([0, 0, 1]));
+      B('end.1', fMat, x1 - pe, x1, -D / 2, D / 2, 0, H, 0.003, kF, g([0, 0, 1]));
+      for (let i = 1; i < n; i++) B('end.div.' + i, fMat, bx(i) - dv / 2, bx(i) + dv / 2, -D / 2, D / 2, 0, H, 0.002, kF, g([0, 0, 1]));
+      probes.push({ name: 'height', x: x0 + pe / 2, y: -D / 2 + 0.03, range: RACK_H[s.kind] });
+    }
+    function rodFrame() {
+      for (let i = 0; i <= n; i++) {
+        const a = i === 0 ? x0 : i === n ? x1 - pr : bx(i) - pr / 2, b = a + pr;
+        B('post.' + i + '.f', fMat, a, b, -D / 2, -D / 2 + pr, 0, H, 0.002, kF);
+        B('post.' + i + '.b', fMat, a, b, D / 2 - pr, D / 2, 0, H, 0.002, kF);
+        B('post.rail.' + i + '.lo', fMat, a, b, -D / 2 + pr, D / 2 - pr, 0, 0.012, 0.002, kF);
+        B('post.rail.' + i + '.hi', fMat, a, b, -D / 2 + pr, D / 2 - pr, H - 0.012, H, 0.002, kF);
+      }
+      probes.push({ name: 'height', x: x0 + pr / 2, y: -D / 2 + pr / 2, range: RACK_H[s.kind] });
+    }
+    // ---- the sloped racks: per bay a stair of solid steps, a tread on each with a glass lip, the
+    // goods leaning back against the riser behind (or the back board on top)
+    function stairs() {
+      const mag = s.kind === 'magazine', nt = rackTiers(s), t = 0.018, bb = 0.02;
+      const zb = mag ? 0.42 * H : Math.max(0.22, 0.3 * H), zTop = H - 0.24, rise = (zTop - zb) / (nt - 1), td = (D - bb) / nt;
+      const zt = (j) => zb + j * rise, y0 = (j) => -D / 2 + j * td, y1 = (j) => (j === nt - 1 ? D / 2 - bb : y0(j + 1));
+      const a = LEAN, up = [0, Math.sin(a), Math.cos(a)], tk = [0, Math.cos(a), -Math.sin(a)];
+      for (let i = 0; i < n; i++) {
+        const [A0, A1] = span(i, pe, dv);
+        for (let j = 0; j < nt; j++) {
+          if (hi) {
+            B('step.' + i + '.' + j, fMat, A0, A1, y0(j), D / 2, j ? zt(j - 1) - t : 0, zt(j) - t, 0.002, kF, g([1, 0, 0]));
+            B('tread.' + i + '.' + j, fMat, A0, A1, y0(j), y1(j), zt(j) - t, zt(j), 0.003, kF, g([1, 0, 0]));
+            B('lip.' + i + '.' + j, 'glass', A0, A1, y0(j), y0(j) + 0.008, zt(j), zt(j) + 0.05, 0, lin(0xd8e8e8), { as: { sharp: true } });
+          } else B('step.' + i + '.' + j, fMat, A0, A1, y0(j), j === nt - 1 ? D / 2 - bb : D / 2, j ? zt(j - 1) : 0, zt(j), 0, kF);
+          shelves.push({ rect: [A0 + 0.02, y0(j) + 0.02, A1 - 0.02, y1(j) - 0.02], z: zt(j) });
+          const nm = 'goods.' + i + '.' + j, R = F.rng(((s.colors.stock || 1) ^ (i * 7919 + j * 131 + 17)) >>> 0);
+          // (a manga rack's top tread: volumes standing spine-out against the back board)
+          if (!mag && j === nt - 1) { st.stock(nm, A0 + 0.006, A1 - 0.006, y0(j) + 0.012, y1(j), zt(j), H - zt(j) - 0.006, -1, 'books'); continue; }
+          const comics = !mag || (s.goods === 'comics' && j === 0);
+          // a leaning item: its back-bottom edge on the tread, its back-top edge just off the riser
+          const wm = comics ? 0.128 : R() < 0.5 ? 0.21 : 0.182, room = j === nt - 1 ? (H - zt(j) - 0.004) / Math.cos(a) : 1;
+          const hm = Math.min(room, comics ? 0.182 : Math.min(0.28, rise + 0.06)), thMax = comics ? 0.04 : 0.007;
+          const thAt = (q) => (comics ? 0.018 + 0.022 * ((q * 2654435761) % 997) / 997 : 0.005 + 0.002 * (q % 2));
+          // (the front of the leaning foot kept behind the lip: a shorter item where the tread is shallow)
+          const hFit = Math.min(hm, (y1(j) - y0(j) - 0.0095 - thMax * Math.cos(a)) / Math.sin(a));
+          const gap = comics ? 0.006 : 0.01, cnt = Math.max(1, Math.floor((A1 - A0 - 0.016 + gap) / (wm + gap))), xs = A0 + (A1 - A0 - cnt * wm - (cnt - 1) * gap) / 2;
+          const topZ = zt(j) + thMax * Math.sin(a) + hFit * Math.cos(a), yBack = y1(j) - 0.0005;
+          if (!hi) { B(nm, 'carton', xs, xs + cnt * wm + (cnt - 1) * gap, yBack - thMax * Math.cos(a) - hFit * Math.sin(a), yBack, zt(j), topZ - 0.002, 0, lin(pick(COVER, R)), { as: { sharp: true } }); continue; }
+          for (let q = 0; q < cnt; q++) {
+            const th = thAt(q + j * 31 + i * 7), x = xs + q * (wm + gap);
+            // (the back-bottom edge at the tread: the front-bottom edge th sin a over it)
+            const bBack = [x + wm / 2, yBack - th * Math.cos(a) - hFit * Math.sin(a) + th * Math.cos(a), zt(j)];
+            const c = add(add(bBack, scl(up, hFit / 2)), scl(tk, -th / 2));
+            m.as(nm, 'carton', () => {
+              rbox(m, c, [1, 0, 0], wm / 2, tk, th / 2, up, hFit / 2, 0, lin(pick(COVER, R)));
+              // (the masthead: a pale, dark or red band 1.6 mm proud of the cover, where a title goes)
+              const bh = comics ? 0.022 : 0.032, bc = add(add(c, scl(tk, -th / 2 - 0.0008)), scl(up, hFit / 2 - bh / 2 - 0.012));
+              rbox(m, bc, [1, 0, 0], wm / 2 - 0.01, tk, 0.0008, up, bh / 2, 0, lin(pick([0xf4f2ea, 0x1e1e20, 0xd02a2a, 0xf0d020], R)));
+            }, { joint: true, sharp: true });
+          }
+        }
+        B('back.' + i, fMat, A0, A1, D / 2 - bb, D / 2, zt(nt - 1) - t, H, 0.002, kF);
+      }
+    }
+    // ---- the news rack: shelves pitched toward the front, a lip at each front edge, folded papers
+    // in piles on them; wire side rails carry the shelves in a rod frame
+    function news() {
+      const nt = rackTiers(s), b = NEWS_PITCH, yf = -D / 2 + (rods ? pr : 0), yb = D / 2 - (rods ? pr : 0.012);
+      const Ls = (yb - yf) / Math.cos(b), rise = Ls * Math.sin(b), zLo = 0.25, sp = nt > 1 ? (H - 0.1 - rise - zLo) / (nt - 1) : 0;
+      const sv = [0, Math.cos(b), Math.sin(b)], nv = [0, -Math.sin(b), Math.cos(b)], pt = 0.004;
+      if (!rods) for (let i = 0; i < n; i++) { const [a0, a1] = span(i, pe, dv); B('back.' + i, fMat, a0, a1, D / 2 - 0.012, D / 2, zLo, H, 0.002, kF); }
+      for (let j = 0; j < nt; j++) {
+        const zf = zLo + j * sp, P0 = [0, yf, zf];
+        const at = (x, sAl, nOff) => add(add([x, P0[1], P0[2]], scl(sv, sAl)), scl(nv, nOff));
+        // (rails under the shelf's ends, in each rod frame)
+        if (rods) for (let i = 0; i <= n; i++) {
+          const a = i === 0 ? x0 : i === n ? x1 - pr : bx(i) - pr / 2;
+          m.as('post.rail.s' + j + '.' + i, fMat, () => rbox(m, at(a + pr / 2, Ls / 2, -0.005), [1, 0, 0], pr / 2, sv, Ls / 2, nv, 0.005, hi ? 0.002 : 0, kF), { joint: true });
+        }
+        for (let i = 0; i < n; i++) {
+          const [a0, a1] = rods ? span(i, pr, pr) : span(i, pe, dv), xm = (a0 + a1) / 2, hw = (a1 - a0) / 2;
+          m.as('shelf.' + i + '.' + j, fMat, () => rbox(m, at(xm, Ls / 2, rods ? pt / 2 : -pt / 2), [1, 0, 0], hw, sv, Ls / 2, nv, pt / 2, 0, kF), { sharp: true, joint: true });
+          const base = rods ? pt : 0;
+          if (hi) m.as('lip.' + i + '.' + j, fMat, () => rbox(m, at(xm, 0.003, base + 0.02), [1, 0, 0], hw, sv, 0.003, nv, 0.02, 0, kF), { sharp: true, joint: true });
+          // piles of folded papers, one or two across the bay
+          const np = Math.max(1, Math.floor((2 * hw - 0.02) / 0.31)), pw = Math.min(0.3, (2 * hw - 0.02 - (np - 1) * 0.012) / np), pl = Math.min(0.29, Ls - 0.02);
+          const hp = Math.max(0.015, Math.min(0.07, sp * Math.cos(b) - 0.05)), kp = lin(pick(NEWS, R));
+          // (L0: each pile a few bundles, each a little smaller and askew, the top paper's masthead a
+          // dark band along its folded top edge; L1: one block a bay)
+          if (!hi) m.as('goods.' + i + '.' + j, 'carton', () => rbox(m, at(xm, 0.007 + pl / 2, base + hp / 2), [1, 0, 0], hw - 0.01, sv, pl / 2, nv, hp / 2, 0, kp), { sharp: true, joint: true });
+          else for (let q = 0; q < np; q++) {
+            const xc = xm + (q - (np - 1) / 2) * (pw + 0.012), hq = hp * (0.6 + 0.4 * R()), nb = 3 + Math.floor(R() * 2), hb = hq / nb;
+            m.as('goods.' + i + '.' + j, 'carton', () => {
+              for (let u = 0; u < nb; u++) {
+                const ins = u * 0.004, dx = (R() - 0.5) * 0.006;
+                rbox(m, at(xc + dx, 0.007 + pl / 2, base + hb * (u + 0.5)), [1, 0, 0], pw / 2 - ins, sv, pl / 2 - ins, nv, hb / 2, 0, kp);
+              }
+              const ins = (nb - 1) * 0.004;
+              rbox(m, at(xc, 0.007 + pl - ins - 0.045, base + hq + 0.0008), [1, 0, 0], pw / 2 - ins - 0.012, sv, 0.03, nv, 0.0008, 0, lin(0x1e1e20));
+              rbox(m, at(xc - pw / 6, 0.007 + pl / 2 - 0.02, base + hq + 0.0008), [1, 0, 0], pw / 4, sv, 0.05, nv, 0.0008, 0, lin(0x8a8a86));
+            }, { sharp: true, joint: true });
+          }
+          shelves.push({ rect: [a0, yf, a1, yb], z: zf + base });
+        }
+      }
+    }
+    // ---- the candy rack: wire trays on four posts, a lip front and back, goods in each
+    function trays() {
+      const nt = rackTiers(s), z0 = 0.15, pitch = (H - 0.2 - z0) / (nt - 1), a0 = x0 + pr, a1 = x1 - pr;
+      for (let j = 0; j < nt; j++) {
+        const z = z0 + j * pitch;
+        B('tray.' + j, fMat, a0, a1, -D / 2, D / 2, z - 0.004, z, 0, kF, { as: { sharp: true } });
+        B('tray.lip.f' + j, fMat, a0, a1, -D / 2, -D / 2 + 0.006, z, z + 0.045, 0, kF, { as: { sharp: true } });
+        B('tray.lip.b' + j, fMat, a0, a1, D / 2 - 0.006, D / 2, z, z + 0.045, 0, kF, { as: { sharp: true } });
+        for (const [a, b] of [[x0, x0 + pr], [x1 - pr, x1]]) B('tray.rail.' + j, fMat, a, b, -D / 2 + pr, D / 2 - pr, z - 0.012, z, 0.002, kF);
+        st.stock('goods.' + j, a0 + 0.004, a1 - 0.004, -D / 2 + 0.008, D / 2 - 0.008, z, Math.min(0.14, (j < nt - 1 ? pitch : H - z) - 0.03), -1, 'sundries');
+        shelves.push({ rect: [a0 + 0.02, -D / 2 + 0.02, a1 - 0.02, D / 2 - 0.02], z });
+      }
+    }
+    // ---- the filler: a slim wall shelf, a plinth, shelves between its ends, a back panel
+    function filler() {
+      const ns = rackTiers(s), zb = 0.1, pitch = (H - zb) / ns, a0 = x0 + pe, a1 = x1 - pe;
+      B('back', fMat, a0, a1, D / 2 - 0.012, D / 2, 0, H, 0, kF, Object.assign({ as: { sharp: true } }, g([0, 0, 1])));
+      B('kick', fMat, a0, a1, -D / 2, -D / 2 + 0.018, 0, zb - 0.018, 0.002, kF);
+      for (let k = 0; k < ns; k++) {
+        const z = zb + k * pitch, dk = k > ns / 2 ? D - 0.06 : D - 0.02;
+        B('shelf.' + k, fMat, a0, a1, D / 2 - 0.012 - dk, D / 2 - 0.012, z - 0.018, z, 0.002, kF, g([1, 0, 0]));
+        st.stock('goods.' + k, a0 + 0.006, a1 - 0.006, D / 2 - 0.012 - dk, D / 2 - 0.012, z, pitch - 0.05, -1, s.goods === 'candy' ? 'snacks' : 'sundries');
+        shelves.push({ rect: [a0 + 0.02, D / 2 - dk, a1 - 0.02, D / 2 - 0.03], z });
+      }
+    }
+    if (rods) rodFrame(); else panelFrame();
+    if (s.kind === 'magazine' || s.kind === 'manga') stairs();
+    else if (s.kind === 'news') news();
+    else if (s.kind === 'impulse') trays();
+    else filler();
+    // a header sign over the back (wordless: a colored panel with a pale band where the words go)
+    if (s.header === 'sign') {
+      B('header', 'gloss', x0, x1, D / 2 - 0.016, D / 2, H, H + 0.16, 0.003, lin(s.colors.header));
+      if (hi) B('header.band', 'paper', x0 + 0.06, x1 - 0.06, D / 2 - 0.02, D / 2 - 0.016, H + 0.05, H + 0.11, 0, lin(0xf4f2ea), { as: { sharp: true } });
+    }
+    probes.push({ name: 'bay width', size: 'bayW', value: bw, range: { magazine: [0.6, 1.2], manga: [0.6, 1.0], news: [0.35, 0.6], impulse: [0.45, 0.65], filler: [0.25, 0.6] }[s.kind] });
+    return { shelves, probes, clearance: { front: 0.9, back: 0, side: 0 } };
+  }
+  F.rackTiers = rackTiers;
+
 })();

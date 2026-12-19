@@ -561,6 +561,31 @@ As built (js/furnish-shelving.js, id `shelving`), the first family from section 
 - **Budget** is a function of the stocked levels: 2,500 + 2,000 a level at L0, 300 + 60 at L1.
 - **New materials:** `pegboard` (25.4 mm hole grid), `slatwall` (76.2 mm slots), `carton`, `foil`.
 
+### 6.12b Merchandising racks
+
+As built (js/furnish-shelving.js, id `merch`): the bay-modular racks that fill a shop's walls to the
+last centimeter (INTERIORS_GUIDE.md 4, "Filling the sales floor").
+
+- **Slots:** kind (magazine, manga, news, impulse, filler), frame (white, black, wood, wire), goods
+  (magazines, comics, papers, candy, sundries), header (none, sign). Dims: bays 1–4 (one for impulse
+  and filler) and **bayW**, a continuous bay width per kind (magazine 0.6–1.2, manga 0.6–1.0, news
+  0.35–0.6, impulse 0.45–0.65, filler 0.25–0.6), so n bays fill any run: the recipes' `I.fitBays`
+  picks the fewest bays and widens them to the length.
+- **Rules:** wire only on news and candy racks; a candy rack is wire or black; each kind its goods
+  (magazine: magazines, or comics on its bottom tier; manga: comics; news: papers; impulse: candy or
+  sundries; filler: sundries or candy).
+- **Magazine and manga racks:** per bay a stair of solid steps, a tread and a glass lip on each, a
+  back board on top; magazines (A4 and B5) and thick comic volumes (B6, 18–40 mm) lean back 0.2 rad,
+  resting on their back-bottom edge, the back-top edge 0.5 mm off the riser. A manga rack's top tread
+  holds volumes spine-out. Each cover carries a wordless masthead band (no titles, no marks).
+- **News rack:** shelves pitched 0.3 rad toward the front with a lip, piles of folded papers in
+  bundles (a dark masthead band on the top paper); a rod frame (posts, floor and top rails, a rail
+  under each shelf end) or solid ends with a back panel.
+- **Impulse (checkout candy) rack:** four posts, wire trays with front and back lips, small boxes.
+- **Filler:** a slim wall shelf (plinth, back panel, shelves) for gaps under 0.6 m.
+- **L1:** each part one plain box (the steps carry their treads; no lips or bands; one block of
+  goods a tier per bay).
+
 ### 6.13 Refrigerated cases
 
 As built (js/furnish-coolers.js, id `cooler`), family 3 from section 14.1:
@@ -1710,6 +1735,7 @@ spec.
 | Wall hood | 1.20–3.00 wide, 0.90–1.20 deep, 0.50–0.65 tall, bottom edge 2.00 up |
 | Back bar | counter 0.90–0.95; height: mirror, lit, cabinet 2.1–2.4; stepped 1.6–1.9; carved 2.4–3.2; taps 2.0–2.3; depth 0.5–0.6 (upper 0.28) |
 | Display cases (w × d × h) | sample 0.90–1.80 × 0.40–0.60 × 1.30–1.50; jewelry showcase 1.20–1.80 × 0.50–0.56 × 0.95–1.05; curio tower 0.45–0.90 × 0.40–0.50 × 1.60–2.00; wall case 0.90–2.00 × 0.35–0.50 × 1.80–2.10; plinth 0.30–0.60 square × 0.80–1.10 |
+| Merchandising racks (w a bay × d × h) | magazine 0.6–1.2 × 0.3–0.4 × 0.9–1.2; manga 0.6–1.0 × 0.35–0.5 × 0.9–1.4; news 0.35–0.6 × 0.33–0.45 × 1.0–1.4 (shelves pitched about 17°); checkout candy 0.45–0.65 × 0.3–0.45 × 1.2–1.5; filler 0.25–0.6 × 0.25–0.4 × 0.9–1.5 |
 | Industrial shelving (w × d × h) | wire 0.61–1.83 × 0.36–0.61 × 1.37–2.13; mobile 0.61–1.52 × 0.46–0.61 × 1.40–1.90; boltless 0.91–1.83 × 0.46–0.61 × 1.52–2.13; dunnage 0.91–1.52 × 0.46–0.61 × 0.20–0.30 |
 | Back stock (w × d × h) | case stack 0.4–1.2 × 0.3–0.8 × 0.3–1.6; pallet 1.10–1.22 × 1.00–1.10, deck 0.14; crate 0.33 × 0.33–0.46 × 0.27–0.28; folding tote 0.53 × 0.36 × 0.30; roll cage 0.65–0.85 × 0.60–0.80 × 1.60–1.80; hand truck 0.45–0.55 × 0.45–0.55 × 1.15–1.30; trash can 0.50–0.60 round × 0.75–0.85; mop bucket 0.40–0.45 × 0.60–0.65 × 0.90–1.00 |
 | Restroom (m) | toilet seat 0.38–0.48, tank top 0.74–0.80, flush valve to 1.0–1.1, footprint 0.36–0.50 × 0.68–0.76; urinal rim 0.43–0.61, 0.36–0.46 × 0.30–0.36; lavatory rim 0.78–0.86 (vanity 0.6–2.4 × 0.53–0.6); mirror bottom 0.97, top 1.8–2.0; grab bar 0.84–0.91, paper holder 0.65; stall 0.86–1.52 × 1.45–1.6, panels 0.3 off the floor, top 1.75–1.85; changer 0.86–0.9 wide, 0.8–1.4 up; mop sink 0.6–0.9 square × 0.25–0.3 |
