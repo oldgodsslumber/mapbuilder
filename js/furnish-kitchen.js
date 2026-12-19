@@ -34,6 +34,7 @@
     pass: { w: [0.9, 2.4], d: [0.3, 0.45], h: [1.9, 2.15] },
     dishtable: { w: [0.6, 2.4], d: [0.7, 0.76], h: [1.0, 2.05] },
     overshelf: { w: [0.6, 2.4], d: [0.3, 0.46], h: [0.25, 0.7] },
+    rackdolly: { w: [0.53, 0.56], d: [0.53, 0.56], h: [0.45, 1.45] },
   };
   // (the dish tables and the overshelf narrow their ranges by their slot)
   const SUB = { dishtable: { soiled: { w: [1.4, 2.4], h: [1.9, 2.05] }, clean: { w: [0.6, 2.1], h: [1.0, 1.1] } }, overshelf: { single: { h: [0.25, 0.32] }, double: { h: [0.6, 0.7] } } };
@@ -45,8 +46,8 @@
   F.family({
     id: 'kitchen', name: 'Kitchen kit', kind: 'equipment',
     budget: (s) => ({
-      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 6000, prepfridge: 9000, dishmachine: 5000, walkin: 3000, icemaker: 6000, mixer: 8000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 3000, charbroiler: 9000, pass: 4000, dishtable: 7000, overshelf: 8000 }[s.kind],
-      l1: { worktable: 500, sink3: 800, handsink: 400, range: 1200, reachin: 800, prepfridge: 700, dishmachine: 400, walkin: 300, icemaker: 400, mixer: 600, stockpot: 600, convection: 900, panrack: 900, wok: 900, bins: 300, charbroiler: 800, pass: 600, dishtable: 900, overshelf: 900 }[s.kind],
+      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 6000, prepfridge: 9000, dishmachine: 5000, walkin: 3000, icemaker: 6000, mixer: 8000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 3000, charbroiler: 9000, pass: 4000, dishtable: 7000, overshelf: 8000, rackdolly: 9000 }[s.kind],
+      l1: { worktable: 500, sink3: 800, handsink: 400, range: 1200, reachin: 800, prepfridge: 700, dishmachine: 400, walkin: 300, icemaker: 400, mixer: 600, stockpot: 600, convection: 900, panrack: 900, wok: 900, bins: 300, charbroiler: 800, pass: 600, dishtable: 900, overshelf: 900, rackdolly: 400 }[s.kind],
     }),
     slots: { kind: Object.keys(KK), splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'], base: ['stand', 'chef-base', 'floor'], side: ['soiled', 'clean'], flow: ['ltr', 'rtl'], shelves: ['single', 'double'] },
     dims: { w: (s) => rangeOf(s, 'w'), d: (s) => rangeOf(s, 'd'), h: (s) => rangeOf(s, 'h') },
@@ -62,13 +63,13 @@
       return out;
     },
     styles: {
-      diner: { kind: ['worktable', 'sink3', 'handsink', 'range', 'reachin', 'prepfridge', 'dishmachine', 'walkin', 'icemaker', 'convection', 'panrack', 'charbroiler', 'pass', 'dishtable', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
-      cafe: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'prepfridge', 'dishmachine', 'icemaker', 'convection', 'pass', 'dishtable', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
+      diner: { kind: ['worktable', 'sink3', 'handsink', 'range', 'reachin', 'prepfridge', 'dishmachine', 'walkin', 'icemaker', 'convection', 'panrack', 'charbroiler', 'pass', 'dishtable', 'overshelf', 'rackdolly'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
+      cafe: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'prepfridge', 'dishmachine', 'icemaker', 'convection', 'pass', 'dishtable', 'overshelf', 'rackdolly'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
       konbini: { kind: ['handsink', 'reachin', 'walkin', 'worktable'], splash: ['none', 'splash'], doors: ['full'], lid: ['closed'] },
       bakery: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'mixer', 'panrack', 'bins', 'convection', 'walkin', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed'] },
       noodle: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'stockpot', 'icemaker', 'prepfridge', 'walkin', 'pass', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
       takeout: { kind: ['worktable', 'sink3', 'handsink', 'reachin', 'wok', 'stockpot', 'icemaker', 'prepfridge', 'bins', 'pass', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'] },
-      bar: { kind: ['handsink', 'sink3', 'icemaker', 'reachin', 'worktable', 'dishmachine', 'walkin', 'charbroiler', 'pass', 'dishtable', 'overshelf'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed'] },
+      bar: { kind: ['handsink', 'sink3', 'icemaker', 'reachin', 'worktable', 'dishmachine', 'walkin', 'charbroiler', 'pass', 'dishtable', 'overshelf', 'rackdolly'], splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed'] },
     },
     // (a slot only one kind has, set to its real option, means that kind: the checker forces one
     // slot at a time)
@@ -98,6 +99,7 @@
         pass: ['shelf', 'trim', 'liner', 'bracket', 'lamp', 'lamp.element', 'lamp.hanger', 'rail', 'rail.ticket'],
         dishtable: ['top', 'rim', 'splash', 'leg', 'foot', 'shelf', s.side === 'soiled' && 'bowl', s.side === 'soiled' && 'rinse', s.side === 'soiled' && 'rinse.spring', s.side === 'soiled' && 'rinse.head', s.side === 'soiled' && 'rack'],
         overshelf: ['standard', 'shelf', 'bracket', 'lip', 'stuff'],
+        rackdolly: ['frame', 'caster', 'rack', 'rack.top'],
       })[s.kind];
     },
     build: (s, lod, m) => buildKitchen(s, lod, m),
@@ -300,6 +302,51 @@
         box('motor', 'stainless', x0 + 0.08, x1 - 0.08, yf + 0.15, yb - 0.05, zh, H, N(0.004, 0), kSd);
         probes.push({ name: 'height', size: 'h', value: H, range: [1.5, 1.7] });
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0.6 } };
+        break;
+      }
+      case 'rackdolly': {
+        // a dish-rack dolly: a low square frame on four casters, a stack of 500 mm dish racks on it
+        // (open grids, a rib across each), the top one holding clean glasses mouth down or plates
+        // standing in its pegs
+        const zF = 0.13, kF = lin(0x3a3c40), kRk = lin(pick([0x5a6066, 0x2a4a7a, 0x8a8e92, 0x3a5a8a], R));
+        for (const [x, y, i] of corners(x0 + 0.05, x1 - 0.05, yf + 0.05, yb - 0.05)) {
+          lathe('caster.' + i, 'rubber', [x, y, 0], [0, 0, 1], [[0, 0.03], [0.012, 0.036], [0.05, 0.036], [0.062, 0.03]], N(12, 6), kDark);
+          box('caster.' + i + '.fork', 'chrome', x - 0.024, x + 0.024, y - 0.022, y + 0.022, 0.06, zF - 0.03 + 0.002, N(0.003, 0), kS);
+        }
+        // the frame: four rails round the edge, raised corners that hold the stack
+        const ft = 0.04;
+        box('frame.0', 'plastic', x0, x1, yf, yf + ft, zF - 0.03, zF, N(0.004, 0), kF);
+        box('frame.1', 'plastic', x0, x1, yb - ft, yb, zF - 0.03, zF, N(0.004, 0), kF);
+        box('frame.2', 'plastic', x0, x0 + ft, yf + ft, yb - ft, zF - 0.03, zF, N(0.004, 0), kF);
+        box('frame.3', 'plastic', x1 - ft, x1, yf + ft, yb - ft, zF - 0.03, zF, N(0.004, 0), kF);
+        // the racks, 0.1 high each, as many as leave 0.12-0.22 m over the top one for what it holds
+        const rw = Math.min(0.5, W - 0.02), rd = Math.min(0.5, D - 0.02), rh = 0.1;
+        const n = Math.max(1, Math.floor((H - zF - 0.12) / rh + 1e-6));
+        for (let i = 0; i < n; i++) {
+          const z = zF + i * rh, top = i === n - 1, nm = top ? 'rack.top' : 'rack.' + i;
+          T.openBox(nm, 'plastic', -rw / 2, rw / 2, -rd / 2, rd / 2, z, z + rh, kRk, { t: 0.006, floorT: 0.008, over: true, sideDrop: 0.002 });
+          if (hi) box(nm + '.rib', 'plastic', -0.002, 0.002, -rd / 2 + 0.006, rd / 2 - 0.006, z + 0.008, z + rh - 0.02, 0, kRk, SHARP);
+        }
+        // what the top rack holds, up to H: plates on edge when there is room for them, else glasses
+        // mouth down; at L1 one block
+        const zT = zF + (n - 1) * rh + 0.008, room = H - zT;
+        if (!hi) box('rack.top.load', 'glass', -rw / 2 + 0.01, rw / 2 - 0.01, -rd / 2 + 0.01, rd / 2 - 0.01, zF + n * rh, H, 0, lin(0xdce8ea), SHARP);
+        else if (room >= 0.2) {
+          // plates on edge in two rows, a gap every 57 mm
+          const pr = room / 2;
+          for (const px of [-rw / 4, rw / 4]) for (let j = 0; j < 8; j++) {
+            const py = -rd / 2 + 0.05 + j * ((rd - 0.1) / 7);
+            lathe('rack.top.plate', 'china', [px, py - 0.006, zT + pr * Math.cos(Math.PI / 18) - 0.001], [0, 1, 0], [[0, pr * 0.6], [0.012, pr]], 18, kWhite, { as: { solid: false } });
+          }
+        } else {
+          // glasses mouth down on a 120 mm grid, clear of the rib
+          for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+            const gx = -rw / 2 + 0.006 + (i + 0.5) * ((rw - 0.012) / 4) + (i < 2 ? -0.004 : 0.004), gy = -rd / 2 + 0.006 + (j + 0.5) * ((rd - 0.012) / 4);
+            lathe('rack.top.glass', 'glass', [gx, gy, zT], [0, 0, 1], [[0, 0.034], [room * 0.9, 0.029], [room, 0.027]], 10, lin(0xdce8ea), { as: { solid: false } });
+          }
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: KK.rackdolly.h });
+        meta = { mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 } };
         break;
       }
       default: {
@@ -645,9 +692,10 @@
         box('rail', 'aluminum', cx0 + 0.02, cx1 - 0.02, ry, yk - fl, zh + 0.004, H - 0.004, N(0.004, 0), lin(0xc4c8cc));
         const nt = 2 + Math.floor(R() * 5), tk = { as: { sharp: true, solid: false } };
         if (hi) box('rail.slot', 'iron', cx0 + 0.03, cx1 - 0.03, ry - 0.002, ry, zh + 0.018, zh + 0.03, 0, kDark, tk);
+        // (every other ticket a hair further out and lower: neighbors that overlap never share a plane)
         if (hi) for (let i = 0; i < nt; i++) {
           const x = cx0 + 0.08 + ((cx1 - cx0 - 0.24) * (i + R() * 0.4)) / nt;
-          box('rail.ticket.' + i, 'paper', x, x + 0.075, ry - 0.0035, ry - 0.0025, zh - 0.11 - R() * 0.04, zh + 0.03, 0, lin(0xf4f0e4), tk);
+          box('rail.ticket.' + i, 'paper', x, x + 0.075, ry - 0.0035 - (i % 2) * 0.0008, ry - 0.0025 - (i % 2) * 0.0008, zh - 0.11 - R() * 0.04, zh + 0.03 - (i % 2) * 0.003, 0, lin(0xf4f0e4), tk);
         }
         // plates up under the lamp, sometimes
         if (hi) for (const px of [-W / 4, W / 4]) {
