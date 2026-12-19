@@ -2477,24 +2477,31 @@
   // I.planLights(plan): each light fixture's own (family light, meta.lights) and one under each
   // ceiling piece, in three's axes (the room's frame: x, up, -y): {at, warm, color, power, range,
   // spot?, zone}. Lights a metre apart are merged (their power summed): a row of candles, a festoon.
-  I.planLights = (plan) => {
+  // spot: {dir, angle, spill?}, a light that points (a can, a track head; a shaded pendant and a
+  // ceiling panel down, spill the share they send outside the cone). opt.cap: the most lights (the
+  // shader's lamps take up to 64: I.roomLights).
+  // (the fixtures that throw their light down: a shaded pendant, a panel or a strip on the ceiling)
+  const DOWN_FORMS = { pendant: /^(dome|cone|bell|tin|drum|rattan)$/ }, DOWN_KINDS = { troffer: [1.4, 0.02], batten: [1.35, 0.12], linear: [1.3, 0.12], fan: [1.2, 0.1] };
+  I.planLights = (plan, opt = {}) => {
     const raw = [];
     const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
     for (const p of plan.pieces) {
-      if (p.family === 'ceiling') { raw.push({ at: [p.x, p.z0 - 0.05, -p.y], warm: true, color: 0xffe6c0, power: 4, range: 6, zone: p.zone || 0 }); continue; }
+      if (p.family === 'ceiling') { raw.push({ at: [p.x, p.z0 - 0.05, -p.y], warm: true, color: 0xffe6c0, power: 4, range: 6, zone: p.zone || 0, spot: { dir: [0, -1, 0], angle: 1.35, spill: 0.05, pen: 0.5 } }); continue; }
       const fl = p.family === 'light' && footprint(p.spec).lights;
       if (!fl) continue;
       for (const l of fl) {
         const q = toRoom(l.p, p.x, p.y, p.a), c = rgb(l.color);
         const o = { at: [q[0], p.z + l.p[2], -q[1]], warm: c[2] < 0.85 * c[0], color: l.color, power: l.power, range: l.range, zone: p.zone || 0 };
-        if (l.spot) { const d = l.spot.dir, ca = Math.cos(p.a), sa = Math.sin(p.a); o.spot = { dir: [ca * d[0] - sa * d[1], d[2], -(sa * d[0] + ca * d[1])], angle: l.spot.angle }; }
+        if (l.spot) { const d = l.spot.dir, ca = Math.cos(p.a), sa = Math.sin(p.a); o.spot = { dir: [ca * d[0] - sa * d[1], d[2], -(sa * d[0] + ca * d[1])], angle: l.spot.angle, pen: 0.15 }; }
+        else if (DOWN_KINDS[p.spec.kind]) o.spot = { dir: [0, -1, 0], angle: DOWN_KINDS[p.spec.kind][0], spill: DOWN_KINDS[p.spec.kind][1], pen: 0.5 };
+        else if (DOWN_FORMS[p.spec.kind] && DOWN_FORMS[p.spec.kind].test(p.spec.form)) o.spot = { dir: [0, -1, 0], angle: 0.55, spill: 0.08, pen: 0.3 };
         raw.push(o);
       }
     }
     raw.sort((a, b) => b.power - a.power);
     // (merged a metre apart; wider, half a metre at a time, while the room has more than its cap: an
     // engine pays for every light, a room needs no more than a light every few metres)
-    const cap = Math.max(12, Math.min(32, Math.ceil((plan.room.W * plan.room.D) / 6)));
+    const cap = opt.cap || Math.max(12, Math.min(32, Math.ceil((plan.room.W * plan.room.D) / 6)));
     const merge = (rad) => {
       const out = [];
       for (const l of raw) {
@@ -2505,7 +2512,8 @@
         c.at = c.at.map((v, k) => (v * c.power + l.at[k] * l.power) / t);
         // (its reach still covers the light it took in)
         c.power = t; c.range = +Math.max(c.range, l.range + dd).toFixed(2); c.n++;
-        delete c.spot;
+        // (two lamps pointing the same way still do; else the pair lights all round)
+        if (!(c.spot && l.spot && c.spot.dir[0] * l.spot.dir[0] + c.spot.dir[1] * l.spot.dir[1] + c.spot.dir[2] * l.spot.dir[2] > 0.95)) delete c.spot;
       }
       return out;
     };
@@ -2681,7 +2689,7 @@
       for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
         const x = x0 + ((x1 - x0) * (i + 0.5)) / nx, y = y0 + ((y1 - y0) * (j + 0.5)) / ny, hw = Math.min(0.6, (x1 - x0) / 2 - 0.2);
         quadH(parts, 'panel', x - hw, y - 0.15, x + hw, y + 0.15, H - 0.01, true);
-        lights.push({ at: [x, H - 0.3, -y], warm: false, color: 0xfffaf0, power: 5, range: 7, zone });
+        lights.push({ at: [x, H - 0.3, -y], warm: false, color: 0xfffaf0, power: 5, range: 7, zone, panel: true });
       }
     };
     const rms = plan.rooms && plan.rooms.length ? plan.rooms : [{ rect: [0, 0, W, D] }];
@@ -2689,11 +2697,48 @@
       const f = rms[0].rect;
       for (let x = 1.25; x < f[2]; x += 2.5) for (let y = 1.5; y < f[3]; y += 2.5) {
         quadH(parts, 'panel', x - 0.6, y - 0.15, x + 0.6, y + 0.15, H - 0.01, true);
-        lights.push({ at: [x, H - 0.3, -y], warm: false, color: 0xfffaf0, power: 5, range: 7, zone: 0 });
+        lights.push({ at: [x, H - 0.3, -y], warm: false, color: 0xfffaf0, power: 5, range: 7, zone: 0, panel: true });
       }
     }
     rms.forEach((rm, i) => { if (i && rm.kind !== 'chase' && !lit(i)) panelsIn(i, ...rm.rect); }); // (a chase: closed, dark)
     return { parts, doors, lights };
+  };
+  // I.roomLights(plan, shellLights): the room's lamps for the shader (js/furnish.js F.setRoomLights):
+  // every fixture's own, up to F.ROOM_LIGHTS, and the shell's ceiling panels where a room has none;
+  // each with its room's box (the room frame's x, z) to light only that room.
+  // (each trade's lamps: gain on their power, the fill off its surfaces (bounce; wall, a floor under
+  // what the walls get), spill the share of their spill kept, up the share a bare lamp (a lantern, a
+  // globe, a festoon) sends above it: a bar dim, its ceiling dark and the screens the brightest
+  // thing; a diner bright and warm; a konbini brightest). tint: [color, share] the lamps' color
+  // drawn toward, whatever the look's lamps: a konbini's cool fluorescent white)
+  I.LIGHT_LEVELS = {
+    bar: { gain: 0.8, bounce: 0.04, wall: 3.5, spill: 0.35, up: 0.1 }, diner: { gain: 1.1, bounce: 0.2, wall: 0.1, spill: 1, up: 1 },
+    konbini: { gain: 1.25, bounce: 0.2, wall: 0.1, spill: 1, up: 1, tint: [0xeef4ff, 0.85] }, cafe: { gain: 1.1, bounce: 0.12, wall: 0.4, spill: 0.7, up: 0.7 },
+    bank: { gain: 1.1, bounce: 0.25, wall: 0.1, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf2f6ff, 0.6] },
+    cleaners: { gain: 1.15, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f6fa, 0.4] },
+  };
+  const tinted = (c, t) => {
+    if (!t) return c;
+    const ch = (v, k) => (v >> k) & 255, m = (k) => Math.round(ch(c, k) + (ch(t[0], k) - ch(c, k)) * t[1]);
+    return (m(16) << 16) | (m(8) << 8) | m(0);
+  };
+  I.roomLevel = (plan) => {
+    const L = I.LIGHT_LEVELS[plan.room.recipe] || { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1 };
+    // (a dive darker still)
+    return plan.room.recipe === 'bar' && plan.room.barStyle === 'dive' ? Object.assign({}, L, { gain: L.gain * 0.8 }) : L;
+  };
+  I.roomLights = (plan, shellLights) => {
+    const lv = I.roomLevel(plan);
+    const { W, D } = plan.room, rms = plan.rooms && plan.rooms.length ? plan.rooms : [{ rect: [0, 0, W, D] }], m = 0.08;
+    const box = (zi) => { const r = (rms[zi] || rms[0]).rect; return [r[0] - m, -r[3] - m, r[2] + m, -r[1] + m]; };
+    const panels = (shellLights || []).filter((l) => l.panel).map((l) => Object.assign({}, l, { spot: { dir: [0, -1, 0], angle: 1.4, spill: 0, pen: 0.5 } }));
+    const own = I.planLights(plan, { cap: (F.ROOM_LIGHTS || 64) - panels.length });
+    // (a bare lamp in a trade that keeps its ceiling dark: a wide cone down, the rest spilled up)
+    const bare = lv.up < 1 ? { dir: [0, -1, 0], angle: 1.9, pen: 0.4, spill: lv.up } : null;
+    return own.concat(panels).slice(0, F.ROOM_LIGHTS || 64).map((l) => (bare && !l.spot ? Object.assign({}, l, { spot: bare, upOnly: 1 }) : l)).map((l) => ({
+      at: l.at, color: tinted(l.color != null ? l.color : l.warm ? 0xffe6c0 : 0xfffaf0, lv.tint), power: (l.power != null ? l.power : 5) * lv.gain, range: l.range || 6,
+      dir: l.spot ? l.spot.dir : null, angle: l.spot ? l.spot.angle : 0, pen: l.spot ? l.spot.pen : 0.45, spill: l.spot ? (l.upOnly ? l.spot.spill : (l.spot.spill || 0) * lv.spill) : 0, box: box(l.zone || 0), zone: l.zone || 0,
+    }));
   };
   // the shell's materials (three's terms: colour, roughness, metalness; glass see-through; dark
   // unlit; panel glowing; double: drawn from both sides)
@@ -2729,7 +2774,11 @@
       const m = I.SHELL_MATS[key] || {}, side = m.double ? THREE.DoubleSide : THREE.FrontSide;
       if (m.unlit) return (mats[key] = new THREE.MeshBasicMaterial({ color: m.color, side }));
       const col = key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
-      return (mats[key] = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 }));
+      const sm = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 });
+      // (lit by the room's lamps in the shader, as the pieces are: js/furnish.js F.roomLightShader)
+      const isWall = key === 'wall' || key === 'backwall' || key === 'tile';
+      sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall });
+      return (mats[key] = sm);
     };
     const meshes = (parts, parent) => {
       for (const key in parts) {
@@ -2752,8 +2801,12 @@
       meshes(l.parts, piv); grp.add(piv);
       return { obj: piv, kind: l.kind, sign: l.sign, rot0: l.rot0, lw: l.lw, x0: l.x0 };
     }) }));
-    // (each light at its own color and power; the strongest ten, as a light more costs every pixel)
-    if (o.lights !== false) for (const l of sh.lights.slice().sort((a, b) => b.power - a.power).slice(0, o.maxLights || 10)) { const pl = new THREE.PointLight(l.color != null ? l.color : l.warm ? 0xffe6c0 : 0xfffaf0, l.power != null ? l.power * 1.1 : 6, (l.range || 6) + 1, 2); pl.position.set(...l.at); grp.add(pl); }
+    // the room's lamps, every one, lit in the shader (js/furnish.js F.setRoomLights; the uniforms
+    // shared, so loaded here for a room shown where it is built, at the world's origin: the review
+    // sheet; the game loads them itself once the room stands in the city, js/interiors-live.js)
+    grp.userData.roomLights = I.roomLights(plan, sh.lights);
+    grp.userData.roomLevel = I.roomLevel(plan);
+    if (o.lights !== false) F.setRoomLights(THREE, grp.userData.roomLights, null, grp.userData.roomLevel);
     // (each spec built once, its copies sharing the geometry: a room's chairs are all one chair;
     // o.built: specs already built at this lod, by their JSON)
     // The back rooms' pieces each in their room's group (grp.userData.zones[i], i its index in
