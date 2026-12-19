@@ -128,7 +128,7 @@
         topLam: jp ? pick(LAM_JP, r) : pick(LAM, r),
         stone: pick(['granite', 'marble'], r),
         kit: pick([0x1e1e20, 0xd8dadc], r),
-        tub: pick([0x5a5c60, 0x2a2a2c, 0x8a7a60], r),
+        tub: pick([0x5a5c60, 0x2a2a2c, 0x7c8088], r),
         rack: pick([0x4a5058, 0x2a4a7a, 0x6a6e72], r),
         accent: pick([0x6e2a20, 0x2a3550, 0x1e1a18, 0x2f5a3a, 0x9a6236], r),
         cup: pick([0xc8862a, 0xe8e2d0, 0x9a5a2a, 0x3a6aa8], r),
