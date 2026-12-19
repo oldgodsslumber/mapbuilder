@@ -921,6 +921,10 @@ block round the run.
   - `dunnage`: a low slotted platform on two or three runners.
   - Goods: cases (kraft or printed), shrink-wrapped flats of cans, trays of bottles, sacks lying
     flat, plastic crates, or mixed. Every stocked level is in `meta.shelves`.
+  - Back-of-house goods (kitchen and storeroom styles): `produce` (lugs, kraft cases or plastic
+    crates, the top lug heaped with vegetables; a dunnage takes them too); `dishes` (a drying rack:
+    dish racks of glasses or plates on edge, or stacks of plates and bowls); `pantry` (the one rack
+    of a small kitchen: cases on top, then sacks, produce, cans and cases a level each).
 - **Stock and handling** (id `stock`; slot `load` for pallets and cages; styles stockroom, konbini,
   kitchen):
   - `cartons`: a stack of cases in one to four cells.
@@ -1087,6 +1091,13 @@ takeout get pass, overshelf; bakery gets overshelf.
     mount height: 1.55 single, 1.35 double).
   - **Placement:** on the wall at z = `meta.atZ`, above a worktable, a prep table or the range shelf,
     no wider than the piece below it.
+
+- **`rackdolly`**
+  - Size: w and d 0.53–0.56 (one 500 mm dish rack), h 0.45–1.45.
+  - **Build:** a low frame on four casters; dish racks stacked 0.1 m a layer up to h, the top one
+    holding plates on edge or upturned glasses. L1: the frame, casters and one block of racks.
+  - **Placement:** past the clean dishtable, where clean racks wait to go back to the line. Styles
+    diner, cafe, bar.
 
 ### 6.27 Back office
 
@@ -1630,7 +1641,7 @@ floor-standing service unit, modular by the kit on its top. Its back faces the w
 user stands at -y. Loads after js/furnish-equipment.js (F.kitTools).
 
 - **Slots:**
-  - kind: server, condiment, coffee, water, host, pos;
+  - kind: server, condiment, coffee, water, host, pos, bus, buscart;
   - finish: wood, laminate, stainless, black;
   - top: laminate, stone, stainless, wood;
   - hutch: none, shelf.
@@ -1676,6 +1687,11 @@ user stands at -y. Loads after js/furnish-equipment.js (F.kitTools).
     to 0.12 m) with a pencil ledge at its low edge, and a tablet and a reservation book on the slope.
   - **pos:** a weighted base, a neck up to a hinge; a tilted 15 in touchscreen (an order screen: top
     bar, ticket column, 3x3 keys); a card reader on its side. `meta.mount: 'counter'`; stands at z 0.
+- **bus:** a cabinet (stainless, laminate or black, never wood) with an open bay and a trash bay;
+  on its top two bus tubs, one of soiled plates, scraps, a glass and a mug, the other of gray soak
+  water with cutlery standing in it. No hutch.
+- **buscart:** a three-shelf utility cart (stainless or black) on casters with a push handle, a tub
+  on each shelf between the corner posts (plates in the top one). L1: shelves only.
 - **L1:** cabinet panels as plain boxes; each kit item one block or cylinder; contents of open boxes
   (glasses, cutlery, dividers, plates, packets) dropped; the POS keeps its screen face.
 - **Meta:**
@@ -1686,7 +1702,7 @@ user stands at -y. Loads after js/furnish-equipment.js (F.kitTools).
   - surfaces only over bare top (the server's landing);
   - `top` is the highest point (hutch or tallest kit).
 - **Budget** per kind (L0 / L1): server 8,000 / 800; condiment 14,000 / 1,000; coffee 18,000 / 1,800;
-  water 8,000 / 800; host 3,000 / 400; pos 600 / 100.
+  water 8,000 / 800; host 3,000 / 400; pos 600 / 100; bus 9,000 / 900; buscart 9,000 / 900.
 - **Placement** (recipes should force `kind`):
   - server: back to a side or back wall of the dining room within about 3 m of the kitchen door, off
     the main aisle and out of the guests' path from the door; 0.9 m clear in front.
@@ -1701,6 +1717,9 @@ user stands at -y. Loads after js/furnish-equipment.js (F.kitTools).
   - pos: on a top via `meta.surfaces`, never on the floor; needs about 0.4 m of clear top and 0.45 m
     of reach in front. Bar: at the service-well end of the bar, or on the back-bar counter. Cafe:
     beside the espresso machine. Diner: at the end of the counter, by the register.
+  - bus and buscart: sit-down dining rooms of about 60 sq m and up, back to the wall nearest the
+    kitchen door (within 5 m), 0.9 m clear in front; a diner's on the back wall between the back
+    line and the kitchen door. Styles `bus` (both kinds) and `wagon` (the cart, Japan).
 
 ## 7. Real dimensions
 
@@ -1739,11 +1758,11 @@ spec.
 | Industrial shelving (w × d × h) | wire 0.61–1.83 × 0.36–0.61 × 1.37–2.13; mobile 0.61–1.52 × 0.46–0.61 × 1.40–1.90; boltless 0.91–1.83 × 0.46–0.61 × 1.52–2.13; dunnage 0.91–1.52 × 0.46–0.61 × 0.20–0.30 |
 | Back stock (w × d × h) | case stack 0.4–1.2 × 0.3–0.8 × 0.3–1.6; pallet 1.10–1.22 × 1.00–1.10, deck 0.14; crate 0.33 × 0.33–0.46 × 0.27–0.28; folding tote 0.53 × 0.36 × 0.30; roll cage 0.65–0.85 × 0.60–0.80 × 1.60–1.80; hand truck 0.45–0.55 × 0.45–0.55 × 1.15–1.30; trash can 0.50–0.60 round × 0.75–0.85; mop bucket 0.40–0.45 × 0.60–0.65 × 0.90–1.00 |
 | Restroom (m) | toilet seat 0.38–0.48, tank top 0.74–0.80, flush valve to 1.0–1.1, footprint 0.36–0.50 × 0.68–0.76; urinal rim 0.43–0.61, 0.36–0.46 × 0.30–0.36; lavatory rim 0.78–0.86 (vanity 0.6–2.4 × 0.53–0.6); mirror bottom 0.97, top 1.8–2.0; grab bar 0.84–0.91, paper holder 0.65; stall 0.86–1.52 × 1.45–1.6, panels 0.3 off the floor, top 1.75–1.85; changer 0.86–0.9 wide, 0.8–1.4 up; mop sink 0.6–0.9 square × 0.25–0.3 |
-| Kitchen kit (w × d × h) | worktable 0.76–2.44 × 0.61–0.91 × 0.86–0.91; three-compartment sink 1.5–3.0 × 0.6–0.76, rim 0.9, splash 1.1–1.2; hand sink 0.3–0.45 × 0.3–0.4, rim 0.84–0.88; range 0.6–1.5 × 0.76–0.86, cook top 0.85–0.89, shelf 1.4–1.5; reach-in 0.7–2.1 × 0.76–0.86 × 2.0–2.1; prep table 1.2–1.8 × 0.76–0.86, board 0.86–0.88, lid 0.98–1.1; dish machine 0.64–0.7 × 0.7–0.76 × 1.5–1.7; walk-in front 1.8–3.0 × 0.1–0.15 × 2.2–2.4 |
+| Kitchen kit (w × d × h) | worktable 0.76–2.44 × 0.61–0.91 × 0.86–0.91; three-compartment sink 1.5–3.0 × 0.6–0.76, rim 0.9, splash 1.1–1.2; hand sink 0.3–0.45 × 0.3–0.4, rim 0.84–0.88; range 0.6–1.5 × 0.76–0.86, cook top 0.85–0.89, shelf 1.4–1.5; reach-in 0.7–2.1 × 0.76–0.86 × 2.0–2.1; prep table 1.2–1.8 × 0.76–0.86, board 0.86–0.88, lid 0.98–1.1; dish machine 0.64–0.7 × 0.7–0.76 × 1.5–1.7; walk-in front 1.8–3.0 × 0.1–0.15 × 2.2–2.4; rack dolly 0.53–0.56 × 0.53–0.56 × 0.45–1.45 |
 | Back-room kit (m) | Sankey keg 0.41 round × 0.59 (half), × 0.35 (quarter), 0.24 round × 0.59 (sixtel), chime 0.06; CO2 cylinder 0.18 round × 0.62 (20 lb), 0.23 round × 1.25 (50 lb); utility press 1.1–1.3 × 0.8–0.95 × 1.35–1.5, buck 0.9 up; spotting board 1.1–1.35 × 0.6–0.72, board 0.82–0.86; exit sign (US) 0.30–0.36 × 0.05–0.07 × 0.19–0.24, legend 0.152; guide light (JP) 0.32–0.42 × 0.025–0.04 × 0.15–0.21 |
 | Stairs | down: risers 0.163–0.185, going 0.26–0.29, w 0.9–1.1, opening 3.4–4.1 long (steep: risers to 0.22, going 0.21–0.24, w 0.76–0.9); guard 1.07; handrail 0.9; hatch 0.9–1.2 × 1.0–1.5, cellar 2.0–2.5 deep |
 | Signs | restroom plate 0.15–0.23 (pair 0.25–0.32); arrow 0.3–0.6; tactile braille baseline 1.22–1.52; projecting bottom edge 2.03 or more |
-| Service stations (w × d × h) | server 0.90–1.50 × 0.55–0.65 × top 0.90–0.95; condiment 0.90–1.20 × 0.55–0.65 × 0.84–0.91; self-serve coffee 1.20–2.40 × 0.60–0.76 × 0.86–0.91; water/tea 0.60–1.00 × 0.50–0.60 × 0.80–0.90; host stand 0.50–0.70 × 0.40–0.50 × 1.10–1.20 (front edge); POS terminal 0.36–0.42 × 0.26–0.34 × 0.36–0.45 |
+| Service stations (w × d × h) | server 0.90–1.50 × 0.55–0.65 × top 0.90–0.95; condiment 0.90–1.20 × 0.55–0.65 × 0.84–0.91; self-serve coffee 1.20–2.40 × 0.60–0.76 × 0.86–0.91; water/tea 0.60–1.00 × 0.50–0.60 × 0.80–0.90; host stand 0.50–0.70 × 0.40–0.50 × 1.10–1.20 (front edge); POS terminal 0.36–0.42 × 0.26–0.34 × 0.36–0.45; bus station 1.1–1.5 × 0.55–0.65 × 0.86–0.91; bus cart 0.8–1.05 × 0.42–0.55 × 0.9–1.0 |
 | Bank | pod 1.2–1.8 × 0.6–0.75 × 1.5–1.65 (top 1.07, low 0.86); coin counter 0.45–0.6 × 0.55–0.7 × 1.05–1.2 (tray 0.78–0.9) |
 | Cellar | keg box 0.9–1.85 × 0.68–0.74, top 0.91, tower to 1.38–1.52; keg walk-in 1.8–2.4 × 1.8–2.4 × 2.2–2.45, door 0.86 × 2.0 (w adds a 0.29 CO2 bay) |
 | Pressing | finishing form 0.56–0.7 × 0.6–0.75 × shirt 1.72–1.9 / jacket 1.78–1.95 / pants 1.5–1.68, cabinet 0.78; bagger 0.9–1.3 × 0.6–0.8 × 2.05–2.2 |

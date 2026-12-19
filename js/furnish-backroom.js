@@ -125,6 +125,85 @@
       }
     }
   }
+  // produce: open lugs (waxed kraft cases, or a plastic field crate) in a row, stacked one or two
+  // high, the top one heaped with one kind of vegetable or fruit: a mound of it and the round ones
+  // showing over the rim (tomatoes, onions, potatoes, lettuce, lemons, peppers, cabbages)
+  const VEG = [
+    { k: 0xc83a2a, r: 0.034, f: 0.85 }, { k: 0xc8925a, r: 0.04, f: 0.9 }, { k: 0x9a7a50, r: 0.036, f: 0.7 },
+    { k: 0x7ab04a, r: 0.075, f: 0.8 }, { k: 0xe8d040, r: 0.03, f: 0.85 }, { k: 0x3a8a2a, r: 0.036, f: 0.9 },
+    { k: 0x9ac070, r: 0.075, f: 0.85 }, { k: 0xe8862a, r: 0.036, f: 0.95 },
+  ];
+  function produce(run, T, hi, x0, x1, y0, y1, z, hMax) {
+    const R = run.R, { box, lathe } = T, dAv = y1 - y0;
+    let x = x0 + 0.005;
+    for (let c = 0; c < 12; c++) {
+      const w = 0.38 + R() * 0.12, d = Math.min(dAv - 0.01, 0.3 + R() * 0.1), h = Math.min(hMax - 0.05, 0.16 + R() * 0.08);
+      if (x + w > x1 - 0.005 || h < 0.1) break;
+      const veg = pick(VEG, R), plastic = R() < 0.35, kL = lin(plastic ? pick([0x2a6a3a, 0x2a2c30, 0x3a5ab0], R) : pick(KRAFT, R)), kV = lin(veg.k);
+      const yb = y0 + 0.005 + R() * Math.max(0, dAv - d - 0.01), xx = x;
+      const stack = hMax >= 2 * h + 0.05 && R() < 0.5 ? 2 : 1;
+      for (let q = 0; q < stack; q++) {
+        // (a millimeter up off the deck and off the lug below: resting on them, never in their plane)
+        const z0 = z + 0.001 + q * (h + 0.001), top = q === stack - 1, ins = q * 0.003;
+        // (the round ones heap up over the rim by half their size: inside the run's bounds)
+        const zTop = top ? z0 + h + veg.r * veg.f : z0 + h;
+        run.put(xx, xx + w, yb, yb + d, z0, zTop, kL, () => {
+          const a = xx + ins, b = xx + w - ins, c0 = yb + ins, c1 = yb + d - ins, t = plastic ? 0.008 : 0.005;
+          if (plastic) F.backroomCrate(T, hi, run.name, a, b, c0, c1, z0, z0 + h, kL, 0);
+          else T.openBox(run.name, 'paper', a, b, c0, c1, z0, z0 + h, kL, { t, floorT: t, over: true, sideDrop: 0.002 });
+          if (!top) return;
+          // the mound: a soft block of the produce's color to under the rim
+          const fz = z0 + h - veg.r * veg.f * 1.1, ft = plastic ? 0.012 : t;
+          box(run.name + '.heap', 'food', a + t + 0.002, b - t - 0.002, c0 + t + 0.002, c1 - t - 0.002, z0 + ft, fz, 0.01, kV);
+          // the round ones on it, a grid of them clear of the walls
+          const r = veg.r, pitch = 2 * r + 0.004, nx = Math.floor((b - a - 2 * t - 0.006) / pitch), ny = Math.floor((c1 - c0 - 2 * t - 0.006) / pitch);
+          const ox = (a + b) / 2 - ((nx - 1) * pitch) / 2, oy = (c0 + c1) / 2 - ((ny - 1) * pitch) / 2, hh = 2 * r * veg.f;
+          for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+            const k = kV.map((v) => Math.min(1, v * (0.9 + 0.2 * (((i * 7 + j * 13) % 5) / 4))));
+            lathe(run.name + '.veg', 'food', [ox + i * pitch, oy + j * pitch, fz], [0, 0, 1], [[0, r * 0.4], [hh * 0.12, r * 0.85], [hh * 0.4, r], [hh * 0.75, r * 0.85], [hh, r * 0.35]], 7, k, { as: { solid: false } });
+          }
+        });
+      }
+      x += w + 0.01 + R() * 0.02;
+    }
+  }
+  // clean dishes: dish racks (500 mm plastic grids) of glasses mouth down or plates on edge,
+  // stacked; and stacks of plates and bowls between them
+  function dishes(run, T, hi, x0, x1, y0, y1, z, hMax) {
+    const R = run.R, { box, lathe } = T, dAv = y1 - y0, kW = lin(0xf2f0ea), kG = lin(0xdce8ea), kRk = lin(pick([0x5a6066, 0x2a4a7a, 0x8a8e92], R));
+    let x = x0 + 0.005;
+    for (let c = 0; c < 8; c++) {
+      if (R() < 0.6 || hMax < 0.16) {
+        // a rack (or two stacked), the top one full
+        const rw = Math.min(0.5, x1 - x - 0.005), rd = Math.min(0.5, dAv - 0.01), rh = 0.1, yb = y0 + (dAv - rd) / 2, xx = x;
+        if (rw < 0.4 || hMax < 0.16) break;
+        const plates = hMax >= 0.32 && R() < 0.5, hold = plates ? Math.min(0.24, hMax - rh - 0.02) : Math.min(0.12, hMax - rh - 0.01);
+        const stack = hMax >= 2 * rh + hold + 0.02 && R() < 0.4 ? 2 : 1;
+        for (let q = 0; q < stack; q++) {
+          const z0 = z + q * rh, top = q === stack - 1;
+          run.put(xx, xx + rw, yb, yb + rd, z0, top ? Math.max(z0 + rh, z0 + 0.008 + hold) : z0 + rh, kRk, () => {
+            T.openBox(run.name, 'plastic', xx, xx + rw, yb, yb + rd, z0, z0 + rh, kRk, { t: 0.006, floorT: 0.008, over: true, sideDrop: 0.002 });
+            if (!top) return;
+            const zT = z0 + 0.008;
+            if (plates) {
+              const pr = hold / 2, zc = zT + pr * Math.cos(Math.PI / 14) - 0.001;
+              for (const px of [xx + rw / 4, xx + (3 * rw) / 4]) for (let j = 0; j < 7; j++) lathe(run.name + '.plate', 'china', [px, yb + 0.05 + j * ((rd - 0.1) / 6) - 0.006, zc], [0, 1, 0], [[0, pr * 0.6], [0.012, pr]], 14, kW, { as: { solid: false } });
+            } else {
+              const n = Math.max(1, Math.floor((rw - 0.012) / 0.1)), m2 = Math.max(1, Math.floor((rd - 0.012) / 0.1));
+              for (let i = 0; i < n; i++) for (let j = 0; j < m2; j++) lathe(run.name + '.glass', 'glass', [xx + 0.006 + (i + 0.5) * ((rw - 0.012) / n), yb + 0.006 + (j + 0.5) * ((rd - 0.012) / m2), zT], [0, 0, 1], [[0, 0.034], [hold * 0.9, 0.029], [hold, 0.027]], 8, kG, { as: { solid: false } });
+            }
+          });
+        }
+        x += rw + 0.01;
+      } else {
+        // stacks of plates (two) or bowls
+        const bowls = R() < 0.4, r = bowls ? 0.08 : 0.12, h = Math.min(hMax - 0.02, 0.12 + R() * 0.12), xx = x, yc = y0 + dAv / 2;
+        if (xx + 2 * r > x1 - 0.005) break;
+        run.put(xx, xx + 2 * r, yc - r, yc + r, z, z + h, kW, () => lathe(run.name + '.stack', 'china', [xx + r, yc, z], [0, 0, 1], bowls ? [[0, r * 0.55], [h * 0.3, r * 0.9], [h, r]] : [[0, r * 0.7], [0.006, r], [h, r]], 18, kW));
+        x += 2 * r + 0.02;
+      }
+    }
+  }
   // load one level with a kind of goods
   function load(o, name, x0, x1, y0, y1, z, hMax, goods) {
     const { run: mk, box, lathe, hi, T } = o;
@@ -133,8 +212,10 @@
     if (goods === 'cans' || goods === 'bottles') flats(run, box, lathe, x0, x1, y0, y1, z, hMax, goods === 'bottles');
     else if (goods === 'sacks') sacks(run, box, x0, x1, y0, y1, z, hMax);
     else if (goods === 'crates') crates(run, T, hi, x0, x1, y0, y1, z, hMax);
+    else if (goods === 'produce') produce(run, T, hi, x0, x1, y0, y1, z, hMax);
+    else if (goods === 'dishes') dishes(run, T, hi, x0, x1, y0, y1, z, hMax);
     else cases(run, box, x0, x1, y0, y1, z, hMax, o.kinds);
-    run.close(goods === 'crates' ? 'plastic' : goods === 'sacks' ? 'fabric' : goods === 'cans' ? 'foil' : 'paper');
+    run.close(goods === 'crates' || goods === 'dishes' ? 'plastic' : goods === 'sacks' ? 'fabric' : goods === 'cans' ? 'foil' : 'paper');
   }
 
   // ---- rack ----------------------------------------------------------------------------------------
@@ -147,21 +228,21 @@
   const FIN = { chrome: F.CHROME, green: 0x4a7a5a, black: 0x2a2c30, gray: 0x8a8e92, white: 0xe8e6e0 };
   F.family({
     id: 'rack', name: 'Industrial shelving', kind: 'storage',
-    budget: (s) => ({ l0: { wire: 38000, mobile: 36000, boltless: 36000, dunnage: 12000 }[s.kind], l1: { wire: 1000, mobile: 1000, boltless: 900, dunnage: 300 }[s.kind] }),
-    slots: { kind: Object.keys(RK), finish: Object.keys(FIN), goods: ['boxes', 'cans', 'sacks', 'bottles', 'crates', 'mixed', 'none'] },
+    budget: (s) => ({ l0: { wire: 38000, mobile: 38000, boltless: 36000, dunnage: 12000 }[s.kind], l1: { wire: 1000, mobile: 1000, boltless: 900, dunnage: 300 }[s.kind] }),
+    slots: { kind: Object.keys(RK), finish: Object.keys(FIN), goods: ['boxes', 'cans', 'sacks', 'bottles', 'crates', 'mixed', 'produce', 'dishes', 'pantry', 'none'] },
     dims: { w: (s) => RK[s.kind].w, d: (s) => RK[s.kind].d, h: (s) => RK[s.kind].h },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined;
       if (def('finish') && s.kind === 'boltless' && s.finish === 'chrome') out.push('boltless shelving is painted, not chrome');
       if (def('finish') && s.kind === 'dunnage' && !['gray', 'black'].includes(s.finish)) out.push('dunnage is aluminum (gray) or polymer (black)');
-      if (def('goods') && s.kind === 'dunnage' && !['boxes', 'sacks', 'crates', 'none'].includes(s.goods)) out.push('dunnage carries cases, sacks or crates');
+      if (def('goods') && s.kind === 'dunnage' && !['boxes', 'sacks', 'crates', 'produce', 'none'].includes(s.goods)) out.push('dunnage carries cases, sacks, crates or produce');
       return out;
     },
     styles: {
-      kitchen: { kind: ['wire', 'mobile', 'dunnage'], finish: ['chrome', 'green', 'gray'], goods: ['cans', 'sacks', 'boxes', 'mixed'] },
+      kitchen: { kind: ['wire', 'mobile', 'dunnage'], finish: ['chrome', 'green', 'gray'], goods: ['cans', 'sacks', 'boxes', 'mixed', 'produce', 'dishes', 'pantry'] },
       stockroom: { kind: ['boltless', 'wire', 'dunnage'], finish: ['gray', 'black', 'chrome', 'green'], goods: ['boxes', 'crates', 'bottles', 'mixed'] },
       konbini: { kind: ['boltless', 'wire'], finish: ['gray', 'white'], goods: ['boxes', 'crates', 'bottles', 'mixed'] },
-      storeroom: { kind: Object.keys(RK), finish: Object.keys(FIN), goods: ['boxes', 'cans', 'sacks', 'bottles', 'crates', 'mixed', 'none'] },
+      storeroom: { kind: Object.keys(RK), finish: Object.keys(FIN), goods: ['boxes', 'cans', 'sacks', 'bottles', 'crates', 'mixed', 'produce', 'dishes', 'pantry', 'none'] },
     },
     palette(s, r) { return { frame: FIN[s.finish], deck: pick([0xb89a6a, 0xa88a5a, 0xc8b08a], r), stock: Math.floor(r() * 1e9) }; },
     details(s) { return ({ wire: ['post', 'foot', 'shelf'], mobile: ['post', 'caster', 'shelf'], boltless: ['post', 'beam', 'deck'], dunnage: ['runner', 'slat'] })[s.kind]; },
@@ -176,6 +257,8 @@
     const R = F.rng((s.colors.stock | 0) + 7);
     const o = { run: runner(m, hi, box, s.colors.stock), box, lathe, hi, T, kinds: R() < 0.5 ? KRAFT : KRAFT.concat(PRINT) };
     const goodsAt = (j, top) => {
+      // (a pantry rack: sacks low, then produce, cans and cases, a level each)
+      if (s.goods === 'pantry') return top ? 'boxes' : ['sacks', 'produce', 'cans', 'boxes'][j % 4];
       if (s.goods !== 'mixed') return s.goods === 'sacks' && j > 1 ? 'boxes' : s.goods;
       if (j === 0) return pick(['sacks', 'crates', 'boxes'], R);
       return top && R() < 0.5 ? 'boxes' : pick(['boxes', 'cans', 'bottles', 'boxes', 'none'], R);

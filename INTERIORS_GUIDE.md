@@ -255,6 +255,29 @@ shelf, often with the water heater.
   | 40–100 m² | Dry store 5–9 m², janitor closet 2 m², office nook 4–6 m², optional walk-in |
   | 100–220 m² | Dry store 9–14 m², walk-in, office 6–9 m², lockers on the corridor, rear exit at the end of the toilet hall |
 
+**Back of house: dish pit, stores, bussing** (js/interiors.js BACK.kitchen; tests/kitchen-fill.mjs)
+- **Dish pit:** by the door from the floor, so soiled dishes never cross the line. In order along the
+  wall from that door: a soiled dishtable with a pre-rinse spray and a scrap hole, a door-type dish
+  machine, a clean dishtable, then rack dollies or a wire rack where the clean racks wait to go back
+  to the line. Racks are the standard 500 x 500 mm (20 x 20 in), 100 mm a layer stacked on a dolly
+  [R11][R12]. A small kitchen washes by hand: a three-compartment sink (wash, rinse, sanitize) with
+  drainboards and a wire drying rack beside it, dishes left to air-dry, never towel-dried [R13]. A
+  kitchen with a machine still keeps a three-compartment pot sink on the line side.
+- **Stores:** dry goods (sacks, cans, cases) and produce on wire shelving, the lowest shelf at least
+  15 cm off the floor (or a dunnage rack), by the delivery door [R13][R12]. Produce in lugs or cases on
+  its own shelving or in the walk-in. Cold: a walk-in when the kitchen is big enough (above), else
+  one or two reach-ins; a very small kitchen's refrigerated prep table on the line may be its cold
+  store. One rack doubles as the pantry (a shelf each of sacks, produce, cans, cases) when there is
+  wall for only one.
+- **Bussing:** a sit-down dining room of about 60 m² and up has a bus station (a side station with
+  tubs for soiled plates and soaking cutlery, a trash bay) or a bus cart on the wall nearest the
+  kitchen door; the dishes go from it straight to the soiled dishtable. Counter-service kinds (fast
+  food, takeout, gyudon, conveyor sushi) bus to a tray return or have staff clear to the counter.
+- **Sources:**
+  - [R11] Dish rack and dolly sizes: WebstaurantStore, dish rack and dish dolly buying guides (20 x 20 in racks, dollies for 20 x 20 in racks).
+  - [R12] Dishroom layout (soiled table, door-type machine, clean table, the flow from the dining-room door): WebstaurantStore, "How to Set Up a Dish Room"; Hobart, door-type dishwasher installation guides.
+  - [R13] FDA Food Code 2022: 4-301.12 (manual warewashing: three compartments, wash, rinse, sanitize), 4-901.11 (air-drying, no towels), 3-305.11 (food stored at least 15 cm above the floor).
+
 **Diner:** a long counter parallel to the long axis, the grill line on the wall right behind it in
 sight of the stools (1.0–1.2 m aisle), booths along the window wall. Kitchen, dish, storage and toilets
 sit behind or at one end.
