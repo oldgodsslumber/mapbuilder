@@ -461,7 +461,7 @@
     }
     return out;
   }
-  const withIds = (list) => list.map((o) => Object.assign({ id: D.uid('o', DESIGNS) + Math.random().toString(36).slice(2, 5) }, o));
+  const withIds = (list) => list.map((o) => Object.assign({ id: D.uid('o', DESIGNS) }, o)); // (D.uid counts on, so ids made together differ)
   function sideOpenings(d, p, i) {
     const rule = B.sideRule(p, i);
     return rule.openings || autoOpenings(d, p, i);
