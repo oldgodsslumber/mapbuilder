@@ -19015,13 +19015,14 @@
   // effects (shadows, corner shading) are on.
   // The clock: hour 0-24 runs on by itself (look.run) at look.dayMin real minutes a day. It starts
   // stopped in a browser driven by tests (navigator.webdriver), so their pictures hold still.
-  const look = { hour: 15, quality: 'high', run: !(typeof navigator !== 'undefined' && navigator.webdriver), dayMin: 24 };
+  const look = { hour: 15, quality: 'high', run: !(typeof navigator !== 'undefined' && navigator.webdriver), dayMin: 72 };
   try {
     const saved = JSON.parse(localStorage.getItem('mb.v3.look') || '{}');
     if (typeof saved.hour === 'number' && saved.hour >= 0 && saved.hour <= 24) look.hour = saved.hour;
     if (saved.quality === 'low' || saved.quality === 'high') look.quality = saved.quality;
     if (typeof saved.run === 'boolean' && !(typeof navigator !== 'undefined' && navigator.webdriver)) look.run = saved.run;
-    if (typeof saved.dayMin === 'number' && saved.dayMin > 0) look.dayMin = saved.dayMin;
+    // (a game minute every 3 real seconds by default: the old 24 min default saved is not a choice)
+    if (typeof saved.dayMin === 'number' && saved.dayMin > 0 && saved.dayMin !== 24) look.dayMin = saved.dayMin;
   } catch (e) { /* first visit */ }
   const saveLook = () => localStorage.setItem('mb.v3.look', JSON.stringify(look));
   V3.look = look;
@@ -21847,7 +21848,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
           h('input', { id: 'v3-sun-in', type: 'range', min: '0', max: '24', step: '0.05', value: String(look.hour), oninput: (ev) => V3.setHour(ev.target.value) }),
           h('span', { id: 'v3-clock', class: 'v3-clock' }, hhmm(look.hour))),
         ui.chip(look.run ? 'Pause' : 'Play', look.run, 'The day and night go round by themselves: pause or run the clock', () => V3.setClock({ run: !look.run })),
-        ui.select(String(look.dayMin), [['6', 'Day: 6 min'], ['24', 'Day: 24 min'], ['60', 'Day: 1 h'], ['1440', 'Day: real time']], (v) => V3.setClock({ dayMin: +v }), { title: 'How long a whole day and night takes, in real time' }),
+        ui.select(String(look.dayMin), [['6', 'Day: 6 min'], ['24', 'Day: 24 min'], ['72', 'Day: 72 min'], ['60', 'Day: 1 h'], ['1440', 'Day: real time']], (v) => V3.setClock({ dayMin: +v }), { title: 'How long a whole day and night takes, in real time' }),
         ui.chip('Shadows', look.quality === 'high', 'Shadows and soft shading in corners. Turn off if the 3D view feels slow.', () => V3.setQuality(look.quality === 'high' ? 'low' : 'high')),
         h('button', { class: 'chip', id: 'v3-snapshot', title: 'Take a picture from this camera to mark up and export', onclick: () => MB.snapshots.create3d() }, 'Snapshot'),
         MB.liveLink ? MB.liveLink.chip() : null),
