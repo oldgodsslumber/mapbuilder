@@ -19,8 +19,9 @@ const res = await page.evaluate((SIZES) => {
     const CUST = /^(jukebox|plant|sofa|armchair|brochures|bench|pinball|arcade game|dart machine|cigarette machine|freezer|trash station|retail shelves|drinks cooler|vending|change machine)$/;
     const hit = (r, q) => Math.min(r[2], q[2]) - Math.max(r[0], q[0]) > 0.01 && Math.min(r[3], q[3]) - Math.max(r[1], q[1]) > 0.01;
     const behind = plan.pieces.filter((p) => !p.zone && CUST.test(p.role || '') && (plan.staff || []).some((q) => hit(p.rect, q))).map((p) => p.role);
-    const seats = plan.pieces.filter((p) => !p.zone).reduce((a, p) => a + p.seats.length, 0), area = plan.rooms[0].rect[2] * plan.rooms[0].rect[3] - I.insetRooms(plan).reduce((a, z) => a + (z.rect[2] - z.rect[0] + 0.12) * (z.rect[3] - z.rect[1] + 0.12), 0);
-    out.push({ recipe, W, D, seed, pieces: roles.length, worst: bare[0] || null, bare: bare.filter((b) => b.len >= 1.5), probs: I.problems(plan), roles, behind, seats, area });
+    const seats = I.places ? I.places(plan) : plan.pieces.filter((p) => !p.zone).reduce((a, p) => a + p.seats.length, 0), area = plan.rooms[0].rect[2] * plan.rooms[0].rect[3] - I.insetRooms(plan).reduce((a, z) => a + (z.rect[2] - z.rect[0] + 0.12) * (z.rect[3] - z.rect[1] + 0.12), 0);
+    const venue = plan.room.venue || null, vk = venue && I.VENUES ? I.VENUES[recipe][venue] : null, lacks = recipe === 'bar' && I.venueLacks ? I.venueLacks(plan) : [];
+    out.push({ recipe, venue, perSeat: vk ? vk.perSeat : 3.2, lacks, W, D, seed, pieces: roles.length, worst: bare[0] || null, bare: bare.filter((b) => b.len >= 1.5), probs: I.problems(plan), roles, behind, seats, area });
   }
   return out;
 }, SIZES);
@@ -31,10 +32,13 @@ for (const k of Object.keys(SIZES)) console.log(k.padEnd(11), 'worst bare run', 
 check('no layout problems', res.every((r) => !r.probs.length), res.filter((r) => r.probs.length).slice(0, 6).map((r) => [r.recipe, r.W, r.D, r.seed, r.probs.slice(0, 3)]));
 check('no front-room wall bare for more than 2.5 m', res.every((r) => !r.worst || r.worst.len <= 2.5), res.filter((r) => r.worst && r.worst.len > 2.5).map((r) => [r.recipe, r.W, r.D, r.seed, r.worst.wall, r.worst.len]));
 check('every konbini has its ATM, a wide one its service terminal too', by('konbini').every((r) => r.roles.includes('ATM') && (r.W < 7 || r.roles.includes('terminal'))), by('konbini').map((r) => [r.W, r.D, r.seed, r.roles.includes('ATM'), r.roles.includes('terminal')]));
-check('every bar has booths along a wall (a big one) and something to play', by('bar').every((r) => (r.area < 50 || r.roles.includes('booth')) && r.roles.some((q) => /jukebox|dart|pinball|arcade|pool|shuffleboard/.test(q))), by('bar').map((r) => [r.W, r.D, r.seed, [...new Set(r.roles)].join(',')]));
+// (a bar's kind, js/interiors.js I.VENUES: its seating (booths, a lounge's sofa groups, a beer hall's
+// long tables) in a big one, and something to play when the kind has games: I.venueLacks)
+check("every bar has its kind's seating along a wall (a big one) and something to play (its kind's)", by('bar').every((r) => !r.lacks.length), by('bar').filter((r) => r.lacks.length).map((r) => [r.venue, r.W, r.D, r.seed, r.lacks.join(','), [...new Set(r.roles)].join(',')]));
 check("no customer's piece stood behind a counter", res.every((r) => !r.behind.length), res.filter((r) => r.behind.length).map((r) => [r.recipe, r.W, r.D, r.seed, r.behind]));
 // (a bar seats a person for every 2 square metres of its front room, or near it)
 // (less the pool table's floor, its cue room round it: 25 sq m)
 // (a small one, its bar and aisles taking most of it, a seat for every 4.5 sq m)
-check('a bar is seated like a bar: a seat for every 3.2 sq m of its front room', by('bar').every((r) => r.seats >= (r.area - (r.roles.includes('pool table') ? 25 : 0)) / (r.area < 50 ? 4.5 : 3.2)), by('bar').map((r) => [r.W, r.D, r.seed, r.seats, Math.round(r.area), r.roles.includes('pool table')]));
+// (a kind's own density: a lounge's 4 sq m a seat, a tachinomi's standing places)
+check("a bar is seated like a bar: a seat (a standing place) for every 3.2 sq m of its front room, its kind's", by('bar').every((r) => r.seats >= (r.area - (r.roles.includes('pool table') ? 25 : 0)) / (r.area < 50 ? Math.max(4.5, r.perSeat) : r.perSeat)), by('bar').filter((r) => r.seats < (r.area - (r.roles.includes('pool table') ? 25 : 0)) / (r.area < 50 ? Math.max(4.5, r.perSeat) : r.perSeat)).map((r) => [r.venue, r.W, r.D, r.seed, r.seats, Math.round(r.area), r.roles.includes('pool table')]));
 await t.done();

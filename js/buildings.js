@@ -2064,15 +2064,21 @@
     // the next one along never the same as its neighbour where a second pick can help it.
     const AWN = { boutique: 0.6, antique: 0.3, marine: 0.35, realtor: 0.2, gifts: 0.55, gallery: 0.25, outfitter: 0.4, chandlery: 0.3, books: 0.45, general: 0.2, icecream: 0.7, seafood: 0.4 };
     const tr = B.rng(seed, 'trade'), trades = Array.isArray(type.trades) && type.trades.length ? type.trades : null;
-    r.trade = trades ? B.pick(tr, trades) : null;
+    // (a trade may name its venue's kind after a slash, 'bar/sports', 'bar/beerhall' (js/interiors.js
+    // I.VENUES): r.trade the trade, r.venue the kind; a type may pin one for all its trades, venue)
+    const tradeOf = (t) => (typeof t === 'string' && t.includes('/') ? t.slice(0, t.indexOf('/')) : t), venueOf = (t) => type.venue || (typeof t === 'string' && t.includes('/') ? t.slice(t.indexOf('/') + 1) : null);
+    const tr0 = trades ? B.pick(tr, trades) : null;
+    r.trade = tradeOf(tr0);
+    r.venue = venueOf(tr0) || null;
     r.shops = null;
     if (trades && type.unitWidth > 0 && fp && !design) {
       const n = U.clamp(Math.round(fp.w / type.unitWidth), 1, type.maxUnits || 4);
       r.shops = [];
       for (let k = 0; k < n; k++) {
-        let t = k ? B.pick(tr, trades) : r.trade;
-        if (k && t === r.shops[k - 1].trade) t = B.pick(tr, trades);
-        r.shops.push({ trade: t, door: tr() < 0.5 ? 'left' : 'right', awning: tr() < (AWN[t] || 0.3), sign: tr() < 0.8 });
+        let t = k ? B.pick(tr, trades) : tr0;
+        if (k && tradeOf(t) === r.shops[k - 1].trade) t = B.pick(tr, trades);
+        const tt = tradeOf(t);
+        r.shops.push({ trade: tt, venue: venueOf(t), door: tr() < 0.5 ? 'left' : 'right', awning: tr() < (AWN[tt] || 0.3), sign: tr() < 0.8 });
       }
     }
     // New Orleans: a house up on brick piers (type.piers [min, max] metres, the floor's height, with

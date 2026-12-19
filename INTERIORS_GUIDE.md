@@ -195,12 +195,22 @@ shelf, often with the water heater.
   | **Pub / tavern / bar & grill** | Serves food. A kitchen (about 0.46 m² per seat; 22–37 m² for 50–80 seats) with its door beside the bar end. Cook line under a hood: 2 fryers, a flat-top, a charbroiler (2.5–3 m). A prep fridge facing it across 1.0–1.2 m. Dish (machine + 3-compartment sink) by the door. A pass/pickup shelf to the floor. Shelving over everything. |
   | **Sports bar** | See below. |
   | **Cocktail lounge** | Low tables, lounge chairs, lower density. A showcase back bar, more reach-ins. |
+  | **Cocktail lounge / hotel bar (research)** | Seating meant to sink into for an hour: nooks of sofas, armchairs and coffee tables, mixed with a few high-tops and banquettes; standing-height tables by the bar shorten stays, low lounge seating lengthens them. The back bar is the room's character: lit or mirrored display shelving, a lockable liquor display, undercounter refrigeration. Warm light (2200–2700 K), the back bar spotlit as the focal point. Staff need 0.8–0.9 m clear behind the bar. [S1][S2][S3] |
+  | **Beer hall (research)** | One big open room of long communal tables in rows, so strangers sit face to face across a narrow top: a beer-garden set is a table about 2.2 × 0.5 m (0.77 m high) with a bench each side about 0.25 m wide and 0.47 m high; halls butt tables into long runs. Some halls set shorter benches round square tables. A big tap wall or a central bar; food served (sausages, pretzels). Japan has them too: Ginza's 1934 beer hall (German-inspired, a vaulted ceiling, glass mosaic murals, still in use). [S4][S5][S6] |
   | **Taproom / brewpub** | A tap wall with the keg cold room directly behind it, glass into the brewhouse, communal tables. |
   | **Japan: izakaya** | A counter facing the open kitchen, plus tables, plus a raised tatami platform (zashiki) or private rooms for 2–6. Kitchen 20–35%. |
   | **Japan: snack bar (sunakku)** | 6–10 stools at a counter, the mama behind it. 1–2 box seats (banquette + low table). A **karaoke screen in a corner** and a bottle-keep shelf of named bottles. |
   | **Japan: tachinomi** | A standing counter (1.0–1.1 m high) for 5–6, in rooms down to about 10 m². |
   | **Japan: small counter bar** | Counter only at 23–26 m²; tables become possible at 33–40 m². An I or L counter for one person working; a U counter for the most seats. Seats 0.6 m wide, top 0.45–0.5 m deep, 0.6 m aisle behind (0.8 m where staff pass). |
 
+- **Kinds' sources (research, 2026-12):**
+  - [S1] Hotel Designs, "Raising the bar: a practical guide to hotel bar design": https://hoteldesigns.net/guide_to_hotel_desig/raising-the-bar-a-practical-guide-to-hotel-bar-design/
+  - [S2] TouchBistro, restaurant bar design ideas and layouts: https://www.touchbistro.com/blog/restaurant-bar-design-ideas-and-layouts/
+  - [S3] Block Renovation, commercial bar design (clearances): https://www.blockrenovation.com/guides/bar-design-ideas-commercial
+  - [S4] Wikipedia, Beer garden (the beer-garden table and bench): https://en.wikipedia.org/wiki/Biergarten ; RD+D, "Beer halls: an American translation of a European tradition": https://rddmag.com/design/2746-beer-halls-an-american-translation-of-a-european-tradition
+  - [S5] Wikipedia, Oktoberfest tents (benches round square tables in one): https://en.wikipedia.org/wiki/Oktoberfest_tents ; dealer listings of German beer-hall sets (199 × 50 × 77 cm table, 199 × 24 × 47 cm benches): https://www.1stdibs.com/furniture/seating/benches/german-beer-hall-table-benches/id-f_685347
+  - [S6] Sapporo Breweries, 1934 history (the Ginza beer hall): https://www.sapporobeer.jp/english/company/history/1934.html ; Time Out Tokyo on its heritage listing: https://www.timeout.com/tokyo/news/ginza-lion-building-is-the-oldest-beer-hall-in-japan-and-its-now-heritage-listed-120221
+  - The recipe's kinds and their odds by region: RECIPE_REWORK.md "Venue kinds".
 - **Sports bar**
   - **Layout:** an L or wraparound bar, high-tops clustered near the bar, corner booths that see two or
     more screens, 10–15% of the floor left for standing, 8–12 taps. A quieter dining side with fewer

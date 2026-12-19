@@ -97,6 +97,72 @@ Do it in one pass, not parallel agents: it is all one file.
   - Review: `room-sheet.mjs izakaya --W 5 --D 10 --views straight,oblique,raking,zashiki,close`.
   - Not yet: the side scheme's doma could pack more tables; tiny rooms (4 x 4-5) seat only 2-3.
 
+## Venue kinds
+
+A trade's sub-kinds: `I.VENUES` in js/interiors.js (bars only for now; a cafe, diner, restaurant or
+shop adds its own table the same way). Each kind has a label, the floor area it needs, and what it
+implies: its bar and back-bar styles, food, the far wall's seating, the floor's sets, the drink rail,
+games, its schemes, how dark it is.
+
+- **Rolled once:** `I.venueOf(room)` from the room's seed (`F.rng(seed + 29)`), weighted by the
+  room's regional look (`I.lookOfRoom`) and its area, unless the room names one (`room.venue`, an
+  alias such as `cocktail`, `brewpub`, `shot-bar`, or the old `room.barStyle`). `I.plan` stores it as
+  `room.venue` and `room.barStyle` (the same id). `I.venue(room)` gives the entry.
+- **A pack pins a kind:** a trade `bar/beerhall`, `bar/sports`, `pub/...` in a type's `trades`
+  (js/buildings.js splits it: `resolved.trade` the trade, `resolved.venue` the kind, each shop's
+  too), or a type's own `venue: 'taproom'` (set on `pnw-brewpub`, the only pack change). A `pub` trade
+  is a pub, a `jazz` trade a cocktail lounge. A US shop trade `bar` is now a bar (room 43).
+- **What a kind must have:** `I.venueLacks(plan)` (MUST.bar): the bar and back bar, a sports bar's
+  three screens, games for a kind with games, the kind's seating in a room of 50 sq m or more.
+
+| Kind | Label | Area | Far wall | Floor | Other |
+|---|---|---|---|---|---|
+| dive | Dive bar | any | booths | high tables, stools | no food, pool 85%, games, darker (0.8) |
+| pub | Pub | any | booths | dining four-tops and chairs | food in most big ones, service well, games |
+| tavern | Tavern | any | booths | high tables by the bar, four-tops beyond | food in most big ones, games |
+| sports | Sports bar | 50+, ceiling 3 m+ | booths | high tables | screens, food, games |
+| lounge | Cocktail lounge | 30+ | sofa groups (sofa, low table, two club chairs) | loveseat groups | lit or cabinet back bar, padded bar, no rail, no games, club chairs on bare walls, downlights and a chandelier, dark (0.65) |
+| beerhall | Beer hall | 90+ | none | long tables butted 3 deep, benches | tap-wall back bar, food, benches on bare walls, chandeliers |
+| taproom | Taproom | 45+ | booths | single long tables, benches | tap-wall back bar, no food, games |
+| snack | Snack bar | to 90 | box seats, bottle keep | high tables | karaoke set over the boxes |
+| counter | Counter bar | to 70 | none | high tables | lit back bar, no games, dark (0.75) |
+| tachinomi | Standing bar (tachinomi) | to 60 | standing drink rails | standing tables | standing counter, no stools anywhere, beer crates |
+
+Odds by look (weights; columns: dive, pub, tavern, sports, lounge, beerhall, taproom, snack,
+counter, tachinomi):
+
+| Look | dive | pub | tavern | sports | lounge | beerhall | taproom | snack | counter | tachinomi |
+|---|---|---|---|---|---|---|---|---|---|---|
+| colonial | 15 | 30 | 25 | 12 | 8 | 2 | 8 | 0 | 0 | 0 |
+| nautical | 20 | 30 | 25 | 10 | 5 | 0 | 10 | 0 | 0 | 0 |
+| urban | 15 | 15 | 10 | 15 | 30 | 3 | 12 | 0 | 0 | 0 |
+| vintage | 25 | 20 | 25 | 12 | 8 | 5 | 5 | 0 | 0 | 0 |
+| suburban | 15 | 10 | 25 | 35 | 3 | 5 | 7 | 0 | 0 | 0 |
+| farm | 45 | 5 | 30 | 15 | 0 | 2 | 3 | 0 | 0 | 0 |
+| gulf | 40 | 5 | 25 | 20 | 5 | 0 | 5 | 0 | 0 | 0 |
+| lodge | 15 | 10 | 30 | 10 | 5 | 8 | 22 | 0 | 0 | 0 |
+| southwest | 30 | 5 | 30 | 20 | 5 | 0 | 10 | 0 | 0 | 0 |
+| vegas | 10 | 5 | 10 | 25 | 45 | 2 | 3 | 0 | 0 | 0 |
+| socal | 15 | 10 | 10 | 20 | 25 | 2 | 18 | 0 | 0 | 0 |
+| tropical | 25 | 5 | 25 | 20 | 20 | 0 | 5 | 0 | 0 | 0 |
+| jp-urban | 3 | 4 | 0 | 2 | 12 | 6 | 4 | 30 | 22 | 17 |
+| jp-old | 2 | 0 | 0 | 0 | 2 | 0 | 0 | 50 | 18 | 28 |
+| okinawa | 12 | 0 | 0 | 0 | 2 | 0 | 3 | 45 | 18 | 20 |
+| jp-snow | 3 | 0 | 0 | 0 | 2 | 3 | 0 | 52 | 20 | 20 |
+| onsen | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 55 | 25 | 17 |
+
+(Okinawa's dives are the base towns' bars; jp-urban's lounges the hotel and Ginza bars, its beer
+halls the 1930s-style halls; jp-snow's beer halls Sapporo's.) Kinds outside a room's area range drop
+out and the rest share the odds. The small Japanese kinds stay apart from the izakaya trade (room
+20): no cook line, no zashiki.
+
+- Test: tests/venues.mjs. Review: `room-sheet.mjs bar --venue beerhall --W 12 --D 16 --views
+  straight,oblique,raking,close --tag rev` (`--region jp` for the Japanese kinds).
+- Not yet: no label shown to people anywhere (there is no building info panel that names a trade;
+  `MB.interiorsLive.current()` returns `venue` and `label`); a beer hall stage (the `platform`
+  family could carry one); a taproom's brewhouse glass (no tank piece); a cafe's, a diner's and a
+  restaurant's kinds.
+
 ## Checks
 
 - tests: interiors-check, room-schemes, room-fill, room-lights; furniture-check only for families

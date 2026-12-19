@@ -164,8 +164,8 @@ if (q.get('room')) {
   const g2 = out.getContext('2d'), probs = [];
   for (let row = 0; row < n; row++) {
     const W = +(q.get('W') || 8), D = +(q.get('D') || 9), H = +(q.get('H') || 3.2);
-    const look = q.get('look') || undefined, region = look && /^(jp|okinawa|onsen)/.test(look) ? 'jp' : undefined;
-    const plan = MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('free') ? { freestanding: true } : {}, q.get('style') ? { barStyle: q.get('style') } : {}, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}));
+    const look = q.get('look') || undefined, region = q.get('region') || (look && /^(jp|okinawa|onsen)/.test(look) ? 'jp' : undefined);
+    const plan = MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('free') ? { freestanding: true } : {}, q.get('style') ? { barStyle: q.get('style') } : {}, q.get('venue') ? { venue: q.get('venue') } : {}, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}));
     probs.push(...MB.interiors.problems(plan));
     const room = buildRoom(plan);
     scene.add(room);
@@ -198,7 +198,13 @@ if (q.get('room')) {
       // zashiki's edge and its step stone close, from the doma)
       if (v === 'straight') { camera.position.set(W / 2, 1.6, -0.15); camera.lookAt(W / 2, 1.1, -D * 0.9); }
       if (v === 'oblique') { const rt = plan.doors[0].x < W / 2; camera.position.set(rt ? 0.15 : W - 0.15, Math.min(H - 0.15, 2.6), -0.15); camera.lookAt(rt ? W * 0.75 : W * 0.25, 0.5, -D * 0.7); }
-      if (v === 'raking') { const rt = plan.doors[0].x < W / 2, Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; camera.position.set(rt ? 0.15 : W - 0.15, 0.55, -Df * 0.35); camera.lookAt(rt ? W : 0, 0.45, -Df * 0.75); }
+      if (v === 'raking') {
+        // (from the open floor nearest the side wall: never from inside a booth or a sofa)
+        const rt = plan.doors[0].x < W / 2, Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D, gr = MB.interiors.grid(plan), want = [rt ? 0.15 : W - 0.15, Df * 0.35];
+        let best = want, bd = Infinity;
+        for (let j = 0; j < gr.ny; j++) for (let i = 0; i < gr.nx; i++) if (gr.free[j * gr.nx + i] && (j + 0.5) * gr.step < Df) { const x = (i + 0.5) * gr.step, y = (j + 0.5) * gr.step, dd = Math.hypot(x - want[0], 2 * (y - want[1])); if (dd < bd) { bd = dd; best = [x, y]; } }
+        camera.position.set(best[0], 0.55, -best[1]); camera.lookAt(rt ? W : 0, 0.45, -Df * 0.75);
+      }
       if (v === 'zashiki') {
         const p = plan.pieces.find((pp) => pp.role === 'zashiki');
         if (!p) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
@@ -261,7 +267,7 @@ if (q.get('room')) {
     });
     g2.fillStyle = 'rgba(0,0,0,0.55)'; g2.fillRect(0, row * cell, cell * views.length, 18);
     g2.fillStyle = '#fff'; g2.font = '12px system-ui';
-    g2.fillText(`${q.get('room')}${look ? ' (' + look + ')' : ''} seed ${seed0 + row} | ${W} x ${D} x ${H} m | ${plan.pieces.length} pieces | ${plan.floorMat}`, 6, row * cell + 13);
+    g2.fillText(`${q.get('room')}${plan.room.venue ? ' / ' + ((MB.interiors.venue(plan.room) || {}).label || plan.room.venue) : ''}${look ? ' (' + look + ')' : ''} seed ${seed0 + row} | ${W} x ${D} x ${H} m | ${plan.pieces.length} pieces | ${plan.floorMat}`, 6, row * cell + 13);
     scene.remove(room);
   }
   window.__sheetDone = { rows: n, w: out.width, h: out.height, problems: probs };
