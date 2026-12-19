@@ -17,6 +17,7 @@
   const PACK = [0xd8342c, 0x2a6ad0, 0xf0c020, 0x2a9a4a, 0xe87a20, 0x8a3ab0, 0xf4f0e8, 0x20a0c0, 0xc02060, 0x4a3a30, 0x7ac040, 0xf2ece0, 0xe8e4f0, 0xf0e0c8, 0xb0c8d8];
   const DRINK = [0xd8e6ee, 0x8a4a1a, 0x2a1810, 0x3a7ad0, 0xe0a020, 0x40a040, 0xd03030, 0xf0f0f0];
   const WINE = [0x1e3a1e, 0x4a2a10, 0xd8e0d0, 0x2a2a2a, 0x6a3a10];
+  const CRUST = [0xb07838, 0xc08848, 0x9a6230, 0xd0a060, 0x8a5428];
   const SPINE = [0x8a2020, 0x1e3a6a, 0x2a5a3a, 0xe8e0c8, 0x1e1e20, 0xc89a30, 0x6a4a8a, 0xd06030, 0x4a6a8a];
   const GONDOLA = ['wall', 'island', 'endcap'];
   const pick = F.pick;
@@ -36,7 +37,7 @@
       back: ['pegboard', 'solid', 'slatwall'],
       module: ['90', '120'],
       strip: ['white', 'yellow', 'none'],
-      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'magazines', 'gifts'],
+      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'magazines', 'gifts', 'bread'],
       topper: ['none', 'header'],
       ends: ['panel', 'open'],
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech', 'hinoki'],
@@ -54,7 +55,7 @@
       if (def('goods')) {
         if ((s.goods === 'magazines') !== (s.kind === 'magazine')) out.push('magazines go in a magazine rack, and it holds only magazines');
         if (s.goods === 'gifts' && gond) out.push('gift boxes sit on stepped displays and platforms');
-        if ((s.kind === 'stepped' || s.kind === 'platform') && !['gifts', 'packaged', 'books'].includes(s.goods)) out.push('a display holds gift boxes, packaged goods or books');
+        if ((s.kind === 'stepped' || s.kind === 'platform') && !['gifts', 'packaged', 'books', 'bread'].includes(s.goods)) out.push('a display holds gift boxes, packaged goods, books or bread');
       }
       if (def('topper') && s.topper === 'header' && !['wall', 'island'].includes(s.kind)) out.push('a header sign tops a wall or island run');
       if (def('ends') && !gond && s.ends !== 'panel') out.push('displays have closed ends (panel)');
@@ -203,6 +204,12 @@
           if (x + 2 * r > gx1 - 0.006) break;
           for (let t = 0; t < tiers; t++) { const c = [x + r, yAt(0.006 + r), z + t * h]; put(x, x + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, k, () => m.as(name, 'aluminum', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.008, r], [h, r * 0.86]], 8, k), { joint: true })); }
           x += 2 * r + 0.004;
+        } else if (goods === 'bread') {
+          // loaves side by side across the shelf, a rounded crust each
+          const w = 0.2 + R() * 0.1, h = Math.min(hMax, 0.08 + R() * 0.05), d = Math.min(dAv - 0.012, 0.11 + R() * 0.05), kb = lin(pick(CRUST, R)), xx = x;
+          if (x + w > gx1 - 0.006 || h < 0.05) break;
+          put(xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, kb, () => box(name, 'food', xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, h * 0.45, kb));
+          x += w + 0.012;
         } else if (goods === 'books') {
           const w = 0.016 + R() * 0.03, h = Math.min(hMax, 0.17 + R() * 0.09), d = Math.min(dAv - 0.01, 0.15 + R() * 0.05), kb = lin(pick(SPINE, R)), xx = x;
           if (x + w > gx1 - 0.006) break;
@@ -288,19 +295,20 @@
       }
     function flat(name, gx0, gx1, gy0, gy1, z, hMax, goods) {
       const run = runOf(name), R = run.R;
+      const bread = goods === 'bread';
       const books = goods === 'books', frozen = goods === 'frozen', w = books ? 0.15 : frozen ? 0.2 : 0.18 + R() * 0.1, d = books ? 0.22 : frozen ? 0.16 : 0.12 + R() * 0.06;
       const cols = Math.max(1, Math.floor((gx1 - gx0 - 0.03) / (w + 0.02))), rows = Math.max(1, Math.floor((gy1 - gy0 - 0.03) / (d + 0.02)));
       const sx = (gx1 - gx0 - cols * w) / (cols + 1), sy = (gy1 - gy0 - rows * d) / (rows + 1);
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
-        const bx0 = gx0 + sx + c * (w + sx), by0 = gy0 + sy + r * (d + sy), k = lin(pick(books ? SPINE : PACK, R));
+        const bx0 = gx0 + sx + c * (w + sx), by0 = gy0 + sy + r * (d + sy), k = lin(pick(books ? SPINE : bread ? CRUST : PACK, R));
         let zz = z;
-        const nStack = books ? 3 + Math.floor(R() * 5) : frozen ? 2 + Math.floor(R() * 4) : 1 + Math.floor(R() * 3);
+        const nStack = bread ? 1 : books ? 3 + Math.floor(R() * 5) : frozen ? 2 + Math.floor(R() * 4) : 1 + Math.floor(R() * 3);
         for (let q = 0; q < nStack; q++) {
-          const hh = books ? 0.016 + R() * 0.014 : goods === 'packaged' ? 0.1 + R() * 0.08 : frozen ? 0.04 + R() * 0.03 : 0.05 + R() * 0.03, kb = books ? lin(pick(SPINE, R)) : k;
+          const hh = books ? 0.016 + R() * 0.014 : bread ? 0.08 + R() * 0.04 : goods === 'packaged' ? 0.1 + R() * 0.08 : frozen ? 0.04 + R() * 0.03 : 0.05 + R() * 0.03, kb = books ? lin(pick(SPINE, R)) : k;
           if (zz + hh > z + hMax) break;
           // (stacked boxes a little smaller up the stack, so no two faces share a plane)
           const ins = q * 0.004, z0 = zz;
-          run.put(bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, kb, () => box(name, books ? 'paper' : 'carton', bx0 + ins, bx0 + w - ins, by0 + ins, by0 + d - ins, z0, z0 + hh, 0, kb, { as: { sharp: true } }));
+          run.put(bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, kb, () => (bread ? box(name, 'food', bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, hh * 0.45, kb) : box(name, books ? 'paper' : 'carton', bx0 + ins, bx0 + w - ins, by0 + ins, by0 + d - ins, z0, z0 + hh, 0, kb, { as: { sharp: true } })));
           zz += hh;
         }
       }

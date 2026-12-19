@@ -269,6 +269,24 @@ sit behind or at one end.
   condiment station by the pickup and off the queue line.
 - **Seating:** two-tops, a window ledge (1.07 m) with stools, a few soft seats. A **small cafe can be
   mostly to-go with very little seating**: 30–50 m² seats 10–20.
+- **Kinds** (the cafe recipe's venue kinds, `I.VENUES.cafe`; odds by look in RECIPE_REWORK.md)
+
+  | Kind | Plan |
+  |---|---|
+  | **Coffee shop** | The plan above: order counter with the pastry case, a wall bench with two-tops, a few armchairs. |
+  | **Espresso bar / third wave (research)** | The machine on the front counter facing the guests, a long bar, a window ledge with stools, one big communal table; few tables, bright and sparse (track light, concrete) [C5]. |
+  | **Coffee and donuts (practice)** | Donut racks and a case behind and in the counter; small fixed tables or counter only; bright battens; fast turnover. |
+  | **Bakery cafe (research)** | The display cases are what the customer sees first on the way in; bread on shelves and racks behind the counter and a bread table in the middle; few seats (retail takes most of the front) [C4]. |
+  | **Tea room (research)** | Tablecloths over small tables, mismatched chairs and china, a tiered cake stand as each table's centerpiece and another on the counter or sideboard; chandeliers and sconces [C3]. |
+  | **Kissaten (research)** | A dark wood counter with a row of glass siphons facing its stools; velvet booths, wood paneling, chandeliers or small warm pendants, dim amber light; small two-tops [C1]. Common in Japan's old towns and onsen towns; none in the US. |
+  | **Chain cafe (practice)** | A long counter run (order, pickup, case), a condiment station off the queue, mixed seating (bench, armchairs, communal table). No brand. |
+  | **Ice cream parlor (research)** | The dipping cabinet is the counter: 4–16 tubs of 3 gal (about 25 cm square) under curved or straight glass, 0.7–0.8 m deep, about 1.3 m high with the glass; a few small tables; in Okinawa a shave-ice shop [C2]. |
+
+  - [C1] Yokogao Magazine, "The nostalgic magic of kissaten": https://www.yokogaomag.com/editorial/the-nostalgic-magic-of-kissaten ; Metropolis, "The fascinating history behind Japanese kissaten": https://metropolisjapan.com/japanese-kissaten/ ; Tokyo Weekender, "Kissaten revival": https://www.tokyoweekender.com/2022/04/kissaten-revival/
+  - [C2] Chef's Deal, commercial ice cream dipping cabinets: https://www.chefsdeal.com/blog/commercial-ice-cream-dipping-cabinets ; Avantco ADC-12 spec (71 in wide, 28 in deep, 52 in high): https://www.webstaurantstore.com/custom-360adc12hc/360ADC12C.html
+  - [C3] Chairish, "Mismatched china": https://www.chairish.com/blog/mismatched-china/ ; Homes & Gardens, vintage afternoon tea essentials: https://www.homesandgardens.com/living/vintage-afternoon-tea-party-essentials
+  - [C4] Toast, "How to design a bakery floor plan": https://pos.toasttab.com/blog/on-the-line/bakery-floor-plan ; WebstaurantStore, "Choosing a bakery floor plan": https://www.webstaurantstore.com/article/313/bakery-floor-plans.html
+  - [C5] Toast, "How to design a coffee shop floor plan": https://pos.toasttab.com/blog/on-the-line/coffee-shop-floor-plans
 
 **Japan**
 - 10 m² is takeout; 23–26 m² is counter only; 33–40 m² is a counter plus a few tables.

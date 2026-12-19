@@ -31,6 +31,7 @@
     'rice-cooker': { w: [0.4, 0.55], d: [0.36, 0.5], h: [0.3, 0.42], mount: 'counter', fin: ['stainless', 'white', 'cream'] },
     'noodle-boiler': { w: [0.45, 0.75], d: [0.6, 0.75], h: [1.0, 1.1], mount: 'floor', fin: ['stainless'] },
     yakitori: { w: [0.6, 1.0], d: [0.22, 0.3], h: [0.18, 0.25], mount: 'counter', fin: ['stainless', 'black'] },
+    siphon: { w: [0.5, 1.2], d: [0.25, 0.35], h: [0.45, 0.6], mount: 'counter', fin: ['stainless', 'black'] },
     hood: { w: [1.2, 3.0], d: [0.9, 1.2], h: [0.5, 0.65], mount: 'wall', fin: ['stainless'] },
   };
   const HOOD_Z = 2.0; // (the hood's bottom edge above the floor)
@@ -54,6 +55,7 @@
     'rice-cooker': ['body', 'lid', 'handle', 'panel', 'vent', 'foot'],
     'noodle-boiler': ['cabinet', 'panel', 'knob', 'water', 'basket', 'splash', 'rail', 'leg'],
     yakitori: ['body', 'coals', 'rail', 'goods', 'foot'],
+    siphon: ['tray', 'burner', 'stand', 'globe', 'bowl', 'tube', 'lid'],
     hood: ['back', 'side', 'top', 'slope', 'skirt', 'filter', 'gutter', 'light'],
   };
   // triangles at most (L0, L1), set from the checker's largest with room to spare
@@ -61,7 +63,7 @@
     espresso: [6000, 1200], grinder: [3000, 500], 'slice-warmer': [7000, 900], 'deck-oven': [5000, 900], slicer: [5000, 900],
     griddle: [4000, 600], fryer: [4500, 800], trompo: [3500, 600], 'soft-serve': [4000, 800], 'shaved-ice': [5000, 900],
     popcorn: [3000, 600], smoker: [6000, 1200], register: [2000, 400], 'hot-snack': [12000, 900], oden: [4000, 600],
-    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [5000, 900], yakitori: [9000, 600], hood: [5000, 900],
+    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [5000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [5000, 900],
   };
 
   F.family({
@@ -94,6 +96,7 @@
       ramen: { kind: ['noodle-boiler', 'rice-cooker', 'hood'] },
       izakaya: { kind: ['yakitori', 'rice-cooker', 'hood'] },
       kakigori: { kind: ['shaved-ice'] },
+      kissaten: { kind: ['siphon', 'grinder', 'register'], finish: ['stainless', 'black'] },
     },
     palette(s, r) {
       return { finish: FINISH[s.finish] || FINISH.stainless, seed: Math.floor(r() * 1e9) };
@@ -389,6 +392,33 @@
         lathe('ice', 'food', [0, yh, 0.08], [0, 0, 1], [[0, 0.066], [0.03, 0.06], [0.07, 0.035], [0.09, 0.012]], N(16, 8), lin(0xf4f6f8));
         if (hi) lathe('ice.syrup', 'food', [0, yh, 0.13], [0, 0, 1], [[0, 0.048], [0.03, 0.033], [0.045, 0.013]], 16, food([0xd02a3a, 0x2a8ad0, 0x3ab04a, 0xe0c020][Math.floor(rnd() * 4)]), { caps: [false, true], as: { solid: false } });
         top(Rw, yh, 0, R[0], R[1]);
+        return meta();
+      }
+      case 'siphon': {
+        // ---- a kissaten's siphon row: 2-5 glass siphons on a tray, each a lower globe of coffee held
+        // over its small burner by a clamp on a stand at the back, the upper bowl on its tube in the
+        // globe's neck, a lid on the bowl
+        const n = Math.max(2, Math.min(5, Math.floor((W - 0.04) / 0.22))), p = (W - 0.04) / n, zt = 0.025;
+        const rL = Math.min(0.06, p / 2 - 0.015), yc = yf + 0.03 + rL, ys = yb - 0.035, zG0 = 0.1, zN = zG0 + 1.9 * rL, zNt = zN + 0.025, zB = zNt + 0.01, rB = Math.min(0.042, rL * 0.72);
+        box('tray', fMat, x0, x1, yf, yb, 0, zt, 0.006, kF);
+        for (let i = 0; i < n; i++) {
+          const ux = x0 + 0.02 + p * (i + 0.5), kB = lin(0x2a1a10);
+          lathe('burner.' + i, 'powder', [ux, yc, zt], [0, 0, 1], [[0, 0.034], [0.05, 0.032], [zG0 - zt + 0.004, 0.02]], N(16, 8), kDark);
+          // (the globe: a sphere from its foot to its neck)
+          const prof = [[0, 0.008]];
+          for (let k = 1; k <= N(10, 4); k++) { const t = (k / N(10, 4)) * Math.PI * 0.9, z = rL * (1 - Math.cos(t)), r = rL * Math.sin(t); if (z < zN - zG0 - 0.002) prof.push([z, Math.max(0.0155, r)]); }
+          prof.push([zN - zG0, 0.0155], [zNt - zG0, 0.0155]);
+          lathe('globe.' + i, 'glass', [ux, yc, zG0], [0, 0, 1], prof, N(20, 8), kGlass, { as: { solid: false, sharp: true } });
+          if (hi) lathe('globe.' + i + '.coffee', 'food', [ux, yc, zG0 + 0.003], [0, 0, 1], [[0, 0.012], [rL * 0.4, rL * 0.8], [rL * 0.9, rL * 0.97], [rL * 1.1, rL * 0.97]], 16, kB);
+          rod('tube.' + i, 'glass', [ux, yc, zN - 0.04], [ux, yc, zB + 0.012], 0.007, kGlass, { n: N(10, 6) });
+          lathe('bowl.' + i, 'glass', [ux, yc, zB], [0, 0, 1], [[0, 0.012], [0.03, rB], [H - 0.012 - zB, rB + 0.004]], N(20, 8), kGlass, { as: { solid: false, sharp: true } });
+          lathe('lid.' + i, 'chrome', [ux, yc, H - 0.014], [0, 0, 1], [[0, rB + 0.008], [0.006, rB + 0.008], [0.01, 0.014], [0.014, 0.008]], N(16, 8), kSteel);
+          // the stand: a post at the back, its arm to a clamp round the globe's neck
+          rod('stand.' + i, 'chrome', [ux, ys, zt], [ux, ys, zNt + 0.006], 0.007, kSteel, { n: N(10, 6) });
+          rod('stand.' + i + '.arm', 'chrome', [ux, ys, zN + 0.012], [ux, yc + 0.012, zN + 0.012], 0.006, kSteel, { n: N(8, 4) });
+          lathe('stand.' + i + '.clamp', 'chrome', [ux, yc, zN + 0.004], [0, 0, 1], [[0, 0.021], [0.016, 0.021]], N(16, 8), kSteel);
+        }
+        top(x0 + 0.02 + p / 2, yc, 0, R[0], R[1]);
         return meta();
       }
       case 'popcorn': {

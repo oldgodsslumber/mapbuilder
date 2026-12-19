@@ -14,16 +14,16 @@
   const { lin, rbox, tube } = K;
   const FRAME = { black: 0x222224, stainless: 0xd8dadc, white: 0xeceae6 };
   const pick = F.pick;
-  const units = (s) => Math.max(1, Math.min({ 'reach-in': 6, upright: 2, multideck: 3, chest: 1, 'walkin-front': 10 }[s.kind] || 1, Math.floor(s.units)));
+  const units = (s) => Math.max(s.kind === 'dipping' ? 2 : 1, Math.min({ 'reach-in': 6, upright: 2, multideck: 3, chest: 1, 'walkin-front': 10, dipping: 4 }[s.kind] || 1, Math.floor(s.units)));
   // stocked levels (for the budget)
-  const levels = (s) => (s.kind === 'chest' ? 2 : units(s) * (s.kind === 'multideck' ? 5 : 5));
+  const levels = (s) => (s.kind === 'chest' ? 2 : s.kind === 'dipping' ? 2 + units(s) : units(s) * (s.kind === 'multideck' ? 5 : 5));
   const DOOR_KINDS = ['reach-in', 'upright', 'walkin-front'];
 
   F.family({
     id: 'cooler', name: 'Refrigerated cases', kind: 'cooler',
     budget: (s) => ({ l0: 4000 + 2000 * levels(s), l1: 400 + 70 * levels(s) }),
     slots: {
-      kind: ['reach-in', 'multideck', 'chest', 'upright', 'walkin-front'],
+      kind: ['reach-in', 'multideck', 'chest', 'upright', 'walkin-front', 'dipping'],
       frame: ['black', 'stainless', 'white'],
       handle: ['bar', 'recessed'],
       header: ['lit', 'plain'],
@@ -32,17 +32,18 @@
       clerk: ['side', 'back'],
     },
     dims: {
-      units: (s) => ({ 'reach-in': [2, 6.99], upright: [1, 2.99], multideck: [1, 3.99], chest: [1, 1], 'walkin-front': [3, 10.99] })[s.kind],
-      height: (s) => ({ 'reach-in': [2.05, 2.3], upright: [1.9, 2.05], multideck: [1.85, 2.1], chest: [0.82, 0.9], 'walkin-front': [2.5, 2.75] })[s.kind],
-      depth: (s) => ({ 'reach-in': [0.75, 0.95], upright: [0.6, 0.72], multideck: [0.8, 0.95], chest: [0.85, 1.0], 'walkin-front': [2.4, 3.7] })[s.kind],
+      units: (s) => ({ 'reach-in': [2, 6.99], upright: [1, 2.99], multideck: [1, 3.99], chest: [1, 1], 'walkin-front': [3, 10.99], dipping: [2, 4.99] })[s.kind],
+      height: (s) => ({ 'reach-in': [2.05, 2.3], upright: [1.9, 2.05], multideck: [1.85, 2.1], chest: [0.82, 0.9], 'walkin-front': [2.5, 2.75], dipping: [1.2, 1.35] })[s.kind],
+      depth: (s) => ({ 'reach-in': [0.75, 0.95], upright: [0.6, 0.72], multideck: [0.8, 0.95], chest: [0.85, 1.0], 'walkin-front': [2.4, 3.7], dipping: [0.7, 0.85] })[s.kind],
     },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined;
       const doors = DOOR_KINDS.includes(s.kind);
       if (def('handle') && !doors && s.handle !== 'bar') out.push('only doors have handles (bar as a placeholder)');
-      if (def('header') && s.kind === 'chest' && s.header !== 'plain') out.push('a chest freezer has no header');
+      if (def('header') && (s.kind === 'chest' || s.kind === 'dipping') && s.header !== 'plain') out.push('a chest freezer or a dipping cabinet has no header');
+      if (def('frame') && s.kind === 'dipping' && s.frame === 'black') out.push('a dipping cabinet is white or stainless');
       if (def('goods')) {
-        if (s.kind === 'chest' && s.goods !== 'frozen') out.push('a chest freezer holds frozen goods');
+        if ((s.kind === 'chest' || s.kind === 'dipping') && s.goods !== 'frozen') out.push('a chest freezer or a dipping cabinet holds frozen goods');
         if (s.goods === 'frozen' && s.kind === 'multideck') out.push('frozen goods need doors or lids');
         if (s.goods === 'kegs' && s.kind !== 'walkin-front') out.push('kegs stand in a walk-in');
         if (s.goods === 'prepared' && s.kind === 'walkin-front') out.push('a walk-in holds drinks, dairy, frozen goods or kegs');
@@ -57,12 +58,14 @@
       cafe: { kind: ['upright', 'multideck'], frame: ['black', 'stainless'], goods: ['drinks', 'prepared'], header: ['lit', 'plain'] },
       liquor: { kind: ['reach-in', 'upright', 'walkin-front'], frame: ['black', 'stainless'], goods: ['drinks', 'cans'], header: ['lit'] },
       taproom: { kind: ['walkin-front'], frame: ['black', 'stainless'], goods: ['kegs', 'cans'], header: ['lit', 'plain'] },
+      icecream: { kind: ['dipping'], frame: ['white', 'stainless'], goods: ['frozen'], header: ['plain'], blind: ['none'] },
     },
     palette(s, r) {
       return { frame: FRAME[s.frame], inside: s.frame === 'black' ? 0x2a2a2c : 0xe8e8e4, header: pick([0xc82a2a, 0x2a5ab0, 0x2a8a4a, 0xf0f0ec, 0x1e1e20], r), stock: Math.floor(r() * 1e9), panel: pick([0xf0f0ec, 0xe8e6e0, 0xd8dadc], r) };
     },
     details(s) {
       const doors = DOOR_KINDS.includes(s.kind), wf = s.kind === 'walkin-front';
+      if (s.kind === 'dipping') return ['frame', 'glass', 'tub', 'goods', 'rail', 'grille'];
       if (wf) return ['frame', 'door', 'door.0.glass', 'handle', 'shelf', s.header === 'lit' && 'header', 'grille', 'goods', 'box', 'clerk', 'clerk.handle', 'clerk.hinge', 'clerk.kick'];
       return ['frame', doors && 'door', doors && 'door.0.glass', doors && 'handle', s.kind !== 'chest' && 'shelf', s.header === 'lit' && 'header', s.kind === 'multideck' && 'canopy', s.kind === 'multideck' && 'bumper',
         s.kind === 'chest' && 'lid', 'grille', s.blind === 'night-blind' && 'blind', 'goods'];
@@ -112,6 +115,7 @@
         shelves.push({ rect: [bx0 + 0.03, yF + 0.03, bx1 - 0.03, yB - 0.03], z });
       }
     }
+    if (s.kind === 'dipping') return dipping(s, lod, m, { box, kF, fMat, kIn, kDark, kSteel, kGlass, sharp, shelves, probes });
     if (s.kind === 'walkin-front') return walkinFront(s, lod, m, { box, st, door, header, bayShelves, kF, fMat, kIn, kDark, kSteel, sharp, shelves, probes });
     if (s.kind === 'reach-in' || s.kind === 'upright') {
       // ---- doors in a frame; the cold room (or the cabinet) behind them
@@ -197,6 +201,47 @@
     st.flat('goods.well', x0 + wall, x1 - wall, -D / 2 + wall, D / 2 - wall, zIn, H - 0.03 - zIn, 'frozen');
     probes.push({ name: 'height', x: x0 + 0.02, y: 0, range: [0.82, 0.92] });
     return { shelves: [{ rect: [x0 + wall + 0.03, -D / 2 + wall + 0.03, x1 - wall - 0.03, D / 2 - wall - 0.03], z: zIn }], probes, clearance: { front: 1.0, back: 1.0, side: 0 } };
+  }
+  // ---- the ice cream dipping cabinet: a white or stainless body on a dark plinth, the well of round
+  // tubs in two rows (each its flavor's color, scooped down a little), the curved glass over the
+  // customers' side (bent panes from the front's top edge up and back to the top rail, glass ends),
+  // the staff's open side behind with its rail. Front (the glass) toward -y, the staff at +y.
+  function dipping(s, lod, m, c) {
+    const { box, kF, fMat, kDark, kSteel, kGlass, sharp, shelves, probes } = c;
+    const hi = lod === 0, N = (a, b) => (hi ? a : b), T = F.kitTools(m, hi);
+    const n = units(s), W = 0.4 + 0.4 * n, H = s.height, D = s.depth, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const wall = 0.06, kick = 0.1, zTop = 0.86, zIn = zTop - 0.22, rT = 0.105, R = F.rng(s.colors.stock | 0);
+    // the plinth, the body's walls round the well, the well's floor
+    box('frame.plinth', fMat, x0 + 0.04, x1 - 0.04, yf + 0.04, yb - 0.04, 0, kick, 0, kDark, sharp);
+    box('grille', 'iron', x0 + 0.1, x1 - 0.1, yf + 0.036, yf + 0.04, 0.02, kick - 0.02, 0, kDark, sharp);
+    box('frame.front', fMat, x0, x1, yf, yf + wall, kick, zTop, N(0.006, 0), kF);
+    box('frame.back', fMat, x0, x1, yb - wall, yb, kick, zTop, N(0.006, 0), kF);
+    for (const [a, b, j] of [[x0, x0 + wall, 0], [x1 - wall, x1, 1]]) box('frame.end.' + j, fMat, a, b, yf + wall, yb - wall, kick, zTop, N(0.006, 0), kF);
+    box('frame.floor', fMat, x0 + wall, x1 - wall, yf + wall, yb - wall, kick, zIn, 0, lin(0xd8dadc), sharp);
+    // the tubs: two rows across the well, a flavor each
+    const nc = Math.max(2, Math.floor((W - 2 * wall) / (2 * rT + 0.02))), pc = (W - 2 * wall) / nc, rows = [yf + wall + 0.02 + rT, yb - wall - 0.02 - rT];
+    const FLAVOR = [0xf4ecd0, 0x5a3420, 0xf0b8c4, 0xb8e0b0, 0xf4e080, 0xe8d8b0, 0x8a3a5a, 0xd88a40];
+    rows.forEach((y, j) => {
+      for (let i = 0; i < nc; i++) {
+        const x = x0 + wall + pc * (i + 0.5), nm = j + '.' + i, ht = zTop - 0.03 - zIn;
+        T.lathe('tub.' + nm, 'carton', [x, y, zIn], [0, 0, 1], [[0, rT - 0.006], [ht, rT]], N(16, 6), lin(0xf2f0ea));
+        if (hi) T.lathe('goods.' + nm, 'food', [x, y, zIn + ht - 0.002], [0, 0, 1], [[0, rT - 0.006], [0.012, rT * 0.8], [0.02, rT * 0.35], [0.024, 0.01]], 14, lin(FLAVOR[Math.floor(R() * FLAVOR.length)]));
+      }
+      shelves.push({ rect: [x0 + wall + 0.02, y - rT, x1 - wall - 0.02, y + rT], z: zIn });
+    });
+    // the curved glass: bent panes from the front's top edge up and back to the top rail
+    const yR = yf + Math.min(0.4, D * 0.5), arc = [];
+    const nA = N(6, 3);
+    for (let k = 0; k <= nA; k++) { const t = (k / nA) * (Math.PI / 2); arc.push([yf + 0.01 + (yR - yf - 0.01) * (1 - Math.cos(t)), zTop + (H - 0.03 - zTop) * Math.sin(t)]); }
+    for (let k = 0; k < nA; k++) T.tslab('glass.' + k, 'glass', x0 + 0.012, x1 - 0.012, [0, arc[k][0], arc[k][1]], [0, arc[k + 1][0], arc[k + 1][1]], 0.006, kGlass, { sharp: true, solid: false });
+    // (the glass ends: the arc's outline down to the body's top)
+    for (const [xa, j] of [[x0 + 0.004, 0], [x1 - 0.016, 1]]) T.prism('glass.end.' + j, 'glass', [[yf + 0.004, zTop - 0.003], ...arc.slice(1).map(([y, z]) => [y, z]), [yR, zTop - 0.003]].reverse().filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 0.004).reverse(), xa, xa + 0.012, 0, kGlass, { axis: 'x', as: { sharp: true, solid: false } });
+    // the top rail over the glass's back edge, on posts at the ends; the staff's rail along the back
+    box('rail.top', 'stainless', x0, x1, yR - 0.03, yR + 0.05, H - 0.03, H, N(0.004, 0), kSteel);
+    for (const [xa, j] of [[x0, 0], [x1 - 0.025, 1]]) box('rail.post.' + j, 'stainless', xa, xa + 0.025, yR - 0.03, yR + 0.05, zTop, H - 0.03, N(0.003, 0), kSteel);
+    box('rail.back', 'stainless', x0, x1, yb - wall, yb + 0.01, zTop, zTop + 0.025, N(0.004, 0), kSteel);
+    probes.push({ name: 'height', x: (x0 + x1) / 2, y: yR + 0.01, range: [1.2, 1.35] });
+    return { shelves, probes, clearance: { front: 1.0, back: 0.9, side: 0 } };
   }
   // ---- the walk-in front: the customer face of a walk-in cooler. A run of glass doors (0.76 m) in a
   // frame with its header, stocked shelves (or kegs on racks) behind each door, and the walk-in's

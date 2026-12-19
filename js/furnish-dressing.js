@@ -56,6 +56,7 @@
     roll: { w: [0.3, 0.34], d: [0.14, 0.18], h: [0.2, 0.26] },
     susan: { w: [0.6, 0.9], d: [0.6, 0.9], h: [0.04, 0.06] },
     number: { w: [0.06, 0.08], d: [0.06, 0.08], h: [0.12, 0.18] },
+    cakestand: { w: [0.25, 0.35], d: [0.25, 0.35], h: [0.25, 0.4] },
   };
   const rMax = (it) => Math.max(...it.prof.map((q) => q[1]), ...it.cap[0].map((q) => q[1]));
   const hOf = (it) => it.prof[it.prof.length - 1][0] + it.cap[0][it.cap[0].length - 1][0];
@@ -68,23 +69,25 @@
 
   F.family({
     id: 'dressing', name: 'Table dressing', kind: 'dressing',
-    budget: (s) => ({ l0: ({ caddy: 4800, napkin: 900, menu: 700, call: 500, tissue: 500, jug: 2600, chopsticks: 1600, roll: 1400, susan: 900, number: 600 })[s.kind], l1: ({ caddy: 1200, napkin: 200, menu: 160, call: 120, tissue: 120, jug: 640, chopsticks: 400, roll: 340, susan: 220, number: 140 })[s.kind] }),
+    budget: (s) => ({ l0: ({ caddy: 4800, napkin: 900, menu: 700, call: 500, tissue: 500, jug: 2600, chopsticks: 1600, roll: 1400, susan: 900, number: 600, cakestand: 4000 })[s.kind], l1: ({ caddy: 1200, napkin: 200, menu: 160, call: 120, tissue: 120, jug: 640, chopsticks: 400, roll: 340, susan: 220, number: 140, cakestand: 700 })[s.kind] }),
     slots: {
       kind: Object.keys(KD),
       set: Object.keys(SET),
       tray: Object.keys(TRAY),
+      stand: ['tiered', 'dome'],
     },
-    // (round pieces, the lazy susan and the call button, take w as their diameter)
+    // (round pieces, the lazy susan, the call button and the cake stand, take w as their diameter)
     // (a caddy's tray is as wide as its set needs, with 5-20 mm between the pieces)
     dims: {
       w: (s) => (s.kind === 'caddy' && s.set ? setSize(s.set).w : KD[s.kind].w),
-      d: (s) => (s.kind === 'caddy' && s.set ? setSize(s.set).d : KD[s.kind].d),
+      d: (s) => (s.kind === 'caddy' && s.set ? setSize(s.set).d : s.kind === 'cakestand' && s.w ? [s.w, s.w] : KD[s.kind].d),
       h: (s) => (s.kind === 'caddy' && s.set ? setSize(s.set).h : KD[s.kind].h),
     },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined;
       if (def('set') && def('tray') && s.tray === 'wire' && (s.set === 'japan' || s.set === 'okinawa' || s.set === 'ramen')) out.push('a Japanese set stands in a wood, plastic or lacquer tray');
       if (def('set') && def('tray') && s.tray === 'lacquer' && !(s.set === 'japan' || s.set === 'okinawa')) out.push('a lacquer tray carries a Japanese set');
+      if (def('stand') && def('kind') && s.kind !== 'cakestand' && s.stand !== 'tiered') out.push('only a cake stand is tiered or domed (tiered as a placeholder)');
       return out;
     },
     styles: {
@@ -99,6 +102,8 @@
       ramen: { kind: ['caddy', 'jug', 'chopsticks', 'tissue'], set: ['ramen'], tray: ['plastic', 'steel', 'wood'] },
       izakaya: { kind: ['caddy', 'chopsticks', 'menu'], set: ['japan'], tray: ['wood', 'lacquer'] },
       okinawa: { kind: ['caddy', 'jug', 'tissue'], set: ['okinawa'], tray: ['wood', 'plastic', 'lacquer'] },
+      tearoom: { kind: ['cakestand'], stand: ['tiered', 'dome'] },
+      bakery: { kind: ['cakestand'], stand: ['dome'] },
     },
     palette(s, r) { return { accent: pick([0xc02a22, 0x2f5fa8, 0x2a2c30, 0xe8c020, 0x3a8a4a, 0xf0eee8], r), seed: Math.floor(r() * 1e9) }; },
     details(s) {
@@ -112,6 +117,7 @@
         case 'chopsticks': return ['box', 'lid', 'sticks'];
         case 'roll': return ['base', 'post', 'roll', 'rod'];
         case 'susan': return ['base', 'top'];
+        case 'cakestand': return s.stand === 'dome' ? ['plate', 'cake', 'dome', 'knob'] : ['foot', 'rod', 'plate', 'cake', 'finial'];
         default: return ['base', 'post', 'card'];
       }
     },
@@ -141,7 +147,7 @@
       return top + cp[cp.length - 1][0];
     }
     let top = H;
-    if (!hi && !['caddy', 'jug', 'susan', 'roll'].includes(s.kind)) {
+    if (!hi && !['caddy', 'jug', 'susan', 'roll', 'cakestand'].includes(s.kind)) {
       // (L1 of a small piece: one block in its outline)
       const ex = s.kind === 'tissue' ? 0.045 : s.kind === 'chopsticks' ? 0.05 : 0;
       const W = s.w, D = s.kind === 'call' || s.kind === 'number' ? s.w : s.d;
@@ -274,6 +280,40 @@
         lathe('top', 'glass', [0, 0, H - 0.012], [0, 0, 1], [[0, r], [0.012, r]], N(48, 12), kGlass);
         probes.push({ name: 'height', size: 'h', value: H, range: KD.susan.h });
         break;
+      }
+      case 'cakestand': {
+        const r = s.w / 2, CAKE = [0xf4e4c8, 0x6a3a22, 0xf0b0c0, 0xe8c070, 0xf8f4ec, 0xc04a3a], kP = lin(pick([0xf8f6f0, 0xf2f0ea, 0xe8f0f0], R));
+        if (s.stand === 'dome') {
+          // a cake plate on a short pedestal, a whole cake on it under a glass dome with its knob
+          const zp = 0.06, rc = r * 0.68, hc = Math.min(0.1, H * 0.3), hd = H - zp - 0.012 - 0.025;
+          lathe('plate', 'china', [0, 0, 0], [0, 0, 1], [[0, r * 0.4], [0.008, r * 0.38], [zp - 0.012, r * 0.16], [zp - 0.006, r * 0.95], [zp, r]], N(32, 10), kP);
+          lathe('cake', 'food', [0, 0, zp], [0, 0, 1], [[0, rc], [hc - 0.01, rc], [hc, rc * 0.92]], N(24, 8), lin(pick(CAKE, R)));
+          if (hi) lathe('cake.top', 'food', [0, 0, zp + hc - 0.004], [0, 0, 1], [[0, rc * 0.9], [0.008, rc * 0.82], [0.012, rc * 0.3]], 20, lin(pick(CAKE, R)));
+          const dp = []; for (let k = 0; k <= N(8, 3); k++) { const t = (k / N(8, 3)) * (Math.PI / 2); dp.push([hd * Math.sin(t), Math.max(0.012, (r - 0.012) * Math.cos(t))]); }
+          lathe('dome', 'glass', [0, 0, zp + 0.001], [0, 0, 1], dp, N(28, 10), kGlass, { as: { solid: false, sharp: true } });
+          lathe('knob', 'glass', [0, 0, zp + hd - 0.002], [0, 0, 1], [[0, 0.012], [0.012, 0.018], [0.025, 0.012]], N(14, 6), kGlass, { as: { sharp: true } });
+          top = H;
+        } else {
+          // a tiered stand: a foot, a rod up the middle, two or three plates getting smaller, each
+          // with cakes on it, a finial on top
+          const nt = H >= 0.32 ? 3 : 2, zf = 0.012, zTopP = H - 0.06, step = (zTopP - 0.02) / (nt - 1 || 1);
+          lathe('foot', 'chrome', [0, 0, 0], [0, 0, 1], [[0, 0.05], [0.006, 0.048], [zf, 0.012]], N(20, 8), kChrome);
+          rod('rod', 'chrome', [0, 0, zf], [0, 0, H - 0.03], 0.006, kChrome, { n: N(10, 6) });
+          lathe('finial', 'chrome', [0, 0, H - 0.03], [0, 0, 1], [[0, 0.009], [0.012, 0.014], [0.024, 0.01], [0.03, 0.004]], N(12, 6), kChrome);
+          for (let i = 0; i < nt; i++) {
+            const z = 0.02 + step * i, rp = r * (1 - 0.22 * i), nm = 'plate.' + i;
+            lathe(nm, 'china', [0, 0, z], [0, 0, 1], [[0, rp * 0.7], [0.006, rp * 0.92], [0.01, rp]], N(28, 10), kP);
+            // the cakes in a ring round the rod, clear of it and of the plate's rim
+            const nc = Math.max(3, Math.floor((2 * Math.PI * rp * 0.6) / 0.07)), rc = Math.min(0.026, rp * 0.22), rr = (rp + 0.012) / 2 + 0.005;
+            if (hi || i === 0) for (let k = 0; k < nc; k++) {
+              const a = (k / nc) * Math.PI * 2 + i * 0.4, cx = Math.cos(a) * rr, cy = Math.sin(a) * rr, hc = Math.min(0.035, step - 0.03);
+              lathe('cake.' + i + '.' + k, 'food', [cx, cy, z + 0.009], [0, 0, 1], [[0, rc], [hc * 0.7, rc], [hc, rc * 0.5]], N(10, 4), lin(pick(CAKE, R)));
+            }
+          }
+          top = H;
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: KD.cakestand.h });
+        return { probes, top, mount: 'surface' };
       }
       default: {
         // a table number: a weighted disc, a post, a card in a clip
