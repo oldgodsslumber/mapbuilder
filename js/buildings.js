@@ -1905,6 +1905,48 @@
     const jpPack0 = jpPack;
     return { chr, jp: jpPack0, at: roomUse, ground: () => roomUse(0), shop: (k, trade) => ((jpPack ? (JP_TRADE[trade] ? jpRoom(0, trade) : 0) : usRoom(0, trade)) || TRADE_USE[trade] || 1) + ((seed + k * 37) % 97) / 971 };
   };
+  // What building b is inside (INTERIORS_GUIDE.md 1.7), rolled once when it is generated and kept on
+  // it as b.interior: {use (its walk-in ground floor's room number, B.WALKIN), recipe (js/interiors.js),
+  // venue (the kind: a dive, a sports bar, a taqueria; null for a trade with none), back (its back
+  // door, js/yard.js storeRoll: {i, d}, the wall of MB.yard.ccw(footprint) and m along it; null: none),
+  // key (the seed, type and design it was rolled for)}, or null when it has no room to walk into.
+  // Seeded only: the same building rolls the same every time. Kept until the building is randomized
+  // (a new seed), retyped or given a design, or what is behind its glass changes; the furniture's
+  // layout still follows the code. (js/interior-kinds.js: the kinds and their odds.)
+  B.interiorKey = (b) => `${b.seed | 0}|${b.buildingType || ''}|${b.designId || ''}`;
+  B.rollInterior = function (b) {
+    const r = b.resolved, K = MB.interiorKinds, Y = MB.yard;
+    if (!r || !r.footprint || r.footprint.length < 3 || !r.frontDir || !K || !Y) return null;
+    const type = B.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.6;
+    const use = Math.floor(B.roomUser(b, r, type, fh).ground()), recipe = B.WALKIN.includes(use) ? K.recipeOf(use, r.trade) : null;
+    if (!recipe) return null;
+    const fp = Y.ccw(r.footprint);
+    let venue = K.namedVenue(b, r, recipe, use);
+    if (!venue && K.VENUES[recipe]) {
+      // (the room as js/interiors.js I.fromBuilding takes it: in from the front door's wall (Y.frontDoor),
+      // at most 20 m of it and 18 m deep, under the ground floor's ceiling)
+      const fdr = Y.frontDoor(b, fp), fi = fdr ? fdr.i : 0, len = (i) => { const q = fp[(i + 1) % fp.length]; return Math.hypot(q[0] - fp[i][0], q[1] - fp[i][1]); };
+      const A = fp[fi], Q = fp[(fi + 1) % fp.length], l = len(fi) || 1, n = [-(Q[1] - A[1]) / l, (Q[0] - A[0]) / l];
+      const depth = Math.max(...fp.map((p) => (p[0] - A[0]) * n[0] + (p[1] - A[1]) * n[1]));
+      const W = +Math.min(20, l - 0.3).toFixed(3), D = +Math.min(18, depth - 0.3).toFixed(3), H = +Math.max(2.8, Math.min(4.2, fh - 0.3)).toFixed(3);
+      const bio = B.biome(r.biome), region = recipe === 'izakaya' || B.leftHandPack(bio) ? 'jp' : 'us';
+      venue = K.venueOf({ recipe, region, look: K.lookOf(bio && bio.id, region), seed: K.roomSeed(b.id), W, D, H });
+    }
+    return { use, recipe, venue: venue || null, back: Y.storeRoll(b, fp), key: B.interiorKey(b) };
+  };
+  // building b's roll brought up to date after an edit: kept while it is the same building (its key)
+  // and the same place (its room number and recipe); a kind its trade names now (set by hand,
+  // 'bar/sports') taken; its back door rolled again only when the wall it was on is gone or no longer
+  // its back (an outline redrawn). undefined: no room.
+  B.keptInterior = function (b) {
+    const prev = b.interior;
+    if (!prev || prev.key !== B.interiorKey(b)) return B.rollInterior(b) || undefined;
+    const now = B.rollInterior(b);
+    if (!now || now.use !== prev.use || now.recipe !== prev.recipe) return now || undefined;
+    const fp = MB.yard.ccw(b.resolved.footprint), back = prev.back && MB.yard.storeFits(b, fp, prev.back) ? prev.back : now.back;
+    const venue = MB.interiorKinds.namedVenue(b, b.resolved, now.recipe, now.use) || prev.venue;
+    return back === prev.back && venue === prev.venue ? prev : Object.assign({}, prev, { back, venue });
+  };
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
   // The roof written out over one piece (the building, an estate wing, a design's section): one roof
   // section per wing, a ridge over a plain four-sided piece, and the span, so the 3D view and an
@@ -2458,6 +2500,9 @@
     if (extra) Object.assign(b, extra);
     b.resolved = B.resolve(b);
     if (!manual && (!b.resolved || !b.resolved.footprint.length)) return null; // nothing fits: leave the lot empty
+    // (what it is inside, rolled now and kept: B.rollInterior)
+    const iv = b.resolved ? B.rollInterior(b) : null;
+    if (iv) b.interior = iv;
     D.add(BUILD, b);
     return b;
   };
@@ -2474,20 +2519,12 @@
   // only the building turns. Generated buildings follow their lot and are left alone.
   const mid = (pts) => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
   const ownLot = (b) => { const lot = D.get(LOTS, b.lot); return lot && !lot.zone && !lot.lane && B.onLot(lot.id) === b ? lot : null; };
-  // what building b's walk-in ground floor is inside (js/interiors.js: its kind's label, a sports bar,
-  // a takeout counter), or null: once the 3D view has drawn its windows; the interiors loaded on the
-  // first ask, the inspector drawn again when they are
+  // what building b's walk-in ground floor is inside (its roll, b.interior: its kind's label, a sports
+  // bar, a takeout counter), or null
   B.insideName = function (b) {
-    const V3 = MB.view3d, IL = MB.interiorsLive;
-    if (!V3 || !V3.buildingWins || !V3.roomUses || !IL) return null;
-    if (!(V3.roomUses(b.id) || []).some((k) => IL.CODES.includes(Math.floor(k)))) return null;
-    const wins = V3.buildingWins(b.id), I = MB.interiors;
-    if (!wins || !wins.length) return null;
-    if (!I || !I.fromBuilding) { if (!B.insideName.asked) { B.insideName.asked = true; IL.load().then((ok) => ok && MB.bus.emit('inspector-live')); } return null; }
-    const at = I.fromBuilding(b, wins, (b.resolved && b.resolved.floorHeight) || (B.type(b.buildingType) || {}).floorHeight || 3.6);
-    if (!at) return null;
-    const room = at.room, v = I.VENUES[room.recipe] ? I.venueOf(room) : null;
-    return IL.nameOf(v ? Object.assign({}, room, { venue: v }) : room);
+    const iv = b && b.interior, IL = MB.interiorsLive;
+    if (!iv || !iv.recipe || !IL) return null;
+    return IL.nameOf({ recipe: iv.recipe, venue: iv.venue || undefined });
   };
   B.turn = function (list, deg) {
     const a = (deg * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
@@ -2659,6 +2696,20 @@
       if (!lot) continue;
       const resolved = B.resolve(b);
       D.update(BUILD, id, { resolved, flag: flagFor(b, lot, resolved) || undefined });
+      // (what it is inside: kept, or rolled again when it became another building, B.keptInterior)
+      const iv = resolved ? B.keptInterior(b) : undefined;
+      if (iv !== b.interior) D.update(BUILD, id, { interior: iv });
+    }
+  });
+
+  // A map saved before buildings kept their roll (b.interior): each walk-in building rolled on
+  // opening, the same way B.create does (seeded: the same every time it is opened), part of opening
+  // the file and no edit to undo; saved with the map from then on.
+  D.on('load', () => {
+    if (!D.world || !Array.isArray(D.world.buildings)) return;
+    for (const b of D.world.buildings) {
+      if (!b || b.interior || !b.resolved) continue;
+      try { const iv = B.rollInterior(b); if (iv) b.interior = iv; } catch (e) { void e; }
     }
   });
 

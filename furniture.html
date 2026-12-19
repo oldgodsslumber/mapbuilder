@@ -81,6 +81,7 @@
 <script src="js/furnish-wallkit.js?v=403"></script>
 <script src="js/furnish-floorkit.js?v=403"></script>
 <script src="js/furnish-platform.js?v=403"></script>
+<script src="js/interior-kinds.js?v=403"></script>
 <script src="js/interiors.js?v=403"></script>
 <script type="module">
 const THREE = await import(new URL('js/vendor/three.module.min.js', document.baseURI).href);
@@ -165,7 +166,7 @@ if (q.get('room')) {
   for (let row = 0; row < n; row++) {
     const W = +(q.get('W') || 8), D = +(q.get('D') || 9), H = +(q.get('H') || 3.2);
     const look = q.get('look') || undefined, region = q.get('region') || (look && /^(jp|okinawa|onsen)/.test(look) ? 'jp' : undefined);
-    const plan = MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('free') ? { freestanding: true } : {}, q.get('style') ? { barStyle: q.get('style') } : {}, q.get('venue') ? { venue: q.get('venue') } : {}, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}));
+    const plan = MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('free') ? { freestanding: true } : {}, q.get('style') ? { barStyle: q.get('style') } : {}, q.get('venue') ? { venue: q.get('venue') } : {}, q.get('back') ? { backAt: +q.get('back') } : {}, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}));
     probs.push(...MB.interiors.problems(plan));
     const room = buildRoom(plan);
     scene.add(room);

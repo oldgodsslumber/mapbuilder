@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=427';
+        s.src = 'js/' + n + '.js?v=428';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -101,10 +101,10 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=427');
+      worker = new Worker('js/furnish-worker.js?v=428');
       worker.onmessage = (e) => {
-        const d = e.data, key = d.plan != null ? 'p:' + d.plan : d.build != null ? 'b:' + d.build : d.id;
-        if (d.build == null && d.plan == null && !d.error) MB.furnishMaterials.prime(d.id, d);
+        const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
+        if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
         const r = waiting.get(key);
         waiting.delete(key);
         if (r) r(d.error ? null : d);
@@ -151,17 +151,19 @@
     if (!at) return null;
     const T = [performance.now()];
     const plan = I.plan(at.room);
-    // a back door to the outside: where the room reaches the building's back wall, that wall cut and
-    // carved at the door (you see out through it, and walk out); where the building runs on past the
-    // room's 18 m, or the ground behind is too far down for steps, the door stays locked
+    // a back door to the outside: the building's own (drawn on its back wall, js/yard.js storeDoor; the
+    // room's back exit put there, room.backAt, I.fromBuilding), that wall cut and carved at the door
+    // (you see out through it, and walk out); any other back door (no door outside there: a row's
+    // unit, a layout that could not take it), a room short of the back wall (the building runs on
+    // past its 18 m) or ground behind too far down for steps: the door stays locked
     at.carves = [at.carve];
     at.exits = [];
     for (const d of plan.doors) {
       if (d.wall !== 'back' || d.kind !== 'back') continue;
-      if (!backOut(at, plan.room.D, d, host)) { d.locked = true; continue; }
+      if (plan.room.backAt == null || Math.abs(d.x - plan.room.backAt) > 0.05 || !backOut(at, plan.room.D, d, host)) { d.locked = true; continue; }
       d.out = true;
       at.exits.push(I.toMap(at.frame, d.x, at.backY + 0.3, 0));
-      // (a back window of the facade where the door is cut: hidden, plain wall round the door)
+      // (the facade's own door there, and anything else on the wall over the doorway: hidden, the room's door stands in it)
       for (const w of wins) {
         if (w.nx * at.frame.n[0] + w.ny * at.frame.n[1] < 0.9) continue;
         const u = (w.x - at.frame.o[0]) * at.frame.u[0] + (w.y - at.frame.o[1]) * at.frame.u[1];
@@ -205,7 +207,7 @@
     T.push(performance.now());
     const room = { id: b.id, b, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
     V3.setCuts(at.cuts);
-    V3.hideWins([...at.wins, ...shellWins]);
+    V3.hideWins(at.wins);
     T.push(performance.now());
     solids(room);
     T.push(performance.now());
@@ -263,103 +265,8 @@
     return !(at.frame.z - g > 1.5);
   }
 
-  // ---- the back doors seen from outside --------------------------------------------------------------
-  // Each room building within SHELL m shows its back door on its back wall before its room is built:
-  // the room planned once in the worker (the same plan as the room's own: the same door), the door's
-  // frame, its shut steel leaf, its sill and steps on the wall's outside (a back window where the door
-  // stands hidden, as the room does). Hidden while that building's room stands (its own door drawn).
-  const SHELL = 60, shells = new Map();
-  let shellWins = [], shellBusy = false;
-  const hideAll = () => MB.view3d.hideWins(cur ? [...cur.at.wins, ...shellWins] : shellWins);
-  function dropShell(s) {
-    if (!s.grp) return;
-    s.grp.parent && s.grp.parent.remove(s.grp);
-    s.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-  }
-  function shellsClear() {
-    if (!shells.size) return;
-    for (const s of shells.values()) dropShell(s);
-    shells.clear();
-    if (shellWins.length) { shellWins = []; if (MB.view3d && MB.view3d.hideWins) hideAll(); }
-  }
-  async function makeShell(b, host) {
-    const V3 = MB.view3d, I = MB.interiors, B = MB.buildings, THREE = host.THREE;
-    const wins = V3.buildingWins(b.id);
-    if (!wins || !wins.length) return null; // (its facade not drawn yet: tried again)
-    const s = { r: b.resolved, wins: [] };
-    const type = B.type(b.buildingType) || {}, fh = b.resolved.floorHeight || type.floorHeight || 3.6;
-    const at = I.fromBuilding(b, wins, fh);
-    if (!at) return s;
-    const json = JSON.stringify(at.room), got = await ask('p:' + json, { plan: json });
-    if (!got || !got.doors) return s;
-    const outs = got.doors.filter((d) => backOut(at, got.D, d, host)).map((d) => Object.assign({ out: true }, d));
-    if (!outs.length) return s;
-    const fr = at.frame, grp = new THREE.Group(), y = at.backY;
-    grp.position.set(fr.o[0], fr.z, -fr.o[1]);
-    grp.rotation.y = Math.atan2(fr.u[1], fr.u[0]);
-    grp.name = 'backdoor:' + b.id;
-    const M = makeShell.mats || (makeShell.mats = { leaf: new THREE.MeshStandardMaterial({ color: 0x8a9094, roughness: 0.55, metalness: 0 }), frame: new THREE.MeshStandardMaterial({ color: 0x5a5e62, roughness: 0.6, metalness: 0 }) });
-    const box = (m, x0, x1, y0, y1, z0, z1) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0), m); o.position.set((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2); grp.add(o); };
-    for (const d of outs) {
-      const a = d.x - d.w / 2, c = d.x + d.w / 2;
-      box(M.leaf, a, c, y - 0.02, y + 0.065, 0.004, 2.1); // (out past the foundation's band, 5 cm proud of the wall: the door cuts through it)
-      box(M.frame, a - 0.06, a, y - 0.02, y + 0.085, 0, 2.16);
-      box(M.frame, c, c + 0.06, y - 0.02, y + 0.085, 0, 2.16);
-      box(M.frame, a - 0.06, c + 0.06, y - 0.02, y + 0.085, 2.1, 2.16);
-      const hx = d.x + (d.x < at.room.W / 2 ? 1 : -1) * (d.w / 2 - 0.1);
-      box(M.frame, hx - 0.07, hx + 0.07, y + 0.065, y + 0.11, 1.0, 1.04);
-      // (a back window where the door stands: hidden, as the room hides it)
-      for (const w of wins) {
-        if (w.nx * fr.n[0] + w.ny * fr.n[1] < 0.9) continue;
-        const u = (w.x - fr.o[0]) * fr.u[0] + (w.y - fr.o[1]) * fr.u[1];
-        if (Math.abs(u - d.x) < d.w / 2 + w.w / 2 + 0.1 && w.z - w.h / 2 < fr.z + 2.3 && w.z + w.h / 2 > fr.z) s.wins.push(w);
-      }
-    }
-    backSteps({ doors: outs, room: { D: got.D } }, Object.assign({}, at), grp, THREE);
-    grp.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
-    host.scene.add(grp);
-    s.grp = grp;
-    s.doors = outs.map((d) => I.toMap(fr, d.x, y, 1));
-    return s;
-  }
-  async function shellTick(me) {
-    if (shellBusy || noWorker) return;
-    const V3 = MB.view3d, host = V3.walkHost();
-    if (!host || !host.scene) return;
-    let changed = false;
-    // (the far ones dropped, a rebuilt or removed building's again)
-    for (const [id, s] of shells) {
-      const b = MB.doc.get('buildings', id);
-      if (b && b.resolved === s.r && edgeDist(b.resolved.footprint, me.x, me.y) <= SHELL + 20) continue;
-      dropShell(s); shells.delete(id); changed = true;
-    }
-    // the nearest room building not done yet, one a tick
-    let next = null, nd = SHELL;
-    for (const b of MB.doc.list('buildings')) {
-      const fp = b.resolved && b.resolved.footprint;
-      if (shells.has(b.id) || !fp || fp.length < 3) continue;
-      const e = edgeDist(fp, me.x, me.y);
-      if (e >= nd) continue;
-      const uses = (V3.roomUses(b.id) || []).map(Math.floor);
-      if (!uses.some((k) => IL.CODES.includes(k))) continue;
-      next = b; nd = e;
-    }
-    if (next) {
-      shellBusy = true;
-      try {
-        if ((await load()) && startWorker()) {
-          const s = await makeShell(next, host);
-          if (MB.walk.state !== 'walking') { if (s) dropShell(s); return; }
-          if (s) { shells.set(next.id, s); changed = true; }
-        }
-      } catch (e) { console.warn('back door', e); shells.set(next.id, { r: next.resolved, wins: [] }); }
-      finally { shellBusy = false; }
-    }
-    shellVis();
-    if (changed) { shellWins = [].concat(...[...shells.values()].map((s) => s.wins || [])); hideAll(); }
-  }
-  function shellVis() { for (const [id, s] of shells) if (s.grp) s.grp.visible = !(cur && cur.id === id); }
-  IL.shells = () => [...shells].filter(([, s]) => s.grp).map(([id, s]) => ({ id, doors: s.doors, visible: s.grp.visible }));
+  // (the windows the room stands in for: hidden while it stands; again each check, as the city redraws)
+  const hideAll = () => MB.view3d.hideWins(cur ? cur.at.wins : []);
 
   function teardown() {
     if (!cur) return;
@@ -368,13 +275,12 @@
     // (geometry only: the catalog's materials are cached and shared between rooms)
     cur.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     V3.setCuts([]);
-    V3.hideWins(shellWins);
+    V3.hideWins([]);
     MB.furnish.setRoomLights(MB.view3d.walkHost().THREE, null);
     V3.walkHost().setIndoor(0);
     MB.furnish.envDiffuse.value = 1;
     MB.walk.setRoom(null, []);
     cur = null;
-    shellVis();
   }
   IL.current = () => (cur ? { id: cur.id, recipe: cur.plan.room.recipe, venue: cur.plan.room.venue || null, label: (MB.interiors.venue(cur.plan.room) || {}).label || null, room: cur.plan.room, pieces: cur.plan.pieces.length, doors: cur.grp.userData.doors.map((d) => +d.t.toFixed(2)), open: cur.open.slice() } : null);
   IL.plan = () => (cur ? cur.plan : null);
@@ -403,8 +309,8 @@
     return true;
   };
   // the room's name: its kind's label (a sports bar, a takeout counter), else its trade's
-  const RECIPE_NAME = { diner: 'Diner', cafe: 'Cafe', konbini: 'Convenience store', bank: 'Bank', bar: 'Bar', cleaners: 'Dry cleaners', izakaya: 'Izakaya', restaurant: 'Restaurant' };
-  IL.nameOf = (room) => (MB.interiors.venue(room) || {}).label || RECIPE_NAME[room.recipe] || room.recipe;
+  const RECIPE_NAME = { diner: 'Diner', cafe: 'Cafe', konbini: 'Convenience store', bank: 'Bank', bar: 'Bar', cleaners: 'Dry cleaners', izakaya: 'Izakaya', restaurant: 'Restaurant', laundromat: 'Laundromat' };
+  IL.nameOf = (room) => (MB.interiorKinds.venue(room) || {}).label || RECIPE_NAME[room.recipe] || room.recipe;
   IL.prompt = () => {
     if (!cur || MB.walk.state !== 'walking') return '';
     const me = MB.walk.where(), i = nearestDoor(cur, me.x, me.y);
@@ -460,9 +366,8 @@
   async function check() {
     if (busy) return;
     const W = MB.walk;
-    if (!IL.enabled || !W || W.state !== 'walking' || !MB.view3d || !MB.view3d.ready) { if (cur) teardown(); shellsClear(); return; }
+    if (!IL.enabled || !W || W.state !== 'walking' || !MB.view3d || !MB.view3d.ready) { if (cur) teardown(); return; }
     const me = W.where();
-    shellTick(me);
     if (cur) {
       // still near it, and it is still the same building (not rebuilt, not removed)
       const b = MB.doc.get('buildings', cur.id), fp = b && b.resolved && b.resolved.footprint;
@@ -486,7 +391,6 @@
       cur = await build(b);
       IL.lastBuildMs = Math.round(performance.now() - t0);
       if (cur && !raf) { lastT = 0; raf = requestAnimationFrame(animate); }
-      shellVis();
     } catch (e) {
       console.warn('interior', e);
       teardown();
