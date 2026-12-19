@@ -1,8 +1,11 @@
 // Display cases for the furniture catalog (FURNITURE_GUIDE.md section 14.1, family 5): the plastic-
 // food sample case that stands outside a Japanese restaurant's door (seen from the street, so its far
 // view carries the samples too), the jeweler's or pawn shop's showcase counter, the free-standing curio
-// tower, the wall glass case of a crafts shop, and the gallery plinth with or without its vitrine.
-// (Deli and pastry cases are the counter's `case` front.) Front toward -y. Loads after
+// tower, the wall glass case of a crafts shop, and the gallery plinth with or without its vitrine; the
+// sushi bar's neta case (a low glass case of fish trays standing on the counter top, meta.mount
+// 'counter': it stands at z 0, an interior sets it on a top) and the steakhouse's meat case (a
+// butcher's refrigerated case of cuts on trays, its curved or flat glass to the dining room, open to
+// the staff behind). (Deli and pastry cases are the counter's `case` front.) Front toward -y. Loads after
 // js/furnish-equipment.js (it borrows F.kitTools).
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
@@ -16,18 +19,22 @@
     tower: { w: [0.45, 0.9], d: [0.4, 0.5], h: [1.6, 2.0], goods: ['figurines', 'crafts', 'jewelry'] },
     wall: { w: [0.9, 2.0], d: [0.35, 0.5], h: [1.8, 2.1], goods: ['crafts', 'figurines'] },
     plinth: { w: [0.3, 0.6], d: [0.3, 0.6], h: [0.8, 1.1], goods: ['art', 'crafts'] },
+    neta: { w: [1.2, 2.4], d: [0.3, 0.35], h: [0.25, 0.3], goods: ['fish'] },
+    meat: { w: [1.2, 2.4], d: [0.8, 0.95], h: [1.2, 1.35], goods: ['meat'] },
   };
   const BASE = { wood: null, black: 0x1e1e20, white: 0xeeece8, steel: 0xd8dadc, stone: 0x8a8580 };
   const DECK = [0x1a1a24, 0x1e2a4a, 0x5a1a22, 0x2a3a2a, 0xe8e4dc];
   const RISER = [0xb82a26, 0x2a5a3a, 0xe8e2d4, 0x2a2a30];
   const GLAZE = [0x2a4a7a, 0xb84a2a, 0x3a6a4a, 0xe8e0cc, 0x1e1e20, 0x8a2a3a, 0xc89a3a, 0x4a8aa0];
-  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300] };
+  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [9000, 700], meat: [12000, 1000] };
   const DETAILS = {
     sample: ['base', 'kick', 'glass', 'post', 'top', 'light', 'riser', 'goods', 'card'],
     jewelry: ['base', 'kick', 'glass', 'post', 'deck', 'light', 'goods', 'door', 'lock'],
     tower: ['base', 'glass', 'post', 'top', 'shelf', 'light', 'goods'],
     wall: ['base', 'door', 'back', 'glass', 'post', 'top', 'shelf', 'light', 'goods'],
     plinth: ['plinth', 'kick', 'goods'],
+    neta: ['base', 'glass', 'post', 'top', 'light', 'tray', 'goods'],
+    meat: ['base', 'kick', 'glass', 'post', 'top', 'light', 'deck', 'tray', 'goods'],
   };
 
   F.family({
@@ -37,7 +44,7 @@
       kind: Object.keys(KIND),
       base: ['wood', 'black', 'white', 'steel', 'stone'],
       front: ['box', 'sloped'],
-      goods: ['food', 'jewelry', 'figurines', 'crafts', 'art'],
+      goods: ['food', 'jewelry', 'figurines', 'crafts', 'art', 'fish', 'meat'],
       vitrine: ['none', 'acrylic'],
       species: ['oak', 'walnut', 'maple', 'cherry'],
     },
@@ -45,11 +52,13 @@
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined;
       if (def('kind') && def('goods') && !KIND[s.kind].goods.includes(s.goods)) out.push(`a ${s.kind} case shows ${KIND[s.kind].goods.join(' or ')}`);
-      if (def('kind') && def('front') && s.front === 'sloped' && s.kind !== 'sample') out.push('only the sample case has a sloped front');
+      if (def('kind') && def('front') && s.front === 'sloped' && !['sample', 'neta', 'meat'].includes(s.kind)) out.push('only a food case (the sample case, the neta case, the meat case) has a sloped front');
       if (def('kind') && def('vitrine') && s.vitrine !== 'none' && s.kind !== 'plinth') out.push('a vitrine sits on a plinth');
       if (def('kind') && def('base')) {
         if (s.kind === 'plinth' && !['white', 'black', 'wood'].includes(s.base)) out.push('a plinth is painted or wood');
         if (s.kind === 'sample' && s.base === 'white') out.push('a sample case stands outside: no white base');
+        if (s.kind === 'neta' && !['steel', 'black', 'wood'].includes(s.base)) out.push('a neta case sits on a steel cold plate, black or wood');
+        if (s.kind === 'meat' && s.base === 'white') out.push('a meat case is steel, wood, black or stone');
       }
       return out;
     },
@@ -61,6 +70,8 @@
       crafts: { kind: ['wall', 'tower', 'plinth'], base: ['wood'], goods: ['crafts'] },
       antiques: { kind: ['tower', 'wall', 'jewelry'], base: ['wood'] },
       gallery: { kind: ['plinth'], base: ['white'], goods: ['art'] },
+      sushi: { kind: ['neta'], base: ['steel', 'wood'], goods: ['fish'], species: ['oak', 'maple'] },
+      steakhouse: { kind: ['meat'], base: ['wood', 'black', 'steel'], goods: ['meat'], species: ['walnut', 'cherry'] },
     },
     palette(s, r) {
       const st = F.STAIN[['natural', 'walnut', 'maple', 'cherry'][['oak', 'walnut', 'maple', 'cherry'].indexOf(s.species)] || 'natural'];
@@ -288,6 +299,65 @@
         }
         top(x0 + 0.03, 0, KIND[s.kind].h[0], KIND[s.kind].h[1]);
         return { probes, shelves, mount: 'floor', clearance: { front: 0.7, back: tower ? 0.4 : 0, side: tower ? 0.4 : 0 } };
+      }
+      case 'neta':
+      case 'meat': {
+        // ---- the food cases: the sushi bar's neta case (a cold plate on the counter, a low glass
+        // box over trays of fish, the chef's side open) and the steakhouse's meat case (a cabinet, a
+        // steel deck of cuts on trays, glass to the room, sliding panes on the staff's side)
+        const neta = s.kind === 'neta', sloped = s.front === 'sloped';
+        const zb = neta ? 0.035 : H - 0.42, zt = H - (neta ? 0.01 : 0.05), yA = yf + 0.004, yB = sloped ? yf + (neta ? 0.08 : 0.2) : yA, pw = neta ? 0.012 : 0.02;
+        if (!neta) box('kick', 'powder', x0 + 0.03, x1 - 0.03, yf + 0.03, yb - 0.03, 0, 0.08, 0.003, kDark);
+        box('base', bMat, x0, x1, yf, yb, neta ? 0 : 0.08, zb, neta ? 0.004 : 0.006, kB, grain);
+        if (!neta) box('deck', 'stainless', x0 + 0.02, x1 - 0.02, yf + 0.012, yb - 0.03, zb, zb + 0.012, 0.002, lin(0xd8dadc));
+        const zd = neta ? zb : zb + 0.012;
+        // (posts at the back corners; a flat front's at the front ones too)
+        const posts = corners(x0, x1 - pw, yf, yb - pw).filter(([, y]) => !sloped || y > 0);
+        for (const [x, y, i] of posts) box('post.' + i, 'aluminum', x, x + pw, y, y + pw, zb, zt, 0.002, kAl);
+        glassBox('glass', x0 + 0.004, x1 - 0.004, yA, yB, yb - pw, zb, zt);
+        if (!neta) { box('glass.back.0', 'glass', x0 + 0.02, 0.01, yb - 0.016, yb - 0.01, zd, zt, 0, kGlass, pane); box('glass.back.1', 'glass', -0.01, x1 - 0.02, yb - 0.026, yb - 0.02, zd, zt, 0, kGlass, pane); }
+        // the top: glass over the trays, a metal rail along its back carrying the light
+        const rail = neta ? 0.05 : 0.08;
+        box('top', 'aluminum', x0, x1, yb - rail, yb, zt, H, 0.003, kAl);
+        box('top.glass', 'glass', x0 + 0.004, x1 - 0.004, Math.min(yB, yA) - 0.002, yb - rail, zt, zt + 0.006, 0, kGlass, sharp);
+        box('light', 'screen', x0 + 0.03, x1 - 0.03, yb - rail + 0.01, yb - 0.032, zt - 0.006, zt, 0, kLight, sharp);
+        // the trays across the case, the goods on them
+        const ty0 = Math.max(yA, yB) + 0.015, ty1 = yb - (neta ? pw + 0.01 : 0.04), nT = Math.max(2, Math.floor((W - 0.04) / (neta ? 0.24 : 0.36))), tw = (W - 0.04) / nT;
+        const kTray = lin(neta ? (s.base === 'wood' ? 0x2a1e18 : 0x1a1a1c) : 0xe8e6e0);
+        const FISH = [0x9a1e24, 0xe8743a, 0xf0e4d8, 0xb8283a, 0xe8b8a0, 0xd8d0c0, 0xf09a3a], LEAF = lin(0x3a7a2a);
+        // (far off: one strip of trays, one band of goods on it)
+        if (!hi) {
+          box('tray', 'plastic', x0 + 0.028, x1 - 0.028, ty0, ty1, zd, zd + 0.012, 0, kTray, sharp);
+          box('goods', 'food', x0 + 0.05, x1 - 0.05, ty0 + 0.02, ty1 - 0.02, zd + 0.012, zd + 0.012 + (neta ? Math.min(0.045, zt - zd - 0.045) : 0.03), 0, lin(neta ? 0xc84a3a : 0x8a2224), sharp);
+        }
+        for (let i = 0; i < (hi ? nT : 0); i++) {
+          const a = x0 + 0.02 + i * tw + 0.008, b = a + tw - 0.016, cyT = (ty0 + ty1) / 2, nm = 'goods.' + i;
+          box('tray.' + i, neta ? 'gloss' : 'plastic', a, b, ty0, ty1, zd, zd + 0.012, 0.003, kTray);
+          const zg = zd + 0.012;
+          if (neta) {
+            // a leaf of shiso under a block of fish (a saku of tuna, salmon, yellowtail...), a second
+            // block or a heap of roe beside it on a wide tray
+            box(nm + '.leaf', 'food', a + 0.01, b - 0.01, ty0 + 0.012, ty1 - 0.012, zg, zg + 0.003, 0, LEAF, sharp);
+            const nb = b - a > 0.2 ? 2 : 1, bw = (b - a - 0.03) / nb;
+            for (let k = 0; k < nb; k++) {
+              const fx = a + 0.015 + (k + 0.5) * bw, hf = Math.min(0.045, zt - zg - 0.03);
+              m.as(nm + '.' + k, 'food', () => rbox(m, [fx, cyT, zg + 0.003 + hf / 2], [1, 0, 0], bw / 2 - 0.008, [0, 1, 0], Math.min(0.055, (ty1 - ty0) / 2 - 0.02), [0, 0, 1], hf / 2, hi ? 0.006 : 0, shade(pick(FISH))), { joint: true });
+            }
+          } else {
+            // cuts laid side by side on the tray, each a slab of red with its rim of fat, a strip of
+            // garnish along the tray's front
+            box(nm + '.garnish', 'food', a + 0.01, b - 0.01, ty0 + 0.01, ty0 + 0.04, zg, zg + 0.01, 0.002, LEAF, sharp);
+            const nc = Math.max(1, Math.floor((b - a - 0.02) / 0.11)), cw = (b - a - 0.02) / nc;
+            for (let k = 0; k < nc; k++) {
+              const fx = a + 0.01 + (k + 0.5) * cw, cy0 = ty0 + 0.05, cy1 = ty1 - 0.012, hh = 0.03;
+              const cm = hi ? cy1 - 0.014 : cy1;
+              m.as(nm + '.' + k, 'food', () => rbox(m, [fx, (cy0 + cm) / 2, zg + hh / 2], [1, 0, 0], cw / 2 - 0.008, [0, 1, 0], (cm - cy0) / 2, [0, 0, 1], hh / 2, hi ? 0.006 : 0, shade(pick([0x8a2224, 0x9a2a2a, 0x7a1e20]))), { joint: true });
+              if (hi) box(nm + '.' + k + '.fat', 'food', fx - cw / 2 + 0.012, fx + cw / 2 - 0.012, cm - 0.002, cy1, zg, zg + hh * 0.85, 0.003, lin(0xf0e2d0));
+            }
+          }
+        }
+        top(x0 + 0.01, yb - 0.02, KIND[s.kind].h[0], KIND[s.kind].h[1]);
+        return neta ? { probes, shelves, mount: 'counter', clearance: { front: 0.3, back: 0.6, side: 0 } } : { probes, shelves, mount: 'floor', clearance: { front: 0.9, back: 0.8, side: 0 } };
       }
       case 'plinth': {
         // ---- the gallery plinth: a painted (or wood) box on a shadow-gap kick, a piece on top, in an
