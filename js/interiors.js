@@ -1211,6 +1211,7 @@
       buffet: { label: 'Buffet', sit: true, back: 'pass', side: 'booths', far: 'booths', front: 'booths', floor: 'four', buffet: true, minArea: 90, perSeat: 1.8, floorFix: { pattern: ['carpet-tile', 'vct', 'tile'], species: ['oak'] }, walls: [0xe8dcc4, 0xd8c8a8, 0xc8b8a0, 0xe0d4bc] },
       bbq: { label: 'Barbecue joint', sit: false, back: 'order', side: null, far: null, front: null, floor: 'picnic', minArea: 35, perSeat: 1.6, floorFix: { pattern: ['sealed-concrete', 'wood-strip', 'quarry'], species: ['pine', 'oak'] }, walls: [0x8a6a4a, 0x6a5040, 0xc8b090, 0x3a2e26] },
       platelunch: { label: 'Plate-lunch counter', sit: false, back: 'order', side: null, far: null, front: null, floor: 'four', minArea: 20, perSeat: 1.5, floorFix: { pattern: ['vct', 'tile', 'sealed-concrete'] }, walls: [0xf0e8d0, 0xd8ecd8, 0xf4e0c8, 0xe0ecf0] },
+      takeout: { label: 'Takeout counter', sit: false, back: 'order', side: null, far: null, front: null, floor: null, minArea: 10, perSeat: 2.0, floorFix: { pattern: ['quarry', 'vct', 'tile'] }, walls: [0xf0ece0, 0xe8d8b8, 0xf4f0e8, 0xd8e4e0, 0xe8e0c8] },
       fastfood: { label: 'Fast-food restaurant', sit: false, back: 'order', side: 'booths', far: 'booths', front: 'booths', floor: 'four', minArea: 30, perSeat: 1.4, floorFix: { pattern: ['quarry', 'tile', 'vct'] }, walls: [0xe8e4dc, 0xc8302a, 0xe8b020, 0x3a3a3c] },
       soba: { label: 'Soba and udon shop', sit: false, back: 'counter', side: null, far: 'zashiki', front: 'sample', floor: 'rect', minArea: 20, perSeat: 1.4, floorFix: { pattern: ['sealed-concrete', 'quarry', 'wood-strip'], species: ['hinoki', 'pine'] }, walls: [0xe8dcc0, 0xd8c8a0, 0xc8b898, 0x5a4a3a] },
       yakiniku: { label: 'Yakiniku (tabletop grill)', sit: true, back: 'pass', side: null, far: 'booths', front: null, floor: 'grill', minArea: 30, perSeat: 1.6, dim: 0.9, floorFix: { pattern: ['sealed-concrete', 'tile', 'wood-strip'], species: ['walnut', 'oak'] }, walls: [0x3a2e28, 0x2a2624, 0xe8dcc8, 0x5a3a2a] },
@@ -1305,7 +1306,7 @@
   const VENUE_ALIAS = { cafe: { 'coffee-shop': 'coffee', coffeehouse: 'coffee', 'third-wave': 'espresso', 'espresso-bar': 'espresso', donut: 'donuts', 'coffee-and-donuts': 'donuts', 'bakery-cafe': 'bakery', 'tea-room': 'tearoom', tea: 'tearoom', kissa: 'kissaten', 'chain-cafe': 'chain', 'ice-cream': 'icecream', gelato: 'icecream', 'shave-ice': 'icecream', kakigori: 'icecream' }, bar: { neighborhood: 'dive', grill: 'tavern', 'bar-and-grill': 'tavern', saloon: 'tavern', cocktail: 'lounge', hotel: 'lounge', 'beer-hall': 'beerhall', brewpub: 'taproom', 'snack-bar': 'snack', sunakku: 'snack', shot: 'counter', 'shot-bar': 'counter', standing: 'tachinomi' },
     restaurant: { famires: 'family', 'family-restaurant': 'family', diner: 'family', pizza: 'pizzeria', 'pizza-parlor': 'pizzeria', steak: 'steakhouse', 'steak-house': 'steakhouse', chophouse: 'steakhouse', oyster: 'seafood', 'oyster-bar': 'seafood', 'raw-bar': 'seafood', fish: 'seafood', taqueria: 'mexican', 'taco-rice': 'mexican', tacos: 'mexican', cantina: 'mexican', brasserie: 'bistro', teishoku: 'shokudo', sushiya: 'sushi', 'sushi-bar': 'sushi',
       // (phase 3; trattoria, soba and udon moved here from bistro and shokudo)
-      trattoria: 'italian', 'red-sauce': 'italian', 'italian-american': 'italian', 'buffet-restaurant': 'buffet', smorgasbord: 'buffet', barbecue: 'bbq', 'bbq-joint': 'bbq', smokehouse: 'bbq', 'barbecue-joint': 'bbq', 'plate-lunch': 'platelunch', 'lunch-counter': 'platelunch', 'fast-food': 'fastfood', burger: 'fastfood', burgers: 'fastfood', 'quick-service': 'fastfood', soba: 'soba', udon: 'soba', sobaya: 'soba', 'okinawa-soba': 'soba', 'tachigui-soba': 'soba', 'japanese-bbq': 'yakiniku', horumon: 'yakiniku', 'beef-bowl': 'gyudon', gyudonya: 'gyudon', 'kaiten-sushi': 'kaiten', 'conveyor-sushi': 'kaiten', 'sushi-train': 'kaiten', 'conveyor-belt-sushi': 'kaiten' } };
+      trattoria: 'italian', 'red-sauce': 'italian', 'italian-american': 'italian', 'buffet-restaurant': 'buffet', smorgasbord: 'buffet', barbecue: 'bbq', 'bbq-joint': 'bbq', smokehouse: 'bbq', 'barbecue-joint': 'bbq', 'plate-lunch': 'platelunch', 'take-out': 'takeout', 'carry-out': 'takeout', carryout: 'takeout', 'chinese-takeout': 'takeout', 'takeout-counter': 'takeout', 'lunch-counter': 'platelunch', 'fast-food': 'fastfood', burger: 'fastfood', burgers: 'fastfood', 'quick-service': 'fastfood', soba: 'soba', udon: 'soba', sobaya: 'soba', 'okinawa-soba': 'soba', 'tachigui-soba': 'soba', 'japanese-bbq': 'yakiniku', horumon: 'yakiniku', 'beef-bowl': 'gyudon', gyudonya: 'gyudon', 'kaiten-sushi': 'kaiten', 'conveyor-sushi': 'kaiten', 'sushi-train': 'kaiten', 'conveyor-belt-sushi': 'kaiten' } };
   // a kind's id from a name (an alias, or the id itself), or null
   I.venueId = (recipe, name) => {
     const kinds = I.VENUES[recipe];
@@ -2228,6 +2229,7 @@
         // fryers either side of the griddle's table; plate lunch's range and the rice on a table)
         : back === 'order' && vid === 'bbq' ? [L.roll('equipment', 'bbq', { kind: ['smoker'] }), wt(1.5), reach()]
           : back === 'order' && vid === 'fastfood' ? [L.roll('equipment', 'diner', { kind: ['fryer'] }), wt(1.5), reach(), hi - lo >= 5.0 ? L.roll('equipment', 'diner', { kind: ['fryer'] }) : null]
+            : back === 'order' && vid === 'takeout' ? [L.roll('kitchen', 'takeout', { kind: ['wok'] }), wt(1.5), reach()]
             : back === 'order' && vid === 'platelunch' ? [L.roll('kitchen', 'diner', { kind: ['range'] }, { w: 0.9 }), wt(1.5), reach()]
               : back === 'order' ? [wt(1.5), wt(1.2), reach()]
                 : back === 'counter' && vid === 'soba' ? [wt(1.2), L.roll('equipment', 'ramen', { kind: ['noodle-boiler'] }), reach()]
@@ -2261,7 +2263,7 @@
       else if (wts[0] && vid === 'fastfood') onWt(wts[0], ['griddle'], 'diner');
       else if (wts[0] && (back === 'counter' || vid === 'platelunch')) onWt(wts[0], ['rice-cooker'], 'ramen');
       // the hood over the range, the trompo's griddle, the fryers, the noodle boiler
-      const hot = line.find((p) => p.spec.kind === 'range') || (vid === 'mexican' ? wts[0] : null) || line.find((p) => vid !== 'shokudo' && (p.spec.kind === 'fryer' || p.spec.kind === 'noodle-boiler'));
+      const hot = line.find((p) => p.spec.kind === 'range' || p.spec.kind === 'wok') || (vid === 'mexican' ? wts[0] : null) || line.find((p) => vid !== 'shokudo' && (p.spec.kind === 'fryer' || p.spec.kind === 'noodle-boiler'));
       if (hot && H >= 2.75) {
         const hood = L.roll('equipment', 'diner', { kind: ['hood'] }, { w: Math.max(1.2, Math.min(1.8, hot.rect[2] - hot.rect[0] + 0.3)), d: 0.9 }), hf = L.fp(hood);
         const hx = Math.max(lo + (hf.mx[0] - hf.mn[0]) / 2, Math.min(hi - (hf.mx[0] - hf.mn[0]) / 2, (hot.rect[0] + hot.rect[2]) / 2));
@@ -2392,17 +2394,20 @@
       out.targets.push({ what: 'the staff well', p: [uc, (yF + cd + yB) / 2], r: 0.3 });
       }
       out.staff.push([Math.min(...ucs) - Uw / 2 - 0.3, yB, Math.max(...ucs) + Uw / 2 + 0.3, D]);
-      // a wall counter down a side wall the U leaves 1.9 m or more of (a ledge, bar stools before it
-      // facing the wall: the chains' solo diners' seats), from past the entry to the back aisle
-      const lg0 = L.roll('fixture', 'bar', null), lD = depthOf(L, lg0), bs = L.roll('chair', 'ramen', { kind: ['stool'], height: ['bar'] }), bf = L.fp(bs), bD = bf.mx[1] - bf.mn[1];
+      // a wall counter down a side wall the U leaves room beside (the chains' solo diners' seats, facing
+      // the wall), from past the entry to the back aisle: a counter at the U's height and its stools
+      // where the aisle allows one, else a ledge at standing height and bar stools
+      const wct = (len) => L.roll('counter', 'ramen', { shape: ['straight'], front: ['plain', 'panelled'], base: ['toe-kick'], back: ['shelves'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: len, depth: 0.6 });
+      const lg0 = L.roll('fixture', 'bar', null), cw0 = wct(2.0), cwD = depthOf(L, cw0), sD = sf.mx[1] - sf.mn[1], bs0 = L.roll('chair', 'ramen', { kind: ['stool'], height: ['bar'] }), bf = L.fp(bs0);
       for (const [wx, gap] of [[0, Math.min(...ucs) - Fw / 2], [W, W - Math.max(...ucs) - Fw / 2]]) {
+        const low = gap >= 0.05 + cwD + 0.12 + sD + 1.0, lD = low ? cwD : depthOf(L, lg0), bs = low ? st : bs0, bD = low ? sD : bf.mx[1] - bf.mn[1];
         if (gap < 0.05 + lD + 0.12 + bD + 1.0) continue;
         const sg = wx === 0 ? 1 : -1, y0 = 1.4, y1 = yB - 0.2;
         if (y1 - y0 < 1.4) continue;
         const n = Math.ceil((y1 - y0) / 3.6 - 1e-9), w = (y1 - y0) / n;
         for (let i = 0; i < n; i++) {
           const yc = y0 + w * (i + 0.5), m0 = L.pieces.length, t1 = out.targets.length;
-          const lg = Object.assign(L.roll('fixture', 'bar', null, { w: w - 0.04 }), { colors: lg0.colors }), lw = widthOf(L, lg);
+          const lg = low ? Object.assign({}, cw0, { length: +Math.max(1.2, Math.min(3.6, w - 0.04)).toFixed(3) }) : Object.assign(L.roll('fixture', 'bar', null, { w: w - 0.04 }), { colors: lg0.colors }), lw = widthOf(L, lg);
           putAt(lg, wx + sg * (0.05 + lD / 2), yc, sg > 0 ? Math.PI / 2 : -Math.PI / 2, 0, { role: 'wall counter', group: 'wallctr' + wx + i });
           const ns = Math.floor((lw - 0.1) / 0.6);
           for (let j = 0; j < ns; j++) out.targets.push(...seatTargets(putAt(bs, wx + sg * (0.05 + lD + 0.12 + bD / 2), yc - lw / 2 + 0.05 + (lw - 0.1) * (j + 0.5) / ns, sg > 0 ? -Math.PI / 2 : Math.PI / 2, 0, { role: 'stool', group: 'wallctr' + wx + i }), 'a stool'));
@@ -2584,7 +2589,7 @@
     }
     // (a small fast-food, plate-lunch or barbecue place, its floor too shallow for the booths before the glass
     // or many tables: a window counter with stools along the front either side of the way in)
-    if ((vid === 'fastfood' || vid === 'platelunch' || vid === 'bbq') && zy0 < 1.0 && zy1 - zy0 < 3.0) {
+    if ((vid === 'fastfood' || vid === 'platelunch' || vid === 'bbq' || (vid === 'takeout' && zy1 >= 1.3)) && zy0 < 1.0 && zy1 - zy0 < 3.0) {
       const y = frontLedge(L, room, Math.max(0.1, zx0 - 0.2), Math.min(W - 0.1, zx1 + 0.2), out, 'cafe');
       if (y != null) zy0 = Math.max(zy0, y);
     }
@@ -2889,7 +2894,7 @@
     }
     // (the same counter kinds, the tables' grid set from the back leaving the front glass's 1.6 m
     // free: the window counter there after all)
-    if ((vid === 'fastfood' || vid === 'platelunch' || vid === 'bbq') && !ledged && !L.pieces.some((q) => !q.on && !q.flat && !q.zone && q.z0 < 1.6 && q.rect[1] < 1.65 && q.rect[2] > zx0 - 0.2 && q.rect[0] < zx1 + 0.2)) {
+    if ((vid === 'fastfood' || vid === 'platelunch' || vid === 'bbq' || (vid === 'takeout' && zy1 >= 1.3)) && !ledged && !L.pieces.some((q) => !q.on && !q.flat && !q.zone && q.z0 < 1.6 && q.rect[1] < 1.65 && q.rect[2] > zx0 - 0.2 && q.rect[0] < zx1 + 0.2)) {
       frontLedge(L, room, Math.max(0.1, zx0 - 0.2), Math.min(W - 0.1, zx1 + 0.2), out, 'cafe');
     }
     // yakiniku: a drop hood over every grill, from the ceiling, its rim 1.3 m over the floor
@@ -2923,6 +2928,7 @@
       bbq: [cooler, { make: one(L, 'lounge', null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 }, plant],
       platelunch: [cooler, { make: one(L, 'lounge', 'diner', { kind: ['bench'] }), role: 'bench', seat: true, max: 1 }, plant],
       fastfood: [{ make: one(L, 'station', 'fastfood', { kind: ['trayreturn'] }), role: 'trash station', max: 1 }, plant],
+      takeout: [cooler, { make: one(L, 'lounge', 'diner', { kind: ['bench'] }), role: 'bench', seat: true, max: 1 }, plant],
       soba: [station('shokudo', 'water', 'water station'), ...(L.pieces.some((p) => p.role === 'zashiki') ? [{ make: one(L, 'lockers', 'genkan', { kind: ['getabako'] }), role: 'getabako', max: 1 }] : []), plant],
       yakiniku: [jp ? station('shokudo', 'water', 'water station') : station('restaurant', 'server', 'server station'), plant],
       gyudon: [station('shokudo', 'water', 'water station'), plant],
@@ -2945,13 +2951,14 @@
       buffet: { style: 'cafe', fix: { kind: ['frame', 'clock'] } },
       bbq: { style: ['farm', 'southwest', 'gulf'].includes(look) ? 'western' : 'lodge', fix: { kind: ['head', 'frame'] } },
       platelunch: { style: 'cafe', fix: { kind: ['frame', 'menuboard'] }, make: narrow('cafe', ['menuboard', 'frame']) },
+      takeout: { style: 'diner', fix: { kind: ['menuboard', 'frame'] }, make: narrow('diner', ['menuboard', 'frame']) },
       fastfood: { style: 'diner', fix: { kind: ['clock', 'menuboard'] }, make: narrow('diner', ['frame', 'menuboard']) },
       soba: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: (i) => (i % 3 === 1 ? tags(0) : narrow('izakaya', ['frame', 'menuboard'])(i)) },
       yakiniku: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: jp ? tags : null },
       gyudon: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: narrow('izakaya', ['menuboard', 'frame']) },
       kaiten: { style: 'izakaya', fix: { kind: ['frame', 'menuboard'] }, make: narrow('izakaya', ['frame', 'menuboard']) },
     };
-    if (['italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'].includes(vid)) DECOR[vid].alt = true;
+    if (['italian', 'buffet', 'bbq', 'platelunch', 'takeout', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'].includes(vid)) DECOR[vid].alt = true;
     out.fill = { floor: FLOOR[vid], decor: DECOR[vid] };
     out.floor = L.roll('floor', 'restaurant', V.floorFix || null);
     out.wall = V.walls[Math.floor(R() * V.walls.length)];
@@ -3124,7 +3131,10 @@
     // diner's kitchen big; a US hall layout needs 3.5 m: the hall, its wall, a restroom 2.3 deep)
     // (a bar with a kitchen: 25-30%)
     // (a counter-service restaurant's line stands in the dining room, its ovens in sight: less behind)
-    const line = r.recipe === 'restaurant' && ['pizzeria', 'mexican', 'shokudo', 'bbq', 'platelunch', 'fastfood', 'soba', 'gyudon'].includes(r.venue);
+    const line = r.recipe === 'restaurant' && ['pizzeria', 'mexican', 'shokudo', 'bbq', 'platelunch', 'fastfood', 'soba', 'gyudon', 'takeout'].includes(r.venue);
+    // (a takeout shop: mostly kitchen, prep and stores; the customers' lobby before the counter, the
+    // line in sight behind it, the front room 4.4-6 m deep)
+    if (r.recipe === 'restaurant' && r.venue === 'takeout') { const Df = +Math.max(4.4, Math.min(6.0, 0.35 * r.D)).toFixed(3), Db = r.D - Df - WALL_T; return Db >= 2.6 ? { Df, y0: +(Df + WALL_T).toFixed(3), Db: +Db.toFixed(3) } : null; }
     const share = r.recipe === 'bar' && r.food ? 0.28 : line ? 0.28 : BACK_SHARE[r.recipe] || 0.3, dmin = BACK_SHARE[r.recipe] && !isJP(r) ? (line ? 3.15 : 3.5) : 2.6;
     // (a full-service restaurant's kitchen and stores 30-40%: its cap a deep room's third)
     const Db = Math.max(dmin, Math.min(r.recipe === 'restaurant' ? 6.5 : 5.5, share * r.D)), Df = +(r.D - Db - WALL_T).toFixed(3);
@@ -3502,7 +3512,7 @@
   const backX = (r, x, lo, hi) => {
     const iv = r.backWins;
     if (!iv || !iv.length) return x;
-    const clear = (c) => iv.every(([a, b]) => c + 0.55 <= a || c - 0.55 >= b);
+    const clear = (c) => iv.every(([a, b]) => c + 0.75 <= a || c - 0.75 >= b); // (the door's half, its frame, the window's trim and sill)
     if (clear(x)) return x;
     for (let k = 1; k <= 200; k++) for (const sg of [1, -1]) { const c = x + sg * k * 0.05; if (c >= lo && c <= hi && clear(c)) return c; }
     return x;
@@ -4286,6 +4296,7 @@
       case 'buffet': return has('vegas') ? { kind: 'downlight', step: 2.0 } : { kind: 'troffer', step: 2.4 };
       case 'bbq': return has('gulf', 'southwest', 'farm', 'tropical') ? { kind: 'fan', step: 3.0 } : { kind: 'pendant', forms: ['cage', 'schoolhouse'], step: 2.4 };
       case 'platelunch': return { kind: 'fan', step: 3.0 };
+      case 'takeout': return { kind: 'troffer', step: 2.4 };
       case 'fastfood': return jp ? { kind: 'batten', forms: ['wrap'], step: 2.4 } : { kind: 'troffer', step: 2.4 };
       case 'soba': return has('jp-old', 'jp-snow', 'onsen') ? { kind: 'pendant', forms: ['paper'], step: 2.2 } : { kind: 'batten', forms: ['wrap', 'tubes'], step: 2.2 };
       case 'yakiniku': return { kind: 'downlight', step: 2.0 };
@@ -4530,6 +4541,7 @@
     if (v.id === 'buffet') { need('steam table', area >= 45); need('drink station', area >= 45); }
     if (v.id === 'bbq') { need('order counter'); need('smoker'); need('bench', area >= 40); }
     if (v.id === 'platelunch') { need('order counter'); need('register'); need('menu board'); }
+    if (v.id === 'takeout') { need('order counter'); need('register'); need('menu board'); }
     if (v.id === 'fastfood') { need('order counter'); need('register'); need('drink fountain', area >= 25); need('tray return', area >= 35); }
     if (v.id === 'soba') { need('counter'); need('zashiki', W >= 7.5 && plan.rooms[0].rect[3] >= 8.5); }
     if (v.id === 'yakiniku') need('grill hood', plan.room.H >= 2.75);
@@ -5163,11 +5175,13 @@
 
   // ---- a building's ground floor as a room -----------------------------------------------------
   // The trades with a recipe, by the room number the window shader paints (view3d.js roomUse).
-  I.RECIPE_BY_USE = { 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant' };
+  I.RECIPE_BY_USE = { 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant', 36: 'restaurant' };
   // (the restaurant kind a room number pins: a pizzeria's, a taqueria's, an oyster bar's, Japan's
   // shokudo, the fast-food building's (6: character 'fastfood', a pad's burger place); a dining room
   // (7) rolls its kind by its look)
-  I.CODE_VENUE = { 12: 'pizzeria', 44: 'mexican', 46: 'seafood', 21: 'shokudo', 6: 'fastfood' };
+  I.CODE_VENUE = { 12: 'pizzeria', 44: 'mexican', 46: 'seafood', 21: 'shokudo', 6: 'fastfood', 36: 'takeout' };
+  // (room 36 in a plate-lunch counter's or a barbecue joint's building: that kind, not a takeout's)
+  const typeVenue = (b, use) => (use !== 36 ? null : /plate-lunch/.test(b.buildingType || '') ? 'platelunch' : /barbecue|bbq/.test(b.buildingType || '') ? 'bbq' : null);
   // I.fromBuilding(b, wins, fh): the room spec (for I.plan) of building b's ground floor, entered by
   // its front door, from the windows its facade drew (view3d's, each {x, y, z, w, h, nx, ny, use});
   // and where it sits: {room, frame: {o, u, n, z}, cuts, carve, wins (the windows modelled)}, or
@@ -5268,7 +5282,7 @@
     // kind first: the espresso stand's)
     // (a restaurant: its trade's kind, restaurant/steakhouse or a sushi trade, before its room number's)
     const tradeKind = recipe === 'restaurant' && r.trade ? I.venueId('restaurant', String(r.trade).split('/').pop()) : null;
-    const venue = r.venue || (r.shops && r.shops[0] && r.shops[0].venue) || { pub: 'pub', jazz: 'lounge' }[r.trade] || tradeKind || (recipe === 'restaurant' ? I.CODE_VENUE[use] : null) || (recipe === 'cafe' && r.trade === 'icecream' ? 'icecream' : null) || (use === 10 ? 'donuts' : null);
+    const venue = r.venue || (r.shops && r.shops[0] && r.shops[0].venue) || { pub: 'pub', jazz: 'lounge' }[r.trade] || tradeKind || (recipe === 'restaurant' ? typeVenue(b, use) || I.CODE_VENUE[use] : null) || (recipe === 'cafe' && r.trade === 'icecream' ? 'icecream' : null) || (use === 10 ? 'donuts' : null);
     const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : {}), seed: hash(String(b.id).split('').reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7)) % 100000, W, D, H,
       freestanding: whole && I.freestanding(b), ...(backWins.length ? { backWins } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,

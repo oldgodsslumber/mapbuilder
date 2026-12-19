@@ -4,7 +4,8 @@
 // and steps down to the ground; walking up to the door E opens it, you walk out the back and back in.
 // Where the building runs on past the room, the back door is locked (no prompt). The room built is the
 // building whose front door you stand nearest (a row of shops: the one you walk up to).
-// Shots: gfx-ibx-*.
+// Before a building's room is built its back door is drawn shut on its back wall (IL.shells), the
+// same door the room opens. Shots: gfx-ibx-*.
 import { boot } from './harness.mjs';
 const t = await boot('interior-back-exit');
 const { page, open, shot, check } = t;
@@ -61,6 +62,13 @@ await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [dx 
 let cur = null;
 for (let i = 0; i < 60; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.id === d.id) break; }
 check('at its front door, its room is built', cur && cur.id === d.id, { want: d.id, got: cur && cur.id });
+// the back doors on the outside: each room building's near you drawn shut on its back wall before its
+// room is built; the built room's own hidden (its real door stands there)
+let sh = [];
+for (let i = 0; i < 60; i++) { await sleep(300); sh = await W(() => MB.interiorsLive.shells()); if (sh.length >= 2 && sh.some((q) => q.id === d.id)) break; }
+const mine = sh.find((q) => q.id === d.id);
+check('back doors drawn on the outside of the room buildings near you', sh.length >= 1, sh.map((q) => q.id));
+check("the built room's own outside door hidden", mine && !mine.visible, mine);
 // inside, before the back door: E opens it
 const bi = await W(() => MB.interiorsLive.plan().doors.findIndex((q) => q.wall === 'back' && q.kind === 'back'));
 await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [...m(d.bx, d.D - 1.3), yawIn]);
@@ -82,6 +90,18 @@ await sleep(1500);
 const cur2 = await W(() => MB.interiorsLive.current());
 check('behind the building its room stays built', cur2 && cur2.id === d.id, cur2 && cur2.id);
 await shot('gfx-ibx-outside.png');
+// from behind it, the nearest other room building's back door: drawn shut on its wall (its room not built)
+const others = (await W(() => MB.interiorsLive.shells())).filter((q) => q.id !== d.id);
+const here = m(d.bx, d.backY + 3.5);
+const near2 = others.map((q) => ({ q, dist: Math.hypot(q.doors[0][0] - here[0], q.doors[0][1] - here[1]) })).sort((a, b) => a.dist - b.dist)[0];
+if (near2 && near2.dist < 45) {
+  const [tx, ty] = near2.q.doors[0], back2 = m(d.bx, d.backY + 9);
+  await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.08); }, [...back2, Math.atan2(tx - back2[0], ty - back2[1])]);
+  await sleep(1500);
+  const s2 = (await W(() => MB.interiorsLive.shells())).find((q) => q.id === near2.q.id), c2 = await W(() => MB.interiorsLive.current());
+  check("another building's back door drawn shut on its wall", s2 && s2.visible && (!c2 || c2.id !== near2.q.id), { shell: s2, room: c2 && c2.id, dist: +near2.dist.toFixed(1) });
+  await shot('gfx-ibx-row.png');
+} else console.log('  (no other room building with a back door within 45 m: the outside door seen only at its own)', others.length);
 // and back in
 await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [...m(d.bx, d.backY + 2.2), yawIn + Math.PI]);
 await sleep(600);

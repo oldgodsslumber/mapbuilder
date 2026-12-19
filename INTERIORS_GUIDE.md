@@ -281,6 +281,7 @@ sit behind or at one end.
   | **Buffet** (phase 3) | One or two islands of steam tables end to end down the middle of the floor (wells of pans under a double-sided sneeze guard, its low edge about 0.33 m over the food, plates at the end), guests round them on both sides with 1.2 m clear; a drink station and a soft-serve machine on the walls; booths round the edge [R2]. A small floor puts the steam tables against a wall. |
   | **Barbecue** (US, phase 3) | Order at a counter, the pit (an offset smoker) in sight behind it, a menu board over the line; picnic tables with benches and paper towels, a fixings bar, a cooler; a window counter with stools when the floor is shallow; fans in the hot country [R3]. |
   | **Plate lunch** (Hawaii, phase 3) | Order at a counter with registers and a menu board over the range and rice cooker; takeout-heavy, simple four-tops under fans, a bench to wait on [R4]. |
+  | **Takeout counter** (US room 36: the corner Chinese takeout, the deli and grill) | Mostly kitchen: a lobby only 1.5-3 m deep before the order counter, the register on it, lit menu boards over the wok line in sight behind; a bench or two chairs to wait on, a drinks cooler, a window ledge with stools when the lobby is deep enough; no dining tables. The kitchen, prep and stores take the back 55-70% of the floor [R10]. A plate-lunch or barbecue building's room 36 is that kind instead. |
   | **Fast food** (US building type 6, phase 3; no brands) | Order counter with two or three registers, fryers and the griddle behind it; a self-serve drink fountain and a tray return (trash bins under a tray shelf) on the side walls beside the queue; booths on the walls and front glass, small tables between; about 1.0–1.3 m² a seat; a window counter in a small one [R5]. |
   | **Soba and udon** (Japan, phase 3) | A counter with stools before the noodle boiler, tables, a raised zashiki down the far wall of a wide, deep shop (getabako by it), a ticket machine at some, a sample case at half [R6]. |
   | **Yakiniku** (Japan, some US cities, phase 3) | A gas grill set in every table and booth table, a drop hood with its duct over each grill (rim about 1.3 m over the floor; up-draft ducts 100–175 mm), dark walls, downlights between the hoods [R7]. |
@@ -302,6 +303,7 @@ sit behind or at one end.
   - [R7] Wikipedia: Yakiniku; Tokyo Fire Department, exhaust ducts (tfd.metro.tokyo.lg.jp 000020990.pdf); ipros 2001508526 (down-draft roasters).
   - [R8] Wikipedia: Gyudon; SoraNews24 2016/04/10 (the U counter); nissyoku ogura20240729 (ticket machines).
   - [R9] Wikipedia: Conveyor belt sushi; japantravel 59037; phys.org 2013-08 sushi-go-round; gov-online hlj 20120201.
+  - [R10] Wikipedia: Take-out; Wikipedia: American Chinese cuisine (the takeout storefront).
 
 **Cafe**
 - **Flow:** order and pay, then along the bar to a separate pickup 1.2–1.5 m past the register. The
