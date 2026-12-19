@@ -80,6 +80,7 @@
 <script src="js/furnish-plants.js?v=403"></script>
 <script src="js/furnish-wallkit.js?v=403"></script>
 <script src="js/furnish-floorkit.js?v=403"></script>
+<script src="js/furnish-platform.js?v=403"></script>
 <script src="js/interiors.js?v=403"></script>
 <script type="module">
 const THREE = await import(new URL('js/vendor/three.module.min.js', document.baseURI).href);
@@ -192,6 +193,19 @@ if (q.get('room')) {
       }
       // (across the room from the bar's side to the far wall, looking up: the screens)
       if (v === 'screens') { const rt = plan.doors[0].x < W / 2, Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; camera.position.set(rt ? W * 0.8 : W * 0.2, 1.5, -Df * 0.25); camera.lookAt(rt ? 0 : W, 2.3, -Df * 0.6); }
+      // (the review views, MAPBUILDER review protocol: straight down the room from the street wall at
+      // eye height; oblique from a front corner, high; raking low across the floor from the side; the
+      // zashiki's edge and its step stone close, from the doma)
+      if (v === 'straight') { camera.position.set(W / 2, 1.6, -0.15); camera.lookAt(W / 2, 1.1, -D * 0.9); }
+      if (v === 'oblique') { const rt = plan.doors[0].x < W / 2; camera.position.set(rt ? 0.15 : W - 0.15, Math.min(H - 0.15, 2.6), -0.15); camera.lookAt(rt ? W * 0.75 : W * 0.25, 0.5, -D * 0.7); }
+      if (v === 'raking') { const rt = plan.doors[0].x < W / 2, Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; camera.position.set(rt ? 0.15 : W - 0.15, 0.55, -Df * 0.35); camera.lookAt(rt ? W : 0, 0.45, -Df * 0.75); }
+      if (v === 'zashiki') {
+        const p = plan.pieces.find((pp) => pp.role === 'zashiki');
+        if (!p) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
+        const sx = p.spec.stepX || 0, ly = -p.spec.D / 2, c = Math.cos(p.a), s = Math.sin(p.a), at = (lx, lyy) => [p.x + c * lx - s * lyy, p.y + s * lx + c * lyy];
+        const st = at(sx + 0.5, ly + 0.5), eye = at(sx + 0.3, ly - 1.7);
+        camera.position.set(eye[0], 1.7, -eye[1]); camera.lookAt(st[0], 0.25, -st[1]);
+      }
       if (v === 'door') { camera.position.set(plan.doors[0].x, 1.6, 0.3); camera.lookAt(W / 2, 1.0, -D * 0.8); }
       if (v === 'overhead') { camera.position.set(W / 2, H + Math.max(W, D) * 0.9, -D * 0.15); camera.lookAt(W / 2, 0, -D * 0.55); }
       if (v === 'corner') {
