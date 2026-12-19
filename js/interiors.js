@@ -1091,6 +1091,7 @@
           // (facing the middle: the near-end half turned round)
           const a = longX ? (u < 0.5 ? -Math.PI / 2 : Math.PI / 2) : u < 0.5 ? Math.PI : 0;
           const rect = rectOf(f.mn, f.mx, x, y, a);
+          if (rect[0] < 0.1 || rect[2] > W - 0.1 || rect[1] < 0.1 || rect[3] > D - 0.1) continue; // (a narrow floor: the set would hang into the wall)
           if (lamps.some((p) => rect[0] < p.rect[2] + 0.3 && rect[2] > p.rect[0] - 0.3 && rect[1] < p.rect[3] + 0.3 && rect[3] > p.rect[1] - 0.3)) continue;
           L.put(s, x, y, a, z, { role: 'screen', group: 'ceiling screen' + i });
         }
