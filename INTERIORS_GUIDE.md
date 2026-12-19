@@ -162,6 +162,27 @@ shelf, often with the water heater.
 | Behind stools, main path | 1.22–1.52 m |
 | Party mix | 40–50% pairs: two-tops that join into fours, against walls and windows |
 
+### 1.7 Rolled with the building (how the app keeps it)
+
+- **What a place is gets decided once, in 2D, when the building is generated** (js/buildings.js
+  `B.rollInterior`, kept as `b.interior`: `{use, recipe, venue, back, key}`). The venue kind's data
+  and roll (`VENUES`, their odds by look, `venueOf`, the looks, `RECIPE_BY_USE`) live in
+  js/interior-kinds.js, loaded with the editor; js/interiors.js uses the same objects (`I.VENUES`...).
+- **The back door is part of that roll:** js/yard.js `storeRoll` puts a steel door on the longest
+  back wall near one end (`back: {i, d}`), drawn by the 3D view at any distance (its windows give way).
+  The room takes it: `I.fromBuilding` finds it and sets `room.backAt`, and the back zone's exit goes
+  there. A hall layout keeps the rear exit at the leg's end (1.5): when the door is not at the leg,
+  the leg moves to the side wall nearer the door, widened to reach it, the restrooms going to that end
+  (`plan.room.backPin` `'moved'`; `'at'` when it was already there). The old layout moves its
+  restrooms to the other end; a bank puts its vault on the far side and the staff restroom beside it.
+  When nothing works the layout keeps its own spot and the door is locked (`'own'`, rare).
+- **Kept until the building changes what it is:** a new seed (Randomize), another type or design, or
+  another room behind the glass rolls again; an outline redrawn rolls only the door again when its wall
+  is gone. The furniture's layout is not kept: it follows the code, so improvements reach old maps.
+- Only the building's own door opens out (js/interiors-live.js). A room short of the back wall (a
+  building deeper than the 18 m room) or with no back zone has no exit there; the door outside stays
+  shut. A map saved before rolls were kept is rolled on opening, the same way, and keeps it once saved.
+
 ## 2. Bars
 
 - **The bar**

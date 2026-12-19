@@ -9,6 +9,9 @@
 // - a bar serving food has a kitchen; diners and most food bars a pass, its gap a window (a sill), never walked;
 // - every back has a service sink: the closet's, or a mop sink in the trade's room.
 // The hall should be the usual case, the old layout the exception.
+// The building's own back door (room.backAt, I.fromBuilding: js/yard.js storeDoor's, near one end of
+// the back wall) is the back exit: the layout takes it (the restrooms or the hall's leg moved to that
+// end when they must), no new problems; only rarely its own spot instead (plan.room.backPin 'own').
 import fs from 'fs';
 import vm from 'vm';
 import path from 'path';
@@ -92,5 +95,28 @@ check("the back near the trade's share: bar under a diner", shares.bar < shares.
 check('big bars and diners get two restrooms', stat.bar.pair > 0 && stat.diner.pair > 0, { bar: stat.bar.pair, diner: stat.diner.pair });
 check('a food bar has a kitchen, a bar without food a cellar', stat.bar.kitchen === stat.bar.food || stat.bar.kitchen >= stat.bar.food - 6, { food: stat.bar.food, kitchen: stat.bar.kitchen });
 check('diners pass their plates through a pass, most food bars too', stat.diner.pass >= 0.8 * stat.diner.kitchen && stat.bar.pass >= 0.4 * stat.bar.kitchen, { diner: `${stat.diner.pass}/${stat.diner.kitchen}`, bar: `${stat.bar.pass}/${stat.bar.kitchen}` });
+// the building's back door pinned (room.backAt) near either end of the back wall
+const PIN = [...TRADES, 'restaurant', 'bank'], pins = { at: 0, moved: 0, own: 0, none: 0 }, pinBad = [];
+for (const recipe of PIN) for (const [W, D] of SIZES) for (let seed = 1; seed <= 3; seed++) {
+  const base = plan({ recipe, W, D, seed });
+  if (!base.rooms || base.rooms.length < 2) continue;
+  const was = new Set(I.problems(base));
+  for (const at of [0.85, 1.3, W - 0.85, W - 1.3]) {
+    const p = plan({ recipe, W, D, seed, backAt: at }), tag = `${recipe} ${W}x${D} seed ${seed} door ${at}`;
+    const how = p.room.backPin || 'none';
+    pins[how]++;
+    if (how === 'none') continue;
+    const ex = p.doors.filter((d) => d.wall === 'back' && d.kind === 'back');
+    if (how !== 'own' && !ex.some((d) => Math.abs(d.x - at) < 0.05)) pinBad.push(`${tag}: no back exit at the door`);
+    if (how !== 'own' && ex.length !== 1) pinBad.push(`${tag}: ${ex.length} back exits`);
+    const legs = (p.rooms || []).filter((q) => q.id === 'hall-leg');
+    if (how !== 'own' && legs.length && !(at > legs[0].rect[0] && at < legs[0].rect[2])) pinBad.push(`${tag}: the exit is not at the hall's end`);
+    const nu = I.problems(p).filter((q) => !was.has(q));
+    if (nu.length) pinBad.push(`${tag} (${how}): ${nu.slice(0, 2).join('; ')}`);
+  }
+}
+check("the building's back door is the back exit (layouts moved to take it), with no new problems", !pinBad.length, pinBad.slice(0, 8));
+const pinN = pins.at + pins.moved + pins.own;
+check('a layout only rarely keeps its own spot (the door then locked)', pins.own <= 0.1 * pinN, pins);
 console.log(failed ? `\n${failed} FAILED` : '\nALL PASSED');
 process.exit(failed ? 1 : 0);

@@ -22096,6 +22096,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   V3.buildingWins = (id) => { const c = bldKeep.get(id); return c ? c.wins : []; };
   V3.buildingWall = () => mats.building;
   let hidWins = new Set();
+  V3.winHidden = (w) => hidWins.has(w); // (for tests: a window or door V3.hideWins took away)
   let Z4 = null;
   V3.hideWins = (wins) => {
     hidWins = new Set(wins || []);

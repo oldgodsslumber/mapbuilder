@@ -19,6 +19,7 @@ if (opt('scheme', '')) qs.set('scheme', opt('scheme', ''));
 if (opt('style', '')) qs.set('style', opt('style', ''));
 if (opt('venue', '')) qs.set('venue', opt('venue', ''));
 if (opt('region', '')) qs.set('region', opt('region', ''));
+if (opt('back', '')) qs.set('back', opt('back', '')); // (the building's back door, room x: room.backAt)
 if (args.includes('--nolights')) qs.set('nolights', '1');
 if (args.includes('--free')) qs.set('free', '1');
 if (opt('views', '')) qs.set('views', opt('views', ''));
@@ -27,7 +28,7 @@ await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__sheetDone, { timeout: 180000 });
 const info = await page.evaluate(() => window.__sheetDone);
 const data = await page.evaluate(() => document.getElementById('sheet').toDataURL('image/png'));
-const file = path.join(OUT, `room-${recipe}${opt('venue', '') ? '-' + opt('venue', '') : ''}${opt('region', '') ? '-' + opt('region', '') : ''}${opt('scheme', '') ? '-' + opt('scheme', '') : ''}${opt('look', '') ? '-' + opt('look', '') : ''}${args.includes('--dim') ? '-dim' : ''}${opt('views', '') ? '-' + opt('tag', 'views') : ''}.png`);
+const file = path.join(OUT, `room-${recipe}${opt('venue', '') ? '-' + opt('venue', '') : ''}${opt('region', '') ? '-' + opt('region', '') : ''}${opt('scheme', '') ? '-' + opt('scheme', '') : ''}${opt('look', '') ? '-' + opt('look', '') : ''}${opt('back', '') ? '-back' + opt('back', '') : ''}${args.includes('--dim') ? '-dim' : ''}${opt('views', '') ? '-' + opt('tag', 'views') : ''}.png`);
 fs.writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
 check('the rooms rendered', info.rows > 0, { rows: info.rows, file: path.basename(file) });
 check('no layout problems', !info.problems.length, info.problems.slice(0, 5));

@@ -3,28 +3,13 @@
 //   {build, lod}   -> catalog spec `build` (its JSON) built and grouped by material (furnish.js
 //                     F.grouped): {build, pos, nrm, col, uv, groups, meta, tris, mats}, the arrays
 //                     transferred. The whole catalog is loaded the first time one is asked for.
-//   {plan}         -> a room planned (js/interiors.js): {plan, D, doors: its back doors' {x, w}}
 /* global importScripts */
 // (the floors' materials are defined with the floor family, which needs the catalog's core)
 importScripts('meshkit.js?v=426', 'furnish-materials.js?v=426', 'furnish.js?v=426', 'furnish-floors.js?v=426');
 const CATALOG = ['furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-trades', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform'];
 let catalog = false;
-let interiors = false;
 self.onmessage = (e) => {
   const q = e.data;
-  // {plan}: a room spec (its JSON) planned (js/interiors.js I.plan): its back doors and its depth only,
-  // for the back doors drawn on a building's outside before its room is built (js/interiors-live.js)
-  if (q.plan != null) {
-    try {
-      if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=426')); catalog = true; }
-      if (!interiors) { importScripts('interiors.js?v=426'); interiors = true; }
-      const p = self.MB.interiors.plan(JSON.parse(q.plan));
-      self.postMessage({ plan: q.plan, D: p.room.D, doors: p.doors.filter((d) => d.wall === 'back' && d.kind === 'back').map((d) => ({ x: d.x, w: d.w })) });
-    } catch (err) {
-      self.postMessage({ plan: q.plan, error: String(err) });
-    }
-    return;
-  }
   if (q.build != null) {
     try {
       if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=426')); catalog = true; }

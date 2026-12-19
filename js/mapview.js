@@ -16,7 +16,7 @@
     light: {
       name: 'Light', land: '#f2efe9', water: '#aad3df', park: '#c8e6b4', forest: '#aed6a0', lawn: '#d8eec8', farmland: '#eef0d5',
       golf: { rough: '#c2e2ac', fairway: '#b4dc98', tee: '#a9d68b', green: '#9fd27f', bunker: '#f1e6c4' },
-      building: '#dedbd3', buildingLine: '#c8c4ba', parking: '#e6e3dc', pitch: '#b7dba0', pitchLine: '#9cc884',
+      building: '#dedbd3', buildingLine: '#c8c4ba', doorTick: '#8f877a', parking: '#e6e3dc', pitch: '#b7dba0', pitchLine: '#9cc884',
       lot: { commercial: '#fbeedd', office: '#e6eef8', industrial: '#e9e6ea', civic: '#f1e4f3' },
       road: { highway: ['#f8b25c', '#d98d2e'], primary: ['#fde293', '#e3bf58'], secondary: ['#ffffff', '#c4c0b6'], local: ['#ffffff', '#d0ccc3'], service: ['#f8f6f2', '#d6d2c9'], dirt: ['#e6d9bb', '#c4b388'] },
       island: '#c8e6b4', trail: '#a58f6c', walk: '#ffffff', walkLine: '#cbc6bb', rail: '#80848b', railDash: '#ffffff',
@@ -26,7 +26,7 @@
     dark: {
       name: 'Dark', land: '#242f3e', water: '#17263c', park: '#263c3f', forest: '#1f3a37', lawn: '#2a4144', farmland: '#2d3640',
       golf: { rough: '#283f3c', fairway: '#2e4a40', tee: '#325044', green: '#365648', bunker: '#4a4a40' },
-      building: '#2f3b4c', buildingLine: '#3a475a', parking: '#2b3545', pitch: '#2c4a44', pitchLine: '#37594f',
+      building: '#2f3b4c', buildingLine: '#3a475a', doorTick: '#6f7f96', parking: '#2b3545', pitch: '#2c4a44', pitchLine: '#37594f',
       lot: { commercial: '#30323f', office: '#28364a', industrial: '#2c3340', civic: '#322f45' },
       road: { highway: ['#746855', '#1f2835'], primary: ['#5d5a4c', '#1f2835'], secondary: ['#3d4c5f', '#212a37'], local: ['#38414e', '#212a37'], service: ['#313a46', '#232c39'], dirt: ['#3b3a35', '#232c39'] },
       island: '#263c3f', trail: '#6b6250', walk: '#45505f', walkLine: '#2a3340', rail: '#5f6b7c', railDash: '#242f3e',
@@ -203,6 +203,28 @@
         c.fill();
         c.strokeStyle = th.buildingLine;
         c.lineWidth = Math.max(0.6, 0.8 * s);
+        c.stroke();
+      }
+      // a place you can walk into (its roll, b.interior): its doors marked close in, a short dark tick
+      // on the wall for the front door and one for the back door (js/yard.js frontDoor, storeDoor)
+      const YD = MB.yard;
+      if (any && k >= 1.6 && YD && YD.frontDoor) {
+        c.beginPath();
+        for (const b of D.list('buildings')) {
+          const r = b.resolved, fp0 = r && r.footprint;
+          if (!b.interior || !fp0 || fp0.length < 3 || (r.shops && r.shops.length > 1) || !seen(G.bbox(fp0))) continue;
+          const fp = YD.ccw(fp0);
+          for (const [dr, w] of [[YD.frontDoor(b, fp), 1.6], ...YD.storeDoor(b, fp).map((q) => [q, 0.9])]) {
+            if (!dr) continue;
+            const p = fp[dr.i], q = fp[(dr.i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len;
+            const a0 = Math.max(0, dr.d - w / 2), a1 = Math.min(len, dr.d + w / 2);
+            c.moveTo(X(p[0] + tx * a0), Y(p[1] + ty * a0));
+            c.lineTo(X(p[0] + tx * a1), Y(p[1] + ty * a1));
+          }
+        }
+        c.strokeStyle = th.doorTick;
+        c.lineWidth = Math.max(1.5 * s, 0.3 * k);
+        c.lineCap = 'butt';
         c.stroke();
       }
     }

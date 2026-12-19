@@ -180,13 +180,14 @@
   // walks into): a steel door on its longest back wall near one end, drawn with the building (the
   // windows give way) and the interior's own back exit (js/interiors.js plans its back rooms round
   // it). Not on a row of shops, a designed building, or a front wider than one room's 20 m.
-  const STORE_DOORS = new WeakMap();
-  Y.storeDoor = function (b, fp) {
+  // Y.storeRoll(b, fp): the roll ({i: fp's wall, d: m along it} or null), made once when the building
+  // is generated and kept in b.interior.back (js/buildings.js B.rollInterior); Y.storeDoor(b, fp) the
+  // door drawn: the kept one while it still stands on a back wall, else rolled again.
+  Y.storeRoll = function (b, fp) {
     const r = b.resolved, B = MB.buildings;
-    if (!r || !r.frontDir || !fp || fp.length < 3 || b.designId || (r.shops && r.shops.length > 1) || !B.WALKIN) return [];
-    const memo = STORE_DOORS.get(fp);
-    if (memo && memo.seed === b.seed && memo.type === b.buildingType) return memo.out;
-    const type = B.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.6, out = [];
+    if (!r || !r.frontDir || !fp || fp.length < 3 || b.designId || (r.shops && r.shops.length > 1) || !B.WALKIN) return null;
+    if (Y.isHome(b)) return null; // (a shop with a home over it: the house's own doors, Y.extraDoors)
+    const type = B.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.6;
     if (B.WALKIN.includes(Math.floor(B.roomUser(b, r, type, fh).ground()))) {
       const sides = Y.sides(fp, r.frontDir), spot = Y.door(b, fp);
       const L = (i) => { const q = fp[(i + 1) % fp.length]; return Math.hypot(q[0] - fp[i][0], q[1] - fp[i][1]); };
@@ -195,10 +196,43 @@
       const frontLen = spot ? L(spot.i) : 0;
       if (back >= 0 && frontLen <= 20.4) {
         const rng = U.mulberry32(B.hash('backdoor|' + b.seed)), len = L(back), lo = rng() < 0.5, inset = 0.95 + rng() * 0.5;
-        out.push({ i: back, d: U.clamp(lo ? inset : len - inset, 0.9, len - 0.9), side: 'rear', glass: false, store: true });
+        return { i: back, d: +U.clamp(lo ? inset : len - inset, 0.9, len - 0.9).toFixed(3) };
       }
     }
-    STORE_DOORS.set(fp, { seed: b.seed, type: b.buildingType, out });
+    return null;
+  };
+  // (a kept door still on a back wall of fp at least 3 m long, 0.9 m in from its ends)
+  Y.storeFits = function (b, fp, k) {
+    if (!k || !b.resolved || !b.resolved.frontDir || !fp || k.i >= fp.length) return false;
+    const q = fp[(k.i + 1) % fp.length], len = Math.hypot(q[0] - fp[k.i][0], q[1] - fp[k.i][1]);
+    return len >= 3.0 && k.d >= 0.9 - 1e-6 && k.d <= len - 0.9 + 1e-6 && Y.sides(fp, b.resolved.frontDir)[k.i] === 'rear';
+  };
+  // A building's front door on an anticlockwise outline fp: {i, d} (the hand-placed one, Y.door; else
+  // the middle of the wall that faces the street most squarely, the longest of those, as view3d draws it)
+  Y.frontDoor = function (b, fp) {
+    const spot = Y.door(b, fp), fd = b.resolved && b.resolved.frontDir;
+    if (spot) return { i: spot.i, d: spot.d };
+    if (!fd || !fp || fp.length < 3) return null;
+    let best = -1, bd = 0.5, bl = 0;
+    for (let i = 0; i < fp.length; i++) {
+      const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (len < 2.2) continue;
+      const dot = ((q[1] - p[1]) / len) * fd[0] - ((q[0] - p[0]) / len) * fd[1];
+      if (dot > bd + 0.01 || (best >= 0 && dot > bd - 0.01 && len > bl)) { best = i; bd = Math.max(bd, dot); bl = len; }
+    }
+    return best < 0 ? null : { i: best, d: bl / 2 };
+  };
+  const STORE_DOORS = new WeakMap();
+  Y.storeDoor = function (b, fp) {
+    if (!fp || fp.length < 3) return [];
+    const memo = STORE_DOORS.get(fp), iv = b.interior;
+    if (memo && memo.seed === b.seed && memo.type === b.buildingType && memo.iv === iv) return memo.out;
+    // (the building's roll, b.interior: its door, or none; a building rolled before doors were (or none
+    // at all): rolled here, the same every time)
+    const kept = iv && iv.use != null ? iv.back : undefined;
+    const k = kept === undefined ? Y.storeRoll(b, fp) : kept && Y.storeFits(b, fp, kept) ? kept : kept ? Y.storeRoll(b, fp) : null;
+    const out = k ? [{ i: k.i, d: k.d, side: 'rear', glass: false, store: true }] : [];
+    STORE_DOORS.set(fp, { seed: b.seed, type: b.buildingType, iv, out });
     return out;
   };
   Y.extraDoors = function (b, fp) {
