@@ -5,14 +5,14 @@
 //                     transferred. The whole catalog is loaded the first time one is asked for.
 /* global importScripts */
 // (the floors' materials are defined with the floor family, which needs the catalog's core)
-importScripts('meshkit.js?v=408', 'furnish-materials.js?v=408', 'furnish.js?v=408', 'furnish-floors.js?v=408');
+importScripts('meshkit.js?v=409', 'furnish-materials.js?v=409', 'furnish.js?v=409', 'furnish-floors.js?v=409');
 const CATALOG = ['furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-trades', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit'];
 let catalog = false;
 self.onmessage = (e) => {
   const q = e.data;
   if (q.build != null) {
     try {
-      if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=408')); catalog = true; }
+      if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=409')); catalog = true; }
       const F = self.MB.furnish, G = F.grouped(JSON.parse(q.build), q.lod || 0);
       const mats = G.groups.map((g) => g[2]);
       self.postMessage({ build: q.build, pos: G.pos, nrm: G.nrm, col: G.col, uv: G.uv, groups: G.groups, meta: JSON.parse(JSON.stringify(G.meta)), tris: G.tris, mats }, [G.pos.buffer, G.nrm.buffer, G.col.buffer, G.uv.buffer]);

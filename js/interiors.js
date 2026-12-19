@@ -26,7 +26,7 @@
     const { meta } = F.build(spec, 1);
     const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for (const c of meta.collide) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c.min[k]); mx[k] = Math.max(mx[k], c.max[k]); }
-    const out = { mn, mx, boxes: meta.collide, seats: meta.seats || [], surfaces: meta.surfaces || [], clearance: meta.clearance || {}, mount: meta.mount, through: !!meta.through, inWall: meta.inWall || 0, window: meta.window || null, lights: meta.lights || null, flat: !!meta.floor, hollow: !!meta.hollow, opening: meta.opening || null };
+    const out = { mn, mx, boxes: meta.collide, seats: meta.seats || [], surfaces: meta.surfaces || [], clearance: meta.clearance || {}, mount: meta.mount, through: !!meta.through, inWall: meta.inWall || 0, window: meta.window || null, lights: meta.lights || null, flat: !!meta.floor, hollow: !!meta.hollow, opening: meta.opening || null, clerk: meta.clerk || null, box: meta.box || null };
     if (fpCache.size >= 4000) fpCache.delete(fpCache.keys().next().value);
     fpCache.set(key, out);
     return out;
@@ -198,7 +198,9 @@
       { wall: 'left', len: Y1 - Y0, along: (r) => [r[1], r[3]], gap: (r) => r[0] - X0 },
       { wall: 'right', len: Y1 - Y0, along: (r) => [r[1], r[3]], gap: (r) => X1 - r[2] },
     ];
-    const P = plan.pieces.filter((p) => !p.on && !p.flat && p.z0 < 2.4 && p.role !== 'exit sign' && (p.zone || 0) === 0);
+    // (a konbini's walk-in stands in the stock room, its glass doors the partition's front: they
+    // dress that wall)
+    const P = plan.pieces.filter((p) => !p.on && !p.flat && p.z0 < 2.4 && p.role !== 'exit sign' && ((p.zone || 0) === 0 || p.role === 'walk-in front'));
     for (const w of WL) {
       const n = Math.max(1, Math.round(w.len / step)), dressed = new Uint8Array(n);
       const mark = (a, b) => { for (let i = Math.max(0, Math.floor(a / step)); i < Math.min(n, Math.ceil(b / step)); i++) dressed[i] = 1; };
@@ -729,7 +731,16 @@
       aisle = Math.max(aisle, vf.mx[1] - vf.mn[1] - VWt + 1.0);
     }
     // the teller line: from the vault's side wall (or the far wall), a way of a metre round its other end
-    const tlLen = Math.max(1.6, Math.min(7.5, W - 1.05 - 0.3, 1.5 * Math.max(2, Math.round((W - 1.1) / 2.2))));
+    // (a modern bank, room left: a short line of two or three windows, universal bankers' pods
+    // beside it, INTERIORS_GUIDE.md 4)
+    const pod0 = classic ? null : L.roll('bank', st, { kind: ['pod'] }, { w: 1.3 + 0.3 * R() }), podW = pod0 ? widthOf(L, pod0) : 0;
+    let tlLen = Math.max(1.6, Math.min(7.5, W - 1.05 - 0.3, 1.5 * Math.max(2, Math.round((W - 1.1) / 2.2))));
+    const podsFor = (len) => pod0 && Math.min(4, Math.floor((W - 0.3 - Math.min(tlLen, len) - 1.0 - 1.0 + 0.6) / (podW + 0.6)));
+    // (three windows, or two when three leave room for fewer than two pods)
+    let shortLen = R() < 0.5 ? 3.0 : 4.5;
+    if (podsFor(shortLen) < 2) shortLen = 3.0;
+    const pods = podsFor(shortLen);
+    if (pods >= 2) tlLen = Math.min(tlLen, shortLen);
     const tl = L.roll('bank', st, { kind: ['teller'], screen: classic ? ['grille'] : ['none', 'glass'] }, { w: tlLen }), tf = L.fp(tl), tW = tf.mx[0] - tf.mn[0];
     // (30 cm off its wall: clear of a side window's glass)
     const tX = vL ? 0.3 + tW / 2 : W - 0.3 - tW / 2, tY = D - aisle - tf.mx[1];
@@ -739,6 +750,22 @@
     out.targets.push({ what: 'the teller windows', p: [tc, teller.rect[1] - 0.45], r: 0.35 });
     // (the tellers' aisle at the way round's end: the vault door may stand open across its middle)
     out.targets.push({ what: "the tellers' aisle", p: [vL ? teller.rect[2] - 0.4 : teller.rect[0] + 0.4, teller.rect[3] + 0.45], r: 0.3 });
+    // (the pods in a row beside the line, their fronts level with its windows: 0.6 m between them,
+    // 1.0 m off the far wall for the way to the restroom; the bankers in behind them)
+    if (pods >= 2) {
+      const f = L.fp(pod0), y = teller.rect[1] - f.mn[1];
+      const a0 = vL ? teller.rect[2] + 1.0 : 1.0, a1 = vL ? W - 1.0 : teller.rect[0] - 1.0;
+      const n = Math.min(pods, Math.floor((a1 - a0 + 0.6) / (podW + 0.6)));
+      const run = n * podW + (n - 1) * 0.6, x0 = vL ? a0 : a1 - run;
+      for (let i = 0; i < n; i++) {
+        const p = L.put(pod0, x0 + podW / 2 + i * (podW + 0.6), y, 0, 0, { role: 'banker pod', group: 'pods' });
+        out.targets.push({ what: 'a banker pod', p: before(p, 0.5), r: 0.35 });
+      }
+      if (n) {
+        out.staff.push([x0 - 0.3, teller.rect[1], x0 + run + 0.3, teller.rect[1] + (f.mx[1] - f.mn[1]) + 0.9]);
+        out.targets.push({ what: "the bankers' side of the pods", p: [x0 + podW / 2, teller.rect[1] + (f.mx[1] - f.mn[1]) + 0.45], r: 0.3 });
+      }
+    }
     // the queue: a run of stanchions a metre before the line
     const sq = L.roll('bank', st, { kind: ['stanchion'] }, { w: Math.min(3.0, Math.max(1.2, tW * 0.45)) }), sf = L.fp(sq);
     const qY = teller.rect[1] - 1.0 - sf.mx[1];
@@ -780,7 +807,19 @@
     }
     // the lobby ATM on the vault's side wall, near the front
     const atm = L.roll('kiosk', 'bank', { kind: ['atm-lobby'] }), af = L.fp(atm), aD = af.mx[1] - af.mn[1], aW = af.mx[0] - af.mn[0];
-    if (hallY1 > aW + 1.2 && Math.abs(door.x - (vL ? 0 : W)) > 1.6) L.put(atm, vL ? 0.05 + aD / 2 : W - 0.05 - aD / 2, 0.6 + aW / 2, Math.atan2(vL ? 1 : -1, 0), 0, { role: 'ATM' });
+    let coinY = 0.6;
+    if (hallY1 > aW + 1.2 && Math.abs(door.x - (vL ? 0 : W)) > 1.6) { L.put(atm, vL ? 0.05 + aD / 2 : W - 0.05 - aD / 2, 0.6 + aW / 2, Math.atan2(vL ? 1 : -1, 0), 0, { role: 'ATM' }); coinY += aW + 0.3; }
+    // the coin counter beside it, its back to the same wall (most banks keep one in the lobby)
+    if (R() < 0.75 && Math.abs(door.x - (vL ? 0 : W)) > 1.6) {
+      const cc = L.roll('bank', st, { kind: ['coin'] }), ccf = L.fp(cc), ccW = ccf.mx[0] - ccf.mn[0];
+      if (coinY + ccW + 1.0 < hallY1) {
+        const p = L.put(cc, vL ? ccf.mx[1] + 0.05 : W - 0.05 - ccf.mx[1], coinY + ccW / 2, Math.atan2(vL ? 1 : -1, 0), 0, { role: 'coin counter' });
+        // (1.0 m clear before it, else none)
+        const fr = vL ? [p.rect[2], p.rect[1] - 0.1, p.rect[2] + 1.0, p.rect[3] + 0.1] : [p.rect[0] - 1.0, p.rect[1] - 0.1, p.rect[0], p.rect[3] + 0.1];
+        if (L.pieces.some((q) => q !== p && !q.on && !q.flat && q.z0 < 1.5 && q.rect[0] < fr[2] && q.rect[2] > fr[0] && q.rect[1] < fr[3] && q.rect[3] > fr[1])) L.pieces.pop();
+        else out.targets.push({ what: 'the coin counter', p: before(p, 0.5), r: 0.3 });
+      }
+    }
     // the clock over the tellers on the back wall, past the vault
     const ck = L.roll('walldecor', null, { kind: ['clock'] }), kf = L.fp(ck);
     const ckX = vd ? (vL ? Math.min(W - 0.5, vw + VWt + 1.0) : Math.max(0.5, W - vw - VWt - 1.0)) : tc;
@@ -979,9 +1018,38 @@
     } else return { misfit: true };
     // (an aisle along the back wall to the back zone's doors)
     let zy0 = 0.35;
+    // (Japan's: a snack bar's box seats down the far wall, INTERIORS_GUIDE.md 2: a sofa, its back to
+    // the wall, the low snack table 0.32 m before its seat (FURNITURE_GUIDE.md 6.3), 0.6 m between
+    // boxes; the bottle-keep shelf of named bottles hung on the same wall past them, 0.45 m up)
+    const boxSeats = () => {
+      const fw = sideWall(W, !right), nearDoor = Math.abs(door.x - fw.wx) < 2.6 + 0.6 + door.w / 2;
+      const so = L.roll('lounge', 'lounge', { kind: [R() < 0.5 ? 'sofa' : 'loveseat'], cover: ['velvet', 'leather'] }), sof = L.fp(so), sLen = sof.mx[0] - sof.mn[0], sDp = sof.mx[1] - sof.mn[1];
+      const tb = L.roll('table', 'snack', { height: ['coffee'], shape: ['rectangle'] }, { W: Math.max(0.9, Math.min(1.2, sLen - 0.5)) }), tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
+      const deep = 0.05 + sDp + 0.32 + tD;
+      const s0 = zy0 + (nearDoor ? 1.6 : 0), s1 = zy1 - 0.1, cnt = Math.min(2, Math.floor((s1 - s0 + 0.6) / (sLen + 0.6)));
+      if (cnt < 1 || zx1 - zx0 < deep + 1.0) return;
+      let last = s0;
+      for (let i = 0; i < cnt; i++) {
+        const c = s0 + sLen / 2 + i * (sLen + 0.6), grp = 'box' + i;
+        L.put(so, fw.at(sof.mx[1], 0.05), c, fw.a, 0, { role: 'box seat', group: grp });
+        L.put(tb, fw.wx + fw.inX * (0.05 + sDp + 0.32 + tD / 2), c, fw.a, 0, { role: 'snack table', group: grp });
+        out.targets.push({ what: 'a box seat', p: [fw.wx + fw.inX * (deep + 0.45), c], r: 0.35 });
+        last = c + sLen / 2;
+      }
+      // (the keep: past the boxes, else before them; its top 2.4 m up at most)
+      const kp = L.roll('liquor', 'snack', { kind: ['keep'] }, { w: 1.2 + 0.6 * R(), h: Math.min(1.75, Math.max(1.1, H - 0.6 - 0.45)) }), kf = L.fp(kp), kW = kf.mx[0] - kf.mn[0], z = Math.min(0.45, 2.4 - kf.mx[2]);
+      for (const ks of [last + 0.4, s0 - 0.4 - kW]) {
+        if (ks < 0.3 || ks + kW > (room.hasBack ? D - 0.3 : D - 1.3)) continue;
+        const p = L.put(kp, fw.at(kf.mx[1], 0.02), ks + kW / 2, fw.a, z, { role: 'bottle keep' });
+        if (L.pieces.some((q) => q !== p && !q.on && !q.flat && q.rect[0] < p.rect[2] + 0.05 && q.rect[2] > p.rect[0] - 0.05 && q.rect[1] < p.rect[3] + 0.05 && q.rect[3] > p.rect[1] - 0.05 && q.z1 > p.z0 && q.z0 < p.z1)) { L.pieces.pop(); continue; }
+        break;
+      }
+      if (right) zx0 = deep + 0.9; else zx1 = W - deep - 0.9;
+      return true;
+    };
     // booths down the far wall: benches perpendicular to it, a table between each facing pair (its
     // end to the wall), the next pair's bench back to back with this one's; clear of the front door
-    {
+    if (!(isJP(room) && boxSeats())) {
       const fw = sideWall(W, !right);
       const bo = L.roll('booth', 'pub', { layout: ['single'], people: ['2'] }), bf = L.fp(bo), bLen = bf.mx[0] - bf.mn[0], bD = bf.mx[1] - bf.mn[1];
       const tb = L.roll('table', null, { shape: ['booth'] }, { D: Math.min(1.2, bLen - 0.08) }), tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tL = tf.mx[1] - tf.mn[1];
@@ -1105,8 +1173,11 @@
       }
     } else {
       // a neon sign high on the far wall
-      const ne = L.roll('walldecor', 'tavern', { kind: ['neon'] }), nf = L.fp(ne);
-      if (H - 0.25 - nf.mx[2] >= 1.9) L.put(ne, fw.wx + fw.inX * nf.mx[1], D / 2, fw.a, Math.min(H - 0.25 - nf.mx[2], 2.0), { role: 'neon' });
+      // (clear of a snack bar's bottle keep on that wall: beside it)
+      const ne = L.roll('walldecor', 'tavern', { kind: ['neon'] }), nf = L.fp(ne), nW = nf.mx[0] - nf.mn[0], z = Math.min(H - 0.25 - nf.mx[2], 2.0);
+      const kp = L.pieces.find((p) => p.role === 'bottle keep');
+      const ny = !kp || z > kp.z1 + 0.05 ? D / 2 : [D / 2, kp.rect[1] - 0.2 - nW / 2, kp.rect[3] + 0.2 + nW / 2].find((y) => y - nW / 2 >= 0.4 && y + nW / 2 <= D - 0.4 && (y + nW / 2 < kp.rect[1] || y - nW / 2 > kp.rect[3]));
+      if (H - 0.25 - nf.mx[2] >= 1.9 && ny != null) L.put(ne, fw.wx + fw.inX * nf.mx[1], ny, fw.a, z, { role: 'neon' });
     }
     out.doors = [{ x: right ? W - 0.65 : 0.65, w: 0.9, wall: 'back', kind: 'cellar' }];
     if (room.hasBack) out.restroom = { x: right ? 0.6 : W - 0.6, side: right ? 'left' : 'right', pair: room.W >= 9.5 };
@@ -1194,13 +1265,54 @@
         if (i === 0) out.targets.push({ what: 'the ' + role + 's', p: before(p, 0.5), r: 0.35 });
       }
     }
-    // the folding tables down the middle, an aisle (0.95 m) either side of them
-    const ft = L.roll('laundry', 'laundromat', { kind: ['folding'] }), ff = L.fp(ft), fl = ff.mx[0] - ff.mn[0], fd = ff.mx[1] - ff.mn[1];
+    // (the laundromat style pins its machines' coin boxes: a table or a cart has none)
+    const ft = L.roll('laundry', 'laundromat', { kind: ['folding'], coin: ['no'] }), ff = L.fp(ft), fl = ff.mx[0] - ff.mn[0], fd = ff.mx[1] - ff.mn[1];
     const sideD = Math.max(depthOf(L, washer), depthOf(L, dryer)) + 0.02;
+    const cart = L.roll('laundry', 'island', { kind: ['cart'] }), cf = L.fp(cart), cW = cf.mx[0] - cf.mn[0], cD = cf.mx[1] - cf.mn[1];
+    let ym = y0 + 0.6, nMach = L.pieces.filter((p) => p.role === 'washer' || p.role === 'dryer').length;
+    // the washer island down the middle when the room is wide enough (INTERIORS_GUIDE.md 4): a
+    // bulkhead, its chase between two rows of washers standing back to back on its plinth, an aisle
+    // of 2.1 m to the machines on either wall; the folding tables on down the middle past its end
+    const bk0 = L.roll('laundry', 'island', { kind: ['bulkhead'] }, { w: 3, d: 2.3 }), bD = depthOf(L, bk0);
+    if (W - 2 * sideD - 2 * 2.1 >= bD) {
+      const iw = L.roll('laundry', 'laundromat', { kind: ['front'] }, { d: 0.72 }), iwf = L.fp(iw), pitch = iwf.mx[0] - iwf.mn[0] + 0.02;
+      const n = Math.min(Math.floor((7.2 - 0.06) / pitch), Math.floor((y1 - 0.9 - fl - 0.6 - ym - 0.06) / pitch));
+      if (n >= 2) {
+        const bk = L.roll('laundry', 'island', { kind: ['bulkhead'] }, { w: n * pitch + 0.08, d: bD }), bf = L.fp(bk), bw = bf.mx[0] - bf.mn[0];
+        const A = Math.PI / 2, X = W / 2, Y = ym + bw / 2;
+        const isl = L.put(bk, X, Y, A, 0, { role: 'washer island', group: 'island' });
+        // (each row on its surface: backs to the chase, fronts out; the surface's z the plinth's top)
+        const sf = bf.surfaces;
+        for (const [k, s] of sf.entries()) {
+          const out0 = s.rect[1] < 0, a = out0 ? 0 : Math.PI, vBack = out0 ? s.rect[3] : s.rect[1];
+          const v = out0 ? vBack - iwf.mx[1] : vBack + iwf.mx[1];
+          for (let i = 0; i < n; i++) {
+            const u = s.rect[0] + 0.01 + pitch * (i + 0.5);
+            const [x, y] = toRoom([u, v], X, Y, A);
+            const p = L.put(iw, x, y, A + a, s.z, { role: 'washer', group: 'island', on: isl });
+            if (i === 0) out.targets.push({ what: 'the island washers ' + k, p: before(p, 0.5), r: 0.35 });
+          }
+        }
+        nMach += 2 * n;
+        ym = isl.rect[3] + 0.9;
+      }
+    }
+    // the folding tables down the middle, an aisle (0.95 m) either side of them
     if (W - 2 * sideD - 2 * 0.95 >= fd + 0.9 + 0.05) {
-      const n = Math.floor((y1 - 0.6 - (y0 + 0.6)) / (fl + 0.6));
-      for (let i = 0; i < n; i++) L.put(ft, W / 2, y0 + 0.6 + fl / 2 + i * (fl + 0.6), Math.PI / 2, 0, { role: 'folding table' });
-      if (n) out.targets.push({ what: 'a folding table', p: [W / 2 - fd / 2 - 0.45, y0 + 0.6 + fl / 2], r: 0.35 });
+      const n = Math.floor((y1 - 0.6 - ym) / (fl + 0.6));
+      for (let i = 0; i < n; i++) L.put(ft, W / 2, ym + fl / 2 + i * (fl + 0.6), Math.PI / 2, 0, { role: 'folding table' });
+      if (n) out.targets.push({ what: 'a folding table', p: [W / 2 - fd / 2 - 0.45, ym + fl / 2], r: 0.35 });
+    }
+    // the carts (about one for every seven machines): parked in a row across the middle's far end,
+    // past the island or the tables, or at the island's near end when nothing is past it
+    {
+      const mid = L.pieces.filter((p) => p.role === 'folding table' || p.role === 'washer island');
+      const yEnd = mid.length ? Math.max(...mid.map((p) => p.rect[3])) : y0;
+      const k = Math.max(1, Math.min(4, Math.round(nMach / 7))), row = k * cW + (k - 1) * 0.1;
+      const yC = yEnd + 0.3 + cD / 2;
+      if (mid.length && yC + cD / 2 <= y1 - 0.1 && row <= W - 2 * sideD - 2 * 1.0) {
+        for (let i = 0; i < k; i++) L.put(cart, W / 2 - row / 2 + cW / 2 + i * (cW + 0.1), yC, 0, 0, { role: 'cart', group: 'carts' });
+      }
     }
     // by the door: the detergent machine; at the window, a row of chairs facing in
     // (the detergent machine against the washers' wall, between the front and the first washer)
@@ -1303,6 +1415,9 @@
   // a side run stops an aisle (0.95 m) short of the back wall's line: one stands at the line with
   // the run behind
   const AISLE = 0.95;
+  // (where a side wall's run ends: an aisle before the back wall's line, or 0.25 m short of stairs
+  // down along the back wall at that end, c.backDeep)
+  const endOf = (c, wall, dep, deepS) => Math.min(dep - deepS - AISLE, c.backDeep && c.backDeep[wall] != null ? dep - c.backDeep[wall] : Infinity);
   const BACK = (I.BACK = {});
   // the diner's kitchen: the cook line on the back wall (range under its hood, the fryer, a worktable,
   // the three-compartment sink and its dish machine), the hand sink by the door, the reach-in and the
@@ -1322,8 +1437,8 @@
     runAlong(L, Z, 'n', 0.05, len - 0.05, [L.roll('kitchen', st, { kind: ['handsink'] }), wireRack(L, ['cans', 'mixed'])], c.avoidN, { gap: 0.0 });
     // the cold side and the dry side
     const sd = sides(c, Z), dryW = c.coldWall === 'w' ? 'e' : 'w';
-    aim(t, runAlong(L, Z, c.coldWall, sd[c.coldWall], dep - deepS - AISLE, [L.roll('kitchen', st, { kind: ['reachin'] }, { w: 1.3 }), L.roll('kitchen', st, { kind: ['prepfridge'] }, { w: 1.4 })]));
-    runAlong(L, Z, dryW, sd[dryW], dep - deepS - AISLE, [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), wireRack(L, ['sacks', 'cans', 'boxes']), L.roll('stock', 'kitchen', { kind: ['bin'] })]);
+    aim(t, runAlong(L, Z, c.coldWall, sd[c.coldWall], endOf(c, c.coldWall, dep, deepS), [L.roll('kitchen', st, { kind: ['reachin'] }, { w: 1.3 }), L.roll('kitchen', st, { kind: ['prepfridge'] }, { w: 1.4 })]));
+    runAlong(L, Z, dryW, sd[dryW], endOf(c, dryW, dep, deepS), [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), wireRack(L, ['sacks', 'cans', 'boxes']), L.roll('stock', 'kitchen', { kind: ['bin'] })]);
     // (the island: an aisle of 0.95 m or more all round it, between the partition's run and the line)
     const iw = Math.min(1.8, len - 3.9);
     if (dep - deepS - 0.5 - 0.76 >= 1.9 && iw >= 1.0) {
@@ -1338,8 +1453,41 @@
   BACK.stock = (L, Z, c) => {
     const st = 'konbini', len = Z[2] - Z[0], dep = Z[3] - Z[1], t = [], walls = [];
     // the walk-in: over the coolers' run, 1.5 m deep off the partition, clear of the door
-    let avoidN = c.avoidN.slice(), clearW = 0, clearE = 0;
-    if (c.coolers && dep >= 3.4 && len >= 5.2) {
+    let avoidN = c.avoidN.slice(), clearW = 0, clearE = 0, doors = [], wf = null;
+    // the walk-in front (FURNITURE_GUIDE.md 6.13): the drink wall's glass doors in the partition, the
+    // box behind them standing in the stock room, its clerk door in its right side onto an aisle
+    // (0.95 m, clear of the east wall's run) where the staff stock it; the reach-ins it replaces taken
+    // out of the front room. Only off a back hall's partition (c.part) under a ceiling 2.85 m up.
+    if (c.coolers && c.part && (c.H || 3) >= 2.85 && dep >= 2.45 + 1.0) {
+      const dLo = c.innerX - 0.45 - 0.2, dHi = c.innerX + 0.45 + 0.2;
+      let lo = Math.max(c.coolers[0], Z[0]), hi = Math.min(c.coolers[1], Z[2] - 0.8 - 0.95);
+      if (dHi > lo && dLo < hi) { if (dLo - lo >= hi - dHi) hi = dLo; else lo = dHi; }
+      if (lo - Z[0] < 1.0) lo = Z[0];
+      const n = Math.min(10, Math.floor((hi - lo - 0.2 - 0.05 - 0.05) / 0.81));
+      if (n >= 3) {
+        // (shallow, the least it can be, when the water heater and panel must find a wall here too)
+        const depth = c.needUtil ? 2.45 : Math.max(2.45, Math.min(3.2, dep - 1.0)), R = c.R;
+        const sp = L.roll('cooler', st, { kind: ['walkin-front'], clerk: ['side'], goods: [['drinks', 'cans', 'dairy'][Math.floor(R() * 3)]] }, { units: n + 0.5, depth, height: Math.min(2.75, c.H - 0.1) });
+        const f = L.fp(sp), outer = f.box ? f.box.x1 - f.box.x0 : 0, fw = outer - 0.2;
+        const bx0 = lo === Z[0] ? Z[0] : lo, xc = bx0 + outer / 2, Df = Z[1] - WALL_T;
+        if (outer > 0 && bx0 + outer <= hi + 1e-6) {
+          const p = L.put(sp, xc, Df + sp.depth / 2, 0, 0, { role: 'walk-in front' });
+          p.inWall = true;
+          wf = { p, x0: bx0, x1: bx0 + outer, y1: Df + sp.depth };
+          // (its doors' opening in the partition, as high as the frame's header; nobody walks it)
+          doors.push({ wall: 'inner', wi: c.part.wi, kind: 'walk-in', x: +xc.toFixed(3), w: +(fw + 0.004).toFixed(3), top: 2.38, swing: 1, fixed: true });
+          const clerk = f.clerk || { at: sp.depth / 4 }, cy = Df + sp.depth / 2 + clerk.at;
+          t.push({ what: "the walk-in's clerk door", p: [wf.x1 + 0.45, cy], r: 0.3 });
+          // (the front room's reach-ins where the doors now are, and what stood on them)
+          const gone = new Set(L.pieces.filter((q) => !q.zone && q.role === 'coolers' && q.rect[0] < wf.x1 + 0.05 && q.rect[2] > wf.x0 - 0.05));
+          for (const q of L.pieces) if (q.on && gone.has(q.on)) gone.add(q);
+          for (let i = L.pieces.length - 1; i >= 0; i--) if (gone.has(L.pieces[i])) L.pieces.splice(i, 1);
+          avoidN.push([wf.x0 - Z[0] - 0.05, wf.x1 - Z[0] + 1.0]);
+          if (wf.x0 - Z[0] < 2.2) clearW = wf.y1 - Z[1] + 0.95;
+        }
+      }
+    }
+    if (!wf && c.coolers && dep >= 3.4 && len >= 5.2) {
       const dLo = c.innerX - 0.45 - 0.15, dHi = c.innerX + 0.45 + 0.15;
       let lo = Math.max(c.coolers[0], Z[0]), hi = Math.min(c.coolers[1], Z[2]);
       // (clear of the inner door: the walk-in on the door's longer side)
@@ -1368,17 +1516,33 @@
     const rack = () => L.roll('rack', st, { kind: ['boltless'], goods: ['boxes', 'crates', 'bottles', 'mixed'] }, { w: 1.2, d: 0.46 });
     runAlong(L, Z, 'n', 0.05, len - 0.05, [rack(), rack()], avoidN);
     // (no closet off the hall: the mop sink and its bucket on the back wall, first)
-    const back = runAlong(L, Z, 's', 0.05, len - 0.05, [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', st, { kind: ['bucket'] })] : []), rack(), rack(), rack(), rack()], c.avoidS);
+    // (beside a walk-in front the mop sink goes down the far side instead)
+    const back = runAlong(L, Z, 's', 0.05, len - 0.05, [...(c.closet === false && !wf ? [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', st, { kind: ['bucket'] })] : []), rack(), rack(), rack(), rack()], wf && Z[3] - wf.y1 < 0.95 + 0.5 ? c.avoidS.concat([[wf.x0 - Z[0] - 0.05, wf.x1 - Z[0] + 0.95]]) : c.avoidS);
     aim(t, back.slice(0, 1), 'the racks');
     // (a rack's depth past the door: the side runs start further in)
     const deepS = 0.55, sd = sides(c, Z, 1.5), clear = { w: clearW, e: clearE };
     const backNear = c.backX - Z[0] < len / 2 ? 'w' : 'e';
     // by the back door: the roll cage, the hand truck, totes; the other side: mop sink, bucket, desk
     const startOf = (w) => Math.max(sd[w], clear[w]);
-    runAlong(L, Z, backNear, startOf(backNear), dep - deepS - AISLE, [L.roll('stock', st, { kind: ['cage'] }), L.roll('stock', 'stockroom', { kind: ['handtruck'] }), L.roll('stock', st, { kind: ['totes'] })], [], { space: 0.08 });
+    // (beside a walk-in front, with no closet: the mop sink and bucket first down the longer side)
+    const far0 = backNear === 'w' ? 'e' : 'w', lenOf = (w) => endOf(c, w, dep, deepS) - startOf(w);
+    const mopAt = wf && c.closet === false ? (lenOf(backNear) > lenOf(far0) ? backNear : far0) : null, mop = () => [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', st, { kind: ['bucket'] })];
+    runAlong(L, Z, backNear, startOf(backNear), endOf(c, backNear, dep, deepS), [...(mopAt === backNear ? mop() : []), L.roll('stock', st, { kind: ['cage'] }), L.roll('stock', 'stockroom', { kind: ['handtruck'] }), L.roll('stock', st, { kind: ['totes'] })], [], { space: 0.08 });
     const far = backNear === 'w' ? 'e' : 'w';
-    runAlong(L, Z, far, startOf(far), dep - deepS - AISLE, [...(c.closet !== undefined ? [] : [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', st, { kind: ['bucket'] })]), L.roll('kitchen', st, { kind: ['worktable'], splash: ['none'] }, { w: 0.9, d: 0.61 }), L.roll('stock', st, { kind: ['cartons'] })], [], { space: 0.06 });
-    return { targets: t, walls, floor: floorOf(L, ['sealed-concrete', 'polished-concrete']) };
+    runAlong(L, Z, far, startOf(far), endOf(c, far, dep, deepS), [...(mopAt === far ? mop() : c.closet !== undefined ? [] : mop()), L.roll('kitchen', st, { kind: ['worktable'], splash: ['none'] }, { w: 0.9, d: 0.61 }), L.roll('stock', st, { kind: ['cartons'] })], [], { space: 0.06 });
+    // (the walk-in's clerk aisle kept: nothing within 0.95 m of its right side, nothing behind it
+    // within 0.95 m)
+    if (wf) {
+      const keep = [[wf.x1, Z[1], wf.x1 + 0.95, wf.y1 + 0.95], [Z[0], wf.y1, wf.x1 + 0.95, wf.y1 + 0.95]];
+      wf.keep = keep;
+      const gone = new Set(L.pieces.filter((q) => q.zone === L.zone && q !== wf.p && !q.on && !q.flat && keep.some((k) => q.rect[0] < k[2] && q.rect[2] > k[0] && q.rect[1] < k[3] && q.rect[3] > k[1])));
+      for (const q of L.pieces) if (q.on && gone.has(q.on)) gone.add(q);
+      for (let i = L.pieces.length - 1; i >= 0; i--) if (gone.has(L.pieces[i])) L.pieces.splice(i, 1);
+      // (a target aimed at a rack the box took the place of)
+      const b = wf.p.rect;
+      for (let i = t.length - 1; i >= 0; i--) if (t[i].p[0] > b[0] - 0.25 && t[i].p[0] < b[2] + 0.25 && t[i].p[1] > b[1] - 0.25 && t[i].p[1] < b[3] + 0.25) t.splice(i, 1);
+    }
+    return { targets: t, walls, doors, keep: wf ? wf.keep : [], floor: floorOf(L, ['sealed-concrete', 'polished-concrete']) };
   };
   // the cafe's back room: the sink and dish machine on the back wall, the hand sink by the door, wire
   // racks of cups, beans and boxes, the reach-in; sealed concrete or quarry tile
@@ -1388,9 +1552,9 @@
     aim(t, line);
     runAlong(L, Z, 'n', 0.05, len - 0.05, [L.roll('kitchen', st, { kind: ['handsink'] }), wireRack(L, ['boxes', 'mixed'])], c.avoidN, { gap: 0 });
     const deepS = lineDepth(line, 0.65), sd = sides(c, Z), dry = c.coldWall === 'w' ? 'e' : 'w';
-    const cold = runAlong(L, Z, c.coldWall, sd[c.coldWall], dep - deepS - AISLE, [L.roll('kitchen', st, { kind: ['reachin'] }, { w: 0.75 }), wireRack(L, ['boxes', 'cans'], 0.9)]);
+    const cold = runAlong(L, Z, c.coldWall, sd[c.coldWall], endOf(c, c.coldWall, dep, deepS), [L.roll('kitchen', st, { kind: ['reachin'] }, { w: 0.75 }), wireRack(L, ['boxes', 'cans'], 0.9)]);
     aim(t, cold.slice(0, 1), 'the reach-in');
-    runAlong(L, Z, dry, sd[dry], dep - deepS - AISLE, [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), wireRack(L, ['boxes'], 1.2, 'storeroom', { finish: ['chrome'] }), L.roll('stock', 'kitchen', { kind: ['cartons'] }), L.roll('stock', 'kitchen', { kind: ['bin'] })], [], { space: 0.06 });
+    runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), wireRack(L, ['boxes'], 1.2, 'storeroom', { finish: ['chrome'] }), L.roll('stock', 'kitchen', { kind: ['cartons'] }), L.roll('stock', 'kitchen', { kind: ['bin'] })], [], { space: 0.06 });
     return { targets: t, floor: floorOf(L, ['sealed-concrete', 'quarry']) };
   };
   // the bar's cellar: kegs on tap on the back wall with the CO2 beside them, the ice machine and racks
@@ -1399,12 +1563,15 @@
   BACK.cellar = (L, Z, c) => {
     const st = 'bar', len = Z[2] - Z[0], dep = Z[3] - Z[1], t = [];
     const kegs = L.roll('cellar', st, { kind: ['kegs'], layout: ['tapped'] }, { w: Math.min(1.7, Math.max(0.9, len - 2.0)) });
-    const line = runAlong(L, Z, 's', 0.05, len - 0.05, [kegs, L.roll('cellar', st, { kind: ['co2'] }), L.roll('cellar', st, { kind: ['kegs'], layout: ['stack'] }, { w: 0.9 })], c.avoidS, { space: 0.05 });
+    const backSpecs = [kegs, L.roll('cellar', st, { kind: ['co2'] }), L.roll('cellar', st, { kind: ['kegs'], layout: ['stack'] }, { w: 0.9 })];
+    const line = runAlong(L, Z, 's', 0.05, len - 0.05, backSpecs, c.avoidS, { space: 0.05 });
+    // (what the back wall had no room for, stairs down along it: down the cold side first)
+    const left = backSpecs.filter((sp) => !line.some((p) => p.spec === sp));
     aim(t, line.slice(0, 1), 'the kegs');
     const deepS = lineDepth(line, 0.55), sd = sides(c, Z), dry = c.coldWall === 'w' ? 'e' : 'w';
-    runAlong(L, Z, c.coldWall, sd[c.coldWall], dep - deepS - AISLE, [L.roll('kitchen', st, { kind: ['icemaker'] }), wireRack(L, ['bottles', 'crates'], 1.2, 'stockroom')]);
+    runAlong(L, Z, c.coldWall, sd[c.coldWall], endOf(c, c.coldWall, dep, deepS), [...left, L.roll('kitchen', st, { kind: ['icemaker'] }), wireRack(L, ['bottles', 'crates'], 1.2, 'stockroom')]);
     // (the mop sink is the closet's when there is one)
-    runAlong(L, Z, dry, sd[dry], dep - deepS - AISLE, [...(c.closet ? [] : [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', 'stockroom', { kind: ['bucket'] })]), L.roll('stock', 'stockroom', { kind: ['crates', 'cartons'] }), L.roll('stock', 'stockroom', { kind: ['handtruck'] })], [], { space: 0.06 });
+    runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [...(c.closet ? [] : [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', 'stockroom', { kind: ['bucket'] })]), L.roll('stock', 'stockroom', { kind: ['crates', 'cartons'] }), L.roll('stock', 'stockroom', { kind: ['handtruck'] })], [], { space: 0.06 });
     return { targets: t, floor: floorOf(L, ['sealed-concrete', 'quarry']) };
   };
   // the cleaner's pressing room: the spotting board and the press along the back wall, the boiler,
@@ -1414,8 +1581,33 @@
     const line = runAlong(L, Z, 's', 0.05, len - 0.05, [L.roll('pressing', st, { kind: ['spotter'] }), L.roll('pressing', st, { kind: ['press'] }), L.roll('utility', 'cleaners', { kind: ['boiler'] })], c.avoidS, { space: 0.15 });
     aim(t, line.slice(0, 1), 'the spotting board');
     const deepS = lineDepth(line, 0.9), sd = sides(c, Z), dry = c.coldWall === 'w' ? 'e' : 'w';
-    runAlong(L, Z, c.coldWall, sd[c.coldWall], dep - deepS - AISLE, [wireRack(L, ['boxes'], 1.2, 'storeroom'), L.roll('stock', 'stockroom', { kind: ['bin'] })]);
-    runAlong(L, Z, dry, sd[dry], dep - deepS - AISLE, [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), L.roll('laundry', 'cleaners', { kind: ['folding'] }), L.roll('utility', 'utility', { kind: ['broomrack'] })], [], { space: 0.06 });
+    runAlong(L, Z, c.coldWall, sd[c.coldWall], endOf(c, c.coldWall, dep, deepS), [wireRack(L, ['boxes'], 1.2, 'storeroom'), L.roll('stock', 'stockroom', { kind: ['bin'] })]);
+    runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), L.roll('laundry', 'cleaners', { kind: ['folding'] }), L.roll('utility', 'utility', { kind: ['broomrack'] })], [], { space: 0.06 });
+    // the bagger, its back to the partition (the finished work goes out through the door to the
+    // conveyor), clear of the door and the side runs; 1.0 m before it
+    const mine = (p) => p.zone === L.zone && !p.on && !p.flat;
+    const free = (r, skip) => !L.pieces.some((p) => p !== skip && mine(p) && Math.min(p.rect[2], r[2]) - Math.max(p.rect[0], r[0]) > 0 && Math.min(p.rect[3], r[3]) - Math.max(p.rect[1], r[1]) > 0);
+    const bagger = runAlong(L, Z, 'n', 0.9, len - 0.9, [L.roll('pressing', st, { kind: ['bagger'] })], c.avoidN.map(([a, b]) => [a - 0.3, b + 0.3]), { space: 0.1, role: 'bagger' });
+    for (const p of bagger) if (!free([p.rect[0], p.rect[3], p.rect[2], p.rect[3] + 1.0], p) || !free(p.rect, p)) L.pieces.splice(L.pieces.indexOf(p), 1);
+    aim(t, bagger.filter((p) => L.pieces.includes(p)), 'the bagger');
+    // the finishing forms (shirt, jacket, pants), one to three standing free in a row before the
+    // pressing line, their backs to it past its aisle, 0.9 m clear before each and 0.4 between
+    const kinds = ['shirt', 'jacket', 'pants']; // (a seeded shuffle: a random comparator sorts differently in each engine)
+    for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(c.R() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+    let fx = Z[0] + Math.max(sd.w, 0.6) + 0.5;
+    for (const form of kinds) {
+      const sp = L.roll('pressing', st, { kind: ['form'], form: [form] }), f = L.fp(sp), fw = f.mx[0] - f.mn[0], fd = f.mx[1] - f.mn[1];
+      const yB = Z[3] - deepS - AISLE, y = yB - f.mx[1];
+      if (yB - fd - 0.9 < Z[1] + 0.6) break;
+      let put = null;
+      for (; fx + fw <= Z[2] - Math.max(sd.e, 0.6) - 0.5; fx += 0.1) {
+        const r = [fx, yB - fd, fx + fw, yB];
+        if (free([r[0] - 0.2, r[1] - 0.9, r[2] + 0.2, r[3]]) && free([r[0], r[1] - 1.0, r[2], r[3]].map((v, i) => (i === 1 ? Math.max(Z[1], v) : v)))) { put = L.put(sp, fx - f.mn[0], y, 0, 0, { role: 'finishing form' }); break; }
+      }
+      if (!put) break;
+      t.push({ what: 'a finishing form', p: before(put, 0.45), r: 0.3 });
+      fx = put.rect[2] + 0.4;
+    }
     return { targets: t, floor: floorOf(L, ['sealed-concrete']) };
   };
   // a single restroom: the toilet in the far corner on the back wall, its grab bars on the side wall
@@ -1426,9 +1618,22 @@
     // (Japan's toilet room, a person's width: the toilet in the middle of its back wall, a washlet
     // on it and its tank's hand basin for the sink, the paper beside it; nothing else fits)
     if (len < 1.3) {
+      // (Japan's: the toilet's centerline 0.42-0.45 m off one side wall, a small corner basin in the
+      // other back corner, INTERIORS_GUIDE.md 1.3; too narrow for both, the toilet centered alone)
       const tl = L.roll('restroom', st, Object.assign({ kind: ['toilet'], flush: ['tank'] }, c.jp ? { seat: ['washlet'] } : {})), tlW = widthOf(L, tl);
-      const toilet = onWall(L, Z, 's', (len - tlW) / 2, tl, { role: 'toilet', gap: 0.0 });
+      const R = c.R, cl = 0.42 + 0.03 * R(), toW = R() < 0.5;
+      const bw = Math.min(0.3 + 0.05 * R(), len - cl - tlW / 2 - 0.04);
+      const bs = c.jp && bw >= 0.3 ? L.roll('restroom', 'konbini', { kind: ['lavatory'], basin: ['corner'] }, { w: bw }) : null, bW = bs ? widthOf(L, bs) : 0;
+      const fits = bs && len - (cl + tlW / 2) >= bW + 0.035;
+      const s = fits ? (toW ? cl - tlW / 2 : len - cl - tlW / 2) : (len - tlW) / 2;
+      const toilet = onWall(L, Z, 's', s, tl, { role: 'toilet', gap: 0.0 });
       t.push({ what: 'the toilet', p: before(toilet, 0.35), r: 0.25 });
+      if (fits) {
+        // (its corner is its own +x, +y: turned a quarter, its front to +x, it sits in the left corner)
+        const f = L.fp(bs);
+        if (toW) L.put(bs, Z[2] - f.mx[0], Z[3] - f.mx[1], 0, 0, { role: 'lavatory' });
+        else L.put(bs, Z[0] + f.mx[1], Z[3] - f.mx[0], Math.PI / 2, 0, { role: 'lavatory' });
+      }
       return { targets: t, floor: floorOf(L, ['hex', 'tile']), tile: true };
     }
     // (a compact one, under 2.4 m deep: the lavatory on the wall away from the door's hinge, which
@@ -1506,7 +1711,7 @@
     aim(t, line.slice(0, 1), 'the kitchenette');
     const deepS = lineDepth(line, 0.65), sd = sides(c, Z);
     const dk = L.roll('office', st, { kind: ['desk'], gear: ['monitor', 'papers'] }, { w: 1.4, d: 0.7 });
-    const desk = runAlong(L, Z, c.coldWall, sd[c.coldWall], dep - deepS - AISLE, [dk, L.roll('office', st, { kind: ['safe'], safe: ['dial'] })], [], { space: 0.05 });
+    const desk = runAlong(L, Z, c.coldWall, sd[c.coldWall], endOf(c, c.coldWall, dep, deepS), [dk, L.roll('office', st, { kind: ['safe'], safe: ['dial'] })], [], { space: 0.05 });
     if (desk[0] && desk[0].spec.kind === 'desk') {
       // (the chair before the desk, pushed in a little)
       const p = desk[0], tc = L.roll('office', st, { kind: ['taskchair'] }), f = [Math.sin(p.a), -Math.cos(p.a)], cf = L.fp(tc), hd = Math.abs(f[0]) > 0.5 ? (p.rect[2] - p.rect[0]) / 2 : (p.rect[3] - p.rect[1]) / 2;
@@ -1516,7 +1721,7 @@
       t.push({ what: 'the desk', p: [cx + f[0] * 0.5, cy + f[1] * 0.5], r: 0.35 });
     }
     const dry = c.coldWall === 'w' ? 'e' : 'w';
-    runAlong(L, Z, dry, sd[dry], dep - deepS - AISLE, [L.roll('office', st, { kind: ['filer'], drawers: ['two', 'three'] }), L.roll('utility', 'utility', { kind: ['ladder'] })], [], { space: 0.06 });
+    runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [L.roll('office', st, { kind: ['filer'], drawers: ['two', 'three'] }), L.roll('utility', 'utility', { kind: ['ladder'] })], [], { space: 0.06 });
     return { targets: t, floor: floorOf(L, ['carpet-tile', 'vct']) };
   };
   // the bank's back zone: the vault in the corner on its side, behind thick walls (its front wall the
@@ -1619,7 +1824,7 @@
       // in a back corner, down a side wall: a = 0, the entry (a hatch's ladder end) toward the
       // partition, the floor before it clear to the partition
       if (!put) {
-        const q = at0(fp, 0), pw = q[2] - q[0], pl = q[3] - q[1], band = pw + 0.1;
+        const q = at0(fp, 0), pw = q[2] - q[0], pl = q[3] - q[1], band = pw + (len - pw - 0.25 >= rest + 0.5 ? 0.25 : 0.1);
         if (dep < pl + 0.02 + Math.max(0.9, clear) || len - band < rest) continue;
         for (const west of doorLow ? [false, true] : [true, false]) {
           if (!free(west ? 0 : len - band, west ? band : len)) continue;
@@ -1631,9 +1836,10 @@
       if (!put) continue;
       const p = L.put(spec, put.x, put.y, put.a, 0, { role: hatchK ? 'cellar hatch' : 'basement stairs' });
       let Zf = Z;
-      if (put.span) c.avoidS.push(put.span.map((v) => +v.toFixed(3)));
+      if (put.span) { c.avoidS.push(put.span.map((v) => +v.toFixed(3))); const q = at0(fp, put.a); c.backDeep = { [put.a < 0 ? 'e' : 'w']: q[3] - q[1] + 0.02 + 0.25 }; }
       else {
-        // (the room filled beside the stairs: its avoid intervals moved to the narrower rect's frame,
+        // (the room filled beside the stairs, a gap of 0.23 m off their guard where the room is wide
+        // enough: its avoid intervals moved to the narrower rect's frame,
         // its runs along the stairs' side starting past the way to them)
         const sh = put.side === 'w' ? put.band : 0, nl = len - put.band;
         Zf = put.side === 'w' ? [Z[0] + put.band, Z[1], Z[2], Z[3]] : [Z[0], Z[1], Z[2] - put.band, Z[3]];
@@ -1666,16 +1872,16 @@
     for (let j = j1 - 2; j <= j1 + 2; j++) for (let i = i1 - 2; i <= i1 + 2; i++) if (i >= 0 && j >= 0 && i < nx && j < ny && seen[j * nx + i]) return true;
     return false;
   };
-  const utilityCorner = (L, Z, doors, targets, walls = []) => {
+  const utilityCorner = (L, Z, doors, targets, walls = [], keep = []) => {
     const zi = L.zone, hit = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.01 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.01;
     const mine = () => L.pieces.filter((q) => q.zone === zi && !q.on);
     const ways = (ds) => ds.map((d) => [d.x - d.w / 2 - 0.15, d.y - 1.1, d.x + d.w / 2 + 0.15, d.y + 1.1]);
     const all = [...(mine().some((q) => q.spec.kind === 'mopsink') ? [] : [L.roll('restroom', 'staff', { kind: ['mopsink'] })]), L.roll('utility', 'utility', { kind: ['heater'] }), L.roll('utility', 'utility', { kind: ['panel'] })];
     // (all three, else the heater and the panel, else the heater)
-    for (const specs of [all, all.slice(-2), all.slice(-2, -1)]) if (utilityRun(L, Z, specs, ways(doors), mine, hit, doors, targets, walls)) return true;
+    for (const specs of [all, all.slice(-2), all.slice(-2, -1)]) if (utilityRun(L, Z, specs, ways(doors), mine, hit, doors, targets, walls, keep)) return true;
     return false;
   };
-  const utilityRun = (L, Z, specs, ways, mine, hit, doors, targets, walls) => {
+  const utilityRun = (L, Z, specs, ways, mine, hit, doors, targets, walls, keep = []) => {
     const ws = specs.map((sp) => widthOf(L, sp)), run = ws.reduce((a, b) => a + b, 0) + 0.05 * (specs.length - 1);
     for (const wall of ['s', 'w', 'e', 'n']) {
       const along = wall === 'n' || wall === 's', wl = along ? Z[2] - Z[0] : Z[3] - Z[1];
@@ -1689,10 +1895,12 @@
         const front = R0.slice();
         if (f[0] > 0) front[2] = R0[0] + deep + 0.9; else if (f[0] < 0) front[0] = R0[2] - deep - 0.9;
         if (f[1] > 0) front[3] = R0[1] + deep + 0.9; else if (f[1] < 0) front[1] = R0[3] - deep - 0.9;
-        if (mine().some((q) => !placed.includes(q) && q.z0 < 2.2 && hit(q.rect, front)) || ways.some((w) => hit(w, front)) || walls.some((w) => hit([w.x0, w.y0, w.x1, w.y1], front))) ok = false;
+        if (mine().some((q) => !placed.includes(q) && q.z0 < 2.2 && hit(q.rect, front)) || ways.some((w) => hit(w, front)) || walls.some((w) => hit([w.x0, w.y0, w.x1, w.y1], front)) || keep.some((k) => hit(k, R0))) ok = false;
         const c = [(R0[0] + R0[2]) / 2, (R0[1] + R0[3]) / 2], hd = along ? (R0[3] - R0[1]) / 2 : (R0[2] - R0[0]) / 2, tp = [c[0] + f[0] * (hd + 0.5), c[1] + f[1] * (hd + 0.5)];
         // (reached from the room's door: not shut in behind something)
-        if (ok && reachIn(L, Z, [doors[0].x, doors[0].y + (doors[0].y < (Z[1] + Z[3]) / 2 ? 0.35 : -0.35)], tp, walls)) {
+        // (and the room's own targets still reached round it: a walk-in's clerk door, the racks)
+        const d0 = [doors[0].x, doors[0].y + (doors[0].y < (Z[1] + Z[3]) / 2 ? 0.35 : -0.35)];
+        if (ok && reachIn(L, Z, d0, tp, walls) && targets.every((g) => g.p[0] < Z[0] || g.p[0] > Z[2] || g.p[1] < Z[1] || g.p[1] > Z[3] || reachIn(L, Z, d0, g.p, walls))) {
           targets.push({ what: 'the water heater', p: tp, r: 0.35 });
           return true;
         }
@@ -1801,8 +2009,9 @@
     if (pass) zm.avoidN.push([pass.x - mainR[0] - pass.half - 0.15, pass.x - mainR[0] + pass.half + 0.15]);
     L.zone = 1;
     const way = wayDown(L, r, mainR, zm, mainKind);
-    const m = BACK[mainKind](L, way ? way.Z : mainR, zm);
+    const m = BACK[mainKind](L, way ? way.Z : mainR, Object.assign(zm, { part: { wi: 0 }, needUtil: !!r.freestanding && !hasCloset }));
     if (way) settleWay(L, way, (m.targets = m.targets || []));
+    doors.push(...(m.doors || []));
     rooms.push({ id: mainKind, kind: mainKind, rect: mainR, floorMat: fmOf(m.floor) });
     targets.push(...(m.targets || []));
     const hallFloor = fmOf(floorOf(L, ['vct', 'sheet-vinyl']));
@@ -1833,7 +2042,9 @@
     }
     if (r.freestanding && !way && !hasCloset) {
       L.zone = 1;
-      utilityCorner(L, mainR, [{ x: inner.x, w: inner.w, y: mainR[1] }, ...(delivery ? [{ x: delivery.x, w: delivery.w, y: D }] : []), ...(pass ? [{ x: pass.x, w: 2 * pass.half, y: mainR[1] }] : [])], targets, m.walls || []);
+      const uc = () => utilityCorner(L, mainR, [{ x: inner.x, w: inner.w, y: mainR[1] }, ...(delivery ? [{ x: delivery.x, w: delivery.w, y: D }] : []), ...(pass ? [{ x: pass.x, w: 2 * pass.half, y: mainR[1] }] : [])], targets, m.walls || [], m.keep || []);
+      // (a room too full for them, a konbini's beside its walk-in: one rack the fewer, then again)
+      if (!uc()) { const rk = L.pieces.filter((q) => q.zone === 1 && q.family === 'rack'); if (rk.length) { L.pieces.splice(L.pieces.indexOf(rk[rk.length - 1]), 1); uc(); } }
     }
     L.zone = 0;
     for (const q of chases) rooms.push({ id: 'chase', kind: 'chase', rect: q, floorMat: null });
@@ -1939,6 +2150,63 @@
       }
     }
     L.zone = z0;
+  };
+
+  // the door signs (FURNITURE_GUIDE.md 6.37): a plaque on the latch side of each door between rooms
+  // (the hinge is a door's low end), centered 0.38 m past its gap on the face it is come to from: a
+  // restroom's pictogram (women, men; a single-user room all-gender, Japan's the pair), the office's,
+  // the no-entry sign on a staff door; the US's tactile ones with their braille 1.22 m up, the rest
+  // centered 1.5 m up. Then the hall arrows: beside the way into the back hall on the front room's
+  // side, pointing to it, and opposite that way on the hall's back wall, pointing to the restrooms.
+  // Each only where the wall is bare: no door's gap, nothing standing before it.
+  const doorSigns = (L, plan) => {
+    const r = plan.room, jp = isJP(r), look = jp ? 'jp' : 'us', z0 = L.zone, R = F.rng(((r.seed | 0) * 7 + 5) >>> 0);
+    const STAFF = ['kitchen', 'stock', 'cellar', 'pressing', 'backroom', 'closet', 'staff', 'utility'];
+    const roomAt = (x, y) => plan.rooms.findIndex((q) => x > q.rect[0] && x < q.rect[2] && y > q.rect[1] && y < q.rect[3]);
+    const gapsOn = (wi) => plan.doors.filter((d) => d.wall === 'inner' && d.wi === wi).map((d) => [d.x - d.w / 2 - 0.06, d.x + d.w / 2 + 0.06]);
+    const put = (spec, x, w, z) => {
+      const f = L.fp(spec), hw = (f.mx[0] - f.mn[0]) / 2, zi = roomAt(x, w.y0 - 0.05);
+      if (zi < 0) return null;
+      const Z = plan.rooms[zi].rect;
+      if (x - hw < Z[0] + 0.05 || x + hw > Z[2] - 0.05 || x - hw < w.x0 || x + hw > w.x1) return null;
+      if (plan.doors.some((d) => d.wall === 'inner' && plan.walls[d.wi] === w && Math.abs(d.x - x) < d.w / 2 + 0.06 + hw)) return null;
+      // (nothing standing before it, no shelf over it)
+      const before = [x - hw - 0.03, w.y0 - 0.35, x + hw + 0.03, w.y0];
+      if (plan.pieces.some((q) => !q.flat && q.z1 > z - 0.1 && q.z0 < z + (f.mx[2] - f.mn[2]) + 0.1 && q.rect[0] < before[2] && q.rect[2] > before[0] && q.rect[1] < before[3] && q.rect[3] > before[1])) return null;
+      L.zone = zi;
+      const p = L.put(spec, x, w.y0 - f.mx[1], 0, z, { role: 'door sign' });
+      L.zone = z0;
+      return p;
+    };
+    const zOf = (spec) => { const f = L.fp(spec), h = f.mx[2] - f.mn[2]; return spec.braille === 'strip' ? 1.2 : 1.5 - h / 2; };
+    for (const d of plan.doors) {
+      if (d.wall !== 'inner' || d.fixed) continue;
+      const w = plan.walls[d.wi];
+      if (!w || w.x1 - w.x0 < w.y1 - w.y0) continue;
+      const behind = plan.rooms[roomAt(d.x, w.y1 + 0.05)] || {};
+      let fix;
+      if (d.kind === 'restroom') fix = { kind: ['restroom'], pict: [behind.id === 'womens' ? 'women' : behind.id === 'mens' ? 'men' : jp ? 'pair' : 'allgender'] };
+      else if (d.kind === 'office') fix = { kind: ['office'] };
+      else if (STAFF.includes(d.kind)) fix = { kind: ['staff'] };
+      else continue;
+      const sp = L.roll('sign', look, Object.assign({ mount: ['flat'] }, fix, jp || fix.pict && fix.pict[0] === 'pair' ? { braille: ['none'] } : { braille: ['strip'], plate: ['square'] }));
+      put(sp, d.x + d.w / 2 + 0.38, w, zOf(sp));
+    }
+    // the hall arrows
+    const hall = plan.doors.find((d) => d.kind === 'hall'), wcs = plan.doors.filter((d) => d.kind === 'restroom' && d.wi === 1);
+    if (hall && wcs.length) {
+      const w0 = plan.walls[hall.wi], wc = wcs.reduce((a, b) => (Math.abs(b.x - hall.x) < Math.abs(a.x - hall.x) ? b : a));
+      const pict = [jp || wcs.length > 1 ? 'pair' : 'allgender'];
+      const ar = (dir) => L.roll('sign', look, { kind: ['arrow'], mount: ['flat'], dir: [dir], pict, braille: ['none'] }, { w: 0.4 + 0.1 * R() });
+      // (in the front room, beside the way in, pointing to it)
+      for (const sg of [1, -1]) {
+        const sp = ar(sg > 0 ? 'left' : 'right'), hw = widthOf(L, sp) / 2;
+        if (put(sp, hall.x + sg * (hall.w / 2 + 0.15 + hw), w0, 1.65 - L.fp(sp).mx[2] / 2)) break;
+      }
+      // (in the hall, on its back wall across from the way in, pointing to the nearest restroom)
+      const w1 = plan.walls[wc.wi];
+      if (w1 && Math.abs(wc.x - hall.x) > 0.6) { const sp = ar(wc.x > hall.x ? 'right' : 'left'); put(sp, hall.x, w1, 1.65 - L.fp(sp).mx[2] / 2); }
+    }
   };
 
   // ---- the plan ------------------------------------------------------------------------------
@@ -2359,7 +2627,7 @@
       if (!roles.includes('bar') || !roles.includes('back bar')) return false;
       // (a sports bar is its screens: three or more)
       if (plan.room.barStyle === 'sports' && roles.filter((q) => q === 'screen').length < 3) return false;
-      return roles.some((q) => /jukebox|dart|pinball|arcade|pool|shuffleboard/.test(q)) && (area < 50 || roles.includes('booth'));
+      return roles.some((q) => /jukebox|dart|pinball|arcade|pool|shuffleboard/.test(q)) && (area < 50 || roles.includes('booth') || roles.includes('box seat'));
     },
   };
   // a candidate's score: seats laid out, less each piece the restroom cost (more for a working one:
@@ -2465,6 +2733,7 @@
     // (the staff's floor behind the counters: plan.staff, rects)
     out.staff = ex2.staff || [];
     if (ex2.fill) ex2.fill.staff = out.staff;
+    doorSigns(L, out);
     lightRoom(L, out, ex2.fill, R);
     fillRoom(L, out, ex2.fill);
     // (the trade's must-haves, once the walls are filled: else the next best layout)

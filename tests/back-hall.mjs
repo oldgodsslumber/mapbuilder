@@ -70,7 +70,7 @@ for (const recipe of TRADES) {
     // (the hall's width by load)
     const hw = hallR[3] - hallR[1];
     if (hw < 0.89 || hw > 1.11) bad.push(`${tag}: the hall is ${hw.toFixed(2)} wide`);
-    if (recipe === 'konbini' && !p.pieces.some((q) => q.role === 'walk-in')) bad.push(`${tag}: the konbini lost its walk-in`);
+    if (recipe === 'konbini' && !p.pieces.some((q) => q.role === 'walk-in' || q.role === 'walk-in front')) bad.push(`${tag}: the konbini lost its walk-in`);
     if (rooms.some((q) => q.kind === 'closet')) S.closet++;
     // (a service sink in every back: the closet's, or a mop sink in the trade's room)
     else if (!p.pieces.some((q) => q.spec && q.spec.kind === 'mopsink')) bad.push(`${tag}: no closet and no mop sink`);

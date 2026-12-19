@@ -1617,11 +1617,21 @@
 
   D.list = (path) => (D.world ? resolve(path) : []);
   D.get = (path, id) => (D.world ? idx(path).get(id) : undefined);
+  // (ids come from a count kept with the map, meta.idSeq, not from Math.random: lots, buildings and
+  // street props are seeded from ids, so the same edits make the same city every time, and a map
+  // opened again goes on counting where it left off. An older map's random ids are kept.)
   D.uid = function (prefix, path) {
-    const m = idx(path);
+    const m = idx(path), meta = D.world.meta;
     let id;
-    do id = prefix + Math.random().toString(36).slice(2, 8);
-    while (m.has(id));
+    do {
+      meta.idSeq = (meta.idSeq | 0) + 1;
+      let h = 2166136261;
+      const s = prefix + '|' + meta.idSeq;
+      for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+      h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+      id = prefix + (((h ^ (h >>> 15)) >>> 0) % 2176782336).toString(36).padStart(6, '0');
+    } while (m.has(id));
     return id;
   };
 

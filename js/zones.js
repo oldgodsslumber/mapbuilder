@@ -547,6 +547,11 @@
   }
 
   const boxOfLot = (l) => G.boxOf(l.polygon);
+  const startLow = (pts) => {
+    let k = 0;
+    for (let i = 1; i < pts.length; i++) if (pts[i][0] < pts[k][0] || (pts[i][0] === pts[k][0] && pts[i][1] < pts[k][1])) k = i;
+    return k ? pts.slice(k).concat(pts.slice(0, k)) : pts;
+  };
 
   // Regenerate the lots of the given zones, in order; earlier lots block later ones.
   // `adrift`: lots whose zone has just been removed (its road went, or was replaced by pieces);
@@ -649,7 +654,9 @@
         // Keep the piece that still touches the street.
         let piece = pieces.find((s) => G.pointInPoly(s.polygon, cand.probe[0], cand.probe[1]));
         if (!piece || P.shapeArea(piece) < Math.max(MIN_LOT_AREA, quadArea * 0.3)) continue;
-        const polygon = P.round(piece.polygon);
+        // (the outline starts at its lowest corner, x then y: the clipper starts it wherever the
+        // blockers of this pass left it, and a lot laid out again unchanged must come out the same)
+        const polygon = startLow(P.round(piece.polygon));
         // A wedge or sliver (the point where two streets run together) has the area but no room
         // for a house: compare how plump the piece is (area against outline length) with a full lot.
         let outline = 0;
