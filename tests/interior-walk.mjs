@@ -114,7 +114,8 @@ for (const kind of ['diner', 'konbini']) {
   const back = await W(() => {
     const p = MB.interiorsLive.plan(), fr = MB.interiorsLive.frame();
     if (!p.rooms || p.rooms.length < 2) return null;
-    const i = p.doors.findIndex((d) => d.wall === 'inner' && d.kind !== 'restroom'), d = p.doors[i], w = p.walls[d.wi];
+    // (a door with a leaf: the back hall's way in is an open doorway)
+    const i = p.doors.findIndex((d) => d.wall === 'inner' && d.kind !== 'restroom' && !d.fixed), d = p.doors[i], w = p.walls[d.wi];
     const m = (x, y) => MB.interiors.toMap(fr, x, y, 0);
     return { i, kind: p.rooms[1].kind, before: m(d.x, w.y0 - 1.1), in: m(d.x, w.y1 + 1.2), yaw: Math.atan2(fr.n[0], fr.n[1]), y1: w.y1, fr };
   });

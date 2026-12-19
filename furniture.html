@@ -149,7 +149,7 @@ if (q.get('room')) {
   document.getElementById('side').remove();
   floor.visible = false;
   scene.background = new THREE.Color(0xc4d6e6);
-  const n = +(q.get('n') || 1), seed0 = +(q.get('seed') || 1), cell = 400, views = ['door', 'overhead', 'corner', 'close', 'back', 'restroom'];
+  const n = +(q.get('n') || 1), seed0 = +(q.get('seed') || 1), cell = 400, views = q.get('views') ? q.get('views').split(',') : ['door', 'overhead', 'corner', 'close', 'back', 'restroom'];
   const out = document.createElement('canvas');
   out.id = 'sheet'; out.width = cell * views.length; out.height = cell * n;
   view.append(out);
@@ -167,7 +167,20 @@ if (q.get('room')) {
     scene.add(room);
     const ceil = room.getObjectByName('ceiling');
     views.forEach((v, col) => {
-      ceil.visible = v !== 'overhead';
+      ceil.visible = v !== 'overhead' && v !== 'backplan';
+      // (the back zone straight down, filling the frame; the back hall from its doorway toward the exit)
+      if (v === 'backplan') {
+        const Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D * 0.6, ext = Math.max(W, (D - Df) * 1.0) * 1.08;
+        camera.position.set(W / 2, ext / 2 / Math.tan(Math.PI / 6), -(Df + D) / 2 + 0.001); camera.lookAt(W / 2, 0, -(Df + D) / 2);
+      }
+      if (v === 'hall') {
+        const hd = plan.doors.find((d) => d.kind === 'hall'), legs = (plan.rooms || []).filter((z) => z.kind === 'hall');
+        if (!hd || !legs.length) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
+        // (from the hall's far end, away from its leg, looking along it to where it turns for the exit)
+        const st = legs[0].rect, leg = legs[legs.length - 1].rect, y = (st[1] + st[3]) / 2, legAtLow = leg[0] - st[0] < st[2] - leg[2];
+        const x0 = legAtLow ? st[2] - 0.15 : st[0] + 0.15, lx = (leg[0] + leg[2]) / 2;
+        camera.position.set(x0, 1.6, -y); camera.lookAt(lx, 1.1, -(y + 0.6));
+      }
       if (v === 'door') { camera.position.set(plan.doors[0].x, 1.6, 0.3); camera.lookAt(W / 2, 1.0, -D * 0.8); }
       if (v === 'overhead') { camera.position.set(W / 2, H + Math.max(W, D) * 0.9, -D * 0.15); camera.lookAt(W / 2, 0, -D * 0.55); }
       if (v === 'corner') {

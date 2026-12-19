@@ -6,7 +6,9 @@ Do it in one pass, not parallel agents: it is all one file.
 
 ## To do
 
-- **Back hall:**
+- **Back hall:** DONE (stage 1: hallRooms in js/interiors.js, tests/back-hall.mjs). Rooms under ~8 m
+  wide keep the old layout.
+- **Back hall (as planned):**
   - The restrooms, office or closet open off it, and the rear exit is at its end.
   - Size back rooms per trade (guide section 1); store rooms are smaller than now.
   - Restroom counts follow occupant load.
