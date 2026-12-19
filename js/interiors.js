@@ -1466,7 +1466,7 @@
       const n = Math.min(10, Math.floor((hi - lo - 0.2 - 0.05 - 0.05) / 0.81));
       if (n >= 3) {
         // (shallow, the least it can be, when the water heater and panel must find a wall here too)
-        const depth = c.needUtil ? 2.45 : Math.max(2.45, Math.min(3.2, dep - 1.0)), R = c.R || Math.random;
+        const depth = c.needUtil ? 2.45 : Math.max(2.45, Math.min(3.2, dep - 1.0)), R = c.R;
         const sp = L.roll('cooler', st, { kind: ['walkin-front'], clerk: ['side'], goods: [['drinks', 'cans', 'dairy'][Math.floor(R() * 3)]] }, { units: n + 0.5, depth, height: Math.min(2.75, c.H - 0.1) });
         const f = L.fp(sp), outer = f.box ? f.box.x1 - f.box.x0 : 0, fw = outer - 0.2;
         const bx0 = lo === Z[0] ? Z[0] : lo, xc = bx0 + outer / 2, Df = Z[1] - WALL_T;
@@ -1592,7 +1592,8 @@
     aim(t, bagger.filter((p) => L.pieces.includes(p)), 'the bagger');
     // the finishing forms (shirt, jacket, pants), one to three standing free in a row before the
     // pressing line, their backs to it past its aisle, 0.9 m clear before each and 0.4 between
-    const kinds = ['shirt', 'jacket', 'pants'].sort(() => (c.R || Math.random)() - 0.5);
+    const kinds = ['shirt', 'jacket', 'pants']; // (a seeded shuffle: a random comparator sorts differently in each engine)
+    for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(c.R() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
     let fx = Z[0] + Math.max(sd.w, 0.6) + 0.5;
     for (const form of kinds) {
       const sp = L.roll('pressing', st, { kind: ['form'], form: [form] }), f = L.fp(sp), fw = f.mx[0] - f.mn[0], fd = f.mx[1] - f.mn[1];
@@ -1620,7 +1621,7 @@
       // (Japan's: the toilet's centerline 0.42-0.45 m off one side wall, a small corner basin in the
       // other back corner, INTERIORS_GUIDE.md 1.3; too narrow for both, the toilet centered alone)
       const tl = L.roll('restroom', st, Object.assign({ kind: ['toilet'], flush: ['tank'] }, c.jp ? { seat: ['washlet'] } : {})), tlW = widthOf(L, tl);
-      const R = c.R || Math.random, cl = 0.42 + 0.03 * R(), toW = R() < 0.5;
+      const R = c.R, cl = 0.42 + 0.03 * R(), toW = R() < 0.5;
       const bw = Math.min(0.3 + 0.05 * R(), len - cl - tlW / 2 - 0.04);
       const bs = c.jp && bw >= 0.3 ? L.roll('restroom', 'konbini', { kind: ['lavatory'], basin: ['corner'] }, { w: bw }) : null, bW = bs ? widthOf(L, bs) : 0;
       const fits = bs && len - (cl + tlW / 2) >= bW + 0.035;
