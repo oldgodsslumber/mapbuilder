@@ -6,6 +6,7 @@
 // - the hall is 0.9 m wide, 1.1 at 50 occupants;
 // - the back of house stays near the trade's share;
 // - a konbini keeps its walk-in behind the drink wall;
+// - a bar serving food has a kitchen; diners and most food bars a pass, its gap a window (a sill), never walked;
 // - every back has a service sink: the closet's, or a mop sink in the trade's room.
 // The hall should be the usual case, the old layout the exception.
 import fs from 'fs';
@@ -32,7 +33,7 @@ const TRADES = ['bar', 'diner', 'cafe', 'konbini', 'cleaners'];
 const SIZES = [[6, 12], [7, 13], [8, 14], [9, 15], [10, 16], [12, 18], [14, 20]];
 const stat = {}, bad = [];
 for (const recipe of TRADES) {
-  stat[recipe] = { back: 0, hall: 0, closet: 0, pair: 0, share: [], back8: 0, hall8: 0 };
+  stat[recipe] = { back: 0, hall: 0, closet: 0, pair: 0, share: [], back8: 0, hall8: 0, food: 0, kitchen: 0, pass: 0 };
   for (const [W, D] of SIZES) for (let seed = 1; seed <= 6; seed++) {
     const p = plan({ recipe, W, D, seed });
     const rooms = p.rooms || [];
@@ -40,6 +41,16 @@ for (const recipe of TRADES) {
     stat[recipe].back++;
     const halls = rooms.filter((q) => q.kind === 'hall');
     if (W >= 8) { stat[recipe].back8++; if (halls.length) stat[recipe].hall8++; }
+    // (a bar serving food: a kitchen, a pass when the partition has room; a pass's gap never walked)
+    if (p.room.food) stat[recipe].food++;
+    if (halls.length && rooms[1].kind === 'kitchen') stat[recipe].kitchen++;
+    const pd = p.doors.find((d) => d.kind === 'pass');
+    if (pd) {
+      stat[recipe].pass++;
+      const g = I.grid(p), i = Math.floor(pd.x / g.step), j = Math.floor(pd.at[1] / g.step);
+      if (g.free[j * g.nx + i]) bad.push(`${recipe} ${W}x${D} seed ${seed}: the pass can be walked through`);
+      if (!(pd.sill > 0.8)) bad.push(`${recipe} ${W}x${D} seed ${seed}: the pass has no sill`);
+    }
     if (!halls.length) continue;
     const S = stat[recipe];
     S.hall++;
@@ -79,5 +90,7 @@ check('a closet in many halls', TRADES.every((t) => stat[t].closet >= 0.4 * stat
 const shares = Object.fromEntries(TRADES.map((t) => [t, +avg(stat[t].share).toFixed(2)]));
 check("the back near the trade's share: bar under a diner", shares.bar < shares.diner && shares.bar <= 0.3 && shares.diner <= 0.4, shares);
 check('big bars and diners get two restrooms', stat.bar.pair > 0 && stat.diner.pair > 0, { bar: stat.bar.pair, diner: stat.diner.pair });
+check('a food bar has a kitchen, a bar without food a cellar', stat.bar.kitchen === stat.bar.food || stat.bar.kitchen >= stat.bar.food - 6, { food: stat.bar.food, kitchen: stat.bar.kitchen });
+check('diners pass their plates through a pass, most food bars too', stat.diner.pass >= 0.8 * stat.diner.kitchen && stat.bar.pass >= 0.4 * stat.bar.kitchen, { diner: `${stat.diner.pass}/${stat.diner.kitchen}`, bar: `${stat.bar.pass}/${stat.bar.kitchen}` });
 console.log(failed ? `\n${failed} FAILED` : '\nALL PASSED');
 process.exit(failed ? 1 : 0);

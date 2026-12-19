@@ -26,7 +26,7 @@
     const { meta } = F.build(spec, 1);
     const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for (const c of meta.collide) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c.min[k]); mx[k] = Math.max(mx[k], c.max[k]); }
-    const out = { mn, mx, boxes: meta.collide, seats: meta.seats || [], surfaces: meta.surfaces || [], clearance: meta.clearance || {}, mount: meta.mount, through: !!meta.through, inWall: meta.inWall || 0, lights: meta.lights || null, flat: !!meta.floor, hollow: !!meta.hollow };
+    const out = { mn, mx, boxes: meta.collide, seats: meta.seats || [], surfaces: meta.surfaces || [], clearance: meta.clearance || {}, mount: meta.mount, through: !!meta.through, inWall: meta.inWall || 0, window: meta.window || null, lights: meta.lights || null, flat: !!meta.floor, hollow: !!meta.hollow };
     if (fpCache.size >= 4000) fpCache.delete(fpCache.keys().next().value);
     fpCache.set(key, out);
     return out;
@@ -80,7 +80,8 @@
   // ---- the walls between rooms ------------------------------------------------------------------
   // wall wi's door gaps (along it, low to high; each pad in from its jambs)
   // (each gap carries .top: a door's head, 2.1 m but for a vault door's)
-  const innerGaps = (plan, wi, pad = 0) => plan.doors.filter((d) => d.wall === 'inner' && d.wi === wi).map((d) => Object.assign([d.x - d.w / 2 + pad, d.x + d.w / 2 - pad], { top: d.top || 2.1 })).sort((p, q) => p[0] - q[0]);
+  // (a window between rooms, a kitchen's pass, is a gap with a sill: walked through by nobody)
+  const innerGaps = (plan, wi, pad = 0) => plan.doors.filter((d) => d.wall === 'inner' && d.wi === wi).map((d) => Object.assign([d.x - d.w / 2 + pad, d.x + d.w / 2 - pad], { top: d.top || 2.1, sill: d.sill || 0 })).sort((p, q) => p[0] - q[0]);
   // a wall box seen along its length: alongX, its ends lo and hi, the cuts at its ends and its gaps,
   // P2(u, q) the point u along it on its low (q 0) or high (q 1) face
   const wallRun = (w, gaps) => {
@@ -231,7 +232,7 @@
     // the walls between rooms, but for their doors' gaps (a walker passes an open door)
     (plan.walls || []).forEach((w, wi) => {
       if ((w.z0 || 0) > 1.5) return;
-      const gaps = innerGaps(plan, wi, r);
+      const gaps = innerGaps(plan, wi, r).filter((g) => !g.sill);
       for (let j = Math.max(0, Math.floor((w.y0 - r) / step)); j < Math.min(ny, Math.ceil((w.y1 + r) / step)); j++)
         for (let i = Math.max(0, Math.floor((w.x0 - r) / step)); i < Math.min(nx, Math.ceil((w.x1 + r) / step)); i++) {
           const x = (i + 0.5) * step;
@@ -1193,7 +1194,8 @@
     if (!min || r.back === false || r.W < 5.5) return null;
     // (its depth by the trade's back-of-house share, INTERIORS_GUIDE.md 1.1: a bar's back is small, a
     // diner's kitchen big; a US hall layout needs 3.5 m: the hall, its wall, a restroom 2.3 deep)
-    const share = BACK_SHARE[r.recipe] || 0.3, dmin = BACK_SHARE[r.recipe] && !isJP(r) ? 3.5 : 2.6;
+    // (a bar with a kitchen: 25-30%)
+    const share = r.recipe === 'bar' && r.food ? 0.28 : BACK_SHARE[r.recipe] || 0.3, dmin = BACK_SHARE[r.recipe] && !isJP(r) ? 3.5 : 2.6;
     const Db = Math.max(dmin, Math.min(5.5, share * r.D)), Df = +(r.D - Db - WALL_T).toFixed(3);
     return Df >= min ? { Df, y0: +(Df + WALL_T).toFixed(3), Db: +(r.D - Df - WALL_T).toFixed(3) } : null;
   };
@@ -1521,7 +1523,7 @@
   const MAIN_MIN = { konbini: 5.2 };
   const hallRooms = (L, r, bz, extra, R) => {
     const { W, D } = r, y0 = bz.y0, rs = extra.restroom, main = (extra.doors || [])[0], T = WALL_T;
-    const mainKind = { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', bar: 'cellar', cleaners: 'pressing' }[r.recipe];
+    const mainKind = r.recipe === 'bar' && r.food ? 'kitchen' : { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', bar: 'cellar', cleaners: 'pressing' }[r.recipe];
     const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     const clampX = (x, Z, h) => Math.max(Z[0] + h + 0.08, Math.min(Z[2] - h - 0.08, x));
     const sz = restSize(r), left = rs.side === 'left', load = (W * bz.Df) / (OCC[r.recipe] || 5.6);
@@ -1561,16 +1563,46 @@
     const backD = { wall: 'back', kind: 'back', x: +((leg[0] + leg[1]) / 2).toFixed(3), w: 0.9 };
     const delivery = mainKind === 'kitchen' || mainKind === 'stock' ? { wall: 'back', kind: 'back', x: +(left ? mainR[2] - 0.7 : mainR[0] + 0.7).toFixed(3), w: 0.9 } : null;
     const zone = (Z, door, back, more) => Object.assign({ avoidN: [[door.x - Z[0] - door.w / 2 - 0.1, door.x - Z[0] + door.w / 2 + 0.1]], avoidS: back ? [[back.x - Z[0] - back.w / 2 - 0.15, back.x - Z[0] + back.w / 2 + 0.15]] : [], innerX: door.x, backX: back ? back.x : Z[0], R, H: r.H, coldWall: left ? 'e' : 'w', style: r.recipe, coolers: extra.coolers, jp: isJP(r) }, more || {});
+    // the kitchen's pass (INTERIORS_GUIDE.md 2, 3): a window in the partition where the plates come
+    // out, the front room's side 0.9 m clear, nearest the bar (a pub) or the counter (a diner), clear
+    // of the kitchen's own door; nothing on the kitchen's side against it
+    let pass = null;
+    if (mainKind === 'kitchen' && r.H >= 2.6) {
+      const spec = L.roll('kitchen', null, { kind: ['pass'] }, { w: 1.2 }), fp = L.fp(spec), win = fp.window;
+      if (win) {
+        const half = (fp.mx[0] - fp.mn[0]) / 2, fronts = L.pieces.filter((p) => !p.zone && !p.on && !p.flat && p.z0 < 1.5);
+        const at = (L.pieces.find((p) => !p.zone && (p.role === 'bar' || p.role === 'counter')) || {}).rect;
+        const wx = at ? (at[0] + at[2]) / 2 : (mainR[0] + mainR[2]) / 2;
+        let best = null;
+        for (let x = mainR[0] + half + 0.3; x <= mainR[2] - half - 0.3 + 1e-6; x += 0.1) {
+          if (Math.abs(x - inner.x) < half + inner.w / 2 + 0.3) continue;
+          const clear = [x - half - 0.1, bz.Df - 0.9, x + half + 0.1, bz.Df];
+          if (fronts.some((p) => rectHit(p.rect, clear))) continue;
+          if (best == null || Math.abs(x - wx) < Math.abs(best - wx)) best = x;
+        }
+        if (best != null) pass = { spec, x: +best.toFixed(3), win, half };
+      }
+    }
     // the trade's room (zone 1), the hall and its leg (2, 3), then the cells
     const hasCloset = pick.items.includes('closet');
+    const zm = zone(mainR, inner, delivery, { closet: hasCloset });
+    if (pass) zm.avoidN.push([pass.x - mainR[0] - pass.half - 0.15, pass.x - mainR[0] + pass.half + 0.15]);
     L.zone = 1;
-    const m = BACK[mainKind](L, mainR, zone(mainR, inner, delivery, { closet: hasCloset }));
+    const m = BACK[mainKind](L, mainR, zm);
     rooms.push({ id: mainKind, kind: mainKind, rect: mainR, floorMat: fmOf(m.floor) });
     targets.push(...(m.targets || []));
     const hallFloor = fmOf(floorOf(L, ['vct', 'sheet-vinyl']));
     rooms.push({ id: 'hall', kind: 'hall', rect: [block[0], y0, block[1], y0 + hw], floorMat: hallFloor });
     rooms.push({ id: 'hall-leg', kind: 'hall', rect: [leg[0], y0 + hw, leg[1], D], floorMat: hallFloor });
     doors.push(hallD, inner);
+    // (the pass in its wall, turned so its kitchen side faces the kitchen; its hole a leafless gap
+    // with a sill, so the kitchen shows through it and nobody walks through)
+    if (pass) {
+      L.zone = 0;
+      L.put(pass.spec, pass.x, (bz.Df + y0) / 2, Math.PI, 0, { role: 'pass' });
+      const g0 = pass.x - pass.win.x1, g1 = pass.x - pass.win.x0;
+      doors.push({ wall: 'inner', wi: 0, kind: 'pass', x: +((g0 + g1) / 2).toFixed(3), w: +(g1 - g0).toFixed(3), sill: +pass.win.z0.toFixed(3), top: +pass.win.z1.toFixed(3), swing: 1, fixed: true });
+    }
     let nR = 0;
     for (const c of cells) {
       const isWC = c.k === 'restroom', end = isWC ? restEnd(ry0, D, sz.d) : D;
@@ -2132,6 +2164,9 @@
     const R = F.rng((room.seed | 0) + 7);
     const fr = FRONTS[room.recipe] || FRONTS.shop, rr = F.rng((room.seed | 0) + 3);
     const r = Object.assign({ H: 3.2 }, room);
+    // (a bar that serves food, INTERIORS_GUIDE.md 2: a pub, a bar and grill; most bigger US bars, never
+    // a small one; Japan's izakaya are a trade of their own)
+    if (r.recipe === 'bar' && r.food === undefined) r.food = !isJP(r) && r.W * r.D >= 70 && F.rng((r.seed | 0) + 23)() < 0.6;
     // the front door: the trade's kind (a pair of glass doors, one, or automatic sliders), its width
     // from the building when it has one; kept 0.3 m inside the wall's ends
     const leaves = room.door && room.door.leaves ? room.door.leaves : fr.leaves === 'either' ? (rr() < 0.5 ? 1 : 2) : fr.leaves;
@@ -2381,9 +2416,10 @@
       for (let i = 0; i < cuts.length - 1; i++) {
         const u0 = cuts[i], u1 = cuts[i + 1], mid = (u0 + u1) / 2, g = gaps.find(([a, b]) => mid > a && mid < b);
         for (const q of [0, 1]) face(q, u0, u1, g ? g.top || IN_TOP : z0, H);
+        if (g && g.sill) for (const q of [0, 1]) face(q, u0, u1, z0, g.sill);
       }
-      // (each gap's jambs, facing into it, and its soffit)
-      for (const g of gaps) { const [a, b] = g, top = g.top || IN_TOP; end(a, 1, 0, top); end(b, -1, 0, top); const A = P2(a, 0), B = P2(b, 1); quadH(parts, 'backwall', A[0], A[1], B[0], B[1], top, true); }
+      // (each gap's jambs, facing into it, and its soffit; a window's sill)
+      for (const g of gaps) { const [a, b] = g, top = g.top || IN_TOP, sl = g.sill || 0; end(a, 1, sl, top); end(b, -1, sl, top); const A = P2(a, 0), B = P2(b, 1); quadH(parts, 'backwall', A[0], A[1], B[0], B[1], top, true); if (sl) quadH(parts, 'backwall', A[0], A[1], B[0], B[1], sl, false); }
       if (w.caps) { end(lo, -1, z0, H); end(hi, 1, z0, H); }
       if (z0 > 0) quadH(parts, 'backwall', w.x0, w.y0, w.x1, w.y1, z0, true);
     });
@@ -2571,6 +2607,7 @@
       for (let i = 0; i < cuts.length - 1; i++) {
         const u0 = cuts[i], u1 = cuts[i + 1], mid = (u0 + u1) / 2, g = gaps.find(([a, b]) => mid > a && mid < b);
         for (const q of [0, 1]) quadV(P2(u0, q), P2(u1, q), g ? g.top : z0, H);
+        if (g && g.sill) for (const q of [0, 1]) quadV(P2(u0, q), P2(u1, q), z0, g.sill);
       }
       // (the ends, a wall's ends being where a walker could slip round it)
       quadV(P2(lo, 0), P2(lo, 1), z0, H); quadV(P2(hi, 0), P2(hi, 1), z0, H);

@@ -173,6 +173,12 @@ if (q.get('room')) {
         const Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D * 0.6, ext = Math.max(W, (D - Df) * 1.0) * 1.08;
         camera.position.set(W / 2, ext / 2 / Math.tan(Math.PI / 6), -(Df + D) / 2 + 0.001); camera.lookAt(W / 2, 0, -(Df + D) / 2);
       }
+      // (the kitchen's pass from the front room, 2.4 m out)
+      if (v === 'pass') {
+        const pd = plan.doors.find((d) => d.kind === 'pass');
+        if (!pd) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
+        camera.position.set(pd.x - 0.6, 1.55, -(pd.at[1] - 2.4)); camera.lookAt(pd.x, 1.3, -pd.at[1]);
+      }
       if (v === 'hall') {
         const hd = plan.doors.find((d) => d.kind === 'hall'), legs = (plan.rooms || []).filter((z) => z.kind === 'hall');
         if (!hd || !legs.length) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
