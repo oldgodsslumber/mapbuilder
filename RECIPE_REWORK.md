@@ -33,8 +33,9 @@ Do it in one pass, not parallel agents: it is all one file.
   - Holes: a placed piece's `p.hole` (stairs down, an open hatch), cut from I.shell's floors and
     I.solids' floor; a shut hatch keeps the floor. engineRoom carries `holes`. The open hatch's
     collision is rings round its hole and a box per ladder tread.
-  - Not yet: `up` stairs and ceiling holes; the city's terrain or building under a room is not cut
-    at a hole.
+  - Review: `room-sheet.mjs <trade> --free --views ...,stair` (a freestanding room; the stair view).
+  - Not yet: `up` stairs and ceiling holes. Nothing cuts the city's terrain or building under a
+    hole (Godot's rays meet nothing at floor level in the shaft; not yet looked at in the city).
 - **Signs (6.37):**
   - restroom and staff signs on the latch side of each door;
   - arrows in the back hall;
