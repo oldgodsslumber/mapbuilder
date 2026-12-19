@@ -176,9 +176,35 @@
     for (const st of ex ? ex.steps : []) out.push({ x: st.x, y: st.y, nx: st.nx, ny: st.ny, hw: st.hw + 0.1, reach: 0.3 + 0.3 * Math.round((lift + (st.z || 0)) / 0.18) });
     return out;
   };
+  // A walk-in shop's back door (its ground floor one of B.WALKIN, the rooms js/interiors-live.js
+  // walks into): a steel door on its longest back wall near one end, drawn with the building (the
+  // windows give way) and the interior's own back exit (js/interiors.js plans its back rooms round
+  // it). Not on a row of shops, a designed building, or a front wider than one room's 20 m.
+  const STORE_DOORS = new WeakMap();
+  Y.storeDoor = function (b, fp) {
+    const r = b.resolved, B = MB.buildings;
+    if (!r || !r.frontDir || !fp || fp.length < 3 || b.designId || (r.shops && r.shops.length > 1) || !B.WALKIN) return [];
+    const memo = STORE_DOORS.get(fp);
+    if (memo && memo.seed === b.seed && memo.type === b.buildingType) return memo.out;
+    const type = B.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.6, out = [];
+    if (B.WALKIN.includes(Math.floor(B.roomUser(b, r, type, fh).ground()))) {
+      const sides = Y.sides(fp, r.frontDir), spot = Y.door(b, fp);
+      const L = (i) => { const q = fp[(i + 1) % fp.length]; return Math.hypot(q[0] - fp[i][0], q[1] - fp[i][1]); };
+      let back = -1;
+      for (let i = 0; i < fp.length; i++) if (sides[i] === 'rear' && L(i) >= 3.0 && !(spot && spot.i === i) && (back < 0 || L(i) > L(back))) back = i;
+      const frontLen = spot ? L(spot.i) : 0;
+      if (back >= 0 && frontLen <= 20.4) {
+        const rng = U.mulberry32(B.hash('backdoor|' + b.seed)), len = L(back), lo = rng() < 0.5, inset = 0.95 + rng() * 0.5;
+        out.push({ i: back, d: U.clamp(lo ? inset : len - inset, 0.9, len - 0.9), side: 'rear', glass: false, store: true });
+      }
+    }
+    STORE_DOORS.set(fp, { seed: b.seed, type: b.buildingType, out });
+    return out;
+  };
   Y.extraDoors = function (b, fp) {
     const r = b.resolved, B = MB.buildings;
-    if (!Y.isHome(b) || !r.frontDir || !fp || fp.length < 3) return [];
+    if (!Y.isHome(b)) return Y.storeDoor(b, fp);
+    if (!r.frontDir || !fp || fp.length < 3) return [];
     const type = B.type(b.buildingType);
     const mode = (b.yard && b.yard.doors) || 'auto';
     if (mode === 'none') return [];

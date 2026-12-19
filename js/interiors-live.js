@@ -16,7 +16,7 @@
   let loading = null, cur = null, busy = false, timer = 0, raf = 0, lastT = 0;
   IL.enabled = true;
   // the room codes (view3d roomUse, whole numbers) that have a recipe (js/interiors.js RECIPE_BY_USE)
-  IL.CODES = [6, 7, 10, 11, 12, 17, 18, 20, 21, 32, 36, 43, 44, 46, 50];
+  IL.CODES = MB.buildings.WALKIN; // (js/buildings.js: the same list draws a shop's back door)
   // (meshkit.js is already loaded by the app for the close level)
   function load() {
     if (MB.interiors && MB.interiors.three) return Promise.resolve(true);

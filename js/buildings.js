@@ -1827,6 +1827,8 @@
   B.restaurantKind = (seed, biome) => { const t = B.rng(seed, 'cuisine')(), ne = NE_PACKS.includes(biome); return t < (ne ? 0.42 : 0.25) ? 11 : t < (ne ? 0.72 : 0.55) ? 12 : 7; };
   const hashN = (n) => ((Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) >>> 7);
   B.roomSeed = (b) => (hashN(b.seed | 0) % 9973) + 1;
+  // the ground-floor rooms you can walk into (js/interiors.js RECIPE_BY_USE; js/interiors-live.js)
+  B.WALKIN = [6, 7, 10, 11, 12, 17, 18, 20, 21, 32, 36, 43, 44, 46, 50];
   B.roomUser = (b, r, type, fh, seed) => {
     if (seed == null) seed = B.roomSeed(b);
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
