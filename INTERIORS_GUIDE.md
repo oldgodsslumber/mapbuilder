@@ -200,7 +200,7 @@ shelf, often with the water heater.
   | **Taproom / brewpub** | A tap wall with the keg cold room directly behind it, glass into the brewhouse, communal tables. |
   | **Japan: izakaya** | A counter facing the open kitchen, plus tables, plus a raised tatami platform (zashiki) or private rooms for 2–6. Kitchen 20–35%. |
   | **Japan: snack bar (sunakku)** | 6–10 stools at a counter, the mama behind it. 1–2 box seats (banquette + low table). A **karaoke screen in a corner** and a bottle-keep shelf of named bottles. |
-  | **Japan: tachinomi** | A standing counter (1.0–1.1 m high) for 5–6, in rooms down to about 10 m². |
+  | **Japan: tachinomi** | A standing counter (1.0–1.1 m high) for 5–6, in rooms down to about 10 m². Packed: the counter as long as the room allows (an L where it fits), drink ledges with a foot rail along every free wall, standing tables, long standing islands or upturned barrels and beer crates on the floor; about 0.5–0.6 m of counter a drinker and 0.8–0.9 m aisles; paper menu tags and a board on the walls, a drinks fridge (a kaku-uchi's self-serve case) or a beer server in view; bare tube lights. |
   | **Japan: small counter bar** | Counter only at 23–26 m²; tables become possible at 33–40 m². An I or L counter for one person working; a U counter for the most seats. Seats 0.6 m wide, top 0.45–0.5 m deep, 0.6 m aisle behind (0.8 m where staff pass). |
 
 - **Kinds' sources (research, 2026-12):**

@@ -121,12 +121,12 @@ games, its schemes, how dark it is.
 | pub | Pub | any | booths | dining four-tops and chairs | food in most big ones, service well, games |
 | tavern | Tavern | any | booths | high tables by the bar, four-tops beyond | food in most big ones, games |
 | sports | Sports bar | 50+, ceiling 3 m+ | booths | high tables | screens, food, games |
-| lounge | Cocktail lounge | 30+ | sofa groups (sofa, low table, two club chairs) | loveseat groups | lit or cabinet back bar, padded bar, no rail, no games, club chairs on bare walls, downlights and a chandelier, dark (0.65) |
+| lounge | Cocktail lounge | 30+ | sofa groups (sofa, low table, two club chairs) | loveseat groups | lit or cabinet back bar, padded bar, no rail, no games, club chairs on bare walls, downlights, dark (0.65) |
 | beerhall | Beer hall | 90+ | none | long tables butted 3 deep, benches | tap-wall back bar, food, benches on bare walls, chandeliers |
 | taproom | Taproom | 45+ | booths | single long tables, benches | tap-wall back bar, no food, games |
-| snack | Snack bar | to 90 | box seats, bottle keep | high tables | karaoke set over the boxes |
-| counter | Counter bar | to 70 | none | high tables | lit back bar, no games, dark (0.75) |
-| tachinomi | Standing bar (tachinomi) | to 60 | standing drink rails | standing tables | standing counter, no stools anywhere, beer crates |
+| snack | Snack bar | to 90 | box seats, bottle keep | high tables | karaoke set over the boxes, dark wood or black back bar of whisky and shochu, more bottle keep on bare walls, downlights |
+| counter | Counter bar | to 70 | none | high tables | lit back bar, no games, bottle keep on bare walls, downlights, dark (0.75) |
+| tachinomi | Standing bar (tachinomi) | to 60 | standing drink rails, paper menu tags over them | standing islands (two ledges back to back) or high tables and upturned barrels, 0.8 m aisles | standing counter as long as the room allows (two runs butted, its length weighed in the scheme's score), no stools anywhere, drink ledges with foot rails on every free wall, the drinks fridge, beer crates, tube battens with lanterns over the counter only, sealed or polished concrete |
 
 Odds by look (weights; columns: dive, pub, tavern, sports, lounge, beerhall, taproom, snack,
 counter, tachinomi):
@@ -155,6 +155,16 @@ counter, tachinomi):
 halls the 1930s-style halls; jp-snow's beer halls Sapporo's.) Kinds outside a room's area range drop
 out and the rest share the odds. The small Japanese kinds stay apart from the izakaya trade (room
 20): no cook line, no zashiki.
+
+Light and floors, by kind: one family for the general light (the look's, or the kind's: downlights in
+a lounge, a counter bar and a snack bar, tube battens in a tachinomi, chandeliers in a beer hall) and
+one accent, the pendants over the bar (brass or black, never a green billiard shade: that hangs only
+over a pool table; paper lanterns under the Japanese looks unless the kind names its pendants).
+Sconces come last in a bar, only on a run of wall the decor left bare. Floors: dark walnut wood,
+black-and-white checker or sealed concrete in a dive, walnut or oak in a pub, walnut, parquet or
+checker in a tavern, walnut or cherry in a lounge, oak or walnut in a beer hall, concrete or wood in a
+taproom, concrete in a tachinomi; no bright quarry tile in any bar (the izakaya: sealed concrete, the
+buff quarry or walnut).
 
 - Test: tests/venues.mjs. Review: `room-sheet.mjs bar --venue beerhall --W 12 --D 16 --views
   straight,oblique,raking,close --tag rev` (`--region jp` for the Japanese kinds).

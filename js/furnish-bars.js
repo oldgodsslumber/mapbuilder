@@ -393,7 +393,7 @@
       hotel: { kind: ['cabinet', 'lit', 'mirror'], finish: ['wood', 'black'], counter: ['marble', 'granite'], species: ['walnut', 'cherry'], mix: ['bar'] },
       // Japan's small bars (a snack bar, a tachinomi): dark wood or black, plain shelves of whisky
       // and shochu, the counter wood
-      snack: { kind: ['mirror', 'cabinet', 'stepped'], finish: ['black', 'wood'], counter: ['wood'], light: ['none'], species: ['walnut', 'oak'], mix: ['izakaya', 'bar'] },
+      snack: { kind: ['mirror', 'cabinet', 'stepped'], base: ['doors'], finish: ['black', 'wood'], counter: ['wood'], light: ['none'], species: ['walnut', 'oak'], mix: ['izakaya', 'bar'] },
     },
     palette(s, r) {
       return {
