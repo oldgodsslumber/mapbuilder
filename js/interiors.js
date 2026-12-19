@@ -2529,12 +2529,18 @@
   // (each trade's lamps: gain on their power, the fill off its surfaces (bounce; wall, a floor under
   // what the walls get), spill the share of their spill kept, up the share a bare lamp (a lantern, a
   // globe, a festoon) sends above it: a bar dim, its ceiling dark and the screens the brightest
-  // thing; a diner bright and warm; a konbini brightest)
+  // thing; a diner bright and warm; a konbini brightest). tint: [color, share] the lamps' color
+  // drawn toward, whatever the look's lamps: a konbini's cool fluorescent white)
   I.LIGHT_LEVELS = {
-    bar: { gain: 0.8, bounce: 0.035, wall: 0.7, spill: 0.35, up: 0.1 }, diner: { gain: 1.1, bounce: 0.2, wall: 0.03, spill: 1, up: 1 },
-    konbini: { gain: 1.25, bounce: 0.2, wall: 0.03, spill: 1, up: 1 }, cafe: { gain: 1.1, bounce: 0.12, wall: 0.1, spill: 0.7, up: 0.7 },
-    bank: { gain: 1.1, bounce: 0.25, wall: 0.03, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.03, spill: 1, up: 1 },
-    cleaners: { gain: 1.15, bounce: 0.25, wall: 0.03, spill: 1, up: 1 },
+    bar: { gain: 0.8, bounce: 0.04, wall: 3.5, spill: 0.35, up: 0.1 }, diner: { gain: 1.1, bounce: 0.2, wall: 0.1, spill: 1, up: 1 },
+    konbini: { gain: 1.25, bounce: 0.2, wall: 0.1, spill: 1, up: 1, tint: [0xeef4ff, 0.85] }, cafe: { gain: 1.1, bounce: 0.12, wall: 0.4, spill: 0.7, up: 0.7 },
+    bank: { gain: 1.1, bounce: 0.25, wall: 0.1, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf2f6ff, 0.6] },
+    cleaners: { gain: 1.15, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f6fa, 0.4] },
+  };
+  const tinted = (c, t) => {
+    if (!t) return c;
+    const ch = (v, k) => (v >> k) & 255, m = (k) => Math.round(ch(c, k) + (ch(t[0], k) - ch(c, k)) * t[1]);
+    return (m(16) << 16) | (m(8) << 8) | m(0);
   };
   I.roomLevel = (plan) => {
     const L = I.LIGHT_LEVELS[plan.room.recipe] || { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1 };
@@ -2550,7 +2556,7 @@
     // (a bare lamp in a trade that keeps its ceiling dark: a wide cone down, the rest spilled up)
     const bare = lv.up < 1 ? { dir: [0, -1, 0], angle: 1.9, pen: 0.4, spill: lv.up } : null;
     return own.concat(panels).slice(0, F.ROOM_LIGHTS || 64).map((l) => (bare && !l.spot ? Object.assign({}, l, { spot: bare, upOnly: 1 }) : l)).map((l) => ({
-      at: l.at, color: l.color != null ? l.color : l.warm ? 0xffe6c0 : 0xfffaf0, power: (l.power != null ? l.power : 5) * lv.gain, range: l.range || 6,
+      at: l.at, color: tinted(l.color != null ? l.color : l.warm ? 0xffe6c0 : 0xfffaf0, lv.tint), power: (l.power != null ? l.power : 5) * lv.gain, range: l.range || 6,
       dir: l.spot ? l.spot.dir : null, angle: l.spot ? l.spot.angle : 0, pen: l.spot ? l.spot.pen : 0.45, spill: l.spot ? (l.upOnly ? l.spot.spill : (l.spot.spill || 0) * lv.spill) : 0, box: box(l.zone || 0), zone: l.zone || 0,
     }));
   };
@@ -2590,7 +2596,8 @@
       const col = key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
       const sm = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 });
       // (lit by the room's lamps in the shader, as the pieces are: js/furnish.js F.roomLightShader)
-      sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2);
+      const isWall = key === 'wall' || key === 'backwall' || key === 'tile';
+      sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall });
       return (mats[key] = sm);
     };
     const meshes = (parts, parent) => {

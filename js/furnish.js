@@ -321,7 +321,9 @@
   F.roomLights = null;
   // (bounce: the share of each lamp's power that comes back off the room's surfaces as fill)
   F.roomBounce = { value: 0.09 };
-  // (and a floor under what the walls get of it: dark paint reads as paint, not a hole)
+  // (and more of it on the room shell's own walls, o.wall below, the darker the paint the more (a
+  // mid red no brighter for it): dark paint reads as paint, not a hole; never on the pieces, a
+  // booth would wash out)
   F.roomWall = { value: 0.03 };
   const roomLightUniforms = (THREE) => {
     if (F.roomLights) return F.roomLights;
@@ -355,8 +357,10 @@
     if (matrixWorld) { U.uRLRoom.value.copy(matrixWorld); U.uRLInv.value.copy(matrixWorld).invert(); }
     else { U.uRLRoom.value.identity(); U.uRLInv.value.identity(); }
   };
-  F.roomLightShader = (THREE, sh) => {
+  // o.wall: a wall of the room's shell (its uniform its own: the program is shared)
+  F.roomLightShader = (THREE, sh, o = {}) => {
     Object.assign(sh.uniforms, roomLightUniforms(THREE));
+    sh.uniforms.uRLWallOn = { value: o.wall ? 1 : 0 };
     sh.vertexShader = 'varying vec3 vRLWorld;\n' + sh.vertexShader.replace('#include <project_vertex>', [
       '#include <project_vertex>',
       '{ vec4 rlw = vec4( transformed, 1.0 );',
@@ -373,7 +377,7 @@
       'varying vec3 vRLWorld;',
       'uniform int uRLCount;',
       'uniform vec4 uRLPos[ RL_MAX ]; uniform vec4 uRLCol[ RL_MAX ]; uniform vec4 uRLDir[ RL_MAX ]; uniform vec4 uRLBox[ RL_MAX ];',
-      'uniform mat4 uRLRoom; uniform mat4 uRLInv; uniform float uRLBounce; uniform float uRLWall;',
+      'uniform mat4 uRLRoom; uniform mat4 uRLInv; uniform float uRLBounce; uniform float uRLWall; uniform float uRLWallOn;',
     ].join('\n') + '\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', [
       '#include <lights_fragment_begin>',
       '#if defined( RE_Direct )',
@@ -409,7 +413,7 @@
       '    RE_Direct( rlLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );',
       '  }',
       // (more on what faces down, the floor's bounce, than on the floor itself)
-      '  reflectedLight.indirectDiffuse += rlBounce * ( uRLBounce * ( 0.6 - 0.3 * rlNrm.y ) + uRLWall * ( 1.0 - abs( rlNrm.y ) ) ) * BRDF_Lambert( material.diffuseColor );',
+      '  reflectedLight.indirectDiffuse += rlBounce * ( uRLBounce * ( 0.6 - 0.3 * rlNrm.y ) + uRLWallOn * uRLWall * clamp( 0.03 / max( dot( material.diffuseColor, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.003 ), 0.0, 1.0 ) * ( 1.0 - abs( rlNrm.y ) ) ) * BRDF_Lambert( material.diffuseColor );',
       '}',
       '#endif',
     ].join('\n'));
