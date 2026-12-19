@@ -140,8 +140,11 @@ function buildRoom(plan) {
   // glass reads as glass; an open door when ?open=1)
   const grp = MB.interiors.three(THREE, plan, { renderer, lights: q.get('nolights') ? false : undefined });
   const { W, D } = plan.room;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x9a9894, roughness: 0.95 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, -D / 2); ground.receiveShadow = true; grp.add(ground);
+  // (the pavement round the room, not under it: stairs down show their shaft)
+  const gs = new THREE.Shape([[-40 + W / 2, -40 + D / 2], [40 + W / 2, -40 + D / 2], [40 + W / 2, 40 + D / 2], [-40 + W / 2, 40 + D / 2]].map(([x, y]) => new THREE.Vector2(x, y)));
+  gs.holes.push(new THREE.Path([[0, 0], [0, D], [W, D], [W, 0]].map(([x, y]) => new THREE.Vector2(x, y))));
+  const ground = new THREE.Mesh(new THREE.ShapeGeometry(gs), new THREE.MeshStandardMaterial({ color: 0x9a9894, roughness: 0.95 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, 0); ground.receiveShadow = true; grp.add(ground);
   if (q.get('open')) for (const d of grp.userData.doors) MB.interiors.setDoor(d, +q.get('open'));
   return grp;
 }
@@ -161,7 +164,7 @@ if (q.get('room')) {
   for (let row = 0; row < n; row++) {
     const W = +(q.get('W') || 8), D = +(q.get('D') || 9), H = +(q.get('H') || 3.2);
     const look = q.get('look') || undefined, region = look && /^(jp|okinawa|onsen)/.test(look) ? 'jp' : undefined;
-    const plan = MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('style') ? { barStyle: q.get('style') } : {}, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}));
+    const plan = MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('free') ? { freestanding: true } : {}, q.get('style') ? { barStyle: q.get('style') } : {}, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}));
     probs.push(...MB.interiors.problems(plan));
     const room = buildRoom(plan);
     scene.add(room);
@@ -206,6 +209,19 @@ if (q.get('room')) {
         const fx = d.x - Z.rect[0] < (Z.rect[2] - Z.rect[0]) / 2 ? Z.rect[2] : Z.rect[0];
         camera.fov = 80; camera.updateProjectionMatrix();
         camera.position.set(d.x, 1.7, -(Z.rect[1] + 0.3)); camera.lookAt((d.x + fx) / 2, 0.7, -Z.rect[3]);
+        renderer.render(scene, camera); camera.fov = 60; camera.updateProjectionMatrix();
+        g2.drawImage(renderer.domElement, col * cell, row * cell);
+        return;
+      }
+      // (the way down, a freestanding building's stairs or hatch: from 2.2 m before its entry, looking
+      // down into it; blank without)
+      if (v === 'stair') {
+        const p = plan.pieces.find((pp) => pp.family === 'stair');
+        if (!p) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
+        const f = [Math.sin(p.a), -Math.cos(p.a)], cx = (p.rect[0] + p.rect[2]) / 2, cy = (p.rect[1] + p.rect[3]) / 2, hl = Math.abs(f[0]) > 0.5 ? (p.rect[2] - p.rect[0]) / 2 : (p.rect[3] - p.rect[1]) / 2;
+        const ex = cx + f[0] * (hl + 1.2), ey = cy + f[1] * (hl + 1.2);
+        camera.fov = 80; camera.updateProjectionMatrix();
+        camera.position.set(ex + f[1] * 0.4, 1.9, -(ey - f[0] * 0.4)); camera.lookAt(cx, -0.6, -cy);
         renderer.render(scene, camera); camera.fov = 60; camera.updateProjectionMatrix();
         g2.drawImage(renderer.domElement, col * cell, row * cell);
         return;

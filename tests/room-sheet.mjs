@@ -1,7 +1,7 @@
 // Review shots for interiors (INTERIORS_PLAN.md step 2): furniture.html?room=... renders rooms rolled
 // from a recipe (js/interiors.js) from the door, overhead, the back corner and close at the counter,
 // into tests/out/room-<recipe>.png.
-//   node room-sheet.mjs diner --n 3 --W 8 --D 9 --H 3.2 --door 2 --seed 1 [--scheme L] [--look lodge] [--dim]
+//   node room-sheet.mjs diner --n 3 --W 8 --D 9 --H 3.2 --door 2 --seed 1 [--scheme L] [--look lodge] [--dim] [--free (a freestanding building: its way down)]
 import path from 'node:path';
 import fs from 'node:fs';
 import { boot, URL_, OUT } from './harness.mjs';
@@ -17,6 +17,7 @@ if (opt('look', '')) qs.set('look', opt('look', ''));
 if (opt('scheme', '')) qs.set('scheme', opt('scheme', ''));
 if (opt('style', '')) qs.set('style', opt('style', ''));
 if (args.includes('--nolights')) qs.set('nolights', '1');
+if (args.includes('--free')) qs.set('free', '1');
 if (opt('views', '')) qs.set('views', opt('views', ''));
 if (args.includes('--dim')) qs.set('dim', '1');
 await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });

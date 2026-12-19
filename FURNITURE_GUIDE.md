@@ -1414,8 +1414,9 @@ shade, a lens: lit 1.0, in the glow color) and `bulb` (a bare filament, a flame:
 ### 6.36 Stairs and hatches
 
 As built (js/furnish-stairs.js), family `stair`, styles basement, pub, shop, jp. These are the pieces a
-recipe drops in to say "there is another floor". Nothing in interiors.js cuts floor or ceiling holes
-yet: a recipe must cut the room floor at `meta.opening.rect`, and for `up` the ceiling.
+recipe drops in to say "there is another floor". interiors.js cuts the floor at `meta.opening.rect`
+under stairs down and an open hatch (a placed piece's `p.hole`: I.shell's floors, I.solids), never
+under a shut hatch; nothing cuts a ceiling for `up` yet.
 
 - Front is toward -y; the entry is always the -y edge.
 - Pieces set into the floor carry:
@@ -1461,6 +1462,9 @@ yet: a recipe must cut the room floor at `meta.opening.rect`, and for `up` the c
     yellow safety rail (1.07 m) closes the sides and the far end, open at the entry. Below: a collar,
     a dark cellar shaft, and a concrete floor at -`fh` (2.0–2.5 m). A ship's ladder at 66 degrees
     (open treads) comes up at the entry end.
+  - **Collision:** closed, one plate (walked over). Open, nothing over the hole: rings of boxes round
+    it (the frame, the collar, the cellar's walls), the rail, the cellar floor, and a box per ladder
+    tread, so a walker steps down the ladder.
   - **Placement:** about 1.0–1.4 × 1.1–1.7 m; cut `meta.opening.rect`. Closed: walkable, but keep
     furniture off it. Open: needs 0.9 m clear at the -y end.
 - **`up`:** the whole flight up to `fh` (2.7–3.3 m), with a 0.3 m landing nosing at the top.

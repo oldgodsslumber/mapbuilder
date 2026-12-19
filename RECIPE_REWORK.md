@@ -21,11 +21,20 @@ Do it in one pass, not parallel agents: it is all one file.
   - Every bar gets a service well: roll `well:['right']` and leave out the stools over `meta.well`
     x0..x1.
   - Stations: 6.39.
-- **Freestanding buildings:** always a utility or janitor closet, and/or basement stairs or a cellar
-  hatch (`stair` 6.36).
-  - Floor and ceiling holes: nothing cuts them yet. The room shell must cut the floor at
-    `meta.opening.rect`, and for `up` the ceiling.
-  - `meta.wall` on sunk stairs and hatches is only the checker's exemption; interiors.js ignores it.
+- **Freestanding buildings:** DONE (stage 3: wayDown, utilityCorner, I.freestanding in js/interiors.js;
+  tests/freestanding.mjs).
+  - Freestanding: `room.freestanding`, set by I.fromBuilding from I.freestanding(b): no other
+    building's footprint within 0.3 m, not a row of shops (`resolved.shops`), the front 20 m or less.
+  - The back keeps its closet (the closet before a second restroom when nothing else fits), and a
+    way down when one fits: a bar's cellar hatch (open or shut) or stairs (pub wood), basement stairs
+    for the rest (rail or a walled box), in the trade's room: along its back wall when wide, else in a
+    back corner down a side wall, the room filled beside it. Japan: none. Neither closet nor way down:
+    the water heater and panel (and mop sink) on a wall of the trade's room.
+  - Holes: a placed piece's `p.hole` (stairs down, an open hatch), cut from I.shell's floors and
+    I.solids' floor; a shut hatch keeps the floor. engineRoom carries `holes`. The open hatch's
+    collision is rings round its hole and a box per ladder tread.
+  - Not yet: `up` stairs and ceiling holes; the city's terrain or building under a room is not cut
+    at a hole.
 - **Signs (6.37):**
   - restroom and staff signs on the latch side of each door;
   - arrows in the back hall;

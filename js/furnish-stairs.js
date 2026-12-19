@@ -385,6 +385,11 @@
     const meta = { collide, probes, clearance: { front: open ? 0.9 : 0, back: 0, side: 0 } };
     meta.opening = { rect: [-x1, y0, x1, y1], z: 0, depth: s.fh };
     meta.entry = { side: 'front', y: y0, x0: -x1, x1 };
+    // (collision round a hole a0..a1 by b0..b1, t thick, z0 to z1: four boxes, the hole left open)
+    const ring = (a0, b0, a1, b1, t, z0, z1) => {
+      collide.push({ min: [a0 - t, b0 - t, z0], max: [a0, b1 + t, z1] }, { min: [a1, b0 - t, z0], max: [a1 + t, b1 + t, z1] });
+      collide.push({ min: [a0, b0 - t, z0], max: [a1, b0, z1] }, { min: [a0, b1, z0], max: [a1, b1 + t, z1] });
+    };
     // the frame: an angle round the opening (flange flush with the leaves, leg down) and a lip the
     // leaves rest on; a center bar under the seam
     const zl = top - lt, legD = Math.max(0.07, lt + 0.04);
@@ -408,7 +413,9 @@
       if (hi) box('frame.' + i, 'galvanized', -x1 + 0.031, x1 - 0.031, sy > 0 ? y1 - 0.03 : y0 + 0.0065, sy > 0 ? y1 - 0.0065 : y0 + 0.03, zl - 0.008, zl, 0, kFrame, SHARP);
     }
     if (!open) box('frame.seam', 'galvanized', -0.02, 0.02, y0 + 0.031, y1 - 0.031, zl - 0.008, zl, 0, kFrame, SHARP);
-    collide.push({ min: [-x1 - fw, y0 - fw, top - legD], max: [x1 + fw, y1 + fw, top] });
+    // (shut, one plate walked over; open, the frame's ring round the hole, nothing over it)
+    if (!open) collide.push({ min: [-x1 - fw, y0 - fw, top - legD], max: [x1 + fw, y1 + fw, top] });
+    else ring(-x1 + 0.03, y0 + 0.03, x1 - 0.03, y1 - 0.03, fw + 0.03, top - legD, top);
     // a leaf: closed, flush in the frame on the lip; open, stood up on its hinge at the outer edge
     // (its top face toward the opening)
     const lw = x1 - gap - gap / 2;
@@ -470,7 +477,7 @@
     const zc = top - legD;
     for (const sx of [-1, 1]) box('collar.' + (sx > 0 ? 1 : 0), CONC, sx > 0 ? x1 + 0.006 : -x1 - 0.006 - 0.02, sx > 0 ? x1 + 0.026 : -x1 - 0.006, y0 - 0.026, y1 + 0.026, -FLOOR_T, zc + 0.004, hi ? 0.003 : 0, kLin);
     for (const sy of [-1, 1]) box('collar.' + (sy > 0 ? 3 : 2), CONC, -x1 - 0.006, x1 + 0.006, sy > 0 ? y1 + 0.006 : y0 - 0.026, sy > 0 ? y1 + 0.026 : y0 - 0.006, -FLOOR_T, zc + 0.004, hi ? 0.003 : 0, kLin);
-    collide.push({ min: [-x1 - 0.026, y0 - 0.026, -FLOOR_T], max: [x1 + 0.026, y1 + 0.026, 0] });
+    ring(-x1, y0, x1, y1, 0.026, -FLOOR_T, 0);
     // the cellar floor under the opening
     const yLad = y0 + 0.02, run = s.fh / Math.tan((66 * Math.PI) / 180), yFoot = yLad + run;
     const yCel = Math.max(y1 + 0.026, yFoot + 0.2);
@@ -482,7 +489,8 @@
     box('cellar.wall2', CONC, -xw + 0.02, xw - 0.02, y0 - 0.026, y0 - 0.006, -s.fh, -FLOOR_T, hi ? 0.003 : 0, kC);
     box('cellar.wall3', CONC, -xw + 0.02, xw - 0.02, yCel - 0.02, yCel, -s.fh, -FLOOR_T, hi ? 0.003 : 0, kC);
     if (yCel > y1 + 0.1) box('cellar.soffit', CONC, -xw + 0.02, xw - 0.02, y1 + 0.026, yCel - 0.02, -FLOOR_T - 0.02, -FLOOR_T, hi ? 0.003 : 0, kC);
-    collide.push({ min: [-xw, y0 - 0.026, -s.fh], max: [xw, yCel, -FLOOR_T] });
+    ring(-xw + 0.02, y0 - 0.006, xw - 0.02, yCel - 0.02, 0.02, -s.fh, -FLOOR_T);
+    if (yCel > y1 + 0.1) collide.push({ min: [-xw + 0.02, y1 + 0.026, -FLOOR_T - 0.02], max: [xw - 0.02, yCel - 0.02, -FLOOR_T] });
     // the ladder stair: two stringers from the collar at the entry end down to the floor, open
     // treads (rise about 0.23)
     const lwid = Math.min(0.7, W - 0.12), nl = Math.ceil(s.fh / 0.235), rl = s.fh / nl, gl = run / nl;
@@ -496,7 +504,12 @@
       const zt = -j * rl, yc = yLad + ((j * rl) / s.fh) * run;
       box('ladder.tread.' + j, ladMat, -lwid / 2 + 0.035, lwid / 2 - 0.035, yc - 0.07, yc + 0.07, zt - 0.03, zt, hi ? 0.003 : 0, kLad, { as: { joint: true } });
     }
-    collide.push({ min: [-lwid / 2, y0 - 0.006, -s.fh], max: [lwid / 2, Math.min(yCel, yFoot + 0.25), zc] });
+    // (in steps, a box a tread: from the stringers' top edge at the step's high end down to their
+    // underside at its low end, so a walker steps down them)
+    for (let j = 0; j < nl; j++) {
+      const ya = Math.max(y0 - 0.006, yLad + (j - 0.5) * gl - 0.07), yb = Math.min(yCel, yLad + (j + 0.5) * gl + 0.07);
+      collide.push({ min: [-lwid / 2, ya, Math.max(-s.fh, lad(yb) - 0.42)], max: [lwid / 2, yb, Math.min(zc, lad(ya))] });
+    }
     return meta;
   }
 })();
