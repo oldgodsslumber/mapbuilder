@@ -19129,7 +19129,7 @@
       vec3 d = normalize(vDir);
       vec3 col = mix(uHorizon, uZenith, pow(max(d.y, 0.0), 0.45));
       float s = max(dot(d, uSun), 0.0);
-      col += uSunCol * (pow(s, 6.0) * 0.06 + pow(s, 180.0) * 0.3 + smoothstep(0.99955, 0.9998, s) * 6.0);
+      col += uSunCol * (pow(s, 6.0) * 0.06 + pow(s, 400.0) * 0.25 + smoothstep(0.99985, 0.99993, s) * mix(1.5, 6.0, clamp(uSun.y * 4.0, 0.0, 1.0)));
       if (uNight > 0.0) {
         // stars: one point at most in each small patch of the sky, fading toward the haze low down
         vec3 q = d * 260.0, c = floor(q);
@@ -19534,6 +19534,7 @@
       sh.uniforms.uSun = studio ? { value: new THREE.Vector3(0.4, 0.8, 0.45) } : U3.uSun;
       sh.uniforms.uZenith = studio ? { value: new THREE.Color(0x3b76c6) } : U3.uZenith;
       sh.uniforms.uHorizon = studio ? { value: new THREE.Color(0xc2d9ee) } : U3.uHorizon;
+      sh.uniforms.uGlowK = studio ? { value: 1 } : U3.uGlowK;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
         attribute vec3 wi;
         attribute vec3 wf;
@@ -19552,7 +19553,7 @@
           vWuv = position.xy; vWi = wi; vWf = wf; vWp = wp;
         }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        uniform vec3 uSun; uniform vec3 uZenith; uniform vec3 uHorizon;
+        uniform vec3 uSun; uniform vec3 uZenith; uniform vec3 uHorizon; uniform float uGlowK;
         varying vec3 vWi; varying vec2 vWuv; varying vec2 vWs; varying vec3 vWv; varying vec3 vWf; varying vec3 vWp;
         float wh(float x) { return fract(sin(x * 91.345 + 3.17) * 47453.5453); }
         vec3 wbright(float x) { return 0.5 + 0.4 * cos(6.2832 * (x + vec3(0.0, 0.33, 0.67))); }
@@ -20655,11 +20656,18 @@
           vec3 warm = mix(vec3(1.0, 0.76, 0.48), vec3(0.95, 0.95, 0.90), big * (1.0 - step(3.5, trade) * step(ku, 1.5)));
           float lamp = lit * mix(0.55, 1.0, night) * mix(1.0, 0.62, cov) + glow * (1.0 - cov) * max(lit, big * 0.5) * 0.6;
           diffuseColor.rgb = mix(inside * mix(0.62, 0.30, night) * (1.0 - refl), vWf, rail);
-          totalEmissiveRadiance += (inside * warm * lamp * (1.0 - refl * 0.6) + sky * refl * 0.72) * (1.0 - rail);
+          // (at night rooms are lit unevenly: some brighter, some dimmer; uGlowK holds the light to the
+          // strength it was set for, as the night's exposure opens up)
+          float roomK = mix(1.0, 0.4 + 0.6 * h5, night) * uGlowK;
+          warm = mix(warm, warm * vec3(1.0, 0.84, 0.64), 0.6 * night); // (lamplight is warm against the night)
+          totalEmissiveRadiance += (inside * warm * lamp * roomK * (1.0 - refl * 0.6) + sky * refl * 0.72) * (1.0 - rail);
         } else if (vWi.x > 2.95) {
-          // a lit sign face (role 3): its own colour by day, glowing after dusk
+          // a lit sign face (role 3): its own colour by day, glowing after dusk; a sign as big as a
+          // wall glows less for its size and fades a little toward its edges (lit from tubes behind)
           float dusk = smoothstep(0.34, 0.05, uSun.y);
-          totalEmissiveRadiance += diffuseColor.rgb * mix(0.12, 0.95, dusk);
+          vec2 sq = abs(vWuv);
+          float bigK = clamp(4.0 / max(vWs.x * vWs.y, 1e-3), 0.3, 1.0) * (1.0 - 0.35 * smoothstep(0.25, 0.5, max(sq.x, sq.y)));
+          totalEmissiveRadiance += diffuseColor.rgb * mix(0.12, 0.8 * bigK * uGlowK, dusk);
         } else if (vWi.x > 2.1) {
           // a solid door, painted by kind: panels, a pair with a seam, a sectional garage door, a roll-up shutter
           vec2 S = vWs, p = vWuv * S;
@@ -21174,7 +21182,7 @@
     Object.assign(U3, {
       uSea: U3.uSea,
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
-      uShadows: { value: 1 }, uShadowTexel: { value: 0.1 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uNight: { value: 0 }, uSkyK: { value: 1 },
+      uShadows: { value: 1 }, uShadowTexel: { value: 0.1 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uNight: { value: 0 }, uSkyK: { value: 1 }, uGlowK: { value: 1 },
       uLampTex: { value: null }, uLampExt: { value: new THREE.Vector4(0, 0, 1, 1) }, uLampOn: { value: 0 },
       uTime: { value: 0 }, uLight: { value: 1 }, uHeight: { value: null }, uHasHeight: { value: 0 }, uExt: { value: new THREE.Vector4(0, 0, 1, 1) },
     });
@@ -21279,7 +21287,7 @@
     for (const L of lampSpots(x0, z0, x0 + S, z0 + S)) {
       // irradiance under a lamp at height H, r away: E0 (H^2 / (r^2 + H^2))^1.5; a low lamp a smaller,
       // brighter pool than a tall one
-      const H = L.H, H2 = H * H, E0 = 0.9 * L.e * Math.sqrt(8.6 / H), R = H * 3.2, top = L.g + H;
+      const H = L.H, H2 = H * H, E0 = 2.2 * L.e * Math.sqrt(8.6 / H), R = H * 2.2, top = L.g + H;
       const i0 = Math.max(0, Math.floor((L.x - R - x0) / px)), i1 = Math.min(N - 1, Math.ceil((L.x + R - x0) / px));
       const j0 = Math.max(0, Math.floor((L.z - R - z0) / px)), j1 = Math.min(N - 1, Math.ceil((L.z + R - z0) / px));
       for (let j = j0; j <= j1; j++) {
@@ -21287,7 +21295,7 @@
         for (let i = i0; i <= i1; i++) {
           const dx = x0 + (i + 0.5) * px - L.x, r2 = dx * dx + dz * dz;
           if (r2 > R * R) continue;
-          const q = H2 / (r2 + H2), f = E0 * q * Math.sqrt(q) * (1 - r2 / (R * R)), o = (j * N + i) * 4;
+          const q = H2 / (r2 + H2), f = E0 * q * q * q * (1 - r2 / (R * R)), o = (j * N + i) * 4; // (a little tighter than a bare bulb's fall-off: the head's reflector throws it down)
           data[o] += f * L.k[0];
           data[o + 1] += f * L.k[1];
           data[o + 2] += f * L.k[2];
@@ -21410,6 +21418,7 @@
     // eyes open up as it gets dark (the night is dark, but you can see where you are going)
     const out = EXPOSURE_OUT * (1 + 1.6 * smooth(-0.02, -0.25, el));
     renderer.toneMappingExposure = out + (EXPOSURE_IN - out) * indoorK;
+    U3.uGlowK.value = Math.min(1, EXPOSURE_OUT / renderer.toneMappingExposure); // (lit windows and signs: as bright on screen as by day's exposure)
     U3.uSunCol.value.copy(K.t.copy(K.sunRed).lerp(K.sunLow, smooth(0, 0.12, el)).lerp(K.sunDay, day)).multiplyScalar(sunUp);
     U3.uZenith.value.copy(K.zenLow).lerp(K.zenDay, day).lerp(K.zenBlue, blue).lerp(K.zenNight, night);
     U3.uHorizon.value.copy(K.horLow).lerp(K.horDay, day).lerp(K.horBlue, blue).lerp(K.horNight, night);
@@ -21955,7 +21964,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   V3.frameHooks = []; // (dt) => void, run each frame before drawing (js/closeup.js)
   // What js/closeup.js needs: the trees as drawn near a point, the uniform that hides them, and the pieces of the scene.
   V3.closeHost = () => ({
-    THREE, scene, camera, renderer, groups, meshGroundAt, U3, refreshHud, standAt: walkAt,
+    THREE, scene, camera, renderer, groups, meshGroundAt, U3, refreshHud, standAt: walkAt, lampPools,
     treesNear(x, y, r) {
       const out = [];
       for (const ch of treeChunks.values()) {

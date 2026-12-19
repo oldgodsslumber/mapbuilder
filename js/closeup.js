@@ -138,6 +138,12 @@
       // both faces of a leaf or blade take the same light (three flips the back face's normal,
       // which turns an upward normal down and the blade black): undo the flip
       if (foliage) frag = frag.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif');
+      // (at night leaves pass on a little of the sky's light, as the middle level's crowns do: without
+      // it a tree under the dark ground half of the sky light goes pitch black)
+      if (foliage && H.U3.uNight) {
+        sh.uniforms.uNight = H.U3.uNight;
+        frag = frag.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.03 * uNight * vec3(0.8, 0.9, 1.0);');
+      }
       if (extra === 'tree') {
         // the other half of the middle level's cross-fade (view3d CLOSE_CUT): drawn where it isn't
         sh.uniforms.uClose = H.U3.uClose;
@@ -175,6 +181,7 @@
       }
     };
     m.customProgramCacheKey = () => 'close:' + key; // the hook's code is the same for every kind: keep their programs apart
+    if (H.lampPools) H.lampPools(m); // (the street lamps' light at night, js/view3d.js)
     mats.set(key, m);
     return m;
   }
@@ -652,7 +659,11 @@
     ];
     for (const g of gs) {
       if (!g) continue;
-      if (!openMats) openMats = { m: woodFibre(fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true }))), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
+      if (!openMats) {
+        openMats = { m: woodFibre(fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true }))), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
+        openMats.m.customProgramCacheKey = () => 'closeOpen';
+        if (H.lampPools) H.lampPools(openMats.m);
+      }
       const mesh = new THREE.Mesh(g, openMats.m);
       mesh.customDepthMaterial = openMats.d;
       mesh.castShadow = mesh.receiveShadow = true;
