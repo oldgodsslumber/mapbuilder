@@ -652,7 +652,7 @@
   // rails' sleepers, platforms, rice rows: close-props.js part.live) is still built round it.
   const CELL = 32, CELL_MS = 5;
   const cells = new Map(); // 'i,j' -> {meshes, cp, cc, names}
-  let liveMeshes = [], cellsPending = 0, cellsAt = null, cellsBuilt = 0;
+  let liveMeshes = [], cellsPending = 0, cellsAt = null, cellsBuilt = 0, cellsSettled = false;
   function openMesh(g, list) {
     if (!openMats) {
       openMats = { m: woodFibre(fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true }))), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
@@ -710,21 +710,28 @@
   // a frame, nearest first), those well out of reach let go
   function updateCells(c) {
     const R = c.r > 4 ? c.r + MARGIN : 0;
-    if (!cellsPending && cellsAt && Math.hypot(c.x - cellsAt.x, c.y - cellsAt.y) < 1 && Math.abs(R - cellsAt.R) < 1) return;
-    cellsAt = { x: c.x, y: c.y, R };
+    // (once the camera has come to rest, a settling pass: the squares kept past the radius let go
+    // and every fine piece built again round the very spot, so what is drawn at a view is the same
+    // whatever way the camera came there)
+    const still = cellsAt && Math.hypot(c.x - cellsAt.x, c.y - cellsAt.y) < 1 && Math.abs(R - cellsAt.R) < 1;
+    if (!cellsPending && still && cellsSettled) return;
+    const settle = !cellsPending && still;
+    cellsSettled = settle;
+    if (!still) cellsAt = { x: c.x, y: c.y, R };
+    const fineStep = settle ? 0.05 : FINE_STEP, keepPast = settle ? 0 : CELL / 2;
     const fineMax = MB.closeCity && MB.closeCity.build && MB.closeCity.FINE_MAX ? Math.min(R, MB.closeCity.FINE_MAX) : 0;
     let changed = false;
     const jobs = [];
     for (const [k, rec] of cells) {
       const d = cellDist(rec.i, rec.j, c.x, c.y);
-      if (!R || d > R + CELL / 2) {
+      if (!R || d > R + keepPast) {
         dropMeshes(rec.meshes);
         dropMeshes(rec.fine.meshes);
         cells.delete(k);
         changed = true;
       } else if (d > fineMax) {
         if (rec.fine.at) (dropMeshes(rec.fine.meshes), (rec.fine.at = rec.fine.cc = null), (changed = true));
-      } else if (!rec.fine.at || Math.hypot(c.x - rec.fine.at.x, c.y - rec.fine.at.y) > FINE_STEP) jobs.push([d, rec]);
+      } else if (!rec.fine.at || Math.hypot(c.x - rec.fine.at.x, c.y - rec.fine.at.y) > fineStep) jobs.push([d, rec]);
     }
     if (R) for (let i = Math.floor((c.x - R) / CELL); i <= Math.floor((c.x + R) / CELL); i++) for (let j = Math.floor((c.y - R) / CELL); j <= Math.floor((c.y + R) / CELL); j++) {
       if (cells.has(i + ',' + j)) continue;
@@ -899,7 +906,7 @@
     };
   };
   C.cookbookModel = (id) => partsOf(id).map((p) => ({ geo: p.geo, tex: p.tex || null, ntex: p.ntex || null, kind: kindOf(p), mat: p.mat || null }));
-  C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass && !cellsPending && !!cellsAt);
+  C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass && !cellsPending && !!cellsAt && cellsSettled);
   if (MB.view3d && MB.view3d.frameHooks) MB.view3d.frameHooks.push(tick);
   if (C.on) loadKit();
 })();

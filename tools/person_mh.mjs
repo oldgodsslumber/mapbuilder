@@ -33,6 +33,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const SRC = arg('src', 'D:/claudecode/_ext/kblood-cc/output');
+// our own hairstyles (strand-grown cards over a base shell, made outside this repo): styles.json
+// lists {id, name, file, frame}; each file holds the piece in the frame's bind pose (pos, uv, tris,
+// joints, weights (uint8, sum 255), morph per body morph) and the atlas it uses
+const OUR_HAIR = arg('ourhair', 'D:/claudecode/mapbuilder-art/hair/out');
 const OUT_KIT = path.join(ROOT, 'js', 'person-kit.js');
 const OUT_CLIPS = path.join(ROOT, 'js', 'person-clips.js');
 const OUT_ASSETS = path.join(ROOT, 'assets', 'people');
@@ -230,11 +234,13 @@ const ROLES_OF = { top: ['top', 'top2'], bottom: ['bottom', 'detail'], shoes: ['
 const NO_MASK = new Set(['boots']);
 // the order the designer lists them in, per frame (the first is the default); 'rare' pieces turn up
 // only now and then in random people of that frame
+// (hair is listed per frame on purpose: a style not in a frame's list isn't made for that frame, so
+// women's styles never turn up on men; our own styles (OUR_HAIR) come first for the woman)
 const ORDER = {
-  man: { top: ['tshirt', 'shirt', 'hoodie', 'dress'], bottom: ['jeans', 'shorts', 'skirt'], shoes: ['shoes', 'boots'], outer: ['jacket', 'trenchcoat'], hair: ['short02', 'short04', 'afro01', 'bob02', 'ponytail01', 'long01', 'bob01', 'braid01'] },
-  woman: { top: ['tshirt', 'shirt', 'hoodie', 'dress'], bottom: ['jeans', 'skirt', 'shorts'], shoes: ['shoes', 'boots'], outer: ['jacket', 'trenchcoat'], hair: ['long01', 'bob01', 'ponytail01', 'bob02', 'braid01', 'short04', 'afro01', 'short02'] },
+  man: { top: ['tshirt', 'shirt', 'hoodie', 'dress'], bottom: ['jeans', 'shorts', 'skirt'], shoes: ['shoes', 'boots'], outer: ['jacket', 'trenchcoat'], hair: ['short02', 'short04', 'afro01'] },
+  woman: { top: ['tshirt', 'shirt', 'hoodie', 'dress'], bottom: ['jeans', 'skirt', 'shorts'], shoes: ['shoes', 'boots'], outer: ['jacket', 'trenchcoat'], hair: ['bob01', 'ponytail01', 'bob02', 'braid01', 'short04', 'afro01', 'short02'] },
 };
-const RARE = { man: ['dress', 'skirt', 'braid01', 'bob01'], woman: [] };
+const RARE = { man: ['dress', 'skirt'], woman: [] };
 
 // ---- textures ----------------------------------------------------------------------------------------
 fs.mkdirSync(OUT_ASSETS, { recursive: true });
@@ -500,6 +506,35 @@ const WEARABLES = [
   ...HAIR.styles.map((h) => ({ id: h.id, file: h.file, slot: 'hair', name: h.label.en, from: h.source, layer: 5 })),
 ].map((w) => Object.assign(w, { occupies: w.occupies && w.occupies.length ? w.occupies : undefined }));
 
+// ---- our own hair ------------------------------------------------------------------------------------
+const ourHair = fs.existsSync(path.join(OUR_HAIR, 'styles.json')) ? JSON.parse(fs.readFileSync(path.join(OUR_HAIR, 'styles.json'), 'utf8')).styles : [];
+const ourTex = new Map();
+function ourHairPieces(fid, h, cells) {
+  const d = JSON.parse(fs.readFileSync(path.join(OUR_HAIR, h.file), 'utf8'));
+  const nv = d.pos.length / 3;
+  const V = { pos: d.pos.slice(), uv: d.uv.slice(), j: d.joints.slice(), w: d.weights.slice(), zone: new Array(nv).fill(0), morph: d.morph };
+  const tris = d.tris, n = tris.length / 3, roles = new Array(n).fill('hair');
+  if (!ourTex.has(d.map)) {
+    const file = d.map.replace(/\.png$/, '') + '.png';
+    fs.copyFileSync(path.join(OUR_HAIR, d.map), path.join(OUT_ASSETS, file));
+    ourTex.set(d.map, { tex: { map: 'assets/people/' + file, alpha: 0.35 }, at: sampler('assets/people/' + file) });
+  }
+  const T = ourTex.get(d.map);
+  const flat = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (triSamples(V, tris, i, T.at)[3] < 0.45) flat[i] = 1;
+  const { t: tint, mean } = tintsFrom(V, tris, n, T.at, (i) => !flat[i]);
+  if (!T.tex.mean) T.tex.mean = mean.map((x) => Math.round(x * 1e4) / 1e4);
+  const meta = { id: h.id, slot: 'hair', frame: fid, name: h.name, from: 'Map Builder (strand-grown, CC0)', native: true, layer: 5, tex: T.tex };
+  const out = [piece(meta, 0, V, tris, roles, tint, { uv: true, flat })];
+  for (const lod of [1, 2]) {
+    const r = clusterAt(V, tris, roles, tint, cells[lod] * GARMENT_CELL, (i) => !flat[i]);
+    if (r.count < 4) continue;
+    const c = compact(clusterVerts(V, r), r.tris);
+    out.push(piece(meta, lod, c.V, c.tris, r.roles, r.tint));
+  }
+  return out;
+}
+
 // ---- clips -------------------------------------------------------------------------------------------
 global.window = {};
 const ual = JSON.parse(fs.readFileSync(path.join(here, 'ual', 'skeleton.json'), 'utf8'));
@@ -641,7 +676,13 @@ for (const fid of Object.keys(FRAMES)) {
   // clothes and hair, in the designer's order for this frame
   const ord = ORDER[fid];
   const list = WEARABLES.slice().sort((a, b) => (a.slot === b.slot ? ord[a.slot].indexOf(a.id) - ord[b.slot].indexOf(b.id) : 0));
+  for (const h of ourHair.filter((x) => x.frame === fid)) {
+    const ps = ourHairPieces(fid, h, cells);
+    kit.pieces.push(...ps);
+    console.log('  ', 'hair'.padEnd(6), h.id.padEnd(11), ps.map((p) => p.tris).join('/'), '(ours)');
+  }
   for (const def of list) {
+    if (def.slot === 'hair' && !ord.hair.includes(def.id)) continue;
     const ps = wearable(fid, def, minY, cells);
     kit.pieces.push(...ps);
     console.log('  ', def.slot.padEnd(6), def.id.padEnd(11), ps.map((p) => p.tris).join('/'));
