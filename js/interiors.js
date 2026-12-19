@@ -2567,13 +2567,23 @@
       const { tb, ch, n, ai, tw, cf, bar, d, setW, setD } = made;
       const SIDES = n === 4 ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, Math.PI], [0, 1, 0]] : n === 2 ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]] : [[-0.25, -1, Math.PI], [0.25, -1, Math.PI], [-0.25, 1, 0], [0.25, 1, 0]];
       const px = setW + ai, py = setD + ai, m = 0.2;
-      let ng = 0;
-      const grid = (gx0, gx1, gy0, gy1, near) => {
-        const nx = Math.floor((gx1 - gx0 + ai - 2 * m) / px), ny = Math.floor((gy1 - gy0 + ai - 2 * m) / py);
+      let ng = 0, rows = null, cols = null;
+      // (rows: the main grid's row lines, which a later grid and the gap fill keep to, so the room
+      // reads as rows of tables down its length, not sets scattered wherever one fits)
+      // (an aisle eased by up to a fifth, never under 0.6 m, when that fits one more column or row:
+      // a floor just short of two columns of a steakhouse's sets takes both)
+      const pitch = (len, set) => {
+        const n0 = Math.floor((len + ai - 2 * m) / (set + ai)), a2 = Math.max(0.6, ai * 0.8), n1 = Math.floor((len + a2 - 2 * m) / (set + a2));
+        return n1 > n0 ? [n1, set + Math.max(a2, (len - 2 * m - n1 * set) / Math.max(1, n1 - 1) - 1e-6)] : [n0, set + ai];
+      };
+      const grid = (gx0, gx1, gy0, gy1, near, keep) => {
+        const [nx, px] = pitch(gx1 - gx0, setW);
+        const ys = keep ? keep.filter((y) => y - setD / 2 >= gy0 + m - 1e-6 && y + setD / 2 <= gy1 - m + 1e-6) : null;
+        const [nyg, py] = pitch(gy1 - gy0, setD), ny = ys ? ys.length : nyg;
         // (the grid's slack: centered, or pushed to an end of the floor, whichever keeps more sets clear
         // of the way in and what stands)
-        const sx = (gx1 - gx0 - 2 * m) - (nx * px - ai), sy = (gy1 - gy0 - 2 * m) - (ny * py - ai);
-        const at = (i, j, fx, fy) => [gx0 + m + setW / 2 + i * px + sx * fx, gy0 + m + setD / 2 + j * py + sy * fy];
+        const sx = (gx1 - gx0 - 2 * m) - (nx * px - (px - setW)), sy = (gy1 - gy0 - 2 * m) - (ny * py - (py - setD));
+        const at = (i, j, fx, fy) => [gx0 + m + setW / 2 + i * px + sx * fx, ys ? ys[j] : gy0 + m + setD / 2 + j * py + sy * fy];
         const clear = (x, y) => !hitAny([x - setW / 2, y - setD / 2, x + setW / 2, y + setD / 2], near);
         let best = null;
         for (const [fx, fy] of [[0.5, 0.5], [0.5, 1], [0.5, 0], [0, 0.5], [1, 0.5], [1, 1], [0, 1]]) {
@@ -2593,10 +2603,11 @@
         }
       };
       grid(zx0, zx1, zy0, zy1, 0.55);
+      { const tt = L.pieces.filter((q) => q.role === 'table' && /^table/.test(q.group || '')); if (tt.length) { rows = [...new Set(tt.map((q) => q.y))].sort((a, b) => a - b); cols = [...new Set(tt.map((q) => q.x))].sort((a, b) => a - b); } }
       // (and the floor before the service wall's run, the bar's or the counter's, from the glass)
-      if (sideFront && sideFront.y1 - zy0 > setD + 0.4) grid(right ? zx1 - 0.3 : 0.3, right ? W - 0.3 : zx0 + 0.3, zy0, sideFront.y1, Math.max(0.55, ai));
+      if (sideFront && sideFront.y1 - zy0 > setD + 0.4) grid(right ? zx1 - 0.3 : 0.3, right ? W - 0.3 : zx0 + 0.3, zy0, sideFront.y1, Math.max(0.55, ai), rows);
       // (and past its back end, where the service wall is free)
-      if (sideFront && zy1 - sideFront.y2 > setD + 0.4) grid(right ? zx1 - 0.3 : 0.3, right ? W - 0.3 : zx0 + 0.3, sideFront.y2, zy1, Math.max(0.55, ai));
+      if (sideFront && zy1 - sideFront.y2 > setD + 0.4) grid(right ? zx1 - 0.3 : 0.3, right ? W - 0.3 : zx0 + 0.3, sideFront.y2, zy1, Math.max(0.55, ai), rows);
       // (then whatever floor the grids left between the booths, the wall pieces and the way in: a set
       // wherever one clears what stands by its aisle, kept only while every seat, the kitchen's door and
       // the back hall's stay reachable)
@@ -2606,9 +2617,22 @@
       const gaps = (g, rot = false) => {
         const cm = Math.max(0.55, g.ai), S = g.n === 4 ? SIDES : g.n === 2 ? (rot ? [[0, -1, Math.PI], [0, 1, 0]] : [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]]) : [[-0.25, -1, Math.PI], [0.25, -1, Math.PI], [-0.25, 1, 0], [0.25, 1, 0]];
         const sw2 = rot ? g.setD : g.setW, sd2 = rot ? g.setW : g.setD;
-        for (let y = 0.3 + sd2 / 2; y <= zy1 + 0.4 - sd2 / 2 + 1e-6; y += 0.2) for (let x = 0.3 + sw2 / 2; x <= W - 0.3 - sw2 / 2 + 1e-6; x += 0.2) {
+        // (the rows carried on past the grid's ends at its pitch; on each row the grid's columns first,
+        // at its pitch across the room, then wherever a set clears)
+        const yl = [], xs0 = 0.3 + sw2 / 2, xs1 = W - 0.3 - sw2 / 2;
+        if (rows && !rot) {
+          const p0 = rows.length > 1 ? rows[1] - rows[0] : py;
+          for (let y = rows[0] - p0; y - sd2 / 2 >= 0.3 - 1e-6; y -= p0) yl.push(y);
+          yl.push(...rows);
+          for (let y = rows[rows.length - 1] + p0; y + sd2 / 2 <= zy1 + 0.4 + 1e-6; y += p0) yl.push(y);
+        } else for (let y = 0.3 + sd2 / 2; y <= zy1 + 0.4 - sd2 / 2 + 1e-6; y += 0.2) yl.push(y);
+        const xl = [];
+        if (cols && !rot) { const q0 = cols.length > 1 ? cols[1] - cols[0] : px; for (let x = cols[0] - Math.floor((cols[0] - xs0) / q0) * q0; x <= xs1 + 1e-6; x += q0) xl.push(x); }
+        for (let x = xs0; x <= xs1 + 1e-6; x += 0.2) xl.push(x);
+        for (const y of yl) for (const x of xl) {
+          if (y - sd2 / 2 < 0.3 - 1e-6 || y + sd2 / 2 > zy1 + 0.4 + 1e-6) continue;
           if (hitAny([x - sw2 / 2, y - sd2 / 2, x + sw2 / 2, y + sd2 / 2], cm)) continue;
-          const n0 = L.pieces.length, t0 = out.targets.length, grp = 'table' + ng++, t = L.put(g.tb, x, y, 0, 0, { role: 'table', group: grp });
+          const n0 = L.pieces.length, t0 = out.targets.length, grp = 'table' + ng++, t = L.put(g.tb, x, y, 0, 0, { role: 'table', group: grp }); t.gap = rot ? 'rot' : 'gap';
           for (const [dx, dy, a] of S) {
             const cx = g.n === 'rect' ? x + dx * g.tw : x + dx * g.d, cy = y + dy * g.d;
             out.targets.push(...seatTargets(L.put(g.ch, cx, cy, a, 0, { role: g.bar ? 'stool' : 'chair', group: grp }), g.bar ? 'a stool' : 'a chair'));
@@ -4021,7 +4045,7 @@
       bright: jpL ? { kind: 'batten', forms: ['wrap'], step: 2.2 } : hasL('urban', 'vegas') ? { kind: 'linear', step: 2.6 } : { kind: 'troffer', forms: ['opal', 'prismatic'], step: 2.4 },
       bakery: hasL('jp-old', 'jp-snow', 'onsen') ? { kind: 'pendant', forms: ['paper'], step: 2.2 } : { kind: 'pendant', forms: ['schoolhouse', 'dome', 'drum'], step: 2.2 },
       chandelier: { kind: 'chandelier', forms: ['arms'], step: 3.0 },
-      kissaten: { kind: 'pendant', forms: ['bell', 'tin', 'dome'], step: 2.0 },
+      kissaten: { kind: 'pendant', forms: ['bell', 'tin'], step: 2.0 }, // (no white dome: a kissaten's light is warm and low)
       chain: { kind: 'downlight', step: 2.0 },
       icecream: hasL('gulf', 'tropical', 'okinawa') ? { kind: 'fan', forms: ['cane', 'wood', 'metal'], step: 3.0 } : { kind: 'pendant', forms: ['globe', 'schoolhouse'], step: 2.2 },
     };
