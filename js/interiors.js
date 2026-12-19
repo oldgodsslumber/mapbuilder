@@ -5462,7 +5462,7 @@
     // building: a steel door, its windows giving way), when the room reaches that wall: the room's back
     // exit goes there (room.backAt, x; the back zone's layout takes it, js/interiors-live.js opens it)
     const backY = +(depth - E).toFixed(3);
-    const bd = backY - D <= 0.45 ? wins.find((w) => w.solid && (w.steel || w.role === 2.2 || w.role === 2.0) && w.nx * n[0] + w.ny * n[1] > 0.9 && Math.abs(w.z - w.h / 2 - z0) < 0.3 && Math.abs(ry([w.x, w.y]) - backY) < 0.3) : null;
+    const bd = backY - D <= 0.45 ? wins.find((w) => w.solid && (w.steel || w.role === 2.2 || w.role === 2.0) && w.nx * n[0] + w.ny * n[1] > 0.9 && Math.abs(w.z - w.h / 2 - z0) < 0.3 && Math.abs(ry([w.x, w.y]) - backY) < 0.3 && rx([w.x, w.y]) > 0.5 && rx([w.x, w.y]) < W - 0.5) : null;
     const backAt = bd ? +rx([bd.x, bd.y]).toFixed(3) : null;
     // (Japan's packs: its exit signs)
     // (and the pack's look: its lights and details, I.lookOf)

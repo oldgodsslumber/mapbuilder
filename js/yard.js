@@ -222,6 +222,26 @@
     }
     return best < 0 ? null : { i: best, d: bl / 2 };
   };
+  // A row of shops (r.shops, two or more) whose ground floor is walked into: a steel back door for each
+  // shop, on the longest back wall, near one end of that shop's share of it (each its own roll). The
+  // room built behind the front (js/interiors.js fromBuilding) takes the one inside its own span.
+  Y.rowDoors = function (b, fp) {
+    const r = b.resolved, B = MB.buildings;
+    if (!r || !r.frontDir || !r.shops || r.shops.length < 2 || b.designId || !B.WALKIN || Y.isHome(b)) return [];
+    const type = B.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.6;
+    if (!B.WALKIN.includes(Math.floor(B.roomUser(b, r, type, fh).ground()))) return [];
+    const sides = Y.sides(fp, r.frontDir), L = (i) => { const q = fp[(i + 1) % fp.length]; return Math.hypot(q[0] - fp[i][0], q[1] - fp[i][1]); };
+    let back = -1;
+    for (let i = 0; i < fp.length; i++) if (sides[i] === 'rear' && L(i) >= 3.0 && (back < 0 || L(i) > L(back))) back = i;
+    if (back < 0) return [];
+    const n = r.shops.length, uw = L(back) / n, out = [];
+    if (uw < 2.2) return [];
+    for (let k = 0; k < n; k++) {
+      const rng = U.mulberry32(B.hash('backdoor|' + b.seed + '|' + k)), lo = rng() < 0.5, inset = 0.95 + rng() * 0.5;
+      out.push({ i: back, d: +(k * uw + U.clamp(lo ? inset : uw - inset, 0.9, uw - 0.9)).toFixed(3), side: 'rear', glass: false, store: true });
+    }
+    return out;
+  };
   const STORE_DOORS = new WeakMap();
   Y.storeDoor = function (b, fp) {
     if (!fp || fp.length < 3) return [];
@@ -231,7 +251,7 @@
     // at all): rolled here, the same every time)
     const kept = iv && iv.use != null ? iv.back : undefined;
     const k = kept === undefined ? Y.storeRoll(b, fp) : kept && Y.storeFits(b, fp, kept) ? kept : kept ? Y.storeRoll(b, fp) : null;
-    const out = k ? [{ i: k.i, d: k.d, side: 'rear', glass: false, store: true }] : [];
+    const out = k ? [{ i: k.i, d: k.d, side: 'rear', glass: false, store: true }] : Y.rowDoors(b, fp);
     STORE_DOORS.set(fp, { seed: b.seed, type: b.buildingType, iv, out });
     return out;
   };

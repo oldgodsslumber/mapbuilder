@@ -38,17 +38,20 @@ const all = await W(() => {
     const plan = I.plan(at.room), bd = plan.doors.filter((d) => d.wall === 'back' && d.kind === 'back');
     const reach = at.backY - plan.room.D <= 0.45;
     // (the facade's door: the kept roll's, where yard.js draws it, and the opening drawn there)
-    const fp = Y.ccw(b.resolved.footprint), k = Y.storeDoor(b, fp)[0];
-    let face = null, drawn = false;
-    if (k) { const p = fp[k.i], q = fp[(k.i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]); face = [p[0] + ((q[0] - p[0]) * k.d) / len, p[1] + ((q[1] - p[1]) * k.d) / len]; drawn = wins.some((w) => w.solid && (w.steel || w.role === 2.2) && Math.hypot(w.x - face[0], w.y - face[1]) < 0.05); }
+    const fp = Y.ccw(b.resolved.footprint), ks = Y.storeDoor(b, fp), row = !!(b.resolved.shops && b.resolved.shops.length > 1);
+    // (each door the building has: a row of shops one a shop, the room taking the one in its span)
+    const faces = ks.map((k) => { const p = fp[k.i], q = fp[(k.i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + ((q[0] - p[0]) * k.d) / len, p[1] + ((q[1] - p[1]) * k.d) / len]; });
+    const drawn = faces.length > 0 && faces.every((f) => wins.some((w) => w.solid && (w.steel || w.role === 2.2) && Math.hypot(w.x - f[0], w.y - f[1]) < 0.05));
     const ex = at.room.backAt != null ? bd.find((q) => Math.abs(q.x - at.room.backAt) < 0.05) : null;
-    const off = ex && face ? (() => { const c = I.toMap(at.frame, ex.x, at.backY, 0); return +Math.hypot(c[0] - face[0], c[1] - face[1]).toFixed(3); })() : null;
+    const off = ex && faces.length ? (() => { const c = I.toMap(at.frame, ex.x, at.backY, 0); return +Math.min(...faces.map((f) => Math.hypot(c[0] - f[0], c[1] - f[1]))).toFixed(3); })() : null;
     const d0 = at.wins[0];
-    out.push({ id: b.id, type: b.buildingType, recipe: at.room.recipe, reach, back: bd.length, kept: !!(b.interior && b.interior.back), drawn, off, pin: plan.room.backPin || null, door: [d0.x, d0.y, d0.nx, d0.ny], fr: at.frame, D: plan.room.D, backY: at.backY, bx: ex ? ex.x : null });
+    out.push({ id: b.id, type: b.buildingType, recipe: at.room.recipe, reach, back: bd.length, kept: !!(b.interior && b.interior.back), row, doors: ks.length, drawn, off, pin: plan.room.backPin || null, door: [d0.x, d0.y, d0.nx, d0.ny], fr: at.frame, D: plan.room.D, backY: at.backY, bx: ex ? ex.x : null });
   }
   return out;
 });
 const kept = all.filter((q) => q.kept);
+const rows = all.filter((q) => q.row);
+check('each shop in a row its own steel back door, the room taking one', rows.length === 0 || rows.every((q) => q.drawn && q.doors >= 2) && rows.some((q) => q.reach && q.off != null), rows.map((q) => [q.type, q.doors, q.drawn, q.reach, q.off, q.pin]));
 check("each building's kept back door drawn on its wall, no room built", kept.length > 0 && kept.every((q) => q.drawn), kept.filter((q) => !q.drawn).map((q) => [q.type, q.recipe]));
 const exits = all.filter((q) => q.reach && q.off != null);
 check('rooms with a back door to the outside', exits.length > 0, all.map((q) => [q.type, q.recipe, q.reach, q.back, q.pin]));
