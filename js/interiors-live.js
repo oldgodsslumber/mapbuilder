@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=421';
+        s.src = 'js/' + n + '.js?v=422';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -44,18 +44,36 @@
     return d;
   }
   // the nearest building with a room to walk into, within r of (x, y) (from its walls)
+  // a building's front door in map space: the lowest tall opening facing its front (null: none drawn)
+  const doorCache = new WeakMap();
+  function frontDoor(b) {
+    const r = b.resolved;
+    if (doorCache.has(r)) return doorCache.get(r);
+    const wins = MB.view3d.buildingWins(b.id) || [], fd = r.frontDir || [0, -1];
+    const zLow = Math.min(...wins.map((w) => w.z - w.h / 2));
+    const w = wins.filter((q) => q.h >= 2 && q.z - q.h / 2 < zLow + 0.3 && q.nx * fd[0] + q.ny * fd[1] > 0.9).sort((p, q) => q.h - p.h || q.w - p.w)[0];
+    const d = w ? [w.x, w.y] : null;
+    if (wins.length) doorCache.set(r, d);
+    return d;
+  }
+  // how near (x, y) is to building b, for choosing which room to build: its front door's distance
+  // (the shop whose door you walk up to, in a row of them), else its walls' and a little more
+  function nearness(b, x, y) {
+    const d = frontDoor(b), e = edgeDist(b.resolved.footprint, x, y);
+    return d ? Math.min(Math.hypot(d[0] - x, d[1] - y), e + 3) : e + 3;
+  }
+  const insideFp = (fp, x, y) => { let c = false; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) if ((fp[i][1] > y) !== (fp[j][1] > y) && x < ((fp[j][0] - fp[i][0]) * (y - fp[i][1])) / (fp[j][1] - fp[i][1]) + fp[i][0]) c = !c; return c; };
   function candidate(x, y, r) {
     const V3 = MB.view3d, codes = IL.CODES;
-    let best = null, bd = r;
+    let best = null, bs = Infinity;
     for (const b of MB.doc.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
       if (!fp || fp.length < 3) continue;
-      const d = edgeDist(fp, x, y);
-      if (d > bd) continue;
+      if (edgeDist(fp, x, y) > r) continue;
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
       if (!uses.some((k) => codes.includes(k))) continue;
-      bd = d;
-      best = b;
+      const sc = nearness(b, x, y);
+      if (sc < bs) { bs = sc; best = b; }
     }
     return best;
   }
@@ -83,7 +101,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=421');
+      worker = new Worker('js/furnish-worker.js?v=422');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -133,6 +151,27 @@
     if (!at) return null;
     const T = [performance.now()];
     const plan = I.plan(at.room);
+    // a back door to the outside: where the room reaches the building's back wall, that wall cut and
+    // carved at the door (you see out through it, and walk out); where the building runs on past the
+    // room's 18 m, the door stays locked (nothing behind it but the building)
+    at.carves = [at.carve];
+    at.exits = [];
+    const reachBack = at.backY != null && at.backY - plan.room.D <= 0.45;
+    for (const d of plan.doors) {
+      if (d.wall !== 'back' || d.kind !== 'back') continue;
+      if (!reachBack) { d.locked = true; continue; }
+      d.out = true;
+      at.exits.push(I.toMap(at.frame, d.x, at.backY + 0.3, 0));
+      // (a back window of the facade where the door is cut: hidden, plain wall round the door)
+      for (const w of wins) {
+        if (w.nx * at.frame.n[0] + w.ny * at.frame.n[1] < 0.9) continue;
+        const u = (w.x - at.frame.o[0]) * at.frame.u[0] + (w.y - at.frame.o[1]) * at.frame.u[1];
+        if (Math.abs(u - d.x) < d.w / 2 + w.w / 2 + 0.1 && w.z - w.h / 2 < at.frame.z + 2.3 && w.z + w.h / 2 > at.frame.z && !at.wins.includes(w)) at.wins.push(w);
+      }
+      const fr = at.frame, c = I.toMap(fr, d.x, at.backY, 0), m = I.toMap(fr, d.x, (plan.room.D + at.backY) / 2, 0), top = 2.14; // (inside the door's frame, 2.1-2.16)
+      at.cuts.splice(1, 0, { cx: c[0], cy: c[1], ux: fr.u[0], uy: fr.u[1], hu: d.w / 2 + 0.02, hd: 0.45, z0: fr.z - 0.05, z1: fr.z + top }); // (after the front door's: before the windows, which may run past the shader's 16)
+      at.carves.push({ cx: m[0], cy: m[1], ux: fr.u[0], uy: fr.u[1], hu: d.w / 2 - 0.03, hd: (at.backY - plan.room.D) / 2 + 0.6, z0: fr.z - 0.6, z1: fr.z + top });
+    }
     const built = await prepare(plan);
     // (the pieces' reflections: made once, in a frame of its own)
     if (!IL.envDone) { MB.furnish.envMap(host.THREE, host.renderer); IL.envDone = true; await nextFrame(); }
@@ -162,6 +201,7 @@
     // (under the roof: the sun's shadow map need not draw the room's pieces)
     grp.traverse((o) => { if (o.isMesh) { o.userData.interior = true; o.castShadow = false; } });
     host.scene.add(grp);
+    backSteps(plan, at, grp, host.THREE);
     lightRoom(plan, at.frame, grp);
     T.push(performance.now());
     const room = { id: b.id, b, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
@@ -173,14 +213,48 @@
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
     return room;
   }
-  // the walker's collision: the room's own, the city's wall carved at the front door
+  // A back door to the outside: the sill across the wall's thickness, and steps down to the ground
+  // when the floor stands above it (a riser of at most 0.18 m, treads 0.3 m deep). Drawn in the
+  // room's group (room x, height, -room y); their tops kept for the walker (at.stepTops, room frame).
+  function backSteps(plan, at, grp, THREE) {
+    at.stepTops = [];
+    const I = MB.interiors, fr = at.frame;
+    const mat = backSteps.mat || (backSteps.mat = new THREE.MeshStandardMaterial({ color: 0x8a8784, roughness: 0.9 })); // (shared: teardown frees geometry only)
+    const box = (x0, x1, y0, y1, z0, z1) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0), mat);
+      m.position.set((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2);
+      m.userData.interior = true;
+      grp.add(m);
+    };
+    for (const d of plan.doors) {
+      if (!d.out) continue;
+      const a = d.x - d.w / 2 - 0.05, b = d.x + d.w / 2 + 0.05, y0 = plan.room.D - 0.01, y1 = at.backY + 0.04;
+      box(a, b, y0, y1, -0.08, 0.004);
+      at.stepTops.push([a, y0, b, y1, 0]);
+      // (the ground as drawn, where the walker stands: view3d's ground mesh)
+      const host = MB.view3d.walkHost(), q = I.toMap(fr, d.x, at.backY + 0.6, 0), g = host && host.meshGroundAt ? host.meshGroundAt(q[0], q[1]) : fr.z;
+      const rise = fr.z - g;
+      if (!(rise > 0.12) || rise > 1.5) continue; // (a floor over 1.5 m up: no back steps, the door stays a door onto the drop)
+      const m = Math.max(2, Math.ceil(rise / 0.18));
+      for (let k = 1; k < m; k++) {
+        const top = -(rise * k) / m, ya = y1 + (k - 1) * 0.3;
+        box(a, b, ya, ya + 0.3, -rise - 0.15, top);
+        at.stepTops.push([a, ya, b, ya + 0.3, top]);
+      }
+    }
+  }
+  // the walker's collision: the room's own, the city's wall carved at the front door (and a back door
+  // to the outside, with its sill and steps)
   function solids(room) {
-    const I = MB.interiors, fr = room.at.frame, t = I.solids(room.plan, room.open, { leaves: true }), out = new Float32Array(t.length);
+    const I = MB.interiors, fr = room.at.frame, t0 = I.solids(room.plan, room.open, { leaves: true });
+    const st = [];
+    for (const [x0, y0, x1, y1, z] of room.at.stepTops || []) st.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
+    const t = st.length ? [...t0, ...st] : t0, out = new Float32Array(t.length);
     for (let i = 0; i < t.length; i += 3) {
       const p = I.toMap(fr, t[i], t[i + 1], t[i + 2]);
       out[i] = p[0]; out[i + 1] = p[1]; out[i + 2] = p[2];
     }
-    MB.walk.setRoom(out, [room.at.carve]);
+    MB.walk.setRoom(out, room.at.carves || [room.at.carve]);
   }
   function teardown() {
     if (!cur) return;
@@ -211,7 +285,7 @@
   };
   function nearestDoor(room, x, y) {
     let best = -1, bd = REACH;
-    room.plan.doors.forEach((d, i) => { if (d.fixed) return; const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
+    room.plan.doors.forEach((d, i) => { if (d.fixed || d.locked) return; const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
     return best;
   }
   // E: open or shut the nearest door (a glass door held as you leave it)
@@ -281,8 +355,11 @@
       const b = MB.doc.get('buildings', cur.id), fp = b && b.resolved && b.resolved.footprint;
       const sameB = b && b.resolved === cur.b.resolved;
       const d = fp ? edgeDist(fp, me.x, me.y) : Infinity;
-      // (another building's room nearer by a good margin takes over)
-      const other = sameB && d > 6 ? candidate(me.x, me.y, d - 4) : null;
+      // (another building's room takes over when its front door is clearly nearer than this one's,
+      // never while you stand inside this one)
+      const inside = fp && insideFp(fp, me.x, me.y);
+      const other = sameB && !inside ? candidate(me.x, me.y, NEAR) : null;
+      if (d < LEAVE && other && other.id !== cur.id && nearness(other, me.x, me.y) > Math.min(nearness(b, me.x, me.y), ...(cur.at.exits || []).map((e) => Math.hypot(e[0] - me.x, e[1] - me.y))) - 1.5) { MB.view3d.hideWins(cur.at.wins); return; }
       if (sameB && d < LEAVE && (!other || other.id === cur.id)) { MB.view3d.hideWins(cur.at.wins); return; }
       teardown();
     }

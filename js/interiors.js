@@ -3223,6 +3223,17 @@
   // hall's back wall there, its side wall a cross wall), its door the vault door's piece in that front
   // wall; the back office beside it (its door in the partition, the back exit on its back wall), a
   // staff restroom at the far side when the office keeps 3 m
+  // a back door's x along the back wall clear of the facade's back windows (r.backWins: their spans,
+  // room x, from I.fromBuilding; a door to the outside is cut through the wall there, js/interiors-live.js):
+  // x itself when clear, else the nearest clear x between lo and hi, else x
+  const backX = (r, x, lo, hi) => {
+    const iv = r.backWins;
+    if (!iv || !iv.length) return x;
+    const clear = (c) => iv.every(([a, b]) => c + 0.55 <= a || c - 0.55 >= b);
+    if (clear(x)) return x;
+    for (let k = 1; k <= 200; k++) for (const sg of [1, -1]) { const c = x + sg * k * 0.05; if (c >= lo && c <= hi && clear(c)) return c; }
+    return x;
+  };
   const bankBack = (L, r, bz, extra, R) => {
     const { W, D } = r, y0 = bz.y0, v = extra.vault, VWt = F.VAULT_WALL, left = v.side === 'left', vw = v.w;
     const vRect = left ? [0, bz.Df + VWt, vw, D] : [W - vw, bz.Df + VWt, W, D];
@@ -3247,7 +3258,7 @@
     const doors = [vDoor, inner];
     let rDoor = null;
     if (restOK) { rDoor = { wall: 'inner', wi: 0, kind: 'restroom', x: +clampX(extra.restroom.x, restRect, sz.door / 2).toFixed(3), w: sz.door, swing: 1 }; doors.push(rDoor); }
-    const bx = inner.x - offRect[0] > offRect[2] - inner.x ? offRect[0] + 0.7 : offRect[2] - 0.7;
+    const bx = backX(r, inner.x - offRect[0] > offRect[2] - inner.x ? offRect[0] + 0.7 : offRect[2] - 0.7, offRect[0] + 0.55, offRect[2] - 0.55);
     const backDoor = { wall: 'back', kind: 'back', x: +bx.toFixed(3), w: 0.9 };
     doors.push(backDoor);
     const zone = (Z, door, back) => ({ avoidN: [[door.x - Z[0] - door.w / 2 - 0.1, door.x - Z[0] + door.w / 2 + 0.1]], avoidS: back ? [[back.x - Z[0] - back.w / 2 - 0.15, back.x - Z[0] + back.w / 2 + 0.15]] : [], innerX: door.x, backX: back ? back.x : Z[0], R, H: r.H, coldWall: left ? 'w' : 'e', style: 'staff', metal: v.door.metal, jp: sz.jp });
@@ -3477,8 +3488,8 @@
     // stock room a delivery door of their own
     const hallD = { wall: 'inner', wi: 0, kind: 'hall', x: +clampX(rs.x, [block[0], 0, block[1], 0], 0.45).toFixed(3), w: 0.9, swing: 1, fixed: true };
     const inner = { wall: 'inner', wi: 0, kind: main.kind || 'kitchen', x: +clampX(main.x, mainR, 0.45).toFixed(3), w: 0.9, swing: 1 };
-    const backD = { wall: 'back', kind: 'back', x: +((leg[0] + leg[1]) / 2).toFixed(3), w: 0.9 };
-    const delivery = mainKind === 'kitchen' || mainKind === 'stock' ? { wall: 'back', kind: 'back', x: +(left ? mainR[2] - 0.7 : mainR[0] + 0.7).toFixed(3), w: 0.9 } : null;
+    const backD = { wall: 'back', kind: 'back', x: +backX(r, (leg[0] + leg[1]) / 2, leg[0] + 0.5, leg[1] - 0.5).toFixed(3), w: 0.9 };
+    const delivery = mainKind === 'kitchen' || mainKind === 'stock' ? { wall: 'back', kind: 'back', x: +backX(r, left ? mainR[2] - 0.7 : mainR[0] + 0.7, mainR[0] + 0.55, mainR[2] - 0.55).toFixed(3), w: 0.9 } : null;
     const zone = (Z, door, back, more) => Object.assign({ avoidN: [[door.x - Z[0] - door.w / 2 - 0.1, door.x - Z[0] + door.w / 2 + 0.1]], avoidS: back ? [[back.x - Z[0] - back.w / 2 - 0.15, back.x - Z[0] + back.w / 2 + 0.15]] : [], innerX: door.x, backX: back ? back.x : Z[0], R, H: r.H, coldWall: left ? 'e' : 'w', style: r.recipe, coolers: extra.coolers, jp: isJP(r) }, more || {});
     // the kitchen's pass (INTERIORS_GUIDE.md 2, 3): a window in the partition where the plates come
     // out, the front room's side 0.9 m clear, nearest the bar (a pub) or the counter (a diner), clear
@@ -3577,7 +3588,7 @@
     if (!wantsWC(r)) {
       const mainRect = [0, y0, W, D];
       const inner = { wall: 'inner', wi: 0, kind: main.kind || 'kitchen', x: +clampX(main.x, mainRect, 0.45).toFixed(3), w: 0.9, swing: 1 };
-      const backDoor = { wall: 'back', kind: 'back', x: +(inner.x > W / 2 ? 0.7 : W - 0.7).toFixed(3), w: 0.9 };
+      const backDoor = { wall: 'back', kind: 'back', x: +backX(r, inner.x > W / 2 ? 0.7 : W - 0.7, 0.55, W - 0.55).toFixed(3), w: 0.9 };
       L.zone = 1;
       const zm = zone(mainRect, inner, backDoor), way = wayDown(L, r, mainRect, zm, mainKind);
       const m = BACK[mainKind](L, way ? way.Z : mainRect, zm);
@@ -3598,7 +3609,7 @@
     if (mainRect[2] - mainRect[0] < 3.0) return null;
     const inner = { wall: 'inner', wi: 0, kind: main.kind || 'kitchen', x: +clampX(main.x, mainRect, 0.45).toFixed(3), w: 0.9, swing: 1 };
     const rDoor = { wall: 'inner', wi: 0, kind: 'restroom', x: +clampX(rs.x, restRect, sz.door / 2).toFixed(3), w: sz.door, swing: 1 };
-    const bx = inner.x - mainRect[0] > mainRect[2] - inner.x ? mainRect[0] + 0.7 : mainRect[2] - 0.7;
+    const bx = backX(r, inner.x - mainRect[0] > mainRect[2] - inner.x ? mainRect[0] + 0.7 : mainRect[2] - 0.7, mainRect[0] + 0.55, mainRect[2] - 0.55);
     const backDoor = { wall: 'back', kind: 'back', x: +bx.toFixed(3), w: 0.9 };
     const walls = [{ x0: 0, y0: bz.Df, x1: W, y1: y0 }, { x0: left ? span : W - span - WALL_T, y0, x1: left ? span + WALL_T : W - span, y1: D }];
     if (pair) walls.push({ x0: left ? rw : W - rw - WALL_T, y0, x1: left ? rw + WALL_T : W - rw, y1: ry1 });
@@ -4532,7 +4543,8 @@
         box(lp, 'pull', [d.w - 0.1, 1.0, 0], [0.03, 0.03, 0.12]);
         rec.leaves.push({ kind: 'swing', sign: d.wall === 'right' ? 1 : -1, rot0: phiOf(d.wall), at: [A[0], 0, -A[1]], lw: d.w, parts: lp });
         const out = d.wall === 'back' ? [0, 0.3] : d.wall === 'left' ? [-0.3, 0] : [0.3, 0];
-        quadV(parts, 'dark', A[0] + out[0], A[1] + out[1], B[0] + out[0], B[1] + out[1], 0, 2.1);
+        // (a back door to the outside, d.out: the street behind it, no dark passage)
+        if (!d.out) quadV(parts, 'dark', A[0] + out[0], A[1] + out[1], B[0] + out[0], B[1] + out[1], 0, 2.1);
         bar(parts, 'frame', d.wall, a - 0.05, b + 0.05, 2.1, 2.16);
         rec.auto = false;
         continue;
@@ -4797,7 +4809,7 @@
     for (const [x0, y0, x1, y1] of minus([[0, 0, W, D]], floorHoles(plan))) { tri([x0, y0, 0], [x1, y0, 0], [x1, y1, 0]); tri([x0, y0, 0], [x1, y1, 0], [x0, y1, 0]); }
     const WL = WALLS(W, D), at = (wall, u) => { const [p, d] = WL[wall]; return [p[0] + d[0] * u, p[1] + d[1] * u]; };
     for (const wall in WL) {
-      const len = WL[wall][2], gaps = plan.doors.filter((d, i) => d.wall === wall && d.wall === 'front').map((d) => [d.x - d.w / 2, d.x + d.w / 2, d.top || 2.2]);
+      const len = WL[wall][2], gaps = plan.doors.filter((d, i) => d.wall === wall && (d.wall === 'front' || (d.wall === 'back' && d.out))).map((d) => [d.x - d.w / 2, d.x + d.w / 2, d.top || 2.2]);
       let u = 0;
       for (const [a, b, top] of gaps.sort((p, q) => p[0] - q[0])) { if (a > u) quadV(at(wall, u), at(wall, a), 0, H); quadV(at(wall, a), at(wall, b), top, H); u = b; }
       if (u < len) quadV(at(wall, u), at(wall, len), 0, H);
@@ -4808,6 +4820,8 @@
         return;
       }
       if (d.wall === 'front') quadV(at('front', d.x - d.w / 2), at('front', d.x + d.w / 2), 0, d.top || 2.2);
+      // (a shut back door to the outside, js/interiors-live.js d.out: its leaf in the back wall's gap)
+      if (d.wall === 'back' && d.out) quadV(at('back', d.x - d.w / 2), at('back', d.x + d.w / 2), 0, d.top || 2.2);
       // (a shut door between rooms: its leaf on the wall's middle line)
       if (d.wall === 'inner') { const yc = d.at[1]; quadV([d.x - d.w / 2, yc], [d.x + d.w / 2, yc], 0, 2.1); }
     });
@@ -4928,6 +4942,8 @@
     }
     out.cuts.unshift(cutOf(door));
     const dx = rx([door.x, door.y]);
+    // (the ground floor's back windows, their spans along the back wall: a back door keeps clear of them)
+    const backWins = wins.filter((w) => w.nx * n[0] + w.ny * n[1] > 0.9 && w.z - w.h / 2 < z0 + 2.3 && w.z + w.h / 2 > z0).map((w) => { const c = rx([w.x, w.y]); return [+(c - w.w / 2).toFixed(3), +(c + w.w / 2).toFixed(3)]; });
     // (Japan's packs: its exit signs)
     // (and the pack's look: its lights and details, I.lookOf)
     let region = 'us', pack = null;
@@ -4941,12 +4957,14 @@
     const tradeKind = recipe === 'restaurant' && r.trade ? I.venueId('restaurant', String(r.trade).split('/').pop()) : null;
     const venue = r.venue || (r.shops && r.shops[0] && r.shops[0].venue) || { pub: 'pub', jazz: 'lounge' }[r.trade] || tradeKind || (recipe === 'restaurant' ? I.CODE_VENUE[use] : null) || (recipe === 'cafe' && r.trade === 'icecream' ? 'icecream' : null) || (use === 10 ? 'donuts' : null);
     const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : {}), seed: hash(String(b.id).split('').reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7)) % 100000, W, D, H,
-      freestanding: whole && I.freestanding(b),
+      freestanding: whole && I.freestanding(b), ...(backWins.length ? { backWins } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null };
     // the door's gap through the city's wall (Walk Around: js/walk.js carves)
     const carve = { cx: door.x - door.nx * 0.05, cy: door.y - door.ny * 0.05, ux: -door.ny, uy: door.nx, hu: door.w / 2 - 0.03, hd: 0.6, z0: z0 - 0.6, z1: z0 + door.h };
-    return { room, frame: { o, u, n, z: z0 }, cuts: out.cuts, carve, wins: out.wins };
+    // (backY: the building's back wall, in the room's frame: a room that reaches it has a back door
+    // to the outside, js/interiors-live.js)
+    return { room, frame: { o, u, n, z: z0 }, cuts: out.cuts, carve, wins: out.wins, backY: +(depth - E).toFixed(3) };
   };
   // a room point (x, y, height) in map coordinates
   I.toMap = (fr, x, y, h) => [fr.o[0] + fr.u[0] * x + fr.n[0] * y, fr.o[1] + fr.u[1] * x + fr.n[1] * y, fr.z + h];

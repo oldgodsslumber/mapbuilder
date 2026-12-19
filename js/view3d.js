@@ -19034,11 +19034,11 @@
   // Openings cut in the buildings (a room walked into, js/interiors-live.js): up to 8 boxes, each two
   // vec4s in three's frame: (centre x, centre z, axis x, axis z) and (half width, half depth, y0, y1).
   // Every building fragment inside one is not drawn, so the modelled room shows through.
-  U3.uCut = { value: new Float32Array(64) };
+  U3.uCut = { value: new Float32Array(128) };
   U3.uCutN = { value: 0 };
-  const CUT_DECL = `uniform vec4 uCut[16]; uniform int uCutN;
+  const CUT_DECL = `uniform vec4 uCut[32]; uniform int uCutN;
     bool cutHere(vec3 p) {
-      for (int i = 0; i < 8; i++) {
+      for (int i = 0; i < 16; i++) {
         if (i >= uCutN) break;
         vec4 a = uCut[i * 2], b = uCut[i * 2 + 1];
         vec2 d = p.xz - a.xy;
@@ -19049,7 +19049,7 @@
   V3.setCuts = (list) => {
     const a = U3.uCut.value;
     a.fill(0);
-    const n = Math.min(8, (list || []).length);
+    const n = Math.min(16, (list || []).length); // (16: the doors first, then the windows)
     for (let i = 0; i < n; i++) {
       const c = list[i];
       a.set([c.cx, -c.cy, c.ux, -c.uy, c.hu, c.hd, c.z0, c.z1], i * 8);
@@ -21213,6 +21213,7 @@
     mats.leafDepth = leafDepthMat();
     Object.assign(U3, {
       uSea: U3.uSea,
+      uSkyBackHi: { value: new THREE.Color(0, 0, 0) }, uSkyBackLo: { value: new THREE.Color(0, 0, 0) }, // (the sky fill given back outside a room: lampPools)
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
       uShadows: { value: 1 }, uShadowTexel: { value: 0.1 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uNight: { value: 0 }, uSkyK: { value: 1 }, uGlowK: { value: 1 },
       uLampTex: { value: null }, uLampExt: { value: new THREE.Vector4(0, 0, 1, 1) }, uLampOn: { value: 0 },
@@ -21352,13 +21353,21 @@
       sh.uniforms.uLampTex = U3.uLampTex;
       sh.uniforms.uLampExt = U3.uLampExt;
       sh.uniforms.uLampOn = U3.uLampOn;
+      sh.uniforms.uSkyBackHi = U3.uSkyBackHi;
+      sh.uniforms.uSkyBackLo = U3.uSkyBackLo;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLpW; varying vec3 vLpN;').replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vLpW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vLpN = mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal;
         #else
           vLpW = (modelMatrix * vec4(transformed, 1.0)).xyz; vLpN = mat3(modelMatrix) * objectNormal;
         #endif`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLampTex; uniform vec4 uLampExt; uniform float uLampOn; varying vec3 vLpW; varying vec3 vLpN;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLampTex; uniform vec4 uLampExt; uniform float uLampOn; uniform vec3 uSkyBackHi; uniform vec3 uSkyBackLo; varying vec3 vLpW; varying vec3 vLpN;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        // (the sky's fill taken away while you stand in a room, given back to the city outside: the
+        // street seen through a door is as lit as it is; only the room is lit by its own lamps)
+        if (uSkyBackHi.r + uSkyBackLo.r > 0.0) {
+          float sl = length(vLpN), sy = sl > 0.0 ? vLpN.y / sl : 1.0;
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * mix(uSkyBackLo, uSkyBackHi, 0.5 * sy + 0.5);
+        }
         if (uLampOn > 0.0) {
           vec2 luv = (vLpW.xz - uLampExt.xy) * uLampExt.zw;
           if (luv.x > 0.0 && luv.x < 1.0 && luv.y > 0.0 && luv.y < 1.0) {
@@ -21446,6 +21455,9 @@
     hemi.color.copy(K.hemiLow).lerp(K.hemiDay, day).lerp(K.hemiBlue, blue).lerp(K.hemiNight, night);
     hemi.groundColor.copy(K.gndLow).lerp(K.gndDay, day).lerp(K.gndNight, blue);
     hemi.intensity = hemiI * (1 - INDOOR_DIM * indoorK);
+    // (what that takes away, given back to the city's own surfaces: lampPools)
+    U3.uSkyBackHi.value.copy(hemi.color).multiplyScalar(hemiI * INDOOR_DIM * indoorK);
+    U3.uSkyBackLo.value.copy(hemi.groundColor).multiplyScalar(hemiI * INDOOR_DIM * indoorK);
     U3.uSkyK.value = hemi.intensity / 1.1; // (the light through tree crowns is the sky's: it dims with it)
     // eyes open up as it gets dark (the night is dark, but you can see where you are going)
     const out = EXPOSURE_OUT * (1 + 1.6 * smooth(-0.02, -0.25, el));
