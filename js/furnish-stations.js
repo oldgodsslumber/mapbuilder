@@ -454,7 +454,7 @@
       // the drink bar: the fountain tower at the left (its face of nozzles and levers toward the
       // customer, a drip grate under them), a hot-drink machine beside it on a long run, cups in a rack
       // and in stacks, the small bar sink with its gooseneck tap at the right end
-      const tw = Math.min(0.62, (kx1 - kx0) * 0.45), tH = 0.6, td = 0.36, t0 = ky1 - td, kTw = lin(s.colors.kit === 0x1e1e20 ? 0x2a2c30 : 0xd8dadc);
+      const tw = Math.min(0.62, (kx1 - kx0) * 0.45, W >= 1.6 ? kx1 - kx0 - 0.3 - 0.03 - 0.6 - 0.002 : 9), tH = 0.6, td = 0.36, t0 = ky1 - td, kTw = lin(s.colors.kit === 0x1e1e20 ? 0x2a2c30 : 0xd8dadc);
       box('tower', kitMat, kx0, kx0 + tw, t0, ky1, H, H + tH, 0.01, kTw);
       box('tower.head', kitMat, kx0, kx0 + tw, t0 - 0.1, t0 + 0.002, H + tH - 0.16, H + tH, 0.01, kTw);
       box('tower.panel', 'gloss', kx0 + 0.02, kx0 + tw - 0.02, t0 - 0.106, t0 - 0.098, H + tH - 0.15, H + tH - 0.02, 0.002, lin(s.colors.accent), SH);
