@@ -42,10 +42,13 @@ const KINDS = Object.keys(I.VENUES.restaurant);
   }
   const us = I.LOOKS.filter((l) => !['jp-urban', 'jp-old', 'okinawa', 'jp-snow', 'onsen'].includes(l));
   check('no shokudo in a US look', us.every((l) => !tally[l].shokudo), us.filter((l) => tally[l].shokudo));
+  check('no soba shop in a US look, no plate lunch outside the tropics', us.every((l) => !tally[l].soba) && I.LOOKS.every((l) => l === 'tropical' || !tally[l].platelunch), I.LOOKS.filter((l) => tally[l].soba && us.includes(l) || (l !== 'tropical' && tally[l].platelunch)));
+  check('no barbecue joint, Italian or buffet in the old towns', ['jp-old', 'jp-snow', 'onsen'].every((l) => !tally[l].bbq && !tally[l].italian && !tally[l].buffet));
   check('no Mexican in Tokyo or the old towns', ['jp-urban', 'jp-old', 'jp-snow', 'onsen'].every((l) => !tally[l].mexican));
   check('a shokudo in every Japanese look', ['jp-urban', 'jp-old', 'okinawa', 'jp-snow', 'onsen'].every((l) => tally[l].shokudo > 40));
   const top = (k) => Object.keys(tally).sort((a, b) => (tally[b][k] || 0) - (tally[a][k] || 0))[0];
   check('each kind most common where it leans', top('family') === 'farm' && ['nautical', 'gulf'].includes(top('seafood')) && top('mexican') === 'southwest' && ['lodge', 'vegas'].includes(top('steakhouse')) && top('bistro') === 'urban' && top('pizzeria') === 'vintage', KINDS.map((k) => k + ':' + top(k)));
+  check('the phase-3 kinds most common where they lean', top('italian') === 'vintage' && top('buffet') === 'vegas' && top('bbq') === 'southwest' && top('platelunch') === 'tropical' && top('fastfood') === 'suburban' && ['jp-old', 'onsen', 'jp-snow'].includes(top('soba')) && top('yakiniku') === 'jp-urban' && top('gyudon') === 'jp-urban' && top('kaiten') === 'jp-urban', ['italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'].map((k) => k + ':' + top(k)));
   if (verbose) for (const l in tally) console.log('  ', l, JSON.stringify(tally[l]));
   // (a small room never rolls a kind too big for it)
   let big = 0;
@@ -58,14 +61,28 @@ const KINDS = Object.keys(I.VENUES.restaurant);
 // station front's, a roadside famires)
 const US = [[6, 9], [7, 11], [8, 12], [9, 14], [10, 15], [12, 16], [14, 18], [16, 18], [18, 14]];
 const JPS = [[4.5, 8], [5, 9], [6, 10], [7, 12], [9, 13], [12, 16]];
-const WHERE = { family: ['us', 'jp'], pizzeria: ['us'], steakhouse: ['us', 'okinawa'], seafood: ['us'], mexican: ['us', 'okinawa'], bistro: ['us', 'jp'], shokudo: ['jp'], sushi: ['us', 'jp'] };
-const LOOK_US = { family: 'suburban', pizzeria: 'vintage', steakhouse: 'lodge', seafood: 'nautical', mexican: 'southwest', bistro: 'urban', sushi: 'urban' };
+const WHERE = { family: ['us', 'jp'], pizzeria: ['us'], steakhouse: ['us', 'okinawa'], seafood: ['us'], mexican: ['us', 'okinawa'], bistro: ['us', 'jp'], shokudo: ['jp'], sushi: ['us', 'jp'], italian: ['us'], buffet: ['us'], bbq: ['us'], platelunch: ['us'], fastfood: ['us', 'jp'], soba: ['jp', 'okinawa'], yakiniku: ['jp', 'us'], gyudon: ['jp'], kaiten: ['jp', 'us'] };
+const LOOK_US = { family: 'suburban', pizzeria: 'vintage', steakhouse: 'lodge', seafood: 'nautical', mexican: 'southwest', bistro: 'urban', sushi: 'urban', italian: 'vintage', buffet: 'vegas', bbq: 'southwest', platelunch: 'tropical', fastfood: 'suburban', yakiniku: 'urban', kaiten: 'socal' };
 // (each kind's own pieces, and the pieces only another kind has)
-const OWN = { family: ['host stand'], pizzeria: ['order counter', 'deck oven'], steakhouse: ['host stand'], seafood: ['raw bar'], mexican: ['salsa bar'], bistro: ['banquette'], shokudo: ['counter'], sushi: ['sushi counter', 'neta case'] };
-const NOT = { family: ['raw bar', 'neta case', 'deck oven', 'banquette', 'sample case'], pizzeria: ['host stand', 'raw bar', 'neta case'], steakhouse: ['raw bar', 'neta case', 'deck oven', 'sample case'], seafood: ['neta case', 'deck oven', 'banquette'], mexican: ['raw bar', 'neta case', 'deck oven'], bistro: ['raw bar', 'neta case', 'deck oven', 'booth'], shokudo: ['host stand', 'raw bar', 'neta case', 'deck oven'], sushi: ['raw bar', 'deck oven', 'host stand'] };
+const OWN = { family: ['host stand'], pizzeria: ['order counter', 'deck oven'], steakhouse: ['host stand'], seafood: ['raw bar'], mexican: ['salsa bar'], bistro: ['banquette'], shokudo: ['counter'], sushi: ['sushi counter', 'neta case'],
+  italian: ['host stand', 'booth'], buffet: ['steam table', 'drink station'], bbq: ['order counter', 'smoker'], platelunch: ['order counter', 'menu board'], fastfood: ['order counter', 'drink fountain', 'tray return'], soba: ['counter'], yakiniku: ['grill hood'], gyudon: ['counter', 'counter stool'], kaiten: ['sushi lane'] };
+// (the phase-3 pieces never in the older kinds: the conveyor lane, the steam table, the smoker, the grill hood)
+const NEW = ['sushi lane', 'steam table', 'smoker', 'grill hood'];
+const NOT = { family: ['raw bar', 'neta case', 'deck oven', 'banquette', 'sample case', ...NEW], pizzeria: ['host stand', 'raw bar', 'neta case', ...NEW], steakhouse: ['raw bar', 'neta case', 'deck oven', 'sample case', ...NEW], seafood: ['neta case', 'deck oven', 'banquette', ...NEW], mexican: ['raw bar', 'neta case', 'deck oven', ...NEW], bistro: ['raw bar', 'neta case', 'deck oven', 'booth', ...NEW], shokudo: ['host stand', 'raw bar', 'neta case', 'deck oven', ...NEW], sushi: ['raw bar', 'deck oven', 'host stand', ...NEW],
+  italian: ['raw bar', 'neta case', 'deck oven', 'sample case', 'order counter', 'steam table', 'sushi lane', 'smoker', 'grill hood'], buffet: ['raw bar', 'neta case', 'deck oven', 'order counter', 'sushi lane', 'smoker', 'grill hood'], bbq: ['host stand', 'neta case', 'booth', 'steam table', 'sushi lane', 'grill hood'], platelunch: ['host stand', 'neta case', 'booth', 'steam table', 'smoker', 'sushi lane', 'grill hood'], fastfood: ['host stand', 'raw bar', 'neta case', 'steam table', 'smoker', 'sushi lane', 'grill hood'],
+  soba: ['host stand', 'raw bar', 'neta case', 'deck oven', 'sushi lane', 'steam table', 'grill hood'], yakiniku: ['raw bar', 'neta case', 'deck oven', 'sushi lane', 'steam table', 'smoker', 'order counter'], gyudon: ['host stand', 'booth', 'raw bar', 'neta case', 'sushi lane', 'grill hood', 'steam table'], kaiten: ['raw bar', 'deck oven', 'host stand', 'steam table', 'smoker', 'grill hood', 'order counter'] };
+// (a kind's distinct layout, checked at every size it lays out at: a buffet's steam tables stand on the
+// floor once it is 8 m wide; gyudon's U (two arms of counter) once 6.2 m wide; kaiten's lane runs down
+// the floor; yakiniku's every grill table under a hood when its ceiling allows)
+const SHAPE = {
+  buffet: (p, W) => W < 8 || p.pieces.some((q) => q.role === 'steam table' && q.rect[0] > 1.5 && q.rect[2] < W - 1.5),
+  gyudon: (p, W) => W < 6.2 || p.pieces.filter((q) => q.role === 'counter' && q.rect[3] - q.rect[1] > q.rect[2] - q.rect[0]).length >= 2,
+  kaiten: (p) => p.pieces.some((q) => q.role === 'sushi lane'),
+  yakiniku: (p, W, H) => H < 2.75 || p.pieces.filter((q) => q.spec && q.spec.family === 'table' && q.spec.top === 'grill').length <= p.pieces.filter((q) => q.role === 'grill hood').length,
+};
 const sig = (p) => JSON.stringify(p.pieces.map((q) => [q.family, q.role, +q.x.toFixed(4), +q.y.toFixed(4), +q.a.toFixed(4), +q.z0.toFixed(4)]));
 const stats = {};
-const bad = { probs: [], lacks: [], density: [], kitchen: [], own: [], det: [] };
+const bad = { probs: [], lacks: [], density: [], kitchen: [], own: [], det: [], shape: [] };
 let n = 0;
 for (const kind of KINDS) {
   if (ONLY && kind !== ONLY) continue;
@@ -109,6 +126,7 @@ for (const kind of KINDS) {
         if (kind === 'mexican' && p.scheme === 'booths') { const i = miss.indexOf('order counter'); if (i >= 0) miss.splice(i, 1); }
         if (miss.length || extra.length) bad.own.push(`${tag}: missing ${miss.join(',') || '-'}, has ${extra.join(',') || '-'}`);
       }
+      if (SHAPE[kind] && !SHAPE[kind](p, W, H)) bad.shape.push(tag);
       if (k < 2 && sig(I.plan(Object.assign({}, room))) !== sig(p)) bad.det.push(tag);
     }
   }
@@ -125,6 +143,7 @@ show('seat density at real values', bad.density);
 show('the kitchen behind 25-45% of the floor', bad.kitchen);
 show("each kind's own pieces, none of another's", bad.own);
 show('the same room twice is the same', bad.det);
+show("each phase-3 kind's own layout (buffet islands, gyudon U, kaiten lane, a hood over every grill)", bad.shape);
 {
   const seats = (k) => stats[k] ? stats[k].area / Math.max(1, stats[k].seats) : 0;
   if (!ONLY) check('a steakhouse seats looser than a bistro, a shokudo tighter than a steakhouse', seats('steakhouse') > seats('bistro') && seats('shokudo') < seats('steakhouse'), KINDS.map((k) => k + ' ' + seats(k).toFixed(2)));
@@ -151,12 +170,13 @@ if (!ONLY) {
     return at && at.room;
   };
   const pin = (use, trade, jp) => { const r = bld(use, trade, jp); return r ? `${r.recipe}:${r.venue || '-'}` : 'none'; };
-  const got = { 12: pin(12), 44: pin(44), 46: pin(46), 21: pin(21, null, true), '7 steak': pin(7, 'restaurant/steakhouse'), '7 sushi': pin(7, 'sushi'), '21 soba': pin(21, 'soba', true), 11: pin(11), 7: pin(7) };
+  const got = { 12: pin(12), 44: pin(44), 46: pin(46), 21: pin(21, null, true), '7 steak': pin(7, 'restaurant/steakhouse'), '7 sushi': pin(7, 'sushi'), '21 soba': pin(21, 'soba', true), '21 udon': pin(21, 'udon', true), '7 trattoria': pin(7, 'trattoria'), '7 kaiten': pin(7, 'kaiten-sushi', true), '7 bbq': pin(7, 'barbecue'), 6: pin(6), 11: pin(11), 7: pin(7) };
   check('room numbers pin their kind', got[12] === 'restaurant:pizzeria' && got[44] === 'restaurant:mexican' && got[46] === 'restaurant:seafood' && got[21] === 'restaurant:shokudo' && got[7] === 'restaurant:-', got);
-  check('a trade names its kind before the room number', got['7 steak'] === 'restaurant:steakhouse' && got['7 sushi'] === 'restaurant:sushi' && got['21 soba'] === 'restaurant:shokudo', got);
+  check('a trade names its kind before the room number', got['7 steak'] === 'restaurant:steakhouse' && got['7 sushi'] === 'restaurant:sushi' && got['21 soba'] === 'restaurant:soba' && got['21 udon'] === 'restaurant:soba' && got['7 trattoria'] === 'restaurant:italian' && got['7 kaiten'] === 'restaurant:kaiten' && got['7 bbq'] === 'restaurant:bbq', got);
+  check('the fast-food building (6) is a fast-food restaurant', got[6] === 'restaurant:fastfood', got[6]);
   check('the diner (11) stays its own recipe', got[11].startsWith('diner'), got[11]);
   const r7 = bld(7, null, true);
-  check('a Japanese dining room (7) rolls a kind of Japan', r7 && ['family', 'shokudo', 'sushi', 'steakhouse', 'bistro', 'pizzeria', 'seafood'].includes(I.plan(r7).room.venue), r7 && I.plan(r7).room.venue);
+  check('a Japanese dining room (7) rolls a kind of Japan', r7 && ['family', 'shokudo', 'sushi', 'steakhouse', 'bistro', 'pizzeria', 'seafood', 'italian', 'buffet', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'].includes(I.plan(r7).room.venue), r7 && I.plan(r7).room.venue);
   ctx.MB.buildings = undefined;
 }
 

@@ -16,14 +16,14 @@
   let loading = null, cur = null, busy = false, timer = 0, raf = 0, lastT = 0;
   IL.enabled = true;
   // the room codes (view3d roomUse, whole numbers) that have a recipe (js/interiors.js RECIPE_BY_USE)
-  IL.CODES = [7, 10, 11, 12, 17, 18, 20, 21, 32, 43, 44, 46, 50];
+  IL.CODES = [6, 7, 10, 11, 12, 17, 18, 20, 21, 32, 43, 44, 46, 50];
   // (meshkit.js is already loaded by the app for the close level)
   function load() {
     if (MB.interiors && MB.interiors.three) return Promise.resolve(true);
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=419';
+        s.src = 'js/' + n + '.js?v=420';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -83,7 +83,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=419');
+      worker = new Worker('js/furnish-worker.js?v=420');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);

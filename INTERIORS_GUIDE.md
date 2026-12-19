@@ -259,7 +259,7 @@ shelf, often with the water heater.
 sight of the stools (1.0–1.2 m aisle), booths along the window wall. Kitchen, dish, storage and toilets
 sit behind or at one end.
 
-**Restaurant (the dining room behind the kitchen, eight kinds; js/interiors.js RECIPES.restaurant)**
+**Restaurant (the dining room behind the kitchen, seventeen kinds; js/interiors.js RECIPES.restaurant)**
 - **Split:** the kitchen and back rooms behind the pass take 30–40% of the floor (a 60/40 dining-to-
   kitchen split is the common rule; fast casual about 20–30%) [Total Food Service; LoopNet; Toast].
 - **Density:** fine dining 18–20 sq ft (1.7–1.9 m²) a seat of dining floor, casual about 15 sq ft
@@ -277,12 +277,31 @@ sit behind or at one end.
   | **Bistro** | A banquette down one wall with close two-tops 0.6 m apart, a zinc bar in wide rooms, low light. |
   | **Shokudo** (Japan only) | Plastic food samples in a case at the front glass [Wikipedia: food model; Tofugu], tables and a counter facing the kitchen, a water station. |
   | **Sushi** | An I or L counter with the chefs behind it and glass neta cases on top (cases 1.2–1.8 m long, 0.4 m deep) [Hoshizaki; Turbo Air specs]; customer counter about 0.36 m deep, bar height for casual, table height for formal [FES magazine]; tables besides. |
+  | **Italian** (red sauce, phase 3) | Host stand, a bar down the service wall, booths on the far wall, checked tablecloths on square four-tops, candles and sconces, chandeliers in the old looks, a wine rack [R1]. |
+  | **Buffet** (phase 3) | One or two islands of steam tables end to end down the middle of the floor (wells of pans under a double-sided sneeze guard, its low edge about 0.33 m over the food, plates at the end), guests round them on both sides with 1.2 m clear; a drink station and a soft-serve machine on the walls; booths round the edge [R2]. A small floor puts the steam tables against a wall. |
+  | **Barbecue** (US, phase 3) | Order at a counter, the pit (an offset smoker) in sight behind it, a menu board over the line; picnic tables with benches and paper towels, a fixings bar, a cooler; a window counter with stools when the floor is shallow; fans in the hot country [R3]. |
+  | **Plate lunch** (Hawaii, phase 3) | Order at a counter with registers and a menu board over the range and rice cooker; takeout-heavy, simple four-tops under fans, a bench to wait on [R4]. |
+  | **Fast food** (US building type 6, phase 3; no brands) | Order counter with two or three registers, fryers and the griddle behind it; a self-serve drink fountain and a tray return (trash bins under a tray shelf) on the side walls beside the queue; booths on the walls and front glass, small tables between; about 1.0–1.3 m² a seat; a window counter in a small one [R5]. |
+  | **Soba and udon** (Japan, phase 3) | A counter with stools before the noodle boiler, tables, a raised zashiki down the far wall of a wide, deep shop (getabako by it), a ticket machine at some, a sample case at half [R6]. |
+  | **Yakiniku** (Japan, some US cities, phase 3) | A gas grill set in every table and booth table, a drop hood with its duct over each grill (rim about 1.3 m over the floor; up-draft ducts 100–175 mm), dark walls, downlights between the hoods [R7]. |
+  | **Gyudon** (Japan, phase 3) | A horseshoe (U) counter round the staff well, its open end to the line or the kitchen door, stools all round its outside 0.62 m apart; two Us side by side in a shop 10.8 m wide; wall counters with stools down a side the U leaves room by; a ticket machine at most; a straight counter in a shop under 6.2 m wide [R8]. |
+  | **Conveyor sushi** (kaiten, phase 3) | A lane down the floor from the kitchen: the belt round a raised divider, guests' counters on both sides with a hot-water tap and a tea box at every seat; booths at right angles along one side in a wide shop, stools along the other; tables beyond [R9]. |
 
 - **Sources:** totalfood.com/how-to-create-a-restaurant-floor-plan; bizfluent.com/how-5020199-calculate-interior-space-restaurant-seatings.html;
   pos.toasttab.com/blog/on-the-line/average-restaurant-square-footage; loopnet.com/learn/six-considerations-for-your-new-restaurant-floor-plan/1772708744;
   nippon.com/en/features/jg00009/family-restaurants.html; cotoacademy.com (famiresu); forbesindustries.com custom raw bar;
   fesmag.com/topics/trends/21362-creating-efficiencies-in-sushi-stations; webstaurantstore.com Turbo Air SAK-70R-N;
   tabelog.com/en/matome/28148; okinawa.stripes.com (Hungry Tacos); en.wikipedia.org/wiki/Fake_food; tofugu.com/japan/sampuru.
+- **Phase-3 sources:**
+  - [R1] Mashed, red-sauce Italian restaurants: mashed.com/318573; Salon, red-sauce joints: salon.com/2021/10/13.
+  - [R2] WebstaurantStore, foodservice layout design and the Delfield EHEI74C (5-well steam table, 74 x 31.5 x 36 in); KaTom, sneeze-guard rules (NSF: low edge 13 in or less over the food, overhang 3/4 of its height): katom.com/learningcenter/67770.
+  - [R3] Austin Chronicle on central-Texas barbecue (counter or cut-to-order, picnic tables, pits in sight): austinchronicle.com 1999-05-21/522047.
+  - [R4] Wikipedia: Plate lunch; hawaii.com, plate lunch.
+  - [R5] FES magazine 23119 and 21283 (quick-service layout, about 11–14 sq ft a seat, 60/40 front to back, a 13 ft beverage counter); Modern Restaurant Management, 2026 openings.
+  - [R6] japan-guide.com e2005 (soba and udon); nippon.com nipponblog m00040 (tachigui soba).
+  - [R7] Wikipedia: Yakiniku; Tokyo Fire Department, exhaust ducts (tfd.metro.tokyo.lg.jp 000020990.pdf); ipros 2001508526 (down-draft roasters).
+  - [R8] Wikipedia: Gyudon; SoraNews24 2016/04/10 (the U counter); nissyoku ogura20240729 (ticket machines).
+  - [R9] Wikipedia: Conveyor belt sushi; japantravel 59037; phys.org 2013-08 sushi-go-round; gov-online hlj 20120201.
 
 **Cafe**
 - **Flow:** order and pay, then along the bar to a separate pickup 1.2–1.5 m past the register. The

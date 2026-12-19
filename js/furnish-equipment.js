@@ -33,6 +33,9 @@
     yakitori: { w: [0.6, 1.0], d: [0.22, 0.3], h: [0.18, 0.25], mount: 'counter', fin: ['stainless', 'black'] },
     siphon: { w: [0.5, 1.2], d: [0.25, 0.35], h: [0.45, 0.6], mount: 'counter', fin: ['stainless', 'black'] },
     hood: { w: [1.2, 3.0], d: [0.9, 1.2], h: [0.5, 0.65], mount: 'wall', fin: ['stainless'] },
+    // (a yakiniku table's drop hood: a round canopy over the grill on a telescoping duct from the
+    // ceiling, h its whole drop; an interior hangs it at z = ceiling - h, its rim about 0.5 m over the grill)
+    drophood: { w: [0.32, 0.5], d: [0.32, 0.5], h: [0.9, 2.9], mount: 'ceiling', fin: ['stainless', 'black'] },
   };
   const HOOD_Z = 2.0; // (the hood's bottom edge above the floor)
   const DETAILS = {
@@ -57,13 +60,14 @@
     yakitori: ['body', 'coals', 'rail', 'goods', 'foot'],
     siphon: ['tray', 'burner', 'stand', 'globe', 'bowl', 'tube', 'lid'],
     hood: ['back', 'side', 'top', 'slope', 'skirt', 'filter', 'gutter', 'light'],
+    drophood: ['rim', 'canopy', 'filter', 'duct', 'sleeve', 'flange'],
   };
   // triangles at most (L0, L1), set from the checker's largest with room to spare
   const BUDGET = {
     espresso: [6000, 1200], grinder: [3000, 500], 'slice-warmer': [7000, 900], 'deck-oven': [5000, 900], slicer: [5000, 900],
     griddle: [4000, 600], fryer: [4500, 800], trompo: [3500, 600], 'soft-serve': [4000, 800], 'shaved-ice': [5000, 900],
     popcorn: [3000, 600], smoker: [6000, 1200], register: [2000, 400], 'hot-snack': [12000, 900], oden: [4000, 600],
-    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [5000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [5000, 900],
+    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [5000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [5000, 900], drophood: [3000, 500],
   };
 
   F.family({
@@ -75,7 +79,7 @@
     },
     dims: {
       w: (s) => KIND[s.kind].w,
-      d: (s) => KIND[s.kind].d,
+      d: (s) => (s.kind === 'drophood' && s.w ? [s.w, s.w] : KIND[s.kind].d),
       h: (s) => KIND[s.kind].h,
     },
     rules(s) {
@@ -96,6 +100,7 @@
       ramen: { kind: ['noodle-boiler', 'rice-cooker', 'hood'] },
       izakaya: { kind: ['yakitori', 'rice-cooker', 'hood'] },
       kakigori: { kind: ['shaved-ice'] },
+      yakiniku: { kind: ['drophood'], finish: ['stainless', 'black'] },
       kissaten: { kind: ['siphon', 'grinder', 'register'], finish: ['stainless', 'black'] },
     },
     palette(s, r) {
@@ -566,7 +571,8 @@
         for (const [x, j] of [[x0 + 0.07, 0], [x1 - 0.07, 1]]) box('rail.bracket.' + j, 'stainless', x - 0.01, x + 0.01, yb - 0.08, yb - 0.048, H - 0.07, H - 0.05, 0.002, kSteel);
         const nb = Math.max(2, Math.floor((W - 0.08) / 0.13)), by = (yf + 0.06 + yb - 0.1) / 2 - 0.03;
         for (let i = 0; i < nb; i++) {
-          const bx = x0 + 0.04 + ((W - 0.08) * (i + 0.5)) / nb;
+          // (to the mm: a center on a half-tenth of a mm put the rim's seam on the welding grid's edge)
+          const bx = Math.round((x0 + 0.04 + ((W - 0.08) * (i + 0.5)) / nb) * 1000) / 1000;
           if (!hi) continue; // (the baskets stand inside the outline: the far view skips them)
           lathe('basket.' + i, 'stainless', [bx, by, 0.81], [0, 0, 1], [[0, 0.05], [0.048, 0.055]], 16, kSteel);
           m.as('basket.' + i + '.rim', 'stainless', () => torus(m, [bx, by, 0.858], [0, 0, 1], 0.055, 0.003, 16, 4, kSteel), { joint: true });
@@ -624,6 +630,20 @@
           for (const [x, j] of [[x0 + W * 0.25, 0], [x0 + W * 0.75, 1]]) box('light.' + j, 'screen', x - 0.15, x + 0.15, yf + 0.28, ly1, z1 - t - 0.006, z1 - t, 0, kLight, sharp);
         }
         top(0, yb - 0.01, 0, HOOD_Z + R[0], HOOD_Z + R[1]);
+        return meta({ wall: true, clearance: { front: 0, back: 0, side: 0 } });
+      }
+      case 'drophood': {
+        // ---- a drop hood: the rim and the canopy flaring up to the duct, a grease filter across its
+        // mouth, the duct and its wider sleeve (telescoping) up to the flange on the ceiling at z = H
+        const r = Math.min(W, D) / 2, rd = 0.075, zc = Math.min(0.3, H * 0.3), zs = Math.max(zc + 0.2, H * 0.45);
+        lathe('rim', fMat, [0, 0, 0], [0, 0, 1], [[0, r - 0.006], [0.004, r], [0.05, r], [0.054, r - 0.006]], N(40, 12), kF);
+        lathe('canopy', fMat, [0, 0, 0.05], [0, 0, 1], [[0, r - 0.004], [zc - 0.05, rd + 0.004]], N(40, 12), kF);
+        // (the grease filter: a mesh disc on the rim's underside)
+        lathe('filter', 'slatwall', [0, 0, 0], [0, 0, -1], [[0, r - 0.012], [0.003, r - 0.016]], N(40, 12), lin(0xa8acb0));
+        lathe('duct', fMat, [0, 0, zc - 0.01], [0, 0, 1], [[0, rd], [zs - zc + 0.024, rd]], N(24, 6), kF);
+        lathe('sleeve', fMat, [0, 0, zs], [0, 0, 1], [[0, rd + 0.008], [0.01, rd + 0.014], [H - 0.012 - zs, rd + 0.014]], N(24, 6), kF);
+        lathe('flange', fMat, [0, 0, H - 0.012], [0, 0, 1], [[0, rd + 0.05], [0.012, rd + 0.05]], N(24, 6), kF, { as: { wall: true } });
+        top(0, 0, 0, R[0], R[1]);
         return meta({ wall: true, clearance: { front: 0, back: 0, side: 0 } });
       }
     }

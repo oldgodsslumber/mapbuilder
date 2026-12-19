@@ -176,7 +176,7 @@ buff quarry or walnut).
 
 One recipe, `RECIPES.restaurant`, for every sit-down and counter restaurant but the diner (11). Its
 kinds are `I.VENUES.restaurant` (family, pizzeria, steakhouse, seafood, mexican, bistro, shokudo,
-sushi), rolled per look by `VENUE_ODDS.restaurant`; room codes pin some (`I.CODE_VENUE`: 12 pizzeria,
+sushi; phase 3 below adds nine), rolled per look by `VENUE_ODDS.restaurant`; room codes pin some (`I.CODE_VENUE`: 12 pizzeria,
 44 mexican, 46 seafood, 21 shokudo; 7 rolls), and a trade's kind beats the code.
 
 - **Shell:** the kitchen behind a pass on the partition (`BACK_SHARE` 0.36, 0.28 for the counter
@@ -192,6 +192,64 @@ sushi), rolled per look by `VENUE_ODDS.restaurant`; room codes pin some (`I.CODE
   straight,oblique,raking,close` (`--region jp`).
 - Not yet: small rooms (under 60 sq m) seat thinly next to a raw bar or a cloth floor; the gap fill can
   leave sets off the grid's rhythm.
+
+#### Phase 3: nine more kinds
+
+Kinds `italian`, `buffet`, `bbq`, `platelunch`, `fastfood` (US) and `soba`, `yakiniku`, `gyudon`,
+`kaiten` (Japan). Aliases: `trattoria` now names `italian` (was `bistro`); `soba` and `udon` name the
+new `soba` kind (were `shokudo`), so a JP trade `soba` (room 21) is a soba shop now; also red-sauce,
+smorgasbord, barbecue/smokehouse, plate-lunch, fast-food/burger, sobaya/okinawa-soba/tachigui-soba,
+horumon, beef-bowl, kaiten-sushi/sushi-train. Room code 6 (the fast-food building, ground floor) is now
+`RECIPE_BY_USE` restaurant and `CODE_VENUE` fastfood. Code 36 (takeout) still has no recipe: the
+plate-lunch and barbecue building types paint 36 and are not routed here yet.
+
+Odds (`VENUE_ODDS.restaurant`, the last nine columns; 0 = never):
+
+| Look | italian | buffet | bbq | platelunch | fastfood | soba | yakiniku | gyudon | kaiten |
+|---|---|---|---|---|---|---|---|---|---|
+| colonial | 14 | 4 | 2 | 0 | 10 | 0 | 0 | 0 | 0 |
+| nautical | 10 | 3 | 2 | 0 | 10 | 0 | 0 | 0 | 0 |
+| urban | 16 | 2 | 4 | 0 | 10 | 0 | 2 | 0 | 3 |
+| vintage | 22 | 3 | 4 | 0 | 8 | 0 | 0 | 0 | 0 |
+| suburban | 10 | 12 | 6 | 0 | 24 | 0 | 0 | 0 | 0 |
+| farm | 6 | 8 | 14 | 0 | 16 | 0 | 0 | 0 | 0 |
+| gulf | 6 | 8 | 18 | 0 | 14 | 0 | 0 | 0 | 0 |
+| lodge | 8 | 4 | 14 | 0 | 8 | 0 | 0 | 0 | 0 |
+| southwest | 6 | 6 | 22 | 0 | 16 | 0 | 0 | 0 | 0 |
+| vegas | 10 | 22 | 6 | 0 | 14 | 0 | 1 | 0 | 2 |
+| socal | 8 | 6 | 6 | 0 | 16 | 0 | 4 | 1 | 5 |
+| tropical | 4 | 4 | 4 | 30 | 10 | 0 | 3 | 2 | 6 |
+| jp-urban | 2 | 1 | 0 | 0 | 4 | 10 | 10 | 8 | 10 |
+| jp-old | 0 | 0 | 0 | 0 | 0 | 28 | 4 | 2 | 4 |
+| okinawa | 1 | 2 | 0 | 0 | 6 | 12 | 4 | 3 | 6 |
+| jp-snow | 0 | 0 | 0 | 0 | 0 | 26 | 6 | 2 | 4 |
+| onsen | 0 | 0 | 0 | 0 | 0 | 34 | 3 | 1 | 2 |
+
+(socal's mexican went 30 to 26 to make room.) Min area (sq m): italian 45, buffet 90, bbq 35,
+platelunch 20, fastfood 30, soba 20, yakiniku 30, gyudon 20, kaiten 45.
+
+| Kind | Layout | Must have (`I.restaurantLacks`) | Light | Seat |
+|---|---|---|---|---|
+| italian | host stand, bar down the service wall, far-wall booths (service-wall booths when no bar), checked cloths on square four-tops, wine rack | booth (60 sq m+) | chandeliers in colonial/vintage/nautical, else dome/tin/schoolhouse pendants; candles, sconces | 1.7 |
+| buffet | one or two steam-table islands mid-floor (1.2 m clear round), else against a wall; drink station, soft-serve; booths all round | steam table, drink station (45 sq m+) | downlights in vegas, else troffers | 1.8 |
+| bbq | order counter, smoker in sight on the line, menu board; picnic tables with benches; fixings bar, cooler; window counter in a shallow floor | order counter, smoker, bench (40 sq m+) | fans (gulf, southwest, farm, tropical), else cage pendants | 1.6 |
+| platelunch | order counter, range and rice cooker, menu board (a narrower one over a low piece of the line); four-tops, a waiting bench; window counter in a shallow floor | order counter, register, menu board | fans | 1.5 |
+| fastfood | order counter with 2-3 registers, fryers and griddle; drink fountain and tray return on the side walls beside the queue (never the back wall); booths on walls and front glass, small tables | order counter, register, drink fountain (25+), tray return (35+) | troffers (battens in Japan) | 1.4 |
+| soba | counter and stools before the noodle boiler, tables, zashiki on the far wall (7.5 m wide, 8.5 m deep), sample case at half, ticket machine at 35% | counter; zashiki (7.5 x 8.5 m+) | paper pendants in the old towns, else battens | 1.4 |
+| yakiniku | grill tables (table top `grill`) and grill booth tables, a drop hood over every grill (rim 1.3 m over the floor) | grill hood (ceiling 2.75 m+) | downlights | 1.6 |
+| gyudon | U counter (two side by side from 10.8 m wide), wall counters with bar stools where the U leaves 1.9 m, ticket machine at 70% | counter, counter stools (6, or 3 under 6.2 m wide) | battens | 1.1 |
+| kaiten | conveyor lane (display `conveyor`) down the floor from the back, booths at right angles on one side (8 m wide+), low stools on the other, tables beyond | sushi lane, counter stool, booth (8 m wide+) | battens | 1.3 |
+
+New catalog pieces: `station` kinds `steam` (well of pans under a double-sided sneeze guard, w
+1.5-3.0) and `trayreturn` (tray shelf over trash bays, w 0.6-1.4), styles `buffet`, `fastfood`;
+`equipment` kind `drophood` (ceiling drop hood: rim, canopy, filter, duct, sleeve, flange; style
+`yakiniku`); `table` top `grill` (gas grill set in the top: ring, grate, burner, knob; styles
+`yakiniku`, `trattoria` with a checked cloth); `display` kind `conveyor` (core, belt, divider, rails,
+guests' ledges on brackets, a tap and a tea box per seat, plates; style `kaiten`).
+
+Decor: the nine kinds hang boards and frames 1.0-1.4 m wide and set `fill.decor.alt`, which
+alternates kit and decor within a run (without it a run's slots are all kit or all decor, and a run
+of high air conditioners counts as bare) and hangs a frame mid-run on any run still bare 2.2 m or more.
 
 ### Cafe kinds
 

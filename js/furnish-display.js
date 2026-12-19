@@ -21,12 +21,15 @@
     plinth: { w: [0.3, 0.6], d: [0.3, 0.6], h: [0.8, 1.1], goods: ['art', 'crafts'] },
     neta: { w: [1.2, 2.4], d: [0.3, 0.35], h: [0.25, 0.3], goods: ['fish'] },
     meat: { w: [1.2, 2.4], d: [0.8, 0.95], h: [1.2, 1.35], goods: ['meat'] },
+    // (a conveyor-belt sushi lane: an island w long, the belt's loop down its middle at h, a guests'
+    // counter 0.735 m high down each side, a hot-water tap at every seat)
+    conveyor: { w: [2.4, 9.6], d: [1.0, 1.3], h: [0.82, 0.92], goods: ['fish'] },
   };
   const BASE = { wood: null, black: 0x1e1e20, white: 0xeeece8, steel: 0xd8dadc, stone: 0x8a8580 };
   const DECK = [0x1a1a24, 0x1e2a4a, 0x5a1a22, 0x2a3a2a, 0xe8e4dc];
   const RISER = [0xb82a26, 0x2a5a3a, 0xe8e2d4, 0x2a2a30];
   const GLAZE = [0x2a4a7a, 0xb84a2a, 0x3a6a4a, 0xe8e0cc, 0x1e1e20, 0x8a2a3a, 0xc89a3a, 0x4a8aa0];
-  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [9000, 700], meat: [12000, 1000] };
+  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [9000, 700], meat: [12000, 1000], conveyor: [40000, 2000] };
   const DETAILS = {
     sample: ['base', 'kick', 'glass', 'post', 'top', 'light', 'riser', 'goods', 'card'],
     jewelry: ['base', 'kick', 'glass', 'post', 'deck', 'light', 'goods', 'door', 'lock'],
@@ -35,6 +38,7 @@
     plinth: ['plinth', 'kick', 'goods'],
     neta: ['base', 'glass', 'post', 'top', 'light', 'tray', 'goods'],
     meat: ['base', 'kick', 'glass', 'post', 'top', 'light', 'deck', 'tray', 'goods'],
+    conveyor: ['base', 'kick', 'belt', 'divider', 'rail', 'ledge', 'bracket', 'tap', 'teabox', 'plate'],
   };
 
   F.family({
@@ -59,6 +63,7 @@
         if (s.kind === 'sample' && s.base === 'white') out.push('a sample case stands outside: no white base');
         if (s.kind === 'neta' && !['steel', 'black', 'wood'].includes(s.base)) out.push('a neta case sits on a steel cold plate, black or wood');
         if (s.kind === 'meat' && s.base === 'white') out.push('a meat case is steel, wood, black or stone');
+        if (s.kind === 'conveyor' && !['wood', 'white', 'black'].includes(s.base)) out.push('a sushi lane is clad in wood, white or black');
       }
       return out;
     },
@@ -71,6 +76,7 @@
       antiques: { kind: ['tower', 'wall', 'jewelry'], base: ['wood'] },
       gallery: { kind: ['plinth'], base: ['white'], goods: ['art'] },
       sushi: { kind: ['neta'], base: ['steel', 'wood'], goods: ['fish'], species: ['oak', 'maple'] },
+      kaiten: { kind: ['conveyor'], base: ['wood', 'white', 'black'], goods: ['fish'], species: ['oak', 'maple'] },
       steakhouse: { kind: ['meat'], base: ['wood', 'black', 'steel'], goods: ['meat'], species: ['walnut', 'cherry'] },
     },
     palette(s, r) {
@@ -379,6 +385,53 @@
         top(x0 + 0.005, 0, KIND.plinth.h[0], KIND.plinth.h[1]);
         return { probes, surfaces: [], mount: 'floor', clearance: { front: 0.6, back: 0.6, side: 0.6 } };
       }
+    }
+    if (s.kind === 'conveyor') {
+      // ---- the sushi lane: the core (the belt's housing on a kick) down the middle, the belt's slats
+      // in a loop round a raised divider, steel rails along the belt's edges, the guests' counters
+      // down both sides on brackets, a hot-water tap over each seat's place and a tea box by it, and
+      // plates of sushi riding the belt
+      const cw = 0.23, zl = 0.735, zB = H - 0.05, zc = H - 0.07, kSt = lin(0xd0d4d6);
+      box('kick', 'powder', x0 + 0.05, x1 - 0.05, -cw + 0.03, cw - 0.03, 0, 0.1, 0.003, kDark);
+      box('base', bMat, x0, x1, -cw, cw, 0.1, zc, 0.004, kB, grain);
+      box('belt', 'rubber', x0 + 0.02, x1 - 0.02, -cw + 0.02, cw - 0.02, zc, zB, hi ? 0.004 : 0, lin(0x2a2c30));
+      box('divider', 'stainless', x0 + 0.24, x1 - 0.24, -0.04, 0.04, zB, H, 0.004, kSt);
+      for (const [a, b, j] of [[-cw, -cw + 0.02, 0], [cw - 0.02, cw, 1]]) box('rail.' + j, 'stainless', x0, x1, a, b, zc, zB + 0.02, 0.003, kSt);
+      for (const [a, b, j] of [[x0, x0 + 0.02, 2], [x1 - 0.02, x1, 3]]) box('rail.' + j, 'stainless', a, b, -cw + 0.02, cw - 0.02, zc, zB + 0.02, 0.003, kSt);
+      const lw = D / 2 - cw;
+      for (const sg of [-1, 1]) {
+        const j = sg < 0 ? 0 : 1, ya = sg < 0 ? yf : cw, yb2 = sg < 0 ? -cw : yb;
+        box('ledge.' + j, bMat, x0, x1, ya, yb2, zl - 0.035, zl, 0.004, kB, grain);
+        const nb = Math.max(2, Math.ceil(W / 1.2) + 1);
+        for (let i = 0; i < nb; i++) { const bx = x0 + 0.1 + ((W - 0.2) * i) / (nb - 1); box('bracket.' + j + '.' + i, 'powder', bx - 0.012, bx + 0.012, sg < 0 ? -cw - lw * 0.6 : cw, sg < 0 ? -cw : cw + lw * 0.6, zl - 0.18, zl - 0.035, 0.002, kDark); }
+        // the seats' places along this side, 0.62 m apart: a tap on the core's face, a tea box on the counter
+        // (the tap 45 mm over the counter or more, its spout clear of it: a low lane's tap on the rail)
+        const ns = Math.max(1, Math.floor((W - 0.1) / 0.62)), zt = Math.max(zl + 0.045, Math.min(zl + 0.09, zc - 0.03));
+        for (let i = 0; i < ns; i++) {
+          const x = x0 + (W - 0.62 * ns) / 2 + 0.62 * (i + 0.5), yF = sg * cw, yO = sg * (cw + 0.055);
+          rod('tap.' + j + '.' + i, 'chrome', [x, yF - sg * 0.004, zt], [x, yO, zt], 0.008, kSt, { n: N(8, 4) });
+          rod('tap.' + j + '.' + i + '.spout', 'chrome', [x, yO, zt + 0.006], [x, yO, Math.max(zt - 0.03, zl + 0.012)], 0.006, kSt, { n: N(8, 4) });
+          if (hi) box('tap.' + j + '.' + i + '.button', 'plastic', x + 0.012, x + 0.04, Math.min(yF - sg * 0.002, yF + sg * 0.012), Math.max(yF - sg * 0.002, yF + sg * 0.012), zt - 0.012, zt + 0.012, 0.002, lin(0xc02a22));
+          if (hi || i % 2 === 0) box('teabox.' + j + '.' + i, 'walnut', x + 0.14, x + 0.24, sg < 0 ? -cw - 0.09 : cw + 0.01, sg < 0 ? -cw - 0.01 : cw + 0.09, zl, zl + 0.075, hi ? 0.006 : 0, lin(0x3a2418));
+        }
+      }
+      // plates on both runs of the belt, a gap here and there, two pieces of sushi on each
+      const PLATE = [0x2a4a8a, 0xb82a26, 0xc89a3a, 0x1e1e20, 0xf0ece4, 0x3a7a4a], FISH = [0x9a1e24, 0xe8743a, 0xf0e4d8, 0xb8283a, 0xe8b8a0, 0xf0c040];
+      const pr = 0.068, np = Math.floor((W - 0.6) / 0.36);
+      let pn = 0;
+      for (const yc of [-(cw - 0.02 + 0.04) / 2, (cw - 0.02 + 0.04) / 2]) for (let i = 0; i < np; i++) {
+        if (rnd() < 0.22 || (!hi && i % 2)) continue;
+        const x = x0 + 0.3 + (W - 0.6 - 0.36 * (np - 1)) / 2 + 0.36 * i, nm = 'plate.' + pn++;
+        lathe(nm, 'gloss', [x, yc, zB], [0, 0, 1], hi ? [[0, pr * 0.55], [0.006, pr * 0.6], [0.012, pr], [0.016, pr * 0.96]] : [[0, pr], [0.016, pr]], N(20, 6), lin(PLATE[Math.floor(rnd() * PLATE.length)]));
+        if (!hi) continue;
+        const kf = shade(FISH[Math.floor(rnd() * FISH.length)]);
+        for (const dy of [-0.024, 0.024]) {
+          box(nm + '.rice', 'food', x - 0.035, x + 0.035, yc + dy - 0.014, yc + dy + 0.014, zB + 0.012, zB + 0.034, 0.008, kWhite);
+          box(nm + '.fish', 'food', x - 0.042, x + 0.042, yc + dy - 0.017, yc + dy + 0.017, zB + 0.034, zB + 0.044, 0.004, kf);
+        }
+      }
+      top(x0 + 0.4, 0, KIND.conveyor.h[0], KIND.conveyor.h[1]);
+      return { probes, surfaces: [{ rect: [x0 + 0.05, yf + 0.03, x1 - 0.05, -cw - 0.1], z: zl }, { rect: [x0 + 0.05, cw + 0.1, x1 - 0.05, yb - 0.03], z: zl }], mount: 'floor', clearance: { front: 0.6, back: 0.6, side: 0.3 } };
     }
     throw new Error('display: unknown kind ' + s.kind);
   }
