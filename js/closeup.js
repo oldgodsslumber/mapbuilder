@@ -652,7 +652,7 @@
   // rails' sleepers, platforms, rice rows: close-props.js part.live) is still built round it.
   const CELL = 32, CELL_MS = 5;
   const cells = new Map(); // 'i,j' -> {meshes, cp, cc, names}
-  let liveMeshes = [], cellsPending = 0, cellsAt = null;
+  let liveMeshes = [], cellsPending = 0, cellsAt = null, cellsBuilt = 0;
   function openMesh(g, list) {
     if (!openMats) {
       openMats = { m: woodFibre(fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true }))), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
@@ -673,13 +673,13 @@
     list.length = 0;
   }
   function dropCells() {
-    for (const rec of cells.values()) dropMeshes(rec.meshes);
+    for (const rec of cells.values()) (dropMeshes(rec.meshes), dropMeshes(rec.fine.meshes));
     cells.clear();
     cellsAt = null;
   }
   function buildCell(i, j) {
     const box = [i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL], cx = (i + 0.5) * CELL, cy = (j + 0.5) * CELL, R = CELL * 0.71;
-    const rec = { meshes: [], cp: null, cc: null, names: [] };
+    const rec = { i, j, meshes: [], cp: null, cc: null, names: [], fine: { meshes: [], at: null, cc: null } };
     const gs = [
       MB.openings && H.openingsNear ? MB.openings.build(THREE, H.openingsNear(cx, cy, R), cx, cy, R, box) : null,
       MB.closeCity ? MB.closeCity.build(THREE, H, cx, cy, R, box) : null,
@@ -689,37 +689,59 @@
     if (MB.closeProps) (rec.cp = MB.closeProps.stats), (rec.names = MB.closeProps.nameTiles || []);
     for (const g of gs) if (g) openMesh(g, rec.meshes);
     cells.set(i + ',' + j, rec);
+    cellsBuilt++;
+    return rec;
+  }
+  // A cell's fine city pieces (close-city.js FINE: lace, railings, shutters, ... each drawn only
+  // within its own reach of the camera): built apart from the rest and again once the camera has
+  // moved FINE_STEP metres, for the cells within the furthest reach only.
+  const FINE_STEP = 6;
+  function buildFine(rec, c) {
+    dropMeshes(rec.fine.meshes);
+    rec.fine.at = { x: c.x, y: c.y };
+    const box = [rec.i * CELL, rec.j * CELL, (rec.i + 1) * CELL, (rec.j + 1) * CELL], R = CELL * 0.71;
+    const g = MB.closeCity.build(THREE, H, (rec.i + 0.5) * CELL, (rec.j + 0.5) * CELL, R, box, [c.x, c.y]);
+    rec.fine.cc = MB.closeCity.stats;
+    if (g) openMesh(g, rec.fine.meshes);
   }
   // (the distance from a point to a cell's square)
   const cellDist = (i, j, x, y) => Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL));
-  // the squares within the radius built (a few a frame), those well out of it let go
+  // the squares within the radius built and their fine pieces kept up (a few milliseconds' worth
+  // a frame, nearest first), those well out of reach let go
   function updateCells(c) {
     const R = c.r > 4 ? c.r + MARGIN : 0;
     if (!cellsPending && cellsAt && Math.hypot(c.x - cellsAt.x, c.y - cellsAt.y) < 1 && Math.abs(R - cellsAt.R) < 1) return;
     cellsAt = { x: c.x, y: c.y, R };
+    const fineMax = MB.closeCity && MB.closeCity.build && MB.closeCity.FINE_MAX ? Math.min(R, MB.closeCity.FINE_MAX) : 0;
+    let changed = false;
+    const jobs = [];
     for (const [k, rec] of cells) {
-      const [i, j] = k.split(',').map(Number);
-      if (!R || cellDist(i, j, c.x, c.y) > R + CELL / 2) {
+      const d = cellDist(rec.i, rec.j, c.x, c.y);
+      if (!R || d > R + CELL / 2) {
         dropMeshes(rec.meshes);
+        dropMeshes(rec.fine.meshes);
         cells.delete(k);
-      }
+        changed = true;
+      } else if (d > fineMax) {
+        if (rec.fine.at) (dropMeshes(rec.fine.meshes), (rec.fine.at = rec.fine.cc = null), (changed = true));
+      } else if (!rec.fine.at || Math.hypot(c.x - rec.fine.at.x, c.y - rec.fine.at.y) > FINE_STEP) jobs.push([d, rec]);
     }
-    const want = [];
     if (R) for (let i = Math.floor((c.x - R) / CELL); i <= Math.floor((c.x + R) / CELL); i++) for (let j = Math.floor((c.y - R) / CELL); j <= Math.floor((c.y + R) / CELL); j++) {
       if (cells.has(i + ',' + j)) continue;
       const d = cellDist(i, j, c.x, c.y);
-      if (d <= R) want.push([d, i, j]);
+      if (d <= R) jobs.push([d, null, i, j]);
     }
-    want.sort((p, q) => p[0] - q[0]);
+    jobs.sort((p, q) => p[0] - q[0]);
     const t0 = performance.now();
-    let built = 0;
-    for (const [, i, j] of want) {
-      if (built && performance.now() - t0 > CELL_MS) break;
-      buildCell(i, j);
-      built++;
+    let done = 0;
+    for (const [d, rec, i, j] of jobs) {
+      if (done && performance.now() - t0 > CELL_MS) break;
+      const r = rec || buildCell(i, j);
+      if (d <= fineMax) buildFine(r, c);
+      done++;
     }
-    cellsPending = want.length - built;
-    if (built) {
+    cellsPending = jobs.length - done;
+    if (done || changed) {
       cellStats();
       if (MB.view3d.wake) MB.view3d.wake();
     }
@@ -732,6 +754,7 @@
     for (const rec of cells.values()) {
       add(cp, rec.cp);
       add(cc, rec.cc);
+      add(cc, rec.fine.cc);
       names.push(...rec.names);
     }
     if (MB.closeProps) {
@@ -856,6 +879,7 @@
     else if (MB.view3d.closeHost && MB.view3d.ready) MB.view3d.closeHost().refreshHud();
   };
   C._debug = () => ({ mask }); // for tests
+  C._cells = () => ({ size: cells.size, built: cellsBuilt, pending: cellsPending });
   // For engines (the Godot cookbook): every plant the close level would draw, anywhere on the map,
   // and the models they use. host: MB.view3d's closeHost() (from cookbookScene). Each item:
   // {id, x, y, z (map), rot, sx, sy, sz, colours: one linear colour per part}; each model: its

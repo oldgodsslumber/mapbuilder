@@ -227,6 +227,8 @@ async function measure(name, ms, setup, drive, after) {
   const { profile } = await cdp.send('Profiler.stop');
   const heap1 = (await cdp.send('Runtime.getHeapUsage')).usedSize;
   r.heapMB = +((heap1 - heap0) / 1048576).toFixed(1);
+  if (process.env.PERF_SHOTS) console.log('  where', JSON.stringify(await W(() => ({ walk: MB.walk.state !== 'off' ? MB.walk.where() : null, cam: MB.view3d.camera() }))));
+  if (process.env.PERF_SHOTS) await page.screenshot({ path: path.join(OUT, `perf-${TAG}-${name}.png`) });
   if (after) await after();
   const p1 = (await progs()).filter((q) => !p0.has(q)), byName = {};
   for (const q of p1) byName[q] = (byName[q] || 0) + 1;

@@ -1320,19 +1320,22 @@
   };
   CC.highStats = null;
   // cell (optional, js/closeup.js): [x0, y0, x1, y1], only what stands in that square (x, y, R then
-  // its middle and the circle round it); a cell is built once and kept while the camera is near, so
-  // the fine pieces (FINE) are built in it whatever the distance (the close level's edge still cuts them)
-  CC.build = function (THREE, H, x, y, R, cell) {
+  // its middle and the circle round it), built once and kept while the camera is near: without fine,
+  // all but the fine pieces (FINE); with fine ([x, y], the camera's ground point), only the fine
+  // pieces within their own reach of it (closeup.js builds those again as the camera moves on)
+  CC.build = function (THREE, H, x, y, R, cell, fine) {
     const m = new Mesh(), st = (CC.stats = { tris: 0 });
     const count = (k) => (st[k] = (st[k] || 0) + 1);
     const out = cell ? (px, py) => !(px >= cell[0] && px < cell[2] && py >= cell[1] && py < cell[3]) : (px, py, r = R) => Math.hypot(px - x, py - y) > r;
     if (H.cityNear) for (const o of H.cityNear(x, y, R)) {
       const f = DRAW[o.k];
-      if (!f || HIGH[o.k] || out(o.x, o.y, Math.min(R, FINE[o.k] || R))) continue;
+      if (!f || HIGH[o.k]) continue;
+      if (cell ? out(o.x, o.y) || (fine ? !FINE[o.k] || Math.hypot(o.x - fine[0], o.y - fine[1]) > FINE[o.k] : FINE[o.k]) : out(o.x, o.y, Math.min(R, FINE[o.k] || R))) continue;
       f(m, o);
       count(o.k);
       if (o.k === 'bay' && o.roof) count('turret');
     }
+    if (fine) return (st.tris = m.count), geometry(THREE, m);
     // poles and lamps along the streets near the camera
     const F = MB.furniture, Rd = MB.roads;
     if (F && Rd && MB.doc) {
@@ -1352,6 +1355,8 @@
     st.tris = m.count;
     return geometry(THREE, m);
   };
+  CC.FINE = FINE;
+  CC.FINE_MAX = Math.max(...Object.values(FINE));
   CC.stats = null; // what the last build drew: {tris, lace, rail, column, shutter, pilaster, 'lamp-gas', pole, ...}
   CC._test = { lace, rail, column, shutter, pilaster, deco, lamp, pole, Mesh, kawara, vending, kanban, floorsign, chochin, torii, viaCol, truckRamp, concourse, entranceTokyo, latticeFoot, jpPole, crossing, tank, shisa, hana, amahaji, archGate, ferrisWheel, monoPier, monoStation };
 })();
