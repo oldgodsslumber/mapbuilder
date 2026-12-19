@@ -18,6 +18,12 @@
 //              down in a rack and in stacks, a small bar sink with its gooseneck tap
 //   salsa      a taqueria's salsa bar: an ice well in the top, crocks of salsa standing in the ice
 //              with a ladle in each, a sneeze guard over them on two posts, souffle cups and lids
+//   steam      a buffet's steam table, an island worked from both sides: a hot well in a stainless
+//              top with full-size (12 x 20 in) pans of food in a row (two rows on a deep one), a
+//              serving spoon in each, a double-sided sneeze guard over them (its low edges at most
+//              13 in over the top, out past the pans: NSF/ANSI 2), a stack of plates at one end
+//   trayreturn a fast-food tray return: a trash enclosure of one or two push-flap bins, the trays
+//              stacked on its top
 // Back toward the wall at +y, front (customers or staff) toward -y. No words, logos or brands.
 // Loads after js/furnish-equipment.js (it borrows F.kitTools) and furnish.js (F.STAIN).
 (function () {
@@ -38,8 +44,10 @@
     pos: { w: [0.36, 0.42], d: [0.26, 0.34], h: [0.36, 0.45] },
     drinkbar: { w: [1.2, 2.4], d: [0.6, 0.75], h: [0.86, 0.91] },
     salsa: { w: [0.9, 1.5], d: [0.55, 0.7], h: [0.86, 0.91] },
+    steam: { w: [1.5, 3.0], d: [0.75, 1.0], h: [0.86, 0.91] },
+    trayreturn: { w: [0.6, 1.4], d: [0.5, 0.65], h: [0.9, 1.0] },
   };
-  const CAB = ['server', 'condiment', 'coffee', 'water', 'drinkbar', 'salsa'];
+  const CAB = ['server', 'condiment', 'coffee', 'water', 'drinkbar', 'salsa', 'steam', 'trayreturn'];
   const LAM = [0xe8dcc0, 0x1e1e20, 0xb8282a, 0x6a8ab0, 0xd0d2d0, 0x3a6a3a, 0x8a6a4a, 0xf0eee8];
   const LAM_JP = [0xeceae4, 0xd8dad8, 0xf2eee2, 0xc8ccd0];
   const WOOD = { oak: ['natural', 'honey', 'whiteoak', 'espresso'], walnut: ['walnut'], hinoki: ['hinoki'] };
@@ -47,7 +55,7 @@
 
   F.family({
     id: 'station', name: 'Service stations', kind: 'station',
-    budget: (s) => ({ l0: { server: 8000, condiment: 14000, coffee: 18000, water: 8000, host: 3000, pos: 600, drinkbar: 18000, salsa: 12000 }[s.kind], l1: { server: 800, condiment: 1000, coffee: 1800, water: 800, host: 400, pos: 100, drinkbar: 1800, salsa: 1200 }[s.kind] }),
+    budget: (s) => ({ l0: { server: 8000, condiment: 14000, coffee: 18000, water: 8000, host: 3000, pos: 600, drinkbar: 18000, salsa: 12000, steam: 20000, trayreturn: 6000 }[s.kind], l1: { server: 800, condiment: 1000, coffee: 1800, water: 800, host: 400, pos: 100, drinkbar: 1800, salsa: 1200, steam: 1800, trayreturn: 600 }[s.kind] }),
     bad: [{ kind: 'pos', finish: 'wood' }, { kind: 'pos', hutch: 'shelf' }, { kind: 'host', top: 'stainless' }, { kind: 'host', finish: 'stainless' }, { finish: 'stainless', top: 'wood' }, { finish: 'stainless', top: 'laminate' }],
     slots: {
       kind: Object.keys(KIND),
@@ -66,16 +74,19 @@
         if (s.kind === 'pos' && !['black', 'laminate'].includes(s.finish)) out.push('a POS terminal is black or white plastic (black, laminate)');
         if (s.kind === 'host' && s.finish === 'stainless') out.push('a host stand is wood, laminate or black');
         if ((s.kind === 'drinkbar' || s.kind === 'salsa') && s.finish === 'wood') out.push('a drink bar or a salsa bar stands in the wet: laminate, stainless or black');
+        if (s.kind === 'trayreturn' && s.finish === 'stainless') out.push('a tray return is a laminate, wood or black enclosure');
       }
       if (def('top')) {
         if (s.finish === 'stainless' && !['stainless', 'stone'].includes(s.top)) out.push('a stainless station has a stainless or stone top');
         if (s.kind === 'host' && s.top === 'stainless') out.push('a host stand\'s top is wood, laminate or stone');
         if (s.kind === 'pos' && s.top !== 'laminate') out.push('a POS terminal has no top (laminate as a placeholder)');
-        if (s.kind === 'salsa' && s.top !== 'stainless') out.push('a salsa bar\'s top round its ice well is stainless');
+        if ((s.kind === 'salsa' || s.kind === 'steam') && s.top !== 'stainless') out.push('a salsa bar\'s or a steam table\'s top round its well is stainless');
+        if (s.kind === 'trayreturn' && !['laminate', 'stone'].includes(s.top)) out.push('a tray return\'s top is laminate or stone');
         if (s.kind === 'drinkbar' && s.top === 'wood') out.push('a drink bar\'s top is laminate, stone or stainless (it is wet)');
       }
       if (def('hutch') && !CAB.includes(s.kind) && s.hutch !== 'none') out.push('only a cabinet station carries a hutch shelf');
       if (def('hutch') && (s.kind === 'drinkbar' || s.kind === 'salsa') && s.hutch !== 'none') out.push('a drink bar\'s fountain or a salsa bar\'s guard stands where a hutch would');
+      if (def('hutch') && (s.kind === 'steam' || s.kind === 'trayreturn') && s.hutch !== 'none') out.push('a steam table is an island (no wall behind it); a tray return\'s trays stand where a hutch would');
       return out;
     },
     styles: {
@@ -86,6 +97,8 @@
       restaurant: { kind: ['server', 'host', 'pos'], finish: ['wood', 'black', 'laminate'], top: ['stone', 'wood', 'laminate'] },
       famires: { kind: ['server', 'water', 'host', 'pos', 'drinkbar'], finish: ['laminate', 'wood'], top: ['laminate', 'wood'] },
       drinkbar: { kind: ['drinkbar'], finish: ['laminate', 'stainless', 'black'], top: ['laminate', 'stone', 'stainless'], hutch: ['none'] },
+      buffet: { kind: ['steam'], finish: ['stainless', 'laminate', 'black', 'wood'], top: ['stainless'], hutch: ['none'] },
+      fastfood: { kind: ['trayreturn'], finish: ['laminate', 'black', 'wood'], top: ['laminate', 'stone'], hutch: ['none'] },
       taqueria: { kind: ['salsa', 'server', 'pos'], finish: ['laminate', 'stainless', 'black'], top: ['stainless', 'laminate'] },
       konbini: { kind: ['coffee', 'pos'], finish: ['laminate', 'black', 'stainless'], top: ['laminate', 'stainless'], hutch: ['none'] },
       cstore: { kind: ['coffee', 'condiment', 'pos'], finish: ['laminate', 'black', 'stainless'], top: ['laminate', 'stainless', 'stone'] },
@@ -115,8 +128,10 @@
         case 'condiment': return [...cab, 'lids', 'sleeves', 'carafe', 'carafe.0.handle', 'carafe.0.lid', 'sweetener', 'stirs', 'trash', 'trash.flap', 'trash.door.flap'];
         case 'coffee': return [...cab, 'brewer', 'brewer.0.head', 'brewer.0.funnel', 'airpot', 'airpot.0.pump', 'cups', 'lids', 'creamer', 'creamer.tap', 'sweetener', 'stirs', s.w >= 2.0 && 'hotcase', s.w >= 2.0 && 'hotcase.glass', s.w >= 2.0 && 'hotcase.goods'];
         case 'water': return [...cab, 'dispenser', 'dispenser.jar', 'dispenser.tap', 'urn', 'urn.lid', 'urn.spout', 'rack', 'cup', 'cups'];
-        case 'drinkbar': return [...cab, 'tower', 'tower.panel', 'nozzle', 'lever', 'drip', 'drip.grate', 'cups', 'sink', 'sink.tap', s.w >= 1.6 && 'brewer'];
+        case 'drinkbar': return [...cab, 'tower', 'tower.panel', 'nozzle', 'lever', 'drip', 'drip.grate', 'cups', 'sink', 'sink.tap', s.w >= 1.66 && 'brewer'];
         case 'salsa': return [...cab, 'well', 'ice', 'crock', 'crock.0.salsa', 'ladle', 'guard', 'guard.post', 'cups'];
+        case 'steam': return [...cab, 'well', 'pan', 'pan.0.food', 'spoon', 'guard', 'guard.post', 'guard.ridge', 'plates'];
+        case 'trayreturn': return [...cab.filter((q) => q !== 'door' && q !== 'pull'), 'trash.door', 'trash.door.flap', 'tray'];
         case 'host': return ['base', 'body', 'top', 'top.lip', 'screen', 'screen.face', 'book', 'shelf', 'menu', 'slot'];
         default: return ['base', 'stand', 'stand.hinge', 'screen', 'screen.face', 'reader'];
       }
@@ -299,6 +314,10 @@
     } else if (s.kind === 'condiment') {
       const tr = Math.min(0.42, iw * 0.45);
       bays.push({ a: cx0, b: cx1 - tr, type: iw - tr > 0.6 ? 'doors' : 'door' }, { a: cx1 - tr, b: cx1, type: 'trash' });
+    } else if (s.kind === 'trayreturn') {
+      // (one bin, or two side by side, behind push-flap doors)
+      if (iw >= 0.95) bays.push({ a: cx0, b: (cx0 + cx1) / 2, type: 'trash' }, { a: (cx0 + cx1) / 2, b: cx1, type: 'trash' });
+      else bays.push({ a: cx0, b: cx1, type: 'trash' });
     } else {
       const n = Math.max(1, Math.round(iw / 0.9));
       for (let i = 0; i < n; i++) bays.push({ a: cx0 + (iw * i) / n, b: cx0 + (iw * (i + 1)) / n, type: (iw / n) > 0.6 ? 'doors' : 'door' });
@@ -318,11 +337,12 @@
       if (bay.type === 'door') door('door.' + i, bay.a, bay.b, i === 0 ? b - 0.04 : a + 0.04);
       else if (bay.type === 'doors') { const mid = (bay.a + bay.b) / 2; door('door.' + i + '.0', bay.a, mid, mid - 0.04); door('door.' + i + '.1', mid, bay.b, mid + 0.04); }
       else if (bay.type === 'trash') {
-        door('trash.door', bay.a, bay.b, bay.b - 0.05, under - 0.32);
+        const tn = 'trash.door' + (i && bays[i - 1].type === 'trash' ? '.' + i : '');
+        door(tn, bay.a, bay.b, bay.b - 0.05, under - 0.32);
         // the push flap near the door's top, on a hinge rod
         const fa = bay.a + 0.06, fb = bay.b - 0.06, fz1 = under - 0.05, fz0 = fz1 - 0.12;
-        box('trash.door.flap', 'gloss', fa, fb, cyf - 0.026, cyf - 0.02, fz0, fz1, 0.002, lin(0x18181a));
-        rod('trash.door.hinge', 'chrome', [fa + 0.005, cyf - 0.026, fz1 - 0.002], [fb - 0.005, cyf - 0.026, fz1 - 0.002], 0.004, kC, { n: N(8, 4) });
+        box(tn + '.flap', 'gloss', fa, fb, cyf - 0.026, cyf - 0.02, fz0, fz1, 0.002, lin(0x18181a));
+        rod(tn + '.hinge', 'chrome', [fa + 0.005, cyf - 0.026, fz1 - 0.002], [fb - 0.005, cyf - 0.026, fz1 - 0.002], 0.004, kC, { n: N(8, 4) });
       } else {
         // the open bay: a shelf, a bus tub on it and one on the floor
         const sz = zb + t + (under - zb - t) * 0.48;
@@ -468,7 +488,7 @@
       box('drip.grate', 'iron', kx0 + 0.015, kx0 + tw - 0.015, t0 - 0.15, t0 - 0.01, H + 0.025, H + 0.029, 0, kDark, SH);
       let x = kx0 + tw + 0.03;
       const sinkW = 0.3, sinkX = kx1 - sinkW;
-      if (W >= 1.6 && sinkX - x >= 0.36 + 0.24) {
+      if (W >= 1.66 && sinkX - x >= 0.36 + 0.24) {
         // the hot-drink machine: a box with its cup bay, a panel of buttons over it
         const bw = 0.34, b0 = ky1 - 0.42;
         box('brewer', kitMat, x, x + bw, b0, ky1, H, H + 0.62, 0.008, kKit);
@@ -513,6 +533,44 @@
       cupStack('cups.0', 'plastic', kx1 - cupW / 2, ky1 - 0.08, H, 0.03, 0.2, kWhite);
       lidStack('cups.lids', kx1 - cupW / 2, ky0 + 0.08, H, 0.03, 0.08, kWhite);
       kitH = 0.42;
+    } else if (s.kind === 'steam') {
+      // the steam table: a hot well across the top (an island's, worked from both sides), full-size
+      // pans of food in it (12 x 20 in, 0.30 x 0.50 m, the long side across; two rows of half-size
+      // pans on a deep one), a serving spoon in each, the double-sided sneeze guard over them, plates
+      const plW = 0.3, wx0 = kx0, wx1 = kx1 - plW - 0.02, wy0 = yf + 0.06, wy1 = yb - 0.06;
+      if (hi) openBox('well', 'stainless', wx0, wx1, wy0, wy1, H, H + 0.03, kS, { t: 0.004, floorT: 0.006 });
+      else box('well', 'stainless', wx0, wx1, wy0, wy1, H, H + 0.03, 0, kS, SH);
+      const np = Math.max(2, Math.floor((wx1 - wx0 - 0.01) / 0.315)), pw = (wx1 - wx0 - 0.01) / np - 0.008;
+      const rowsP = wy1 - wy0 >= 0.62 ? 2 : 1, pd = (wy1 - wy0 - 0.02) / rowsP - 0.01;
+      const FOOD = [0xc8782a, 0xe8d8a0, 0x6a8a2a, 0x8a3a1e, 0xe8c040, 0xb85a2a, 0xf0ece0, 0x5a3a22, 0xd8a050, 0x3a6a2a];
+      let pi = 0;
+      for (let r = 0; r < rowsP; r++) for (let i = 0; i < np; i++, pi++) {
+        const px = wx0 + 0.005 + 0.004 + i * (pw + 0.008) + pw / 2, py = wy0 + 0.01 + r * (pd + 0.01) + pd / 2, pz = hi ? H + 0.006 : H + 0.03;
+        openBox('pan.' + pi, 'stainless', px - pw / 2, px + pw / 2, py - pd / 2, py + pd / 2, pz, H + 0.04, kS, { t: 0.003, floorT: 0.003 });
+        box('pan.' + pi + '.food', 'food', px - pw / 2 + 0.006, px + pw / 2 - 0.006, py - pd / 2 + 0.006, py + pd / 2 - 0.006, hi ? pz + 0.003 : H + 0.04, H + 0.046, hi ? 0.006 : 0, lin(FOOD[(pi + Math.floor(R() * 10)) % FOOD.length]));
+        if (hi && pi % 2 === 0) rod('spoon.' + pi, 'stainless', [px + pw * 0.2, py + (r ? 1 : -1) * pd * 0.1, H + 0.046], [px + pw * 0.3, py + (r ? 1 : -1) * (pd / 2 + 0.03), H + 0.1], 0.005, kS, { n: 6 });
+      }
+      if (!hi) rod('spoon.0', 'stainless', [wx0 + pw * 0.5, (wy0 + wy1) / 2, H + 0.046], [wx0 + pw * 0.6, wy0 - 0.01, H + 0.1], 0.006, kS);
+      // the guard: two posts at each end of the well, a ridge rail between their tops, a glass pane
+      // sloping from the ridge down to each side, its low edge 0.32 m over the top and out past the pans
+      const gzR = H + 0.46, gzL = H + 0.32, gyC = (wy0 + wy1) / 2;
+      const gp0 = wx0 - 0.022, gp1 = wx1 + 0.024;
+      for (const [px, j] of [[gp0, 0], [gp1, 1]]) {
+        box('guard.post.' + j + '.foot', 'stainless', px - 0.02, px + 0.02, gyC - 0.03, gyC + 0.03, H, H + 0.01, 0.003, kS);
+        rod('guard.post.' + j, 'stainless', [px, gyC, H + 0.01], [px, gyC, gzR + 0.012], 0.012, kS, { n: N(10, 5) });
+      }
+      rod('guard.ridge', 'stainless', [gp0, gyC, gzR + 0.012], [gp1, gyC, gzR + 0.012], 0.01, kS, { n: N(10, 5) });
+      for (const [ye, j] of [[yf + 0.03, 0], [yb - 0.03, 1]]) T.tslab('guard.' + j, 'glass', wx0 + 0.01, wx1 - 0.01, [0, gyC + (j ? 0.006 : -0.006), gzR + 0.006], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
+      // the plates at the far end: two stacks of dinner plates
+      const kPl = kWhite, plx = kx1 - plW / 2;
+      for (const [py, j] of [[yf + D * 0.32, 0], [yb - D * 0.32, 1]]) lathe('plates.' + j, 'china', [plx, py, H], [0, 0, 1], hi ? [[0, 0.1], [0.005, 0.125], [0.14, 0.125], [0.145, 0.11]] : [[0, 0.125], [0.145, 0.125]], N(24, 10), kPl);
+      kitH = gzR - H + 0.03;
+    } else if (s.kind === 'trayreturn') {
+      // the tray return: the trays stacked on its top at the back, the top in front of them bare
+      const tw = Math.min(0.46, kx1 - kx0 - 0.04), td = Math.min(0.36, ky1 - ky0 - 0.1), nt = 4 + Math.floor(R() * 4), kTr = lin([0x8a3a2a, 0x2a3a4a, 0x6a5a48, 0x3a5a3a][Math.floor(R() * 4)]);
+      for (let i = 0; i < (hi ? nt : 1); i++) box('tray.' + i, 'plastic', -tw / 2, tw / 2, ky1 - td, ky1, H + i * 0.018, H + (hi ? (i + 1) * 0.018 : nt * 0.018), hi ? 0.006 : 0, kTr);
+      free.push([kx0, -tw / 2 - 0.02], [tw / 2 + 0.02, kx1]);
+      kitH = nt * 0.018;
     } else {
       // water: the dispenser and the hot-water pot at the back, upturned cups in a rack and a stack of
       // cups in front
