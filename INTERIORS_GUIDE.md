@@ -259,6 +259,31 @@ shelf, often with the water heater.
 sight of the stools (1.0–1.2 m aisle), booths along the window wall. Kitchen, dish, storage and toilets
 sit behind or at one end.
 
+**Restaurant (the dining room behind the kitchen, eight kinds; js/interiors.js RECIPES.restaurant)**
+- **Split:** the kitchen and back rooms behind the pass take 30–40% of the floor (a 60/40 dining-to-
+  kitchen split is the common rule; fast casual about 20–30%) [Total Food Service; LoopNet; Toast].
+- **Density:** fine dining 18–20 sq ft (1.7–1.9 m²) a seat of dining floor, casual about 15 sq ft
+  (1.4 m²) [Total Food Service; Bizfluent; Toast]. The front room with its host stand, stations and
+  aisles comes out 2–3.3 m² a seat; a small room more.
+- **Kinds:**
+
+  | Kind | Layout |
+  |---|---|
+  | **Family** (US coffee shop chain, Japan famires) | Host stand by the door, booths on the walls, four-tops between, a server station by the kitchen. Japan: a self-serve drink bar (soft drinks, often soup) in a corner, booths [nippon.com; Coto Academy]. |
+  | **Pizzeria** | Order counter across the back with the deck oven and a slice warmer behind it, booths on a wall, four-tops; a cooler and an arcade game. Kitchen share about 30%. |
+  | **Steakhouse** | Host stand, tablecloth four-tops 0.85 m apart, booths, a bar in wide rooms, a dry-aged meat case where guests come in, low light with candles and sconces. |
+  | **Seafood** | A raw bar on the service wall (ice well, shucking station 0.97 m high, stools before it) [Forbes Industries; Equipt listing]; high-tops; a live tank. |
+  | **Mexican** (taqueria) | US: order at a counter with a salsa bar by the way in, or seated with booths and a pass. Okinawa's taco rice: order first at a counter, hot sauce on the tables, no salsa bar [Tabelog; Stripes Okinawa]. |
+  | **Bistro** | A banquette down one wall with close two-tops 0.6 m apart, a zinc bar in wide rooms, low light. |
+  | **Shokudo** (Japan only) | Plastic food samples in a case at the front glass [Wikipedia: food model; Tofugu], tables and a counter facing the kitchen, a water station. |
+  | **Sushi** | An I or L counter with the chefs behind it and glass neta cases on top (cases 1.2–1.8 m long, 0.4 m deep) [Hoshizaki; Turbo Air specs]; customer counter about 0.36 m deep, bar height for casual, table height for formal [FES magazine]; tables besides. |
+
+- **Sources:** totalfood.com/how-to-create-a-restaurant-floor-plan; bizfluent.com/how-5020199-calculate-interior-space-restaurant-seatings.html;
+  pos.toasttab.com/blog/on-the-line/average-restaurant-square-footage; loopnet.com/learn/six-considerations-for-your-new-restaurant-floor-plan/1772708744;
+  nippon.com/en/features/jg00009/family-restaurants.html; cotoacademy.com (famiresu); forbesindustries.com custom raw bar;
+  fesmag.com/topics/trends/21362-creating-efficiencies-in-sushi-stations; webstaurantstore.com Turbo Air SAK-70R-N;
+  tabelog.com/en/matome/28148; okinawa.stripes.com (Hungry Tacos); en.wikipedia.org/wiki/Fake_food; tofugu.com/japan/sampuru.
+
 **Cafe**
 - **Flow:** order and pay, then along the bar to a separate pickup 1.2–1.5 m past the register. The
   queue zone is 1.2–1.5 m deep and kept clear of the order point.

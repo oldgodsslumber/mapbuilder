@@ -1,6 +1,7 @@
 // Single-place sets for the furniture catalog (section 14.1, family 17, part two). Five families.
 // `market`: a bulk-bin stand (sloped scoop bins with lids), a produce stand (tilted crates heaped with
-// fruit), an iced fish display. `livetank`: a seafood tank on its stand (lobster, fish) and a stack of
+// fruit), an iced fish display, an oyster bar's raw bar (a counter: the customers' ledge to the front,
+// a sloped bed of ice heaped with shellfish behind it, the shuckers' steel work top at the back). `livetank`: a seafood tank on its stand (lobster, fish) and a stack of
 // three tanks. `dimsum`: the steamer cart and the plate cart. `brewing`: a conical fermenter, a row of
 // fermenters on a platform, the brewhouse (mash tun and kettle with their pipe). `bath`: the washing
 // station (faucets, mirror, shower), the soaking tub, a stool with its bucket. Front toward -y.
@@ -16,22 +17,23 @@
   const dome = (r) => [[0, r * 0.3], [r * 0.25, r * 0.85], [r * 0.6, r], [r * 1.2, r * 0.8], [r * 1.5, r * 0.25]];
 
   // ---- market ------------------------------------------------------------------------------------
-  const MK = { bulk: { w: [1.2, 2.0], d: [0.6, 0.75], h: [1.3, 1.5] }, produce: { w: [1.4, 2.4], d: [0.9, 1.1], h: [0.9, 1.0] }, fish: { w: [1.4, 2.4], d: [0.8, 1.0], h: [0.9, 1.0] } };
+  const MK = { bulk: { w: [1.2, 2.0], d: [0.6, 0.75], h: [1.3, 1.5] }, produce: { w: [1.4, 2.4], d: [0.9, 1.1], h: [0.9, 1.0] }, fish: { w: [1.4, 2.4], d: [0.8, 1.0], h: [0.9, 1.0] }, rawbar: { w: [1.8, 3.6], d: [0.75, 0.95], h: [1.0, 1.1] } };
   F.family({
     id: 'market', name: 'Market stands', kind: 'display',
-    budget: (s) => ({ l0: { bulk: 9000, produce: 16000, fish: 9000 }[s.kind], l1: { bulk: 500, produce: 500, fish: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { bulk: 9000, produce: 16000, fish: 9000, rawbar: 20000 }[s.kind], l1: { bulk: 500, produce: 500, fish: 400, rawbar: 700 }[s.kind] }),
     slots: { kind: Object.keys(MK) },
     dims: { w: (s) => MK[s.kind].w, d: (s) => MK[s.kind].d, h: (s) => MK[s.kind].h },
     rules: () => [],
-    styles: { grocer: { kind: ['bulk', 'produce'] }, fishmonger: { kind: ['fish'] }, market: { kind: ['produce', 'fish', 'bulk'] } },
-    palette(s, r) { return { wood: F.STAIN[pick(['honey', 'natural', 'walnut'], r)], seed: Math.floor(r() * 1e9) }; },
-    details: (s) => ({ bulk: ['stand', 'bin', 'bin.0.lid', 'bin.0.goods'], produce: ['stand', 'crate', 'crate.0.fruit'], fish: ['stand', 'ice', 'fish'] })[s.kind],
+    styles: { grocer: { kind: ['bulk', 'produce'] }, fishmonger: { kind: ['fish'] }, market: { kind: ['produce', 'fish', 'bulk'] }, rawbar: { kind: ['rawbar'] } },
+    // (the raw bar's front and its ledge after the seed: the other stands roll as they did)
+    palette(s, r) { return { wood: F.STAIN[pick(['honey', 'natural', 'walnut'], r)], seed: Math.floor(r() * 1e9), front: pick([0x2a3a4a, 0xe8e4dc, 0x6a4a32, 0x3a5a6a, 0x1e2a24], r), ledge: F.STAIN[pick(['walnut', 'honey', 'espresso'], r)] }; },
+    details: (s) => ({ bulk: ['stand', 'bin', 'bin.0.lid', 'bin.0.goods'], produce: ['stand', 'crate', 'crate.0.fruit'], fish: ['stand', 'ice', 'fish'], rawbar: ['carcass', 'kick', 'front', 'ledge', 'well', 'ice', 'shell', 'work', 'board'] })[s.kind],
     build: (s, lod, m) => buildMarket(s, lod, m),
   });
 
   function buildMarket(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
-    const T = F.kitTools(m, hi), { box, lathe, tslab } = T, R = F.rng((s.colors.seed | 0) + 11);
+    const T = F.kitTools(m, hi), { box, lathe, tslab, rod } = T, R = F.rng((s.colors.seed | 0) + 11);
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kW = lin(s.colors.wood);
     const probes = [{ name: 'height', size: 'h', value: H, range: MK[s.kind].h }];
@@ -72,6 +74,39 @@
         }
         probes[0] = { name: 'height', x: 0, y: yb - 0.05, range: [MK.produce.h[0] - 0.2, MK.produce.h[1] + 0.05] };
         break;
+      }
+      case 'rawbar': {
+        // the raw bar: a counter (the kick, the carcass, its front panel to the customers), their
+        // ledge along the front, the steel well behind it with its sloped bed of ice heaped with
+        // shellfish in rows (oysters and clams on the half shell, shrimp, crab claws, lemons), the
+        // shuckers' steel work top along the back with a board on it
+        const zc = H - 0.04, yL = yf + 0.3, yW = yb - 0.22, kFront = lin(s.colors.front), kLedge = lin(s.colors.ledge);
+        box('kick', 'powder', x0 + 0.04, x1 - 0.04, yf + 0.1, yb - 0.04, 0, 0.1, 0, kDark, sharp);
+        box('carcass', 'powder', x0, x1, yf + 0.06, yb, 0.1, zc, N(0.004, 0), lin(0x2a2a2c));
+        box('front', 'oak', x0 + 0.005, x1 - 0.005, yf + 0.04, yf + 0.06, 0.1, zc - 0.01, N(0.004, 0), kFront);
+        box('ledge', 'walnut', x0, x1, yf, yL, zc, H, N(0.006, 0), kLedge);
+        box('well', 'stainless', x0 + 0.02, x1 - 0.02, yL, yW, zc, H, N(0.004, 0), kSteel);
+        if (hi) box('well.lip', 'stainless', x0 + 0.02, x1 - 0.02, yL, yL + 0.02, H, H + 0.06, 0.004, kSteel);
+        // (the ice rises toward the shuckers, so the customers see the bed)
+        const iz = (y) => H + 0.072 + 0.05 * ((y - yL - 0.02) / (yW - yL - 0.03));
+        T.tslab('ice', 'food', x0 + 0.04, x1 - 0.04, [0, yL + 0.02, H + 0.036], [0, yW - 0.01, H + 0.086], 0.08, lin(0xf0f4f8));
+        box('work', 'stainless', x0, x1, yW, yb, zc, H - 0.01, N(0.004, 0), kSteel);
+        box('board', 'plastic', x0 + 0.2, x0 + 0.65, yW + 0.03, yb - 0.03, H - 0.01, H + 0.008, N(0.003, 0), lin(0xf2f0ea));
+        if (!hi) { T.tslab('shell', 'gloss', x0 + 0.08, x1 - 0.08, [0, yL + 0.05, H + 0.082], [0, yW - 0.04, H + 0.122], 0.02, lin(0x9a9488), { sharp: true }); break; }
+        const nr = Math.max(1, Math.min(3, Math.floor((yW - yL - 0.03) / 0.09))), n = Math.max(6, Math.floor((W - 0.12) / 0.1));
+        for (let r = 0; r < nr; r++) for (let i = 0; i < n; i++) {
+          const y = yL + 0.035 + (yW - yL - 0.06) * ((r + 0.5) / nr), x = x0 + 0.06 + (W - 0.12) * ((i + 0.5) / n), z = iz(y), nm = 'shell.' + r + '.' + i;
+          const what = (i % 7 === 3 || i % 7 === 6) && r === 1 ? 'lemon' : r === 0 && i % 5 === 2 ? 'claw' : r === 2 && i % 4 === 1 ? 'shrimp' : r === 2 ? 'clam' : 'oyster';
+          if (what === 'oyster' || what === 'clam') {
+            const rr = what === 'oyster' ? 0.04 : 0.03;
+            lathe(nm, 'gloss', [x, y, z], [0, 0, 1], [[0, rr * 0.6], [0.008, rr], [0.014, rr * 0.92]], 10, lin(what === 'oyster' ? pick([0x8a8478, 0x9a9488, 0x7a766c], R) : 0xa89a88));
+            lathe(nm + '.meat', 'food', [x, y, z + 0.012], [0, 0, 1], [[0, rr * 0.62], [0.004, rr * 0.5]], 10, lin(what === 'oyster' ? 0xd8d0b8 : 0xe8c8a8));
+          } else if (what === 'lemon') lathe(nm, 'food', [x, y, z], [0, 0, 1], [[0, 0.03], [0.012, 0.028], [0.022, 0.012]], 10, lin(0xf0d040));
+          else if (what === 'claw') rod(nm, 'gloss', [x - 0.035, y, z + 0.006], [x + 0.035, y + 0.01, z + 0.012], 0.013, lin(0xd04a24), { n: 8 });
+          else m.as(nm, 'food', () => K.rbox(m, [x, y, z + 0.008], [1, 0, 0], 0.03, [0, 1, 0], 0.012, [0, 0, 1], 0.009, 0.006, lin(0xf08a6a)), { joint: true });
+        }
+        probes[0] = { name: 'height', x: 0, y: yf + 0.1, range: MK.rawbar.h };
+        return { probes, mount: 'floor', surfaces: [{ rect: [x0 + 0.02, yf + 0.02, x1 - 0.02, yL - 0.02], z: H }], clearance: { front: 0.9, back: 0.9, side: 0 } };
       }
       default: {
         // a stainless stand with a sloped bed of ice, fish laid on it in rows, a front lip

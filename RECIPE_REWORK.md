@@ -170,8 +170,28 @@ buff quarry or walnut).
   straight,oblique,raking,close --tag rev` (`--region jp` for the Japanese kinds).
 - Not yet: no label shown to people anywhere (there is no building info panel that names a trade;
   `MB.interiorsLive.current()` returns `venue` and `label`); a beer hall stage (the `platform`
-  family could carry one); a taproom's brewhouse glass (no tank piece); a diner's and a
-  restaurant's kinds.
+  family could carry one); a taproom's brewhouse glass (no tank piece); a diner's kinds.
+
+## Restaurant kinds
+
+One recipe, `RECIPES.restaurant`, for every sit-down and counter restaurant but the diner (11). Its
+kinds are `I.VENUES.restaurant` (family, pizzeria, steakhouse, seafood, mexican, bistro, shokudo,
+sushi), rolled per look by `VENUE_ODDS.restaurant`; room codes pin some (`I.CODE_VENUE`: 12 pizzeria,
+44 mexican, 46 seafood, 21 shokudo; 7 rolls), and a trade's kind beats the code.
+
+- **Shell:** the kitchen behind a pass on the partition (`BACK_SHARE` 0.36, 0.28 for the counter
+  kinds in the US), the restroom hall at the other end; with no back zone the line stands open across
+  the back and a corner restroom (US 1.6 x 1.9, Japan's small toilet room, often none in Japan).
+- **Per kind:** `back` (pass, order counter, shokudo counter), `side` (booths, bar, raw bar, sushi
+  counter), `far` and `front` seating, the floor's sets (four, four-wood, cloth, two, high, rect),
+  then each kind's wall piece (meat case, drink bar, salsa bar, server station) placed explicitly,
+  the grid of sets, then any gap filled with sets and turned two-tops while the room stays walkable.
+- **Schemes:** a taqueria's counter or booths is rolled by seed (`seed + 31`), not scored; the
+  other only when the rolled one does not fit. Okinawa's taco rice is always a counter.
+- Test: tests/restaurants.mjs. Review: `room-sheet.mjs restaurant --venue sushi --W 10 --D 15 --views
+  straight,oblique,raking,close` (`--region jp`).
+- Not yet: small rooms (under 60 sq m) seat thinly next to a raw bar or a cloth floor; the gap fill can
+  leave sets off the grid's rhythm.
 
 ### Cafe kinds
 
