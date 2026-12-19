@@ -15213,7 +15213,7 @@
   function carEnv() {
     if (carEnvTex || !renderer) return carEnvTex;
     const sc = new THREE.Scene(), geo = new THREE.SphereGeometry(50, 32, 16), cols = [];
-    const top = new THREE.Color(0x6f9ccc), hor = new THREE.Color(0xe9eef0), gnd = new THREE.Color(0x4d5240), c = new THREE.Color();
+    const top = new THREE.Color(0x6f9ccc), hor = new THREE.Color(0xc2cbd2), gnd = new THREE.Color(0x4d5240), c = new THREE.Color();
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const h = p.getY(i) / 50;
@@ -15223,9 +15223,8 @@
     }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     sc.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-    const sun = new THREE.Mesh(new THREE.SphereGeometry(4, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8.6, 8) }));
-    sun.position.set(20, 32, 18);
-    sc.add(sun);
+    // (no sun in it: the scene's own sun puts the highlight where the sun really is; a fixed bright
+    // disc here put a second, wrong one on every roof and bonnet)
     const pm = new THREE.PMREMGenerator(renderer);
     carEnvTex = pm.fromScene(sc, 0.02).texture;
     pm.dispose();
@@ -15233,15 +15232,19 @@
     return carEnvTex;
   }
   function vehicleGlassMat() {
-    if (!mats.carGlass) mats.carGlass = new THREE.MeshStandardMaterial({ color: 0x0e1418, metalness: 0.1, roughness: 0.05, envMap: carEnv(), envMapIntensity: 1.5, side: THREE.DoubleSide, transparent: true, opacity: 0.74, depthWrite: false }); // tinted: the cabin shows dimly
+    if (!mats.carGlass) mats.carGlass = new THREE.MeshStandardMaterial({ color: 0x0e1418, metalness: 0.1, roughness: 0.05, envMap: carEnv(), envMapIntensity: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0.74, depthWrite: false }); // tinted: the cabin shows dimly
     return mats.carGlass;
   }
   // glossy metallic paint and bright chrome (vertex colours carry each car's paint)
   function vehicleMat(kind) {
     if (!mats.carPaint) {
       const env = carEnv();
-      mats.carPaint = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.3, envMap: env, envMapIntensity: 1.1, side: THREE.DoubleSide });
-      mats.carChrome = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.16, envMap: env, envMapIntensity: 1.2, side: THREE.DoubleSide });
+      // (paint is a clear coat over colour: a dielectric that mirrors the sky at a glancing angle, not a
+      // metal; half metal made every car a silvery mirror of a near-white sky. The reflection is all
+      // the sky gives it: the scene's sky light already lights its colour, so the environment's own
+      // fill is kept low)
+      mats.carPaint = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.32, envMap: env, envMapIntensity: 0.45, side: THREE.DoubleSide });
+      mats.carChrome = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.2, envMap: env, envMapIntensity: 0.85, side: THREE.DoubleSide });
     }
     return kind === 'chrome' ? mats.carChrome : mats.carPaint;
   }
@@ -19318,7 +19321,8 @@
           // leaves let light through: a crown's underside glows with sky light instead of going
           // black under the brown ground half of the hemisphere light (trunks are thin; they barely show it)
           float under = clamp(-normalize(vTN).y, 0.0, 1.0);
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.55 * under + 0.15) * vec3(0.85, 0.95, 1.0);
+          // (kept to a glow: more lit every crown all round on top of the sky light, and trees went pale and flat)
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.3 * under + 0.05) * vec3(0.85, 0.95, 1.0);
         }`);
     };
   }
@@ -21133,7 +21137,7 @@
     // AgX toning: bright colours roll off toward white as they do on film, instead of going
     // cartoon-saturated (ACES pushes greens toward lime)
     renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = EXPOSURE_OUT; // (set with the time of day in applySun)
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     hemi = new THREE.HemisphereLight(0xdfeeff, 0x6b6253, 1.5);
     scene.add(hemi);
@@ -21204,6 +21208,11 @@
   // Put the sun where the time of day says, and tint light, sky and haze to match.
   // the share of the sky's fill light taken away inside a room (walls and a ceiling block the sky)
   const INDOOR_DIM = 0.88;
+  // The camera's exposure: outdoors set for sunlight, so a mid-grey card in the sun reads mid-grey
+  // and pale paving, siding and concrete keep their colour instead of going milky white (at 1.1 a
+  // white wall in the sun sat at the top of the tone curve, everything pale washed together and the
+  // shading went flat). Inside a room it opens up again, as eyes do, to what the rooms are lit for.
+  const EXPOSURE_OUT = 0.82, EXPOSURE_IN = 1.1;
   function applySun() {
     if (!sun) return;
     const hr = look.hour;
@@ -21216,6 +21225,7 @@
     hemi.color.copy(mixc(0xc8bfd6, 0xdfeeff));
     hemi.groundColor.copy(mixc(0x4a4240, 0x55503f));
     hemi.intensity = (1.7 - 0.6 * day) * (1 - INDOOR_DIM * indoorK);
+    renderer.toneMappingExposure = EXPOSURE_OUT + (EXPOSURE_IN - EXPOSURE_OUT) * indoorK;
     U3.uSunCol.value.copy(sun.color);
     U3.uZenith.value.copy(mixc(0x3f5490, 0x2a68cf));
     U3.uHorizon.value.copy(mixc(0xf0bc92, 0xb4d0ee));
