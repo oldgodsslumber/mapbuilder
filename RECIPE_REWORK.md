@@ -170,8 +170,56 @@ buff quarry or walnut).
   straight,oblique,raking,close --tag rev` (`--region jp` for the Japanese kinds).
 - Not yet: no label shown to people anywhere (there is no building info panel that names a trade;
   `MB.interiorsLive.current()` returns `venue` and `label`); a beer hall stage (the `platform`
-  family could carry one); a taproom's brewhouse glass (no tank piece); a cafe's, a diner's and a
+  family could carry one); a taproom's brewhouse glass (no tank piece); a diner's and a
   restaurant's kinds.
+
+### Cafe kinds
+
+`I.VENUES.cafe`, the same machinery as the bars: rolled once from the room's seed, weighted by the
+look and the area; a trade `cafe/kissaten` or a type's `venue: 'espresso'` (set on
+`pnw-espresso-stand`) pins one; room 10 (coffee and donuts) is now the cafe recipe pinned to `donuts`,
+and a Japanese `icecream` trade shop is the `icecream` parlor. What a kind must have
+(`I.venueLacks`, MUST.cafe): its counter (an ice cream parlor's dipping cabinet), the register, and
+the kind's piece: the espresso machine, donut racks, bread, cake stands, siphons and counter stools,
+a chain's condiment station (50 sq m and more).
+
+| Kind | Label | Area | Layout | Light, floor, walls | Seat |
+|---|---|---|---|---|---|
+| coffee | Coffee shop | any | order counter with pastry case, wall bench with two-tops, armchairs | the look's pendants plus brass or black accents | 3.8 sq m |
+| espresso | Espresso bar | any | machine on the front counter facing guests, long bar, window ledge, communal table, 3 tables at most | track light, concrete, white | 5.4 |
+| donuts | Coffee and donuts | any | short back line, donut racks behind, case counter, fast-food two-tops, coolers | troffers (battens in Japan), quarry, vinyl or checker, no accent | 4.6 |
+| bakery | Bakery cafe | any | case counter, bread shelves and racks behind, a stepped bread table mid-floor, 3 tables at most, cake stand | schoolhouse, dome or drum pendants (paper in old Japan), hex, tile or wood, warm white | 7.5 |
+| tearoom | Tea room | any | clothed tables, mismatched chairs, cake stands on every other table and the counter, wall bench | chandeliers and sconces, no accent | 4.6 |
+| kissaten | Kissaten | to 100 | dark wood counter with a siphon row and stools, velvet booths on the far wall, two-tops | small bell/tin/dome pendants plus brass domes, dark walls, dimmed (0.75) | 3.8 |
+| chain | Chain cafe | 40+ | counter run up to 5 m (two counters butted), condiment station, bench, armchairs, communal table | downlights, wood, concrete or tile | 3.8 |
+| icecream | Ice cream parlor | any | dipping cabinet in the run, soft-serve (US) or shave-ice machine behind, 5 small tables at most, freezer | globe or schoolhouse pendants (ceiling fans on the Gulf, the tropics, Okinawa), checker, terrazzo, vinyl or penny tile, pastels, no accent | 5.8 |
+
+Odds by look (weights):
+
+| Look | coffee | espresso | donuts | bakery | tearoom | kissaten | chain | icecream |
+|---|---|---|---|---|---|---|---|---|
+| colonial | 30 | 8 | 15 | 15 | 15 | 0 | 10 | 7 |
+| nautical | 30 | 5 | 18 | 8 | 8 | 0 | 8 | 23 |
+| urban | 25 | 30 | 5 | 10 | 3 | 0 | 22 | 5 |
+| vintage | 30 | 8 | 10 | 22 | 12 | 0 | 10 | 8 |
+| suburban | 25 | 5 | 22 | 8 | 3 | 0 | 30 | 7 |
+| farm | 40 | 2 | 25 | 15 | 5 | 0 | 8 | 5 |
+| gulf | 30 | 3 | 15 | 8 | 14 | 0 | 12 | 18 |
+| lodge | 35 | 28 | 8 | 10 | 4 | 0 | 10 | 5 |
+| southwest | 40 | 10 | 12 | 10 | 5 | 0 | 15 | 8 |
+| vegas | 25 | 15 | 8 | 5 | 2 | 0 | 38 | 7 |
+| socal | 25 | 32 | 8 | 8 | 2 | 0 | 15 | 10 |
+| tropical | 30 | 8 | 8 | 8 | 5 | 0 | 10 | 31 |
+| jp-urban | 15 | 20 | 3 | 15 | 3 | 14 | 25 | 5 |
+| jp-old | 10 | 5 | 2 | 15 | 3 | 55 | 5 | 5 |
+| okinawa | 15 | 10 | 3 | 10 | 2 | 10 | 15 | 35 |
+| jp-snow | 15 | 8 | 3 | 18 | 4 | 40 | 7 | 5 |
+| onsen | 8 | 5 | 2 | 15 | 5 | 55 | 3 | 7 |
+
+New pieces: equipment `siphon` (a row of 2-5 siphons on a tray), coolers `dipping` (2-4 units, curved
+glass over tubs), dressing `cakestand` (tiered or a glass dome); shelving goods `bread` (loaves).
+- Test: tests/cafes.mjs. Review: `room-sheet.mjs cafe --venue kissaten --region jp --W 6 --D 10
+  --views straight,oblique,raking,close --tag rev`; `furniture.html?venue=` names the kind too.
 
 ## Checks
 
