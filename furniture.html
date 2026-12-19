@@ -161,7 +161,7 @@ if (q.get('room')) {
   for (let row = 0; row < n; row++) {
     const W = +(q.get('W') || 8), D = +(q.get('D') || 9), H = +(q.get('H') || 3.2);
     const look = q.get('look') || undefined, region = look && /^(jp|okinawa|onsen)/.test(look) ? 'jp' : undefined;
-    const plan = MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}));
+    const plan = MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('style') ? { barStyle: q.get('style') } : {}, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}));
     probs.push(...MB.interiors.problems(plan));
     const room = buildRoom(plan);
     scene.add(room);
@@ -187,6 +187,8 @@ if (q.get('room')) {
         const x0 = legAtLow ? st[2] - 0.15 : st[0] + 0.15, lx = (leg[0] + leg[2]) / 2;
         camera.position.set(x0, 1.6, -y); camera.lookAt(lx, 1.1, -(y + 0.6));
       }
+      // (across the room from the bar's side to the far wall, looking up: the screens)
+      if (v === 'screens') { const rt = plan.doors[0].x < W / 2, Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; camera.position.set(rt ? W * 0.8 : W * 0.2, 1.5, -Df * 0.25); camera.lookAt(rt ? 0 : W, 2.3, -Df * 0.6); }
       if (v === 'door') { camera.position.set(plan.doors[0].x, 1.6, 0.3); camera.lookAt(W / 2, 1.0, -D * 0.8); }
       if (v === 'overhead') { camera.position.set(W / 2, H + Math.max(W, D) * 0.9, -D * 0.15); camera.lookAt(W / 2, 0, -D * 0.55); }
       if (v === 'corner') {
