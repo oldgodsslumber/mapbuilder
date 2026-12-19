@@ -1201,6 +1201,297 @@
     return out;
   };
 
+  // The izakaya (INTERIORS_GUIDE.md 2; FURNITURE_PACK_NEEDS_JP.md, "Izakaya and yokocho bars"): the
+  // open kitchen down the side wall away from the door (a sake shelf, worktables with the yakitori
+  // grill and the rice cooker, a stockpot, the reach-in; the hood over the grill), the counter
+  // parallel to it across the cook's aisle, its stools 0.62 m apart; the zashiki, a raised tatami
+  // platform (js/furnish-platform.js) across the back ('back') or down the far wall ('side'), its
+  // low tables for four or six with zabuton round them (horigotatsu pits under them now and then),
+  // lattice screens between its tables making private rooms, its step stone and the getabako on the
+  // doma before it; tables and low stools on the doma where the floor is left; red and white
+  // lanterns over the counter, menu tags over the zashiki. The narrowest (a yokocho's): the counter
+  // only ('counter'), or across the back with a drink ledge down the wall ('end'). Its back zone, a
+  // wide room's: a small store room (kegs, the CO2) and the Japanese toilet room.
+  RECIPES.izakaya = (L, room, R) => {
+    const { W, D, H } = room, door = room.doors[0], out = { targets: [] }, scheme = room.scheme || 'back';
+    const right = door.x < W / 2, sw = sideWall(W, right), fw = sideWall(W, !right), inX = sw.inX;
+    const X = (u) => sw.wx + inX * u, xs = (u0, u1) => [Math.min(X(u0), X(u1)), Math.max(X(u0), X(u1))];
+    // (a piece's footprint centered at (cx, cy), turned a)
+    const putAt = (spec, cx, cy, a, z, o) => { const f = L.fp(spec), c = toRoom([(f.mn[0] + f.mx[0]) / 2, (f.mn[1] + f.mx[1]) / 2], 0, 0, a); return L.put(spec, cx - c[0], cy - c[1], a, z, o); };
+    // the floor kept clear: a corner restroom and the way to its door; the back zone's doors (the
+    // store room's on the cook's side, the hall's on the far side); the way in at the front door
+    const keep = [], T = WALL_T;
+    if (room.wc) {
+      const left = room.wc === 'left', ww = room.wcW || JP_WC.w, wd = JP_WC.d, dx = left ? ww / 2 : W - ww / 2;
+      keep.push([left ? 0 : W - ww - T - 0.05, D - wd - T - 0.05, left ? ww + T + 0.05 : W, D], [dx - 0.7, D - wd - T - 1.15, dx + 0.7, D - wd - T]);
+    }
+    if (room.hasBack) keep.push([0, D - 1.3, 1.55, D], [W - 1.55, D - 1.3, W, D]);
+    const doorZone = [door.x - door.w / 2 - 0.35, 0, door.x + door.w / 2 + 0.35, 1.45];
+    const hitAny = (r, m = 0.04) => [...keep, doorZone].some((k) => rectHit(r, k)) || L.pieces.some((p) => !p.on && !p.flat && p.z0 < 1.6 && pieceRects(p).some((q) => rectHit(q, r, m)));
+    // the counter's stools (counter height, wood), the tables' low stools, the cushions
+    const stool = L.roll('chair', 'izakaya', { height: ['counter'], footrest: ['rungs'] }), sf = L.fp(stool), sD = sf.mx[1] - sf.mn[1];
+    const lowStool = L.roll('chair', 'izakaya', { height: ['low'] }), lf = L.fp(lowStool);
+    const zab = L.roll('lounge', 'washitsu', { kind: ['zabuton'] }), zf = L.fp(zab), zD = zf.mx[1] - zf.mn[1];
+    const narrow = W < 3.7, wt0 = L.roll('kitchen', null, { kind: ['worktable'], splash: ['splash'] }, { d: narrow ? 0.61 : 0.7, w: 1.2 }), kd = depthOf(L, wt0);
+    const aisle = narrow ? 0.7 : 0.85;
+    const ctRoll = (len) => L.roll('counter', 'ramen', { shape: ['straight'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: len, depth: 0.6 });
+    const cD = depthOf(L, ctRoll(2.0));
+    // (across from the cook's wall: the cook line's front, the counter's back and front, the stools' backs)
+    const uK = 0.02 + kd, uC0 = uK + aisle, uC1 = uC0 + cD, uS = uC1 + 0.12 + sD;
+    const lanterns = (pts) => {
+      const lp = L.roll('ceiling', 'izakaya', { kind: ['lantern'], finish: ['red', 'white'] }, { h: Math.min(0.9, H - 2.25) }), f = L.fp(lp);
+      if (H - f.mx[2] < 2.15) return;
+      for (const [x, y] of pts) L.put(lp, x, y, 0, H - f.mx[2], { role: 'lantern' });
+    };
+    // the zashiki: a platform W along by Dz deep, its middle at (cx, cy), turned a (its back to the
+    // wall), pit: horigotatsu; its tables in a row, screens between them, the step stone at its
+    // local stepX, the getabako against wall gw before its end at y gy; returns the platform
+    const zDepth = (pit) => (pit ? 0.8 + 0.7 + 2 * zD + 0.32 : 0.8 + 2 * zD + 0.27);
+    const zashiki = (Wp, Dz, cx, cy, a, edges, pit, stepAt) => {
+      const sp = L.roll('platform', 'zashiki', { pit: [pit ? 'horigotatsu' : 'none'], edges: [edges], stepstone: ['stone'] }, { W: Wp, D: Dz, pitW: 1.3, pitD: 1.3 });
+      const h = sp.h, NB = F.PLATFORM_NOSE, eL = edges === 'left' || edges === 'both', eR = edges === 'right' || edges === 'both';
+      const ux0 = -Wp / 2 + (eL ? NB : 0) + 0.05, ux1 = Wp / 2 - (eR ? NB : 0) - 0.05, U = ux1 - ux0;
+      const lat = L.roll('partition', 'izakaya', { kind: ['lattice'] }, { w: Math.min(1.8, Dz - 0.45), h: Math.min(1.8, H - h - 0.12) }), latOk = lat.h >= 1.6 && h + lat.h <= H - 0.08 && Dz - 0.45 >= 0.9;
+      // (tables for six or for four, whichever seats more; screens between them when two or more)
+      let best = null;
+      for (const tw of [1.8, 1.2]) for (const parts of latOk ? [true, false] : [false]) {
+        const ns = Math.floor((tw + 0.1) / 0.62), bay = (pit ? tw + 0.3 + 2 * 0.045 : Math.max(tw, ns * 0.62)) + 0.2, gap = parts ? 0.42 : 0.05, n = Math.floor((U + gap) / (bay + gap));
+        if (n < 1 || (parts && n < 2)) continue;
+        const seats = n * 2 * ns;
+        if (!best || seats > best.seats || (seats === best.seats && parts && !best.parts)) best = { tw, ns, bay, gap, n, seats, parts };
+      }
+      if (!best) return null;
+      const { tw, ns, bay, gap, n } = best, span = n * bay + (n - 1) * gap, b0 = (ux0 + ux1) / 2 - span / 2;
+      const tbl = pit ? L.roll('table', 'izakaya', { shape: ['rectangle'] }, { W: tw, D: 0.8 }) : L.roll('table', 'chabudai', { shape: ['rectangle'] }, { W: tw, D: 0.8 });
+      const tD = depthOf(L, tbl), pitD = tD + 0.7, pitW = tw + 0.3;
+      const yf = -Dz / 2, ty = pit ? yf + 0.15 + zD + 0.06 + pitD / 2 : yf + 0.15 + zD + 0.04 + tD / 2, off = pit ? pitD / 2 + 0.06 : tD / 2 + 0.04;
+      const bx = Array.from({ length: n }, (_, i) => b0 + bay / 2 + i * (bay + gap));
+      if (pit) sp.pits = bx.map((x) => [+(x - pitW / 2).toFixed(3), +(ty - pitD / 2).toFixed(3), +(x + pitW / 2).toFixed(3), +(ty + pitD / 2).toFixed(3)]);
+      sp.stepX = +Math.max(-Wp / 2 + 0.35, Math.min(Wp / 2 - 0.35, stepAt)).toFixed(3);
+      const P = L.put(sp, cx, cy, a, 0, { role: 'zashiki' }), at = (lx, ly) => toRoom([lx, ly], P.x, P.y, P.a);
+      bx.forEach((x, i) => {
+        const grp = 'zashiki' + i, t = putAt(tbl, ...at(x, ty), a, pit ? 0.012 : h, { role: pit ? 'horigotatsu table' : 'low table', on: P, group: grp });
+        putAt(L.roll('dressing', 'izakaya', null), ...at(x - 0.1, ty), a + R() * 0.6, t.z1, { role: 'caddy', on: t, group: grp });
+        for (let k = 0; k < ns; k++) {
+          const lx = x + (k - (ns - 1) / 2) * 0.62;
+          putAt(zab, ...at(lx, ty - off - zD / 2), a + Math.PI, h, { role: 'zabuton', on: P, group: grp });
+          putAt(zab, ...at(lx, ty + off + zD / 2), a, h, { role: 'zabuton', on: P, group: grp });
+        }
+        // the menu tags over each table on the wall behind
+        const tg = L.roll('menutags', 'izakaya', null, { w: Math.min(3.0, bay - 0.2) }), tf = L.fp(tg), tz = H - 0.12 - tf.mx[2];
+        if (tz > h + 1.5) putAt(tg, ...at(x, Dz / 2 - (tf.mx[1] - tf.mn[1]) / 2), a, tz, { role: 'menu tags' });
+      });
+      if (best.parts) for (let i = 0; i + 1 < n; i++) putAt(lat, ...at((bx[i] + bx[i + 1]) / 2, Dz / 2 - 0.03 - lat.w / 2), a + Math.PI / 2, h, { role: 'screen', on: P, group: 'zscreen' + i });
+      const st = toRoom([sp.stepX, yf - 0.6], P.x, P.y, P.a);
+      out.targets.push({ what: 'the zashiki step', p: st, r: 0.35 });
+      return P;
+    };
+    // the getabako against the far wall, its far end 5 cm before y gy (toward the front)
+    const getabako = (gy) => {
+      const gb = L.roll('lockers', 'genkan', { kind: ['getabako'] }), gf = L.fp(gb), gw = gf.mx[0] - gf.mn[0];
+      const p = L.put(gb, fw.at(gf.mx[1], 0.02), gy - 0.05 - gw / 2, fw.a, 0, { role: 'getabako' });
+      if (p.rect[1] < 1.5 || [...keep, doorZone].some((k) => rectHit(p.rect, k)) || L.pieces.some((q) => q !== p && !q.on && !q.flat && q.z0 < p.z1 && pieceRects(q).some((r) => rectHit(r, p.rect, 0.04)))) { L.pieces.pop(); return null; }
+      out.targets.push({ what: 'the getabako', p: before(p, 0.4), r: 0.35 });
+      return p;
+    };
+    // the doma's tables: sets of a table for four (two for a narrow strip) with its low stools either
+    // side, laid in columns in x0..x1, y0..y1 from the far wall's side, 0.85 m between columns and 0.8
+    // between sets, each where it is clear of what stands
+    const tables = (x0, y0, x1, y1) => {
+      if (x1 - x0 < 0.9 || y1 - y0 < 1.3) return 0;
+      const four = x1 - x0 >= 1.25, tb = four ? L.roll('table', 'izakaya', { shape: ['rectangle'] }, { W: 1.1, D: 0.76 }) : L.roll('table', 'izakaya', { shape: ['square'] }, { W: 0.7 });
+      const tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1], d = tD / 2 + lf.mx[1] - 0.06, sy = 2 * (d + lf.mx[1]);
+      const nx = Math.floor((x1 - x0 + 0.85) / (tW + 0.85));
+      let k = 0;
+      // (down each column from the front, a set wherever it is clear, the next 0.8 m past it)
+      for (let i = 0; i < nx; i++) for (let y = y0; y + sy <= y1 + 1e-6; ) {
+        const cx = right ? x0 + tW / 2 + i * (tW + 0.85) : x1 - tW / 2 - i * (tW + 0.85), cy = y + sy / 2;
+        const r = [cx - tW / 2, cy - sy / 2, cx + tW / 2, cy + sy / 2];
+        if (hitAny(r)) { y += 0.1; continue; }
+        y += sy + 0.8;
+        const grp = 'table' + k++;
+        const t = putAt(tb, cx, cy, 0, 0, { role: 'table', group: grp });
+        const xsS = four ? [-tW / 4, tW / 4] : [0];
+        for (const dx of xsS) for (const [dy, a] of [[-1, 0], [1, Math.PI]]) out.targets.push(...seatTargets(L.put(lowStool, cx + dx, cy + dy * d, a, 0, { role: 'stool', group: grp }), 'a stool'));
+        putAt(L.roll('dressing', 'izakaya', null), cx, cy, R() * Math.PI * 2, t.z1, { role: 'caddy', on: t, group: grp });
+      }
+      return k;
+    };
+    // the cook line down the cook's wall from y0 to y1 (the sake shelf at the front end, worktables
+    // with the grill and the rice cooker, the stockpot, the reach-in at the back), the counter and its
+    // stools from y0 to cy1 (the staff in round its back end); lanterns over the counter
+    const kitchen = (y0, y1, cy1, plat) => {
+      const want = [['liquor', 0.9], ['wtA', 0.9], ['pot', 0.55], ['wtB', 0.76], ['reach', 0.72], ['sink', 0.4]];
+      const drop = ['sink', 'pot', 'wtB', 'liquor', 'reach'];
+      let list = want.slice();
+      const sum = () => list.reduce((s, [, w]) => s + w + 0.03, 0);
+      for (const k of drop) if (sum() > y1 - y0) list = list.filter(([q]) => q !== k);
+      if (sum() > y1 - y0) return false;
+      // (what is left over widens the worktables, then the sake shelf)
+      let extra = y1 - y0 - sum();
+      const widths = Object.fromEntries(list);
+      for (const [k, cap] of [['wtA', 1.8], ['wtB', 1.8], ['liquor', 1.8], ['wtA', 2.4], ['wtB', 2.4]]) if (widths[k] != null) { const g = Math.min(extra, cap - widths[k]); if (g > 0) { widths[k] += g; extra -= g; } }
+      const mk = {
+        liquor: () => L.roll('liquor', 'izakaya', { kind: ['wall'] }, { w: widths.liquor, d: 0.32, h: Math.min(2.0, H - 0.3) }),
+        wtA: () => Object.assign({}, wt0, { w: +Math.min(2.44, widths.wtA).toFixed(3) }),
+        wtB: () => Object.assign({}, wt0, { w: +Math.min(2.44, widths.wtB).toFixed(3) }),
+        pot: () => L.roll('kitchen', 'noodle', { kind: ['stockpot'] }, { w: 0.55 }),
+        reach: () => L.roll('kitchen', 'diner', { kind: ['reachin'], doors: ['half', 'full'] }, { w: 0.72, d: Math.min(0.86, kd + 0.08) }),
+        sink: () => L.roll('kitchen', 'diner', { kind: ['handsink'] }, { w: 0.4 }),
+      };
+      let y = y0;
+      const put = {};
+      for (const [k] of list) {
+        const spec = mk[k](), f = L.fp(spec), w = f.mx[0] - f.mn[0];
+        if (y + w > y1 + 1e-6) continue;
+        put[k] = L.put(spec, sw.at(f.mx[1]), y + w / 2 - (toRoom([(f.mn[0] + f.mx[0]) / 2, 0], 0, 0, sw.a)[1]), sw.a, 0, { role: k === 'liquor' ? 'sake shelf' : 'cook line' });
+        y += w + 0.03;
+      }
+      if (!put.wtA) return false;
+      // on the worktables: the yakitori grill (under the hood), the rice cooker
+      const onTop = (wt, kind, at) => {
+        const e = L.roll('equipment', 'izakaya', { kind: [kind] }), ef = L.fp(e), ew = ef.mx[0] - ef.mn[0], wl = wt.rect[3] - wt.rect[1];
+        if (ew > wl - 0.1) return null;
+        const yy = at === 'mid' ? (wt.rect[1] + wt.rect[3]) / 2 : at === 'lo' ? wt.rect[1] + 0.06 + ew / 2 : wt.rect[3] - 0.06 - ew / 2;
+        return putAt(e, X(0.02 + kd / 2 + 0.02), yy, sw.a, wt.spec.h, { role: kind, on: wt });
+      };
+      // (one worktable: the grill at its front end, the cooker at its back end when there is room)
+      const grill = onTop(put.wtA, 'yakitori', put.wtB ? 'mid' : 'lo'), rc = L.roll('equipment', 'izakaya', { kind: ['rice-cooker'] }), rcW = L.fp(rc).mx[0] - L.fp(rc).mn[0];
+      if (put.wtB) onTop(put.wtB, 'rice-cooker', 'mid');
+      else if (!grill || put.wtA.rect[3] - Math.max(...[grill.rect[1], grill.rect[3]]) - 0.12 >= rcW) onTop(put.wtA, 'rice-cooker', 'hi');
+      if (grill && H >= 2.75) {
+        const hood = L.roll('equipment', 'izakaya', { kind: ['hood'] }, { w: Math.min(1.8, Math.max(1.2, put.wtA.rect[3] - put.wtA.rect[1])), d: 0.9 }), hf = L.fp(hood);
+        L.put(hood, sw.at(hf.mx[1], 0), (put.wtA.rect[1] + put.wtA.rect[3]) / 2, sw.a, 0, { role: 'hood' });
+      }
+      if (put.wtB) { const os = L.roll('kitchen', 'diner', { kind: ['overshelf'], shelves: ['single'] }, { w: Math.max(0.6, Math.min(2.4, put.wtB.rect[3] - put.wtB.rect[1] - 0.1)), d: 0.3 }), of = L.fp(os); if (of.mx[2] + 1.55 < H - 0.1) putAt(os, X(0.01 + (of.mx[1] - of.mn[1]) / 2), (put.wtB.rect[1] + put.wtB.rect[3]) / 2, sw.a, 1.55, { role: 'overshelf' }); }
+      out.targets.push({ what: 'the cook line', p: [X(uK + aisle / 2), (put.wtA.rect[1] + put.wtA.rect[3]) / 2], r: 0.3 });
+      // the counter: lengths of up to 3.6 m end to end, finished at its two ends
+      const len = cy1 - y0;
+      // (a counter of five stools or more beside a zashiki: the counter is what an izakaya is)
+      if (len < 1.2 || (plat && Math.floor((len - 0.18) / 0.62) < 5)) return false;
+      const nC = Math.ceil(len / 3.6 - 1e-9), cl = len / nC, segs = [];
+      for (let i = 0; i < nC; i++) {
+        // (its own +x end is the room's -y on the right wall, +y on the left)
+        const lowEnd = right ? 'rightEnd' : 'leftEnd', highEnd = right ? 'leftEnd' : 'rightEnd';
+        const sp = Object.assign({}, ctRoll(2.0), { length: +cl.toFixed(3) }, i > 0 ? { [lowEnd]: 'wall' } : {}, i < nC - 1 ? { [highEnd]: 'wall' } : {});
+        const f = L.fp(sp);
+        segs.push(L.put(sp, sw.at(f.mx[1], uC0), y0 + cl * (i + 0.5) + i * 0.002, sw.a, 0, { role: 'counter', group: 'counter' }));
+      }
+      out.staff = [[xs(0, uC1)[0], y0 - 0.3, xs(0, uC1)[1], y1]];
+      out.targets.push({ what: 'the staff aisle', p: [X(uK + aisle / 2), (y0 + cy1) / 2], r: 0.3 });
+      const ns = Math.floor((len - 0.2 + 0.02) / 0.62), sX = X(uC1 + 0.12 + sf.mx[1]), top = segs[0].z1;
+      for (let i = 0; i < ns; i++) {
+        const yy = y0 + (len - 0.62 * ns) / 2 + 0.62 * (i + 0.5);
+        out.targets.push(...seatTargets(L.put(stool, sX, yy, sw.a + Math.PI, 0, { role: 'counter stool', group: 'counter' }), 'a stool'));
+        // (a caddy between every other pair of stools, on one length of the counter, not over a joint)
+        const seg = segs.find((q) => yy + 0.31 - 0.18 >= q.rect[1] && yy + 0.31 + 0.18 <= q.rect[3]);
+        if (i % 2 === 0 && seg) putAt(L.roll('dressing', 'izakaya', { kind: ['caddy', 'chopsticks'] }), X(uC0 + cD * 0.62), yy + 0.31, sw.a + Math.PI, top, { role: 'caddy', on: seg });
+      }
+      const nL = Math.max(2, Math.round(len / 1.3));
+      lanterns(Array.from({ length: nL }, (_, i) => [X(uC0 + cD * 0.7), y0 + (len * (i + 0.5)) / nL]));
+      return true;
+    };
+    // where the cook's strip (u0..u1 off its wall) must stop: before the platform or kept floor there
+    const stopAt = (u0, u1, plat) => { const [a, b] = xs(u0, u1); let y = D; for (const k of [...keep, ...(plat ? [plat.rect] : [])]) if (k[0] < b - 0.01 && k[2] > a + 0.01 && k[3] > 1.5) y = Math.min(y, k[1]); return y; };
+    // (a room 4.5 m wide and 8.4 deep or more has its zashiki: room enough for it and a counter of five)
+    const zCapable = W >= 4.4 && D >= 8.4;
+    const [dx0, dx1] = xs(0, uS + 0.3), yk0 = rectHit([dx0, 0, dx1, 1.6], doorZone) ? 1.6 : 1.0;
+    if (scheme === 'end') {
+      // the narrowest: the cook line along the back wall, the counter across the room before it (the
+      // staff's way in at its end on the cook's side), stools facing the back; a drink ledge with
+      // stools down the far wall
+      if (W - uS >= 0.6 || W < 2.4 || D < 4) return { misfit: true };
+      const ky0 = D - 0.02 - kd, cy = ky0 - aisle, cx0 = right ? 0.05 : 0.75, cx1 = right ? W - 0.75 : W - 0.05;
+      const wtE = Object.assign({}, wt0, { w: +Math.min(2.44, W - 0.1 - 0.75).toFixed(3) }), wf = L.fp(wtE);
+      const wtP = L.put(wtE, right ? 0.05 + (wf.mx[0] - wf.mn[0]) / 2 : W - 0.05 - (wf.mx[0] - wf.mn[0]) / 2, D - 0.02 - wf.mx[1], 0, 0, { role: 'cook line' });
+      const gr = L.roll('equipment', 'izakaya', { kind: ['yakitori'] });
+      if (L.fp(gr).mx[0] - L.fp(gr).mn[0] < wtP.rect[2] - wtP.rect[0] - 0.1) putAt(gr, (wtP.rect[0] + wtP.rect[2]) / 2, (wtP.rect[1] + wtP.rect[3]) / 2 + 0.03, 0, wtE.h, { role: 'yakitori', on: wtP });
+      if (H >= 2.75) { const hood = L.roll('equipment', 'izakaya', { kind: ['hood'] }, { w: 1.2, d: 0.9 }), hf = L.fp(hood); L.put(hood, (wtP.rect[0] + wtP.rect[2]) / 2, D - hf.mx[1], 0, 0, { role: 'hood' }); }
+      out.targets.push({ what: 'the cook line', p: [(cx0 + cx1) / 2, ky0 - aisle / 2], r: 0.3 });
+      const ct = Object.assign(ctRoll(2.0), { length: +Math.max(1.2, Math.min(3.6, cx1 - cx0)).toFixed(3) }), cf = L.fp(ct);
+      const cp = L.put(ct, (cx0 + cx1) / 2, cy - cf.mx[1], 0, 0, { role: 'counter', group: 'counter' });
+      out.staff = [[cp.rect[0], cp.rect[1], cp.rect[2], D]];
+      const ns = Math.floor((cp.rect[2] - cp.rect[0] - 0.2 + 0.02) / 0.62), sy = cp.rect[1] - 0.12 - sf.mx[1];
+      for (let i = 0; i < ns; i++) out.targets.push(...seatTargets(L.put(stool, (cp.rect[0] + cp.rect[2]) / 2 + (i - (ns - 1) / 2) * 0.62, sy, Math.PI, 0, { role: 'counter stool', group: 'counter' }), 'a stool'));
+      lanterns([[(cp.rect[0] + cp.rect[2]) / 2 - 0.5, (cp.rect[1] + cp.rect[3]) / 2], [(cp.rect[0] + cp.rect[2]) / 2 + 0.5, (cp.rect[1] + cp.rect[3]) / 2]]);
+      // the drink ledge down the far wall, bar stools before it facing the wall
+      const lg0 = L.roll('fixture', 'bar', null), lD = depthOf(L, lg0), bst = L.roll('chair', 'izakaya', { height: ['bar'], footrest: ['rungs'] });
+      const ly0 = Math.max(1.6, yk0), ly1 = sy - sf.mx[1] - 0.75;
+      if (ly1 - ly0 >= 1.2) {
+        const lg = L.roll('fixture', 'bar', null, { w: Math.min(3.6, ly1 - ly0) }), lfp = L.fp(lg), lw = lfp.mx[0] - lfp.mn[0], yc = (ly0 + ly1) / 2;
+        L.put(Object.assign(lg, { colors: lg0.colors }), fw.at(lfp.mx[1], 0.02), yc, fw.a, 0, { role: 'drink rail', group: 'ledge' });
+        const nl = Math.floor((lw - 0.1) / 0.6);
+        for (let j = 0; j < nl; j++) out.targets.push(...seatTargets(L.put(bst, fw.wx + fw.inX * (0.02 + lD + 0.12 + L.fp(bst).mx[1]), yc - lw / 2 + 0.05 + (lw - 0.1) * (j + 0.5) / nl, fw.a + Math.PI, 0, { role: 'stool', group: 'ledge' }), 'a stool'));
+      }
+    } else {
+      if (W - uS < 0.6) return { misfit: true };
+      let plat = null, pf = D;
+      if (scheme === 'back') {
+        // the zashiki across the back, clear of the kept corners; the doma 0.9 m deep before it
+        if (W < 3.9 || D < 6.4) return { misfit: true };
+        const pit = R() < 0.4 && D >= 9.2, Dz = zDepth(pit);
+        let px0 = 0, px1 = W;
+        for (const k of keep) if (k[3] > D - Dz - 0.05) { if ((k[0] + k[2]) / 2 < W / 2) px0 = Math.max(px0, k[2] + 0.02); else px1 = Math.min(px1, k[0] - 0.02); }
+        // (a platform 12 m long at most: a wider room's against the far wall)
+        if (px1 - px0 > 12.02) { if (fw.wx === 0) px1 = px0 + 12.02; else px0 = px1 - 12.02; }
+        const fl = px0 > 0.02, fr = px1 < W - 0.02, Wp = px1 - px0 - (fl ? 0 : 0.01) - (fr ? 0 : 0.01);
+        // (the counter before it five stools long or more: else no zashiki)
+        const cyEnd = Math.min(D - 0.01 - Dz - 0.34, stopAt(uC0, uS, null)) - 0.9;
+        if (Wp >= 1.9 && Math.floor((cyEnd - yk0 - 0.18) / 0.62) >= 5) {
+          const cx = (px0 + (fl ? 0 : 0.01) + px1 - (fr ? 0 : 0.01)) / 2;
+          // (the step where the doma's aisle past the stools meets the platform)
+          plat = zashiki(Wp, Dz, cx, D - 0.01 - Dz / 2, 0, fl && fr ? 'both' : fl ? 'left' : fr ? 'right' : 'front', pit, X(uS + 0.45) - cx);
+          if (plat) pf = plat.rect[1] + 0.34;
+        }
+        // (without one it is the 'counter' scheme)
+        if (!plat) return { misfit: true };
+      } else if (scheme === 'side') {
+        // the zashiki down the far wall, its private rooms in a row, the doma between it and the stools
+        const Dz = zDepth(false);
+        if (W - uS - 1.0 < Dz || D < 6.5) return { misfit: true };
+        const z0 = Math.max(2.4, yk0 + 1.2);
+        let z1 = D;
+        for (const k of keep) { const [a, b] = xs(W - Dz - 0.05, W); if (k[0] < b && k[2] > a) z1 = Math.min(z1, k[1] - 0.02); }
+        z1 = Math.min(z1, z0 + 12.01);
+        const Wp = z1 - (z1 < D - 0.02 ? 0 : 0.01) - z0;
+        if (Wp < 3.0) return { misfit: true };
+        // (its local -x end is toward the front on the left wall, toward the back on the right)
+        const fwLeft = fw.wx === 0, free = z1 < D - 0.02 ? 'both' : fwLeft ? 'left' : 'right';
+        const frontLx = fwLeft ? -Wp / 2 + 0.5 : Wp / 2 - 0.5;
+        plat = zashiki(Wp, Dz, fw.at(Dz / 2, 0.01), z0 + Wp / 2, fw.a, free, false, frontLx);
+        if (!plat) return { misfit: true };
+        getabako(z0);
+      } else if (scheme === 'counter') {
+        if (zCapable) return { misfit: true };
+      } else return { misfit: true };
+      const yk1 = Math.min(stopAt(0, uK, plat) - 0.03, D - 0.05), cy1 = Math.min(yk1 - 0.85, stopAt(uC0, uS, plat) - 0.9);
+      if (!kitchen(yk0, yk1, cy1, plat)) return { misfit: true };
+      if (scheme === 'back' && plat) getabako(pf - 0.34);
+      // the doma's tables on the far side of the stools' aisle, to the doma before the zashiki
+      const [tx0, tx1] = xs(uS + 0.85, W - 0.05), ty1 = plat ? plat.rect[1] - 0.7 : D - 0.3;
+      // (beside a zashiki down the far wall: 0.9 m clear before its edge and its step stone)
+      if (scheme === 'side') tables(fw.wx === 0 ? Math.max(tx0, plat.rect[2] + 0.9) : tx0, 1.0, fw.wx === 0 ? tx1 : Math.min(tx1, plat.rect[0] - 0.9), D - 0.3);
+      else tables(tx0, 1.0, tx1, ty1);
+    }
+    out.doors = room.hasBack ? [{ x: right ? W - 0.65 : 0.65, w: 0.9, wall: 'back', kind: 'cellar' }] : [];
+    if (room.hasBack) out.restroom = { x: right ? 0.6 : W - 0.6, side: right ? 'left' : 'right' };
+    // the bare walls: sake barrels, the sake shelf, the getabako, plants; then the menu board, frames
+    // and menu tags
+    out.fill = {
+      floor: [
+        { make: one(L, 'liquor', 'izakaya', { kind: ['komodaru'] }), role: 'sake barrels', max: 2 },
+        { make: (len) => (len >= 1.0 ? L.roll('liquor', 'izakaya', { kind: ['wall'] }, { w: Math.min(1.6, len - 0.05), d: 0.32, h: Math.min(2.0, H - 0.3) }) : null), role: 'sake shelf', max: 1 },
+        // (a getabako before a zashiki that has none yet)
+        ...(L.pieces.some((p) => p.role === 'zashiki') && !L.pieces.some((p) => p.role === 'getabako') ? [{ make: one(L, 'lockers', 'genkan', { kind: ['getabako'] }), role: 'getabako', max: 1 }] : []),
+        { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 2 },
+      ],
+      decor: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: (i) => (i % 3 !== 2 ? L.roll('menutags', 'izakaya', null, { w: 1.2 + 0.6 * R() }) : null) },
+    };
+    out.floor = L.roll('floor', 'ramen', { pattern: ['sealed-concrete', 'quarry'] });
+    out.wall = [0x4a3424, 0x3a2a1e, 0x5a3e2a, 0xd8c8a8, 0xe4d6b8][Math.floor(R() * 5)];
+    return out;
+  };
+
   // The dry cleaner: the counter across the front part of the room (the register on it), a way of a
   // metre round one end; behind it the garment conveyor along the back wall and a folding table. Its
   // back zone: the pressing room (the press, the spotting board, the boiler, racks) and one restroom.
@@ -1354,12 +1645,12 @@
   // accessible one's turning circle). Japan's is a toilet room a person's width (JP_WC), its door
   // narrower, no men's and women's pair; its sink the toilet tank's own.
   const REST_W = 1.7, REST_D = 2.2, JP_WC = { w: 1.05, d: 1.45, door: 0.7, jp: true };
-  const isJP = (r) => r.region === 'jp' || (!r.region && r.recipe === 'konbini');
+  const isJP = (r) => r.region === 'jp' || r.recipe === 'izakaya' || (!r.region && r.recipe === 'konbini');
   const restSize = (r) => (isJP(r) ? JP_WC : { w: REST_W, d: REST_D, door: 0.85, jp: false });
   const restEnd = (y0, D, d = REST_D) => (D - y0 - d - WALL_T >= 0.4 ? +(y0 + d).toFixed(3) : D);
-  const BACK_MIN = { diner: 7, cafe: 5, konbini: 6, bank: 6, bar: 6, cleaners: 5 }, WALL_T = 0.12;
+  const BACK_MIN = { diner: 7, cafe: 5, konbini: 6, bank: 6, bar: 6, cleaners: 5, izakaya: 6.5 }, WALL_T = 0.12;
   I.WALL_T = WALL_T;
-  const BACK_SHARE = { bar: 0.2, cafe: 0.25, diner: 0.33 };
+  const BACK_SHARE = { bar: 0.2, cafe: 0.25, diner: 0.33, izakaya: 0.15 };
   const backZone = (r) => {
     const min = BACK_MIN[r.recipe];
     if (!min || r.back === false || r.W < 5.5) return null;
@@ -1561,9 +1852,10 @@
   // of bottles and crates on one side, cases of stock, the keg hand truck and the mop sink on the other;
   // sealed concrete
   BACK.cellar = (L, Z, c) => {
-    const st = 'bar', len = Z[2] - Z[0], dep = Z[3] - Z[1], t = [];
+    const st = 'bar', len = Z[2] - Z[0], dep = Z[3] - Z[1], t = [], iz = c.style === 'izakaya';
     const kegs = L.roll('cellar', st, { kind: ['kegs'], layout: ['tapped'] }, { w: Math.min(1.7, Math.max(0.9, len - 2.0)) });
-    const backSpecs = [kegs, L.roll('cellar', st, { kind: ['co2'] }), L.roll('cellar', st, { kind: ['kegs'], layout: ['stack'] }, { w: 0.9 })];
+    // (an izakaya's store room: its kegs, the CO2, the kegbox of bottles)
+    const backSpecs = iz ? [kegs, L.roll('cellar', 'izakaya', { kind: ['co2'] }), L.roll('cellar', 'izakaya', { kind: ['kegbox'] })] : [kegs, L.roll('cellar', st, { kind: ['co2'] }), L.roll('cellar', st, { kind: ['kegs'], layout: ['stack'] }, { w: 0.9 })];
     const line = runAlong(L, Z, 's', 0.05, len - 0.05, backSpecs, c.avoidS, { space: 0.05 });
     // (what the back wall had no room for, stairs down along it: down the cold side first)
     const left = backSpecs.filter((sp) => !line.some((p) => p.spec === sp));
@@ -1932,13 +2224,13 @@
   // wide there (0.9 under). What does not fit goes in turn: the second restroom, then the closet.
   // null when even one restroom and the leg leave the trade's room under 3 m, a konbini's under 5.2
   // (the old layout then).
-  const CLOSET_W = 1.4, LEG_W = 1.1, OCC = { bar: 0.9, diner: 1.4, cafe: 1.4 };
+  const CLOSET_W = 1.4, LEG_W = 1.1, OCC = { bar: 0.9, diner: 1.4, cafe: 1.4, izakaya: 1.0 };
   // (the trade's room at least this wide: a konbini keeps the 5.2 m its walk-in needs, the closet
   // going first and its mop sink to the stock room)
   const MAIN_MIN = { konbini: 5.2 };
   const hallRooms = (L, r, bz, extra, R, o = {}) => {
     const { W, D } = r, y0 = bz.y0, rs = extra.restroom, main = (extra.doors || [])[0], T = WALL_T;
-    const mainKind = r.recipe === 'bar' && r.food ? 'kitchen' : { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', bar: 'cellar', cleaners: 'pressing' }[r.recipe];
+    const mainKind = r.recipe === 'bar' && r.food ? 'kitchen' : { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', bar: 'cellar', cleaners: 'pressing', izakaya: 'cellar' }[r.recipe];
     const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     const clampX = (x, Z, h) => Math.max(Z[0] + h + 0.08, Math.min(Z[2] - h - 0.08, x));
     const sz = restSize(r), left = rs.side === 'left', load = (W * bz.Df) / (OCC[r.recipe] || 5.6);
@@ -2071,7 +2363,7 @@
   const oldBackRooms = (L, r, bz, extra, R) => {
     const { W, D, H } = r, y0 = bz.y0, rs = extra.restroom, main = (extra.doors || [])[0];
     if (!rs || !main) return null;
-    const mainKind = { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', bar: 'cellar', cleaners: 'pressing' }[r.recipe];
+    const mainKind = { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', bar: 'cellar', cleaners: 'pressing', izakaya: 'cellar' }[r.recipe];
     const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     const clampX = (x, Z, h) => Math.max(Z[0] + h + 0.08, Math.min(Z[2] - h - 0.08, x));
     const zone = (Z, door, back) => ({ avoidN: [[door.x - Z[0] - door.w / 2 - 0.1, door.x - Z[0] + door.w / 2 + 0.1]], avoidS: back ? [[back.x - Z[0] - back.w / 2 - 0.15, back.x - Z[0] + back.w / 2 + 0.15]] : [], innerX: door.x, backX: back ? back.x : Z[0], R, H, coldWall: rs.side === 'left' ? 'e' : 'w', style: r.recipe, coolers: extra.coolers, jp: isJP(r) });
@@ -2218,6 +2510,7 @@
     konbini: { leaves: 2, open: 'slide', sill: 0.3, side: false },
     bank: { leaves: 2, open: 'swing', sill: 0.9, side: false },
     bar: { leaves: 1, open: 'swing', sill: 0.9, side: false },
+    izakaya: { leaves: 1, open: 'slide', sill: 0.9, side: false },
     cleaners: { leaves: 1, open: 'swing', sill: 0.5, side: false },
     laundromat: { leaves: 'either', open: 'swing', sill: 0.5, side: false },
     shop: { leaves: 1, open: 'swing', sill: 0.5, side: false },
@@ -2290,7 +2583,7 @@
     const rr = F.rng(((plan.room.seed | 0) * 31 + 17) >>> 0);
     const lookKinds = (fid) => ((F.families[fid].styles || {})[look] || {}).kind || [];
     fill.floor = (fill.floor || []).map((c) => (c.role === 'plant' ? Object.assign({}, c, { make: () => L.roll('plant', look, { mount: ['floor'] }) }) : c));
-    const EXTRA = { coatrack: ['bar', 'cafe', 'diner', 'bank'], woodstove: ['bar', 'cafe', 'diner'], kerosene: ['bar', 'cafe', 'diner', 'cleaners', 'laundromat', 'konbini'], barrel: ['bar', 'cafe'], crates: ['bar', 'cafe'], icechest: ['bar', 'diner'], gumball: ['diner', 'laundromat', 'konbini'], watercooler: ['bank', 'laundromat', 'cleaners'], floorfan: ['bar', 'cafe', 'diner', 'cleaners', 'laundromat'], tanuki: ['bar', 'diner', 'cafe'], easel: ['cafe', 'bar', 'bank'], highchair: ['diner', 'cafe'], trashcan: ['cafe', 'diner', 'laundromat', 'konbini'] };
+    const EXTRA = { coatrack: ['bar', 'cafe', 'diner', 'bank'], woodstove: ['bar', 'cafe', 'diner'], kerosene: ['bar', 'cafe', 'diner', 'cleaners', 'laundromat', 'konbini', 'izakaya'], barrel: ['bar', 'cafe'], crates: ['bar', 'cafe', 'izakaya'], icechest: ['bar', 'diner'], gumball: ['diner', 'laundromat', 'konbini'], watercooler: ['bank', 'laundromat', 'cleaners'], floorfan: ['bar', 'izakaya', 'cafe', 'diner', 'cleaners', 'laundromat'], tanuki: ['bar', 'diner', 'cafe', 'izakaya'], easel: ['cafe', 'bar', 'bank'], highchair: ['diner', 'cafe'], trashcan: ['cafe', 'diner', 'laundromat', 'konbini'] };
     const extra = lookKinds('floorkit').filter((k) => EXTRA[k] && EXTRA[k].includes(recipe));
     for (let i = extra.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [extra[i], extra[j]] = [extra[j], extra[i]]; }
     for (const k of extra.slice(0, 3)) fill.floor.push({ make: one(L, 'floorkit', look, { kind: [k] }), role: k, max: 1, aisle: 0.8 });
@@ -2394,7 +2687,8 @@
       for (let i = 0; i < n; i++) {
         // (every other piece from the look's wall kit: a mirror, a shelf, snowshoes, a ristra, a kamidana)
         const kit = wk.length && (i + nDecor++) % 2 === 1;
-        const spec = kit ? L.roll('wallkit', look, { kind: wk }) : L.roll('walldecor', fill.decor.style || null, fill.decor.fix || { kind: ['frame', 'clock'] }), f = L.fp(spec), wd = f.mx[0] - f.mn[0];
+        const own = !kit && fill.decor.make ? fill.decor.make(i + nDecor) : null;
+        const spec = own || (kit ? L.roll('wallkit', look, { kind: wk }) : L.roll('walldecor', fill.decor.style || null, fill.decor.fix || { kind: ['frame', 'clock'] })), f = L.fp(spec), wd = f.mx[0] - f.mn[0];
         if (wd > run.len / n - 0.2) continue;
         // (its middle at 1.7 m; anything deeper than a frame, a mounted head or a TV, kept over the
         // walkers' heads: its underside at 1.55 m or more; under the ceiling's 20 cm; a kamidana and an
@@ -2444,6 +2738,8 @@
     const jp = JP_LOOKS.includes(look), has = (...l) => l.includes(look);
     switch (recipe) {
       case 'konbini': return { kind: 'batten', forms: ['wrap'], step: 2.2 };
+      // (an izakaya's room lit by its ceiling, the red and white chochin the recipe's own, over the counter)
+      case 'izakaya': return has('okinawa') ? { kind: 'lantern', forms: ['ryukyu'], step: 2.8 } : has('jp-old', 'jp-snow', 'onsen') ? { kind: 'pendant', forms: ['paper'], step: 2.6 } : { kind: 'downlight', step: 2.2 };
       case 'bank': return has('colonial', 'vintage', 'gulf', 'lodge', 'southwest', 'vegas', 'socal', 'tropical', 'nautical') ? { kind: 'downlight', step: 2.0, feature: has('lodge') ? ['chandelier', ['antler']] : has('southwest') ? ['chandelier', ['wagon']] : has('colonial', 'vintage', 'gulf', 'vegas') ? ['chandelier', ['arms']] : null } : { kind: 'troffer', step: 2.4 };
       case 'diner': return has('gulf', 'tropical', 'southwest', 'farm') ? { kind: 'fan', step: 3.0 } : jp || has('suburban') ? { kind: 'troffer', step: 2.4 } : { kind: 'downlight', step: 2.0 };
       case 'cafe': return has('urban', 'socal', 'vegas', 'jp-urban') ? { kind: 'track', step: 2.6 } : has('jp-old', 'jp-snow', 'onsen') ? { kind: 'pendant', forms: ['paper'], step: 2.2 } : has('okinawa', 'tropical') ? { kind: 'fan', forms: ['cane', 'wood'], step: 3.0 } : { kind: 'pendant', step: 2.2 };
@@ -2540,9 +2836,9 @@
   // ---- layout schemes --------------------------------------------------------------------------
   // A trade's front-room schemes (the recipe reads room.scheme; one that does not fit the room
   // returns { misfit: true }); the first is the recipe's own, always tried.
-  I.SCHEMES = { bar: ['side', 'back', 'L', 'island'], cafe: ['counter', 'window', 'side'] };
+  I.SCHEMES = { bar: ['side', 'back', 'L', 'island'], cafe: ['counter', 'window', 'side'], izakaya: ['back', 'side', 'counter', 'end'] };
   // the small venues that keep a restroom in a back corner when there is no back zone for one
-  const WC_TRADES = ['bar', 'diner', 'cafe'], WC_W = 1.6, WC_D = 1.9;
+  const WC_TRADES = ['bar', 'diner', 'cafe', 'izakaya'], WC_W = 1.6, WC_D = 1.9;
   // (a cafe keeps a restroom about half the time: many have none. In Japan a small place has none
   // about half the time: its customers off to the station's or the konbini's. A big one always does)
   const wantsWC = (r) => !WC_TRADES.includes(r.recipe) || r.W * r.D >= 60 || (isJP(r) ? F.rng((r.seed | 0) + 17)() < 0.45 : r.recipe !== 'cafe' || F.rng((r.seed | 0) + 17)() < 0.5);
@@ -2621,6 +2917,12 @@
   };
   // what a finished room of a trade must have: a bar something to play, a big one its booths
   const MUST = {
+    // (an izakaya: its counter facing the cook line; a zashiki when the room is wide and deep enough)
+    izakaya: (plan) => {
+      const roles = plan.pieces.filter((p) => !p.zone).map((p) => p.role || '');
+      if (!roles.includes('counter') || !roles.includes('cook line') || !roles.includes('counter stool')) return false;
+      return !(plan.room.W >= 4.5 && plan.rooms[0].rect[3] >= 8.4) || roles.includes('zashiki');
+    },
     bar: (plan) => {
       const roles = plan.pieces.filter((p) => !p.zone).map((p) => p.role || ''), area = plan.room.W * plan.rooms[0].rect[3];
       // (the bar itself, the liquor on the back bar behind it or, an island's, in its middle)
@@ -2633,7 +2935,7 @@
   // a candidate's score: seats laid out, less each piece the restroom cost (more for a working one:
   // the bar, a counter), a restroom welcome, a long bare wall a little against it; a candidate with
   // problems is out (-1000 and worse)
-  const KEY_ROLES = /^(bar|back bar|counter|back line|register|espresso|pastry case|pool table|work counter)$/;
+  const KEY_ROLES = /^(bar|back bar|counter|back line|register|espresso|pastry case|pool table|work counter|cook line|zashiki)$/;
   const tryLayout = (r, front, c) => {
     const L = Layout(r), lay = layOut(L, r, front, c, F.rng((r.seed | 0) + 7));
     if (!lay) return -2000;
@@ -2650,6 +2952,8 @@
     let score = seats - 0.6 * lost.length + (wc ? 8 : 0) - 0.15 * bare;
     // (a bar seated like a bar: a seat for every 3.2 sq m of its floor, 4.5 in a small one, less a
     // pool table's 25; and a stretch of wall left for the jukebox or a game)
+    // (an izakaya's zashiki seats weigh more: its parties' and its banquets' tables)
+    if (r.recipe === 'izakaya') { const z = L.pieces.find((p) => p.role === 'zashiki'); if (z) score += 0.3 * L.pieces.filter((p) => p.on === z).reduce((n, p) => n + p.seats.length, 0); }
     if (r.recipe === 'bar') {
       const area = r.W * front.D - (wc ? (wcSize(r).w + WALL_T) * (wcSize(r).d + WALL_T) : 0), pool = L.pieces.some((p) => p.role === 'pool table') ? 25 : 0;
       if (seats < (area - pool) / (area < 50 ? 4.5 : 3.2)) score -= 6;
@@ -2666,6 +2970,8 @@
     // (a bar that serves food, INTERIORS_GUIDE.md 2: a pub, a bar and grill; most bigger US bars, never
     // a small one; Japan's izakaya are a trade of their own)
     // (its style chosen first: a sports bar has a kitchen, a dive none)
+    // (an izakaya is Japan's)
+    if (r.recipe === 'izakaya') r.region = 'jp';
     if (r.recipe === 'bar' && !r.barStyle) r.barStyle = pick(['tavern', 'pub', 'dive', 'sports'], F.rng((r.seed | 0) + 29));
     if (r.recipe === 'bar' && r.food === undefined) r.food = !isJP(r) && r.barStyle !== 'dive' && (r.barStyle === 'sports' ? r.W * r.D >= 50 : r.W * r.D >= 70 && F.rng((r.seed | 0) + 23)() < 0.6);
     // the front door: the trade's kind (a pair of glass doors, one, or automatic sliders), its width
@@ -2710,10 +3016,11 @@
     }
     const L = Layout(r);
     const lay = layOut(L, r, front, pc, R);
-    // (nothing fits: the trade's own scheme, which always does, with no restroom in a corner)
+    // (nothing fits: the trade's own scheme, which always does, with no restroom in a corner; an
+    // izakaya's each fit only some widths: the best of all of them)
     if (!lay) {
       if (room._fallback) throw new Error(`interiors: no layout for a ${r.recipe} ${r.W} x ${r.D}`);
-      return I.plan(Object.assign({}, room, { schemes: [(I.SCHEMES[r.recipe] || [null])[0]], wc: false, _fallback: true }));
+      return I.plan(Object.assign({}, room, { schemes: r.recipe === 'izakaya' ? I.SCHEMES.izakaya.slice() : [(I.SCHEMES[r.recipe] || [null])[0]], wc: false, _fallback: true }));
     }
     const extra = lay.extra, wc = lay.wc;
     const back = bz ? (extra.vault ? bankBack : backRooms)(L, r, bz, extra, R) : null;
@@ -2985,6 +3292,7 @@
     konbini: { gain: 1.25, bounce: 0.2, wall: 0.1, spill: 1, up: 1, tint: [0xeef4ff, 0.85] }, cafe: { gain: 1.1, bounce: 0.12, wall: 0.4, spill: 0.7, up: 0.7 },
     bank: { gain: 1.1, bounce: 0.25, wall: 0.1, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf2f6ff, 0.6] },
     cleaners: { gain: 1.15, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f6fa, 0.4] },
+    izakaya: { gain: 0.95, bounce: 0.1, wall: 1.2, spill: 0.6, up: 0.5, tint: [0xffe2b8, 0.3] },
   };
   const tinted = (c, t) => {
     if (!t) return c;
@@ -3186,7 +3494,7 @@
 
   // ---- a building's ground floor as a room -----------------------------------------------------
   // The trades with a recipe, by the room number the window shader paints (view3d.js roomUse).
-  I.RECIPE_BY_USE = { 11: 'diner', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners' };
+  I.RECIPE_BY_USE = { 11: 'diner', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya' };
   // I.fromBuilding(b, wins, fh): the room spec (for I.plan) of building b's ground floor, entered by
   // its front door, from the windows its facade drew (view3d's, each {x, y, z, w, h, nx, ny, use});
   // and where it sits: {room, frame: {o, u, n, z}, cuts, carve, wins (the windows modelled)}, or
@@ -3251,7 +3559,7 @@
     // (a front wider than one room's 20 m: a unit of something bigger, not a building of its own)
     const whole = a1 - a0 - 2 * E <= 20;
     const W = +(x1 - x0).toFixed(3), D = +Math.min(18, depth - 2 * E).toFixed(3), H = +Math.max(2.8, Math.min(4.2, (fh || 3.6) - 0.3)).toFixed(3);
-    if (W < 4 || D < 4) return null;
+    if (W < (I.RECIPE_BY_USE[use] === 'izakaya' ? 2.6 : 4) || D < 4) return null;
     const o = [A[0] + u[0] * x0 + n[0] * E, A[1] + u[1] * x0 + n[1] * E];
     const rx = (p) => (p[0] - o[0]) * u[0] + (p[1] - o[1]) * u[1], ry = (p) => (p[0] - o[0]) * n[0] + (p[1] - o[1]) * n[1];
     // the windows: the ground floor's glass on the front and the two sides (the back's stay painted;
@@ -3278,6 +3586,7 @@
     // (and the pack's look: its lights and details, I.lookOf)
     let region = 'us', pack = null;
     try { const B = MB.buildings; if (B && B.biome && B.biomeAt) { const bio = B.biome(r.biome || B.biomeAt(door.x, door.y)); pack = bio && bio.id; if (B.leftHandPack && B.leftHandPack(bio)) region = 'jp'; } } catch (e) { void e; }
+    if (recipe === 'izakaya') region = 'jp';
     const room = { recipe, region, look: I.lookOf(pack, region), seed: hash(String(b.id).split('').reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7)) % 100000, W, D, H,
       freestanding: whole && I.freestanding(b),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,

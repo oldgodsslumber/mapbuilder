@@ -71,6 +71,32 @@ Do it in one pass, not parallel agents: it is all one file.
     in a tight room); stairs along the back wall end the side runs at that end 0.25 m short of them
     (`c.backDeep`, endOf); a cellar's kegs / CO2 that miss the back wall go down the cold side.
 
+- **Izakaya:** DONE (RECIPES.izakaya in js/interiors.js, room use 20; family `platform` in
+  js/furnish-platform.js; tests/izakaya.mjs).
+  - Always Japan's (region jp, the toilet room). The open kitchen down the side wall away from the
+    door: the sake shelf, worktables with the yakitori grill and the rice cooker (the hood over the
+    grill when the ceiling is 2.75 m or more), the stockpot, the reach-in, the hand sink; the counter
+    (`counter` ramen, lengths of 3.6 m at most) across a 0.85 m staff aisle (0.7 under 3.7 m wide),
+    its stools 0.62 m apart, red and white chochin over it.
+  - Schemes: `back` (the zashiki across the back), `side` (down the far wall; rarely picked, it seats
+    fewer), `counter` (no zashiki), `end` (a yokocho's: the cook line along the back wall, the counter
+    across the room, a drink ledge down the far wall). A front room 4.5 x 8.4 m or more always has its
+    zashiki (MUST); a zashiki needs a counter of five stools before it. Its seats count 1.3 in the
+    scheme score.
+  - The zashiki (`platform` zashiki, h 0.30-0.45, 12 m long at most): kamachi nosing on its free
+    edges, the step stone where the doma's aisle meets it, the getabako before it; chabudai tables
+    (or a horigotatsu table in its pit, 45% when the room is 9.2 m deep) with zabuton either side,
+    lattice screens between the tables (private rooms) when two or more fit and the ceiling allows,
+    menu tags over each table. Pieces on it are `on` it at z = its height.
+  - The doma's tables: four-tops (two-tops on a strip under 1.25 m) and low stools, packed down
+    columns from the far wall, 0.85 m between columns and 0.8 between sets.
+  - Back zone (6.5 m deep fronts and up, 15%): the cellar (an izakaya's: kegs, CO2, the kegbox), the
+    toilet room. Floor sealed concrete or quarry tile; dark timber or plaster walls; menu tags and
+    menu boards on bare walls (`fill.decor.make`); the ceiling's downlights (paper pendants in the
+    old-town looks, ryukyu lanterns in Okinawa).
+  - Review: `room-sheet.mjs izakaya --W 5 --D 10 --views straight,oblique,raking,zashiki,close`.
+  - Not yet: the side scheme's doma could pack more tables; tiny rooms (4 x 4-5) seat only 2-3.
+
 ## Checks
 
 - tests: interiors-check, room-schemes, room-fill, room-lights; furniture-check only for families

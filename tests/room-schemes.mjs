@@ -29,10 +29,12 @@ const dims = (q) => [q.rect[2] - q.rect[0], q.rect[3] - q.rect[1]];
 
 // every scheme picked somewhere over the grid
 const SIZES = [[6, 6], [6, 7], [7, 8], [8, 11], [10, 12], [11, 14], [13, 17]];
+// (an izakaya's: a yokocho's 3 m, Tokyo's 5 x 10, wider shop rows)
+const SZ = (recipe) => (recipe === 'izakaya' ? [[3, 7.5], [3.5, 8], [4.5, 9], [5, 10], [6, 11], [8, 11], [10, 12]] : SIZES);
 const picked = {}, probs = [];
 for (const recipe of Object.keys(I.SCHEMES)) {
   picked[recipe] = {};
-  for (const [W, D] of SIZES) for (let seed = 1; seed <= 8; seed++) {
+  for (const [W, D] of SZ(recipe)) for (let seed = 1; seed <= 8; seed++) {
     const p = plan({ recipe, W, D, seed });
     picked[recipe][p.scheme] = (picked[recipe][p.scheme] || 0) + 1;
   }
@@ -41,7 +43,7 @@ if (verbose) console.log(JSON.stringify(picked));
 check('every layout scheme gets picked', Object.entries(I.SCHEMES).every(([r, ss]) => ss.every((s) => picked[r][s] > 0)), picked);
 
 // each scheme forced: no problems (a scheme that does not fit falls back to the trade's default)
-for (const [recipe, ss] of Object.entries(I.SCHEMES)) for (const scheme of ss) for (const [W, D] of SIZES) for (let seed = 1; seed <= 3; seed++) {
+for (const [recipe, ss] of Object.entries(I.SCHEMES)) for (const scheme of ss) for (const [W, D] of SZ(recipe)) for (let seed = 1; seed <= 3; seed++) {
   let p;
   try { p = plan({ recipe, W, D, seed, schemes: [scheme] }); } catch (e) { probs.push([recipe, scheme, W, D, seed, 'THROW ' + e.message]); continue; }
   const pr = I.problems(p).filter((t) => !/exit sign/.test(t));

@@ -9,7 +9,7 @@ const { page, check } = t;
 await page.goto(URL_ + 'furniture.html', { waitUntil: 'load' });
 await page.waitForFunction(() => window.MB && MB.interiors && MB.interiors.plan && MB.interiors.LOOKS, { timeout: 60000 });
 // (a small property of each trade too, under a low 2.8 m ceiling)
-const SIZES = { diner: [[6, 7], [8, 9], [12, 16]], cafe: [[5, 6], [7, 9], [11, 15]], konbini: [[5, 6], [9, 11], [13, 16]], bank: [[6, 7], [8, 10], [14, 18]], bar: [[6, 6], [8, 11], [13, 17]], cleaners: [[4.5, 6], [6, 8], [10, 13]], laundromat: [[5, 7], [7, 10], [11, 15]] };
+const SIZES = { diner: [[6, 7], [8, 9], [12, 16]], cafe: [[5, 6], [7, 9], [11, 15]], konbini: [[5, 6], [9, 11], [13, 16]], bank: [[6, 7], [8, 10], [14, 18]], bar: [[6, 6], [8, 11], [13, 17]], cleaners: [[4.5, 6], [6, 8], [10, 13]], laundromat: [[5, 7], [7, 10], [11, 15]], izakaya: [[3.5, 8], [5, 10], [8, 11]] };
 const res = await page.evaluate((SIZES) => {
   const I = MB.interiors, out = [];
   for (const look of I.LOOKS) for (const [recipe, sizes] of Object.entries(SIZES)) for (const [W, D] of sizes) for (let seed = 1; seed <= 2; seed++) {
