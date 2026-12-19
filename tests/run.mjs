@@ -1,21 +1,91 @@
-// Runs every test (or the ones named: node run.mjs scooter people-base) one after another, then a summary.
-import { spawnSync } from 'node:child_process';
+// Runs every test (or the ones named: node run.mjs scooter people-base) several at a time, then a
+// summary.
+//   -j N         tests at once (default 6, or $MB_TEST_JOBS); -j 1 runs them one after another
+//   --cpu        draw in software (the old way); by default the browser draws on the real GPU
+//                (ANGLE over Direct3D 11), unless $MB_CHROME_ARGS says otherwise
+//   --changed [ref]  only the tests touched by what changed since ref (default origin/main),
+//                    committed or not; anything it can't place runs everything
+// Each test gets its own app server port (8600 and up: the agents' worktrees use 85xx, the old
+// default 8443 is left free for a test run by hand) and its own browser profile (boot(name)), so
+// runs at once don't meet. A test's output is printed whole when it ends. The slowest tests go
+// first (their times from the last run, out/test-times.json), so the run ends together.
+import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { here } from './harness.mjs';
+import { here, OUT } from './harness.mjs';
 
-const all = fs.readdirSync(here).filter((f) => f.endsWith('.mjs') && !['harness.mjs', 'run.mjs', 'pack-review.mjs', 'rooms-sample.mjs', 'ext-light.mjs', 'ext-light-probe.mjs'].includes(f) && !f.startsWith('lib-')).sort(); // (lib-*.mjs: shared test code; pack-review.mjs, ext-light.mjs: review shots, ext-light-probe.mjs: light numbers, rooms-sample.mjs: a sample for mapbuilder-godot, run by hand)
-const want = process.argv.slice(2);
-const tests = want.length ? all.filter((f) => want.some((w) => f.startsWith(w))) : all;
-const rows = [];
-for (const f of tests) {
-  console.log(`\n=== ${f}`);
-  const t0 = Date.now();
-  const r = spawnSync(process.execPath, [path.join(here, f)], { cwd: here, stdio: 'inherit' });
-  rows.push([f, r.status === 0, ((Date.now() - t0) / 1000).toFixed(0) + ' s']);
+const argv = process.argv.slice(2);
+const flag = (n) => argv.includes(n);
+const val = (n, d) => (argv.includes(n) && argv[argv.indexOf(n) + 1] && !argv[argv.indexOf(n) + 1].startsWith('-') ? argv[argv.indexOf(n) + 1] : d);
+const JOBS = Math.max(1, +val('-j', process.env.MB_TEST_JOBS || 6) || 6);
+const GPU = '--enable-gpu --ignore-gpu-blocklist --use-angle=d3d11';
+const chromeArgs = process.env.MB_CHROME_ARGS != null ? process.env.MB_CHROME_ARGS : flag('--cpu') ? '' : GPU;
+const skip = new Set(['-j', '--changed']);
+const names = argv.filter((a, i) => !a.startsWith('-') && !(i > 0 && skip.has(argv[i - 1])));
+
+// (lib-*.mjs: shared test code; *-local.mjs: one machine's own checks; pack-review.mjs,
+// ext-light.mjs: review shots, ext-light-probe.mjs: light numbers, perf-probe.mjs: frame times,
+// rooms-sample.mjs: a sample for mapbuilder-godot, run by hand)
+const HAND = ['harness.mjs', 'run.mjs', 'pack-review.mjs', 'rooms-sample.mjs', 'ext-light.mjs', 'ext-light-probe.mjs', 'perf-probe.mjs'];
+const all = fs.readdirSync(here).filter((f) => f.endsWith('.mjs') && !HAND.includes(f) && !f.startsWith('lib-') && !f.endsWith('-local.mjs')).sort();
+let tests = names.length ? all.filter((f) => names.some((w) => f.startsWith(w))) : all;
+
+// --changed: the files changed since ref, each to the tests it touches (a test file itself; an app
+// file by the groups below); a file no group knows, or one every test leans on, runs them all
+if (flag('--changed')) {
+  const ref = val('--changed', 'origin/main');
+  const sh = (c) => execSync(c, { cwd: path.resolve(here, '..'), encoding: 'utf8' }).split('\n').map((s) => s.trim()).filter(Boolean);
+  const changed = [...new Set([...sh(`git diff --name-only ${ref}`), ...sh('git ls-files --others --exclude-standard')])];
+  const GROUPS = [
+    [/^js\/(interiors|interiors-live|furnish[\w-]*)\.js$|^furniture\.html$/, /^(interior|room|furniture|izakaya|sports-bar|venues|trade-rooms|freestanding|back-hall|us-interiors|jp-interiors|jp-materials)/],
+    [/^js\/(closeup|close-city|close-props|openings)\.js$/, /^(close|idle-draw|.*-detail|nyc-|boston-detail|chicago-detail|rj-close|tokyo-gfx|us-props|determinism)/],
+    [/^js\/(person[\w-]*|walk|people[\w-]*)\.js$|^assets\/people\//, /^(people|person|walk|scooter|interior-walk)/],
+    [/\.md$|^tools\//, null], // (notes and tools: no test)
+  ];
+  const pick = new Set();
+  let everything = false;
+  for (const f of changed) {
+    if (f.startsWith('tests/')) { const b = path.basename(f); if (all.includes(b)) pick.add(b); else if (/^tests\/(harness|run|lib-)/.test(f)) everything = true; continue; }
+    const g = GROUPS.find(([re]) => re.test(f));
+    if (!g) { everything = true; break; }
+    if (g[1]) for (const t of all) if (g[1].test(t)) pick.add(t);
+  }
+  tests = everything ? tests : tests.filter((t) => pick.has(t));
+  console.log(`changed since ${ref}: ${changed.length} files -> ${everything ? 'every test' : tests.length + ' tests'}`);
 }
+
+const timesFile = path.join(OUT, 'test-times.json');
+let times = {};
+try { times = JSON.parse(fs.readFileSync(timesFile, 'utf8')); } catch (e) { /* first run */ }
+const queue = tests.slice().sort((a, b) => (times[b] || 60) - (times[a] || 60));
+console.log(`${tests.length} tests, ${JOBS} at a time, ${chromeArgs ? 'GPU' : 'software'} drawing`);
+
+const rows = [];
+const T0 = Date.now();
+const runOne = (f, port) => new Promise((resolve) => {
+  const t0 = Date.now();
+  const env = { ...process.env, MB_TEST_PORT: String(port), MB_CHROME_ARGS: chromeArgs };
+  const p = spawn(process.execPath, [path.join(here, f)], { cwd: here, env });
+  let out = '';
+  p.stdout.on('data', (d) => (out += d));
+  p.stderr.on('data', (d) => (out += d));
+  p.on('close', (code) => {
+    const t = (Date.now() - t0) / 1000;
+    console.log(`\n=== ${f}  (${t.toFixed(0)} s, port ${port})\n${out.trimEnd()}`);
+    rows.push([f, code === 0, t]);
+    resolve();
+  });
+});
+await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, async (_, k) => {
+  for (let f = queue.shift(); f; f = queue.shift()) await runOne(f, 8600 + k);
+}));
+
+for (const [f, , t] of rows) times[f] = Math.round(t);
+fs.writeFileSync(timesFile, JSON.stringify(times, null, 1));
+rows.sort((a, b) => a[0].localeCompare(b[0]));
 console.log('\n=== Summary');
-for (const [f, ok, t] of rows) console.log(`${ok ? 'PASS' : 'FAIL'}  ${f.padEnd(28)} ${t}`);
+for (const [f, ok, t] of rows) console.log(`${ok ? 'PASS' : 'FAIL'}  ${f.padEnd(28)} ${t.toFixed(0)} s`);
 const bad = rows.filter((r) => !r[1]).length;
+console.log(`\nwall clock ${((Date.now() - T0) / 60000).toFixed(1)} min`);
 console.log(bad ? `\n${bad} of ${rows.length} FAILED` : `\nall ${rows.length} passed`);
 process.exit(bad ? 1 : 0);

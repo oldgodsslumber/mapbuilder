@@ -19,8 +19,11 @@ If Chrome is not in its usual place, set `CHROME` to its path. The server uses p
 ## Running
 
 ```
-node run.mjs                  # everything, then a summary (about 5 minutes)
+node run.mjs                  # everything, 6 at a time, then a summary
 node run.mjs scooter          # only files whose names start with "scooter"
+node run.mjs -j 8             # 8 at a time (-j 1: one after another)
+node run.mjs --changed        # only the tests touched by what changed since origin/main
+node run.mjs --cpu            # software drawing instead of the GPU
 node scooter-ride.mjs         # one test
 QUICK=1 node scooter-stance.mjs   # 3 riders instead of 6
 ```
