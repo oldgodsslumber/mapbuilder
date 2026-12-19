@@ -212,6 +212,9 @@ if (q.get('room')) {
         const st = at(sx + 0.5, ly + 0.5), eye = at(sx + 0.3, ly - 1.7);
         camera.position.set(eye[0], 1.7, -eye[1]); camera.lookAt(st[0], 0.25, -st[1]);
       }
+      // (a shop's walls, from under the ceiling over the gondolas: the front glass from the middle of the
+      // room; each side wall from across it)
+      if (v === 'front' || v === 'left' || v === 'right') { const Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; const zc = H - 0.25; if (v === 'front') { camera.position.set(W / 2, zc, -Df * 0.55); camera.lookAt(W / 2, 0.6, -0.1); } else { camera.position.set(v === 'left' ? W * 0.7 : W * 0.3, zc, -Df * 0.5); camera.lookAt(v === 'left' ? 0 : W, 0.7, -Df * 0.5); } }
       if (v === 'door') { camera.position.set(plan.doors[0].x, 1.6, 0.3); camera.lookAt(W / 2, 1.0, -D * 0.8); }
       if (v === 'overhead') { camera.position.set(W / 2, H + Math.max(W, D) * 0.9, -D * 0.15); camera.lookAt(W / 2, 0, -D * 0.55); }
       if (v === 'corner') {
