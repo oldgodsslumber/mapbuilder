@@ -979,6 +979,7 @@
         // (the terrain's own ground shader: its patches, and the grass blades close up)
         const fm = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...col([86 / 255, 98 / 255, 54 / 255])) });
         groundDetail(fm);
+        lampPools(fm);
         groups.flat = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fm);
         groups.flat.position.y = Tn.BASE - FLAT_DROP;
         scene.add(groups.flat);
@@ -18556,7 +18557,8 @@
     // anything that can move the ground or a road redoes the poles; styles and the land throw
     // away the kept paving and gardens (a road edit only regrades beside it: they check their ground)
     // (and repainting the packs: a pack can have street lamps of its own, furniture.js polesOn)
-    if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain|^biomeRegions$|^meta$/.test(path)) dirty.poles = true;
+    if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain|^biomeRegions$|^meta$/.test(path)) (dirty.poles = true), lampsChanged();
+    if (/^zones/.test(path)) lampsChanged(); // (a street's pack picks its lamps)
     if (/^styleLibrary\.|^terrain/.test(path)) paveEpoch++;
   }
   D.on('op', (op) => {
@@ -18566,6 +18568,7 @@
   MB.bus.on('trees', () => (dirty.trees = true)); // trees recounted after the land changed
   D.on('load', () => {
     forgetRoads();
+    lampsChanged();
     for (const k in dirty) dirty[k] = true;
     for (const L of Object.values(tileLayers)) L.epoch++;
     tileBumps.clear();
@@ -18696,6 +18699,8 @@
       camera.aspect = w / hh;
     }
     const built = sync();
+    tickClock(dt, now);
+    if (U3.uLampOn && U3.uLampOn.value > 0) updateLampPools();
     if (MB.walk && MB.walk.state !== 'off') MB.walk.tick(dt);
     if (!(MB.walk && MB.walk.state === 'walking')) moveKeys(dt);
     applyCamera();
@@ -18977,11 +18982,15 @@
 
   // What the picture looks like, kept between visits: time of day and whether the costlier
   // effects (shadows, corner shading) are on.
-  const look = { hour: 15, quality: 'high' };
+  // The clock: hour 0-24 runs on by itself (look.run) at look.dayMin real minutes a day. It starts
+  // stopped in a browser driven by tests (navigator.webdriver), so their pictures hold still.
+  const look = { hour: 15, quality: 'high', run: !(typeof navigator !== 'undefined' && navigator.webdriver), dayMin: 24 };
   try {
     const saved = JSON.parse(localStorage.getItem('mb.v3.look') || '{}');
-    if (typeof saved.hour === 'number' && saved.hour >= 6 && saved.hour <= 19) look.hour = saved.hour;
+    if (typeof saved.hour === 'number' && saved.hour >= 0 && saved.hour <= 24) look.hour = saved.hour;
     if (saved.quality === 'low' || saved.quality === 'high') look.quality = saved.quality;
+    if (typeof saved.run === 'boolean' && !(typeof navigator !== 'undefined' && navigator.webdriver)) look.run = saved.run;
+    if (typeof saved.dayMin === 'number' && saved.dayMin > 0) look.dayMin = saved.dayMin;
   } catch (e) { /* first visit */ }
   const saveLook = () => localStorage.setItem('mb.v3.look', JSON.stringify(look));
   V3.look = look;
@@ -19115,12 +19124,23 @@
 
   const SKY_VS = `varying vec3 vDir;
     void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-  const SKY_FS = `uniform vec3 uSun, uSunCol, uZenith, uHorizon; varying vec3 vDir;
+  const SKY_FS = `uniform vec3 uSun, uSunCol, uZenith, uHorizon, uMoon; uniform float uNight; varying vec3 vDir;
     void main() {
       vec3 d = normalize(vDir);
       vec3 col = mix(uHorizon, uZenith, pow(max(d.y, 0.0), 0.45));
       float s = max(dot(d, uSun), 0.0);
       col += uSunCol * (pow(s, 6.0) * 0.06 + pow(s, 180.0) * 0.3 + smoothstep(0.99955, 0.9998, s) * 6.0);
+      if (uNight > 0.0) {
+        // stars: one point at most in each small patch of the sky, fading toward the haze low down
+        vec3 q = d * 260.0, c = floor(q);
+        float h = fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        vec3 at = c + 0.5 + (vec3(fract(h * 7.13), fract(h * 3.71), fract(h * 5.37)) - 0.5) * 0.6;
+        float star = step(0.985, h) * smoothstep(0.22, 0.05, length(q - at)) * smoothstep(0.02, 0.25, d.y);
+        col += vec3(0.75, 0.8, 1.0) * star * (0.02 + 0.06 * fract(h * 91.7)) * uNight;
+        // the moon, full, opposite the sun, with a faint halo
+        float m = dot(d, uMoon);
+        col += vec3(0.85, 0.88, 0.95) * (smoothstep(0.99988, 0.99993, m) * 0.5 + pow(max(m, 0.0), 300.0) * 0.012) * uNight;
+      }
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -19301,9 +19321,10 @@
   function treeShade(mat) {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uClose = U3.uClose;
+      sh.uniforms.uSkyK = U3.uSkyK;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN; ' + CLOSE_DECL).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CLOSE_CUT + '\nvTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vTW; varying vec3 vTN; varying float vCloseF; ${DITHER}
+        varying vec3 vTW; varying vec3 vTN; varying float vCloseF; uniform float uSkyK; ${DITHER}
         float thash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float tnoise(vec3 x) {
           vec3 i = floor(x), f = fract(x);
@@ -19322,7 +19343,7 @@
           // black under the brown ground half of the hemisphere light (trunks are thin; they barely show it)
           float under = clamp(-normalize(vTN).y, 0.0, 1.0);
           // (kept to a glow: more lit every crown all round on top of the sky light, and trees went pale and flat)
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.3 * under + 0.05) * vec3(0.85, 0.95, 1.0);
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.3 * under + 0.05) * vec3(0.85, 0.95, 1.0) * uSkyK;
         }`);
     };
   }
@@ -21153,11 +21174,12 @@
     Object.assign(U3, {
       uSea: U3.uSea,
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
-      uShadows: { value: 1 }, uShadowTexel: { value: 0.1 },
+      uShadows: { value: 1 }, uShadowTexel: { value: 0.1 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uNight: { value: 0 }, uSkyK: { value: 1 },
+      uLampTex: { value: null }, uLampExt: { value: new THREE.Vector4(0, 0, 1, 1) }, uLampOn: { value: 0 },
       uTime: { value: 0 }, uLight: { value: 1 }, uHeight: { value: null }, uHasHeight: { value: 0 }, uExt: { value: new THREE.Vector4(0, 0, 1, 1) },
     });
     skyMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
-      uniforms: { uSun: U3.uSun, uSunCol: U3.uSunCol, uZenith: U3.uZenith, uHorizon: U3.uHorizon },
+      uniforms: { uSun: U3.uSun, uSunCol: U3.uSunCol, uZenith: U3.uZenith, uHorizon: U3.uHorizon, uMoon: U3.uMoon, uNight: U3.uNight },
       vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthTest: false, depthWrite: false,
     }));
     skyMesh.frustumCulled = false;
@@ -21205,6 +21227,116 @@
     U3.uHasHeight.value = 1;
     U3.uExt.value.set(e[0], e[1], 1 / (e[2] - e[0]), 1 / (e[3] - e[1]));
   }
+  // Street lamps light the ground round them at night: no real-time light per lamp, but a picture
+  // of their light on the ground (each lamp's pool, falling off as a lamp at its height does) over
+  // the part of the map the camera looks at, made again only when the camera has gone well away
+  // or the roads change. The ground, paving, roads, walls and props add it (lampPools below), walls
+  // only up to about the lamps' height.
+  // (LP.cache: each road's lamps, kept until a road, a pack or a zone changes)
+  const LP = { N: 512, S: 0, cx: 1e9, cz: 1e9, dirty: true, tex: null, data: null, cache: new Map() };
+  const lampsChanged = () => ((LP.dirty = true), LP.cache.clear());
+  function lampSpots(x0, z0, x1, z1) {
+    const Fu = MB.furniture, out = [];
+    if (!Fu || !Fu.polesOn) return out;
+    for (const seg of D.list(R.SEGS)) {
+      let poles = LP.cache.get(seg.id);
+      if (!poles) {
+        try { poles = Fu.polesOn(seg).filter((p) => p.post || p.lamp); } catch (e) { poles = []; }
+        LP.cache.set(seg.id, poles);
+      }
+      for (const p of poles) {
+        if (!(p.post || p.lamp)) continue;
+        if (p.x < x0 - 40 || p.x > x1 + 40 || -p.y < z0 - 40 || -p.y > z1 + 40) continue;
+        // [reach out over the road, the head's height, its light's colour, its strength]
+        const nx = p.nx || 0, ny = p.ny || 0;
+        let reach = 0, H = 3.9, k = [1, 0.85, 0.6], e = 1;
+        if (p.post === 'cobra') (reach = 2.4), (H = 8.6), (k = [1, 0.88, 0.62]);
+        else if (p.post === 'jp-tall') (reach = 1.6), (H = 9.8), (k = [0.92, 0.96, 1]);
+        else if (p.post === 'suzuran') (H = 4.2), (k = [1, 0.96, 0.88]);
+        else if (p.post === 'jp-lantern') (H = 3), (e = 0.5), (k = [1, 0.78, 0.5]);
+        else if (p.post === 'gas') (H = 3.1), (e = 0.7);
+        else if (p.post === 'crook') (reach = 0.4), (H = 4.5);
+        else if (!p.post && p.jp) (reach = 1.4), (H = 6.5), (k = [0.92, 0.96, 1]);
+        else if (!p.post) (reach = p.wide ? 2.6 : 1.9), (H = (p.wide ? 9 : 8.4) - (p.wires ? 1.6 : 0.35)), (k = [1, 0.9, 0.7]);
+        const x = p.x + nx * reach, y = p.y + ny * reach;
+        out.push({ x, z: -y, g: meshGroundAt(p.x, p.y), H, k, e });
+      }
+    }
+    return out;
+  }
+  function updateLampPools() {
+    const span = U.clamp(cam.dist * 2.2, 300, 2400), S = 300 * Math.pow(2, Math.ceil(Math.log2(span / 300)));
+    const fx = cam.px, fz = cam.pz;
+    if (!LP.dirty && LP.S === S && Math.abs(fx - LP.cx) < S * 0.2 && Math.abs(fz - LP.cz) < S * 0.2) return;
+    LP.dirty = false;
+    LP.S = S;
+    LP.cx = fx;
+    LP.cz = fz;
+    const N = LP.N, px = S / N, x0 = fx - S / 2, z0 = fz - S / 2;
+    if (!LP.data) LP.data = new Float32Array(N * N * 4);
+    const data = LP.data;
+    data.fill(0);
+    for (const L of lampSpots(x0, z0, x0 + S, z0 + S)) {
+      // irradiance under a lamp at height H, r away: E0 (H^2 / (r^2 + H^2))^1.5; a low lamp a smaller,
+      // brighter pool than a tall one
+      const H = L.H, H2 = H * H, E0 = 0.9 * L.e * Math.sqrt(8.6 / H), R = H * 3.2, top = L.g + H;
+      const i0 = Math.max(0, Math.floor((L.x - R - x0) / px)), i1 = Math.min(N - 1, Math.ceil((L.x + R - x0) / px));
+      const j0 = Math.max(0, Math.floor((L.z - R - z0) / px)), j1 = Math.min(N - 1, Math.ceil((L.z + R - z0) / px));
+      for (let j = j0; j <= j1; j++) {
+        const dz = z0 + (j + 0.5) * px - L.z;
+        for (let i = i0; i <= i1; i++) {
+          const dx = x0 + (i + 0.5) * px - L.x, r2 = dx * dx + dz * dz;
+          if (r2 > R * R) continue;
+          const q = H2 / (r2 + H2), f = E0 * q * Math.sqrt(q) * (1 - r2 / (R * R)), o = (j * N + i) * 4;
+          data[o] += f * L.k[0];
+          data[o + 1] += f * L.k[1];
+          data[o + 2] += f * L.k[2];
+          data[o + 3] += f * top; // (the lamps' heights, weighted: walls are lit up to about there)
+        }
+      }
+    }
+    if (!LP.tex) {
+      LP.tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.FloatType);
+      LP.tex.minFilter = LP.tex.magFilter = renderer.extensions.has('OES_texture_float_linear') ? THREE.LinearFilter : THREE.NearestFilter;
+      U3.uLampTex.value = LP.tex;
+    }
+    LP.tex.needsUpdate = true;
+    U3.uLampExt.value.set(x0, z0, 1 / S, 1 / S);
+  }
+  // Add the lamps' light to a material (wrapping its own onBeforeCompile, and keeping its program
+  // apart from the others').
+  function lampPools(mat) {
+    const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey.call(mat);
+    mat.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(mat, sh, r);
+      sh.uniforms.uLampTex = U3.uLampTex;
+      sh.uniforms.uLampExt = U3.uLampExt;
+      sh.uniforms.uLampOn = U3.uLampOn;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLpW; varying vec3 vLpN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vLpW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vLpN = mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal;
+        #else
+          vLpW = (modelMatrix * vec4(transformed, 1.0)).xyz; vLpN = mat3(modelMatrix) * objectNormal;
+        #endif`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLampTex; uniform vec4 uLampExt; uniform float uLampOn; varying vec3 vLpW; varying vec3 vLpN;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        if (uLampOn > 0.0) {
+          vec2 luv = (vLpW.xz - uLampExt.xy) * uLampExt.zw;
+          if (luv.x > 0.0 && luv.x < 1.0 && luv.y > 0.0 && luv.y < 1.0) {
+            vec4 Lp = texture2D(uLampTex, luv);
+            float le = max(max(Lp.r, Lp.g), Lp.b);
+            if (le > 1e-4) {
+              float top = Lp.a / max(Lp.r, 1e-4);
+              float edge = smoothstep(0.0, 0.06, min(min(luv.x, luv.y), min(1.0 - luv.x, 1.0 - luv.y)));
+              float ln = length(vLpN), ny = ln > 0.0 ? vLpN.y / ln : 1.0;
+              float face = ny >= 0.0 ? mix(0.5, 1.0, ny) : 0.3;
+              float under = smoothstep(top + 1.0, top - 3.0, vLpW.y);
+              reflectedLight.indirectDiffuse += diffuseColor.rgb * Lp.rgb * (uLampOn * edge * face * under);
+            }
+          }
+        }`);
+    };
+    mat.customProgramCacheKey = () => prevKey + '|lampPools';
+  }
   // Put the sun where the time of day says, and tint light, sky and haze to match.
   // the share of the sky's fill light taken away inside a room (walls and a ceiling block the sky)
   const INDOOR_DIM = 0.88;
@@ -21213,34 +21345,113 @@
   // white wall in the sun sat at the top of the tone curve, everything pale washed together and the
   // shading went flat). Inside a room it opens up again, as eyes do, to what the rooms are lit for.
   const EXPOSURE_OUT = 0.82, EXPOSURE_IN = 1.1;
+  // The colours of the light through the day (made once: applySun runs every frame the clock runs).
+  const SKYK = {};
+  const skyK = () => {
+    if (SKYK.ready) return SKYK;
+    const C = (h) => new THREE.Color(h);
+    Object.assign(SKYK, {
+      ready: true, t: new THREE.Color(), u: new THREE.Color(),
+      sunRed: C(0xff6a30), sunLow: C(0xff9a50), sunDay: C(0xfff2dd), moon: C(0x9fb4e6),
+      hemiLow: C(0xc8bfd6), hemiDay: C(0xdfeeff), hemiBlue: C(0xb4c4ee), hemiNight: C(0xa4b6e6),
+      gndLow: C(0x4a4240), gndDay: C(0x55503f), gndNight: C(0x1c1c22),
+      zenLow: C(0x3f5490), zenDay: C(0x2a68cf), zenBlue: C(0x1c2c62), zenNight: C(0x03060f),
+      horLow: C(0xf0bc92), horDay: C(0xb4d0ee), horBlue: C(0x6b6f98), horNight: C(0x0b1020),
+      lampOff: C(0xd4d6d8),
+    });
+    return SKYK;
+  };
+  // The sun's height above the horizon (radians, below it at night) and its bearing for an hour 0-24:
+  // up at 5:30, highest at 12:15, down at 19:00 (as it always was by day), then under the horizon
+  // the night through, lowest a little after midnight.
+  function sunAt(hr) {
+    hr = ((hr % 24) + 24) % 24;
+    const el = hr >= 5.5 && hr <= 19 ? 1.08 * Math.sin((Math.PI * (hr - 5.5)) / 13.5) : -0.75 * Math.sin((Math.PI * ((hr < 5.5 ? hr + 24 : hr) - 19)) / 10.5);
+    return { el, az: (Math.PI * (hr - 6)) / 13 }; // (east, round by south, to west)
+  }
+  V3.sunAt = sunAt;
+  // where the shadows fall from: the sun by day, the moon (opposite it) by night
+  let lightDir = null; // (made in setupLook: three.js is loaded later)
+  // Put the sun where the time of day says, and tint light, sky and haze to match. Only light values
+  // and uniforms change here: cheap enough for every frame while the clock runs.
   function applySun() {
     if (!sun) return;
-    const hr = look.hour;
-    const el = Math.max(0.1, 1.08 * Math.sin((Math.PI * (hr - 5.5)) / 13.5)), az = (Math.PI * (hr - 6)) / 13; // east, round by south, to west
+    const K = skyK(), { el, az } = sunAt(look.hour);
+    if (!lightDir) lightDir = new THREE.Vector3(0, 1, 0);
+    // (the sun kept at least a hair above the horizon for anything that looks along it; the shader
+    // terms that mean night read uSun.y, which goes below zero after sunset)
     U3.uSun.value.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize();
-    const k = U.clamp((el - 0.1) / 0.5, 0, 1), day = k * k * (3 - 2 * k);
-    const mixc = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), day);
-    sun.color.copy(mixc(0xff9a50, 0xfff2dd));
-    sun.intensity = 2.6 + 1.6 * day;
-    hemi.color.copy(mixc(0xc8bfd6, 0xdfeeff));
-    hemi.groundColor.copy(mixc(0x4a4240, 0x55503f));
-    hemi.intensity = (1.7 - 0.6 * day) * (1 - INDOOR_DIM * indoorK);
-    renderer.toneMappingExposure = EXPOSURE_OUT + (EXPOSURE_IN - EXPOSURE_OUT) * indoorK;
-    U3.uSunCol.value.copy(sun.color);
-    U3.uZenith.value.copy(mixc(0x3f5490, 0x2a68cf));
-    U3.uHorizon.value.copy(mixc(0xf0bc92, 0xb4d0ee));
-    U3.uLight.value = 0.6 + 0.4 * day;
-    // street lights come on toward dusk and before the morning is up
-    if (day < 0.45) mats.lamp.color.setRGB(3.2, 2.5, 1.5);
-    else mats.lamp.color.set(0xd4d6d8);
+    U3.uMoon.value.copy(U3.uSun.value).negate();
+    // day: as it always was from a sun a little up (unchanged through the middle of the day);
+    // sunUp: the sun's disc above the horizon; blue: the blue hour after sunset; night: full night
+    const day = smooth(0.1, 0.6, el), sunUp = smooth(-0.015, 0.06, el), blue = smooth(0.04, -0.12, el), night = smooth(-0.1, -0.32, el);
+    // the sun: dimmer and redder the lower it is (more air to go through), gone once it has set
+    const s = U.clamp((el + 0.02) / 0.62, 0, 1), sunI = 4.2 * s * (2 - s) * sunUp;
+    // the moon: a dim, cool light from high in the night sky, coming up as the sun goes down
+    const moonI = 0.22 * smooth(-0.05, -0.2, el);
+    if (sunI >= moonI) {
+      lightDir.copy(U3.uSun.value);
+      if (lightDir.y < 0.05) lightDir.y = 0.05, lightDir.normalize();
+      K.t.copy(K.sunRed).lerp(K.sunLow, smooth(0, 0.12, el)).lerp(K.sunDay, day);
+      sun.color.copy(K.t);
+      sun.intensity = sunI;
+    } else {
+      lightDir.copy(U3.uMoon.value);
+      if (lightDir.y < 0.05) lightDir.y = 0.05, lightDir.normalize();
+      sun.color.copy(K.moon);
+      sun.intensity = moonI;
+    }
+    // the sky's fill: full by day, half at sunset, a glow of blue in the blue hour, a little at night
+    const hemiI = el >= 0 ? 0.5 + 0.6 * smooth(0, 0.6, el) : 0.07 + 0.43 * smooth(-0.2, 0, el);
+    hemi.color.copy(K.hemiLow).lerp(K.hemiDay, day).lerp(K.hemiBlue, blue).lerp(K.hemiNight, night);
+    hemi.groundColor.copy(K.gndLow).lerp(K.gndDay, day).lerp(K.gndNight, blue);
+    hemi.intensity = hemiI * (1 - INDOOR_DIM * indoorK);
+    U3.uSkyK.value = hemi.intensity / 1.1; // (the light through tree crowns is the sky's: it dims with it)
+    // eyes open up as it gets dark (the night is dark, but you can see where you are going)
+    const out = EXPOSURE_OUT * (1 + 1.6 * smooth(-0.02, -0.25, el));
+    renderer.toneMappingExposure = out + (EXPOSURE_IN - out) * indoorK;
+    U3.uSunCol.value.copy(K.t.copy(K.sunRed).lerp(K.sunLow, smooth(0, 0.12, el)).lerp(K.sunDay, day)).multiplyScalar(sunUp);
+    U3.uZenith.value.copy(K.zenLow).lerp(K.zenDay, day).lerp(K.zenBlue, blue).lerp(K.zenNight, night);
+    U3.uHorizon.value.copy(K.horLow).lerp(K.horDay, day).lerp(K.horBlue, blue).lerp(K.horNight, night);
+    U3.uNight.value = night;
+    U3.uLight.value = (0.6 + 0.4 * day) * (0.25 + 0.75 * smooth(-0.2, 0.05, el));
+    // street lights come on toward dusk and go off after dawn, fading rather than switching
+    const lampOn = smooth(0.2, 0.02, el);
+    mats.lamp.color.copy(K.lampOff).lerp(K.u.setRGB(3.2, 2.5, 1.5), lampOn);
+    U3.uLampOn.value = lampOn * (1 - indoorK);
     scene.background.copy(U3.uHorizon.value);
     if (scene.fog) scene.fog.color.copy(U3.uHorizon.value);
   }
   V3.setHour = function (hr) {
-    look.hour = U.clamp(+hr || 12, 6, 19);
+    hr = +hr;
+    look.hour = Number.isFinite(hr) ? ((hr % 24) + 24) % 24 : 12;
     applySun();
     saveLook();
+    showClock(true);
   };
+  // The day/night cycle: run or stop the clock, and how many real minutes a day takes.
+  V3.setClock = function (o) {
+    if (o.run != null) look.run = !!o.run;
+    if (o.dayMin > 0) look.dayMin = +o.dayMin;
+    saveLook();
+    refreshHud();
+  };
+  V3.clock = () => ({ hour: look.hour, run: look.run, dayMin: look.dayMin });
+  // the clock moving on (called each frame): the light follows, the Sun slider and the readout too
+  let clockSaved = 0, clockShown = 0;
+  function tickClock(dt, now) {
+    if (!look.run || !(look.dayMin > 0)) return;
+    look.hour = (look.hour + (dt * 24) / (look.dayMin * 60)) % 24;
+    applySun();
+    if (now - clockShown > 250) (clockShown = now), showClock(false);
+    if (now - clockSaved > 5000) (clockSaved = now), saveLook();
+  }
+  const hhmm = (hr) => { const m = Math.floor(hr * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  function showClock(fromSlider) {
+    const el = document.getElementById('v3-sun-in'), t = document.getElementById('v3-clock');
+    if (el && !fromSlider && document.activeElement !== el) el.value = String(look.hour);
+    if (t) t.textContent = hhmm(look.hour);
+  }
   V3.setQuality = function (q) {
     look.quality = q === 'low' ? 'low' : 'high';
     shadowDirty = true;
@@ -21297,7 +21508,7 @@
       }
     }
     if (!on) return;
-    const d = dirOf(), cp = camera.position, L = U3.uSun.value;
+    const d = dirOf(), cp = camera.position, L = lightDir;
     let reach = cam.dist;
     if (V3.flying || reach < 1) reach = d[1] < -0.05 ? Math.min(900, (cp.y - Tn.groundAt(cp.x, -cp.z)) / -d[1]) : 300;
     const raw = U.clamp(reach * 1.3, 70, 2600), S = 70 * Math.pow(1.3, Math.ceil(Math.log(raw / 70) / Math.log(1.3)));
@@ -21424,6 +21635,7 @@
       windowDetail(mats.window);
       mats.tree = new THREE.MeshLambertMaterial({ vertexColors: true });
       treeShade(mats.tree);
+      for (const m of [mats.ground, mats.flat, mats.paved, mats.yard, mats.surface, mats.building, mats.tree]) lampPools(m);
       mats.mask = new THREE.ShaderMaterial({
         vertexShader: 'attribute vec3 bid; varying vec3 v; void main(){ v = bid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'varying vec3 v; void main(){ gl_FragColor = vec4(v, 1.0); }',
@@ -21590,8 +21802,11 @@
         MB.closeup && MB.closeup.on ? ui.select(String(MB.closeup.radius), [['50', '50 m'], ['80', '80 m'], ['120', '120 m'], ['200', '200 m']], (v) => MB.closeup.setRadius(+v), { title: 'How far from the camera close-up detail reaches' }) : null,
         h('button', { class: 'chip', title: 'Move the 3D camera to what the 2D map is showing', onclick: () => { setFly(false); V3.lookAt(V.cam.x, V.cam.y); } }, 'Go to 2D view'),
         MB.walk ? h('button', { class: 'chip', id: 'v3-walk', title: 'Walk the map as a random person: pick where to land, then W A S D and the mouse, like a game', onclick: () => MB.walk.start() }, 'Walk around') : null,
-h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows' }, 'Sun',
-          h('input', { type: 'range', min: '6', max: '19', step: '0.25', value: String(look.hour), oninput: (ev) => V3.setHour(ev.target.value) })),
+h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows (the clock carries on from where you set it)' }, 'Sun',
+          h('input', { id: 'v3-sun-in', type: 'range', min: '0', max: '24', step: '0.05', value: String(look.hour), oninput: (ev) => V3.setHour(ev.target.value) }),
+          h('span', { id: 'v3-clock', class: 'v3-clock' }, hhmm(look.hour))),
+        ui.chip(look.run ? 'Pause' : 'Play', look.run, 'The day and night go round by themselves: pause or run the clock', () => V3.setClock({ run: !look.run })),
+        ui.select(String(look.dayMin), [['6', 'Day: 6 min'], ['24', 'Day: 24 min'], ['60', 'Day: 1 h'], ['1440', 'Day: real time']], (v) => V3.setClock({ dayMin: +v }), { title: 'How long a whole day and night takes, in real time' }),
         ui.chip('Shadows', look.quality === 'high', 'Shadows and soft shading in corners. Turn off if the 3D view feels slow.', () => V3.setQuality(look.quality === 'high' ? 'low' : 'high')),
         h('button', { class: 'chip', id: 'v3-snapshot', title: 'Take a picture from this camera to mark up and export', onclick: () => MB.snapshots.create3d() }, 'Snapshot'),
         MB.liveLink ? MB.liveLink.chip() : null),
@@ -21891,7 +22106,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     },
     objectMat,
   });
-  V3.debug = () => ({ groups, scene, camera, renderer, buildingChunks, groundChunks, dirty, bldKeep });
+  V3.debug = () => ({ groups, scene, camera, renderer, buildingChunks, groundChunks, dirty, bldKeep, LP, U3, lampSpots });
   // A room walked into (js/interiors-live.js). A building's windows as last drawn (each with the
   // window objects its chunk's instances were made from), and hiding some of them: each window is
   // two instances (frame, pane) in its chunk's order; a hidden one is scaled to nothing. Kept
