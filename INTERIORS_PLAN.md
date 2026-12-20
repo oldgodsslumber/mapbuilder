@@ -165,10 +165,15 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
    all. Test: tests/interior-edit.mjs.
    **Later (asked 2026-12-19):** add and delete walls; build interiors for custom buildings (designs
    and hand-drawn outlines, not just the walk-in trades); cellars.
-2. **Diner basement stairs:** big diner kitchens that gave them up to the walk-in and hood get them
-   back somewhere else.
-3. **Small leftovers:** small cleaners (about 6 x 8) missing order racks, spotter or bagger;
-   laundromat front walls up to 0.8 m bare.
+2. **Diner basement stairs: DONE (2026-12-19).** No diner kitchen fits a flight (4.2 m of treads and
+   a landing) beside its walk-in and hood, so a freestanding one (8 m and wider) gets a shut cellar
+   hatch, flush and walked over, in the back hall's leg (tests/freestanding.mjs checks every one).
+3. **Small leftovers: DONE (2026-12-19).** A small pressing room places its bagger first (tighter
+   margins and a 0.75 m aisle when small, else down the dry wall) and its boiler on the partition
+   when the line had no room. 5 x 7 cleaners are drop stores (conveyor and counter), so no spotter
+   there is fine. Laundromat carts park against the back wall (clear of the service panel's place)
+   when the gap behind them can't take a machine, and the decor adds a cork notice board; bare runs
+   are now 0.75 m at most.
 4. **More walk-in trades** (room numbers from js/buildings.js usRoom / jpRoom; INTERIORS_AUDIT.md
    lists what the painted rooms show today), by how often they appear:
    1. General shops: 1 (shelves of goods), 9 (shelves only: general store, pharmacy), 14 (boutique,

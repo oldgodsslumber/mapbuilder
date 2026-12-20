@@ -65,6 +65,7 @@ for (const recipe of TRADES) {
     const way = p.pieces.find((x) => x.family === 'stair'), closet = p.rooms.some((z) => z.kind === 'closet'), util = p.pieces.some((x) => x.role === 'water heater' && !x.svc);
     if (closet) S.closet++;
     if (util) S.util++;
+    if (recipe === 'diner' && W >= 8 && !way) bad.push(`${tag}: a freestanding diner (8 m and wider) with back rooms and no way down`);
     if (!closet && !way && !util) { S.none++; bad.push(`${tag}: freestanding with no closet, no way down and no utility corner`); }
     const probs = I.problems(p);
     if (probs.length) bad.push(`${tag}: ${probs.slice(0, 2).join('; ')}`);

@@ -3120,9 +3120,17 @@
       const mid = L.pieces.filter((p) => p.role === 'folding table' || p.role === 'washer island');
       const yEnd = mid.length ? Math.max(...mid.map((p) => p.rect[3])) : y0;
       const k = Math.max(1, Math.min(4, Math.round(nMach / 7))), row = k * cW + (k - 1) * 0.1;
-      const yC = yEnd + 0.3 + cD / 2;
-      if (mid.length && yC + cD / 2 <= y1 - 0.1 && row <= W - 2 * sideD - 2 * 1.0) {
-        for (let i = 0; i < k; i++) L.put(cart, W / 2 - row / 2 + cW / 2 + i * (cW + 0.1), yC, 0, 0, { role: 'cart', group: 'carts' });
+      // (against the back wall when what is left behind them is too little for a machine and its
+      // aisle, 1.6 m: else that wall stands bare behind a row of carts)
+      // (and clear of the building's service, the electrical panel's place on that wall: K.servicesPlan)
+      let yC = yEnd + 0.3 + cD / 2, xC = W / 2, parked = false;
+      if (D - (yC + cD / 2) < 1.6) {
+        const sx = room.services && room.services.service ? room.services.service.x : -9, a0 = sideD + 1.0, b0 = W - sideD - 1.0;
+        const spans = [[a0, Math.min(b0, sx - 1.3)], [Math.max(a0, sx + 1.3), b0]].filter(([u, v]) => v - u >= row).sort((p, q) => q[1] - q[0] - (p[1] - p[0]));
+        if (spans.length) { yC = Math.max(yC, D - 0.08 - cD / 2); xC = (spans[0][0] + spans[0][1]) / 2; parked = true; }
+      }
+      if (mid.length && yC + cD / 2 <= (parked ? D - 0.05 : y1 - 0.1) && row <= W - 2 * sideD - 2 * 1.0) {
+        for (let i = 0; i < k; i++) L.put(cart, xC - row / 2 + cW / 2 + i * (cW + 0.1), yC, 0, 0, { role: 'cart', group: 'carts' });
       }
     }
     // by the door: the detergent machine; at the window, a row of chairs facing in
@@ -3148,7 +3156,8 @@
         { make: one(L, 'vending', 'laundry', { kind: ['change'] }), role: 'change machine', max: 1 },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1 },
       ],
-      decor: { fix: { kind: ['frame', 'clock'] } },
+      // (every other one the community notice board, cork, its cards and flyers pinned up)
+      decor: { fix: { kind: ['frame', 'clock'] }, make: (i) => (i % 2 ? null : L.roll('office', 'store', { kind: ['board'], board: ['cork'] }, { w: 1.0, h: 0.75 })) },
     };
     out.floor = L.roll('floor', 'store', { pattern: ['vct', 'tile', 'sheet-vinyl'], level: ['flush'] });
     out.wall = [0xf4f4ee, 0xe0ecf0, 0xf0e8d0][Math.floor(R() * 3)];
@@ -3695,15 +3704,33 @@
     const line = runAlong(L, Z, 's', 0.05, len - 0.05, [L.roll('pressing', st, { kind: ['spotter'] }), L.roll('pressing', st, { kind: ['press'] }), L.roll('utility', 'cleaners', { kind: ['boiler'] })], c.avoidS, { space: 0.15 });
     aim(t, line.slice(0, 1), 'the spotting board');
     const deepS = lineDepth(line, 0.9), sd = sides(c, Z), dry = c.coldWall === 'w' ? 'e' : 'w';
-    runAlong(L, Z, c.coldWall, sd[c.coldWall], endOf(c, c.coldWall, dep, deepS), [wireRack(L, ['boxes'], 1.2, 'storeroom'), L.roll('stock', 'stockroom', { kind: ['bin'] })]);
-    runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), L.roll('laundry', 'cleaners', { kind: ['folding'] }), L.roll('utility', 'utility', { kind: ['broomrack'] })], [], { space: 0.06 });
-    // the bagger, its back to the partition (the finished work goes out through the door to the
-    // conveyor), clear of the door and the side runs; 1.0 m before it
+    // the bagger first, its back to the partition (the finished work goes out through the door to the
+    // conveyor), clear of the door and the pressing line, 1.0 m before it; where the partition has no
+    // room for it, down the dry side wall in the folding table's place
     const mine = (p) => p.zone === L.zone && !p.on && !p.flat;
     const free = (r, skip) => !L.pieces.some((p) => p !== skip && mine(p) && Math.min(p.rect[2], r[2]) - Math.max(p.rect[0], r[0]) > 0 && Math.min(p.rect[3], r[3]) - Math.max(p.rect[1], r[1]) > 0);
-    const bagger = runAlong(L, Z, 'n', 0.9, len - 0.9, [L.roll('pressing', st, { kind: ['bagger'] })], c.avoidN.map(([a, b]) => [a - 0.3, b + 0.3]), { space: 0.1, role: 'bagger' });
-    for (const p of bagger) if (!free([p.rect[0], p.rect[3], p.rect[2], p.rect[3] + 1.0], p) || !free(p.rect, p)) L.pieces.splice(L.pieces.indexOf(p), 1);
-    aim(t, bagger.filter((p) => L.pieces.includes(p)), 'the bagger');
+    const bs = L.roll('pressing', st, { kind: ['bagger'] }), bagger = [];
+    // (0.9 m in from the side walls, their runs' corners, 1.0 m before it; in a small room, 0.3 and 0.75)
+    for (const m of [0.9, 0.3]) {
+      const got = runAlong(L, Z, 'n', m, len - m, [bs], c.avoidN.map(([a, b]) => [a - 0.3, b + 0.3]), { space: 0.1, role: 'bagger' });
+      for (const p of got) if (!free([p.rect[0], p.rect[3], p.rect[2], p.rect[3] + (m > 0.5 ? 1.0 : 0.75)], p) || !free(p.rect, p)) L.pieces.splice(L.pieces.indexOf(p), 1);
+      bagger.push(...got.filter((p) => L.pieces.includes(p)));
+      if (bagger.length) break;
+    }
+    // (the boiler the pressing line had no room for, past the back door: on the partition too)
+    if (!line.some((p) => p.spec.kind === 'boiler')) {
+      const bo = L.roll('utility', 'cleaners', { kind: ['boiler'] });
+      const used = bagger.map((p) => [p.rect[0] - Z[0] - 0.1, p.rect[2] - Z[0] + 0.1]);
+      const got = runAlong(L, Z, 'n', 0.3, len - 0.3, [bo], [...c.avoidN.map(([a, b]) => [a - 0.3, b + 0.3]), ...used], { role: 'boiler' });
+      for (const p of got) if (!free([p.rect[0], p.rect[3], p.rect[2], p.rect[3] + 0.9], p) || !free(p.rect, p)) L.pieces.splice(L.pieces.indexOf(p), 1);
+    }
+    const bagged = bagger.length > 0;
+    runAlong(L, Z, c.coldWall, sd[c.coldWall], endOf(c, c.coldWall, dep, deepS), [wireRack(L, ['boxes'], 1.2, 'storeroom'), L.roll('stock', 'stockroom', { kind: ['bin'] })]);
+    const dryRun = runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), bagged ? L.roll('laundry', 'cleaners', { kind: ['folding'] }) : L.roll('pressing', st, { kind: ['bagger'] }), L.roll('utility', 'utility', { kind: ['broomrack'] })], [], { space: 0.06 });
+    // (a side run that would stand in the bagger's way: the bagger kept, that piece taken out)
+    for (const p of bagger) if (L.pieces.includes(p)) for (const q of L.pieces.slice()) if (q !== p && mine(q) && !free([p.rect[0], p.rect[1], p.rect[2], p.rect[3] + 1.0], q) && !line.includes(q) && Math.min(p.rect[2], q.rect[2]) - Math.max(p.rect[0], q.rect[0]) > 0 && Math.min(p.rect[3] + 1.0, q.rect[3]) - Math.max(p.rect[1], q.rect[1]) > 0) L.pieces.splice(L.pieces.indexOf(q), 1);
+    for (const p of dryRun) if (p.spec.kind === 'bagger') p.role = 'bagger';
+    aim(t, [...bagger.filter((p) => L.pieces.includes(p)), ...dryRun.filter((p) => p.role === 'bagger')], 'the bagger');
     // the finishing forms (shirt, jacket, pants), one to three standing free in a row before the
     // pressing line, their backs to it past its aisle, 0.9 m clear before each and 0.4 between
     const kinds = ['shirt', 'jacket', 'pants']; // (a seeded shuffle: a random comparator sorts differently in each engine)
@@ -4203,6 +4230,19 @@
     rooms.push({ id: 'hall', kind: 'hall', rect: [block[0], y0, block[1], y0 + hw], floorMat: hallFloor });
     rooms.push({ id: 'hall-leg', kind: 'hall', rect: [leg[0], y0 + hw, leg[1], D], floorMat: hallFloor });
     doors.push(hallD, inner);
+    // (a kitchen with no room for a way down, its walk-in and its hood on its walls: a cellar hatch in
+    // the back hall's floor, shut, flush and walked over (INTERIORS_GUIDE.md 1.4), 0.2 m in from the
+    // hall and at least 1.2 m short of the back door)
+    let hallHatch = false;
+    if (!way && r.freestanding && !isJP(r) && mainKind === 'kitchen') {
+      const lr = [leg[0], y0 + hw, leg[1], D], spec = L.roll('stair', 'shop', { kind: ['hatch'], state: ['closed'] }, { w: 0.9, l: 1.2 }), fp = L.fp(spec);
+      if (fp.mx[0] - fp.mn[0] <= lr[2] - lr[0] - 0.04 && fp.mx[1] - fp.mn[1] <= lr[3] - lr[1] - 1.4) {
+        L.zone = rooms.length;
+        const hp = L.put(spec, (lr[0] + lr[2]) / 2 - (fp.mn[0] + fp.mx[0]) / 2, lr[1] + 0.2 - fp.mn[1], 0, 0, { role: 'cellar hatch' });
+        targets.push({ what: 'the cellar hatch', p: [+((hp.rect[0] + hp.rect[2]) / 2).toFixed(3), +((hp.rect[1] + hp.rect[3]) / 2).toFixed(3)], r: 0.3 });
+        hallHatch = true;
+      }
+    }
     // (the pass in its wall, turned so its kitchen side faces the kitchen; its hole a leafless gap
     // with a sill, so the kitchen shows through it and nobody walks through)
     if (pass) {
@@ -4236,7 +4276,7 @@
     doors.push(backD);
     if (delivery) doors.push(delivery);
     targets.push({ what: 'the back door', p: [backD.x, D - 0.6], r: 0.3 }, { what: 'the way into the back hall', p: [hallD.x, bz.Df - 0.45], r: 0.3 });
-    return { rooms, walls: walls.concat(m.walls || []), doors, targets, way: !!way, closet: hasCloset };
+    return { rooms, walls: walls.concat(m.walls || []), doors, targets, way: !!way, hatch: hallHatch, closet: hasCloset };
   };
   // the back zone: round a back hall when it fits, else the old way (one restroom beside the trade's
   // room, the exit through that room)
