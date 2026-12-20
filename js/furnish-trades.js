@@ -331,10 +331,17 @@
     spotter: { w: [1.1, 1.35], d: [0.6, 0.72], h: [1.35, 1.55] },
     form: { w: [0.56, 0.7], d: [0.6, 0.75], h: (s) => ({ shirt: [1.72, 1.9], jacket: [1.78, 1.95], pants: [1.5, 1.68] })[s.form] },
     bagger: { w: [0.9, 1.3], d: [0.6, 0.8], h: [2.05, 2.2] },
+    // the finished-order rack (two rails of bagged orders, numbered slot tags on the upper one) and
+    // the tag station (a counter-height desk: the tag printer, the tag gun, a roll of tags, the
+    // soiled-order bins under it)
+    orders: { w: [0.6, 3.2], d: [0.55, 0.65], h: [2.0, 2.3] },
+    tagger: { w: [0.8, 1.3], d: [0.5, 0.65], h: [0.88, 0.95] },
   };
+  const BAG = [0xe8eef0, 0xd8e2e8, 0xf2f0ea, 0xdce6ec];
+  const CLOTH = [0x2a3a5a, 0x3a3c40, 0x6a2a2a, 0x8a7a5a, 0xe8e2d4, 0x4a5a3a, 0x5a4a6a, 0xf2f0ea];
   F.family({
     id: 'pressing', name: 'Pressing room', kind: 'equipment',
-    budget: (s) => ({ l0: { press: 8000, spotter: 9000, form: 6000, bagger: 9000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900 }[s.kind] }),
+    budget: (s) => ({ l0: { press: 8000, spotter: 9000, form: 6000, bagger: 9000, orders: 3000 + Math.round(s.w * 3600), tagger: 6000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900, orders: 300 + Math.round(s.w * 100), tagger: 500 }[s.kind] }),
     slots: { kind: Object.keys(PK), form: ['shirt', 'jacket', 'pants'] },
     dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => (typeof PK[s.kind].h === 'function' ? PK[s.kind].h(s) : PK[s.kind].h) },
     rules(s) {
@@ -342,7 +349,7 @@
       if (s.form !== undefined && s.kind !== undefined && s.kind !== 'form' && s.form !== 'shirt') out.push('only a finishing form has a shape (shirt as a placeholder)');
       return out;
     },
-    styles: { cleaners: { kind: ['press', 'spotter', 'form', 'bagger'] } },
+    styles: { cleaners: { kind: ['press', 'spotter', 'form', 'bagger', 'orders', 'tagger'] } },
     palette(s, r) {
       return {
         body: pick([0x4a6a5a, 0x8a9aa8, 0x3a5a8a, 0xc8c2b0, 0x6a6e72], r),
@@ -356,6 +363,8 @@
         spotter: ['cabinet', 'cabinet.door', 'board', 'board.grille', 'panel', 'shelf', 'bottle', 'gun', 'gun.0.nozzle', 'gun.0.hose', 'pedal'],
         form: ['base', 'base.kick', 'column', 'form', 'panel', 'panel.button', 'pedal', 'clamp'].concat(s.form === 'pants' ? ['clamp.leg'] : s.form === 'jacket' ? ['collar'] : ['clamp.tail']),
         bagger: ['foot', 'upright', 'rail', 'head', 'head.button', 'roll', 'roll.core', 'roll.bracket', 'roll.film', 'chute', 'bag', 'bar', 'pedal'],
+        orders: ['foot', 'post', 'rail', 'garment'],
+        tagger: ['cabinet', 'top', 'shelf', 'bin', 'printer', 'gun', 'roll'],
       })[s.kind];
     },
     build: (s, lod, m) => buildPressing(s, lod, m),
@@ -368,6 +377,8 @@
     const kB = lin(s.colors.body), kS = lin(F.STEEL), kC = lin(F.CHROME), kRub = T.kRub;
     if (s.kind === 'form') return buildForm(s, hi, m, T);
     if (s.kind === 'bagger') return buildBagger(s, hi, m, T);
+    if (s.kind === 'orders') return buildOrders(s, hi, m, T);
+    if (s.kind === 'tagger') return buildTagger(s, hi, m, T);
     if (s.kind === 'press') {
       // the base cabinet, the column at its back with the arm forward holding the head (raised, the
       // press open), the padded buck on its post, the two pedals and the two palm buttons
@@ -495,6 +506,73 @@
       else loft(m, 'collar', 'fabric', 0, cy, [[zb + 0.905 * L, 0.11, 0.082], [zb + 0.96 * L, 0.085, 0.07], [zb + L - 0.005, 0.076, 0.065]], N(24, 8), kPad.map((v) => v * 0.9), { caps: false });
     }
     return { mount: 'floor', clearance: { front: 0.9, back: 0.2, side: 0.3 }, probes: [{ name: 'height', size: 'h', value: H, range: PK.form.h(s) }] };
+  }
+
+  // the finished-order rack (the assembly rack): square posts on foot rails across the rack's depth
+  // (one every metre and a half), two rails along it, the orders hanging bagged from both (a few
+  // gaps where orders went out), numbered slot tags along the upper rail's front (blank cards, one
+  // every 0.3 m)
+  function buildOrders(s, hi, m, T) {
+    const N = (a, b) => (hi ? a : b), { box, rod } = T, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kC = lin(F.CHROME), kF = lin(0x3a3c40), rr = 0.013, np = Math.max(2, Math.ceil(W / 1.5) + 1);
+    const zU = H - 0.05, zL = Math.max(0.95, zU - 1.14), xs = (i) => x0 + 0.02 + ((W - 0.04) * i) / (np - 1);
+    for (let i = 0; i < np; i++) {
+      const x = xs(i);
+      box('foot.' + i, 'powder', x - 0.02, x + 0.02, yf + 0.02, yb - 0.02, 0, 0.03, N(0.004, 0), kF);
+      box('post.' + i, 'powder', x - 0.015, x + 0.015, -0.015, 0.015, 0.03, H, N(0.003, 0), kF);
+    }
+    const tiers = [[zU, Math.min(1.05, zU - zL - 0.1)], [zL, Math.min(0.8, zL - 0.15)]];
+    tiers.forEach(([zr, gl], j) => {
+      const nm = 'rail.' + j;
+      // (a rail a length between each pair of posts, its ends into their faces; on the upper one the
+      // slot tags, cards standing in clips on its top, over the hangers, one part with it)
+      for (let i = 0; i + 1 < np; i++) rod(nm, 'chrome', [xs(i) + 0.014, 0, zr], [xs(i + 1) - 0.014, 0, zr], rr, kC, { n: N(10, 5) });
+      if (j === 0 && hi) for (let x = x0 + 0.2; x < x1 - 0.15; x += 0.3) if (!Array.from({ length: np }, (_, i) => xs(i)).some((xp) => Math.abs(xp - x) < 0.06)) box(nm, 'paper', x - 0.03, x + 0.03, -0.002, 0.002, zr + rr - 0.003, zr + rr + 0.035, 0, lin(0xf4f2ea), SHARP);
+      const gt = zr - rr + 0.004;
+      for (let i = 0, k = 0; i + 1 < np; i++) {
+        const a = xs(i) + 0.03, b = xs(i + 1) - 0.03;
+        if (!hi) { box('garment.' + j, 'fabric', a + 0.01, b - 0.01, -0.22, 0.22, gt - gl, gt, 0, lin(BAG[0]), SHARP); continue; }
+        const n = Math.max(2, Math.floor((b - a - 0.02) / 0.055)), pitch = (b - a - 0.02) / n;
+        for (let q = 0; q < n; q++) {
+          if (R() < 0.12) continue; // (an order gone out)
+          const x = a + 0.01 + pitch * (q + 0.5), bag = R() < 0.8, len = gl * (0.75 + 0.25 * R());
+          box('garment.' + j + '.' + k++, 'fabric', x - 0.018, x + 0.018, -0.22, 0.22, gt - len, gt, 0.004, lin(bag ? pick(BAG, R) : pick(CLOTH, R)));
+        }
+      }
+    });
+    return { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, probes: [{ name: 'height', size: 'h', value: H, range: PK.orders.h }] };
+  }
+
+  // the tag station: a laminate-topped cabinet (an open shelf of bins for the soiled orders under its
+  // top), the tag printer on the top with a tag out of its slot, the tag gun, a roll of tags
+  function buildTagger(s, hi, m, T) {
+    const N = (a, b) => (hi ? a : b), { box, lathe } = T, kDark = T.kDark, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kB = lin(s.colors.body), kTop = lin(0xe8e4da), zt = H - 0.03, zs = 0.42;
+    box('cabinet', 'powder', x0, x1, yf + 0.02, yb, 0, zs, N(0.006, 0), kB);
+    for (const [a, b, i] of [[x0, x0 + 0.02, 0], [x1 - 0.02, x1, 1]]) box('cabinet.side.' + i, 'powder', a, b, yf + 0.02, yb, zs, zt, N(0.003, 0), kB);
+    box('cabinet.back', 'powder', x0 + 0.02, x1 - 0.02, yb - 0.015, yb, zs, zt, 0, kB, SHARP);
+    box('top', 'plastic', x0 - 0.01, x1 + 0.01, yf, yb, zt, H, N(0.004, 0), kTop);
+    box('shelf', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.04, yb - 0.015, zs, zs + 0.02, 0, kB, SHARP);
+    // the bins on the shelf (open tubs of a few colors, the dark inside showing)
+    const nb = Math.max(1, Math.floor((W - 0.06) / 0.36)), bw = (W - 0.04 - (nb + 1) * 0.02) / nb, zbt = Math.min(zt - 0.06, zs + 0.3);
+    // (L1: one block for the row)
+    const kBin = [0, 1, 2, 3].map(() => lin(pick([0x2a5aa8, 0x2a8a4a, 0xc83a2a, 0xe8b81a], R)));
+    if (!hi) box('bin', 'plastic', x0 + 0.04, x1 - 0.04, yf + 0.08, yb - 0.04, zs + 0.02, zbt, 0, kBin[0]);
+    else for (let i = 0; i < nb; i++) {
+      const a = x0 + 0.04 + i * (bw + 0.02);
+      box('bin.' + i, 'plastic', a, a + bw, yf + 0.08, yb - 0.04, zs + 0.02, zbt, 0.006, kBin[i % 4]);
+    }
+    // the printer, its tag out of the front slot; the gun; the roll of tags
+    const px = x0 + 0.22, pw = 0.2;
+    box('printer', 'plastic', px - pw / 2, px + pw / 2, yb - 0.3, yb - 0.08, H, H + 0.12, N(0.01, 0), lin(0xd8dadc));
+    // (the tag one part with the printer: a stub lying on the top before its slot)
+    if (hi) box('printer', 'paper', px - 0.03, px + 0.03, yb - 0.42, yb - 0.3, H, H + 0.004, 0, lin(pick([0xf0c020, 0xf090b0, 0xf4f2ea, 0x7ac0e8], R)), SHARP);
+    const gx = Math.min(x1 - 0.2, px + 0.26);
+    box('gun', 'plastic', gx - 0.02, gx + 0.02, yf + 0.12, yf + 0.27, H, H + 0.04, N(0.006, 0), kDark);
+    lathe('roll', 'paper', [gx + 0.11, yf + 0.2, H], [0, 0, 1], [[0, 0.045], [0.05, 0.045]], N(16, 6), lin(0xf4f2ea));
+    return { mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 }, probes: [{ name: 'height', size: 'h', value: H, range: PK.tagger.h }] };
   }
 
   // the bagger: two uprights on foot rails, the head across their tops cantilevered forward, the poly

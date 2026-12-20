@@ -509,6 +509,14 @@ sit behind or at one end.
   - pressing stations (4.6–7.4 m²) and spotting board;
   - finishing forms, bagging, an office, staff facilities.
 - **Drop store:** a counter, a conveyor and bags only.
+- **As built (RECIPES.cleaners):** the counter all across but a 1 m way round one end (butted
+  lengths past 3.6 m), the register at the way round's end; behind it, wall to wall the staff's: the
+  tag station by the way round, the conveyor of bagged orders on the back wall, finished-order racks
+  (two rails of bagged orders, slot tags) and supplies shelving fitted to the side walls, a folding
+  table. With no pressing room behind, the press, spotting board and boiler run down the counter's
+  wall end and the bagger stands by the tag station; what the pressing room has no room for (its
+  bagger, most often) comes out front. The customers' side: retail racks (garment bags, hangers,
+  shoe care) wall to wall, waiting chairs, a bench by the door or the counter.
 
 **Filling the sales floor (practice, all shops)**
 - Empty wall is lost sales: every metre of customer-side wall carries merchandise. Wall runs end in
@@ -521,8 +529,20 @@ sit behind or at one end.
   street); its bottom tier often the thick convenience-store comics. Spare wall takes manga racks.
 - **US convenience store:** a wire or wood newspaper rack (2–4 pitched shelves, 0.3–0.45 m a bay,
   1.0–1.4 m tall) near the register, a magazine rack along a wall.
+- **Narrow konbini (about 5 m):** the glass is still the magazine rack's; when the ATM beside it
+  would leave the run under 0.6 m, the ATM goes to the side wall just behind the rack's end. With no
+  room for an island beside the queue, one stands past the counter's end (an aisle from the
+  freezers on the counter's wall).
 - **Wide aisles:** when tightening aisles to 0.85 m (the queue to 1.05 m) fits one more gondola, the
   gondola goes in; a missed island is dead floor.
+- **Loose fillers go where shops put them:** a plant, the trash bins, a gumball machine, a fan or a
+  water cooler only by the front door (within 3 m) or the register (within 1.6 m of the counter);
+  a dead corner past both takes a rack (racks shorten a few centimetres at a time to fit it), never
+  a lone bin. A run whose start is blocked (a corner by the glass, a door's way) is tried on along
+  its length.
+- **Stock reads as packaging:** boxes carry a printed band; candy comes as open display boxes of
+  bars, slim gum packs, lidded tubs and little bins of wrapped pieces; a candy filler's top is a
+  pegboard of hooks, carded and bagged candy hanging on each.
 - Sources: [research/interiors-notes.md](research/interiors-notes.md), "Shop fixtures".
 
 **Laundromat**
@@ -531,6 +551,8 @@ sit behind or at one end.
   - big washers along the walls too;
   - small washers back to back in the middle on plumbing bulkheads (a 0.6–0.9 m chase between rows);
   - a 0.6–0.9 m service chase behind the dryer wall, with its door from the utility room.
+  - as built: the dryers run flush into the back corner (no door at their back end), the slack at
+    the front by the door for the detergent, change and vending machines.
 - **Aisles:** 1.5 m with machines on one side, 2.1 m with machines on both sides.
 - **Folding tables:** one per 4 dryer pockets, across from the dryers.
 - **Also:** seating, vending, change. Mostly unstaffed (at most a change counter).
