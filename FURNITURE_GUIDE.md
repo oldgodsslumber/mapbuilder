@@ -581,8 +581,16 @@ last centimeter (INTERIORS_GUIDE.md 4, "Filling the sales floor").
 - **News rack:** shelves pitched 0.3 rad toward the front with a lip, piles of folded papers in
   bundles (a dark masthead band on the top paper); a rod frame (posts, floor and top rails, a rail
   under each shelf end) or solid ends with a back panel.
-- **Impulse (checkout candy) rack:** four posts, wire trays with front and back lips, small boxes.
-- **Filler:** a slim wall shelf (plinth, back panel, shelves) for gaps under 0.6 m.
+- **Impulse (checkout candy) rack:** four posts, wire trays with front and back lips; candy on every
+  tray (sundries on every other one when its goods are sundries).
+- **Filler:** a slim wall shelf (plinth, back panel, shelves) for gaps under 0.6 m. With candy goods
+  its top is a pegboard with one or two rows of hooks (`hook`, a steel prong every 0.1 m), carded
+  candy (a blister bubble on the front card) or bags under a header strip hanging two or three deep
+  on each (one part with its prong), candy and snack bags on the shelves under it.
+- **Candy stock (the stocker's `candy` goods, shared):** per product one of an open display box of
+  bars standing on end (base, low front lip, lid flap up behind), slim gum packs two deep, a lidded
+  tub, a little bin with wrapped pieces heaped on top. Packaged boxes and sundries carry a printed
+  band of a second color across their fronts (L0). No marks or words anywhere.
 - **L1:** each part one plain box (the steps carry their treads; no lips or bands; one block of
   goods a tier per bay).
 
@@ -1214,6 +1222,13 @@ As built (js/furnish-trades.js).
   - **Hanging bar:** through the chute, from a drop bracket.
   - **Sealer pedal.**
   - **Placement:** back to the wall between the pressing line and the conveyor; 1.0 clear.
+- **`pressing` `orders`:** the finished-order (assembly) rack, w 0.6–3.2, d 0.55–0.65, h 2.0–2.3:
+  square posts on foot rails (one every 1.5 m or less), two rails between each pair, bagged orders
+  (a few garments bare, a few slots empty) on both, blank slot cards standing on the upper rail
+  every 0.3 m. Fitted to a wall run by the cleaners' fill.
+- **`pressing` `tagger`:** the tag station, w 0.8–1.3, d 0.5–0.65, counter height: a cabinet with an
+  open shelf of soiled-order bins, the top with the tag printer (a tag on the top before its slot),
+  the tag gun and a roll of tags. L1: the bins one block.
 
 ### 6.30 Exit signs
 

@@ -19,6 +19,9 @@
   const WINE = [0x1e3a1e, 0x4a2a10, 0xd8e0d0, 0x2a2a2a, 0x6a3a10];
   const CRUST = [0xb07838, 0xc08848, 0x9a6230, 0xd0a060, 0x8a5428];
   const SPINE = [0x8a2020, 0x1e3a6a, 0x2a5a3a, 0xe8e0c8, 0x1e1e20, 0xc89a30, 0x6a4a8a, 0xd06030, 0x4a6a8a];
+  // a package's printed band (wordless), and candy wrappers
+  const LABEL = [0xf4f2ea, 0xf4f2ea, 0xf4f2ea, 0x1e1e20, 0xd02a2a, 0xf0d020];
+  const CANDY = [0xd8342c, 0xf0c020, 0x2a6ad0, 0x8a3ab0, 0xe87a20, 0x2a9a4a, 0xf090b0, 0x5a3020, 0xf4f0e8, 0x20a0c0];
   const GONDOLA = ['wall', 'island', 'endcap'];
   const pick = F.pick;
   const nBays = (s) => (['endcap', 'platform'].includes(s.kind) ? 1 : Math.max(1, Math.min(4, Math.floor(s.bays))));
@@ -165,7 +168,13 @@
         if (goods === 'packaged' || (goods === 'sundries' && i % 3)) {
           const w = goods === 'sundries' ? p.w * 0.7 : p.w, h = Math.min(hMax, goods === 'sundries' ? 0.08 + p.h * 0.1 : 0.12 + p.h * 0.18), d = Math.min(dAv - 0.008, goods === 'sundries' ? 0.06 + p.f * 0.06 : dAv - 0.008);
           if (x + w > gx1 - 0.006) break;
-          put(x, x + w, ...ys(0.004, 0.004 + d), z, z + h, k, () => box(name, 'carton', x, x + w, ...ys(0.004, 0.004 + d), z, z + h, 0, k, { as: { sharp: true } }));
+          // (L0: the box's front printed, a band of a second color 1.2 mm proud across its middle,
+          // so a row of facings reads as packaging, not blocks)
+          const kl = lin(pick(LABEL, R)), xl = x;
+          put(x, x + w, ...ys(0.004, 0.004 + d), z, z + h, k, () => {
+            box(name, 'carton', xl, xl + w, ...ys(0.004, 0.004 + d), z, z + h, 0, k, { as: { sharp: true } });
+            if (w > 0.04 && h > 0.06) box(name, 'carton', xl + 0.006, xl + w - 0.006, ...ys(0.0028, 0.004), z + h * 0.4, z + h * 0.62, 0, kl, { as: { sharp: true } });
+          });
           // (a second, deeper row behind a small sundry, so the shelf reads full)
           if (goods === 'sundries' && dAv - d > 0.08) { const xx = x; put(xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, k, () => box(name, 'carton', xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, 0, k, { as: { sharp: true } })); }
           x += w + 0.004;
@@ -190,6 +199,58 @@
             }, { joint: true }));
           }
           x += w + 0.006;
+        } else if (goods === 'candy') {
+          // the register's candy, each product one of: an open display box of bars standing on end
+          // (its lid flap up behind them), a row of slim gum packs two deep, a lidded tub of hard
+          // candy, a little bin of wrapped pieces
+          if (!p.kind) p.kind = ['tray', 'gum', 'tub', 'bin'][Math.floor(R() * 4)];
+          const xx = x, kA = lin(pick(CANDY, R)), kB2 = lin(pick(CANDY, R)), S = { as: { sharp: true } };
+          if (p.kind === 'tray') {
+            const w = 0.1 + p.f * 0.06, d = Math.min(dAv - 0.01, 0.1), hb = Math.min(hMax - 0.005, 0.05 + p.h * 0.03), [ya, yb] = ys(0.004, 0.004 + d);
+            if (x + w > gx1 - 0.006 || hb < 0.035 || d < 0.05) break;
+            const nb = Math.max(2, Math.floor((w - 0.008) / 0.016)), bw = (w - 0.008) / nb;
+            put(xx, xx + w, ya, yb, z, z + Math.min(hMax, 0.09), k, () => {
+              box(name, 'carton', xx, xx + w, ya, yb, z, z + 0.012, 0, k, S);
+              // (the lid flap up at the back, the low lip at the front)
+              // (each set in from the base's edges a millimetre or two: no edge shared with it)
+              const yF0 = sg < 0 ? ya + 0.001 : yb - 0.005, yB0 = sg < 0 ? yb - 0.005 : ya + 0.001;
+              box(name, 'carton', xx + 0.002, xx + w - 0.002, yF0, yF0 + 0.004, z + 0.012, z + 0.03, 0, k, S);
+              box(name, 'carton', xx + 0.002, xx + w - 0.002, yB0, yB0 + 0.004, z + 0.012, z + Math.min(hMax, 0.09), 0, k, S);
+              for (let q = 0; q < nb; q++) box(name, 'foil', xx + 0.004 + q * bw + 0.001, xx + 0.004 + (q + 1) * bw - 0.001, Math.min(ya, yb) + 0.006, Math.max(ya, yb) - 0.006, z + 0.012, z + hb, 0, q % 2 ? kB2 : kA, S);
+            });
+            x += w + 0.006;
+          } else if (p.kind === 'gum') {
+            const pw = 0.022, n = 3, w = n * pw, d = 0.018, h = Math.min(hMax, 0.075), rows = Math.max(1, Math.min(2, Math.floor((dAv - 0.008) / (d + 0.004))));
+            if (x + w > gx1 - 0.006 || h < 0.05) break;
+            for (let j = 0; j < rows; j++) for (let q = 0; q < n; q++) {
+              const [ya, yb] = ys(0.004 + j * (d + 0.004), 0.004 + j * (d + 0.004) + d), a = xx + q * pw + 0.001;
+              const hj = h - (rows - 1 - j) * 0.008; // (the back row a little taller, showing over the front)
+              put(a, a + pw - 0.002, ya, yb, z, z + hj, k, () => box(name, 'carton', a, a + pw - 0.002, ya, yb, z, z + hj, 0, q % 2 ? kA : kB2, S));
+            }
+            x += w + 0.008;
+          } else if (p.kind === 'tub') {
+            const r = Math.min(0.045, (dAv - 0.012) / 2), h = Math.min(hMax, 0.07 + p.h * 0.03);
+            if (x + 2 * r + 0.006 > gx1 - 0.006 || r < 0.025 || h < 0.05) break;
+            const c = [xx + r + 0.003, yAt(0.006 + r), z];
+            put(xx, xx + 2 * r + 0.006, c[1] - r - 0.003, c[1] + r + 0.003, z, z + h, kA, () => {
+              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.014, r]], 10, kA), { joint: true });
+              m.as(name, 'plastic', () => revolve(m, [c[0], c[1], z + h - 0.014], [0, 0, 1], [[0, r + 0.003], [0.014, r + 0.003]], 10, kB2), { joint: true });
+            });
+            x += 2 * r + 0.012;
+          } else {
+            const w = 0.1 + p.f * 0.04, d = Math.min(dAv - 0.01, 0.12), h = Math.min(hMax - 0.02, 0.06 + p.h * 0.03), [ya, yb] = ys(0.004, 0.004 + d);
+            if (x + w > gx1 - 0.006 || h < 0.04 || d < 0.06) break;
+            // (the heap: a few wrapped pieces on top, each its own color; colors rolled at both levels)
+            const kq = [0, 1, 2, 3].map(() => lin(pick(CANDY, R)));
+            put(xx, xx + w, ya, yb, z, z + h + 0.016, k, () => {
+              box(name, 'plastic', xx, xx + w, ya, yb, z, z + h, 0, k, S);
+              for (let q = 0; q < 4; q++) {
+                const cx = xx + 0.02 + ((w - 0.04) * ((q * 37) % 4)) / 3, cy = Math.min(ya, yb) + 0.02 + ((Math.abs(yb - ya) - 0.04) * ((q * 3) % 4)) / 3;
+                box(name, 'foil', cx - 0.012, cx + 0.012, cy - 0.008, cy + 0.008, z + h, z + h + 0.012 + (q % 2) * 0.004, 0, kq[q], S);
+              }
+            });
+            x += w + 0.006;
+          }
         } else if (goods === 'drinks' || goods === 'sundries') {
           // bottles: soft drinks and water (PET), or wine and spirits (glass) on wood and black
           const wine = goods === 'drinks' && liquor, big = !wine && goods === 'drinks' && hMax > 0.34 && p.f > 0.7;
@@ -440,6 +501,8 @@
     if (s.kind === 'impulse') return Math.max(3, Math.min(6, Math.round((H - 0.2) / 0.22)));
     return Math.max(3, Math.round((H - 0.12) / 0.3));
   };
+  // a candy filler's rows of hooks over its shelves: two on a rack 1.3 m tall or more
+  const pegRows = (s) => (s.kind === 'filler' && s.goods === 'candy' ? (s.height >= 1.3 ? 2 : 1) : 0);
   const RACK_H = { magazine: [0.9, 1.2], manga: [0.9, 1.4], news: [1.0, 1.4], impulse: [1.2, 1.5], filler: [0.9, 1.5] };
   F.family({
     id: 'merch', name: 'Merchandising rack', kind: 'shelving',
@@ -482,7 +545,7 @@
     },
     details(s) {
       const rods = s.kind === 'impulse' || s.frame === 'wire', stair = s.kind === 'magazine' || s.kind === 'manga';
-      return [rods ? 'post' : 'end', stair && 'tread', stair && 'lip', s.kind === 'news' && 'shelf', s.kind === 'news' && 'lip', s.kind === 'impulse' && 'tray', s.kind === 'filler' && 'shelf', s.header === 'sign' && 'header', 'goods'];
+      return [rods ? 'post' : 'end', stair && 'tread', stair && 'lip', s.kind === 'news' && 'shelf', s.kind === 'news' && 'lip', s.kind === 'impulse' && 'tray', s.kind === 'filler' && 'shelf', pegRows(s) > 0 && 'hook', s.header === 'sign' && 'header', 'goods'];
     },
     build: (s, lod, m) => buildRack(s, lod, m),
   });
@@ -616,20 +679,47 @@
         B('tray.lip.f' + j, fMat, a0, a1, -D / 2, -D / 2 + 0.006, z, z + 0.045, 0, kF, { as: { sharp: true } });
         B('tray.lip.b' + j, fMat, a0, a1, D / 2 - 0.006, D / 2, z, z + 0.045, 0, kF, { as: { sharp: true } });
         for (const [a, b] of [[x0, x0 + pr], [x1 - pr, x1]]) B('tray.rail.' + j, fMat, a, b, -D / 2 + pr, D / 2 - pr, z - 0.012, z, 0.002, kF);
-        st.stock('goods.' + j, a0 + 0.004, a1 - 0.004, -D / 2 + 0.008, D / 2 - 0.008, z, Math.min(0.14, (j < nt - 1 ? pitch : H - z) - 0.03), -1, 'sundries');
+        // (candy: every tray; sundries: every other one, candy between)
+        st.stock('goods.' + j, a0 + 0.004, a1 - 0.004, -D / 2 + 0.008, D / 2 - 0.008, z, Math.min(0.14, (j < nt - 1 ? pitch : H - z) - 0.03), -1, s.goods === 'candy' || j % 2 === 0 ? 'candy' : 'sundries');
         shelves.push({ rect: [a0 + 0.02, -D / 2 + 0.02, a1 - 0.02, D / 2 - 0.02], z });
       }
     }
     // ---- the filler: a slim wall shelf, a plinth, shelves between its ends, a back panel
+    // (candy: the top a pegboard of hooks, bagged and carded candy hanging two or three deep on each;
+    // shelves of candy and snack bags under it)
     function filler() {
-      const ns = rackTiers(s), zb = 0.1, pitch = (H - zb) / ns, a0 = x0 + pe, a1 = x1 - pe;
-      B('back', fMat, a0, a1, D / 2 - 0.012, D / 2, 0, H, 0, kF, Object.assign({ as: { sharp: true } }, g([0, 0, 1])));
+      const candy = s.goods === 'candy', nRow = candy ? pegRows(s) : 0, zPeg = H - 0.06 - (nRow - 1) * 0.2 - 0.17;
+      const ns = candy ? Math.max(2, Math.round((zPeg - 0.1) / 0.28)) : rackTiers(s), zb = 0.1, pitch = ((candy ? zPeg : H) - zb) / ns, a0 = x0 + pe, a1 = x1 - pe;
+      B('back', candy ? 'pegboard' : fMat, a0, a1, D / 2 - 0.012, D / 2, 0, H, 0, kF, Object.assign({ as: { sharp: true } }, candy ? {} : g([0, 0, 1])));
       B('kick', fMat, a0, a1, -D / 2, -D / 2 + 0.018, 0, zb - 0.018, 0.002, kF);
       for (let k = 0; k < ns; k++) {
         const z = zb + k * pitch, dk = k > ns / 2 ? D - 0.06 : D - 0.02;
         B('shelf.' + k, fMat, a0, a1, D / 2 - 0.012 - dk, D / 2 - 0.012, z - 0.018, z, 0.002, kF, g([1, 0, 0]));
-        st.stock('goods.' + k, a0 + 0.006, a1 - 0.006, D / 2 - 0.012 - dk, D / 2 - 0.012, z, pitch - 0.05, -1, s.goods === 'candy' ? 'snacks' : 'sundries');
+        st.stock('goods.' + k, a0 + 0.006, a1 - 0.006, D / 2 - 0.012 - dk, D / 2 - 0.012, z, pitch - 0.05, -1, candy ? (k % 2 ? 'snacks' : 'candy') : 'sundries');
         shelves.push({ rect: [a0 + 0.02, D / 2 - dk, a1 - 0.02, D / 2 - 0.03], z });
+      }
+      // the hooks: a steel prong out of the board every 0.1 m or so, its goods hanging on it, a card
+      // (a blister pack: a bubble on its face) or a bag under a header strip, front to back
+      const yB = D / 2 - 0.012, hl = Math.min(0.16, D - 0.04), nh = Math.max(1, Math.floor((a1 - a0 - 0.02) / 0.1)), hp = (a1 - a0) / nh;
+      for (let j = 0; j < nRow; j++) {
+        const zh = H - 0.06 - j * 0.2, Rr = F.rng(((s.colors.stock || 1) ^ (j * 4099 + 77)) >>> 0);
+        for (let q = 0; q < nh; q++) {
+          const xc = a0 + hp * (q + 0.5), card = Rr() < 0.5, kc = lin(pick(CANDY, Rr)), kb = lin(pick(LABEL, Rr)), wI = Math.min(hp - 0.012, card ? 0.075 : 0.085), deep = Math.max(1, Math.min(3, Math.floor((hl - 0.03) / 0.03)));
+          B('hook.' + j + '.' + q, 'chrome', xc - 0.002, xc + 0.002, yB - hl, yB, zh - 0.002, zh + 0.002, 0, lin(F.CHROME), { as: { sharp: true } });
+          // (each item's top edge on the prong's underside; L1 one block round them)
+          const yI = (t) => yB - hl + 0.012 + t * 0.03, zt = zh - 0.002, hI = card ? 0.13 : 0.15;
+          if (!hi) { B('hook.' + j + '.' + q, 'carton', xc - wI / 2, xc + wI / 2, yI(0) - 0.004, yI(deep - 1) + 0.004, zt - hI, zt, 0, kc, { as: { sharp: true } }); continue; }
+          for (let t = 0; t < deep; t++) {
+            const yc = yI(t), nm = 'hook.' + j + '.' + q; // (one part with its prong: it hangs there)
+            if (card) {
+              box(nm, 'carton', xc - wI / 2, xc + wI / 2, yc - 0.0015, yc + 0.0015, zt - hI, zt, 0, kc, { as: { sharp: true } });
+              if (t === 0) box(nm, 'plastic', xc - wI / 2 + 0.012, xc + wI / 2 - 0.012, yc - 0.0165, yc - 0.0015, zt - hI + 0.015, zt - 0.035, 0.004, kb);
+            } else {
+              box(nm, 'carton', xc - wI / 2, xc + wI / 2, yc - 0.0015, yc + 0.0015, zt - 0.025, zt, 0, kb, { as: { sharp: true } });
+              box(nm, 'foil', xc - wI / 2, xc + wI / 2, yc - 0.011, yc + 0.011, zt - hI, zt - 0.025, 0.006, kc);
+            }
+          }
+        }
       }
     }
     if (rods) rodFrame(); else panelFrame();
