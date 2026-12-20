@@ -75,7 +75,7 @@ const staffBare = (plan) => {
 };
 
 const rows = [];
-const SIZES = { konbini: [[5, 6], [5, 10], [6.5, 8], [8, 12], [9, 11], [10, 13], [13, 16]], cleaners: [[4.5, 6], [6, 8], [8, 11], [10, 13]], laundromat: [[5, 7], [7, 10], [9, 13], [11, 15]] };
+const SIZES = { konbini: [[5, 6], [5, 10], [6.5, 8], [8, 12], [9, 11], [10, 13], [13, 16]], cleaners: [[4.5, 6], [6, 8], [8, 11], [10, 13]], laundromat: [[5, 7], [7, 10], [9, 13], [11, 15]], shop: [[4.5, 7], [6, 9], [7, 14], [10, 12], [12, 16]] };
 for (const [recipe, sizes] of Object.entries(SIZES)) for (const region of recipe === 'konbini' ? ['jp', 'us'] : ['us', 'jp']) for (const [W, D] of sizes) for (let seed = 1; seed <= 4; seed++) {
   const door = { x: +(W * (seed % 2 ? 0.3 : 0.7)).toFixed(2), w: 1.0 };
   const plan = I.plan({ recipe, region, seed, W, D, H: seed > 2 ? 2.8 : 3.2, door });

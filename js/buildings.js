@@ -1828,7 +1828,7 @@
   const hashN = (n) => ((Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) >>> 7);
   B.roomSeed = (b) => (hashN(b.seed | 0) % 9973) + 1;
   // the ground-floor rooms you can walk into (js/interiors.js RECIPE_BY_USE; js/interiors-live.js)
-  B.WALKIN = [6, 7, 10, 11, 12, 17, 18, 20, 21, 32, 36, 43, 44, 46, 50];
+  B.WALKIN = [1, 6, 7, 9, 10, 11, 12, 14, 17, 18, 19, 20, 21, 25, 32, 36, 43, 44, 46, 50];
   B.roomUser = (b, r, type, fh, seed) => {
     if (seed == null) seed = B.roomSeed(b);
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
@@ -1918,9 +1918,11 @@
     const r = b.resolved, K = MB.interiorKinds, Y = MB.yard;
     if (!r || !r.footprint || r.footprint.length < 3 || !r.frontDir || !K || !Y) return null;
     const type = B.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.6;
-    const use = Math.floor(B.roomUser(b, r, type, fh).ground()), recipe = B.WALKIN.includes(use) ? K.recipeOf(use, r.trade) : null;
+    const ru = B.roomUser(b, r, type, fh), use = Math.floor(ru.ground()), recipe = B.WALKIN.includes(use) ? K.recipeOf(use, r.trade, ru.chr, !!(Y.isHome && Y.isHome(b))) : null;
     if (!recipe) return null;
     const fp = Y.ccw(r.footprint);
+    // (a row of shops with no back wall for each shop's own door: no room to walk into)
+    if (r.shops && r.shops.length > 1 && !Y.rowDoors(b, fp).length) return null;
     let venue = K.namedVenue(b, r, recipe, use);
     if (!venue && K.VENUES[recipe]) {
       // (the room as js/interiors.js I.fromBuilding takes it: in from the front door's wall (Y.frontDoor),

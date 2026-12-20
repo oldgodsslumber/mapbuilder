@@ -132,14 +132,47 @@
       fastfood: { label: 'Fast-food restaurant', sit: false, back: 'order', side: 'booths', far: 'booths', front: 'booths', floor: 'four', minArea: 30, perSeat: 1.4, floorFix: { pattern: ['quarry', 'tile', 'vct'] }, walls: [0xe8e4dc, 0xc8302a, 0xe8b020, 0x3a3a3c] },
       soba: { label: 'Soba and udon shop', sit: false, back: 'counter', side: null, far: 'zashiki', front: 'sample', floor: 'rect', minArea: 20, perSeat: 1.4, floorFix: { pattern: ['sealed-concrete', 'quarry', 'wood-strip'], species: ['hinoki', 'pine'] }, walls: [0xe8dcc0, 0xd8c8a0, 0xc8b898, 0x5a4a3a] },
       yakiniku: { label: 'Yakiniku (tabletop grill)', sit: true, back: 'pass', side: null, far: 'booths', front: null, floor: 'grill', minArea: 30, perSeat: 1.6, dim: 0.9, floorFix: { pattern: ['sealed-concrete', 'tile', 'wood-strip'], species: ['walnut', 'oak'] }, walls: [0x3a2e28, 0x2a2624, 0xe8dcc8, 0x5a3a2a] },
+      // (a ramen shop, room 19: the counter before the open line, its stools, a few tables in a
+      // bigger one; the ticket machine by the door, water self-service; INTERIORS_GUIDE.md 3)
+      ramen: { label: 'Ramen shop', sit: false, back: 'counter', side: null, far: null, front: null, floor: 'rect', minArea: 12, perSeat: 1.1, floorFix: { pattern: ['sealed-concrete', 'quarry', 'tile'], species: ['pine', 'oak'] }, walls: [0xf0e8d8, 0xe8dcc0, 0x3a3028, 0xd8c8a8, 0x8a2a22] },
       gyudon: { label: 'Gyudon counter', sit: false, back: 'counter', u: true, side: null, far: null, front: null, floor: null, minArea: 20, perSeat: 1.1, floorFix: { pattern: ['vct', 'tile', 'quarry'] }, walls: [0xf0ece4, 0xe8e0d0, 0xf4f0e8] },
       kaiten: { label: 'Conveyor-belt sushi', sit: false, back: 'pass', side: 'kaiten', far: null, front: null, floor: 'rect', minArea: 45, perSeat: 1.3, floorFix: { pattern: ['wood-strip', 'vct', 'tile'], species: ['maple', 'oak'] }, walls: [0xf0e8d8, 0xe8dcc0, 0xd8e0e4, 0x2a3a4a] },
     },
   };
+  // general shops (rooms 1, 9, 14; INTERIORS_GUIDE.md 4, "General shops"): what stands on the floor
+  // (js/interiors.js RECIPES.shop)
+  I.VENUES.shop = {
+    variety: { label: 'Variety store', minArea: 25 },
+    general: { label: 'General store', minArea: 30 },
+    pharmacy: { label: 'Pharmacy', minArea: 40 },
+    boutique: { label: 'Clothing boutique', minArea: 18 },
+    outfitter: { label: 'Outfitter', minArea: 35 },
+    gifts: { label: 'Gift shop', minArea: 12 },
+  };
   // the odds of each kind by the room's regional look (I.lookOfRoom; weights, 0 = never there).
   // A room with no look takes its country's everyday one (us: suburban, jp: jp-urban).
-  const VENUE_COLS = { bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'] };
+  const VENUE_COLS = { bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'], shop: ['variety', 'general', 'pharmacy', 'boutique', 'outfitter', 'gifts'] };
   const VENUE_ODDS = {
+    shop: {
+      //          variety general pharmacy boutique outfitter gifts
+      colonial:  [   16,     8,     14,      22,      10,     30],
+      nautical:  [   12,    10,     10,      14,      16,     38],
+      urban:     [   16,     4,     16,      36,      14,     14],
+      vintage:   [   18,    10,     12,      24,       8,     28],
+      suburban:  [   26,     6,     24,      22,      10,     12],
+      farm:      [   16,    40,     14,       8,      12,     10],
+      gulf:      [   20,    12,     14,      14,      16,     24],
+      lodge:     [    8,    24,      8,      10,      34,     16],
+      southwest: [   16,    14,     12,      16,      16,     26],
+      vegas:     [   20,     4,     18,      26,       6,     26],
+      socal:     [   16,     4,     16,      34,      16,     14],
+      tropical:  [   16,    10,     10,      18,      12,     34],
+      'jp-urban': [  28,     0,     30,      30,       6,      6],
+      'jp-old':  [   24,     6,     20,      16,       4,     30],
+      okinawa:   [   22,     4,     16,      18,       6,     34],
+      'jp-snow': [   20,     8,     20,      14,      14,     24],
+      onsen:     [   14,     4,     10,       8,       4,     60],
+    },
     bar: {
       //            dive  pub  tavern sports lounge beerhall taproom snack counter tachinomi
       colonial:  [   15,  30,   25,    12,     8,     2,       8,     0,     0,     0],
@@ -223,7 +256,7 @@
   const VENUE_ALIAS = { cafe: { 'coffee-shop': 'coffee', coffeehouse: 'coffee', 'third-wave': 'espresso', 'espresso-bar': 'espresso', donut: 'donuts', 'coffee-and-donuts': 'donuts', 'bakery-cafe': 'bakery', 'tea-room': 'tearoom', tea: 'tearoom', kissa: 'kissaten', 'chain-cafe': 'chain', 'ice-cream': 'icecream', gelato: 'icecream', 'shave-ice': 'icecream', kakigori: 'icecream' }, bar: { neighborhood: 'dive', grill: 'tavern', 'bar-and-grill': 'tavern', saloon: 'tavern', cocktail: 'lounge', hotel: 'lounge', 'beer-hall': 'beerhall', brewpub: 'taproom', 'snack-bar': 'snack', sunakku: 'snack', shot: 'counter', 'shot-bar': 'counter', standing: 'tachinomi' },
     restaurant: { famires: 'family', 'family-restaurant': 'family', diner: 'family', pizza: 'pizzeria', 'pizza-parlor': 'pizzeria', steak: 'steakhouse', 'steak-house': 'steakhouse', chophouse: 'steakhouse', oyster: 'seafood', 'oyster-bar': 'seafood', 'raw-bar': 'seafood', fish: 'seafood', taqueria: 'mexican', 'taco-rice': 'mexican', tacos: 'mexican', cantina: 'mexican', brasserie: 'bistro', teishoku: 'shokudo', sushiya: 'sushi', 'sushi-bar': 'sushi',
       // (phase 3; trattoria, soba and udon moved here from bistro and shokudo)
-      trattoria: 'italian', 'red-sauce': 'italian', 'italian-american': 'italian', 'buffet-restaurant': 'buffet', smorgasbord: 'buffet', barbecue: 'bbq', 'bbq-joint': 'bbq', smokehouse: 'bbq', 'barbecue-joint': 'bbq', 'plate-lunch': 'platelunch', 'take-out': 'takeout', 'carry-out': 'takeout', carryout: 'takeout', 'chinese-takeout': 'takeout', 'takeout-counter': 'takeout', 'lunch-counter': 'platelunch', 'fast-food': 'fastfood', burger: 'fastfood', burgers: 'fastfood', 'quick-service': 'fastfood', soba: 'soba', udon: 'soba', sobaya: 'soba', 'okinawa-soba': 'soba', 'tachigui-soba': 'soba', 'japanese-bbq': 'yakiniku', horumon: 'yakiniku', 'beef-bowl': 'gyudon', gyudonya: 'gyudon', 'kaiten-sushi': 'kaiten', 'conveyor-sushi': 'kaiten', 'sushi-train': 'kaiten', 'conveyor-belt-sushi': 'kaiten' } };
+      trattoria: 'italian', 'red-sauce': 'italian', 'italian-american': 'italian', 'buffet-restaurant': 'buffet', smorgasbord: 'buffet', barbecue: 'bbq', 'bbq-joint': 'bbq', smokehouse: 'bbq', 'barbecue-joint': 'bbq', 'plate-lunch': 'platelunch', 'take-out': 'takeout', 'carry-out': 'takeout', carryout: 'takeout', 'chinese-takeout': 'takeout', 'takeout-counter': 'takeout', 'lunch-counter': 'platelunch', 'fast-food': 'fastfood', burger: 'fastfood', burgers: 'fastfood', 'quick-service': 'fastfood', soba: 'soba', udon: 'soba', sobaya: 'soba', 'okinawa-soba': 'soba', 'tachigui-soba': 'soba', 'japanese-bbq': 'yakiniku', horumon: 'yakiniku', 'beef-bowl': 'gyudon', gyudonya: 'gyudon', ramenya: 'ramen', 'ramen-ya': 'ramen', saimin: 'ramen', 'noodle-counter': 'ramen', 'kaiten-sushi': 'kaiten', 'conveyor-sushi': 'kaiten', 'sushi-train': 'kaiten', 'conveyor-belt-sushi': 'kaiten' } };
   // a kind's id from a name (an alias, or the id itself), or null
   I.venueId = (recipe, name) => {
     const kinds = I.VENUES[recipe];
@@ -252,15 +285,24 @@
   I.venue = (room) => { const k = room && (I.venueId(room.recipe, room.venue) || I.venueId(room.recipe, room.barStyle)); return k ? Object.assign({ id: k }, I.VENUES[room.recipe][k]) : null; };
 
   // ---- a building's ground floor as a room -----------------------------------------------------
-  I.RECIPE_BY_USE = { 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant', 36: 'restaurant' };
+  I.RECIPE_BY_USE = { 19: 'restaurant', 25: 'restaurant', 1: 'shop', 9: 'shop', 14: 'shop', 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant', 36: 'restaurant' };
   // (the restaurant kind a room number pins: a pizzeria's, a taqueria's, an oyster bar's, Japan's
   // shokudo, the fast-food building's (6: character 'fastfood', a pad's burger place); a dining room
   // (7) rolls its kind by its look)
-  I.CODE_VENUE = { 12: 'pizzeria', 44: 'mexican', 46: 'seafood', 21: 'shokudo', 6: 'fastfood', 36: 'takeout' };
+  I.CODE_VENUE = { 19: 'ramen', 25: 'takeout', 12: 'pizzeria', 44: 'mexican', 46: 'seafood', 21: 'shokudo', 6: 'fastfood', 36: 'takeout' };
   // (room 36 in a plate-lunch counter's or a barbecue joint's building: that kind, not a takeout's)
   K.typeVenue = (b, use) => (use !== 36 ? null : /plate-lunch/.test(b.buildingType || '') ? 'platelunch' : /barbecue|bbq/.test(b.buildingType || '') ? 'bbq' : null);
-  // (room 32 is a cleaner's or a coin laundry: the building's trade says which)
-  K.recipeOf = (use, trade) => (K.RECIPE_BY_USE[use] === 'cleaners' && /laundr/.test(trade || '') ? 'laundromat' : K.RECIPE_BY_USE[use] || null);
+  // (room 32 is a cleaner's or a coin laundry: the building's trade says which; room 9 in a
+  // convenience store or a gas station's is a convenience store's, in a big box none (no walk-in
+  // store that size); a shop with a home over it none yet (its doors are the house's, js/yard.js:
+  // no steel back door for the room to take))
+  K.recipeOf = (use, trade, chr, home) => {
+    const r = K.RECIPE_BY_USE[use] || null;
+    if (r === 'cleaners' && /laundr/.test(trade || '')) return 'laundromat';
+    if (r === 'shop' && (chr === 'convenience' || chr === 'gas')) return 'konbini';
+    if (r === 'shop' && (chr === 'bigbox' || home)) return null;
+    return r;
+  };
   // the room's seed (js/interiors.js I.fromBuilding: from the building's id)
   const hash = (a, b = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul((b | 0) + 0x9e37, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
   K.roomSeed = (id) => hash(String(id).split('').reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7)) % 100000;
@@ -270,14 +312,19 @@
   // first: the espresso stand's); a restaurant its trade's kind (restaurant/steakhouse, a sushi
   // trade) before its room number's. null: rolled (K.venueOf)
   K.namedVenue = (b, r, recipe, use) => {
+    if (recipe === 'shop') {
+      const t = { boutique: 'boutique', gifts: 'gifts', gallery: 'gifts', outfitter: 'outfitter', general: 'general', pharmacy: 'pharmacy', drugstore: 'pharmacy' }[r.trade];
+      const chr = MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '';
+      return (r.venue && I.venueId('shop', r.venue)) || t || (chr === 'pharmacy' ? 'pharmacy' : null);
+    }
     const tradeKind = recipe === 'restaurant' && r.trade ? I.venueId('restaurant', String(r.trade).split('/').pop()) : null;
     const venue = r.venue || (r.shops && r.shops[0] && r.shops[0].venue) || { pub: 'pub', jazz: 'lounge' }[r.trade] || tradeKind || (recipe === 'restaurant' ? K.typeVenue(b, use) || K.CODE_VENUE[use] : null) || (recipe === 'cafe' && r.trade === 'icecream' ? 'icecream' : null) || (use === 10 ? 'donuts' : null);
     return (venue && I.venueId(recipe, venue)) || null;
   };
   // ---- the back zone (js/interiors.js): the partition's depth when the room has back rooms ----------
-  const BACK_MIN = { diner: 7, cafe: 5, konbini: 6, bank: 6, bar: 6, cleaners: 5, izakaya: 6.5, restaurant: 5.5 }, WALL_T = 0.12;
-  const BACK_SHARE = { bar: 0.2, cafe: 0.25, diner: 0.33, izakaya: 0.15, restaurant: 0.36 };
-  const LINE_KINDS = ['pizzeria', 'mexican', 'shokudo', 'bbq', 'platelunch', 'fastfood', 'soba', 'gyudon', 'takeout'];
+  const BACK_MIN = { diner: 7, cafe: 5, konbini: 6, bank: 6, bar: 6, cleaners: 5, izakaya: 6.5, restaurant: 5.5, shop: 6 }, WALL_T = 0.12;
+  const BACK_SHARE = { shop: 0.22, bar: 0.2, cafe: 0.25, diner: 0.33, izakaya: 0.15, restaurant: 0.36 };
+  const LINE_KINDS = ['pizzeria', 'mexican', 'shokudo', 'bbq', 'platelunch', 'fastfood', 'soba', 'ramen', 'gyudon', 'takeout'];
   K.WALL_T = WALL_T;
   K.backZone = (r) => {
     const min = BACK_MIN[r.recipe];
@@ -372,7 +419,7 @@
       // sit-down place, its pass to the kitchen and no line in the dining room)
       const sch = !r.schemes && V && V.schemes && V.schemes.length > 1 ? V.schemes[Math.floor(F.rng((r.seed | 0) + 31)() * V.schemes.length)] : r.scheme || (r.schemes || [])[0];
       const vBack = vid === 'mexican' && sch === 'booths' ? 'pass' : V && V.back;
-      const frontLine = !!V && ((vBack === 'order' && ['fastfood', 'platelunch', 'takeout', 'mexican'].includes(vid)) || (vBack === 'pass' && !bz) || (vBack === 'counter' && vid === 'soba' && !bz));
+      const frontLine = !!V && ((vBack === 'order' && ['fastfood', 'platelunch', 'takeout', 'mexican'].includes(vid)) || (vBack === 'pass' && !bz) || (vBack === 'counter' && ((vid === 'soba' && !bz) || vid === 'ramen')));
       if (frontLine) hoods.push({ x: lx, y: rd(Df - 0.45), line: true });
       if (kitchenBack) hoods.push({ x: hx, y: rd(D - 0.45) });
     }
@@ -384,7 +431,7 @@
       if (len >= 5.2 && dep >= wd + 2.7 && len * dep >= 26) walkin = { x: rd(right ? W - len + ww / 2 : len - ww / 2), y: rd(D - wd / 2), w: ww, d: wd };
     }
     // (a convenience store's walk-in cooler behind its drinks cases, in a stock room deep enough)
-    if (r.recipe === 'konbini' && bz && bz.Db >= 3.35 && W >= 7) walkin = { x: rd(W / 2), y: rd(bz.y0 + 0.75), w: 2.4, d: 1.5 };
+    if (r.recipe === 'konbini' && bz && bz.Db >= 3.4 && W >= 7) walkin = { x: rd(W / 2), y: rd(bz.y0 + 0.75), w: 2.4, d: 1.5 };
     // the air: US packaged rooftop units (one per 110 m2 or so, up to four) over the front room, spread
     // across it; Japan's ductless units (one per 35 m2 or so, up to six): ceiling cassettes, or wall
     // splits in an old shop, a low one, or a small one

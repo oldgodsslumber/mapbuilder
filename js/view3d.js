@@ -9899,7 +9899,7 @@
     };
     const near = (pt) => { let best = null; frames.forEach(({ fr }, i) => { const dx = pt[0] - fr.p[0], dy = pt[1] - fr.p[1], u = dx * fr.tx + dy * fr.ty, d = Math.abs(dx * fr.nx + dy * fr.ny); if (u > -0.2 && u < fr.len + 0.2 && (!best || d < best.d)) best = { i, u: Math.max(0, Math.min(fr.len, u)), d }; }); return best; };
     // (a spot on wall i as near u as is free)
-    const slide = (i, u, hu, a, bz, out) => { for (let k = 0; k < 40; k++) { const v = u + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.25; if (free(i, v, hu, a, bz, out)) { used[i].push([v - hu - 0.1, v + hu + 0.1]); return v; } } return null; };
+    const slide = (i, u, hu, a, bz, out, lot = true) => { for (let k = 0; k < 40; k++) { const v = u + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.25; if (free(i, v, hu, a, bz, out, lot)) { used[i].push([v - hu - 0.1, v + hu + 0.1]); return v; } } return null; };
     // each hood the roof's fan does not serve (a pitched roof, Japan's, a flat roof with no room over
     // it): its exhaust fan out through the wall it stands against (not the front), at the hood (0.2 m
     // along the wall at most: the wall's first claim, before the meter and the condensers)
@@ -9958,14 +9958,18 @@
     // (the wall nearest the plan's service, else any wall but the front, else the front)
     let s = s0, u = s0 ? slide(s0.i, s0.u, 0.5, zG + 1.0, zG + 2.0, 0.2) : null;
     for (const front of [false, true]) for (let i = 0; i < frames.length && u == null; i++) if (frames[i].front === front && !(s0 && i === s0.i)) { u = slide(i, frames[i].fr.len / 2, 0.5, zG + 1.0, zG + 2.0, 0.2); if (u != null) s = { i }; }
+    // (no room at hand height, a narrow shop's: up over the ground floor's openings, on its back or
+    // side walls, else on its front, as Japan's narrow buildings have them)
+    const over = (i) => Math.max(zG + 2.3, ...frames[i].ops.filter((o) => o[2] < z0 + fh - 0.2).map((o) => o[3] + 0.15));
+    for (const front of [false, true]) for (let i = 0; i < frames.length && u == null; i++) if (frames[i].front === front) { const a = over(i); if (a + 1.0 > z0 + fh + (r.floors > 1 ? 1.5 : -0.1)) continue; u = slide(i, frames[i].fr.len / 2, 0.5, a, a + 1.0, 0.2, !front); if (u != null) s = { i, za: a - zG - 1.0 }; }
     if (s) {
       if (u != null) {
-        const fr = frames[s.i].fr, c = fr.at(u, 0.06), box = frameBox(foldGeo(geo, c[0], c[1]), fr), grey = col(0x9a9ea2), glass = col(0xc8d0d4);
-        box(u - 0.2, 0.05, zG + 1.65, 0.14, 0.2, 0.05, grey); // (the meter base)
-        box(u - 0.2, 0.13, zG + 1.65, 0.075, 0.075, 0.04, glass); // (its glass)
-        box(u + 0.22, 0.06, zG + 1.45, 0.17, 0.24, 0.06, grey); // (the fused disconnect)
-        box(u + 0.36, 0.13, zG + 1.5, 0.015, 0.06, 0.015, col(0xc8201a)); // (its handle)
-        box(u, 0.03, (zG + 1.9 + top) / 2, 0.025, (top - zG - 1.9) / 2, 0.025, grey); // (the conduit up to the roof)
+        const fr = frames[s.i].fr, c = fr.at(u, 0.06), box = frameBox(foldGeo(geo, c[0], c[1]), fr), grey = col(0x9a9ea2), glass = col(0xc8d0d4), zm = zG + (s.za || 0);
+        box(u - 0.2, 0.05, zm + 1.65, 0.14, 0.2, 0.05, grey); // (the meter base)
+        box(u - 0.2, 0.13, zm + 1.65, 0.075, 0.075, 0.04, glass); // (its glass)
+        box(u + 0.22, 0.06, zm + 1.45, 0.17, 0.24, 0.06, grey); // (the fused disconnect)
+        box(u + 0.36, 0.13, zm + 1.5, 0.015, 0.06, 0.015, col(0xc8201a)); // (its handle)
+        box(u, 0.03, (zm + 1.9 + top) / 2, 0.025, (top - zm - 1.9) / 2, 0.025, grey); // (the conduit up to the roof)
         rec.meter = [+c[0].toFixed(3), +c[1].toFixed(3), s.i];
       }
     }
@@ -9982,9 +9986,17 @@
     // (last, on the ground out front beside the door, as a small Japanese shop has it)
     const fronts = frames.map((q, i) => i).filter((i) => frames[i].front);
     for (const [up, walls, lot] of [[false, order, true], [true, order, true], [true, fronts, false], ...(plan.region === 'jp' ? [[false, fronts, false]] : [])]) for (const i of walls) {
-      for (let u = up && !lot ? 0.9 : startAt(i); jobs.length && u < frames[i].fr.len - 0.6; u += 0.25) {
-        const fr = frames[i].fr, za = up ? zG + (lot ? 2.3 : 2.6) : zG + 0.02, hu = 0.5;
-        if (up && z0 + fh < za + 0.8) break;
+      // (from past the meter on to the wall's end, then back from its start: a short wall's free
+      // stretch may be the meter's near side)
+      const u0 = up && !lot ? 0.9 : startAt(i), us = [];
+      for (let u = u0; u < frames[i].fr.len - 0.6; u += 0.25) us.push(u);
+      for (let u = 0.9; u < u0 - 0.2; u += 0.25) us.push(u);
+      for (const u of us) {
+        if (!jobs.length) break;
+        // (up the front: over the shopfront's openings, its glass and door heads)
+        const fr = frames[i].fr, za = up ? (lot ? zG + 2.3 : Math.max(zG + 2.6, ...frames[i].ops.filter((o) => o[2] < z0 + fh - 0.2).map((o) => o[3] + 0.12))) : zG + 0.02, hu = 0.5;
+        // (a building with floors over the room: the wall goes on up past its ceiling)
+        if (up && z0 + fh < za + 0.8 && !(r.floors > 1)) break;
         if (!free(i, u, hu, za, up ? Math.min(top - 0.4, za + 0.75) : za + 0.75, 0.7, lot)) continue;
         // (its line set up the wall to its sleeve, clear of the openings above it)
         const zt = Math.min(top - 0.5, z0 + fh - 0.5);

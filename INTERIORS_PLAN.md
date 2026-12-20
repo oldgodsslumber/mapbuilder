@@ -176,10 +176,24 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
    are now 0.75 m at most.
 4. **More walk-in trades** (room numbers from js/buildings.js usRoom / jpRoom; INTERIORS_AUDIT.md
    lists what the painted rooms show today), by how often they appear:
-   1. General shops: 1 (shelves of goods), 9 (shelves only: general store, pharmacy), 14 (boutique,
-      gifts, outfitter).
-   2. Japan's food shops: 19 ramen counter, 25 takeout counter (the takeout kind), 22 counter shop,
-      24 greengrocer, 23 sake and liquor (with 33 liquor in the US).
+   1. **General shops: DONE (2026-12-20).** Rooms 1, 9 and 14 are the `shop` recipe, with six kinds
+      (I.VENUES.shop, odds by look): variety, general store, pharmacy, boutique, outfitter, gift
+      shop. Room 9 in a convenience store or gas station is the konbini recipe; a big box has no
+      walk-in. Every kind puts the cash wrap on the door's side wall past the 1.4 m decompression
+      zone and keeps stock on every wall.
+      - Variety and general stores: gondolas with end caps.
+      - Pharmacy: dispensary counter and shelves across the back, with waiting chairs.
+      - Clothing (boutique, outfitter): fitting rooms and a mirror past the staff door, then a
+        display table and a rack grid.
+      - Gift shop: tables and stepped displays.
+      New catalog family: apparel (js/furnish-apparel.js). A kind is named by trade (boutique,
+      gifts, gallery, outfitter, general, pharmacy) or by the pharmacy character.
+      Not yet: a shop with a home over it (its doors are the house's, so there is no steel back
+      door for the room), and a row of shops with no back wall for each shop's own door.
+   2. Japan's food shops: **19 ramen and 25 takeout DONE (2026-12-20)**: restaurant kinds `ramen`
+      (new: the counter and open line, a U where wide enough, tables beyond) and `takeout`
+      (I.CODE_VENUE 19, 25). Still to do: 22 counter shop, 24 greengrocer, 23 sake and liquor
+      (with 33 liquor in the US).
    3. Personal services: 30 salon, 31 nail salon.
    4. Specialty shops: 13 antiques, 35 books, 34 phones, 38 cards and party, 39 mattresses,
       40 gallery, 41 fish market, 15 marine supply, 42 ice cream (the cafe's kind).

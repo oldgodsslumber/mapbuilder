@@ -424,6 +424,7 @@ sit behind or at one end.
   | **Soba and udon** (Japan, phase 3) | A counter with stools before the noodle boiler, tables, a raised zashiki down the far wall of a wide, deep shop (getabako by it), a ticket machine at some, a sample case at half [R6]. |
   | **Yakiniku** (Japan, some US cities, phase 3) | A gas grill set in every table and booth table, a drop hood with its duct over each grill (rim about 1.3 m over the floor; up-draft ducts 100–175 mm), dark walls, downlights between the hoods [R7]. |
   | **Gyudon** (Japan, phase 3) | A horseshoe (U) counter round the staff well, its open end to the line or the kitchen door, stools all round its outside 0.62 m apart; two Us side by side in a shop 10.8 m wide; wall counters with stools down a side the U leaves room by; a ticket machine at most; a straight counter in a shop under 6.2 m wide [R8]. |
+  | **Ramen shop** (Japan, room 19; researched 2026-12-20) | Counter seating dominates: about 7–15 stools facing the cooks across the counter, with the noodle boiler and stockpots in sight behind it, often counter only. Bigger shops add a few tables (Menya Inoichi Hanare, 16 seats, counter plus tables). Two or so waiting seats inside the door; a ticket machine by the door in most; water self-service. Code: restaurant kind `ramen` (back counter; a U in a room wide enough; tables beyond; the line kept in the front room even with a back zone; ticket machine 85%) [R11] |
   | **Conveyor sushi** (kaiten, phase 3) | A lane down the floor from the kitchen: the belt round a raised divider, guests' counters on both sides with a hot-water tap and a tea box at every seat; booths at right angles along one side in a wide shop, stools along the other; tables beyond [R9]. |
 
 - **Sources:** totalfood.com/how-to-create-a-restaurant-floor-plan; bizfluent.com/how-5020199-calculate-interior-space-restaurant-seatings.html;
@@ -442,6 +443,7 @@ sit behind or at one end.
   - [R8] Wikipedia: Gyudon; SoraNews24 2016/04/10 (the U counter); nissyoku ogura20240729 (ticket machines).
   - [R9] Wikipedia: Conveyor belt sushi; japantravel 59037; phys.org 2013-08 sushi-go-round; gov-online hlj 20120201.
   - [R10] Wikipedia: Take-out; Wikipedia: American Chinese cuisine (the takeout storefront).
+  - [R11] tryotter.com wiki "what is a ramen shop" (10–30 seats, the open kitchen); kimecopak.ca "optimizing seating in small ramen shops" (counter-only bars 8–15 seats, 15–25 typical); enprimeurclub.com Ichiyoken (11 counter seats), Menya Eita (7 counter seats, a couple of waiting seats), Menya Inoichi Hanare (16, counter and tables); arido.ca Misoya (13 seats in 51 sq m).
 
 **Cafe**
 - **Flow:** order and pay, then along the bar to a separate pickup 1.2–1.5 m past the register. The
@@ -552,6 +554,38 @@ sit behind or at one end.
   bars, slim gum packs, lidded tubs and little bins of wrapped pieces; a candy filler's top is a
   pegboard of hooks, carded and bagged candy hanging on each.
 - Sources: [research/interiors-notes.md](research/interiors-notes.md), "Shop fixtures".
+
+**General shops (rooms 1, 9, 14; researched 2026-12-19; RECIPES.shop)**
+- **Entrance:** keep the first 1.5–4.5 m inside the door open (the "decompression zone"); tables
+  set right at the door turn shoppers back. The prime display ("power wall") is just right of the
+  entrance; the main path runs counter-clockwise from there.
+- **Cash wrap:** in a small shop with little staff, at the front, most often on the left as you enter
+  (the end of the path), not in the doorway itself. Small impulse goods at the register. Don't crowd
+  fixtures round it.
+- **Aisles:** 0.9 m (36 in) is the ADA minimum and the usual browsing width, wider near the door;
+  1.2 m where it fits.
+- **Fixtures:** low in the middle, tall along the walls (the walls carry the stock, the middle stays
+  see-through); in a free-flow boutique displays rise toward the back.
+- **Boutique and outfitter:** loop or free-flow plan: garment racks (round racks, four-way racks) on
+  the floor, wall bays of hanging clothes with folded stacks on a shelf above, a display table of
+  folded goods near the front past the decompression zone; fitting rooms at the back (a mirror
+  outside them, a seat for whoever waits); a floor mirror. An outfitter adds gear shelving.
+- **Gift shop:** low tables and stepped displays in the middle, taller wall shelving round it, the
+  cash wrap front left with impulse goods.
+- **Pharmacy (independent):** the pharmacy counter at the back (the one fixed rule), the dispensary
+  behind it (at least 10 ft / 3 m of working counter and about 250 sq ft in some states), the front
+  end of gondolas (health and beauty, sundries) between it and the door, a register at the front
+  too; waiting chairs by the pickup window. 1,100–1,800 sq ft for an independent, 10,000+ for a
+  chain. **General and variety store:** gondolas of packaged goods, wall shelving, the counter by the
+  door.
+- **As built:** a convenience store or a gas station's shop (room 9 or 1 by its building) is the
+  konbini recipe, US style; a big box is too big for one room and stays painted.
+- Sources: [Shopify, retail store layouts](https://www.shopify.com/retail/the-ultimate-guide-to-retail-store-layouts),
+  [Shopify, design for a small store](https://www.shopify.com/blog/design-for-small-store),
+  [StoreSupply, boutique floor plans](https://www.storesupply.com/customer-connection/boutique-floor-plan-layouts-maximize-small-spaces),
+  [Fit Small Business, fitting rooms](https://fitsmallbusiness.com/fitting-room-design-tips/),
+  [PBA Health, retail pharmacy layouts](https://www.pbahealth.com/the-essential-guide-to-retail-pharmacy-layouts/),
+  [49 Pa. Code 27.16](https://www.law.cornell.edu/regulations/pennsylvania/49-Pa-Code-SS-27-16).
 
 **Laundromat**
 - **Machines:**
