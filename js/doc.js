@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 109;
+  const VERSION = 110;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,20 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 109 -> 110: the roadside pads (fast food, donuts, convenience, bank, pharmacy, sit-down
+    // restaurant) stand a row of stalls back from the street, not three, and fit a village's
+    // commercial lots (Coastal New England's 22 x 34 m): each type's front setback and least lot
+    // only ever come down to the new ones (a hand edit already smaller stays). What stands keeps
+    // its footprint (rolled once); what is placed from now on takes them.
+    109(w) {
+      const types = (w.styleLibrary && w.styleLibrary.buildingTypes) || [], d = legacyLibrary().buildingTypes;
+      for (const id of Object.keys(MB.defaults.padBefore)) {
+        const t = types.find((x) => x.id === id), n = d.find((x) => x.id === id);
+        if (!t || !n) continue;
+        if (t.setbacks && t.setbacks.front > n.setbacks.front) t.setbacks = Object.assign({}, t.setbacks, { front: n.setbacks.front });
+        if (Array.isArray(t.minLot)) t.minLot = [Math.min(t.minLot[0], n.minLot[0]), Math.min(t.minLot[1], n.minLot[1])];
+      }
     },
     // 108 -> 109: the business mix audit (BUSINESS_MIX_AUDIT.md), New England: Main Street rows of
     // coffee, bakeries, grocers, restaurants, pubs and taverns, barbers and salons, and a harbor

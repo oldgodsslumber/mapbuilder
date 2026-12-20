@@ -5032,9 +5032,10 @@
     // (no closet off the hall: the mop sink and its bucket on the back wall, first)
     // (beside a walk-in front the mop sink goes down the far side instead)
     const back = runAlong(L, Z, 's', 0.05, len - 0.05, [...(c.closet === false && !wf ? [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', st, { kind: ['bucket'] })] : []), rack(), rack(), rack(), rack()], wf && Z[3] - wf.y1 < 0.95 + 0.5 ? c.avoidS.concat([[wf.x0 - Z[0] - 0.05, wf.x1 - Z[0] + 0.95]]) : c.avoidS);
-    aim(t, back.slice(0, 1), 'the racks');
-    // (a rack's depth past the door: the side runs start further in)
-    const deepS = 0.55, sd = sides(c, Z, 1.5), clear = { w: clearW, e: clearE };
+    aim(t, back.filter((q) => q.spec.family === 'rack').slice(0, 1), 'the racks');
+    // (the back run's deepest piece past the door, a rack's or a mop sink's: the side runs stop short
+    // of it, its front kept clear)
+    const deepS = Math.max(0.55, ...back.map((q) => q.rect[3] - q.rect[1] + 0.1)), sd = sides(c, Z, 1.5), clear = { w: clearW, e: clearE };
     const backNear = c.backX - Z[0] < len / 2 ? 'w' : 'e';
     // by the back door: the roll cage, the hand truck, totes; the other side: mop sink, bucket, desk
     const startOf = (w) => Math.max(sd[w], clear[w]);
@@ -7599,7 +7600,16 @@
     }
     return true;
   };
-  I.fromBuilding = (b, wins, fh) => {
+  // I.shopDoors(b, wins): a row of shops' front doors (resolved.shops, more than one), in order
+  // along the front; [] for a building of one shop. Each is a shop's own room (I.fromBuilding's
+  // unit), as the outside draws it: one door, one shop, one room.
+  I.shopDoors = (b, wins) => {
+    const r = b && b.resolved;
+    if (!r || !r.shops || r.shops.length < 2 || !wins || !wins.length) return [];
+    const fd = r.frontDir || [0, -1], zLow = Math.min(...wins.map((w) => w.z - w.h / 2)), t = [-fd[1], fd[0]];
+    return wins.filter((w) => w.h >= 2 && w.z - w.h / 2 < zLow + 0.3 && w.nx * fd[0] + w.ny * fd[1] > 0.9 && (w.role === 1.75 || !w.solid)).sort((p, q) => p.x * t[0] + p.y * t[1] - (q.x * t[0] + q.y * t[1]));
+  };
+  I.fromBuilding = (b, wins, fh, unit) => {
     const E = 0.15, r = b.resolved, fp = r && r.footprint;
     if (!fp || fp.length < 3) return null;
     const use = wins.map((w) => Math.floor(w.use || 0)).find((k) => I.RECIPE_BY_USE[k]);
@@ -7608,7 +7618,8 @@
     // (a house's: its solid front door, the garage's left out)
     const fd = r.frontDir || [0, -1], home = !!(MB.yard && MB.yard.isHome && MB.yard.isHome(b)), ws = home ? wins.filter((w) => w.role !== 2.6) : wins;
     const zLow = Math.min(...ws.map((w) => w.z - w.h / 2));
-    const door = ws.filter((w) => w.h >= 2 && w.z - w.h / 2 < zLow + 0.3 && w.nx * fd[0] + w.ny * fd[1] > 0.9 && (w.role === 1.75 || !w.solid || (home && (!w.role || w.role === 2) && w.w <= 1.8))).sort((p, q) => q.h - p.h || q.w - p.w)[0];
+    const sd = unit != null ? I.shopDoors(b, wins) : [];
+    const door = sd.length ? sd[Math.max(0, Math.min(sd.length - 1, unit | 0))] : ws.filter((w) => w.h >= 2 && w.z - w.h / 2 < zLow + 0.3 && w.nx * fd[0] + w.ny * fd[1] > 0.9 && (w.role === 1.75 || !w.solid || (home && (!w.role || w.role === 2) && w.w <= 1.8))).sort((p, q) => q.h - p.h || q.w - p.w)[0];
     if (!door) return null;
     const z0 = door.z - door.h / 2;
     // the front wall: the footprint's side the door is on
@@ -7630,6 +7641,18 @@
     const along = (p) => (p[0] - A[0]) * u[0] + (p[1] - A[1]) * u[1], inn = (p) => (p[0] - A[0]) * n[0] + (p[1] - A[1]) * n[1];
     const a0 = Math.min(along(A), along(B)), a1 = Math.max(along(A), along(B)), depth = Math.max(...fp.map(inn)), dAt = along([door.x, door.y]);
     let x0 = a0 + E, x1 = a1 - E;
+    // (a row's unit: its own bay of the front, view3d's shopBays: equal shares, a pilaster 0.34 m
+    // wide between them; its own trade's glass says what it is)
+    let shop = null, useU = use;
+    if (sd.length) {
+      const n2 = r.shops.length, uw = (a1 - a0) / n2, k = Math.max(0, Math.min(n2 - 1, Math.floor((dAt - a0) / uw)));
+      shop = Object.assign({ k }, r.shops[k]);
+      x0 = a0 + k * uw + (k > 0 ? 0.17 + E : E); x1 = a0 + (k + 1) * uw - (k < n2 - 1 ? 0.17 + E : E);
+      // (its room number by its shop's trade, as the 2D roll has it: B.roomUser's shop)
+      const B2 = MB.buildings, ty = B2 && B2.type ? B2.type(b.buildingType) || {} : {};
+      const ru = B2 && B2.roomUser ? B2.roomUser(b, r, ty, fh || 3.6, b.seed | 0) : null, own = ru && shop.trade ? Math.floor(ru.shop(k, shop.trade)) : 0;
+      if (I.RECIPE_BY_USE[own]) useU = own;
+    }
     // (a drive-through's window on a side wall: the room against that wall, when the door still falls
     // in it, so the window opens into the room, js/furniture.js F.pad)
     const dwv = wins.find((w) => w.drive && Math.abs(w.nx * u[0] + w.ny * u[1]) > 0.9), dSide = dwv ? Math.sign(dwv.nx * u[0] + dwv.ny * u[1]) : 0;
@@ -7643,12 +7666,13 @@
       if (gA > dAt) x1 = Math.min(x1, gA - g.w / 2 - 0.5); else x0 = Math.max(x0, gA + g.w / 2 + 0.5);
     }
     // (a front wider than one room's 20 m: a unit of something bigger, not a building of its own)
-    const whole = a1 - a0 - 2 * E <= 20;
+    const whole = !shop && a1 - a0 - 2 * E <= 20;
     const W = +(x1 - x0).toFixed(3), D = +Math.min(18, depth - 2 * E).toFixed(3), H = +Math.max(2.8, Math.min(4.2, (fh || 3.6) - 0.3)).toFixed(3);
     // (what the place is: rolled when the building was generated, b.interior (js/buildings.js
     // B.rollInterior), else by its room number)
-    const roll = b.interior && b.interior.recipe ? b.interior : null;
-    const recipe = roll ? roll.recipe : K.recipeOf(use, r.trade, MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '', !!(MB.yard && MB.yard.isHome && MB.yard.isHome(b)));
+    // (a row's unit rolls its own, by its shop's trade and kind: the building's one roll is no unit's)
+    const roll = !shop && b.interior && b.interior.recipe ? b.interior : null;
+    const recipe = roll ? roll.recipe : K.recipeOf(useU, shop ? shop.trade : r.trade, MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '', !!(MB.yard && MB.yard.isHome && MB.yard.isHome(b)));
     if (!recipe) return null;
     if (W < (recipe === 'izakaya' ? 2.6 : 4) || D < 4) return null;
     // (a row of shops with no back wall for each shop's own door: none, as js/buildings.js rolls it)
@@ -7666,8 +7690,13 @@
       const dn = w.nx * n[0] + w.ny * n[1], du = w.nx * u[0] + w.ny * u[1];
       const wall = dn < -0.9 ? 'front' : du < -0.9 ? 'left' : du > 0.9 ? 'right' : null;
       if (!wall) continue;
+      // (a side window only on this room's own side wall: a row's middle unit has party walls)
+      if ((wall === 'left' && Math.abs(rx([w.x, w.y]) + E) > 0.6) || (wall === 'right' && Math.abs(rx([w.x, w.y]) - W - E) > 0.6)) continue;
       const c = wall === 'front' ? rx([w.x, w.y]) : ry([w.x, w.y]), len = wall === 'front' ? W : bz ? bz.Df + 0.05 - 0.15 : D;
-      const a = c - w.w / 2, bb = c + w.w / 2, sill = w.z - w.h / 2 - z0, head = w.z + w.h / 2 - z0;
+      let a = c - w.w / 2, bb = c + w.w / 2;
+      // (a row's unit: its shop window runs to the pilaster, a little past the room's own span)
+      if (shop && wall === 'front') { if (a < 0.05 && a > -0.45) a = 0.05; if (bb > len - 0.05 && bb < len + 0.4) bb = len - 0.05; }
+      const sill = w.z - w.h / 2 - z0, head = w.z + w.h / 2 - z0;
       if (a < 0.05 || bb > len - 0.05 || head > H - 0.05 || sill < 0) continue;
       // (w.drive: the lot's drive-through window, js/view3d.js driveWindow: its station stands inside it)
       out.windows.push(Object.assign({ wall, a: +a.toFixed(3), b: +bb.toFixed(3), sill: +sill.toFixed(3), head: +head.toFixed(3) }, w.drive ? { drive: w.drive } : {}));
@@ -7689,8 +7718,8 @@
     if (recipe === 'izakaya') region = 'jp';
     // (the venue's kind: the one rolled with the building (b.interior), else the one it names (its
     // trade's, its type's, its room number's: K.namedVenue); else I.plan rolls one)
-    const venue = (roll && roll.venue) || K.namedVenue(b, r, recipe, use);
-    const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : {}), seed: K.roomSeed(b.id), W, D, H,
+    const venue = shop ? shop.venue || K.namedVenue(b, Object.assign({}, r, { trade: shop.trade }), recipe, useU) : (roll && roll.venue) || K.namedVenue(b, r, recipe, use);
+    const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : {}), seed: K.roomSeed(shop ? b.id + '#' + shop.k : b.id), W, D, H,
       freestanding: whole && I.freestanding(b), ...(backAt != null ? { backAt } : {}), ...(roll && roll.edits && roll.edits.length ? { edits: roll.edits } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null,

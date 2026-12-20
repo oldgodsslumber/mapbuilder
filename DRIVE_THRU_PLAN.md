@@ -168,3 +168,10 @@ For the Northeast:
   `donut-shop` pads join the three Northeast packs' commercial low (the coffee-and-donut
   drive-through is the Northeast strip's own), in the same `also` + migration step as the banks and
   pharmacies. The food interior station is step 5, the same module.
+
+## Pad sizes (2026-12-20)
+
+The roadside pads were cut to fit a village's commercial lots and to stop paving acres for nothing
+(REGION_PACK_GUIDE.md 5a): one row of stalls in front, minLot 22-23 m frontage for the small ones.
+The lane still needs 4 m beside the building and 4 m behind it (furniture.js `pad`). A pad's paving
+follows the lot's polygon, so reshaping the lot reshapes the parking.

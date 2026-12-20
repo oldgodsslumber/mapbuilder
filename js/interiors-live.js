@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=463';
+        s.src = 'js/' + n + '.js?v=464';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -59,8 +59,28 @@
   // how near (x, y) is to building b, for choosing which room to build: its front door's distance
   // (the shop whose door you walk up to, in a row of them), else its walls' and a little more
   function nearness(b, x, y) {
-    const d = frontDoor(b), e = edgeDist(b.resolved.footprint, x, y);
+    const sd = shopDoors(b), e = edgeDist(b.resolved.footprint, x, y);
+    if (sd.length) return Math.min(e + 3, ...sd.map((w) => Math.hypot(w.x - x, w.y - y)));
+    const d = frontDoor(b);
     return d ? Math.min(Math.hypot(d[0] - x, d[1] - y), e + 3) : e + 3;
+  }
+  // a row of shops' doors (js/interiors.js I.shopDoors: each its own room), and which of them (x, y)
+  // is nearest (null: a building of one shop)
+  const shopCache = new WeakMap();
+  function shopDoors(b) {
+    const r = b.resolved;
+    if (!r || !r.shops || r.shops.length < 2) return [];
+    if (shopCache.has(r)) return shopCache.get(r);
+    const wins = MB.view3d.buildingWins(b.id) || [], sd = MB.interiors.shopDoors(b, wins);
+    if (wins.length) shopCache.set(r, sd);
+    return sd;
+  }
+  function unitAt(b, x, y) {
+    const sd = shopDoors(b);
+    if (!sd.length) return null;
+    let k = 0;
+    sd.forEach((w, i) => { if (Math.hypot(w.x - x, w.y - y) < Math.hypot(sd[k].x - x, sd[k].y - y)) k = i; });
+    return k;
   }
   const insideFp = (fp, x, y) => { let c = false; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) if ((fp[i][1] > y) !== (fp[j][1] > y) && x < ((fp[j][0] - fp[i][0]) * (y - fp[i][1])) / (fp[j][1] - fp[i][1]) + fp[i][0]) c = !c; return c; };
   function candidate(x, y, r) {
@@ -101,7 +121,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=463');
+      worker = new Worker('js/furnish-worker.js?v=464');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -141,13 +161,13 @@
   // (a frame's share of the building, ms)
   const BUDGET = 8;
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
-  async function build(b) {
+  async function build(b, unit = null) {
     const V3 = MB.view3d, host = V3.walkHost(), I = MB.interiors, B = MB.buildings;
     const wins = V3.buildingWins(b.id);
     if (!wins || !wins.length) return null;
     const type = B.type(b.buildingType) || {};
     const fh = b.resolved.floorHeight || type.floorHeight || 3.6;
-    const at = I.fromBuilding(b, wins, fh);
+    const at = I.fromBuilding(b, wins, fh, unit);
     if (!at) return null;
     const T = [performance.now()];
     const plan = I.plan(at.room);
@@ -214,7 +234,7 @@
       for (const z of zs) z.visible = false;
     }
     T.push(performance.now());
-    const room = { id: b.id, b, ivKey: JSON.stringify(b.interior || null), at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
+    const room = { id: b.id, unit, b, ivKey: JSON.stringify(b.interior || null), at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
     V3.setCuts(at.cuts);
     V3.hideWins(at.wins);
     T.push(performance.now());
@@ -296,7 +316,7 @@
     MB.walk.setRoom(null, []);
     cur = null;
   }
-  IL.current = () => (cur ? { id: cur.id, recipe: cur.plan.room.recipe, venue: cur.plan.room.venue || null, label: (MB.interiors.venue(cur.plan.room) || {}).label || null, room: cur.plan.room, pieces: cur.plan.pieces.length, doors: cur.grp.userData.doors.map((d) => +d.t.toFixed(2)), open: cur.open.slice() } : null);
+  IL.current = () => (cur ? { id: cur.id, unit: cur.unit, recipe: cur.plan.room.recipe, venue: cur.plan.room.venue || null, label: (MB.interiors.venue(cur.plan.room) || {}).label || null, room: cur.plan.room, pieces: cur.plan.pieces.length, doors: cur.grp.userData.doors.map((d) => +d.t.toFixed(2)), open: cur.open.slice() } : null);
   IL.plan = () => (cur ? cur.plan : null);
   // the room's frame in map space ({o, u, n, z}: js/interiors.js I.toMap)
   IL.frame = () => (cur ? cur.at.frame : null);
@@ -616,7 +636,7 @@
       if (sameB && d < LEAVE && cur.ivKey !== JSON.stringify(b.interior || null)) {
         busy = true;
         try {
-          const old = cur, next = await build(b);
+          const old = cur, next = await build(b, old.unit);
           if (!next) { teardown(); return; }
           old.grp.parent && old.grp.parent.remove(old.grp);
           old.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -627,7 +647,10 @@
         } finally { busy = false; }
         return;
       }
-      if (sameB && d < LEAVE && (!other || other.id === cur.id)) { hideAll(); return; }
+      // (a row of shops: the next shop's door clearly nearer than this one's, outside: its room instead)
+      const sd = sameB && !inside && cur.unit != null ? shopDoors(b) : [], k2 = sd.length ? unitAt(b, me.x, me.y) : null, dd = (k) => Math.hypot(sd[k].x - me.x, sd[k].y - me.y);
+      const switchUnit = k2 != null && k2 !== cur.unit && sd[cur.unit] && dd(k2) < dd(cur.unit) - 1;
+      if (sameB && d < LEAVE && !switchUnit && (!other || other.id === cur.id)) { hideAll(); return; }
       teardown();
     }
     const b = candidate(me.x, me.y, NEAR);
@@ -637,7 +660,7 @@
       if (!(await load())) return;
       if (W.state !== 'walking') return;
       const t0 = performance.now();
-      cur = await build(b);
+      cur = await build(b, unitAt(b, me.x, me.y));
       IL.lastBuildMs = Math.round(performance.now() - t0);
       if (cur && !raf) { lastT = 0; raf = requestAnimationFrame(animate); }
     } catch (e) {

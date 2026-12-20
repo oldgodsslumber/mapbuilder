@@ -183,6 +183,42 @@ shelf, often with the water heater.
   building deeper than the 18 m room) or with no back zone has no exit there; the door outside stays
   shut. A map saved before rolls were kept is rolled on opening, the same way, and keeps it once saved.
 
+### 1.7a Rows of small businesses: one door, one room (the user's rule)
+
+- **Businesses side by side are the norm, not the exception**: New England main streets, New York
+  avenues, Tokyo shotengai, New Orleans storefront rows, strip centers. Two or three small shops
+  behind one facade, each with its own door, is everywhere.
+- **Inside matches outside: one shop door, one room.** A building with `resolved.shops` (more than
+  one) has one room per shop. The room spans only that shop's bay of the front (view3d `shopBays`:
+  equal shares with a 0.34 m pilaster between them), and its kind comes from that shop's own trade
+  (`B.roomUser(...).shop(k, trade)` and `shop.venue`). Its seed is `b.id + '#' + k`.
+  (js/interiors.js `I.shopDoors`, and `I.fromBuilding`'s `unit`.) The building's single roll
+  (`b.interior`) is no unit's.
+- **The walker gets the room of the door they're nearest** (js/interiors-live.js `unitAt`). Walking
+  outside to a neighbor's door, clearly nearer, builds that shop's room instead. Never while you
+  stand inside.
+- **A middle unit has party walls.** Only an end unit takes the building's side windows. A shop
+  window that runs into the pilaster is clamped to the room's span instead of dropped, so every unit
+  keeps its storefront glass.
+- **Each unit's back door is its own** (js/yard.js `rowDoors`: one per shop, in its own span).
+- Not yet: the interior designer's edits on a row (they're kept on the building, not per unit).
+
+### 1.7b Doors (the user's rules)
+
+- **Only sliding doors open by themselves.** A swing front door waits for E like any other door, and
+  its prompt says so.
+- **E near a door opens the door.** It never puts the scooter down there (js/walk.js asks
+  `IL.doorNear` first).
+- **A doorway shows floor, never ground.** The front door gets a threshold across the wall's
+  thickness (from the facade to the room's floor); the back door its sill and steps.
+- **What's on a door is attached to it.** A vault door's handle is a boss, a hub and four spokes
+  with knobs, every part touching the slab, so it swings with the door and never reads as loose
+  bits in the air.
+- **A facade feature that covers the front covers the glass too.** A fast-food entry tower's
+  ground floor is solid, so the storefront glass gives way to its span (view3d `towerKeep` in the
+  ground floor's keep-out list). The room reads the same window list, so the inside has no window
+  there either.
+
 ### 1.8 Building services in the room and outside (researched; js/interiors.js `services`)
 
 **One plan for both sides.** js/interior-kinds.js `K.servicesPlan(room)` decides once, from the room's

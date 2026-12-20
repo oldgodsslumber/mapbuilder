@@ -1665,6 +1665,34 @@
     }
     return out;
   }
+  // The bounds of a lot's polygon pl (in its front frame) that stay inside it: the sides' innermost
+  // reach over the depth from the street to the building's back (be), the back's nearest over the
+  // width between them (a lot pulled in at one corner is paved to that corner, not past it).
+  // (sampled half a metre in from each end, so a lot's own straight sides give its own extents)
+  // Sampled every metre; on a rectangle, its own extents.
+  function innerBounds(pl, u0, u1, v1, be) {
+    const cross = (fixU, t) => {
+      const out = [];
+      for (let i = 0; i < pl.length; i++) {
+        const p = pl[i], q = pl[(i + 1) % pl.length], a = fixU ? p[0] : p[1], c = fixU ? q[0] : q[1];
+        if ((a <= t && c > t) || (c <= t && a > t)) { const k = (t - a) / (c - a); out.push(fixU ? p[1] + (q[1] - p[1]) * k : p[0] + (q[0] - p[0]) * k); }
+      }
+      return out;
+    };
+    let lo = u0, hi = u1;
+    const vTo = Math.min(v1, Math.max(be.v1, be.v0 + 1));
+    for (let v = 0.5; v <= vTo; v += 1) {
+      const xs = cross(false, v);
+      if (xs.length < 2) continue;
+      lo = Math.max(lo, Math.min(...xs)); hi = Math.min(hi, Math.max(...xs));
+    }
+    let top = v1;
+    for (let u = lo + 0.5; u <= hi - 0.5; u += 1) {
+      const ys = cross(true, u);
+      if (ys.length >= 2) top = Math.min(top, Math.max(...ys));
+    }
+    return { u0: lo, u1: hi, v1: top };
+  }
   function pad(b) {
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
@@ -1683,7 +1711,9 @@
     const csn = CASINO_SIGN[b.buildingType], crng = U.mulberry32(B.hash('casino|' + b.id + '|' + (b.seed | 0)));
     const casinoSign = (cu, v) => ({ t: 'casino', u: cu, v, w: csn.w, h: csn.h[0] + crng() * (csn.h[1] - csn.h[0]), seed: Math.floor(crng() * 1e6), name: CASINO_NAMES[Math.floor(crng() * CASINO_NAMES.length)], show: CASINO_SHOWS[Math.floor(crng() * CASINO_SHOWS.length)] });
     const any = (l) => l[Math.floor(rng() * l.length)];
-    const lu0 = Math.max(le.u0, 0) + 0.6, lu1 = Math.min(le.u1, len) - 0.6, lv1 = le.v1 - 0.8, strip = 1.8;
+    // (the lot's inner bounds, not its box: a corner pulled in brings the paving in with it)
+    const ib = innerBounds(lot.polygon.map(local), Math.max(le.u0, 0), Math.min(le.u1, len), le.v1, be);
+    const lu0 = ib.u0 + 0.6, lu1 = ib.u1 - 0.6, lv1 = ib.v1 - 0.8, strip = 1.8;
     const out = { world, local, kind, brand: CIVIC_SIGN[kind] || B.brand(b), strip, loop: null, paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], wall: { v: be.v0, u0: be.u0, u1: be.u1, v1: be.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
     const prop = (t, pu, pv, along, l, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len: l, w, h, color });
     const geo = frontage(lot, world, len, out);

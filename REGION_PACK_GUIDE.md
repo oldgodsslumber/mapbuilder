@@ -93,7 +93,8 @@ Also every pack needs:
 - an auto-zone preset (`{id, name, biome, use, density}`) per signature zone, named so the user can
   find it ("Jackson Town · commercial · low (Western storefronts)");
 - membership in the region's defaults list (`MB.defaults.jacksonPacks` and the like);
-- big types gated by `minLot` so they only land on big lots and stay uncommon;
+- big types gated by `minLot` so they only land on big lots and stay uncommon (only big ones: an
+  ordinary business's `minLot` must fit the pack's own commercial lots, 5a);
 - farm-style uses (ranches, dude ranches, fish piers) built on the farm or waterfront paths, not
   squeezed into ordinary lots.
 
@@ -113,6 +114,32 @@ mean smaller buildings:
   lighthouse, a café, an antler arch) at true size.
 - Some other specific buildings may take a little less footprint; that is a per-building call,
   not a blanket rule. Note the choice in the plan.
+
+### 5a. No wasted space (the user's rule)
+
+Space is the scarcest thing on a game map. A type that asks for more room than it uses keeps
+businesses off lots where they'd fit, and leaves acres of empty asphalt where they do land.
+
+- **Small businesses stand side by side.** Two or three shops behind one facade, sharing party
+  walls, is normal almost everywhere: New England main streets, New York, Tokyo, New Orleans, strip
+  centers. Prefer row and multi-shop types (`shops`) for small trades over a freestanding building
+  each. Every shop in a row is its own room inside (INTERIORS_GUIDE.md 1.7a).
+- **`minLot` must fit the pack's own commercial lots.** A type is skipped when the lot is under 92%
+  of its `minLot`. Check it against the pack's `lots.commercial` (Coastal New England: 22 x 34 m)
+  before shipping. A business that never fits the pack's lots never appears. Use `minLot` only for
+  types that truly need a big lot (big boxes, plants, hotels with a loop), not for ordinary
+  businesses.
+- **Front setbacks: a row of stalls and an aisle, not a sea of parking.** A roadside pad (fast food,
+  donuts, convenience, bank, pharmacy, sit-down restaurant) stands 11-14 m back: the walk, one row of
+  stalls, the aisle. The shared pads are now fast food 13 m (minLot 23 x 34), donuts 11 m (22 x 30),
+  convenience 12 m (23 x 32), bank 12 m (23 x 34), pharmacy 14 m (34 x 44), restaurant 13 m
+  (23 x 32). doc.js migration 109 only ever lowers a map's own values.
+- **Interiors as big as they need, no bigger.** A room with large empty floor is a defect (the
+  user's note on a bank's hall). Fill it, or make the building smaller.
+- **Paving follows the lot.** A pad's paving is bounded by the lot's own polygon (furniture.js
+  `innerBounds`), not its bounding box, so pulling in one corner of a lot brings the parking in.
+- What stands keeps its footprint (rolled once). New rules reach new placements, a Randomize, or a
+  rezone.
 
 ## 6. The small things
 
