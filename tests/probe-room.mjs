@@ -11,8 +11,8 @@ const ctx = { console, Math, Float32Array, Uint32Array, Uint8Array, Int32Array, 
 ctx.window = ctx; ctx.globalThis = ctx;
 vm.createContext(ctx);
 for (const f of [...files, 'js/interiors.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
-const I = ctx.MB.interiors;
-const room = { recipe, venue: venue === '-' ? undefined : venue, seed: +seed, W: +W, D: +D, H: +(process.env.H || 3.2), door: { x: dx ? +dx : 1.6, w: 1.0 }, ...(back ? { backAt: +back, hasBack: true } : {}), ...(process.env.FREE ? { freestanding: true } : {}), ...(process.env.FOOD ? { food: true } : {}), ...(process.env.REGION ? { region: process.env.REGION } : {}) };
+const I = ctx.MB.interiors; if (process.env.DBG) ctx.MB[process.env.DBG] = true;
+const room = { recipe, venue: venue === '-' ? undefined : venue, seed: +seed, W: +W, D: +D, H: +(process.env.H || 3.2), door: { x: dx ? +dx : 1.6, w: +(process.env.DW || 1.0) }, ...(back ? { backAt: +back, hasBack: true } : {}), ...(process.env.FREE ? { freestanding: true } : {}), ...(process.env.FOOD ? { food: true } : {}), ...(process.env.LOOK ? { look: process.env.LOOK } : {}), ...(process.env.REGION ? { region: process.env.REGION } : {}) };
 if (process.env.WIN) room.windows = process.env.WIN.split(',').map((s) => { const [wall, a, b] = s.split(':'); return { wall, a: +a, b: +b, sill: 0.9, head: 2.4 }; });
 const plan = I.plan(room);
 for (const p of plan.pieces) if ((!p.flat || process.env.FLAT) && (p.role || process.env.ALL)) console.log((p.role || p.spec.family + '.' + (p.spec.kind || '')).padEnd(16), 'z' + (p.zone || 0), p.rect.map((v) => v.toFixed(2)).join(' '));

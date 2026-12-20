@@ -105,7 +105,9 @@ for (const kind of KINDS) {
       const lacks = I.restaurantLacks(p);
       if (lacks.length) bad.lacks.push(`${tag}: ${lacks.join(', ')}`);
       const front = p.pieces.filter((q) => !q.zone), roles = new Set(front.map((q) => q.role));
-      const Df = p.rooms[0].rect[3], area = W * Df, seats = front.reduce((s, q) => s + q.seats.length, 0);
+      // (the waiting nook, its bench and the floor its partition closes off, isn't dining floor)
+      const nk = front.filter((q) => q.group === 'partition' && q.rect[3] < 2.6), nookA = front.some((q) => q.group === 'wait') && nk.length ? (Math.max(...nk.map((q) => q.rect[2])) - Math.min(...nk.map((q) => q.rect[0]))) * Math.max(...nk.map((q) => q.rect[3])) : 0;
+      const Df = p.rooms[0].rect[3], area = W * Df - nookA, seats = front.reduce((s, q) => s + (q.group === 'wait' ? 0 : q.seats.length), 0);
       st.seats += seats; st.area += area;
       const ps = area / Math.max(1, seats);
       st.perSeat.push(ps);

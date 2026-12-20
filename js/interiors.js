@@ -2534,18 +2534,25 @@
         const hp = side ? [Math.min(x, x + sg * (ex / 2 + 0.75)), y - 0.4, Math.max(x, x + sg * (ex / 2 + 0.75)), y + 0.4] : null;
         if (hp && L.pieces.some((p) => !p.on && !p.flat && p.z0 < 1.6 && pieceRects(p).some((q) => rectHit(q, hp, 0)))) continue;
         const p = putAt(spec, x, y, side ? (sg > 0 ? -Math.PI / 2 : Math.PI / 2) : 0, 0, { role });
-        keep.push(side ? [Math.min(x - ex / 2 - 0.3, x + sg * (ex / 2 + 0.9)), 0, Math.max(x + ex / 2 + 0.3, x + sg * (ex / 2 + 0.9)), y + ey / 2 + 0.3] : [x - ex / 2 - 0.3, 0, x + ex / 2 + 0.3, y + ey / 2 + 0.9]);
-        return { p, sg, x, y, ex, ey };
+        const keepR = side ? [Math.min(x - ex / 2 - 0.3, x + sg * (ex / 2 + 0.9)), 0, Math.max(x + ex / 2 + 0.3, x + sg * (ex / 2 + 0.9)), y + ey / 2 + 0.3] : [x - ex / 2 - 0.3, 0, x + ex / 2 + 0.3, y + ey / 2 + 0.9];
+        keep.push(keepR);
+        return { p, sg, x, y, ex, ey, keepR, yIn };
       }
       return null;
     };
     // (the host stand 1.5 m in, room for a short line of guests inside the door, turned side-on to
     // face them as they come in; the host's place beside it, away from the way in)
-    if (sit && W >= 5.5) { const hs = L.roll('station', 'restaurant', { kind: ['host'] }), h = (D >= 7 && entryPiece(hs, 'host stand', true, 1.5)) || entryPiece(hs, 'host stand', true, 0.9) || entryPiece(hs, 'host stand', true, 0.35); if (h) { hostSide = h.sg; hostP = h.p; out.targets.push({ what: "the host's place", p: [h.x + h.sg * (h.ex / 2 + 0.4), h.y], r: 0.3 }); } }
+    // (a buffet's is the cashier's, where the guests pay on the way in: 0.9 m in at most)
+    // (hostRec: what to take up to stand it nearer the door, when a piece the kind must have finds no
+    // wall for it, below)
+    let hostRec = null;
+    const hostAt = (hs, h) => { hostSide = h.sg; hostP = h.p; const tg = { what: "the host's place", p: [h.x + h.sg * (h.ex / 2 + 0.4), h.y], r: 0.3 }; out.targets.push(tg); hostRec = { hs, h, tg }; };
+    if (sit && W >= 5.5) { const hs = L.roll('station', 'restaurant', { kind: ['host'] }), h = (D >= 7 && vid !== 'buffet' && entryPiece(hs, 'host stand', true, 1.5)) || entryPiece(hs, 'host stand', true, 0.9) || entryPiece(hs, 'host stand', true, 0.35); if (h) hostAt(hs, h); }
     // ---- the waiting nook (some sit-down rooms; rolled once, on the room's own seed) ------------------
     // beside the way in (away from the host, else past the host's place): a bench on the front wall, a partition 1.1 m before it
     // closing the nook off from the dining room, open toward the door (to the side wall when that is
     // near, else standing free)
+    let nookRec = null;
     if (sit && W >= 7 && D >= 7 && F.rng((((room.seed | 0) * 61) ^ 0x1b873593) >>> 0)() < (jp ? 0.25 : 0.4)) {
       const sides = hostSide ? [[-hostSide, door.x - hostSide * (door.w / 2 + 0.45)], [hostSide, hostSide > 0 ? hostP.rect[2] + 0.35 : hostP.rect[0] - 0.35]] : (door.x < W / 2 ? [1, -1] : [-1, 1]).map((g) => [g, door.x + g * (door.w / 2 + 0.45)]);
       for (const [sg, xa] of sides) {
@@ -2562,10 +2569,14 @@
         const yPc = 0.05 + bD + 1.1 + pd / 2, xb = xa + sg * len;
         const r = [Math.min(xa, xb), 0, Math.max(xa, xb), yPc + pd / 2];
         if (hitAny(r, 0.02)) continue;
+        const n0 = L.pieces.length;
         for (let i = 0; i < n; i++) L.put(ps, xa + sg * (pw / 2 + i * (pw + 0.004)), yPc, 0, 0, { role: 'partition', group: 'partition' });
         const bx = xa + sg * (0.2 + bW / 2), b = putAt(bn, bx, 0.05 + bD / 2, Math.PI, 0, { role: 'bench', group: 'wait' });
-        if (b.seats && b.seats.length) out.targets.push(...seatTargets(b, 'a bench'));
-        keep.push([r[0], 0, r[2], yPc + pd / 2 + 0.3]);
+        const tg = b.seats && b.seats.length ? seatTargets(b, 'a bench') : [];
+        out.targets.push(...tg);
+        const keepR = [r[0], 0, r[2], yPc + pd / 2 + 0.3];
+        keep.push(keepR);
+        nookRec = { ps: L.pieces.slice(n0), keepR, tg };
         break;
       }
     }
@@ -2770,10 +2781,31 @@
     // taken up, that piece put, the bus station tried again)
     let bus = null;
     const placeBus = () => { bus = sit && W * D >= 60 ? wallTry((w) => L.roll('station', jp ? 'wagon' : 'bus', jp ? null : { kind: R() < 0.7 ? ['bus'] : ['buscart'] }, { w }), jp ? [1.0, 0.85] : [1.4, 1.1, 0.9], 'bus station', true, 0, true) : null; };
+    // (and then, still none: the waiting nook taken up; then the host stand moved up by the door, side-on)
     const must = (put) => {
-      if (put() || !bus) return;
-      L.pieces.splice(L.pieces.indexOf(bus), 1); keep.splice(keep.indexOf(bus.keepR), 1); out.targets.splice(out.targets.findIndex((q) => q.what === 'the bus station'), 1); bus = null;
-      put(); placeBus();
+      if (put()) return;
+      if (bus) {
+        L.pieces.splice(L.pieces.indexOf(bus), 1); keep.splice(keep.indexOf(bus.keepR), 1); out.targets.splice(out.targets.findIndex((q) => q.what === 'the bus station'), 1); bus = null;
+        const ok = put(); placeBus();
+        if (ok) return;
+      }
+      if (nookRec) {
+        for (const q of nookRec.ps) L.pieces.splice(L.pieces.indexOf(q), 1);
+        keep.splice(keep.indexOf(nookRec.keepR), 1);
+        for (const t of nookRec.tg) out.targets.splice(out.targets.indexOf(t), 1);
+        nookRec = null;
+        if (put()) return;
+      }
+      if (hostRec && hostRec.h.yIn > 0.35) {
+        const { hs, h, tg } = hostRec;
+        L.pieces.splice(L.pieces.indexOf(h.p), 1); keep.splice(keep.indexOf(h.keepR), 1); out.targets.splice(out.targets.indexOf(tg), 1); hostRec = null;
+        const h2 = entryPiece(hs, 'host stand', true, 0.35);
+        if (h2) hostAt(hs, h2);
+        put();
+        // (none by the door then: wherever it goes once the piece stands, the other side of the way in)
+        const h3 = h2 ? null : (D >= 7 && entryPiece(hs, 'host stand', true, 1.5)) || entryPiece(hs, 'host stand', true, 0.9) || entryPiece(hs, 'host stand', true, 0.35);
+        if (h3) hostAt(hs, h3);
+      }
     };
     placeBus();
     if (vid === 'steakhouse') must(() => wallTry((w) => L.roll('display', 'steakhouse', null, { w }), [1.5, 1.2], 'meat case', false));
@@ -2788,16 +2820,30 @@
     let isle = false;
     if (V.buffet) {
       const avail = Math.min(7.4, zy1 - zy0 - 2.4), nI = zx1 - zx0 >= 11 ? 2 : 1;
-      if (avail >= 1.6 && zx1 - zx0 >= 4.4) {
-        const n = Math.max(1, Math.min(3, Math.floor((avail + 0.02) / 2.0))), st = L.roll('station', 'buffet', { kind: ['steam'] }, { w: Math.min(3.0, Math.max(1.5, (avail - 0.02 * (n - 1)) / n)) }), sf = L.fp(st), sW = sf.mx[0] - sf.mn[0], sD = sf.mx[1] - sf.mn[1];
-        const runL = n * sW + (n - 1) * 0.01, yc = (zy0 + zy1) / 2;
+      if (avail >= 1.6 && zx1 - zx0 >= 3.4) {
+        const n0 = Math.max(1, Math.min(3, Math.floor((avail + 0.02) / 2.0)));
         for (let k = 0; k < nI; k++) {
-          const xc = nI === 1 ? (zx0 + zx1) / 2 : zx0 + (zx1 - zx0) * (k ? 0.73 : 0.27), r = [xc - sD / 2 - 1.2, yc - runL / 2 - 1.2, xc + sD / 2 + 1.2, yc + runL / 2 + 1.2];
-          if (hitAny([xc - sD / 2 - 0.9, yc - runL / 2 - 0.9, xc + sD / 2 + 0.9, yc + runL / 2 + 0.9], 0)) continue;
-          for (let i = 0; i < n; i++) putAt(st, xc, yc - runL / 2 + sW * (i + 0.5) + 0.01 * i, Math.PI / 2, 0, { role: 'steam table', group: 'buffet' + k });
-          isle = true;
-          keep.push(r);
-          out.targets.push({ what: 'the buffet', p: [xc + sD / 2 + 0.6, yc], r: 0.3 }, { what: 'the buffet', p: [xc - sD / 2 - 0.6, yc], r: 0.3 });
+          const xc = nI === 1 ? (zx0 + zx1) / 2 : zx0 + (zx1 - zx0) * (k ? 0.73 : 0.27);
+          // (in the middle of the floor; else one steam table fewer, or the run pushed back, clear of what
+          // stands by the way in: the host's place, a waiting nook)
+          let done = false;
+          const tries = [];
+          for (let n = n0; n >= 1; n--) tries.push([n, Math.min(3.0, Math.max(1.5, (avail - 0.02 * (n - 1)) / n))]);
+          for (const w of [2.4, 1.8, 1.5]) if (w < tries[tries.length - 1][1] - 0.01) tries.push([1, w]);
+          for (const [n, tw] of tries) {
+            if (done) break;
+            const st = L.roll('station', 'buffet', { kind: ['steam'] }, { w: tw }), sf = L.fp(st), sW = sf.mx[0] - sf.mn[0], sD = sf.mx[1] - sf.mn[1];
+            const runL = n * sW + (n - 1) * 0.01;
+            for (const yc of [(zy0 + zy1) / 2, zy1 - 1.2 - runL / 2]) {
+              if (yc - runL / 2 - 1.2 < zy0 - 0.01 && yc !== (zy0 + zy1) / 2) continue;
+              if (hitAny([xc - sD / 2 - 0.9, yc - runL / 2 - 0.9, xc + sD / 2 + 0.9, yc + runL / 2 + 0.9], 0)) continue;
+              for (let i = 0; i < n; i++) putAt(st, xc, yc - runL / 2 + sW * (i + 0.5) + 0.01 * i, Math.PI / 2, 0, { role: 'steam table', group: 'buffet' + k });
+              isle = done = true;
+              keep.push([xc - sD / 2 - 1.2, yc - runL / 2 - 1.2, xc + sD / 2 + 1.2, yc + runL / 2 + 1.2]);
+              out.targets.push({ what: 'the buffet', p: [xc + sD / 2 + 0.6, yc], r: 0.3 }, { what: 'the buffet', p: [xc - sD / 2 - 0.6, yc], r: 0.3 });
+              break;
+            }
+          }
         }
       }
     }
@@ -2851,6 +2897,7 @@
       const seatRole = bar ? 'stool' : n === 'bench' ? 'bench' : 'chair';
       const px = setW + ai, py = setD + ai, m = 0.2;
       let ng = 0, rows = null, cols = null;
+      const sets = [];
       // (rows: the main grid's row lines, which a later grid and the gap fill keep to, so the room
       // reads as rows of tables down its length, not sets scattered wherever one fits)
       // (an aisle eased by up to a fifth, never under 0.6 m, when that fits one more column or row:
@@ -2877,11 +2924,12 @@
         for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
         const [x, y] = at(i, j, best.fx, best.fy);
         if (!clear(x, y)) continue;
-        const grp = 'table' + ng++, t = L.put(tb, x, y, 0, 0, { role: 'table', group: grp });
+        const grp = 'table' + ng++, t = L.put(tb, x, y, 0, 0, { role: 'table', group: grp }), tg = [];
         for (const [dx, dy, a] of SIDES) {
           const cx = n === 'rect' ? x + dx * tw : x + dx * d, cy = n === 'rect' ? y + dy * d : y + dy * d;
-          out.targets.push(...seatTargets(L.put(ch, cx, cy, a, 0, { role: seatRole, group: grp }), bar ? 'a stool' : 'a chair'));
+          tg.push(...seatTargets(L.put(ch, cx, cy, a, 0, { role: seatRole, group: grp }), bar ? 'a stool' : 'a chair'));
         }
+        out.targets.push(...tg); sets.push({ grp, tg });
         dress(t, grp);
         }
       };
@@ -2891,6 +2939,16 @@
       if (sideFront && sideFront.y1 - zy0 > setD + 0.4) grid(right ? zx1 - 0.3 : 0.3, right ? W - 0.3 : zx0 + 0.3, zy0, sideFront.y1, Math.max(0.55, ai), rows);
       // (and past its back end, where the service wall is free)
       if (sideFront && zy1 - sideFront.y2 > setD + 0.4) grid(right ? zx1 - 0.3 : 0.3, right ? W - 0.3 : zx0 + 0.3, sideFront.y2, zy1, Math.max(0.55, ai), rows);
+      // (a grid's aisles eased to 0.6 m can shut a wall-side seat in: a set the walker can't sit at
+      // dropped, one at a time, the gap fill then taking the floor it leaves)
+      for (let k = 0; k < sets.length; k++) {
+        const reach = I.flood(I.grid({ room: { W, D }, pieces: L.pieces, walls: [], doors: room.doors }), door);
+        const bad = sets.find((st) => !st.tg.every((q) => reach(q.p[0], q.p[1], q.r)));
+        if (!bad) break;
+        for (let i = L.pieces.length - 1; i >= 0; i--) if (L.pieces[i].group === bad.grp) L.pieces.splice(i, 1);
+        for (const q of bad.tg) out.targets.splice(out.targets.indexOf(q), 1);
+        sets.splice(sets.indexOf(bad), 1); k--;
+      }
       // (then whatever floor the grids left between the booths, the wall pieces and the way in: a set
       // wherever one clears what stands by its aisle, kept only while every seat, the kitchen's door and
       // the back hall's stay reachable)
@@ -7429,7 +7487,8 @@
       const c = wall === 'front' ? rx([w.x, w.y]) : ry([w.x, w.y]), len = wall === 'front' ? W : bz ? bz.Df + 0.05 - 0.15 : D;
       const a = c - w.w / 2, bb = c + w.w / 2, sill = w.z - w.h / 2 - z0, head = w.z + w.h / 2 - z0;
       if (a < 0.05 || bb > len - 0.05 || head > H - 0.05 || sill < 0) continue;
-      out.windows.push({ wall, a: +a.toFixed(3), b: +bb.toFixed(3), sill: +sill.toFixed(3), head: +head.toFixed(3) });
+      // (w.drive: the lot's drive-through window, js/view3d.js driveWindow: its station stands inside it)
+      out.windows.push(Object.assign({ wall, a: +a.toFixed(3), b: +bb.toFixed(3), sill: +sill.toFixed(3), head: +head.toFixed(3) }, w.drive ? { drive: w.drive } : {}));
       out.wins.push(w);
       out.cuts.push(cutOf(w));
     }
