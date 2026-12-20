@@ -7184,7 +7184,7 @@
     // passage behind it. Each leaf pivots at its hinge (a swing door) or slides along the wall.
     const doors = [];
     for (const d of plan.doors) {
-      const a = d.x - d.w / 2, b = d.x + d.w / 2, rec = { door: d, auto: d.wall === 'front', leaves: [] };
+      const a = d.x - d.w / 2, b = d.x + d.w / 2, rec = { door: d, auto: d.wall === 'front' && d.open === 'slide', leaves: [] };
       doors.push(rec);
       // (a vault door: its piece is the door, standing open; the gap has no leaf)
       if (d.fixed) { rec.auto = false; rec.fixed = true; continue; }
@@ -7207,7 +7207,10 @@
           B(uc - 0.06, uc + 0.06, wz - 0.06, wz + 0.06, -e, -e + 0.1, metal);
           B(uc - 0.32, uc + 0.32, wz - 0.015, wz + 0.015, -e + 0.08, -e + 0.11, metal);
           B(uc - 0.015, uc + 0.015, wz - 0.32, wz + 0.32, -e + 0.08, -e + 0.11, metal);
-          for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, cu = uc + Math.cos(a) * 0.3, cz = wz + Math.sin(a) * 0.3; B(cu - 0.03, cu + 0.03, cz - 0.03, cz + 0.03, -e + 0.08, -e + 0.11, metal); }
+          // (a four-spoke handle, every part touching: a boss on the plate, the hub out from it, the
+          // spokes from the hub, a knob on each spoke's end)
+          B(uc - 0.11, uc + 0.11, wz - 0.11, wz + 0.11, -e, -e + 0.03, metal);
+          for (const [du, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const cu = uc + du * 0.32, cz = wz + dz * 0.32; B(cu - 0.035, cu + 0.035, cz - 0.035, cz + 0.035, -e + 0.07, -e + 0.12, metal); }
           for (const dz of [0.5, -0.5]) B(uc - 0.05, uc + 0.05, wz + dz - 0.05, wz + dz + 0.05, -e, -e + 0.04, metal);
           for (let k = 0; k < 5; k++) { const z = 0.3 + (k * (oh - 0.6)) / 4; B(u1, u1 + 0.03, z - 0.035, z + 0.035, zc - 0.05, zc + 0.05, metal); }
           B(-0.06, 0.06, 0.1, oh - 0.1, -0.06, 0.06, 'pull');
@@ -7700,7 +7703,7 @@
     const carve = { cx: door.x - door.nx * 0.05, cy: door.y - door.ny * 0.05, ux: -door.ny, uy: door.nx, hu: door.w / 2 - 0.03, hd: 0.6, z0: z0 - 0.6, z1: z0 + door.h };
     // (backY: the building's back wall, in the room's frame: a room that reaches it has a back door
     // to the outside, js/interiors-live.js)
-    return { room, frame: { o, u, n, z: z0 }, cuts: out.cuts, carve, wins: out.wins, backY };
+    return { room, frame: { o, u, n, z: z0 }, cuts: out.cuts, carve, wins: out.wins, backY, frontY: +Math.min(0, ry([door.x, door.y])).toFixed(3) };
   };
   // a room point (x, y, height) in map coordinates
   I.toMap = (fr, x, y, h) => [fr.o[0] + fr.u[0] * x + fr.n[0] * y, fr.o[1] + fr.u[1] * x + fr.n[1] * y, fr.z + h];
@@ -7722,7 +7725,7 @@
       size: { width: at.room.W, depth: at.room.D, height: at.room.H },
       // (revision 4: every door's kind and middle (at: x, y); a door between rooms is on wall 'inner',
       // walls[wall index] its wall)
-      doors: plan.doors.map((d) => Object.assign({ wall: d.wall, kind: d.kind || d.wall, x: r4(d.x), width: r4(d.w), height: d.wall === 'front' ? d.top || 2.2 : d.top || 2.1, leaves: d.fixed ? 0 : d.leaves || 1, open: d.open || 'swing', auto: d.wall === 'front', at: d.at.map(r4) }, d.wall === 'inner' ? { wallIndex: d.wi, swing: d.swing || 1 } : {}, d.fixed ? { fixed: true } : {})),
+      doors: plan.doors.map((d) => Object.assign({ wall: d.wall, kind: d.kind || d.wall, x: r4(d.x), width: r4(d.w), height: d.wall === 'front' ? d.top || 2.2 : d.top || 2.1, leaves: d.fixed ? 0 : d.leaves || 1, open: d.open || 'swing', auto: d.wall === 'front' && d.open === 'slide', at: d.at.map(r4) }, d.wall === 'inner' ? { wallIndex: d.wi, swing: d.swing || 1 } : {}, d.fixed ? { fixed: true } : {})),
       windows: (plan.windows || []).map((w) => ({ wall: w.wall, from: w.a, to: w.b, sill: w.sill, head: w.head })),
       transom: plan.transom ? { bottom: plan.transom.z0, top: plan.transom.z1 } : null,
       wallColor: hex(plan.wall), floorMaterial: plan.floorMat,

@@ -65,11 +65,20 @@ for (const kind of ['diner', 'konbini']) {
   await shot(`gfx-iw-${kind}-outside.png`);
   const shut = await W(() => MB.interiorsLive.current().doors);
   check(kind + ': the front door shut while you are away', shut[0] === 0, shut);
-  // walk up to the door: it opens
+  // walk up to the door: a sliding one opens by itself; a swing door waits for E (and E is the
+  // door's, not a scooter's)
   await W(([x, y]) => MB.walk.goTo(x, y), [d.x + d.nx * 1.6, d.y + d.ny * 1.6]);
   await sleep(1600);
+  const slide = await W(() => MB.interiorsLive.current().room.door.open === 'slide');
+  if (!slide) {
+    const still = await W(() => MB.interiorsLive.current().doors);
+    check(kind + ': a swing front door stays shut until E', still[0] === 0, still);
+    check(kind + ': E is the door\'s by it', await W(() => MB.interiorsLive.doorNear() && /open the door/.test(MB.interiorsLive.prompt())));
+    await page.keyboard.press('e');
+    await sleep(1600);
+  }
   const opened = await W(() => MB.interiorsLive.current().doors);
-  check(kind + ': the front door opens as you walk up', opened[0] > 0.95, opened);
+  check(kind + (slide ? ': the sliding front door opens as you walk up' : ': E opens the swing front door'), opened[0] > 0.95, opened);
   await shot(`gfx-iw-${kind}-door.png`);
   // walk in (W held, looking in)
   await page.keyboard.down('w');

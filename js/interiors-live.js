@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=462';
+        s.src = 'js/' + n + '.js?v=463';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -101,7 +101,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=462');
+      worker = new Worker('js/furnish-worker.js?v=463');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -236,6 +236,10 @@
       m.userData.interior = true;
       grp.add(m);
     };
+    // (the front door's threshold: across the city's wall to the room's floor, so no ground shows
+    // in the doorway)
+    const fd = plan.room.door;
+    if (fd && at.frontY != null) { const a = fd.x - fd.w / 2 - 0.05, b = fd.x + fd.w / 2 + 0.05; box(a, b, at.frontY - 0.06, 0.02, -0.08, 0.004); at.stepTops.push([a, at.frontY - 0.06, b, 0.02, 0]); }
     for (const d of plan.doors) {
       if (!d.out) continue;
       const a = d.x - d.w / 2 - 0.05, b = d.x + d.w / 2 + 0.05, y0 = plan.room.D - 0.01, y1 = at.backY + 0.04;
@@ -312,6 +316,8 @@
     room.plan.doors.forEach((d, i) => { if (d.fixed || d.locked) return; const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
     return best;
   }
+  // a door within reach (E is the door's then, not the scooter's)
+  IL.doorNear = () => { if (!cur || MB.walk.state !== 'walking') return false; const me = MB.walk.where(); return nearestDoor(cur, me.x, me.y) >= 0; };
   // E: open or shut the nearest door (a glass door held as you leave it)
   IL.use = () => {
     if (!cur || MB.walk.state !== 'walking') return false;

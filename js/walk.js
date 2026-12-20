@@ -753,7 +753,9 @@
     if (k === 'e') {
       // get on / off a scooter; else open or shut the nearest door of a room (js/interiors-live.js)
       const IL = MB.interiorsLive;
-      if (Rd() && (Rd().prompt() || !IL || !IL.prompt())) Rd().use();
+      // (a door at hand first: never the scooter put down when you meant the door)
+      if (IL && IL.doorNear && IL.doorNear()) IL.use();
+      else if (Rd() && (Rd().prompt() || !IL || !IL.prompt())) Rd().use();
       else if (IL) IL.use();
       return;
     }
@@ -1028,7 +1030,7 @@
   // what E / F would do here (a scooter near), or why not
   let promptEl = null, promptText = null, wasRiding = false;
   function showPrompt() {
-    const t = (Rd() ? Rd().prompt() : '') || (MB.interiorsLive ? MB.interiorsLive.prompt() : '');
+    const IL = MB.interiorsLive, t = (IL && IL.doorNear && IL.doorNear() ? IL.prompt() : '') || (Rd() ? Rd().prompt() : '') || (IL ? IL.prompt() : '');
     if (!promptEl || !promptEl.isConnected) { promptEl = host.renderer.domElement.parentElement && host.renderer.domElement.parentElement.querySelector('.walk-prompt'); promptText = null; }
     if (!promptEl || t === promptText) return;
     promptText = t;

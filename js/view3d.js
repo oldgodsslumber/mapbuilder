@@ -7197,6 +7197,7 @@
         peak = Math.max(peak, zt + 0.16);
       }
     }
+    let towerKeep = null; // (an entry tower's span along the front: the ground floor's glass gives way to it)
     if (!rules && !b._sec) {
       const fi = frontWallOf(fp, r.frontDir);
       if (fi >= 0) {
@@ -7335,6 +7336,7 @@
           // colour on the front, 0.25 m proud, so the room inside keeps its corner)
           const kB = col(B.brand(b)), sx = mx + tx * sgn * o + nx * 0.125, sy = my + ty * sgn * o + ny * 0.125;
           geo.box(sx, (z0 + top) / 2, -sy, s2, (top - z0) / 2, 0.125, ang, kB);
+          towerKeep = [len / 2 + sgn * o, s2 + 0.1];
           geo.box(cx, (top + tt) / 2, -cy, s2, (tt - top) / 2, s2, ang, kB);
           geo.box(cx, tt + 0.1, -cy, s2 + 0.12, 0.1, s2 + 0.12, ang, trim);
           peak = Math.max(peak, tt + 0.2);
@@ -7760,6 +7762,7 @@
         }
         // the door, and whatever else stands at ground level on the front
         const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
+        if (isFront && towerKeep) keepOut.push(towerKeep);
         let mainDoor = null; // [centre, width] of the front door, once placed
         if (gate) {
           const gh = Math.min(3.6, fh - 0.35);
