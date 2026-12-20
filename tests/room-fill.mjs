@@ -8,7 +8,7 @@ const { page, check } = t;
 await page.goto(URL_ + 'furniture.html', { waitUntil: 'load' });
 await page.waitForFunction(() => window.MB && MB.interiors && MB.interiors.plan, { timeout: 60000 });
 // (a small property of each trade too, and every other room under a low 2.8 m ceiling)
-const SIZES = { shop: [[4.5, 7], [6, 10], [8, 14], [12, 16]], diner: [[6, 7], [8, 9], [10, 13], [12, 16]], cafe: [[5, 6], [7, 9], [9, 12], [11, 15]], konbini: [[5, 6], [9, 11], [10, 13], [13, 16]], bank: [[6, 7], [8, 10], [11, 14], [14, 18]], bar: [[6, 6], [8, 11], [11, 14], [13, 17]], cleaners: [[4.5, 6], [6, 8], [8, 11], [10, 13]], laundromat: [[5, 7], [7, 10], [9, 13], [11, 15]], izakaya: [[3, 7.5], [3.5, 8], [5, 10], [6, 11], [8, 11]], restaurant: [[6, 9], [8, 12], [10, 15], [12, 16]] };
+const SIZES = { shop: [[4.5, 7], [6, 10], [8, 14], [12, 16]], diner: [[6, 7], [8, 9], [10, 13], [12, 16]], cafe: [[5, 6], [7, 9], [9, 12], [11, 15]], konbini: [[5, 6], [9, 11], [10, 13], [13, 16]], bank: [[6, 7], [8, 10], [11, 14], [14, 18]], bar: [[6, 6], [8, 11], [11, 14], [13, 17]], cleaners: [[4.5, 6], [6, 8], [8, 11], [10, 13]], laundromat: [[5, 7], [7, 10], [9, 13], [11, 15]], izakaya: [[3, 7.5], [3.5, 8], [5, 10], [6, 11], [8, 11]], restaurant: [[6, 9], [8, 12], [10, 15], [12, 16]], salon: [[4.5, 9], [6.5, 12], [9, 14]], countershop: [[4, 7], [6, 9]], office: [[5, 9], [8, 12], [11, 15]], gaming: [[8, 12], [12, 16]], hall: [[8, 10], [12, 15]], civic: [[7, 10], [10, 14], [12, 16]] };
 const res = await page.evaluate((SIZES) => {
   const I = MB.interiors, out = [];
   for (const [recipe, sizes] of Object.entries(SIZES)) for (const [W, D] of sizes) for (let seed = 1; seed <= 4; seed++) {

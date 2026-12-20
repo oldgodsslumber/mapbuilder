@@ -1828,7 +1828,7 @@
   const hashN = (n) => ((Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) >>> 7);
   B.roomSeed = (b) => (hashN(b.seed | 0) % 9973) + 1;
   // the ground-floor rooms you can walk into (js/interiors.js RECIPE_BY_USE; js/interiors-live.js)
-  B.WALKIN = [1, 6, 7, 9, 10, 11, 12, 14, 17, 18, 19, 20, 21, 25, 32, 36, 43, 44, 46, 50];
+  B.WALKIN = [1, 6, 7, 9, 10, 11, 12, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 33, 41, 32, 36, 43, 44, 46, 50, 30, 31, 42, 13, 15, 34, 35, 38, 39, 40, 2, 16, 28, 37, 26, 47, 45, 48, 49, 3, 4, 5];
   B.roomUser = (b, r, type, fh, seed) => {
     if (seed == null) seed = B.roomSeed(b);
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;

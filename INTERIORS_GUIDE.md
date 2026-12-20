@@ -587,6 +587,63 @@ sit behind or at one end.
   [PBA Health, retail pharmacy layouts](https://www.pbahealth.com/the-essential-guide-to-retail-pharmacy-layouts/),
   [49 Pa. Code 27.16](https://www.law.cornell.edu/regulations/pennsylvania/49-Pa-Code-SS-27-16).
 
+**Liquor stores, sake shops, greengrocers, fish shops (rooms 33, 23, 24, 41; researched 2026-12-20; kinds of RECIPES.shop)**
+- Liquor store (US, room 33): a neighborhood store is about 90–185 sq m (1,000–2,000 sq ft); a walk-in beer cave needs 280 sq m and up. Spirits carry the margin and sit by or behind the counter. Wine goes on wall racks, beer in cooler doors along the back. Code: the cash wrap with a wall of spirits behind it, reach-in cooler doors across the back wall, bottle gondolas with stacked beer cases at their ends, bottle walls and up to three wine racks. [L1]
+- Sake shop (sakaya, Japan, room 23): the same frame in a sake shop's look: refrigerated cases of sake, wall shelves of isshobin and 720 ml bottles, sake crates. The izakaya grew out of sakaya that let customers drink on the premises; a standing kakuuchi corner is a later addition. [L2]
+- Greengrocer (yaoya, Japan, room 24) and fish shop (room 41, and room 24 with a fish trade): stands of produce, or of fish on ice, along the walls and down the floor; a drinks cooler; the register by the door. Code: market family stands (produce, fish). [L3]
+  - [L1] pos.toasttab.com "how to design a liquor store"; posnation.com "small liquor store interior design"; wineracksamerica.com wine store layout guide; cstoredive.com beer cave remodels.
+  - [L2] Wikipedia: Izakaya (from sakaya, the sake shop).
+  - [L3] japantimes.co.jp 2010/08/14 (yaoya on local shopping streets); spoon-tamago.com Vegeo Vegeco (a yaoya fitted out traditionally).
+
+**Counter shop (Japan, room 22; 2026-12-20; RECIPES.countershop)**
+- The small family shop on a shopping street that sells over a glass case: rice crackers, tofu, rice, sweets, tea, crafts. The customer stands on a short strip of floor before the case, and the stock and the work are behind it. Code: a case counter across the room (a second length butted on in a wide shop; a 0.95 m staff pass at the end) with boxed goods in the case and a register on it; stock shelves on the back wall; a work table on the side wall when there is room; wall shelves of boxed goods, a bench and a plant on the customers' side. Display cases are stocked in every recipe (counter `goods`: pastries on trays in a cafe or bakery case, boxed stock in a shop's).
+
+**Salons: hair, barber, nails (rooms 30, 31; researched 2026-12-20; RECIPES.salon)**
+- Hair salon: 35–50 sq ft (3.3–4.6 sq m) a styling chair with its walkway; 5–6 ft (1.5–1.8 m) between stations, 5 ft clear before one; main aisles 4 ft (1.2 m), secondary 3 ft (0.9 m). The shampoo bowls are grouped on one plumbing wall, usually at the back. The front desk and the waiting seats are by the door, with retail shelves of product. Code: stations (mirror and counter) down both side walls at 1.6 m with the chair before each; the shampoo units side by side on the back wall between the rows; a back-to-back island of stations down the middle when the room is wide enough (0.9 m aisles). [S1]
+- Barbershop: the barber chairs in a row down one wall facing their mirrors, the waiting chairs down the other wall facing them, the register on the first station, often no desk. Code: that, with a single shampoo unit at the back in a wider shop and a second row of chairs past the waiting chairs when it fits.
+- Nail salon: manicure tables toward the front, pedicure chairs toward the back near the plumbing runs; tables 100–120 cm wide, 38–61 cm deep; about 20–30 sq ft (2–3 sq m) a manicure station. Every table and foot spa needs source-capture ventilation (Boston: 50 CFM a station). Code: manicure tables down the far wall (the tech's stool between the table and the wall, the client's chair before it), pedicure thrones down the door's wall with the tech's stool before each (on the back wall in a narrow room), the polish racks on the walls that are left. [S2]
+  - [S1] homestyler.com "salon space planning standards"; minervabeauty.com station buying guide and 800/1,400 sq ft floor plans; glossgenius.com hair salon floor plan.
+  - [S2] boston.gov "Ventilation source capture for salons" (2017); nailsmag.com 344321 (manicure area layout); biz.booksy.com (manicure table sizes); coohom.com hair, nail and spa layout standards.
+
+**Specialty shops (rooms 13, 15, 34, 35, 38, 39, 40; 2026-12-20; kinds of RECIPES.shop)**
+- Bookshop (35): wood bookcases on every wall and down the floor in gondola runs (1.0 m aisles), a reading chair, impulse goods at the register. Card and party shop (38): wire card racks along the walls, gondolas of party goods. Phone shop (34): demo tables spaced wide (1.1 m) with the accessory wall round them, no candy at the counter. Marine supply (15): gondolas and wall shelving of packaged gear (rope, hardware) like a general store.
+- Art gallery (40): white walls hung with art, plinths spaced 1.8 m apart, a bench; no shelving, no filler racks. Antiques shop (13): a crowded mix of glass curio towers, armchairs and tables on wood floors, wood bookcases of old books, curio cabinets on the walls.
+- Mattress store (39): mattresses on low frames in rows across the floor, 0.6 m between beds and 1.1 m at their feet, each with pillows and a price card; a chair or two, pillow shelves, carpet or wood floors. New catalog family: bed (js/furnish-beds.js: the showroom mattress and the made bed, twin to king).
+
+**Offices (rooms 2, 16, 28, 37; researched 2026-12-20; RECIPES.office)**
+- Storefront offices: a realtor (16) or a tax preparer (37) has a front desk by the door and waiting chairs at the window, then rows of desks, the agent behind each facing the door and one or two client chairs before it. Filing cabinets fill the walls.
+- Open office (2): desks back to back in islands down the room (benching), a task chair outside each; pulling a chair out takes 0.45-0.5 m, and an aisle behind seated people is 1.0 m, better 1.2 m; filing on the walls, a kitchenette with its coffee.
+- Japan's office (28): the island layout (shima-gata), facing desks pushed together by section so the group can talk without standing; the section chief's desk across the head of the island facing down it (traditional firms seat staff where the manager can see them). Steel filing along the walls, a reception counter at the door, carpet tile. [O1]
+  - [O1] japanintercultural.com "ogata heya or cubicles"; kddi.com smart-office column 09 (island layouts, 1,000-1,200 mm behind seats); japantimes.co.jp 2020/05/30 (managers watching rows).
+
+**Pachinko and casinos (rooms 26, 47; 2026-12-20; RECIPES.gaming)**
+- Pachinko parlor (Japan, 26): the prize counter by the entrance; islands (shima) of machines back to back down the hall, an end panel at each end, a chair before every machine, aisles behind the chairs. Code: that, aisles 1.2 m, islands in lengths of up to 3.2 m.
+- Casino (47): slot banks along the walls with a stool at each machine, a pit of blackjack tables (a roulette table first in a big room) with stools round the players' side and the dealer's edge to the back, the cashier's cage at the back near the staff door; dark walls, carpet.
+
+**Lobbies and halls (rooms 45, 48, 49; 2026-12-20; RECIPES.hall)**
+- Hotel lobby (49): the front desk across the back (a marble or granite top), seating groups before it (a sofa, a coffee table 0.4 m in front of it and two club chairs facing it), club chairs and benches along the walls, plants; stone, terrazzo or carpet floors.
+- Banquet hall (45): round tables in a grid with chairs all round, about 3 m between centers (60-inch rounds on 10-foot centers); a band stand at the back of a big room; buffet tables down one wall.
+- Theatre lobby (48): the box office by the door, the concession stand across the back with its popcorn machine and register, high-top tables with stools in the middle, vending machines and benches along the walls, posters.
+- Not yet: karaoke (27), whose private rooms need walls inside the room (INTERIORS_PLAN.md item 1).
+
+**Civic and industrial (rooms 3, 4, 5; 2026-12-20; RECIPES.civic)**
+- Chapel (5): the altar (a table under a cloth) across the far end with the lectern before it and chairs behind it; pews in two banks with a center aisle of about 1.5 m and rows about 0.95 m apart (36-39 inch pew spacing); wood floors.
+- Classroom (4): the whiteboard on the far wall, the teacher's desk before it, two-seat student tables in rows facing the board with aisles between them; bookcases and cubbies along the side walls; vinyl tile floors.
+- Warehouse (3): a shipping desk by the door, pallets across the back, boltless racks back to back in pairs with aisles of about 2.4 m (a hand-truck and walking aisle, not a forklift aisle), shelving along the walls, a hand truck; polished concrete.
+
+**Homes (room 8; the ground floor; researched 2026-12-20)**
+- US house, open plan (most built since about 1990; older center-hall houses split the same rooms with walls):
+  - entry: the front door into a foyer or straight into the living room; a mat, a coat closet or hooks; the stairs up face the door or run along a side wall (0.9 m wide, rise 0.196 m max and tread 0.254 m min, IRC R311.7).
+  - living room at the front: the sofa facing the TV wall or the fireplace, the coffee table 0.4-0.45 m before it, one or two armchairs, an end table and a lamp, a rug under the front legs; walkways 0.9 m.
+  - dining between the living room and the kitchen: a table for 4-6 (0.9-1.0 x 1.5-1.8 m), 0.9-1.2 m clear behind the chairs; a sideboard on the wall.
+  - kitchen at the back (the garden side): counters 0.91 m high (36 in), 0.635 m deep with the top; wall cabinets hung from 1.37 m (54 in, 18 in over the counter); the hood 0.6-0.76 m over the range. The work triangle sink-range-fridge, each leg 1.2-2.7 m and 4-7.9 m in all (NKBA). Landing space: 0.38 m beside the fridge, 0.3-0.38 m either side of the range, 0.6 and 0.45 m either side of the sink, the dishwasher beside the sink. Aisles 1.07 m (one cook), 1.2 m (two); an island 1.07 m clear all round, its seating overhang 0.3 m at counter height, 0.6 m a stool.
+  - a powder room (toilet and sink) and the laundry or mudroom by the back door.
+- Japanese house (kodate), the ground floor:
+  - genkan: the tataki at ground level inside the door, a step up (agarikamachi, 0.1-0.2 m in new houses, higher in old ones) to the floor; the shoe cabinet (getabako) beside it.
+  - LDK: the kitchen facing the dining room (taimen, a counter kitchen) or an I-type run on the wall (2.4-2.7 m, counters 0.85 m high, JIS 0.80/0.85/0.90, 0.65 m deep); a dining table for four; the living room with a sofa, a low table and a TV board; often a tatami room (washitsu, 6 mats) off the living room.
+  - the toilet apart from the bath; the bath with its wash room (senmenjo, the washing machine); steep stairs (rise up to 0.23 m, tread 0.15 m, Building Standards Act for houses).
+- Not yet: rooms with walls of their own (bedrooms, the bath, a closed kitchen) wait for walls inside the room (INTERIORS_PLAN.md item 1); upstairs floors.
+
 **Laundromat**
 - **Machines:**
   - dryers stacked along the perimeter walls;

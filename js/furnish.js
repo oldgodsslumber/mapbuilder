@@ -59,14 +59,18 @@
     const def = F.families[fid], rnd = mulberry((seed * 2654435761) ^ 0x9e3779b9);
     for (let attempt = 0; attempt < 60; attempt++) {
       const s = { family: fid, style: typeof style === 'string' ? style : null, seed };
-      for (const k in def.slots) {
+      // (def.late: slots added to a family after its pieces were placed, rolled last so every other
+      // slot, size and color rolls as it did before)
+      const late = def.late || [], slot = (k) => {
         const opts = allowed(def, k, style).filter((o) => { s[k] = o; return !(def.rules ? def.rules(s, k) : []).length; });
         const pool = opts.length ? opts : allowed(def, k, style);
         s[k] = pool[Math.floor(rnd() * pool.length)];
-      }
+      };
+      for (const k in def.slots) if (!late.includes(k)) slot(k);
       if (def.fix) def.fix(s);
       for (const d in def.dims) { const r = dimRange(def, d, style, s); s[d] = +(r[0] + rnd() * (r[1] - r[0])).toFixed(3); }
       s.colors = def.palette ? def.palette(s, rnd) : {};
+      for (const k of late) slot(k);
       if (!F.problems(s).length) return s;
     }
     return F.defaults(fid, style);

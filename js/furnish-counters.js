@@ -19,6 +19,7 @@
     // per meter of run: 3,000 triangles at L0, 300 at L1 (FURNITURE_GUIDE.md 5: 6,000 / 600 per 2 m)
     budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round(3000 * run + 1500), l1: Math.round(300 * run + 150) }; },
     bad: [{ front: 'fluted', body: 'stainless' }, { front: 'panelled', body: 'laminate' }, { top: 'butcher-block', body: 'stainless' }, { back: 'fridge', length: 1.2 }, { rightEnd: 'hatch', shape: 'L', length: 1.2 }],
+    late: ['goods'],
     slots: {
       shape: ['straight', 'L'],
       body: ['wood', 'laminate', 'stainless'],
@@ -29,6 +30,8 @@
       leftEnd: ['finished', 'wall'],
       rightEnd: ['finished', 'wall', 'hatch'],
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech', 'hinoki'],
+      // (what a display case holds: pastries on its trays, or boxed stock)
+      goods: ['none', 'pastry', 'boxed'],
     },
     dims: {
       length: [1.2, 3.6],
@@ -52,6 +55,8 @@
         if (s.back === 'fridge' && s.body === 'wood' && s.front === 'panelled') out.push('no fridge in a panelled bar front');
       }
       if (def('front') && s.front === 'case' && s.shape === 'L') out.push('a display case runs straight');
+      if (def('goods') && s.front === 'case' && s.goods === 'none') out.push('a display case is stocked');
+      if (def('goods') && s.front !== 'case' && s.goods !== 'none') out.push('goods only in a display case');
       if (def('back') && s.front === 'case' && s.back === 'fridge') out.push('a display case is cooled itself: no fridge under it');
       if (def('leftEnd') && s.shape === 'L' && s.leftEnd !== 'finished') out.push('an L\'s corner is its left end');
       if (def('species')) {
@@ -66,9 +71,9 @@
       return out;
     },
     styles: {
-      cafe: { body: ['wood', 'laminate'], front: ['fluted', 'panelled', 'tile', 'case'], top: ['marble', 'butcher-block', 'granite'], back: ['shelves', 'cupboards', 'fridge'] },
+      cafe: { body: ['wood', 'laminate'], front: ['fluted', 'panelled', 'tile', 'case'], top: ['marble', 'butcher-block', 'granite'], back: ['shelves', 'cupboards', 'fridge'], goods: ['none', 'pastry'] },
       diner: { body: ['laminate', 'stainless'], front: ['plain', 'tile'], top: ['laminate', 'stainless'], base: ['foot-rail', 'toe-kick'], back: ['cupboards', 'shelves', 'fridge'] },
-      bakery: { front: ['case'], body: ['wood', 'laminate', 'stainless'], top: ['granite', 'marble', 'stainless'], back: ['shelves', 'drawers'] },
+      bakery: { front: ['case'], body: ['wood', 'laminate', 'stainless'], top: ['granite', 'marble', 'stainless'], back: ['shelves', 'drawers'], goods: ['pastry', 'boxed'] },
       konbini: { shape: ['straight', 'L'], base: ['toe-kick'], body: ['laminate'], front: ['plain'], top: ['laminate'], back: ['cupboards', 'drawers'], rightEnd: ['hatch', 'finished'] },
       ramen: { body: ['wood'], front: ['plain', 'panelled'], top: ['butcher-block'], species: ['hinoki', 'pine', 'oak'], back: ['shelves', 'cupboards'] },
       fastfood: { body: ['stainless', 'laminate'], front: ['plain', 'tile'], top: ['stainless', 'laminate'], back: ['shelves', 'fridge', 'drawers'] },
@@ -86,7 +91,7 @@
       };
     },
     details(s) {
-      return ['top', 'kick', 'front', s.front === 'fluted' && 'flute', s.front === 'panelled' && 'panel', s.front === 'case' && 'case.glass', s.front === 'case' && 'case.light',
+      return ['top', 'kick', 'front', s.front === 'fluted' && 'flute', s.front === 'panelled' && 'panel', s.front === 'case' && 'case.glass', s.front === 'case' && 'case.light', s.front === 'case' && 'case.goods',
         s.back === 'shelves' && 'shelf', s.back === 'cupboards' && 'door', s.back === 'drawers' && 'drawer', /cupboards|drawers/.test(s.back) && 'pull', s.back === 'fridge' && 'fridge',
         s.base === 'foot-rail' && 'rail', s.base === 'foot-rail' && 'rail.bracket', s.rightEnd === 'hatch' && 'hatch.flap', s.rightEnd === 'hatch' && 'hatch.door', s.rightEnd === 'hatch' && 'hatch.hinge',
         s.top === 'laminate' && 'top.band'];
@@ -193,6 +198,47 @@
         }
         if (o.hatch) m.as(o.pre + 'case.side', 'glass', () => rbox(m, P(aBody - 0.006, (frontB + back) / 2, (caseLow + under) / 2), fr.u, glassT / 2, fr.v, (back - frontB) / 2 - 0.003, fr.w, (under - caseLow) / 2 - 0.001, 0, lin(0xd8e8e8)), { joint: true, sharp: true });
         if (hi) cub(o.pre + 'case.light', 'screen', cA0 + 0.012, cA1 - 0.012, frontB + 0.048, frontB + 0.072, under - 0.012, under, 0, lin(0xfff4e0), { as: { sharp: true } });
+        // the goods on the deck and the glass shelf, bay by bay: pastries in rows on trays, or boxed
+        // stock stood in a row (L1: one block a level)
+        if (s.goods && s.goods !== 'none') {
+          const sh0 = (caseLow + under) / 2 + 0.024, lv = [[caseLow + 0.012, Math.min(0.11, sh0 - 0.03 - caseLow - 0.012)], [sh0, Math.min(0.1, under - 0.03 - sh0)]];
+          const v0 = gB + glassT + 0.03, v1 = rB - 0.03, pastry = s.goods === 'pastry';
+          const PAL = pastry ? [0xc88a48, 0xd9a35c, 0xb8743a, 0xe6c088, 0x8a5430, 0xf0d8a8] : [0xc83c32, 0x3c6cb4, 0xe8c048, 0x4c9a5a, 0xf2f0ea, 0x8a4c9a, 0xe07a30];
+          let n = 0;
+          for (let i = 0; i < bays; i++) {
+            const ga0 = Math.max(cA0, a0 + i * bw) + 0.03, ga1 = Math.min(cA1, a0 + (i + 1) * bw) - 0.03;
+            if (ga1 - ga0 < 0.12) continue;
+            lv.forEach(([z, hMax], li) => {
+              if (hMax < 0.04) return;
+              if (!hi) { cub(o.pre + 'case.goods.' + n++, pastry ? 'food' : 'carton', ga0, ga1, v0, v1, z, z + hMax * 0.6, 0, lin(PAL[(i + li) % PAL.length])); return; }
+              if (pastry) {
+                // trays (half a metre or so each, side by side), two or three rows of pastries on each
+                const k = lin(PAL[(i * 2 + li) % PAL.length]), rows = v1 - v0 > 0.4 ? 3 : 2, pv = (v1 - v0) / rows, ph = Math.min(hMax - 0.01, 0.035 + 0.012 * ((i + li) % 3));
+                const nt = Math.max(1, Math.ceil((ga1 - ga0) / 0.5)), tw = (ga1 - ga0 - 0.01 * (nt - 1)) / nt;
+                for (let q = 0; q < nt; q++) {
+                  const ta0 = ga0 + q * (tw + 0.01), ta1 = ta0 + tw;
+                  cub(o.pre + 'case.goods.tray.' + n++, 'stainless', ta0, ta1, v0, v1, z, z + 0.006, 0, kSteel);
+                  const cols = Math.max(1, Math.floor(tw / 0.11)), pa = tw / cols;
+                  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+                    const ca = ta0 + (c + 0.5) * pa, cv = v0 + (r + 0.5) * pv, hw = Math.min(pa, pv) * 0.38;
+                    cub(o.pre + 'case.goods.' + n++, 'food', ca - hw, ca + hw, cv - hw, cv + hw, z + 0.006, z + 0.006 + ph, Math.min(hw, ph) * 0.45, k);
+                  }
+                }
+              } else {
+                // boxes stood in a row at the glass, a second row behind
+                for (const [bv0, bv1] of [[v0, v0 + 0.09], [v0 + 0.14, Math.min(v1, v0 + 0.24)]]) {
+                  let a = ga0, q = i * 3 + li;
+                  while (true) {
+                    const w = 0.06 + 0.025 * (q % 3), h = Math.min(hMax - 0.005, 0.05 + 0.02 * ((q * 5) % 4));
+                    if (a + w > ga1) break;
+                    cub(o.pre + 'case.goods.' + n++, 'carton', a, a + w, bv0, bv1, z, z + h, 0.002, lin(PAL[q % PAL.length]));
+                    a += w + 0.012; q++;
+                  }
+                }
+              }
+            });
+          }
+        }
       }
       // ---- the staff side
       const sTop = isCase ? caseLow : under;

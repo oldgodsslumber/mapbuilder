@@ -39,7 +39,8 @@ const z = await W(() => {
     if (JSON.stringify(b.interior) !== JSON.stringify(want)) out.bad.push(['differs', b.id, b.buildingType, b.interior, want]);
     out.recipes[want.recipe] = (out.recipes[want.recipe] || 0) + 1;
     if (want.venue) out.venues++;
-    if (want.back) out.backs++;
+    // (a row of shops: each shop's own door, Y.rowDoors, none kept on the roll)
+    if (want.back || (b.resolved.shops && b.resolved.shops.length > 1 && MB.yard.rowDoors(b, MB.yard.ccw(b.resolved.footprint)).length)) out.backs++;
   }
   return out;
 });

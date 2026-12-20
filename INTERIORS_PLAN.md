@@ -192,15 +192,24 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
       door for the room), and a row of shops with no back wall for each shop's own door.
    2. Japan's food shops: **19 ramen and 25 takeout DONE (2026-12-20)**: restaurant kinds `ramen`
       (new: the counter and open line, a U where wide enough, tables beyond) and `takeout`
-      (I.CODE_VENUE 19, 25). Still to do: 22 counter shop, 24 greengrocer, 23 sake and liquor
-      (with 33 liquor in the US).
-   3. Personal services: 30 salon, 31 nail salon.
-   4. Specialty shops: 13 antiques, 35 books, 34 phones, 38 cards and party, 39 mattresses,
-      40 gallery, 41 fish market, 15 marine supply, 42 ice cream (the cafe's kind).
-   5. Offices: 16 realtor, 37 tax office, 2 office, 28 Japanese office.
-   6. Hospitality and entertainment: 49 hotel lobby, 45 banquet hall, 47 casino, 26 pachinko,
-      27 karaoke, 48 theatre lobby.
-   7. Civic and industrial: 5 church or chapel, 4 classroom, 3 warehouse.
+      (I.CODE_VENUE 19, 25). **23 sake shop, 24 greengrocer or fish shop, 33 liquor store,
+      41 fish market DONE (2026-12-20)** as kinds of the shop recipe (K.namedVenue by room
+      number). **22 counter shop DONE (2026-12-20)**: RECIPES.countershop (a stocked glass case across
+      the room, the stock behind it); every display case now holds goods (counter `goods` slot).
+   3. Personal services: **30 salon and 31 nail salon DONE (2026-12-20)**: RECIPES.salon, kinds hair and
+      barber (rolled by look) and nails (room 31 or a nails trade). Not yet: hood dryers, a color bar,
+      Japan's barber with the basin in the station, the salon's own back room (laundry, dispensary).
+   4. Specialty shops: **DONE (2026-12-20)**: 13 antiques, 35 books, 34 phones, 38 cards and party,
+      39 mattresses, 40 gallery, 15 marine supply as kinds of RECIPES.shop (K.namedVenue by room
+      number or trade); 42 ice cream is the cafe's icecream kind. New family: bed (furnish-beds.js).
+      Not yet: marine gear of its own (rope, anchors), phones on the demo tables, big gallery art.
+   5. Offices: **DONE (2026-12-20)**: RECIPES.office, kinds realtor (16), tax (37), open (2), jp (28).
+      Not yet: private offices and a conference room (needs walls inside the room: see item 1).
+   6. Hospitality and entertainment: **DONE (2026-12-20)** except karaoke: RECIPES.hall (49 hotel
+      lobby, 45 banquet hall, 48 theatre lobby) and RECIPES.gaming (26 pachinko, 47 casino).
+      Still to do: 27 karaoke (private rooms need walls inside the room: item 1).
+   7. Civic and industrial: **DONE (2026-12-20)**: RECIPES.civic, kinds chapel (5), classroom (4),
+      warehouse (3). Not yet: a forklift warehouse with pallet racking (needs a big box), a stage.
    8. Homes (8): the ground floor first.
    Each one: research the real layout first (INTERIORS_GUIDE.md style, sources), the recipe, its
    services plan entries, fill and lights, a test, review sheets, then add its number to B.WALKIN.
