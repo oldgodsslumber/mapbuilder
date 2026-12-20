@@ -2941,7 +2941,8 @@
     // ends plain; the staff's floor behind it the whole width)
     const cTot = W - 1.05 - 0.3, nC = Math.ceil(cTot / 3.6 - 1e-9), cLen = cTot / nC;
     const ct = L.roll('counter', 'store', { shape: ['straight'], base: ['toe-kick'], leftEnd: ['finished'], rightEnd: ['finished'], back: ['shelves', 'drawers'] }, { length: cLen }), cf = L.fp(ct), cW = cf.mx[0] - cf.mn[0];
-    const cy = Math.max(1.8, Math.min(D - 2.6, 0.35 * D)) - cf.mn[1];
+    // (a shallow lobby: 1.8-2.6 m of customers' floor before the counter; the depth goes to the work behind it)
+    const cy = Math.max(1.8, Math.min(D - 2.6, 0.35 * D, 2.6)) - cf.mn[1];
     const cX0 = passRight ? 0.3 : W - 0.3 - nC * cW - (nC - 1) * 0.002, cps = [];
     for (let i = 0; i < nC; i++) {
       const sp = Object.assign({}, ct, i > 0 ? { leftEnd: 'wall' } : {}, i < nC - 1 ? { rightEnd: 'wall' } : {});
@@ -2993,11 +2994,26 @@
       out.targets.push({ what: 'the conveyor', p: [cvX, conv.rect[1] - 0.45], r: 0.35 });
       // the folding table between the counter and the conveyor, when there is room for it
       const ft = L.roll('laundry', 'cleaners', { kind: ['folding'] }), ff = L.fp(ft);
-      const gap = conv.rect[1] - counter.rect[3];
-      if (gap >= (ff.mx[1] - ff.mn[1]) + 1.9) table = () => {
-        // (after the pressing line, kept clear of it by an aisle)
-        const p = L.put(ft, cx, (conv.rect[1] + counter.rect[3]) / 2, 0, 0, { role: 'folding table' });
-        if (L.pieces.some((q) => q !== p && !q.on && !q.flat && !q.zone && Math.min(p.rect[2], q.rect[2] + 0.9) - Math.max(p.rect[0], q.rect[0] - 0.9) > 0 && Math.min(p.rect[3], q.rect[3]) - Math.max(p.rect[1], q.rect[1]) > 0 && q.role !== 'counter' && q.role !== 'conveyor')) L.pieces.pop();
+      const gap = conv.rect[1] - counter.rect[3], ftD = ff.mx[1] - ff.mn[1];
+      // (a piece kept only when it and an aisle round it overlap nothing but the counter and conveyor)
+      const clear = (p) => !L.pieces.some((q) => q !== p && !q.on && !q.flat && !q.zone && Math.min(p.rect[2], q.rect[2] + 0.9) - Math.max(p.rect[0], q.rect[0] - 0.9) > 0 && Math.min(p.rect[3], q.rect[3] + 0.9) - Math.max(p.rect[1], q.rect[1] - 0.9) > 0 && q.role !== 'counter' && q.role !== 'conveyor');
+      // a deep floor behind the counter: an island of order racks (bagged orders both sides) an aisle
+      // before the conveyor, the folding table between it and the counter when there is room
+      const rackD = 0.6, islandOK = gap >= 0.95 + rackD + 0.9 + 0.9; // (the conveyor aisle, the rack, an aisle, the counter aisle)
+      if (gap >= ftD + 1.9 || islandOK) table = () => {
+        let front = conv.rect[1];
+        if (islandOK) {
+          const span = W - 2 * 1.6, n = Math.max(1, Math.ceil(span / 3.2 - 1e-9)), w = Math.min(3.2, span / n - 0.02), y = conv.rect[1] - 0.95 - rackD / 2;
+          if (w >= 0.8) for (let i = 0; i < n; i++) {
+            const p = L.put(Object.assign({}, L.roll('pressing', 'cleaners', { kind: ['orders'] }, { w, d: rackD, h: Math.min(2.0, H - 0.35) })), 1.6 + (span / n) * (i + 0.5), y, 0, 0, { role: 'order rack' });
+            if (!clear(p)) L.pieces.pop(); else front = Math.min(front, p.rect[1]);
+          }
+        }
+        // (the folding table, kept clear of the pressing line and the island by an aisle)
+        if (front - counter.rect[3] >= ftD + 1.9) {
+          const p = L.put(ft, cx, (front + counter.rect[3]) / 2, 0, 0, { role: 'folding table' });
+          if (!clear(p)) L.pieces.pop();
+        }
       };
     }
     // with no pressing room behind: the pressing line down the counter's wall past the tag station
