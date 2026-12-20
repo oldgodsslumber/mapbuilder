@@ -1711,6 +1711,17 @@
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
   const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'northeast-colonial-shop': 'shop', 'northeast-colonial-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
   B.PADS = ['strip', 'plaza', 'mall', 'apartments', 'townhomes', 'walkup', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'bigbox', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse', 'carlot']; // on a paved lot of their own (furniture.js F.pad)
+  // A drive-through (DRIVE_THRU_PLAN.md): which pad businesses have one, by kind and the zone's
+  // density; a type's own drive.odds ({low, medium, high}, or one number) over these. Rolled on the
+  // building's seed: the same every load, a new building rolls again. Food always has one. The lot
+  // still has to fit the lane (furniture.js F.pad: 4 m down the side, 4 m behind).
+  B.DRIVE_ODDS = { fastfood: 1, donut: 1, bank: { low: 0.85, medium: 0.6, high: 0.35 }, pharmacy: { low: 0.8, medium: 0.6, high: 0.35 } };
+  B.drives = (b, kind) => {
+    const ty = B.type(b.buildingType), o = (ty && ty.drive && ty.drive.odds) != null ? ty.drive.odds : B.DRIVE_ODDS[kind];
+    if (o == null) return false;
+    const lot = D.get(LOTS, b.lot), zone = lot && lot.zone && D.get(Z.ZONES, lot.zone), p = typeof o === 'number' ? o : o[(zone && zone.density) || 'low'];
+    return p >= 1 || (p > 0 && B.rng(b.seed | 0, 'drive')() < p);
+  };
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
   B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];

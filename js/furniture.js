@@ -1694,11 +1694,11 @@
     if (lu1 - be.u1 > 0.5) out.paved.push({ u0: be.u1, u1: lu1, v0: be.v0, v1: back });
     if (lv1 - be.v1 > 0.8) out.paved.push({ u0: lu0, u1: lu1, v0: be.v1, v1: lv1 });
     // a drive-through: down the wider side, round the back, its window on that side
-    const gapLo = be.u0 - lu0, gapHi = lu1 - be.u1, drive = kind === 'fastfood' || kind === 'donut' || kind === 'bank' || kind === 'pharmacy';
+    const gapLo = be.u0 - lu0, gapHi = lu1 - be.u1, drive = B.drives(b, kind); // (B.DRIVE_ODDS: food always, a bank or a pharmacy most often)
     if (drive && Math.max(gapLo, gapHi) >= 4 && lv1 - be.v1 >= 4) {
       const hi = gapHi >= gapLo, w = Math.min(4, Math.max(gapLo, gapHi) - 0.3);
       out.lane = { side: hi ? 'hi' : 'lo', u: hi ? be.u1 + 0.15 + w / 2 : be.u0 - 0.15 - w / 2, v0: be.v0 - 1.5, v1: be.v1 + 0.15 + Math.min(4, lv1 - be.v1 - 0.3) / 2, back: hi ? be.u0 + 1 : be.u1 - 1, w };
-      out.window = { u: hi ? be.u1 : be.u0, v: kind === 'fastfood' || kind === 'donut' ? be.v0 + (be.v1 - be.v0) * 0.38 : (be.v0 + be.v1) / 2 };
+      out.window = { u: hi ? be.u1 : be.u0, v: be.v0 + MB.interiorKinds.drivePlan(kind, be.v1 - be.v0).at }; // (the shared plan: js/interior-kinds.js K.drivePlan)
     }
     // the walk along the front, and entries through the planted strip
     out.walk = { u0: be.u0 - 0.4, u1: be.u1 + 0.4, v0: be.v0 - 1.8, v1: be.v0 };

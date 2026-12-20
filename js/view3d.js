@@ -12350,7 +12350,8 @@
       const w = wins[i];
       if (w.nx * nx + w.ny * ny > 0.95 && Math.hypot(w.x - p[0], w.y - p[1]) < 2.6) wins.splice(i, 1);
     }
-    wins.push({ x: p[0], y: p[1], z: z0 + 1.6, w: 1.5, h: 1.2, nx, ny, k: col(0x26323e), frame: trim, solid: false, role: 1, use: 1.5 });
+    // (drive: the room inside finds its drive-through window by it, js/interiors.js I.fromBuilding)
+    wins.push({ x: p[0], y: p[1], z: z0 + 1.6, w: 1.5, h: 1.2, nx, ny, k: col(0x26323e), frame: trim, solid: false, role: 1, use: 1.5, drive: pd.kind });
     const ang = Math.atan2(-ty, tx);
     geo.box(p[0] + nx * 0.5, z0 + 2.55, -(p[1] + ny * 0.5), 1.2, 0.08, 0.5, ang, brand);
   }

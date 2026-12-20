@@ -7,6 +7,11 @@
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis, MB = (G.MB = G.MB || {});
   const K = (MB.interiorKinds = {});
+  // A drive-through window's place, the one plan the lot (js/furniture.js F.pad) and the room inside
+  // read (DRIVE_THRU_PLAN.md): how far back from the front its middle stands on a building D deep.
+  // Food's is 38% back, by the kitchen's pass; a bank's and a pharmacy's halfway, for now.
+  K.DRIVE_KINDS = ['fastfood', 'donut', 'bank', 'pharmacy'];
+  K.drivePlan = (kind, D) => (K.DRIVE_KINDS.includes(kind) ? { at: D * (kind === 'fastfood' || kind === 'donut' ? 0.38 : 0.5) } : null);
   // (the blocks below were cut from js/interiors.js as they were: I is this module there)
   const I = K;
   // (the catalog's seeded generator, js/furnish.js F.rng: the same numbers)
