@@ -37,7 +37,7 @@ if (flag('--changed')) {
   const sh = (c) => execSync(c, { cwd: path.resolve(here, '..'), encoding: 'utf8' }).split('\n').map((s) => s.trim()).filter(Boolean);
   const changed = [...new Set([...sh(`git diff --name-only ${ref}`), ...sh('git ls-files --others --exclude-standard')])];
   const GROUPS = [
-    [/^js\/(interiors|interior-kinds|interiors-live|furnish[\w-]*)\.js$|^furniture\.html$/, /^(interior|room|furniture|kitchen|izakaya|sports-bar|venues|trade-rooms|freestanding|back-hall|us-interiors|jp-interiors|jp-materials|shop-fill)/],
+    [/^js\/(interiors|interior-kinds|interiors-live|furnish[\w-]*)\.js$|^furniture\.html$/, /^(interior|room|furniture|kitchen|izakaya|sports-bar|venues|trade-rooms|freestanding|back-hall|us-interiors|jp-interiors|jp-materials|shop-fill|building-services)/],
     [/^js\/(closeup|close-city|close-props|openings)\.js$/, /^(close|idle-draw|.*-detail|nyc-|boston-detail|chicago-detail|rj-close|tokyo-gfx|us-props|determinism)/],
     [/^js\/(person[\w-]*|walk|people[\w-]*)\.js$|^assets\/people\//, /^(people|person|walk|scooter|interior-walk)/],
     [/\.md$|^tools\//, null], // (notes and tools: no test)

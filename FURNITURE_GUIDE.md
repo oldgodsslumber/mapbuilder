@@ -1721,6 +1721,53 @@ user stands at -y. Loads after js/furnish-equipment.js (F.kitTools).
     kitchen door (within 5 m), 0.9 m clear in front; a diner's on the back wall between the back
     line and the kitchen door. Styles `bus` (both kinds) and `wagon` (the cart, Japan).
 
+### 6.40 Building services (js/furnish-services.js)
+
+Family `services` covers what a working room has on its ceiling and walls besides its lights
+(INTERIORS_GUIDE.md 1.8). Its slots are `kind`, `face`, `head`, `finish`, `sense`, `em` and `region`
+(placeholder rules: only the kind that uses a slot varies it).
+
+- **HVAC:**
+  - `diffuser` (2×2 4-way, cones or plaque face);
+  - `return` (perforated or bar grille);
+  - `slot` (linear slot diffuser);
+  - `round` (round ceiling diffuser);
+  - `duct` (exposed spiral duct with drops and round diffusers; w is its length);
+  - `cassette` (Japan's 4-way ceiling cassette);
+  - `exhaust` (restroom fan grille);
+  - `thermostat` (US thermostat or Japan's wall controller, by `region`).
+  - Japan's wall split is wallkit `ac`.
+- **Life safety:**
+  - `sprinkler` (pendent or concealed; white, chrome or brass);
+  - `detector` (smoke or heat);
+  - `emergency` (US twin-head wall unit or Japan's round ceiling unit; `em` follows `region`);
+  - `pull` (manual pull station);
+  - `hornstrobe`;
+  - `kclass` (class K extinguisher, its bracket and sign).
+- **Frames:**
+  - A ceiling kind's mounting part is on the plane z = h, its lowest point at z = 0, and it is
+    placed at z = H − h.
+  - A wall kind's back is on the plane y = d/2, its bottom at z = 0, and it is placed at its mounting
+    height.
+- **Styles:** `us` (everything but the cassette); `jp` (cassette, exhaust, detector, emergency,
+  thermostat).
+
+Family `panelbank` is the electrical panel bank: a panelboard, sub-panels (`subs` none, one, two), a
+fused disconnect (`disconnect`), the wireway gutter over them, and conduits strapped up the wall to the
+ceiling (h, set to the room's height). The panel tops sit at 1.95 m. `meta.clearance.front` is 0.9 m
+(NEC 110.26).
+
+**Budgets (L0 / L1):**
+- diffuser, return, slot, cassette: 2,400 / 120;
+- duct: 6,000 / 700;
+- sprinkler: 700 / 80;
+- detector: 1,200 / 100;
+- emergency: 1,600 / 160;
+- kclass: 4,000 / 300;
+- panel bank: 9,000 / 900.
+
+The material `perforated` (staggered 4.8 mm holes) is the return grille's face.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -1767,6 +1814,14 @@ spec.
 | Cellar | keg box 0.9–1.85 × 0.68–0.74, top 0.91, tower to 1.38–1.52; keg walk-in 1.8–2.4 × 1.8–2.4 × 2.2–2.45, door 0.86 × 2.0 (w adds a 0.29 CO2 bay) |
 | Pressing | finishing form 0.56–0.7 × 0.6–0.75 × shirt 1.72–1.9 / jacket 1.78–1.95 / pants 1.5–1.68, cabinet 0.78; bagger 0.9–1.3 × 0.6–0.8 × 2.05–2.2 |
 | Laundry | dry-cleaning machine 1.6–2.2 × 1.2–1.6 × 1.9–2.2; cart 0.6–0.95 × 0.45–0.65 × 0.85–1.0 (with rack 1.6–1.85); bulkhead 1.4–7.2 × 2.2–2.5 × 1.4–1.65, plinth 0.2–0.3, chase 0.6–0.9 |
+| 2×2 lay-in diffuser, return grille | 0.59–0.61 square (return up to 1.22 long) |
+| Sprinkler head below the ceiling (pendent) | 0.05–0.08 |
+| Sprinkler spacing (light / ordinary hazard) | 4.6 max (app 4.2) / 4.6 at 12 m² (app 3.4) |
+| Smoke detector spacing | 9.1 |
+| Panel working space (NEC 110.26) | 0.9 deep × 0.76 wide × 2.0 high |
+| Pull station handle | 1.07–1.22 |
+| Horn/strobe lens | 2.03–2.44 |
+| Extinguisher top (up to 18 kg) | 1.53 max |
 
 ## 8. Little details: what L0 must have
 
@@ -1885,6 +1940,7 @@ stretching, flat-looking normals, wrong grain direction.
 | 28 | Banking hall | Done: bank (teller line, check desk, stanchions; 624 specs) |
 | 26 | Cellar and pressing room | Done: cellar (kegs, CO2; 626 specs) and pressing (press, spotter; 606 specs) |
 | 27 | Exit signs | Done: US and Japan, wall or hung (629 specs); placed over every way out |
+| 29 | Building services | Done: services (14 kinds, us and jp styles) and panelbank (subs, disconnect); pass at 600 rolls; placed by js/interiors.js `services` from the building's services plan |
 | — | Everything after the sets | The 14.2 data fixes, then interiors |
 
 ## 14. What the regional packs need (audit 2026-12-17)

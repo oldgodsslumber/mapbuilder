@@ -1924,11 +1924,8 @@
     let venue = K.namedVenue(b, r, recipe, use);
     if (!venue && K.VENUES[recipe]) {
       // (the room as js/interiors.js I.fromBuilding takes it: in from the front door's wall (Y.frontDoor),
-      // at most 20 m of it and 18 m deep, under the ground floor's ceiling)
-      const fdr = Y.frontDoor(b, fp), fi = fdr ? fdr.i : 0, len = (i) => { const q = fp[(i + 1) % fp.length]; return Math.hypot(q[0] - fp[i][0], q[1] - fp[i][1]); };
-      const A = fp[fi], Q = fp[(fi + 1) % fp.length], l = len(fi) || 1, n = [-(Q[1] - A[1]) / l, (Q[0] - A[0]) / l];
-      const depth = Math.max(...fp.map((p) => (p[0] - A[0]) * n[0] + (p[1] - A[1]) * n[1]));
-      const W = +Math.min(20, l - 0.3).toFixed(3), D = +Math.min(18, depth - 0.3).toFixed(3), H = +Math.max(2.8, Math.min(4.2, fh - 0.3)).toFixed(3);
+      // at most 20 m of it and 18 m deep, under the ground floor's ceiling: K.roomBox)
+      const { W, D, H } = K.roomBox(Object.assign({}, b, { interior: null }));
       const bio = B.biome(r.biome), region = recipe === 'izakaya' || B.leftHandPack(bio) ? 'jp' : 'us';
       venue = K.venueOf({ recipe, region, look: K.lookOf(bio && bio.id, region), seed: K.roomSeed(b.id), W, D, H });
     }

@@ -183,6 +183,92 @@ shelf, often with the water heater.
   building deeper than the 18 m room) or with no back zone has no exit there; the door outside stays
   shut. A map saved before rolls were kept is rolled on opening, the same way, and keeps it once saved.
 
+### 1.8 Building services in the room and outside (researched; js/interiors.js `services`)
+
+**One plan for both sides.** js/interior-kinds.js `K.servicesPlan(room)` decides once, from the room's
+seed, what serves the room: the air system and its units, the hoods, the walk-in, the water heater's
+fuel, the electrical service's wall, sprinklers or not. `K.servicesOf(b)` runs it for a building from
+its kept roll (`b.interior`) and the room box (`K.roomBox`, the same W/D/H `B.rollInterior` uses).
+The room is laid out by it (`I.fromBuilding` carries it in as `room.services`), and the 3D view draws
+the roof and walls from it (js/view3d.js `svcRoof`, `svcWalls`), so the outside matches the inside.
+
+**Air.**
+- US: packaged rooftop units, ducted. One per 110 m² or so, up to four, spread across the front room.
+  Each has a return grille right under it and supply diffusers round it.
+  - The diffuser kind:
+    - a 2×2 lay-in 4-way diffuser (the usual);
+    - a linear slot in a dressy room (a bank, a steakhouse, a lounge, a bistro);
+    - a round diffuser in an old look;
+    - an exposed spiral duct with drops in a tall bar or cafe.
+  - A pitched roof has split condensers on pads instead.
+  - A thermostat in the front room, its top 1.2–1.37 m up (ADA reach).
+- Japan: ductless.
+  - Ceiling 4-way cassettes, about one per 35 m².
+  - Wall splits in an old shop, a low or small room, or 1 in 5 by chance.
+  - Each unit has its own outdoor condenser on the back or side wall, on the ground or a bracket,
+    with its line set up the wall in a cover. A wall controller sits in the front room.
+- Restrooms have an exhaust fan.
+
+**Kitchen.**
+- The hood stands 2.2 m in from the kitchen's end: the side away from the front door, past the
+  delivery door. The roof's upblast exhaust fan sits on a curb straight over it, with the make-up air
+  unit beside the fan.
+- Japan's hoods vent through the wall, so there is no roof fan.
+- A big kitchen's walk-in has its condensing unit on the roof, or on a pad when the roof is pitched.
+- A gas water heater (any kitchen or laundry in the US) has a flue cap on the roof. Japan's gas
+  heater hangs outside on the back wall.
+
+**Electrical.**
+- The meter and a fused disconnect sit on the back wall near the back door, with conduit up to the
+  roof.
+- Inside, the panel bank (`panelbank`: a panelboard, sub-panels, the gutter, conduits to the
+  ceiling) goes on a back-of-house wall near that service. A utility closet's panel counts.
+- The panel needs a clear space before it [R3]: 0.9 m deep, 0.76 m wide, 2.0 m high, reached from
+  the door. The water heater goes beside it, never in a closet that it would block.
+
+**Fire and life safety.**
+- **Sprinklers (US):**
+  - Sprinklered at 465 m² or 100 people; below that, by odds (70%, 45% in an old building).
+  - Pendent heads on a grid [R1][R2]:
+    - 4.2 m apart (light hazard allows 4.6 m and 20.9 m² a head, at most 2.3 m from a wall and at
+      least 0.1 m);
+    - 3.4 m in a kitchen (ordinary hazard).
+  - Concealed heads in a dressy room; brass in an old one.
+  - A fire department connection sits on the front wall beside the door.
+- **Detectors:**
+  - Smoke detectors 9 m apart (30 ft nominal, NFPA 72); heat detectors in a kitchen [R4][R5].
+  - None in a restroom or closet.
+- **Emergency lights:** US twin-head wall units by each exit and one more for every 80 m²; Japan has
+  round ceiling units.
+- **Fire alarm (US, sprinklered or 140 m² and up):**
+  - a pull station within 1.5 m of each exit, its handle 1.1–1.2 m up;
+  - a horn/strobe 2.0 m up for every 100 m², and one in the kitchen.
+- **Extinguishers:**
+  - class A within 23 m of travel (75 ft), one by each exit, its top under 1.5 m [R7][R8];
+  - a class K within 9 m (30 ft) of the cooking, by the hood [R9].
+- **Japan** [R6]:
+  - extinguishers in a restaurant from 150 m²;
+  - an automatic fire alarm from 300 m²;
+  - sprinklers only in far bigger buildings (6,000 m² for restaurants), so a small shop has none.
+
+**Placement:**
+- A ceiling piece sits flush at the ceiling height H.
+- It stays 0.1 m in from the walls and clear of anything that reaches within 0.45 m of the ceiling
+  under it: lights, hoods, a walk-in's top, signs. It is nudged up to 1.2 m from its spot.
+- A wall piece stays clear of the glass, doors and their swings, and other pieces.
+- The decorative wall air conditioners (wallkit `ac`) are taken out: the plan's units stand for them.
+
+**Sources:**
+- [R1] Sprinkler spacing and protection area, light and ordinary hazard: Engineering ToolBox, "Fire sprinklers, protection area" (engineeringtoolbox.com/fire-sprinkler-protection-area-d_1180.html).
+- [R2] Distance from walls and obstructions: QRFS, "225 distance rules, part 2" (blog.qrfs.com).
+- [R3] NEC 110.26 working space: IAEI Magazine, "Working space requirements for electrical panelboards" (July-August 2020); EC&M, "Electrical panel working space rules".
+- [R4] Smoke detector spacing (30 ft nominal, 0.7 x spacing radius, half to walls): Electrical Contractor, "Good judgment and good practice: examining the smoke detector spacing guidelines".
+- [R5] Commercial smoke detector requirements, NFPA 72: Safe and Sound, "Commercial smoke detector requirements".
+- [R6] Japan's fire equipment thresholds by use and floor area: FDMA press release 270115 (fdma.go.jp).
+- [R7] Extinguisher placement and travel distance: OSHA eTool, "Portable extinguishers: placement".
+- [R8] Extinguisher mounting height: Cal. Code Regs. tit. 19, § 573.
+- [R9] Class K extinguishers within 30 ft of cooking: Amerex, "What is a class K fire".
+
 ## 2. Bars
 
 - **The bar**

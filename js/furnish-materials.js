@@ -280,6 +280,12 @@
     paint(P) { const c = P.px / 8, r = c * 0.12; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const dx = (x % c) - c / 2, dy = (y % c) - c / 2, d = Math.hypot(dx, dy); P.set(x, y, d < r ? 0.18 : d < r + 1.5 ? 0.55 : 0.8 + (P.fbm(x, y, 16, 16, 2) - 0.5) * 0.04); } },
     relief(P) { const c = P.px / 8, r = c * 0.12; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const d = Math.hypot((x % c) - c / 2, (y % c) - c / 2); P.set(x, y, d < r ? 0.05 : d < r + 2 ? 0.35 : 0.6); } },
     finish: { rough: 0.55, metal: 0.05, env: 0.3, normal: 0.5 } });
+  // perforated metal: a return grille's or a cassette's intake face, round holes 4.8 mm across on a
+  // 6.25 mm staggered pitch, the dark plenum showing through them
+  def('perforated', { group: 'metal', size: 0.05, px: 256,
+    paint(P) { const c = P.px / 8, r = c * 0.36; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const row = Math.floor(y / c), ox = row % 2 ? c / 2 : 0, dx = ((x + ox) % c) - c / 2, dy = (y % c) - c / 2, d = Math.hypot(dx, dy); P.set(x, y, d < r ? 0.12 : d < r + 1 ? 0.5 : 0.8 + (P.noise(x, y, 4, 64) - 0.5) * 0.03); } },
+    relief(P) { const c = P.px / 8, r = c * 0.36; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const row = Math.floor(y / c), ox = row % 2 ? c / 2 : 0, d = Math.hypot(((x + ox) % c) - c / 2, (y % c) - c / 2); P.set(x, y, d < r ? 0.1 : 0.6); } },
+    finish: { rough: 0.45, metal: 0.2, env: 0.35, normal: 0.6 } });
   // cork: pressed granules, light and dark specks a millimeter or two across, a pitted surface
   def('cork', { group: 'other', size: 0.1, px: 256,
     paint(P) {

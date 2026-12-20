@@ -7022,7 +7022,10 @@
       if (!b._sec && ['roof-tank', 'roof-terrace', 'rebar-stubs', 'shisa'].some((f) => r.features.includes(f))) peak = Math.max(peak, okinawaRoof(geo, b, r, roofPoly, top + 0.12, top + lip, wallCol));
       // (the membrane: not on a mud roof, an Okinawan concrete one or a terrace)
       if (!SOFT_PARAPET_RE.test(type.id) && type.id !== TERRITORIAL && !['roof-tank', 'roof-terrace', 'rebar-stubs'].some((f) => r.features.includes(f))) membraneRoof(geo, b, r, roofPoly, top + 0.12, roofCol);
-      if (r.features.includes('ac-units') && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace')) roofUnits(geo, b, r, roofPoly, top + 0.12);
+      // (a walk-in building's units from its services plan, over the room they serve: svcRoof; else the
+      // feature's generic ones)
+      const svcDone = !b._sec && !lowDetail && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace') && svcRoof(geo, b, r, roofPoly, top + 0.12);
+      if (!svcDone && r.features.includes('ac-units') && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace')) roofUnits(geo, b, r, roofPoly, top + 0.12);
       if (r.features.includes('water-tower') && !b._sec) peak = Math.max(peak, waterTower(geo, b, r, roofPoly, top + 0.12));
       if (r.features.includes('penthouse') && !b._sec) peak = Math.max(peak, penthouse(geo, b, r, roofPoly, top + 0.12, wallCol));
       if (r.features.includes('deco-crown') && !b._sec) peak = Math.max(peak, decoCrown(geo, b, roofPoly, top + lip, wallCol, trim));
@@ -8047,6 +8050,8 @@
     if (!b._sec) for (const job of shareBraces.splice(0)) job();
     // (after the windows and doors, so the units and their ducts keep clear of every opening)
     if (r.features.includes('wall-ac') && !b._sec && !lowDetail) wallAc(geo, b, r, fp, z0, fh, top, zG, wins, winStart);
+    // (a walk-in building's services on its walls: the meter, the condensers, the FDC: svcWalls)
+    if (!b._sec && !lowDetail && b.interior) svcWalls(geo, b, r, fp, z0, fh, top, zG, wins, winStart, peak === false || B.flatRoof(r.roof));
     if (type.id === 'nyo-diner' && !b._sec && !lowDetail) dinerFront(geo, b, r, fp, z0, fh, top, wins, winStart);
     if (type.id === 'lvs-pawn-shop' && !b._sec && !lowDetail) pawnFront(geo, b, r, fp, z0, fh, top, wins, winStart);
     // an American front: A-frame signs and cafe tables out on the sidewalk; window AC units upstairs
@@ -9769,6 +9774,235 @@
       fg.box(x, z + 0.08, -y, 0.95, 0.08, 0.68, ang, col(0x4a4c4e)); // the curb
       fg.box(x, z + 0.16 + 0.45, -y, kind === 'cond' ? 0.6 : 0.85, 0.45, 0.6, ang, k);
       cityRec({ k: 'rtu', x, y, z, t: [tx, ty], n: [-ty, tx], kind, col: k, s: Math.floor(rng() * 1000) });
+    }
+  }
+  // ---- a walk-in building's services outside (INTERIORS_GUIDE.md 1.8) -----------------------------
+  // From the building's services plan (js/interior-kinds.js K.servicesOf: the same plan its room is
+  // laid out by, js/interiors.js services), so the outside matches the inside. svcRoof, on a flat roof:
+  // each packaged rooftop unit on its curb over its zone (its return grille under it), the kitchen
+  // hood's upblast exhaust fan on its curb straight over the hood with the make-up air unit beside, the
+  // walk-in's condensing unit, a gas water heater's flue cap; all inside the parapet. svcWalls: the
+  // electrical meter and fused disconnect on the service wall, the conduit up from them; Japan's outdoor
+  // condensers (one for each cassette or split) on the ground or on brackets along the back and side
+  // walls, each with its line set up the wall to its sleeve, the gas water heater hung outside; a pitched
+  // roof's split condensers on pads (US); the sprinklers' fire department connection on the front wall.
+  // What is drawn is kept per building (V3.servicesDrawn) for the tests.
+  const SVC_DRAWN = new Map();
+  V3.servicesDrawn = (id) => SVC_DRAWN.get(id) || null;
+  const svcOf = (b) => { const K = MB.interiorKinds; try { return K && K.servicesOf && b.interior ? K.servicesOf(b) : null; } catch (e) { return null; } };
+  const svcRec = (b) => { let rec = SVC_DRAWN.get(b.id); if (!rec) { rec = { rtus: [], fans: [], mau: [], cu: [], flue: [], condensers: [], meter: null, fdc: null, heater: null, wallFans: [] }; SVC_DRAWN.set(b.id, rec); } return rec; };
+  function svcRoof(geo, b, r, poly, z) {
+    const sv = svcOf(b);
+    if (!sv) return false;
+    const plan = sv.plan, f = sv.frame, ang = Math.atan2(-f.u[1], f.u[0]), ring = [...poly, poly[0]], rec = svcRec(b);
+    Object.assign(rec, { rtus: [], fans: [], mau: [], cu: [], flue: [], roof: { poly, z, ang } });
+    const taken = [];
+    rec.taken = taken;
+    // (a spot inside the parapet by m, clear of what is up there already; nudged along the room's
+    // front, then in, when it is not)
+    const spot = (x, y, m, rad, fixed) => {
+      const steps = fixed ? [[0, 0]] : [[0, 0], [0.6, 0], [-0.6, 0], [1.2, 0], [-1.2, 0], [0, -0.6], [0, 0.6], [1.8, 0], [-1.8, 0], [0, -1.2], [2.4, 0], [-2.4, 0], [0, -1.8], [0, 1.2]];
+      for (const [du, dn] of steps) {
+        const px = x + f.u[0] * du + f.n[0] * dn, py = y + f.u[1] * du + f.n[1] * dn;
+        if (!G.pointInPoly(poly, px, py) || G.nearestOnPoly(ring, px, py).d < m) continue;
+        if (taken.some((t) => Math.hypot(t[0] - px, t[1] - py) < t[2] + rad)) continue;
+        taken.push([px, py, rad]);
+        return [px, py];
+      }
+      return null;
+    };
+    const dark = col(0x3a3c3e), curbK = col(0x4a4c4e), galv = col(0xb4b8ba);
+    // the hood's upblast exhaust fan on its curb, straight over the hood; the make-up air unit beside it
+    for (const h of plan.hoods) {
+      const c0 = sv.at(h.x, h.y), c = spot(c0[0], c0[1], 0.5, 0.75, true);
+      if (!c) continue;
+      const fg = foldGeo(geo, c[0], c[1]);
+      fg.box(c[0], z + 0.25, -c[1], 0.42, 0.25, 0.42, ang, curbK);
+      cyl(geo, c[0], c[1], z + 0.5, z + 0.62, 0.4, 12, galv, galv);
+      cyl(geo, c[0], c[1], z + 0.62, z + 1.0, 0.3, 12, galv, null);
+      cyl(geo, c[0], c[1], z + 1.0, z + 1.06, 0.36, 12, galv, dark);
+      rec.fans.push([+c[0].toFixed(3), +c[1].toFixed(3), +z.toFixed(3)]);
+      const mx = h.x + (h.x > sv.room.W / 2 ? -2.0 : 2.0), m0 = sv.at(mx, h.y - 0.4), m = spot(m0[0], m0[1], 1.0, 1.2);
+      if (m) {
+        const g2 = foldGeo(geo, m[0], m[1]);
+        g2.box(m[0], z + 0.1, -m[1], 0.95, 0.1, 0.62, ang, curbK);
+        g2.box(m[0], z + 0.2 + 0.5, -m[1], 0.9, 0.5, 0.56, ang, col(0xa8aca8));
+        g2.box(m[0], z + 0.2 + 0.62, -m[1], 0.25, 0.22, 0.58, ang, dark); // (its intake hood)
+        rec.mau.push([+m[0].toFixed(3), +m[1].toFixed(3)]);
+      }
+    }
+    // the packaged rooftop units on their curbs, each over its zone (the return grille under it)
+    const K4 = [0xa8aca8, 0xb8b4a8, 0x9aa0a6, 0xc4c2bc], rng = B.rng(b.seed, 'svc-rtu');
+    for (const u of plan.units) {
+      if (u.kind !== 'rtu') continue;
+      const c0 = sv.at(u.x, u.y), c = spot(c0[0], c0[1], 1.4, 1.2);
+      if (!c) continue;
+      const k = col(K4[Math.floor(rng() * K4.length)]), fg = foldGeo(geo, c[0], c[1]);
+      fg.box(c[0], z + 0.15, -c[1], 1.05, 0.15, 0.68, ang, curbK);
+      fg.box(c[0], z + 0.3 + 0.5, -c[1], 1.0, 0.5, 0.62, ang, k);
+      cyl(geo, c[0] + f.u[0] * 0.45, c[1] + f.u[1] * 0.45, z + 1.3, z + 1.36, 0.3, 10, dark, dark); // (its condenser fan)
+      cityRec({ k: 'rtu', x: c[0], y: c[1], z, t: [f.u[0], f.u[1]], n: [f.n[0], f.n[1]], kind: 'pkg', col: k, s: Math.floor(rng() * 1000) });
+      rec.rtus.push([+c[0].toFixed(3), +c[1].toFixed(3)]);
+    }
+    // the walk-in's condensing unit
+    if (plan.walkin) {
+      const c0 = sv.at(plan.walkin.x, plan.walkin.y), c = spot(c0[0], c0[1], 0.9, 0.8);
+      if (c) {
+        const fg = foldGeo(geo, c[0], c[1]);
+        fg.box(c[0], z + 0.06, -c[1], 0.6, 0.06, 0.45, ang, curbK);
+        fg.box(c[0], z + 0.12 + 0.35, -c[1], 0.55, 0.35, 0.4, ang, col(0xc4c2bc));
+        cyl(geo, c[0], c[1], z + 0.82, z + 0.85, 0.26, 10, dark, dark);
+        rec.cu.push([+c[0].toFixed(3), +c[1].toFixed(3)]);
+      }
+    }
+    // a gas water heater's flue: a pipe up through the roof, its cap
+    if (plan.heater && plan.heater.fuel === 'gas' && plan.region === 'us') {
+      const c0 = sv.at(plan.heater.x, plan.heater.y), c = spot(c0[0], c0[1], 0.4, 0.25);
+      if (c) { cyl(geo, c[0], c[1], z, z + 0.9, 0.08, 8, galv, null); cyl(geo, c[0], c[1], z + 0.9, z + 1.0, 0.17, 8, dark, dark); rec.flue.push([+c[0].toFixed(3), +c[1].toFixed(3)]); }
+    }
+    return true;
+  }
+  function svcWalls(geo, b, r, fp, z0, fh, top, zG, wins, from, flatRoof) {
+    const sv = svcOf(b);
+    if (!sv) return;
+    const plan = sv.plan, rec = svcRec(b), fd = r.frontDir || [0, 0];
+    Object.assign(rec, { condensers: [], meter: null, fdc: null, heater: null, wallFans: [] });
+    if (!flatRoof) Object.assign(rec, { rtus: [], fans: [], mau: [], cu: [], flue: [], roof: null });
+    const area = P.area(fp) > 0 ? 1 : -1;
+    // each wall's frame (outward normal), its openings [u0, u1, z0, z1, door]
+    const frames = fp.map((p, i) => {
+      const fr = wallFrame(geo, area > 0 ? fp : fp.slice().reverse(), i), ops = [];
+      for (let j = from || 0; j < (wins ? wins.length : 0); j++) {
+        const w = wins[j];
+        if (w.nx * fr.nx + w.ny * fr.ny < 0.9) continue;
+        const dx = w.x - fr.p[0], dy = w.y - fr.p[1];
+        if (Math.abs(dx * fr.nx + dy * fr.ny) > 0.6) continue;
+        const wu = dx * fr.tx + dy * fr.ty, door = w.solid || (w.role != null && w.role >= 1.45) || w.z - w.h / 2 < zG + 0.6;
+        ops.push([wu - w.w / 2, wu + w.w / 2, w.z - w.h / 2, w.z + w.h / 2, door]);
+      }
+      return { fr, ops, front: fr.nx * fd[0] + fr.ny * fd[1] > 0.7 };
+    });
+    const used = frames.map(() => []);
+    // (a free stretch hu either side of u on wall i, from z a to b: clear of every opening, a door by
+    // 0.3 m all the way down, and of what is on the wall already, on the building's own lot)
+    const free = (i, u, hu, a, bz, out = 0.5, lot = true) => {
+      const { fr, ops } = frames[i];
+      if (u - hu < 0.3 || u + hu > fr.len - 0.3) return false;
+      if (ops.some(([u0, u1, b0, b1, door]) => u + hu > u0 - 0.2 && u - hu < u1 + 0.2 && (door ? a < b1 + 0.3 : bz > b0 - 0.1 && a < b1 + 0.1))) return false;
+      if (used[i].some(([p0, p1]) => u + hu > p0 && u - hu < p1)) return false;
+      return !lot || onOwnLot(b, [fr.at(u - hu, out), fr.at(u + hu, out)]);
+    };
+    const near = (pt) => { let best = null; frames.forEach(({ fr }, i) => { const dx = pt[0] - fr.p[0], dy = pt[1] - fr.p[1], u = dx * fr.tx + dy * fr.ty, d = Math.abs(dx * fr.nx + dy * fr.ny); if (u > -0.2 && u < fr.len + 0.2 && (!best || d < best.d)) best = { i, u: Math.max(0, Math.min(fr.len, u)), d }; }); return best; };
+    // (a spot on wall i as near u as is free)
+    const slide = (i, u, hu, a, bz, out) => { for (let k = 0; k < 40; k++) { const v = u + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.25; if (free(i, v, hu, a, bz, out)) { used[i].push([v - hu - 0.1, v + hu + 0.1]); return v; } } return null; };
+    // the electrical service: the meter and its fused disconnect on the wall nearest the plan's
+    // service, the conduit up from them to the roof
+    const s0 = near(sv.at(plan.service.x, plan.service.y));
+    // (the wall nearest the plan's service, else any wall but the front, else the front)
+    let s = s0, u = s0 ? slide(s0.i, s0.u, 0.5, zG + 1.0, zG + 2.0, 0.2) : null;
+    for (const front of [false, true]) for (let i = 0; i < frames.length && u == null; i++) if (frames[i].front === front && !(s0 && i === s0.i)) { u = slide(i, frames[i].fr.len / 2, 0.5, zG + 1.0, zG + 2.0, 0.2); if (u != null) s = { i }; }
+    if (s) {
+      if (u != null) {
+        const fr = frames[s.i].fr, c = fr.at(u, 0.06), box = frameBox(foldGeo(geo, c[0], c[1]), fr), grey = col(0x9a9ea2), glass = col(0xc8d0d4);
+        box(u - 0.2, 0.05, zG + 1.65, 0.14, 0.2, 0.05, grey); // (the meter base)
+        box(u - 0.2, 0.13, zG + 1.65, 0.075, 0.075, 0.04, glass); // (its glass)
+        box(u + 0.22, 0.06, zG + 1.45, 0.17, 0.24, 0.06, grey); // (the fused disconnect)
+        box(u + 0.36, 0.13, zG + 1.5, 0.015, 0.06, 0.015, col(0xc8201a)); // (its handle)
+        box(u, 0.03, (zG + 1.9 + top) / 2, 0.025, (top - zG - 1.9) / 2, 0.025, grey); // (the conduit up to the roof)
+        rec.meter = [+c[0].toFixed(3), +c[1].toFixed(3), s.i];
+      }
+    }
+    // the outdoor condensers: Japan's one for each cassette or split; a pitched roof's split
+    // condensers (US) on pads, and the walk-in's; along the back and side walls on the ground, else on
+    // brackets 2.3 m up
+    // (the walk-in's condensing unit with them where the roof is not flat, or in Japan)
+    const jobs = [...(plan.region === 'jp' || !flatRoof ? plan.units.map(() => 'ac') : []), ...(plan.walkin && (plan.region === 'jp' || !flatRoof) ? ['cu'] : [])];
+    const order = frames.map((q, i) => i).filter((i) => !frames[i].front).sort((p, q) => frames[q].fr.len - frames[p].fr.len);
+    const startAt = (i) => { const c = near(sv.at(plan.service.x, plan.service.y)); return c && c.i === i ? c.u + 1.4 : 0.9; };
+    const put = (job, c, za, i) => { if (job === 'cu') rec.cu.push([+c[0].toFixed(3), +c[1].toFixed(3)]); else rec.condensers.push([+c[0].toFixed(3), +c[1].toFixed(3), +za.toFixed(3), i]); };
+    // (on the ground along the back and side walls, then on brackets 2.3 m up; then on brackets up the
+    // front, over the sidewalk, as Japan's small shops have them)
+    // (last, on the ground out front beside the door, as a small Japanese shop has it)
+    const fronts = frames.map((q, i) => i).filter((i) => frames[i].front);
+    for (const [up, walls, lot] of [[false, order, true], [true, order, true], [true, fronts, false], ...(plan.region === 'jp' ? [[false, fronts, false]] : [])]) for (const i of walls) {
+      for (let u = up && !lot ? 0.9 : startAt(i); jobs.length && u < frames[i].fr.len - 0.6; u += 0.25) {
+        const fr = frames[i].fr, za = up ? zG + (lot ? 2.3 : 2.6) : zG + 0.02, hu = 0.5;
+        if (up && z0 + fh < za + 0.8) break;
+        if (!free(i, u, hu, za, up ? Math.min(top - 0.4, za + 0.75) : za + 0.75, 0.7, lot)) continue;
+        // (its line set up the wall to its sleeve, clear of the openings above it)
+        const zt = Math.min(top - 0.5, z0 + fh - 0.5);
+        if (!up && !free(i, u + 0.55, 0.08, za + 0.7, zt, 0.2, lot)) continue;
+        used[i].push([u - hu - 0.15, u + hu + 0.15]);
+        const job = jobs.shift();
+        if (plan.region === 'jp') acUnit(geo, fr, u, 0.02, za);
+        else {
+          const c = fr.at(u, 0.5), box = frameBox(foldGeo(geo, c[0], c[1]), fr);
+          box(u, 0.5, zG + 0.05, 0.48, 0.05, 0.42, col(0xb0ada6)); // (its pad)
+          box(u, 0.5, zG + 0.1 + 0.36, 0.4, 0.36, 0.36, col(0xc4c2bc));
+          cyl(geo, c[0], c[1], zG + 0.82, zG + 0.84, 0.28, 10, col(0x3a3c3e), col(0x3a3c3e));
+        }
+        if (up) frames[i].fr.box(u, 0.2, za - 0.05, 0.42, 0.03, 0.2, col(0x6a6e72)); // (its bracket)
+        if (!up) {
+          const lc = fr.at(u + 0.55, 0.05), lz0 = za + (plan.region === 'jp' ? 0.4 : 0.6), lz1 = Math.max(lz0 + 0.3, zt);
+          frameBox(foldGeo(geo, lc[0], lc[1]), fr)(u + 0.55, 0.05, (lz0 + lz1) / 2, 0.045, (lz1 - lz0) / 2, 0.045, col(0xdedcd4));
+        } else {
+          const lc = fr.at(u + 0.5, 0.05);
+          frameBox(foldGeo(geo, lc[0], lc[1]), fr)(u + 0.5, 0.05, za + 0.45, 0.045, 0.1, 0.045, col(0xdedcd4)); // (its line set into the wall behind)
+        }
+        put(job, fr.at(u, 0.3), za, i);
+      }
+    }
+    // (none left on the walls: on a flat roof, inside the parapet)
+    if (jobs.length && rec.roof) {
+      const { poly, z, ang } = rec.roof, ring = [...poly, poly[0]], bb = G.bbox(poly), taken = rec.taken || [];
+      for (let y = bb[1] + 1.2; y < bb[3] - 1.0 && jobs.length; y += 1.3) for (let x = bb[0] + 1.2; x < bb[2] - 1.0 && jobs.length; x += 1.3) {
+        if (!G.pointInPoly(poly, x, y) || G.nearestOnPoly(ring, x, y).d < 1.0 || taken.some((t) => Math.hypot(t[0] - x, t[1] - y) < t[2] + 0.7)) continue;
+        taken.push([x, y, 0.7]);
+        const job = jobs.shift(), fg = foldGeo(geo, x, y);
+        fg.box(x, z + 0.06, -y, 0.5, 0.06, 0.3, ang, col(0x6a6e72));
+        fg.box(x, z + 0.12 + 0.3, -y, 0.42, 0.3, 0.16, ang, col(AC_WHITE));
+        put(job, [x, y], z, -1);
+      }
+    }
+    // Japan's gas water heater, hung outside on the back wall near its kitchen
+    if (plan.heater && plan.heater.fuel === 'gas' && plan.region === 'jp') {
+      const h = near(sv.at(plan.heater.x, plan.heater.y));
+      const u = h && !frames[h.i].front ? slide(h.i, h.u, 0.25, zG + 1.0, zG + 1.8, 0.3) : null;
+      if (u != null) {
+        const fr = frames[h.i].fr, c = fr.at(u, 0.12), box = frameBox(foldGeo(geo, c[0], c[1]), fr);
+        box(u, 0.12, zG + 1.4, 0.24, 0.36, 0.11, col(0xe8e6e0));
+        box(u, 0.235, zG + 1.62, 0.07, 0.05, 0.01, col(0x5a5c5e)); // (its exhaust)
+        rec.heater = [+c[0].toFixed(3), +c[1].toFixed(3)];
+      }
+    }
+    // a pitched roof (US): the hood's exhaust out through the back wall when it stands against it
+    if (!flatRoof && plan.region === 'us') for (const hd of plan.hoods) {
+      const p = sv.at(hd.x, hd.y), h = near(p);
+      if (!h || h.d > 1.0 || frames[h.i].front) continue;
+      const zf = Math.min(top - 0.5, z0 + Math.min(fh, 3.6) - 0.4), u = slide(h.i, h.u, 0.4, zf - 0.4, zf + 0.4, 0.4);
+      if (u == null) continue;
+      const fr = frames[h.i].fr, c = fr.at(u, 0.2), box = frameBox(foldGeo(geo, c[0], c[1]), fr);
+      box(u, 0.2, zf, 0.4, 0.4, 0.2, col(0xb4b8ba));
+      box(u, 0.41, zf, 0.3, 0.3, 0.01, col(0x3a3c3e));
+      rec.wallFans.push([+c[0].toFixed(3), +c[1].toFixed(3)]);
+    }
+    // the sprinklers' fire department connection: a two-inlet brass Siamese on the front wall beside
+    // the door, 0.9 m up
+    if (plan.sprinklered) {
+      const fi = frames.findIndex((q) => q.front);
+      if (fi >= 0) {
+        const fr = frames[fi].fr, dp = sv.at(sv.room.door.x, 0), dx = dp[0] - fr.p[0], dy = dp[1] - fr.p[1], du = dx * fr.tx + dy * fr.ty;
+        let u = null;
+        for (const v of [du + 1.4, du - 1.4, du + 2.2, du - 2.2, 0.7, fr.len - 0.7]) if (free(fi, v, 0.25, zG + 0.5, zG + 1.2, 0.3)) { u = v; break; }
+        if (u != null) {
+          const brass = col(0xb08a3c), c = fr.at(u, 0.04), box = frameBox(foldGeo(geo, c[0], c[1]), fr);
+          box(u, 0.02, zG + 0.9, 0.2, 0.12, 0.02, brass); // (its plate)
+          for (const o of [-0.09, 0.09]) { const q = fr.at(u + o, 0.1); cyl(geo, q[0], q[1], zG + 0.86, zG + 0.94, 0.05, 8, brass, brass); box(u + o, 0.08, zG + 0.9, 0.04, 0.04, 0.06, brass); }
+          box(u, 0.02, zG + 1.18, 0.12, 0.06, 0.01, col(0xc8201a)); // (its sign)
+          rec.fdc = [+c[0].toFixed(3), +c[1].toFixed(3)];
+          used[fi].push([u - 0.35, u + 0.35]);
+        }
+      }
     }
   }
   // The old low city's fronts (tky-shitamachi), dressed once the doors are drawn (wins from `from`):

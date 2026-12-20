@@ -70,6 +70,7 @@
 <script src="js/furnish-kitchen.js?v=403"></script>
 <script src="js/furnish-office.js?v=403"></script>
 <script src="js/furnish-utility.js?v=403"></script>
+<script src="js/furnish-services.js?v=403"></script>
 <script src="js/furnish-trades.js?v=403"></script>
 <script src="js/furnish-signs.js?v=403"></script>
 <script src="js/furnish-screens.js?v=403"></script>
@@ -217,6 +218,8 @@ if (q.get('room')) {
       // room; each side wall from across it)
       if (v === 'front' || v === 'left' || v === 'right') { const Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; const zc = H - 0.25; if (v === 'front') { camera.position.set(W / 2, zc, -Df * 0.55); camera.lookAt(W / 2, 0.6, -0.1); } else { camera.position.set(v === 'left' ? W * 0.7 : W * 0.3, zc, -Df * 0.5); camera.lookAt(v === 'left' ? 0 : W, 0.7, -Df * 0.5); } }
       if (v === 'door') { camera.position.set(plan.doors[0].x, 1.6, 0.3); camera.lookAt(W / 2, 1.0, -D * 0.8); }
+      // (the ceiling's services: from low in the front room's front, looking up across it)
+      if (v === 'ceiling') { const Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; camera.position.set(W / 2, 1.0, -0.4); camera.lookAt(W / 2, H, -Df * 0.75); }
       if (v === 'overhead') { camera.position.set(W / 2, H + Math.max(W, D) * 0.9, -D * 0.15); camera.lookAt(W / 2, 0, -D * 0.55); }
       if (v === 'corner') {
         // (from the open floor nearest the back corner: never from inside a piece)
