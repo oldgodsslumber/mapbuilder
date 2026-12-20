@@ -333,21 +333,23 @@
     const kitchenBack = !!bz && (r.recipe === 'diner' || r.recipe === 'restaurant' || (r.recipe === 'bar' && food));
     if (kitchenBack && r.backAt != null) { const s = right ? W - r.backAt : r.backAt; if (s >= 0.5 && s <= 2.1) right = !right; }
     // the hoods: the kitchen's on its back wall, a counter-service line's against the partition (or the
-    // back wall), 1.85 or 2.2 m in from the kitchen's end (past its delivery door); none under 2.75 m,
-    // none in Japan's (its hoods vent through the wall)
+    // back wall), 1.85 or 2.2 m in from the kitchen's end (past its delivery door); none under 2.75 m
     // (a counter-service line's side is the front room's own, the door's whatever the back does)
     // (the kitchen's: 1.85 m in from its end, the range just past the delivery door's way)
     // (a counter-service line's: its hot piece first along the line from the restrooms' end (js/interiors.js
     // backBlock), the hood's half width in from it)
     const mR = bz ? (W >= 9.5 ? 3.9 : 2.1) : 2.17, lIn = mR + 0.02 + (r.venue === 'mexican' ? 0.92 : 0.62);
     const hoods = [], hx = rd(right ? W - 1.85 : 1.85), lx = rd(doorX < W / 2 ? lIn : W - lIn);
-    if (!jp && H >= 2.75 && W >= 5) {
+    // (Japan's the same, their exhaust out through the wall; an izakaya's over the grill on the cook's
+    // side wall, away from the door, its place along it as the scheme has it: the plan's y a guess)
+    if (jp && r.recipe === 'izakaya' && H >= 2.75) hoods.push({ x: rd(right ? W - 0.45 : 0.45), y: rd(Math.max(2.6, Math.min(4.2, 0.3 * D))), side: true });
+    if (H >= 2.75 && W >= 5) {
       const vid = r.venue;
       // (the kind's scheme as js/interiors.js candidates rolls it: a taqueria with booths is a
       // sit-down place, its pass to the kitchen and no line in the dining room)
       const sch = !r.schemes && V && V.schemes && V.schemes.length > 1 ? V.schemes[Math.floor(F.rng((r.seed | 0) + 31)() * V.schemes.length)] : r.scheme || (r.schemes || [])[0];
       const vBack = vid === 'mexican' && sch === 'booths' ? 'pass' : V && V.back;
-      const frontLine = !!V && ((vBack === 'order' && ['fastfood', 'platelunch', 'takeout', 'mexican'].includes(vid)) || (vBack === 'pass' && !bz));
+      const frontLine = !!V && ((vBack === 'order' && ['fastfood', 'platelunch', 'takeout', 'mexican'].includes(vid)) || (vBack === 'pass' && !bz) || (vBack === 'counter' && vid === 'soba' && !bz));
       if (frontLine) hoods.push({ x: lx, y: rd(Df - 0.45), line: true });
       if (kitchenBack) hoods.push({ x: hx, y: rd(D - 0.45) });
     }

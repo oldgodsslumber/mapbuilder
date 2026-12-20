@@ -70,9 +70,13 @@ const rooms = await W(() => {
     const em = svc.filter((p) => p.spec.kind === 'emergency').length, exits = plan.doors.filter((d) => d.kind === 'front' || d.kind === 'back').length;
     // the plan's hoods and walk-in where the room has them
     const hoods = P.filter((p) => p.role === 'hood').map(c0);
-    const hoodMatch = sv.hoods.map((h) => hoods.some((q) => Math.hypot(q[0] - h.x, q[1] - h.y) < 0.3));
-    const extraHoods = hoods.filter((q) => !sv.hoods.some((h) => Math.hypot(q[0] - h.x, q[1] - h.y) < 0.3)).length;
-    const walkin = P.some((p) => p.role === 'walk-in' && p.zone);
+    // (an izakaya's over its grill on the cook's side wall: the plan has the wall, its place along it a
+    // guess within 2 m; the exhaust's vent on that wall outside)
+    const near = (h, q) => (h.side ? Math.abs(q[0] - h.x) < 0.3 && Math.abs(q[1] - h.y) <= 2.0 : Math.hypot(q[0] - h.x, q[1] - h.y) < 0.3);
+    const hoodMatch = sv.hoods.map((h) => hoods.some((q) => near(h, q)));
+    const extraHoods = hoods.filter((q) => !sv.hoods.some((h) => near(h, q))).length;
+    // (a konbini's walk-in may be the cooler box behind its glass doors: its condensing unit the same)
+    const walkin = P.some((p) => p.role === 'walk-in' || p.role === 'walk-in front');
     out.push({ c, H, probs: I.problems(plan), flush, rtus: rtus.length, rets: rets.length, retOK, zoneOK, sups: sups.length, units: sv.region === 'jp' ? sv.units.length : 0, jpUnits, region: sv.region, panel: !!panel, clear, reached, spr: sv.sprinklered, farHead: +farHead.toFixed(2), noDet, em, exits, hoodPlan: sv.hoods.length, hoodMatch, extraHoods, walkPlan: !!sv.walkin, walkin, missed: got.missed });
   }
   return out;
@@ -91,11 +95,42 @@ check('Japan\'s small shops unsprinklered (FDMA)', jp.every((r) => !r.spr));
 check('a detector in every working room', ok.every((r) => !r.noDet.length), ok.filter((r) => r.noDet.length).map((r) => [tag(r), r.noDet]));
 check('an emergency light for each exit', ok.every((r) => r.em >= Math.min(1, r.exits)), ok.filter((r) => r.em < 1).map((r) => [tag(r), r.em, r.exits]));
 const hp = ok.flatMap((r) => r.hoodMatch), hm = hp.filter(Boolean).length;
-check(`the plan's hoods where the room has them (${hm} of ${hp.length})`, hp.length > 5 && hm / hp.length >= 0.9, ok.filter((r) => r.hoodMatch.some((v) => !v)).map((r) => [tag(r), r.hoodMatch]));
-check('no hood the plan does not know (no exhaust fan missing over it)', ok.filter((r) => r.region === 'us').every((r) => !r.extraHoods), ok.filter((r) => r.region === 'us' && r.extraHoods).map((r) => [tag(r), r.extraHoods]));
+check(`the plan's hoods where the room has them (${hm} of ${hp.length})`, hp.length > 5 && hm === hp.length, ok.filter((r) => r.hoodMatch.some((v) => !v)).map((r) => [tag(r), r.hoodMatch]));
+check('no hood the plan does not know (no exhaust fan missing over it)', ok.every((r) => !r.extraHoods), ok.filter((r) => r.extraHoods).map((r) => [tag(r), r.extraHoods]));
 const wk = ok.filter((r) => r.walkPlan || r.walkin);
 console.log(`walk-ins: planned ${ok.filter((r) => r.walkPlan).length}, built ${ok.filter((r) => r.walkin).length}, both ${ok.filter((r) => r.walkPlan && r.walkin).length}`);
-check('no walk-in the plan does not know (its condensing unit outside)', ok.every((r) => !r.walkin || r.walkPlan), wk.filter((r) => r.walkin && !r.walkPlan).map(tag));
+check('a walk-in exactly where the plan has one (its condensing unit outside)', ok.every((r) => r.walkin === r.walkPlan), wk.filter((r) => r.walkin !== r.walkPlan).map((r) => [tag(r), r.walkPlan, r.walkin]));
+
+// ---- a sweep of kinds and sizes: inside exactly what the plan sends outside -----------------------
+const sweep = await W(() => {
+  const I = MB.interiors, out = [], cases = [];
+  const sizes = [[5, 8], [6, 9], [8, 12], [10, 13], [12, 16], [14, 18]];
+  for (const region of ['us', 'jp']) for (const recipe of ['diner', 'restaurant', 'bar', 'konbini', 'cafe', ...(region === 'jp' ? ['izakaya'] : [])]) for (const [W, D] of sizes) for (let k = 0; k < 3; k++) cases.push({ recipe, region, W, D, H: [2.8, 3.2, 3.6][k], seed: 11 + k * 7919 + W * 31 + D, door: { x: W * [0.3, 0.7, 0.5][k], w: k % 2 ? 1.8 : 0.95 } });
+  for (const [region, venues] of [['us', ['fastfood', 'takeout', 'platelunch', 'mexican', 'steakhouse', 'family', 'pizzeria', 'bbq', 'seafood', 'buffet']], ['jp', ['soba', 'ramen', 'gyudon', 'yakiniku', 'sushi', 'kaiten', 'shokudo', 'family']]])
+    for (const venue of venues) for (const [W, D] of sizes) for (let k = 0; k < 2; k++) cases.push({ recipe: 'restaurant', venue, region, W, D, H: [2.9, 3.4][k], seed: 5 + k * 131 + W, door: { x: W * [0.3, 0.7][k], w: 1 } });
+  const c0 = (p) => [(p.rect[0] + p.rect[2]) / 2, (p.rect[1] + p.rect[3]) / 2];
+  for (const c of cases) {
+    let plan;
+    try { plan = I.plan(c); } catch (e) { out.push({ c, err: String(e) }); continue; }
+    const sv = plan.room.services, P = plan.pieces;
+    const hs = P.filter((p) => p.role === 'hood').map(c0);
+    const near = (h, q) => (h.side ? Math.abs(q[0] - h.x) < 0.3 && Math.abs(q[1] - h.y) <= 2.0 : Math.hypot(q[0] - h.x, q[1] - h.y) < 0.3);
+    const rets = P.filter((p) => p.family === 'services' && p.spec.kind === 'return').map(c0), rtus = sv.units.filter((u) => u.kind === 'rtu');
+    const units = P.filter((p) => (p.family === 'services' && p.spec.kind === 'cassette') || (p.family === 'wallkit' && p.spec.kind === 'ac')).length;
+    out.push({
+      c: [c.recipe, plan.room.venue || '', c.region, c.W + 'x' + c.D, 'H' + c.H, 's' + c.seed],
+      missHood: sv.hoods.filter((h) => !hs.some((q) => near(h, q))).length, extraHood: hs.filter((q) => !sv.hoods.some((h) => near(h, q))).length, hoods: sv.hoods.length,
+      walk: P.some((p) => p.role === 'walk-in' || p.role === 'walk-in front'), walkPlan: !!sv.walkin,
+      rtuOK: rtus.every((u) => rets.some((q) => Math.hypot(q[0] - u.x, q[1] - u.y) < 1.5)), unitsOK: sv.region !== 'jp' || units === sv.units.length,
+    });
+  }
+  return out;
+});
+const sw = sweep.filter((r) => !r.err);
+check(`sweep (${sweep.length} rooms): every room planned`, sweep.every((r) => !r.err), sweep.filter((r) => r.err).map((r) => [r.c, r.err]));
+check(`sweep: the plan's hoods exactly, none else (${sw.reduce((n, r) => n + r.hoods, 0)} planned)`, sw.every((r) => !r.missHood && !r.extraHood), sw.filter((r) => r.missHood || r.extraHood).map((r) => [r.c, r.missHood, r.extraHood]));
+check(`sweep: a walk-in exactly where planned (${sw.filter((r) => r.walkPlan).length} planned)`, sw.every((r) => r.walk === r.walkPlan), sw.filter((r) => r.walk !== r.walkPlan).map((r) => [r.c, r.walkPlan, r.walk]));
+check('sweep: a return under each rooftop unit; Japan\'s indoor units as many as planned', sw.every((r) => r.rtuOK && r.unitsOK), sw.filter((r) => !(r.rtuOK && r.unitsOK)).map((r) => [r.c, r.rtuOK, r.unitsOK]));
 
 // ---- maps: the outside matches the plan and the room ---------------------------------------------
 const STREETS = {
@@ -126,15 +161,16 @@ for (const region of ['us', 'jp']) {
       const inPoly = (p) => { let c = false; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) { const a = fp[i], q = fp[j]; if (a[1] > p[1] !== q[1] > p[1] && p[0] < ((q[0] - a[0]) * (p[1] - a[1])) / (q[1] - a[1]) + a[0]) c = !c; } return c; };
       // (the room built from the building: its hoods and units)
       const wins = MB.view3d.buildingWins(b.id);
-      let roomHoods = null, roomUnits = null;
+      let roomHoods = null, roomUnits = null, roomWalk = null;
       const at = wins.length ? I.fromBuilding(b, wins, (b.resolved.floorHeight || 3.6)) : null;
       if (at) {
         const plan = I.plan(at.room);
         roomHoods = plan.pieces.filter((p) => p.role === 'hood' && !p.spec.drop).map((p) => I.toMap(at.frame, (p.rect[0] + p.rect[2]) / 2, (p.rect[1] + p.rect[3]) / 2, 0));
         roomUnits = plan.pieces.filter((p) => (p.family === 'services' && p.spec.kind === 'cassette') || (p.family === 'wallkit' && p.spec.kind === 'ac')).length;
+        roomWalk = plan.pieces.some((p) => p.role === 'walk-in' || p.role === 'walk-in front');
       }
       const planHoods = sv.plan.hoods.map((h) => sv.at(h.x, h.y));
-      const flat = drawn.rtus.length > 0 || drawn.fans.length > 0 || (sv.plan.region === 'us' && !drawn.condensers.length);
+      const flat = !!drawn.roof;
       out.push({
         id: b.id, type: b.buildingType, recipe: sv.room.recipe, venue: sv.room.venue, region: sv.plan.region, flat, fd: b.resolved.frontDir, c: fp.reduce((a, p) => [a[0] + p[0] / fp.length, a[1] + p[1] / fp.length], [0, 0]),
         rtuPlan: sv.plan.units.filter((u) => u.kind === 'rtu').length, rtus: drawn.rtus.length, units: sv.plan.region === 'jp' ? sv.plan.units.length : 0, condensers: drawn.condensers.length, roomUnits,
@@ -143,6 +179,9 @@ for (const region of ['us', 'jp']) {
         roofOut: [...drawn.rtus, ...drawn.fans, ...drawn.mau, ...(sv.plan.region === 'us' && drawn.rtus.length ? drawn.cu : []), ...drawn.flue, ...drawn.condensers.filter((p) => p[3] < 0)].filter((p) => !inPoly(p) || edge(p) < 0.45).length,
         wallOff: [...drawn.condensers.filter((p) => p[3] >= 0).map((p) => edge(p) - 0.3), ...(drawn.meter ? [edge(drawn.meter) - 0.06] : []), ...(drawn.fdc ? [edge(drawn.fdc) - 0.04] : [])].map((v) => +v.toFixed(3)),
         meter: !!drawn.meter, fdc: !!drawn.fdc, spr: sv.plan.sprinklered,
+        hoodPlan: planHoods.length, roomHoodN: roomHoods ? roomHoods.length : null, roomHoodOff: roomHoods ? planHoods.map((h, i) => Math.min(99, ...roomHoods.map((q) => Math.hypot(q[0] - h[0], q[1] - h[1]))) - (sv.plan.hoods[i].side ? 1.7 : 0)) : null,
+        exhausts: drawn.fans.length + drawn.wallFans.length + (drawn.stacks || []).length, walkPlan: !!sv.plan.walkin, roomWalk, cu: drawn.cu.length,
+        gas: !!(sv.plan.heater && sv.plan.heater.fuel === 'gas'), flues: drawn.flue.length + (drawn.heater ? 1 : 0),
       });
     }
     return out;
@@ -152,6 +191,8 @@ for (const region of ['us', 'jp']) {
   check(`${region}: walk-in buildings drawn with their services`, res.length > 0);
   if (region === 'us') {
     check('US flat roofs: as many rooftop units as the plan', flat.every((q) => q.rtus === q.rtuPlan), flat.filter((q) => q.rtus !== q.rtuPlan).map((q) => [q.type, q.recipe, q.rtuPlan, q.rtus]));
+    const pit = res.filter((q) => !q.flat && q.region === 'us');
+    check('US pitched roofs: a split condenser on its pad for each unit planned', pit.every((q) => q.condensers === q.rtuPlan), pit.filter((q) => q.condensers !== q.rtuPlan).map((q) => [q.type, q.recipe, q.rtuPlan, q.condensers]));
     check("US flat roofs: an exhaust fan within 0.3 m over each of the plan's hoods", flat.every((q) => q.fanOff.every((d) => d <= 0.3)), flat.filter((q) => q.fanOff.some((d) => d > 0.3)).map((q) => [q.type, q.recipe, q.venue, q.fanOff]));
     const rf = flat.filter((q) => q.roomFanOff), rfn = rf.flatMap((q) => q.roomFanOff);
     check(`US flat roofs: the room's own hoods under a fan (${rfn.filter((d) => d <= 0.3).length} of ${rfn.length})`, rfn.length === 0 || rfn.filter((d) => d <= 0.3).length / rfn.length >= 0.85, rf.filter((q) => q.roomFanOff.some((d) => d > 0.3)).map((q) => [q.type, q.recipe, q.venue, q.roomFanOff.map((d) => +d.toFixed(2))]));
@@ -160,6 +201,12 @@ for (const region of ['us', 'jp']) {
     check('Japan: a condenser outside for each unit planned', res.every((q) => q.condensers === q.units), res.filter((q) => q.condensers !== q.units).map((q) => [q.type, q.recipe, q.units, q.condensers]));
     check('Japan: the room has as many indoor units as condensers outside', res.every((q) => q.roomUnits == null || q.roomUnits === q.condensers), res.filter((q) => q.roomUnits != null && q.roomUnits !== q.condensers).map((q) => [q.type, q.recipe, q.roomUnits, q.condensers]));
   }
+  // (inside and out exactly: the room's hoods and walk-in the plan's, their gear outside)
+  check(`${region}: the room's hoods exactly the plan's`, res.every((q) => q.roomHoodN == null || (q.roomHoodN === q.hoodPlan && q.roomHoodOff.every((d) => d <= 0.3))), res.filter((q) => q.roomHoodN != null && !(q.roomHoodN === q.hoodPlan && q.roomHoodOff.every((d) => d <= 0.3))).map((q) => [q.type, q.recipe, q.venue, q.hoodPlan, q.roomHoodN]));
+  check(`${region}: an exhaust outside for each of the plan's hoods`, res.every((q) => q.exhausts === q.hoodPlan), res.filter((q) => q.exhausts !== q.hoodPlan).map((q) => [q.type, q.recipe, q.venue, q.hoodPlan, q.exhausts]));
+  check(`${region}: the room's walk-in exactly the plan's`, res.every((q) => q.roomWalk == null || q.roomWalk === q.walkPlan), res.filter((q) => q.roomWalk != null && q.roomWalk !== q.walkPlan).map((q) => [q.type, q.recipe, q.walkPlan, q.roomWalk]));
+  check(`${region}: a condensing unit outside exactly for the plan's walk-in`, res.every((q) => q.cu === (q.walkPlan ? 1 : 0)), res.filter((q) => q.cu !== (q.walkPlan ? 1 : 0)).map((q) => [q.type, q.recipe, q.walkPlan, q.cu]));
+  check(`${region}: a gas water heater's flue or vent outside, none for an electric one`, res.every((q) => q.flues === (q.gas ? 1 : 0)), res.filter((q) => q.flues !== (q.gas ? 1 : 0)).map((q) => [q.type, q.recipe, q.gas, q.flues]));
   check(`${region}: every roof unit inside the parapet (0.45 m)`, res.every((q) => !q.roofOut), res.filter((q) => q.roofOut).map((q) => [q.type, q.roofOut]));
   check(`${region}: every wall unit on its wall`, res.every((q) => q.wallOff.every((v) => Math.abs(v) < 0.12)), res.filter((q) => q.wallOff.some((v) => Math.abs(v) >= 0.12)).map((q) => [q.type, q.wallOff]));
   check(`${region}: an electrical meter on each`, res.every((q) => q.meter), res.filter((q) => !q.meter).map((q) => q.type));

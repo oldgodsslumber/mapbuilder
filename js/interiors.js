@@ -3815,7 +3815,13 @@
     const hatch = () => L.roll('stair', bar ? 'pub' : 'shop', { kind: ['hatch'], state: [R() < 0.55 ? 'open' : 'closed'] });
     const flights = (R() < 0.4 ? ['walls', 'rail'] : ['rail', 'walls']).map(stair);
     const tries = bar ? (R() < 0.3 ? [...flights, hatch] : [hatch, ...flights]) : r.recipe === 'diner' || kind === 'kitchen' ? [...flights, hatch] : flights;
-    const free = (a, b) => a >= -1e-6 && b <= len + 1e-6 && !c.avoidS.some(([u, v]) => a < v && b > u);
+    // (a kitchen's walk-in first: the corner the services plan has it in kept, its condensing unit
+    // outside)
+    const wkP = kind === 'kitchen' && L.room && L.room.services && L.room.services.walkin;
+    // (and the range under the plan's hood, its exhaust fan outside over it)
+    const hdP = kind === 'kitchen' && L.room && L.room.services && (L.room.services.hoods || []).find((q) => !q.line && q.x > Z[0] && q.x < Z[2] && Math.abs(q.y - Z[3]) < 0.8);
+    const kept = [...(wkP ? [[wkP.x - wkP.w / 2 - 0.35 - Z[0], wkP.x + wkP.w / 2 + 0.35 - Z[0]]] : []), ...(hdP ? [[hdP.x - 1.3 - Z[0], hdP.x + 1.3 - Z[0]]] : [])];
+    const free = (a, b) => a >= -1e-6 && b <= len + 1e-6 && !c.avoidS.some(([u, v]) => a < v && b > u) && !kept.some(([u, v]) => a < v && b > u);
     const at0 = (fp, a) => rectOf(fp.mn, fp.mx, 0, 0, a);
     // (the side away from the room's door first)
     const doorLow = c.innerX - Z[0] < len / 2;
@@ -4871,6 +4877,9 @@
     const runs = I.bareWalls(plan), bare = runs.reduce((n, w) => n + (w.len > 1.5 ? w.len - 1.5 : 0), 0);
     // (a room that lost what its trade is, a bar its bar or its back bar, a diner its counter, is out)
     if (keyLost) return -1500 - keyLost;
+    // (one without the services plan's line hood is out: the exhaust fan stands over it outside)
+    const lineH = ((r.services && r.services.hoods) || []).filter((h) => h.line);
+    if (lineH.some((h) => !L.pieces.some((p) => p.role === 'hood' && Math.hypot((p.rect[0] + p.rect[2]) / 2 - h.x, (p.rect[1] + p.rect[3]) / 2 - h.y) < 0.3))) return -1400;
     let score = seats - 0.6 * lost.length + (wc ? 8 : 0) - 0.15 * bare;
     // (a bar seated like a bar: a seat for every 3.2 sq m of its floor, 4.5 in a small one, less a
     // pool table's 25; and a stretch of wall left for the jukebox or a game)
@@ -4907,6 +4916,9 @@
   // the lights, hoods, signs and each other (their drawn boxes), ceiling pieces flush at H.
   const SVC_RING = (() => { const out = [[0, 0]]; for (const d of [0.3, 0.6, 0.9, 1.2]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) out.push([a * d, b * d]); return out; })();
   const SVC_SMALL = SVC_RING.slice(0, 17);
+  // (a cassette farther when it must: between a counter's pendants and the lights' rows; its condenser
+  // outside counted on it)
+  const SVC_WIDE = (() => { const out = SVC_RING.slice(); for (const d of [1.5, 1.8, 2.1, 2.4, 2.7]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [1, 0.5], [-1, 0.5], [1, -0.5], [-1, -0.5]]) out.push([a * d, b * d]); return out; })();
   const services = (L, plan) => {
     const r = plan.room, sv = r.services;
     if (!sv) return null;
@@ -5086,7 +5098,7 @@
       got.splits = reuse;
       for (const u of sv.units) {
         if (u.kind === 'split' && reuse > 0) { reuse--; continue; }
-        if (u.kind === 'cassette') { if (ceil(svc({ kind: ['cassette'] }, { w: 0.84 }), u.x, u.y, 'air conditioner', SVC_RING, 0)) got.cassettes++; else got.missed.push('cassette'); continue; }
+        if (u.kind === 'cassette') { if (ceil(svc({ kind: ['cassette'] }, { w: 0.84 }), u.x, u.y, 'air conditioner', SVC_WIDE, 0)) got.cassettes++; else got.missed.push('cassette'); continue; }
         const ac = L.roll('wallkit', 'jp-urban', { kind: ['ac'] }), f = L.fp(ac), h = f.mx[2] - f.mn[2];
         const p = onWallNear(ac, 0, u.wall === 'left' ? 0 : W, u.y, H - 0.15 - h, 'air conditioner', { walls: [u.wall === 'left' ? 'w' : 'e', 's', 'w', 'e'] });
         if (p) got.splits++; else got.missed.push('split');
