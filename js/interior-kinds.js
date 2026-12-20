@@ -312,13 +312,32 @@
   //     'cassette' | 'split' (Japan: ductless, one outdoor condenser each); units: [{kind: 'rtu' |
   //     'cassette' | 'split', x, y, wall?}] (an RTU over its zone, a cassette in the ceiling, a split
   //     on a side wall at y)
-  //   hoods: [{x, y}] (the cook line's hood, its middle; the roof's exhaust fan over it, the make-up
-  //     air unit beside); walkin: {x, y} | null (its condensing unit outside)
+  //   hoods: [{x, y, line? | side? | end?}] (the cook line's hood, its middle, exact: the room's hood
+  //     there; the roof's exhaust fan over it, the make-up air unit beside, or Japan's wall vent at
+  //     it); walkin: {x, y} | null (its condensing unit outside)
   //   heater: {fuel: 'gas' | 'electric', x, y} (a gas one's flue through the roof); service: {x, y} (the
   //     electrical service on the back wall: the meter outside, the panel inside near it)
   //   sprinklered (US: by size and odds; Japan's small shops never), kitchenRight
   const OLD_LOOKS = ['jp-old', 'nautical', 'farm', 'lodge', 'jp-snow', 'vintage'];
   K.OLD_LOOKS = OLD_LOOKS;
+  // K.izakayaLine({W, D, right, back}): where an izakaya's cook line puts its hood, decided here for
+  // the services plan (the exhaust outside) and js/interiors.js RECIPES.izakaya (the grill table under
+  // it) alike. D the front room's depth, right: the cook's wall the right one (the door left of the
+  // middle), back: a back zone behind the front room. A room under 3.2 m wide is the 'end' scheme's
+  // (its cook line across the back wall, its worktable from the corner 0.05 m off the cook's side:
+  // {end: true, x, y, w}); else the line runs down the cook's wall from the front, the sake shelf
+  // first, the grill's worktable centered at y: 3.13 m in (the door's kept floor, 1.6 m, a 0.9 m
+  // shelf, half a 1.2 m table), less where the shortest kitchen the room can have (a corner restroom
+  // or a back zone's doors on the cook's side, a zashiki across the back) ends sooner ({end: false, y})
+  K.IZAKAYA_END_W = 3.2;
+  K.izakayaLine = ({ W, D, right, back }) => {
+    const rd = (v) => +v.toFixed(3);
+    if (W < K.IZAKAYA_END_W) { const w = rd(Math.min(2.44, W - 0.85)); return { end: true, w, x: rd(right ? 0.05 + w / 2 : W - 0.05 - w / 2), y: rd(D - 0.45) }; }
+    const ends = [back ? D - 1.33 : D - 0.05];
+    if (!back && W >= 4.6 && D >= 5) ends.push(D - 2.75);
+    if (W >= 3.9 && D >= 6.4) ends.push(D - 2.25);
+    return { end: false, y: rd(Math.min(3.13, Math.max(2.05, Math.min(...ends) - 0.6))) };
+  };
   K.servicesPlan = (room) => {
     const r = room, W = r.W, D = r.D, H = r.H || 3.2, jp = isJP(r), look = I.lookOfRoom(r), old = OLD_LOOKS.includes(look);
     const R = mulberry(((r.seed | 0) * 7 + 0x5e7) | 0), rd = (v) => +v.toFixed(3);
@@ -340,9 +359,13 @@
     // backBlock), the hood's half width in from it)
     const mR = bz ? (W >= 9.5 ? 3.9 : 2.1) : 2.17, lIn = mR + 0.02 + (r.venue === 'mexican' ? 0.92 : 0.62);
     const hoods = [], hx = rd(right ? W - 1.85 : 1.85), lx = rd(doorX < W / 2 ? lIn : W - lIn);
-    // (Japan's the same, their exhaust out through the wall; an izakaya's over the grill on the cook's
-    // side wall, away from the door, its place along it as the scheme has it: the plan's y a guess)
-    if (jp && r.recipe === 'izakaya' && H >= 2.75) hoods.push({ x: rd(right ? W - 0.45 : 0.45), y: rd(Math.max(2.6, Math.min(4.2, 0.3 * D))), side: true });
+    // (Japan's the same, their exhaust out through the wall; an izakaya's over the grill: on the cook's
+    // side wall away from the door where K.izakayaLine puts it, the recipe's grill table centered under
+    // it; the narrowest room's on the back wall)
+    if (jp && r.recipe === 'izakaya' && H >= 2.75) {
+      const ln = K.izakayaLine({ W, D: Df, right: doorX < W / 2, back: !!bz });
+      hoods.push(ln.end ? { x: ln.x, y: ln.y, end: true } : { x: rd(doorX < W / 2 ? W - 0.45 : 0.45), y: ln.y, side: true });
+    }
     if (H >= 2.75 && W >= 5) {
       const vid = r.venue;
       // (the kind's scheme as js/interiors.js candidates rolls it: a taqueria with booths is a
