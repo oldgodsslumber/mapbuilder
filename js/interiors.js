@@ -240,6 +240,8 @@
     }
     for (const p of plan.pieces) {
       if (p.z0 > 1.5 || p.on || p.flat) continue;
+      // (a picture, a clock, a calendar flat on a wall above the hip: walked past, not into)
+      if (p.z0 > 0.9 && Math.min(p.rect[2] - p.rect[0], p.rect[3] - p.rect[1]) < 0.08) continue;
       // (a piece built to be walked through, a vault door's frame: only its collision boxes that stand
       // in a walker's way)
       const rects = p.through || p.hollow ? footprint(p.spec).boxes.filter((b) => b.max[2] > 0.1 && b.min[2] < 1.5).map((b) => rectOf(b.min, b.max, p.x, p.y, p.a)) : [p.rect];
@@ -6618,6 +6620,8 @@
         L.zone = zi;
         const p = onWall(L, Z, wall, s, spec, { gap: 0, z: o.base ? z : z - f.mn[2], role });
         let bad = clash(p, false, o.evict);
+        // (never in the floor another piece keeps clear before it: the panel's 0.9 m)
+        if (!bad && p.z0 < 2.0 && L.pieces.some((q) => q !== p && q.clear && rectHit(q.clear, p.rect))) bad = true;
         if (!bad && o.front) {
           // (the floor before it kept clear, o.front deep and o.width wide: nothing under 2 m stands there)
           const fr = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[wall], cx = (p.rect[0] + p.rect[2]) / 2, cy = (p.rect[1] + p.rect[3]) / 2, hw = Math.max(o.width || 0, wall === 'n' || wall === 's' ? p.rect[2] - p.rect[0] : p.rect[3] - p.rect[1]) / 2;
