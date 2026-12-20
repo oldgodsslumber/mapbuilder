@@ -2500,7 +2500,7 @@
     };
     // (the host stand 1.5 m in, room for a short line of guests inside the door, turned side-on to
     // face them as they come in; the host's place beside it, away from the way in)
-    if (sit && W >= 5.5) { const h = D >= 7 ? entryPiece(L.roll('station', 'restaurant', { kind: ['host'] }), 'host stand', true, 1.5) : null; if (h) { hostSide = h.sg; hostP = h.p; out.targets.push({ what: "the host's place", p: [h.x + h.sg * (h.ex / 2 + 0.4), h.y], r: 0.3 }); } }
+    if (sit && W >= 5.5) { const hs = L.roll('station', 'restaurant', { kind: ['host'] }), h = (D >= 7 && entryPiece(hs, 'host stand', true, 1.5)) || entryPiece(hs, 'host stand', true, 0.9) || entryPiece(hs, 'host stand', true, 0.35); if (h) { hostSide = h.sg; hostP = h.p; out.targets.push({ what: "the host's place", p: [h.x + h.sg * (h.ex / 2 + 0.4), h.y], r: 0.3 }); } }
     // ---- the waiting nook (some sit-down rooms; rolled once, on the room's own seed) ------------------
     // beside the way in (away from the host, else past the host's place): a bench on the front wall, a partition 1.1 m before it
     // closing the nook off from the dining room, open toward the door (to the side wall when that is

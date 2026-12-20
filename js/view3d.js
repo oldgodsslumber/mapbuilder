@@ -10057,12 +10057,18 @@
     }
     // the sprinklers' fire department connection: a two-inlet brass Siamese on the front wall beside
     // the door, 0.9 m up
+    // (a front wall with no room between its windows: on a side wall by the front corner, as real ones are)
     if (plan.sprinklered) {
-      const fi = frames.findIndex((q) => q.front);
+      let fi = frames.findIndex((q) => q.front);
       if (fi >= 0) {
-        const fr = frames[fi].fr, dp = sv.at(sv.room.door.x, 0), dx = dp[0] - fr.p[0], dy = dp[1] - fr.p[1], du = dx * fr.tx + dy * fr.ty;
-        let u = null;
+        let fr = frames[fi].fr, u = null;
+        const dp = sv.at(sv.room.door.x, 0), dx = dp[0] - fr.p[0], dy = dp[1] - fr.p[1], du = dx * fr.tx + dy * fr.ty;
         for (const v of [du + 1.4, du - 1.4, du + 2.2, du - 2.2, 0.7, fr.len - 0.7]) if (free(fi, v, 0.25, zG + 0.5, zG + 1.2, 0.3)) { u = v; break; }
+        for (let i = 0; i < frames.length && u == null; i++) {
+          if (frames[i].front) continue;
+          const L = frames[i].fr.len;
+          for (const v of [0.7, L - 0.7, 1.4, L - 1.4]) if (v > 0.3 && v < L - 0.3 && free(i, v, 0.25, zG + 0.5, zG + 1.2, 0.3)) { u = v; fi = i; fr = frames[i].fr; break; }
+        }
         if (u != null) {
           const brass = col(0xb08a3c), c = fr.at(u, 0.04), box = frameBox(foldGeo(geo, c[0], c[1]), fr);
           box(u, 0.02, zG + 0.9, 0.2, 0.12, 0.02, brass); // (its plate)
