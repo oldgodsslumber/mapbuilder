@@ -358,6 +358,9 @@
   // `deposit` walls of safe deposit boxes, `shelf` (vault shelving: strapped currency, coin bags and
   // coin boxes on steel shelves) and `table` (the counter where a box is opened).
   const VW = (F.VAULT_WALL = 0.4);
+  // the vault door's opening in its frame (piece x, its width and height): a little off the middle
+  // toward the hinge's side (its depth d stands for the door's swing: the opening d - 0.67 wide)
+  F.vaultOpening = (s) => { const ow = s.d - 0.67; return { ow, oh: 2.1, ox0: -ow / 2 - 0.15 }; };
   const VK = {
     door: { w: [2.2, 3.0], d: [1.67, 1.87], h: [2.4, 2.8] },
     deposit: { w: [0.9, 2.4], d: [0.45, 0.6], h: [1.9, 2.3] },
@@ -373,7 +376,7 @@
     palette(s, r) { return { face: pick([0x8a8e92, 0x6a6e72, 0xb8bcbe], r), seed: Math.floor(r() * 1e9) }; },
     details(s) {
       return ({
-        door: ['face', 'jamb', 'door', 'door.bolt', 'door.wheel', 'door.dial', 'hinge', 'gate', 'gate.bar'],
+        door: ['face', 'jamb'],
         deposit: ['carcass', 'box', 'box.0.key', 'box.0.plate', 'base'],
         shelf: ['post', 'shelf', 'cash', 'bag', 'coinbox'],
         table: ['top', 'leg', 'drawer', 'mat'],
@@ -468,11 +471,11 @@
       probes.push({ name: 'height', size: 'h', value: H, range: VK.table.h });
       return { mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 }, probes, surfaces: [{ rect: [x0 + 0.08, yf + 0.08, x1 - 0.08, yb - 0.08], z: H + 0.004 }] };
     }
-    // the vault door: only the door, in the vault wall's gap. The frame fills the gap (the face plate
-    // 5 cm proud of the hall's face, the jamb blocks right through the wall, the head over the
-    // opening), steel jamb liners round the opening, the day gate across it on the vault side, and the
-    // door open 90 degrees into the hall on its hinge, its wheel, dials and bolts toward you.
-    const fd = 0.05, yw = yb - VW, ow = D - 0.67, oh = 2.1, ox0 = -ow / 2 - 0.15, ox1 = ox0 + ow, dt = 0.28, dw = ow + 0.1;
+    // the vault door's frame, in the vault wall's gap: the face plate 5 cm proud of the wall's outer
+    // face (-y), the jamb blocks right through the wall, the head over the opening, steel jamb liners
+    // round it. The door itself and the day gate behind it are the room's leaves (js/interiors.js
+    // I.shell, F.vaultOpening: the slab swings out on its hinge, the gate into the vault).
+    const fd = 0.05, yw = yb - VW, { ow, oh, ox0 } = F.vaultOpening(s), ox1 = ox0 + ow;
     const kJ = lin(0xd8dadc);
     box('face.l', 'powder', x0, ox0, yw - fd, yb, 0, H, N(0.008, 0), kF);
     box('face.r', 'powder', ox1, x1, yw - fd, yb, 0, H, N(0.008, 0), kF);
@@ -481,36 +484,9 @@
     box('jamb.r', 'stainless', ox1 - 0.06, ox1, yw - fd, yb, 0, oh, N(0.006, 0), kJ);
     box('jamb.head', 'stainless', ox0 + 0.06, ox1 - 0.06, yw - fd, yb, oh - 0.06, oh, N(0.006, 0), kJ);
     box('jamb.sill', 'stainless', ox0 + 0.06, ox1 - 0.06, yw - fd, yb, 0, 0.02, N(0.004, 0), kJ);
-    // the day gate: a folding gate run back against the left jamb on the vault side (its bars a
-    // bundle, its lattice folded), its tracks across the opening's sill and head, its lock post
-    const gy = yb - 0.08, ga = ox0 + 0.06, gb = ox1 - 0.06;
-    box('gate', 'iron', ga, gb, gy - 0.015, gy + 0.015, 0.02, 0.035, N(0.003, 0), kDark);
-    box('gate.top', 'iron', ga, gb, gy - 0.015, gy + 0.015, oh - 0.1, oh - 0.06, N(0.004, 0), kDark);
-    for (let i = 0; i < 6; i++) { const x = ga + 0.02 + i * 0.019, y = gy + (i % 2 ? 0.012 : -0.012); rod('gate.bar.' + i, 'iron', [x, y, 0.034], [x, y, oh - 0.099], 0.008, kDark, { n: N(8, 4) }); }
-    box('gate.lock', 'iron', ga + 0.12, ga + 0.16, gy - 0.03, gy + 0.03, 0.035, oh - 0.1, N(0.006, 0), kDark);
-    // the door, open: its slab out from the hinge at the right of the opening, edge on to the hall
-    const hx = ox1 + 0.06, hy = yw - fd - 0.06, dx0 = hx - 0.04, dx1 = dx0 + dt, dy1 = hy - 0.0605, dy0 = dy1 - dw, dz0 = 0.02, dz1 = oh - 0.02;
-    box('door', 'stainless', dx0, dx1, dy0, dy1, dz0, dz1, N(0.01, 0), lin(0xc8ccd0));
-    box('door.plate', 'powder', dx0 - 0.012, dx0, dy0 + 0.06, dy1 - 0.06, dz0 + 0.08, dz1 - 0.08, N(0.004, 0), kF);
-    const nbo = hi ? 6 : 2;
-    for (let i = 0; i < nbo; i++) { const z = dz0 + 0.2 + (i * (dz1 - dz0 - 0.4)) / (nbo - 1); rod('door.bolt.' + i, mMat, [(dx0 + dx1) / 2, dy0 + 0.004, z], [(dx0 + dx1) / 2, dy0 - 0.06, z], 0.032, kM, { n: N(14, 6) }); }
-    // the outside face (+x): the wheel, two dials
-    const wy = (dy0 + dy1) / 2, wz = (dz0 + dz1) / 2 + 0.05;
-    lathe('door.wheel.hub', mMat, [dx1 - 0.004, wy, wz], [1, 0, 0], [[0, 0.07], [0.08, 0.06], [0.1, 0.04]], N(20, 8), kM);
-    if (hi) m.as('door.wheel', mMat, () => K.torus(m, [dx1 + 0.08, wy, wz], [1, 0, 0], 0.3, 0.022, 40, 10, kM), { joint: true });
-    else {
-      box('door.wheel', mMat, dx1 + 0.096, dx1 + 0.11, wy - 0.015, wy + 0.015, wz - 0.322, wz + 0.322, 0, kM, { as: { joint: true, sharp: true } });
-      box('door.wheel.cross', mMat, dx1 + 0.096, dx1 + 0.11, wy - 0.322, wy + 0.322, wz - 0.015, wz + 0.015, 0, kM, { as: { joint: true, sharp: true } });
-    }
-    if (hi) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; rod('door.wheel.spoke.' + i, mMat, [dx1 + 0.08, wy + Math.cos(a) * 0.055, wz + Math.sin(a) * 0.055], [dx1 + 0.08, wy + Math.cos(a) * 0.29, wz + Math.sin(a) * 0.29], 0.014, kM, { n: 8 }); }
-    for (const [dz, j] of [[0.45, 0], [-0.45, 1]]) lathe('door.dial.' + j, mMat, [dx1 - 0.004, wy, wz + dz], [1, 0, 0], [[0, 0.075], [0.025, 0.07], [0.035, 0.045], [0.06, 0.02]], N(24, 8), kM);
-    // the hinge: a barrel up the face's corner, arms out to the door
-    lathe('hinge', 'stainless', [hx, hy, dz0 + 0.1], [0, 0, 1], [[0, 0.06], [dz1 - dz0 - 0.2, 0.06]], N(20, 12), kC);
-    if (hi) for (const z of [dz0 + 0.1, dz1 - 0.1]) lathe('hinge.cap', 'stainless', [hx, hy, z], [0, 0, z > 1 ? 1 : -1], [[0, 0.06], [0.02, 0.045]], 20, kC);
     probes.push({ name: 'height', size: 'h', value: H, range: VK.door.h });
-    // (collision: the frame's two sides (the gate's bundle with the left), its sill, its head and the
-    // door; the opening clear to walk through)
-    const collide = [{ min: [x0, yw - fd, 0], max: [ox0 + 0.23, yb, H] }, { min: [ox0, yw - fd, 0], max: [ox1, yb, 0.04] }, { min: [ox1 - 0.06, yw - fd, 0], max: [x1, yb, H] }, { min: [ox0, yw - fd, oh - 0.06], max: [ox1, yb, H] }, { min: [dx0 - 0.012, dy0 - 0.06, 0], max: [dx1 + 0.11, hy + 0.06, dz1] }];
+    // (collision: the frame's two sides, its sill and its head; the opening is the leaves')
+    const collide = [{ min: [x0, yw - fd, 0], max: [ox0 + 0.06, yb, H] }, { min: [ox0, yw - fd, 0], max: [ox1, yb, 0.02] }, { min: [ox1 - 0.06, yw - fd, 0], max: [x1, yb, H] }, { min: [ox0, yw - fd, oh - 0.06], max: [ox1, yb, H] }];
     return { wall: true, inWall: VW, opening: [ox0, ox1, oh], through: true, collide, mount: 'floor', clearance: { front: 1.2, back: 0, side: 0 }, probes };
   }
 })();

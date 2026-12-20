@@ -393,6 +393,7 @@
   const BACK_SHARE = { shop: 0.22, salon: 0.2, office: 0.18, gaming: 0.18, hall: 0.2, civic: 0.15, bar: 0.2, cafe: 0.25, diner: 0.33, izakaya: 0.15, restaurant: 0.36 };
   const LINE_KINDS = ['pizzeria', 'mexican', 'shokudo', 'bbq', 'platelunch', 'fastfood', 'soba', 'ramen', 'gyudon', 'takeout'];
   K.WALL_T = WALL_T;
+  const BANK_BACK = (K.BANK_BACK = 4.8);
   K.backZone = (r) => {
     const min = BACK_MIN[r.recipe];
     if (!min || r.back === false || r.W < 5.5) return null;
@@ -406,7 +407,11 @@
     if (r.recipe === 'restaurant' && r.venue === 'takeout') { const Df = +Math.max(4.4, Math.min(6.0, 0.35 * r.D)).toFixed(3), Db = r.D - Df - WALL_T; return Db >= 2.6 ? { Df, y0: +(Df + WALL_T).toFixed(3), Db: +Db.toFixed(3) } : null; }
     const share = r.recipe === 'bar' && r.food ? 0.28 : line ? 0.28 : BACK_SHARE[r.recipe] || 0.3, dmin = BACK_SHARE[r.recipe] && !isJP(r) ? (line ? 3.15 : 3.5) : 2.6;
     // (a full-service restaurant's kitchen and stores 30-40%: its cap a deep room's third)
-    const Db = Math.max(dmin, Math.min(r.recipe === 'restaurant' ? 6.5 : 5.5, share * r.D)), Df = +(r.D - Db - WALL_T).toFixed(3);
+    let Db = Math.max(dmin, Math.min(r.recipe === 'restaurant' ? 6.5 : 5.5, share * r.D));
+    // (a bank deep enough: 4.8 m behind, for the vault behind a staff alcove off the office, its
+    // door out of the hall's sight, INTERIORS_GUIDE.md 4)
+    if (r.recipe === 'bank' && Db < BANK_BACK && r.D - BANK_BACK - WALL_T >= min) Db = BANK_BACK;
+    const Df = +(r.D - Db - WALL_T).toFixed(3);
     return Df >= min ? { Df, y0: +(Df + WALL_T).toFixed(3), Db: +(r.D - Df - WALL_T).toFixed(3) } : null;
   };
   // (a bar that serves food, INTERIORS_GUIDE.md 2: a pub, a bar and grill; most bigger US bars, never

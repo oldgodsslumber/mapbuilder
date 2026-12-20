@@ -85,9 +85,10 @@
 
   // ---- the walls between rooms ------------------------------------------------------------------
   // wall wi's door gaps (along it, low to high; each pad in from its jambs)
-  // (each gap carries .top: a door's head, 2.1 m but for a vault door's)
+  // (each gap carries .top: a door's head, 2.1 m but for a vault door's; a second door in the same
+  // gap, d.same (the vault's day gate), none of its own)
   // (a window between rooms, a kitchen's pass, is a gap with a sill: walked through by nobody)
-  const innerGaps = (plan, wi, pad = 0) => plan.doors.filter((d) => d.wall === 'inner' && d.wi === wi).map((d) => Object.assign([d.x - d.w / 2 + pad, d.x + d.w / 2 - pad], { top: d.top || 2.1, sill: d.sill || 0 })).sort((p, q) => p[0] - q[0]);
+  const innerGaps = (plan, wi, pad = 0) => plan.doors.filter((d) => d.wall === 'inner' && d.wi === wi && !d.same).map((d) => Object.assign([d.x - d.w / 2 + pad, d.x + d.w / 2 - pad], { top: d.top || 2.1, sill: d.sill || 0 })).sort((p, q) => p[0] - q[0]);
   // a wall box seen along its length: alongX, its ends lo and hi, the cuts at its ends and its gaps,
   // P2(u, q) the point u along it on its low (q 0) or high (q 1) face
   const wallRun = (w, gaps) => {
@@ -159,15 +160,17 @@
     // width, on the side it opens to)
     for (const d of plan.doors) {
       if (d.wall !== 'inner' || d.fixed) continue;
-      const w = plan.walls[d.wi], sg = d.swing || 1, hx = d.x - d.w / 2, hy = sg > 0 ? w.y1 : w.y0;
+      // (a vault's leaves: the opening's width from their hinge, the slab's a little past it)
+      const w = plan.walls[d.wi], sg = d.swing || 1, lf = d.leaf, end = lf && lf.hinge === 'end', hx = lf ? (end ? lf.b : lf.a) : d.x - d.w / 2, hy = sg > 0 ? w.y1 : w.y0, lw = lf ? lf.b - lf.a + (d.kind === 'vault' ? 0.4 : 0) : d.w;
+      const qx0 = end ? hx - lw : hx, qx1 = end ? hx : hx + lw;
       for (const p of P) {
-        if (p.on || p.flat || p.z0 > 2.0) continue;
+        if (p.on || p.flat || p.z0 > 2.0 || p.role === 'vault door') continue;
         const [x0, y0, x1, y1] = p.rect;
         // (the rect within the quadrant's box, and its nearest point within the leaf's reach)
-        const qy0 = sg > 0 ? hy : hy - d.w, qy1 = sg > 0 ? hy + d.w : hy;
-        if (x1 <= hx + 0.01 || x0 >= hx + d.w - 0.01 || y1 <= qy0 + 0.01 || y0 >= qy1 - 0.01) continue;
+        const qy0 = sg > 0 ? hy : hy - lw, qy1 = sg > 0 ? hy + lw : hy;
+        if (x1 <= qx0 + 0.01 || x0 >= qx1 - 0.01 || y1 <= qy0 + 0.01 || y0 >= qy1 - 0.01) continue;
         const nx = Math.max(x0, Math.min(hx, x1)), ny = Math.max(y0, Math.min(hy, y1));
-        if (Math.hypot(nx - hx, ny - hy) < d.w - 0.01) out.push(`${p.family}${p.role ? ' ' + p.role : ''} stands in the ${d.kind} door's swing`);
+        if (Math.hypot(nx - hx, ny - hy) < lw - 0.01) out.push(`${p.family}${p.role ? ' ' + p.role : ''} stands in the ${d.kind} door's swing`);
       }
     }
     // (no side window past the partition: a back room's walls are solid)
@@ -1006,36 +1009,36 @@
   };
 
 
-  // The bank: the banking hall. The teller line across the back of the hall from the vault's side
-  // wall (classic: panelled under a brass grille, velvet ropes; modern: open or behind glass, belt
-  // stanchions), the tellers' aisle behind it (wide enough for the vault door standing open into it),
-  // a way round its far end; the queue's stanchions before it, the check-writing stand in the middle
-  // of the hall, a banker's desk or two down the side wall, the lobby ATM; terrazzo or marble. With a
-  // back zone, the vault is its own small room behind thick walls (bankBack), its door in the hall's
-  // back wall behind the tellers, and the back office and a staff restroom beside it.
+  // The bank: the banking hall (INTERIORS_GUIDE.md 4, Bank branch: public, controlled, restricted).
+  // The teller line across the back of the hall from the vault's side wall (classic: panelled under a
+  // brass grille, velvet ropes; modern: open or behind glass, belt stanchions), the tellers' aisle
+  // behind it; the queue's stanchions before it, the check-writing stand in the middle of the hall, a
+  // banker's desk or two down the side wall, the lobby ATM; terrazzo or marble. With a back zone deep
+  // enough (K.BANK_BACK) the teller area is shut off: a glass partition from the line's end to the
+  // back wall, the tellers' own door in that wall into the staff's work strip behind, and the vault
+  // behind that strip (bankBack): its door is never in the customers' sight. Without one, a way round
+  // the line's far end and the cash in the back office's safe.
   RECIPES.bank = (L, room, R) => {
     const { W, D, H } = room, door = room.doors[0], out = { targets: [] };
     const classic = R() < 0.5, st = classic ? 'classic' : 'modern';
     // (the vault opposite the front door; a building's back door (room.backAt) on the other side of it)
     const vSide = room.backAt != null ? (room.backAt < W / 2 ? 'right' : 'left') : door.x < W / 2 ? 'right' : 'left', vL = vSide === 'left';
-    const VWt = F.VAULT_WALL;
     // the vault (with a back zone): its inner width, its door's piece (as wide as fits, a little
     // narrower than the room), the door's middle
-    let vd = null, vw = 0, vx = 0, aisle = 1.25;
-    if (room.hasBack && W >= 6.0 && H >= 2.6) {
+    let vd = null, vw = 0, vx = 0;
+    const aisle = 1.25;
+    if (room.hasBack && (room.backD || 0) >= K.BANK_BACK - 0.01 && W >= 6.6 && H >= 2.6) {
       vw = +Math.max(2.6, Math.min(3.4, 0.3 * W)).toFixed(3);
       vd = L.roll('vault', 'bank', { kind: ['door'], metal: classic ? ['brass'] : ['steel'] }, { w: Math.min(2.6, vw - 0.1), h: Math.min(2.8, H - 0.12) });
-      const vf = L.fp(vd);
       vx = vL ? vw / 2 : W - vw / 2;
-      // (the door standing open reaches into the hall this far past the wall's face: an aisle past
-      // its edge)
-      aisle = Math.max(aisle, vf.mx[1] - vf.mn[1] - VWt + 1.0);
     }
-    // the teller line: from the vault's side wall (or the far wall), a way of a metre round its other end
+    // the teller line: from the vault's side wall (or the far wall), its other end shut off (with a
+    // vault) or a way of a metre round it
     // (a modern bank, room left: a short line of two or three windows, universal bankers' pods
     // beside it, INTERIORS_GUIDE.md 4)
     const pod0 = classic ? null : L.roll('bank', st, { kind: ['pod'] }, { w: 1.3 + 0.3 * R() }), podW = pod0 ? widthOf(L, pod0) : 0;
-    let tlLen = Math.max(1.6, Math.min(7.5, W - 1.05 - 0.3, 1.5 * Math.max(2, Math.round((W - 1.1) / 2.2))));
+    // (with a vault, room past its end for the partition and the office door beside it)
+    let tlLen = Math.max(1.6, Math.min(7.5, W - (vd ? 1.6 : 1.05) - 0.3, 1.5 * Math.max(2, Math.round((W - 1.1) / 2.2))));
     const podsFor = (len) => pod0 && Math.min(4, Math.floor((W - 0.3 - Math.min(tlLen, len) - 1.0 - 1.0 + 0.6) / (podW + 0.6)));
     // (three windows, or two when three leave room for fewer than two pods)
     let shortLen = R() < 0.5 ? 3.0 : 4.5;
@@ -1049,8 +1052,16 @@
     out.staff = [[teller.rect[0] - 0.3, teller.rect[1], teller.rect[2] + 0.3, D]];
     const tc = (teller.rect[0] + teller.rect[2]) / 2;
     out.targets.push({ what: 'the teller windows', p: [tc, teller.rect[1] - 0.45], r: 0.35 });
-    // (the tellers' aisle at the way round's end: the vault door may stand open across its middle)
     out.targets.push({ what: "the tellers' aisle", p: [vL ? teller.rect[2] - 0.4 : teller.rect[0] + 0.4, teller.rect[3] + 0.45], r: 0.3 });
+    // (with a vault: the teller area shut off from the hall, a glass partition from the line's end to
+    // the back wall; the tellers come and go by their own door behind the line)
+    if (vd) {
+      const run = D - teller.rect[1], n = Math.ceil((run - 0.01) / 2.4), pw = run / n;
+      const gs = L.roll('partition', 'bank', { kind: ['glasswall'] }, { w: pw - 0.004, h: Math.min(2.1, H - 0.3) }), gd = L.fp(gs).mx[1] - L.fp(gs).mn[1];
+      const gx = vL ? teller.rect[2] + gd / 2 + 0.005 : teller.rect[0] - gd / 2 - 0.005;
+      for (let i = 0; i < n; i++) L.put(gs, gx, teller.rect[1] + pw / 2 + i * pw, Math.PI / 2, 0, { role: 'teller partition', group: 'tellerwall' });
+      out.tellers = { x0: teller.rect[0], x1: teller.rect[2], end: vL ? gx + gd / 2 : gx - gd / 2 };
+    }
     // (the pods in a row beside the line, their fronts level with its windows: 0.6 m between them,
     // 1.0 m off the far wall for the way to the restroom; the bankers in behind them)
     if (pods >= 2) {
@@ -1123,14 +1134,13 @@
     }
     // the clock over the tellers on the back wall, past the vault
     const ck = L.roll('walldecor', null, { kind: ['clock'] }), kf = L.fp(ck);
-    const ckX = vd ? (vL ? Math.min(W - 0.5, vw + VWt + 1.0) : Math.max(0.5, W - vw - VWt - 1.0)) : tc;
+    const ckX = tc;
     if (H - 0.2 - kf.mx[2] >= 2.2) L.put(ck, ckX, D - kf.mx[1], 0, Math.min(H - 0.2 - kf.mx[2], 2.4), { role: 'clock' });
-    // the doors: the vault (bankBack lays it out), the back office past the vault's wall, the
-    // restroom at the far side; with no back zone a staff door on the back wall
+    // the doors: the vault (bankBack lays it out), the office's door past the teller partition (the
+    // staff's, kept locked in a real branch); with no back zone a staff door on the back wall
     if (vd) {
       out.vault = { side: vSide, w: vw, x: +vx.toFixed(3), door: vd };
-      out.doors = [{ x: vL ? vw + VWt + 0.65 : W - vw - VWt - 0.65, w: 0.9, wall: 'back', kind: 'office' }];
-      out.restroom = { x: vL ? W - 0.6 : 0.6, side: vL ? 'right' : 'left' };
+      out.doors = [{ x: vL ? out.tellers.end + 0.65 : out.tellers.end - 0.65, w: 0.9, wall: 'back', kind: 'office' }];
     } else out.doors = [{ x: vL ? 0.65 : W - 0.65, w: 0.9, wall: 'back', kind: 'office' }];
     // the bare walls: the waiting sofa and armchairs, brochure stands, plants in tubs; then framed
     // prints and a clock
@@ -1231,7 +1241,15 @@
   // and women's restroom pair (one restroom when the zone is narrow).
   RECIPES.bar = (L, room, R) => {
     const { W, D, H } = room, door = room.doors[0], out = { targets: [] };
-    const right = door.x < W / 2, sw = sideWall(W, right), scheme = room.scheme || 'side';
+    // (glass on a wall between a and b along it, z0 to z1 up: a building's side windows, js/interiors.js
+    // I.fromBuilding; the bar goes down the side without them when one has none)
+    const glassOn = (wall, a, b, z0 = 0, z1 = H) => (room.windows || []).some((w) => w.wall === wall && b > w.a - 0.05 && a < w.b + 0.05 && w.head > z0 && w.sill < z1);
+    let right = door.x < W / 2;
+    if (glassOn(right ? 'right' : 'left', 0, D) && !glassOn(right ? 'left' : 'right', 0, D)) right = !right;
+    const sw = sideWall(W, right), scheme = room.scheme || 'side', swName = right ? 'right' : 'left';
+    // (a back bar's run on the side wall from y0 to y1 started past the glass in its first len: or
+    // where it was, when that leaves too little)
+    const pastGlass = (y0, y1, len) => { let y = y0; for (const w of (room.windows || []).filter((q) => q.wall === swName).sort((p, q) => p.a - q.a)) if (w.b + 0.1 > y && w.a - 0.1 < y + len) y = w.b + 0.1; return y1 - y >= Math.min(len, 2.4) ? y : y0; };
     // the venue's kind (I.VENUES.bar): its pieces' styles, its seating, its games
     const st = I.venueId('bar', room.venue) || I.venueId('bar', room.barStyle) || pick(['tavern', 'pub', 'dive', 'sports'], R), V = I.VENUES.bar[st];
     const bst = V.bar, bbst = V.backbar, stand = !!V.standing;
@@ -1275,13 +1293,22 @@
       // the back bar along the side wall away from the door, the bar parallel to it with the
       // bartenders' aisle between, stools down its front
       // (a standing bar's counter as long as the room allows: two runs butted when one won't reach)
-      const yB0 = stand ? 1.4 : Math.max(1.4, Math.min(3.0, 0.25 * D)), yB1 = D - 1.0;
+      const yB1 = D - 1.0, yB0 = pastGlass(stand ? 1.4 : Math.max(1.4, Math.min(3.0, 0.25 * D)), yB1, 2.4);
       const bbLen = Math.min(stand ? 9.6 : 6.0, yB1 - yB0), runs = (len) => (stand ? Math.ceil(len / 4.8 - 1e-6) : 1);
       // (too short a room for a bar along the wall: no bar, tables only)
       let barFront = sw.wx;
       if (bbLen >= 2.4) {
-        const nB = runs(bbLen), bb = backbar({ length: bbLen / nB }), bbD = depthOf(L, bb), bbW = widthOf(L, bb);
-        for (let i = 0; i < nB; i++) { const p = L.put(bb, sw.at(L.fp(bb).mx[1]), yB0 + bbW * (i + 0.5), sw.a, 0, { role: 'back bar' }); if (!i) bbP = p; }
+        // (a side window over the run: the back bar on the longest stretch clear of its glass, the bar
+        // before it as long as ever)
+        let bA = yB0, bL = bbLen;
+        if (glassOn(swName, yB0, yB0 + bbLen)) {
+          const cuts = [yB0, ...(room.windows || []).filter((w) => w.wall === swName && w.b > yB0 && w.a < yB0 + bbLen).flatMap((w) => [w.a - 0.1, w.b + 0.1]), yB0 + bbLen];
+          let best = null;
+          for (let i = 0; i + 1 < cuts.length; i += 2) if (cuts[i + 1] - cuts[i] >= 1.8 && (!best || cuts[i + 1] - cuts[i] > best[1] - best[0])) best = [cuts[i], cuts[i + 1]];
+          if (best) { bA = best[0]; bL = best[1] - best[0]; }
+        }
+        const nB = runs(bL), bb = backbar({ length: bL / nB }), bbD = depthOf(L, bb), bbW = widthOf(L, bb);
+        for (let i = 0; i < nB; i++) { const p = L.put(bb, sw.at(L.fp(bb).mx[1]), bA + bbW * (i + 0.5), sw.a, 0, { role: 'back bar' }); if (!i) bbP = p; }
         const fbLen = Math.min(bbLen - 0.9, stand ? 9.6 : 5.5);
         if (fbLen >= 1.6) {
           const nF = runs(fbLen), well = served && nF === 1 && fbLen >= WELL_MIN ? wellSide(sw.a, true, 1) : 'none';
@@ -1626,6 +1653,9 @@
           const s = scr('row', n), f = L.fp(s), z = Math.max(2.1, bbP.z1 + 0.05);
           if (f.mx[0] - f.mn[0] > bm.mx[0] - bm.mn[0] || z + f.mx[2] > H - 0.05) continue;
           const [x, y] = toRoom([0, bm.mx[1] - f.mx[1]], bbP.x, bbP.y, bbP.a);
+          // (not over a side window's glass)
+          const hw = (f.mx[0] - f.mn[0]) / 2, along = Math.abs(Math.sin(bbP.a)) > 0.5;
+          if (along && glassOn(x < W / 2 ? 'left' : 'right', y - hw, y + hw, z, z + f.mx[2])) continue;
           L.put(s, x, y, bbP.a, z, { role: 'screen', group: 'bar' });
           break;
         }
@@ -1652,7 +1682,11 @@
         const vw = R() < 0.5, s = vw ? scr('videowall', R() < 0.5 ? 'grid' : 'strip') : scr('tilt', 'one', { size: 75 + 10 * R() }), f = L.fp(s);
         const below = L.pieces.filter((p) => Math.abs((p.rect[0] + p.rect[2]) / 2 - fw.wx) < 1.5).reduce((m, p) => Math.max(m, p.z1), 0);
         const z = Math.max(vw ? 1.2 : 1.5, below + 0.15), wd = f.mx[0] - f.mn[0];
-        if (z + f.mx[2] <= H - 0.1 && wd <= zy1 - zy0) L.put(s, fw.wx + fw.inX * f.mx[1], Math.max(zy0 + wd / 2, Math.min(zy1 - wd / 2, D / 2)), fw.a, z, { role: 'screen' });
+        // (off a side window's glass: between the windows, else none)
+        const fwName = fw.wx === 0 ? 'left' : 'right', y0s = Math.max(zy0 + wd / 2, Math.min(zy1 - wd / 2, D / 2));
+        const tries = [y0s, ...(room.windows || []).filter((w) => w.wall === fwName).flatMap((w) => [w.a - 0.1 - wd / 2, w.b + 0.1 + wd / 2])].sort((a, b) => Math.abs(a - y0s) - Math.abs(b - y0s));
+        const sy = tries.find((y) => y - wd / 2 >= zy0 && y + wd / 2 <= zy1 && !glassOn(fwName, y - wd / 2, y + wd / 2, z, z + f.mx[2]));
+        if (z + f.mx[2] <= H - 0.1 && wd <= zy1 - zy0 && sy != null) L.put(s, fw.wx + fw.inX * f.mx[1], sy, fw.a, z, { role: 'screen' });
       }
     } else if (V.karaoke) {
       // a snack bar's karaoke set (INTERIORS_GUIDE.md 2): on the far wall over the box seats, its
@@ -1672,7 +1706,11 @@
       // (clear of a snack bar's bottle keep on that wall: beside it)
       const ne = L.roll('walldecor', 'tavern', { kind: ['neon'] }), nf = L.fp(ne), nW = nf.mx[0] - nf.mn[0], z = Math.min(H - 0.25 - nf.mx[2], 2.0);
       const kp = L.pieces.find((p) => p.role === 'bottle keep');
-      const ny = !kp || z > kp.z1 + 0.05 ? D / 2 : [D / 2, kp.rect[1] - 0.2 - nW / 2, kp.rect[3] + 0.2 + nW / 2].find((y) => y - nW / 2 >= 0.4 && y + nW / 2 <= D - 0.4 && (y + nW / 2 < kp.rect[1] || y - nW / 2 > kp.rect[3]));
+      // (and off a side window's glass: between the windows, else none)
+      const fwName = fw.wx === 0 ? 'left' : 'right', glass = (room.windows || []).filter((w) => w.wall === fwName && w.head > z && w.sill < z + nf.mx[2]);
+      const offGlass = (y) => !glass.some((w) => y + nW / 2 > w.a - 0.05 && y - nW / 2 < w.b + 0.05);
+      const tries = [D / 2, ...glass.flatMap((w) => [w.a - 0.15 - nW / 2, w.b + 0.15 + nW / 2])].sort((a, b) => Math.abs(a - D / 2) - Math.abs(b - D / 2));
+      const ny = tries.find((y) => y - nW / 2 >= 0.4 && y + nW / 2 <= D - 0.4 && offGlass(y) && (!kp || z > kp.z1 + 0.05 || y + nW / 2 < kp.rect[1] || y - nW / 2 > kp.rect[3]));
       if (H - 0.25 - nf.mx[2] >= 1.9 && ny != null) L.put(ne, fw.wx + fw.inX * nf.mx[1], ny, fw.a, z, { role: 'neon' });
     }
     out.doors = [{ x: right ? W - 0.65 : 0.65, w: 0.9, wall: 'back', kind: 'cellar' }];
@@ -2492,6 +2530,9 @@
         if (x - ex / 2 < 0.35 || x + ex / 2 > W - 0.35) continue;
         const r = [x - ex / 2, y - ey / 2, x + ex / 2, y + ey / 2];
         if (keep.slice(room.wc ? 2 : 0, -1).some((k) => rectHit(r, k)) || keep.slice(room.wc ? 3 : 1).some((k) => rectHit(r, k)) || L.pieces.some((p) => !p.on && !p.flat && p.z0 < 1.6 && rectHit(p.rect, r, 0.3))) continue;
+        // (side-on, the host's place beside it clear of what already stands there: a bar's stools)
+        const hp = side ? [Math.min(x, x + sg * (ex / 2 + 0.75)), y - 0.4, Math.max(x, x + sg * (ex / 2 + 0.75)), y + 0.4] : null;
+        if (hp && L.pieces.some((p) => !p.on && !p.flat && p.z0 < 1.6 && pieceRects(p).some((q) => rectHit(q, hp, 0)))) continue;
         const p = putAt(spec, x, y, side ? (sg > 0 ? -Math.PI / 2 : Math.PI / 2) : 0, 0, { role });
         keep.push(side ? [Math.min(x - ex / 2 - 0.3, x + sg * (ex / 2 + 0.9)), 0, Math.max(x + ex / 2 + 0.3, x + sg * (ex / 2 + 0.9)), y + ey / 2 + 0.3] : [x - ex / 2 - 0.3, 0, x + ex / 2 + 0.3, y + ey / 2 + 0.9]);
         return { p, sg, x, y, ex, ey };
@@ -2659,7 +2700,9 @@
     if (V.far === 'banquette') {
       const bq = L.roll('booth', 'cafe', { layout: ['single'], people: ['2'], cover: ['leather', 'fabric'] }), bqf = L.fp(bq), bqL = bqf.mx[0] - bqf.mn[0], bqD = bqf.mx[1] - bqf.mn[1];
       const tb = L.roll('table', 'bistro', null), tf = L.fp(tb), tw = tf.mx[0] - tf.mn[0], ch = L.roll('chair', 'cafe', { kind: ['side-chair'], height: ['low'] }), chf = L.fp(ch);
-      const d = tw / 2 + chf.mx[1] - 0.1, b0 = Math.max(zy0, Math.abs(door.x - fw.wx) < 1.6 + door.w / 2 ? 1.75 : 0.4), b1 = (room.wc ? D - wcD - T - 1.2 : zy1) - 0.05;
+      const d = tw / 2 + chf.mx[1] - 0.1, bxA = Math.min(fw.wx, fw.wx + fw.inX * (0.05 + bqD + 0.08 + tw + d + chf.mx[1])), bxB = Math.max(fw.wx, fw.wx + fw.inX * (0.05 + bqD + 0.08 + tw + d + chf.mx[1]));
+      // (below the waiting nook, or whatever else is kept clear at the front of the run)
+      const b0 = Math.max(zy0, Math.abs(door.x - fw.wx) < 1.6 + door.w / 2 ? 1.75 : 0.4, ...keep.filter((k) => k[1] < 1 && k[0] < bxB && k[2] > bxA).map((k) => k[3] + 0.1)), b1 = (room.wc ? D - wcD - T - 1.2 : zy1) - 0.05;
       const n = Math.floor((b1 - b0 + 0.01) / (bqL + 0.01));
       for (let i = 0; i < n; i++) {
         const y = b0 + bqL / 2 + i * (bqL + 0.01) + (b1 - b0 - n * (bqL + 0.01)) / 2, grp = 'banq' + i, tx = fw.wx + fw.inX * (0.05 + bqD + 0.08 + tw / 2);
@@ -4998,12 +5041,14 @@
     const back = runAlong(L, Z, 's', 0.05, len - 0.05, Array.from({ length: nB }, () => dp(Math.max(0.9, Math.min(2.4, bw)))), [], { space: 0.01 });
     aim(t, back.slice(0, 1), 'the deposit boxes');
     const deepS = lineDepth(back, 0.5), cl = 0.95 + (c.innerX - Z[0] < len / 2 ? 0 : 0);
-    // (the side runs stop short of the door's opening: an aisle past the vault's front wall)
-    const s0 = 0.9;
+    // (the side runs from the vault's front wall: the door swings out, the day gate's sweep is in the
+    // opening's width, clear of them)
+    const s0 = 0.1;
     const wSide = c.innerX - Z[0] < len / 2 ? 'e' : 'w', oSide = wSide === 'e' ? 'w' : 'e';
     void cl;
     if (len >= 2.0 + 0.5 + 0.5) runAlong(L, Z, wSide, s0, dep - deepS - 0.05, [dp(Math.min(2.4, dep - deepS - s0 - 0.1))], [], { space: 0.01 });
-    const side = runAlong(L, Z, oSide, s0, dep - deepS - 0.05, [L.roll('vault', st, { kind: ['shelf'] }, { w: 1.2, d: 0.45, h: Math.min(2.1, c.H - 0.3) }), L.roll('vault', st, { kind: ['table'] }, { w: 0.9, d: 0.6 })], [], { space: 0.05 });
+    const shW = Math.max(0.9, Math.min(1.2, dep - deepS - 0.05 - s0 - 0.9 - 0.1));
+    const side = runAlong(L, Z, oSide, s0, dep - deepS - 0.05, [L.roll('vault', st, { kind: ['shelf'] }, { w: shW, d: 0.45, h: Math.min(2.1, c.H - 0.3) }), L.roll('vault', st, { kind: ['table'] }, { w: 0.9, d: 0.6 })], [], { space: 0.05 });
     aim(t, side, 'the vault shelving');
     return { targets: t, floor: floorOf(L, ['sealed-concrete', 'terrazzo']) };
   };
@@ -5032,13 +5077,18 @@
       }
     }
     const dry = c.coldWall === 'w' ? 'e' : 'w';
-    runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [L.roll('office', st, { kind: ['filer'], drawers: ['two', 'three'] }), L.roll('utility', 'utility', { kind: ['ladder'] })], [], { space: 0.06 });
+    const dr = runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [L.roll('office', st, { kind: ['filer'], drawers: ['two', 'three'] }), L.roll('utility', 'utility', { kind: ['ladder'] })], [], { space: 0.06 });
+    // (a run that shuts the way to the kitchenette or the desk off, a narrow office's: none; tested
+    // 8 cm wider all round, the room's own grid falling a little differently)
+    if (dr.length && !t.every((g) => reachIn(L, Z, [c.innerX, Z[1] + 0.35], g.p, dr.map((p) => ({ x0: p.rect[0] - 0.08, y0: p.rect[1] - 0.08, x1: p.rect[2] + 0.08, y1: p.rect[3] + 0.08 }))))) { const gone = new Set(dr); for (let i = L.pieces.length - 1; i >= 0; i--) if (gone.has(L.pieces[i])) L.pieces.splice(i, 1); }
     return { targets: t, floor: floorOf(L, ['carpet-tile', 'vct']) };
   };
-  // the bank's back zone: the vault in the corner on its side, behind thick walls (its front wall the
-  // hall's back wall there, its side wall a cross wall), its door the vault door's piece in that front
-  // wall; the back office beside it (its door in the partition, the back exit on its back wall), a
-  // staff restroom at the far side when the office keeps 3 m
+  // the bank's back zone (INTERIORS_GUIDE.md 4, Bank branch): restricted, staff only. Across its front
+  // on the vault's side the staff's work strip (the tellers' door from behind the line opens into it);
+  // behind the strip the vault in its corner behind thick walls, its door facing the strip, never the
+  // hall, and the staff restroom beside it; the office the rest, its door from the hall past the teller
+  // partition and the back exit on its back wall. The vault door is a working door: the slab swings out
+  // into the strip on its hinge (the end away from the office), the day gate behind it into the vault.
   // The building's back door (r.backAt, room x: js/yard.js storeDoor drew it on the back wall when the
   // building was generated, I.fromBuilding found it): the back zone's exit goes there. pinAt(r, lo,
   // hi): r.backAt when a door fits there (lo..hi, the door's middle), else null. A layout that cannot
@@ -5048,55 +5098,68 @@
   const pinAt = (r, lo, hi) => (r.backAt != null && r.backAt >= lo - 1e-6 && r.backAt <= hi + 1e-6 ? r.backAt : null);
   const bankBack = (L, r, bz, extra, R) => {
     const { W, D } = r, y0 = bz.y0, v = extra.vault, VWt = F.VAULT_WALL, left = v.side === 'left', vw = v.w;
-    const vRect = left ? [0, bz.Df + VWt, vw, D] : [W - vw, bz.Df + VWt, W, D];
-    // the walls: the partition (index 0, the hall's face), the vault's front (thick, its hall face
-    // painted like the hall), the vault's cross wall, and the restroom's
-    const part = left ? { x0: vw + VWt, y0: bz.Df, x1: W, y1: y0 } : { x0: 0, y0: bz.Df, x1: W - vw - VWt, y1: y0 };
-    const vFront = left ? { x0: 0, y0: bz.Df, x1: vw + VWt, y1: bz.Df + VWt, hall: true, caps: true } : { x0: W - vw - VWt, y0: bz.Df, x1: W, y1: bz.Df + VWt, hall: true, caps: true };
-    const vCross = left ? { x0: vw, y0: bz.Df + VWt, x1: vw + VWt, y1: D } : { x0: W - vw - VWt, y0: bz.Df + VWt, x1: W - vw, y1: D };
-    const sz = restSize(r), restOK = W - vw - VWt - sz.w - WALL_T >= 3.0;
-    const rw = restOK ? sz.w : 0, ry1 = restEnd(y0, D, sz.d);
-    // (the restroom at the far side; beside the vault when the building's back door falls in it)
-    const byVault = restOK && r.backAt != null && (left ? r.backAt > W - rw - WALL_T - 0.55 : r.backAt < rw + WALL_T + 0.55);
-    const rx0 = byVault ? (left ? vw + VWt : W - vw - VWt - rw) : left ? W - rw : 0, offEast = left === byVault;
-    const restRect = restOK ? [rx0, y0, rx0 + rw, ry1] : null;
-    const chase = restOK && ry1 < D ? [rx0, ry1 + WALL_T, rx0 + rw, D] : null;
-    const offRect = left ? (byVault ? [rx0 + rw + WALL_T, y0, W, D] : [vw + VWt, y0, restOK ? W - rw - WALL_T : W, D]) : byVault ? [0, y0, rx0 - WALL_T, D] : [restOK ? rw + WALL_T : 0, y0, W - vw - VWt, D];
-    if (offRect[2] - offRect[0] < 2.4) return null;
-    const walls = [part, vFront, vCross];
-    if (restOK) walls.push(offEast ? { x0: rx0 + rw, y0, x1: rx0 + rw + WALL_T, y1: D } : { x0: rx0 - WALL_T, y0, x1: rx0, y1: D });
-    if (chase) walls.push({ x0: rx0, y0: ry1, x1: rx0 + rw, y1: ry1 + WALL_T });
+    // (mirrored for a vault on the right: X(x) from the vault's side wall)
+    const X = (x) => (left ? x : W - x), span = (a, b) => [Math.min(X(a), X(b)), Math.max(X(a), X(b))];
+    const rect = (a, ya, b, yb) => { const [x0, x1] = span(a, b); return [x0, ya, x1, yb]; };
+    const wall = (a, ya, b, yb, o = {}) => { const [x0, x1] = span(a, b); return Object.assign({ x0, y0: ya, x1, y1: yb }, o); };
+    // the strip: 1.7-2.2 m, the vault door's swing and a way past it
+    const ys = +(y0 + Math.max(1.7, Math.min(2.2, D - y0 - VWt - 2.6))).toFixed(3);
+    const sz = restSize(r), rw = sz.w, restOK = W - (vw + VWt + rw + WALL_T) >= 2.6 && D - ys - WALL_T >= sz.d;
+    const sx = vw + VWt + (restOK ? rw + WALL_T : 0);
+    if (W - sx < 2.4) return null;
+    const vRect = rect(0, ys + VWt, vw, D), strip = rect(0, y0, sx, ys), offRect = rect(sx, y0, W, D);
+    // (the restroom a single-user room deep, a chase behind it)
+    const ry1 = restEnd(ys + WALL_T, D, sz.d), restRect = restOK ? rect(vw + VWt, ys + WALL_T, vw + VWt + rw, ry1) : null, chase = restOK && ry1 < D ? rect(vw + VWt, ry1 + WALL_T, vw + VWt + rw, D) : null;
+    // the walls: the partition (index 0, the hall's face, wall to wall), the vault's front (thick), its
+    // cross wall, and the restroom's front and side
+    const walls = [{ x0: 0, y0: bz.Df, x1: W, y1: y0 }, wall(0, ys, vw + VWt, ys + VWt, { caps: true }), wall(vw, ys + VWt, vw + VWt, D)];
+    if (restOK) walls.push(wall(vw + VWt, ys, sx, ys + WALL_T, { caps: true }), wall(sx - WALL_T, ys + WALL_T, sx, D));
+    if (chase) walls.push(wall(vw + VWt, ry1, sx - WALL_T, ry1 + WALL_T));
     const clampX = (x, Z, h) => Math.max(Z[0] + h + 0.08, Math.min(Z[2] - h - 0.08, x));
-    const main = extra.doors[0], vf = L.fp(v.door), gw = +(vf.mx[0] - vf.mn[0] + 0.004).toFixed(3);
-    const vDoor = { wall: 'inner', wi: 1, kind: 'vault', x: v.x, w: gw, top: +(vf.mx[2] + 0.002).toFixed(3), swing: 1, fixed: true };
-    const inner = { wall: 'inner', wi: 0, kind: 'office', x: +clampX(main.x, offRect, 0.45).toFixed(3), w: 0.9, swing: 1 };
-    const doors = [vDoor, inner];
+    // the vault door: the gap its frame fills (the plan door's x, w), the opening in the frame (the
+    // leaves': a..b), hinged at the end away from the strip's way in; the day gate at the other end
+    const vf = L.fp(v.door), gw = +(vf.mx[0] - vf.mn[0] + 0.004).toFixed(3), op = F.vaultOpening(v.door);
+    const oa = +(v.x + op.ox0).toFixed(3), ob = +(oa + op.ow).toFixed(3), lf = { a: oa, b: ob, h: op.oh, metal: v.door.metal };
+    const top = +(vf.mx[2] + 0.002).toFixed(3);
+    const vDoor = { wall: 'inner', wi: 1, kind: 'vault', x: v.x, w: gw, top, swing: -1, into: 1, use: -0.8, leaf: Object.assign({ hinge: left ? 'start' : 'end' }, lf) };
+    const gate = { wall: 'inner', wi: 1, kind: 'daygate', x: v.x, w: gw, top, swing: 1, use: 0.1, same: true, leaf: Object.assign({ hinge: left ? 'end' : 'start' }, lf) };
+    // the tellers' door: behind the line, in the strip, as far from the vault door as it goes
+    const t = extra.tellers, tLo = Math.max(t.x0, strip[0]) + 0.55, tHi = Math.min(t.x1, strip[2]) - 0.55;
+    if (tHi < tLo) return null;
+    const tDoor = { wall: 'inner', wi: 0, kind: 'staff', x: +(left ? tHi : tLo).toFixed(3), w: 0.9, swing: 1 };
+    const main = extra.doors[0], inner = { wall: 'inner', wi: 0, kind: 'office', x: +clampX(main.x, offRect, 0.45).toFixed(3), w: 0.9, swing: 1 };
+    // (the office door past the teller partition, or none fits: the plain back rooms)
+    if (left ? inner.x - 0.45 < t.end + 0.1 : inner.x + 0.45 > t.end - 0.1) return null;
+    const doors = [vDoor, gate, tDoor, inner];
     let rDoor = null;
-    if (restOK) { rDoor = { wall: 'inner', wi: 0, kind: 'restroom', x: +clampX(extra.restroom.x, restRect, sz.door / 2).toFixed(3), w: sz.door, swing: 1 }; doors.push(rDoor); }
+    if (restOK) { rDoor = { wall: 'inner', wi: 3, kind: 'restroom', x: +clampX(X(vw + VWt + rw / 2), restRect, sz.door / 2).toFixed(3), w: sz.door, swing: 1 }; doors.push(rDoor); }
     const pin = pinAt(r, offRect[0] + 0.55, offRect[2] - 0.55);
-    if (r.backAt != null) r.backPin = pin == null ? 'own' : byVault ? 'moved' : 'at';
-    const bx = pin != null ? pin : inner.x - offRect[0] > offRect[2] - inner.x ? offRect[0] + 0.7 : offRect[2] - 0.7;
+    if (r.backAt != null) r.backPin = pin == null ? 'own' : 'at';
+    const bx = pin != null ? pin : left ? offRect[2] - 0.7 : offRect[0] + 0.7;
     const backDoor = { wall: 'back', kind: 'back', x: +bx.toFixed(3), w: 0.9 };
     doors.push(backDoor);
-    const zone = (Z, door, back) => ({ avoidN: [[door.x - Z[0] - door.w / 2 - 0.1, door.x - Z[0] + door.w / 2 + 0.1]], avoidS: back ? [[back.x - Z[0] - back.w / 2 - 0.15, back.x - Z[0] + back.w / 2 + 0.15]] : [], innerX: door.x, backX: back ? back.x : Z[0], R, H: r.H, coldWall: left ? 'w' : 'e', style: 'staff', metal: v.door.metal, jp: sz.jp });
-    // the vault door in its wall: its back flush with the vault side's face
+    const zone = (Z, door, back, o = {}) => Object.assign({ avoidN: [[door.x - Z[0] - door.w / 2 - 0.1, door.x - Z[0] + door.w / 2 + 0.1]], avoidS: back ? [[back.x - Z[0] - back.w / 2 - 0.15, back.x - Z[0] + back.w / 2 + 0.15]] : [], innerX: door.x, backX: back ? back.x : Z[0], R, H: r.H, coldWall: left ? 'e' : 'w', style: 'staff', metal: v.door.metal, jp: sz.jp }, o);
+    // the vault door's frame in its wall: its back flush with the vault side's face
     L.zone = 0;
-    L.put(v.door, v.x, bz.Df + VWt - vf.mx[1], 0, 0, { role: 'vault door' });
+    L.put(v.door, v.x, ys + VWt - vf.mx[1], 0, 0, { role: 'vault door' });
     L.zone = 1;
-    const zo = zone(offRect, inner, backDoor), way = wayDown(L, r, offRect, zo, 'office');
+    // (the office's wall on the strip's side open as deep as the strip: its runs start past it)
+    const zo = zone(offRect, inner, backDoor, { sideMin: { [left ? 'w' : 'e']: ys - y0 + 0.4 } }), way = wayDown(L, r, offRect, zo, 'office');
     const m = BACK.office(L, way ? way.Z : offRect, zo);
     if (way) settleWay(L, way, (m.targets = m.targets || []));
     else if (r.freestanding) utilityCorner(L, offRect, [{ x: inner.x, w: inner.w, y: offRect[1] }, { x: backDoor.x, w: backDoor.w, y: D }], (m.targets = m.targets || []), m.walls || []);
-    L.zone = 2;
+    L.zone = 3;
     const vv = BACK.vault(L, vRect, zone(vRect, vDoor, null));
     let rr = null;
-    if (restOK) { L.zone = 3; rr = BACK.restroom(L, restRect, zone(restRect, rDoor, null)); }
+    if (restOK) { L.zone = 4; rr = BACK.restroom(L, restRect, zone(restRect, rDoor, null)); }
     L.zone = 0;
     const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
-    const rooms = [{ id: 'office', kind: 'office', rect: offRect, floorMat: fmOf(m.floor) }, { id: 'vault', kind: 'vault', rect: vRect, floorMat: fmOf(vv.floor) }];
+    const rooms = [{ id: 'office', kind: 'office', rect: offRect, floorMat: fmOf(m.floor) }, { id: 'workroom', kind: 'office', rect: strip, floorMat: fmOf(m.floor) }, { id: 'vault', kind: 'vault', rect: vRect, floorMat: fmOf(vv.floor) }];
     if (rr) rooms.push({ id: 'restroom', kind: 'restroom', rect: restRect, floorMat: fmOf(rr.floor), tile: true });
     if (chase) rooms.push({ id: 'chase', kind: 'chase', rect: chase, floorMat: null });
-    return { rooms, walls, doors, targets: [...(m.targets || []), ...(vv.targets || []), ...((rr && rr.targets) || [])] };
+    // (behind the line, the vault door's front and the strip reached from the tellers' side)
+    const tg = [{ what: 'the vault door', p: [X(Math.min(sx - 0.4, vw + VWt + 0.3)), ys - 0.5], r: 0.3 }];
+    return { rooms, walls, doors, targets: [...tg, ...(m.targets || []), ...(vv.targets || []), ...((rr && rr.targets) || [])] };
   };
 
   // the way down in a building of its own (INTERIORS_GUIDE.md 1.4; the stair family, FURNITURE_GUIDE.md
@@ -6629,7 +6692,7 @@
     // the back, an L or an island) and, in a small venue with no back zone, a restroom in either back
     // corner or none; each candidate laid out on its own, scored (seats, problems, pieces lost to the
     // restroom, bare walls), one of the best kept (by the room's seed, so rooms vary)
-    const front = bz ? Object.assign({}, r, { D: bz.Df, hasBack: true }) : r;
+    const front = bz ? Object.assign({}, r, { D: bz.Df, hasBack: true, backD: bz.Db }) : r;
     // (planned again after a room came out without the trade's must-haves: that candidate skipped,
     // the restroom it had kept if any other candidate keeps it too)
     const skip = room._skip || [], cands0 = candidates(r, bz);
@@ -6899,6 +6962,47 @@
       doors.push(rec);
       // (a vault door: its piece is the door, standing open; the gap has no leaf)
       if (d.fixed) { rec.auto = false; rec.fixed = true; continue; }
+      if (d.wall === 'inner' && d.leaf) {
+        // the vault's: the opening d.leaf.a..b in its frame, hinged at d.leaf.hinge ('start' its low
+        // end, 'end' its high), swinging to the side d.swing (u along the leaf from the hinge, X(u) the
+        // leaf's own x, +z toward the room's -y)
+        const w = plan.walls[d.wi], lf = d.leaf, end = lf.hinge === 'end', s = end ? -1 : 1, lw = lf.b - lf.a, lp = {}, oh = lf.h || 2.1;
+        const B = (u0, u1, y0, y1, z0, z1, key) => box(lp, key, [(s * (u0 + u1)) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [Math.max(0.001, u1 - u0), y1 - y0, z1 - z0]);
+        const metal = lf.metal === 'brass' ? 'brass' : 'pull';
+        if (d.kind === 'vault') {
+          // the slab (dt thick) in the opening's jamb liners, shut flush with the wall's face (y0); its
+          // hinge out on the frame's face (e before it, h past the opening's edge) so that, swung 90
+          // degrees, it stands clear of the opening; the plate, the wheel and the two dials on its
+          // face, the bolts along its free edge, the hinge's barrel and arms
+          const dt = 0.25, e = 0.1, h = dt + e + 0.02, u0 = h + 0.06, u1 = h + lw - 0.06, zc = -(e + dt / 2);
+          B(u0, u1, 0.03, oh - 0.03, zc - dt / 2, zc + dt / 2, 'vaultsteel');
+          B(u0 + 0.12, u1 - 0.12, 0.2, oh - 0.2, -e, -e + 0.012, 'vaultplate');
+          const uc = (u0 + u1) / 2, wz = 1.1;
+          B(uc - 0.06, uc + 0.06, wz - 0.06, wz + 0.06, -e, -e + 0.1, metal);
+          B(uc - 0.32, uc + 0.32, wz - 0.015, wz + 0.015, -e + 0.08, -e + 0.11, metal);
+          B(uc - 0.015, uc + 0.015, wz - 0.32, wz + 0.32, -e + 0.08, -e + 0.11, metal);
+          for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, cu = uc + Math.cos(a) * 0.3, cz = wz + Math.sin(a) * 0.3; B(cu - 0.03, cu + 0.03, cz - 0.03, cz + 0.03, -e + 0.08, -e + 0.11, metal); }
+          for (const dz of [0.5, -0.5]) B(uc - 0.05, uc + 0.05, wz + dz - 0.05, wz + dz + 0.05, -e, -e + 0.04, metal);
+          for (let k = 0; k < 5; k++) { const z = 0.3 + (k * (oh - 0.6)) / 4; B(u1, u1 + 0.03, z - 0.035, z + 0.035, zc - 0.05, zc + 0.05, metal); }
+          B(-0.06, 0.06, 0.1, oh - 0.1, -0.06, 0.06, 'pull');
+          for (const z of [0.35, oh - 0.35]) B(0.06, u0 + 0.1, z - 0.06, z + 0.06, -0.05, 0, 'pull');
+          const py = w.y0 - e, px = end ? lf.b + h : lf.a - h;
+          rec.leaves.push({ kind: 'swing', sign: end ? -d.swing : d.swing, rot0: 0, at: [px, 0, -py], lw, parts: lp });
+        } else {
+          // the day gate: an iron frame of bars in the opening on the vault's side, shut against the
+          // jamb liners' inner edge
+          const u0 = 0.0, u1 = lw - 0.13;
+          B(u0, u1, 0.03, 0.08, -0.02, 0.02, 'iron'); B(u0, u1, oh - 0.15, oh - 0.1, -0.02, 0.02, 'iron'); B(u0, u1, 1.0, 1.04, -0.02, 0.02, 'iron');
+          B(u0, u0 + 0.05, 0.03, oh - 0.1, -0.025, 0.025, 'iron'); B(u1 - 0.05, u1, 0.03, oh - 0.1, -0.025, 0.025, 'iron');
+          const nb = Math.max(4, Math.round((u1 - u0 - 0.1) / 0.11));
+          for (let k = 1; k < nb; k++) { const u = u0 + 0.05 + ((u1 - u0 - 0.1) * k) / nb; B(u - 0.009, u + 0.009, 0.08, oh - 0.15, -0.009, 0.009, 'iron'); }
+          B(u1 - 0.16, u1 - 0.06, 0.95, 1.12, -0.04, 0.04, metal);
+          const py = w.y1 - 0.06, px = end ? lf.b - 0.065 : lf.a + 0.065;
+          rec.leaves.push({ kind: 'swing', sign: end ? -d.swing : d.swing, rot0: 0, at: [px, 0, -py], lw: u1, parts: lp });
+        }
+        rec.auto = false;
+        continue;
+      }
       if (d.wall === 'inner') {
         // a plain door in a wall between rooms, hinged at its low end, swinging to the side d.swing
         const w = plan.walls[d.wi], lp = {}, yc = (w.y0 + w.y1) / 2;
@@ -7043,7 +7147,8 @@
   I.SHELL_MATS = {
     wall: { rough: 0.85, double: true }, ceiling: { color: 0xf2f0ea, rough: 0.9, double: true }, floor: { color: 0xd8d4cc, rough: 0.8 },
     glass: { color: 0xbcd4e0, opacity: 0.22, rough: 0.04, metal: 0.1, double: true }, frame: { color: 0x2c2e30, rough: 0.35, metal: 0.7 },
-    door: { color: 0x5a4a3a, rough: 0.6 }, steeldoor: { color: 0x7a7e84, rough: 0.5 }, pull: { color: 0xd8dadc, rough: 0.2, metal: 0.9 }, dark: { color: 0x101012, unlit: true, double: true },
+    door: { color: 0x5a4a3a, rough: 0.6 }, steeldoor: { color: 0x7a7e84, rough: 0.5 },
+    vaultsteel: { color: 0xc4c8cc, rough: 0.3, metal: 0.8 }, vaultplate: { color: 0x8a8e92, rough: 0.45, metal: 0.5 }, brass: { color: 0xc9a14a, rough: 0.25, metal: 0.9 }, iron: { color: 0x2a2c30, rough: 0.5, metal: 0.6 }, pull: { color: 0xd8dadc, rough: 0.2, metal: 0.9 }, dark: { color: 0x101012, unlit: true, double: true },
     panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, tile: { color: 0xe4e8e6, rough: 0.3 },
     backwall: { color: 0xe8e5dc, rough: 0.85, double: true },
     accent: { rough: 0.85, double: true },
@@ -7152,10 +7257,11 @@
     }
     return grp;
   };
-  // the back room (its index in plan.rooms) a door between rooms opens into, or 0
+  // the back room (its index in plan.rooms) a door between rooms opens into, or 0 (d.into: the side
+  // it leads to, when it swings the other way: the vault's door)
   I.doorZone = (plan, d) => {
     if (d.wall !== 'inner') return 0;
-    const y = d.at[1] + (d.swing || 1) * 0.3, zi = (plan.rooms || []).findIndex((z, i) => i > 0 && d.x > z.rect[0] && d.x < z.rect[2] && y > z.rect[1] && y < z.rect[3]);
+    const y = d.at[1] + (d.into || d.swing || 1) * 0.3, zi = (plan.rooms || []).findIndex((z, i) => i > 0 && d.x > z.rect[0] && d.x < z.rect[2] && y > z.rect[1] && y < z.rect[3]);
     return zi > 0 ? zi : 0;
   };
   // a door t of the way open (0 shut, 1 open): swing doors turn 90 degrees into the room, sliders
@@ -7190,7 +7296,7 @@
     }
     plan.doors.forEach((d, i) => {
       if (open[i] || d.fixed) {
-        if (o.leaves && d.wall === 'inner') { const yc = d.at[1], a = d.x - d.w / 2; quadV([a, yc], [a, yc + (d.swing || 1) * (d.w - 0.02)], 0, 2.1); }
+        if (o.leaves && d.wall === 'inner') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02; quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
         return;
       }
       if (d.wall === 'front') quadV(at('front', d.x - d.w / 2), at('front', d.x + d.w / 2), 0, d.top || 2.2);

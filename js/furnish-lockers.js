@@ -168,6 +168,7 @@
       izakaya: { kind: ['noren', 'lattice', 'sudare'], panels: ['two', 'three'] },
       salon: { kind: ['glasswall', 'slats', 'halfwall', 'planter'], panels: ['two'] },
       restaurant: { kind: ['halfwall', 'planter', 'slats', 'glasswall', 'lattice'], panels: ['two'] },
+      bank: { kind: ['glasswall'], panels: ['two'] },
     },
     palette(s, r) { return { cloth: pick(NOREN, r), wood: F.STAIN[pick(['natural', 'hinoki', 'honey', 'espresso'], r)], seed: Math.floor(r() * 1e9), paint: pick(PAINT, r), hedge: pick([0x2e4a26, 0x3a5a2a, 0x2a4230], r) }; },
     details(s) {

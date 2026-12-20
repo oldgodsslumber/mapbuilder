@@ -509,6 +509,28 @@ sit behind or at one end.
   waiting lounge. Private offices along the side walls.
 - **Back of house (staff only):** the vault (about 4.3 × 4.9 m inside) behind the teller line, a cash
   or work room, a break room with lockers, an IT closet, and a staff restroom.
+- **Three zones (security):** public (vestibule, lobby, ATM, check desk, the customer side of the
+  line and the bankers' desks); controlled (the teller area: closed at its ends, the tellers come and
+  go by a locked staff door behind the line, never a walk-round); restricted (the vault, the cash and
+  work room, the staff areas). The vault and its door are **never in a customer's sight**: the door
+  opens into a staff-only space (the work room or a corridor behind the teller area), not the lobby.
+  A customer reaches the safe deposit boxes only escorted by staff, through that staff space. [B1][B2][B3]
+- **The vault door:** a thick steel slab on an outboard hinge, swung out 90° (clear of the opening)
+  in business hours; behind it the **day gate**, a barred steel gate across the opening, kept locked
+  while the door stands open. At close the gate shuts, then the door. [B4][B5]
+- **Built (js/interiors.js `RECIPES.bank`, `bankBack`; K.BANK_BACK 4.8 m of back zone):** a glass
+  partition from the teller line's end to the hall's back wall, the tellers' `staff` door behind the
+  line into the work strip; the vault behind the strip in the vault's corner, its door (plan door
+  `vault`, a leaf on its hinge, the end away from the office) and its day gate (`daygate`, into the
+  vault) working doors (E in walk mode; locks to come); the staff restroom beside the vault, the
+  office past it with its door from the hall past the teller partition and the back exit. A bank
+  too shallow or too narrow for that keeps the old plain back rooms, the cash in the office's safe
+  and a way round the line's end.
+  - [B1] ABA Banking Journal, "Avoid these branch design mistakes" (2016): bankingjournal.aba.com/2016/05/avoid-branch-design-mistakes/
+  - [B2] BankersOnline Q&A, safe deposit access in the vault, and locating the customer viewing area: bankersonline.com/qa/safe-deposit-access-vault, bankersonline.com/qa/locating-safe-deposit-customer-viewing-area-vault
+  - [B3] "Secure branch design" (bank security presentation, SlideShare); Steelcase retail banking and ANZ branch design guides
+  - [B4] NY Office of General Services spec 083459, vault doors and day gates
+  - [B5] Wikipedia, "Bank vault"
 
 **Dry cleaner**
 - **Order:** the counter across the front (2.4–3.7 m), the conveyor loop right behind it, the plant at

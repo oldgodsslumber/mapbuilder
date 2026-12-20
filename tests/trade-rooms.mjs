@@ -1,7 +1,9 @@
 // Rooms you walk into in the city's trades: bars, dry cleaners, coin laundries, and a bank's banking hall (view3d roomUse 17: a walk-in bank's ground floor, a chain bank's too) is a
 // room you can walk into (js/interiors.js RECIPES.bank): the teller line, and when the building is
-// deep enough the vault as its own small room behind thick walls, its door standing open in the
-// hall's back wall, the back office and a restroom beside it. Shots: gfx-bank-*.
+// deep enough the vault as its own small room behind thick walls, its working door (the slab on its
+// hinge, the day gate behind it) facing the staff's work strip behind the teller line, never the hall;
+// the teller area shut off by a glass partition, the tellers' own door into the strip; the office
+// and a staff restroom. Shots: gfx-bank-*.
 import { boot } from './harness.mjs';
 const t = await boot('trade-rooms');
 const { page, open, shot, check } = t;
@@ -35,7 +37,10 @@ const got = await W(async () => {
     const plan = I.plan(at.room), probs = I.problems(plan);
     const vault = (plan.rooms || []).find((r) => r.kind === 'vault'), vd = plan.doors.find((d) => d.kind === 'vault');
     const inVault = vault ? plan.pieces.filter((p) => p.zone === plan.rooms.indexOf(vault)).map((p) => p.spec.kind) : [];
-    out.push({ id: b.id, type: b.buildingType, recipe: at.room.recipe, W: at.room.W, D: at.room.D, rooms: (plan.rooms || []).map((r) => r.kind), vault: !!vault, vaultDoor: !!(vd && vd.fixed && plan.pieces.some((p) => p.role === 'vault door')), inVault, teller: plan.pieces.some((p) => p.role === 'teller line'), probs });
+    out.push({ id: b.id, type: b.buildingType, recipe: at.room.recipe, W: at.room.W, D: at.room.D, rooms: (plan.rooms || []).map((r) => r.kind), vault: !!vault, vaultDoor: !!(vd && !vd.fixed && vd.leaf && plan.doors.some((d) => d.kind === 'daygate' && d.wi === vd.wi) && plan.pieces.some((p) => p.role === 'vault door')),
+      // (the vault door's wall well behind the hall's back wall: out of the customers' sight)
+      hidden: !!(vd && vd.wi !== 0 && plan.walls[vd.wi].y0 >= plan.walls[0].y1 + 1.5),
+      shut: plan.pieces.some((p) => p.role === 'teller partition') && plan.doors.some((d) => d.kind === 'staff' && d.wi === 0), inVault, teller: plan.pieces.some((p) => p.role === 'teller line'), probs });
   }
   return out;
 });
@@ -45,7 +50,9 @@ check('banking halls in the city', rooms.length >= 2, [...new Set(got.map((g) =>
 check('every banking hall is the bank recipe, with its teller line', rooms.every((g) => g.recipe === 'bank' && g.teller), rooms.filter((g) => !(g.recipe === 'bank' && g.teller)).map((g) => [g.type, g.recipe]));
 check('no layout problems', rooms.every((g) => !g.probs.length), rooms.filter((g) => g.probs.length).map((g) => [g.type, g.probs]));
 const vaults = rooms.filter((g) => g.vault);
-check('a deep bank has the vault as its own room, its door standing open in the wall', vaults.length >= 1 && vaults.every((g) => g.vaultDoor), { vaults: vaults.length, without: vaults.filter((g) => !g.vaultDoor).map((g) => g.type) });
+check('a deep bank has the vault as its own room, its door a working door with its day gate', vaults.length >= 1 && vaults.every((g) => g.vaultDoor), { vaults: vaults.length, without: vaults.filter((g) => !g.vaultDoor).map((g) => g.type) });
+check('the vault door is never in the hall: it faces the staff strip behind the hall\'s back wall', vaults.every((g) => g.hidden), vaults.filter((g) => !g.hidden).map((g) => g.type));
+check('with a vault the teller area is shut off: a partition at the line\'s end, the tellers\' own door', vaults.every((g) => g.shut), vaults.filter((g) => !g.shut).map((g) => g.type));
 check('the vault holds safe deposit boxes and its shelving', vaults.every((g) => g.inVault.includes('deposit') && g.inVault.includes('shelf')), vaults.filter((g) => !(g.inVault.includes('deposit') && g.inVault.includes('shelf'))).map((g) => g.inVault));
 
 // the bars, dry cleaners and coin laundries (rooms 43 and 32) are rooms too
@@ -58,7 +65,7 @@ const trades = await W(() => {
     const at = wins && I.fromBuilding(b, wins, b.resolved.floorHeight || type.floorHeight || 3.6);
     if (!at) continue;
     const plan = I.plan(at.room), probs = I.problems(plan), k = at.room.recipe;
-    (out[k] || out.other).push({ type: b.buildingType, trade: b.resolved.trade || '', rooms: (plan.rooms || []).map((r) => r.kind), probs });
+    (out[k] || out.other).push({ type: b.buildingType, trade: b.resolved.trade || '', rooms: (plan.rooms || []).map((r) => r.kind), probs, room: probs.length ? JSON.stringify(Object.assign({}, at.room, { pieces: undefined })) : null });
   }
   return out;
 });
@@ -70,8 +77,8 @@ const tp = [...trades.bar, ...trades.cleaners, ...trades.laundromat].filter((g) 
 check('the bars and cleaners lay out with no problems', tp.length === 0, tp.slice(0, 4));
 check('a deep bar has a cellar behind it', trades.bar.some((g) => g.rooms.includes('cellar')), trades.bar.map((g) => g.rooms).slice(0, 4));
 
-// walk in: from the street to the bank, into the hall behind the tellers facing the vault door,
-// then through it into the vault
+// walk in: from the street to the bank, into the staff strip before the vault door; open it (E),
+// step into its opening, open the day gate (E), then walk into the vault
 if (vaults.length) {
   const v = vaults[0];
   await W(() => { MB.walk.spawnScooter = false; });
@@ -99,15 +106,34 @@ if (vaults.length) {
       if (vi < 0) return null;
       const vz = p.rooms[vi].rect, d = p.doors.find((q) => q.kind === 'vault'), w = p.walls[d.wi], m = (x, y) => MB.interiors.toMap(fr, x, y, 0);
       // (the opening's middle: the piece's opening is off its middle toward its low end)
-      return { yaw: Math.atan2(fr.n[0], fr.n[1]), aisle: m(d.x - 0.15, w.y0 - 2.0), inside: m(d.x - 0.15, w.y1 + 0.8), y1: w.y1, vz, fr, i: p.doors.indexOf(d) };
+      const mx = (d.leaf.a + d.leaf.b) / 2;
+      return { yaw: Math.atan2(fr.n[0], fr.n[1]), aisle: m(mx, w.y0 - 1.0), gap: m(mx, w.y0 - 0.1), inside: m(mx, w.y1 + 0.8), y1: w.y1, vz, fr, i: p.doors.indexOf(d), g: p.doors.findIndex((q) => q.kind === 'daygate') };
     });
     check('the live room has the vault', !!at, at);
     if (at) {
       const open0 = (await W(() => MB.interiorsLive.current().doors))[at.i];
-      check('the vault door stands open (no leaf to swing)', open0 > 0.95, open0);
+      check('the vault door starts shut', open0 < 0.05, open0);
       await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, 0.05); }, [at.aisle[0], at.aisle[1], at.yaw]);
-      await sleep(1500);
+      await sleep(1200);
+      await shot('gfx-bank-vault-shut.png');
+      const pr = await W(() => MB.interiorsLive.prompt());
+      check('E opens the vault door', /vault door/.test(pr), pr);
+      await W(() => MB.interiorsLive.use());
+      await sleep(1800);
+      const open1 = (await W(() => MB.interiorsLive.current().doors))[at.i];
+      check('the vault door swings open', open1 > 0.95, open1);
       await shot('gfx-bank-vault-door.png');
+      // (at its opening, the day gate before you)
+      await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, 0.05); }, [at.gap[0], at.gap[1], at.yaw]);
+      await sleep(600);
+      const pg = await W(() => MB.interiorsLive.prompt());
+      check('then E opens the day gate', /day gate/.test(pg), pg);
+      await W(() => MB.interiorsLive.use());
+      await sleep(1800);
+      const open2 = (await W(() => MB.interiorsLive.current().doors))[at.g];
+      check('the day gate swings open', open2 > 0.95, open2);
+      await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, 0.05); }, [at.aisle[0], at.aisle[1], at.yaw]);
+      await sleep(600);
       await page.keyboard.down('w');
       await sleep(2600);
       await page.keyboard.up('w');

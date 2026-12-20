@@ -50,7 +50,7 @@ the zoning rolls it. It uses the real rule: B.roomUser, then K.recipeOf. `closed
     salon and a barber.
   - New types: `nec-village-row`, `nec-tavern`; the coastal general store is recycled in.
 - **Banks and real estate** (the user's note): the colonial bank hall is cloned into Coastal NE
-  (`cne-savings-bank`) and the Northeast city (`cnu-savings-bank`). Coastal NE gets a real estate
+  (`cne-savings-bank`) and the Northeast city (`cnu-branch-bank`; the classical `cnu-savings-bank` was already there). Coastal NE gets a real estate
   office (`cne-realty-office`), and the city's row gets more realtors and tax offices. Banks are
   now 2–11% and realtors 2–9% across New England's commercial zones.
 - **Classic Northeast urban.**

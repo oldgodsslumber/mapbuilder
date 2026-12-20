@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=448';
+        s.src = 'js/' + n + '.js?v=449';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -101,7 +101,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=448');
+      worker = new Worker('js/furnish-worker.js?v=449');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -293,7 +293,9 @@
   const doorAt = (room, d) => {
     const I = MB.interiors, { W, D } = room.plan.room;
     // (the plan's own d.at: the doors between rooms stand inside it)
-    const p = d.at || (d.wall === 'front' ? [d.x, 0] : d.wall === 'back' ? [d.x, D] : d.wall === 'left' ? [0, d.x] : [W, d.x]);
+    // (d.use: where to stand to work it, off its wall's middle: the vault's door and its day gate
+    // share one gap)
+    const p = d.at ? (d.use ? [d.at[0], d.at[1] + d.use] : d.at) : d.wall === 'front' ? [d.x, 0] : d.wall === 'back' ? [d.x, D] : d.wall === 'left' ? [0, d.x] : [W, d.x];
     return I.toMap(room.at.frame, p[0], p[1], 1);
   };
   function nearestDoor(room, x, y) {
@@ -319,7 +321,8 @@
     // (no door at hand: the place's name for a moment as you step in)
     if (i < 0) return cur.named && performance.now() - cur.named < 3000 ? IL.nameOf(cur.plan.room) : '';
     const shut = cur.hold[i] != null ? !cur.hold[i] : !cur.open[i];
-    return shut ? 'E: open the door' : 'E: shut the door';
+    const what = { vault: 'the vault door', daygate: 'the day gate' }[cur.plan.doors[i].kind] || 'the door';
+    return (shut ? 'E: open ' : 'E: shut ') + what;
   };
   function animate(now) {
     raf = 0;
