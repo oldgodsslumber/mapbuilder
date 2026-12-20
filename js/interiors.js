@@ -1726,6 +1726,11 @@
   RECIPES.izakaya = (L, room, R) => {
     const { W, D, H } = room, door = room.doors[0], out = { targets: [] }, scheme = room.scheme || 'back';
     const right = door.x < W / 2, sw = sideWall(W, right), fw = sideWall(W, !right), inX = sw.inX;
+    // the cook line's hood where the building's services plan has it (K.servicesPlan: its exhaust
+    // outside at it), else where K.izakayaLine puts it: the 'end' scheme's on the back wall, the
+    // others' grill table centered under it on the cook's wall
+    const svh = ((room.services && room.services.hoods) || []).find((h) => h.side || h.end);
+    const line = svh ? { end: !!svh.end, x: svh.x, y: svh.y } : K.izakayaLine({ W, D, right, back: !!room.hasBack });
     const X = (u) => sw.wx + inX * u, xs = (u0, u1) => [Math.min(X(u0), X(u1)), Math.max(X(u0), X(u1))];
     // (a piece's footprint centered at (cx, cy), turned a)
     const putAt = (spec, cx, cy, a, z, o) => { const f = L.fp(spec), c = toRoom([(f.mn[0] + f.mx[0]) / 2, (f.mn[1] + f.mx[1]) / 2], 0, 0, a); return L.put(spec, cx - c[0], cy - c[1], a, z, o); };
@@ -1831,17 +1836,22 @@
     // the cook line down the cook's wall from y0 to y1 (the sake shelf at the front end, worktables
     // with the grill and the rice cooker, the stockpot, the reach-in at the back), the counter and its
     // stools from y0 to cy1 (the staff in round its back end); lanterns over the counter
+    // (the grill's worktable centered on the hood's place, line.y: 1.2 m, 0.9 where the line is short;
+    // the sake shelf before it when 0.9 m is left there; behind it the stockpot, a second worktable,
+    // the reach-in and the hand sink, what fits)
     const kitchen = (y0, y1, cy1, plat) => {
-      const want = [['liquor', 0.9], ['wtA', 0.9], ['pot', 0.55], ['wtB', 0.76], ['reach', 0.72], ['sink', 0.4]];
-      const drop = ['sink', 'pot', 'wtB', 'liquor', 'reach'];
-      let list = want.slice();
+      const hy = line.y, wA = Math.min(1.2, 2 * (hy - y0), 2 * (y1 - hy));
+      if (wA < 0.9 - 1e-6) return false;
+      const a1 = hy + wA / 2 + 0.03, gap = hy - wA / 2 - 0.03 - y0;
+      let list = [['pot', 0.55], ['wtB', 0.76], ['reach', 0.72], ['sink', 0.4]];
       const sum = () => list.reduce((s, [, w]) => s + w + 0.03, 0);
-      for (const k of drop) if (sum() > y1 - y0) list = list.filter(([q]) => q !== k);
-      if (sum() > y1 - y0) return false;
-      // (what is left over widens the worktables, then the sake shelf)
-      let extra = y1 - y0 - sum();
+      for (const k of ['sink', 'pot', 'wtB', 'reach']) if (sum() > y1 - a1) list = list.filter(([q]) => q !== k);
+      // (what is left over widens the second worktable)
+      let extra = y1 - a1 - sum();
       const widths = Object.fromEntries(list);
-      for (const [k, cap] of [['wtA', 1.8], ['wtB', 1.8], ['liquor', 1.8], ['wtA', 2.4], ['wtB', 2.4]]) if (widths[k] != null) { const g = Math.min(extra, cap - widths[k]); if (g > 0) { widths[k] += g; extra -= g; } }
+      widths.wtA = wA;
+      if (gap >= 0.9) { widths.liquor = Math.min(1.8, gap); list = [['liquor'], ['wtA'], ...list]; } else list = [['wtA'], ...list];
+      for (const [k, cap] of [['wtB', 1.8], ['wtB', 2.4]]) if (widths[k] != null) { const g = Math.min(extra, cap - widths[k]); if (g > 0) { widths[k] += g; extra -= g; } }
       const mk = {
         liquor: () => L.roll('liquor', 'izakaya', { kind: ['wall'] }, { w: widths.liquor, d: 0.32, h: Math.min(2.0, H - 0.3) }),
         wtA: () => Object.assign({}, wt0, { w: +Math.min(2.44, widths.wtA).toFixed(3) }),
@@ -1854,7 +1864,11 @@
       const put = {};
       for (const [k] of list) {
         const spec = mk[k](), f = L.fp(spec), w = f.mx[0] - f.mn[0];
-        if (y + w > y1 + 1e-6) continue;
+        // (the sake shelf ending before the grill's table, that table centered at the hood's place)
+        if (k === 'liquor') y = hy - wA / 2 - 0.03 - w;
+        else if (k === 'wtA') y = hy - w / 2;
+        else y = Math.max(y, a1);
+        if (y + w > y1 + 1e-6 || y < y0 - 1e-6) continue;
         put[k] = L.put(spec, sw.at(f.mx[1]), y + w / 2 - (toRoom([(f.mn[0] + f.mx[0]) / 2, 0], 0, 0, sw.a)[1]), sw.a, 0, { role: k === 'liquor' ? 'sake shelf' : 'cook line' });
         y += w + 0.03;
       }
@@ -1866,13 +1880,15 @@
         const yy = at === 'mid' ? (wt.rect[1] + wt.rect[3]) / 2 : at === 'lo' ? wt.rect[1] + 0.06 + ew / 2 : wt.rect[3] - 0.06 - ew / 2;
         return putAt(e, X(0.02 + kd / 2 + 0.02), yy, sw.a, wt.spec.h, { role: kind, on: wt });
       };
-      // (one worktable: the grill at its front end, the cooker at its back end when there is room)
-      const grill = onTop(put.wtA, 'yakitori', put.wtB ? 'mid' : 'lo'), rc = L.roll('equipment', 'izakaya', { kind: ['rice-cooker'] }), rcW = L.fp(rc).mx[0] - L.fp(rc).mn[0];
+      // (the grill in the middle of its table, under the hood; the cooker on the second table, else at
+      // the first's back end when there is room)
+      const grill = onTop(put.wtA, 'yakitori', 'mid'), rc = L.roll('equipment', 'izakaya', { kind: ['rice-cooker'] }), rcW = L.fp(rc).mx[0] - L.fp(rc).mn[0];
       if (put.wtB) onTop(put.wtB, 'rice-cooker', 'mid');
       else if (!grill || put.wtA.rect[3] - Math.max(...[grill.rect[1], grill.rect[3]]) - 0.12 >= rcW) onTop(put.wtA, 'rice-cooker', 'hi');
-      if (grill && H >= 2.75) {
+      // (the hood where the services plan has it, the plan's exhaust outside at it)
+      if (svh) {
         const hood = L.roll('equipment', 'izakaya', { kind: ['hood'] }, { w: Math.min(1.8, Math.max(1.2, put.wtA.rect[3] - put.wtA.rect[1])), d: 0.9 }), hf = L.fp(hood);
-        L.put(hood, sw.at(hf.mx[1], 0), (put.wtA.rect[1] + put.wtA.rect[3]) / 2, sw.a, 0, { role: 'hood' });
+        L.put(hood, sw.at(hf.mx[1], 0), hy, sw.a, 0, { role: 'hood' });
       }
       if (put.wtB) { const os = L.roll('kitchen', 'diner', { kind: ['overshelf'], shelves: ['single'] }, { w: Math.max(0.6, Math.min(2.4, put.wtB.rect[3] - put.wtB.rect[1] - 0.1)), d: 0.3 }), of = L.fp(os); if (of.mx[2] + 1.55 < H - 0.1) putAt(os, X(0.01 + (of.mx[1] - of.mn[1]) / 2), (put.wtB.rect[1] + put.wtB.rect[3]) / 2, sw.a, 1.55, { role: 'overshelf' }); }
       out.targets.push({ what: 'the cook line', p: [X(uK + aisle / 2), (put.wtA.rect[1] + put.wtA.rect[3]) / 2], r: 0.3 });
@@ -1911,13 +1927,14 @@
       // the narrowest: the cook line along the back wall, the counter across the room before it (the
       // staff's way in at its end on the cook's side), stools facing the back; a drink ledge with
       // stools down the far wall
-      if (W - uS >= 0.6 || W < 2.4 || D < 4) return { misfit: true };
+      // (the narrowest rooms', K.izakayaLine: where its hood is on the back wall)
+      if ((!line.end && !room._fallback) || W < 2.4 || D < 4) return { misfit: true };
       const ky0 = D - 0.02 - kd, cy = ky0 - aisle, cx0 = right ? 0.05 : 0.75, cx1 = right ? W - 0.75 : W - 0.05;
       const wtE = Object.assign({}, wt0, { w: +Math.min(2.44, W - 0.1 - 0.75).toFixed(3) }), wf = L.fp(wtE);
       const wtP = L.put(wtE, right ? 0.05 + (wf.mx[0] - wf.mn[0]) / 2 : W - 0.05 - (wf.mx[0] - wf.mn[0]) / 2, D - 0.02 - wf.mx[1], 0, 0, { role: 'cook line' });
       const gr = L.roll('equipment', 'izakaya', { kind: ['yakitori'] });
       if (L.fp(gr).mx[0] - L.fp(gr).mn[0] < wtP.rect[2] - wtP.rect[0] - 0.1) putAt(gr, (wtP.rect[0] + wtP.rect[2]) / 2, (wtP.rect[1] + wtP.rect[3]) / 2 + 0.03, 0, wtE.h, { role: 'yakitori', on: wtP });
-      if (H >= 2.75) { const hood = L.roll('equipment', 'izakaya', { kind: ['hood'] }, { w: 1.2, d: 0.9 }), hf = L.fp(hood); L.put(hood, (wtP.rect[0] + wtP.rect[2]) / 2, D - hf.mx[1], 0, 0, { role: 'hood' }); }
+      if (svh) { const hood = L.roll('equipment', 'izakaya', { kind: ['hood'] }, { w: 1.2, d: 0.9 }), hf = L.fp(hood); L.put(hood, svh.end ? svh.x : (wtP.rect[0] + wtP.rect[2]) / 2, D - hf.mx[1], 0, 0, { role: 'hood' }); }
       out.targets.push({ what: 'the cook line', p: [(cx0 + cx1) / 2, ky0 - aisle / 2], r: 0.3 });
       const ct = Object.assign(ctRoll(2.0), { length: +Math.max(1.2, Math.min(3.6, cx1 - cx0)).toFixed(3) }), cf = L.fp(ct);
       const cp = L.put(ct, (cx0 + cx1) / 2, cy - cf.mx[1], 0, 0, { role: 'counter', group: 'counter' });
@@ -1935,7 +1952,7 @@
         for (let j = 0; j < nl; j++) out.targets.push(...seatTargets(L.put(bst, fw.wx + fw.inX * (0.02 + lD + 0.12 + L.fp(bst).mx[1]), yc - lw / 2 + 0.05 + (lw - 0.1) * (j + 0.5) / nl, fw.a + Math.PI, 0, { role: 'stool', group: 'ledge' }), 'a stool'));
       }
     } else {
-      if (W - uS < 0.6) return { misfit: true };
+      if ((line.end && !room._fallback) || W - uS < 0.6) return { misfit: true };
       let plat = null, pf = D;
       if (scheme === 'back') {
         // the zashiki across the back, clear of the kept corners; the doma 0.9 m deep before it
@@ -4878,7 +4895,8 @@
     // (a room that lost what its trade is, a bar its bar or its back bar, a diner its counter, is out)
     if (keyLost) return -1500 - keyLost;
     // (one without the services plan's line hood is out: the exhaust fan stands over it outside)
-    const lineH = ((r.services && r.services.hoods) || []).filter((h) => h.line);
+    // (and an izakaya's: its cook line's, K.izakayaLine)
+    const lineH = ((r.services && r.services.hoods) || []).filter((h) => h.line || h.side || h.end);
     if (lineH.some((h) => !L.pieces.some((p) => p.role === 'hood' && Math.hypot((p.rect[0] + p.rect[2]) / 2 - h.x, (p.rect[1] + p.rect[3]) / 2 - h.y) < 0.3))) return -1400;
     let score = seats - 0.6 * lost.length + (wc ? 8 : 0) - 0.15 * bare;
     // (a bar seated like a bar: a seat for every 3.2 sq m of its floor, 4.5 in a small one, less a

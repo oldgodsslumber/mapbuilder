@@ -213,7 +213,15 @@ the roof and walls from it (js/view3d.js `svcRoof`, `svcWalls`), so the outside 
 - The hood stands 2.2 m in from the kitchen's end: the side away from the front door, past the
   delivery door. The roof's upblast exhaust fan sits on a curb straight over it, with the make-up air
   unit beside the fan.
-- Japan's hoods vent through the wall, so there is no roof fan.
+- Japan's hoods vent through the wall, so there is no roof fan. The vent is on the wall at the hood
+  (within 0.2 m along it). Where the wall can't take it (a party wall, a window, a front wall, a hood
+  away from the walls), a slim galvanized grease duct rises straight up through the roof over the
+  hood, its outlet 1.0 m over the roof's surface there (a grease duct's 40 in, IMC 506.3.13.1, not a
+  chimney's 2 ft over the ridge), under a rain cap (an upblast fan on a US one). On a setback the
+  duct stands on the terrace over the hood.
+- An izakaya's hood is the plan's (`K.izakayaLine`): over the grill on the cook's side wall, 3.13 m
+  in (less in a short room), the grill's worktable centered under it, the sake shelf before it. A
+  room under 3.2 m wide is the 'end' scheme's, its cook line and hood across the back wall.
 - A big kitchen's walk-in has its condensing unit on the roof, or on a pad when the roof is pitched.
 - A gas water heater (any kitchen or laundry in the US) has a flue cap on the roof. Japan's gas
   heater hangs outside on the back wall.

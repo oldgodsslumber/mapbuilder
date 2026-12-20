@@ -8052,7 +8052,7 @@
     // (a walk-in ground floor's units are its services plan's, svcWalls: the generic ones only for the floors over it)
     if (r.features.includes('wall-ac') && !b._sec && !lowDetail && !(b.interior && r.floors < 2)) wallAc(geo, b, r, fp, z0, fh, top, zG, wins, winStart, !!b.interior);
     // (a walk-in building's services on its walls: the meter, the condensers, the FDC: svcWalls)
-    if (!b._sec && !lowDetail && b.interior) svcWalls(geo, b, r, fp, z0, fh, top, zG, wins, winStart, peak === false || B.flatRoof(r.roof), typeof peak === 'number' ? peak : null);
+    if (!b._sec && !lowDetail && b.interior) svcWalls(geo, b, r, fp, z0, fh, top, zG, wins, winStart, peak === false || B.flatRoof(r.roof), typeof peak === 'number' ? peak : null, body);
     if (type.id === 'nyo-diner' && !b._sec && !lowDetail) dinerFront(geo, b, r, fp, z0, fh, top, wins, winStart);
     if (type.id === 'lvs-pawn-shop' && !b._sec && !lowDetail) pawnFront(geo, b, r, fp, z0, fh, top, wins, winStart);
     // an American front: A-frame signs and cafe tables out on the sidewalk; window AC units upstairs
@@ -9786,7 +9786,9 @@
   // electrical meter and fused disconnect on the service wall, the conduit up from them; Japan's outdoor
   // condensers (one for each cassette or split) on the ground or on brackets along the back and side
   // walls, each with its line set up the wall to its sleeve, the gas water heater hung outside; a pitched
-  // roof's split condensers on pads (US); the sprinklers' fire department connection on the front wall.
+  // roof's split condensers on pads (US); the exhaust of each hood the roof's fan does not serve, on the
+  // wall at the hood or a grease duct up through the roof over it; the sprinklers' fire department
+  // connection on the front wall.
   // What is drawn is kept per building (V3.servicesDrawn) for the tests.
   const SVC_DRAWN = new Map();
   V3.servicesDrawn = (id) => SVC_DRAWN.get(id) || null;
@@ -9865,7 +9867,7 @@
     }
     return true;
   }
-  function svcWalls(geo, b, r, fp, z0, fh, top, zG, wins, from, flatRoof, peakZ) {
+  function svcWalls(geo, b, r, fp, z0, fh, top, zG, wins, from, flatRoof, peakZ, body) {
     const sv = svcOf(b);
     if (!sv) return;
     const plan = sv.plan, rec = svcRec(b), fd = r.frontDir || [0, 0];
@@ -9898,6 +9900,58 @@
     const near = (pt) => { let best = null; frames.forEach(({ fr }, i) => { const dx = pt[0] - fr.p[0], dy = pt[1] - fr.p[1], u = dx * fr.tx + dy * fr.ty, d = Math.abs(dx * fr.nx + dy * fr.ny); if (u > -0.2 && u < fr.len + 0.2 && (!best || d < best.d)) best = { i, u: Math.max(0, Math.min(fr.len, u)), d }; }); return best; };
     // (a spot on wall i as near u as is free)
     const slide = (i, u, hu, a, bz, out) => { for (let k = 0; k < 40; k++) { const v = u + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.25; if (free(i, v, hu, a, bz, out)) { used[i].push([v - hu - 0.1, v + hu + 0.1]); return v; } } return null; };
+    // each hood the roof's fan does not serve (a pitched roof, Japan's, a flat roof with no room over
+    // it): its exhaust fan out through the wall it stands against (not the front), at the hood (0.2 m
+    // along the wall at most: the wall's first claim, before the meter and the condensers)
+    // (else, the hood away from the walls or the wall taken at it: its grease duct straight up through
+    // the roof over the hood, a slim galvanized duct with its outlet 1.0 m over the roof's surface
+    // there (a grease duct's 40 in, IMC 506.3.13.1; no chimney's 2 ft over the ridge), an upblast fan
+    // on it (US) or a rain cap (Japan))
+    // (the roof's surface over p: a setback's terrace where the floors over it step back; a flat roof's
+    // deck; a pitched one falling from the ridge at its slope, a hip's ends the same, the eaves' height
+    // at the walls; the peak where the roof has no ridge)
+    const roofAt = (p) => {
+      const over = (body || []).filter((q) => G.pointInPoly(q.poly, p[0], p[1])), hp = over[over.length - 1];
+      if (hp && body.length > 1 && hp !== body[body.length - 1]) return hp.b + 0.05;
+      if (rec.roof) return rec.roof.z;
+      if (peakZ == null || peakZ <= top) return top;
+      const rg = r.ridge;
+      if (!rg) return peakZ;
+      const [e0, e1] = rg, L = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
+      if (L < 0.05) return peakZ;
+      const ux = (e1[0] - e0[0]) / L, uy = (e1[1] - e0[1]) / L, perp = (q) => Math.abs((q[0] - e0[0]) * uy - (q[1] - e0[1]) * ux);
+      const hs = Math.max(...fp.map(perp)), al = (p[0] - e0[0]) * ux + (p[1] - e0[1]) * uy;
+      if (hs < 0.5) return peakZ;
+      return Math.max(top, peakZ - ((peakZ - top) * Math.max(perp(p), -al, al - L)) / hs);
+    };
+    for (const [hi, hd] of plan.hoods.entries()) {
+      if (rec.fans.some((f) => f[3] === hi)) continue;
+      const p = sv.at(hd.x, hd.y), h = near(p);
+      const zf = Math.min(top - 0.5, z0 + Math.min(fh, 3.6) - 0.4);
+      let u = null;
+      if (h && h.d <= 1.0 && !frames[h.i].front) for (const v of [0, -0.1, 0.1, -0.2, 0.2]) if (free(h.i, h.u + v, 0.4, zf - 0.4, zf + 0.4, 0.4)) { u = h.u + v; used[h.i].push([u - 0.5, u + 0.5]); break; }
+      if (u == null) {
+        const zs = roofAt(p), zt = zs + 1.0, galv = col(0xb4b8ba), dark = col(0x3a3c3e);
+        cyl(geo, p[0], p[1], Math.min(top, zs - 0.1), zt, 0.11, 10, galv, galv); // (the duct)
+        if (zs > top + 0.05) cyl(geo, p[0], p[1], zs - 0.04, zs + 0.06, 0.17, 10, dark, dark); // (its flashing collar on the slope)
+        if (plan.region === 'us') {
+          // (an upblast fan: its base, the motor's windband, the louvered top)
+          cyl(geo, p[0], p[1], zt, zt + 0.05, 0.3, 12, galv, galv);
+          cyl(geo, p[0], p[1], zt + 0.05, zt + 0.3, 0.22, 12, galv, null);
+          cyl(geo, p[0], p[1], zt + 0.3, zt + 0.34, 0.27, 12, galv, dark);
+        } else {
+          // (a rain cap on four short legs)
+          cyl(geo, p[0], p[1], zt + 0.1, zt + 0.13, 0.22, 12, col(0x6a6e72), col(0x6a6e72));
+          for (const [dx, dy] of [[0.08, 0], [-0.08, 0], [0, 0.08], [0, -0.08]]) cyl(geo, p[0] + dx, p[1] + dy, zt, zt + 0.11, 0.012, 4, galv, galv);
+        }
+        rec.stacks.push([+p[0].toFixed(3), +p[1].toFixed(3), hi, +zt.toFixed(3)]);
+        continue;
+      }
+      const fr = frames[h.i].fr, c = fr.at(u, 0.2), box = frameBox(foldGeo(geo, c[0], c[1]), fr);
+      box(u, 0.2, zf, 0.4, 0.4, 0.2, col(0xb4b8ba));
+      box(u, 0.41, zf, 0.3, 0.3, 0.01, col(0x3a3c3e));
+      rec.wallFans.push([+c[0].toFixed(3), +c[1].toFixed(3), hi]);
+    }
     // the electrical service: the meter and its fused disconnect on the wall nearest the plan's
     // service, the conduit up from them to the roof
     const s0 = near(sv.at(plan.service.x, plan.service.y));
@@ -9988,27 +10042,6 @@
       cyl(geo, p[0], p[1], top, zt, 0.07, 8, steel, steel);
       cyl(geo, p[0], p[1], zt, zt + 0.12, 0.13, 8, col(0x5a5c5e), col(0x5a5c5e));
       rec.flue.push([+p[0].toFixed(3), +p[1].toFixed(3)]);
-    }
-    // each hood the roof's fan does not serve (a pitched roof, Japan's, a flat roof with no room over
-    // it): its exhaust out through the wall it stands against (not the front)
-    // (else, away from the walls, its stack up through the roof past the ridge, a rain cap on it:
-    // a chimney's 0.6 m over the roof within 3 m; a flat roof's 1 m over it)
-    for (const [hi, hd] of plan.hoods.entries()) {
-      if (rec.fans.some((f) => f[3] === hi)) continue;
-      const p = sv.at(hd.x, hd.y), h = near(p);
-      const zf = Math.min(top - 0.5, z0 + Math.min(fh, 3.6) - 0.4), u = h && h.d <= 1.0 && !frames[h.i].front ? slide(h.i, h.u, 0.4, zf - 0.4, zf + 0.4, 0.4) : null;
-      if (u == null) {
-        const zt = rec.roof ? rec.roof.z + 1.0 : Math.max(top, peakZ != null ? peakZ : top) + 0.6, steel = col(0x9a9ea2);
-        cyl(geo, p[0], p[1], top, zt, 0.16, 10, steel, steel);
-        cyl(geo, p[0], p[1], zt + 0.12, zt + 0.16, 0.3, 12, col(0x6a6e72), col(0x6a6e72)); // (its rain cap)
-        for (const [dx, dy] of [[0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]]) cyl(geo, p[0] + dx, p[1] + dy, zt, zt + 0.13, 0.015, 4, steel, steel);
-        rec.stacks.push([+p[0].toFixed(3), +p[1].toFixed(3)]);
-        continue;
-      }
-      const fr = frames[h.i].fr, c = fr.at(u, 0.2), box = frameBox(foldGeo(geo, c[0], c[1]), fr);
-      box(u, 0.2, zf, 0.4, 0.4, 0.2, col(0xb4b8ba));
-      box(u, 0.41, zf, 0.3, 0.3, 0.01, col(0x3a3c3e));
-      rec.wallFans.push([+c[0].toFixed(3), +c[1].toFixed(3)]);
     }
     // the sprinklers' fire department connection: a two-inlet brass Siamese on the front wall beside
     // the door, 0.9 m up

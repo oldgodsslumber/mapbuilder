@@ -8,9 +8,10 @@
 // - sprinklers (US, sprinklered) within reach of the whole floor, a detector in each working room, an
 //   emergency light at each exit;
 // - nothing overlapping (I.problems), every ceiling piece flush with the ceiling;
-// - the hoods and the walk-in where the plan says (the agreement reported).
+// - the hoods (each within 0.3 m, an izakaya's too) and the walk-in where the plan says.
 // Maps (a US and a Japanese street of shops): each walk-in building's outside matches its plan and
-// its room: an exhaust fan within 0.3 m over each hood, as many rooftop units as planned, a condenser
+// its room: an exhaust fan within 0.3 m over each hood (a wall vent within 0.3 m along its wall of
+// the hood, a duct up through the roof within 0.3 m of it), as many rooftop units as planned, a condenser
 // for each cassette and split; the roof's units inside the parapet, the wall's on the wall. Shots:
 // gfx-svc-*.
 //   node building-services.mjs
@@ -70,9 +71,8 @@ const rooms = await W(() => {
     const em = svc.filter((p) => p.spec.kind === 'emergency').length, exits = plan.doors.filter((d) => d.kind === 'front' || d.kind === 'back').length;
     // the plan's hoods and walk-in where the room has them
     const hoods = P.filter((p) => p.role === 'hood').map(c0);
-    // (an izakaya's over its grill on the cook's side wall: the plan has the wall, its place along it a
-    // guess within 2 m; the exhaust's vent on that wall outside)
-    const near = (h, q) => (h.side ? Math.abs(q[0] - h.x) < 0.3 && Math.abs(q[1] - h.y) <= 2.0 : Math.hypot(q[0] - h.x, q[1] - h.y) < 0.3);
+    // (each exactly: an izakaya's too, its grill table under the plan's hood, K.izakayaLine)
+    const near = (h, q) => Math.hypot(q[0] - h.x, q[1] - h.y) < 0.3;
     const hoodMatch = sv.hoods.map((h) => hoods.some((q) => near(h, q)));
     const extraHoods = hoods.filter((q) => !sv.hoods.some((h) => near(h, q))).length;
     // (a konbini's walk-in may be the cooler box behind its glass doors: its condensing unit the same)
@@ -114,7 +114,7 @@ const sweep = await W(() => {
     try { plan = I.plan(c); } catch (e) { out.push({ c, err: String(e) }); continue; }
     const sv = plan.room.services, P = plan.pieces;
     const hs = P.filter((p) => p.role === 'hood').map(c0);
-    const near = (h, q) => (h.side ? Math.abs(q[0] - h.x) < 0.3 && Math.abs(q[1] - h.y) <= 2.0 : Math.hypot(q[0] - h.x, q[1] - h.y) < 0.3);
+    const near = (h, q) => Math.hypot(q[0] - h.x, q[1] - h.y) < 0.3;
     const rets = P.filter((p) => p.family === 'services' && p.spec.kind === 'return').map(c0), rtus = sv.units.filter((u) => u.kind === 'rtu');
     const units = P.filter((p) => (p.family === 'services' && p.spec.kind === 'cassette') || (p.family === 'wallkit' && p.spec.kind === 'ac')).length;
     out.push({
@@ -170,6 +170,10 @@ for (const region of ['us', 'jp']) {
         roomWalk = plan.pieces.some((p) => p.role === 'walk-in' || p.role === 'walk-in front');
       }
       const planHoods = sv.plan.hoods.map((h) => sv.at(h.x, h.y));
+      // (the exhausts not on the roof's fans: a wall vent's offset along its wall, a duct's from the hood)
+      const tan = (q) => { let m = 1e9, t = null; for (let i = 0; i < fp.length; i++) { const a = fp[i], c = fp[(i + 1) % fp.length], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy), s = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (l * l))), d = Math.hypot(a[0] + dx * s - q[0], a[1] + dy * s - q[1]); if (d < m) { m = d; t = [dx / l, dy / l]; } } return t; };
+      const vents = [...drawn.wallFans.map((v) => ({ p: v, hi: v[2], t: tan(v) })), ...(drawn.stacks || []).map((v) => ({ p: v, hi: v[2], t: null }))];
+      const vOff = (v, h) => (v.t ? Math.abs((v.p[0] - h[0]) * v.t[0] + (v.p[1] - h[1]) * v.t[1]) + (Math.abs((v.p[0] - h[0]) * v.t[1] - (v.p[1] - h[1]) * v.t[0]) > 1.4 ? 9 : 0) : Math.hypot(v.p[0] - h[0], v.p[1] - h[1]));
       const flat = !!drawn.roof;
       out.push({
         id: b.id, type: b.buildingType, recipe: sv.room.recipe, venue: sv.room.venue, region: sv.plan.region, flat, fd: b.resolved.frontDir, c: fp.reduce((a, p) => [a[0] + p[0] / fp.length, a[1] + p[1] / fp.length], [0, 0]),
@@ -179,7 +183,9 @@ for (const region of ['us', 'jp']) {
         roofOut: [...drawn.rtus, ...drawn.fans, ...drawn.mau, ...(sv.plan.region === 'us' && drawn.rtus.length ? drawn.cu : []), ...drawn.flue, ...drawn.condensers.filter((p) => p[3] < 0)].filter((p) => !inPoly(p) || edge(p) < 0.45).length,
         wallOff: [...drawn.condensers.filter((p) => p[3] >= 0).map((p) => edge(p) - 0.3), ...(drawn.meter ? [edge(drawn.meter) - 0.06] : []), ...(drawn.fdc ? [edge(drawn.fdc) - 0.04] : [])].map((v) => +v.toFixed(3)),
         meter: !!drawn.meter, fdc: !!drawn.fdc, spr: sv.plan.sprinklered,
-        hoodPlan: planHoods.length, roomHoodN: roomHoods ? roomHoods.length : null, roomHoodOff: roomHoods ? planHoods.map((h, i) => Math.min(99, ...roomHoods.map((q) => Math.hypot(q[0] - h[0], q[1] - h[1]))) - (sv.plan.hoods[i].side ? 1.7 : 0)) : null,
+        hoodPlan: planHoods.length, roomHoodN: roomHoods ? roomHoods.length : null, roomHoodOff: roomHoods ? planHoods.map((h, i) => Math.min(99, ...roomHoods.map((q) => Math.hypot(q[0] - h[0], q[1] - h[1]))) ) : null,
+        ventOff: planHoods.map((h, i) => { const v = vents.find((q) => q.hi === i); return v ? +vOff(v, h).toFixed(3) : null; }).filter((d) => d != null),
+        roomVentOff: roomHoods && vents.length ? roomHoods.map((h) => +Math.min(99, ...vents.map((v) => vOff(v, h))).toFixed(3)).filter((d, i) => !drawn.fans.some((f) => Math.hypot(f[0] - roomHoods[i][0], f[1] - roomHoods[i][1]) < 0.3)) : [],
         exhausts: drawn.fans.length + drawn.wallFans.length + (drawn.stacks || []).length, walkPlan: !!sv.plan.walkin, roomWalk, cu: drawn.cu.length,
         gas: !!(sv.plan.heater && sv.plan.heater.fuel === 'gas'), flues: drawn.flue.length + (drawn.heater ? 1 : 0),
       });
@@ -203,6 +209,9 @@ for (const region of ['us', 'jp']) {
   }
   // (inside and out exactly: the room's hoods and walk-in the plan's, their gear outside)
   check(`${region}: the room's hoods exactly the plan's`, res.every((q) => q.roomHoodN == null || (q.roomHoodN === q.hoodPlan && q.roomHoodOff.every((d) => d <= 0.3))), res.filter((q) => q.roomHoodN != null && !(q.roomHoodN === q.hoodPlan && q.roomHoodOff.every((d) => d <= 0.3))).map((q) => [q.type, q.recipe, q.venue, q.hoodPlan, q.roomHoodN]));
+  // (a wall vent within 0.3 m along its wall of the hood inside, a duct up through the roof within 0.3 m of it)
+  const vo = res.flatMap((q) => q.ventOff);
+  check(`${region}: each wall vent or duct at its hood, the plan's and the room's (${vo.length} vents)`, res.every((q) => q.ventOff.every((d) => d <= 0.3) && q.roomVentOff.every((d) => d <= 0.3)) && (region === 'us' || vo.length > 0), res.filter((q) => !(q.ventOff.every((d) => d <= 0.3) && q.roomVentOff.every((d) => d <= 0.3))).map((q) => [q.type, q.recipe, q.venue, q.ventOff, q.roomVentOff]));
   check(`${region}: an exhaust outside for each of the plan's hoods`, res.every((q) => q.exhausts === q.hoodPlan), res.filter((q) => q.exhausts !== q.hoodPlan).map((q) => [q.type, q.recipe, q.venue, q.hoodPlan, q.exhausts]));
   check(`${region}: the room's walk-in exactly the plan's`, res.every((q) => q.roomWalk == null || q.roomWalk === q.walkPlan), res.filter((q) => q.roomWalk != null && q.roomWalk !== q.walkPlan).map((q) => [q.type, q.recipe, q.walkPlan, q.roomWalk]));
   check(`${region}: a condensing unit outside exactly for the plan's walk-in`, res.every((q) => q.cu === (q.walkPlan ? 1 : 0)), res.filter((q) => q.cu !== (q.walkPlan ? 1 : 0)).map((q) => [q.type, q.recipe, q.walkPlan, q.cu]));
