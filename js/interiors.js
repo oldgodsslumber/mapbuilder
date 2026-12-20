@@ -2108,11 +2108,45 @@
       // (a shokudo with its kitchen behind: its counter before the partition, the staff's aisle behind
       // it to the kitchen's door and its pass, no line in the dining room)
       if (back === 'counter' && room.hasBack) list.length = 0;
+      const roleOf = (sp) => (sp.kind === 'deck-oven' ? 'deck oven' : sp.kind === 'smoker' ? 'smoker' : 'cook line');
+      // (the building's services plan, K.servicesPlan: the hot piece under the hood where the roof's
+      // exhaust fan stands over it, the rest of the line from the end round it)
+      const ph = room.services && (room.services.hoods || []).find((q) => q.line && Math.abs(q.y - D) < 0.8 && q.x > lo + 0.45 && q.x < hi - 0.45);
+      const hotK = (sp) => sp && (sp.kind === 'range' || sp.kind === 'wok' || (vid !== 'shokudo' && (sp.kind === 'fryer' || sp.kind === 'noodle-boiler')));
+      const hi0 = ph ? list.findIndex((sp) => hotK(sp)) : -1, hiM = ph && hi0 < 0 && vid === 'mexican' ? list.findIndex((sp) => sp && sp.kind === 'worktable') : hi0;
+      if (ph && hiM >= 0) {
+        // (a gap too small for anything at the line's end closed up: the hot piece to the end, while
+        // still under the hood's fan)
+        const sp0 = list[hiM], f0 = L.fp(sp0), w0 = f0.mx[0] - f0.mn[0];
+        let a0 = Math.max(lo, Math.min(hi - w0, ph.x - w0 / 2));
+        if (a0 - lo < 0.75 && Math.abs(lo - a0) <= 0.26) a0 = lo;
+        else if (hi - w0 - a0 < 0.75 && Math.abs(hi - w0 - a0) <= 0.26) a0 = hi - w0;
+        const taken = [[a0 - 0.03, a0 + w0 + 0.03]];
+        line.push(putAt(sp0, a0 + w0 / 2, D - 0.02 - (f0.mx[1] - f0.mn[1]) / 2, 0, 0, { role: roleOf(sp0) }));
+        for (let sp of list) {
+          if (!sp || sp === sp0) continue;
+          let f = L.fp(sp), w = f.mx[0] - f.mn[0];
+          let t = lo, moved = true;
+          while (moved) { moved = false; for (const [p0, p1] of taken) if (t < p1 && t + w > p0) { t = p1; moved = true; } }
+          // (the worktable cut to the wall left past the hot piece, a 0.9 m one at the least: the
+          // menu board over it, clear of the hood)
+          if (t + w > hi && sp.kind === 'worktable') {
+            let t2 = lo, mv = true;
+            while (mv) { mv = false; for (const [p0, p1] of taken) if (t2 < p1 && t2 + 0.9 > p0) { t2 = p1; mv = true; } }
+            const end = Math.min(hi, ...taken.map((q) => q[0]).filter((x) => x >= t2 + 0.9));
+            if (end - t2 >= 0.9) { sp = wt(Math.floor((end - t2) * 20) / 20); f = L.fp(sp); w = f.mx[0] - f.mn[0]; t = t2; }
+          }
+          if (t + w > hi) continue;
+          line.push(putAt(sp, t + w / 2, D - 0.02 - (f.mx[1] - f.mn[1]) / 2, 0, 0, { role: roleOf(sp) }));
+          taken.push([t - 0.03, t + w + 0.03]);
+        }
+        list.length = 0;
+      }
       for (const sp of list) {
         if (!sp) continue;
         const f = L.fp(sp), w = f.mx[0] - f.mn[0];
         if (u + w > hi) continue;
-        line.push(putAt(sp, u + w / 2, D - 0.02 - (f.mx[1] - f.mn[1]) / 2, 0, 0, { role: sp.kind === 'deck-oven' ? 'deck oven' : sp.kind === 'smoker' ? 'smoker' : 'cook line' }));
+        line.push(putAt(sp, u + w / 2, D - 0.02 - (f.mx[1] - f.mn[1]) / 2, 0, 0, { role: roleOf(sp) }));
         u += w + 0.03;
       }
       if (!line.length && !(back === 'counter' && room.hasBack)) return false;
@@ -2133,8 +2167,12 @@
       // the hood over the range, the trompo's griddle, the fryers, the noodle boiler
       const hot = line.find((p) => p.spec.kind === 'range' || p.spec.kind === 'wok') || (vid === 'mexican' ? wts[0] : null) || line.find((p) => vid !== 'shokudo' && (p.spec.kind === 'fryer' || p.spec.kind === 'noodle-boiler'));
       if (hot && H >= 2.75) {
-        const hood = L.roll('equipment', 'diner', { kind: ['hood'] }, { w: Math.max(1.2, Math.min(1.8, hot.rect[2] - hot.rect[0] + 0.3)), d: 0.9 }), hf = L.fp(hood);
-        const hx = Math.max(lo + (hf.mx[0] - hf.mn[0]) / 2, Math.min(hi - (hf.mx[0] - hf.mn[0]) / 2, (hot.rect[0] + hot.rect[2]) / 2));
+        // (between the line's tall neighbors, a reach-in beside it: the hood narrowed to the gap)
+        const tall = line.filter((q) => q !== hot && q.z1 > 1.9), gl = Math.max(lo, ...tall.filter((q) => q.rect[2] <= hot.rect[0] + 0.05).map((q) => q.rect[2] + 0.01)), gr = Math.min(hi, ...tall.filter((q) => q.rect[0] >= hot.rect[2] - 0.05).map((q) => q.rect[0] - 0.01));
+        // (its 0.15 m overhang each side where the line goes on, none past the line's end)
+        const ha = Math.max(gl, hot.rect[0] - 0.15), hb = Math.min(gr, hot.rect[2] + 0.15);
+        const hood = L.roll('equipment', 'diner', { kind: ['hood'] }, { w: Math.max(Math.min(1.2, gr - gl), Math.min(1.8, hb - ha, gr - gl)), d: 0.9 }), hf = L.fp(hood);
+        const hx = Math.max(gl + (hf.mx[0] - hf.mn[0]) / 2, Math.min(gr - (hf.mx[0] - hf.mn[0]) / 2, (ha + hb) / 2));
         const p = L.put(hood, hx, D - hf.mx[1], 0, 0, { role: 'hood' });
         if (L.pieces.some((q) => q !== p && !q.on && q.zone === p.zone && q.z1 > p.z0 - 0.05 && rectHit(q.rect, p.rect))) L.pieces.pop();
       }
@@ -3009,25 +3047,10 @@
   const isJP = (r) => r.region === 'jp' || r.recipe === 'izakaya' || (!r.region && r.recipe === 'konbini');
   const restSize = (r) => (isJP(r) ? JP_WC : { w: REST_W, d: REST_D, door: 0.85, jp: false });
   const restEnd = (y0, D, d = REST_D) => (D - y0 - d - WALL_T >= 0.4 ? +(y0 + d).toFixed(3) : D);
-  const BACK_MIN = { diner: 7, cafe: 5, konbini: 6, bank: 6, bar: 6, cleaners: 5, izakaya: 6.5, restaurant: 5.5 }, WALL_T = 0.12;
+  const WALL_T = K.WALL_T;
   I.WALL_T = WALL_T;
-  const BACK_SHARE = { bar: 0.2, cafe: 0.25, diner: 0.33, izakaya: 0.15, restaurant: 0.36 };
-  const backZone = (r) => {
-    const min = BACK_MIN[r.recipe];
-    if (!min || r.back === false || r.W < 5.5) return null;
-    // (its depth by the trade's back-of-house share, INTERIORS_GUIDE.md 1.1: a bar's back is small, a
-    // diner's kitchen big; a US hall layout needs 3.5 m: the hall, its wall, a restroom 2.3 deep)
-    // (a bar with a kitchen: 25-30%)
-    // (a counter-service restaurant's line stands in the dining room, its ovens in sight: less behind)
-    const line = r.recipe === 'restaurant' && ['pizzeria', 'mexican', 'shokudo', 'bbq', 'platelunch', 'fastfood', 'soba', 'gyudon', 'takeout'].includes(r.venue);
-    // (a takeout shop: mostly kitchen, prep and stores; the customers' lobby before the counter, the
-    // line in sight behind it, the front room 4.4-6 m deep)
-    if (r.recipe === 'restaurant' && r.venue === 'takeout') { const Df = +Math.max(4.4, Math.min(6.0, 0.35 * r.D)).toFixed(3), Db = r.D - Df - WALL_T; return Db >= 2.6 ? { Df, y0: +(Df + WALL_T).toFixed(3), Db: +Db.toFixed(3) } : null; }
-    const share = r.recipe === 'bar' && r.food ? 0.28 : line ? 0.28 : BACK_SHARE[r.recipe] || 0.3, dmin = BACK_SHARE[r.recipe] && !isJP(r) ? (line ? 3.15 : 3.5) : 2.6;
-    // (a full-service restaurant's kitchen and stores 30-40%: its cap a deep room's third)
-    const Db = Math.max(dmin, Math.min(r.recipe === 'restaurant' ? 6.5 : 5.5, share * r.D)), Df = +(r.D - Db - WALL_T).toFixed(3);
-    return Df >= min ? { Df, y0: +(Df + WALL_T).toFixed(3), Db: +(r.D - Df - WALL_T).toFixed(3) } : null;
-  };
+  // (the back zone: js/interior-kinds.js K.backZone, the 2D side's services plan reads it too)
+  const backZone = K.backZone;
   // put spec against a wall of zone rect Z = [x0, y0, x1, y1] ('n' at y0, 's' at y1, 'w' at x0, 'e' at
   // x1), facing into the zone, s along the wall from its low end (x or y) to the piece's near side;
   // o.gap: from the wall to the piece's back (2 cm), o.z, and L.put's options
@@ -3093,13 +3116,17 @@
     // the side away from the door from the floor first (the guide: a bar's 1.8 x 1.8, a full-service
     // kitchen's 2.4 deep)
     const avoidS = c.avoidS.slice();
+    // (the building's services plan, K.servicesPlan: the hood where the roof's exhaust fan stands over
+    // it (its middle hoodS along the back wall), the walk-in only where its condensing unit is outside)
+    const sv = L.room.services, ph = sv && (sv.hoods || []).find((q) => !q.line && q.x > Z[0] + 0.75 && q.x < Z[2] - 0.75 && Math.abs(q.y - Z[3]) < 0.8);
+    const hoodS = ph ? ph.x - Z[0] : null, walkAvoid = hoodS != null ? [[hoodS - 0.8, hoodS + 0.8]] : [];
     let wk = null;
     const wd = dep >= 5.2 ? 2.4 : 1.8, ww = len >= 7 ? 2.4 : 1.8;
-    if (H >= 2.6 && len >= 5.2 && dep >= wd + 0.95 + 0.85 + 0.9 && len * dep >= 26) {
+    if (H >= 2.6 && len >= 5.2 && dep >= wd + 0.95 + 0.85 + 0.9 && len * dep >= 26 && !(sv && !sv.walkin)) {
       for (const side of doorWall === 'w' ? ['e', 'w'] : ['w', 'e']) {
         const s = side === 'w' ? 0 : len - ww;
         if (c.backDeep && c.backDeep[side] != null) continue;
-        if (avoidS.some(([u, v]) => s - WALL_T - 0.05 < v && s + ww + WALL_T + 0.05 > u)) continue;
+        if ([...avoidS, ...walkAvoid].some(([u, v]) => s - WALL_T - 0.05 < v && s + ww + WALL_T + 0.05 > u)) continue;
         const sp = L.roll('kitchen', st, { kind: ['walkin'] }, { w: ww, h: Math.min(2.4, H - 0.1) }), f = L.fp(sp);
         const p = onWall(L, Z, 's', s, sp, { role: 'walk-in', gap: wd - (f.mx[1] - f.mn[1]) });
         const yF = p.rect[1];
@@ -3217,15 +3244,75 @@
     // (its third piece: a worktable; a small kitchen's refrigerated prep table, worktop and cold store; the three-compartment
     // sink when no wall by the door took the dish pit)
     const third = !pit ? L.roll('kitchen', st, { kind: ['sink3'] }, { w: 1.5 }) : len * dep < 22 ? L.roll('kitchen', st, { kind: ['prepfridge'] }, { w: 1.2 }) : L.roll('kitchen', st, { kind: ['worktable'], splash: ['splash'] }, { w: len >= 5 ? 1.2 : 0.9, d: 0.76 });
-    const line = runAlong(L, Z, 's', 0.05, len - 0.05, [range, L.roll('equipment', st, { kind: ['fryer'] }), third], avoidS, { space: 0.02 });
+    const fryer = L.roll('equipment', st, { kind: ['fryer'] });
+    let line = null;
+    // (the range under the plan's hood first, the rest of the line round it)
+    if (hoodS != null) {
+      // (nudged up to 0.25 m to clear the doors' ways: the fan outside stays over the hood)
+      const rw = widthOf(L, range), s0 = [0, -0.1, 0.1, -0.2, 0.2, -0.25, 0.25].map((d) => Math.max(0.05, Math.min(len - 0.05 - rw, hoodS - rw / 2 + d))).find((t) => Math.abs(t + rw / 2 - hoodS) <= 0.26 && !avoidS.some(([u, v]) => t < v && t + rw > u));
+      // (then packed toward its end of the wall, as far as the hood's 0.26 m allows: the line runs on
+      // from it toward the middle with the most wall left)
+      // (whichever way leaves the longer stretch of wall past the range and its fryer: a small
+      // kitchen's drying rack goes there)
+      let sA = s0;
+      if (sA != null) {
+        const ok = (t) => t >= 0.05 && t + rw <= len - 0.05 && Math.abs(t + rw / 2 - hoodS) <= 0.26 && !avoidS.some(([u, v]) => t < v && t + rw > u);
+        // (the longest stretch of the wall free of the doors' ways and the pieces)
+        const free = (used) => {
+          const cuts = [...avoidS, ...used].sort((p, q) => p[0] - q[0]);
+          let at = 0.05, m = 0;
+          for (const [u, v] of cuts) { m = Math.max(m, u - at); at = Math.max(at, v); }
+          return Math.max(m, len - 0.05 - at);
+        };
+        const fw = widthOf(L, fryer), left = (t) => {
+          const c = t + rw / 2, d0 = c < len / 2 ? 1 : -1;
+          for (const d of [d0, -d0]) {
+            const f0 = d > 0 ? t + rw + 0.02 : t - 0.02 - fw;
+            if (f0 < 0.05 || f0 + fw > len - 0.05 || avoidS.some(([u, v]) => f0 < v && f0 + fw > u)) continue;
+            return free([[t, t + rw], [f0, f0 + fw]]);
+          }
+          return free([[t, t + rw]]);
+        };
+        let best = null;
+        for (const out of [-1, 1]) {
+          let t = s0;
+          while (ok(t + out * 0.02)) t += out * 0.02;
+          if (best == null || left(t) > left(best) + 0.01) best = t;
+        }
+        sA = best;
+      }
+      if (sA != null) {
+        const s0 = sA, p0 = onWall(L, Z, 's', s0, range);
+        p0.s = s0;
+        // (the fryer beside the range under the hood, toward the room's middle first, else the other
+        // side; the third piece past it, a worktable (its overshelf) clear of the hood)
+        const hw0 = Math.max(1.2, rw + 0.3) / 2 + 0.08, c0 = s0 + rw / 2, taken = [[s0 - 0.02, s0 + rw + 0.02]];
+        const dir0 = c0 < len / 2 ? 1 : -1;
+        const besideOf = (sp, clearHood) => {
+          const w = widthOf(L, sp), lo0 = Math.min(...taken.map((q) => q[0])), hi0 = Math.max(...taken.map((q) => q[1]));
+          for (const dir of [dir0, -dir0]) {
+            const s1 = dir > 0 ? Math.max(hi0, clearHood ? c0 + hw0 : 0) : Math.min(lo0, clearHood ? c0 - hw0 : len) - w;
+            if (s1 < 0.05 || s1 + w > len - 0.05 || avoidS.some(([u, v]) => s1 < v && s1 + w > u)) continue;
+            const p = onWall(L, Z, 's', s1, sp);
+            p.s = s1; taken.push([s1 - 0.02, s1 + w + 0.02]);
+            return [p];
+          }
+          return runAlong(L, Z, 's', 0.05, len - 0.05, [sp], [...avoidS, ...taken, ...(clearHood ? [[c0 - hw0, c0 + hw0]] : [])], { space: 0.02 });
+        };
+        const fr = besideOf(fryer, false), th = besideOf(third, third.kind === 'worktable');
+        line = [p0, ...fr, ...th];
+      }
+    }
+    if (!line) line = runAlong(L, Z, 's', 0.05, len - 0.05, [range, fryer, third], avoidS, { space: 0.02 });
     lineDeep = Math.max(lineDepth(line, 0.9), 0.9);
     if (!pit && line.some((p) => p.spec.kind === 'sink3')) { pit = line.filter((p) => p.spec.kind === 'sink3'); pitRun = ['s', 0, 1, 0]; sinkInPit = true; dryingRack = true; }
     const rp = line.find((p) => p.spec.kind === 'range');
+    let hoodP = null;
     if (rp && H >= 2.75) {
       // (the hood over the range, within the stretch of wall the range stands in)
       const hood = L.roll('equipment', st, { kind: ['hood'] }, { w: Math.max(1.2, widthOf(L, rp.spec) + 0.3), d: 0.9 }), hw = widthOf(L, hood), rw = widthOf(L, rp.spec);
       const lo = Math.max(0, ...avoidS.filter(([, v]) => v <= rp.s + 0.01).map(([, v]) => v)), hi = Math.min(len, ...avoidS.filter(([u]) => u >= rp.s + rw - 0.01).map(([u]) => u));
-      if (hi - lo >= hw) onWall(L, Z, 's', Math.max(lo, Math.min(hi - hw, rp.s + rw / 2 - hw / 2)), hood, { role: 'hood', gap: 0 });
+      if (hi - lo >= hw) hoodP = onWall(L, Z, 's', Math.max(lo, Math.min(hi - hw, rp.s + rw / 2 - hw / 2)), hood, { role: 'hood', gap: 0 });
     }
     // ---- the walls left: segments to pack the stores into ----------------------------------------
     const lineEnd = line.length ? Math.max(...line.map((p) => p.s + widthOf(L, p.spec))) : 0.05;
@@ -3248,7 +3335,13 @@
       const a = sideUsed('w') ? 0.95 : 0.05, b = len - (sideUsed('e') ? 0.95 : 0.05);
       if (b - a >= 0.3) segs.push({ wall: 'n', s0: a, s1: b, cur: a, avoid: c.avoidN.concat(nUsed) });
     }
-    if (len - 0.05 - lineEnd >= 0.3) segs.push({ wall: 's', s0: lineEnd + 0.02, s1: len - 0.05, cur: lineEnd + 0.02, avoid: avoidS });
+    // (the line set under the plan's hood: the back wall either side of it and its hood)
+    if (hoodS != null) {
+      const used = line.map((p) => [p.s - 0.02, p.s + widthOf(L, p.spec) + 0.02]);
+      // (nothing tall under the hood)
+      if (hoodP) used.push([hoodP.rect[0] - Z[0] - 0.02, hoodP.rect[2] - Z[0] + 0.02]);
+      segs.push({ wall: 's', s0: 0.05, s1: len - 0.05, cur: 0.05, avoid: avoidS.concat(used) });
+    } else if (len - 0.05 - lineEnd >= 0.3) segs.push({ wall: 's', s0: lineEnd + 0.02, s1: len - 0.05, cur: lineEnd + 0.02, avoid: avoidS });
     // put spec on the first segment of the walls asked (in that order) where it fits
     const placed = [];
     const pack = (spec, prefs, role) => {
@@ -3385,7 +3478,8 @@
         }
       }
     }
-    if (!wf && c.coolers && dep >= 3.4 && len >= 5.2) {
+    // (the services plan's walk-in, K.servicesPlan: none where it has no condensing unit outside)
+    if (!wf && c.coolers && dep >= 3.4 && len >= 5.2 && !(L.room.services && !L.room.services.walkin)) {
       const dLo = c.innerX - 0.45 - 0.15, dHi = c.innerX + 0.45 + 0.15;
       let lo = Math.max(c.coolers[0], Z[0]), hi = Math.min(c.coolers[1], Z[2]);
       // (clear of the inner door: the walk-in on the door's longer side)
@@ -3721,7 +3815,13 @@
     const hatch = () => L.roll('stair', bar ? 'pub' : 'shop', { kind: ['hatch'], state: [R() < 0.55 ? 'open' : 'closed'] });
     const flights = (R() < 0.4 ? ['walls', 'rail'] : ['rail', 'walls']).map(stair);
     const tries = bar ? (R() < 0.3 ? [...flights, hatch] : [hatch, ...flights]) : r.recipe === 'diner' || kind === 'kitchen' ? [...flights, hatch] : flights;
-    const free = (a, b) => a >= -1e-6 && b <= len + 1e-6 && !c.avoidS.some(([u, v]) => a < v && b > u);
+    // (a kitchen's walk-in first: the corner the services plan has it in kept, its condensing unit
+    // outside)
+    const wkP = kind === 'kitchen' && L.room && L.room.services && L.room.services.walkin;
+    // (and the range under the plan's hood, its exhaust fan outside over it)
+    const hdP = kind === 'kitchen' && L.room && L.room.services && (L.room.services.hoods || []).find((q) => !q.line && q.x > Z[0] && q.x < Z[2] && Math.abs(q.y - Z[3]) < 0.8);
+    const kept = [...(wkP ? [[wkP.x - wkP.w / 2 - 0.35 - Z[0], wkP.x + wkP.w / 2 + 0.35 - Z[0]]] : []), ...(hdP ? [[hdP.x - 1.3 - Z[0], hdP.x + 1.3 - Z[0]]] : [])];
+    const free = (a, b) => a >= -1e-6 && b <= len + 1e-6 && !c.avoidS.some(([u, v]) => a < v && b > u) && !kept.some(([u, v]) => a < v && b > u);
     const at0 = (fp, a) => rectOf(fp.mn, fp.mx, 0, 0, a);
     // (the side away from the room's door first)
     const doorLow = c.innerX - Z[0] < len / 2;
@@ -4777,6 +4877,9 @@
     const runs = I.bareWalls(plan), bare = runs.reduce((n, w) => n + (w.len > 1.5 ? w.len - 1.5 : 0), 0);
     // (a room that lost what its trade is, a bar its bar or its back bar, a diner its counter, is out)
     if (keyLost) return -1500 - keyLost;
+    // (one without the services plan's line hood is out: the exhaust fan stands over it outside)
+    const lineH = ((r.services && r.services.hoods) || []).filter((h) => h.line);
+    if (lineH.some((h) => !L.pieces.some((p) => p.role === 'hood' && Math.hypot((p.rect[0] + p.rect[2]) / 2 - h.x, (p.rect[1] + p.rect[3]) / 2 - h.y) < 0.3))) return -1400;
     let score = seats - 0.6 * lost.length + (wc ? 8 : 0) - 0.15 * bare;
     // (a bar seated like a bar: a seat for every 3.2 sq m of its floor, 4.5 in a small one, less a
     // pool table's 25; and a stretch of wall left for the jukebox or a game)
@@ -4798,6 +4901,313 @@
   };
 
   // room: { recipe, seed, W, D, H, door: { x, w } } -> { room, pieces, doors, floor, wall, targets }
+  // ---- the building's services (INTERIORS_GUIDE.md 1.8) -------------------------------------------
+  // services(L, plan): what keeps a working room running, once its furniture is in, from its services
+  // plan (room.services, K.servicesPlan, the same one the outside draws): on the ceiling the supply
+  // diffusers round each rooftop unit's zone and a return grille under each unit (US; a 2x2 4-way, a
+  // linear slot in a dressy room, a round one in an old one, an exposed spiral duct with drops in a tall
+  // bar or cafe), Japan's ceiling cassettes (or its wall splits) one for each outdoor condenser, the
+  // restrooms' exhaust fans, the sprinklers on their grid (US, sprinklered: 4.2 m apart, 3.4 in a
+  // kitchen, NFPA 13), the smoke detectors (heat in a kitchen; 9 m, NFPA 72), the emergency lights (US
+  // twin-heads on the wall by each exit and down the room; Japan's round ones on the ceiling); on the
+  // walls the thermostat (Japan's controller), the pull station by each exit and the horn/strobes (US,
+  // with an alarm), an extinguisher by each exit (and the class K by the hood), the panel bank with its
+  // 0.9 m clear in front (NEC 110.26) near the electrical service, the water heater. Everything clear of
+  // the lights, hoods, signs and each other (their drawn boxes), ceiling pieces flush at H.
+  const SVC_RING = (() => { const out = [[0, 0]]; for (const d of [0.3, 0.6, 0.9, 1.2]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) out.push([a * d, b * d]); return out; })();
+  const SVC_SMALL = SVC_RING.slice(0, 17);
+  // (a cassette farther when it must: between a counter's pendants and the lights' rows; its condenser
+  // outside counted on it)
+  const SVC_WIDE = (() => { const out = SVC_RING.slice(); for (const d of [1.5, 1.8, 2.1, 2.4, 2.7]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [1, 0.5], [-1, 0.5], [1, -0.5], [-1, -0.5]]) out.push([a * d, b * d]); return out; })();
+  const services = (L, plan) => {
+    const r = plan.room, sv = r.services;
+    if (!sv) return null;
+    const H = r.H, W = r.W, jp = sv.region === 'jp', us = !jp, rooms = plan.rooms || [{ kind: 'front', rect: [0, 0, W, r.D] }];
+    const look = I.lookOfRoom(r), old = K.OLD_LOOKS.includes(look), vid = r.venue || null, R = F.rng((r.seed | 0) + 41);
+    const insets = I.insetRooms(plan), got = { units: 0, cassettes: 0, splits: 0, returns: 0, supplies: 0, hoods: 0, sprinklers: 0, detectors: 0, emergency: 0, panel: null, heater: null, missed: [] };
+    const zoneAt = (x, y) => { for (let i = rooms.length - 1; i >= 0; i--) { const z = rooms[i].rect; if (x > z[0] + 0.05 && x < z[2] - 0.05 && y > z[1] + 0.05 && y < z[3] - 0.05) return i; } return -1; };
+    // (what a piece runs into: its room's walls, the walls between rooms, another piece's box, a
+    // window's glass, a door's way through and swing; a ceiling piece also anything reaching within
+    // 0.45 m of the ceiling under it, a light, a hood, a walk-in's top, with m to spare)
+    const clash = (p, ceil, skip) => {
+      const Z = rooms[p.zone] && rooms[p.zone].rect, e = ceil ? 0.1 : -0.005;
+      if (!Z || p.rect[0] < Z[0] + e || p.rect[1] < Z[1] + e || p.rect[2] > Z[2] - e || p.rect[3] > Z[3] - e) return true;
+      if (p.zone === 0 && insets.some((z) => rectHit(p.rect, z.rect, ceil ? 0.1 : 0))) return true;
+      for (const w of plan.walls || []) if (rectHit(p.rect, [w.x0, w.y0, w.x1, w.y1], ceil ? 0.1 : 0) && p.z1 > (w.z0 || 0) - 0.02) return true;
+      for (const q of L.pieces) {
+        if (q === p || q.flat || (skip && skip(q))) continue;
+        if (ceil && q.z1 > H - 0.45 && rectHit(p.rect, q.rect, 0.12)) return true;
+        if (q.z1 > p.z0 - 0.04 && p.z1 > q.z0 - 0.04 && rectHit(p.rect, q.rect, 0.05)) return true;
+      }
+      if (ceil) return false;
+      for (const w of plan.windows || []) {
+        if (p.z1 <= w.sill || p.z0 >= w.head + 0.05) continue;
+        const [x0, y0, x1, y1] = p.rect, near = { front: y0 < 0.3, back: y1 > r.D - 0.3, left: x0 < 0.3, right: x1 > W - 0.3 }[w.wall];
+        const a = w.wall === 'front' || w.wall === 'back' ? x0 : y0, b = w.wall === 'front' || w.wall === 'back' ? x1 : y1;
+        if (near && Math.min(b, w.b) - Math.max(a, w.a) > -0.1) return true;
+      }
+      for (const d of plan.doors || []) {
+        if (!d.at || p.z0 > (d.top || 2.1) + 0.05) continue;
+        const along = d.wall === 'left' || d.wall === 'right' ? 'y' : 'x', hw = d.w / 2 + 0.12, deep = d.w + 0.15;
+        const box = along === 'x' ? [d.at[0] - hw, d.at[1] - deep, d.at[0] + hw, d.at[1] + deep] : [d.at[0] - deep, d.at[1] - hw, d.at[0] + deep, d.at[1] + hw];
+        if (rectHit(p.rect, box)) return true;
+      }
+      return false;
+    };
+    // a ceiling piece near (x, y), nudged round its spot (ring), flush under the ceiling; in zone zi
+    // when given
+    const ceil = (spec, x, y, role, ring = SVC_RING, zi = null, a = 0) => {
+      const f = L.fp(spec), z = H - f.mx[2];
+      for (const [dx, dy] of ring) {
+        const px = x + dx, py = y + dy, zz = zoneAt(px, py);
+        if (zz < 0 || (zi != null && zz !== zi) || rooms[zz].kind === 'chase') continue;
+        L.zone = zz;
+        const p = L.put(spec, px, py, a, z, { role });
+        if (!clash(p, true)) return p;
+        L.pieces.pop();
+      }
+      return null;
+    };
+    // a wall piece in zone zi nearest (x, y) within reach, its bottom at z (o.front: the floor kept
+    // clear before it, deep and wide; o.walls: the walls it may go on)
+    const onWallNear = (spec, zi, x, y, z, role, o = {}) => {
+      const Z = rooms[zi].rect, f = L.fp(spec), w = f.mx[0] - f.mn[0], cands = [];
+      const spans = { n: [Z[0], Z[2]], s: [Z[0], Z[2]], w: [Z[1], Z[3]], e: [Z[1], Z[3]] };
+      for (const wall of o.walls || ['n', 's', 'w', 'e']) {
+        const [a, b] = spans[wall];
+        for (let s = 0.05; s + w <= b - a - 0.05; s += 0.15) {
+          const c = a + s + w / 2, pt = wall === 'n' ? [c, Z[1]] : wall === 's' ? [c, Z[3]] : wall === 'w' ? [Z[0], c] : [Z[2], c], dd = Math.hypot(pt[0] - x, pt[1] - y);
+          if (dd <= (o.reach || 99)) cands.push([dd, wall, s]);
+        }
+      }
+      cands.sort((p, q) => p[0] - q[0]);
+      let kept = 0;
+      for (const [, wall, s] of cands.slice(0, o.tries || 80)) {
+        L.zone = zi;
+        const p = onWall(L, Z, wall, s, spec, { gap: 0, z: o.base ? z : z - f.mn[2], role });
+        let bad = clash(p, false, o.evict);
+        if (!bad && o.front) {
+          // (the floor before it kept clear, o.front deep and o.width wide: nothing under 2 m stands there)
+          const fr = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[wall], cx = (p.rect[0] + p.rect[2]) / 2, cy = (p.rect[1] + p.rect[3]) / 2, hw = Math.max(o.width || 0, wall === 'n' || wall === 's' ? p.rect[2] - p.rect[0] : p.rect[3] - p.rect[1]) / 2;
+          const ex = wall === 'n' ? [cx - hw, p.rect[3], cx + hw, p.rect[3] + o.front] : wall === 's' ? [cx - hw, p.rect[1] - o.front, cx + hw, p.rect[1]] : wall === 'w' ? [p.rect[2], cy - hw, p.rect[2] + o.front, cy + hw] : [p.rect[0] - o.front, cy - hw, p.rect[0], cy + hw];
+          if (ex[0] < Z[0] - 0.005 || ex[1] < Z[1] - 0.005 || ex[2] > Z[2] + 0.005 || ex[3] > Z[3] + 0.005) bad = true;
+          else if (L.pieces.some((q) => q !== p && !q.flat && q.z0 < 2.0 && !(o.evict && o.evict(q)) && rectHit(q.rect, ex))) bad = true;
+          else if ((plan.walls || []).some((wl) => rectHit([wl.x0, wl.y0, wl.x1, wl.y1], ex))) bad = true;
+          else if (o.reach0 && !o.reach0(cx + fr[0] * 0.6, cy + fr[1] * 0.6)) bad = true;
+          if (!bad) p.clear = ex;
+        }
+        if (!bad && o.evict) {
+          // (the wall decor in its way taken down, with what stands on it)
+          const gone = L.pieces.filter((q) => q !== p && o.evict(q) && q.z1 > p.z0 - 0.04 && p.z1 > q.z0 - 0.04 && rectHit(p.rect, q.rect, 0.05));
+          p.gone = gone;
+        }
+        if (!bad && o.keep) { if (keeps(p)) return p; if (++kept >= 6) return null; continue; }
+        if (!bad) return p;
+        L.pieces.pop();
+      }
+      return null;
+    };
+    const svc = (fix, dims) => L.roll('services', jp ? 'jp' : 'us', fix, dims);
+    const kindOf = (zi) => rooms[zi].kind;
+    const kitchenZ = rooms.map((z, i) => i).filter((i) => kindOf(i) === 'kitchen');
+    const frontR = rooms[0].rect;
+    const gridPts = (Z, step, inset = 0) => {
+      const w = Z[2] - Z[0] - 2 * inset, h = Z[3] - Z[1] - 2 * inset, nx = Math.max(1, Math.ceil(w / step - 1e-6)), ny = Math.max(1, Math.ceil(h / step - 1e-6)), out = [];
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push([Z[0] + inset + (w * (i + 0.5)) / nx, Z[1] + inset + (h * (j + 0.5)) / ny]);
+      return out;
+    };
+
+    // (a floor piece kept only when every target reached before it still is)
+    // (the walkers' grid built once, each piece kept marked into it: I.grid's rule, 0.25 m round it)
+    let g0 = null;
+    const mark = (free, g, p) => {
+      if (!p || p.z0 > 1.5 || p.flat || p.on) return;
+      const rr = 0.25, st = g.step, [x0, y0, x1, y1] = p.rect;
+      for (let j = Math.max(0, Math.floor((y0 - rr) / st)); j < Math.min(g.ny, Math.ceil((y1 + rr) / st)); j++)
+        for (let i = Math.max(0, Math.floor((x0 - rr) / st)); i < Math.min(g.nx, Math.ceil((x1 + rr) / st)); i++) free[j * g.nx + i] = 0;
+    };
+    const reachAll = (p) => {
+      if (!plan.doors || !plan.doors[0]) return () => true;
+      const g = g0 || (g0 = I.grid(plan)), free = g.free.slice();
+      mark(free, g, p);
+      const f = I.flood(Object.assign({}, g, { free }), plan.doors[0]);
+      return (t) => f(t.p[0], t.p[1], t.r || 0.2);
+    };
+    const keeps = (p) => {
+      if (!p) return p;
+      const ok = reachAll(p), was = reach0All.filter((t) => !ok(t));
+      if (was.length) { L.pieces.splice(L.pieces.indexOf(p), 1); return null; }
+      mark(g0 && g0.free, g0, p);
+      // (the wall decor it takes the place of taken down, with what stands on it)
+      const gone = p.gone || [];
+      delete p.gone;
+      if (gone.length) {
+        const keep = L.pieces.filter((q) => !gone.includes(q) && !gone.includes(q.on));
+        L.pieces.length = 0; L.pieces.push(...keep);
+        // (a frame or two hung in what the wide one leaves, either side of the panel)
+        for (const g of gone) for (let k = 0; k < 2; k++) { const fr = L.roll('walldecor', null, { kind: ['frame', 'clock'] }), ff = L.fp(fr); onWallNear(fr, g.zone || 0, (g.rect[0] + g.rect[2]) / 2, (g.rect[1] + g.rect[3]) / 2, 1.7 - (ff.mx[2] - ff.mn[2]) / 2, 'wall decor', { reach: 1.6 }); }
+        L.zone = 0;
+      }
+      return p;
+    };
+    const reach0All = (() => { const ok = reachAll(null); return (plan.targets || []).filter((t) => ok(t)); })();
+    // ---- the air -------------------------------------------------------------------------------
+    // (the wallkit's decorative air conditioners: the plan's units stand for them)
+    // (Japan's splits: the ones hung there kept, as many as the plan has; the rest give way to a frame)
+    const nSplit = jp ? sv.units.filter((u) => u.kind === 'split').length : 0, oldAc = L.pieces.filter((p) => p.family === 'wallkit' && p.spec.kind === 'ac');
+    const keptAc = oldAc.slice(0, nSplit);
+    for (const q of oldAc.slice(nSplit)) {
+      L.pieces.splice(L.pieces.indexOf(q), 1);
+      const fr = L.roll('walldecor', null, { kind: ['frame', 'clock'] }), ff = L.fp(fr);
+      onWallNear(fr, q.zone || 0, (q.rect[0] + q.rect[2]) / 2, (q.rect[1] + q.rect[3]) / 2, 1.7 - (ff.mx[2] - ff.mn[2]) / 2, 'wall decor', { reach: 2.5 });
+    }
+    if (us) {
+      const sk = old ? 'round' : H >= 3.4 && (['bar', 'cafe'].includes(r.recipe) || ['urban', 'socal'].includes(look)) && R() < 0.5 ? 'duct' : r.recipe === 'bank' || ['steakhouse', 'lounge', 'bistro'].includes(vid) ? 'slot' : 'diffuser';
+      const face = R() < 0.6 ? 'cones' : 'plaque', rface = R() < 0.6 ? 'perf' : 'bar';
+      // (one spec for each kind of piece, shared: the same model every time)
+      const supSpec = sk === 'diffuser' ? svc({ kind: ['diffuser'], face: [face] }) : sk === 'slot' ? svc({ kind: ['slot'] }, { w: 1.5 }) : sk === 'round' ? svc({ kind: ['round'] }, { w: 0.4 }) : null, sup = () => supSpec;
+      const retSpec = svc({ kind: ['return'], face: [rface] }, { d: 0.6 });
+      const units = sv.units.filter((u) => u.kind === 'rtu');
+      // (a return grille under each unit)
+      for (const u of units) { if (ceil(retSpec, u.x, Math.min(u.y, frontR[3] - 0.5), 'return grille', SVC_RING, 0)) got.returns++; else got.missed.push('return'); }
+      got.units = units.length;
+      if (sk === 'duct') {
+        // (an exposed spiral duct across each unit's zone, its drops down to round diffusers)
+        for (const u of units) {
+          const len = Math.max(1.8, Math.min(6, W / units.length - 0.8));
+          if (ceil(svc({ kind: ['duct'] }, { w: len, d: 0.4, h: Math.min(0.9, H - 2.5) }), u.x, Math.min(frontR[3] - 0.6, u.y + 1.6), 'supply duct', SVC_RING, 0)) got.supplies++;
+          else got.missed.push('duct');
+        }
+      } else {
+        for (const [x, y] of gridPts(frontR, 3.6, 0.3)) {
+          if (units.some((u) => Math.hypot(u.x - x, u.y - y) < 1.0)) continue;
+          if (ceil(sup(), x, y, 'supply diffuser', SVC_SMALL, 0)) got.supplies++;
+        }
+      }
+      // (a supply in each back room bigger than a closet; the kitchen's air made up by its hood's unit)
+      let backSup = null;
+      rooms.forEach((z, i) => {
+        if (!i || !['kitchen', 'stock', 'backroom', 'cellar', 'pressing', 'office', 'vault'].includes(z.kind)) return;
+        const Z = z.rect, c = [(Z[0] + Z[2]) / 2, (Z[1] + Z[3]) / 2];
+        if ((Z[2] - Z[0]) * (Z[3] - Z[1]) >= 5 && ceil(backSup || (backSup = svc({ kind: ['diffuser'], face: [face] })), c[0], c[1], 'supply diffuser', SVC_RING, i)) got.supplies++;
+      });
+    } else {
+      // Japan: the cassettes in the ceiling, or the splits high on the side walls
+      got.units = sv.units.length;
+      let reuse = keptAc.length;
+      got.splits = reuse;
+      for (const u of sv.units) {
+        if (u.kind === 'split' && reuse > 0) { reuse--; continue; }
+        if (u.kind === 'cassette') { if (ceil(svc({ kind: ['cassette'] }, { w: 0.84 }), u.x, u.y, 'air conditioner', SVC_WIDE, 0)) got.cassettes++; else got.missed.push('cassette'); continue; }
+        const ac = L.roll('wallkit', 'jp-urban', { kind: ['ac'] }), f = L.fp(ac), h = f.mx[2] - f.mn[2];
+        const p = onWallNear(ac, 0, u.wall === 'left' ? 0 : W, u.y, H - 0.15 - h, 'air conditioner', { walls: [u.wall === 'left' ? 'w' : 'e', 's', 'w', 'e'] });
+        if (p) got.splits++; else got.missed.push('split');
+      }
+    }
+    // the restrooms' exhaust fans
+    const exSpec = svc({ kind: ['exhaust'] }, { w: 0.25 });
+    rooms.forEach((z, i) => { if (z.kind === 'restroom') { const Z = z.rect; ceil(exSpec, (Z[0] + Z[2]) / 2, (Z[1] + Z[3]) / 2, 'exhaust fan', SVC_SMALL, i); } });
+
+    // ---- life safety ---------------------------------------------------------------------------
+    if (us && sv.sprinklered) {
+      const dressy = ['steakhouse', 'lounge', 'bistro', 'italian'].includes(vid) || r.recipe === 'bank';
+      const fin = old ? 'brass' : R() < 0.5 ? 'chrome' : 'white';
+      const headFront = svc({ kind: ['sprinkler'], head: [dressy ? 'concealed' : 'pendent'], finish: [dressy ? 'white' : fin] }), headBack = svc({ kind: ['sprinkler'], head: ['pendent'], finish: ['chrome'] });
+      rooms.forEach((z, i) => {
+        if (z.kind === 'chase') return;
+        // (closer than the 4.6 m the code allows, 3.4 in a kitchen's, so a head nudged round a light
+        // still covers its share)
+        const kitchen = z.kind === 'kitchen', step = kitchen ? 3.0 : 3.6;
+        for (const [x, y] of gridPts(z.rect, step)) { if (ceil(i ? headBack : headFront, x, y, 'sprinkler', SVC_RING.slice(0, 25), i)) got.sprinklers++; else got.missed.push('sprinkler'); }
+      });
+    }
+    {
+      const smoke = svc({ kind: ['detector'], sense: ['smoke'] }), heat = svc({ kind: ['detector'], sense: ['heat'] });
+      rooms.forEach((z, i) => {
+        if (['chase', 'restroom', 'closet'].includes(z.kind)) return;
+        for (const [x, y] of gridPts(z.rect, 9)) if (ceil(z.kind === 'kitchen' ? heat : smoke, x, y, 'detector', SVC_RING, i)) got.detectors++;
+      });
+    }
+    // (the exits: the front door, the back's)
+    const exits = (plan.doors || []).filter((d) => (d.kind === 'front' || d.kind === 'back') && d.at);
+    const inside = (d) => [d.at[0], d.wall === 'front' ? 0.3 : d.wall === 'back' ? r.D - 0.3 : d.at[1]];
+    if (us) {
+      const twin = svc({ kind: ['emergency'], em: ['twin'], region: ['us'] }), tf = L.fp(twin), zt = Math.min(2.4, H - 0.15 - (tf.mx[2] - tf.mn[2]));
+      for (const d of exits) { const q = inside(d), zi = zoneAt(q[0], q[1]); if (zi >= 0 && onWallNear(twin, zi, q[0], q[1], zt, 'emergency light', { reach: 5 })) got.emergency++; }
+      // (down a big room: one more for each 80 m2)
+      const more = Math.floor(((frontR[2] - frontR[0]) * (frontR[3] - frontR[1])) / 80);
+      for (let k = 0; k < more; k++) if (onWallNear(twin, 0, (W * (k + 0.5)) / more, frontR[3], zt, 'emergency light', { walls: ['w', 'e', 's'] })) got.emergency++;
+    } else {
+      const rnd = svc({ kind: ['emergency'], em: ['round'], region: ['jp'] });
+      for (const [x, y] of gridPts(frontR, 7, 0.5)) if (ceil(rnd, x, y, 'emergency light', SVC_RING, 0)) got.emergency++;
+      for (const d of exits) if (d.kind === 'back') { const q = inside(d), zi = zoneAt(q[0], q[1] - 0.5); if (zi >= 0 && ceil(rnd, q[0], q[1] - 0.6, 'emergency light', SVC_RING, zi)) got.emergency++; }
+    }
+    // the thermostat (Japan's controller): the front room, toward the back, its top 1.2-1.37 m up
+    {
+      const t = svc({ kind: ['thermostat'], region: [jp ? 'jp' : 'us'] }), th = L.fp(t);
+      onWallNear(t, 0, sv.kitchenRight ? W - 0.5 : 0.5, frontR[3], 1.3 - (th.mx[2] - th.mn[2]) / 2, 'thermostat', { keep: true, front: 0.6, tries: 60 });
+    }
+    // the fire alarm (US, sprinklered or a big room): a pull station within 1.5 m of each exit, its
+    // handle 1.1-1.2 m up; horn/strobes 2.0 m up, one for every 100 m2 and one in the kitchen
+    if (us && (sv.sprinklered || W * r.D >= 140)) {
+      const pullSpec = svc({ kind: ['pull'] }), hsSpec = svc({ kind: ['hornstrobe'] });
+      for (const d of exits) { const q = inside(d), zi = zoneAt(q[0], q[1]); if (zi >= 0) onWallNear(pullSpec, zi, q[0], q[1], 1.07, 'pull station', { keep: true, reach: 1.9, front: 0.5 }); }
+      const n = Math.max(1, Math.round(((frontR[2] - frontR[0]) * (frontR[3] - frontR[1])) / 100));
+      for (let k = 0; k < n; k++) onWallNear(hsSpec, 0, (W * (k + 0.5)) / n, frontR[3] * 0.6, 2.0, 'horn strobe', { walls: ['w', 'e', 's'] });
+      for (const i of kitchenZ) { const Z = rooms[i].rect; onWallNear(hsSpec, i, (Z[0] + Z[2]) / 2, Z[1], 2.0, 'horn strobe'); }
+    }
+    // the extinguishers: one within reach of each exit (a back room's own counts), the class K within
+    // 3 m of each hood (NFPA 10: 30 ft), its top under 1.5 m
+    const ext = L.pieces.filter((p) => p.family === 'utility' && p.spec.kind === 'extinguisher');
+    let extSpec = null;
+    for (const d of exits) {
+      const q = inside(d), zi = zoneAt(q[0], q[1]);
+      if (zi < 0 || ext.some((p) => Math.hypot(p.x - q[0], p.y - q[1]) < 6)) continue;
+      const p = onWallNear(extSpec || (extSpec = L.roll('utility', 'utility', { kind: ['extinguisher'] })), zi, q[0], q[1], 0, 'extinguisher', { keep: true, base: true, reach: 4, front: 0.5 });
+      if (p) ext.push(p);
+    }
+    const hoods = L.pieces.filter((p) => p.role === 'hood');
+    got.hoods = hoods.map((p) => ({ x: +((p.rect[0] + p.rect[2]) / 2).toFixed(3), y: +((p.rect[1] + p.rect[3]) / 2).toFixed(3) }));
+    let kSpec = null;
+    if (us) for (const hp of hoods) {
+      const k = kSpec || (kSpec = svc({ kind: ['kclass'] })), kf = L.fp(k), c = [(hp.rect[0] + hp.rect[2]) / 2, (hp.rect[1] + hp.rect[3]) / 2];
+      const zi = hp.zone;
+      const p = onWallNear(k, zi, c[0], c[1], Math.max(0.1, 1.5 - (kf.mx[2] - kf.mn[2])), 'class K extinguisher', { keep: true, reach: 3.5, front: 0.45 });
+      if (!p) got.missed.push('class K');
+    }
+    // ---- the panel and the water heater: on a back-of-house wall near the service (the closet's or the
+    // utility corner's kept), 0.9 m clear before the panel and reachable ---------------------------------
+    const backZ = rooms.map((z, i) => i).filter((i) => i && !['restroom', 'chase', 'hall'].includes(kindOf(i)));
+    const order = (backZ.length ? backZ : [0]).sort((a, b) => { const d = (i) => { const Z = rooms[i].rect; return Math.hypot(Math.max(Z[0], Math.min(Z[2], sv.service.x)) - sv.service.x, Math.max(Z[1], Math.min(Z[3], sv.service.y)) - sv.service.y); }; return d(a) - d(b); });
+    const isUtil = (p, k) => (p.family === 'utility' && p.spec.kind === k) || (k === 'panel' && p.family === 'panelbank');
+    let panel = L.pieces.find((p) => p.role === 'electrical panel' || isUtil(p, 'panel'));
+    if (!panel) {
+      const g = g0 || (g0 = I.grid(plan)), reach = plan.doors && plan.doors[0] ? I.flood(g, plan.doors[0]) : null;
+      // (the bank its size, else one panel alone where it will not fit)
+      const pb = L.roll('panelbank', jp ? 'jp' : backZ.length && W * r.D >= 100 ? 'us' : 'small', null, { h: H }), pb1 = L.roll('panelbank', 'small', { disconnect: ['none'] }, { h: H });
+      for (const [zi, spec] of [...order.map((zi) => [zi, pb]), ...order.map((zi) => [zi, pb1])]) {
+        const Z = rooms[zi].rect, pbx = spec;
+        panel = keeps(onWallNear(pbx, zi, Math.max(Z[0], Math.min(Z[2], sv.service.x)), Math.max(Z[1], Math.min(Z[3], sv.service.y)), 0, 'electrical panel', { base: true, front: 0.9, width: 0.76, tries: 200, evict: (q) => q.role === 'wall decor' || q.family === 'walldecor', reach0: reach ? (x, y) => reach(x, y, 0.3) : null }));
+        if (panel) break;
+      }
+    }
+    if (panel) {
+      const f = [Math.sin(panel.a), -Math.cos(panel.a)], c = [(panel.rect[0] + panel.rect[2]) / 2, (panel.rect[1] + panel.rect[3]) / 2], hd = Math.abs(f[0]) > 0.5 ? (panel.rect[2] - panel.rect[0]) / 2 : (panel.rect[3] - panel.rect[1]) / 2;
+      got.panel = { x: +c[0].toFixed(3), y: +c[1].toFixed(3), front: [+(c[0] + f[0] * (hd + 0.45)).toFixed(3), +(c[1] + f[1] * (hd + 0.45)).toFixed(3)], zone: panel.zone };
+    }
+    let heater = L.pieces.find((p) => p.role === 'water heater' || isUtil(p, 'heater'));
+    if (!heater && (kitchenZ.length || hoods.length || ['cleaners', 'laundromat'].includes(r.recipe))) {
+      for (const zi of order) {
+        const Z = rooms[zi].rect;
+        if (kindOf(zi) === 'closet') continue;
+        heater = keeps(onWallNear(L.roll('utility', 'utility', { kind: ['heater'] }), zi, Math.max(Z[0], Math.min(Z[2], sv.heater.x)), Math.max(Z[1], Math.min(Z[3], sv.heater.y)), 0, 'water heater', { base: true, front: 0.6 }));
+        if (heater) break;
+      }
+    }
+    if (heater) got.heater = { x: +heater.x.toFixed(3), y: +heater.y.toFixed(3), fuel: sv.heater.fuel };
+    L.zone = 0;
+    return got;
+  };
   I.plan = (room) => {
     const R = F.rng((room.seed | 0) + 7);
     const fr = FRONTS[room.recipe] || FRONTS.shop, rr = F.rng((room.seed | 0) + 3);
@@ -4811,8 +5221,7 @@
     // name, kept the same)
     if (I.VENUES[r.recipe]) { r.venue = I.venueOf(r); if (r.recipe === 'bar') r.barStyle = r.venue; }
     if (r.recipe === 'bar' && r.food === undefined) {
-      const fd = I.VENUES.bar[r.venue].food;
-      r.food = !isJP(r) && !!fd && (fd === 'yes' ? r.W * r.D >= (r.venue === 'sports' ? 50 : 70) : r.W * r.D >= 70 && F.rng((r.seed | 0) + 23)() < 0.6);
+      r.food = K.barFood(r);
     }
     // the front door: the trade's kind (a pair of glass doors, one, or automatic sliders), its width
     // from the building when it has one; kept 0.3 m inside the wall's ends
@@ -4820,6 +5229,9 @@
     const dw = room.door && room.door.w ? room.door.w : leaves === 2 ? 1.8 : 0.95;
     const dx = Math.max(dw / 2 + 0.3, Math.min(r.W - dw / 2 - 0.3, room.door && room.door.x != null ? room.door.x : r.W / 2));
     r.doors = [{ wall: 'front', kind: 'front', x: dx, w: dw, leaves: dw >= 1.5 ? 2 : 1, open: (room.door && room.door.open) || fr.open, glass: true, top: (room.door && room.door.top) || 2.2 }];
+    // the building's services (K.servicesPlan, INTERIORS_GUIDE.md 1.8): the building's own (I.fromBuilding,
+    // the plan its roof and walls are drawn from), else planned here from the room's seed
+    r.services = room.services || K.servicesPlan(Object.assign({}, r, { door: { x: dx } }));
     // windows: shopfront glass either side of the door (and a transom over it), the trade's sill;
     // the side walls glazed toward the front for a diner or a cafe
     const head = Math.min(r.H - 0.35, 2.6);
@@ -4902,6 +5314,8 @@
     // (the trade's must-haves, once the walls are filled: else the next best layout)
     const ok = MUST[r.recipe];
     if (ok && cands.length > 1 && !ok(out)) return I.plan(Object.assign({}, room, { _skip: [...skip, pc.scheme + '|' + pc.wc], _wc: room._wc || pc.wc }));
+    // (the building's services, once the room is final)
+    out.services = services(L, out);
     return out;
   };
 
@@ -5476,6 +5890,9 @@
       freestanding: whole && I.freestanding(b), ...(backAt != null ? { backAt } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null };
+    // (its services as the outside draws them, K.servicesOf: the plan's points carried into this frame)
+    const sv = K.servicesOf && K.servicesOf(b);
+    if (sv && sv.room.recipe === recipe) room.services = K.mapServices(sv.plan, ([x, y]) => { const p = sv.at(x, y); return [rx(p), ry(p)]; });
     // the door's gap through the city's wall (Walk Around: js/walk.js carves)
     const carve = { cx: door.x - door.nx * 0.05, cy: door.y - door.ny * 0.05, ux: -door.ny, uy: door.nx, hu: door.w / 2 - 0.03, hd: 0.6, z0: z0 - 0.6, z1: z0 + door.h };
     // (backY: the building's back wall, in the room's frame: a room that reaches it has a back door

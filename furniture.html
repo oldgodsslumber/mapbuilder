@@ -42,47 +42,48 @@
   <div id="stats" class="info"></div>
 </div>
 <div id="view"></div>
-<script src="js/meshkit.js?v=403"></script>
-<script src="js/furnish-materials.js?v=403"></script>
-<script src="js/furnish.js?v=403"></script>
-<script src="js/furnish-floors.js?v=403"></script>
-<script src="js/furnish-counters.js?v=403"></script>
-<script src="js/furnish-shelving.js?v=403"></script>
-<script src="js/furnish-coolers.js?v=403"></script>
-<script src="js/furnish-equipment.js?v=403"></script>
-<script src="js/furnish-display.js?v=403"></script>
-<script src="js/furnish-booths.js?v=403"></script>
-<script src="js/furnish-bars.js?v=403"></script>
-<script src="js/furnish-alcohol.js?v=403"></script>
-<script src="js/furnish-vending.js?v=403"></script>
-<script src="js/furnish-dressing.js?v=403"></script>
-<script src="js/furnish-decor.js?v=403"></script>
-<script src="js/furnish-lounge.js?v=403"></script>
-<script src="js/furnish-salon.js?v=403"></script>
-<script src="js/furnish-frames.js?v=403"></script>
-<script src="js/furnish-lockers.js?v=403"></script>
-<script src="js/furnish-arcade.js?v=403"></script>
-<script src="js/furnish-games.js?v=403"></script>
-<script src="js/furnish-sets.js?v=403"></script>
-<script src="js/furnish-sets2.js?v=403"></script>
-<script src="js/furnish-backroom.js?v=403"></script>
-<script src="js/furnish-restroom.js?v=403"></script>
-<script src="js/furnish-kitchen.js?v=403"></script>
-<script src="js/furnish-office.js?v=403"></script>
-<script src="js/furnish-utility.js?v=403"></script>
-<script src="js/furnish-trades.js?v=403"></script>
-<script src="js/furnish-signs.js?v=403"></script>
-<script src="js/furnish-screens.js?v=403"></script>
-<script src="js/furnish-stations.js?v=403"></script>
-<script src="js/furnish-stairs.js?v=403"></script>
-<script src="js/furnish-fixtures.js?v=403"></script>
-<script src="js/furnish-lights.js?v=403"></script>
-<script src="js/furnish-plants.js?v=403"></script>
-<script src="js/furnish-wallkit.js?v=403"></script>
-<script src="js/furnish-floorkit.js?v=403"></script>
-<script src="js/furnish-platform.js?v=403"></script>
-<script src="js/interior-kinds.js?v=403"></script>
-<script src="js/interiors.js?v=403"></script>
+<script src="js/meshkit.js?v=432"></script>
+<script src="js/furnish-materials.js?v=432"></script>
+<script src="js/furnish.js?v=432"></script>
+<script src="js/furnish-floors.js?v=432"></script>
+<script src="js/furnish-counters.js?v=432"></script>
+<script src="js/furnish-shelving.js?v=432"></script>
+<script src="js/furnish-coolers.js?v=432"></script>
+<script src="js/furnish-equipment.js?v=432"></script>
+<script src="js/furnish-display.js?v=432"></script>
+<script src="js/furnish-booths.js?v=432"></script>
+<script src="js/furnish-bars.js?v=432"></script>
+<script src="js/furnish-alcohol.js?v=432"></script>
+<script src="js/furnish-vending.js?v=432"></script>
+<script src="js/furnish-dressing.js?v=432"></script>
+<script src="js/furnish-decor.js?v=432"></script>
+<script src="js/furnish-lounge.js?v=432"></script>
+<script src="js/furnish-salon.js?v=432"></script>
+<script src="js/furnish-frames.js?v=432"></script>
+<script src="js/furnish-lockers.js?v=432"></script>
+<script src="js/furnish-arcade.js?v=432"></script>
+<script src="js/furnish-games.js?v=432"></script>
+<script src="js/furnish-sets.js?v=432"></script>
+<script src="js/furnish-sets2.js?v=432"></script>
+<script src="js/furnish-backroom.js?v=432"></script>
+<script src="js/furnish-restroom.js?v=432"></script>
+<script src="js/furnish-kitchen.js?v=432"></script>
+<script src="js/furnish-office.js?v=432"></script>
+<script src="js/furnish-utility.js?v=432"></script>
+<script src="js/furnish-services.js?v=432"></script>
+<script src="js/furnish-trades.js?v=432"></script>
+<script src="js/furnish-signs.js?v=432"></script>
+<script src="js/furnish-screens.js?v=432"></script>
+<script src="js/furnish-stations.js?v=432"></script>
+<script src="js/furnish-stairs.js?v=432"></script>
+<script src="js/furnish-fixtures.js?v=432"></script>
+<script src="js/furnish-lights.js?v=432"></script>
+<script src="js/furnish-plants.js?v=432"></script>
+<script src="js/furnish-wallkit.js?v=432"></script>
+<script src="js/furnish-floorkit.js?v=432"></script>
+<script src="js/furnish-platform.js?v=432"></script>
+<script src="js/interior-kinds.js?v=432"></script>
+<script src="js/interiors.js?v=432"></script>
 <script type="module">
 const THREE = await import(new URL('js/vendor/three.module.min.js', document.baseURI).href);
 const F = MB.furnish;
@@ -217,6 +218,8 @@ if (q.get('room')) {
       // room; each side wall from across it)
       if (v === 'front' || v === 'left' || v === 'right') { const Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; const zc = H - 0.25; if (v === 'front') { camera.position.set(W / 2, zc, -Df * 0.55); camera.lookAt(W / 2, 0.6, -0.1); } else { camera.position.set(v === 'left' ? W * 0.7 : W * 0.3, zc, -Df * 0.5); camera.lookAt(v === 'left' ? 0 : W, 0.7, -Df * 0.5); } }
       if (v === 'door') { camera.position.set(plan.doors[0].x, 1.6, 0.3); camera.lookAt(W / 2, 1.0, -D * 0.8); }
+      // (the ceiling's services: from low in the front room's front, looking up across it)
+      if (v === 'ceiling') { const Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; camera.position.set(W / 2, 1.0, -0.4); camera.lookAt(W / 2, H, -Df * 0.75); }
       if (v === 'overhead') { camera.position.set(W / 2, H + Math.max(W, D) * 0.9, -D * 0.15); camera.lookAt(W / 2, 0, -D * 0.55); }
       if (v === 'corner') {
         // (from the open floor nearest the back corner: never from inside a piece)

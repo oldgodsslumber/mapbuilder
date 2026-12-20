@@ -274,6 +274,183 @@
     const venue = r.venue || (r.shops && r.shops[0] && r.shops[0].venue) || { pub: 'pub', jazz: 'lounge' }[r.trade] || tradeKind || (recipe === 'restaurant' ? K.typeVenue(b, use) || K.CODE_VENUE[use] : null) || (recipe === 'cafe' && r.trade === 'icecream' ? 'icecream' : null) || (use === 10 ? 'donuts' : null);
     return (venue && I.venueId(recipe, venue)) || null;
   };
+  // ---- the back zone (js/interiors.js): the partition's depth when the room has back rooms ----------
+  const BACK_MIN = { diner: 7, cafe: 5, konbini: 6, bank: 6, bar: 6, cleaners: 5, izakaya: 6.5, restaurant: 5.5 }, WALL_T = 0.12;
+  const BACK_SHARE = { bar: 0.2, cafe: 0.25, diner: 0.33, izakaya: 0.15, restaurant: 0.36 };
+  const LINE_KINDS = ['pizzeria', 'mexican', 'shokudo', 'bbq', 'platelunch', 'fastfood', 'soba', 'gyudon', 'takeout'];
+  K.WALL_T = WALL_T;
+  K.backZone = (r) => {
+    const min = BACK_MIN[r.recipe];
+    if (!min || r.back === false || r.W < 5.5) return null;
+    // (its depth by the trade's back-of-house share, INTERIORS_GUIDE.md 1.1: a bar's back is small, a
+    // diner's kitchen big; a US hall layout needs 3.5 m: the hall, its wall, a restroom 2.3 deep)
+    // (a bar with a kitchen: 25-30%)
+    // (a counter-service restaurant's line stands in the dining room, its ovens in sight: less behind)
+    const line = r.recipe === 'restaurant' && LINE_KINDS.includes(r.venue);
+    // (a takeout shop: mostly kitchen, prep and stores; the customers' lobby before the counter, the
+    // line in sight behind it, the front room 4.4-6 m deep)
+    if (r.recipe === 'restaurant' && r.venue === 'takeout') { const Df = +Math.max(4.4, Math.min(6.0, 0.35 * r.D)).toFixed(3), Db = r.D - Df - WALL_T; return Db >= 2.6 ? { Df, y0: +(Df + WALL_T).toFixed(3), Db: +Db.toFixed(3) } : null; }
+    const share = r.recipe === 'bar' && r.food ? 0.28 : line ? 0.28 : BACK_SHARE[r.recipe] || 0.3, dmin = BACK_SHARE[r.recipe] && !isJP(r) ? (line ? 3.15 : 3.5) : 2.6;
+    // (a full-service restaurant's kitchen and stores 30-40%: its cap a deep room's third)
+    const Db = Math.max(dmin, Math.min(r.recipe === 'restaurant' ? 6.5 : 5.5, share * r.D)), Df = +(r.D - Db - WALL_T).toFixed(3);
+    return Df >= min ? { Df, y0: +(Df + WALL_T).toFixed(3), Db: +(r.D - Df - WALL_T).toFixed(3) } : null;
+  };
+  // (a bar that serves food, INTERIORS_GUIDE.md 2: a pub, a bar and grill; most bigger US bars, never
+  // a small one; Japan's izakaya are a trade of their own) (r.venue resolved)
+  K.barFood = (r) => {
+    const fd = r.recipe === 'bar' && I.VENUES.bar[r.venue] && I.VENUES.bar[r.venue].food;
+    return !isJP(r) && !!fd && (fd === 'yes' ? r.W * r.D >= (r.venue === 'sports' ? 50 : 70) : r.W * r.D >= 70 && F.rng((r.seed | 0) + 23)() < 0.6);
+  };
+
+  // ---- building services (INTERIORS_GUIDE.md 1.8) ----------------------------------------------------
+  // K.servicesPlan(room): what serves the room, decided once from its seed, for the room (js/interiors.js
+  // services: its diffusers, cassettes, hoods and walk-in where the plan says) and the outside
+  // (js/view3d.js serviceGear: the roof's units over them, the condensers, the meter). The room's frame
+  // (x along the front, y in, metres). room: {recipe, region, look, venue (resolved), seed, W, D, H,
+  // door: {x}, backAt?}. Out:
+  //   air: 'rtu' (US: packaged rooftop units, ducted; a pitched roof's split condensers on pads) or
+  //     'cassette' | 'split' (Japan: ductless, one outdoor condenser each); units: [{kind: 'rtu' |
+  //     'cassette' | 'split', x, y, wall?}] (an RTU over its zone, a cassette in the ceiling, a split
+  //     on a side wall at y)
+  //   hoods: [{x, y}] (the cook line's hood, its middle; the roof's exhaust fan over it, the make-up
+  //     air unit beside); walkin: {x, y} | null (its condensing unit outside)
+  //   heater: {fuel: 'gas' | 'electric', x, y} (a gas one's flue through the roof); service: {x, y} (the
+  //     electrical service on the back wall: the meter outside, the panel inside near it)
+  //   sprinklered (US: by size and odds; Japan's small shops never), kitchenRight
+  const OLD_LOOKS = ['jp-old', 'nautical', 'farm', 'lodge', 'jp-snow', 'vintage'];
+  K.OLD_LOOKS = OLD_LOOKS;
+  K.servicesPlan = (room) => {
+    const r = room, W = r.W, D = r.D, H = r.H || 3.2, jp = isJP(r), look = I.lookOfRoom(r), old = OLD_LOOKS.includes(look);
+    const R = mulberry(((r.seed | 0) * 7 + 0x5e7) | 0), rd = (v) => +v.toFixed(3);
+    const food = r.recipe === 'bar' ? (r.food !== undefined ? !!r.food : K.barFood(r)) : false;
+    const bz = K.backZone(Object.assign({}, r, { food })), Df = bz ? bz.Df : D, area = W * D;
+    const doorX = r.door && r.door.x != null ? r.door.x : W / 2;
+    const V = r.recipe === 'restaurant' ? I.VENUES.restaurant[r.venue] || I.VENUES.restaurant.family : null;
+    // the kitchen's end: away from the front door (js/interiors.js hallRooms: the restrooms' hall on the
+    // door's side), the other way when the building's back door is near that end (the hall's leg moved
+    // to it)
+    let right = doorX < W / 2;
+    const kitchenBack = !!bz && (r.recipe === 'diner' || r.recipe === 'restaurant' || (r.recipe === 'bar' && food));
+    if (kitchenBack && r.backAt != null) { const s = right ? W - r.backAt : r.backAt; if (s >= 0.5 && s <= 2.1) right = !right; }
+    // the hoods: the kitchen's on its back wall, a counter-service line's against the partition (or the
+    // back wall), 1.85 or 2.2 m in from the kitchen's end (past its delivery door); none under 2.75 m
+    // (a counter-service line's side is the front room's own, the door's whatever the back does)
+    // (the kitchen's: 1.85 m in from its end, the range just past the delivery door's way)
+    // (a counter-service line's: its hot piece first along the line from the restrooms' end (js/interiors.js
+    // backBlock), the hood's half width in from it)
+    const mR = bz ? (W >= 9.5 ? 3.9 : 2.1) : 2.17, lIn = mR + 0.02 + (r.venue === 'mexican' ? 0.92 : 0.62);
+    const hoods = [], hx = rd(right ? W - 1.85 : 1.85), lx = rd(doorX < W / 2 ? lIn : W - lIn);
+    // (Japan's the same, their exhaust out through the wall; an izakaya's over the grill on the cook's
+    // side wall, away from the door, its place along it as the scheme has it: the plan's y a guess)
+    if (jp && r.recipe === 'izakaya' && H >= 2.75) hoods.push({ x: rd(right ? W - 0.45 : 0.45), y: rd(Math.max(2.6, Math.min(4.2, 0.3 * D))), side: true });
+    if (H >= 2.75 && W >= 5) {
+      const vid = r.venue;
+      // (the kind's scheme as js/interiors.js candidates rolls it: a taqueria with booths is a
+      // sit-down place, its pass to the kitchen and no line in the dining room)
+      const sch = !r.schemes && V && V.schemes && V.schemes.length > 1 ? V.schemes[Math.floor(F.rng((r.seed | 0) + 31)() * V.schemes.length)] : r.scheme || (r.schemes || [])[0];
+      const vBack = vid === 'mexican' && sch === 'booths' ? 'pass' : V && V.back;
+      const frontLine = !!V && ((vBack === 'order' && ['fastfood', 'platelunch', 'takeout', 'mexican'].includes(vid)) || (vBack === 'pass' && !bz) || (vBack === 'counter' && vid === 'soba' && !bz));
+      if (frontLine) hoods.push({ x: lx, y: rd(Df - 0.45), line: true });
+      if (kitchenBack) hoods.push({ x: hx, y: rd(D - 0.45) });
+    }
+    // the walk-in: a big kitchen's, in the back corner at the restrooms' end of it (the hood's end kept)
+    let walkin = null;
+    if (kitchenBack && H >= 2.6) {
+      const load = (W * Df) / ({ bar: 0.9, diner: 1.4, restaurant: 1.4 }[r.recipe] || 1.4), used = (load >= 50 ? 2 : 1) * 1.82 + 1.52 + 1.22;
+      const len = W - used, dep = bz.Db, wd = dep >= 5.2 ? 2.4 : 1.8, ww = len >= 7 ? 2.4 : 1.8;
+      if (len >= 5.2 && dep >= wd + 2.7 && len * dep >= 26) walkin = { x: rd(right ? W - len + ww / 2 : len - ww / 2), y: rd(D - wd / 2), w: ww, d: wd };
+    }
+    // (a convenience store's walk-in cooler behind its drinks cases, in a stock room deep enough)
+    if (r.recipe === 'konbini' && bz && bz.Db >= 3.35 && W >= 7) walkin = { x: rd(W / 2), y: rd(bz.y0 + 0.75), w: 2.4, d: 1.5 };
+    // the air: US packaged rooftop units (one per 110 m2 or so, up to four) over the front room, spread
+    // across it; Japan's ductless units (one per 35 m2 or so, up to six): ceiling cassettes, or wall
+    // splits in an old shop, a low one, or a small one
+    const units = [];
+    let air;
+    if (!jp) {
+      air = 'rtu';
+      const n = Math.max(1, Math.min(4, Math.round(area / 110)));
+      for (let i = 0; i < n; i++) units.push({ kind: 'rtu', x: rd((W * (i + 0.5)) / n), y: rd(Math.min(Df - 1.2, Math.max(1.6, Df * 0.45))) });
+    } else {
+      const n = Math.max(1, Math.min(6, Math.round((W * Df) / 35)));
+      air = old || H < 2.6 || W * Df < 24 || R() < 0.2 ? 'split' : 'cassette';
+      if (air === 'cassette') {
+        const nx = Math.max(1, Math.min(n, Math.round(W / Math.max(3.5, Math.sqrt((W * Df) / n))))), ny = Math.ceil(n / nx);
+        for (let k = 0; k < n; k++) { const i = k % nx, j = Math.floor(k / nx), inRow = j === ny - 1 ? n - nx * (ny - 1) : nx; units.push({ kind: 'cassette', x: rd((W * ((k % nx) + 0.5)) / inRow), y: rd((Df * (j + 0.5)) / ny) }); void i; }
+      } else {
+        // (on the side walls, high up, from the front back: the door's side last)
+        const walls = right ? ['right', 'left'] : ['left', 'right'];
+        const per = Math.ceil(n / 2);
+        for (let k = 0; k < n; k++) { const wall = n === 1 ? walls[0] : walls[k % 2], j = Math.floor(k / 2); units.push({ kind: 'split', wall, x: wall === 'left' ? 0 : W, y: rd(Math.max(1.0, Math.min(Df - 0.9, (Df * (j + 0.5)) / per))) }); }
+      }
+    }
+    // the water heater: gas where there is a kitchen or a laundry (its flue up through the roof, in the
+    // back corner of the kitchen's end), else electric
+    const wet = hoods.length > 0 || kitchenBack || ['cleaners', 'laundromat'].includes(r.recipe) || (jp && ['izakaya', 'restaurant', 'diner'].includes(r.recipe));
+    const heater = { fuel: wet ? 'gas' : 'electric', x: rd(right ? W - 0.6 : 0.6), y: rd(D - 0.6) };
+    // the electrical service on the back wall: by the back door (its far side from the kitchen's end),
+    // else at the restrooms' end
+    const service = { x: rd(r.backAt != null ? Math.max(0.6, Math.min(W - 0.6, r.backAt + (right ? -1.4 : 1.4))) : right ? 1.2 : W - 1.2), y: rd(D) };
+    // (US: sprinklered at 465 m2 or 100 people, else by odds, fewer in an old building; Japan's
+    // restaurants and shops are sprinklered only far bigger than one room, FDMA)
+    const sprinklered = !jp && (area >= 465 || area / 1.4 >= 100 || R() < (old ? 0.45 : 0.7));
+    return { air, units, hoods, walkin, heater, service, sprinklered, kitchenRight: right, region: jp ? 'jp' : 'us', Df: rd(Df) };
+  };
+  // K.roomBox(b): the room js/interiors.js I.fromBuilding builds in building b, as the 2D side can know
+  // it (from the front door's wall, js/yard.js frontDoor): its frame {o, u, n} (map), W, D, H, the
+  // front door's x and the back door's (backAt, when the room reaches the back wall), or null
+  K.roomBox = (b) => {
+    const r = b && b.resolved, Bm = MB.buildings, Y = MB.yard, E = 0.15;
+    if (!r || !r.footprint || r.footprint.length < 3 || !r.frontDir || !Bm || !Y) return null;
+    const type = Bm.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.6;
+    const fp = Y.ccw(r.footprint), fdr = Y.frontDoor(b, fp), fi = fdr ? fdr.i : 0;
+    const A = fp[fi], Q = fp[(fi + 1) % fp.length], l = Math.hypot(Q[0] - A[0], Q[1] - A[1]) || 1, u = [(Q[0] - A[0]) / l, (Q[1] - A[1]) / l], n = [-u[1], u[0]];
+    const depth = Math.max(...fp.map((p) => (p[0] - A[0]) * n[0] + (p[1] - A[1]) * n[1]));
+    const dAt = fdr ? fdr.d : l / 2;
+    let x0 = E, x1 = l - E;
+    if (x1 - x0 > 20) { x0 = Math.max(x0, Math.min(dAt - 10, x1 - 20)); x1 = x0 + 20; }
+    const W = +(x1 - x0).toFixed(3), D = +Math.min(18, depth - 2 * E).toFixed(3), H = +Math.max(2.8, Math.min(4.2, fh - 0.3)).toFixed(3);
+    const o = [A[0] + u[0] * x0 + n[0] * E, A[1] + u[1] * x0 + n[1] * E];
+    // (a row of shops, or a front wider than one room: a unit of something bigger, whose roof and walls
+    // are the block's)
+    const unit = (r.shops && r.shops.length > 1) || l - 2 * E > 20.05;
+    const rx = (p) => (p[0] - o[0]) * u[0] + (p[1] - o[1]) * u[1];
+    let backAt = null;
+    const k = b.interior && b.interior.back;
+    if (k && depth - E - D <= 0.45 && k.i < fp.length) {
+      const p = fp[k.i], q = fp[(k.i + 1) % fp.length], lk = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, x = rx([p[0] + ((q[0] - p[0]) * k.d) / lk, p[1] + ((q[1] - p[1]) * k.d) / lk]);
+      if (x > 0.5 && x < W - 0.5) backAt = +x.toFixed(3);
+    }
+    return { frame: { o, u, n }, W, D, H, fh, depth, doorX: +(dAt - x0).toFixed(3), backAt, fp, unit };
+  };
+  // K.servicesOf(b): building b's services plan (K.servicesPlan) for its kept roll b.interior, with
+  // the room's frame and the plan's points on the map: {room, frame, plan, at(x, y)}, or null (no room
+  // to walk into). Memoized on the roll and the outline.
+  const SVC = new WeakMap();
+  K.servicesOf = (b) => {
+    const iv = b && b.interior, r = b && b.resolved;
+    if (!iv || !iv.recipe || !r || !r.footprint) return null;
+    const memo = SVC.get(b);
+    if (memo && memo.iv === iv && memo.fp === r.footprint) return memo.out;
+    let out = null;
+    const box = K.roomBox(b), Bm = MB.buildings;
+    if (box && !box.unit && box.W >= (iv.recipe === 'izakaya' ? 2.6 : 4) && box.D >= 4) {
+      const bio = Bm.biome && Bm.biome(r.biome), region = iv.recipe === 'izakaya' || (Bm.leftHandPack && Bm.leftHandPack(bio)) ? 'jp' : 'us';
+      const room = { recipe: iv.recipe, region, look: I.lookOf(bio && bio.id, region), seed: K.roomSeed(b.id), W: box.W, D: box.D, H: box.H, door: { x: box.doorX }, ...(box.backAt != null ? { backAt: box.backAt } : {}) };
+      if (iv.venue && I.venueId(room.recipe, iv.venue)) room.venue = I.venueId(room.recipe, iv.venue);
+      if (I.VENUES[room.recipe] && !room.venue) room.venue = I.venueOf(room);
+      const f = box.frame, at = (x, y) => [f.o[0] + f.u[0] * x + f.n[0] * y, f.o[1] + f.u[1] * x + f.n[1] * y];
+      out = { room, frame: f, box, plan: K.servicesPlan(room), at };
+    }
+    SVC.set(b, { iv, fp: r.footprint, out });
+    return out;
+  };
+  // a plan's points carried from one frame to another (the 2D side's room to the one js/interiors.js
+  // builds from the building's own door): fn(p) maps [x, y] to the new frame
+  K.mapServices = (plan, fn) => {
+    const pt = (q) => { if (!q) return q; const [x, y] = fn([q.x, q.y]); return Object.assign({}, q, { x: +x.toFixed(3), y: +y.toFixed(3) }); };
+    return Object.assign({}, plan, { units: plan.units.map(pt), hoods: plan.hoods.map(pt), walkin: pt(plan.walkin), heater: pt(plan.heater), service: pt(plan.service) });
+  };
   K.LOOK_PACKS = LOOK_PACKS;
   K.JP_LOOKS = JP_LOOKS;
 })();
