@@ -17,7 +17,10 @@
     if (!K.DRIVE_KINDS.includes(kind)) return null;
     // (the room inside: 0.15 m in from the walls, at most 20 m wide and 18 deep, js/interiors.js I.fromBuilding)
     if (kind === 'pharmacy') { const Dr = Math.min(18, D - 0.3), bz = K.backZone({ recipe: 'shop', W: Math.min(20, (W || 10) - 0.3), D: Dr }); return { at: 0.15 + Math.max(Dr * 0.3, (bz ? bz.Df : Dr) - 1.9) }; }
-    return { at: D * (kind === 'fastfood' || kind === 'donut' ? 0.38 : 0.5) };
+    // (fast food: on the staff's aisle between the order counter's back and the line, 1.4 m short of
+    // the front room's back, js/interiors.js RECIPES.restaurant backBlock)
+    if (kind === 'fastfood') { const Dr = Math.min(18, D - 0.3), bz = K.backZone({ recipe: 'restaurant', venue: 'fastfood', W: Math.min(20, (W || 10) - 0.3), D: Dr }); return { at: 0.15 + Math.max(Dr * 0.3, (bz ? bz.Df : Dr) - 1.4) }; }
+    return { at: D * (kind === 'donut' ? 0.38 : 0.5) };
   };
   // (the blocks below were cut from js/interiors.js as they were: I is this module there)
   const I = K;

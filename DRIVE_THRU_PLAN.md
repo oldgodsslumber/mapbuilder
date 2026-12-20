@@ -152,6 +152,14 @@ For the Northeast:
     consultation room in a big store. A drive-through pharmacy's cash wrap moves across from the
     dispensary. Japan's version (調剤室) has seated medication counters open above to a bulkhead, drawer
     cabinets and a tablet packager, and waiting chairs facing the counters.
+- **Step 5, fast food done (2026-12-20, from the user's Marblehead save: the window opened onto a
+  booth).** `K.drivePlan('fastfood')` puts the window on the staff's aisle, 1.4 m short of the front
+  room's back (between the order counter's back and the line). `RECIPES.restaurant` puts the
+  counter's kitchen end on the lane's wall, a `drivewindow` `food` station at the window, the
+  staff's way round the counter's end 0.6 m wider and the kitchen door stepped in past the station.
+  `I.fromBuilding` reads the back zone with the room's venue (without it, a fast-food room's
+  front looked shallower and the window was dropped as behind the partition). Donut shops still
+  use 0.38 D and have no station yet.
 
 ## Decisions (user, 2026-12-20)
 

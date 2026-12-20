@@ -7331,7 +7331,11 @@
           // a square tower in the business's colour at a front corner, standing over the roof
           const s2 = U.clamp(len * 0.14, 1.6, 2.2), sgn = (b.seed | 0) % 2 ? 1 : -1, o = len / 2 - s2 - 0.1;
           const cx = mx + tx * sgn * o - nx * (s2 - 0.25), cy = my + ty * sgn * o - ny * (s2 - 0.25), tt = top + (r.roof === 'parapet' ? 1.1 : 0.45) + 2.2;
-          geo.box(cx, (z0 + tt) / 2, -cy, s2, (tt - z0) / 2, s2, ang, col(B.brand(b)));
+          // (the building's own corner raised: solid above the roof only; below it a skin of the
+          // colour on the front, 0.25 m proud, so the room inside keeps its corner)
+          const kB = col(B.brand(b)), sx = mx + tx * sgn * o + nx * 0.125, sy = my + ty * sgn * o + ny * 0.125;
+          geo.box(sx, (z0 + top) / 2, -sy, s2, (top - z0) / 2, 0.125, ang, kB);
+          geo.box(cx, (top + tt) / 2, -cy, s2, (tt - top) / 2, s2, ang, kB);
           geo.box(cx, tt + 0.1, -cy, s2 + 0.12, 0.1, s2 + 0.12, ang, trim);
           peak = Math.max(peak, tt + 0.2);
         }

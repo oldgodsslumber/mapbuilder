@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=455';
+        s.src = 'js/' + n + '.js?v=461';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -101,7 +101,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=455');
+      worker = new Worker('js/furnish-worker.js?v=461');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -204,6 +204,15 @@
     host.scene.add(grp);
     backSteps(plan, at, grp, host.THREE);
     lightRoom(plan, at.frame, grp);
+    // (the back rooms' pieces, hidden until a door to them opens, compiled now while you are still
+    // out on the street, else the moment a door swings, when they popped in late: shown for the
+    // call, which takes only what is visible; the scene's, for its lights and environment)
+    const zs = Object.values(grp.userData.zones || {});
+    if (zs.length && host.renderer.compileAsync) {
+      for (const z of zs) z.visible = true;
+      try { host.renderer.compileAsync(host.scene, host.camera).catch(() => {}); } catch (e) { /* compiled on sight */ }
+      for (const z of zs) z.visible = false;
+    }
     T.push(performance.now());
     const room = { id: b.id, b, ivKey: JSON.stringify(b.interior || null), at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
     V3.setCuts(at.cuts);

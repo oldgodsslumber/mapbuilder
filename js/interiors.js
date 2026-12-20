@@ -161,7 +161,7 @@
     for (const d of plan.doors) {
       if (d.wall !== 'inner' || d.fixed) continue;
       // (a vault's leaves: the opening's width from their hinge, the slab's a little past it)
-      const w = plan.walls[d.wi], sg = d.swing || 1, lf = d.leaf, end = lf && lf.hinge === 'end', hx = lf ? (end ? lf.b : lf.a) : d.x - d.w / 2, hy = sg > 0 ? w.y1 : w.y0, lw = lf ? lf.b - lf.a + (d.kind === 'vault' ? 0.4 : 0) : d.w;
+      const w = plan.walls[d.wi], sg = d.swing || 1, lf = d.leaf, end = lf ? lf.hinge === 'end' : d.hinge === 'end', hx = lf ? (end ? lf.b : lf.a) : end ? d.x + d.w / 2 : d.x - d.w / 2, hy = sg > 0 ? w.y1 : w.y0, lw = lf ? lf.b - lf.a + (d.kind === 'vault' ? 0.4 : 0) : d.w;
       const qx0 = end ? hx - lw : hx, qx1 = end ? hx : hx + lw;
       for (const p of P) {
         if (p.on || p.flat || p.z0 > 2.0 || p.role === 'vault door') continue;
@@ -2123,10 +2123,14 @@
     // (Okinawa's taco rice: a counter, never a seated Mexican restaurant)
     if (vid === 'mexican' && scheme === 'booths' && look === 'okinawa') return { misfit: true };
     const sit = V.sit || (vid === 'mexican' && scheme === 'booths'), back = vid === 'mexican' && scheme === 'booths' ? 'pass' : V.back;
-    // the service side: the kitchen's end, away from the front door (from a restroom in a corner)
-    const right = room.wc ? room.wc === 'left' : door.x < W / 2, sw = sideWall(W, right), fw = sideWall(W, !right), inX = sw.inX;
+    // the service side: the kitchen's end, away from the front door (from a restroom in a corner); a
+    // fast-food drive-through's on its lane's wall, the window on the staff's aisle (K.drivePlan)
+    const dwin = vid === 'fastfood' && V.back === 'order' ? (room.windows || []).find((w) => w.drive === 'fastfood' && (w.wall === 'left' || w.wall === 'right')) : null;
+    const right = room.wc ? room.wc === 'left' : dwin ? dwin.wall === 'right' : door.x < W / 2, sw = sideWall(W, right), fw = sideWall(W, !right), inX = sw.inX;
     const wcW = room.wcW || (jp ? JP_WC.w : WC_W), wcD = jp ? JP_WC.d : WC_D, T = WALL_T;
-    const kx = right ? W - 0.65 : 0.65;
+    // (the drive-through's station on the kitchen end's wall: the kitchen door and the staff's way
+    // round the counter's end stepped in past it)
+    const dHere = !!dwin && dwin.wall === (right ? 'right' : 'left'), kx = right ? W - 0.65 - (dHere ? 0.6 : 0) : 0.65 + (dHere ? 0.6 : 0);
     // (a piece's footprint centered at (cx, cy), turned a)
     const putAt = (spec, cx, cy, a, z, o) => { const f = L.fp(spec), c = toRoom([(f.mn[0] + f.mx[0]) / 2, (f.mn[1] + f.mx[1]) / 2], 0, 0, a); return L.put(spec, cx - c[0], cy - c[1], a, z, o); };
     const topOf = (p) => (p.surfaces && p.surfaces[0] ? p.surfaces[0].z : p.z1);
@@ -2163,7 +2167,7 @@
     const backBlock = () => {
       // (with a kitchen behind, the restrooms' end kept: a shallow back zone opens its pair of
       // restrooms straight off the dining room, the second door 2.9 m along)
-      const mR = room.wc ? wcW + T + 0.35 : room.hasBack ? (W >= 9.5 ? 3.9 : 2.1) : 1.0, mK = room.hasBack ? 1.0 : 1.2;
+      const mR = room.wc ? wcW + T + 0.35 : room.hasBack ? (W >= 9.5 ? 3.9 : 2.1) : 1.0, mK = (room.hasBack ? 1.0 : 1.2) + (dHere ? 0.6 : 0);
       const x0 = right ? mR : mK, x1 = right ? W - mK : W - mR;
       if (x1 - x0 < 1.8) return false;
       const lo = Math.max(x0, right ? 0 : kx + 0.6) + 0.02, hi = Math.min(x1, right ? kx - 0.6 : W) - 0.02;
@@ -2271,6 +2275,14 @@
       // (and the staff's way in round its kitchen end, kept clear)
       out.staff = [[cr[0] - 0.3, cr[1], cr[2] + 0.3, D], right ? [cr[2], cr[1] - 0.9, W, D] : [0, cr[1] - 0.9, cr[0], D]];
       out.targets.push({ what: 'the staff aisle', p: [(cr[0] + cr[2]) / 2, (cr[3] + lineFront) / 2], r: 0.3 });
+      // (the drive-through's station at its window: the POS and the headsets, the bags handed out)
+      if (dHere) {
+        const yc = (dwin.a + dwin.b) / 2, wu = L.roll('drivewindow', 'fastfood', null, { w: Math.max(1.5, dwin.b - dwin.a + 0.12), d: 0.55, h: Math.min(H - 0.1, dwin.head + 0.06) });
+        wu.sill = dwin.sill;
+        const wf = L.fp(wu);
+        L.put(wu, sw.at(wf.mx[1], 0), yc, sw.a, 0, { role: 'drive-through window', atWindow: true });
+        out.targets.push({ what: 'the drive-through window', p: [sw.at(wf.mx[1] - wf.mn[1] + 0.4, 0), yc], r: 0.3 });
+      }
       // the register at the end nearer the door, its keys to the staff; the slice warmer by it
       if (back === 'order') {
         out.targets.push({ what: 'the order counter', p: [(cr[0] + cr[2]) / 2, cr[1] - 0.45], r: 0.35 });
@@ -5848,7 +5860,7 @@
       else if (STAFF.includes(d.kind)) fix = { kind: ['staff'] };
       else continue;
       const sp = L.roll('sign', look, Object.assign({ mount: ['flat'] }, fix, jp || fix.pict && fix.pict[0] === 'pair' ? { braille: ['none'] } : { braille: ['strip'], plate: ['square'] }));
-      put(sp, d.x + d.w / 2 + 0.38, w, zOf(sp));
+      put(sp, d.hinge === 'end' ? d.x - d.w / 2 - 0.38 : d.x + d.w / 2 + 0.38, w, zOf(sp));
     }
     // the hall arrows
     const hall = plan.doors.find((d) => d.kind === 'hall'), wcs = plan.doors.filter((d) => d.kind === 'restroom' && d.wi === 1);
@@ -6930,6 +6942,15 @@
       for (const p of ex2.inset.pieces) { const zi = rooms.findIndex((z) => z.id === p.inRoom); if (zi > 0) p.zone = zi; }
     }
     exitSigns(L, r, doors, rooms);
+    // (a door into a hall hinged at the end nearer the hall's own end: open, its leaf folds back
+    // against that wall, not across the hall; the leaf's side, d.hinge)
+    for (const d of doors) {
+      if (d.wall !== 'inner' || d.leaf || d.hinge) continue;
+      const w = walls0[d.wi];
+      if (!w || w.x1 - w.x0 < w.y1 - w.y0) continue;
+      const sg = d.swing || 1, py = sg > 0 ? w.y1 + 0.3 : w.y0 - 0.3, z = rooms.find((q) => q.kind === 'hall' && d.x > q.rect[0] && d.x < q.rect[2] && py > q.rect[1] && py < q.rect[3]);
+      if (z && z.rect[2] - (d.x + d.w / 2) < d.x - d.w / 2 - z.rect[0] - 0.05) d.hinge = 'end';
+    }
     const out = { room: r, rooms, walls: walls0, pieces: L.pieces, doors, windows: r.windows, transom: r.transom, floor: ex2.floor, floorMat, wall: ex2.wall, accent: ex2.accent === false ? null : ex2.accent || I.rollAccent(r), scheme: pc.scheme || null, targets: [...(ex2.targets || []), ...(back ? back.targets : wc ? wc.targets : [])] };
     if (scores) out.schemes = scores.map((o) => ({ scheme: o.c.scheme, wc: o.c.wc, score: +o.s.toFixed(2) }));
     // each door's middle (the room's frame: x, y)
@@ -7205,11 +7226,12 @@
         continue;
       }
       if (d.wall === 'inner') {
-        // a plain door in a wall between rooms, hinged at its low end, swinging to the side d.swing
-        const w = plan.walls[d.wi], lp = {}, yc = (w.y0 + w.y1) / 2;
-        box(lp, 'door', [d.w / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
-        box(lp, 'pull', [d.w - 0.1, 1.0, 0], [0.03, 0.03, 0.12]);
-        rec.leaves.push({ kind: 'swing', sign: d.swing || 1, rot0: 0, at: [a, 0, -yc], lw: d.w, parts: lp });
+        // a plain door in a wall between rooms, hinged at its low end (its high end: d.hinge 'end'),
+        // swinging to the side d.swing
+        const w = plan.walls[d.wi], lp = {}, yc = (w.y0 + w.y1) / 2, s = d.hinge === 'end' ? -1 : 1;
+        box(lp, 'door', [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
+        box(lp, 'pull', [s * (d.w - 0.1), 1.0, 0], [0.03, 0.03, 0.12]);
+        rec.leaves.push({ kind: 'swing', sign: s * (d.swing || 1), rot0: 0, at: [s > 0 ? a : b, 0, -yc], lw: d.w, parts: lp });
         rec.auto = false;
         continue;
       }
@@ -7378,6 +7400,11 @@
       if (key.startsWith('floor:')) return (mats[key] = F.material(THREE, key.slice(6), o.renderer));
       const m = I.SHELL_MATS[key] || {}, side = m.double ? THREE.DoubleSide : THREE.FrontSide;
       if (m.unlit) return (mats[key] = new THREE.MeshBasicMaterial({ color: m.color, side }));
+      if (key === 'frame' && plan.room && Array.isArray(plan.room.frame)) {
+        const fc = new THREE.Color().setRGB(plan.room.frame[0], plan.room.frame[1], plan.room.frame[2]), sm = new THREE.MeshStandardMaterial({ color: fc, roughness: 0.4, metalness: 0.25 });
+        sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: false });
+        return (mats[key] = sm);
+      }
       const col = key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : key === 'accent' ? new THREE.Color(plan.accent ? plan.accent.color : plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
       const sm = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 });
       // (lit by the room's lamps in the shader, as the pieces are: js/furnish.js F.roomLightShader)
@@ -7497,7 +7524,7 @@
     }
     plan.doors.forEach((d, i) => {
       if (open[i] || d.fixed) {
-        if (o.leaves && d.wall === 'inner') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02; quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
+        if (o.leaves && d.wall === 'inner') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02; quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
         return;
       }
       if (d.wall === 'front') quadV(at('front', d.x - d.w / 2), at('front', d.x + d.w / 2), 0, d.top || 2.2);
@@ -7624,7 +7651,7 @@
     // the windows: the ground floor's glass on the front and the two sides (the back's stay painted;
     // so do the sides' behind the partition, when the room has back rooms: their walls are solid)
     // (room 32 is a cleaner's or a coin laundry: the building's trade says which)
-    const fr = FRONTS[recipe] || FRONTS.shop, bz = backZone({ recipe, W, D });
+    const fr = FRONTS[recipe] || FRONTS.shop, bz = backZone({ recipe, venue: roll ? roll.venue : undefined, W, D });
     const out = { windows: [], wins: [door], cuts: [] };
     const cutOf = (w, extra = 0) => ({ cx: w.x, cy: w.y, ux: -w.ny, uy: w.nx, hu: w.w / 2 + extra, hd: 0.3, z0: w.z - w.h / 2 - extra, z1: w.z + w.h / 2 + extra });
     for (const w of wins) {
@@ -7659,7 +7686,9 @@
     const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : {}), seed: K.roomSeed(b.id), W, D, H,
       freestanding: whole && I.freestanding(b), ...(backAt != null ? { backAt } : {}), ...(roll && roll.edits && roll.edits.length ? { edits: roll.edits } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
-      transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null };
+      transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null,
+      // (the storefront's frames in the facade's own door frame color, linear rgb: inside = outside)
+      ...(Array.isArray(door.frame) ? { frame: door.frame.map((v) => +(+v).toFixed(4)) } : {}) };
     // (its services as the outside draws them, K.servicesOf: the plan's points carried into this frame)
     const sv = K.servicesOf && K.servicesOf(b);
     if (sv && sv.room.recipe === recipe) room.services = K.mapServices(sv.plan, ([x, y]) => { const p = sv.at(x, y); return [rx(p), ry(p)]; });
