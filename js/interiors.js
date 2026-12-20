@@ -4111,7 +4111,10 @@
 
   RECIPES.shop = (L, room, R) => {
     const { W, D, H } = room, door = room.doors[0], out = { targets: [] }, kind = I.venueOf(room) || 'variety';
-    const sd = door.x < W / 2 ? 1 : -1, X = (u) => (sd > 0 ? u : W - u), inward = sd > 0 ? Math.PI / 2 : -Math.PI / 2;
+    // (the cash wrap on the door's side; a drive-through pharmacy's across from its dispensary, which
+    // the lane puts on its own wall)
+    const dw0 = kind === 'pharmacy' && W >= 6 && D >= 8 ? (room.windows || []).find((w) => w.drive === 'pharmacy' && (w.wall === 'left' || w.wall === 'right')) : null;
+    const sd = dw0 ? (dw0.wall === 'left' ? -1 : 1) : door.x < W / 2 ? 1 : -1, X = (u) => (sd > 0 ? u : W - u), inward = sd > 0 ? Math.PI / 2 : -Math.PI / 2;
     const apparel = kind === 'boutique' || kind === 'outfitter', aStyle = kind === 'outfitter' ? 'outfitter' : kind === 'gifts' ? 'gifts' : 'boutique';
     const narrow = W < 5.2;
     // (a liquor store's or a sake shop's drink: bottles on the walls and the gondolas, the cooler
@@ -4147,55 +4150,166 @@
     let u0 = counterEdge + 1.2, u1 = W - WALL_D - 0.9, y0 = 1.6, y1 = D - WALL_D - 0.9;
     // the staff door, on the back wall at the counter's side (a pharmacy's in its dispensary)
     let staffU = 0.6;
-    // a pharmacy: the dispensary across the back (its shelves on the back wall clear of the staff
-    // door, the counter 1.0 m before them, its pickup end the inner one), the waiting chairs on the far
-    // wall by it; the floor stops 1.2 m short of the counter (the queue)
-    // (a drive-through's pickup window, K.drivePlan: the dispensary on its wall, 3.2 m deep, the
-    // window unit on that wall between the counter's back and the staff door's swing)
+    // a pharmacy (INTERIORS_GUIDE.md, shops: Pharmacy): the dispensary, a room of its own in a back
+    // corner closed to customers (on the drive-through's wall when there is one, K.drivePlan). Its
+    // front: the service casework (drop-off, pick-up, consult), wall over it to the ceiling, the
+    // staff's locked door at its inner end; its inner side a wall. Inside: stock shelving down the
+    // back wall and in rows, will-call by the pick-up end (and the drive-through's unit), the staff's
+    // workstations on the inner wall, the refrigerator, the safe and a hand sink. Before it the queue's
+    // stanchions, the waiting chairs, the blood-pressure kiosk; a consultation room beside it in a
+    // big store. out.inset: its rooms, walls and doors (I.plan adds them). Japan's (調剤室): its front
+    // the seated medication counters, open above them to a bulkhead so the waiting side sees in; the
+    // drawer cabinets and the tablet packager inside, no will-call, no drive-through; stools at the
+    // counters and rows of waiting chairs facing them.
     const dwin = kind === 'pharmacy' ? (room.windows || []).find((w) => w.drive === 'pharmacy' && (w.wall === 'left' || w.wall === 'right')) : null;
     let XS = X;
-    if (kind === 'pharmacy' && W >= 5 && D >= 7.5) {
-      const X = dwin ? (dwin.wall === 'left' ? (u) => u : (u) => W - u) : XS, sdP = dwin ? (dwin.wall === 'left' ? 1 : -1) : sd;
+    if (kind === 'pharmacy' && W >= 6 && D >= 8) {
+      // (on the drive-through's wall; else in the back corner away from the door, clear of the cash
+      // wrap and its queue)
+      const sdP = dwin ? (dwin.wall === 'left' ? 1 : -1) : -sd, X = sdP > 0 ? (u) => u : (u) => W - u;
       XS = X;
-      const sh0 = L.roll('shelving', 'drugstore', { kind: ['wall'], goods: ['packaged'] }, { depth: 0.4 }), shD = depthOf(L, sh0);
-      let u = 1.25;
-      const uEnd = Math.min(W - 0.3, 1.25 + Math.max(3.0, (W - 1.25) * 0.65));
-      while (uEnd - u >= 0.95) {
-        const sh = Object.assign(L.roll('shelving', 'drugstore', { kind: ['wall'] }, { bays: Math.min(4, Math.floor((uEnd - u) / 0.95)) + 0.5, depth: 0.4 }), { frame: sh0.frame, colors: sh0.colors, goods: sh0.goods });
-        const f = L.fp(sh), wd = f.mx[0] - f.mn[0];
-        if (u + wd > uEnd + 1e-6) break;
-        L.put(sh, X(u + wd / 2), D - 0.05 - f.mx[1], 0, 0, { role: 'dispensary shelves' });
-        u += wd + 0.01;
-      }
-      const pl = Math.max(1.6, Math.min(3.6, uEnd - 0.05 - 0.9)), pc = L.roll('counter', 'store', { shape: ['straight'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: pl }), pf = L.fp(pc);
-      // (the counter's back 1.0 m before the shelves; with a pickup window, before the window unit)
-      const pLen = pf.mx[0] - pf.mn[0], yB = D - 0.05 - shD - 1.0, py = (dwin ? Math.min(yB, dwin.a - 0.12) : yB) - pf.mx[1], pu = 0.05 + pLen / 2;
-      // (facing the front, its inner end open for the staff, the way in behind it)
-      const pcPiece = L.put(pc, X(pu), py, 0, 0, { role: 'pharmacy counter' }), pFront = pcPiece.rect[1];
-      const e = L.roll('equipment', 'konbini', { kind: ['register'] }), ef = L.fp(e), ew = ef.mx[0] - ef.mn[0];
-      L.put(e, X(pLen - 0.3 - ew / 2), (pcPiece.rect[1] + pcPiece.rect[3]) / 2, Math.PI, pcPiece.z1, { role: 'register', on: pcPiece });
-      out.staff.push([Math.min(X(0), X(pLen + 0.05)), pFront, Math.max(X(0), X(pLen + 0.05)), D]);
-      out.targets.push({ what: 'the pharmacy counter', p: [X(pLen - 0.5), pFront - 0.45], r: 0.35 }, { what: 'the dispensary', p: [X(0.6 + 0.6), D - 0.05 - shD - 0.5], r: 0.3 });
-      // (the pickup window's unit: its back to the window's wall, under the glass, the surround
-      // round the opening; the staff's place before it)
+      const jp = isJP(room), PS = jp ? 'jp' : 'pharmacy';
+      const T = K.WALL_T, xr = (a, b) => [Math.min(X(a), X(b)), Math.max(X(a), X(b))];
+      const Wd = +(jp ? Math.min(8, Math.max(3.6, W * 0.45)) : Math.min(10, Math.max(4.2, W * 0.5))).toFixed(3), dd = +(jp ? Math.min(4.6, Math.max(3.4, D * 0.3)) : Math.min(5.5, Math.max(dwin ? 4.6 : 3.8, D * 0.3))).toFixed(3);
+      const yd = +(D - dd).toFixed(3), yw0 = +(yd - T).toFixed(3), inn = [];
+      const inRoom = (p, id) => { p.inRoom = id; inn.push(p); return p; };
+      // (the front: a stub of wall at the side wall, the casework, the wall with the staff's door)
+      const Ls = +Math.min(jp ? 4.5 : 8, Wd - 1.5).toFixed(3);
+      const svc = jp ? L.roll('pharmacy', 'jp', { kind: ['medcounter'] }, { w: Ls, d: 0.7, h: 1.3 }) : L.roll('pharmacy', 'pharmacy', { kind: ['service'] }, { w: Ls, d: 0.8, h: Math.min(H - 0.3, 2.5) }), sf = L.fp(svc);
+      const svcP = L.put(svc, X(0.3 + Ls / 2), yw0 - 0.08 - sf.mn[1], 0, 0, { role: jp ? 'medication counter' : 'pharmacy counter' });
+      const zOver = jp ? Math.min(H - 0.35, 2.4) : svc.h;
+      const sx = xr(0.3, 0.3 + Ls), walls = [], doors = [], rooms = [], tg = [];
+      walls.push({ x0: xr(0, 0.3)[0], y0: yw0, x1: xr(0, 0.3)[1], y1: yd });
+      if (H - zOver > 0.05) walls.push({ x0: sx[0], y0: yw0, x1: sx[1], y1: yd, z0: +zOver.toFixed(3) });
+      const wD = walls.length;
+      walls.push({ x0: xr(0.3 + Ls, Wd + T)[0], y0: yw0, x1: xr(0.3 + Ls, Wd + T)[1], y1: yd });
+      walls.push({ x0: xr(Wd, Wd + T)[0], y0: yd, x1: xr(Wd, Wd + T)[1], y1: D });
+      const dU = Wd - 0.55;
+      doors.push({ wall: 'inner', wi: wD, kind: 'staff', x: +X(dU).toFixed(3), w: 0.9, swing: 1 });
+      const dr = xr(0, Wd);
+      rooms.push({ id: 'dispensary', kind: 'dispensary', rect: [dr[0], yd, dr[1], D] });
+      tg.push({ what: 'the pharmacy counter', p: [X(0.3 + Ls * 0.25), jp ? svcP.rect[1] - 1.1 : yw0 - 0.6], r: 0.35 }, { what: 'the dispensary door', p: [X(dU), yw0 - 0.45], r: 0.3 });
+      // (inside: the drive-through's unit on the side wall, its window from the plan)
+      let unitY0 = D, unitD = 0;
       if (dwin) {
         const sw = sideWall(W, dwin.wall === 'right'), yc = (dwin.a + dwin.b) / 2;
         const wu = L.roll('drivewindow', 'pharmacy', null, { w: dwin.b - dwin.a + 0.12, d: 0.55, h: Math.min(H - 0.1, dwin.head + 0.06) });
         wu.sill = dwin.sill;
-        const wf = L.fp(wu);
-        L.put(wu, sw.at(wf.mx[1], 0), yc, sw.a, 0, { role: 'pickup window', atWindow: true });
-        out.targets.push({ what: 'the pickup window', p: [X(wf.mx[1] - wf.mn[1] + 0.45), yc], r: 0.3 });
+        const wf = L.fp(wu), up = inRoom(L.put(wu, sw.at(wf.mx[1], 0), yc, sw.a, 0, { role: 'pickup window', atWindow: true }), 'dispensary');
+        unitY0 = up.rect[1]; unitD = wf.mx[1] - wf.mn[1];
+        tg.push({ what: 'the pickup window', p: [X(unitD + 0.45), yc], r: 0.3 });
       }
-      // (the waiting chairs: on the far wall by the pickup end, facing in; on the cash wrap's wall,
-      // past its queue)
+      // (the back wall: from the inner end the refrigerator, the safe, a hand sink; stock shelving on
+      // to the side wall)
+      // (each piece's right end at u, going toward the side wall; u then past what it took up)
+      const uOf = (p) => (sdP > 0 ? p.rect[0] : W - p.rect[2]);
+      const back = (spec, u, role) => { const f = L.fp(spec), w = f.mx[0] - f.mn[0]; const p = inRoom(L.put(spec, X(u - w / 2), D - 0.03 - f.mx[1], 0, 0, { role }), 'dispensary'); const e = (sdP > 0 ? p.rect[2] : W - p.rect[0]) - u; if (e > 0) { p.x += sdP > 0 ? -e : e; p.rect = [p.rect[0] + (sdP > 0 ? -e : e), p.rect[1], p.rect[2] + (sdP > 0 ? -e : e), p.rect[3]]; } return p; };
+      const wsD = 0.7;
+      // (the stock room's door: past the dispensary when the stock room reaches that far (its far end
+      // the restroom and the hall, about 5 m), else in the dispensary's back wall by the workstations)
+      // (the stock room stops short of the restrooms and the hall, about 6.4 m from the far wall)
+      const hasCons = !jp && W >= 14 && D >= 12, doorIn = room.hasBack && Wd + T + (hasCons ? 2.2 + T : 0) + 1.3 > W - 6.5;
+      let u = Wd - wsD - 0.05;
+      if (doorIn) { staffU = u - 0.5; u -= 1.05; }
+      for (const [spec, role] of [[L.roll('pharmacy', PS, { kind: ['fridge'] }), 'pharmacy refrigerator'], [L.roll('pharmacy', 'pharmacy', { kind: ['safe'] }, { h: 1.2 }), 'safe'], [L.roll('kitchen', 'diner', { kind: ['handsink'] }, { w: 0.4 }), 'hand sink']]) {
+        const f = L.fp(spec), w = f.mx[0] - f.mn[0];
+        if (u - w < 1.5) break;
+        u = uOf(back(spec, u, role)) - 0.05;
+      }
+      // (Japan's: the drawer cabinets, 1.8 m at most each)
+      const sh1 = jp ? L.roll('pharmacy', 'jp', { kind: ['drawers'] }, { d: 0.42, h: Math.min(2.0, H - 0.4) }) : L.roll('pharmacy', 'pharmacy', { kind: ['stock'], sided: ['one'] }, { d: 0.42, h: Math.min(2.2, H - 0.4) });
+      for (let k = 0; k < 6 && u - 0.05 >= 0.9; k++) {
+        const w = Math.min(jp ? 1.8 : 3.6, Math.floor((u - 0.05) / 0.9) * 0.9), sp = Object.assign({}, sh1, { w });
+        u = uOf(back(sp, u, jp ? 'drawer cabinets' : 'stock shelving')) - 0.02;
+      }
+      // (the inner wall: the staff's workstations, clear of the door's swing)
+      const wy0 = Math.max(yd + 1.0, svcP.rect[3] + 1.0), wy1 = D - 0.5;
+      // (Japan's: the tablet packager past them when there is room)
+      const pk = jp ? L.roll('pharmacy', 'jp', { kind: ['packager'] }, { w: 0.75, d: 0.7, h: Math.min(1.6, H - 0.5) }) : null, pkW = pk && wy1 - wy0 >= 2.0 ? 0.8 : 0;
+      if (wy1 - wy0 - pkW >= 1.2) {
+        const ws = L.roll('pharmacy', PS, { kind: ['workstation'] }, { w: Math.min(4.8, wy1 - wy0 - pkW), d: wsD, h: Math.min(2.0, H - 0.4) }), wf = L.fp(ws);
+        const a = sdP > 0 ? -Math.PI / 2 : Math.PI / 2;
+        const wp = inRoom(L.put(ws, X(Wd - 0.02 - wf.mx[1]), wy0 + (wf.mx[0] - wf.mn[0]) / 2, a, 0, { role: 'workstation' }), 'dispensary');
+        if (pkW) { const pf = L.fp(pk); inRoom(L.put(pk, X(Wd - 0.02 - pf.mx[1]), wp.rect[3] + 0.05 + (pf.mx[0] - pf.mn[0]) / 2, a, 0, { role: 'tablet packager' }), 'dispensary'); }
+        tg.push({ what: 'the workstations', p: [X(Wd - wsD - 0.5), wy0 + 0.6], r: 0.3 });
+      }
+      // (will-call: on the side wall from behind the casework to the drive-through's unit)
+      const cBack = svcP.rect[3], wcy0 = cBack + 0.9, wcy1 = Math.min(unitY0 - 0.05, D - 0.5);
+      let wcDone = jp;
+      if (!jp && wcy1 - wcy0 >= 1.2) {
+        wcDone = true;
+        const wc = L.roll('pharmacy', 'pharmacy', { kind: ['willcall'], file: ['bins'] }, { w: Math.min(3.6, wcy1 - wcy0), d: 0.5, h: Math.min(2.0, H - 0.4) }), wf = L.fp(wc), sw = sideWall(W, sdP < 0);
+        inRoom(L.put(wc, sw.at(wf.mx[1], 0.02), wcy0 + (wf.mx[0] - wf.mn[0]) / 2, sw.a, 0, { role: 'will-call' }), 'dispensary');
+        tg.push({ what: 'will-call', p: [X(0.5 + 0.45), wcy0 + 0.5], r: 0.3 });
+      }
+      // (rows of two-sided stock shelving across the middle, an aisle round each)
+      const ru0 = Math.max(dwin ? unitD + 1.0 : 1.4, 1.4), ru1 = Wd - wsD - 1.0, rb0 = cBack + 1.0, rb1 = D - 0.45 - 0.95;
+      if (ru1 - ru0 >= 1.8) {
+        const rD = 0.66, nR = Math.max(0, Math.floor((rb1 - rb0 + 0.95) / (rD + 0.95)));
+        for (let k = 0; k < nR; k++) {
+          const yc = rb0 + rD / 2 + k * (rD + 0.95);
+          let ua = ru0;
+          // (no room for will-call on the side wall: the first row's pick-up end is its bag rack)
+          if (!k && !wcDone) {
+            const wl = Math.min(2.4, Math.max(1.2, (ru1 - ru0) * 0.45)), wc = L.roll('pharmacy', 'pharmacy', { kind: ['willcall'], file: ['bags'] }, { w: wl, d: 0.55, h: Math.min(1.9, H - 0.4) });
+            inRoom(L.put(wc, X(ua + wl / 2), yc, 0, 0, { role: 'will-call' }), 'dispensary');
+            tg.push({ what: 'will-call', p: [X(ua + wl / 2), yc - 0.33 - 0.45], r: 0.3 });
+            ua += wl + 0.05; wcDone = true;
+          }
+          const w = Math.min(3.6, Math.floor((ru1 - ua) / 0.9) * 0.9);
+          if (w < 0.9) continue;
+          const sp = L.roll('pharmacy', PS, { kind: ['stock'], sided: ['two'] }, { w, d: rD, h: Math.min(2.0, H - 0.4) });
+          inRoom(L.put(sp, X(ua + w / 2), yc, 0, 0, { role: 'stock shelving' }), 'dispensary');
+        }
+      }
+      // (the customers' side: the queue's stanchions out from the casework between its first two
+      // stations, the blood-pressure kiosk on the back wall past the dispensary)
+      // (Japan's: a stool at each of the medication counter's stations instead)
+      const stool = jp ? L.roll('chair', 'fastfood', { kind: ['side-chair'], height: ['low'] }) : null;
+      if (jp) {
+        const n = Math.max(2, Math.round(Ls / 1.0)), stw = Ls / n, cf2 = L.fp(stool);
+        for (let k = 0; k < n; k++) out.targets.push(...seatTargets(L.put(stool, X(0.3 + (k + 0.5) * stw), svcP.rect[1] - 0.1 - cf2.mx[1] + 0.15, Math.PI, 0, { role: 'chair', group: 'counter' }), 'a stool'));
+      } else {
+        const st = L.roll('bank', 'bank', { kind: ['stanchion'] }, { w: 1.8 }), stf = L.fp(st), nP = L.pieces.length;
+        const stP = L.put(st, X(0.3 + Ls / Math.max(2, Math.min(5, Math.floor((Ls - 0.16) / 1.5)))), yw0 - 0.1 - (stf.mx[0] - stf.mn[0]) / 2, Math.PI / 2, 0, { role: 'stanchions' });
+        if (L.pieces.slice(0, nP).some((q) => !q.on && !q.flat && rectHit(q.rect, stP.rect, 0.1))) L.pieces.pop();
+      }
+      let uOut = Wd + T + 0.1;
+      // (a consultation room beside it in a big store: a table and two chairs, its door off the floor)
+      if (hasCons) {
+        const cw = 2.2, cd = 2.4, cy0 = D - cd;
+        const cr = xr(Wd + T, Wd + T + cw), cwi = walls.length;
+        walls.push({ x0: xr(Wd + T, Wd + T + cw + T)[0], y0: cy0 - T, x1: xr(Wd + T, Wd + T + cw + T)[1], y1: cy0 });
+        walls.push({ x0: xr(Wd + T + cw, Wd + T + cw + T)[0], y0: cy0, x1: xr(Wd + T + cw, Wd + T + cw + T)[1], y1: D });
+        doors.push({ wall: 'inner', wi: cwi, kind: 'consult', x: +X(Wd + T + cw - 0.6).toFixed(3), w: 0.9, swing: 1 });
+        rooms.push({ id: 'consult', kind: 'consult', rect: [cr[0], cy0, cr[1], D] });
+        const tb = L.roll('table', 'dining', { shape: ['square'] }, { W: 0.76 }), tbf = L.fp(tb), ch = L.roll('chair', 'dining', { kind: ['side-chair'] }), chf = L.fp(ch);
+        const tx = X(Wd + T + 0.2 + (tbf.mx[0] - tbf.mn[0]) / 2), ty = D - 0.05 - tbf.mx[1] - 0.3;
+        inRoom(L.put(tb, tx, ty, 0, 0, { role: 'consult table', group: 'consult' }), 'consult');
+        inRoom(L.put(ch, tx, ty - (tbf.mx[1] - tbf.mn[1]) / 2 - chf.mx[1] + 0.12, 0, 0, { role: 'chair', group: 'consult' }), 'consult');
+        tg.push({ what: 'the consultation room', p: [X(Wd + T + cw - 0.6), cy0 + 0.5], r: 0.3 });
+        uOut = Wd + T + cw + T + 0.1;
+      }
+      // (the stock room's door past it all, on the back wall)
+      if (!doorIn) { staffU = uOut + 0.55; uOut += 1.15; }
+      const kio = L.roll('pharmacy', 'pharmacy', { kind: ['kiosk'] }), kf = L.fp(kio), kw = kf.mx[0] - kf.mn[0];
+      if (!jp && uOut + kw < W - (room.hasBack ? 1.5 : 0.3)) { L.put(kio, X(uOut + kw / 2), D - 0.05 - kf.mx[1], 0, 0, { role: 'blood pressure kiosk' }); tg.push({ what: 'the kiosk', p: [X(uOut + kw / 2), D - 0.05 - (kf.mx[1] - kf.mn[1]) - 0.4], r: 0.3 }); }
+      out.staff.push([xr(0, Wd + T)[0], yw0 - 0.1, xr(0, Wd + T)[1], D]);
+      out.targets.push(...tg);
+      out.inset = { walls, doors, rooms, pieces: inn };
+      // (the waiting chairs: on the far wall facing in, before the dispensary's front)
       const chair = L.roll('chair', 'fastfood', { kind: ['side-chair'], height: ['low'] }), chf = L.fp(chair), fw = sideWall(W, sdP > 0);
-      for (let i = 0; i < 3; i++) {
-        const y = pFront - 1.6 - i * 0.6;
-        if (y < y0 + 1.5 || W - pLen - 0.05 < 1.4 || (sdP !== sd && y - 0.3 < cy + cLen / 2 + 1.2)) break;
+      // (Japan's: a row of chairs facing the counters, 1.4 m back from the stools)
+      if (jp) {
+        const nC = Math.floor((Ls + 0.3) / 0.55), yC = svcP.rect[1] - 0.1 - 0.5 - 1.4;
+        if (yC - 0.3 > y0 + 1.0) for (let i = 0; i < nC; i++) out.targets.push(...seatTargets(L.put(chair, X(0.3 + 0.275 + i * 0.55), yC, Math.PI, 0, { role: 'chair', group: 'wait' }), 'a chair'));
+      }
+      for (let i = 0; i < (jp ? 0 : 3); i++) {
+        const y = yw0 - 1.6 - i * 0.6;
+        if (y < y0 + 1.5 || W - Wd < 3 || (sdP !== sd && y - 0.3 < cy + cLen / 2 + 1.2)) break;
         out.targets.push(...seatTargets(L.put(chair, fw.at(chf.mx[1], 0.05), y, fw.a, 0, { role: 'chair', group: 'wait' }), 'a chair'));
       }
-      y1 = pFront - 1.2;
-      staffU = 0.6;
+      y1 = jp ? svcP.rect[1] - 0.1 - 0.5 - 1.4 - 0.3 - 1.0 : yw0 - 2.2;
     }
     // a neighborhood grocery: the deli and meat case across the back wall's far end (its glass to the
     // front, the staff aisle behind it, a worktable on the wall), the dairy and drinks coolers down the
@@ -6805,8 +6919,18 @@
     const floorMat = fm && lib[fm] ? fm : fm ? `floor.${ex2.floor.pattern}.0` : null;
     const rooms = [{ id: 'front', kind: 'front', rect: [0, 0, r.W, back ? bz.Df : r.D], floorMat }, ...(back ? back.rooms : wc ? wc.rooms : [])];
     const doors = back ? [...r.doors, ...back.doors] : [...r.doors, ...(wc ? wc.doors : []), ...(ex2.doors || []).filter((d) => !wc || d.wall !== 'back' || d.x + d.w / 2 < wc.rect[0] - 0.1 || d.x - d.w / 2 > wc.rect[2] + 0.1)];
+    // (rooms the recipe set into the front room, a pharmacy's dispensary: their walls after the
+    // others, their doors' walls renumbered, their pieces in their own zones)
+    let walls0 = back ? back.walls : wc ? wc.walls : [];
+    if (ex2.inset) {
+      const base = walls0.length;
+      walls0 = [...walls0, ...ex2.inset.walls];
+      rooms.push(...ex2.inset.rooms);
+      doors.push(...ex2.inset.doors.map((d) => Object.assign({}, d, { wi: d.wi + base })));
+      for (const p of ex2.inset.pieces) { const zi = rooms.findIndex((z) => z.id === p.inRoom); if (zi > 0) p.zone = zi; }
+    }
     exitSigns(L, r, doors, rooms);
-    const out = { room: r, rooms, walls: back ? back.walls : wc ? wc.walls : [], pieces: L.pieces, doors, windows: r.windows, transom: r.transom, floor: ex2.floor, floorMat, wall: ex2.wall, accent: ex2.accent === false ? null : ex2.accent || I.rollAccent(r), scheme: pc.scheme || null, targets: [...(ex2.targets || []), ...(back ? back.targets : wc ? wc.targets : [])] };
+    const out = { room: r, rooms, walls: walls0, pieces: L.pieces, doors, windows: r.windows, transom: r.transom, floor: ex2.floor, floorMat, wall: ex2.wall, accent: ex2.accent === false ? null : ex2.accent || I.rollAccent(r), scheme: pc.scheme || null, targets: [...(ex2.targets || []), ...(back ? back.targets : wc ? wc.targets : [])] };
     if (scores) out.schemes = scores.map((o) => ({ scheme: o.c.scheme, wc: o.c.wc, score: +o.s.toFixed(2) }));
     // each door's middle (the room's frame: x, y)
     for (const d of out.doors) d.at = d.wall === 'inner' ? [d.x, (out.walls[d.wi].y0 + out.walls[d.wi].y1) / 2] : d.wall === 'front' ? [d.x, 0] : d.wall === 'back' ? [d.x, r.D] : d.wall === 'left' ? [0, d.x] : [r.W, d.x];

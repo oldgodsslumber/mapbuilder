@@ -1,0 +1,338 @@
+// The pharmacy for the furniture catalog (INTERIORS_GUIDE.md, shops: Pharmacy). One family,
+// `pharmacy`, the pieces of a dispensary closed to customers:
+// - service: the dispensary's front, built-in casework the width of the room: the staff's work top,
+//   the customers' raised transaction ledge, a station per window (drop-off, pick-up, consult) with
+//   privacy dividers, its register and its sign on the header over it, and the roll-down grille's
+//   box and side rails that close the front out of hours;
+// - workstation: the staff's casework run (drawers, a work top, a riser shelf of bins, monitors, a
+//   label printer, counting trays);
+// - stock: shelving of stock bottles, one-sided against a wall or two-sided in rows;
+// - willcall: the will-call rack, hanging paper bags on rails or a wall of bins, filed by name;
+// - fridge: the pharmacy refrigerator, glass door, its shelves of boxed vaccines and insulin;
+// - safe: the controlled-drug safe on its plinth;
+// - kiosk: the blood-pressure kiosk for customers (a seat, the cuff, a screen);
+// - Japan: drawers (the medicine cabinet of small labeled drawers), packager (the powder and
+//   tablet packaging machine), medcounter (the seated medication counter, dividers between its
+//   stations).
+// Back toward the wall (or the staff's side) at +y, front toward -y. Loads after js/furnish-trades.js.
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const MB = G.MB;
+  const F = MB.furnish;
+  const K = MB.meshkit;
+  const { lin } = K;
+  const pick = F.pick;
+  const SHARP = F.SHARP;
+  const WALL = F.WALL;
+
+  const PK = {
+    service: { w: [2.4, 9.0], d: [0.75, 0.9], h: [2.3, 2.7] },
+    workstation: { w: [1.2, 4.8], d: [0.6, 0.76], h: [1.8, 2.1] },
+    stock: { w: [0.9, 3.6], d: (s) => (s.sided === 'two' ? [0.6, 0.9] : [0.35, 0.45]), h: [1.8, 2.2] },
+    willcall: { w: [1.2, 3.6], d: [0.5, 0.65], h: [1.7, 2.0] },
+    fridge: { w: [0.6, 0.75], d: [0.65, 0.8], h: [1.8, 2.0] },
+    safe: { w: [0.5, 0.8], d: [0.45, 0.6], h: [0.9, 1.5] },
+    kiosk: { w: [0.8, 1.0], d: [0.9, 1.2], h: [1.3, 1.6] },
+    drawers: { w: [0.9, 1.8], d: [0.4, 0.45], h: [1.8, 2.1] },
+    packager: { w: [0.6, 0.9], d: [0.6, 0.75], h: [1.3, 1.7] },
+    medcounter: { w: [1.8, 4.5], d: [0.6, 0.75], h: [1.2, 1.4] },
+  };
+  const dim = (k) => (s) => { const v = PK[s.kind][k]; return typeof v === 'function' ? v(s) : v; };
+  const WALLED = ['workstation', 'drawers', 'packager', 'fridge', 'safe'];
+
+  F.family({
+    id: 'pharmacy', name: 'Pharmacy', kind: 'equipment',
+    budget: (s) => ({ l0: { service: 30000, workstation: 14000, stock: 40000, willcall: 30000, fridge: 9000, safe: 4000, kiosk: 6000, drawers: 30000, packager: 6000, medcounter: 9000 }[s.kind], l1: { service: 2400, workstation: 1600, stock: 2200, willcall: 1200, fridge: 900, safe: 400, kiosk: 600, drawers: 600, packager: 600, medcounter: 900 }[s.kind] }),
+    slots: { kind: Object.keys(PK), sided: ['one', 'two'], file: ['bags', 'bins'], finish: ['light', 'wood', 'gray'] },
+    dims: { w: dim('w'), d: dim('d'), h: dim('h') },
+    styles: {
+      pharmacy: { kind: ['service', 'workstation', 'stock', 'willcall', 'fridge', 'safe', 'kiosk'] },
+      jp: { kind: ['drawers', 'packager', 'medcounter', 'stock', 'fridge', 'workstation'], finish: ['light', 'wood'] },
+    },
+    palette(s, r) {
+      return {
+        body: { light: pick([0xe8e4dc, 0xf0eeea, 0xdcd8d0], r), wood: pick([0xc8a878, 0xa88458, 0xd8bc90], r), gray: pick([0x8a8e92, 0x6a6e72, 0xb0b4b8], r) }[s.finish],
+        accent: pick([0xc8302a, 0x2f6db3, 0x2f8a4a, 0xe06a1f], r),
+        seed: Math.floor(r() * 1e9),
+      };
+    },
+    details(s) {
+      return ({
+        service: ['kick', 'base', 'worktop', 'ledge', 'divider', 'header', 'grille', 'sign', 'pos', 'drawer'],
+        workstation: ['kick', 'base', 'drawer', 'top', 'riser', 'shelf', 'monitor', 'printer', 'tray', 'bin'],
+        stock: ['post', 'base', 'shelf', 'stock'],
+        willcall: s.file === 'bags' ? ['post', 'foot', 'rail', 'bag', 'tab'] : ['post', 'shelf', 'bin', 'bag'],
+        fridge: ['kick', 'side', 'back', 'top', 'bottom', 'shelf', 'box', 'door', 'display', 'handle'],
+        safe: ['plinth', 'body', 'door', 'keypad', 'handle', 'hinge'],
+        kiosk: ['base', 'seat', 'arm', 'cuff', 'tower', 'screen'],
+        drawers: ['plinth', 'carcass', 'drawer', 'label', 'pull'],
+        packager: ['cabinet', 'body', 'hopper', 'roll', 'panel'],
+        medcounter: ['modesty', 'top', 'leg', 'divider', 'pos'],
+      })[s.kind];
+    },
+    build: (s, lod, m) => buildPharmacy(s, lod, m),
+  });
+
+  function buildPharmacy(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, rod, kDark } = T, R = F.rng(s.colors.seed | 0);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kB = lin(s.colors.body), kA = lin(s.colors.accent), kS = lin(0xd8dadc), kW = lin(0xf2f0ea), kG = lin(0xd8e8e8), kScr = lin(0x1e2a34);
+    const bodyMat = s.finish === 'wood' ? 'maple' : s.finish === 'gray' ? 'powder' : 'plastic';
+    const rr = N(0.004, 0), pane = { as: { sharp: true, solid: false } };
+    const probes = [];
+    const amber = [lin(0xb0661a), lin(0xc87a28), lin(0xf2f0ea), lin(0xe8e4d8), lin(0x3a6ab0), lin(0xd84a3a)];
+    const out = (o) => Object.assign({ probes }, o);
+
+    if (s.kind === 'service') {
+      // the counter: a kick, the casework, the staff's work top at 0.9, the customers' ledge at 1.08
+      // on a riser at the front; end posts carry the header over it, the grille's box on the header's
+      // face, its rails down the posts; a station per 1.5-2 m, dividers between, a register and a sign
+      const pw = 0.08, ax = x0 + pw, bx = x1 - pw, hd = 0.45;
+      box('kick', 'plastic', x0, x1, yf + 0.06, yb, 0, 0.1, N(0.003, 0), kDark);
+      box('base', bodyMat, x0, x1, yf, yb - 0.02, 0.1, 0.9, rr, kB);
+      box('worktop', 'stainless', ax, bx, yf + 0.05, yb, 0.9, 0.93, N(0.004, 0), kS);
+      box('ledge.riser', bodyMat, ax, bx, yf, yf + 0.05, 0.9, 1.05, N(0.003, 0), kB);
+      box('ledge', 'granite', ax, bx, yf - 0.04, yf + 0.3, 1.05, 1.08, N(0.004, 0), lin(0x5a5654));
+      for (const [i, a] of [[0, x0], [1, x1 - pw]]) box('header.post.' + i, bodyMat, a, a + pw, yf, yb, 0.9, H - hd, N(0.004, 0), kB);
+      box('header', bodyMat, x0, x1, yf, yb, H - hd, H, rr, kB);
+      box('grille.box', 'powder', ax, bx, yf - 0.18, yf, H - hd, H - 0.2, N(0.004, 0), lin(0x9a9ea2));
+      for (const [i, a] of [[0, x0], [1, x1 - 0.05]]) box('grille.rail.' + i, 'aluminum', a, a + 0.05, yf - 0.06, yf, 1.08, H - hd, 0, lin(0xb8bcc0), SHARP);
+      const n = Math.max(2, Math.min(5, Math.floor((bx - ax) / 1.5))), sw = (bx - ax) / n, KS = [lin(0x2f6db3), lin(0x2f8a4a), lin(0xe06a1f), kA, lin(0x2f6db3)];
+      for (let k = 0; k < n; k++) {
+        const a = ax + k * sw, c = a + sw / 2;
+        if (k) box('divider.' + k, 'glass', a - 0.006, a + 0.006, yf - 0.3, yf + 0.3, 1.08, 1.6, 0, kG, pane);
+        box('sign.' + k, 'plastic', a + 0.15, a + sw - 0.15, yf - 0.02, yf, H - 0.18, H - 0.04, N(0.003, 0), KS[k]);
+        // (the register on the staff's top, behind the ledge, its screen to the staff)
+        box('pos.' + k + '.base', 'plastic', c - 0.17, c + 0.17, yf + 0.34, yf + 0.62, 0.93, 1.0, N(0.004, 0), kDark);
+        if (hi) {
+          box('pos.' + k + '.stem', 'plastic', c - 0.02, c + 0.02, yf + 0.44, yf + 0.48, 1.0, 1.06, 0, kDark, SHARP);
+          box('pos.' + k + '.screen', 'screen', c - 0.15, c + 0.15, yf + 0.42, yf + 0.44, 1.06, 1.28, N(0.003, 0), kScr);
+          for (let j = 0; j < 2; j++) box('drawer.' + k + '.' + j, bodyMat, a + 0.06 + j * (sw / 2), a + (j + 1) * (sw / 2) - 0.03, yb - 0.02, yb, 0.16 + j * 0, 0.84, N(0.003, 0), kB);
+        }
+      }
+      if (!hi) box('drawer', bodyMat, ax, bx, yb - 0.02, yb, 0.16, 0.84, 0, kB);
+      probes.push({ name: 'ledge', size: 'h', value: 1.08, range: [1.0, 1.12] });
+      return out({ mount: 'floor', clearance: { front: 1.2, back: 0.9, side: 0 }, surfaces: [{ rect: [ax + 0.05, yf + 0.66, bx - 0.05, yb - 0.05], z: 0.93 }] });
+    }
+
+    if (s.kind === 'workstation') {
+      // the staff's run: a kick, drawers in 0.6 m bays, the work top at 0.9, a back panel up to a
+      // riser shelf of bins; a monitor, a label printer and a counting tray at each 1.2 m
+      const top = 0.9, kick = 0.1;
+      box('kick', 'plastic', x0, x1, yf + 0.06, yb, 0, kick, N(0.003, 0), kDark);
+      box('base', bodyMat, x0, x1, yf + 0.02, yb, kick, top - 0.03, rr, kB, WALL);
+      const nb = Math.max(1, Math.round(W / 0.6)), bw = W / nb;
+      if (hi) for (let i = 0; i < nb; i++) for (let j = 0; j < 3; j++) {
+        const z0 = kick + 0.02 + j * ((top - 0.03 - kick - 0.04) / 3), z1 = z0 + (top - 0.03 - kick - 0.04) / 3 - 0.01;
+        box('drawer.' + i + '.' + j, bodyMat, x0 + i * bw + 0.01, x0 + (i + 1) * bw - 0.01, yf, yf + 0.02, z0, z1, N(0.003, 0), kB);
+      }
+      else box('drawer', bodyMat, x0 + 0.01, x1 - 0.01, yf, yf + 0.02, kick + 0.02, top - 0.05, 0, kB);
+      box('top', 'stainless', x0, x1, yf, yb, top - 0.03, top, N(0.004, 0), kS);
+      box('riser', bodyMat, x0, x1, yb - 0.03, yb, top, H, N(0.003, 0), kB, WALL);
+      box('shelf', bodyMat, x0, x1, yb - 0.33, yb - 0.03, H - 0.4, H - 0.37, N(0.003, 0), kB);
+      const ns = Math.max(1, Math.floor(W / 1.2)), sw = W / ns;
+      for (let k = 0; k < ns; k++) {
+        const a = x0 + k * sw, c = a + sw / 2;
+        // (the monitor before the shelf's front, the printer under the shelf)
+        box('monitor.' + k + '.foot', 'plastic', c - 0.12, c + 0.12, yb - 0.5, yb - 0.34, top, top + 0.02, N(0.003, 0), kDark);
+        box('monitor.' + k, 'screen', c - 0.27, c + 0.27, yb - 0.45, yb - 0.41, top + 0.12, top + 0.45, N(0.003, 0), kScr);
+        box('monitor.' + k + '.stem', 'plastic', c - 0.03, c + 0.03, yb - 0.41, yb - 0.37, top + 0.02, top + 0.3, 0, kDark, SHARP);
+        box('printer.' + k, 'plastic', a + 0.05, a + 0.27, yb - 0.3, yb - 0.08, top, top + 0.17, N(0.004, 0), lin(0xd8d6d0));
+        box('tray.' + k, 'plastic', c + 0.32, c + 0.52, yf + 0.08, yf + 0.33, top, top + 0.02, N(0.003, 0), lin(0x3a8a8a));
+        if (hi) box('tray.' + k + '.spatula', 'stainless', c + 0.35, c + 0.37, yf + 0.1, yf + 0.3, top + 0.02, top + 0.025, 0, kS, SHARP);
+        const nbn = hi ? Math.max(2, Math.floor((sw - 0.1) / 0.22)) : 1, bwid = hi ? (sw - 0.06) / nbn : sw - 0.06;
+        for (let j = 0; j < nbn; j++) box('bin.' + k + '.' + j, 'plastic', a + 0.03 + j * bwid + 0.005, a + 0.03 + (j + 1) * bwid - 0.005, yb - 0.31, yb - 0.05, H - 0.37, H - 0.22, N(0.003, 0), pick([lin(0x2f6db3), lin(0xe8b83a), lin(0xd84a3a), lin(0x3a8a4a)], R));
+      }
+      probes.push({ name: 'top', size: 'h', value: top, range: [0.86, 0.94] });
+      return out({ wall: true, mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 } });
+    }
+
+    if (s.kind === 'stock') {
+      // shelving: uprights every 0.9 m, a base deck, six shelves, a back (a divider down the middle
+      // when two-sided), and on each shelf rows of stock bottles to the shelf's front
+      const two = s.sided === 'two', nb = Math.max(1, Math.round(W / 0.9)), bw = W / nb, pt = 0.03, lv = 7;
+      const ym = two ? 0 : yb, bk = 0.012;
+      for (let i = 0; i <= nb; i++) { const a = Math.min(x1 - pt, Math.max(x0, x0 + i * bw - pt / 2)); box('post.' + i, 'powder', a, a + pt, yf, yb, 0, H, N(0.003, 0), lin(0x9aa0a4)); }
+      for (let i = 0; i < nb; i++) {
+        const a = x0 + i * bw + (i ? pt / 2 : pt), b = x0 + (i + 1) * bw - (i < nb - 1 ? pt / 2 : pt);
+        box('post.back.' + i, 'powder', a, b, ym - (two ? bk / 2 : bk), ym + (two ? bk / 2 : 0), 0, H, 0, lin(0xb8bcc0), SHARP);
+        for (const [sd, ya, yz] of two ? [[0, yf, -bk / 2], [1, bk / 2, yb]] : [[0, yf, yb - bk]]) {
+          box('base.' + i + '.' + sd, 'powder', a, b, ya, yz, 0, 0.1, N(0.003, 0), lin(0x9aa0a4));
+          for (let j = 1; j < lv; j++) {
+            const z = 0.1 + (j * (H - 0.15)) / lv;
+            box('shelf.' + i + '.' + sd + '.' + j, 'powder', a, b, ya, yz, z, z + 0.02, N(0.003, 0), lin(0xc8ccd0));
+          }
+          for (let j = 0; j < lv; j++) {
+            const z = j ? 0.1 + (j * (H - 0.15)) / lv + 0.02 : 0.1, bh = Math.min(0.2, (H - 0.15) / lv - 0.08);
+            if (!hi) { box('stock.' + i + '.' + sd + '.' + j, 'plastic', a + 0.02, b - 0.02, ya + 0.03, yz - 0.02, z, z + bh, 0, amber[(i + j) % 2], SHARP); continue; }
+            // (rows of stock bottles, a few of one drug side by side: white bottles mostly, amber
+            // some, a colored box now and then)
+            let x = a + 0.015, g = 0;
+            while (x < b - 0.06) {
+              const bw2 = 0.04 + R() * 0.035, bh2 = bh * (0.5 + R() * 0.45), q = R(), k = q < 0.55 ? amber[2 + Math.floor(R() * 2)] : q < 0.85 ? amber[Math.floor(R() * 2)] : amber[4 + Math.floor(R() * 2)];
+              for (let c = 0, nn = 2 + Math.floor(R() * 4); c < nn && x + bw2 < b - 0.015; c++, g++) {
+                box('stock.' + i + '.' + sd + '.' + j + '.' + g, 'plastic', x, x + bw2, ya + 0.03, yz - 0.02, z, z + bh2, N(0.004, 0), k);
+                x += bw2 + 0.004;
+              }
+              x += 0.012;
+            }
+          }
+        }
+      }
+      probes.push({ name: 'height', size: 'h', value: H, range: PK.stock.h });
+      return out(two ? { mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0 } } : { wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } });
+    }
+
+    if (s.kind === 'willcall') {
+      if (s.file === 'bags') {
+        // two end frames on feet, rails across at three heights, the paper bags hung from them
+        // close-packed, a letter tab on each rail every half meter
+        const pt = 0.04, kF = lin(0x9aa0a4);
+        for (const [i, a] of [[0, x0], [1, x1 - pt]]) {
+          box('foot.' + i, 'powder', a, a + pt, yf, yb, 0, 0.04, N(0.004, 0), kF);
+          box('post.' + i, 'powder', a, a + pt, -0.02, 0.02, 0.04, H, N(0.004, 0), kF);
+        }
+        const rails = [H - 0.05, H - 0.6, H - 1.15].filter((z) => z - 0.42 > 0.1);
+        rails.forEach((z, r) => {
+          box('rail.' + r, 'chrome', x0 + pt, x1 - pt, -0.012, 0.012, z - 0.025, z, 0, lin(F.CHROME), SHARP);
+          if (!hi) { box('bag.' + r, 'paper', x0 + pt + 0.02, x1 - pt - 0.02, yf + 0.06, yb - 0.06, z - 0.42, z - 0.025, 0, kW, SHARP); return; }
+          let x = x0 + pt + 0.03;
+          for (let g = 0; x < x1 - pt - 0.08; g++) {
+            const t = 0.035 + R() * 0.04, hb = 0.28 + R() * 0.12, wb = 0.2 + R() * 0.08;
+            box('bag.' + r + '.' + g, 'paper', x, x + t, -wb / 2, wb / 2, z - 0.025 - hb, z - 0.025, N(0.003, 0), pick([kW, lin(0xe8dcc0), lin(0xf4f0e4)], R));
+            x += t + 0.006;
+          }
+          for (let k = 0; x0 + pt + 0.25 + k * 0.5 < x1 - pt - 0.1; k++) {
+            const c = x0 + pt + 0.25 + k * 0.5;
+            box('tab.' + r + '.' + k, 'plastic', c - 0.04, c + 0.04, -0.016, -0.012, z, z + 0.06, 0, kA, SHARP);
+          }
+        });
+        probes.push({ name: 'height', size: 'h', value: H, range: PK.willcall.h });
+        return out({ mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0 } });
+      }
+      // a wall of bins: two posts, four shelves, the bins on them with the bags' tops showing
+      const pt = 0.04, kF = lin(0x9aa0a4), lv = 5;
+      for (const [i, a] of [[0, x0], [1, x1 - pt]]) box('post.' + i, 'powder', a, a + pt, yf, yb, 0, H, N(0.004, 0), kF);
+      const nb = Math.max(2, Math.floor((W - 2 * pt) / 0.3)), bw = (W - 2 * pt) / nb;
+      for (let j = 0; j < lv; j++) {
+        const z = 0.05 + (j * (H - 0.1)) / lv;
+        box('shelf.' + j, 'powder', x0 + pt, x1 - pt, yf, yb, z, z + 0.02, N(0.003, 0), kF);
+        const bh = Math.min(0.28, (H - 0.1) / lv - 0.13);
+        if (!hi) { box('bin.' + j, 'plastic', x0 + pt + 0.01, x1 - pt - 0.01, yf + 0.02, yb - 0.02, z + 0.02, z + 0.02 + bh, 0, kA, SHARP); box('bag.' + j, 'paper', x0 + pt + 0.03, x1 - pt - 0.03, yf + 0.06, yb - 0.06, z + 0.02 + bh, z + 0.06 + bh, 0, kW, SHARP); continue; }
+        for (let i = 0; i < nb; i++) {
+          const a = x0 + pt + i * bw;
+          box('bin.' + j + '.' + i, 'plastic', a + 0.008, a + bw - 0.008, yf + 0.02, yb - 0.02, z + 0.02, z + 0.02 + bh, N(0.003, 0), kA);
+          if (R() < 0.8) box('bag.' + j + '.' + i, 'paper', a + 0.04, a + bw - 0.04, yf + 0.08, yb - 0.08, z + 0.02 + bh, z + 0.05 + bh + R() * 0.03, N(0.003, 0), kW);
+        }
+      }
+      probes.push({ name: 'height', size: 'h', value: H, range: PK.willcall.h });
+      return out({ mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } });
+    }
+
+    if (s.kind === 'fridge') {
+      // the body open at the front: a kick, sides, back, top and bottom; shelves of boxed vaccines
+      // and insulin inside; a glass door in its frame on the front, the display over it, a handle
+      const t = 0.05, kick = 0.08, kF = lin(0xf2f2f0);
+      box('kick', 'plastic', x0 + 0.03, x1 - 0.03, yf + 0.06, yb - 0.03, 0, kick, N(0.003, 0), kDark);
+      box('side.0', 'powder', x0, x0 + t, yf + 0.04, yb, kick, H, rr, kF);
+      box('side.1', 'powder', x1 - t, x1, yf + 0.04, yb, kick, H, rr, kF);
+      box('back', 'powder', x0 + t, x1 - t, yb - t, yb, kick, H, rr, kF, WALL);
+      box('bottom', 'powder', x0 + t, x1 - t, yf + 0.04, yb - t, kick, kick + t, rr, kF);
+      box('top', 'powder', x0 + t, x1 - t, yf + 0.04, yb - t, H - 0.16, H, rr, kF);
+      const lv = 4, in0 = kick + t, in1 = H - 0.16;
+      for (let j = 1; j < lv; j++) {
+        const z = in0 + (j * (in1 - in0)) / lv;
+        box('shelf.' + j, 'perforated', x0 + t, x1 - t, yf + 0.08, yb - t, z, z + 0.012, 0, lin(0xc8ccd0), SHARP);
+      }
+      for (let j = 0; j < lv; j++) {
+        const z = j ? in0 + (j * (in1 - in0)) / lv + 0.012 : in0;
+        if (!hi) { box('box.' + j, 'carton', x0 + t + 0.02, x1 - t - 0.02, yf + 0.1, yb - t - 0.02, z, z + 0.12, 0, kW, SHARP); continue; }
+        let x = x0 + t + 0.02;
+        for (let g = 0; x < x1 - t - 0.08; g++) { const gw = 0.06 + R() * 0.08; box('box.' + j + '.' + g, 'carton', x, Math.min(x1 - t - 0.02, x + gw), yf + 0.1, yb - t - 0.02, z, z + 0.08 + R() * 0.08, N(0.003, 0), pick([kW, lin(0xd8e8f0), lin(0xf0e0d0)], R)); x += gw + 0.01; }
+      }
+      // (the door: a frame of four rails round its glass)
+      const kD = lin(0xb8bcc0), dz0 = kick, dz1 = H - 0.16;
+      box('door', 'aluminum', x0, x0 + 0.05, yf, yf + 0.04, dz0, dz1, N(0.004, 0), kD);
+      box('door.stile', 'aluminum', x1 - 0.05, x1, yf, yf + 0.04, dz0, dz1, N(0.004, 0), kD);
+      box('door.rail.0', 'aluminum', x0 + 0.05, x1 - 0.05, yf, yf + 0.04, dz0, dz0 + 0.06, N(0.004, 0), kD);
+      box('door.rail.1', 'aluminum', x0 + 0.05, x1 - 0.05, yf, yf + 0.04, dz1 - 0.06, dz1, N(0.004, 0), kD);
+      box('door.glass', 'glass', x0 + 0.05, x1 - 0.05, yf + 0.014, yf + 0.026, dz0 + 0.06, dz1 - 0.06, 0, kG, pane);
+      box('display', 'screen', -0.08, 0.08, yf + 0.03, yf + 0.04, H - 0.12, H - 0.05, 0, lin(0x2a4a3a), SHARP);
+      box('handle', 'chrome', x1 - 0.06, x1 - 0.035, yf - 0.03, yf, 0.8, 1.3, N(0.004, 0), lin(F.CHROME));
+      probes.push({ name: 'height', size: 'h', value: H, range: PK.fridge.h });
+      return out({ wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } });
+    }
+
+    if (s.kind === 'safe') {
+      // on a plinth: the steel body, the door slab on its face, a keypad, the handle, two hinges
+      const kF = lin(0x5a5e62);
+      box('plinth', 'powder', x0 + 0.03, x1 - 0.03, yf + 0.03, yb - 0.03, 0, 0.06, N(0.004, 0), kDark);
+      box('body', 'powder', x0, x1, yf + 0.04, yb, 0.06, H, N(0.006, 0), kF, WALL);
+      box('door', 'powder', x0 + 0.04, x1 - 0.04, yf, yf + 0.04, 0.1, H - 0.04, N(0.004, 0), lin(0x6a6e72));
+      box('keypad', 'plastic', 0.0, 0.1, yf - 0.02, yf, H - 0.3, H - 0.16, N(0.003, 0), kDark);
+      box('handle', 'chrome', -0.12, -0.02, yf - 0.05, yf, H * 0.5, H * 0.5 + 0.04, N(0.004, 0), lin(F.CHROME));
+      for (const [i, z] of [[0, 0.2], [1, H - 0.3]]) box('hinge.' + i, 'iron', x0 + 0.04, x0 + 0.07, yf - 0.02, yf, z, z + 0.1, N(0.003, 0), kDark);
+      probes.push({ name: 'height', size: 'h', value: H, range: PK.safe.h });
+      return out({ wall: true, mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 } });
+    }
+
+    if (s.kind === 'kiosk') {
+      // a base plate, a seat on its column, the arm rest with the cuff, the tower with its screen
+      const kF = lin(0xe8e8e6);
+      box('base', 'powder', x0, x1, yf, yb, 0, 0.04, N(0.004, 0), lin(0x5a5e62));
+      box('seat.column', 'chrome', -0.05, 0.05, yf + 0.25, yf + 0.35, 0.04, 0.44, N(0.004, 0), lin(F.CHROME));
+      box('seat', 'vinyl', -0.24, 0.24, yf + 0.06, yf + 0.52, 0.44, 0.5, N(0.008, 0), lin(0x2a4a6a));
+      box('tower', 'plastic', x0, x1, yb - 0.3, yb, 0.04, H, N(0.008, 0), kF);
+      box('arm', 'plastic', x0, x0 + 0.16, yb - 0.75, yb - 0.3, 0.68, 0.78, N(0.008, 0), kF);
+      box('arm.post', 'plastic', x0 + 0.04, x0 + 0.12, yb - 0.7, yb - 0.62, 0.04, 0.68, N(0.004, 0), kF);
+      box('cuff', 'fabric', x0 + 0.02, x0 + 0.14, yb - 0.62, yb - 0.38, 0.78, 0.86, N(0.01, 0), lin(0x2a2c30));
+      box('screen', 'screen', x0 + 0.2, x1 - 0.12, yb - 0.32, yb - 0.3, H - 0.5, H - 0.12, N(0.003, 0), kScr);
+      probes.push({ name: 'seat', size: 'h', value: 0.5, range: [0.44, 0.52] });
+      return out({ mount: 'floor', clearance: { front: 0.9, back: 0, side: 0.3 }, seats: [{ p: [0, yf + 0.29, 0.5], facing: [0, 1], h: 0.5 }] });
+    }
+
+    if (s.kind === 'drawers') {
+      // Japan's medicine cabinet: a plinth, the carcass, a grid of small drawers each with its label
+      // and pull
+      box('plinth', bodyMat, x0 + 0.02, x1 - 0.02, yf + 0.03, yb, 0, 0.08, N(0.003, 0), kDark);
+      box('carcass', bodyMat, x0, x1, yf + 0.02, yb, 0.08, H, rr, kB, WALL);
+      const cols = Math.max(3, Math.round((W - 0.04) / 0.2)), rows = Math.max(6, Math.round((H - 0.12) / 0.16)), cw = (W - 0.04) / cols, rh = (H - 0.12) / rows;
+      if (!hi) box('drawer', bodyMat, x0 + 0.02, x1 - 0.02, yf, yf + 0.02, 0.1, H - 0.02, 0, kB);
+      else for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const a = x0 + 0.02 + c * cw, z = 0.1 + r * rh, id = r * cols + c;
+        box('drawer.' + id, bodyMat, a + 0.003, a + cw - 0.003, yf, yf + 0.02, z + 0.003, z + rh - 0.003, N(0.002, 0), kB);
+        box('label.' + id, 'paper', a + 0.03, a + cw - 0.03, yf - 0.003, yf, z + rh - 0.05, z + rh - 0.015, 0, kW, SHARP);
+        box('pull.' + id, 'brass', a + cw / 2 - 0.02, a + cw / 2 + 0.02, yf - 0.012, yf, z + 0.02, z + 0.035, 0, lin(0xc9a14a), SHARP);
+      }
+      probes.push({ name: 'height', size: 'h', value: H, range: PK.drawers.h });
+      return out({ wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } });
+    }
+
+    if (s.kind === 'packager') {
+      // the powder and tablet packager: a cabinet, the machine on it, the hopper disk on top, the
+      // roll of packet film at its side, the control panel
+      const cz = 0.7;
+      box('cabinet', bodyMat, x0, x1, yf, yb, 0, cz, rr, kB, WALL);
+      box('body', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.04, yb, cz, H - 0.12, N(0.006, 0), kW);
+      box('hopper', 'plastic', -0.18, 0.18, yf + 0.12, yf + 0.48, H - 0.12, H, N(0.01, 0), lin(0xc8d8e8));
+      box('roll', 'paper', x1 - 0.02, x1 + 0.0, yf + 0.2, yf + 0.44, cz + 0.2, cz + 0.44, 0, kW, SHARP);
+      box('panel', 'screen', x0 + 0.06, x0 + 0.3, yf + 0.02, yf + 0.04, H - 0.4, H - 0.2, N(0.003, 0), kScr);
+      probes.push({ name: 'height', size: 'h', value: H, range: PK.packager.h });
+      return out({ wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } });
+    }
+
+    // medcounter: the seated medication counter, the customers' side at -y; a modesty panel to the
+    // floor at the front, legs at the back, the top at 0.72, frosted dividers between its stations,
+    // a register at each on the staff's side
+    const top = 0.72, n = Math.max(2, Math.round(W / 1.0)), sw = W / n;
+    box('modesty', bodyMat, x0, x1, yf + 0.1, yf + 0.13, 0, top - 0.03, rr, kB);
+    for (const [i, a] of [[0, x0], [1, x1 - 0.04]]) box('leg.' + i, bodyMat, a, a + 0.04, yf + 0.13, yb, 0, top - 0.03, N(0.004, 0), kB);
+    box('top', s.finish === 'wood' ? 'oak' : 'plastic', x0, x1, yf, yb, top - 0.03, top, N(0.004, 0), s.finish === 'wood' ? lin(0xc8a070) : lin(0xe8e4dc));
+    for (let k = 1; k < n; k++) box('divider.' + k, 'glass', x0 + k * sw - 0.006, x0 + k * sw + 0.006, yf + 0.02, yb - 0.02, top, H, 0, lin(0xe8eef0), pane);
+    for (let k = 0; k < n; k++) { const c = x0 + (k + 0.5) * sw; box('pos.' + k, 'screen', c - 0.14, c + 0.14, yb - 0.12, yb - 0.1, top, top + 0.22, N(0.003, 0), kScr); }
+    probes.push({ name: 'top', size: 'h', value: top, range: [0.7, 0.76] });
+    return out({ mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0 }, surfaces: [{ rect: [x0 + 0.05, yf + 0.05, x1 - 0.05, yf + 0.35], z: top }] });
+  }
+  void WALLED;
+})();

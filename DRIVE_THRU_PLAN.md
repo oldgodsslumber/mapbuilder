@@ -144,6 +144,14 @@ For the Northeast:
   - The room inside is at most 20 x 18 m (`I.fromBuilding`). `K.drivePlan` measures from the room,
     and a room in a building wider than 20 m now stands against the drive window's wall when the
     door still falls in it.
+  - **Rebuilt after the user's review (2026-12-20):** the first dispensary was a bare counter, which
+    is wrong. It is now a walled room (INTERIORS_GUIDE.md, Pharmacy), built from the new `pharmacy`
+    family (js/furnish-pharmacy.js): service casework with drop-off and pick-up stations, the wall
+    over it, a locked staff door, stock shelving in rows and on the back wall, will-call by the
+    pick-up end and the drive unit, workstations, refrigerator, safe and hand sink, and a
+    consultation room in a big store. A drive-through pharmacy's cash wrap moves across from the
+    dispensary. Japan's version (調剤室) has seated medication counters open above to a bulkhead, drawer
+    cabinets and a tablet packager, and waiting chairs facing the counters.
 
 ## Decisions (user, 2026-12-20)
 

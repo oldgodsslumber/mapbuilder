@@ -413,16 +413,16 @@
     const kB = lin(s.colors.body), kAl = lin(0xb8bcc0), kS = lin(0xd8dadc), kG = lin(s.kind === 'bank' ? 0xa8c0b8 : 0xd8e8e8), pane = { as: { sharp: true, solid: false } };
     // the cabinet under the sill, its plinth set back, its top at the sill
     box('cabinet.plinth', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.06, yb, 0, 0.1, N(0.004, 0), kDark);
-    box('cabinet', s.body === 'powder' ? 'powder' : 'laminate', x0, x1, yf + 0.02, yb, 0.1, sill - tT, N(0.006, 0), kB, WALL);
-    if (hi) for (const i of [0, 1]) box('cabinet.door.' + i, s.body === 'powder' ? 'powder' : 'laminate', i ? 0.005 : x0 + 0.03, i ? x1 - 0.03 : -0.005, yf + 0.005, yf + 0.02, 0.14, sill - tT - 0.04, 0.003, kB);
+    box('cabinet', s.body === 'powder' ? 'powder' : 'plastic', x0, x1, yf + 0.02, yb, 0.1, sill - tT, N(0.006, 0), kB, WALL);
+    if (hi) for (const i of [0, 1]) box('cabinet.door.' + i, s.body === 'powder' ? 'powder' : 'plastic', i ? 0.005 : x0 + 0.03, i ? x1 - 0.03 : -0.005, yf + 0.005, yf + 0.02, 0.14, sill - tT - 0.04, 0.003, kB);
     box('top', 'stainless', x0, x1, yf, yb, sill - tT, sill, N(0.006, 0), kS);
     // the surround in the wall's inner face, round the opening, the mullion off center (the sliding
     // half the wider, toward the drawer)
     const fw = 0.06, fy0 = yb - 0.07, mx = x0 + (W - 2 * fw) * 0.42 + fw;
     box('frame.jamb.0', 'aluminum', x0, x0 + fw, fy0, yb, sill, H, 0, kAl, SHARP);
     box('frame.jamb.1', 'aluminum', x1 - fw, x1, fy0, yb, sill, H, 0, kAl, SHARP);
-    box('frame.head', 'aluminum', x0, x1, fy0, yb, H - fw, H, 0, kAl, SHARP);
-    box('frame.sill', 'aluminum', x0, x1, fy0, yb, sill, sill + 0.03, 0, kAl, SHARP);
+    box('frame.head', 'aluminum', x0 + fw, x1 - fw, fy0, yb, H - fw, H, 0, kAl, SHARP);
+    box('frame.sill', 'aluminum', x0 + fw, x1 - fw, fy0, yb, sill, sill + 0.03, 0, kAl, SHARP);
     box('frame.mullion', 'aluminum', mx - 0.03, mx + 0.03, fy0, yb, sill + 0.03, H - fw, 0, kAl, SHARP);
     const gt = s.kind === 'bank' ? 0.03 : 0.008;
     box('pane', 'glass', x0 + fw, mx - 0.03, yb - 0.035 - gt / 2, yb - 0.035 + gt / 2, sill + 0.03, H - fw, 0, kG, pane);
@@ -435,7 +435,7 @@
     box('sash.pull', 'aluminum', sb - 0.045, sb - 0.02, sy - 0.03, sy, sill + 0.5, sill + 0.7, 0, kAl, SHARP);
     if (s.kind === 'food') {
       // the pass-out shelf at the sill, the POS on the top, a headset rack on the cabinet's end
-      box('shelf', 'stainless', sa, sb, yb - 0.02, yb + 0.02, sill - 0.01, sill + 0.01, 0, kS, SHARP);
+      box('shelf', 'stainless', sa, sb, fy0 - 0.25, fy0 - 0.002, sill, sill + 0.012, 0, kS, SHARP); // (the pass-out plate on the top, under the sash)
       box('pos.base', 'plastic', x0 + 0.12, x0 + 0.42, yf + 0.08, yf + 0.38, sill, sill + 0.08, N(0.006, 0), kDark);
       box('pos.screen', 'plastic', x0 + 0.13, x0 + 0.41, yf + 0.26, yf + 0.3, sill + 0.1, sill + 0.32, N(0.004, 0), lin(0x1e2a34));
       box('pos.stem', 'plastic', x0 + 0.25, x0 + 0.29, yf + 0.27, yf + 0.31, sill + 0.08, sill + 0.12, 0, kDark, SHARP);
@@ -445,16 +445,18 @@
       // the deal drawer: its housing on the top at the wall under the sliding half, the tray drawn
       // half out to the staff's side, a pull on it
       const dc = (sa + sb) / 2, dw = Math.min(0.56, sb - sa - 0.06);
-      box('drawer.housing', 'stainless', dc - dw / 2 - 0.03, dc + dw / 2 + 0.03, yb - 0.3, yb, sill, sill + 0.16, N(0.004, 0), kS);
-      box('drawer', 'stainless', dc - dw / 2, dc + dw / 2, yb - 0.42, yb - 0.3, sill + 0.03, sill + 0.11, N(0.003, 0), kS);
-      box('drawer.pull', 'chrome', dc - 0.08, dc + 0.08, yb - 0.44, yb - 0.42, sill + 0.06, sill + 0.08, 0, lin(F.CHROME), SHARP);
+      // (the housing stands on the top before the sash: the drawer runs out through the wall under it)
+      const hy = sy - 0.004;
+      box('drawer.housing', 'stainless', dc - dw / 2 - 0.03, dc + dw / 2 + 0.03, hy - 0.26, hy, sill, sill + 0.16, N(0.004, 0), kS);
+      box('drawer', 'stainless', dc - dw / 2, dc + dw / 2, hy - 0.38, hy - 0.26, sill + 0.03, sill + 0.11, N(0.003, 0), kS);
+      box('drawer.pull', 'chrome', dc - 0.08, dc + 0.08, hy - 0.4, hy - 0.38, sill + 0.06, sill + 0.08, 0, lin(F.CHROME), SHARP);
       // the intercom: the speaker grille on the mullion, the gooseneck mic on the top beside it
-      box('speaker', 'plastic', mx - 0.06, mx + 0.06, fy0 - 0.03, fy0, sill + 0.35, sill + 0.5, N(0.004, 0), kDark);
+      box('speaker', 'plastic', mx - 0.1, mx + 0.02, fy0 - 0.03, fy0, sill + 0.35, sill + 0.5, N(0.004, 0), kDark); // (on the mullion's face, beside the sash)
       box('mic.base', 'plastic', mx - 0.25, mx - 0.13, yb - 0.34, yb - 0.22, sill, sill + 0.03, N(0.004, 0), kDark);
       rod('mic', 'plastic', [mx - 0.19, yb - 0.28, sill + 0.03], [mx - 0.19, yb - 0.4, sill + 0.3], 0.006, kDark, { n: N(8, 4) });
     }
     const probes = [{ name: 'sill', size: 'h', value: sill, range: [0.85, 1.15] }];
-    return { wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, probes, surfaces: [{ rect: [x0, yf, x1, yb - 0.45], z: sill }] };
+    return { wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, probes, surfaces: [{ rect: [x0 + 0.05, yf + 0.05, x1 - 0.05, yb - 0.5], z: sill }] };
   }
 
   function buildVault(s, lod, m) {

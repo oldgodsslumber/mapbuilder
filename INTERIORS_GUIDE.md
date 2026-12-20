@@ -620,11 +620,51 @@ sit behind or at one end.
   outside them, a seat for whoever waits); a floor mirror. An outfitter adds gear shelving.
 - **Gift shop:** low tables and stepped displays in the middle, taller wall shelving round it, the
   cash wrap front left with impulse goods.
-- **Pharmacy (independent):** the pharmacy counter at the back (the one fixed rule), the dispensary
-  behind it (at least 10 ft / 3 m of working counter and about 250 sq ft in some states), the front
-  end of gondolas (health and beauty, sundries) between it and the door, a register at the front
-  too; waiting chairs by the pickup window. 1,100–1,800 sq ft for an independent, 10,000+ for a
-  chain. **General and variety store:** gondolas of packaged goods, wall shelving, the counter by the
+- **Pharmacy (researched again 2026-12-20, after the user's review: the first build was a bare
+  counter at the back, which is wrong).** The pharmacy is a department of its own, closed to
+  customers:
+  - **Closed room, not a counter.** The dispensary is walled off from the sales floor. Customers
+    reach it only through service windows in its front. Staff come in by a locked door. When the
+    pharmacist is away, the front closes with a roll-down grille or shutter. Japan's rule: the
+    dispensing room (調剤室) is partitioned from everything else, is never a passage, and is shut by
+    shutter, partition or chain out of hours. [PH2][PH3]
+  - **The front, customers' side.** Separate drop-off and pick-up stations (each a window with its
+    register), a consultation window or a small private consultation and vaccination room, a queue
+    line, waiting chairs. Japan: fixed medication counters (投薬カウンター), often seated with
+    dividers for privacy, a waiting area of at least 6.6 m², and glass in the dispensing room's
+    wall so the waiting area can see in. [PH1][PH2][PH3]
+  - **Inside, a one-way workflow:** intake and data entry, filling, the pharmacist's
+    verification, then bagging and will-call. [PH1]
+    - Workstations along the front counter's back: computers, label printers, counting trays. This
+      is built-in casework at standing height, not a shop counter. No foot rails.
+    - Rows of tall stock shelving, alphabetical bottles, filling most of the room.
+    - Will-call: hanging bag racks or bins, filed by name or number, next to the pick-up window and
+      the drive-through. [PH1]
+    - A pharmacy refrigerator (vaccines, insulin; refrigerated will-call inside it), a locked safe
+      or cabinet for controlled drugs, a sink. [PH1]
+  - **Size.** It takes a big share of the back of the store, many meters along the back wall and 4
+    to 6 m deep in a chain store (CVS runs 11,000–15,000 sq ft; a pharmacy-only CVS is about 3,000,
+    mostly pharmacy). Japan's legal minimum is 6.6 m² for the dispensing room (9.9 m² with two
+    pharmacists, about 3 m² for each more), each side at least about 1.3 m, the ceiling at least
+    2.1 m. [PH3][PH4]
+  - **The drive-through** is a station on the dispensary's own wall, beside will-call, with its
+    drawer, intercom and register (1.9).
+  - **Japan** has no drive-through pharmacies to speak of. A drugstore with a dispensary (調剤併設)
+    puts it at the back: a glass-fronted room, the medication counters before it, the waiting
+    chairs. [PH2]
+  - [PH1] PioneerRx, will-call bins (pioneerrx.com/blog/featured-feature-will-call-bins); Gondola
+    Fixtures, pharmacy design by type (gondolafixtures.com/resources/blog/pharmacy-types-design-guide);
+    Prestige 360, pharmacy design and layout (prestige360design.com/blog/pharmacy-design-layout/).
+  - [PH2] Tanseisha, 調剤薬局のレイアウト (batohito.tanseisha.co.jp/wellness/pharmacy-layout/);
+    Kumamoto City, 薬局構造 記載例 (city.kumamoto.jp/kiji0031017/3_1017_420995_up_8so6rgej.pdf);
+    Takara Belmont, ちくさ調剤薬局 (me.takarabelmont.co.jp).
+  - [PH3] Ota City, 薬局の構造設備 (city.ota.tokyo.jp/jigyousha/imu/yakkyoku_tetsuzuki.files/kouzou_yakkyoku.pdf);
+    Nagasaki Prefecture, 区画の遮断 (pref.nagasaki.jp/shared/uploads/2021/07/1627444930.pdf).
+  - [PH4] McMillanDoolittle, CVS pharmacy-only stores (mcmillandoolittle.com); HM Academy, CVS
+    pharmacy-only visit (hmacademy.com).
+  The older note, still true: an independent is 1,100–1,800 sq ft, and some states want at least
+  10 ft (3 m) of working counter and about 250 sq ft of dispensary.
+- **General and variety store:** gondolas of packaged goods, wall shelving, the counter by the
   door.
 - **As built:** a convenience store or a gas station's shop (room 9 or 1 by its building) is the
   konbini recipe, US style; a big box is too big for one room and stays painted.
