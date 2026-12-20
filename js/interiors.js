@@ -3513,6 +3513,8 @@
         const lEnd = s.rect[0] >= W - s.rect[2]; // (the end with the more room beside it)
         out.targets.push({ what: 'the sofa', p: [lEnd ? s.rect[0] - 0.45 : s.rect[2] + 0.45, (s.rect[1] + s.rect[3]) / 2], r: 0.45 });
         tryPut(ct, gx, s.rect[1] - 0.4 - tD / 2, 0, { role: 'coffee table', group: 'g' + i + j });
+        // (the group on a rug, under the coffee table and the seats' front legs)
+        L.put(L.roll('homegoods', 'home', { kind: ['rug'] }, { w: Math.min(2.7, gW + 0.2), d: 1.8 }), gx, s.rect[1] - 0.4 - tD / 2, 0, 0, { role: 'rug', group: 'g' + i + j });
         for (const k of [-1, 1]) {
           // (an armchair is sat in from its side: half its width and a step from the seat)
           const c = tryPut(cl, gx + k * (cW / 2 + 0.1), gy + cD / 2, Math.PI, { role: 'club chair', group: 'g' + i + j });
@@ -4109,6 +4111,11 @@
         const role = beds ? 'mattress' : phones ? 'demo table' : gallery ? 'plinth' : antiques ? ['antiques case', 'armchair', 'table'][(i + 2 * j) % 3] : null;
         const pp = L.put(sp, X(ua), y, 0, 0, { role: role || (market ? (kind === 'grocer' ? 'produce stand' : 'fish case') : kind === 'gifts' ? (sp === tb ? 'display table' : 'stepped display') : sp.kind === 'round' ? 'round rack' : 'four-way rack') });
         if (pp.seats && pp.seats.length) out.targets.push(...seatTargets(pp, 'a chair'));
+        // (a mattress store dresses every other bed on a rug, a bedroom's look on the sales floor)
+        if ((beds && (i + j) % 2 === 0) || (antiques && i === Math.floor(nx / 2) && j === Math.floor(ny / 2))) {
+          const bw = pp.rect[2] - pp.rect[0], rg = L.roll('homegoods', 'home', { kind: ['rug'] }, { w: Math.max(1.6, Math.min(2.7, bw + 0.5)), d: 1.8 });
+          L.put(rg, (pp.rect[0] + pp.rect[2]) / 2, pp.rect[1] + 0.6, 0, 0, { role: 'rug' });
+        }
         if (k++ === 0) out.targets.push({ what: 'the floor fixtures', p: [X(ua - sx / 2 - AI / 2), y], r: 0.3 });
       }
       // (a phone shop shows its phones on two tables at least: more where the grid left floor free,
@@ -4171,9 +4178,11 @@
       decor: { fix: { kind: gallery || antiques ? ['frame'] : ['frame', 'clock'] } },
     };
     if (gallery || antiques || beds) out.fill.floor.splice(out.fill.floor.findIndex((f) => f.role === 'filler shelf'), 1);
-    out.floor = market ? L.roll('floor', 'store', { pattern: ['polished-concrete', 'sheet-vinyl', 'tile'], level: ['flush'] }) : L.roll('floor', 'store', antiques ? { pattern: ['wood-strip'], level: ['flush'] } : beds ? { pattern: ['carpet-tile', 'carpet', 'wood-strip'], level: ['flush'] } : apparel || ['gifts', 'sakaya', 'books', 'gallery'].includes(kind) ? { pattern: ['wood-strip', 'polished-concrete', 'carpet-tile'], level: ['flush'] } : { pattern: ['sheet-vinyl', 'polished-concrete', 'tile'], level: ['flush'] });
+    out.floor = market ? L.roll('floor', 'store', { pattern: ['polished-concrete', 'sheet-vinyl', 'tile'], level: ['flush'] }) : L.roll('floor', 'store', antiques ? { pattern: ['wood-strip'], level: ['flush'] } : beds ? { pattern: ['wood-strip', 'polished-concrete', 'carpet'], level: ['flush'] } : apparel || ['gifts', 'sakaya', 'books', 'gallery'].includes(kind) ? { pattern: ['wood-strip', 'polished-concrete', 'carpet-tile'], level: ['flush'] } : { pattern: ['sheet-vinyl', 'polished-concrete', 'tile'], level: ['flush'] });
     out.wall = [0xf4f4f0, 0xeee8dc, 0xe8ecee, 0xf0ebe2][Math.floor(R() * 4)];
     if (kind === 'gallery') out.wall = 0xf8f8f6;
+    // (no rug laid on a carpet)
+    if (/carpet/.test(out.floor.pattern)) for (let i = L.pieces.length - 1; i >= 0; i--) if (L.pieces[i].role === 'rug') L.pieces.splice(i, 1);
     out.doors = [{ x: X(staffU), w: 0.9, wall: 'back', kind: 'staff' }];
     if (room.hasBack) out.restroom = { x: X(W - 0.6), side: sd > 0 ? 'right' : 'left' };
     return out;
@@ -4190,6 +4199,34 @@
   // narrower, no men's and women's pair; its sink the toilet tank's own.
   const REST_W = 1.7, REST_D = 2.2, JP_WC = { w: 1.05, d: 1.45, door: 0.7, jp: true };
   const isJP = (r) => r.region === 'jp' || r.recipe === 'izakaya' || (!r.region && r.recipe === 'konbini');
+  // A room's accent (plan.accent, I.shell's key 'accent'): one wall in a second color (a feature
+  // wall: the back wall behind the counter, or a side wall), or a two-tone wainscot round the
+  // customers' walls (the lower part to a chair-rail height, the room's own paint above). Rolled
+  // from the room's seed apart from the recipe's stream (a recipe may set its own: extra.accent,
+  // false for none). By trade: a chain's brand color in a shop, deep colors in a restaurant or bar,
+  // muted ones in an office or bank; Japan's rooms mostly plain white.
+  const ACCENT = {
+    shop: [0x2a4a8a, 0x8a2a2a, 0x2a6a4a, 0x2a2c30, 0x1a6a7a, 0xc8a050, 0x6a3a6a],
+    cafe: [0x5a6a4a, 0xa85a3a, 0x2a3a4a, 0x3a2a24, 0xc89a5a, 0x3a5a5a],
+    restaurant: [0x5a1a1e, 0x1e3a2a, 0x1e2a4a, 0x3a2a24, 0xa8743a, 0x4a3a2a],
+    bar: [0x2a1e1a, 0x1e2a2a, 0x3a1a1e, 0x24242a, 0x3a3020],
+    diner: [0xc83a32, 0x2a6a8a, 0x2a4a3a, 0xe8c040],
+    salon: [0x2a2c30, 0xd8b8b0, 0x8a9a7e, 0x3a4a5a, 0xc8a8b8],
+    office: [0x2a4a6a, 0x5a6a5a, 0x8a6a4a, 0x3a3c40],
+    bank: [0x1e2a4a, 0x2a3a2a, 0x4a3a2a],
+    hall: [0x5a1a1e, 0x1e2a4a, 0x3a2a24, 0xc8a870],
+    home: [0x8a9a7e, 0x5a6a7a, 0xc8b8a0, 0x9a7a6a, 0x3a4a5a],
+  };
+  const ACCENT_ODDS = { konbini: 0, gaming: 0, civic: 0.2, laundromat: 0.35, cleaners: 0.35, countershop: 0.3, izakaya: 0.3, home: 0.35, bank: 0.5, office: 0.5, hall: 0.5 };
+  I.rollAccent = (r) => {
+    const rr = F.rng((((r.seed | 0) * 31) ^ 0x5bd1e995) >>> 0), jp = isJP(r), odds = ACCENT_ODDS[r.recipe] ?? (jp ? 0.25 : 0.6);
+    if (rr() >= odds) return null;
+    const pal = ACCENT[r.recipe] || ACCENT.shop;
+    const color = pal[Math.floor(rr() * pal.length)];
+    if (rr() < 0.3) return { mode: 'wainscot', walls: ['back', 'left', 'right'], z1: +(0.9 + 0.15 * rr()).toFixed(2), color };
+    const u = rr();
+    return { mode: 'wall', walls: [u < 0.65 ? 'back' : u < 0.83 ? 'left' : 'right'], z1: null, color };
+  };
   const restSize = (r) => (isJP(r) ? JP_WC : { w: REST_W, d: REST_D, door: 0.85, jp: false });
   const restEnd = (y0, D, d = REST_D) => (D - y0 - d - WALL_T >= 0.4 ? +(y0 + d).toFixed(3) : D);
   const WALL_T = K.WALL_T;
@@ -5599,7 +5636,8 @@
     const door = plan.doors[0];
     if (door && door.wall === 'front') {
       // (a mat just inside, as wide as the door)
-      const mat = L.roll('floorkit', look, { kind: ['mat'], mat: ['entry'] }, { w: Math.min(1.8, door.w + 0.2), d: 0.6 }), mf = L.fp(mat);
+      // (a walk-off mat: 0.9 x 1.5 m to 1.2 x 1.8 m in a shop, wider than its door; smaller in Japan's)
+      const mat = L.roll('floorkit', look, { kind: ['mat'], mat: ['entry'] }, { w: Math.min(2.4, Math.max(1.2, door.w + 0.5)), d: jp ? 0.9 : Math.min(1.5, Math.max(0.9, (Z[3] - Z[1]) * 0.12)) }), mf = L.fp(mat);
       L.put(mat, door.x, Z[1] + 0.05 - mf.mn[1], 0, 0, { role: 'entry mat' });
       // (an umbrella stand beside it, a Japanese shop's locking rack; an Okinawan shop's shisa pair)
       const sides = door.x > (Z[0] + Z[2]) / 2 ? [-1, 1] : [1, -1];
@@ -6536,7 +6574,7 @@
     const rooms = [{ id: 'front', kind: 'front', rect: [0, 0, r.W, back ? bz.Df : r.D], floorMat }, ...(back ? back.rooms : wc ? wc.rooms : [])];
     const doors = back ? [...r.doors, ...back.doors] : [...r.doors, ...(wc ? wc.doors : []), ...(ex2.doors || []).filter((d) => !wc || d.wall !== 'back' || d.x + d.w / 2 < wc.rect[0] - 0.1 || d.x - d.w / 2 > wc.rect[2] + 0.1)];
     exitSigns(L, r, doors, rooms);
-    const out = { room: r, rooms, walls: back ? back.walls : wc ? wc.walls : [], pieces: L.pieces, doors, windows: r.windows, transom: r.transom, floor: ex2.floor, floorMat, wall: ex2.wall, scheme: pc.scheme || null, targets: [...(ex2.targets || []), ...(back ? back.targets : wc ? wc.targets : [])] };
+    const out = { room: r, rooms, walls: back ? back.walls : wc ? wc.walls : [], pieces: L.pieces, doors, windows: r.windows, transom: r.transom, floor: ex2.floor, floorMat, wall: ex2.wall, accent: ex2.accent === false ? null : ex2.accent || I.rollAccent(r), scheme: pc.scheme || null, targets: [...(ex2.targets || []), ...(back ? back.targets : wc ? wc.targets : [])] };
     if (scores) out.schemes = scores.map((o) => ({ scheme: o.c.scheme, wc: o.c.wc, score: +o.s.toFixed(2) }));
     // each door's middle (the room's frame: x, y)
     for (const d of out.doors) d.at = d.wall === 'inner' ? [d.x, (out.walls[d.wi].y0 + out.walls[d.wi].y1) / 2] : d.wall === 'front' ? [d.x, 0] : d.wall === 'back' ? [d.x, r.D] : d.wall === 'left' ? [0, d.x] : [r.W, d.x];
@@ -6733,6 +6771,14 @@
     for (const d of plan.doors) if (holes[d.wall]) holes[d.wall].push({ a: d.x - d.w / 2, b: d.x + d.w / 2, z0: 0, z1: d.wall === 'front' && plan.transom ? plan.transom.z1 : d.wall === 'front' ? d.top || 2.2 : 2.1 });
     // (behind the partition the walls are the back of house's plain paint: key backwall)
     const Df = frontDepth(plan);
+    // (the accent: a customers' wall it names in its color, all of it or below its chair rail z1)
+    const acc = plan.accent;
+    const paintV = (key, wall, A, B, za, zb) => {
+      if (key !== 'wall' || !acc || !acc.walls.includes(wall)) return quadV(parts, key, A[0], A[1], B[0], B[1], za, zb);
+      const z1 = acc.z1 == null ? Infinity : acc.z1;
+      if (za < z1) quadV(parts, 'accent', A[0], A[1], B[0], B[1], za, Math.min(zb, z1));
+      if (zb > z1) quadV(parts, 'wall', A[0], A[1], B[0], B[1], Math.max(za, z1), zb);
+    };
     for (const wall in WL) {
       const side = wall === 'left' || wall === 'right', len = WL[wall][2];
       const cuts = [...new Set([0, len, ...holes[wall].flatMap((h) => [h.a, h.b]), ...(side && Df ? [Df] : [])])].sort((a, b) => a - b);
@@ -6740,8 +6786,8 @@
         const u0 = cuts[i], u1 = cuts[i + 1], mid = (u0 + u1) / 2, A = at(wall, u0), B = at(wall, u1);
         const key = Df && (wall === 'back' || (side && mid > Df)) ? 'backwall' : 'wall';
         let z = 0;
-        for (const h of holes[wall].filter((h) => h.a <= mid && h.b >= mid).sort((a, b) => a.z0 - b.z0)) { if (h.z0 > z) quadV(parts, key, A[0], A[1], B[0], B[1], z, h.z0); z = Math.max(z, h.z1); }
-        if (z < H) quadV(parts, key, A[0], A[1], B[0], B[1], z, H);
+        for (const h of holes[wall].filter((h) => h.a <= mid && h.b >= mid).sort((a, b) => a.z0 - b.z0)) { if (h.z0 > z) paintV(key, wall, A, B, z, h.z0); z = Math.max(z, h.z1); }
+        if (z < H) paintV(key, wall, A, B, z, H);
       }
     }
     // the glass in its frames: sill, head, jambs, mullions no more than 1.5 m apart
@@ -6808,7 +6854,7 @@
       // a face at the wall's side q (0: the low side, 1: the high), from u0 to u1, za to zb, facing out
       // (only the partition's face toward the front room is the front's paint)
       const K = (q) => ((wi === 0 || w.hall) && q === 0 ? 'wall' : 'backwall');
-      const face = (q, u0, u1, za, zb) => { const rev = alongX ? q === 1 : q === 0; seg(K(q), P2(rev ? u1 : u0, q), P2(rev ? u0 : u1, q), za, zb); };
+      const face = (q, u0, u1, za, zb) => { const rev = alongX ? q === 1 : q === 0, k = K(q), A = P2(rev ? u1 : u0, q), B = P2(rev ? u0 : u1, q); if (k === 'wall' && wi === 0 && alongX) paintV(k, 'back', A, B, za, zb); else seg(k, A, B, za, zb); };
       // a face across the wall's thickness at u, facing +u (dir 1) or -u (dir -1)
       const end = (u, dir, za, zb) => { const f = alongX === dir > 0; seg('backwall', P2(u, f ? 0 : 1), P2(u, f ? 1 : 0), za, zb); };
       for (let i = 0; i < cuts.length - 1; i++) {
@@ -6908,6 +6954,7 @@
     door: { color: 0x5a4a3a, rough: 0.6 }, steeldoor: { color: 0x7a7e84, rough: 0.5 }, pull: { color: 0xd8dadc, rough: 0.2, metal: 0.9 }, dark: { color: 0x101012, unlit: true, double: true },
     panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, tile: { color: 0xe4e8e6, rough: 0.3 },
     backwall: { color: 0xe8e5dc, rough: 0.85, double: true },
+    accent: { rough: 0.85, double: true },
   };
 
   // ---- the room in three.js --------------------------------------------------------------------
@@ -6933,10 +6980,10 @@
       if (key.startsWith('floor:')) return (mats[key] = F.material(THREE, key.slice(6), o.renderer));
       const m = I.SHELL_MATS[key] || {}, side = m.double ? THREE.DoubleSide : THREE.FrontSide;
       if (m.unlit) return (mats[key] = new THREE.MeshBasicMaterial({ color: m.color, side }));
-      const col = key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
+      const col = key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : key === 'accent' ? new THREE.Color(plan.accent ? plan.accent.color : plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
       const sm = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 });
       // (lit by the room's lamps in the shader, as the pieces are: js/furnish.js F.roomLightShader)
-      const isWall = key === 'wall' || key === 'backwall' || key === 'tile';
+      const isWall = key === 'wall' || key === 'backwall' || key === 'tile' || key === 'accent';
       sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall });
       return (mats[key] = sm);
     };
@@ -7241,6 +7288,9 @@
       windows: (plan.windows || []).map((w) => ({ wall: w.wall, from: w.a, to: w.b, sill: w.sill, head: w.head })),
       transom: plan.transom ? { bottom: plan.transom.z0, top: plan.transom.z1 } : null,
       wallColor: hex(plan.wall), floorMaterial: plan.floorMat,
+      // (revision 5: the accent, its walls ('back', 'left', 'right') painted accentColor below
+      // accentTop, all the way up when null)
+      accent: plan.accent ? { walls: plan.accent.walls, accentColor: hex(plan.accent.color), accentTop: plan.accent.z1 } : null,
       // (revision 4: the rooms (front first; a kitchen, stock room or back room and a restroom behind
       // a partition when the building is deep enough), each its rect [x0, y0, x1, y1] and floor; the
       // walls between them as boxes (z0 above the floor: a header over a walk-in); a piece's room)
@@ -7279,7 +7329,7 @@
     for (let i = 0; i < s.length; i += 3) { solids[i] = s[i]; solids[i + 1] = s[i + 2]; solids[i + 2] = -s[i + 1]; }
     return {
       building: b.id, recipe: at.room.recipe, room: { W: at.room.W, D: at.room.D, H: at.room.H }, frame: at.frame, cuts: at.cuts, carve: at.carve,
-      wins: at.wins.map((w) => wins.indexOf(w)).filter((i) => i >= 0), door: at.wins[0], wall: plan.wall, floorMat: plan.floorMat,
+      wins: at.wins.map((w) => wins.indexOf(w)).filter((i) => i >= 0), door: at.wins[0], wall: plan.wall, accent: plan.accent ? plan.accent.color : null, floorMat: plan.floorMat,
       shell: I.shell(plan), solids, pieces, specs,
       // (the rooms (front first) and, a door at a time, the back room it opens into (0: none): an
       // engine hides a back room's pieces while its doors are shut and you are not in it)
