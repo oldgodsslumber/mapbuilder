@@ -357,8 +357,9 @@
     if (r === 'cleaners' && /laundr/.test(trade || '')) return 'laundromat';
     if (r === 'shop' && (chr === 'convenience' || chr === 'gas')) return 'konbini';
     if ((r === 'shop' || r === 'salon' || r === 'office') && (chr === 'bigbox' || home)) return null;
-    // (a house's ground floor, never an apartment block's)
-    if (r === 'home' && !home) return null;
+    // (houses are not walk-in yet: they wait on their own plan, HOUSES_PLAN.md, and on walls inside
+    // the room; RECIPES.home stays for the probe tools only)
+    if (r === 'home') return null;
     return r;
   };
   // the room's seed (js/interiors.js I.fromBuilding: from the building's id)
@@ -371,7 +372,7 @@
   // trade) before its room number's. null: rolled (K.venueOf)
   K.namedVenue = (b, r, recipe, use) => {
     if (recipe === 'shop') {
-      const t = { boutique: 'boutique', gifts: 'gifts', gallery: 'gallery', outfitter: 'outfitter', general: 'general', pharmacy: 'pharmacy', drugstore: 'pharmacy', books: 'books', cards: 'cards', phones: 'phones', antiques: 'antiques', marine: 'marine', mattress: 'mattress' }[r.trade];
+      const t = { boutique: 'boutique', gifts: 'gifts', gallery: 'gallery', outfitter: 'outfitter', general: 'general', grocer: 'general', pharmacy: 'pharmacy', drugstore: 'pharmacy', books: 'books', cards: 'cards', phones: 'phones', antiques: 'antiques', marine: 'marine', mattress: 'mattress' }[r.trade];
       const chr = MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '';
       const byUse = { 39: 'mattress', 35: 'books', 38: 'cards', 34: 'phones', 40: 'gallery', 13: 'antiques', 15: 'marine', 23: 'sakaya', 33: 'liquor', 41: 'fishmonger', 24: /fish/.test(r.trade || '') ? 'fishmonger' : 'grocer' }[use];
       return (r.venue && I.venueId('shop', r.venue)) || byUse || t || (chr === 'pharmacy' ? 'pharmacy' : null);
@@ -382,7 +383,7 @@
     if (recipe === 'office') return (r.venue && I.venueId('office', r.venue)) || { 16: 'realtor', 37: 'tax', 28: 'jp' }[use] || (/realt/.test(r.trade || '') ? 'realtor' : r.trade === 'tax' ? 'tax' : null);
     if (recipe === 'salon') return (r.venue && I.venueId('salon', r.venue)) || (use === 31 || /nail/.test(r.trade || '') ? 'nails' : /barber/.test(r.trade || '') ? 'barber' : null);
     const tradeKind = recipe === 'restaurant' && r.trade ? I.venueId('restaurant', String(r.trade).split('/').pop()) : null;
-    const venue = r.venue || (r.shops && r.shops[0] && r.shops[0].venue) || { pub: 'pub', jazz: 'lounge' }[r.trade] || tradeKind || (recipe === 'restaurant' ? K.typeVenue(b, use) || K.CODE_VENUE[use] : null) || (recipe === 'cafe' && (r.trade === 'icecream' || use === 42) ? 'icecream' : null) || (use === 10 ? 'donuts' : null);
+    const venue = r.venue || (r.shops && r.shops[0] && r.shops[0].venue) || { pub: 'pub', jazz: 'lounge' }[r.trade] || tradeKind || (recipe === 'restaurant' ? K.typeVenue(b, use) || K.CODE_VENUE[use] : null) || (recipe === 'cafe' && (r.trade === 'icecream' || use === 42) ? 'icecream' : recipe === 'cafe' && r.trade === 'bakery' ? 'bakery' : null) || (use === 10 ? 'donuts' : null);
     return (venue && I.venueId(recipe, venue)) || null;
   };
   // ---- the back zone (js/interiors.js): the partition's depth when the room has back rooms ----------

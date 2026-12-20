@@ -1782,6 +1782,14 @@
     jazz: [['#1a1c22', '#e3a91c', '#6a3a8a'], ['#2a1f3a', '#f4f2ea', '#2a1f3a']],
     juice: [['#f0c020', '#2f8a4a', '#2f8a4a'], ['#f4f2ea', '#e06a1f', '#e06a1f'], ['#2f8a4a', '#f4f2ea', '#f0c020']],
     laundry: [['#2f6db3', '#f4f2ea', '#2f6db3'], ['#f4f2ea', '#24407a', '#1f8a8a']],
+    // the business mix audit (BUSINESS_MIX_AUDIT.md): the coffee shop, the bakery, the sit-down
+    // restaurant (its kind after a slash), the grocer and the produce market, the barbershop
+    cafe: [['#2a2d33', '#e8dcc0', '#2a2d33'], ['#f2efe6', '#5a3a26', '#5a3a26'], ['#2f4a3a', '#f2efe6', '#2f4a3a']],
+    bakery: [['#f2efe6', '#7c2f2a', '#c97a7a'], ['#e8dcc0', '#3a2e24', '#3a2e24'], ['#5a3a26', '#f2e8d0', '#5a3a26']],
+    restaurant: [['#1f2224', '#c9a24a', '#1f2224'], ['#5a2a26', '#f2efe6', '#5a2a26'], ['#f2efe6', '#24344a', '#24344a']],
+    grocer: [['#2f6a3a', '#f2efe6', '#2f6a3a'], ['#f2efe6', '#7c2f2a', '#2f6a3a'], ['#24407a', '#f2efe6', '#24407a']],
+    market: [['#2f6a3a', '#f2efe6', '#2f6a3a'], ['#e3a91c', '#2f6a3a', '#2f6a3a']],
+    barber: [['#f2efe6', '#b8233f', '#24407a'], ['#1f2224', '#f2efe6', '#1f2224']],
     bowling: [['#c8302a', '#f4f2ea', '#c8302a'], ['#2a2c30', '#f0c020', '#2f6db3']],
   };
   // A shop's name on its board (US_PACK_DETAIL_AUDIT.md shared 2): the trade's own word, often under
@@ -1795,7 +1803,7 @@
     cleaners: ['CLEANERS', 'DRY CLEANING', 'LAUNDROMAT'], nails: ['NAILS', 'NAIL SPA'], takeout: ['DELI & GROCERY', 'TAKE OUT', 'CHINESE FOOD', 'GRILL', 'BAGELS', 'BAKERY'],
     phones: ['WIRELESS', 'PHONES & REPAIR'], tax: ['TAX SERVICE', 'INSURANCE'], liquor: ['LIQUORS', 'WINE & SPIRITS'], cards: ['CARDS & GIFTS', 'PARTY'], mattress: ['MATTRESS'],
     diner: ['DINER'], bar: ['BAR', 'TAVERN'], tattoo: ['TATTOO'], surplus: ['SURPLUS'], dive: ['DIVE SHOP'], pharmacy: ['PHARMACY', 'DRUGS'], florist: ['FLOWERS', 'FLORIST'],
-    eatery: ['CAFE', 'RESTAURANT', 'KITCHEN', 'BISTRO', 'GRILL', 'TRATTORIA', 'COFFEE'], hardware: ['HARDWARE'], shoes: ['SHOES', 'SHOE REPAIR'], jewelry: ['JEWELERS'], optician: ['OPTICAL'], laundry: ['LAUNDROMAT', 'COIN LAUNDRY', 'WASH & FOLD'], pub: ['PUB', 'TAVERN', 'ALE HOUSE'], jazz: ['JAZZ CLUB', 'LIVE JAZZ', 'JAZZ & BLUES'], juice: ['JUICE BAR', 'JUICE', 'SMOOTHIES'], bowling: ['BOWL', 'BOWLING', 'LANES'], sento: ['BATHHOUSE'], bakery: ['BAKERY'], deli: ['DELI'],
+    eatery: ['CAFE', 'RESTAURANT', 'KITCHEN', 'BISTRO', 'GRILL', 'TRATTORIA', 'COFFEE'], hardware: ['HARDWARE'], shoes: ['SHOES', 'SHOE REPAIR'], jewelry: ['JEWELERS'], optician: ['OPTICAL'], laundry: ['LAUNDROMAT', 'COIN LAUNDRY', 'WASH & FOLD'], cafe: ['COFFEE', 'CAFE', 'COFFEE HOUSE', 'ROASTERS'], bakery: ['BAKERY', 'BAKE SHOP', 'BREAD & PASTRY'], restaurant: ['RESTAURANT', 'KITCHEN', 'GRILL', 'TABLE', 'EATERY'], grocer: ['MARKET', 'GROCERY', 'PROVISIONS', 'FOOD MARKET'], market: ['FARM MARKET', 'PRODUCE', 'MARKET'], barber: ['BARBER', 'BARBERSHOP'], pub: ['PUB', 'TAVERN', 'ALE HOUSE'], jazz: ['JAZZ CLUB', 'LIVE JAZZ', 'JAZZ & BLUES'], juice: ['JUICE BAR', 'JUICE', 'SMOOTHIES'], bowling: ['BOWL', 'BOWLING', 'LANES'], sento: ['BATHHOUSE'], bakery: ['BAKERY'], deli: ['DELI'],
   };
   const OWNERS = ["ROSA'S", "TONY'S", "MAY'S", "SAL'S", "LEE'S", "JOE'S", "ANNA'S", "NICK'S", "KIM'S", "RAY'S", "LUCY'S", "GUS'S", "DOT'S", "MARIA'S", "OMAR'S", "PAT'S"];
   const PLAIN = ['CORNER', 'CITY', 'STAR', 'GOLDEN', 'UNION', 'PARK', 'MAIN ST', 'NEW', 'FAMILY', 'ROYAL', 'EMPIRE', 'GARDEN'];
@@ -1863,7 +1871,7 @@
     // 35 books, 36 takeout, 37 tax office, 38 cards and party, 39 mattresses, 40 gallery, 41 fish market,
     // 42 ice cream, 43 bar, 44 taqueria, 45 banquet hall, 46 oyster or seafood bar, 47 casino, 48 theatre
     // lobby, 49 hotel lobby, 50 cafe; 12 pizzeria, 11 diner, 7 dining room, 5 chapel, 19 noodle counter.
-    const US_TRADE = { bar: 43, pub: 43, jazz: 43, juice: 50, laundry: 32, salon: 30, nails: 31, cleaners: 32, liquor: 33, phones: 34, books: 35, takeout: 36, tax: 37, cards: 38, mattress: 39, gallery: 40, icecream: 42, pizza: 12 };
+    const US_TRADE = { bar: 43, pub: 43, jazz: 43, juice: 50, cafe: 50, bakery: 50, restaurant: 7, diner: 11, grocer: 9, market: 24, barber: 30, laundry: 32, salon: 30, nails: 31, cleaners: 32, liquor: 33, phones: 34, books: 35, takeout: 36, tax: 37, cards: 38, mattress: 39, gallery: 40, icecream: 42, pizza: 12 };
     const tid = type.id || '';
     const usRoom = (h, trade) => {
       const ground = h < fh * 0.95;
@@ -2226,7 +2234,7 @@
     // A shop type with trades (Northeast Colonial's) is one of them: antiques, a boutique, a marine supply, a
     // realtor. With a unitWidth it is a row of shops along the front (r.shops), each its own trade,
     // the next one along never the same as its neighbour where a second pick can help it.
-    const AWN = { boutique: 0.6, antique: 0.3, marine: 0.35, realtor: 0.2, gifts: 0.55, gallery: 0.25, outfitter: 0.4, chandlery: 0.3, books: 0.45, general: 0.2, icecream: 0.7, seafood: 0.4 };
+    const AWN = { boutique: 0.6, antique: 0.3, marine: 0.35, realtor: 0.2, gifts: 0.55, gallery: 0.25, outfitter: 0.4, chandlery: 0.3, books: 0.45, general: 0.2, icecream: 0.7, seafood: 0.4, cafe: 0.55, bakery: 0.6, restaurant: 0.45, grocer: 0.5, market: 0.7, barber: 0.2, bar: 0.15, pub: 0.15, salon: 0.3 };
     const tr = B.rng(seed, 'trade'), trades = Array.isArray(type.trades) && type.trades.length ? type.trades : null;
     // (a trade may name its venue's kind after a slash, 'bar/sports', 'bar/beerhall' (js/interiors.js
     // I.VENUES): r.trade the trade, r.venue the kind; a type may pin one for all its trades, venue)

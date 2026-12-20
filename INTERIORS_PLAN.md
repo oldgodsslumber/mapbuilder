@@ -217,7 +217,7 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
       Still to do: 27 karaoke (private rooms need walls inside the room: item 1).
    7. Civic and industrial: **DONE (2026-12-20)**: RECIPES.civic, kinds chapel (5), classroom (4),
       warehouse (3). Not yet: a forklift warehouse with pallet racking (needs a big box), a stage.
-   8. Homes (8): **the ground floor DONE (2026-12-20)**: RECIPES.home, open plan (the kitchen run on the
+   8. Homes (8): **TURNED OFF (2026-12-20): houses are their own project, HOUSES_PLAN.md.** The first pass (kept for the probe tools, not walk-in): RECIPES.home, open plan (the kitchen run on the
       back wall, an island in a deep room, the dining table, the living room facing the TV wall, a
       fireplace in some US houses, the stairs up cutting the ceiling, a powder room in a back corner;
       Japan's shoe cabinet by the door). A house's solid front door is its way in (the garage door left

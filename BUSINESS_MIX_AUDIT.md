@@ -1,0 +1,110 @@
+# Business mix audit (2026-12-20)
+
+The question: does each regional pack's commercial zoning put the businesses there that the place
+really has? The first pass of the interiors built 48 kinds of room, but the packs roll only a few
+of them. Coastal New England's Main Street was gift shops, galleries and outfitters. Northeast
+Colonial's village center was antiques, boutiques, a marine supply and a realtor at every density,
+with no coffee, bakery, grocer, restaurant, tavern or salon.
+
+**Tool:** `MB_TEST_PORT=9540 node tests/zone-mix.mjs [pack ...] [--use commercial] [--json f]`.
+For each pack and density it prints what you walk into, as `recipe/trade share%`, weighted the way
+the zoning rolls it. It uses the real rule: B.roomUser, then K.recipeOf. `closed` means not walk-in
+(big boxes, malls, workshops, karaoke and sento for now).
+
+## How the fixes are made
+
+- **New trades** mapped onto rooms that already exist (js/buildings.js US_TRADE, TRADE_SIGNS,
+  TRADE_WORDS, AWN):
+
+  | trade | room | kind |
+  |---|---|---|
+  | `cafe` | 50 | coffee shop, rolled by the look |
+  | `bakery` | 50 | bakery cafe |
+  | `restaurant` | 7 | sit-down, kind rolled by the look |
+  | `grocer` | 9 | the general store, a small grocery |
+  | `market` | 24 | produce market |
+  | `barber` | 30 | barbershop |
+  | `diner` | 11 | |
+
+  A kind can be pinned after a slash, as before: `restaurant/bistro`, `restaurant/italian`,
+  `restaurant/seafood`, `bar/tavern`, `bar/taproom`, `cafe/espresso`.
+- **New building types, not edited ones.** A shop's trade is re-derived from its type's trade list
+  on every load, and a saved map keeps its own copy of the style library. So the fix adds new types
+  (a Main Street row with the real mix, a tavern, a coffee cottage). A migration (`fillZones`) adds
+  them to saved maps, where new zoning picks them up and everything already standing keeps its shops
+  (roll once). Existing types are left alone except to recycle one into a neighboring pack.
+
+## Findings and targets, pack by pack
+
+### New England (batch 1, DONE: migration 108 -> 109)
+
+- **Coastal New England.**
+  - Before: medium was gifts 18%, inn 17%, restaurant 17%, gallery 12%, outfitter 12% and no
+    coffee, bakery, bar or grocer.
+  - Now (medium): food and drink about 45% (restaurants, inn dining room, cafes, bakeries, pubs,
+    taverns, ice cream), plus boutiques, a grocer and a produce market, a salon now and then.
+  - New types: `cne-main-street-row`, `cne-cafe-cottage`, `cne-harbor-tavern`.
+- **Northeast Colonial.**
+  - Before: antiques 30%, boutiques 30%, marine 16%, realtor 16% and a bank, at every density.
+  - Now: those still lead, beside taverns, restaurants, cafes, bakeries, a grocer, a pharmacy, a
+    salon and a barber.
+  - New types: `nec-village-row`, `nec-tavern`; the coastal general store is recycled in.
+- **Classic Northeast urban.**
+  - Before: a good working-class mix (general, takeout, cleaners, pizza, diner, liquor, salons),
+    but no coffee, bakery, bar or barber.
+  - New: `cnu-shop-row`.
+- **Boston.**
+  - Brick Rows gains Charles Street's cafes, bistros, boutiques and antiques (`bbr-charles-street-row`).
+  - Three-deckers gain the squares' pubs, barbers, bakeries and coffee (`btd-neighborhood-row`).
+  - Downtown gains the North End's Italian restaurants, espresso bars and pastry shops
+    (`bdt-north-end-cafe`), and Downtown Crossing's coffee, lunch places and pubs (`bdt-downtown-row`).
+
+### Still to do (batches 2–5)
+
+- **New York.**
+  - Brownstone and outer boroughs have a good bodega mix, but no cafes, bakeries, bars,
+    sit-down restaurants or barbers.
+  - Manhattan towers is general stores, galleries and books, with no restaurants, coffee, bars or
+    pharmacies.
+- **Chicago.**
+  - Flats and bungalows have taverns, general stores and liquor, but no bakeries (Polish, Mexican),
+    taquerias, cafes or barbers.
+  - The Loop has no restaurants, coffee, bars or pharmacy.
+- **New Orleans.**
+  - The Quarter has gifts, antiques and galleries, but few restaurants, no oyster bars and no cafes.
+  - Garden District has boutiques and antiques, but no restaurants, cafes or bars.
+  - Shotgun streets are good (corner bars, po-boy takeout).
+- **DC.** Rowhouse and downtown have no cafes or bars; federal is fine.
+- **Jackson.**
+  - The village is 61% outfitters, with no restaurants, cafes or apres-ski bars.
+  - The town has no cafes, bakery or sit-down restaurants.
+- **West Coast.**
+  - LA: no taquerias in the flats, no bars.
+  - SF rows: no bars or bakeries.
+  - San Diego: fine.
+  - Honolulu: no coffee.
+- **Suburban, Southwest, Gulf, Pacific Northwest.**
+  - Medium and high are mostly big boxes and malls, which aren't walk-in yet (that's the big-box
+    work, INTERIORS_PLAN).
+  - Low: no sit-down Mexican in the Southwest, no coffee shop besides the shack, no barbers.
+  - Bug: the Northwest's espresso stand is a donut shop inside (character `donut`). Give it the
+    espresso kind.
+- **Rural farmland.** No tavern or coffee; otherwise right for a farm town.
+- **Japan.**
+  - The mixes mostly read right.
+  - Bugs: Okinawa coast's `diner`, `dive`, `tattoo` and `surplus` trades fall through to a
+    generic shop (the diner should be room 11).
+  - Missing: kissaten (old coffee houses) in the residential and shitamachi packs, a bakery in the
+    residential pack.
+  - Karaoke (27) and sento are still closed; karaoke is the last room type on INTERIORS_PLAN.
+
+## Order of work
+
+1. New England (done).
+2. New York and Chicago.
+3. New Orleans, DC, Jackson.
+4. West Coast and Honolulu, the suburban packs, rural farmland, the espresso stand fix.
+5. Japan's trade fixes and kissaten.
+
+Each batch ends with zone-mix before and after, the interiors checks for the rooms it newly rolls,
+one migration per batch, and the suite.

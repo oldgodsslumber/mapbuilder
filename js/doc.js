@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 108;
+  const VERSION = 109;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -236,6 +236,13 @@
         if (j !== was) w[k] = JSON.parse(j);
       }
       if (Array.isArray(lib.biomes) && lib.biomes.some((b) => b.id === 'lv-valley')) fillZones(w, ['lv-valley']);
+    },
+    // 108 -> 109: the business mix audit (BUSINESS_MIX_AUDIT.md), New England: Main Street rows of
+    // coffee, bakeries, grocers, restaurants, pubs and taverns, barbers and salons, and a harbor
+    // tavern, a coffee cottage, an old tavern, the North End's Italian places; the coastal general
+    // store recycled into the colonial villages. New zoning picks them; what stands keeps its shops.
+    108(w) {
+      fillZones(w, ['coastal-new-england', 'northeast-colonial', 'classic-northeast-urban', 'bos-brick-rows', 'bos-three-deckers', 'bos-downtown']);
     },
     // 107 -> 108: Satoyama's hillside tea farm (rjs-tea-farm: tea hedge rows along the contour,
     // frost fans) and tea factory (rjs-tea-factory: a ridge ventilator); the town petrol station
