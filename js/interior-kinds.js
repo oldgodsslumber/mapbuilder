@@ -163,6 +163,8 @@
     antiques: { label: 'Antiques shop', minArea: 20 },
     marine: { label: 'Marine supply', minArea: 25 },
     mattress: { label: 'Mattress store', minArea: 30 },
+    // (by trade only: grocer, a neighborhood grocery: produce, the cooler wall, the deli, gondolas)
+    grocery: { label: 'Neighborhood grocery', minArea: 35 },
   };
   // civic and industrial rooms (rooms 3, 4, 5; INTERIORS_GUIDE.md 4, "Chapels, classrooms,
   // warehouses"): 5 a chapel, 4 a classroom, 3 a warehouse (js/interiors.js RECIPES.civic)
@@ -372,7 +374,7 @@
   // trade) before its room number's. null: rolled (K.venueOf)
   K.namedVenue = (b, r, recipe, use) => {
     if (recipe === 'shop') {
-      const t = { boutique: 'boutique', gifts: 'gifts', gallery: 'gallery', outfitter: 'outfitter', general: 'general', grocer: 'general', pharmacy: 'pharmacy', drugstore: 'pharmacy', books: 'books', cards: 'cards', phones: 'phones', antiques: 'antiques', marine: 'marine', mattress: 'mattress' }[r.trade];
+      const t = { boutique: 'boutique', gifts: 'gifts', gallery: 'gallery', outfitter: 'outfitter', general: 'general', grocer: 'grocery', pharmacy: 'pharmacy', drugstore: 'pharmacy', books: 'books', cards: 'cards', phones: 'phones', antiques: 'antiques', marine: 'marine', mattress: 'mattress' }[r.trade];
       const chr = MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '';
       const byUse = { 39: 'mattress', 35: 'books', 38: 'cards', 34: 'phones', 40: 'gallery', 13: 'antiques', 15: 'marine', 23: 'sakaya', 33: 'liquor', 41: 'fishmonger', 24: /fish/.test(r.trade || '') ? 'fishmonger' : 'grocer' }[use];
       return (r.venue && I.venueId('shop', r.venue)) || byUse || t || (chr === 'pharmacy' ? 'pharmacy' : null);

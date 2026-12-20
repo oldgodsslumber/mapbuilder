@@ -21,7 +21,7 @@ the zoning rolls it. It uses the real rule: B.roomUser, then K.recipeOf. `closed
   | `cafe` | 50 | coffee shop, rolled by the look |
   | `bakery` | 50 | bakery cafe |
   | `restaurant` | 7 | sit-down, kind rolled by the look |
-  | `grocer` | 9 | the general store, a small grocery |
+  | `grocer` | 9 | neighborhood grocery (new kind, `grocery`) |
   | `market` | 24 | produce market |
   | `barber` | 30 | barbershop |
   | `diner` | 11 | |
@@ -49,6 +49,10 @@ the zoning rolls it. It uses the real rule: B.roomUser, then K.recipeOf. `closed
   - Now: those still lead, beside taverns, restaurants, cafes, bakeries, a grocer, a pharmacy, a
     salon and a barber.
   - New types: `nec-village-row`, `nec-tavern`; the coastal general store is recycled in.
+- **Banks and real estate** (the user's note): the colonial bank hall is cloned into Coastal NE
+  (`cne-savings-bank`) and the Northeast city (`cnu-savings-bank`). Coastal NE gets a real estate
+  office (`cne-realty-office`), and the city's row gets more realtors and tax offices. Banks are
+  now 2–11% and realtors 2–9% across New England's commercial zones.
 - **Classic Northeast urban.**
   - Before: a good working-class mix (general, takeout, cleaners, pizza, diner, liquor, salons),
     but no coffee, bakery, bar or barber.
