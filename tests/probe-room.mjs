@@ -12,7 +12,7 @@ ctx.window = ctx; ctx.globalThis = ctx;
 vm.createContext(ctx);
 for (const f of [...files, 'js/interiors.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 const I = ctx.MB.interiors;
-const room = { recipe, venue: venue === '-' ? undefined : venue, seed: +seed, W: +W, D: +D, H: 3.2, door: { x: dx ? +dx : 1.6, w: 1.0 }, ...(back ? { backAt: +back, hasBack: true } : {}), ...(process.env.REGION ? { region: process.env.REGION } : {}) };
+const room = { recipe, venue: venue === '-' ? undefined : venue, seed: +seed, W: +W, D: +D, H: +(process.env.H || 3.2), door: { x: dx ? +dx : 1.6, w: 1.0 }, ...(back ? { backAt: +back, hasBack: true } : {}), ...(process.env.REGION ? { region: process.env.REGION } : {}) };
 const plan = I.plan(room);
 for (const p of plan.pieces) if (!p.flat && p.role) console.log(p.role.padEnd(16), p.rect.map((v) => v.toFixed(2)).join(' '));
 if (process.env.UNITS) console.log('units', JSON.stringify(plan.services && plan.services.units), plan.pieces.filter((p) => (p.family === 'services' && p.spec.kind === 'cassette') || (p.family === 'wallkit' && p.spec.kind === 'ac')).map((p) => p.rect.map((v) => +v.toFixed(2))));

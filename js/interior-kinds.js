@@ -341,7 +341,7 @@
   I.venue = (room) => { const k = room && (I.venueId(room.recipe, room.venue) || I.venueId(room.recipe, room.barStyle)); return k ? Object.assign({ id: k }, I.VENUES[room.recipe][k]) : null; };
 
   // ---- a building's ground floor as a room -----------------------------------------------------
-  I.RECIPE_BY_USE = { 3: 'civic', 4: 'civic', 5: 'civic', 45: 'hall', 48: 'hall', 49: 'hall', 26: 'gaming', 47: 'gaming', 2: 'office', 16: 'office', 28: 'office', 37: 'office', 39: 'shop', 13: 'shop', 15: 'shop', 34: 'shop', 35: 'shop', 38: 'shop', 40: 'shop', 42: 'cafe', 30: 'salon', 31: 'salon', 22: 'countershop', 23: 'shop', 24: 'shop', 33: 'shop', 41: 'shop', 19: 'restaurant', 25: 'restaurant', 1: 'shop', 9: 'shop', 14: 'shop', 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant', 36: 'restaurant' };
+  I.RECIPE_BY_USE = { 8: 'home', 3: 'civic', 4: 'civic', 5: 'civic', 45: 'hall', 48: 'hall', 49: 'hall', 26: 'gaming', 47: 'gaming', 2: 'office', 16: 'office', 28: 'office', 37: 'office', 39: 'shop', 13: 'shop', 15: 'shop', 34: 'shop', 35: 'shop', 38: 'shop', 40: 'shop', 42: 'cafe', 30: 'salon', 31: 'salon', 22: 'countershop', 23: 'shop', 24: 'shop', 33: 'shop', 41: 'shop', 19: 'restaurant', 25: 'restaurant', 1: 'shop', 9: 'shop', 14: 'shop', 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant', 36: 'restaurant' };
   // (the restaurant kind a room number pins: a pizzeria's, a taqueria's, an oyster bar's, Japan's
   // shokudo, the fast-food building's (6: character 'fastfood', a pad's burger place); a dining room
   // (7) rolls its kind by its look)
@@ -357,6 +357,8 @@
     if (r === 'cleaners' && /laundr/.test(trade || '')) return 'laundromat';
     if (r === 'shop' && (chr === 'convenience' || chr === 'gas')) return 'konbini';
     if ((r === 'shop' || r === 'salon' || r === 'office') && (chr === 'bigbox' || home)) return null;
+    // (a house's ground floor, never an apartment block's)
+    if (r === 'home' && !home) return null;
     return r;
   };
   // the room's seed (js/interiors.js I.fromBuilding: from the building's id)
@@ -526,6 +528,9 @@
     // (US: sprinklered at 465 m2 or 100 people, else by odds, fewer in an old building; Japan's
     // restaurants and shops are sprinklered only far bigger than one room, FDMA)
     const sprinklered = !jp && (area >= 465 || area / 1.4 >= 100 || R() < (old ? 0.45 : 0.7));
+    // (a house: its furnace and the condenser in the yard, no rooftop units; Japan's wall splits kept;
+    // never sprinklered)
+    if (r.recipe === 'home') return { air: jp ? air : 'house', units: jp ? units : [], hoods: [], walkin: null, heater, service, sprinklered: false, kitchenRight: right, region: jp ? 'jp' : 'us', Df: rd(Df) };
     return { air, units, hoods, walkin, heater, service, sprinklered, kitchenRight: right, region: jp ? 'jp' : 'us', Df: rd(Df) };
   };
   // K.roomBox(b): the room js/interiors.js I.fromBuilding builds in building b, as the 2D side can know
@@ -561,7 +566,7 @@
   const SVC = new WeakMap();
   K.servicesOf = (b) => {
     const iv = b && b.interior, r = b && b.resolved;
-    if (!iv || !iv.recipe || !r || !r.footprint) return null;
+    if (!iv || !iv.recipe || iv.recipe === 'home' || !r || !r.footprint) return null; // (a house: no business's services outside)
     const memo = SVC.get(b);
     if (memo && memo.iv === iv && memo.fp === r.footprint) return memo.out;
     let out = null;

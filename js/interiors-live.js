@@ -49,7 +49,7 @@
   function frontDoor(b) {
     const r = b.resolved;
     if (doorCache.has(r)) return doorCache.get(r);
-    const wins = MB.view3d.buildingWins(b.id) || [], fd = r.frontDir || [0, -1];
+    const wins = (MB.view3d.buildingWins(b.id) || []).filter((w) => w.role !== 2.6), fd = r.frontDir || [0, -1]; // (not a garage door)
     const zLow = Math.min(...wins.map((w) => w.z - w.h / 2));
     const w = wins.filter((q) => q.h >= 2 && q.z - q.h / 2 < zLow + 0.3 && q.nx * fd[0] + q.ny * fd[1] > 0.9).sort((p, q) => q.h - p.h || q.w - p.w)[0];
     const d = w ? [w.x, w.y] : null;
@@ -310,7 +310,7 @@
     return true;
   };
   // the room's name: its kind's label (a sports bar, a takeout counter), else its trade's
-  const RECIPE_NAME = { diner: 'Diner', cafe: 'Cafe', konbini: 'Convenience store', bank: 'Bank', bar: 'Bar', cleaners: 'Dry cleaners', izakaya: 'Izakaya', restaurant: 'Restaurant', laundromat: 'Laundromat', shop: 'Shop', countershop: 'Counter shop', salon: 'Salon', office: 'Office', gaming: 'Gaming hall', hall: 'Hall', civic: 'Hall' };
+  const RECIPE_NAME = { diner: 'Diner', cafe: 'Cafe', konbini: 'Convenience store', bank: 'Bank', bar: 'Bar', cleaners: 'Dry cleaners', izakaya: 'Izakaya', restaurant: 'Restaurant', laundromat: 'Laundromat', shop: 'Shop', countershop: 'Counter shop', salon: 'Salon', office: 'Office', gaming: 'Gaming hall', hall: 'Hall', civic: 'Hall', home: 'Home' };
   IL.nameOf = (room) => (MB.interiorKinds.venue(room) || {}).label || RECIPE_NAME[room.recipe] || room.recipe;
   IL.prompt = () => {
     if (!cur || MB.walk.state !== 'walking') return '';

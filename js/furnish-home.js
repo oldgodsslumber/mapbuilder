@@ -42,6 +42,8 @@
       front: ['doors', 'drawers'],
       door: ['shaker', 'slab'],
       finish: Object.keys(FINISH),
+      // (the wood finish's stain: one for the whole kitchen)
+      stain: ['natural', 'honey', 'whiteoak', 'walnut', 'cherry'],
       top: Object.keys(TOPK),
       appliance: Object.keys(APPL),
       fridge: ['french', 'top', 'side'],
@@ -60,7 +62,7 @@
       jp: { door: ['slab'], finish: ['white', 'wood', 'gray'], top: ['quartz', 'laminate'], appliance: ['white', 'stainless'], fridge: ['french', 'top'] },
     },
     palette(s, r) {
-      const wood = F.STAIN[pick(['natural', 'honey', 'whiteoak', 'walnut', 'cherry'], r)];
+      const wood = F.STAIN[s.stain];
       return { cab: s.finish === 'wood' ? wood : FINISH[s.finish], top: TOPK[s.top], appl: APPL[s.appliance], pull: pick([0xd8dadc, 0x2a2a2a, 0xc9a14a], r) };
     },
     details(s) {
