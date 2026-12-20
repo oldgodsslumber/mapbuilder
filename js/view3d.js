@@ -7865,8 +7865,8 @@
           const dh = Math.min(2.05, fh - 0.4);
           if (xd.glass) at(xd.d, part.base + dh / 2, 0.92, dh, glass, trim, false, 1.5);
           else if (xd.store) {
-            // a shop's back door: hollow-metal steel, painted gray, brown or tan (never wood)
-            const sk = col([0x6c7075, 0x55595e, 0x6e5f50, 0x8a8170][seed % 4]);
+            // a shop's back door: hollow-metal steel, painted grays (never wood, nothing that reads as wood)
+            const sk = col([0x6c7075, 0x55595e, 0x7d858c, 0x9a9c98][seed % 4]);
             at(xd.d, part.base + dh / 2, 0.92, dh, sk, sk, true, 2.0);
             wins[wins.length - 1].steel = 1;
           } else at(xd.d, part.base + dh / 2, 0.92, dh, doorK, null, true, 2.2);
