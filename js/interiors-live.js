@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=435';
+        s.src = 'js/' + n + '.js?v=436';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -101,7 +101,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=435');
+      worker = new Worker('js/furnish-worker.js?v=436');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -205,7 +205,7 @@
     backSteps(plan, at, grp, host.THREE);
     lightRoom(plan, at.frame, grp);
     T.push(performance.now());
-    const room = { id: b.id, b, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
+    const room = { id: b.id, b, ivKey: JSON.stringify(b.interior || null), at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
     V3.setCuts(at.cuts);
     V3.hideWins(at.wins);
     T.push(performance.now());
@@ -270,6 +270,7 @@
 
   function teardown() {
     if (!cur) return;
+    designOff();
     const V3 = MB.view3d;
     cur.grp.parent && cur.grp.parent.remove(cur.grp);
     // (geometry only: the catalog's materials are cached and shared between rooms)
@@ -313,6 +314,7 @@
   IL.nameOf = (room) => (MB.interiorKinds.venue(room) || {}).label || RECIPE_NAME[room.recipe] || room.recipe;
   IL.prompt = () => {
     if (!cur || MB.walk.state !== 'walking') return '';
+    if (DZ.on) return designHint();
     const me = MB.walk.where(), i = nearestDoor(cur, me.x, me.y);
     // (no door at hand: the place's name for a moment as you step in)
     if (i < 0) return cur.named && performance.now() - cur.named < 3000 ? IL.nameOf(cur.plan.room) : '';
@@ -322,6 +324,7 @@
   function animate(now) {
     raf = 0;
     if (!cur) return;
+    if (DZ.on) designTick();
     const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
     lastT = now;
     const I = MB.interiors, me = MB.walk.where(), recs = cur.grp.userData.doors;
@@ -362,6 +365,218 @@
     raf = requestAnimationFrame(animate);
   }
 
+  // ---- the interior designer ---------------------------------------------------------------------
+  // G in a room (Walk Around) starts it: the piece under the crosshair outlined, a click picks it.
+  // Picked: Delete (or X) takes it out with what stands on it, [ and ] turn it 15 degrees (Shift: 90),
+  // M carries it (it follows the crosshair over the floor; a click sets it down, M again leaves it),
+  // C gives it another look. Esc frees the mouse for the panel: the piece's options and sizes, and a
+  // piece from the catalog added where you look. Each change is one undo step, kept on the building
+  // (b.interior.edits: js/buildings.js B.setEdits, js/interiors.js I.editRoom); G again stops.
+  const DZ = { on: false, sel: null, aim: null, carry: null, boxes: null, panel: null, catalog: null };
+  IL.designing = () => DZ.on && !!cur;
+  // the view's ray in the room's frame (x along the front, y in, z up from the floor)
+  function viewRay() {
+    const host = MB.view3d.walkHost(), T = host.THREE, c = host.camera, fr = cur.at.frame;
+    const o = c.getWorldPosition(new T.Vector3()), d = c.getWorldDirection(new T.Vector3());
+    const mx = o.x - fr.o[0], my = -o.z - fr.o[1];
+    return { o: [mx * fr.u[0] + my * fr.u[1], mx * fr.n[0] + my * fr.n[1], o.y - fr.z], d: [d.x * fr.u[0] - d.z * fr.u[1], d.x * fr.n[0] - d.z * fr.n[1], d.y] };
+  }
+  // where the ray first enters box b [x0, y0, z0, x1, y1, z1] (a box the eye stands in: none)
+  const slab = (r, b) => {
+    let t0 = 0, t1 = 14;
+    for (let k = 0; k < 3; k++) {
+      const lo = b[k], hi = b[k + 3];
+      if (Math.abs(r.d[k]) < 1e-9) { if (r.o[k] < lo || r.o[k] > hi) return null; continue; }
+      let a = (lo - r.o[k]) / r.d[k], c = (hi - r.o[k]) / r.d[k];
+      if (a > c) [a, c] = [c, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, c);
+      if (t0 > t1) return null;
+    }
+    return t0 > 0 ? t0 : null;
+  };
+  const vol = (p) => (p.rect[2] - p.rect[0]) * (p.rect[3] - p.rect[1]) * (p.z1 - p.z0);
+  // the piece the crosshair is on (the nearest; of two at once, the smaller: a glass on the bar)
+  function aimed() {
+    const r = viewRay(), I = MB.interiors, zones = cur.grp.userData.zones || {};
+    let best = null, bt = Infinity;
+    for (const p of cur.plan.pieces) {
+      if (p.zone && zones[p.zone] && !zones[p.zone].visible) continue;
+      for (const q of I.pieceRects(p)) {
+        const t = slab(r, [q[0], q[1], p.z0, q[2], q[3], p.z1]);
+        if (t != null && (t < bt - 0.05 || (t < bt + 0.05 && vol(p) < vol(best)))) { best = p; bt = t; }
+      }
+    }
+    return best;
+  }
+  // the floor point under the crosshair (room frame), or null looking up
+  function floorAim() {
+    const r = viewRay();
+    if (r.d[2] > -0.05) return null;
+    const t = -r.o[2] / r.d[2], { W, D } = cur.plan.room;
+    return [Math.max(0.2, Math.min(W - 0.2, r.o[0] + r.d[0] * t)), Math.max(0.2, Math.min(D - 0.2, r.o[1] + r.d[1] * t))];
+  }
+  // the outlines: yellow what you aim at, cyan what is picked
+  function outlines() {
+    if (DZ.boxes) return DZ.boxes;
+    const host = MB.view3d.walkHost(), T = host.THREE, g = new T.EdgesGeometry(new T.BoxGeometry(1, 1, 1));
+    const mk = (color) => { const m = new T.LineSegments(g, new T.LineBasicMaterial({ color, depthTest: false, transparent: true })); m.renderOrder = 999; m.visible = false; host.scene.add(m); return m; };
+    return (DZ.boxes = { aim: mk(0xffd24a), sel: mk(0x4ae0ff) });
+  }
+  function showBox(m, p, at) {
+    if (!p) { m.visible = false; return; }
+    const fr = cur.at.frame, [x0, y0, x1, y1] = p.rect, dx = at ? at[0] - (x0 + x1) / 2 : 0, dy = at ? at[1] - (y0 + y1) / 2 : 0;
+    const c = MB.interiors.toMap(fr, (x0 + x1) / 2 + dx, (y0 + y1) / 2 + dy, (p.z0 + p.z1) / 2);
+    m.position.set(c[0], c[2], -c[1]);
+    m.rotation.set(0, Math.atan2(fr.u[1], fr.u[0]), 0);
+    m.scale.set(Math.max(0.05, x1 - x0) + 0.04, Math.max(0.05, p.z1 - p.z0) + 0.04, Math.max(0.05, y1 - y0) + 0.04);
+    m.visible = true;
+  }
+  const byKey = (key) => (cur && key ? cur.plan.pieces.find((p) => p.key === key) : null);
+  function designTick() {
+    const B = outlines(), sel = byKey(DZ.sel);
+    DZ.aim = DZ.carry ? null : aimed();
+    showBox(B.aim, DZ.aim && DZ.aim !== sel ? DZ.aim : null);
+    showBox(B.sel, sel, DZ.carry ? floorAim() : null);
+  }
+  function designOff() {
+    DZ.on = false; DZ.sel = null; DZ.carry = null; DZ.aim = null;
+    if (DZ.boxes) { DZ.boxes.aim.visible = false; DZ.boxes.sel.visible = false; }
+    panel();
+  }
+  // G: start or stop
+  IL.design = () => {
+    if (!cur || MB.walk.state !== 'walking') return false;
+    if (DZ.on) designOff();
+    else { DZ.on = true; panel(); }
+    return true;
+  };
+  // an edit made: put on the building (one per piece: a later one for the same piece merged into it)
+  function commit(e) {
+    const b = MB.doc.get('buildings', cur.id);
+    if (!b || !b.interior) return;
+    const list = (b.interior.edits || []).slice(), i = list.findIndex((q) => q.key === e.key), old = i >= 0 ? list[i] : null;
+    if (i >= 0) list.splice(i, 1);
+    // (a piece brought in and then taken out again: no edit at all)
+    if (!(e.del && old && old.add)) list.push(e.del ? { key: e.key, del: true } : Object.assign({}, old || {}, e));
+    MB.buildings.setEdits(b, list);
+  }
+  IL.designCommit = (e) => (cur ? commit(e) : null); // (for tests)
+  // turn p by da about its middle
+  function turn(p, da) {
+    const cx = (p.rect[0] + p.rect[2]) / 2, cy = (p.rect[1] + p.rect[3]) / 2, ox = p.x - cx, oy = p.y - cy, c = Math.cos(da), s = Math.sin(da);
+    commit({ key: p.key, x: +(cx + c * ox - s * oy).toFixed(3), y: +(cy + s * ox + c * oy).toFixed(3), a: +(p.a + da).toFixed(4) });
+  }
+  // another look: a new roll of the same family and style, its sizes kept
+  function anotherLook(p) {
+    const F = MB.furnish, s = p.spec, def = F.families[s.family];
+    for (let k = 1; k < 8; k++) {
+      const n = F.roll(s.family, ((s.seed | 0) * 31 + 7919 * k) % 1000000007, s.style || undefined);
+      for (const d in def.dims) if (s[d] != null) n[d] = s[d];
+      if (!F.problems(n).length && JSON.stringify(n) !== JSON.stringify(s)) return commit({ key: p.key, spec: n });
+    }
+  }
+  // a click: pick what you aim at, or set down what you carry
+  IL.designClick = () => {
+    if (!IL.designing()) return false;
+    if (DZ.carry) {
+      const p = byKey(DZ.carry), at = floorAim();
+      DZ.carry = null;
+      if (p && at) commit({ key: p.key, x: +(at[0] + p.x - (p.rect[0] + p.rect[2]) / 2).toFixed(3), y: +(at[1] + p.y - (p.rect[1] + p.rect[3]) / 2).toFixed(3) });
+      return true;
+    }
+    const p = aimed();
+    DZ.sel = p ? p.key : null;
+    panel();
+    return true;
+  };
+  // the keys while designing (k: e.key lower-cased); true: taken
+  IL.designKey = (k, shift) => {
+    if (!IL.designing()) return false;
+    if (k === 'g') { designOff(); return true; }
+    const p = byKey(DZ.sel);
+    if (!p) return false;
+    if (k === 'delete' || k === 'backspace' || k === 'x') { DZ.sel = null; DZ.carry = null; commit({ key: p.key, del: true }); panel(); return true; }
+    if (k === '[' || k === '{' || k === ']' || k === '}') { turn(p, ((k === '[' || k === '{') ? 1 : -1) * (shift ? Math.PI / 2 : Math.PI / 12)); return true; }
+    if (k === 'm') { DZ.carry = DZ.carry ? null : p.key; return true; }
+    if (k === 'c') { anotherLook(p); return true; }
+    return false;
+  };
+  function designHint() {
+    const p = byKey(DZ.sel);
+    if (DZ.carry) return 'Click: set it down · M: leave it';
+    if (p) return `${label(p)} · Del: remove · [ ]: turn · M: move · C: another look · Esc: options · G: done`;
+    return 'Designing: click a piece · Esc: the panel · G: done';
+  }
+  const label = (p) => { const def = MB.furnish.families[p.family] || {}; return (p.role && p.role !== 'added' ? p.role : def.name || p.family).replace(/^./, (c) => c.toUpperCase()); };
+  // the panel (shown while designing; used with the mouse freed): the picked piece's options, sizes,
+  // Remove, Back to how it was; Add from the catalog
+  function panel() {
+    if (!DZ.on || !cur) { if (DZ.panel) DZ.panel.style.display = 'none'; return; }
+    if (!DZ.panel) {
+      DZ.panel = document.createElement('div');
+      DZ.panel.className = 'interior-designer';
+      DZ.panel.style.cssText = 'position:fixed;right:12px;top:80px;width:260px;max-height:70vh;overflow:auto;background:rgb(20,22,26);color:#eee;font:12px sans-serif;padding:10px;border-radius:6px;z-index:50';
+      document.body.append(DZ.panel);
+    }
+    const P = DZ.panel, F = MB.furnish, p = byKey(DZ.sel);
+    P.style.display = '';
+    P.textContent = '';
+    const row = (el) => { const d = document.createElement('div'); d.style.margin = '4px 0'; d.append(el); P.append(d); return el; };
+    const text = (t, bold) => { const s = document.createElement('div'); s.textContent = t; if (bold) s.style.fontWeight = 'bold'; return row(s); };
+    const button = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; return row(b); };
+    text('Interior designer', true);
+    if (p) {
+      const s = p.spec, def = F.families[s.family];
+      text(label(p) + ' (' + (def.name || s.family) + ')');
+      for (const k in def.slots) {
+        const opts = def.slots[k].filter((o) => !(def.rules ? def.rules(Object.assign({}, s, { [k]: o }), k) : []).length);
+        if (opts.length < 2) continue;
+        const sel = document.createElement('select');
+        for (const o of opts) { const op = document.createElement('option'); op.value = String(o); op.textContent = k + ': ' + o; op.selected = s[k] === o; sel.append(op); }
+        sel.onchange = () => {
+          const v = opts.find((o) => String(o) === sel.value), n = Object.assign({}, s, { [k]: v });
+          if (def.fix) def.fix(n);
+          if (def.palette) n.colors = def.palette(n, F.rng((n.seed | 0) + 1));
+          if (!F.problems(n).length) commit({ key: p.key, spec: n });
+        };
+        row(sel);
+      }
+      for (const d in def.dims) {
+        const r = typeof def.dims[d] === 'function' ? def.dims[d](s) : def.dims[d];
+        if (!(r[1] - r[0] > 1e-3)) continue;
+        const lab = document.createElement('label'), inp = document.createElement('input');
+        lab.textContent = d + ' ';
+        inp.type = 'range'; inp.min = r[0]; inp.max = r[1]; inp.step = Math.max(0.01, (r[1] - r[0]) / 50); inp.value = s[d];
+        inp.onchange = () => { const n = Object.assign({}, s, { [d]: +(+inp.value).toFixed(3) }); if (!F.problems(n).length) commit({ key: p.key, spec: n }); };
+        lab.append(inp);
+        row(lab);
+      }
+      button('Another look (C)', () => anotherLook(p));
+      button('Turn 90°', () => turn(p, Math.PI / 2));
+      button('Move (M)', () => { DZ.carry = p.key; });
+      button('Remove (Del)', () => { DZ.sel = null; commit({ key: p.key, del: true }); panel(); });
+      if (p.edited && !p.key.startsWith('add#')) button('Back to how it was', () => { const b = MB.doc.get('buildings', cur.id); MB.buildings.setEdits(b, (b.interior.edits || []).filter((q) => q.key !== p.key)); });
+    } else text('Click a piece to pick it (the crosshair).');
+    // the catalog
+    text('Add from the catalog', true);
+    const cat = document.createElement('select');
+    const ids = F.list.slice().sort((a, b) => (F.families[a].name || a).localeCompare(F.families[b].name || b));
+    for (const id of ids) { const op = document.createElement('option'); op.value = id; op.textContent = F.families[id].name || id; op.selected = id === DZ.catalog; cat.append(op); }
+    cat.onchange = () => { DZ.catalog = cat.value; };
+    row(cat);
+    button('Add where I look', () => {
+      const fid = cat.value || ids[0], b = MB.doc.get('buildings', cur.id), list = (b && b.interior && b.interior.edits) || [];
+      DZ.catalog = fid;
+      const n = 1 + Math.max(0, ...list.filter((q) => q.add).map((q) => +q.key.split('#')[1] || 0));
+      const me = MB.walk.where(), fr = cur.at.frame, mx = me.x - fr.o[0], my = me.y - fr.o[1];
+      const at = floorAim() || [mx * fr.u[0] + my * fr.u[1], mx * fr.n[0] + my * fr.n[1] + 1.2];
+      const spec = F.roll(fid, (cur.plan.room.seed | 0) + 101 * n);
+      DZ.sel = 'add#' + n;
+      commit({ key: 'add#' + n, add: true, spec, x: +at[0].toFixed(3), y: +at[1].toFixed(3), a: 0, z: 0 });
+    });
+    if (cur.b.interior && cur.b.interior.edits && cur.b.interior.edits.length) button('Undo every change here', () => { MB.buildings.setEdits(MB.doc.get('buildings', cur.id), null); DZ.sel = null; });
+  }
+
   // ---- the watch ---------------------------------------------------------------------------------
   async function check() {
     if (busy) return;
@@ -378,6 +593,22 @@
       const inside = fp && insideFp(fp, me.x, me.y);
       const other = sameB && !inside ? candidate(me.x, me.y, NEAR) : null;
       if (d < LEAVE && other && other.id !== cur.id && nearness(other, me.x, me.y) > Math.min(nearness(b, me.x, me.y), ...(cur.at.exits || []).map((e) => Math.hypot(e[0] - me.x, e[1] - me.y))) - 1.5) { hideAll(); return; }
+      // (what is inside changed: the interior designer's edit, a pick: the room built again and
+      // swapped in for the one standing, which stays until then)
+      if (sameB && d < LEAVE && cur.ivKey !== JSON.stringify(b.interior || null)) {
+        busy = true;
+        try {
+          const old = cur, next = await build(b);
+          if (!next) { teardown(); return; }
+          old.grp.parent && old.grp.parent.remove(old.grp);
+          old.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+          next.named = old.named;
+          cur = next;
+          if (DZ.sel && !byKey(DZ.sel)) DZ.sel = null;
+          panel();
+        } finally { busy = false; }
+        return;
+      }
       if (sameB && d < LEAVE && (!other || other.id === cur.id)) { hideAll(); return; }
       teardown();
     }

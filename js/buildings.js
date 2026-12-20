@@ -1930,7 +1930,18 @@
       venue = K.venueOf({ recipe, region, look: K.lookOf(bio && bio.id, region), seed: K.roomSeed(b.id), W, D, H });
     }
     const iv = { use, recipe, venue: venue || null, back: Y.storeRoll(b, fp), key: B.interiorKey(b) };
-    return b.interior && b.interior.pick ? B.applyPick(b, iv, b.interior.pick) : iv;
+    return B.keepEdits(b.interior, b.interior && b.interior.pick ? B.applyPick(b, iv, b.interior.pick) : iv);
+  };
+  // the edits made inside by hand (the interior designer, js/interiors-live.js: b.interior.edits,
+  // js/interiors.js I.editRoom) carried from prev onto the roll iv while it is the same place (its
+  // recipe and kind)
+  B.keepEdits = (prev, iv) => (iv && prev && prev.edits && prev.edits.length && prev.recipe === iv.recipe && (prev.venue || null) === (iv.venue || null) ? Object.assign({}, iv, { edits: prev.edits }) : iv);
+  // the edits set (null or []: none, the layout as the code makes it); one undo step
+  B.setEdits = function (b, edits) {
+    if (!b.interior) return;
+    const iv = Object.assign({}, b.interior);
+    if (edits && edits.length) iv.edits = edits; else delete iv.edits;
+    D.transact('Edit the inside', () => D.update(BUILD, b.id, { interior: iv }));
   };
   // What is inside set by hand (the inspector's Inside and Back door): pick = {recipe, venue} (what the
   // place is: a recipe of js/interiors.js and one of its kinds, or null: its own kind rolled) and/or
@@ -1949,7 +1960,7 @@
     const clean = pick && (pick.recipe || pick.back) ? pick : null;
     const base = B.rollInterior(Object.assign({}, b, { interior: null }));
     if (!base) return;
-    D.transact('Set what is inside', () => D.update(BUILD, b.id, { interior: clean ? B.applyPick(b, base, clean) : base }));
+    D.transact('Set what is inside', () => D.update(BUILD, b.id, { interior: B.keepEdits(b.interior, clean ? B.applyPick(b, base, clean) : base) }));
   };
   // building b's roll brought up to date after an edit: kept while it is the same building (its key)
   // and the same place (its room number and recipe); a kind its trade names now (set by hand,
@@ -2568,6 +2579,10 @@
       const bo = [['', 'Rolled'], ['hi', 'Left end (seen from the street)'], ['mid', 'Middle'], ['lo', 'Right end (seen from the street)'], ['none', 'None']];
       out.push(ui.field('Back door', ui.select(pick.back || '', bo, (v) => set({ back: v || undefined }))));
     }
+    // (the changes made inside by hand: Walk Around, G in the room, js/interiors-live.js)
+    const ne = (iv.edits || []).length;
+    if (ne) out.push(ui.actions([h('button', { class: 'btn', title: 'Take back every change made inside (the interior designer)', onclick: () => B.setEdits(b, null) }, `Undo ${ne} change${ne > 1 ? 's' : ''} inside`)]));
+    else out.push(ui.note('Walking around inside, G changes what is in it.'));
     return out;
   };
   B.turn = function (list, deg) {

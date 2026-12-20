@@ -745,6 +745,10 @@
     if (e.repeat) return;
     // the first Esc frees the mouse (the browser does that); only a later one stops
     if (k === 'escape') { if (!locked && performance.now() - unlockedAt > 400) W.stop(); return; }
+    // (the interior designer, js/interiors-live.js: G starts and stops it in a room; its keys first)
+    const ILd = MB.interiorsLive;
+    if (ILd && ILd.designing && ILd.designing() && ILd.designKey(k, e.shiftKey)) return;
+    if (k === 'g') { if (ILd && ILd.design) ILd.design(); return; }
     if (k === 'v') return W.setView(set.view === 'first' ? 'third' : 'first');
     if (k === 'e') {
       // get on / off a scooter; else open or shut the nearest door of a room (js/interiors-live.js)
@@ -774,6 +778,7 @@
     if (!isWalking() || !host || e.target !== host.renderer.domElement) return;
     if (!locked) lockMouse();
     else if (e.button === 2) strafe = true;
+    else if (e.button === 0 && MB.interiorsLive && MB.interiorsLive.designing && MB.interiorsLive.designing()) MB.interiorsLive.designClick();
   }, true);
   document.addEventListener('pointerup', (e) => { if (e.button === 2) strafe = false; }, true);
   W.wheel = function (e) {
@@ -1112,7 +1117,7 @@
       set.view === 'first' && locked ? h('div', { class: 'walk-dot' }) : null,
       h('div', { class: 'walk-prompt', style: 'display:none' }),
       !locked ? h('div', { class: 'walk-lock' }, performance.now() - lockRefusedT < 3000 ? 'The browser needs a moment: click the view again' : 'Click the view to look around with the mouse') : null,
-      h('div', { class: 'v3-help' }, riding() ? 'On a scooter · W: go · S: brake (stopped: back) · A D: steer · mouse: look · E: get off · V: first / third person · wheel: zoom · Esc: free the mouse, Esc again: stop' : 'Mouse: look · W A S D: walk · Shift: run · Space: jump · E: ride a scooter (folded: carry it, E again puts it down) · F: fold one · V: first / third person · wheel: zoom · hold right button: face the camera · R: another person · Esc: free the mouse, Esc again: stop'),
+      h('div', { class: 'v3-help' }, riding() ? 'On a scooter · W: go · S: brake (stopped: back) · A D: steer · mouse: look · E: get off · V: first / third person · wheel: zoom · Esc: free the mouse, Esc again: stop' : 'Mouse: look · W A S D: walk · Shift: run · Space: jump · E: ride a scooter (folded: carry it, E again puts it down) · F: fold one · V: first / third person · wheel: zoom · hold right button: face the camera · R: another person · G (in a room): change what is in it · Esc: free the mouse, Esc again: stop'),
     ];
   };
 })();

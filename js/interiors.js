@@ -5464,7 +5464,66 @@
     if (ok && cands.length > 1 && !ok(out)) return I.plan(Object.assign({}, room, { _skip: [...skip, pc.scheme + '|' + pc.wc], _wc: room._wc || pc.wc }));
     // (the building's services, once the room is final)
     out.services = services(L, out);
+    // (the room's pieces named, and the hand edits made over them: I.editRoom)
+    I.editRoom(L, out, room.edits);
     return out;
+  };
+
+  // ---- edits by hand (the interior designer, js/interiors-live.js) --------------------------------
+  // Each piece gets a key, its role (or family) and its count among those: 'stool#3'; the same room
+  // names its pieces the same every time. edits (the building's b.interior.edits): one per piece,
+  // {key, x, y, a, z?, spec?} where it stands now and what it is (spec: the whole catalog spec),
+  // {key, del: true} taken out, or {key: 'add#n', add: true, spec, x, y, a, z} brought in from the
+  // catalog. What stands on a piece (p.on: a lamp on a table, glasses on a bar) goes with it, moved
+  // and turned the same; an edit whose piece the layout no longer has is skipped.
+  I.pieceKeys = (pieces) => {
+    const n = {};
+    for (const p of pieces) { const b = p.role || p.family; n[b] = (n[b] || 0) + 1; p.key = b + '#' + n[b]; }
+  };
+  I.editRoom = (L, out, edits) => {
+    I.pieceKeys(L.pieces);
+    if (!Array.isArray(edits) || !edits.length) return;
+    const P = L.pieces, valid = (s) => s && F.families[s.family] && !F.problems(s).length;
+    // (the piece put again: what L.put works out from its spec and place, the rest of it kept)
+    const reput = (p, spec, x, y, a, z) => {
+      const q = L.put(spec, x, y, a, z, { group: p.group, role: p.role, on: p.on, atWindow: p.atWindow });
+      P.pop();
+      for (const k in p) if (!(k in q)) q[k] = p[k];
+      q.zone = p.zone; q.key = p.key; q.edited = true;
+      return q;
+    };
+    for (const e of edits) {
+      if (!e || !e.key) continue;
+      if (e.add) {
+        if (!valid(e.spec)) continue;
+        const z = (out.rooms || []).findIndex((Z) => e.x >= Z.rect[0] && e.x <= Z.rect[2] && e.y >= Z.rect[1] && e.y <= Z.rect[3]);
+        const q = L.put(e.spec, +e.x || 0, +e.y || 0, +e.a || 0, +e.z || 0, { role: 'added' });
+        q.zone = Math.max(0, z); q.key = e.key; q.edited = true;
+        continue;
+      }
+      const i = P.findIndex((p) => p.key === e.key);
+      if (i < 0) continue;
+      const p = P[i];
+      // (p and all that stands on it, and on that)
+      const kin = new Set([p]);
+      for (let k = 0; k < 3; k++) for (const q of P) if (q.on && kin.has(q.on)) kin.add(q);
+      if (e.del) { const kept = P.filter((q) => !kin.has(q)); P.length = 0; P.push(...kept); continue; }
+      const spec = valid(e.spec) ? e.spec : p.spec, x = e.x != null ? +e.x : p.x, y = e.y != null ? +e.y : p.y, a = e.a != null ? +e.a : p.a, z = e.z != null ? +e.z : p.z;
+      const np = reput(p, spec, x, y, a, z), da = a - p.a, c = Math.cos(da), s = Math.sin(da), dz = z - p.z;
+      const moved = new Map([[p, np]]);
+      P[i] = np;
+      for (let j = 0; j < P.length; j++) {
+        const q = P[j];
+        if (q === np || !kin.has(q)) continue;
+        const ox = q.x - p.x, oy = q.y - p.y;
+        const nq = reput(q, q.spec, x + c * ox - s * oy, y + s * ox + c * oy, q.a + da, q.z + dz);
+        moved.set(q, nq);
+        P[j] = nq;
+      }
+      for (const q of moved.values()) if (q.on && moved.has(q.on)) q.on = moved.get(q.on);
+    }
+    // (surfaces point at their piece: kept pointing at the one standing now)
+    for (const p of P) for (const sf of p.surfaces || []) sf.of = p;
   };
 
   // ---- the room's lights ---------------------------------------------------------------------------
@@ -6035,7 +6094,7 @@
     // trade's, its type's, its room number's: K.namedVenue); else I.plan rolls one)
     const venue = (roll && roll.venue) || K.namedVenue(b, r, recipe, use);
     const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : {}), seed: K.roomSeed(b.id), W, D, H,
-      freestanding: whole && I.freestanding(b), ...(backAt != null ? { backAt } : {}),
+      freestanding: whole && I.freestanding(b), ...(backAt != null ? { backAt } : {}), ...(roll && roll.edits && roll.edits.length ? { edits: roll.edits } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null };
     // (its services as the outside draws them, K.servicesOf: the plan's points carried into this frame)

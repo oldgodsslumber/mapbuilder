@@ -157,9 +157,14 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
 
 ## Next (the master list, in order)
 
-1. **Step 6, the interior designer:** click a piece in a room to swap it (same family, other options),
-   move or turn it, delete it, or add one from the catalog. Edits kept on the building
-   (`b.interior.edits`), replayed over the plan by piece id; the plan's code still lays out the rest.
+1. **Step 6, the interior designer: DONE (2026-12-19).** Walk Around, G in a room: the crosshair
+   picks a piece (outlined); Del/X removes it with what stands on it, [ ] turn, M carries it, C another
+   look; Esc frees the mouse for the panel (its options and sizes, add from the catalog where you
+   look). Edits kept on the building (`b.interior.edits`, one per piece key `role#n`, js/interiors.js
+   I.editRoom), one undo step each, kept through re-rolls of the same place; the inspector undoes them
+   all. Test: tests/interior-edit.mjs.
+   **Later (asked 2026-12-19):** add and delete walls; build interiors for custom buildings (designs
+   and hand-drawn outlines, not just the walk-in trades); cellars.
 2. **Diner basement stairs:** big diner kitchens that gave them up to the walk-in and hood get them
    back somewhere else.
 3. **Small leftovers:** small cleaners (about 6 x 8) missing order racks, spotter or bagger;
