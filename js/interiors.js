@@ -6080,7 +6080,7 @@
     // a noren over the doorway to the back, in Japan's looks: hung on the wall over the door, its
     // hem 1.6 m up or more
     if (jp) for (const d of plan.doors) {
-      const toBack = d.wall === 'back' || (d.wall === 'inner' && Math.abs(plan.walls[d.wi].y0 - Df) < 0.3 && (d.swing || 1) > 0);
+      const toBack = (d.wall === 'back' && Df >= plan.room.D - 0.05) || (d.wall === 'inner' && Math.abs(plan.walls[d.wi].y0 - Df) < 0.3 && (d.swing || 1) > 0);
       if (!toBack || d.fixed) continue;
       const top = (d.top || 2.1) + 0.06, h = Math.min(0.6, top - 1.6);
       if (h < 0.45 || top > H - 0.05) continue;
