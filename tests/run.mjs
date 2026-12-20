@@ -26,7 +26,7 @@ const names = argv.filter((a, i) => !a.startsWith('-') && !(i > 0 && skip.has(ar
 // (lib-*.mjs: shared test code; *-local.mjs: one machine's own checks; pack-review.mjs,
 // ext-light.mjs: review shots, ext-light-probe.mjs: light numbers, perf-probe.mjs: frame times,
 // rooms-sample.mjs: a sample for mapbuilder-godot, run by hand)
-const HAND = ['harness.mjs', 'run.mjs', 'pack-review.mjs', 'rooms-sample.mjs', 'ext-light.mjs', 'ext-light-probe.mjs', 'perf-probe.mjs', 'probe-room.mjs'];
+const HAND = ['harness.mjs', 'run.mjs', 'pack-review.mjs', 'rooms-sample.mjs', 'ext-light.mjs', 'ext-light-probe.mjs', 'perf-probe.mjs', 'probe-room.mjs', 'ascii-plan.mjs'];
 const all = fs.readdirSync(here).filter((f) => f.endsWith('.mjs') && !HAND.includes(f) && !f.startsWith('lib-') && !f.endsWith('-local.mjs')).sort();
 let tests = names.length ? all.filter((f) => names.some((w) => f.startsWith(w))) : all;
 
