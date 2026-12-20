@@ -1,0 +1,267 @@
+// Trade gear for the furniture catalog: what makes a specialty shop read as its trade (INTERIORS_PLAN.md
+// 4.4). One family, `gearwall`, its kinds by shop:
+//   marine supply:
+//     ropes: a reel rack against the wall, three or four shelves of rope reels lying on their sides
+//       (two flanges and the coiled rope between them);
+//     anchors: a pegboard on its frame with anchors hung on its hooks (a shank, the stock across its
+//       top, the crown's arms and their flukes) over a row of fenders hung on lines;
+//     rods: a fishing rod rack, the rods standing in a row in its base, leaning back to its top
+//       rail, each with its cork handle and reel;
+//     outboard: an outboard motor clamped on its display stand (the cowl, the leg, the lower unit
+//       and the propeller);
+//     parts: a parts board, propellers hung on its hooks over a shelf of boxed engine parts;
+//   phone shop:
+//     headphones: a pegboard of headphones hung on hooks;
+//   card and party shop:
+//     spinner: a four-sided card tower on its post, tiers of greeting cards face out on each side;
+//     balloons: a weighted stand of helium balloons on their strings, the tank beside it.
+// Front toward -y (the room), back toward +y (the wall). Loads after js/furnish-equipment.js.
+(function () {
+  const G = typeof window !== 'undefined' ? window : globalThis;
+  const MB = G.MB;
+  const F = MB.furnish;
+  const K = MB.meshkit;
+  const { lin } = K;
+  const pick = F.pick;
+
+  const GK = {
+    ropes: { w: [0.9, 2.4], d: [0.4, 0.55], h: [1.75, 1.95] },
+    anchors: { w: [1.2, 2.4], d: [0.3, 0.36], h: [1.8, 2.0] },
+    rods: { w: [0.9, 2.4], d: [0.4, 0.5], h: [2.0, 2.2] },
+    outboard: { w: [0.6, 0.7], d: [0.9, 1.0], h: [1.5, 1.7] },
+    parts: { w: [0.9, 2.4], d: [0.4, 0.5], h: [1.8, 2.0] },
+    headphones: { w: [1.0, 1.8], d: [0.3, 0.36], h: [1.8, 2.0] },
+    spinner: { w: [0.5, 0.6], d: [0.5, 0.6], h: [1.6, 1.8] },
+    balloons: { w: [0.85, 0.95], d: [0.7, 0.8], h: [2.0, 2.3] },
+  };
+  const ROPE = [0xf2efe6, 0x2a4a8a, 0xc83a32, 0xe3a91c, 0x3a8a4a, 0x2a2a2c, 0xd8c8a0, 0xe8742a];
+  const FENDER = [0xf2f2ee, 0x2a4a8a, 0x2a2a2c, 0xc83a32];
+  const BRIGHT = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0x3a8a4a, 0xf2f0ea, 0x8a5aa8, 0xe8742a, 0x2a8a8a, 0xe86aa0, 0xd8c050];
+  const BOARD = { ropes: 0, anchors: 1, rods: 0, parts: 1, headphones: 1 };
+
+  F.family({
+    id: 'gearwall', name: 'Trade gear', kind: 'shelving',
+    budget: (s) => ({
+      l0: { ropes: 26000, anchors: 18000, rods: 16000, outboard: 9000, parts: 16000, headphones: 16000, spinner: 9000, balloons: 12000 }[s.kind],
+      l1: { ropes: 2400, anchors: 1800, rods: 1600, outboard: 900, parts: 1600, headphones: 1600, spinner: 900, balloons: 1200 }[s.kind],
+    }),
+    slots: {
+      kind: Object.keys(GK),
+      frame: ['galvanized', 'black', 'wood'],
+    },
+    dims: { w: (s) => GK[s.kind].w, d: (s) => GK[s.kind].d, h: (s) => GK[s.kind].h },
+    styles: {
+      marine: { kind: ['ropes', 'anchors', 'rods', 'outboard', 'parts'] },
+      phones: { kind: ['headphones'], frame: ['black', 'galvanized'] },
+      party: { kind: ['spinner', 'balloons'], frame: ['black', 'galvanized'] },
+    },
+    palette(s, r) { return { seed: Math.floor(r() * 1e9) }; },
+    details(s) {
+      return {
+        ropes: ['post', 'shelf', 'reel', 'rope'],
+        anchors: ['post', 'board', 'hook', 'anchor', 'fender'],
+        rods: ['post', 'base', 'rail', 'rod'],
+        outboard: ['stand', 'motor'],
+        parts: ['post', 'board', 'hook', 'prop', 'shelf', 'box'],
+        headphones: ['post', 'board', 'hook', 'phones'],
+        spinner: ['foot', 'post', 'tier', 'card'],
+        balloons: ['weight', 'string', 'balloon', 'tank'],
+      }[s.kind];
+    },
+    build: (s, lod, m) => buildGear(s, lod, m),
+  });
+
+  function buildGear(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, rod, lathe } = T;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const R = F.rng(s.colors.seed || 1);
+    const wood = s.frame === 'wood', fm = wood ? 'oak' : s.frame === 'black' ? 'powder' : 'galvanized';
+    const kF = lin(wood ? F.STAIN.honey : s.frame === 'black' ? 0x26272a : 0xa8acae);
+    const pw = 0.04, out = { probes: [], surfaces: [], mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
+    // (the framed kinds: four posts at the corners)
+    if (BOARD[s.kind] !== undefined) for (const [x, y, i] of T.corners(x0, x1 - pw, yf, yb - pw)) box('post.' + i, fm, x, x + pw, y, y + pw, 0, H, N(0.004, 0), kF);
+    // (the board kinds: a pegboard across the back on the posts, its face at yH)
+    const bz0 = 0.3, bt = 0.015, yH = yb - pw - bt;
+    if (BOARD[s.kind] === 1) box('board', 'plyedge', x0 + pw - 0.01, x1 - pw + 0.01, yH, yb - pw + 0.01, bz0, H - 0.05, N(0.003, 0), lin(0xd8cfb8));
+    const hook = (name, cx, z, len = 0.07) => { rod(name, 'chrome', [cx, yH + 0.002, z], [cx, yH - len, z], 0.006, lin(0xd8dadc), { n: N(6, 4) }); return yH - len; };
+    // a propeller, its hub along y at c, four blades (r long) round it
+    const prop = (name, c, r, k) => {
+      lathe(name + '.hub', 'galvanized', [c[0], c[1] - 0.04, c[2]], [0, 1, 0], [[0, 0.02], [0.03, 0.035], [0.08, 0.035]], N(12, 6), k);
+      if (!hi) return;
+      for (const [dx, dz, i] of [[1, 0, 0], [-1, 0, 1], [0, 1, 2], [0, -1, 3]]) {
+        const a = [c[0] + dx * 0.03, c[2] + dz * 0.03], b = [c[0] + dx * r, c[2] + dz * r], w = 0.035;
+        box(name + '.blade.' + i, 'galvanized', Math.min(a[0], b[0]) - (dx ? 0 : w), Math.max(a[0], b[0]) + (dx ? 0 : w), c[1] - 0.03, c[1] - 0.02, Math.min(a[1], b[1]) - (dz ? 0 : w), Math.max(a[1], b[1]) + (dz ? 0 : w), 0.003, k);
+      }
+    };
+    switch (s.kind) {
+      case 'ropes': {
+        // the shelves, the reels on them (their axes along x, sitting on the shelf on their flanges)
+        const nS = H >= 1.85 ? 4 : 3, gap = (H - 0.12) / nS;
+        for (let j = 0; j < nS; j++) {
+          const z = 0.1 + j * gap;
+          box('shelf.' + j, fm, x0 + pw - 0.001, x1 - pw + 0.001, yf, yb, z, z + 0.025, N(0.004, 0), kF);
+          const fr = Math.min(0.17, (gap - 0.06) / 2, D / 2 - 0.03), rw = 0.16 + 0.04 * R(), n = Math.floor((W - 2 * pw - 0.04) / (rw + 0.04));
+          const used = n * rw + (n - 1) * 0.04, a0 = -used / 2;
+          for (let i = 0; i < n; i++) {
+            const cx = a0 + i * (rw + 0.04), cz = z + 0.025 + fr, k = j * 20 + i, kR = lin(pick(ROPE, R)), coil = fr * (0.72 + 0.2 * R());
+            // (far off, one drum for the reel and its rope)
+            if (!hi) { lathe('rope.' + k, 'fabric', [cx, 0, cz], [1, 0, 0], [[0, fr], [rw, fr]], 8, kR); continue; }
+            for (const [a, f] of [[0, 0], [rw - 0.012, 1]]) lathe('reel.' + k + '.' + f, 'plastic', [cx + a, 0, cz], [1, 0, 0], [[0, fr], [0.012, fr]], N(24, 8), lin(0x3a3c40));
+            lathe('rope.' + k, 'fabric', [cx + 0.012, 0, cz], [1, 0, 0], [[0, coil], [rw - 0.024, coil]], N(24, 8), kR);
+          }
+        }
+        return out;
+      }
+      case 'anchors': {
+        // anchors hung on the board's hooks; a rail lower down with fenders hung on their lines
+        const ah = 0.42, aw = 0.3, n = Math.max(1, Math.floor((W - 2 * pw) / (aw + 0.12)));
+        for (let i = 0; i < n; i++) {
+          const cx = x0 + pw + ((W - 2 * pw) * (i + 0.5)) / n, zt = H - 0.18, kA = lin(pick([0x5a5c60, 0x9aa0a6, 0x2a2a2c, 0xc8ccce], R)), s0 = 0.012;
+          const ty = hook('hook.' + i, cx, zt + 0.02);
+          // (the shank down from the hook; the stock across it; the arms out from its foot, each
+          // ending in a fluke)
+          rod('anchor.' + i + '.shank', 'galvanized', [cx, ty, zt + 0.02], [cx, ty, zt - ah], s0, kA, { n: N(8, 4) });
+          rod('anchor.' + i + '.stock', 'galvanized', [cx - aw * 0.45, ty, zt - 0.06], [cx + aw * 0.45, ty, zt - 0.06], s0 * 0.8, kA, { n: N(8, 4) });
+          for (const sx of [-1, 1]) {
+            const tip = [cx + (sx * aw) / 2, ty, zt - ah + 0.14];
+            rod('anchor.' + i + '.arm.' + (sx < 0 ? 0 : 1), 'galvanized', [cx, ty, zt - ah], tip, s0, kA, { n: N(8, 4) });
+            box('anchor.' + i + '.fluke.' + (sx < 0 ? 0 : 1), 'galvanized', tip[0] - 0.035, tip[0] + 0.035, ty - 0.01, ty + 0.01, tip[2] - 0.02, tip[2] + 0.06, N(0.003, 0), kA);
+          }
+        }
+        const zr = bz0 + 0.52, nf = Math.max(1, Math.floor((W - 2 * pw) / 0.26)), yR = yH - 0.011;
+        rod('post.rail', fm, [x0 + pw + 0.02, yR, zr], [x1 - pw - 0.02, yR, zr], 0.012, kF, { n: N(8, 4) });
+        for (let i = 0; i < nf; i++) {
+          const cx = x0 + pw + ((W - 2 * pw) * (i + 0.5)) / nf, fr = 0.07 + 0.02 * R(), kFe = lin(pick(FENDER, R)), cy = yR - 0.012 - fr - 0.005;
+          rod('fender.' + i + '.line', 'fabric', [cx, yR - 0.01, zr], [cx, cy, zr - 0.08], 0.004, lin(0xf2efe6), { n: N(6, 4) });
+          lathe('fender.' + i, 'rubber', [cx, cy, zr - 0.38], [0, 0, 1], [[0, fr * 0.5], [0.04, fr], [0.26, fr], [0.3, fr * 0.5]], N(20, 8), kFe);
+        }
+        return out;
+      }
+      case 'rods': {
+        // the base box along the front, the rail across the back posts' tops; the rods stand in the
+        // base and lean back to the rail, a cork handle low on each, its reel below the blank
+        const bh = 0.1, zr = H - 0.12, yR = yb - pw / 2;
+        box('base', fm, x0 + pw - 0.001, x1 - pw + 0.001, yf, yf + 0.16, 0, bh, N(0.004, 0), kF);
+        box('rail', fm, x0 + pw - 0.001, x1 - pw + 0.001, yR - 0.02, yR + 0.02, zr - 0.02, zr + 0.02, N(0.004, 0), kF);
+        const n = Math.max(2, Math.floor((W - 2 * pw - 0.04) / 0.07));
+        for (let i = 0; i < n; i++) {
+          const x = x0 + pw + 0.02 + ((W - 2 * pw - 0.04) * (i + 0.5)) / n, A = [x, yf + 0.08, bh], B = [x, yR - 0.028, zr], kB = lin(pick([0x2a2a2c, 0x2a4a8a, 0x5a3420, 0x3a8a4a, 0x8a1a1a, 0xd8d4c8], R));
+          const t = 0.38 / Math.hypot(B[1] - A[1], B[2] - A[2]), Hd = [x, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+          rod('rod.' + i + '.handle', 'cork', A, Hd, 0.014, lin(0xb88a5a), { n: N(8, 4) });
+          rod('rod.' + i, 'gloss', Hd, B, 0.006, kB, { n: N(6, 4) });
+          if (hi && i % 2 === 0) {
+            const t2 = 0.22 / Math.hypot(B[1] - A[1], B[2] - A[2]), c = [x, A[1] + (B[1] - A[1]) * t2 - 0.03, A[2] + (B[2] - A[2]) * t2];
+            lathe('rod.' + i + '.reel', 'plastic', [x - 0.025, c[1] + 0.008, c[2]], [1, 0, 0], [[0, 0.028], [0.05, 0.028]], 12, lin(0x3a3c40));
+          }
+        }
+        return out;
+      }
+      case 'outboard': {
+        // the stand: two side frames and the board across at 1.0 m the motor clamps on; the motor's
+        // cowl above it, its leg down to the lower unit and the propeller behind
+        const zb = 1.0, sw = 0.05;
+        for (const [a, i] of [[x0, 0], [x1 - sw, 1]]) {
+          box('stand.leg.' + i, 'powder', a, a + sw, yf + 0.1, yf + 0.15, 0.04, zb, N(0.004, 0), lin(0x26272a));
+          box('stand.foot.' + i, 'powder', a, a + sw, yf, yb, 0, 0.04, N(0.004, 0), lin(0x26272a));
+        }
+        box('stand.board', 'oak', x0, x1, yf + 0.06, yf + 0.19, zb, zb + 0.04, N(0.004, 0), lin(F.STAIN.honey));
+        const kM = lin(pick([0x2a2a2c, 0xe8e6e0, 0x6a6c70, 0x8a1a1a], R)), cw = Math.min(0.36, W - 0.16);
+        box('motor.clamp', 'galvanized', -0.06, 0.06, yf + 0.04, yf + 0.21, zb + 0.04, zb + 0.08, N(0.004, 0), lin(0x9aa0a6));
+        box('motor.clamp.screw', 'galvanized', -0.06, 0.06, yf + 0.04, yf + 0.06, zb - 0.06, zb + 0.041, N(0.004, 0), lin(0x9aa0a6));
+        box('motor.cowl', 'gloss', -cw / 2, cw / 2, yf + 0.2, yf + 0.66, zb + 0.08, Math.min(H, zb + 0.5), N(0.04, 0), kM);
+        box('motor.leg', 'gloss', -0.05, 0.05, yf + 0.21, yf + 0.35, 0.3, zb + 0.081, N(0.01, 0), kM);
+        box('motor.lower', 'gloss', -0.06, 0.06, yf + 0.18, yf + 0.52, 0.12, 0.3, N(0.015, 0), kM);
+        box('motor.skeg', 'gloss', -0.012, 0.012, yf + 0.36, yf + 0.5, 0.045, 0.121, N(0.003, 0), kM);
+        prop('motor.prop', [0, yf + 0.555, 0.21], Math.min(0.13, 0.21 - 0.05), lin(0x9aa0a6));
+        out.clearance = { front: 0.9, back: 0.3, side: 0.3 };
+        return out;
+      }
+      case 'parts': {
+        // propellers on the board's hooks; a shelf low across the posts of boxed parts
+        const n = Math.max(1, Math.floor((W - 2 * pw) / 0.36));
+        for (let i = 0; i < n; i++) {
+          const cx = x0 + pw + ((W - 2 * pw) * (i + 0.5)) / n, z = H - 0.32;
+          const ty = hook('hook.' + i, cx, z + 0.14, 0.04);
+          prop('prop.' + i, [cx, ty, z], 0.13, lin(pick([0x9aa0a6, 0x2a2a2c, 0xc8ccce], R)));
+          const ty2 = hook('hook.' + i + '.b', cx, z - 0.4, 0.04);
+          prop('prop.' + i + '.b', [cx, ty2, z - 0.54], 0.11, lin(pick([0x9aa0a6, 0x2a2a2c, 0xc8ccce], R)));
+        }
+        const zs = 0.4;
+        box('shelf', fm, x0 + pw - 0.001, x1 - pw + 0.001, yf, yH, zs, zs + 0.025, N(0.004, 0), kF);
+        let x = x0 + pw + 0.03, k = 0;
+        while (x < x1 - pw - 0.2) {
+          const bw = 0.12 + 0.12 * R(), bh = 0.08 + 0.14 * R(), bd = Math.min(D - pw - bt - 0.06, 0.18 + 0.12 * R());
+          if (x + bw > x1 - pw - 0.03) break;
+          box('box.' + k++, 'carton', x, x + bw, yf + 0.03, yf + 0.03 + bd, zs + 0.025, zs + 0.025 + bh, N(0.003, 0), lin(pick([0xe8742a, 0x2f5fa8, 0xd8d4c8, 0xc83a32, 0x2a2a2c], R)));
+          x += bw + 0.02;
+        }
+        return out;
+      }
+      case 'headphones': {
+        // a grid of hooks, a pair of headphones on each: the band over the hook, the cups below
+        const nx = Math.max(1, Math.floor((W - 2 * pw) / 0.26)), rows = [H - 0.3, H - 0.72, H - 1.14].filter((z) => z - 0.24 > bz0 + 0.05);
+        rows.forEach((z, j) => {
+          for (let i = 0; i < nx; i++) {
+            const cx = x0 + pw + ((W - 2 * pw) * (i + 0.5)) / nx, k = j * 20 + i, kP = lin(pick([0x2a2a2c, 0xe8e6e0, 0x2f5fa8, 0xc83a32, 0x8a8c90], R)), hw = 0.08;
+            // (far off, one block for the pair, flat to the board)
+            if (!hi) { box('phones.' + k, 'plastic', cx - hw - 0.015, cx + hw + 0.015, yH - 0.09, yH + 0.001, z - 0.2, z + 0.025, 0, kP); continue; }
+            const ty = hook('hook.' + k, cx, z, 0.08), y = ty + 0.012;
+            box('phones.' + k + '.band', 'plastic', cx - hw, cx + hw, y - 0.012, y + 0.012, z, z + 0.025, N(0.006, 0), kP);
+            for (const sx of [-1, 1]) {
+              const xs = cx + sx * hw;
+              box('phones.' + k + '.side.' + (sx < 0 ? 0 : 1), 'plastic', xs - (sx < 0 ? 0 : 0.015), xs + (sx < 0 ? 0.015 : 0), y - 0.01, y + 0.01, z - 0.12, z + 0.001, N(0.004, 0), kP);
+              lathe('phones.' + k + '.cup.' + (sx < 0 ? 0 : 1), 'plastic', [xs + (sx < 0 ? 0.015 : -0.015), y, z - 0.16], [-sx, 0, 0], [[0, 0.045], [0.03, 0.045]], N(16, 6), kP);
+            }
+          }
+        });
+        return out;
+      }
+      case 'spinner': {
+        // the cross foot, the post, five square tiers; a row of cards face out on each tier's four sides
+        const kD = lin(0x26272a), hw = Math.min(W, D) / 2 - 0.02;
+        box('foot.x', 'powder', x0, x1, -0.03, 0.03, 0, 0.04, N(0.004, 0), kD);
+        box('foot.y', 'powder', -0.03, 0.03, yf, yb, 0.003, 0.037, N(0.004, 0), kD);
+        const nT = 5, z0 = 0.35, gap = (H - 0.02 - z0) / (nT - 1);
+        // (far off, the post only up to the first tier: the cards fill the tiers above as blocks)
+        rod('post', 'chrome', [0, 0, 0.04], [0, 0, hi ? H - 0.02 : z0 + 0.001], 0.018, lin(0xd8dadc), { n: N(10, 6) });
+        for (let t = 0; t < nT; t++) {
+          const z = z0 + t * gap;
+          box('tier.' + t, 'powder', -hw, hw, -hw, hw, z, z + 0.02, N(0.003, 0), kD);
+          if (t === nT - 1) break;
+          if (!hi) { box('card.' + t, 'paper', -hw + 0.005, hw - 0.005, -hw + 0.005, hw - 0.005, z + 0.02, z + gap + 0.001, 0, lin(pick(BRIGHT, R))); continue; }
+          // (the cards stand on the tier, leaning on the next one's rim: 0.15 m tall, four a side)
+          for (let f = 0; f < 4; f++) for (let c = 0; c < 3; c++) {
+            const u = -hw + 0.04 + ((2 * hw - 0.08) * (c + 0.5)) / 3, cw = 0.11, ch = Math.min(0.17, gap - 0.04), kC = lin(pick(BRIGHT, R)), nm = 'card.' + t + '.' + f + '.' + c;
+            const r = [[u - cw / 2, u + cw / 2, -hw + 0.005, -hw + 0.015], [u - cw / 2, u + cw / 2, hw - 0.015, hw - 0.005], [-hw + 0.005, -hw + 0.015, u - cw / 2, u + cw / 2], [hw - 0.015, hw - 0.005, u - cw / 2, u + cw / 2]][f];
+            box(nm, 'paper', r[0], r[1], r[2], r[3], z + 0.02, z + 0.02 + ch, 0, kC);
+          }
+        }
+        out.clearance = { front: 0.9, back: 0.9, side: 0.9 };
+        return out;
+      }
+      default: {
+        // balloons: a weight on the floor, the strings from it up to a cluster of balloons; the
+        // helium tank standing beside it
+        const kW = lin(0x2a2a2c), wx = x0 + 0.3, top = H - 0.32, rr = Math.min(0.2, W / 2 - 0.22, D / 2 - 0.16);
+        box('weight', 'powder', wx - 0.08, wx + 0.08, -0.08, 0.08, 0, 0.1, N(0.01, 0), kW);
+        // (one in the middle, highest; six round it, high and low in turn, 0.3 m apart or more)
+        const pts = [[wx, 0, top], ...Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return [wx + Math.cos(a) * rr, Math.sin(a) * rr, top - 0.22 - (i % 2) * 0.24]; })];
+        pts.forEach(([bx, by, bz], i) => {
+          const kB = lin(pick(BRIGHT, R));
+          if (hi) rod('string.' + i, 'fabric', [wx + (bx - wx) * 0.02, by * 0.02, 0.1], [bx, by, bz], 0.002, lin(0xf2efe6), { n: 4 });
+          if (hi) lathe('balloon.' + i, 'gloss', [bx, by, bz], [0, 0, 1], [[0, 0.015], [0.04, 0.09], [0.13, 0.14], [0.24, 0.12], [0.3, 0.03]], 16, kB);
+        });
+        // (far off, the strings as one cord of short lengths up to the bunch, one drum as wide)
+        const zb0 = top - 0.46;
+        if (!hi) {
+          for (let z = 0.1, k = 0; z < zb0 - 0.001; z += 0.2, k++) box('string.' + k, 'fabric', wx - 0.02, wx + 0.02, -0.02, 0.02, z, Math.min(zb0 + 0.001, z + 0.2), 0, lin(0xf2efe6));
+          box('balloon', 'gloss', wx - rr - 0.14, wx + rr + 0.14, -0.866 * rr - 0.14, 0.866 * rr + 0.14, zb0, top + 0.3, 0, lin(pick(BRIGHT, R)));
+        }
+        lathe('tank', 'gloss', [x1 - 0.13, 0, 0], [0, 0, 1], [[0, 0.11], [1.1, 0.11], [1.22, 0.06], [1.3, 0.02]], N(20, 8), lin(pick([0x2a6a3a, 0x9aa0a6, 0x2f5fa8], R)));
+        out.clearance = { front: 0.6, back: 0, side: 0.3 };
+        return out;
+      }
+    }
+  }
+})();

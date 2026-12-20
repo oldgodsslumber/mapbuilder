@@ -4057,12 +4057,23 @@
       // gondolas (shelves 0.4 m a side, end caps), 0.9 m aisles, down the floor's depth (a liquor
       // store's of bottles, cases of beer or sake stacked at their ends)
       const st = kind === 'general' || kind === 'marine' ? 'grocery' : drink ? 'liquor' : books ? 'bookstore' : cards ? null : 'drugstore';
-      const mod = Object.assign({ module: ['90'] }, cards ? { goods: ['packaged', 'sundries'], frame: ['white', 'wood'], strip: ['none'] } : {});
+      const mod = Object.assign({ module: ['90'] }, cards ? { goods: ['gifts', 'sundries'], frame: ['white', 'wood'], strip: ['none'] } : {});
       const ec = books ? L.roll('shelving', 'bookstore', { kind: ['island'], module: ['90'] }, { bays: 1.5, depth: 0.4 }) : drink ? L.roll('liquor', lStyle, { kind: ['crates'], mix: kind === 'sakaya' ? ['sake'] : ['beer'] }, { w: 0.9, d: 0.45 }) : L.roll('shelving', st, { kind: ['endcap'], ...mod }, { depth: 0.4 }), ef = L.fp(ec), eD = ef.mx[1] - ef.mn[1], eW = ef.mx[0] - ef.mn[0];
       const isl0 = L.roll('shelving', st, { kind: ['island'], ...mod }, { depth: 0.4 }), iD = depthOf(L, isl0), AI = books ? 1.0 : 0.9;
       const pitch = Math.max(iD, eW) + AI, nI = Math.floor((span + AI) / pitch), runLen = y1 - y0 - 2 * eD;
       if (nI > 0 && runLen >= 0.95) for (let i = 0; i < nI; i++) {
         const ua = u0 + (span - (nI * pitch - AI)) / 2 + pitch * i + (pitch - AI) / 2, xx = X(ua);
+        if (kind === 'marine') {
+          // (a marine supply's islands are its gear: racks back to back down the floor, rope reels
+          // facing one aisle and a parts board or a rod rack the other)
+          const n = Math.ceil(runLen / 2.4), w = Math.min(2.4, runLen / n), grp = 'island' + i;
+          for (const sdx of [-1, 1]) {
+            const g = L.roll('gearwall', 'marine', { kind: [sdx < 0 ? 'ropes' : i % 2 ? 'rods' : 'parts'] }, { w, d: 0.4 }), gd = depthOf(L, g);
+            for (let k = 0; k < n; k++) L.put(g, xx + sdx * (gd / 2 + 0.002), y0 + eD + w * (k + 0.5), sdx < 0 ? -Math.PI / 2 : Math.PI / 2, 0, { role: 'gear rack', group: grp });
+          }
+          out.targets.push({ what: 'a gear aisle', p: [X(ua + pitch / 2), (y0 + y1) / 2], r: 0.3 });
+          continue;
+        }
         const nb = Math.min(8, Math.floor(runLen / 0.95)), parts = nb > 4 ? [Math.ceil(nb / 2), Math.floor(nb / 2)] : [nb];
         const gs = parts.map((b) => Object.assign(L.roll('shelving', st, { kind: ['island'], ...mod }, { bays: b + 0.5, depth: 0.4 }), { colors: isl0.colors, frame: isl0.frame, strip: isl0.strip, goods: isl0.goods }));
         const lens = gs.map((g) => widthOf(L, g)), gl = lens.reduce((a, b) => a + b, 0), ym = (y0 + y1) / 2, grp = 'island' + i;
@@ -4075,7 +4086,7 @@
     } else {
       // apparel: a display table of folded goods first, past the decompression zone; then racks (round
       // and four-way in turn) on a grid, 0.9 m aisles; a gift shop: tables and stepped displays
-      const tb = L.roll('apparel', apparel ? aStyle : 'gifts', { kind: ['table'], goods: apparel ? ['folded'] : ['gifts'], demo: [phones ? 'phones' : 'none'] }, { w: phones ? 1.6 : 1.4, d: phones ? 0.9 : 0.8 }), tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
+      const tb = L.roll('apparel', apparel ? aStyle : 'gifts', { kind: ['table'], goods: apparel ? ['folded'] : ['gifts'], demo: [phones ? 'phones' : 'none'] }, { w: phones ? (W < 7 ? 1.2 : 1.6) : 1.4, d: phones ? (W < 7 ? 0.75 : 0.9) : 0.8 }), tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
       let yA = y0;
       if (!market && !gallery && !beds && span >= tW && y1 - y0 >= tD + 1.0) {
         L.put(tb, X(u0 + span / 2), y0 + tD / 2 + 0.2, 0, 0, { role: 'display table' });
@@ -4086,7 +4097,7 @@
       const make = (i) => (market ? stand(1.8) : beds ? L.roll('bed', 'showroom', { size: [['queen', 'full', 'king', 'twin'][i % 4]] }) : phones ? tb : gallery ? L.roll('display', 'gallery', { kind: ['plinth'] }) : antiques ? anti[i % 3] : kind === 'gifts'
         ? (i % 2 ? L.roll('shelving', 'giftshop', { kind: ['stepped'] }, { bays: 1.5 }) : tb)
         : L.roll('apparel', aStyle, { kind: [i % 2 ? 'fourway' : 'round'] }, i % 2 ? { w: 1.3, d: 1.3 } : { w: 1.45 }));
-      const s0 = make(0), s1 = make(1), sx = Math.max(widthOf(L, s0), widthOf(L, s1)), sy = Math.max(depthOf(L, s0), depthOf(L, s1)), AI = gallery ? 1.8 : phones || beds ? 1.1 : 0.9, AX = beds ? 0.6 : AI, px = sx + AX, py = sy + AI;
+      const s0 = make(0), s1 = make(1), sx = Math.max(widthOf(L, s0), widthOf(L, s1)), sy = Math.max(depthOf(L, s0), depthOf(L, s1)), AI = gallery ? 1.8 : (phones && W >= 7) || beds ? 1.1 : 0.9, AX = beds ? 0.6 : AI, px = sx + AX, py = sy + AI;
       // (the grid across the whole floor past the cash wrap's queue: the counter's wall's stock, an
       // aisle off it, beyond the counter's far end)
       const uL = WALL_D + 0.9, yQ = cy + cLen / 2 + 0.3 + 1.2, spanL = u1 - uL;
@@ -4100,6 +4111,19 @@
         if (pp.seats && pp.seats.length) out.targets.push(...seatTargets(pp, 'a chair'));
         if (k++ === 0) out.targets.push({ what: 'the floor fixtures', p: [X(ua - sx / 2 - AI / 2), y], r: 0.3 });
       }
+      // (a phone shop shows its phones on two tables at least: more where the grid left floor free,
+      // 0.9 m round each and 1.4 m off the side walls for their stock)
+      if (phones) {
+        const tables = () => L.pieces.filter((p) => p.role === 'demo table' || p.role === 'display table').length;
+        for (let y = y0 + tD / 2 + 0.2; y + tD / 2 <= y1 && tables() < 2; y += 0.1) {
+          for (let x = 1.4 + tW / 2; x + tW / 2 <= W - 1.4 && tables() < 2; x += 0.1) {
+            const r = [x - tW / 2 - 0.9, y - tD / 2 - 0.9, x + tW / 2 + 0.9, y + tD / 2 + 0.9];
+            if (L.pieces.some((q) => !q.on && !q.flat && q.z0 < 1.5 && q.rect[0] < r[2] && q.rect[2] > r[0] && q.rect[1] < r[3] && q.rect[3] > r[1])) continue;
+            const pp = L.put(tb, x, y, 0, 0, { role: 'demo table' });
+            out.targets.push({ what: 'the demo table', p: [x, pp.rect[1] - 0.45], r: 0.35 });
+          }
+        }
+      }
     }
     // the walls: every metre of the customers' side carries stock (INTERIORS_GUIDE.md 4)
     const shelves = books ? shelfRun(L, 'bookstore', { goods: ['books'] }) : antiques ? shelfRun(L, null, { kind: ['wall'], frame: ['wood'], back: ['solid'], goods: ['books'], strip: ['none'], topper: ['none'] }) : shelfRun(L, kind === 'general' || kind === 'marine' ? 'grocery' : 'drugstore', { module: ['90'], ...(apparel || kind === 'gifts' || cards ? { frame: ['wood', 'black'], strip: ['none'], back: ['solid', 'slatwall'] } : {}), goods: kind === 'gifts' ? ['gifts', 'packaged'] : kind === 'pharmacy' ? ['sundries', 'packaged'] : kind === 'general' ? ['packaged', 'cans', 'snacks'] : ['packaged', 'sundries', 'snacks'] });
@@ -4108,9 +4132,9 @@
     const floor = books
       ? [{ make: shelves, role: 'bookcases', repeat: true }, { make: one(L, 'lounge', null, { kind: ['club'] }), role: 'reading chair', seat: true, max: 1 }]
       : cards
-      ? [{ make: rackRun(L, 'store', { frame: ['wire', 'white'] }, 'magazine', { depth: 0.35, height: 1.6 }), role: 'card rack', repeat: true, max: 6, step: 0.1 }, { make: shelves, role: 'wall shelves', repeat: true }]
+      ? [{ make: one(L, 'gearwall', 'party', { kind: ['balloons'] }), role: 'balloons', max: 1, near: 'counter' }, { make: one(L, 'gearwall', 'party', { kind: ['spinner'] }), role: 'card spinner', max: 2 }, { make: rackRun(L, 'store', { frame: ['wire', 'white'] }, 'magazine', { depth: 0.35, height: 1.6 }), role: 'card rack', repeat: true, max: 6, step: 0.1 }, { make: shelves, role: 'wall shelves', repeat: true }]
       : phones
-      ? [{ make: shelves, role: 'accessory wall', repeat: true }]
+      ? [{ make: one(L, 'gearwall', 'phones', { kind: ['headphones'] }), role: 'headphone wall', max: 1 }, { make: shelves, role: 'accessory wall', repeat: true }]
       : beds
       ? [{ make: shelves, role: 'pillow shelves', max: 2 }, { make: one(L, 'lounge', null, { kind: ['club'] }), role: 'chair', seat: true, max: 2 }]
       : gallery
@@ -4130,7 +4154,16 @@
       reach: 0.3, minRun: 0.3, minLeft: 0.28, skipStaff: true, slide: true,
       floor: [
         // (a marine supply's own gear on its walls first: a reel rack of rope, a board of anchors and fenders)
-        ...(kind === 'marine' ? [{ make: one(L, 'marinegear', 'marine', { kind: ['ropes'] }), role: 'rope rack', max: 1 }, { make: one(L, 'marinegear', 'marine', { kind: ['anchors'] }), role: 'anchor board', max: 1 }] : []),
+        ...(kind === 'marine'
+          ? [
+              { make: one(L, 'gearwall', 'marine', { kind: ['rods'] }), role: 'rod rack', max: 1 },
+              { make: one(L, 'gearwall', 'marine', { kind: ['ropes'] }), role: 'rope rack', max: 1 },
+              { make: one(L, 'gearwall', 'marine', { kind: ['outboard'] }), role: 'outboard motor', max: 1 },
+              { make: one(L, 'gearwall', 'marine', { kind: ['parts'] }), role: 'parts board', max: 1 },
+              { make: one(L, 'apparel', 'outfitter', { kind: ['wall'], goods: ['clothes'] }), role: 'foul-weather gear', max: 1 },
+              { make: one(L, 'gearwall', 'marine', { kind: ['anchors'] }), role: 'anchor board', max: 1 },
+            ]
+          : []),
         ...floor,
         { make: rackRun(L, 'store', { frame: ['white', 'black'], goods: ['sundries', 'candy'] }, 'filler', { depth: 0.32, height: 1.35 }), role: 'filler shelf', repeat: true, step: 0.1 },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1, near: 'door' },

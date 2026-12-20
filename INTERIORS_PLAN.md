@@ -204,10 +204,12 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
    4. Specialty shops: **DONE (2026-12-20)**: 13 antiques, 35 books, 34 phones, 38 cards and party,
       39 mattresses, 40 gallery, 15 marine supply as kinds of RECIPES.shop (K.namedVenue by room
       number or trade); 42 ice cream is the cafe's icecream kind. New family: bed (furnish-beds.js).
-      The phone shop's demo tables carry handsets and tablets on stands (apparel table, late slot
-      demo). The marine supply has its own gear on its walls (family marinegear,
-      js/furnish-marine.js: a reel rack of rope, a board of anchors over hung fenders). Not yet: big
-      gallery art.
+      Revisited 2026-12-21 (family gearwall, js/furnish-gearwall.js): the phone shop shows two demo
+      tables at least (handsets and tablets) and a headphone wall; the marine supply's islands are
+      rope reel racks back to back with parts boards (propellers, boxed parts) or rod racks, its walls
+      a rod rack, an outboard motor on its stand, an anchor board with fenders and foul-weather gear;
+      the card and party shop has card spinners, a balloon bunch by the counter and gondolas of party
+      goods. Not yet: big gallery art.
    5. Offices: **DONE (2026-12-20)**: RECIPES.office, kinds realtor (16), tax (37), open (2), jp (28).
       Not yet: private offices and a conference room (needs walls inside the room: see item 1).
    6. Hospitality and entertainment: **DONE (2026-12-20)** except karaoke: RECIPES.hall (49 hotel
