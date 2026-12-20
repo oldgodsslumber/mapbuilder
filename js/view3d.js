@@ -12344,7 +12344,7 @@
   // A drive-through window on the lane side (furniture.js F.pad), with a small awning over it;
   // whatever window was there is taken off.
   function driveWindow(geo, wins, from, pd, z0, trim, brand) {
-    const p = pd.world(pd.window.u, pd.window.v), o = pd.world(pd.window.u + (pd.lane.side === 'hi' ? 1 : -1), pd.window.v);
+    const p = pd.world(pd.window.u, pd.window.v), wn = pd.window.n || [pd.lane.side === 'hi' ? 1 : -1, 0], o = pd.world(pd.window.u + wn[0], pd.window.v + wn[1]);
     const nx = o[0] - p[0], ny = o[1] - p[1], tx = -ny, ty = nx;
     for (let i = wins.length - 1; i >= from; i--) {
       const w = wins[i];

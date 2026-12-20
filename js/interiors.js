@@ -4150,7 +4150,13 @@
     // a pharmacy: the dispensary across the back (its shelves on the back wall clear of the staff
     // door, the counter 1.0 m before them, its pickup end the inner one), the waiting chairs on the far
     // wall by it; the floor stops 1.2 m short of the counter (the queue)
+    // (a drive-through's pickup window, K.drivePlan: the dispensary on its wall, 3.2 m deep, the
+    // window unit on that wall between the counter's back and the staff door's swing)
+    const dwin = kind === 'pharmacy' ? (room.windows || []).find((w) => w.drive === 'pharmacy' && (w.wall === 'left' || w.wall === 'right')) : null;
+    let XS = X;
     if (kind === 'pharmacy' && W >= 5 && D >= 7.5) {
+      const X = dwin ? (dwin.wall === 'left' ? (u) => u : (u) => W - u) : XS, sdP = dwin ? (dwin.wall === 'left' ? 1 : -1) : sd;
+      XS = X;
       const sh0 = L.roll('shelving', 'drugstore', { kind: ['wall'], goods: ['packaged'] }, { depth: 0.4 }), shD = depthOf(L, sh0);
       let u = 1.25;
       const uEnd = Math.min(W - 0.3, 1.25 + Math.max(3.0, (W - 1.25) * 0.65));
@@ -4162,18 +4168,30 @@
         u += wd + 0.01;
       }
       const pl = Math.max(1.6, Math.min(3.6, uEnd - 0.05 - 0.9)), pc = L.roll('counter', 'store', { shape: ['straight'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: pl }), pf = L.fp(pc);
-      const pLen = pf.mx[0] - pf.mn[0], py = D - 0.05 - shD - 1.0 - pf.mx[1], pu = 0.05 + pLen / 2;
+      // (the counter's back 1.0 m before the shelves; with a pickup window, before the window unit)
+      const pLen = pf.mx[0] - pf.mn[0], yB = D - 0.05 - shD - 1.0, py = (dwin ? Math.min(yB, dwin.a - 0.12) : yB) - pf.mx[1], pu = 0.05 + pLen / 2;
       // (facing the front, its inner end open for the staff, the way in behind it)
       const pcPiece = L.put(pc, X(pu), py, 0, 0, { role: 'pharmacy counter' }), pFront = pcPiece.rect[1];
       const e = L.roll('equipment', 'konbini', { kind: ['register'] }), ef = L.fp(e), ew = ef.mx[0] - ef.mn[0];
       L.put(e, X(pLen - 0.3 - ew / 2), (pcPiece.rect[1] + pcPiece.rect[3]) / 2, Math.PI, pcPiece.z1, { role: 'register', on: pcPiece });
       out.staff.push([Math.min(X(0), X(pLen + 0.05)), pFront, Math.max(X(0), X(pLen + 0.05)), D]);
       out.targets.push({ what: 'the pharmacy counter', p: [X(pLen - 0.5), pFront - 0.45], r: 0.35 }, { what: 'the dispensary', p: [X(0.6 + 0.6), D - 0.05 - shD - 0.5], r: 0.3 });
-      // (the waiting chairs: on the far wall by the pickup end, facing in)
-      const chair = L.roll('chair', 'fastfood', { kind: ['side-chair'], height: ['low'] }), chf = L.fp(chair), fw = sideWall(W, sd > 0);
+      // (the pickup window's unit: its back to the window's wall, under the glass, the surround
+      // round the opening; the staff's place before it)
+      if (dwin) {
+        const sw = sideWall(W, dwin.wall === 'right'), yc = (dwin.a + dwin.b) / 2;
+        const wu = L.roll('drivewindow', 'pharmacy', null, { w: dwin.b - dwin.a + 0.12, d: 0.55, h: Math.min(H - 0.1, dwin.head + 0.06) });
+        wu.sill = dwin.sill;
+        const wf = L.fp(wu);
+        L.put(wu, sw.at(wf.mx[1], 0), yc, sw.a, 0, { role: 'pickup window', atWindow: true });
+        out.targets.push({ what: 'the pickup window', p: [X(wf.mx[1] - wf.mn[1] + 0.45), yc], r: 0.3 });
+      }
+      // (the waiting chairs: on the far wall by the pickup end, facing in; on the cash wrap's wall,
+      // past its queue)
+      const chair = L.roll('chair', 'fastfood', { kind: ['side-chair'], height: ['low'] }), chf = L.fp(chair), fw = sideWall(W, sdP > 0);
       for (let i = 0; i < 3; i++) {
         const y = pFront - 1.6 - i * 0.6;
-        if (y < y0 + 1.5 || W - pLen - 0.05 < 1.4) break;
+        if (y < y0 + 1.5 || W - pLen - 0.05 < 1.4 || (sdP !== sd && y - 0.3 < cy + cLen / 2 + 1.2)) break;
         out.targets.push(...seatTargets(L.put(chair, fw.at(chf.mx[1], 0.05), y, fw.a, 0, { role: 'chair', group: 'wait' }), 'a chair'));
       }
       y1 = pFront - 1.2;
@@ -4377,8 +4395,8 @@
     if (kind === 'gallery') out.wall = 0xf8f8f6;
     // (no rug laid on a carpet)
     if (/carpet/.test(out.floor.pattern)) for (let i = L.pieces.length - 1; i >= 0; i--) if (L.pieces[i].role === 'rug') L.pieces.splice(i, 1);
-    out.doors = [{ x: X(staffU), w: 0.9, wall: 'back', kind: 'staff' }];
-    if (room.hasBack) out.restroom = { x: X(W - 0.6), side: sd > 0 ? 'right' : 'left' };
+    out.doors = [{ x: XS(staffU), w: 0.9, wall: 'back', kind: 'staff' }];
+    if (room.hasBack) out.restroom = { x: XS(W - 0.6), side: XS(0) < W / 2 ? 'right' : 'left' }; // (across from the staff door)
     return out;
   };
 
@@ -7454,7 +7472,12 @@
     const along = (p) => (p[0] - A[0]) * u[0] + (p[1] - A[1]) * u[1], inn = (p) => (p[0] - A[0]) * n[0] + (p[1] - A[1]) * n[1];
     const a0 = Math.min(along(A), along(B)), a1 = Math.max(along(A), along(B)), depth = Math.max(...fp.map(inn)), dAt = along([door.x, door.y]);
     let x0 = a0 + E, x1 = a1 - E;
-    if (x1 - x0 > 20) { x0 = Math.max(x0, Math.min(dAt - 10, x1 - 20)); x1 = x0 + 20; }
+    // (a drive-through's window on a side wall: the room against that wall, when the door still falls
+    // in it, so the window opens into the room, js/furniture.js F.pad)
+    const dwv = wins.find((w) => w.drive && Math.abs(w.nx * u[0] + w.ny * u[1]) > 0.9), dSide = dwv ? Math.sign(dwv.nx * u[0] + dwv.ny * u[1]) : 0;
+    if (x1 - x0 > 20 && dSide > 0 && dAt >= x1 - 19) x0 = x1 - 20;
+    else if (x1 - x0 > 20 && dSide < 0 && dAt <= x0 + 19) x1 = x0 + 20;
+    else if (x1 - x0 > 20) { x0 = Math.max(x0, Math.min(dAt - 10, x1 - 20)); x1 = x0 + 20; }
     // (a house's attached garage: the room stops short of its door, the garage's wall 0.5 m past it)
     if (home) for (const g of wins) {
       if (g.role !== 2.6 || g.nx * fd[0] + g.ny * fd[1] < 0.9) continue;

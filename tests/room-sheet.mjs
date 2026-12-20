@@ -23,6 +23,7 @@ if (opt('back', '')) qs.set('back', opt('back', '')); // (the building's back do
 if (args.includes('--nolights')) qs.set('nolights', '1');
 if (args.includes('--free')) qs.set('free', '1');
 if (opt('views', '')) qs.set('views', opt('views', ''));
+if (opt('win', '')) qs.set('win', opt('win', '')); // (windows: wall:a:b[:drive],...)
 if (args.includes('--dim')) qs.set('dim', '1');
 await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__sheetDone, { timeout: 180000 });

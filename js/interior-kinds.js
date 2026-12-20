@@ -9,9 +9,16 @@
   const K = (MB.interiorKinds = {});
   // A drive-through window's place, the one plan the lot (js/furniture.js F.pad) and the room inside
   // read (DRIVE_THRU_PLAN.md): how far back from the front its middle stands on a building D deep.
-  // Food's is 38% back, by the kitchen's pass; a bank's and a pharmacy's halfway, for now.
+  // Food's is 38% back, by the kitchen's pass; a bank's halfway, for now; a pharmacy's in the
+  // dispensary's side wall, 1.9 m before the back zone's partition (js/interiors.js RECIPES.shop: the
+  // window unit between the pharmacy counter's back and the staff door's swing). W: its width.
   K.DRIVE_KINDS = ['fastfood', 'donut', 'bank', 'pharmacy'];
-  K.drivePlan = (kind, D) => (K.DRIVE_KINDS.includes(kind) ? { at: D * (kind === 'fastfood' || kind === 'donut' ? 0.38 : 0.5) } : null);
+  K.drivePlan = (kind, D, W) => {
+    if (!K.DRIVE_KINDS.includes(kind)) return null;
+    // (the room inside: 0.15 m in from the walls, at most 20 m wide and 18 deep, js/interiors.js I.fromBuilding)
+    if (kind === 'pharmacy') { const Dr = Math.min(18, D - 0.3), bz = K.backZone({ recipe: 'shop', W: Math.min(20, (W || 10) - 0.3), D: Dr }); return { at: 0.15 + Math.max(Dr * 0.3, (bz ? bz.Df : Dr) - 1.9) }; }
+    return { at: D * (kind === 'fastfood' || kind === 'donut' ? 0.38 : 0.5) };
+  };
   // (the blocks below were cut from js/interiors.js as they were: I is this module there)
   const I = K;
   // (the catalog's seeded generator, js/furnish.js F.rng: the same numbers)

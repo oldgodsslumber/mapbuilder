@@ -385,6 +385,78 @@
     build: (s, lod, m) => buildVault(s, lod, m),
   });
 
+  // ---- the drive-through window unit (DRIVE_THRU_PLAN.md, INTERIORS_GUIDE.md 1.9) ------------------
+  // What stands inside a drive-through window, its back to the wall under the glass: a base cabinet
+  // with its top at the sill, an aluminum surround round the opening, a fixed pane and a sliding one.
+  // A bank's and a pharmacy's: the deal drawer through the wall at the sill and the intercom (a
+  // speaker grille on the mullion, a gooseneck mic on the top); a bank's glass the thick tinted
+  // bullet-resisting kind. Food's: the POS on the top, a headset rack on the cabinet's end, the
+  // pass-out shelf at the sill. s.sill: the window's sill (the top's height); h: its head.
+  F.family({
+    id: 'drivewindow', name: 'Drive-through window', kind: 'equipment',
+    budget: () => ({ l0: 6000, l1: 400 }),
+    slots: { kind: ['bank', 'pharmacy', 'food'], body: ['laminate', 'powder'] },
+    dims: { w: [1.5, 2.2], d: [0.5, 0.65], h: [2.0, 2.5] },
+    styles: { bank: { kind: ['bank'] }, pharmacy: { kind: ['pharmacy'] }, fastfood: { kind: ['food'] } },
+    palette(s, r) { return { body: pick(s.body === 'powder' ? [0x8a8e92, 0x5a5e62, 0xc8c8c4] : [0xd8d0c0, 0x7a6a58, 0xe8e6e0, 0x3a4a5a], r), seed: Math.floor(r() * 1e9) }; },
+    details(s) {
+      return ['cabinet', 'top', 'frame', 'pane', 'sash', ...(s.kind === 'food' ? ['pos', 'headset', 'shelf'] : ['drawer', 'speaker', 'mic'])];
+    },
+    build: (s, lod, m) => buildDriveWindow(s, lod, m),
+  });
+
+  function buildDriveWindow(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, rod, kDark } = T;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const sill = Math.max(0.85, Math.min(1.15, s.sill || 1.0)), tT = 0.035;
+    const kB = lin(s.colors.body), kAl = lin(0xb8bcc0), kS = lin(0xd8dadc), kG = lin(s.kind === 'bank' ? 0xa8c0b8 : 0xd8e8e8), pane = { as: { sharp: true, solid: false } };
+    // the cabinet under the sill, its plinth set back, its top at the sill
+    box('cabinet.plinth', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.06, yb, 0, 0.1, N(0.004, 0), kDark);
+    box('cabinet', s.body === 'powder' ? 'powder' : 'laminate', x0, x1, yf + 0.02, yb, 0.1, sill - tT, N(0.006, 0), kB, WALL);
+    if (hi) for (const i of [0, 1]) box('cabinet.door.' + i, s.body === 'powder' ? 'powder' : 'laminate', i ? 0.005 : x0 + 0.03, i ? x1 - 0.03 : -0.005, yf + 0.005, yf + 0.02, 0.14, sill - tT - 0.04, 0.003, kB);
+    box('top', 'stainless', x0, x1, yf, yb, sill - tT, sill, N(0.006, 0), kS);
+    // the surround in the wall's inner face, round the opening, the mullion off center (the sliding
+    // half the wider, toward the drawer)
+    const fw = 0.06, fy0 = yb - 0.07, mx = x0 + (W - 2 * fw) * 0.42 + fw;
+    box('frame.jamb.0', 'aluminum', x0, x0 + fw, fy0, yb, sill, H, 0, kAl, SHARP);
+    box('frame.jamb.1', 'aluminum', x1 - fw, x1, fy0, yb, sill, H, 0, kAl, SHARP);
+    box('frame.head', 'aluminum', x0, x1, fy0, yb, H - fw, H, 0, kAl, SHARP);
+    box('frame.sill', 'aluminum', x0, x1, fy0, yb, sill, sill + 0.03, 0, kAl, SHARP);
+    box('frame.mullion', 'aluminum', mx - 0.03, mx + 0.03, fy0, yb, sill + 0.03, H - fw, 0, kAl, SHARP);
+    const gt = s.kind === 'bank' ? 0.03 : 0.008;
+    box('pane', 'glass', x0 + fw, mx - 0.03, yb - 0.035 - gt / 2, yb - 0.035 + gt / 2, sill + 0.03, H - fw, 0, kG, pane);
+    // (the sliding pane: in its own sash, a pull on it, just inside the fixed one)
+    const sy = fy0 - 0.03, sa = mx + 0.03, sb = x1 - fw;
+    box('sash', 'aluminum', sa, sb, sy, fy0, sill + 0.03, sill + 0.08, 0, kAl, SHARP);
+    box('sash.head', 'aluminum', sa, sb, sy, fy0, H - fw - 0.05, H - fw, 0, kAl, SHARP);
+    box('sash.stile', 'aluminum', sb - 0.05, sb, sy, fy0, sill + 0.08, H - fw - 0.05, 0, kAl, SHARP);
+    box('sash.glass', 'glass', sa, sb - 0.05, sy + 0.011, sy + 0.019, sill + 0.08, H - fw - 0.05, 0, kG, pane);
+    box('sash.pull', 'aluminum', sb - 0.045, sb - 0.02, sy - 0.03, sy, sill + 0.5, sill + 0.7, 0, kAl, SHARP);
+    if (s.kind === 'food') {
+      // the pass-out shelf at the sill, the POS on the top, a headset rack on the cabinet's end
+      box('shelf', 'stainless', sa, sb, yb - 0.02, yb + 0.02, sill - 0.01, sill + 0.01, 0, kS, SHARP);
+      box('pos.base', 'plastic', x0 + 0.12, x0 + 0.42, yf + 0.08, yf + 0.38, sill, sill + 0.08, N(0.006, 0), kDark);
+      box('pos.screen', 'plastic', x0 + 0.13, x0 + 0.41, yf + 0.26, yf + 0.3, sill + 0.1, sill + 0.32, N(0.004, 0), lin(0x1e2a34));
+      box('pos.stem', 'plastic', x0 + 0.25, x0 + 0.29, yf + 0.27, yf + 0.31, sill + 0.08, sill + 0.12, 0, kDark, SHARP);
+      box('headset.rack', 'plastic', x0 - 0.04, x0, yf + 0.15, yf + 0.4, sill - 0.35, sill - 0.12, 0, kDark, SHARP);
+      for (const i of [0, 1, 2]) box('headset.' + i, 'plastic', x0 - 0.09, x0 - 0.04, yf + 0.17 + i * 0.075, yf + 0.22 + i * 0.075, sill - 0.3, sill - 0.17, N(0.008, 0), lin(0x2a2c30));
+    } else {
+      // the deal drawer: its housing on the top at the wall under the sliding half, the tray drawn
+      // half out to the staff's side, a pull on it
+      const dc = (sa + sb) / 2, dw = Math.min(0.56, sb - sa - 0.06);
+      box('drawer.housing', 'stainless', dc - dw / 2 - 0.03, dc + dw / 2 + 0.03, yb - 0.3, yb, sill, sill + 0.16, N(0.004, 0), kS);
+      box('drawer', 'stainless', dc - dw / 2, dc + dw / 2, yb - 0.42, yb - 0.3, sill + 0.03, sill + 0.11, N(0.003, 0), kS);
+      box('drawer.pull', 'chrome', dc - 0.08, dc + 0.08, yb - 0.44, yb - 0.42, sill + 0.06, sill + 0.08, 0, lin(F.CHROME), SHARP);
+      // the intercom: the speaker grille on the mullion, the gooseneck mic on the top beside it
+      box('speaker', 'plastic', mx - 0.06, mx + 0.06, fy0 - 0.03, fy0, sill + 0.35, sill + 0.5, N(0.004, 0), kDark);
+      box('mic.base', 'plastic', mx - 0.25, mx - 0.13, yb - 0.34, yb - 0.22, sill, sill + 0.03, N(0.004, 0), kDark);
+      rod('mic', 'plastic', [mx - 0.19, yb - 0.28, sill + 0.03], [mx - 0.19, yb - 0.4, sill + 0.3], 0.006, kDark, { n: N(8, 4) });
+    }
+    const probes = [{ name: 'sill', size: 'h', value: sill, range: [0.85, 1.15] }];
+    return { wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, probes, surfaces: [{ rect: [x0, yf, x1, yb - 0.45], z: sill }] };
+  }
+
   function buildVault(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const T = F.kitTools(m, hi), { box, lathe, rod, kDark } = T, R = F.rng(s.colors.seed | 0);

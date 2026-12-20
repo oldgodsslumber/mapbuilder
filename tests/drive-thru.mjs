@@ -63,4 +63,34 @@ const key = (l) => JSON.stringify(l.slice().sort((p, q) => (p.id < q.id ? -1 : 1
 check('the strip has drive-through pads to look at', a.length >= 2 && a.some((p) => p.lane), a.length);
 check('every lane and window is identical on a second load', key(a) === key(b2), { a: a.length, b: b2.length });
 
+// inside = outside: a pharmacy with a lane has its pickup window's unit inside, on that wall at the
+// window (within 0.35 m: the wall's thickness), and none without a lane
+const settle = async () => { for (let i = 0; i < 80; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; } await sleep(700); };
+await W(() => MB.view3d.setMode('full'));
+for (const x of [-300, -150, 0, 150, 300]) for (const y of [0, -200]) { await W(([x, y]) => MB.view3d.lookAt(x, y, 140, 0, -60), [x, y]); await settle(); }
+await W(() => MB.interiorsLive.load());
+const inside = await W(() => {
+  const B = MB.buildings, I = MB.interiors, o = [];
+  for (const b of MB.doc.list('buildings')) {
+    if (B.character(B.type(b.buildingType) || {}) !== 'pharmacy' || !b.resolved) continue;
+    const y = MB.furniture.pad(b), wins = MB.view3d.buildingWins(b.id);
+    const at = wins && wins.length ? I.fromBuilding(b, wins, b.resolved.floorHeight || 3.6) : null;
+    if (!at) { o.push({ id: b.id, lane: !!(y && y.lane), room: false }); continue; }
+    const plan = I.plan(at.room), u = plan.pieces.find((p) => p.role === 'pickup window');
+    let d = null;
+    if (u && y && y.window) {
+      const wx = u.rect[0] < 0.1 ? 0 : at.room.W, m = I.toMap(at.frame, wx, (u.rect[1] + u.rect[3]) / 2, 0), w = y.world(y.window.u, y.window.v);
+      d = +Math.hypot(m[0] - w[0], m[1] - w[1]).toFixed(3);
+    }
+    o.push({ id: b.id, lane: !!(y && y.lane), room: true, unit: !!u, d, probs: I.problems(plan).slice(0, 2) });
+  }
+  return o;
+});
+console.log('pharmacies', JSON.stringify(inside));
+const rooms = inside.filter((q) => q.room);
+check('pharmacies on the strip build their rooms', rooms.length >= 2, inside);
+check('a pharmacy with a lane has its pickup window inside, at the outside window (0.35 m)', rooms.filter((q) => q.lane).every((q) => q.unit && q.d != null && q.d <= 0.35), rooms);
+check('a pharmacy without a lane has no pickup window inside', rooms.filter((q) => !q.lane).every((q) => !q.unit), rooms);
+check('the pharmacies lay out clean', rooms.every((q) => !q.probs.length), rooms.filter((q) => q.probs.length));
+
 await t.done();

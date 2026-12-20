@@ -130,6 +130,21 @@ For the Northeast:
    packs' commercial low (`also` plus a migration, VERSION bump), then zone-mix.
 5. Food: the drive-through station inside the fast-food and donut rooms (closes today's mismatch).
 
+## Progress
+
+- **Step 1, done (7eef1e0).** `B.DRIVE_ODDS` / `B.drives`, `K.drivePlan`, `tests/drive-thru.mjs`.
+- **Step 2, done.** The `drivewindow` family (furnish-utility.js: `bank`, `pharmacy`, `food`). A
+  pharmacy with a lane puts its dispensary on the lane's wall, 3.2 m deep, the unit on that wall
+  between the counter's back and the staff door; the restroom goes across from the staff door.
+  Found on the way:
+  - The lot's window now sits on the building's own side wall, from its front corner
+    (`out.window.n` carries the wall's normal). Before, it stood at the corner of the building's
+    extent in the lot's frame, which put it off the wall wherever the two disagree. Food windows
+    move too.
+  - The room inside is at most 20 x 18 m (`I.fromBuilding`). `K.drivePlan` measures from the room,
+    and a room in a building wider than 20 m now stands against the drive window's wall when the
+    door still falls in it.
+
 ## Decisions (user, 2026-12-20)
 
 - Suburban **medium** zones keep their drive-ups (plaza outparcels).

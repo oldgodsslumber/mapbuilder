@@ -1698,7 +1698,24 @@
     if (drive && Math.max(gapLo, gapHi) >= 4 && lv1 - be.v1 >= 4) {
       const hi = gapHi >= gapLo, w = Math.min(4, Math.max(gapLo, gapHi) - 0.3);
       out.lane = { side: hi ? 'hi' : 'lo', u: hi ? be.u1 + 0.15 + w / 2 : be.u0 - 0.15 - w / 2, v0: be.v0 - 1.5, v1: be.v1 + 0.15 + Math.min(4, lv1 - be.v1 - 0.3) / 2, back: hi ? be.u0 + 1 : be.u1 - 1, w };
-      out.window = { u: hi ? be.u1 : be.u0, v: be.v0 + MB.interiorKinds.drivePlan(kind, be.v1 - be.v0).at }; // (the shared plan: js/interior-kinds.js K.drivePlan)
+      // (the window on the building's own side wall facing the lane, from its front corner by the
+      // shared plan, K.drivePlan: on the wall even where the building stands at an angle to its lot;
+      // n, the wall's outward normal in the lot's frame)
+      const lf = fp.map(local), sgn = hi ? 1 : -1;
+      let best = null;
+      for (let i = 0; i < lf.length; i++) {
+        const p = lf[i], q = lf[(i + 1) % lf.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (l < 4 || Math.abs(q[1] - p[1]) / l < 0.7) continue;
+        const sc = (sgn * (p[0] + q[0])) / 2;
+        if (!best || sc > best.sc) best = { sc, p, q, l };
+      }
+      if (best) {
+        const [f0, f1] = best.p[1] < best.q[1] ? [best.p, best.q] : [best.q, best.p], d = [(f1[0] - f0[0]) / best.l, (f1[1] - f0[1]) / best.l];
+        let nr = [d[1], -d[0]];
+        if (nr[0] * sgn < 0) nr = [-nr[0], -nr[1]];
+        const pr = lf.map((p) => p[0] * nr[0] + p[1] * nr[1]), at = MB.interiorKinds.drivePlan(kind, best.l, Math.max(...pr) - Math.min(...pr)).at;
+        out.window = { u: f0[0] + d[0] * at, v: f0[1] + d[1] * at, n: nr };
+      } else out.window = { u: hi ? be.u1 : be.u0, v: be.v0 + MB.interiorKinds.drivePlan(kind, be.v1 - be.v0, be.u1 - be.u0).at };
     }
     // the walk along the front, and entries through the planted strip
     out.walk = { u0: be.u0 - 0.4, u1: be.u1 + 0.4, v0: be.v0 - 1.8, v1: be.v0 };
