@@ -8049,7 +8049,8 @@
     if (braceRuns.length) { const bp = b._parts || [r.footprint, ...(r.sections || []).map((q) => q.footprint)], bk = shadeRgb(trim, 0.8), sh = !!r.shutters; shareBraces.push(() => kneeBraces(geo, braceRuns, wins, winStart, sh, bk, roofFaceList, bp)); }
     if (!b._sec) for (const job of shareBraces.splice(0)) job();
     // (after the windows and doors, so the units and their ducts keep clear of every opening)
-    if (r.features.includes('wall-ac') && !b._sec && !lowDetail) wallAc(geo, b, r, fp, z0, fh, top, zG, wins, winStart);
+    // (a walk-in ground floor's units are its services plan's, svcWalls: the generic ones only for the floors over it)
+    if (r.features.includes('wall-ac') && !b._sec && !lowDetail && !(b.interior && r.floors < 2)) wallAc(geo, b, r, fp, z0, fh, top, zG, wins, winStart, !!b.interior);
     // (a walk-in building's services on its walls: the meter, the condensers, the FDC: svcWalls)
     if (!b._sec && !lowDetail && b.interior) svcWalls(geo, b, r, fp, z0, fh, top, zG, wins, winStart, peak === false || B.flatRoof(r.roof), typeof peak === 'number' ? peak : null);
     if (type.id === 'nyo-diner' && !b._sec && !lowDetail) dinerFront(geo, b, r, fp, z0, fh, top, wins, winStart);
@@ -9058,9 +9059,9 @@
   };
   // AC units on a house (feature 'wall-ac'): one or two on the ground against the side or back
   // walls, another on a bracket up the wall, each with its pipe duct climbing to its room.
-  function wallAc(geo, b, r, fp, z0, fh, top, zG, wins, from) {
+  function wallAc(geo, b, r, fp, z0, fh, top, zG, wins, from, upper) {
     const rng = B.rng(b.seed, 'wall-ac'), fd = r.frontDir || [0, 0], duct = col(0xdedcd4);
-    let n = 1 + Math.floor(rng() * Math.min(3, r.floors + 1));
+    let n = 1 + Math.floor(rng() * Math.min(3, r.floors + 1)); if (upper) n = Math.min(n, r.floors - 1); // (over a walk-in shop: one a floor above it at most)
     for (let i = 0; i < fp.length && n > 0; i++) {
       const fr = wallFrame(geo, fp, i, col(AC_WHITE)), { len, nx, ny, box } = fr;
       if (len < 2.5 || nx * fd[0] + ny * fd[1] > 0.7) continue; // never on the front

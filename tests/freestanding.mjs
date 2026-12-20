@@ -59,10 +59,10 @@ for (const recipe of TRADES) {
     // (the same room, not freestanding: laid out as before, nothing of this stage's in it)
     const q = plan({ recipe, W, D, seed, freestanding: false }), q0 = plan({ recipe, W, D, seed });
     if (JSON.stringify(q.pieces.map((x) => [x.family, x.x, x.y, x.a])) !== JSON.stringify(q0.pieces.map((x) => [x.family, x.x, x.y, x.a]))) bad.push(`${tag}: not freestanding differs from unsaid`);
-    if (q.pieces.some((x) => x.family === 'stair' || x.role === 'water heater')) bad.push(`${tag}: not freestanding, yet a way down or a utility corner`);
+    if (q.pieces.some((x) => x.family === 'stair' || (x.role === 'water heater' && !x.svc))) bad.push(`${tag}: not freestanding, yet a way down or a utility corner`);
     if ((p.rooms || []).length < 2) continue;
     S.back++;
-    const way = p.pieces.find((x) => x.family === 'stair'), closet = p.rooms.some((z) => z.kind === 'closet'), util = p.pieces.some((x) => x.role === 'water heater');
+    const way = p.pieces.find((x) => x.family === 'stair'), closet = p.rooms.some((z) => z.kind === 'closet'), util = p.pieces.some((x) => x.role === 'water heater' && !x.svc);
     if (closet) S.closet++;
     if (util) S.util++;
     if (!closet && !way && !util) { S.none++; bad.push(`${tag}: freestanding with no closet, no way down and no utility corner`); }

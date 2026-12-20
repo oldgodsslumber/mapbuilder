@@ -131,21 +131,21 @@
     for (const u of [-0.3, 0.3]) box(u, 0, -0.01, 0.03, 0.16, 0.012, 0.004, dark); // the feet
     // the fan grille: a dark mouth, the fan's hub and blades, rings and spokes over it
     const fc = P(-0.08, 0.15, 0.3);
-    disc(m, add(fc, N, -0.03), N, 0.215, 20, lin(0x1c1d1f));
-    revolve(m, add(fc, N, -0.03), N, [[0, 0.215], [0.03, 0.225]], 20, shade(k, 0.85), [false, false]); // the bell mouth
+    disc(m, add(fc, N, -0.03), N, 0.215, 14, lin(0x1c1d1f));
+    revolve(m, add(fc, N, -0.03), N, [[0, 0.215], [0.03, 0.225]], 14, shade(k, 0.85), [false, false]); // the bell mouth
     tube(m, add(fc, N, -0.03), add(fc, N, -0.005), 0.04, 10, grey); // the hub
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + (o.s || 0), r = add(T.map((x) => x * Math.cos(a)), UP.map((x) => x * Math.sin(a))), q = cross(N, r);
       rbox(m, add(add(fc, N, -0.018), r, 0.12), r, 0.08, unit(add(q, N.map((x) => x * 0.5))), 0.05, unit(cross(r, add(q, N.map((x) => x * 0.5)))), 0.004, 0.002, lin(0x8a8e92)); // a blade
     }
-    for (const R of [0.06, 0.1, 0.14, 0.18, 0.21]) ring(m, add(fc, N, 0.004), N, R, 0.004, 20, shade(k, 0.7));
+    for (const R of [0.08, 0.15, 0.21]) ring(m, add(fc, N, 0.004), N, R, 0.004, 14, shade(k, 0.7));
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4, r = add(T.map((x) => x * Math.cos(a)), UP.map((x) => x * Math.sin(a)));
       tube(m, add(add(fc, N, 0.004), r, 0.03), add(add(fc, N, 0.004), r, 0.215), 0.004, 4, shade(k, 0.7));
     }
     box(0.27, 0.152, 0.52, 0.06, 0.003, 0.018, 0.002, lin(0xc8ccd0)); // the maker's plate
     // the condenser fins down the left end, the valve cover and the pipes out of the right end
-    for (let j = 0; j < 14; j++) box(-0.402, -0.12 + j * 0.018, 0.3, 0.004, 0.003, 0.26, 0, lin(0x8a8e8e));
+    for (let j = 0; j < 8; j++) box(-0.402, -0.12 + j * 0.032, 0.3, 0.004, 0.005, 0.26, 0, lin(0x8a8e8e));
     box(0.405, -0.02, 0.22, 0.008, 0.09, 0.12, 0.004, shade(k, 0.95)); // the valve cover
     for (let j = 0; j < 5; j++) box(0.405, 0.08, 0.38 + j * 0.04, 0.006, 0.05, 0.006, 0, dark); // louvres over it
     const p0 = P(0.42, -0.05, 0.16), p1 = P(0.52, -0.05, 0.16), p2 = P(0.52, -0.12, 0.16), p3 = P(0.52, -0.12, 0.6);

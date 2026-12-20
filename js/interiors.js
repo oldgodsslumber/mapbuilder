@@ -5201,7 +5201,7 @@
         const Z = rooms[zi].rect;
         if (kindOf(zi) === 'closet') continue;
         heater = keeps(onWallNear(L.roll('utility', 'utility', { kind: ['heater'] }), zi, Math.max(Z[0], Math.min(Z[2], sv.heater.x)), Math.max(Z[1], Math.min(Z[3], sv.heater.y)), 0, 'water heater', { base: true, front: 0.6 }));
-        if (heater) break;
+        if (heater) { heater.svc = true; break; } // (the building's own, its services plan: not a back's utility corner)
       }
     }
     if (heater) got.heater = { x: +heater.x.toFixed(3), y: +heater.y.toFixed(3), fuel: sv.heater.fuel };
