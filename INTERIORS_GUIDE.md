@@ -277,6 +277,29 @@ the roof and walls from it (js/view3d.js `svcRoof`, `svcWalls`), so the outside 
 - [R8] Extinguisher mounting height: Cal. Code Regs. tit. 19, § 573.
 - [R9] Class K extinguishers within 30 ft of cooking: Amerex, "What is a class K fire".
 
+### 1.9 Drive-throughs (researched; plan: DRIVE_THRU_PLAN.md)
+
+- **One plan, both sides.** A lane outside means a window unit inside, at the same wall and place,
+  and the reverse: a blank wall inside a drive-through window is a defect.
+- **Food.** The lane is a sequence: menu board and order point, then the pay window, then the
+  pickup window. Separating pay from pickup is the usual cure for the bottleneck. A window near the
+  building's end leaves more room between ordering, paying and collecting. Windows sit about
+  32–36 inches (0.8–0.9 m) up on the outside. Inside, a drive-through station at each window: the
+  POS, the headset rack, a pass-out shelf. [D3][D4]
+- **Bank.** Drive-ups grew from one lane beside the building to several lanes served by pneumatic
+  tube carriers. The tubes run overhead, under the canopy in a sealed housing, or underground. Each
+  remote lane has a customer terminal on an island; inside, a teller terminal per tube. Outside wall
+  space has gone more to ATMs than to teller windows, so a drive-up ATM often takes a lane. [D1]
+- **Pharmacy.** A pickup window with a drawer, at the dispensary. The window must suit the driver
+  and so often sits awkwardly for staff: pharmacists blame it for delays. A consultation window
+  stays apart from drop-off. [D2]
+- **The lot.** Lanes 10–12 ft (3.0–3.7 m) wide, by local rule; a bypass lane, at least 12 ft
+  (3.7 m), lets a driver leave the queue. Stacking is measured back from the last window. [D2][D4]
+  - [D1] Schmitz, "Banking Advancements" (2022): prarch.com/wp-content/uploads/2022/06/Banking-Advancements-Paper_2022_Ryan-Schmitz.pdf; US patent 4455112 (overhead tube enclosure under the canopy)
+  - [D2] Henrico County, "Traffic Policies: Drive-Thru Lanes": henrico.gov/assets/Traffic-Policies-Drive-Thru-Lanes.pdf; Ohio State University on pharmacy drive-through windows: news.osu.edu/pharmacists-believe-drive-through-windows-contribute-to-delays-errors/; Bizfluent, "How to Design a Pharmacy"
+  - [D3] Toast, "Drive-thru design ideas": pos.toasttab.com/blog/on-the-line/drive-thru-design-ideas
+  - [D4] TouchBistro, "11 Drive-Thru Design Ideas"; LoopNet, "Modular Drive-Thrus: Costs and Configurations"
+
 ## 2. Bars
 
 - **The bar**
@@ -416,6 +439,7 @@ sit behind or at one end.
   | **Shokudo** (Japan only) | Plastic food samples in a case at the front glass [Wikipedia: food model; Tofugu], tables and a counter facing the kitchen, a water station. |
   | **Sushi** | An I or L counter with the chefs behind it and glass neta cases on top (cases 1.2–1.8 m long, 0.4 m deep) [Hoshizaki; Turbo Air specs]; customer counter about 0.36 m deep, bar height for casual, table height for formal [FES magazine]; tables besides. |
   | **Italian** (red sauce, phase 3) | Host stand, a bar down the service wall, booths on the far wall, checked tablecloths on square four-tops, candles and sconces, chandeliers in the old looks, a wine rack [R1]. |
+
   | **Buffet** (phase 3) | One or two islands of steam tables end to end down the middle of the floor (wells of pans under a double-sided sneeze guard, its low edge about 0.33 m over the food, plates at the end), guests round them on both sides with 1.2 m clear; a drink station and a soft-serve machine on the walls; booths round the edge [R2]. A small floor puts the steam tables against a wall. |
   | **Barbecue** (US, phase 3) | Order at a counter, the pit (an offset smoker) in sight behind it, a menu board over the line; picnic tables with benches and paper towels, a fixings bar, a cooler; a window counter with stools when the floor is shallow; fans in the hot country [R3]. |
   | **Plate lunch** (Hawaii, phase 3) | Order at a counter with registers and a menu board over the range and rice cooker; takeout-heavy, simple four-tops under fans, a bench to wait on [R4]. |
@@ -426,6 +450,8 @@ sit behind or at one end.
   | **Gyudon** (Japan, phase 3) | A horseshoe (U) counter round the staff well, its open end to the line or the kitchen door, stools all round its outside 0.62 m apart; two Us side by side in a shop 10.8 m wide; wall counters with stools down a side the U leaves room by; a ticket machine at most; a straight counter in a shop under 6.2 m wide [R8]. |
   | **Ramen shop** (Japan, room 19; researched 2026-12-20) | Counter seating dominates: about 7–15 stools facing the cooks across the counter, with the noodle boiler and stockpots in sight behind it, often counter only. Bigger shops add a few tables (Menya Inoichi Hanare, 16 seats, counter plus tables). Two or so waiting seats inside the door; a ticket machine by the door in most; water self-service. Code: restaurant kind `ramen` (back counter; a U in a room wide enough; tables beyond; the line kept in the front room even with a back zone; ticket machine 85%) [R11] |
   | **Conveyor sushi** (kaiten, phase 3) | A lane down the floor from the kitchen: the belt round a raised divider, guests' counters on both sides with a hot-water tap and a tea box at every seat; booths at right angles along one side in a wide shop, stools along the other; tables beyond [R9]. |
+
+  Waiting nook: some sit-down rooms 7 m or more each way get a bench on the front wall beside the door, behind a partition. A room with a bar gets none, because guests wait at the bar.
 
 - **Sources:** totalfood.com/how-to-create-a-restaurant-floor-plan; bizfluent.com/how-5020199-calculate-interior-space-restaurant-seatings.html;
   pos.toasttab.com/blog/on-the-line/average-restaurant-square-footage; loopnet.com/learn/six-considerations-for-your-new-restaurant-floor-plan/1772708744;

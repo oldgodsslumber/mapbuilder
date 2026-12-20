@@ -2552,8 +2552,9 @@
     // beside the way in (away from the host, else past the host's place): a bench on the front wall, a partition 1.1 m before it
     // closing the nook off from the dining room, open toward the door (to the side wall when that is
     // near, else standing free)
+    // (none in a room with a bar: the guests wait there)
     let nookRec = null;
-    if (sit && W >= 7 && D >= 7 && F.rng((((room.seed | 0) * 61) ^ 0x1b873593) >>> 0)() < (jp ? 0.25 : 0.4)) {
+    if (sit && W >= 7 && D >= 7 && !L.pieces.some((q) => q.role === 'bar') && F.rng((((room.seed | 0) * 61) ^ 0x1b873593) >>> 0)() < (jp ? 0.25 : 0.4)) {
       const sides = hostSide ? [[-hostSide, door.x - hostSide * (door.w / 2 + 0.45)], [hostSide, hostSide > 0 ? hostP.rect[2] + 0.35 : hostP.rect[0] - 0.35]] : (door.x < W / 2 ? [1, -1] : [-1, 1]).map((g) => [g, door.x + g * (door.w / 2 + 0.45)]);
       for (const [sg, xa] of sides) {
         const avail = sg > 0 ? W - xa : xa;
