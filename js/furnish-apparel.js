@@ -39,7 +39,10 @@
       finish: ['chrome', 'black', 'brass', 'wood'],
       hang: ['single', 'double'],
       goods: ['clothes', 'folded', 'gifts'],
+      // (a phone shop's demo table: the handsets on their stands, each on a security cable)
+      demo: ['none', 'phones'],
     },
+    late: ['demo'],
     dims: { w: dim('w'), d: dim('d'), h: dim('h') },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
@@ -49,6 +52,7 @@
         if (!ok.includes(s.goods)) out.push(`a ${s.kind} holds ${ok.join(' or ')}`);
       }
       if (def('finish') && ['round', 'fourway'].includes(s.kind) && s.finish === 'wood') out.push('a clothes rack is metal');
+      if (def('demo') && s.demo === 'phones' && (s.kind !== 'table' || s.goods !== 'gifts')) out.push('phones are set out on a gift table (none as a placeholder)');
       if (def('finish') && s.kind === 'table' && !['wood', 'black'].includes(s.finish)) out.push('a display table is wood or black');
       return out;
     },
@@ -66,7 +70,7 @@
         round: ['base', 'post', 'ring', 'arm', 'garment'],
         fourway: ['foot', 'post', 'arm', 'cap', 'garment'],
         wall: ['panel', 'bracket', 'rail', 'garment', ...(s.goods === 'folded' ? ['shelf', 'stack'] : [])],
-        table: ['top', 'leg', s.goods === 'gifts' ? 'gift' : 'stack'],
+        table: ['top', 'leg', ...(s.demo === 'phones' ? ['stand', 'phone', 'screen', 'cable'] : [s.goods === 'gifts' ? 'gift' : 'stack'])],
         fitting: ['wall', 'rod', 'curtain', 'bench', 'hook', 'mirror'],
         mirror: ['frame', 'glass', 'leg'],
       })[s.kind];
@@ -190,6 +194,21 @@
         const kT = s.finish === 'wood' ? kW : lin(0x26272a), mT = s.finish === 'wood' ? 'oak' : 'powder', tt = 0.035, lg = 0.05;
         box('top', mT, x0, x1, yf, yb, H - tt, H, N(0.006, 0), kT);
         for (const [x, y, i] of T.corners(x0 + 0.05, x1 - 0.05 - lg, yf + 0.05, yb - 0.05 - lg)) box('leg.' + i, mT, x, x + lg, y, y + lg, 0, H - tt + 0.002, N(0.004, 0), kT);
+        if (s.demo === 'phones') {
+          // the handsets in rows across the top: each on a low black stand, its screen lit, a coiled
+          // security cable from the stand's back down through the top
+          const ph = [0.3, 0.32], nx = Math.max(1, Math.floor((W - 0.1) / ph[0])), ny = Math.max(1, Math.floor((D - 0.1) / ph[1])), kS = lin(0x1c1d20), kC = lin(0x3a3c40);
+          for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+            const cx = x0 + 0.05 + ((W - 0.1) * (i + 0.5)) / nx, cy = yf + 0.05 + ((D - 0.1) * (j + 0.5)) / ny, k = i * ny + j, tab = R() < 0.2;
+            const pw = tab ? 0.17 : 0.075, pd = tab ? 0.24 : 0.155;
+            // (far off, one slab for the handset on its stand)
+            box('stand.' + k, 'powder', cx - pw / 2 - 0.012, cx + pw / 2 + 0.012, cy - pd / 2 - 0.012, cy + pd / 2 + 0.012, H, H + (hi ? 0.01 : 0.019), N(0.003, 0), kS);
+            if (!hi) continue;
+            box('phone.' + k, 'powder', cx - pw / 2, cx + pw / 2, cy - pd / 2, cy + pd / 2, H + 0.01, H + 0.019, 0.003, kS);
+            box('screen.' + k, 'mirror', cx - pw / 2 + 0.004, cx + pw / 2 - 0.004, cy - pd / 2 + 0.006, cy + pd / 2 - 0.006, H + 0.019, H + 0.022, 0, lin(pick([0x2a5a9a, 0x3a7a6a, 0x6a3a8a, 0x1a4a7a], R)), SHARP);
+            box('cable.' + k, 'powder', cx - 0.004, cx + 0.004, cy + pd / 2 + 0.012, Math.min(yb - 0.03, cy + pd / 2 + 0.09), H, H + 0.008, 0, kC);
+          }
+        } else {
         const gp = s.goods === 'gifts' ? [0.26, 0.24] : [0.38, 0.36], nx = Math.max(1, Math.floor((W - 0.1) / gp[0])), ny = Math.max(1, Math.floor((D - 0.1) / gp[1]));
         for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
           const cx = x0 + 0.05 + ((W - 0.1) * (i + 0.5)) / nx, cy = yf + 0.05 + ((D - 0.1) * (j + 0.5)) / ny, k = i * ny + j;
@@ -197,6 +216,7 @@
             const bw = 0.1 + 0.12 * R(), bd = 0.08 + 0.1 * R(), bh = 0.06 + 0.16 * R();
             box('gift.' + k, 'carton', cx - bw / 2, cx + bw / 2, cy - bd / 2, cy + bd / 2, H, H + bh, N(0.004, 0), lin(pick(GIFT, R)));
           } else stack('stack.' + k, cx, cy, H, 0.15, 0.13, 0.08 + 0.14 * R(), cloth());
+        }
         }
         probes.push({ name: 'height', size: 'h', value: H, range: AK.table.h });
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0.9 } };

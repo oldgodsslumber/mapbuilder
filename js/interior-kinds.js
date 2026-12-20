@@ -507,7 +507,7 @@
       for (let i = 0; i < n; i++) units.push({ kind: 'rtu', x: rd((W * (i + 0.5)) / n), y: rd(Math.min(Df - 1.2, Math.max(1.6, Df * 0.45))) });
     } else {
       const n = Math.max(1, Math.min(6, Math.round((W * Df) / 35)));
-      air = old || H < 2.6 || W * Df < 24 || R() < 0.2 ? 'split' : 'cassette';
+      air = r.recipe === 'home' || old || H < 2.6 || W * Df < 24 || R() < 0.2 ? 'split' : 'cassette'; // (a house: wall splits, never cassettes)
       if (air === 'cassette') {
         const nx = Math.max(1, Math.min(n, Math.round(W / Math.max(3.5, Math.sqrt((W * Df) / n))))), ny = Math.ceil(n / nx);
         for (let k = 0; k < n; k++) { const i = k % nx, j = Math.floor(k / nx), inRow = j === ny - 1 ? n - nx * (ny - 1) : nx; units.push({ kind: 'cassette', x: rd((W * ((k % nx) + 0.5)) / inRow), y: rd((Df * (j + 0.5)) / ny) }); void i; }

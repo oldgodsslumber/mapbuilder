@@ -60,6 +60,7 @@
       cafe: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'grabbars', 'changer'], finish: ['white'], metal: ['chrome', 'black'], flush: ['tank'], seat: ['plain'], basin: ['pedestal', 'vanity', 'wall'], dry: ['towels', 'dryer'], frame: ['framed', 'plain'] },
       konbini: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'grabbars', 'changer', 'mopsink'], finish: ['white'], metal: ['chrome', 'stainless'], flush: ['tank'], seat: ['washlet', 'plain'], basin: ['wall', 'vanity', 'corner'], dry: ['dryer', 'towels'], frame: ['plain', 'framed'] },
       staff: { kind: ['toilet', 'lavatory', 'mirror', 'dispensers', 'mopsink'], finish: ['white', 'almond'], metal: ['chrome', 'stainless'], flush: ['tank'], seat: ['plain'], basin: ['wall'], dry: ['towels'], frame: ['plain', 'framed'] },
+      home: { kind: ['toilet', 'lavatory', 'mirror'], finish: ['white'], metal: ['chrome', 'black'], flush: ['tank'], seat: ['plain'], basin: ['wall', 'pedestal', 'vanity'], dry: ['towels'], frame: ['framed'] },
     },
     palette(s, r) {
       return { china: CHINA[s.finish], metal: METALS[s.metal][0], panel: pick(PANEL, r), top: pick([0xe8e4dc, 0x3a3a3c, 0xc8bca8, 0x8a8478], r), cab: pick([0x6a4a2a, 0xe8e4d8, 0x3a3c40, 0xb89a6a], r), seed: Math.floor(r() * 1e9) };

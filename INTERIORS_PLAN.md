@@ -197,12 +197,17 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
       number). **22 counter shop DONE (2026-12-20)**: RECIPES.countershop (a stocked glass case across
       the room, the stock behind it); every display case now holds goods (counter `goods` slot).
    3. Personal services: **30 salon and 31 nail salon DONE (2026-12-20)**: RECIPES.salon, kinds hair and
-      barber (rolled by look) and nails (room 31 or a nails trade). Not yet: hood dryers, a color bar,
-      Japan's barber with the basin in the station, the salon's own back room (laundry, dispensary).
+      barber (rolled by look) and nails (room 31 or a nails trade). A hair salon puts a color bar (a
+      mixing sink, shelves of tubes) and up to two hood dryers in its back half when there is wall
+      for them (salon kinds colorbar, hooddryer). Not yet: Japan's barber with the basin in the
+      station, the salon's own back room (laundry, dispensary).
    4. Specialty shops: **DONE (2026-12-20)**: 13 antiques, 35 books, 34 phones, 38 cards and party,
       39 mattresses, 40 gallery, 15 marine supply as kinds of RECIPES.shop (K.namedVenue by room
       number or trade); 42 ice cream is the cafe's icecream kind. New family: bed (furnish-beds.js).
-      Not yet: marine gear of its own (rope, anchors), phones on the demo tables, big gallery art.
+      The phone shop's demo tables carry handsets and tablets on stands (apparel table, late slot
+      demo). The marine supply has its own gear on its walls (family marinegear,
+      js/furnish-marine.js: a reel rack of rope, a board of anchors over hung fenders). Not yet: big
+      gallery art.
    5. Offices: **DONE (2026-12-20)**: RECIPES.office, kinds realtor (16), tax (37), open (2), jp (28).
       Not yet: private offices and a conference room (needs walls inside the room: see item 1).
    6. Hospitality and entertainment: **DONE (2026-12-20)** except karaoke: RECIPES.hall (49 hotel
@@ -215,9 +220,19 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
       fireplace in some US houses, the stairs up cutting the ceiling, a powder room in a back corner;
       Japan's shoe cabinet by the door). A house's solid front door is its way in (the garage door left
       out); no business's services (no exit signs, rooftop units, sprinklers, pull stations).
-      New families: homekitchen, homegoods (js/furnish-home.js). Not yet: bedrooms and the upper floor;
-      the garage kept out of the room (an attached garage is floor of the room now); Japan's genkan step
-      and a raised tatami corner (koagari); a house's own powder room fixtures (the commercial ones now);
-      about a third of Japanese houses find no front door to walk in by.
+      New families: homekitchen, homegoods (js/furnish-home.js). An attached garage is left out of the
+      room (it stops 0.5 m short of the garage door). Japan's: a koagari in half the big ones (a raised
+      tatami corner, the platform family, a chabudai and cushions on it), wall splits not cassettes.
+      The powder room is a house's (restroom style home: a pedestal or a vanity, no grab bars,
+      dispensers or changer). Japan's 1.65 m sliding genkan doors count as a way in: every Tokyo house
+      in the probe walks in.
+      Not yet: bedrooms and the upper floor (need walls inside the room, item 1, and floors above);
+      Japan's genkan step (needs a floor level change inside the room).
    Each one: research the real layout first (INTERIORS_GUIDE.md style, sources), the recipe, its
    services plan entries, fill and lights, a test, review sheets, then add its number to B.WALKIN.
+5. **Walls inside the room (not started; waits on the user's design).** Item 4 is done everywhere it
+   can be without them. What waits on them: 27 karaoke (private rooms), offices' private offices and
+   conference room, a house's bedrooms, bath and closed kitchen, the salon's back room; with a floor
+   level change, Japan's genkan step; with floors above, a house's upper floor. The user's own asks
+   (item 1, "Later") come with it: add and delete walls by hand, interiors for custom buildings,
+   cellars.

@@ -640,7 +640,8 @@ sit behind or at one end.
   - a powder room (toilet and sink) and the laundry or mudroom by the back door.
 - Japanese house (kodate), the ground floor:
   - genkan: the tataki at ground level inside the door, a step up (agarikamachi, 0.1-0.2 m in new houses, higher in old ones) to the floor; the shoe cabinet (getabako) beside it.
-  - LDK: the kitchen facing the dining room (taimen, a counter kitchen) or an I-type run on the wall (2.4-2.7 m, counters 0.85 m high, JIS 0.80/0.85/0.90, 0.65 m deep); a dining table for four; the living room with a sofa, a low table and a TV board; often a tatami room (washitsu, 6 mats) off the living room.
+  - LDK: the kitchen facing the dining room (taimen, a counter kitchen) or an I-type run on the wall (2.4-2.7 m, counters 0.85 m high, JIS 0.80/0.85/0.90, 0.65 m deep); a dining table for four; the living room with a sofa, a low table and a TV board; often a tatami room (washitsu, 6 mats) off the living room. A newer LDK often has a koagari instead: a raised tatami corner of 3 or 4.5 mats (1.8 or 2.7 x 2.7 m), 0.3-0.45 m up (sat on at its edge, drawers under it), a low table on it.
+  - air: a wall-mounted split high on a wall in each room (its condenser outside), never ceiling cassettes.
   - the toilet apart from the bath; the bath with its wash room (senmenjo, the washing machine); steep stairs (rise up to 0.23 m, tread 0.15 m, Building Standards Act for houses).
 - Not yet: rooms with walls of their own (bedrooms, the bath, a closed kitchen) wait for walls inside the room (INTERIORS_PLAN.md item 1); upstairs floors.
 

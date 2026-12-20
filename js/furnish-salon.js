@@ -21,16 +21,20 @@
     pedicure: { w: [0.82, 0.95], d: [1.35, 1.55], h: [1.2, 1.35], sh: [0.72, 0.8] },
     station: { w: [0.7, 0.9], d: [0.42, 0.5], h: [1.85, 2.0], sh: [0.8, 0.86] },
     massage: { w: [0.8, 0.9], d: [1.2, 1.35], h: [1.1, 1.2], sh: [0.48, 0.52] },
+    // (the hood dryer: a chair with the hood on its post over the sitter's head; the color bar: a
+    // cabinet with a small mixing sink, open shelves of color tubes on its backing above)
+    hooddryer: { w: [0.62, 0.7], d: [0.8, 0.9], h: [1.5, 1.6], sh: [0.44, 0.48] },
+    colorbar: { w: [1.2, 1.8], d: [0.5, 0.6], h: [1.9, 2.1], sh: [0.88, 0.92] },
   };
   F.family({
     id: 'salon', name: 'Salon', kind: 'salon',
-    budget: (s) => ({ l0: { barber: 6000, styling: 4000, shampoo: 5000, manicure: 3000, pedicure: 6000, station: 3000, massage: 5000 }[s.kind], l1: { barber: 700, styling: 500, shampoo: 600, manicure: 400, pedicure: 700, station: 300, massage: 600 }[s.kind] }),
+    budget: (s) => ({ l0: { barber: 6000, styling: 4000, shampoo: 5000, manicure: 3000, pedicure: 6000, station: 3000, massage: 5000, hooddryer: 6000, colorbar: 6000 }[s.kind], l1: { barber: 700, styling: 500, shampoo: 600, manicure: 400, pedicure: 700, station: 300, massage: 600 , hooddryer: 700, colorbar: 700 }[s.kind] }),
     slots: { kind: Object.keys(SK), cover: ['vinyl', 'leather'], metal: ['chrome', 'black'] },
     dims: { w: (s) => SK[s.kind].w, d: (s) => SK[s.kind].d, h: (s) => SK[s.kind].h, sh: (s) => SK[s.kind].sh },
     rules: () => [],
     styles: {
       barber: { kind: ['barber', 'station'], cover: ['leather', 'vinyl'], metal: ['chrome'] },
-      salon: { kind: ['styling', 'shampoo', 'station'], cover: ['vinyl', 'leather'], metal: ['chrome', 'black'] },
+      salon: { kind: ['styling', 'shampoo', 'station', 'hooddryer', 'colorbar'], cover: ['vinyl', 'leather'], metal: ['chrome', 'black'] },
       nails: { kind: ['manicure', 'pedicure'], cover: ['vinyl', 'leather'] },
       relax: { kind: ['massage'], cover: ['leather', 'vinyl'] },
     },
@@ -44,6 +48,8 @@
         pedicure: ['base', 'basin', 'seat', 'back', 'arm', 'step'],
         station: ['counter', 'mirror', 'frame', 'drawer'],
         massage: ['base', 'seat', 'back', 'arm', 'legrest'],
+        hooddryer: ['frame', 'seat', 'back', 'arm', 'post', 'hood'],
+        colorbar: ['cabinet', 'top', 'sink', 'faucet', 'panel', 'shelf', 'tube'],
       })[s.kind];
     },
     build: (s, lod, m) => buildSalon(s, lod, m),
@@ -181,6 +187,48 @@
         box('mirror', 'mirror', x0 + 0.05, x1 - 0.05, yb - 0.046, yb - 0.04, ch + 0.08, H - 0.08, 0, lin(0xe8eef0), sharp);
         probes.push({ name: 'counter', x: 0, y: 0, range: SK.station.sh });
         return { probes, seats, surfaces: [{ rect: [x0 + 0.04, yf + 0.04, x1 - 0.04, yb - 0.1], z: ch }], mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 } };
+      }
+      case 'hooddryer': {
+        // the chair on its frame (seat, back, padded arms), a post rising behind it and an arm forward
+        // from its top holding the hood, its rim at the sitter's ears (about 1.1 m)
+        const sw = W - 0.16, fy0 = yf + 0.04, fy1 = yb - 0.16, aw = 0.07;
+        box('frame', 'powder', -sw / 2, sw / 2, fy0, fy1, 0, SH - 0.07, N(0.01, 0), kB);
+        pad('seat', 0, sw / 2, [0, fy0 + 0.01, SH - 0.035], [0, fy1, SH - 0.035], 0.07);
+        const A = [0, fy1 - 0.02, SH - 0.01], B = [0, fy1 + 0.06, SH + 0.5];
+        pad('back', 0, sw / 2 - 0.02, A, B, 0.08);
+        for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) box('arm.' + j, cMat, a, b, fy0 + 0.04, fy1, 0, SH + 0.2, N(0.02, 0), kC);
+        const py = yb - 0.04, hz0 = 1.1, hr = Math.min(0.2, W / 2 - 0.06), hy = fy1 - 0.14;
+        lathe('post.foot', mMat, [0, py, 0], [0, 0, 1], [[0, 0.12], [0.03, 0.12], [0.04, 0.03]], N(20, 8), kM);
+        rod('post', mMat, [0, py, 0.03], [0, py, H - 0.04], 0.022, kM, { n: N(10, 6) });
+        rod('post.arm', mMat, [0, py, H - 0.04], [0, hy + N(hr * 0.38, hr - 0.015), H - 0.04], 0.018, kM, { n: N(10, 6) });
+        lathe('hood', 'gloss', [0, hy, hz0], [0, 0, 1], [[0, hr], [0.12, hr * 0.97], [0.24, hr * 0.8], [H - 0.02 - hz0, hr * 0.35]], N(28, 10), kB);
+        seats.push({ p: [0, fy0 + (fy1 - fy0) * 0.35, SH], facing: [0, -1], h: SH });
+        probes.push({ name: 'seat', size: 'sh', value: SH, range: SK.hooddryer.sh });
+        break;
+      }
+      case 'colorbar': {
+        // the base cabinet and its top, a small square sink with its faucet at one end, a backing
+        // panel up the wall and two open shelves of color tubes on it
+        const ch = SH, kT = kB, kTop = lin(0x2a2c30), pt = 0.03, sd = 0.18;
+        box('cabinet', 'powder', x0, x1, yf, yb, 0, ch - 0.03, N(0.008, 0), kT);
+        box('top', 'gloss', x0 - 0.01, x1 + 0.01, yf - 0.01, yb, ch - 0.03, ch, N(0.005, 0), kTop);
+        const sx = x1 - 0.3;
+        box('sink', 'stainless', sx - 0.17, sx + 0.17, yf + 0.08, yf + 0.38, ch, ch + 0.012, N(0.004, 0), lin(0xc8cacc));
+        rod('faucet', 'chrome', [sx, yb - pt - 0.04, ch], [sx, yb - pt - 0.04, ch + 0.3], 0.012, lin(0xd8dadc), { n: N(8, 4) });
+        rod('faucet.spout', 'chrome', [sx, yb - pt - 0.04, ch + 0.3], [sx, yf + 0.26, ch + 0.26], 0.01, lin(0xd8dadc), { n: N(8, 4) });
+        box('panel', 'powder', x0, x1, yb - pt, yb, ch, H, N(0.006, 0), kT);
+        const R = F.rng(s.colors.seed || 1), TUBE = [0xc83a32, 0x8a3a8a, 0xe3a91c, 0x5a3420, 0x2a2420, 0xd8c8a8, 0xa86a3a, 0x3a5aa8];
+        for (const [z, j] of [[ch + 0.45, 0], [ch + 0.8, 1]]) {
+          box('shelf.' + j, 'powder', x0 + 0.02, x1 - 0.02, yb - pt - sd, yb - pt, z, z + 0.02, N(0.004, 0), kT);
+          const n = Math.floor((W - 0.08) / 0.05);
+          for (let i = 0; i < n; i++) {
+            const tx = x0 + 0.04 + 0.05 * i + 0.025, th = 0.14 + 0.04 * R();
+            if (hi) box('tube.' + j + '.' + i, 'gloss', tx - 0.018, tx + 0.018, yb - pt - 0.15, yb - pt - 0.11, z + 0.02, z + 0.02 + th, 0.004, lin(pick(TUBE, R)));
+          }
+          if (!hi) box('tube.' + j, 'gloss', x0 + 0.04, x0 + 0.04 + 0.05 * n, yb - pt - 0.15, yb - pt - 0.11, z + 0.02, z + 0.16, 0, lin(pick(TUBE, R)));
+        }
+        probes.push({ name: 'counter', x: 0, y: yf + 0.1, range: SK.colorbar.sh });
+        return { probes, seats, surfaces: [{ rect: [x0 + 0.04, yf + 0.04, sx - 0.25, yb - pt - 0.02], z: ch }], mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
       }
       default: {
         // massage chair: a plinth, a deep seat between arm enclosures, a tall reclined back with a
