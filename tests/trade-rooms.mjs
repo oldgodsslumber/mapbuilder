@@ -32,12 +32,22 @@ const got = await W(async () => {
     const uses = MB.view3d.roomUses(b.id).map(Math.floor);
     if (!uses.includes(17)) continue;
     const wins = MB.view3d.buildingWins(b.id), type = B.type(b.buildingType) || {};
-    const at = wins && I.fromBuilding(b, wins, b.resolved.floorHeight || type.floorHeight || 3.6);
-    if (!at) { out.push({ id: b.id, type: b.buildingType, none: true }); continue; }
+    // (a row of shops: the bank is one unit of it, its own door and room)
+    const sd = wins ? I.shopDoors(b, wins) : [], fh = b.resolved.floorHeight || type.floorHeight || 3.6;
+    let at = null, door = null;
+    if (sd.length) { for (let k = 0; k < sd.length && !at; k++) { const a = I.fromBuilding(b, wins, fh, k); if (a && a.room.recipe === 'bank') { at = a; door = [sd[k].x, sd[k].y]; } } }
+    else {
+      at = wins && I.fromBuilding(b, wins, fh);
+      // (its front door: the lowest tall opening facing the front, as js/interiors-live.js frontDoor)
+      const fd = b.resolved.frontDir || [0, -1], ws = (wins || []).filter((w) => w.role !== 2.6), zl = Math.min(...ws.map((w) => w.z - w.h / 2));
+      const fw = ws.filter((q) => q.h >= 2 && q.z - q.h / 2 < zl + 0.3 && q.nx * fd[0] + q.ny * fd[1] > 0.9).sort((p, q) => q.h - p.h || q.w - p.w)[0];
+      if (fw) door = [fw.x, fw.y];
+    }
+    if (!at) { if (!sd.length) out.push({ id: b.id, type: b.buildingType, none: true }); continue; }
     const plan = I.plan(at.room), probs = I.problems(plan);
     const vault = (plan.rooms || []).find((r) => r.kind === 'vault'), vd = plan.doors.find((d) => d.kind === 'vault');
     const inVault = vault ? plan.pieces.filter((p) => p.zone === plan.rooms.indexOf(vault)).map((p) => p.spec.kind) : [];
-    out.push({ id: b.id, type: b.buildingType, recipe: at.room.recipe, W: at.room.W, D: at.room.D, rooms: (plan.rooms || []).map((r) => r.kind), vault: !!vault, vaultDoor: !!(vd && !vd.fixed && vd.leaf && plan.doors.some((d) => d.kind === 'daygate' && d.wi === vd.wi) && plan.pieces.some((p) => p.role === 'vault door')),
+    out.push({ id: b.id, door, type: b.buildingType, recipe: at.room.recipe, W: at.room.W, D: at.room.D, rooms: (plan.rooms || []).map((r) => r.kind), vault: !!vault, vaultDoor: !!(vd && !vd.fixed && vd.leaf && plan.doors.some((d) => d.kind === 'daygate' && d.wi === vd.wi) && plan.pieces.some((p) => p.role === 'vault door')),
       // (the vault door's wall well behind the hall's back wall: out of the customers' sight)
       hidden: !!(vd && vd.wi !== 0 && plan.walls[vd.wi].y0 >= plan.walls[0].y1 + 1.5),
       shut: plan.pieces.some((p) => p.role === 'teller partition') && plan.doors.some((d) => d.kind === 'staff' && d.wi === 0), inVault, teller: plan.pieces.some((p) => p.role === 'teller line'), probs });
@@ -90,11 +100,12 @@ if (vaults.length) {
   await page.mouse.click(box[0], box[1]);
   await sleep(1200);
   await W(() => MB.walk.setView('first'));
-  const front = await W((id) => {
+  const front = await W(([id, door]) => {
     const b = MB.doc.get('buildings', id), fd = b.resolved.frontDir, c = MB.poly.centroid(b.resolved.footprint);
+    if (door) return [door[0] + fd[0] * 2.5, door[1] + fd[1] * 2.5, Math.atan2(-fd[0], -fd[1])];
     const dep = Math.max(...b.resolved.footprint.map((p) => (p[0] - c[0]) * fd[0] + (p[1] - c[1]) * fd[1]));
     return [c[0] + fd[0] * (dep + 5), c[1] + fd[1] * (dep + 5), Math.atan2(-fd[0], -fd[1])];
-  }, v.id);
+  }, [v.id, v.door]);
   await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, front);
   let cur = null;
   for (let i = 0; i < 80; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.recipe === 'bank') break; }

@@ -134,8 +134,37 @@ businesses off lots where they'd fit, and leaves acres of empty asphalt where th
   stalls, the aisle. The shared pads are now fast food 13 m (minLot 23 x 34), donuts 11 m (22 x 30),
   convenience 12 m (23 x 32), bank 12 m (23 x 34), pharmacy 14 m (34 x 44), restaurant 13 m
   (23 x 32). doc.js migration 109 only ever lowers a map's own values.
-- **Interiors as big as they need, no bigger.** A room with large empty floor is a defect (the
-  user's note on a bank's hall). Fill it, or make the building smaller.
+- **No floor that looks forgotten, in any room.** Big empty patches that a real place wouldn't
+  have are a defect in every recipe and every room (front, back, hall), not just one venue. Real
+  places use their floor: fixtures, seating, displays and storage fill it, leaving only the
+  circulation and clearances the place needs (INTERIORS_GUIDE.md 1.7c). Fill the floor, or make
+  the room or building smaller.
+- **Every business type's size is researched, with a source.** A type's width x depth (per
+  storefront for a row: `unitWidth`) has to match what that business really occupies. Look the
+  number up (trade bodies, chain prototypes, planning guides) and keep the source in the pack's
+  research notes. "Real size" with no number behind it is how 290 m2 banks happened. One shop
+  12 m or more across is almost always two or three storefronts: give it a `unitWidth`, don't make
+  one giant room. Current references (ground floor, whole business incl. back rooms):
+
+  | Business | Real size | Source |
+  |---|---|---|
+  | Bank branch | 180-280 m2 (1,900-3,000 sq ft) new; older 250-325 | [Financial Brand](https://thefinancialbrand.com/news/banking-branch-transformation/bank-credit-union-branch-transformation-design-64174), [Turner & Townsend](https://marketintelligence.turnerandtownsend.com/us-retail-banking-report-26/design-strategies), [ABA Banking Journal](https://bankingjournal.aba.com/2016/10/branch-costs-and-size-are-changing/) |
+  | Fast food, drive-thru | 60-170 m2 (650-1,850 sq ft); older boxes to 230 | [Restaurant Dive](https://www.restaurantdive.com/news/checkers-and-rallys-smaller-570-square-foot-prototype-drive-thru/744911/), [QSR](https://www.qsrmagazine.com/news/huey-magoos-unveils-free-standing-drive-thru-prototype-to-lower-build-costs/) |
+  | Fast-casual / sit-down | median 163 m2 (1,750) / 325 m2 (3,500) | [Modern Restaurant Management](https://modernrestaurantmanagement.com/what-planned-2026-openings-reveal-about-restaurant-size-and-seating/), [Toast](https://pos.toasttab.com/blog/on-the-line/average-restaurant-square-footage) |
+  | Cafe / coffee shop | 55-140 m2 (600-1,500); cafe-bakery to 300 | [Plan7](https://plan7architect.com/how-big-should-a-cafe-be-size-guide-ai2/), [QSR](https://www.qsrmagazine.com/outside-insights/emergence-independent-coffee-shops-and-intensified-competition) |
+  | Convenience store (US) | 280-320 m2 (3,000-3,500) | [NACS](https://www.convenience.org/Research/Convenience-Store-Fast-Facts-and-Stats/What-is-a-Convenience-Store) |
+  | Konbini (Japan) | 100-200 m2, ~100 m2 sales floor | [IGI Global](https://igi-global.com/chapter/supply-chain-management-of-seven-eleven-japan/302802), [Kanpai](https://www.kanpai-japan.com/lifestyle/konbini-convenience-stores) |
+  | Boutique / Main Street shop | under 93 m2 (1,000); bookstore ~140 | [ILSR](https://ilsr.org/?p=2342) |
+  | Hair salon / barber | ~140 m2 (1,500); 14-18 m2 per stylist | [The Salon Business](https://thesalonbusiness.com/average-salon-size), [Salon Today](https://www.salontoday.com/articles/design-by-numbers) |
+  | Laundromat / dry cleaner | ~200 m2 (2,170 avg, 1,000-5,000) / 93-280 | [Coin Laundry Assn](https://laundryassociation.org/for-investors/industry-overview/) |
+  | Independent pharmacy | ~160-170 m2 (1,733-1,800) | [Innovations in Pharmacy](https://pubs.lib.umn.edu/index.php/innovations/article/download/417/411/586) |
+  | Neighborhood bar | 75-170 m2 (800-1,800) typical | [Toast](https://pos.toasttab.com/blog/on-the-line/bar-floor-plans) |
+
+  A historic Main Street storefront is about 7.6 m (25 ft) wide by 18-30 m deep. The back of
+  that depth is the workroom and stock, not more sales floor.
+- **Big rooms get partitioned like real ones.** A large bank gives its bankers private glass
+  offices (interiors.js `officeRun`), not more open desks in a hall. Do the same in any recipe
+  that grows: offices, fitting rooms, stock rooms.
 - **Paving follows the lot.** A pad's paving is bounded by the lot's own polygon (furniture.js
   `innerBounds`), not its bounding box, so pulling in one corner of a lot brings the parking in.
 - What stands keeps its footprint (rolled once). New rules reach new placements, a Randomize, or a

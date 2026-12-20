@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=464';
+        s.src = 'js/' + n + '.js?v=465';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -121,7 +121,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=464');
+      worker = new Worker('js/furnish-worker.js?v=465');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -488,14 +488,17 @@
     else { DZ.on = true; panel(); }
     return true;
   };
-  // an edit made: put on the building (one per piece: a later one for the same piece merged into it)
+  // an edit made: put on the building (one per piece: a later one for the same piece merged into it;
+  // in a row of shops each its own shop's, e.unit: js/interiors.js I.fromBuilding takes that shop's)
+  const mineE = (q) => (q.unit == null ? null : q.unit) === (cur.unit == null ? null : cur.unit);
   function commit(e) {
     const b = MB.doc.get('buildings', cur.id);
     if (!b || !b.interior) return;
-    const list = (b.interior.edits || []).slice(), i = list.findIndex((q) => q.key === e.key), old = i >= 0 ? list[i] : null;
+    if (cur.unit != null) e = Object.assign({}, e, { unit: cur.unit });
+    const list = (b.interior.edits || []).slice(), i = list.findIndex((q) => q.key === e.key && mineE(q)), old = i >= 0 ? list[i] : null;
     if (i >= 0) list.splice(i, 1);
     // (a piece brought in and then taken out again: no edit at all)
-    if (!(e.del && old && old.add)) list.push(e.del ? { key: e.key, del: true } : Object.assign({}, old || {}, e));
+    if (!(e.del && old && old.add)) list.push(e.del ? Object.assign({ key: e.key, del: true }, e.unit != null ? { unit: e.unit } : {}) : Object.assign({}, old || {}, e));
     MB.buildings.setEdits(b, list);
   }
   IL.designCommit = (e) => (cur ? commit(e) : null); // (for tests)
@@ -593,7 +596,7 @@
       button('Turn 90°', () => turn(p, Math.PI / 2));
       button('Move (M)', () => { DZ.carry = p.key; });
       button('Remove (Del)', () => { DZ.sel = null; commit({ key: p.key, del: true }); panel(); });
-      if (p.edited && !p.key.startsWith('add#')) button('Back to how it was', () => { const b = MB.doc.get('buildings', cur.id); MB.buildings.setEdits(b, (b.interior.edits || []).filter((q) => q.key !== p.key)); });
+      if (p.edited && !p.key.startsWith('add#')) button('Back to how it was', () => { const b = MB.doc.get('buildings', cur.id); MB.buildings.setEdits(b, (b.interior.edits || []).filter((q) => !(q.key === p.key && mineE(q)))); });
     } else text('Click a piece to pick it (the crosshair).');
     // the catalog
     text('Add from the catalog', true);
@@ -605,14 +608,14 @@
     button('Add where I look', () => {
       const fid = cat.value || ids[0], b = MB.doc.get('buildings', cur.id), list = (b && b.interior && b.interior.edits) || [];
       DZ.catalog = fid;
-      const n = 1 + Math.max(0, ...list.filter((q) => q.add).map((q) => +q.key.split('#')[1] || 0));
+      const n = 1 + Math.max(0, ...list.filter((q) => q.add && mineE(q)).map((q) => +q.key.split('#')[1] || 0));
       const me = MB.walk.where(), fr = cur.at.frame, mx = me.x - fr.o[0], my = me.y - fr.o[1];
       const at = floorAim() || [mx * fr.u[0] + my * fr.u[1], mx * fr.n[0] + my * fr.n[1] + 1.2];
       const spec = F.roll(fid, (cur.plan.room.seed | 0) + 101 * n);
       DZ.sel = 'add#' + n;
       commit({ key: 'add#' + n, add: true, spec, x: +at[0].toFixed(3), y: +at[1].toFixed(3), a: 0, z: 0 });
     });
-    if (cur.b.interior && cur.b.interior.edits && cur.b.interior.edits.length) button('Undo every change here', () => { MB.buildings.setEdits(MB.doc.get('buildings', cur.id), null); DZ.sel = null; });
+    if (cur.b.interior && cur.b.interior.edits && cur.b.interior.edits.some(mineE)) button('Undo every change here', () => { const b = MB.doc.get('buildings', cur.id), rest = (b.interior.edits || []).filter((q) => !mineE(q)); MB.buildings.setEdits(b, rest.length ? rest : null); DZ.sel = null; });
   }
 
   // ---- the watch ---------------------------------------------------------------------------------

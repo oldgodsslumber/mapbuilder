@@ -1047,6 +1047,9 @@
     if (podsFor(shortLen) < 2) shortLen = 3.0;
     const pods = podsFor(shortLen);
     if (pods >= 2) tlLen = Math.min(tlLen, shortLen);
+    // (a wide hall: the line kept to its side, the bankers' private offices and their aisle down the
+    // other, 3.3 + 1.2 m, the usual branch: INTERIORS_GUIDE.md 4)
+    else if (W >= 10) tlLen = Math.max(3.0, Math.min(tlLen, W - 0.3 - 4.5 - 0.2));
     const tl = L.roll('bank', st, { kind: ['teller'], screen: classic ? ['grille'] : ['none', 'glass'] }, { w: tlLen }), tf = L.fp(tl), tW = tf.mx[0] - tf.mn[0];
     // (30 cm off its wall: clear of a side window's glass)
     const tX = vL ? 0.3 + tW / 2 : W - 0.3 - tW / 2, tY = D - aisle - tf.mx[1];
@@ -1084,8 +1087,12 @@
     const sq = L.roll('bank', st, { kind: ['stanchion'] }, { w: Math.min(3.0, Math.max(1.2, tW * 0.45)) }), sf = L.fp(sq);
     const qY = teller.rect[1] - 1.0 - sf.mx[1];
     if (qY - (sf.mx[1] - sf.mn[1]) / 2 > 1.6) L.put(sq, tc, qY, 0, 0, { role: 'stanchions' });
+    // (a deep hall: the queue doubles back, a second run a metre before the first, so it uses the
+    // floor before the line as a real one does: INTERIORS_GUIDE.md 1.7c)
+    const serp = qY - 1.0 - (sf.mx[1] - sf.mn[1]) / 2 > 4.5 && tW >= 3.0;
+    if (serp) L.put(sq, tc + (tc > W / 2 ? -0.6 : 0.6), qY - 1.0, 0, 0, { role: 'stanchions' });
     // the hall before the queue: the check-writing stand in its middle, clear of the way in
-    const hallY1 = teller.rect[1] - 1.6;
+    const hallY1 = teller.rect[1] - 1.6 - (serp ? 1.0 : 0);
     const cd = L.roll('bank', st, { kind: ['checkdesk'] }), cf = L.fp(cd), cdW = cf.mx[0] - cf.mn[0], cdD = cf.mx[1] - cf.mn[1];
     let cdx = W / 2;
     if (Math.abs(cdx - door.x) < cdW / 2 + door.w / 2 + 0.6) cdx = door.x < W / 2 ? Math.min(W - 1.0 - cdW / 2, door.x + door.w / 2 + 0.6 + cdW / 2) : Math.max(1.0 + cdW / 2, door.x - door.w / 2 - 0.6 - cdW / 2);
@@ -1098,14 +1105,57 @@
     // a banker's desk or two down the wall on the door's side (the banker between desk and wall, a
     // chair for the customer across it), when the door is far enough off that wall
     const dWall = vL ? W : 0, inX = vL ? -1 : 1;
+    let officeRun = null;
     {
       const dk = L.roll('office', 'office', { kind: ['desk'], desk: ['laminate'], gear: ['monitor'] }, { w: 1.4, d: 0.7 }), df = L.fp(dk), dD = df.mx[1] - df.mn[1], dLen = df.mx[0] - df.mn[0];
       const tcS = L.roll('office', 'office', { kind: ['taskchair'] }), gc = L.roll('chair', 'office', { kind: ['side-chair'] });
       const gcf = L.fp(gc);
       // (from the front, or past the front door's way in when the door is near this wall)
-      const y0 = Math.abs(door.x - dWall) > 3.4 ? 0.6 : 2.4, n = Math.min(3, Math.floor((hallY1 - y0 + 0.4) / (dLen + 1.0)));
+      const y0 = Math.abs(door.x - dWall) > 3.4 ? 0.6 : 2.4;
+      // (a hall with room for them: the bankers in private offices down that wall, glass-fronted, a
+      // doorway at each office's front end; a banker's desk is an office in most branches, the open
+      // desks only past the last office: INTERIORS_GUIDE.md 1.7c)
+      // (past the way in, 2.4 m, when the front door is near that wall)
+      const OD = 3.3, OW = 2.8, gh = Math.min(2.1, H - 0.3), offices = [], oy0 = Math.abs(door.x - dWall) > OD + door.w / 2 + 0.9 ? y0 : 2.4;
+      const near = (p, q, m) => Math.min(p.rect[2], q.rect[2] + m) - Math.max(p.rect[0], q.rect[0] - m) > 0 && Math.min(p.rect[3], q.rect[3] + m) - Math.max(p.rect[1], q.rect[1] - m) > 0;
+      // (beside the teller line, when its end (or its partition) leaves the offices and an aisle of
+      // 1.2 m clear: up to the line's front; else only up to the queue)
+      const tEnd = out.tellers ? out.tellers.end : vL ? teller.rect[2] : teller.rect[0], yMax = Math.abs(dWall - tEnd) >= OD + 1.2 ? teller.rect[1] - 0.2 : hallY1;
+      // (an office run down wall wx (ix: the way in from it), from ys to ye, a try every 0.2 m)
+      officeRun = (wx, ix, ys, ye, tag) => {
+        const got = [];
+        if (W - OD < 6.5 || ye - ys < OW) return got;
+        const gF = L.roll('partition', 'bank', { kind: ['glasswall'] }, { w: OW - 1.0 - 0.004, h: gh }), gd = L.fp(gF).mx[1] - L.fp(gF).mn[1];
+        const sl = (OD - 0.05 - gd - 0.01) / 2, gS = L.roll('partition', 'bank', { kind: ['glasswall'] }, { w: sl - 0.004, h: gh });
+        let wallAt = null;
+        for (let ya = ys; got.length < 3 && ya + OW <= ye + 1e-6; ) {
+          const yb = ya + OW, ym = (ya + yb) / 2, grp = 'office' + tag + got.length, n0 = L.pieces.length;
+          // (its glass meets the wall between the windows, never across one)
+          const wn = wx === 0 ? 'left' : 'right', hits = (y0, y1) => (room.windows || []).some((w) => w.wall === wn && y1 > w.a - 0.05 && y0 < w.b + 0.05);
+          if ((wallAt !== ya && hits(ya, ya + 0.2)) || hits(yb - 0.2, yb)) { wallAt = null; ya += 0.2; continue; }
+          const side = (yy) => { for (let j = 0; j < 2; j++) L.put(gS, wx + ix * (0.05 + sl * (j + 0.5)), yy + (yy === ya ? gd / 2 : -gd / 2), 0, 0, { role: 'office glass', group: grp }); };
+          if (wallAt !== ya) side(ya);
+          side(yb);
+          // (the front: glass from the doorway (1.0 m, at the end toward the street) to the far side)
+          L.put(gF, wx + ix * (OD - gd / 2), (ya + 1.0 + yb) / 2, Math.PI / 2, 0, { role: 'office glass', group: grp });
+          L.put(dk, wx + ix * (0.05 + 0.85 + dD / 2), ym, Math.atan2(ix, 0) + Math.PI, 0, { role: 'banker desk', group: grp });
+          L.put(tcS, wx + ix * (0.05 + 0.38), ym, Math.atan2(-ix, 0) + Math.PI, 0, { role: 'banker chair', group: grp });
+          const gx = wx + ix * (0.05 + 0.85 + dD + 0.12 + gcf.mx[1]), gs2 = [];
+          for (const dy of [-0.38, 0.38]) gs2.push(L.put(gc, gx, ym + dy, Math.atan2(-ix, 0), 0, { role: 'guest chair', group: grp }));
+          const mine = L.pieces.slice(n0), others = L.pieces.slice(0, n0).filter((q) => !q.on && !q.flat && q.z0 < 1.5 && !(q.group && q.group.startsWith('office' + tag)));
+          if (mine.some((p) => others.some((q) => near(p, q, 0.9)))) { L.pieces.length = n0; wallAt = null; ya += 0.2; continue; }
+          wallAt = yb;
+          got.push([ya, yb]);
+          for (const g of gs2) out.targets.push(...seatTargets(g, 'a chair'));
+          ya = yb;
+        }
+        return got;
+      };
+      offices.push(...officeRun(dWall, inX, oy0, yMax, 'd'));
+      // (the open desks: past the last office, or all of them with none)
+      const yo = offices.length ? offices[offices.length - 1][1] + 1.0 : y0, n = Math.min(3, Math.floor((hallY1 - yo + 0.4) / (dLen + 1.0)));
       for (let i = 0; i < n; i++) {
-        const y = y0 + dLen / 2 + i * (dLen + 1.0), grp = 'banker' + i;
+        const y = yo + dLen / 2 + i * (dLen + 1.0), grp = 'banker' + i;
         // (the desk's front, where its user sits, toward the wall)
         const deskX = dWall + inX * (0.05 + 0.85 + dD / 2);
         const n0 = L.pieces.length;
@@ -1116,6 +1166,19 @@
         // (not crowding the check desk: an aisle of 0.9 m kept round it, or the set is left out)
         const k = out.checkDesk && out.checkDesk.rect;
         if (k && L.pieces.slice(n0).some((p) => Math.min(p.rect[2], k[2] + 0.9) - Math.max(p.rect[0], k[0] - 0.9) > 0 && Math.min(p.rect[3], k[3] + 0.9) - Math.max(p.rect[1], k[1] - 0.9) > 0)) { L.pieces.length = n0; continue; }
+        out.targets.push(...seatTargets(g, 'a chair'));
+      }
+      // (a wide hall: a second column of banker's sets beyond the first, an aisle of 1.1 m between,
+      // each kept only clear of everything by 0.9 m)
+      const T = offices.length ? OD + 1.1 : 0.05 + 0.85 + dD + 0.12 + 2 * gcf.mx[1] + 1.1, n2 = Math.min(3, Math.floor((hallY1 - y0 + 0.4) / (dLen + 1.0)));
+      if (W >= 12) for (let i = 0; i < n2; i++) {
+        const y = y0 + dLen / 2 + i * (dLen + 1.0), grp = 'banker2-' + i, n0 = L.pieces.length;
+        L.put(dk, dWall + inX * (T + 0.85 + dD / 2), y, Math.atan2(inX, 0) + Math.PI, 0, { role: 'banker desk', group: grp });
+        L.put(tcS, dWall + inX * (T + 0.38), y, Math.atan2(-inX, 0) + Math.PI, 0, { role: 'banker chair', group: grp });
+        const g = L.put(gc, dWall + inX * (T + 0.85 + dD + 0.12 + gcf.mx[1]), y, Math.atan2(-inX, 0), 0, { role: 'guest chair', group: grp });
+        const mine = L.pieces.slice(n0), others = L.pieces.slice(0, n0).filter((q) => !q.on && !q.flat && q.z0 < 1.5);
+        const far = (q) => q.group && q.group.startsWith('banker') ? 0.45 : 0.9;
+        if (mine.some((p) => p.rect[3] > hallY1 + 0.6 || p.rect[0] < 0.6 || p.rect[2] > W - 0.6 || others.some((q) => near(p, q, far(q))))) { L.pieces.length = n0; continue; }
         out.targets.push(...seatTargets(g, 'a chair'));
       }
     }
@@ -1133,6 +1196,12 @@
         if (L.pieces.some((q) => q !== p && !q.on && !q.flat && q.z0 < 1.5 && q.rect[0] < fr[2] && q.rect[2] > fr[0] && q.rect[1] < fr[3] && q.rect[3] > fr[1])) L.pieces.pop();
         else out.targets.push({ what: 'the coin counter', p: before(p, 0.5), r: 0.3 });
       }
+    }
+    // (a wide hall: more bankers' offices down the vault's side wall, past the ATM and the coin
+    // counter, up to the queue)
+    if (officeRun) {
+      const vw2 = vL ? 0 : W, oys = Math.abs(door.x - vw2) > 3.3 + door.w / 2 + 0.9 ? 0.6 : 2.4;
+      officeRun(vw2, vL ? 1 : -1, oys, hallY1, 'v');
     }
     // the clock over the tellers on the back wall, past the vault
     const ck = L.roll('walldecor', null, { kind: ['clock'] }), kf = L.fp(ck);
@@ -4031,6 +4100,15 @@
         if (p) { out.targets.push(...seatTargets(p, 'a chair')); k++; }
       }
       if (W >= 2 * reach + 1.4 + 0.6) rowDown(swD, yS - 0.3 + 0.62 * Math.max(3, n + 1) + 0.3, 1.7, putStation);
+      // (a wide shop, as a wide salon: back-to-back stations down the middle, their chairs facing out,
+      // so the floor between the rows is used: INTERIORS_GUIDE.md 1.7c)
+      if (W >= 2 * reach + 2 * 0.9 + 2 * (stD / 2 + 0.3 + chD) + 0.05) {
+        const mx = W / 2;
+        for (const side of [-1, 1]) {
+          const sw = { wx: mx, inX: side, a: Math.atan2(side, 0), at: (back, gap = 0) => mx + side * (gap + back) };
+          rowDown(sw, yS + 0.4, 1.7, (w, y) => (y < yBack - 1.6 ? putStation(w, y) : false));
+        }
+      }
     } else {
       // manicure tables on the far wall: the tech's stool between it and the wall, the client's
       // chair before it
@@ -4162,6 +4240,7 @@
     // aisle off it), from past the decompression zone to the back's line
     const WALL_D = apparel ? 0.6 : market ? 1.05 : 0.45;
     let u0 = counterEdge + 1.2, u1 = W - WALL_D - 0.9, y0 = 1.6, y1 = D - WALL_D - 0.9;
+    const yAll = y1; // (the floor's own depth, before a back counter or a dispensary takes some)
     // the staff door, on the back wall at the counter's side (a pharmacy's in its dispensary)
     let staffU = 0.6;
     // a pharmacy (INTERIORS_GUIDE.md, shops: Pharmacy): the dispensary, a room of its own in a back
@@ -4416,9 +4495,19 @@
           out.targets.push({ what: 'a gear aisle', p: [X(ua + pitch / 2), (y0 + y1) / 2], r: 0.3 });
           continue;
         }
-        const nb = Math.min(8, Math.floor(runLen / 0.95)), parts = nb > 4 ? [Math.ceil(nb / 2), Math.floor(nb / 2)] : [nb];
+        // (a column clear of what shortened the floor, a dispensary beside it rather than before it,
+        // runs on toward the back while it keeps a 0.9 m aisle round it: INTERIORS_GUIDE.md 1.7c)
+        let y1c = y1;
+        {
+          const hw = Math.max(iD, eW) / 2 + 0.9, xa = Math.min(X(ua - hw), X(ua + hw)), xb = Math.max(X(ua - hw), X(ua + hw));
+          const blocks = [...L.pieces.filter((q) => !q.on && !q.flat && q.z0 < 1.5).map((q) => q.rect), ...((out.inset && out.inset.rooms) || []).map((z) => z.rect), ...((out.inset && out.inset.walls) || []).map((w) => [w.x0, w.y0, w.x1, w.y1])];
+          const clear = (yb) => !blocks.some((r) => r[0] < xb && r[2] > xa && r[1] < yb + eD + 0.9 && r[3] > y0);
+          while (y1c + 0.1 <= yAll && clear(y1c + 0.1)) y1c += 0.1;
+        }
+        const runLenC = y1c - y0 - 2 * eD;
+        const nb = Math.min(8, Math.floor(runLenC / 0.95)), parts = nb > 4 ? [Math.ceil(nb / 2), Math.floor(nb / 2)] : [nb];
         const gs = parts.map((b) => Object.assign(L.roll('shelving', st, { kind: ['island'], ...mod }, { bays: b + 0.5, depth: 0.4 }), { colors: isl0.colors, frame: isl0.frame, strip: isl0.strip, goods: isl0.goods }));
-        const lens = gs.map((g) => widthOf(L, g)), gl = lens.reduce((a, b) => a + b, 0), ym = (y0 + y1) / 2, grp = 'island' + i;
+        const lens = gs.map((g) => widthOf(L, g)), gl = lens.reduce((a, b) => a + b, 0), ym = (y0 + y1c) / 2, grp = 'island' + i;
         let yy = ym - gl / 2;
         gs.forEach((g, k) => { L.put(g, xx, yy + lens[k] / 2, Math.PI / 2, 0, { role: 'gondola', group: grp }); yy += lens[k]; });
         L.put(ec, xx, ym - gl / 2 - ef.mx[1] + 0.005, 0, 0, { role: 'end cap', group: grp });
@@ -5258,6 +5347,38 @@
     aim(t, side, 'the vault shelving');
     return { targets: t, floor: floorOf(L, ['sealed-concrete', 'terrazzo']) };
   };
+  // The staff's table (INTERIORS_GUIDE.md 1.7c: a back room's open floor used as a real one uses it):
+  // a square table with four chairs (two where four do not fit) on the most open spot of zone Z,
+  // 0.8 m clear round the set, away from the room's door; kept only when every target t can still be
+  // reached from the door. Returns whether it stood.
+  const staffTable = (L, Z, c, t) => {
+    const mt = L.roll('table', 'diner', { shape: ['square'] }), mc = L.roll('chair', null, { kind: ['side-chair'], height: ['low'] });
+    const tf = L.fp(mt), cf = L.fp(mc), tw = tf.mx[0] - tf.mn[0], cd = cf.mx[1] - cf.mn[1], half = tw / 2 + 0.05;
+    const others = L.pieces.filter((q) => q.zone === L.zone && !q.on && !q.flat && q.z0 < 1.5);
+    const free = (r) => r[0] >= Z[0] + 0.05 && r[2] <= Z[2] - 0.05 && r[1] >= Z[1] + 0.05 && r[3] <= Z[3] - 0.05 && !others.some((q) => q.rect[0] < r[2] && q.rect[2] > r[0] && q.rect[1] < r[3] && q.rect[3] > r[1]);
+    const d0 = [Math.max(Z[0] + 0.3, Math.min(Z[2] - 0.3, c.innerX)), Z[1] + 0.35], was = t.filter((g) => reachIn(L, Z, d0, g.p));
+    for (const four of [true, false]) {
+      const ex = half + cd - 0.12 + 0.05, ey = four ? ex : tw / 2;
+      let best = null;
+      for (let x = Z[0] + ex + 0.85; x <= Z[2] - ex - 0.85; x += 0.1) for (let y = Z[1] + ey + 0.85; y <= Z[3] - ey - 0.85; y += 0.1) {
+        if (Math.hypot(x - d0[0], y - d0[1]) < 1.6) continue;
+        if (!free([x - ex - 0.8, y - ey - 0.8, x + ex + 0.8, y + ey + 0.8])) continue;
+        const sc = Math.min(...others.map((q) => Math.max(q.rect[0] - x, x - q.rect[2], q.rect[1] - y, y - q.rect[3])), 9);
+        if (!best || sc > best.sc) best = { x, y, sc };
+      }
+      if (!best) continue;
+      const n0 = L.pieces.length, n1 = t.length, grp = 'staff table';
+      L.put(mt, best.x, best.y, 0, 0, { role: 'staff table', group: grp });
+      for (const [dx, dy, a] of four ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, Math.PI], [0, 1, 0]] : [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]]) {
+        const ch = L.put(mc, best.x + dx * (half + cf.mx[1] - 0.12), best.y + dy * (half + cf.mx[1] - 0.12), a, 0, { role: 'chair', group: grp });
+        t.push(...seatTargets(ch, 'a chair'));
+      }
+      // (the chairs are reached within their 0.75 m by I.problems; here what could be reached still can)
+      if (was.every((g) => reachIn(L, Z, d0, g.p))) return true;
+      L.pieces.length = n0; t.length = n1;
+    }
+    return false;
+  };
   // the bank's back office: the manager's desk and chair, filing cabinets and the safe along the
   // walls, a kitchenette and mini fridge (the staff's break corner), the time clock; carpet tile
   BACK.office = (L, Z, c) => {
@@ -5287,6 +5408,8 @@
     // (a run that shuts the way to the kitchenette or the desk off, a narrow office's: none; tested
     // 8 cm wider all round, the room's own grid falling a little differently)
     if (dr.length && !t.every((g) => reachIn(L, Z, [c.innerX, Z[1] + 0.35], g.p, dr.map((p) => ({ x0: p.rect[0] - 0.08, y0: p.rect[1] - 0.08, x1: p.rect[2] + 0.08, y1: p.rect[3] + 0.08 }))))) { const gone = new Set(dr); for (let i = L.pieces.length - 1; i >= 0; i--) if (gone.has(L.pieces[i])) L.pieces.splice(i, 1); }
+    // (the staff's break table on the open floor, a big office's)
+    if (len * dep >= 20) staffTable(L, Z, c, t);
     return { targets: t, floor: floorOf(L, ['carpet-tile', 'vct']) };
   };
   // the bank's back zone (INTERIORS_GUIDE.md 4, Bank branch): restricted, staff only. Across its front
@@ -7718,9 +7841,11 @@
     if (recipe === 'izakaya') region = 'jp';
     // (the venue's kind: the one rolled with the building (b.interior), else the one it names (its
     // trade's, its type's, its room number's: K.namedVenue); else I.plan rolls one)
+    // (the hand edits: the building's, or in a row this shop's own, e.unit)
+    const eds = ((b.interior && b.interior.edits) || []).filter((e) => (e.unit == null ? null : e.unit) === (shop ? shop.k : null));
     const venue = shop ? shop.venue || K.namedVenue(b, Object.assign({}, r, { trade: shop.trade }), recipe, useU) : (roll && roll.venue) || K.namedVenue(b, r, recipe, use);
     const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : {}), seed: K.roomSeed(shop ? b.id + '#' + shop.k : b.id), W, D, H,
-      freestanding: whole && I.freestanding(b), ...(backAt != null ? { backAt } : {}), ...(roll && roll.edits && roll.edits.length ? { edits: roll.edits } : {}),
+      freestanding: whole && I.freestanding(b), ...(backAt != null ? { backAt } : {}), ...(eds.length ? { edits: eds } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null,
       // (the storefront's frames in the facade's own door frame color, linear rgb: inside = outside)

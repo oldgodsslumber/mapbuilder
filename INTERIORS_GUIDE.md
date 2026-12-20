@@ -219,6 +219,21 @@ shelf, often with the water heater.
   ground floor's keep-out list). The room reads the same window list, so the inside has no window
   there either.
 
+### 1.7c No wasted floor (the user's rule)
+
+- **Empty floor that feels weird is a defect, in any room of any venue.** A real place uses its
+  floor. What stays open is circulation (aisles, the way to each door, queue space where there's a
+  queue), code clearances (before a panel, an exit, an accessible route) and the open floor a venue
+  is for (a dance floor, a gym's mats). Everything else gets fixtures, seating, displays or storage.
+- Measured, not eyeballed: the audit lays out every recipe and kind at real sizes and reports the
+  largest empty square of floor in each room. A patch bigger than the venue's own allowance is a bug
+  to fix in that layout.
+- **Size first.** Before filling a room, check the building is the real size for its business
+  (REGION_PACK_GUIDE.md 5a, its size table). A room too big for its business can't be filled
+  honestly. Shrink the type, or split it into storefronts.
+- **Big rooms are partitioned the way real ones are.** More staff means private offices (a bank's
+  bankers), not more open desks spread across the hall.
+
 ### 1.8 Building services in the room and outside (researched; js/interiors.js `services`)
 
 **One plan for both sides.** js/interior-kinds.js `K.servicesPlan(room)` decides once, from the room's
@@ -568,7 +583,10 @@ sit behind or at one end.
 **Bank branch**
 - **Front of house:** a vestibule with the ATM, then the lobby. A teller line (counter 1.07–1.12 m
   with one section at 0.91 m or lower, about 1.5–1.8 m per station), or universal-banker pods and a
-  waiting lounge. Private offices along the side walls.
+  waiting lounge. Private offices along the side walls: glass-fronted, about 2.8 x 3.3 m, a desk
+  with the banker's back to the wall and two guest chairs (interiors.js `officeRun`: down the
+  door's side wall, then the vault's past the ATM; open desks only past the last office). In a hall
+  10 m or wider the teller line is kept to its side so the offices and a 1.2 m aisle fit beside it.
 - **Back of house (staff only):** the vault (about 4.3 × 4.9 m inside) behind the teller line, a cash
   or work room, a break room with lockers, an IT closet, and a staff restroom.
 - **Three zones (security):** public (vestibule, lobby, ATM, check desk, the customer side of the

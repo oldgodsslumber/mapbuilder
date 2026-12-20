@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 110;
+  const VERSION = 111;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -249,6 +249,22 @@
         if (!t || !n) continue;
         if (t.setbacks && t.setbacks.front > n.setbacks.front) t.setbacks = Object.assign({}, t.setbacks, { front: n.setbacks.front });
         if (Array.isArray(t.minLot)) t.minLot = [Math.min(t.minLot[0], n.minLot[0]), Math.min(t.minLot[1], n.minLot[1])];
+      }
+    },
+    // 110 -> 111: the types cut to the size the place really is (MB.defaults.shrunk: a branch bank,
+    // a pawn shop, a corner shop; their widths and depths only ever come down) and the wide
+    // commercial blocks that were one shop made a row of storefronts (MB.defaults.split: their
+    // unitWidth, when the map's copy has none). What stands keeps its footprint (rolled once).
+    110(w) {
+      const types = (w.styleLibrary && w.styleLibrary.buildingTypes) || [], d = legacyLibrary().buildingTypes;
+      for (const id of MB.defaults.shrunk) {
+        const t = types.find((x) => x.id === id), n = d.find((x) => x.id === id);
+        if (!t || !n) continue;
+        for (const k of ['minWidth', 'maxWidth', 'minDepth', 'maxDepth']) if (typeof t[k] === 'number' && typeof n[k] === 'number' && t[k] > n[k]) t[k] = n[k];
+      }
+      for (const [id, uw] of Object.entries(MB.defaults.split)) {
+        const t = types.find((x) => x.id === id);
+        if (t && !(t.unitWidth > 0)) t.unitWidth = uw;
       }
     },
     // 108 -> 109: the business mix audit (BUSINESS_MIX_AUDIT.md), New England: Main Street rows of
