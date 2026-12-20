@@ -2482,22 +2482,52 @@
 
     // ---- the host stand by the door, the shokudo's ticket machine ----------------------------------
     // (beside the way in on its roomier side, its front to the door; the host's place behind it)
-    let hostSide = 0;
-    // (side: turned to face the way in, a ticket machine's buttons to those coming in)
-    const entryPiece = (spec, role, side) => {
+    let hostSide = 0, hostP = null;
+    // (side: turned to face the way in, a ticket machine's buttons to those coming in; yIn: how far in
+    // its near end stands)
+    const entryPiece = (spec, role, side, yIn = 0.35) => {
       const f = L.fp(spec), fw0 = f.mx[0] - f.mn[0], fd0 = f.mx[1] - f.mn[1], ex = side ? fd0 : fw0, ey = side ? fw0 : fd0;
       for (const sg of door.x < W / 2 ? [1, -1] : [-1, 1]) {
-        const x = door.x + sg * (door.w / 2 + (side ? 0.3 : 0.45) + ex / 2), y = 0.35 + ey / 2;
+        const x = door.x + sg * (door.w / 2 + (side && yIn < 1 ? 0.3 : 0.45) + ex / 2), y = yIn + ey / 2;
         if (x - ex / 2 < 0.35 || x + ex / 2 > W - 0.35) continue;
         const r = [x - ex / 2, y - ey / 2, x + ex / 2, y + ey / 2];
         if (keep.slice(room.wc ? 2 : 0, -1).some((k) => rectHit(r, k)) || keep.slice(room.wc ? 3 : 1).some((k) => rectHit(r, k)) || L.pieces.some((p) => !p.on && !p.flat && p.z0 < 1.6 && rectHit(p.rect, r, 0.3))) continue;
         const p = putAt(spec, x, y, side ? (sg > 0 ? -Math.PI / 2 : Math.PI / 2) : 0, 0, { role });
-        keep.push([x - ex / 2 - 0.3, 0, x + ex / 2 + 0.3, y + ey / 2 + 0.9]);
+        keep.push(side ? [Math.min(x - ex / 2 - 0.3, x + sg * (ex / 2 + 0.9)), 0, Math.max(x + ex / 2 + 0.3, x + sg * (ex / 2 + 0.9)), y + ey / 2 + 0.3] : [x - ex / 2 - 0.3, 0, x + ex / 2 + 0.3, y + ey / 2 + 0.9]);
         return { p, sg, x, y, ex, ey };
       }
       return null;
     };
-    if (sit && W >= 5.5) { const h = entryPiece(L.roll('station', 'restaurant', { kind: ['host'] }), 'host stand'); if (h) { hostSide = h.sg; out.targets.push({ what: "the host's place", p: [h.x, h.y + h.ey / 2 + 0.4], r: 0.3 }); } }
+    // (the host stand 1.5 m in, room for a short line of guests inside the door, turned side-on to
+    // face them as they come in; the host's place beside it, away from the way in)
+    if (sit && W >= 5.5) { const h = D >= 7 ? entryPiece(L.roll('station', 'restaurant', { kind: ['host'] }), 'host stand', true, 1.5) : null; if (h) { hostSide = h.sg; hostP = h.p; out.targets.push({ what: "the host's place", p: [h.x + h.sg * (h.ex / 2 + 0.4), h.y], r: 0.3 }); } }
+    // ---- the waiting nook (some sit-down rooms; rolled once, on the room's own seed) ------------------
+    // beside the way in (away from the host, else past the host's place): a bench on the front wall, a partition 1.1 m before it
+    // closing the nook off from the dining room, open toward the door (to the side wall when that is
+    // near, else standing free)
+    if (sit && W >= 7 && D >= 7 && F.rng((((room.seed | 0) * 61) ^ 0x1b873593) >>> 0)() < (jp ? 0.25 : 0.4)) {
+      const sides = hostSide ? [[-hostSide, door.x - hostSide * (door.w / 2 + 0.45)], [hostSide, hostSide > 0 ? hostP.rect[2] + 0.35 : hostP.rect[0] - 0.35]] : (door.x < W / 2 ? [1, -1] : [-1, 1]).map((g) => [g, door.x + g * (door.w / 2 + 0.45)]);
+      for (const [sg, xa] of sides) {
+        const avail = sg > 0 ? W - xa : xa;
+        // (shorter, 0.4 m at a time, where what stands in the room is in the way)
+        const bnY = 0.05 + 0.55 + 1.1 + 0.5;
+        let len = avail - 0.3 <= 3.9 ? avail - 0.02 : 3.6;
+        while (len >= 2.0 && hitAny([Math.min(xa, xa + sg * len), 0, Math.max(xa, xa + sg * len), bnY], 0.02)) len -= 0.4;
+        if (len < 2.0) continue;
+        const bn = L.roll('lounge', null, { kind: ['bench'], back: ['none'], cover: ['fabric', 'vinyl'] }, { w: Math.min(1.8, len - 0.5) }), bf = L.fp(bn), bD = bf.mx[1] - bf.mn[1], bW = bf.mx[0] - bf.mn[0];
+        const k0 = L.roll('partition', 'restaurant'), maxW = { halfwall: 3.0, glasswall: 2.4, slats: 2.4, planter: 2.0, lattice: 1.8 }[k0.kind] || 1.8;
+        const n = Math.ceil(len / maxW), pw = (len - (n - 1) * 0.004) / n;
+        const ps = L.roll('partition', 'restaurant', { kind: [k0.kind] }, { w: pw, h: Math.min(k0.h, H - 0.3) }), pf = L.fp(ps), pd = pf.mx[1] - pf.mn[1];
+        const yPc = 0.05 + bD + 1.1 + pd / 2, xb = xa + sg * len;
+        const r = [Math.min(xa, xb), 0, Math.max(xa, xb), yPc + pd / 2];
+        if (hitAny(r, 0.02)) continue;
+        for (let i = 0; i < n; i++) L.put(ps, xa + sg * (pw / 2 + i * (pw + 0.004)), yPc, 0, 0, { role: 'partition', group: 'partition' });
+        const bx = xa + sg * (0.2 + bW / 2), b = putAt(bn, bx, 0.05 + bD / 2, Math.PI, 0, { role: 'bench', group: 'wait' });
+        if (b.seats && b.seats.length) out.targets.push(...seatTargets(b, 'a bench'));
+        keep.push([r[0], 0, r[2], yPc + pd / 2 + 0.3]);
+        break;
+      }
+    }
 
     // ---- booths: down a wall, perpendicular to it ----------------------------------------------------
     // benches perpendicular to the wall, a table between each facing pair (its end to the wall), the
@@ -3779,15 +3809,42 @@
     const sStyle = kind === 'barber' ? 'barber' : 'salon';
     // the front desk: across the room on the far side, the customers before it, its screen on it
     // (a barbershop's: none, the register on the first station)
-    let yS = 1.8;
+    let yS = 1.8, deskP = null, cl = 0;
     if (kind !== 'barber' && W >= 4.2) {
-      const ct = L.roll('counter', 'store', { shape: ['straight'], base: ['toe-kick'], front: ['plain', 'panelled'], leftEnd: ['finished'], rightEnd: ['finished'], back: ['drawers', 'cupboards'] }, { length: W >= 6 ? 1.6 : 1.2 }), cf = L.fp(ct), cl = cf.mx[0] - cf.mn[0];
-      const desk = L.put(ct, X(W - 0.4 - cl / 2), 1.3 - cf.mn[1], 0, 0, { role: 'front desk' });
+      const ct = L.roll('counter', 'store', { shape: ['straight'], base: ['toe-kick'], front: ['plain', 'panelled'], leftEnd: ['finished'], rightEnd: ['finished'], back: ['drawers', 'cupboards'] }, { length: W >= 6 ? 1.6 : 1.2 }), cf = L.fp(ct);
+      cl = cf.mx[0] - cf.mn[0];
+      const desk = (deskP = L.put(ct, X(W - 0.4 - cl / 2), 1.3 - cf.mn[1], 0, 0, { role: 'front desk' }));
       const e = L.roll('equipment', 'cafe', { kind: ['register'] });
       L.put(e, X(W - 0.4 - cl / 2), (desk.rect[1] + desk.rect[3]) / 2, Math.PI, ct.topH, { role: 'register', on: desk });
       out.staff = [[Math.min(desk.rect[0], desk.rect[2]), desk.rect[3], Math.max(desk.rect[0], desk.rect[2]), desk.rect[3] + 0.8]];
       out.targets.push({ what: 'the front desk', p: [(desk.rect[0] + desk.rect[2]) / 2, desk.rect[1] - 0.45], r: 0.35 });
       yS = desk.rect[3] + 0.9;
+    }
+    // a partition (some hair salons): reception kept from the styling floor, from the door's side wall
+    // to 1.1 m short of the desk's inner end, 0.3 m behind the desk; the waiting chairs against its
+    // front, facing the window (rolled once, on the room's own seed)
+    let yPe = 0;
+    if (kind === 'hair' && deskP && D >= 7 && F.rng((((room.seed | 0) * 53) ^ 0x2c1b3c6d) >>> 0)() < (isJP(room) ? 0.3 : 0.5)) {
+      const Lp = W - 0.4 - cl - 1.1 - 0.05;
+      if (Lp >= 1.5) {
+        const k0 = L.roll('partition', 'salon'), maxW = { halfwall: 3.0, glasswall: 2.4, slats: 2.4, planter: 2.0 }[k0.kind] || 1.8;
+        const n = Math.ceil(Lp / maxW), pw = (Lp - (n - 1) * 0.004) / n;
+        const ps = L.roll('partition', 'salon', { kind: [k0.kind] }, { w: pw, h: Math.min(k0.h, room.H - 0.3) }), pf = L.fp(ps), pd = pf.mx[1] - pf.mn[1];
+        const yPc = deskP.rect[3] + 0.3 + pd / 2;
+        const got = [];
+        for (let i = 0; i < n; i++) { const p = tryPut(ps, X(0.05 + pw / 2 + i * (pw + 0.004)), yPc, 0, { role: 'partition', group: 'partition' }); if (p) got.push(p); }
+        if (got.length === n) {
+          yPe = yPc + pd / 2;
+          const wc = L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], back: ['upholstered'] }), wf = L.fp(wc), wW = wf.mx[0] - wf.mn[0];
+          let k = 0;
+          for (let u = 0.35 + wW / 2; u + wW / 2 < Lp - 0.25 && k < 4; u += wW + 0.12) {
+            if (Math.abs(X(u) - door.x) < door.w / 2 + 0.3 + wW / 2) continue;
+            const c = tryPut(wc, X(u), yPc - pd / 2 - 0.03 - wf.mx[1], 0, { role: 'chair', group: 'wait' });
+            if (c) { out.targets.push(...seatTargets(c, 'a chair')); k++; }
+          }
+          out.targets.push({ what: 'the way past the partition', p: [X(Lp + 0.05 + 0.55), yPc], r: 0.3 });
+        } else for (const p of got) L.pieces.splice(L.pieces.indexOf(p), 1);
+      }
     }
     const station = L.roll('salon', sStyle, { kind: ['station'] }), stD = depthOf(L, station);
     const chair = L.roll('salon', sStyle, { kind: [kind === 'barber' ? 'barber' : 'styling'] }), chD = depthOf(L, chair);
@@ -3836,13 +3893,13 @@
     };
     if (kind === 'hair') {
       rowDown(swF, yS, 1.6, putStation);
-      if (W >= 2 * reach + 1.2) rowDown(swD, 1.9, 1.6, putStation);
+      if (W >= 2 * reach + 1.2) rowDown(swD, Math.max(1.9, yPe + 0.1), 1.6, putStation);
       // (a wide salon: back-to-back stations down the middle, their chairs facing out)
       if (W >= 2 * reach + 2 * 0.9 + 2 * (stD / 2 + 0.3 + chD) + 0.05) {
         const mx = W / 2;
         for (const side of [-1, 1]) {
           const sw = { wx: mx, inX: side, a: Math.atan2(side, 0), at: (back, gap = 0) => mx + side * (gap + back) };
-          rowDown(sw, yS + 0.4, 1.6, (w, y) => (y < yBack - 1.6 ? putStation(w, y) : false));
+          rowDown(sw, Math.max(yS + 0.4, yPe + 0.9), 1.6, (w, y) => (y < yBack - 1.6 ? putStation(w, y) : false));
         }
       }
     } else if (kind === 'barber') {

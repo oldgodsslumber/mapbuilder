@@ -147,11 +147,18 @@
     sudare: { w: [0.8, 1.8], d: [0.05, 0.07], h: [1.2, 1.9] },
     shoji: { w: [0.8, 1.8], d: [0.3, 0.36], h: [1.7, 1.85] },
     lattice: { w: [0.9, 1.8], d: [0.3, 0.36], h: [1.6, 1.9] },
+    // (the American room's: a painted half wall with a wood cap, the same with glass above it in an
+    // aluminum frame, a screen of vertical slats on a plinth, a long planter with a clipped hedge)
+    halfwall: { w: [0.9, 3.0], d: [0.14, 0.16], h: [1.05, 1.2] },
+    glasswall: { w: [0.9, 2.4], d: [0.14, 0.16], h: [1.9, 2.1] },
+    slats: { w: [0.9, 2.4], d: [0.24, 0.3], h: [2.0, 2.3] },
+    planter: { w: [0.9, 2.0], d: [0.4, 0.5], h: [1.1, 1.5] },
   };
+  const PAINT = [0xece6da, 0xd8d0c0, 0x3a4a5a, 0x5a6a52, 0x8a5a3a, 0x2a2c30, 0xf2f0ea, 0x7a2a2a];
   const NOREN = [0x1e2a4a, 0x2a3a6a, 0x8a1e1e, 0xf0eee6, 0x2a2c30, 0x6a4a1e];
   F.family({
     id: 'partition', name: 'Partitions', kind: 'partition',
-    budget: (s) => ({ l0: { noren: 3000, sudare: 2400, shoji: 3600, lattice: 6000 }[s.kind], l1: { noren: 160, sudare: 120, shoji: 300, lattice: 640 }[s.kind] }),
+    budget: (s) => ({ l0: { noren: 3000, sudare: 2400, shoji: 3600, lattice: 6000, halfwall: 1500, glasswall: 2600, slats: 9000, planter: 3000 }[s.kind], l1: { noren: 160, sudare: 120, shoji: 300, lattice: 640, halfwall: 120, glasswall: 240, slats: 240, planter: 160 }[s.kind] }),
     slots: { kind: Object.keys(PK), panels: ['two', 'three', 'four'] },
     dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => PK[s.kind].h },
     rules(s) { return s.panels !== undefined && s.kind !== undefined && s.panels !== 'two' && s.kind !== 'noren' ? ['panel counts are for a noren'] : []; },
@@ -159,10 +166,12 @@
       shop: { kind: ['noren'], panels: ['two', 'three', 'four'] },
       washitsu: { kind: ['shoji', 'sudare', 'noren'], panels: ['two', 'three'] },
       izakaya: { kind: ['noren', 'lattice', 'sudare'], panels: ['two', 'three'] },
+      salon: { kind: ['glasswall', 'slats', 'halfwall', 'planter'], panels: ['two'] },
+      restaurant: { kind: ['halfwall', 'planter', 'slats', 'glasswall', 'lattice'], panels: ['two'] },
     },
-    palette(s, r) { return { cloth: pick(NOREN, r), wood: F.STAIN[pick(['natural', 'hinoki', 'honey', 'espresso'], r)], seed: Math.floor(r() * 1e9) }; },
+    palette(s, r) { return { cloth: pick(NOREN, r), wood: F.STAIN[pick(['natural', 'hinoki', 'honey', 'espresso'], r)], seed: Math.floor(r() * 1e9), paint: pick(PAINT, r), hedge: pick([0x2e4a26, 0x3a5a2a, 0x2a4230], r) }; },
     details(s) {
-      return ({ noren: ['rod', 'bracket', 'panel', 'panel.1.loop', 'panel.1.mark'], sudare: ['valance', 'blind', 'cord', 'bar'], shoji: ['frame', 'kumiko', 'paper', 'foot'], lattice: ['frame', 'slat', 'foot'] })[s.kind];
+      return ({ noren: ['rod', 'bracket', 'panel', 'panel.1.loop', 'panel.1.mark'], sudare: ['valance', 'blind', 'cord', 'bar'], shoji: ['frame', 'kumiko', 'paper', 'foot'], lattice: ['frame', 'slat', 'foot'], halfwall: ['base', 'wall', 'cap'], glasswall: ['base', 'wall', 'cap', 'channel', 'glass', 'post', 'rail'], slats: ['plinth', 'slat', 'rail'], planter: ['box', 'soil', 'hedge'] })[s.kind];
     },
     build: (s, lod, m) => buildPartition(s, lod, m),
   });
@@ -174,7 +183,66 @@
     const sharp = { as: { sharp: true } };
     const kC = lin(s.colors.cloth), kW = lin(s.colors.wood), kPaper = lin(0xf4f0e4), kBam = lin(0xc8b07a);
     const probes = [{ name: 'height', size: 'h', value: H, range: PK[s.kind].h }];
+    const kP = lin(s.colors.paint || 0xece6da), kDark = lin(0x2a2826), kAl = lin(0xb8bcc0), kGlass = lin(0xd8e8e8);
+    // (a half wall to height zc: a dark base, the painted wall, the wood cap over it all)
+    const halfWall = (zc) => {
+      box('base', 'plastic', x0 + 0.004, x1 - 0.004, yf + 0.004, yb - 0.004, 0, 0.1, 0, kDark, sharp);
+      box('wall', 'plastic', x0 + 0.01, x1 - 0.01, yf + 0.01, yb - 0.01, 0.1, zc - 0.035, N(0.003, 0), kP);
+      box('cap', 'oak', x0, x1, yf, yb, zc - 0.035, zc, N(0.006, 0), kW);
+    };
     switch (s.kind) {
+      case 'halfwall': {
+        halfWall(H);
+        return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
+      }
+      case 'glasswall': {
+        // the half wall to 1.0 m, a channel on its cap holding the glass, posts at the ends, a rail over
+        const zc = 1.0, cy = (yf + yb) / 2, pw = 0.035;
+        halfWall(zc);
+        box('channel', 'aluminum', x0 + 0.02, x1 - 0.02, cy - 0.016, cy + 0.016, zc, zc + 0.03, 0, kAl, sharp);
+        for (const [a, j] of [[x0 + 0.02, 0], [x1 - 0.02 - pw, 1]]) box('post.' + j, 'aluminum', a, a + pw, cy - 0.0175, cy + 0.0175, zc + 0.03, H - 0.03, N(0.002, 0), kAl);
+        box('rail', 'aluminum', x0 + 0.02, x1 - 0.02, cy - 0.0175, cy + 0.0175, H - 0.03, H, N(0.002, 0), kAl);
+        box('glass', 'glass', x0 + 0.02 + pw - 0.004, x1 - 0.02 - pw + 0.004, cy - 0.005, cy + 0.005, zc + 0.012, H - 0.026, 0, kGlass, { as: { sharp: true, solid: false } });
+        return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
+      }
+      case 'slats': {
+        // a plinth across, vertical battens standing in it, a rail tying their tops
+        const zp = 0.08, sw = 0.022, sd = 0.05, gap = 0.034, cy = (yf + yb) / 2;
+        box('plinth', 'plastic', x0, x1, yf, yb, 0, zp, N(0.004, 0), kDark);
+        box('rail', 'oak', x0, x1, cy - 0.03, cy + 0.03, H - 0.045, H, N(0.004, 0), kW);
+        if (hi) {
+          const n = Math.floor((W + gap) / (sw + gap)), span = n * sw + (n - 1) * gap, s0 = -span / 2;
+          for (let i = 0; i < n; i++) { const a = s0 + i * (sw + gap); box('slat.' + i, 'oak', a, a + sw, cy - sd / 2, cy + sd / 2, zp, H - 0.045, 0.003, kW.map((v) => v * 0.92)); }
+        } else box('slat', 'oak', x0, x1, cy - sd / 2, cy + sd / 2, zp, H - 0.045, 0, kW.map((v) => v * 0.8), sharp);
+        return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
+      }
+      case 'planter': {
+        // a long box planter, its soil, a clipped hedge standing out of it
+        const zb = 0.55, t = 0.025;
+        // (the box filled to 4 cm under its rim, the rim's four sides round the soil)
+        const hk = lin(s.colors.hedge || 0x2e4a26);
+        if (!hi) {
+          // (far off: the box, the hedge standing on it)
+          box('box', 'fiberglass', x0, x1, yf, yb, 0, zb, 0, kP, sharp);
+          box('hedge', 'felt', x0 + 0.04, x1 - 0.04, yf + t + 0.01, yb - t - 0.01, zb, H, 0, hk, sharp);
+          return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
+        }
+        box('box', 'fiberglass', x0, x1, yf, yb, 0, zb - 0.04, 0.006, kP);
+        box('box.f', 'fiberglass', x0, x1, yf, yf + t, zb - 0.04, zb, 0, kP, sharp);
+        box('box.b', 'fiberglass', x0, x1, yb - t, yb, zb - 0.04, zb, 0, kP, sharp);
+        box('box.l', 'fiberglass', x0, x0 + t, yf + t, yb - t, zb - 0.04, zb, 0, kP, sharp);
+        box('box.r', 'fiberglass', x1 - t, x1, yf + t, yb - t, zb - 0.04, zb, 0, kP, sharp);
+        box('soil', 'felt', x0 + t, x1 - t, yf + t, yb - t, zb - 0.04, zb - 0.02, 0, lin(0x3a2a1e), sharp);
+        {
+          // (clumps, a little uneven along the top)
+          const n = Math.max(2, Math.round(W / 0.6)), cw = (W - 0.08) / n;
+          for (let i = 0; i < n; i++) {
+            const a = x0 + 0.04 + i * cw, top = H - (i % 2 ? 0.05 : 0);
+            m.as('hedge.' + i, 'felt', () => K.rbox(m, [a + cw / 2, 0, (zb - 0.02 + top) / 2], [1, 0, 0], cw / 2 + 0.03, [0, 1, 0], D / 2 - t - 0.01, [0, 0, 1], (top - zb + 0.02) / 2, 0.06, hk), { joint: true, solid: false });
+          }
+        }
+        return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
+      }
       case 'noren': {
         // two brackets off the wall carry the rod; the panels hang from loops round it
         const rz = H - 0.03, ry = yb - 0.045, kRod = lin(0x6a4a2a);
