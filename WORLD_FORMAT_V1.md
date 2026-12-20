@@ -478,8 +478,15 @@ piece names a spec, and the catalog's code (js/furnish.js `F.build(spec)`) build
 can build the room from this data. It can also use the Godot template's cookbook, which ships the
 rooms ready-made.
 
+What the place is and where its back door goes are rolled when the building is generated and saved
+on the building in the editor's map as `interior` (`{use, recipe, venue, back: {i, d} | null, key,
+pick?}`, js/buildings.js B.rollInterior; `pick` is a hand-set override from the inspector). The
+room's pieces include its building services (diffusers, cassettes, sprinklers, the panel, the water
+heater...), and the building's exterior draws the matching rooftop units, condensers, hood fans,
+meter and fire department connection from the same plan (INTERIORS_GUIDE.md 1.7 and 1.8).
+
 ```jsonc
-{ "recipe": "diner",           // diner | cafe | konbini
+{ "recipe": "diner",           // diner | cafe | konbini | bank | bar | izakaya | cleaners | laundromat | restaurant (js/interior-kinds.js RECIPE_BY_USE)
   "seed": 51234,
   "frame": {                   // the room's frame in map space
     "origin": [x, y],          //   its front-left inner corner

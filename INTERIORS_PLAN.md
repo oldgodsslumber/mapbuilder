@@ -1,11 +1,11 @@
-# Interiors plan (2026-12-17)
+# Interiors plan (2026-12-17, status 2026-12-19)
 
 The furniture catalog is done (FURNITURE_GUIDE.md section 13). This plan turns it into rooms you can
 walk into: rolled per building from recipes, swapped in near you, with doors that open, and
 exported so Godot builds the same room. It follows FURNITURE_GUIDE.md section 11 and
 ENGINE_BUILDINGS_PLAN.md step 3, and starts from INTERIORS_AUDIT.md, which lists today's painted rooms.
 
-## What exists
+## What existed (2026-12-17, before this plan; see Status for today)
 
 - Every interior is painted behind the glass by the `windowDetail` shader in js/view3d.js. Each
   window carries a room number from `roomUse` (`jpRoom`, `usRoom`, then the fallback).
@@ -135,5 +135,48 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
     strongest six; Godot each, with its color, power and range.
   - `node tests/room-lights.mjs`: every recipe in every look lit by fixtures, no panels, no
     walkable spot over 3.5 m from a light, the fixtures in the room's look, the looks distinct.
-- Next: more recipes (pizzeria, takeout, ramen, izakaya, shop shelves), then step 6 (the interior
-  designer).
+- Since 2026-12-18 (status 2026-12-19):
+  - **Recipes built:** diner, cafe (and its kinds: espresso bar, kissaten, donut shop, ice cream...),
+    konbini (Japan and the US), bank, bar (dive, pub, tavern, sports bar, lounge, beer hall, taproom,
+    snack bar, counter bar, tachinomi), izakaya, dry cleaners, laundromat, and the restaurant with its
+    kinds (family, Italian, steakhouse, seafood/oyster bar, pizzeria, taqueria, fast food, takeout,
+    plate lunch, barbecue, buffet, shokudo, famires, and more; RECIPE_REWORK.md "Restaurant kinds").
+    Walk-in room numbers (B.WALKIN, js/buildings.js): 6, 7, 10, 11, 12, 17, 18, 20, 21, 32, 36, 43,
+    44, 46, 50.
+  - **Rolled at generation:** what a building is inside (recipe + kind) and its back door are rolled
+    when the building is made in 2D and kept on it (`b.interior`, B.rollInterior; INTERIORS_GUIDE.md
+    1.7). The steel back door outside is the room's exit inside. The inspector sets both by hand
+    (Inside, Back door), kept through Randomize.
+  - **Building services:** one seeded plan (js/interior-kinds.js K.servicesPlan) read by the room and
+    the exterior: HVAC (US rooftop units + diffusers/returns; Japan cassettes/splits + condensers),
+    hoods and their roof fans / wall vents / grease ducts, walk-ins and their condensing units, water
+    heater (flue when gas), panel + meter, sprinklers + FDC, detectors, emergency lights, pull
+    stations, horn/strobes (INTERIORS_GUIDE.md 1.8; tests/building-services.mjs, exact).
+  - **Rooms full:** kitchens with dish pit, walk-in, dry-goods and produce racks, bus stations
+    (tests/kitchen-fill.mjs); stores merchandised wall to wall with modular racks (tests/shop-fill.mjs).
+
+## Next (the master list, in order)
+
+1. **Step 6, the interior designer:** click a piece in a room to swap it (same family, other options),
+   move or turn it, delete it, or add one from the catalog. Edits kept on the building
+   (`b.interior.edits`), replayed over the plan by piece id; the plan's code still lays out the rest.
+2. **Diner basement stairs:** big diner kitchens that gave them up to the walk-in and hood get them
+   back somewhere else.
+3. **Small leftovers:** small cleaners (about 6 x 8) missing order racks, spotter or bagger;
+   laundromat front walls up to 0.8 m bare.
+4. **More walk-in trades** (room numbers from js/buildings.js usRoom / jpRoom; INTERIORS_AUDIT.md
+   lists what the painted rooms show today), by how often they appear:
+   1. General shops: 1 (shelves of goods), 9 (shelves only: general store, pharmacy), 14 (boutique,
+      gifts, outfitter).
+   2. Japan's food shops: 19 ramen counter, 25 takeout counter (the takeout kind), 22 counter shop,
+      24 greengrocer, 23 sake and liquor (with 33 liquor in the US).
+   3. Personal services: 30 salon, 31 nail salon.
+   4. Specialty shops: 13 antiques, 35 books, 34 phones, 38 cards and party, 39 mattresses,
+      40 gallery, 41 fish market, 15 marine supply, 42 ice cream (the cafe's kind).
+   5. Offices: 16 realtor, 37 tax office, 2 office, 28 Japanese office.
+   6. Hospitality and entertainment: 49 hotel lobby, 45 banquet hall, 47 casino, 26 pachinko,
+      27 karaoke, 48 theatre lobby.
+   7. Civic and industrial: 5 church or chapel, 4 classroom, 3 warehouse.
+   8. Homes (8): the ground floor first.
+   Each one: research the real layout first (INTERIORS_GUIDE.md style, sources), the recipe, its
+   services plan entries, fill and lights, a test, review sheets, then add its number to B.WALKIN.

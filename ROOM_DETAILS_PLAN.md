@@ -1,5 +1,7 @@
 # Room details and lighting (plan, 2026-12-18)
 
+> **Status 2026-12-19:** done (lighting pass, plants, wall kit, floor kit, schemes; tests/room-lights.mjs, room-schemes.mjs). Building services (HVAC, sprinklers, detectors) now share the ceiling: INTERIORS_GUIDE.md 1.8.
+
 The filled rooms (INTERIORS_PLAN.md, "Rooms filled") use every wall, but they still read as sets:
 - no plants but one kind of pot;
 - none of the small, modular things a lived-in room collects;

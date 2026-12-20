@@ -1,5 +1,13 @@
 # Interiors audit (2026-12-17)
 
+> **Status 2026-12-19:** this audit describes the painted rooms (the `windowDetail` shader), which
+> still show behind every window you can't walk into. Since then, modelled walk-in rooms
+> (js/interiors.js, INTERIORS_PLAN.md) replace the ground floor of these room numbers when you walk
+> up: 6 fast food, 7 restaurant, 10 coffee and donuts, 11 diner, 12 pizzeria, 17 banking hall,
+> 18 konbini, 20 izakaya, 21 shokudo, 32 cleaners (and laundromats), 36 takeout, 43 bar, 44 taqueria,
+> 46 oyster or seafood bar, 50 cafe. The rest are next, in the order INTERIORS_PLAN.md "Next" gives.
+> "No building has modelled rooms" below is no longer true for those numbers.
+
 ## What an interior is
 
 No building has modelled rooms. Every interior is painted behind the window glass by one shader,

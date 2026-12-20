@@ -1,5 +1,7 @@
 # Back rooms: kitchens, stock rooms and restrooms
 
+> **Status 2026-12-19:** done (phases A and B, every recipe). Kitchens since got the dish pit, walk-in, stores and bussing (tests/kitchen-fill.mjs) and building services (INTERIORS_GUIDE.md 1.8).
+
 The diner, cafe and konbini rooms (INTERIORS_PLAN.md) stop at a back door that opens on a dark
 passage. Real ones go on: a diner has its kitchen, a konbini its stock room behind the cooler
 wall, and every one has restrooms. This plan adds them in two phases. The first is the objects

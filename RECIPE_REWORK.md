@@ -1,5 +1,8 @@
 # Recipe rework: next steps
 
+> **Status 2026-12-19:** everything under "To do" is done. What comes next is the master list in
+> INTERIORS_PLAN.md "Next" (the interior designer, then more walk-in trades).
+
 The families are done (commit c3872d7). Each one's placement rules are in FURNITURE_GUIDE.md 6.x,
 under its Placement sub-list. Now rework the room recipes in js/interiors.js against INTERIORS_GUIDE.md.
 Do it in one pass, not parallel agents: it is all one file.
@@ -8,16 +11,16 @@ Do it in one pass, not parallel agents: it is all one file.
 
 - **Back hall:** DONE (stage 1: hallRooms in js/interiors.js, tests/back-hall.mjs). Rooms under ~8 m
   wide keep the old layout.
-- **Back hall (as planned):**
+- **Back hall (as planned):** DONE (hallRooms; restrooms by occupant load, js/interiors.js "Restrooms by occupant load").
   - The restrooms, office or closet open off it, and the rear exit is at its end.
   - Size back rooms per trade (guide section 1); store rooms are smaller than now.
   - Restroom counts follow occupant load.
-- **Pub kitchens:** a bar serving food gets a kitchen with a pass. `kitchen` kind `pass` has
-  `meta.window`, which is not wired in yet.
-- **Sports bar recipe:**
+- **Pub kitchens:** DONE. A bar serving food gets a kitchen with a pass; the pass's `meta.window` is
+  cut through the partition.
+- **Sports bar recipe:** DONE (tests/sports-bar.mjs).
   - Screens: a row over the back bar, plus ceiling and corner mounts, plus a feature wall
     (`screen` family, 6.38).
-- **Bar fixtures:**
+- **Bar fixtures:** DONE (the service well and server stations on served bars of 100 sq m or more).
   - Every bar gets a service well: roll `well:['right']` and leave out the stools over `meta.well`
     x0..x1.
   - Stations: 6.39.

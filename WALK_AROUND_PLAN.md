@@ -221,8 +221,10 @@ builder's Random button. The person stays out of `world.personDesigns` until it 
 
 - **Bridges and overpasses:** solved. The walker's ground ignores tops higher than one step
   (see As built), so you walk under a deck.
-- **Inside buildings:** not walkable. The doors are only painted on, and there are no interiors to
-  walk in.
+- **Inside buildings:** walkable for the walk-in trades (2026-12-19): diners, cafes, konbini, banks,
+  bars, izakaya, restaurants of every kind, cleaners and laundromats. The room is built as you walk
+  up (js/interiors-live.js), front and back doors open with E, and the back door leads outside.
+  Every other building is still solid with its rooms painted (INTERIORS_PLAN.md "Next").
 - **Far LOD:** at eye height, `buildingLod` uses `cp.y`, so close buildings stay detailed. Check
   that the 2 km fog and the shadow cascade still look right at 1.7 m.
 - **Placed people stay frozen.** Animating them (idle, wave) is the crowd work, which comes after.

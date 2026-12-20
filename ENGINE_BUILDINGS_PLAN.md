@@ -235,6 +235,15 @@ Also: the export now names window use 12 `pizzeria`. It was exported as `dining`
 
 Still open: interiors (phases 3 and 5, on hold), hooks (4), tiles (6).
 
+**Update (2026-12-19): phase 3 is back on and built for the walk-in trades.** The editor models
+rooms (js/interiors.js) for the ground floors in B.WALKIN; world.json revision 3 carries each one as
+`resolved.interior` (I.record), and the Godot cookbook ships them ready-made (I.engineRoom,
+`cookbook/interiors`, `WorldInteriors`, WorldDoors). Every other window keeps the painted room
+(`interiors = "hollow"` stays for those). What a building is inside and where its back door is are
+rolled when it is generated (`b.interior`), and building services are one plan for the room and the
+exterior (INTERIORS_GUIDE.md 1.7, 1.8). Next: INTERIORS_PLAN.md "Next". Hooks (4) and tiles (6) are
+still open.
+
 **The cookbook (2026-12-13, spike):** instead of the engine rebuilding the look from the data,
 the engine runs the editor's own building code and draws what it makes. In the Godot template,
 `spike/cookbook_node.mjs` loads the editor's scripts into Node, with no browser. The editor's
