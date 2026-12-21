@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 111;
+  const VERSION = 112;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -250,6 +250,11 @@
         if (t.setbacks && t.setbacks.front > n.setbacks.front) t.setbacks = Object.assign({}, t.setbacks, { front: n.setbacks.front });
         if (Array.isArray(t.minLot)) t.minLot = [Math.min(t.minLot[0], n.minLot[0]), Math.min(t.minLot[1], n.minLot[1])];
       }
+    },
+    // 111 -> 112: houses are not walk-in (HOUSES_PLAN.md), but a map saved while they were kept each
+    // house's roll (b.interior {recipe: 'home'}), and the room was built from it: those rolls go.
+    111(w) {
+      for (const b of w.buildings || []) if (b.interior && b.interior.recipe === 'home') b.interior = null;
     },
     // 110 -> 111: the types cut to the size the place really is (MB.defaults.shrunk: a branch bank,
     // a pawn shop, a corner shop; their widths and depths only ever come down) and the wide

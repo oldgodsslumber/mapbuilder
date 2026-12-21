@@ -8103,7 +8103,7 @@
     // (what the place is: rolled when the building was generated, b.interior (js/buildings.js
     // B.rollInterior), else by its room number)
     // (a row's unit rolls its own, by its shop's trade and kind: the building's one roll is no unit's)
-    const roll = !shop && b.interior && b.interior.recipe ? b.interior : null;
+    const roll = !shop && b.interior && b.interior.recipe && b.interior.recipe !== 'home' ? b.interior : null; // (a home's old roll: houses are not walk-in)
     const recipe = roll ? roll.recipe : K.recipeOf(useU, shop ? shop.trade : r.trade, MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '', !!(MB.yard && MB.yard.isHome && MB.yard.isHome(b)));
     if (!recipe) return null;
     if (W < (recipe === 'izakaya' ? 2.6 : 4) || D < 4) return null;

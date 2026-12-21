@@ -162,6 +162,7 @@
       g.setAttribute('color', new THREE.BufferAttribute(live.color, 3));
       mesh = new THREE.Mesh(g, W.state === 'placing' ? ghostMat : bodyMat);
     }
+    roomLit(mesh);
     mesh.frustumCulled = false;
     mesh.castShadow = W.state === 'walking';
     mesh.receiveShadow = true;
@@ -169,6 +170,25 @@
     anim.cur = anim.prev = anim.jump = null;
     anim.fade = 1;
     play('idle');
+  }
+  // A room's lamps are drawn in the furniture's shader (js/furnish.js F.roomLightShader), not as
+  // three.js lights, so a walker indoors, out of the sun, would stand black among lit furniture:
+  // the walker's materials take the same lamps (each lamp only inside its own room's box).
+  let litFor = null;
+  function roomLit(root) {
+    const F = MB.furnish;
+    if (!F || !F.roomLightShader || !root) return;
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [].concat(o.material)) {
+        if (!m || m.userData.roomLit || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial)) continue;
+        m.userData.roomLit = true;
+        const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+        m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); F.roomLightShader(THREE, sh); };
+        m.customProgramCacheKey = function () { return key.call(this) + '|roomlit'; };
+        m.needsUpdate = true;
+      }
+    });
   }
   function setPerson(p) {
     pd = p;
@@ -192,6 +212,7 @@
     anim.fade = anim.prev ? 0 : 1;
   }
   function animate(dt, adjust) {
+    if (litFor !== mesh && mesh && MB.furnish && MB.furnish.roomLightShader) { roomLit(mesh); litFor = mesh; } // (js/furnish.js loads with the first room)
     const fadeTime = anim.cur && (anim.cur.name === 'jump' || anim.cur.name === 'runJump') ? 0.1 : 0.2;
     if (anim.cur) anim.cur.t += dt * anim.cur.rate;
     if (anim.prev) anim.prev.t += dt * anim.prev.rate;
