@@ -380,7 +380,9 @@
     const r = K.RECIPE_BY_USE[use] || null;
     if (r === 'cleaners' && /laundr/.test(trade || '')) return 'laundromat';
     if (r === 'shop' && (chr === 'convenience' || chr === 'gas')) return 'konbini';
-    if ((r === 'shop' || r === 'salon' || r === 'office') && (chr === 'bigbox' || home)) return null;
+    // (a big box's sales floor: the big-box recipe, BIGBOX_PLAN.md)
+    if (chr === 'bigbox') return r === 'shop' ? 'bigbox' : null;
+    if ((r === 'shop' || r === 'salon' || r === 'office') && home) return null;
     // (houses are not walk-in yet: they wait on their own plan, HOUSES_PLAN.md, and on walls inside
     // the room; RECIPES.home stays for the probe tools only)
     if (r === 'home') return null;

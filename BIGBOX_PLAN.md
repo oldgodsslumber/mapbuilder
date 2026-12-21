@@ -1,6 +1,30 @@
-# Big-box interiors (plan, awaiting approval)
+# Big-box interiors
 
-Status: draft 2026-12-21. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
+Status: step 1 and the supermarket (step 2) built 2026-12-21; discount general merchandise next. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
+
+## The user's direction (2026-12-21)
+
+- **Single objects, goods built in.** Every merchandise fixture is one mesh with its goods baked
+  into it, all fake: a produce stand is one mesh with its stack of oranges; a gondola section is one
+  mesh with its cereal boxes (fewer, bigger boxes are fine); a glass case is one mesh with the video
+  games on its shelves behind the glass. Big boxes first; the same trick serves elsewhere.
+- **Reuse the home furniture as merchandise.** The sofas, beds, case goods and appliances built for
+  homes (and the ones already here: `lounge`, `bed`, `homegoods`, `homekitchen`, `laundry`) appear
+  as stock: a Target-style store has a furniture section of sofas and couches; a Best Buy-style store
+  has rows of refrigerators, washers and dryers. Different stores show different things from one
+  object budget.
+
+- **The vestibule is the loading airlock.** Virtually every big box has an outer pair of double
+  doors, a vestibule, and an inner pair. Walking into the vestibule loads the store and unloads the
+  rest of the world (and the reverse on the way out): the store gets the whole frame budget while
+  you are inside, and nothing outside needs to be seen through the inner doors (the vestibule's own
+  glass shows the lot only from inside the vestibule). Build: the vestibule as a room of its own
+  across the entry (about 3-4 m deep, the entrance's width), outer doors = the building's front
+  door, inner doors into the sales floor; js/interiors-live.js swaps world <-> store on crossing
+  the vestibule's midline, never while a door between is open in view.
+- **Every store looks like the real thing.** A grocery store gets several real aisles, each its own
+  category (cereal, canned goods, pasta and sauce, baking, snacks, drinks, paper goods, cleaning,
+  pet), smaller than a real store but never generic. That is always the standard here.
 
 ## The problem
 
@@ -17,7 +41,8 @@ Target small, DOE's stand-alone retail reference building at 2,319 m2).
 | Kind | Share (suggested) | What a walk-around shows |
 |---|---|---|
 | supermarket | most (US has ~45k vs ~6.6k discount GM) | produce at the entry, refrigerated walls at the back and sides, 1.98 m center aisles of 1.83-2.13 m gondolas, deli/bakery service cases, 3-6 checkstands + self-checkout |
-| discount general merchandise | some | racetrack power aisle, apparel racks, gondolas, a small grocery wall, pharmacy at the back, 4-6 lanes |
+| discount general merchandise (Target style) | some | racetrack power aisle, apparel racks, gondolas, a home section of sofas and beds (the home furniture reused), a small grocery wall, 4-6 lanes |
+| electronics and appliances (Best Buy style) | some | TV wall, glass cases of games, computers on tables, rows of refrigerators, washers, dryers (the home appliances reused) |
 | home improvement | some (suburban/rural) | 4.5 m pallet racking with 3.66 m aisles, lumber, a fenced garden center outside a side wall |
 | warehouse club | few, only on the largest lots | pallet racking throughout, pallets on the floor, coffin freezers, a cooler room |
 
@@ -35,8 +60,8 @@ Target small, DOE's stand-alone retail reference building at 2,319 m2).
 3. **Performance (the real risk).** A store is thousands of shelf facings. Gondolas and racks are
    built as **runs** (one merged mesh per aisle, goods as a texture/instanced band at LOD1), lights
    as instanced high-bays on a 4-6 m grid, and the interior only builds when you are inside or at
-   the door (interiors-live already does that). Budget to agree: <= ~400 pieces and one frame
-   under 16 ms on the user's machine (headed Chrome on Marblehead.mappy).
+   the door (interiors-live already does that). With the vestibule airlock the store has the frame to itself;
+   target one frame under 16 ms on the user's machine (headed Chrome on Marblehead.mappy).
 4. **Recipes** `RECIPES.bigbox` with the four kinds above, venue-style like the others.
 
 ## Steps
@@ -48,6 +73,25 @@ Target small, DOE's stand-alone retail reference building at 2,319 m2).
 3. Discount general merchandise.
 4. Home improvement (+ garden center as an outdoor fenced yard on the lot).
 5. Warehouse club.
+
+## Progress
+
+- **Supermarket built (2026-12-21)** `RECIPES.bigbox` (js/interiors.js), US only (a non-US big box
+  has no room yet: Japan's roadside stores wait on their own kinds). The front: an entry vestibule
+  (4.8 x 3.6, a low lidded box, glass auto-sliders both ends), self-checkout (two rows of three),
+  staffed checkstands (family `checkout`, js/furnish-utility.js), produce bins and the bakery
+  (deck ovens, pan racks, the cases) by the door, gondola aisles by category (drinks, snacks,
+  cereal, pasta, canned, baking, paper, cleaning, pet; js/furnish-shelving.js goods kinds), the
+  far wall's frozen reach-ins, dairy multidecks along the back partition. Back of house: stock
+  racks, a pallet jack, the manager's office, a break room (kitchenette, lockers, vending, table),
+  two unisex restrooms. Open steel deck, joists, girders, linear lights; window film.
+  About 800 pieces; it builds in ~4.3 s spread over frames (longest frame ~33 ms).
+- **The airlock (js/interiors-live.js, js/view3d.js V3.setWorldHidden):** a big box's room is
+  built only once you reach its walls (4 m) and let go once you step 6 m away; past the vestibule
+  (3 m in, 5 m clear of every exit) the world outside is hidden, shown again as you come back.
+  Headed walk: 8.3 ms a frame inside either way (the refresh cap).
+- Scratch check: tests/walk-bigbox.mjs (not committed); interiors-check rolls big boxes at their
+  own sizes, 40 rolls.
 
 ## Open questions for the user
 

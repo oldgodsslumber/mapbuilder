@@ -27,10 +27,15 @@ for (const recipe of Object.keys(I.RECIPES)) {
   if (only && recipe !== only) continue;
   const seen = new Map();
   let bad = 0, pieces = 0;
-  for (let i = 0; i < rolls; i++) {
+  // (a big box, ~800 pieces a room: 40 rolls, the rest's time)
+  const nR = recipe === 'bigbox' ? Math.min(rolls, 40) : rolls;
+  for (let i = 0; i < nR; i++) {
     const r = ctx.MB.furnish.rng(i * 7919 + 13);
     const W = +(5 + r() * 15).toFixed(2), D = +(6 + r() * 12).toFixed(2), H = +(3.0 + r() * 1.2).toFixed(2);
     const room = { recipe, seed: i + 1, W, D, H, door: { x: +(1.0 + r() * (W - 2.0)).toFixed(2), w: 1.0 } };
+    // (a big box: its own sizes, BIGBOX_PLAN.md (js/defaults.js's types, 38 to 56 m by 32 to 48), a
+    // pair of sliders anywhere along its front)
+    if (recipe === 'bigbox') Object.assign(room, { region: 'us', W: +(38 + r() * 18).toFixed(2), D: +(32 + r() * 16).toFixed(2), H: +(6.5 + r() * 1.3).toFixed(2), freestanding: true, slab: true }, { door: { x: 0, w: 1.8, leaves: 2, open: 'slide', top: 2.2 } }), (room.door.x = +(4 + r() * (room.W - 8)).toFixed(2));
     // (every third diner or cafe a real building's openings: side windows down the whole depth, as
     // I.fromBuilding passes them; none may open into a back room)
     const fr = I.FRONTS[recipe];
@@ -50,7 +55,7 @@ for (const recipe of Object.keys(I.RECIPES)) {
   }
   const ok = !seen.size;
   if (!ok) failed++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${recipe.padEnd(10)} ${rolls} rooms, ${bad} with problems, ${(pieces / rolls).toFixed(1)} pieces a room`);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${recipe.padEnd(10)} ${nR} rooms, ${bad} with problems, ${(pieces / nR).toFixed(1)} pieces a room`);
   for (const [k, v] of seen) console.log(`  x${v.n}  ${verbose ? v.eg + '  ' + JSON.stringify(v.room) : k}`);
 }
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED');

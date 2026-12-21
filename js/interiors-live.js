@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=478';
+        s.src = 'js/' + n + '.js?v=479';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -84,6 +84,23 @@
     return k;
   }
   const insideFp = (fp, x, y) => { let c = false; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) if ((fp[i][1] > y) !== (fp[j][1] > y) && x < ((fp[j][0] - fp[i][0]) * (y - fp[i][1])) / (fp[j][1] - fp[i][1]) + fp[i][0]) c = !c; return c; };
+  // A big box (BIGBOX_PLAN.md): its room, hundreds of pieces, built only once you reach its walls and
+  // let go as soon as you step away (BIG_NEAR); its vestibule the airlock: past it, BIG_DEEP into the
+  // store and clear of every exit, the world outside hidden (js/view3d.js V3.setWorldHidden)
+  const BIG_NEAR = 4, BIG_DEEP = 3, BIG_EXIT = 5;
+  const isBig = (b) => { const B = MB.buildings; return !!(B && B.character && B.type && B.character(B.type(b.buildingType) || {}) === 'bigbox'); };
+  function airlock(me) {
+    const V3 = MB.view3d;
+    if (!V3 || !V3.setWorldHidden) return;
+    let hide = false;
+    if (cur && cur.big && cur.plan.vestibule) {
+      const fr = cur.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
+      const { W, D } = cur.plan.room, v = cur.plan.vestibule;
+      hide = rx > 0.3 && rx < W - 0.3 && ry > v[3] + BIG_DEEP && ry < D - 0.3 && (cur.at.exits || []).every((e) => Math.hypot(e[0] - me.x, e[1] - me.y) > BIG_EXIT);
+    }
+    V3.setWorldHidden(hide);
+  }
+  IL.airlock = () => !!(MB.view3d && MB.view3d.worldHidden && MB.view3d.worldHidden());
   function candidate(x, y, r) {
     const V3 = MB.view3d, codes = IL.CODES;
     let best = null, bs = Infinity;
@@ -91,6 +108,7 @@
       const fp = b.resolved && b.resolved.footprint;
       if (!fp || fp.length < 3) continue;
       if (edgeDist(fp, x, y) > r) continue;
+      if (isBig(b) && !insideFp(fp, x, y) && edgeDist(fp, x, y) > BIG_NEAR) continue;
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
       if (!uses.some((k) => codes.includes(k))) continue;
       const sc = nearness(b, x, y);
@@ -122,7 +140,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=478');
+      worker = new Worker('js/furnish-worker.js?v=479');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -326,6 +344,7 @@
     V3.walkHost().setIndoor(0);
     MB.furnish.envDiffuse.value = 1;
     MB.walk.setRoom(null, []);
+    if (V3.setWorldHidden) V3.setWorldHidden(false);
     cur = null;
   }
   IL.current = () => (cur ? { id: cur.id, unit: cur.unit, recipe: cur.plan.room.recipe, venue: cur.plan.room.venue || null, label: (MB.interiors.venue(cur.plan.room) || {}).label || null, room: cur.plan.room, pieces: cur.plan.pieces.length, doors: cur.grp.userData.doors.map((d) => +d.t.toFixed(2)), open: cur.open.slice() } : null);
@@ -378,6 +397,7 @@
     const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
     lastT = now;
     const I = MB.interiors, me = MB.walk.where(), recs = cur.grp.userData.doors;
+    if (cur.big) airlock(me);
     let changed = false;
     recs.forEach((rec, i) => {
       const p = doorAt(cur, rec.door), near = Math.hypot(p[0] - me.x, p[1] - me.y) < AUTO;
@@ -644,6 +664,7 @@
       // (another building's room takes over when its front door is clearly nearer than this one's,
       // never while you stand inside this one)
       const inside = fp && insideFp(fp, me.x, me.y);
+      if (cur.big && !inside && d > BIG_NEAR + 2) { teardown(); return; }
       const other = sameB && !inside ? candidate(me.x, me.y, NEAR) : null;
       if (d < LEAVE && other && other.id !== cur.id && nearness(other, me.x, me.y) > Math.min(nearness(b, me.x, me.y), ...(cur.at.exits || []).map((e) => Math.hypot(e[0] - me.x, e[1] - me.y))) - 1.5) { hideAll(); return; }
       // (what is inside changed: the interior designer's edit, a pick: the room built again and
@@ -656,6 +677,7 @@
           old.grp.parent && old.grp.parent.remove(old.grp);
           old.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
           next.named = old.named;
+          next.big = old.big;
           cur = next;
           if (DZ.sel && !byKey(DZ.sel)) DZ.sel = null;
           panel();
@@ -676,6 +698,7 @@
       if (W.state !== 'walking') return;
       const t0 = performance.now();
       cur = await build(b, unitAt(b, me.x, me.y));
+      if (cur) cur.big = isBig(b);
       IL.lastBuildMs = Math.round(performance.now() - t0);
       if (cur && !raf) { lastT = 0; raf = requestAnimationFrame(animate); }
     } catch (e) {

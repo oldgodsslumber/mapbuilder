@@ -1122,6 +1122,11 @@ or electric), electrical panel (one or two), step ladder (fiberglass rails), bro
 fire extinguisher with its sign, pallet jack, utility cart or platform truck (treadplate deck), the
 cleaner's steam boiler. Styles utility, stockroom, kitchen, cleaners.
 
+Family `checkout` (styles grocery, staffed, self; BIGBOX_PLAN.md): the staffed checkstand (belt,
+rails, rollers, divider bar, scanner bed under glass, the light tower, register, card reader,
+bagging counter with its carousel and bags, the lane light) and the self-checkout (kiosk, scanner
+bed, tower, screen, reader, bagging scale on its posts, bag rack, lane light). Details at L0 only.
+
 Family `vault` (styles bank, casino). The vault is its own small room behind thick walls
 (`F.VAULT_WALL`, 0.4 m), never a picture on a wall:
 

@@ -563,4 +563,96 @@
     const collide = [{ min: [x0, yw - fd, 0], max: [ox0 + 0.06, yb, H] }, { min: [ox0, yw - fd, 0], max: [ox1, yb, 0.02] }, { min: [ox1 - 0.06, yw - fd, 0], max: [x1, yb, H] }, { min: [ox0, yw - fd, oh - 0.06], max: [ox1, yb, H] }];
     return { wall: true, inWall: VW, opening: [ox0, ox1, oh], through: true, collide, mount: 'floor', clearance: { front: 1.2, back: 0, side: 0 }, probes };
   }
+  // ---- checkout: a supermarket's staffed checkstand and its self-checkout (BIGBOX_PLAN.md;
+  // research/bigbox-interiors.md: checkstands 3.5-4.5 m long, the counter at most 0.965 m (ADA),
+  // self-checkout units 0.84 m wide, 1.36 high, the lane light on its pole). One mesh each.
+  // checkstand: along x from the feed end (-x) to the bagging end (+x): the belt in its stainless
+  // rails, the scanner bed with its glass and the tower, the bagging carousel past it; the cashier
+  // at the back (+y), the customer at the front (-y): the register's screen faces the cashier, the
+  // card reader the customer; the lane light's pole at the feed end, its numbered lamp on top.
+  // self: the kiosk (scanner bed, its tower, the touch screen, the card reader) at -x, the bagging
+  // scale and its bag rack at +x, the lane light over the kiosk.
+  const CK = { checkstand: { w: [3.5, 4.4], d: [0.7, 0.8], h: [2.1, 2.3] }, self: { w: [1.35, 1.5], d: [0.58, 0.66], h: [2.0, 2.3] } };
+  F.family({
+    id: 'checkout', name: 'Checkouts', kind: 'equipment',
+    budget: (s) => ({ l0: s.kind === 'self' ? 4000 : 7000, l1: s.kind === 'self' ? 300 : 500 }),
+    slots: { kind: Object.keys(CK), body: ['laminate', 'powder'] },
+    dims: { w: (s) => CK[s.kind].w, d: (s) => CK[s.kind].d, h: (s) => CK[s.kind].h },
+    styles: { grocery: { kind: ['checkstand', 'self'] }, staffed: { kind: ['checkstand'] }, self: { kind: ['self'] } },
+    palette(s, r) { return { body: pick(s.body === 'powder' ? [0x8a8e92, 0x3a3e42, 0xd8d8d4] : [0xe8e4dc, 0x2a3a4a, 0x6a2a2a, 0x2a4a3a, 0xd8d0c0], r), lamp: pick([0xf0f4ff, 0x40c060, 0xf0c020], r), seed: Math.floor(r() * 1e9) }; },
+    details: (s) => (s.kind === 'self' ? ['kiosk', 'bed', 'tower', 'screen', 'reader', 'scale', 'rack', 'pole', 'lamp'] : ['body', 'belt', 'rail', 'bed', 'tower', 'register', 'reader', 'bagging', 'carousel', 'pole', 'lamp']),
+    build: (s, lod, m) => buildCheckout(s, lod, m),
+  });
+
+  function buildCheckout(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const { box, rod, lathe } = F.kitTools(m, hi);
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kB = lin(s.colors.body), kS = lin(0xd8dadc), kDark = lin(0x1a1a1c), kRub = lin(0x222224), kGlass = lin(0x30404a), kScr = lin(0x1e3a5a), kLamp = lin(s.colors.lamp), kBag = lin(0xf2f2ee);
+    const SH = { as: { sharp: true } }, bMat = s.body === 'powder' ? 'powder' : 'plastic';
+    const probes = [];
+    // the lane light: its pole up from z0 at (px, py), the lamp on top
+    const laneLight = (px, py, z0) => {
+      rod('pole', 'powder', [px, py, z0], [px, py, H - 0.26], 0.025, kDark, { n: N(10, 6) });
+      lathe('lamp', 'glass', [px, py, H - 0.26], [0, 0, 1], [[0, 0.09], [0.04, 0.11], [0.22, 0.11], [0.26, 0.07]], N(16, 8), kLamp);
+    };
+    if (s.kind === 'checkstand') {
+      const zT = 0.86, xb = x1 - 0.95, xs = xb - 0.55; // (xs..xb: the scanner bed; xb..x1: bagging)
+      box('body.plinth', 'powder', x0 + 0.03, xb, yf + 0.06, yb - 0.04, 0, 0.1, 0, kDark, SH);
+      box('body', bMat, x0, xb, yf, yb, 0.1, zT - 0.02, N(0.006, 0), kB);
+      // the belt between its rails, its rollers' ends round
+      box('rail', 'stainless', x0, xs, yf, yf + 0.07, zT - 0.02, zT + 0.03, N(0.004, 0), kS);
+      box('rail', 'stainless', x0, xs, yb - 0.07, yb, zT - 0.02, zT + 0.03, N(0.004, 0), kS);
+      box('belt', 'rubber', x0 + 0.02, xs - 0.02, yf + 0.07, yb - 0.07, zT - 0.02, zT, 0, kRub, SH);
+      if (hi) for (const xr of [x0 + 0.04, xs - 0.04]) rod('belt.roller', 'rubber', [xr, yf + 0.075, zT - 0.02], [xr, yb - 0.075, zT - 0.02], 0.02, kRub, { n: 10 });
+      box('belt.divider', 'plastic', x0 + 0.5, x0 + 0.9, yb - 0.2, yb - 0.15, zT, zT + 0.035, 0.008, lin(0x2a6ad0));
+      // the scanner bed: stainless, its glass, the tower at the cashier's side
+      box('bed', 'stainless', xs, xb, yf, yb, zT - 0.02, zT, 0.003, kS);
+      box('bed.glass', 'glass', xs + 0.12, xb - 0.12, yf + 0.18, yb - 0.25, zT, zT + 0.004, 0, kGlass, SH);
+      box('tower', bMat, xs + 0.08, xb - 0.08, yb - 0.2, yb - 0.08, zT, zT + 0.26, 0.01, kDark);
+      box('tower.glass', 'glass', xs + 0.12, xb - 0.12, yb - 0.204, yb - 0.2, zT + 0.04, zT + 0.22, 0, kGlass, SH);
+      // the register: its screen on a stalk toward the cashier; the card reader on the customer's side
+      rod('register.stalk', 'powder', [xb - 0.15, yb - 0.05, zT], [xb - 0.15, yb - 0.05, zT + 0.31], 0.018, kDark, { n: N(8, 4) });
+      box('register', 'plastic', xb - 0.32, xb + 0.02, yb - 0.08, yb - 0.03, zT + 0.3, zT + 0.54, 0.008, kDark);
+      box('register.screen', 'glass', xb - 0.3, xb, yb - 0.032, yb - 0.028, zT + 0.32, zT + 0.52, 0, kScr, SH);
+      box('reader', 'plastic', xs - 0.25, xs - 0.07, yf + 0.0, yf + 0.1, zT + 0.03, zT + 0.2, 0.006, kDark);
+      box('reader.screen', 'glass', xs - 0.23, xs - 0.09, yf - 0.004, yf + 0.0, zT + 0.1, zT + 0.18, 0, kScr, SH);
+      // bagging: a lower counter, the carousel's post and arms, a bag on each arm
+      box('bagging', bMat, xb + 0.01, x1, yf + 0.05, yb, 0, 0.76, N(0.006, 0), kB);
+      box('bagging.top', 'stainless', xb + 0.01, x1, yf + 0.05, yb, 0.76, 0.78, 0.003, kS);
+      const cx = (xb + x1) / 2, cy = 0.0;
+      rod('carousel', 'chrome', [cx, cy, 0.78], [cx, cy, 1.3], 0.015, kS, { n: N(10, 6) });
+      // (three arms; under each, a bag standing open on the counter, its handles up to the arm)
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + 0.4, ex = cx + Math.cos(a) * 0.3, ey = cy + Math.sin(a) * 0.24;
+        if (hi) rod('carousel.arm', 'chrome', [cx, cy, 1.26], [ex, ey, 1.26], 0.008, kS, { n: 6 });
+        const bx = cx + Math.cos(a) * 0.2, by = cy + Math.sin(a) * 0.17;
+        box('carousel.bag', 'plastic', bx - 0.08, bx + 0.08, by - 0.06, by + 0.06, 0.78, 1.18, 0, kBag, SH);
+      }
+      laneLight(x0 + 0.08, yb - 0.035, zT + 0.03);
+      probes.push({ name: 'height', x: (x0 + xs) / 2, y: 0, range: [0.84, 0.965] });
+      return { probes, mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0 } };
+    }
+    // ---- self-checkout
+    const xk = x0 + 0.84, zT = 0.9;
+    box('kiosk', bMat, x0, xk, yf + 0.04, yb, 0.08, zT - 0.02, N(0.01, 0), kB);
+    box('kiosk.plinth', 'powder', x0 + 0.03, xk - 0.03, yf + 0.08, yb - 0.03, 0, 0.08, 0, kDark, SH);
+    box('bed', 'stainless', x0, xk, yf, yb, zT - 0.02, zT, 0.003, kS);
+    if (hi) box('bed.glass', 'glass', x0 + 0.22, xk - 0.22, yf + 0.12, yb - 0.24, zT, zT + 0.004, 0, kGlass, SH);
+    box('tower', bMat, x0 + 0.12, xk - 0.12, yb - 0.2, yb - 0.06, zT, zT + 0.24, 0.01, kDark);
+    if (hi) box('tower.glass', 'glass', x0 + 0.16, xk - 0.16, yb - 0.204, yb - 0.2, zT + 0.04, zT + 0.2, 0, kGlass, SH);
+    // the touch screen over the tower, facing the customer; the card reader at its side
+    box('screen', 'plastic', x0 + 0.2, xk - 0.2, yb - 0.1, yb - 0.04, zT + 0.24, zT + 0.62, 0.01, kDark);
+    box('screen.glass', 'glass', x0 + 0.23, xk - 0.23, yb - 0.104, yb - 0.1, zT + 0.27, zT + 0.59, 0, kScr, SH);
+    if (hi) box('reader', 'plastic', xk - 0.18, xk - 0.04, yf + 0.02, yf + 0.14, zT, zT + 0.16, 0.006, kDark);
+    // the bagging scale: its deck on a frame, two posts and the bag rack's arms, a bag hung
+    box('scale', 'powder', xk + 0.02, x1, yf + 0.06, yb - 0.02, 0.0, 0.08, 0, kDark, SH);
+    for (const yy of [yf + 0.1, yb - 0.08]) rod('scale.post', 'chrome', [x1 - 0.05, yy, 0.08], [x1 - 0.05, yy, 1.12], 0.012, kS, { n: N(8, 4) });
+    box('scale.deck', 'stainless', xk + 0.02, x1, yf + 0.06, yb - 0.02, 0.72, 0.74, 0.003, kS);
+    if (hi) for (const yy of [yf + 0.1, yb - 0.08]) rod('scale.rack', 'chrome', [xk + 0.05, yy, 1.12], [x1 - 0.05, yy, 1.12], 0.008, kS, { n: 6 });
+    box('rack', 'plastic', xk + 0.08, x1 - 0.08, yf + 0.12, yb - 0.1, 0.74, 1.1, 0, kBag, SH);
+    laneLight(x0 + 0.06, yb - 0.06, zT);
+    probes.push({ name: 'height', x: (x0 + xk) / 2, y: 0, range: [0.85, 0.965] });
+    return { probes, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
+  }
 })();

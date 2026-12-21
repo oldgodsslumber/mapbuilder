@@ -22,12 +22,36 @@
   // a package's printed band (wordless), and candy wrappers
   const LABEL = [0xf4f2ea, 0xf4f2ea, 0xf4f2ea, 0x1e1e20, 0xd02a2a, 0xf0d020];
   const CANDY = [0xd8342c, 0xf0c020, 0x2a6ad0, 0x8a3ab0, 0xe87a20, 0x2a9a4a, 0xf090b0, 0x5a3020, 0xf4f0e8, 0x20a0c0];
+  // a grocery aisle's items (stock()): each (p: the shelf's product, R, the opening's height and
+  // depth) -> {w, h, d (the front item), deep (the rows behind, to), r (rounding), band, mat, jar,
+  // can, spray}; the product's two kinds alternate on a shelf (p.f decides which this facing is)
+  const PAPER = [0xf4f4f0, 0xeef2f6, 0xf6eef0], PAPERBAND = [0x2a6ad0, 0x40a0d0, 0xd04a7a, 0x3a9a5a, 0xe0c030];
+  const JUG = [0xe87a20, 0x2a6ad0, 0x3a9a4a, 0x7a3ab0, 0xf0c020, 0x20a0c0];
+  const GROCERY = {
+    // (cereal: tall slim boxes faced forward, a bowl-colored band low on the front)
+    cereal: (p, R, hM, dA) => ({ w: 0.19 + p.f * 0.06, h: Math.min(hM, 0.27 + p.h * 0.06), d: 0.07, deep: dA - 0.01, bandAt: 0.12, bandH: 0.3 }),
+    // (soup and vegetables: steel cans in paper labels)
+    canned: (p, R, hM) => ({ w: 0.074, h: Math.min(hM, p.h > 0.8 ? 0.115 : 0.1), d: 0.074, can: true, gap: 0.003 }),
+    // (pasta boxes and sauce jars)
+    pasta: (p, R, hM, dA) => (p.f > 0.55 ? { w: 0.09, h: Math.min(hM, 0.18 + p.h * 0.03), jar: true, d: 0.09, band: 0xd8b040 } : { w: 0.11, h: Math.min(hM, 0.2), d: 0.06, deep: dA - 0.01, bandAt: 0.55, bandH: 0.2 }),
+    // (flour and sugar sacks, cake mix boxes)
+    baking: (p, R, hM, dA) => (p.f > 0.6 ? { w: 0.15, h: Math.min(hM, 0.26), d: 0.09, deep: dA - 0.01, r: 0.012, mat: 'paper', bandAt: 0.5, bandH: 0.25 } : { w: 0.13, h: Math.min(hM, 0.18), d: 0.05, deep: dA - 0.01 }),
+    // (paper towels and bath tissue: wrapped packs, white with a colored band)
+    paper: (p, R, hM, dA) => ({ w: 0.3 + p.f * 0.12, h: Math.min(hM, 0.34 + p.h * 0.06), d: Math.min(dA - 0.01, 0.4), r: 0.04, mat: 'plastic', band: PAPERBAND[Math.floor(R() * PAPERBAND.length)], bandAt: 0.6, bandH: 0.18, gap: 0.01 }),
+    // (detergent jugs, spray bottles)
+    cleaning: (p, R, hM, dA) => (p.f > 0.5 ? { w: 0.16, h: Math.min(hM, 0.28), d: 0.11, deep: dA - 0.01, r: 0.02, mat: 'plastic', bandAt: 0.35, bandH: 0.3 } : { w: 0.075, h: Math.min(hM, 0.27), d: 0.075, spray: true }),
+    // (dry food sacks standing, small cans)
+    pet: (p, R, hM, dA) => (p.f > 0.35 ? { w: 0.34, h: Math.min(hM, 0.42), d: 0.12, deep: dA - 0.01, mat: 'plastic', bandAt: 0.3, bandH: 0.35, gap: 0.012 } : { w: 0.085, h: Math.min(hM, 0.045 * 3), d: 0.085, deep: dA - 0.01 }),
+  };
   const GONDOLA = ['wall', 'island', 'endcap'];
   const pick = F.pick;
   const nBays = (s) => (['endcap', 'platform'].includes(s.kind) ? 1 : Math.max(1, Math.min(4, Math.floor(s.bays))));
   const faceBays = (s) => nBays(s) * (s.kind === 'island' ? 2 : 1);
   // stocked levels: a gondola's deck and shelves on every face of every bay, a display's tiers
-  const levels = (s) => (GONDOLA.includes(s.kind) ? faceBays(s) * Math.max(3, Math.round((s.height - 0.13) / 0.33)) : s.kind === 'platform' ? 2 : nBays(s) * (s.kind === 'magazine' ? (s.depth < 0.34 ? 2 : 3) : s.depth < 0.75 ? 3 : 4));
+  // (a gondola's shelf pitch by what it holds: a grocery aisle's bulky goods want taller openings)
+  const PITCH = { cereal: 0.4, paper: 0.5, pet: 0.5, cleaning: 0.37, baking: 0.36 };
+  const pitchOf = (g) => PITCH[g] || 0.33;
+  const levels = (s) => (GONDOLA.includes(s.kind) ? faceBays(s) * Math.max(3, Math.round((s.height - 0.13) / pitchOf(s.goods))) : s.kind === 'platform' ? 2 : nBays(s) * (s.kind === 'magazine' ? (s.depth < 0.34 ? 2 : 3) : s.depth < 0.75 ? 3 : 4));
 
   F.family({
     id: 'shelving', name: 'Shelving', kind: 'shelving',
@@ -40,14 +64,14 @@
       back: ['pegboard', 'solid', 'slatwall'],
       module: ['90', '120'],
       strip: ['white', 'yellow', 'none'],
-      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'magazines', 'gifts', 'bread'],
+      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'magazines', 'gifts', 'bread', 'cereal', 'canned', 'pasta', 'baking', 'paper', 'cleaning', 'pet'],
       topper: ['none', 'header'],
       ends: ['panel', 'open'],
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech', 'hinoki'],
     },
     dims: {
       bays: (s) => (['endcap', 'platform'].includes(s.kind) ? [1, 1] : [1, 4.99]),
-      height: (s) => ({ wall: [1.35, 2.1], island: [1.35, 1.8], endcap: [1.35, 1.8], magazine: [0.9, 1.2], stepped: [0.8, 1.3], platform: [0.4, 0.6] })[s.kind],
+      height: (s) => ({ wall: [1.35, 2.1], island: s.module === '120' ? [1.35, 2.15] : [1.35, 1.8], endcap: s.module === '120' ? [1.35, 2.15] : [1.35, 1.8], magazine: [0.9, 1.2], stepped: [0.8, 1.3], platform: [0.4, 0.6] })[s.kind],
       depth: (s) => ({ wall: [0.35, 0.55], island: [0.35, 0.5], endcap: [0.35, 0.5], magazine: [0.3, 0.4], stepped: [0.6, 0.9], platform: [0.6, 1.0] })[s.kind],
     },
     rules(s) {
@@ -160,7 +184,7 @@
       const ys = (a, b) => [Math.min(yAt(a), yAt(b)), Math.max(yAt(a), yAt(b))];
       const liquor = o.liquor;
       // one or two products on a level, repeated in facings
-      const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
+      const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : goods === 'paper' ? PAPER : goods === 'cleaning' ? JUG : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
       let x = gx0 + 0.006, i = 0;
       while (i < 400) {
         const p = prods[i % 2 && R() < 0.6 ? 1 : 0], k = lin(p.c);
@@ -178,6 +202,35 @@
           // (a second, deeper row behind a small sundry, so the shelf reads full)
           if (goods === 'sundries' && dAv - d > 0.08) { const xx = x; put(xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, k, () => box(name, 'carton', xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, 0, k, { as: { sharp: true } })); }
           x += w + 0.004;
+        } else if (GROCERY[goods]) {
+          // a grocery aisle's goods (BIGBOX_PLAN.md): each facing its front item drawn, the rows
+          // behind it one block (the shelf reads full, the triangles stay few)
+          const g = GROCERY[goods], it = g(p, R, hMax, dAv);
+          if (!it || x + it.w > gx1 - 0.006 || it.h < 0.04) break;
+          const xx = x, S = { as: { sharp: true } }, [ya, yb] = ys(0.004, 0.004 + it.d), kl = lin(it.band != null ? it.band : pick(LABEL, R));
+          put(xx, xx + it.w, ...ys(0.004, Math.min(dAv - 0.004, it.deep || it.d + 0.004)), z, z + it.h, k, () => {
+            if (it.jar) {
+              const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
+              m.as(name, 'glass', () => revolve(m, c, [0, 0, 1], [[0, r * 0.92], [0.006, r], [it.h * 0.8, r], [it.h * 0.86, r * 0.8], [it.h - 0.022, r * 0.8]], 10, k), { joint: true });
+              m.as(name, 'plastic', () => revolve(m, [c[0], c[1], z + it.h - 0.022], [0, 0, 1], [[0, r * 0.84], [0.022, r * 0.84]], 10, kl), { joint: true });
+            } else if (it.can) {
+              const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
+              // (the label is most of a can: the whole can its color, matte, its rims beveled in)
+              m.as(name, 'paper', () => revolve(m, c, [0, 0, 1], [[0, r * 0.94], [0.008, r], [it.h - 0.008, r], [it.h, r * 0.94]], 8, k), { joint: true });
+            } else if (it.spray) {
+              const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
+              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [0.008, r], [it.h * 0.7, r], [it.h * 0.78, r * 0.45], [it.h - 0.05, r * 0.4]], 8, k), { joint: true });
+              box(name, 'plastic', c[0] - 0.012, c[0] + 0.012, ...ys(0.0, 0.004 + 2 * r * 0.7), z + it.h - 0.05, z + it.h, 0.004, kl, S);
+            } else {
+              const rr = it.r ? Math.min(it.r, it.h * 0.15, it.w * 0.15, it.d * 0.15) : 0;
+              box(name, it.mat || 'carton', xx, xx + it.w, ya, yb, z, z + it.h, rr, k, rr ? undefined : S);
+              // (the printed band across the front, 1.2 mm proud; a second, darker band on the tall ones)
+              if (it.w > 0.05) box(name, 'carton', xx + 0.008, xx + it.w - 0.008, ...ys(0.0028, 0.004), z + it.h * (it.bandAt || 0.45), z + it.h * (it.bandAt || 0.45) + Math.min(0.1, it.h * (it.bandH || 0.22)), 0, kl, S);
+              // (the rows behind: one block)
+              if (it.deep && it.deep > it.d + 0.02) box(name, it.mat || 'carton', xx + 0.002, xx + it.w - 0.002, ...ys(0.006 + it.d, Math.min(dAv - 0.004, it.deep)), z, z + it.h * 0.98, 0, k, S);
+            }
+          });
+          x += it.w + (it.gap || 0.006);
         } else if (goods === 'snacks') {
           const w = 0.14 + p.f * 0.04, h = Math.min(hMax, 0.2 + p.h * 0.06), d = 0.06, xx = x;
           if (x + w > gx1 - 0.006) break;
@@ -394,7 +447,7 @@
     function gondola() {
       const island = s.kind === 'island', Df = s.depth, sp = 0.05, total = island ? 2 * Df + sp : Df + sp;
       const ys = island ? 0 : total / 2 - sp / 2, baseH = 0.13, faces = island ? [-1, 1] : [-1];
-      const nS = Math.max(3, Math.round((H - baseH) / 0.33)), pitch = (H - baseH) / nS;
+      const nS = Math.max(3, Math.round((H - baseH) / pitchOf(s.goods))), pitch = (H - baseH) / nS;
       const bx = (i) => x0 + i * mod;
       const ph = 0.0125; // (the upright's half width)
       const pc = (i) => Math.min(x1 - ph, Math.max(x0 + ph, bx(i)));
@@ -419,13 +472,13 @@
             box(nm, fMat, a0, a1, ...yr(0, dk), zt - 0.02, zt, 0.002, kF, g([1, 0, 0]));
             if (k > 0 && hi) for (const [c0, c1] of [[a0 + 0.003, a0 + 0.007], [a1 - 0.007, a1 - 0.003]]) box('bracket' + tag, fMat, c0, c1, ...yr(0, dk * 0.7), zt - 0.07, zt - 0.02, 0, kF, { as: { sharp: true } });
             if (s.strip !== 'none') box('strip' + tag, 'plastic', a0 + 0.003, a1 - 0.003, ...yr(dk, dk + 0.006), zt - 0.036, zt + 0.004, 0.0015, lin(s.colors.strip));
-            st.stock('goods' + tag + '.' + k + '.' + i, a0 + 0.008, a1 - 0.008, fy(dk), yP, zt, hMax, sg, s.goods);
+            st.stock('goods' + tag + '.' + k + '.' + i, a0 + 0.008, a1 - 0.008, fy(dk), yP, zt, hMax, sg, sg > 0 && s.goodsB ? s.goodsB : s.goods); // (s.goodsB: an island's back face its own goods, a grocery aisle's two sides each the aisle's category; set by the recipe, never rolled)
             const [sy0, sy1] = yr(0.03, dk - 0.03);
             shelves.push({ rect: [a0 + 0.03, sy0, a1 - 0.03, sy1], z: zt });
           }
         }
       }
-      probes.push({ name: 'height', x: pc(0), y: ys, range: s.topper === 'header' ? [1.55, 2.3] : [1.35, 2.1] });
+      probes.push({ name: 'height', x: pc(0), y: ys, range: s.topper === 'header' ? [1.55, 2.4] : [1.35, 2.2] });
       probes.push({ name: 'shelf depth', size: 'depth', value: s.depth, range: [0.35, 0.55] });
       return { clearance: { front: 0.9, back: island ? 0.9 : 0, side: 0 } };
     }

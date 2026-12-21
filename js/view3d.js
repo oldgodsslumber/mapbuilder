@@ -22463,6 +22463,17 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   // without building anything.
   V3.liveScene = () => ({ groups, shadeGroup, mats, host: V3.closeHost() });
   // What js/walk.js needs from the 3D view (walking around the map as a person).
+  // A big box walked into (js/interiors-live.js, its vestibule the airlock): the world outside hidden
+  // while you are deep inside, its draw calls saved (the sky, the flat plane and the room stay)
+  let worldHidden = false;
+  V3.setWorldHidden = (on) => {
+    on = !!on;
+    if (on === worldHidden) return;
+    worldHidden = on;
+    for (const k of ['ground', 'water', 'roads', 'rail', 'furniture', 'fences', 'buildings', 'windows', 'trees']) if (groups[k]) groups[k].visible = !on;
+    if (shadeGroup) shadeGroup.visible = !on;
+  };
+  V3.worldHidden = () => worldHidden;
   V3.walkHost = () => ({
     THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,
     // k 0 (outdoors) to 1 (inside a room)
