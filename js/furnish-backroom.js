@@ -224,17 +224,25 @@
     mobile: { w: [0.61, 1.52], d: [0.46, 0.61], h: [1.4, 1.9] },
     boltless: { w: [0.91, 1.83], d: [0.46, 0.61], h: [1.52, 2.13] },
     dunnage: { w: [0.91, 1.52], d: [0.46, 0.61], h: [0.2, 0.3] },
+    // (a big box's selective pallet rack, research/bigbox-interiors.md 4-5: a bay 2.44-3.66 m (two or
+    // three pallets), frames 1.07-1.22 m deep, to 6.1 m)
+    pallet: { w: [2.44, 3.66], d: [1.07, 1.22], h: [4.3, 6.1] },
   };
-  const FIN = { chrome: F.CHROME, green: 0x4a7a5a, black: 0x2a2c30, gray: 0x8a8e92, white: 0xe8e6e0 };
+  const FIN = { chrome: F.CHROME, green: 0x4a7a5a, black: 0x2a2c30, gray: 0x8a8e92, white: 0xe8e6e0, orange: 0xe0641e, blue: 0x2a58a8 };
+  // (a pallet rack's wrapped overstock: the cartons' kraft or print under the film)
+  const WRAP = [0xc8a878, 0xb8b4ac, 0xd0b890, 0x9aa8b8, 0xc89a6a];
   F.family({
     id: 'rack', name: 'Industrial shelving', kind: 'storage',
-    budget: (s) => ({ l0: { wire: 38000, mobile: 38000, boltless: 36000, dunnage: 12000 }[s.kind], l1: { wire: 1000, mobile: 1000, boltless: 900, dunnage: 300 }[s.kind] }),
-    slots: { kind: Object.keys(RK), finish: Object.keys(FIN), goods: ['boxes', 'cans', 'sacks', 'bottles', 'crates', 'mixed', 'produce', 'dishes', 'pantry', 'none'] },
+    budget: (s) => ({ l0: { wire: 38000, mobile: 38000, boltless: 40000, dunnage: 12000, pallet: 48000 }[s.kind], l1: { wire: 1000, mobile: 1000, boltless: 900, dunnage: 300, pallet: 1200 }[s.kind] }),
+    slots: { kind: Object.keys(RK), finish: Object.keys(FIN), goods: ['boxes', 'cans', 'sacks', 'bottles', 'crates', 'mixed', 'produce', 'dishes', 'pantry', 'none', 'lumber'] },
     dims: { w: (s) => RK[s.kind].w, d: (s) => RK[s.kind].d, h: (s) => RK[s.kind].h },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined;
       if (def('finish') && s.kind === 'boltless' && s.finish === 'chrome') out.push('boltless shelving is painted, not chrome');
       if (def('finish') && s.kind === 'dunnage' && !['gray', 'black'].includes(s.finish)) out.push('dunnage is aluminum (gray) or polymer (black)');
+      if (def('finish') && s.kind !== undefined && (s.kind === 'pallet') !== ['orange', 'blue'].includes(s.finish)) out.push('a pallet rack is orange or blue, and only a pallet rack is');
+      if (def('goods') && s.kind === 'pallet' && !['boxes', 'sacks', 'cans', 'mixed', 'crates', 'lumber'].includes(s.goods)) out.push('a pallet rack holds cases, sacks, cans, crates or lumber');
+      if (def('goods') && s.kind !== undefined && s.kind !== 'pallet' && s.goods === 'lumber') out.push('only a pallet rack holds lumber');
       if (def('goods') && s.kind === 'dunnage' && !['boxes', 'sacks', 'crates', 'produce', 'none'].includes(s.goods)) out.push('dunnage carries cases, sacks, crates or produce');
       return out;
     },
@@ -242,10 +250,12 @@
       kitchen: { kind: ['wire', 'mobile', 'dunnage'], finish: ['chrome', 'green', 'gray'], goods: ['cans', 'sacks', 'boxes', 'mixed', 'produce', 'dishes', 'pantry'] },
       stockroom: { kind: ['boltless', 'wire', 'dunnage'], finish: ['gray', 'black', 'chrome', 'green'], goods: ['boxes', 'crates', 'bottles', 'mixed'] },
       konbini: { kind: ['boltless', 'wire'], finish: ['gray', 'white'], goods: ['boxes', 'crates', 'bottles', 'mixed'] },
-      storeroom: { kind: Object.keys(RK), finish: Object.keys(FIN), goods: ['boxes', 'cans', 'sacks', 'bottles', 'crates', 'mixed', 'produce', 'dishes', 'pantry', 'none'] },
+      // (a home center's and a warehouse club's aisles, BIGBOX_PLAN.md)
+      bigbox: { kind: ['pallet'], finish: ['orange', 'blue'], goods: ['boxes', 'sacks', 'cans', 'mixed', 'crates', 'lumber'] },
+      storeroom: { kind: Object.keys(RK).filter((k) => k !== 'pallet'), finish: ['chrome', 'green', 'black', 'gray', 'white'], goods: ['boxes', 'cans', 'sacks', 'bottles', 'crates', 'mixed', 'produce', 'dishes', 'pantry', 'none'] },
     },
     palette(s, r) { return { frame: FIN[s.finish], deck: pick([0xb89a6a, 0xa88a5a, 0xc8b08a], r), stock: Math.floor(r() * 1e9) }; },
-    details(s) { return ({ wire: ['post', 'foot', 'shelf'], mobile: ['post', 'caster', 'shelf'], boltless: ['post', 'beam', 'deck'], dunnage: ['runner', 'slat'] })[s.kind]; },
+    details(s) { return ({ wire: ['post', 'foot', 'shelf'], mobile: ['post', 'caster', 'shelf'], boltless: ['post', 'beam', 'deck'], dunnage: ['runner', 'slat'], pallet: ['upright', 'brace', 'beam', 'deck', 'pallet', 'wrap'] })[s.kind]; },
     build: (s, lod, m) => buildRack(s, lod, m),
   });
 
@@ -279,6 +289,66 @@
       load(o, 'goods.0', x0 + 0.01, x1 - 0.01, yf + 0.01, yb - 0.01, H, 0.9, s.goods);
       shelves.push({ rect: [x0 + 0.03, yf + 0.03, x1 - 0.03, yb - 0.03], z: H });
       return { probes, shelves, mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 } };
+    }
+
+    if (s.kind === 'pallet') {
+      // two upright frames (76 mm uprights front and back, a foot plate each, the bracing between
+      // them), step beams front and back at each level with wire decks on them; the shoppable goods
+      // on the floor and the first level, shrink-wrapped pallets of overstock above (one block a
+      // level far off)
+      const u = 0.076, t = 0.0025, kD = lin(0x9a9ea2);
+      for (const x of [x0, x1 - u]) {
+        for (const y of [yf, yb - u]) {
+          box('upright', 'powder', x, x + u, y, y + u, 0.008, H, N(0.004, 0), kF);
+          box('upright.foot', 'iron', x - 0.01, x + u + 0.01, y - 0.01, y + u + 0.01, 0, 0.008, 0, kD, SHARP);
+        }
+        // (the bracing: horizontals and alternating diagonals between the frame's two uprights)
+        const nb = Math.max(3, Math.round(H / 1.2));
+        for (let i = 0; i <= nb; i++) {
+          const z = 0.15 + ((H - 0.3) * i) / nb, xm = x + u / 2;
+          box('brace', 'powder', xm - 0.02, xm + 0.02, yf + u, yb - u, z - 0.02, z + 0.02, 0, kF, SHARP);
+          if (hi && i < nb) { const z2 = 0.15 + ((H - 0.3) * (i + 1)) / nb; rod('brace', 'powder', i % 2 ? [xm, yf + u, z + 0.02] : [xm, yb - u, z + 0.02], i % 2 ? [xm, yb - u, z2 - 0.02] : [xm, yf + u, z2 - 0.02], 0.012, kF, { n: 6 }); }
+        }
+      }
+      // the levels: z of each beam top; the floor (level 0) under them
+      const zs = [];
+      for (let z = 1.9; z <= H - 0.9; z += 1.5) zs.push(+z.toFixed(3));
+      const ix0 = x0 + u + 0.005, ix1 = x1 - u - 0.005, bh = 0.11, bd = 0.05, pw = 1.2;
+      const np = Math.max(1, Math.floor((ix1 - ix0 - 0.05) / (pw + 0.06)));
+      // the goods: shoppable on the floor and the first level, wrapped overstock above
+      const shop = (j, z, hMax) => {
+        // (lumber: bundles of boards along the bay, two strapped stacks high; far off one block)
+        if (s.goods === 'lumber') {
+          const nb = Math.max(1, Math.floor((yb - yf - 0.08) / 0.32)), bh2 = Math.min(0.32, (hMax - 0.02) / 2);
+          if (!hi) box('goods.' + j, 'pine', ix0 + 0.02, ix1 - 0.02, yf + 0.04, yb - 0.04, z, z + 2 * bh2, 0, lin(0xd8b888), SHARP);
+          else for (let q = 0; q < nb; q++) for (let k = 0; k < 2; k++) {
+            const y0 = yf + 0.04 + ((yb - yf - 0.08) * q) / nb, y1 = y0 + (yb - yf - 0.08) / nb - 0.02, za = z + k * bh2;
+            box('goods.' + j, 'pine', ix0 + 0.02, ix1 - 0.02, y0, y1, za, za + bh2 - 0.005, 0, lin(0xd8b888), SHARP);
+            for (const sx of [ix0 + 0.4, ix1 - 0.4]) box('goods.' + j + '.strap', 'iron', sx - 0.015, sx + 0.015, y0 - 0.002, y1 + 0.002, za + bh2 - 0.008, za + bh2 - 0.004, 0, lin(0x2a2c30), SHARP);
+          }
+          shelves.push({ rect: [ix0 + 0.05, yf + 0.04, ix1 - 0.05, yb - 0.04], z });
+          return;
+        }
+        load(o, 'goods.' + j, ix0 + 0.03, ix1 - 0.03, yf + 0.02, yb - 0.02, z, hMax, goodsAt(j, false)); shelves.push({ rect: [ix0 + 0.05, yf + 0.04, ix1 - 0.05, yb - 0.04], z }); };
+      const wrapped = (j, z, hMax) => {
+        const R2 = F.rng((s.colors.stock | 0) + j * 101), lh = Math.min(hMax - 0.16, 1.1);
+        if (!hi) { box('wrap.' + j, 'plastic', ix0 + 0.03, ix1 - 0.03, yf + 0.04, yb - 0.04, z, z + 0.14 + lh * 0.95, 0, lin(pick(WRAP, R2)), SHARP); return; }
+        for (let i = 0; i < np; i++) {
+          if (i && R2() < 0.12) continue; // (a gap where a pallet was pulled; never the first)
+          const a = ix0 + 0.03 + ((ix1 - ix0 - 0.06) * i) / np, b = a + (ix1 - ix0 - 0.06) / np - 0.06, h = lh * (0.75 + 0.25 * R2());
+          box('pallet.' + j + '.' + i, 'pine', a, b, yf + 0.04, yb - 0.04, z, z + 0.14, 0, lin(0xb89868), SHARP);
+          box('wrap.' + j + '.' + i, 'plastic', a + 0.01, b - 0.01, yf + 0.05, yb - 0.05, z + 0.14, z + 0.14 + h, 0.01, lin(pick(WRAP, R2)));
+        }
+      };
+      shop(0, 0, zs[0] - bh - 0.1);
+      zs.forEach((z, j) => {
+        for (const [b0, b1, q] of [[yf, yf + bd, 'f'], [yb - bd, yb, 'b']]) box('beam.' + j + '.' + q, 'powder', ix0 - 0.005, ix1 + 0.005, b0, b1, z - bh, z, N(0.003, 0), kF);
+        box('deck.' + j, 'iron', ix0, ix1, yf + bd, yb - bd, z - 0.03, z - 0.005, 0, kD, SHARP);
+        const room = (j + 1 < zs.length ? zs[j + 1] - bh - 0.1 : H) - z;
+        if (j === 0) shop(j + 1, z - 0.005, Math.min(room, 1.2));
+        else wrapped(j + 1, z - 0.005, room);
+      });
+      return { probes, shelves, mount: 'floor', clearance: { front: 1.2, back: 0, side: 0 } };
     }
 
     if (s.kind === 'boltless') {

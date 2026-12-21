@@ -941,6 +941,12 @@ block round the run.
     crates, the top lug heaped with vegetables; a dunnage takes them too); `dishes` (a drying rack:
     dish racks of glasses or plates on edge, or stacks of plates and bowls); `pantry` (the one rack
     of a small kitchen: cases on top, then sacks, produce, cans and cases a level each).
+- **Pallet rack** (rack kind `pallet`, style `bigbox`; BIGBOX_PLAN.md, research/bigbox-interiors.md
+  4-5): a selective rack bay 2.44-3.66 x 1.07-1.22, to 6.1 m; orange or blue (and only a pallet rack
+  is); 76 mm uprights with foot plates and bracing, step beams and wire decks at 1.9 m and every
+  1.5 m above; shoppable goods on the floor and the first level (cases, sacks, cans, crates, or
+  `lumber`: strapped bundles of boards), shrink-wrapped pallets of overstock above (a gap where one
+  was pulled). L1: one block a level.
 - **Stock and handling** (id `stock`; slot `load` for pallets and cages; styles stockroom, konbini,
   kitchen):
   - `cartons`: a stack of cases in one to four cells.

@@ -792,6 +792,70 @@
       }
       return out;
     };
+    // ---- a home center's floor (research/bigbox-interiors.md 4; the department order UNSOURCED):
+    // pallet racks the signature (orange or blue, shoppable goods low, wrapped overstock above, to
+    // 6.1 m and clear of the lights), double rows running back with 3.2 m aisles; bagged goods
+    // (soil, concrete) racked along the back partition, lumber down the far wall, the appliances
+    // (the homes' refrigerators, washers and dryers) along the door's wall, a band of hardware
+    // gondolas across the front. (The fenced garden center belongs outside: not drawn yet.)
+    const homeFloor = () => {
+      frontEnd({ lanes: 4 });
+      const RT = 3.2, yC0 = 10.0, rkH = +Math.min(6.1, H - 1.3).toFixed(2), fin = R() < 0.6 ? 'orange' : 'blue';
+      const rack = (goods, w = 2.74) => L.roll('rack', 'bigbox', { kind: ['pallet'], goods: [goods], finish: [fin] }, { w, d: 1.07, h: rkH });
+      let nRk = 0;
+      const bay = (sp, x, y, a, role) => L.put(Object.assign({}, sp, { colors: Object.assign({}, sp.colors, { stock: ((sp.colors.stock | 0) + ++nRk * 7919) >>> 0 }) }), x, y, a, 0, { role });
+      const rS = rack('sacks'), rf = L.fp(rS), rW = rf.mx[0] - rf.mn[0], rD = rf.mx[1] - rf.mn[1];
+      const yB1 = +(Ds - 0.05 - rD - RT).toFixed(3);
+      if (yB1 - yC0 < 12) return { misfit: true };
+      // the back partition: bagged goods, clear of the double doors and the restrooms
+      for (const [ua, ub] of [[1.2, W / 2 - 1.6], [W / 2 + 1.6, rU0 - 1.0]]) for (let u = ua; u + rW <= ub; u += rW + 0.02) bay(rS, X(u + rW / 2), Ds - 0.05 - rf.mx[1], 0, 'pallet rack');
+      out.targets.push({ what: 'the back racks', p: [X(W / 4), yB1 + RT / 2], r: 0.4 });
+      // the far wall: lumber (the back corner left clear for the restrooms' doors)
+      const rL = rack('lumber', 3.66), lf2 = L.fp(rL), lW = lf2.mx[0] - lf2.mn[0], lD = lf2.mx[1] - lf2.mn[1];
+      for (let y = yC0 - 0.6; y + lW <= yB1; y += lW + 0.02) bay(rL, X(W - 0.05 - lf2.mx[1]), y + lW / 2, -inward, 'lumber rack');
+      out.targets.push({ what: 'the lumber', p: [X(W - 0.05 - lD - 1.0), (yC0 + yB1) / 2], r: 0.4 });
+      // the door's wall: the appliances
+      const frig = L.roll('homekitchen', null, { kind: ['fridge'] }), wa = L.roll('laundry', 'home', { kind: ['front'] }), dr = L.roll('laundry', null, { kind: ['dryer'], coin: ['no'], shelf: ['no'] });
+      const fD = Math.max(...[frig, wa, dr].map((q) => L.fp(q).mx[1] - L.fp(q).mn[1]));
+      for (let y = yC0 - 0.6, i = 0, seq = [frig, frig, wa, dr]; ; i++) {
+        const sp = seq[i % seq.length], f = L.fp(sp), w = f.mx[0] - f.mn[0];
+        if (y + w > yB1 + RT - 0.6) break;
+        L.put(Object.assign({}, sp, { seed: (sp.seed | 0) + i * 5 }), X(0.05 + f.mx[1]), y + w / 2, inward, 0, { role: 'appliance' });
+        y += w + 0.08;
+      }
+      out.targets.push({ what: 'the appliances', p: [X(0.05 + fD + 0.9), (yC0 + yB1) / 2], r: 0.4 });
+      // the middle: hardware gondolas across the front, then the rack rows
+      const cu0 = 0.05 + fD + RT, cu1 = W - 0.05 - lD - RT;
+      const gi0 = L.roll('shelving', null, { kind: ['island'], module: ['120'], frame: ['gray', 'white'], back: ['pegboard'], strip: ['white'], topper: ['none'], goods: ['hardware'] }, { bays: 4.5, height: 2.1 }), gf = L.fp(gi0), gD = gf.mx[1] - gf.mn[1], gL = gf.mx[0] - gf.mn[0];
+      const ec0 = L.roll('shelving', null, { kind: ['endcap'], module: ['120'], frame: ['gray', 'white'], back: ['pegboard'], strip: ['white'], goods: ['hardware'] }, { height: 2.1 }), ef = L.fp(ec0), eD = ef.mx[1] - ef.mn[1];
+      const hy0 = yC0 + eD + 0.1, nP = 1, hy1 = hy0 + nP * (gL + 0.01);
+      let nA = 0;
+      for (let u = cu0; u + gD <= cu1; u += gD + 1.98) {
+        const g = Object.assign({}, gi0, { goods: nA % 3 === 2 ? 'electronics' : 'hardware', goodsB: 'hardware' });
+        for (let k = 0; k < nP; k++) L.put(g, X(u + gD / 2), hy0 + k * (gL + 0.01) + gL / 2, inward, 0, { role: 'gondola', aisle: nA });
+        L.put(ec0, X(u + gD / 2), hy0 - eD / 2 - 0.01, Math.PI, 0, { role: 'end cap' });
+        L.put(ec0, X(u + gD / 2), hy1 + eD / 2 + 0.01, 0, 0, { role: 'end cap' });
+        if (nA++ === 0) out.targets.push({ what: 'the hardware', p: [X(u + gD + 0.99), (hy0 + hy1) / 2], r: 0.4 });
+      }
+      // (the rack rows: back to back, a 0.15 m flue, running back from the cross aisle to the back
+      // aisle; each row its own goods)
+      const ry0 = hy1 + eD + 0.1 + RT, nB = Math.floor((yB1 - ry0) / (rW + 0.02));
+      if (nB >= 1) {
+        const GOODS = ['boxes', 'mixed', 'cans', 'crates', 'boxes', 'sacks'], dbl = 2 * rD + 0.15;
+        const specs = {};
+        for (let u = cu0, ri = 0; u + dbl <= cu1; u += dbl + RT, ri++) {
+          const gd = GOODS[ri % GOODS.length], sp = specs[gd] || (specs[gd] = rack(gd));
+          for (let k = 0; k < nB; k++) {
+            const y = ry0 + k * (rW + 0.02) + rW / 2;
+            bay(sp, X(u + rD / 2), y, -inward, 'pallet rack');
+            bay(sp, X(u + rD + 0.15 + rD / 2), y, inward, 'pallet rack');
+          }
+          if (ri === 0) out.targets.push({ what: 'a rack aisle', p: [X(u + dbl + RT / 2), (ry0 + yB1) / 2], r: 0.4 });
+        }
+      }
+      return out;
+    };
+    if (room.venue === 'homecenter') return homeFloor();
     if (room.venue === 'discount') return discountFloor();
     if (room.venue === 'electronics') return electronicsFloor();
     // ---- the sales floor -------------------------------------------------------------------------

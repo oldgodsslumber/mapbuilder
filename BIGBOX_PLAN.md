@@ -1,6 +1,6 @@
 # Big-box interiors
 
-Status: the supermarket, discount and electronics stores built 2026-12-21; home improvement and the warehouse club wait. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
+Status: supermarket, discount, electronics and home center built 2026-12-21; the warehouse club next. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
 
 ## The user's direction (2026-12-21)
 
@@ -102,6 +102,12 @@ Target small, DOE's stand-alone retail reference building at 2,319 m2).
   facing them, washers and dryers on its racetrack face), laptop and phone demo tables by the front
   (apparel `table` demo `laptops`), an island of locked video game cases (display goods `games`),
   accessory gondolas (goods `electronics`), staffed registers only.
+- **Home center built (2026-12-21)**, the fourth kind (odds 14 suburban, 30 farm, 26 lodge, 2
+  urban). Pallet racks (new rack kind `pallet`) the signature: double rows running back with 3.2 m
+  aisles, bagged goods along the back partition, lumber down the far wall (stopping short of the
+  back corner, the restrooms' doors); the appliances along the door's wall; a band of hardware
+  gondolas (shelf goods `hardware`) across the front. The fenced garden center (outside the box,
+  research 4) is not drawn yet: it needs the lot (inside = outside).
 - **The look:** the deck and joists painted white, cool-white strips, a department color round
   the walls to 4.2 m.
 - **The airlock (js/interiors-live.js, js/view3d.js V3.setWorldHidden):** a big box's room is

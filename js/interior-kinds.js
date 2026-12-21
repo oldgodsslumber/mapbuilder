@@ -168,6 +168,7 @@
     supermarket: { label: 'Supermarket' },
     discount: { label: 'Discount store' },
     electronics: { label: 'Electronics store' },
+    homecenter: { label: 'Home center' },
   };
   // (js/interiors.js RECIPES.shop)
   I.VENUES.shop = {
@@ -232,12 +233,12 @@
   };
   // the odds of each kind by the room's regional look (I.lookOfRoom; weights, 0 = never there).
   // A room with no look takes its country's everyday one (us: suburban, jp: jp-urban).
-  const VENUE_COLS = { bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'], shop: ['variety', 'general', 'pharmacy', 'boutique', 'outfitter', 'gifts'], salon: ['hair', 'barber'], office: ['open'], gaming: ['pachinko'], hall: ['lobby'], civic: ['chapel'], bigbox: ['supermarket', 'discount', 'electronics'] };
+  const VENUE_COLS = { bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'], shop: ['variety', 'general', 'pharmacy', 'boutique', 'outfitter', 'gifts'], salon: ['hair', 'barber'], office: ['open'], gaming: ['pachinko'], hall: ['lobby'], civic: ['chapel'], bigbox: ['supermarket', 'discount', 'electronics', 'homecenter'] };
   const VENUE_ODDS = {
     //                   hair barber
     office: { suburban: [1], 'jp-urban': [1] },
-    //              supermarket discount electronics
-    bigbox: { suburban: [56, 30, 14], urban: [60, 22, 18], southwest: [54, 34, 12], gulf: [56, 34, 10], 'jp-urban': [1, 0, 0] },
+    //              supermarket discount electronics homecenter
+    bigbox: { suburban: [48, 26, 12, 14], urban: [58, 22, 18, 2], southwest: [46, 30, 10, 14], gulf: [48, 30, 8, 14], farm: [40, 26, 4, 30], lodge: [44, 24, 6, 26], 'jp-urban': [1, 0, 0, 0] },
     gaming: { suburban: [1], 'jp-urban': [1] },
     hall: { suburban: [1], 'jp-urban': [1] },
     civic: { suburban: [1], 'jp-urban': [1] },
