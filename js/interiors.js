@@ -26,8 +26,11 @@
     if (hit) { fpCache.delete(key); fpCache.set(key, hit); return hit; }
     const { meta } = F.build(spec, 1);
     const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
-    for (const c of meta.collide) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c.min[k]); mx[k] = Math.max(mx[k], c.max[k]); }
-    const out = { mn, mx, boxes: meta.collide, seats: meta.seats || [], surfaces: meta.surfaces || [], clearance: meta.clearance || {}, mount: meta.mount, through: !!meta.through, inWall: meta.inWall || 0, window: meta.window || null, lights: meta.lights || null, flat: !!meta.floor, hollow: !!meta.hollow, opening: meta.opening || null, clerk: meta.clerk || null, box: meta.box || null };
+    // (what reaches the room's floor: a stair's flight running on under the floor into the cellar is
+    // not on the ground floor's plan)
+    const up = meta.below != null ? meta.collide.filter((c) => c.max[2] > -0.2) : meta.collide;
+    for (const c of up.length ? up : meta.collide) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c.min[k]); mx[k] = Math.max(mx[k], c.max[k]); }
+    const out = { below: meta.below || 0, sunk: meta.sunk || 0, mn, mx, boxes: meta.collide, seats: meta.seats || [], surfaces: meta.surfaces || [], clearance: meta.clearance || {}, mount: meta.mount, through: !!meta.through, inWall: meta.inWall || 0, window: meta.window || null, lights: meta.lights || null, flat: !!meta.floor, hollow: !!meta.hollow, opening: meta.opening || null, clerk: meta.clerk || null, box: meta.box || null };
     if (fpCache.size >= 4000) fpCache.delete(fpCache.keys().next().value);
     fpCache.set(key, out);
     return out;
@@ -5476,7 +5479,8 @@
     const zo = zone(offRect, inner, backDoor, { sideMin: { [left ? 'w' : 'e']: ys - y0 + 0.4 } }), way = wayDown(L, r, offRect, zo, 'office');
     const m = BACK.office(L, way ? way.Z : offRect, zo);
     if (way) settleWay(L, way, (m.targets = m.targets || []));
-    else if (r.freestanding) utilityCorner(L, offRect, [{ x: inner.x, w: inner.w, y: offRect[1] }, { x: backDoor.x, w: backDoor.w, y: D }], (m.targets = m.targets || []), m.walls || []);
+    // (the office's side open to the staff's strip, and the way through it, kept clear)
+    else if (r.freestanding) { const op = offRect[1] + ys - y0 + 0.4; utilityCorner(L, offRect, [{ x: inner.x, w: inner.w, y: offRect[1] }, { x: backDoor.x, w: backDoor.w, y: D }], (m.targets = m.targets || []), m.walls || [], [left ? [offRect[0], offRect[1], offRect[0] + 0.9, op] : [offRect[2] - 0.9, offRect[1], offRect[2], op]]); }
     L.zone = 3;
     const vv = BACK.vault(L, vRect, zone(vRect, vDoor, null));
     let rr = null;
@@ -5509,15 +5513,19 @@
   // keep (rects kept clear: the piece, the floor before its entry), target} or null.
   const WAY_REST = { kitchen: 4.2, backroom: 3.0, cellar: 2.0, pressing: 2.6, office: 2.6, stock: 2.6 };
   const wayDown = (L, r, Z, c, kind) => {
-    if (!r.freestanding || isJP(r)) return null;
+    // (a building on a slab, no basement under it: modern fast food, a convenience store, a strip,
+    // I.fromBuilding's room.slab)
+    if (!r.freestanding || isJP(r) || r.slab) return null;
     const len = Z[2] - Z[0], dep = Z[3] - Z[1], R = F.rng((r.seed | 0) + 41), bar = r.recipe === 'bar';
     const rest = WAY_REST[kind] || 2.4;
     // (a compact flight: a going of 0.26-0.27 m, 0.92-1.0 m wide, to a basement 3 m down, so the
     // fewest treads show)
     const stair = (enc) => () => L.roll('stair', bar ? 'pub' : 'basement', { kind: ['down'], enclosure: [enc] }, { going: 0.26 + 0.01 * R(), fh: 3.0, w: 0.92 + 0.08 * R() });
-    const hatch = () => L.roll('stair', bar ? 'pub' : 'shop', { kind: ['hatch'], state: [R() < 0.55 ? 'open' : 'closed'] });
+    // (open, its rail up: the way down to the cellar under it, cellarOf; R() still drawn, the rolls after it the same;
+    // the last try anywhere the flight, its run under the floor and its landing, does not fit)
+    const hatch = () => L.roll('stair', bar ? 'pub' : 'shop', { kind: ['hatch'], state: [R() < 2 ? 'open' : 'closed'] });
     const flights = (R() < 0.4 ? ['walls', 'rail'] : ['rail', 'walls']).map(stair);
-    const tries = bar ? (R() < 0.3 ? [...flights, hatch] : [hatch, ...flights]) : r.recipe === 'diner' || kind === 'kitchen' ? [...flights, hatch] : flights;
+    const tries = bar ? (R() < 0.3 ? [...flights, hatch] : [hatch, ...flights]) : [...flights, hatch];
     // (a kitchen's walk-in first: the corner the services plan has it in kept, its condensing unit
     // outside)
     const wkP = kind === 'kitchen' && L.room && L.room.services && L.room.services.walkin;
@@ -5531,14 +5539,16 @@
     // (the side away from the room's door first)
     const doorLow = c.innerX - Z[0] < len / 2;
     for (const mk of tries) {
-      const spec = mk(), fp = L.fp(spec), hatchK = spec.kind === 'hatch', clear = hatchK && spec.state === 'closed' ? 0 : 0.9;
+      // (ex: the flight's run on under the floor past the opening, and the landing at its foot, in the
+      // cellar: kept inside the room)
+      const spec = mk(), fp = L.fp(spec), hatchK = spec.kind === 'hatch', clear = hatchK && spec.state === 'closed' ? 0 : 0.9, bel = fp.below || 0;
       let put = null;
       // along the back wall (stairs in a wide room): a = -PI/2 has its entry toward -x, its deep end
       // at the east wall
       if (!hatchK) for (const a of doorLow ? [-Math.PI / 2, Math.PI / 2] : [Math.PI / 2, -Math.PI / 2]) {
         const q = at0(fp, a), pl = q[2] - q[0], pw = q[3] - q[1];
-        if (len < pl + clear + rest || dep < pw + 2.3) break;
-        const east = a < 0, s0 = east ? len - 0.02 - pl : 0.02, span = east ? [s0 - clear - 0.05, len] : [0, s0 + pl + clear + 0.05];
+        if (len < pl + bel + clear + rest || dep < pw + 2.3) break;
+        const east = a < 0, s0 = east ? len - 0.02 - bel - pl : 0.02 + bel, span = east ? [s0 - clear - 0.05, len] : [0, s0 + pl + clear + 0.05];
         if (!free(span[0], span[1])) continue;
         const y0 = Z[3] - 0.02 - pw, ex = east ? Z[0] + s0 : Z[0] + s0 + pl;
         put = { a, x: Z[0] + s0 - q[0], y: Z[3] - 0.02 - q[3], span, clearR: east ? [ex - clear, y0, ex, Z[3]] : [ex, y0, ex + clear, Z[3]], entry: [east ? ex - 0.45 : ex + 0.45, (y0 + Z[3]) / 2] };
@@ -5547,17 +5557,34 @@
       // in a back corner, down a side wall: a = 0, the entry (a hatch's ladder end) toward the
       // partition, the floor before it clear to the partition
       if (!put) {
-        const q = at0(fp, 0), pw = q[2] - q[0], pl = q[3] - q[1], band = pw + (len - pw - 0.25 >= rest + 0.5 ? 0.25 : 0.1);
-        if (dep < pl + 0.02 + Math.max(0.9, clear) || len - band < rest) continue;
+        const q = at0(fp, 0), pw = q[2] - q[0], pl = q[3] - q[1], cl = Math.max(0.9, clear);
+        // (or turned round, a = PI: the entry at the back wall, 0.9 m off it, the flight running
+        // on under the floor toward the front, when the room is too shallow for its run and landing
+        // the other way; a way of 0.75 m beside it to that entry; the opening may end at the partition,
+        // the run going on under it and the front room to the landing)
+        const flip = dep < pl + bel + 0.02 + cl, band = pw + (flip ? 0.75 : len - pw - 0.25 >= rest + 0.5 ? 0.25 : 0.1);
+        if ((flip ? dep < pl + 0.02 + cl + 0.05 || Z[3] - 0.02 - cl - pl - bel < 0.05 : false) || len - band < rest) continue;
+        // (tight, its guard 0.9 m or less off the partition: only on a side kept clear of the room's
+        // door, its swing and its way, and never the side left open to the room beside, c.sideMin)
+        const tight = flip && dep < pl + 0.02 + cl + 0.9;
         for (const west of doorLow ? [false, true] : [true, false]) {
           if (!free(west ? 0 : len - band, west ? band : len)) continue;
-          const x0 = west ? Z[0] + 0.02 : Z[2] - 0.02 - pw, ye = Z[3] - 0.02 - pl;
-          put = { a: 0, x: x0 - q[0], y: Z[3] - 0.02 - q[3], clearR: [x0, Z[1], x0 + pw, ye], entry: [x0 + pw / 2, Math.max(Z[1] + 0.45, ye - 0.45)], side: west ? 'w' : 'e', band };
+          const x0 = west ? Z[0] + 0.02 : Z[2] - 0.02 - pw;
+          if (tight && ((c.sideMin && c.sideMin[west ? 'w' : 'e']) || Math.abs(c.innerX - (x0 + pw / 2)) < pw / 2 + 1.5)) continue;
+          if (flip) {
+            const qf = at0(fp, Math.PI), yt = Z[3] - 0.02 - cl;
+            put = { a: Math.PI, x: x0 - qf[0], y: yt - qf[3], clearR: [x0, yt, x0 + pw, Z[3]], entry: [x0 + pw / 2, (yt + Z[3]) / 2], side: west ? 'w' : 'e', band };
+          } else {
+            const ye = Z[3] - 0.02 - bel - pl;
+            put = { a: 0, x: x0 - q[0], y: Z[3] - 0.02 - bel - q[3], clearR: [x0, Z[1], x0 + pw, ye], entry: [x0 + pw / 2, Math.max(Z[1] + 0.45, ye - 0.45)], side: west ? 'w' : 'e', band };
+          }
           break;
         }
       }
       if (!put) continue;
       const p = L.put(spec, put.x, put.y, put.a, 0, { role: hatchK ? 'cellar hatch' : 'basement stairs' });
+      // (the cellar goes under this back room: I.plan's cellarOf)
+      L.cellarZ = Z.slice();
       let Zf = Z;
       if (put.span) { c.avoidS.push(put.span.map((v) => +v.toFixed(3))); const q = at0(fp, put.a); c.backDeep = { [put.a < 0 ? 'e' : 'w']: q[3] - q[1] + 0.02 + 0.25 }; }
       else {
@@ -5791,7 +5818,7 @@
     // the back hall's floor, shut, flush and walked over (INTERIORS_GUIDE.md 1.4), 0.2 m in from the
     // hall and at least 1.2 m short of the back door)
     let hallHatch = false;
-    if (!way && r.freestanding && !isJP(r) && mainKind === 'kitchen') {
+    if (!way && r.freestanding && !isJP(r) && !r.slab && mainKind === 'kitchen') {
       const lr = [leg[0], y0 + hw, leg[1], D], spec = L.roll('stair', 'shop', { kind: ['hatch'], state: ['closed'] }, { w: 0.9, l: 1.2 }), fp = L.fp(spec);
       if (fp.mx[0] - fp.mn[0] <= lr[2] - lr[0] - 0.04 && fp.mx[1] - fp.mn[1] <= lr[3] - lr[1] - 1.4) {
         L.zone = rooms.length;
@@ -6976,6 +7003,81 @@
     L.zone = 0;
     return got;
   };
+  // ---- the cellar ------------------------------------------------------------------------------
+  // Under the back room the way down is in (wayDown: L.cellarZ), widened to take the whole flight
+  // (or a hatch's ladder) and the landing at its foot: a concrete floor at z = -fh (the stair's own
+  // floor-to-floor), foundation walls, the floor's underside overhead cut round the opening. Along
+  // its walls the room's storage, out of the way of the flight and its landing (0.9 m clear): a
+  // bar's kegs and its CO2 by the stairs, the rest boltless shelving of the trade's stock; a batten
+  // overhead. INTERIORS_GUIDE.md 1.4. Its pieces are plan.cellar.pieces, not the ground floor's.
+  const cellarOf = (L, plan, r) => {
+    const way = plan.pieces.find((p) => (p.role === 'basement stairs' || p.role === 'cellar hatch') && p.hole);
+    if (!way || !L.cellarZ) return null;
+    const { W, D } = plan.room, fp = footprint(way.spec), fh = fp.sunk || way.spec.fh || 2.6;
+    // (the flight's whole run below, from its own boxes; the landing past its foot)
+    const run = fp.boxes.filter((b) => b.min[2] < -0.3).map((b) => rectOf(b.min, b.max, way.x, way.y, way.a));
+    if (!run.length) return null;
+    const yEnd = Math.max(...fp.boxes.map((b) => b.max[1])), xs = [Math.min(...fp.boxes.map((b) => b.min[0])), Math.max(...fp.boxes.map((b) => b.max[0]))];
+    const land = rectOf([xs[0], yEnd, 0], [xs[1], yEnd + 0.9, 0], way.x, way.y, way.a);
+    const hull = [...run, land, L.cellarZ];
+    const E = 0.02, rc = [Math.max(E, Math.min(...hull.map((q) => q[0]))), Math.max(E, Math.min(...hull.map((q) => q[1]))), Math.min(W - E, Math.max(...hull.map((q) => q[2]))), Math.min(D - E, Math.max(...hull.map((q) => q[3])))].map((v) => +v.toFixed(3));
+    const z = -fh, zone = way.zone || 0, R = F.rng((r.seed | 0) + 59), n0 = L.pieces.length, zl = L.zone;
+    L.zone = zone;
+    // (kept clear: the flight and its landing, 0.1 m round them)
+    const keep = [...run, land].map((q) => [q[0] - 0.1, q[1] - 0.1, q[2] + 0.1, q[3] + 0.1]);
+    const hit = (q, list) => list.some((k) => Math.min(q[2], k[2]) - Math.max(q[0], k[0]) > 0.01 && Math.min(q[3], k[3]) - Math.max(q[1], k[1]) > 0.01);
+    const placed = [];
+    const hr = Math.min(2.13, fh - 0.25 - 0.12);
+    const bar = r.recipe === 'bar' || r.recipe === 'izakaya', food = ['restaurant', 'diner', 'cafe', 'bar'].includes(r.recipe);
+    const goods = bar ? ['bottles', 'crates', 'boxes'] : food ? ['cans', 'sacks', 'pantry', 'boxes'] : ['boxes', 'mixed', 'crates'];
+    // (each wall: from its start, the widest that fits clear of the way and of each other, its front
+    // 0.8 m clear; a = the turn that puts its back to that wall)
+    const walls = [['back', 0], ['front', Math.PI], ['left', Math.PI / 2], ['right', -Math.PI / 2]];
+    const kegs = bar ? L.roll('cellar', r.region === 'jp' ? 'izakaya' : null, { kind: ['kegs'], layout: ['stack'] }, { w: 1.2 }) : null;
+    let kegsDone = !kegs;
+    for (const [wall, a] of walls) {
+      const along = wall === 'back' || wall === 'front', lo = along ? rc[0] : rc[1], hi = along ? rc[2] : rc[3];
+      for (let u = lo + 0.05; u < hi - 0.5; ) {
+        let done = false;
+        for (const w of [1.22, 0.92, 0.76]) {
+          if (u + w > hi - 0.05) continue;
+          const spec = !kegsDone ? kegs : L.roll('rack', null, { kind: ['boltless'], goods: [goods[Math.floor(R() * goods.length)]], finish: ['gray', 'black', 'green'] }, { w, d: 0.46, h: hr }), f = L.fp(spec);
+          const fw = f.mx[0] - f.mn[0], fd = f.mx[1] - f.mn[1];
+          if (fw > w + 0.3 || u + fw > hi - 0.05) continue;
+          const c = u + fw / 2;
+          const x = wall === 'back' || wall === 'front' ? c : wall === 'left' ? rc[0] + 0.03 + fd / 2 : rc[2] - 0.03 - fd / 2;
+          const y = wall === 'back' ? rc[3] - 0.03 - fd / 2 : wall === 'front' ? rc[1] + 0.03 + fd / 2 : c;
+          // (its centre at (x, y): the piece's origin set off by its own centre, turned)
+          const dx = (f.mn[0] + f.mx[0]) / 2, dy = (f.mn[1] + f.mx[1]) / 2, px = x - (Math.cos(a) * dx - Math.sin(a) * dy), py = y - (Math.sin(a) * dx + Math.cos(a) * dy);
+          const q = rectOf(f.mn, f.mx, px, py, a);
+          // (its front strip: 0.8 m before it, kept clear of the way and of the others' boxes)
+          const fr = wall === 'back' ? [q[0], q[1] - 0.8, q[2], q[1]] : wall === 'front' ? [q[0], q[3], q[2], q[3] + 0.8] : wall === 'left' ? [q[2], q[1], q[2] + 0.8, q[3]] : [q[0] - 0.8, q[1], q[0], q[3]];
+          if (q[0] < rc[0] - 0.01 || q[2] > rc[2] + 0.01 || q[1] < rc[1] - 0.01 || q[3] > rc[3] + 0.01) continue;
+          if (hit(q, keep) || hit(q, placed.map((t) => t.q)) || hit(fr, placed.map((t) => t.q)) || hit(fr, keep.slice(0, run.length)) || hit(q, placed.map((t) => t.fr))) continue;
+          const p = L.put(spec, px, py, a, z, { role: !kegsDone ? 'cellar kegs' : 'cellar shelving' });
+          placed.push({ q, fr });
+          if (!kegsDone) { kegsDone = true; const co = L.roll('cellar', null, { kind: ['co2'] }), cf = L.fp(co), cw = cf.mx[0] - cf.mn[0]; if (u + fw + 0.1 + cw < hi - 0.05) { const c2 = u + fw + 0.1 + cw / 2, cd = cf.mx[1] - cf.mn[1]; const x2 = along ? c2 : wall === 'left' ? rc[0] + 0.03 + cd / 2 : rc[2] - 0.03 - cd / 2, y2 = along ? (wall === 'back' ? rc[3] - 0.03 - cd / 2 : rc[1] + 0.03 + cd / 2) : c2, q2 = rectOf(cf.mn, cf.mx, x2, y2, a); if (!hit(q2, keep) && !hit(q2, placed.map((t) => t.q))) { L.put(co, x2, y2, a, z, { role: 'cellar CO2' }); placed.push({ q: q2, fr: q2 }); u += 0.1 + cw; } } }
+          void p;
+          u += fw + 0.05; done = true; break;
+        }
+        if (!done) u += 0.2;
+      }
+    }
+    // a batten overhead in the middle of the cellar, clear of the opening
+    const lt = L.roll('light', null, F.lightFix('batten', 'utility')), lf = L.fp(lt), lh = lf.mx[2] - lf.mn[2];
+    const lc = [(rc[0] + rc[2]) / 2, (rc[1] + rc[3]) / 2];
+    L.put(lt, lc[0], lc[1], rc[2] - rc[0] >= rc[3] - rc[1] ? 0 : Math.PI / 2, -0.25 - lh - lf.mn[2], { role: 'cellar light' });
+    // and one over the landing at the way's foot, the flight lit from below (switched at the top),
+    // when the batten is over 1.8 m off
+    const lm = [(land[0] + land[2]) / 2, (land[1] + land[3]) / 2];
+    if (Math.hypot(lm[0] - lc[0], lm[1] - lc[1]) > 1.8) {
+      const l2 = L.roll('light', null, F.lightFix('batten', 'utility')), f2 = L.fp(l2);
+      L.put(l2, lm[0], lm[1], land[2] - land[0] >= land[3] - land[1] ? 0 : Math.PI / 2, -0.25 - (f2.mx[2] - f2.mn[2]) - f2.mn[2], { role: 'cellar light' });
+    }
+    const pieces = L.pieces.splice(n0);
+    L.zone = zl;
+    return { rect: rc, z: +z.toFixed(3), zone, pieces };
+  };
   I.plan = (room) => {
     const R = F.rng((room.seed | 0) + 7);
     const fr = FRONTS[room.recipe] || FRONTS.shop, rr = F.rng((room.seed | 0) + 3);
@@ -6988,6 +7090,8 @@
     // (the venue's kind, I.venueOf: named by the room or rolled once from its seed; barStyle its old
     // name, kept the same)
     if (I.VENUES[r.recipe]) { r.venue = I.venueOf(r); if (r.recipe === 'bar') r.barStyle = r.venue; }
+    // (fast food stands on a slab: no basement, I.fromBuilding's room.slab)
+    if (r.recipe === 'restaurant' && r.venue === 'fastfood') r.slab = true;
     if (r.recipe === 'bar' && r.food === undefined) {
       r.food = K.barFood(r);
     }
@@ -7109,6 +7213,9 @@
     out.services = services(L, out);
     // (the room's pieces named, and the hand edits made over them: I.editRoom)
     I.editRoom(L, out, room.edits);
+    // (the cellar under the back room the way down is in)
+    const cel = cellarOf(L, out, r);
+    if (cel) out.cellar = cel;
     return out;
   };
 
@@ -7181,7 +7288,7 @@
   I.planLights = (plan, opt = {}) => {
     const raw = [];
     const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
-    for (const p of plan.pieces) {
+    for (const p of [...plan.pieces, ...((plan.cellar && plan.cellar.pieces) || [])]) {
       if (p.family === 'ceiling') { raw.push({ at: [p.x, p.z0 - 0.05, -p.y], warm: true, color: 0xffe6c0, power: 4, range: 6, zone: p.zone || 0, spot: { dir: [0, -1, 0], angle: 1.35, spill: 0.05, pen: 0.5 } }); continue; }
       const fl = p.family === 'light' && footprint(p.spec).lights;
       if (!fl) continue;
@@ -7453,6 +7560,16 @@
       }
     }
     rms.forEach((rm, i) => { if (i && rm.kind !== 'chase' && !lit(i)) panelsIn(i, ...rm.rect); }); // (a chase: closed, dark)
+    // the cellar (plan.cellar, cellarOf): its floor at z, its walls, the underside of the floor over
+    // it cut round the way down
+    const cl = plan.cellar;
+    if (cl) {
+      const [x0, y0, x1, y1] = cl.rect, z = cl.z, zc = -0.25;
+      quadH(parts, 'floor:floor.sealed-concrete.0', x0, y0, x1, y1, z + 0.001);
+      for (const f of minus([cl.rect], holes0)) quadH(parts, 'cellarceil', f[0], f[1], f[2], f[3], zc, true);
+      quadV(parts, 'cellarwall', x1, y0, x0, y0, z, zc); quadV(parts, 'cellarwall', x0, y1, x1, y1, z, zc);
+      quadV(parts, 'cellarwall', x0, y0, x0, y1, z, zc); quadV(parts, 'cellarwall', x1, y1, x1, y0, z, zc);
+    }
     return { parts, doors, lights };
   };
   // I.roomLights(plan, shellLights): the room's lamps for the shader (js/furnish.js F.setRoomLights):
@@ -7506,6 +7623,8 @@
     panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, tile: { color: 0xe4e8e6, rough: 0.3 },
     backwall: { color: 0xe8e5dc, rough: 0.85, double: true },
     accent: { rough: 0.85, double: true },
+    // (a cellar's: poured or block foundation walls, the floor's underside over it)
+    cellarwall: { color: 0x9c978d, rough: 0.92, double: true }, cellarceil: { color: 0x7d7a74, rough: 0.95, double: true },
   };
 
   // ---- the room in three.js --------------------------------------------------------------------
@@ -7584,7 +7703,7 @@
     const zones = (grp.userData.zones = {});
     grp.userData.doors.forEach((rec) => { const zi = I.doorZone(plan, rec.door); if (zi) rec.zone = zi; });
     const made = new Map(), at = new Map();
-    for (const p of plan.pieces) {
+    for (const p of [...plan.pieces, ...((plan.cellar && plan.cellar.pieces) || [])]) {
       const key = JSON.stringify(p.spec);
       if (!made.has(key)) { made.set(key, F.three(THREE, p.spec, lod, o.renderer, o.built ? o.built.get(key) : null)); yield p.spec.family; }
       // (the copies of a spec in one room drawn together: an InstancedMesh, one draw a material)
@@ -7675,8 +7794,15 @@
       // (the ends, a wall's ends being where a walker could slip round it)
       quadV(P2(lo, 0), P2(lo, 1), z0, H); quadV(P2(hi, 0), P2(hi, 1), z0, H);
     });
+    // (the cellar: its floor walked on, its walls)
+    const cl = plan.cellar;
+    if (cl) {
+      const [x0, y0, x1, y1] = cl.rect, z = cl.z;
+      tri([x0, y0, z], [x1, y0, z], [x1, y1, z]); tri([x0, y0, z], [x1, y1, z], [x0, y1, z]);
+      quadV([x0, y0], [x1, y0], z, -0.25); quadV([x1, y0], [x1, y1], z, -0.25); quadV([x1, y1], [x0, y1], z, -0.25); quadV([x0, y1], [x0, y0], z, -0.25);
+    }
     // (a mat or a rug is walked over, a noren pushed through: no solid)
-    for (const p of plan.pieces) {
+    for (const p of [...plan.pieces, ...((cl && cl.pieces) || [])]) {
       if (p.on || p.flat || p.role === 'noren' || p.z0 > 1.7) continue;
       for (const bx of footprint(p.spec).boxes) {
         const c = [[bx.min[0], bx.min[1]], [bx.max[0], bx.min[1]], [bx.max[0], bx.max[1]], [bx.min[0], bx.max[1]]].map((q) => toRoom(q, p.x, p.y, p.a));
@@ -7703,6 +7829,14 @@
   // is a row of shops (resolved.shops: a unit of a strip shares the services) or when another
   // building's footprint comes within 0.3 m of its own (a party wall: a row, a street wall, a pair).
   // others: the map's buildings (MB.doc's, when not given).
+  // a building on a slab, no basement under it (INTERIORS_GUIDE.md 1.4): the roadside pads (fast
+  // food, donuts, a convenience store, a bank or pharmacy pad: MB.defaults.padBefore), the strips,
+  // plazas, big boxes and stands, and a fast-food restaurant wherever it stands
+  const SLAB_CHARS = ['fastfood', 'donut', 'convenience', 'gas', 'strip', 'plaza', 'bigbox', 'mall', 'shack', 'carlot', 'pharmacy'];
+  const slabOf = (b, venue) => {
+    const B = MB.buildings, ty = (B && B.type && B.type(b.buildingType)) || {}, pads = (MB.defaults && MB.defaults.padBefore) || {};
+    return !!(pads[b.buildingType] || SLAB_CHARS.includes(ty.character) || venue === 'fastfood' || /fast-?food|drive/.test(b.buildingType || ''));
+  };
   I.freestanding = (b, others) => {
     const r = b && b.resolved, fp = r && r.footprint;
     if (!fp || fp.length < 3) return false;
@@ -7845,7 +7979,7 @@
     const eds = ((b.interior && b.interior.edits) || []).filter((e) => (e.unit == null ? null : e.unit) === (shop ? shop.k : null));
     const venue = shop ? shop.venue || K.namedVenue(b, Object.assign({}, r, { trade: shop.trade }), recipe, useU) : (roll && roll.venue) || K.namedVenue(b, r, recipe, use);
     const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : {}), seed: K.roomSeed(shop ? b.id + '#' + shop.k : b.id), W, D, H,
-      freestanding: whole && I.freestanding(b), ...(backAt != null ? { backAt } : {}), ...(eds.length ? { edits: eds } : {}),
+      freestanding: whole && I.freestanding(b), ...(slabOf(b, venue) ? { slab: true } : {}), ...(backAt != null ? { backAt } : {}), ...(eds.length ? { edits: eds } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null,
       // (the storefront's frames in the facade's own door frame color, linear rgb: inside = outside)

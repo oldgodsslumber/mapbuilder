@@ -114,6 +114,20 @@ Two kinds of rule appear below:
 - A unit in a row or strip shares services. It still keeps a janitor closet (code: one service sink
   per venue, except a shop or office of 15 or fewer).
 
+**As built (the cellar):**
+- A freestanding US building's back room tries stairs down (a basement flight, walled or railed),
+  then an open floor hatch with a ship's ladder (a bar the hatch first). The way down leads into a
+  **real, walkable cellar** under the back of the building (interiors.js cellarOf): a sealed concrete
+  floor at the flight's foot, painted block walls, a low ceiling, a batten light, and wall runs of
+  racks by trade (a bar's kegs first, then bottles and crates; a kitchen's cans, sacks and boxes;
+  everyone else's boxes and crates), kept off the run, the landing at its foot and a 0.8 m front
+  strip.
+- **No way down:** Japan, any unit in a row, and buildings on a slab (room.slab): modern fast food,
+  donut and drive-through pads, convenience stores, gas stations, strips, plazas, big boxes, malls,
+  car lots, pharmacies. Those get the utility corner instead.
+- In the live city the cellar's rect cuts the building and the ground over it (V3.setCuts,
+  V3.setPits) and the walker's ground follows the stairs and the cellar floor (walk.setRoom pits).
+
 **Janitor closet:** about 1.2 × 1.5 m. It holds a 0.6 × 0.6 m mop basin, a mop rack and a chemical
 shelf, often with the water heater.
 

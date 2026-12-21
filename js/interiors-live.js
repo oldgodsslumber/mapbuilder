@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=465';
+        s.src = 'js/' + n + '.js?v=466';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -121,7 +121,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=465');
+      worker = new Worker('js/furnish-worker.js?v=466');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -140,7 +140,7 @@
     const FM = MB.furnishMaterials, F = MB.furnish, ids = new Set(), built = new Map();
     if (plan.floorMat) ids.add(plan.floorMat);
     for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
-    const keys = [...new Set(plan.pieces.map((p) => JSON.stringify(p.spec)))];
+    const keys = [...new Set([...plan.pieces, ...((plan.cellar && plan.cellar.pieces) || [])].map((p) => JSON.stringify(p.spec)))];
     if (startWorker()) {
       const got = await Promise.all(keys.map((k) => ask('b:' + k, { build: k, lod: 0 })));
       keys.forEach((k, i) => { if (got[i]) { built.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
@@ -178,6 +178,15 @@
     // past its 18 m) or ground behind too far down for steps: the door stays locked
     at.carves = [at.carve];
     at.exits = [];
+    // the cellar (plan.cellar, js/interiors.js cellarOf): the building's own walls and the ground cut
+    // away round it, so it shows down its stairs; the walker stands there on its floors, not the ground
+    at.pits = [];
+    if (plan.cellar) {
+      const [x0, y0, x1, y1] = plan.cellar.rect, fr = at.frame, c = I.toMap(fr, (x0 + x1) / 2, (y0 + y1) / 2, 0);
+      const bx = { cx: c[0], cy: c[1], ux: fr.u[0], uy: fr.u[1], hu: (x1 - x0) / 2 + 0.05, hd: (y1 - y0) / 2 + 0.05 };
+      at.pits.push(Object.assign({}, bx, { z0: fr.z + plan.cellar.z - 1, z1: fr.z + 0.2 }));
+      at.cuts.splice(1, 0, Object.assign({}, bx, { z0: fr.z + plan.cellar.z - 1, z1: fr.z - 0.03 }));
+    }
     for (const d of plan.doors) {
       if (d.wall !== 'back' || d.kind !== 'back') continue;
       if (plan.room.backAt == null || Math.abs(d.x - plan.room.backAt) > 0.05 || !backOut(at, plan.room.D, d, host)) { d.locked = true; continue; }
@@ -236,6 +245,7 @@
     T.push(performance.now());
     const room = { id: b.id, unit, b, ivKey: JSON.stringify(b.interior || null), at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
     V3.setCuts(at.cuts);
+    if (V3.setPits) V3.setPits(at.pits);
     V3.hideWins(at.wins);
     T.push(performance.now());
     solids(room);
@@ -288,7 +298,7 @@
       const p = I.toMap(fr, t[i], t[i + 1], t[i + 2]);
       out[i] = p[0]; out[i + 1] = p[1]; out[i + 2] = p[2];
     }
-    MB.walk.setRoom(out, room.at.carves || [room.at.carve]);
+    MB.walk.setRoom(out, room.at.carves || [room.at.carve], room.at.pits || []);
   }
   // a back door that opens to the outside: the room reaches the building's back wall (not a building
   // that runs on past the room's 18 m) and the ground behind is within 1.5 m of the floor (steps down)
@@ -309,6 +319,7 @@
     // (geometry only: the catalog's materials are cached and shared between rooms)
     cur.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     V3.setCuts([]);
+    if (V3.setPits) V3.setPits([]);
     V3.hideWins([]);
     MB.furnish.setRoomLights(MB.view3d.walkHost().THREE, null);
     V3.walkHost().setIndoor(0);

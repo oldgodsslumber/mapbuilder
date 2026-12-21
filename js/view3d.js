@@ -19296,6 +19296,27 @@
       }
       return false;
     }`;
+  // Pits: a room's cellar under the ground (js/interiors-live.js): up to 4 boxes as uCut's, where the
+  // ground is not drawn, so the cellar shows from its stairs and from inside it
+  U3.uPit = { value: new Float32Array(32) };
+  U3.uPitN = { value: 0 };
+  const PIT_DECL = `uniform vec4 uPit[8]; uniform int uPitN;
+    bool pitHere(vec3 p) {
+      for (int i = 0; i < 4; i++) {
+        if (i >= uPitN) break;
+        vec4 a = uPit[i * 2], b = uPit[i * 2 + 1];
+        vec2 d = p.xz - a.xy;
+        if (p.y > b.z && p.y < b.w && abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y) return true;
+      }
+      return false;
+    }`;
+  V3.setPits = (list) => {
+    const a = U3.uPit.value;
+    a.fill(0);
+    const n = Math.min(4, (list || []).length);
+    for (let i = 0; i < n; i++) { const c = list[i]; a.set([c.cx, -c.cy, c.ux, -c.uy, c.hu, c.hd, c.z0, c.z1], i * 8); }
+    U3.uPitN.value = n;
+  };
   V3.setCuts = (list) => {
     const a = U3.uCut.value;
     a.fill(0);
@@ -19541,10 +19562,13 @@
   function groundDetail(mat) {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uSea = U3.uSea;
+      sh.uniforms.uPit = U3.uPit;
+      sh.uniforms.uPitN = U3.uPitN;
       surfUniforms(sh);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vGW; uniform float uSea;${SURF_DECL}
+        ${PIT_DECL}
         float ghash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float gnoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -19596,6 +19620,7 @@
           }
           diffuseColor.rgb = c;
         }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURF_NORMAL);
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {\n  if (pitHere(vGW)) discard;');
     };
   }
   // Leaves in clumps: light and dark patches about a metre across over every crown, from the

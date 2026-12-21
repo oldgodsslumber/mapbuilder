@@ -1467,7 +1467,11 @@ shade, a lens: lit 1.0, in the glow color) and `bulb` (a bare filament, a flame:
 As built (js/furnish-stairs.js), family `stair`, styles basement, pub, shop, jp. These are the pieces a
 recipe drops in to say "there is another floor". interiors.js cuts the floor at `meta.opening.rect`
 under stairs down and an open hatch (a placed piece's `p.hole`: I.shell's floors, I.solids), never
-under a shut hatch; nothing cuts a ceiling for `up` yet.
+under a shut hatch; nothing cuts a ceiling for `up` yet. Down stairs and hatches lead into a real
+cellar room (interiors.js cellarOf, INTERIORS_GUIDE 1.4): the piece draws only the flight or the
+ladder and the shaft's lining, the cellar's floor, walls, ceiling and racks come from the plan.
+
+
 
 - Front is toward -y; the entry is always the -y edge.
 - Pieces set into the floor carry:
@@ -1476,17 +1480,23 @@ under a shut hatch; nothing cuts a ceiling for `up` yet.
   - `meta.sunk` (depth);
   - `meta.opening` `{rect: [x0, y0, x1, y1], z, depth, up?}`, the hole the room must cut;
   - `meta.entry` `{side: 'front', y, x0, x1, door?}`;
-  - `meta.flight` `{risers, rise, going, drawn}`.
+  - `meta.flight` `{risers, rise, going, drawn}`;
+  - `meta.below` (m): how far the flight's run and the landing at its foot reach past the opening's
+    far end, under the floor. The room keeps that much free past the piece (wayDown), and
+    I.footprint leaves those boxes out of the piece's floor footprint.
 - **`down`:** a straight flight from z = 0 down `fh` (2.6–3.0 m).
   - **Flight:** risers n = ceil(fh / 0.185), so 0.163–0.185 m each. Going 0.26–0.29 m. `w` is
     0.9–1.1 m, measured between the stringers' outer faces.
   - **Opening:** from the top nosing to the tread where headroom under the floor's edge reaches 2.03
-    m. That is k = ceil(2.28 / rise) treads, about 3.4–4.1 m. Treads stop at its far end.
-  - **Fade:** the first 7 treads are in full color, then they fade toward black. Under the far header
-    (0.25 m, the floor's thickness) is a black `void` panel.
+    m. That is ceil(2.28 / rise) treads, about 3.4–4.1 m.
+  - **Run under the floor:** every tread down to the cellar floor, then a last riser; the flight
+    goes on past the opening under the far header, `meta.below` = its run past the opening + 0.9 m
+    landing.
+  - **Fade:** the first 7 treads are in full color, then they fade toward black.
   - **Treads:** closed risers with nosings. The landing nosing at the entry edge stands 2 mm proud.
   - **Stringers:** plumb-cut at both ends.
-  - **Shaft:** lined with concrete, lighter above 1.25 m and dark below, its top 2 mm under the floor.
+  - **Shaft:** lined with concrete each side the whole run, lighter above 1.25 m and dark below, its
+    top 2 mm under the floor. The far header is the floor's edge (0.25 m) over the flight.
   - **Handrail:** on the +x side, 0.9 m over the nosings, on brackets from the lining.
   - **`enclosure: rail`:** a 1.07 m guard round the two long sides and the far end, open at the
     entry. Wood: balusters 0.12 m apart on a shoe. Painted: 4x4 posts with top, mid and shoe rails.
@@ -1495,7 +1505,8 @@ under a shut hatch; nothing cuts a ceiling for `up` yet.
     0.76–0.91 m wide and 2.03 m high (no door leaf). Inside the door, a landing of max(w, 0.9) m
     before the top nosing. The handrail runs on 0.3 m level over the landing, then returns to the
     wall.
-  - **Collision:** the guard or walls above the floor, open at the entry. Below, one box per step.
+  - **Collision:** the guard or walls above the floor, open at the entry. Below, one box per step;
+    the linings up to the floor in the opening, to the header's underside past it.
   - **L1:** no risers or balusters.
   - **Placement:**
     - rail: an open floor rect of about (w + 0.1) × 3.4–4.1 m (2.5–2.9 m steep), with 0.9 m clear in
@@ -1511,11 +1522,12 @@ under a shut hatch; nothing cuts a ceiling for `up` yet.
     plate.
   - **Open** (`meta.wall`): the leaves stand up on hinge knuckles, each held by a stay. A fold-up
     yellow safety rail (1.07 m) closes the sides and the far end, open at the entry. Below: a collar,
-    a dark cellar shaft, and a concrete floor at -`fh` (2.0–2.5 m). A ship's ladder at 66 degrees
-    (open treads) comes up at the entry end.
+    the collar and the ladder well. A ship's ladder at 66 degrees (open treads) comes up at the
+    entry end from the cellar floor at -`fh` (2.35–2.6 m); `meta.below` is its foot plus 0.9 m past
+    the opening. Interiors place hatches open: the way down to the plan's cellar.
   - **Collision:** closed, one plate (walked over). Open, nothing over the hole: rings of boxes round
-    it (the frame, the collar, the cellar's walls), the rail, the cellar floor, and a box per ladder
-    tread, so a walker steps down the ladder.
+    it (the frame, the collar), the rail, and a box per ladder tread, so a walker steps down the
+    ladder.
   - **Placement:** about 1.0–1.4 × 1.1–1.7 m; cut `meta.opening.rect`. Closed: walkable, but keep
     furniture off it. Open: needs 0.9 m clear at the -y end.
 - **`up`:** the whole flight up to `fh` (2.7–3.3 m), with a 0.3 m landing nosing at the top.
@@ -1822,7 +1834,7 @@ spec.
 | Restroom (m) | toilet seat 0.38–0.48, tank top 0.74–0.80, flush valve to 1.0–1.1, footprint 0.36–0.50 × 0.68–0.76; urinal rim 0.43–0.61, 0.36–0.46 × 0.30–0.36; lavatory rim 0.78–0.86 (vanity 0.6–2.4 × 0.53–0.6); mirror bottom 0.97, top 1.8–2.0; grab bar 0.84–0.91, paper holder 0.65; stall 0.86–1.52 × 1.45–1.6, panels 0.3 off the floor, top 1.75–1.85; changer 0.86–0.9 wide, 0.8–1.4 up; mop sink 0.6–0.9 square × 0.25–0.3 |
 | Kitchen kit (w × d × h) | worktable 0.76–2.44 × 0.61–0.91 × 0.86–0.91; three-compartment sink 1.5–3.0 × 0.6–0.76, rim 0.9, splash 1.1–1.2; hand sink 0.3–0.45 × 0.3–0.4, rim 0.84–0.88; range 0.6–1.5 × 0.76–0.86, cook top 0.85–0.89, shelf 1.4–1.5; reach-in 0.7–2.1 × 0.76–0.86 × 2.0–2.1; prep table 1.2–1.8 × 0.76–0.86, board 0.86–0.88, lid 0.98–1.1; dish machine 0.64–0.7 × 0.7–0.76 × 1.5–1.7; walk-in front 1.8–3.0 × 0.1–0.15 × 2.2–2.4; rack dolly 0.53–0.56 × 0.53–0.56 × 0.45–1.45 |
 | Back-room kit (m) | Sankey keg 0.41 round × 0.59 (half), × 0.35 (quarter), 0.24 round × 0.59 (sixtel), chime 0.06; CO2 cylinder 0.18 round × 0.62 (20 lb), 0.23 round × 1.25 (50 lb); utility press 1.1–1.3 × 0.8–0.95 × 1.35–1.5, buck 0.9 up; spotting board 1.1–1.35 × 0.6–0.72, board 0.82–0.86; exit sign (US) 0.30–0.36 × 0.05–0.07 × 0.19–0.24, legend 0.152; guide light (JP) 0.32–0.42 × 0.025–0.04 × 0.15–0.21 |
-| Stairs | down: risers 0.163–0.185, going 0.26–0.29, w 0.9–1.1, opening 3.4–4.1 long (steep: risers to 0.22, going 0.21–0.24, w 0.76–0.9); guard 1.07; handrail 0.9; hatch 0.9–1.2 × 1.0–1.5, cellar 2.0–2.5 deep |
+| Stairs | down: risers 0.163–0.185, going 0.26–0.29, w 0.9–1.1, opening 3.4–4.1 long (steep: risers to 0.22, going 0.21–0.24, w 0.76–0.9); guard 1.07; handrail 0.9; hatch 0.9–1.2 × 1.0–1.5, cellar 2.35–2.6 deep |
 | Signs | restroom plate 0.15–0.23 (pair 0.25–0.32); arrow 0.3–0.6; tactile braille baseline 1.22–1.52; projecting bottom edge 2.03 or more |
 | Service stations (w × d × h) | server 0.90–1.50 × 0.55–0.65 × top 0.90–0.95; condiment 0.90–1.20 × 0.55–0.65 × 0.84–0.91; self-serve coffee 1.20–2.40 × 0.60–0.76 × 0.86–0.91; water/tea 0.60–1.00 × 0.50–0.60 × 0.80–0.90; host stand 0.50–0.70 × 0.40–0.50 × 1.10–1.20 (front edge); POS terminal 0.36–0.42 × 0.26–0.34 × 0.36–0.45; bus station 1.1–1.5 × 0.55–0.65 × 0.86–0.91; bus cart 0.8–1.05 × 0.42–0.55 × 0.9–1.0 |
 | Bank | pod 1.2–1.8 × 0.6–0.75 × 1.5–1.65 (top 1.07, low 0.86); coin counter 0.45–0.6 × 0.55–0.7 × 1.05–1.2 (tray 0.78–0.9) |

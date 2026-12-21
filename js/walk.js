@@ -51,8 +51,17 @@
   // small), and carves: the door gaps in the city's walls, where their triangles are not bumped into.
   // A carve: {cx, cy, ux, uy, hu, hd, z0, z1}: centre, the axis along the wall, half its width,
   // half the depth through the wall, its heights.
-  let extra = null, carves = [];
-  W.setRoom = (tris, cv) => { extra = tris && tris.length ? indexOf(tris) : null; carves = cv || []; };
+  // pits: a room's cellar (as carves, in plan only): there the ground is not stood on, only the
+  // room's own floors, treads and ladder rungs
+  let extra = null, carves = [], pits = [];
+  W.setRoom = (tris, cv, pt) => { extra = tris && tris.length ? indexOf(tris) : null; carves = cv || []; pits = pt || []; };
+  const inPit = (x, y) => {
+    for (const c of pits) {
+      const dx = x - c.cx, dy = y - c.cy;
+      if (Math.abs(dx * c.ux + dy * c.uy) < c.hu && Math.abs(-dx * c.uy + dy * c.ux) < c.hd) return true;
+    }
+    return false;
+  };
   const idxs = () => (extra ? (index ? [index, extra] : [extra]) : index ? [index] : []);
   const inCarve = (x, y, h) => {
     for (const c of carves) {
@@ -237,6 +246,7 @@
   // the height you would stand at, at (x, y), coming from height z (only tops you can step onto)
   function groundAt(x, y, z, step) {
     const Sf = MB.surfaces;
+    if (pits.length && inPit(x, y)) { const t = topAt(x, y, z + step); return t != null ? t : host.meshGroundAt(x, y); }
     let g = host.meshGroundAt(x, y);
     const dk = Sf && Sf.deckAt ? Sf.deckAt(x, y) : null;
     if (dk != null) g = Math.max(g, dk);

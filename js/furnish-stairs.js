@@ -78,7 +78,7 @@
       w: (s) => (s.kind === 'hatch' ? [0.9, 1.2] : s.pitch === 'steep' ? [0.76, 0.9] : [0.9, 1.1]),
       going: (s) => (s.pitch === 'steep' ? [0.21, 0.24] : [0.26, 0.29]),
       // floor to floor: the basement's depth, the cellar's, or the height to the floor above
-      fh: (s) => (s.kind === 'hatch' ? [2.0, 2.5] : s.kind === 'up' ? [2.7, 3.3] : [2.6, 3.0]),
+      fh: (s) => (s.kind === 'hatch' ? [2.35, 2.6] : s.kind === 'up' ? [2.7, 3.3] : [2.6, 3.0]),
       // the hatch's length along y (the ladder's way)
       l: [1.0, 1.5],
       // the enclosure's partition height
@@ -116,11 +116,11 @@
       return p;
     },
     details(s) {
-      if (s.kind === 'hatch') return ['frame', 'leaf', 'handle', ...(s.state === 'open' ? ['rail', 'hinge', 'stay', 'ladder', 'collar', 'cellar'] : [])];
+      if (s.kind === 'hatch') return ['frame', 'leaf', 'handle', ...(s.state === 'open' ? ['rail', 'hinge', 'stay', 'ladder', 'collar'] : [])];
       const d = ['tread', 'stringer', 'handrail'];
       if (s.kind === 'down' || s.enclosure === 'walls') d.push('bracket');
       if (s.pitch !== 'steep') d.push('riser');
-      if (s.kind === 'down') d.push('nosing', 'lining', 'header', 'void');
+      if (s.kind === 'down') d.push('nosing', 'lining', 'header');
       else d.push('landing');
       if (s.enclosure === 'walls') d.push('wall', s.kind === 'down' ? 'casing' : 'wall');
       else d.push(s.kind === 'down' ? 'post' : 'newel', s.kind === 'down' ? 'guardrail' : 'baluster');
@@ -151,16 +151,21 @@
     const grain = (fn) => (steel || s.make === 'painted' ? fn() : K.wood(m, [1, 0, 0], fn, 0.8));
 
     if (down) {
-      // treads in the opening: headroom 2.03 m under the floor's edge at its far end
-      const k = Math.min(n - 1, Math.ceil((HEAD + FLOOR_T) / rise));
-      const Lo = k * g + nose, ya = +(-Lo / 2).toFixed(4), yE = +(ya + Lo).toFixed(4);
-      const fade = (j) => (j <= SHOWN ? 0 : Math.min(0.88, (0.92 * (j - SHOWN)) / (k - SHOWN + 1)));
+      // the opening: headroom 2.03 m under the floor's edge at its far end (kO treads under it). The
+      // whole flight is drawn, down to the cellar's floor (z = -fh: js/interiors.js cellarOf lays the
+      // cellar out), its lower treads running on under the floor; meta.below: how far past the
+      // opening the flight and a 0.9 m landing at its foot reach
+      const kO = Math.min(n - 1, Math.ceil((HEAD + FLOOR_T) / rise)), k = n - 1;
+      const Lo = kO * g + nose, ya = +(-Lo / 2).toFixed(4), yE = +(ya + Lo).toFixed(4), yF = +(ya + k * g + nose).toFixed(4);
+      // (a little darker going down, the cellar's own lamp below)
+      const fade = (j) => Math.min(0.3, (0.3 * j) / n);
       // the nosing line: tread j's nosing at (ya + j g + nose, -j rise)
       const zN = (y) => (-rise * (y - ya - nose)) / g;
       meta.opening = { rect: [-W / 2, ya, W / 2, yE], z: 0, depth: s.fh };
       meta.entry = { side: 'front', y: ya, x0: -W / 2, x1: W / 2 };
       meta.sunk = s.fh;
       meta.flight = { risers: n, rise: +rise.toFixed(4), going: g, drawn: k };
+      meta.below = +(yF - yE + 0.9).toFixed(3);
       // the landing nosing at the floor's edge, 2 mm proud
       grain(() => box('nosing', steel ? 'aluminum' : treadMat, -W / 2, W / 2, ya - 0.04, ya + nose, -0.02, 0.002, 0.003, steel ? lin(0xc8ccce) : kT));
       collide.push({ min: [-W / 2, ya - 0.04, -0.02], max: [W / 2, ya + nose, 0.002] });
@@ -168,28 +173,35 @@
         const f = fade(j), y0 = ya + (j - 1) * g - rt, y1 = ya + j * g + nose, z = -j * rise;
         grain(() => box('tread.' + j, treadMat, -xi, xi, y0, y1, z - tt, z, hi ? 0.004 : 0, mix(kT, kDark, f)));
         if (!steep && hi) box('riser.' + j, riserMat, -xi, xi, y0, y0 + rt, z, j === 1 ? -0.02 : z + rise - tt, hi && rt > 0.01 ? 0.002 : 0, mix(kR, kDark, f), rt > 0.01 ? undefined : SHARP);
-        collide.push({ min: [-W / 2, y0, zN(y1) + 0.05 - D - 0.01], max: [W / 2, y1, Math.min(0, zN(y0) + 0.06)] });
+        collide.push({ min: [-W / 2, y0, Math.max(-s.fh, zN(y1) + 0.05 - D - 0.01)], max: [W / 2, y1, Math.min(0, zN(y0) + 0.06)] });
       }
-      // the stringers, cut plumb at both ends and under the nosing at the top
-      const sOut = clip(clip(clip([[ya - 1, zN(ya - 1) + 0.05 - D], [yE + 1, zN(yE + 1) + 0.05 - D], [yE + 1, zN(yE + 1) + 0.05], [ya - 1, zN(ya - 1) + 0.05]], 0, 1, -0.02), -1, 0, -ya), 1, 0, yE);
-      for (const sx of [-1, 1]) longPrism(prism, 'stringer.' + (sx > 0 ? 1 : 0), strMat, sOut, sx > 0 ? xi : -W / 2, sx > 0 ? W / 2 : -xi, mix(kS, kDark, 0.25), { axis: 'x', as: { joint: true }, hi });
-      // the shaft's lining (concrete), lighter above, dark below; its top 2 mm under the floor
-      const lOut = clip(clip(clip([[ya, zN(ya) + 0.05 - D], [yE, zN(yE) + 0.05 - D], [yE, -0.002], [ya, -0.002]], 0, 1, 0), -1, 0, -ya), 1, 0, yE);
-      const zCut = -1.25, up = clip(lOut, 0, -1, -zCut), lo = clip(lOut, 0, 1, zCut);
+      // (the last riser, from the cellar floor up to the lowest tread)
+      if (!steep && hi) box('riser.' + n, riserMat, -xi, xi, ya + k * g - rt, ya + k * g, -s.fh, -s.fh + rise - tt, 0.002, mix(kR, kDark, fade(n)), rt > 0.01 ? undefined : SHARP);
+      // the stringers, cut plumb at the top, level on the cellar floor at the foot
+      const sOut = clip(clip(clip(clip([[ya - 1, zN(ya - 1) + 0.05 - D], [yF + 1, zN(yF + 1) + 0.05 - D], [yF + 1, zN(yF + 1) + 0.05], [ya - 1, zN(ya - 1) + 0.05]], 0, 1, -0.02), -1, 0, -ya), 1, 0, yF), 0, -1, s.fh);
+      for (const sx of [-1, 1]) longPrism(prism, 'stringer.' + (sx > 0 ? 1 : 0), strMat, sOut, sx > 0 ? xi : -W / 2, sx > 0 ? W / 2 : -xi, mix(kS, kDark, 0.15), { axis: 'x', as: { joint: true }, hi });
+      // the stair's walls (concrete), each side from the cellar floor up to the floor, the flight's
+      // length; and across its head under the floor. Open at the foot, to the landing
       for (const sx of [-1, 1]) {
         const xa = sx > 0 ? W / 2 : -W / 2 - LT, xb = sx > 0 ? W / 2 + LT : -W / 2, i = sx > 0 ? 1 : 0;
-        longPrism(prism, 'lining.' + i, CONC, up, xa, xb, kLin, { axis: 'x', hi });
-        if (lo.length > 2) longPrism(prism, 'lining.' + i + '.low', CONC, lo, xa, xb, mix(kLin, kDark, 0.7), { axis: 'x', hi });
-        collide.push({ min: [xa, ya, zN(yE) + 0.05 - D], max: [xb, yE, 0] });
+        box('lining.' + i, CONC, xa, xb, ya, yF, -s.fh, -0.002, hi ? 0.003 : 0, kLin);
+        // (the part round the opening up to the floor; past it only under the floor's slab, so the
+        // room's footprint is the opening's)
+        collide.push({ min: [xa, ya, -s.fh], max: [xb, yE, 0] });
+        if (yF > yE) collide.push({ min: [xa, yE, -s.fh], max: [xb, yF, -FLOOR_T] });
       }
-      // the header (the floor's edge at the far end) and the black void under it
-      box('header', CONC, -W / 2 - LT, W / 2 + LT, yE, yE + LT, -FLOOR_T, -0.002, hi ? 0.003 : 0, mix(kLin, kDark, 0.3));
-      { const z0 = -k * rise - tt, z1 = -FLOOR_T; m.as('void', 'felt', () => K.rbox(m, [0, yE + 0.006, (z0 + z1) / 2], [1, 0, 0], W / 2, [0, 1, 0], 0.006, [0, 0, 1], (z1 - z0) / 2, 0, kDark), { sharp: true }); }
-      collide.push({ min: [-W / 2 - LT, yE, -k * rise - tt], max: [W / 2 + LT, yE + LT, 0] });
+      box('lining.head', CONC, -W / 2 - LT, W / 2 + LT, ya - 0.04 - LT, ya - 0.04, -s.fh, -FLOOR_T, hi ? 0.003 : 0, kLin);
+      collide.push({ min: [-W / 2 - LT, ya - 0.04 - LT, -s.fh], max: [W / 2 + LT, ya - 0.04, -FLOOR_T] });
+      // the header (the floor's edge at the opening's far end), the flight going on under it
+      box('header', CONC, -W / 2, W / 2, yE, yE + LT, -FLOOR_T, -0.002, hi ? 0.003 : 0, mix(kLin, kDark, 0.2));
+      // (its collide the floor's top and a sliver on its far face: under its near face a walker's head,
+      // a body's width short of the code headroom, still passes)
+      collide.push({ min: [-W / 2 - LT, yE, -0.03], max: [W / 2 + LT, yE + LT, 0] });
+      collide.push({ min: [-W / 2, yE + LT - 0.01, -FLOOR_T], max: [W / 2, yE + LT, -0.03] });
       // the handrail on the +x side: 0.9 m over the nosings, on brackets from the lining (and the
       // enclosure's wall); its top end returns to the entry post or runs on level 0.3 m to the wall
       const zH = (y) => zN(y) + 0.9, xr = W / 2 - 0.065, rr = 0.021;
-      const yH0 = walls ? ya : ya + 0.035, yH1 = yE - 0.04;
+      const yH0 = walls ? ya : ya + 0.035, yH1 = yF - 0.04;
       handrail(T, hi, railMat, kRail, xr, yH0, yH1, zH, rr, collide, '', W / 2);
       const bys = [];
       for (let y = yH1 - 0.15; y > yH0 + 0.1; y -= 1.1) bys.push(y);
@@ -478,19 +490,11 @@
     for (const sx of [-1, 1]) box('collar.' + (sx > 0 ? 1 : 0), CONC, sx > 0 ? x1 + 0.006 : -x1 - 0.006 - 0.02, sx > 0 ? x1 + 0.026 : -x1 - 0.006, y0 - 0.026, y1 + 0.026, -FLOOR_T, zc + 0.004, hi ? 0.003 : 0, kLin);
     for (const sy of [-1, 1]) box('collar.' + (sy > 0 ? 3 : 2), CONC, -x1 - 0.006, x1 + 0.006, sy > 0 ? y1 + 0.006 : y0 - 0.026, sy > 0 ? y1 + 0.026 : y0 - 0.006, -FLOOR_T, zc + 0.004, hi ? 0.003 : 0, kLin);
     ring(-x1, y0, x1, y1, 0.026, -FLOOR_T, 0);
-    // the cellar floor under the opening
+    // the ladder's run, and the cellar's floor at z = -fh (the cellar itself is the room's: js/interiors.js
+    // cellarOf); meta.below: how far past the hatch the ladder and a 0.9 m landing at its foot reach
     const yLad = y0 + 0.02, run = s.fh / Math.tan((66 * Math.PI) / 180), yFoot = yLad + run;
     const yCel = Math.max(y1 + 0.026, yFoot + 0.2);
-    box('cellar', CONC, -x1 - 0.026, x1 + 0.026, y0 - 0.026, yCel, -s.fh - 0.05, -s.fh, hi ? 0.004 : 0, mix(kLin, kDark, 0.75));
-    collide.push({ min: [-x1 - 0.026, y0 - 0.026, -s.fh - 0.05], max: [x1 + 0.026, yCel, -s.fh] });
-    // the dark cellar round the ladder: its walls from under the collar to the floor
-    const kC = mix(kLin, kDark, 0.65), xw = x1 + 0.026;
-    for (const sx of [-1, 1]) box('cellar.wall' + (sx > 0 ? 1 : 0), CONC, sx > 0 ? xw - 0.02 : -xw, sx > 0 ? xw : -xw + 0.02, y0 - 0.026, yCel, -s.fh, -FLOOR_T, hi ? 0.003 : 0, kC);
-    box('cellar.wall2', CONC, -xw + 0.02, xw - 0.02, y0 - 0.026, y0 - 0.006, -s.fh, -FLOOR_T, hi ? 0.003 : 0, kC);
-    box('cellar.wall3', CONC, -xw + 0.02, xw - 0.02, yCel - 0.02, yCel, -s.fh, -FLOOR_T, hi ? 0.003 : 0, kC);
-    if (yCel > y1 + 0.1) box('cellar.soffit', CONC, -xw + 0.02, xw - 0.02, y1 + 0.026, yCel - 0.02, -FLOOR_T - 0.02, -FLOOR_T, hi ? 0.003 : 0, kC);
-    ring(-xw + 0.02, y0 - 0.006, xw - 0.02, yCel - 0.02, 0.02, -s.fh, -FLOOR_T);
-    if (yCel > y1 + 0.1) collide.push({ min: [-xw + 0.02, y1 + 0.026, -FLOOR_T - 0.02], max: [xw - 0.02, yCel - 0.02, -FLOOR_T] });
+    meta.below = +Math.max(0, yFoot + 0.9 - y1).toFixed(3);
     // the ladder stair: two stringers from the collar at the entry end down to the floor, open
     // treads (rise about 0.23)
     const lwid = Math.min(0.7, W - 0.12), nl = Math.ceil(s.fh / 0.235), rl = s.fh / nl, gl = run / nl;
