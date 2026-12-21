@@ -5866,6 +5866,9 @@
     rooms.push({ id: 'hall', kind: 'hall', rect: [block[0], y0, block[1], y0 + hw], floorMat: hallFloor });
     rooms.push({ id: 'hall-leg', kind: 'hall', rect: [leg[0], y0 + hw, leg[1], D], floorMat: hallFloor });
     doors.push(hallD, inner);
+    // (a pharmacy whose building's back door drew the restrooms to its dispensary's side: the hall's
+    // way in then the dispensary's, staff only, its stock shelving taken off the stretch before it)
+    for (const p of L.pieces.filter((q) => q.inRoom === 'dispensary' && (q.role === 'stock shelving' || q.role === 'drawer cabinets') && rectHit(q.rect, [hallD.x - hallD.w / 2 - 0.1, bz.Df - 0.9, hallD.x + hallD.w / 2 + 0.1, bz.Df]))) L.pieces.splice(L.pieces.indexOf(p), 1);
     // (a kitchen with no room for a way down, its walk-in and its hood on its walls: a cellar hatch in
     // the back hall's floor, shut, flush and walked over (INTERIORS_GUIDE.md 1.4), 0.2 m in from the
     // hall and at least 1.2 m short of the back door)

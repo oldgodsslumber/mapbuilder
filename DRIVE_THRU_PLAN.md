@@ -1,6 +1,6 @@
 # Drive-throughs as a module: banks and pharmacies (and the fast-food lane brought inside)
 
-Status: approved 2026-12-20. Steps 1-4 and 5 (fast food) built; the donut shops' station open; step 4 for the colonial and city packs waits on a decision. See Progress.
+Status: approved 2026-12-20. Steps 1-4 and 5 (fast food) built; the donut shops' station open; step 4 done for all three Northeast packs (village and city pads). See Progress.
 
 ## What exists today
 
@@ -177,10 +177,18 @@ For the Northeast:
 - **Step 4, coastal New England done (2026-12-21).** `bank`, `fast-food`, `donut-shop` (1.5, the
   Northeast strip's own) and `pharmacy` (0.8) fill its commercial low (`also` + migration 116 -> 117).
   On a test strip of 300 lots: 24 donut shops, 21 banks, 16 fast food.
-  **Open: Northeast Colonial and Classic Northeast urban.** Their commercial-low lots are 24 m
-  frontage at most and shallow, and a pad needs 22-23 m by 30-34 (a pharmacy 34 x 44): added, they
-  placed none in 300 lots, so they were left out. Either the packs get a roadside-strip lot size
-  at the edge of town, or they keep no pads (their banks are the main-street halls).
+- **Step 4, Northeast Colonial and Classic Northeast urban done (2026-12-21; the user: "they can
+  keep drive throughs, the problem was massive lots with nothing in them, not even parking").**
+  Their lots are too small for a highway pad, so each pack has its own small-pad types on paired
+  lots (`bigLot`, `bigLotShare` 0.1: `Z.bigLots` now takes the largest share among the zone's
+  types). `hug: 5.0` keeps the building 5 m off one side line (picked by the seed), so the lane
+  runs down that side and the parking takes the full depth of the other, a second row when it
+  fits; the menu board or kiosk at a low monument sign. Colonial: `village-bank`,
+  `village-donut-shop`, `village-fast-food` (27 x 21 minimum, about 20 pads in 318 buildings,
+  11-12 stalls each). City: `city-pad-bank`, `city-pad-donut-shop` (narrow buildings on 26 x 24,
+  9 stalls). New types only take new paired lots, so no migration.
+  A pharmacy whose back door drew the restrooms to the dispensary's side now keeps its dispensary
+  shelving off the back hall's doorway (the hall then the dispensary's, staff only).
 - **Step 5, fast food done (2026-12-20, from the user's Marblehead save: the window opened onto a
   booth).** `K.drivePlan('fastfood')` puts the window on the staff's aisle, 1.4 m short of the front
   room's back (between the order counter's back and the line). `RECIPES.restaurant` puts the

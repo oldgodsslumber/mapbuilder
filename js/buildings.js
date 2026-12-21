@@ -1008,8 +1008,11 @@
     const availW = fullW - strip - resL - resR - galW;
     const bw = Math.min(availW, maxW);
     const slack = availW - bw;
+    // (a type that stands to one side, type.hug: a village drive-through's pad, its lane down the
+    // narrow side, hug m off the lot line, its parking down the wide one; the side rolled per building)
+    const hugL = type.hug && slack > 0 ? B.rng(seed, 'hug')() < 0.5 : null, hugX = hugL == null ? 0 : U.clamp(type.hug - side, 0, slack);
     // (a plaza's shops run on from its anchor: the slack goes to the far end)
-    const u0 = lotExt.u0 + side + resL + (driveLeft ? strip : 0) + (galLeft ? galW : 0) + (galW ? (galLeft ? 0 : slack) : pair ? (pair > 0 ? slack : 0) : center ? (chr === 'plaza' ? (resL ? 0 : slack) : slack / 2) : slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5);
+    const u0 = hugL != null ? lotExt.u0 + side + (hugL ? hugX : slack - hugX) : lotExt.u0 + side + resL + (driveLeft ? strip : 0) + (galLeft ? galW : 0) + (galW ? (galLeft ? 0 : slack) : pair ? (pair > 0 ? slack : 0) : center ? (chr === 'plaza' ? (resL ? 0 : slack) : slack / 2) : slack / 2 + (B.rng(seed, 'shift')() - 0.5) * slack * 0.5);
     const rect = (ua, ub, va, vb) => ({ polygon: [f.world(ua, va), f.world(ub, va), f.world(ub, vb), f.world(ua, vb)], holes: [] });
     if (v1 - v0 < 3 || bw < 3) return null;
     let shapes = P.intersect(buildable, [rect(u0, u0 + bw, v0, v1)], 8);

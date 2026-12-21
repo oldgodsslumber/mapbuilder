@@ -1726,7 +1726,8 @@
     // a drive-through: down the wider side, round the back, its window on that side
     const gapLo = be.u0 - lu0, gapHi = lu1 - be.u1, drive = B.drives(b, kind); // (B.DRIVE_ODDS: food always, a bank or a pharmacy most often)
     if (drive && Math.max(gapLo, gapHi) >= 4 && lv1 - be.v1 >= 4) {
-      const hi = gapHi >= gapLo, gap = Math.max(gapLo, gapHi);
+      // (down the wider side; a village pad's, type.hug, down its narrow one, the parking the other)
+      const hug = !!B.type(b.buildingType).hug && Math.min(gapLo, gapHi) >= 4, hi = hug ? gapHi < gapLo : gapHi >= gapLo, gap = hi ? gapHi : gapLo;
       let w = Math.min(4, gap - 0.3), n = 1, atm = false;
       // (a bank: one to three lanes side by side under the canopy, 3.2 m each, as many as the side
       // takes; the window lane by the wall, the others served by tube kiosks on islands between them,
@@ -1783,7 +1784,8 @@
     } else if (W >= 44) out.entries.push({ u0: lu0 + W * 0.22 - ew / 2, u1: lu0 + W * 0.22 + ew / 2 }, { u0: lu0 + W * 0.78 - ew / 2, u1: lu0 + W * 0.78 + ew / 2 });
     else {
       // one entry, away from the drive-through's exit side if there is one
-      const cu = out.lane ? (out.lane.side === 'hi' ? lu0 + W * 0.3 : lu0 + W * 0.7) : lu0 + W * (rng() < 0.5 ? 0.3 : 0.7);
+      // (a village pad's on the aisle down its parking side)
+      const cu = out.lane && B.type(b.buildingType).hug ? (out.lane.side === 'hi' ? lu0 + 5.4 + 3.2 : lu1 - 5.4 - 3.2) : out.lane ? (out.lane.side === 'hi' ? lu0 + W * 0.3 : lu0 + W * 0.7) : lu0 + W * (rng() < 0.5 ? 0.3 : 0.7);
       out.entries.push({ u0: Math.max(lu0, cu - ew / 2), u1: Math.min(lu1, cu + ew / 2) });
     }
     // (a used-car lot's entry is a single gate, 5.2 m)
@@ -1890,14 +1892,18 @@
       const gap = hi ? gapHi : gapLo;
       if (gap < sd + (kind === 'carlot' ? 0.4 : aisle) || (out.lane && (out.lane.side === 'hi') === hi)) continue; // (a used-car lot packs them down its sides too)
       if (patioSide && patioSide.hi === hi && !patioSide.keepsStalls) continue;
-      const u0 = hi ? lu1 - sd : lu0, n = Math.floor((be.v1 - be.v0 - 1) / sw);
-      for (let i = 0; i < n; i++) {
-        const v0s = be.v0 + 0.5 + i * sw;
+      // (a village pad's, type.hug: a second row facing it across the aisle, against the building,
+      // when the side takes both: its parking is all down that side)
+      // (a village pad's run the lot's whole depth, from the planted strip to its back)
+      const vh = !!B.type(b.buildingType).hug, va = vh ? strip + 0.4 : be.v0 + 0.5, n = Math.floor(((vh ? lv1 - 0.2 : be.v1 - 0.5) - va) / sw), rows = [hi ? lu1 - sd : lu0];
+      if (vh && gap >= 2 * sd + aisle + 0.6) rows.push(hi ? be.u1 + 0.6 : be.u0 - 0.6 - sd);
+      for (const u0 of rows) for (let i = 0; i < n; i++) {
+        const v0s = va + i * sw;
         if (hit(u0, u0 + sd, v0s, v0s + sw)) continue;
         out.stalls.push({ u0, u1: u0 + sd, v0: v0s, v1: v0s + sw, across: true });
         if (rng() < (kind === 'carlot' ? 0.95 : 0.5)) {
           prop('car', u0 + sd / 2, v0s + sw / 2, false, 4.6, 1.85, 1.5, any(kind === 'carlot' ? LOT_CARS : CARS));
-          out.props[out.props.length - 1].face = hi ? 1 : -1; // nosed in toward the lot's edge
+          out.props[out.props.length - 1].face = (u0 === rows[0]) === hi ? 1 : -1; // nosed in toward the lot's edge (the second row toward the building)
         }
       }
     }
@@ -1934,10 +1940,11 @@
     const googie = !casinoUp && gPack && (kind === 'hotel' || ((kind === 'fastfood' || kind === 'donut' || kind === 'shack') && rng() < 0.6));
     if (googie) out.signs.push({ t: 'googie', u: su + (su < (lu0 + lu1) / 2 ? 1.8 : -1.8), v: 0, h: kind === 'hotel' ? 10 + rng() * 3 : 7.5 + rng() * 2, style: ['arrow', 'star', 'board'][Math.floor(rng() * 3)], hotel: kind === 'hotel', seed: Math.floor(rng() * 1e6) });
     if (kind === 'hotel' && !out.signs.length) out.signs.push({ t: 'monument', u: (lu0 + lu1) / 2, v: 0.9, h: 1.6, panels: 1 });
-    const tall = kind === 'fastfood' || kind === 'donut' || kind === 'gas' || kind === 'strip';
+    // (a village pad's, type.hug: a low monument by the walk, as a New England town allows; never a pylon)
+    const vill = !!B.type(b.buildingType).hug, tall = !vill && (kind === 'fastfood' || kind === 'donut' || kind === 'gas' || kind === 'strip');
     // (a Las Vegas wedding chapel's: a neon heart over a board on two posts, facing the street)
     if (b.buildingType === 'lvs-wedding-chapel' && !casinoUp) out.signs.push({ t: 'heart', u: su + (su < (lu0 + lu1) / 2 ? 0.4 : -0.4), v: 0.9, h: 5.2 + crng() * 0.8, seed: Math.floor(crng() * 1e6), name: CHAPEL_NAMES[Math.floor(crng() * CHAPEL_NAMES.length)] });
-    else if (kind !== 'hotel' && !googie && !casinoUp) out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'donut' ? 6 + rng() * 2 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
+    else if (kind !== 'hotel' && !googie && !casinoUp) out.signs.push({ t: tall ? 'pylon' : 'monument', u: su, v: 0.9, h: vill ? 1.6 : kind === 'fastfood' ? 9 + rng() * 4 : kind === 'donut' ? 6 + rng() * 2 : kind === 'gas' ? 6.5 : kind === 'strip' ? 7.5 : 1.6, panels: kind === 'strip' ? 3 : 1 });
     // lights: at the front corners of the lot, and one at the back
     out.lights.push({ u: lu0 + 0.5, v: strip + 0.4, h: 7.5 }, { u: lu1 - 0.5, v: strip + 0.4, h: 7.5 });
     if (lv1 - be.v1 > 3) out.lights.push({ u: out.lane && out.lane.side === 'lo' ? lu1 - 0.5 : lu0 + 0.5, v: lv1 - 0.4, h: 7.5 });

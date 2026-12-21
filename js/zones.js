@@ -346,9 +346,14 @@
     // the suburban packs' high density housing: a garden-apartment complex or a townhome community
     complex: { depth: 150, min: 110, width: [140, 230], minDepth: 80 },
   };
+  // the share of a zone's lots paired into double lots for its pack's bigLot types (0: none): the
+  // largest of those types' own (type.bigLotShare: a village's drive-through pads, few), else 0.3
   Z.bigLots = function (zone) {
     const bid = Z.biomeOf(zone);
-    return !!bid && D.list('styleLibrary.buildingTypes').some((t) => t.bigLot && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density));
+    if (!bid) return 0;
+    let share = 0;
+    for (const t of D.list('styleLibrary.buildingTypes')) if (t.bigLot && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density)) share = Math.max(share, t.bigLotShare != null ? t.bigLotShare : 0.3);
+    return share;
   };
   Z.STRIP_DEPTH = 50; // a small strip's (or walk-up's) lot: the building behind a few rows of parking
   Z.centers = function (zone) {
@@ -440,7 +445,7 @@
     const spans = [];
     // double lots: high industry (a distribution center), and any zone whose pack has a type made
     // for one (type.bigLot: the NYC packs' prewar apartment houses)
-    const pairs = !zone.single && MB.buildings && ((zone.use === 'industrial' && zone.density === 'high') || Z.bigLots(zone));
+    const pairs = !zone.single && MB.buildings ? (zone.use === 'industrial' && zone.density === 'high' ? Math.max(0.3, Z.bigLots(zone)) : Z.bigLots(zone)) : 0;
     if (farmland && MB.buildings) {
       // farmland: near water each piece stays a lot; inland, runs of pieces join into farms
       const Bd = MB.buildings, quadAt = (a, b, d) => [...line(a, b, off), ...line(a, b, off + d).reverse()];
@@ -509,7 +514,7 @@
       if (len > 0) fill(0, run.length - 1);
     }
     for (let k = 0; k < pieces.length && !(farmland && MB.buildings) && !centers; k++) {
-      const q = pieces[k], big = pairs && k + 1 < pieces.length && (MB.buildings.hash(zone.id + '|big|' + q.i) >>> 0) / 4294967296 < 0.3;
+      const q = pieces[k], big = pairs && k + 1 < pieces.length && (MB.buildings.hash(zone.id + '|big|' + q.i) >>> 0) / 4294967296 < pairs;
       spans.push({ i: q.i, s0: q.s0, s1: big ? pieces[k + 1].s1 : q.s1, big });
       if (big) k++;
     }
