@@ -182,6 +182,21 @@
       }
       return { base: 0x0b2240, items: it };
     },
+    demo(sw, sh, R) {
+      // a store's demo loop: a bright landscape (a sky, a sun, ridges stepping down to a lake)
+      const it = [], x0 = -sw / 2, P = (a, b, c, d, k, L) => it.push({ r: [a, b, c, d], k, L });
+      const sky = [0x3a8ad8, 0xf09048, 0x5aa8e8, 0x2a5aa8][Math.floor(R() * 4)];
+      P(x0, sw / 2, sh * 0.45, sh, sky, 1);
+      const su = x0 + sw * (0.15 + R() * 0.6), sr = sh * 0.08;
+      P(su - sr, su + sr, sh * 0.72, sh * 0.72 + 2 * sr, 0xfff2c8, 2);
+      const RIDGE = [0x2a6a5a, 0x3a8a4a, 0x1e4a3a];
+      for (let k = 0; k < 3; k++) {
+        const n = 6 + k * 2, top = sh * (0.62 - k * 0.07);
+        for (let i = 0; i < n; i++) { const a = x0 + (sw * i) / n, h = top * (0.75 + 0.25 * R()); P(a, a + sw / n + 0.001, sh * 0.25, h, RIDGE[k], 2 + k); }
+      }
+      P(x0, sw / 2, 0, sh * 0.25, 0x2a7ab0, 5);
+      return { base: 0x0c1216, items: it };
+    },
     queue(sw, sh, R, acc) {
       // a queue display: the number now served, big in a colored panel; the next ones by counter
       const it = [], x0 = -sw / 2, P = (a, b, c, d, k, L) => it.push({ r: [a, b, c, d], k, L });
@@ -297,6 +312,8 @@
       fastfood: { mount: ['row', 'wall', 'videowall'], content: ['menu'], size: [43, 65] },
       cafe: { mount: ['row', 'wall'], content: ['menu'], size: [43, 55] },
       bank: { mount: ['wall', 'tilt', 'videowall', 'row'], content: ['rates', 'queue', 'news'], size: [32, 65] },
+      // (an electronics store's TV wall, BIGBOX_PLAN.md: every set playing the demo loop)
+      store: { mount: ['wall'], content: ['demo'], size: [43, 85] },
       laundromat: { mount: ['wall', 'tilt', 'ceiling', 'corner'], content: ['news', 'sports'], size: [32, 55] },
       snackbar: { mount: ['corner', 'wall', 'tilt'], content: ['karaoke'], size: [32, 55] },
       konbini: { mount: ['ceiling', 'wall'], content: ['menu', 'news'], size: [32, 50] },

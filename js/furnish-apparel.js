@@ -40,7 +40,7 @@
       hang: ['single', 'double'],
       goods: ['clothes', 'folded', 'gifts'],
       // (a phone shop's demo table: the handsets on their stands, each on a security cable)
-      demo: ['none', 'phones'],
+      demo: ['none', 'phones', 'laptops'],
     },
     late: ['demo'],
     dims: { w: dim('w'), d: dim('d'), h: dim('h') },
@@ -52,7 +52,7 @@
         if (!ok.includes(s.goods)) out.push(`a ${s.kind} holds ${ok.join(' or ')}`);
       }
       if (def('finish') && ['round', 'fourway'].includes(s.kind) && s.finish === 'wood') out.push('a clothes rack is metal');
-      if (def('demo') && s.demo === 'phones' && (s.kind !== 'table' || s.goods !== 'gifts')) out.push('phones are set out on a gift table (none as a placeholder)');
+      if (def('demo') && s.demo !== 'none' && (s.kind !== 'table' || s.goods !== 'gifts')) out.push('phones and laptops are set out on a gift table (none as a placeholder)');
       if (def('finish') && s.kind === 'table' && !['wood', 'black'].includes(s.finish)) out.push('a display table is wood or black');
       return out;
     },
@@ -70,7 +70,7 @@
         round: ['base', 'post', 'ring', 'arm', 'garment'],
         fourway: ['foot', 'post', 'arm', 'cap', 'garment'],
         wall: ['panel', 'bracket', 'rail', 'garment', ...(s.goods === 'folded' ? ['shelf', 'stack'] : [])],
-        table: ['top', 'leg', ...(s.demo === 'phones' ? ['stand', 'phone', 'screen', 'cable'] : [s.goods === 'gifts' ? 'gift' : 'stack'])],
+        table: ['top', 'leg', ...(s.demo === 'phones' ? ['stand', 'phone', 'screen', 'cable'] : s.demo === 'laptops' ? ['laptop', 'lid', 'screen', 'cable'] : [s.goods === 'gifts' ? 'gift' : 'stack'])],
         fitting: ['wall', 'rod', 'curtain', 'bench', 'hook', 'mirror'],
         mirror: ['frame', 'glass', 'leg'],
       })[s.kind];
@@ -207,6 +207,18 @@
             box('phone.' + k, 'powder', cx - pw / 2, cx + pw / 2, cy - pd / 2, cy + pd / 2, H + 0.01, H + 0.019, 0.003, kS);
             box('screen.' + k, 'mirror', cx - pw / 2 + 0.004, cx + pw / 2 - 0.004, cy - pd / 2 + 0.006, cy + pd / 2 - 0.006, H + 0.019, H + 0.022, 0, lin(pick([0x2a5a9a, 0x3a7a6a, 0x6a3a8a, 0x1a4a7a], R)), SHARP);
             box('cable.' + k, 'powder', cx - 0.004, cx + 0.004, cy + pd / 2 + 0.012, Math.min(yb - 0.03, cy + pd / 2 + 0.09), H, H + 0.008, 0, kC);
+          }
+        } else if (s.demo === 'laptops') {
+          // (an electronics store's: laptops open in rows facing the front, each screen lit, a
+          // security cable from its side down through the top; far off, a slab and its lid)
+          const lp = [0.42, 0.42], nx = Math.max(1, Math.floor((W - 0.1) / lp[0])), ny = Math.max(1, Math.floor((D - 0.1) / lp[1])), kA = lin(pick([0xb8bcc0, 0x2a2b2e, 0x8a8e94], R)), kC = lin(0x3a3c40);
+          for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+            const cx = x0 + 0.05 + ((W - 0.1) * (i + 0.5)) / nx, cy = yf + 0.05 + ((D - 0.1) * (j + 0.5)) / ny, k = i * ny + j, lw = 0.33, ld = 0.23, ly = cy + ld / 2;
+            box('laptop.' + k, 'powder', cx - lw / 2, cx + lw / 2, cy - ld / 2, cy + ld / 2, H, H + 0.018, N(0.004, 0), kA);
+            box('lid.' + k, 'powder', cx - lw / 2, cx + lw / 2, ly - 0.008, ly, H + 0.018, H + 0.24, N(0.003, 0), kA);
+            if (!hi) continue;
+            box('screen.' + k, 'mirror', cx - lw / 2 + 0.012, cx + lw / 2 - 0.012, ly - 0.011, ly - 0.008, H + 0.03, H + 0.228, 0, lin(pick([0x2a5a9a, 0x3a7a6a, 0x6a3a8a, 0x1a4a7a], R)), SHARP);
+            box('cable.' + k, 'powder', cx + lw / 2, Math.min(x1 - 0.03, cx + lw / 2 + 0.05), cy - 0.004, cy + 0.004, H, H + 0.008, 0, kC);
           }
         } else {
         const gp = s.goods === 'gifts' ? [0.26, 0.24] : [0.38, 0.36], nx = Math.max(1, Math.floor((W - 0.1) / gp[0])), ny = Math.max(1, Math.floor((D - 0.1) / gp[1]));

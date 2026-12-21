@@ -16,8 +16,8 @@
   const KIND = {
     sample: { w: [0.9, 1.8], d: [0.4, 0.6], h: [1.3, 1.5], goods: ['food'] },
     jewelry: { w: [1.2, 1.8], d: [0.5, 0.56], h: [0.95, 1.05], goods: ['jewelry'] },
-    tower: { w: [0.45, 0.9], d: [0.4, 0.5], h: [1.6, 2.0], goods: ['figurines', 'crafts', 'jewelry'] },
-    wall: { w: [0.9, 2.0], d: [0.35, 0.5], h: [1.8, 2.1], goods: ['crafts', 'figurines'] },
+    tower: { w: [0.45, 0.9], d: [0.4, 0.5], h: [1.6, 2.0], goods: ['figurines', 'crafts', 'jewelry', 'games'] },
+    wall: { w: [0.9, 2.0], d: [0.35, 0.5], h: [1.8, 2.1], goods: ['crafts', 'figurines', 'games'] },
     plinth: { w: [0.3, 0.6], d: [0.3, 0.6], h: [0.8, 1.1], goods: ['art', 'crafts'] },
     neta: { w: [1.2, 2.4], d: [0.3, 0.35], h: [0.25, 0.3], goods: ['fish'] },
     meat: { w: [1.2, 2.4], d: [0.8, 0.95], h: [1.2, 1.35], goods: ['meat'] },
@@ -28,6 +28,7 @@
   const BASE = { wood: null, black: 0x1e1e20, white: 0xeeece8, steel: 0xd8dadc, stone: 0x8a8580 };
   const DECK = [0x1a1a24, 0x1e2a4a, 0x5a1a22, 0x2a3a2a, 0xe8e4dc];
   const RISER = [0xb82a26, 0x2a5a3a, 0xe8e2d4, 0x2a2a30];
+  const GAME = [0x1a3a8a, 0x1e7a3a, 0xc81e1e, 0x1e1e24, 0xe8e8ec, 0x2a6ad0, 0x7a2a9a];
   const GLAZE = [0x2a4a7a, 0xb84a2a, 0x3a6a4a, 0xe8e0cc, 0x1e1e20, 0x8a2a3a, 0xc89a3a, 0x4a8aa0];
   const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [9000, 700], meat: [12000, 1000], conveyor: [40000, 2000] };
   const DETAILS = {
@@ -48,7 +49,7 @@
       kind: Object.keys(KIND),
       base: ['wood', 'black', 'white', 'steel', 'stone'],
       front: ['box', 'sloped'],
-      goods: ['food', 'jewelry', 'figurines', 'crafts', 'art', 'fish', 'meat'],
+      goods: ['food', 'jewelry', 'figurines', 'crafts', 'art', 'fish', 'meat', 'games'],
       vitrine: ['none', 'acrylic'],
       species: ['oak', 'walnut', 'maple', 'cherry'],
     },
@@ -72,6 +73,8 @@
       pawn: { kind: ['jewelry'], base: ['black', 'wood'] },
       jeweler: { kind: ['jewelry', 'tower'], base: ['wood', 'white', 'black'], goods: ['jewelry'] },
       gifts: { kind: ['tower', 'wall'], goods: ['figurines', 'crafts'] },
+      // (an electronics store's locked cases of video games, BIGBOX_PLAN.md)
+      games: { kind: ['wall', 'tower'], base: ['black', 'white'], goods: ['games'] },
       crafts: { kind: ['wall', 'tower', 'plinth'], base: ['wood'], goods: ['crafts'] },
       antiques: { kind: ['tower', 'wall', 'jewelry'], base: ['wood'] },
       gallery: { kind: ['plinth'], base: ['white'], goods: ['art'] },
@@ -203,6 +206,18 @@
           if (what === 0 && room > 0.15) bust('goods.' + tag + '.' + i, cx, cy, z, room - 0.02);
           else if (what === 1) watch('goods.' + tag + '.' + i, cx, cy, z);
           else ringTray('goods.' + tag + '.' + i, a + 0.015, b - 0.015, ya + 0.01, Math.min(yb2 - 0.01, ya + 0.13), z);
+        }
+        return;
+      }
+      if (goods === 'games') {
+        // (video game cases standing spine out, a console's box every so often; far off, one block)
+        const hG = Math.min(room - 0.02, 0.19), dG = Math.min(deep - 0.01, 0.135);
+        if (!hi) { box('goods.' + tag, 'plastic', xa, xb, ya, ya + dG, z, z + hG * 0.95, 0, shade(pick(GAME))); return; }
+        let x = xa, i = 0;
+        while (x + 0.016 <= xb) {
+          const big = rnd() < 0.08 && x + 0.1 <= xb, w = big ? 0.1 : 0.016, h = big ? Math.min(hG, 0.17) : hG * (0.92 + rnd() * 0.08);
+          box('goods.' + tag + '.' + i++, 'plastic', x, x + w - 0.002, ya, ya + (big ? Math.min(dG, 0.12) : dG), z, z + h, 0, shade(pick(big ? [0xe8e8ec, 0x1e1e22] : GAME)), sharp);
+          x += w;
         }
         return;
       }

@@ -1,6 +1,6 @@
 # Big-box interiors
 
-Status: the supermarket and the discount store built 2026-12-21; electronics and appliances next. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
+Status: the supermarket, discount and electronics stores built 2026-12-21; home improvement and the warehouse club wait. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
 
 ## The user's direction (2026-12-21)
 
@@ -95,6 +95,13 @@ Target small, DOE's stand-alone retail reference building at 2,319 m2).
   facing the racetrack: the homes' own families as stock); health and beauty then the freezers on
   the far wall; dry grocery and the drink coolers along the back partition. New shelf goods:
   toys, housewares, linens.
+- **Electronics store built (2026-12-21)**, the third kind (odds 14 in most US looks). Research
+  was thin (a wall of TVs, appliances brought forward); the rest is UNSOURCED. The TV wall on the
+  back partition (two rows of wall sets playing a demo landscape over media consoles), the
+  appliances on the door's side (refrigerators down the wall; an island of ranges and dishwashers
+  facing them, washers and dryers on its racetrack face), laptop and phone demo tables by the front
+  (apparel `table` demo `laptops`), an island of locked video game cases (display goods `games`),
+  accessory gondolas (goods `electronics`), staffed registers only.
 - **The look:** the deck and joists painted white, cool-white strips, a department color round
   the walls to 4.2 m.
 - **The airlock (js/interiors-live.js, js/view3d.js V3.setWorldHidden):** a big box's room is

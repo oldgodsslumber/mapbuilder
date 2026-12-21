@@ -535,6 +535,10 @@ As built (js/furnish-alcohol.js; it borrows `F.kitTools`):
 
 As built (js/furnish-shelving.js, id `shelving`), the first family from section 14.1:
 
+Big-box goods (BIGBOX_PLAN.md): cereal, canned, pasta, baking, paper, cleaning, pet (a
+supermarket's aisles), toys, housewares, linens (a discount store's), electronics (accessories);
+each with its shelf pitch. `goodsB` stocks an island's back face with other goods.
+
 - **Slots:** kind (wall, island, endcap, magazine, stepped, platform), frame (white, gray, black,
   wood), back (pegboard, solid, slatwall), module (90, 120), strip (white, yellow, none), goods
   (packaged, snacks, drinks, cans, sundries, books, magazines, gifts), topper (none, header), ends
@@ -676,6 +680,9 @@ kit, each kind its own builder.
 As built (js/furnish-display.js, id `display`), family 5 from section 14.1. It loads after
 js/furnish-equipment.js and borrows its part tools (`F.kitTools`: box, lathe, rod, knob, foot,
 corners, tslab).
+
+Big-box additions (BIGBOX_PLAN.md): goods `games` in the wall and tower cases, video game cases
+standing spine out with a console box every so often (one block a shelf at L1); style `games`.
 
 - **Slots:** kind (sample, jewelry, tower, wall, plinth), base (wood, black, white, steel, stone),
   front (box, sloped), goods (food, jewelry, figurines, crafts, art), vitrine (none, acrylic),
@@ -1594,6 +1601,9 @@ on any sign, so Japanese signs have no kanji.
 
 As built (js/furnish-screens.js), asked for by INTERIORS_GUIDE.md section 5. In recipes it replaces
 walldecor's `tv`.
+
+Big-box additions: the picture `demo` (a store's demo loop, a landscape of sky, sun, ridges and a
+lake) and the style `store` (wall sets 43 to 85 inches): an electronics store's TV wall.
 
 Mounting:
 - Every piece sets `meta.wall` and marks its mounting part `wall` (F6 grounds the piece through it).
