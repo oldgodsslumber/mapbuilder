@@ -874,9 +874,20 @@
     if (g > z + STEP) return null;
     const [px, py] = pushOut(x, y, RADIUS, SLICES.map((s) => g + s));
     if (Math.hypot(px - x, py - y) > 0.1) return null;
-    if (rayHit(x, y, g + 0.05, 0, 0, 1, 1.6) < 1.6) return null;
+    if (rayHit(x, y, g + HEAD0, 0, 0, 1, 1.6 - HEAD0) < 1.6 - HEAD0) return null;
     if (waterAt(x, y) - g > DEEP) return null;
     return g;
+  }
+  // the 'something over your head' check (inside a box, under a car or a table) looks up from 0.25 m:
+  // from just over the ground it met a curb's own lip at the foot of a sunk street's curb
+  const HEAD0 = 0.25;
+  const CLIFF_RUN = 0.3;
+  function cliffAhead(x, y, g) {
+    const dx = x - me.x, dy = y - me.y, run = Math.hypot(dx, dy);
+    if (run < 1e-4) return false;
+    const t0 = host.meshGroundAt(me.x, me.y), k = Math.max(run, CLIFF_RUN) / run;
+    const ta = host.meshGroundAt(me.x + dx * k, me.y + dy * k), rise = ta - t0;
+    return rise > STEP && rise / (run * k) > 1.2 && g <= host.meshGroundAt(x, y) + 0.02;
   }
   function tryMove(nx, ny, step) {
     // walls and trunks first, then can we stand there?
@@ -886,13 +897,26 @@
     if (g > me.z + step) return null;
     // never into a spot with something solid over your head (inside a box, under a car): unless
     // you are already in one, so you can get out
-    if (!overheadHere && rayHit(x, y, g + 0.05, 0, 0, 1, 1.6) < 1.6) return null;
-    // no walking up cliffs: terrain steeper than about 50 degrees (steps and curbs are not terrain)
-    const t0 = host.meshGroundAt(me.x, me.y), t1 = host.meshGroundAt(x, y), run = Math.hypot(x - me.x, y - me.y);
-    if (me.ground && run > 1e-4 && (t1 - t0) / run > 1.2 && g <= t1 + 0.02) return null;
+    if (!overheadHere && rayHit(x, y, g + HEAD0, 0, 0, 1, 1.6 - HEAD0) < 1.6 - HEAD0) return null;
+    // no walking up cliffs: terrain steeper than about 50 degrees. Measured over 0.3 m ahead, not
+    // over the frame's step: a sunk street's curb is terrain too, and at a high frame rate a step of
+    // a centimetre or two across its 0.15 m face read as a cliff and stopped you at the curb. What
+    // rises no more than a step there is a step.
+    if (me.ground && cliffAhead(x, y, g)) return null;
     if (deepAt(x, y)) return null;
     return [x, y, g];
   }
+  // why a step to (x, y) is refused (tests and the console): the check that stops it, or null
+  W.whyNot = (x, y) => {
+    const [px, py] = pushOut(x, y, RADIUS, SLICES.map((s) => me.z + s));
+    if (Math.hypot(px - x, py - y) > 0.02) return { wall: [px - x, py - y] };
+    const g = groundAt(px, py, me.z, STEP);
+    if (g > me.z + STEP) return { step: g - me.z };
+    if (!overheadHere && rayHit(px, py, g + HEAD0, 0, 0, 1, 1.6 - HEAD0) < 1.6 - HEAD0) return { overhead: true };
+    if (me.ground && cliffAhead(px, py, g)) return { cliff: true };
+    if (deepAt(px, py)) return { deep: true };
+    return null;
+  };
   W.tick = function (dt) {
     if (!host) return;
     refreshDoc();
@@ -964,7 +988,7 @@
     me.heading += U.clamp(dh, -12 * dt, 12 * dt);
     // move, sliding along what is in the way
     const step = me.ground ? STEP : AIR_STEP;
-    overheadHere = rayHit(me.x, me.y, me.z + 0.05, 0, 0, 1, 1.6) < 1.6;
+    overheadHere = rayHit(me.x, me.y, me.z + HEAD0, 0, 0, 1, 1.6 - HEAD0) < 1.6 - HEAD0;
     me.moved = 0;
     const dx = me.vx * dt, dy = me.vy * dt;
     if (dx || dy) {
