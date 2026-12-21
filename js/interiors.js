@@ -7529,6 +7529,17 @@
       else { tri(bag, key, A, B, C, n, [x0, y0], [x1, y0], [x1, y1]); tri(bag, key, A, C, Dd, n, [x0, y0], [x1, y1], [x0, y1]); }
     };
     // a box: centre c (three's axes), size [along, up, through], turned phi about up
+    // a door's hardware on both faces of a leaf 0.04 thick: a lever on a rose at 1.0 m, the lever
+    // toward the hinge (dir -1 or 1 along the leaf), and for a door to the outside a deadbolt's
+    // cylinder over it (INTERIORS_GUIDE.md 1.7b: hollow-metal back doors)
+    const hardware = (lp, x, dir, keyed) => {
+      for (const f of [1, -1]) {
+        box(lp, 'pull', [x, 1.0, f * 0.026], [0.065, 0.065, 0.012]);
+        box(lp, 'pull', [x, 1.0, f * 0.044], [0.022, 0.022, 0.026]);
+        box(lp, 'pull', [x + dir * 0.055, 1.0, f * 0.064], [0.13, 0.022, 0.016]);
+        if (keyed) { box(lp, 'pull', [x, 1.15, f * 0.026], [0.06, 0.06, 0.012]); box(lp, 'pull', [x, 1.15, f * 0.038], [0.04, 0.04, 0.014]); }
+      }
+    };
     const box = (bag, key, c, s, phi = 0) => {
       const cs = Math.cos(phi), sn = Math.sin(phi), hx = s[0] / 2, hy = s[1] / 2, hz = s[2] / 2;
       const P3 = (x, y, z) => [c[0] + x * cs + z * sn, c[1] + y, c[2] - x * sn + z * cs];
@@ -7643,7 +7654,7 @@
         // swinging to the side d.swing
         const w = plan.walls[d.wi], lp = {}, yc = (w.y0 + w.y1) / 2, s = d.hinge === 'end' ? -1 : 1;
         box(lp, 'door', [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
-        box(lp, 'pull', [s * (d.w - 0.1), 1.0, 0], [0.03, 0.03, 0.12]);
+        hardware(lp, s * (d.w - 0.09), -s, false);
         rec.leaves.push({ kind: 'swing', sign: s * (d.swing || 1), rot0: 0, at: [s > 0 ? a : b, 0, -yc], lw: d.w, parts: lp });
         rec.auto = false;
         continue;
@@ -7652,7 +7663,7 @@
         const A = at(d.wall, a), B = at(d.wall, b), lp = {};
         // (a back door to the outside: hollow-metal steel, never wood)
         box(lp, d.kind === 'back' ? 'steeldoor' : 'door', [d.w / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
-        box(lp, 'pull', [d.w - 0.1, 1.0, 0], [0.03, 0.03, 0.12]);
+        hardware(lp, d.w - 0.09, -1, d.kind === 'back' || !!d.out);
         rec.leaves.push({ kind: 'swing', sign: d.wall === 'right' ? 1 : -1, rot0: phiOf(d.wall), at: [A[0], 0, -A[1]], lw: d.w, parts: lp });
         const out = d.wall === 'back' ? [0, 0.3] : d.wall === 'left' ? [-0.3, 0] : [0.3, 0];
         // (a back door to the outside, d.out: the street behind it, no dark passage)
@@ -7834,6 +7845,9 @@
       const sm = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 });
       // (lit by the room's lamps in the shader, as the pieces are: js/furnish.js F.roomLightShader)
       const isWall = key === 'wall' || key === 'backwall' || key === 'tile' || key === 'accent';
+      // (a metal with nothing to reflect draws black: the door pulls, the vault's steel take the
+      // furniture's reflected room, js/furnish.js F.envMap)
+      if ((m.metal || 0) > 0.2) { sm.envMap = F.envMap(THREE, o.renderer); sm.envMapIntensity = 0.7; }
       sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall });
       return (mats[key] = sm);
     };

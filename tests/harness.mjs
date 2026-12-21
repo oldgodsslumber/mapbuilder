@@ -46,7 +46,7 @@ export async function boot(name, { fresh = true } = {}) {
   if (fresh) fs.rmSync(profile, { recursive: true, force: true });
   const browser = await puppeteer.launch({
     executablePath: chromePath(),
-    headless: 'new',
+    headless: process.env.MB_HEADED ? false : 'new', // (MB_HEADED=1: a real, visible Chrome window on the real GPU)
     userDataDir: profile,
     args: ['--window-size=1500,900', '--hide-scrollbars', ...(process.env.MB_CHROME_ARGS ? process.env.MB_CHROME_ARGS.split(' ') : [])], // (MB_CHROME_ARGS: extra switches, e.g. a real GPU for perf probes)
     defaultViewport: { width: 1500, height: 900 },
