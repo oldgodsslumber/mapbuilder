@@ -1726,8 +1726,18 @@
     // a drive-through: down the wider side, round the back, its window on that side
     const gapLo = be.u0 - lu0, gapHi = lu1 - be.u1, drive = B.drives(b, kind); // (B.DRIVE_ODDS: food always, a bank or a pharmacy most often)
     if (drive && Math.max(gapLo, gapHi) >= 4 && lv1 - be.v1 >= 4) {
-      const hi = gapHi >= gapLo, w = Math.min(4, Math.max(gapLo, gapHi) - 0.3);
-      out.lane = { side: hi ? 'hi' : 'lo', u: hi ? be.u1 + 0.15 + w / 2 : be.u0 - 0.15 - w / 2, v0: be.v0 - 1.5, v1: be.v1 + 0.15 + Math.min(4, lv1 - be.v1 - 0.3) / 2, back: hi ? be.u0 + 1 : be.u1 - 1, w };
+      const hi = gapHi >= gapLo, gap = Math.max(gapLo, gapHi);
+      let w = Math.min(4, gap - 0.3), n = 1, atm = false;
+      // (a bank: one to three lanes side by side under the canopy, 3.2 m each, as many as the side
+      // takes; the window lane by the wall, the others served by tube kiosks on islands between them,
+      // the outermost often a drive-up ATM's: INTERIORS_GUIDE.md 1.9. Rolled on the building's seed)
+      if (kind === 'bank') {
+        const lr = B.rng(b.seed | 0, 'drivelanes'), t = lr();
+        n = Math.max(1, Math.min(t < 0.35 ? 1 : t < 0.8 ? 2 : 3, Math.floor((gap - 0.3) / 3.2)));
+        atm = n >= 2 && lr() < 0.5;
+        if (n > 1) w = n * 3.2;
+      }
+      out.lane = { side: hi ? 'hi' : 'lo', u: hi ? be.u1 + 0.15 + w / 2 : be.u0 - 0.15 - w / 2, v0: be.v0 - 1.5, v1: be.v1 + 0.15 + Math.min(4, lv1 - be.v1 - 0.3) / 2, back: hi ? be.u0 + 1 : be.u1 - 1, w, n, atm };
       // (the window on the building's own side wall facing the lane, from its front corner by the
       // shared plan, K.drivePlan: on the wall even where the building stands at an angle to its lot;
       // n, the wall's outward normal in the lot's frame)

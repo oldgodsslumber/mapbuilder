@@ -12358,9 +12358,15 @@
       if (w.nx * nx + w.ny * ny > 0.95 && Math.hypot(w.x - p[0], w.y - p[1]) < 2.6) wins.splice(i, 1);
     }
     // (drive: the room inside finds its drive-through window by it, js/interiors.js I.fromBuilding)
-    wins.push({ x: p[0], y: p[1], z: z0 + 1.6, w: 1.5, h: 1.2, nx, ny, k: col(0x26323e), frame: trim, solid: false, role: 1, use: 1.5, drive: pd.kind });
+    wins.push({ x: p[0], y: p[1], z: z0 + 1.6, w: 1.5, h: 1.2, nx, ny, k: col(0x26323e), frame: trim, solid: false, role: 1, use: 1.5, drive: pd.kind, ...(pd.lane && pd.lane.n > 1 ? { lanes: pd.lane.n, atm: !!pd.lane.atm } : {}) });
     const ang = Math.atan2(-ty, tx);
     geo.box(p[0] + nx * 0.5, z0 + 2.55, -(p[1] + ny * 0.5), 1.2, 0.08, 0.5, ang, brand);
+    // (a bank's or a pharmacy's deal drawer out through the wall under the sliding half, its speaker
+    // beside the glass: inside, the window unit's drawer, js/furnish-utility.js drivewindow)
+    if (pd.kind === 'bank' || pd.kind === 'pharmacy') {
+      geo.box(p[0] + nx * 0.14 + tx * 0.3, z0 + 1.0, -(p[1] + ny * 0.14 + ty * 0.3), 0.3, 0.07, 0.14, ang, col(0xb8bcc0));
+      geo.box(p[0] + nx * 0.04 - tx * 0.95, z0 + 1.45, -(p[1] + ny * 0.04 - ty * 0.95), 0.1, 0.14, 0.04, ang, col(0x2a2c30));
+    }
   }
   // A factory's north lights: a sawtooth of glazed teeth across a flat roof, each a steep glass
   // face and a long slope back down, running parallel to the front wall.
@@ -15281,8 +15287,12 @@
           pave.quad(P2(au - du * 0.3 + nx * 0.18, av - dv * 0.3 + ny * 0.18), P2(au - du * 0.3 - nx * 0.18, av - dv * 0.3 - ny * 0.18), P2(au - du * 1.4 - nx * 0.18, av - dv * 1.4 - ny * 0.18), P2(au - du * 1.4 + nx * 0.18, av - dv * 1.4 + ny * 0.18), line);
         };
         // flows round the back towards the side, then up the side to the front
-        arrow(L.u, L.v1 - 4, 0, -1);
-        arrow(L.u, (L.v0 + L.v1) / 2 - 2, 0, -1);
+        // (each of a bank's lanes its own arrows up the side)
+        for (let k = 0; k < (L.n || 1); k++) {
+          const lu = (L.n || 1) > 1 ? ui + out * (k + 0.5) * (L.w / L.n) : L.u;
+          arrow(lu, L.v1 - 4, 0, -1);
+          arrow(lu, (L.v0 + L.v1) / 2 - 2, 0, -1);
+        }
         arrow((L.back + L.u) / 2, L.v1, out, 0);
         const trimK = col(b.resolved.trimColor || '#e8e8e4');
         if (y.kind === 'fastfood' || y.kind === 'donut') {
@@ -15297,18 +15307,59 @@
           const sp = y.world(uo + out * 0.6, mv - 2.6);
           solid.box(sp[0], gz(sp) + 0.65, -sp[1], 0.14, 0.65, 0.2, angV, dark); // the speaker post
         } else if (y.window) {
-          // a canopy over the lane at the window, on posts at its outer edge
+          // a canopy over the lane(s) at the window, on posts at its outer edge (and on a bank's
+          // islands), the clearance bar hung before it where the cars come in (DRIVE_THRU_PLAN.md)
           const half = y.kind === 'bank' ? 3.2 : 2.4, ua = y.window.u, ub = uo + out * 0.5, um = (ua + ub) / 2;
-          const cp = y.world(um, y.window.v), g = gz(cp), zc = g + 4.3;
+          const cp = y.world(um, y.window.v), g = gz(cp), zc = g + 4.3, n = L.n || 1, lw = L.w / n, wv = y.window.v;
           solid.box(cp[0], zc, -cp[1], Math.abs(ub - ua) / 2, 0.22, half, angV, trimK);
           solid.box(cp[0], zc - 0.18, -cp[1], Math.abs(ub - ua) / 2 + 0.03, 0.06, half + 0.03, angV, col(y.kind === 'bank' ? 0x3a3d42 : y.brand));
           for (const o of [-half + 0.3, half - 0.3]) {
-            const pp = y.world(ub - out * 0.2, y.window.v + o);
+            const pp = y.world(ub - out * 0.2, wv + o);
             solid.box(pp[0], (g + zc) / 2, -pp[1], 0.15, (zc - g) / 2, 0.15, angV, trimK);
           }
-          if (y.kind === 'bank') {
-            const kp = y.world(uo + out * 0.35, y.window.v);
-            solid.box(kp[0], g + 0.75, -kp[1], 0.35, 0.75, 0.45, angV, col(0x8b8e94)); // the teller kiosk
+          // (the lanes under the canopy: a line between each two; a bank's island on each line, a
+          // bollard at its end toward the incoming cars, a post at each end holding the canopy up; on
+          // it the next lane's tube kiosk (the driver's side, toward the building), or on the last one
+          // the drive-up ATM; each kiosk's tube up its post and along under the canopy to the wall)
+          const steelK = col(0x8b8e94), darkK = col(0x23272c), yellowK = col(0xe8c21a), tubeK = col(0xe4e4e0);
+          for (let k = 1; k < n; k++) {
+            const iu = ui + out * k * lw, isl = 2.2;
+            const ip = y.world(iu, wv), ig = gz(ip);
+            solid.box(ip[0], ig + 0.09, -ip[1], 0.32, 0.09, isl, angV, curbK);
+            const bp = y.world(iu, wv + isl - 0.25);
+            solid.box(bp[0], ig + 0.18 + 0.5, -bp[1], 0.1, 0.5, 0.1, angV, yellowK);
+            for (const o of [-isl + 0.35, isl - 0.75]) {
+              const pp = y.world(iu, wv + o);
+              solid.box(pp[0], (ig + 0.18 + zc) / 2, -pp[1], 0.13, (zc - ig - 0.18) / 2, 0.13, angV, trimK);
+            }
+            const kAtm = L.atm && k === n - 1, kp = y.world(iu + out * 0.05, wv), kz = ig + 0.18;
+            if (kAtm) {
+              // (the drive-up ATM: a pedestal cabinet in the bank's color, its dark face and screen
+              // toward the lane, a hood over the face)
+              solid.box(kp[0], kz + 0.8, -kp[1], 0.27, 0.8, 0.45, angV, col(y.brand));
+              const fp2 = y.world(iu + out * 0.29, wv);
+              solid.box(fp2[0], kz + 1.05, -fp2[1], 0.03, 0.35, 0.36, angV, darkK);
+              const hp = y.world(iu + out * 0.34, wv);
+              solid.box(hp[0], kz + 1.5, -hp[1], 0.09, 0.04, 0.42, angV, col(y.brand));
+            } else {
+              // (the tube kiosk: a steel post-cabinet, the carrier door and speaker on its face)
+              solid.box(kp[0], kz + 0.7, -kp[1], 0.24, 0.7, 0.32, angV, steelK);
+              const fp2 = y.world(iu + out * 0.27, wv);
+              solid.box(fp2[0], kz + 1.0, -fp2[1], 0.03, 0.28, 0.22, angV, darkK);
+              // its tube: up out of the kiosk to under the canopy, then across to the wall
+              const tz = zc - 0.55, tp = y.world(iu, wv + 0.18);
+              solid.box(tp[0], (kz + 1.4 + tz) / 2, -tp[1], 0.06, (tz - kz - 1.4) / 2, 0.06, angV, tubeK);
+              const tm = y.world((iu + ua) / 2, wv + 0.18);
+              solid.box(tm[0], tz, -tm[1], Math.abs(iu - ua) / 2, 0.06, 0.06, angV, tubeK);
+            }
+          }
+          // (the clearance bar: on a post past the lanes' outer curb, reaching over them, striped)
+          const cbv = wv + half + 1.4, cbp = y.world(ub, cbv), cbg = gz(cbp), cbz = cbg + 2.9;
+          solid.box(cbp[0], (cbg + cbz + 0.2) / 2, -cbp[1], 0.08, (cbz + 0.2 - cbg) / 2, 0.08, angV, trimK);
+          const span = Math.abs(ub - ua) - 0.3, segs = Math.max(2, Math.round(span / 0.6));
+          for (let i = 0; i < segs; i++) {
+            const su = ub - out * (span * (i + 0.5)) / segs, sp = y.world(su, cbv);
+            solid.box(sp[0], cbz, -sp[1], span / segs / 2, 0.07, 0.07, angV, i % 2 ? darkK : yellowK);
           }
         }
       }

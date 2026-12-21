@@ -645,11 +645,14 @@
     stanchion: { w: [1.2, 3.0], d: [0.34, 0.36], h: [0.95, 1.0] },
     pod: { w: [1.2, 1.8], d: [0.6, 0.75], h: [1.5, 1.65] },
     coin: { w: [0.45, 0.6], d: [0.55, 0.7], h: [1.05, 1.2] },
+    // (the drive-up teller's pneumatic tube terminal: its tube runs up into the ceiling, so h is the
+    // ceiling's; never rolled by a style, only asked for by its kind: js/interiors.js RECIPES.bank)
+    tube: { w: [0.5, 0.65], d: [0.5, 0.6], h: [2.3, 4.5] },
   };
   const TOP = 1.07;
   F.family({
     id: 'bank', name: 'Banking hall', kind: 'equipment',
-    budget: (s) => ({ l0: { teller: 40000, checkdesk: 8000, stanchion: 5000, pod: 9000, coin: 5000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300, pod: 900, coin: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { teller: 40000, checkdesk: 8000, stanchion: 5000, pod: 9000, coin: 5000, tube: 6000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300, pod: 900, coin: 500, tube: 400 }[s.kind] }),
     slots: { kind: Object.keys(BK), screen: ['none', 'glass', 'grille'], line: ['belt', 'rope'], metal: ['chrome', 'brass'] },
     dims: { w: (s) => BK[s.kind].w, d: (s) => BK[s.kind].d, h: (s) => (typeof BK[s.kind].h === 'function' ? BK[s.kind].h(s) : BK[s.kind].h) },
     rules(s) {
@@ -672,6 +675,7 @@
     details(s) {
       if (s.kind === 'pod') return ['base', 'body', 'body.door', 'top', 'top.low', 'fin', 'monitor', 'monitor.arm', 'monitor.screen', 'tablet', 'tablet.screen'];
       if (s.kind === 'coin') return ['base', 'cabinet', 'tray', 'hopper', 'tower', 'screen', 'sign', 'cup', 'slot'];
+      if (s.kind === 'tube') return ['base', 'cabinet', 'top', 'housing', 'door', 'carrier', 'panel', 'tube'];
       return ({
         teller: ['base', 'body', 'panel', 'top', 'desk', 'drawer', 'monitor', 'tray'].concat(s.screen === 'glass' ? ['screen.post', 'screen.pane', 'screen.rail'] : s.screen === 'grille' ? ['screen.post', 'screen.bar', 'screen.rail'] : []),
         checkdesk: ['foot', 'column', 'top', 'rack', 'pen'],
@@ -689,6 +693,7 @@
     const wMat = 'walnut', sMat = 'granite';
     if (s.kind === 'pod') return buildPod(s, hi, m, T, kW, kSt, kM, mMat);
     if (s.kind === 'coin') return buildCoin(s, hi, m, T);
+    if (s.kind === 'tube') return buildTube(s, hi, m, T);
     if (s.kind === 'teller') {
       // the teller line: a run of stations (about 1.5 m each), the customers' side panelled under a
       // stone top; on the tellers' side (+y) a work desk a step lower with a cash drawer and a monitor
@@ -857,6 +862,47 @@
   // the coin counter: a floor kiosk, its cabinet on a dark plinth, the stainless tray on top (coins
   // tipped into it run back through the hopper's grate), the tower behind with its screen and lit
   // sign, the coin-return cup and the voucher slot on the front
+  // The drive-up teller's pneumatic tube terminal (INTERIORS_GUIDE.md 1.9, Bank): a cabinet at desk
+  // height, the station on its back half: a housing with a clear door the carrier drops in behind,
+  // the carrier lying in its cradle, a send panel with its buttons and a little display; the tube from
+  // the housing's top straight up into the ceiling (h: the ceiling's height).
+  function buildTube(s, hi, m, T) {
+    const N = (a, b) => (hi ? a : b), { box, rod } = T, kDark = T.kDark;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
+    const kC = lin(0xd8d4cc), kS = lin(F.STEEL), kG = lin(0xd8e8ec), zt = 0.9, yh = yb - 0.34, zh = 1.62, tx = (x0 + x1) / 2 + W * 0.12;
+    const clear = { as: { sharp: true, solid: false } };
+    box('base', 'powder', x0 + 0.03, x1 - 0.03, yf + 0.05, yb - 0.02, 0, 0.08, N(0.004, 0), kDark);
+    box('cabinet', 'plastic', x0, x1, yf + 0.02, yb, 0.08, zt - 0.03, N(0.008, 0), kC);
+    box('top', 'stainless', x0, x1, yf, yb, zt - 0.03, zt, N(0.005, 0), kS);
+    // the station: a steel housing on the top's back half, its clear door on the front
+    // (a hollow box: its back, sides, roof and floor round the cavity the carrier lies in)
+    const kH = lin(0x8a8e94), ht = 0.02;
+    box('housing', 'powder', x0 + 0.04, x1 - 0.04, yb - 0.01 - ht, yb - 0.01, zt, zh, N(0.004, 0), kH);
+    box('housing.roof', 'powder', x0 + 0.04, x1 - 0.04, yh, yb - 0.01 - ht, zh - ht, zh, N(0.004, 0), kH);
+    box('housing.floor', 'powder', x0 + 0.04, x1 - 0.04, yh, yb - 0.01 - ht, zt, zt + ht, 0, kH);
+    for (const e of [0, 1]) box('housing.side.' + e, 'powder', e ? x1 - 0.04 - ht : x0 + 0.04, e ? x1 - 0.04 : x0 + 0.04 + ht, yh, yb - 0.01 - ht, zt + ht, zh - ht, N(0.003, 0), kH);
+    box('door', 'glass', x0 + 0.04, x1 - 0.14, yh - 0.012, yh, zt + ht, zh - ht, 0, kG, clear);
+    if (hi) box('door.handle', 'chrome', x0 + 0.08, x0 + 0.1, yh - 0.035, yh - 0.012, zt + 0.3, zt + 0.5, 0, lin(F.CHROME), SHARP);
+    // (the carrier in the cradle behind the door: a clear shell, colored end caps)
+    const cz = zt + ht + 0.05, cl = Math.min(0.36, W - 0.3), cx0 = (x0 + x1) / 2 - 0.05 - cl / 2;
+    if (hi) rod('carrier', 'plastic', [cx0 + 0.05, yh + 0.12, cz], [cx0 + cl - 0.05, yh + 0.12, cz], 0.05, kG, { n: N(14, 6) });
+    if (hi) for (const e of [0, 1]) rod('carrier.cap.' + e, 'plastic', [cx0 + (e ? cl - 0.05 : 0), yh + 0.12, cz], [cx0 + (e ? cl : 0.05), yh + 0.12, cz], 0.053, lin(e ? 0x2a6ab8 : 0xc83a2a), { n: N(14, 6) });
+    // the send panel beside the door: a little display, the buttons under it
+    box('panel', 'plastic', x1 - 0.14, x1 - 0.05, yh - 0.01, yh, zt + 0.12, zh - 0.12, N(0.003, 0), kDark);
+    if (hi) {
+      box('panel.display', 'screen', x1 - 0.13, x1 - 0.06, yh - 0.013, yh - 0.01, zh - 0.3, zh - 0.18, 0, lin(0x3aa86a), clear);
+      for (let i = 0; i < 3; i++) box('panel.button.' + i, 'plastic', x1 - 0.115, x1 - 0.075, yh - 0.02, yh - 0.01, zh - 0.42 - i * 0.07, zh - 0.38 - i * 0.07, 0.003, lin([0x2a8a4a, 0xe8b81a, 0xc83a2a][i]));
+    }
+    // the tube: from the housing's top up into the ceiling, a collar where it leaves the housing
+    rod('tube', 'plastic', [tx, (yh + yb) / 2, zh + (hi ? 0.06 : 0)], [tx, (yh + yb) / 2, H], 0.056, lin(0xe8e8e4), { n: N(16, 6) });
+    if (hi) rod('tube.collar', 'chrome', [tx, (yh + yb) / 2, zh], [tx, (yh + yb) / 2, zh + 0.06], 0.066, lin(F.CHROME), { n: 16 });
+    return {
+      mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 },
+      probes: [{ name: 'top', size: 'h', value: zt, range: [0.85, 0.95] }],
+      surfaces: [{ rect: [x0 + 0.03, yf + 0.03, x1 - 0.03, yh - 0.05], z: zt }],
+    };
+  }
+
   function buildCoin(s, hi, m, T) {
     const N = (a, b) => (hi ? a : b), { box, openBox, knob } = T, kDark = T.kDark;
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;

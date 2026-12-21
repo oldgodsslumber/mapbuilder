@@ -1042,9 +1042,17 @@
     // (a modern bank, room left: a short line of two or three windows, universal bankers' pods
     // beside it, INTERIORS_GUIDE.md 4)
     const pod0 = classic ? null : L.roll('bank', st, { kind: ['pod'] }, { w: 1.3 + 0.3 * R() }), podW = pod0 ? widthOf(L, pod0) : 0;
+    // the drive-up booth (DRIVE_THRU_PLAN.md, inside = outside): the lot's drive-up window on a side
+    // wall (K.drivePlan: 1.0 m before the hall's back) is the teller's, in a booth BW wide at that
+    // wall. On the vault's side (bSame) the line starts past it and the booth opens off the tellers'
+    // aisle; on the far side, with a vault, the booth is a room of its own past the teller partition,
+    // its door from the back office (bankBack); without one the line runs to it and no way round
+    const dwin = W >= 7 ? (room.windows || []).find((w) => w.drive === 'bank' && (w.wall === 'left' || w.wall === 'right')) : null;
+    const BW = 1.7, dR = !!dwin && dwin.wall === 'right', bSame = !!dwin && dR === !vL;
+    const bCut = !dwin ? 0 : bSame || vd ? BW : BW - 1.0;
     // (with a vault, room past its end for the partition and the office door beside it)
-    let tlLen = Math.max(1.6, Math.min(7.5, W - (vd ? 1.6 : 1.05) - 0.3, 1.5 * Math.max(2, Math.round((W - 1.1) / 2.2))));
-    const podsFor = (len) => pod0 && Math.min(4, Math.floor((W - 0.3 - Math.min(tlLen, len) - 1.0 - 1.0 + 0.6) / (podW + 0.6)));
+    let tlLen = Math.max(1.6, Math.min(7.5, W - (vd ? 1.6 : 1.05) - 0.3 - bCut, 1.5 * Math.max(2, Math.round((W - 1.1) / 2.2))));
+    const podsFor = (len) => pod0 && Math.min(4, Math.floor((W - 0.3 - Math.min(tlLen, len) - 1.0 - 1.0 + 0.6 - bCut) / (podW + 0.6)));
     // (three windows, or two when three leave room for fewer than two pods)
     let shortLen = R() < 0.5 ? 3.0 : 4.5;
     if (podsFor(shortLen) < 2) shortLen = 3.0;
@@ -1055,7 +1063,7 @@
     else if (W >= 10) tlLen = Math.max(3.0, Math.min(tlLen, W - 0.3 - 4.5 - 0.2));
     const tl = L.roll('bank', st, { kind: ['teller'], screen: classic ? ['grille'] : ['none', 'glass'] }, { w: tlLen }), tf = L.fp(tl), tW = tf.mx[0] - tf.mn[0];
     // (30 cm off its wall: clear of a side window's glass)
-    const tX = vL ? 0.3 + tW / 2 : W - 0.3 - tW / 2, tY = D - aisle - tf.mx[1];
+    const tOff = bSame ? BW + 0.05 : 0.3, tX = vL ? tOff + tW / 2 : W - tOff - tW / 2, tY = D - aisle - tf.mx[1];
     const teller = L.put(tl, tX, tY, 0, 0, { role: 'teller line' });
     out.staff = [[teller.rect[0] - 0.3, teller.rect[1], teller.rect[2] + 0.3, D]];
     const tc = (teller.rect[0] + teller.rect[2]) / 2;
@@ -1070,11 +1078,42 @@
       for (let i = 0; i < n; i++) L.put(gs, gx, teller.rect[1] + pw / 2 + i * pw, Math.PI / 2, 0, { role: 'teller partition', group: 'tellerwall' });
       out.tellers = { x0: teller.rect[0], x1: teller.rect[2], end: vL ? gx + gd / 2 : gx - gd / 2 };
     }
+    // the booth: its glass, the window unit at the window, a tube terminal per remote lane before it
+    // along the wall (the lanes past the window lane, less the drive-up ATM's)
+    if (dwin) {
+      const sw = sideWall(W, dR), xi = sw.wx + sw.inX * BW, nT = Math.max(0, (dwin.lanes || 1) - 1 - (dwin.atm ? 1 : 0));
+      const tube = nT ? L.roll('bank', 'bank', { kind: ['tube'] }, { h: H }) : null, tbf = tube ? L.fp(tube) : null, tbW = tube ? tbf.mx[0] - tbf.mn[0] : 0;
+      const yA = dwin.a - 0.06 - (nT ? 0.05 + nT * (tbW + 0.04) : 0) - 0.15;
+      const y0b = Math.min(teller.rect[1], yA), yb0 = y0b < teller.rect[1] - 0.01 ? Math.min(y0b, teller.rect[1] - 0.9) : teller.rect[1];
+      const gs = (len) => L.roll('partition', 'bank', { kind: ['glasswall'] }, { w: len - 0.004, h: Math.min(2.1, H - 0.3) });
+      const gd0 = L.fp(gs(1.2)), gd = gd0.mx[1] - gd0.mn[1];
+      // (a run of glass panels from a to b: along x at y, or along y at x)
+      const run = (a, b, at, alongY) => {
+        const len = Math.abs(b - a);
+        if (len < 0.85) return;
+        const n = Math.ceil((len - 0.01) / 2.4), pw = len / n, g = gs(Math.max(0.9, pw));
+        for (let i = 0; i < n; i++) { const c = Math.min(a, b) + pw * (i + 0.5); L.put(g, alongY ? at : c, alongY ? c : at, alongY ? Math.PI / 2 : 0, 0, { role: 'drive-up booth glass', group: 'boothwall' }); }
+      };
+      // (its front across from the wall, its outer face on the booth's edge; its side from there back
+      // to the line's front (on the vault's side), or to the hall's back (a room of its own))
+      run(sw.wx, xi, yb0 + gd / 2, false);
+      if (bSame) { if (yb0 < teller.rect[1] - 0.01) run(yb0, teller.rect[1], xi - sw.inX * gd / 2, true); }
+      else if (vd) run(yb0, D, xi - sw.inX * gd / 2, true);
+      else if (yb0 < teller.rect[1] - 0.01) run(yb0, teller.rect[1], xi - sw.inX * gd / 2, true);
+      const yc = (dwin.a + dwin.b) / 2, wu = L.roll('drivewindow', 'bank', null, { w: dwin.b - dwin.a + 0.12, d: 0.55, h: Math.min(H - 0.1, dwin.head + 0.06) });
+      wu.sill = dwin.sill;
+      const wf = L.fp(wu), uD = wf.mx[1] - wf.mn[1];
+      L.put(wu, sw.at(wf.mx[1], 0), yc, sw.a, 0, { role: 'drive-up window', atWindow: true });
+      for (let k = 0; k < nT; k++) L.put(tube, sw.at(tbf.mx[1], 0.02), dwin.a - 0.06 - 0.05 - tbW / 2 - k * (tbW + 0.04), sw.a, 0, { role: 'tube terminal' });
+      out.targets.push({ what: 'the drive-up window', p: [sw.wx + sw.inX * (uD + 0.45), yc], r: 0.3 });
+      out.staff.push([Math.min(sw.wx, xi), yb0, Math.max(sw.wx, xi), D]);
+      out.booth = { x0: +Math.min(sw.wx, xi).toFixed(3), x1: +Math.max(sw.wx, xi).toFixed(3), y0: +yb0.toFixed(3), own: !bSame && !!vd, unit: uD, terminals: nT };
+    }
     // (the pods in a row beside the line, their fronts level with its windows: 0.6 m between them,
     // 1.0 m off the far wall for the way to the restroom; the bankers in behind them)
     if (pods >= 2) {
       const f = L.fp(pod0), y = teller.rect[1] - f.mn[1];
-      const a0 = vL ? teller.rect[2] + 1.0 : 1.0, a1 = vL ? W - 1.0 : teller.rect[0] - 1.0;
+      const bk = dwin && !bSame ? BW : 0, a0 = vL ? teller.rect[2] + 1.0 : 1.0 + bk, a1 = vL ? W - 1.0 - bk : teller.rect[0] - 1.0;
       const n = Math.min(pods, Math.floor((a1 - a0 + 0.6) / (podW + 0.6)));
       const run = n * podW + (n - 1) * 0.6, x0 = vL ? a0 : a1 - run;
       for (let i = 0; i < n; i++) {
@@ -1167,8 +1206,10 @@
         const gx = dWall + inX * (0.05 + 0.85 + dD + 0.12 + gcf.mx[1]);
         const g = L.put(gc, gx, y, Math.atan2(-inX, 0), 0, { role: 'guest chair', group: grp });
         // (not crowding the check desk: an aisle of 0.9 m kept round it, or the set is left out)
-        const k = out.checkDesk && out.checkDesk.rect;
-        if (k && L.pieces.slice(n0).some((p) => Math.min(p.rect[2], k[2] + 0.9) - Math.max(p.rect[0], k[0] - 0.9) > 0 && Math.min(p.rect[3], k[3] + 0.9) - Math.max(p.rect[1], k[1] - 0.9) > 0)) { L.pieces.length = n0; continue; }
+        // (nor the drive-up booth's glass)
+        const k = out.checkDesk && out.checkDesk.rect, bk = out.booth && [out.booth.x0, out.booth.y0, out.booth.x1, D];
+        const crowds = (k2) => k2 && L.pieces.slice(n0).some((p) => Math.min(p.rect[2], k2[2] + 0.9) - Math.max(p.rect[0], k2[0] - 0.9) > 0 && Math.min(p.rect[3], k2[3] + 0.9) - Math.max(p.rect[1], k2[1] - 0.9) > 0);
+        if (crowds(k) || crowds(bk)) { L.pieces.length = n0; continue; }
         out.targets.push(...seatTargets(g, 'a chair'));
       }
       // (a wide hall: a second column of banker's sets beyond the first, an aisle of 1.1 m between,
@@ -5365,6 +5406,8 @@
       let best = null;
       for (let x = Z[0] + ex + 0.85; x <= Z[2] - ex - 0.85; x += 0.1) for (let y = Z[1] + ey + 0.85; y <= Z[3] - ey - 0.85; y += 0.1) {
         if (Math.hypot(x - d0[0], y - d0[1]) < 1.6) continue;
+        // (no chair in the door's swing: the set clear of the square before it, its leaf's width deep)
+        if (x + ex > c.innerX - 0.55 && x - ex < c.innerX + 0.55 && y - ey < Z[1] + 1.0) continue;
         if (!free([x - ex - 0.8, y - ey - 0.8, x + ex + 0.8, y + ey + 0.8])) continue;
         const sc = Math.min(...others.map((q) => Math.max(q.rect[0] - x, x - q.rect[2], q.rect[1] - y, y - q.rect[3])), 9);
         if (!best || sc > best.sc) best = { x, y, sc };
@@ -5463,6 +5506,13 @@
     // (the office door past the teller partition, or none fits: the plain back rooms)
     if (left ? inner.x - 0.45 < t.end + 0.1 : inner.x + 0.45 > t.end - 0.1) return null;
     const doors = [vDoor, gate, tDoor, inner];
+    // (a drive-up booth that is a room of its own, past the teller partition: its door from the
+    // office, beside the window unit, RECIPES.bank)
+    const bo = extra.booth && extra.booth.own ? extra.booth : null, bR = bo && bo.x1 > W - 0.01;
+    // (hinged on its side away from the lane's wall, the office's run down that wall kept past its swing)
+    const boothDoor = bo ? { wall: 'inner', wi: 0, kind: 'staff', x: +(bR ? bo.x1 - bo.unit - 0.5 : bo.x0 + bo.unit + 0.5).toFixed(3), w: 0.8, swing: 1, hinge: bR ? 'start' : 'end' } : null;
+    if (boothDoor && (boothDoor.x - 0.4 < offRect[0] + 0.05 || boothDoor.x + 0.4 > offRect[2] - 0.05 || Math.abs(boothDoor.x - inner.x) < 0.95)) return null;
+    if (boothDoor) doors.push(boothDoor);
     let rDoor = null;
     if (restOK) { rDoor = { wall: 'inner', wi: 3, kind: 'restroom', x: +clampX(X(vw + VWt + rw / 2), restRect, sz.door / 2).toFixed(3), w: sz.door, swing: 1 }; doors.push(rDoor); }
     const pin = pinAt(r, offRect[0] + 0.55, offRect[2] - 0.55);
@@ -5476,7 +5526,9 @@
     L.put(v.door, v.x, ys + VWt - vf.mx[1], 0, 0, { role: 'vault door' });
     L.zone = 1;
     // (the office's wall on the strip's side open as deep as the strip: its runs start past it)
-    const zo = zone(offRect, inner, backDoor, { sideMin: { [left ? 'w' : 'e']: ys - y0 + 0.4 } }), way = wayDown(L, r, offRect, zo, 'office');
+    const zo = zone(offRect, inner, backDoor, { sideMin: Object.assign(boothDoor ? { [bR ? 'e' : 'w']: 1.0 } : {}, { [left ? 'w' : 'e']: ys - y0 + 0.4 }) });
+    if (boothDoor) zo.avoidN.push([boothDoor.x - offRect[0] - 0.5, boothDoor.x - offRect[0] + 0.5]);
+    const way = wayDown(L, r, offRect, zo, 'office');
     const m = BACK.office(L, way ? way.Z : offRect, zo);
     if (way) settleWay(L, way, (m.targets = m.targets || []));
     // (the office's side open to the staff's strip, and the way through it, kept clear)
@@ -8145,7 +8197,7 @@
       const sill = w.z - w.h / 2 - z0, head = w.z + w.h / 2 - z0;
       if (a < 0.05 || bb > len - 0.05 || head > H - 0.05 || sill < 0) continue;
       // (w.drive: the lot's drive-through window, js/view3d.js driveWindow: its station stands inside it)
-      out.windows.push(Object.assign({ wall, a: +a.toFixed(3), b: +bb.toFixed(3), sill: +sill.toFixed(3), head: +head.toFixed(3) }, w.drive ? { drive: w.drive } : {}));
+      out.windows.push(Object.assign({ wall, a: +a.toFixed(3), b: +bb.toFixed(3), sill: +sill.toFixed(3), head: +head.toFixed(3) }, w.drive ? { drive: w.drive, ...(w.lanes ? { lanes: w.lanes, atm: !!w.atm } : {}) } : {}));
       out.wins.push(w);
       out.cuts.push(cutOf(w));
     }

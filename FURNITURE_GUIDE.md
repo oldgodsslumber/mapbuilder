@@ -1145,6 +1145,11 @@ bases), and stanchions (a belt, or a velvet rope sagging between brass posts).
 Long rails are cut into separately named lengths of 0.5 m at most at L0 (`strut()`), so their
 chamfers never become slivers. Wheels are x-axis lathes with a vertex straight down; at L1 a block.
 
+- **`bank` `tube`:** the drive-up teller's pneumatic tube terminal (asked for by kind only; no
+  style rolls it). A cabinet at desk height (stainless top at 0.9), a hollow steel housing on its
+  back half behind a clear door with the carrier lying in its cradle (L0), a send panel with a
+  display and buttons, and the tube from the housing straight up into the ceiling (`h` is the
+  ceiling's height, 2.3-4.5).
 - **`bank` `pod`:** the universal banker's standing pod. Slot `metal` (chrome: frosted glass fin;
   brass: walnut fin). Styles `bank` and `modern` gain pod and coin; `classic` gains coin.
   - **Body:** a stone top at 1.07 over a walnut body on a dark plinth. The customer face is straight
@@ -1838,7 +1843,7 @@ spec.
 | Stairs | down: risers 0.163–0.185, going 0.26–0.29, w 0.9–1.1, opening 3.4–4.1 long (steep: risers to 0.22, going 0.21–0.24, w 0.76–0.9); guard 1.07; handrail 0.9; hatch 0.9–1.2 × 1.0–1.5, cellar 2.35–2.6 deep |
 | Signs | restroom plate 0.15–0.23 (pair 0.25–0.32); arrow 0.3–0.6; tactile braille baseline 1.22–1.52; projecting bottom edge 2.03 or more |
 | Service stations (w × d × h) | server 0.90–1.50 × 0.55–0.65 × top 0.90–0.95; condiment 0.90–1.20 × 0.55–0.65 × 0.84–0.91; self-serve coffee 1.20–2.40 × 0.60–0.76 × 0.86–0.91; water/tea 0.60–1.00 × 0.50–0.60 × 0.80–0.90; host stand 0.50–0.70 × 0.40–0.50 × 1.10–1.20 (front edge); POS terminal 0.36–0.42 × 0.26–0.34 × 0.36–0.45; bus station 1.1–1.5 × 0.55–0.65 × 0.86–0.91; bus cart 0.8–1.05 × 0.42–0.55 × 0.9–1.0 |
-| Bank | pod 1.2–1.8 × 0.6–0.75 × 1.5–1.65 (top 1.07, low 0.86); coin counter 0.45–0.6 × 0.55–0.7 × 1.05–1.2 (tray 0.78–0.9) |
+| Bank | pod 1.2–1.8 × 0.6–0.75 × 1.5–1.65 (top 1.07, low 0.86); coin counter 0.45–0.6 × 0.55–0.7 × 1.05–1.2 (tray 0.78–0.9); tube terminal 0.5–0.65 × 0.5–0.6, top 0.9, tube to the ceiling |
 | Cellar | keg box 0.9–1.85 × 0.68–0.74, top 0.91, tower to 1.38–1.52; keg walk-in 1.8–2.4 × 1.8–2.4 × 2.2–2.45, door 0.86 × 2.0 (w adds a 0.29 CO2 bay) |
 | Pressing | finishing form 0.56–0.7 × 0.6–0.75 × shirt 1.72–1.9 / jacket 1.78–1.95 / pants 1.5–1.68, cabinet 0.78; bagger 0.9–1.3 × 0.6–0.8 × 2.05–2.2 |
 | Laundry | dry-cleaning machine 1.6–2.2 × 1.2–1.6 × 1.9–2.2; cart 0.6–0.95 × 0.45–0.65 × 0.85–1.0 (with rack 1.6–1.85); bulkhead 1.4–7.2 × 2.2–2.5 × 1.4–1.65, plinth 0.2–0.3, chase 0.6–0.9 |
