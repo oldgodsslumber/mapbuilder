@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=477';
+        s.src = 'js/' + n + '.js?v=478';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -69,7 +69,8 @@
   const shopCache = new WeakMap();
   function shopDoors(b) {
     const r = b.resolved;
-    if (!r || !r.shops || r.shops.length < 2) return [];
+    // (before the catalog has loaded: by the walls, as one shop)
+    if (!r || !r.shops || r.shops.length < 2 || !MB.interiors) return [];
     if (shopCache.has(r)) return shopCache.get(r);
     const wins = MB.view3d.buildingWins(b.id) || [], sd = MB.interiors.shopDoors(b, wins);
     if (wins.length) shopCache.set(r, sd);
@@ -121,7 +122,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=477');
+      worker = new Worker('js/furnish-worker.js?v=478');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);

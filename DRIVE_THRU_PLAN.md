@@ -1,6 +1,6 @@
 # Drive-throughs as a module: banks and pharmacies (and the fast-food lane brought inside)
 
-Status: approved 2026-12-20. Steps 1-4 and 5 (fast food) built; the donut shops' station open; step 4 done for all three Northeast packs (village and city pads). See Progress.
+Status: approved 2026-12-20. Steps 1-5 built (fast food and donut stations); step 4 done for all three Northeast packs (village and city pads). See Progress.
 
 ## What exists today
 
@@ -195,8 +195,17 @@ For the Northeast:
   counter's kitchen end on the lane's wall, a `drivewindow` `food` station at the window, the
   staff's way round the counter's end 0.6 m wider and the kitchen door stepped in past the station.
   `I.fromBuilding` reads the back zone with the room's venue (without it, a fast-food room's
-  front looked shallower and the window was dropped as behind the partition). Donut shops still
-  use 0.38 D and have no station yet.
+  front looked shallower and the window was dropped as behind the partition).
+- **Step 5, donut shops done (2026-12-21).** `K.drivePlan('donut')` puts the window on the staff's
+  aisle between the counter and the back line, 1.15 m short of the front room's back.
+  `RECIPES.cafe` (venue `donuts`) with a drive window: the counter scheme always, the kitchen end
+  on the lane's wall, the counter at that end, its end, the kitchen door and the racks stepped in
+  0.6 m past a `drivewindow` `food` station at the window; the corner past the counter's end the
+  staff's. tests/drive-thru.mjs zones one side of each road coastal New England for its donut
+  shops and checks the station (and fast food's) at the outside window. Fast food's booth tables
+  now count as at the window with their benches (they were flagged as blocking the glass).
+  interiors-live.js: a row of shops is measured by its walls until the catalog loads (walking up
+  to one first threw).
 
 ## Decisions (user, 2026-12-20)
 

@@ -29,7 +29,7 @@ check('the roll is the same every time', Object.values(roll).every((r) => r.same
 check('fast food and a donut shop always have one, a plain shop never', roll.fastfood.share === 1 && roll.donut.share === 1 && roll.shop.share === 0, roll);
 check('a bank or a pharmacy in a low zone mostly has one (75-93%)', ['bank', 'pharmacy'].every((k) => roll[k].share > 0.75 && roll[k].share < 0.93), roll);
 
-// a suburban strip: the pads' lanes, then the same map loaded again
+// a suburban strip (one side of each road coastal New England's, for its donut shops): the pads' lanes, then the same map loaded again
 await W(() => {
   const w = MB.doc.newWorld('drive-thru');
   w.meta.baseBiome = 'suburban-midwest';
@@ -39,7 +39,7 @@ await W(() => {
     MB.roads.addRoad({ kind: 'free', x: -400, y: -200 }, { kind: 'free', x: 400, y: -200 }, null, 'collector-road');
   });
   MB.doc.transact('zones', () => {
-    for (const s of MB.doc.list('roads.segments')) for (const sd of [1, -1]) MB.zones.setZone(s.id, sd, 'commercial', 'low', { biome: 'suburban-midwest' });
+    for (const s of MB.doc.list('roads.segments')) for (const sd of [1, -1]) MB.zones.setZone(s.id, sd, 'commercial', 'low', { biome: sd > 0 ? 'suburban-midwest' : 'coastal-new-england' });
   });
 });
 await sleep(5000);
@@ -63,7 +63,7 @@ const key = (l) => JSON.stringify(l.slice().sort((p, q) => (p.id < q.id ? -1 : 1
 check('the strip has drive-through pads to look at', a.length >= 2 && a.some((p) => p.lane), a.length);
 check('every lane and window is identical on a second load', key(a) === key(b2), { a: a.length, b: b2.length });
 
-// inside = outside: a pharmacy or a bank with a lane has its window's unit inside, on that wall at
+// inside = outside: a pharmacy, a bank, a donut shop or fast food with a lane has its window's unit inside, on that wall at
 // the window (within 0.35 m: the wall's thickness), and none without a lane; a bank a tube terminal
 // per remote lane
 const settle = async () => { for (let i = 0; i < 80; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; } await sleep(700); };
@@ -74,11 +74,11 @@ const inside = await W(() => {
   const B = MB.buildings, I = MB.interiors, o = [];
   for (const b of MB.doc.list('buildings')) {
     const kind = B.character(B.type(b.buildingType) || {});
-    if ((kind !== 'pharmacy' && kind !== 'bank') || !b.resolved) continue;
+    if (!['pharmacy', 'bank', 'donut', 'fastfood'].includes(kind) || !b.resolved) continue;
     const y = MB.furniture.pad(b), wins = MB.view3d.buildingWins(b.id);
     const at = wins && wins.length ? I.fromBuilding(b, wins, b.resolved.floorHeight || 3.6) : null;
     if (!at) { o.push({ id: b.id, kind, lane: !!(y && y.lane), room: false }); continue; }
-    const plan = I.plan(at.room), u = plan.pieces.find((p) => p.role === (kind === 'bank' ? 'drive-up window' : 'pickup window'));
+    const plan = I.plan(at.room), u = plan.pieces.find((p) => p.role === (kind === 'bank' ? 'drive-up window' : kind === 'pharmacy' ? 'pickup window' : 'drive-through window'));
     // (a bank: a tube terminal inside for each remote lane outside, the lanes past the window's less
     // the drive-up ATM's)
     const tubes = plan.pieces.filter((p) => p.role === 'tube terminal').length, want = y && y.lane ? Math.max(0, (y.lane.n || 1) - 1 - (y.lane.atm ? 1 : 0)) : 0;
@@ -91,8 +91,8 @@ const inside = await W(() => {
   }
   return o;
 });
-console.log('pharmacies and banks', JSON.stringify(inside));
-for (const [kind, what, unit] of [['pharmacy', 'pharmacies', 'pickup window'], ['bank', 'banks', 'drive-up window']]) {
+console.log('drive-through rooms', JSON.stringify(inside));
+for (const [kind, what, unit] of [['pharmacy', 'pharmacies', 'pickup window'], ['bank', 'banks', 'drive-up window'], ['donut', 'donut shops', 'drive-through station'], ['fastfood', 'fast-food places', 'drive-through station']]) {
   const rooms = inside.filter((q) => q.room && q.kind === kind);
   check(`${what} on the strip build their rooms`, rooms.length >= 2, inside.filter((q) => q.kind === kind));
   check(`a ${kind} with a lane has its ${unit} inside, at the outside window (0.35 m)`, rooms.filter((q) => q.lane).every((q) => q.unit && q.d != null && q.d <= 0.35), rooms);

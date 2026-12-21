@@ -647,10 +647,15 @@
   RECIPES.cafe = (L, room, R) => {
     const { W, D, H } = room, door = room.doors[0], out = { targets: [] }, scheme = room.scheme || 'counter';
     const kind = I.venueId('cafe', room.venue) || 'coffee', V = I.VENUES.cafe[kind], jpRoom = isJP(room);
-    // (the kitchen end away from the front door; away from a restroom in a back corner)
-    const kitchenAt = room.wc ? (room.wc === 'left' ? 'right' : 'left') : door.x < W / 2 ? 'right' : 'left';
+    // (the kitchen end away from the front door; away from a restroom in a back corner; a donut shop's
+    // drive-through on its lane's wall, K.drivePlan, its window on the staff's aisle)
+    const dwin = kind === 'donuts' ? (room.windows || []).find((w) => w.drive === 'donut' && (w.wall === 'left' || w.wall === 'right')) : null;
+    const kitchenAt = room.wc ? (room.wc === 'left' ? 'right' : 'left') : dwin ? dwin.wall : door.x < W / 2 ? 'right' : 'left';
+    // (the drive-through's station on the kitchen end's wall: the kitchen door and the counter's end
+    // stepped in 0.6 m past it; the counter scheme always)
+    const dHere = !!dwin && dwin.wall === kitchenAt, dE = dHere ? 0.6 : 0;
     const wcOff = room.wc ? (room.wcW || WC_W) + WALL_T + 0.15 : 0, off = room.wc ? wcOff : room.hasBack ? 1.15 : 0;
-    const side = scheme === 'side', sw = sideWall(W, kitchenAt === 'right');
+    const side = scheme === 'side' && !dHere, sw = sideWall(W, kitchenAt === 'right');
     const blRoll = (len) => L.roll('counter', 'cafe', Object.assign({ shape: ['straight'], front: ['plain'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['wall'], rightEnd: ['wall'] }, V.blFix || {}), { length: len });
     const ctRoll = (len) => L.roll('counter', 'cafe', Object.assign({ shape: ['straight'], base: ['toe-kick'], leftEnd: ['finished'], rightEnd: ['finished', 'hatch'] }, V.ctFix || {}), { length: len });
     const eq = (k, dims) => L.roll('equipment', k === 'siphon' ? 'kissaten' : 'cafe', { kind: [k] }, dims);
@@ -716,14 +721,15 @@
       lineB = back.rect[1] - 0.95;
       // (a restroom in a corner: the counter at the kitchen end, a metre for the staff past its end,
       // the way to the restroom's door at its other)
-      const cLen = Math.max(1.2, Math.min(V.counterMax || 3.4, W - 2.6 - (room.wc ? wcOff : 0)));
-      if (room.wc && W - 2.6 - wcOff < 1.2) return { misfit: true };
+      const cLen = Math.max(1.2, Math.min(V.counterMax || 3.4, W - 2.6 - dE - (room.wc ? wcOff : 0)));
+      if (room.wc && W - 2.6 - dE - wcOff < 1.2) return { misfit: true };
       const specs = runSpecs(cLen), cW = specs.reduce((a, [s]) => a + widthOf(L, s), 0) + 0.005 * (specs.length - 1);
-      const cX = room.wc ? (kitchenAt === 'right' ? W - 1.0 - cW / 2 : 1.0 + cW / 2) : kitchenAt === 'right' ? 0.05 + cW / 2 + 0.95 : W - 0.05 - cW / 2 - 0.95;
-      const c = Math.max(1.0 + cW / 2, Math.min(W - 1.0 - cW / 2, cX));
+      // (a drive-through's station: the counter at the kitchen end too, its staff's aisle by the window)
+      const cX = room.wc || dHere ? (kitchenAt === 'right' ? W - 1.0 - dE - cW / 2 : 1.0 + dE + cW / 2) : kitchenAt === 'right' ? 0.05 + cW / 2 + 0.95 : W - 0.05 - cW / 2 - 0.95;
+      const c = Math.max(1.0 + (kitchenAt === 'right' ? 0 : dE) + cW / 2, Math.min(W - 1.0 - (kitchenAt === 'right' ? dE : 0) - cW / 2, cX));
       // (the counter at the end nearer the door, the register on it; the back line's racks past it)
       run = { u0: c - cW / 2, specs: doorNearLo ? specs : specs.slice().reverse(), a: 0 };
-      const kd = kitchenAt === 'right' ? W - 0.65 : 0.65;
+      const kd = kitchenAt === 'right' ? W - 0.65 - dE : 0.65 + dE;
       run.behind = kitchenAt === 'right' ? [back.rect[2] + 0.05, Math.min(c + cW / 2 + 0.3, kd - 0.55)] : [Math.max(c - cW / 2 - 0.3, kd + 0.55), back.rect[0] - 0.05];
       mbAt = { x: blX, y: D, a: 0, w: blLen - 0.3 };
     }
@@ -753,6 +759,16 @@
     const cFront = side ? (sw.inX < 0 ? Math.min(...runP.map((p) => p.rect[0])) : Math.max(...runP.map((p) => p.rect[2]))) : Math.min(...runP.map((p) => p.rect[1]));
     if (side) out.staff = [[Math.min(sw.wx, cFront), run.u0 - 0.3, Math.max(sw.wx, cFront), run.u0 + runLen]];
     else out.staff = [[ext[0] - 0.3, cFront, ext[1] + 0.3, D]];
+    // (the drive-through's station at its window: the headsets and the POS, the coffee and the bag
+    // handed out; the corner past the counter's end the staff's)
+    if (dHere && !side) {
+      const yc = (dwin.a + dwin.b) / 2, wu = L.roll('drivewindow', 'fastfood', null, { w: Math.max(1.5, dwin.b - dwin.a + 0.12), d: 0.55, h: Math.min(H - 0.1, dwin.head + 0.06) });
+      wu.sill = dwin.sill;
+      const wf = L.fp(wu);
+      L.put(wu, sw.at(wf.mx[1], 0), yc, sw.a, 0, { role: 'drive-through window', atWindow: true });
+      out.targets.push({ what: 'the drive-through window', p: [sw.at(wf.mx[1] - wf.mn[1] + 0.4, 0), yc], r: 0.3 });
+      out.staff.push(kitchenAt === 'right' ? [ext[1], cFront - 0.9, W, D] : [0, cFront - 0.9, ext[0], D]);
+    }
     const midU = (ext[0] + ext[1]) / 2;
     // (a kissaten's counter reached at its register's end: its stools take the rest)
     const tU = V.counterSeats && counter ? (side || doorNearLo ? alongOf(counter)[0] + 0.4 : alongOf(counter)[1] - 0.4) : midU;
@@ -987,7 +1003,7 @@
         for (let i = 0; i < nL; i++) { const u = ext[0] + (len * (i + 0.5)) / nL; L.put(lamp, side ? mid : u, side ? u : mid, 0, H - lfp.mx[2], { role: 'lamp' }); }
       }
     }
-    out.doors = [{ x: kitchenAt === 'right' ? W - 0.65 : 0.65, w: 0.9, wall: 'back', kind: 'kitchen' }];
+    out.doors = [{ x: kitchenAt === 'right' ? W - 0.65 - dE : 0.65 + dE, w: 0.9, wall: 'back', kind: 'kitchen' }];
     if (room.hasBack) out.restroom = { x: kitchenAt === 'right' ? 0.6 : W - 0.6, side: kitchenAt === 'right' ? 'left' : 'right' };
     // the bare walls, by the kind (I.VENUES.cafe fill): the condiment station, armchairs, a wood
     // shelf of beans and mugs to sell, the bottled-drinks cooler, a bakery's bread shelves, a
@@ -2729,7 +2745,8 @@
         if (hitAny(rr, 0)) continue;
         L.put(bo, ...at(c - unit / 2 + bD / 2, 0.05 + bLen / 2), aF, 0, { role: 'booth', group: grp, atWindow: true });
         L.put(bo, ...at(c + unit / 2 - bD / 2, 0.05 + bLen / 2), aB, 0, { role: 'booth', group: grp, atWindow: true });
-        const t = putAt(btb, ...at(c, 0.05 + tl / 2), aT, 0, { role: 'booth table', group: grp });
+        // (its table end to the wall as the benches are: at the glass with them)
+        const t = putAt(btb, ...at(c, 0.05 + tl / 2), aT, 0, { role: 'booth table', group: grp, atWindow: true });
         out.targets.push({ what: 'a booth', p: at(c, 0.05 + bLen + 0.3), r: 0.35 });
         dress(t, grp);
         k++;

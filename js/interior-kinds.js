@@ -9,7 +9,7 @@
   const K = (MB.interiorKinds = {});
   // A drive-through window's place, the one plan the lot (js/furniture.js F.pad) and the room inside
   // read (DRIVE_THRU_PLAN.md): how far back from the front its middle stands on a building D deep.
-  // Food's is 38% back, by the kitchen's pass; a bank's in the drive-up booth behind the teller line; a pharmacy's in the
+  // Fast food's and a donut shop's on the staff's aisle behind the counter; a bank's in the drive-up booth behind the teller line; a pharmacy's in the
   // dispensary's side wall, 1.9 m before the back zone's partition (js/interiors.js RECIPES.shop: the
   // window unit between the pharmacy counter's back and the staff door's swing). W: its width.
   K.DRIVE_KINDS = ['fastfood', 'donut', 'bank', 'pharmacy'];
@@ -24,7 +24,10 @@
     // window's middle 1.0 m before the front room's back, in the tellers' side of the line,
     // js/interiors.js RECIPES.bank)
     if (kind === 'bank') { const Dr = Math.min(18, D - 0.3), bz = K.backZone({ recipe: 'bank', W: Math.min(20, (W || 10) - 0.3), D: Dr }); return { at: 0.15 + Math.max(Dr * 0.3, (bz ? bz.Df : Dr) - 1.0) }; }
-    return { at: D * (kind === 'donut' ? 0.38 : 0.5) };
+    // (coffee and donuts: on the staff's aisle between the counter and the back line, 1.15 m short of
+    // the front room's back, js/interiors.js RECIPES.cafe)
+    if (kind === 'donut') { const Dr = Math.min(18, D - 0.3), bz = K.backZone({ recipe: 'cafe', venue: 'donuts', W: Math.min(20, (W || 10) - 0.3), D: Dr }); return { at: 0.15 + Math.max(Dr * 0.3, (bz ? bz.Df : Dr) - 1.15) }; }
+    return { at: D * 0.5 };
   };
   // (the blocks below were cut from js/interiors.js as they were: I is this module there)
   const I = K;
