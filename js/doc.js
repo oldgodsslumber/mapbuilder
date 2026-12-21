@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 112;
+  const VERSION = 113;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -250,6 +250,12 @@
         if (t.setbacks && t.setbacks.front > n.setbacks.front) t.setbacks = Object.assign({}, t.setbacks, { front: n.setbacks.front });
         if (Array.isArray(t.minLot)) t.minLot = [Math.min(t.minLot[0], n.minLot[0]), Math.min(t.minLot[1], n.minLot[1])];
       }
+    },
+    // 112 -> 113: the business mix audit, batch 2 (BUSINESS_MIX_AUDIT.md): New York's and Chicago's
+    // coffee, bakeries, taquerias, bars, barbers and lunch places. New zoning picks them; what stands
+    // keeps its shops.
+    112(w) {
+      fillZones(w, ['nyc-brownstone', 'nyc-outer-boroughs', 'nyc-manhattan-towers', 'chi-flats', 'chi-bungalow', 'chi-loop']);
     },
     // 111 -> 112: houses are not walk-in (HOUSES_PLAN.md), but a map saved while they were kept each
     // house's roll (b.interior {recipe: 'home'}), and the room was built from it: those rolls go.

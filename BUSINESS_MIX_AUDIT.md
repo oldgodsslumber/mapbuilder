@@ -63,17 +63,26 @@ the zoning rolls it. It uses the real rule: B.roomUser, then K.recipeOf. `closed
   - Downtown gains the North End's Italian restaurants, espresso bars and pastry shops
     (`bdt-north-end-cafe`), and Downtown Crossing's coffee, lunch places and pubs (`bdt-downtown-row`).
 
-### Still to do (batches 2–5)
+### New York and Chicago (batch 2, DONE: migration 112 -> 113)
 
-- **New York.**
-  - Brownstone and outer boroughs have a good bodega mix, but no cafes, bakeries, bars,
-    sit-down restaurants or barbers.
-  - Manhattan towers is general stores, galleries and books, with no restaurants, coffee, bars or
-    pharmacies.
-- **Chicago.**
-  - Flats and bungalows have taverns, general stores and liquor, but no bakeries (Polish, Mexican),
-    taquerias, cafes or barbers.
-  - The Loop has no restaurants, coffee, bars or pharmacy.
+No new trades: a taqueria is `restaurant/mexican` (the taqueria kind). One new type per pack, each
+on its pack's own shop-row build, filling low, medium and high:
+
+- **NYC brownstone** `nyc-avenue-eateries`: coffee, a bakery, red-sauce and bistro dinners, a
+  tavern and a pub, a barber, a deli (grocer), a pharmacy. Medium: food and drink about 30%, from
+  pizza and takeout alone.
+- **NYC outer boroughs** `nyo-neighborhood-row`: bakeries, coffee, Italian and Mexican, Irish bars,
+  barbers, delis, a pharmacy.
+- **Manhattan towers** `nyt-avenue-eateries`: lunch places, coffee, bars, a steakhouse, pharmacies
+  under the lofts. Galleries and books drop from 64% to about 40% of medium.
+- **Chicago flats** `chf-neighborhood-row`: Polish and Mexican bakeries, taquerias, coffee,
+  barbers, a grocer and a produce market.
+- **Bungalow belt** `chb-neighborhood-row`: bakeries, taquerias, a family restaurant, coffee,
+  barbers.
+- **The Loop** `chl-loop-eateries`: lunch places, coffee, taverns, a steakhouse, pharmacies.
+
+### Still to do (batches 3–5)
+
 - **New Orleans.**
   - The Quarter has gifts, antiques and galleries, but few restaurants, no oyster bars and no cafes.
   - Garden District has boutiques and antiques, but no restaurants, cafes or bars.
@@ -105,7 +114,7 @@ the zoning rolls it. It uses the real rule: B.roomUser, then K.recipeOf. `closed
 ## Order of work
 
 1. New England (done).
-2. New York and Chicago.
+2. New York and Chicago (done).
 3. New Orleans, DC, Jackson.
 4. West Coast and Honolulu, the suburban packs, rural farmland, the espresso stand fix.
 5. Japan's trade fixes and kissaten.
