@@ -105,15 +105,16 @@ on its pack's own shop-row build, filling low, medium and high:
 - **Farm country** `rfl-tavern-cafe-block`: the town's tavern, coffee shop, diner, bakery, barber.
 - **The espresso stand** was already fixed: the type's own kind (`venue: 'espresso'`) wins.
 
-### Still to do (batch 5)
+### Japan (batch 5, DONE: migration 115 -> 116)
 
-- **Japan.**
-  - The mixes mostly read right.
-  - Bugs: Okinawa coast's `diner`, `dive`, `tattoo` and `surplus` trades fall through to a
-    generic shop (the diner should be room 11).
-  - Missing: kissaten (old coffee houses) in the residential and shitamachi packs, a bakery in the
-    residential pack.
-  - Karaoke (27) and sento are still closed; karaoke is the last room type on INTERIORS_PLAN.
+- **Okinawa coast**: the `diner`, `tattoo`, `surplus` and `dive` trades now have rooms (the diner
+  room 11, a salon chair room, a general store, a marine shop) instead of a bare generic shop.
+  The same trades map the same way in every Japanese pack.
+- **Bakeries** in Japan now open as eat-in bakery cafes (room 50) instead of a generic shop.
+- **Tokyo residential** `tkr-bakery-kissaten`: the station street's bakery, kissaten and a coffee
+  chain. **Shitamachi** `tks-kissaten-front`: kissaten, two to a lane, and the odd bakery.
+- Still closed: karaoke (27) and sento. Karaoke is the last room type on INTERIORS_PLAN and waits on
+  the user's design for walls inside rooms.
 
 ## Order of work
 
@@ -121,7 +122,7 @@ on its pack's own shop-row build, filling low, medium and high:
 2. New York and Chicago (done).
 3. New Orleans, DC, Jackson (done).
 4. West Coast and Honolulu, the suburban packs, rural farmland, the espresso stand fix (done).
-5. Japan's trade fixes and kissaten.
+5. Japan's trade fixes and kissaten (done).
 
 Each batch ends with zone-mix before and after, the interiors checks for the rooms it newly rolls,
 one migration per batch, and the suite.

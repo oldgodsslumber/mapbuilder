@@ -1860,7 +1860,7 @@
     // 23 sake and liquor, 24 greengrocer, 25 takeout counter, 26 pachinko, 27 karaoke, 28 a Japanese
     // office (desk islands); 0 leaves the room to the ordinary choice.
     const jpPack = B.leftHandPack(B.biome(r.biome));
-    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 43, books: 35, cafe: 50, laundry: 32, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, crafts: 22, miso: 22, tea: 22, lacquer: 22, sake: 23, liquor: 23, greengrocer: 24, fish: 24, 'dried-fish': 24, seafood: 21, takeout: 25, pachinko: 26, karaoke: 27 };
+    const JP_TRADE = { ramen: 19, izakaya: 20, bar: 43, books: 35, cafe: 50, laundry: 32, soba: 21, restaurant: 21, sembei: 22, tofu: 22, rice: 22, sweets: 22, crafts: 22, miso: 22, tea: 22, lacquer: 22, sake: 23, liquor: 23, greengrocer: 24, fish: 24, 'dried-fish': 24, seafood: 21, takeout: 25, pachinko: 26, karaoke: 27, bakery: 50, diner: 11, tattoo: 30, surplus: 9, dive: 15 };
     const zakkyo = /^tke-(zakkyo|pencil|tall-pencil)$/.test(type.id || '');
     const jpRoom = (h, trade) => {
       const ground = h < fh * 0.95;
