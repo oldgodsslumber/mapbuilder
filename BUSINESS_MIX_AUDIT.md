@@ -94,20 +94,19 @@ on its pack's own shop-row build, filling low, medium and high:
   fronts. **Teton Village** `jtv-apres-row`: apres-ski bars, restaurants, coffee; outfitters
   drop from 61% to under half of low.
 
-### Still to do (batches 4–5)
+### West Coast, Honolulu, suburbs, farm country (batch 4, DONE: migration 114 -> 115)
 
-- **West Coast.**
-  - LA: no taquerias in the flats, no bars.
-  - SF rows: no bars or bakeries.
-  - San Diego: fine.
-  - Honolulu: no coffee.
-- **Suburban, Southwest, Gulf, Pacific Northwest.**
-  - Medium and high are mostly big boxes and malls, which aren't walk-in yet (that's the big-box
-    work, INTERIORS_PLAN).
-  - Low: no sit-down Mexican in the Southwest, no coffee shop besides the shack, no barbers.
-  - Bug: the Northwest's espresso stand is a donut shop inside (character `donut`). Give it the
-    espresso kind.
-- **Rural farmland.** No tavern or coffee; otherwise right for a farm town.
+- **LA flats** `laf-taco-mini-mall` (taquerias, a panaderia, coffee, a barber in a mini-mall) and
+  `laf-boulevard-eateries` (restaurants, coffee and bars on the boulevard).
+- **SF rows** `sfr-eatery-corner`: corner bars, bakeries, coffee, burritos under the flats.
+- **Honolulu** `hnn-coffee-row` and `hnw-cafe-bar`: coffee at last, bakeries, bars.
+- **Suburbs** (all four packs) `sub-neighborhood-strip`: coffee, a barber, a family restaurant, a
+  Mexican place, a bar and pizza in a small strip; the Southwest adds `dsw-mexican-strip`.
+- **Farm country** `rfl-tavern-cafe-block`: the town's tavern, coffee shop, diner, bakery, barber.
+- **The espresso stand** was already fixed: the type's own kind (`venue: 'espresso'`) wins.
+
+### Still to do (batch 5)
+
 - **Japan.**
   - The mixes mostly read right.
   - Bugs: Okinawa coast's `diner`, `dive`, `tattoo` and `surplus` trades fall through to a
@@ -121,7 +120,7 @@ on its pack's own shop-row build, filling low, medium and high:
 1. New England (done).
 2. New York and Chicago (done).
 3. New Orleans, DC, Jackson (done).
-4. West Coast and Honolulu, the suburban packs, rural farmland, the espresso stand fix.
+4. West Coast and Honolulu, the suburban packs, rural farmland, the espresso stand fix (done).
 5. Japan's trade fixes and kissaten.
 
 Each batch ends with zone-mix before and after, the interiors checks for the rooms it newly rolls,

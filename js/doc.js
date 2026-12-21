@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 114;
+  const VERSION = 115;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -250,6 +250,11 @@
         if (t.setbacks && t.setbacks.front > n.setbacks.front) t.setbacks = Object.assign({}, t.setbacks, { front: n.setbacks.front });
         if (Array.isArray(t.minLot)) t.minLot = [Math.min(t.minLot[0], n.minLot[0]), Math.min(t.minLot[1], n.minLot[1])];
       }
+    },
+    // 114 -> 115: the business mix audit, batch 4: the West Coast's taquerias, bars and bakeries,
+    // Honolulu's coffee, the suburbs' neighborhood strips, the farm town's tavern and cafe
+    114(w) {
+      fillZones(w, ['la-flats', 'sf-rows', 'hnl-waikiki', 'hnl-neighborhoods', 'suburban-midwest', 'desert-southwest', 'pacific-northwest', 'southern-gulf', 'rural-farmland']);
     },
     // 113 -> 114: the business mix audit, batch 3: New Orleans' restaurants, oyster bars and cafes,
     // DC's coffee, bars and lunch places, Jackson's saloons, steakhouses and apres-ski bars
