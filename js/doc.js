@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 116;
+  const VERSION = 117;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -250,6 +250,11 @@
         if (t.setbacks && t.setbacks.front > n.setbacks.front) t.setbacks = Object.assign({}, t.setbacks, { front: n.setbacks.front });
         if (Array.isArray(t.minLot)) t.minLot = [Math.min(t.minLot[0], n.minLot[0]), Math.min(t.minLot[1], n.minLot[1])];
       }
+    },
+    // 116 -> 117: coastal New England's roadside pads (DRIVE_THRU_PLAN.md step 4): banks with
+    // drive-ups, fast food, coffee-and-donut drive-throughs and a pharmacy in commercial low
+    116(w) {
+      fillZones(w, ['coastal-new-england']);
     },
     // 115 -> 116: the business mix audit, batch 5: Tokyo's kissaten and station-street bakeries
     115(w) {

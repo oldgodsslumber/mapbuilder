@@ -1,6 +1,6 @@
 # Drive-throughs as a module: banks and pharmacies (and the fast-food lane brought inside)
 
-Status: approved 2026-12-20. Steps 1, 2 and 5 (fast food) built; donut shops and steps 3–4 open. See Progress.
+Status: approved 2026-12-20. Steps 1-4 and 5 (fast food) built; the donut shops' station open; step 4 for the colonial and city packs waits on a decision. See Progress.
 
 ## What exists today
 
@@ -124,7 +124,7 @@ For the Northeast:
 1. `drive` on the type and the roll. `K.drivePlan`. Move `F.pad` to read it, with no change for
    fast food and donut. A test that the lane is identical across loads.
 2. The window unit piece, then the pharmacy pickup window inside, matched to the outside.
-3. The bank: lanes, kiosks, the ATM, the canopy, and inside the drive-up teller station and tube
+3. (Done.) The bank: lanes, kiosks, the ATM, the canopy, and inside the drive-up teller station and tube
    terminals.
 4. The Northeast fills: `bank`, `pharmacy`, `fast-food`, `donut-shop` into the three Northeast
    packs' commercial low (`also` plus a migration, VERSION bump), then zone-mix.
@@ -152,6 +152,35 @@ For the Northeast:
     consultation room in a big store. A drive-through pharmacy's cash wrap moves across from the
     dispensary. Japan's version (調剤室) has seated medication counters open above to a bulkhead, drawer
     cabinets and a tablet packager, and waiting chairs facing the counters.
+- **Step 3, done (2026-12-21).** The bank's drive-up:
+  - **The roll** (`F.pad`, on `B.rng(seed, 'drivelanes')`): one lane 35%, two 45%, three 20%, as
+    many as the side takes at 3.2 m each; with two or more, the outermost is a drive-up ATM's half
+    the time. `lane.n`, `lane.atm`; the window lane is the one by the wall.
+  - **Outside** (view3d): an island on each line between lanes, a bollard at its end toward the
+    incoming cars and a canopy post at each end; on each island the next lane's tube kiosk (or on
+    the last, the ATM); each kiosk's tube up its post and along under the canopy to the wall; the
+    canopy over all the lanes; a striped clearance bar (2.9 m) before it on a post past the outer
+    curb; a deal drawer and speaker at the window (pharmacies too).
+  - **The plan:** `K.drivePlan('bank')` puts the window's middle 1.0 m before the hall's back, on
+    the tellers' side of the line. The window's `lanes` and `atm` ride through `I.fromBuilding`.
+  - **Inside** (`RECIPES.bank`): a booth 1.7 m wide at the lane's wall. On the vault's side the
+    teller line starts past it and it opens off the tellers' aisle. On the far side, with a vault,
+    it is a glass room of its own past the teller partition, its door from the back office
+    (`bankBack`); without a vault the line runs to it. Inside: the `drivewindow` `bank` unit at the
+    window and a tube terminal (`bank` `tube`, new) per remote lane along the wall before it, its
+    tube up into the ceiling. The booth's glass runs forward of the line when the terminals need
+    the wall.
+  - Found on the way: a back office's staff table could put a chair in the office door's swing
+    (fixed for every trade).
+  - Known, not from this step: a bank about 8.3-8.6 m wide can put its vault in the day gate's swing
+    (3 in 300 random rooms, with or without a drive-up).
+- **Step 4, coastal New England done (2026-12-21).** `bank`, `fast-food`, `donut-shop` (1.5, the
+  Northeast strip's own) and `pharmacy` (0.8) fill its commercial low (`also` + migration 116 -> 117).
+  On a test strip of 300 lots: 24 donut shops, 21 banks, 16 fast food.
+  **Open: Northeast Colonial and Classic Northeast urban.** Their commercial-low lots are 24 m
+  frontage at most and shallow, and a pad needs 22-23 m by 30-34 (a pharmacy 34 x 44): added, they
+  placed none in 300 lots, so they were left out. Either the packs get a roadside-strip lot size
+  at the edge of town, or they keep no pads (their banks are the main-street halls).
 - **Step 5, fast food done (2026-12-20, from the user's Marblehead save: the window opened onto a
   booth).** `K.drivePlan('fastfood')` puts the window on the staff's aisle, 1.4 m short of the front
   room's back (between the order counter's back and the line). `RECIPES.restaurant` puts the

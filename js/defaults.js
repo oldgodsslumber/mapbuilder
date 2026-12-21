@@ -2019,6 +2019,12 @@
   // The other packs' thin zones (PACK_AUDIT): each fills from a type of the same place already
   // built, so every zone of every pack has two types or more.
   also('northeast-colonial', [['cne-captains-mansion', 'residential/estate:1'], ['northeast-colonial-brick-block', 'office/low:1']]);
+  // the roadside strip at the edge of a coastal New England town (DRIVE_THRU_PLAN.md step 4): the
+  // shared pads in commercial low, read in the pack's own materials: a branch bank with its drive-up,
+  // fast food, the coffee-and-donut drive-through (the Northeast strip's own), now and then a chain
+  // pharmacy. (Not the colonial and city packs: their commercial lots, 24 m at most, never take a
+  // pad.) Never on a main street (those are their own types)
+  also('coastal-new-england', [['bank', 'commercial/low:1'], ['fast-food', 'commercial/low:1'], ['donut-shop', 'commercial/low:1.5'], ['pharmacy', 'commercial/low:0.8']]);
   also('bos-brick-rows', [['bbr-club-building', 'office/low:1'], ['bbr-laundry-loft', 'industrial/high:1']]);
   also('chi-flats', [['chf-loft-offices', 'office/medium:1']]);
   also('chi-bungalow', [['chb-professional-office', 'office/medium:1']]);
