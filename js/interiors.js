@@ -6435,6 +6435,7 @@
       const c = [(is.R0[0] + is.R0[2]) / 2, (is.R0[1] + is.R0[3]) / 2], u = o.x - c[0], v = o.y - c[1];
       return rot ? [c[0] - v, c[1] + u, o.a + Math.PI / 2] : [o.x, o.y, o.a];
     };
+    const vd = I.VENUES && I.VENUES[plan.room.recipe] && plan.room.venue ? I.VENUES[plan.room.recipe][plan.room.venue] : null, tMax = vd && vd.tables ? vd.tables.max : null;
     const zl = L.zone;
     L.zone = zi;
     let n = 0;
@@ -6444,6 +6445,8 @@
       let pick = null;
       for (const is of kinds) {
         if ((added[sig(is)] || 0) >= Math.max(1, count[sig(is)])) continue;
+        // (a venue's own cap on its tables: an espresso bar's few, a bakery's three)
+        if (tMax != null && L.pieces.filter((q) => q.zone === zi && q.role === 'table').length + is.cl.filter((o) => o.role === 'table').length > tMax && is.cl.some((o) => o.role === 'table')) continue;
         for (const rot of [0, 1]) {
           const at = spot(occ, rot ? is.d : is.w, rot ? is.w : is.d);
           if (at) { pick = { is, rot, at }; break; }
