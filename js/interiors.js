@@ -6314,6 +6314,176 @@
   I.lookOf = K.lookOf;
   I.lookOfRoom = K.lookOfRoom;
   // the general light: { kind, forms (the look's choice of them), step (m between them) }
+  // ---- filling the open floor ------------------------------------------------------------------
+  // After the walls (fillRoom): a front room's floor left open in a patch a real place would use
+  // (REGION_PACK_GUIDE.md 5a, INTERIORS_GUIDE.md 1.7c) gets another of the room's own islands: a
+  // table with its chairs, a gondola and its end caps, a rack, a check desk, a lobby's seating, the
+  // recipe's own pieces copied as they stand (the room's look kept). The largest clear square
+  // (OPEN_A clear round the island, counters' customer floor, doors' ways and the staff's floor
+  // kept) takes one in its middle, kept only when every seat, counter and aisle is still reached
+  // from the front door; again until no island fits. Rolled once: no draws of its own.
+  const OPEN_A = 0.9;
+  const ISLAND = /^(table|chair|stool|caddy|communal table|high table|gondola|end cap|round rack|four-way rack|display table|stepped display|bread display|filler shelf|check desk|washer island|folding table|coffee table|sofa|club chair|armchair|bench|desk|desk chair|guest chair|rack|stock rack|machine|game|game machine|slot|pachinko|end panel)$/;
+  // (never copied alone: a chair is a table's, a desk's)
+  const SEAT_ONLY = /^(chair|stool|caddy|desk chair|guest chair|club chair|armchair|bench)$/;
+  // (pieces whose customer floor stays open: 1.6 m round them)
+  const SERVES = /counter|teller|bar$|back line|front desk|host|register|pharmacy|lectern|altar|stanchion|atm|coin|kiosk|service|order|pickup|cash|prize/;
+  const fillOpen = (L, plan, zi = 0) => {
+    const Z = plan.rooms && plan.rooms[zi] && plan.rooms[zi].rect;
+    if (!Z || plan.room.recipe === 'home') return;
+    const G = 0.1, { W, D } = plan.room, nx = Math.ceil(W / G), ny = Math.ceil(D / G);
+    const hit = (r, q, m = 0) => Math.min(r[2], q[2]) - Math.max(r[0], q[0]) > 0.01 - m && Math.min(r[3], q[3]) - Math.max(r[1], q[1]) > 0.01 - m;
+    const low = (q) => !q.on && !q.flat && q.z0 < 1.6;
+    // the room's islands: its floor pieces clustered (a group, or touching), standing off its walls
+    const mine = L.pieces.filter((q) => q.zone === zi && low(q) && !q.inWall && !q.through);
+    const seen = new Set(), islands = [];
+    for (const q of mine) {
+      if (seen.has(q)) continue;
+      const cl = [q]; seen.add(q);
+      for (let k = 0; k < cl.length; k++) for (const o of mine) if (!seen.has(o) && ((cl[k].group && o.group === cl[k].group) || hit(cl[k].rect, o.rect, 0.3))) { seen.add(o); cl.push(o); }
+      const R0 = [Math.min(...cl.map((o) => o.rect[0])), Math.min(...cl.map((o) => o.rect[1])), Math.max(...cl.map((o) => o.rect[2])), Math.max(...cl.map((o) => o.rect[3]))];
+      if (R0[0] < Z[0] + 0.4 || R0[1] < Z[1] + 0.4 || R0[2] > Z[2] - 0.4 || R0[3] > Z[3] - 0.4) continue;
+      if (!cl.every((o) => ISLAND.test(o.role || '')) || cl.every((o) => SEAT_ONLY.test(o.role || ''))) continue;
+      const dress = L.pieces.filter((o) => o.on && cl.includes(o.on));
+      // (its seats' and its fronts' targets, copied with it)
+      const tg = (plan.targets || []).filter((t) => t.p[0] > R0[0] - 0.3 && t.p[0] < R0[2] + 0.3 && t.p[1] > R0[1] - 0.3 && t.p[1] < R0[3] + 0.3);
+      islands.push({ cl, dress, tg, R0, w: R0[2] - R0[0], d: R0[3] - R0[1] });
+    }
+    // (the commonest island first: the room's own pattern, a table set, a gondola)
+    const sig = (is) => is.key || is.cl.map((o) => o.role).sort().join('+');
+    const count = {};
+    for (const is of islands) count[sig(is)] = (count[sig(is)] || 0) + 1;
+    const kinds = [...new Map(islands.sort((a, b) => count[sig(b)] - count[sig(a)] || a.w * a.d - b.w * b.d).map((is) => [sig(is), is])).values()];
+    // (an island made of pieces at (x, y, a), its targets with it; key: whose count it is held to)
+    const made = (cl, tg, key) => {
+      for (const o of cl) { const f = footprint(o.spec); o.rect = rectOf(f.mn, f.mx, o.x, o.y, o.a); }
+      const R0 = [Math.min(...cl.map((o) => o.rect[0])), Math.min(...cl.map((o) => o.rect[1])), Math.max(...cl.map((o) => o.rect[2])), Math.max(...cl.map((o) => o.rect[3]))];
+      return { cl, dress: [], tg, R0, w: R0[2] - R0[0], d: R0[3] - R0[1], key };
+    };
+    // a run of gondolas shortened a bay at a time (the same shelving, its end caps brought in), for
+    // open floor too short for the room's own run
+    for (const is of [...kinds]) {
+      const gs = is.cl.filter((o) => o.role === 'gondola'), es = is.cl.filter((o) => o.role === 'end cap');
+      if (!gs.length || gs.length + es.length !== is.cl.length || gs.some((g) => Math.abs(g.a - gs[0].a) > 1e-3)) continue;
+      const g0 = gs[0], ax = [Math.cos(g0.a), Math.sin(g0.a)], c = [(is.R0[0] + is.R0[2]) / 2, (is.R0[1] + is.R0[3]) / 2];
+      const len = (sp) => { const f = footprint(sp); return f.mx[0] - f.mn[0]; }, GL = gs.reduce((t, g) => t + len(g.spec), 0);
+      const B = gs.reduce((t, g) => t + Math.floor(g.spec.bays || 1), 0);
+      for (let b = Math.min(B - 1, 6); b >= 2; b--) {
+        const sp = Object.assign({}, g0.spec, { bays: b + 0.5 }), lg = len(sp), cl = [{ spec: sp, x: c[0], y: c[1], a: g0.a, z: 0, role: 'gondola' }];
+        for (const e of es) {
+          const u = e.x - c[0], v = e.y - c[1], de = u * ax[0] + v * ax[1], nd = de - Math.sign(de) * (GL - lg) / 2;
+          cl.push({ spec: e.spec, x: c[0] + u - ax[0] * (de - nd), y: c[1] + v - ax[1] * (de - nd), a: e.a, z: e.z, role: 'end cap' });
+        }
+        kinds.push(made(cl, is.tg, sig(is)));
+      }
+    }
+    // (a trade with no island of its own on the floor: a salon's product table)
+    if (!zi && plan.room.recipe === 'salon' && kinds.every((k) => k.cl.length && k.key !== 'retail')) {
+      kinds.push(made([{ spec: L.roll('apparel', 'gifts', { kind: ['table'], goods: ['gifts'] }, { w: 1.2, d: 0.7 }), x: 0, y: 0, a: 0, z: 0, role: 'display table' }], [], 'retail'));
+      count.retail = 1;
+    }
+    // (a stock room's: shelving back to back down its middle, the room's own wall racks' kind)
+    if (zi && kinds.every((k) => k.key !== 'center')) {
+      const wr = L.pieces.find((q) => q.zone === zi && q.spec.family === 'rack' && !q.on);
+      for (const w of [2.4, 1.8, 1.2]) {
+        const sp = wr ? Object.assign({}, wr.spec, { w, d: 0.46 }) : L.roll('rack', null, { kind: ['boltless'], goods: ['boxes'], finish: ['gray'] }, { w, d: 0.46, h: 1.85 });
+        const f = footprint(sp), hd = (f.mx[1] - f.mn[1]) / 2;
+        kinds.push(made([{ spec: sp, x: 0, y: -hd - 0.01, a: 0, z: 0, role: 'stock rack' }, { spec: sp, x: 0, y: hd + 0.01, a: Math.PI, z: 0, role: 'stock rack' }], [], 'center'));
+      }
+      count.center = 1;
+    }
+    // the floor kept: walls, insets, every low piece, the doors' ways, the staff's floor, the
+    // counters' customer floor, a hole
+    const kept = [...(plan.walls || []).map((w) => [w.x0, w.y0, w.x1, w.y1]), ...(zi ? [] : insetRooms(plan).map((z) => z.rect)), ...(plan.staff || []), ...floorHoles(plan)];
+    for (const d of plan.doors) {
+      const at = d.at, s = d.w / 2 + 0.6, e = d.w + 0.9;
+      if (!at) continue;
+      kept.push(d.wall === 'left' || d.wall === 'right' ? [at[0] - e, at[1] - s, at[0] + e, at[1] + s] : [at[0] - s, at[1] - e, at[0] + s, at[1] + e]);
+    }
+    const blocked = [];
+    const occupancy = () => {
+      const occ = new Uint8Array(nx * ny);
+      const mark = (r) => { for (let j = Math.max(0, Math.floor(r[1] / G)); j < Math.min(ny, Math.ceil(r[3] / G)); j++) for (let i = Math.max(0, Math.floor(r[0] / G)); i < Math.min(nx, Math.ceil(r[2] / G)); i++) occ[j * nx + i] = 1; };
+      for (const r of kept) mark(r);
+      for (const r of blocked) mark(r);
+      for (const q of L.pieces) {
+        if (!low(q)) continue;
+        if (q.zone === zi && SERVES.test(q.role || '')) mark([q.rect[0] - 1.6, q.rect[1] - 1.6, q.rect[2] + 1.6, q.rect[3] + 1.6]);
+        else for (const r of pieceRects(q)) mark(r);
+      }
+      return occ;
+    };
+    // the most open spot a w x d island takes, OPEN_A clear round it: [cx, cy] or null (each spot
+    // scored by how much more than OPEN_A it keeps clear, to 1 m; the first best, scanning the room)
+    const i0 = Math.round(Z[0] / G), i1 = Math.round(Z[2] / G), j0 = Math.round(Z[1] / G), j1 = Math.round(Z[3] / G);
+    const spot = (occ, w, d) => {
+      const S = new Int32Array((nx + 1) * (ny + 1));
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) S[(j + 1) * (nx + 1) + i + 1] = occ[j * nx + i] + S[j * (nx + 1) + i + 1] + S[(j + 1) * (nx + 1) + i] - S[j * (nx + 1) + i];
+      const clear = (a, b, c, e) => a >= i0 && b >= j0 && c <= i1 && e <= j1 && !(S[e * (nx + 1) + c] - S[b * (nx + 1) + c] - S[e * (nx + 1) + a] + S[b * (nx + 1) + a]);
+      const cw = Math.ceil((w + 2 * OPEN_A) / G - 1e-6), cd = Math.ceil((d + 2 * OPEN_A) / G - 1e-6);
+      let best = -1, at = null;
+      for (let j = j0; j + cd <= j1; j++) for (let i = i0; i + cw <= i1; i++) {
+        if (!clear(i, j, i + cw, j + cd)) continue;
+        let e = 0;
+        while (e < 10 && clear(i - e - 1, j - e - 1, i + cw + e + 1, j + cd + e + 1)) e++;
+        if (e > best) { best = e; at = [(i + cw / 2) * G, (j + cd / 2) * G]; }
+      }
+      return at;
+    };
+    // (an island turned a quarter about its middle, when the open floor runs the other way)
+    const turned = (is, rot, o) => {
+      const c = [(is.R0[0] + is.R0[2]) / 2, (is.R0[1] + is.R0[3]) / 2], u = o.x - c[0], v = o.y - c[1];
+      return rot ? [c[0] - v, c[1] + u, o.a + Math.PI / 2] : [o.x, o.y, o.a];
+    };
+    const zl = L.zone;
+    L.zone = zi;
+    let n = 0;
+    const added = {};
+    for (let tries = 0; tries < 24 && n < 12; tries++) {
+      const occ = occupancy();
+      let pick = null;
+      for (const is of kinds) {
+        if ((added[sig(is)] || 0) >= Math.max(1, count[sig(is)])) continue;
+        for (const rot of [0, 1]) {
+          const at = spot(occ, rot ? is.d : is.w, rot ? is.w : is.d);
+          if (at) { pick = { is, rot, at }; break; }
+        }
+        if (pick) break;
+      }
+      if (!pick) break;
+      const { is, rot, at } = pick, c = [(is.R0[0] + is.R0[2]) / 2, (is.R0[1] + is.R0[3]) / 2], dx = at[0] - c[0], dy = at[1] - c[1];
+      const n0 = L.pieces.length, grp = 'open' + n, map = new Map(), seats = [];
+      for (const o of is.cl) {
+        const [x, y, a] = turned(is, rot, o);
+        const p = L.put(o.spec, x + dx, y + dy, a, o.z, { role: o.role, group: grp });
+        map.set(o, p);
+      }
+      for (const t of is.tg) { const [x, y] = turned(is, rot, { x: t.p[0], y: t.p[1], a: 0 }); seats.push(Object.assign({}, t, { p: [x + dx, y + dy, ...t.p.slice(2)] })); }
+      for (const o of is.dress) { const [x, y, a] = turned(is, rot, o); L.put(o.spec, x + dx, y + dy, a, o.z, { role: o.role, group: grp, on: map.get(o.on) }); }
+      const g = I.grid(plan), reach = I.flood(g, plan.doors[0]);
+      if ([...(plan.targets || []), ...seats].every((t) => reach(t.p[0], t.p[1], t.r || 0.2))) {
+        (plan.targets = plan.targets || []).push(...seats);
+        added[sig(is)] = (added[sig(is)] || 0) + 1;
+        n++;
+      } else {
+        L.pieces.length = n0;
+        blocked.push([at[0] - 0.3, at[1] - 0.3, at[0] + 0.3, at[1] + 0.3]);
+      }
+    }
+    L.zone = zl;
+    if (n) plan.openFilled = (plan.openFilled || 0) + n;
+    // (what is left open past the kept floor: the largest clear square, [x0, y0, side], for the tests)
+    {
+      const occ = occupancy(), w = i1 - i0, dp = new Int16Array(w * (j1 - j0));
+      let best = 0, bi = 0, bj = 0;
+      for (let j = 0; j < j1 - j0; j++) for (let i = 0; i < w; i++) {
+        const gi = i0 + i, gj = j0 + j, v = gi >= nx || gj >= ny || occ[gj * nx + gi] ? 0 : !i || !j ? 1 : 1 + Math.min(dp[j * w + i - 1], dp[(j - 1) * w + i], dp[(j - 1) * w + i - 1]);
+        dp[j * w + i] = v;
+        if (v > best) { best = v; bi = i; bj = j; }
+      }
+      (zi ? (plan.openBack = plan.openBack || {}) : plan)[zi ? plan.rooms[zi].id : 'openLeft'] = [+((i0 + bi - best + 1) * G).toFixed(1), +((j0 + bj - best + 1) * G).toFixed(1), +(best * G).toFixed(1)];
+    }
+  };
   const generalLight = (recipe, look) => {
     const jp = JP_LOOKS.includes(look), has = (...l) => l.includes(look);
     switch (recipe) {
@@ -7206,6 +7376,8 @@
     doorSigns(L, out);
     lightRoom(L, out, ex2.fill, R);
     fillRoom(L, out, ex2.fill);
+    fillOpen(L, out);
+    out.rooms.forEach((z, zi) => { if (zi && (/^(stock|backroom|cellar)$/.test(z.kind) || /^(stock|backroom|cellar)$/.test(z.id))) fillOpen(L, out, zi); });
     // (the trade's must-haves, once the walls are filled: else the next best layout)
     const ok = MUST[r.recipe];
     if (ok && cands.length > 1 && !ok(out)) return I.plan(Object.assign({}, room, { _skip: [...skip, pc.scheme + '|' + pc.wc], _wc: room._wc || pc.wc }));

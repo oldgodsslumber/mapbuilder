@@ -247,6 +247,16 @@ shelf, often with the water heater.
   honestly. Shrink the type, or split it into storefronts.
 - **Big rooms are partitioned the way real ones are.** More staff means private offices (a bank's
   bankers), not more open desks spread across the hall.
+- **As built (interiors.js `fillOpen`, after the walls are filled):** the largest open patch of a
+  front room, past the floor kept for doors, counters' customers (1.6 m) and the staff, takes
+  another of the room's own islands, copied as it stands or turned a quarter: a table with its
+  chairs, a gondola run (shortened a bay at a time when the patch is short), a rack, a check desk, a
+  lobby's seating group. Never a lone chair. At most as many copies as the room already has of
+  that island (one of a one-off). Every copy keeps 0.9 m clear round it and every target reached
+  from the front door, or it is taken back. A salon with no island of its own gets a product
+  table; a stock room a back-to-back rack pair down its middle. tests/room-fill.mjs holds front
+  rooms to a 3.8 m open square (a building lobby 4.8, a salon's working floor 4.2) and stock rooms
+  to 3 m.
 
 ### 1.8 Building services in the room and outside (researched; js/interiors.js `services`)
 

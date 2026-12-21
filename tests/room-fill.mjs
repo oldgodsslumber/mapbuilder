@@ -21,7 +21,7 @@ const res = await page.evaluate((SIZES) => {
     const behind = plan.pieces.filter((p) => !p.zone && CUST.test(p.role || '') && (plan.staff || []).some((q) => hit(p.rect, q))).map((p) => p.role);
     const seats = I.places ? I.places(plan) : plan.pieces.filter((p) => !p.zone).reduce((a, p) => a + p.seats.length, 0), area = plan.rooms[0].rect[2] * plan.rooms[0].rect[3] - I.insetRooms(plan).reduce((a, z) => a + (z.rect[2] - z.rect[0] + 0.12) * (z.rect[3] - z.rect[1] + 0.12), 0);
     const venue = plan.room.venue || null, vk = venue && I.VENUES ? I.VENUES[recipe][venue] : null, lacks = recipe === 'bar' && I.venueLacks ? I.venueLacks(plan) : [];
-    out.push({ recipe, venue, perSeat: vk ? vk.perSeat : 3.2, lacks, W, D, seed, pieces: roles.length, worst: bare[0] || null, bare: bare.filter((b) => b.len >= 1.5), probs: I.problems(plan), roles, behind, seats, area });
+    out.push({ recipe, venue, perSeat: vk ? vk.perSeat : 3.2, lacks, W, D, seed, pieces: roles.length, worst: bare[0] || null, bare: bare.filter((b) => b.len >= 1.5), probs: I.problems(plan), roles, behind, seats, area, open: plan.openLeft || [0, 0, 0], openBack: Object.values(plan.openBack || {}).map((o) => o[2]) });
   }
   return out;
 }, SIZES);
@@ -35,6 +35,10 @@ check('every konbini has its ATM, a wide one its service terminal too', by('konb
 // (a bar's kind, js/interiors.js I.VENUES: its seating (booths, a lounge's sofa groups, a beer hall's
 // long tables) in a big one, and something to play when the kind has games: I.venueLacks)
 check("every bar has its kind's seating along a wall (a big one) and something to play (its kind's)", by('bar').every((r) => !r.lacks.length), by('bar').filter((r) => r.lacks.length).map((r) => [r.venue, r.W, r.D, r.seed, r.lacks.join(','), [...new Set(r.roles)].join(',')]));
+// (INTERIORS_GUIDE.md 1.7c: past the floor kept for doors, queues and the staff, no open patch a
+// real place would use; a building lobby's and a salon's working floor a little more)
+const OPEN_OK = { hall: 4.8, salon: 4.2 };
+check('no front room left with open floor past its allowance (3.8 m square), no stock room past 3 m', res.every((r) => r.open[2] <= (OPEN_OK[r.recipe] || 3.8) && r.openBack.every((s) => s <= 3.0)), res.filter((r) => r.open[2] > (OPEN_OK[r.recipe] || 3.8) || r.openBack.some((s) => s > 3.0)).map((r) => [r.recipe, r.venue, r.W, r.D, r.seed, r.open, r.openBack]));
 check("no customer's piece stood behind a counter", res.every((r) => !r.behind.length), res.filter((r) => r.behind.length).map((r) => [r.recipe, r.W, r.D, r.seed, r.behind]));
 // (a bar seats a person for every 2 square metres of its front room, or near it)
 // (less the pool table's floor, its cue room round it: 25 sq m)
